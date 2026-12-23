@@ -46,7 +46,7 @@ export const QUOTE_INCLUDE = {
 type QuoteRow = Prisma.QuoteGetPayload<{ include: typeof QUOTE_INCLUDE }>;
 const toSource = (q: QuoteRow): QuoteRowSource => ({ ...q, status: q.status as QuoteStatusValue });
 
-const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
+export const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 
 async function log(tx: Tx, customerId: string, userId: string, brandName: string, version: number, text: string): Promise<void> {
   await tx.customerChangeLog.create({
@@ -78,26 +78,56 @@ export async function getQuote(db: QuoteDb, id: string): Promise<QuoteRowSource 
 
 // ---------- Tạo ----------
 
+type FirstQuoteInput = { brand: { id: string; customerId: string; name: string }; fileUrl: string; userId: string };
+
+/**
+ * Thân giao dịch của createFirstQuote — nhận `tx` để nơi gọi ghi thêm trong CÙNG giao dịch (OGS-200: Đưa file DRAFT vào Báo giá ghi
+ * quote_id của file). Nhãn đã có báo giá → 409. Khoá duy nhất (brand_id, version) ném P2002 → nơi mở giao dịch đổi thành 409.
+ */
+export async function createFirstQuoteTx(tx: Tx, input: FirstQuoteInput): Promise<QuoteRowSource> {
+  if ((await tx.quote.count({ where: { brandId: input.brand.id } })) > 0) throw quoteConflict(QUOTE_MSG.brandHasQuote);
+  const row = await tx.quote.create({
+    data: { clientId: input.brand.customerId, brandId: input.brand.id, version: 1, fileUrl: input.fileUrl, createdById: input.userId },
+    include: QUOTE_INCLUDE,
+  });
+  await log(tx, input.brand.customerId, input.userId, input.brand.name, 1, QUOTE_LOG.created);
+  return toSource(row);
+}
+
 /** Báo giá đầu tiên (v1, Nháp) của nhãn. Nhãn đã có báo giá → 409 (dùng Phiên bản mới). */
-export async function createFirstQuote(
-  db: QuoteDb,
-  input: { brand: { id: string; customerId: string; name: string }; fileUrl: string; userId: string },
-): Promise<QuoteRowSource> {
+export async function createFirstQuote(db: QuoteDb, input: FirstQuoteInput): Promise<QuoteRowSource> {
   try {
-    return await db.$transaction(async (tx) => {
-      if ((await tx.quote.count({ where: { brandId: input.brand.id } })) > 0) throw quoteConflict(QUOTE_MSG.brandHasQuote);
-      const row = await tx.quote.create({
-        data: { clientId: input.brand.customerId, brandId: input.brand.id, version: 1, fileUrl: input.fileUrl, createdById: input.userId },
-        include: QUOTE_INCLUDE,
-      });
-      await log(tx, input.brand.customerId, input.userId, input.brand.name, 1, QUOTE_LOG.created);
-      return toSource(row);
-    });
+    return await db.$transaction((tx) => createFirstQuoteTx(tx, input));
   } catch (err) {
     // 2 người bấm Tạo cùng lúc: khoá duy nhất (brand_id, version) chặn bản thứ 2.
     if (isUniqueViolation(err)) throw quoteConflict(QUOTE_MSG.brandHasQuote);
     throw err;
   }
+}
+
+type NextVersionInput = { quoteId: string; fileUrl: string | null; userId: string; expectStatus?: QuoteStatusValue; returnReason?: string };
+
+/**
+ * Thân giao dịch của createNextVersion — nhận `tx` (OGS-200: Đưa file DRAFT vào Báo giá ghi quote_id của file trong CÙNG giao dịch).
+ * Khoá duy nhất (brand_id, version) ném P2002 → nơi mở giao dịch đổi thành 409.
+ */
+export async function createNextVersionTx(tx: Tx, input: NextVersionInput): Promise<QuoteRowSource> {
+  const old = await tx.quote.findUnique({ where: { id: input.quoteId }, select: { id: true, brandId: true, clientId: true, version: true, status: true, fileUrl: true, brand: { select: { name: true } } } });
+  if (!old) throw quoteNotFound();
+  if (input.expectStatus && old.status !== input.expectStatus) throw quoteConflict(quoteWrongStatusMessage(old.status as QuoteStatusValue));
+  if (old.status === "CONFIRMED") throw quoteConflict(QUOTE_MSG.confirmedNoNewVersion);
+  const latest = await tx.quote.findFirst({ where: { brandId: old.brandId }, orderBy: { version: "desc" }, select: { id: true } });
+  if (latest?.id !== old.id || !canSupersede(old.status as QuoteStatusValue)) throw quoteConflict(QUOTE_MSG.notLatest);
+  const moved = await tx.quote.updateMany({ where: { id: old.id, status: old.status }, data: { status: "SUPERSEDED" } });
+  if (moved.count !== 1) throw quoteConflict(QUOTE_MSG.versionTaken);
+  if (input.returnReason) await log(tx, old.clientId, input.userId, old.brand.name, old.version, `trả sửa: ${input.returnReason}`);
+  const version = old.version + 1;
+  const row = await tx.quote.create({
+    data: { clientId: old.clientId, brandId: old.brandId, version, fileUrl: input.fileUrl ?? old.fileUrl, createdById: input.userId },
+    include: QUOTE_INCLUDE,
+  });
+  await log(tx, old.clientId, input.userId, old.brand.name, version, QUOTE_LOG.newVersion.replace("{old}", String(old.version)));
+  return toSource(row);
 }
 
 /**
@@ -106,29 +136,9 @@ export async function createFirstQuote(
  * OGS-179 (Trả sửa từ nút "Chờ tôi duyệt"): `expectStatus` = bản cũ phải còn đúng trạng thái người duyệt đang thấy (khác → 409);
  * `returnReason` = ghi thêm 1 dòng "trả sửa: <lý do>" vào lịch sử khách của bản cũ (cùng giao dịch).
  */
-export async function createNextVersion(
-  db: QuoteDb,
-  input: { quoteId: string; fileUrl: string | null; userId: string; expectStatus?: QuoteStatusValue; returnReason?: string },
-): Promise<QuoteRowSource> {
+export async function createNextVersion(db: QuoteDb, input: NextVersionInput): Promise<QuoteRowSource> {
   try {
-    return await db.$transaction(async (tx) => {
-      const old = await tx.quote.findUnique({ where: { id: input.quoteId }, select: { id: true, brandId: true, clientId: true, version: true, status: true, fileUrl: true, brand: { select: { name: true } } } });
-      if (!old) throw quoteNotFound();
-      if (input.expectStatus && old.status !== input.expectStatus) throw quoteConflict(quoteWrongStatusMessage(old.status as QuoteStatusValue));
-      if (old.status === "CONFIRMED") throw quoteConflict(QUOTE_MSG.confirmedNoNewVersion);
-      const latest = await tx.quote.findFirst({ where: { brandId: old.brandId }, orderBy: { version: "desc" }, select: { id: true } });
-      if (latest?.id !== old.id || !canSupersede(old.status as QuoteStatusValue)) throw quoteConflict(QUOTE_MSG.notLatest);
-      const moved = await tx.quote.updateMany({ where: { id: old.id, status: old.status }, data: { status: "SUPERSEDED" } });
-      if (moved.count !== 1) throw quoteConflict(QUOTE_MSG.versionTaken);
-      if (input.returnReason) await log(tx, old.clientId, input.userId, old.brand.name, old.version, `trả sửa: ${input.returnReason}`);
-      const version = old.version + 1;
-      const row = await tx.quote.create({
-        data: { clientId: old.clientId, brandId: old.brandId, version, fileUrl: input.fileUrl ?? old.fileUrl, createdById: input.userId },
-        include: QUOTE_INCLUDE,
-      });
-      await log(tx, old.clientId, input.userId, old.brand.name, version, QUOTE_LOG.newVersion.replace("{old}", String(old.version)));
-      return toSource(row);
-    });
+    return await db.$transaction((tx) => createNextVersionTx(tx, input));
   } catch (err) {
     if (isUniqueViolation(err)) throw quoteConflict(QUOTE_MSG.versionTaken);
     throw err;

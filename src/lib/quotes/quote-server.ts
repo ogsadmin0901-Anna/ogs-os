@@ -73,10 +73,27 @@ function customerRef(c: { id: string; name: string; spaceId: string; ownerId: st
  * Người gọi được làm `action` trên báo giá của khách: luật vai trò (quoteCan) + vẫn phải xem được space CRM của khách (như hồ sơ khách)
  * trừ CEO / Quản trị. Không đủ → 403.
  */
-async function assertCan(session: AuthSession, customer: CustomerRef, action: QuoteAction): Promise<void> {
+async function assertCan(session: AuthSession, customer: CustomerRef, action: QuoteAction, deny: () => Error = quoteForbidden): Promise<void> {
   const actor = actorOf(session);
-  if (!quoteCan(actor, customer, action)) throw quoteForbidden();
-  if (!actor.ceo && !(await loadCustomerPolicy(session, customer.spaceId))) throw quoteForbidden();
+  if (!quoteCan(actor, customer, action)) throw deny();
+  if (!actor.ceo && !(await loadCustomerPolicy(session, customer.spaceId))) throw deny();
+}
+
+/**
+ * OGS-200 (khối "Bản DRAFT" của tab Brief đề xuất): người gọi là người rà báo giá cấp Quản lý của khách — đúng assertCan(…, "mgr-approve"):
+ * CEO / Admin (scope all), Manager của nhóm khách hoặc phụ trách khách; Staff, Finance, bot không. Không đủ → ném `deny()` (mặc định 403
+ * của Báo giá).
+ */
+export async function assertQuoteReviewer(session: AuthSession, customer: CustomerRef, deny: () => Error = quoteForbidden): Promise<void> {
+  await assertCan(session, customer, "mgr-approve", deny);
+}
+
+/**
+ * Cờ can_draft của GET brief (OGS-200): quoteActorOf + quoteCan(…, "mgr-approve"). Nơi gọi đã qua loadBriefBrand (đã kiểm quyền space CRM của
+ * khách với người không phải scope all) nên khớp assertQuoteReviewer.
+ */
+export function isQuoteReviewer(session: AuthSession, customer: QuoteCustomerFacts): boolean {
+  return quoteCan(actorOf(session), customer, "mgr-approve");
 }
 
 async function brandOrThrow(brandId: unknown) {
@@ -107,9 +124,12 @@ function value<T>(parsed: Parsed<T>): T {
 
 const fileCtx = (brandId: string) => ({ r2Base: R2_PUBLIC_URL ?? "", brandId });
 
-function refresh(customer: CustomerRef): void {
+/** Làm mới hồ sơ khách sau khi ghi báo giá (dùng cả ngoài file này — OGS-200: Đưa file DRAFT vào Báo giá). */
+export function refreshCustomerQuotes(customer: { id: string; spaceId: string }): void {
   revalidatePath(`/spaces/${customer.spaceId}/customers/${customer.id}`);
 }
+
+const refresh = (customer: CustomerRef): void => refreshCustomerQuotes(customer);
 
 // ---------- Đọc ----------
 

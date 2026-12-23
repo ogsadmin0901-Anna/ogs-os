@@ -2136,6 +2136,9 @@ model User {
   // ── Báo giá theo Nhãn (OGS-176) ──
   quotesCreated          Quote[]                  @relation("QuoteCreatedBy")
   brandBriefsUpdated     BrandBrief[]             @relation("BrandBriefUpdatedBy")
+  /// Yêu cầu soạn DRAFT báo giá + deck / điểm chấm file DRAFT (OGS-200).
+  proposalDraftRequests  ProposalDraftRequest[]   @relation("ProposalDraftRequestCreatedBy")
+  agentScoresGiven       AgentScore[]             @relation("AgentScoreScoredBy")
   /// Mục tiêu GMV / NMV của Nhãn (OGS-213): lần upload file mục tiêu, lần sửa số thực tế.
   brandSalesTargetUploads BrandSalesTargetUpload[] @relation("BrandSalesTargetUploadedBy")
   brandSalesActualsUpdated BrandSalesActual[]      @relation("BrandSalesActualUpdatedBy")
@@ -4531,6 +4534,8 @@ model Quote {
   confirmation QuoteConfirmation?
   /// Phụ lục V6.3 soạn theo báo giá này (OGS-177).
   annexes      Annex[]
+  /// File DRAFT báo giá của Proposal Agent đã đưa vào thành phiên bản này (OGS-200).
+  proposalDraftFile ProposalDraftFile?
 
   @@unique([brandId, version])
   @@index([clientId])
@@ -7097,6 +7102,8 @@ model BrandBrief {
   updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   services BrandBriefService[]
+  /// Yêu cầu soạn DRAFT (OGS-200) — mới nhất = createdAt mới nhất.
+  draftRequests ProposalDraftRequest[]
 
   @@index([updatedById])
   @@map("brand_brief")
@@ -7118,6 +7125,80 @@ model BrandBriefService {
   @@unique([briefId, serviceId])
   @@index([serviceId])
   @@map("brand_brief_service")
+}
+
+// ── Brief đề xuất → DRAFT báo giá + deck của Proposal Agent AG-07 (OGS-200) ──
+// Trạng thái soạn nằm ở brand_brief.status (AGENT_DANG_SOAN / DA_CO_DRAFT) — bảng yêu cầu KHÔNG có cột trạng thái riêng.
+// Xoá Nhãn / khách → brief → yêu cầu → file → điểm xoá theo Cascade (như quotes, brand_brief). Xoá phiên bản báo giá → file.quote_id = null.
+
+/// Loại file DRAFT: QUOTATION = Google Sheet báo giá, PROPOSAL = Google Slides deck.
+enum ProposalDraftKind {
+  QUOTATION
+  PROPOSAL
+}
+
+/// Điểm chấm 1 file DRAFT của agent: Dùng nguyên / Có sửa / Sai.
+enum AgentScoreValue {
+  USED_AS_IS
+  EDITED
+  WRONG
+}
+
+/// 1 lần bấm Soạn ở tab Brief đề xuất (OGS-200). Yêu cầu sửa → cùng dòng, round + 1, revision_note = ghi chú gần nhất. Soạn lại → dòng mới.
+model ProposalDraftRequest {
+  id           String     @id @default(cuid(2)) @db.VarChar(30)
+  briefId      String     @map("brief_id") @db.VarChar(30)
+  brief        BrandBrief @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  round        Int        @default(1)
+  revisionNote String?    @map("revision_note") @db.Text
+  createdById  String     @map("created_by") @db.VarChar(30)
+  createdBy    User       @relation("ProposalDraftRequestCreatedBy", fields: [createdById], references: [id])
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  files ProposalDraftFile[]
+
+  @@index([briefId, createdAt])
+  @@index([createdById])
+  @@map("proposal_draft_requests")
+}
+
+/// File DRAFT agent trả về cho 1 round của yêu cầu (lần này nạp bằng scripts/seed-proposal-draft-fake.ts). OS chỉ lưu link Google.
+model ProposalDraftFile {
+  id             String               @id @default(cuid(2)) @db.VarChar(30)
+  requestId      String               @map("request_id") @db.VarChar(30)
+  request        ProposalDraftRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  round          Int
+  kind           ProposalDraftKind
+  title          String               @db.VarChar(300)
+  url            String               @db.VarChar(2000)
+  /// Dòng kiểm giá agent ghi (chỉ file báo giá) — vd "giá giữ nguyên theo Master Quotation". OS chỉ hiển thị.
+  priceCheckNote String?              @map("price_check_note") @db.Text
+  /// Phiên bản báo giá tạo từ file này (Đưa vào Báo giá) — duy nhất: 1 file chỉ tạo 1 phiên bản.
+  quoteId        String?              @unique @map("quote_id") @db.VarChar(30)
+  quote          Quote?               @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  score AgentScore?
+
+  @@index([requestId, round])
+  @@map("proposal_draft_files")
+}
+
+/// Agent Scorecard — mỗi file DRAFT 1 điểm, chấm lại thì ghi đè (upsert theo draft_file_id).
+model AgentScore {
+  id          String            @id @default(cuid(2)) @db.VarChar(30)
+  agentCode   String            @map("agent_code") @db.VarChar(20)
+  draftFileId String            @unique @map("draft_file_id") @db.VarChar(30)
+  draftFile   ProposalDraftFile @relation(fields: [draftFileId], references: [id], onDelete: Cascade)
+  score       AgentScoreValue
+  scoredById  String            @map("scored_by") @db.VarChar(30)
+  scoredBy    User              @relation("AgentScoreScoredBy", fields: [scoredById], references: [id])
+  scoredAt    DateTime          @default(now()) @map("scored_at") @db.Timestamptz(3)
+
+  @@index([agentCode])
+  @@index([scoredById])
+  @@map("agent_scores")
 }
 
 // ── Mục tiêu GMV / NMV của Nhãn (OGS-213 — Anna duyệt 23/12) ──

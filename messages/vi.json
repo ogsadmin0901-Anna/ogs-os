@@ -7259,7 +7259,8 @@
             "daDu": "Đã đủ 15 ô bắt buộc",
             "dichVu": "Dịch vụ đã chọn",
             "fileDraft": "File DRAFT",
-            "chuaCo": "Chưa có"
+            "chuaCo": "Chưa có",
+            "soFile": "{count} file"
           },
           "status": {
             "DANG_DIEN": "Đang điền",
@@ -7376,7 +7377,55 @@
           "chuaLuu": "Có thay đổi chưa lưu",
           "luuLanCuoi": "Lưu lần cuối {time} bởi {name}",
           "chuaCoBrief": "Nhãn chưa có brief — điền rồi bấm Lưu.",
-          "luu": "Lưu"
+          "luu": "Lưu",
+          "draft": {
+            "tieuDe": "Bản DRAFT",
+            "goiY": "Proposal Agent (AG-07) soạn báo giá (Google Sheet) và deck (Google Slides) từ brief đã lưu. Chấm từng file để ghi vào Agent Scorecard.",
+            "soan": "Soạn",
+            "soanTieuDe": "Soạn báo giá và deck",
+            "xacNhanSoan": "Gửi brief này cho Proposal Agent soạn báo giá và deck?",
+            "huy": "Huỷ",
+            "conThieu": "Còn thiếu: {fields}",
+            "daGuiSoan": "Đã gửi brief cho Proposal Agent — đang soạn",
+            "lamMoi": "Làm mới",
+            "lanSoan": "Vòng {round} · {name} bấm Soạn lúc {time}",
+            "ghiChuSuaGanNhat": "Ghi chú sửa gần nhất: {note}",
+            "chuaCoDraft": "Chưa có bản DRAFT nào.",
+            "dangChoDraft": "Proposal Agent đang soạn — bấm Làm mới sau ít phút để xem bản DRAFT.",
+            "khongThucHienDuoc": "Chưa làm được — dữ liệu trên màn hình vẫn giữ nguyên, thử lại",
+            "cot": {
+              "loai": "Loại",
+              "ten": "Tên file",
+              "kiemGia": "Dòng kiểm giá",
+              "chamDiem": "Chấm điểm",
+              "baoGia": "Báo giá"
+            },
+            "kind": {
+              "QUOTATION": "Báo giá",
+              "PROPOSAL": "Deck"
+            },
+            "score": {
+              "USED_AS_IS": "Dùng nguyên",
+              "EDITED": "Có sửa",
+              "WRONG": "Sai"
+            },
+            "chamDiemFile": "Chấm điểm {name}",
+            "chamBoi": "{name} chấm lúc {time}",
+            "chuaCoDongKiemGia": "Chưa có dòng kiểm giá",
+            "duaVaoBaoGia": "Đưa vào Báo giá",
+            "xacNhanDuaVaoBaoGia": "Tạo phiên bản báo giá mới v{version} cho nhãn {brand}? Các phiên bản cũ giữ nguyên link và ngày.",
+            "taoPhienBan": "Tạo phiên bản",
+            "daTaoPhienBan": "Đã tạo phiên bản v{version}",
+            "yeuCauSua": "Yêu cầu sửa",
+            "yeuCauSuaTieuDe": "Yêu cầu Proposal Agent sửa bản DRAFT",
+            "ghiChu": "Ghi chú cần sửa",
+            "ghiChuPlaceholder": "Ví dụ: tăng số buổi livestream lên 8 buổi/tháng, deck dùng màu theo Brand",
+            "ghiChuGoiY": "Bắt buộc, tối đa {max} ký tự. Agent soạn lại theo brief mới nhất và ghi chú này.",
+            "nhapGhiChu": "Nhập ghi chú cần sửa",
+            "guiYeuCauSua": "Gửi yêu cầu sửa",
+            "daGuiYeuCauSua": "Đã gửi yêu cầu sửa — Agent đang soạn lại",
+            "luuTruoc": "Brief có thay đổi chưa lưu — bấm Lưu trước, Agent soạn theo brief đã lưu"
+          }
         },
         "salesTarget": {
           "tieuDe": "Mục tiêu NMV của Nhãn",
@@ -13951,6 +14000,17 @@
     "briefLogoKhongHopLe": "Logo không hợp lệ — tải ảnh logo lên lại",
     "briefBangDichVuKhongHopLe": "Bảng Dịch vụ không hợp lệ — kiểm lại số lượng, số tháng, discount",
     "briefDichVuKhongCo": "Dịch vụ không có trong danh mục hoặc đã ngừng dùng",
-    "briefDichVuTrung": "Mỗi dịch vụ chỉ chọn 1 lần"
+    "briefDichVuTrung": "Mỗi dịch vụ chỉ chọn 1 lần",
+    "draftKhongCoQuyen": "Bạn không có quyền soạn hoặc xem bản DRAFT của nhãn này — chỉ CEO và Manager phụ trách khách",
+    "draftAgentDangSoan": "Agent đang soạn, chờ xong rồi thử lại",
+    "draftBriefConThieuO": "Brief còn thiếu ô bắt buộc: {codes}",
+    "draftChuaCoDeSua": "Chưa có bản DRAFT để yêu cầu sửa — bấm Soạn trước",
+    "draftBriefVuaDoiTrangThai": "Brief vừa đổi trạng thái — tải lại trang rồi thử lại",
+    "draftNhapGhiChuSua": "Nhập ghi chú yêu cầu sửa",
+    "draftGhiChuSuaToiDa": "Ghi chú yêu cầu sửa tối đa {max} ký tự",
+    "draftDiemKhongHopLe": "Điểm chấm không hợp lệ — chọn Dùng nguyên, Có sửa hoặc Sai",
+    "draftKhongTimThayFile": "Không tìm thấy file DRAFT",
+    "draftChiFileBaoGia": "Chỉ file báo giá mới đưa vào Báo giá được",
+    "draftFileDaTaoPhienBan": "File này đã tạo phiên bản v{version}"
   }
 }
