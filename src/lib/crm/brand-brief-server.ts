@@ -1,15 +1,16 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { ActionError } from "@/lib/action-error";
 import { isId } from "@/lib/ids";
 import { R2_PUBLIC_URL } from "@/lib/r2";
 import type { AuthSession } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { canOpenCustomer } from "@/lib/tasks/work-view-model";
+import { isQuoteReviewer } from "@/lib/quotes/quote-server";
 import {
   BRIEF_MSG,
   BRIEF_REQUIRED_TOTAL,
+  BriefError,
   EMPTY_BRIEF,
   briefCan,
   briefIssueMessage,
@@ -39,29 +40,28 @@ import {
 // được khách theo canOpenCustomer + là thành viên space CRM của khách (trừ CEO / Admin) → không thì 404. Discount (%): scope all hoặc
 // nhóm ceo / manager — người khác gửi discount_pct → 403. Danh mục Dịch vụ chỉ đọc, không có cột giá.
 
-/** Lỗi brief có mã HTTP riêng (API /api/v1 đọc `httpStatus`; server action hiện câu như ActionError thường). */
-export class BriefError extends ActionError {
-  constructor(
-    message: string,
-    readonly httpStatus: number,
-  ) {
-    super(message);
-  }
-}
+export { BriefError } from "@/lib/crm/brand-brief-model";
 
 const forbidden = () => new BriefError(BRIEF_MSG.forbidden, 403);
 const notFound = () => new BriefError(BRIEF_MSG.brandNotFound, 404);
 
-interface BriefBrand {
+export interface BriefBrand {
   id: string;
   name: string;
   industry: string | null;
   logoUrl: string | null;
   customerId: string;
+  /** Nhãn đã ẩn (lưu trữ). */
+  archived: boolean;
+  /** Khách của Nhãn — dùng kiểm quyền Báo giá / DRAFT (OGS-200). */
+  customer: { id: string; name: string; spaceId: string; ownerId: string | null; teamId: string | null };
 }
 
-/** Kiểm quyền + nạp Nhãn. Ném 403 (vai không được) / 404 (không có Nhãn, khách ngoài phạm vi). */
-async function loadBriefBrand(session: AuthSession, brandId: unknown): Promise<{ brand: BriefBrand; can: BriefCan }> {
+/**
+ * Kiểm quyền + nạp Nhãn. Ném 403 (vai không được) / 404 (không có Nhãn, khách ngoài phạm vi). OGS-200 (khối Bản DRAFT —
+ * proposal-draft-server.ts) dùng lại, không viết luật riêng.
+ */
+export async function loadBriefBrand(session: AuthSession, brandId: unknown): Promise<{ brand: BriefBrand; can: BriefCan }> {
   const scope = session.user.workScope;
   const can = briefCan(scope);
   if (!can.edit || !scope) throw forbidden();
@@ -72,14 +72,23 @@ async function loadBriefBrand(session: AuthSession, brandId: unknown): Promise<{
       id: true,
       name: true,
       logoUrl: true,
+      archivedAt: true,
       industry: { select: { name: true } },
-      customer: { select: { id: true, spaceId: true, ownerId: true, teamId: true } },
+      customer: { select: { id: true, name: true, spaceId: true, ownerId: true, teamId: true } },
     },
   });
   if (!row || !canOpenCustomer(scope, row.customer)) throw notFound();
   if (scope.kind !== "all" && !(await loadCustomerPolicy(session, row.customer.spaceId))) throw notFound();
   return {
-    brand: { id: row.id, name: row.name, industry: row.industry?.name ?? null, logoUrl: row.logoUrl, customerId: row.customer.id },
+    brand: {
+      id: row.id,
+      name: row.name,
+      industry: row.industry?.name ?? null,
+      logoUrl: row.logoUrl,
+      customerId: row.customer.id,
+      archived: !!row.archivedAt,
+      customer: row.customer,
+    },
     can,
   };
 }
@@ -126,6 +135,11 @@ export interface BrandBriefView {
   catalog: BriefCatalogItem[];
   can_edit: boolean;
   can_discount: boolean;
+  /**
+   * OGS-200: thấy khối "Bản DRAFT" (Soạn, chấm, Yêu cầu sửa, Đưa vào Báo giá) — CEO / Manager rà báo giá của khách. GET brief KHÔNG kèm dữ
+   * liệu DRAFT (API riêng /api/v1/brands/<id>/proposal-draft).
+   */
+  can_draft: boolean;
 }
 
 const BRIEF_SELECT = {
@@ -156,7 +170,7 @@ async function loadCatalog(selected: readonly string[]): Promise<BriefCatalogIte
   return rows.map((r) => ({ id: r.id, no: r.no, group_name: r.groupName, name: r.name, unit: r.unit, is_percent: isPercentUnit(r.unit), active: r.active }));
 }
 
-async function viewOf(brand: BriefBrand, can: BriefCan, row: BriefRow | null): Promise<BrandBriefView> {
+async function viewOf(session: AuthSession, brand: BriefBrand, can: BriefCan, row: BriefRow | null): Promise<BrandBriefView> {
   const stored = storedOf(row);
   const catalog = await loadCatalog(stored.services.map((s) => s.service_id));
   const missing = missingRequired(stored.fields, { name: brand.name, industry: brand.industry });
@@ -172,6 +186,7 @@ async function viewOf(brand: BriefBrand, can: BriefCan, row: BriefRow | null): P
     catalog,
     can_edit: can.edit,
     can_discount: can.discount,
+    can_draft: isQuoteReviewer(session, brand.customer),
   };
 }
 
@@ -181,7 +196,7 @@ async function viewOf(brand: BriefBrand, can: BriefCan, row: BriefRow | null): P
 export async function brandBriefFor(session: AuthSession, brandId: unknown): Promise<BrandBriefView> {
   const { brand, can } = await loadBriefBrand(session, brandId);
   const row = await db.brandBrief.findUnique({ where: { brandId: brand.id }, select: BRIEF_SELECT });
-  return viewOf(brand, can, row);
+  return viewOf(session, brand, can, row);
 }
 
 /** Logo hợp lệ: file tải lên thư mục brand-briefs/<brandId>- của kho, logo của hồ sơ Nhãn, hoặc logo brief đang lưu. */
@@ -246,5 +261,5 @@ export async function saveBrandBriefFor(session: AuthSession, brandId: unknown, 
     }
     return tx.brandBrief.findUniqueOrThrow({ where: { id: brief.id }, select: BRIEF_SELECT });
   });
-  return viewOf(brand, can, row);
+  return viewOf(session, brand, can, row);
 }

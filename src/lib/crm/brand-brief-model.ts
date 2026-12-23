@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ActionError } from "@/lib/action-error";
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import { isCommercialScope } from "@/lib/crm/customer-profile-model";
 
@@ -358,6 +359,21 @@ export function briefCan(scope: WorkViewScope | undefined): BriefCan {
 }
 
 // ---------- Câu lỗi ----------
+
+/**
+ * Lỗi brief có mã HTTP riêng (API /api/v1 đọc `httpStatus`; server action hiện câu như ActionError thường). `details` = dữ liệu kèm câu lỗi
+ * trong JSON của API (vd OGS-200: `{ missing: ["A04", …] }` khi bấm Soạn còn thiếu ô bắt buộc). Thuần (không server-only) để kho ghi
+ * DRAFT (proposal-draft-store.ts) và test dùng chung; brand-brief-server.ts export lại.
+ */
+export class BriefError extends ActionError {
+  constructor(
+    message: string,
+    readonly httpStatus: number,
+    readonly details?: Readonly<Record<string, unknown>>,
+  ) {
+    super(message);
+  }
+}
 
 export const BRIEF_MSG = {
   forbidden: "Bạn không có quyền xem hoặc sửa brief của nhãn này",

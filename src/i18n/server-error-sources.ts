@@ -1392,4 +1392,17 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   briefBangDichVuKhongHopLe: "Bảng Dịch vụ không hợp lệ — kiểm lại số lượng, số tháng, discount",
   briefDichVuKhongCo: "Dịch vụ không có trong danh mục hoặc đã ngừng dùng",
   briefDichVuTrung: "Mỗi dịch vụ chỉ chọn 1 lần",
+  // OGS-200: khối Bản DRAFT của tab Brief đề xuất (src/lib/crm/proposal-draft-model.ts DRAFT_MSG; API /api/v1/brands/<id>/proposal-draft*,
+  // /api/v1/proposal-draft-files/<id>/* trả nguyên câu)
+  draftKhongCoQuyen: "Bạn không có quyền soạn hoặc xem bản DRAFT của nhãn này — chỉ CEO và Manager phụ trách khách",
+  draftAgentDangSoan: "Agent đang soạn, chờ xong rồi thử lại",
+  draftBriefConThieuO: "Brief còn thiếu ô bắt buộc: {codes}",
+  draftChuaCoDeSua: "Chưa có bản DRAFT để yêu cầu sửa — bấm Soạn trước",
+  draftBriefVuaDoiTrangThai: "Brief vừa đổi trạng thái — tải lại trang rồi thử lại",
+  draftNhapGhiChuSua: "Nhập ghi chú yêu cầu sửa",
+  draftGhiChuSuaToiDa: "Ghi chú yêu cầu sửa tối đa {max} ký tự",
+  draftDiemKhongHopLe: "Điểm chấm không hợp lệ — chọn Dùng nguyên, Có sửa hoặc Sai",
+  draftKhongTimThayFile: "Không tìm thấy file DRAFT",
+  draftChiFileBaoGia: "Chỉ file báo giá mới đưa vào Báo giá được",
+  draftFileDaTaoPhienBan: "File này đã tạo phiên bản v{version}",
 };

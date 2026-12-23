@@ -7258,7 +7258,8 @@
             "daDu": "All 15 required fields filled",
             "dichVu": "Services selected",
             "fileDraft": "DRAFT file",
-            "chuaCo": "None yet"
+            "chuaCo": "None yet",
+            "soFile": "{count, plural, one {# file} other {# files}}"
           },
           "status": {
             "DANG_DIEN": "In progress",
@@ -7375,7 +7376,55 @@
           "chuaLuu": "Unsaved changes",
           "luuLanCuoi": "Last saved {time} by {name}",
           "chuaCoBrief": "This brand has no brief yet — fill it in and click Save.",
-          "luu": "Save"
+          "luu": "Save",
+          "draft": {
+            "tieuDe": "DRAFT files",
+            "goiY": "Proposal Agent (AG-07) drafts the quotation (Google Sheet) and deck (Google Slides) from the saved brief. Score each file for the Agent Scorecard.",
+            "soan": "Draft",
+            "soanTieuDe": "Draft quotation and deck",
+            "xacNhanSoan": "Send this brief to Proposal Agent to draft the quotation and deck?",
+            "huy": "Cancel",
+            "conThieu": "Still missing: {fields}",
+            "daGuiSoan": "Brief sent to Proposal Agent — drafting",
+            "lamMoi": "Refresh",
+            "lanSoan": "Round {round} · {name} clicked Draft at {time}",
+            "ghiChuSuaGanNhat": "Latest revision note: {note}",
+            "chuaCoDraft": "No DRAFT yet.",
+            "dangChoDraft": "Proposal Agent is drafting — click Refresh in a few minutes to see the DRAFT.",
+            "khongThucHienDuoc": "Could not complete — the data on screen is unchanged, try again",
+            "cot": {
+              "loai": "Type",
+              "ten": "File name",
+              "kiemGia": "Price check",
+              "chamDiem": "Score",
+              "baoGia": "Quotation"
+            },
+            "kind": {
+              "QUOTATION": "Quotation",
+              "PROPOSAL": "Deck"
+            },
+            "score": {
+              "USED_AS_IS": "Used as is",
+              "EDITED": "Edited",
+              "WRONG": "Wrong"
+            },
+            "chamDiemFile": "Score {name}",
+            "chamBoi": "Scored by {name} at {time}",
+            "chuaCoDongKiemGia": "No price check line yet",
+            "duaVaoBaoGia": "Add to Quotation",
+            "xacNhanDuaVaoBaoGia": "Create new quotation version v{version} for brand {brand}? Older versions keep their links and dates.",
+            "taoPhienBan": "Create version",
+            "daTaoPhienBan": "Version v{version} created",
+            "yeuCauSua": "Request changes",
+            "yeuCauSuaTieuDe": "Ask Proposal Agent to revise the DRAFT",
+            "ghiChu": "What to change",
+            "ghiChuPlaceholder": "E.g. raise livestreams to 8 sessions/month, use brand colours for the deck",
+            "ghiChuGoiY": "Required, up to {max} characters. The agent redrafts from the latest brief and this note.",
+            "nhapGhiChu": "Enter what to change",
+            "guiYeuCauSua": "Send change request",
+            "daGuiYeuCauSua": "Change request sent — the agent is redrafting",
+            "luuTruoc": "The brief has unsaved changes — click Save first, the agent drafts from the saved brief"
+          }
         }
       }
     },
@@ -13661,6 +13710,17 @@
     "briefLogoKhongHopLe": "Invalid logo — upload the logo image again",
     "briefBangDichVuKhongHopLe": "The Services table is invalid — check quantity, months, discount",
     "briefDichVuKhongCo": "Service isn't in the catalog or is no longer offered",
-    "briefDichVuTrung": "Each service can only be selected once"
+    "briefDichVuTrung": "Each service can only be selected once",
+    "draftKhongCoQuyen": "You are not allowed to draft or view DRAFT files for this brand — only the CEO and the client's Manager",
+    "draftAgentDangSoan": "The agent is drafting, wait until it finishes and try again",
+    "draftBriefConThieuO": "The brief is missing required fields: {codes}",
+    "draftChuaCoDeSua": "There is no DRAFT to revise yet — click Draft first",
+    "draftBriefVuaDoiTrangThai": "The brief status just changed — reload the page and try again",
+    "draftNhapGhiChuSua": "Enter a revision note",
+    "draftGhiChuSuaToiDa": "Revision note can be at most {max} characters",
+    "draftDiemKhongHopLe": "Invalid score — choose Used as is, Edited or Wrong",
+    "draftKhongTimThayFile": "DRAFT file not found",
+    "draftChiFileBaoGia": "Only quotation files can be added to Quotation",
+    "draftFileDaTaoPhienBan": "This file already created version v{version}"
   }
 }
