@@ -70,6 +70,17 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "components.peopleHome.", words: [...V63_NAMES, "offer"] },
   // OGS-192: tab AI-Powered Management — tên nhóm cảnh báo Commerce · Finance · Project giữ nguyên như Mockup V6.3.
   { prefix: "components.ceo.aiAlerts.", words: [...V63_NAMES, "commerce", "project"] },
+  // OGS-199: tab Brief đề xuất — tên 35 mã / kênh / cột đúng nguyên văn mục 03c Mockup V6.3 (Anna 21/12): "Ngôn ngữ deck", "theme",
+  // "Tên concept", "Discount (%)", "commission", "Key learnings", "Solution mong muốn", "Insight", "Website / Eshop", "Facebook / Social
+  // commerce", "Zalo OA / Mini App", "Số shop", "Số tháng data", "Ngân sách media", "English" (giá trị Ngôn ngữ deck), "live".
+  {
+    prefix: "components.sales.brandPage.brief.",
+    words: [
+      "deck", "theme", "concept", "discount", "commission", "key", "learnings", "solution", "insight", "eshop", "social", "commerce",
+      "mini", "app", "english", "shop", "data", "media", "live", "external", "commercial", "no",
+    ],
+  },
+  { prefix: "serverErrors.brief", words: ["discount", "theme", "concept", "commercial"] },
 ];
 
 function allowedWord(key: string, word: string): boolean {
