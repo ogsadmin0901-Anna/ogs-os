@@ -1,0 +1,33 @@
+// OGS-229 — bộ lọc Năm + Tháng dùng chung (src/components/ui/year-month-filter.tsx). THUẦN, test: year-month-model.test.ts.
+// Giá trị là tháng "YYYY-MM"; không có "Cả năm" (màn nào cần thì thêm sau, không đổi giá trị hiện có).
+
+const MONTH_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+/** "YYYY-MM" hợp lệ (tháng 01–12). */
+export const isMonthKey = (value: unknown): value is string => typeof value === "string" && MONTH_RE.test(value);
+
+/** Tách "YYYY-MM" → { year, month } (month 1–12). */
+export function splitMonthKey(value: string): { year: number; month: number } {
+  return { year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) };
+}
+
+/** Ghép năm + tháng → "YYYY-MM". */
+export const monthKey = (year: number, month: number): string => `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
+
+/**
+ * Năm trong ô Năm: từ (năm nay − before) tới (năm nay + after), luôn gồm năm đang chọn; mới nhất trước.
+ * `today` = "YYYY-MM-DD" hoặc "YYYY-MM".
+ */
+export function yearOptions(value: string, today: string, before = 3, after = 1): number[] {
+  const current = Number(today.slice(0, 4));
+  const chosen = splitMonthKey(value).year;
+  const from = Math.min(current - before, chosen);
+  const to = Math.max(current + after, chosen);
+  return Array.from({ length: to - from + 1 }, (_, i) => to - i);
+}
+
+/** Đổi năm, giữ tháng. */
+export const withYear = (value: string, year: number): string => monthKey(year, splitMonthKey(value).month);
+
+/** Đổi tháng, giữ năm. */
+export const withMonth = (value: string, month: number): string => monthKey(splitMonthKey(value).year, month);

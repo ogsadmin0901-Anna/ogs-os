@@ -37,7 +37,9 @@ export function CalendarViewTabs({ view: serverView }: { view: CalendarPageView 
   const active = activeCalendarTab(view);
   // Khung hẹp: thanh chung 1 hàng chỉ vuốt ngang, tab đang chọn tự vào giữa (OGS-227).
   return (
+    // OGS-229: os-tab-scroll (ScrollTabsNav + OS_TAB_BAR_CLASS) đã cho 1 hàng, chỉ vuốt ngang, không trôi dọc, vuốt không kéo trang.
     <ScrollTabsNav ariaLabel={t("cheDoXemCalendar")} activeKey={view} className={`${OS_TAB_BAR_CLASS} inline-flex`}>
+
       {CALENDAR_TABS.map((key) => {
         const on = key === active;
         const href = tabHref(new URLSearchParams(params.toString()), key);

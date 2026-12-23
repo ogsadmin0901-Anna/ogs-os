@@ -418,6 +418,7 @@ function PlanTaskRow({
   onOpen,
   complete,
   onMore,
+  formatDay,
 }: {
   entry: MyWorkEntry;
   today: Ymd;
@@ -428,6 +429,7 @@ function PlanTaskRow({
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
   onMore?: (entry: MyWorkEntry) => void;
+  formatDay?: (day: Ymd) => string;
 }) {
   const t = useTranslations("components.myTasks.myWorkSpaces");
   const tTable = useTranslations("components.myTasks.myTasksTable");
@@ -474,7 +476,11 @@ function PlanTaskRow({
         title={deadlineHint(tFormat, entry, today, locale)}
         data-my-task-deadline
       >
-        {entry.deadline ? deadlineText(tFormat, entry.deadline, today, locale, entry.deadlineTime) : t("chuaCoHan")}
+        {entry.deadline
+          ? formatDay
+            ? [formatDay(entry.deadline), entry.deadlineTime].filter(Boolean).join(" ")
+            : deadlineText(tFormat, entry.deadline, today, locale, entry.deadlineTime)
+          : t("chuaCoHan")}
       </span>
       {onMore && <MoreButton entry={entry} onMore={onMore} />}
     </li>
@@ -491,6 +497,7 @@ export function PlanTaskList({
   onOpen,
   complete,
   onMore,
+  formatDay,
 }: {
   entries: readonly MyWorkEntry[];
   today: Ymd;
@@ -502,6 +509,8 @@ export function PlanTaskList({
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
   /** OGS-189: nút ⋯ → tấm sửa nhanh. */
   onMore?: (entry: MyWorkEntry) => void;
+  /** OGS-229: hạn ghi theo ngày tuyệt đối của màn gọi (vd Lịch "1/12/2026") thay "Hôm nay" / "14/10". */
+  formatDay?: (day: Ymd) => string;
 }) {
   const t = useTranslations("components.myTasks.myTasksTable");
   return (
@@ -518,6 +527,7 @@ export function PlanTaskList({
           onOpen={onOpen}
           complete={complete}
           onMore={onMore}
+          formatDay={formatDay}
         />
       ))}
     </ul>

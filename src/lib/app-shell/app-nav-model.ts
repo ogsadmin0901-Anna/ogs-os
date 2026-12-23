@@ -220,7 +220,7 @@ export function isCalendarPage(pathname: string, search: string): boolean {
 
 /** Trang ngoài 01–09 (mở từ menu người dùng): tiêu đề banner theo đường dẫn — khớp dài nhất. */
 const OTHER_PAGE_TITLES: readonly (readonly [path: string, title: string, id: string])[] = [
-  ["/calendar", "Calendar / Tuần làm việc", "calendar"],
+  ["/calendar", "Lịch", "calendar"], // OGS-229: 1 tiêu đề (bỏ "/ Tuần làm việc")
   ["/goals", "Goals", "goals"],
   ["/workflow", "Workflow", "workflow"],
   ["/quality", "Quality", "quality"],

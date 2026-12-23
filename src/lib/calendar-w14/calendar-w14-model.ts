@@ -2,13 +2,15 @@ import type { WorkItemStatus } from "@prisma/client";
 import { addDays, calendarWeekStart, isYmd, vnMinuteOfDay, vnYmd, type Ymd } from "@/lib/calendar-time";
 import { daysInMonth, monthStart } from "@/lib/calendar-month";
 import type { MyWorkEntry } from "@/lib/my-work-types";
+import type { AppLocale } from "@/i18n/locale";
 
 // OGS-208 — trang Lịch V6.3 (W14): 4 tab Tháng · Tuần · Board · Việc đọc CÙNG dữ liệu với màn Công việc (không bản sao việc).
 // THUẦN (client + server dùng chung), test: calendar-w14-model.test.ts. Luật (spec mục 5–7):
 //  - Mục lịch dựng lúc đọc: Việc / Việc con (hạn — giờ VN), Sự kiện OS (form W30 = TimeBlock), Live (ca live = TimeBlock isLiveShift),
 //    Sự kiện Google (chỉ đọc, không lưu DB).
-//  - Thanh lọc Tháng · Từ ngày · Đến ngày · PIC áp cho cả 4 tab; chọn Tháng → Từ / Đến về ngày đầu / cuối tháng.
-//  - Màu nhân sự: bảng 12 màu cố định theo mã nhân sự (id người dùng) — không lưu cột màu (G-màu). 2 người đang hiện trùng màu → báo.
+//  - Thanh lọc Năm · Tháng · PIC (Từ ngày / Đến ngày trong "Tuỳ chọn" — OGS-229) áp cho cả 4 tab; chọn tháng → Từ / Đến về đầu / cuối tháng.
+//  - Màu nhân sự (OGS-229, thay luật "theo mã, 12 màu" của OGS-208): cấp theo danh sách PIC đã bỏ bot, xếp theo ngày tạo tài khoản —
+//    không trùng, không đổi khi đổi tháng, không lưu cột màu. Bot (vai Agent) ẩn ở Tháng / Tuần / chú thích trừ khi PIC chọn đúng bot.
 //  - Board: đúng 5 cột Cần làm · Đang làm · Chờ duyệt · Hoàn thành · Tạm hoãn; chỉ Việc / Việc con, không Đã hủy, không Sự kiện / Live.
 
 /** Từ / Đến tối đa (ngày, tính cả 2 đầu) — chặn truy vấn quá rộng. */
@@ -21,6 +23,12 @@ export interface CalendarW14Person {
   id: string;
   name: string;
   avatarUrl?: string | null;
+}
+
+/** 1 lựa chọn ô PIC: kèm ngày tạo tài khoản (ISO — thứ tự cấp màu) và cờ bot (vai Agent). */
+export interface CalendarW14PicPerson extends CalendarW14Person {
+  createdAt: string;
+  isBot: boolean;
 }
 
 /** Sự kiện OS (TimeBlock không gắn việc) hoặc ca live (TimeBlock isLiveShift) — server đã ẩn nội dung người xem không được thấy. */
@@ -67,8 +75,10 @@ export interface CalendarW14Data {
   from: Ymd;
   to: Ymd;
   me: CalendarW14Person;
-  /** Danh sách lọc PIC — chỉ người mình được xem (server quyết theo phạm vi Công việc). */
-  people: CalendarW14Person[];
+  /** Danh sách lọc PIC — chỉ người mình được xem (server quyết theo phạm vi Công việc); người thật trước, bot (vai Agent) cuối. */
+  people: CalendarW14PicPerson[];
+  /** Mã mọi tài khoản bot (vai Agent) — ẩn mục của bot ở Tháng / Tuần / chú thích (kể cả bot ngoài danh sách PIC). */
+  botIds: string[];
   /** Mọi người dùng đang hoạt động — chọn Người tham dự ở form W30. */
   attendeeOptions: CalendarW14Person[];
   /** Việc / Việc con có hạn trong khoảng — cùng bản ghi màn Công việc. */
@@ -136,7 +146,7 @@ export function rangeError(range: DayRange): "invalid" | "order" | "tooLong" | n
 
 export const inRange = (day: Ymd, range: DayRange): boolean => day >= range.from && day <= range.to;
 
-// ---------- Màu nhân sự (12 màu cố định) ----------
+// ---------- Màu nhân sự (OGS-229: cấp theo danh sách PIC, không trùng) ----------
 
 export interface PersonColor {
   /** Viền / chấm / thanh màu. */
@@ -145,7 +155,7 @@ export interface PersonColor {
   soft: string;
 }
 
-/** Bảng 12 màu (thứ tự cố định — đổi thứ tự = đổi màu mọi người). */
+/** 12 màu dùng trước (thứ tự cố định — đổi thứ tự = đổi màu mọi người). Quá 12 người → sinh thêm theo HSL (personPalette). */
 export const PERSON_COLORS: readonly PersonColor[] = [
   { solid: "#7c3aed", soft: "#f3e8ff" },
   { solid: "#2563eb", soft: "#dbeafe" },
@@ -164,35 +174,101 @@ export const PERSON_COLORS: readonly PersonColor[] = [
 /** Màu của sự kiện Google (chữ G) — xám trung tính, không lẫn với màu nhân sự. */
 export const GOOGLE_COLOR: PersonColor = { solid: "#475569", soft: "#f1f5f9" };
 
-/** Vị trí màu của 1 nhân sự (FNV-1a trên mã nhân sự) — ổn định giữa server / trình duyệt / các lần tải. */
-export function personColorIndex(personId: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < personId.length; i++) {
-    hash ^= personId.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash % PERSON_COLORS.length;
+/** n màu HSL cách đều sắc độ (độ sáng `light` để 2 dãy sinh thêm không trùng nhau). */
+function hslSeries(n: number, light: number, offset: number): PersonColor[] {
+  return Array.from({ length: n }, (_, i) => {
+    const hue = Math.round(((offset + (i * 360) / n) % 360) * 10) / 10;
+    return { solid: `hsl(${hue} 65% ${light}%)`, soft: `hsl(${hue} 85% 93%)` };
+  });
 }
 
-export const personColor = (personId: string): PersonColor => PERSON_COLORS[personColorIndex(personId)];
+/** Bảng màu đủ cho `count` người: 12 màu sẵn trước, thiếu thì sinh thêm theo HSL cách đều sắc độ. Các màu luôn khác nhau. */
+export function personPalette(count: number): PersonColor[] {
+  const n = Math.max(0, Math.floor(count));
+  if (n <= PERSON_COLORS.length) return PERSON_COLORS.slice(0, n);
+  return [...PERSON_COLORS, ...hslSeries(n - PERSON_COLORS.length, 42, 15)];
+}
+
+/** Người trong danh sách cấp màu: ngày tạo tài khoản (ISO) + cờ bot (vai Agent — User.role SYSTEM). */
+export interface ColorPerson {
+  id: string;
+  createdAt?: string | null;
+  isBot?: boolean;
+}
+
+/** Màu đã cấp theo mã người — dùng chung cho lưới, danh sách ngày, chú thích. */
+export type PersonColors = ReadonlyMap<string, PersonColor>;
+
+const byCreated = (a: ColorPerson, b: ColorPerson) => {
+  const ac = a.createdAt ?? "";
+  const bc = b.createdAt ?? "";
+  if (ac !== bc) return ac < bc ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+};
+
+/**
+ * Cấp màu (spec OGS-229 mục 6): danh sách PIC của bộ lọc bỏ bot, xếp cố định theo ngày tạo tài khoản (cùng ngày → theo id), người thứ i
+ * nhận màu thứ i của personPalette. Màu chỉ phụ thuộc danh sách PIC (không theo người đang hiện) → đổi tháng không đổi màu; người mới tạo
+ * nhận màu cuối. Bot và người có mục nhưng ngoài danh sách (`extraIds`, vd tài khoản đã khoá) nhận màu từ dãy HSL riêng (độ sáng khác)
+ * → không trùng ai và không làm đổi màu của nhân sự.
+ */
+export function assignPersonColors(people: readonly ColorPerson[], extraIds: Iterable<string> = []): Map<string, PersonColor> {
+  const seen = new Set<string>();
+  const unique = people.filter((p) => !seen.has(p.id) && seen.add(p.id));
+  const humans = unique.filter((p) => !p.isBot).sort(byCreated);
+  const rest = [
+    ...unique.filter((p) => p.isBot).sort(byCreated).map((p) => p.id),
+    ...[...new Set(extraIds)].filter((id) => !seen.has(id)).sort(),
+  ];
+  const out = new Map<string, PersonColor>();
+  const palette = personPalette(humans.length);
+  humans.forEach((p, i) => out.set(p.id, palette[i]));
+  hslSeries(rest.length, 30, 0).forEach((color, i) => out.set(rest[i], color));
+  return out;
+}
+
+/** Màu của 1 người (chưa có trong bảng → xám như mục chưa giao). */
+export const personColor = (colors: PersonColors, personId: string): PersonColor => colors.get(personId) ?? GOOGLE_COLOR;
 
 /** Màu của 1 mục: Google → xám; còn lại theo PIC (chưa giao → xám nhạt). */
-export function entryColor(entry: Pick<CalendarW14Entry, "source" | "pic">): PersonColor {
+export function entryColor(entry: Pick<CalendarW14Entry, "source" | "pic">, colors: PersonColors): PersonColor {
   if (entry.source === "google") return GOOGLE_COLOR;
-  return entry.pic ? personColor(entry.pic.id) : GOOGLE_COLOR;
+  return entry.pic ? personColor(colors, entry.pic.id) : GOOGLE_COLOR;
 }
 
-/** Các cặp nhân sự đang hiện bị trùng màu (theo thứ tự danh sách; mỗi người chỉ ghép với người đầu tiên cùng màu). */
-export function colorClashes<P extends { id: string }>(people: readonly P[]): Array<[P, P]> {
-  const first = new Map<number, P>();
-  const out: Array<[P, P]> = [];
-  for (const person of people) {
-    const index = personColorIndex(person.id);
-    const owner = first.get(index);
-    if (owner) out.push([owner, person]);
-    else first.set(index, person);
-  }
-  return out;
+// ---------- Bot (OGS-229) ----------
+
+/** Bỏ mục của bot (PIC là bot) — trừ khi ô PIC đang chọn đúng bot đó. Dùng cho tab Tháng, Tuần (Board / Việc vẫn hiện việc của bot). */
+export function hideBotEntries<E extends Pick<CalendarW14Entry, "pic">>(entries: readonly E[], botIds: ReadonlySet<string>, pic: string | null): E[] {
+  if (botIds.size === 0) return [...entries];
+  return entries.filter((entry) => !entry.pic || !botIds.has(entry.pic.id) || entry.pic.id === pic);
+}
+
+/** Bỏ bot khỏi chú thích màu — trừ bot đang được chọn ở ô PIC. */
+export function hideBotPeople<P extends { id: string }>(people: readonly P[], botIds: ReadonlySet<string>, pic: string | null): P[] {
+  return people.filter((person) => !botIds.has(person.id) || person.id === pic);
+}
+
+// ---------- Định dạng ngày (OGS-229: 1 kiểu ngắn theo ngôn ngữ) ----------
+
+const EN_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** Ngày: vi "1/12/2026" · en "1 Dec 2026". */
+export function formatCalendarDay(ymd: Ymd, locale: AppLocale): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return locale === "en" ? `${d} ${EN_MONTHS[m - 1]} ${y}` : `${d}/${m}/${y}`;
+}
+
+/** Tháng "YYYY-MM": vi "Tháng 12/2026" · en "Dec 2026". */
+export function formatCalendarMonth(month: string, locale: AppLocale): string {
+  const y = Number(month.slice(0, 4));
+  const m = Number(month.slice(5, 7));
+  return locale === "en" ? `${EN_MONTHS[m - 1]} ${y}` : `Tháng ${m}/${y}`;
+}
+
+/** Tuần: "1/12/2026 – 7/12/2026" · "1 Dec 2026 – 7 Dec 2026". */
+export function formatCalendarWeek(weekStart: Ymd, locale: AppLocale): string {
+  return `${formatCalendarDay(weekStart, locale)} – ${formatCalendarDay(addDays(weekStart, 6), locale)}`;
 }
 
 // ---------- Dựng mục lịch ----------
@@ -342,6 +418,20 @@ export function gridWeeks(range: DayRange): Ymd[][] {
     weeks.push(Array.from({ length: 7 }, (_, i) => addDays(start, i)));
   }
   return weeks;
+}
+
+/** Chấm màu của 1 ô ngày (điện thoại): tối đa `max` màu theo PIC khác nhau, theo thứ tự mục; Google / chưa giao = chấm xám. */
+export function dayDots(entries: readonly Pick<CalendarW14Entry, "source" | "pic">[], colors: PersonColors, max = 3): PersonColor[] {
+  const seen = new Set<string>();
+  const out: PersonColor[] = [];
+  for (const entry of entries) {
+    if (out.length >= max) break;
+    const key = entry.source === "google" ? "google" : (entry.pic?.id ?? "none");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(entryColor(entry, colors));
+  }
+  return out;
 }
 
 // ---------- Tab Tuần ----------

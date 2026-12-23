@@ -141,7 +141,7 @@ test("banner: mục 01–09 chỉ hiện tên, không số; trang cũ lấy tên
   assert.equal(bannerFor("/calendar", "view=tasks", SPACES, "OGS OS").title, "Việc của tôi");
   assert.equal(bannerFor("/users/agents/x", "", SPACES, "OGS OS").title, "Agent AI");
   assert.equal(bannerFor("/users", "", SPACES, "OGS OS").title, "Users");
-  assert.equal(bannerFor("/calendar", "", SPACES, "OGS OS").title, "Calendar / Tuần làm việc");
+  assert.equal(bannerFor("/calendar", "", SPACES, "OGS OS").title, "Lịch");
   assert.equal(bannerFor("/la-hoac", "", SPACES, "OGS OS").title, "OGS OS");
 });
 
