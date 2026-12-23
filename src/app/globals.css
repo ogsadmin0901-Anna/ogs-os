@@ -652,6 +652,26 @@
 }
 
 @layer components {
+  /*
+   * OGS-228: ô ngày / ngày giờ co theo khung. Safari iPhone cho ô ngày bề rộng tối thiểu riêng + chữ căn giữa → ô tràn khung bên phải ở
+   * màn 390px. Mọi trình duyệt: không cho vượt khung; riêng iOS (có -webkit-touch-callout): bỏ kiểu ô gốc để bề rộng theo w-full.
+   */
+  .os-date-input {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .os-date-input::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
+  @supports (-webkit-touch-callout: none) {
+    .os-date-input {
+      display: block;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+  }
+
   /* Chuẩn nút: thường / rê chuột / bấm / khoá (disabled) / đang tải (aria-busy="true"). */
   .os-btn {
     display: inline-flex;

@@ -4,9 +4,9 @@
 // (chỉ loại người dùng có quyền tạo — quyền tính ở server: getQuickCreateMenu; chỉ 1 loại → mở thẳng form; không loại nào → ẩn nút).
 // Ngữ cảnh đọc từ đường dẫn: hồ sơ khách → điền sẵn khách (Deal, Task); dự án → điền sẵn dự án (Task). Khách / Deal dùng lại form
 // của tab CRM (quick-create-flows.tsx), lưu xong mở hồ sơ vừa tạo. Task: hộp tạo nhanh User Story / Task: Space (chọn sẵn space đang
-// mở), Loại, Tên, Mô tả (editor như màn chi tiết việc), Người làm, Sprint, Ngày làm (2 ô sau theo góp ý binh.lt 2026-11-26). Không
-// chọn sprint → vào Backlog (src/actions/quick-create.ts → createWorkItem). Tạo xong: toast "Đã tạo <mã>" + "Mở việc" mở popup sửa
-// việc ngay tại trang đang đứng (không chuyển trang).
+// mở), Loại, Tên, Mô tả (editor chế độ gọn — OGS-228), Người làm, Ngày làm. OGS-228: form của người dùng KHÔNG có ô Sprint → việc
+// vào nhóm chưa xếp sprint (API / bot vẫn gắn sprint được — src/actions/quick-create.ts → createWorkItem). Tạo xong: toast "Đã tạo
+// <mã>" + "Mở việc" mở popup sửa việc ngay tại trang đang đứng (không chuyển trang).
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
@@ -310,7 +310,6 @@ export function QuickCreateDialog({
   const spaceLabelId = useId();
   const typeLabelId = useId();
   const assigneeLabelId = useId();
-  const sprintLabelId = useId();
   const startDateId = useId();
   const projectLabelId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
@@ -323,7 +322,6 @@ export function QuickCreateDialog({
   const [assigneeId, setAssigneeId] = useState("");
   // OGS-175: việc Riêng tư — mặc định tắt; bật thì người làm phải là chính mình hoặc trống.
   const [isPrivate, setIsPrivate] = useState(false);
-  const [sprintId, setSprintId] = useState("");
   const [startDate, setStartDate] = useState("");
   const [showExtra, setShowExtra] = useState(false);
   const [extra, setExtra] = useState<QuickCreateExtra>(EMPTY_QUICK_CREATE_EXTRA);
@@ -385,7 +383,7 @@ export function QuickCreateDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Đổi space → nạp lại người làm + sprint của space đó (lựa chọn cũ đã bị xoá ở resetBelowSpace).
+  // Đổi space → nạp lại người làm của space đó (lựa chọn cũ đã bị xoá ở resetBelowSpace).
   useEffect(() => {
     if (!spaceId) return;
     let alive = true;
@@ -409,11 +407,10 @@ export function QuickCreateDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, saving]);
 
-  /** Space đổi → bỏ người làm / sprint / người phối hợp của space cũ. */
+  /** Space đổi → bỏ người làm / người phối hợp của space cũ. */
   const resetBelowSpace = (nextSpace: QuickCreateSpace | null) => {
     setTypeId(initialQuickCreateTypeId(nextSpace));
     setAssigneeId("");
-    setSprintId("");
     setExtra((x) => ({ ...x, collaboratorIds: [], reviewerId: "", remindUserIds: [] }));
     setCustomerError(null);
     setBrandError(null);
@@ -445,8 +442,8 @@ export function QuickCreateDialog({
 
   const options = optionsState?.spaceId === spaceId ? optionsState : null;
   const optionsReady = options?.status === "ready";
-  // OGS-132: Task của staff (space CRM / người làm là người thật) → form gọn: ẩn Sprint + Giờ công dự kiến (không gửi lên).
-  // Admin hệ thống bấm "Hiện trường nâng cao" để hiện lại (không lưu).
+  // OGS-132: Task của staff (space CRM / người làm là người thật) → form gọn: ẩn Giờ công dự kiến (không gửi lên).
+  // Admin hệ thống bấm "Hiện trường nâng cao" để hiện lại (không lưu). OGS-228: ô Sprint bỏ hẳn khỏi form.
   const typeKind = space?.types.find((t) => t.id === typeId)?.kind;
   const compactRule = isCompactWorkItem(
     { typeName: typeKind === "task" || !space?.types.length ? "Task" : (typeKind ?? null) },
@@ -459,10 +456,6 @@ export function QuickCreateDialog({
   const assigneeOptions = useMemo(
     () => [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }, ...personOptions(options?.members ?? [])],
     [options?.members, tr],
-  );
-  const sprintOptions = useMemo(
-    () => [{ value: "", label: tr("chuaXepSprintBacklog") }, ...(options?.sprints ?? []).map((sp) => ({ value: sp.id, label: sp.label }))],
-    [options?.sprints, tr],
   );
   const pendingPlaceholder = (ready: string) => (!spaceId ? tr("chonSpaceTruoc") : options?.status === "loading" ? tr("dangTai") : ready);
   const privateBlocked = privateAssigneeBlocked({ isPrivate, assigneeId, ownerId: options?.viewerId });
@@ -489,7 +482,6 @@ export function QuickCreateDialog({
         title: title.trim(),
         description: quickCreateDescription(description),
         assigneeId: assigneeId || undefined,
-        sprintId: (!compact && sprintId) || undefined,
         startDate: startDate || undefined,
         projectId: inProject ? project?.id : clients ? target.projectId || undefined : undefined,
         customerId: clients ? target.customerId : undefined,
@@ -701,10 +693,10 @@ export function QuickCreateDialog({
             <div>
               <span className={LABEL}>{tr("moTa")}</span>
               {/* Việc chưa có nên chưa dán / tải ảnh được — editor tự nhắc tạo việc trước (upload = null). */}
-              <RichTextEditor value={description} onChange={setDescription} placeholder={tr("moTaViecCanLam")} upload={null} />
+              <RichTextEditor value={description} onChange={setDescription} placeholder={tr("moTaViecCanLam")} upload={null} compact />
             </div>
 
-            <div className={cn("grid gap-4", compact ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+            <div className="grid gap-4 sm:grid-cols-2">
               <div className="min-w-0">
                 <span id={assigneeLabelId} className={LABEL}>
                   {tr("nguoiLam")}
@@ -720,21 +712,6 @@ export function QuickCreateDialog({
                   disabled={!spaceId || saving || !optionsReady}
                 />
               </div>
-              {!compact && <div className="min-w-0">
-                <span id={sprintLabelId} className={LABEL}>
-                  {tr("sprint")}
-                </span>
-                <CustomSelect
-                  value={sprintId}
-                  onChange={setSprintId}
-                  options={sprintOptions}
-                  placeholder={pendingPlaceholder(tr("chuaXepSprintBacklog"))}
-                  aria-labelledby={sprintLabelId}
-                  alwaysSearchable
-                  emptyText={tr("khongCoSprintNaoKhop")}
-                  disabled={!spaceId || saving || !optionsReady}
-                />
-              </div>}
               <div className="min-w-0">
                 <label htmlFor={startDateId} className={LABEL}>
                   {tr("ngayLam")}
@@ -745,7 +722,7 @@ export function QuickCreateDialog({
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                   disabled={saving}
-                  className={cn(INPUT, "disabled:opacity-60")}
+                  className={cn(INPUT, "os-date-input disabled:opacity-60")}
                 />
               </div>
             </div>

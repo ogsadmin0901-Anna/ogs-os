@@ -15,7 +15,7 @@ import TextAlign from "@tiptap/extension-text-align";
 import Highlight from "@tiptap/extension-highlight";
 import { Color } from "@tiptap/extension-color";
 import { TextStyle } from "@tiptap/extension-text-style";
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { EditorUploadTarget } from "@/lib/rich-media";
 import { linkifyHtml } from "@/lib/linkify";
 import { useMediaOrigin } from "@/components/rich-text/media-origin";
@@ -24,6 +24,7 @@ import { SAFE_REL, SafeLink, createSafeImage, createVideo } from "@/components/r
 import { UploadPlaceholder } from "@/components/rich-text/upload-placeholder";
 import { editorUploadState, insertEditorFiles, pastedFiles } from "@/components/rich-text/editor-uploads";
 import { InsertMediaButton } from "@/components/rich-text/insert-media-button";
+import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 interface Props {
@@ -39,6 +40,11 @@ interface Props {
   upload?: EditorUploadTarget | null;
   /** true khi còn ảnh / tệp đang tải lên, false khi đã xong hết (form khoá nút Gửi / Lưu trong lúc tải). */
   onUploadingChange?: (uploading: boolean) => void;
+  /**
+   * OGS-228: chế độ gọn cho form tạo việc (điện thoại 390px) — thanh công cụ 1 hàng (Đậm, Nghiêng, Danh sách, Checklist, Link, Đính
+   * kèm; các nút còn lại gom vào nút "Thêm"), ô soạn thấp và tự cao lên khi gõ. Mặc định tắt: màn chi tiết việc, bình luận… giữ thanh đầy đủ.
+   */
+  compact?: boolean;
 }
 
 /** Ảnh / video / chip tệp trong nội dung (chip: link có class "rte-file" — xem lib/rich-media). */
@@ -69,7 +75,7 @@ function stripEmptyHtml(html: string): string {
   return out;
 }
 
-export function RichTextEditor({ value, onChange, placeholder: placeholderProp, autoFocus = false, readOnly = false, upload, onUploadingChange }: Props) {
+export function RichTextEditor({ value, onChange, placeholder: placeholderProp, autoFocus = false, readOnly = false, upload, onUploadingChange, compact = false }: Props) {
   // Chế độ xem: URL gõ / dán thành chữ thường cũng thành link bấm được (mở tab mới) — linkify.ts; HTML vẫn qua SafeLink.
   const tEditor = useTranslations("components.richTextEditor");
   const placeholder = placeholderProp ?? tEditor("themMoTa");
@@ -139,7 +145,7 @@ export function RichTextEditor({ value, onChange, placeholder: placeholderProp, 
         return true;
       },
       attributes: {
-        class: `prose prose-sm max-w-none ${MEDIA_CONTENT_CLASS} ${readOnly ? "[&_p]:my-0 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0" : "min-h-[140px] px-3 py-2"} focus:outline-none text-[13px] [&_p.is-editor-empty:first-child::before]:text-slate-400 [&_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_p.is-editor-empty:first-child::before]:float-left [&_p.is-editor-empty:first-child::before]:pointer-events-none [&_p.is-editor-empty:first-child::before]:h-0`,
+        class: `prose prose-sm max-w-none ${MEDIA_CONTENT_CLASS} ${readOnly ? "[&_p]:my-0 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0" : compact ? "min-h-[72px] max-h-[45vh] overflow-y-auto px-3 py-2" : "min-h-[140px] px-3 py-2"} focus:outline-none text-[13px] [&_p.is-editor-empty:first-child::before]:text-slate-400 [&_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_p.is-editor-empty:first-child::before]:float-left [&_p.is-editor-empty:first-child::before]:pointer-events-none [&_p.is-editor-empty:first-child::before]:h-0`,
       },
     },
     onUpdate({ editor }) {
@@ -181,7 +187,7 @@ export function RichTextEditor({ value, onChange, placeholder: placeholderProp, 
 
   return (
     <div className="rounded-md border border-slate-300 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 transition">
-      <Toolbar editor={editor} upload={upload} track={track} />
+      <Toolbar editor={editor} upload={upload} track={track} compact={compact} />
       <EditorContent editor={editor} />
     </div>
   );
@@ -207,16 +213,28 @@ const HIGHLIGHT_COLORS = [
   { key: "red", value: "#fecaca" },
 ];
 
-function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUploadTarget | null | undefined; track: (delta: 1 | -1) => void }) {
+function Toolbar({
+  editor,
+  upload,
+  track,
+  compact,
+}: {
+  editor: Editor;
+  upload: EditorUploadTarget | null | undefined;
+  track: (delta: 1 | -1) => void;
+  compact: boolean;
+}) {
   const t = useTranslations("components.richTextEditor");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreId = useId();
   const Btn = ({ active, disabled, onClick, title, children }: { active?: boolean; disabled?: boolean; onClick: () => void; title: string; children: React.ReactNode }) => (
     <button type="button" onClick={onClick} title={title} disabled={disabled}
-      className={`flex h-7 min-w-[28px] items-center justify-center rounded px-1.5 text-[12px] font-semibold transition-colors ${active ? "bg-blue-100 text-blue-700" : "text-slate-600 hover:bg-slate-100"} ${disabled ? "opacity-30 cursor-not-allowed" : ""}`}>
+      className={`flex h-7 min-w-[28px] shrink-0 items-center justify-center rounded px-1.5 text-[12px] font-semibold transition-colors ${active ? "bg-blue-100 text-blue-700" : "text-slate-600 hover:bg-slate-100"} ${disabled ? "opacity-30 cursor-not-allowed" : ""}`}>
       {children}
     </button>
   );
 
-  const Sep = () => <div className="mx-1 h-4 w-px bg-slate-200" />;
+  const Sep = () => <div className="mx-1 h-4 w-px shrink-0 bg-slate-200" />;
 
   function setLink() {
     const prev = editor.getAttributes("link").href ?? "";
@@ -226,21 +244,24 @@ function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUplo
     else editor.chain().focus().setLink({ href: url }).run();
   }
 
-  return (
-    <div className="flex items-center gap-0.5 border-b border-slate-200 px-2 py-1.5 flex-wrap bg-slate-50/50">
-      {/* Text style */}
+  const headings = (
+    <>
       <Btn title={t("heading1")} active={editor.isActive("heading", { level: 1 })} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}>H1</Btn>
       <Btn title={t("heading2")} active={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}>H2</Btn>
       <Btn title={t("heading3")} active={editor.isActive("heading", { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}>H3</Btn>
-      <Sep />
-
-      {/* Marks */}
-      <Btn title={t("boldB")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><span className="font-bold">B</span></Btn>
-      <Btn title={t("italicI")} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><span className="italic">I</span></Btn>
+    </>
+  );
+  const bold = <Btn title={t("boldB")} active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}><span className="font-bold">B</span></Btn>;
+  const italic = <Btn title={t("italicI")} active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}><span className="italic">I</span></Btn>;
+  const otherMarks = (
+    <>
       <Btn title={t("underlineU")} active={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()}><span className="underline">U</span></Btn>
       <Btn title={t("strike")} active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}><span className="line-through">S</span></Btn>
       <Btn title={t("inlineCode")} active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>{`</>`}</Btn>
-
+    </>
+  );
+  const colors = (
+    <>
       {/* Color */}
       <div className="relative group">
         <Btn title={t("textColor")} onClick={() => {}}><span style={{ borderBottom: `2px solid ${editor.getAttributes("textStyle").color || "#475569"}` }}>A</span></Btn>
@@ -268,32 +289,117 @@ function Toolbar({ editor, upload, track }: { editor: Editor; upload: EditorUplo
           ))}
         </div>
       </div>
-      <Sep />
-
-      {/* Lists */}
-      <Btn title={t("bulletList")} active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>•</Btn>
-      <Btn title={t("orderedList")} active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1.</Btn>
-      <Btn title={t("taskList")} active={editor.isActive("taskList")} onClick={() => editor.chain().focus().toggleTaskList().run()}>☑</Btn>
+    </>
+  );
+  const bulletList = <Btn title={t("bulletList")} active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>•</Btn>;
+  const orderedList = <Btn title={t("orderedList")} active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>1.</Btn>;
+  const taskList = <Btn title={t("taskList")} active={editor.isActive("taskList")} onClick={() => editor.chain().focus().toggleTaskList().run()}>☑</Btn>;
+  const blocks = (
+    <>
       <Btn title={t("quote")} active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>{t("text")}</Btn>
       <Btn title={t("codeBlock")} active={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>{"{}"}</Btn>
-      <Sep />
-
-      {/* Align */}
+    </>
+  );
+  const align = (
+    <>
       <Btn title={t("alignLeft")} active={editor.isActive({ textAlign: "left" })} onClick={() => editor.chain().focus().setTextAlign("left").run()}>⇤</Btn>
       <Btn title={t("alignCenter")} active={editor.isActive({ textAlign: "center" })} onClick={() => editor.chain().focus().setTextAlign("center").run()}>↔</Btn>
       <Btn title={t("alignRight")} active={editor.isActive({ textAlign: "right" })} onClick={() => editor.chain().focus().setTextAlign("right").run()}>⇥</Btn>
+    </>
+  );
+  const link = <Btn title={t("link")} active={editor.isActive("link")} onClick={setLink}>🔗</Btn>;
+  const media = <InsertMediaButton state={editorUploadState(upload)} onFiles={(files) => insertEditorFiles(editor, upload, files, editor.state.selection.from, track)} />;
+  const tableRule = (
+    <>
+      <Btn title={t("insertTable")} onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>▦</Btn>
+      <Btn title={t("horizontalRule")} onClick={() => editor.chain().focus().setHorizontalRule().run()}>―</Btn>
+    </>
+  );
+  const history = (
+    <>
+      <Btn title={t("undoZ")} disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}>↶</Btn>
+      <Btn title={t("redoZ")} disabled={!editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}>↷</Btn>
+    </>
+  );
+
+  // OGS-228: thanh gọn — 1 hàng nút hay dùng + nút "Thêm" mở hàng chứa các nút còn lại (ngay dưới, không đè nội dung).
+  if (compact) {
+    return (
+      <div className="border-b border-slate-200 bg-slate-50/50" data-rte-toolbar="compact">
+        <div className="flex flex-nowrap items-center gap-0.5 px-2 py-1.5">
+          {bold}
+          {italic}
+          <Sep />
+          {bulletList}
+          {taskList}
+          <Sep />
+          {link}
+          {media}
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+            aria-controls={moreId}
+            title={t("themNutDinhDang")}
+            className={`ml-auto flex h-7 shrink-0 items-center gap-0.5 rounded px-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${moreOpen ? "bg-blue-100 text-blue-700" : "text-slate-600 hover:bg-slate-100"}`}
+          >
+            {t("them")}
+            <ChevronDown size={14} aria-hidden className={`transition-transform ${moreOpen ? "rotate-180" : ""}`} />
+          </button>
+        </div>
+        {moreOpen && (
+          <div id={moreId} className="flex flex-wrap items-center gap-0.5 border-t border-slate-200 px-2 py-1.5">
+            {headings}
+            <Sep />
+            {otherMarks}
+            {colors}
+            <Sep />
+            {orderedList}
+            {blocks}
+            <Sep />
+            {align}
+            <Sep />
+            {tableRule}
+            <Sep />
+            {history}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-0.5 border-b border-slate-200 px-2 py-1.5 flex-wrap bg-slate-50/50">
+      {/* Text style */}
+      {headings}
+      <Sep />
+
+      {/* Marks */}
+      {bold}
+      {italic}
+      {otherMarks}
+      {colors}
+      <Sep />
+
+      {/* Lists */}
+      {bulletList}
+      {orderedList}
+      {taskList}
+      {blocks}
+      <Sep />
+
+      {/* Align */}
+      {align}
       <Sep />
 
       {/* Insert */}
-      <Btn title={t("link")} active={editor.isActive("link")} onClick={setLink}>🔗</Btn>
-      <InsertMediaButton state={editorUploadState(upload)} onFiles={(files) => insertEditorFiles(editor, upload, files, editor.state.selection.from, track)} />
-      <Btn title={t("insertTable")} onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>▦</Btn>
-      <Btn title={t("horizontalRule")} onClick={() => editor.chain().focus().setHorizontalRule().run()}>―</Btn>
+      {link}
+      {media}
+      {tableRule}
       <Sep />
 
       {/* History */}
-      <Btn title={t("undoZ")} disabled={!editor.can().undo()} onClick={() => editor.chain().focus().undo().run()}>↶</Btn>
-      <Btn title={t("redoZ")} disabled={!editor.can().redo()} onClick={() => editor.chain().focus().redo().run()}>↷</Btn>
+      {history}
     </div>
   );
 }
