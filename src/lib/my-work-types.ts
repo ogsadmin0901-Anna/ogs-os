@@ -2,6 +2,7 @@ import type { Priority, WorkItemStatus } from "@prisma/client";
 import type { Ymd } from "@/lib/calendar-time";
 import type { CalendarChecklistCount, CalendarPerson, CalendarWorkItemType } from "@/lib/time-block-types";
 import type { WorkStageView } from "@/lib/work-stage-model";
+import type { MyWorkSpaceRow } from "@/lib/my-work-space-model";
 
 // Kiểu dữ liệu trang "Việc của tôi" (/my-tasks) — server loader (src/lib/my-work.ts) ↔ UI (src/components/my-tasks).
 // Module THUẦN (chỉ kiểu): client import được. Thời gian theo phút, tính từ khối thời gian trên Calendar của space
@@ -27,9 +28,15 @@ export interface MyWorkNamed {
   name: string;
 }
 
+/** Khách của việc (OGS-187: + mã khách — tính màu Không gian). */
+export interface MyWorkCustomer extends MyWorkNamed {
+  code?: string | null;
+}
+
 /**
  * Phạm vi xem của tab My Tasks (OGS-56): "mine" = việc giao cho tôi; "team" = thêm việc giao cho thành viên phòng tôi làm Trưởng
- * phòng (+ phòng con); "company" = mọi việc tôi đọc được (admin hệ thống). Mọi phạm vi đều gồm việc chờ tôi duyệt (Người duyệt = tôi). Server kiểm quyền.
+ * phòng (+ phòng con); "company" = mọi việc tôi đọc được (admin hệ thống). OGS-179: việc chờ tôi duyệt KHÔNG trộn vào nữa — chỉ ở nút
+ * "Chờ tôi duyệt" (src/lib/approvals). Server kiểm quyền.
  */
 export type MyWorkScope = "mine" | "team" | "company";
 
@@ -83,15 +90,17 @@ interface MyWorkBase {
   /** Dự án (qua Epic cha → SpaceProjectEpic; subtask: theo việc cha). null = việc không thuộc dự án. */
   project: MyWorkNamed | null;
   /** Khách hàng (WorkItem.customer; subtask: của việc cha). */
-  customer: MyWorkNamed | null;
+  customer: MyWorkCustomer | null;
   /** Người được giao. */
   assignee: MyWorkNamed | null;
-  /** Thẻ "Chờ tôi duyệt" (OGS-151): Người duyệt = người xem và đang Chờ duyệt (IN_REVIEW). Subtask luôn false (không có Người duyệt). */
-  waitingForMe: boolean;
   /** Không gian (workspace — OGS-171) của việc; subtask theo việc cha. null / thiếu = chưa gán. */
   workspace?: string | null;
   /** Việc đã đóng: lúc hoàn thành ≈ lần cập nhật cuối (ISO). Chưa đóng → null / thiếu (OGS-173). */
   closedAt?: string | null;
+  /** WorkArea (OGS-171) của việc; subtask theo việc cha — để nhận việc FIN gắn khách (OGS-187). */
+  area?: string | null;
+  /** Ghi chú (mô tả, đã bỏ thẻ, cắt ngắn) — chỉ để ô Tìm việc tìm (OGS-187). */
+  note?: string | null;
 }
 
 export interface MyWorkItemEntry extends MyWorkBase {
@@ -127,28 +136,10 @@ export interface MyWorkDoneEntry {
   doneAt: string;
 }
 
-/** Deal tôi phụ trách còn mở (tab "Deal tôi phụ trách" — OGS-151). Bấm = mở Deal ở hồ sơ khách (`href`). */
-export interface MyWorkDealEntry {
-  id: string;
-  /** Mã deal (DEAL001) — chưa có thì mã việc; null nếu cả hai đều chưa có. */
-  code: string | null;
-  title: string;
-  space: MyWorkSpace;
-  customer: MyWorkNamed | null;
-  /** Pipeline Stage hiện tại. */
-  stage: { name: string; color: string } | null;
-  /** Ngày dự kiến chốt "YYYY-MM-DD". */
-  expectedCloseDate: Ymd | null;
-  dealValue: number | null;
-  currency: string | null;
-  /** Tab Deal của hồ sơ khách mở sẵn deal; deal chưa gắn khách → trang việc. */
-  href: string;
-}
-
 /** Nhóm việc agent của trang "Chờ tôi": chờ duyệt code · bước người · Cần người · PO đề xuất. */
 export type MyWorkAiGroup = "codeReview" | "humanStep" | "needsHuman" | "planProposal";
 
-/** 1 dòng tab "AI cần tôi xử lý" (chỉ Admin hệ thống — OGS-151). Bấm = mở `href` (như trang "Chờ tôi"). */
+/** 1 dòng tab "AI cần tôi xử lý" (OGS-187: CEO — ceo / v63_ceo — và Admin hệ thống). Bấm = mở `href` (như trang "Chờ tôi"). */
 export interface MyWorkAiEntry {
   key: string;
   group: MyWorkAiGroup;
@@ -182,15 +173,27 @@ export interface MyWorkData {
   recentlyDone: MyWorkDoneEntry[];
   /** Số việc / subtask vượt trần → chỉ hiện phần đầu. */
   capped: boolean;
-  /** Tab "Deal tôi phụ trách": Deal còn mở của chính người xem (mọi phạm vi). */
-  deals: MyWorkDealEntry[];
-  /** Tab "AI cần tôi xử lý" — null = người xem không phải Admin hệ thống (không có tab). */
+  /** Tab "AI cần tôi xử lý" — null = người xem không phải CEO / Admin hệ thống (không có tab). OGS-187: bỏ tab Deal. */
   ai: MyWorkAiEntry[] | null;
+  /**
+   * OGS-187: Không gian người xem được thấy theo bảng quyền V6.3 (cột trái, ô lọc, chip) — kể cả Không gian 0 việc. Thiếu = chỉ 5
+   * Không gian cũ (dữ liệu cũ).
+   */
+  spaces?: MyWorkSpaceRow[];
   /**
    * OGS-173: kế hoạch đã tải — chế độ + ngày mốc. `entries` gồm mọi việc trong khoảng của chế độ đó (không trần 300; lọc ưu tiên /
    * Không gian / ô trạng thái ở client — my-work-plan-model.ts) + việc chưa xong hạn 7 ngày tới (cột phải) + "Chưa có hạn" (Ngày).
    */
   plan?: { view: "day" | "week" | "month"; from: Ymd } | null;
+}
+
+/**
+ * Chấm lịch nhỏ (OGS-187): ngày trong tháng có việc người xem thấy (mọi trạng thái) → khoá Không gian của các việc ngày đó (client lọc
+ * theo Không gian đang chọn). `month` = ngày 1 của tháng.
+ */
+export interface MyTaskDayMarks {
+  month: Ymd;
+  days: Record<Ymd, string[]>;
 }
 
 /** Trần số work item / subtask mở mỗi loại (loader cắt, UI báo). */

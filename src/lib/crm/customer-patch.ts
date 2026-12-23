@@ -53,6 +53,14 @@ export const customerExtrasSchema = z.object(
       .array(z.string({ error: "Product line không hợp lệ" }).min(1).max(40), { error: "Product line không hợp lệ" })
       .max(PRODUCT_LINES_PER_CUSTOMER_MAX, `Chọn tối đa ${PRODUCT_LINES_PER_CUSTOMER_MAX} Product line`)
       .optional(),
+    /**
+     * OGS-169: trạng thái khách 5 giá trị (API) + lý do hủy (bắt buộc khi vào Đã hủy) — kiểm ở setCustomerStatus (customer-status-db.ts).
+     * Giá trị lạ để setCustomerStatus báo câu lỗi riêng.
+     */
+    status: z.unknown().optional(),
+    cancelReason: z.string({ error: "Lý do hủy không hợp lệ" }).max(10_000, "Lý do hủy tối đa 500 ký tự").nullish(),
+    /** OGS-169: nhóm phụ trách khách (chỉ CEO / Admin đổi — canSetCustomerTeam). "" / null = bỏ nhóm. */
+    teamId: optionalText(40, "Nhóm phụ trách"),
   },
   { error: "Dữ liệu khách hàng không hợp lệ" },
 );

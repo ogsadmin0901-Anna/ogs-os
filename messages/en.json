@@ -40,7 +40,8 @@
           "khongTaiDuocTuanCua": "Couldn't load the product's week",
           "calendar": "Calendar",
           "khongTaiDuocCaLive": "Couldn't load live shifts. Check your connection, then click Try again.",
-          "caLiveDuocGiaoCho": "Live shifts assigned to you today and upcoming — click Check-in when your shift starts"
+          "caLiveDuocGiaoCho": "Live shifts assigned to you today and upcoming — click Check-in when your shift starts",
+          "moTaLichW14": "One calendar, reading the same task data. No copies."
         }
       },
       "ceo": {
@@ -50,29 +51,8 @@
           "dangThuLai": "Retrying…",
           "thuLai": "Try again"
         },
-        "list": {
-          "page": {
-            "taiThoiDiemXem": "at time of viewing",
-            "ky": "Period: {value}",
-            "tongQuanCEO": "CEO overview",
-            "danhSach": "List · {value}",
-            "nguon": "{scope} · Source: {value}{value2}",
-            "banGhi": " · {total} records",
-            "quayLaiTongQuan": "← Back to overview",
-            "kyKhongHopLe": "Invalid period"
-          },
-          "loading": {
-            "dangTaiDanhSach": "Loading list"
-          }
-        },
         "loading": {
           "dangTaiTongQuanCEO": "Loading CEO overview"
-        },
-        "page": {
-          "tongQuanCEO": "CEO overview",
-          "tinhHinhDieuHanhTheo": "Operations by period — figures counted automatically from existing data, only what you are allowed to see.",
-          "kyKhongHopLe": "Invalid period",
-          "kyChuaCoDealDu": "Period {value} has no deals, projects or tasks needing attention with the current filters."
         }
       },
       "error": {
@@ -117,6 +97,28 @@
             "title": "Reassignment queue",
             "subtitle": "Tasks of locked accounts — pick a new assignee for each. Tasks keep the previous assignee until reassigned."
           }
+        },
+        "salary": {
+          "page": {
+            "title": "Salary effective history",
+            "subtitle": "Each employee's salary levels by effective date. Every view is logged."
+          }
+        },
+        "accounts": {
+          "page": {
+            "title": "Accounts & permissions",
+            "subtitle": "Login accounts, roles and permissions of each person."
+          }
+        },
+        "attendance": {
+          "page": {
+            "title": "Attendance & OT",
+            "sapCo": "Coming soon",
+            "moTa": "Timesheets and overtime (OT) will show here once Attendance is ready.",
+            "baoCaoTitle": "Attendance & OT report",
+            "baoCaoMoTa": "View approved OT hours by period and department, export Excel and lock periods on the Attendance & OT page.",
+            "moBaoCao": "Open report"
+          }
         }
       },
       "notFound": {
@@ -152,7 +154,30 @@
                 "khongMoDuocKhachHang": "Couldn't open the customer",
                 "hoSoKhachHang": "Customer profile",
                 "noiDung": "Content",
-                "binhLuanVeKhachHang": "Comments on customer"
+                "binhLuanVeKhachHang": "Comments on customer",
+                "hopDongDaChuyen": "Contracts & Payments have moved to the Brand / Project pages. Meanwhile, people with access can view contracts and invoices in Finance.",
+                "hoatDong": "Activity"
+              },
+              "brands": {
+                "brandId": {
+                  "page": {
+                    "nhanDaAn": "Hidden brand",
+                    "tabsLabel": "Brand content",
+                    "tab": {
+                      "overview": "Overview",
+                      "brief": "Proposal brief",
+                      "pre-contract": "Pre-contract work",
+                      "quotes": "Quotes & confirmation",
+                      "pre-sign": "Pre-signing delivery work",
+                      "annexes": "Annexes & PRJ",
+                      "plan-budget": "Plan & budget",
+                      "projects": "Projects",
+                      "commerce": "Commercial operations",
+                      "sales-target": "GMV/NMV targets"
+                    },
+                    "khachCoMa": "{name} ({code})"
+                  }
+                }
               }
             },
             "loading": {
@@ -165,7 +190,13 @@
                 "dangTaiDuAn": "Loading project"
               },
               "page": {
-                "banChuaXemDuocDu": "You can't view this project yet"
+                "banChuaXemDuocDu": "You can't view this project yet",
+                "clientTab": {
+                  "overview": "Overview",
+                  "services": "Services",
+                  "tasks": "Tasks",
+                  "annexFiles": "Annexes & files"
+                }
               }
             },
             "loading": {
@@ -437,6 +468,22 @@
           "subtitle": "Manage users and their roles",
           "agentAi": "Agent AI"
         }
+      },
+      "feedback": {
+        "page": {
+          "title": "Send feedback",
+          "tabsLabel": "Send feedback page tabs",
+          "tabSend": "Send feedback",
+          "tabMine": "My feedback",
+          "tabInbox": "Feedback inbox",
+          "tabAdmin": "Admin"
+        }
+      },
+      "team": {
+        "page": {
+          "title": "My team",
+          "noiDung": "Team members and the clients the team handles"
+        }
       }
     },
     "layout": {
@@ -460,6 +507,45 @@
       "conCauChuaChon": "{missing} questions still unanswered",
       "daChonSanTheoDe": "Pre-selected according to the AI's suggestions — just change the ones you disagree with.",
       "dangChoNguoiLienQuan": "Waiting for the people involved to reply."
+    },
+    "approvals": {
+      "myApprovals": {
+        "nut": "Awaiting my approval",
+        "nutAria": "Awaiting my approval: {count} items",
+        "tieuDe": "Awaiting my approval",
+        "dong": "Close",
+        "dangTai": "Loading items awaiting approval…",
+        "khongTaiDuoc": "Couldn't load the approval list",
+        "trong": "Nothing is waiting for your approval",
+        "loiChung": "Couldn't complete this — try again in a few minutes",
+        "nhom": {
+          "quote": "Quotes",
+          "annex": "Annexes",
+          "plan": "Plans",
+          "budget": "Budgets",
+          "task": "Tasks"
+        },
+        "capMot": "Level 1",
+        "capCeo": "CEO level",
+        "nguoiTrinhNgay": "Submitted by {name} · {date}",
+        "nguoiTrinh": "Submitted by {name}",
+        "ngayTrinh": "Submitted {date}",
+        "moChiTiet": "Open details",
+        "moChiTietAria": "Open details: {title}",
+        "duyet": "Approve",
+        "dangDuyet": "Approving…",
+        "traSua": "Request changes",
+        "khongCoTraSua": "This step has no Request changes — open details to edit the draft",
+        "daDuyet": "Approved: {title}",
+        "daTraSua": "Changes requested: {title}",
+        "traSuaTieuDe": "Request changes: {title}",
+        "lyDo": "Reason for changes",
+        "lyDoGoiY": "Say what needs fixing so the submitter can redo it",
+        "canLyDo": "Enter a reason for the changes",
+        "huy": "Cancel",
+        "guiTraSua": "Send request",
+        "dangGui": "Sending…"
+      }
     },
     "branding": {
       "appearanceSettingsForm": {
@@ -587,7 +673,12 @@
       "ceoOverview": "CEO Overview",
       "trangChuFinance": "Finance Home",
       "trangChuPeople": "People Home",
-      "heThong": "System"
+      "heThong": "System",
+      "taiKhoanVaQuyen": "Accounts & permissions",
+      "lichSuHieuLucLuong": "Salary effective history",
+      "teamCuaToi": "My team",
+      "guiGopY": "Send feedback",
+      "nhanHang": "Brands"
     },
     "calendar": {
       "productWeek": {
@@ -660,7 +751,7 @@
           "dangLam": "In progress",
           "choDuyet": "In review",
           "hoanThanh": "Done",
-          "biChan": "Blocked",
+          "biChan": "On hold",
           "huy": "Cancelled",
           "khoiLichKhongGanViec": "{base} · Calendar block without a task",
           "han": "Due {key}{title} · {value} · {progress}%",
@@ -852,9 +943,11 @@
       },
       "workWeek": {
         "calendarViewTabs": {
-          "calendar": "Calendar",
-          "toanDoi": "Whole team",
-          "cheDoXemCalendar": "Calendar view mode"
+          "cheDoXemCalendar": "Calendar view mode",
+          "thang": "Month",
+          "tuan": "Week",
+          "board": "Board",
+          "viec": "Tasks"
         },
         "daily": {
           "dailyAttachments": {
@@ -1064,93 +1157,394 @@
           "caTuan": "whole week",
           "daLamUocLuong": "worked / estimated"
         }
+      },
+      "w14": {
+        "google": {
+          "tieuDe": "Google Calendar",
+          "chuaKetNoi": "Not connected. Connect to see your Google calendar.",
+          "canKetNoiLai": "Your Google connection expired or was revoked. Reconnect to see your Google calendar.",
+          "chuaCauHinh": "Google connection isn't enabled on this server — ask an admin to set it up.",
+          "daKetNoi": "Connected {email} · {minutes, plural, =0 {just updated} one {updated # minute ago} other {updated # minutes ago}}",
+          "dangTai": "Connected {email} · loading Google calendar…",
+          "daKetNoiNgan": "Connected {email}",
+          "moGoogle": "Open Google Calendar ↗",
+          "ngatKetNoi": "Disconnect",
+          "dangNgat": "Disconnecting…",
+          "ketNoi": "Connect Google Calendar",
+          "ketNoiLai": "Reconnect Google Calendar",
+          "thuLai": "Try again",
+          "ghiChu": "Events marked G come from Google Calendar. Each person connects only their own calendar.",
+          "xacNhanTieuDe": "Disconnect Google Calendar?",
+          "xacNhanMoTa": "Google events will no longer show on the Calendar. Disconnecting also removes the connection used to create Google Meet; you'll need to reconnect to create Meet links.",
+          "khongCoTieuDe": "(No title)",
+          "loiDocGoogle": "Couldn't read your Google calendar. Items on Ogs OS still show."
+        },
+        "filter": {
+          "thang": "Month",
+          "chonThang": "Pick a month",
+          "tuNgay": "From",
+          "denNgay": "To",
+          "pic": "PIC",
+          "tatCaNhanSu": "All staff",
+          "dangTai": "Loading…",
+          "chuThich": "Colour legend by person",
+          "googleCalendar": "Google Calendar",
+          "trungMau": "Two people share the same calendar colour",
+          "khongCoKetQua": "No results for this filter.",
+          "loiThuTu": "End date must be on or after the start date.",
+          "loiQuaDai": "You can view at most {days} days at a time.",
+          "loiNgay": "Invalid date."
+        },
+        "entry": {
+          "chuaGiao": "Unassigned",
+          "goiY": "{title} · {pic}",
+          "goiYGoogle": "{title} · {pic} · open in Google Calendar",
+          "khongGio": "—"
+        },
+        "month": {
+          "mucNgay": "Items on {day}",
+          "luoiThang": "Month grid",
+          "soMuc": "{count, plural, one {# item} other {# items}}",
+          "themMuc": "+{count} more",
+          "danhSachMuc": "Items in range",
+          "ngay": "Date",
+          "muc": "Item",
+          "gioVn": "Time (VN)"
+        },
+        "week": {
+          "tuanTruoc": "Previous week",
+          "tuanSau": "Next week",
+          "ngay": "Date",
+          "muc": "Item",
+          "loai": "Type",
+          "gioVn": "Time (VN)",
+          "pic": "PIC",
+          "trangThai": "Status",
+          "loaiViec": "Task",
+          "loaiViecCon": "Subtask",
+          "loaiSuKien": "Event",
+          "loaiLive": "Live"
+        },
+        "board": {
+          "canLam": "To do",
+          "dangLam": "In progress",
+          "choDuyet": "In review",
+          "hoanThanh": "Done",
+          "tamHoan": "On hold",
+          "khongCoQuyenSua": "You can't edit this task",
+          "doiTrangThai": "Change status: {title}",
+          "khongDoiDuoc": "Couldn't change the task status"
+        },
+        "eventForm": {
+          "taoSuKien": "New event",
+          "suaSuKien": "Edit event",
+          "xemSuKien": "Event",
+          "chiXem": "View only — only the event creator can edit",
+          "tieuDe": "Title",
+          "ngay": "Date",
+          "gio": "Start and end time",
+          "gioBatDau": "Start time",
+          "gioKetThuc": "End time",
+          "nguoiThamDu": "Attendees",
+          "ghiChu": "Notes",
+          "khongCo": "None",
+          "loiTieuDe": "Enter the event title",
+          "loiNgay": "Pick a date",
+          "loiGio": "Enter start and end time",
+          "loiGioKetThuc": "End time must be at least {minutes} minutes after start time",
+          "daTao": "Event created",
+          "daLuu": "Event saved",
+          "khongLuuDuoc": "Couldn't save the event",
+          "huy": "Cancel",
+          "dong": "Close",
+          "luu": "Save",
+          "dangLuu": "Saving…"
+        },
+        "view": {
+          "khongTaiDuoc": "Couldn't load the calendar",
+          "dangTai": "Loading calendar",
+          "loiGoogle": "Couldn't read your Google calendar",
+          "daKetNoiGoogle": "Connected to Google: {email}",
+          "chuaKetNoiDuoc": "Couldn't connect to Google",
+          "daNgatGoogle": "Google Calendar disconnected",
+          "khongNgatDuoc": "Couldn't disconnect Google",
+          "thuLai": "Try again",
+          "vuotTran": "This range has too many items — only the first ones are shown. Narrow From / To to see everything.",
+          "themSuKien": "Event",
+          "themViec": "Task"
+        }
       }
     },
     "ceo": {
-      "ceoCards": {
-        "moDanhSach": "{value}: {count} — open list",
-        "xemDanhSach": "View list →",
-        "ky": "Period: {value}",
-        "capNhatLuc": "Updated at {updatedAt}",
-        "nguon": "Source: {deals}",
-        "nguon2": "Source: {projects}",
-        "taskQuaHanChoDuyet": "Overdue / in-review tasks",
-        "quaHanChoDuyetTai": "Overdue: {period} · In review: at time of viewing",
-        "nguon3": "Source: {overdue}",
-        "quaHan": "Overdue",
-        "choDuyet": "In review",
-        "duKienThuVsDa": "Expected receipts vs Reconciled",
-        "nguonChuaCo": "Source: not available",
-        "agentAiTask": "AI agents: {overdue} overdue · {review} in review",
-        "cachDemDeal": "How it's counted: open deals due on or before the last day of the period (incl. overdue); open deals with no due date are not in the main number and are counted separately as \"no close date\".",
-        "chuaCoNgayChot": "No close date: {count}",
-        "khachHang": "Customers",
-        "tongKhachAria": "Total customers: {count}",
-        "khachMoiTrongKy": "+{count} new customers in period",
-        "theoTrangThai": "Customers by profile status",
-        "chuaCoTrangThai": "No status",
-        "moDanhSachKhach": "{name}: {count} customers — open customer list",
-        "chuaCoKhach": "No customers in the CRM spaces you can view.",
-        "theoPic": "By PIC",
-        "theoNguon": "By lead source",
-        "khac": "Other",
-        "chuaCoPic": "No PIC",
-        "chuaCoNguon": "No source",
-        "cachDemKhach": "Total = current customers (not by period) · New = created in {period}",
-        "nguonKhach": "Source: Customers – all CRM spaces you can view",
-        "viecChuaGanNguoi": "Unassigned work",
-        "cachDemViecChuaGan": "How it's counted: people's work (AI agents excluded) with no assignee, not Done / Cancelled, in every space — not limited to the selected period.",
-        "moViecChuaGan": "Unassigned work: {count} — open All work",
-        "moTatCaViec": "Open All work →"
-      },
-      "ceoExportButton": {
-        "daXuatDong": "Exported {count} rows",
-        "khongXuatDuocCSV": "Couldn't export CSV",
-        "dangXuat": "Exporting…",
-        "xuatCSV": "Export CSV"
-      },
-      "ceoFilterBar": {
-        "moiTeam": "All teams",
-        "ngungSuDung": "{name} (no longer used)",
-        "moiKhach": "All customers",
-        "tuNgay": "From date",
-        "denNgay": "To date",
-        "thangNay": "This month",
-        "team": "Team",
-        "khongCoTeam": "No team",
-        "khach": "Customer",
-        "khongTimThayKhach": "No customers found",
-        "xoaLoc": "Clear filters",
-        "dangTai": "Loading…"
-      },
-      "ceoListTable": {
-        "khongCoBanGhiNao": "No matching records",
-        "thuDoiKyHoacBo": "Try another period or remove some Team / Customer filters.",
-        "ketThuc": "End",
-        "han": "Due",
-        "ma": "Code",
-        "ten": "Name",
-        "space": "Space",
-        "trangThai": "Status",
-        "chuaCo": "Not available",
-        "dong": "Rows {first}–{value} / {total}",
-        "phanTrang": "Pagination",
-        "truoc": "← Previous",
-        "trang": "Page {page} / {pageCount}",
-        "sau": "Next →",
-        "picValue": "PIC: {value}",
-        "chuaCoPic": "No PIC yet",
-        "dueValue": "{label}: {value}",
-        "danhSachBanGhi": "Record list"
-      },
       "ceoUi": {
-        "breadcrumb": "Breadcrumb",
-        "tongQuanCEO": "CEO overview",
-        "dieuHanh": "Operations",
-        "khongCoQuyenTruyCap": "Access denied",
-        "nhoQuanTriVienGan": "{CEO_DENIED}. Ask an administrator to grant access via Roles if you need to view this.",
-        "veTrangChu": "Go to home page",
-        "chonLaiKyOThanh": "{message}. Choose the period again in the filter bar to view figures."
+        "breadcrumb": "Breadcrumb"
+      },
+      "ceoTasks": {
+        "subtitle": "Completion and overdue rates by person and by client; your tasks, your team's and the Agents'.",
+        "dangTai": "Loading task numbers…",
+        "empty": "No tasks in this period",
+        "filter": {
+          "thang": "Month",
+          "thangTruoc": "Previous month",
+          "thangSau": "Next month",
+          "thangNay": "This month",
+          "khach": "Client",
+          "tatCa": "All",
+          "noiBo": "Internal",
+          "khongTimThayKhach": "No client found",
+          "dangTai": "Loading…"
+        },
+        "cards": {
+          "tongSoViec": "Total tasks",
+          "tongHint": "Tasks due in this period, excluding Agent tasks",
+          "daHoanThanh": "Completed",
+          "treHan": "Overdue",
+          "dungHan": "On time",
+          "pctHoanThanh": "{pct}% completed",
+          "pctTreHan": "{pct}% overdue",
+          "pctDungHan": "{pct}% of completed tasks",
+          "chuaCo": "Not available"
+        },
+        "people": {
+          "title": "Performance by person",
+          "subtitle": "Sorted by total tasks, highest first",
+          "legendDone": "Completed",
+          "legendLate": "Overdue",
+          "tong": "Total {count}",
+          "barLabel": "{name} — {label}: {count}"
+        },
+        "tables": {
+          "mine": "My tasks",
+          "team": "Team tasks",
+          "agent": "Agent tasks",
+          "moTrongCongViec": "Open in Tasks",
+          "shown": "Showing {shown}/{total} tasks — see all in Tasks"
+        },
+        "cols": {
+          "ma": "Code",
+          "viec": "Task",
+          "nguoiPhuTrach": "Owner",
+          "nguCanh": "Context",
+          "hanVn": "Due (VN time)",
+          "trangThai": "Status",
+          "nguoiDuyet": "Reviewer",
+          "agent": "Agent",
+          "giaiDoan": "Stage"
+        },
+        "agentCards": {
+          "subtitle": "The 4 cards show current numbers and ignore the Month filter; the table follows Month and Client",
+          "dangLam": "In progress",
+          "choKiem": "Being checked",
+          "choDuyetCode": "Awaiting CEO code review",
+          "phatHanhTuanNay": "Released this week"
+        },
+        "error": {
+          "title": "Couldn't load task numbers",
+          "message": "Something went wrong while reading data. Click Retry to reload."
+        }
+      },
+      "ops": {
+        "phuDeTab": "Contract value, cash collected, monthly budget and items waiting for CEO approval. All amounts exclude VAT.",
+        "filter": {
+          "thangLabel": "Month",
+          "thang": "{month}/{year}",
+          "trangThaiHd": "Contract status",
+          "moiTrangThai": "All statuses",
+          "xoaLoc": "Clear filter",
+          "dangTai": "Loading…"
+        },
+        "chuaCo": "Not available",
+        "cardsAria": "5 money cards for the selected month — click a card to open its list",
+        "cards": {
+          "value": "Contract value",
+          "collected": "Collected",
+          "receivable": "Receivable",
+          "budget": "Budget",
+          "spent": "Spent"
+        },
+        "hint": {
+          "value": "Contracts and annexes signed this month",
+          "collected": "{pct} of contract value collected",
+          "receivable": "Invoices issued by month end, not fully collected",
+          "budget": "Approved budgets for the period",
+          "budgetMissing": "No approved budget for this period yet",
+          "spent": "{pct} of budget spent"
+        },
+        "soHopDong": "{contracts} contracts · {annexes} annexes match the filter",
+        "list": {
+          "tieuDe": "List · {card}",
+          "phuDe": "{count} rows · Source: {source}",
+          "nguon": {
+            "value": "contracts and annexes signed this month",
+            "collected": "collection legs matched to a bank transaction this month",
+            "receivable": "invoices issued by month end, not fully collected",
+            "budget": "approved budgets for the period",
+            "spent": "approved spend requests on this period's budgets"
+          },
+          "dong": "Close list",
+          "tong": "Total",
+          "trong": "No rows match the filter.",
+          "ma": "Code",
+          "ten": "Name",
+          "loai": "Type",
+          "hopDong": "Contract",
+          "phuLuc": "Annex",
+          "trangThaiHd": "Contract status",
+          "ngayKy": "Signed on",
+          "giaTriTruocVat": "Value excl. VAT",
+          "hoaDon": "Invoice",
+          "giaoDich": "Bank transaction",
+          "ngayGiaoDich": "Transaction date",
+          "tienChang": "Leg amount (incl. VAT)",
+          "daThuTruocVat": "Collected excl. VAT",
+          "ngayXuat": "Issued on",
+          "hanThanhToan": "Due date",
+          "quaHan": "Overdue",
+          "conPhaiThuTruocVat": "Receivable excl. VAT",
+          "duAn": "Project",
+          "khach": "Client",
+          "nhan": "Brand",
+          "nganSach": "Budget",
+          "khoanChi": "Spend item",
+          "nguoiYeuCau": "Requested by",
+          "ngayDuyet": "Approved on",
+          "soTienChi": "Amount"
+        },
+        "approvals": {
+          "tieuDe": "Waiting for CEO approval",
+          "phuDe": "{count} items — same list as the Awaiting my approval button",
+          "trong": "Nothing is waiting for approval",
+          "viec": "Item",
+          "tu": "From",
+          "loai": "Type"
+        },
+        "debt": {
+          "tieuDe": "Receivables & overdue",
+          "tongQuaHan": "Total overdue:",
+          "soHoaDon": "({count} invoices past due and not fully collected)"
+        },
+        "debtNote": "Receivables are invoiced amounts not yet collected. Amounts not yet invoiced are not counted as debt.",
+        "canQuyenFinance": "You need the View finance permission to see amounts."
+      },
+      "clientsTab": {
+        "phuDeTab": "Clients by status, client count and revenue year to date.",
+        "bangTieuDe": "Clients by status",
+        "kyDoanhThu": "Revenue excl. VAT from {from} to {to}",
+        "moClients": "Open Clients",
+        "trong": "No clients in your scope yet.",
+        "trangThai": "Status",
+        "soKhach": "Clients",
+        "doanhThu": "Revenue",
+        "tongCong": "Total",
+        "chuaCoTrangThai": "No status",
+        "khongCoQuyenTien": "No permission to view amounts",
+        "ghiChuDoanhThu": "Revenue = Revenue-type invoices that can be linked to a client (invoice → contract → project → client). Invoices without a client are not counted.",
+        "bieuDoTieuDe": "Share by status",
+        "bieuDoPhuDe": "Each status: % of clients and % of revenue",
+        "bieuDoDongAria": "{status}: {count} of clients, {revenue} of revenue",
+        "phanTramKhach": "% of clients",
+        "phanTramDoanhThu": "% of revenue"
+      },
+      "aiAlerts": {
+        "subtitle": "Alerts to act on across Project, Finance and Commerce, with a suggestion and a create-task button.",
+        "dangTai": "Calculating alerts…",
+        "error": {
+          "title": "Couldn't load alerts",
+          "message": "Something went wrong while calculating alerts. Try again in a few minutes."
+        },
+        "filter": {
+          "aria": "Filter alerts by group",
+          "all": "All alerts",
+          "chuaCoNguon": "No source yet"
+        },
+        "group": {
+          "commerce": "Commerce",
+          "finance": "Finance",
+          "project": "Project"
+        },
+        "cards": {
+          "aria": "Alert counts",
+          "high": "High alerts",
+          "chuaCoNguon": "No source yet",
+          "hintHigh": "Handle these first",
+          "hintGroup": "Alerts shown",
+          "hintNoSource": "OS has no actual NMV / CIR data yet"
+        },
+        "severity": {
+          "LOW": "Low",
+          "MEDIUM": "Medium",
+          "HIGH": "High"
+        },
+        "mucLabel": "{level} severity",
+        "capNhat": "Updated {time} today",
+        "aiDeXuat": "AI suggests:",
+        "actions": {
+          "open": "Open source record",
+          "createTask": "+ Create task from alert",
+          "seen": "Mark as seen",
+          "seenSaving": "Saving…",
+          "seenDone": "Marked as seen — the alert comes back if it gets more severe",
+          "seenError": "Couldn't mark as seen"
+        },
+        "seenBadge": "Seen",
+        "showSeen": "Show seen alerts too",
+        "footnote": "AI only alerts and suggests; it never creates tasks. The CEO clicks Create task to assign an owner.",
+        "empty": "No alerts",
+        "emptyHint": "Numbers in this group are within thresholds.",
+        "noSource": {
+          "commerce": "OS has no actual NMV and CIR data yet, so Commerce alerts can't be calculated.",
+          "approvals": "Items awaiting CEO approval: no source — this account has no approval queue."
+        },
+        "kind": {
+          "task": "Task",
+          "quote": "Quote",
+          "annex": "Annex",
+          "plan": "Budget plan",
+          "budget": "Budget"
+        },
+        "text": {
+          "more": "and {count, plural, one {# more item} other {# more items}}",
+          "approvalTitle": "{count, plural, one {# item} other {# items}} awaiting CEO approval for over {hours} hours",
+          "approvalLine": "{kind} · {title}: waiting {hours} hours",
+          "lateTitle": "{name} missed {pct}% of deadlines this month",
+          "lateLine": "Late rate {pct}%. Holding {open} open tasks.",
+          "lateLineTop": "Late rate {pct}%, highest in the team. Holding {open} open tasks.",
+          "lateBasis": "{late}/{total} tasks due in {month} were late.",
+          "invoiceTitle": "{count, plural, one {# invoice} other {# invoices}} overdue for more than {days} days",
+          "invoiceLineMoney": "{who}: {amount}, {days} days overdue",
+          "invoiceLine": "{who}: {days} days overdue",
+          "budgetTitle": "{count, plural, one {# budget} other {# budgets}} spending faster than planned",
+          "budgetLineMoney": "{who}: Spent {spent} of {limit}, {days} days left. At the current pace it will overrun by about {over}.",
+          "budgetLine": "{who}: {used}% of the limit used with only {elapsed}% of the period gone, {days} days left."
+        },
+        "suggest": {
+          "APPROVAL_WAIT": "Approve or return these {count} items today; the oldest has waited {hours} hours.",
+          "LATE_RATE": "Review {name}'s {open} open tasks: extend deadlines or hand some to others before more slip.",
+          "INVOICE_OVERDUE": "Have Finance chase the clients, starting with the oldest overdue invoice ({days} days).",
+          "INVOICE_OVERDUE_MONEY": "Have Finance chase the clients, starting with the oldest overdue invoice ({days} days); {total} still receivable.",
+          "BUDGET_BURN": "Review upcoming spend on {title}; pause non-urgent items or adjust the limit."
+        },
+        "task": {
+          "source": "Source record:",
+          "created": "Created task {code}",
+          "open": "Open task"
+        },
+        "thresholds": {
+          "title": "Alert thresholds",
+          "subtitle": "Starting sample values, editable by the CEO. Alerts are recalculated with the new thresholds right after saving.",
+          "approvalWaitHours": "Hours awaiting CEO approval",
+          "invoiceOverdueDays": "Days overdue for collection",
+          "cirPercent": "CIR threshold (%)",
+          "lateRatePercent": "Late rate (%)",
+          "save": "Save",
+          "saving": "Saving…",
+          "saved": "Alert thresholds saved",
+          "error": "Couldn't save thresholds",
+          "invalid": "Enter a positive whole number, at most {max}",
+          "updated": "Last changed by {name}, {at}",
+          "defaults": "Using default values",
+          "cirNote": "CIR has no data source yet; the threshold is stored for later."
+        }
       }
     },
     "chat": {
@@ -2358,6 +2752,11 @@
         "khongCoKetQua": "No results",
         "trong": "— Empty —",
         "khongCoStage": "— No stage —"
+      },
+      "cancelReasonField": {
+        "lyDoHuy": "Cancellation reason",
+        "viDu": "E.g. the customer froze this quarter's budget",
+        "batBuocKhiChuyen": "Required when moving the customer to Cancelled (max 500 characters)"
       }
     },
     "customSelect": {
@@ -2736,7 +3135,8 @@
         "outstanding2": "Outstanding",
         "gomVATDaVeOGS": "Incl. VAT − Received by OGS",
         "chuaCoHopDong": "No contracts yet",
-        "hopDongCuaCacDu": "Contracts of projects linked to this customer will appear here."
+        "hopDongCuaCacDu": "Contracts of projects linked to this customer will appear here.",
+        "giaTriGomVAT1": "Value incl. VAT VND {value}"
       },
       "financeUi": {
         "chuaXacMinh": "Unverified",
@@ -2962,7 +3362,9 @@
         "timMaVENTenMa": "Search VEN code, name, tax code…",
         "outstanding": "Outstanding",
         "daysOverdue": "Days Overdue",
-        "loaiDoanhThu": "Revenue type"
+        "loaiDoanhThu": "Revenue type",
+        "chuaCoDuLieu": "No data",
+        "khongCoBanGhiTheoBoLoc": "No records match the selected filters."
       },
       "annexes": {
         "hoacDanLink": "or paste a link",
@@ -3033,6 +3435,55 @@
           "SIGNED": "Signed",
           "PROJECT_ISSUED": "PRJ issued"
         }
+      },
+      "frame": {
+        "thanhTab": "Finance tabs",
+        "mucCon": "Sections of {tab}",
+        "boLocChung": "Shared filters",
+        "client": "Client",
+        "brand": "Brand",
+        "tatCa": "All",
+        "khongGan": "Not linked",
+        "trangThai": "Status",
+        "tuDen": "From – To",
+        "thangNay": "This month",
+        "thangTruoc": "Last month",
+        "xoaBoLoc": "Clear filters",
+        "dangTai": "Loading Finance data…",
+        "daTra": "Paid",
+        "chuaTra": "Unpaid",
+        "dangXayDung": "Under construction"
+      },
+      "dashboard": {
+        "tinhTheoNgay": "Figures as of {date} (the To date of the filter).",
+        "doanhThuThang": "Recognized revenue of the month (excl. VAT)",
+        "doanhThuGoiY": "Revenue invoices only — deposits and collections on behalf excluded",
+        "soDuNganHang": "Bank balance",
+        "toiNgay": "Money in minus money out up to {date}",
+        "khongTheoBoLoc": "Not affected by the Client/Brand filter",
+        "phaiThu": "Receivables (AR)",
+        "phaiThuGoiY": "Revenue invoices not fully collected as of {date} (incl. VAT)",
+        "phaiTra": "Payables (AP)",
+        "phaiTraGoiY": "Expenses not yet paid as of {date} (incl. VAT)",
+        "pnlTieuDe": "P&L for the last 3 months",
+        "pnlGoiY": "Actual figures, excl. VAT — same lines and calculation as the P&L tab",
+        "chuaCoDuLieu": "No data for the selected filters."
+      },
+      "tasks": {
+        "tieuDe": "FIN tasks",
+        "goiY": "Tasks in the Finance area, the same records as the Tasks screen · {shown}/{total} tasks",
+        "ma": "Key",
+        "ten": "Title",
+        "nguoiLam": "Assignee",
+        "chuaGan": "Unassigned",
+        "han": "Due",
+        "trangThai": "Status",
+        "moViec": "Open task",
+        "chuaCoDuLieu": "No data",
+        "chuaCoDuLieuGoiY": "No FIN tasks match the filters. Only tasks you can see on the Tasks screen are listed (HR & FIN space members).",
+        "chuaCoHan": "No due date",
+        "ghiChuHan": "From–To filters by due date. Tasks without a due date are always listed, at the bottom.",
+        "conNua": "{n} more tasks — narrow the filters to see them"
       }
     },
     "goals": {
@@ -3279,7 +3730,8 @@
         "xoaBoLoc": "Clear filters",
         "themNhanVienDauTien": "Add the first employee",
         "nhanVien": "{total} employees",
-        "sheetNhanVien": "Employees"
+        "sheetNhanVien": "Employees",
+        "ngaySinh": "Date of birth"
       },
       "employeeProfile": {
         "kiemNhiem": "Concurrent",
@@ -3447,14 +3899,21 @@
         "dangXoa": "Deleting…"
       },
       "hrUi": {
-        "nhanVien": "Employees",
-        "soDoToChuc": "Org chart",
-        "danhMuc": "Catalogs",
-        "nhanSu": "People",
         "dong": "Close",
-        "phanQuyen": "Permissions",
-        "hangChoPhanCongLai": "Reassignment queue",
-        "taiKhoan": "Accounts"
+        "people": "People",
+        "tab": {
+          "staff": "All Staff",
+          "org": "Org chart",
+          "accounts": "Accounts & permissions",
+          "salary": "Salary effective history",
+          "attendance": "Attendance & OT"
+        },
+        "sub": {
+          "accounts": "Accounts",
+          "roles": "Role permissions",
+          "reassign": "Reassignment queue",
+          "catalog": "Catalogs"
+        }
       },
       "orgChart": {
         "chuaCoPhongBan": "No departments yet",
@@ -3502,6 +3961,13 @@
         "tuTinhLuongCanBan": "Auto-calculated = base salary + 3 allowances",
         "vdTangLuongDinhKy": "E.g. periodic raise, promotion, allowance adjustment…",
         "nhanTien": "{label} (VND)"
+      },
+      "salaryHistory": {
+        "nhanVien": "Employee",
+        "chonNhanVien": "Select employee",
+        "khongTimThay": "No employee found",
+        "nhacChon": "Select an employee to see their salary effective history.",
+        "chuaCoNhanVien": "No employees yet."
       }
     },
     "mainContent": {
@@ -3613,7 +4079,7 @@
     "mobileNav": {
       "dongMenu": "Close menu",
       "menu": "Menu",
-      "guiGopY": "Send feedback"
+      "taiKhoan": "Account"
     },
     "myTasks": {
       "myTaskDrawer": {
@@ -3699,7 +4165,6 @@
         "quaHan": "Overdue",
         "subtaskThuoc": "Subtask · of {title}",
         "chuaGiao": "Unassigned",
-        "choToiDuyet": "Awaiting my review",
         "tenViec": "Task name",
         "duAn": "Project",
         "khachHang": "Customers",
@@ -3718,7 +4183,7 @@
       },
       "myTasksView": {
         "chuaCoViecNao": "No tasks yet",
-        "viecDuocGiaoChoBan": "Tasks assigned to you and tasks awaiting your review will show here, sorted by deadline. Create a new task to get started.",
+        "viecDuocGiaoChoBan": "Tasks assigned to you will show here, sorted by deadline. Items awaiting your approval are under the “Awaiting my approval” button. Create a new task to get started.",
         "taoViec": "Create task",
         "daCoLoiKhiTai": "Something went wrong while loading the task list. Please try again in a few minutes.",
         "daTaoViec": "Task created",
@@ -3734,15 +4199,14 @@
       },
       "myWorkCardsModel": {
         "homNay": "Today",
-        "quaHan": "Overdue",
-        "choToiDuyet": "Awaiting my review"
+        "quaHan": "Overdue"
       },
       "myWorkFormat": {
         "canLam": "To do",
         "dangLam": "In progress",
         "hoanThanh": "Done",
         "choDuyet": "In review",
-        "biChan": "Blocked",
+        "biChan": "On hold",
         "huy": "Cancelled",
         "khanCap": "Urgent",
         "trungBinh": "Medium",
@@ -3832,21 +4296,13 @@
       "myWorkSections": {
         "nhomViec": "Work type",
         "tasks": "My tasks",
-        "deals": "My deals",
         "ai": "AI needs me",
         "kindTask": "Task",
-        "kindDeal": "Deal",
         "kindAi": "AI agent work",
         "dangTai": "Loading list…",
         "khongTaiDuoc": "Could not load the list",
-        "dealsEmptyTitle": "No open deals",
-        "dealsEmptyHint": "Deals you own (not yet Won / Lost) will show here.",
         "aiEmptyTitle": "No AI work needs you",
         "aiEmptyHint": "Agent work waiting for your code review, steps waiting for you, items needing a human assigned to you and PO proposals in your projects will show here.",
-        "chuaCoKhach": "No customer",
-        "chuaCoStage": "No stage",
-        "duKienChot": "Expected close {date}",
-        "soDeal": "{count} open deals",
         "soViecAi": "{count} items need you",
         "groupCodeReview": "Code review",
         "groupHumanStep": "Your step",
@@ -3895,7 +4351,81 @@
         "khongCoViecNgay": "No tasks on this day yet",
         "khongCoViecTuan": "No tasks this week yet",
         "khongCoViecThang": "No tasks this month yet",
-        "khongKhop": "No tasks match the filters. Change the status, priority or workspace filter to see more."
+        "khongCoViecKhopKy": "No tasks match the filters in this period."
+      },
+      "myWorkSpaces": {
+        "lichNho": "Month calendar",
+        "thangTruoc": "Previous month",
+        "thangSau": "Next month",
+        "ngayCoViec": "{date} · has tasks",
+        "khongGianCongViec": "Workspaces",
+        "tatCaDuAn": "All projects",
+        "timViec": "Search tasks...",
+        "timViecAria": "Search tasks by name or note",
+        "xoaTuKhoa": "Clear search",
+        "tagFin": "FIN",
+        "tagAgent": "Agent AI",
+        "tagPrivate": "Private",
+        "tagOverdue": "Overdue",
+        "nhanViec": "Task labels",
+        "chuyenTiepTu": "Carried over from {date}",
+        "daXongTong": "{done}/{total} tasks done",
+        "taoViecO": "New task in {name}",
+        "chuaCoViecTrongKy": "No tasks in this period.",
+        "chuaCoHan": "No due date"
+      },
+      "myTaskQuick": {
+        "dangChoDuyet": "Task is waiting for approval",
+        "viecDaHuy": "Task was cancelled",
+        "khongCoQuyenTick": "Only the assignee, the owner or an admin can tick this task",
+        "boTickMoLai": "Untick to reopen: {title}",
+        "tickHoanThanh": "Mark as done: {title}",
+        "daMoLaiViec": "Task reopened.",
+        "khongMoLaiDuoc": "Couldn't reopen the task, try again",
+        "daHoanThanh": "Done.",
+        "daTrinhDuyet": "Submitted for approval.",
+        "dong": "Close",
+        "stTODO": "To do",
+        "stIN_PROGRESS": "In progress",
+        "stIN_REVIEW": "In review",
+        "stDONE": "Done",
+        "stBLOCKED": "On hold",
+        "stCANCELLED": "Cancelled",
+        "uuTienP0": "P0 · Urgent",
+        "uuTienP1": "P1 · High",
+        "uuTienP2": "P2 · Medium",
+        "uuTienKhac": "Low",
+        "nhapLyDoTamHoan": "Enter the reason for putting it on hold.",
+        "ngayKhongHopLe": "Invalid date or time.",
+        "daLuu": "Saved.",
+        "chuaLuuDuoc": "Couldn't save, try again",
+        "daDoiSang": "Due date moved to {date}.",
+        "chuaDoiDuoc": "Couldn't move the due date, try again",
+        "luu": "Save",
+        "doiSangNgayMai": "Move to tomorrow",
+        "moChiTiet": "Open details",
+        "trangThai": "Status",
+        "lyDoTamHoan": "Reason for on hold",
+        "uuTien": "Priority",
+        "ngay": "Date",
+        "gio": "Due time",
+        "deTrongGio": "Leave the time empty = end of day",
+        "dangTheoHanViecCha": "Following the parent task's due date.",
+        "chuThich": "Cancelled tasks are kept; on-hold tasks are not reopened automatically.",
+        "khongTaiDuocKhongGian": "Couldn't load workspaces, try again",
+        "nhapTenViec": "Enter the task name.",
+        "chuaTaoDuoc": "Couldn't create the task, try again",
+        "viecMoi": "New task",
+        "viecMoiNut": "New task",
+        "dangTaiKhongGian": "Loading workspaces…",
+        "chuaCoKhongGian": "You can't create tasks in any workspace yet — ask an admin for access.",
+        "tenViec": "Task name",
+        "khongGian": "Workspace",
+        "khachCanFormDayDu": "Client tasks need a Client and a Brand. Click “Open full form” to create it.",
+        "moFormDayDu": "Open full form",
+        "ghiChu": "Note",
+        "thaoTacNhanh": "Quick edit: {title}",
+        "thaoTacNhanhNgan": "Quick edit"
       }
     },
     "notifications": {
@@ -3984,7 +4514,8 @@
         "mo2": "Open →",
         "moViec": "Open task →",
         "bangDuLieu": "Data table",
-        "tab": "Tabs"
+        "tab": "Tabs",
+        "tabKhoa": "You don't have access to this tab"
       },
       "routeBanner": {
         "doiSpace": "Switch space",
@@ -4213,6 +4744,14 @@
       "languageCard": {
         "ngonNgu": "Language",
         "ngonNguHienThi": "Display language for menus, buttons and messages. The data you enter stays unchanged."
+      },
+      "themeCard": {
+        "theme": "Your theme",
+        "moTa": "Light, Dark or Green top bar — applies to your account only and is kept when you sign in on another device.",
+        "sang": "Light",
+        "toi": "Dark",
+        "thanhTrenXanh": "Green top bar",
+        "khongLuuDuocTheme": "Couldn't save the theme — switched back to the previous one"
       },
       "notificationSettingsCard": {
         "caiDatThongBao": "Notification settings",
@@ -4517,7 +5056,8 @@
         "kyDo": "Measurement period",
         "mocTiepTheo": "Next milestone",
         "tienDo": "Progress",
-        "mucTieuKPI": "Goal / KPI"
+        "mucTieuKPI": "Goal / KPI",
+        "anTheoQuyen": "Hidden by permission"
       },
       "projectBusinessFields": {
         "thongTinDuAn": "Project information",
@@ -5065,7 +5605,7 @@
         "viecConMoGioViet": "Open tasks · Vietnam time · week runs Monday to Sunday",
         "taiLaiTienDo": "Reload progress",
         "taiLai": "Reload",
-        "biChan": "Blocked",
+        "biChan": "On hold",
         "mocChuaCoNguoiPhu": "Milestones without an owner",
         "mocNaoCungDaCo": "Every milestone has an owner",
         "nhacHanQuaChuongLuc": "Due reminders go to the task / milestone PIC via the bell at 09:00 on the due date.",
@@ -5118,6 +5658,143 @@
         "moTaThieuUocTinh": "Estimate is blank or 0 — not counted in Estimated hours",
         "khongCoViecThieuUocTinh": "No tasks missing estimates for this filter",
         "khongCoViecMoDuAnTeam": "No open tasks for the selected project / team this week."
+      },
+      "clientProject": {
+        "overview": {
+          "giaTriHd": "Contract value",
+          "giaTriHdHint": "Contracts and annexes of this PRJ, excl. VAT",
+          "statusHd": "Contract status",
+          "soNgayChay": "Days running",
+          "soNgay": "{count, plural, one {# day} other {# days}}",
+          "chuaCoNgayBatDau": "No start date yet",
+          "daThu": "Collected",
+          "conPhaiThu": "Outstanding",
+          "moChiTiet": "Click to see figure details",
+          "chiTietSoLieu": "Figure details",
+          "chiTietSoLieuSub": "Contracts and invoices of {project}",
+          "thongTin": "Project info",
+          "khachHang": "Client",
+          "nhanHang": "Brand",
+          "phuLuc": "Annex",
+          "hopDong": "Contract {code} · {title}",
+          "ky": "Period",
+          "chuaCoKy": "No period yet",
+          "pic": "PIC",
+          "bienBanNghiemThu": "Acceptance minutes",
+          "chuaCoMoc": "No acceptance milestones yet",
+          "daKy": "Signed {month}",
+          "choKy": "Awaiting signature {month}",
+          "thang": "M{month}",
+          "thangNam": "M{month}/{year}",
+          "nganSach": "Budget",
+          "chuaCoNganSach": "No budget yet",
+          "chuaGan": "Not set",
+          "prjTienNhiem": "Previous PRJ",
+          "prjKeNhiem": "Next PRJ"
+        },
+        "services": {
+          "dichVu": "Service",
+          "pic": "PIC",
+          "viecMo": "Open tasks",
+          "quaHan": "Overdue",
+          "giaTri": "Value",
+          "chuaNhap": "Not entered",
+          "chuaGan": "Not set",
+          "bangDichVu": "Project services",
+          "chuaCoDichVu": "No services yet",
+          "ghiChuGiaTri": "Service values are visible to CEO and Finance only."
+        },
+        "tasks": {
+          "ma": "Code",
+          "viec": "Task",
+          "dichVu": "Service",
+          "pic": "PIC",
+          "trangThai": "Status",
+          "chuaGiao": "Unassigned",
+          "bangViec": "Project tasks",
+          "chuaCoViec": "No tasks yet",
+          "ghiChuViec": "Tasks created before signing are moved into the project, keeping their codes and history.",
+          "taoViec": "Create task",
+          "viecCon": "Subtask",
+          "daTaoViec": "Created {code}",
+          "chonViecCha": "Add subtask",
+          "chonViecChaSub": "Pick the parent task — subtasks are added in its details",
+          "viecCha": "Parent task",
+          "chonViec": "Pick a task",
+          "chuaCoViecDeThemCon": "No tasks to add subtasks to",
+          "moViec": "Open task",
+          "huy": "Cancel"
+        },
+        "annexFiles": {
+          "file": "File",
+          "loai": "Type",
+          "ngay": "Date",
+          "moFile": "Open file",
+          "bangFile": "Project annex files",
+          "chuaCoFile": "No files yet",
+          "hopDongThanhToan": "Contracts & Payments",
+          "kind": {
+            "approvedQuote": "Approved quote",
+            "customerConfirmation": "Client confirmation evidence",
+            "signedAnnex": "Annex signed by both parties",
+            "contract": "Contract"
+          }
+        },
+        "lifecycle": {
+          "dongGiaHan": "Close / renew",
+          "w21Title": "Close and renew project",
+          "w21Sub": "History is kept, receivables are not duplicated.",
+          "dangTai": "Loading…",
+          "khongTaiDuoc": "Couldn't load data, try again",
+          "noRole": "The {role} role can't create PRJs.",
+          "vaiTroHienTai": "current",
+          "dongDuAn": "Close project",
+          "statusHienTai": "Current contract status:",
+          "viecConMo": "Open tasks: {count}.",
+          "viecConMoNote": "Open tasks are not closed automatically — handle them first or close anyway.",
+          "xacNhanDaKetThuc": "Confirm Ended",
+          "dangDong": "Closing…",
+          "daDong": "Project moved to Ended",
+          "khongDongDuoc": "Couldn't close the project",
+          "confirmDongTitle": "Close project {code}?",
+          "confirmDongDesc": "Contract status becomes Ended and no new monthly budgets can be added. {count} open tasks stay as they are. Old receivables are still tracked in Finance.",
+          "huy": "Cancel",
+          "giaHan": "Renew",
+          "giaHanNote": "Only the service list is copied. Receivables, cash flows and generated tasks are not copied.",
+          "prjTienNhiem": "Previous PRJ",
+          "capPrjMoi": "Issue new PRJ",
+          "daGiaHanSang": "Renewed as",
+          "w20Title": "Create project and services",
+          "w20Sub": "One annex signed by both parties = one PRJ. Finance creates, CEO as backup.",
+          "khachNhan": "Client / Brand",
+          "dinhDanhPhuLuc": "Annex",
+          "chonPhuLuc": "Pick a signed annex",
+          "khongCoPhuLucHopLe": "No signed annex for this brand yet",
+          "fileHaiBenKy": "File signed by both parties",
+          "chuaCoFile": "No file yet",
+          "kyTu": "Period — from",
+          "kyDen": "Period — to",
+          "dichVu": "Services",
+          "chuaCoDichVu": "No services yet",
+          "chonDichVu": "Pick a service",
+          "dichVuDong": "Service row {index}",
+          "chonPic": "Pick a PIC",
+          "picDong": "PIC row {index}",
+          "khongPic": "No PIC",
+          "xoaDong": "Remove row {index}",
+          "themDichVu": "Add service",
+          "statusKhiTao": "Contract status on creation",
+          "canhBaoThieuFile": "Without a file signed by both parties no PRJ is issued, and no draft PRJ is created.",
+          "chonPhuLucTruoc": "Pick an annex signed by both parties",
+          "chonDichVuTungDong": "Pick a service for every row",
+          "dichVuTrung": "Each service can be picked once",
+          "ngayKetThucTruoc": "End date must be on or after the start date",
+          "quayLai": "Back",
+          "dangCap": "Issuing…",
+          "capPrj": "Issue PRJ",
+          "daCapPrj": "Issued {code}",
+          "khongCapDuoc": "Couldn't issue the PRJ"
+        }
       }
     },
     "quickCreate": {
@@ -5505,6 +6182,17 @@
           "thaoTacQuaClaudeMcp": "Action via Claude/MCP",
           "maKH": "Customer code",
           "nhomPhuTrach": "Team",
+          "trangThaiKhach": "Customer status",
+          "lyDoHuy": "Cancellation reason",
+          "emailNhanHoaDon": "Billing email",
+          "hanThanhToan": "Payment term (days)",
+          "clientStatus": {
+            "PITCHING": "Pitching",
+            "ACTIVE": "Active",
+            "PAUSED": "Paused",
+            "INACTIVE": "Inactive",
+            "CANCELLED": "Cancelled"
+          },
           "baoGia": "Quote"
         },
         "customerChangeLog": {
@@ -5583,7 +6271,8 @@
           "diaChi": "Address",
           "tags": "Tags",
           "phanCachBangDauPhay": "Separate with commas, e.g. vip, enterprise",
-          "ghiChu": "Notes"
+          "ghiChu": "Notes",
+          "nhapLyDoHuy": "Enter a reason when moving the customer to Cancelled"
         },
         "customerInfoPanel": {
           "chuaGan": "Unassigned",
@@ -5650,7 +6339,9 @@
           "ngayTao": "Created on:",
           "ngaySua": "Updated on:",
           "danhMucDoiTac": "Partner catalog",
-          "doiMa": "Change code"
+          "doiMa": "Change code",
+          "lyDoHuy": "Cancellation reason",
+          "nhapLyDoHuy": "Enter a reason when moving the customer to Cancelled"
         },
         "customerInteractionDialog": {
           "daLuuTuongTac": "Interaction saved",
@@ -5803,7 +6494,22 @@
           "workingFiles": "Working files",
           "chuaCo": "Not available",
           "email": "Email",
-          "briefKhachHang": "Customer brief"
+          "briefKhachHang": "Customer brief",
+          "tongQuanKhachHang": "Client overview",
+          "giaTriHD": "Contract value",
+          "chuaVATBoHDHuy": "Excl. VAT, cancelled contracts excluded",
+          "daThu": "Collected",
+          "conPhaiThu": "Outstanding",
+          "nganSach": "Budget",
+          "nhanHang": "Brands",
+          "khachHang": "Client",
+          "nganh": "Industry",
+          "kenh": "Channels",
+          "statusHD": "Contract status",
+          "duAnHopDong": "Projects & contracts",
+          "duAnKhongDuocXem": "{count, plural, one {# project} other {# projects}} you can't view",
+          "chuaCoNhanHang": "No brands yet",
+          "vnd": "VND {value}"
         },
         "customerQuickActions": {
           "daTaoDeal": "Deal created",
@@ -6107,7 +6813,8 @@
           "hienLai": "Show again",
           "an": "Hide",
           "tenNhanMoi": "New brand name",
-          "themNhan": "Add brand"
+          "themNhan": "Add brand",
+          "moTrangNhan": "Open brand page"
         },
         "customerQuotesBlock": {
           "baoGia": "Quotes",
@@ -6164,7 +6871,71 @@
             "SENT": "Sent to customer",
             "CONFIRMED": "Customer confirmed",
             "SUPERSEDED": "Superseded"
-          }
+          },
+          "moOTrangNhan": "Open on brand page"
+        },
+        "customerWorkCatalog": {
+          "title": "Work catalog",
+          "tomTat": "{projects} projects · {tasks} tasks",
+          "chuaCoViec": "No work yet",
+          "chuaCoViecGoiY": "Projects and tasks of this client appear here, grouped Brand → Project → Task → Subtask.",
+          "chuaCoQuyenGan": "You do not have permission to link work to this client.",
+          "ganDuAn": "Link existing project",
+          "ganViec": "Link existing task",
+          "taoViec": "Create task",
+          "locTheoCot": "Filter by column",
+          "locMaTieuDe": "Search code or title",
+          "locPic": "Filter by PIC",
+          "locHan": "Filter by due date",
+          "locTrangThai": "Filter by status",
+          "tatCaPic": "All PICs",
+          "tatCaHan": "Any due date",
+          "tatCaTrangThai": "All statuses",
+          "chuaGiao": "Unassigned",
+          "xoaLoc": "Clear filters",
+          "chiHienMotPhan": "Showing only the {count} newest tasks of this client.",
+          "nhan": "Brand",
+          "nhom": "Group",
+          "chuaGanNhan": "No brand",
+          "daLuuTru": "Archived",
+          "demNhom": "{projects} projects · {tasks} tasks",
+          "nhanTrong": "This brand has no projects or tasks yet.",
+          "duAn": "Project",
+          "moDuAn": "Open project",
+          "demViec": "{count} tasks",
+          "duAnTrong": "This project has no tasks yet.",
+          "khongThuocDuAn": "Not in a project",
+          "ma": "Code",
+          "tieuDe": "Title",
+          "pic": "PIC",
+          "han": "Due",
+          "trangThai": "Status",
+          "moViecCon": "Show subtasks of {label}",
+          "thuViecCon": "Hide subtasks of {label}",
+          "demViecCon": "{count} subtasks",
+          "viecCon": "Subtask",
+          "moBanGoc": "Open original",
+          "mo": "Open",
+          "moViecCha": "Open parent task",
+          "moRong": "Expand {name}",
+          "thu": "Collapse {name}",
+          "go": "Unlink",
+          "goNhanKhoiKhach": "Unlink {label} from this client",
+          "goKhoiKhach": "Unlink {label} from this client?",
+          "chiGoLienKet": "Only the link to this client is removed — the original project / task stays.",
+          "daGo": "Unlinked {label}",
+          "chuaGoDuoc": "Could not unlink, try again",
+          "huy": "Cancel",
+          "dangGo": "Unlinking…",
+          "daTao": "Created {code}",
+          "moViec": "Open task",
+          "moTrangNhan": "Open brand page",
+          "moTrangNhanTen": "Open brand page {name}"
+        },
+        "customerCommerceTab": {
+          "title": "Commerce operations",
+          "moTa": "Operation profiles of this client. The list for all clients stays on the Commerce Operations page.",
+          "loaiHoSo": "Operation profile type"
         }
       },
       "reports": {
@@ -6198,6 +6969,534 @@
         },
         "reportSkeleton": {
           "dangTaiBaoCaoCong": "Loading work report"
+        }
+      },
+      "brandPage": {
+        "stage": {
+          "no-quote": "No quote yet",
+          "quote-pending": "Quote awaiting approval",
+          "quote-approved": "Quote approved",
+          "awaiting-confirm": "Awaiting customer confirmation",
+          "drafting-annex": "Drafting annex",
+          "annex-awaiting-sign": "Annex awaiting signature",
+          "annex-signed": "Annex signed",
+          "prj-issued": "PRJ issued"
+        },
+        "step": {
+          "brief": "Brief & DRAFT proposal",
+          "quote-approved": "Quote approved by CEO",
+          "quote-sent": "Correct version sent to customer",
+          "quote-confirmed": "Customer confirmed",
+          "annex-approved": "Annex approved by CEO",
+          "annex-signed": "Annex signed by both parties",
+          "prj-issued": "PRJ issued"
+        },
+        "overview": {
+          "baoGiaHienTai": "Current quote",
+          "buocHienTai": "Current step",
+          "viecDangMo": "Open tasks",
+          "viecDangMoGoiY": "Brand tasks not done yet",
+          "duAn": "Projects",
+          "duAnGoiY": "PRJs issued from this brand",
+          "banSo": "v{version}",
+          "thongTinNhan": "Brand info",
+          "khachHang": "Customer",
+          "nganh": "Industry",
+          "kenh": "Channels",
+          "pic": "PIC",
+          "maNhan": "Brand code",
+          "khongCoMa": "No display code",
+          "luongRaTien": "Money flow",
+          "moiBuocChiMo": "Each step opens only after the previous step is done.",
+          "daXong": "Done",
+          "dangCho": "In progress",
+          "chuaMo": "Not open yet"
+        },
+        "tasks": {
+          "viec": "Task",
+          "loai": "Type",
+          "pic": "PIC",
+          "trangThai": "Status",
+          "chuaCoViec": "No tasks yet",
+          "moViec": "Open task",
+          "tab3GhiChu": "Tasks linked to this customer and brand, without a PRJ, created before the customer confirmed the quote.",
+          "tab5Khoa": "🔒 Opens only after the customer confirms the approved quote (Quote & confirmation tab).",
+          "tab5GhiChu": "Linked to the CUS and brand. After the PRJ is issued they move into the project and keep their IDs."
+        },
+        "quotes": {
+          "cacPhienBan": "Quote versions",
+          "phienBan": "Version",
+          "file": "File",
+          "trangThai": "Status",
+          "xemFile": "View file",
+          "banSo": "v{version}",
+          "ghiChuChiDoc": "Approved versions are read-only. Editing a quote creates a new version that must be approved again from the start.",
+          "taoBaoGia": "Create quote",
+          "chuaCoBaoGia": "No quote yet",
+          "duyetVaGui": "Approve and send v{version}",
+          "buocMgr": "Manager review",
+          "buocCeo": "CEO approval",
+          "buocGui": "Send correct version",
+          "buocXacNhan": "Customer confirmation",
+          "daXong": "Done",
+          "dangCho": "In progress",
+          "chuaMo": "Not open yet",
+          "nutNop": "Submit for Manager review",
+          "nutMgr": "Manager approve to send to CEO",
+          "nutCeo": "CEO approve v{version}",
+          "nutGui": "Send v{version} to customer",
+          "nutSua": "Edit, create v{version}",
+          "cho": {
+            "submit": "Waiting for the author to submit the quote for Manager review.",
+            "mgr": "Waiting for the Manager to review this exact version.",
+            "ceo": "Waiting for the CEO to approve this exact version.",
+            "send": "Waiting for the approved version to be sent to the customer.",
+            "confirm": "Waiting for a Commercial Manager or the CEO to record the customer's confirmation."
+          },
+          "daXacNhan": "Customer confirmed v{version} — {name}, on {date}.",
+          "xemBangChung": "View evidence",
+          "luuXacNhanTieuDe": "Record customer confirmation",
+          "phienBanKhachXacNhan": "Version confirmed by customer",
+          "ngayXacNhan": "Confirmation date",
+          "nguoiXacNhan": "Confirmed by (customer side)",
+          "bangChung": "Evidence (email, Zalo, file)",
+          "luuXacNhan": "Save confirmation",
+          "cua1": "Gate 1: the customer confirms the exact version that was approved and sent",
+          "daCapNhat": "Quote updated",
+          "chuaLuuDuoc": "Not saved — try again",
+          "khongTaiDuoc": "Couldn't load quotes",
+          "thuLai": "Retry",
+          "nhapTenNguoiXacNhan": "Enter the name of the person who confirmed on the customer side",
+          "chonFileBangChung": "Upload a file or paste a link as confirmation evidence",
+          "khongTaiDuocFile": "Couldn't upload the file — try again",
+          "daLuuXacNhan": "Customer confirmation saved",
+          "daLuuXacNhanCoViec": "Confirmation saved — Draft annex task {code} created for Finance",
+          "daCoXacNhan": "This confirmation was already saved — no extra task created",
+          "status": {
+            "DRAFT": "Draft",
+            "PENDING_MANAGER": "Awaiting Manager review",
+            "PENDING_CEO": "Awaiting CEO approval",
+            "CEO_APPROVED": "Approved by CEO",
+            "SENT": "Sent to customer",
+            "CONFIRMED": "Confirmed by customer",
+            "SUPERSEDED": "Superseded"
+          }
+        },
+        "annex": {
+          "phuLucHopDongTieuDe": "Contract annex",
+          "phuLucHopDong": "Contract annex · {number}",
+          "khoa": "🔒 The annex opens only after the customer confirms the approved quote.",
+          "chuaCoPhuLuc": "No annex yet",
+          "chuaCoPhuLucGoiY": "Finance creates the annex from the Draft annex task, prepares the final version and submits it to the CEO.",
+          "moPhuLuc": "Open annex",
+          "buocSoan": "Finance drafts and submits",
+          "buocCeo": "CEO approves final version",
+          "buocKy": "Signed by both parties, file saved",
+          "buocCap": "Issue PRJ",
+          "daXong": "Done",
+          "dangCho": "In progress",
+          "chuaMo": "Not open yet",
+          "tuBaoGia": "From quote",
+          "tuBaoGiaV": "v{version}, confirmed by customer",
+          "viecNguon": "Source task",
+          "nguoiSoan": "Drafted by",
+          "fileBanCuoi": "Final file",
+          "fileHaiBenKy": "Signed file (both parties)",
+          "nutCeoDuyet": "CEO approve final annex",
+          "nutTaiFileKy": "Upload annex signed by both parties",
+          "nutCapPRJ": "Issue PRJ from annex",
+          "choSoan": "Waiting for Finance to prepare the final version and submit it to the CEO.",
+          "choCeo": "Waiting for the CEO to approve the final annex.",
+          "choKy": "Waiting for Finance to upload the annex signed by both parties.",
+          "choCap": "Waiting for someone allowed to create PRJs to issue the PRJ.",
+          "khoaCap": "No PRJ without a file signed by both parties — no draft PRJ",
+          "khongPhuLuc": "No annex: issue the PRJ from the contract detail (Finance) once the contract signed by both parties is uploaded.",
+          "daCap": "PRJ issued — pre-signing tasks moved into the PRJ and service, keeping their task codes, files and approval history:",
+          "daDuyet": "Annex approved",
+          "daCapPRJ": "Issued {code} — {count} pre-signing tasks attached",
+          "daCoPRJ": "This annex already has a PRJ: {code}",
+          "hopDongThanhToan": "Contracts & Payments",
+          "hopDongGoiY": "Contracts of PRJs issued from this brand and of customer projects not linked to any brand.",
+          "khongQuyenHopDong": "You don't have permission to view this customer's Contracts & Payments."
+        },
+        "budget": {
+          "cua2": "Gate 2 · Plan, budget and spend requests",
+          "hoSo": "Document",
+          "ky": "Period",
+          "soTien": "Amount",
+          "trangThai": "Status",
+          "thaoTac": "Action",
+          "keHoach": "Monthly implementation plan",
+          "nganSach": "Monthly budget",
+          "nganSachDuAn": "Monthly budget · {project}",
+          "hanMuc": "Limit",
+          "daDung": "Used",
+          "daCamKet": "Committed",
+          "conDuocDung": "Remaining",
+          "kyMoiNhat": "Period {period}",
+          "nutDuyetKeHoach": "CEO approve plan",
+          "nutDuyetNganSach": "CEO approve budget",
+          "daDuyet": "Approved",
+          "managerTrinh": "Manager submits, CEO gives final approval.",
+          "khoa": "🔒 Tasks in the plan stay locked until the CEO approves both the plan and the budget.",
+          "daMo": "Open: the CEO approved the plan and budget for {period}.",
+          "chuaCoKeHoach": "No plan yet",
+          "chuaCoKeHoachGoiY": "The Manager prepares the brand's monthly plan and budget; the CEO gives final approval.",
+          "status": {
+            "DRAFT": "Draft",
+            "SUBMITTED": "Submitted",
+            "APPROVED": "Approved by CEO"
+          }
+        },
+        "brief": {
+          "cover": {
+            "logoAlt": "Brand logo",
+            "ghiChu": "Cover preview using the applied theme and deck language — the real deck is drafted in the next step.",
+            "chuaCoTheme": "Pick a Quotation framework (A05) or a theme to see the cover color."
+          },
+          "err": {
+            "forbidden": "You don't have permission to view or edit this brand's brief",
+            "discountForbidden": "Only the CEO and Commercial Managers can enter Discount (%)",
+            "brandNotFound": "Brand not found",
+            "bodyInvalid": "Invalid data",
+            "unknownField": "Unsupported field",
+            "fieldInvalid": "Invalid value",
+            "endBeforeStart": "Period end can't be before period start",
+            "channelsInvalid": "Invalid row — check the numbers and link",
+            "channelDuplicate": "This channel already has a row",
+            "channelNameRequired": "Enter the channel name",
+            "tooManyCustomChannels": "At most 4 custom channels",
+            "competitorsInvalid": "Invalid row — check the numbers",
+            "competitorNameRequired": "Enter the competitor name",
+            "tooManyCompetitors": "At most 8 competitor rows",
+            "themeInvalid": "The theme section is invalid",
+            "colorInvalid": "Color code must be in #RRGGBB format",
+            "conceptRequired": "Enter the concept name",
+            "primaryRequired": "Pick the primary color",
+            "logoInvalid": "Invalid logo — upload the logo image again",
+            "servicesInvalid": "Check quantity, months (1–120), discount (0–100)",
+            "serviceUnknown": "This service is no longer offered",
+            "serviceDuplicate": "Duplicate service"
+          },
+          "conLoi": "{count} fields need fixing — see the red text under each field",
+          "daLuu": "Brief saved",
+          "khongLuuDuoc": "Couldn't save the brief — your input is kept",
+          "khongTaiDuocLogo": "Couldn't upload the logo",
+          "khongLayDuocMau": "Couldn't read a color from this image — pick the logo again and retry",
+          "opt": {
+            "A05": {
+              "GUI_PMAX": "Send to PMAX",
+              "KHACH_QUA_PMAX": "Client via PMAX",
+              "KHACH_OGS": "Direct OGS client"
+            },
+            "A07": {
+              "QUOTE_DECK": "Quotation and deck",
+              "QUOTE_ONLY": "Quotation only",
+              "DECK_ONLY": "Deck only"
+            },
+            "A08": {
+              "VI": "Vietnamese",
+              "EN": "English"
+            },
+            "ynu": {
+              "YES": "Yes",
+              "NO": "No",
+              "UNKNOWN": "Not sure"
+            },
+            "yn": {
+              "YES": "Yes",
+              "NO": "No"
+            },
+            "channelStatus": {
+              "SELLING": "Selling",
+              "NEW": "Opening new",
+              "NONE": "None yet"
+            }
+          },
+          "theme": {
+            "mode": {
+              "AUTO": "Follow quotation framework",
+              "PMAX": "PMAX theme",
+              "OGS": "OGS theme",
+              "BRAND": "Brand theme"
+            },
+            "tieuDe": "Deck theme",
+            "goiY": "Default follows the quotation framework: Send to PMAX / Client via PMAX use the PMAX theme, Direct OGS client uses the OGS theme.",
+            "autoGoiY": "PMAX #0A14F0 or OGS #377301 based on A05",
+            "concept": "Concept name",
+            "logo": "Brand logo",
+            "doiLogo": "Change logo",
+            "taiLogo": "Upload logo",
+            "layMau": "Pick color from logo",
+            "boLogo": "Remove logo",
+            "logoGoiY": "PNG, JPG or WebP image, up to 2 MB. Color picking runs in your browser.",
+            "mauChinh": "Primary color",
+            "mauPhu": "Secondary color",
+            "mauPlaceholder": "#RRGGBB",
+            "xemTruocBia": "Deck cover preview",
+            "anKhiChiBaoGia": "Output is Quotation only, so no deck theme is needed."
+          },
+          "a06KhongDeck": "No deck",
+          "soThang": "{count, plural, one {# month} other {# months}}",
+          "chuaChon": "Not selected",
+          "g03ChiMoKhiCo": "Only when G02 is Yes",
+          "linkPlaceholder": "https://…",
+          "channel": {
+            "SHOPEE": "Shopee",
+            "TIKTOK_SHOP": "TikTok Shop",
+            "LAZADA": "Lazada",
+            "WEBSITE": "Website / Eshop",
+            "FACEBOOK": "Facebook / Social commerce",
+            "ZALO": "Zalo OA / Mini App",
+            "MULTI": "Multi-channel",
+            "OTHER": "Other"
+          },
+          "kpi": {
+            "trangThai": "Brief status",
+            "oBatBuoc": "Required fields left",
+            "oBatBuocGiaTri": "{missing}/{total}",
+            "conTrong": "Missing: {codes}",
+            "daDu": "All 15 required fields filled",
+            "dichVu": "Services selected",
+            "fileDraft": "DRAFT file",
+            "chuaCo": "None yet",
+            "soFile": "{count, plural, one {# file} other {# files}}"
+          },
+          "status": {
+            "DANG_DIEN": "In progress",
+            "DU_THONG_TIN": "Complete",
+            "AGENT_DANG_SOAN": "Agent drafting",
+            "DA_CO_DRAFT": "DRAFT ready"
+          },
+          "phan1": "Part 1 · Brief",
+          "phan1GoiY": "Fields marked * are required. You can still save with gaps (draft). A01, A03 come from the brand profile; A06, B06 are calculated.",
+          "section": {
+            "A": "General information",
+            "B1": "Brief",
+            "B2": "Goals & budget",
+            "C": "Market",
+            "D": "Current state",
+            "E": "Overall view",
+            "F": "Key learnings",
+            "G": "Desired solution",
+            "H": "Links & notes"
+          },
+          "field": {
+            "A01": "Brand name",
+            "A02": "Brand owner company",
+            "A03": "Category",
+            "A04": "Detailed category and hero products",
+            "A05": "Quotation framework",
+            "A06": "Quotation framework and theme",
+            "A07": "Output",
+            "A08": "Deck language",
+            "A09": "Draft due date",
+            "A10": "Due date to send to client or PMAX",
+            "A11": "Client contact",
+            "B01": "Brand context and problem",
+            "B02": "Business goals",
+            "B03": "NMV target for the whole period (₫)",
+            "B04": "Period start",
+            "B05": "Period end",
+            "B06": "Number of months",
+            "B07": "Client's total investment cap (₫)",
+            "B08": "Planned media budget for the period (₫)",
+            "B09": "Other KPIs the client cares about",
+            "C01": "Market size and trends",
+            "C02": "Target customers",
+            "C03": "Market source link",
+            "D01": "Summary of current online business",
+            "D02": "Brand strengths",
+            "D03": "Data sent by the client",
+            "E01": "Overall view on competitors",
+            "F01": "Key insights to highlight",
+            "G01": "Desired solution direction",
+            "G02": "Livestream?",
+            "G03": "Live hours per month",
+            "G04": "Commission on NMV",
+            "H01": "Client's original brief link",
+            "H02": "Old deck or quotation link",
+            "H03": "Notes for the agent"
+          },
+          "batBuoc": "required",
+          "h03GhiChu": "Internal note, not exported to files.",
+          "phan2": "Part 2 · Channels & current state",
+          "phan2GoiY": "6 fixed channels, up to {max} custom channels. The Total row is display only.",
+          "themKenh": "Add channel",
+          "col": {
+            "kenh": "Channel",
+            "trangThai": "Current status",
+            "duaVaoDeXuat": "Include in proposal",
+            "shops": "Shops",
+            "nmv": "Current avg NMV/month (₫)",
+            "ads": "Avg ads budget/month (₫)",
+            "skus": "SKUs on sale",
+            "data_months": "Months of data",
+            "target_nmv": "NMV target/month (₫)",
+            "linkShop": "Shop link",
+            "nguon": "Data source",
+            "ghiChu": "Notes",
+            "tenKenh": "Channel name",
+            "tongCong": "Total",
+            "soKenhDeXuat": "{count, plural, one {# channel} other {# channels}} proposed"
+          },
+          "xoaDong": "Remove row",
+          "phan3": "Part 3 · Competitors",
+          "phan3GoiY": "Up to {max} rows.",
+          "themDoiThu": "Add competitor",
+          "chuaCoDoiThu": "No competitors yet — click Add competitor.",
+          "comp": {
+            "name": "Competitor (brand)",
+            "channel": "Main channel",
+            "price_range": "Price range (₫)",
+            "nmv": "Est. NMV/month (₫)",
+            "strengths": "Strengths",
+            "weaknesses": "Weaknesses",
+            "selling": "How they sell (live, affiliate, ads)",
+            "source": "Source",
+            "pricePlaceholder": "e.g. 150,000–300,000"
+          },
+          "phan4": "Part 4 · Services",
+          "phan4GoiY": "External services catalog, no prices shown. Percentage-based rows have no quantity. Months default to B06.",
+          "phan4GoiYStaff": "External services catalog, no prices shown. Only the CEO and Commercial Managers can enter Discount (%).",
+          "chuaCoDichVu": "The services catalog is empty.",
+          "svc": {
+            "chon": "Select",
+            "no": "No.",
+            "nhom": "Group",
+            "ten": "Service",
+            "donVi": "Unit",
+            "soLuong": "Quantity / month",
+            "soThang": "Months",
+            "ghiChu": "Notes",
+            "discount": "Discount (%)",
+            "chonDichVu": "Select {name}",
+            "ngungDung": "Discontinued",
+            "daChon": "{count, plural, one {# service} other {# services}} ticked"
+          },
+          "chuaLuu": "Unsaved changes",
+          "luuLanCuoi": "Last saved {time} by {name}",
+          "chuaCoBrief": "This brand has no brief yet — fill it in and click Save.",
+          "luu": "Save",
+          "draft": {
+            "tieuDe": "DRAFT files",
+            "goiY": "Proposal Agent (AG-07) drafts the quotation (Google Sheet) and deck (Google Slides) from the saved brief. Score each file for the Agent Scorecard.",
+            "soan": "Draft",
+            "soanTieuDe": "Draft quotation and deck",
+            "xacNhanSoan": "Send this brief to Proposal Agent to draft the quotation and deck?",
+            "huy": "Cancel",
+            "conThieu": "Still missing: {fields}",
+            "daGuiSoan": "Brief sent to Proposal Agent — drafting",
+            "lamMoi": "Refresh",
+            "lanSoan": "Round {round} · {name} clicked Draft at {time}",
+            "ghiChuSuaGanNhat": "Latest revision note: {note}",
+            "chuaCoDraft": "No DRAFT yet.",
+            "dangChoDraft": "Proposal Agent is drafting — click Refresh in a few minutes to see the DRAFT.",
+            "khongThucHienDuoc": "Could not complete — the data on screen is unchanged, try again",
+            "cot": {
+              "loai": "Type",
+              "ten": "File name",
+              "kiemGia": "Price check",
+              "chamDiem": "Score",
+              "baoGia": "Quotation"
+            },
+            "kind": {
+              "QUOTATION": "Quotation",
+              "PROPOSAL": "Deck"
+            },
+            "score": {
+              "USED_AS_IS": "Used as is",
+              "EDITED": "Edited",
+              "WRONG": "Wrong"
+            },
+            "chamDiemFile": "Score {name}",
+            "chamBoi": "Scored by {name} at {time}",
+            "chuaCoDongKiemGia": "No price check line yet",
+            "duaVaoBaoGia": "Add to Quotation",
+            "xacNhanDuaVaoBaoGia": "Create new quotation version v{version} for brand {brand}? Older versions keep their links and dates.",
+            "taoPhienBan": "Create version",
+            "daTaoPhienBan": "Version v{version} created",
+            "yeuCauSua": "Request changes",
+            "yeuCauSuaTieuDe": "Ask Proposal Agent to revise the DRAFT",
+            "ghiChu": "What to change",
+            "ghiChuPlaceholder": "E.g. raise livestreams to 8 sessions/month, use brand colours for the deck",
+            "ghiChuGoiY": "Required, up to {max} characters. The agent redrafts from the latest brief and this note.",
+            "nhapGhiChu": "Enter what to change",
+            "guiYeuCauSua": "Send change request",
+            "daGuiYeuCauSua": "Change request sent — the agent is redrafting",
+            "luuTruoc": "The brief has unsaved changes — click Save first, the agent drafts from the saved brief"
+          }
+        },
+        "salesTarget": {
+          "tieuDe": "Brand NMV targets",
+          "ghiChu": "Monthly GMV / NMV targets of the brand — the client's marketplace sales, not OGS revenue. Different from the \"NMV target\" field of a Deal / project.",
+          "nam": "Year",
+          "chonNam": "Choose year",
+          "khongTaiDuoc": "Couldn't load targets for this year",
+          "khongUploadDuoc": "Couldn't upload the target file",
+          "daCapNhat": "Targets for {year} updated",
+          "cotChiTieu": "Metric",
+          "cotTongNam": "Year total",
+          "cotThang": "Month {month}",
+          "thangNgan": "M{month}",
+          "loi": {
+            "dongCoNhan": "Row {row} ({label})",
+            "dong": "Row {row}",
+            "oCot": "{where}, column {col}",
+            "trong": "empty",
+            "not_xlsx": "The file must be an Excel .xlsx file",
+            "too_big": "File too large (max 2 MB)",
+            "empty_sheet": "The first sheet is empty",
+            "missing_label": "Missing row {label}",
+            "bad_header": "{where}: header must be \"{expected}\" (found \"{value}\")",
+            "unknown_label": "{where}: the Metric column must be \"Target GMV\" or \"Target NMV\" (found \"{value}\")",
+            "duplicate_label": "{where}: {label} appears twice (already on row {first})",
+            "total_mismatch": "{where}: doesn't match the 12-month sum ({expected})",
+            "not_number": "{where}: not a number (\"{value}\")",
+            "empty": "{where}: empty cell",
+            "negative": "{where}: negative number",
+            "decimal": "{where}: decimals not allowed, whole numbers only",
+            "too_large": "{where}: number too large"
+          },
+          "khongLuuDuoc": "Couldn't save actuals",
+          "daLuu": "Actuals saved",
+          "nhapThucTeGmv": "Actual GMV, month {month}",
+          "nhapThucTeNmv": "Actual NMV, month {month}",
+          "tongMucTieuGmv": "GMV target {year}",
+          "tongMucTieuNmv": "NMV target {year}",
+          "luyKeGmv": "GMV year-to-date %",
+          "luyKeNmv": "NMV year-to-date %",
+          "luyKeGoiY": "{count, plural, =0 {No month has actuals yet} one {Based on # month with actuals} other {Based on # months with actuals}}",
+          "chuaCoMucTieu": "No targets for {year} yet",
+          "khoiMucTieu": "Targets {year}",
+          "khoiMucTieuGoiY": "An .xlsx file following the template: 2 rows Target GMV, Target NMV × 12 months + Year total. Uploading again replaces the old targets.",
+          "taiFileMau": "Download template",
+          "uploadFile": "Upload target file",
+          "fileCoLoi": "{count, plural, one {The file has # error — nothing saved, fix it and upload again} other {The file has # errors — nothing saved, fix them and upload again}}",
+          "lichSu": "Upload history",
+          "chuaCoLichSu": "No uploads yet",
+          "khongRo": "Unknown",
+          "dangDung": "In use",
+          "bang12Thang": "12-month table {year}",
+          "bangGoiYGhi": "Enter each month's actuals, then Save. Leave blank = no figure yet, excluded from year-to-date.",
+          "bangGoiYXem": "View only — the brand's Commercial Manager or Executive enters actuals.",
+          "luu": "Save",
+          "thang": "Month",
+          "mucTieuGmv": "GMV target",
+          "thucTeGmv": "Actual GMV",
+          "mucTieuNmv": "NMV target",
+          "thucTeNmv": "Actual NMV",
+          "nguoiSua": "Edited by",
+          "luyKe": "Year to date",
+          "luyKeCach": "Months with actuals",
+          "bieuDo": "Chart {year}",
+          "bieuDoGoiY": "Bars are targets, line is actuals",
+          "chonChiTieu": "Choose metric",
+          "thayMucTieuCu": "Replace old targets?",
+          "thayMucTieuCuMoTa": "{year} already has targets. The new targets replace the ones in use; the old version stays in the upload history.",
+          "thay": "Replace targets",
+          "chartMucTieu": "Target",
+          "chartThucTe": "Actual"
         }
       }
     },
@@ -6297,7 +7596,7 @@
           "inProgress": "In progress",
           "done": "Done",
           "choDuyet": "In review",
-          "biChan": "Blocked",
+          "biChan": "On hold",
           "huy": "Cancelled",
           "daChepLinkMeet": "Meet link copied",
           "khongChepDuocGiuChuot": "Couldn't copy — long-press the link to copy it",
@@ -6800,7 +8099,9 @@
         "dienOBenDuoiDeLuuActive": "Fill in the {count} field(s) below to save the Active status.",
         "chonPicDeLuuActive": "Choose an internal PIC below to save the Active status.",
         "hoTen": "Full name",
-        "chucVu": "Job title"
+        "chucVu": "Job title",
+        "nhapLyDoHuy": "Enter a reason when moving the customer to Cancelled",
+        "luuTrangThai": "Save status"
       },
       "epicDetailPanel": {
         "khongCapNhatDuoc": "Couldn't update",
@@ -7154,7 +8455,7 @@
       },
       "taskFields": {
         "blockedReasonDialog": {
-          "chuyenSangBiChan": "Move to “Blocked”",
+          "chuyenSangBiChan": "Move to “On hold”",
           "lyDoBiChan": "Reason blocked",
           "vdChoKhachGuiFile": "E.g. Waiting for the customer's design files",
           "batBuocNhapLyDo": "A reason is required.",
@@ -7818,7 +9119,7 @@
         "colRemaining": "Remaining",
         "total": "Total",
         "close": "Done",
-        "biChanCanLyDo": "Blocked status needs a reason — enter the reason, then press Enter in the task name field to create.",
+        "biChanCanLyDo": "On hold status needs a reason — enter the reason, then press Enter in the task name field to create.",
         "hienTruongNangCao": "Show advanced fields",
         "anTruongNangCao": "Hide advanced fields",
         "themTruong": "Add fields",
@@ -8710,7 +10011,15 @@
         "salaryBadge": "Salary access",
         "salaryHint": "Personal salary access (only the CEO can turn it on / off)",
         "salaryEnabled": "Salary access granted to {name}",
-        "salaryDisabled": "Personal salary access revoked for {name}"
+        "salaryDisabled": "Personal salary access revoked for {name}",
+        "fieldV63Role": "V6.3 role",
+        "v63RoleUnset": "Not assigned",
+        "v63RoleCeoOnly": "Only the CEO can assign the CEO role",
+        "v63RoleCeoLocked": "This person is the CEO — only the CEO can assign or remove the CEO role",
+        "v63RoleReadonly": "Only the CEO or an Admin can change the V6.3 role",
+        "v63RoleBot": "System accounts don't get a V6.3 role",
+        "v63RoleUpdated": "Changed {name}'s V6.3 role to {role} — they reload the page to see the new menu",
+        "v63RoleFailed": "Couldn't change the V6.3 role"
       },
       "userActivity": {
         "column": "Activity",
@@ -9440,6 +10749,627 @@
         "role": "Role",
         "yes": "Has access",
         "no": "No access"
+      },
+      "tabImport": "Initial data import",
+      "subtitle": "Agent control, KPI dictionary, data import and role permissions. CEO only by default.",
+      "tabAgents": "Agent control",
+      "agents": {
+        "statEnabled": "Agents on",
+        "statEnabledValue": "{n} / {total}",
+        "statRunsToday": "Runs today",
+        "statApprovals": "Proposals awaiting approval",
+        "statErrors": "Errors in last 7 days",
+        "emptyTitle": "No agents yet",
+        "emptyHint": "Agents are created by the system and listed under Users → AI agents.",
+        "read": "Reads:",
+        "write": "Write access:",
+        "writeReadOnly": "Read-only — no writes",
+        "schedule": "Schedule:",
+        "scheduleValue": "{schedule} · Last run: {last}",
+        "never": "Never run",
+        "none": "—",
+        "statusOn": "On",
+        "statusPaused": "Paused",
+        "statusPausedCap": "Paused: monthly cap reached",
+        "statusWaiting": "Awaiting approval",
+        "stop": "Stop agent",
+        "start": "Turn on agent",
+        "startNeedsOwner": "Pick an Agent owner first",
+        "owner": "Agent owner",
+        "noOwner": "Not set",
+        "capPerTask": "Cap per task",
+        "capMonthly": "Monthly cap",
+        "monthCost": "Monthly cost / Monthly cap",
+        "notSet": "Not set",
+        "vndValue": "{value} ₫",
+        "usdValue": "{value} USD",
+        "costLog": "Cost log",
+        "editCaps": "Edit caps",
+        "open": "Open profile",
+        "costSection": "Agent cost",
+        "recentTitle": "Recent runs",
+        "recentTime": "Time",
+        "recentAgent": "Agent",
+        "recentResult": "Result",
+        "recentOk": "Succeeded",
+        "recentFail": "Failed",
+        "recentEmpty": "No runs yet.",
+        "footNote": "General rule: agents never delete real data and only read sources they are granted. HR and FIN test imports use dummy numbers. API keys are stored on the server only.",
+        "rateTitle": "USD→₫ exchange rate",
+        "rateHint": "Used to convert agent cost (USD) to ₫ and compare with caps. Changing the rate recalculates monthly cost with the new rate.",
+        "rateNotSet": "Exchange rate not set",
+        "rateNotSetHint": "Exchange rate not set — costs can't be converted to ₫, so cost caps are not checked yet.",
+        "rateLabel": "1 USD equals (₫)",
+        "rateSave": "Save rate",
+        "rateSaved": "Exchange rate saved",
+        "rateValue": "1 USD = {rate} ₫",
+        "rateUpdated": "Updated {time}",
+        "saving": "Saving…",
+        "viewOnlyCaps": "Only the CEO can edit cost caps and the exchange rate.",
+        "capsTitle": "Cost caps — {name}",
+        "capsHint": "Whole ₫ from 1 to 2,000,000,000. Leave empty = not set (that cap isn't checked).",
+        "capsSaved": "Cost caps saved",
+        "capsResumed": "Caps saved — agent resumed automatically",
+        "capsNoChange": "Nothing changed",
+        "stopTitle": "Stop {name}?",
+        "stopBody": "The agent stops taking new work. Work in progress can still be updated.",
+        "startTitle": "Turn on {name}?",
+        "startBody": "The agent takes new work on its next check.",
+        "reason": "Reason (required)",
+        "stopped": "Agent stopped",
+        "started": "Agent turned on",
+        "costLogTitle": "Cost log — {name}",
+        "month": "Month",
+        "logTime": "Time",
+        "logTask": "Task",
+        "logUsd": "Cost (USD)",
+        "logVnd": "Cost (₫)",
+        "missingCost": "cost data incomplete",
+        "logEmpty": "No runs in this month.",
+        "loading": "Loading…",
+        "prev": "Previous",
+        "next": "Next",
+        "pageInfo": "Page {page} / {pages} · {total} runs",
+        "loadError": "Couldn't load the cost log — try again.",
+        "close": "Close"
+      },
+      "import": {
+        "statRows": "Total rows",
+        "statValid": "Valid",
+        "statInvalid": "Mismatched rows to handle",
+        "statSources": "Sources done",
+        "statSourcesValue": "{n} / {total}",
+        "sourcesTitle": "Data sources",
+        "processNote": "Process: upload the file, preview, reconcile mismatched rows, CEO confirms, then import into OS. Import once, never overwrite existing data.",
+        "colSource": "Source",
+        "colContent": "Content",
+        "colRows": "Total rows",
+        "colValid": "Valid",
+        "colInvalid": "Mismatched",
+        "colStatus": "Status",
+        "upload": "Upload file",
+        "viewInvalid": "View mismatched rows",
+        "status": {
+          "waiting": "Awaiting reconciliation",
+          "reconciled": "Reconciled",
+          "imported": "Imported",
+          "notStarted": "Not started"
+        },
+        "source": {
+          "salesMaster": {
+            "name": "SALES Master",
+            "content": "Customers"
+          },
+          "hrMaster": {
+            "name": "HR Master",
+            "content": "Staff records"
+          },
+          "finOperations": {
+            "name": "FIN Operations",
+            "content": "Income, expenses, invoices"
+          },
+          "financialModel": {
+            "name": "Financial Model",
+            "content": "Financial plan"
+          },
+          "commercial": {
+            "name": "Commercial",
+            "content": "Sales figures"
+          }
+        },
+        "customerTitle": "Customers (SALES Master)",
+        "targetSpace": "Imports into customer space: {name}",
+        "template": "Download template",
+        "templateFileName": "customer-import-template.csv",
+        "chooseFile": "Choose customer file",
+        "uploadPreview": "Upload and preview",
+        "uploading": "Reading file…",
+        "fileHint": ".xlsx file (tab “Customer & Deal Reference”) or .csv following the template, up to 2 MB and 500 rows.",
+        "uploaded": "File read: {valid} valid rows, {invalid} mismatched rows. The batch is awaiting CEO confirmation.",
+        "importedNotice": "Imported at {time} by {name}. Import once, never overwrite existing data",
+        "importedSummary": "Batch {code} · {created} customers created · {invalid} mismatched rows skipped · file {file}",
+        "undo": "Undo batch",
+        "undoTitle": "Undo batch {code}?",
+        "undoBody": "Deletes the {created} customers this batch created. Customers that already have linked data (projects, contracts…) or were edited can't be undone. You can import again afterwards.",
+        "undone": "Batch undone — {count} customers deleted",
+        "blockerEdited": "edited after import",
+        "blockerLinked": "has linked data ({detail})",
+        "batchTitle": "Batch {code} · {file}",
+        "batchPending": "Awaiting confirmation",
+        "batchUploaded": "Uploaded {time} by {name}",
+        "onlyInvalid": "Mismatched rows only",
+        "cancel": "Cancel batch",
+        "cancelled": "Batch cancelled",
+        "confirm": "Confirm import",
+        "waitCeo": "Awaiting CEO confirmation",
+        "confirmTitle": "Confirm import of batch {code}?",
+        "confirmBody": "Imports {valid} valid rows as new customers. {invalid} mismatched rows are skipped. No existing customer is changed. Each data type is imported only once.",
+        "confirmed": "{created} customers imported",
+        "colRow": "Row",
+        "colCode": "Customer_ID",
+        "colName": "Customer name",
+        "colOwner": "Owner",
+        "colLeadSource": "Source",
+        "colResult": "Result",
+        "rowValid": "Valid",
+        "noInvalid": "No mismatched rows.",
+        "totalsLine": "{valid} valid, {invalid} mismatched",
+        "kind": {
+          "missing": "Missing required field",
+          "format": "Wrong format",
+          "duplicate": "Existing customer",
+          "duplicateFile": "Duplicate in file"
+        },
+        "reason": {
+          "missingCode": "Missing Customer_ID",
+          "missingName": "Missing customer name",
+          "badCode": "Code “{code}” is not CUS + number (e.g. CUS012)",
+          "nameTooLong": "Customer name longer than {max} characters",
+          "ownerNotFound": "Owner “{owner}” matches no user",
+          "ownerAmbiguous": "Owner “{owner}” matches several people: {users}",
+          "ownerNotMember": "{user} is not a member of the customer space",
+          "sourceNotFound": "Source “{source}” is not in the list",
+          "dupCode": "Customer {os} already exists",
+          "dupName": "A customer with the same name exists: {os}",
+          "dupFile": "Same as row {row} in the file"
+        },
+        "error": {
+          "needFile": "Choose a customer file first",
+          "fileType": "Only .xlsx or .csv files are accepted",
+          "fileTooBig": "File larger than {max} MB",
+          "fileEmpty": "The file is empty",
+          "fileUnreadable": "Couldn't read the file — check it against the template",
+          "fileMissingTab": "The file has no “{tab}” tab (found: {tabs})",
+          "fileMissingColumns": "Tab “{tab}” is missing columns {columns} — use the template",
+          "fileTooManyRows": "The file has {count} rows, max {max}",
+          "fileNoRows": "The file has no data rows",
+          "noCrmSpace": "There's no customer (CRM) space to import into — create one first",
+          "alreadyImported": "Customers were imported at {time} by {name}. To import again, the CEO must undo the previous batch first.",
+          "alreadyImportedShort": "Customers already have an imported batch — reload the page",
+          "notFound": "Batch {code} not found",
+          "notPending": "Batch {code} is no longer awaiting confirmation — reload the page",
+          "nothingValid": "No valid rows to import",
+          "alreadyUndone": "Batch {code} was already undone",
+          "notImported": "Batch {code} wasn't imported — nothing to undo",
+          "undoBlocked": "Can't undo: {count} customers have linked data or were edited — nothing deleted",
+          "undoFailed": "Couldn't undo the batch — try again",
+          "unknown": "Something went wrong, try again"
+        }
+      }
+    },
+    "attendance": {
+      "tabMine": "My attendance",
+      "tabsLabel": "Attendance & OT tabs",
+      "todayTitle": "Today",
+      "cardTitle": "Today's attendance",
+      "checkIn": "Check IN",
+      "checkOut": "Check OUT",
+      "inLabel": "IN time",
+      "outLabel": "OUT time",
+      "saving": "Saving…",
+      "empty": "—",
+      "stateNone": "Not checked in today",
+      "stateIn": "Checked IN, remember to Check OUT when you leave",
+      "stateDone": "Attendance complete for today",
+      "serverTimeNote": "Times follow the server clock, Vietnam time. No location is stored.",
+      "errorAlreadyIn": "Already checked IN today",
+      "errorAlreadyOut": "Already checked OUT today",
+      "errorNotIn": "You have not checked IN yet",
+      "errorUnauthorized": "Please sign in again",
+      "errorGeneric": "Could not record attendance. Try again in a few seconds.",
+      "historyTitle": "Attendance history",
+      "monthLabel": "{month}/{year}",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "colDate": "Date",
+      "colIn": "IN time",
+      "colOut": "OUT time",
+      "colTotal": "Total hours",
+      "total": "{hours}h {minutes}m",
+      "historyEmpty": "No attendance data this month",
+      "historyEmptyHint": "Check IN each day when you start work and Check OUT when you leave.",
+      "loadError": "Could not load attendance data",
+      "viewHistory": "View history",
+      "tabMyOt": "My OT",
+      "tabOtApprove": "OT approval",
+      "tabReport": "Reports",
+      "ot": {
+        "status": {
+          "pending_mgr": "Awaiting Manager",
+          "pending_hr": "Awaiting HR",
+          "pending_ceo": "Awaiting CEO",
+          "approved": "Approved",
+          "returned": "Returned"
+        },
+        "type": {
+          "weekday": "Weekday",
+          "weekend": "Sat / Sun",
+          "holiday": "Holiday"
+        },
+        "empty": "—",
+        "loadError": "Couldn't load OT requests",
+        "errorUnauthorized": "Please sign in again",
+        "errorForbidden": "You don't have permission to do this",
+        "errorNetwork": "No connection, try again",
+        "errorGeneric": "Couldn't process this, try again in a few seconds",
+        "col": {
+          "code": "Code",
+          "date": "Date",
+          "time": "From–To",
+          "hours": "Hours",
+          "type": "Type",
+          "description": "Work done",
+          "status": "Status",
+          "returnReason": "Return reason",
+          "user": "Submitted by",
+          "department": "Department",
+          "pick": "Select",
+          "action": "Action"
+        },
+        "mine": {
+          "title": "My OT requests",
+          "subtitle": "Hours are calculated by the system. Requests are approved by Manager → HR → CEO.",
+          "submit": "Submit OT",
+          "empty": "You have no OT requests yet",
+          "emptyHint": "Click Submit OT to send an overtime request.",
+          "resubmit": "Edit and resubmit",
+          "sent": "Sent {code}, awaiting Manager",
+          "resent": "Resubmitted {code}, awaiting Manager"
+        },
+        "form": {
+          "titleNew": "Submit OT",
+          "titleEdit": "Edit and resubmit {code}",
+          "date": "Date",
+          "from": "From",
+          "to": "To",
+          "type": "OT type",
+          "description": "Work done",
+          "descriptionPlaceholder": "What you worked on during OT",
+          "hours": "Hours",
+          "hoursHint": "Recalculated by the system on submit",
+          "toBeforeFrom": "End time must be after start time. Split OT past midnight into 2 requests.",
+          "submit": "Submit",
+          "resubmit": "Resubmit",
+          "saving": "Sending…",
+          "cancel": "Cancel",
+          "returnReason": "Return reason"
+        },
+        "approve": {
+          "title": "OT requests awaiting your approval",
+          "subtitle": {
+            "mgr": "Requests from people you manage, awaiting Manager approval.",
+            "hr": "Requests awaiting HR approval.",
+            "ceo": "Requests awaiting CEO approval."
+          },
+          "selectAll": "Select all",
+          "selectRow": "Select {code}",
+          "selected": "{count} selected",
+          "approve": "Approve",
+          "return": "Return",
+          "working": "Processing…",
+          "empty": "No requests awaiting your approval",
+          "emptyHint": "Requests that reach your approval level will show here.",
+          "approved": "Approved {count} requests",
+          "returned": "Returned {count} requests",
+          "returnTitle": "Return {count} OT requests",
+          "returnReason": "Return reason",
+          "returnPlaceholder": "Say what needs fixing, the submitter will see this",
+          "returnHint": "A reason is required. Requests go back to the submitter to edit and resubmit."
+        },
+        "report": {
+          "period": "Period",
+          "department": "Department",
+          "allDepartments": "All departments",
+          "export": "Export Excel (HR Master format)",
+          "exporting": "Exporting…",
+          "lock": "Lock period",
+          "locked": "Locked",
+          "lockTitle": "Lock period {period}?",
+          "lockDescription": "The system saves approved OT hours of every employee for this period. After locking, OT requests in this period can't be submitted, edited or approved, and the period can't be reopened yet.",
+          "lockPending": "{count} requests in this period are still awaiting approval. They can't be approved after locking.",
+          "lockConfirm": "Lock period",
+          "locking": "Locking…",
+          "lockedToast": "Locked period {period}",
+          "attendanceTitle": "Attendance report · period {period}",
+          "attendanceNote": "Numbers will appear once the Attendance module has working-day rules.",
+          "otTitle": "OT report · period {period}",
+          "otNote": "Compiled from Check IN OUT and OT requests approved at all 3 levels. Columns follow the HR Master file (tab 04 Attendance, 05 Timesheet Import). OT pay is not shown here; it is calculated in payroll with separate access.",
+          "lockedNote": "Period locked. Hours come from the saved snapshot.",
+          "empty": "No employees match this filter",
+          "emptyHint": "Change Period or Department to view.",
+          "loadError": "Couldn't load the report",
+          "col": {
+            "period": "Period",
+            "empId": "Emp_ID",
+            "name": "Name",
+            "stdDays": "Std days",
+            "workedDays": "Worked days",
+            "paidLeave": "Paid leave",
+            "unpaidLeave": "Unpaid leave",
+            "mealDays": "Meal days",
+            "otWeekday": "Weekday OT hours",
+            "otWeekend": "Sat / Sun OT hours",
+            "otHoliday": "Holiday OT hours",
+            "otTotal": "Total approved hours",
+            "pending": "Pending requests"
+          },
+          "none": "Not available",
+          "cards": {
+            "label": "Summary for period {period}",
+            "stdDays": "Standard days",
+            "late": "Late check-ins",
+            "otApproved": "Approved OT hours",
+            "otLockedHint": "From the locked snapshot",
+            "pending": "Pending OT requests",
+            "pendingHint": "Awaiting Manager, HR or CEO"
+          }
+        }
+      },
+      "late": "Late"
+    },
+    "companyHub": {
+      "filters": {
+        "department": "Department",
+        "type": "Document type",
+        "from": "Updated from",
+        "to": "To",
+        "clear": "Clear filters",
+        "dateRangeInvalid": "From date is after To date — date filter not applied.",
+        "groupsAria": "Document groups",
+        "allChip": "All ({count})",
+        "chip": "{label} ({count})",
+        "noMatch": "No documents match the filters",
+        "noMatchHint": "Remove some filters or pick another group.",
+        "resultCount": "{count} documents",
+        "barAria": "Document filters"
+      },
+      "fields": {
+        "department": "Department",
+        "group": "Group",
+        "groupHint": "The document shows under this group chip above the list."
+      },
+      "department": {
+        "all": "All departments",
+        "ceo": "CEO",
+        "commercial": "Commercial",
+        "fin": "FIN",
+        "people": "People"
+      },
+      "hubGroup": {
+        "company_profile": "Company profile",
+        "brand": "Brand",
+        "policy": "Rules & policies",
+        "quote_contract": "Quotes & contracts",
+        "sop_ops": "Operations SOP",
+        "sop_fin": "Finance SOP",
+        "os_guide": "OS guide",
+        "ecom_training": "E-commerce training",
+        "reference": "Reference",
+        "shopee": "Shopee",
+        "tiktok": "Tiktok",
+        "metric": "Metric",
+        "ai": "AI",
+        "others": "Others"
+      },
+      "errors": {
+        "departmentInvalid": "Invalid department",
+        "groupRequired": "Choose a group"
+      }
+    },
+    "home": {
+      "tieuDe": "Home",
+      "dangTai": "Loading…",
+      "xemTatCa": "View all",
+      "cardError": "Could not load this card.",
+      "pageError": "Could not load Home",
+      "status": {
+        "TODO": "To do",
+        "IN_PROGRESS": "In progress",
+        "IN_REVIEW": "In review",
+        "BLOCKED": "Blocked",
+        "DONE": "Done",
+        "CANCELLED": "Cancelled"
+      },
+      "tasks": {
+        "title": "Today’s tasks",
+        "empty": "No tasks for today",
+        "homNay": "Due today",
+        "quaHan": "{days, plural, one {# day} other {# days}} overdue"
+      },
+      "customers": {
+        "title": "My clients and projects",
+        "empty": "No clients assigned yet",
+        "soDuAn": "{count, plural, one {# project} other {# projects}}",
+        "giaTriHd": "Contract value"
+      },
+      "notices": {
+        "title": "Company announcements",
+        "empty": "No announcements yet",
+        "moHub": "Open Company Hub",
+        "tab": {
+          "info": "Company Info",
+          "market": "Market Update"
+        }
+      },
+      "onboarding": {
+        "title": "Get started with Ogs OS",
+        "steps": {
+          "findTasks": {
+            "title": "Find your tasks",
+            "hint": "See tasks assigned to you in My work"
+          },
+          "openClients": {
+            "title": "Open clients and projects",
+            "hint": "View the clients and projects your team handles"
+          },
+          "submitResult": {
+            "title": "Submit results",
+            "hint": "Open a task, submit your result and send it for review"
+          }
+        }
+      },
+      "brandNmv": {
+        "title": "Brand NMV targets",
+        "empty": "No NMV targets yet",
+        "thangNay": "This month: {actual} / {target}",
+        "luyKe": "YTD {pct}"
+      }
+    },
+    "financeHome": {
+      "tieuDe": "Finance Home",
+      "dangTai": "Loading…",
+      "pageError": "Couldn't load Finance Home",
+      "chuaCoDuLieu": "No data yet",
+      "xemTatCa": "View all",
+      "actions": {
+        "label": "Quick actions",
+        "addIncome": "+ Record income",
+        "addExpense": "+ Record expense",
+        "reconcile": "Bank reconciliation"
+      },
+      "stats": {
+        "receivable": "Receivables",
+        "receivableHint": "Revenue invoices not fully collected as of {date} (incl. VAT)",
+        "payable": "Payables",
+        "payableHint": "Expenses not yet paid as of {date} (incl. VAT)",
+        "bank": "Bank balance",
+        "chuaCoSaoKe": "No bank statement yet",
+        "chuaGhiTaiKhoan": "No account recorded",
+        "openTasks": "Open tasks",
+        "openTasksHint": "Unfinished Finance tasks you can see"
+      },
+      "dueTasks": {
+        "title": "Tasks due soon",
+        "homNay": "Due today",
+        "han": "Due {date}"
+      },
+      "attention": {
+        "title": "Receivables to watch",
+        "soHd": "Invoice no. {no}",
+        "chuaGanKhach": "No client linked",
+        "han": "Due {date}",
+        "quaHan": "Overdue",
+        "sapDenHan": "Due soon",
+        "thuMotPhan": "Partially collected",
+        "conThieu": "Outstanding"
+      },
+      "recurring": {
+        "title": "Recurring schedule this month",
+        "ky": "Period {period}"
+      }
+    },
+    "accountMenu": {
+      "menuTaiKhoan": "Account menu",
+      "moMenuTaiKhoan": "{name} — open account menu",
+      "dong": "Close",
+      "trangKhac": "Other pages",
+      "dangTai": "Loading…",
+      "luonNhan": "Always on",
+      "khongTaiDuocThongBao": "Couldn't load notification settings — try again later",
+      "item": {
+        "profile": "My profile",
+        "appearance": "Appearance",
+        "language": "Language",
+        "notifications": "Notification settings",
+        "shortcuts": "Keyboard shortcuts",
+        "company-settings": "Company settings",
+        "my-team": "My team",
+        "staff-accounts": "Staff accounts",
+        "help": "Help & feedback",
+        "logout": "Sign out"
+      },
+      "thongBao": {
+        "assign": "Assignments",
+        "approve": "Awaiting approval",
+        "due": "Due reminders",
+        "chat": "Comments & mentions"
+      },
+      "phim": {
+        "timKiem": "Search",
+        "dongCuaSo": "Close window",
+        "taoNhanh": "Quick create",
+        "chuaChot": "Not set yet"
+      },
+      "congTy": {
+        "system": "System",
+        "roles": "Permissions by role",
+        "agents": "Agent Control"
+      }
+    },
+    "peopleHome": {
+      "tieuDe": "People Home",
+      "dangTai": "Loading…",
+      "pageError": "Couldn't load People Home",
+      "sectionError": "Couldn't load this section.",
+      "noRecruitData": "No recruitment data yet",
+      "stats": {
+        "active": "Active staff",
+        "activeHint": "Probation and Active",
+        "openPositions": "Open positions",
+        "resigned": "Resigned in 12 months",
+        "resignedHint": "Based on change history",
+        "missing": "Incomplete profiles",
+        "missingHint": "Missing date of birth, ID number, phone, emergency contact, department or contract"
+      },
+      "byDepartment": {
+        "title": "Staff by department",
+        "empty": "No active staff yet",
+        "noDepartment": "No department"
+      },
+      "byContract": {
+        "title": "Staff by contract type",
+        "empty": "No active staff yet",
+        "noContract": "No contract"
+      },
+      "soNguoi": "{count, plural, one {# person} other {# people}}",
+      "chartLabel": "{name}: {count, plural, one {# person} other {# people}}",
+      "funnel": {
+        "title": "Recruitment funnel",
+        "steps": {
+          "newCv": "New CV",
+          "screening": "Screening",
+          "interview": "Interview",
+          "offer": "Offer",
+          "hired": "Hired"
+        }
+      },
+      "upcoming": {
+        "title": "Upcoming",
+        "hint": "Next 30 days",
+        "empty": "Nothing in the next 30 days",
+        "homNay": "Today",
+        "conNgay": "In {days, plural, one {# day} other {# days}}",
+        "kind": {
+          "birthday": "Birthday",
+          "probationEnd": "Probation ends",
+          "contractEnd": "Contract ends"
+        }
+      },
+      "tasks": {
+        "title": "People tasks",
+        "empty": "No open tasks",
+        "chuaCoHan": "No due date",
+        "han": "Due {date}"
       }
     }
   },
@@ -9469,7 +11399,7 @@
       "IN_PROGRESS": "In progress",
       "IN_REVIEW": "In review",
       "DONE": "Done",
-      "BLOCKED": "Blocked",
+      "BLOCKED": "On hold",
       "CANCELLED": "Cancelled"
     },
     "workStage": {
@@ -9698,12 +11628,11 @@
       "history": "Change history"
     },
     "customerProfileTab": {
+      "list": "List",
       "overview": "Overview",
       "info": "Info & Contacts",
-      "deals": "Deal",
-      "work": "Projects & Tasks",
-      "activity": "Activity",
-      "finance": "Contracts & Payments"
+      "catalog": "Work catalog",
+      "commerce": "Commerce operations"
     },
     "customerColumn": {
       "name": "Customer",
@@ -9734,24 +11663,6 @@
       "weaknesses": "Weaknesses",
       "notes": "Notes",
       "createdAt": "Created on"
-    },
-    "ceoKind": {
-      "deals": "Deals to close",
-      "projects": "Running projects",
-      "overdue": "Overdue tasks",
-      "review": "Tasks in review"
-    },
-    "ceoKindSource": {
-      "deals": "Deals – all CRM spaces you can view",
-      "projects": "Projects – all spaces you can view",
-      "overdue": "Tasks – all spaces you can view",
-      "review": "Tasks – all spaces you can view"
-    },
-    "ceo": {
-      "CEO_NOT_AVAILABLE": "Not available",
-      "CEO_NO_REVIEW_REASON": "the system has no In review status yet",
-      "CEO_NO_SPACE_REASON": "you can't view any space yet",
-      "CEO_REVENUE_REASON": "no source for receipts / reconciliation yet"
     },
     "nav": {
       "label": {
@@ -9804,7 +11715,8 @@
         "peopleHome": "People Home",
         "attendance": "Attendance & OT",
         "commercialOps": "Commercial Operations",
-        "moduleMap": "Module & permission map"
+        "moduleMap": "Module & permission map",
+        "myTeam": "My team"
       }
     },
     "menu": {
@@ -9958,11 +11870,6 @@
       "AGENT_PICKS_LABEL": "Let the agent choose",
       "UNTESTED_HEADING": "Couldn't be tested — the PIC must check manually before approving",
       "MERGE_CONFLICT_NOTICE": "Not merged — the code conflicts with the develop branch. Agent Dev is resolving the conflict, then it is checked again (Review → UI/UX → Tester) and needs approval again.",
-      "CEO_DATE_ERROR": "Invalid date",
-      "CEO_DENIED": "You don't have permission to view the CEO overview",
-      "CEO_NOT_AVAILABLE": "Not available",
-      "CEO_PERIOD_ERROR": "From date must be on or before To date",
-      "CEO_REVENUE_REASON": "no source for receipts / reconciliation yet",
       "TASK_GONE": "Task no longer exists",
       "TASK_HIDDEN": "Task you don't have permission to view",
       "WEBSITE_INVALID": "Website must start with http:// or https://",
@@ -10011,6 +11918,13 @@
       "inactiveClosed": "Inactive / Closed",
       "pending": "Pending",
       "cancel": "Cancel"
+    },
+    "clientStatus": {
+      "PITCHING": "Pitching",
+      "ACTIVE": "Active",
+      "PAUSED": "Paused",
+      "INACTIVE": "Inactive",
+      "CANCELLED": "Cancelled"
     },
     "customerSort": {
       "new": "Newest",
@@ -10219,14 +12133,15 @@
       "OUT": "Out"
     },
     "financeTab": {
-      "contracts": "Contracts",
-      "invoices": "Invoices",
-      "expenses": "Expenses",
-      "bank": "Bank transactions",
-      "vendors": "Vendors",
-      "pnl": "Revenue / Cost / Profit",
-      "locks": "Period locks",
-      "annexes": "Annexes"
+      "dashboard": "Dashboard",
+      "tasks": "Tasks",
+      "revenue": "Revenue & Invoice",
+      "expense": "Expense & Payment",
+      "bank": "Bank Transactions",
+      "reconciliation": "Bank Reconciliation",
+      "arap": "AR & AP Tracker",
+      "pnl": "P&L",
+      "model2027": "Financial Model 2027"
     },
     "finContractStatus": {
       "REVIEW": "Contract under review",
@@ -10236,7 +12151,8 @@
       "PAUSED": "Paused",
       "COMPLETED": "Completed",
       "LIQUIDATED": "Liquidated",
-      "CANCELLED": "Cancelled"
+      "CANCELLED": "Cancelled",
+      "ENDED": "Ended"
     },
     "finBillingFrequency": {
       "NOT_SET": "Not set",
@@ -10344,6 +12260,7 @@
         "datahub_agent_manage": "Edit Agent Control: bot operation profile, Stop / Restart, toggle Read-only",
         "datahub_kpi_manage": "KPI dictionary: create / edit KPIs, create versions, lock period figures, add / remove usages",
         "datahub_formula_view": "View internal formulas (KPI formulas, calculated field formulas)",
+        "datahub_ceo_manage": "CEO manages System: edit agent cost caps and exchange rate, confirm / undo first-time data import batches",
         "companyHub_view": "View Company Hub: see item 08, view Internal and Shareable documents",
         "companyHub_manage": "Manage Company Hub: add / edit / delete documents, templates, training, newsletters; approve Market Updates (includes View)",
         "companyHub_core_view": "View Company Hub core internal documents: see, create and edit core internal records",
@@ -10361,7 +12278,11 @@
         "money_collected_view": "View Collected, Receivable, Budget",
         "contract_value_view": "View contract value (Manager / Staff: within scope)",
         "task_approve_submit": "Approve tasks for submission to the CEO (Manager)",
-        "task_approve_final": "Final approval (CEO)"
+        "task_approve_final": "Final approval (CEO)",
+        "ot_submit": "Submit OT requests, edit and resubmit returned ones (Commercial Staff)",
+        "ot_approve": "Approve / return OT requests at own level (Manager, People, CEO)",
+        "ot_report": "View Attendance & OT report, export Excel",
+        "ot_period_lock": "Lock attendance & OT period"
       },
       "module": {
         "goals": "Goals",
@@ -10384,7 +12305,8 @@
         "clients": "Clients",
         "commercialOps": "Commercial Operations",
         "people": "People",
-        "approvals": "Task approval"
+        "approvals": "Task approval",
+        "attendance": "Attendance & OT"
       },
       "space": {
         "space_view": {
@@ -10686,6 +12608,24 @@
       "client": "Clients",
       "finance_legal": "Finance – Legal",
       "people": "People"
+    },
+    "brandChannel": {
+      "SHOPEE": "Shopee",
+      "TIKTOK_SHOP": "TikTok Shop",
+      "LAZADA": "Lazada",
+      "FACEBOOK": "Facebook",
+      "WEBSITE": "Website",
+      "ZALO": "Zalo",
+      "OTHERS": "Others"
+    },
+    "financeSub": {
+      "invoices": "Invoices",
+      "contracts": "Contracts",
+      "annexes": "Annexes",
+      "expenses": "Expenses",
+      "vendors": "Vendors",
+      "report": "Report",
+      "locks": "Period locks"
     }
   },
   "serverErrors": {
@@ -10812,6 +12752,12 @@
     "chiBanGiaoDuocDeal": "Only deals in the Won group (Sign off / Active / Inactive / Closed) can be handed over",
     "chiBoSungHoacSua": "You can only add or edit check-ins from the last 4 weeks.",
     "chiCeoAdminDuocSua": "Only CEO / Admin can edit Agent Control",
+    "chiCeoDuocLamThaoTacNay": "Only the CEO can do this",
+    "agentOwnerCanChonTruocKhiBat": "Pick an Agent owner before turning the agent on",
+    "agentOwnerPhaiLaNguoiThat": "Agent owner must be an active human account",
+    "agentOwnerDungAgentTruocKhiBo": "The agent is running — stop it before removing the Agent owner",
+    "tranChiPhiLaSoNguyenDong": "A cost cap must be a whole ₫ amount from 1 to 2,000,000,000",
+    "tyGiaUsdVndPhaiLaSoDuong": "The USD→₫ exchange rate must be a positive number",
     "chiCeoAdminDuocSuaB": "Only CEO / Admin can edit the KPI dictionary",
     "chiChangCoDichLa": "Only milestones whose destination is OGS can link bank transactions",
     "chiChuSoHuuHoac": "Only the owner or an ADMIN can delete this saved query",
@@ -11827,6 +13773,7 @@
     "chiCeoDoiDangNhapTaiKhoanLuong": "Only the CEO or an Admin can change the password or username of a CEO account or an account with salary access",
     "viecDaCoNguoiNhan": "The task already has a new assignee or is closed — removed from the queue",
     "chiCeoGanVaiTroCeo": "Only the CEO can assign or remove the CEO role, the salary-view permission and the salary-grant permission",
+    "chiCeoAdminDoiVaiTroMoi": "Only the CEO or an Admin can change the V6.3 role",
     "vaiTroMoiGanOCot": "V6.3 roles (CEO, Commercial Manager, Commercial Staff, Finance, People) are set in the user's V6.3 role field, not here",
     "vaiTroMoiKhongHopLe": "Invalid V6.3 role",
     "botKhongGanVaiTroMoi": "System accounts (bots) can't have a V6.3 role",
@@ -11835,6 +13782,7 @@
     "khoaQuyenKhongCoTrong": "This permission key isn't in the catalog",
     "chonKhongGianChoViec": "Choose an area for the task",
     "vaiTroCuaBanKhongDuocTao": "Your role can't create tasks in this area",
+    "ceoChiXemVaDuyetViecFin": "CEO can only view and approve Finance tasks — Finance, Accountant or Admin create, edit and delete FIN tasks",
     "chonNhanCuaKhach": "Choose the client's brand",
     "nhanKhongThuocKhach": "The brand doesn't belong to the selected client",
     "nhanNayDaAn": "This brand is hidden — choose another one",
@@ -11857,6 +13805,25 @@
     "thoiDiemKhongHopLe": "Invalid date and time",
     "chiCeoHoacAdminGanNhom": "Only the CEO or an Admin can assign a team to a customer",
     "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team",
+    "trangThaiKhachKhongHopLe": "Invalid customer status — only PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED are accepted",
+    "nhapLyDoHuyKhiChuyenKhach": "Enter a reason when moving the customer to Cancelled",
+    "lyDoHuyToiDa": "Cancellation reason can be at most 500 characters",
+    "lyDoHuyKhongHopLe": "Invalid cancellation reason",
+    "chiGhiLyDoHuyKhiKhach": "A cancellation reason can only be set when the customer is Cancelled",
+    "trangThaiGuiLenKhongKhop": "The status sent doesn't match the selected profile status",
+    "banKhongCoQuyenTaoKhachNhan": "You can't create customers or brands — only the CEO and Commercial Managers can",
+    "banChiCoQuyenXemKhachHang": "You can only view customers",
+    "kenhBanKhongHopLe": "Invalid sales channel — only SHOPEE, TIKTOK_SHOP, LAZADA, FACEBOOK, WEBSITE, ZALO, OTHERS are accepted",
+    "chonLoaiDauMoi": "Pick a contact type: COMMERCIAL or FINANCE",
+    "loaiDauMoiKhongHopLe": "Invalid contact type",
+    "linkLogoPhaiBatDau": "Logo link must start with http:// or https:// (max 1000 characters)",
+    "nganhKhongTonTaiHoacNgung": "Industry doesn't exist or is no longer used",
+    "nguoiPhuTrachKhongThuocKhach": "The owner doesn't exist or isn't in the customer space",
+    "banONhieuSpaceKhach": "You're in several customer spaces — send space_id",
+    "giaTriCuaTruongKhongHopLe": "Invalid value for field {field}",
+    "thamSoTimKiemKhongHopLe": "Invalid search parameters",
+    "emailNhanHoaDonKhongDung": "Billing email is not valid (e.g. accounting@company.com)",
+    "hanThanhToanPhaiLaSoNgay": "Payment term must be a whole number of days from 0 to 3650",
     "cheDoXemKhongHopLe": "Invalid view mode",
     "khongTimThayBaoGia": "Quote not found",
     "khongTimThayNhanCuaKhach": "Customer brand not found",
@@ -11870,7 +13837,7 @@
     "vuaCoNguoiTaoPhienBanMoi": "Someone just created a new version for this brand — reload the page",
     "chonFileBaoGia": "Choose the quote file",
     "fileBaoGiaKhongHopLe": "Invalid file — upload a file or paste a link starting with http:// or https://",
-    "khachXacNhanSaiPhienBan": "The customer confirmed version {confirmed} but the quote sent is version {version} — confirmation not saved",
+    "khachXacNhanSaiPhienBan": "The version the customer confirmed differs from the approved and sent version. The next step stays locked and no Finance task is created.",
     "baoGiaChuaGuiKhach": "The quote hasn't been sent to the customer — confirmation can't be saved",
     "baoGiaDaCoPhienBanMoi": "This quote has a newer version — confirmation can't be saved",
     "phienBanXacNhanPhaiLaSoNguyen": "The confirmed version must be a whole number from 1",
@@ -11906,6 +13873,23 @@
     "hopDongDaCapPrj": "The contract already issued a PRJ — its project and type can't change",
     "truongKhongHoTro": "Unsupported field: {field}",
     "duAnTheoPhuLucChiCap": "Projects for annexes / contracts are only issued via the Issue PRJ button",
+    "khongTimThayKeHoachNganSach": "Budget plan not found",
+    "khongTimThayNganSach": "Budget not found",
+    "duAnKhongTonTaiChonPrjKhac": "Project {project} does not exist — pick another PRJ project",
+    "banKhongCoQuyenNganSach": "You don't have permission to do this with this client's budget",
+    "nganSachDangOTrangThai": "The budget is in status “{status}” — it can't be approved again, reload the page",
+    "keHoachChuaDuocCeoDuyet": "This budget's plan hasn't been approved by the CEO — approve the plan first",
+    "nhanDaCoKeHoachKy": "This brand already has a plan for period {period}",
+    "moiDuAnMotNganSach": "A project can only have 1 budget in a plan",
+    "kyPhaiTheoDang": "Period must be in YYYY-MM format (e.g. 2026-12)",
+    "soTienPhaiLaSoNguyenDuong": "Amount must be a positive whole number (VND)",
+    "hanMucPhaiLaSoNguyenDuong": "Limit must be a positive whole number (VND)",
+    "hanMucMoiThapHonDaCamKet": "The new limit is below the committed and used amount ({spent}) — not saved",
+    "nhapKhoanChi": "Enter the spend item",
+    "khoanChiToiDa": "Spend item is at most 500 characters",
+    "keHoachCanItNhatMotNganSach": "A plan needs at least 1 budget",
+    "keHoachToiDaNganSach": "A plan can have at most 200 budgets",
+    "moiNganSachChonMotDuAn": "Each budget must have 1 project",
     "canThemItNhatMotKetQua": "Add at least 1 result",
     "chonNguoiDuyetTruocKhiGui": "Choose a reviewer before sending",
     "nguoiDuyetPhaiLaNguoiThat": "The reviewer must be a person, not an Agent",
@@ -11938,6 +13922,94 @@
     "duyetVaHeThongLuonBat": "Approvals and System are always on and can't be turned off",
     "khongCoCaiDatThongBaoNay": "This notification setting doesn't exist",
     "giaTriCaiDatThongBao": "Notification setting values must be on or off",
-    "chuaChonCaiDatThongBao": "No notification setting selected to save"
+    "chuaChonCaiDatThongBao": "No notification setting selected to save",
+    "giaoDienKhongHopLe": "Invalid theme — choose Light, Dark or Green top bar",
+    "khongCoQuyenXemMucChoDuyet": "You don't have permission to view items awaiting approval — CEO, Admin or Manager only",
+    "maMucChoDuyetKhongHopLe": "Invalid approval item ID",
+    "mucDaDuocNguoiKhacXuLy": "This item was already handled by someone else or its status changed — reload the list",
+    "buocDuyetDeTrinhKhongCoTraSua": "The Approve-to-submit step has no Request changes — open details to edit the draft directly",
+    "nhapTenViecQuick": "Enter the task name.",
+    "viecCuaKhachCanFormDayDu": "Client tasks need a Client and a Brand — click “Open full form” to create it",
+    "chiBoTickDuocViecHoanThanh": "Only Done tasks can be unticked — reload the page",
+    "otDuLieuKhongHopLe": "The submitted data is invalid",
+    "otNgayKhongHopLe": "Invalid OT date",
+    "otTuGioKhongHopLe": "Invalid start time (hh:mm)",
+    "otDenGioKhongHopLe": "Invalid end time (hh:mm)",
+    "otDenGioPhaiSauTuGio": "End time must be after start time. Split OT past midnight into 2 requests",
+    "otChonLoai": "Pick an OT type: Weekday, Sat / Sun or Holiday",
+    "otNhapNoiDung": "Enter the work done",
+    "otNoiDungToiDa": "Work done is limited to {max} characters",
+    "otTrungGio": "Overlaps your OT request {codes} on the same day",
+    "otChuaCoManager": "No Manager to approve yet, contact People",
+    "otKyDaKhoaKhongGui": "Period {period} is locked, OT requests in it can't be submitted, edited or approved",
+    "otKhongTimThayPhieu": "OT request not found",
+    "otChiSuaPhieuTraSua": "Only returned requests can be edited and resubmitted",
+    "otChonItNhatMotPhieu": "Select at least one OT request",
+    "otToiDaPhieuMoiLan": "You can process at most {max} OT requests at once",
+    "otThieuQuyetDinh": "Missing decision: Approve or Return",
+    "otNhapLyDoTraSua": "Enter a return reason",
+    "otLyDoTraSuaToiDa": "Return reason is limited to {max} characters",
+    "otKhongDungCapDuyet": "Not at your approval level: {codes}. No request was changed",
+    "otPhieuThuocKyKhoa": "Requests in a locked period: {codes}. No request was changed",
+    "otPhieuDaDoiTrangThai": "Requests changed status, reload and try again: {codes}. No request was changed",
+    "otKyKhongHopLe": "Invalid period (YYYY-MM)",
+    "otBoPhanKhongHopLe": "Invalid department",
+    "otKyDaKhoaRoi": "Period {period} is already locked",
+    "otChuaToiKy": "Period {period} hasn't started, it can't be locked yet",
+    "otKyKhongCoNhanVien": "Period {period} has no employees to lock",
+    "khongNgatDuocKetNoiGoogle": "Couldn't disconnect Google, please try again",
+    "nguongCanhBaoPhaiLaSoNguyenDuong": "Alert thresholds must be positive whole numbers, at most {max}",
+    "canhBaoNayKhongCon": "This alert no longer exists — reload the page",
+    "maCanhBaoKhongHopLe": "Invalid alert key",
+    "khongCoQuyenDongGiaHanDuAn": "You can't close / renew projects — CEO and Finance only",
+    "chiDuAnKhachMoiDongGiaHan": "Only client projects (PRJ issued from an annex / contract) can be closed / renewed",
+    "duAnDaKetThuc": "The project has already ended",
+    "duAnDangOStatusKhongDongDuoc": "The project's contract status is “{status}” — it can't be closed",
+    "duAnDaKetThucKhongThemNganSach": "Project {project} has ended — no new monthly budget can be added",
+    "chonPhuLucHaiBenKyDeGiaHan": "Pick an annex signed by both parties to renew",
+    "phuLucChuaDaKyKhongCapPrj": "The annex is not Signed yet — no PRJ issued",
+    "phuLucChuaCoFileKyKhongCapPrj": "The annex has no file signed by both parties — no PRJ issued",
+    "phuLucDaCapPrjChonKhac": "The annex already has a PRJ — pick another annex",
+    "phuLucKhacNhanPrjCu": "The annex belongs to a different brand than the old PRJ — pick one of the same brand",
+    "phuLucKhacKhachPrjCu": "The annex belongs to a different client than the old PRJ — pick one of the same client",
+    "prjDaGiaHanKhongGiaHanLanHai": "This PRJ was already renewed to another PRJ — it can't be renewed twice",
+    "moiDichVuChiChonMotLan": "Each service can be picked once",
+    "dichVuKhongTonTaiChonLai": "Service not found — pick again",
+    "chonDichVuChoTungDong": "Pick a service for every row",
+    "toiDaBaMuoiDichVu": "Up to 30 services",
+    "picKhongTonTaiChonLai": "PIC not found — pick again",
+    "ngayKhongHopLeYmd": "Invalid date (YYYY-MM-DD)",
+    "kyNgayKetThucSauNgayBatDau": "Period: the end date must be on or after the start date",
+    "briefKhongCoQuyen": "You don't have permission to view or edit this brand's brief",
+    "briefKhongCoQuyenDiscount": "You can't enter Discount (%) — only the CEO and Commercial Managers can",
+    "briefDuLieuKhongHopLe": "Invalid brief data",
+    "briefOKhongHopLe": "Field {code} is invalid — check the value",
+    "briefKyKetThucTruocKyBatDau": "Period end (B05) can't be before period start (B04)",
+    "briefBangKenhKhongHopLe": "The Channels table is invalid — check the rows",
+    "briefKenhCoDinhTrung": "Each fixed channel can only have 1 row",
+    "briefNhapTenKenh": "Enter the custom channel name",
+    "briefToiDaKenhTuDat": "At most 4 custom channels",
+    "briefBangDoiThuKhongHopLe": "The Competitors table is invalid — check the rows",
+    "briefNhapTenDoiThu": "Enter the competitor name",
+    "briefToiDaDoiThu": "At most 8 competitor rows",
+    "briefThemeKhongHopLe": "The theme section is invalid",
+    "briefMaMauKhongHopLe": "Color code must be in #RRGGBB format",
+    "briefCanTenConcept": "Brand theme needs a Concept name",
+    "briefCanMauChinh": "Brand theme needs a Primary color",
+    "briefLogoKhongHopLe": "Invalid logo — upload the logo image again",
+    "briefBangDichVuKhongHopLe": "The Services table is invalid — check quantity, months, discount",
+    "briefDichVuKhongCo": "Service isn't in the catalog or is no longer offered",
+    "briefDichVuTrung": "Each service can only be selected once",
+    "draftKhongCoQuyen": "You are not allowed to draft or view DRAFT files for this brand — only the CEO and the client's Manager",
+    "draftAgentDangSoan": "The agent is drafting, wait until it finishes and try again",
+    "draftBriefConThieuO": "The brief is missing required fields: {codes}",
+    "draftChuaCoDeSua": "There is no DRAFT to revise yet — click Draft first",
+    "draftBriefVuaDoiTrangThai": "The brief status just changed — reload the page and try again",
+    "draftNhapGhiChuSua": "Enter a revision note",
+    "draftGhiChuSuaToiDa": "Revision note can be at most {max} characters",
+    "draftDiemKhongHopLe": "Invalid score — choose Used as is, Edited or Wrong",
+    "draftKhongTimThayFile": "DRAFT file not found",
+    "draftChiFileBaoGia": "Only quotation files can be added to Quotation",
+    "draftFileDaTaoPhienBan": "This file already created version v{version}"
   }
 }

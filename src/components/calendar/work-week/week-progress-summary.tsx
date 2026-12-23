@@ -49,7 +49,7 @@ export function WeekProgressSummary({ person, weekStart, meId }: { person: strin
   }, [person, weekStart, version]);
 
   const stale = view !== null && (view.weekStart !== weekStart || view.person.id !== person);
-  const detailHref = `/calendar?view=week&date=${weekStart}${person === meId ? "" : `&person=${encodeURIComponent(person)}`}`;
+  const detailHref = `/calendar?view=work-week&date=${weekStart}${person === meId ? "" : `&person=${encodeURIComponent(person)}`}`;
 
   return (
     <section

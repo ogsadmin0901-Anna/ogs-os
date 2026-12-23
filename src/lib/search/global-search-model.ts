@@ -6,7 +6,7 @@ import { parseTaskCode } from "@/lib/crm/customer-work-model";
 
 /** Gõ từ 2 ký tự mới tìm (spec mục 7 / 12 — đổi hằng số nếu PO đổi). */
 export const SEARCH_MIN_CHARS = 2;
-/** Mỗi nhóm hiện tối đa 5 dòng. */
+/** Mỗi nhóm hiện tối đa 5 dòng (ô tìm trên thanh trên). API /api/v1/search trả tối đa SEARCH_FETCH_LIMIT dòng. */
 export const SEARCH_GROUP_LIMIT = 5;
 /** Từ khoá dài hơn bị cắt (chặn truy vấn quá dài). */
 export const SEARCH_QUERY_MAX = 100;
@@ -57,10 +57,34 @@ export interface GlobalSearchResult {
   groups: SearchGroup[];
 }
 
-/** Bỏ khoảng trắng thừa, cắt còn SEARCH_QUERY_MAX ký tự. Không phải chuỗi → "". */
+/**
+ * Bỏ khoảng trắng thừa (hai đầu + giữa các chữ), gộp dấu về dạng dựng sẵn (NFC — "a" + dấu rời thành "á" để SQL bỏ dấu đúng), cắt còn
+ * SEARCH_QUERY_MAX ký tự. Không phải chuỗi → "".
+ */
 export function normalizeSearchQuery(raw: unknown): string {
   if (typeof raw !== "string") return "";
-  return raw.replace(/\s+/g, " ").trim().slice(0, SEARCH_QUERY_MAX).trim();
+  return raw.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, SEARCH_QUERY_MAX).trim();
+}
+
+/**
+ * Chữ để so không dấu, không phân biệt hoa thường (OGS-181): "Khách Hàng Đà Nẵng" → "khach hang da nang". Cùng ý với hàm SQL
+ * public.ogs_search_norm (prisma/sql/2026-12-19-ogs181-search.sql) — dùng để xếp hạng dòng ở máy chủ.
+ */
+export function foldSearchText(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
+
+/**
+ * Escape ký tự đại diện của LIKE (`%`, `_`) và ký tự escape (`\\`) để từ khoá được so đúng chữ (OGS-181 mục 9). Dùng với
+ * `LIKE … ESCAPE '\\'`.
+ */
+export function escapeLikePattern(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 /** Đủ dài để tìm (đã chuẩn hoá). */
@@ -94,7 +118,7 @@ export function isExactCodeMatch(query: string, codes: readonly (string | null |
 /** Hạng của 1 dòng: 0 đúng mã · 1 tên trùng hẳn · 2 tên bắt đầu bằng từ khoá · 3 còn lại. */
 function rankOf(hit: Pick<SearchHit, "title" | "exact">, q: string): number {
   if (hit.exact) return 0;
-  const title = hit.title.trim().toLowerCase();
+  const title = foldSearchText(hit.title.trim());
   if (title === q) return 1;
   if (title.startsWith(q)) return 2;
   return 3;
@@ -105,7 +129,7 @@ function rankOf(hit: Pick<SearchHit, "title" | "exact">, q: string): number {
  * (dòng khớp mã được nạp riêng nên có thể trùng). Cắt còn `limit` dòng.
  */
 export function rankSearchHits<T extends Pick<SearchHit, "id" | "title" | "exact">>(hits: readonly T[], query: string, limit = SEARCH_GROUP_LIMIT): T[] {
-  const q = normalizeSearchQuery(query).toLowerCase();
+  const q = foldSearchText(normalizeSearchQuery(query));
   const seen = new Set<string>();
   const unique: { hit: T; index: number }[] = [];
   hits.forEach((hit, index) => {

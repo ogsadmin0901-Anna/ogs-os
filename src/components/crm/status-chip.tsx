@@ -41,7 +41,8 @@ export function StatusChip({
 
 /** Chấm màu trạng thái (ô lọc, tiêu đề cột kanban). */
 export function StatusDot({ color, className = "h-2.5 w-2.5" }: { color: string | null | undefined; className?: string }) {
-  return <span className={`inline-block shrink-0 rounded-full ${className}`} style={{ backgroundColor: statusChipColors(color).dot }} aria-hidden />;
+  // data-os-dot: theme Tối thêm viền sáng mảnh cho chấm (globals.css, OGS-184) — màu từ dữ liệu giữ nguyên.
+  return <span data-os-dot className={`inline-block shrink-0 rounded-full ${className}`} style={{ backgroundColor: statusChipColors(color).dot }} aria-hidden />;
 }
 
 /** Thêm chấm màu trạng thái vào lựa chọn của ô chọn Trạng thái hồ sơ (lựa chọn "Chưa có" / id lạ giữ nguyên). */

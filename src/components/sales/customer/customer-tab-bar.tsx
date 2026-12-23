@@ -6,15 +6,19 @@ import { useRouter } from "next/navigation";
 import { CARD } from "@/components/sales/customer/customer-styles";
 import { Icon } from "@/components/sales/customer/customer-icons";
 import { CUSTOMER_TABPANEL_ID, customerTabHref, customerTabId, type CustomerTab } from "@/components/sales/customer/customer-tabs";
+import { customerListHref, customerListSearchKey } from "@/lib/crm/customer-profile-model";
 import { useTranslations } from "next-intl";
 
 // Thanh tab hồ sơ khách (role=tablist): ←/→/Home/End chuyển focus, Enter/Space mở tab. Tab đổi qua URL (?tab=)
 // → server render nội dung; tab vừa bấm được đánh dấu ngay (không chờ server).
+// OGS-210: mục đầu "Danh sách" là LINK về danh sách khách (giữ bộ lọc đang dùng — danh sách lưu ?… vào sessionStorage), không phải tab.
 // Desktop (≥ lg): tab không đủ chỗ dồn vào nút "Thêm ▾" (kiểu Bitrix24), tab đang mở luôn hiện.
 // Mobile: cuộn ngang.
 
 interface CustomerTabBarProps {
   base: string;
+  /** Space của khách — link "Danh sách" về /spaces/<space>/customers (kèm bộ lọc đã lưu). */
+  spaceId: string;
   active: CustomerTab;
   counts: Partial<Record<CustomerTab, number>>;
   /** Số cần chú ý (VD việc quá hạn) — badge đỏ. */
@@ -48,9 +52,23 @@ function Badges({ count, alert, active }: { count?: number; alert?: number; acti
   );
 }
 
-export function CustomerTabBar({ base, active, counts, alerts = {}, tabs }: CustomerTabBarProps) {
+export function CustomerTabBar({ base, spaceId, active, counts, alerts = {}, tabs: rawTabs }: CustomerTabBarProps) {
   const tr = useTranslations("components.sales.customer.customerTabBar");
+  const tTab = useTranslations("common.customerProfileTab");
+  const tabs: readonly TabDef[] = rawTabs.map((t) => ({ key: t.key, label: tTab(t.key) }));
   const router = useRouter();
+  // Bộ lọc danh sách đọc sau khi gắn (sessionStorage chỉ có ở trình duyệt) — render đầu = trang danh sách gốc, không lệch hydrate.
+  const [listHref, setListHref] = useState(() => customerListHref(spaceId, null));
+  useEffect(() => {
+    let stored: string | null = null;
+    try {
+      stored = window.sessionStorage.getItem(customerListSearchKey(spaceId));
+    } catch {
+      stored = null;
+    }
+    setListHref(customerListHref(spaceId, stored));
+  }, [spaceId]);
+  const listLinkRef = useRef<HTMLAnchorElement>(null);
   // Tab vừa bấm (gắn với tab đang active lúc bấm) → khi server trả về tab mới thì tự bỏ.
   const [clicked, setClicked] = useState<{ key: CustomerTab; from: CustomerTab } | null>(null);
   const current = clicked && clicked.from === active ? clicked.key : active;
@@ -69,7 +87,7 @@ export function CustomerTabBar({ base, active, counts, alerts = {}, tabs }: Cust
     const compute = () => {
       if (!window.matchMedia(DESKTOP_QUERY).matches) return setFit(null);
       const widths = Array.from(measure.children).map((el) => (el as HTMLElement).offsetWidth);
-      const avail = list.clientWidth - 16;
+      const avail = list.clientWidth - 16 - (listLinkRef.current?.offsetWidth ?? 0);
       const total = widths.reduce((s, w) => s + w, 0);
       if (total <= avail) return setFit(null);
       let used = MORE_WIDTH;
@@ -165,6 +183,11 @@ export function CustomerTabBar({ base, active, counts, alerts = {}, tabs }: Cust
         ))}
       </div>
       <div ref={listRef} className={`flex px-2 ${fit == null ? "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : ""}`}>
+        <Link ref={listLinkRef} href={listHref} className={`${TAB_CLS} text-slate-600 hover:text-slate-900`}>
+          <Icon name="back" size={14} strokeWidth={2} />
+          {tTab("list")}
+        </Link>
+        <span aria-hidden className="my-3 w-px shrink-0 bg-slate-200" />
         <div role="tablist" aria-label={tr("thongTinKhachHangTheo")} onKeyDown={onKeyDown} className="flex shrink-0">
         {shown.map((t) => {
           const isActive = t.key === current;

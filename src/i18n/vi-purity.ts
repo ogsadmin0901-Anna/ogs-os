@@ -31,12 +31,18 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Arena Open",
   "Claude",
   "Google Sheet",
+  "Google Slides",
   "Google Drive",
   "Google Calendar",
   "Google Meet",
   "Google",
   "GitHub",
   "Apple",
+  // Tên agent + bảng điểm agent theo Đặc tả V6.3 (OGS-200 — chữ chốt trong spec: "Gửi brief này cho Proposal Agent soạn…")
+  "Proposal Agent",
+  "Agent Scorecard",
+  // Nút "Mở form đầy đủ" của form nhanh Việc mới (OGS-189 — chữ chốt trong spec)
+  "Mở form đầy đủ",
   // Tên thẻ trong file Excel nhập khách / deal (dữ liệu nguồn, OGS-130)
   "Customer & Deal Reference",
   // Nguồn dữ liệu CRM cũ (OGS-130): file "Sale Funnel" xuất từ Jira — tên riêng của file nhập deal
@@ -52,6 +58,7 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Zalo",
   "Facebook",
   "TikTok",
+  "TikTok Shop",
   "Shopee",
   "Lazada",
   "Telegram",
@@ -63,6 +70,16 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   // OGS-171: tên 4 Không gian của việc (Clients · Finance · People · Nội bộ) giữ nguyên theo spec
   "Clients",
   "People",
+  // OGS-194: tên nút chấm công "Check IN" / "Check OUT" giữ nguyên theo spec (Mockup V6.3 màn W39)
+  "Check IN",
+  "Check OUT",
+  // OGS-195: cấp duyệt OT "Chờ Manager duyệt" (trạng thái Anna chốt 21/12) và tên cột "Emp_ID" của tab 05 Timesheet Import (HR Master)
+  "Manager",
+  "Emp_ID",
+  // OGS-193: tên file "HR Master" và tên tab trong file (04 Attendance, 05 Timesheet Import) — chữ chốt theo Mockup V6.3
+  "HR Master",
+  "tab 04 Attendance",
+  "05 Timesheet Import",
   // Từ mượn quen dùng trong tiếng Việt công sở (bảng thuật ngữ giữ "Chat"; Agent / AI là tên tính năng)
   "Chat",
   "Agent",
@@ -107,6 +124,11 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Notes",
   // Nhãn "Freelancer" (OGS-145 — người giao chốt: avatar viền đứt + nhãn "Freelancer") — người ngoài, không có tài khoản
   "Freelancer",
+  // OGS-213: chữ chốt trong spec — nút "Upload file mục tiêu", 2 dòng "Target GMV" / "Target NMV" của file mẫu, ô "NMV target" cũ của Deal
+  "Upload",
+  "Target GMV",
+  "Target NMV",
+  "NMV target",
   // Pipeline Stage / Ngành (danh mục chuẩn 10.3)
   "Pitching",
   "Dealing contract",

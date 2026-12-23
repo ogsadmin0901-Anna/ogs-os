@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { PrismaClient } from "@prisma/client";
 import { dbNameOf, PROD_DB_NAME } from "../../../prisma/db-guard";
 import { QuoteError, type ConfirmBody } from "./quote-model";
-import { confirmQuote, createFirstQuote, createNextVersion, stepQuote, updateQuoteFile, type ConfirmHooks } from "./quote-store";
+import { confirmQuote, createFirstQuote, createNextVersion, findAppendixAssignee, stepQuote, updateQuoteFile, type ConfirmHooks } from "./quote-store";
 
 // OGS-176 trên Postgres THẬT với dữ liệu giả — AC1 (luồng duyệt + khoá file), AC2 (xác nhận sai phiên bản bị chặn, không ghi gì),
 // AC3 (lưu xác nhận nhiều lần, kể cả GỌI SONG SONG → đúng 1 dòng xác nhận, đúng 1 việc Soạn phụ lục, khách đủ thông tin sang Active).
+// OGS-218 AC3: việc Soạn phụ lục giao cho Finance V6.3 tạo tài khoản sớm nhất (bỏ bot, tài khoản khoá); không có ai → trống người làm.
 // Chỉ chạy khi có DB thử (đã prisma db push + prisma/sql/2026-12-19-ogs176-quotes.sql rồi 2026-12-19-ogs176-r2-file-lock.sql):
 //   QUOTE_TEST_DATABASE_URL=postgresql://…/agt_x node --import tsx --test src/lib/quotes/quote-store.db.test.ts
 // Từ chối DB thật (tên bắt đầu bằng "ogs_os"). Dữ liệu thử mang hậu tố riêng, xoá sau khi chạy.
@@ -193,7 +194,8 @@ test("AC3: 5 lời gọi /confirm v2 SONG SONG + 1 lần gọi lại → đúng 
   assert.equal(created?.kind === "created" ? created.taskId : null, confirmations[0].appendixTaskId);
   assert.equal(created?.kind === "created" ? created.active.kind : null, "activated");
   assert.equal((await db.quote.findUniqueOrThrow({ where: { id: v2.id } })).status, "CONFIRMED");
-  const c = await db.crmCustomer.findUniqueOrThrow({ where: { id: customer.id }, select: { profileStatus: { select: { name: true } } } });
+  const c = await db.crmCustomer.findUniqueOrThrow({ where: { id: customer.id }, select: { status: true, profileStatus: { select: { name: true } } } });
+  assert.equal(c.status, "ACTIVE", "OGS-169: trạng thái 5 giá trị đổi cùng lúc");
   assert.equal(c.profileStatus?.name, "Active");
   // Báo giá đã Khách xác nhận → không tạo được phiên bản mới.
   await assert.rejects(createNextVersion(db, { quoteId: v2.id, fileUrl: null, userId: staffId }), (err) => httpStatusOf(err) === 409);
@@ -244,4 +246,54 @@ test("Việc Soạn phụ lục lỗi → cả giao dịch huỷ: không có dò
   assert.equal(await db.quoteConfirmation.count({ where: { quoteId: v2.id } }), 0);
   assert.equal(await appendixTasks(brand.id), 0);
   assert.equal((await db.quote.findUniqueOrThrow({ where: { id: v2.id } })).status, "SENT");
+});
+
+test("OGS-218 AC3: người làm Soạn phụ lục = Finance tạo sớm nhất (bỏ bot / tài khoản khoá); không có Finance → để trống", { skip }, async () => {
+  const at = (min: number) => new Date(Date.UTC(2020, 0, 1, 0, min));
+  const mk = async (label: string, data: { v63Role?: string; role?: "SYSTEM"; locked?: boolean; createdAt: Date }) => {
+    const u = await db.user.create({
+      data: {
+        name: `ZZTEST ${label} ${TAG}`,
+        username: `zztest-quote-${label}-${TAG}`.toLowerCase(),
+        password: "x",
+        v63Role: data.v63Role ?? null,
+        ...(data.role ? { role: data.role } : {}),
+        ...(data.locked ? { locked: true, accountStatus: "LOCKED" as const } : {}),
+        createdAt: data.createdAt,
+      },
+    });
+    ids.users.push(u.id);
+    return u.id;
+  };
+  const bot = await mk("fin-bot", { v63Role: "fin", role: "SYSTEM", createdAt: at(1) });
+  const locked = await mk("fin-khoa", { v63Role: "fin", locked: true, createdAt: at(2) });
+  const notFin = await mk("khong-fin", { v63Role: "mgr", createdAt: at(3) });
+  const byRole = await mk("fin-role", { createdAt: at(4) });
+  const byColumn = await mk("fin-cot", { v63Role: "fin", createdAt: at(5) });
+  const later = await mk("fin-sau", { v63Role: "fin", createdAt: at(6) });
+  // Vai v63_fin chỉ gán qua bảng role (đồng bộ của setV63Role) — DB thử chưa có role này thì bỏ phần này.
+  const role = await db.role.findUnique({ where: { key: "v63_fin" }, select: { id: true } });
+  if (role) await db.userRoleAssignment.create({ data: { userId: byRole, roleId: role.id } });
+  const mine = (list: string[]) => ({ id: { in: list } });
+
+  const expected = role ? byRole : byColumn;
+  assert.equal(await findAppendixAssignee(db, mine([bot, locked, notFin, byRole, byColumn, later])), expected);
+  assert.equal(await findAppendixAssignee(db, mine([bot, locked, notFin])), null, "chỉ bot / khoá / không phải Finance → trống");
+
+  // Đi đúng luồng lưu xác nhận: việc sinh ra mang người làm Finance.
+  const scope = mine([bot, locked, notFin, byRole, byColumn, later]);
+  const withAssignee: ConfirmHooks = {
+    createAppendixTask: async (tx, ctx) => {
+      const assigneeId = await findAppendixAssignee(tx, scope);
+      const item = await tx.workItem.create({
+        data: { title: `Soạn phụ lục ${TAG} v${ctx.quote.version}`, spaceId: finSpaceId, reporterId: ctx.recordedById, brandId: ctx.brand.id, assigneeId },
+      });
+      return { id: item.id };
+    },
+  };
+  const { brand, v2 } = await sentV2("fin", true);
+  const r = await confirmQuote(db, { quoteId: v2.id, body: body(2), userId: managerId }, withAssignee);
+  assert.equal(r.kind, "created");
+  const task = await db.workItem.findUniqueOrThrow({ where: { id: r.kind === "created" ? r.taskId : "" }, select: { assigneeId: true, brandId: true } });
+  assert.deepEqual(task, { assigneeId: expected, brandId: brand.id });
 });

@@ -45,6 +45,47 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "components.os.mobileTabBar.tabs.", words: V63_NAMES },
   { prefix: "common.permissionCatalog.", words: V63_NAMES },
   { prefix: "serverErrors.", words: V63_NAMES },
+  // OGS-201: tên 9 tab Finance đúng nguyên văn Mockup V6.3 màn W09 (Anna 20/12) + "Client" / "Brand" của bộ lọc chung.
+  { prefix: "common.financeTab.", words: ["dashboard", "tasks", "revenue", "invoice", "expense", "payment", "bank", "transactions", "reconciliation", "tracker", "financial", "model"] },
+  { prefix: "components.finance.frame.", words: V63_NAMES },
+  { prefix: "components.finance.dashboard.", words: V63_NAMES },
+  // OGS-204: thanh 5 tab People đúng tên Mockup V6.3 màn W10 ("All Staff", nhãn vùng "People").
+  { prefix: "components.hr.hrUi.", words: [...V63_NAMES, "all"] },
+  // OGS-207: Bộ phận + chip nhóm Company Hub đúng tên Mockup V6.3 màn W13 (Anna 21/12): "Commercial", "Đào tạo E-commerce", "Metric",
+  // "Others".
+  { prefix: "components.companyHub.", words: [...V63_NAMES, "commerce", "metric", "others"] },
+  // OGS-190: nút "Mở Clients" ở tab Client Overview của CEO Overview — tên mục menu V6.3.
+  { prefix: "components.ceo.clientsTab.", words: V63_NAMES },
+  // OGS-196: tên 2 tab Company Hub "Company Info" / "Market Update" ở thẻ Thông báo công ty của Trang chủ — đúng tên tab trên Hub.
+  { prefix: "components.home.notices.tab.", words: ["company", "info", "market", "update"] },
+  // OGS-208: loại mục "Live" (ca livestream) trên trang Lịch — đúng nhãn Mockup V6.3 màn W14 (Việc / Việc con / Sự kiện / Live).
+  { prefix: "components.calendar.w14.", words: ["live"] },
+  // OGS-214: tên mục / tab đúng nguyên văn spec khung V6.3 (Anna 22/12): "Team của tôi", "Agent Control" (menu Account), tab "Board"
+  // của Lịch, tab "Admin" của trang Gửi góp ý.
+  { prefix: "components.accountMenu.", words: [...V63_NAMES, "control"] },
+  { prefix: "app.dashboard.team.page.", words: V63_NAMES },
+  { prefix: "app.dashboard.feedback.page.", words: ["admin"] },
+  { prefix: "components.calendar.workWeek.calendarViewTabs.", words: ["board"] },
+  // OGS-198: Trang chủ People (W35) — tên mục menu V6.3 "People" và bước phễu "Offer" đúng nguyên văn Mockup V6.3 (Anna chốt Q1 21/12).
+  { prefix: "components.peopleHome.", words: [...V63_NAMES, "offer"] },
+  // OGS-192: tab AI-Powered Management — tên nhóm cảnh báo Commerce · Finance · Project giữ nguyên như Mockup V6.3.
+  { prefix: "components.ceo.aiAlerts.", words: [...V63_NAMES, "commerce", "project"] },
+  // OGS-199: tab Brief đề xuất — tên 35 mã / kênh / cột đúng nguyên văn mục 03c Mockup V6.3 (Anna 21/12): "Ngôn ngữ deck", "theme",
+  // "Tên concept", "Discount (%)", "commission", "Key learnings", "Solution mong muốn", "Insight", "Website / Eshop", "Facebook / Social
+  // commerce", "Zalo OA / Mini App", "Số shop", "Số tháng data", "Ngân sách media", "English" (giá trị Ngôn ngữ deck), "live".
+  {
+    prefix: "components.sales.brandPage.brief.",
+    words: [
+      "deck", "theme", "concept", "discount", "commission", "key", "learnings", "solution", "insight", "eshop", "social", "commerce",
+      "mini", "app", "english", "shop", "data", "media", "live", "external", "commercial", "no",
+    ],
+  },
+  { prefix: "serverErrors.brief", words: ["discount", "theme", "concept", "commercial"] },
+  // OGS-206: Hệ thống — "Agent owner" (nhãn Anna chốt cho ô Người phụ trách), tên 5 nguồn dữ liệu đúng Mockup V6.3 màn W12 ("SALES Master",
+  // "HR Master", "FIN Operations", "Financial Model", "Commercial"), cột "Customer_ID" của file mẫu OGS-92, đơn vị USD.
+  { prefix: "components.dataHub.", words: ["owner", "master", "operations", "financial", "model", "commercial", "fin", "hr", "sales", "customer_id", "usd", "reference", "deal", "customer"] },
+  { prefix: "serverErrors.agentOwner", words: ["owner"] },
+  { prefix: "serverErrors.tyGiaUsd", words: ["usd"] },
 ];
 
 function allowedWord(key: string, word: string): boolean {

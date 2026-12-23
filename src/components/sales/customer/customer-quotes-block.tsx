@@ -5,6 +5,7 @@
 // với người có quyền (máy chủ kiểm lại — src/lib/quotes/quote-server.ts). Finance chỉ xem. Hộp thoại dùng DialogShell (createPortal).
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { LoaderCircle, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -31,6 +32,8 @@ type Dialog =
   | { kind: "create"; brand: Brand }
   | { kind: "version"; brand: Brand; quote: QuoteDto }
   | { kind: "confirm"; brand: Brand; quote: QuoteDto };
+/** Hộp Tạo báo giá / Phiên bản mới — dùng lại ở tab Báo giá & xác nhận của trang Nhãn (OGS-211). */
+export type QuoteFileDialogTarget = Exclude<Dialog, { kind: "confirm" }>;
 
 const STATUS_TONE: Record<QuoteStatusValue, string> = {
   DRAFT: "bg-slate-100 text-slate-700",
@@ -51,7 +54,7 @@ const NEXT_STEP: Partial<Record<QuoteStatusValue, QuoteStepAction>> = {
 };
 
 /** Upload file báo giá / bằng chứng lên kho (route /api/upload-quote) → URL. */
-async function uploadQuoteFile(brandId: string, file: File, fallback: string): Promise<string> {
+export async function uploadQuoteFile(brandId: string, file: File, fallback: string): Promise<string> {
   const form = new FormData();
   form.append("brandId", brandId);
   form.append("file", file);
@@ -61,7 +64,11 @@ async function uploadQuoteFile(brandId: string, file: File, fallback: string): P
   return data.fileUrl;
 }
 
-export function CustomerQuotesBlock({ customerId }: { customerId: string }) {
+/**
+ * `brandId` (trang Nhãn — OGS-216): chỉ hiện báo giá của Nhãn này. `brandBase` (hồ sơ khách): đường dẫn gốc trang Nhãn
+ * (/spaces/<space>/customers/<khách>/brands) → mỗi Nhãn có link "Mở ở trang Nhãn".
+ */
+export function CustomerQuotesBlock({ customerId, brandId, brandBase }: { customerId: string; brandId?: string; brandBase?: string }) {
   const t = useTranslations("components.sales.customer.customerQuotesBlock");
   const titleId = useId();
   const [state, setState] = useState<Load>({ status: "loading" });
@@ -102,7 +109,7 @@ export function CustomerQuotesBlock({ customerId }: { customerId: string }) {
 
   const view = state.status === "ready" ? state.view : null;
   const can = view?.can;
-  const brands = view?.brands.filter((b) => !b.archived || b.quotes.length > 0) ?? [];
+  const brands = view?.brands.filter((b) => (brandId ? b.id === brandId : !b.archived || b.quotes.length > 0)) ?? [];
 
   return (
     <section className={cn(CARD, "min-w-0 p-4")} aria-labelledby={titleId} data-customer-quotes>
@@ -121,7 +128,7 @@ export function CustomerQuotesBlock({ customerId }: { customerId: string }) {
           </button>
         </div>
       ) : brands.length === 0 ? (
-        <p className="text-[13px] text-slate-500">{t("chuaCoNhan")}</p>
+        <p className="text-[13px] text-slate-500">{brandId ? t("chuaCoBaoGia") : t("chuaCoNhan")}</p>
       ) : (
         <ul className="space-y-4">
           {brands.map((brand) => (
@@ -129,6 +136,15 @@ export function CustomerQuotesBlock({ customerId }: { customerId: string }) {
               <div className="mb-1.5 flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">{brand.name}</span>
                 {brand.archived && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">{t("nhanDaAn")}</span>}
+                {brandBase && (
+                  <Link
+                    href={`${brandBase}/${brand.id}?tab=quotes`}
+                    data-open-brand-page={brand.id}
+                    className={cn("shrink-0 whitespace-nowrap text-[12px] font-medium text-blue-700 hover:underline", FOCUS_RING)}
+                  >
+                    {t("moOTrangNhan")}
+                  </Link>
+                )}
                 {can?.create && !brand.archived && brand.quotes.length === 0 && (
                   <button type="button" className={BTN_OUTLINE} disabled={!!busy} onClick={() => setDialog({ kind: "create", brand })}>
                     {t("taoBaoGia")}
@@ -254,7 +270,7 @@ function QuoteRow({
 }
 
 /** Ô chọn file (tải lên kho) hoặc dán link. */
-function FilePicker({ id, label, file, link, onFile, onLink, disabled, hint }: {
+export function FilePicker({ id, label, file, link, onFile, onLink, disabled, hint }: {
   id: string;
   label: string;
   file: File | null;
@@ -287,7 +303,7 @@ function FilePicker({ id, label, file, link, onFile, onLink, disabled, hint }: {
   );
 }
 
-function FileDialog({ dialog, onClose, onDone }: { dialog: Exclude<Dialog, { kind: "confirm" }>; onClose: () => void; onDone: () => Promise<void> }) {
+export function FileDialog({ dialog, onClose, onDone }: { dialog: QuoteFileDialogTarget; onClose: () => void; onDone: () => Promise<void> }) {
   const t = useTranslations("components.sales.customer.customerQuotesBlock");
   const id = useId();
   const [file, setFile] = useState<File | null>(null);

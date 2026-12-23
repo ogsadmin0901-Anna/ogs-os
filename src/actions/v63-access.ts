@@ -10,17 +10,22 @@ import { CEO_ONLY_PERMISSION, CEO_ROLE_KEYS, ceoOnlyPermissionBlock, ceoOnlyV63R
 import { v63RoleKey } from "@/lib/rbac/v63-model";
 import { ACCOUNT_MSG } from "@/lib/users/account-status-model";
 import * as core from "@/lib/rbac/v63-admin";
+import { requireAuth, type AuthSession } from "@/lib/require-auth";
+import { isV63RoleEditor } from "@/lib/users/v63-role-editor";
+import { V63_ROLE_EDIT_DENIED } from "@/lib/users/v63-role-field-model";
 
 // Server action đổi vai trò V6.3, team, quyền riêng, team (OGS-166) — người làm cần "roles.manage" (cùng quyền gán vai trò ở /roles;
 // Admin qua bypass). Mỗi thay đổi ghi audit_log (src/lib/rbac/v63-admin.ts). Màn gán ở trang Users thuộc OGS-168.
 // OGS-168 (Anna 19/12): đặt / gỡ vai trò V6.3 CEO và cấp / thu quyền riêng xem lương, cấp lương — CHỈ CEO (Admin cũng bị từ chối);
 // không gỡ vai trò CEO của CEO đang hoạt động cuối cùng.
+// OGS-219: riêng đổi vai trò V6.3 (setUserV63Role) chỉ Admin hoặc CEO — không dựa vào roles.manage (ô ở hộp sửa người dùng /users).
 
 /** "CEO" (người làm) = người giữ quyền cấp lương (quyền "chỉ gán" — Admin không tự có). */
 const isCeoActor = (userId: string) => can(userId, CEO_ONLY_PERMISSION);
 
 function done() {
   revalidatePath("/users");
+  revalidatePath("/hr/accounts");
   revalidatePath("/roles");
 }
 
@@ -49,8 +54,14 @@ async function assertCeoOnlyPermission(actorId: string, permission: string): Pro
   if (blocked) throw new ActionError(blocked);
 }
 
+/** OGS-219: đổi vai V6.3 chỉ Admin (loại ADMIN) hoặc CEO (cũ / V6.3) — vai khác, kể cả có "Sửa phân quyền", bị từ chối (403 ở API). */
+async function assertV63RoleEditor(session: AuthSession): Promise<void> {
+  if (!(await isV63RoleEditor(session.user.id, session.user.role))) throw new ActionError(V63_ROLE_EDIT_DENIED);
+}
+
 export async function setUserV63Role(userId: string, role: string | null) {
-  const session = await requirePermission("roles.manage");
+  const session = await requireAuth();
+  await assertV63RoleEditor(session);
   const targetId = assertId(userId, "Mã user");
   await assertCeoV63Change(session.user.id, targetId, role);
   const result = await core.setV63Role(db, { actorId: session.user.id, userId: targetId, role });

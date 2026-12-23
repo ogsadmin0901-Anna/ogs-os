@@ -47,6 +47,7 @@ import {
   listAnnexes,
   readAnnex,
   readProjectRef,
+  returnAnnexToDraft,
   setAnnexSignedFile,
   setContractSignedFile,
   stepAnnex,
@@ -130,6 +131,27 @@ export interface AnnexListView {
 export async function annexListFor(session: AuthSession, status?: unknown): Promise<AnnexListView> {
   const actor = await assertCan(session, "view");
   const rows = await listAnnexes(db, { status: isAnnexStatus(status) ? status : null });
+  return { annexes: rows.map(annexDto), can: annexAbilities(actor) };
+}
+
+/** Người này xem được phụ lục ở Tài chính không (tab Phụ lục & PRJ của trang Nhãn — OGS-216: không → tab khoá). */
+export async function canViewAnnexes(session: AuthSession): Promise<boolean> {
+  return annexCan(await actorOf(session), "view");
+}
+
+/** Người này được Cấp PRJ không (CEO / Finance — annexCan "issue-project"). OGS-212: cùng quyền Đóng / Gia hạn dự án khách. */
+export async function canIssueProjects(session: AuthSession): Promise<boolean> {
+  return annexCan(await actorOf(session), "issue-project");
+}
+
+/**
+ * Tab "Phụ lục & PRJ" của trang Nhãn (OGS-216): cùng quyền với tab Phụ lục của /finance (không đủ quyền → 403), chỉ phụ lục của 1 Nhãn.
+ * Nơi gọi đã kiểm Nhãn thuộc khách người xem được xem (OGS-174).
+ */
+export async function annexListForBrand(session: AuthSession, brandId: string): Promise<AnnexListView> {
+  const actor = await assertCan(session, "view");
+  if (!isId(brandId)) throw annexNotFound();
+  const rows = await listAnnexes(db, { brandId });
   return { annexes: rows.map(annexDto), can: annexAbilities(actor) };
 }
 
@@ -290,6 +312,15 @@ export async function stepAnnexFor(session: AuthSession, annexId: unknown, actio
   return annexDto(moved);
 }
 
+/** Trả sửa phụ lục (OGS-179): chỉ người duyệt được (CEO / Quản trị — annexCan "ceo-approve"), Chờ CEO duyệt → Nháp, lý do vào audit_log. */
+export async function returnAnnexFor(session: AuthSession, annexId: unknown, reason: string, action: string): Promise<AnnexDto> {
+  await assertCan(session, "ceo-approve");
+  if (!isId(annexId)) throw annexNotFound();
+  const moved = await returnAnnexToDraft(db, { annexId, userId: session.user.id, reason, action });
+  refresh(moved.id);
+  return annexDto(moved);
+}
+
 /** POST /annexes/<id>/signed-file { signed_file_url }. */
 export async function annexSignedFileFor(session: AuthSession, annexId: unknown, body: Record<string, unknown>): Promise<AnnexDto> {
   await assertCan(session, "signed-file");
@@ -307,7 +338,7 @@ export async function annexSignedFileFor(session: AuthSession, annexId: unknown,
  * Bộ móc tạo PRJ + gắn việc trước ký trong giao dịch cấp PRJ. Epic chung tạo trong giao dịch; tự động hoá / thông báo của Epic chạy SAU
  * giao dịch (finish) — lỗi ở đó không huỷ PRJ đã cấp.
  */
-function issueHooks(session: AuthSession): { hooks: IssueHooks; finish: () => Promise<void> } {
+export function issueHooks(session: AuthSession): { hooks: IssueHooks; finish: () => Promise<void> } {
   let epic: { plan: WorkItemCreatePlan; item: WorkItem } | null = null;
   const hooks: IssueHooks = {
     createProject: (tx, ctx) =>

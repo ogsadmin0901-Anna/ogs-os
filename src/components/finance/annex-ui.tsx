@@ -41,7 +41,7 @@ const TONE: Record<AnnexStatusValue, StatusTone> = {
   PROJECT_ISSUED: "green",
 };
 
-type UploadTarget = { route: "/api/upload-annex"; field: "annexId"; id: string } | { route: "/api/upload-contract-signed"; field: "contractId"; id: string };
+export type UploadTarget = { route: "/api/upload-annex"; field: "annexId"; id: string } | { route: "/api/upload-contract-signed"; field: "contractId"; id: string };
 
 /** Upload file lên kho (route upload của phụ lục / hợp đồng) → URL. */
 async function uploadFile(target: UploadTarget, file: File, fallback: string): Promise<string> {
@@ -64,7 +64,7 @@ export function AnnexStatusChip({ status }: { status: AnnexStatusValue }) {
   return <StatusChip label={label(status)} tone={TONE[status]} />;
 }
 
-function ProjectLink({ project }: { project: ProjectRefDto }) {
+export function ProjectLink({ project }: { project: ProjectRefDto }) {
   return (
     <Link href={project.href} className="inline-flex items-center gap-1 font-semibold text-os-ink hover:underline">
       {project.code ?? project.name}
@@ -113,7 +113,7 @@ function FilePicker({
 }
 
 /** Khối chọn file + nút lưu (file bản cuối / file hai bên ký). */
-function FileSaveBox({ label, saveLabel, target, onSave }: { label: string; saveLabel: string; target: UploadTarget; onSave: (url: string) => Promise<unknown> }) {
+export function FileSaveBox({ label, saveLabel, target, onSave }: { label: string; saveLabel: string; target: UploadTarget; onSave: (url: string) => Promise<unknown> }) {
   const t = useTranslations("components.finance.annexes");
   const { run, busy } = useFinanceAction();
   const [file, setFile] = useState<File | null>(null);
@@ -182,8 +182,25 @@ function IssueButton({ signed, disabledReason, onIssue }: { signed: boolean; dis
 
 // ---------- Tab "Phụ lục" ----------
 
-export function AnnexesTab({ annexes, canCreate, prefillTaskId }: { annexes: AnnexDto[]; canCreate: boolean; prefillTaskId: string | null }) {
+/**
+ * `inFrame` (OGS-201): mục con của Revenue & Invoice — máy chủ đã lọc theo Client / Brand / Status chung → ẩn ô Trạng thái riêng.
+ * `prefillBrandId` (OGS-216): tab Phụ lục & PRJ của trang Nhãn — hộp Tạo phụ lục chọn sẵn Nhãn đó (vẫn đổi được).
+ */
+export function AnnexesTab({
+  annexes,
+  canCreate,
+  prefillTaskId,
+  prefillBrandId,
+  inFrame,
+}: {
+  annexes: AnnexDto[];
+  canCreate: boolean;
+  prefillTaskId: string | null;
+  prefillBrandId?: string | null;
+  inFrame?: boolean;
+}) {
   const t = useTranslations("components.finance.annexes");
+  const tTabs = useTranslations("components.finance.financeTabs");
   const statusLabel = useStatusLabel();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
@@ -220,17 +237,21 @@ export function AnnexesTab({ annexes, canCreate, prefillTaskId }: { annexes: Ann
   return (
     <>
       {annexes.length === 0 ? (
-        <ScreenEmpty title={t("chuaCoPhuLuc")} hint={t("chuaCoPhuLucGoiY")} action={add} />
+        inFrame ? (
+          <ScreenEmpty title={tTabs("chuaCoDuLieu")} hint={tTabs("khongCoBanGhiTheoBoLoc")} action={add} />
+        ) : (
+          <ScreenEmpty title={t("chuaCoPhuLuc")} hint={t("chuaCoPhuLucGoiY")} action={add} />
+        )
       ) : (
         <SectionCard title={t("phuLucV63")} subtitle={t("dong", { shown: rows.length, total: annexes.length })}>
           <ListToolbar
             search={search}
             onSearch={setSearch}
             searchPlaceholder={t("timPhuLuc")}
-            filterLabel={t("trangThai")}
+            filterLabel={inFrame ? undefined : t("trangThai")}
             filter={filter}
             onFilter={setFilter}
-            filterOptions={ANNEX_STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))}
+            filterOptions={inFrame ? undefined : ANNEX_STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))}
             action={add}
           />
           {rows.length === 0 ? (
@@ -245,20 +266,42 @@ export function AnnexesTab({ annexes, canCreate, prefillTaskId }: { annexes: Ann
           )}
         </SectionCard>
       )}
-      {creating && <CreateAnnexDialog prefillTaskId={prefillTaskId} onClose={() => setCreating(false)} />}
+      {creating && <CreateAnnexDialog prefillTaskId={prefillTaskId} prefillBrandId={prefillBrandId ?? null} onClose={() => setCreating(false)} />}
+    </>
+  );
+}
+
+/** Nút "Tạo phụ lục" mở hộp tạo (trang Nhãn — OGS-211: chọn sẵn việc Soạn phụ lục + Nhãn). Máy chủ kiểm quyền khi lưu. */
+export function CreateAnnexButton({ prefillTaskId, prefillBrandId }: { prefillTaskId: string | null; prefillBrandId: string | null }) {
+  const t = useTranslations("components.finance.annexes");
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={OS_ACTION_CLASS} onClick={() => setOpen(true)}>
+        <Plus size={14} aria-hidden /> {t("taoPhuLuc")}
+      </button>
+      {open && <CreateAnnexDialog prefillTaskId={prefillTaskId} prefillBrandId={prefillBrandId} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
 type OptionsState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; options: AnnexFormOptions };
 
-function CreateAnnexDialog({ prefillTaskId, onClose }: { prefillTaskId: string | null; onClose: () => void }) {
+function CreateAnnexDialog({
+  prefillTaskId,
+  prefillBrandId,
+  onClose,
+}: {
+  prefillTaskId: string | null;
+  prefillBrandId: string | null;
+  onClose: () => void;
+}) {
   const t = useTranslations("components.finance.annexes");
   const router = useRouter();
   const { run, busy } = useFinanceAction();
   const [state, setState] = useState<OptionsState>({ status: "loading" });
   const [taskId, setTaskId] = useState(prefillTaskId ?? "");
-  const [brandId, setBrandId] = useState("");
+  const [brandId, setBrandId] = useState(prefillBrandId ?? "");
   const [number, setNumber] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -362,7 +405,7 @@ export function AnnexDetail({ view }: { view: AnnexDetailView }) {
 
   return (
     <div className="min-w-0">
-      <Link href="/finance?tab=annexes" className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-slate-600 hover:text-slate-900">
+      <Link href="/finance?tab=revenue&sub=annexes" className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-slate-600 hover:text-slate-900">
         <ArrowLeft size={14} aria-hidden /> {t("danhSachPhuLuc")}
       </Link>
       <SectionCard num={t("phuLucV63")} title={t("phuLucSo", { number: a.number })} subtitle={`${a.client.name} · ${a.brand.name}`} action={<AnnexStatusChip status={status} />}>

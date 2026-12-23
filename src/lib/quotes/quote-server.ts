@@ -8,7 +8,6 @@ import type { AuthSession } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { finishTaskCore, planAutoTaskCore, writeTaskCore, type TaskCorePlan, type TaskCoreWritten } from "@/lib/tasks/create-task-core";
 import { FIN_WORK_TYPE_NAME } from "@/lib/tasks/task-area-model";
-import { isActiveProfileStatus } from "@/lib/crm/customer-info-model";
 import {
   APPENDIX_DUE_WORKING_DAYS,
   QUOTE_MSG,
@@ -38,6 +37,7 @@ import {
   confirmQuote,
   createFirstQuote,
   createNextVersion,
+  findAppendixAssignee,
   listQuotesOfBrands,
   stepQuote,
   updateQuoteFile,
@@ -73,10 +73,27 @@ function customerRef(c: { id: string; name: string; spaceId: string; ownerId: st
  * Người gọi được làm `action` trên báo giá của khách: luật vai trò (quoteCan) + vẫn phải xem được space CRM của khách (như hồ sơ khách)
  * trừ CEO / Quản trị. Không đủ → 403.
  */
-async function assertCan(session: AuthSession, customer: CustomerRef, action: QuoteAction): Promise<void> {
+async function assertCan(session: AuthSession, customer: CustomerRef, action: QuoteAction, deny: () => Error = quoteForbidden): Promise<void> {
   const actor = actorOf(session);
-  if (!quoteCan(actor, customer, action)) throw quoteForbidden();
-  if (!actor.ceo && !(await loadCustomerPolicy(session, customer.spaceId))) throw quoteForbidden();
+  if (!quoteCan(actor, customer, action)) throw deny();
+  if (!actor.ceo && !(await loadCustomerPolicy(session, customer.spaceId))) throw deny();
+}
+
+/**
+ * OGS-200 (khối "Bản DRAFT" của tab Brief đề xuất): người gọi là người rà báo giá cấp Quản lý của khách — đúng assertCan(…, "mgr-approve"):
+ * CEO / Admin (scope all), Manager của nhóm khách hoặc phụ trách khách; Staff, Finance, bot không. Không đủ → ném `deny()` (mặc định 403
+ * của Báo giá).
+ */
+export async function assertQuoteReviewer(session: AuthSession, customer: CustomerRef, deny: () => Error = quoteForbidden): Promise<void> {
+  await assertCan(session, customer, "mgr-approve", deny);
+}
+
+/**
+ * Cờ can_draft của GET brief (OGS-200): quoteActorOf + quoteCan(…, "mgr-approve"). Nơi gọi đã qua loadBriefBrand (đã kiểm quyền space CRM của
+ * khách với người không phải scope all) nên khớp assertQuoteReviewer.
+ */
+export function isQuoteReviewer(session: AuthSession, customer: QuoteCustomerFacts): boolean {
+  return quoteCan(actorOf(session), customer, "mgr-approve");
 }
 
 async function brandOrThrow(brandId: unknown) {
@@ -107,9 +124,12 @@ function value<T>(parsed: Parsed<T>): T {
 
 const fileCtx = (brandId: string) => ({ r2Base: R2_PUBLIC_URL ?? "", brandId });
 
-function refresh(customer: CustomerRef): void {
+/** Làm mới hồ sơ khách sau khi ghi báo giá (dùng cả ngoài file này — OGS-200: Đưa file DRAFT vào Báo giá). */
+export function refreshCustomerQuotes(customer: { id: string; spaceId: string }): void {
   revalidatePath(`/spaces/${customer.spaceId}/customers/${customer.id}`);
 }
+
+const refresh = (customer: CustomerRef): void => refreshCustomerQuotes(customer);
 
 // ---------- Đọc ----------
 
@@ -181,6 +201,24 @@ export async function updateQuoteFileFor(session: AuthSession, quoteId: unknown,
   return quoteDto(updated);
 }
 
+/**
+ * Trả sửa báo giá (OGS-179 — nút "Chờ tôi duyệt"): báo giá chưa có bước trả về riêng → dùng bước sẵn có "Phiên bản mới" (bản đang chờ →
+ * Đã thay thế, bản mới = version + 1 ở Nháp, cùng file) để người soạn sửa rồi nộp lại; lý do ghi vào lịch sử khách. Chỉ người được duyệt
+ * ở bước đang chờ (`action` — mgr-approve / ceo-approve) và báo giá còn đúng `expectStatus` (khác → 409). Trả về bản Nháp mới + người
+ * đã nộp bản cũ (để báo).
+ */
+export async function returnQuoteFor(
+  session: AuthSession,
+  quoteId: unknown,
+  input: { action: "mgr-approve" | "ceo-approve"; expectStatus: "PENDING_MANAGER" | "PENDING_CEO"; reason: string },
+): Promise<{ quote: QuoteDto; customer: { id: string; name: string; spaceId: string } }> {
+  const q = await loadQuoteWithCustomer(quoteId);
+  await assertCan(session, q.customer, input.action);
+  const created = await createNextVersion(db, { quoteId: q.id, fileUrl: null, userId: session.user.id, expectStatus: input.expectStatus, returnReason: input.reason });
+  refresh(q.customer);
+  return { quote: quoteDto(created), customer: { id: q.customer.id, name: q.customer.name, spaceId: q.customer.spaceId } };
+}
+
 /** POST /quotes/<id>/{submit,mgr-approve,ceo-approve,send}. */
 export async function stepQuoteFor(session: AuthSession, quoteId: unknown, action: QuoteStepAction): Promise<QuoteDto> {
   const q = await loadQuoteWithCustomer(quoteId);
@@ -204,9 +242,12 @@ async function appendixTarget(tx: Tx): Promise<{ spaceId: string; typeId: string
   return { spaceId: space.id, typeId: type?.id ?? null };
 }
 
-/** Kế hoạch việc Soạn phụ lục: space HR & FIN, Không gian Clients + workspace finance_legal, gắn khách + nhãn, chưa giao ai, hạn 3 ngày làm việc. */
+/**
+ * Kế hoạch việc Soạn phụ lục: space HR & FIN, Không gian Clients + workspace finance_legal, gắn khách + nhãn, người làm = Finance (OGS-218;
+ * không có ai → chưa giao), hạn 3 ngày làm việc.
+ */
 async function planAppendixTask(tx: Tx, session: AuthSession, ctx: AppendixContext, now: Date): Promise<TaskCorePlan> {
-  const target = await appendixTarget(tx);
+  const [target, assigneeId] = await Promise.all([appendixTarget(tx), findAppendixAssignee(tx)]);
   const today = vnYmdOf(now);
   return planAutoTaskCore(session, {
     spaceId: target.spaceId,
@@ -229,6 +270,7 @@ async function planAppendixTask(tx: Tx, session: AuthSession, ctx: AppendixConte
     opsGroup: "FIN",
     deadline: addWorkingDays(today, APPENDIX_DUE_WORKING_DAYS),
     docUrl: ctx.quote.fileUrl,
+    assigneeId,
   });
 }
 
@@ -298,8 +340,9 @@ export async function confirmQuoteFor(session: AuthSession, quoteId: unknown, bo
 }
 
 async function isCustomerActive(customerId: string): Promise<boolean> {
-  const row = await db.crmCustomer.findUnique({ where: { id: customerId }, select: { profileStatus: { select: { name: true } } } });
-  return isActiveProfileStatus(row?.profileStatus?.name ?? null);
+  // OGS-169: trạng thái khách 5 giá trị là nguồn đúng.
+  const row = await db.crmCustomer.findUnique({ where: { id: customerId }, select: { status: true } });
+  return row?.status === "ACTIVE";
 }
 
 /** /api/upload-quote: người gọi soạn được báo giá hoặc lưu được xác nhận cho khách của nhãn → trả id nhãn. */

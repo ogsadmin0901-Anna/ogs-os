@@ -730,6 +730,9 @@ enum GoalBusinessSource {
   NMV_DIRECT
   NMV_PMAX
   SELLING_COST_RATIO
+  /// OGS-188 (Anna duyệt 21/12): tỷ lệ chi phí nhân sự / tỷ lệ lợi nhuận — chưa có công thức (hiện "Chưa có công thức").
+  STAFF_COST_RATIO
+  PROFIT_RATIO
 }
 
 /// Trạng thái Decision của Goal (OGS-78): OPEN = Chờ quyết → DECIDED / CANCELLED (mở lại được).
@@ -784,13 +787,16 @@ model Goal {
   /// OGS-78 (CEO-02): cờ "Mục tiêu kinh doanh" — chỉ goal bật cờ hiện ở tab Mục tiêu kinh doanh của Tổng quan CEO. Goal cũ = false.
   /// Bật cờ thì bắt buộc unit, targetValue (≥ 0), periodStart ≤ periodEnd (kiểm ở src/lib/ceo/goal-business-model.ts).
   /// Mốc = endDate ("Ngày mục tiêu") sẵn có; người sở hữu = ownerId sẵn có. SQL prisma/sql/2026-12-10-ogs78-goal-business.sql.
-  isBusiness  Boolean               @default(false)
-  unit        GoalBusinessUnit?
-  direction   GoalBusinessDirection @default(HIGHER_BETTER)
-  targetValue Decimal?              @db.Decimal(20, 2)
-  periodStart DateTime?             @db.Date
-  periodEnd   DateTime?             @db.Date
-  source      GoalBusinessSource    @default(NONE)
+  isBusiness        Boolean               @default(false)
+  unit              GoalBusinessUnit?
+  direction         GoalBusinessDirection @default(HIGHER_BETTER)
+  targetValue       Decimal?              @db.Decimal(20, 2)
+  /// OGS-188: "Ước tính năm trước" (vd ước tính 2026 cho mục tiêu 2027) — cùng đơn vị với targetValue (VND: số nguyên đồng, %: điểm %).
+  /// null = chưa nhập (thẻ CEO hiện "Chưa có", không tính Đạt). SQL prisma/sql/2026-12-22-ogs188-ceo-goal-ratios.sql.
+  priorYearEstimate Decimal?              @db.Decimal(20, 2)
+  periodStart       DateTime?             @db.Date
+  periodEnd         DateTime?             @db.Date
+  source            GoalBusinessSource    @default(NONE)
   /// Dự án liên kết (OGS-78) — xoá dự án thì tự bỏ liên kết.
   projectLinks GoalProject[]
 
@@ -1923,6 +1929,10 @@ model User {
   contactEmail String?     @db.VarChar(255)
   /// Ngôn ngữ giao diện (OGS-73): "vi" | "en" — nút VI | EN ở menu người dùng / Hồ sơ cá nhân. Mặc định VI.
   locale       String      @default("vi") @db.VarChar(5)
+  /// Theme giao diện của riêng người này (OGS-184): "light" (Sáng) | "dark" (Tối) | "green-top" (Thanh trên xanh) — mục Theme ở Hồ
+  /// sơ cá nhân. Mặc định Sáng; giá trị lạ đọc ra cũng coi là Sáng (src/lib/ui-theme-model.ts). CHECK 3 giá trị:
+  /// prisma/sql/2026-12-20-ogs184-user-theme.sql; quay lui: prisma/sql/manual/2026-12-20-ogs184-rollback.sql.
+  uiTheme      String      @default("light") @db.VarChar(20)
   /// Năng lực tuần (giờ) cho tab Workload (OGS-79): 1 số áp cho mọi tuần, mọi space. null = chưa nhập ("—"). 0–168, bước 0,5
   /// (CHECK trong SQL 2026-12-10-ogs79-weekly-capacity.sql). Luật: src/lib/projects/workload-model.ts.
   weeklyCapacityHours Decimal? @db.Decimal(4, 1)
@@ -2109,6 +2119,8 @@ model User {
 
   // ── CRM (khôi phục từ arena-qms) ──
   ownedCustomers    CrmCustomer[]        @relation("CustomerOwner")
+  /// Nhãn của khách mình phụ trách (OGS-169).
+  picBrands         CustomerBrand[]      @relation("CustomerBrandPic")
   referredCustomers CrmCustomer[]        @relation("CustomerReferrer")
   /// Khách do người này tạo (OGS-59).
   createdCustomers  CrmCustomer[]        @relation("CustomerCreatedBy")
@@ -2123,12 +2135,30 @@ model User {
   customerChangeLogs     CustomerChangeLog[]      @relation("CustomerChangeLogUser")
   // ── Báo giá theo Nhãn (OGS-176) ──
   quotesCreated          Quote[]                  @relation("QuoteCreatedBy")
+  brandBriefsUpdated     BrandBrief[]             @relation("BrandBriefUpdatedBy")
+  /// Yêu cầu soạn DRAFT báo giá + deck / điểm chấm file DRAFT (OGS-200).
+  proposalDraftRequests  ProposalDraftRequest[]   @relation("ProposalDraftRequestCreatedBy")
+  agentScoresGiven       AgentScore[]             @relation("AgentScoreScoredBy")
+  /// Mục tiêu GMV / NMV của Nhãn (OGS-213): lần upload file mục tiêu, lần sửa số thực tế.
+  brandSalesTargetUploads BrandSalesTargetUpload[] @relation("BrandSalesTargetUploadedBy")
+  brandSalesActualsUpdated BrandSalesActual[]      @relation("BrandSalesActualUpdatedBy")
   quotesMgrApproved      Quote[]                  @relation("QuoteMgrApprovedBy")
   quotesCeoApproved      Quote[]                  @relation("QuoteCeoApprovedBy")
   /// Phụ lục V6.3 (OGS-177): người tạo / CEO duyệt.
   annexesCreated         Annex[]                  @relation("AnnexCreatedBy")
+  /// PIC dịch vụ của dự án (OGS-212).
+  projectServicesPic     SpaceProjectService[]    @relation("ProjectServicePic")
   annexesCeoApproved     Annex[]                  @relation("AnnexCeoApprovedBy")
   quoteConfirmationsRecorded QuoteConfirmation[]  @relation("QuoteConfirmationRecordedBy")
+  // ── Ngân sách và yêu cầu chi (OGS-178) ──
+  budgetPlansCreated     BudgetPlan[]             @relation("BudgetPlanCreatedBy")
+  budgetPlansSubmitted   BudgetPlan[]             @relation("BudgetPlanSubmittedBy")
+  budgetPlansApproved    BudgetPlan[]             @relation("BudgetPlanApprovedBy")
+  budgetsSubmitted       Budget[]                 @relation("BudgetSubmittedBy")
+  budgetsApproved        Budget[]                 @relation("BudgetApprovedBy")
+  spendRequests          SpendRequest[]           @relation("SpendRequestRequestedBy")
+  attendanceLogs         AttendanceLog[]          @relation("AttendanceLogUser")
+  otRequests             OtRequest[]              @relation("OtRequestUser")
 
   // ── Finance (OGS-69) ──
   finCostCentersCreated FinCostCenter[]      @relation("FinCostCenterCreator")
@@ -2830,6 +2860,18 @@ model AppSetting {
   financeSpace   Space?  @relation("AppSettingFinanceSpace", fields: [financeSpaceId], references: [id], onDelete: SetNull)
 
   @@map("app_setting")
+}
+
+/// Cấu hình hệ thống dạng khoá – giá trị (OGS-206). Khoá đang dùng: "agent.cost.usdVndRate" — tỷ giá USD→₫ (số dương, chữ thập phân) để
+/// đổi chi phí agent sang ₫ so với trần; chỉ CEO (datahub.ceo.manage) sửa. Không có dòng = chưa đặt (không có số mặc định trong code).
+/// updatedById không khoá ngoại (giữ lịch sử khi tài khoản bị xoá).
+model SystemConfig {
+  key         String   @id @db.VarChar(100)
+  value       String
+  updatedById String?  @db.VarChar(30)
+  updatedAt   DateTime @updatedAt @db.Timestamptz()
+
+  @@map("system_config")
 }
 
 /// Menu cá nhân — không có dòng = dùng profile.
@@ -3712,6 +3754,21 @@ model SpaceProject {
   contractStatus    String?             @map("contract_status") @db.VarChar(60)
   /// Phụ lục trỏ tới dự án này (annexes.project_id).
   issuedAnnex       Annex?              @relation("AnnexIssuedProject")
+  /// Ngân sách V6.3 gắn dự án này (OGS-178).
+  budgets           Budget[]
+  /// OGS-212 — Gia hạn: PRJ tiền nhiệm (PRJ cũ được gia hạn sang PRJ này). Khoá duy nhất → mỗi PRJ tối đa 1 PRJ kế nhiệm (máy chủ kiểm
+  /// trước, DB chặn cuối). PRJ cũ bị xoá → NULL. Luật: src/lib/projects/client-project-model.ts.
+  predecessorProjectId String?        @unique @map("predecessor_project_id") @db.VarChar(30)
+  predecessorProject   SpaceProject?  @relation("ProjectRenewal", fields: [predecessorProjectId], references: [id], onDelete: SetNull)
+  /// PRJ kế nhiệm (tối đa 1).
+  successorProject     SpaceProject?  @relation("ProjectRenewal")
+  /// OGS-212 — danh mục dịch vụ của dự án (Dịch vụ · PIC · Giá trị). Dự án cũ: 1 dòng theo serviceCategoryId (prisma/sql/2026-12-23-ogs212-*.sql).
+  services             SpaceProjectService[]
+  /// OGS-218 — Nhãn của PRJ khách: ghi 1 lần lúc cấp PRJ (theo phụ lục = Nhãn của phụ lục; theo hợp đồng = Nhãn chọn ở form cấp).
+  /// Không có ô sửa. Nhãn bị xoá → NULL. Dự án cũ: điền từ phụ lục (prisma/sql/2026-12-23-ogs218-project-brand.sql), còn lại NULL —
+  /// trang Nhãn nhận dự án NULL theo cách cũ (src/lib/crm/brand-page-server.ts brandIssuedProjectWhere).
+  brandId              String?        @map("brand_id") @db.VarChar(30)
+  brand                CustomerBrand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
 
   @@unique([spaceId, projectCode])
   @@index([spaceId])
@@ -3719,7 +3776,27 @@ model SpaceProject {
   @@index([plannerId])
   @@index([productId])
   @@index([serviceCategoryId])
+  @@index([brandId])
   @@map("space_project")
+}
+
+/// OGS-212 — 1 dịch vụ của dự án khách: Dịch vụ (Service Category CRM), PIC, Giá trị (VND, chưa VAT — chỉ CEO / Finance thấy: máy chủ cắt
+/// theo quyền money.collected.view của OGS-170). Gia hạn chép Dịch vụ + PIC sang PRJ mới, không chép Giá trị. 1 dịch vụ / dự án tối đa 1 dòng.
+model SpaceProjectService {
+  id        String             @id @default(cuid(2)) @db.VarChar(30)
+  projectId String             @map("project_id") @db.VarChar(30)
+  project   SpaceProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  serviceId String             @map("service_id") @db.VarChar(30)
+  service   CrmServiceCategory @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  picUserId String?            @map("pic_user_id") @db.VarChar(30)
+  pic       User?              @relation("ProjectServicePic", fields: [picUserId], references: [id], onDelete: SetNull)
+  value     Decimal?           @db.Decimal(18, 0)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([projectId, serviceId])
+  @@index([serviceId])
+  @@index([picUserId])
+  @@map("space_project_service")
 }
 
 /// Chế độ xem của dự án (EXC-1788).
@@ -4362,9 +4439,56 @@ model CustomerBrand {
   quotes    Quote[]
   /// Phụ lục V6.3 của nhãn (OGS-177).
   annexes   Annex[]
+  /// Kế hoạch ngân sách theo kỳ của nhãn (OGS-178).
+  budgetPlans BudgetPlan[]
+  /// PRJ khách cấp cho nhãn này (OGS-218 — space_project.brand_id).
+  projects    SpaceProject[]
+  /// Brief đề xuất của nhãn (OGS-199 — 1–1, bảng brand_brief).
+  brief       BrandBrief?
+  /// Mục tiêu GMV / NMV của Nhãn theo năm (OGS-213): mục tiêu đang dùng, lịch sử upload, số thực tế nhập tay.
+  salesTargets       BrandSalesTarget[]
+  salesTargetUploads BrandSalesTargetUpload[]
+  salesActuals       BrandSalesActual[]
+
+  /// OGS-169: Ngành (dùng chung danh mục Ngành của khách), kênh bán, người phụ trách nhãn, link logo (chỉ đường link, chưa upload).
+  industryId String?        @map("industry_id") @db.VarChar(30)
+  industry   CrmIndustry?   @relation(fields: [industryId], references: [id], onDelete: SetNull)
+  channels   BrandChannel[] @default([])
+  picId      String?        @map("pic_id") @db.VarChar(30)
+  pic        User?          @relation("CustomerBrandPic", fields: [picId], references: [id], onDelete: SetNull)
+  logoUrl    String?        @map("logo_url") @db.Text
 
   @@index([customerId])
+  @@index([industryId])
+  @@index([picId])
   @@map("customer_brand")
+}
+
+/// Kênh bán của Nhãn (OGS-169) — 7 giá trị cố định.
+enum BrandChannel {
+  SHOPEE
+  TIKTOK_SHOP
+  LAZADA
+  FACEBOOK
+  WEBSITE
+  ZALO
+  OTHERS
+}
+
+/// Trạng thái khách (OGS-169, V6.3) — 5 giá trị cố định, thay 7 "Trạng thái hồ sơ" cũ. Luật: src/lib/crm/client-status-model.ts.
+/// Mọi đường ghi đi qua setCustomerStatus (src/lib/crm/customer-status-db.ts).
+enum ClientStatus {
+  PITCHING
+  ACTIVE
+  PAUSED
+  INACTIVE
+  CANCELLED
+}
+
+/// Loại đầu mối của khách (OGS-169): Commercial / Finance. Đầu mối cũ để trống.
+enum CrmContactType {
+  COMMERCIAL
+  FINANCE
 }
 
 /// Trạng thái báo giá (OGS-176): Nháp → Chờ quản lý rà → Chờ CEO duyệt → CEO đã duyệt (từ đây khoá file) → Đã gửi khách → Khách xác nhận.
@@ -4410,6 +4534,8 @@ model Quote {
   confirmation QuoteConfirmation?
   /// Phụ lục V6.3 soạn theo báo giá này (OGS-177).
   annexes      Annex[]
+  /// File DRAFT báo giá của Proposal Agent đã đưa vào thành phiên bản này (OGS-200).
+  proposalDraftFile ProposalDraftFile?
 
   @@unique([brandId, version])
   @@index([clientId])
@@ -4683,6 +4809,15 @@ model CrmCustomer {
   /// team của người tạo (User.team_id). CEO / Admin đổi ở hồ sơ khách. Team bị xoá → null. Chỉ 1 cột team_id trên khách (gộp OGS-169/170).
   teamId               String?                 @map("team_id") @db.VarChar(30)
   team                 Team?                   @relation("CustomerTeam", fields: [teamId], references: [id], onDelete: SetNull)
+  /// Trạng thái khách V6.3 (OGS-169) — NGUỒN ĐÚNG. "Trạng thái hồ sơ" cũ (profileStatusId) chỉ còn để màn cũ hiển thị, luôn được ghi
+  /// theo ánh xạ ngược cùng lúc (setCustomerStatus). Đã hủy bắt buộc có lý do (CHECK crm_customer_cancel_reason_chk, file SQL OGS-169).
+  status               ClientStatus            @default(PITCHING) @map("status")
+  /// Lý do hủy — bắt buộc khi status = CANCELLED; rời Đã hủy vẫn giữ để tra cứu.
+  cancelReason         String?                 @map("cancel_reason") @db.Text
+  /// Email nhận hoá đơn (OGS-169).
+  billingEmail         String?                 @map("billing_email") @db.VarChar(200)
+  /// Hạn thanh toán, số ngày ≥ 0 (OGS-169).
+  paymentTerm          Int?                    @map("payment_term")
   /// Người tạo — tự ghi khi tạo (khách cũ: null).
   createdById          String?                 @db.VarChar(30)
   createdBy            User?                   @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
@@ -4707,6 +4842,7 @@ model CrmCustomer {
   @@index([partnerId])
   @@index([createdById])
   @@index([teamId])
+  @@index([status])
   @@map("crm_customer")
 }
 
@@ -4745,6 +4881,8 @@ model CrmCustomerContact {
   isActive   Boolean            @default(true)
   createdAt  DateTime           @default(now()) @db.Timestamptz()
   updatedAt  DateTime           @updatedAt @db.Timestamptz()
+  /// Loại đầu mối (OGS-169): Commercial / Finance. Đầu mối cũ = null; tạo qua API /api/v1/clients/:id/contacts thì bắt buộc.
+  type       CrmContactType?    @map("type")
 
   @@index([customerId])
   @@map("crm_customer_contact")
@@ -4797,6 +4935,8 @@ model CrmIndustry {
   createdAt DateTime @default(now()) @db.Timestamptz()
 
   customers CrmCustomer[]
+  /// Nhãn của khách dùng chung danh mục Ngành (OGS-169).
+  brands    CustomerBrand[]
 
   @@unique([spaceId, name])
   @@index([spaceId, order])
@@ -4870,6 +5010,8 @@ model CrmServiceCategory {
   workItems WorkItem[] @relation("WorkItemService")
   /// Dự án dùng dịch vụ này (OGS-35).
   projects SpaceProject[]
+  /// Dòng dịch vụ của dự án (OGS-212).
+  projectServices SpaceProjectService[]
   /// Mẫu quy trình của loại dịch vụ này (OGS-67).
   processTemplates ProcessTemplate[]
 
@@ -5650,6 +5792,8 @@ enum ImportBatchStatus {
   DONE // Xong
   FAILED // Lỗi
   ROLLED_BACK // Đã hoàn tác
+  PENDING // OGS-206 — lô Nhập dữ liệu lần đầu: Chờ xác nhận (đã tải file + xem trước, chờ CEO)
+  CANCELLED // OGS-206 — lô Nhập dữ liệu lần đầu: Đã huỷ
 }
 
 model ImportBatch {
@@ -5667,6 +5811,7 @@ model ImportBatch {
   /// Tên người chạy lệnh (chữ tự do, không phải tài khoản OS).
   createdBy    String            @db.VarChar(120)
   /// OGS-92 — loại lô: null = lệnh import OGS-70; "CUSTOMERS_ONLY" = màn Cài đặt CRM → Nhập khách (chỉ tạo khách).
+  /// OGS-206 — "CUSTOMER" = Hệ thống → Nhập dữ liệu lần đầu, loại Khách hàng (tối đa 1 lô DONE — index import_batch_first_import_done_uq).
   kind          String?   @db.VarChar(30)
   /// OGS-92 — space CRM nhận khách (lô của màn Nhập khách). Không khoá ngoại.
   spaceId       String?   @db.VarChar(30)
@@ -5982,6 +6127,11 @@ model HubCompanyInfo {
   versionLabel String?      @map("version_label") @db.VarChar(60)
   /// Nội dung đọc ngay trong OS (HTML của RichTextEditor) — OGS-99.
   content      String?      @db.Text
+  /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
+  /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
+  department   String @default("all") @db.VarChar(20)
+  /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
+  groupKey     String? @map("group_key") @db.VarChar(30)
   sharingLevel SharingLevel @default(INTERNAL) @map("sharing_level")
   createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
@@ -5993,6 +6143,8 @@ model HubCompanyInfo {
   @@index([sharingLevel])
   @@index([ownerId])
   @@index([updatedById])
+  @@index([department])
+  @@index([groupKey])
   @@map("hub_company_info")
 }
 
@@ -6014,6 +6166,11 @@ model HubTemplate {
   versionLabel   String?              @map("version_label") @db.VarChar(60)
   /// Nội dung đọc ngay trong OS (HTML của RichTextEditor) — OGS-99.
   content        String?              @db.Text
+  /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
+  /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
+  department     String @default("all") @db.VarChar(20)
+  /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
+  groupKey       String? @map("group_key") @db.VarChar(30)
   sharingLevel   SharingLevel         @default(INTERNAL) @map("sharing_level")
   createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6026,6 +6183,8 @@ model HubTemplate {
   @@index([sharingLevel])
   @@index([ownerId])
   @@index([updatedById])
+  @@index([department])
+  @@index([groupKey])
   @@map("hub_template")
 }
 
@@ -6059,6 +6218,11 @@ model HubTraining {
   onboardingOrder Int?              @map("onboarding_order")
   /// Mã bài hướng dẫn có sẵn (seed) — null với bài người quản lý tạo.
   seedKey         String?           @unique @map("seed_key") @db.VarChar(40)
+  /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
+  /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
+  department      String @default("all") @db.VarChar(20)
+  /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
+  groupKey        String? @map("group_key") @db.VarChar(30)
   sharingLevel    SharingLevel      @default(INTERNAL) @map("sharing_level")
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6070,6 +6234,8 @@ model HubTraining {
 
   @@index([sharingLevel])
   @@index([updatedById])
+  @@index([department])
+  @@index([groupKey])
   @@map("hub_training")
 }
 
@@ -6104,6 +6270,11 @@ model HubMarketUpdate {
   approvedById  String?      @map("approved_by_id") @db.VarChar(30)
   approvedBy    User?        @relation("HubMarketUpdateApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   approvedAt    DateTime?    @map("approved_at") @db.Timestamptz()
+  /// Bộ phận (OGS-207) — chỉ để LỌC, không phân quyền: all (Tất cả bộ phận) | ceo | commercial | fin | people. CHECK ở
+  /// prisma/sql/2026-12-21-ogs207-hub-department-group.sql.
+  department    String @default("all") @db.VarChar(20)
+  /// Nhóm (chip) của tab (OGS-207) — key trong HUB_GROUPS (hub-model.ts). Bắt buộc khi Thêm / Sửa; dữ liệu cũ không khớp nhóm → null.
+  groupKey      String? @map("group_key") @db.VarChar(30)
   sharingLevel  SharingLevel @default(INTERNAL) @map("sharing_level")
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
@@ -6116,6 +6287,8 @@ model HubMarketUpdate {
   @@index([category, issueDate])
   @@index([approvedById])
   @@index([updatedById])
+  @@index([department])
+  @@index([groupKey])
   @@map("hub_market_update")
 }
 
@@ -6502,6 +6675,12 @@ model AgentControlProfile {
   stopped        Boolean  @default(false)
   /// Chỉ đọc: mọi lệnh ghi qua /api/agent/v1 bị từ chối + log WRITE_BLOCKED.
   readOnly       Boolean  @default(false)
+  /// OGS-206 — Trần chi phí mỗi việc (₫, số nguyên 1–2.000.000.000; null = chưa đặt → không kiểm). Chỉ CEO (datahub.ceo.manage) sửa.
+  costCapPerTaskVnd Int?
+  /// OGS-206 — Trần chi phí tháng dương lịch, giờ Asia/Ho_Chi_Minh (₫, như trên). Chạm trần → tạm dừng agent (pauseReason MONTHLY_CAP).
+  costCapMonthlyVnd Int?
+  /// OGS-206 — Lý do đang dừng: MANUAL (người bấm Dừng) | MONTHLY_CAP (chạm trần tháng); null = đang chạy. CHECK ở prisma/sql/2026-12-23-ogs206-agent-cost-first-import.sql.
+  pauseReason    String?
   updatedById    String?  @db.VarChar(30)
   updatedBy      User?    @relation("AgentControlProfileUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
   createdAt      DateTime @default(now()) @db.Timestamptz()
@@ -6668,4 +6847,418 @@ model Freelancer {
 
   @@index([createdById])
   @@map("freelancer")
+}
+
+// ==================== Ngân sách và yêu cầu chi (OGS-178) ====================
+// Đứng riêng — KHÔNG thay Thu chi CRM, ngân sách dự án OGS-60, ngân sách chiến dịch Ads, kế hoạch Finance theo tháng. Bảng `plan` (lộ trình)
+// là thứ khác. Luật thuần: src/lib/budgets/budget-model.ts · kho ghi: budget-store.ts · CHECK: prisma/sql/2026-12-19-ogs178-budgets.sql.
+
+/// Trạng thái chung của kế hoạch và ngân sách: Nháp → (Manager trong team duyệt để trình) Đã trình → (CEO duyệt) Đã duyệt. CEO duyệt thẳng
+/// từ Nháp được. Sửa Hạn mức ngân sách → về Nháp.
+enum BudgetStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+}
+
+/// Kết quả hệ thống tự ra cho 1 yêu cầu chi: Được chi / Bị chặn / Vượt hạn mức – trình lại.
+enum SpendResult {
+  APPROVED
+  BLOCKED
+  OVER_LIMIT
+}
+
+/// Kế hoạch ngân sách = gói chi của 1 Nhãn khách trong 1 kỳ (YYYY-MM). Mỗi nhãn 1 kế hoạch / kỳ.
+model BudgetPlan {
+  id            String        @id @default(cuid(2)) @db.VarChar(30)
+  brandId       String        @map("brand_id") @db.VarChar(30)
+  brand         CustomerBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  /// Kỳ dạng YYYY-MM (CHECK ở file SQL).
+  period        String        @db.VarChar(7)
+  status        BudgetStatus  @default(DRAFT)
+  createdById   String        @map("created_by") @db.VarChar(30)
+  createdBy     User          @relation("BudgetPlanCreatedBy", fields: [createdById], references: [id])
+  submittedById String?       @map("submitted_by") @db.VarChar(30)
+  submittedBy   User?         @relation("BudgetPlanSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  submittedAt   DateTime?     @map("submitted_at") @db.Timestamptz(3)
+  approvedById  String?       @map("approved_by") @db.VarChar(30)
+  approvedBy    User?         @relation("BudgetPlanApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt    DateTime?     @map("approved_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  budgets Budget[]
+
+  @@unique([brandId, period])
+  @@map("budget_plans")
+}
+
+/// Ngân sách của 1 dự án PRJ trong 1 kế hoạch. brand_id / period chép theo kế hoạch. Tiền VND số nguyên.
+/// Còn được dùng = amount_limit − committed − used. Chỉ yêu cầu chi Được chi mới cộng committed (khoá dòng SELECT … FOR UPDATE).
+/// used = 0 tới khi có bước ghi chi thật.
+model Budget {
+  id            String       @id @default(cuid(2)) @db.VarChar(30)
+  planId        String       @map("plan_id") @db.VarChar(30)
+  plan          BudgetPlan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  brandId       String       @map("brand_id") @db.VarChar(30)
+  projectId     String       @map("project_id") @db.VarChar(30)
+  project       SpaceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  period        String       @db.VarChar(7)
+  amountLimit   BigInt       @map("amount_limit")
+  committed     BigInt       @default(0)
+  used          BigInt       @default(0)
+  status        BudgetStatus @default(DRAFT)
+  submittedById String?      @map("submitted_by") @db.VarChar(30)
+  submittedBy   User?        @relation("BudgetSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  approvedById  String?      @map("approved_by") @db.VarChar(30)
+  approvedBy    User?        @relation("BudgetApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt    DateTime?    @map("approved_at") @db.Timestamptz(3)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  spendRequests SpendRequest[]
+
+  @@unique([planId, projectId])
+  @@index([brandId, period])
+  @@index([projectId])
+  @@map("budgets")
+}
+
+/// Yêu cầu chi — mọi kết quả (kể cả Bị chặn, Vượt hạn mức) đều ghi 1 dòng. decided_at = lúc tạo. Chỉ Được chi mới cộng committed.
+model SpendRequest {
+  id            String      @id @default(cuid(2)) @db.VarChar(30)
+  budgetId      String      @map("budget_id") @db.VarChar(30)
+  budget        Budget      @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  item          String      @db.VarChar(500)
+  amount        BigInt
+  result        SpendResult
+  requestedById String      @map("requested_by") @db.VarChar(30)
+  requestedBy   User        @relation("SpendRequestRequestedBy", fields: [requestedById], references: [id])
+  decidedAt     DateTime    @map("decided_at") @db.Timestamptz(3)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([budgetId])
+  @@index([requestedById])
+  @@map("spend_requests")
+}
+
+/// Chấm công V6.3 (OGS-194) — 1 dòng / người / ngày công (work_date = ngày lịch giờ VN, UTC-midnight như src/lib/vn-time.ts).
+/// Giờ IN / OUT lấy theo giờ máy chủ. KHÔNG lưu vị trí, IP hay thiết bị. note chừa cho việc sau (chưa có ô nhập).
+/// Luật IN / OUT: src/lib/attendance/attendance-model.ts. SQL thêm CHECK: prisma/sql/2026-12-21-ogs194-attendance-logs.sql.
+model AttendanceLog {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  userId     String    @map("user_id") @db.VarChar(30)
+  user       User      @relation("AttendanceLogUser", fields: [userId], references: [id], onDelete: Cascade)
+  workDate   DateTime  @map("work_date") @db.Date
+  checkInAt  DateTime  @map("check_in_at") @db.Timestamptz(3)
+  checkOutAt DateTime? @map("check_out_at") @db.Timestamptz(3)
+  note       String?
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([userId, workDate])
+  @@map("attendance_logs")
+}
+
+/// Phiếu OT V6.3 (OGS-195, Anna duyệt 21/12). Chỉ Commercial Staff gửi; duyệt lần lượt Manager cùng team → People (HR) → CEO.
+/// code "OT-000001" duy nhất. department = tên Bộ phận (Sơ đồ tổ chức) chụp lúc gửi. hours do máy chủ tính (phút / 60, 2 số lẻ).
+/// ot_type: weekday | weekend | holiday. status: pending_mgr | pending_hr | pending_ceo | approved | returned. KHÔNG có cột tiền.
+/// Chống trùng: UNIQUE (user_id, ot_date, from_time) + máy chủ chặn khoảng giờ giao nhau. Luật: src/lib/attendance/ot-model.ts.
+/// CHECK (giá trị hợp lệ, đến giờ > từ giờ): prisma/sql/2026-12-23-ogs195-ot.sql.
+model OtRequest {
+  id           String    @id @default(cuid(2)) @db.VarChar(30)
+  code         String    @unique @db.VarChar(20)
+  userId       String    @map("user_id") @db.VarChar(30)
+  user         User      @relation("OtRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  department   String?   @db.VarChar(255)
+  otDate       DateTime  @map("ot_date") @db.Date
+  fromTime     DateTime  @map("from_time") @db.Time(0)
+  toTime       DateTime  @map("to_time") @db.Time(0)
+  hours        Decimal   @db.Decimal(5, 2)
+  otType       String    @map("ot_type") @db.VarChar(10)
+  description  String
+  status       String    @default("pending_mgr") @db.VarChar(12)
+  returnReason String?   @map("return_reason")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  approvals OtApproval[]
+
+  @@unique([userId, otDate, fromTime])
+  @@index([status, otDate])
+  @@index([otDate])
+  @@map("ot_requests")
+}
+
+/// Lịch sử duyệt / trả sửa phiếu OT (OGS-195): mỗi lần bấm ghi 1 dòng, không ghi đè. level: mgr | hr | ceo; decision: approved | returned.
+/// approver_id không khoá ngoại (lịch sử giữ cả khi tài khoản bị xoá).
+model OtApproval {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  otId       String    @map("ot_id") @db.VarChar(30)
+  ot         OtRequest @relation(fields: [otId], references: [id], onDelete: Cascade)
+  level      String    @db.VarChar(4)
+  approverId String    @map("approver_id") @db.VarChar(30)
+  decision   String    @db.VarChar(10)
+  reason     String?
+  decidedAt  DateTime  @default(now()) @map("decided_at") @db.Timestamptz(3)
+
+  @@index([otId, decidedAt])
+  @@index([approverId])
+  @@map("ot_approvals")
+}
+
+/// Bản chốt kỳ chấm công & OT (OGS-195): People bấm Khoá kỳ → 1 dòng / nhân viên (emp_id = hr_employee.id) cho kỳ "YYYY-MM".
+/// Kỳ có dòng = kỳ đã khoá (không gửi / sửa / duyệt phiếu OT có ngày trong kỳ). Cột chấm công để trống (nối khi có attendance_logs).
+/// Giờ OT 3 loại = tổng phiếu Đã duyệt lúc khoá. KHÔNG có cột tiền. emp_id không khoá ngoại (bản chốt giữ nguyên khi hồ sơ đổi).
+model AttendancePeriod {
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  period      String   @db.VarChar(7)
+  empId       String   @map("emp_id") @db.VarChar(30)
+  stdDays     Decimal? @map("std_days") @db.Decimal(5, 2)
+  workedDays  Decimal? @map("worked_days") @db.Decimal(5, 2)
+  paidLeave   Decimal? @map("paid_leave") @db.Decimal(5, 2)
+  unpaidLeave Decimal? @map("unpaid_leave") @db.Decimal(5, 2)
+  mealDays    Decimal? @map("meal_days") @db.Decimal(5, 2)
+  otWeekdayH  Decimal  @default(0) @map("ot_weekday_h") @db.Decimal(7, 2)
+  otWeekendH  Decimal  @default(0) @map("ot_weekend_h") @db.Decimal(7, 2)
+  otHolidayH  Decimal  @default(0) @map("ot_holiday_h") @db.Decimal(7, 2)
+
+  @@unique([period, empId])
+  @@map("attendance_periods")
+}
+
+/// Ngưỡng cảnh báo của tab AI-Powered Management, Tổng quan CEO (OGS-192 — Anna duyệt 21/12). 1 dòng chung cả công ty (id = "company");
+/// chưa có dòng → dùng số mặc định trong code (DEFAULT_CEO_ALERT_THRESHOLDS: 24 giờ · 15 ngày · CIR 30% · trễ hạn 30%). Mọi ngưỡng là
+/// số nguyên dương (CHECK ở file SQL). Chỉ CEO sửa. updated_by không khoá ngoại (giữ lịch sử khi tài khoản bị xoá).
+model CeoAlertThreshold {
+  id                 String   @id @default("company") @db.VarChar(30)
+  approvalWaitHours  Int      @default(24) @map("approval_wait_hours")
+  invoiceOverdueDays Int      @default(15) @map("invoice_overdue_days")
+  cirPercent         Int      @default(30) @map("cir_percent")
+  lateRatePercent    Int      @default(30) @map("late_rate_percent")
+  updatedById        String?  @map("updated_by_id") @db.VarChar(30)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("ceo_alert_thresholds")
+}
+
+/// Lần bấm "Đã xem" 1 cảnh báo (OGS-192). Cảnh báo không lưu (tính mỗi lần mở tab); mỗi bản ghi gốc trong thẻ ghi 1 dòng.
+/// alert_type: APPROVAL_WAIT | LATE_RATE | INVOICE_OVERDUE | BUDGET_BURN | CIR | NMV_DROP. severity_at_view: LOW | MEDIUM | HIGH.
+/// source_type: task | quote | annex | plan | budget | invoice | user_month. Cảnh báo ẩn khi đã có dòng cùng (loại, bản ghi gốc) với mức
+/// lúc xem ≥ mức hiện tại. viewed_by_id không khoá ngoại.
+model CeoAlertView {
+  id             String   @id @default(cuid(2)) @db.VarChar(30)
+  alertType      String   @map("alert_type") @db.VarChar(20)
+  sourceType     String   @map("source_type") @db.VarChar(20)
+  sourceId       String   @map("source_id") @db.VarChar(80)
+  severityAtView String   @map("severity_at_view") @db.VarChar(10)
+  viewedById     String   @map("viewed_by_id") @db.VarChar(30)
+  viewedAt       DateTime @default(now()) @map("viewed_at") @db.Timestamptz(3)
+
+  @@index([alertType, sourceId])
+  @@map("ceo_alert_views")
+}
+
+/// Danh mục Dịch vụ (OGS-199) — No., nhóm, tên, đơn vị, cờ External. KHÔNG có cột giá. Dữ liệu giả nạp ở
+/// prisma/sql/2026-12-23-ogs199-service-catalog-seed.sql; danh mục thật (Master Quotation tab External) Anna nạp khi nghiệm thu. Chưa có màn sửa.
+/// Dòng đơn vị "%" là dịch vụ tính theo % (không nhập số lượng — src/lib/crm/brand-brief-model.ts isPercentUnit).
+model ServiceCatalog {
+  id         String  @id @default(cuid(2)) @db.VarChar(30)
+  no         Int     @unique
+  groupName  String  @map("group_name") @db.VarChar(200)
+  name       String  @db.VarChar(300)
+  unit       String  @db.VarChar(50)
+  isExternal Boolean @default(true) @map("is_external")
+  active     Boolean @default(true)
+
+  briefServices BrandBriefService[]
+
+  @@map("service_catalog")
+}
+
+/// Trạng thái brief đề xuất (OGS-199): Đang điền / Đủ thông tin do máy chủ tính khi lưu; Agent đang soạn / Đã có DRAFT do OGS-200 đặt.
+enum BrandBriefStatus {
+  DANG_DIEN
+  DU_THONG_TIN
+  AGENT_DANG_SOAN
+  DA_CO_DRAFT
+}
+
+/// Brief đề xuất của 1 Nhãn (OGS-199, W41) — 1–1 với customer_brand. fields = 31 mã nhập (A02…H03, khoá là mã), channels = Phần 2 Kênh,
+/// competitors = Phần 3 Đối thủ (≤ 8), theme = theme deck — jsonb, máy chủ kiểm bằng zod (src/lib/crm/brand-brief-model.ts). Hai người lưu
+/// cùng lúc: bản sau ghi đè.
+model BrandBrief {
+  id          String           @id @default(cuid(2)) @db.VarChar(30)
+  brandId     String           @unique @map("brand_id") @db.VarChar(30)
+  brand       CustomerBrand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  status      BrandBriefStatus @default(DANG_DIEN)
+  fields      Json             @default("{}") @db.JsonB
+  channels    Json             @default("[]") @db.JsonB
+  competitors Json             @default("[]") @db.JsonB
+  theme       Json             @default("{}") @db.JsonB
+  updatedById String?          @map("updated_by") @db.VarChar(30)
+  updatedBy   User?            @relation("BrandBriefUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  services BrandBriefService[]
+  /// Yêu cầu soạn DRAFT (OGS-200) — mới nhất = createdAt mới nhất.
+  draftRequests ProposalDraftRequest[]
+
+  @@index([updatedById])
+  @@map("brand_brief")
+}
+
+/// Dịch vụ chọn trong brief (OGS-199, Phần 4). qty_per_month null với dòng đơn vị "%"; months mặc định = B06; discount_pct 0–100 chỉ CEO /
+/// Commercial Manager nhập.
+model BrandBriefService {
+  id          String         @id @default(cuid(2)) @db.VarChar(30)
+  briefId     String         @map("brief_id") @db.VarChar(30)
+  brief       BrandBrief     @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  serviceId   String         @map("service_id") @db.VarChar(30)
+  service     ServiceCatalog @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  qtyPerMonth Float?         @map("qty_per_month")
+  months      Int?
+  discountPct Float?         @map("discount_pct")
+  note        String?        @db.VarChar(500)
+
+  @@unique([briefId, serviceId])
+  @@index([serviceId])
+  @@map("brand_brief_service")
+}
+
+// ── Brief đề xuất → DRAFT báo giá + deck của Proposal Agent AG-07 (OGS-200) ──
+// Trạng thái soạn nằm ở brand_brief.status (AGENT_DANG_SOAN / DA_CO_DRAFT) — bảng yêu cầu KHÔNG có cột trạng thái riêng.
+// Xoá Nhãn / khách → brief → yêu cầu → file → điểm xoá theo Cascade (như quotes, brand_brief). Xoá phiên bản báo giá → file.quote_id = null.
+
+/// Loại file DRAFT: QUOTATION = Google Sheet báo giá, PROPOSAL = Google Slides deck.
+enum ProposalDraftKind {
+  QUOTATION
+  PROPOSAL
+}
+
+/// Điểm chấm 1 file DRAFT của agent: Dùng nguyên / Có sửa / Sai.
+enum AgentScoreValue {
+  USED_AS_IS
+  EDITED
+  WRONG
+}
+
+/// 1 lần bấm Soạn ở tab Brief đề xuất (OGS-200). Yêu cầu sửa → cùng dòng, round + 1, revision_note = ghi chú gần nhất. Soạn lại → dòng mới.
+model ProposalDraftRequest {
+  id           String     @id @default(cuid(2)) @db.VarChar(30)
+  briefId      String     @map("brief_id") @db.VarChar(30)
+  brief        BrandBrief @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  round        Int        @default(1)
+  revisionNote String?    @map("revision_note") @db.Text
+  createdById  String     @map("created_by") @db.VarChar(30)
+  createdBy    User       @relation("ProposalDraftRequestCreatedBy", fields: [createdById], references: [id])
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  files ProposalDraftFile[]
+
+  @@index([briefId, createdAt])
+  @@index([createdById])
+  @@map("proposal_draft_requests")
+}
+
+/// File DRAFT agent trả về cho 1 round của yêu cầu (lần này nạp bằng scripts/seed-proposal-draft-fake.ts). OS chỉ lưu link Google.
+model ProposalDraftFile {
+  id             String               @id @default(cuid(2)) @db.VarChar(30)
+  requestId      String               @map("request_id") @db.VarChar(30)
+  request        ProposalDraftRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  round          Int
+  kind           ProposalDraftKind
+  title          String               @db.VarChar(300)
+  url            String               @db.VarChar(2000)
+  /// Dòng kiểm giá agent ghi (chỉ file báo giá) — vd "giá giữ nguyên theo Master Quotation". OS chỉ hiển thị.
+  priceCheckNote String?              @map("price_check_note") @db.Text
+  /// Phiên bản báo giá tạo từ file này (Đưa vào Báo giá) — duy nhất: 1 file chỉ tạo 1 phiên bản.
+  quoteId        String?              @unique @map("quote_id") @db.VarChar(30)
+  quote          Quote?               @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  score AgentScore?
+
+  @@index([requestId, round])
+  @@map("proposal_draft_files")
+}
+
+/// Agent Scorecard — mỗi file DRAFT 1 điểm, chấm lại thì ghi đè (upsert theo draft_file_id).
+model AgentScore {
+  id          String            @id @default(cuid(2)) @db.VarChar(30)
+  agentCode   String            @map("agent_code") @db.VarChar(20)
+  draftFileId String            @unique @map("draft_file_id") @db.VarChar(30)
+  draftFile   ProposalDraftFile @relation(fields: [draftFileId], references: [id], onDelete: Cascade)
+  score       AgentScoreValue
+  scoredById  String            @map("scored_by") @db.VarChar(30)
+  scoredBy    User              @relation("AgentScoreScoredBy", fields: [scoredById], references: [id])
+  scoredAt    DateTime          @default(now()) @map("scored_at") @db.Timestamptz(3)
+
+  @@index([agentCode])
+  @@index([scoredById])
+  @@map("agent_scores")
+}
+
+// ── Mục tiêu GMV / NMV của Nhãn (OGS-213 — Anna duyệt 23/12) ──
+// NMV / GMV là doanh thu của KHÁCH trên sàn, không phải doanh thu OGS: không cộng vào doanh thu / KPI OGS, không ẩn theo quyền tiền OGS-170.
+// Số tiền VND, số nguyên ≥ 0 (CHECK ở prisma/sql/2026-12-23-ogs213-brand-nmv.sql). Luật: src/lib/crm/brand-sales-target-model.ts.
+
+/// Mục tiêu đang dùng: 1 dòng / (Nhãn, năm, chỉ tiêu GMV | NMV, tháng 1–12). Upload lại cùng Nhãn + năm thì thay cả 24 dòng.
+model BrandSalesTarget {
+  id        String                  @id @default(cuid(2)) @db.VarChar(30)
+  brandId   String                  @map("brand_id") @db.VarChar(30)
+  brand     CustomerBrand           @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  year      Int
+  /// "GMV" | "NMV".
+  metric    String                  @db.VarChar(3)
+  month     Int
+  amount    BigInt
+  /// Lần upload tạo ra dòng này.
+  uploadId  String?                 @map("upload_id") @db.VarChar(30)
+  upload    BrandSalesTargetUpload? @relation(fields: [uploadId], references: [id], onDelete: SetNull)
+  updatedAt DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([brandId, year, metric, month])
+  @@index([uploadId])
+  @@map("brand_sales_target")
+}
+
+/// Lịch sử upload file mục tiêu — lần mới nhất của (Nhãn, năm) là bản đang dùng; bản cũ giữ lại. snapshot = { gmv: [12 số], nmv: [12 số],
+/// gmv_total, nmv_total }.
+model BrandSalesTargetUpload {
+  id           String             @id @default(cuid(2)) @db.VarChar(30)
+  brandId      String             @map("brand_id") @db.VarChar(30)
+  brand        CustomerBrand      @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  year         Int
+  uploadedById String?            @map("uploaded_by") @db.VarChar(30)
+  uploadedBy   User?              @relation("BrandSalesTargetUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedAt   DateTime           @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+  fileName     String             @map("file_name") @db.VarChar(255)
+  snapshot     Json               @db.JsonB
+
+  targets BrandSalesTarget[]
+
+  @@index([brandId, year, uploadedAt])
+  @@index([uploadedById])
+  @@map("brand_sales_target_upload")
+}
+
+/// Số thực tế nhập tay theo tháng. NULL = chưa có số (khác 0) — tháng đó không tính vào % lũy kế.
+model BrandSalesActual {
+  id          String        @id @default(cuid(2)) @db.VarChar(30)
+  brandId     String        @map("brand_id") @db.VarChar(30)
+  brand       CustomerBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  year        Int
+  month       Int
+  gmvActual   BigInt?       @map("gmv_actual")
+  nmvActual   BigInt?       @map("nmv_actual")
+  updatedById String?       @map("updated_by") @db.VarChar(30)
+  updatedBy   User?         @relation("BrandSalesActualUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([brandId, year, month])
+  @@index([updatedById])
+  @@map("brand_sales_actual")
 }

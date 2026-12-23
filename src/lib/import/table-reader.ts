@@ -73,6 +73,34 @@ export function readXlsx(buf: Buffer): Map<string, Table> {
   return out;
 }
 
+/** 1 ô sheet giữ kiểu: số Excel (không phải ngày) → number; còn lại → chuỗi như cellText. */
+export type TypedCell = string | number;
+
+/**
+ * Sheet ĐẦU TIÊN của file xlsx → bảng ô giữ kiểu, luôn tính từ ô A1 (dòng / cột trống phía trước vẫn có chỗ — số dòng khớp Excel).
+ * Dùng khi cần phân biệt số Excel với chữ gõ tay (vd file mục tiêu GMV/NMV — OGS-213). Không có sheet → null. File hỏng → ném lỗi.
+ * `maxRows` / `maxCols`: cắt bảng (chống file quá lớn).
+ */
+export function readXlsxFirstSheetCells(buf: Buffer, maxRows = 200, maxCols = 40): TypedCell[][] | null {
+  const book = XLSX.read(buf, { type: "buffer", cellDates: false, cellFormula: false, cellNF: true, sheetRows: maxRows });
+  const name = book.SheetNames[0];
+  if (name === undefined) return null;
+  const ws = book.Sheets[name];
+  if (!ws?.["!ref"]) return [];
+  const range = XLSX.utils.decode_range(ws["!ref"]);
+  const table: TypedCell[][] = [];
+  for (let r = 0; r <= Math.min(range.e.r, maxRows - 1); r++) {
+    const row: TypedCell[] = [];
+    for (let c = 0; c <= Math.min(range.e.c, maxCols - 1); c++) {
+      const cell = ws[XLSX.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined;
+      const isNumber = cell?.t === "n" && cell.v != null && !(cell.z && XLSX.SSF.is_date(String(cell.z)));
+      row.push(isNumber ? Number(cell.v) : cellText(cell));
+    }
+    table.push(row);
+  }
+  return table;
+}
+
 /** Bảng → file xlsx (dùng cho test / chuẩn bị bộ giả). */
 export function writeXlsx(sheets: ReadonlyMap<string, Table>): Buffer {
   const book = XLSX.utils.book_new();

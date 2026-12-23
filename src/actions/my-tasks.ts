@@ -5,7 +5,8 @@ import { requireAuth } from "@/lib/require-auth";
 import { parseInput } from "@/lib/validations/goal";
 import { isYmd, vnToday } from "@/lib/calendar-time";
 import { loadTaskPlanData } from "@/lib/tasks/task-plan";
-import type { MyWorkData } from "@/lib/my-work-types";
+import { loadDayMarksForScope } from "@/lib/my-work-scope";
+import type { MyTaskDayMarks, MyWorkData } from "@/lib/my-work-types";
 
 // Tab My Tasks (Calendar ?view=tasks, OGS-56): tải lại danh sách theo phạm vi xem (Của tôi / Team / Toàn công ty). Quyền phạm vi kiểm
 // ở server (src/lib/my-work-scope.ts) — phạm vi không được phép → ActionError.
@@ -21,4 +22,16 @@ export async function getMyTasks(input: { scope: string; view?: string; from?: s
   const session = await requireAuth();
   const { scope, view, from } = parseInput(myTasksSchema, input);
   return loadTaskPlanData(session, { scope, view: view ?? "day", from: from ?? vnToday() });
+}
+
+const dayMarksSchema = z.object({
+  scope: z.enum(["mine", "team", "company"], { message: "Phạm vi xem không hợp lệ" }),
+  month: z.string().refine(isYmd, { message: "Ngày không hợp lệ" }),
+});
+
+/** OGS-187: chấm lịch nhỏ của tháng chứa `month` (ngày có việc người xem thấy, theo phạm vi — server kiểm quyền). */
+export async function getMyTaskDayMarks(input: { scope: string; month: string }): Promise<MyTaskDayMarks> {
+  const session = await requireAuth();
+  const { scope, month } = parseInput(dayMarksSchema, input);
+  return loadDayMarksForScope(session, scope, month);
 }

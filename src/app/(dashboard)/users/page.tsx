@@ -4,33 +4,17 @@ import { Bot } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@/lib/auth";
 import { requireAuth } from "@/lib/require-auth";
-import { isSystemAdmin } from "@/lib/permissions";
-import { getAllUsers } from "@/actions/users";
-import { getMyPermissions } from "@/actions/roles";
+import { loadUserManagementData } from "@/lib/users/user-management-page-data";
 import { UserManagement } from "@/components/users/user-management";
 
 export default async function UsersPage() {
   const t = await getTranslations("app.dashboard.users.page");
   const session = await auth();
   if (!session?.user) redirect("/login");
-  // RBAC: cần users.view (admin luôn pass). Custom role có users.view cũng vào được.
-  const perms = await getMyPermissions();
-  if (!perms.includes("users.view")) redirect("/calendar");
-
-  const users = await getAllUsers();
-  // Cờ UI (server vẫn là nơi quyết định): nút Thêm / Sửa / Khoá / Xoá + ô đổi role (roles.manage hoặc users.role — OGS-168) + nút
-  // bật / tắt quyền xem lương (chỉ CEO — users.salary_grant).
-  const permissions = {
-    canCreate: perms.includes("users.create"),
-    canEdit: perms.includes("users.edit"),
-    canDelete: perms.includes("users.delete"),
-    canChangeRole: perms.includes("roles.manage") || perms.includes("users.role"),
-    canGrantSalary: perms.includes("users.salary_grant"),
-  };
-
-  const isAdmin = isSystemAdmin(await requireAuth());
-  // Mốc tính Online lúc tải trang (bảng tự làm mới mỗi phút — OGS-147).
-  const serverNow = new Date().getTime();
+  // RBAC: cần users.view (admin luôn pass). Custom role có users.view cũng vào được. Dữ liệu dùng chung với /hr/accounts (OGS-204).
+  const data = await loadUserManagementData(await requireAuth());
+  if (!data) redirect("/calendar");
+  const { isAdmin, props } = data;
 
   return (
     <div className="space-y-6">
@@ -45,7 +29,7 @@ export default async function UsersPage() {
           </Link>
         )}
       </div>
-      <UserManagement users={users} currentUserId={session.user.id} permissions={permissions} showActivity={isAdmin} serverNow={serverNow} />
+      <UserManagement {...props} />
     </div>
   );
 }

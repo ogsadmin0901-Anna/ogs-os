@@ -40,10 +40,12 @@ test("API v1: đăng nhập dùng chung NextAuth (không tạo phiên khi sai), 
 });
 
 test("AC4: API Clients kiểm clients.view ở máy chủ trước khi đọc dữ liệu → 403 { error: 'forbidden' }", () => {
+  // OGS-169: GET /clients dùng khung apiV1Route + listClients — quyền clients.view kiểm trong handler, trước khi đọc khách.
   const src = read("src/app/api/v1/clients/route.ts");
-  const guard = src.indexOf('requireApiPermission(request, "clients.view")');
+  const guard = src.indexOf('hasAnyPermission(session.user.id, ["clients.view"])');
   assert.ok(guard > 0);
-  assert.ok(guard < src.indexOf("db.crmCustomer"), "kiểm quyền trước khi đọc khách");
+  assert.match(src, /throw new ApiV1Error\(403, FORBIDDEN_BODY\.error\)/);
+  assert.ok(guard < src.indexOf("listClients("), "kiểm quyền trước khi đọc khách");
   const helper = read("src/lib/rbac/forbidden.ts");
   assert.match(helper, /FORBIDDEN_BODY = \{ error: "forbidden" \}/);
   assert.match(helper, /status: 403/);

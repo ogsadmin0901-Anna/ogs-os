@@ -45,13 +45,13 @@ export function useCompleteTask() {
   );
 
   const run = useCallback(
-    async (task: CompleteTaskRef, mode: CompleteMode, handlers: CompleteTaskHandlers = {}) => {
+    async (task: CompleteTaskRef, mode: CompleteMode, handlers: CompleteTaskHandlers = {}, opts: { doneText?: string } = {}) => {
       if (busyRef.current) return;
       busyRef.current = true;
       setPending(true);
       // Chữ dùng sau khi nút có thể đã gỡ (Hoàn tác trên toast).
       const text = {
-        done: isReviewMode(mode) ? t("daGuiDuyet") : t("daHoanThanh"),
+        done: isReviewMode(mode) ? t("daGuiDuyet") : (opts.doneText ?? t("daHoanThanh")),
         undo: t("hoanTac"),
         undone: t("daHoanTac"),
         undoFailed: t("khongHoanTacDuoc"),

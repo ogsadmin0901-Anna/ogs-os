@@ -19,6 +19,7 @@ import { loadWaiting } from "@/lib/waiting/waiting-load";
 import { WaitingSections } from "@/components/waiting/waiting-sections";
 import { WorkWeekBoard } from "@/components/calendar/work-week/work-week-board";
 import { MyTasksView } from "@/components/my-tasks/my-tasks-view";
+import { approvalViewerOfSession } from "@/lib/approvals/approval-server";
 import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
 import { isSystemAdmin } from "@/lib/authz";
@@ -33,23 +34,37 @@ import { getTranslations } from "next-intl/server";
 import type { Translate } from "@/i18n/translate";
 import { listMyLiveShifts } from "@/actions/live-shifts";
 import { LiveShiftView } from "@/components/live-shift/live-shift-view";
+import { parseCalendarView } from "@/lib/app-shell/v63-frame-model";
+import { requireCalendarAccess } from "@/lib/time-block-access";
+import { loadCalendarW14 } from "@/lib/calendar-w14/calendar-w14-server";
+import { monthRange } from "@/lib/calendar-w14/calendar-w14-model";
+import { googleConfig } from "@/lib/google/config";
+import { googleAccountEmail } from "@/lib/google/account";
+import { CalendarW14View } from "@/components/calendar/w14/calendar-w14-view";
 
 // Calendar cá nhân (menu trái, QMSDEV-1/7) — 1 lịch cho mọi space, mỗi người thấy lịch của chính mình:
 // sự kiện của mình + được mời (QMSDEV-13) + hạn chót việc giao cho mình. ?date=YYYY-MM-DD = tuần đang xem,
 // ?person=<userId> = lịch người khác (cùng space / Admin xem được; Admin / OWNER xếp lịch hộ — như tab Calendar cũ).
-// ?view=week → tab "Tuần làm việc" (docs/calendar/WORK-WEEK.md): tiến độ việc + Daily Report.
+// ?view=work-week (trước OGS-208 là ?view=week) → "Tuần làm việc" (docs/calendar/WORK-WEEK.md): tiến độ việc + Daily Report.
 // ?view=tasks → tab "My Tasks" (trang /my-tasks cũ gộp vào, /my-tasks chuyển hướng tới đây): 3 thẻ Hôm nay / Quá hạn / Chờ tôi
 // duyệt + danh sách việc có lọc + cột phải; phạm vi Của tôi / Team / Toàn công ty theo tài khoản (OGS-56). OGS-151: 3 tab Việc của tôi ·
-// Deal tôi phụ trách · AI cần tôi xử lý (tab AI chỉ Admin hệ thống — server chỉ nạp khi isSystemAdmin). Dữ liệu: src/lib/my-work.ts,
+// Deal tôi phụ trách · AI cần tôi xử lý (OGS-187: Deal bỏ, AI theo CEO / Admin — xem dưới). Dữ liệu: src/lib/my-work.ts,
 // my-work-scope.ts, my-work-side.ts · UI: src/components/my-tasks. OGS-173: tab Việc của tôi = kế hoạch Ngày / Tuần / Tháng (?plan=
 // &date=&status=&priority=&ws=&scope=) — tải theo khoảng ngày qua src/lib/tasks/task-plan.ts (cùng hàm với GET /api/v1/tasks).
+// OGS-187: bỏ tab Deal tôi phụ trách; tab AI cần tôi xử lý chỉ CEO (ceo / v63_ceo) + Admin hệ thống (loader quyết — hasAiSection,
+// src/lib/my-work-sections-model.ts); vai trò khác chỉ có tab Việc của tôi. ?ws= nhận thêm "client:<id khách>" (lọc 1 khách).
 // ?view=team → tab "Toàn đội": công việc tuần của mọi người mình xem được, mỗi người 1 dòng (On track / Rủi ro / Off track);
 // &group=project = mỗi dự án 1 dòng (EXC-1840).
 // ?view=live → "Ca live của tôi" (OGS-64, dùng trên điện thoại): ca live giao cho mình + Check-in (src/components/live-shift/).
 // ?view=time (tab "Phân bổ thời gian" cũ, bỏ 2026-10-30) → Công việc tuần — biểu đồ giờ theo loại việc nằm ở đó.
+// OGS-214 (khung V6.3): thanh tab Tháng (lịch) · Tuần (?view=week) · Board (?view=board) · Việc (?view=items). team / tasks / product /
+// waiting / live bỏ khỏi thanh tab, đường dẫn vẫn mở được.
+// OGS-208 (Mockup V6.3 màn W14): 4 tab là 1 màn client (src/components/calendar/w14) — thẻ Google Calendar, lọc Tháng · Từ · Đến · PIC,
+// chú thích màu, Tháng / Tuần (bảng) / Board / Việc, đọc cùng dữ liệu màn Công việc. ?date= → tháng mở đầu. Màn cũ giữ đường dẫn, không
+// nằm trên thanh tab: lưới giờ theo tuần ở ?view=hours, "Công việc tuần" (Mục tiêu tuần, tiến độ, Daily Report) ở ?view=work-week.
 
 /** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
-type PageView = Exclude<CalendarPageView, "kpi">;
+type PageView = CalendarPageView;
 
 type CalendarPageParams = CalendarSearchParams & {
   group?: string | string[];
@@ -82,14 +97,16 @@ function CalendarUnavailable({ kind = "calendar" }: { kind?: keyof ReturnType<ty
 }
 
 function pageView(params: CalendarSearchParams): PageView {
-  const raw = Array.isArray(params.view) ? params.view[0] : params.view;
-  if (raw === "time") return "week";
-  return raw === "week" || raw === "team" || raw === "tasks" || raw === "product" || raw === "waiting" || raw === "live" ? raw : "calendar";
+  return parseCalendarView(params.view);
 }
 
 const VIEW_DESCRIPTION = (t: Translate): Record<PageView, string> => ({
-  calendar: t("lichCuaBanSuKien"),
-  week: t("capNhatTienDoCong"),
+  calendar: t("moTaLichW14"),
+  week: t("moTaLichW14"),
+  board: t("moTaLichW14"),
+  items: t("moTaLichW14"),
+  hours: t("lichCuaBanSuKien"),
+  "work-week": t("capNhatTienDoCong"),
   team: t("tienDoTuanCuaCa"),
   tasks: t("viecHanHomNayViec"),
   product: t("tongQuan1SanPham"),
@@ -97,7 +114,36 @@ const VIEW_DESCRIPTION = (t: Translate): Record<PageView, string> => ({
   live: t("caLiveDuocGiaoCho"),
 });
 
-/** Tab "Lịch" — như cũ. */
+/**
+ * 4 tab W14 (OGS-208) — tải dữ liệu OS của tháng chứa ?date (mặc định tháng này) trên server; Google đọc ở client (không chặn trang).
+ * Lỗi tải → màn client tự hiện lỗi + Thử lại.
+ */
+async function CalendarW14Tab({ date, today }: { date: string; today: string }) {
+  const t = await getTranslations("app.dashboard.calendar.page");
+  const range = monthRange(date);
+  const session = await requireAuth();
+  const [loaded, email] = await Promise.all([
+    requireCalendarAccess()
+      .then((access) => loadCalendarW14(session, access, range.from, range.to))
+      .then((data) => ({ data, error: null }))
+      .catch((err: unknown) => {
+        console.error("[calendar] tải Lịch W14 thất bại:", err);
+        return { data: null, error: actionErrorMessage(err, t("khongTaiDuocLich")) };
+      }),
+    googleConfig() ? googleAccountEmail(session.user.id).catch(() => null) : Promise.resolve(null),
+  ]);
+  return (
+    <CalendarW14View
+      initialData={loaded.data}
+      initialError={loaded.error}
+      initialRange={range}
+      google={{ configured: googleConfig() !== null, email }}
+      today={today}
+    />
+  );
+}
+
+/** Lưới giờ theo tuần cũ (?view=hours) — như cũ. */
 async function CalendarTab({ date, requested, today }: { date: string; requested: string | null; today: string }) {
   const range = weekRange(date);
   // ?person= (lịch người khác): chỉ người xem được (cùng space / Admin) — lạ / không có quyền → lịch của tôi.
@@ -116,7 +162,7 @@ async function CalendarTab({ date, requested, today }: { date: string; requested
   );
 }
 
-/** Tab "Tuần làm việc" — tải tuần đầu tiên trên server; lỗi tuần → board tự hiện lỗi + thử lại. */
+/** "Công việc tuần" cũ (?view=work-week) — tải tuần đầu tiên trên server; lỗi tuần → board tự hiện lỗi + thử lại. */
 async function WorkWeekTab({ date, requested, today }: { date: string; requested: string | null; today: string }) {
   const t = await getTranslations("app.dashboard.calendar.page");
   const weekStart = calendarWeekStart(date);
@@ -184,6 +230,8 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
     return null;
   });
   const [workKind, viewAll] = await Promise.all([getWorkKindContext(session), canViewAllWorkItems(session)]);
+  // OGS-179: nút "Chờ tôi duyệt" — CEO / Quản trị / Manager (cùng luật với GET /api/v1/approvals/mine).
+  const canApprove = approvalViewerOfSession(session) !== null;
   if (!data) return <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />;
   // OGS-141: Admin / CEO — link "Mở Tất cả việc" ở Toàn công ty; người không phải Admin hệ thống mở việc bằng trang chỉ xem.
   const allWork = viewAll ? { readOnlyOpen: !isSystemAdmin(session) } : null;
@@ -198,7 +246,7 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
       workspace: url.workspace ?? null,
     },
   };
-  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} allWork={allWork} initialPlan={initialPlan} />;
+  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} allWork={allWork} initialPlan={initialPlan} canApprove={canApprove} />;
 }
 
 /** Tab "Theo sản phẩm" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */
@@ -234,7 +282,7 @@ async function LiveShiftTab() {
   return <LiveShiftView initial={loaded.list} initialError={loaded.error} />;
 }
 
-function CalendarTabContent({ view, params, today }: { view: PageView; params: CalendarPageParams; today: string }) {
+async function CalendarTabContent({ view, params, today }: { view: PageView; params: CalendarPageParams; today: string }) {
   if (view === "tasks") return <MyTasksTab today={today} params={params} />;
   if (view === "live") return <LiveShiftTab />;
   if (view === "waiting") return <WaitingTab />;
@@ -246,8 +294,9 @@ function CalendarTabContent({ view, params, today }: { view: PageView; params: C
     return <ProductWeekTab date={state.date} product={product ?? null} person={person && person.length <= 40 ? person : null} />;
   }
   if (view === "team") return <TeamWeekTab date={state.date} today={today} group={params.group} />;
-  if (view === "week") return <WorkWeekTab date={state.date} requested={state.person} today={today} />;
-  return <CalendarTab date={state.date} requested={state.person} today={today} />;
+  if (view === "work-week") return <WorkWeekTab date={state.date} requested={state.person} today={today} />;
+  if (view === "hours") return <CalendarTab date={state.date} requested={state.person} today={today} />;
+  return <CalendarW14Tab date={state.date} today={today} />;
 }
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<CalendarPageParams> }) {

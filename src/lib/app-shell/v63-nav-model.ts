@@ -5,8 +5,10 @@ import { CALENDAR_HREF, MY_WORK_HREF, spaceIdOfPath, type ShellSpace } from "@/l
 // Menu V6.3 theo vai trò (OGS-166, spec mục 7 — Mockup V6.3, Anna 19/12). THUẦN — 1 model dùng chung cho sidebar máy tính, menu chính
 // trên điện thoại (tab Trang chủ), thanh dưới và GET /me. Test: v63-nav-model.test.ts.
 // Người chưa có v63_role dùng model cũ (app-nav-model.ts) — không đi qua file này.
-// Mục chưa có trang thật (trang tổng quan của vai trò, Chấm công & OT, Commercial Operations) trỏ tới trang tạm "Đang xây dựng"
+// Mục chưa có trang thật (trang tổng quan của vai trò) trỏ tới trang tạm "Đang xây dựng"
 // (src/app/(dashboard)/…/page.tsx) — trang tạm vẫn kiểm quyền ở máy chủ. Mục đã có trang trỏ tới trang có sẵn.
+// OGS-194: Chấm công & OT (/attendance) đã có trang thật — bỏ cờ trang tạm.
+// OGS-188: CEO Overview trỏ trang thật /ceo (6 tab — Tổng quan CEO); trang tạm /overview/ceo đã bỏ.
 // OGS-183: "Kho dữ liệu" đổi tên thành "Hệ thống" (vẫn là /data-hub); "Bản đồ module & quyền" bỏ khỏi menu, thành tab "Quyền theo vai
 // trò" của trang Hệ thống — link cũ /module-map chuyển sang tab đó (vẫn chỉ CEO: luật chặn /module-map giữ nguyên bên dưới).
 // OGS-186: bỏ phân hệ Commercial Operations (gỡ khỏi menu CEO / Finance). Link cũ /commercial-ops: có clients.view → chuyển về Clients,
@@ -43,7 +45,8 @@ export interface V63NavDef {
 
 /** Đường dẫn trang tổng quan / trang tạm. */
 export const V63_HREF = {
-  ceoOverview: "/overview/ceo",
+  /** Tổng quan CEO thật (OGS-188) — trước là trang tạm /overview/ceo. */
+  ceoOverview: "/ceo",
   home: "/overview/home",
   financeHome: "/overview/finance",
   peopleHome: "/overview/people",
@@ -60,13 +63,18 @@ export const V63_HREF = {
 } as const;
 
 export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
-  "ceo-overview": { key: "ceo-overview", href: V63_HREF.ceoOverview, anyOf: ["ceo.overview"], placeholder: true },
-  home: { key: "home", href: V63_HREF.home, anyOf: [], placeholder: true },
-  "finance-home": { key: "finance-home", href: V63_HREF.financeHome, anyOf: ["finance.view", "finance.manage"], placeholder: true },
-  "people-home": { key: "people-home", href: V63_HREF.peopleHome, anyOf: ["people.view"], placeholder: true },
+  // OGS-188: cùng quyền với trang /ceo (ceo.overview hoặc ceo.view — CEO_PAGE_PERMISSIONS).
+  "ceo-overview": { key: "ceo-overview", href: V63_HREF.ceoOverview, anyOf: ["ceo.overview", "ceo.view"] },
+  // OGS-196: trang thật (W02), không còn trang tạm — chặn vai ở chính trang (canOpenHome) + GET /api/v1/home.
+  home: { key: "home", href: V63_HREF.home, anyOf: [] },
+  // OGS-197: trang thật (W34) — chặn vai ở chính trang (canOpenFinanceHomeFor) + GET /api/v1/finance-home; luật đường dẫn vẫn cần Xem Finance.
+  "finance-home": { key: "finance-home", href: V63_HREF.financeHome, anyOf: ["finance.view", "finance.manage"] },
+  // OGS-198: trang thật (W35), không còn trang tạm — chặn vai ở chính trang + GET /api/v1/people-home (canOpenPeopleHome); luật đường
+  // dẫn people.view (V63_ROUTE_RULES) vẫn giữ để chặn sớm.
+  "people-home": { key: "people-home", href: V63_HREF.peopleHome, anyOf: ["people.view"] },
   tasks: { key: "tasks", href: MY_WORK_HREF, anyOf: [] },
   calendar: { key: "calendar", href: CALENDAR_HREF, anyOf: [] },
-  attendance: { key: "attendance", href: V63_HREF.attendance, anyOf: [], placeholder: true },
+  attendance: { key: "attendance", href: V63_HREF.attendance, anyOf: [] },
   clients: { key: "clients", href: V63_HREF.clients, anyOf: ["clients.view"] },
   finance: { key: "finance", href: "/finance", anyOf: ["finance.view", "finance.manage"] },
   people: { key: "people", href: V63_HREF.people, anyOf: ["people.view"] },
@@ -79,11 +87,13 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
 };
 
 const COMMON_WORK: readonly V63NavKey[] = ["tasks", "calendar", "attendance"];
-const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications", "feedback"];
+// OGS-214: "Gửi góp ý" chuyển vào menu Account (mục Trợ giúp và Gửi góp ý → /feedback) — không còn ở menu trái.
+const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications"];
 
 /** Menu trái theo vai trò — mỗi mảng con là 1 nhóm (dấu · trong spec). Nhóm đầu = trang tổng quan của vai trò. */
 export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKey[])[]>> = {
-  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "people", "data-hub"], COMMON_TAIL],
+  // OGS-214: "Hệ thống" chuyển vào menu Account (Cài đặt công ty) — không còn ở menu trái của CEO.
+  ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "people"], COMMON_TAIL],
   mgr: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
   staff: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
   fin: [["finance-home"], COMMON_WORK, ["finance", "clients"], COMMON_TAIL],
@@ -279,17 +289,18 @@ export type V63RouteGate =
   | { kind: "space"; spaceId: string };
 
 export const V63_ROUTE_RULES: readonly (readonly [prefix: string, anyOf: readonly PermissionKey[], scope: "all" | "v63"])[] = [
-  [V63_HREF.ceoOverview, ["ceo.overview"], "all"],
   [V63_HREF.financeHome, ["finance.view", "finance.manage"], "all"],
   [V63_HREF.peopleHome, ["people.view"], "all"],
   // Link cũ (OGS-186): chỉ ai có clients.view mới qua (trang chuyển về Clients) — mọi người, kể cả người dùng cũ.
   [V63_HREF.commercialOps, ["clients.view"], "all"],
   [V63_HREF.moduleMap, ["modulemap.view"], "all"],
-  ["/finance", ["finance.view", "finance.manage"], "v63"],
+  // OGS-201: /finance chặn với MỌI người thiếu quyền Finance (kể cả vai cũ như HR) — trang + mọi trang con (hợp đồng, hóa đơn, phụ lục).
+  ["/finance", ["finance.view", "finance.manage"], "all"],
   ["/data-hub", ["datahub.view"], "v63"],
   ["/hr", ["people.view"], "v63"],
   ["/crm", ["clients.view"], "v63"],
-  ["/ceo", ["ceo.view"], "v63"],
+  // OGS-188: trang /ceo tự trả 403 với MỌI người thiếu quyền (requirePermissionOrForbidden); luật này chặn sớm khi chuyển trang trong app.
+  ["/ceo", ["ceo.overview", "ceo.view"], "v63"],
   ["/commerce", ["commerce.view", "commerce.manage"], "v63"],
   ["/all-work", ["work_items.view_all"], "v63"],
   ["/projects", ["projects.view"], "v63"],

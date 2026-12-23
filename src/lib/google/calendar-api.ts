@@ -59,6 +59,27 @@ export async function insertMeetEvent(token: string, body: Record<string, unknow
   return { eventId, meetUrl };
 }
 
+/**
+ * 1 trang sự kiện của lịch chính (OGS-208 — chỉ đọc): sự kiện lặp đã bung (singleEvents), sắp theo giờ bắt đầu, giờ VN.
+ * Trả JSON thô — parse ở calendar-events-model.ts.
+ */
+export async function listEventsPage(
+  token: string,
+  query: { timeMin: string; timeMax: string; pageToken?: string | null; maxResults: number },
+): Promise<Record<string, unknown> | null> {
+  const params = new URLSearchParams({
+    timeMin: query.timeMin,
+    timeMax: query.timeMax,
+    singleEvents: "true",
+    orderBy: "startTime",
+    timeZone: "Asia/Ho_Chi_Minh",
+    maxResults: String(query.maxResults),
+    fields: "items(id,status,summary,start,end,htmlLink),nextPageToken",
+  });
+  if (query.pageToken) params.set("pageToken", query.pageToken);
+  return call(token, `${EVENTS_URL}?${params}`, { method: "GET" });
+}
+
 /** Sự kiện không còn bên Google (chủ đã xoá trên Google Calendar) / không còn quyền với nó. */
 export function isEventGone(err: unknown): boolean {
   return err instanceof GoogleApiError && (err.status === 404 || err.status === 410);

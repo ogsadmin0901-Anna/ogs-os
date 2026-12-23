@@ -37,13 +37,16 @@ import { loadShellNav } from "@/lib/app-shell/shell-nav-server";
 import { enforceRouteGate } from "@/lib/rbac/forbidden";
 import { ChatLocaleProvider } from "@/components/chat/chat-locale";
 import { getChatLocale } from "@/lib/chat/chat-locale-server";
+import { UiThemeSync } from "@/components/theme/ui-theme-sync";
+import { normalizeUiTheme } from "@/lib/ui-theme-model";
 
 // Khung app theo Mockup V3 (OGS-71) + theme tối giản (OGS-183): thanh trên trắng hết bề ngang (logo · ô tìm 44px · Tạo nhanh · chuông
 // · avatar), bên dưới là sidebar cố định (src/lib/app-shell/app-nav-model.ts / v63-nav-model.ts) và vùng nội dung có breadcrumb + tiêu
 // đề trang (MainContent).
 // OGS-74 / UX-05 — 2 bố cục: điện thoại (< 768px) thanh trên 1 hàng + thanh đáy 5 mục + nút tạo nhanh tròn nổi; tablet (768–1023px)
 // bố cục máy tính, sidebar cột icon; máy tính (≥ 1024px) sidebar thu gọn được, phím tắt (KeyboardShortcuts), báo mất mạng. Các trang cũ không thuộc 01–09
-// nằm trong menu người dùng (bấm avatar ở đáy sidebar) — vẫn theo bố cục menu theo profile / cá nhân + quyền cũ (QMSDEV-14).
+// nằm trong menu Account (ô ở đáy sidebar / avatar thanh trên — OGS-214), mục "Trang khác" — vẫn theo bố cục menu theo profile / cá nhân
+// + quyền cũ (QMSDEV-14).
 
 export default async function DashboardLayout({
   children,
@@ -59,7 +62,7 @@ export default async function DashboardLayout({
   // Verify user still exists in DB (handles DB reset, deleted user, locked account)
   const dbUser = await db.user.findUnique({
     where: { id: session.user.id! },
-    select: { id: true, accountStatus: true, name: true, avatarUrl: true, role: true }, // name/avatar/role mới nhất (JWT có thể cũ)
+    select: { id: true, accountStatus: true, name: true, avatarUrl: true, role: true, uiTheme: true }, // name/avatar/role mới nhất (JWT có thể cũ)
   });
   if (!dbUser || dbUser.accountStatus === "LOCKED") {
     redirect("/api/force-logout");
@@ -127,6 +130,8 @@ export default async function DashboardLayout({
       roleText: shellNav.v63Role ? tV63(`role.${shellNav.v63Role}`) : roleBadgeText(dbUser.role),
     },
     v63Tabs: shellNav.v63Tabs,
+    // OGS-214: mục thêm theo vai của menu Account (CEO / Commercial Manager / People).
+    v63Role: shellNav.v63Role,
     userMenu,
     canCreateSpace: permKeys.has("spaces.create"),
     chatUnread: unreadCounts as Record<string, number>,
@@ -142,6 +147,8 @@ export default async function DashboardLayout({
         dưới khung (owner 2026-10-30, Công việc tuần / Roles). h-dvh: Safari iOS không tính thanh địa chỉ vào chiều cao. */}
     <div className="relative flex h-screen flex-col overflow-hidden bg-os-page supports-[height:100dvh]:h-dvh">
       <PresenceHeartbeat />
+      {/* OGS-184: đăng nhập xong chuyển trang trong app (layout gốc không tải lại) → gắn theme của người dùng lên <html>. */}
+      <UiThemeSync theme={normalizeUiTheme(dbUser.uiTheme)} />
       {/* OS notifications (leader tab only) + "(N)" unread prefix on the tab title. Render nothing. */}
       <DesktopNotifier currentUserId={session.user.id!} currentUserName={dbUser.name || session.user.name || null} />
       <TabTitleBadge serverUnreadCounts={unreadCounts as Record<string, number>} />

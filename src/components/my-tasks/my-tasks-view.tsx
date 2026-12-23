@@ -7,9 +7,9 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowRight, CheckCircle2, Plus } from "lucide-react";
 import { ALL_WORK_PATH, allWorkItemHref } from "@/lib/all-work/all-work-model";
-import { getMyTasks } from "@/actions/my-tasks";
+import { getMyTaskDayMarks, getMyTasks } from "@/actions/my-tasks";
 import { actionErrorMessage } from "@/lib/action-error";
-import type { MyWorkData, MyWorkEntry, MyWorkScope, MyWorkSide } from "@/lib/my-work-types";
+import type { MyTaskDayMarks, MyWorkData, MyWorkEntry, MyWorkScope, MyWorkSide } from "@/lib/my-work-types";
 import type { TaskStatusChange } from "@/components/spaces/calendar/use-task-detail";
 import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
 import { STATUS_LABEL } from "./my-work-format";
@@ -24,28 +24,36 @@ import {
   planRange,
   planStateFromParams,
   shiftAnchor,
+  spaceCountOf,
+  spaceCounts,
   writePlanParams,
   type MyPlanPrefs,
   type PlanFilters,
   type PlanStatus,
   type PlanView,
 } from "@/lib/my-work-plan-model";
+import { CLIENT_KEY, customerIdOfKey, groupBySpace, knownSpaceFilter, spaceKeyMatches, type PlanSpaceKey, type SpaceGroup } from "@/lib/my-work-space-model";
+import type { WorkItemStatus } from "@prisma/client";
+import { addMonths, monthStart } from "@/lib/calendar-month";
+import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { NoDeadlineGroup, PlanFacets, PlanMonthGrid, PlanProgress, PlanStatusCells, PlanToolbar, PlanWeekGrid } from "./my-work-plan";
+import { MiniMonthCalendar, PlanSearch, PlanTaskList, SpaceChips, SpaceGroupCard, SpaceList } from "./my-work-spaces";
 import { MyTaskDrawer } from "./my-task-drawer";
 import { MyTaskMobileDetail } from "./my-task-mobile-detail";
-import { MyTasksMobile } from "./my-tasks-mobile";
-import { MyTasksHeader, ScopeToggle } from "./my-tasks-header";
+import { MyTasksMobile, MyTasksMobileApprovals } from "./my-tasks-mobile";
+import { MyTasksHeader, NewTaskButton, ScopeToggle } from "./my-tasks-header";
+import { MyTaskQuickSheet, type QuickSheetSaved } from "./my-task-quick-sheet";
+import { MyTaskQuickCreate, type QuickCreateHint } from "./my-task-quick-create";
 import { MyTasksSide } from "./my-tasks-side";
-import { MyTasksTable } from "./my-tasks-table";
 import { RecentlyCompleted } from "./recently-completed";
-import { MyAiList, MyDealsList, MyWorkSectionTabs } from "./my-work-sections";
+import { MyAiList, MyWorkSectionTabs } from "./my-work-sections";
 import { availableSections, sectionOrDefault, type MyWorkSection } from "@/lib/my-work-sections-model";
 import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
 import { useTranslations } from "next-intl";
 import { AssigneeKindSwitch, WorkKindEmpty } from "@/components/work-kind/assignee-kind-switch";
 import { AgentIdsProvider } from "@/components/work-kind/agent-ids-context";
 import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
-import { countByWorkKind, filterByAssigneeKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
+import { ASSIGNEE_KIND_PARAM, countByWorkKind, filterByAssigneeKind, parseAssigneeKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 import { isClosedStatus } from "@/lib/work-item-status";
@@ -67,8 +75,18 @@ import type { CompleteTaskHandlers } from "@/components/complete-task/use-comple
 // thanh tiến độ. Đổi chế độ / ngày / phạm vi → tải lại theo khoảng ngày (getMyTasks); ô lọc / ưu tiên / Không gian lọc ở client
 // (my-work-plan-model.ts — cùng luật với GET /api/v1/tasks). Lựa chọn lưu trên URL (?plan=&date=&status=&priority=&ws=&scope=) +
 // localStorage (trừ ngày). Bộ lọc Hạn / Dự án / Khách / Trạng thái cũ bỏ (chế độ xem + ô lọc thay thế).
+// OGS-187 (Mockup V6.3 tab Công việc): bố cục 3 cột — trái: lịch tháng nhỏ + "Không gian công việc" · giữa: như trên · phải: 3 thẻ cũ
+// (rộng < 1280px: cột phải xuống dưới cột giữa). Chế độ Ngày nhóm việc theo Không gian (thẻ viền trái màu, đã xong/tổng, nút + mở form Tạo
+// việc điền sẵn Không gian / khách), dòng việc gọn có nhãn. Ô "Tìm việc..." lọc danh sách + 4 ô số + tiến độ (không lọc cột Không gian /
+// chấm lịch). Bấm dòng Không gian = ô lọc Không gian + ô lọc 4 ô về Tất cả. Bỏ tab Deal. Điện thoại: rộng ≤ 900px (gồm máy tính bảng
+// 768–900px) — 1 cột, ẩn lịch nhỏ, Không gian thành chip cuộn ngang, 4 ô số 2×2, ô tìm rộng hết màn, cột phải sau danh sách.
+// OGS-179: nút "Chờ tôi duyệt" (CEO / Quản trị / Manager — `canApprove`) ở đầu tab Việc của tôi, máy tính lẫn điện thoại; việc chờ tôi
+// duyệt không còn trộn vào kế hoạch (src/lib/my-work.ts).
+// OGS-189: ô tick trên dòng / thẻ việc (thay nút Hoàn thành 1 chạm) · nút ⋯ → tấm sửa nhanh (Trạng thái, Ưu tiên, Ngày, Dời sang ngày mai,
+// Mở chi tiết) · "+ Việc mới" ở đầu màn và nút + của nhóm Không gian → form nhanh (my-task-quick-create.tsx); Không gian khách → form Tạo
+// việc đầy đủ (QuickCreateDialog). Đổi trạng thái → đổi tại chỗ (statusOverride) để 4 ô số / tiến độ / số Không gian đổi ngay, rồi tải lại.
 
-const MOBILE_QUERY = "(max-width: 767px)";
+const MOBILE_QUERY = "(max-width: 900px)";
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 const PRIMARY_BUTTON = `inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 ${FOCUS_RING}`;
@@ -140,6 +158,8 @@ interface MyTasksViewProps {
   allWork?: { readOnlyOpen: boolean } | null;
   /** OGS-173: kế hoạch đọc từ URL trên server (chế độ, ngày, bộ lọc, phạm vi). */
   initialPlan?: MyPlanInitial;
+  /** OGS-179: CEO / Quản trị / Manager — nút "Chờ tôi duyệt" (server quyết theo vai trò). */
+  canApprove?: boolean;
 }
 
 /** Người làm của việc — phân loại Người / Agent AI (OGS-118). */
@@ -156,7 +176,7 @@ function AllWorkLink({ className }: { className?: string }) {
   );
 }
 
-export function MyTasksView({ initialData, scopes, side, workKind = null, allWork = null, initialPlan }: MyTasksViewProps) {
+export function MyTasksView({ initialData, scopes, side: sideData, workKind = null, allWork = null, initialPlan, canApprove = false }: MyTasksViewProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTasksView");
   const tPlan = useTranslations("components.myTasks.myWorkPlan");
@@ -172,6 +192,19 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
   // Máy tính: panel chi tiết gắn bên phải (2 cột) → tạm ẩn cột phải (lịch hôm nay / hạn 7 ngày) cho bảng đủ rộng.
   const wide = useMediaQuery("(min-width: 1024px)", false);
   const [creating, setCreating] = useState(false);
+  /** Form Tạo việc đầy đủ (OGS-171): mở từ "Mở form đầy đủ" của form nhanh (Không gian khách) — điền sẵn khách. */
+  const [createPrefill, setCreatePrefill] = useState<{ area: WorkAreaValue; spaceId?: string; customerId?: string } | null>(null);
+  /** OGS-189: form nhanh "Việc mới" (gợi ý Không gian mặc định) — null = đóng. */
+  const [quickCreate, setQuickCreate] = useState<QuickCreateHint | null>(null);
+  /** OGS-189: việc đang mở tấm ⋯. */
+  const [quickEntry, setQuickEntry] = useState<MyWorkEntry | null>(null);
+  /** OGS-189: trạng thái vừa đổi tại chỗ (entryKey → trạng thái) trong lúc chờ tải lại — 4 ô số / tiến độ đổi ngay. */
+  const [statusOverride, setStatusOverride] = useState<ReadonlyMap<string, WorkItemStatus>>(new Map());
+  /** Ô "Tìm việc..." (không lưu). */
+  const [search, setSearch] = useState("");
+  /** Tháng đang xem của lịch nhỏ (ngày 1) — ‹ › chỉ đổi tháng này. */
+  const [calMonth, setCalMonth] = useState<Ymd>(monthStart(initialPlan?.date ?? initialData.plan?.from ?? initialData.today));
+  const [marks, setMarks] = useState<MyTaskDayMarks | null>(null);
   const [section, setSection] = useState<MyWorkSection>("tasks");
   /** Việc vừa bấm Hoàn thành — ẩn ngay trong lúc chờ tải lại (entryKey). */
   const [completedKeys, setCompletedKeys] = useState<ReadonlySet<string>>(new Set());
@@ -187,6 +220,7 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
         if (request !== requestRef.current) return;
         setData(loaded);
         setCompletedKeys(new Set());
+        setStatusOverride(new Map());
         setLoad({ status: "ready" });
       })
       .catch((err: unknown) => {
@@ -211,7 +245,9 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
     setScope(merged.scope);
     setView(merged.view);
     setAnchor(date);
-    setFilters(merged.filters);
+    setCalMonth(monthStart(date));
+    // Bộ lọc khách đã lưu của tài khoản khác cùng máy (ngoài quyền người đang xem) → về Mọi không gian.
+    setFilters({ ...merged.filters, workspace: knownSpaceFilter(merged.filters.workspace, initialData.spaces) });
     const loadedPlan = initialData.plan;
     const sameRange = loadedPlan && planRange(loadedPlan.view, loadedPlan.from).start === planRange(merged.view, date).start && loadedPlan.view === merged.view;
     if (merged.scope !== initialData.scope || !sameRange) fetchPlan({ scope: merged.scope, view: merged.view, from: date });
@@ -245,6 +281,7 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
       const ns = next.scope ?? scope;
       setView(nv);
       setAnchor(nd);
+      setCalMonth(monthStart(nd));
       setScope(ns);
       setOpened(null);
       fetchPlan({ scope: ns, view: nv, from: nd });
@@ -257,24 +294,50 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
   const goToday = useCallback(() => goTo({ date: today }), [goTo, today]);
   const pickDay = useCallback((day: Ymd) => goTo({ view: "day", date: day }), [goTo]);
   const changeStatus = useCallback((status: PlanStatus) => setFilters((f) => ({ ...f, status })), []);
-  const clearFilters = useCallback(() => setFilters(DEFAULT_PLAN_FILTERS), []);
+  const clearFilters = useCallback(() => {
+    setFilters(DEFAULT_PLAN_FILTERS);
+    setSearch("");
+  }, []);
+  /** Bấm 1 dòng / chip Không gian: đồng bộ ô lọc Không gian, ô lọc 4 ô về Tất cả. */
+  const selectSpace = useCallback((key: PlanSpaceKey | null) => setFilters((f) => ({ ...f, workspace: key, status: "all" })), []);
+  const stepCalMonth = useCallback((dir: -1 | 1) => setCalMonth((m) => addMonths(m, dir)), []);
   const reload = useCallback((quiet = false) => fetchPlan({ scope, view, from: anchor }, quiet), [fetchPlan, scope, view, anchor]);
 
   // OGS-118: bộ chuyển lọc trước mọi ô đếm / bộ lọc (Của tôi thường chỉ có việc của người; việc agent tới từ phạm vi Team / Toàn
   // công ty — việc agent chờ tôi xử lý ở tab AI, OGS-151).
   const wk = useWorkKind(workKind, "my-tasks", null, data.entries, entryAssigneeId);
+  // OGS-191: link "Mở trong Công việc" của Tổng quan CEO đặt sẵn bộ chuyển qua ?kind=people|agent|all — đọc 1 lần sau khi gắn vào
+  // trang, lưu như người tự chọn rồi bỏ khỏi URL (đổi bộ chuyển sau đó không bị URL đè). Không có tham số → giữ lựa chọn cũ.
+  const urlKindReadRef = useRef(false);
+  const setWorkKind = wk.setKind;
+  useEffect(() => {
+    if (urlKindReadRef.current) return;
+    urlKindReadRef.current = true;
+    const url = new URL(window.location.href);
+    const fromUrl = parseAssigneeKind(url.searchParams.get(ASSIGNEE_KIND_PARAM));
+    if (!url.searchParams.has(ASSIGNEE_KIND_PARAM)) return;
+    if (fromUrl) setWorkKind(fromUrl);
+    url.searchParams.delete(ASSIGNEE_KIND_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+  }, [setWorkKind]);
   const kindCounts = useMemo(() => countByWorkKind(data.entries, wk.kindOf), [data.entries, wk.kindOf]);
   const entries = useMemo(
-    () => filterByAssigneeKind(data.entries, wk.kind, wk.kindOf).filter((e) => !completedKeys.has(entryKey(e))),
-    [data.entries, wk.kind, wk.kindOf, completedKeys],
+    () =>
+      filterByAssigneeKind(data.entries, wk.kind, wk.kindOf)
+        .filter((e) => !completedKeys.has(entryKey(e)))
+        .map((e) => {
+          const status = statusOverride.get(entryKey(e));
+          return status && status !== e.status ? { ...e, status } : e;
+        }),
+    [data.entries, wk.kind, wk.kindOf, completedKeys, statusOverride],
   );
   const now = useMemo(() => new Date(data.loadedAt), [data.loadedAt]);
   // Dữ liệu đang hiện là của chế độ / ngày nào (trong lúc tải chế độ mới vẫn giữ dữ liệu cũ).
   const shownView = data.plan?.view ?? view;
   const shownAnchor = data.plan?.from ?? anchor;
   const plan = useMemo(
-    () => buildPlan(entries, { view: shownView, anchor: shownAnchor, filters, now }),
-    [entries, shownView, shownAnchor, filters, now],
+    () => buildPlan(entries, { view: shownView, anchor: shownAnchor, filters, now, search }),
+    [entries, shownView, shownAnchor, filters, now, search],
   );
   const basePlan = useMemo(
     () => buildPlan(entries, { view: shownView, anchor: shownAnchor, filters: DEFAULT_PLAN_FILTERS, now }),
@@ -283,7 +346,39 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
   const byDay = useMemo(() => groupByDay(plan.entries, plan.days), [plan]);
   const upcoming = useMemo(() => upcomingDeadlines(entries, today), [entries, today]);
   const kindSwitch = wk.enabled && wk.switchVisible ? <AssigneeKindSwitch value={wk.kind} onChange={wk.setKind} counts={kindCounts} /> : null;
-  const filtered = filters.status !== "all" || filters.priorities.length > 0 || filters.workspace !== null;
+  const filtered = filters.status !== "all" || filters.priorities.length > 0 || filters.workspace !== null || search.trim() !== "";
+
+  // OGS-187: Không gian người xem thấy + số việc trong kỳ (không theo từ khoá tìm / ô Không gian / ô trạng thái).
+  const spaceRows = useMemo(() => data.spaces ?? [], [data.spaces]);
+  const perSpace = useMemo(
+    () => spaceCounts(entries, { view: shownView, anchor: shownAnchor, now, priorities: filters.priorities }),
+    [entries, shownView, shownAnchor, now, filters.priorities],
+  );
+  const countOf = useCallback((key: PlanSpaceKey) => spaceCountOf(perSpace.byKey, key), [perSpace]);
+  const groups = useMemo(() => groupBySpace(plan.entries, spaceRows, filters.workspace), [plan.entries, spaceRows, filters.workspace]);
+  // Đang chọn đúng 1 Không gian (không phải "mọi khách") → nhóm trống vẫn hiện "Chưa có việc trong kỳ này." thay cho màn trống chung.
+  const oneSpace = filters.workspace !== null && filters.workspace !== CLIENT_KEY;
+
+  // Chấm lịch nhỏ: tải theo phạm vi đã tải + tháng đang xem; tải lại khi dữ liệu kế hoạch tải lại (tạo / đổi việc).
+  const marksRequestRef = useRef(0);
+  useEffect(() => {
+    const request = ++marksRequestRef.current;
+    getMyTaskDayMarks({ scope: data.scope, month: calMonth })
+      .then((loaded) => {
+        if (request === marksRequestRef.current) setMarks(loaded);
+      })
+      .catch(() => {
+        // Chấm lịch chỉ là gợi ý — lỗi thì không có chấm, không chặn màn.
+        if (request === marksRequestRef.current) setMarks({ month: calMonth, days: {} });
+      });
+  }, [data.scope, data.loadedAt, calMonth]);
+  const marked = useMemo(() => {
+    const set = new Set<Ymd>();
+    if (!marks || marks.month !== calMonth) return set;
+    for (const [day, keys] of Object.entries(marks.days)) if (keys.some((k) => spaceKeyMatches(k, filters.workspace))) set.add(day);
+    return set;
+  }, [marks, calMonth, filters.workspace]);
+  const marksLoad = marks && marks.month === calMonth ? "ready" : "loading";
 
   const closeDrawer = useCallback(() => setOpened(null), []);
   const sections = useMemo(() => availableSections(data.ai !== null), [data.ai]);
@@ -302,14 +397,6 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
       return;
     }
     setFocusStatus(false);
-    setOpened(entry);
-  }, [readOnlyOpen, router]);
-  const openStatus = useCallback((entry: MyWorkEntry) => {
-    if (readOnlyOpen) {
-      router.push(allWorkItemHref(entry.workItemId));
-      return;
-    }
-    setFocusStatus(true);
     setOpened(entry);
   }, [readOnlyOpen, router]);
 
@@ -344,25 +431,66 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
    * Nút Hoàn thành của 1 việc (thẻ điện thoại, dòng bảng, chi tiết). OGS-173: việc xong vẫn thuộc kế hoạch (ô Hoàn thành) → không ẩn
    * khi đang xem ô Hoàn thành / Tất cả; ô Chưa xong / Quá hạn thì ẩn ngay trong lúc chờ tải lại.
    */
+  const overrideStatus = useCallback((key: string, status: WorkItemStatus) => {
+    setStatusOverride((current) => new Map(current).set(key, status));
+  }, []);
   const completeHandlers = useCallback(
     (entry: MyWorkEntry): CompleteTaskHandlers => ({
       onCompleted: (change) => {
+        // OGS-189: ô tick (cả bỏ tick → Cần làm) — đổi tại chỗ để 4 ô số, tiến độ, số Không gian đổi ngay.
+        overrideStatus(entryKey(entry), change.to);
         if (isClosedStatus(change.to) && (filters.status === "open" || filters.status === "overdue")) markCompleted(entryKey(entry), true);
         reload(true);
       },
-      onUndone: () => {
+      onUndone: (change) => {
+        overrideStatus(entryKey(entry), change.to);
         markCompleted(entryKey(entry), false);
         reload(true);
       },
       onEvidence: () => openEntry(entry),
     }),
-    [reload, markCompleted, openEntry, filters.status],
+    [reload, markCompleted, openEntry, overrideStatus, filters.status],
   );
+  /** Lưu ở tấm ⋯ (OGS-189): đổi trạng thái tại chỗ rồi tải lại (hạn / ưu tiên đổi → việc có thể sang ngày / ô khác). */
+  const onQuickSaved = useCallback(
+    (entry: MyWorkEntry, saved: QuickSheetSaved) => {
+      if (saved.status) overrideStatus(entryKey(entry), saved.status);
+      reload(true);
+    },
+    [overrideStatus, reload],
+  );
+  const closeQuickSheet = useCallback(() => setQuickEntry(null), []);
 
   const onCreated = useCallback(() => {
     toast.success(t("daTaoViec"));
     reload(true);
   }, [reload, t]);
+  /**
+   * OGS-189: "+ Việc mới" / nút + của nhóm → form nhanh. Không gian mặc định: của nhóm (spaceKeyOf; + space của việc trong nhóm — nhóm
+   * Kinh doanh có thể có nhiều space) → Không gian đang lọc. Khách của nhóm / ô lọc có lựa chọn riêng trong ô Không gian.
+   */
+  const openCreate = useCallback(
+    (group?: SpaceGroup<MyWorkEntry>) => {
+      const customers: { id: string; name: string; code?: string | null }[] = [];
+      if (group?.customer) customers.push(group.customer);
+      const filterCustomer = customerIdOfKey(filters.workspace);
+      const filterRow = filterCustomer ? data.spaces?.find((r) => r.customer?.id === filterCustomer)?.customer : null;
+      if (filterRow) customers.push(filterRow);
+      setQuickCreate({ groupKey: group?.key ?? null, spaceId: group?.entries[0]?.space.id ?? null, selectedKey: filters.workspace, customers });
+    },
+    [filters.workspace, data.spaces],
+  );
+  const closeQuickCreate = useCallback(() => setQuickCreate(null), []);
+  /** Không gian khách → form Tạo việc đầy đủ (OGS-171), điền sẵn khách. */
+  const openFullCreate = useCallback((prefill: { area: "CLIENTS"; customerId?: string }) => {
+    setQuickCreate(null);
+    setCreatePrefill(prefill);
+    setCreating(true);
+  }, []);
+  const closeCreate = useCallback(() => {
+    setCreating(false);
+    setCreatePrefill(null);
+  }, []);
 
   const listError = load.status === "error" ? load.message : null;
   const planLoad = load.status;
@@ -371,56 +499,62 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
 
   /** Trạng thái chung (tải / lỗi / trống / không khớp) — null = có dữ liệu để vẽ. */
   let stateBlock: ReactNode = null;
+  // Chế độ Ngày + chọn đúng 1 Không gian: vẽ nhóm (trống thì ghi "Chưa có việc trong kỳ này.") thay cho màn trống / không khớp chung.
+  const dayGroupsOwnEmpty = shownView === "day" && oneSpace && groups.length > 0;
   if (load.status === "loading") stateBlock = <ScreenLoading variant="list" rows={6} label={tPlan("dangTai")} />;
   else if (load.status === "error") stateBlock = <ScreenError title={tPlan("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />;
-  else if (data.entries.length === 0 || isEmpty) stateBlock = <EmptyState onCreate={() => setCreating(true)} view={shownView} />;
+  else if (dayGroupsOwnEmpty) stateBlock = null;
+  else if (data.entries.length === 0 || isEmpty) stateBlock = <EmptyState onCreate={() => openCreate()} view={shownView} />;
   else if (entries.length === 0) stateBlock = <WorkKindEmpty kind={wk.kind} className="rounded-xl border border-dashed border-slate-200 bg-white" />;
-  else if (noResults) stateBlock = <ScreenNoResults hint={tPlan("khongKhop")} onClear={clearFilters} />;
+  else if (noResults) stateBlock = <ScreenNoResults hint={tPlan("khongCoViecKhopKy")} onClear={clearFilters} />;
 
   const showAssignee = data.scope !== "mine";
+  const activeKey = opened ? entryKey(opened) : null;
   let desktopBody: ReactNode = stateBlock;
   if (!stateBlock) {
     if (shownView === "week") desktopBody = <PlanWeekGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onOpen={openEntry} />;
     else if (shownView === "month") desktopBody = <PlanMonthGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onPickDay={pickDay} />;
-    else
+    else {
+      const list = (items: readonly MyWorkEntry[]) => (
+        <PlanTaskList
+          entries={items}
+          today={today}
+          now={now}
+          shownDay={shownAnchor}
+          showAssignee={showAssignee}
+          activeKey={activeKey}
+          onOpen={openEntry}
+          complete={completeHandlers}
+          onMore={setQuickEntry}
+        />
+      );
       desktopBody = (
-        <div className="space-y-3">
-          {plan.entries.length > 0 && (
-            <MyTasksTable
-              entries={plan.entries}
-              today={today}
-              now={now}
-              showAssignee={showAssignee}
-              onOpen={openEntry}
-              onStatus={openStatus}
-              activeKey={opened ? entryKey(opened) : null}
-              complete={completeHandlers}
-            />
-          )}
-          <NoDeadlineGroup count={plan.noDeadline.length}>
-            <MyTasksTable
-              entries={plan.noDeadline}
-              today={today}
-              now={now}
-              showAssignee={showAssignee}
-              onOpen={openEntry}
-              onStatus={openStatus}
-              activeKey={opened ? entryKey(opened) : null}
-              complete={completeHandlers}
-            />
-          </NoDeadlineGroup>
+        <div className="space-y-3" data-plan-day-groups>
+          {groups.map((group) => (
+            <SpaceGroupCard key={group.key} group={group} onCreate={openCreate}>
+              {list(group.entries)}
+            </SpaceGroupCard>
+          ))}
+          <NoDeadlineGroup count={plan.noDeadline.length}>{list(plan.noDeadline)}</NoDeadlineGroup>
         </div>
       );
+    }
   }
 
   const docked = wide && opened !== null;
-  // Tab Deal / AI: cùng danh sách cho máy tính và điện thoại.
+  // Tab AI: cùng danh sách cho máy tính và điện thoại.
   const sectionList =
-    activeSection === "deals" ? (
-      <MyDealsList deals={data.deals} load={load.status} errorMessage={listError} onRetry={() => reload()} />
-    ) : activeSection === "ai" ? (
-      <MyAiList entries={data.ai ?? []} load={load.status} errorMessage={listError} onRetry={() => reload()} />
-    ) : null;
+    activeSection === "ai" ? <MyAiList entries={data.ai ?? []} load={load.status} errorMessage={listError} onRetry={() => reload()} /> : null;
+
+  const spaceProps = {
+    rows: spaceRows,
+    countOf,
+    total: perSpace.total,
+    selected: filters.workspace,
+    load: load.status,
+    onSelect: selectSpace,
+  };
+  const side = <MyTasksSide side={sideData} today={today} upcoming={upcoming} load={load.status} onOpen={openEntry} />;
 
   const cappedNote = load.status === "ready" && data.capped && (
     <p role="note" className="text-[12px] text-slate-500">
@@ -430,6 +564,10 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
 
   const mobileTasks = (
     <div className="space-y-3">
+      {isMobile && <MyTasksMobileApprovals canApprove={canApprove} />}
+      <div className="flex justify-end">
+        <NewTaskButton onClick={() => openCreate()} className="w-full min-[480px]:w-auto" />
+      </div>
       <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} compact />
       {scopes.length > 1 && (
         <div className="overflow-x-auto">
@@ -443,23 +581,29 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
         </p>
       )}
       {kindSwitch}
+      <SpaceChips {...spaceProps} />
       <PlanStatusCells counts={plan.counts} value={filters.status} load={planLoad} onChange={changeStatus} compact />
-      <PlanFacets filters={filters} onChange={setFilters} compact />
+      <PlanSearch value={search} onChange={setSearch} className="w-full" />
+      <PlanFacets filters={filters} onChange={setFilters} spaces={data.spaces} compact />
       <PlanProgress progress={plan.progress} load={planLoad} />
       {stateBlock ?? (
         <MyTasksMobile
           view={shownView}
-          entries={plan.entries}
+          groups={groups}
           byDay={byDay}
           noDeadline={plan.noDeadline}
+          shownDay={shownAnchor}
           today={today}
           now={now}
           onOpen={openEntry}
           onPickDay={pickDay}
+          onCreate={openCreate}
           complete={completeHandlers}
+          onMore={setQuickEntry}
         />
       )}
       {cappedNote}
+      {side}
     </div>
   );
 
@@ -474,7 +618,12 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
       {kindSwitch}
       <PlanStatusCells counts={plan.counts} value={filters.status} load={planLoad} onChange={changeStatus} />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <PlanFacets filters={filters} onChange={setFilters} />
+        <PlanFacets
+          filters={filters}
+          onChange={setFilters}
+          spaces={data.spaces}
+          extra={<PlanSearch value={search} onChange={setSearch} className="w-[220px]" />}
+        />
         {filtered && load.status === "ready" && (
           <button type="button" onClick={clearFilters} className="text-[12px] font-semibold text-blue-700 hover:underline">
             {tPlan("xoaBoLoc")}
@@ -492,25 +641,64 @@ export function MyTasksView({ initialData, scopes, side, workKind = null, allWor
 
   return (
     <AgentIdsProvider ids={workKind?.agentIds}>
-      <div className="md:hidden">
-        <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} className="mb-3 w-full" />
+      <div className="min-[901px]:hidden" data-my-tasks-mobile-layout>
+        {sections.length > 1 && <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} className="mb-3 w-full" />}
         {activeSection === "tasks" ? mobileTasks : sectionList}
       </div>
-      <div className="hidden space-y-5 animate-fade-in md:block">
-        <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} />
+      <div className="hidden space-y-5 animate-fade-in min-[901px]:block">
+        {sections.length > 1 && <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} />}
         {activeSection === "tasks" && (
-          <MyTasksHeader today={today} scopes={scopes} scope={scope} onScopeChange={changeScope} load={load.status}>
+          <MyTasksHeader today={today} scopes={scopes} scope={scope} onScopeChange={changeScope} load={load.status} canApprove={canApprove && !isMobile} onCreate={() => openCreate()}>
             <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} />
           </MyTasksHeader>
         )}
 
-        <div className={docked ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]"}>
-          <div className="min-w-0 space-y-3">{activeSection === "tasks" ? desktopTasks : sectionList}</div>
-          {!docked && <MyTasksSide side={side} today={today} upcoming={upcoming} load={load.status} onOpen={openEntry} />}
-        </div>
-
-        {creating && <QuickCreateDialog onClose={() => setCreating(false)} onCreated={onCreated} />}
+        {activeSection === "tasks" ? (
+          <div className={`grid grid-cols-[240px_minmax(0,1fr)] gap-5 ${docked ? "" : "xl:grid-cols-[220px_minmax(0,1fr)_260px] xl:gap-4 2xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:gap-5"}`} data-my-tasks-columns>
+            <div className="min-w-0 space-y-3" data-my-tasks-left>
+              <MiniMonthCalendar
+                month={calMonth}
+                today={today}
+                selected={anchor}
+                range={planRange(view, anchor)}
+                marked={marked}
+                load={marksLoad}
+                onMonth={stepCalMonth}
+                onPick={pickDay}
+              />
+              <SpaceList {...spaceProps} />
+            </div>
+            <div className="min-w-0 space-y-3">{desktopTasks}</div>
+            {!docked && <div className="col-start-2 min-w-0 xl:col-start-3 xl:row-start-1">{side}</div>}
+          </div>
+        ) : (
+          <div className={docked ? "grid grid-cols-1 gap-5" : "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]"}>
+            <div className="min-w-0 space-y-3">{sectionList}</div>
+            {!docked && side}
+          </div>
+        )}
       </div>
+      {creating && <QuickCreateDialog onClose={closeCreate} onCreated={onCreated} prefill={createPrefill} />}
+      {quickCreate && (
+        <MyTaskQuickCreate
+          mobile={isMobile}
+          hint={quickCreate}
+          defaultDate={shownAnchor}
+          onClose={closeQuickCreate}
+          onCreated={onCreated}
+          onOpenFull={openFullCreate}
+        />
+      )}
+      {quickEntry && (
+        <MyTaskQuickSheet
+          key={entryKey(quickEntry)}
+          entry={quickEntry}
+          mobile={isMobile}
+          readOnlyOpen={readOnlyOpen}
+          onClose={closeQuickSheet}
+          onSaved={onQuickSaved}
+        />
+      )}
       {isMobile && opened ? (
         <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} complete={completeHandlers} />
       ) : (

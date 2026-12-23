@@ -1,5 +1,5 @@
 // Tab "Mục tiêu kinh doanh" của Tổng quan CEO (OGS-78, spec 03.2) — luật THUẦN (không db): kết quả theo nguồn, chênh lệch, % đạt,
-// Đạt / Chưa đạt, chọn mục tiêu cho 3 thẻ KPI, sắp Việc cần quyết, kiểm dữ liệu nhập ở form Goals, định dạng số.
+// Đạt / Chưa đạt, 6 tab của /ceo, sắp Việc cần quyết, kiểm dữ liệu nhập ở form Goals, định dạng số.
 // Dùng chung loader máy chủ (goal-business-queries.ts), server action (actions/goal-business.ts, actions/goals.ts), giao diện và test.
 // Test: goal-business-model.test.ts.
 
@@ -16,15 +16,37 @@ export const BIZ_UNITS = ["VND", "PERCENT", "NUMBER"] as const;
 export type BizUnit = (typeof BIZ_UNITS)[number];
 export const BIZ_DIRECTIONS = ["HIGHER_BETTER", "LOWER_BETTER"] as const;
 export type BizDirection = (typeof BIZ_DIRECTIONS)[number];
-export const BIZ_SOURCES = ["NONE", "FINANCE_REVENUE", "NMV_DIRECT", "NMV_PMAX", "SELLING_COST_RATIO"] as const;
+/** OGS-188: thêm Tỷ lệ chi phí nhân sự / Tỷ lệ lợi nhuận (chưa có công thức, như Tỷ lệ chi phí bán hàng). */
+export const BIZ_SOURCES = [
+  "NONE",
+  "FINANCE_REVENUE",
+  "NMV_DIRECT",
+  "NMV_PMAX",
+  "SELLING_COST_RATIO",
+  "STAFF_COST_RATIO",
+  "PROFIT_RATIO",
+] as const;
 export type BizSource = (typeof BIZ_SOURCES)[number];
 export const DECISION_STATUSES = ["OPEN", "DECIDED", "CANCELLED"] as const;
 export type DecisionStatus = (typeof DECISION_STATUSES)[number];
 
-/** Tab của trang /ceo: Điều hành (mặc định) | Mục tiêu kinh doanh (?tab=goals). */
-export type CeoTab = "ops" | "goals";
-export const parseCeoTab = (value: unknown): CeoTab => (value === "goals" ? "goals" : "ops");
-export const ceoTabHref = (tab: CeoTab): string => (tab === "goals" ? "/ceo?tab=goals" : "/ceo");
+/**
+ * 6 tab của trang /ceo theo Mockup V6.3 (OGS-188), đúng thứ tự: Mục tiêu kinh doanh (mặc định) · Điều hành · Client Overview ·
+ * Tasks Performance · AI-Powered Management · Chấm công & OT. ?tab= lạ / thiếu → goals.
+ */
+export const CEO_TABS = ["goals", "ops", "clients", "tasks", "ai", "attendance"] as const;
+export type CeoTab = (typeof CEO_TABS)[number];
+/**
+ * Tab chưa làm (hiện "Đang xây dựng"). Hiện không còn tab nào: Điều hành + Client Overview: OGS-190 · Tasks Performance: OGS-191 ·
+ * AI-Powered Management: OGS-192 · Chấm công & OT: OGS-193.
+ */
+export const CEO_TABS_UNDER_CONSTRUCTION: ReadonlySet<CeoTab> = new Set<CeoTab>();
+export const parseCeoTab = (value: unknown): CeoTab => {
+  const v = Array.isArray(value) ? value[0] : value;
+  return (CEO_TABS as readonly unknown[]).includes(v) ? (v as CeoTab) : "goals";
+};
+/** Link tab: goals = "/ceo" (mặc định — /ceo?tab=goals cũ vẫn chạy), còn lại "/ceo?tab=<key>". */
+export const ceoTabHref = (tab: CeoTab): string => (tab === "goals" ? "/ceo" : `/ceo?tab=${tab}`);
 
 /** Mức cần đạt tối đa (|x| ≤ 10^15, khớp Finance MAX_MONEY). */
 export const BIZ_TARGET_MAX = 1_000_000_000_000_000;
@@ -48,6 +70,8 @@ export function outcomeOf(source: BizSource, revenue: number | null): BizOutcome
     case "NMV_PMAX":
       return { kind: "missing", reason: "nmv" };
     case "SELLING_COST_RATIO":
+    case "STAFF_COST_RATIO":
+    case "PROFIT_RATIO":
       return { kind: "missing", reason: "formula" };
     default:
       return { kind: "missing", reason: "none" };
@@ -121,28 +145,7 @@ export function coveringRange(periods: readonly { periodStart: Ymd | null; perio
   return from && to ? { from, to } : null;
 }
 
-// ---------- Thẻ KPI ----------
-
-export interface CardCandidate {
-  source: BizSource;
-  periodStart: Ymd | null;
-  periodEnd: Ymd | null;
-  updatedAt: Date;
-}
-
-export function periodContains(goal: Pick<CardCandidate, "periodStart" | "periodEnd">, day: Ymd): boolean {
-  return !!goal.periodStart && !!goal.periodEnd && goal.periodStart <= day && day <= goal.periodEnd;
-}
-
-/** Mục tiêu cho thẻ KPI: đúng nguồn, kỳ đo chứa hôm nay; nhiều mục tiêu → mục tiêu sửa gần nhất. Không có → null ("Chưa đặt mục tiêu"). */
-export function pickCardGoal<T extends CardCandidate>(goals: readonly T[], source: BizSource, today: Ymd): T | null {
-  let best: T | null = null;
-  for (const g of goals) {
-    if (g.source !== source || !periodContains(g, today)) continue;
-    if (!best || g.updatedAt.getTime() > best.updatedAt.getTime()) best = g;
-  }
-  return best;
-}
+// Thẻ năm 2027 của tab (OGS-188): src/lib/ceo/ceo-goal-cards-model.ts (pickYearGoal thay pickCardGoal "kỳ chứa hôm nay").
 
 // ---------- Việc cần quyết ----------
 
@@ -181,6 +184,8 @@ export const bizInputSchema = z.strictObject({
   unit: z.enum(BIZ_UNITS).nullable(),
   direction: z.enum(BIZ_DIRECTIONS),
   targetValue: z.number().nullable().optional(),
+  /** OGS-188: "Ước tính năm trước". undefined = giữ số đang lưu; null = để trống. */
+  priorYearEstimate: z.number().nullable().optional(),
   periodStart: ymdField.nullable(),
   periodEnd: ymdField.nullable(),
   source: z.enum(BIZ_SOURCES),
@@ -196,12 +201,18 @@ export interface BizExisting {
   targetValue: number | null;
 }
 
+/** Nguồn tỷ lệ chi phí / lợi nhuận (đơn vị gợi ý: %). */
+export const isRatioSource = (source: BizSource): boolean =>
+  source === "SELLING_COST_RATIO" || source === "STAFF_COST_RATIO" || source === "PROFIT_RATIO";
+
 export interface BizWrite {
   isBusiness: boolean;
   unit?: BizUnit;
   direction?: BizDirection;
   /** undefined = không đổi. */
   targetValue?: number;
+  /** OGS-188: undefined = không đổi; null = xoá (để trống). */
+  priorYearEstimate?: number | null;
   periodStart?: Ymd;
   periodEnd?: Ymd;
   source?: BizSource;
@@ -243,6 +254,25 @@ export function resolveBizWrite(
     targetValue = Math.round(input.targetValue * 100) / 100;
   }
 
+  // "Ước tính năm trước" (OGS-188): cùng đơn vị, cùng luật quyền tiền với mức cần đạt; được để trống. Không gửi (bị ẩn) mà đổi đơn vị
+  // → xoá (số cũ khác đơn vị không còn nghĩa).
+  // Mục tiêu VND mà người sửa không có finance.view: gửi null = giữ số cũ (như mức cần đạt) — không xoá được số tiền mình không thấy.
+  // Tiền lưu số nguyên VND (làm tròn đến đồng); % / số lưu 2 chữ số lẻ.
+  const moneyLocked = input.unit === "VND" && !canViewMoney;
+  let priorYearEstimate: number | null | undefined;
+  if (input.priorYearEstimate === undefined || (input.priorYearEstimate === null && moneyLocked)) {
+    priorYearEstimate = existing && existing.unit !== input.unit ? null : undefined;
+  } else if (input.priorYearEstimate === null) {
+    priorYearEstimate = null;
+  } else {
+    if (moneyLocked) return { ok: false, error: "moneyForbidden" };
+    if (!Number.isFinite(input.priorYearEstimate)) return { ok: false, error: "invalid" };
+    if (input.priorYearEstimate < 0) return { ok: false, error: "estimateNegative" };
+    if (input.priorYearEstimate > BIZ_TARGET_MAX) return { ok: false, error: "estimateTooBig" };
+    priorYearEstimate =
+      input.unit === "VND" ? Math.round(input.priorYearEstimate) : Math.round(input.priorYearEstimate * 100) / 100;
+  }
+
   return {
     ok: true,
     data: {
@@ -250,6 +280,7 @@ export function resolveBizWrite(
       unit: input.unit,
       direction: input.direction,
       ...(targetValue !== undefined ? { targetValue } : {}),
+      ...(priorYearEstimate !== undefined ? { priorYearEstimate } : {}),
       periodStart: input.periodStart,
       periodEnd: input.periodEnd,
       source: input.source,
@@ -332,7 +363,7 @@ export function missingLabel(outcome: Extract<BizOutcome, { kind: "missing" }>, 
 export function sourceLabel(source: BizSource, t: BizMessages): string {
   const name = t.source[source];
   if (source === "NMV_DIRECT" || source === "NMV_PMAX") return `${name} · ${t.sourceNote.NMV}`;
-  if (source === "SELLING_COST_RATIO") return `${name} · ${t.sourceNote.SELLING_COST_RATIO}`;
+  if (isRatioSource(source)) return `${name} · ${t.sourceNote.SELLING_COST_RATIO}`;
   return name;
 }
 

@@ -70,13 +70,24 @@ export function ProjectBusinessCard({ detail, onEdit }: { detail: ProjectDetail;
           )}
         </Fact>
         <Fact label={t("dichVu")}>{b.serviceCategory?.name ?? empty}</Fact>
-        <Fact label={t("nMVTarget")}>
-          {money(t, b.nmvTarget, "VND", locale)}
-          {b.nmvTarget !== null && fromDeal}
-        </Fact>
+        {/* OGS-216: dự án khách (cấp từ phụ lục / hợp đồng) không có NMV. */}
+        {!detail.issuedFrom && (
+          <Fact label={t("nMVTarget")}>
+            {money(t, b.nmvTarget, "VND", locale)}
+            {b.nmvTarget !== null && fromDeal}
+          </Fact>
+        )}
         <Fact label={t("nganSachDaDuyet")}>
-          {money(t, b.approvedBudget, b.budgetCurrency, locale)}
-          {b.approvedBudget !== null && fromDeal}
+          {b.moneyHidden ? (
+            <span className="text-slate-500" data-money-hidden>
+              {t("anTheoQuyen")}
+            </span>
+          ) : (
+            <>
+              {money(t, b.approvedBudget, b.budgetCurrency, locale)}
+              {b.approvedBudget !== null && fromDeal}
+            </>
+          )}
         </Fact>
         <Fact label={t("kyDo")}>
           {period ? <span className="tabular-nums">{period}</span> : empty}

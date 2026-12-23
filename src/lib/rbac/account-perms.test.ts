@@ -146,6 +146,7 @@ test("máy chủ chặn: cấp lương kiểm users.salary_grant, khóa / mở k
     ["src/app/api/users/[id]/lock/route.ts", "lockUser("],
     ["src/app/api/users/[id]/unlock/route.ts", "unlockUser("],
     ["src/app/api/users/[id]/permissions/salary/route.ts", "setSalaryAccess("],
+    ["src/app/api/users/[id]/v63-role/route.ts", "setUserV63Role("],
     ["src/app/api/reassign-queue/route.ts", "getReassignQueue()"],
   ];
   for (const [rel, call] of routes) assert.ok(read(rel).includes(call), `${rel} → ${call}`);

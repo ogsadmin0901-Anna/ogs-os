@@ -2,9 +2,12 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
-import { can, getUserGrants } from "@/lib/rbac/can";
+import { getUserGrants } from "@/lib/rbac/can";
+import { hasPermission } from "@/lib/rbac/permission-model";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
-import { canViewHrArea, deniedRedirectHref, HR_DENIED } from "@/lib/rbac/project-gate-model";
+import { deniedRedirectHref, HR_DENIED } from "@/lib/rbac/project-gate-model";
+import { canEnterPeopleArea, canManageHr, type HrNavAccess } from "@/lib/hr/people-nav-model";
+import { canAccessSalary } from "@/lib/hr/salary-server";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { HR_MSG, type HrViewer } from "@/lib/hr/hr-model";
 import { seedHr } from "@/lib/hr/seed";
@@ -15,11 +18,13 @@ import { seedHr } from "@/lib/hr/seed";
 //  - Cá nhân / Hợp đồng / Lịch sử: hr.manage + chính chủ (canViewSensitive + filterSensitive ở hr-model).
 //  - OGS-146 (Anna chốt 11/12): cả khu 06 (danh sách, sơ đồ tổ chức, danh mục, phân quyền, hồ sơ NGƯỜI KHÁC) cần "hr.view" hoặc
 //    "hr.manage" (canViewHrArea — bot không bị chặn). Nhân viên không có → chỉ xem hồ sơ của chính mình (/profile, /hr/employees/<mình>).
+//  - OGS-204 (People 5 tab): người có vai trò V6.3 cần thêm "people.view" — thiếu thì mất cả quyền vào khu lẫn hr.manage / lương
+//    (people-nav-model.ts). Người dùng cũ (không có vai V6.3) giữ nguyên luật trên.
 
 export type { HrViewer } from "@/lib/hr/hr-model";
 
 export async function viewerOf(session: AuthSession): Promise<HrViewer> {
-  return { userId: session.user.id, canManage: await can(session.user.id, "hr.manage") };
+  return { userId: session.user.id, canManage: canManageHr(await getUserGrants(session.user.id)) };
 }
 
 /** Người gọi đã đăng nhập + cờ hr.manage. */
@@ -29,9 +34,21 @@ export async function requireHrViewer(): Promise<{ session: AuthSession; viewer:
   return { session, viewer: await viewerOf(session) };
 }
 
-/** Người gọi vào được khu Nhân sự & Phân quyền (canViewHrArea). */
+/** Người gọi vào được khu Nhân sự / People (canViewHrArea + vai V6.3 cần people.view — OGS-204). */
 export async function canViewHrDirectory(userId: string): Promise<boolean> {
-  return canViewHrArea(await getUserGrants(userId));
+  return canEnterPeopleArea(await getUserGrants(userId));
+}
+
+/** Cờ dựng thanh 5 tab People (OGS-204). Trang con vẫn tự kiểm lại quyền của mình. */
+export async function loadHrNavAccess(session: AuthSession, viewer: HrViewer): Promise<HrNavAccess> {
+  const [grants, canSalary] = await Promise.all([getUserGrants(session.user.id), canAccessSalary(session.user.id)]);
+  return {
+    canManage: viewer.canManage,
+    canViewRoles: hasPermission(grants, "roles.view"),
+    canViewUsers: hasPermission(grants, "users.view"),
+    canReassign: hasPermission(grants, "users.reassign"),
+    canSalary,
+  };
 }
 
 /** Cần quyền vào khu Nhân sự & Phân quyền — không có thì ActionError(HR_DENIED) (server chặn, kể cả gọi thẳng action). */

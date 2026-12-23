@@ -40,7 +40,8 @@
           "khongTaiDuocTuanCua": "Không tải được tuần của sản phẩm",
           "calendar": "Lịch",
           "khongTaiDuocCaLive": "Không tải được ca livestream. Kiểm tra mạng rồi bấm Thử lại.",
-          "caLiveDuocGiaoCho": "Ca livestream được giao cho bạn hôm nay và sắp tới — bấm Check-in khi tới ca"
+          "caLiveDuocGiaoCho": "Ca livestream được giao cho bạn hôm nay và sắp tới — bấm Check-in khi tới ca",
+          "moTaLichW14": "Một lịch, đọc cùng dữ liệu việc. Không tạo bản sao."
         }
       },
       "ceo": {
@@ -50,29 +51,8 @@
           "dangThuLai": "Đang thử lại…",
           "thuLai": "Thử lại"
         },
-        "list": {
-          "page": {
-            "taiThoiDiemXem": "tại thời điểm xem",
-            "ky": "Kỳ: {value}",
-            "tongQuanCEO": "Tổng quan CEO",
-            "danhSach": "Danh sách · {value}",
-            "nguon": "{scope} · Nguồn: {value}{value2}",
-            "banGhi": " · {total} bản ghi",
-            "quayLaiTongQuan": "← Quay lại Tổng quan",
-            "kyKhongHopLe": "Kỳ không hợp lệ"
-          },
-          "loading": {
-            "dangTaiDanhSach": "Đang tải danh sách"
-          }
-        },
         "loading": {
           "dangTaiTongQuanCEO": "Đang tải Tổng quan CEO"
-        },
-        "page": {
-          "tongQuanCEO": "Tổng quan CEO",
-          "tinhHinhDieuHanhTheo": "Tình hình điều hành theo kỳ — số tự đếm từ dữ liệu có sẵn, chỉ gồm những gì bạn được xem.",
-          "kyKhongHopLe": "Kỳ không hợp lệ",
-          "kyChuaCoDealDu": "Kỳ {value} chưa có deal, dự án hay việc nào cần chú ý với bộ lọc hiện tại."
         }
       },
       "error": {
@@ -117,6 +97,28 @@
             "title": "Hàng chờ phân công lại",
             "subtitle": "Việc của người đã bị khóa — chọn người nhận cho từng việc. Việc vẫn giữ người làm cũ tới khi được giao lại."
           }
+        },
+        "salary": {
+          "page": {
+            "title": "Lịch sử hiệu lực lương",
+            "subtitle": "Các mức lương của từng nhân viên theo ngày hiệu lực. Mỗi lần xem đều được ghi nhật ký."
+          }
+        },
+        "accounts": {
+          "page": {
+            "title": "Tài khoản & quyền",
+            "subtitle": "Tài khoản đăng nhập, vai trò và quyền của từng người."
+          }
+        },
+        "attendance": {
+          "page": {
+            "title": "Chấm công & OT",
+            "sapCo": "Sắp có",
+            "moTa": "Bảng chấm công và giờ làm thêm (OT) sẽ hiện ở đây khi phần Chấm công xong.",
+            "baoCaoTitle": "Báo cáo Chấm công & OT",
+            "baoCaoMoTa": "Xem giờ OT đã duyệt theo kỳ và bộ phận, xuất Excel và khoá kỳ ở trang Chấm công & OT.",
+            "moBaoCao": "Mở Báo cáo"
+          }
         }
       },
       "notFound": {
@@ -152,7 +154,30 @@
                 "khongMoDuocKhachHang": "Không mở được khách hàng",
                 "hoSoKhachHang": "Hồ sơ khách hàng",
                 "noiDung": "Nội dung",
-                "binhLuanVeKhachHang": "Bình luận về khách hàng"
+                "binhLuanVeKhachHang": "Bình luận về khách hàng",
+                "hopDongDaChuyen": "Hợp đồng & Thanh toán đã chuyển sang trang Nhãn hàng / Dự án. Trong lúc chờ, người có quyền xem hợp đồng và hoá đơn ở mục Tài chính.",
+                "hoatDong": "Hoạt động"
+              },
+              "brands": {
+                "brandId": {
+                  "page": {
+                    "nhanDaAn": "Nhãn đã ẩn",
+                    "tabsLabel": "Nội dung Nhãn hàng",
+                    "tab": {
+                      "overview": "Tổng quan",
+                      "brief": "Brief đề xuất",
+                      "pre-contract": "Việc trước hợp đồng",
+                      "quotes": "Báo giá & xác nhận",
+                      "pre-sign": "Việc triển khai trước ký",
+                      "annexes": "Phụ lục & PRJ",
+                      "plan-budget": "Kế hoạch & ngân sách",
+                      "projects": "Dự án",
+                      "commerce": "Vận hành thương mại",
+                      "sales-target": "Mục tiêu GMV/NMV"
+                    },
+                    "khachCoMa": "{name} ({code})"
+                  }
+                }
               }
             },
             "loading": {
@@ -165,7 +190,13 @@
                 "dangTaiDuAn": "Đang tải dự án"
               },
               "page": {
-                "banChuaXemDuocDu": "Bạn chưa xem được dự án này"
+                "banChuaXemDuocDu": "Bạn chưa xem được dự án này",
+                "clientTab": {
+                  "overview": "Tổng quan",
+                  "services": "Dịch vụ",
+                  "tasks": "Việc",
+                  "annexFiles": "Phụ lục & file"
+                }
               }
             },
             "loading": {
@@ -437,6 +468,22 @@
           "subtitle": "Quản lý người dùng và vai trò của họ",
           "agentAi": "Agent AI"
         }
+      },
+      "feedback": {
+        "page": {
+          "title": "Gửi góp ý",
+          "tabsLabel": "Các thẻ của trang Gửi góp ý",
+          "tabSend": "Gửi góp ý",
+          "tabMine": "Góp ý của tôi",
+          "tabInbox": "Hộp góp ý",
+          "tabAdmin": "Admin"
+        }
+      },
+      "team": {
+        "page": {
+          "title": "Team của tôi",
+          "noiDung": "Thành viên team và khách team phụ trách"
+        }
       }
     },
     "layout": {
@@ -460,6 +507,45 @@
       "conCauChuaChon": "Còn {missing} câu chưa chọn",
       "daChonSanTheoDe": "Đã chọn sẵn theo đề xuất của AI — chỉ cần đổi câu bạn không đồng ý.",
       "dangChoNguoiLienQuan": "Đang chờ người liên quan trả lời."
+    },
+    "approvals": {
+      "myApprovals": {
+        "nut": "Chờ tôi duyệt",
+        "nutAria": "Chờ tôi duyệt: {count} mục",
+        "tieuDe": "Chờ tôi duyệt",
+        "dong": "Đóng",
+        "dangTai": "Đang tải mục chờ duyệt…",
+        "khongTaiDuoc": "Không tải được danh sách chờ duyệt",
+        "trong": "Không có mục nào chờ bạn duyệt",
+        "loiChung": "Chưa làm được — thử lại sau ít phút",
+        "nhom": {
+          "quote": "Báo giá",
+          "annex": "Phụ lục",
+          "plan": "Kế hoạch",
+          "budget": "Ngân sách",
+          "task": "Việc"
+        },
+        "capMot": "Cấp 1",
+        "capCeo": "Cấp CEO",
+        "nguoiTrinhNgay": "{name} trình · {date}",
+        "nguoiTrinh": "{name} trình",
+        "ngayTrinh": "Trình {date}",
+        "moChiTiet": "Mở chi tiết",
+        "moChiTietAria": "Mở chi tiết: {title}",
+        "duyet": "Duyệt",
+        "dangDuyet": "Đang duyệt…",
+        "traSua": "Trả sửa",
+        "khongCoTraSua": "Bước này không có Trả sửa — mở chi tiết để sửa bản Nháp",
+        "daDuyet": "Đã duyệt: {title}",
+        "daTraSua": "Đã trả sửa: {title}",
+        "traSuaTieuDe": "Trả sửa: {title}",
+        "lyDo": "Lý do trả sửa",
+        "lyDoGoiY": "Ghi rõ cần sửa gì để người trình làm lại",
+        "canLyDo": "Nhập lý do trả sửa",
+        "huy": "Huỷ",
+        "guiTraSua": "Gửi trả sửa",
+        "dangGui": "Đang gửi…"
+      }
     },
     "branding": {
       "appearanceSettingsForm": {
@@ -587,7 +673,12 @@
       "ceoOverview": "CEO Overview",
       "trangChuFinance": "Trang chủ Finance",
       "trangChuPeople": "Trang chủ People",
-      "heThong": "Hệ thống"
+      "heThong": "Hệ thống",
+      "taiKhoanVaQuyen": "Tài khoản & quyền",
+      "lichSuHieuLucLuong": "Lịch sử hiệu lực lương",
+      "teamCuaToi": "Team của tôi",
+      "guiGopY": "Gửi góp ý",
+      "nhanHang": "Nhãn hàng"
     },
     "calendar": {
       "productWeek": {
@@ -660,7 +751,7 @@
           "dangLam": "Đang làm",
           "choDuyet": "Chờ duyệt",
           "hoanThanh": "Xong",
-          "biChan": "Bị chặn",
+          "biChan": "Tạm hoãn",
           "huy": "Hủy",
           "khoiLichKhongGanViec": "{base} · Khối lịch không gắn việc",
           "han": "Hạn {key}{title} · {value} · {progress}%",
@@ -852,9 +943,11 @@
       },
       "workWeek": {
         "calendarViewTabs": {
-          "calendar": "Lịch",
-          "toanDoi": "Toàn đội",
-          "cheDoXemCalendar": "Chế độ xem Lịch"
+          "cheDoXemCalendar": "Chế độ xem Lịch",
+          "thang": "Tháng",
+          "tuan": "Tuần",
+          "board": "Board",
+          "viec": "Việc"
         },
         "daily": {
           "dailyAttachments": {
@@ -1064,93 +1157,394 @@
           "caTuan": "cả tuần",
           "daLamUocLuong": "đã làm / ước lượng"
         }
+      },
+      "w14": {
+        "google": {
+          "tieuDe": "Google Calendar",
+          "chuaKetNoi": "Chưa kết nối. Kết nối để thấy lịch Google.",
+          "canKetNoiLai": "Kết nối Google đã hết hạn hoặc bị thu hồi. Kết nối lại để thấy lịch Google.",
+          "chuaCauHinh": "Máy chủ chưa bật kết nối Google — nhờ quản trị cấu hình.",
+          "daKetNoi": "Đã kết nối {email} · {minutes, plural, =0 {vừa cập nhật} other {cập nhật # phút trước}}",
+          "dangTai": "Đã kết nối {email} · đang tải lịch Google…",
+          "daKetNoiNgan": "Đã kết nối {email}",
+          "moGoogle": "Mở Google Calendar ↗",
+          "ngatKetNoi": "Ngắt kết nối",
+          "dangNgat": "Đang ngắt…",
+          "ketNoi": "Kết nối Google Calendar",
+          "ketNoiLai": "Kết nối lại Google Calendar",
+          "thuLai": "Thử lại",
+          "ghiChu": "Sự kiện có chữ G lấy từ Google Calendar. Mỗi người chỉ kết nối lịch của chính mình.",
+          "xacNhanTieuDe": "Ngắt kết nối Google Calendar?",
+          "xacNhanMoTa": "Sự kiện Google sẽ không còn hiện trên Lịch. Ngắt cũng gỡ kết nối dùng để tạo Google Meet; muốn tạo Meet phải kết nối lại.",
+          "khongCoTieuDe": "(Không có tiêu đề)",
+          "loiDocGoogle": "Không đọc được lịch Google. Các mục trên Ogs OS vẫn hiện."
+        },
+        "filter": {
+          "thang": "Tháng",
+          "chonThang": "Chọn tháng",
+          "tuNgay": "Từ ngày",
+          "denNgay": "Đến ngày",
+          "pic": "PIC",
+          "tatCaNhanSu": "Tất cả nhân sự",
+          "dangTai": "Đang tải…",
+          "chuThich": "Chú thích màu theo nhân sự",
+          "googleCalendar": "Google Calendar",
+          "trungMau": "Màu lịch của 2 nhân sự bị trùng",
+          "khongCoKetQua": "Không có kết quả cho bộ lọc này.",
+          "loiThuTu": "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.",
+          "loiQuaDai": "Chỉ xem được tối đa {days} ngày mỗi lần.",
+          "loiNgay": "Ngày không hợp lệ."
+        },
+        "entry": {
+          "chuaGiao": "Chưa giao",
+          "goiY": "{title} · {pic}",
+          "goiYGoogle": "{title} · {pic} · mở trên Google Calendar",
+          "khongGio": "—"
+        },
+        "month": {
+          "mucNgay": "Các mục ngày {day}",
+          "luoiThang": "Lưới tháng",
+          "soMuc": "{count} mục",
+          "themMuc": "+{count} mục",
+          "danhSachMuc": "Danh sách mục trong khoảng",
+          "ngay": "Ngày",
+          "muc": "Mục",
+          "gioVn": "Giờ VN"
+        },
+        "week": {
+          "tuanTruoc": "Tuần trước",
+          "tuanSau": "Tuần sau",
+          "ngay": "Ngày",
+          "muc": "Mục",
+          "loai": "Loại",
+          "gioVn": "Giờ VN",
+          "pic": "PIC",
+          "trangThai": "Trạng thái",
+          "loaiViec": "Việc",
+          "loaiViecCon": "Việc con",
+          "loaiSuKien": "Sự kiện",
+          "loaiLive": "Live"
+        },
+        "board": {
+          "canLam": "Cần làm",
+          "dangLam": "Đang làm",
+          "choDuyet": "Chờ duyệt",
+          "hoanThanh": "Hoàn thành",
+          "tamHoan": "Tạm hoãn",
+          "khongCoQuyenSua": "Bạn không có quyền sửa việc này",
+          "doiTrangThai": "Đổi trạng thái: {title}",
+          "khongDoiDuoc": "Không đổi được trạng thái việc"
+        },
+        "eventForm": {
+          "taoSuKien": "Tạo sự kiện",
+          "suaSuKien": "Sửa sự kiện",
+          "xemSuKien": "Sự kiện",
+          "chiXem": "Chỉ xem — chỉ người tạo sự kiện sửa được",
+          "tieuDe": "Tiêu đề",
+          "ngay": "Ngày",
+          "gio": "Giờ bắt đầu và kết thúc",
+          "gioBatDau": "Giờ bắt đầu",
+          "gioKetThuc": "Giờ kết thúc",
+          "nguoiThamDu": "Người tham dự",
+          "ghiChu": "Ghi chú",
+          "khongCo": "Không có",
+          "loiTieuDe": "Nhập tiêu đề sự kiện",
+          "loiNgay": "Chọn ngày",
+          "loiGio": "Nhập giờ bắt đầu và kết thúc",
+          "loiGioKetThuc": "Giờ kết thúc phải sau giờ bắt đầu ít nhất {minutes} phút",
+          "daTao": "Đã tạo sự kiện",
+          "daLuu": "Đã lưu sự kiện",
+          "khongLuuDuoc": "Không lưu được sự kiện",
+          "huy": "Hủy",
+          "dong": "Đóng",
+          "luu": "Lưu",
+          "dangLuu": "Đang lưu…"
+        },
+        "view": {
+          "khongTaiDuoc": "Không tải được lịch",
+          "dangTai": "Đang tải lịch",
+          "loiGoogle": "Không đọc được lịch Google",
+          "daKetNoiGoogle": "Đã kết nối Google: {email}",
+          "chuaKetNoiDuoc": "Chưa kết nối được Google",
+          "daNgatGoogle": "Đã ngắt kết nối Google Calendar",
+          "khongNgatDuoc": "Không ngắt được kết nối Google",
+          "thuLai": "Thử lại",
+          "vuotTran": "Khoảng này có quá nhiều mục — chỉ hiện phần đầu. Thu hẹp Từ ngày / Đến ngày để xem đủ.",
+          "themSuKien": "Sự kiện",
+          "themViec": "Việc"
+        }
       }
     },
     "ceo": {
-      "ceoCards": {
-        "moDanhSach": "{value}: {count} — mở danh sách",
-        "xemDanhSach": "Xem danh sách →",
-        "ky": "Kỳ: {value}",
-        "capNhatLuc": "Cập nhật lúc {updatedAt}",
-        "nguon": "Nguồn: {deals}",
-        "nguon2": "Nguồn: {projects}",
-        "taskQuaHanChoDuyet": "Việc quá hạn / chờ duyệt",
-        "quaHanChoDuyetTai": "Quá hạn: {period} · Chờ duyệt: tại thời điểm xem",
-        "nguon3": "Nguồn: {overdue}",
-        "quaHan": "Quá hạn",
-        "choDuyet": "Chờ duyệt",
-        "duKienThuVsDa": "Dự kiến thu so với Đã đối soát",
-        "nguonChuaCo": "Nguồn: chưa có",
-        "agentAiTask": "Agent AI: {overdue} quá hạn · {review} chờ duyệt",
-        "cachDemDeal": "Cách đếm: deal đang mở có Hạn ≤ ngày cuối kỳ (gồm quá hạn); deal chưa có Hạn không tính vào số chính, đếm riêng ở dòng \"chưa có ngày chốt\".",
-        "chuaCoNgayChot": "Chưa có ngày chốt: {count}",
-        "khachHang": "Khách hàng",
-        "tongKhachAria": "Tổng khách: {count}",
-        "khachMoiTrongKy": "+{count} khách mới trong kỳ",
-        "theoTrangThai": "Số khách theo trạng thái hồ sơ",
-        "chuaCoTrangThai": "Chưa có trạng thái",
-        "moDanhSachKhach": "{name}: {count} khách — mở danh sách khách",
-        "chuaCoKhach": "Chưa có khách nào trong các không gian CRM bạn được xem.",
-        "theoPic": "Theo PIC",
-        "theoNguon": "Theo nguồn lead",
-        "khac": "Khác",
-        "chuaCoPic": "Chưa có PIC",
-        "chuaCoNguon": "Chưa có nguồn",
-        "cachDemKhach": "Tổng = khách hiện có (không theo kỳ) · Khách mới = ngày tạo trong {period}",
-        "nguonKhach": "Nguồn: Khách – mọi không gian CRM bạn được xem",
-        "viecChuaGanNguoi": "Việc chưa gán người",
-        "cachDemViecChuaGan": "Cách đếm: việc của người (không tính Agent AI) chưa có người làm, chưa Xong / chưa Hủy, ở mọi không gian — không theo kỳ đang chọn.",
-        "moViecChuaGan": "Việc chưa gán người: {count} — mở Tất cả việc",
-        "moTatCaViec": "Mở Tất cả việc →"
-      },
-      "ceoExportButton": {
-        "daXuatDong": "Đã xuất {count} dòng",
-        "khongXuatDuocCSV": "Không xuất được CSV",
-        "dangXuat": "Đang xuất…",
-        "xuatCSV": "Xuất CSV"
-      },
-      "ceoFilterBar": {
-        "moiTeam": "Mọi nhóm",
-        "ngungSuDung": "{name} (ngừng sử dụng)",
-        "moiKhach": "Mọi khách",
-        "tuNgay": "Từ ngày",
-        "denNgay": "Đến ngày",
-        "thangNay": "Tháng này",
-        "team": "Nhóm",
-        "khongCoTeam": "Không có nhóm",
-        "khach": "Khách",
-        "khongTimThayKhach": "Không tìm thấy khách",
-        "xoaLoc": "Xoá lọc",
-        "dangTai": "Đang tải…"
-      },
-      "ceoListTable": {
-        "khongCoBanGhiNao": "Không có bản ghi nào khớp",
-        "thuDoiKyHoacBo": "Thử đổi kỳ hoặc bỏ bớt bộ lọc nhóm / Khách.",
-        "ketThuc": "Kết thúc",
-        "han": "Hạn",
-        "ma": "Mã",
-        "ten": "Tên",
-        "space": "Không gian",
-        "trangThai": "Trạng thái",
-        "chuaCo": "Chưa có",
-        "dong": "Dòng {first}–{value} / {total}",
-        "phanTrang": "Phân trang",
-        "truoc": "← Trước",
-        "trang": "Trang {page} / {pageCount}",
-        "sau": "Sau →",
-        "picValue": "PIC: {value}",
-        "chuaCoPic": "Chưa có PIC",
-        "dueValue": "{label}: {value}",
-        "danhSachBanGhi": "Danh sách bản ghi"
-      },
       "ceoUi": {
-        "breadcrumb": "Đường dẫn trang",
-        "tongQuanCEO": "Tổng quan CEO",
-        "dieuHanh": "Điều hành",
-        "khongCoQuyenTruyCap": "Không có quyền truy cập",
-        "nhoQuanTriVienGan": "{CEO_DENIED}. Nhờ quản trị viên gán quyền qua Vai trò nếu bạn cần xem.",
-        "veTrangChu": "Về trang chủ",
-        "chonLaiKyOThanh": "{message}. Chọn lại kỳ ở thanh lọc để xem số liệu."
+        "breadcrumb": "Đường dẫn trang"
+      },
+      "ceoTasks": {
+        "subtitle": "Tỷ lệ hoàn thành, trễ hạn theo người và theo khách; việc của bạn, của nhóm và của Agent.",
+        "dangTai": "Đang tải số liệu công việc…",
+        "empty": "Chưa có việc trong kỳ này",
+        "filter": {
+          "thang": "Tháng",
+          "thangTruoc": "Tháng trước",
+          "thangSau": "Tháng sau",
+          "thangNay": "Tháng này",
+          "khach": "Khách hàng",
+          "tatCa": "Tất cả",
+          "noiBo": "Nội bộ",
+          "khongTimThayKhach": "Không tìm thấy khách",
+          "dangTai": "Đang tải…"
+        },
+        "cards": {
+          "tongSoViec": "Tổng số việc",
+          "tongHint": "Việc có hạn trong kỳ, không gồm việc Agent",
+          "daHoanThanh": "Đã hoàn thành",
+          "treHan": "Trễ hạn",
+          "dungHan": "Đúng hạn",
+          "pctHoanThanh": "{pct}% hoàn thành",
+          "pctTreHan": "{pct}% trễ hạn",
+          "pctDungHan": "{pct}% trên việc đã xong",
+          "chuaCo": "Chưa có"
+        },
+        "people": {
+          "title": "Hiệu suất theo người",
+          "subtitle": "Xếp theo tổng số việc giảm dần",
+          "legendDone": "Đã hoàn thành",
+          "legendLate": "Trễ hạn",
+          "tong": "Tổng {count}",
+          "barLabel": "{name} — {label}: {count}"
+        },
+        "tables": {
+          "mine": "Việc của tôi",
+          "team": "Việc nhóm",
+          "agent": "Việc Agent",
+          "moTrongCongViec": "Mở trong Công việc",
+          "shown": "Đang hiện {shown}/{total} việc — xem đủ ở Công việc"
+        },
+        "cols": {
+          "ma": "Mã",
+          "viec": "Việc",
+          "nguoiPhuTrach": "Người phụ trách",
+          "nguCanh": "Ngữ cảnh",
+          "hanVn": "Hạn (giờ VN)",
+          "trangThai": "Trạng thái",
+          "nguoiDuyet": "Người duyệt",
+          "agent": "Agent",
+          "giaiDoan": "Giai đoạn"
+        },
+        "agentCards": {
+          "subtitle": "4 thẻ là số hiện tại, không theo bộ lọc Tháng; bảng theo Tháng và Khách",
+          "dangLam": "Đang làm",
+          "choKiem": "Chờ kiểm",
+          "choDuyetCode": "Chờ CEO duyệt mã",
+          "phatHanhTuanNay": "Đã phát hành tuần này"
+        },
+        "error": {
+          "title": "Không tải được số liệu công việc",
+          "message": "Có lỗi khi đọc dữ liệu. Bấm Thử lại để tải lại."
+        }
+      },
+      "ops": {
+        "phuDeTab": "Tiền hợp đồng, tiền đã thu, ngân sách theo tháng và việc đang chờ CEO duyệt. Mọi số tiền tính trước VAT.",
+        "filter": {
+          "thangLabel": "Tháng",
+          "thang": "Tháng {month}/{year}",
+          "trangThaiHd": "Trạng thái HĐ",
+          "moiTrangThai": "Mọi trạng thái",
+          "xoaLoc": "Xoá lọc",
+          "dangTai": "Đang tải…"
+        },
+        "chuaCo": "Chưa có",
+        "cardsAria": "5 thẻ tiền của tháng đang chọn — bấm thẻ để mở danh sách",
+        "cards": {
+          "value": "Giá trị HĐ",
+          "collected": "Đã thu",
+          "receivable": "Còn phải thu",
+          "budget": "Ngân sách",
+          "spent": "Đã chi"
+        },
+        "hint": {
+          "value": "Hợp đồng và phụ lục ký trong tháng",
+          "collected": "{pct} giá trị HĐ đã thu",
+          "receivable": "Hóa đơn xuất đến hết tháng, chưa thu đủ",
+          "budget": "Ngân sách đã duyệt của kỳ",
+          "budgetMissing": "Kỳ này chưa có ngân sách đã duyệt",
+          "spent": "{pct} ngân sách đã chi"
+        },
+        "soHopDong": "{contracts} hợp đồng · {annexes} phụ lục khớp bộ lọc",
+        "list": {
+          "tieuDe": "Danh sách · {card}",
+          "phuDe": "{count} dòng · Nguồn: {source}",
+          "nguon": {
+            "value": "Hợp đồng và phụ lục ký trong tháng",
+            "collected": "chặng thu đã nối giao dịch ngân hàng trong tháng",
+            "receivable": "hóa đơn xuất đến hết tháng chưa thu đủ",
+            "budget": "ngân sách đã duyệt của kỳ",
+            "spent": "yêu cầu chi được chi của các ngân sách trong kỳ"
+          },
+          "dong": "Đóng danh sách",
+          "tong": "Tổng",
+          "trong": "Không có dòng nào khớp bộ lọc.",
+          "ma": "Mã",
+          "ten": "Tên",
+          "loai": "Loại",
+          "hopDong": "Hợp đồng",
+          "phuLuc": "Phụ lục",
+          "trangThaiHd": "Trạng thái HĐ",
+          "ngayKy": "Ngày ký",
+          "giaTriTruocVat": "Giá trị trước VAT",
+          "hoaDon": "Hóa đơn",
+          "giaoDich": "Giao dịch NH",
+          "ngayGiaoDich": "Ngày giao dịch",
+          "tienChang": "Tiền chặng (gồm VAT)",
+          "daThuTruocVat": "Đã thu trước VAT",
+          "ngayXuat": "Ngày xuất",
+          "hanThanhToan": "Hạn thanh toán",
+          "quaHan": "Quá hạn",
+          "conPhaiThuTruocVat": "Còn phải thu trước VAT",
+          "duAn": "Dự án",
+          "khach": "Khách",
+          "nhan": "Nhãn",
+          "nganSach": "Ngân sách",
+          "khoanChi": "Khoản chi",
+          "nguoiYeuCau": "Người yêu cầu",
+          "ngayDuyet": "Ngày được chi",
+          "soTienChi": "Số tiền chi"
+        },
+        "approvals": {
+          "tieuDe": "Chờ CEO duyệt",
+          "phuDe": "{count} mục — cùng danh sách với nút Chờ tôi duyệt",
+          "trong": "Không có mục nào đang chờ duyệt",
+          "viec": "Việc",
+          "tu": "Từ",
+          "loai": "Loại"
+        },
+        "debt": {
+          "tieuDe": "Còn phải thu & quá hạn",
+          "tongQuaHan": "Tổng tiền quá hạn:",
+          "soHoaDon": "({count} hóa đơn đã qua hạn thanh toán mà chưa thu đủ)"
+        },
+        "debtNote": "Còn phải thu là phần đã xuất hóa đơn chưa thu. Phần chưa xuất hóa đơn không tính vào công nợ.",
+        "canQuyenFinance": "Cần quyền Xem tài chính để xem số tiền."
+      },
+      "clientsTab": {
+        "phuDeTab": "Khách theo trạng thái, số khách và doanh thu từ đầu năm đến nay.",
+        "bangTieuDe": "Khách theo trạng thái",
+        "kyDoanhThu": "Doanh thu trước VAT từ {from} đến {to}",
+        "moClients": "Mở Clients",
+        "trong": "Chưa có khách nào trong phạm vi bạn được xem.",
+        "trangThai": "Trạng thái",
+        "soKhach": "Số khách",
+        "doanhThu": "Doanh thu",
+        "tongCong": "Tổng cộng",
+        "chuaCoTrangThai": "Chưa có trạng thái",
+        "khongCoQuyenTien": "Không có quyền xem số tiền",
+        "ghiChuDoanhThu": "Doanh thu = hóa đơn loại Doanh thu gắn được khách (hóa đơn → hợp đồng → dự án → khách). Hóa đơn chưa gắn được khách không tính.",
+        "bieuDoTieuDe": "Tỷ trọng theo trạng thái",
+        "bieuDoPhuDe": "Mỗi trạng thái: % số khách và % doanh thu trên tổng",
+        "bieuDoDongAria": "{status}: {count} số khách, {revenue} doanh thu",
+        "phanTramKhach": "% số khách",
+        "phanTramDoanhThu": "% doanh thu"
+      },
+      "aiAlerts": {
+        "subtitle": "Cảnh báo cần xử lý của Project, Finance và Commerce, kèm đề xuất và nút tạo việc.",
+        "dangTai": "Đang tính cảnh báo…",
+        "error": {
+          "title": "Chưa tải được cảnh báo",
+          "message": "Có lỗi khi tính cảnh báo. Bấm Thử lại sau ít phút."
+        },
+        "filter": {
+          "aria": "Lọc cảnh báo theo nhóm",
+          "all": "Tất cả cảnh báo",
+          "chuaCoNguon": "Chưa có nguồn"
+        },
+        "group": {
+          "commerce": "Commerce",
+          "finance": "Finance",
+          "project": "Project"
+        },
+        "cards": {
+          "aria": "Số cảnh báo",
+          "high": "Cảnh báo mức cao",
+          "chuaCoNguon": "Chưa có nguồn",
+          "hintHigh": "Cần xử lý trước",
+          "hintGroup": "Cảnh báo đang hiện",
+          "hintNoSource": "OS chưa có số NMV, CIR thực tế"
+        },
+        "severity": {
+          "LOW": "Thấp",
+          "MEDIUM": "Trung bình",
+          "HIGH": "Cao"
+        },
+        "mucLabel": "Mức {level}",
+        "capNhat": "Cập nhật {time} hôm nay",
+        "aiDeXuat": "AI đề xuất:",
+        "actions": {
+          "open": "Mở bản ghi gốc",
+          "createTask": "+ Tạo việc từ cảnh báo",
+          "seen": "Đã xem",
+          "seenSaving": "Đang lưu…",
+          "seenDone": "Đã đánh dấu đã xem — cảnh báo sẽ hiện lại nếu lên mức cao hơn",
+          "seenError": "Chưa lưu được Đã xem"
+        },
+        "seenBadge": "Đã xem",
+        "showSeen": "Hiện cả cảnh báo đã xem",
+        "footnote": "AI chỉ cảnh báo và đề xuất, không tự tạo việc. CEO bấm Tạo việc mới giao người phụ trách.",
+        "empty": "Không có cảnh báo",
+        "emptyHint": "Số liệu trong nhóm này đang nằm trong ngưỡng.",
+        "noSource": {
+          "commerce": "OS chưa có số NMV và CIR thực tế, nên chưa tính được cảnh báo Commerce.",
+          "approvals": "Mục chờ CEO duyệt: chưa có nguồn — tài khoản này không có hàng chờ duyệt."
+        },
+        "kind": {
+          "task": "Việc",
+          "quote": "Báo giá",
+          "annex": "Phụ lục",
+          "plan": "Kế hoạch ngân sách",
+          "budget": "Ngân sách"
+        },
+        "text": {
+          "more": "và {count} mục khác",
+          "approvalTitle": "{count} mục chờ CEO duyệt quá {hours} giờ",
+          "approvalLine": "{kind} · {title}: chờ {hours} giờ",
+          "lateTitle": "{name} trễ hạn {pct}% số việc trong tháng",
+          "lateLine": "Tỷ lệ trễ hạn {pct}%. Đang giữ {open} việc mở.",
+          "lateLineTop": "Tỷ lệ trễ hạn {pct}%, cao nhất team. Đang giữ {open} việc mở.",
+          "lateBasis": "{late}/{total} việc có hạn trong tháng {month} bị trễ.",
+          "invoiceTitle": "{count} hóa đơn quá hạn thu hơn {days} ngày",
+          "invoiceLineMoney": "{who}: {amount}, quá hạn {days} ngày",
+          "invoiceLine": "{who}: quá hạn {days} ngày",
+          "budgetTitle": "{count} ngân sách chi nhanh hơn kế hoạch",
+          "budgetLineMoney": "{who}: Đã chi {spent} trên {limit}, còn {days} ngày. Tốc độ chi hiện tại sẽ vượt mức khoảng {over}.",
+          "budgetLine": "{who}: đã dùng {used}% hạn mức khi kỳ mới qua {elapsed}% thời gian, còn {days} ngày."
+        },
+        "suggest": {
+          "APPROVAL_WAIT": "Duyệt hoặc trả sửa {count} mục này trong hôm nay; mục chờ lâu nhất đã {hours} giờ.",
+          "LATE_RATE": "Rà {open} việc mở của {name}: giãn hạn hoặc chia bớt cho người khác trước khi trễ thêm.",
+          "INVOICE_OVERDUE": "Giao Finance gọi nhắc khách, ưu tiên hóa đơn quá hạn lâu nhất ({days} ngày).",
+          "INVOICE_OVERDUE_MONEY": "Giao Finance gọi nhắc khách, ưu tiên hóa đơn quá hạn lâu nhất ({days} ngày); tổng còn phải thu {total}.",
+          "BUDGET_BURN": "Xem lại các khoản chi sắp tới của {title}; tạm dừng khoản chưa gấp hoặc điều chỉnh hạn mức."
+        },
+        "task": {
+          "source": "Bản ghi gốc:",
+          "created": "Đã tạo việc {code}",
+          "open": "Mở việc"
+        },
+        "thresholds": {
+          "title": "Ngưỡng cảnh báo",
+          "subtitle": "Số mẫu ban đầu, CEO sửa được. Danh sách cảnh báo tính lại theo ngưỡng mới ngay sau khi lưu.",
+          "approvalWaitHours": "Giờ chờ CEO duyệt",
+          "invoiceOverdueDays": "Ngày quá hạn thu",
+          "cirPercent": "Ngưỡng CIR (%)",
+          "lateRatePercent": "Tỷ lệ trễ hạn (%)",
+          "save": "Lưu",
+          "saving": "Đang lưu…",
+          "saved": "Đã lưu ngưỡng cảnh báo",
+          "error": "Chưa lưu được ngưỡng",
+          "invalid": "Nhập số nguyên dương, tối đa {max}",
+          "updated": "Sửa lần cuối: {name}, {at}",
+          "defaults": "Đang dùng số mặc định",
+          "cirNote": "CIR chưa có nguồn số; ngưỡng lưu sẵn để dùng khi có."
+        }
       }
     },
     "chat": {
@@ -2358,6 +2752,11 @@
         "trong": "— Trống —",
         "khongCoStage": "— Không có giai đoạn —",
         "gpDk": "Lãi gộp DK"
+      },
+      "cancelReasonField": {
+        "lyDoHuy": "Lý do hủy",
+        "viDu": "Vd: khách dừng ngân sách quý này",
+        "batBuocKhiChuyen": "Bắt buộc khi chuyển khách sang Đã hủy (tối đa 500 ký tự)"
       }
     },
     "customSelect": {
@@ -2736,7 +3135,8 @@
         "outstanding2": "Còn phải thu",
         "gomVATDaVeOGS": "Gồm VAT − Đã về OGS",
         "chuaCoHopDong": "Chưa có hợp đồng",
-        "hopDongCuaCacDu": "Hợp đồng của các dự án gắn với khách này sẽ hiện ở đây."
+        "hopDongCuaCacDu": "Hợp đồng của các dự án gắn với khách này sẽ hiện ở đây.",
+        "giaTriGomVAT1": "Giá trị gồm VAT {value} ₫"
       },
       "financeUi": {
         "chuaXacMinh": "Chưa xác minh",
@@ -2962,7 +3362,9 @@
         "timMaVENTenMa": "Tìm mã VEN, tên, mã số thuế…",
         "outstanding": "Còn phải thu",
         "daysOverdue": "Số ngày quá hạn",
-        "loaiDoanhThu": "Loại doanh thu"
+        "loaiDoanhThu": "Loại doanh thu",
+        "chuaCoDuLieu": "Chưa có dữ liệu",
+        "khongCoBanGhiTheoBoLoc": "Không có bản ghi nào theo bộ lọc đang chọn."
       },
       "annexes": {
         "hoacDanLink": "hoặc dán link",
@@ -3033,6 +3435,55 @@
           "SIGNED": "Đã ký",
           "PROJECT_ISSUED": "Đã cấp PRJ"
         }
+      },
+      "frame": {
+        "thanhTab": "Các tab Finance",
+        "mucCon": "Mục con của {tab}",
+        "boLocChung": "Bộ lọc chung",
+        "client": "Client",
+        "brand": "Brand",
+        "tatCa": "Tất cả",
+        "khongGan": "Không gắn",
+        "trangThai": "Trạng thái",
+        "tuDen": "Từ ngày – Đến ngày",
+        "thangNay": "Tháng này",
+        "thangTruoc": "Tháng trước",
+        "xoaBoLoc": "Xóa bộ lọc",
+        "dangTai": "Đang tải dữ liệu Finance…",
+        "daTra": "Đã trả",
+        "chuaTra": "Chưa trả",
+        "dangXayDung": "Đang xây dựng"
+      },
+      "dashboard": {
+        "tinhTheoNgay": "Số liệu tính tới ngày {date} (ngày Đến của bộ lọc).",
+        "doanhThuThang": "Doanh thu ghi nhận tháng (chưa VAT)",
+        "doanhThuGoiY": "Chỉ hóa đơn loại Doanh thu — không gồm Đặt cọc và Thu hộ",
+        "soDuNganHang": "Số dư ngân hàng",
+        "toiNgay": "Tiền vào trừ tiền ra tới ngày {date}",
+        "khongTheoBoLoc": "Không theo bộ lọc Client/Brand",
+        "phaiThu": "Phải thu (AR)",
+        "phaiThuGoiY": "Hóa đơn Doanh thu chưa thu đủ tới ngày {date} (gồm VAT)",
+        "phaiTra": "Phải trả (AP)",
+        "phaiTraGoiY": "Khoản chi chưa trả tới ngày {date} (gồm VAT)",
+        "pnlTieuDe": "P&L 3 tháng gần nhất",
+        "pnlGoiY": "Số thực tế, trước VAT — cùng dòng và cách tính của tab P&L",
+        "chuaCoDuLieu": "Chưa có dữ liệu theo bộ lọc đang chọn."
+      },
+      "tasks": {
+        "tieuDe": "Việc FIN",
+        "goiY": "Việc thuộc Không gian Finance, cùng bản ghi với màn Công việc · {shown}/{total} việc",
+        "ma": "Mã",
+        "ten": "Tên",
+        "nguoiLam": "Người làm",
+        "chuaGan": "Chưa gán",
+        "han": "Hạn",
+        "trangThai": "Trạng thái",
+        "moViec": "Mở việc",
+        "chuaCoDuLieu": "Chưa có dữ liệu",
+        "chuaCoDuLieuGoiY": "Không có việc FIN nào theo bộ lọc. Chỉ hiện việc bạn xem được ở màn Công việc (cần là thành viên nhóm HR & FIN).",
+        "chuaCoHan": "Chưa có hạn",
+        "ghiChuHan": "Lọc Từ–Đến theo hạn của việc. Việc chưa có hạn luôn hiện, xếp cuối bảng.",
+        "conNua": "Còn {n} việc nữa — thu hẹp bộ lọc để xem"
       }
     },
     "goals": {
@@ -3279,7 +3730,8 @@
         "xoaBoLoc": "Xoá bộ lọc",
         "themNhanVienDauTien": "Thêm nhân viên đầu tiên",
         "nhanVien": "{total} nhân viên",
-        "sheetNhanVien": "Nhân viên"
+        "sheetNhanVien": "Nhân viên",
+        "ngaySinh": "Ngày sinh"
       },
       "employeeProfile": {
         "kiemNhiem": "Kiêm nhiệm",
@@ -3447,14 +3899,21 @@
         "dangXoa": "Đang xoá…"
       },
       "hrUi": {
-        "nhanVien": "Nhân viên",
-        "soDoToChuc": "Sơ đồ tổ chức",
-        "danhMuc": "Danh mục",
-        "nhanSu": "Nhân sự",
         "dong": "Đóng",
-        "phanQuyen": "Phân quyền",
-        "hangChoPhanCongLai": "Hàng chờ phân công lại",
-        "taiKhoan": "Tài khoản"
+        "people": "People",
+        "tab": {
+          "staff": "All Staff",
+          "org": "Sơ đồ tổ chức",
+          "accounts": "Tài khoản & quyền",
+          "salary": "Lịch sử hiệu lực lương",
+          "attendance": "Chấm công & OT"
+        },
+        "sub": {
+          "accounts": "Tài khoản",
+          "roles": "Phân quyền theo vai trò",
+          "reassign": "Hàng chờ phân công lại",
+          "catalog": "Danh mục"
+        }
       },
       "orgChart": {
         "chuaCoPhongBan": "Chưa có phòng ban",
@@ -3502,6 +3961,13 @@
         "tuTinhLuongCanBan": "Tự tính = lương căn bản + 3 phụ cấp",
         "vdTangLuongDinhKy": "Vd: tăng lương định kỳ, lên cấp, điều chỉnh phụ cấp…",
         "nhanTien": "{label} (₫)"
+      },
+      "salaryHistory": {
+        "nhanVien": "Nhân viên",
+        "chonNhanVien": "Chọn nhân viên",
+        "khongTimThay": "Không tìm thấy nhân viên",
+        "nhacChon": "Chọn 1 nhân viên để xem lịch sử hiệu lực lương của người đó.",
+        "chuaCoNhanVien": "Chưa có nhân viên nào."
       }
     },
     "mainContent": {
@@ -3613,7 +4079,7 @@
     "mobileNav": {
       "dongMenu": "Đóng menu",
       "menu": "Menu",
-      "guiGopY": "Gửi góp ý"
+      "taiKhoan": "Tài khoản"
     },
     "myTasks": {
       "myTaskDrawer": {
@@ -3699,7 +4165,6 @@
         "quaHan": "Quá hạn",
         "subtaskThuoc": "Việc con · thuộc {title}",
         "chuaGiao": "Chưa giao",
-        "choToiDuyet": "Chờ tôi duyệt",
         "tenViec": "Tên việc",
         "duAn": "Dự án",
         "khachHang": "Khách hàng",
@@ -3718,7 +4183,7 @@
       },
       "myTasksView": {
         "chuaCoViecNao": "Chưa có việc nào",
-        "viecDuocGiaoChoBan": "Việc được giao cho bạn và việc đang chờ bạn duyệt sẽ hiện ở đây, xếp theo hạn. Tạo việc mới để bắt đầu.",
+        "viecDuocGiaoChoBan": "Việc được giao cho bạn sẽ hiện ở đây, xếp theo hạn. Việc chờ bạn duyệt nằm ở nút “Chờ tôi duyệt”. Tạo việc mới để bắt đầu.",
         "taoViec": "Tạo việc",
         "daCoLoiKhiTai": "Đã có lỗi khi tải danh sách việc. Hãy thử lại sau ít phút.",
         "daTaoViec": "Đã tạo việc",
@@ -3734,15 +4199,14 @@
       },
       "myWorkCardsModel": {
         "homNay": "Hôm nay",
-        "quaHan": "Quá hạn",
-        "choToiDuyet": "Chờ tôi duyệt"
+        "quaHan": "Quá hạn"
       },
       "myWorkFormat": {
         "canLam": "Cần làm",
         "dangLam": "Đang làm",
         "hoanThanh": "Xong",
         "choDuyet": "Chờ duyệt",
-        "biChan": "Bị chặn",
+        "biChan": "Tạm hoãn",
         "huy": "Hủy",
         "khanCap": "Khẩn cấp",
         "trungBinh": "Trung bình",
@@ -3832,21 +4296,13 @@
       "myWorkSections": {
         "nhomViec": "Loại việc",
         "tasks": "Việc của tôi",
-        "deals": "Deal tôi phụ trách",
         "ai": "AI cần tôi xử lý",
         "kindTask": "Việc",
-        "kindDeal": "Deal",
         "kindAi": "Việc của agent AI",
         "dangTai": "Đang tải danh sách…",
         "khongTaiDuoc": "Không tải được danh sách",
-        "dealsEmptyTitle": "Không có Deal nào đang mở",
-        "dealsEmptyHint": "Deal bạn phụ trách (chưa Thắng / Thua) sẽ hiện ở đây.",
         "aiEmptyTitle": "Không có việc AI nào cần bạn xử lý",
         "aiEmptyHint": "Việc agent chờ bạn duyệt mã, bước chờ bạn, việc cần người giao cho bạn và việc PO đề xuất trong dự án bạn phụ trách sẽ hiện ở đây.",
-        "chuaCoKhach": "Chưa có khách",
-        "chuaCoStage": "Chưa có giai đoạn",
-        "duKienChot": "Dự kiến chốt {date}",
-        "soDeal": "{count} Deal đang mở",
         "soViecAi": "{count} việc cần bạn xử lý",
         "groupCodeReview": "Chờ duyệt mã",
         "groupHumanStep": "Bước chờ bạn",
@@ -3895,7 +4351,81 @@
         "khongCoViecNgay": "Ngày này chưa có việc nào",
         "khongCoViecTuan": "Tuần này chưa có việc nào",
         "khongCoViecThang": "Tháng này chưa có việc nào",
-        "khongKhop": "Không có việc nào khớp bộ lọc. Đổi ô lọc, ưu tiên hoặc không gian để xem thêm việc."
+        "khongCoViecKhopKy": "Không có việc khớp bộ lọc trong kỳ này."
+      },
+      "myWorkSpaces": {
+        "lichNho": "Lịch tháng",
+        "thangTruoc": "Tháng trước",
+        "thangSau": "Tháng sau",
+        "ngayCoViec": "{date} · có việc",
+        "khongGianCongViec": "Không gian công việc",
+        "tatCaDuAn": "Tất cả dự án",
+        "timViec": "Tìm việc...",
+        "timViecAria": "Tìm việc theo tên hoặc ghi chú",
+        "xoaTuKhoa": "Xoá từ khoá",
+        "tagFin": "FIN",
+        "tagAgent": "Agent AI",
+        "tagPrivate": "Riêng tư",
+        "tagOverdue": "Quá hạn",
+        "nhanViec": "Nhãn của việc",
+        "chuyenTiepTu": "Chuyển tiếp từ {date}",
+        "daXongTong": "{done}/{total} việc đã xong",
+        "taoViecO": "Tạo việc ở {name}",
+        "chuaCoViecTrongKy": "Chưa có việc trong kỳ này.",
+        "chuaCoHan": "Chưa có hạn"
+      },
+      "myTaskQuick": {
+        "dangChoDuyet": "Việc đang chờ duyệt",
+        "viecDaHuy": "Việc đã hủy",
+        "khongCoQuyenTick": "Chỉ người làm, người phụ trách hoặc quản trị viên đánh dấu được việc này",
+        "boTickMoLai": "Bỏ đánh dấu để mở lại: {title}",
+        "tickHoanThanh": "Đánh dấu hoàn thành: {title}",
+        "daMoLaiViec": "Đã mở lại việc.",
+        "khongMoLaiDuoc": "Chưa mở lại được việc, thử lại",
+        "daHoanThanh": "Đã hoàn thành.",
+        "daTrinhDuyet": "Đã trình duyệt.",
+        "dong": "Đóng",
+        "stTODO": "Cần làm",
+        "stIN_PROGRESS": "Đang làm",
+        "stIN_REVIEW": "Chờ duyệt",
+        "stDONE": "Hoàn thành",
+        "stBLOCKED": "Tạm hoãn",
+        "stCANCELLED": "Đã hủy",
+        "uuTienP0": "P0 · Khẩn cấp",
+        "uuTienP1": "P1 · Cao",
+        "uuTienP2": "P2 · Trung bình",
+        "uuTienKhac": "Thấp",
+        "nhapLyDoTamHoan": "Nhập lý do tạm hoãn.",
+        "ngayKhongHopLe": "Ngày hoặc giờ không hợp lệ.",
+        "daLuu": "Đã lưu.",
+        "chuaLuuDuoc": "Chưa lưu được, thử lại",
+        "daDoiSang": "Đã dời hạn sang {date}.",
+        "chuaDoiDuoc": "Chưa dời được hạn, thử lại",
+        "luu": "Lưu",
+        "doiSangNgayMai": "Dời sang ngày mai",
+        "moChiTiet": "Mở chi tiết",
+        "trangThai": "Trạng thái",
+        "lyDoTamHoan": "Lý do tạm hoãn",
+        "uuTien": "Ưu tiên",
+        "ngay": "Ngày",
+        "gio": "Giờ hạn",
+        "deTrongGio": "Để trống giờ = hạn cuối ngày",
+        "dangTheoHanViecCha": "Đang theo hạn của việc cha.",
+        "chuThich": "Việc đã hủy vẫn giữ lại, không tự mở lại việc tạm hoãn.",
+        "khongTaiDuocKhongGian": "Không tải được danh sách Không gian, thử lại",
+        "nhapTenViec": "Nhập tên việc.",
+        "chuaTaoDuoc": "Chưa tạo được việc, thử lại",
+        "viecMoi": "Việc mới",
+        "viecMoiNut": "Việc mới",
+        "dangTaiKhongGian": "Đang tải Không gian…",
+        "chuaCoKhongGian": "Bạn chưa được tạo việc ở Không gian nào — nhờ Quản trị cấp quyền.",
+        "tenViec": "Tên việc",
+        "khongGian": "Không gian",
+        "khachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn. Bấm “Mở form đầy đủ” để tạo.",
+        "moFormDayDu": "Mở form đầy đủ",
+        "ghiChu": "Ghi chú",
+        "thaoTacNhanh": "Sửa nhanh: {title}",
+        "thaoTacNhanhNgan": "Sửa nhanh"
       }
     },
     "notifications": {
@@ -3984,7 +4514,8 @@
         "mo2": "Mở →",
         "moViec": "Mở việc →",
         "bangDuLieu": "Bảng dữ liệu",
-        "tab": "Thẻ"
+        "tab": "Thẻ",
+        "tabKhoa": "Bạn chưa có quyền mở tab này"
       },
       "routeBanner": {
         "doiSpace": "Đổi không gian",
@@ -4213,6 +4744,14 @@
       "languageCard": {
         "ngonNgu": "Ngôn ngữ",
         "ngonNguHienThi": "Ngôn ngữ hiển thị của menu, nút và thông báo. Dữ liệu bạn nhập giữ nguyên."
+      },
+      "themeCard": {
+        "theme": "Giao diện của bạn",
+        "moTa": "Sáng, Tối hoặc Thanh trên xanh — chỉ áp cho tài khoản của bạn, đăng nhập máy khác vẫn giữ.",
+        "sang": "Sáng",
+        "toi": "Tối",
+        "thanhTrenXanh": "Thanh trên xanh",
+        "khongLuuDuocTheme": "Không lưu được lựa chọn, đã trả về giao diện cũ"
       },
       "notificationSettingsCard": {
         "caiDatThongBao": "Cài đặt thông báo",
@@ -4517,7 +5056,8 @@
         "kyDo": "Kỳ đo",
         "mocTiepTheo": "Mốc tiếp theo",
         "tienDo": "Tiến độ",
-        "mucTieuKPI": "Mục tiêu / KPI"
+        "mucTieuKPI": "Mục tiêu / KPI",
+        "anTheoQuyen": "Ẩn theo quyền"
       },
       "projectBusinessFields": {
         "thongTinDuAn": "Thông tin dự án",
@@ -5065,7 +5605,7 @@
         "viecConMoGioViet": "Việc còn mở · giờ Việt Nam · tuần tính từ Thứ 2 đến Chủ nhật",
         "taiLaiTienDo": "Tải lại tiến độ",
         "taiLai": "Tải lại",
-        "biChan": "Bị chặn",
+        "biChan": "Tạm hoãn",
         "mocChuaCoNguoiPhu": "Mốc chưa có người phụ trách",
         "mocNaoCungDaCo": "Mốc nào cũng đã có người phụ trách",
         "nhacHanQuaChuongLuc": "Nhắc hạn qua Chuông lúc 09:00 ngày đến hạn cho PIC của việc / mốc.",
@@ -5118,6 +5658,143 @@
         "moTaThieuUocTinh": "Ô ước tính trống hoặc bằng 0 — không tính vào Giờ dự kiến",
         "khongCoViecThieuUocTinh": "Không có việc thiếu ước tính trong bộ lọc này",
         "khongCoViecMoDuAnTeam": "Không có việc mở của dự án / nhóm đã chọn trong tuần này."
+      },
+      "clientProject": {
+        "overview": {
+          "giaTriHd": "Giá trị HĐ",
+          "giaTriHdHint": "Tổng hợp đồng và phụ lục của PRJ, chưa VAT",
+          "statusHd": "Trạng thái HĐ",
+          "soNgayChay": "Số ngày chạy",
+          "soNgay": "{count} ngày",
+          "chuaCoNgayBatDau": "Chưa có ngày bắt đầu",
+          "daThu": "Đã thu",
+          "conPhaiThu": "Còn phải thu",
+          "moChiTiet": "Bấm để xem chi tiết số liệu",
+          "chiTietSoLieu": "Chi tiết số liệu",
+          "chiTietSoLieuSub": "Hợp đồng và hóa đơn của {project}",
+          "thongTin": "Thông tin dự án",
+          "khachHang": "Khách hàng",
+          "nhanHang": "Nhãn hàng",
+          "phuLuc": "Phụ lục",
+          "hopDong": "Hợp đồng {code} · {title}",
+          "ky": "Kỳ",
+          "chuaCoKy": "Chưa có kỳ",
+          "pic": "PIC",
+          "bienBanNghiemThu": "Biên bản nghiệm thu",
+          "chuaCoMoc": "Chưa có mốc nghiệm thu",
+          "daKy": "Đã ký {month}",
+          "choKy": "Chờ ký {month}",
+          "thang": "T{month}",
+          "thangNam": "T{month}/{year}",
+          "nganSach": "Ngân sách",
+          "chuaCoNganSach": "Chưa có ngân sách",
+          "chuaGan": "Chưa gắn",
+          "prjTienNhiem": "PRJ tiền nhiệm",
+          "prjKeNhiem": "PRJ kế nhiệm"
+        },
+        "services": {
+          "dichVu": "Dịch vụ",
+          "pic": "PIC",
+          "viecMo": "Việc mở",
+          "quaHan": "Quá hạn",
+          "giaTri": "Giá trị",
+          "chuaNhap": "Chưa nhập",
+          "chuaGan": "Chưa gắn",
+          "bangDichVu": "Bảng dịch vụ của dự án",
+          "chuaCoDichVu": "Chưa có dịch vụ",
+          "ghiChuGiaTri": "Giá trị từng dịch vụ chỉ CEO và Finance thấy."
+        },
+        "tasks": {
+          "ma": "Mã",
+          "viec": "Việc",
+          "dichVu": "Dịch vụ",
+          "pic": "PIC",
+          "trangThai": "Trạng thái",
+          "chuaGiao": "Chưa giao",
+          "bangViec": "Bảng việc của dự án",
+          "chuaCoViec": "Chưa có việc",
+          "ghiChuViec": "Việc tạo trước ký được gắn sang dự án, giữ nguyên mã và lịch sử.",
+          "taoViec": "Tạo việc",
+          "viecCon": "Việc con",
+          "daTaoViec": "Đã tạo {code}",
+          "chonViecCha": "Thêm việc con",
+          "chonViecChaSub": "Chọn việc cha — việc con thêm trong chi tiết việc cha",
+          "viecCha": "Việc cha",
+          "chonViec": "Chọn việc",
+          "chuaCoViecDeThemCon": "Chưa có việc để thêm việc con",
+          "moViec": "Mở việc",
+          "huy": "Huỷ"
+        },
+        "annexFiles": {
+          "file": "File",
+          "loai": "Loại",
+          "ngay": "Ngày",
+          "moFile": "Mở file",
+          "bangFile": "File phụ lục của dự án",
+          "chuaCoFile": "Chưa có file",
+          "hopDongThanhToan": "Hợp đồng & Thanh toán",
+          "kind": {
+            "approvedQuote": "Báo giá đã duyệt",
+            "customerConfirmation": "Bằng chứng khách xác nhận",
+            "signedAnnex": "Phụ lục hai bên ký",
+            "contract": "Hợp đồng"
+          }
+        },
+        "lifecycle": {
+          "dongGiaHan": "Đóng / gia hạn",
+          "w21Title": "Đóng và gia hạn dự án",
+          "w21Sub": "Giữ lịch sử, không nhân bản công nợ.",
+          "dangTai": "Đang tải…",
+          "khongTaiDuoc": "Không tải được dữ liệu, thử lại",
+          "noRole": "Vai trò {role} không có quyền tạo PRJ.",
+          "vaiTroHienTai": "hiện tại",
+          "dongDuAn": "Đóng dự án",
+          "statusHienTai": "Trạng thái HĐ hiện tại:",
+          "viecConMo": "Việc còn mở: {count}.",
+          "viecConMoNote": "Việc còn mở không tự đóng — xử lý trước hoặc vẫn đóng.",
+          "xacNhanDaKetThuc": "Xác nhận Đã kết thúc",
+          "dangDong": "Đang đóng…",
+          "daDong": "Đã chuyển dự án sang Đã kết thúc",
+          "khongDongDuoc": "Không đóng được dự án",
+          "confirmDongTitle": "Đóng dự án {code}?",
+          "confirmDongDesc": "Trạng thái HĐ chuyển sang Đã kết thúc, không thêm ngân sách tháng mới. {count} việc còn mở giữ nguyên. Công nợ cũ vẫn theo dõi ở Finance.",
+          "huy": "Huỷ",
+          "giaHan": "Gia hạn",
+          "giaHanNote": "Chỉ sao chép danh mục dịch vụ. Không chép công nợ, thu chi, việc đã sinh.",
+          "prjTienNhiem": "PRJ tiền nhiệm",
+          "capPrjMoi": "Cấp PRJ mới",
+          "daGiaHanSang": "Đã gia hạn sang",
+          "w20Title": "Tạo Dự án và Dịch vụ",
+          "w20Sub": "Một phụ lục hai bên ký = một PRJ. Finance tạo, CEO dự phòng.",
+          "khachNhan": "Khách / Nhãn",
+          "dinhDanhPhuLuc": "Định danh phụ lục",
+          "chonPhuLuc": "Chọn phụ lục Đã ký",
+          "khongCoPhuLucHopLe": "Chưa có phụ lục Đã ký cùng Nhãn",
+          "fileHaiBenKy": "File hai bên ký",
+          "chuaCoFile": "Chưa có file",
+          "kyTu": "Kỳ — từ ngày",
+          "kyDen": "Kỳ — đến ngày",
+          "dichVu": "Dịch vụ",
+          "chuaCoDichVu": "Chưa có dịch vụ",
+          "chonDichVu": "Chọn dịch vụ",
+          "dichVuDong": "Dịch vụ dòng {index}",
+          "chonPic": "Chọn PIC",
+          "picDong": "PIC dòng {index}",
+          "khongPic": "Chưa có PIC",
+          "xoaDong": "Xoá dòng {index}",
+          "themDichVu": "Thêm dịch vụ",
+          "statusKhiTao": "Trạng thái HĐ khi tạo",
+          "canhBaoThieuFile": "Thiếu file hai bên ký thì không cấp PRJ, không có PRJ nháp.",
+          "chonPhuLucTruoc": "Chọn phụ lục hai bên ký",
+          "chonDichVuTungDong": "Chọn dịch vụ cho từng dòng",
+          "dichVuTrung": "Mỗi dịch vụ chỉ chọn 1 lần",
+          "ngayKetThucTruoc": "Ngày kết thúc phải từ ngày bắt đầu trở đi",
+          "quayLai": "Quay lại",
+          "dangCap": "Đang cấp…",
+          "capPrj": "Cấp PRJ",
+          "daCapPrj": "Đã cấp {code}",
+          "khongCapDuoc": "Không cấp được PRJ"
+        }
       }
     },
     "quickCreate": {
@@ -5505,6 +6182,17 @@
           "thaoTacQuaClaudeMcp": "Thao tác qua Claude/MCP",
           "maKH": "Mã KH",
           "nhomPhuTrach": "Nhóm phụ trách",
+          "trangThaiKhach": "Trạng thái khách",
+          "lyDoHuy": "Lý do hủy",
+          "emailNhanHoaDon": "Email nhận hoá đơn",
+          "hanThanhToan": "Hạn thanh toán (ngày)",
+          "clientStatus": {
+            "PITCHING": "Đang chào dịch vụ",
+            "ACTIVE": "Đang hoạt động",
+            "PAUSED": "Tạm hoãn",
+            "INACTIVE": "Ngưng hoạt động",
+            "CANCELLED": "Đã hủy"
+          },
           "baoGia": "Báo giá"
         },
         "customerChangeLog": {
@@ -5583,7 +6271,8 @@
           "diaChi": "Địa chỉ",
           "tags": "Nhãn",
           "phanCachBangDauPhay": "Phân cách bằng dấu phẩy, VD: vip, doanh nghiệp",
-          "ghiChu": "Ghi chú"
+          "ghiChu": "Ghi chú",
+          "nhapLyDoHuy": "Nhập lý do hủy khi chuyển khách sang Đã hủy"
         },
         "customerInfoPanel": {
           "chuaGan": "Chưa gán",
@@ -5650,7 +6339,9 @@
           "ngayTao": "Ngày tạo:",
           "ngaySua": "Ngày sửa:",
           "danhMucDoiTac": "Danh mục đối tác",
-          "doiMa": "Đổi mã"
+          "doiMa": "Đổi mã",
+          "lyDoHuy": "Lý do hủy",
+          "nhapLyDoHuy": "Nhập lý do hủy khi chuyển khách sang Đã hủy"
         },
         "customerInteractionDialog": {
           "daLuuTuongTac": "Đã lưu tương tác",
@@ -5803,7 +6494,22 @@
           "workingFiles": "Tệp làm việc",
           "chuaCo": "Chưa có",
           "email": "Email",
-          "briefKhachHang": "Brief khách hàng"
+          "briefKhachHang": "Brief khách hàng",
+          "tongQuanKhachHang": "Tổng quan khách hàng",
+          "giaTriHD": "Giá trị HĐ",
+          "chuaVATBoHDHuy": "Chưa VAT, không tính HĐ Hủy",
+          "daThu": "Đã thu",
+          "conPhaiThu": "Còn phải thu",
+          "nganSach": "Ngân sách",
+          "nhanHang": "Nhãn hàng",
+          "khachHang": "Khách hàng",
+          "nganh": "Ngành",
+          "kenh": "Kênh",
+          "statusHD": "Trạng thái HĐ",
+          "duAnHopDong": "Dự án & Hợp đồng",
+          "duAnKhongDuocXem": "{count} dự án bạn không có quyền xem",
+          "chuaCoNhanHang": "Chưa có nhãn hàng",
+          "vnd": "{value} ₫"
         },
         "customerQuickActions": {
           "daTaoDeal": "Đã tạo deal",
@@ -6107,7 +6813,8 @@
           "hienLai": "Hiện lại",
           "an": "Ẩn",
           "tenNhanMoi": "Tên nhãn mới",
-          "themNhan": "Thêm nhãn"
+          "themNhan": "Thêm nhãn",
+          "moTrangNhan": "Mở trang Nhãn"
         },
         "customerQuotesBlock": {
           "baoGia": "Báo giá",
@@ -6164,7 +6871,71 @@
             "SENT": "Đã gửi khách",
             "CONFIRMED": "Khách xác nhận",
             "SUPERSEDED": "Đã thay thế"
-          }
+          },
+          "moOTrangNhan": "Mở ở trang Nhãn"
+        },
+        "customerWorkCatalog": {
+          "title": "Danh mục việc",
+          "tomTat": "{projects} dự án · {tasks} việc",
+          "chuaCoViec": "Chưa có việc",
+          "chuaCoViecGoiY": "Dự án và việc của khách sẽ hiện ở đây, xếp theo Nhãn → Dự án → Việc → Việc con.",
+          "chuaCoQuyenGan": "Bạn chưa có quyền gắn việc cho khách này.",
+          "ganDuAn": "Gắn dự án có sẵn",
+          "ganViec": "Gắn việc có sẵn",
+          "taoViec": "Tạo việc",
+          "locTheoCot": "Lọc theo cột",
+          "locMaTieuDe": "Tìm theo mã hoặc tiêu đề",
+          "locPic": "Lọc theo PIC",
+          "locHan": "Lọc theo hạn",
+          "locTrangThai": "Lọc theo trạng thái",
+          "tatCaPic": "Mọi PIC",
+          "tatCaHan": "Mọi hạn",
+          "tatCaTrangThai": "Mọi trạng thái",
+          "chuaGiao": "Chưa giao",
+          "xoaLoc": "Xoá lọc",
+          "chiHienMotPhan": "Chỉ hiện {count} việc mới nhất của khách.",
+          "nhan": "Nhãn",
+          "nhom": "Nhóm",
+          "chuaGanNhan": "Chưa gắn nhãn",
+          "daLuuTru": "Đã lưu trữ",
+          "demNhom": "{projects} dự án · {tasks} việc",
+          "nhanTrong": "Nhãn này chưa có dự án hay việc.",
+          "duAn": "Dự án",
+          "moDuAn": "Mở dự án",
+          "demViec": "{count} việc",
+          "duAnTrong": "Dự án chưa có việc nào.",
+          "khongThuocDuAn": "Không thuộc dự án",
+          "ma": "Mã",
+          "tieuDe": "Tiêu đề",
+          "pic": "PIC",
+          "han": "Hạn",
+          "trangThai": "Trạng thái",
+          "moViecCon": "Mở việc con của {label}",
+          "thuViecCon": "Thu việc con của {label}",
+          "demViecCon": "{count} việc con",
+          "viecCon": "Việc con",
+          "moBanGoc": "Mở bản gốc",
+          "mo": "Mở",
+          "moViecCha": "Mở việc cha",
+          "moRong": "Mở {name}",
+          "thu": "Thu {name}",
+          "go": "Gỡ",
+          "goNhanKhoiKhach": "Gỡ {label} khỏi khách",
+          "goKhoiKhach": "Gỡ {label} khỏi khách?",
+          "chiGoLienKet": "Chỉ gỡ liên kết với khách — dự án / việc gốc vẫn giữ nguyên.",
+          "daGo": "Đã gỡ {label}",
+          "chuaGoDuoc": "Chưa gỡ được, thử lại",
+          "huy": "Huỷ",
+          "dangGo": "Đang gỡ…",
+          "daTao": "Đã tạo {code}",
+          "moViec": "Mở việc",
+          "moTrangNhan": "Mở trang Nhãn",
+          "moTrangNhanTen": "Mở trang Nhãn {name}"
+        },
+        "customerCommerceTab": {
+          "title": "Vận hành thương mại",
+          "moTa": "Hồ sơ vận hành của khách này. Danh sách mọi khách vẫn xem ở trang Commerce Operations.",
+          "loaiHoSo": "Loại hồ sơ vận hành"
         }
       },
       "reports": {
@@ -6198,6 +6969,534 @@
         },
         "reportSkeleton": {
           "dangTaiBaoCaoCong": "Đang tải báo cáo công việc"
+        }
+      },
+      "brandPage": {
+        "stage": {
+          "no-quote": "Chưa có báo giá",
+          "quote-pending": "Báo giá chờ duyệt",
+          "quote-approved": "Báo giá đã duyệt",
+          "awaiting-confirm": "Chờ khách xác nhận",
+          "drafting-annex": "Đang soạn phụ lục",
+          "annex-awaiting-sign": "Phụ lục chờ ký",
+          "annex-signed": "Phụ lục đã ký",
+          "prj-issued": "Đã cấp PRJ"
+        },
+        "step": {
+          "brief": "Brief & DRAFT đề xuất",
+          "quote-approved": "Báo giá CEO duyệt",
+          "quote-sent": "Gửi khách đúng bản",
+          "quote-confirmed": "Khách xác nhận",
+          "annex-approved": "CEO duyệt phụ lục",
+          "annex-signed": "Phụ lục hai bên ký",
+          "prj-issued": "Cấp PRJ"
+        },
+        "overview": {
+          "baoGiaHienTai": "Báo giá hiện tại",
+          "buocHienTai": "Bước hiện tại",
+          "viecDangMo": "Việc đang mở",
+          "viecDangMoGoiY": "Việc gắn Nhãn chưa xong",
+          "duAn": "Dự án",
+          "duAnGoiY": "Số PRJ cấp từ Nhãn",
+          "banSo": "v{version}",
+          "thongTinNhan": "Thông tin nhãn",
+          "khachHang": "Khách hàng",
+          "nganh": "Ngành",
+          "kenh": "Kênh",
+          "pic": "PIC",
+          "maNhan": "Mã nhãn",
+          "khongCoMa": "Không có mã hiển thị",
+          "luongRaTien": "Luồng ra tiền",
+          "moiBuocChiMo": "Mỗi bước chỉ mở khi bước trước xong.",
+          "daXong": "Đã xong",
+          "dangCho": "Đang chờ",
+          "chuaMo": "Chưa mở"
+        },
+        "tasks": {
+          "viec": "Việc",
+          "loai": "Loại",
+          "pic": "PIC",
+          "trangThai": "Trạng thái",
+          "chuaCoViec": "Chưa có việc",
+          "moViec": "Mở việc",
+          "tab3GhiChu": "Việc gắn Khách và Nhãn, chưa có PRJ, tạo trước khi khách xác nhận báo giá.",
+          "tab5Khoa": "🔒 Chỉ mở sau khi khách xác nhận đúng báo giá đã duyệt (tab Báo giá & xác nhận).",
+          "tab5GhiChu": "Gắn CUS và Nhãn hàng. Sau khi cấp PRJ sẽ gắn lại vào dự án, giữ ID."
+        },
+        "quotes": {
+          "cacPhienBan": "Các phiên bản báo giá",
+          "phienBan": "Phiên bản",
+          "file": "Tệp",
+          "trangThai": "Trạng thái",
+          "xemFile": "Xem tệp",
+          "banSo": "v{version}",
+          "ghiChuChiDoc": "Bản đã duyệt chỉ đọc. Sửa báo giá tạo phiên bản mới và phải duyệt lại từ đầu.",
+          "taoBaoGia": "Tạo báo giá",
+          "chuaCoBaoGia": "Chưa có báo giá",
+          "duyetVaGui": "Duyệt và gửi bản v{version}",
+          "buocMgr": "Manager rà",
+          "buocCeo": "CEO duyệt",
+          "buocGui": "Gửi đúng bản",
+          "buocXacNhan": "Khách xác nhận",
+          "daXong": "Đã xong",
+          "dangCho": "Đang chờ",
+          "chuaMo": "Chưa mở",
+          "nutNop": "Nộp để Manager rà",
+          "nutMgr": "Manager duyệt để trình CEO",
+          "nutCeo": "CEO duyệt v{version}",
+          "nutGui": "Gửi khách bản v{version}",
+          "nutSua": "Sửa, tạo v{version}",
+          "cho": {
+            "submit": "Chờ người soạn nộp báo giá để Manager rà.",
+            "mgr": "Chờ Manager rà đúng phiên bản.",
+            "ceo": "Chờ CEO duyệt đúng phiên bản.",
+            "send": "Chờ gửi khách đúng bản đã duyệt.",
+            "confirm": "Chờ Manager phụ trách khách hoặc CEO lưu xác nhận của khách."
+          },
+          "daXacNhan": "Khách đã xác nhận v{version} — {name}, ngày {date}.",
+          "xemBangChung": "Xem bằng chứng",
+          "luuXacNhanTieuDe": "Lưu xác nhận của khách",
+          "phienBanKhachXacNhan": "Phiên bản khách xác nhận",
+          "ngayXacNhan": "Ngày xác nhận",
+          "nguoiXacNhan": "Người xác nhận phía khách",
+          "bangChung": "Bằng chứng (thư, Zalo, tệp)",
+          "luuXacNhan": "Lưu xác nhận",
+          "cua1": "Cửa 1: khách xác nhận đúng bản đã duyệt và đã gửi",
+          "daCapNhat": "Đã cập nhật báo giá",
+          "chuaLuuDuoc": "Chưa lưu được — thử lại",
+          "khongTaiDuoc": "Không tải được báo giá",
+          "thuLai": "Thử lại",
+          "nhapTenNguoiXacNhan": "Nhập tên người xác nhận phía khách",
+          "chonFileBangChung": "Tải tệp hoặc dán link bằng chứng khách xác nhận",
+          "khongTaiDuocFile": "Không tải được tệp lên — thử lại",
+          "daLuuXacNhan": "Đã lưu xác nhận của khách",
+          "daLuuXacNhanCoViec": "Đã lưu xác nhận — đã tạo việc Soạn phụ lục {code} cho Finance",
+          "daCoXacNhan": "Xác nhận này đã lưu trước đó — không tạo thêm việc",
+          "status": {
+            "DRAFT": "Nháp",
+            "PENDING_MANAGER": "Chờ Manager rà",
+            "PENDING_CEO": "Chờ CEO duyệt",
+            "CEO_APPROVED": "CEO đã duyệt",
+            "SENT": "Đã gửi khách",
+            "CONFIRMED": "Khách xác nhận",
+            "SUPERSEDED": "Đã thay thế"
+          }
+        },
+        "annex": {
+          "phuLucHopDongTieuDe": "Phụ lục hợp đồng",
+          "phuLucHopDong": "Phụ lục hợp đồng · {number}",
+          "khoa": "🔒 Phụ lục chỉ mở sau khi khách xác nhận đúng báo giá đã duyệt.",
+          "chuaCoPhuLuc": "Chưa có phụ lục",
+          "chuaCoPhuLucGoiY": "Finance tạo phụ lục từ việc Soạn phụ lục, soạn bản cuối rồi trình CEO.",
+          "moPhuLuc": "Mở phụ lục",
+          "buocSoan": "Finance soạn và trình",
+          "buocCeo": "CEO duyệt bản cuối",
+          "buocKy": "Hai bên ký, lưu file",
+          "buocCap": "Cấp PRJ",
+          "daXong": "Đã xong",
+          "dangCho": "Đang chờ",
+          "chuaMo": "Chưa mở",
+          "tuBaoGia": "Từ báo giá",
+          "tuBaoGiaV": "v{version}, khách đã xác nhận",
+          "viecNguon": "Việc nguồn",
+          "nguoiSoan": "Người soạn",
+          "fileBanCuoi": "File bản cuối",
+          "fileHaiBenKy": "File hai bên ký",
+          "nutCeoDuyet": "CEO duyệt phụ lục bản cuối",
+          "nutTaiFileKy": "Tải file phụ lục hai bên ký",
+          "nutCapPRJ": "Cấp PRJ theo phụ lục",
+          "choSoan": "Chờ Finance soạn bản cuối và trình CEO.",
+          "choCeo": "Chờ CEO duyệt phụ lục bản cuối.",
+          "choKy": "Chờ Finance tải file phụ lục hai bên ký.",
+          "choCap": "Chờ người có quyền tạo PRJ cấp PRJ theo phụ lục.",
+          "khoaCap": "Chưa có file hai bên ký thì không cấp PRJ, không có PRJ nháp",
+          "khongPhuLuc": "Không có phụ lục: cấp PRJ ở chi tiết hợp đồng (Tài chính) khi đã có file hợp đồng hai bên ký.",
+          "daCap": "Đã cấp PRJ — việc trước ký đã gắn sang PRJ và Dịch vụ, giữ mã việc, file và lịch sử duyệt:",
+          "daDuyet": "Đã duyệt phụ lục",
+          "daCapPRJ": "Đã cấp {code} — gắn {count} việc trước ký",
+          "daCoPRJ": "Phụ lục này đã có PRJ: {code}",
+          "hopDongThanhToan": "Hợp đồng & Thanh toán",
+          "hopDongGoiY": "Hợp đồng của các PRJ cấp từ Nhãn này và của dự án khách chưa gắn Nhãn.",
+          "khongQuyenHopDong": "Bạn chưa có quyền xem Hợp đồng & Thanh toán của khách này."
+        },
+        "budget": {
+          "cua2": "Cửa 2 · Kế hoạch, ngân sách và yêu cầu chi",
+          "hoSo": "Hồ sơ",
+          "ky": "Kỳ",
+          "soTien": "Số tiền",
+          "trangThai": "Trạng thái",
+          "thaoTac": "Thao tác",
+          "keHoach": "Kế hoạch triển khai tháng",
+          "nganSach": "Ngân sách tháng",
+          "nganSachDuAn": "Ngân sách tháng · {project}",
+          "hanMuc": "Hạn mức",
+          "daDung": "Đã dùng",
+          "daCamKet": "Đã cam kết",
+          "conDuocDung": "Còn được dùng",
+          "kyMoiNhat": "Kỳ {period}",
+          "nutDuyetKeHoach": "CEO duyệt kế hoạch",
+          "nutDuyetNganSach": "CEO duyệt ngân sách",
+          "daDuyet": "Đã duyệt",
+          "managerTrinh": "Manager trình, CEO duyệt cuối.",
+          "khoa": "🔒 Việc thuộc kế hoạch bị khoá tới khi CEO duyệt cả kế hoạch và ngân sách.",
+          "daMo": "Đã mở: CEO đã duyệt kế hoạch và ngân sách kỳ {period}.",
+          "chuaCoKeHoach": "Chưa có kế hoạch",
+          "chuaCoKeHoachGoiY": "Manager lập kế hoạch và ngân sách tháng cho Nhãn, CEO duyệt cuối.",
+          "status": {
+            "DRAFT": "Nháp",
+            "SUBMITTED": "Đã trình",
+            "APPROVED": "CEO đã duyệt"
+          }
+        },
+        "brief": {
+          "cover": {
+            "logoAlt": "Logo nhãn",
+            "ghiChu": "Xem trước bìa theo theme đang áp dụng và Ngôn ngữ deck — deck thật soạn ở bước sau.",
+            "chuaCoTheme": "Chọn Khung báo giá (A05) hoặc một theme để xem đúng màu bìa."
+          },
+          "err": {
+            "forbidden": "Bạn không có quyền xem hoặc sửa brief của nhãn này",
+            "discountForbidden": "Chỉ CEO và Commercial Manager nhập được Discount (%)",
+            "brandNotFound": "Không tìm thấy nhãn của khách",
+            "bodyInvalid": "Dữ liệu không hợp lệ",
+            "unknownField": "Trường không hỗ trợ",
+            "fieldInvalid": "Giá trị không hợp lệ",
+            "endBeforeStart": "Kỳ kết thúc không được trước kỳ bắt đầu",
+            "channelsInvalid": "Dòng không hợp lệ — kiểm lại số và link",
+            "channelDuplicate": "Kênh này đã có dòng",
+            "channelNameRequired": "Nhập tên kênh",
+            "tooManyCustomChannels": "Tối đa 4 kênh tự đặt tên",
+            "competitorsInvalid": "Dòng không hợp lệ — kiểm lại số",
+            "competitorNameRequired": "Nhập tên đối thủ",
+            "tooManyCompetitors": "Tối đa 8 dòng đối thủ",
+            "themeInvalid": "Phần theme không hợp lệ",
+            "colorInvalid": "Mã màu phải đúng dạng #RRGGBB",
+            "conceptRequired": "Nhập tên concept",
+            "primaryRequired": "Chọn màu chính",
+            "logoInvalid": "Logo không hợp lệ — tải ảnh logo lên lại",
+            "servicesInvalid": "Kiểm lại số lượng, số tháng (1–120), discount (0–100)",
+            "serviceUnknown": "Dịch vụ đã ngừng dùng",
+            "serviceDuplicate": "Dịch vụ chọn trùng"
+          },
+          "conLoi": "Còn {count} chỗ chưa đúng — xem chữ đỏ dưới ô",
+          "daLuu": "Đã lưu brief",
+          "khongLuuDuoc": "Không lưu được brief — dữ liệu đang nhập vẫn giữ nguyên",
+          "khongTaiDuocLogo": "Không tải được logo",
+          "khongLayDuocMau": "Không lấy được màu từ ảnh này — chọn lại ảnh logo rồi thử lại",
+          "opt": {
+            "A05": {
+              "GUI_PMAX": "Gửi PMAX",
+              "KHACH_QUA_PMAX": "Khách qua PMAX",
+              "KHACH_OGS": "Khách OGS trực tiếp"
+            },
+            "A07": {
+              "QUOTE_DECK": "Báo giá và deck",
+              "QUOTE_ONLY": "Chỉ báo giá",
+              "DECK_ONLY": "Chỉ deck"
+            },
+            "A08": {
+              "VI": "Tiếng Việt",
+              "EN": "English"
+            },
+            "ynu": {
+              "YES": "Có",
+              "NO": "Không",
+              "UNKNOWN": "Chưa rõ"
+            },
+            "yn": {
+              "YES": "Có",
+              "NO": "Không"
+            },
+            "channelStatus": {
+              "SELLING": "Đang bán",
+              "NEW": "Mở mới",
+              "NONE": "Chưa có"
+            }
+          },
+          "theme": {
+            "mode": {
+              "AUTO": "Theo khung báo giá",
+              "PMAX": "PMAX theme",
+              "OGS": "OGS theme",
+              "BRAND": "Theme theo Brand"
+            },
+            "tieuDe": "Theme deck",
+            "goiY": "Mặc định theo khung báo giá: Gửi PMAX / Khách qua PMAX dùng PMAX theme, Khách OGS trực tiếp dùng OGS theme.",
+            "autoGoiY": "PMAX #0A14F0 hoặc OGS #377301 theo A05",
+            "concept": "Tên concept",
+            "logo": "Logo nhãn",
+            "doiLogo": "Đổi logo",
+            "taiLogo": "Tải logo",
+            "layMau": "Lấy màu từ logo",
+            "boLogo": "Bỏ logo",
+            "logoGoiY": "Ảnh PNG, JPG hoặc WebP, tối đa 2 MB. Lấy màu chạy ngay trên trình duyệt.",
+            "mauChinh": "Màu chính",
+            "mauPhu": "Màu phụ",
+            "mauPlaceholder": "#RRGGBB",
+            "xemTruocBia": "Xem trước bìa deck",
+            "anKhiChiBaoGia": "Đầu ra là Chỉ báo giá nên không cần theme deck."
+          },
+          "a06KhongDeck": "Không làm deck",
+          "soThang": "{count} tháng",
+          "chuaChon": "Chưa chọn",
+          "g03ChiMoKhiCo": "Chỉ nhập khi G02 là Có",
+          "linkPlaceholder": "https://…",
+          "channel": {
+            "SHOPEE": "Shopee",
+            "TIKTOK_SHOP": "TikTok Shop",
+            "LAZADA": "Lazada",
+            "WEBSITE": "Website / Eshop",
+            "FACEBOOK": "Facebook / Social commerce",
+            "ZALO": "Zalo OA / Mini App",
+            "MULTI": "Đa kênh",
+            "OTHER": "Khác"
+          },
+          "kpi": {
+            "trangThai": "Trạng thái brief",
+            "oBatBuoc": "Ô bắt buộc còn trống",
+            "oBatBuocGiaTri": "{missing}/{total}",
+            "conTrong": "Còn trống: {codes}",
+            "daDu": "Đã đủ 15 ô bắt buộc",
+            "dichVu": "Dịch vụ đã chọn",
+            "fileDraft": "File DRAFT",
+            "chuaCo": "Chưa có",
+            "soFile": "{count} file"
+          },
+          "status": {
+            "DANG_DIEN": "Đang điền",
+            "DU_THONG_TIN": "Đủ thông tin",
+            "AGENT_DANG_SOAN": "Agent đang soạn",
+            "DA_CO_DRAFT": "Đã có DRAFT"
+          },
+          "phan1": "Phần 1 · Brief",
+          "phan1GoiY": "Ô có dấu * là bắt buộc. Vẫn lưu được khi còn thiếu (bản nháp). A01, A03 lấy từ hồ sơ Nhãn; A06, B06 tự tính.",
+          "section": {
+            "A": "Thông tin chung",
+            "B1": "Đề bài",
+            "B2": "Mục tiêu & ngân sách",
+            "C": "Thị trường",
+            "D": "Hiện trạng",
+            "E": "Nhận định chung",
+            "F": "Key learnings",
+            "G": "Solution mong muốn",
+            "H": "Link & ghi chú"
+          },
+          "field": {
+            "A01": "Tên brand",
+            "A02": "Công ty sở hữu brand",
+            "A03": "Ngành hàng",
+            "A04": "Ngành hàng chi tiết và sản phẩm chủ lực",
+            "A05": "Khung báo giá",
+            "A06": "Khung báo giá và theme",
+            "A07": "Đầu ra",
+            "A08": "Ngôn ngữ deck",
+            "A09": "Hạn cần bản nháp",
+            "A10": "Hạn gửi khách hoặc PMAX",
+            "A11": "Đầu mối phía khách",
+            "B01": "Bối cảnh và vấn đề của brand",
+            "B02": "Mục tiêu kinh doanh",
+            "B03": "Mục tiêu NMV cả kỳ (₫)",
+            "B04": "Kỳ bắt đầu",
+            "B05": "Kỳ kết thúc",
+            "B06": "Số tháng",
+            "B07": "Trần tổng đầu tư của khách (₫)",
+            "B08": "Ngân sách media dự kiến cả kỳ (₫)",
+            "B09": "KPI khác khách quan tâm",
+            "C01": "Quy mô và xu hướng ngành",
+            "C02": "Khách hàng mục tiêu",
+            "C03": "Link nguồn thị trường",
+            "D01": "Tóm tắt hiện trạng kinh doanh online",
+            "D02": "Điểm mạnh của brand",
+            "D03": "Data khách đã gửi",
+            "E01": "Nhận định chung về đối thủ",
+            "F01": "Insight cần nhấn",
+            "G01": "Hướng giải pháp mong muốn",
+            "G02": "Có livestream không",
+            "G03": "Số giờ live mỗi tháng",
+            "G04": "Áp dụng commission theo NMV",
+            "H01": "Link brief gốc của khách",
+            "H02": "Link deck hoặc báo giá cũ",
+            "H03": "Ghi chú cho agent"
+          },
+          "batBuoc": "bắt buộc",
+          "h03GhiChu": "Ghi chú nội bộ, không xuất ra file.",
+          "phan2": "Phần 2 · Kênh & hiện trạng",
+          "phan2GoiY": "6 kênh cố định, thêm tối đa {max} kênh tự đặt tên. Dòng Tổng cộng chỉ để xem, không lưu.",
+          "themKenh": "Thêm kênh",
+          "col": {
+            "kenh": "Kênh",
+            "trangThai": "Trạng thái hiện tại",
+            "duaVaoDeXuat": "Đưa vào đề xuất",
+            "shops": "Số shop",
+            "nmv": "NMV TB/tháng hiện tại (₫)",
+            "ads": "Ngân sách ads TB/tháng (₫)",
+            "skus": "Số SKU đang bán",
+            "data_months": "Số tháng data",
+            "target_nmv": "Mục tiêu NMV/tháng (₫)",
+            "linkShop": "Link shop",
+            "nguon": "Nguồn số liệu",
+            "ghiChu": "Ghi chú",
+            "tenKenh": "Tên kênh",
+            "tongCong": "Tổng cộng",
+            "soKenhDeXuat": "{count} kênh đề xuất"
+          },
+          "xoaDong": "Xoá dòng",
+          "phan3": "Phần 3 · Đối thủ",
+          "phan3GoiY": "Tối đa {max} dòng.",
+          "themDoiThu": "Thêm đối thủ",
+          "chuaCoDoiThu": "Chưa có đối thủ nào — bấm Thêm đối thủ.",
+          "comp": {
+            "name": "Đối thủ (brand)",
+            "channel": "Kênh chính",
+            "price_range": "Khoảng giá bán (₫)",
+            "nmv": "Ước NMV/tháng (₫)",
+            "strengths": "Điểm mạnh",
+            "weaknesses": "Điểm yếu",
+            "selling": "Cách họ bán (live, affiliate, ads)",
+            "source": "Nguồn",
+            "pricePlaceholder": "vd 150.000–300.000"
+          },
+          "phan4": "Phần 4 · Dịch vụ",
+          "phan4GoiY": "Danh mục Dịch vụ External, không hiện giá. Dòng tính theo % không nhập số lượng. Số tháng mặc định bằng B06.",
+          "phan4GoiYStaff": "Danh mục Dịch vụ External, không hiện giá. Discount (%) chỉ CEO và Commercial Manager nhập.",
+          "chuaCoDichVu": "Danh mục Dịch vụ chưa có dòng nào.",
+          "svc": {
+            "chon": "Chọn",
+            "no": "No.",
+            "nhom": "Nhóm",
+            "ten": "Tên dịch vụ",
+            "donVi": "Đơn vị",
+            "soLuong": "Số lượng / tháng",
+            "soThang": "Số tháng",
+            "ghiChu": "Ghi chú",
+            "discount": "Discount (%)",
+            "chonDichVu": "Chọn {name}",
+            "ngungDung": "Ngừng dùng",
+            "daChon": "Đang tích {count} dịch vụ"
+          },
+          "chuaLuu": "Có thay đổi chưa lưu",
+          "luuLanCuoi": "Lưu lần cuối {time} bởi {name}",
+          "chuaCoBrief": "Nhãn chưa có brief — điền rồi bấm Lưu.",
+          "luu": "Lưu",
+          "draft": {
+            "tieuDe": "Bản DRAFT",
+            "goiY": "Proposal Agent (AG-07) soạn báo giá (Google Sheet) và deck (Google Slides) từ brief đã lưu. Chấm từng file để ghi vào Agent Scorecard.",
+            "soan": "Soạn",
+            "soanTieuDe": "Soạn báo giá và deck",
+            "xacNhanSoan": "Gửi brief này cho Proposal Agent soạn báo giá và deck?",
+            "huy": "Huỷ",
+            "conThieu": "Còn thiếu: {fields}",
+            "daGuiSoan": "Đã gửi brief cho Proposal Agent — đang soạn",
+            "lamMoi": "Làm mới",
+            "lanSoan": "Vòng {round} · {name} bấm Soạn lúc {time}",
+            "ghiChuSuaGanNhat": "Ghi chú sửa gần nhất: {note}",
+            "chuaCoDraft": "Chưa có bản DRAFT nào.",
+            "dangChoDraft": "Proposal Agent đang soạn — bấm Làm mới sau ít phút để xem bản DRAFT.",
+            "khongThucHienDuoc": "Chưa làm được — dữ liệu trên màn hình vẫn giữ nguyên, thử lại",
+            "cot": {
+              "loai": "Loại",
+              "ten": "Tên file",
+              "kiemGia": "Dòng kiểm giá",
+              "chamDiem": "Chấm điểm",
+              "baoGia": "Báo giá"
+            },
+            "kind": {
+              "QUOTATION": "Báo giá",
+              "PROPOSAL": "Deck"
+            },
+            "score": {
+              "USED_AS_IS": "Dùng nguyên",
+              "EDITED": "Có sửa",
+              "WRONG": "Sai"
+            },
+            "chamDiemFile": "Chấm điểm {name}",
+            "chamBoi": "{name} chấm lúc {time}",
+            "chuaCoDongKiemGia": "Chưa có dòng kiểm giá",
+            "duaVaoBaoGia": "Đưa vào Báo giá",
+            "xacNhanDuaVaoBaoGia": "Tạo phiên bản báo giá mới v{version} cho nhãn {brand}? Các phiên bản cũ giữ nguyên link và ngày.",
+            "taoPhienBan": "Tạo phiên bản",
+            "daTaoPhienBan": "Đã tạo phiên bản v{version}",
+            "yeuCauSua": "Yêu cầu sửa",
+            "yeuCauSuaTieuDe": "Yêu cầu Proposal Agent sửa bản DRAFT",
+            "ghiChu": "Ghi chú cần sửa",
+            "ghiChuPlaceholder": "Ví dụ: tăng số buổi livestream lên 8 buổi/tháng, deck dùng màu theo Brand",
+            "ghiChuGoiY": "Bắt buộc, tối đa {max} ký tự. Agent soạn lại theo brief mới nhất và ghi chú này.",
+            "nhapGhiChu": "Nhập ghi chú cần sửa",
+            "guiYeuCauSua": "Gửi yêu cầu sửa",
+            "daGuiYeuCauSua": "Đã gửi yêu cầu sửa — Agent đang soạn lại",
+            "luuTruoc": "Brief có thay đổi chưa lưu — bấm Lưu trước, Agent soạn theo brief đã lưu"
+          }
+        },
+        "salesTarget": {
+          "tieuDe": "Mục tiêu NMV của Nhãn",
+          "ghiChu": "Mục tiêu GMV / NMV theo tháng của Nhãn — doanh thu của khách trên sàn, không phải doanh thu OGS. Khác ô \"NMV target\" của Deal / dự án.",
+          "nam": "Năm",
+          "chonNam": "Chọn năm",
+          "khongTaiDuoc": "Không tải được mục tiêu năm này",
+          "khongUploadDuoc": "Không upload được file mục tiêu",
+          "daCapNhat": "Đã cập nhật mục tiêu năm {year}",
+          "cotChiTieu": "Chỉ tiêu",
+          "cotTongNam": "Tổng năm",
+          "cotThang": "Tháng {month}",
+          "thangNgan": "T{month}",
+          "loi": {
+            "dongCoNhan": "Dòng {row} ({label})",
+            "dong": "Dòng {row}",
+            "oCot": "{where}, cột {col}",
+            "trong": "trống",
+            "not_xlsx": "File phải là Excel .xlsx",
+            "too_big": "File quá lớn (tối đa 2 MB)",
+            "empty_sheet": "Trang tính đầu tiên trống",
+            "missing_label": "Thiếu dòng {label}",
+            "bad_header": "{where}: tiêu đề phải là \"{expected}\" (đang là \"{value}\")",
+            "unknown_label": "{where}: cột Chỉ tiêu phải là \"Target GMV\" hoặc \"Target NMV\" (đang là \"{value}\")",
+            "duplicate_label": "{where}: có 2 dòng {label} (đã có ở dòng {first})",
+            "total_mismatch": "{where}: lệch tổng 12 tháng (tổng 12 tháng là {expected})",
+            "not_number": "{where}: không phải số (\"{value}\")",
+            "empty": "{where}: ô trống",
+            "negative": "{where}: số âm",
+            "decimal": "{where}: số lẻ, chỉ nhận số nguyên",
+            "too_large": "{where}: số quá lớn"
+          },
+          "khongLuuDuoc": "Không lưu được số thực tế",
+          "daLuu": "Đã lưu số thực tế",
+          "nhapThucTeGmv": "Thực tế GMV tháng {month}",
+          "nhapThucTeNmv": "Thực tế NMV tháng {month}",
+          "tongMucTieuGmv": "Mục tiêu GMV năm {year}",
+          "tongMucTieuNmv": "Mục tiêu NMV năm {year}",
+          "luyKeGmv": "% lũy kế GMV",
+          "luyKeNmv": "% lũy kế NMV",
+          "luyKeGoiY": "{count, plural, =0 {Chưa tháng nào có số} other {Tính trên # tháng đã có số}}",
+          "chuaCoMucTieu": "Chưa có mục tiêu năm {year}",
+          "khoiMucTieu": "Mục tiêu năm {year}",
+          "khoiMucTieuGoiY": "File .xlsx theo mẫu: 2 dòng Target GMV, Target NMV × 12 tháng + Tổng năm. Upload lại thì thay mục tiêu cũ.",
+          "taiFileMau": "Tải file mẫu",
+          "uploadFile": "Upload file mục tiêu",
+          "fileCoLoi": "{count, plural, other {File có # lỗi — chưa ghi gì, sửa rồi upload lại}}",
+          "lichSu": "Lịch sử upload",
+          "chuaCoLichSu": "Chưa có lần upload nào",
+          "khongRo": "Không rõ",
+          "dangDung": "Đang dùng",
+          "bang12Thang": "Bảng 12 tháng năm {year}",
+          "bangGoiYGhi": "Nhập số thực tế từng tháng rồi bấm Lưu. Để trống = chưa có số, không tính vào lũy kế.",
+          "bangGoiYXem": "Chỉ xem — Manager hoặc nhân viên kinh doanh phụ trách nhãn nhập số thực tế.",
+          "luu": "Lưu",
+          "thang": "Tháng",
+          "mucTieuGmv": "Mục tiêu GMV",
+          "thucTeGmv": "Thực tế GMV",
+          "mucTieuNmv": "Mục tiêu NMV",
+          "thucTeNmv": "Thực tế NMV",
+          "nguoiSua": "Người sửa",
+          "luyKe": "Lũy kế",
+          "luyKeCach": "Các tháng đã có số",
+          "bieuDo": "Biểu đồ năm {year}",
+          "bieuDoGoiY": "Cột là mục tiêu, đường là thực tế",
+          "chonChiTieu": "Chọn chỉ tiêu",
+          "thayMucTieuCu": "Thay mục tiêu cũ?",
+          "thayMucTieuCuMoTa": "Năm {year} đã có mục tiêu. Mục tiêu mới sẽ thay mục tiêu đang dùng; bản cũ vẫn giữ trong lịch sử upload.",
+          "thay": "Thay mục tiêu",
+          "chartMucTieu": "Mục tiêu",
+          "chartThucTe": "Thực tế"
         }
       }
     },
@@ -6297,7 +7596,7 @@
           "inProgress": "Đang làm",
           "done": "Xong",
           "choDuyet": "Chờ duyệt",
-          "biChan": "Bị chặn",
+          "biChan": "Tạm hoãn",
           "huy": "Hủy",
           "daChepLinkMeet": "Đã chép link Meet",
           "khongChepDuocGiuChuot": "Không chép được — giữ chuột vào link để chép",
@@ -6800,7 +8099,9 @@
         "dienOBenDuoiDeLuuActive": "Điền {count} ô bên dưới để lưu trạng thái Active.",
         "chonPicDeLuuActive": "Chọn PIC nội bộ ở ô bên dưới để lưu trạng thái Active.",
         "hoTen": "Họ tên",
-        "chucVu": "Chức vụ"
+        "chucVu": "Chức vụ",
+        "nhapLyDoHuy": "Nhập lý do hủy khi chuyển khách sang Đã hủy",
+        "luuTrangThai": "Lưu trạng thái"
       },
       "epicDetailPanel": {
         "khongCapNhatDuoc": "Không cập nhật được",
@@ -7154,7 +8455,7 @@
       },
       "taskFields": {
         "blockedReasonDialog": {
-          "chuyenSangBiChan": "Chuyển sang “Bị chặn”",
+          "chuyenSangBiChan": "Chuyển sang “Tạm hoãn”",
           "lyDoBiChan": "Lý do bị chặn",
           "vdChoKhachGuiFile": "Vd: Chờ khách gửi file thiết kế",
           "batBuocNhapLyDo": "Bắt buộc nhập lý do.",
@@ -7818,7 +9119,7 @@
         "colRemaining": "Còn lại",
         "total": "Tổng",
         "close": "Xong",
-        "biChanCanLyDo": "Trạng thái Bị chặn cần lý do — nhập lý do rồi bấm Enter ở ô tên việc để tạo.",
+        "biChanCanLyDo": "Trạng thái Tạm hoãn cần lý do — nhập lý do rồi bấm Enter ở ô tên việc để tạo.",
         "hienTruongNangCao": "Hiện trường nâng cao",
         "anTruongNangCao": "Ẩn trường nâng cao",
         "themTruong": "Thêm trường",
@@ -8710,7 +10011,15 @@
         "salaryBadge": "Xem lương",
         "salaryHint": "Quyền xem lương riêng của người này (chỉ CEO bật / tắt)",
         "salaryEnabled": "Đã bật quyền xem lương cho {name}",
-        "salaryDisabled": "Đã tắt quyền xem lương riêng của {name}"
+        "salaryDisabled": "Đã tắt quyền xem lương riêng của {name}",
+        "fieldV63Role": "Vai trò V6.3",
+        "v63RoleUnset": "Chưa gán",
+        "v63RoleCeoOnly": "Chỉ CEO được gán vai CEO",
+        "v63RoleCeoLocked": "Người này đang là CEO — chỉ CEO được gán hoặc gỡ vai CEO",
+        "v63RoleReadonly": "Chỉ CEO hoặc Quản trị được đổi vai trò V6.3",
+        "v63RoleBot": "Tài khoản hệ thống không gán vai trò V6.3",
+        "v63RoleUpdated": "Đã đổi vai trò V6.3 của {name} thành {role} — người đó tải lại trang để thấy menu mới",
+        "v63RoleFailed": "Không đổi được vai trò V6.3"
       },
       "userActivity": {
         "column": "Hoạt động",
@@ -9440,6 +10749,627 @@
         "role": "Vai trò",
         "yes": "Có quyền",
         "no": "Không có quyền"
+      },
+      "tabImport": "Nhập dữ liệu lần đầu",
+      "subtitle": "Điều khiển Agent, từ điển KPI, nhập dữ liệu và quyền theo vai trò. Mặc định chỉ CEO.",
+      "tabAgents": "Điều khiển Agent",
+      "agents": {
+        "statEnabled": "Agent đang bật",
+        "statEnabledValue": "{n} / {total}",
+        "statRunsToday": "Lượt chạy hôm nay",
+        "statApprovals": "Đề xuất chờ duyệt",
+        "statErrors": "Lỗi 7 ngày qua",
+        "emptyTitle": "Chưa có agent nào",
+        "emptyHint": "Agent được tạo ở phía hệ thống và hiện ở Người dùng → Agent AI.",
+        "read": "Đọc:",
+        "write": "Quyền ghi:",
+        "writeReadOnly": "Chỉ đọc — không ghi",
+        "schedule": "Lịch:",
+        "scheduleValue": "{schedule} · Lần chạy gần nhất: {last}",
+        "never": "Chưa chạy",
+        "none": "—",
+        "statusOn": "Đang bật",
+        "statusPaused": "Tạm dừng",
+        "statusPausedCap": "Tạm dừng: chạm trần tháng",
+        "statusWaiting": "Chờ duyệt",
+        "stop": "Dừng Agent",
+        "start": "Bật Agent",
+        "startNeedsOwner": "Cần chọn Agent owner trước",
+        "owner": "Agent owner",
+        "noOwner": "Chưa chọn",
+        "capPerTask": "Trần mỗi việc",
+        "capMonthly": "Trần tháng",
+        "monthCost": "Chi phí tháng / Trần tháng",
+        "notSet": "Chưa đặt",
+        "vndValue": "{value} ₫",
+        "usdValue": "{value} USD",
+        "costLog": "Nhật ký chi phí",
+        "editCaps": "Sửa trần",
+        "open": "Mở hồ sơ",
+        "costSection": "Chi phí agent",
+        "recentTitle": "Nhật ký chạy gần nhất",
+        "recentTime": "Thời gian",
+        "recentAgent": "Agent",
+        "recentResult": "Kết quả",
+        "recentOk": "Thành công",
+        "recentFail": "Lỗi",
+        "recentEmpty": "Chưa có lượt chạy nào.",
+        "footNote": "Quy tắc chung: Agent không xóa dữ liệu thật, chỉ đọc nguồn được cấp quyền. Dữ liệu HR, FIN khi nhập thử dùng số giả. Khóa API chỉ lưu trên máy chủ.",
+        "rateTitle": "Tỷ giá USD→₫",
+        "rateHint": "Dùng để đổi chi phí agent (USD) sang ₫ và so với trần. Đổi tỷ giá thì chi phí tháng tính lại theo tỷ giá mới.",
+        "rateNotSet": "Chưa đặt tỷ giá",
+        "rateNotSetHint": "Chưa đặt tỷ giá — chưa đổi được chi phí sang ₫ nên hệ thống chưa kiểm trần chi phí.",
+        "rateLabel": "1 USD bằng (₫)",
+        "rateSave": "Lưu tỷ giá",
+        "rateSaved": "Đã lưu tỷ giá",
+        "rateValue": "1 USD = {rate} ₫",
+        "rateUpdated": "Cập nhật {time}",
+        "saving": "Đang lưu…",
+        "viewOnlyCaps": "Chỉ CEO sửa trần chi phí và tỷ giá.",
+        "capsTitle": "Trần chi phí — {name}",
+        "capsHint": "Số nguyên ₫ từ 1 đến 2.000.000.000. Để trống = chưa đặt (không kiểm trần đó).",
+        "capsSaved": "Đã lưu trần chi phí",
+        "capsResumed": "Đã lưu trần — agent tự chạy lại",
+        "capsNoChange": "Không có gì thay đổi",
+        "stopTitle": "Dừng {name}?",
+        "stopBody": "Agent không nhận việc mới. Việc đang làm dở vẫn cập nhật được.",
+        "startTitle": "Bật {name}?",
+        "startBody": "Agent nhận việc mới ngay ở lượt hỏi kế tiếp.",
+        "reason": "Lý do (bắt buộc)",
+        "stopped": "Đã dừng agent",
+        "started": "Đã bật agent",
+        "costLogTitle": "Nhật ký chi phí — {name}",
+        "month": "Tháng",
+        "logTime": "Thời điểm",
+        "logTask": "Mã việc",
+        "logUsd": "Chi phí USD",
+        "logVnd": "Chi phí ₫",
+        "missingCost": "chưa đủ dữ liệu chi phí",
+        "logEmpty": "Chưa có lượt chạy nào trong tháng này.",
+        "loading": "Đang tải…",
+        "prev": "Trang trước",
+        "next": "Trang sau",
+        "pageInfo": "Trang {page} / {pages} · {total} lượt",
+        "loadError": "Không tải được nhật ký chi phí — thử lại.",
+        "close": "Đóng"
+      },
+      "import": {
+        "statRows": "Tổng dòng",
+        "statValid": "Hợp lệ",
+        "statInvalid": "Dòng lệch cần xử lý",
+        "statSources": "Nguồn đã xong",
+        "statSourcesValue": "{n} / {total}",
+        "sourcesTitle": "Nguồn dữ liệu",
+        "processNote": "Quy trình: tải file lên, xem trước, đối chiếu dòng lệch, CEO xác nhận, sau đó nhập trên OS. Nhập một lần, không ghi đè dữ liệu đã có.",
+        "colSource": "Nguồn",
+        "colContent": "Nội dung",
+        "colRows": "Tổng dòng",
+        "colValid": "Hợp lệ",
+        "colInvalid": "Lệch",
+        "colStatus": "Trạng thái",
+        "upload": "Tải file lên",
+        "viewInvalid": "Xem dòng lệch",
+        "status": {
+          "waiting": "Chờ đối chiếu",
+          "reconciled": "Đã đối chiếu",
+          "imported": "Đã nhập",
+          "notStarted": "Chưa làm"
+        },
+        "source": {
+          "salesMaster": {
+            "name": "SALES Master",
+            "content": "Khách hàng"
+          },
+          "hrMaster": {
+            "name": "HR Master",
+            "content": "Hồ sơ nhân sự"
+          },
+          "finOperations": {
+            "name": "FIN Operations",
+            "content": "Thu chi, hóa đơn"
+          },
+          "financialModel": {
+            "name": "Financial Model",
+            "content": "Kế hoạch tài chính"
+          },
+          "commercial": {
+            "name": "Commercial",
+            "content": "Số liệu kinh doanh"
+          }
+        },
+        "customerTitle": "Khách hàng (SALES Master)",
+        "targetSpace": "Nhập vào không gian khách hàng: {name}",
+        "template": "Tải file mẫu",
+        "templateFileName": "mau-nhap-khach-hang.csv",
+        "chooseFile": "Chọn file khách hàng",
+        "uploadPreview": "Tải lên và xem trước",
+        "uploading": "Đang đọc file…",
+        "fileHint": "File .xlsx (tab “Customer & Deal Reference”) hoặc .csv theo file mẫu, tối đa 2 MB và 500 dòng.",
+        "uploaded": "Đã đọc file: {valid} dòng hợp lệ, {invalid} dòng lệch. Lô đang chờ CEO xác nhận.",
+        "importedNotice": "Đã nhập lúc {time} bởi {name}. Nhập một lần, không ghi đè dữ liệu đã có",
+        "importedSummary": "Lô {code} · {created} khách đã tạo · {invalid} dòng lệch bỏ qua · file {file}",
+        "undo": "Hoàn tác lô",
+        "undoTitle": "Hoàn tác lô {code}?",
+        "undoBody": "Xoá {created} khách do lô này tạo. Khách đã có dữ liệu gắn (dự án, hợp đồng…) hoặc đã bị sửa thì không hoàn tác được. Sau khi hoàn tác có thể nhập lại.",
+        "undone": "Đã hoàn tác lô — xoá {count} khách",
+        "blockerEdited": "đã bị sửa sau khi nhập",
+        "blockerLinked": "đã có dữ liệu gắn ({detail})",
+        "batchTitle": "Lô {code} · {file}",
+        "batchPending": "Chờ xác nhận",
+        "batchUploaded": "Tải lên {time} bởi {name}",
+        "onlyInvalid": "Chỉ dòng lệch",
+        "cancel": "Huỷ lô",
+        "cancelled": "Đã huỷ lô",
+        "confirm": "Xác nhận nhập",
+        "waitCeo": "Chờ CEO xác nhận",
+        "confirmTitle": "Xác nhận nhập lô {code}?",
+        "confirmBody": "Nhập {valid} dòng hợp lệ thành khách mới. {invalid} dòng lệch được bỏ qua. Không khách cũ nào bị sửa. Mỗi loại dữ liệu chỉ nhập một lần.",
+        "confirmed": "Đã nhập {created} khách",
+        "colRow": "Dòng",
+        "colCode": "Customer_ID",
+        "colName": "Tên khách hàng",
+        "colOwner": "Phụ trách",
+        "colLeadSource": "Nguồn",
+        "colResult": "Kết quả",
+        "rowValid": "Hợp lệ",
+        "noInvalid": "Không có dòng lệch.",
+        "totalsLine": "{valid} hợp lệ, {invalid} lệch",
+        "kind": {
+          "missing": "Thiếu ô bắt buộc",
+          "format": "Sai định dạng",
+          "duplicate": "Trùng khách đã có",
+          "duplicateFile": "Trùng trong file"
+        },
+        "reason": {
+          "missingCode": "Thiếu Customer_ID",
+          "missingName": "Thiếu Tên khách hàng",
+          "badCode": "Mã “{code}” không đúng dạng CUS + số (vd CUS012)",
+          "nameTooLong": "Tên khách dài quá {max} ký tự",
+          "ownerNotFound": "Phụ trách “{owner}” không khớp người dùng nào",
+          "ownerAmbiguous": "Phụ trách “{owner}” khớp nhiều người: {users}",
+          "ownerNotMember": "{user} chưa là thành viên không gian khách hàng",
+          "sourceNotFound": "Nguồn “{source}” không có trong danh mục",
+          "dupCode": "Đã có khách {os}",
+          "dupName": "Đã có khách cùng tên: {os}",
+          "dupFile": "Trùng với dòng {row} trong file"
+        },
+        "error": {
+          "needFile": "Chọn file khách hàng trước",
+          "fileType": "Chỉ nhận file .xlsx hoặc .csv",
+          "fileTooBig": "File quá {max} MB",
+          "fileEmpty": "File trống",
+          "fileUnreadable": "Không đọc được file — kiểm tra lại file theo file mẫu",
+          "fileMissingTab": "File không có tab “{tab}” (đang có: {tabs})",
+          "fileMissingColumns": "Tab “{tab}” thiếu cột {columns} — dùng đúng file mẫu",
+          "fileTooManyRows": "File có {count} dòng, tối đa {max} dòng",
+          "fileNoRows": "File không có dòng dữ liệu nào",
+          "noCrmSpace": "Chưa có không gian khách hàng (CRM) để nhận khách — tạo trước",
+          "alreadyImported": "Khách hàng đã nhập lúc {time} bởi {name}. Muốn nhập lại thì CEO hoàn tác lô cũ trước.",
+          "alreadyImportedShort": "Khách hàng đã có lô Đã nhập — tải lại trang",
+          "notFound": "Không tìm thấy lô {code}",
+          "notPending": "Lô {code} không còn ở trạng thái Chờ xác nhận — tải lại trang",
+          "nothingValid": "Không có dòng hợp lệ nào để nhập",
+          "alreadyUndone": "Lô {code} đã hoàn tác",
+          "notImported": "Lô {code} chưa nhập — không có gì để hoàn tác",
+          "undoBlocked": "Không hoàn tác được: {count} khách đã có dữ liệu gắn hoặc đã bị sửa — không xoá gì",
+          "undoFailed": "Không hoàn tác được lô — thử lại",
+          "unknown": "Có lỗi, thử lại"
+        }
+      }
+    },
+    "attendance": {
+      "tabMine": "Chấm công của tôi",
+      "tabsLabel": "Các thẻ của trang Chấm công & OT",
+      "todayTitle": "Hôm nay",
+      "cardTitle": "Chấm công hôm nay",
+      "checkIn": "Check IN",
+      "checkOut": "Check OUT",
+      "inLabel": "Giờ IN",
+      "outLabel": "Giờ OUT",
+      "saving": "Đang ghi…",
+      "empty": "—",
+      "stateNone": "Hôm nay chưa chấm công",
+      "stateIn": "Đã Check IN, nhớ Check OUT khi về",
+      "stateDone": "Hôm nay đã chấm đủ",
+      "serverTimeNote": "Giờ ghi theo đồng hồ máy chủ, giờ Việt Nam. Không lưu vị trí.",
+      "errorAlreadyIn": "Hôm nay đã Check IN",
+      "errorAlreadyOut": "Hôm nay đã Check OUT",
+      "errorNotIn": "Chưa Check IN",
+      "errorUnauthorized": "Bạn cần đăng nhập lại",
+      "errorGeneric": "Không ghi được giờ chấm công. Thử lại sau ít giây.",
+      "historyTitle": "Lịch sử chấm công",
+      "monthLabel": "Tháng {month}/{year}",
+      "prevMonth": "Tháng trước",
+      "nextMonth": "Tháng sau",
+      "colDate": "Ngày",
+      "colIn": "Giờ IN",
+      "colOut": "Giờ OUT",
+      "colTotal": "Tổng giờ",
+      "total": "{hours} giờ {minutes} phút",
+      "historyEmpty": "Chưa có dữ liệu chấm công tháng này",
+      "historyEmptyHint": "Bấm Check IN mỗi ngày khi bắt đầu làm việc và Check OUT khi về.",
+      "loadError": "Không tải được dữ liệu chấm công",
+      "viewHistory": "Xem lịch sử",
+      "tabMyOt": "OT của tôi",
+      "tabOtApprove": "Duyệt OT",
+      "tabReport": "Báo cáo",
+      "ot": {
+        "status": {
+          "pending_mgr": "Chờ Manager duyệt",
+          "pending_hr": "Chờ HR duyệt",
+          "pending_ceo": "Chờ CEO duyệt",
+          "approved": "Đã duyệt",
+          "returned": "Trả sửa"
+        },
+        "type": {
+          "weekday": "Ngày thường",
+          "weekend": "T7 CN",
+          "holiday": "Lễ"
+        },
+        "empty": "—",
+        "loadError": "Không tải được danh sách phiếu OT",
+        "errorUnauthorized": "Bạn cần đăng nhập lại",
+        "errorForbidden": "Bạn không có quyền làm việc này",
+        "errorNetwork": "Không có kết nối, thử lại",
+        "errorGeneric": "Chưa xử lý được, thử lại sau ít giây",
+        "col": {
+          "code": "Mã",
+          "date": "Ngày",
+          "time": "Từ–Đến",
+          "hours": "Giờ",
+          "type": "Loại",
+          "description": "Nội dung",
+          "status": "Trạng thái",
+          "returnReason": "Lý do trả sửa",
+          "user": "Người gửi",
+          "department": "Bộ phận",
+          "pick": "Chọn",
+          "action": "Thao tác"
+        },
+        "mine": {
+          "title": "Phiếu OT của tôi",
+          "subtitle": "Số giờ do hệ thống tính. Phiếu được duyệt lần lượt Manager → HR → CEO.",
+          "submit": "Gửi OT",
+          "empty": "Bạn chưa có phiếu OT nào",
+          "emptyHint": "Bấm Gửi OT để gửi phiếu làm thêm giờ.",
+          "resubmit": "Sửa và gửi lại",
+          "sent": "Đã gửi phiếu {code}, chờ Manager duyệt",
+          "resent": "Đã gửi lại phiếu {code}, chờ Manager duyệt"
+        },
+        "form": {
+          "titleNew": "Gửi OT",
+          "titleEdit": "Sửa và gửi lại {code}",
+          "date": "Ngày",
+          "from": "Từ giờ",
+          "to": "Đến giờ",
+          "type": "Loại OT",
+          "description": "Nội dung công việc",
+          "descriptionPlaceholder": "Việc đã làm trong giờ OT",
+          "hours": "Số giờ",
+          "hoursHint": "Hệ thống tính lại khi gửi",
+          "toBeforeFrom": "Đến giờ phải sau Từ giờ. OT qua nửa đêm thì tách thành 2 phiếu.",
+          "submit": "Gửi",
+          "resubmit": "Gửi lại",
+          "saving": "Đang gửi…",
+          "cancel": "Huỷ",
+          "returnReason": "Lý do trả sửa"
+        },
+        "approve": {
+          "title": "Phiếu OT chờ bạn duyệt",
+          "subtitle": {
+            "mgr": "Phiếu của nhân viên bạn quản lý đang Chờ Manager duyệt.",
+            "hr": "Phiếu đang Chờ HR duyệt.",
+            "ceo": "Phiếu đang Chờ CEO duyệt."
+          },
+          "selectAll": "Chọn tất cả",
+          "selectRow": "Chọn phiếu {code}",
+          "selected": "Đã chọn {count} phiếu",
+          "approve": "Duyệt",
+          "return": "Trả sửa",
+          "working": "Đang xử lý…",
+          "empty": "Không có phiếu nào chờ bạn duyệt",
+          "emptyHint": "Phiếu tới cấp duyệt của bạn sẽ hiện ở đây.",
+          "approved": "Đã duyệt {count} phiếu",
+          "returned": "Đã trả sửa {count} phiếu",
+          "returnTitle": "Trả sửa {count} phiếu OT",
+          "returnReason": "Lý do trả sửa",
+          "returnPlaceholder": "Nêu điều cần sửa, người gửi sẽ thấy lý do này",
+          "returnHint": "Bắt buộc nhập lý do. Phiếu về người gửi để sửa và gửi lại."
+        },
+        "report": {
+          "period": "Kỳ",
+          "department": "Bộ phận",
+          "allDepartments": "Tất cả bộ phận",
+          "export": "Xuất Excel theo file HR Master",
+          "exporting": "Đang xuất…",
+          "lock": "Khoá kỳ",
+          "locked": "Đã khoá",
+          "lockTitle": "Khoá kỳ {period}?",
+          "lockDescription": "Hệ thống chốt số giờ OT đã duyệt của mọi nhân viên trong kỳ. Sau khi khoá, không gửi, sửa hay duyệt phiếu OT trong kỳ này được nữa và chưa mở lại được.",
+          "lockPending": "Kỳ còn {count} phiếu đang chờ duyệt. Khoá rồi các phiếu này không duyệt được nữa.",
+          "lockConfirm": "Khoá kỳ",
+          "locking": "Đang khoá…",
+          "lockedToast": "Đã khoá kỳ {period}",
+          "attendanceTitle": "Báo cáo chấm công · kỳ {period}",
+          "attendanceNote": "Các cột số sẽ có khi phần Chấm công có quy tắc tính công.",
+          "otTitle": "Báo cáo OT · kỳ {period}",
+          "otNote": "Tự tổng hợp từ Check IN OUT và phiếu OT đã duyệt đủ 3 cấp. Cột theo file HR Master (tab 04 Attendance, 05 Timesheet Import). Tiền OT không hiện ở đây, tính trong bảng lương có quyền riêng.",
+          "lockedNote": "Kỳ đã khoá. Số giờ lấy từ bản chốt.",
+          "empty": "Không có nhân viên nào trong bộ lọc này",
+          "emptyHint": "Đổi Kỳ hoặc Bộ phận để xem.",
+          "loadError": "Không tải được báo cáo",
+          "col": {
+            "period": "Kỳ",
+            "empId": "Emp_ID",
+            "name": "Họ tên",
+            "stdDays": "Công chuẩn",
+            "workedDays": "Công thực tế",
+            "paidLeave": "Nghỉ phép",
+            "unpaidLeave": "Nghỉ không phép",
+            "mealDays": "Ngày PC cơm",
+            "otWeekday": "Giờ OT ngày thường",
+            "otWeekend": "Giờ OT T7 CN",
+            "otHoliday": "Giờ OT lễ",
+            "otTotal": "Tổng giờ đã duyệt",
+            "pending": "Phiếu đang chờ"
+          },
+          "none": "Chưa có",
+          "cards": {
+            "label": "Tóm tắt kỳ {period}",
+            "stdDays": "Công chuẩn kỳ",
+            "late": "Vào trễ trong kỳ",
+            "otApproved": "Giờ OT đã duyệt",
+            "otLockedHint": "Theo bản chốt kỳ",
+            "pending": "Phiếu OT đang chờ",
+            "pendingHint": "Chờ Manager, HR hoặc CEO duyệt"
+          }
+        }
+      },
+      "late": "Vào trễ"
+    },
+    "companyHub": {
+      "filters": {
+        "department": "Bộ phận",
+        "type": "Loại tài liệu",
+        "from": "Cập nhật từ",
+        "to": "Đến",
+        "clear": "Xóa lọc",
+        "dateRangeInvalid": "Ngày Từ đang sau ngày Đến — chưa lọc theo ngày.",
+        "groupsAria": "Nhóm tài liệu",
+        "allChip": "Tất cả ({count})",
+        "chip": "{label} ({count})",
+        "noMatch": "Không có tài liệu khớp bộ lọc",
+        "noMatchHint": "Bỏ bớt bộ lọc hoặc chọn nhóm khác.",
+        "resultCount": "{count} tài liệu",
+        "barAria": "Bộ lọc tài liệu"
+      },
+      "fields": {
+        "department": "Bộ phận",
+        "group": "Nhóm",
+        "groupHint": "Tài liệu hiện ở chip nhóm này trên đầu danh sách."
+      },
+      "department": {
+        "all": "Tất cả bộ phận",
+        "ceo": "CEO",
+        "commercial": "Commercial",
+        "fin": "FIN",
+        "people": "People"
+      },
+      "hubGroup": {
+        "company_profile": "Hồ sơ công ty",
+        "brand": "Thương hiệu",
+        "policy": "Nội quy & chính sách",
+        "quote_contract": "Báo giá & hợp đồng",
+        "sop_ops": "SOP vận hành",
+        "sop_fin": "SOP tài chính",
+        "os_guide": "Hướng dẫn OS",
+        "ecom_training": "Đào tạo E-commerce",
+        "reference": "Tham khảo",
+        "shopee": "Shopee",
+        "tiktok": "Tiktok",
+        "metric": "Metric",
+        "ai": "AI",
+        "others": "Others"
+      },
+      "errors": {
+        "departmentInvalid": "Bộ phận không hợp lệ",
+        "groupRequired": "Chọn nhóm"
+      }
+    },
+    "home": {
+      "tieuDe": "Trang chủ",
+      "dangTai": "Đang tải…",
+      "xemTatCa": "Xem tất cả",
+      "cardError": "Không tải được thẻ này.",
+      "pageError": "Không tải được Trang chủ",
+      "status": {
+        "TODO": "Cần làm",
+        "IN_PROGRESS": "Đang làm",
+        "IN_REVIEW": "Chờ duyệt",
+        "BLOCKED": "Bị chặn",
+        "DONE": "Hoàn thành",
+        "CANCELLED": "Hủy"
+      },
+      "tasks": {
+        "title": "Việc hôm nay",
+        "empty": "Hôm nay chưa có việc",
+        "homNay": "Hạn hôm nay",
+        "quaHan": "Quá hạn {days, plural, other {# ngày}}"
+      },
+      "customers": {
+        "title": "Khách và dự án của tôi",
+        "empty": "Chưa có khách phụ trách",
+        "soDuAn": "{count, plural, other {# dự án}}",
+        "giaTriHd": "Giá trị HĐ"
+      },
+      "notices": {
+        "title": "Thông báo công ty",
+        "empty": "Chưa có thông báo",
+        "moHub": "Mở Company Hub",
+        "tab": {
+          "info": "Company Info",
+          "market": "Market Update"
+        }
+      },
+      "onboarding": {
+        "title": "Bắt đầu với Ogs OS",
+        "steps": {
+          "findTasks": {
+            "title": "Tìm việc",
+            "hint": "Xem việc được giao trong Việc của tôi"
+          },
+          "openClients": {
+            "title": "Mở khách và dự án",
+            "hint": "Xem hồ sơ khách và dự án nhóm mình phụ trách"
+          },
+          "submitResult": {
+            "title": "Nộp kết quả",
+            "hint": "Mở việc, nộp kết quả và gửi duyệt"
+          }
+        }
+      },
+      "brandNmv": {
+        "title": "Mục tiêu NMV của Nhãn",
+        "empty": "Chưa có mục tiêu NMV",
+        "thangNay": "Tháng này: {actual} / {target}",
+        "luyKe": "Lũy kế {pct}"
+      }
+    },
+    "financeHome": {
+      "tieuDe": "Trang chủ Finance",
+      "dangTai": "Đang tải…",
+      "pageError": "Không tải được Trang chủ Finance",
+      "chuaCoDuLieu": "Chưa có dữ liệu",
+      "xemTatCa": "Xem tất cả",
+      "actions": {
+        "label": "Thao tác nhanh",
+        "addIncome": "+ Nhập Thu",
+        "addExpense": "+ Nhập Chi",
+        "reconcile": "Đối soát ngân hàng"
+      },
+      "stats": {
+        "receivable": "Phải thu",
+        "receivableHint": "Hóa đơn Doanh thu chưa thu đủ tới ngày {date} (gồm VAT)",
+        "payable": "Phải trả",
+        "payableHint": "Khoản chi chưa trả tới ngày {date} (gồm VAT)",
+        "bank": "Số dư ngân hàng",
+        "chuaCoSaoKe": "Chưa có sao kê",
+        "chuaGhiTaiKhoan": "Chưa ghi tài khoản",
+        "openTasks": "Việc mở",
+        "openTasksHint": "Việc Finance chưa xong mà bạn được xem"
+      },
+      "dueTasks": {
+        "title": "Việc sắp đến hạn",
+        "homNay": "Hạn hôm nay",
+        "han": "Hạn {date}"
+      },
+      "attention": {
+        "title": "Công nợ cần chú ý",
+        "soHd": "Số HĐ {no}",
+        "chuaGanKhach": "Chưa gắn khách",
+        "han": "Hạn {date}",
+        "quaHan": "Quá hạn",
+        "sapDenHan": "Sắp đến hạn",
+        "thuMotPhan": "Thu một phần",
+        "conThieu": "Còn thiếu"
+      },
+      "recurring": {
+        "title": "Lịch định kỳ tháng này",
+        "ky": "Kỳ {period}"
+      }
+    },
+    "accountMenu": {
+      "menuTaiKhoan": "Menu tài khoản",
+      "moMenuTaiKhoan": "{name} — mở menu tài khoản",
+      "dong": "Đóng",
+      "trangKhac": "Trang khác",
+      "dangTai": "Đang tải…",
+      "luonNhan": "Luôn nhận",
+      "khongTaiDuocThongBao": "Không tải được cài đặt thông báo — thử lại sau",
+      "item": {
+        "profile": "Hồ sơ cá nhân",
+        "appearance": "Giao diện",
+        "language": "Ngôn ngữ",
+        "notifications": "Cài đặt thông báo",
+        "shortcuts": "Phím tắt",
+        "company-settings": "Cài đặt công ty",
+        "my-team": "Team của tôi",
+        "staff-accounts": "Quản lý tài khoản nhân viên",
+        "help": "Trợ giúp và Gửi góp ý",
+        "logout": "Đăng xuất"
+      },
+      "thongBao": {
+        "assign": "Giao việc",
+        "approve": "Chờ duyệt",
+        "due": "Nhắc hạn",
+        "chat": "Bình luận và nhắc tên"
+      },
+      "phim": {
+        "timKiem": "Tìm kiếm",
+        "dongCuaSo": "Đóng cửa sổ",
+        "taoNhanh": "Tạo nhanh",
+        "chuaChot": "Chưa chốt"
+      },
+      "congTy": {
+        "system": "Hệ thống",
+        "roles": "Quyền theo vai trò",
+        "agents": "Agent Control"
+      }
+    },
+    "peopleHome": {
+      "tieuDe": "Trang chủ People",
+      "dangTai": "Đang tải…",
+      "pageError": "Không tải được Trang chủ People",
+      "sectionError": "Không tải được phần này.",
+      "noRecruitData": "Chưa có dữ liệu tuyển dụng",
+      "stats": {
+        "active": "Nhân sự đang làm",
+        "activeHint": "Thử việc và Đang làm",
+        "openPositions": "Vị trí đang tuyển",
+        "resigned": "Nghỉ việc 12 tháng",
+        "resignedHint": "Tính từ lịch sử thay đổi",
+        "missing": "Hồ sơ còn thiếu",
+        "missingHint": "Trống ngày sinh, CCCD, SĐT, liên hệ khẩn cấp, phòng ban hoặc hợp đồng"
+      },
+      "byDepartment": {
+        "title": "Nhân sự theo bộ phận",
+        "empty": "Chưa có nhân sự đang làm",
+        "noDepartment": "Chưa có phòng"
+      },
+      "byContract": {
+        "title": "Nhân sự theo loại hợp đồng",
+        "empty": "Chưa có nhân sự đang làm",
+        "noContract": "Chưa có hợp đồng"
+      },
+      "soNguoi": "{count, plural, other {# người}}",
+      "chartLabel": "{name}: {count, plural, other {# người}}",
+      "funnel": {
+        "title": "Phễu tuyển dụng",
+        "steps": {
+          "newCv": "CV mới",
+          "screening": "Sàng lọc",
+          "interview": "Phỏng vấn",
+          "offer": "Offer",
+          "hired": "Nhận việc"
+        }
+      },
+      "upcoming": {
+        "title": "Sắp tới",
+        "hint": "30 ngày tới",
+        "empty": "Không có mốc nào trong 30 ngày tới",
+        "homNay": "Hôm nay",
+        "conNgay": "Còn {days, plural, other {# ngày}}",
+        "kind": {
+          "birthday": "Sinh nhật",
+          "probationEnd": "Hết thử việc",
+          "contractEnd": "Hết hợp đồng"
+        }
+      },
+      "tasks": {
+        "title": "Việc People",
+        "empty": "Không có việc nào chưa xong",
+        "chuaCoHan": "Chưa có hạn",
+        "han": "Hạn {date}"
       }
     }
   },
@@ -9469,7 +11399,7 @@
       "IN_PROGRESS": "Đang làm",
       "IN_REVIEW": "Chờ duyệt",
       "DONE": "Xong",
-      "BLOCKED": "Bị chặn",
+      "BLOCKED": "Tạm hoãn",
       "CANCELLED": "Hủy"
     },
     "workStage": {
@@ -9698,12 +11628,11 @@
       "history": "Lịch sử thay đổi"
     },
     "customerProfileTab": {
+      "list": "Danh sách",
       "overview": "Tổng quan",
       "info": "Thông tin & Đầu mối",
-      "deals": "Deal",
-      "work": "Dự án & Việc",
-      "activity": "Hoạt động",
-      "finance": "Hợp đồng & Thanh toán"
+      "catalog": "Danh mục việc",
+      "commerce": "Vận hành thương mại"
     },
     "customerColumn": {
       "name": "Khách hàng",
@@ -9734,24 +11663,6 @@
       "weaknesses": "Điểm yếu",
       "notes": "Ghi chú",
       "createdAt": "Ngày tạo"
-    },
-    "ceoKind": {
-      "deals": "Deal cần chốt",
-      "projects": "Dự án đang chạy",
-      "overdue": "Việc quá hạn",
-      "review": "Việc chờ duyệt"
-    },
-    "ceoKindSource": {
-      "deals": "Deal – mọi không gian CRM bạn được xem",
-      "projects": "Dự án – mọi không gian bạn được xem",
-      "overdue": "Việc – mọi không gian bạn được xem",
-      "review": "Việc – mọi không gian bạn được xem"
-    },
-    "ceo": {
-      "CEO_NOT_AVAILABLE": "Chưa có",
-      "CEO_NO_REVIEW_REASON": "hệ thống chưa có trạng thái Chờ duyệt",
-      "CEO_NO_SPACE_REASON": "bạn chưa được xem không gian nào",
-      "CEO_REVENUE_REASON": "chưa có nguồn số thu / đối soát"
     },
     "nav": {
       "label": {
@@ -9804,7 +11715,8 @@
         "peopleHome": "Trang chủ People",
         "attendance": "Chấm công & OT",
         "commercialOps": "Commercial Operations",
-        "moduleMap": "Bản đồ module & quyền"
+        "moduleMap": "Bản đồ module & quyền",
+        "myTeam": "Team của tôi"
       }
     },
     "menu": {
@@ -9958,11 +11870,6 @@
       "AGENT_PICKS_LABEL": "Để agent chọn",
       "UNTESTED_HEADING": "Chưa kiểm thử được — PIC cần kiểm tay trước khi duyệt",
       "MERGE_CONFLICT_NOTICE": "Chưa gộp — mã xung đột với nhánh phát triển. Agent Dev đang giải xung đột, sau đó kiểm lại (Agent Review → UI/UX → Agent Tester) và cần duyệt lại.",
-      "CEO_DATE_ERROR": "Ngày không hợp lệ",
-      "CEO_DENIED": "Bạn không có quyền xem Tổng quan CEO",
-      "CEO_NOT_AVAILABLE": "Chưa có",
-      "CEO_PERIOD_ERROR": "Từ ngày phải trước hoặc bằng Đến ngày",
-      "CEO_REVENUE_REASON": "chưa có nguồn số thu / đối soát",
       "TASK_GONE": "Việc không còn",
       "TASK_HIDDEN": "Việc bạn không có quyền xem",
       "WEBSITE_INVALID": "Website phải bắt đầu bằng http:// hoặc https://",
@@ -10011,6 +11918,13 @@
       "inactiveClosed": "Ngừng hợp tác",
       "pending": "Tạm hoãn",
       "cancel": "Đã hủy"
+    },
+    "clientStatus": {
+      "PITCHING": "Đang chào dịch vụ",
+      "ACTIVE": "Đang hoạt động",
+      "PAUSED": "Tạm hoãn",
+      "INACTIVE": "Ngưng hoạt động",
+      "CANCELLED": "Đã hủy"
     },
     "customerSort": {
       "new": "Mới tạo",
@@ -10219,14 +12133,15 @@
       "OUT": "Ra"
     },
     "financeTab": {
-      "contracts": "Hợp đồng",
-      "invoices": "Hóa đơn",
-      "expenses": "Khoản chi",
-      "bank": "Giao dịch NH",
-      "vendors": "Nhà cung cấp",
-      "pnl": "Doanh thu / Chi phí / Lợi nhuận",
-      "locks": "Khóa kỳ",
-      "annexes": "Phụ lục"
+      "dashboard": "Dashboard",
+      "tasks": "Tasks",
+      "revenue": "Revenue & Invoice",
+      "expense": "Expense & Payment",
+      "bank": "Bank Transactions",
+      "reconciliation": "Bank Reconciliation",
+      "arap": "AR & AP Tracker",
+      "pnl": "P&L",
+      "model2027": "Financial Model 2027"
     },
     "finContractStatus": {
       "REVIEW": "Đang review HD",
@@ -10236,7 +12151,8 @@
       "PAUSED": "Tạm dừng",
       "COMPLETED": "Hoàn thành",
       "LIQUIDATED": "Đã thanh lý",
-      "CANCELLED": "Hủy"
+      "CANCELLED": "Hủy",
+      "ENDED": "Đã kết thúc"
     },
     "finBillingFrequency": {
       "NOT_SET": "Chưa nhập",
@@ -10344,6 +12260,7 @@
         "datahub_agent_manage": "Sửa Điều khiển Agent: hồ sơ vận hành bot, Dừng / Chạy lại, bật / tắt Chỉ đọc",
         "datahub_kpi_manage": "Từ điển KPI: tạo / sửa KPI, tạo phiên bản, chốt số theo kỳ, thêm / gỡ nơi dùng",
         "datahub_formula_view": "Xem công thức nội bộ (công thức KPI, công thức các trường tự tính)",
+        "datahub_ceo_manage": "CEO quản lý Hệ thống: sửa trần chi phí agent và tỷ giá, xác nhận nhập / hoàn tác lô Nhập dữ liệu lần đầu",
         "companyHub_view": "Xem Company Hub: thấy mục 08, xem tài liệu Nội bộ và Có thể chia sẻ",
         "companyHub_manage": "Quản lý Company Hub: thêm / sửa / xoá tài liệu, mẫu, bài đào tạo, bản tin; duyệt Cập nhật thị trường (có luôn quyền Xem)",
         "companyHub_core_view": "Xem tài liệu Nội bộ cốt lõi của Company Hub: thấy, tạo và sửa bản ghi Nội bộ cốt lõi",
@@ -10361,7 +12278,11 @@
         "money_collected_view": "Xem Đã thu, Còn phải thu, Ngân sách",
         "contract_value_view": "Xem Giá trị hợp đồng (Manager / Staff: trong phạm vi)",
         "task_approve_submit": "Duyệt việc để trình lên CEO (Manager)",
-        "task_approve_final": "Duyệt cuối (CEO)"
+        "task_approve_final": "Duyệt cuối (CEO)",
+        "ot_submit": "Gửi phiếu OT, sửa và gửi lại phiếu bị trả sửa (Commercial Staff)",
+        "ot_approve": "Duyệt / trả sửa phiếu OT ở cấp của mình (Manager, People, CEO)",
+        "ot_report": "Xem báo cáo Chấm công & OT, xuất Excel",
+        "ot_period_lock": "Khoá kỳ chấm công & OT"
       },
       "module": {
         "goals": "Mục tiêu",
@@ -10384,7 +12305,8 @@
         "clients": "Clients",
         "commercialOps": "Commercial Operations",
         "people": "People",
-        "approvals": "Duyệt việc"
+        "approvals": "Duyệt việc",
+        "attendance": "Chấm công & OT"
       },
       "space": {
         "space_view": {
@@ -10686,6 +12608,24 @@
       "client": "Clients",
       "finance_legal": "Finance – Pháp lý",
       "people": "People"
+    },
+    "brandChannel": {
+      "SHOPEE": "Shopee",
+      "TIKTOK_SHOP": "TikTok Shop",
+      "LAZADA": "Lazada",
+      "FACEBOOK": "Facebook",
+      "WEBSITE": "Website",
+      "ZALO": "Zalo",
+      "OTHERS": "Khác"
+    },
+    "financeSub": {
+      "invoices": "Hóa đơn",
+      "contracts": "Hợp đồng",
+      "annexes": "Phụ lục",
+      "expenses": "Khoản chi",
+      "vendors": "Nhà cung cấp",
+      "report": "Báo cáo",
+      "locks": "Khóa kỳ"
     }
   },
   "serverErrors": {
@@ -10812,6 +12752,12 @@
     "chiBanGiaoDuocDeal": "Chỉ bàn giao được deal đang ở nhóm Thắng (Sign off / Active / Inactive / Đã đóng)",
     "chiBoSungHoacSua": "Chỉ bổ sung hoặc sửa được check-in trong 4 tuần gần nhất.",
     "chiCeoAdminDuocSua": "Chỉ CEO / Quản trị viên được sửa Điều khiển Agent",
+    "chiCeoDuocLamThaoTacNay": "Chỉ CEO được làm thao tác này",
+    "agentOwnerCanChonTruocKhiBat": "Cần chọn Agent owner trước khi bật agent",
+    "agentOwnerPhaiLaNguoiThat": "Agent owner phải là tài khoản người thật đang hoạt động",
+    "agentOwnerDungAgentTruocKhiBo": "Agent đang chạy — Dừng agent trước khi bỏ Agent owner",
+    "tranChiPhiLaSoNguyenDong": "Trần chi phí là số nguyên ₫ từ 1 đến 2.000.000.000",
+    "tyGiaUsdVndPhaiLaSoDuong": "Tỷ giá USD→₫ phải là số dương",
     "chiCeoAdminDuocSuaB": "Chỉ CEO / Quản trị viên được sửa Từ điển KPI",
     "chiChangCoDichLa": "Chỉ chặng có đích là OGS mới nối được giao dịch ngân hàng",
     "chiChuSoHuuHoac": "Chỉ chủ sở hữu hoặc Quản trị viên mới xoá được truy vấn đã lưu này",
@@ -11827,6 +13773,7 @@
     "chiCeoDoiDangNhapTaiKhoanLuong": "Chỉ CEO hoặc Quản trị được đổi mật khẩu, tên đăng nhập của tài khoản CEO hoặc có quyền xem lương",
     "viecDaCoNguoiNhan": "Việc đã có người nhận hoặc đã đóng — đã gỡ khỏi hàng chờ",
     "chiCeoGanVaiTroCeo": "Chỉ CEO được gán hoặc gỡ vai trò CEO, quyền xem lương và quyền cấp lương",
+    "chiCeoAdminDoiVaiTroMoi": "Chỉ CEO hoặc Quản trị được đổi vai trò V6.3",
     "vaiTroMoiGanOCot": "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây",
     "vaiTroMoiKhongHopLe": "Vai trò V6.3 không hợp lệ",
     "botKhongGanVaiTroMoi": "Tài khoản hệ thống (bot) không gán vai trò V6.3",
@@ -11835,6 +13782,7 @@
     "khoaQuyenKhongCoTrong": "Khoá quyền không có trong danh mục",
     "chonKhongGianChoViec": "Chọn Không gian cho việc",
     "vaiTroCuaBanKhongDuocTao": "Vai trò của bạn không được tạo việc ở Không gian này",
+    "ceoChiXemVaDuyetViecFin": "CEO chỉ xem và duyệt việc Finance — tạo, sửa, xoá việc FIN do Finance, Kế toán hoặc Quản trị làm",
     "chonNhanCuaKhach": "Chọn nhãn của khách",
     "nhanKhongThuocKhach": "Nhãn không thuộc khách đã chọn",
     "nhanNayDaAn": "Nhãn này đã ẩn — chọn nhãn khác",
@@ -11857,6 +13805,25 @@
     "thoiDiemKhongHopLe": "Thời điểm không hợp lệ",
     "chiCeoHoacAdminGanNhom": "Chỉ CEO hoặc Quản trị viên được gắn nhóm phụ trách cho khách",
     "nhomPhuTrachKhongTonTai": "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
+    "trangThaiKhachKhongHopLe": "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+    "nhapLyDoHuyKhiChuyenKhach": "Nhập lý do hủy khi chuyển khách sang Đã hủy",
+    "lyDoHuyToiDa": "Lý do hủy tối đa 500 ký tự",
+    "lyDoHuyKhongHopLe": "Lý do hủy không hợp lệ",
+    "chiGhiLyDoHuyKhiKhach": "Chỉ ghi lý do hủy khi khách ở trạng thái Đã hủy",
+    "trangThaiGuiLenKhongKhop": "Trạng thái gửi lên không khớp trạng thái hồ sơ đã chọn",
+    "banKhongCoQuyenTaoKhachNhan": "Bạn không có quyền tạo khách hoặc nhãn — chỉ CEO và Quản lý thương mại được tạo",
+    "banChiCoQuyenXemKhachHang": "Bạn chỉ có quyền xem khách hàng",
+    "kenhBanKhongHopLe": "Kênh bán không hợp lệ — chỉ nhận SHOPEE, TIKTOK_SHOP, LAZADA, FACEBOOK, WEBSITE, ZALO, OTHERS",
+    "chonLoaiDauMoi": "Chọn loại đầu mối: COMMERCIAL hoặc FINANCE",
+    "loaiDauMoiKhongHopLe": "Loại đầu mối không hợp lệ",
+    "linkLogoPhaiBatDau": "Link logo phải bắt đầu bằng http:// hoặc https:// (tối đa 1000 ký tự)",
+    "nganhKhongTonTaiHoacNgung": "Ngành không tồn tại hoặc đã ngừng dùng",
+    "nguoiPhuTrachKhongThuocKhach": "Người phụ trách không tồn tại hoặc không thuộc không gian khách hàng",
+    "banONhieuSpaceKhach": "Bạn ở nhiều không gian khách hàng — gửi kèm mã không gian",
+    "giaTriCuaTruongKhongHopLe": "Giá trị của trường {field} không hợp lệ",
+    "thamSoTimKiemKhongHopLe": "Tham số tìm kiếm không hợp lệ",
+    "emailNhanHoaDonKhongDung": "Email nhận hoá đơn không đúng dạng (vd ten@congty.com)",
+    "hanThanhToanPhaiLaSoNgay": "Hạn thanh toán phải là số ngày nguyên từ 0 đến 3650",
     "cheDoXemKhongHopLe": "Chế độ xem không hợp lệ",
     "khongTimThayBaoGia": "Không tìm thấy báo giá",
     "khongTimThayNhanCuaKhach": "Không tìm thấy nhãn của khách",
@@ -11870,7 +13837,7 @@
     "vuaCoNguoiTaoPhienBanMoi": "Vừa có người tạo phiên bản mới cho nhãn này — tải lại trang",
     "chonFileBaoGia": "Chọn file báo giá",
     "fileBaoGiaKhongHopLe": "File không hợp lệ — tải file lên hoặc dán link bắt đầu bằng http:// hoặc https://",
-    "khachXacNhanSaiPhienBan": "Khách xác nhận phiên bản {confirmed} nhưng báo giá đã gửi là phiên bản {version} — chưa lưu xác nhận",
+    "khachXacNhanSaiPhienBan": "Phiên bản khách xác nhận khác bản đã duyệt và đã gửi. Không mở bước sau, không tạo việc Finance.",
     "baoGiaChuaGuiKhach": "Báo giá chưa gửi khách — chưa lưu được xác nhận",
     "baoGiaDaCoPhienBanMoi": "Báo giá này đã có phiên bản mới — chưa lưu được xác nhận",
     "phienBanXacNhanPhaiLaSoNguyen": "Phiên bản khách xác nhận phải là số nguyên từ 1",
@@ -11906,6 +13873,23 @@
     "hopDongDaCapPrj": "Hợp đồng đã cấp PRJ — không đổi dự án hay loại hợp đồng được",
     "truongKhongHoTro": "Trường không hỗ trợ: {field}",
     "duAnTheoPhuLucChiCap": "Dự án theo phụ lục / hợp đồng chỉ cấp bằng nút Cấp PRJ",
+    "khongTimThayKeHoachNganSach": "Không tìm thấy kế hoạch ngân sách",
+    "khongTimThayNganSach": "Không tìm thấy ngân sách",
+    "duAnKhongTonTaiChonPrjKhac": "Dự án {project} không tồn tại — chọn dự án PRJ khác",
+    "banKhongCoQuyenNganSach": "Bạn không có quyền làm thao tác này với ngân sách của khách này",
+    "nganSachDangOTrangThai": "Ngân sách đang ở trạng thái “{status}” — không duyệt được nữa, tải lại trang",
+    "keHoachChuaDuocCeoDuyet": "Kế hoạch của ngân sách này chưa được CEO duyệt — duyệt kế hoạch trước",
+    "nhanDaCoKeHoachKy": "Nhãn này đã có kế hoạch cho kỳ {period}",
+    "moiDuAnMotNganSach": "Một dự án chỉ có 1 ngân sách trong kế hoạch",
+    "kyPhaiTheoDang": "Kỳ phải theo dạng YYYY-MM (vd 2026-12)",
+    "soTienPhaiLaSoNguyenDuong": "Số tiền phải là số nguyên dương (VND)",
+    "hanMucPhaiLaSoNguyenDuong": "Hạn mức phải là số nguyên dương (VND)",
+    "hanMucMoiThapHonDaCamKet": "Hạn mức mới thấp hơn số đã cam kết và đã dùng ({spent}) — không lưu",
+    "nhapKhoanChi": "Nhập khoản chi",
+    "khoanChiToiDa": "Khoản chi tối đa 500 ký tự",
+    "keHoachCanItNhatMotNganSach": "Kế hoạch cần ít nhất 1 ngân sách",
+    "keHoachToiDaNganSach": "Kế hoạch tối đa 200 ngân sách",
+    "moiNganSachChonMotDuAn": "Mỗi ngân sách phải chọn 1 dự án",
     "canThemItNhatMotKetQua": "Cần thêm ít nhất 1 kết quả",
     "chonNguoiDuyetTruocKhiGui": "Chọn Người duyệt trước khi gửi",
     "nguoiDuyetPhaiLaNguoiThat": "Người duyệt phải là người thật, không phải Agent",
@@ -11938,6 +13922,94 @@
     "duyetVaHeThongLuonBat": "Duyệt và Hệ thống luôn bật, không tắt được",
     "khongCoCaiDatThongBaoNay": "Không có cài đặt thông báo này",
     "giaTriCaiDatThongBao": "Giá trị cài đặt thông báo phải là bật hoặc tắt",
-    "chuaChonCaiDatThongBao": "Chưa chọn cài đặt thông báo nào để lưu"
+    "chuaChonCaiDatThongBao": "Chưa chọn cài đặt thông báo nào để lưu",
+    "giaoDienKhongHopLe": "Giao diện không hợp lệ — chọn Sáng, Tối hoặc Thanh trên xanh",
+    "khongCoQuyenXemMucChoDuyet": "Bạn không có quyền xem mục chờ duyệt — chỉ CEO, Quản trị hoặc Manager",
+    "maMucChoDuyetKhongHopLe": "Mã mục chờ duyệt không hợp lệ",
+    "mucDaDuocNguoiKhacXuLy": "Mục này đã được người khác xử lý hoặc đã đổi trạng thái — tải lại danh sách",
+    "buocDuyetDeTrinhKhongCoTraSua": "Bước Duyệt để trình không có Trả sửa — mở chi tiết để sửa thẳng bản Nháp",
+    "nhapTenViecQuick": "Nhập tên việc.",
+    "viecCuaKhachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn — bấm “Mở form đầy đủ” để tạo",
+    "chiBoTickDuocViecHoanThanh": "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang",
+    "otDuLieuKhongHopLe": "Dữ liệu gửi lên không hợp lệ",
+    "otNgayKhongHopLe": "Ngày OT không hợp lệ",
+    "otTuGioKhongHopLe": "Từ giờ không hợp lệ (dạng giờ:phút)",
+    "otDenGioKhongHopLe": "Đến giờ không hợp lệ (dạng giờ:phút)",
+    "otDenGioPhaiSauTuGio": "Đến giờ phải sau Từ giờ. OT qua nửa đêm thì tách thành 2 phiếu",
+    "otChonLoai": "Chọn Loại OT: Ngày thường, T7 CN hoặc Lễ",
+    "otNhapNoiDung": "Nhập Nội dung công việc",
+    "otNoiDungToiDa": "Nội dung công việc tối đa {max} ký tự",
+    "otTrungGio": "Trùng giờ với phiếu OT {codes} của bạn cùng ngày",
+    "otChuaCoManager": "Chưa có Manager duyệt, liên hệ People",
+    "otKyDaKhoaKhongGui": "Kỳ {period} đã khoá, không gửi, sửa hay duyệt phiếu OT trong kỳ này được",
+    "otKhongTimThayPhieu": "Không tìm thấy phiếu OT",
+    "otChiSuaPhieuTraSua": "Chỉ sửa và gửi lại được phiếu đang Trả sửa",
+    "otChonItNhatMotPhieu": "Chọn ít nhất 1 phiếu OT",
+    "otToiDaPhieuMoiLan": "Mỗi lần duyệt tối đa {max} phiếu OT",
+    "otThieuQuyetDinh": "Thiếu quyết định Duyệt hoặc Trả sửa",
+    "otNhapLyDoTraSua": "Nhập lý do trả sửa",
+    "otLyDoTraSuaToiDa": "Lý do trả sửa tối đa {max} ký tự",
+    "otKhongDungCapDuyet": "Không đúng cấp duyệt của bạn: {codes}. Không phiếu nào được đổi",
+    "otPhieuThuocKyKhoa": "Phiếu thuộc kỳ đã khoá: {codes}. Không phiếu nào được đổi",
+    "otPhieuDaDoiTrangThai": "Phiếu đã đổi trạng thái, tải lại rồi thử lại: {codes}. Không phiếu nào được đổi",
+    "otKyKhongHopLe": "Kỳ không hợp lệ (dạng YYYY-MM)",
+    "otBoPhanKhongHopLe": "Bộ phận không hợp lệ",
+    "otKyDaKhoaRoi": "Kỳ {period} đã khoá rồi",
+    "otChuaToiKy": "Chưa tới kỳ {period}, chưa khoá được",
+    "otKyKhongCoNhanVien": "Kỳ {period} không có nhân viên nào để khoá",
+    "khongNgatDuocKetNoiGoogle": "Không ngắt được kết nối Google, vui lòng thử lại",
+    "nguongCanhBaoPhaiLaSoNguyenDuong": "Ngưỡng cảnh báo phải là số nguyên dương, tối đa {max}",
+    "canhBaoNayKhongCon": "Cảnh báo này không còn — tải lại trang",
+    "maCanhBaoKhongHopLe": "Mã cảnh báo không hợp lệ",
+    "khongCoQuyenDongGiaHanDuAn": "Bạn không có quyền đóng / gia hạn dự án — chỉ CEO và Finance",
+    "chiDuAnKhachMoiDongGiaHan": "Chỉ dự án khách (PRJ cấp từ phụ lục / hợp đồng) mới đóng / gia hạn được",
+    "duAnDaKetThuc": "Dự án đã kết thúc",
+    "duAnDangOStatusKhongDongDuoc": "Dự án đang ở Trạng thái HĐ “{status}” — không đóng được",
+    "duAnDaKetThucKhongThemNganSach": "Dự án {project} đã kết thúc — không thêm ngân sách tháng mới",
+    "chonPhuLucHaiBenKyDeGiaHan": "Chọn phụ lục hai bên ký để gia hạn",
+    "phuLucChuaDaKyKhongCapPrj": "Phụ lục chưa ở trạng thái Đã ký — không cấp PRJ",
+    "phuLucChuaCoFileKyKhongCapPrj": "Phụ lục chưa có file hai bên ký — không cấp PRJ",
+    "phuLucDaCapPrjChonKhac": "Phụ lục đã cấp PRJ — chọn phụ lục khác",
+    "phuLucKhacNhanPrjCu": "Phụ lục khác Nhãn với PRJ cũ — chọn phụ lục cùng Nhãn",
+    "phuLucKhacKhachPrjCu": "Phụ lục khác Khách với PRJ cũ — chọn phụ lục cùng Khách",
+    "prjDaGiaHanKhongGiaHanLanHai": "PRJ này đã được gia hạn sang PRJ khác — không gia hạn lần 2",
+    "moiDichVuChiChonMotLan": "Mỗi dịch vụ chỉ chọn 1 lần",
+    "dichVuKhongTonTaiChonLai": "Dịch vụ không tồn tại — chọn lại",
+    "chonDichVuChoTungDong": "Chọn dịch vụ cho từng dòng",
+    "toiDaBaMuoiDichVu": "Tối đa 30 dịch vụ",
+    "picKhongTonTaiChonLai": "PIC không tồn tại — chọn lại",
+    "ngayKhongHopLeYmd": "Ngày không hợp lệ (YYYY-MM-DD)",
+    "kyNgayKetThucSauNgayBatDau": "Kỳ: ngày kết thúc phải từ ngày bắt đầu trở đi",
+    "briefKhongCoQuyen": "Bạn không có quyền xem hoặc sửa brief của nhãn này",
+    "briefKhongCoQuyenDiscount": "Bạn không có quyền nhập Discount (%) — chỉ CEO và Commercial Manager nhập được",
+    "briefDuLieuKhongHopLe": "Dữ liệu brief không hợp lệ",
+    "briefOKhongHopLe": "Ô {code} không hợp lệ — kiểm lại giá trị",
+    "briefKyKetThucTruocKyBatDau": "Kỳ kết thúc (B05) không được trước kỳ bắt đầu (B04)",
+    "briefBangKenhKhongHopLe": "Bảng Kênh không hợp lệ — kiểm lại các dòng",
+    "briefKenhCoDinhTrung": "Mỗi kênh cố định chỉ có 1 dòng",
+    "briefNhapTenKenh": "Nhập tên kênh tự đặt",
+    "briefToiDaKenhTuDat": "Tối đa 4 kênh tự đặt tên",
+    "briefBangDoiThuKhongHopLe": "Bảng Đối thủ không hợp lệ — kiểm lại các dòng",
+    "briefNhapTenDoiThu": "Nhập tên đối thủ",
+    "briefToiDaDoiThu": "Tối đa 8 dòng đối thủ",
+    "briefThemeKhongHopLe": "Phần theme không hợp lệ",
+    "briefMaMauKhongHopLe": "Mã màu phải đúng dạng #RRGGBB",
+    "briefCanTenConcept": "Theme theo Brand cần Tên concept",
+    "briefCanMauChinh": "Theme theo Brand cần Màu chính",
+    "briefLogoKhongHopLe": "Logo không hợp lệ — tải ảnh logo lên lại",
+    "briefBangDichVuKhongHopLe": "Bảng Dịch vụ không hợp lệ — kiểm lại số lượng, số tháng, discount",
+    "briefDichVuKhongCo": "Dịch vụ không có trong danh mục hoặc đã ngừng dùng",
+    "briefDichVuTrung": "Mỗi dịch vụ chỉ chọn 1 lần",
+    "draftKhongCoQuyen": "Bạn không có quyền soạn hoặc xem bản DRAFT của nhãn này — chỉ CEO và Manager phụ trách khách",
+    "draftAgentDangSoan": "Agent đang soạn, chờ xong rồi thử lại",
+    "draftBriefConThieuO": "Brief còn thiếu ô bắt buộc: {codes}",
+    "draftChuaCoDeSua": "Chưa có bản DRAFT để yêu cầu sửa — bấm Soạn trước",
+    "draftBriefVuaDoiTrangThai": "Brief vừa đổi trạng thái — tải lại trang rồi thử lại",
+    "draftNhapGhiChuSua": "Nhập ghi chú yêu cầu sửa",
+    "draftGhiChuSuaToiDa": "Ghi chú yêu cầu sửa tối đa {max} ký tự",
+    "draftDiemKhongHopLe": "Điểm chấm không hợp lệ — chọn Dùng nguyên, Có sửa hoặc Sai",
+    "draftKhongTimThayFile": "Không tìm thấy file DRAFT",
+    "draftChiFileBaoGia": "Chỉ file báo giá mới đưa vào Báo giá được",
+    "draftFileDaTaoPhienBan": "File này đã tạo phiên bản v{version}"
   }
 }

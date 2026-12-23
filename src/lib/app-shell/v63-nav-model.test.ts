@@ -35,14 +35,15 @@ const SPEC_MENU: Record<V63Role, V63NavKey[][]> = {
     ["ceo-overview"],
     ["tasks", "calendar", "attendance"],
     // OGS-186: bỏ Commercial Operations.
-    ["clients", "finance", "people", "data-hub"],
-    // OGS-183: bỏ Bản đồ module khỏi menu CEO (thành tab "Quyền theo vai trò" của trang Hệ thống).
-    ["company-hub", "chat", "notifications", "feedback"],
+    // OGS-214: "Hệ thống" chuyển vào menu Account (Cài đặt công ty).
+    ["clients", "finance", "people"],
+    // OGS-183: bỏ Bản đồ module khỏi menu CEO (thành tab "Quyền theo vai trò" của trang Hệ thống). OGS-214: bỏ "Gửi góp ý" (vào Account).
+    ["company-hub", "chat", "notifications"],
   ],
-  mgr: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications", "feedback"]],
-  staff: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications", "feedback"]],
-  fin: [["finance-home"], ["tasks", "calendar", "attendance"], ["finance", "clients"], ["company-hub", "chat", "notifications", "feedback"]],
-  ppl: [["people-home"], ["tasks", "calendar", "attendance"], ["people"], ["company-hub", "chat", "notifications", "feedback"]],
+  mgr: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications"]],
+  staff: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications"]],
+  fin: [["finance-home"], ["tasks", "calendar", "attendance"], ["finance", "clients"], ["company-hub", "chat", "notifications"]],
+  ppl: [["people-home"], ["tasks", "calendar", "attendance"], ["people"], ["company-hub", "chat", "notifications"]],
 };
 
 test("AC1: menu trái của từng vai trò đúng bảng mục 7 (thứ tự + nhóm) với quyền mặc định của vai trò", () => {
@@ -56,7 +57,8 @@ test("AC1: menu trái của từng vai trò đúng bảng mục 7 (thứ tự + 
 
 test("AC2: dòng đầu là trang tổng quan của vai trò (W01 / W02 / W34 / W35), chỉ 1 dòng tổng quan", () => {
   const expected: Record<V63Role, [V63NavKey, string]> = {
-    ceo: ["ceo-overview", "/overview/ceo"],
+    // OGS-188: CEO Overview trỏ trang thật /ceo (trang tạm đã bỏ).
+    ceo: ["ceo-overview", "/ceo"],
     mgr: ["home", "/overview/home"],
     staff: ["home", "/overview/home"],
     fin: ["finance-home", "/overview/finance"],
@@ -84,14 +86,20 @@ test("AC1: thanh dưới 5 mục đúng vai trò; mục đầu là nút mở men
   assert.equal(ceo[3].href, "/spaces/s1/customers");
 });
 
-test("menu: mục thiếu quyền (vd quyền bị thu) bị bỏ; Clients dùng link space CRM layout truyền vào; Gửi góp ý là hành động", () => {
+test("menu: mục thiếu quyền (vd quyền bị thu) bị bỏ; Clients dùng link space CRM layout truyền vào", () => {
   const menu = v63Menu("staff", (p) => p !== "clients.view", { clients: "/spaces/x/customers" });
   assert.ok(!menu.some((i) => i.key === "clients"));
   const withClients = v63Menu("staff", hasOf("staff"), { clients: "/spaces/x/customers" });
   assert.equal(withClients.find((i) => i.key === "clients")?.href, "/spaces/x/customers");
-  const feedback = withClients.find((i) => i.key === "feedback");
-  assert.equal(feedback?.href, null);
-  assert.equal(feedback?.action, "feedback");
+});
+
+test("OGS-214 AC2: không vai nào còn Gửi góp ý ở menu trái; CEO không còn Hệ thống; Chấm công & OT vẫn ở menu trái", () => {
+  for (const role of V63_ROLES) {
+    const keys = v63Menu(role, hasOf(role)).map((i) => i.key);
+    assert.ok(!keys.includes("feedback"), role);
+    assert.ok(keys.includes("attendance"), role);
+  }
+  assert.ok(!v63Menu("ceo", hasOf("ceo")).some((i) => i.key === "data-hub"));
 });
 
 test("People không thấy Clients ở menu / thanh dưới; Commercial Manager / Staff không thấy Finance, Hệ thống, People", () => {
@@ -159,7 +167,7 @@ const allows = (path: string, ctx: V63GateContext) => {
 
 test("AC3: Commercial Staff mở thẳng /finance…, Kho dữ liệu, trang tạm ngoài quyền, hồ sơ khu People → bị chặn", () => {
   const staff = ctxOf("staff");
-  for (const path of ["/finance", "/finance?tab=invoices", "/finance/contracts/abc", "/data-hub", "/data-hub?tab=kpi&kpi=k1", "/overview/ceo", "/module-map", "/overview/finance", "/ceo", "/commerce", "/all-work/x1", "/projects", "/users", "/roles"]) {
+  for (const path of ["/finance", "/finance?tab=invoices", "/finance/contracts/abc", "/data-hub", "/data-hub?tab=kpi&kpi=k1", "/module-map", "/overview/finance", "/ceo", "/commerce", "/all-work/x1", "/projects", "/users", "/roles"]) {
     assert.equal(allows(path, staff), false, path);
   }
   // Hồ sơ người khác ở khu People: chặn; hồ sơ của chính mình: mở được (như /profile).
@@ -177,7 +185,7 @@ test("vai trò được mở đúng khu của mình", () => {
   for (const role of ["mgr", "staff"] as const) {
     for (const path of ["/finance", "/finance?tab=pnl", "/finance/invoices/i1", "/finance/annexes/a1", "/overview/finance"]) assert.equal(allows(path, ctxOf(role)), false, `${role} ${path}`);
   }
-  for (const path of ["/overview/ceo", "/data-hub", "/module-map", "/finance", "/hr/employees", "/projects", "/ceo"]) assert.equal(allows(path, ctxOf("ceo")), true, path);
+  for (const path of ["/data-hub", "/module-map", "/finance", "/hr/employees", "/projects", "/ceo", "/ceo?tab=attendance"]) assert.equal(allows(path, ctxOf("ceo")), true, path);
   for (const path of ["/hr/employees", "/hr/org", "/overview/people", "/company-hub"]) assert.equal(allows(path, ctxOf("ppl")), true, path);
   assert.equal(allows("/crm", ctxOf("ppl")), false);
   assert.equal(allows("/spaces/crm1/customers", ctxOf("ppl", { spaceType: "CRM" })), false);
@@ -187,12 +195,16 @@ test("vai trò được mở đúng khu của mình", () => {
 
 test("AC7: người chưa có vai trò V6.3 không bị chặn mới ở trang có sẵn (trang tự kiểm như cũ); trang tạm V6.3 vẫn kiểm quyền", () => {
   const legacy = ctxOf(null);
-  for (const path of ["/finance", "/data-hub", "/hr/employees/e1", "/crm", "/projects", "/ceo", "/users"]) assert.equal(allows(path, legacy), true, path);
+  for (const path of ["/data-hub", "/hr/employees/e1", "/crm", "/projects", "/ceo", "/users"]) assert.equal(allows(path, legacy), true, path);
+  // OGS-201: /finance chặn cả người dùng cũ thiếu quyền Finance (vd HR cũ) — có finance.view thì qua.
+  for (const path of ["/finance", "/finance?tab=revenue&sub=contracts", "/finance/contracts/c1"]) assert.equal(allows(path, legacy), false, path);
+  const legacyFinance: V63GateContext = { isV63: false, has: (p) => p === "finance.view" };
+  assert.equal(allows("/finance", legacyFinance), true);
   assert.equal(allows("/spaces/ghost", ctxOf(null, { spaceType: null })), true);
-  for (const path of ["/overview/ceo", "/module-map", "/commercial-ops", "/overview/people"]) assert.equal(allows(path, legacy), false, path);
+  for (const path of ["/module-map", "/commercial-ops", "/overview/people"]) assert.equal(allows(path, legacy), false, path);
   // Admin hệ thống (has = mọi khoá thường) mở được trang tạm.
   const admin: V63GateContext = { isV63: false, has: (p) => hasPermission({ isAdmin: true, isSystem: false, keys: new Set() }, p) };
-  for (const path of ["/overview/ceo", "/module-map", "/commercial-ops"]) assert.equal(allows(path, admin), true, path);
+  for (const path of ["/ceo", "/module-map", "/commercial-ops"]) assert.equal(allows(path, admin), true, path);
 });
 
 test("trang tạm kiểm đúng quyền của mục menu (cùng 1 khoá ở menu và ở máy chủ)", () => {
@@ -202,6 +214,24 @@ test("trang tạm kiểm đúng quyền của mục menu (cùng 1 khoá ở menu
     assert.ok(gate && gate.kind === "perm" && gate.scope === "all", def.key);
     assert.deepEqual([...gate.anyOf], [...def.anyOf], def.key);
   }
+});
+
+test("OGS-188 AC1 / AC6: CEO Overview mở /ceo (menu trái + menu chính của thanh dưới), không còn trang tạm; Manager, Staff, Finance, People mở /ceo hoặc /ceo?tab=… → chặn", () => {
+  const def = V63_NAV["ceo-overview"];
+  assert.equal(def.href, "/ceo");
+  assert.equal(def.placeholder, undefined);
+  assert.deepEqual([...def.anyOf], ["ceo.overview", "ceo.view"]);
+  assert.equal(activeV63NavKey("/ceo", "?tab=ops", []), "ceo-overview");
+  assert.equal(v63RouteGate("/overview/ceo"), null, "luật trang tạm đã bỏ");
+  for (const role of ["mgr", "staff", "fin", "ppl"] as const) {
+    assert.equal(v63Menu(role, hasOf(role)).some((i) => i.key === "ceo-overview"), false, role);
+    for (const path of ["/ceo", "/ceo?tab=goals", "/ceo?tab=ops", "/ceo?tab=clients", "/ceo?tab=xyz", "/ceo/list"]) {
+      assert.equal(allows(path, ctxOf(role)), false, `${role} ${path}`);
+    }
+  }
+  // Có 1 trong 2 quyền là qua (V6.3 CEO có cả hai).
+  assert.equal(allows("/ceo", ctxOf("staff", { has: (p) => p === "ceo.overview" })), true);
+  assert.equal(allows("/ceo", ctxOf("staff", { has: (p) => p === "ceo.view" })), true);
 });
 
 test("OGS-186 AC3: link cũ /commercial-ops — có clients.view thì qua (trang chuyển về Clients), không có thì Không có quyền", () => {

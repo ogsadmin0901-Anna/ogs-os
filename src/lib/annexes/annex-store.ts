@@ -30,7 +30,7 @@ import {
 type Tx = Prisma.TransactionClient;
 export type AnnexDb = PrismaClient;
 
-const ISSUE_TX = { timeout: 20_000, maxWait: 10_000 } as const;
+export const ISSUE_TX = { timeout: 20_000, maxWait: 10_000 } as const;
 
 const PERSON = { select: { id: true, name: true } } as const;
 export const PROJECT_REF_SELECT = { id: true, spaceId: true, name: true, projectCode: true, contractStatus: true } as const;
@@ -75,10 +75,13 @@ async function readAnnexOrThrow(db: AnnexDb | Tx, id: string): Promise<AnnexRowS
   return a;
 }
 
-/** Danh sách phụ lục (mới nhất trước), lọc theo trạng thái nếu có. */
-export async function listAnnexes(db: AnnexDb, filter: { status?: AnnexStatusValue | null; take?: number } = {}): Promise<AnnexRowSource[]> {
+/** Danh sách phụ lục (mới nhất trước), lọc theo trạng thái / Nhãn (tab Phụ lục & PRJ của trang Nhãn — OGS-216) nếu có. */
+export async function listAnnexes(
+  db: AnnexDb,
+  filter: { status?: AnnexStatusValue | null; brandId?: string | null; take?: number } = {},
+): Promise<AnnexRowSource[]> {
   const rows = await db.annex.findMany({
-    where: filter.status ? { status: filter.status } : {},
+    where: { ...(filter.status ? { status: filter.status } : {}), ...(filter.brandId ? { brandId: filter.brandId } : {}) },
     include: ANNEX_INCLUDE,
     orderBy: [{ updatedAt: "desc" }],
     take: filter.take ?? 500,
@@ -166,6 +169,24 @@ export async function stepAnnex(db: AnnexDb, input: { annexId: string; action: A
   return readAnnexOrThrow(db, current.id);
 }
 
+/**
+ * Trả sửa (OGS-179 — nút "Chờ tôi duyệt"): phụ lục chưa có bước trả về → dùng trạng thái sẵn có Nháp (Chờ CEO duyệt → Nháp, sửa được lại
+ * rồi trình lại). Đổi có điều kiện `status = SUBMITTED` (đã đổi → 422 sai trạng thái); lý do ghi audit_log trong cùng giao dịch.
+ */
+export async function returnAnnexToDraft(db: AnnexDb, input: { annexId: string; userId: string; reason: string; action: string }): Promise<AnnexRowSource> {
+  return db.$transaction(async (tx) => {
+    const { count } = await tx.annex.updateMany({ where: { id: input.annexId, status: "SUBMITTED" }, data: { status: "DRAFT" } });
+    if (count === 0) {
+      const now = await readAnnexOrThrow(tx, input.annexId);
+      throw annexUnprocessable(annexStepProblem(now.status, "ceo-approve") ?? ANNEX_MSG.readOnly);
+    }
+    await tx.auditLog.create({
+      data: { actorId: input.userId, action: input.action, entityType: "annex", entityId: input.annexId, before: { status: "SUBMITTED" }, after: { status: "DRAFT", reason: input.reason } },
+    });
+    return readAnnexOrThrow(tx, input.annexId);
+  });
+}
+
 /** Tải file hai bên ký (CEO đã duyệt → Đã ký). */
 export async function setAnnexSignedFile(db: AnnexDb, input: { annexId: string; signedFileUrl: string }): Promise<AnnexRowSource> {
   const current = await readAnnexOrThrow(db, input.annexId);
@@ -232,44 +253,50 @@ async function withIssueRetry(run: () => Promise<IssueOutcome>, reread: () => Pr
   }
 }
 
+/**
+ * Thân giao dịch Cấp PRJ theo phụ lục (khoá dòng phụ lục → kiểm → tạo PRJ → Đã cấp PRJ → gắn việc trước ký). Dùng chung cho issue-project
+ * và Gia hạn dự án (OGS-212 — chạy trong CÙNG giao dịch với nối PRJ tiền nhiệm + chép dịch vụ).
+ */
+export async function issueAnnexProjectInTx(tx: Tx, input: { annexId: string; userId: string }, hooks: IssueHooks): Promise<IssueOutcome> {
+  await tx.$queryRaw`SELECT "id" FROM "annexes" WHERE "id" = ${input.annexId} FOR UPDATE`;
+  const a = await tx.annex.findUnique({
+    where: { id: input.annexId },
+    select: {
+      id: true,
+      number: true,
+      status: true,
+      signedFileUrl: true,
+      signedAt: true,
+      projectId: true,
+      client: { select: { id: true, name: true, spaceId: true, ownerId: true } },
+      brand: { select: { id: true, name: true } },
+    },
+  });
+  if (!a) throw annexNotFound();
+  // Dự án đã cấp bị xoá (project_id về NULL) nhưng trạng thái vẫn Đã cấp PRJ → báo sai trạng thái, không cấp lại.
+  const decision = annexIssueDecision({ status: a.status as AnnexStatusValue, signedFileUrl: a.signedFileUrl, projectId: a.projectId });
+  if (decision.kind === "existing") return { created: false, projectId: decision.projectId, attachedTasks: 0 };
+  if (decision.kind === "error") throw new AnnexError(decision.message, decision.status);
+  const ctx: IssueContext = {
+    source: { kind: "annex", annexId: a.id },
+    customer: a.client,
+    brand: a.brand,
+    projectName: issuedProjectName(a.client.name, a.brand.name, { annexNumber: a.number }),
+    startDate: a.signedAt ? vnDateOf(a.signedAt) : null,
+    userId: input.userId,
+  };
+  const project = await hooks.createProject(tx, ctx);
+  // OGS-218: PRJ lưu Nhãn của phụ lục (trang Nhãn hàng + kiểm gia hạn đọc cột này).
+  await tx.spaceProject.update({ where: { id: project.id }, data: { annexId: a.id, brandId: a.brand.id, contractStatus: ISSUED_CONTRACT_STATUS } });
+  const moved = await tx.annex.updateMany({ where: { id: a.id, status: "SIGNED", projectId: null }, data: { status: "PROJECT_ISSUED", projectId: project.id } });
+  if (moved.count === 0) throw annexUnprocessable(ANNEX_MSG.readOnly);
+  const attachedTasks = await hooks.attachTasks(tx, { ...ctx, projectId: project.id });
+  return { created: true, projectId: project.id, attachedTasks };
+}
+
 /** POST /annexes/<id>/issue-project — Đã ký → Đã cấp PRJ (AC2, AC3). */
 export async function issueAnnexProject(db: AnnexDb, input: { annexId: string; userId: string }, hooks: IssueHooks): Promise<IssueOutcome> {
-  const run = () =>
-    db.$transaction(async (tx): Promise<IssueOutcome> => {
-      await tx.$queryRaw`SELECT "id" FROM "annexes" WHERE "id" = ${input.annexId} FOR UPDATE`;
-      const a = await tx.annex.findUnique({
-        where: { id: input.annexId },
-        select: {
-          id: true,
-          number: true,
-          status: true,
-          signedFileUrl: true,
-          signedAt: true,
-          projectId: true,
-          client: { select: { id: true, name: true, spaceId: true, ownerId: true } },
-          brand: { select: { id: true, name: true } },
-        },
-      });
-      if (!a) throw annexNotFound();
-      // Dự án đã cấp bị xoá (project_id về NULL) nhưng trạng thái vẫn Đã cấp PRJ → báo sai trạng thái, không cấp lại.
-      const decision = annexIssueDecision({ status: a.status as AnnexStatusValue, signedFileUrl: a.signedFileUrl, projectId: a.projectId });
-      if (decision.kind === "existing") return { created: false, projectId: decision.projectId, attachedTasks: 0 };
-      if (decision.kind === "error") throw new AnnexError(decision.message, decision.status);
-      const ctx: IssueContext = {
-        source: { kind: "annex", annexId: a.id },
-        customer: a.client,
-        brand: a.brand,
-        projectName: issuedProjectName(a.client.name, a.brand.name, { annexNumber: a.number }),
-        startDate: a.signedAt ? vnDateOf(a.signedAt) : null,
-        userId: input.userId,
-      };
-      const project = await hooks.createProject(tx, ctx);
-      await tx.spaceProject.update({ where: { id: project.id }, data: { annexId: a.id, contractStatus: ISSUED_CONTRACT_STATUS } });
-      const moved = await tx.annex.updateMany({ where: { id: a.id, status: "SIGNED", projectId: null }, data: { status: "PROJECT_ISSUED", projectId: project.id } });
-      if (moved.count === 0) throw annexUnprocessable(ANNEX_MSG.readOnly);
-      const attachedTasks = await hooks.attachTasks(tx, { ...ctx, projectId: project.id });
-      return { created: true, projectId: project.id, attachedTasks };
-    }, ISSUE_TX);
+  const run = () => db.$transaction((tx) => issueAnnexProjectInTx(tx, input, hooks), ISSUE_TX);
   const reread = async () => {
     const [a, p] = await Promise.all([
       db.annex.findUnique({ where: { id: input.annexId }, select: { projectId: true } }),
@@ -314,7 +341,8 @@ export async function issueContractProject(
         userId: input.userId,
       };
       const project = await hooks.createProject(tx, ctx);
-      await tx.spaceProject.update({ where: { id: project.id }, data: { contractId: c.id, contractStatus: ISSUED_CONTRACT_STATUS } });
+      // OGS-218: PRJ lưu Nhãn chọn ở form cấp (W20) — trước đây không lưu ở đâu cả.
+      await tx.spaceProject.update({ where: { id: project.id }, data: { contractId: c.id, brandId: brand.id, contractStatus: ISSUED_CONTRACT_STATUS } });
       // Hợp đồng trỏ về PRJ vừa cấp (cột dự án cũ của hợp đồng) → các màn Finance / tab khách đang đọc theo cột này thấy ngay.
       const linked = await tx.finContract.updateMany({ where: { id: c.id, projectId: null }, data: { projectId: project.id } });
       if (linked.count === 0) throw annexConflict(ANNEX_MSG.contractIssuedLocked);

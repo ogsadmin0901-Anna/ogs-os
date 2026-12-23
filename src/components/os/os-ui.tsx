@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Clock } from "lucide-react";
+import { Clock, Lock } from "lucide-react";
 import { ScreenEmpty } from "@/components/screen-state";
 import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { cn } from "@/lib/utils";
@@ -73,6 +73,8 @@ export interface OsTab {
   danger?: boolean;
   /** Chip nhỏ cạnh tên ("Chỉ Finance thấy"). */
   chip?: string;
+  /** Tab khoá (OGS-216 — Notion V6.3 mục 03c): vẫn hiện tên + biểu tượng khoá, không bấm mở được (máy chủ chặn lại khi mở thẳng link). */
+  locked?: boolean;
 }
 
 /**
@@ -87,13 +89,30 @@ export function OsTabs({ tabs, active, className, ariaLabel: ariaLabelProp }: { 
       <ul className="flex h-[var(--os-tab-h)] min-w-max items-stretch gap-[var(--os-tab-gap)]">
         {tabs.map((t) => {
           const on = t.key === active;
+          if (t.locked) {
+            return (
+              <li key={t.key} className="flex">
+                <span
+                  role="link"
+                  aria-disabled="true"
+                  title={tr("tabKhoa")}
+                  data-tab-locked={t.key}
+                  className="-mb-px flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent text-[14px] font-medium text-os-muted opacity-70"
+                >
+                  <Lock size={13} aria-hidden className="shrink-0" />
+                  {t.label}
+                  <span className="sr-only">{` (${tr("tabKhoa")})`}</span>
+                </span>
+              </li>
+            );
+          }
           return (
             <li key={t.key} className="flex">
               <Link
                 href={t.href}
                 aria-current={on ? "page" : undefined}
                 className={cn(
-                  "-mb-px flex items-center gap-1.5 border-b-2 text-[14px] transition-colors",
+                  "-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 text-[14px] transition-colors",
                   on ? "border-os-accent font-semibold text-os-ink" : "border-transparent font-medium text-os-muted hover:text-os-ink",
                   t.danger && !on && "text-os-danger",
                 )}
@@ -297,9 +316,25 @@ export interface OsInsight {
  * Danh sách Key insights (bản dựng thử CEO Overview): mỗi dòng padding 14px 20px, chấm 8px, tiêu đề 15px đậm 600, dòng giải thích 14px
  * màu --os-ink-soft; kẻ 1px --os-line-soft giữa các dòng. Không tô nền dòng.
  */
-export function InsightList({ items, className, ariaLabel }: { items: readonly OsInsight[]; className?: string; ariaLabel?: string }) {
+export function InsightList({
+  items,
+  className,
+  ariaLabel,
+  empty,
+}: {
+  items: readonly OsInsight[];
+  className?: string;
+  ariaLabel?: string;
+  /** Trạng thái trống (không có dòng nào) — 1 dòng chữ xám trong cùng khung (OGS-188). */
+  empty?: ReactNode;
+}) {
   return (
     <ul aria-label={ariaLabel} className={cn("divide-y divide-os-line-soft overflow-hidden rounded-xl border border-os-line bg-os-surface", className)}>
+      {items.length === 0 && empty && (
+        <li data-screen-state="empty" className="px-5 py-3.5 text-[14px] leading-snug text-os-muted">
+          {empty}
+        </li>
+      )}
       {items.map((it) => {
         const body = (
           <>

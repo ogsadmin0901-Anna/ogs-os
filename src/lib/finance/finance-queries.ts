@@ -119,10 +119,10 @@ function toContractRow(c: ContractSource, today: Date): ContractRow {
   };
 }
 
-export async function loadContractRows(): Promise<ContractRow[]> {
+export async function loadContractRows(where: Prisma.FinContractWhereInput = {}): Promise<ContractRow[]> {
   await requireFinanceView();
   const today = vnDateOnly();
-  const rows = await db.finContract.findMany({ include: contractInclude, orderBy: [{ createdAt: "desc" }, { code: "desc" }] });
+  const rows = await db.finContract.findMany({ where, include: contractInclude, orderBy: [{ createdAt: "desc" }, { code: "desc" }] });
   return rows.map((c) => toContractRow(c, today));
 }
 
@@ -240,9 +240,10 @@ export async function loadExpenseRows(where: Prisma.FinExpenseWhereInput = {}): 
 
 // ---------- Giao dịch NH ----------
 
-export async function loadBankRows(): Promise<BankRow[]> {
+export async function loadBankRows(where: Prisma.FinBankTransactionWhereInput = {}): Promise<BankRow[]> {
   await requireFinanceView();
   const rows = await db.finBankTransaction.findMany({
+    where,
     include: { legs: { select: { amount: true } }, _count: { select: { legs: true, expenses: true } } },
     orderBy: [{ date: "desc" }, { code: "desc" }],
   });

@@ -59,15 +59,15 @@ test("CEO: không thêm quyền sửa nào ngoài roles.manage (giữ nguyên qu
   }
 });
 
-test("HR: xem 05 Finance (không sửa), xem tab Phân quyền (không sửa, không users.view), thấy lương", () => {
-  assert.equal(can("hr", "finance.view"), true);
+test("HR: KHÔNG còn xem 05 Finance (OGS-201 thu lại), xem tab Phân quyền (không sửa, không users.view), thấy lương", () => {
+  assert.equal(can("hr", "finance.view"), false);
   assert.equal(can("hr", "finance.manage"), false);
   assert.equal(can("hr", "roles.view"), true);
   assert.equal(can("hr", "roles.manage"), false);
   assert.equal(can("hr", "users.view"), false);
   assert.equal(can("hr", "hr.salary"), true);
   assert.equal(can("hr", "ceo.view"), false);
-  assert.ok(navKeys("hr").includes("finance"));
+  assert.equal(navKeys("hr").includes("finance"), false);
   assert.equal(navKeys("hr").includes("ceo"), false);
 });
 
@@ -104,7 +104,12 @@ test("file SQL OGS-87: chỉ chèn (ON CONFLICT DO NOTHING), không xoá / sửa
   const later = new Set<string>(LATER_VIEW_KEYS);
   assert.deepEqual(of("ceo"), [...VIEW_KEYS.filter((k) => !later.has(k)), "roles.manage"].sort());
   assert.deepEqual(of("hr"), ["finance.view", "roles.view"]);
-  for (const [role, key] of pairs) assert.ok((DEFAULT_ROLE_GRANTS[role] as readonly string[]).includes(key), `${role} ${key} phải có trong catalog`);
+  // OGS-201 (Anna 21/12): HR cũ bị thu finance.view — DB đang chạy thu bằng prisma/sql/2026-12-21-ogs201-hr-finance-view.sql.
+  const revokedLater = new Set(["hr finance.view"]);
+  for (const [role, key] of pairs) {
+    if (revokedLater.has(`${role} ${key}`)) continue;
+    assert.ok((DEFAULT_ROLE_GRANTS[role] as readonly string[]).includes(key), `${role} ${key} phải có trong catalog`);
+  }
   // Quyền nào được cấp cũng có dòng tạo sẵn trong bảng permission (DB chưa khởi động bản mới vẫn chạy được).
   const permRows = new Set([...code.matchAll(/\('([\w.]+)', '\w+', '[^']*'\)/g)].map((m) => m[1]));
   for (const [, key] of pairs) assert.ok(permRows.has(key), key);
@@ -150,15 +155,17 @@ test("tab Phân quyền (/hr/roles) và lối /roles cũ dùng chung bộ nạp:
   assert.match(manager, /\{canManage && <UnsavedBar/);
 });
 
-test("HrNav: tab Phân quyền chỉ hiện khi có roles.view; mọi trang 06 truyền cờ", () => {
+test("HrNav: mục Phân quyền chỉ hiện khi có roles.view; mọi trang 06 truyền cờ (OGS-204: 5 tab People)", () => {
+  // Luật tab ở people-nav-model.ts (test: src/lib/hr/people-nav-model.test.ts); HrNav chỉ vẽ theo hrNavTabs.
   const nav = read("src/components/hr/hr-ui.tsx");
-  // Nhãn đi qua bộ chữ chung (OGS-73): khoá components.hr.hrUi.phanQuyen = "Phân quyền".
-  assert.match(nav, /\.\.\.\(canViewRoles \? \[\{ href: "\/hr\/roles", label: t\("phanQuyen"\) \}\] : \[\]\)/);
-  const vi = JSON.parse(read("messages/vi.json")) as { components: { hr: { hrUi: Record<string, string> } } };
-  assert.equal(vi.components.hr.hrUi.phanQuyen, "Phân quyền");
-  for (const rel of ["employees", "org", "catalog"]) {
+  assert.match(nav, /const tabs = hrNavTabs\(access\)/);
+  assert.match(read("src/lib/hr/people-nav-model.ts"), /access\.canViewRoles \? \[\{ key: "roles" as const, href: HR_HREF\.roles \}\] : \[\]/);
+  const vi = JSON.parse(read("messages/vi.json")) as { components: { hr: { hrUi: { sub: Record<string, string> } } } };
+  assert.equal(vi.components.hr.hrUi.sub.roles, "Phân quyền theo vai trò");
+  assert.match(read("src/lib/hr/access.ts"), /canViewRoles: hasPermission\(grants, "roles\.view"\)/);
+  for (const rel of ["employees", "org", "catalog", "roles", "reassign", "accounts", "salary", "attendance"]) {
     const src = read(`src/app/(dashboard)/hr/${rel}/page.tsx`);
-    assert.match(src, /can\(session\.user\.id, "roles\.view"\)/, rel);
-    assert.match(src, /canViewRoles=\{canViewRoles\}/, rel);
+    assert.match(src, /loadHrNavAccess\(session, viewer\)/, rel);
+    assert.match(src, /<HrNav access=\{nav\} \/>/, rel);
   }
 });

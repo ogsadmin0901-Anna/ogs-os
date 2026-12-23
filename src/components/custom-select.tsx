@@ -19,6 +19,8 @@ export interface CustomSelectOption {
   group?: string;
   /** Cấp trong cây (vd team con trên sơ đồ tổ chức) — chỉ thụt lề dòng trong menu, trigger không đổi. */
   depth?: number;
+  /** Hiện mờ, không chọn được (vd lựa chọn CEO khi người sửa chưa là CEO — OGS-219). Máy chủ vẫn phải tự chặn. */
+  disabled?: boolean;
 }
 
 type Option = CustomSelectOption;
@@ -55,6 +57,8 @@ interface CustomSelectProps {
   label?: string;
   /** Giá trị coi là "tất cả / chưa lọc" (variant="filter"), mặc định "all". */
   allValue?: string;
+  /** variant="filter": nút rộng hết khung chứa (hàng lọc điện thoại) thay vì co theo nội dung tối đa 200px. */
+  fullWidth?: boolean;
   /** Optional accessible label for the trigger when no visible label is associated. */
   "aria-label"?: string;
   /** Optional id of an external element labelling the trigger. */
@@ -99,6 +103,7 @@ export function CustomSelect({
   menuMinWidth,
   label,
   allValue = "all",
+  fullWidth = false,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
   id,
@@ -196,7 +201,7 @@ export function CustomSelect({
 
   const selectOption = useCallback(
     (option: Option | undefined) => {
-      if (!option) return;
+      if (!option || option.disabled) return;
       onChange(option.value);
       setOpen(false);
       setSearch("");
@@ -307,8 +312,10 @@ export function CustomSelect({
         type="button"
         role="option"
         aria-selected={isSelected}
+        aria-disabled={option.disabled || undefined}
         tabIndex={-1}
         onClick={() => {
+          if (option.disabled) return;
           onChange(option.value);
           setOpen(false);
           setSearch("");
@@ -316,7 +323,9 @@ export function CustomSelect({
         onMouseEnter={() => setActiveIndex(index)}
         style={option.depth ? { paddingLeft: 12 + option.depth * 16 } : undefined}
         className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-colors ${
-          isSelected
+          option.disabled
+            ? "cursor-not-allowed text-slate-400"
+            : isSelected
             ? "bg-blue-50 font-medium text-blue-700"
             : isActive
               ? "bg-slate-50 text-slate-700"
@@ -355,7 +364,7 @@ export function CustomSelect({
         <button
           {...triggerProps}
           aria-label={ariaLabel ?? label ?? placeholder}
-          className={`inline-flex h-8 max-w-[200px] items-center gap-1 rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ${
+          className={`inline-flex h-8 ${fullWidth ? "w-full max-w-full justify-between" : "max-w-[min(200px,100%)]"} items-center gap-1 rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ${
             isFilterActive
               ? "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"
               : open

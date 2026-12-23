@@ -14,7 +14,7 @@ import { liveSummary } from "./work-week-format";
 import { useTranslations } from "next-intl";
 
 // Calendar → tab "Tuần làm việc" (docs/calendar/WORK-WEEK.md): 1 chỗ cập nhật hết trong tuần — tiến độ từng việc (% tay / checklist / giờ đã làm + đường theo ngày), Daily Report (cột phải; mobile ở dưới).
-// URL: ?view=week&date=<T2 của tuần>&person=<id> (bỏ date khi là tuần này, bỏ person khi là tôi).
+// URL: ?view=work-week&date=<T2 của tuần>&person=<id> (bỏ date khi là tuần này, bỏ person khi là tôi).
 
 interface WorkWeekBoardProps {
   context: CalendarContext;
@@ -66,7 +66,7 @@ export function WorkWeekBoard({ context, initialPerson, initialWeekStart, initia
   // Giữ tab / tuần / người trên URL (replaceState — không gọi lại server; chia sẻ link được).
   useEffect(() => {
     const url = new URL(window.location.href);
-    url.searchParams.set("view", "week");
+    url.searchParams.set("view", "work-week");
     if (weekStart === currentWeek) url.searchParams.delete("date");
     else url.searchParams.set("date", weekStart);
     if (person === meId) url.searchParams.delete("person");

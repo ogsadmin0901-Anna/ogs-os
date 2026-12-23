@@ -39,6 +39,7 @@ import type { Translate } from "@/i18n/translate";
 //    trang Bộ nhớ (project-memory-tab.tsx). Không xem được thư mục (bot) → ẩn tab.
 //  - File dự án: link Google Sheet của dự án (tên tự đặt) — xem + sửa Sheet nhúng ngay trong trang (EXC-2061, project-files-tab.tsx).
 //    Tách hẳn File plan; agent không đọc.
+// Dự án khách (OGS-216 khung + OGS-212 nội dung — PRJ cấp từ phụ lục / hợp đồng): trang riêng client/client-project-view.tsx.
 
 const TabLoading = () => {
   const tr = useTranslations("components.projects.projectDetailView");

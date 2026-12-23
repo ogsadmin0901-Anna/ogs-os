@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useMessages } from "next-intl";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { FormField, OS_ACTION_CLASS, OS_INPUT_CLASS, StatusChip, type StatusTone } from "@/components/os/os-ui";
@@ -31,11 +32,29 @@ import { actionErrorMessage } from "@/lib/action-error";
 import {
   formatHubDate,
   formatHubDateTime,
+  appHubBranch,
   hubTranslator,
   type HubLocale,
   type HubTranslator,
 } from "@/lib/company-hub/hub-i18n";
-import { checkHubLink, googleCopyUrl, hubLinkKind, hubTabHref, primaryLinkUrl, safeHref, type HubLinkKind, type HubTab } from "@/lib/company-hub/hub-model";
+import {
+  HUB_DEPARTMENTS,
+  HUB_TYPE_VALUES,
+  checkHubLink,
+  googleCopyUrl,
+  hasHubFilters,
+  hubDateError,
+  hubFilterHref,
+  hubLinkKind,
+  hubTabHref,
+  hubTypeLabelKey,
+  primaryLinkUrl,
+  safeHref,
+  type HubFilters,
+  type HubGroupCounts,
+  type HubLinkKind,
+  type HubTab,
+} from "@/lib/company-hub/hub-model";
 import { SHARING_LEVELS, canAssignSharingLevel, type SharingLevelCode } from "@/lib/sharing-level";
 import { SAFE_PAGE } from "@/lib/screen-state-model";
 import { cn } from "@/lib/utils";
@@ -48,8 +67,10 @@ import { cn } from "@/lib/utils";
 
 const HubI18nContext = createContext<{ locale: HubLocale; t: HubTranslator }>({ locale: "vi", t: hubTranslator("vi") });
 
+/** Chữ mới OGS-207 (messages/*.json chung, nhánh components.companyHub) lấy từ next-intl — đã có sẵn ở trình duyệt. */
 export function HubI18nProvider({ locale, children }: { locale: HubLocale; children: ReactNode }) {
-  const value = useMemo(() => ({ locale, t: hubTranslator(locale) }), [locale]);
+  const messages = useMessages();
+  const value = useMemo(() => ({ locale, t: hubTranslator(locale, appHubBranch(messages)) }), [locale, messages]);
   return <HubI18nContext.Provider value={value}>{children}</HubI18nContext.Provider>;
 }
 
@@ -144,55 +165,190 @@ export function AddButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-// ---------- Thanh tìm ----------
+// ---------- Thanh lọc chung 4 tab + chip nhóm (OGS-207) ----------
 
-/** Ô tìm: gõ xong 300 ms → ghi ?q= trên URL → máy chủ lọc lại (trên dữ liệu đã lọc quyền). */
-export function HubSearchBar({ tab, q, placeholder, children, action }: { tab: HubTab; q: string; placeholder: string; children?: ReactNode; action?: ReactNode }) {
+/**
+ * Thanh lọc chung: ô tìm (?q=, gõ xong 300 ms) · Bộ phận · Loại tài liệu · Cập nhật Từ – Đến · (Templates: Nhóm dịch vụ, Trạng thái qua
+ * `extraFilters`) · Xóa lọc; dưới là hàng chip "Tất cả (N)" + nhóm của tab. Mọi thay đổi ghi lên đường dẫn → máy chủ lọc + đếm lại (theo
+ * quyền). `extra`: chip phụ cạnh nút Thêm (vd số bản tin Chờ duyệt).
+ */
+export function HubFilterBar({
+  tab,
+  filters,
+  counts,
+  placeholder,
+  action,
+  extra,
+  extraFilters,
+  shown,
+}: {
+  tab: HubTab;
+  filters: HubFilters;
+  counts: HubGroupCounts;
+  /** Số tài liệu đang hiện (= số trên chip đang chọn). */
+  shown?: number;
+  placeholder: string;
+  action?: ReactNode;
+  extra?: ReactNode;
+  extraFilters?: (go: (patch: Partial<HubFilters>) => void) => ReactNode;
+}) {
   const { t } = useHubT();
   const router = useRouter();
-  const [value, setValue] = useState(q);
+  const [value, setValue] = useState(filters.q);
   const [pending, start] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Từ khoá ô này vừa ghi lên URL — URL đổi vì lý do khác (Xóa bộ lọc, Back) thì mới chép lại vào ô. */
-  const pushed = useRef(q);
+  const fromId = useId();
+  const toId = useId();
+  const errorId = useId();
+  /** Từ khoá ô này vừa ghi lên URL — URL đổi vì lý do khác (Xóa lọc, Back) thì mới chép lại vào ô. */
+  const pushed = useRef(filters.q);
   useEffect(() => {
-    if (q !== pushed.current) {
-      pushed.current = q;
-      setValue(q);
+    if (filters.q !== pushed.current) {
+      pushed.current = filters.q;
+      setValue(filters.q);
     }
-  }, [q]);
+  }, [filters.q]);
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
-  const onChange = (v: string) => {
+  const go = (patch: Partial<HubFilters>) => {
+    if (timer.current) clearTimeout(timer.current);
+    start(() => router.replace(hubFilterHref(tab, { ...filters, q: pushed.current, ...patch }), { scroll: false }));
+  };
+  const onSearch = (v: string) => {
     setValue(v);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       pushed.current = v.trim().replace(/\s+/g, " ");
-      start(() => router.replace(hubTabHref(tab, pushed.current), { scroll: false }));
+      start(() => router.replace(hubFilterHref(tab, { ...filters, q: pushed.current }), { scroll: false }));
     }, 300);
   };
+  const clear = () => {
+    if (timer.current) clearTimeout(timer.current);
+    pushed.current = "";
+    setValue("");
+    start(() => router.replace(hubTabHref(tab), { scroll: false }));
+  };
+  const dateError = hubDateError(filters);
+  const active = hasHubFilters(filters);
+  const departments = HUB_DEPARTMENTS.filter((d) => d !== "all").map((d) => ({ value: d, label: t(`department.${d}`) }));
+  const types = HUB_TYPE_VALUES[tab].map((v) => ({ value: v, label: t(hubTypeLabelKey(tab, v)) }));
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2">
-      <label className="relative min-w-[200px] flex-1 sm:max-w-xs">
-        <span className="sr-only">{t("common.search")}</span>
-        <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input
-          type="search"
-          maxLength={100}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className={cn(OS_INPUT_CLASS, "pl-8 text-[16px] md:text-[12px]", pending && "opacity-70")}
-        />
-      </label>
-      {children}
-      {action && <div className="ml-auto">{action}</div>}
+    <div className={cn("mb-3 space-y-2", pending && "opacity-80")} aria-busy={pending || undefined}>
+      <div role="search" aria-label={t("filters.barAria")} className="flex flex-wrap items-start gap-2">
+        <label className="relative min-w-[200px] flex-1 sm:max-w-xs">
+          <span className="sr-only">{t("common.search")}</span>
+          <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            maxLength={100}
+            value={value}
+            onChange={(e) => onSearch(e.target.value)}
+            placeholder={placeholder}
+            className={cn(OS_INPUT_CLASS, "pl-8 text-[16px] md:text-[12px]")}
+          />
+        </label>
+        <FilterSelect label={t("filters.department")} value={filters.dept ?? ""} onChange={(v) => go({ dept: (v || null) as HubFilters["dept"] })} options={departments} allLabel={t("department.all")} />
+        <FilterSelect label={t("filters.type")} value={filters.type ?? ""} onChange={(v) => go({ type: v || null })} options={types} />
+        {extraFilters?.(go)}
+        <div className="flex flex-col">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label htmlFor={fromId} className="text-[11px] font-semibold text-slate-600">
+              {t("filters.from")}
+            </label>
+            <input
+              id={fromId}
+              type="date"
+              value={filters.from ?? ""}
+              max={filters.to ?? undefined}
+              onChange={(e) => go({ from: e.target.value || null })}
+              aria-invalid={dateError || undefined}
+              aria-describedby={dateError ? errorId : undefined}
+              className={cn(OS_INPUT_CLASS, "w-[140px] text-[16px] md:text-[12px]", dateError && "border-red-400")}
+            />
+            <label htmlFor={toId} className="text-[11px] font-semibold text-slate-600">
+              {t("filters.to")}
+            </label>
+            <input
+              id={toId}
+              type="date"
+              value={filters.to ?? ""}
+              min={filters.from ?? undefined}
+              onChange={(e) => go({ to: e.target.value || null })}
+              aria-invalid={dateError || undefined}
+              aria-describedby={dateError ? errorId : undefined}
+              className={cn(OS_INPUT_CLASS, "w-[140px] text-[16px] md:text-[12px]", dateError && "border-red-400")}
+            />
+          </div>
+          {dateError && (
+            <p id={errorId} role="alert" className="mt-1 text-[11px] font-medium text-red-600">
+              {t("filters.dateRangeInvalid")}
+            </p>
+          )}
+        </div>
+        <button type="button" onClick={clear} disabled={!active} data-hub-clear-filters className={cn(BTN_GHOST, "h-8")}>
+          <X size={12} aria-hidden /> {t("filters.clear")}
+        </button>
+        {(extra || action) && (
+          <div className="ml-auto flex items-center gap-2">
+            {extra}
+            {action}
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <HubGroupChips tab={tab} selected={filters.group} counts={counts} onSelect={(group) => go({ group })} />
+        </div>
+        {shown !== undefined && (
+          <span className="shrink-0 text-[11px] text-slate-500 tabular-nums" aria-live="polite" data-hub-shown={shown}>
+            {t("filters.resultCount", { count: shown })}
+          </span>
+        )}
+      </div>
     </div>
   );
 }
 
-export function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: readonly CustomSelectOption[] }) {
+const CHIP_BASE =
+  "inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-3 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50";
+const chipClass = (on: boolean) =>
+  cn(CHIP_BASE, on ? "border-os-primary bg-os-primary text-white" : "border-os-line bg-white text-slate-700 hover:bg-slate-50");
+
+/** Hàng chip nhóm: "Tất cả (N)" đứng đầu (mặc định); bấm chip đang chọn (hoặc "Tất cả") để bỏ. Chip 0 tài liệu vẫn hiện. */
+export function HubGroupChips({ tab, selected, counts, onSelect }: { tab: HubTab; selected: string | null; counts: HubGroupCounts; onSelect: (group: string | null) => void }) {
+  const { t } = useHubT();
+  return (
+    <div role="group" aria-label={t("filters.groupsAria")} className="os-no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5" data-hub-chips={tab}>
+      <button type="button" aria-pressed={!selected} onClick={() => onSelect(null)} data-hub-chip="all" className={chipClass(!selected)}>
+        {t("filters.allChip", { count: counts.total })}
+      </button>
+      {counts.groups.map((g) => {
+        const on = selected === g.key;
+        return (
+          <button key={g.key} type="button" aria-pressed={on} onClick={() => onSelect(on ? null : g.key)} data-hub-chip={g.key} className={chipClass(on)}>
+            {t("filters.chip", { label: t(`hubGroup.${g.key}`), count: g.count })}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+  allLabel,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: readonly CustomSelectOption[];
+  /** Chữ của lựa chọn "không lọc" (mặc định "Tất cả"). */
+  allLabel?: string;
+}) {
   const { t } = useHubT();
   return (
     <CustomSelect
@@ -201,7 +357,7 @@ export function FilterSelect({ label, value, onChange, options }: { label: strin
       allValue=""
       value={value}
       onChange={onChange}
-      options={[{ value: "", label: t("common.all") }, ...options]}
+      options={[{ value: "", label: allLabel ?? t("common.all") }, ...options]}
       aria-label={label}
       emptyText={t("common.noOptions")}
     />
@@ -345,17 +501,20 @@ export function HubEmpty({ title, hint, action }: { title: string; hint?: string
   );
 }
 
-export function HubNoResults({ onClear }: { onClear: () => void }) {
+/** Danh sách rỗng vì bộ lọc (OGS-207): "Không có tài liệu khớp bộ lọc" + nút Xóa lọc (về mặc định, xoá cả từ khoá). */
+export function HubNoResults({ tab }: { tab: HubTab }) {
   const { t } = useHubT();
+  const router = useRouter();
+  const [pending, start] = useTransition();
   return (
     <section data-screen-state="no-results" className={FRAME}>
       <StateIcon tone="slate">
         <SearchX size={20} />
       </StateIcon>
-      <p className="mt-3 text-[14px] font-semibold text-slate-900">{t("common.noResults")}</p>
-      <p className="mx-auto mt-1.5 max-w-[480px] text-[13px] text-slate-600">{t("common.noResultsHint")}</p>
-      <button type="button" data-screen-clear-filters onClick={onClear} className={cn(STATE_BTN, "mt-3")}>
-        {t("common.clearFilters")}
+      <p className="mt-3 text-[14px] font-semibold text-slate-900">{t("filters.noMatch")}</p>
+      <p className="mx-auto mt-1.5 max-w-[480px] text-[13px] text-slate-600">{t("filters.noMatchHint")}</p>
+      <button type="button" data-screen-clear-filters disabled={pending} onClick={() => start(() => router.replace(hubTabHref(tab), { scroll: false }))} className={cn(STATE_BTN, "mt-3")}>
+        {t("filters.clear")}
       </button>
     </section>
   );

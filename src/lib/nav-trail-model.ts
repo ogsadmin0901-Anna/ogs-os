@@ -5,7 +5,7 @@
 
 import { CUSTOMER_LIST_KEYS, customerListFilterLabel } from "@/lib/crm/customer-list-query";
 import { PROJECT_LIST_KEYS, projectListFilterLabel } from "@/lib/projects/list-view";
-import { CEO_LIST_PATH, CEO_URL_KEYS, ceoListFilterLabel } from "@/lib/ceo/ceo-overview-model";
+import { CEO_URL_KEYS, ceoListFilterLabel, isCeoCardList } from "@/lib/ceo/ceo-overview-model";
 
 export interface ListRoute {
   id: string;
@@ -44,10 +44,11 @@ export const LIST_ROUTES: readonly ListRoute[] = [
     keys: MY_WORK_KEYS,
   },
   {
-    // Danh sách chung của Tổng quan CEO (OGS-36): mở task / deal / dự án từ đây → breadcrumb quay lại đúng kỳ, bộ lọc, trang.
+    // Danh sách gốc mở từ 1 thẻ của tab Điều hành (OGS-190 — /ceo?tab=ops&card=…): mở hợp đồng / hóa đơn từ đây → breadcrumb quay lại
+    // đúng tháng, trạng thái HĐ, thẻ.
     id: "ceo-list",
     label: "Tổng quan CEO",
-    match: (pathname) => pathname === CEO_LIST_PATH,
+    match: (pathname, params) => isCeoCardList(pathname, params),
     filterLabel: ceoListFilterLabel,
     keys: CEO_URL_KEYS,
   },

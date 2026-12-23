@@ -1,25 +1,23 @@
-import { NextResponse, type NextRequest } from "next/server";
-import { db } from "@/lib/db";
-import { hasAnyPermission, requireApiPermission } from "@/lib/rbac/forbidden";
-import { loadWorkViewScope } from "@/lib/tasks/work-view-server";
-import { customerViewWhere } from "@/lib/tasks/work-view-model";
+import { ApiV1Error, apiResult, readJsonBody } from "@/lib/tasks/api-v1";
+import { FORBIDDEN_BODY, hasAnyPermission } from "@/lib/rbac/forbidden";
+import { clientsRoute, mappedClient } from "@/lib/crm/clients-route";
+import { clientCreateInput, parseClientListQuery } from "@/lib/crm/clients-api-model";
+import { createClient, listClients } from "@/lib/crm/clients-server";
 
-// GET /api/v1/clients?take= (OGS-166) — danh sách khách (Clients) theo quyền V6.3, kiểm ở máy chủ MỖI lần:
-//  - thiếu "clients.view" (vd People) → 403 { error: "forbidden" }, không dữ liệu (AC4); chưa đăng nhập → 401.
-//  - "clients.view_all" (CEO, Finance; Admin qua bypass) → mọi khách (mã, tên).
-//  - chỉ "clients.view" (Manager, Staff) → khách team mình (crm_customer.team_id thuộc team V6.3 của mình) + khách mình phụ trách —
-//    cùng luật hồ sơ khách của OGS-174 (work-view-model.ts customerViewWhere).
+// GET /api/v1/clients (OGS-169 + OGS-166) — khách người gọi xem được; ?space_id=&status=&q=&limit=&offset=.
+//  - Thiếu quyền "clients.view" (vd People) → 403 { error: "forbidden" }, kiểm ở máy chủ TRƯỚC khi đọc khách (OGS-166 AC4).
+//  - Có quyền: khách trong space CRM mình là thành viên + luật xem khách OGS-174 (customerViewWhere — CEO / Finance mọi khách,
+//    Manager / Staff khách team mình + khách mình phụ trách).
+// POST /api/v1/clients (chỉ CEO / Commercial Manager; server cấp mã CUS, trạng thái mặc định PITCHING → 201).
+// Thân / dữ liệu trả về snake_case (src/lib/crm/clients-api-model.ts).
 export const dynamic = "force-dynamic";
 
-const MAX_TAKE = 200;
+export const GET = clientsRoute(async ({ session, request }) => {
+  if (!(await hasAnyPermission(session.user.id, ["clients.view"]))) throw new ApiV1Error(403, FORBIDDEN_BODY.error);
+  return listClients(session, mappedClient(parseClientListQuery(request.nextUrl.searchParams)));
+});
 
-export async function GET(request: NextRequest) {
-  const session = await requireApiPermission(request, "clients.view");
-  if (session instanceof Response) return session;
-  const raw = Number(request.nextUrl.searchParams.get("take") ?? 50);
-  const take = Number.isInteger(raw) && raw > 0 ? Math.min(raw, MAX_TAKE) : 50;
-  const all = await hasAnyPermission(session.user.id, ["clients.view_all"]);
-  const where = all ? {} : customerViewWhere(await loadWorkViewScope(session.user.id));
-  const clients = await db.crmCustomer.findMany({ where, select: { id: true, code: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take });
-  return NextResponse.json({ data: { clients, scope: all ? "all" : "team" } }, { headers: { "Cache-Control": "no-store" } });
-}
+export const POST = clientsRoute(async ({ session, request }) => {
+  const input = mappedClient(clientCreateInput(await readJsonBody(request)));
+  return apiResult(201, await createClient(session, input));
+});

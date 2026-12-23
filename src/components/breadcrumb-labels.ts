@@ -107,6 +107,9 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   org: "soDoToChuc",
   catalog: "danhMuc",
   reassign: "hangChoPhanCongLai",
+  // OGS-204: tab People "Tài khoản & quyền" (/hr/accounts) và "Lịch sử hiệu lực lương" (/hr/salary).
+  accounts: "taiKhoanVaQuyen",
+  salary: "lichSuHieuLucLuong",
   info: "thongTin",
   templates: "mau",
   market: "thiTruong",
@@ -115,6 +118,10 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   home: "trangChu",
   attendance: "chamCongOt",
   "module-map": "banDoModule",
+  // OGS-214: Team của tôi (Commercial Manager — menu Account).
+  team: "teamCuaToi",
+  // OGS-216: trang Nhãn hàng dưới hồ sơ khách (/spaces/…/customers/<khách>/brands/<nhãn>).
+  brands: "nhanHang",
 };
 
 /** Nhãn theo đường dẫn (thắng nhãn theo segment): tab "Phân quyền" của 06 Nhân sự là /hr/roles. */
@@ -122,9 +129,10 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
 export const PATH_LABEL_KEYS: Readonly<Record<string, string>> = {
   "hr/roles": "phanQuyen",
   // OGS-166: trang tổng quan của từng vai trò V6.3.
-  "overview/ceo": "ceoOverview",
   "overview/finance": "trangChuFinance",
   "overview/people": "trangChuPeople",
+  // OGS-214: trang Gửi góp ý (/feedback) — khác tab Khám phá của space (/spaces/…/feedback).
+  feedback: "guiGopY",
 };
 
 /** Map (không phải object) → segment kiểu "constructor" / "toString" không trúng thuộc tính prototype. */

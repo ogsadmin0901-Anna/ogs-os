@@ -1,0 +1,253 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  EMPTY_HUB_FILTERS,
+  HUB_GROUPS,
+  HUB_TABS,
+  companyInfoInput,
+  firstIssueCode,
+  hasHubFilters,
+  hubDateError,
+  hubFilterConditions,
+  hubFilterHref,
+  hubListWhere,
+  marketUpdateInput,
+  parseHubFilters,
+  tallyHubGroups,
+  templateInput,
+  trainingInput,
+  type HubFilters,
+  type HubTab,
+  type HubViewer,
+} from "./hub-model";
+
+// OGS-207 (W13): bộ lọc Company Hub (Bộ phận · Loại tài liệu · Cập nhật Từ–Đến · chip nhóm · từ khoá) + đếm chip. Lọc / đếm chạy ở máy
+// chủ bằng điều kiện hubListWhere; test dưới đánh giá chính điều kiện đó trên dữ liệu giả (bộ chạy `matches` hiểu đúng tập toán tử
+// Prisma mà Hub dùng) — cùng cách hub-store.countHubGroups đếm: tổng + từng nhóm trên điều kiện KHÔNG có chip.
+
+const staff: HubViewer = { userId: "s", canView: true, canManage: false, canViewCore: false };
+const manager: HubViewer = { userId: "m", canView: true, canManage: true, canViewCore: false };
+const ceo: HubViewer = { userId: "c", canView: true, canManage: true, canViewCore: true };
+const outsider: HubViewer = { userId: "o", canView: false, canManage: false, canViewCore: false };
+
+// ---------- Bộ chạy điều kiện Prisma (tập con Hub dùng) ----------
+
+type Row = Record<string, unknown>;
+
+function matchField(value: unknown, cond: unknown): boolean {
+  if (cond === null || typeof cond !== "object" || cond instanceof Date) return value === cond;
+  const c = cond as Record<string, unknown>;
+  for (const [op, arg] of Object.entries(c)) {
+    if (op === "mode") continue;
+    if (op === "in" && !(arg as unknown[]).includes(value)) return false;
+    if (op === "contains") {
+      const insensitive = c.mode === "insensitive";
+      const v = String(value ?? "");
+      if (!(insensitive ? v.toLowerCase().includes(String(arg).toLowerCase()) : v.includes(String(arg)))) return false;
+    }
+    if (op === "gte" && !((value as Date).getTime() >= (arg as Date).getTime())) return false;
+    if (op === "lt" && !((value as Date).getTime() < (arg as Date).getTime())) return false;
+  }
+  return true;
+}
+
+function matches(row: Row, where: unknown): boolean {
+  const w = where as Record<string, unknown>;
+  for (const [k, v] of Object.entries(w)) {
+    if (k === "AND") {
+      if (!(v as unknown[]).every((x) => matches(row, x))) return false;
+    } else if (!matchField(row[k], v)) return false;
+  }
+  return true;
+}
+
+const at = (iso: string) => new Date(iso);
+
+/** Dữ liệu giả tab Market: có bản Chờ duyệt, bản Nội bộ cốt lõi, bản chưa có nhóm, đủ bộ phận / chuyên mục / ngày sửa. */
+const MARKET: Row[] = [
+  { id: "m1", topic: "Shopee tăng phí", category: "SHOPEE", groupKey: "shopee", department: "commercial", status: "APPROVED", sharingLevel: "INTERNAL", updatedAt: at("2026-12-01T03:00:00Z") },
+  { id: "m2", topic: "Shopee đổi voucher", category: "SHOPEE", groupKey: "shopee", department: "all", status: "APPROVED", sharingLevel: "SHAREABLE", updatedAt: at("2026-12-10T16:30:00Z") },
+  { id: "m3", topic: "TikTok phí mới (chờ duyệt)", category: "TIKTOK", groupKey: "tiktok", department: "commercial", status: "PENDING", sharingLevel: "INTERNAL", updatedAt: at("2026-12-05T01:00:00Z") },
+  { id: "m4", topic: "Giá chốt đối tác (cốt lõi)", category: "MICRO", groupKey: "others", department: "ceo", status: "APPROVED", sharingLevel: "CORE_INTERNAL", updatedAt: at("2026-12-06T01:00:00Z") },
+  { id: "m5", topic: "AI viết caption", category: "AI", groupKey: "ai", department: "all", status: "APPROVED", sharingLevel: "INTERNAL", updatedAt: at("2026-11-20T01:00:00Z") },
+  { id: "m6", topic: "Chỉ số GMV", category: "METRIC", groupKey: null, department: "fin", status: "APPROVED", sharingLevel: "INTERNAL", updatedAt: at("2026-12-02T01:00:00Z") },
+  { id: "m7", topic: "TikTok cốt lõi chờ duyệt", category: "TIKTOK", groupKey: "tiktok", department: "commercial", status: "PENDING", sharingLevel: "CORE_INTERNAL", updatedAt: at("2026-12-03T01:00:00Z") },
+];
+
+/** Như hub-store.listX: dòng khớp điều kiện đầy đủ (có chip). */
+const list = (viewer: HubViewer, tab: HubTab, rows: Row[], f: HubFilters) => rows.filter((r) => matches(r, hubListWhere(viewer, tab, f))).map((r) => r.id);
+
+/** Như hub-store.countHubGroups: tổng + từng nhóm, trên điều kiện KHÔNG có chip. */
+function count(viewer: HubViewer, tab: HubTab, rows: Row[], f: HubFilters) {
+  const where = hubListWhere(viewer, tab, f, false);
+  const seen = rows.filter((r) => matches(r, where));
+  const keys = HUB_GROUPS[tab] as readonly string[];
+  const per = keys.map((k) => ({ groupKey: k, count: seen.filter((r) => r.groupKey === k).length }));
+  return tallyHubGroups(tab, [...per, { groupKey: null, count: seen.length - per.reduce((a, g) => a + g.count, 0) }]);
+}
+
+const F = (patch: Partial<HubFilters> = {}): HubFilters => ({ ...EMPTY_HUB_FILTERS, ...patch });
+
+// ---------- Đường dẫn ----------
+
+test("parseHubFilters: đọc dept, type, from, to, group, q; giá trị sai → bỏ qua (coi như không lọc)", () => {
+  const f = parseHubFilters("market", { dept: "fin", type: "AI", from: "2026-12-01", to: "2026-12-31", group: "ai", q: "  caption  " });
+  assert.deepEqual(f, { ...EMPTY_HUB_FILTERS, q: "caption", dept: "fin", type: "AI", from: "2026-12-01", to: "2026-12-31", group: "ai" });
+  const bad = parseHubFilters("market", { dept: "marketing", type: "PROFILE", from: "2026-02-30", to: "31/12/2026", group: "brand" });
+  assert.deepEqual(bad, EMPTY_HUB_FILTERS);
+  // "all" = Tất cả bộ phận = không lọc.
+  assert.equal(parseHubFilters("info", { dept: "all" }).dept, null);
+  // Loại / nhóm phải thuộc ĐÚNG tab.
+  assert.equal(parseHubFilters("info", { type: "PROFILE", group: "brand" }).type, "PROFILE");
+  assert.equal(parseHubFilters("templates", { type: "PROFILE", group: "brand" }).group, null);
+  assert.equal(parseHubFilters("training", { type: "TEST" }).type, "TEST");
+  // Mảng (tham số lặp) → lấy giá trị đầu.
+  assert.equal(parseHubFilters("info", { dept: ["ceo", "fin"] }).dept, "ceo");
+  // status / service chỉ ở Templates.
+  assert.equal(parseHubFilters("templates", { status: "ACTIVE", service: "Live" }).status, "ACTIVE");
+  assert.equal(parseHubFilters("info", { status: "ACTIVE", service: "Live" }).service, null);
+  assert.equal(parseHubFilters("templates", { status: "XYZ" }).status, null);
+});
+
+test("hubFilterHref: ghi bộ lọc lên đường dẫn, bỏ tham số trống; mở lại link → đúng bộ lọc (AC6)", () => {
+  assert.equal(hubFilterHref("info"), "/company-hub");
+  assert.equal(hubFilterHref("info", EMPTY_HUB_FILTERS), "/company-hub");
+  const f = F({ q: "phí", dept: "commercial", type: "SHOPEE", from: "2026-12-01", to: "2026-12-31", group: "shopee" });
+  const href = hubFilterHref("market", f);
+  assert.equal(href, "/company-hub?tab=market&q=ph%C3%AD&dept=commercial&type=SHOPEE&from=2026-12-01&to=2026-12-31&group=shopee");
+  const sp = Object.fromEntries(new URL(href, "https://os.local").searchParams);
+  assert.deepEqual(parseHubFilters("market", sp), f);
+});
+
+test("Xóa lọc → mặc định: không còn bộ lọc, chip, từ khoá (AC2)", () => {
+  assert.equal(hasHubFilters(EMPTY_HUB_FILTERS), false);
+  for (const patch of [{ q: "a" }, { dept: "ceo" as const }, { type: "AI" }, { from: "2026-12-01" }, { to: "2026-12-01" }, { group: "ai" }]) {
+    assert.equal(hasHubFilters(F(patch)), true, JSON.stringify(patch));
+  }
+  // Nút Xóa lọc về đúng link tab không tham số.
+  assert.equal(hubFilterHref("market", EMPTY_HUB_FILTERS), "/company-hub?tab=market");
+});
+
+// ---------- Điều kiện lọc ----------
+
+test("Cập nhật Từ–Đến: theo giờ VN, tính cả 2 đầu; Từ > Đến → không lọc ngày + báo lỗi", () => {
+  const [cond] = hubFilterConditions("info", F({ from: "2026-12-01", to: "2026-12-10" }));
+  assert.deepEqual(cond, { updatedAt: { gte: new Date("2026-11-30T17:00:00Z"), lt: new Date("2026-12-10T17:00:00Z") } });
+  assert.equal(hubDateError(F({ from: "2026-12-10", to: "2026-12-01" })), true);
+  assert.equal(hubDateError(F({ from: "2026-12-01", to: "2026-12-01" })), false);
+  assert.deepEqual(hubFilterConditions("info", F({ from: "2026-12-10", to: "2026-12-01" })), []);
+  // Chỉ 1 đầu.
+  assert.deepEqual(hubFilterConditions("info", F({ to: "2026-12-01" })), [{ updatedAt: { lt: new Date("2026-12-01T17:00:00Z") } }]);
+  // m2 sửa 23:30 ngày 10/12 giờ VN → vẫn thuộc "Đến 10/12".
+  assert.deepEqual(list(ceo, "market", MARKET, F({ from: "2026-12-10", to: "2026-12-10" })), ["m2"]);
+});
+
+test("Loại tài liệu theo trường đang có của tab; Bộ phận lọc đúng giá trị (CEO không kéo theo 'Tất cả bộ phận')", () => {
+  assert.deepEqual(hubFilterConditions("info", F({ type: "LOGO" })), [{ kind: "LOGO" }]);
+  assert.deepEqual(hubFilterConditions("training", F({ type: "TEST" })), [{ kind: "TEST" }]);
+  assert.deepEqual(hubFilterConditions("market", F({ type: "AI" })), [{ category: "AI" }]);
+  assert.deepEqual(hubFilterConditions("templates", F({ status: "ACTIVE", service: "Live" })), [{ status: "ACTIVE" }, { serviceGroup: "Live" }]);
+  assert.deepEqual(hubFilterConditions("info", F({ dept: "ceo" })), [{ department: "ceo" }]);
+  assert.deepEqual(list(ceo, "market", MARKET, F({ dept: "ceo" })), ["m4"]);
+  // Chip chỉ có ở điều kiện danh sách, không có ở điều kiện đếm.
+  assert.deepEqual(hubFilterConditions("info", F({ group: "brand" })), [{ groupKey: "brand" }]);
+  assert.deepEqual(hubFilterConditions("info", F({ group: "brand" }), false), []);
+});
+
+test("bộ lọc chỉ THÊM điều kiện sau điều kiện quyền + mức chia sẻ + từ khoá (không thay)", () => {
+  for (const tab of HUB_TABS) {
+    const where = hubListWhere(staff, tab, F({ q: "x", dept: "fin", group: HUB_GROUPS[tab][0] }));
+    assert.deepEqual(where.AND[1], { sharingLevel: { in: ["INTERNAL", "SHAREABLE"] } }, tab);
+    assert.ok(where.AND.some((c) => JSON.stringify(c).includes('"contains":"x"')), tab);
+  }
+  assert.ok(hubListWhere(staff, "market", F()).AND.some((c) => JSON.stringify(c) === JSON.stringify({ status: "APPROVED" })));
+  assert.ok(!hubListWhere(manager, "market", F()).AND.some((c) => "status" in c));
+  assert.ok(hubListWhere(outsider, "info", F()).AND.some((c) => JSON.stringify(c) === JSON.stringify({ id: { in: [] } })));
+});
+
+// ---------- AC1: theo quyền ----------
+
+test("AC1: tài liệu Chờ duyệt / Nội bộ cốt lõi không có trong danh sách và không được đếm vào chip — 3 vai trò", () => {
+  const all = F();
+  // Nhân viên (chỉ Xem): không thấy Chờ duyệt (m3, m7), không thấy cốt lõi (m4, m7).
+  assert.deepEqual(list(staff, "market", MARKET, all), ["m1", "m2", "m5", "m6"]);
+  const s = count(staff, "market", MARKET, all);
+  assert.equal(s.total, 4);
+  assert.deepEqual(Object.fromEntries(s.groups.map((g) => [g.key, g.count])), { shopee: 2, tiktok: 0, metric: 0, ai: 1, others: 0 });
+  // Người quản lý không có quyền cốt lõi: thấy Chờ duyệt thường (m3), không thấy cốt lõi (m4, m7).
+  assert.deepEqual(list(manager, "market", MARKET, all), ["m1", "m2", "m3", "m5", "m6"]);
+  const m = count(manager, "market", MARKET, all);
+  assert.equal(m.total, 5);
+  assert.equal(m.groups.find((g) => g.key === "tiktok")?.count, 1);
+  assert.equal(m.groups.find((g) => g.key === "others")?.count, 0);
+  // CEO (có quyền cốt lõi + quản lý): thấy hết.
+  assert.equal(count(ceo, "market", MARKET, all).total, 7);
+  // Bộ lọc + chip vẫn không lộ bản ngoài quyền.
+  assert.deepEqual(list(staff, "market", MARKET, F({ group: "tiktok" })), []);
+  assert.deepEqual(list(staff, "market", MARKET, F({ dept: "ceo" })), []);
+  assert.equal(count(staff, "market", MARKET, F({ dept: "commercial" })).total, 1);
+  // Không có quyền Xem → 0.
+  assert.equal(count(outsider, "market", MARKET, all).total, 0);
+});
+
+// ---------- AC3: số trên chip = số dòng ----------
+
+test("AC3: mọi tổ hợp bộ lọc — bấm chip X thì số dòng = số trên chip X; 'Tất cả' = tổng khi chưa chọn chip; nhóm null chỉ ở 'Tất cả'", () => {
+  const depts = [null, "commercial", "ceo", "fin"] as const;
+  const types = [null, "SHOPEE", "TIKTOK", "METRIC"];
+  const ranges: [string | null, string | null][] = [[null, null], ["2026-12-01", "2026-12-10"], ["2026-12-10", "2026-12-01"], [null, "2026-12-02"]];
+  const qs = ["", "shopee", "tiktok"];
+  let checked = 0;
+  for (const viewer of [staff, manager, ceo]) {
+    for (const dept of depts) for (const type of types) for (const [from, to] of ranges) for (const q of qs) {
+      const base = F({ dept, type, from, to, q });
+      const counts = count(viewer, "market", MARKET, base);
+      assert.equal(list(viewer, "market", MARKET, base).length, counts.total);
+      for (const g of counts.groups) {
+        // Chip đang chọn không đổi số trên các chip (đếm không tính chip).
+        assert.deepEqual(count(viewer, "market", MARKET, { ...base, group: g.key }), counts);
+        assert.equal(list(viewer, "market", MARKET, { ...base, group: g.key }).length, g.count);
+        checked++;
+      }
+      assert.ok(counts.total >= counts.groups.reduce((a, g) => a + g.count, 0));
+    }
+  }
+  assert.ok(checked > 500);
+  // m6 chưa có nhóm: nằm trong "Tất cả", không vào chip nào; chip 0 tài liệu vẫn có.
+  const c = count(ceo, "market", MARKET, F({ dept: "fin" }));
+  assert.equal(c.total, 1);
+  assert.deepEqual(c.groups.map((g) => g.count), [0, 0, 0, 0, 0]);
+});
+
+test("tallyHubGroups: đủ chip của tab theo thứ tự, chip 0 vẫn có, nhóm lạ bị bỏ khỏi chip nhưng vẫn tính vào Tất cả", () => {
+  const t = tallyHubGroups("info", [
+    { groupKey: "brand", count: 2 },
+    { groupKey: null, count: 3 },
+    { groupKey: "shopee", count: 1 },
+  ]);
+  assert.equal(t.total, 6);
+  assert.deepEqual(t.groups, [
+    { key: "company_profile", count: 0 },
+    { key: "brand", count: 2 },
+    { key: "policy", count: 0 },
+  ]);
+  assert.deepEqual(HUB_GROUPS.market, ["shopee", "tiktok", "metric", "ai", "others"]);
+});
+
+// ---------- Form Thêm / Sửa ----------
+
+test("form: Bộ phận mặc định Tất cả bộ phận; Nhóm bắt buộc và chỉ nhận nhóm của đúng tab", () => {
+  const link = [{ url: "https://drive.google.com/x" }];
+  const ok = companyInfoInput.safeParse({ kind: "PROFILE", groupKey: "company_profile", name: "Hồ sơ", ownerId: "u", links: link });
+  assert.ok(ok.success);
+  assert.equal(ok.data.department, "all");
+  const noGroup = companyInfoInput.safeParse({ kind: "PROFILE", name: "Hồ sơ", ownerId: "u", links: link });
+  assert.equal(!noGroup.success && firstIssueCode(noGroup.error), "groupRequired");
+  const otherTab = templateInput.safeParse({ name: "A", kind: "SOP", groupKey: "brand", serviceGroup: "L", ownerId: "u", links: link });
+  assert.equal(!otherTab.success && firstIssueCode(otherTab.error), "groupRequired");
+  const badDept = trainingInput.safeParse({ topic: "A", groupKey: "os_guide", department: "marketing", content: "x" });
+  assert.equal(!badDept.success && firstIssueCode(badDept.error), "departmentInvalid");
+  const mk = marketUpdateInput.safeParse({ issueDate: "2026-12-01", topic: "A", category: "MICRO", groupKey: "others", department: "fin", links: link });
+  assert.ok(mk.success);
+  assert.equal(mk.data.department, "fin");
+});

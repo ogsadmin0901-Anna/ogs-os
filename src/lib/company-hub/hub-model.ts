@@ -58,6 +58,156 @@ export type MarketCategory = (typeof MARKET_CATEGORIES)[number];
 export const MARKET_STATUSES = ["PENDING", "APPROVED"] as const;
 export type MarketStatus = (typeof MARKET_STATUSES)[number];
 
+// ---------- Bộ phận + Nhóm (OGS-207) ----------
+
+/** Bộ phận của tài liệu — chỉ để LỌC (không phân quyền). "all" = Tất cả bộ phận (mặc định, cũng là "không lọc" ở thanh lọc). */
+export const HUB_DEPARTMENTS = ["all", "ceo", "commercial", "fin", "people"] as const;
+export type HubDepartment = (typeof HUB_DEPARTMENTS)[number];
+
+/** Nhóm (chip) cố định của từng tab, đúng thứ tự hiện. Tài liệu cũ không khớp nhóm → null (chỉ nằm trong chip "Tất cả"). */
+export const HUB_GROUPS = {
+  info: ["company_profile", "brand", "policy"],
+  templates: ["quote_contract", "sop_ops", "sop_fin"],
+  training: ["os_guide", "ecom_training", "reference"],
+  market: ["shopee", "tiktok", "metric", "ai", "others"],
+} as const satisfies Record<HubTab, readonly string[]>;
+export type HubGroupKey<T extends HubTab = HubTab> = (typeof HUB_GROUPS)[T][number];
+
+export function isHubGroupOf(tab: HubTab, value: unknown): value is HubGroupKey {
+  return typeof value === "string" && (HUB_GROUPS[tab] as readonly string[]).includes(value);
+}
+
+/** Giá trị của bộ lọc "Loại tài liệu" theo tab: Loại (Info, Templates), Tài liệu / Bài kiểm tra (Training), Chuyên mục (Market). */
+export const HUB_TYPE_VALUES: Record<HubTab, readonly string[]> = {
+  info: INFO_KINDS,
+  templates: TEMPLATE_KINDS,
+  training: TRAINING_KINDS,
+  market: MARKET_CATEGORIES,
+};
+
+/** Khoá chữ (bộ dịch) của 1 giá trị "Loại tài liệu". */
+export function hubTypeLabelKey(tab: HubTab, value: string): string {
+  const prefix = { info: "infoKind", templates: "templateKind", training: "trainingKind", market: "marketCategory" }[tab];
+  return `${prefix}.${value}`;
+}
+
+// ---------- Bộ lọc trên đường dẫn (OGS-207) ----------
+
+/**
+ * Bộ lọc của 1 tab (đường dẫn: dept, type, from, to, group, q; Templates thêm status, service — 2 ô lọc cũ của tab Templates). Giá trị
+ * sai → null (= không lọc). Từ > Đến → giữ 2 ngày để hiện lại trên ô, `dateError` = true và KHÔNG lọc theo ngày.
+ */
+export interface HubFilters {
+  q: string;
+  dept: Exclude<HubDepartment, "all"> | null;
+  type: string | null;
+  from: string | null;
+  to: string | null;
+  group: string | null;
+  status: string | null;
+  service: string | null;
+}
+
+export const EMPTY_HUB_FILTERS: HubFilters = { q: "", dept: null, type: null, from: null, to: null, group: null, status: null, service: null };
+
+export type HubSearchParams = Record<string, string | string[] | undefined>;
+
+const first = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+/** "YYYY-MM-DD" là ngày có thật (không nhận 2026-02-30). */
+export function isYmd(value: unknown): value is string {
+  if (typeof value !== "string" || !YMD.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+export function parseHubFilters(tab: HubTab, sp: HubSearchParams): HubFilters {
+  const dept = first(sp.dept);
+  const type = first(sp.type);
+  const group = first(sp.group);
+  const status = first(sp.status);
+  const service = first(sp.service)?.trim().slice(0, 100);
+  const from = first(sp.from);
+  const to = first(sp.to);
+  return {
+    q: normalizeHubQuery(first(sp.q)),
+    dept: dept && dept !== "all" && (HUB_DEPARTMENTS as readonly string[]).includes(dept) ? (dept as HubFilters["dept"]) : null,
+    type: type && HUB_TYPE_VALUES[tab].includes(type) ? type : null,
+    from: isYmd(from) ? from : null,
+    to: isYmd(to) ? to : null,
+    group: isHubGroupOf(tab, group) ? group : null,
+    status: tab === "templates" && status && (TEMPLATE_STATUSES as readonly string[]).includes(status) ? status : null,
+    service: tab === "templates" && service ? service : null,
+  };
+}
+
+/** Từ > Đến → lỗi (báo dưới ô ngày, không lọc theo ngày). */
+export function hubDateError(f: Pick<HubFilters, "from" | "to">): boolean {
+  return !!f.from && !!f.to && f.from > f.to;
+}
+
+/** Có bộ lọc nào đang bật (kể cả chip, từ khoá). */
+export function hasHubFilters(f: HubFilters): boolean {
+  return !!(f.q || f.dept || f.type || f.from || f.to || f.group || f.status || f.service);
+}
+
+/** Đường dẫn tab + bộ lọc (bỏ tham số trống). Thứ tự tham số cố định để link gửi người khác giống nhau. */
+export function hubFilterHref(tab: HubTab, f: Partial<HubFilters> = {}): string {
+  const params = new URLSearchParams();
+  if (tab !== "info") params.set("tab", tab);
+  const order = ["q", "dept", "type", "from", "to", "group", "status", "service"] as const;
+  for (const k of order) {
+    const v = f[k];
+    if (v) params.set(k, v);
+  }
+  const s = params.toString();
+  return s ? `/company-hub?${s}` : "/company-hub";
+}
+
+/** Ngày "YYYY-MM-DD" theo giờ VN → mốc thời gian (00:00 +07:00). */
+function vnStartOfDay(ymdValue: string): Date {
+  return new Date(`${ymdValue}T00:00:00+07:00`);
+}
+
+/**
+ * Điều kiện DB của bộ lọc (KHÔNG gồm quyền / mức chia sẻ / từ khoá — đã có ở hub*Where). `withGroup` = false khi đếm chip (số trên chip
+ * tính trên mọi bộ lọc khác, không tính chip đang chọn). Ngày Cập nhật = ngày sửa gần nhất (updatedAt), giờ VN, tính cả 2 đầu.
+ */
+export function hubFilterConditions(tab: HubTab, f: HubFilters, withGroup = true): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  if (f.dept) out.push({ department: f.dept });
+  if (f.type) out.push(tab === "market" ? { category: f.type } : { kind: f.type });
+  if (!hubDateError(f)) {
+    const range: { gte?: Date; lt?: Date } = {};
+    if (f.from) range.gte = vnStartOfDay(f.from);
+    if (f.to) range.lt = new Date(vnStartOfDay(f.to).getTime() + 24 * 60 * 60 * 1000);
+    if (range.gte || range.lt) out.push({ updatedAt: range });
+  }
+  if (tab === "templates") {
+    if (f.status) out.push({ status: f.status });
+    if (f.service) out.push({ serviceGroup: f.service });
+  }
+  if (withGroup && f.group) out.push({ groupKey: f.group });
+  return out;
+}
+
+/** Số trên chip: "Tất cả" = tổng (cả tài liệu chưa có nhóm); mỗi nhóm của tab (nhóm 0 tài liệu vẫn có, số 0). Nhóm lạ trong DB bị bỏ. */
+export interface HubGroupCounts {
+  total: number;
+  groups: { key: string; count: number }[];
+}
+
+export function tallyHubGroups(tab: HubTab, rows: readonly { groupKey: string | null; count: number }[]): HubGroupCounts {
+  const by = new Map<string, number>();
+  let total = 0;
+  for (const r of rows) {
+    total += r.count;
+    if (r.groupKey) by.set(r.groupKey, (by.get(r.groupKey) ?? 0) + r.count);
+  }
+  return { total, groups: HUB_GROUPS[tab].map((key) => ({ key, count: by.get(key) ?? 0 })) };
+}
+
 // ---------- Người xem ----------
 
 export interface HubViewer extends SharingViewer {
@@ -102,6 +252,15 @@ export function hubTopicWhere(viewer: HubViewer, q = "") {
 export function hubMarketWhere(viewer: HubViewer, q = "") {
   const base = hubTopicWhere(viewer, q);
   return viewer.canManage ? base : { AND: [...base.AND, { status: "APPROVED" }] };
+}
+
+/**
+ * Điều kiện danh sách / đếm chip của 1 tab (OGS-207): LUÔN gồm điều kiện quyền + mức chia sẻ (+ Market: Chờ duyệt chỉ người quản lý)
+ * + từ khoá, rồi mới tới bộ lọc. `withGroup` = false khi đếm chip.
+ */
+export function hubListWhere(viewer: HubViewer, tab: HubTab, f: HubFilters, withGroup = true) {
+  const base = tab === "market" ? hubMarketWhere(viewer, f.q) : tab === "training" ? hubTopicWhere(viewer, f.q) : hubNamedWhere(viewer, f.q);
+  return { AND: [...(base.AND as object[]), ...hubFilterConditions(tab, f, withGroup)] };
 }
 
 /** Không có quyền Xem → điều kiện không bao giờ đúng (lưới an toàn nếu ai đó quên kiểm trước). */
@@ -360,6 +519,11 @@ const fileIds = z.array(id).max(HUB_FILES_MAX, "tooManyFiles").default([]);
 const newFileKeys = z.array(z.string().min(1).max(500)).max(HUB_FILES_MAX, "tooManyFiles").default([]);
 const body = { content, links, fileIds, newFileKeys };
 
+/** Bộ phận (mặc định Tất cả bộ phận) + Nhóm (bắt buộc, chỉ nhóm của đúng tab) — OGS-207. */
+const department = z.enum(HUB_DEPARTMENTS, { error: "departmentInvalid" }).default("all");
+const groupOf = (tab: HubTab) => z.enum(HUB_GROUPS[tab] as unknown as [string, ...string[]], { error: "groupRequired" });
+const classify = (tab: HubTab) => ({ department, groupKey: groupOf(tab) });
+
 type BodyShape = { content: string | null; links: unknown[]; fileIds: string[]; newFileKeys: string[] };
 
 /** Mỗi dòng cần ít nhất 1 trong 3: nội dung / link / file (OGS-99 mục 6). */
@@ -373,6 +537,7 @@ export const companyInfoInput = z
   .strictObject({
     id: id.optional(),
     kind: z.enum(INFO_KINDS, { error: "kindRequired" }),
+    ...classify("info"),
     name: text(200, "nameRequired", "nameTooLong"),
     ownerId: z.string({ error: "ownerRequired" }).min(1, "ownerRequired").max(40, "ownerRequired"),
     versionLabel: optText(60, "versionTooLong"),
@@ -388,6 +553,7 @@ export const templateInput = z
     id: id.optional(),
     name: text(200, "nameRequired", "nameTooLong"),
     kind: z.enum(TEMPLATE_KINDS, { error: "kindRequired" }),
+    ...classify("templates"),
     serviceGroup: text(100, "serviceGroupRequired", "serviceGroupTooLong"),
     ownerId: z.string({ error: "ownerRequired" }).min(1, "ownerRequired").max(40, "ownerRequired"),
     lastReviewedAt: optYmd("dateInvalid"),
@@ -405,6 +571,7 @@ export const trainingInput = z
     id: id.optional(),
     topic: text(200, "topicRequired", "topicTooLong"),
     kind: z.enum(TRAINING_KINDS, { error: "kindRequired" }).default("DOC"),
+    ...classify("training"),
     roleIds: z.array(id).max(50).default([]),
     inOnboarding: z.boolean().default(false),
     onboardingOrder: z.number().int("orderInvalid").min(0, "orderInvalid").max(9999, "orderInvalid").nullish().transform((v) => v ?? null),
@@ -421,6 +588,7 @@ export const marketUpdateInput = z
     issueDate: ymd("issueDateRequired"),
     topic: text(200, "topicRequired", "topicTooLong"),
     category: z.enum(MARKET_CATEGORIES, { error: "categoryRequired" }),
+    ...classify("market"),
     source: optText(300, "sourceTooLong"),
     effectiveDate: optYmd("dateInvalid"),
     impact: optText(5000, "textTooLong"),

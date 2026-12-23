@@ -3,69 +3,65 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CalendarDays, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { Translate } from "@/i18n/translate";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
+import { CALENDAR_TABS, activeCalendarTab, parseCalendarView, type CalendarTabKey, type CalendarView } from "@/lib/app-shell/v63-frame-model";
 
-// 4 tab của trang Calendar: "Lịch" (như cũ) · "Công việc tuần" (?view=week) · "My Tasks" (?view=tasks — trang
-// /my-tasks cũ gộp vào đây, /my-tasks chuyển hướng tới) · "Theo sản phẩm" (?view=product&product=<id>). Giữ ?date và ?person
-// khi đổi tab — đọc từ URL hiện tại (lịch ghi lại URL bằng replaceState, useSearchParams theo kịp); ?group= của My Tasks và
-// ?product= của tab sản phẩm chỉ thuộc tab đó → bỏ khi đổi tab. Tab "Phân bổ thời gian" đã bỏ (owner 2026-10-30) — biểu đồ
-// "Theo tuần và loại việc" nằm trong Công việc tuần. "Toàn đội" (?view=team — src/components/calendar/team-week):
-// công việc tuần của mọi người, mỗi người 1 dòng.
+// Thanh tab của trang Lịch theo Mockup V6.3 (OGS-214): Tháng (/calendar) · Tuần (?view=week) · Board (?view=board) · Việc (?view=items) —
+// nội dung W14 ở OGS-208 (src/components/calendar/w14). Giữ ?date và ?person khi đổi tab — đọc từ URL hiện tại.
+// OGS-208: đang ở 1 trong 4 tab → đổi tab bằng history.pushState (không gọi lại máy chủ, bộ lọc của trang giữ nguyên — nội dung đọc tab từ
+// useSearchParams); đang ở view cũ → điều hướng thường.
+// View cũ bỏ khỏi thanh tab nhưng đường dẫn vẫn mở được (link cũ không lỗi): ?view=hours (lưới giờ cũ), ?view=work-week (Công việc tuần
+// cũ), ?view=tasks (Việc của tôi — mục "Công việc" trên menu, OGS-187), ?view=team (Toàn đội), ?view=product (Chi tiết công việc),
+// ?view=waiting (Chờ tôi), ?view=live (Ca live của tôi — OGS-64). Mở các view đó thì thanh tab không sáng tab nào.
+export type CalendarPageView = CalendarView;
 
-// QMSDEV-63: thanh tab = Calendar · Toàn đội · Chi tiết công việc (= "Theo sản phẩm" cũ). "Công việc
-// tuần" (?view=week) và "My Tasks" (?view=tasks) ẩn khỏi thanh tab nhưng URL cũ vẫn mở được (Toàn đội → bấm 1 người).
-// "Chờ tôi" (?view=waiting — src/lib/waiting): việc Agent làm xong phần mình, đang chờ người xem xử lý (owner 2026-11-18: không để ngoài menu).
-// OGS-4: thanh tab chỉ còn Calendar · Toàn đội. "Chờ tôi" (?view=waiting — thông báo "Bạn có N việc đang chờ" trỏ tới) và
-// "Chi tiết công việc" (?view=product) ẩn khỏi thanh tab nhưng URL vẫn mở được như cũ.
-// OGS-64: "Ca live của tôi" (?view=live) — check-in trên điện thoại; ẩn khỏi thanh tab, mở từ Việc của tôi (điện thoại).
-export type CalendarPageView = "calendar" | "week" | "team" | "tasks" | "product" | "waiting" | "live";
+const LABEL_KEY = { calendar: "thang", week: "tuan", board: "board", items: "viec" } as const satisfies Record<CalendarTabKey, string>;
 
-const TABS = (t: Translate): { key: CalendarPageView; label: string; icon: typeof CalendarDays }[] => ([
-  { key: "calendar", label: t("calendar"), icon: CalendarDays },
-  { key: "team", label: t("toanDoi"), icon: Users },
-]);
-
-function tabHref(params: URLSearchParams, view: CalendarPageView): string {
+function tabHref(params: URLSearchParams, view: CalendarTabKey): string {
   const next = new URLSearchParams();
   const date = params.get("date");
   const person = params.get("person");
   if (view !== "calendar") next.set("view", view);
   if (date) next.set("date", date);
   if (person) next.set("person", person);
-  const product = params.get("product");
-  if (view === "product" && product) next.set("product", product);
   const qs = next.toString();
   return qs ? `/calendar?${qs}` : "/calendar";
 }
 
-export function CalendarViewTabs({ view }: { view: CalendarPageView }) {
+export function CalendarViewTabs({ view: serverView }: { view: CalendarPageView }) {
   const t = useTranslations("components.calendar.workWeek.calendarViewTabs");
   const params = useSearchParams();
   const navRef = useRef<HTMLElement>(null);
+  // Sau pushState (đổi tab tại chỗ) prop từ máy chủ đã cũ → đọc tab từ URL; URL chưa có (lần render đầu) thì theo máy chủ.
+  const view = params.has("view") || serverView !== "calendar" ? parseCalendarView(params.get("view")) : serverView;
+  const active = activeCalendarTab(view);
   // Khung hẹp (tab cuộn ngang): đưa tab đang chọn vào giữa — chỉ cuộn ngang trong thanh tab, không cuộn trang.
   useEffect(() => {
     const nav = navRef.current;
-    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
-    nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !on || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
   }, [view]);
   return (
     <nav ref={navRef} aria-label={t("cheDoXemCalendar")} className={`relative inline-flex ${OS_TAB_BAR_CLASS}`}>
-      {TABS(t).map(({ key, label, icon: Icon }) => {
-        const active = key === view;
+      {CALENDAR_TABS.map((key) => {
+        const on = key === active;
+        const href = tabHref(new URLSearchParams(params.toString()), key);
         return (
           <Link
             key={key}
-            href={tabHref(new URLSearchParams(params.toString()), key)}
-            aria-current={active ? "page" : undefined}
+            href={href}
+            onClick={(e) => {
+              if (active === null || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              if (!on) window.history.pushState(null, "", href);
+            }}
+            aria-current={on ? "page" : undefined}
             data-calendar-tab={key}
-            className={osTabClass(active)}
+            className={osTabClass(on)}
           >
-            <Icon size={14} aria-hidden className="hidden sm:block" />
-            {label}
+            {t(LABEL_KEY[key])}
           </Link>
         );
       })}

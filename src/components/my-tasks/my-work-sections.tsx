@@ -2,34 +2,30 @@
 
 import type { KeyboardEvent } from "react";
 import Link from "next/link";
-import { Bot, ChevronRight, Handshake, ListChecks } from "lucide-react";
+import { Bot, ChevronRight, ListChecks } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { formatDayMonth } from "@/lib/calendar-time";
-import { formatNumber } from "@/lib/locale-format";
 import { vnParts } from "@/lib/vn-time";
-import type { MyWorkAiEntry, MyWorkAiGroup, MyWorkDealEntry } from "@/lib/my-work-types";
+import type { MyWorkAiEntry, MyWorkAiGroup } from "@/lib/my-work-types";
 import type { MyWorkSection } from "@/lib/my-work-sections-model";
 import type { Translate } from "@/i18n/translate";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
-import { useAppLocale } from "@/components/i18n/use-format";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 
-// "Việc của tôi" tách 3 tab (OGS-151): Việc của tôi · Deal tôi phụ trách · AI cần tôi xử lý (chỉ Admin hệ thống). Thanh tab ngang dùng
-// chung máy tính + điện thoại; danh sách Deal (bấm = mở Deal ở hồ sơ khách) và danh sách việc AI (bấm = mở việc như trang "Chờ tôi").
-// Mỗi dòng có biểu tượng loại (Việc / Deal / AI — MyWorkKindIcon). Dữ liệu: src/lib/my-work.ts (deals, ai).
+// Tab của "Việc của tôi" (OGS-151; OGS-187 bỏ tab Deal): Việc của tôi · AI cần tôi xử lý (chỉ CEO / Admin hệ thống). Thanh tab ngang dùng
+// chung máy tính + điện thoại; danh sách việc AI (bấm = mở việc như trang "Chờ tôi"). Mỗi dòng có biểu tượng loại (Việc / AI —
+// MyWorkKindIcon). Dữ liệu: src/lib/my-work.ts (ai).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
-export type MyWorkKind = "task" | "deal" | "ai";
+export type MyWorkKind = "task" | "ai";
 
 const KIND_META = (t: Translate): Record<MyWorkKind, { icon: typeof Bot; tone: string; label: string }> => ({
   task: { icon: ListChecks, tone: "bg-blue-50 text-blue-700", label: t("kindTask") },
-  deal: { icon: Handshake, tone: "bg-emerald-50 text-emerald-700", label: t("kindDeal") },
   ai: { icon: Bot, tone: "bg-violet-100 text-violet-700", label: t("kindAi") },
 });
 
-/** Biểu tượng loại của 1 dòng: Việc / Deal / AI. */
+/** Biểu tượng loại của 1 dòng: Việc / AI. */
 export function MyWorkKindIcon({ kind, className }: { kind: MyWorkKind; className?: string }) {
   const t = useTranslations("components.myTasks.myWorkSections");
   const meta = KIND_META(t)[kind];
@@ -47,7 +43,7 @@ export function MyWorkKindIcon({ kind, className }: { kind: MyWorkKind; classNam
   );
 }
 
-const SECTION_KIND: Record<MyWorkSection, MyWorkKind> = { tasks: "task", deals: "deal", ai: "ai" };
+const SECTION_KIND: Record<MyWorkSection, MyWorkKind> = { tasks: "task", ai: "ai" };
 
 /** Thanh tab ngang (role=tablist): ←/→ đổi tab, chỉ tab đang chọn nhận Tab. Điện thoại: cuộn ngang khi chật. */
 export function MyWorkSectionTabs({
@@ -102,7 +98,7 @@ export function MyWorkSectionTabs({
 
 type Load = "ready" | "loading" | "error";
 
-/** Trạng thái tải / lỗi chung của 2 danh sách — null = đã tải xong. */
+/** Trạng thái tải / lỗi của danh sách — null = đã tải xong. */
 function LoadState({ load, errorMessage, onRetry }: { load: Load; errorMessage: string | null; onRetry: () => void }) {
   const t = useTranslations("components.myTasks.myWorkSections");
   if (load === "loading") return <ScreenLoading variant="list" rows={4} label={t("dangTai")} />;
@@ -115,70 +111,6 @@ const ROW_LINK = cn(
   FOCUS_RING,
 );
 const LIST = "divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-none";
-
-// ---------- Deal tôi phụ trách ----------
-
-function DealRow({ deal }: { deal: MyWorkDealEntry }) {
-  const t = useTranslations("components.myTasks.myWorkSections");
-  const locale = useAppLocale();
-  return (
-    <li>
-      <Link href={deal.href} className={ROW_LINK} data-my-deal={deal.id}>
-        <MyWorkKindIcon kind="deal" className="mt-0.5" />
-        <div className="min-w-0 flex-1">
-          <p className="break-words text-[14px] font-semibold leading-snug text-slate-900">
-            {deal.code && <span className="mr-1.5 font-mono text-[12px] font-semibold text-slate-500">{deal.code}</span>}
-            {deal.title}
-          </p>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-slate-600">
-            <span>{deal.customer?.name ?? t("chuaCoKhach")}</span>
-            <span aria-hidden className="text-slate-300">·</span>
-            {deal.stage ? (
-              <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-                <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: deal.stage.color }} />
-                {deal.stage.name}
-              </span>
-            ) : (
-              <span>{t("chuaCoStage")}</span>
-            )}
-            {deal.expectedCloseDate && (
-              <>
-                <span aria-hidden className="text-slate-300">·</span>
-                <span>{t("duKienChot", { date: formatDayMonth(deal.expectedCloseDate, locale) })}</span>
-              </>
-            )}
-            {deal.dealValue !== null && (
-              <>
-                <span aria-hidden className="text-slate-300">·</span>
-                <span className="font-medium tabular-nums text-slate-800">
-                  {formatNumber(deal.dealValue, locale, 0)} {deal.currency ?? "VND"}
-                </span>
-              </>
-            )}
-          </p>
-          <p className="mt-0.5 text-[12px] text-slate-500">{deal.space.name}</p>
-        </div>
-        <ChevronRight size={16} aria-hidden className="mt-1 shrink-0 text-slate-400" />
-      </Link>
-    </li>
-  );
-}
-
-export function MyDealsList({ deals, load, errorMessage, onRetry }: { deals: readonly MyWorkDealEntry[]; load: Load; errorMessage: string | null; onRetry: () => void }) {
-  const t = useTranslations("components.myTasks.myWorkSections");
-  if (load !== "ready") return <LoadState load={load} errorMessage={errorMessage} onRetry={onRetry} />;
-  if (deals.length === 0) return <ScreenEmpty icon={<Handshake size={22} aria-hidden />} title={t("dealsEmptyTitle")} hint={t("dealsEmptyHint")} />;
-  return (
-    <div className="space-y-2" data-my-deals>
-      <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">{t("soDeal", { count: deals.length })}</p>
-      <ul className={LIST} aria-label={t("deals")}>
-        {deals.map((deal) => (
-          <DealRow key={deal.id} deal={deal} />
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 // ---------- AI cần tôi xử lý ----------
 

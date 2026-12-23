@@ -1,40 +1,34 @@
-import { dealOutcome } from "@/lib/crm/deal-outcome";
+import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import type { MyWorkAiEntry, MyWorkAiGroup } from "@/lib/my-work-types";
 
-// "Việc của tôi" tách 3 tab (OGS-151) — luật THUẦN, test: my-work-sections-model.test.ts.
-//  - Việc của tôi: task của người (không gồm Deal) — thẻ Hôm nay / Quá hạn / Chờ tôi duyệt chỉ tính ở đây.
-//  - Deal tôi phụ trách: Deal có Người phụ trách = tôi (chưa có Người phụ trách thì theo Người được giao), chỉ Deal còn mở.
-//  - AI cần tôi xử lý: chỉ Admin hệ thống — đúng nhóm việc agent trang "Chờ tôi" tính cho người xem (src/lib/waiting/waiting-load.ts).
-// "Chờ tôi duyệt": việc có Người duyệt = tôi và đang Chờ duyệt (IN_REVIEW) — không tính việc agent.
+// Tab của "Việc của tôi" (OGS-151, OGS-187) — luật THUẦN, test: my-work-sections-model.test.ts.
+//  - Việc của tôi: task của người (không gồm Deal).
+//  - AI cần tôi xử lý: chỉ CEO (role ceo / v63_ceo) và Admin hệ thống — đúng nhóm việc agent trang "Chờ tôi" tính cho người xem
+//    (src/lib/waiting/waiting-load.ts). Vai trò khác chỉ có tab Việc của tôi.
+//  - OGS-187: bỏ tab "Deal tôi phụ trách" ở mọi vai trò (V6.3 đã bỏ Deal).
+// OGS-179: "Chờ tôi duyệt" không còn trộn trong danh sách — chỉ ở nút "Chờ tôi duyệt" (src/lib/approvals).
 
-export type MyWorkSection = "tasks" | "deals" | "ai";
+export type MyWorkSection = "tasks" | "ai";
 
 /** Tên loại việc của Deal (WorkItemType.name — như CRM). */
 export const DEAL_TYPE_NAME = "Deal";
 
-/** Tab người xem thấy: Admin hệ thống có thêm tab AI. Tab mặc định = "tasks" (đầu danh sách). */
+/** Tab người xem thấy: CEO / Admin có thêm tab AI. Tab mặc định = "tasks" (đầu danh sách). */
 export function availableSections(hasAi: boolean): MyWorkSection[] {
-  return hasAi ? ["tasks", "deals", "ai"] : ["tasks", "deals"];
+  return hasAi ? ["tasks", "ai"] : ["tasks"];
+}
+
+/**
+ * Người xem có tab "AI cần tôi xử lý" không: CEO (ceo / v63_ceo) hoặc Admin hệ thống (enum ADMIN / role isAdmin) — đúng nhóm "ceo" của
+ * phạm vi xem OGS-174 (workScope.kind = "all"). Bot (enum SYSTEM) cũng có phạm vi "all" nhưng không có tab.
+ */
+export function hasAiSection(user: { role?: string | null; workScope: Pick<WorkViewScope, "kind"> }): boolean {
+  return user.workScope.kind === "all" && user.role !== "SYSTEM";
 }
 
 /** Tab đang chọn còn được thấy không — không thì về "Việc của tôi". */
 export function sectionOrDefault(section: MyWorkSection, allowed: readonly MyWorkSection[]): MyWorkSection {
   return allowed.includes(section) ? section : "tasks";
-}
-
-/** Thẻ "Chờ tôi duyệt": Người duyệt = tôi và đang Chờ duyệt. */
-export function isWaitingForReviewer(row: { status: string; reviewerId: string | null }, viewerId: string): boolean {
-  return row.status === "IN_REVIEW" && row.reviewerId === viewerId;
-}
-
-/** Deal tôi phụ trách: Người phụ trách = tôi; Deal chưa có Người phụ trách thì theo Người được giao. */
-export function isMyDeal(row: { ownerId: string | null; assigneeId: string | null }, viewerId: string): boolean {
-  return row.ownerId ? row.ownerId === viewerId : row.assigneeId === viewerId;
-}
-
-/** Deal còn mở (chưa Thắng / Thua) — cùng luật Deal Status của CRM (deal-outcome.ts). */
-export function isOpenDeal(row: { status: string; stage: { name: string; phase: string | null } | null }): boolean {
-  return dealOutcome(row.status, row.stage?.name, row.stage?.phase) === "OPEN";
 }
 
 // ---------- Tab AI ----------

@@ -58,6 +58,7 @@ const CUSTOMER_FIELDS = {
   address: strOrNull("Địa chỉ"),
   legal_entity: strOrNull("Pháp nhân ký HĐ"),
   contact_unknown_reason: strOrNull("Lý do chưa xác định đầu mối (thay cho đầu mối chính khi lên Active)"),
+  cancel_reason: strOrNull("Lý do hủy — BẮT BUỘC khi đổi profile_status sang Cancel (Đã hủy), tối đa 500 ký tự"),
 };
 
 /** Trường deal dùng chung cho tạo / sửa (Deal Status tự tính theo stage — không có ô status). */
@@ -96,7 +97,9 @@ export const CRM_TOOL_DEFS: readonly ToolDef[] = [
     title: "Chi tiết khách hàng",
     description:
       "Chi tiết 1 khách theo mã CUS / id: thông tin hồ sơ, đầu mối, deal đang mở, dự án, việc tới hạn, hoạt động gần nhất, link. " +
-      "MST / tên xuất hoá đơn / địa chỉ thanh toán chỉ có khi người dùng có quyền \"Xem thông tin hoá đơn khách\".",
+      "MST / tên xuất hoá đơn / địa chỉ thanh toán chỉ có khi người dùng có quyền \"Xem thông tin hoá đơn khách\". " +
+      "money: contract_value (Giá trị HĐ, chưa VAT, bỏ HĐ Hủy) luôn có; received (Đã thu), outstanding (Còn phải thu), budget (Ngân sách) chỉ có " +
+      "khi người dùng có quyền \"Xem Đã thu, Còn phải thu, Ngân sách\" — không có khoá nghĩa là không được xem, KHÔNG phải bằng 0.",
     inputSchema: obj({ customer: CUSTOMER, space: SPACE }, ["customer"]),
     annotations: READ,
   },
@@ -374,6 +377,7 @@ const CUSTOMER_TEXT_KEYS = {
   address: ["address", 2_000],
   legal_entity: ["legalEntity", 300],
   contact_unknown_reason: ["contactUnknownReason", 1_000],
+  cancel_reason: ["cancelReason", 500],
 } as const;
 
 /** Trường hồ sơ ghi qua updateCustomerProfile (Web: khối Hồ sơ). */

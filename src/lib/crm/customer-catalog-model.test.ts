@@ -33,6 +33,9 @@ test("trạng thái mặc định khi tạo: Pitching đang dùng → mục đan
   // OGS-59: không bao giờ tự gán Active (phải qua luật chuyển Active).
   assert.equal(defaultProfileStatusId([{ id: "a", name: "Active", active: true }, list[0]]), "s0");
   assert.equal(defaultProfileStatusId([{ id: "a", name: "Active", active: true }]), null);
+  // OGS-169: khách mới = Đang chào dịch vụ → không lấy mục ánh xạ sang trạng thái khác.
+  assert.equal(defaultProfileStatusId([{ id: "c", name: "Cancel", active: true }, { id: "p", name: "Pending", active: true }]), null);
+  assert.equal(defaultProfileStatusId([{ id: "c", name: "Cancel", active: true }, { id: "x", name: "Tự thêm", active: true }]), "x");
 });
 
 test("ô chọn danh mục: chỉ mục đang dùng + mục khách đang giữ (đã ẩn); có / không có ô bỏ chọn", () => {

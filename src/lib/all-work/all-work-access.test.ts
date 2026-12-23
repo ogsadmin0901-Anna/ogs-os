@@ -75,12 +75,10 @@ test("2 trang (/all-work, /all-work/[itemId]) kiểm quyền trước khi nạp 
   }
 });
 
-test("Toàn công ty ở Việc của tôi + thẻ Tổng quan CEO dùng cùng cổng quyền", () => {
+test("Toàn công ty ở Việc của tôi dùng cổng quyền Xem tất cả việc", () => {
   const scope = read("src/lib/my-work-scope.ts");
   assert.match(scope, /if \(!\(await canViewAllWorkItems\(session\)\)\) throw new ActionError\(MY_WORK_SCOPE_DENIED\)/);
   assert.doesNotMatch(scope, /isSystemAdmin/);
-  const ceo = read("src/lib/ceo/ceo-queries.ts");
-  assert.match(ceo, /canViewAllWorkItems\(session\)\.then\(\(ok\) => \(ok \? countUnassignedWork\(session\) : null\)\)/);
 });
 
 test("hàm kiểm 'xem được việc' dùng chung KHÔNG đổi (không biết gì về quyền mới)", () => {

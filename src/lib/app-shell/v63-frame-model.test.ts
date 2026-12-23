@@ -1,0 +1,113 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  ACCOUNT_COMMON,
+  ACCOUNT_NOTIFY_ROWS,
+  COMPANY_SETTINGS_LINKS,
+  accountMenuItems,
+  activeCalendarTab,
+  attendanceTabAllowed,
+  canOpenMyTeam,
+  feedbackTabAllowed,
+  parseAttendanceTab,
+  parseCalendarView,
+  parseFeedbackTab,
+  visibleAttendanceTabs,
+  visibleFeedbackTabs,
+} from "./v63-frame-model";
+import { V63_ROLES } from "@/lib/rbac/v63-model";
+
+// OGS-214 — khung V6.3 · 01: menu Account, thanh tab Lịch / Chấm công & OT / Gửi góp ý.
+
+const COMMON = ["profile", "appearance", "language", "notifications", "shortcuts", "help", "logout"];
+
+test("AC1: menu Account có 7 mục chung đúng thứ tự; mục thêm của vai nằm sau Phím tắt, trước Trợ giúp", () => {
+  assert.deepEqual([...ACCOUNT_COMMON], COMMON);
+  assert.deepEqual(accountMenuItems("ceo"), ["profile", "appearance", "language", "notifications", "shortcuts", "company-settings", "help", "logout"]);
+  assert.deepEqual(accountMenuItems("mgr"), ["profile", "appearance", "language", "notifications", "shortcuts", "my-team", "help", "logout"]);
+  assert.deepEqual(accountMenuItems("ppl"), ["profile", "appearance", "language", "notifications", "shortcuts", "staff-accounts", "help", "logout"]);
+});
+
+test("AC5: Commercial Staff, Finance và người chưa có vai V6.3 chỉ thấy 7 mục chung", () => {
+  for (const role of ["staff", "fin", null] as const) assert.deepEqual(accountMenuItems(role), COMMON, String(role));
+});
+
+test("Team của tôi: chỉ Commercial Manager mở được", () => {
+  for (const role of V63_ROLES) assert.equal(canOpenMyTeam(role), role === "mgr", role);
+  assert.equal(canOpenMyTeam(null), false);
+});
+
+test("Cài đặt công ty (CEO): Hệ thống · Quyền theo vai trò · Agent Control — đúng key tab của /data-hub", () => {
+  assert.deepEqual(
+    COMPANY_SETTINGS_LINKS.map((l) => l.href),
+    ["/data-hub", "/data-hub?tab=roles", "/data-hub?tab=agents"],
+  );
+});
+
+test("Cài đặt thông báo: Giao việc · Chờ duyệt (khoá) · Nhắc hạn · Bình luận và nhắc tên (cột chat)", () => {
+  assert.deepEqual(ACCOUNT_NOTIFY_ROWS.map((r) => r.key), ["assign", "approve", "due", "chat"]);
+  assert.deepEqual(ACCOUNT_NOTIFY_ROWS.filter((r) => r.locked).map((r) => r.key), ["approve"]);
+});
+
+test("AC8 Lịch: 4 tab Tháng · Tuần · Board · Việc; ?view= cũ vẫn mở được, không sáng tab nào", () => {
+  assert.equal(parseCalendarView(undefined), "calendar");
+  assert.equal(parseCalendarView("week"), "week");
+  assert.equal(parseCalendarView("time"), "work-week");
+  assert.equal(parseCalendarView("board"), "board");
+  assert.equal(parseCalendarView("items"), "items");
+  assert.equal(parseCalendarView("la"), "calendar");
+  for (const old of ["hours", "work-week", "team", "tasks", "product", "waiting", "live"]) {
+    assert.equal(parseCalendarView(old), old);
+    assert.equal(activeCalendarTab(parseCalendarView(old)), null, old);
+  }
+  assert.equal(activeCalendarTab("items"), "items");
+  assert.equal(activeCalendarTab("calendar"), "calendar");
+});
+
+test("AC8/AC9 Chấm công & OT: 4 tab đúng thứ tự, ẩn theo vai", () => {
+  assert.deepEqual(visibleAttendanceTabs("staff"), ["mine", "my-ot"]);
+  assert.deepEqual(visibleAttendanceTabs("mgr"), ["mine", "ot-approve"]);
+  assert.deepEqual(visibleAttendanceTabs("ppl"), ["mine", "ot-approve", "report"]);
+  assert.deepEqual(visibleAttendanceTabs("ceo"), ["mine", "ot-approve", "report"]);
+  assert.deepEqual(visibleAttendanceTabs("fin"), ["mine"]);
+  assert.deepEqual(visibleAttendanceTabs(null), ["mine"]);
+  assert.equal(attendanceTabAllowed("report", "mgr"), false);
+  assert.equal(attendanceTabAllowed("my-ot", "ceo"), false);
+  assert.equal(parseAttendanceTab("report"), "report");
+  assert.equal(parseAttendanceTab("x"), "mine");
+});
+
+test("AC8/AC9 Gửi góp ý: 4 tab, Admin chỉ CEO; Hộp góp ý mọi vai", () => {
+  assert.deepEqual(visibleFeedbackTabs("ceo"), ["send", "mine", "inbox", "admin"]);
+  for (const role of ["mgr", "staff", "fin", "ppl", null] as const) {
+    assert.deepEqual(visibleFeedbackTabs(role), ["send", "mine", "inbox"], String(role));
+    assert.equal(feedbackTabAllowed("admin", role), false);
+  }
+  assert.equal(parseFeedbackTab("admin"), "admin");
+  assert.equal(parseFeedbackTab(undefined), "send");
+});
+
+test("AC9: trang có tab ẩn theo vai chặn ở máy chủ (forbidden) khi mở link trực tiếp", () => {
+  const read = (p: string) => readFileSync(new URL(`../../app/(dashboard)/${p}`, import.meta.url), "utf8");
+  assert.match(read("attendance/page.tsx"), /if \(!attendanceTabAllowed\(tab, role\)\) forbidden\(\);/);
+  assert.match(read("feedback/page.tsx"), /if \(!feedbackTabAllowed\(tab, role\)\) forbidden\(\);/);
+  assert.match(read("team/page.tsx"), /if \(!canOpenMyTeam\(await v63RoleOf\(session\.user\.id\)\)\) forbidden\(\);/);
+});
+
+test("AC10: chữ mới có ở cả vi.json và en.json", () => {
+  const load = (l: string) => JSON.parse(readFileSync(new URL(`../../../messages/${l}.json`, import.meta.url), "utf8"));
+  const [vi, en] = [load("vi"), load("en")];
+  for (const m of [vi, en]) {
+    const acc = m.components.accountMenu;
+    for (const k of [...COMMON, "company-settings", "my-team", "staff-accounts"]) assert.ok(acc.item[k], k);
+    for (const r of ACCOUNT_NOTIFY_ROWS) assert.ok(acc.thongBao[r.key], r.key);
+    for (const k of ["send", "mine", "inbox", "admin"]) assert.ok(m.app.dashboard.feedback.page[`tab${k[0].toUpperCase()}${k.slice(1)}`], k);
+    for (const k of ["thang", "tuan", "board", "viec"]) assert.ok(m.components.calendar.workWeek.calendarViewTabs[k], k);
+    for (const k of ["tabMine", "tabMyOt", "tabOtApprove", "tabReport"]) assert.ok(m.components.attendance[k], k);
+    assert.ok(m.components.dataHub.tabImport);
+    assert.ok(m.components.mobileNav.taiKhoan);
+  }
+  assert.equal(vi.components.accountMenu.thongBao.chat, "Bình luận và nhắc tên");
+  assert.equal(vi.components.accountMenu.thongBao.approve, "Chờ duyệt");
+});

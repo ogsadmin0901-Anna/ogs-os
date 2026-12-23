@@ -61,11 +61,12 @@ test("AC4: Finance chỉ xem — submit / duyệt / xác nhận bị chặn", ()
   assert.deepEqual(allowed(finance, teamB), ["view"]);
 });
 
-test("AC4: Nhân viên soạn / nộp / phiên bản mới nhưng không lưu xác nhận, không duyệt", () => {
-  assert.deepEqual(allowed(staff, teamA), ["view", "create", "edit", "new-version", "submit"]);
+test("AC4: Nhân viên soạn / nộp / phiên bản mới / gửi khách (OGS-211) nhưng không lưu xác nhận, không duyệt", () => {
+  assert.deepEqual(allowed(staff, teamA), ["view", "create", "edit", "new-version", "submit", "send"]);
   assert.equal(quoteCan(staff, teamA, "confirm"), false);
+  assert.equal(quoteCan(staff, teamB, "send"), false, "khách nhóm khác: không gửi được");
   assert.deepEqual(allowed(staff, teamB), [], "khách nhóm khác: không thấy");
-  assert.deepEqual(allowed(staff, mine), ["view", "create", "edit", "new-version", "submit"], "khách mình phụ trách");
+  assert.deepEqual(allowed(staff, mine), ["view", "create", "edit", "new-version", "submit", "send"], "khách mình phụ trách");
 });
 
 test("AC4: Quản lý duyệt để trình / gửi / lưu xác nhận khách nhóm mình (cả phòng con); khách ngoài nhóm → chặn", () => {
@@ -106,8 +107,8 @@ const v63OtherTeam = { ownerId: "other", teamId: "t2" };
 const v63SameTeamPeer = { ownerId: "peer", teamId: "t1" };
 
 test("V6.3: 5 vai trò v63_* × các hành động báo giá (AC1, AC4)", () => {
-  const writer = ["view", "create", "edit", "new-version", "submit"];
-  const mgr = [...writer, "mgr-approve", "send", "confirm"];
+  const writer = ["view", "create", "edit", "new-version", "submit", "send"];
+  const mgr = ["view", "create", "edit", "new-version", "submit", "mgr-approve", "send", "confirm"];
   const expected: Record<"ceo" | "mgr" | "staff" | "fin" | "ppl", { team: string[]; other: string[]; peer: string[] }> = {
     ceo: { team: ALL, other: ALL, peer: ALL },
     mgr: { team: mgr, other: [], peer: mgr },
@@ -186,16 +187,16 @@ test("ngày khách xác nhận không trước ngày gửi (theo ngày VN)", () 
   assert.equal(confirmProblem(sent, 2, new Date("2026-12-19T00:00:00+07:00")), null);
   assert.equal(confirmProblem(sent, 2, new Date("2026-12-17T00:00:00+07:00")), quoteConfirmBeforeSentMessage("2026-12-17", "2026-12-18"));
   assert.match(quoteConfirmBeforeSentMessage("2026-12-17", "2026-12-18"), /17\/12\/2026.*18\/12\/2026/);
-  assert.equal(confirmProblem(sent, 1, new Date("2026-12-17T00:00:00+07:00")), quoteWrongVersionMessage(1, 2), "sai phiên bản báo trước");
+  assert.equal(confirmProblem(sent, 1, new Date("2026-12-17T00:00:00+07:00")), quoteWrongVersionMessage(), "sai phiên bản báo trước");
 });
 
 test("AC2: xác nhận sai phiên bản / chưa gửi / đã thay thế → bị chặn; đúng phiên bản đã gửi → nhận", () => {
-  assert.equal(confirmProblem({ status: "SENT", version: 2 }, 1), quoteWrongVersionMessage(1, 2));
+  assert.equal(confirmProblem({ status: "SENT", version: 2 }, 1), quoteWrongVersionMessage());
   assert.equal(confirmProblem({ status: "CEO_APPROVED", version: 2 }, 2), QUOTE_MSG.notSent);
   assert.equal(confirmProblem({ status: "DRAFT", version: 1 }, 1), QUOTE_MSG.notSent);
   assert.equal(confirmProblem({ status: "SUPERSEDED", version: 1 }, 1), QUOTE_MSG.superseded);
   assert.equal(confirmProblem({ status: "SENT", version: 2 }, 2), null);
-  assert.match(quoteWrongVersionMessage(1, 2), /phiên bản 1 .* phiên bản 2/);
+  assert.equal(quoteWrongVersionMessage(), "Phiên bản khách xác nhận khác bản đã duyệt và đã gửi. Không mở bước sau, không tạo việc Finance.");
 });
 
 test("QuoteError giữ mã HTTP", () => {

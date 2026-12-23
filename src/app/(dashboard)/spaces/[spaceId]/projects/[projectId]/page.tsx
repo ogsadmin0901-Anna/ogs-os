@@ -13,11 +13,28 @@ import { parsePlanView } from "@/components/projects/plan/plan-view";
 import { parsePlanListFilter } from "@/lib/projects/plan-list-filter";
 import { planReviewRefs } from "@/lib/projects/plan-review-refs";
 import { ProjectDetailView } from "@/components/projects/project-detail-view";
+import { ClientProjectView } from "@/components/projects/client/client-project-view";
 import { ProjectsNotice } from "@/components/projects/projects-notice";
 import { PROJECT_PRIVATE_MESSAGE } from "@/lib/projects/project-visibility";
 import { ActionError } from "@/lib/action-error";
 import { vnToday } from "@/lib/calendar-time";
-import { parseProjectTab } from "@/lib/projects/project-tabs";
+import {
+  clientProjectTabHref,
+  parseClientProjectTab,
+  parseProjectTab,
+  visibleClientProjectTabs,
+  type ClientProjectTab,
+} from "@/lib/projects/project-tabs";
+import { canViewAnnexes } from "@/lib/annexes/annex-server";
+import { isId } from "@/lib/ids";
+import { projectIssuedFrom } from "@/lib/projects/project-tabs";
+import {
+  loadClientAnnexFiles,
+  loadClientOverview,
+  loadClientProjectHead,
+  loadClientServices,
+  loadClientTasks,
+} from "@/lib/projects/client-project-server";
 import { db } from "@/lib/db";
 import { loadFeedbackBoardData } from "@/lib/feedback-board-data";
 import { findProjectFeedbackBoardSpace } from "@/lib/feedback-space";
@@ -32,6 +49,8 @@ import { findMovedProjectHref } from "@/lib/spaces/space-link-server";
 // space đã chặn người ngoài) · Bộ nhớ (thư mục dự án trong Bộ nhớ công ty — nạp sẵn để có số file trên tab).
 // Space có bảng Feedback (vd Execution — EXC-1563): tab Discovery = bảng Feedback của space lọc theo dự án (nạp sẵn: đổi tab làm tại
 // chỗ, số trên tab; ?selected= mở sẵn 1 feedback như /feedback). Space khác: tab Discovery cũ (EXC-1401).
+// Dự án khách (OGS-216 khung + OGS-212 nội dung — PRJ cấp từ phụ lục / hợp đồng): 4 tab Tổng quan · Dịch vụ · Việc · Phụ lục & file (chỉ
+// CEO / Finance) — chỉ nạp dữ liệu của tab đang mở; không nạp Check-in / Learnings / Bộ nhớ / bảng Feedback / Timeline (trang không dùng).
 
 const SpaceTimeline = dynamic(() => import("@/components/spaces/space-timeline").then((m) => m.SpaceTimeline), {
   loading: () => <div className="h-96 animate-pulse rounded-xl bg-slate-100" />,
@@ -82,6 +101,42 @@ async function loadTimelineData(spaceId: string, session: Session) {
   return { spaceKey: space?.key ?? "", epics, workItems, sprints, releases, products, members: assignable, workItemTypes };
 }
 
+/**
+ * Trang dự án khách (OGS-212): tab được thấy tính ở máy chủ — tab Phụ lục & file (chỉ CEO / Finance) không có trên thanh tab, mở thẳng ?tab= →
+ * Tổng quan, HTML không có nội dung tab đó. Chỉ nạp dữ liệu của tab đang mở (đổi tab = link ?tab=, máy chủ dựng lại).
+ */
+async function renderClientProject(input: {
+  session: Session;
+  spaceId: string;
+  rawTab: string | string[] | undefined;
+  detail: Awaited<ReturnType<typeof getProjectDetail>>;
+  head: NonNullable<Awaited<ReturnType<typeof loadClientProjectHead>>>;
+  annexView: boolean;
+  labels: Record<ClientProjectTab, string>;
+}) {
+  const { session, spaceId, detail, head, labels } = input;
+  const visible = visibleClientProjectTabs(input.annexView);
+  const active = parseClientProjectTab(input.rawTab, visible);
+  const [overview, services, tasks, annexFiles] = await Promise.all([
+    active === "overview" ? loadClientOverview(session, detail.id, head) : null,
+    active === "services" ? loadClientServices(session, detail.id, head) : null,
+    active === "tasks" ? loadClientTasks(session, detail.id, head) : null,
+    active === "annex-files" ? loadClientAnnexFiles(session, detail.id) : null,
+  ]);
+  return (
+    <ClientProjectView
+      detail={detail}
+      head={head}
+      active={active}
+      tabs={visible.map((key) => ({ key, label: labels[key], href: clientProjectTabHref(spaceId, detail.id, key) }))}
+      overview={overview}
+      services={services}
+      tasks={tasks}
+      annexFiles={annexFiles}
+    />
+  );
+}
+
 export default async function SpaceProjectPage({
   params,
   searchParams,
@@ -94,6 +149,49 @@ export default async function SpaceProjectPage({
   const view = parsePlanView(sp.view);
   const tab = parseProjectTab(sp.tab);
   const filter = parsePlanListFilter(sp);
+
+  /** Không xem được dự án → câu báo / chuyển space (không phải 404); lỗi khác ném tiếp. */
+  const unavailable = async (err: unknown) => {
+    // Dự án Riêng tư mà người xem không có tên (EXC-1788) → câu báo, không lộ tên / số liệu.
+    if (err instanceof ActionError && err.message === PROJECT_PRIVATE_MESSAGE) {
+      return <ProjectsNotice title={t("banChuaXemDuocDu")} message={await localizeServerError(PROJECT_PRIVATE_MESSAGE)} />;
+    }
+    // Không tìm thấy / không thuộc space / không xem được (OGS-149): dự án đã chuyển sang space người xem vào được → chuyển tới
+    // trang dự án ở space mới; còn lại → trang báo chung (không phải 404).
+    if (err instanceof ActionError) {
+      const query = new URLSearchParams(
+        Object.entries(sp).flatMap(([k, v]) => (v === undefined ? [] : (Array.isArray(v) ? v : [v]).map((x) => [k, x] as [string, string]))),
+      ).toString();
+      const movedHref = await findMovedProjectHref(session, spaceId, projectId, query);
+      return <SpaceUnavailable spaceId={spaceId} movedHref={movedHref} />;
+    }
+    throw err;
+  };
+
+  // OGS-216 / OGS-212: dự án khách (PRJ cấp từ phụ lục / hợp đồng) → trang 4 tab riêng. Chỉ đọc 3 cột nguồn cấp để chọn trang (không lộ gì);
+  // quyền xem dự án vẫn kiểm ở getProjectDetail như dự án thường.
+  const source = isId(projectId)
+    ? await db.spaceProject.findUnique({ where: { id: projectId }, select: { annexId: true, contractId: true, issuedAnnex: { select: { id: true } } } })
+    : null;
+  if (source && projectIssuedFrom({ annexId: source.annexId, contractId: source.contractId, issuedAnnexId: source.issuedAnnex?.id ?? null })) {
+    let clientDetail: Awaited<ReturnType<typeof getProjectDetail>>;
+    try {
+      clientDetail = await getProjectDetail({ spaceId, id: projectId });
+    } catch (err) {
+      return unavailable(err);
+    }
+    const [head, annexView] = await Promise.all([loadClientProjectHead(session, clientDetail.id), canViewAnnexes(session)]);
+    if (head) {
+      const labels = {
+        overview: t("clientTab.overview"),
+        services: t("clientTab.services"),
+        tasks: t("clientTab.tasks"),
+        "annex-files": t("clientTab.annexFiles"),
+      };
+      return renderClientProject({ session, spaceId, rawTab: sp.tab, detail: clientDetail, head, annexView, labels });
+    }
+  }
+
   let detail: Awaited<ReturnType<typeof getProjectDetail>>;
   let activity: Awaited<ReturnType<typeof getProjectActivity>>;
   let timelineData: Awaited<ReturnType<typeof loadTimelineData>> | null;
@@ -109,20 +207,7 @@ export default async function SpaceProjectPage({
       loadProjectFeedbackBoard(spaceId, projectId, session),
     ]);
   } catch (err) {
-    // Dự án Riêng tư mà người xem không có tên (EXC-1788) → câu báo, không lộ tên / số liệu.
-    if (err instanceof ActionError && err.message === PROJECT_PRIVATE_MESSAGE) {
-      return <ProjectsNotice title={t("banChuaXemDuocDu")} message={await localizeServerError(PROJECT_PRIVATE_MESSAGE)} />;
-    }
-    // Không tìm thấy / không thuộc space / không xem được (OGS-149): dự án đã chuyển sang space người xem vào được → chuyển tới
-    // trang dự án ở space mới; còn lại → trang báo chung (không phải 404).
-    if (err instanceof ActionError) {
-      const query = new URLSearchParams(
-        Object.entries(sp).flatMap(([k, v]) => (v === undefined ? [] : (Array.isArray(v) ? v : [v]).map((x) => [k, x] as [string, string]))),
-      ).toString();
-      const movedHref = await findMovedProjectHref(session, spaceId, projectId, query);
-      return <SpaceUnavailable spaceId={spaceId} movedHref={movedHref} />;
-    }
-    throw err;
+    return unavailable(err);
   }
 
   let timeline = null;

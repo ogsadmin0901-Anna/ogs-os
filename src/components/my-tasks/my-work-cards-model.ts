@@ -5,30 +5,28 @@ import { isMyWorkScope, type MyWorkEntry, type MyWorkNamed, type MyWorkScope } f
 import { DEADLINE_BUCKET_IDS, compareEntries, deadlineBucket, type DeadlineBucket } from "./my-work-groups";
 import type { Translate } from "@/i18n/translate";
 
-// 3 thẻ đếm + bộ lọc của tab My Tasks (OGS-56) — THUẦN, có test (my-work-cards-model.test.ts).
+// Thẻ đếm + bộ lọc của tab My Tasks (OGS-56) — THUẦN, có test (my-work-cards-model.test.ts).
 //  - Hôm nay: việc chưa Hoàn thành, hạn = hôm nay theo giờ VN (`today` từ vnToday — @/lib/calendar-time).
 //  - Quá hạn: việc chưa Hoàn thành, hạn trước hôm nay. Việc chưa có hạn không vào 2 nhóm này.
-//  - Chờ tôi duyệt: việc có Người duyệt = người xem và đang Chờ duyệt (entry.waitingForMe — server tính, OGS-151; việc agent ở tab AI).
+//  - OGS-179: thẻ "Chờ tôi duyệt" bỏ — việc chờ tôi duyệt chỉ ở nút "Chờ tôi duyệt" (src/components/approvals).
 // 1 việc có thể ở nhiều thẻ; danh sách và tổng chỉ tính mỗi việc 1 lần.
 
-export type MyWorkCard = "today" | "overdue" | "waiting";
+export type MyWorkCard = "today" | "overdue";
 
 export const MY_WORK_CARDS = (t: Translate): ReadonlyArray<{ id: MyWorkCard; label: string }> => ([
   { id: "today", label: t("homNay") },
   { id: "overdue", label: t("quaHan") },
-  { id: "waiting", label: t("choToiDuyet") },
 ]);
 
 /** Khoá không trùng của 1 dòng (work item và subtask có thể trùng id ở 2 bảng). */
 export const entryKey = (entry: MyWorkEntry): string => `${entry.kind}:${entry.id}`;
 
-/** Bỏ dòng trùng (giữ dòng đầu; dòng sau mang cờ chờ duyệt thì gộp cờ). */
+/** Bỏ dòng trùng (giữ dòng đầu). */
 export function uniqueEntries(entries: readonly MyWorkEntry[]): MyWorkEntry[] {
   const byKey = new Map<string, MyWorkEntry>();
   for (const entry of entries) {
     const key = entryKey(entry);
-    const seen = byKey.get(key);
-    byKey.set(key, seen ? { ...seen, waitingForMe: seen.waitingForMe || entry.waitingForMe } : entry);
+    if (!byKey.has(key)) byKey.set(key, entry);
   }
   return [...byKey.values()];
 }
@@ -41,20 +39,18 @@ export function entryCards(entry: MyWorkEntry, today: Ymd): MyWorkCard[] {
     if (bucket === "today") cards.push("today");
     if (bucket === "overdue") cards.push("overdue");
   }
-  if (entry.waitingForMe) cards.push("waiting");
   return cards;
 }
 
 export interface MyWorkCardCounts {
   today: number;
   overdue: number;
-  waiting: number;
   /** Số việc thuộc ít nhất 1 thẻ — mỗi việc 1 lần. */
   total: number;
 }
 
 export function cardCounts(entries: readonly MyWorkEntry[], today: Ymd): MyWorkCardCounts {
-  const counts: MyWorkCardCounts = { today: 0, overdue: 0, waiting: 0, total: 0 };
+  const counts: MyWorkCardCounts = { today: 0, overdue: 0, total: 0 };
   for (const entry of uniqueEntries(entries)) {
     const cards = entryCards(entry, today);
     for (const card of cards) counts[card] += 1;

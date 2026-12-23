@@ -1,0 +1,103 @@
+"use client";
+
+import type { CSSProperties, ReactNode } from "react";
+import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
+import { entryColor, type CalendarW14Entry } from "@/lib/calendar-w14/calendar-w14-model";
+
+// OGS-208 — 1 mục trên lịch (tab Tháng / danh sách ngày): viền trái màu PIC, nền nhạt cùng màu, chữ "{giờ} {tiêu đề}", chữ G trước mục
+// Google. Rê chuột: "{tiêu đề} · {PIC}". Bấm: Việc → chi tiết việc; Sự kiện OS / Live → form W30; Google → mở trên Google (tab mới).
+
+const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
+
+export function GoogleBadge() {
+  return (
+    <span aria-hidden className="mr-1 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm bg-slate-600 text-[9px] font-bold leading-none text-white">
+      G
+    </span>
+  );
+}
+
+/** Nhãn đọc được của 1 mục (rê chuột + trình đọc màn hình). */
+export function useEntryHint(): (entry: CalendarW14Entry) => string {
+  const t = useTranslations("components.calendar.w14.entry");
+  return (entry) => {
+    const who = entry.pic?.name ?? t("chuaGiao");
+    return entry.source === "google" ? t("goiYGoogle", { title: entry.title, pic: who }) : t("goiY", { title: entry.title, pic: who });
+  };
+}
+
+/** Vỏ bấm được của 1 mục: Google = link tab mới; còn lại = nút. */
+export function EntryTrigger({
+  entry,
+  onOpen,
+  className,
+  style,
+  children,
+}: {
+  entry: CalendarW14Entry;
+  onOpen: (entry: CalendarW14Entry) => void;
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}) {
+  const hint = useEntryHint()(entry);
+  if (entry.source === "google") {
+    return entry.link ? (
+      <a href={entry.link} target="_blank" rel="noopener noreferrer" title={hint} aria-label={hint} className={cn(className, FOCUS_RING)} style={style} data-entry={entry.key}>
+        {children}
+      </a>
+    ) : (
+      <span title={hint} className={className} style={style} data-entry={entry.key}>
+        {children}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(entry)}
+      title={hint}
+      aria-label={hint}
+      aria-haspopup="dialog"
+      className={cn("text-left", className, FOCUS_RING)}
+      style={style}
+      data-entry={entry.key}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Mục đầy đủ (máy tính): viền trái + nền nhạt + "{giờ} {tiêu đề}". */
+export function EntryChip({ entry, onOpen }: { entry: CalendarW14Entry; onOpen: (entry: CalendarW14Entry) => void }) {
+  const color = entryColor(entry);
+  return (
+    <EntryTrigger
+      entry={entry}
+      onOpen={onOpen}
+      className="flex w-full min-w-0 items-center rounded-[4px] border-l-[3px] px-1.5 py-0.5 text-[11.5px] leading-snug text-slate-800 hover:brightness-95"
+      style={{ borderLeftColor: color.solid, backgroundColor: color.soft }}
+    >
+      {entry.source === "google" && <GoogleBadge />}
+      <span className="min-w-0 truncate">
+        {entry.time && <span className="mr-1 font-semibold tabular-nums">{entry.time}</span>}
+        {entry.title}
+      </span>
+    </EntryTrigger>
+  );
+}
+
+/** Mục thu gọn (màn ≤ 760px): chỉ 1 thanh màu, không chữ. */
+export function EntryBar({ entry, onOpen }: { entry: CalendarW14Entry; onOpen: (entry: CalendarW14Entry) => void }) {
+  return (
+    <EntryTrigger
+      entry={entry}
+      onOpen={onOpen}
+      className="block h-1.5 w-full rounded-full"
+      style={{ backgroundColor: entryColor(entry).solid }}
+    >
+      <span className="sr-only">{entry.title}</span>
+    </EntryTrigger>
+  );
+}

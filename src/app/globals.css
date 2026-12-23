@@ -811,3 +811,264 @@
     font-size: max(16px, 1em);
   }
 }
+
+/* ===== Theme theo tài khoản (OGS-184) =====
+   <html data-ui-theme="light|dark|green-top"> — layout gốc gắn theme của người đang đăng nhập (User.uiTheme, mục Theme ở Hồ sơ cá nhân;
+   luật: src/lib/ui-theme-model.ts). Không dùng data-theme vì thuộc tính đó là màu chủ đạo công ty (OGS-9) — 2 thuộc tính cùng nằm trên
+   <html>: theme quyết định nền / chữ, màu chủ đạo quyết định màu nhấn. Đổi màu ở cấp token, không sửa từng component:
+   - Sáng (light, mặc định): theme tối giản OGS-183 như trên — không đổi gì.
+   - Tối (dark): đảo thang xám --os-gray-* + nền / chữ / viền; màu nhấn vẫn là màu chủ đạo. Tailwind cho đặt màu riêng theo loại
+     utility (--background-color-* / --text-color-* / --border-color-* thắng --color-*), nhờ đó cùng 1 màu mà nền và chữ đổi khác nhau:
+     · bg-white (≈1.000 chỗ) → nền thẻ tối; text-white giữ trắng (chữ trên nút / nhãn màu).
+     · bg-slate-500…950 (nút / tooltip nền đậm chữ trắng) giữ nền đậm, không bị đảo thành nền sáng.
+     · chữ màu (text-red-700, text-blue-600…) → sắc độ sáng hơn cùng màu; nền nhạt (bg-*-50…200) → nền tối pha màu; viền nhạt tương tự.
+     · Nền đặc (bg-blue-600, bg-red-600… chữ trắng) giữ nguyên.
+   - Thanh trên xanh (green-top): như Sáng, riêng thanh trên nền = màu chủ đạo, chữ / icon trắng (token --os-topbar-*).
+   Màn đăng nhập luôn Sáng. Ảnh / logo không đảo màu (không dùng filter). Kiểm tương phản chữ ≥ 4.5:1: src/lib/ui-theme-model.test.ts. */
+
+/* Token thanh trên + nền tô đỏ + nền trắng + nền xám đậm — Sáng: đúng như theme OGS-183. */
+:root {
+  --os-topbar-bg: var(--os-surface);
+  --os-topbar-line: var(--os-line);
+  --os-topbar-ink: var(--os-ink);
+  --os-topbar-muted: var(--os-muted);
+  --os-topbar-hover: var(--os-page);
+  --os-topbar-cta: var(--os-primary);
+  --os-topbar-cta-hover: var(--os-primary-hover);
+  --os-topbar-cta-pressed: var(--os-primary-pressed);
+  --os-topbar-cta-ink: #FFFFFF;
+  /* Nền tô đỏ (số chưa đọc, nút xoá đặc) tách khỏi chữ đỏ: theme Tối chữ đỏ sáng hơn, nền đỏ vẫn đủ đậm cho chữ trắng. */
+  --os-danger-fill: var(--os-danger);
+  --os-bg-white: #FFFFFF;
+  --os-bg-gray-500: var(--os-gray-500);
+  --os-bg-gray-600: var(--os-gray-600);
+  --os-bg-gray-700: var(--os-gray-700);
+  --os-bg-gray-800: var(--os-gray-800);
+  --os-bg-gray-900: var(--os-gray-900);
+  --os-bg-gray-950: var(--os-gray-950);
+}
+
+/* Màu nhấn theo màu chủ đạo — khai cả ở phần tử có data-theme riêng (khung xem trước ở Cài đặt giao diện) như khối OGS-9. */
+:root,
+[data-theme] {
+  --os-accent-text: var(--os-accent);
+  --os-brand-text-500: var(--brand-500);
+  --os-brand-text-600: var(--brand-600);
+  --os-brand-text-700: var(--brand-700);
+  --os-brand-text-800: var(--brand-800);
+  --os-brand-text-900: var(--brand-900);
+  --os-brand-text-950: var(--brand-950);
+  --os-brand-bg-50: var(--brand-50);
+  --os-brand-bg-100: var(--brand-100);
+  --os-brand-bg-200: var(--brand-200);
+  --os-brand-line-100: var(--brand-100);
+  --os-brand-line-200: var(--brand-200);
+  --os-brand-line-300: var(--brand-300);
+}
+
+@theme inline {
+  --color-os-topbar: var(--os-topbar-bg);
+  --color-os-topbar-line: var(--os-topbar-line);
+  --color-os-topbar-ink: var(--os-topbar-ink);
+  --color-os-topbar-muted: var(--os-topbar-muted);
+  --color-os-topbar-hover: var(--os-topbar-hover);
+  --color-os-topbar-cta: var(--os-topbar-cta);
+  --color-os-topbar-cta-hover: var(--os-topbar-cta-hover);
+  --color-os-topbar-cta-pressed: var(--os-topbar-cta-pressed);
+  --color-os-topbar-cta-ink: var(--os-topbar-cta-ink);
+  --background-color-os-danger: var(--os-danger-fill);
+  --background-color-white: var(--os-bg-white);
+  --text-color-os-accent: var(--os-accent-text);
+  --background-color-slate-500: var(--os-bg-gray-500); --background-color-slate-600: var(--os-bg-gray-600); --background-color-slate-700: var(--os-bg-gray-700); --background-color-slate-800: var(--os-bg-gray-800); --background-color-slate-900: var(--os-bg-gray-900); --background-color-slate-950: var(--os-bg-gray-950);
+  --background-color-gray-500: var(--os-bg-gray-500); --background-color-gray-600: var(--os-bg-gray-600); --background-color-gray-700: var(--os-bg-gray-700); --background-color-gray-800: var(--os-bg-gray-800); --background-color-gray-900: var(--os-bg-gray-900); --background-color-gray-950: var(--os-bg-gray-950);
+  --background-color-zinc-500: var(--os-bg-gray-500); --background-color-zinc-600: var(--os-bg-gray-600); --background-color-zinc-700: var(--os-bg-gray-700); --background-color-zinc-800: var(--os-bg-gray-800); --background-color-zinc-900: var(--os-bg-gray-900); --background-color-zinc-950: var(--os-bg-gray-950);
+  --background-color-neutral-500: var(--os-bg-gray-500); --background-color-neutral-600: var(--os-bg-gray-600); --background-color-neutral-700: var(--os-bg-gray-700); --background-color-neutral-800: var(--os-bg-gray-800); --background-color-neutral-900: var(--os-bg-gray-900); --background-color-neutral-950: var(--os-bg-gray-950);
+  --background-color-stone-500: var(--os-bg-gray-500); --background-color-stone-600: var(--os-bg-gray-600); --background-color-stone-700: var(--os-bg-gray-700); --background-color-stone-800: var(--os-bg-gray-800); --background-color-stone-900: var(--os-bg-gray-900); --background-color-stone-950: var(--os-bg-gray-950);
+  --text-color-blue-500: var(--os-brand-text-500); --text-color-blue-600: var(--os-brand-text-600); --text-color-blue-700: var(--os-brand-text-700); --text-color-blue-800: var(--os-brand-text-800); --text-color-blue-900: var(--os-brand-text-900); --text-color-blue-950: var(--os-brand-text-950);
+  --background-color-blue-50: var(--os-brand-bg-50); --background-color-blue-100: var(--os-brand-bg-100); --background-color-blue-200: var(--os-brand-bg-200);
+  --border-color-blue-100: var(--os-brand-line-100); --border-color-blue-200: var(--os-brand-line-200); --border-color-blue-300: var(--os-brand-line-300);
+}
+
+/* Màu dữ liệu / trạng thái (đỏ, cam, xanh lá, tím…): chữ, nền nhạt, viền nhạt đi qua biến riêng để theme Tối đổi được. Sáng = màu gốc. */
+@theme {
+  --text-color-red-500: var(--color-red-500); --text-color-red-600: var(--color-red-600); --text-color-red-700: var(--color-red-700); --text-color-red-800: var(--color-red-800); --text-color-red-900: var(--color-red-900); --text-color-red-950: var(--color-red-950);
+  --background-color-red-200: var(--color-red-200); --border-color-red-100: var(--color-red-100); --border-color-red-200: var(--color-red-200); --border-color-red-300: var(--color-red-300);
+  --text-color-rose-500: var(--color-rose-500); --text-color-rose-600: var(--color-rose-600); --text-color-rose-700: var(--color-rose-700); --text-color-rose-800: var(--color-rose-800); --text-color-rose-900: var(--color-rose-900); --text-color-rose-950: var(--color-rose-950);
+  --background-color-rose-200: var(--color-rose-200); --border-color-rose-100: var(--color-rose-100); --border-color-rose-200: var(--color-rose-200); --border-color-rose-300: var(--color-rose-300);
+  --text-color-orange-500: var(--color-orange-500); --text-color-orange-600: var(--color-orange-600); --text-color-orange-700: var(--color-orange-700); --text-color-orange-800: var(--color-orange-800); --text-color-orange-900: var(--color-orange-900); --text-color-orange-950: var(--color-orange-950);
+  --background-color-orange-200: var(--color-orange-200); --border-color-orange-100: var(--color-orange-100); --border-color-orange-200: var(--color-orange-200); --border-color-orange-300: var(--color-orange-300);
+  --text-color-amber-500: var(--color-amber-500); --text-color-amber-600: var(--color-amber-600); --text-color-amber-700: var(--color-amber-700); --text-color-amber-800: var(--color-amber-800); --text-color-amber-900: var(--color-amber-900); --text-color-amber-950: var(--color-amber-950);
+  --background-color-amber-200: var(--color-amber-200); --border-color-amber-100: var(--color-amber-100); --border-color-amber-200: var(--color-amber-200); --border-color-amber-300: var(--color-amber-300);
+  --text-color-yellow-500: var(--color-yellow-500); --text-color-yellow-600: var(--color-yellow-600); --text-color-yellow-700: var(--color-yellow-700); --text-color-yellow-800: var(--color-yellow-800); --text-color-yellow-900: var(--color-yellow-900); --text-color-yellow-950: var(--color-yellow-950);
+  --background-color-yellow-50: var(--color-yellow-50); --background-color-yellow-100: var(--color-yellow-100); --background-color-yellow-200: var(--color-yellow-200); --border-color-yellow-100: var(--color-yellow-100); --border-color-yellow-200: var(--color-yellow-200); --border-color-yellow-300: var(--color-yellow-300);
+  --text-color-lime-500: var(--color-lime-500); --text-color-lime-600: var(--color-lime-600); --text-color-lime-700: var(--color-lime-700); --text-color-lime-800: var(--color-lime-800); --text-color-lime-900: var(--color-lime-900); --text-color-lime-950: var(--color-lime-950);
+  --background-color-lime-50: var(--color-lime-50); --background-color-lime-100: var(--color-lime-100); --background-color-lime-200: var(--color-lime-200); --border-color-lime-100: var(--color-lime-100); --border-color-lime-200: var(--color-lime-200); --border-color-lime-300: var(--color-lime-300);
+  --text-color-green-500: var(--color-green-500); --text-color-green-600: var(--color-green-600); --text-color-green-700: var(--color-green-700); --text-color-green-800: var(--color-green-800); --text-color-green-900: var(--color-green-900); --text-color-green-950: var(--color-green-950);
+  --background-color-green-50: var(--color-green-50); --background-color-green-100: var(--color-green-100); --background-color-green-200: var(--color-green-200); --border-color-green-100: var(--color-green-100); --border-color-green-200: var(--color-green-200); --border-color-green-300: var(--color-green-300);
+  --text-color-emerald-500: var(--color-emerald-500); --text-color-emerald-600: var(--color-emerald-600); --text-color-emerald-700: var(--color-emerald-700); --text-color-emerald-800: var(--color-emerald-800); --text-color-emerald-900: var(--color-emerald-900); --text-color-emerald-950: var(--color-emerald-950);
+  --background-color-emerald-50: var(--color-emerald-50); --background-color-emerald-100: var(--color-emerald-100); --background-color-emerald-200: var(--color-emerald-200); --border-color-emerald-100: var(--color-emerald-100); --border-color-emerald-200: var(--color-emerald-200); --border-color-emerald-300: var(--color-emerald-300);
+  --text-color-teal-500: var(--color-teal-500); --text-color-teal-600: var(--color-teal-600); --text-color-teal-700: var(--color-teal-700); --text-color-teal-800: var(--color-teal-800); --text-color-teal-900: var(--color-teal-900); --text-color-teal-950: var(--color-teal-950);
+  --background-color-teal-50: var(--color-teal-50); --background-color-teal-100: var(--color-teal-100); --background-color-teal-200: var(--color-teal-200); --border-color-teal-100: var(--color-teal-100); --border-color-teal-200: var(--color-teal-200); --border-color-teal-300: var(--color-teal-300);
+  --text-color-cyan-500: var(--color-cyan-500); --text-color-cyan-600: var(--color-cyan-600); --text-color-cyan-700: var(--color-cyan-700); --text-color-cyan-800: var(--color-cyan-800); --text-color-cyan-900: var(--color-cyan-900); --text-color-cyan-950: var(--color-cyan-950);
+  --background-color-cyan-50: var(--color-cyan-50); --background-color-cyan-100: var(--color-cyan-100); --background-color-cyan-200: var(--color-cyan-200); --border-color-cyan-100: var(--color-cyan-100); --border-color-cyan-200: var(--color-cyan-200); --border-color-cyan-300: var(--color-cyan-300);
+  --text-color-sky-500: var(--color-sky-500); --text-color-sky-600: var(--color-sky-600); --text-color-sky-700: var(--color-sky-700); --text-color-sky-800: var(--color-sky-800); --text-color-sky-900: var(--color-sky-900); --text-color-sky-950: var(--color-sky-950);
+  --background-color-sky-50: var(--color-sky-50); --background-color-sky-100: var(--color-sky-100); --background-color-sky-200: var(--color-sky-200); --border-color-sky-100: var(--color-sky-100); --border-color-sky-200: var(--color-sky-200); --border-color-sky-300: var(--color-sky-300);
+  --text-color-indigo-500: var(--color-indigo-500); --text-color-indigo-600: var(--color-indigo-600); --text-color-indigo-700: var(--color-indigo-700); --text-color-indigo-800: var(--color-indigo-800); --text-color-indigo-900: var(--color-indigo-900); --text-color-indigo-950: var(--color-indigo-950);
+  --background-color-indigo-50: var(--color-indigo-50); --background-color-indigo-100: var(--color-indigo-100); --background-color-indigo-200: var(--color-indigo-200); --border-color-indigo-100: var(--color-indigo-100); --border-color-indigo-200: var(--color-indigo-200); --border-color-indigo-300: var(--color-indigo-300);
+  --text-color-violet-500: var(--color-violet-500); --text-color-violet-600: var(--color-violet-600); --text-color-violet-700: var(--color-violet-700); --text-color-violet-800: var(--color-violet-800); --text-color-violet-900: var(--color-violet-900); --text-color-violet-950: var(--color-violet-950);
+  --background-color-violet-50: var(--color-violet-50); --background-color-violet-100: var(--color-violet-100); --background-color-violet-200: var(--color-violet-200); --border-color-violet-100: var(--color-violet-100); --border-color-violet-200: var(--color-violet-200); --border-color-violet-300: var(--color-violet-300);
+  --text-color-purple-500: var(--color-purple-500); --text-color-purple-600: var(--color-purple-600); --text-color-purple-700: var(--color-purple-700); --text-color-purple-800: var(--color-purple-800); --text-color-purple-900: var(--color-purple-900); --text-color-purple-950: var(--color-purple-950);
+  --background-color-purple-50: var(--color-purple-50); --background-color-purple-100: var(--color-purple-100); --background-color-purple-200: var(--color-purple-200); --border-color-purple-100: var(--color-purple-100); --border-color-purple-200: var(--color-purple-200); --border-color-purple-300: var(--color-purple-300);
+  --text-color-fuchsia-500: var(--color-fuchsia-500); --text-color-fuchsia-600: var(--color-fuchsia-600); --text-color-fuchsia-700: var(--color-fuchsia-700); --text-color-fuchsia-800: var(--color-fuchsia-800); --text-color-fuchsia-900: var(--color-fuchsia-900); --text-color-fuchsia-950: var(--color-fuchsia-950);
+  --background-color-fuchsia-50: var(--color-fuchsia-50); --background-color-fuchsia-100: var(--color-fuchsia-100); --background-color-fuchsia-200: var(--color-fuchsia-200); --border-color-fuchsia-100: var(--color-fuchsia-100); --border-color-fuchsia-200: var(--color-fuchsia-200); --border-color-fuchsia-300: var(--color-fuchsia-300);
+  --text-color-pink-500: var(--color-pink-500); --text-color-pink-600: var(--color-pink-600); --text-color-pink-700: var(--color-pink-700); --text-color-pink-800: var(--color-pink-800); --text-color-pink-900: var(--color-pink-900); --text-color-pink-950: var(--color-pink-950);
+  --background-color-pink-50: var(--color-pink-50); --background-color-pink-100: var(--color-pink-100); --background-color-pink-200: var(--color-pink-200); --border-color-pink-100: var(--color-pink-100); --border-color-pink-200: var(--color-pink-200); --border-color-pink-300: var(--color-pink-300);
+  --text-color-azure-500: var(--color-azure-500); --text-color-azure-600: var(--color-azure-600); --text-color-azure-700: var(--color-azure-700); --text-color-azure-800: var(--color-azure-800); --text-color-azure-900: var(--color-azure-900); --text-color-azure-950: var(--color-azure-950);
+  --background-color-azure-50: var(--color-azure-50); --background-color-azure-100: var(--color-azure-100); --background-color-azure-200: var(--color-azure-200); --border-color-azure-100: var(--color-azure-100); --border-color-azure-200: var(--color-azure-200); --border-color-azure-300: var(--color-azure-300);
+}
+
+/* ── Tối ── */
+[data-ui-theme="dark"] {
+  color-scheme: dark;
+  --os-page: #131312;
+  --os-surface: #1C1C1A;
+  --os-line: #363632;
+  --os-ink: #F2F2EE;
+  --os-muted: #A3A39C;
+  --os-soft: #242422;
+  --os-input: #242422;
+  --os-danger: #F97066;
+  --os-danger-hover: #FDA29B;
+  --os-danger-fill: #D92D20;
+  --os-warning: #F5A524;
+  --os-neutral-status: #8A8A83;
+  --os-unit: #94948D;
+  --os-ink-soft: #C4C4BD;
+  --os-line-soft: #2B2B28;
+
+  /* Thang xám đảo chiều: 50 (nền rê chuột / ô nhập) tối, 900 (chữ chính) sáng. */
+  --os-gray-50: #242422;
+  --os-gray-100: #2B2B28;
+  --os-gray-200: #363632;
+  --os-gray-300: #4A4A45;
+  --os-gray-400: #8E8E87;
+  --os-gray-500: #A3A39C;
+  --os-gray-600: #BDBDB6;
+  --os-gray-700: #D4D4CE;
+  --os-gray-800: #E4E4DF;
+  --os-gray-900: #F2F2EE;
+  --os-gray-950: #FAFAF8;
+  /* Nền xám đậm (nút / tooltip / nhãn chữ trắng) vẫn đậm. */
+  --os-bg-gray-500: #5C5C56;
+  --os-bg-gray-600: #4F4F4A;
+  --os-bg-gray-700: #45453F;
+  --os-bg-gray-800: #3A3A36;
+  --os-bg-gray-900: #30302D;
+  --os-bg-gray-950: #262624;
+  --os-bg-white: var(--os-surface);
+
+  --os-shadow-pop: 0 12px 40px -8px rgba(0, 0, 0, 0.6);
+  --text-color-red-500: var(--color-red-400); --text-color-red-600: var(--color-red-400); --text-color-red-700: var(--color-red-300); --text-color-red-800: var(--color-red-300); --text-color-red-900: var(--color-red-200); --text-color-red-950: var(--color-red-200);
+  --background-color-red-200: color-mix(in srgb, var(--color-red-500) 24%, var(--os-surface));
+  --border-color-red-100: color-mix(in srgb, var(--color-red-500) 24%, var(--os-surface)); --border-color-red-200: color-mix(in srgb, var(--color-red-500) 34%, var(--os-surface)); --border-color-red-300: color-mix(in srgb, var(--color-red-500) 46%, var(--os-surface));
+  --text-color-rose-500: var(--color-rose-400); --text-color-rose-600: var(--color-rose-400); --text-color-rose-700: var(--color-rose-300); --text-color-rose-800: var(--color-rose-300); --text-color-rose-900: var(--color-rose-200); --text-color-rose-950: var(--color-rose-200);
+  --background-color-rose-200: color-mix(in srgb, var(--color-rose-500) 24%, var(--os-surface));
+  --border-color-rose-100: color-mix(in srgb, var(--color-rose-500) 24%, var(--os-surface)); --border-color-rose-200: color-mix(in srgb, var(--color-rose-500) 34%, var(--os-surface)); --border-color-rose-300: color-mix(in srgb, var(--color-rose-500) 46%, var(--os-surface));
+  --text-color-orange-500: var(--color-orange-400); --text-color-orange-600: var(--color-orange-400); --text-color-orange-700: var(--color-orange-300); --text-color-orange-800: var(--color-orange-300); --text-color-orange-900: var(--color-orange-200); --text-color-orange-950: var(--color-orange-200);
+  --background-color-orange-200: color-mix(in srgb, var(--color-orange-500) 24%, var(--os-surface));
+  --border-color-orange-100: color-mix(in srgb, var(--color-orange-500) 24%, var(--os-surface)); --border-color-orange-200: color-mix(in srgb, var(--color-orange-500) 34%, var(--os-surface)); --border-color-orange-300: color-mix(in srgb, var(--color-orange-500) 46%, var(--os-surface));
+  --text-color-amber-500: var(--color-amber-400); --text-color-amber-600: var(--color-amber-400); --text-color-amber-700: var(--color-amber-300); --text-color-amber-800: var(--color-amber-300); --text-color-amber-900: var(--color-amber-200); --text-color-amber-950: var(--color-amber-200);
+  --background-color-amber-200: color-mix(in srgb, var(--color-amber-500) 24%, var(--os-surface));
+  --border-color-amber-100: color-mix(in srgb, var(--color-amber-500) 24%, var(--os-surface)); --border-color-amber-200: color-mix(in srgb, var(--color-amber-500) 34%, var(--os-surface)); --border-color-amber-300: color-mix(in srgb, var(--color-amber-500) 46%, var(--os-surface));
+  --text-color-yellow-500: var(--color-yellow-400); --text-color-yellow-600: var(--color-yellow-400); --text-color-yellow-700: var(--color-yellow-300); --text-color-yellow-800: var(--color-yellow-300); --text-color-yellow-900: var(--color-yellow-200); --text-color-yellow-950: var(--color-yellow-100);
+  --background-color-yellow-50: color-mix(in srgb, var(--color-yellow-500) 10%, var(--os-surface)); --background-color-yellow-100: color-mix(in srgb, var(--color-yellow-500) 16%, var(--os-surface)); --background-color-yellow-200: color-mix(in srgb, var(--color-yellow-500) 24%, var(--os-surface));
+  --border-color-yellow-100: color-mix(in srgb, var(--color-yellow-500) 24%, var(--os-surface)); --border-color-yellow-200: color-mix(in srgb, var(--color-yellow-500) 34%, var(--os-surface)); --border-color-yellow-300: color-mix(in srgb, var(--color-yellow-500) 46%, var(--os-surface));
+  --text-color-lime-500: var(--color-lime-400); --text-color-lime-600: var(--color-lime-400); --text-color-lime-700: var(--color-lime-300); --text-color-lime-800: var(--color-lime-300); --text-color-lime-900: var(--color-lime-200); --text-color-lime-950: var(--color-lime-100);
+  --background-color-lime-50: color-mix(in srgb, var(--color-lime-500) 10%, var(--os-surface)); --background-color-lime-100: color-mix(in srgb, var(--color-lime-500) 16%, var(--os-surface)); --background-color-lime-200: color-mix(in srgb, var(--color-lime-500) 24%, var(--os-surface));
+  --border-color-lime-100: color-mix(in srgb, var(--color-lime-500) 24%, var(--os-surface)); --border-color-lime-200: color-mix(in srgb, var(--color-lime-500) 34%, var(--os-surface)); --border-color-lime-300: color-mix(in srgb, var(--color-lime-500) 46%, var(--os-surface));
+  --text-color-green-500: var(--color-green-400); --text-color-green-600: var(--color-green-400); --text-color-green-700: var(--color-green-300); --text-color-green-800: var(--color-green-300); --text-color-green-900: var(--color-green-200); --text-color-green-950: var(--color-green-100);
+  --background-color-green-50: color-mix(in srgb, var(--color-green-500) 10%, var(--os-surface)); --background-color-green-100: color-mix(in srgb, var(--color-green-500) 16%, var(--os-surface)); --background-color-green-200: color-mix(in srgb, var(--color-green-500) 24%, var(--os-surface));
+  --border-color-green-100: color-mix(in srgb, var(--color-green-500) 24%, var(--os-surface)); --border-color-green-200: color-mix(in srgb, var(--color-green-500) 34%, var(--os-surface)); --border-color-green-300: color-mix(in srgb, var(--color-green-500) 46%, var(--os-surface));
+  --text-color-emerald-500: var(--color-emerald-400); --text-color-emerald-600: var(--color-emerald-400); --text-color-emerald-700: var(--color-emerald-300); --text-color-emerald-800: var(--color-emerald-300); --text-color-emerald-900: var(--color-emerald-200); --text-color-emerald-950: var(--color-emerald-100);
+  --background-color-emerald-50: color-mix(in srgb, var(--color-emerald-500) 10%, var(--os-surface)); --background-color-emerald-100: color-mix(in srgb, var(--color-emerald-500) 16%, var(--os-surface)); --background-color-emerald-200: color-mix(in srgb, var(--color-emerald-500) 24%, var(--os-surface));
+  --border-color-emerald-100: color-mix(in srgb, var(--color-emerald-500) 24%, var(--os-surface)); --border-color-emerald-200: color-mix(in srgb, var(--color-emerald-500) 34%, var(--os-surface)); --border-color-emerald-300: color-mix(in srgb, var(--color-emerald-500) 46%, var(--os-surface));
+  --text-color-teal-500: var(--color-teal-400); --text-color-teal-600: var(--color-teal-400); --text-color-teal-700: var(--color-teal-300); --text-color-teal-800: var(--color-teal-300); --text-color-teal-900: var(--color-teal-200); --text-color-teal-950: var(--color-teal-100);
+  --background-color-teal-50: color-mix(in srgb, var(--color-teal-500) 10%, var(--os-surface)); --background-color-teal-100: color-mix(in srgb, var(--color-teal-500) 16%, var(--os-surface)); --background-color-teal-200: color-mix(in srgb, var(--color-teal-500) 24%, var(--os-surface));
+  --border-color-teal-100: color-mix(in srgb, var(--color-teal-500) 24%, var(--os-surface)); --border-color-teal-200: color-mix(in srgb, var(--color-teal-500) 34%, var(--os-surface)); --border-color-teal-300: color-mix(in srgb, var(--color-teal-500) 46%, var(--os-surface));
+  --text-color-cyan-500: var(--color-cyan-400); --text-color-cyan-600: var(--color-cyan-400); --text-color-cyan-700: var(--color-cyan-300); --text-color-cyan-800: var(--color-cyan-300); --text-color-cyan-900: var(--color-cyan-200); --text-color-cyan-950: var(--color-cyan-100);
+  --background-color-cyan-50: color-mix(in srgb, var(--color-cyan-500) 10%, var(--os-surface)); --background-color-cyan-100: color-mix(in srgb, var(--color-cyan-500) 16%, var(--os-surface)); --background-color-cyan-200: color-mix(in srgb, var(--color-cyan-500) 24%, var(--os-surface));
+  --border-color-cyan-100: color-mix(in srgb, var(--color-cyan-500) 24%, var(--os-surface)); --border-color-cyan-200: color-mix(in srgb, var(--color-cyan-500) 34%, var(--os-surface)); --border-color-cyan-300: color-mix(in srgb, var(--color-cyan-500) 46%, var(--os-surface));
+  --text-color-sky-500: var(--color-sky-400); --text-color-sky-600: var(--color-sky-400); --text-color-sky-700: var(--color-sky-300); --text-color-sky-800: var(--color-sky-300); --text-color-sky-900: var(--color-sky-200); --text-color-sky-950: var(--color-sky-100);
+  --background-color-sky-50: color-mix(in srgb, var(--color-sky-500) 10%, var(--os-surface)); --background-color-sky-100: color-mix(in srgb, var(--color-sky-500) 16%, var(--os-surface)); --background-color-sky-200: color-mix(in srgb, var(--color-sky-500) 24%, var(--os-surface));
+  --border-color-sky-100: color-mix(in srgb, var(--color-sky-500) 24%, var(--os-surface)); --border-color-sky-200: color-mix(in srgb, var(--color-sky-500) 34%, var(--os-surface)); --border-color-sky-300: color-mix(in srgb, var(--color-sky-500) 46%, var(--os-surface));
+  --text-color-indigo-500: var(--color-indigo-300); --text-color-indigo-600: var(--color-indigo-300); --text-color-indigo-700: var(--color-indigo-200); --text-color-indigo-800: var(--color-indigo-200); --text-color-indigo-900: var(--color-indigo-100); --text-color-indigo-950: var(--color-indigo-100);
+  --background-color-indigo-50: color-mix(in srgb, var(--color-indigo-500) 10%, var(--os-surface)); --background-color-indigo-100: color-mix(in srgb, var(--color-indigo-500) 16%, var(--os-surface)); --background-color-indigo-200: color-mix(in srgb, var(--color-indigo-500) 24%, var(--os-surface));
+  --border-color-indigo-100: color-mix(in srgb, var(--color-indigo-500) 24%, var(--os-surface)); --border-color-indigo-200: color-mix(in srgb, var(--color-indigo-500) 34%, var(--os-surface)); --border-color-indigo-300: color-mix(in srgb, var(--color-indigo-500) 46%, var(--os-surface));
+  --text-color-violet-500: var(--color-violet-300); --text-color-violet-600: var(--color-violet-300); --text-color-violet-700: var(--color-violet-200); --text-color-violet-800: var(--color-violet-200); --text-color-violet-900: var(--color-violet-100); --text-color-violet-950: var(--color-violet-100);
+  --background-color-violet-50: color-mix(in srgb, var(--color-violet-500) 10%, var(--os-surface)); --background-color-violet-100: color-mix(in srgb, var(--color-violet-500) 16%, var(--os-surface)); --background-color-violet-200: color-mix(in srgb, var(--color-violet-500) 24%, var(--os-surface));
+  --border-color-violet-100: color-mix(in srgb, var(--color-violet-500) 24%, var(--os-surface)); --border-color-violet-200: color-mix(in srgb, var(--color-violet-500) 34%, var(--os-surface)); --border-color-violet-300: color-mix(in srgb, var(--color-violet-500) 46%, var(--os-surface));
+  --text-color-purple-500: var(--color-purple-300); --text-color-purple-600: var(--color-purple-300); --text-color-purple-700: var(--color-purple-200); --text-color-purple-800: var(--color-purple-200); --text-color-purple-900: var(--color-purple-100); --text-color-purple-950: var(--color-purple-100);
+  --background-color-purple-50: color-mix(in srgb, var(--color-purple-500) 10%, var(--os-surface)); --background-color-purple-100: color-mix(in srgb, var(--color-purple-500) 16%, var(--os-surface)); --background-color-purple-200: color-mix(in srgb, var(--color-purple-500) 24%, var(--os-surface));
+  --border-color-purple-100: color-mix(in srgb, var(--color-purple-500) 24%, var(--os-surface)); --border-color-purple-200: color-mix(in srgb, var(--color-purple-500) 34%, var(--os-surface)); --border-color-purple-300: color-mix(in srgb, var(--color-purple-500) 46%, var(--os-surface));
+  --text-color-fuchsia-500: var(--color-fuchsia-300); --text-color-fuchsia-600: var(--color-fuchsia-300); --text-color-fuchsia-700: var(--color-fuchsia-200); --text-color-fuchsia-800: var(--color-fuchsia-200); --text-color-fuchsia-900: var(--color-fuchsia-100); --text-color-fuchsia-950: var(--color-fuchsia-100);
+  --background-color-fuchsia-50: color-mix(in srgb, var(--color-fuchsia-500) 10%, var(--os-surface)); --background-color-fuchsia-100: color-mix(in srgb, var(--color-fuchsia-500) 16%, var(--os-surface)); --background-color-fuchsia-200: color-mix(in srgb, var(--color-fuchsia-500) 24%, var(--os-surface));
+  --border-color-fuchsia-100: color-mix(in srgb, var(--color-fuchsia-500) 24%, var(--os-surface)); --border-color-fuchsia-200: color-mix(in srgb, var(--color-fuchsia-500) 34%, var(--os-surface)); --border-color-fuchsia-300: color-mix(in srgb, var(--color-fuchsia-500) 46%, var(--os-surface));
+  --text-color-pink-500: var(--color-pink-400); --text-color-pink-600: var(--color-pink-400); --text-color-pink-700: var(--color-pink-300); --text-color-pink-800: var(--color-pink-300); --text-color-pink-900: var(--color-pink-200); --text-color-pink-950: var(--color-pink-100);
+  --background-color-pink-50: color-mix(in srgb, var(--color-pink-500) 10%, var(--os-surface)); --background-color-pink-100: color-mix(in srgb, var(--color-pink-500) 16%, var(--os-surface)); --background-color-pink-200: color-mix(in srgb, var(--color-pink-500) 24%, var(--os-surface));
+  --border-color-pink-100: color-mix(in srgb, var(--color-pink-500) 24%, var(--os-surface)); --border-color-pink-200: color-mix(in srgb, var(--color-pink-500) 34%, var(--os-surface)); --border-color-pink-300: color-mix(in srgb, var(--color-pink-500) 46%, var(--os-surface));
+  --text-color-azure-500: var(--color-azure-300); --text-color-azure-600: var(--color-azure-300); --text-color-azure-700: var(--color-azure-200); --text-color-azure-800: var(--color-azure-200); --text-color-azure-900: var(--color-azure-100); --text-color-azure-950: var(--color-azure-100);
+  --background-color-azure-50: color-mix(in srgb, var(--color-azure-500) 10%, var(--os-surface)); --background-color-azure-100: color-mix(in srgb, var(--color-azure-500) 16%, var(--os-surface)); --background-color-azure-200: color-mix(in srgb, var(--color-azure-500) 24%, var(--os-surface));
+  --border-color-azure-100: color-mix(in srgb, var(--color-azure-500) 24%, var(--os-surface)); --border-color-azure-200: color-mix(in srgb, var(--color-azure-500) 34%, var(--os-surface)); --border-color-azure-300: color-mix(in srgb, var(--color-azure-500) 46%, var(--os-surface));
+}
+
+/* Màu nhấn ở theme Tối: nền đặc (nút chính, thanh tiến độ) = màu chủ đạo; chữ / icon màu nhấn và nền nhạt pha từ màu chủ đạo cho đọc rõ
+   trên nền tối (mặc định #377301 → chữ #91B273, 7.2:1 trên thẻ). */
+[data-ui-theme="dark"],
+[data-ui-theme="dark"] [data-theme] {
+  --os-accent-soft: color-mix(in srgb, var(--brand-600) 22%, #1C1C1A);
+  --os-accent-ink: color-mix(in srgb, var(--brand-600) 45%, #FFFFFF);
+  --os-accent-text: color-mix(in srgb, var(--brand-600) 55%, #FFFFFF);
+  --accent: var(--os-accent-soft);
+  --accent-foreground: var(--os-accent-ink);
+  --os-brand-text-500: color-mix(in srgb, var(--brand-600) 55%, #FFFFFF);
+  --os-brand-text-600: color-mix(in srgb, var(--brand-600) 55%, #FFFFFF);
+  --os-brand-text-700: color-mix(in srgb, var(--brand-600) 45%, #FFFFFF);
+  --os-brand-text-800: color-mix(in srgb, var(--brand-600) 35%, #FFFFFF);
+  --os-brand-text-900: color-mix(in srgb, var(--brand-600) 25%, #FFFFFF);
+  --os-brand-text-950: color-mix(in srgb, var(--brand-600) 20%, #FFFFFF);
+  --os-brand-bg-50: color-mix(in srgb, var(--brand-600) 22%, #1C1C1A);
+  --os-brand-bg-100: color-mix(in srgb, var(--brand-600) 30%, #1C1C1A);
+  --os-brand-bg-200: color-mix(in srgb, var(--brand-600) 40%, #1C1C1A);
+  --os-brand-line-100: color-mix(in srgb, var(--brand-600) 30%, #1C1C1A);
+  --os-brand-line-200: color-mix(in srgb, var(--brand-600) 45%, #1C1C1A);
+  --os-brand-line-300: color-mix(in srgb, var(--brand-600) 60%, #1C1C1A);
+}
+
+/* Chấm trạng thái lấy màu từ dữ liệu (OGS-124 — giữ nguyên mã màu): viền sáng mảnh để chấm màu đậm (#377301, xám) vẫn thấy trên nền tối. */
+[data-ui-theme="dark"] [data-os-dot] {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.4);
+}
+
+/* ── Thanh trên xanh ── nền = màu chủ đạo (mặc định #377301 — chữ trắng 5.8:1), chữ / icon trắng; nút Tạo nhanh thành nút trắng chữ màu
+   chủ đạo để vẫn nổi trên nền xanh; ô Search giữ nền sáng chữ đậm. Màu công ty khác (cam…) có thể chưa đạt 4.5:1 — để sau (spec mục 12). */
+[data-ui-theme="green-top"] {
+  --os-topbar-bg: var(--brand-600);
+  --os-topbar-line: var(--brand-700);
+  --os-topbar-ink: #FFFFFF;
+  --os-topbar-muted: #FFFFFF;
+  --os-topbar-hover: rgb(255 255 255 / 0.16);
+  --os-topbar-cta: #FFFFFF;
+  --os-topbar-cta-hover: var(--brand-50);
+  --os-topbar-cta-pressed: var(--brand-100);
+  --os-topbar-cta-ink: var(--brand-700);
+}
+
+/* Tooltip biểu đồ (recharts) đang tô nền trắng cố định trong code biểu đồ → theme Tối đổi về nền thẻ tối ở cấp toàn cục (OGS-184). */
+[data-ui-theme="dark"] .recharts-default-tooltip {
+  background-color: var(--os-surface) !important;
+  border-color: var(--os-line) !important;
+  color: var(--os-ink);
+}
+[data-ui-theme="dark"] .recharts-cartesian-grid line {
+  stroke: var(--os-line);
+}

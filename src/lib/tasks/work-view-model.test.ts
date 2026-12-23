@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 import {
   ALL_VIEW_SCOPE,
   canOpenCustomer,
+  canViewCustomerProject,
+  customerProjectViewWhere,
   canViewWorkItem,
   customerViewWhere,
   isCustomerReadOnly,
   canSetCustomerTeam,
+  finTaskWriteBlocked,
   isCustomerWriteKey,
   newCustomerTeamId,
   withMinimalCustomerContext,
@@ -166,6 +169,8 @@ function matches(obj: unknown, where: Record<string, unknown>): boolean {
       if (value === null || value === undefined || !matches(value, c.is as Record<string, unknown>)) return false;
     } else if ("some" in c) {
       if (!((value as unknown[]) ?? []).some((v) => matches(v, c.some as Record<string, unknown>))) return false;
+    } else if ("none" in c) {
+      if (((value as unknown[]) ?? []).some((v) => matches(v, c.none as Record<string, unknown>))) return false;
     } else if (value !== null && typeof value === "object" && !Array.isArray(value)) {
       // Quan hệ bắt buộc 1-1 lọc thẳng (không bọc is).
       if (!matches(value, c)) return false;
@@ -389,6 +394,34 @@ test("hồ sơ khách: CEO / Finance mọi khách; Manager / Staff khách gắn 
   assert.equal(opens("nodept", K("t1")), false);
 });
 
+// ---------- Dự án gắn khách (OGS-170 — API agent /projects) ----------
+
+function seesProject(who: string, customers: Cust[]): boolean {
+  const scope = SCOPES[who];
+  const byRule = canViewCustomerProject(scope, customers.map((c) => ({ ownerId: c.owner, teamId: c.team })));
+  const rec = { id: "p1", crmCustomerLinks: customers.map((c) => ({ customer: { id: "c", ownerId: c.owner, teamId: c.team } })) };
+  assert.equal(matches(rec, customerProjectViewWhere(scope) as Record<string, unknown>), byRule, `${who} ${JSON.stringify(customers)}`);
+  return byRule;
+}
+
+test("OGS-170 dự án gắn khách: chỉ khi có khách trong phạm vi xem; dự án không gắn khách giữ luật cũ (AC3)", () => {
+  for (const who of ["ceo", "fin", "bot", "admin"]) {
+    assert.equal(seesProject(who, [K("t2")]), true, who);
+    assert.deepEqual(customerProjectViewWhere(SCOPES[who]), {}, who);
+  }
+  // Không gắn khách → ai cũng qua lớp này (luật xem dự án hiện có quyết).
+  for (const who of ["ppl", "mgr1", "staff1", "nodept"]) assert.equal(seesProject(who, []), true, who);
+  assert.equal(seesProject("staff1", [K("t1")]), true);
+  assert.equal(seesProject("staff1", [K("t2")]), false);
+  assert.equal(seesProject("staff1", [K(null, "staff1")]), true);
+  assert.equal(seesProject("staff1", [K(null)]), false);
+  // Gắn 2 khách, 1 trong phạm vi → thấy.
+  assert.equal(seesProject("staff1", [K("t2"), K("t1")]), true);
+  assert.equal(seesProject("mgr1", [K("t1b")]), true);
+  assert.equal(seesProject("mgr1", [K("t2")]), false);
+  assert.equal(seesProject("ppl", [K("t1")]), false);
+});
+
 test("Finance chỉ đọc hồ sơ khách: chặn quyền sửa customer.*, giữ quyền xem", () => {
   assert.equal(isCustomerReadOnly(SCOPES.fin), true);
   assert.equal(isCustomerReadOnly(SCOPES.ceo), false);
@@ -431,4 +464,20 @@ test("ngữ cảnh tối thiểu: bỏ trường Deal / tài chính ở máy ch�
   assert.equal(out.title, "Việc");
   assert.equal("quoteUrl" in out, false);
   assert.equal(item.dealValue, 1_000_000);
+});
+
+test("OGS-201: CEO chỉ xem / duyệt việc FIN — tạo / sửa / xoá bị chặn; Finance, Admin, bot, CEO kèm Finance không bị chặn", () => {
+  assert.equal(SCOPES.ceo.kind === "all" && SCOPES.ceo.finTaskReadOnly, true);
+  assert.equal(SCOPES.v63ceo.kind === "all" && SCOPES.v63ceo.finTaskReadOnly, true);
+  for (const key of ["issue.create", "issue.edit", "issue.edit_own", "issue.delete", "issue.delete_own", "space.manage"]) {
+    assert.equal(finTaskWriteBlocked(SCOPES.ceo, "FINANCE", key), true, key);
+    assert.equal(finTaskWriteBlocked(SCOPES.ceo, "PEOPLE", key), false, key);
+  }
+  // Xem, bình luận, duyệt (decideTaskReview chỉ cần quyền xem) vẫn được.
+  assert.equal(finTaskWriteBlocked(SCOPES.ceo, "FINANCE", "space.view"), false);
+  assert.equal(finTaskWriteBlocked(SCOPES.ceo, "FINANCE", "comment.create"), false);
+  for (const who of ["admin", "bot", "fin"]) assert.equal(finTaskWriteBlocked(SCOPES[who], "FINANCE", "issue.edit"), false, who);
+  const ceoFin = workViewScopeOf(viewer("ceoFin", ["ceo", "accountant"]));
+  assert.equal(finTaskWriteBlocked(ceoFin, "FINANCE", "issue.edit"), false);
+  assert.equal(finTaskWriteBlocked(undefined, "FINANCE", "issue.edit"), false);
 });

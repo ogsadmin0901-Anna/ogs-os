@@ -1,5 +1,5 @@
-// Tab của hồ sơ khách (URL ?tab=) — OGS-58: Tổng quan · Thông tin & Đầu mối · Deal · Dự án & Việc · Hoạt động
-// (+ Hợp đồng & Thanh toán khi có quyền Finance). Danh sách, parse URL, link cũ: src/lib/crm/customer-profile-model.ts.
+// Tab của hồ sơ khách (URL ?tab=) — OGS-210 (Mockup V6.3): Tổng quan · Thông tin & Đầu mối · Danh mục việc (+ Vận hành thương mại khi đủ
+// quyền); "Danh sách" là link riêng. Danh sách tab, parse URL, link cũ: src/lib/crm/customer-profile-model.ts.
 
 export {
   CUSTOMER_PROFILE_TABS as CUSTOMER_TABS,

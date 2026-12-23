@@ -153,6 +153,7 @@ export function ProjectEditDialog({ detail, focus, onClose }: { detail: ProjectD
           currentService={detail.business.serviceCategory}
           sourceDealCode={hasDeal ? (detail.business.sourceDeal?.code ?? null) : undefined}
           autoFocus={focus === "business"}
+          moneyHidden={detail.business.moneyHidden}
         />
         <VisibilityField value={visibility} onChange={setVisibility} />
         <ParticipantsField people={humansOnly(detail.members)} known={detail.participants} selected={memberIds} locked={locked} onChange={setMemberIds} />

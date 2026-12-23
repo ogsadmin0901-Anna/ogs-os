@@ -1,5 +1,6 @@
 "use server";
 
+import type { ClientStatusValue } from "@/lib/crm/client-status-model";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { assertSalesId, requireSales, type SalesAccess, type SalesPermission } from "@/lib/sales/access";
@@ -52,6 +53,9 @@ export interface Customer360 {
     customerGroup: { id: string; name: string } | null;
     /** OGS-174: nhóm phụ trách (team_id) — Manager / Staff chỉ mở khách gắn nhóm mình. null = chưa gắn nhóm. */
     team: { id: string; name: string } | null;
+    /** OGS-169: trạng thái khách 5 giá trị + lý do hủy (giữ lại cả khi đã rời Đã hủy). */
+    status: ClientStatusValue;
+    cancelReason: string | null;
   };
   metrics: {
     /** Σ doanh thu dự kiến (dealValue) của deal đang mở. */
@@ -142,6 +146,8 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       leadSource: { select: { id: true, name: true } },
       customerGroup: { select: { id: true, name: true } },
       team: { select: { id: true, name: true } },
+      status: true,
+      cancelReason: true,
     },
   });
   if (!customer) return null;

@@ -13,7 +13,8 @@ import { BrandMark, useBranding } from "@/components/branding/branding-provider"
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { bannerFor, spaceIdOfPath } from "@/lib/app-shell/app-nav-model";
 import { SpaceChip, spaceSwitchFor } from "@/components/os/route-banner";
-import { HeaderUserMenu, type AppShellProps } from "@/components/sidebar";
+import { accountDataOf, type AppShellProps } from "@/components/sidebar";
+import { AccountAvatarButton } from "@/components/account/account-menu";
 import type { QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,8 @@ import { cn } from "@/lib/utils";
 // Thanh trên (OGS-71 · OGS-62 · OGS-74 / UX-05 · theme tối giản OGS-183).
 // Máy tính / tablet (≥ 768px): nền trắng, cao 64px, lề ngang 24px — logo (về Trang chủ) bên trái · ô Search cao 44px (rộng tối đa 560px, nền xám nhạt, viền 1px, bo 10px) ở giữa, gợi ý "Ctrl K" (mở ô tìm
 // có sẵn — GlobalSearch) · bên phải nút Tạo nhanh màu xanh (cao 44px, bo 10px), chuông 44×44, avatar tròn 40px (menu người dùng). Bảng phím tắt vẫn mở bằng phím "?".
-// Điện thoại (< 768px): 1 hàng gọn — logo + tên app / tên space (tiêu đề trang 26px ở đầu vùng nội dung) · nút tìm (mở ô tìm full màn). Không còn nút ☰ (menu đầy đủ ở mục
+// Điện thoại (< 768px): 1 hàng gọn — logo + tên app / tên space (tiêu đề trang 26px ở đầu vùng nội dung) · nút tìm (mở ô tìm full màn) · avatar
+// (menu Account dạng sheet — OGS-214). Không còn nút ☰ (menu đầy đủ ở mục
 // "Thêm" của thanh đáy — MobileTabBar); "+ Tạo nhanh" thành nút tròn nổi góc phải dưới (QuickCreateButton tự đổi kiểu theo cỡ màn).
 // Không có chuông (OGS-137 / UX-17): thông báo + số chưa đọc nằm ở mục "Thông báo" của thanh đáy. Chuông chỉ ẩn bằng CSS, vẫn gắn
 // trong trang để không đổi hành vi trên máy tính.
@@ -44,7 +46,8 @@ export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps;
 
   const { appName, logoUrl } = useBranding();
   return (
-    <header className="shrink-0 border-b border-os-line bg-os-surface pt-[env(safe-area-inset-top)] md:pt-0">
+    // Màu thanh trên đi qua token --os-topbar-* (OGS-184): Sáng / Tối = nền thẻ; theme "Thanh trên xanh" = nền màu chủ đạo, chữ trắng.
+    <header className="shrink-0 border-b border-os-topbar-line bg-os-topbar pt-[env(safe-area-inset-top)] md:pt-0">
       <div className="flex h-14 items-center gap-1 pl-4 pr-1 md:h-[var(--os-header-h)] md:gap-4 md:px-[var(--os-header-px)]">
         <Suspense fallback={<MobileTitle shell={shell} search="" />}>
           <MobileTitleLive shell={shell} />
@@ -58,28 +61,22 @@ export function AppHeader({ shell, quickCreate = null }: { shell: AppShellProps;
           <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg">
             <BrandMark src={logoUrl} size={28} priority />
           </span>
-          <span className="hidden min-w-0 truncate text-[15px] font-semibold text-os-ink lg:block">{appName}</span>
+          <span className="hidden min-w-0 truncate text-[15px] font-semibold text-os-topbar-ink lg:block">{appName}</span>
         </Link>
         <div className="hidden min-w-0 flex-1 justify-center md:flex">
           <GlobalSearch className="flex h-[var(--os-search-h)] w-full max-w-[var(--os-search-max)]" listenShortcut shortcutHint />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0 md:gap-2">
-          <button type="button" onClick={() => setSearchAt(pathname)} aria-label={t("timKiem")} aria-haspopup="dialog" className="os-icon-btn md:hidden">
+          <button type="button" onClick={() => setSearchAt(pathname)} aria-label={t("timKiem")} aria-haspopup="dialog" className="os-icon-btn text-os-topbar-muted md:hidden">
             <Search size={20} strokeWidth={1.75} aria-hidden />
           </button>
           <QuickCreateButton initialMenu={quickCreate} />
           <div className="hidden md:block">
             <NotificationBell />
           </div>
-          <div className="hidden md:block">
-            <HeaderUserMenu
-              user={shell.user}
-              userMenu={shell.userMenu}
-              spaces={shell.spaces}
-              canCreateSpace={shell.canCreateSpace}
-              signOutAction={shell.signOutAction}
-            />
-          </div>
+          {/* OGS-214: avatar mở menu Account — điện thoại dạng sheet từ dưới lên, máy tính / tablet thả xuống (cùng menu với ô Account ở
+              đáy menu trái). Không còn nút VI | EN trên thanh trên: Ngôn ngữ nằm trong menu Account. */}
+          <AccountAvatarButton data={accountDataOf(shell)} />
         </div>
       </div>
       {searchOpen && <MobileSearch onClose={() => setSearchAt(null)} />}
@@ -105,7 +102,7 @@ function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }
   const sw = spaceSwitchFor(pathname, key, shell.spaces);
   const spaceId = spaceIdOfPath(pathname);
   const spaceName = sw?.current.name ?? (spaceId ? shell.spaces.find((s) => s.id === spaceId)?.name : undefined);
-  const nameClass = "block min-w-0 truncate text-[15px] font-semibold leading-tight text-os-ink";
+  const nameClass = "block min-w-0 truncate text-[15px] font-semibold leading-tight text-os-topbar-ink";
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
       <Link href="/" aria-label={appName} className="flex h-11 w-9 shrink-0 items-center justify-center rounded-lg">
@@ -121,7 +118,7 @@ function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }
               <span data-mobile-space-name className={nameClass}>
                 {spaceName}
               </span>
-              <ChevronDown size={14} className="shrink-0 text-os-muted" aria-hidden />
+              <ChevronDown size={14} className="shrink-0 text-os-topbar-muted" aria-hidden />
             </>
           }
         />

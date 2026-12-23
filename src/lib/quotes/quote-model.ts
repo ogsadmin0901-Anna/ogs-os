@@ -6,8 +6,8 @@
 // Sửa = tạo phiên bản mới (new-version, trên bản mới nhất, trừ bản Khách xác nhận): bản cũ → Đã thay thế, bản mới = version + 1, Nháp.
 //
 // Quyền (spec mục 8) theo nhóm vai trò của OGS-174 (work-view-model.ts): soạn / nộp / phiên bản mới: CEO, Quản lý, Nhân viên (khách thuộc
-// nhóm mình) · xem: thêm Finance (chỉ đọc) · duyệt để trình: Quản lý của nhóm khách, CEO · duyệt cuối: CEO · gửi khách, lưu xác nhận:
-// CEO, Quản lý của nhóm khách. Không đủ quyền → 403.
+// nhóm mình) · xem: thêm Finance (chỉ đọc) · duyệt để trình: Quản lý của nhóm khách, CEO · duyệt cuối: CEO · gửi khách: CEO, Quản lý,
+// Nhân viên của nhóm khách (OGS-211 spec mục 8) · lưu xác nhận: CEO, Quản lý của nhóm khách. Không đủ quyền → 403.
 
 import { ActionError } from "@/lib/action-error";
 import { isCustomerReadOnly, type WorkViewScope } from "@/lib/tasks/work-view-model";
@@ -119,9 +119,10 @@ export function quoteCan(actor: QuoteActor, customer: QuoteCustomerFacts, action
     case "edit":
     case "new-version":
     case "submit":
+    // OGS-211 (spec mục 8): gửi khách đúng bản đã duyệt — Manager, Staff, CEO.
+    case "send":
       return teamWriter;
     case "mgr-approve":
-    case "send":
     case "confirm":
       return teamManager;
     case "ceo-approve":
@@ -169,7 +170,8 @@ export const QUOTE_MSG = {
   versionTaken: "Vừa có người tạo phiên bản mới cho nhãn này — tải lại trang",
   fileRequired: "Chọn file báo giá",
   fileInvalid: "File không hợp lệ — tải file lên hoặc dán link bắt đầu bằng http:// hoặc https://",
-  wrongVersion: "Khách xác nhận phiên bản {confirmed} nhưng báo giá đã gửi là phiên bản {version} — chưa lưu xác nhận",
+  // OGS-211 (spec mục 7, AC4): đúng nguyên văn Mockup V6.3.
+  wrongVersion: "Phiên bản khách xác nhận khác bản đã duyệt và đã gửi. Không mở bước sau, không tạo việc Finance.",
   notSent: "Báo giá chưa gửi khách — chưa lưu được xác nhận",
   superseded: "Báo giá này đã có phiên bản mới — chưa lưu được xác nhận",
   confirmVersionInvalid: "Phiên bản khách xác nhận phải là số nguyên từ 1",
@@ -187,8 +189,8 @@ export const QUOTE_MSG = {
 } as const;
 
 export const quoteWrongStatusMessage = (status: QuoteStatusValue): string => QUOTE_MSG.wrongStatus.replace("{status}", QUOTE_STATUS_LABEL[status]);
-export const quoteWrongVersionMessage = (confirmed: number, version: number): string =>
-  QUOTE_MSG.wrongVersion.replace("{confirmed}", String(confirmed)).replace("{version}", String(version));
+/** Câu báo khách xác nhận sai phiên bản (OGS-211: câu cố định theo Mockup — số phiên bản đã thấy ngay trên form). */
+export const quoteWrongVersionMessage = (): string => QUOTE_MSG.wrongVersion;
 export const quoteActiveMissingMessage = (missing: readonly string[]): string => QUOTE_MSG.activeMissing.replace("{missing}", missing.join(", "));
 
 export const quoteNotFound = () => new QuoteError(QUOTE_MSG.notFound, 404);
@@ -213,7 +215,7 @@ export function confirmProblem(
 ): string | null {
   if (quote.status === "SUPERSEDED") return QUOTE_MSG.superseded;
   if (quote.status !== "SENT") return QUOTE_MSG.notSent;
-  if (confirmedVersion !== quote.version) return quoteWrongVersionMessage(confirmedVersion, quote.version);
+  if (confirmedVersion !== quote.version) return quoteWrongVersionMessage();
   if (confirmedAt && quote.sentAt && vnYmdOf(confirmedAt) < vnYmdOf(quote.sentAt)) {
     return quoteConfirmBeforeSentMessage(vnYmdOf(confirmedAt), vnYmdOf(quote.sentAt));
   }

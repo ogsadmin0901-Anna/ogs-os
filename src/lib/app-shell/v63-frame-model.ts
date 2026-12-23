@@ -1,0 +1,143 @@
+import type { V63Role } from "@/lib/rbac/v63-model";
+
+// Khung V6.3 · 01 (OGS-214) — THUẦN, dùng chung server / client / test (v63-frame-model.test.ts):
+//  - Menu Account (ô ở đáy menu trái / avatar thanh trên điện thoại): 7 mục chung + mục thêm theo vai trò V6.3.
+//  - Thanh tab các trang nhỏ: Lịch (/calendar), Chấm công & OT (/attendance), Gửi góp ý (/feedback). Tab ẩn theo vai được trang
+//    kiểm lại ở máy chủ (mở link trực tiếp → màn Không có quyền).
+// Tab của Hệ thống (/data-hub) nằm ở src/lib/data-hub/data-hub-types.ts.
+
+// ---------- Menu Account ----------
+
+export type AccountItemKey =
+  | "profile"
+  | "appearance"
+  | "language"
+  | "notifications"
+  | "shortcuts"
+  | "company-settings"
+  | "my-team"
+  | "staff-accounts"
+  | "help"
+  | "logout";
+
+/** 7 mục chung, đúng thứ tự. Mục thêm theo vai trò chèn sau "Phím tắt", trước "Trợ giúp". */
+export const ACCOUNT_COMMON: readonly AccountItemKey[] = ["profile", "appearance", "language", "notifications", "shortcuts", "help", "logout"];
+
+/** Mục thêm theo vai trò: CEO = Cài đặt công ty; Commercial Manager = Team của tôi; People = Quản lý tài khoản nhân viên. */
+export const ACCOUNT_ROLE_EXTRA: Readonly<Record<V63Role, readonly AccountItemKey[]>> = {
+  ceo: ["company-settings"],
+  mgr: ["my-team"],
+  staff: [],
+  fin: [],
+  ppl: ["staff-accounts"],
+};
+
+/** Danh sách mục của menu Account. Người chưa có vai V6.3 (null) chỉ thấy 7 mục chung. */
+export function accountMenuItems(role: V63Role | null): AccountItemKey[] {
+  const extra = role ? ACCOUNT_ROLE_EXTRA[role] : [];
+  const at = ACCOUNT_COMMON.indexOf("shortcuts") + 1;
+  return [...ACCOUNT_COMMON.slice(0, at), ...extra, ...ACCOUNT_COMMON.slice(at)];
+}
+
+/** Đường dẫn trang của mục Account (mục mở rộng tại chỗ — Giao diện, Ngôn ngữ… — không có). */
+export const ACCOUNT_HREF = {
+  profile: "/profile",
+  help: "/feedback",
+  myTeam: "/team",
+  /** Màn Tài khoản & quyền (OGS-168) ở tab Tài khoản & quyền của People (OGS-204). */
+  staffAccounts: "/hr/accounts",
+} as const;
+
+/** 3 link của "Cài đặt công ty" (CEO): Hệ thống · Quyền theo vai trò · Agent Control — đều là trang / tab của /data-hub. */
+export const COMPANY_SETTINGS_LINKS = [
+  { key: "system", href: "/data-hub" },
+  { key: "roles", href: "/data-hub?tab=roles" },
+  { key: "agents", href: "/data-hub?tab=agents" },
+] as const;
+
+/** Thứ tự dòng "Cài đặt thông báo" trong menu Account. approve luôn nhận (khoá); chat = Bình luận và nhắc tên. */
+export const ACCOUNT_NOTIFY_ROWS = [
+  { key: "assign", locked: false },
+  { key: "approve", locked: true },
+  { key: "due", locked: false },
+  { key: "chat", locked: false },
+] as const;
+
+// ---------- Trang Team của tôi ----------
+
+/** Chỉ Commercial Manager mở được /team (trang chỉ xem). */
+export function canOpenMyTeam(role: V63Role | null): boolean {
+  return role === "mgr";
+}
+
+// ---------- Lịch (/calendar) ----------
+
+/** 4 tab đúng thứ tự: Tháng · Tuần · Board · Việc (nội dung W14 — OGS-208). */
+export const CALENDAR_TABS = ["calendar", "week", "board", "items"] as const;
+export type CalendarTabKey = (typeof CALENDAR_TABS)[number];
+
+/**
+ * Mọi ?view= mở được: 4 tab + view cũ giữ đường dẫn (tasks = Việc của tôi, team, product, waiting, live). OGS-208: lưới giờ cũ ở
+ * ?view=hours, "Công việc tuần" cũ ở ?view=work-week — mở được bằng link, không nằm trên thanh tab.
+ */
+export const CALENDAR_VIEWS = ["calendar", "week", "board", "items", "hours", "work-week", "team", "tasks", "product", "waiting", "live"] as const;
+export type CalendarView = (typeof CALENDAR_VIEWS)[number];
+
+/** ?view= → view. Lạ / trống → calendar (Tháng); "time" (tab cũ đã bỏ — biểu đồ giờ ở Công việc tuần) → work-week. */
+export function parseCalendarView(raw: string | string[] | undefined | null): CalendarView {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  if (v === "time") return "work-week";
+  return (CALENDAR_VIEWS as readonly string[]).includes(v ?? "") ? (v as CalendarView) : "calendar";
+}
+
+/** Tab đang sáng; null = view cũ không có tab (Việc của tôi, Toàn đội, lưới giờ, Công việc tuần…) → thanh tab không sáng tab nào. */
+export function activeCalendarTab(view: CalendarView): CalendarTabKey | null {
+  return (CALENDAR_TABS as readonly string[]).includes(view) ? (view as CalendarTabKey) : null;
+}
+
+// ---------- Chấm công & OT (/attendance) ----------
+
+export const ATTENDANCE_TABS = ["mine", "my-ot", "ot-approve", "report"] as const;
+export type AttendanceTab = (typeof ATTENDANCE_TABS)[number];
+
+/** Vai thấy tab (null = mọi người đăng nhập, kể cả người chưa có vai V6.3). */
+const ATTENDANCE_TAB_ROLES: Readonly<Record<AttendanceTab, readonly V63Role[] | null>> = {
+  mine: null,
+  "my-ot": ["staff"],
+  "ot-approve": ["mgr", "ppl", "ceo"],
+  report: ["ceo", "ppl"],
+};
+
+export function attendanceTabAllowed(tab: AttendanceTab, role: V63Role | null): boolean {
+  const roles = ATTENDANCE_TAB_ROLES[tab];
+  return roles === null || (role !== null && roles.includes(role));
+}
+
+export function visibleAttendanceTabs(role: V63Role | null): AttendanceTab[] {
+  return ATTENDANCE_TABS.filter((t) => attendanceTabAllowed(t, role));
+}
+
+/** ?tab= → tab. Lạ / trống → mine. (Quyền kiểm riêng bằng attendanceTabAllowed.) */
+export function parseAttendanceTab(raw: string | string[] | undefined | null): AttendanceTab {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  return (ATTENDANCE_TABS as readonly string[]).includes(v ?? "") ? (v as AttendanceTab) : "mine";
+}
+
+// ---------- Gửi góp ý (/feedback) ----------
+
+export const FEEDBACK_TABS = ["send", "mine", "inbox", "admin"] as const;
+export type FeedbackTab = (typeof FEEDBACK_TABS)[number];
+
+/** Admin chỉ CEO; 3 tab còn lại mọi người đăng nhập. */
+export function feedbackTabAllowed(tab: FeedbackTab, role: V63Role | null): boolean {
+  return tab !== "admin" || role === "ceo";
+}
+
+export function visibleFeedbackTabs(role: V63Role | null): FeedbackTab[] {
+  return FEEDBACK_TABS.filter((t) => feedbackTabAllowed(t, role));
+}
+
+export function parseFeedbackTab(raw: string | string[] | undefined | null): FeedbackTab {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  return (FEEDBACK_TABS as readonly string[]).includes(v ?? "") ? (v as FeedbackTab) : "send";
+}
