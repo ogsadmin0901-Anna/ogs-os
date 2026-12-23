@@ -2149,6 +2149,7 @@ model User {
   budgetsApproved        Budget[]                 @relation("BudgetApprovedBy")
   spendRequests          SpendRequest[]           @relation("SpendRequestRequestedBy")
   attendanceLogs         AttendanceLog[]          @relation("AttendanceLogUser")
+  otRequests             OtRequest[]              @relation("OtRequestUser")
 
   // ── Finance (OGS-69) ──
   finCostCentersCreated FinCostCenter[]      @relation("FinCostCenterCreator")
@@ -6882,4 +6883,71 @@ model AttendanceLog {
 
   @@unique([userId, workDate])
   @@map("attendance_logs")
+}
+
+/// Phiếu OT V6.3 (OGS-195, Anna duyệt 21/12). Chỉ Commercial Staff gửi; duyệt lần lượt Manager cùng team → People (HR) → CEO.
+/// code "OT-000001" duy nhất. department = tên Bộ phận (Sơ đồ tổ chức) chụp lúc gửi. hours do máy chủ tính (phút / 60, 2 số lẻ).
+/// ot_type: weekday | weekend | holiday. status: pending_mgr | pending_hr | pending_ceo | approved | returned. KHÔNG có cột tiền.
+/// Chống trùng: UNIQUE (user_id, ot_date, from_time) + máy chủ chặn khoảng giờ giao nhau. Luật: src/lib/attendance/ot-model.ts.
+/// CHECK (giá trị hợp lệ, đến giờ > từ giờ): prisma/sql/2026-12-23-ogs195-ot.sql.
+model OtRequest {
+  id           String    @id @default(cuid(2)) @db.VarChar(30)
+  code         String    @unique @db.VarChar(20)
+  userId       String    @map("user_id") @db.VarChar(30)
+  user         User      @relation("OtRequestUser", fields: [userId], references: [id], onDelete: Cascade)
+  department   String?   @db.VarChar(255)
+  otDate       DateTime  @map("ot_date") @db.Date
+  fromTime     DateTime  @map("from_time") @db.Time(0)
+  toTime       DateTime  @map("to_time") @db.Time(0)
+  hours        Decimal   @db.Decimal(5, 2)
+  otType       String    @map("ot_type") @db.VarChar(10)
+  description  String
+  status       String    @default("pending_mgr") @db.VarChar(12)
+  returnReason String?   @map("return_reason")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  approvals OtApproval[]
+
+  @@unique([userId, otDate, fromTime])
+  @@index([status, otDate])
+  @@index([otDate])
+  @@map("ot_requests")
+}
+
+/// Lịch sử duyệt / trả sửa phiếu OT (OGS-195): mỗi lần bấm ghi 1 dòng, không ghi đè. level: mgr | hr | ceo; decision: approved | returned.
+/// approver_id không khoá ngoại (lịch sử giữ cả khi tài khoản bị xoá).
+model OtApproval {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  otId       String    @map("ot_id") @db.VarChar(30)
+  ot         OtRequest @relation(fields: [otId], references: [id], onDelete: Cascade)
+  level      String    @db.VarChar(4)
+  approverId String    @map("approver_id") @db.VarChar(30)
+  decision   String    @db.VarChar(10)
+  reason     String?
+  decidedAt  DateTime  @default(now()) @map("decided_at") @db.Timestamptz(3)
+
+  @@index([otId, decidedAt])
+  @@index([approverId])
+  @@map("ot_approvals")
+}
+
+/// Bản chốt kỳ chấm công & OT (OGS-195): People bấm Khoá kỳ → 1 dòng / nhân viên (emp_id = hr_employee.id) cho kỳ "YYYY-MM".
+/// Kỳ có dòng = kỳ đã khoá (không gửi / sửa / duyệt phiếu OT có ngày trong kỳ). Cột chấm công để trống (nối khi có attendance_logs).
+/// Giờ OT 3 loại = tổng phiếu Đã duyệt lúc khoá. KHÔNG có cột tiền. emp_id không khoá ngoại (bản chốt giữ nguyên khi hồ sơ đổi).
+model AttendancePeriod {
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  period      String   @db.VarChar(7)
+  empId       String   @map("emp_id") @db.VarChar(30)
+  stdDays     Decimal? @map("std_days") @db.Decimal(5, 2)
+  workedDays  Decimal? @map("worked_days") @db.Decimal(5, 2)
+  paidLeave   Decimal? @map("paid_leave") @db.Decimal(5, 2)
+  unpaidLeave Decimal? @map("unpaid_leave") @db.Decimal(5, 2)
+  mealDays    Decimal? @map("meal_days") @db.Decimal(5, 2)
+  otWeekdayH  Decimal  @default(0) @map("ot_weekday_h") @db.Decimal(7, 2)
+  otWeekendH  Decimal  @default(0) @map("ot_weekend_h") @db.Decimal(7, 2)
+  otHolidayH  Decimal  @default(0) @map("ot_holiday_h") @db.Decimal(7, 2)
+
+  @@unique([period, empId])
+  @@map("attendance_periods")
 }

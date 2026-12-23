@@ -7,6 +7,9 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const nextConfig: NextConfig = {
   output: "standalone",
 
+  // OGS-195: xuất Excel báo cáo Chấm công & OT bằng exceljs — để nguyên gói Node (không gộp vào bundle máy chủ; standalone tự chép kèm).
+  serverExternalPackages: ["exceljs"],
+
   // Thư mục build — mặc định .next. Đặt NEXT_DIST_DIR (vd .next-prodtest) để build/chạy thử bản production
   // song song với dev server mà không ghi đè .next của nó.
   distDir: process.env.NEXT_DIST_DIR || ".next",

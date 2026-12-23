@@ -115,7 +115,10 @@
           "page": {
             "title": "Chấm công & OT",
             "sapCo": "Sắp có",
-            "moTa": "Bảng chấm công và giờ làm thêm (OT) sẽ hiện ở đây khi phần Chấm công xong."
+            "moTa": "Bảng chấm công và giờ làm thêm (OT) sẽ hiện ở đây khi phần Chấm công xong.",
+            "baoCaoTitle": "Báo cáo Chấm công & OT",
+            "baoCaoMoTa": "Xem giờ OT đã duyệt theo kỳ và bộ phận, xuất Excel và khoá kỳ ở trang Chấm công & OT.",
+            "moBaoCao": "Mở Báo cáo"
           }
         }
       },
@@ -9861,7 +9864,129 @@
       "viewHistory": "Xem lịch sử",
       "tabMyOt": "OT của tôi",
       "tabOtApprove": "Duyệt OT",
-      "tabReport": "Báo cáo"
+      "tabReport": "Báo cáo",
+      "ot": {
+        "status": {
+          "pending_mgr": "Chờ Manager duyệt",
+          "pending_hr": "Chờ HR duyệt",
+          "pending_ceo": "Chờ CEO duyệt",
+          "approved": "Đã duyệt",
+          "returned": "Trả sửa"
+        },
+        "type": {
+          "weekday": "Ngày thường",
+          "weekend": "T7 CN",
+          "holiday": "Lễ"
+        },
+        "empty": "—",
+        "loadError": "Không tải được danh sách phiếu OT",
+        "errorUnauthorized": "Bạn cần đăng nhập lại",
+        "errorForbidden": "Bạn không có quyền làm việc này",
+        "errorNetwork": "Không có kết nối, thử lại",
+        "errorGeneric": "Chưa xử lý được, thử lại sau ít giây",
+        "col": {
+          "code": "Mã",
+          "date": "Ngày",
+          "time": "Từ–Đến",
+          "hours": "Giờ",
+          "type": "Loại",
+          "description": "Nội dung",
+          "status": "Trạng thái",
+          "returnReason": "Lý do trả sửa",
+          "user": "Người gửi",
+          "department": "Bộ phận",
+          "pick": "Chọn",
+          "action": "Thao tác"
+        },
+        "mine": {
+          "title": "Phiếu OT của tôi",
+          "subtitle": "Số giờ do hệ thống tính. Phiếu được duyệt lần lượt Manager → HR → CEO.",
+          "submit": "Gửi OT",
+          "empty": "Bạn chưa có phiếu OT nào",
+          "emptyHint": "Bấm Gửi OT để gửi phiếu làm thêm giờ.",
+          "resubmit": "Sửa và gửi lại",
+          "sent": "Đã gửi phiếu {code}, chờ Manager duyệt",
+          "resent": "Đã gửi lại phiếu {code}, chờ Manager duyệt"
+        },
+        "form": {
+          "titleNew": "Gửi OT",
+          "titleEdit": "Sửa và gửi lại {code}",
+          "date": "Ngày",
+          "from": "Từ giờ",
+          "to": "Đến giờ",
+          "type": "Loại OT",
+          "description": "Nội dung công việc",
+          "descriptionPlaceholder": "Việc đã làm trong giờ OT",
+          "hours": "Số giờ",
+          "hoursHint": "Hệ thống tính lại khi gửi",
+          "toBeforeFrom": "Đến giờ phải sau Từ giờ. OT qua nửa đêm thì tách thành 2 phiếu.",
+          "submit": "Gửi",
+          "resubmit": "Gửi lại",
+          "saving": "Đang gửi…",
+          "cancel": "Huỷ",
+          "returnReason": "Lý do trả sửa"
+        },
+        "approve": {
+          "title": "Phiếu OT chờ bạn duyệt",
+          "subtitle": {
+            "mgr": "Phiếu của nhân viên bạn quản lý đang Chờ Manager duyệt.",
+            "hr": "Phiếu đang Chờ HR duyệt.",
+            "ceo": "Phiếu đang Chờ CEO duyệt."
+          },
+          "selectAll": "Chọn tất cả",
+          "selectRow": "Chọn phiếu {code}",
+          "selected": "Đã chọn {count} phiếu",
+          "approve": "Duyệt",
+          "return": "Trả sửa",
+          "working": "Đang xử lý…",
+          "empty": "Không có phiếu nào chờ bạn duyệt",
+          "emptyHint": "Phiếu tới cấp duyệt của bạn sẽ hiện ở đây.",
+          "approved": "Đã duyệt {count} phiếu",
+          "returned": "Đã trả sửa {count} phiếu",
+          "returnTitle": "Trả sửa {count} phiếu OT",
+          "returnReason": "Lý do trả sửa",
+          "returnPlaceholder": "Nêu điều cần sửa, người gửi sẽ thấy lý do này",
+          "returnHint": "Bắt buộc nhập lý do. Phiếu về người gửi để sửa và gửi lại."
+        },
+        "report": {
+          "period": "Kỳ",
+          "department": "Bộ phận",
+          "allDepartments": "Tất cả",
+          "export": "Xuất Excel",
+          "exporting": "Đang xuất…",
+          "lock": "Khoá kỳ",
+          "locked": "Đã khoá",
+          "lockTitle": "Khoá kỳ {period}?",
+          "lockDescription": "Hệ thống chốt số giờ OT đã duyệt của mọi nhân viên trong kỳ. Sau khi khoá, không gửi, sửa hay duyệt phiếu OT trong kỳ này được nữa và chưa mở lại được.",
+          "lockPending": "Kỳ còn {count} phiếu đang chờ duyệt. Khoá rồi các phiếu này không duyệt được nữa.",
+          "lockConfirm": "Khoá kỳ",
+          "locking": "Đang khoá…",
+          "lockedToast": "Đã khoá kỳ {period}",
+          "attendanceTitle": "Chấm công",
+          "attendanceNote": "Các cột số sẽ có khi nối dữ liệu Check IN / OUT.",
+          "otTitle": "OT",
+          "otNote": "Giờ OT chỉ tính phiếu Đã duyệt.",
+          "lockedNote": "Kỳ đã khoá. Số giờ lấy từ bản chốt.",
+          "empty": "Không có nhân viên nào trong bộ lọc này",
+          "emptyHint": "Đổi Kỳ hoặc Bộ phận để xem.",
+          "loadError": "Không tải được báo cáo",
+          "col": {
+            "period": "Kỳ",
+            "empId": "Emp_ID",
+            "name": "Họ tên",
+            "stdDays": "Công chuẩn",
+            "workedDays": "Công thực tế",
+            "paidLeave": "Nghỉ phép",
+            "unpaidLeave": "Nghỉ không phép",
+            "mealDays": "Ngày PC cơm",
+            "otWeekday": "Giờ OT ngày thường",
+            "otWeekend": "Giờ OT T7 CN",
+            "otHoliday": "Giờ OT lễ",
+            "otTotal": "Tổng giờ đã duyệt",
+            "pending": "Phiếu đang chờ"
+          }
+        }
+      }
     },
     "companyHub": {
       "filters": {
@@ -10907,7 +11032,11 @@
         "money_collected_view": "Xem Đã thu, Còn phải thu, Ngân sách",
         "contract_value_view": "Xem Giá trị hợp đồng (Manager / Staff: trong phạm vi)",
         "task_approve_submit": "Duyệt việc để trình lên CEO (Manager)",
-        "task_approve_final": "Duyệt cuối (CEO)"
+        "task_approve_final": "Duyệt cuối (CEO)",
+        "ot_submit": "Gửi phiếu OT, sửa và gửi lại phiếu bị trả sửa (Commercial Staff)",
+        "ot_approve": "Duyệt / trả sửa phiếu OT ở cấp của mình (Manager, People, CEO)",
+        "ot_report": "Xem báo cáo Chấm công & OT, xuất Excel",
+        "ot_period_lock": "Khoá kỳ chấm công & OT"
       },
       "module": {
         "goals": "Mục tiêu",
@@ -10930,7 +11059,8 @@
         "clients": "Clients",
         "commercialOps": "Commercial Operations",
         "people": "People",
-        "approvals": "Duyệt việc"
+        "approvals": "Duyệt việc",
+        "attendance": "Chấm công & OT"
       },
       "space": {
         "space_view": {
@@ -12548,6 +12678,32 @@
     "buocDuyetDeTrinhKhongCoTraSua": "Bước Duyệt để trình không có Trả sửa — mở chi tiết để sửa thẳng bản Nháp",
     "nhapTenViecQuick": "Nhập tên việc.",
     "viecCuaKhachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn — bấm “Mở form đầy đủ” để tạo",
-    "chiBoTickDuocViecHoanThanh": "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang"
+    "chiBoTickDuocViecHoanThanh": "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang",
+    "otDuLieuKhongHopLe": "Dữ liệu gửi lên không hợp lệ",
+    "otNgayKhongHopLe": "Ngày OT không hợp lệ",
+    "otTuGioKhongHopLe": "Từ giờ không hợp lệ (dạng giờ:phút)",
+    "otDenGioKhongHopLe": "Đến giờ không hợp lệ (dạng giờ:phút)",
+    "otDenGioPhaiSauTuGio": "Đến giờ phải sau Từ giờ. OT qua nửa đêm thì tách thành 2 phiếu",
+    "otChonLoai": "Chọn Loại OT: Ngày thường, T7 CN hoặc Lễ",
+    "otNhapNoiDung": "Nhập Nội dung công việc",
+    "otNoiDungToiDa": "Nội dung công việc tối đa {max} ký tự",
+    "otTrungGio": "Trùng giờ với phiếu OT {codes} của bạn cùng ngày",
+    "otChuaCoManager": "Chưa có Manager duyệt, liên hệ People",
+    "otKyDaKhoaKhongGui": "Kỳ {period} đã khoá, không gửi, sửa hay duyệt phiếu OT trong kỳ này được",
+    "otKhongTimThayPhieu": "Không tìm thấy phiếu OT",
+    "otChiSuaPhieuTraSua": "Chỉ sửa và gửi lại được phiếu đang Trả sửa",
+    "otChonItNhatMotPhieu": "Chọn ít nhất 1 phiếu OT",
+    "otToiDaPhieuMoiLan": "Mỗi lần duyệt tối đa {max} phiếu OT",
+    "otThieuQuyetDinh": "Thiếu quyết định Duyệt hoặc Trả sửa",
+    "otNhapLyDoTraSua": "Nhập lý do trả sửa",
+    "otLyDoTraSuaToiDa": "Lý do trả sửa tối đa {max} ký tự",
+    "otKhongDungCapDuyet": "Không đúng cấp duyệt của bạn: {codes}. Không phiếu nào được đổi",
+    "otPhieuThuocKyKhoa": "Phiếu thuộc kỳ đã khoá: {codes}. Không phiếu nào được đổi",
+    "otPhieuDaDoiTrangThai": "Phiếu đã đổi trạng thái, tải lại rồi thử lại: {codes}. Không phiếu nào được đổi",
+    "otKyKhongHopLe": "Kỳ không hợp lệ (dạng YYYY-MM)",
+    "otBoPhanKhongHopLe": "Bộ phận không hợp lệ",
+    "otKyDaKhoaRoi": "Kỳ {period} đã khoá rồi",
+    "otChuaToiKy": "Chưa tới kỳ {period}, chưa khoá được",
+    "otKyKhongCoNhanVien": "Kỳ {period} không có nhân viên nào để khoá"
   }
 }

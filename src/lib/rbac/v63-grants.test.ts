@@ -2,7 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_ROLE_GRANTS, PERMISSIONS, SYSTEM_ROLES, V63_ACCOUNT_GRANTS, V63_PERMISSION_KEYS, V63_ROLE_GRANTS, type PermissionKey } from "./catalog";
+import {
+  DEFAULT_ROLE_GRANTS,
+  PERMISSIONS,
+  SYSTEM_ROLES,
+  V63_ACCOUNT_GRANTS,
+  V63_OT_GRANTS,
+  V63_PERMISSION_KEYS,
+  V63_ROLE_GRANTS,
+  type PermissionKey,
+} from "./catalog";
 import { hasPermission, mergePermissionKeys, type UserGrants } from "./permission-model";
 import { V63_ROLES, v63RoleKey } from "./v63-model";
 import { V63_MATRIX_COLUMNS } from "./v63-role-matrix-model";
@@ -29,7 +38,9 @@ test("5 role v63_* có trong SYSTEM_ROLES + DEFAULT_ROLE_GRANTS; mọi khoá c�
     assert.ok(SYSTEM_ROLES.some((r) => r.key === key && !r.isAdmin), key);
     // OGS-168: v63_ceo / v63_ppl thêm quyền quản lý tài khoản (V63_ACCOUNT_GRANTS — file SQL riêng của OGS-168).
     const account = (V63_ACCOUNT_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
-    assert.deepEqual(DEFAULT_ROLE_GRANTS[key], [...V63_ROLE_GRANTS[key], ...account]);
+    // OGS-195: + quyền Chấm công & OT (file SQL riêng của OGS-195).
+    const ot = (V63_OT_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
+    assert.deepEqual(DEFAULT_ROLE_GRANTS[key], [...V63_ROLE_GRANTS[key], ...account, ...ot]);
     for (const k of V63_ROLE_GRANTS[key]) assert.ok(catalog.has(k), `${key}: ${k}`);
   }
   for (const k of V63_PERMISSION_KEYS) assert.ok(catalog.has(k), k);
