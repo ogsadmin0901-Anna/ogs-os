@@ -5,14 +5,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
-import { CALENDAR_TABS, activeCalendarTab, type CalendarTabKey, type CalendarView } from "@/lib/app-shell/v63-frame-model";
+import { CALENDAR_TABS, activeCalendarTab, parseCalendarView, type CalendarTabKey, type CalendarView } from "@/lib/app-shell/v63-frame-model";
 
-// Thanh tab của trang Lịch theo Mockup V6.3 (OGS-214): Tháng (lịch hiện có, /calendar) · Tuần (Công việc tuần, ?view=week) · Board
-// (?view=board) · Việc (?view=items) — 2 tab sau "Đang xây dựng" (nội dung ở OGS-208). Giữ ?date và ?person khi đổi tab — đọc từ URL
-// hiện tại (lịch ghi lại URL bằng replaceState, useSearchParams theo kịp).
-// View cũ bỏ khỏi thanh tab nhưng đường dẫn vẫn mở được (link cũ không lỗi): ?view=tasks (Việc của tôi — mục "Công việc" trên menu,
-// OGS-187), ?view=team (Toàn đội), ?view=product (Chi tiết công việc), ?view=waiting (Chờ tôi), ?view=live (Ca live của tôi — OGS-64).
-// Mở các view đó thì thanh tab không sáng tab nào.
+// Thanh tab của trang Lịch theo Mockup V6.3 (OGS-214): Tháng (/calendar) · Tuần (?view=week) · Board (?view=board) · Việc (?view=items) —
+// nội dung W14 ở OGS-208 (src/components/calendar/w14). Giữ ?date và ?person khi đổi tab — đọc từ URL hiện tại.
+// OGS-208: đang ở 1 trong 4 tab → đổi tab bằng history.pushState (không gọi lại máy chủ, bộ lọc của trang giữ nguyên — nội dung đọc tab từ
+// useSearchParams); đang ở view cũ → điều hướng thường.
+// View cũ bỏ khỏi thanh tab nhưng đường dẫn vẫn mở được (link cũ không lỗi): ?view=hours (lưới giờ cũ), ?view=work-week (Công việc tuần
+// cũ), ?view=tasks (Việc của tôi — mục "Công việc" trên menu, OGS-187), ?view=team (Toàn đội), ?view=product (Chi tiết công việc),
+// ?view=waiting (Chờ tôi), ?view=live (Ca live của tôi — OGS-64). Mở các view đó thì thanh tab không sáng tab nào.
 export type CalendarPageView = CalendarView;
 
 const LABEL_KEY = { calendar: "thang", week: "tuan", board: "board", items: "viec" } as const satisfies Record<CalendarTabKey, string>;
@@ -28,10 +29,12 @@ function tabHref(params: URLSearchParams, view: CalendarTabKey): string {
   return qs ? `/calendar?${qs}` : "/calendar";
 }
 
-export function CalendarViewTabs({ view }: { view: CalendarPageView }) {
+export function CalendarViewTabs({ view: serverView }: { view: CalendarPageView }) {
   const t = useTranslations("components.calendar.workWeek.calendarViewTabs");
   const params = useSearchParams();
   const navRef = useRef<HTMLElement>(null);
+  // Sau pushState (đổi tab tại chỗ) prop từ máy chủ đã cũ → đọc tab từ URL; URL chưa có (lần render đầu) thì theo máy chủ.
+  const view = params.has("view") || serverView !== "calendar" ? parseCalendarView(params.get("view")) : serverView;
   const active = activeCalendarTab(view);
   // Khung hẹp (tab cuộn ngang): đưa tab đang chọn vào giữa — chỉ cuộn ngang trong thanh tab, không cuộn trang.
   useEffect(() => {
@@ -44,10 +47,16 @@ export function CalendarViewTabs({ view }: { view: CalendarPageView }) {
     <nav ref={navRef} aria-label={t("cheDoXemCalendar")} className={`relative inline-flex ${OS_TAB_BAR_CLASS}`}>
       {CALENDAR_TABS.map((key) => {
         const on = key === active;
+        const href = tabHref(new URLSearchParams(params.toString()), key);
         return (
           <Link
             key={key}
-            href={tabHref(new URLSearchParams(params.toString()), key)}
+            href={href}
+            onClick={(e) => {
+              if (active === null || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              if (!on) window.history.pushState(null, "", href);
+            }}
             aria-current={on ? "page" : undefined}
             data-calendar-tab={key}
             className={osTabClass(on)}

@@ -41,8 +41,7 @@
           "calendar": "Lịch",
           "khongTaiDuocCaLive": "Không tải được ca livestream. Kiểm tra mạng rồi bấm Thử lại.",
           "caLiveDuocGiaoCho": "Ca livestream được giao cho bạn hôm nay và sắp tới — bấm Check-in khi tới ca",
-          "moTaBoard": "Việc theo cột trạng thái trên lịch",
-          "moTaViec": "Danh sách việc theo lịch"
+          "moTaLichW14": "Một lịch, đọc cùng dữ liệu việc. Không tạo bản sao."
         }
       },
       "ceo": {
@@ -1156,6 +1155,122 @@
           "xong": "xong",
           "caTuan": "cả tuần",
           "daLamUocLuong": "đã làm / ước lượng"
+        }
+      },
+      "w14": {
+        "google": {
+          "tieuDe": "Google Calendar",
+          "chuaKetNoi": "Chưa kết nối. Kết nối để thấy lịch Google.",
+          "canKetNoiLai": "Kết nối Google đã hết hạn hoặc bị thu hồi. Kết nối lại để thấy lịch Google.",
+          "chuaCauHinh": "Máy chủ chưa bật kết nối Google — nhờ quản trị cấu hình.",
+          "daKetNoi": "Đã kết nối {email} · {minutes, plural, =0 {vừa cập nhật} other {cập nhật # phút trước}}",
+          "dangTai": "Đã kết nối {email} · đang tải lịch Google…",
+          "daKetNoiNgan": "Đã kết nối {email}",
+          "moGoogle": "Mở Google Calendar ↗",
+          "ngatKetNoi": "Ngắt kết nối",
+          "dangNgat": "Đang ngắt…",
+          "ketNoi": "Kết nối Google Calendar",
+          "ketNoiLai": "Kết nối lại Google Calendar",
+          "thuLai": "Thử lại",
+          "ghiChu": "Sự kiện có chữ G lấy từ Google Calendar. Mỗi người chỉ kết nối lịch của chính mình.",
+          "xacNhanTieuDe": "Ngắt kết nối Google Calendar?",
+          "xacNhanMoTa": "Sự kiện Google sẽ không còn hiện trên Lịch. Ngắt cũng gỡ kết nối dùng để tạo Google Meet; muốn tạo Meet phải kết nối lại.",
+          "khongCoTieuDe": "(Không có tiêu đề)",
+          "loiDocGoogle": "Không đọc được lịch Google. Các mục trên Ogs OS vẫn hiện."
+        },
+        "filter": {
+          "thang": "Tháng",
+          "chonThang": "Chọn tháng",
+          "tuNgay": "Từ ngày",
+          "denNgay": "Đến ngày",
+          "pic": "PIC",
+          "tatCaNhanSu": "Tất cả nhân sự",
+          "dangTai": "Đang tải…",
+          "chuThich": "Chú thích màu theo nhân sự",
+          "googleCalendar": "Google Calendar",
+          "trungMau": "Màu lịch của 2 nhân sự bị trùng",
+          "khongCoKetQua": "Không có kết quả cho bộ lọc này.",
+          "loiThuTu": "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.",
+          "loiQuaDai": "Chỉ xem được tối đa {days} ngày mỗi lần.",
+          "loiNgay": "Ngày không hợp lệ."
+        },
+        "entry": {
+          "chuaGiao": "Chưa giao",
+          "goiY": "{title} · {pic}",
+          "goiYGoogle": "{title} · {pic} · mở trên Google Calendar",
+          "khongGio": "—"
+        },
+        "month": {
+          "mucNgay": "Các mục ngày {day}",
+          "luoiThang": "Lưới tháng",
+          "soMuc": "{count} mục",
+          "themMuc": "+{count} mục",
+          "danhSachMuc": "Danh sách mục trong khoảng",
+          "ngay": "Ngày",
+          "muc": "Mục",
+          "gioVn": "Giờ VN"
+        },
+        "week": {
+          "tuanTruoc": "Tuần trước",
+          "tuanSau": "Tuần sau",
+          "ngay": "Ngày",
+          "muc": "Mục",
+          "loai": "Loại",
+          "gioVn": "Giờ VN",
+          "pic": "PIC",
+          "trangThai": "Trạng thái",
+          "loaiViec": "Việc",
+          "loaiViecCon": "Việc con",
+          "loaiSuKien": "Sự kiện",
+          "loaiLive": "Live"
+        },
+        "board": {
+          "canLam": "Cần làm",
+          "dangLam": "Đang làm",
+          "choDuyet": "Chờ duyệt",
+          "hoanThanh": "Hoàn thành",
+          "tamHoan": "Tạm hoãn",
+          "khongCoQuyenSua": "Bạn không có quyền sửa việc này",
+          "doiTrangThai": "Đổi trạng thái: {title}",
+          "khongDoiDuoc": "Không đổi được trạng thái việc"
+        },
+        "eventForm": {
+          "taoSuKien": "Tạo sự kiện",
+          "suaSuKien": "Sửa sự kiện",
+          "xemSuKien": "Sự kiện",
+          "chiXem": "Chỉ xem — chỉ người tạo sự kiện sửa được",
+          "tieuDe": "Tiêu đề",
+          "ngay": "Ngày",
+          "gio": "Giờ bắt đầu và kết thúc",
+          "gioBatDau": "Giờ bắt đầu",
+          "gioKetThuc": "Giờ kết thúc",
+          "nguoiThamDu": "Người tham dự",
+          "ghiChu": "Ghi chú",
+          "khongCo": "Không có",
+          "loiTieuDe": "Nhập tiêu đề sự kiện",
+          "loiNgay": "Chọn ngày",
+          "loiGio": "Nhập giờ bắt đầu và kết thúc",
+          "loiGioKetThuc": "Giờ kết thúc phải sau giờ bắt đầu ít nhất {minutes} phút",
+          "daTao": "Đã tạo sự kiện",
+          "daLuu": "Đã lưu sự kiện",
+          "khongLuuDuoc": "Không lưu được sự kiện",
+          "huy": "Hủy",
+          "dong": "Đóng",
+          "luu": "Lưu",
+          "dangLuu": "Đang lưu…"
+        },
+        "view": {
+          "khongTaiDuoc": "Không tải được lịch",
+          "dangTai": "Đang tải lịch",
+          "loiGoogle": "Không đọc được lịch Google",
+          "daKetNoiGoogle": "Đã kết nối Google: {email}",
+          "chuaKetNoiDuoc": "Chưa kết nối được Google",
+          "daNgatGoogle": "Đã ngắt kết nối Google Calendar",
+          "khongNgatDuoc": "Không ngắt được kết nối Google",
+          "thuLai": "Thử lại",
+          "vuotTran": "Khoảng này có quá nhiều mục — chỉ hiện phần đầu. Thu hẹp Từ ngày / Đến ngày để xem đủ.",
+          "themSuKien": "Sự kiện",
+          "themViec": "Việc"
         }
       }
     },
@@ -12938,6 +13053,7 @@
     "otKyDaKhoaRoi": "Kỳ {period} đã khoá rồi",
     "otChuaToiKy": "Chưa tới kỳ {period}, chưa khoá được",
     "otKyKhongCoNhanVien": "Kỳ {period} không có nhân viên nào để khoá",
+    "khongNgatDuocKetNoiGoogle": "Không ngắt được kết nối Google, vui lòng thử lại",
     "nguongCanhBaoPhaiLaSoNguyenDuong": "Ngưỡng cảnh báo phải là số nguyên dương, tối đa {max}",
     "canhBaoNayKhongCon": "Cảnh báo này không còn — tải lại trang",
     "maCanhBaoKhongHopLe": "Mã cảnh báo không hợp lệ"

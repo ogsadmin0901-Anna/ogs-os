@@ -589,6 +589,55 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
   };
 }
 
+/** Dòng việc / subtask → MyWorkEntry kèm phút đã làm / sắp tới, checklist, khối kế tiếp (số truy vấn cố định). */
+async function shapeEntries(session: AuthzSession, itemRows: ItemRow[], subtaskRows: SubtaskRow[], now: Date): Promise<MyWorkEntry[]> {
+  const itemIds = itemRows.map((row) => row.id);
+  const subtaskIds = subtaskRows.map((row) => row.id);
+  const [minutes, checklists, next] = await Promise.all([
+    findTaskMinutesAcrossSpaces(session.user.id, { itemIds, subtaskIds }, now),
+    findChecklistCounts(itemIds),
+    findNextBlocks(session.user.id, itemIds, subtaskIds, now),
+  ]);
+  const extras: Extras = { minutes, checklists, next };
+  return [
+    ...itemRows.flatMap((row) => toItemEntry(row, extras) ?? []),
+    ...subtaskRows.flatMap((row) => toSubtaskEntry(row, extras) ?? []),
+  ];
+}
+
+/**
+ * OGS-208 — Việc / Việc con CÓ HẠN trong [start, end] (giờ VN, mọi trạng thái) cho trang Lịch: cùng phạm vi / quyền xem (OGS-174) / bản ghi
+ * với kế hoạch màn Công việc (planItemBaseWhere / planSubtaskBaseWhere) — subtask chưa đặt hạn mượn hạn việc cha. Không tạo bản sao.
+ */
+export async function loadMyWorkByDeadline(
+  session: AuthzSession,
+  query: MyWorkQuery,
+  range: { start: Ymd; end: Ymd },
+  now: Date = new Date(),
+): Promise<{ entries: MyWorkEntry[]; capped: boolean }> {
+  const deadline = { gte: dbDay(range.start), lte: dbDay(range.end) };
+  const [items, subtasks] = await Promise.all([
+    db.workItem.findMany({
+      where: { AND: [...planItemBaseWhere(session, query), { deadline }] },
+      select: ITEM_SELECT,
+      orderBy: [...ORDER_BY_DEADLINE],
+      take: PLAN_SAFETY_CAP + 1,
+    }),
+    db.subtask.findMany({
+      where: { AND: [...planSubtaskBaseWhere(session, query), { OR: [{ deadline }, { deadline: null, workItem: { deadline } }] }] },
+      select: SUBTASK_SELECT,
+      orderBy: [...ORDER_BY_DEADLINE],
+      take: PLAN_SAFETY_CAP + 1,
+    }),
+  ]);
+  const itemResult = capRows(items, PLAN_SAFETY_CAP, "việc trên Lịch");
+  const subtaskResult = capRows(subtasks, PLAN_SAFETY_CAP, "subtask trên Lịch");
+  return {
+    entries: await shapeEntries(session, itemResult.rows, subtaskResult.rows, now),
+    capped: itemResult.capped || subtaskResult.capped,
+  };
+}
+
 /**
  * Dữ liệu trang "Việc của tôi" của người đăng nhập (`session` từ requireAuth). Số truy vấn cố định — không N+1:
  * việc mở + subtask mở + Deal của tôi (+ tab AI) → (phút theo khối · checklist · khối kế tiếp) song song; giờ tuần này
@@ -607,24 +656,7 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
     findMySpaces(session),
     hasAiSection(session.user) ? findMyAiWork(session) : Promise.resolve(null),
   ]);
-  const itemRows = itemResult.rows;
-  const subtaskRows = subtaskResult.rows;
-  const itemIds = itemRows.map((row) => row.id);
-  const subtaskIds = subtaskRows.map((row) => row.id);
-  const [minutes, checklists, next] = await Promise.all([
-    findTaskMinutesAcrossSpaces(session.user.id, { itemIds, subtaskIds }, now),
-    findChecklistCounts(itemIds),
-    findNextBlocks(session.user.id, itemIds, subtaskIds, now),
-  ]);
-  const extras: Extras = {
-    minutes,
-    checklists,
-    next,
-  };
-  const entries: MyWorkEntry[] = [
-    ...itemRows.flatMap((row) => toItemEntry(row, extras) ?? []),
-    ...subtaskRows.flatMap((row) => toSubtaskEntry(row, extras) ?? []),
-  ];
+  const entries = await shapeEntries(session, itemResult.rows, subtaskResult.rows, now);
   return {
     scope: query.scope,
     today,
