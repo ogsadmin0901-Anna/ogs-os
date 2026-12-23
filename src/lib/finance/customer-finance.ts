@@ -105,6 +105,8 @@ async function buildFinance(projectIds: string[], canSee: boolean, canOpenFinanc
   const totals = { gross: 0, received: 0, outstanding: 0 };
   for (const inv of invoices) {
     const row = toInvoiceRow(inv, today);
+    // Đọc theo danh sách hợp đồng nên luôn có hợp đồng (hóa đơn "Không gắn" hợp đồng — OGS-203 — không thuộc khối này).
+    if (!row.contractId) continue;
     totals.received += row.received;
     totals.outstanding += row.outstanding;
     invoicesByContract.set(row.contractId, [

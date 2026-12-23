@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireFinanceManage, requireFinanceView } from "@/lib/finance/finance-access";
 import { ymd, type PeriodLogRow } from "@/lib/finance/finance-model";
 import { countsAsRevenue } from "@/lib/finance/finance-catalog";
-import { andWhere, contractScope, expenseScope } from "@/lib/finance/finance-scope";
+import { andWhere, contractScope, expenseScope, invoiceScope, PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
 import {
   buildPnlReport,
   checkTotals,
@@ -64,16 +64,20 @@ function expenseScopeWhere(f: PnlFilters): Prisma.FinExpenseWhereInput | null {
 export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promise<PnlView> {
   await requireFinanceView();
   const range = { gte: day(period.from), lt: day(period.toExclusive) };
-  const scope = contractScopeWhere(filters);
   const expenseWhere = expenseScopeWhere(filters);
+  // OGS-203: hóa đơn có Khách hàng / Dự án riêng (hợp đồng không bắt buộc) → Client / Brand theo invoiceScope; bộ lọc cũ (khách / dự án /
+  // dịch vụ / nguồn lead của tab) vẫn qua hợp đồng như trước.
+  const legacy = legacyContractWhere(filters);
+  const invoiceWhere = andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: range }, legacy ? { contract: { is: legacy } } : null, invoiceScope(filters));
   const [invoices, expenses, plan, options, totals] = await Promise.all([
     db.finInvoice.findMany({
-      where: { issueDate: range, ...(scope ? { contract: { is: scope } } : {}) },
-      select: { id: true, code: true, amountExVat: true, revenueType: true, contractId: true, contract: { select: { code: true, projectId: true } } },
+      where: invoiceWhere,
+      select: { id: true, code: true, amountExVat: true, revenueType: true, projectId: true, contractId: true, contract: { select: { code: true, projectId: true } } },
       orderBy: [{ issueDate: "asc" }, { code: "asc" }],
     }),
     db.finExpense.findMany({
-      where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, expenseWhere),
+      // OGS-203: khoản chi có Sub-category "Ghi P&L = Không" (334, 3383, 3335, 3331, 242) không vào báo cáo.
+      where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE, expenseWhere),
       select: { id: true, code: true, date: true, amountExVat: true, contractId: true, costCenter: { select: { code: true } } },
       orderBy: [{ date: "asc" }, { code: "asc" }],
     }),
@@ -84,7 +88,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
       : Promise.all([
           // Kiểm tổng: chỉ hóa đơn loại Doanh thu (OGS-182 — Đặt cọc / Thu hộ không phải doanh thu).
           db.finInvoice.aggregate({ where: { issueDate: range, revenueType: "REVENUE" }, _sum: { amountExVat: true } }),
-          db.finExpense.aggregate({ where: { date: range }, _sum: { amountExVat: true } }),
+          db.finExpense.aggregate({ where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE), _sum: { amountExVat: true } }),
         ]),
   ]);
 
@@ -99,7 +103,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
 
   const noCc = expenses.filter((e) => !e.costCenter);
   // "Chưa phân loại" chỉ liệt kê hóa đơn được tính vào Doanh thu (OGS-182).
-  const noProject = invoices.filter((i) => countsAsRevenue(i.revenueType) && !i.contract.projectId);
+  const noProject = invoices.filter((i) => countsAsRevenue(i.revenueType) && !i.projectId && !i.contract?.projectId);
   return {
     periodKey: period.key,
     filters,
@@ -110,7 +114,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
       expenseCount: noCc.length,
       invoices: noProject
         .slice(0, UNCLASSIFIED_LIMIT)
-        .map((i) => ({ id: i.id, code: i.code, contractId: i.contractId, contractCode: i.contract.code, amountExVat: num(i.amountExVat) })),
+        .map((i) => ({ id: i.id, code: i.code, contractId: i.contractId, contractCode: i.contract?.code ?? null, amountExVat: num(i.amountExVat) })),
       invoiceCount: noProject.length,
     },
     options,

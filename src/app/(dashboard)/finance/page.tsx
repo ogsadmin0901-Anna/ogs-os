@@ -36,6 +36,8 @@ import { annexListFor } from "@/lib/annexes/annex-server";
 // Quyền: máy chủ kiểm finance.view TRƯỚC khi đọc gì; không có → 403 (forbidden() + luật đường dẫn /finance ở v63-nav-model.ts), HTML không
 // có con số nào. Xem: CEO (cũ + V6.3), Finance / Kế toán, Admin. Nút Thêm / Sửa / Xóa / Chốt kỳ chỉ khi có finance.manage (action kiểm lại).
 // Lỗi tải → thông báo + Thử lại. ?tab=expense&sub=expenses&edit=<id> mở sẵn form sửa khoản chi (link từ khối Chưa phân loại của P&L).
+// OGS-203: nút Nhập Thu / Nhập Chi (chỉ finance.manage) mở tab Hóa đơn / Khoản chi với ?new=1 → form mở sẵn; nút Xuất Excel (finance.view)
+// tải file 6 mục đích theo bộ lọc đang chọn (GET /api/finance/export — máy chủ kiểm quyền lại).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -72,8 +74,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
         <ScreenErrorRefresh message={tr("coLoiKhiDocDu")} />
       );
   }
+  const newHref = (tab: "revenue" | "expense", sub: "invoices" | "expenses") => `${financeHref({ tab, sub }, filters, defaults)}&new=1`;
   return (
     <FinanceFrame
+      actions={{
+        newInvoiceHref: viewer.canManage ? newHref("revenue", "invoices") : null,
+        newExpenseHref: viewer.canManage ? newHref("expense", "expenses") : null,
+      }}
       tabs={tabs}
       activeTab={loc.tab}
       subtabs={subtabs}
@@ -120,13 +127,14 @@ async function renderTab(
         return <AnnexesTab annexes={annexes} canCreate={view.can.create} prefillTaskId={params.task ?? null} inFrame />;
       }
       const [rows, opts] = await Promise.all([loadInvoiceRowsFor(filters), options()]);
-      return <InvoicesTab rows={rows} options={opts} canManage={canManage} inFrame />;
+      // ?new=1 (nút Nhập Thu) → form mở sẵn; key đổi theo ?new để bấm lại khi đang ở tab vẫn mở form.
+      return <InvoicesTab key={params.new ?? "list"} rows={rows} options={opts} canManage={canManage} openNew={params.new === "1"} inFrame />;
     }
     case "expense": {
       if (loc.sub === "vendors") return <VendorsTab rows={await loadVendorRows()} canManage={canManage} />;
       const editId = params.edit ?? null;
       const [rows, opts] = await Promise.all([loadExpenseRowsFor(filters, editId), options()]);
-      return <ExpensesTab rows={rows} options={opts} canManage={canManage} editId={editId} inFrame />;
+      return <ExpensesTab key={params.new ?? "list"} rows={rows} options={opts} canManage={canManage} editId={editId} openNew={params.new === "1"} inFrame />;
     }
     case "bank":
       return <BankTab rows={await loadBankRowsFor(filters)} canManage={canManage} inFrame />;

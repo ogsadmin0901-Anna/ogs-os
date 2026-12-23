@@ -81,6 +81,13 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
     ],
   },
   { prefix: "serverErrors.brief", words: ["discount", "theme", "concept", "commercial"] },
+  // OGS-203: Nhập Thu / Nhập Chi / Xuất Excel — tên cột đúng file FO "03. OGS_FIN_Operations_Master" (Anna 21/12): "Category",
+  // "Sub-category", "Account_Code"; Hình thức thu "Deposit" đúng chữ Anna chốt; "Client" / "Brand" của bộ lọc chung V6.3.
+  { prefix: "components.finance.financeForms.", words: ["category", "sub", "account", "code"] },
+  { prefix: "components.finance.financeTabs.", words: ["category", "sub"] },
+  { prefix: "components.finance.export.", words: [...V63_NAMES, "category", "sub", "account", "code"] },
+  { prefix: "common.finPaymentMethod.", words: ["deposit"] },
+  { prefix: "serverErrors.finExp", words: ["category", "sub", "account", "code"] },
   // OGS-206: Hệ thống — "Agent owner" (nhãn Anna chốt cho ô Người phụ trách), tên 5 nguồn dữ liệu đúng Mockup V6.3 màn W12 ("SALES Master",
   // "HR Master", "FIN Operations", "Financial Model", "Commercial"), cột "Customer_ID" của file mẫu OGS-92, đơn vị USD.
   { prefix: "components.dataHub.", words: ["owner", "master", "operations", "financial", "model", "commercial", "fin", "hr", "sales", "customer_id", "usd", "reference", "deal", "customer"] },

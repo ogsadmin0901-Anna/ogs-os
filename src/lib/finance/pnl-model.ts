@@ -391,8 +391,9 @@ export interface UnclassifiedExpense {
 export interface UnclassifiedInvoice {
   id: string;
   code: string;
-  contractId: string;
-  contractCode: string;
+  /** OGS-203: hóa đơn "Không gắn" hợp đồng → null. */
+  contractId: string | null;
+  contractCode: string | null;
   amountExVat: number;
 }
 
