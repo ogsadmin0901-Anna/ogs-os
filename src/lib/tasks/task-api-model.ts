@@ -7,6 +7,7 @@ import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
 import { COMPLETE_TASK_MSG } from "@/lib/complete-task-model";
 import { HR_FIN_MSG } from "@/lib/hr-fin/hr-fin-model";
 import { RECURRENCE_MSG } from "@/lib/recurrence/recurrence-model";
+import { PRIVATE_AGENT_MSG, PRIVATE_ASSIGNEE_MSG, PRIVATE_OWNER_ONLY_MSG, PRIVATE_REPORTER_MSG } from "@/lib/private-work-model";
 
 export const API_MSG = {
   bodyInvalid: "Dữ liệu gửi lên không hợp lệ",
@@ -127,6 +128,9 @@ const FORBIDDEN_EXACT: ReadonlySet<string> = new Set([
   HR_FIN_MSG.ceoOnly,
   HR_FIN_MSG.notHrFinSpace,
   COMPLETE_TASK_MSG.denied,
+  // OGS-175 — chỉ người tạo bật / tắt Riêng tư; agent không bật được.
+  PRIVATE_OWNER_ONLY_MSG,
+  PRIVATE_AGENT_MSG,
 ]);
 /** 409: việc đã đổi trong lúc đang xem (2 người duyệt cùng lúc, đã trình / đã đóng). */
 const CONFLICT_EXACT: ReadonlySet<string> = new Set([
@@ -141,9 +145,13 @@ const NOT_FOUND_EXACT: ReadonlySet<string> = new Set([
   "Mục này không tồn tại hoặc đã bị xoá",
 ]);
 
-/** Câu lỗi nghiệp vụ → mã HTTP: 401 hết phiên, 403 thiếu quyền, 404 không thấy, 409 việc đã đổi, còn lại 400. */
+/** 422 (OGS-175): việc Riêng tư giao cho người khác / đổi người tạo khi đang Riêng tư — dữ liệu đúng dạng nhưng trái luật. */
+const UNPROCESSABLE_EXACT: ReadonlySet<string> = new Set([PRIVATE_ASSIGNEE_MSG, PRIVATE_REPORTER_MSG]);
+
+/** Câu lỗi nghiệp vụ → mã HTTP: 401 hết phiên, 403 thiếu quyền, 404 không thấy, 409 việc đã đổi, 422 trái luật Riêng tư, còn lại 400. */
 export function taskApiErrorStatus(message: string): number {
   if (message === "Unauthorized" || message === "Account is locked") return 401;
+  if (UNPROCESSABLE_EXACT.has(message)) return 422;
   // OGS-215: tạo từ mẫu trùng khoá kỳ → 409 (câu có kèm mã + link việc có sẵn).
   if (CONFLICT_EXACT.has(message) || message.startsWith(RECURRENCE_MSG.duplicateInPeriod)) return 409;
   if (FORBIDDEN_EXACT.has(message) || /^Bạn (chưa được cấp quyền|không có quyền|chưa có quyền|chỉ )/.test(message)) return 403;

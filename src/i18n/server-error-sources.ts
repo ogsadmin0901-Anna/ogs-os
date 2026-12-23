@@ -1209,7 +1209,6 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   dichVuKhongTonTaiHoacNgung: "Dịch vụ không tồn tại hoặc đã ngừng dùng",
   teamKhongTonTaiHoacNgung: "Team không tồn tại hoặc đã ngừng dùng",
   khongDoiDuocKhongGian: "Không đổi được Không gian của việc đã tạo",
-  spaceChuaCoMucBaoMat: "Space chưa có Mức bảo mật nào bạn thuộc — chưa đặt riêng tư được",
   khoaChongTrungKhongHop: "Khoá chống trùng không hợp lệ (1–100 ký tự chữ, số, dấu - _ : .)",
   nhapTenNhan: "Nhập tên nhãn",
   tenNhanToiDa: "Tên nhãn tối đa 120 ký tự",

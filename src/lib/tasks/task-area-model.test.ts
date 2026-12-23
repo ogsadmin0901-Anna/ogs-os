@@ -13,7 +13,6 @@ import {
   isFreshIdempotency,
   normalizeIdempotencyKey,
   pickAreaSpace,
-  pickPrivateLevel,
   sameBrandName,
   spaceTypeForArea,
   targetDraftProblem,
@@ -137,23 +136,12 @@ test("khoá chống trùng", () => {
   assert.equal(isFreshIdempotency(new Date("2026-12-18T10:00:00Z"), now), false);
 });
 
-test("tên nhãn + mức riêng tư", () => {
+test("tên nhãn", () => {
   assert.deepEqual(cleanBrandName("  Nhãn   A "), { name: "Nhãn A" });
   assert.deepEqual(cleanBrandName(""), { error: TASK_AREA_MSG.brandNameRequired });
   assert.deepEqual(cleanBrandName("x".repeat(121)), { error: TASK_AREA_MSG.brandNameTooLong });
   assert.equal(sameBrandName("Nhãn  A", "nhãn a"), true);
   assert.equal(sameBrandName("A", "B"), false);
-  assert.equal(pickPrivateLevel([]), null);
-  assert.equal(pickPrivateLevel([{ id: "a", sortOrder: 0, memberCount: 1, isMember: false }]), null);
-  assert.equal(
-    pickPrivateLevel([
-      { id: "a", sortOrder: 0, memberCount: 5, isMember: true },
-      { id: "b", sortOrder: 1, memberCount: 2, isMember: true },
-      { id: "c", sortOrder: 2, memberCount: 2, isMember: true },
-      { id: "d", sortOrder: 3, memberCount: 1, isMember: false },
-    ]),
-    "c",
-  );
 });
 
 test("form: lựa chọn ban đầu", async () => {
