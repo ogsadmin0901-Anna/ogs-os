@@ -7,6 +7,7 @@ import {
   PERMISSIONS,
   SYSTEM_ROLES,
   V63_ACCOUNT_GRANTS,
+  V63_DATAHUB_CEO_GRANTS,
   V63_OT_GRANTS,
   V63_PERMISSION_KEYS,
   V63_ROLE_GRANTS,
@@ -40,7 +41,9 @@ test("5 role v63_* có trong SYSTEM_ROLES + DEFAULT_ROLE_GRANTS; mọi khoá c�
     const account = (V63_ACCOUNT_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
     // OGS-195: + quyền Chấm công & OT (file SQL riêng của OGS-195).
     const ot = (V63_OT_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
-    assert.deepEqual(DEFAULT_ROLE_GRANTS[key], [...V63_ROLE_GRANTS[key], ...account, ...ot]);
+    // OGS-206: + datahub.ceo.manage cho CEO V6.3 (file SQL riêng của OGS-206).
+    const ceoHub = (V63_DATAHUB_CEO_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
+    assert.deepEqual(DEFAULT_ROLE_GRANTS[key], [...V63_ROLE_GRANTS[key], ...account, ...ot, ...ceoHub]);
     for (const k of V63_ROLE_GRANTS[key]) assert.ok(catalog.has(k), `${key}: ${k}`);
   }
   for (const k of V63_PERMISSION_KEYS) assert.ok(catalog.has(k), k);

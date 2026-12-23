@@ -29,7 +29,8 @@ export class PrismaCustomerImportStore implements ReferenceStore {
   }
 }
 
-class PrismaReferenceTx implements ReferenceTx {
+/** Dùng lại ở Nhập dữ liệu lần đầu (OGS-206 — first-import-db.ts): ghi khách / đầu mối / liên kết dòng / chụp dấu / bộ đếm CUS. */
+export class PrismaReferenceTx implements ReferenceTx {
   constructor(private tx: Tx) {}
   private profileStatus: string | null | undefined;
 
