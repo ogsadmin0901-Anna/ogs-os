@@ -212,7 +212,8 @@
                       "plan-budget": "Plan & budget",
                       "projects": "Projects",
                       "commerce": "Commercial operations",
-                      "ops": "Marketplace ops"
+                      "ops": "Marketplace ops",
+                      "sales-target": "GMV/NMV targets"
                     },
                     "khachCoMa": "{name} ({code})"
                   }
@@ -7529,6 +7530,77 @@
           "sinhKyNay": "Generate this period",
           "daLuu": "Marketplace ops saved",
           "daSinh": "Generated {created} tasks · skipped {skipped} already in this period"
+        },
+        "salesTarget": {
+          "tieuDe": "Brand NMV targets",
+          "ghiChu": "Monthly GMV / NMV targets of the brand — the client's marketplace sales, not OGS revenue. Different from the \"NMV target\" field of a Deal / project.",
+          "nam": "Year",
+          "chonNam": "Choose year",
+          "khongTaiDuoc": "Couldn't load targets for this year",
+          "khongUploadDuoc": "Couldn't upload the target file",
+          "daCapNhat": "Targets for {year} updated",
+          "cotChiTieu": "Metric",
+          "cotTongNam": "Year total",
+          "cotThang": "Month {month}",
+          "thangNgan": "M{month}",
+          "loi": {
+            "dongCoNhan": "Row {row} ({label})",
+            "dong": "Row {row}",
+            "oCot": "{where}, column {col}",
+            "trong": "empty",
+            "not_xlsx": "The file must be an Excel .xlsx file",
+            "too_big": "File too large (max 2 MB)",
+            "empty_sheet": "The first sheet is empty",
+            "missing_label": "Missing row {label}",
+            "bad_header": "{where}: header must be \"{expected}\" (found \"{value}\")",
+            "unknown_label": "{where}: the Metric column must be \"Target GMV\" or \"Target NMV\" (found \"{value}\")",
+            "duplicate_label": "{where}: {label} appears twice (already on row {first})",
+            "total_mismatch": "{where}: doesn't match the 12-month sum ({expected})",
+            "not_number": "{where}: not a number (\"{value}\")",
+            "empty": "{where}: empty cell",
+            "negative": "{where}: negative number",
+            "decimal": "{where}: decimals not allowed, whole numbers only",
+            "too_large": "{where}: number too large"
+          },
+          "khongLuuDuoc": "Couldn't save actuals",
+          "daLuu": "Actuals saved",
+          "nhapThucTeGmv": "Actual GMV, month {month}",
+          "nhapThucTeNmv": "Actual NMV, month {month}",
+          "tongMucTieuGmv": "GMV target {year}",
+          "tongMucTieuNmv": "NMV target {year}",
+          "luyKeGmv": "GMV year-to-date %",
+          "luyKeNmv": "NMV year-to-date %",
+          "luyKeGoiY": "{count, plural, =0 {No month has actuals yet} one {Based on # month with actuals} other {Based on # months with actuals}}",
+          "chuaCoMucTieu": "No targets for {year} yet",
+          "khoiMucTieu": "Targets {year}",
+          "khoiMucTieuGoiY": "An .xlsx file following the template: 2 rows Target GMV, Target NMV × 12 months + Year total. Uploading again replaces the old targets.",
+          "taiFileMau": "Download template",
+          "uploadFile": "Upload target file",
+          "fileCoLoi": "{count, plural, one {The file has # error — nothing saved, fix it and upload again} other {The file has # errors — nothing saved, fix them and upload again}}",
+          "lichSu": "Upload history",
+          "chuaCoLichSu": "No uploads yet",
+          "khongRo": "Unknown",
+          "dangDung": "In use",
+          "bang12Thang": "12-month table {year}",
+          "bangGoiYGhi": "Enter each month's actuals, then Save. Leave blank = no figure yet, excluded from year-to-date.",
+          "bangGoiYXem": "View only — the brand's Commercial Manager or Executive enters actuals.",
+          "luu": "Save",
+          "thang": "Month",
+          "mucTieuGmv": "GMV target",
+          "thucTeGmv": "Actual GMV",
+          "mucTieuNmv": "NMV target",
+          "thucTeNmv": "Actual NMV",
+          "nguoiSua": "Edited by",
+          "luyKe": "Year to date",
+          "luyKeCach": "Months with actuals",
+          "bieuDo": "Chart {year}",
+          "bieuDoGoiY": "Bars are targets, line is actuals",
+          "chonChiTieu": "Choose metric",
+          "thayMucTieuCu": "Replace old targets?",
+          "thayMucTieuCuMoTa": "{year} already has targets. The new targets replace the ones in use; the old version stays in the upload history.",
+          "thay": "Replace targets",
+          "chartMucTieu": "Target",
+          "chartThucTe": "Actual"
         }
       }
     },
@@ -11078,6 +11150,12 @@
             "hint": "Open a task, submit your result and send it for review"
           }
         }
+      },
+      "brandNmv": {
+        "title": "Brand NMV targets",
+        "empty": "No NMV targets yet",
+        "thangNay": "This month: {actual} / {target}",
+        "luyKe": "YTD {pct}"
       }
     },
     "financeHome": {

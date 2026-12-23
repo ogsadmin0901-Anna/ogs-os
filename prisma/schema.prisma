@@ -2178,6 +2178,9 @@ model User {
   // ── Báo giá theo Nhãn (OGS-176) ──
   quotesCreated          Quote[]                  @relation("QuoteCreatedBy")
   brandBriefsUpdated     BrandBrief[]             @relation("BrandBriefUpdatedBy")
+  /// Mục tiêu GMV / NMV của Nhãn (OGS-213): lần upload file mục tiêu, lần sửa số thực tế.
+  brandSalesTargetUploads BrandSalesTargetUpload[] @relation("BrandSalesTargetUploadedBy")
+  brandSalesActualsUpdated BrandSalesActual[]      @relation("BrandSalesActualUpdatedBy")
   quotesMgrApproved      Quote[]                  @relation("QuoteMgrApprovedBy")
   quotesCeoApproved      Quote[]                  @relation("QuoteCeoApprovedBy")
   /// Phụ lục V6.3 (OGS-177): người tạo / CEO duyệt.
@@ -4473,6 +4476,10 @@ model CustomerBrand {
   brief       BrandBrief?
   /// Bảng bật tắt sàn × nhóm của mẫu vận hành (OGS-215 — tab Vận hành sàn).
   opsToggles  BrandOpsToggle[]
+  /// Mục tiêu GMV / NMV của Nhãn theo năm (OGS-213): mục tiêu đang dùng, lịch sử upload, số thực tế nhập tay.
+  salesTargets       BrandSalesTarget[]
+  salesTargetUploads BrandSalesTargetUpload[]
+  salesActuals       BrandSalesActual[]
 
   /// OGS-169: Ngành (dùng chung danh mục Ngành của khách), kênh bán, người phụ trách nhãn, link logo (chỉ đường link, chưa upload).
   industryId String?        @map("industry_id") @db.VarChar(30)
@@ -7189,4 +7196,66 @@ model BrandBriefService {
   @@unique([briefId, serviceId])
   @@index([serviceId])
   @@map("brand_brief_service")
+}
+
+// ── Mục tiêu GMV / NMV của Nhãn (OGS-213 — Anna duyệt 23/12) ──
+// NMV / GMV là doanh thu của KHÁCH trên sàn, không phải doanh thu OGS: không cộng vào doanh thu / KPI OGS, không ẩn theo quyền tiền OGS-170.
+// Số tiền VND, số nguyên ≥ 0 (CHECK ở prisma/sql/2026-12-23-ogs213-brand-nmv.sql). Luật: src/lib/crm/brand-sales-target-model.ts.
+
+/// Mục tiêu đang dùng: 1 dòng / (Nhãn, năm, chỉ tiêu GMV | NMV, tháng 1–12). Upload lại cùng Nhãn + năm thì thay cả 24 dòng.
+model BrandSalesTarget {
+  id        String                  @id @default(cuid(2)) @db.VarChar(30)
+  brandId   String                  @map("brand_id") @db.VarChar(30)
+  brand     CustomerBrand           @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  year      Int
+  /// "GMV" | "NMV".
+  metric    String                  @db.VarChar(3)
+  month     Int
+  amount    BigInt
+  /// Lần upload tạo ra dòng này.
+  uploadId  String?                 @map("upload_id") @db.VarChar(30)
+  upload    BrandSalesTargetUpload? @relation(fields: [uploadId], references: [id], onDelete: SetNull)
+  updatedAt DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([brandId, year, metric, month])
+  @@index([uploadId])
+  @@map("brand_sales_target")
+}
+
+/// Lịch sử upload file mục tiêu — lần mới nhất của (Nhãn, năm) là bản đang dùng; bản cũ giữ lại. snapshot = { gmv: [12 số], nmv: [12 số],
+/// gmv_total, nmv_total }.
+model BrandSalesTargetUpload {
+  id           String             @id @default(cuid(2)) @db.VarChar(30)
+  brandId      String             @map("brand_id") @db.VarChar(30)
+  brand        CustomerBrand      @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  year         Int
+  uploadedById String?            @map("uploaded_by") @db.VarChar(30)
+  uploadedBy   User?              @relation("BrandSalesTargetUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedAt   DateTime           @default(now()) @map("uploaded_at") @db.Timestamptz(3)
+  fileName     String             @map("file_name") @db.VarChar(255)
+  snapshot     Json               @db.JsonB
+
+  targets BrandSalesTarget[]
+
+  @@index([brandId, year, uploadedAt])
+  @@index([uploadedById])
+  @@map("brand_sales_target_upload")
+}
+
+/// Số thực tế nhập tay theo tháng. NULL = chưa có số (khác 0) — tháng đó không tính vào % lũy kế.
+model BrandSalesActual {
+  id          String        @id @default(cuid(2)) @db.VarChar(30)
+  brandId     String        @map("brand_id") @db.VarChar(30)
+  brand       CustomerBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  year        Int
+  month       Int
+  gmvActual   BigInt?       @map("gmv_actual")
+  nmvActual   BigInt?       @map("nmv_actual")
+  updatedById String?       @map("updated_by") @db.VarChar(30)
+  updatedBy   User?         @relation("BrandSalesActualUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([brandId, year, month])
+  @@index([updatedById])
+  @@map("brand_sales_actual")
 }
