@@ -13,6 +13,7 @@ import {
   planBrandOps,
   suggestProjectId,
   type PlanStep,
+  dueCodeLabel,
 } from "./ecom-ops-model";
 
 const NO_HOL = new Set<string>();
@@ -110,4 +111,13 @@ test("quyền: bật tắt = Manager / Admin; xem mẫu = CEO / Admin", () => {
   assert.equal(canManageOps({ isAdmin: false, isManager: false, isCeo: true }), false);
   assert.equal(canViewOpsTemplate({ isAdmin: false, isManager: true, isCeo: false }), false);
   assert.equal(canViewOpsTemplate({ isAdmin: false, isManager: false, isCeo: true }), true);
+});
+
+test("mã hạn hiện ở màn xem mẫu: D-n / D+n ghép số ngày", () => {
+  assert.equal(dueCodeLabel("D-n", 3), "D-3");
+  assert.equal(dueCodeLabel("D+n", 2), "D+2");
+  assert.equal(dueCodeLabel("D-n", -1), "D-1");
+  assert.equal(dueCodeLabel("D", 0), "D");
+  assert.equal(dueCodeLabel("FRI", 0), "FRI");
+  assert.equal(dueCodeLabel(null, 0), "—");
 });

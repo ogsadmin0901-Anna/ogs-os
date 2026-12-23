@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { PageBanner, SectionCard } from "@/components/os/os-ui";
 import { ScreenEmpty } from "@/components/screen-state";
 import { requireAuth } from "@/lib/require-auth";
-import { ECOM_OPS_TEMPLATE_NAME, canViewOpsTemplate } from "@/lib/ecom-ops/ecom-ops-model";
+import { ECOM_OPS_TEMPLATE_NAME, canViewOpsTemplate, dueCodeLabel } from "@/lib/ecom-ops/ecom-ops-model";
 import { loadEcomTemplateHistory, opsActorOf } from "@/lib/ecom-ops/ecom-ops-server";
 
 // OGS-215 (PR2) — Xem mẫu "E-commerce · Vận hành" chỉ đọc cho CEO / Admin: các bước của phiên bản đang dùng (chu kỳ, mã hạn, giờ hạn,
@@ -16,12 +16,6 @@ const PLATFORMS = new Set(["all", "shopee", "tiktok"]);
 const PIC_ROLES = new Set(["BRAND_OWNER", "PROJECT_LEAD"]);
 const TH = "px-3 py-2 text-left text-[12px] font-semibold text-slate-500";
 const TD = "px-3 py-2 align-top text-[13px] text-os-ink";
-
-function dueText(code: string | null, offset: number): string {
-  if (!code) return "—";
-  if (code === "D" && offset !== 0) return `D${offset > 0 ? "+" : ""}${offset}`;
-  return code;
-}
 
 export default async function ProcessTemplatesPage() {
   const session = await requireAuth();
@@ -68,7 +62,7 @@ export default async function ProcessTemplatesPage() {
                       {parent && <span className="block pl-4 text-[12px] text-slate-500">{t("viecCon", { parent })}</span>}
                     </td>
                     <td className={TD}>{s.cycle && CYCLES.has(s.cycle) ? t(`cycle.${s.cycle}`) : "—"}</td>
-                    <td className={`${TD} tabular-nums`}>{dueText(s.dueCode, s.dueOffset)}</td>
+                    <td className={`${TD} tabular-nums`}>{dueCodeLabel(s.dueCode, s.dueOffset)}</td>
                     <td className={`${TD} tabular-nums`}>{s.dueCode ? s.dueTime : "—"}</td>
                     <td className={TD}>{s.platform && PLATFORMS.has(s.platform) ? t(`san.${s.platform}`) : "—"}</td>
                     <td className={TD}>{s.opsGroup ?? "—"}</td>

@@ -357,3 +357,13 @@ export function applyDueDay(step: { dueCode: string | null; dueOffset: number; o
   if (!step.dueCode) return addDays(start, Math.max(0, Math.trunc(step.offsetDays ?? 0)));
   return dueDateForCode(step.dueCode, step.dueOffset, start, holidays);
 }
+
+/** Mã hạn để hiện (màn xem mẫu của CEO): D-n / D+n ghép số ngày → "D-3", "D+2"; không có mã → "—". */
+export function dueCodeLabel(code: string | null, offset: number): string {
+  if (!code) return "—";
+  const n = Math.abs(Math.trunc(offset));
+  if (code === "D-n") return n ? `D-${n}` : "D";
+  if (code === "D+n") return n ? `D+${n}` : "D";
+  if (code === "D" && n) return `D${offset > 0 ? "+" : "-"}${n}`;
+  return code;
+}

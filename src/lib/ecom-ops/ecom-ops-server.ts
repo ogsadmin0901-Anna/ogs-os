@@ -222,7 +222,22 @@ async function projectEpicId(project: { id: string; name: string; spaceId: strin
   });
 }
 
-const activeUser = (u: { id: string; locked: boolean; accountStatus: string } | null | undefined) => (u && !u.locked && u.accountStatus !== "LOCKED" ? u.id : null);
+type PicCandidate = { id: string; locked: boolean; accountStatus: string; role: string };
+
+const activeUser = (u: Omit<PicCandidate, "role"> | null | undefined) => (u && !u.locked && u.accountStatus !== "LOCKED" ? u.id : null);
+
+/**
+ * PIC của việc tự sinh (như Áp mẫu kiểm — assignableInSpace): người đầu tiên còn hoạt động VÀ giao việc được trong space của dự án
+ * (thành viên space / ADMIN). Không ai đạt → null (vẫn sinh, để trống PIC).
+ */
+async function assignablePic(spaceId: string, candidates: (PicCandidate | null | undefined)[]): Promise<string | null> {
+  const active = candidates.filter((c): c is PicCandidate => !!activeUser(c));
+  if (active.length === 0) return null;
+  const members = new Set(
+    (await db.spaceMember.findMany({ where: { spaceId, userId: { in: active.map((c) => c.id) } }, select: { userId: true } })).map((m) => m.userId),
+  );
+  return active.find((c) => c.role === "ADMIN" || members.has(c.id))?.id ?? null;
+}
 
 const MISSING_PRJ_TYPE = "ecom_ops_missing_prj";
 
@@ -271,12 +286,13 @@ export async function generateEcomOps(now: Date = new Date(), opts: { brandId?: 
         name: true,
         archivedAt: true,
         customerId: true,
-        pic: { select: { id: true, locked: true, accountStatus: true } },
-        customer: { select: { id: true, spaceId: true, owner: { select: { id: true, locked: true, accountStatus: true } } } },
+        pic: { select: { id: true, locked: true, accountStatus: true, role: true } },
+        customer: { select: { id: true, spaceId: true, owner: { select: { id: true, locked: true, accountStatus: true, role: true } } } },
       },
     });
     if (!brand || brand.archivedAt) continue;
-    const picId = activeUser(brand.pic) ?? activeUser(brand.customer.owner);
+    // Người nhận nhắc thiếu PRJ: người phụ trách nhãn → khách (chỉ cần còn hoạt động).
+    const ownerId = activeUser(brand.pic) ?? activeUser(brand.customer.owner);
     const plan = planBrandOps({ brandId, steps, cells, today, holidays });
     if (plan.length === 0) continue;
     const projectId = rows.find((r) => r.projectId)?.projectId ?? null;
@@ -284,11 +300,13 @@ export async function generateEcomOps(now: Date = new Date(), opts: { brandId?: 
       ? await db.spaceProject.findUnique({ where: { id: projectId }, select: { id: true, name: true, spaceId: true, productId: true, status: true, contractStatus: true } })
       : null;
     if (!project || isProjectClosed(project)) {
-      await notifyMissingProject({ userId: picId, brandName: brand.name, link: brandPageHref(brand.customer.spaceId, brand.customerId, brand.id, "ops"), today });
+      await notifyMissingProject({ userId: ownerId, brandName: brand.name, link: brandPageHref(brand.customer.spaceId, brand.customerId, brand.id, "ops"), today });
       continue;
     }
     const types = await db.workItemType.findMany({ where: { spaceId: project.spaceId }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true } });
     const typeId = quickCreateTypes(types).find((t) => t.kind === "task")?.id ?? null;
+    // PIC phải giao việc được trong space của dự án (như Áp mẫu); không ai đạt → để trống.
+    const picId = await assignablePic(project.spaceId, [brand.pic, brand.customer.owner]);
     const reporterId = rows.find((r) => r.updatedById)?.updatedById ?? picId;
     // Kỳ đã có (lần quét trước / người khác vừa bấm) → không cần tạo Epic, không mở giao dịch.
     const existing = new Set(

@@ -9909,6 +9909,30 @@
         "duAn": "Dự án",
         "dichVu": "Dịch vụ",
         "theoViecCha": "Theo việc cha"
+      },
+      "workItemRecurrenceRow": {
+        "sua": "Sửa",
+        "datLap": "Đặt lặp lại",
+        "dungLap": "Dừng lặp",
+        "daDung": "Đã dừng lặp",
+        "daKetThuc": "đã kết thúc",
+        "ngayThang": "ngày {day}",
+        "moiN": "Mỗi {n} {unit}",
+        "denNgay": "đến {date}",
+        "soLan": "đã có {done}/{total} lần",
+        "nhacTruoc": "nhắc trước {value}",
+        "sinhTuViecLap": "Sinh tự động từ việc lặp: {title}",
+        "sinhTuViecLapKhongTen": "Sinh tự động từ một việc lặp",
+        "sinhTheoMau": "Sinh theo mẫu — bật tắt ở mục Vận hành sàn của nhãn",
+        "xacNhanDungTieuDe": "Dừng lặp việc này?",
+        "xacNhanDung": "Từ kỳ sau không sinh việc mới. Các việc đã sinh vẫn giữ nguyên.",
+        "ghiChuSua": "Việc đã sinh vẫn giữ nguyên, kỳ sau sinh theo lịch mới. Chọn Không lặp lại để dừng.",
+        "luu": "Lưu",
+        "huy": "Hủy",
+        "dangLuu": "Đang lưu…",
+        "daLuu": "Đã lưu lịch lặp lại",
+        "daDungToast": "Đã dừng lặp. Việc đã sinh vẫn giữ nguyên.",
+        "khongLuuDuoc": "Không lưu được lịch lặp lại"
       }
     },
     "ui": {

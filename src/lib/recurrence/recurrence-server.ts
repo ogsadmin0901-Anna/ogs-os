@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma, type WorkItem } from "@prisma/client";
 import { db } from "@/lib/db";
-import { vnToday, type Ymd } from "@/lib/calendar-time";
+import { addDays, vnToday, type Ymd } from "@/lib/calendar-time";
 import { nextTaskNumber } from "@/lib/work-item-create";
 import { syncWorkReminders } from "@/lib/work-reminder";
 import { holidaySetOf, type HolidaySet } from "@/lib/recurrence/work-calendar-model";
@@ -10,7 +10,7 @@ import {
   copyDates,
   dedupeKey,
   occurrenceOn,
-  periodKeyFor,
+  originPeriodKey,
   recurrenceCode,
   recurrenceEnded,
   remindAtFor,
@@ -19,6 +19,7 @@ import {
   type EndKind,
   type RecurrenceRule,
   type RemindBefore,
+  UNTIL_GRACE_DAYS,
 } from "@/lib/recurrence/recurrence-model";
 
 // OGS-215 — lặp lại việc theo kỳ (phần máy chủ). Luật thuần: recurrence-model.ts + work-calendar-model.ts. Server-only, KHÔNG "use server".
@@ -31,42 +32,73 @@ type Tx = Prisma.TransactionClient;
 
 export const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 
-/** Ngày lễ của năm nay + năm sau (đủ cho dời ngày làm việc qua cuối năm). */
-export async function loadHolidays(today: Ymd = vnToday()): Promise<HolidaySet> {
+/** Ngày lễ của năm nay + năm sau (đủ cho dời ngày làm việc qua cuối năm). `client` = giao dịch của nơi gọi (mặc định db). */
+export async function loadHolidays(today: Ymd = vnToday(), client: Pick<Tx, "holiday"> = db): Promise<HolidaySet> {
   const year = Number(today.slice(0, 4));
-  const rows = await db.holiday.findMany({ where: { year: { in: [year - 1, year, year + 1] } }, select: { date: true } });
+  const rows = await client.holiday.findMany({ where: { year: { in: [year - 1, year, year + 1] } }, select: { date: true } });
   return holidaySetOf(rows);
 }
 
 const ymdOfDate = (d: Date | null | undefined): Ymd | null => (d ? d.toISOString().slice(0, 10) : null);
 
+type OriginItem = Pick<WorkItem, "id" | "brandId" | "startDate" | "deadline" | "createdAt">;
+
+const ruleData = (rule: RecurrenceRule, remindBefore: RemindBefore) => ({
+  kind: rule.kind,
+  weekdays: rule.weekdays.length ? rule.weekdays : [1],
+  monthDay: rule.monthDay,
+  customEvery: rule.customEvery,
+  customUnit: rule.customUnit,
+  endKind: rule.endKind,
+  endDate: rule.endDate ? new Date(`${rule.endDate}T00:00:00Z`) : null,
+  endCount: rule.endCount,
+  remindBefore,
+});
+
 /**
- * Lưu quy tắc lặp của việc gốc vừa tạo (trong giao dịch tạo việc): khoá kỳ của chính việc gốc (lần 1 — tạo tay hôm nay thì hàm sinh không
- * ra thêm việc cùng kỳ) + đếm 1. Không lặp lại → không ghi gì.
+ * Kỳ của chính việc gốc (originPeriodKey): việc gốc trùng 1 lần sinh → khoá kỳ đó + đếm 1 (tạo tay hôm nay thì hàm sinh không ra thêm việc
+ * cùng kỳ); không trùng (vd Hằng tuần T2 + T6 mà tạo thứ Tư) → không khoá, đếm 0. Việc gốc đã có khoá (lần đặt lặp trước) → giữ nguyên.
  */
-export async function saveTaskRecurrence(tx: Tx, item: Pick<WorkItem, "id" | "brandId" | "startDate" | "deadline" | "createdAt">, rule: RecurrenceRule, remindBefore: RemindBefore): Promise<void> {
+async function originStart(tx: Tx, item: OriginItem & { dedupeKey?: string | null }, rule: RecurrenceRule): Promise<{ period: string | null; count: number }> {
   const anchor = anchorOf({ startDate: ymdOfDate(item.startDate), deadline: ymdOfDate(item.deadline), createdAt: item.createdAt });
-  const period = periodKeyFor(rule, anchor);
+  const period = originPeriodKey(rule, anchor, await loadHolidays(anchor, tx));
+  if (!period) return { period: null, count: 0 };
+  if (!item.dedupeKey) {
+    await tx.workItem.update({
+      where: { id: item.id },
+      data: { dedupeKey: dedupeKey({ brandId: item.brandId, platform: null, code: recurrenceCode(item.id), period }) },
+    });
+  }
+  return { period, count: 1 };
+}
+
+/** Lưu quy tắc lặp của việc gốc vừa tạo (trong giao dịch tạo việc). Không lặp lại → không ghi gì. */
+export async function saveTaskRecurrence(tx: Tx, item: OriginItem, rule: RecurrenceRule, remindBefore: RemindBefore): Promise<void> {
+  const start = await originStart(tx, item, rule);
   await tx.taskRecurrence.create({
-    data: {
-      workItemId: item.id,
-      kind: rule.kind,
-      weekdays: rule.weekdays.length ? rule.weekdays : [1],
-      monthDay: rule.monthDay,
-      customEvery: rule.customEvery,
-      customUnit: rule.customUnit,
-      endKind: rule.endKind,
-      endDate: rule.endDate ? new Date(`${rule.endDate}T00:00:00Z`) : null,
-      endCount: rule.endCount,
-      remindBefore,
-      lastPeriodKey: period,
-      generatedCount: 1,
-    },
+    data: { workItemId: item.id, ...ruleData(rule, remindBefore), lastPeriodKey: start.period, generatedCount: start.count },
   });
-  await tx.workItem.update({
-    where: { id: item.id },
-    data: { dedupeKey: dedupeKey({ brandId: item.brandId, platform: null, code: recurrenceCode(item.id), period }) },
-  });
+}
+
+/**
+ * Sửa / dừng lặp ở khung chi tiết việc (trong giao dịch của nơi gọi). `rule` null = "Dừng lặp": kind = none (giữ lịch sử kỳ / số đã sinh,
+ * việc đã sinh giữ nguyên). Đang lặp → đổi quy tắc, giữ kỳ gần nhất + số đã sinh (kỳ đã có không sinh lại). Chưa lặp / đã dừng → bắt đầu
+ * lại như lúc tạo (đếm lại từ đầu; kỳ đã có việc vẫn bị khoá chống trùng chặn).
+ */
+export async function updateTaskRecurrence(tx: Tx, item: OriginItem & { dedupeKey: string | null }, rule: RecurrenceRule | null, remindBefore: RemindBefore): Promise<void> {
+  const row = await tx.taskRecurrence.findUnique({ where: { workItemId: item.id }, select: { id: true, kind: true } });
+  if (!rule) {
+    if (row) await tx.taskRecurrence.update({ where: { id: row.id }, data: { kind: "none", remindBefore } });
+    return;
+  }
+  if (row && row.kind !== "none") {
+    await tx.taskRecurrence.update({ where: { id: row.id }, data: ruleData(rule, remindBefore) });
+    return;
+  }
+  const start = await originStart(tx, item, rule);
+  const data = { ...ruleData(rule, remindBefore), lastPeriodKey: start.period, generatedCount: start.count };
+  if (row) await tx.taskRecurrence.update({ where: { id: row.id }, data });
+  else await tx.taskRecurrence.create({ data: { workItemId: item.id, ...data } });
 }
 
 /** Lúc nhắc theo "Nhắc trước" cho 1 việc (hạn có giờ → hạn ngày 17:00 → ngày bắt đầu 17:00). */
@@ -214,8 +246,8 @@ const ORIGIN_SELECT = {
   subtasks: { orderBy: { order: "asc" }, select: { title: true, assigneeId: true, managerId: true } },
 } satisfies Prisma.WorkItemSelect;
 
-/** Tối đa số quy tắc xét mỗi lần quét. */
-const RECURRENCE_BATCH = 500;
+/** Số quy tắc đọc mỗi trang (duyệt hết theo cursor — không bỏ sót quy tắc mới dù số quy tắc lớn). */
+const RECURRENCE_PAGE = 200;
 
 export interface GenerateResult {
   created: number;
@@ -246,42 +278,73 @@ export function ruleOf(row: {
   };
 }
 
+const RECURRENCE_SELECT = {
+  id: true,
+  kind: true,
+  weekdays: true,
+  monthDay: true,
+  customEvery: true,
+  customUnit: true,
+  endKind: true,
+  endDate: true,
+  endCount: true,
+  remindBefore: true,
+  lastPeriodKey: true,
+  generatedCount: true,
+  workItem: { select: ORIGIN_SELECT },
+} satisfies Prisma.TaskRecurrenceSelect;
+
+/**
+ * Quy tắc còn phải xét ở lần quét: đang lặp; chưa hết lặp (Đến ngày: chưa qua ngày kết thúc quá UNTIL_GRACE_DAYS — kỳ dời qua Tết;
+ * Sau số lần: số đã sinh < số lần); việc gốc chưa Hủy, có space; người làm trống hoặc tài khoản chưa bị khoá (đã nghỉ việc → dừng kỳ sau;
+ * nghỉ phép không dừng). Lọc ngay trong truy vấn để quy tắc đã xong không chiếm chỗ của quy tắc còn chạy.
+ */
+function activeRecurrenceWhere(today: Ymd, opts: { originId?: string; brandId?: string }): Prisma.TaskRecurrenceWhereInput {
+  return {
+    kind: { not: "none" },
+    ...(opts.originId ? { workItemId: opts.originId } : {}),
+    OR: [
+      { endKind: "never" },
+      { endKind: "until", endDate: { gte: new Date(`${addDays(today, -UNTIL_GRACE_DAYS)}T00:00:00Z`) } },
+      { endKind: "count", generatedCount: { lt: db.taskRecurrence.fields.endCount } },
+    ],
+    workItem: {
+      status: { not: "CANCELLED" },
+      OR: [{ assigneeId: null }, { assignee: { locked: false } }],
+      ...(opts.brandId ? { brandId: opts.brandId } : {}),
+    },
+  };
+}
+
+/** Duyệt HẾT quy tắc khớp điều kiện theo trang (cursor theo id) — không giới hạn cứng số quy tắc mỗi lần quét. */
+async function* pagedRecurrences(where: Prisma.TaskRecurrenceWhereInput) {
+  let cursor: string | null = null;
+  for (;;) {
+    const page: Prisma.TaskRecurrenceGetPayload<{ select: typeof RECURRENCE_SELECT }>[] = await db.taskRecurrence.findMany({
+      where,
+      take: RECURRENCE_PAGE,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      orderBy: { id: "asc" },
+      select: RECURRENCE_SELECT,
+    });
+    yield* page;
+    if (page.length < RECURRENCE_PAGE) return;
+    cursor = page[page.length - 1].id;
+  }
+}
+
 /**
  * Sinh kỳ hiện tại cho mọi việc lặp (hoặc 1 việc gốc — `originId`). Chạy lại nhiều lần / nhiều tiến trình cùng lúc vẫn không ra trùng
- * (UNIQUE dedupe_key, lỗi trùng bỏ qua). Người làm của việc gốc bị khoá tài khoản (đã nghỉ việc) → dừng sinh (nghỉ phép không dừng).
+ * (UNIQUE dedupe_key, lỗi trùng bỏ qua). Việc gốc đã Hủy / người làm bị khoá tài khoản / đã dừng lặp / đã hết lặp → không sinh.
  */
 export async function generateRecurringTasks(now: Date = new Date(), opts: { originId?: string; brandId?: string; holidays?: HolidaySet } = {}): Promise<GenerateResult> {
   const today = vnToday(now);
   const holidays = opts.holidays ?? (await loadHolidays(today));
-  const rows = await db.taskRecurrence.findMany({
-    where: {
-      kind: { not: "none" },
-      ...(opts.originId ? { workItemId: opts.originId } : {}),
-      ...(opts.brandId ? { workItem: { brandId: opts.brandId } } : {}),
-    },
-    take: RECURRENCE_BATCH,
-    orderBy: { updatedAt: "asc" },
-    select: {
-      id: true,
-      kind: true,
-      weekdays: true,
-      monthDay: true,
-      customEvery: true,
-      customUnit: true,
-      endKind: true,
-      endDate: true,
-      endCount: true,
-      remindBefore: true,
-      lastPeriodKey: true,
-      generatedCount: true,
-      workItem: { select: ORIGIN_SELECT },
-    },
-  });
   const result: GenerateResult = { created: 0, skipped: 0 };
-  for (const row of rows) {
+  for await (const row of pagedRecurrences(activeRecurrenceWhere(today, opts))) {
     const rule = ruleOf(row);
     const origin = row.workItem;
-    if (!rule || !origin?.spaceId) continue;
+    if (!rule || !origin?.spaceId || origin.status === "CANCELLED") continue;
     if (origin.assignee && (origin.assignee.locked || origin.assignee.accountStatus === "LOCKED")) continue;
     const anchor = anchorOf({ startDate: ymdOfDate(origin.startDate), deadline: ymdOfDate(origin.deadline), createdAt: origin.createdAt });
     const occ = occurrenceOn(rule, today, anchor, holidays);

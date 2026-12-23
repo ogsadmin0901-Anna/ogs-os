@@ -5,6 +5,9 @@ import {
   RECURRENCE_MSG,
   copyDates,
   dedupeKey,
+  dedupeSourceOf,
+  originPeriodKey,
+  recurrenceExhausted,
   normalizeRecurrence,
   occurrenceOn,
   periodKeyFor,
@@ -131,4 +134,58 @@ test("chép ngày: giữ khoảng hạn − ngày bắt đầu và giờ hạn",
   assert.equal(c.deadline, "2027-03-05");
   assert.equal(c.deadlineAt?.toISOString(), "2027-03-05T08:30:00.000Z");
   assert.deepEqual(copyDates({ anchor: "2027-03-01", deadline: null, deadlineAt: null }, "2027-03-05"), { startDate: "2027-03-05", deadline: null, deadlineAt: null });
+});
+
+test("việc gốc chỉ tính 1 lần khi trùng 1 lần sinh (AC7: T2 + T6, sau 3 lần, tạo thứ Tư → đủ 3 việc vào T2 / T6)", () => {
+  const r = rule({ kind: "weekly", weekdays: [1, 5], endKind: "count", endCount: 3 });
+  // 2027-03-03 là thứ Tư → không tính.
+  assert.equal(originPeriodKey(r, "2027-03-03", NO_HOL), null);
+  const simulate = (anchor: string, startCount: number, lastKey: string | null) => {
+    let count = startCount;
+    let last = lastKey;
+    const days: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      const day = addDays(anchor, i);
+      const occ = occurrenceOn(r, day, anchor, NO_HOL);
+      if (!occ || occ.periodKey === last || recurrenceEnded(r, { day: occ.day, generatedCount: count })) continue;
+      days.push(day);
+      count++;
+      last = occ.periodKey;
+    }
+    return days;
+  };
+  assert.deepEqual(simulate("2027-03-03", 0, null), ["2027-03-05", "2027-03-08", "2027-03-12"]);
+  // Tạo vào thứ Hai (trùng T2) → việc gốc là lần 1, sinh thêm 2.
+  const own = originPeriodKey(r, "2027-03-01", NO_HOL);
+  assert.equal(own, periodKeyFor(r, "2027-03-01"));
+  assert.deepEqual(simulate("2027-03-01", 1, own), ["2027-03-05", "2027-03-08"]);
+});
+
+test("việc gốc ngày nghỉ: Hằng tháng dời sang ngày làm việc cùng kỳ → vẫn tính kỳ đó; Hằng ngày → không tính", () => {
+  // 2027-03-06 là thứ Bảy.
+  assert.equal(originPeriodKey(rule({ kind: "monthly", monthDay: "6" }), "2027-03-06", NO_HOL), "2027-03");
+  assert.equal(originPeriodKey(rule({ kind: "daily" }), "2027-03-06", NO_HOL), null);
+  assert.equal(originPeriodKey(rule({ kind: "daily" }), "2027-03-08", NO_HOL), "2027-03-08");
+  // Hằng tháng ngày 20, tạo ngày 5 → chưa tới lần sinh của tháng → không tính (ngày 20 vẫn sinh).
+  assert.equal(originPeriodKey(rule({ kind: "monthly", monthDay: "20" }), "2027-04-05", NO_HOL), null);
+});
+
+test("hết lặp: Đến ngày đã qua / đủ số lần → lọc khỏi lần quét", () => {
+  const until = rule({ kind: "daily", endKind: "until", endDate: "2027-03-10" });
+  assert.equal(recurrenceExhausted(until, { today: "2027-03-10", generatedCount: 5 }), false);
+  assert.equal(recurrenceExhausted(until, { today: "2027-03-11", generatedCount: 5 }), true);
+  const count = rule({ kind: "daily", endKind: "count", endCount: 3 });
+  assert.equal(recurrenceExhausted(count, { today: "2027-03-11", generatedCount: 2 }), false);
+  assert.equal(recurrenceExhausted(count, { today: "2027-03-11", generatedCount: 3 }), true);
+  assert.equal(recurrenceExhausted(rule({ kind: "daily" }), { today: "2099-01-01", generatedCount: 999 }), false);
+});
+
+test("nguồn của việc theo khoá: việc gốc / việc sinh từ lặp / việc theo mẫu", () => {
+  assert.deepEqual(dedupeSourceOf("a1", null), { kind: "own" });
+  assert.deepEqual(dedupeSourceOf("a1", dedupeKey({ brandId: "b", code: recurrenceCode("a1"), period: "2027-03-01" })), { kind: "own" });
+  assert.deepEqual(dedupeSourceOf("c2", dedupeKey({ brandId: "b", code: recurrenceCode("a1"), period: "2027-03-02" })), { kind: "recurrence", originId: "a1" });
+  assert.deepEqual(dedupeSourceOf("c3", dedupeKey({ brandId: "b", platform: "shopee", code: "ECOM_OPS:daily", period: "2027-03-02" })), {
+    kind: "template",
+    code: "ECOM_OPS:daily",
+  });
 });

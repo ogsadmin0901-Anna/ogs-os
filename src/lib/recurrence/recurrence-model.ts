@@ -62,6 +62,8 @@ export const RECURRENCE_MSG = {
   endDateBeforeStart: "Ngày kết thúc lặp lại phải từ ngày bắt đầu trở đi",
   endCountInvalid: "Số lần lặp phải từ 1 tới 1000",
   duplicateInPeriod: "Đã có việc này trong kỳ",
+  generatedCopy: "Việc này sinh tự động từ một việc lặp — sửa lặp lại ở việc gốc",
+  fromTemplate: "Việc này sinh theo mẫu — bật tắt ở tab Vận hành sàn của nhãn",
 } as const;
 
 export interface RecurrenceRule {
@@ -169,6 +171,25 @@ export function dedupeKey(parts: { brandId?: string | null; platform?: string | 
 /** Mã mẫu của việc lặp không có mẫu. */
 export function recurrenceCode(originId: string): string {
   return `${RECURRENCE_CODE_PREFIX}${originId}`;
+}
+
+export type DedupeSource =
+  /** Không có khoá, hoặc khoá kỳ của chính việc gốc lặp lại → sửa lặp được ở việc này. */
+  | { kind: "own" }
+  /** Việc sinh tự động từ 1 việc lặp khác → sửa lặp ở việc gốc. */
+  | { kind: "recurrence"; originId: string }
+  /** Việc sinh / áp từ mẫu (Mã mẫu) → bật tắt ở mẫu, không đặt lặp riêng. */
+  | { kind: "template"; code: string };
+
+/** Việc này đến từ đâu theo khoá chống trùng "Nhãn|Sàn|Mã mẫu|Kỳ". */
+export function dedupeSourceOf(itemId: string, key: string | null | undefined): DedupeSource {
+  if (!key) return { kind: "own" };
+  const code = key.split("|")[2] ?? "";
+  if (code.startsWith(RECURRENCE_CODE_PREFIX)) {
+    const originId = code.slice(RECURRENCE_CODE_PREFIX.length);
+    return originId === itemId ? { kind: "own" } : { kind: "recurrence", originId };
+  }
+  return code && code !== KEY_EMPTY ? { kind: "template", code } : { kind: "own" };
 }
 
 // ---------- Kỳ ----------
@@ -311,6 +332,35 @@ export function recurrenceEnded(rule: Pick<RecurrenceRule, "endKind" | "endDate"
   if (rule.endKind === "count") return next.generatedCount >= (rule.endCount ?? 0);
   return false;
 }
+
+/**
+ * Kỳ mà CHÍNH việc gốc được tính là 1 lần sinh (khoá kỳ + đếm 1), hoặc null = việc gốc không trùng lần sinh nào (vd Hằng tuần T2 + T6 mà
+ * tạo vào thứ Tư → không tính, "Sau 3 lần" vẫn ra đủ 3 việc vào T2 / T6). Ngày bắt đầu rơi vào ngày nghỉ mà kỳ của nó dời sang ngày làm
+ * việc kế tiếp (Hằng tháng / quý / năm / tùy chỉnh tháng-năm) → vẫn tính kỳ đó, để không sinh thêm việc thứ hai trong cùng kỳ.
+ */
+export function originPeriodKey(rule: RecurrenceRule, anchor: Ymd, holidays: HolidaySet): string | null {
+  const own = occurrenceOn(rule, anchor, anchor, holidays);
+  if (own) return own.periodKey;
+  if (isWorkingDay(anchor, holidays)) return null;
+  const shifted = occurrenceOn(rule, nextWorkingDay(anchor, holidays), anchor, holidays);
+  return shifted && shifted.periodKey === periodKeyFor(rule, anchor) ? shifted.periodKey : null;
+}
+
+/**
+ * Quy tắc không còn kỳ nào để sinh (dùng lọc khỏi lần quét + hiện "Đã kết thúc"): Đến ngày → hôm nay đã qua ngày kết thúc; Sau số lần →
+ * đã đủ số việc.
+ */
+export function recurrenceExhausted(rule: Pick<RecurrenceRule, "endKind" | "endDate" | "endCount">, state: { today: Ymd; generatedCount: number }): boolean {
+  if (rule.endKind === "until") return !!rule.endDate && state.today > rule.endDate;
+  if (rule.endKind === "count") return state.generatedCount >= (rule.endCount ?? 0);
+  return false;
+}
+
+/**
+ * Lùi bao nhiêu ngày khi lọc quy tắc "Đến ngày" ở lần quét: kỳ tháng / quý / năm dời qua ngày nghỉ dài (Tết) có thể sinh SAU ngày kết thúc
+ * mà ngày gốc của kỳ vẫn trước đó — giữ quy tắc thêm 1 tháng, recurrenceEnded kiểm chính xác từng kỳ.
+ */
+export const UNTIL_GRACE_DAYS = 31;
 
 // ---------- Chép ngày của việc gốc sang việc mới ----------
 

@@ -19,6 +19,7 @@ import {
   type EndKind,
   type RecurrenceInput,
   type RecurrenceKind,
+  type RecurrenceRule,
   type RemindBefore,
 } from "@/lib/recurrence/recurrence-model";
 
@@ -61,6 +62,22 @@ export function recurrenceInputOf(d: RecurrenceDraft): RecurrenceInput | undefin
     endKind: d.endKind,
     ...(d.endKind === "until" ? { endDate: d.endDate || null } : {}),
     ...(d.endKind === "count" ? { endCount: Number(d.endCount) || 0 } : {}),
+  };
+}
+
+/** Quy tắc đã lưu → bản nháp form (khung chi tiết việc: Sửa lặp lại). null = Không lặp lại. */
+export function draftOfRule(rule: RecurrenceRule | null, remindBefore: RemindBefore): RecurrenceDraft {
+  if (!rule) return { ...EMPTY_RECURRENCE, remindBefore };
+  return {
+    kind: rule.kind,
+    weekdays: rule.weekdays.length ? rule.weekdays : [1],
+    monthDay: rule.monthDay ?? EMPTY_RECURRENCE.monthDay,
+    customEvery: String(rule.customEvery ?? 1),
+    customUnit: rule.customUnit ?? EMPTY_RECURRENCE.customUnit,
+    endKind: rule.endKind,
+    endDate: rule.endDate ?? "",
+    endCount: String(rule.endCount ?? EMPTY_RECURRENCE.endCount),
+    remindBefore,
   };
 }
 
