@@ -501,6 +501,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   khongLuuDuocSuKien: "Không lưu được sự kiện, vui lòng thử lại",
   khongPhaiNgay: "{label} “{value}” không phải ngày",
   khongPhaiSo: "\"{value}\" không phải số",
+  khongNgatDuocKetNoiGoogle: "Không ngắt được kết nối Google, vui lòng thử lại",
   khongTaiLenDuocTep: "Không tải lên được tệp",
   khongTaoDuocGoogleMeet: "Không tạo được Google Meet, vui lòng thử lại",
   khongTaoDuocMaVai: "Không tạo được mã vai trò — đổi tên khác",

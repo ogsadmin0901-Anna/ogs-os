@@ -53,11 +53,11 @@ test("Cài đặt thông báo: Giao việc · Chờ duyệt (khoá) · Nhắc h�
 test("AC8 Lịch: 4 tab Tháng · Tuần · Board · Việc; ?view= cũ vẫn mở được, không sáng tab nào", () => {
   assert.equal(parseCalendarView(undefined), "calendar");
   assert.equal(parseCalendarView("week"), "week");
-  assert.equal(parseCalendarView("time"), "week");
+  assert.equal(parseCalendarView("time"), "work-week");
   assert.equal(parseCalendarView("board"), "board");
   assert.equal(parseCalendarView("items"), "items");
   assert.equal(parseCalendarView("la"), "calendar");
-  for (const old of ["team", "tasks", "product", "waiting", "live"]) {
+  for (const old of ["hours", "work-week", "team", "tasks", "product", "waiting", "live"]) {
     assert.equal(parseCalendarView(old), old);
     assert.equal(activeCalendarTab(parseCalendarView(old)), null, old);
   }

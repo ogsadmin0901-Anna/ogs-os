@@ -191,7 +191,7 @@ export function TeamWeekRow({ row, today, weekStart, open, onToggle, onOpenItem,
   const style = TEAM_STATUS(tr)[s.status];
   const panelId = `team-row-${groupKey ? `${groupKey}-` : ""}${person.id}`;
   const gapText = s.gap === null || s.gap === 0 ? null : s.gap > 0 ? tr("vuot", { gap: s.gap }) : tr("thieu", { value: -s.gap });
-  const weekHref = `/calendar?view=week&person=${person.id}&date=${weekStart}`;
+  const weekHref = `/calendar?view=work-week&person=${person.id}&date=${weekStart}`;
   return (
     <li className="border-b border-slate-100 last:border-b-0" data-team-person={person.id} data-team-status={s.status}>
       <div className="flex min-w-0 items-stretch">
