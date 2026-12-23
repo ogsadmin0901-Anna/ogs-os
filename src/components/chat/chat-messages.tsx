@@ -19,6 +19,8 @@ import { useMarkChannelRead } from "@/components/chat/use-mark-channel-read";
 import { formatDateLabel, getDateKey } from "@/components/chat/chat-format";
 import { ChatHeader, type ChatHeaderChannel } from "@/components/chat/chat-header";
 import { MessageRow } from "@/components/chat/message-row";
+import { DmMessageBubble } from "@/components/chat/dm-message-bubble";
+import { usesBubbles } from "@/components/chat/dm-bubble-model";
 import { ChatComposer } from "@/components/chat/chat-composer";
 import { ThreadPanel } from "@/components/chat/thread-panel";
 import { FileDropZone } from "@/components/chat/attachments/composer-attach";
@@ -286,6 +288,8 @@ export function ChatMessages({
   }
 
   const isDm = channelType === "DM";
+  // Tin nhắn riêng: bong bóng 2 bên kiểu Zalo (OGS-225); kênh giữ dòng tin như cũ.
+  const MessageView = usesBubbles(channelType) ? DmMessageBubble : MessageRow;
   // Hộp chọn câu trả lời (choice-box.tsx) cho tin của người kia (Agent) trong chat riêng: tin mới nhất → chọn được; tin cũ → khoá, kèm câu
   // người đã trả lời ngay sau đó ("" = không trả lời).
   const choiceOf = (id: string): { state: "active" } | { state: "answered"; answer: string } | undefined => {
@@ -352,7 +356,7 @@ export function ChatMessages({
 
               {/* Messages */}
               {group.messages.map((msg) => (
-                <MessageRow
+                <MessageView
                   key={msg.id}
                   choice={choiceOf(msg.id)}
                   onQuickReply={(text) => void handleSend(text, [])}

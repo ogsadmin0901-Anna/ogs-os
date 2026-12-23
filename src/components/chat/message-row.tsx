@@ -1,24 +1,24 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, MessageCircle, Pencil, Plus, SmilePlus, Trash2 } from "lucide-react";
+import { Check, MessageCircle, Pencil, SmilePlus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import type { Message } from "@/components/chat/chat-message-merge";
 import { formatTime, getAvatarColor, getInitial, MessageText } from "@/components/chat/chat-format";
-import { QUICK_EMOJIS, ReactionBar } from "@/components/chat/reaction-bar";
+import { ReactionBar } from "@/components/chat/reaction-bar";
+import { messageActionButton as actionButton, QuickReactionRow } from "@/components/chat/quick-reaction-row";
 import { MessageAttachments } from "@/components/chat/attachments/message-attachments";
 import { EmojiPicker } from "@/components/chat/emoji-picker";
-import { emojiLabel } from "@/components/chat/emoji-data";
 import { splitOptions } from "@/lib/agent/chat-options-model";
 import { ChoiceBox } from "@/components/chat/choice-box";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 
 // 1 tin nhắn cấp kênh: avatar, tên, giờ, nội dung / ô sửa, tệp đính kèm, reaction, số trả lời, thanh thao tác khi hover.
 // Thả cảm xúc: hàng emoji nhanh (trạng thái do chat-messages giữ) + nút "+" mở bộ emoji đầy đủ (trạng thái cục bộ).
 
-interface MessageRowProps {
+export interface MessageRowProps {
   msg: Message;
   currentUserId: string;
   /** chat.manage — được xoá tin của người khác (sửa vẫn chỉ tác giả). */
@@ -45,10 +45,7 @@ interface MessageRowProps {
   onQuickReply?: (text: string) => void;
 }
 
-const actionButton = "flex size-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600";
-
 export function MessageRow(props: MessageRowProps) {
-  const locale = useLocale();
   const t = useTranslations("components.chat.messageRow");
   const { msg, currentUserId, hovered, editing, editContent } = props;
   const isOwn = msg.authorId === currentUserId;
@@ -156,29 +153,11 @@ export function MessageRow(props: MessageRowProps) {
               <SmilePlus className="size-3" />
             </button>
             {props.emojiPickerOpen && (
-              <div className="absolute bottom-full right-0 z-20 mb-1 flex items-center gap-0.5 rounded-md border border-slate-200 bg-white px-1 py-1 shadow-lg">
-                {QUICK_EMOJIS.map((e) => (
-                  <button
-                    key={e}
-                    onClick={() => props.onToggleReaction(e)}
-                    aria-label={emojiLabel(e, locale)}
-                    title={emojiLabel(e, locale)}
-                    className="flex size-7 items-center justify-center rounded text-[16px] hover:bg-slate-100"
-                  >
-                    {e}
-                  </button>
-                ))}
-                <span className="mx-0.5 h-5 w-px bg-slate-200" aria-hidden />
-                <button
-                  type="button"
-                  onClick={openFullPicker}
-                  aria-label={t("themCamXucKhac")}
-                  title={t("themCamXucKhac")}
-                  className="flex size-7 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                >
-                  <Plus className="size-4" />
-                </button>
-              </div>
+              <QuickReactionRow
+                className="absolute bottom-full right-0 z-20 mb-1"
+                onPick={props.onToggleReaction}
+                onMore={openFullPicker}
+              />
             )}
             {fullPickerOpen && (
               <EmojiPicker

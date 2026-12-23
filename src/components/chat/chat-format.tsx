@@ -34,13 +34,26 @@ export function getDateKey(date: Date): string {
  * Nội dung tin → React: @tên, link web, mã việc (OGS-37 — "<MÃSPACE>-<số>" khi mã space có thật trong `issueKeys`, và TASK-####).
  * Mã việc không nhận trong URL (tách link trước) hay khối code `…` / ```…``` (đoạn code vẫn nhận @tên và link như trước).
  */
-export function renderContent(content: string, issueKeys: ReadonlySet<string> = NO_KEYS): ReactNode {
-  return splitCodeSegments(content).map((segment, s) => renderSegment(segment.text, !segment.code, issueKeys, `${s}`));
+export function renderContent(content: string, issueKeys: ReadonlySet<string> = NO_KEYS, tone: TextTone = "default"): ReactNode {
+  return splitCodeSegments(content).map((segment, s) => renderSegment(segment.text, !segment.code, issueKeys, `${s}`, tone));
 }
+
+/**
+ * Nền chữ của tin: "default" = nền trắng / xám nhạt (kênh, thread, bong bóng người kia); "onPrimary" = bong bóng của mình trong chat riêng
+ * (nền màu chính, OGS-225) — @tên / link lấy màu chữ của bong bóng (vẫn đậm / gạch chân), vì chữ xanh màu chính sẽ chìm vào nền.
+ */
+export type TextTone = "default" | "onPrimary";
 
 const NO_KEYS: ReadonlySet<string> = new Set();
 
-function renderSegment(content: string, allowIssues: boolean, issueKeys: ReadonlySet<string>, keyPrefix: string): ReactNode {
+function renderSegment(
+  content: string,
+  allowIssues: boolean,
+  issueKeys: ReadonlySet<string>,
+  keyPrefix: string,
+  tone: TextTone,
+): ReactNode {
+  const onPrimary = tone === "onPrimary";
   // @tên tô xanh, @all / @everyone / @channel (nhắc cả kênh) tô nổi hơn — chỉ đúng phần tên (chat-mentions.ts).
   return splitMentions(content).map((part, i) => {
     if (part.kind === "all") {
@@ -52,7 +65,10 @@ function renderSegment(content: string, allowIssues: boolean, issueKeys: Readonl
     }
     if (part.kind === "mention") {
       return (
-        <span key={`${keyPrefix}-${i}`} className="font-semibold text-blue-600">
+        <span
+          key={`${keyPrefix}-${i}`}
+          className={onPrimary ? "font-semibold underline decoration-current/50 underline-offset-2" : "font-semibold text-blue-600"}
+        >
           {part.text}
         </span>
       );
@@ -66,7 +82,11 @@ function renderSegment(content: string, allowIssues: boolean, issueKeys: Readonl
             href={piece.href}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="break-all text-blue-600 underline decoration-blue-300 underline-offset-2 hover:decoration-blue-600"
+            className={
+              onPrimary
+                ? "break-all underline decoration-current/60 underline-offset-2 hover:decoration-current"
+                : "break-all text-blue-600 underline decoration-blue-300 underline-offset-2 hover:decoration-blue-600"
+            }
           >
             {piece.text}
           </a>
@@ -81,10 +101,14 @@ function renderSegment(content: string, allowIssues: boolean, issueKeys: Readonl
 }
 
 /** Nội dung tin (bỏ qua khi rỗng — tin chỉ có tệp). Mã việc thành link theo danh sách mã space của 09 Chat (ChatIssueKeysProvider). */
-export function MessageText({ content }: { content: string }) {
+export function MessageText({ content, tone = "default", className }: { content: string; tone?: TextTone; className?: string }) {
   const issueKeys = useChatIssueKeys();
   if (!content) return null;
-  return <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700">{renderContent(content, issueKeys)}</p>;
+  return (
+    <p className={className ?? "whitespace-pre-wrap text-[13px] leading-relaxed text-slate-700"}>
+      {renderContent(content, issueKeys, tone)}
+    </p>
+  );
 }
 
 export function getInitial(name: string | null): string {
