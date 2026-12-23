@@ -22,6 +22,7 @@ import {
   type TaskFact,
 } from "@/lib/finance/finance-home-model";
 import { parseFinanceLocation } from "@/lib/finance/finance-catalog";
+import { unpaidExpenseWhere } from "@/lib/finance/finance-scope";
 
 // OGS-197 Trang chủ Finance (W34) — luật thuần: quyền vào trang (AC1), 3 công thức tiền (AC2), 3 nút (AC5), 3 thẻ danh sách.
 
@@ -86,6 +87,43 @@ test("AC2 Phải trả: Σ gồm VAT của khoản chi chưa trả (khoản đã
   ];
   assert.equal(payableTotal(unpaid), 27_000_000);
   assert.equal(payableTotal([]), 0);
+});
+
+// Chạy thử điều kiện Prisma của Phải trả (unpaidExpenseWhere — dùng chung Dashboard) trên dữ liệu giả, đủ các phép điều kiện đó dùng.
+type Row = Record<string, unknown>;
+type Cond = Record<string, unknown>;
+const cmp = (v: unknown) => (v instanceof Date ? v.getTime() : v);
+function matches(row: Row, where: Cond): boolean {
+  return Object.entries(where).every(([key, c]) => {
+    if (key === "OR") return (c as Cond[]).some((w) => matches(row, w));
+    if (key === "AND") return (c as Cond[]).every((w) => matches(row, w));
+    const v = row[key];
+    if (c === null) return v === null || v === undefined;
+    if (c instanceof Date || typeof c !== "object") return cmp(v) === cmp(c);
+    return Object.entries(c as Cond).every(([op, x]) => {
+      if (op === "is") return v != null && matches(v as Row, x as Cond);
+      if (op === "lte") return v != null && (cmp(v) as number) <= (cmp(x) as number);
+      if (op === "gt") return v != null && (cmp(v) as number) > (cmp(x) as number);
+      if (op === "not") return cmp(v) !== cmp(x);
+      throw new Error(`chưa hỗ trợ phép ${op}`);
+    });
+  });
+}
+
+test("AC2 Phải trả: khoản chi đã nối giao dịch Ra (ngày ≤ mốc tính) thì không tính; chưa nối / nối giao dịch Vào / Ra sau mốc thì còn tính", () => {
+  const asOf = "2026-12-31";
+  const day = (s: string) => new Date(`${s}T00:00:00.000Z`);
+  const expenses: Row[] = [
+    { id: "chua-noi", date: day("2026-12-05"), amountExVat: 10_000_000, vatRate: 10, bankTransactionId: null, bankTransaction: null },
+    { id: "da-tra-ra", date: day("2026-12-06"), amountExVat: 50_000_000, vatRate: 10, bankTransactionId: "b1", bankTransaction: { direction: "OUT", date: day("2026-12-20") } },
+    { id: "noi-vao", date: day("2026-12-07"), amountExVat: 2_000_000, vatRate: 0, bankTransactionId: "b2", bankTransaction: { direction: "IN", date: day("2026-12-08") } },
+    { id: "ra-sau-moc", date: day("2026-12-08"), amountExVat: 3_000_000, vatRate: 0, bankTransactionId: "b3", bankTransaction: { direction: "OUT", date: day("2027-01-02") } },
+    { id: "chi-sau-moc", date: day("2027-01-03"), amountExVat: 9_000_000, vatRate: 0, bankTransactionId: null, bankTransaction: null },
+  ];
+  const kept = expenses.filter((e) => matches(e, unpaidExpenseWhere(asOf) as Cond));
+  assert.deepEqual(kept.map((e) => e.id), ["chua-noi", "noi-vao", "ra-sau-moc"]);
+  const total = payableTotal(kept.map((e) => ({ amountExVat: e.amountExVat as number, vatRate: e.vatRate as number })));
+  assert.equal(total, 11_000_000 + 2_000_000 + 3_000_000);
 });
 
 test("AC2 Số dư: nhiều tài khoản — từng tài khoản + tổng; tổng = thẻ Số dư của Dashboard", () => {

@@ -11,7 +11,9 @@ import { CLOSED_STATUSES } from "@/lib/work-item-status";
 //      Phải thu  = receivableTotal (= receivableOf của Dashboard): Σ phần còn thiếu > 0 (gồm VAT − đã về OGS) của hóa đơn tính vào AR.
 //      Phải trả  = payableTotal (= payableOf của Dashboard): Σ tiền gồm VAT của khoản chi chưa trả (chưa nối giao dịch NH chiều Ra).
 //      Số dư NH  = bankBalanceByAccount: theo từng tài khoản. Bảng giao dịch NH CHƯA có cột số dư cuối → tạm tính Vào − Ra theo tài
-//                  khoản (tổng = thẻ Số dư của Dashboard); đang hỏi PO (spec mục 9). Có cột số dư cuối thì chỉ sửa hàm này.
+//                  khoản (tổng = thẻ Số dư của Dashboard) — PO chốt v3 (23/12). Khi OGS-202 thêm số dư sao kê thì đổi sang
+//                  công thức Anna chốt (số dư cuối của dòng sao kê mới nhất), chỉ sửa hàm này.
+//      Mốc tính cả 3 số = cuối tháng hiện tại theo giờ VN (= ngày "Đến" mặc định của Dashboard).
 //  - Mỗi thẻ danh sách tối đa FINANCE_HOME_LIST_LIMIT dòng; "sắp đến hạn" = từ hôm nay tới hết ngày thứ DUE_SOON_DAYS sau hôm nay (giờ VN).
 
 /** Số dòng tối đa của mỗi thẻ danh sách. */
@@ -119,7 +121,8 @@ export interface BankBalance {
 const accountKey = (a: string | null) => (a ?? "").trim();
 
 /**
- * Số dư ngân hàng theo từng tài khoản. TẠM TÍNH = Σ Vào − Σ Ra của tài khoản đó (bảng giao dịch NH chưa có cột số dư cuối — đang hỏi PO);
+ * Số dư ngân hàng theo từng tài khoản. TẠM TÍNH = Σ Vào − Σ Ra của tài khoản đó (bảng giao dịch NH chưa có cột số dư cuối — PO chốt v3;
+ * OGS-202 có số dư sao kê thì đổi sang "số dư cuối của dòng sao kê mới nhất" ngay tại đây);
  * tổng = thẻ Số dư của Dashboard. Tên tài khoản so sánh sau khi bỏ khoảng trắng 2 đầu; trống = "chưa ghi tài khoản".
  */
 export function bankBalanceByAccount(rows: readonly BankFact[]): BankBalance {
