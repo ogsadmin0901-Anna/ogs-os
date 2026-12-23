@@ -9,7 +9,8 @@ import { commerceViewerOf } from "@/lib/commerce/commerce-access";
 import { canViewAnnexes } from "@/lib/annexes/annex-server";
 import { EPIC_TYPE } from "@/lib/annexes/annex-model";
 import { OPEN_STATUS } from "@/lib/work-item-status";
-import { workViewWhere } from "@/lib/tasks/work-view-model";
+import { readableWorkItemWhere } from "@/lib/work-item-access";
+import { readableProjectWhere } from "@/lib/projects/project-access";
 import type { QuoteStatusValue } from "@/lib/quotes/quote-model";
 import type { AnnexStatusValue } from "@/lib/annexes/annex-model";
 import {
@@ -111,34 +112,42 @@ export interface BrandFlowData {
   confirmation: { quoteId: string; version: number; appendixTaskId: string | null } | null;
   /** Mốc chia việc tab 3 / tab 5 (giờ lưu xác nhận hợp lệ đầu tiên). */
   milestone: Date | null;
+  /** Số PRJ cấp từ Nhãn (mọi PRJ — dùng suy bước "Cấp PRJ" và ô "Dự án"). */
+  projectCount: number;
+  /** Link PRJ — chỉ dự án người xem được xem (dự án Riêng tư, thành viên space — readableProjectWhere). */
   projects: BrandProjectRef[];
 }
 
-export async function loadBrandFlow(data: BrandPageData): Promise<BrandFlowData> {
+export async function loadBrandFlow(session: AuthSession, data: BrandPageData): Promise<BrandFlowData> {
   const brandId = data.brand.id;
-  const [quotes, annexes, projects] = await Promise.all([
+  const issued = brandIssuedProjectWhere(data.customer.id, brandId);
+  const [quotes, annexes, projectCount, projects] = await Promise.all([
     db.quote.findMany({
       where: { brandId },
       select: { id: true, version: true, status: true, confirmation: { select: { result: true, createdAt: true, appendixTaskId: true } } },
       orderBy: { version: "desc" },
     }),
     db.annex.findMany({ where: { brandId }, select: { status: true } }),
-    db.spaceProject.findMany({
-      where: brandIssuedProjectWhere(data.customer.id, brandId),
-      select: { id: true, spaceId: true, projectCode: true, name: true },
-      orderBy: { createdAt: "asc" },
-    }),
+    db.spaceProject.count({ where: issued }),
+    readableProjectWhere(session).then((readable) =>
+      db.spaceProject.findMany({
+        where: { AND: [issued, readable] },
+        select: { id: true, spaceId: true, projectCode: true, name: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    ),
   ]);
   const flow = brandFlow({
     quotes: quotes.map((q) => ({ version: q.version, status: q.status as QuoteStatusValue })),
     annexes: annexes.map((a) => ({ status: a.status as AnnexStatusValue })),
-    projectCount: projects.length,
+    projectCount,
   });
   const confirmed = quotes.find((q) => q.status === "CONFIRMED" && q.confirmation?.result === "VALID") ?? null;
   return {
     flow,
     confirmation: confirmed ? { quoteId: confirmed.id, version: confirmed.version, appendixTaskId: confirmed.confirmation?.appendixTaskId ?? null } : null,
     milestone: preSignMilestone(quotes.flatMap((q) => (q.confirmation ? [q.confirmation] : []))),
+    projectCount,
     projects: projects.map((p) => ({ id: p.id, spaceId: p.spaceId, code: p.projectCode, name: p.name })),
   };
 }
@@ -148,10 +157,10 @@ export async function loadBrandFlow(data: BrandPageData): Promise<BrandFlowData>
 /** Không phải Epic (nhóm việc của dự án). */
 const NOT_EPIC: Prisma.WorkItemWhereInput = { OR: [{ typeId: null }, { workItemType: { name: { not: EPIC_TYPE } } }] };
 
-/** Số việc gắn Nhãn chưa xong (ô "Việc đang mở") — chỉ việc người xem được xem (OGS-174). */
+/** Số việc gắn Nhãn chưa xong (ô "Việc đang mở") — chỉ việc người xem được xem (readableWorkItemWhere: mức bảo mật, thành viên space, loại space, OGS-174). */
 export async function countOpenBrandTasks(session: AuthSession, data: BrandPageData): Promise<number> {
   return db.workItem.count({
-    where: { AND: [{ brandId: data.brand.id, status: OPEN_STATUS }, NOT_EPIC, workViewWhere(session.user.workScope)] },
+    where: { AND: [readableWorkItemWhere(session), { brandId: data.brand.id, status: OPEN_STATUS }, NOT_EPIC] },
   });
 }
 
@@ -168,7 +177,7 @@ export interface BrandTaskRow {
 /**
  * Việc tab 3 / tab 5: gắn Khách + Nhãn, chưa có PRJ — cùng điều kiện việc trước ký được gắn vào PRJ khi cấp (annex-model.ts
  * preSignTaskWhere: chưa có việc cha, không phải Deal / Epic), ở mọi space (việc Soạn phụ lục nằm ở space HR & FIN). Chỉ việc người xem
- * được xem. Chia theo mốc lưu xác nhận hợp lệ đầu tiên (splitBrandTasks).
+ * được xem (readableWorkItemWhere). Chia theo mốc lưu xác nhận hợp lệ đầu tiên (splitBrandTasks).
  */
 export async function loadBrandTasks(
   session: AuthSession,
@@ -178,6 +187,7 @@ export async function loadBrandTasks(
   const rows = await db.workItem.findMany({
     where: {
       AND: [
+        readableWorkItemWhere(session),
         {
           brandId: data.brand.id,
           spaceId: { not: null },
@@ -186,7 +196,6 @@ export async function loadBrandTasks(
           crmCustomerLinks: { some: { customerId: data.customer.id } },
         },
         NOT_EPIC,
-        workViewWhere(session.user.workScope),
       ],
     },
     select: {

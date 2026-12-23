@@ -13,11 +13,15 @@ export function BrandOverview({
   data,
   flow,
   openTasks,
+  projectCount,
   projects,
 }: {
   data: BrandPageData;
   flow: BrandFlow;
   openTasks: number;
+  /** Tổng số PRJ cấp từ Nhãn. */
+  projectCount: number;
+  /** Link PRJ người xem được xem (máy chủ đã lọc dự án Riêng tư). */
   projects: readonly BrandProjectRef[];
 }) {
   const t = useTranslations("components.sales.brandPage");
@@ -46,7 +50,7 @@ export function BrandOverview({
         <KpiCard label={t("overview.viecDangMo")} value={<span>{openTasks}</span>} hint={t("overview.viecDangMoGoiY")} />
         <KpiCard
           label={t("overview.duAn")}
-          value={<span>{projects.length}</span>}
+          value={<span>{projectCount}</span>}
           hint={
             projects.length > 0 ? (
               <span className="flex flex-wrap gap-x-2">

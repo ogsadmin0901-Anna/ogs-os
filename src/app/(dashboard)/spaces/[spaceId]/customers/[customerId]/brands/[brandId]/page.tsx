@@ -87,12 +87,12 @@ async function renderTab(tab: BrandTab, title: string, data: BrandPageData, sess
   const t = await getTranslations("components.sales.brandPage");
   switch (tab) {
     case "overview": {
-      const [flow, openTasks] = await Promise.all([loadBrandFlow(data), countOpenBrandTasks(session, data)]);
-      return <BrandOverview data={data} flow={flow.flow} openTasks={openTasks} projects={flow.projects} />;
+      const [flow, openTasks] = await Promise.all([loadBrandFlow(session, data), countOpenBrandTasks(session, data)]);
+      return <BrandOverview data={data} flow={flow.flow} openTasks={openTasks} projectCount={flow.projectCount} projects={flow.projects} />;
     }
     case "pre-contract":
     case "pre-sign": {
-      const flow = await loadBrandFlow(data);
+      const flow = await loadBrandFlow(session, data);
       if (tab === "pre-sign" && !flow.flow.confirmed) {
         return (
           <SectionCard title={title}>
@@ -114,7 +114,7 @@ async function renderTab(tab: BrandTab, title: string, data: BrandPageData, sess
       // Đã qua resolveBrandTab (tab khoá → không tới đây); annexListForBrand kiểm lại quyền xem phụ lục.
       const [view, flow, finance] = await Promise.all([
         annexListForBrand(session, data.brand.id),
-        loadBrandFlow(data),
+        loadBrandFlow(session, data),
         loadCustomerFinance(data.customer.spaceId, data.customer.id, { brandId: data.brand.id }).catch((err: unknown) => {
           // Không có quyền "Xem hợp đồng & thanh toán khách" của space → chỉ ẩn khối này.
           if (err instanceof ActionError) return null;
