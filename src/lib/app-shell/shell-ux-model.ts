@@ -75,6 +75,24 @@ export const SHORTCUT_HELP: readonly { keys: readonly string[]; labelKey: string
   { keys: ["?"], labelKey: "help" },
 ];
 
+export type AccountShortcutKey = "search" | "quickCreate" | "help" | "close";
+
+/**
+ * Mục "Phím tắt" của menu Account (OGS-224): 4 dòng Tìm kiếm (Ctrl K hoặc /) · Tạo nhanh (C) · Bảng phím tắt (?) · Đóng (Esc). Phím
+ * lấy từ SHORTCUT_HELP (cùng nguồn với bảng phím "?") — không chép riêng. `combos` = các tổ hợp tương đương (hiện "hoặc" ở giữa).
+ * Chữ: messages components.accountMenu.phim.<key>.
+ */
+const ACCOUNT_SHORTCUT_GROUPS: readonly { key: AccountShortcutKey; helpKeys: readonly string[] }[] = [
+  { key: "search", helpKeys: ["searchCtrlK", "search"] },
+  { key: "quickCreate", helpKeys: ["quickCreate"] },
+  { key: "help", helpKeys: ["help"] },
+  { key: "close", helpKeys: ["close"] },
+];
+
+export const ACCOUNT_MENU_SHORTCUTS: readonly { key: AccountShortcutKey; combos: readonly (readonly string[])[] }[] = ACCOUNT_SHORTCUT_GROUPS.map(
+  (g) => ({ key: g.key, combos: g.helpKeys.flatMap((k) => SHORTCUT_HELP.filter((h) => h.labelKey === k).map((h) => h.keys)) }),
+);
+
 /** Phím tắt toàn app. `typing` = con trỏ đang ở ô nhập → không bắt phím nào (kể cả Ctrl K — ô soạn thảo dùng để chèn link). */
 export function shortcutAction(e: KeyLike, typing: boolean): ShortcutAction | null {
   if (typing) return null;
