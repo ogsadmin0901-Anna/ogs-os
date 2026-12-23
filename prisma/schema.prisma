@@ -2139,6 +2139,8 @@ model User {
   quotesCeoApproved      Quote[]                  @relation("QuoteCeoApprovedBy")
   /// Phụ lục V6.3 (OGS-177): người tạo / CEO duyệt.
   annexesCreated         Annex[]                  @relation("AnnexCreatedBy")
+  /// PIC dịch vụ của dự án (OGS-212).
+  projectServicesPic     SpaceProjectService[]    @relation("ProjectServicePic")
   annexesCeoApproved     Annex[]                  @relation("AnnexCeoApprovedBy")
   quoteConfirmationsRecorded QuoteConfirmation[]  @relation("QuoteConfirmationRecordedBy")
   // ── Ngân sách và yêu cầu chi (OGS-178) ──
@@ -3735,6 +3737,14 @@ model SpaceProject {
   issuedAnnex       Annex?              @relation("AnnexIssuedProject")
   /// Ngân sách V6.3 gắn dự án này (OGS-178).
   budgets           Budget[]
+  /// OGS-212 — Gia hạn: PRJ tiền nhiệm (PRJ cũ được gia hạn sang PRJ này). Khoá duy nhất → mỗi PRJ tối đa 1 PRJ kế nhiệm (máy chủ kiểm
+  /// trước, DB chặn cuối). PRJ cũ bị xoá → NULL. Luật: src/lib/projects/client-project-model.ts.
+  predecessorProjectId String?        @unique @map("predecessor_project_id") @db.VarChar(30)
+  predecessorProject   SpaceProject?  @relation("ProjectRenewal", fields: [predecessorProjectId], references: [id], onDelete: SetNull)
+  /// PRJ kế nhiệm (tối đa 1).
+  successorProject     SpaceProject?  @relation("ProjectRenewal")
+  /// OGS-212 — danh mục dịch vụ của dự án (Dịch vụ · PIC · Giá trị). Dự án cũ: 1 dòng theo serviceCategoryId (prisma/sql/2026-12-23-ogs212-*.sql).
+  services             SpaceProjectService[]
 
   @@unique([spaceId, projectCode])
   @@index([spaceId])
@@ -3743,6 +3753,25 @@ model SpaceProject {
   @@index([productId])
   @@index([serviceCategoryId])
   @@map("space_project")
+}
+
+/// OGS-212 — 1 dịch vụ của dự án khách: Dịch vụ (Service Category CRM), PIC, Giá trị (VND, chưa VAT — chỉ CEO / Finance thấy: máy chủ cắt
+/// theo quyền money.collected.view của OGS-170). Gia hạn chép Dịch vụ + PIC sang PRJ mới, không chép Giá trị. 1 dịch vụ / dự án tối đa 1 dòng.
+model SpaceProjectService {
+  id        String             @id @default(cuid(2)) @db.VarChar(30)
+  projectId String             @map("project_id") @db.VarChar(30)
+  project   SpaceProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  serviceId String             @map("service_id") @db.VarChar(30)
+  service   CrmServiceCategory @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  picUserId String?            @map("pic_user_id") @db.VarChar(30)
+  pic       User?              @relation("ProjectServicePic", fields: [picUserId], references: [id], onDelete: SetNull)
+  value     Decimal?           @db.Decimal(18, 0)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([projectId, serviceId])
+  @@index([serviceId])
+  @@index([picUserId])
+  @@map("space_project_service")
 }
 
 /// Chế độ xem của dự án (EXC-1788).
@@ -4946,6 +4975,8 @@ model CrmServiceCategory {
   workItems WorkItem[] @relation("WorkItemService")
   /// Dự án dùng dịch vụ này (OGS-35).
   projects SpaceProject[]
+  /// Dòng dịch vụ của dự án (OGS-212).
+  projectServices SpaceProjectService[]
   /// Mẫu quy trình của loại dịch vụ này (OGS-67).
   processTemplates ProcessTemplate[]
 

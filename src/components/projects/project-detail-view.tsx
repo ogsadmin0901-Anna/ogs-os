@@ -17,8 +17,7 @@ import type { PlanView } from "./plan/plan-view";
 import { ProjectPlan } from "./plan/project-plan";
 import { TaskPanelProvider } from "./tasks/task-panel";
 import { CARD } from "./project-ui";
-import { isProjectTab, PROJECT_TABS, type ClientProjectTab, type ProjectTab } from "@/lib/projects/project-tabs";
-import { OsTabs, type OsTab } from "@/components/os/os-ui";
+import { isProjectTab, PROJECT_TABS, type ProjectTab } from "@/lib/projects/project-tabs";
 import { DISCUSSION_PARAM } from "@/lib/discussion/ui-helpers";
 import { DiscussionProposals } from "@/components/discussion/discussion-proposals";
 import { useTranslations } from "next-intl";
@@ -40,8 +39,7 @@ import type { Translate } from "@/i18n/translate";
 //    trang Bộ nhớ (project-memory-tab.tsx). Không xem được thư mục (bot) → ẩn tab.
 //  - File dự án: link Google Sheet của dự án (tên tự đặt) — xem + sửa Sheet nhúng ngay trong trang (EXC-2061, project-files-tab.tsx).
 //    Tách hẳn File plan; agent không đọc.
-// Dự án khách (OGS-216 — PRJ cấp từ phụ lục / hợp đồng): 4 tab Tổng quan (như trên) · Dịch vụ · Việc (màn Tiến độ) · Phụ lục & file (chỉ
-// CEO / Finance) — xem ClientProjectTabsProp; tab chưa có nội dung hiện "Đang xây dựng".
+// Dự án khách (OGS-216 khung + OGS-212 nội dung — PRJ cấp từ phụ lục / hợp đồng): trang riêng client/client-project-view.tsx.
 
 const TabLoading = () => {
   const tr = useTranslations("components.projects.projectDetailView");
@@ -125,16 +123,6 @@ function ProjectTabBar({
   );
 }
 
-/**
- * Dự án khách (OGS-216 — PRJ cấp từ phụ lục / hợp đồng): bộ 4 tab riêng, đổi tab qua link (?tab=) → máy chủ tính tab được thấy + tab đang
- * mở mỗi lượt (src/lib/projects/project-tabs.ts). `placeholder` = khung "Đang xây dựng" máy chủ dựng sẵn cho tab đang mở (nếu có).
- */
-export interface ClientProjectTabsProp {
-  active: ClientProjectTab;
-  tabs: OsTab[];
-  placeholder: ReactNode;
-}
-
 export function ProjectDetailView({
   detail,
   activity,
@@ -145,7 +133,6 @@ export function ProjectDetailView({
   timeline,
   memory,
   feedbackBoard,
-  clientTabs = null,
 }: {
   detail: ProjectDetail;
   activity: ProjectActivityData;
@@ -158,10 +145,7 @@ export function ProjectDetailView({
   timeline: ReactNode;
   /** Bảng Feedback của space lọc theo dự án (space có bảng Feedback); null = tab Discovery cũ. */
   feedbackBoard: (FeedbackBoardData & { initialSelectedId: string | null }) | null;
-  /** Dự án khách (OGS-216) → 4 tab; null = bộ tab cũ (dự án nội bộ). */
-  clientTabs?: ClientProjectTabsProp | null;
 }) {
-  const tr = useTranslations("components.projects.projectDetailView");
   const [editFocus, setEditFocus] = useState<EditFocus | null>(null);
   const tabs: readonly ProjectTab[] = memory ? PROJECT_TABS : PROJECT_TABS.filter((t) => t !== "memory");
   const [tab, setTab] = useState<ProjectTab>(isProjectTab(initialTab) && tabs.includes(initialTab) ? initialTab : "overview");
@@ -180,32 +164,6 @@ export function ProjectDetailView({
       url.searchParams.delete(DISCUSSION_PARAM);
     }
     window.history.replaceState(null, "", url);
-  }
-
-  if (clientTabs) {
-    const active = clientTabs.active;
-    return (
-      <TaskPanelProvider>
-        <div data-project-detail={detail.id} data-client-project={detail.issuedFrom ?? undefined} data-project-tab={active} className="space-y-5">
-          <ProjectHeader detail={detail} onEdit={setEditFocus} />
-          <OsTabs ariaLabel={tr("noiDungDuAn")} active={active} tabs={clientTabs.tabs} className="mb-0" />
-          <div id={`project-panel-${active}`}>
-            {active === "overview" && (
-              <div className="space-y-5">
-                <ProjectBusinessCard detail={detail} onEdit={setEditFocus} />
-                <ProjectBrief detail={detail} onEdit={setEditFocus} />
-                <ProjectGoals detail={detail} onEdit={setEditFocus} />
-                <ProjectPlan detail={detail} today={today} view={view} filter={filter} timeline={timeline} />
-              </div>
-            )}
-            {/* Việc: dùng lại màn Tiến độ (OGS-66 — việc Quá hạn / Hôm nay / Tuần này theo PIC). */}
-            {active === "tasks" && <ProjectProgressTab projectId={detail.id} />}
-            {clientTabs.placeholder}
-          </div>
-        </div>
-        {editFocus && <ProjectEditDialog detail={detail} focus={editFocus} onClose={() => setEditFocus(null)} />}
-      </TaskPanelProvider>
-    );
   }
 
   return (

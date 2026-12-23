@@ -1,5 +1,9 @@
 import { useTranslations } from "next-intl";
 import { BILLING_FREQUENCY_CODE, CONTRACT_STATUS_CODE, REVENUE_RECOGNITION_CODE, REVENUE_TYPES, isOneOf } from "@/lib/finance/finance-catalog";
+import { PROJECT_ENDED_STATUS } from "@/lib/projects/client-project-model";
+
+/** Status HĐ: 8 chữ của hợp đồng + "Đã kết thúc" của dự án (OGS-212 — Status HĐ của PRJ hiện chung chỗ với Status hợp đồng). */
+const STATUS_CODES: Record<string, string> = { ...CONTRACT_STATUS_CODE, [PROJECT_ENDED_STATUS]: "ENDED" };
 
 // Không đánh dấu "use client": dùng được cả ở component máy chủ (tab Tài chính của khách) lẫn trình duyệt (OGS-73).
 
@@ -19,7 +23,7 @@ export function useFinValueLabels(): FinValueLabels {
   const tRevenueType = useTranslations("common.finRevenueType");
   const by = (codes: Record<string, string>, t: (k: string) => string) => (v: string) => (codes[v] ? t(codes[v]) : v);
   return {
-    contractStatus: by(CONTRACT_STATUS_CODE, tStatus),
+    contractStatus: by(STATUS_CODES, tStatus),
     billingFrequency: by(BILLING_FREQUENCY_CODE, tBilling),
     revenueRecognition: by(REVENUE_RECOGNITION_CODE, tRevenue),
     revenueType: (v: string) => (isOneOf(REVENUE_TYPES, v) ? tRevenueType(v) : v),
