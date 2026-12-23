@@ -20,6 +20,9 @@ import {
   type FinStatusKind,
 } from "@/lib/finance/finance-filter-model";
 import { cn } from "@/lib/utils";
+import { Plus } from "lucide-react";
+import { OS_ACTION_CLASS } from "@/components/os/os-ui";
+import { FinanceExportMenu } from "@/components/finance/finance-export-menu";
 
 // Khung /finance V6.3 (OGS-201, màn W09): 9 tab → mục con (nếu có) → bộ lọc chung Client · Brand · Status · From–To (lưu trên URL) → nội
 // dung tab (máy chủ dựng). Đổi bộ lọc = đổi URL trong transition → nội dung hiện khung xương tới khi máy chủ trả số mới. Ô không áp cho tab
@@ -31,7 +34,14 @@ export interface FinanceSubLink {
   href: string;
 }
 
+/** OGS-203: nút đầu trang — Nhập Thu / Nhập Chi (null = không có finance.manage → ẩn). Xuất Excel luôn hiện (trang đã cần finance.view). */
+export interface FinanceFrameActions {
+  newInvoiceHref: string | null;
+  newExpenseHref: string | null;
+}
+
 export function FinanceFrame({
+  actions,
   tabs,
   activeTab,
   subtabs,
@@ -42,6 +52,7 @@ export function FinanceFrame({
   options,
   children,
 }: {
+  actions: FinanceFrameActions;
   tabs: readonly OsTab[];
   activeTab: string;
   subtabs: readonly FinanceSubLink[];
@@ -86,69 +97,84 @@ export function FinanceFrame({
           ))}
         </nav>
       )}
-      {showBar && (
-        <div role="group" aria-label={t("boLocChung")} className="mb-3 flex flex-wrap items-center gap-2">
-          {fields.scope && options && (
-            <>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        {showBar && (
+          <div role="group" aria-label={t("boLocChung")} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {fields.scope && options && (
+              <>
+                <CustomSelect
+                  variant="filter"
+                  label={t("client")}
+                  allValue=""
+                  value={filters.client ?? ""}
+                  onChange={(v) => go({ client: v || null })}
+                  options={[allOpt, noneOpt, ...options.clients]}
+                  aria-label={t("client")}
+                />
+                <CustomSelect
+                  variant="filter"
+                  label={t("brand")}
+                  allValue=""
+                  value={filters.brand ?? ""}
+                  onChange={(v) => go({ brand: v || null })}
+                  options={[allOpt, noneOpt, ...options.brands]}
+                  aria-label={t("brand")}
+                />
+              </>
+            )}
+            {fields.status && (
               <CustomSelect
                 variant="filter"
-                label={t("client")}
+                label={t("trangThai")}
                 allValue=""
-                value={filters.client ?? ""}
-                onChange={(v) => go({ client: v || null })}
-                options={[allOpt, noneOpt, ...options.clients]}
-                aria-label={t("client")}
+                value={filters.status ?? ""}
+                onChange={(v) => go({ status: v || null })}
+                options={[allOpt, ...statusValues(fields.status).map((v) => ({ value: v, label: statusLabel(fields.status!, v) }))]}
+                aria-label={t("trangThai")}
               />
-              <CustomSelect
-                variant="filter"
-                label={t("brand")}
-                allValue=""
-                value={filters.brand ?? ""}
-                onChange={(v) => go({ brand: v || null })}
-                options={[allOpt, noneOpt, ...options.brands]}
-                aria-label={t("brand")}
-              />
-            </>
+            )}
+            {fields.dates && (
+              <div className="flex items-center gap-1.5">
+                <span className="text-[12px] font-medium text-slate-500">{t("tuDen")}</span>
+                <DateRangePicker
+                  key={`${filters.from}:${filters.to}`}
+                  from={filters.from}
+                  to={filters.to}
+                  label={t("tuDen")}
+                  active={!isRange(defaults)}
+                  onApply={(from, to) => go({ from, to })}
+                  shortcuts={[
+                    { label: t("thangNay"), active: isRange(monthBounds(thisMonth)), onPick: () => go({ from: null, to: null }) },
+                    { label: t("thangTruoc"), active: isRange(monthBounds(lastMonth)), onPick: () => go(monthBounds(lastMonth)) },
+                  ]}
+                />
+              </div>
+            )}
+            {dirty && (
+              <button
+                type="button"
+                onClick={() => go({ client: null, brand: null, status: null, from: null, to: null })}
+                className="text-[12px] font-medium text-os-accent hover:underline"
+              >
+                {t("xoaBoLoc")}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {actions.newInvoiceHref && (
+            <Link href={actions.newInvoiceHref} scroll={false} className={OS_ACTION_CLASS}>
+              <Plus size={12} aria-hidden /> {t("nhapThu")}
+            </Link>
           )}
-          {fields.status && (
-            <CustomSelect
-              variant="filter"
-              label={t("trangThai")}
-              allValue=""
-              value={filters.status ?? ""}
-              onChange={(v) => go({ status: v || null })}
-              options={[allOpt, ...statusValues(fields.status).map((v) => ({ value: v, label: statusLabel(fields.status!, v) }))]}
-              aria-label={t("trangThai")}
-            />
+          {actions.newExpenseHref && (
+            <Link href={actions.newExpenseHref} scroll={false} className={OS_ACTION_CLASS}>
+              <Plus size={12} aria-hidden /> {t("nhapChi")}
+            </Link>
           )}
-          {fields.dates && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-[12px] font-medium text-slate-500">{t("tuDen")}</span>
-              <DateRangePicker
-                key={`${filters.from}:${filters.to}`}
-                from={filters.from}
-                to={filters.to}
-                label={t("tuDen")}
-                active={!isRange(defaults)}
-                onApply={(from, to) => go({ from, to })}
-                shortcuts={[
-                  { label: t("thangNay"), active: isRange(monthBounds(thisMonth)), onPick: () => go({ from: null, to: null }) },
-                  { label: t("thangTruoc"), active: isRange(monthBounds(lastMonth)), onPick: () => go(monthBounds(lastMonth)) },
-                ]}
-              />
-            </div>
-          )}
-          {dirty && (
-            <button
-              type="button"
-              onClick={() => go({ client: null, brand: null, status: null, from: null, to: null })}
-              className="text-[12px] font-medium text-os-accent hover:underline"
-            >
-              {t("xoaBoLoc")}
-            </button>
-          )}
+          <FinanceExportMenu query={withFilterParam(search.toString(), { tab: activeTab, sub: activeSub })} />
         </div>
-      )}
+      </div>
       {pending ? <ScreenLoading variant="table" rows={8} label={t("dangTai")} /> : children}
     </div>
   );

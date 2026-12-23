@@ -9,9 +9,12 @@ import {
   CONTRACT_STATUSES,
   DEFAULT_REVENUE_TYPE,
   LEG_ROUTES,
+  PAYMENT_METHODS,
+  PIT_RATES,
   REVENUE_RECOGNITIONS,
   REVENUE_TYPES,
   legReachesOgs,
+  type PaymentMethod,
   type RevenueType,
 } from "@/lib/finance/finance-catalog";
 import type { PaymentStatus } from "@/lib/finance/finance-formulas";
@@ -43,6 +46,21 @@ export const FIN_MSG = {
   deleteBank: "Không xóa được: giao dịch đã được chặng thu hoặc khoản chi nối tới",
   deleteVendor: "Không xóa được: nhà cung cấp đã có khoản chi hoặc là đối tác của hợp đồng",
   monthInvalid: "Kỳ không hợp lệ",
+  // OGS-203 — Nhập Thu / Nhập Chi / Sub-category.
+  customerRequired: "Chưa chọn Khách hàng",
+  customerNotFound: "Không tìm thấy khách hàng — tải lại trang",
+  projectNotFound: "Không tìm thấy dự án",
+  contractNotFound: "Không tìm thấy hợp đồng",
+  contractProjectMismatch: "Dự án phải trùng dự án của hợp đồng đã chọn",
+  paymentMethodRequired: "Chưa chọn Hình thức thu",
+  amountRequired: "Chưa nhập tổng tiền hóa đơn",
+  categoryRequired: "Chưa chọn Category",
+  subCategoryRequired: "Chưa chọn Sub-category",
+  categoryNotFound: "Không tìm thấy Category",
+  subCategoryNotFound: "Không tìm thấy Sub-category",
+  subCategoryMismatch: "Sub-category không thuộc Category đã chọn",
+  subCategoryInactive: "Sub-category này đã ngừng dùng — chọn dòng khác",
+  subCategoryDuplicate: "Đã có Sub-category này trong Category đã chọn",
   alreadyLocked: "Kỳ này đã chốt",
   notLocked: "Kỳ này đang mở",
 } as const;
@@ -101,9 +119,21 @@ export interface ContractRow {
 export interface InvoiceRow {
   id: string;
   code: string;
-  contractId: string;
-  contractCode: string;
-  contractTitle: string;
+  /** OGS-203: hóa đơn "Không gắn" hợp đồng → null. */
+  contractId: string | null;
+  contractCode: string | null;
+  contractTitle: string | null;
+  /** OGS-203: Khách hàng của hóa đơn (hóa đơn cũ null → bảng hiện khách suy qua hợp đồng nếu có). */
+  customerId: string | null;
+  customerName: string | null;
+  /** Dự án của hóa đơn (hoặc của hợp đồng khi hóa đơn cũ chưa lưu dự án). */
+  projectId: string | null;
+  projectCode: string | null;
+  projectName: string | null;
+  installment: string | null;
+  servicePeriod: string | null;
+  /** OGS-203: Hình thức thu — null với hóa đơn cũ. */
+  paymentMethod: PaymentMethod | null;
   invoiceNo: string | null;
   issueDate: string | null;
   dueDate: string | null;
@@ -147,6 +177,8 @@ export interface ExpenseRow {
   costCenterCode: string | null;
   contractId: string | null;
   contractCode: string | null;
+  /** Dự án của hợp đồng gắn khoản chi (nếu có). */
+  projectCode: string | null;
   description: string;
   amountExVat: number;
   vatRate: number;
@@ -154,6 +186,16 @@ export interface ExpenseRow {
   bankTransactionId: string | null;
   bankCode: string | null;
   docUrl: string | null;
+  /** OGS-203: null = khoản chi cũ "Chưa phân loại". */
+  categoryId: string | null;
+  categoryName: string | null;
+  subCategoryId: string | null;
+  subCategoryName: string | null;
+  accountCode: string | null;
+  /** Sub-category Ghi P&L (khoản chi cũ không có Sub-category → true, tính P&L như trước). */
+  inPnl: boolean;
+  pitRate: number;
+  pitAmount: number;
 }
 
 export interface BankRow {
@@ -222,7 +264,20 @@ export interface BankOption extends Option {
   legAmount: number;
 }
 
+/** OGS-203: Sub-category của form Nhập Chi (lọc theo Category, hiện kèm Account_Code). */
+export interface SubCategoryOption extends Option {
+  categoryId: string;
+  accountCode: string;
+  inPnl: boolean;
+  active: boolean;
+}
+
 export interface FinanceOptions {
+  /** OGS-203: Khách hàng của form Nhập Thu. */
+  customers: Option[];
+  /** OGS-203: 4 Category chi cố định + Sub-category (gồm dòng ngừng dùng — form chỉ cho chọn dòng đang dùng). */
+  categories: Option[];
+  subCategories: SubCategoryOption[];
   projects: Option[];
   costCenters: Option[];
   vendors: Option[];
@@ -370,22 +425,42 @@ export const contractSchema = z
   }));
 export type ContractInput = z.infer<typeof contractSchema>;
 
+/** OGS-203: mã chống bấm Lưu 2 lần do trình duyệt sinh (UUID) — gửi lại cùng mã → máy chủ trả bản ghi đã tạo. */
+const clientRequestId = z
+  .string()
+  .nullish()
+  .transform((v) => (v ? v : null))
+  .refine((v) => v === null || /^[A-Za-z0-9_-]{8,64}$/.test(v), "Mã không hợp lệ");
+
 export const invoiceSchema = z
   .object({
-    contractId: requiredId("hợp đồng"),
+    /** OGS-203: Khách hàng — bắt buộc khi tạo (action kiểm: FIN_MSG.customerRequired); hóa đơn cũ sửa lại được khi còn trống. */
+    customerId: optionalId,
+    /** OGS-203: Dự án, hợp đồng — "Không gắn" = trống. */
+    projectId: optionalId,
+    contractId: optionalId,
+    installment: text(60, "Đợt"),
+    servicePeriod: text(120, "Kỳ dịch vụ"),
     invoiceNo: text(60, "Số hóa đơn"),
     issueDate: optionalDay("Ngày xuất"),
     dueDate: optionalDay("Hạn thanh toán"),
-    amountExVat: money("Tiền trước VAT"),
-    /** Bỏ trống → lấy VAT% của hợp đồng. */
+    /** Tiền trước VAT (lời gọi cũ). Có amountGross thì máy chủ tính lại từ amountGross. */
+    amountExVat: money("Tiền trước VAT").nullish().transform((v) => v ?? null),
+    /** OGS-203: Invoice Total (gồm VAT) — form Nhập Thu gửi ô này. */
+    amountGross: money("Tổng tiền hóa đơn").nullish().transform((v) => v ?? null),
+    /** Bỏ trống → lấy VAT% của hợp đồng (không gắn hợp đồng → VAT mặc định). */
     vatRate: vatRate.nullish().transform((v) => (v === undefined ? null : v)),
     docUrl,
     note: text(4000, "Ghi chú"),
-    /** OGS-182: không gửi (lời gọi cũ) → Doanh thu. */
+    /** OGS-182: không gửi (lời gọi cũ) → Dịch vụ. */
     revenueType: oneOf(REVENUE_TYPES, "Loại doanh thu").default(DEFAULT_REVENUE_TYPE),
+    /** OGS-203: Hình thức thu — bắt buộc khi tạo (action kiểm), hóa đơn cũ để trống được. */
+    paymentMethod: optionalOneOf(PAYMENT_METHODS, "Hình thức thu"),
+    clientRequestId,
   })
   .superRefine((v, ctx) => {
     if (v.issueDate && v.dueDate && v.dueDate < v.issueDate) ctx.addIssue({ code: "custom", message: FIN_MSG.dueBeforeIssue, path: ["dueDate"] });
+    if (v.amountExVat === null && v.amountGross === null) ctx.addIssue({ code: "custom", message: FIN_MSG.amountRequired, path: ["amountGross"] });
   });
 export type InvoiceInput = z.infer<typeof invoiceSchema>;
 
@@ -413,8 +488,27 @@ export const expenseSchema = z.object({
   vatRate,
   bankTransactionId: optionalId,
   docUrl,
+  /** OGS-203: Category / Sub-category — bắt buộc khi tạo (action kiểm); khoản chi cũ ("Chưa phân loại") sửa được khi còn trống. */
+  categoryId: optionalId,
+  subCategoryId: optionalId,
+  /** OGS-203: PIT % — 0 hoặc 10, không gửi → 0. Tiền PIT máy chủ tự tính (pitAmountOf). */
+  pitRate: z
+    .number({ error: "PIT% không hợp lệ" })
+    .refine((v) => (PIT_RATES as readonly number[]).includes(v), "PIT% không hợp lệ")
+    .default(0),
+  clientRequestId,
 });
 export type ExpenseInput = z.infer<typeof expenseSchema>;
+
+/** OGS-203: popup "+ Thêm mới" Sub-category của form Nhập Chi. */
+export const subCategorySchema = z.object({
+  categoryId: requiredId("Category"),
+  name: requiredText(120, "Tên Sub-category"),
+  accountCode: requiredText(20, "Account_Code").refine((v) => /^[0-9A-Za-z.]{1,20}$/.test(v), "Account_Code chỉ gồm chữ số / chữ cái"),
+  /** "Ghi P&L" — mặc định Có. */
+  inPnl: z.boolean().default(true),
+});
+export type SubCategoryInput = z.infer<typeof subCategorySchema>;
 
 export const bankSchema = z.object({
   date: requiredDay("Ngày giao dịch"),

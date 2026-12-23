@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
-import { FormGrid } from "@/components/os/os-ui";
+import { FormField, FormGrid } from "@/components/os/os-ui";
 import { createFinVendor, updateFinVendor } from "@/actions/finance-vendors";
 import { createFinContract, updateFinContract } from "@/actions/finance-contracts";
 import { createFinInvoice, createFinInvoiceLeg, updateFinInvoice, updateFinInvoiceLeg } from "@/actions/finance-invoices";
-import { createFinExpense, updateFinExpense } from "@/actions/finance-expenses";
+import { createFinExpense, createFinExpenseSubCategory, updateFinExpense } from "@/actions/finance-expenses";
 import { createFinBankTransaction, updateFinBankTransaction } from "@/actions/finance-bank";
 import {
   BANK_DIRECTIONS,
@@ -19,13 +19,17 @@ import {
   DEFAULT_VAT_RATE,
   LEG_ROUTES,
   DEFAULT_REVENUE_TYPE,
+  PAYMENT_METHODS,
+  PIT_RATES,
   REVENUE_RECOGNITIONS,
   REVENUE_TYPES,
   legReachesOgs,
+  pitAmountOf,
   type RevenueType,
 } from "@/lib/finance/finance-catalog";
-import { withVat } from "@/lib/finance/finance-formulas";
-import type { BankRow, ContractRow, ExpenseRow, FinanceOptions, InvoiceRow, LegRow, VendorRow } from "@/lib/finance/finance-model";
+import { exVatFromGross, withVat } from "@/lib/finance/finance-formulas";
+import type { BankRow, ContractRow, ExpenseRow, FinanceOptions, InvoiceRow, LegRow, SubCategoryOption, VendorRow } from "@/lib/finance/finance-model";
+import { newRequestId } from "@/lib/finance/request-id";
 import {
   FinModal,
   ModalFooter,
@@ -180,50 +184,92 @@ export function ContractFormDialog({ open, onClose, initial, options }: DialogPr
   );
 }
 
-// ---------- Hóa đơn ----------
+// ---------- Hóa đơn (Nhập Thu — OGS-203) ----------
+
+/**
+ * Chống bấm Lưu 2 lần (OGS-203 AC2): 1 mã gửi lại / lần mở form (máy chủ trả bản ghi đã tạo nếu mã đã dùng) + chặn bấm lại khi đang gửi
+ * (nút Lưu khoá theo `busy`, ref chặn cú bấm thứ 2 trước khi giao diện kịp khoá). Lỗi → form giữ nguyên dữ liệu, hiện thông báo.
+ */
+function useSaveOnce() {
+  const [requestId] = useState(newRequestId);
+  const sending = useRef(false);
+  async function once(fn: () => Promise<void>) {
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      await fn();
+    } finally {
+      sending.current = false;
+    }
+  }
+  return { requestId, once };
+}
 
 export function InvoiceFormDialog({ open, onClose, initial, options, contractId }: DialogProps<InvoiceRow> & { options: FinanceOptions; contractId?: string }) {
   const t = useTranslations("components.finance.financeForms");
   const fmt = useFinFmt();
   const vl = useFinValueLabels();
   const { run, busy } = useFinanceAction();
-  const startContract = initial?.contractId ?? contractId ?? "";
+  const { requestId, once } = useSaveOnce();
+  const startContract = initial ? (initial.contractId ?? "") : (contractId ?? "");
+  const startContractOpt = options.contracts.find((c) => c.value === startContract);
   const [f, setF] = useState({
+    customerId: initial?.customerId ?? "",
+    projectId: initial ? (initial.projectId ?? "") : (startContractOpt?.projectId ?? ""),
     contractId: startContract,
+    installment: initial?.installment ?? "",
     invoiceNo: initial?.invoiceNo ?? "",
-    issueDate: initial?.issueDate ?? "",
-    dueDate: initial?.dueDate ?? "",
-    amountExVat: initial?.amountExVat ?? (null as number | null),
-    // Thêm mới: VAT% lấy theo hợp đồng đã chọn.
-    vatRate: vatText(initial ? initial.vatRate : options.contracts.find((c) => c.value === startContract)?.vatRate),
     docUrl: initial?.docUrl ?? "",
-    note: initial?.note ?? "",
-    // OGS-182: mặc định Doanh thu; Đặt cọc / Thu hộ (TK 3388) không cộng vào Doanh thu ghi nhận / KPI.
+    issueDate: initial?.issueDate ?? "",
+    servicePeriod: initial?.servicePeriod ?? "",
+    // Invoice Total (gồm VAT) — máy chủ tính lại tiền trước VAT.
+    amountGross: initial?.gross ?? (null as number | null),
+    // Thêm mới: VAT% theo hợp đồng đã chọn, không gắn hợp đồng → mặc định.
+    vatRate: vatText(initial ? initial.vatRate : (startContractOpt?.vatRate ?? DEFAULT_VAT_RATE)),
+    dueDate: initial?.dueDate ?? "",
+    // Mặc định Dịch vụ; chỉ Dịch vụ cộng vào Doanh thu ghi nhận / KPI.
     revenueType: (initial?.revenueType ?? DEFAULT_REVENUE_TYPE) as RevenueType,
+    paymentMethod: initial?.paymentMethod ?? "",
+    note: initial?.note ?? "",
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   function pickContract(id: string) {
     const c = options.contracts.find((x) => x.value === id);
-    setF((p) => ({ ...p, contractId: id, vatRate: initial ? p.vatRate : vatText(c?.vatRate) }));
+    setF((p) => ({
+      ...p,
+      contractId: id,
+      // Hợp đồng có dự án → dự án theo hợp đồng.
+      projectId: c?.projectId ?? p.projectId,
+      vatRate: initial ? p.vatRate : vatText(c?.vatRate ?? DEFAULT_VAT_RATE),
+    }));
   }
   const vat = parsePercent(f.vatRate);
+  const exVat = exVatFromGross(f.amountGross ?? 0, vat ?? 0);
+  const none = { value: "", label: t("khongGan") };
   async function save() {
-    const input = { ...f, amountExVat: f.amountExVat ?? 0, vatRate: vat };
-    const ok = initial
-      ? await run(() => updateFinInvoice(initial.id, input), t("daLuuHoaDon"))
-      : await run(() => createFinInvoice(input), (r) => t("daTao", { code: r.code }));
-    if (ok !== null) onClose();
+    await once(async () => {
+      const input = { ...f, amountGross: f.amountGross ?? 0, vatRate: vat, paymentMethod: f.paymentMethod || null };
+      const ok = initial
+        ? await run(() => updateFinInvoice(initial.id, input), t("daLuuHoaDon"))
+        : await run(() => createFinInvoice({ ...input, clientRequestId: requestId }), (r) => t("daTao", { code: r.code }));
+      if (ok !== null) onClose();
+    });
   }
   return (
-    <FinModal open={open} title={initial ? t("sua", { code: initial.code }) : t("themHoaDon")} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
+    <FinModal open={open} title={initial ? t("sua", { code: initial.code }) : t("nhapThu")} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
       <FormGrid>
-        <SelectField label={t("hopDongCON")} value={f.contractId} onChange={pickContract} options={options.contracts} className="sm:col-span-2" />
+        <SelectField label={t("khachHang")} value={f.customerId} onChange={(v) => set("customerId", v)} options={options.customers} className="sm:col-span-2" />
+        <SelectField label={t("duAnPRJThu")} value={f.projectId} onChange={(v) => set("projectId", v)} options={[none, ...options.projects]} className="sm:col-span-2" />
+        <SelectField label={t("hopDongThu")} value={f.contractId} onChange={pickContract} options={[none, ...options.contracts]} className="sm:col-span-2" />
+        <TextField label={t("dot")} value={f.installment} onChange={(v) => set("installment", v)} placeholder={t("dotGoiY")} />
         <TextField label={t("soHoaDon")} value={f.invoiceNo} onChange={(v) => set("invoiceNo", v)} />
-        <TextField label={t("ngayXuat")} type="date" value={f.issueDate} onChange={(v) => set("issueDate", v)} />
+        <TextField label={t("linkChungTuHoaDon")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
+        <TextField label={t("ngayHoaDon")} type="date" value={f.issueDate} onChange={(v) => set("issueDate", v)} />
+        <TextField label={t("kyDichVu")} value={f.servicePeriod} onChange={(v) => set("servicePeriod", v)} placeholder={t("kyDichVuGoiY")} />
+        <MoneyField label={t("tongTienGomVAT")} value={f.amountGross} onChange={(v) => set("amountGross", v)} />
+        <PercentField label="VAT%" value={f.vatRate} onChange={(v) => set("vatRate", v)} />
+        <ReadonlyField label={t("truocVATTuTinh")} value={t("tienD", { value: fmt.vnd(exVat) })} />
         <TextField label={t("hanThanhToan")} type="date" value={f.dueDate} onChange={(v) => set("dueDate", v)} />
-        <MoneyField label={t("tienTruocVAT")} value={f.amountExVat} onChange={(v) => set("amountExVat", v)} />
-        <PercentField label="VAT%" value={f.vatRate} onChange={(v) => set("vatRate", v)} placeholder={t("theoHopDong")} />
-        <ReadonlyField label={t("gomVATTuTinh")} value={t("tienD", { value: fmt.vnd(withVat(f.amountExVat ?? 0, vat ?? 0)) })} />
         <div className="min-w-0 sm:col-span-2">
           <SelectField
             label={t("loaiDoanhThu")}
@@ -233,8 +279,14 @@ export function InvoiceFormDialog({ open, onClose, initial, options, contractId 
           />
           <p className="mt-1 text-[11px] text-slate-500">{t("loaiDoanhThuHint")}</p>
         </div>
-        <TextField label={t("linkChungTuHoaDon")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
-        <TextAreaField label={t("ghiChu")} value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2" />
+        <SelectField
+          label={t("hinhThucThu")}
+          value={f.paymentMethod}
+          onChange={(v) => set("paymentMethod", v)}
+          options={PAYMENT_METHODS.map((v) => ({ value: v, label: vl.paymentMethod(v) }))}
+          className="sm:col-span-2"
+        />
+        <TextAreaField label={t("ghiChu")} value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2 lg:col-span-4" />
       </FormGrid>
     </FinModal>
   );
@@ -291,52 +343,163 @@ export function LegFormDialog({ open, onClose, initial, options, invoiceId }: Di
   );
 }
 
-// ---------- Khoản chi ----------
+// ---------- Khoản chi (Nhập Chi — OGS-203) ----------
 
 export function ExpenseFormDialog({ open, onClose, initial, options }: DialogProps<ExpenseRow> & { options: FinanceOptions }) {
   const t = useTranslations("components.finance.financeForms");
   const fmt = useFinFmt();
   const { run, busy } = useFinanceAction();
+  const { requestId, once } = useSaveOnce();
   const [f, setF] = useState({
     date: initial?.date ?? "",
     vendorId: initial?.vendorId ?? "",
     // Sửa khoản chi thiếu CC (OGS-85): để trống, người sửa phải tự chọn mới lưu được (server cũng bắt buộc).
     costCenterId: initial ? (initial.costCenterId ?? "") : (options.defaultCostCenterId ?? ""),
     contractId: initial?.contractId ?? "",
+    categoryId: initial?.categoryId ?? "",
+    subCategoryId: initial?.subCategoryId ?? "",
     description: initial?.description ?? "",
     amountExVat: initial?.amountExVat ?? (null as number | null),
     vatRate: vatText(initial ? initial.vatRate : DEFAULT_VAT_RATE),
+    pitRate: initial?.pitRate ?? 0,
     bankTransactionId: initial?.bankTransactionId ?? "",
     docUrl: initial?.docUrl ?? "",
   });
+  // Sub-category vừa thêm bằng "+ Thêm mới" (chưa có trong options tới khi trang làm mới).
+  const [added, setAdded] = useState<SubCategoryOption[]>([]);
+  const [adding, setAdding] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   const vat = parsePercent(f.vatRate);
   const banks = options.banks.filter((b) => b.direction === "OUT").map((b) => ({ value: b.value, label: b.label }));
+  const allSubs = [...options.subCategories, ...added.filter((a) => !options.subCategories.some((o) => o.value === a.value))];
+  // Lọc theo Category; dòng ngừng dùng chỉ hiện khi đang là lựa chọn của khoản chi.
+  const subs = allSubs
+    .filter((x) => x.categoryId === f.categoryId && (x.active || x.value === f.subCategoryId))
+    .map((x) => ({ value: x.value, label: x.inPnl ? x.label : t("khongGhiPnl", { label: x.label }) }));
+  const categoryName = options.categories.find((c) => c.value === f.categoryId)?.label ?? "";
   async function save() {
-    const input = { ...f, amountExVat: f.amountExVat ?? 0, vatRate: vat ?? DEFAULT_VAT_RATE };
-    const ok = initial
-      ? await run(() => updateFinExpense(initial.id, input), t("daLuuKhoanChi"))
-      : await run(() => createFinExpense(input), (r) => t("daTao", { code: r.code }));
-    if (ok !== null) onClose();
+    await once(async () => {
+      const input = { ...f, amountExVat: f.amountExVat ?? 0, vatRate: vat ?? DEFAULT_VAT_RATE };
+      const ok = initial
+        ? await run(() => updateFinExpense(initial.id, input), t("daLuuKhoanChi"))
+        : await run(() => createFinExpense({ ...input, clientRequestId: requestId }), (r) => t("daTao", { code: r.code }));
+      if (ok !== null) onClose();
+    });
   }
   return (
-    <FinModal open={open} title={initial ? t("sua", { code: initial.code }) : t("themKhoanChi")} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
+    <FinModal
+      open={open}
+      title={initial ? t("sua", { code: initial.code }) : t("nhapChi")}
+      onClose={onClose}
+      // Popup Thêm Sub-category đang mở → Esc / bấm nền chỉ đóng popup, không đóng form (giữ dữ liệu đã nhập).
+      busy={busy || adding}
+      footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}
+    >
       <FormGrid>
         <TextField label={t("ngayChi")} type="date" value={f.date} onChange={(v) => set("date", v)} />
         <SelectField label={t("nhaCungCap")} value={f.vendorId} onChange={(v) => set("vendorId", v)} options={options.vendors} allowEmpty />
         <SelectField label={t("costCenter")} value={f.costCenterId} onChange={(v) => set("costCenterId", v)} options={options.costCenters} />
         <SelectField label={t("hopDongTinhCOGS")} value={f.contractId} onChange={(v) => set("contractId", v)} options={options.contracts} allowEmpty />
+        <SelectField
+          label={t("category")}
+          value={f.categoryId}
+          onChange={(v) => setF((p) => ({ ...p, categoryId: v, subCategoryId: v === p.categoryId ? p.subCategoryId : "" }))}
+          options={options.categories}
+        />
+        <div className="min-w-0 sm:col-span-2">
+          <SelectField
+            label={t("subCategory")}
+            value={f.subCategoryId}
+            onChange={(v) => set("subCategoryId", v)}
+            options={subs}
+            placeholder={f.categoryId ? undefined : t("chonCategoryTruoc")}
+          />
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            disabled={!f.categoryId || busy}
+            className="mt-1 text-[11px] font-semibold text-os-accent hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+          >
+            {t("themMoiSubCategory")}
+          </button>
+        </div>
+        <div />
         <TextField label={t("noiDung")} value={f.description} onChange={(v) => set("description", v)} className="sm:col-span-2 lg:col-span-4" />
         <MoneyField label={t("tienTruocVAT")} value={f.amountExVat} onChange={(v) => set("amountExVat", v)} />
         <PercentField label="VAT%" value={f.vatRate} onChange={(v) => set("vatRate", v)} />
         <ReadonlyField label={t("gomVATTuTinh")} value={t("tienD", { value: fmt.vnd(withVat(f.amountExVat ?? 0, vat ?? 0)) })} />
         <div />
+        <SelectField
+          label={t("pitPhanTram")}
+          value={String(f.pitRate)}
+          onChange={(v) => set("pitRate", Number(v))}
+          options={PIT_RATES.map((r) => ({ value: String(r), label: `${r}%` }))}
+        />
+        <ReadonlyField label={t("tienPitTuTinh")} value={t("tienD", { value: fmt.vnd(pitAmountOf(f.amountExVat ?? 0, f.pitRate)) })} />
+        <p className="self-end text-[11px] text-slate-500 sm:col-span-2">{t("pitGoiY")}</p>
         <SelectField label={t("giaoDichNHChieuRa")} value={f.bankTransactionId} onChange={(v) => set("bankTransactionId", v)} options={banks} allowEmpty className="sm:col-span-2" />
         <TextField label={t("linkChungTu")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
+      </FormGrid>
+      {adding && (
+        <SubCategoryDialog
+          categoryId={f.categoryId}
+          categoryName={categoryName}
+          onClose={() => setAdding(false)}
+          onCreated={(row) => {
+            setAdded((p) => [...p, row]);
+            setF((p) => ({ ...p, subCategoryId: row.value }));
+            setAdding(false);
+          }}
+        />
+      )}
+    </FinModal>
+  );
+}
+
+/** Popup "+ Thêm mới" Sub-category (OGS-203): Tên, Account_Code, Ghi P&L (mặc định Có). Lưu xong form Nhập Chi tự chọn dòng mới. */
+function SubCategoryDialog({
+  categoryId,
+  categoryName,
+  onClose,
+  onCreated,
+}: {
+  categoryId: string;
+  categoryName: string;
+  onClose: () => void;
+  onCreated: (row: SubCategoryOption) => void;
+}) {
+  const t = useTranslations("components.finance.financeForms");
+  const { run, busy } = useFinanceAction();
+  const { once } = useSaveOnce();
+  const checkId = useId();
+  const [f, setF] = useState({ name: "", accountCode: "", inPnl: true });
+  async function save() {
+    await once(async () => {
+      const row = await run(() => createFinExpenseSubCategory({ categoryId, ...f }), (r) => t("daThemSubCategory", { name: r.name }));
+      if (row) {
+        onCreated({ value: row.id, label: `${row.name} (${row.accountCode})`, categoryId: row.categoryId, accountCode: row.accountCode, inPnl: row.inPnl, active: true });
+      }
+    });
+  }
+  return (
+    <FinModal open title={t("themSubCategory")} onClose={onClose} busy={busy} width={520} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
+      <FormGrid className="lg:grid-cols-2">
+        <ReadonlyField label={t("category")} value={categoryName} className="sm:col-span-2" />
+        <TextField label={t("tenSubCategory")} value={f.name} onChange={(v) => setF((p) => ({ ...p, name: v }))} className="sm:col-span-2" />
+        <TextField label={t("accountCode")} value={f.accountCode} onChange={(v) => setF((p) => ({ ...p, accountCode: v }))} />
+        <FormField label={t("ghiPnl")}>
+          <label className="flex h-8 items-center gap-2 text-[12px] text-slate-700">
+            <input id={checkId} type="checkbox" checked={f.inPnl} onChange={(e) => setF((p) => ({ ...p, inPnl: e.target.checked }))} className={CHECKBOX_CLASS} />
+            {f.inPnl ? t("co") : t("khong")}
+          </label>
+        </FormField>
+        <p className="text-[11px] text-slate-500 sm:col-span-2">{t("ghiPnlGoiY")}</p>
       </FormGrid>
     </FinModal>
   );
 }
+
+const CHECKBOX_CLASS = "size-4 rounded border-os-line accent-[var(--os-accent)]";
 
 // ---------- Giao dịch NH ----------
 

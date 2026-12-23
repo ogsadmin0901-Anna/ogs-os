@@ -73,8 +73,9 @@ async function loadInvoices(q: OpsQuery): Promise<OpsInvoiceFact[]> {
   return rows.slice(0, CAP).map((r) => ({
     id: r.id,
     code: r.code,
-    contractCode: r.contract.code,
-    contractStatus: r.contract.status,
+    // OGS-203: hóa đơn "Không gắn" hợp đồng → không có mã / trạng thái hợp đồng.
+    contractCode: r.contract?.code ?? "—",
+    contractStatus: r.contract?.status ?? "",
     issueYmd: ymdOf(r.issueDate),
     dueYmd: ymdOf(r.dueDate),
     amountExVat: Number(r.amountExVat),

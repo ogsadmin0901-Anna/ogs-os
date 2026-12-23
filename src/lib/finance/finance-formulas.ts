@@ -30,6 +30,16 @@ export function withVat(amountExVat: number, vatRatePercent: number): number {
   return Math.round((amountExVat * (100 + vatRatePercent)) / 100);
 }
 
+/**
+ * OGS-203: tiền trước VAT từ Invoice Total (gồm VAT) người dùng nhập. Chọn số nguyên gần Total / (1 + VAT%) nhất mà tính ngược lại
+ * (withVat) ra ĐÚNG Total — để cột Gồm VAT của bảng khớp số đã nhập; không có số nào khớp (hiếm, do làm tròn) → số gần nhất.
+ */
+export function exVatFromGross(gross: number, vatRatePercent: number): number {
+  const base = Math.round((gross * 100) / (100 + vatRatePercent));
+  for (const c of [base, base - 1, base + 1]) if (c >= 0 && withVat(c, vatRatePercent) === gross) return c;
+  return Math.max(0, base);
+}
+
 /** COGS = tổng tiền trước VAT của các Khoản chi gắn hợp đồng. */
 export function cogsOf(expenses: readonly { amountExVat: number }[]): number {
   return expenses.reduce((sum, e) => sum + e.amountExVat, 0);

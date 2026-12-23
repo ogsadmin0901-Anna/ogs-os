@@ -31,7 +31,7 @@ async function loadRevenue(today: Ymd) {
   const period = revenuePeriod(today);
   const rows = await db.finInvoice.findMany({
     where: { revenueType: "REVENUE", issueDate: { gte: dbDate(period.from), lte: dbDate(period.to) } },
-    select: { id: true, amountExVat: true, issueDate: true, revenueType: true, contract: { select: { projectId: true } } },
+    select: { id: true, amountExVat: true, issueDate: true, revenueType: true, projectId: true, contract: { select: { projectId: true } } },
     orderBy: { id: "asc" },
     take: CAP + 1,
   });
@@ -41,7 +41,8 @@ async function loadRevenue(today: Ymd) {
     amountExVat: Number(r.amountExVat),
     issueYmd: ymdOf(r.issueDate),
     revenueType: r.revenueType,
-    projectId: r.contract.projectId,
+    // OGS-203: dự án lưu ở hóa đơn; hóa đơn cũ / "Không gắn" hợp đồng → dự án của hợp đồng (nếu có).
+    projectId: r.projectId ?? r.contract?.projectId ?? null,
   }));
   const projectIds = [...new Set(invoices.flatMap((i) => (i.projectId ? [i.projectId] : [])))];
   if (projectIds.length === 0) return { invoices, projectCustomer: new Map<string, string>() };
