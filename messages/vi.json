@@ -522,7 +522,7 @@
       "team": {
         "page": {
           "title": "Team của tôi",
-          "noiDung": "Thành viên team và khách team phụ trách"
+          "moTa": "Nhân viên bạn quản lý trực tiếp và khối lượng việc của từng người. Chỉ xem."
         }
       }
     },
@@ -11678,6 +11678,18 @@
         "ky": "Kỳ {period}"
       }
     },
+    "myTeam": {
+      "dangTai": "Đang tải danh sách team…",
+      "loi": "Không tải được danh sách team. Kiểm tra mạng rồi bấm Thử lại.",
+      "thuLai": "Thử lại",
+      "trongTieuDe": "Bạn chưa quản lý trực tiếp nhân viên nào",
+      "trongGoiY": "Nhờ bộ phận People mở hồ sơ nhân sự của nhân viên và chọn bạn ở ô Quản lý trực tiếp.",
+      "danhSach": "Nhân viên bạn quản lý trực tiếp",
+      "soNguoi": "{count} người",
+      "dangLam": "Đang làm",
+      "quaHan": "Quá hạn",
+      "xongTuanNay": "Xong tuần này"
+    },
     "accountMenu": {
       "menuTaiKhoan": "Menu tài khoản",
       "moMenuTaiKhoan": "{name} — mở menu tài khoản",
@@ -11705,10 +11717,11 @@
         "chat": "Bình luận và nhắc tên"
       },
       "phim": {
-        "timKiem": "Tìm kiếm",
-        "dongCuaSo": "Đóng cửa sổ",
-        "taoNhanh": "Tạo nhanh",
-        "chuaChot": "Chưa chốt"
+        "search": "Tìm kiếm",
+        "quickCreate": "Tạo nhanh",
+        "help": "Bảng phím tắt",
+        "close": "Đóng",
+        "hoac": "hoặc"
       },
       "congTy": {
         "system": "Hệ thống",
