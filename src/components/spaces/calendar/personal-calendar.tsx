@@ -165,6 +165,8 @@ export function PersonalCalendar({ context, initialDate, initialPerson, initialD
   // Giữ tuần / người trên URL (replaceState: không gọi lại server; tham số cũ ?people= / ?who= được viết lại).
   useEffect(() => {
     const url = writeCalendarUrl(window.location.href, { date, today: vnToday(), person, meId });
+    // OGS-208: lưới giờ này chỉ còn ở ?view=hours (trang Lịch mặc định là màn W14) — giữ view khi ghi lại URL.
+    url.searchParams.set("view", "hours");
     if (url.href !== window.location.href) window.history.replaceState(null, "", url);
   }, [date, person, meId]);
 

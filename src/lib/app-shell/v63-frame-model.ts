@@ -72,28 +72,28 @@ export function canOpenMyTeam(role: V63Role | null): boolean {
 
 // ---------- Lịch (/calendar) ----------
 
-/** 4 tab đúng thứ tự: Tháng (lịch hiện có) · Tuần (Công việc tuần) · Board · Việc (2 tab sau "Đang xây dựng"). */
+/** 4 tab đúng thứ tự: Tháng · Tuần · Board · Việc (nội dung W14 — OGS-208). */
 export const CALENDAR_TABS = ["calendar", "week", "board", "items"] as const;
 export type CalendarTabKey = (typeof CALENDAR_TABS)[number];
 
-/** Mọi ?view= mở được: 4 tab + view cũ giữ đường dẫn (tasks = Việc của tôi, team, product, waiting, live). */
-export const CALENDAR_VIEWS = ["calendar", "week", "board", "items", "team", "tasks", "product", "waiting", "live"] as const;
+/**
+ * Mọi ?view= mở được: 4 tab + view cũ giữ đường dẫn (tasks = Việc của tôi, team, product, waiting, live). OGS-208: lưới giờ cũ ở
+ * ?view=hours, "Công việc tuần" cũ ở ?view=work-week — mở được bằng link, không nằm trên thanh tab.
+ */
+export const CALENDAR_VIEWS = ["calendar", "week", "board", "items", "hours", "work-week", "team", "tasks", "product", "waiting", "live"] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
 
-/** ?view= → view. Lạ / trống → calendar (Tháng); "time" (tab cũ đã bỏ) → week. */
+/** ?view= → view. Lạ / trống → calendar (Tháng); "time" (tab cũ đã bỏ — biểu đồ giờ ở Công việc tuần) → work-week. */
 export function parseCalendarView(raw: string | string[] | undefined | null): CalendarView {
   const v = Array.isArray(raw) ? raw[0] : raw;
-  if (v === "time") return "week";
+  if (v === "time") return "work-week";
   return (CALENDAR_VIEWS as readonly string[]).includes(v ?? "") ? (v as CalendarView) : "calendar";
 }
 
-/** Tab đang sáng; null = view cũ không có tab (Việc của tôi, Toàn đội…) → thanh tab không sáng tab nào. */
+/** Tab đang sáng; null = view cũ không có tab (Việc của tôi, Toàn đội, lưới giờ, Công việc tuần…) → thanh tab không sáng tab nào. */
 export function activeCalendarTab(view: CalendarView): CalendarTabKey | null {
   return (CALENDAR_TABS as readonly string[]).includes(view) ? (view as CalendarTabKey) : null;
 }
-
-/** Tab chưa có nội dung. */
-export const CALENDAR_PLACEHOLDER_TABS: readonly CalendarTabKey[] = ["board", "items"];
 
 // ---------- Chấm công & OT (/attendance) ----------
 

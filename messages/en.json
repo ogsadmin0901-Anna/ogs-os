@@ -41,8 +41,7 @@
           "calendar": "Calendar",
           "khongTaiDuocCaLive": "Couldn't load live shifts. Check your connection, then click Try again.",
           "caLiveDuocGiaoCho": "Live shifts assigned to you today and upcoming — click Check-in when your shift starts",
-          "moTaBoard": "Tasks by status column on the calendar",
-          "moTaViec": "Task list by schedule"
+          "moTaLichW14": "One calendar, reading the same task data. No copies."
         }
       },
       "ceo": {
@@ -1129,6 +1128,122 @@
           "xong": "done",
           "caTuan": "whole week",
           "daLamUocLuong": "worked / estimated"
+        }
+      },
+      "w14": {
+        "google": {
+          "tieuDe": "Google Calendar",
+          "chuaKetNoi": "Not connected. Connect to see your Google calendar.",
+          "canKetNoiLai": "Your Google connection expired or was revoked. Reconnect to see your Google calendar.",
+          "chuaCauHinh": "Google connection isn't enabled on this server — ask an admin to set it up.",
+          "daKetNoi": "Connected {email} · {minutes, plural, =0 {just updated} one {updated # minute ago} other {updated # minutes ago}}",
+          "dangTai": "Connected {email} · loading Google calendar…",
+          "daKetNoiNgan": "Connected {email}",
+          "moGoogle": "Open Google Calendar ↗",
+          "ngatKetNoi": "Disconnect",
+          "dangNgat": "Disconnecting…",
+          "ketNoi": "Connect Google Calendar",
+          "ketNoiLai": "Reconnect Google Calendar",
+          "thuLai": "Try again",
+          "ghiChu": "Events marked G come from Google Calendar. Each person connects only their own calendar.",
+          "xacNhanTieuDe": "Disconnect Google Calendar?",
+          "xacNhanMoTa": "Google events will no longer show on the Calendar. Disconnecting also removes the connection used to create Google Meet; you'll need to reconnect to create Meet links.",
+          "khongCoTieuDe": "(No title)",
+          "loiDocGoogle": "Couldn't read your Google calendar. Items on Ogs OS still show."
+        },
+        "filter": {
+          "thang": "Month",
+          "chonThang": "Pick a month",
+          "tuNgay": "From",
+          "denNgay": "To",
+          "pic": "PIC",
+          "tatCaNhanSu": "All staff",
+          "dangTai": "Loading…",
+          "chuThich": "Colour legend by person",
+          "googleCalendar": "Google Calendar",
+          "trungMau": "Two people share the same calendar colour",
+          "khongCoKetQua": "No results for this filter.",
+          "loiThuTu": "End date must be on or after the start date.",
+          "loiQuaDai": "You can view at most {days} days at a time.",
+          "loiNgay": "Invalid date."
+        },
+        "entry": {
+          "chuaGiao": "Unassigned",
+          "goiY": "{title} · {pic}",
+          "goiYGoogle": "{title} · {pic} · open in Google Calendar",
+          "khongGio": "—"
+        },
+        "month": {
+          "mucNgay": "Items on {day}",
+          "luoiThang": "Month grid",
+          "soMuc": "{count, plural, one {# item} other {# items}}",
+          "themMuc": "+{count} more",
+          "danhSachMuc": "Items in range",
+          "ngay": "Date",
+          "muc": "Item",
+          "gioVn": "Time (VN)"
+        },
+        "week": {
+          "tuanTruoc": "Previous week",
+          "tuanSau": "Next week",
+          "ngay": "Date",
+          "muc": "Item",
+          "loai": "Type",
+          "gioVn": "Time (VN)",
+          "pic": "PIC",
+          "trangThai": "Status",
+          "loaiViec": "Task",
+          "loaiViecCon": "Subtask",
+          "loaiSuKien": "Event",
+          "loaiLive": "Live"
+        },
+        "board": {
+          "canLam": "To do",
+          "dangLam": "In progress",
+          "choDuyet": "In review",
+          "hoanThanh": "Done",
+          "tamHoan": "On hold",
+          "khongCoQuyenSua": "You can't edit this task",
+          "doiTrangThai": "Change status: {title}",
+          "khongDoiDuoc": "Couldn't change the task status"
+        },
+        "eventForm": {
+          "taoSuKien": "New event",
+          "suaSuKien": "Edit event",
+          "xemSuKien": "Event",
+          "chiXem": "View only — only the event creator can edit",
+          "tieuDe": "Title",
+          "ngay": "Date",
+          "gio": "Start and end time",
+          "gioBatDau": "Start time",
+          "gioKetThuc": "End time",
+          "nguoiThamDu": "Attendees",
+          "ghiChu": "Notes",
+          "khongCo": "None",
+          "loiTieuDe": "Enter the event title",
+          "loiNgay": "Pick a date",
+          "loiGio": "Enter start and end time",
+          "loiGioKetThuc": "End time must be at least {minutes} minutes after start time",
+          "daTao": "Event created",
+          "daLuu": "Event saved",
+          "khongLuuDuoc": "Couldn't save the event",
+          "huy": "Cancel",
+          "dong": "Close",
+          "luu": "Save",
+          "dangLuu": "Saving…"
+        },
+        "view": {
+          "khongTaiDuoc": "Couldn't load the calendar",
+          "dangTai": "Loading calendar",
+          "loiGoogle": "Couldn't read your Google calendar",
+          "daKetNoiGoogle": "Connected to Google: {email}",
+          "chuaKetNoiDuoc": "Couldn't connect to Google",
+          "daNgatGoogle": "Google Calendar disconnected",
+          "khongNgatDuoc": "Couldn't disconnect Google",
+          "thuLai": "Try again",
+          "vuotTran": "This range has too many items — only the first ones are shown. Narrow From / To to see everything.",
+          "themSuKien": "Event",
+          "themViec": "Task"
         }
       }
     },
@@ -12905,6 +13020,7 @@
     "otKyDaKhoaRoi": "Period {period} is already locked",
     "otChuaToiKy": "Period {period} hasn't started, it can't be locked yet",
     "otKyKhongCoNhanVien": "Period {period} has no employees to lock",
+    "khongNgatDuocKetNoiGoogle": "Couldn't disconnect Google, please try again",
     "nguongCanhBaoPhaiLaSoNguyenDuong": "Alert thresholds must be positive whole numbers, at most {max}",
     "canhBaoNayKhongCon": "This alert no longer exists — reload the page",
     "maCanhBaoKhongHopLe": "Invalid alert key"

@@ -1,0 +1,387 @@
+import type { WorkItemStatus } from "@prisma/client";
+import { addDays, calendarWeekStart, isYmd, vnMinuteOfDay, vnYmd, type Ymd } from "@/lib/calendar-time";
+import { daysInMonth, monthStart } from "@/lib/calendar-month";
+import type { MyWorkEntry } from "@/lib/my-work-types";
+
+// OGS-208 — trang Lịch V6.3 (W14): 4 tab Tháng · Tuần · Board · Việc đọc CÙNG dữ liệu với màn Công việc (không bản sao việc).
+// THUẦN (client + server dùng chung), test: calendar-w14-model.test.ts. Luật (spec mục 5–7):
+//  - Mục lịch dựng lúc đọc: Việc / Việc con (hạn — giờ VN), Sự kiện OS (form W30 = TimeBlock), Live (ca live = TimeBlock isLiveShift),
+//    Sự kiện Google (chỉ đọc, không lưu DB).
+//  - Thanh lọc Tháng · Từ ngày · Đến ngày · PIC áp cho cả 4 tab; chọn Tháng → Từ / Đến về ngày đầu / cuối tháng.
+//  - Màu nhân sự: bảng 12 màu cố định theo mã nhân sự (id người dùng) — không lưu cột màu (G-màu). 2 người đang hiện trùng màu → báo.
+//  - Board: đúng 5 cột Cần làm · Đang làm · Chờ duyệt · Hoàn thành · Tạm hoãn; chỉ Việc / Việc con, không Đã hủy, không Sự kiện / Live.
+
+/** Từ / Đến tối đa (ngày, tính cả 2 đầu) — chặn truy vấn quá rộng. */
+export const CALENDAR_W14_MAX_DAYS = 93;
+
+export type CalendarW14Kind = "task" | "subtask" | "event" | "live";
+export type CalendarW14Source = "os" | "google";
+
+export interface CalendarW14Person {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+}
+
+/** Sự kiện OS (TimeBlock không gắn việc) hoặc ca live (TimeBlock isLiveShift) — server đã ẩn nội dung người xem không được thấy. */
+export interface CalendarOsEvent {
+  id: string;
+  title: string;
+  notes: string | null;
+  /** ISO instant. */
+  startAt: string;
+  /** ISO instant. */
+  endAt: string;
+  /** Chủ lịch (PIC). */
+  owner: CalendarW14Person;
+  attendees: CalendarW14Person[];
+  isLive: boolean;
+  /** Người xem sửa được (server quyết — người tạo / chủ lịch / người xếp lịch hộ). */
+  canEdit: boolean;
+}
+
+/** Sự kiện trên Google Calendar của CHÍNH người xem (chỉ đọc). */
+export interface GoogleCalendarEvent {
+  id: string;
+  title: string;
+  /** Ngày bắt đầu theo giờ VN. */
+  day: Ymd;
+  /** "HH:mm" giờ VN — null = cả ngày. */
+  time: string | null;
+  endTime: string | null;
+  /** Link mở sự kiện trên Google (htmlLink). */
+  link: string | null;
+}
+
+/** Kết quả đọc Google Calendar của người xem. */
+export type GoogleCalendarRead =
+  | { status: "not-configured" }
+  | { status: "disconnected" }
+  /** Token hết hạn / bị thu hồi → phải kết nối lại; không có mục G. */
+  | { status: "reconnect" }
+  | { status: "error"; email: string; message: string }
+  | { status: "ok"; email: string; fetchedAt: string; events: GoogleCalendarEvent[] };
+
+/** Dữ liệu OS của trang Lịch trong [from, to]. */
+export interface CalendarW14Data {
+  from: Ymd;
+  to: Ymd;
+  me: CalendarW14Person;
+  /** Danh sách lọc PIC — chỉ người mình được xem (server quyết theo phạm vi Công việc). */
+  people: CalendarW14Person[];
+  /** Mọi người dùng đang hoạt động — chọn Người tham dự ở form W30. */
+  attendeeOptions: CalendarW14Person[];
+  /** Việc / Việc con có hạn trong khoảng — cùng bản ghi màn Công việc. */
+  tasks: MyWorkEntry[];
+  /** Khoá "item:<id>" / "subtask:<id>" người xem đổi được trạng thái (gợi ý cho Board — máy chủ vẫn kiểm). */
+  editableKeys: string[];
+  events: CalendarOsEvent[];
+  /** Mở việc bằng trang chỉ xem /all-work/<id> (Toàn công ty, người xem không phải Admin hệ thống). */
+  readOnlyOpen: boolean;
+  capped: boolean;
+  loadedAt: string;
+}
+
+/** 1 mục trên lịch (dựng lúc đọc). */
+export interface CalendarW14Entry {
+  /** "task:<id>" · "subtask:<id>" · "event:<id>" · "live:<id>" · "google:<id>". */
+  key: string;
+  kind: CalendarW14Kind;
+  source: CalendarW14Source;
+  id: string;
+  day: Ymd;
+  /** "HH:mm" giờ VN — null = không có giờ (hạn cả ngày / sự kiện cả ngày). */
+  time: string | null;
+  endTime: string | null;
+  title: string;
+  /** PIC (người làm / chủ lịch); Google = người xem. */
+  pic: CalendarW14Person | null;
+  /** Người khớp lọc PIC: PIC + người tham dự. */
+  personIds: string[];
+  /** Sự kiện / Live / Google không có trạng thái. */
+  status: WorkItemStatus | null;
+  /** Google: link mở sự kiện. */
+  link: string | null;
+}
+
+// ---------- Khoảng ngày ----------
+
+export interface DayRange {
+  from: Ymd;
+  to: Ymd;
+}
+
+/** Tháng "YYYY-MM" của 1 ngày. */
+export const monthKeyOf = (ymd: Ymd): string => ymd.slice(0, 7);
+
+/** Ngày đầu / cuối của tháng chứa `ymd`. */
+export function monthRange(ymd: Ymd): DayRange {
+  const from = monthStart(ymd);
+  const [y, m] = from.split("-").map(Number);
+  return { from, to: `${from.slice(0, 8)}${String(daysInMonth(y, m)).padStart(2, "0")}` };
+}
+
+/** Số ngày của khoảng (tính cả 2 đầu). */
+export function rangeDays(range: DayRange): number {
+  return Math.round((Date.parse(`${range.to}T00:00:00Z`) - Date.parse(`${range.from}T00:00:00Z`)) / 86_400_000) + 1;
+}
+
+/** Lỗi khoảng Từ / Đến (khoá i18n) — null = hợp lệ. */
+export function rangeError(range: DayRange): "invalid" | "order" | "tooLong" | null {
+  if (!isYmd(range.from) || !isYmd(range.to)) return "invalid";
+  if (range.from > range.to) return "order";
+  if (rangeDays(range) > CALENDAR_W14_MAX_DAYS) return "tooLong";
+  return null;
+}
+
+export const inRange = (day: Ymd, range: DayRange): boolean => day >= range.from && day <= range.to;
+
+// ---------- Màu nhân sự (12 màu cố định) ----------
+
+export interface PersonColor {
+  /** Viền / chấm / thanh màu. */
+  solid: string;
+  /** Nền nhạt cùng màu. */
+  soft: string;
+}
+
+/** Bảng 12 màu (thứ tự cố định — đổi thứ tự = đổi màu mọi người). */
+export const PERSON_COLORS: readonly PersonColor[] = [
+  { solid: "#7c3aed", soft: "#f3e8ff" },
+  { solid: "#2563eb", soft: "#dbeafe" },
+  { solid: "#ea580c", soft: "#ffedd5" },
+  { solid: "#16a34a", soft: "#dcfce7" },
+  { solid: "#db2777", soft: "#fce7f3" },
+  { solid: "#0d9488", soft: "#ccfbf1" },
+  { solid: "#ca8a04", soft: "#fef9c3" },
+  { solid: "#4f46e5", soft: "#e0e7ff" },
+  { solid: "#dc2626", soft: "#fee2e2" },
+  { solid: "#0891b2", soft: "#cffafe" },
+  { solid: "#65a30d", soft: "#ecfccb" },
+  { solid: "#9333ea", soft: "#fae8ff" },
+];
+
+/** Màu của sự kiện Google (chữ G) — xám trung tính, không lẫn với màu nhân sự. */
+export const GOOGLE_COLOR: PersonColor = { solid: "#475569", soft: "#f1f5f9" };
+
+/** Vị trí màu của 1 nhân sự (FNV-1a trên mã nhân sự) — ổn định giữa server / trình duyệt / các lần tải. */
+export function personColorIndex(personId: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < personId.length; i++) {
+    hash ^= personId.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash % PERSON_COLORS.length;
+}
+
+export const personColor = (personId: string): PersonColor => PERSON_COLORS[personColorIndex(personId)];
+
+/** Màu của 1 mục: Google → xám; còn lại theo PIC (chưa giao → xám nhạt). */
+export function entryColor(entry: Pick<CalendarW14Entry, "source" | "pic">): PersonColor {
+  if (entry.source === "google") return GOOGLE_COLOR;
+  return entry.pic ? personColor(entry.pic.id) : GOOGLE_COLOR;
+}
+
+/** Các cặp nhân sự đang hiện bị trùng màu (theo thứ tự danh sách; mỗi người chỉ ghép với người đầu tiên cùng màu). */
+export function colorClashes<P extends { id: string }>(people: readonly P[]): Array<[P, P]> {
+  const first = new Map<number, P>();
+  const out: Array<[P, P]> = [];
+  for (const person of people) {
+    const index = personColorIndex(person.id);
+    const owner = first.get(index);
+    if (owner) out.push([owner, person]);
+    else first.set(index, person);
+  }
+  return out;
+}
+
+// ---------- Dựng mục lịch ----------
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const hhmm = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+
+/** Việc / Việc con có hạn → mục lịch (ngày = hạn, giờ = giờ hạn). Không có hạn → null. */
+export function taskEntry(entry: MyWorkEntry): CalendarW14Entry | null {
+  if (!entry.deadline) return null;
+  const kind: CalendarW14Kind = entry.kind === "item" ? "task" : "subtask";
+  return {
+    key: `${kind}:${entry.id}`,
+    kind,
+    source: "os",
+    id: entry.id,
+    day: entry.deadline,
+    time: entry.deadlineTime ?? null,
+    endTime: null,
+    title: entry.title,
+    pic: entry.assignee ? { id: entry.assignee.id, name: entry.assignee.name } : null,
+    personIds: entry.assignee ? [entry.assignee.id] : [],
+    status: entry.status,
+    link: null,
+  };
+}
+
+/** Sự kiện OS / Live → mục lịch (ngày + giờ bắt đầu / kết thúc theo giờ VN). */
+export function osEventEntry(event: CalendarOsEvent): CalendarW14Entry {
+  const start = new Date(event.startAt);
+  const end = new Date(event.endAt);
+  const kind: CalendarW14Kind = event.isLive ? "live" : "event";
+  const day = vnYmd(start);
+  const endMin = vnYmd(end) === day ? vnMinuteOfDay(end) : 24 * 60;
+  return {
+    key: `${kind}:${event.id}`,
+    kind,
+    source: "os",
+    id: event.id,
+    day,
+    time: hhmm(vnMinuteOfDay(start)),
+    endTime: endMin >= 24 * 60 ? "24:00" : hhmm(endMin),
+    title: event.title,
+    pic: { id: event.owner.id, name: event.owner.name },
+    personIds: [event.owner.id, ...event.attendees.map((a) => a.id)],
+    status: null,
+    link: null,
+  };
+}
+
+/** Sự kiện Google của người xem → mục lịch (PIC = người xem). */
+export function googleEntry(event: GoogleCalendarEvent, me: CalendarW14Person): CalendarW14Entry {
+  return {
+    key: `google:${event.id}`,
+    kind: "event",
+    source: "google",
+    id: event.id,
+    day: event.day,
+    time: event.time,
+    endTime: event.endTime,
+    title: event.title,
+    pic: { id: me.id, name: me.name },
+    personIds: [me.id],
+    status: null,
+    link: event.link,
+  };
+}
+
+/** Thứ tự trong ngày: có giờ trước (theo giờ), mục không giờ sau; rồi theo tiêu đề. */
+export function compareEntries(a: CalendarW14Entry, b: CalendarW14Entry): number {
+  if (a.day !== b.day) return a.day < b.day ? -1 : 1;
+  const at = a.time ?? "99:99";
+  const bt = b.time ?? "99:99";
+  if (at !== bt) return at < bt ? -1 : 1;
+  return a.title.localeCompare(b.title, "vi") || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+}
+
+/** Gộp mọi nguồn thành danh sách mục lịch đã sắp (Google chỉ khi đã kết nối và đọc được). */
+export function buildEntries(
+  data: Pick<CalendarW14Data, "tasks" | "events" | "me">,
+  google: readonly GoogleCalendarEvent[],
+): CalendarW14Entry[] {
+  return [
+    ...data.tasks.flatMap((task) => taskEntry(task) ?? []),
+    ...data.events.map(osEventEntry),
+    ...google.map((event) => googleEntry(event, data.me)),
+  ].sort(compareEntries);
+}
+
+// ---------- Lọc ----------
+
+export interface CalendarW14Filter {
+  range: DayRange;
+  /** null = Tất cả nhân sự. */
+  pic: string | null;
+}
+
+export const matchesPic = (entry: Pick<CalendarW14Entry, "personIds">, pic: string | null): boolean =>
+  pic === null || entry.personIds.includes(pic);
+
+/** Mục khớp bộ lọc (khoảng Từ / Đến + PIC). */
+export function filterEntries<E extends Pick<CalendarW14Entry, "day" | "personIds">>(entries: readonly E[], filter: CalendarW14Filter): E[] {
+  return entries.filter((entry) => inRange(entry.day, filter.range) && matchesPic(entry, filter.pic));
+}
+
+/** Việc (bản ghi màn Công việc) khớp bộ lọc — tab Việc / Board. */
+export function filterTasks(tasks: readonly MyWorkEntry[], filter: CalendarW14Filter): MyWorkEntry[] {
+  return tasks.filter(
+    (task) => task.deadline !== null && inRange(task.deadline, filter.range) && (filter.pic === null || task.assignee?.id === filter.pic),
+  );
+}
+
+/** Mục theo ngày. */
+export function groupByDay<E extends { day: Ymd }>(entries: readonly E[]): Map<Ymd, E[]> {
+  const out = new Map<Ymd, E[]>();
+  for (const entry of entries) {
+    const list = out.get(entry.day);
+    if (list) list.push(entry);
+    else out.set(entry.day, [entry]);
+  }
+  return out;
+}
+
+/** Hàng chú thích: nhân sự có mục trong khoảng (trước lọc PIC), sắp theo tên. PIC đang lọc luôn có mặt. */
+export function legendPeople(
+  entries: readonly CalendarW14Entry[],
+  people: readonly CalendarW14Person[],
+  range: DayRange,
+  pic: string | null,
+): CalendarW14Person[] {
+  const ids = new Set(entries.filter((e) => e.source === "os" && inRange(e.day, range) && e.pic).map((e) => e.pic!.id));
+  if (pic) ids.add(pic);
+  const byId = new Map(people.map((p) => [p.id, p]));
+  for (const entry of entries) if (entry.pic && !byId.has(entry.pic.id)) byId.set(entry.pic.id, entry.pic);
+  return [...ids]
+    .flatMap((id) => byId.get(id) ?? [])
+    .sort((a, b) => a.name.localeCompare(b.name, "vi") || (a.id < b.id ? -1 : 1));
+}
+
+// ---------- Tab Tháng ----------
+
+/** Các tuần (T2 → CN) phủ trọn khoảng Từ / Đến — lưới tab Tháng. */
+export function gridWeeks(range: DayRange): Ymd[][] {
+  const weeks: Ymd[][] = [];
+  const last = range.to;
+  for (let start = calendarWeekStart(range.from); start <= last; start = addDays(start, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(start, i)));
+  }
+  return weeks;
+}
+
+// ---------- Tab Tuần ----------
+
+/** Tuần đầu tiên hiện ở tab Tuần: tuần chứa hôm nay nếu hôm nay trong khoảng, không thì tuần chứa ngày Từ. */
+export function initialWeek(range: DayRange, today: Ymd): Ymd {
+  return calendarWeekStart(inRange(today, range) ? today : range.from);
+}
+
+/** Tuần có giao với khoảng Từ / Đến không (nút ‹ › khoá khi tuần kề nằm ngoài khoảng). */
+export function weekOverlaps(weekStart: Ymd, range: DayRange): boolean {
+  return weekStart <= range.to && addDays(weekStart, 6) >= range.from;
+}
+
+// ---------- Tab Board ----------
+
+/** 5 cột Board đúng thứ tự (spec mục 5) — ánh xạ sang WorkItem.status theo nhãn màn Công việc. */
+export const BOARD_COLUMNS = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED"] as const satisfies readonly WorkItemStatus[];
+export type BoardColumn = (typeof BOARD_COLUMNS)[number];
+
+export const isBoardColumn = (status: string): status is BoardColumn => (BOARD_COLUMNS as readonly string[]).includes(status);
+
+/** Khoá việc dùng chung với editableKeys / drawer ("item:<id>" / "subtask:<id>"). */
+export const taskKeyOf = (task: Pick<MyWorkEntry, "kind" | "id">): string => `${task.kind}:${task.id}`;
+
+/** Việc theo cột Board (Đã hủy bị bỏ). `override` = trạng thái đổi tại chỗ đang chờ máy chủ. */
+export function boardColumns(tasks: readonly MyWorkEntry[], override: ReadonlyMap<string, WorkItemStatus> = new Map()): Record<BoardColumn, MyWorkEntry[]> {
+  const out = Object.fromEntries(BOARD_COLUMNS.map((c) => [c, [] as MyWorkEntry[]])) as Record<BoardColumn, MyWorkEntry[]>;
+  for (const task of tasks) {
+    const status = override.get(taskKeyOf(task)) ?? task.status;
+    if (isBoardColumn(status)) out[status].push(status === task.status ? task : { ...task, status });
+  }
+  return out;
+}
+
+// ---------- Google ----------
+
+/** "cập nhật x phút trước" — số phút (không âm) từ lần máy chủ lấy gần nhất. */
+export function minutesSince(fetchedAt: string, now: number): number {
+  const at = Date.parse(fetchedAt);
+  if (Number.isNaN(at)) return 0;
+  return Math.max(0, Math.floor((now - at) / 60_000));
+}
