@@ -25,7 +25,9 @@ export interface OtApiContext<P> {
 }
 
 export function otRoute<P = Record<string, never>>(handler: (ctx: OtApiContext<P>) => Promise<Response>) {
-  return async (request: NextRequest, route?: { params?: Promise<P> }): Promise<Response> => {
+  // Tham số thứ 2 phải đúng kiểu RouteContext của Next ({ params: Promise<P> }, bắt buộc) — kiểu tuỳ chọn làm `next build` báo route
+  // [id] sai kiểu (OGS-195 làm hỏng phát hành 23/12).
+  return async (request: NextRequest, route: { params: Promise<P> }): Promise<Response> => {
     const bearer = mobileBearerToken(request.headers.get("authorization"));
     if (request.method !== "GET" && !bearer && !isSameOrigin(request.headers.get("origin"), request.headers.get("host"))) {
       return NextResponse.json({ error: "cross_site" }, { status: 403, headers: OT_NO_STORE });
@@ -35,7 +37,7 @@ export function otRoute<P = Record<string, never>>(handler: (ctx: OtApiContext<P
     try {
       const { success } = await rateLimit(`ratelimit:api-v1-ot:${session.user.id}`, REQUESTS_PER_MINUTE, 60);
       if (!success) return NextResponse.json({ error: "rate_limited" }, { status: 429, headers: OT_NO_STORE });
-      const params = ((await route?.params) ?? {}) as P;
+      const params = ((await route.params) ?? {}) as P;
       return await handler({ session, actor: await otActorOf(session.user.id), request, params, now: new Date() });
     } catch (err) {
       if (err instanceof OtError) {
