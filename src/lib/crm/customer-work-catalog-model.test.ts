@@ -61,6 +61,13 @@ test("projectBrandId: chỉ phụ lục của chính khách này mới cho Nhãn
   assert.equal(projectBrandId({}, "c1"), null);
 });
 
+test("projectBrandId (OGS-218): Nhãn lưu ở dự án thắng phụ lục; Nhãn của khách khác → không nhãn", () => {
+  assert.equal(projectBrandId({ brand: { id: "b3", customerId: "c1" } }, "c1"), "b3");
+  assert.equal(projectBrandId({ brand: { id: "b3", customerId: "c1" }, annex: { brandId: "b1", clientId: "c1" } }, "c1"), "b3");
+  assert.equal(projectBrandId({ brand: { id: "b3", customerId: "c9" }, annex: { brandId: "b1", clientId: "c1" } }, "c1"), null);
+  assert.equal(projectBrandId({ brand: null, annex: { brandId: "b1", clientId: "c1" } }, "c1"), "b1");
+});
+
 test("cây: Nhãn → Dự án từ phụ lục → Việc; dự án không cấp từ phụ lục vào 'Chưa gắn nhãn' (AC6)", () => {
   const groups = buildCatalogTree({
     brands: [brand("b2", "Nhãn B"), brand("b1", "Nhãn A")],

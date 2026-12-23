@@ -79,19 +79,26 @@ export async function loadBrandPage(session: AuthSession, spaceId: string, custo
 // ---------- PRJ cấp từ Nhãn ----------
 
 /**
- * PRJ cấp từ Nhãn: theo phụ lục của Nhãn (space_project.annex_id hoặc annexes.project_id), hoặc theo hợp đồng không có phụ lục
- * (space_project.contract_id) — dự án loại này không lưu Nhãn, nên nhận ra qua việc trước ký của Nhãn đã gắn vào Epic chung của PRJ khi cấp
- * (annex-server.ts attachPreSignTasks). PRJ theo hợp đồng chưa gắn việc nào của Nhãn thì không nhận ra được.
+ * PRJ cấp từ Nhãn (OGS-218): dự án có Nhãn (space_project.brand_id — ghi lúc cấp PRJ) = Nhãn này. Dự án TRỐNG Nhãn (dự án cũ chưa điền
+ * được) nhận theo cách cũ: theo phụ lục của Nhãn (space_project.annex_id hoặc annexes.project_id), hoặc theo hợp đồng không có phụ lục
+ * (space_project.contract_id) qua việc trước ký của Nhãn đã gắn vào Epic chung của PRJ khi cấp (annex-server.ts attachPreSignTasks).
+ * Dự án đã có Nhãn khác thì không bao giờ hiện ở Nhãn này.
  */
 export function brandIssuedProjectWhere(customerId: string, brandId: string): Prisma.SpaceProjectWhereInput {
   return {
     OR: [
-      { annex: { is: { brandId } } },
-      { issuedAnnex: { is: { brandId } } },
+      { brandId },
       {
-        contractId: { not: null },
-        crmCustomerLinks: { some: { customerId } },
-        epics: { some: { workItem: { children: { some: { brandId } } } } },
+        brandId: null,
+        OR: [
+          { annex: { is: { brandId } } },
+          { issuedAnnex: { is: { brandId } } },
+          {
+            contractId: { not: null },
+            crmCustomerLinks: { some: { customerId } },
+            epics: { some: { workItem: { children: { some: { brandId } } } } },
+          },
+        ],
       },
     ],
   };

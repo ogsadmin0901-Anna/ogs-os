@@ -50,6 +50,7 @@ const PROJECT_SELECT = {
   status: true,
   space: { select: { name: true } },
   owner: PERSON,
+  brand: { select: { id: true, customerId: true } },
   annex: ANNEX_REF,
   issuedAnnex: ANNEX_REF,
 } satisfies Prisma.SpaceProjectSelect;

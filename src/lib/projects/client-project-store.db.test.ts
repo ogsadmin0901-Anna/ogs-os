@@ -2,7 +2,15 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { PrismaClient } from "@prisma/client";
 import { dbNameOf, PROD_DB_NAME } from "../../../prisma/db-guard";
-import { createAnnex, issueAnnexProject, setAnnexSignedFile, stepAnnex, type IssueHooks } from "@/lib/annexes/annex-store";
+import {
+  createAnnex,
+  issueAnnexProject,
+  issueContractProject,
+  setAnnexSignedFile,
+  setContractSignedFile,
+  stepAnnex,
+  type IssueHooks,
+} from "@/lib/annexes/annex-store";
 import { createPlan } from "@/lib/budgets/budget-store";
 import { BudgetError } from "@/lib/budgets/budget-model";
 import { PROJECT_ENDED_STATUS, PROJECT_LIFECYCLE_MSG, ProjectLifecycleError } from "./client-project-model";
@@ -10,8 +18,8 @@ import { closeClientProject, renewClientProject } from "./client-project-store";
 
 // OGS-212 trên Postgres THẬT với dữ liệu giả — AC3 (gia hạn thiếu file ký / khác Nhãn → không lưu, không có PRJ nháp; đủ → PRJ mới nối PRJ cũ,
 // chỉ có Dịch vụ + PIC, không có việc / hợp đồng của PRJ cũ; gia hạn lần 2 → 409), AC4 (Đóng → Đã kết thúc; đóng lần 2 → 409; thêm ngân sách
-// tháng mới cho PRJ đó → 422).
-// Chỉ chạy khi có DB thử (đã prisma db push + các file prisma/sql, gồm 2026-12-23-ogs212-project-close-renew.sql):
+// tháng mới cho PRJ đó → 422). OGS-218 AC2: PRJ cấp từ hợp đồng lưu Nhãn → gia hạn sang Nhãn khác → 422; PRJ cũ trống Nhãn → chỉ kiểm cùng Khách.
+// Chỉ chạy khi có DB thử (đã prisma db push + các file prisma/sql, gồm 2026-12-23-ogs212-project-close-renew.sql và 2026-12-23-ogs218-project-brand.sql):
 //   CLIENT_PROJECT_TEST_DATABASE_URL=postgresql://…/agt_x node --import tsx --test src/lib/projects/client-project-store.db.test.ts
 // Từ chối DB thật (tên bắt đầu bằng "ogs_os"). Dữ liệu thử mang hậu tố riêng, xoá sau khi chạy.
 
@@ -167,4 +175,58 @@ test("AC3: gia hạn đủ → PRJ mới nối PRJ cũ, chỉ có Dịch vụ + 
   );
   const stillSigned = await db.annex.findUniqueOrThrow({ where: { id: again.id }, select: { status: true, projectId: true } });
   assert.deepEqual(stillSigned, { status: "SIGNED", projectId: null }, "phụ lục lần 2 không bị cấp");
+});
+
+/** PRJ cấp thẳng từ hợp đồng (không phụ lục) cho Nhãn `brandId` — OGS-218. */
+async function contractProject(brandId: string, label: string) {
+  const cc = await db.finCostCenter.upsert({ where: { code: "ZZ1" }, create: { code: "ZZ1", name: "Thử" }, update: {}, select: { id: true } });
+  const c = await db.finContract.create({
+    data: { code: `ZZ${TAG}${label}`.slice(0, 20), title: `HĐ ${label}`, status: "Đã ký", billingFrequency: "Chưa nhập", costCenterId: cc.id },
+  });
+  await setContractSignedFile(db, { contractId: c.id, signedFileUrl: file(`hd-${label}`) });
+  const issued = await issueContractProject(db, { contractId: c.id, brandId, userId: financeId }, hooks);
+  return issued.projectId;
+}
+
+test("OGS-218 AC2: PRJ cấp từ hợp đồng có Nhãn → gia hạn sang Nhãn khác bị từ chối (422), cùng Nhãn → được", { skip }, async () => {
+  const customer = await db.crmCustomer.create({ data: { name: `ZZTEST PRJ hd ${TAG}`, spaceId: crmSpaceId } });
+  const brand = await db.customerBrand.create({ data: { customerId: customer.id, name: "Nhãn HĐ" } });
+  const otherBrand = await db.customerBrand.create({ data: { customerId: customer.id, name: "Nhãn HĐ khác" } });
+  const projectId = await contractProject(brand.id, "h1");
+  const row = await db.spaceProject.findUniqueOrThrow({ where: { id: projectId }, select: { brandId: true } });
+  assert.equal(row.brandId, brand.id, "PRJ cấp từ hợp đồng lưu Nhãn");
+
+  const before = await db.spaceProject.count({ where: { spaceId: crmSpaceId } });
+  const other = await signedAnnex(customer.id, otherBrand.id, "hd-other");
+  await assert.rejects(
+    renewClientProject(db, { projectId, userId: financeId, renew: { annexId: other.id, startDate: null, endDate: null, services: [] } }, hooks),
+    (err) => statusOf(err) === 422 && (err as Error).message === PROJECT_LIFECYCLE_MSG.annexOtherBrand,
+  );
+  assert.equal(await db.spaceProject.count({ where: { spaceId: crmSpaceId } }), before, "không có PRJ nháp");
+
+  const same = await signedAnnex(customer.id, brand.id, "hd-same");
+  const out = await renewClientProject(db, { projectId, userId: financeId, renew: { annexId: same.id, startDate: null, endDate: null, services: [] } }, hooks);
+  const created = await db.spaceProject.findUniqueOrThrow({ where: { id: out.projectId }, select: { brandId: true, predecessorProjectId: true } });
+  assert.deepEqual(created, { brandId: brand.id, predecessorProjectId: projectId }, "PRJ gia hạn lưu Nhãn của phụ lục mới");
+});
+
+test("OGS-218: PRJ cũ cấp từ hợp đồng trống Nhãn → gia hạn giữ luật cũ (chỉ kiểm cùng Khách)", { skip }, async () => {
+  const customer = await db.crmCustomer.create({ data: { name: `ZZTEST PRJ hd-cu ${TAG}`, spaceId: crmSpaceId } });
+  const brand = await db.customerBrand.create({ data: { customerId: customer.id, name: "Nhãn cũ" } });
+  const otherBrand = await db.customerBrand.create({ data: { customerId: customer.id, name: "Nhãn cũ khác" } });
+  const projectId = await contractProject(brand.id, "h2");
+  // Như dữ liệu trước OGS-218: cột Nhãn trống.
+  await db.spaceProject.update({ where: { id: projectId }, data: { brandId: null } });
+
+  const foreignCustomer = await db.crmCustomer.create({ data: { name: `ZZTEST PRJ hd-cu2 ${TAG}`, spaceId: crmSpaceId } });
+  const foreignBrand = await db.customerBrand.create({ data: { customerId: foreignCustomer.id, name: "Nhãn khách khác" } });
+  const foreign = await signedAnnex(foreignCustomer.id, foreignBrand.id, "hd-cu-foreign");
+  await assert.rejects(
+    renewClientProject(db, { projectId, userId: financeId, renew: { annexId: foreign.id, startDate: null, endDate: null, services: [] } }, hooks),
+    (err) => statusOf(err) === 422,
+    "khác Khách vẫn bị chặn",
+  );
+  const annex = await signedAnnex(customer.id, otherBrand.id, "hd-cu-ok");
+  const out = await renewClientProject(db, { projectId, userId: financeId, renew: { annexId: annex.id, startDate: null, endDate: null, services: [] } }, hooks);
+  assert.ok(out.created, "trống Nhãn → không kiểm Nhãn");
 });

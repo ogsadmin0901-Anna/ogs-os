@@ -404,12 +404,17 @@ export interface AutoTaskInput {
   /** Hạn ngày "YYYY-MM-DD". */
   deadline: string | null;
   docUrl: string | null;
+  /**
+   * Người làm do luật nghiệp vụ chọn (vd Finance cho việc Soạn phụ lục — OGS-218); null = chưa giao ai. Nơi gọi tự chọn người thật (không
+   * bot, chưa khoá) — KHÔNG kiểm thành viên space ở đây, không tự thêm vào space.
+   */
+  assigneeId?: string | null;
 }
 
 /**
  * Kế hoạch tạo việc hệ thống tự sinh — KHÔNG kiểm quyền Không gian / thành viên space của người gọi (luật nghiệp vụ đã quyết việc phải có,
  * vd Quản lý lưu xác nhận báo giá sinh việc FIN dù không ở space HR & FIN). Chỉ dùng cho việc do hệ thống sinh, nơi gọi đã kiểm quyền thao
- * tác gốc. Người tạo = người gọi, chưa giao ai, trạng thái Cần làm. Ghi bằng writeTaskCore trong giao dịch của nơi gọi, xong gọi finishTaskCore.
+ * tác gốc. Người tạo = người gọi, người làm = `assigneeId` (không có → chưa giao ai), trạng thái Cần làm. Ghi bằng writeTaskCore trong giao dịch của nơi gọi, xong gọi finishTaskCore.
  */
 export function planAutoTaskCore(session: AuthSession, input: AutoTaskInput): TaskCorePlan {
   const description = quickCreateDescription(input.description) ?? null;
@@ -434,6 +439,7 @@ export function planAutoTaskCore(session: AuthSession, input: AutoTaskInput): Ta
         area: input.area,
         workspace: input.workspace,
         brandId: input.brandId,
+        assigneeId: input.assigneeId ?? null,
         ...(input.opsGroup ? { opsGroup: input.opsGroup } : {}),
         ...(input.docUrl ? { docUrl: input.docUrl } : {}),
       },

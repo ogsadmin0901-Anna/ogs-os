@@ -94,11 +94,19 @@ export interface CatalogGroupNode {
 
 export const UNBRANDED_GROUP = "__unbranded";
 
-/** Nhãn của dự án theo phụ lục: phụ lục của chính khách này mới tính (phụ lục của khách khác → không nhãn). */
+/**
+ * Nhãn của dự án: Nhãn lưu ở dự án (OGS-218, ghi lúc cấp PRJ); dự án cũ trống → theo phụ lục. Chỉ Nhãn / phụ lục của chính khách này mới
+ * tính (của khách khác → không nhãn).
+ */
 export function projectBrandId(
-  project: { annex?: { brandId: string; clientId: string } | null; issuedAnnex?: { brandId: string; clientId: string } | null },
+  project: {
+    brand?: { id: string; customerId: string } | null;
+    annex?: { brandId: string; clientId: string } | null;
+    issuedAnnex?: { brandId: string; clientId: string } | null;
+  },
   customerId: string,
 ): string | null {
+  if (project.brand) return project.brand.customerId === customerId ? project.brand.id : null;
   for (const a of [project.annex, project.issuedAnnex]) if (a && a.clientId === customerId) return a.brandId;
   return null;
 }

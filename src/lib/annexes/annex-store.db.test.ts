@@ -161,6 +161,7 @@ test("AC3: phụ lục Đã ký — cấp 2 lần nối tiếp → 1 PRJ, lần 
   const project = await db.spaceProject.findUniqueOrThrow({ where: { id: first.projectId } });
   assert.equal(project.contractStatus, "Đang thực hiện");
   assert.equal(project.annexId, annex.id);
+  assert.equal(project.brandId, brand.id, "OGS-218: PRJ lưu Nhãn của phụ lục");
   const a = await db.annex.findUniqueOrThrow({ where: { id: annex.id } });
   assert.equal(a.status, "PROJECT_ISSUED");
   assert.equal(a.projectId, first.projectId);
@@ -212,6 +213,11 @@ test("AC4: hợp đồng không phụ lục — chưa có file ký → 422; có 
   const p = await db.spaceProject.findUniqueOrThrow({ where: { id: r1.projectId } });
   assert.equal(p.contractStatus, "Đang thực hiện");
   assert.equal(p.spaceId, customer.spaceId);
+  assert.equal(p.brandId, brand.id, "OGS-218: PRJ cấp từ hợp đồng lưu Nhãn chọn ở form cấp");
+  // Nhãn bị xoá → cột Nhãn của PRJ về trống, PRJ còn nguyên.
+  await db.customerBrand.delete({ where: { id: brand.id } });
+  const orphan = await db.spaceProject.findUniqueOrThrow({ where: { id: r1.projectId }, select: { brandId: true, contractId: true } });
+  assert.deepEqual(orphan, { brandId: null, contractId: c.id });
 });
 
 test("Hợp đồng đã gắn dự án theo cách cũ → coi như đã cấp, trả dự án đó; Phụ lục cũ → 422", { skip }, async () => {
