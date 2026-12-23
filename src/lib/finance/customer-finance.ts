@@ -50,8 +50,21 @@ export async function loadCustomerFinance(spaceId: string, customerId: string): 
   const links = await db.crmCustomerProject.findMany({ where: { customerId: cid }, select: { projectId: true } });
   const projectIds = links.map((l) => l.projectId);
   const [viewer, canSee] = await Promise.all([financeViewerOf(session.user.id), viewerCanSeeMoney(session.user.id)]);
+  return buildFinance(projectIds, canSee, viewer.canView);
+}
+
+/**
+ * OGS-212 — khối Hợp đồng & Thanh toán của 1 dự án khách (tab Phụ lục & file, Chi tiết số liệu ở Tổng quan): cùng dữ liệu + cắt theo quyền như
+ * tab của hồ sơ khách, chỉ hợp đồng / phụ lục / hóa đơn gắn PRJ này. Nơi gọi đã kiểm quyền xem tab / xem tiền (client-project-server.ts).
+ */
+export async function loadProjectFinance(userId: string, projectId: string): Promise<CustomerFinance> {
+  const [viewer, canSee] = await Promise.all([financeViewerOf(userId), viewerCanSeeMoney(userId)]);
+  return buildFinance([projectId], canSee, viewer.canView);
+}
+
+async function buildFinance(projectIds: string[], canSee: boolean, canOpenFinance: boolean): Promise<CustomerFinance> {
   if (projectIds.length === 0) {
-    return { totals: cutCollectionDetail({ gross: 0, received: 0, outstanding: 0 }, canSee), contracts: [], canOpenFinance: viewer.canView, canSeeMoney: canSee };
+    return { totals: cutCollectionDetail({ gross: 0, received: 0, outstanding: 0 }, canSee), contracts: [], canOpenFinance, canSeeMoney: canSee };
   }
 
   const today = vnDateOnly();
@@ -88,5 +101,5 @@ export async function loadCustomerFinance(spaceId: string, customerId: string): 
       invoices: (invoicesByContract.get(row.id) ?? []).map((inv) => cutCollectionDetail(inv, canSee)),
     };
   });
-  return { totals: cutCollectionDetail(totals, canSee), contracts: rows, canOpenFinance: viewer.canView, canSeeMoney: canSee };
+  return { totals: cutCollectionDetail(totals, canSee), contracts: rows, canOpenFinance, canSeeMoney: canSee };
 }

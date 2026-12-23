@@ -37,7 +37,21 @@ function MetaItem({ icon, children }: { icon?: ReactNode; children: ReactNode })
   );
 }
 
-export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdit: (focus: EditFocus) => void }) {
+/** OGS-212 — dự án khách: tiêu đề "{Tên dự án} · {PRJ}" + dòng phụ "{Khách} → {Nhãn} → {PRJ}". */
+export interface ClientHeaderLine {
+  customer: string | null;
+  brand: string | null;
+}
+
+export function ProjectHeader({
+  detail,
+  onEdit,
+  clientLine = null,
+}: {
+  detail: ProjectDetail;
+  onEdit: (focus: EditFocus) => void;
+  clientLine?: ClientHeaderLine | null;
+}) {
   const tlLibText = useTranslations("common.libText");
   const locale = useAppLocale();
   const tr = useTranslations("components.projects.projectHeader");
@@ -114,14 +128,20 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
         )}
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h2 className="min-w-0 break-words text-[20px] font-semibold leading-snug text-slate-900">
-          {detail.projectCode && (
-            <>
-              <ProjectCodeTag code={detail.projectCode} className="inline-block -translate-y-0.5 text-[12px]" />{" "}
-            </>
-          )}
-          {detail.name}
-        </h2>
+        {clientLine ? (
+          <h2 data-client-project-title className="min-w-0 break-words text-[20px] font-semibold leading-snug text-slate-900">
+            {detail.projectCode ? `${detail.name} · ${detail.projectCode}` : detail.name}
+          </h2>
+        ) : (
+          <h2 className="min-w-0 break-words text-[20px] font-semibold leading-snug text-slate-900">
+            {detail.projectCode && (
+              <>
+                <ProjectCodeTag code={detail.projectCode} className="inline-block -translate-y-0.5 text-[12px]" />{" "}
+              </>
+            )}
+            {detail.name}
+          </h2>
+        )}
         {detail.visibility === "PRIVATE" && (
           <span
             data-project-private
@@ -133,6 +153,11 @@ export function ProjectHeader({ detail, onEdit }: { detail: ProjectDetail; onEdi
         )}
         <ProjectCheckInStatus status={detail.status} updatedAt={detail.statusUpdatedAt} />
       </div>
+      {clientLine && (
+        <p data-client-project-path className="mt-1 break-words text-[13px] text-slate-600">
+          {[clientLine.customer ?? "—", clientLine.brand ?? "—", detail.projectCode ?? "—"].join(" → ")}
+        </p>
+      )}
       <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-slate-700">
         <MetaItem icon={<Package size={14} aria-hidden className="shrink-0 text-slate-500" />}>
           {detail.product ? (

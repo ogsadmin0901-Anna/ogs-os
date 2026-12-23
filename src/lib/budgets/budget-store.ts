@@ -20,6 +20,7 @@ import {
   type SpendResultValue,
   type SpendRow,
 } from "@/lib/budgets/budget-model";
+import { endedNoBudgetMessage, isProjectEnded } from "@/lib/projects/client-project-model";
 
 // OGS-178 — kho ghi Ngân sách và yêu cầu chi: mọi lần ghi bảng budget_plans / budgets / spend_requests đi qua đây. Nhận PrismaClient từ
 // nơi gọi (máy chủ: db chung; test DB: client riêng) → KHÔNG "server-only", không import @/lib/db. Quyền "được gọi không" kiểm ở nơi gọi
@@ -118,9 +119,12 @@ export async function createPlan(db: BudgetDb, input: { brandId: string; plan: P
   try {
     return await db.$transaction(async (tx) => {
       const projectIds = budgets.map((b) => b.projectId);
-      const found = await tx.spaceProject.findMany({ where: { id: { in: projectIds } }, select: { id: true } });
+      const found = await tx.spaceProject.findMany({ where: { id: { in: projectIds } }, select: { id: true, projectCode: true, name: true, contractStatus: true } });
       const missing = projectIds.find((id) => !found.some((p) => p.id === id));
       if (missing) throw budgetNotFound(BUDGET_MSG.projectNotFound.replace("{project}", missing));
+      // OGS-212: PRJ Đã kết thúc không sinh kỳ mới → không thêm ngân sách tháng mới.
+      const ended = found.find((p) => isProjectEnded(p.contractStatus));
+      if (ended) throw budgetUnprocessable(endedNoBudgetMessage(ended.projectCode ?? ended.name));
       if (await tx.budgetPlan.findUnique({ where: { brandId_period: { brandId: input.brandId, period } }, select: { id: true } })) {
         throw budgetConflict(BUDGET_MSG.planExists.replace("{period}", period));
       }

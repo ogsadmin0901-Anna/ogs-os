@@ -139,6 +139,11 @@ export async function canViewAnnexes(session: AuthSession): Promise<boolean> {
   return annexCan(await actorOf(session), "view");
 }
 
+/** Người này được Cấp PRJ không (CEO / Finance — annexCan "issue-project"). OGS-212: cùng quyền Đóng / Gia hạn dự án khách. */
+export async function canIssueProjects(session: AuthSession): Promise<boolean> {
+  return annexCan(await actorOf(session), "issue-project");
+}
+
 /**
  * Tab "Phụ lục & PRJ" của trang Nhãn (OGS-216): cùng quyền với tab Phụ lục của /finance (không đủ quyền → 403), chỉ phụ lục của 1 Nhãn.
  * Nơi gọi đã kiểm Nhãn thuộc khách người xem được xem (OGS-174).
@@ -333,7 +338,7 @@ export async function annexSignedFileFor(session: AuthSession, annexId: unknown,
  * Bộ móc tạo PRJ + gắn việc trước ký trong giao dịch cấp PRJ. Epic chung tạo trong giao dịch; tự động hoá / thông báo của Epic chạy SAU
  * giao dịch (finish) — lỗi ở đó không huỷ PRJ đã cấp.
  */
-function issueHooks(session: AuthSession): { hooks: IssueHooks; finish: () => Promise<void> } {
+export function issueHooks(session: AuthSession): { hooks: IssueHooks; finish: () => Promise<void> } {
   let epic: { plan: WorkItemCreatePlan; item: WorkItem } | null = null;
   const hooks: IssueHooks = {
     createProject: (tx, ctx) =>
