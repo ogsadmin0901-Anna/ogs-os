@@ -41,6 +41,8 @@ import { monthRange } from "@/lib/calendar-w14/calendar-w14-model";
 import { googleConfig } from "@/lib/google/config";
 import { googleAccountEmail } from "@/lib/google/account";
 import { CalendarW14View } from "@/components/calendar/w14/calendar-w14-view";
+import { hasAiSection } from "@/lib/my-work-sections-model";
+import { cn } from "@/lib/utils";
 
 // Calendar cá nhân (menu trái, QMSDEV-1/7) — 1 lịch cho mọi space, mỗi người thấy lịch của chính mình:
 // sự kiện của mình + được mời (QMSDEV-13) + hạn chót việc giao cho mình. ?date=YYYY-MM-DD = tuần đang xem,
@@ -62,6 +64,8 @@ import { CalendarW14View } from "@/components/calendar/w14/calendar-w14-view";
 // OGS-208 (Mockup V6.3 màn W14): 4 tab là 1 màn client (src/components/calendar/w14) — thẻ Google Calendar, lọc Tháng · Từ · Đến · PIC,
 // chú thích màu, Tháng / Tuần (bảng) / Board / Việc, đọc cùng dữ liệu màn Công việc. ?date= → tháng mở đầu. Màn cũ giữ đường dẫn, không
 // nằm trên thanh tab: lưới giờ theo tuần ở ?view=hours, "Công việc tuần" (Mục tiêu tuần, tiến độ, Daily Report) ở ?view=work-week.
+// OGS-229: 4 tab trên điện thoại (≤ 760px) ẩn tiêu đề + mô tả trong trang (thanh trên đã ghi "Lịch"), thanh tab 1 hàng vuốt ngang; dòng
+// "máy chủ chưa bật Google" chỉ CEO / Admin (cùng nhóm tab AI của Việc của tôi — hasAiSection).
 
 /** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
 type PageView = CalendarPageView;
@@ -138,6 +142,7 @@ async function CalendarW14Tab({ date, today }: { date: string; today: string }) 
       initialError={loaded.error}
       initialRange={range}
       google={{ configured: googleConfig() !== null, email }}
+      canSeeGoogleSetup={hasAiSection(session.user)}
       today={today}
     />
   );
@@ -304,16 +309,18 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const today = vnToday();
   const params = await searchParams;
   const view = pageView(params);
+  // 4 tab W14 trên điện thoại: chỉ còn thanh tab (tiêu đề "Lịch" đã ở thanh trên).
+  const w14 = view === "calendar" || view === "week" || view === "board" || view === "items";
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3">
       {/* Mobile: tiêu đề + tab 1 dòng, mô tả dòng dưới; desktop: 1 dòng — cao như trước để khung lịch không đổi. */}
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <h1 className="order-1 text-xl font-bold tracking-tight text-slate-900">{t("calendar")}</h1>
-        <p className="order-3 w-full text-[13px] text-slate-500 sm:order-2 sm:w-auto sm:flex-1">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <h1 className={cn("order-1 text-xl font-bold tracking-tight text-slate-900", w14 && "max-[760px]:sr-only")}>{t("calendar")}</h1>
+        <p className={cn("order-3 w-full text-[13px] text-slate-500 sm:order-2 sm:w-auto sm:flex-1", w14 && "max-[760px]:hidden")}>
           {VIEW_DESCRIPTION(t)[view]}
         </p>
-        <div className="order-2 ml-auto min-w-0 max-w-full sm:order-3">
+        <div className={cn("order-2 ml-auto min-w-0 max-w-full sm:order-3", w14 && "max-[760px]:ml-0 max-[760px]:w-full")}>
           <CalendarViewTabs view={view} />
         </div>
       </div>

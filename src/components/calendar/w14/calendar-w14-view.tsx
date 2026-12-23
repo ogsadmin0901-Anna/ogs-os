@@ -16,7 +16,11 @@ import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import {
   CALENDAR_W14_MAX_DAYS,
+  assignPersonColors,
   buildEntries,
+  formatCalendarDay,
+  hideBotEntries,
+  hideBotPeople,
   filterEntries,
   filterTasks,
   initialWeek,
@@ -38,8 +42,10 @@ import { MyTaskMobileDetail } from "@/components/my-tasks/my-task-mobile-detail"
 import { PlanTaskList } from "@/components/my-tasks/my-work-spaces";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { BTN_OUTLINE, BTN_PRIMARY } from "@/components/spaces/calendar/calendar-modal";
+import { useAppLocale } from "@/components/i18n/use-format";
 import { GoogleCard, type GoogleCardState } from "./google-card";
 import { CalendarFilterBar, CalendarLegend } from "./calendar-filter-bar";
+import { PersonColorsProvider } from "./calendar-entry";
 import { MonthTab } from "./month-tab";
 import { WeekTab } from "./week-tab";
 import { BoardTab } from "./board-tab";
@@ -51,6 +57,9 @@ import { EventFormDialog } from "./event-form-dialog";
 // và "+ Việc" (form Tạo việc đang có) cuối trang. Bộ lọc chỉ sống trong trang: rời trang rồi quay lại → về mặc định.
 // Dữ liệu OS: getCalendarW14 (cùng bản ghi màn Công việc); Google: getGoogleCalendarEvents (chỉ đọc, lịch của chính mình). Đổi trạng thái
 // trên Board: setCalendarTaskStatus (máy chủ kiểm quyền sửa) — bị từ chối thì thẻ về cột cũ + báo lỗi.
+// OGS-229 (điện thoại gọn): Google 1 dòng (dòng "máy chủ chưa bật" chỉ CEO / Admin) · hàng lọc Năm · Tháng · PIC · Tuỳ chọn (Từ / Đến) — tháng
+// đang xem ghi lên URL (?date=YYYY-MM-01, như ?date cũ) · màu cấp theo danh sách PIC (assignPersonColors) · bot ẩn ở Tháng / Tuần / chú thích
+// trừ khi PIC chọn bot · điện thoại: chú thích nằm dưới lưới.
 
 const MOBILE_DETAIL_QUERY = "(max-width: 900px)";
 const POPUP_FEATURES = "popup,width=520,height=680";
@@ -66,6 +75,8 @@ export interface CalendarW14Props {
   initialRange: DayRange;
   /** Kết nối Google của người xem lúc tải trang (email null = chưa kết nối). */
   google: { configured: boolean; email: string | null };
+  /** CEO / Admin — thấy dòng kỹ thuật "máy chủ chưa bật Google". */
+  canSeeGoogleSetup: boolean;
   today: Ymd;
 }
 
@@ -82,17 +93,19 @@ function initialGoogle(google: CalendarW14Props["google"]): GoogleCardState {
 
 const sameRange = (a: DayRange, b: DayRange) => a.from === b.from && a.to === b.to;
 
-export function CalendarW14View({ initialData, initialError, initialRange, google: initialGoogleStatus, today }: CalendarW14Props) {
+export function CalendarW14View({ initialData, initialError, initialRange, google: initialGoogleStatus, canSeeGoogleSetup, today }: CalendarW14Props) {
   const t = useTranslations("components.calendar.w14.view");
   const tFilter = useTranslations("components.calendar.w14.filter");
   const tBoard = useTranslations("components.calendar.w14.board");
+  const locale = useAppLocale();
   const router = useRouter();
   const params = useSearchParams();
   const tab = tabOf(params.get("view"));
 
   // ---------- Bộ lọc ----------
   const [range, setRange] = useState<DayRange>(initialRange);
-  const [month, setMonth] = useState<string | null>(monthKeyOf(initialRange.from));
+  const month = monthKeyOf(range.from);
+  const customRange = !sameRange(monthRange(range.from), range);
   const [pic, setPic] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState<Ymd>(() => initialWeek(initialRange, today));
   const error = rangeError(range);
@@ -102,14 +115,15 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
 
   const pickMonth = (value: string) => {
     const next = monthRange(`${value}-01`);
-    setMonth(value);
     setRange(next);
     setWeekStart(initialWeek(next, today));
+    // Tháng đang xem lên URL (?date= — trang mở lại đúng tháng, thanh tab giữ ?date khi đổi tab). Không gọi lại máy chủ.
+    const url = new URL(window.location.href);
+    url.searchParams.set("date", next.from);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   };
   const editRange = (next: DayRange) => {
     setRange(next);
-    const m = monthRange(next.from);
-    setMonth(sameRange(m, next) ? monthKeyOf(next.from) : null);
     if (rangeError(next) === null) setWeekStart(initialWeek(next, today));
   };
 
@@ -250,7 +264,23 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
   const filter = useMemo(() => ({ range: validRange ?? range, pic }), [validRange, range, pic]);
   const shown = useMemo(() => filterEntries(entries, filter), [entries, filter]);
   const tasks = useMemo(() => (data ? filterTasks(data.tasks, filter) : []), [data, filter]);
-  const legend = useMemo(() => (data ? legendPeople(entries, data.people, filter.range, pic) : []), [data, entries, filter.range, pic]);
+  // Bot (vai Agent): ẩn ở Tháng / Tuần / chú thích, trừ bot đang chọn ở ô PIC (Board / Việc vẫn hiện việc của bot).
+  const botIds = useMemo(() => new Set(data?.botIds ?? []), [data]);
+  const calendarShown = useMemo(() => hideBotEntries(shown, botIds, pic), [shown, botIds, pic]);
+  const legend = useMemo(
+    () => (data ? hideBotPeople(legendPeople(entries, data.people, filter.range, pic), botIds, pic) : []),
+    [data, entries, filter.range, pic, botIds],
+  );
+  // Màu theo danh sách PIC (không theo người đang hiện) → đổi tháng không đổi màu; người có mục ngoài danh sách nhận màu dãy riêng.
+  const colors = useMemo(() => {
+    const people = data?.people ?? [];
+    const known = new Set(people.map((p) => p.id));
+    const extra = entries.flatMap((e) => (e.source === "os" && e.pic && !known.has(e.pic.id) ? [e.pic.id] : []));
+    return assignPersonColors(
+      people.map((p) => ({ ...p, isBot: p.isBot || botIds.has(p.id) })),
+      extra,
+    );
+  }, [data, entries, botIds]);
   const taskByEntryKey = useMemo(() => {
     const map = new Map<string, MyWorkEntry>();
     for (const task of data?.tasks ?? []) map.set(`${task.kind === "item" ? "task" : "subtask"}:${task.id}`, task);
@@ -351,12 +381,12 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
   } else if (tab === "calendar") {
     body = (
       <>
-        {shown.length === 0 && <NoResults />}
-        <MonthTab range={filter.range} today={today} entries={shown} onOpen={openEntry} />
+        {calendarShown.length === 0 && <NoResults />}
+        <MonthTab range={filter.range} today={today} entries={calendarShown} onOpen={openEntry} />
       </>
     );
   } else if (tab === "week") {
-    body = <WeekTab weekStart={weekStart} range={filter.range} entries={shown} onWeek={setWeekStart} onOpen={openEntry} />;
+    body = <WeekTab weekStart={weekStart} range={filter.range} entries={calendarShown} onWeek={setWeekStart} onOpen={openEntry} />;
   } else if (tab === "board") {
     body = <BoardTab tasks={tasks} override={override} editableKeys={editableKeys} pendingKeys={pending} onOpen={openTask} onStatus={changeStatus} />;
   } else {
@@ -374,6 +404,7 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
             activeKey={opened ? `${opened.kind}:${opened.id}` : null}
             onOpen={openTask}
             complete={complete}
+            formatDay={(day) => formatCalendarDay(day, locale)}
           />
         </div>
       );
@@ -381,92 +412,100 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
 
   const editingEvent = eventForm?.eventId ? (eventById.get(eventForm.eventId) ?? null) : null;
   return (
-    <div className="space-y-3" data-calendar-w14={tab}>
-      <GoogleCard
-        state={google}
-        now={now}
-        connecting={connecting}
-        disconnecting={disconnecting}
-        onConnect={connect}
-        onDisconnect={() => void disconnect()}
-        onRetry={() => googleEmail && validRange && void loadGoogle(validRange, googleEmail)}
-      />
-      <CalendarFilterBar
-        month={month}
-        range={range}
-        pic={pic}
-        people={data?.people ?? []}
-        rangeMessage={rangeMessage}
-        loading={load.status === "loading" && data !== null}
-        onMonth={pickMonth}
-        onRange={editRange}
-        onPic={setPic}
-      />
-      {data && <CalendarLegend people={legend} pic={pic} />}
-      {data && load.status === "error" && (
-        <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
-          {load.message}{" "}
-          <button type="button" onClick={reloadCurrent} className="font-semibold underline-offset-2 hover:underline">
-            {t("thuLai")}
-          </button>
-        </p>
-      )}
-      {data?.capped && <p className="text-[12px] text-amber-700">{t("vuotTran")}</p>}
-      {body}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3" data-calendar-actions>
-        <button type="button" className={BTN_OUTLINE} onClick={() => setEventForm({ eventId: null })} aria-haspopup="dialog" disabled={!data} data-add-event>
-          <Plus size={15} aria-hidden />
-          {t("themSuKien")}
-        </button>
-        <button type="button" className={BTN_PRIMARY} onClick={() => setCreatingTask(true)} aria-haspopup="dialog" data-add-task>
-          <Plus size={15} aria-hidden />
-          {t("themViec")}
-        </button>
-      </div>
-
-      {opened &&
-        (isMobileDetail ? (
-          <MyTaskMobileDetail
-            key={`${opened.kind}-${opened.id}`}
-            entry={opened}
-            today={today}
-            onClose={() => setOpened(null)}
-            onChanged={() => reloadCurrent()}
-            onDueChanged={reloadCurrent}
-            complete={complete}
-          />
-        ) : (
-          <MyTaskDrawer entry={opened} today={today} onClose={() => setOpened(null)} onChanged={() => reloadCurrent()} onDueChanged={reloadCurrent} complete={complete} />
-        ))}
-      {eventForm && data && (
-        <EventFormDialog
-          key={eventForm.eventId ?? "new"}
-          event={editingEvent}
-          defaultDate={validRange && today >= validRange.from && today <= validRange.to ? today : (validRange?.from ?? today)}
-          me={data.me}
-          people={data.attendeeOptions}
-          onClose={() => setEventForm(null)}
-          onSaved={reloadCurrent}
+    <PersonColorsProvider value={colors}>
+      <div className="min-w-0 space-y-3" data-calendar-w14={tab}>
+        <GoogleCard
+          state={google}
+          now={now}
+          canSeeSetup={canSeeGoogleSetup}
+          connecting={connecting}
+          disconnecting={disconnecting}
+          onConnect={connect}
+          onDisconnect={() => void disconnect()}
+          onRetry={() => googleEmail && validRange && void loadGoogle(validRange, googleEmail)}
         />
-      )}
-      {creatingTask && (
-        <QuickCreateDialog
-          onClose={() => setCreatingTask(false)}
-          onCreated={() => {
-            setCreatingTask(false);
-            reloadCurrent();
+        <CalendarFilterBar
+          month={month}
+          customRange={customRange}
+          range={range}
+          pic={pic}
+          people={data?.people ?? []}
+          rangeMessage={rangeMessage}
+          loading={load.status === "loading" && data !== null}
+          today={today}
+          onMonth={pickMonth}
+          onRange={editRange}
+          onPic={setPic}
+        />
+        {/* Máy tính: chú thích trên lưới (như cũ); điện thoại (≤ 760px): dưới lưới. */}
+        <div className="flex min-w-0 flex-col gap-3">
+          {data && <CalendarLegend people={legend} pic={pic} colors={colors} className="max-[760px]:order-last" />}
+          {data && load.status === "error" && (
+            <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
+              {load.message}{" "}
+              <button type="button" onClick={reloadCurrent} className="font-semibold underline-offset-2 hover:underline">
+                {t("thuLai")}
+              </button>
+            </p>
+          )}
+          {data?.capped && <p className="text-[12px] text-amber-700">{t("vuotTran")}</p>}
+          <div className="min-w-0 space-y-3">{body}</div>
+        </div>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3" data-calendar-actions>
+          <button type="button" className={BTN_OUTLINE} onClick={() => setEventForm({ eventId: null })} aria-haspopup="dialog" disabled={!data} data-add-event>
+            <Plus size={15} aria-hidden />
+            {t("themSuKien")}
+          </button>
+          <button type="button" className={BTN_PRIMARY} onClick={() => setCreatingTask(true)} aria-haspopup="dialog" data-add-task>
+            <Plus size={15} aria-hidden />
+            {t("themViec")}
+          </button>
+        </div>
+
+        {opened &&
+          (isMobileDetail ? (
+            <MyTaskMobileDetail
+              key={`${opened.kind}-${opened.id}`}
+              entry={opened}
+              today={today}
+              onClose={() => setOpened(null)}
+              onChanged={() => reloadCurrent()}
+              onDueChanged={reloadCurrent}
+              complete={complete}
+            />
+          ) : (
+            <MyTaskDrawer entry={opened} today={today} onClose={() => setOpened(null)} onChanged={() => reloadCurrent()} onDueChanged={reloadCurrent} complete={complete} />
+          ))}
+        {eventForm && data && (
+          <EventFormDialog
+            key={eventForm.eventId ?? "new"}
+            event={editingEvent}
+            defaultDate={validRange && today >= validRange.from && today <= validRange.to ? today : (validRange?.from ?? today)}
+            me={data.me}
+            people={data.attendeeOptions}
+            onClose={() => setEventForm(null)}
+            onSaved={reloadCurrent}
+          />
+        )}
+        {creatingTask && (
+          <QuickCreateDialog
+            onClose={() => setCreatingTask(false)}
+            onCreated={() => {
+              setCreatingTask(false);
+              reloadCurrent();
+            }}
+          />
+        )}
+        <BlockedReasonDialog
+          open={askBlocked !== null}
+          onCancel={() => setAskBlocked(null)}
+          onConfirm={(reason) => {
+            const task = askBlocked;
+            setAskBlocked(null);
+            if (task) void writeStatus(task, "BLOCKED", reason);
           }}
         />
-      )}
-      <BlockedReasonDialog
-        open={askBlocked !== null}
-        onCancel={() => setAskBlocked(null)}
-        onConfirm={(reason) => {
-          const task = askBlocked;
-          setAskBlocked(null);
-          if (task) void writeStatus(task, "BLOCKED", reason);
-        }}
-      />
-    </div>
+      </div>
+    </PersonColorsProvider>
   );
 }

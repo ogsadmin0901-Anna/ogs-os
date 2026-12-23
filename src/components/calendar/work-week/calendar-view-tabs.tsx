@@ -44,7 +44,12 @@ export function CalendarViewTabs({ view: serverView }: { view: CalendarPageView 
     nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
   }, [view]);
   return (
-    <nav ref={navRef} aria-label={t("cheDoXemCalendar")} className={`relative inline-flex ${OS_TAB_BAR_CLASS}`}>
+    <nav
+      ref={navRef}
+      aria-label={t("cheDoXemCalendar")}
+      // OGS-229 (cùng CSS OGS-227): 1 hàng, chỉ vuốt ngang — không trôi dọc (tab có -mb-px), vuốt không kéo trang.
+      className={`relative inline-flex ${OS_TAB_BAR_CLASS} flex-nowrap overflow-y-hidden overscroll-x-contain touch-pan-x`}
+    >
       {CALENDAR_TABS.map((key) => {
         const on = key === active;
         const href = tabHref(new URLSearchParams(params.toString()), key);

@@ -3,15 +3,22 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
-import { addDays, dayOfWeek, formatDayMonth, formatWeekTitle, weekdayShort, type Ymd } from "@/lib/calendar-time";
-import { weekOverlaps, type CalendarW14Entry, type CalendarW14Kind, type DayRange } from "@/lib/calendar-w14/calendar-w14-model";
+import { addDays, dayOfWeek, weekdayShort, type Ymd } from "@/lib/calendar-time";
+import {
+  formatCalendarDay,
+  formatCalendarWeek,
+  weekOverlaps,
+  type CalendarW14Entry,
+  type CalendarW14Kind,
+  type DayRange,
+} from "@/lib/calendar-w14/calendar-w14-model";
 import { STATUS_LABEL } from "@/components/my-tasks/my-work-format";
 import { BTN_OUTLINE } from "@/components/spaces/calendar/calendar-modal";
 import { EntryTrigger, GoogleBadge } from "./calendar-entry";
 import { NoResults } from "./no-results";
 
 // OGS-208 — tab Tuần: bảng Ngày · Mục · Loại · Giờ VN · PIC · Trạng thái của tuần T2 → CN đang chọn (trong khoảng Từ / Đến), nút ‹ ›
-// đổi tuần (khoá khi tuần kề nằm ngoài khoảng). Sự kiện / Live / Google để trống ô trạng thái.
+// đổi tuần (khoá khi tuần kề nằm ngoài khoảng). Sự kiện / Live / Google để trống ô trạng thái. OGS-229: ngày "1/12/2026" · "1 Dec 2026".
 
 export const KIND_LABEL_KEY: Record<CalendarW14Kind, string> = { task: "loaiViec", subtask: "loaiViecCon", event: "loaiSuKien", live: "loaiLive" };
 
@@ -48,7 +55,7 @@ export function WeekTab({
           <ChevronRight size={16} aria-hidden />
         </button>
         <h2 className="text-[14px] font-semibold text-slate-800" aria-live="polite">
-          {formatWeekTitle(weekStart, locale)}
+          {formatCalendarWeek(weekStart, locale)}
         </h2>
       </div>
       {rows.length === 0 ? (
@@ -70,7 +77,7 @@ export function WeekTab({
               {rows.map((entry) => (
                 <tr key={entry.key} data-week-row={entry.key}>
                   <td className="whitespace-nowrap px-3 py-2 align-top tabular-nums text-slate-600">
-                    {weekdayShort(dayOfWeek(entry.day), locale)} {formatDayMonth(entry.day, locale)}
+                    {weekdayShort(dayOfWeek(entry.day), locale)} {formatCalendarDay(entry.day, locale)}
                   </td>
                   <td className="px-3 py-2 align-top">
                     <EntryTrigger entry={entry} onOpen={onOpen} className="inline-flex min-w-0 items-center font-medium text-slate-800 hover:underline">

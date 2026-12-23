@@ -1202,27 +1202,25 @@
       "w14": {
         "google": {
           "tieuDe": "Google Calendar · two-way sync",
-          "chuaKetNoi": "Not connected. Connect to see your Google calendar.",
-          "canKetNoiLai": "Your Google connection expired or was revoked. Reconnect to see your Google calendar.",
           "chuaCauHinh": "Google connection isn't enabled on this server — ask an admin to set it up.",
-          "daKetNoi": "Connected {email} · {minutes, plural, =0 {just updated} one {updated # minute ago} other {updated # minutes ago}}",
-          "dangTai": "Connected {email} · loading Google calendar…",
-          "daKetNoiNgan": "Connected {email}",
           "moGoogle": "Open Google Calendar ↗",
           "ngatKetNoi": "Disconnect",
           "dangNgat": "Disconnecting…",
-          "ketNoi": "Connect Google Calendar",
-          "ketNoiLai": "Reconnect Google Calendar",
           "thuLai": "Try again",
           "ghiChu": "Events marked G come from Google Calendar. Your tasks with a due date and Live shifts on Ogs OS show up in Google automatically. Each person connects only their own calendar.",
           "xacNhanTieuDe": "Disconnect Google Calendar?",
           "xacNhanMoTa": "Google events will no longer show on the Calendar. Tasks and Live shifts already sent to Google stay there but won't be updated. Disconnecting also removes the connection used to create Google Meet; you'll need to reconnect to create Meet links.",
           "khongCoTieuDe": "(No title)",
-          "loiDocGoogle": "Couldn't read your Google calendar. Items on Ogs OS still show."
+          "loiDocGoogle": "Couldn't read your Google calendar. Items on Ogs OS still show.",
+          "dongEmail": "Google · {email}",
+          "capNhat": "{minutes, plural, =0 {just updated} one {updated # minute ago} other {updated # minutes ago}}",
+          "dongChuaKetNoi": "Google Calendar not connected",
+          "dongKetNoiLai": "Google connection expired",
+          "ketNoiNgan": "Connect Google",
+          "ketNoiLaiNgan": "Reconnect",
+          "loiNgan": "Couldn't read Google calendar"
         },
         "filter": {
-          "thang": "Month",
-          "chonThang": "Pick a month",
           "tuNgay": "From",
           "denNgay": "To",
           "pic": "PIC",
@@ -1230,11 +1228,12 @@
           "dangTai": "Loading…",
           "chuThich": "Colour legend by person",
           "googleCalendar": "Google Calendar",
-          "trungMau": "Two people share the same calendar colour",
           "khongCoKetQua": "No results for this filter.",
           "loiThuTu": "End date must be on or after the start date.",
           "loiQuaDai": "You can view at most {days} days at a time.",
-          "loiNgay": "Invalid date."
+          "loiNgay": "Invalid date.",
+          "tuyChon": "Options",
+          "nhomAgent": "Agent"
         },
         "entry": {
           "chuaGiao": "Unassigned",
@@ -1247,10 +1246,7 @@
           "luoiThang": "Month grid",
           "soMuc": "{count, plural, one {# item} other {# items}}",
           "themMuc": "+{count} more",
-          "danhSachMuc": "Items in range",
-          "ngay": "Date",
-          "muc": "Item",
-          "gioVn": "Time (VN)"
+          "moNgay": "{day} · {count, plural, one {# item} other {# items}} — open list"
         },
         "week": {
           "tuanTruoc": "Previous week",
@@ -10356,6 +10352,12 @@
       "confirmDialog": {
         "xacNhan": "Confirm",
         "huy": "Cancel"
+      },
+      "yearMonthFilter": {
+        "nhom": "Year and month",
+        "nam": "Year",
+        "thang": "Month",
+        "thangSo": "{m, select, 1 {Jan} 2 {Feb} 3 {Mar} 4 {Apr} 5 {May} 6 {Jun} 7 {Jul} 8 {Aug} 9 {Sep} 10 {Oct} 11 {Nov} other {Dec}}"
       }
     },
     "users": {
@@ -12135,7 +12137,7 @@
         "all-work": "Operations"
       },
       "page": {
-        "calendar": "Calendar / Work week",
+        "calendar": "Calendar",
         "goals": "Goals",
         "workflow": "Workflow",
         "quality": "Quality",

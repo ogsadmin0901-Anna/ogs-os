@@ -4,11 +4,11 @@ import { db } from "@/lib/db";
 import { addDays, vnInstant, type Ymd } from "@/lib/calendar-time";
 import { isSystemAdmin, userHasOwnedPermission, isOwnedBy, type AuthzSession } from "@/lib/authz";
 import { loadCalendarWorkForScope, widestWorkScope } from "@/lib/my-work-scope";
-import { humanOrSelfWhere } from "@/lib/system-users";
+import { humanOrSelfWhere, SYSTEM_USERNAMES } from "@/lib/system-users";
 import { viewablePeopleWhere, type CalendarAccess } from "@/lib/time-block-access";
 import { BLOCK_SELECT, shapeBlocks } from "@/lib/time-block-queries";
 import type { MyWorkEntry } from "@/lib/my-work-types";
-import { taskKeyOf, type CalendarOsEvent, type CalendarW14Data, type CalendarW14Person } from "./calendar-w14-model";
+import { taskKeyOf, type CalendarOsEvent, type CalendarW14Data, type CalendarW14Person, type CalendarW14PicPerson } from "./calendar-w14-model";
 
 // OGS-208 — dữ liệu OS của trang Lịch V6.3 (W14) trong [from, to] (giờ VN). Server-only, người gọi đã requireAuth + requireCalendarAccess.
 //  - Việc / Việc con: CÙNG hàm + quyền xem (OGS-174) với màn Công việc (src/lib/my-work.ts → loadMyWorkByDeadline), phạm vi rộng nhất
@@ -23,16 +23,37 @@ import { taskKeyOf, type CalendarOsEvent, type CalendarW14Data, type CalendarW14
 const EVENT_CAP = 2000;
 
 const PERSON = { id: true, name: true, avatarUrl: true } as const;
+const PIC_PERSON = { ...PERSON, createdAt: true, role: true } as const;
 
 const nameCollator = new Intl.Collator("vi", { sensitivity: "base" });
 const byName = (a: CalendarW14Person, b: CalendarW14Person) => nameCollator.compare(a.name, b.name) || (a.id < b.id ? -1 : 1);
 
-async function findPeople(meId: string, scopePeople: readonly string[] | "all"): Promise<{ people: CalendarW14Person[]; all: CalendarW14Person[] }> {
-  const all = await db.user.findMany({ where: { locked: false, ...humanOrSelfWhere(meId) }, select: PERSON });
-  all.sort(byName);
-  if (scopePeople === "all") return { people: all, all };
-  const ids = new Set(scopePeople);
-  return { people: all.filter((p) => ids.has(p.id)), all };
+/**
+ * Người của ô PIC (trong phạm vi) + người tham dự (mọi người thật). OGS-229: ô PIC có thêm bot (vai Agent = User.role SYSTEM, không phải
+ * tài khoản hệ thống như admin) xếp cuối, kèm ngày tạo tài khoản để cấp màu; `botIds` = mọi bot (kể cả đã khoá) để ẩn mục của bot.
+ */
+async function findPeople(
+  meId: string,
+  scopePeople: readonly string[] | "all",
+): Promise<{ people: CalendarW14PicPerson[]; all: CalendarW14Person[]; botIds: string[] }> {
+  const [humanRows, botRows] = await Promise.all([
+    db.user.findMany({ where: { locked: false, ...humanOrSelfWhere(meId) }, select: PIC_PERSON }),
+    db.user.findMany({ where: { role: "SYSTEM", username: { notIn: [...SYSTEM_USERNAMES] } }, select: { ...PIC_PERSON, locked: true } }),
+  ]);
+  const pick = (row: (typeof humanRows)[number], isBot: boolean): CalendarW14PicPerson => ({
+    id: row.id,
+    name: row.name,
+    avatarUrl: row.avatarUrl,
+    createdAt: row.createdAt.toISOString(),
+    isBot,
+  });
+  const botIds = botRows.map((b) => b.id);
+  const botSet = new Set(botIds);
+  const humans = humanRows.filter((r) => !botSet.has(r.id)).map((r) => pick(r, false)).sort(byName);
+  const bots = botRows.filter((r) => !r.locked).map((r) => pick(r, true)).sort(byName);
+  const all = humans.map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl }));
+  const inScope = (p: CalendarW14Person) => scopePeople === "all" || scopePeople.includes(p.id);
+  return { people: [...humans.filter(inScope), ...bots.filter(inScope)], all, botIds };
 }
 
 function eventWhere(access: CalendarAccess, from: Ymd, to: Ymd, scopePeople: readonly string[] | "all"): Prisma.TimeBlockWhereInput {
@@ -116,18 +137,20 @@ async function editableTaskKeys(session: AuthzSession, tasks: readonly MyWorkEnt
 export async function loadCalendarW14(session: AuthzSession, access: CalendarAccess, from: Ymd, to: Ymd, now: Date = new Date()): Promise<CalendarW14Data> {
   const scope = await widestWorkScope(session);
   const work = await loadCalendarWorkForScope(session, scope, { start: from, end: to }, now);
-  const [{ people, all }, events, editableKeys] = await Promise.all([
+  const [{ people, all, botIds }, events, editableKeys] = await Promise.all([
     findPeople(access.actorId, work.people),
     findEvents(access, from, to, work.people),
     editableTaskKeys(session, work.entries),
   ]);
   const meRow = all.find((p) => p.id === access.actorId);
   const me: CalendarW14Person = meRow ?? { id: access.actorId, name: access.actorName };
+  const mePic: CalendarW14PicPerson = people.find((p) => p.id === me.id) ?? { ...me, createdAt: "", isBot: botIds.includes(me.id) };
   return {
     from,
     to,
     me,
-    people: people.some((p) => p.id === me.id) ? people : [me, ...people],
+    people: people.some((p) => p.id === me.id) ? people : [mePic, ...people],
+    botIds,
     attendeeOptions: all,
     tasks: work.entries,
     editableKeys,

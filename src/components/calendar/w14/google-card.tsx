@@ -1,24 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { LoaderCircle, RefreshCw } from "lucide-react";
+import { ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
 import { minutesSince, type GoogleCalendarRead } from "@/lib/calendar-w14/calendar-w14-model";
-import { BTN_OUTLINE, BTN_PRIMARY } from "@/components/spaces/calendar/calendar-modal";
 
-// OGS-208 — thẻ Google Calendar ở đầu trang Lịch (W14): chưa kết nối → nút Kết nối; đã kết nối → email · cập nhật x phút trước, nút "Mở
-// Google Calendar ↗" + "Ngắt kết nối" (hộp xác nhận nói rõ mất luôn kết nối tạo Google Meet). Chỉ đọc lịch của CHÍNH người đăng nhập.
-// Lỗi gọi Google → báo trong thẻ, các mục OS vẫn hiện (trang tự lo).
-// OGS-217: tiêu đề "đồng bộ 2 chiều" — việc có hạn + ca Live của người đã kết nối tự đẩy sang Google (src/lib/google/os-push.ts).
+// OGS-208 — Google Calendar ở đầu trang Lịch (W14). Chỉ đọc lịch của CHÍNH người đăng nhập.
+// OGS-217: việc có hạn + ca Live của người đã kết nối tự đẩy sang Google (src/lib/google/os-push.ts).
+// OGS-229: thu thành 1 dòng nhỏ đúng chỗ khối cũ — chữ G · trạng thái ngắn (cắt "…" khi hẹp) · nút nhỏ:
+//  - Máy chủ chưa bật Google: chỉ CEO / Admin (`canSeeSetup`) thấy dòng kỹ thuật; người khác không thấy dòng Google.
+//  - Đã kết nối: "Google · email" + nút mở Google ↗ + "Ngắt kết nối" (giữ hộp xác nhận cũ).
+//  - Chưa kết nối / hết hạn: nút "Kết nối Google" / "Kết nối lại".
+//  - Lỗi đọc Google: chữ lỗi ngắn + Thử lại; các mục OS vẫn hiện (trang tự lo).
 
 export type GoogleCardState = GoogleCalendarRead | { status: "loading"; email: string };
 
 const GOOGLE_CALENDAR_URL = "https://calendar.google.com/";
+const SMALL_BTN =
+  "inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60";
+const BTN_LIGHT = `${SMALL_BTN} border-slate-200 bg-white text-slate-700 hover:bg-slate-50`;
+const BTN_MAIN = `${SMALL_BTN} border-blue-600 bg-blue-600 text-white hover:bg-blue-700`;
 
 export function GoogleCard({
   state,
   now,
+  canSeeSetup,
   connecting,
   disconnecting,
   onConnect,
@@ -27,6 +35,8 @@ export function GoogleCard({
 }: {
   state: GoogleCardState;
   now: number;
+  /** Người xem là CEO / Admin — thấy dòng "máy chủ chưa bật Google". */
+  canSeeSetup: boolean;
   connecting: boolean;
   disconnecting: boolean;
   onConnect: () => void;
@@ -35,69 +45,64 @@ export function GoogleCard({
 }) {
   const t = useTranslations("components.calendar.w14.google");
   const [confirming, setConfirming] = useState(false);
+  if (state.status === "not-configured" && !canSeeSetup) return null;
   const connected = state.status === "ok" || state.status === "loading" || state.status === "error";
 
   let line: string;
-  if (state.status === "ok") line = t("daKetNoi", { email: state.email, minutes: minutesSince(state.fetchedAt, now) });
-  else if (state.status === "loading") line = t("dangTai", { email: state.email });
-  else if (state.status === "error") line = t("daKetNoiNgan", { email: state.email });
-  else if (state.status === "reconnect") line = t("canKetNoiLai");
-  else line = t("chuaKetNoi");
+  if (state.status === "ok" || state.status === "loading" || state.status === "error") line = t("dongEmail", { email: state.email });
+  else if (state.status === "reconnect") line = t("dongKetNoiLai");
+  else if (state.status === "not-configured") line = t("chuaCauHinh");
+  else line = t("dongChuaKetNoi");
 
   return (
     <section
-      aria-labelledby="calendar-google-title"
+      aria-label={t("tieuDe")}
+      title={connected ? t("ghiChu") : undefined}
       data-google-card={state.status}
-      className="rounded-xl border border-slate-200 bg-white px-4 py-3"
+      className="flex h-10 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1">
-          <h2 id="calendar-google-title" className="flex items-center gap-2 text-[14px] font-semibold text-slate-900">
-            <span aria-hidden className="inline-flex h-5 w-5 items-center justify-center rounded bg-slate-700 text-[11px] font-bold text-white">
-              G
-            </span>
-            {t("tieuDe")}
-          </h2>
-          <p className="mt-0.5 break-words text-[13px] text-slate-600" data-google-line>
-            {state.status === "loading" && <LoaderCircle size={13} aria-hidden className="mr-1 inline animate-spin motion-reduce:animate-none" />}
-            {line}
-          </p>
-          {state.status === "not-configured" && <p className="mt-0.5 text-[12px] text-slate-500">{t("chuaCauHinh")}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {connected ? (
-            <>
-              <a href={GOOGLE_CALENDAR_URL} target="_blank" rel="noopener noreferrer" className={BTN_OUTLINE} data-google-open>
-                {t("moGoogle")}
-              </a>
-              <button type="button" className={BTN_OUTLINE} onClick={() => setConfirming(true)} disabled={disconnecting} data-google-disconnect>
-                {disconnecting ? t("dangNgat") : t("ngatKetNoi")}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className={BTN_PRIMARY}
-              onClick={onConnect}
-              disabled={connecting || state.status === "not-configured"}
-              data-google-connect
-            >
-              {connecting && <LoaderCircle size={14} aria-hidden className="animate-spin motion-reduce:animate-none" />}
-              {state.status === "reconnect" ? t("ketNoiLai") : t("ketNoi")}
-            </button>
-          )}
-        </div>
-      </div>
+      <span aria-hidden className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-slate-700 text-[11px] font-bold text-white">
+        G
+      </span>
+      <p className={cn("min-w-0 flex-1 truncate text-[13px]", state.status === "not-configured" ? "text-slate-500" : "text-slate-700")} data-google-line>
+        {state.status === "loading" && <LoaderCircle size={13} aria-hidden className="mr-1 inline animate-spin align-[-2px] motion-reduce:animate-none" />}
+        {line}
+        {state.status === "ok" && (
+          <span className="text-slate-500 max-sm:hidden"> · {t("capNhat", { minutes: minutesSince(state.fetchedAt, now) })}</span>
+        )}
+      </p>
       {state.status === "error" && (
-        <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800" data-google-error>
-          <span className="min-w-0 flex-1">{state.message}</span>
-          <button type="button" onClick={onRetry} className="inline-flex items-center gap-1 font-semibold text-amber-900 underline-offset-2 hover:underline">
-            <RefreshCw size={13} aria-hidden />
+        <span role="alert" title={state.message} className="inline-flex min-w-0 shrink items-center gap-1 text-[12px] text-amber-800" data-google-error>
+          <span className="truncate max-[480px]:sr-only">{t("loiNgan")}</span>
+          <button type="button" onClick={onRetry} className="inline-flex shrink-0 items-center gap-1 font-semibold text-amber-900 underline-offset-2 hover:underline">
+            <RefreshCw size={12} aria-hidden />
             {t("thuLai")}
           </button>
-        </div>
+        </span>
       )}
-      {connected && <p className="mt-2 text-[12px] text-slate-500">{t("ghiChu")}</p>}
+      {connected ? (
+        <>
+          <a
+            href={GOOGLE_CALENDAR_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(BTN_LIGHT, "w-7 justify-center px-0")}
+            aria-label={t("moGoogle")}
+            title={t("moGoogle")}
+            data-google-open
+          >
+            <ExternalLink size={13} aria-hidden />
+          </a>
+          <button type="button" className={BTN_LIGHT} onClick={() => setConfirming(true)} disabled={disconnecting} data-google-disconnect>
+            {disconnecting ? t("dangNgat") : t("ngatKetNoi")}
+          </button>
+        </>
+      ) : state.status !== "not-configured" ? (
+        <button type="button" className={BTN_MAIN} onClick={onConnect} disabled={connecting} data-google-connect>
+          {connecting && <LoaderCircle size={13} aria-hidden className="animate-spin motion-reduce:animate-none" />}
+          {state.status === "reconnect" ? t("ketNoiLaiNgan") : t("ketNoiNgan")}
+        </button>
+      ) : null}
       <ConfirmDialog
         open={confirming}
         title={t("xacNhanTieuDe")}
