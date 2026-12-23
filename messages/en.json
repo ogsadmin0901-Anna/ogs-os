@@ -13968,7 +13968,6 @@
     "dichVuKhongTonTaiHoacNgung": "The service doesn't exist or is no longer used",
     "teamKhongTonTaiHoacNgung": "The team doesn't exist or is no longer active",
     "khongDoiDuocKhongGian": "The area of an existing task can't be changed",
-    "spaceChuaCoMucBaoMat": "This space has no security level you belong to — can't make the task private",
     "khoaChongTrungKhongHop": "Invalid idempotency key (1–100 letters, digits or - _ : .)",
     "nhapTenNhan": "Enter a brand name",
     "tenNhanToiDa": "Brand name can be at most 120 characters",

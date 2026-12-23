@@ -177,3 +177,15 @@ test("tạo / sửa việc kiểm luật Riêng tư (người làm = người t�
     assert.match(FILES.find((f) => f.rel === rel)!.text, /privateWriteError\(/, rel);
   }
 });
+
+test("API v1 tạo / sửa việc: is_private ghi cột is_private, không ánh xạ sang Mức bảo mật (bỏ cách của OGS-171)", () => {
+  for (const rel of ["src/lib/tasks/create-task-core.ts", "src/lib/tasks/update-task-core.ts"]) {
+    const text = FILES.find((f) => f.rel === rel)!.text;
+    assert.doesNotMatch(text, /securityLevelId|privateLevelId|pickPrivateLevel/, rel);
+  }
+  assert.match(FILES.find((f) => f.rel === "src/lib/tasks/create-task-core.ts")!.text, /isPrivate: input\.isPrivate/);
+  assert.match(FILES.find((f) => f.rel === "src/lib/tasks/update-task-core.ts")!.text, /"isPrivate"\] as const/);
+  const read = FILES.find((f) => f.rel === "src/lib/tasks/task-core-read.ts")!.text;
+  assert.match(read, /isPrivate: row\.isPrivate/);
+  assert.doesNotMatch(read, /!!row\.securityLevelId/);
+});
