@@ -1436,6 +1436,12 @@ model WorkItem {
   crmCustomerLinks    CrmCustomerWorkItem[]
   /// Bước mẫu quy trình đã sinh ra việc này (OGS-67) — xoá việc thì mất dòng.
   templateApplication ProjectTemplateApplication?
+  /// OGS-215 — khoá chống trùng theo kỳ "Nhãn|Sàn|Mã mẫu|Kỳ" (sàn / nhãn trống ghi "-"). Dùng chung cho Áp mẫu, việc lặp tự sinh, việc
+  /// sinh từ mẫu E-com; việc tạo tay tự do để trống. UNIQUE (NULL không tính). Luật: src/lib/recurrence/recurrence-model.ts (dedupeKey).
+  /// SQL: prisma/sql/2026-12-23-ogs215-recurrence.sql. KHÁC period_key (của HR & FIN — không đụng).
+  dedupeKey           String?                     @unique @map("dedupe_key") @db.VarChar(200)
+  /// Quy tắc lặp khi việc này là việc gốc (OGS-215 — W04 "Lặp lại & nhắc việc").
+  recurrence          TaskRecurrence?
 
   @@unique([spaceId, taskNumber])
   @@unique([spaceId, externalKey])
@@ -1472,6 +1478,41 @@ model WorkItem {
   @@index([teamId])
   @@index([leadSourceId])
   @@map("work_item")
+}
+
+/// Quy tắc lặp của 1 việc gốc (OGS-215 — W04). Mỗi kỳ hàm sinh (src/lib/recurrence/generate.ts) chép việc gốc thành 1 việc mới có khoá
+/// chống trùng "Nhãn|-|R:<id việc gốc>|Kỳ" (UNIQUE work_item.dedupe_key) — chạy lại / nhiều lần quét cùng lúc không ra trùng. Chỉ sinh kỳ
+/// hiện tại, không bù. Người làm bị khoá tài khoản → dừng sinh. CHECK giá trị: prisma/sql/2026-12-23-ogs215-recurrence.sql.
+/// Luật thuần: src/lib/recurrence/recurrence-model.ts.
+model TaskRecurrence {
+  id             String    @id @default(cuid(2)) @db.VarChar(30)
+  workItemId     String    @unique @map("work_item_id") @db.VarChar(30)
+  workItem       WorkItem  @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  /// none | daily | weekly | monthly | quarterly | yearly | custom
+  kind           String    @default("none") @db.VarChar(12)
+  /// Thứ trong tuần 1–7 (1 = T2 … 7 = CN) — kiểu Hằng tuần.
+  weekdays       Int[]     @default([1])
+  /// "1".."28" hoặc "last" — kiểu Hằng tháng.
+  monthDay       String?   @map("month_day") @db.VarChar(4)
+  /// Tùy chỉnh: mỗi {customEvery} {customUnit}.
+  customEvery    Int?      @map("custom_every")
+  /// day | week | month | year
+  customUnit     String?   @map("custom_unit") @db.VarChar(8)
+  /// never | until | count
+  endKind        String    @default("never") @map("end_kind") @db.VarChar(8)
+  endDate        DateTime? @map("end_date") @db.Date
+  endCount       Int?      @map("end_count")
+  /// none | 15m | 1h | 1d | 3d
+  remindBefore   String    @default("none") @map("remind_before") @db.VarChar(4)
+  /// Kỳ gần nhất đã sinh (kể cả kỳ của việc gốc).
+  lastPeriodKey  String?   @map("last_period_key") @db.VarChar(20)
+  /// Số việc đã có theo quy tắc (việc gốc = 1) — so với endCount.
+  generatedCount Int       @default(0) @map("generated_count")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([kind])
+  @@map("task_recurrence")
 }
 
 model Subtask {
@@ -1977,6 +2018,7 @@ model User {
   crmCustomerBriefVersions     CrmCustomerBriefVersion[]    @relation("CrmCustomerBriefVersionCreator")
   freelancersCreated           Freelancer[]                 @relation("FreelancerCreator")
   projectTemplateApplications  ProjectTemplateApplication[] @relation("ProjectTemplateApplicationCreator")
+  brandOpsToggleUpdates        BrandOpsToggle[]             @relation("BrandOpsToggleUpdater")
   projectWeeklyCheckInsCreated ProjectWeeklyCheckIn[]       @relation("ProjectWeeklyCheckInCreator")
   projectWeeklyCheckInsUpdated ProjectWeeklyCheckIn[]       @relation("ProjectWeeklyCheckInUpdater")
   discoveryScored              WorkItem[]                   @relation("WorkItemDiscoveryScorer")
@@ -3796,6 +3838,8 @@ model SpaceProject {
   /// trang Nhãn nhận dự án NULL theo cách cũ (src/lib/crm/brand-page-server.ts brandIssuedProjectWhere).
   brandId              String?               @map("brand_id") @db.VarChar(30)
   brand                CustomerBrand?        @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  /// PRJ nhận việc vận hành sàn tự sinh của nhãn (OGS-215 — brand_ops_toggle.project_id).
+  opsToggles           BrandOpsToggle[]
 
   @@unique([spaceId, projectCode])
   @@index([spaceId])
@@ -4472,6 +4516,8 @@ model CustomerBrand {
   projects           SpaceProject[]
   /// Brief đề xuất của nhãn (OGS-199 — 1–1, bảng brand_brief).
   brief              BrandBrief?
+  /// Bảng bật tắt sàn × nhóm của mẫu vận hành (OGS-215 — tab Vận hành sàn).
+  opsToggles         BrandOpsToggle[]
   /// Mục tiêu GMV / NMV của Nhãn theo năm (OGS-213): mục tiêu đang dùng, lịch sử upload, số thực tế nhập tay.
   salesTargets       BrandSalesTarget[]
   salesTargetUploads BrandSalesTargetUpload[]
@@ -5683,6 +5729,9 @@ model ProcessTemplateVersion {
   template   ProcessTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
   version    Int
   createdAt  DateTime        @default(now()) @db.Timestamptz()
+  /// OGS-215 — lịch sử nạp phiên bản (màn xem mẫu của CEO): ai nạp (chữ — nạp bằng script dữ liệu), ghi chú thay đổi.
+  loadedBy   String?         @map("loaded_by") @db.VarChar(120)
+  note       String?         @db.Text
 
   steps        ProcessTemplateStep[]
   applications ProjectTemplateApplication[]
@@ -5704,6 +5753,20 @@ model ProcessTemplateStep {
   offsetDays  Int                    @default(0)
   picRole     String?                @db.VarChar(30)
   description String?                @db.Text
+  /// ── OGS-215 (mẫu checklist E-com) — trống với mẫu cũ. Luật: src/lib/ecom-ops/ecom-ops-model.ts. CHECK: 2026-12-23-ogs215-ecom-ops.sql.
+  /// once | daily | weekly | monthly | campaign | event
+  cycle         String?              @db.VarChar(10)
+  /// D | FRI | M5 | D-n | D+n (n ở dueOffset)
+  dueCode       String?              @map("due_code") @db.VarChar(4)
+  dueOffset     Int                  @default(0) @map("due_offset")
+  /// Giờ hạn "HH:mm" (giờ VN) — mặc định 17:00.
+  dueTime       String               @default("17:00") @map("due_time") @db.VarChar(5)
+  /// shopee | tiktok | all (mỗi sàn 1 việc) | none (cả nhãn)
+  platform      String?              @db.VarChar(10)
+  /// OPS | CAM | ADS | LIVE | AFF_VID | REP
+  opsGroup      String?              @map("group") @db.VarChar(10)
+  /// Bước cha (checklist): bước có parentStepKey = mục checklist (việc con), không có = việc cha.
+  parentStepKey String?              @map("parent_step_key") @db.VarChar(60)
 
   applications ProjectTemplateApplication[]
 
@@ -5733,6 +5796,42 @@ model ProjectTemplateApplication {
   @@index([stepId])
   @@index([createdById])
   @@map("project_template_application")
+}
+
+/// OGS-215 — bảng bật tắt mẫu vận hành theo nhãn (tab "Vận hành sàn" của trang Nhãn hàng): mỗi dòng = 1 sàn × 1 nhóm của 1 mẫu. Bỏ tick →
+/// kỳ sau không sinh, việc đã sinh giữ nguyên. project_id = PRJ nhận việc (cùng giá trị trên mọi dòng của nhãn). Ghi: Manager / Admin.
+model BrandOpsToggle {
+  id           String         @id @default(cuid(2)) @db.VarChar(30)
+  brandId      String         @map("brand_id") @db.VarChar(30)
+  brand        CustomerBrand  @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  templateCode String         @map("template_code") @db.VarChar(40)
+  /// shopee | tiktok
+  platform     String         @db.VarChar(10)
+  /// OPS | CAM | ADS | LIVE | AFF_VID | REP
+  opsGroup     String         @map("group") @db.VarChar(10)
+  enabled      Boolean        @default(false)
+  projectId    String?        @map("project_id") @db.VarChar(30)
+  project      SpaceProject?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  updatedById  String?        @map("updated_by") @db.VarChar(30)
+  updatedBy    User?          @relation("BrandOpsToggleUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([brandId, templateCode, platform, opsGroup])
+  @@index([projectId])
+  @@index([updatedById])
+  @@map("brand_ops_toggle")
+}
+
+/// OGS-215 — ngày nghỉ lễ (việc ngày / tuần không sinh, việc tháng dời sang ngày làm việc kế tiếp). Nạp sẵn lịch lễ VN 2027 ở
+/// prisma/sql/2026-12-23-ogs215-ecom-ops.sql; chưa có màn nhập. Luật lịch: src/lib/recurrence/work-calendar-model.ts.
+model Holiday {
+  id   String   @id @default(cuid(2)) @db.VarChar(30)
+  date DateTime @unique @db.Date
+  name String   @db.VarChar(120)
+  year Int
+
+  @@index([year])
+  @@map("holiday")
 }
 
 // ===== Lương nhân viên (OGS-68) — chỉ quyền hr.salary (role "HR" / "CEO"; Admin không tự có). Đọc / ghi DUY NHẤT ở

@@ -6,7 +6,7 @@ import type { AnnexStatusValue } from "@/lib/annexes/annex-model";
 import type { BudgetStatusValue } from "@/lib/budgets/budget-model";
 
 // Trang Nhãn hàng (W25 — OGS-216, Mockup V6.3) — THUẦN, dùng chung server / client / test (brand-page-model.test.ts).
-// Đường dẫn: /spaces/<space>/customers/<khách>/brands/<nhãn>?tab=… — 9 tab đúng thứ tự + tab thứ 10 "Mục tiêu GMV/NMV" (OGS-213). Tab chưa có nội dung hiện "Đang xây dựng"
+// Đường dẫn: /spaces/<space>/customers/<khách>/brands/<nhãn>?tab=… — 9 tab đúng thứ tự + tab thứ 10 "Mục tiêu GMV/NMV" (OGS-213) + tab thứ 11 "Vận hành sàn" (OGS-215). Tab chưa có nội dung hiện "Đang xây dựng"
 // (còn Dự án và Vận hành thương mại — TASK-0233/0234; Brief đề xuất có nội dung từ OGS-199).
 // Quyền tab (spec mục 8) — tính ở máy chủ mỗi lượt:
 //  - Brief đề xuất: CEO / Commercial Manager / Commercial Staff mở được; chỉ Finance / chỉ People thấy tab KHOÁ (tên + biểu tượng khoá).
@@ -26,11 +26,22 @@ export const BRAND_TABS = [
   "projects",
   "commerce",
   "sales-target",
+  "ops",
 ] as const;
 export type BrandTab = (typeof BRAND_TABS)[number];
 
-/** Tab có nội dung (OGS-211, Brief đề xuất — OGS-199, Mục tiêu GMV/NMV — OGS-213). 2 tab còn lại (Dự án, Vận hành thương mại) hiện "Đang xây dựng". */
-export const BRAND_LIVE_TABS: readonly BrandTab[] = ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "sales-target"];
+/** Tab có nội dung (OGS-211, Brief đề xuất — OGS-199, Mục tiêu GMV/NMV — OGS-213, Vận hành sàn — OGS-215). 2 tab còn lại (Dự án, Vận hành thương mại) hiện "Đang xây dựng". */
+export const BRAND_LIVE_TABS: readonly BrandTab[] = [
+  "overview",
+  "brief",
+  "pre-contract",
+  "quotes",
+  "pre-sign",
+  "annexes",
+  "plan-budget",
+  "sales-target",
+  "ops",
+];
 
 export type BrandTabState = "open" | "locked";
 
@@ -63,6 +74,10 @@ export function brandTabState(tab: BrandTab, viewer: BrandViewer): BrandTabState
       return canSeeCommerceTab(viewer.scope, viewer.commerceView) ? "open" : null;
     case "sales-target":
       return salesTargetCan(viewer.scope).view ? "open" : null;
+    // OGS-215 — Vận hành sàn (bật tắt sàn × nhóm, PRJ, Sinh kỳ này): CEO / Manager / Staff thấy (chỉ Manager / Admin sửa); Finance,
+    // People không thấy.
+    case "ops":
+      return isCommercialScope(viewer.scope) ? "open" : null;
     default:
       return "open";
   }

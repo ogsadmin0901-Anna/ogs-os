@@ -6,6 +6,7 @@ import { TASK_APPROVAL_MSG } from "@/lib/task-approval-model";
 import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
 import { COMPLETE_TASK_MSG } from "@/lib/complete-task-model";
 import { HR_FIN_MSG } from "@/lib/hr-fin/hr-fin-model";
+import { RECURRENCE_MSG } from "@/lib/recurrence/recurrence-model";
 import { PRIVATE_AGENT_MSG, PRIVATE_ASSIGNEE_MSG, PRIVATE_OWNER_ONLY_MSG, PRIVATE_REPORTER_MSG } from "@/lib/private-work-model";
 
 export const API_MSG = {
@@ -53,7 +54,15 @@ const RENAME: Readonly<Record<string, string>> = {
   team_id: "teamId",
   is_private: "isPrivate",
   sprint_id: "sprintId",
+  // OGS-215 — lặp lại + nhắc trước (chỉ khi tạo), Mã mẫu + sàn (khoá chống trùng theo kỳ của việc tạo từ mẫu).
+  recurrence: "recurrence",
+  remind_before: "remindBefore",
+  template_code: "templateCode",
+  platform: "platform",
 };
+
+/** Trường chỉ dùng khi tạo việc (PATCH không nhận). */
+const CREATE_ONLY_FIELDS: readonly string[] = ["space_id", "type_id", "sprint_id", "recurrence", "remind_before", "template_code", "platform"];
 
 function mapBody(body: Record<string, unknown>, allowed: readonly string[], opts: { dropNullOnCreate: boolean }): ApiMapResult {
   const input: Record<string, unknown> = {};
@@ -82,7 +91,7 @@ export function taskCreateInput(body: Record<string, unknown>): ApiMapResult {
   return mapBody(body, TASK_CREATE_FIELDS, { dropNullOnCreate: true });
 }
 
-export const TASK_PATCH_FIELDS: readonly string[] = TASK_CREATE_FIELDS.filter((k) => !["space_id", "type_id", "sprint_id"].includes(k));
+export const TASK_PATCH_FIELDS: readonly string[] = TASK_CREATE_FIELDS.filter((k) => !CREATE_ONLY_FIELDS.includes(k));
 
 /** Thân PATCH /api/v1/tasks/:id → đầu vào updateTaskCore (null = xoá giá trị). */
 export function taskPatchInput(body: Record<string, unknown>): ApiMapResult {
@@ -143,7 +152,8 @@ const UNPROCESSABLE_EXACT: ReadonlySet<string> = new Set([PRIVATE_ASSIGNEE_MSG, 
 export function taskApiErrorStatus(message: string): number {
   if (message === "Unauthorized" || message === "Account is locked") return 401;
   if (UNPROCESSABLE_EXACT.has(message)) return 422;
-  if (CONFLICT_EXACT.has(message)) return 409;
+  // OGS-215: tạo từ mẫu trùng khoá kỳ → 409 (câu có kèm mã + link việc có sẵn).
+  if (CONFLICT_EXACT.has(message) || message.startsWith(RECURRENCE_MSG.duplicateInPeriod)) return 409;
   if (FORBIDDEN_EXACT.has(message) || /^Bạn (chưa được cấp quyền|không có quyền|chưa có quyền|chỉ )/.test(message)) return 403;
   if (NOT_FOUND_EXACT.has(message) || /^Không tìm thấy|không tồn tại/.test(message)) return 404;
   return 400;

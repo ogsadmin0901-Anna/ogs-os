@@ -21,6 +21,8 @@ import { BrandBudgetPanel } from "@/components/sales/brand/brand-budget-panel";
 import { BrandLockLine } from "@/components/sales/brand/brand-steps";
 import { BrandBriefPanel } from "@/components/sales/brand/brand-brief-panel";
 import { brandBriefFor } from "@/lib/crm/brand-brief-server";
+import { BrandOpsPanel } from "@/components/sales/brand/brand-ops-panel";
+import { loadBrandOpsView } from "@/lib/ecom-ops/ecom-ops-server";
 import { proposalDraftFor } from "@/lib/crm/proposal-draft-server";
 import { BrandSalesTargetPanel } from "@/components/sales/brand/brand-sales-target-panel";
 import { brandSalesViewFor } from "@/lib/crm/brand-sales-target-server";
@@ -31,6 +33,7 @@ import { brandSalesViewFor } from "@/lib/crm/brand-sales-target-server";
 // thương mại. OGS-211: nội dung tab 1, 3, 4, 5, 6, 7 (luồng ra tiền 7 bước); OGS-199: tab Brief đề xuất (form 35 mã, Kênh, Đối thủ,
 // Dịch vụ, theme — API /api/v1/brands/<id>/brief); Dự án, Vận hành thương mại vẫn "Đang xây dựng" (TASK-0233/0234). OGS-213: tab thứ 10
 // "Mục tiêu GMV/NMV" (Mục tiêu NMV của Nhãn — upload file mục tiêu năm, nhập số thực tế, % đạt, chart; API /api/v1/brands/<id>/sales-targets).
+// OGS-215: tab thứ 11 "Vận hành sàn" (bật tắt sàn × nhóm của mẫu E-com, PRJ, Sinh kỳ này).
 // Quyền (máy chủ, mỗi lượt): xem được khách theo OGS-174 + Nhãn thuộc khách + khách thuộc space → không thì 404. Quyền từng tab:
 // src/lib/crm/brand-page-model.ts — tab khoá / ẩn / ?tab= sai → Tổng quan, HTML không có nội dung tab đó. Action Báo giá / Phụ lục kiểm lại.
 
@@ -153,6 +156,14 @@ async function renderTab(tab: BrandTab, title: string, data: BrandPageData, sess
     case "sales-target":
       // Đã qua resolveBrandTab (Finance / People không có tab này); brandSalesViewFor kiểm lại quyền (vai + mở được khách của Nhãn).
       return <BrandSalesTargetPanel initial={await brandSalesViewFor(session, data.brand.id)} />;
+    case "ops":
+      // OGS-215: Vận hành sàn — lưới bật tắt sàn × nhóm + PRJ; lưu / Sinh kỳ này kiểm lại quyền Manager / Admin ở action.
+      return (
+        <BrandOpsPanel
+          brandId={data.brand.id}
+          view={await loadBrandOpsView(session, { id: data.brand.id, customerId: data.customer.id, spaceId: data.customer.spaceId })}
+        />
+      );
     default:
       return <UnderConstruction title={title} tab />;
   }

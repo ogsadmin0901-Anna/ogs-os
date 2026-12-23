@@ -53,6 +53,45 @@
         },
         "loading": {
           "dangTaiTongQuanCEO": "Đang tải Tổng quan CEO"
+        },
+        "processTemplates": {
+          "page": {
+            "tieuDe": "Mẫu {name}",
+            "goiY": "Chỉ xem. Sửa mẫu: gửi SOP mới, Quản trị viên nạp thành phiên bản mới.",
+            "chuaNap": "Chưa nạp mẫu {name}.",
+            "phienBan": "Phiên bản đang dùng: v{version} · {count} bước",
+            "buoc": "Các bước",
+            "cotBuoc": "Bước",
+            "cotChuKy": "Chu kỳ",
+            "cotHan": "Mã hạn",
+            "cotGio": "Giờ hạn",
+            "cotSan": "Sàn",
+            "cotNhom": "Nhóm",
+            "cotPic": "PIC",
+            "lichSu": "Lịch sử phiên bản",
+            "cotPhienBan": "Phiên bản",
+            "cotNguoiNap": "Người nạp",
+            "cotLuc": "Lúc",
+            "cotGhiChu": "Ghi chú",
+            "cycle": {
+              "once": "Một lần",
+              "daily": "Hằng ngày",
+              "weekly": "Hằng tuần",
+              "monthly": "Hằng tháng",
+              "campaign": "Theo chiến dịch",
+              "event": "Theo sự kiện"
+            },
+            "san": {
+              "all": "Mọi sàn",
+              "shopee": "Shopee",
+              "tiktok": "TikTok Shop"
+            },
+            "pic": {
+              "BRAND_OWNER": "Phụ trách nhãn",
+              "PROJECT_LEAD": "Phụ trách dự án"
+            },
+            "viecCon": "Mục con của {parent}"
+          }
         }
       },
       "error": {
@@ -173,6 +212,7 @@
                       "plan-budget": "Kế hoạch & ngân sách",
                       "projects": "Dự án",
                       "commerce": "Vận hành thương mại",
+                      "ops": "Vận hành sàn",
                       "sales-target": "Mục tiêu GMV/NMV"
                     },
                     "khachCoMa": "{name} ({code})"
@@ -678,7 +718,8 @@
       "lichSuHieuLucLuong": "Lịch sử hiệu lực lương",
       "teamCuaToi": "Team của tôi",
       "guiGopY": "Gửi góp ý",
-      "nhanHang": "Nhãn hàng"
+      "nhanHang": "Nhãn hàng",
+      "mauQuyTrinh": "Mẫu quy trình"
     },
     "calendar": {
       "productWeek": {
@@ -4984,7 +5025,7 @@
         "stepPreview": "Xem trước",
         "khongCoAiKhop": "Không có ai khớp",
         "khachChuaCoNguoiPhuTrach": "Khách chưa có người phụ trách — chọn PIC cho các việc trước khi tạo.",
-        "chuaCoMauChoLoai": "Chưa có mẫu cho loại dịch vụ này",
+        "chuaCoMauChoLoai": "Chưa có mẫu việc cho nguồn tăng trưởng này. Gửi SOP checklist để thêm mẫu.",
         "khachChuaCoDuAnXem": "Khách này chưa có dự án bạn được xem",
         "daApMau": "Dự án này đã áp {name} v{version} (đã có {existing}/{total} việc)",
         "daDuViec": "Đã đủ việc",
@@ -4998,7 +5039,33 @@
         "picCuaViec": "PIC · {title}",
         "picMacDinhKhach": "PIC mặc định: người phụ trách khách ({name}). Sửa được từng việc.",
         "picMacDinhBan": "Khách chưa có người phụ trách — PIC mặc định là người áp mẫu ({name}). Sửa được từng việc.",
-        "conViecChuaCoPic": "Còn {count} việc chưa có PIC — chọn PIC trước khi tạo."
+        "conViecChuaCoPic": "Còn {count} việc chưa có PIC — chọn PIC trước khi tạo.",
+        "nhanHang": "Nhãn hàng",
+        "nhanHang2": "Nhãn hàng:",
+        "nhanHangGoiY": "Chọn nhãn để tạo việc theo sàn và chặn trùng trong kỳ.",
+        "khongChonNhan": "Không chọn nhãn",
+        "khongTimThayNhan": "Không tìm thấy nhãn",
+        "daCoTrongKy": "Đã có trong kỳ · {code}",
+        "hanNgan": "Hạn:",
+        "cycle": {
+          "once": "Một lần",
+          "daily": "Hằng ngày",
+          "weekly": "Hằng tuần",
+          "monthly": "Hằng tháng",
+          "campaign": "Theo chiến dịch",
+          "event": "Theo sự kiện"
+        },
+        "count": {
+          "main": "Việc chính",
+          "sub": "Việc con",
+          "recurring": "Việc lặp lại"
+        },
+        "viecLapGhiChu": "Việc lặp lại chỉ tạo cho kỳ này. Muốn tự sinh mỗi kỳ, bật ở tab Vận hành sàn của nhãn hàng.",
+        "cotViec": "Việc",
+        "cotPic": "PIC",
+        "cotHan": "Hạn",
+        "cotLapLai": "Lặp lại",
+        "xacNhanApMau": "Xác nhận áp mẫu"
       },
       "collapsible": {
         "moTatCa": "Mở tất cả",
@@ -6082,6 +6149,58 @@
         "chuaThemDuocNhan": "Chưa thêm được nhãn — thử lại",
         "dichVu": "Dịch vụ",
         "khongChonDichVu": "Không chọn dịch vụ"
+      },
+      "recurrence": {
+        "tieuDe": "Lặp lại & nhắc việc",
+        "lapLai": "Lặp lại",
+        "nhacTruoc": "Nhắc trước",
+        "lapVaoThu": "Lặp vào thứ",
+        "chonItNhatMotThu": "Chọn ít nhất 1 thứ trong tuần",
+        "ngayTrongThang": "Ngày trong tháng",
+        "ngayCuoiThang": "Ngày cuối tháng",
+        "moi": "Mỗi",
+        "soLan": "Số",
+        "donVi": "Đơn vị",
+        "ketThuc": "Kết thúc",
+        "denNgay": "Đến ngày",
+        "soLanLap": "Số lần",
+        "ghiChu": "Mỗi kỳ sinh một việc mới cùng nội dung, không sinh trùng khi tạo tay cùng kỳ. Người phụ trách nghỉ thì dừng kỳ sau.",
+        "kind": {
+          "none": "Không lặp lại",
+          "daily": "Hằng ngày",
+          "weekly": "Hằng tuần",
+          "monthly": "Hằng tháng",
+          "quarterly": "Hằng quý",
+          "yearly": "Hằng năm",
+          "custom": "Tùy chỉnh"
+        },
+        "remind": {
+          "none": "Không nhắc",
+          "15m": "15 phút",
+          "1h": "1 giờ",
+          "1d": "1 ngày",
+          "3d": "3 ngày"
+        },
+        "weekday": {
+          "1": "T2",
+          "2": "T3",
+          "3": "T4",
+          "4": "T5",
+          "5": "T6",
+          "6": "T7",
+          "7": "CN"
+        },
+        "unit": {
+          "day": "ngày",
+          "week": "tuần",
+          "month": "tháng",
+          "year": "năm"
+        },
+        "end": {
+          "never": "Không kết thúc",
+          "until": "Đến ngày cụ thể",
+          "count": "Sau số lần"
+        }
       }
     },
     "richTextEditor": {
@@ -7591,6 +7710,40 @@
             "daGuiYeuCauSua": "Đã gửi yêu cầu sửa — Agent đang soạn lại",
             "luuTruoc": "Brief có thay đổi chưa lưu — bấm Lưu trước, Agent soạn theo brief đã lưu"
           }
+        },
+        "ops": {
+          "tieuDe": "Vận hành sàn",
+          "goiY": "Bật nhóm việc theo sàn — hệ thống tự sinh việc ngày / tuần / tháng của kỳ hiện tại theo mẫu {name}.",
+          "xemMau": "Xem mẫu vận hành",
+          "chiXem": "Chỉ Manager hoặc Quản trị viên bật tắt được — bạn đang xem.",
+          "cotNhom": "Nhóm việc",
+          "platform": {
+            "shopee": "Shopee",
+            "tiktok": "TikTok Shop"
+          },
+          "group": {
+            "OPS": "Vận hành",
+            "CAM": "Chiến dịch",
+            "ADS": "Quảng cáo",
+            "LIVE": "Livestream",
+            "AFF_VID": "Affiliate & video",
+            "REP": "Báo cáo"
+          },
+          "batNhomTrenSan": "Bật {group} trên {platform}",
+          "prj": "Dự án (PRJ) nhận việc",
+          "chuaChonPrj": "Chưa chọn PRJ",
+          "prjDaDong": "{label} (đã đóng)",
+          "chuaCoPrjNao": "Nhãn chưa có PRJ nào — tạo PRJ ở tab Phụ lục & PRJ.",
+          "khongTimThayPrj": "Không tìm thấy PRJ",
+          "prjGoiY": "Gợi ý: PRJ đang chạy mới nhất của nhãn. Bấm Lưu để dùng.",
+          "canhBaoChuaCoPrj": "Chưa có PRJ đang chạy — hệ thống không sinh việc và nhắc người phụ trách nhãn mỗi kỳ.",
+          "canhBaoPrjDaDong": "PRJ đã đóng — hệ thống không sinh việc. Chọn PRJ đang chạy.",
+          "luatSinh": "Chỉ sinh kỳ hiện tại, không bù kỳ cũ. Ngày nghỉ lễ / cuối tuần không sinh việc ngày, tuần (trừ ngày đôi khuyến mãi như 11/11); việc tháng dời sang ngày làm việc kế tiếp. Bỏ chọn → kỳ sau không sinh, việc đã sinh giữ nguyên.",
+          "capNhat": "Cập nhật lần cuối: {name} · {at}",
+          "luu": "Lưu",
+          "sinhKyNay": "Sinh kỳ này",
+          "daLuu": "Đã lưu vận hành sàn",
+          "daSinh": "Đã sinh {created} việc · bỏ qua {skipped} việc đã có trong kỳ"
         },
         "salesTarget": {
           "tieuDe": "Mục tiêu NMV của Nhãn",
@@ -10042,6 +10195,30 @@
         "duAn": "Dự án",
         "dichVu": "Dịch vụ",
         "theoViecCha": "Theo việc cha"
+      },
+      "workItemRecurrenceRow": {
+        "sua": "Sửa",
+        "datLap": "Đặt lặp lại",
+        "dungLap": "Dừng lặp",
+        "daDung": "Đã dừng lặp",
+        "daKetThuc": "đã kết thúc",
+        "ngayThang": "ngày {day}",
+        "moiN": "Mỗi {n} {unit}",
+        "denNgay": "đến {date}",
+        "soLan": "đã có {done}/{total} lần",
+        "nhacTruoc": "nhắc trước {value}",
+        "sinhTuViecLap": "Sinh tự động từ việc lặp: {title}",
+        "sinhTuViecLapKhongTen": "Sinh tự động từ một việc lặp",
+        "sinhTheoMau": "Sinh theo mẫu — bật tắt ở mục Vận hành sàn của nhãn",
+        "xacNhanDungTieuDe": "Dừng lặp việc này?",
+        "xacNhanDung": "Từ kỳ sau không sinh việc mới. Các việc đã sinh vẫn giữ nguyên.",
+        "ghiChuSua": "Việc đã sinh vẫn giữ nguyên, kỳ sau sinh theo lịch mới. Chọn Không lặp lại để dừng.",
+        "luu": "Lưu",
+        "huy": "Hủy",
+        "dangLuu": "Đang lưu…",
+        "daLuu": "Đã lưu lịch lặp lại",
+        "daDungToast": "Đã dừng lặp. Việc đã sinh vẫn giữ nguyên.",
+        "khongLuuDuoc": "Không lưu được lịch lặp lại"
       }
     },
     "ui": {
