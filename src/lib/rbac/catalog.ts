@@ -128,6 +128,13 @@ export const PERMISSIONS = [
   { key: "datahub.agent.manage", module: "datahub", label: "Sửa Agent Control: hồ sơ vận hành bot, Dừng / Chạy lại, bật / tắt Chỉ đọc" },
   { key: "datahub.kpi.manage", module: "datahub", label: "Từ điển KPI: tạo / sửa KPI, tạo phiên bản, chốt số theo kỳ, thêm / gỡ nơi dùng" },
   { key: "datahub.formula.view", module: "datahub", label: "Xem công thức nội bộ (công thức KPI, công thức các trường tự tính)" },
+  // OGS-206: CEO quản lý Hệ thống — trần chi phí agent + tỷ giá USD→₫, xác nhận nhập / hoàn tác lô Nhập dữ liệu lần đầu. Quyền "chỉ gán"
+  // (EXPLICIT_ONLY_PERMISSIONS): Admin không tự có. DB: prisma/sql/2026-12-23-ogs206-agent-cost-first-import.sql.
+  {
+    key: "datahub.ceo.manage",
+    module: "datahub",
+    label: "CEO quản lý Hệ thống: sửa trần chi phí agent và tỷ giá, xác nhận nhập / hoàn tác lô Nhập dữ liệu lần đầu",
+  },
   // Company Hub (OGS-34) — tài liệu nội bộ (chỉ lưu link). Lọc theo mức chia sẻ ở máy chủ (src/lib/sharing-level.ts).
   // Mặc định: Xem = mọi vai trò nội bộ; Quản lý + Nội bộ cốt lõi = CEO (Admin có qua bypass). Tài khoản hệ thống (bot / duyệt app) không vào.
   { key: "companyHub.view", module: "companyHub", label: "Xem Company Hub: thấy mục 08, xem tài liệu Nội bộ và Có thể chia sẻ" },
@@ -176,8 +183,9 @@ export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
  * Quyền CHỈ có khi role được gán thật sự mang quyền đó — Admin (enum ADMIN / role isAdmin) KHÔNG tự có, tài khoản hệ thống (bot)
  * không bao giờ có (OGS-68: lương chỉ HR / CEO, không mở cho API / MCP; OGS-168: cấp quyền lương riêng chỉ CEO). Kiểm ở can()
  * (src/lib/rbac/can.ts). hr.salary còn có thể đến từ cờ riêng User.salaryAccess (CEO bật — permission-model.ts).
+ * OGS-206: datahub.ceo.manage (trần chi phí agent, tỷ giá, xác nhận / hoàn tác Nhập dữ liệu lần đầu) — chỉ vai CEO, Admin không tự có.
  */
-export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<PermissionKey>(["hr.salary", "users.salary_grant"]);
+export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<PermissionKey>(["hr.salary", "users.salary_grant", "datahub.ceo.manage"]);
 
 /** Thứ tự + nhãn module (= tên menu) để nhóm trong UI ma trận. */
 export const PERMISSION_MODULES: { key: string; label: string }[] = [
@@ -338,6 +346,12 @@ export const V63_OT_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_pp
   v63_ppl: ["ot.approve", "ot.report", "ot.period.lock"],
 };
 
+/**
+ * OGS-206: CEO quản lý Hệ thống (trần chi phí agent, tỷ giá, xác nhận / hoàn tác Nhập dữ liệu lần đầu) — chỉ vai CEO V6.3.
+ * DB đang chạy: prisma/sql/2026-12-23-ogs206-agent-cost-first-import.sql.
+ */
+export const V63_DATAHUB_CEO_GRANTS: Record<"v63_ceo", PermissionKey[]> = { v63_ceo: ["datahub.ceo.manage"] };
+
 /** Quyền mặc định khi seed cho role thường (admin = bypass, không cần grant). Idempotent, chỉ set khi role chưa có grant nào. */
 export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   qa: [
@@ -423,7 +437,8 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   ],
   // OGS-166: 5 vai trò V6.3 (+ OGS-168: quản lý tài khoản cho People / CEO V6.3).
   // OGS-195: + quyền Chấm công & OT (V63_OT_GRANTS).
-  v63_ceo: [...V63_ROLE_GRANTS.v63_ceo, ...V63_ACCOUNT_GRANTS.v63_ceo, ...V63_OT_GRANTS.v63_ceo],
+  // OGS-206: + datahub.ceo.manage (V63_DATAHUB_CEO_GRANTS).
+  v63_ceo: [...V63_ROLE_GRANTS.v63_ceo, ...V63_ACCOUNT_GRANTS.v63_ceo, ...V63_OT_GRANTS.v63_ceo, ...V63_DATAHUB_CEO_GRANTS.v63_ceo],
   v63_mgr: [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr],
   v63_staff: [...V63_ROLE_GRANTS.v63_staff, ...V63_OT_GRANTS.v63_staff],
   v63_fin: V63_ROLE_GRANTS.v63_fin,
