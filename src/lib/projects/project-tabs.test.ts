@@ -11,8 +11,6 @@ import {
   visibleClientProjectTabs,
 } from "./project-tabs";
 
-const limited = (...groups: string[]) => ({ kind: "limited" as const, groups });
-
 test("dự án nội bộ giữ 8 tab cũ", () => {
   assert.deepEqual([...PROJECT_TABS], ["overview", "progress", "checkins", "learnings", "discovery", "chat", "memory", "files"]);
   assert.equal(parseProjectTab("chat"), "chat");
@@ -30,22 +28,19 @@ test("dự án khách = cấp từ phụ lục hoặc cấp thẳng từ hợp �
   assert.equal(projectIssuedFrom({ annexId: null, contractId: null, issuedAnnexId: null }), null);
 });
 
-test("Phụ lục & file chỉ CEO và Finance", () => {
-  assert.deepEqual(visibleClientProjectTabs({ kind: "all" }), [...CLIENT_PROJECT_TABS]);
-  assert.deepEqual(visibleClientProjectTabs(limited("finance")), [...CLIENT_PROJECT_TABS]);
-  assert.deepEqual(visibleClientProjectTabs(limited("manager")), ["overview", "services", "tasks"]);
-  assert.deepEqual(visibleClientProjectTabs(limited("staff")), ["overview", "services", "tasks"]);
-  assert.deepEqual(visibleClientProjectTabs(limited("people")), ["overview", "services", "tasks"]);
-  assert.deepEqual(visibleClientProjectTabs(undefined), ["overview", "services", "tasks"]);
+test("Phụ lục & file chỉ người xem được phụ lục (CEO / Finance — annexCan view)", () => {
+  // CEO / Finance: annexCan("view") = true; Manager / Staff / People: false.
+  assert.deepEqual(visibleClientProjectTabs(true), [...CLIENT_PROJECT_TABS]);
+  assert.deepEqual(visibleClientProjectTabs(false), ["overview", "services", "tasks"]);
 });
 
 test("?tab= sai hoặc bị cấm → Tổng quan", () => {
-  const mgr = visibleClientProjectTabs(limited("manager"));
+  const mgr = visibleClientProjectTabs(false);
   assert.equal(parseClientProjectTab("annex-files", mgr), "overview");
   assert.equal(parseClientProjectTab("tasks", mgr), "tasks");
   assert.equal(parseClientProjectTab("progress", mgr), "overview", "tab cũ của dự án nội bộ");
   assert.equal(parseClientProjectTab(undefined, mgr), "overview");
-  assert.equal(parseClientProjectTab(["annex-files"], visibleClientProjectTabs({ kind: "all" })), "annex-files");
+  assert.equal(parseClientProjectTab(["annex-files"], visibleClientProjectTabs(true)), "annex-files");
 });
 
 test("clientProjectTabHref", () => {

@@ -25,6 +25,7 @@ import {
   type ClientProjectTab,
 } from "@/lib/projects/project-tabs";
 import { UnderConstruction } from "@/components/os/under-construction";
+import { canViewAnnexes } from "@/lib/annexes/annex-server";
 import { db } from "@/lib/db";
 import { loadFeedbackBoardData } from "@/lib/feedback-board-data";
 import { findProjectFeedbackBoardSpace } from "@/lib/feedback-space";
@@ -168,7 +169,7 @@ export default async function SpaceProjectPage({
   // không có trên thanh tab, mở thẳng ?tab= → Tổng quan, HTML không có nội dung tab đó. Dự án nội bộ giữ bộ tab cũ.
   let clientTabs: ClientProjectTabsProp | null = null;
   if (detail.issuedFrom) {
-    const visible = visibleClientProjectTabs(session.user.workScope);
+    const visible = visibleClientProjectTabs(await canViewAnnexes(session));
     const active = parseClientProjectTab(sp.tab, visible);
     const label: Record<ClientProjectTab, string> = {
       overview: t("clientTab.overview"),

@@ -73,7 +73,7 @@ async function BrandTabBody({ tab, title, data, session }: { tab: BrandTab; titl
       // Đã qua resolveBrandTab (tab khoá → không tới đây); annexListForBrand kiểm lại quyền xem phụ lục.
       try {
         const view = await annexListForBrand(session, data.brand.id);
-        return <AnnexesTab annexes={view.annexes} canCreate={view.can.create} prefillTaskId={null} />;
+        return <AnnexesTab annexes={view.annexes} canCreate={view.can.create} prefillTaskId={null} prefillBrandId={data.brand.id} />;
       } catch (err) {
         unstable_rethrow(err);
         console.error("[brand-page] không tải được phụ lục", err);
