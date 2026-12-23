@@ -33,15 +33,15 @@ export const MSG = {
   notCustomerProject: "Chỉ áp mẫu vào dự án của khách trong space Clients — chọn dự án của khách",
 } as const;
 
-/** Tab "Dự án & Việc" của hồ sơ khách (?tab= — customer-profile-model.ts). */
-export const CUSTOMER_PROJECTS_TAB = "work";
+/** Tab "Danh mục việc" của hồ sơ khách (?tab= — customer-profile-model.ts; OGS-210 thay tab Dự án & Việc). */
+export const CUSTOMER_PROJECTS_TAB = "catalog";
 
 /** Chữ của khách ở ô Khách hàng (OGS-114): "Tên · CUSxxx"; khách chưa có mã → chỉ tên. Ô tìm lọc theo chữ này (tên hoặc mã). */
 export function customerOptionLabel(c: { name: string; code: string | null }): string {
   return c.code ? `${c.name} · ${c.code}` : c.name;
 }
 
-/** Link "Tạo dự án cho khách này" (OGS-114): hồ sơ khách ở CRM, mở sẵn tab Dự án & Việc để gắn / tạo dự án rồi quay lại áp mẫu. */
+/** Link "Tạo dự án cho khách này" (OGS-114): hồ sơ khách ở CRM, mở sẵn tab Danh mục việc để gắn / tạo dự án rồi quay lại áp mẫu. */
 export function customerProjectsHref(c: { id: string; spaceId: string }): string {
   return `${customerHref(c.spaceId, c.id)}?tab=${CUSTOMER_PROJECTS_TAB}`;
 }

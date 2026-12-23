@@ -14,6 +14,7 @@ import { CollapsibleCard, FOCUS_RING } from "@/components/sales/customer/custome
 import { InlineField, InlineSelectField } from "@/components/sales/customer/inline-field";
 import { changeFieldLabel, changeValueLabel, quoteChangeText, viaClaudeChangeText, type ChangeNameMaps } from "@/components/sales/customer/customer-change-format";
 import { actionErrorMessage } from "@/lib/action-error";
+import { customerProfileHref } from "@/lib/crm/customer-profile-model";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import type { LeadOptions } from "@/actions/crm-leads";
 import { CustomerInsightsCard } from "@/components/crm/customer-insights-section";
@@ -215,7 +216,7 @@ export function CustomerSidebar({ base, data, members, customFields, fieldValues
                 </li>
               ))}
             </ol>
-            <Link href={`${base}?tab=history`} scroll={false} className={`mt-3 inline-flex items-center gap-1 rounded text-[12px] font-semibold text-blue-700 hover:underline ${FOCUS_RING}`}>
+            <Link href={customerProfileHref(base, "info", { section: "history" })} className={`mt-3 inline-flex items-center gap-1 rounded text-[12px] font-semibold text-blue-700 hover:underline ${FOCUS_RING}`}>
               {t("xemTatCaThayDoi", { changes: data.counts.changes })}
             </Link>
           </>
