@@ -51,8 +51,8 @@ test("9 tab đúng thứ tự Mockup V6.3", () => {
   assert.ok(visibleBrandTabs(CEO).every((t) => t.state === "open"));
   assert.deepEqual(
     [...BRAND_LIVE_TABS],
-    ["overview", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget"],
-    "OGS-211: tab 1, 3, 4, 5, 6, 7 có nội dung; Brief đề xuất, Dự án, Vận hành thương mại vẫn Đang xây dựng",
+    ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget"],
+    "OGS-211: tab 1, 3, 4, 5, 6, 7 có nội dung; OGS-199: Brief đề xuất; Dự án, Vận hành thương mại vẫn Đang xây dựng",
   );
 });
 

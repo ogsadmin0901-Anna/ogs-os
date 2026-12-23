@@ -39,6 +39,7 @@ import { MAX_UPLOAD_BYTES } from "@/lib/upload-guard";
 //   | hr-contracts/  | file hợp đồng NV (nhạy cảm) | /api/upload-hr-contract | hr-contracts/<contractId>/<ms>-<32 hex>-<tên> (lib/hr/contract-files; xem qua /api/hr/contracts/<id>/file) |
 //   | company-hub/   | file đính kèm Company Hub (OGS-99) | /api/upload-company-hub | company-hub/<userId>/<ms>-<32 hex>-<tên> (lib/company-hub/hub-files; xem qua /api/company-hub/files/<id>) |
 //   | quotes/        | file báo giá + bằng chứng khách xác nhận (OGS-176) | /api/upload-quote | quotes/<brandId>-<ms>-<tên> (lib/quotes/quote-model cleanQuoteFileUrl) |
+//   | brand-briefs/  | logo nhãn của Theme theo Brand — Brief đề xuất (OGS-199) | /api/upload-brand-brief-logo | brand-briefs/<brandId>-<ms>-<tên> (lib/crm/brand-brief-server logoAllowedFor) |
 //   | annexes/       | file phụ lục V6.3 (bản cuối + hai bên ký — OGS-177) | /api/upload-annex | annexes/<annexId>-<ms>-<tên> (lib/annexes/annex-model cleanSignFileUrl) |
 //   | contracts-signed/ | file hợp đồng hai bên ký (OGS-177) | /api/upload-contract-signed | contracts-signed/<contractId>-<ms>-<tên> |
 //   | chat/          | ảnh / video / tệp trong chat | presigned PUT (actions/chat-attachments) | chat/<channelId>/<ms>-<32 hex ngẫu nhiên>-<tên> (lib/chat-attachments-server; xem qua presigned GET, không URL công khai) |

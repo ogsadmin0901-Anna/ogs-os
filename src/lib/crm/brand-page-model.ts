@@ -6,7 +6,7 @@ import type { BudgetStatusValue } from "@/lib/budgets/budget-model";
 
 // Trang Nhãn hàng (W25 — OGS-216, Mockup V6.3) — THUẦN, dùng chung server / client / test (brand-page-model.test.ts).
 // Đường dẫn: /spaces/<space>/customers/<khách>/brands/<nhãn>?tab=… — 9 tab đúng thứ tự. Tab chưa có nội dung hiện "Đang xây dựng"
-// (OGS-211: còn Brief đề xuất — TASK-0233/0234, Dự án và Vận hành thương mại — OGS-199/200).
+// (còn Dự án và Vận hành thương mại — TASK-0233/0234; Brief đề xuất có nội dung từ OGS-199).
 // Quyền tab (spec mục 8) — tính ở máy chủ mỗi lượt:
 //  - Brief đề xuất: CEO / Commercial Manager / Commercial Staff mở được; chỉ Finance / chỉ People thấy tab KHOÁ (tên + biểu tượng khoá).
 //  - Vận hành thương mại: cùng luật tab cùng tên ở hồ sơ khách (canSeeCommerceTab — OGS-210); không đủ quyền → ẩn hẳn.
@@ -16,8 +16,8 @@ import type { BudgetStatusValue } from "@/lib/budgets/budget-model";
 export const BRAND_TABS = ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "projects", "commerce"] as const;
 export type BrandTab = (typeof BRAND_TABS)[number];
 
-/** Tab có nội dung (OGS-211). 3 tab còn lại (Brief đề xuất, Dự án, Vận hành thương mại) hiện "Đang xây dựng". */
-export const BRAND_LIVE_TABS: readonly BrandTab[] = ["overview", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget"];
+/** Tab có nội dung (OGS-211, Brief đề xuất — OGS-199). 2 tab còn lại (Dự án, Vận hành thương mại) hiện "Đang xây dựng". */
+export const BRAND_LIVE_TABS: readonly BrandTab[] = ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget"];
 
 export type BrandTabState = "open" | "locked";
 
