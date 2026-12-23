@@ -1,0 +1,64 @@
+import { isCeoRoleKey, V63_CEO_ROLE } from "@/lib/rbac/role-admin-model";
+import { V63_ROLES, type V63Role } from "@/lib/rbac/v63-model";
+
+// Ô "Vai trò V6.3" trong hộp sửa người dùng (OGS-219) — THUẦN, dùng chung máy chủ (src/actions/v63-access.ts, bộ nạp /users) và giao
+// diện (src/components/users/user-management.tsx); test: v63-role-field-model.test.ts.
+// - Đổi vai V6.3: CHỈ Admin (loại tài khoản ADMIN) hoặc CEO (vai trò CEO cũ "ceo" hoặc CEO V6.3 "v63_ceo"). Vai khác — kể cả vai tự
+//   tạo có quyền "Sửa phân quyền" (roles.manage) — bị từ chối (403 ở API).
+// - Gán / gỡ vai CEO: luật cũ giữ nguyên (ceoOnlyV63RoleBlock — người làm phải giữ quyền cấp lương), Admin chưa là CEO thấy lựa chọn
+//   CEO mờ.
+
+export const V63_ROLE_EDIT_DENIED = "Chỉ CEO hoặc Admin được đổi vai trò V6.3";
+
+/** Giá trị "Chưa gán" của ô chọn (CustomSelect cần chuỗi) ↔ null ở cột v63_role. */
+export const V63_ROLE_UNSET = "none";
+
+/** Thứ tự lựa chọn của ô: Chưa gán · CEO · Commercial Manager · Commercial Staff · Finance · People. */
+export const V63_ROLE_FIELD_VALUES: readonly (V63Role | typeof V63_ROLE_UNSET)[] = [V63_ROLE_UNSET, ...V63_ROLES];
+
+export interface V63RoleEditorInput {
+  /** Loại tài khoản (enum User.role) của người làm. */
+  accountRole: string;
+  /** Key vai trò RBAC đang gán cho người làm. */
+  roleKeys: readonly string[];
+}
+
+/** Người làm được đổi ô Vai trò V6.3 không: Admin (loại tài khoản ADMIN) hoặc giữ vai trò CEO (cũ hoặc V6.3). */
+export function canEditV63Role(actor: V63RoleEditorInput): boolean {
+  return actor.accountRole === "ADMIN" || actor.roleKeys.some(isCeoRoleKey);
+}
+
+/** Giá trị ô ↔ cột: "none" / lạ → null. */
+export function v63RoleFromField(value: string): string | null {
+  return value === V63_ROLE_UNSET || value === "" ? null : value;
+}
+
+export function v63RoleToField(role: string | null | undefined): string {
+  return role ?? V63_ROLE_UNSET;
+}
+
+/**
+ * Trạng thái ô trong hộp sửa:
+ * - "edit": đổi được (lựa chọn CEO có thể mờ — xem v63RoleOptionDisabled);
+ * - "readonly": người xem không phải Admin / CEO — chỉ xem;
+ * - "ceoLocked": đích đang là CEO mà người làm chưa là CEO — gỡ CEO cũng bị chặn nên chỉ xem;
+ * - "bot": tài khoản hệ thống không nhận vai V6.3.
+ */
+export type V63RoleFieldMode = "edit" | "readonly" | "ceoLocked" | "bot";
+
+export function v63RoleFieldMode(input: {
+  canEdit: boolean;
+  actorIsCeo: boolean;
+  targetAccountRole: string;
+  targetV63Role: string | null | undefined;
+}): V63RoleFieldMode {
+  if (input.targetAccountRole === "SYSTEM") return "bot";
+  if (!input.canEdit) return "readonly";
+  if (input.targetV63Role === V63_CEO_ROLE && !input.actorIsCeo) return "ceoLocked";
+  return "edit";
+}
+
+/** Lựa chọn bị mờ: CEO khi người làm chưa là CEO (máy chủ vẫn chặn nếu gọi thẳng). */
+export function v63RoleOptionDisabled(actorIsCeo: boolean, value: string): boolean {
+  return value === V63_CEO_ROLE && !actorIsCeo;
+}

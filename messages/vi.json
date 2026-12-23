@@ -9890,7 +9890,15 @@
         "salaryBadge": "Xem lương",
         "salaryHint": "Quyền xem lương riêng của người này (chỉ CEO bật / tắt)",
         "salaryEnabled": "Đã bật quyền xem lương cho {name}",
-        "salaryDisabled": "Đã tắt quyền xem lương riêng của {name}"
+        "salaryDisabled": "Đã tắt quyền xem lương riêng của {name}",
+        "fieldV63Role": "Vai trò V6.3",
+        "v63RoleUnset": "Chưa gán",
+        "v63RoleCeoOnly": "Chỉ CEO được gán vai CEO",
+        "v63RoleCeoLocked": "Người này đang là CEO — chỉ CEO được gán hoặc gỡ vai CEO",
+        "v63RoleReadonly": "Chỉ CEO hoặc Quản trị được đổi vai trò V6.3",
+        "v63RoleBot": "Tài khoản hệ thống không gán vai trò V6.3",
+        "v63RoleUpdated": "Đã đổi vai trò V6.3 của {name} thành {role} — người đó tải lại trang để thấy menu mới",
+        "v63RoleFailed": "Không đổi được vai trò V6.3"
       },
       "userActivity": {
         "column": "Hoạt động",
@@ -13426,6 +13434,7 @@
     "chiCeoDoiDangNhapTaiKhoanLuong": "Chỉ CEO hoặc Quản trị được đổi mật khẩu, tên đăng nhập của tài khoản CEO hoặc có quyền xem lương",
     "viecDaCoNguoiNhan": "Việc đã có người nhận hoặc đã đóng — đã gỡ khỏi hàng chờ",
     "chiCeoGanVaiTroCeo": "Chỉ CEO được gán hoặc gỡ vai trò CEO, quyền xem lương và quyền cấp lương",
+    "chiCeoAdminDoiVaiTroMoi": "Chỉ CEO hoặc Quản trị được đổi vai trò V6.3",
     "vaiTroMoiGanOCot": "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây",
     "vaiTroMoiKhongHopLe": "Vai trò V6.3 không hợp lệ",
     "botKhongGanVaiTroMoi": "Tài khoản hệ thống (bot) không gán vai trò V6.3",

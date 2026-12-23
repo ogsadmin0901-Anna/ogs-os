@@ -3,6 +3,7 @@ import { getAllUsers } from "@/actions/users";
 import { getMyPermissions } from "@/actions/roles";
 import { isSystemAdmin } from "@/lib/permissions";
 import type { AuthSession } from "@/lib/require-auth";
+import { isV63RoleEditor } from "@/lib/users/v63-role-editor";
 
 // Dữ liệu màn Tài khoản (OGS-168) — dùng chung cho /users và tab "Tài khoản & quyền" của People (/hr/accounts — OGS-204).
 // Cần users.view (Admin luôn có): không có → null (trang tự chuyển hướng). Cờ nút chỉ để hiện / ẩn — action tự kiểm lại ở máy chủ.
@@ -19,6 +20,10 @@ export async function loadUserManagementData(session: AuthSession) {
     canDelete: perms.includes("users.delete"),
     canChangeRole: perms.includes("roles.manage") || perms.includes("users.role"),
     canGrantSalary: perms.includes("users.salary_grant"),
+    // OGS-219: ô "Vai trò V6.3" — đổi được: Admin hoặc CEO (cũ / V6.3); còn lại chỉ xem. Lựa chọn CEO: chỉ CEO (giữ quyền cấp lương,
+    // cùng luật máy chủ ceoOnlyV63RoleBlock) — Admin chưa là CEO thấy mờ.
+    canEditV63Role: await isV63RoleEditor(session.user.id, session.user.role),
+    canAssignV63Ceo: perms.includes("users.salary_grant"),
   };
   const isAdmin = isSystemAdmin(session);
   return {
