@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, MessageCircle, Pencil, SmilePlus, Trash2 } from "lucide-react";
+import { Check, ClipboardPlus, MessageCircle, Pencil, Pin, PinOff, SmilePlus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
@@ -17,6 +17,7 @@ import { useTranslations } from "next-intl";
 
 // 1 tin nhắn cấp kênh: avatar, tên, giờ, nội dung / ô sửa, tệp đính kèm, reaction, số trả lời, thanh thao tác khi hover.
 // Thả cảm xúc: hàng emoji nhanh (trạng thái do chat-messages giữ) + nút "+" mở bộ emoji đầy đủ (trạng thái cục bộ).
+// Thanh thao tác (OGS-225): Cảm xúc · Trả lời · Ghim · Giao việc · Sửa · Xoá (MessageActionButtons — dùng chung với bong bóng chat riêng).
 
 export interface MessageRowProps {
   msg: Message;
@@ -36,6 +37,10 @@ export interface MessageRowProps {
   onToggleReaction: (emoji: string) => void;
   onOpenThread: () => void;
   onDelete: () => void;
+  /** Ghim / bỏ ghim ở thanh đầu kênh (OGS-225). Không truyền (tin đang gửi) → ẩn nút. Trạng thái lấy từ `msg.pinnedAt`. */
+  onTogglePin?: () => void;
+  /** Mở form Giao việc điền sẵn nội dung tin (OGS-225). Không truyền → ẩn nút. */
+  onAssignTask?: () => void;
   /**
    * Tin của Agent trong chat riêng có các dòng "▸ …" cuối tin → hộp chọn câu trả lời (choice-box.tsx, chat-options-model.ts).
    * "active" = tin mới nhất, chọn rồi bấm Gửi (`onQuickReply`); chuỗi = câu người đã trả lời ngay sau đó (hộp khoá, tô lựa chọn đã chọn).
@@ -87,6 +92,12 @@ export function MessageRow(props: MessageRowProps) {
             </UserCardTrigger>
             <span className="text-[11px] text-slate-400">{formatTime(msg.createdAt)}</span>
             {msg.editedAt && <span className="text-[10px] text-slate-400">{t("daSua")}</span>}
+            {msg.pinnedAt && (
+              <span className="flex items-center gap-0.5 self-center text-[10px] font-medium text-amber-600">
+                <Pin className="size-2.5" aria-hidden />
+                {t("pinned")}
+              </span>
+            )}
           </div>
           {editing ? (
             <div className="mt-1">
@@ -174,6 +185,7 @@ export function MessageRow(props: MessageRowProps) {
           <button onClick={props.onOpenThread} className={actionButton} title={t("replyInThread")}>
             <MessageCircle className="size-3" />
           </button>
+          <PinAssignButtons msg={msg} onTogglePin={props.onTogglePin} onAssignTask={props.onAssignTask} />
           {/* Edit — author only; delete — author or moderator (chat.manage) */}
           {isOwn && (
             <button onClick={props.onStartEdit} className={actionButton} title={t("edit")}>
@@ -192,5 +204,39 @@ export function MessageRow(props: MessageRowProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Nút Ghim / Bỏ ghim + Giao việc trên thanh thao tác của tin (OGS-225) — dùng chung dòng tin kênh và bong bóng chat riêng. */
+export function PinAssignButtons({
+  msg,
+  onTogglePin,
+  onAssignTask,
+}: {
+  msg: Message;
+  onTogglePin?: () => void;
+  onAssignTask?: () => void;
+}) {
+  const t = useTranslations("components.chat.messageRow");
+  const pinned = !!msg.pinnedAt;
+  return (
+    <>
+      {onTogglePin && (
+        <button
+          onClick={onTogglePin}
+          className={actionButton}
+          title={pinned ? t("unpin") : t("pin")}
+          aria-label={pinned ? t("unpin") : t("pin")}
+          aria-pressed={pinned}
+        >
+          {pinned ? <PinOff className="size-3" /> : <Pin className="size-3" />}
+        </button>
+      )}
+      {onAssignTask && (
+        <button onClick={onAssignTask} className={actionButton} title={t("assignTask")} aria-label={t("assignTask")}>
+          <ClipboardPlus className="size-3" />
+        </button>
+      )}
+    </>
   );
 }

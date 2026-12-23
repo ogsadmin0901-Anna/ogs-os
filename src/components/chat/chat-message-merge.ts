@@ -28,6 +28,8 @@ export interface Message {
   reactions?: ReactionLite[];
   /** Files in send order (optimistic copies carry local previewUrl). */
   attachments?: ChatAttachmentView[];
+  /** Lúc ghim ở thanh đầu kênh (OGS-225); null / không có = không ghim. */
+  pinnedAt?: Date | string | null;
   _count: { replies: number };
 }
 

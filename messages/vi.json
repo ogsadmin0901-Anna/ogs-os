@@ -1787,7 +1787,11 @@
         "themCamXucKhac": "Thêm cảm xúc khác",
         "replyInThread": "Trả lời trong luồng",
         "edit": "Sửa",
-        "delete": "Xoá"
+        "delete": "Xoá",
+        "pin": "Ghim",
+        "unpin": "Bỏ ghim",
+        "assignTask": "Giao việc",
+        "pinned": "Đã ghim"
       },
       "renameChannelDialog": {
         "daDoiTenKenh": "Đã đổi tên kênh",
@@ -1811,6 +1815,32 @@
         "reply": "trả lời",
         "replies": "trả lời",
         "replyInThread": "Trả lời trong luồng…"
+      },
+      "pinBar": {
+        "title": "Tin đã ghim",
+        "showAll": "Xem tất cả ({count})",
+        "collapse": "Thu gọn",
+        "unpin": "Bỏ ghim",
+        "files": "{count, plural, other {# tệp đính kèm}}",
+        "pinnedBy": "{name} đã ghim",
+        "unknown": "Không rõ",
+        "pinnedToast": "Đã ghim tin",
+        "unpinnedToast": "Đã bỏ ghim tin",
+        "failedLoad": "Không tải được tin đã ghim",
+        "failedPin": "Không ghim được tin",
+        "failedUnpin": "Không bỏ ghim được tin",
+        "tooFar": "Tin này quá cũ để mở trong khung chat. Nội dung tin xem ở thanh Tin đã ghim.",
+        "jumpFailed": "Không mở được tin này. Tin có thể đã bị xoá.",
+        "errors": {
+          "notFound": "Tin nhắn không còn tồn tại",
+          "reply": "Chỉ ghim được tin trong kênh, không ghim tin trả lời trong luồng",
+          "limit": "Kênh đã ghim đủ {max} tin. Bỏ ghim bớt rồi ghim tiếp."
+        }
+      },
+      "assignTask": {
+        "source": "Từ tin nhắn của {name} lúc {time}:",
+        "openMessage": "Mở tin nhắn gốc",
+        "created": "Đã tạo việc {code}"
       }
     },
     "commentsSection": {
@@ -3629,8 +3659,8 @@
           "quaHan": "Quá hạn {days} ngày",
           "homNay": "Đến hạn hôm nay",
           "conNgay": "Còn {days} ngày"
-          }
-        },
+        }
+      },
       "export": {
         "xuatExcel": "Xuất Excel",
         "theoBoLoc": "Xuất theo bộ lọc đang chọn (khoảng ngày, Client, Brand).",

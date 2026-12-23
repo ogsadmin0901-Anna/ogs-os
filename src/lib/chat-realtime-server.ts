@@ -121,7 +121,7 @@ function hydrateEdit(event: Extract<ChatEvent, { type: "edit_message" }>) {
   return memo(event, async () => {
     const msg = await db.chatMessage.findUnique({
       where: { id: event.messageId },
-      select: { id: true, content: true, editedAt: true, channelId: true, attachments: attachmentsSelect },
+      select: { id: true, content: true, editedAt: true, pinnedAt: true, channelId: true, attachments: attachmentsSelect },
     });
     if (!msg) return null;
     return {
@@ -131,6 +131,7 @@ function hydrateEdit(event: Extract<ChatEvent, { type: "edit_message" }>) {
       content: msg.content,
       editedAt: msg.editedAt ? msg.editedAt.toISOString() : null,
       attachments: msg.attachments,
+      pinnedAt: msg.pinnedAt ? msg.pinnedAt.toISOString() : null,
     } satisfies EditMessageEvent;
   });
 }

@@ -231,10 +231,19 @@ export function useChannelRealtime(args: Args): ChannelRealtime {
           return onNewMessage(ev);
         case "edit_message": {
           touch(ev.messageId);
-          const editedAt = ev.editedAt ? new Date(ev.editedAt) : new Date();
+          // Ghim / bỏ ghim (OGS-225) cũng tới đây với editedAt = null → giữ "đã sửa" như cũ, không tự gắn cờ sửa.
+          const editedAt = ev.editedAt ? new Date(ev.editedAt) : null;
           // Server sends the message's current files: a bot's demo message can swap its video for a newer one (lib/agent/demo.ts).
-          const edit = (m: Message) =>
-            m.id === ev.messageId ? { ...m, content: ev.content, editedAt, attachments: ev.attachments ?? m.attachments } : m;
+          const edit = (m: Message): Message =>
+            m.id === ev.messageId
+              ? {
+                  ...m,
+                  content: ev.content,
+                  editedAt: editedAt ?? m.editedAt,
+                  attachments: ev.attachments ?? m.attachments,
+                  ...(ev.pinnedAt !== undefined ? { pinnedAt: ev.pinnedAt ? new Date(ev.pinnedAt) : null } : {}),
+                }
+              : m;
           setMessages((prev) => prev.map(edit));
           setThreadMessages((prev) => prev.map(edit));
           setThreadParent((p) => (p ? edit(p) : p));
