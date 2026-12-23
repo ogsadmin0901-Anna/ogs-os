@@ -64,6 +64,8 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "app.dashboard.team.page.", words: V63_NAMES },
   { prefix: "app.dashboard.feedback.page.", words: ["admin"] },
   { prefix: "components.calendar.workWeek.calendarViewTabs.", words: ["board"] },
+  // OGS-198: Trang chủ People (W35) — tên mục menu V6.3 "People" và bước phễu "Offer" đúng nguyên văn Mockup V6.3 (Anna chốt Q1 21/12).
+  { prefix: "components.peopleHome.", words: [...V63_NAMES, "offer"] },
 ];
 
 function allowedWord(key: string, word: string): boolean {

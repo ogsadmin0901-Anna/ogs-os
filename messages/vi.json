@@ -10170,6 +10170,62 @@
         "roles": "Quyền theo vai trò",
         "agents": "Agent Control"
       }
+    },
+    "peopleHome": {
+      "tieuDe": "Trang chủ People",
+      "dangTai": "Đang tải…",
+      "pageError": "Không tải được Trang chủ People",
+      "sectionError": "Không tải được phần này.",
+      "noRecruitData": "Chưa có dữ liệu tuyển dụng",
+      "stats": {
+        "active": "Nhân sự đang làm",
+        "activeHint": "Thử việc và Đang làm",
+        "openPositions": "Vị trí đang tuyển",
+        "resigned": "Nghỉ việc 12 tháng",
+        "resignedHint": "Tính từ lịch sử thay đổi",
+        "missing": "Hồ sơ còn thiếu",
+        "missingHint": "Trống ngày sinh, CCCD, SĐT, liên hệ khẩn cấp, phòng ban hoặc hợp đồng"
+      },
+      "byDepartment": {
+        "title": "Nhân sự theo bộ phận",
+        "empty": "Chưa có nhân sự đang làm",
+        "noDepartment": "Chưa có phòng"
+      },
+      "byContract": {
+        "title": "Nhân sự theo loại hợp đồng",
+        "empty": "Chưa có nhân sự đang làm",
+        "noContract": "Chưa có hợp đồng"
+      },
+      "soNguoi": "{count, plural, other {# người}}",
+      "chartLabel": "{name}: {count, plural, other {# người}}",
+      "funnel": {
+        "title": "Phễu tuyển dụng",
+        "steps": {
+          "newCv": "CV mới",
+          "screening": "Sàng lọc",
+          "interview": "Phỏng vấn",
+          "offer": "Offer",
+          "hired": "Nhận việc"
+        }
+      },
+      "upcoming": {
+        "title": "Sắp tới",
+        "hint": "30 ngày tới",
+        "empty": "Không có mốc nào trong 30 ngày tới",
+        "homNay": "Hôm nay",
+        "conNgay": "Còn {days, plural, other {# ngày}}",
+        "kind": {
+          "birthday": "Sinh nhật",
+          "probationEnd": "Hết thử việc",
+          "contractEnd": "Hết hợp đồng"
+        }
+      },
+      "tasks": {
+        "title": "Việc People",
+        "empty": "Không có việc nào chưa xong",
+        "chuaCoHan": "Chưa có hạn",
+        "han": "Hạn {date}"
+      }
     }
   },
   "hooks": {
