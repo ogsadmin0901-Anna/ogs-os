@@ -5,7 +5,8 @@ import { getUserGrants } from "@/lib/rbac/can";
 import { hasPermission } from "@/lib/rbac/permission-model";
 import { parseV63Role } from "@/lib/rbac/v63-model";
 import { departmentPathOf } from "@/lib/hr/org-model";
-import { currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
+import { countLateCheckIns, currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
+import { attendanceLateConfig } from "@/lib/attendance/attendance-config";
 import {
   OT_MSG,
   OtError,
@@ -35,6 +36,7 @@ import {
   type OtHourSums,
   type OtLevel,
   type OtReportApi,
+  type OtReportData,
   type OtReportEmployee,
   type OtRequestApi,
 } from "@/lib/attendance/ot-model";
@@ -342,7 +344,7 @@ const num = (d: Prisma.Decimal | number | null) => (d === null ? 0 : Number(Stri
  * đã nghỉ nhưng có phiếu trong kỳ; giờ OT chỉ tính phiếu Đã duyệt. Phiếu đang chờ luôn đếm trực tiếp. Lọc Bộ phận theo bộ phận HIỆN TẠI
  * của nhân viên (gồm bộ phận con).
  */
-async function computeReport(client: Client, period: string, department: string): Promise<OtReportApi> {
+async function computeReport(client: Client, period: string, department: string): Promise<{ report: OtReportData; userIds: string[] }> {
   const bounds = periodBounds(period);
   const [snapshot, requests, departments] = await Promise.all([
     client.attendancePeriod.findMany({ where: { period }, select: { empId: true, otWeekdayH: true, otWeekendH: true, otHolidayH: true } }),
@@ -374,15 +376,42 @@ async function computeReport(client: Client, period: string, department: string)
     ? new Map(snapshot.map((s) => [s.empId, { weekday: num(s.otWeekdayH), weekend: num(s.otWeekendH), holiday: num(s.otHolidayH) }]))
     : sumApprovedHours(reqs);
   const rows = buildReportRows({ employees: list, sums, sumsBy: locked ? "employee" : "user", pending });
-  return { period, locked, department, rows, pending_total: rows.reduce((n, r) => n + r.pending_count, 0) };
+  return {
+    report: { period, locked, department, rows, pending_total: rows.reduce((n, r) => n + r.pending_count, 0) },
+    userIds: list.flatMap((e) => (e.userId ? [e.userId] : [])),
+  };
 }
 
-/** Báo cáo Chấm công & OT (AC7, AC9): chỉ People / CEO. period trống → tháng hiện tại (giờ VN). */
-export async function otReport(actor: OtActor, rawPeriod: string | null, rawDepartment: string | null, now: Date): Promise<OtReportApi> {
+/**
+ * Số lần vào trễ trong kỳ (OGS-193) từ attendance_logs, cùng luật isLateCheckIn với lịch sử chấm công. "Tất cả bộ phận" → mọi người có
+ * chấm công trong kỳ (kể cả người chưa có hồ sơ nhân viên); 1 bộ phận → chỉ nhân viên đang lọc (chưa có hồ sơ / bộ phận thì không vào).
+ * Đọc thẳng DB mỗi lần (không cache).
+ */
+async function countLateInPeriod(period: string, department: string, userIds: readonly string[]): Promise<number> {
+  if (department !== "all" && userIds.length === 0) return 0;
+  const logs = await db.attendanceLog.findMany({
+    where: { workDate: periodBounds(period), ...(department === "all" ? {} : { userId: { in: [...userIds] } }) },
+    select: { checkInAt: true },
+  });
+  return countLateCheckIns(logs, attendanceLateConfig());
+}
+
+async function reportOf(actor: OtActor, rawPeriod: string | null, rawDepartment: string | null, now: Date) {
   if (!canViewOtReport(actor)) throw forbidden();
   const period = rawPeriod?.trim() ? parsePeriod(rawPeriod) : monthKey(currentVnMonth(now));
   if (!period) throw bad(OT_MSG.periodInvalid);
   return computeReport(db, period, await parseDepartment(db, rawDepartment));
+}
+
+/** Báo cáo Chấm công & OT (AC7, AC9): chỉ People / CEO. period trống → tháng hiện tại (giờ VN). Kèm số lần vào trễ (OGS-193). */
+export async function otReport(actor: OtActor, rawPeriod: string | null, rawDepartment: string | null, now: Date): Promise<OtReportApi> {
+  const { report, userIds } = await reportOf(actor, rawPeriod, rawDepartment, now);
+  return { ...report, late_count: await countLateInPeriod(report.period, report.department, userIds) };
+}
+
+/** Số liệu cho file Excel — cùng quyền + bộ lọc với otReport, không đếm vào trễ (Excel giữ đúng 12 cột). */
+export async function otReportForExport(actor: OtActor, rawPeriod: string | null, rawDepartment: string | null, now: Date): Promise<OtReportData> {
+  return (await reportOf(actor, rawPeriod, rawDepartment, now)).report;
 }
 
 /**
@@ -400,7 +429,7 @@ export async function lockOtPeriod(actor: OtActor, body: unknown, now: Date): Pr
       async (tx) => {
         await lockKey(tx, `ot-period:${period}`);
         if ((await lockedPeriodsOf(tx, [period])).size) throw new OtError(409, "ot_period_already_locked", otMsg(OT_MSG.periodAlreadyLocked, { period }));
-        const report = await computeReport(tx, period, "all");
+        const { report } = await computeReport(tx, period, "all");
         if (report.rows.length === 0) throw new OtError(409, "ot_period_empty", otMsg(OT_MSG.periodEmpty, { period }));
         await tx.attendancePeriod.createMany({
           data: report.rows.map((r) => ({

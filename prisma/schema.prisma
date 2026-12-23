@@ -2135,6 +2135,7 @@ model User {
   customerChangeLogs     CustomerChangeLog[]      @relation("CustomerChangeLogUser")
   // ── Báo giá theo Nhãn (OGS-176) ──
   quotesCreated          Quote[]                  @relation("QuoteCreatedBy")
+  brandBriefsUpdated     BrandBrief[]             @relation("BrandBriefUpdatedBy")
   quotesMgrApproved      Quote[]                  @relation("QuoteMgrApprovedBy")
   quotesCeoApproved      Quote[]                  @relation("QuoteCeoApprovedBy")
   /// Phụ lục V6.3 (OGS-177): người tạo / CEO duyệt.
@@ -4424,6 +4425,8 @@ model CustomerBrand {
   budgetPlans BudgetPlan[]
   /// PRJ khách cấp cho nhãn này (OGS-218 — space_project.brand_id).
   projects    SpaceProject[]
+  /// Brief đề xuất của nhãn (OGS-199 — 1–1, bảng brand_brief).
+  brief       BrandBrief?
 
   /// OGS-169: Ngành (dùng chung danh mục Ngành của khách), kênh bán, người phụ trách nhãn, link logo (chỉ đường link, chưa upload).
   industryId String?        @map("industry_id") @db.VarChar(30)
@@ -7021,4 +7024,70 @@ model CeoAlertView {
 
   @@index([alertType, sourceId])
   @@map("ceo_alert_views")
+}
+
+/// Danh mục Dịch vụ (OGS-199) — No., nhóm, tên, đơn vị, cờ External. KHÔNG có cột giá. Dữ liệu giả nạp ở
+/// prisma/sql/2026-12-23-ogs199-service-catalog-seed.sql; danh mục thật (Master Quotation tab External) Anna nạp khi nghiệm thu. Chưa có màn sửa.
+/// Dòng đơn vị "%" là dịch vụ tính theo % (không nhập số lượng — src/lib/crm/brand-brief-model.ts isPercentUnit).
+model ServiceCatalog {
+  id         String  @id @default(cuid(2)) @db.VarChar(30)
+  no         Int     @unique
+  groupName  String  @map("group_name") @db.VarChar(200)
+  name       String  @db.VarChar(300)
+  unit       String  @db.VarChar(50)
+  isExternal Boolean @default(true) @map("is_external")
+  active     Boolean @default(true)
+
+  briefServices BrandBriefService[]
+
+  @@map("service_catalog")
+}
+
+/// Trạng thái brief đề xuất (OGS-199): Đang điền / Đủ thông tin do máy chủ tính khi lưu; Agent đang soạn / Đã có DRAFT do OGS-200 đặt.
+enum BrandBriefStatus {
+  DANG_DIEN
+  DU_THONG_TIN
+  AGENT_DANG_SOAN
+  DA_CO_DRAFT
+}
+
+/// Brief đề xuất của 1 Nhãn (OGS-199, W41) — 1–1 với customer_brand. fields = 31 mã nhập (A02…H03, khoá là mã), channels = Phần 2 Kênh,
+/// competitors = Phần 3 Đối thủ (≤ 8), theme = theme deck — jsonb, máy chủ kiểm bằng zod (src/lib/crm/brand-brief-model.ts). Hai người lưu
+/// cùng lúc: bản sau ghi đè.
+model BrandBrief {
+  id          String           @id @default(cuid(2)) @db.VarChar(30)
+  brandId     String           @unique @map("brand_id") @db.VarChar(30)
+  brand       CustomerBrand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  status      BrandBriefStatus @default(DANG_DIEN)
+  fields      Json             @default("{}") @db.JsonB
+  channels    Json             @default("[]") @db.JsonB
+  competitors Json             @default("[]") @db.JsonB
+  theme       Json             @default("{}") @db.JsonB
+  updatedById String?          @map("updated_by") @db.VarChar(30)
+  updatedBy   User?            @relation("BrandBriefUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  services BrandBriefService[]
+
+  @@index([updatedById])
+  @@map("brand_brief")
+}
+
+/// Dịch vụ chọn trong brief (OGS-199, Phần 4). qty_per_month null với dòng đơn vị "%"; months mặc định = B06; discount_pct 0–100 chỉ CEO /
+/// Commercial Manager nhập.
+model BrandBriefService {
+  id          String         @id @default(cuid(2)) @db.VarChar(30)
+  briefId     String         @map("brief_id") @db.VarChar(30)
+  brief       BrandBrief     @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  serviceId   String         @map("service_id") @db.VarChar(30)
+  service     ServiceCatalog @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  qtyPerMonth Float?         @map("qty_per_month")
+  months      Int?
+  discountPct Float?         @map("discount_pct")
+  note        String?        @db.VarChar(500)
+
+  @@unique([briefId, serviceId])
+  @@index([serviceId])
+  @@map("brand_brief_service")
 }

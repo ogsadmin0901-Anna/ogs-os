@@ -7146,6 +7146,236 @@
             "SUBMITTED": "Submitted",
             "APPROVED": "Approved by CEO"
           }
+        },
+        "brief": {
+          "cover": {
+            "logoAlt": "Brand logo",
+            "ghiChu": "Cover preview using the applied theme and deck language — the real deck is drafted in the next step.",
+            "chuaCoTheme": "Pick a Quotation framework (A05) or a theme to see the cover color."
+          },
+          "err": {
+            "forbidden": "You don't have permission to view or edit this brand's brief",
+            "discountForbidden": "Only the CEO and Commercial Managers can enter Discount (%)",
+            "brandNotFound": "Brand not found",
+            "bodyInvalid": "Invalid data",
+            "unknownField": "Unsupported field",
+            "fieldInvalid": "Invalid value",
+            "endBeforeStart": "Period end can't be before period start",
+            "channelsInvalid": "Invalid row — check the numbers and link",
+            "channelDuplicate": "This channel already has a row",
+            "channelNameRequired": "Enter the channel name",
+            "tooManyCustomChannels": "At most 4 custom channels",
+            "competitorsInvalid": "Invalid row — check the numbers",
+            "competitorNameRequired": "Enter the competitor name",
+            "tooManyCompetitors": "At most 8 competitor rows",
+            "themeInvalid": "The theme section is invalid",
+            "colorInvalid": "Color code must be in #RRGGBB format",
+            "conceptRequired": "Enter the concept name",
+            "primaryRequired": "Pick the primary color",
+            "logoInvalid": "Invalid logo — upload the logo image again",
+            "servicesInvalid": "Check quantity, months (1–120), discount (0–100)",
+            "serviceUnknown": "This service is no longer offered",
+            "serviceDuplicate": "Duplicate service"
+          },
+          "conLoi": "{count} fields need fixing — see the red text under each field",
+          "daLuu": "Brief saved",
+          "khongLuuDuoc": "Couldn't save the brief — your input is kept",
+          "khongTaiDuocLogo": "Couldn't upload the logo",
+          "khongLayDuocMau": "Couldn't read a color from this image — pick the logo again and retry",
+          "opt": {
+            "A05": {
+              "GUI_PMAX": "Send to PMAX",
+              "KHACH_QUA_PMAX": "Client via PMAX",
+              "KHACH_OGS": "Direct OGS client"
+            },
+            "A07": {
+              "QUOTE_DECK": "Quotation and deck",
+              "QUOTE_ONLY": "Quotation only",
+              "DECK_ONLY": "Deck only"
+            },
+            "A08": {
+              "VI": "Vietnamese",
+              "EN": "English"
+            },
+            "ynu": {
+              "YES": "Yes",
+              "NO": "No",
+              "UNKNOWN": "Not sure"
+            },
+            "yn": {
+              "YES": "Yes",
+              "NO": "No"
+            },
+            "channelStatus": {
+              "SELLING": "Selling",
+              "NEW": "Opening new",
+              "NONE": "None yet"
+            }
+          },
+          "theme": {
+            "mode": {
+              "AUTO": "Follow quotation framework",
+              "PMAX": "PMAX theme",
+              "OGS": "OGS theme",
+              "BRAND": "Brand theme"
+            },
+            "tieuDe": "Deck theme",
+            "goiY": "Default follows the quotation framework: Send to PMAX / Client via PMAX use the PMAX theme, Direct OGS client uses the OGS theme.",
+            "autoGoiY": "PMAX #0A14F0 or OGS #377301 based on A05",
+            "concept": "Concept name",
+            "logo": "Brand logo",
+            "doiLogo": "Change logo",
+            "taiLogo": "Upload logo",
+            "layMau": "Pick color from logo",
+            "boLogo": "Remove logo",
+            "logoGoiY": "PNG, JPG or WebP image, up to 2 MB. Color picking runs in your browser.",
+            "mauChinh": "Primary color",
+            "mauPhu": "Secondary color",
+            "mauPlaceholder": "#RRGGBB",
+            "xemTruocBia": "Deck cover preview",
+            "anKhiChiBaoGia": "Output is Quotation only, so no deck theme is needed."
+          },
+          "a06KhongDeck": "No deck",
+          "soThang": "{count, plural, one {# month} other {# months}}",
+          "chuaChon": "Not selected",
+          "g03ChiMoKhiCo": "Only when G02 is Yes",
+          "linkPlaceholder": "https://…",
+          "channel": {
+            "SHOPEE": "Shopee",
+            "TIKTOK_SHOP": "TikTok Shop",
+            "LAZADA": "Lazada",
+            "WEBSITE": "Website / Eshop",
+            "FACEBOOK": "Facebook / Social commerce",
+            "ZALO": "Zalo OA / Mini App",
+            "MULTI": "Multi-channel",
+            "OTHER": "Other"
+          },
+          "kpi": {
+            "trangThai": "Brief status",
+            "oBatBuoc": "Required fields left",
+            "oBatBuocGiaTri": "{missing}/{total}",
+            "conTrong": "Missing: {codes}",
+            "daDu": "All 15 required fields filled",
+            "dichVu": "Services selected",
+            "fileDraft": "DRAFT file",
+            "chuaCo": "None yet"
+          },
+          "status": {
+            "DANG_DIEN": "In progress",
+            "DU_THONG_TIN": "Complete",
+            "AGENT_DANG_SOAN": "Agent drafting",
+            "DA_CO_DRAFT": "DRAFT ready"
+          },
+          "phan1": "Part 1 · Brief",
+          "phan1GoiY": "Fields marked * are required. You can still save with gaps (draft). A01, A03 come from the brand profile; A06, B06 are calculated.",
+          "section": {
+            "A": "General information",
+            "B1": "Brief",
+            "B2": "Goals & budget",
+            "C": "Market",
+            "D": "Current state",
+            "E": "Overall view",
+            "F": "Key learnings",
+            "G": "Desired solution",
+            "H": "Links & notes"
+          },
+          "field": {
+            "A01": "Brand name",
+            "A02": "Brand owner company",
+            "A03": "Category",
+            "A04": "Detailed category and hero products",
+            "A05": "Quotation framework",
+            "A06": "Quotation framework and theme",
+            "A07": "Output",
+            "A08": "Deck language",
+            "A09": "Draft due date",
+            "A10": "Due date to send to client or PMAX",
+            "A11": "Client contact",
+            "B01": "Brand context and problem",
+            "B02": "Business goals",
+            "B03": "NMV target for the whole period (₫)",
+            "B04": "Period start",
+            "B05": "Period end",
+            "B06": "Number of months",
+            "B07": "Client's total investment cap (₫)",
+            "B08": "Planned media budget for the period (₫)",
+            "B09": "Other KPIs the client cares about",
+            "C01": "Market size and trends",
+            "C02": "Target customers",
+            "C03": "Market source link",
+            "D01": "Summary of current online business",
+            "D02": "Brand strengths",
+            "D03": "Data sent by the client",
+            "E01": "Overall view on competitors",
+            "F01": "Key insights to highlight",
+            "G01": "Desired solution direction",
+            "G02": "Livestream?",
+            "G03": "Live hours per month",
+            "G04": "Commission on NMV",
+            "H01": "Client's original brief link",
+            "H02": "Old deck or quotation link",
+            "H03": "Notes for the agent"
+          },
+          "batBuoc": "required",
+          "h03GhiChu": "Internal note, not exported to files.",
+          "phan2": "Part 2 · Channels & current state",
+          "phan2GoiY": "6 fixed channels, up to {max} custom channels. The Total row is display only.",
+          "themKenh": "Add channel",
+          "col": {
+            "kenh": "Channel",
+            "trangThai": "Current status",
+            "duaVaoDeXuat": "Include in proposal",
+            "shops": "Shops",
+            "nmv": "Current avg NMV/month (₫)",
+            "ads": "Avg ads budget/month (₫)",
+            "skus": "SKUs on sale",
+            "data_months": "Months of data",
+            "target_nmv": "NMV target/month (₫)",
+            "linkShop": "Shop link",
+            "nguon": "Data source",
+            "ghiChu": "Notes",
+            "tenKenh": "Channel name",
+            "tongCong": "Total",
+            "soKenhDeXuat": "{count, plural, one {# channel} other {# channels}} proposed"
+          },
+          "xoaDong": "Remove row",
+          "phan3": "Part 3 · Competitors",
+          "phan3GoiY": "Up to {max} rows.",
+          "themDoiThu": "Add competitor",
+          "chuaCoDoiThu": "No competitors yet — click Add competitor.",
+          "comp": {
+            "name": "Competitor (brand)",
+            "channel": "Main channel",
+            "price_range": "Price range (₫)",
+            "nmv": "Est. NMV/month (₫)",
+            "strengths": "Strengths",
+            "weaknesses": "Weaknesses",
+            "selling": "How they sell (live, affiliate, ads)",
+            "source": "Source",
+            "pricePlaceholder": "e.g. 150,000–300,000"
+          },
+          "phan4": "Part 4 · Services",
+          "phan4GoiY": "External services catalog, no prices shown. Percentage-based rows have no quantity. Months default to B06.",
+          "phan4GoiYStaff": "External services catalog, no prices shown. Only the CEO and Commercial Managers can enter Discount (%).",
+          "chuaCoDichVu": "The services catalog is empty.",
+          "svc": {
+            "chon": "Select",
+            "no": "No.",
+            "nhom": "Group",
+            "ten": "Service",
+            "donVi": "Unit",
+            "soLuong": "Quantity / month",
+            "soThang": "Months",
+            "ghiChu": "Notes",
+            "discount": "Discount (%)",
+            "chonDichVu": "Select {name}",
+            "ngungDung": "Discontinued",
+            "daChon": "{count, plural, one {# service} other {# services}} ticked"
+          },
+          "chuaLuu": "Unsaved changes",
+          "luuLanCuoi": "Last saved {time} by {name}",
+          "chuaCoBrief": "This brand has no brief yet — fill it in and click Save.",
+          "luu": "Save"
         }
       }
     },
@@ -10523,8 +10753,8 @@
         "report": {
           "period": "Period",
           "department": "Department",
-          "allDepartments": "All",
-          "export": "Export Excel",
+          "allDepartments": "All departments",
+          "export": "Export Excel (HR Master format)",
           "exporting": "Exporting…",
           "lock": "Lock period",
           "locked": "Locked",
@@ -10534,10 +10764,10 @@
           "lockConfirm": "Lock period",
           "locking": "Locking…",
           "lockedToast": "Locked period {period}",
-          "attendanceTitle": "Attendance",
-          "attendanceNote": "Numbers will appear once Check IN / OUT data is connected.",
-          "otTitle": "OT",
-          "otNote": "OT hours only count approved requests.",
+          "attendanceTitle": "Attendance report · period {period}",
+          "attendanceNote": "Numbers will appear once the Attendance module has working-day rules.",
+          "otTitle": "OT report · period {period}",
+          "otNote": "Compiled from Check IN OUT and OT requests approved at all 3 levels. Columns follow the HR Master file (tab 04 Attendance, 05 Timesheet Import). OT pay is not shown here; it is calculated in payroll with separate access.",
           "lockedNote": "Period locked. Hours come from the saved snapshot.",
           "empty": "No employees match this filter",
           "emptyHint": "Change Period or Department to view.",
@@ -10556,9 +10786,20 @@
             "otHoliday": "Holiday OT hours",
             "otTotal": "Total approved hours",
             "pending": "Pending requests"
+          },
+          "none": "Not available",
+          "cards": {
+            "label": "Summary for period {period}",
+            "stdDays": "Standard days",
+            "late": "Late check-ins",
+            "otApproved": "Approved OT hours",
+            "otLockedHint": "From the locked snapshot",
+            "pending": "Pending OT requests",
+            "pendingHint": "Awaiting Manager, HR or CEO"
           }
         }
-      }
+      },
+      "late": "Late"
     },
     "companyHub": {
       "filters": {
@@ -13400,6 +13641,26 @@
     "toiDaBaMuoiDichVu": "Up to 30 services",
     "picKhongTonTaiChonLai": "PIC not found — pick again",
     "ngayKhongHopLeYmd": "Invalid date (YYYY-MM-DD)",
-    "kyNgayKetThucSauNgayBatDau": "Period: the end date must be on or after the start date"
+    "kyNgayKetThucSauNgayBatDau": "Period: the end date must be on or after the start date",
+    "briefKhongCoQuyen": "You don't have permission to view or edit this brand's brief",
+    "briefKhongCoQuyenDiscount": "You can't enter Discount (%) — only the CEO and Commercial Managers can",
+    "briefDuLieuKhongHopLe": "Invalid brief data",
+    "briefOKhongHopLe": "Field {code} is invalid — check the value",
+    "briefKyKetThucTruocKyBatDau": "Period end (B05) can't be before period start (B04)",
+    "briefBangKenhKhongHopLe": "The Channels table is invalid — check the rows",
+    "briefKenhCoDinhTrung": "Each fixed channel can only have 1 row",
+    "briefNhapTenKenh": "Enter the custom channel name",
+    "briefToiDaKenhTuDat": "At most 4 custom channels",
+    "briefBangDoiThuKhongHopLe": "The Competitors table is invalid — check the rows",
+    "briefNhapTenDoiThu": "Enter the competitor name",
+    "briefToiDaDoiThu": "At most 8 competitor rows",
+    "briefThemeKhongHopLe": "The theme section is invalid",
+    "briefMaMauKhongHopLe": "Color code must be in #RRGGBB format",
+    "briefCanTenConcept": "Brand theme needs a Concept name",
+    "briefCanMauChinh": "Brand theme needs a Primary color",
+    "briefLogoKhongHopLe": "Invalid logo — upload the logo image again",
+    "briefBangDichVuKhongHopLe": "The Services table is invalid — check quantity, months, discount",
+    "briefDichVuKhongCo": "Service isn't in the catalog or is no longer offered",
+    "briefDichVuTrung": "Each service can only be selected once"
   }
 }

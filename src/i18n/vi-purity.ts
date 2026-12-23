@@ -72,6 +72,10 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   // OGS-195: cấp duyệt OT "Chờ Manager duyệt" (trạng thái Anna chốt 21/12) và tên cột "Emp_ID" của tab 05 Timesheet Import (HR Master)
   "Manager",
   "Emp_ID",
+  // OGS-193: tên file "HR Master" và tên tab trong file (04 Attendance, 05 Timesheet Import) — chữ chốt theo Mockup V6.3
+  "HR Master",
+  "tab 04 Attendance",
+  "05 Timesheet Import",
   // Từ mượn quen dùng trong tiếng Việt công sở (bảng thuật ngữ giữ "Chat"; Agent / AI là tên tính năng)
   "Chat",
   "Agent",

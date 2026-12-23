@@ -5,16 +5,22 @@ import { join } from "node:path";
 import { Prisma } from "@prisma/client";
 import {
   AttendanceError,
+  DEFAULT_LATE_CONFIG,
   attendanceButtons,
   attendanceErrorCodeOf,
   attendanceStateOf,
   compareMonth,
+  countLateCheckIns,
   decideCheckIn,
   decideCheckOut,
+  isLateCheckIn,
+  lateConfigFromEnv,
   monthBounds,
   monthKey,
   msUntilNextVnDay,
+  parseGraceMinutes,
   parseMonthParam,
+  parseShiftStart,
   shiftMonth,
   splitMinutes,
   toAttendanceDayApi,
@@ -106,14 +112,74 @@ test("API: hôm nay luôn có ngày + trạng thái; dòng lịch sử OUT trố
     worked_minutes: null,
   });
   const row = { workDate: new Date("2026-12-20T00:00:00Z"), checkInAt: vn("2026-12-20 23:00"), checkOutAt: null };
-  assert.deepEqual(toAttendanceDayApi(row), {
+  assert.deepEqual(toAttendanceDayApi(row, DEFAULT_LATE_CONFIG), {
     work_date: "2026-12-20",
     check_in_at: "2026-12-20T16:00:00.000Z",
     check_out_at: null,
     worked_minutes: null,
+    late: true,
   });
   assert.equal(attendanceErrorCodeOf("not_checked_in"), "not_checked_in");
   assert.equal(attendanceErrorCodeOf("drop table"), null);
+});
+
+// ---------- Vào trễ (OGS-193) ----------
+
+test("OGS-193 AC5: mặc định 09:00 + 30 phút — IN 09:30 không trễ, 09:31 trễ; lịch sử có cờ late", () => {
+  assert.deepEqual({ ...DEFAULT_LATE_CONFIG }, { shiftStartMin: 540, graceMinutes: 30 });
+  const cfg = lateConfigFromEnv({});
+  assert.deepEqual(cfg, { shiftStartMin: 540, graceMinutes: 30 });
+  assert.equal(isLateCheckIn(vn("2026-12-21 09:30"), cfg), false);
+  assert.equal(isLateCheckIn(new Date("2026-12-21T09:30:59+07:00"), cfg), false, "so theo phút như giờ hiện trên màn");
+  assert.equal(isLateCheckIn(vn("2026-12-21 09:31"), cfg), true);
+  assert.equal(isLateCheckIn(vn("2026-12-21 07:45"), cfg), false);
+  assert.equal(isLateCheckIn(vn("2026-12-21 23:59"), cfg), true);
+  // Không phụ thuộc timezone máy chủ: 09:31 VN = 02:31 UTC.
+  assert.equal(isLateCheckIn(new Date("2026-12-21T02:31:00Z"), cfg), true);
+  const late = { workDate: new Date("2026-12-21T00:00:00Z"), checkInAt: vn("2026-12-21 09:31"), checkOutAt: vn("2026-12-21 18:00") };
+  assert.equal(toAttendanceDayApi(late, cfg).late, true);
+  assert.equal(toAttendanceDayApi({ ...late, checkInAt: vn("2026-12-21 09:30") }, cfg).late, false);
+});
+
+test("OGS-193 AC5: ATTENDANCE_SHIFT_START=08:30 → IN 09:01 là vào trễ; ngưỡng cấu hình được", () => {
+  const cfg = lateConfigFromEnv({ ATTENDANCE_SHIFT_START: "08:30" });
+  assert.deepEqual(cfg, { shiftStartMin: 510, graceMinutes: 30 });
+  assert.equal(isLateCheckIn(vn("2026-12-21 09:00"), cfg), false);
+  assert.equal(isLateCheckIn(vn("2026-12-21 09:01"), cfg), true);
+  const strict = lateConfigFromEnv({ ATTENDANCE_SHIFT_START: "09:00", ATTENDANCE_LATE_GRACE_MINUTES: "0" });
+  assert.equal(isLateCheckIn(vn("2026-12-21 09:00"), strict), false);
+  assert.equal(isLateCheckIn(vn("2026-12-21 09:01"), strict), true);
+  assert.deepEqual(lateConfigFromEnv({ ATTENDANCE_SHIFT_START: " 8:15 ", ATTENDANCE_LATE_GRACE_MINUTES: " 45 " }), { shiftStartMin: 495, graceMinutes: 45 });
+});
+
+test("OGS-193: biến thiếu / sai → số mặc định của từng biến", () => {
+  for (const bad of ["", "9", "24:00", "09:60", "9h", "09:00:00", "-1:00"]) assert.equal(parseShiftStart(bad), null, bad);
+  for (const bad of ["", "-5", "1.5", "abc", "1440", "99999"]) assert.equal(parseGraceMinutes(bad), null, bad);
+  assert.equal(parseShiftStart(undefined), null);
+  assert.equal(parseGraceMinutes(null), null);
+  assert.deepEqual(lateConfigFromEnv({ ATTENDANCE_SHIFT_START: "xx", ATTENDANCE_LATE_GRACE_MINUTES: "15" }), { shiftStartMin: 540, graceMinutes: 15 });
+  assert.deepEqual(lateConfigFromEnv({ ATTENDANCE_SHIFT_START: "08:00", ATTENDANCE_LATE_GRACE_MINUTES: "-1" }), { shiftStartMin: 480, graceMinutes: 30 });
+});
+
+test("OGS-193: đếm vào trễ — mỗi dòng (1 ngày công) tối đa 1 lần; không có dòng → 0", () => {
+  const cfg = lateConfigFromEnv({});
+  const rows = ["2026-12-01 09:31", "2026-12-02 09:30", "2026-12-03 10:00", "2026-12-06 11:00"].map((s) => ({ checkInAt: vn(s) }));
+  assert.equal(countLateCheckIns(rows, cfg), 3, "T7 / CN vẫn tính (chưa có lịch ca)");
+  assert.equal(countLateCheckIns([], cfg), 0);
+});
+
+test("OGS-193: số mặc định 09:00 / 30 chỉ khai 1 chỗ; đọc env ở máy chủ, lịch sử + báo cáo cùng dùng isLateCheckIn", () => {
+  const model = read("src/lib/attendance/attendance-model.ts");
+  assert.equal(model.match(/9 \* 60/g)?.length, 1);
+  assert.doesNotMatch(model, /process\.env/);
+  const config = read("src/lib/attendance/attendance-config.ts");
+  assert.match(config, /import "server-only";/);
+  assert.match(config, /lateConfigFromEnv\(process\.env\)/);
+  assert.match(read("src/app/api/v1/attendance/me/route.ts"), /toAttendanceDayApi\(r, lateConfig\)/);
+  const server = read("src/lib/attendance/ot-server.ts");
+  assert.match(server, /countLateCheckIns\(logs, attendanceLateConfig\(\)\)/);
+  assert.doesNotMatch(server, /cached\(/);
+  assert.match(read("src/components/attendance/attendance-panel.tsx"), /r\.late && /);
 });
 
 // ---------- Ghi DB (giả lập bảng có khoá duy nhất user_id + work_date) ----------

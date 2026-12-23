@@ -1,6 +1,6 @@
 import { Workbook } from "exceljs";
 import { otRoute, OT_NO_STORE } from "@/lib/attendance/ot-api";
-import { otReport } from "@/lib/attendance/ot-server";
+import { otReportForExport } from "@/lib/attendance/ot-server";
 import { OT_EXPORT_COLUMNS, OT_EXPORT_SHEET, exportFileName, exportRowOf } from "@/lib/attendance/ot-model";
 
 // GET /api/v1/attendance/ot/report/export?period=YYYY-MM&department=<id|all> (OGS-195) — xuất Excel đúng bộ lọc của báo cáo, chỉ People
@@ -13,7 +13,7 @@ const COL_WIDTHS = [10, 12, 28, 14, 16, 14, 18, 16, 14, 12, 10, 18];
 
 export const GET = otRoute(async ({ actor, request, now }) => {
   const q = request.nextUrl.searchParams;
-  const report = await otReport(actor, q.get("period"), q.get("department"), now);
+  const report = await otReportForExport(actor, q.get("period"), q.get("department"), now);
   const book = new Workbook();
   const sheet = book.addWorksheet(OT_EXPORT_SHEET);
   sheet.columns = OT_EXPORT_COLUMNS.map((header, i) => ({ header, key: `c${i}`, width: COL_WIDTHS[i] }));

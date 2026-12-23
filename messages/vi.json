@@ -7146,6 +7146,236 @@
             "SUBMITTED": "Đã trình",
             "APPROVED": "CEO đã duyệt"
           }
+        },
+        "brief": {
+          "cover": {
+            "logoAlt": "Logo nhãn",
+            "ghiChu": "Xem trước bìa theo theme đang áp dụng và Ngôn ngữ deck — deck thật soạn ở bước sau.",
+            "chuaCoTheme": "Chọn Khung báo giá (A05) hoặc một theme để xem đúng màu bìa."
+          },
+          "err": {
+            "forbidden": "Bạn không có quyền xem hoặc sửa brief của nhãn này",
+            "discountForbidden": "Chỉ CEO và Commercial Manager nhập được Discount (%)",
+            "brandNotFound": "Không tìm thấy nhãn của khách",
+            "bodyInvalid": "Dữ liệu không hợp lệ",
+            "unknownField": "Trường không hỗ trợ",
+            "fieldInvalid": "Giá trị không hợp lệ",
+            "endBeforeStart": "Kỳ kết thúc không được trước kỳ bắt đầu",
+            "channelsInvalid": "Dòng không hợp lệ — kiểm lại số và link",
+            "channelDuplicate": "Kênh này đã có dòng",
+            "channelNameRequired": "Nhập tên kênh",
+            "tooManyCustomChannels": "Tối đa 4 kênh tự đặt tên",
+            "competitorsInvalid": "Dòng không hợp lệ — kiểm lại số",
+            "competitorNameRequired": "Nhập tên đối thủ",
+            "tooManyCompetitors": "Tối đa 8 dòng đối thủ",
+            "themeInvalid": "Phần theme không hợp lệ",
+            "colorInvalid": "Mã màu phải đúng dạng #RRGGBB",
+            "conceptRequired": "Nhập tên concept",
+            "primaryRequired": "Chọn màu chính",
+            "logoInvalid": "Logo không hợp lệ — tải ảnh logo lên lại",
+            "servicesInvalid": "Kiểm lại số lượng, số tháng (1–120), discount (0–100)",
+            "serviceUnknown": "Dịch vụ đã ngừng dùng",
+            "serviceDuplicate": "Dịch vụ chọn trùng"
+          },
+          "conLoi": "Còn {count} chỗ chưa đúng — xem chữ đỏ dưới ô",
+          "daLuu": "Đã lưu brief",
+          "khongLuuDuoc": "Không lưu được brief — dữ liệu đang nhập vẫn giữ nguyên",
+          "khongTaiDuocLogo": "Không tải được logo",
+          "khongLayDuocMau": "Không lấy được màu từ ảnh này — chọn lại ảnh logo rồi thử lại",
+          "opt": {
+            "A05": {
+              "GUI_PMAX": "Gửi PMAX",
+              "KHACH_QUA_PMAX": "Khách qua PMAX",
+              "KHACH_OGS": "Khách OGS trực tiếp"
+            },
+            "A07": {
+              "QUOTE_DECK": "Báo giá và deck",
+              "QUOTE_ONLY": "Chỉ báo giá",
+              "DECK_ONLY": "Chỉ deck"
+            },
+            "A08": {
+              "VI": "Tiếng Việt",
+              "EN": "English"
+            },
+            "ynu": {
+              "YES": "Có",
+              "NO": "Không",
+              "UNKNOWN": "Chưa rõ"
+            },
+            "yn": {
+              "YES": "Có",
+              "NO": "Không"
+            },
+            "channelStatus": {
+              "SELLING": "Đang bán",
+              "NEW": "Mở mới",
+              "NONE": "Chưa có"
+            }
+          },
+          "theme": {
+            "mode": {
+              "AUTO": "Theo khung báo giá",
+              "PMAX": "PMAX theme",
+              "OGS": "OGS theme",
+              "BRAND": "Theme theo Brand"
+            },
+            "tieuDe": "Theme deck",
+            "goiY": "Mặc định theo khung báo giá: Gửi PMAX / Khách qua PMAX dùng PMAX theme, Khách OGS trực tiếp dùng OGS theme.",
+            "autoGoiY": "PMAX #0A14F0 hoặc OGS #377301 theo A05",
+            "concept": "Tên concept",
+            "logo": "Logo nhãn",
+            "doiLogo": "Đổi logo",
+            "taiLogo": "Tải logo",
+            "layMau": "Lấy màu từ logo",
+            "boLogo": "Bỏ logo",
+            "logoGoiY": "Ảnh PNG, JPG hoặc WebP, tối đa 2 MB. Lấy màu chạy ngay trên trình duyệt.",
+            "mauChinh": "Màu chính",
+            "mauPhu": "Màu phụ",
+            "mauPlaceholder": "#RRGGBB",
+            "xemTruocBia": "Xem trước bìa deck",
+            "anKhiChiBaoGia": "Đầu ra là Chỉ báo giá nên không cần theme deck."
+          },
+          "a06KhongDeck": "Không làm deck",
+          "soThang": "{count} tháng",
+          "chuaChon": "Chưa chọn",
+          "g03ChiMoKhiCo": "Chỉ nhập khi G02 là Có",
+          "linkPlaceholder": "https://…",
+          "channel": {
+            "SHOPEE": "Shopee",
+            "TIKTOK_SHOP": "TikTok Shop",
+            "LAZADA": "Lazada",
+            "WEBSITE": "Website / Eshop",
+            "FACEBOOK": "Facebook / Social commerce",
+            "ZALO": "Zalo OA / Mini App",
+            "MULTI": "Đa kênh",
+            "OTHER": "Khác"
+          },
+          "kpi": {
+            "trangThai": "Trạng thái brief",
+            "oBatBuoc": "Ô bắt buộc còn trống",
+            "oBatBuocGiaTri": "{missing}/{total}",
+            "conTrong": "Còn trống: {codes}",
+            "daDu": "Đã đủ 15 ô bắt buộc",
+            "dichVu": "Dịch vụ đã chọn",
+            "fileDraft": "File DRAFT",
+            "chuaCo": "Chưa có"
+          },
+          "status": {
+            "DANG_DIEN": "Đang điền",
+            "DU_THONG_TIN": "Đủ thông tin",
+            "AGENT_DANG_SOAN": "Agent đang soạn",
+            "DA_CO_DRAFT": "Đã có DRAFT"
+          },
+          "phan1": "Phần 1 · Brief",
+          "phan1GoiY": "Ô có dấu * là bắt buộc. Vẫn lưu được khi còn thiếu (bản nháp). A01, A03 lấy từ hồ sơ Nhãn; A06, B06 tự tính.",
+          "section": {
+            "A": "Thông tin chung",
+            "B1": "Đề bài",
+            "B2": "Mục tiêu & ngân sách",
+            "C": "Thị trường",
+            "D": "Hiện trạng",
+            "E": "Nhận định chung",
+            "F": "Key learnings",
+            "G": "Solution mong muốn",
+            "H": "Link & ghi chú"
+          },
+          "field": {
+            "A01": "Tên brand",
+            "A02": "Công ty sở hữu brand",
+            "A03": "Ngành hàng",
+            "A04": "Ngành hàng chi tiết và sản phẩm chủ lực",
+            "A05": "Khung báo giá",
+            "A06": "Khung báo giá và theme",
+            "A07": "Đầu ra",
+            "A08": "Ngôn ngữ deck",
+            "A09": "Hạn cần bản nháp",
+            "A10": "Hạn gửi khách hoặc PMAX",
+            "A11": "Đầu mối phía khách",
+            "B01": "Bối cảnh và vấn đề của brand",
+            "B02": "Mục tiêu kinh doanh",
+            "B03": "Mục tiêu NMV cả kỳ (₫)",
+            "B04": "Kỳ bắt đầu",
+            "B05": "Kỳ kết thúc",
+            "B06": "Số tháng",
+            "B07": "Trần tổng đầu tư của khách (₫)",
+            "B08": "Ngân sách media dự kiến cả kỳ (₫)",
+            "B09": "KPI khác khách quan tâm",
+            "C01": "Quy mô và xu hướng ngành",
+            "C02": "Khách hàng mục tiêu",
+            "C03": "Link nguồn thị trường",
+            "D01": "Tóm tắt hiện trạng kinh doanh online",
+            "D02": "Điểm mạnh của brand",
+            "D03": "Data khách đã gửi",
+            "E01": "Nhận định chung về đối thủ",
+            "F01": "Insight cần nhấn",
+            "G01": "Hướng giải pháp mong muốn",
+            "G02": "Có livestream không",
+            "G03": "Số giờ live mỗi tháng",
+            "G04": "Áp dụng commission theo NMV",
+            "H01": "Link brief gốc của khách",
+            "H02": "Link deck hoặc báo giá cũ",
+            "H03": "Ghi chú cho agent"
+          },
+          "batBuoc": "bắt buộc",
+          "h03GhiChu": "Ghi chú nội bộ, không xuất ra file.",
+          "phan2": "Phần 2 · Kênh & hiện trạng",
+          "phan2GoiY": "6 kênh cố định, thêm tối đa {max} kênh tự đặt tên. Dòng Tổng cộng chỉ để xem, không lưu.",
+          "themKenh": "Thêm kênh",
+          "col": {
+            "kenh": "Kênh",
+            "trangThai": "Trạng thái hiện tại",
+            "duaVaoDeXuat": "Đưa vào đề xuất",
+            "shops": "Số shop",
+            "nmv": "NMV TB/tháng hiện tại (₫)",
+            "ads": "Ngân sách ads TB/tháng (₫)",
+            "skus": "Số SKU đang bán",
+            "data_months": "Số tháng data",
+            "target_nmv": "Mục tiêu NMV/tháng (₫)",
+            "linkShop": "Link shop",
+            "nguon": "Nguồn số liệu",
+            "ghiChu": "Ghi chú",
+            "tenKenh": "Tên kênh",
+            "tongCong": "Tổng cộng",
+            "soKenhDeXuat": "{count} kênh đề xuất"
+          },
+          "xoaDong": "Xoá dòng",
+          "phan3": "Phần 3 · Đối thủ",
+          "phan3GoiY": "Tối đa {max} dòng.",
+          "themDoiThu": "Thêm đối thủ",
+          "chuaCoDoiThu": "Chưa có đối thủ nào — bấm Thêm đối thủ.",
+          "comp": {
+            "name": "Đối thủ (brand)",
+            "channel": "Kênh chính",
+            "price_range": "Khoảng giá bán (₫)",
+            "nmv": "Ước NMV/tháng (₫)",
+            "strengths": "Điểm mạnh",
+            "weaknesses": "Điểm yếu",
+            "selling": "Cách họ bán (live, affiliate, ads)",
+            "source": "Nguồn",
+            "pricePlaceholder": "vd 150.000–300.000"
+          },
+          "phan4": "Phần 4 · Dịch vụ",
+          "phan4GoiY": "Danh mục Dịch vụ External, không hiện giá. Dòng tính theo % không nhập số lượng. Số tháng mặc định bằng B06.",
+          "phan4GoiYStaff": "Danh mục Dịch vụ External, không hiện giá. Discount (%) chỉ CEO và Commercial Manager nhập.",
+          "chuaCoDichVu": "Danh mục Dịch vụ chưa có dòng nào.",
+          "svc": {
+            "chon": "Chọn",
+            "no": "No.",
+            "nhom": "Nhóm",
+            "ten": "Tên dịch vụ",
+            "donVi": "Đơn vị",
+            "soLuong": "Số lượng / tháng",
+            "soThang": "Số tháng",
+            "ghiChu": "Ghi chú",
+            "discount": "Discount (%)",
+            "chonDichVu": "Chọn {name}",
+            "ngungDung": "Ngừng dùng",
+            "daChon": "Đang tích {count} dịch vụ"
+          },
+          "chuaLuu": "Có thay đổi chưa lưu",
+          "luuLanCuoi": "Lưu lần cuối {time} bởi {name}",
+          "chuaCoBrief": "Nhãn chưa có brief — điền rồi bấm Lưu.",
+          "luu": "Lưu"
         }
       }
     },
@@ -10523,8 +10753,8 @@
         "report": {
           "period": "Kỳ",
           "department": "Bộ phận",
-          "allDepartments": "Tất cả",
-          "export": "Xuất Excel",
+          "allDepartments": "Tất cả bộ phận",
+          "export": "Xuất Excel theo file HR Master",
           "exporting": "Đang xuất…",
           "lock": "Khoá kỳ",
           "locked": "Đã khoá",
@@ -10534,10 +10764,10 @@
           "lockConfirm": "Khoá kỳ",
           "locking": "Đang khoá…",
           "lockedToast": "Đã khoá kỳ {period}",
-          "attendanceTitle": "Chấm công",
-          "attendanceNote": "Các cột số sẽ có khi nối dữ liệu Check IN / OUT.",
-          "otTitle": "OT",
-          "otNote": "Giờ OT chỉ tính phiếu Đã duyệt.",
+          "attendanceTitle": "Báo cáo chấm công · kỳ {period}",
+          "attendanceNote": "Các cột số sẽ có khi phần Chấm công có quy tắc tính công.",
+          "otTitle": "Báo cáo OT · kỳ {period}",
+          "otNote": "Tự tổng hợp từ Check IN OUT và phiếu OT đã duyệt đủ 3 cấp. Cột theo file HR Master (tab 04 Attendance, 05 Timesheet Import). Tiền OT không hiện ở đây, tính trong bảng lương có quyền riêng.",
           "lockedNote": "Kỳ đã khoá. Số giờ lấy từ bản chốt.",
           "empty": "Không có nhân viên nào trong bộ lọc này",
           "emptyHint": "Đổi Kỳ hoặc Bộ phận để xem.",
@@ -10556,9 +10786,20 @@
             "otHoliday": "Giờ OT lễ",
             "otTotal": "Tổng giờ đã duyệt",
             "pending": "Phiếu đang chờ"
+          },
+          "none": "Chưa có",
+          "cards": {
+            "label": "Tóm tắt kỳ {period}",
+            "stdDays": "Công chuẩn kỳ",
+            "late": "Vào trễ trong kỳ",
+            "otApproved": "Giờ OT đã duyệt",
+            "otLockedHint": "Theo bản chốt kỳ",
+            "pending": "Phiếu OT đang chờ",
+            "pendingHint": "Chờ Manager, HR hoặc CEO duyệt"
           }
         }
-      }
+      },
+      "late": "Vào trễ"
     },
     "companyHub": {
       "filters": {
@@ -13400,6 +13641,26 @@
     "toiDaBaMuoiDichVu": "Tối đa 30 dịch vụ",
     "picKhongTonTaiChonLai": "PIC không tồn tại — chọn lại",
     "ngayKhongHopLeYmd": "Ngày không hợp lệ (YYYY-MM-DD)",
-    "kyNgayKetThucSauNgayBatDau": "Kỳ: ngày kết thúc phải từ ngày bắt đầu trở đi"
+    "kyNgayKetThucSauNgayBatDau": "Kỳ: ngày kết thúc phải từ ngày bắt đầu trở đi",
+    "briefKhongCoQuyen": "Bạn không có quyền xem hoặc sửa brief của nhãn này",
+    "briefKhongCoQuyenDiscount": "Bạn không có quyền nhập Discount (%) — chỉ CEO và Commercial Manager nhập được",
+    "briefDuLieuKhongHopLe": "Dữ liệu brief không hợp lệ",
+    "briefOKhongHopLe": "Ô {code} không hợp lệ — kiểm lại giá trị",
+    "briefKyKetThucTruocKyBatDau": "Kỳ kết thúc (B05) không được trước kỳ bắt đầu (B04)",
+    "briefBangKenhKhongHopLe": "Bảng Kênh không hợp lệ — kiểm lại các dòng",
+    "briefKenhCoDinhTrung": "Mỗi kênh cố định chỉ có 1 dòng",
+    "briefNhapTenKenh": "Nhập tên kênh tự đặt",
+    "briefToiDaKenhTuDat": "Tối đa 4 kênh tự đặt tên",
+    "briefBangDoiThuKhongHopLe": "Bảng Đối thủ không hợp lệ — kiểm lại các dòng",
+    "briefNhapTenDoiThu": "Nhập tên đối thủ",
+    "briefToiDaDoiThu": "Tối đa 8 dòng đối thủ",
+    "briefThemeKhongHopLe": "Phần theme không hợp lệ",
+    "briefMaMauKhongHopLe": "Mã màu phải đúng dạng #RRGGBB",
+    "briefCanTenConcept": "Theme theo Brand cần Tên concept",
+    "briefCanMauChinh": "Theme theo Brand cần Màu chính",
+    "briefLogoKhongHopLe": "Logo không hợp lệ — tải ảnh logo lên lại",
+    "briefBangDichVuKhongHopLe": "Bảng Dịch vụ không hợp lệ — kiểm lại số lượng, số tháng, discount",
+    "briefDichVuKhongCo": "Dịch vụ không có trong danh mục hoặc đã ngừng dùng",
+    "briefDichVuTrung": "Mỗi dịch vụ chỉ chọn 1 lần"
   }
 }
