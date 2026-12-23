@@ -1328,6 +1328,107 @@
         "bieuDoDongAria": "{status}: {count} of clients, {revenue} of revenue",
         "phanTramKhach": "% of clients",
         "phanTramDoanhThu": "% of revenue"
+      },
+      "aiAlerts": {
+        "subtitle": "Alerts to act on across Project, Finance and Commerce, with a suggestion and a create-task button.",
+        "dangTai": "Calculating alerts…",
+        "error": {
+          "title": "Couldn't load alerts",
+          "message": "Something went wrong while calculating alerts. Try again in a few minutes."
+        },
+        "filter": {
+          "aria": "Filter alerts by group",
+          "all": "All alerts",
+          "chuaCoNguon": "No source yet"
+        },
+        "group": {
+          "commerce": "Commerce",
+          "finance": "Finance",
+          "project": "Project"
+        },
+        "cards": {
+          "aria": "Alert counts",
+          "high": "High alerts",
+          "chuaCoNguon": "No source yet",
+          "hintHigh": "Handle these first",
+          "hintGroup": "Alerts shown",
+          "hintNoSource": "OS has no actual NMV / CIR data yet"
+        },
+        "severity": {
+          "LOW": "Low",
+          "MEDIUM": "Medium",
+          "HIGH": "High"
+        },
+        "mucLabel": "{level} severity",
+        "capNhat": "Updated {time} today",
+        "aiDeXuat": "AI suggests:",
+        "actions": {
+          "open": "Open source record",
+          "createTask": "+ Create task from alert",
+          "seen": "Mark as seen",
+          "seenSaving": "Saving…",
+          "seenDone": "Marked as seen — the alert comes back if it gets more severe",
+          "seenError": "Couldn't mark as seen"
+        },
+        "seenBadge": "Seen",
+        "showSeen": "Show seen alerts too",
+        "footnote": "AI only alerts and suggests; it never creates tasks. The CEO clicks Create task to assign an owner.",
+        "empty": "No alerts",
+        "emptyHint": "Numbers in this group are within thresholds.",
+        "noSource": {
+          "commerce": "OS has no actual NMV and CIR data yet, so Commerce alerts can't be calculated.",
+          "approvals": "Items awaiting CEO approval: no source — this account has no approval queue."
+        },
+        "kind": {
+          "task": "Task",
+          "quote": "Quote",
+          "annex": "Annex",
+          "plan": "Budget plan",
+          "budget": "Budget"
+        },
+        "text": {
+          "more": "and {count, plural, one {# more item} other {# more items}}",
+          "approvalTitle": "{count, plural, one {# item} other {# items}} awaiting CEO approval for over {hours} hours",
+          "approvalLine": "{kind} · {title}: waiting {hours} hours",
+          "lateTitle": "{name} missed {pct}% of deadlines this month",
+          "lateLine": "Late rate {pct}%. Holding {open} open tasks.",
+          "lateLineTop": "Late rate {pct}%, highest in the team. Holding {open} open tasks.",
+          "lateBasis": "{late}/{total} tasks due in {month} were late.",
+          "invoiceTitle": "{count, plural, one {# invoice} other {# invoices}} overdue for more than {days} days",
+          "invoiceLineMoney": "{who}: {amount}, {days} days overdue",
+          "invoiceLine": "{who}: {days} days overdue",
+          "budgetTitle": "{count, plural, one {# budget} other {# budgets}} spending faster than planned",
+          "budgetLineMoney": "{who}: Spent {spent} of {limit}, {days} days left. At the current pace it will overrun by about {over}.",
+          "budgetLine": "{who}: {used}% of the limit used with only {elapsed}% of the period gone, {days} days left."
+        },
+        "suggest": {
+          "APPROVAL_WAIT": "Approve or return these {count} items today; the oldest has waited {hours} hours.",
+          "LATE_RATE": "Review {name}'s {open} open tasks: extend deadlines or hand some to others before more slip.",
+          "INVOICE_OVERDUE": "Have Finance chase the clients, starting with the oldest overdue invoice ({days} days).",
+          "INVOICE_OVERDUE_MONEY": "Have Finance chase the clients, starting with the oldest overdue invoice ({days} days); {total} still receivable.",
+          "BUDGET_BURN": "Review upcoming spend on {title}; pause non-urgent items or adjust the limit."
+        },
+        "task": {
+          "source": "Source record:",
+          "created": "Created task {code}",
+          "open": "Open task"
+        },
+        "thresholds": {
+          "title": "Alert thresholds",
+          "subtitle": "Starting sample values, editable by the CEO. Alerts are recalculated with the new thresholds right after saving.",
+          "approvalWaitHours": "Hours awaiting CEO approval",
+          "invoiceOverdueDays": "Days overdue for collection",
+          "cirPercent": "CIR threshold (%)",
+          "lateRatePercent": "Late rate (%)",
+          "save": "Save",
+          "saving": "Saving…",
+          "saved": "Alert thresholds saved",
+          "error": "Couldn't save thresholds",
+          "invalid": "Enter a positive whole number, at most {max}",
+          "updated": "Last changed by {name}, {at}",
+          "defaults": "Using default values",
+          "cirNote": "CIR has no data source yet; the threshold is stored for later."
+        }
       }
     },
     "chat": {
@@ -12836,6 +12937,9 @@
     "otBoPhanKhongHopLe": "Invalid department",
     "otKyDaKhoaRoi": "Period {period} is already locked",
     "otChuaToiKy": "Period {period} hasn't started, it can't be locked yet",
-    "otKyKhongCoNhanVien": "Period {period} has no employees to lock"
+    "otKyKhongCoNhanVien": "Period {period} has no employees to lock",
+    "nguongCanhBaoPhaiLaSoNguyenDuong": "Alert thresholds must be positive whole numbers, at most {max}",
+    "canhBaoNayKhongCon": "This alert no longer exists — reload the page",
+    "maCanhBaoKhongHopLe": "Invalid alert key"
   }
 }

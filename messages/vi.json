@@ -1328,6 +1328,107 @@
         "bieuDoDongAria": "{status}: {count} số khách, {revenue} doanh thu",
         "phanTramKhach": "% số khách",
         "phanTramDoanhThu": "% doanh thu"
+      },
+      "aiAlerts": {
+        "subtitle": "Cảnh báo cần xử lý của Project, Finance và Commerce, kèm đề xuất và nút tạo việc.",
+        "dangTai": "Đang tính cảnh báo…",
+        "error": {
+          "title": "Chưa tải được cảnh báo",
+          "message": "Có lỗi khi tính cảnh báo. Bấm Thử lại sau ít phút."
+        },
+        "filter": {
+          "aria": "Lọc cảnh báo theo nhóm",
+          "all": "Tất cả cảnh báo",
+          "chuaCoNguon": "Chưa có nguồn"
+        },
+        "group": {
+          "commerce": "Commerce",
+          "finance": "Finance",
+          "project": "Project"
+        },
+        "cards": {
+          "aria": "Số cảnh báo",
+          "high": "Cảnh báo mức cao",
+          "chuaCoNguon": "Chưa có nguồn",
+          "hintHigh": "Cần xử lý trước",
+          "hintGroup": "Cảnh báo đang hiện",
+          "hintNoSource": "OS chưa có số NMV, CIR thực tế"
+        },
+        "severity": {
+          "LOW": "Thấp",
+          "MEDIUM": "Trung bình",
+          "HIGH": "Cao"
+        },
+        "mucLabel": "Mức {level}",
+        "capNhat": "Cập nhật {time} hôm nay",
+        "aiDeXuat": "AI đề xuất:",
+        "actions": {
+          "open": "Mở bản ghi gốc",
+          "createTask": "+ Tạo việc từ cảnh báo",
+          "seen": "Đã xem",
+          "seenSaving": "Đang lưu…",
+          "seenDone": "Đã đánh dấu đã xem — cảnh báo sẽ hiện lại nếu lên mức cao hơn",
+          "seenError": "Chưa lưu được Đã xem"
+        },
+        "seenBadge": "Đã xem",
+        "showSeen": "Hiện cả cảnh báo đã xem",
+        "footnote": "AI chỉ cảnh báo và đề xuất, không tự tạo việc. CEO bấm Tạo việc mới giao người phụ trách.",
+        "empty": "Không có cảnh báo",
+        "emptyHint": "Số liệu trong nhóm này đang nằm trong ngưỡng.",
+        "noSource": {
+          "commerce": "OS chưa có số NMV và CIR thực tế, nên chưa tính được cảnh báo Commerce.",
+          "approvals": "Mục chờ CEO duyệt: chưa có nguồn — tài khoản này không có hàng chờ duyệt."
+        },
+        "kind": {
+          "task": "Việc",
+          "quote": "Báo giá",
+          "annex": "Phụ lục",
+          "plan": "Kế hoạch ngân sách",
+          "budget": "Ngân sách"
+        },
+        "text": {
+          "more": "và {count} mục khác",
+          "approvalTitle": "{count} mục chờ CEO duyệt quá {hours} giờ",
+          "approvalLine": "{kind} · {title}: chờ {hours} giờ",
+          "lateTitle": "{name} trễ hạn {pct}% số việc trong tháng",
+          "lateLine": "Tỷ lệ trễ hạn {pct}%. Đang giữ {open} việc mở.",
+          "lateLineTop": "Tỷ lệ trễ hạn {pct}%, cao nhất team. Đang giữ {open} việc mở.",
+          "lateBasis": "{late}/{total} việc có hạn trong tháng {month} bị trễ.",
+          "invoiceTitle": "{count} hóa đơn quá hạn thu hơn {days} ngày",
+          "invoiceLineMoney": "{who}: {amount}, quá hạn {days} ngày",
+          "invoiceLine": "{who}: quá hạn {days} ngày",
+          "budgetTitle": "{count} ngân sách chi nhanh hơn kế hoạch",
+          "budgetLineMoney": "{who}: Đã chi {spent} trên {limit}, còn {days} ngày. Tốc độ chi hiện tại sẽ vượt mức khoảng {over}.",
+          "budgetLine": "{who}: đã dùng {used}% hạn mức khi kỳ mới qua {elapsed}% thời gian, còn {days} ngày."
+        },
+        "suggest": {
+          "APPROVAL_WAIT": "Duyệt hoặc trả sửa {count} mục này trong hôm nay; mục chờ lâu nhất đã {hours} giờ.",
+          "LATE_RATE": "Rà {open} việc mở của {name}: giãn hạn hoặc chia bớt cho người khác trước khi trễ thêm.",
+          "INVOICE_OVERDUE": "Giao Finance gọi nhắc khách, ưu tiên hóa đơn quá hạn lâu nhất ({days} ngày).",
+          "INVOICE_OVERDUE_MONEY": "Giao Finance gọi nhắc khách, ưu tiên hóa đơn quá hạn lâu nhất ({days} ngày); tổng còn phải thu {total}.",
+          "BUDGET_BURN": "Xem lại các khoản chi sắp tới của {title}; tạm dừng khoản chưa gấp hoặc điều chỉnh hạn mức."
+        },
+        "task": {
+          "source": "Bản ghi gốc:",
+          "created": "Đã tạo việc {code}",
+          "open": "Mở việc"
+        },
+        "thresholds": {
+          "title": "Ngưỡng cảnh báo",
+          "subtitle": "Số mẫu ban đầu, CEO sửa được. Danh sách cảnh báo tính lại theo ngưỡng mới ngay sau khi lưu.",
+          "approvalWaitHours": "Giờ chờ CEO duyệt",
+          "invoiceOverdueDays": "Ngày quá hạn thu",
+          "cirPercent": "Ngưỡng CIR (%)",
+          "lateRatePercent": "Tỷ lệ trễ hạn (%)",
+          "save": "Lưu",
+          "saving": "Đang lưu…",
+          "saved": "Đã lưu ngưỡng cảnh báo",
+          "error": "Chưa lưu được ngưỡng",
+          "invalid": "Nhập số nguyên dương, tối đa {max}",
+          "updated": "Sửa lần cuối: {name}, {at}",
+          "defaults": "Đang dùng số mặc định",
+          "cirNote": "CIR chưa có nguồn số; ngưỡng lưu sẵn để dùng khi có."
+        }
       }
     },
     "chat": {
@@ -12836,6 +12937,9 @@
     "otBoPhanKhongHopLe": "Bộ phận không hợp lệ",
     "otKyDaKhoaRoi": "Kỳ {period} đã khoá rồi",
     "otChuaToiKy": "Chưa tới kỳ {period}, chưa khoá được",
-    "otKyKhongCoNhanVien": "Kỳ {period} không có nhân viên nào để khoá"
+    "otKyKhongCoNhanVien": "Kỳ {period} không có nhân viên nào để khoá",
+    "nguongCanhBaoPhaiLaSoNguyenDuong": "Ngưỡng cảnh báo phải là số nguyên dương, tối đa {max}",
+    "canhBaoNayKhongCon": "Cảnh báo này không còn — tải lại trang",
+    "maCanhBaoKhongHopLe": "Mã cảnh báo không hợp lệ"
   }
 }
