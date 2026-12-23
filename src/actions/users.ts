@@ -395,6 +395,8 @@ const LIST_USER_SELECT = {
   ...PUBLIC_USER_SELECT,
   lastSeen: true,
   salaryAccess: true,
+  // Vai trò V6.3 (OGS-219: ô "Vai trò V6.3" của hộp sửa người dùng — chỉ trả cho người có users.view).
+  v63Role: true,
   // Email công việc (hồ sơ nhân viên) — thay cho email liên hệ khi người dùng chưa điền ở /profile (OGS-147).
   employee: { select: { workEmail: true } },
 } satisfies Prisma.UserSelect;
@@ -407,6 +409,8 @@ export type UserListRow = Prisma.UserGetPayload<{ select: typeof PUBLIC_USER_SEL
   isAgent?: boolean;
   /** Quyền xem lương bật riêng (OGS-168) — CHỈ trả cho người cấp được (CEO, users.salary_grant). */
   salaryAccess?: boolean;
+  /** Vai trò V6.3 (cột v63_role; null = Chưa gán) — chỉ có khi người gọi có users.view (OGS-219). */
+  v63Role?: string | null;
 };
 
 /** Lần thấy agent gần nhất theo luật Agent Hub (actions/agent-hub.ts): token còn hạn gọi OS hoặc báo hồ sơ vai. */

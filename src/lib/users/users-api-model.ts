@@ -4,6 +4,7 @@
 import { ACCOUNT_MSG } from "@/lib/users/account-status-model";
 import { REASSIGN_MSG } from "@/lib/users/reassign-model";
 import { CEO_ONLY_GRANT } from "@/lib/rbac/role-admin-model";
+import { V63_ROLE_EDIT_DENIED } from "@/lib/users/v63-role-field-model";
 
 /** Câu lỗi "không có quyền" (403) — ngoài các câu bắt đầu bằng "Permission denied" của requirePermission. */
 const FORBIDDEN = new Set<string>([
@@ -16,6 +17,7 @@ const FORBIDDEN = new Set<string>([
   ACCOUNT_MSG.createRoleDenied,
   ACCOUNT_MSG.sensitiveLoginDenied,
   CEO_ONLY_GRANT,
+  V63_ROLE_EDIT_DENIED,
 ]);
 
 const NOT_FOUND = new Set<string>(["User not found", REASSIGN_MSG.notFound]);

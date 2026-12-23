@@ -1176,6 +1176,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chiCeoDoiDangNhapTaiKhoanLuong: "Chỉ CEO hoặc Admin được đổi mật khẩu, tên đăng nhập của tài khoản CEO hoặc có quyền xem lương",
   viecDaCoNguoiNhan: "Việc đã có người nhận hoặc đã đóng — đã gỡ khỏi hàng chờ",
   chiCeoGanVaiTroCeo: "Chỉ CEO được gán hoặc gỡ vai trò CEO, quyền xem lương và quyền cấp lương",
+  // OGS-219: ô Vai trò V6.3 (src/lib/users/v63-role-field-model.ts).
+  chiCeoAdminDoiVaiTroMoi: "Chỉ CEO hoặc Admin được đổi vai trò V6.3",
   // OGS-166: vai trò V6.3, team, quyền riêng (src/lib/rbac/v63-model.ts V63_MSG, src/actions/roles.ts).
   vaiTroMoiGanOCot: "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây",
   vaiTroMoiKhongHopLe: "Vai trò V6.3 không hợp lệ",
