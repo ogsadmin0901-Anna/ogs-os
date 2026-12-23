@@ -6951,3 +6951,35 @@ model AttendancePeriod {
   @@unique([period, empId])
   @@map("attendance_periods")
 }
+
+/// Ngưỡng cảnh báo của tab AI-Powered Management, Tổng quan CEO (OGS-192 — Anna duyệt 21/12). 1 dòng chung cả công ty (id = "company");
+/// chưa có dòng → dùng số mặc định trong code (DEFAULT_CEO_ALERT_THRESHOLDS: 24 giờ · 15 ngày · CIR 30% · trễ hạn 30%). Mọi ngưỡng là
+/// số nguyên dương (CHECK ở file SQL). Chỉ CEO sửa. updated_by không khoá ngoại (giữ lịch sử khi tài khoản bị xoá).
+model CeoAlertThreshold {
+  id                 String   @id @default("company") @db.VarChar(30)
+  approvalWaitHours  Int      @default(24) @map("approval_wait_hours")
+  invoiceOverdueDays Int      @default(15) @map("invoice_overdue_days")
+  cirPercent         Int      @default(30) @map("cir_percent")
+  lateRatePercent    Int      @default(30) @map("late_rate_percent")
+  updatedById        String?  @map("updated_by_id") @db.VarChar(30)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("ceo_alert_thresholds")
+}
+
+/// Lần bấm "Đã xem" 1 cảnh báo (OGS-192). Cảnh báo không lưu (tính mỗi lần mở tab); mỗi bản ghi gốc trong thẻ ghi 1 dòng.
+/// alert_type: APPROVAL_WAIT | LATE_RATE | INVOICE_OVERDUE | BUDGET_BURN | CIR | NMV_DROP. severity_at_view: LOW | MEDIUM | HIGH.
+/// source_type: task | quote | annex | plan | budget | invoice | user_month. Cảnh báo ẩn khi đã có dòng cùng (loại, bản ghi gốc) với mức
+/// lúc xem ≥ mức hiện tại. viewed_by_id không khoá ngoại.
+model CeoAlertView {
+  id             String   @id @default(cuid(2)) @db.VarChar(30)
+  alertType      String   @map("alert_type") @db.VarChar(20)
+  sourceType     String   @map("source_type") @db.VarChar(20)
+  sourceId       String   @map("source_id") @db.VarChar(80)
+  severityAtView String   @map("severity_at_view") @db.VarChar(10)
+  viewedById     String   @map("viewed_by_id") @db.VarChar(30)
+  viewedAt       DateTime @default(now()) @map("viewed_at") @db.Timestamptz(3)
+
+  @@index([alertType, sourceId])
+  @@map("ceo_alert_views")
+}

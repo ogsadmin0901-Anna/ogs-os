@@ -7,6 +7,7 @@ import { getBizLocale } from "@/lib/ceo/goal-business-server";
 import { CEO_GOALS_YEAR } from "@/lib/ceo/ceo-goal-cards-model";
 import { CeoGoalsTab, CeoGoalsTabSkeleton } from "@/components/ceo/ceo-goals-tab";
 import { CeoTasksTab } from "@/components/ceo/ceo-tasks-tab";
+import { CeoAiTab } from "@/components/ceo/ceo-ai-tab";
 import { requirePermissionOrForbidden } from "@/lib/rbac/forbidden";
 import { CEO_PAGE_PERMISSIONS, resolveCeoTab, type RawParams } from "@/lib/ceo/ceo-overview-model";
 import { buildOpsSummary, opsHref, opsRows, parseOpsQuery } from "@/lib/ceo/ceo-ops-model";
@@ -21,7 +22,7 @@ import { CeoClientsView } from "@/components/ceo/ceo-clients-view";
 
 // Tổng quan CEO = mục menu "CEO Overview" của V6.3 (OGS-188): 6 tab theo Mockup V6.3 — Mục tiêu kinh doanh (mặc định, /ceo hoặc
 // ?tab=goals) · Điều hành (?tab=ops — OGS-190) · Client Overview (?tab=clients — OGS-190) · Tasks Performance (?tab=tasks — OGS-191) ·
-// AI-Powered Management · Chấm công & OT (2 tab sau "Đang xây dựng" — V6.3 CEO 04–05). ?tab= lạ → Mục tiêu kinh doanh; link cũ không có tab mà mang bộ lọc của tab
+// AI-Powered Management (?tab=ai — OGS-192) · Chấm công & OT ("Đang xây dựng" — V6.3 CEO 05). ?tab= lạ → Mục tiêu kinh doanh; link cũ không có tab mà mang bộ lọc của tab
 // Điều hành (?from=…, ?month=…) → Điều hành (resolveCeoTab).
 // Quyền: máy chủ kiểm TRƯỚC khi đọc tab / nạp gì — cần ceo.overview hoặc ceo.view (Admin qua bypass); thiếu → HTTP 403 thật. Số tiền
 // (5 thẻ, danh sách, tổng quá hạn, cột Doanh thu) cần thêm finance.view — thiếu thì không đọc số tiền nào.
@@ -51,6 +52,9 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
       </div>
     );
   }
+
+  // Tab "AI-Powered Management" (OGS-192): cảnh báo Project / Finance / Commerce tính mới mỗi lần mở tab — nội dung trong component riêng.
+  if (tab === "ai") return <CeoAiTab session={session} locale={locale} />;
 
   if (CEO_TABS_UNDER_CONSTRUCTION.has(tab)) {
     return (
