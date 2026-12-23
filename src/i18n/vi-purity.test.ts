@@ -23,6 +23,8 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.roles.roleCreateDialog.releaseManager",
   // OGS-148: câu cảnh báo đúng nguyên văn spec ("… để ở module Nhân sự / Tài chính").
   "components.hrFin.sensitiveNumberWarning.canhBao",
+  // OGS-215: câu báo chưa có mẫu đúng nguyên văn spec ("… Gửi SOP checklist để thêm mẫu.").
+  "components.projects.applyTemplateDialog.chuaCoMauChoLoai",
 ]);
 
 /**

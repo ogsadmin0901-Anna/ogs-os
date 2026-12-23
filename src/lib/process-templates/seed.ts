@@ -47,6 +47,8 @@ async function seedOne(db: PrismaClient, def: SeedTemplate): Promise<ProcessTemp
       data: {
         templateId: template.id,
         version: def.version,
+        loadedBy: def.loadedBy ?? null,
+        note: def.note ?? null,
         steps: {
           create: def.steps.map((s, i) => ({
             stepKey: s.stepKey,
@@ -56,6 +58,14 @@ async function seedOne(db: PrismaClient, def: SeedTemplate): Promise<ProcessTemp
             offsetDays: s.offsetDays,
             picRole: s.picRole,
             description: s.description,
+            // OGS-215 — trường checklist E-com (mẫu cũ để trống / mặc định).
+            cycle: s.cycle ?? null,
+            dueCode: s.dueCode ?? null,
+            dueOffset: s.dueOffset ?? 0,
+            ...(s.dueTime ? { dueTime: s.dueTime } : {}),
+            platform: s.platform ?? null,
+            opsGroup: s.opsGroup ?? null,
+            parentStepKey: s.parentStepKey ?? null,
           })),
         },
       },

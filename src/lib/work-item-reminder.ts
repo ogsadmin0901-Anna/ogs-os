@@ -1,5 +1,6 @@
 import "server-only";
 import { runAsReminderSweep } from "@/lib/private-work";
+import { claimPeriodGeneration, runPeriodGeneration } from "@/lib/recurrence/generate";
 import { db } from "@/lib/db";
 import { createNotification, prepareNotification } from "@/lib/notify";
 import { isClosedStatus } from "@/lib/work-item-status";
@@ -36,6 +37,9 @@ export function claimReminderSweep(nowMs: number = Date.now()): boolean {
 export async function sendDueTaskReminders(now: Date = new Date()): Promise<number> {
   // OGS-175: chạy nền (không người xem) → thấy cả việc Riêng tư để chủ việc vẫn được nhắc; người khác bị chặn ở createNotification.
   return runAsReminderSweep(async () => {
+    // OGS-215: sinh kỳ hiện tại của việc lặp + mẫu E-com cùng nhịp quét (giãn tối đa 1 lần / 10 phút) — TRƯỚC nhắc việc để việc vừa sinh
+    // có "Nhắc trước" tới giờ thì được nhắc ngay lượt này. Thấy cả việc gốc Riêng tư (chủ việc vẫn có kỳ mới).
+    if (claimPeriodGeneration(now.getTime())) await runPeriodGeneration(now);
     const deadline = await sendDueDeadlineReminders(now);
     return deadline + (await sendDueManualReminders(now));
   });

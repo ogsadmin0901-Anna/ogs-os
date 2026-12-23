@@ -32,10 +32,21 @@ export interface TemplateProjectOption {
   code: string | null;
   spaceId: string;
   spaceName: string;
+  /** Nhãn của PRJ (OGS-218) — W08 lọc dự án theo Nhãn đã chọn (PRJ chưa ghi Nhãn hiện với mọi Nhãn). */
+  brandId?: string | null;
+}
+
+/** Nhãn của khách — ô "Nhãn hàng" ở W08 (OGS-215). */
+export interface TemplateBrandOption {
+  id: string;
+  name: string;
 }
 
 export interface TemplatePreviewStep {
+  /** Mã dòng: id bước; bước "mỗi sàn" (mẫu E-com) → "<id bước>@<sàn>". */
   id: string;
+  /** Id bước mẫu. */
+  stepId?: string;
   stepKey: string;
   title: string;
   groupName: string;
@@ -44,8 +55,17 @@ export interface TemplatePreviewStep {
   picRole: string | null;
   /** Người làm sẽ gán (null = "Chưa giao"). */
   assignee: { id: string; name: string } | null;
-  /** Việc đã tạo từ bước này trong dự án (null = chưa có). */
-  existing: { workItemId: string; code: string } | null;
+  /** Việc đã tạo từ bước này trong dự án (null = chưa có). `inPeriod` = trùng khoá kỳ (OGS-215 — nhãn "Đã có trong kỳ"). */
+  existing: { workItemId: string; code: string; inPeriod?: boolean } | null;
+  /** ── OGS-215 (mẫu checklist): dòng cha (mục checklist = việc con của dòng cha); null = việc chính. */
+  parentId?: string | null;
+  platform?: "shopee" | "tiktok" | null;
+  /** once | daily | weekly | monthly | campaign | event; null = mẫu cũ (Một lần). */
+  cycle?: string | null;
+  /** Hạn đã tính theo Ngày bắt đầu (D±n / FRI / M5) — "YYYY-MM-DD". */
+  dueDay?: string;
+  /** Giờ hạn "HH:mm" (mẫu E-com; mẫu cũ không có giờ). */
+  dueTime?: string | null;
 }
 
 export interface TemplatePreview {
@@ -62,6 +82,10 @@ export interface TemplatePreview {
   members: { id: string; name: string }[];
   steps: TemplatePreviewStep[];
   existingCount: number;
+  /** Ngày bắt đầu đã dùng để tính hạn / khoá kỳ (OGS-215). */
+  startDate?: string;
+  /** Nhãn đã chọn (khoá chống trùng cần Nhãn). */
+  brand?: { id: string; name: string } | null;
   /** Lý do không tạo được (thiếu quyền tạo việc / space không có loại Task); null = tạo được. */
   blocker: string | null;
 }

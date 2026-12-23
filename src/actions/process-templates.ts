@@ -25,7 +25,7 @@ import { loadCustomerAccess, loadCustomerPolicy } from "@/lib/crm/customer-acces
 import { taskCode } from "@/lib/crm/customer-work-model";
 import { displayCode, legacyCode } from "@/lib/work-item-task-code";
 import { quickCreateTypes } from "@/lib/quick-create/quick-create-model";
-import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
+import { finishWorkItemCreate, nextTaskNumber, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
 import {
   EPIC_NOT_IN_PROJECT,
   finishProjectDefaultEpic,
@@ -35,8 +35,14 @@ import {
 } from "@/lib/projects/project-default-epic";
 import { ensureProcessTemplatesSeeded } from "@/lib/process-templates/apply-server";
 import { requireCommerceView } from "@/lib/commerce/commerce-access";
-import { isYmd } from "@/lib/calendar-time";
+import { isYmd, vnToday } from "@/lib/calendar-time";
 import { withAgentsForSpace } from "@/lib/system-users-server";
+import { loadHolidays } from "@/lib/recurrence/recurrence-server";
+import { dedupeKey } from "@/lib/recurrence/recurrence-model";
+import { dueInstant } from "@/lib/recurrence/work-calendar-model";
+import { PLATFORM_TITLE, applyDueDay, applyPeriodKey, plannedTitle, stepCode } from "@/lib/ecom-ops/ecom-ops-model";
+import { brandPlatforms, previewRows } from "@/lib/process-templates/checklist-rows-model";
+import { templateCodeOf } from "@/lib/process-templates/template-dedupe-server";
 import {
   MSG,
   NEW_EPIC,
@@ -51,6 +57,7 @@ import {
 } from "@/lib/process-templates/apply-model";
 import type {
   ApplyTemplateResult,
+  TemplateBrandOption,
   TemplateCatalog,
   TemplateCustomerOption,
   TemplatePreview,
@@ -147,9 +154,33 @@ export async function listTemplateProjects(customerId: string | null): Promise<T
     },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     take: PICK_LIMIT,
-    select: { id: true, name: true, projectCode: true, spaceId: true, space: { select: { name: true } } },
+    select: { id: true, name: true, projectCode: true, spaceId: true, brandId: true, space: { select: { name: true } } },
   });
-  return rows.map((r) => ({ id: r.id, name: r.name, code: r.projectCode, spaceId: r.spaceId, spaceName: r.space.name }));
+  return rows.map((r) => ({ id: r.id, name: r.name, code: r.projectCode, spaceId: r.spaceId, spaceName: r.space.name, brandId: r.brandId }));
+}
+
+/** OGS-215 — ô "Nhãn hàng" của W08: Nhãn (chưa ẩn) của khách người gọi xem được. */
+export async function listTemplateBrands(customerId: string): Promise<TemplateBrandOption[]> {
+  const session = await requireAuth();
+  const customer = await visibleCustomer(session, customerId);
+  return db.customerBrand.findMany({
+    where: { customerId: customer.id, archivedAt: null },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    select: { id: true, name: true },
+  });
+}
+
+/** Nhãn đã chọn phải thuộc khách; trống → null. */
+async function loadBrand(brandId: string | null | undefined, customerId: string) {
+  if (!brandId) return null;
+  const brand = isId(brandId)
+    ? await db.customerBrand.findFirst({
+        where: { id: brandId, customerId },
+        select: { id: true, name: true, channels: true, pic: PERSON_SELECT, opsToggles: { where: { enabled: true }, select: { platform: true } } },
+      })
+    : null;
+  if (!brand) throw new ActionError(MSG.brandNotFound);
+  return brand;
 }
 
 const VERSION_SELECT = {
@@ -158,9 +189,37 @@ const VERSION_SELECT = {
   template: { select: { id: true, name: true, isActive: true } },
   steps: {
     orderBy: { order: "asc" },
-    select: { id: true, stepKey: true, title: true, groupName: true, order: true, offsetDays: true, picRole: true, description: true },
+    select: {
+      id: true,
+      stepKey: true,
+      title: true,
+      groupName: true,
+      order: true,
+      offsetDays: true,
+      picRole: true,
+      description: true,
+      // OGS-215 — mẫu checklist.
+      cycle: true,
+      dueCode: true,
+      dueOffset: true,
+      dueTime: true,
+      platform: true,
+      opsGroup: true,
+      parentStepKey: true,
+    },
   },
 } satisfies Prisma.ProcessTemplateVersionSelect;
+
+type VersionStep = Awaited<ReturnType<typeof loadVersion>>["steps"][number];
+
+/** Mẫu dạng checklist (OGS-215): có trường chu kỳ — dòng tạo theo khoá kỳ, không ghi bảng "đã áp" (áp được nhiều campaign trong 1 dự án). */
+const isChecklistStep = (s: { cycle: string | null }) => s.cycle !== null;
+
+/** Khoá chống trùng của 1 dòng (cần Nhãn): "Nhãn|Sàn|<mã mẫu>.<bước cha>|Kỳ". Mục con không có khoá riêng (thuộc việc cha). */
+function rowDedupeKey(template: { id: string; name: string }, brandId: string | null, step: VersionStep, platform: string | null, start: string): string | null {
+  if (!brandId || step.parentStepKey) return null;
+  return dedupeKey({ brandId, platform, code: stepCode(templateCodeOf(template), step.stepKey), period: applyPeriodKey(step.cycle, start) });
+}
 
 async function loadVersion(versionId: unknown) {
   if (!isId(versionId)) throw new ActionError(MSG.templateNotFound);
@@ -210,11 +269,19 @@ type DefaultLead = { lead: { id: string; name: string } | null; source: "custome
  * PIC mặc định của các bước "Phụ trách" (OGS-131 — defaultPicId): người phụ trách khách; khách chưa có / người đó không giao việc được
  * trong space của dự án → người đang áp mẫu; cả hai không được → null (để trống, người áp mẫu chọn). Không lấy người phụ trách dự án.
  */
-async function defaultLead(session: AuthSession, spaceId: string, customerOwner: Person | null | undefined): Promise<DefaultLead> {
-  const [customerLead, applier] = await Promise.all([
+async function defaultLead(
+  session: AuthSession,
+  spaceId: string,
+  customerOwner: Person | null | undefined,
+  /** OGS-215: đã chọn Nhãn → `customerOwner` là người phụ trách nhãn, người này là người phụ trách khách (dự phòng). */
+  fallbackOwner?: Person | null,
+): Promise<DefaultLead> {
+  const [primary, fallback, applier] = await Promise.all([
     assignableInSpace(spaceId, customerOwner),
+    fallbackOwner && fallbackOwner.id !== customerOwner?.id ? assignableInSpace(spaceId, fallbackOwner) : Promise.resolve(null),
     db.user.findUnique({ where: { id: session.user.id }, ...PERSON_SELECT }).then((me) => assignableInSpace(spaceId, me)),
   ]);
+  const customerLead = primary ?? fallback;
   const id = defaultPicId({ customerOwnerId: customerLead?.id, applierId: applier?.id });
   if (!id) return { lead: null, source: "none" };
   return id === customerLead?.id ? { lead: customerLead, source: "customer" } : { lead: applier, source: "applier" };
@@ -255,27 +322,46 @@ async function existingApplications(projectId: string, stepIds: string[]) {
  * Bước 3: phiên bản mẫu, các bước (kèm việc đã có), PIC mặc định (OGS-131: người phụ trách khách → người đang áp mẫu), người chọn làm PIC
  * được, lý do không tạo được. OGS-163: không còn chọn nhóm việc (việc vào Epic chung của dự án).
  */
-export async function previewTemplateApplication(versionId: string, projectId: string, customerId?: string | null): Promise<TemplatePreview> {
+export async function previewTemplateApplication(
+  versionId: string,
+  projectId: string,
+  customerId?: string | null,
+  opts: { brandId?: string | null; startDate?: string | null } = {},
+): Promise<TemplatePreview> {
   const session = await requireAuth();
   const [version, project, customer] = await Promise.all([loadVersion(versionId), loadProject(session, projectId), requiredCustomer(session, customerId)]);
   assertCustomerProject(project, customer);
-  const [{ lead, source }, existing, canCreate, typeId, members] = await Promise.all([
-    defaultLead(session, project.spaceId, customer.owner),
+  const brand = await loadBrand(opts.brandId, customer.id);
+  const start = isYmd(opts.startDate) ? opts.startDate : vnToday();
+  const [{ lead, source }, existing, canCreate, typeId, members, holidays] = await Promise.all([
+    defaultLead(session, project.spaceId, brand?.pic ?? customer.owner, customer.owner),
     existingApplications(project.id, version.steps.map((s) => s.id)),
     canAccessSpace(session, project.spaceId, "create"),
     taskTypeId(project.spaceId),
     picOptions(project.spaceId),
+    loadHolidays(start),
   ]);
+  const rows = previewRows(version.steps, brand ? brandPlatforms(brand.channels, brand.opsToggles.map((t) => t.platform)) : []);
+  const keyOf = (r: (typeof rows)[number]) => rowDedupeKey(version.template, brand?.id ?? null, r.step, r.platform, start);
+  const inPeriod = await existingByKey(rows.map(keyOf).filter((k): k is string => !!k));
+  const existingOf = new Map<string, TemplatePreview["steps"][number]["existing"]>();
+  for (const r of rows) {
+    const key = keyOf(r);
+    const hit = (key && inPeriod.get(key)) || (r.parentRowId ? existingOf.get(r.parentRowId) : null) || (!isChecklistStep(r.step) ? existing.get(r.step.id) : null) || null;
+    existingOf.set(r.rowId, hit);
+  }
   return {
     template: { id: version.template.id, name: version.template.name, versionId: version.id, version: version.version },
     project: { id: project.id, name: project.name, code: project.projectCode, spaceId: project.spaceId, spaceName: project.space.name },
     lead,
     leadSource: source,
     members,
-    steps: version.steps.map((s) => {
+    steps: rows.map((r) => {
+      const s = r.step;
       const assigneeId = stepAssigneeId(s.picRole, lead?.id);
       return {
-        id: s.id,
+        id: r.rowId,
+        stepId: s.id,
         stepKey: s.stepKey,
         title: s.title,
         groupName: s.groupName,
@@ -283,12 +369,36 @@ export async function previewTemplateApplication(versionId: string, projectId: s
         offsetDays: s.offsetDays,
         picRole: s.picRole,
         assignee: assigneeId && lead ? lead : null,
-        existing: existing.get(s.id) ?? null,
+        existing: existingOf.get(r.rowId) ?? null,
+        parentId: r.parentRowId,
+        platform: r.platform,
+        cycle: s.cycle,
+        dueDay: applyDueDay(s, start, holidays),
+        dueTime: isChecklistStep(s) ? s.dueTime : null,
       };
     }),
-    existingCount: existing.size,
+    existingCount: [...existingOf.values()].filter(Boolean).length,
+    startDate: start,
+    brand: brand ? { id: brand.id, name: brand.name } : null,
     blocker: !canCreate ? MSG.createDenied : !typeId ? MSG.noTaskType : null,
   };
+}
+
+/** Lỗi trùng do khoá kỳ (work_item.dedupe_key). */
+function isDedupeTarget(meta: unknown): boolean {
+  const target = meta && typeof meta === "object" ? (meta as { target?: unknown }).target : undefined;
+  const parts = Array.isArray(target) ? target.map(String) : typeof target === "string" ? [target] : [];
+  return parts.some((p) => /dedupe/i.test(p));
+}
+
+/** Việc đã có theo khoá kỳ (OGS-215): khoá → việc. */
+async function existingByKey(keys: string[]) {
+  if (keys.length === 0) return new Map<string, { workItemId: string; code: string; inPeriod: true }>();
+  const rows = await db.workItem.findMany({
+    where: { dedupeKey: { in: keys } },
+    select: { id: true, dedupeKey: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
+  });
+  return new Map(rows.map((r) => [r.dedupeKey as string, { workItemId: r.id, code: displayCode(r, legacyCode(r.space?.key, r.taskNumber)), inPeriod: true as const }]));
 }
 
 const applySchema = z.strictObject({
@@ -314,6 +424,8 @@ const applySchema = z.strictObject({
     .optional(),
   /** Áp từ hồ sơ Commerce (OGS-80 "Áp checklist"): khách + dự án lấy từ hồ sơ, không bắt buộc đã gắn nhau (CrmCustomerProject). */
   commerceRecordId: z.string().min(1).max(64).nullable().optional(),
+  /** OGS-215 — Nhãn hàng (W08): gắn Nhãn cho việc + khoá chống trùng theo kỳ. Trống = như cũ (không khoá kỳ). */
+  brandId: z.string().min(1).max(64).nullable().optional(),
 });
 
 /**
@@ -358,17 +470,37 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
   const typeId = await taskTypeId(project.spaceId);
   if (!typeId) throw new ActionError(MSG.noTaskType);
 
-  const existing = await existingApplications(project.id, version.steps.map((s) => s.id));
-  const selection = selectStepsToCreate(version.steps.map((s) => s.id), existing.keys(), data.stepIds);
+  // OGS-215: Nhãn hàng (gắn Nhãn + khoá chống trùng theo kỳ) và dòng theo sàn / mục checklist (việc con).
+  const brand = await loadBrand(data.brandId, customerId);
+  const holidays = await loadHolidays(data.startDate);
+  const rows = previewRows(version.steps, brand ? brandPlatforms(brand.channels, brand.opsToggles.map((t) => t.platform)) : []);
+  const rowById = new Map(rows.map((r) => [r.rowId, r]));
+  const keyOf = (r: (typeof rows)[number]) => rowDedupeKey(version.template, brand?.id ?? null, r.step, r.platform, data.startDate);
+  const [existing, inPeriod] = await Promise.all([
+    existingApplications(project.id, version.steps.map((s) => s.id)),
+    existingByKey(rows.map(keyOf).filter((k): k is string => !!k)),
+  ]);
+  const taken = new Set<string>();
+  for (const r of rows) {
+    const key = keyOf(r);
+    if ((key && inPeriod.has(key)) || (!isChecklistStep(r.step) && existing.has(r.step.id)) || (r.parentRowId && taken.has(r.parentRowId))) taken.add(r.rowId);
+  }
+  const selection = selectStepsToCreate(rows.map((r) => r.rowId), taken, data.stepIds);
   if (!selection.ok) throw new ActionError(selection.error);
-  const byId = new Map(version.steps.map((s) => [s.id, s]));
-  // PIC từng việc: người áp mẫu chọn cho dòng đó → ô PIC chung (picId) → mặc định (người phụ trách khách → người đang áp mẫu).
-  const { lead } = await defaultLead(session, project.spaceId, access.customer.ownerId ? await db.user.findUnique({ where: { id: access.customer.ownerId }, ...PERSON_SELECT }) : null);
+  const picked = new Set(selection.stepIds);
+  // Việc chính = dòng cha đang tích; mục con chỉ tạo khi dòng cha của nó cũng tích.
+  const mainIds = selection.stepIds.filter((id) => !rowById.get(id)?.parentRowId);
+  if (mainIds.length === 0) throw new ActionError(MSG.noSteps);
+  const childrenOf = (rowId: string) => rows.filter((r) => r.parentRowId === rowId && picked.has(r.rowId));
+  // PIC từng việc: người áp mẫu chọn cho dòng đó → ô PIC chung (picId) → mặc định (người phụ trách nhãn → người phụ trách khách → người
+  // đang áp mẫu). Mục con theo PIC của việc cha.
+  const owner = access.customer.ownerId ? await db.user.findUnique({ where: { id: access.customer.ownerId }, ...PERSON_SELECT }) : null;
+  const { lead } = await defaultLead(session, project.spaceId, brand?.pic ?? owner, owner);
   const assignees: Record<string, string | null> = {};
-  for (const stepId of selection.stepIds) {
-    assignees[stepId] = resolveStepAssignee({
-      stepId,
-      picRole: byId.get(stepId)?.picRole,
+  for (const rowId of mainIds) {
+    assignees[rowId] = resolveStepAssignee({
+      stepId: rowId,
+      picRole: rowById.get(rowId)?.step.picRole,
       assignees: data.assignees,
       picId: data.picId,
       defaultLeadId: lead?.id,
@@ -379,7 +511,7 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
     const person = isId(userId) ? await db.user.findUnique({ where: { id: userId }, ...PERSON_SELECT }) : null;
     if (!(await assignableInSpace(project.spaceId, person))) throw new ActionError(MSG.picNotMember);
   }
-  if (stepsMissingPic(selection.stepIds.map((id) => ({ id, picRole: byId.get(id)?.picRole })), selection.stepIds, assignees).length > 0) {
+  if (stepsMissingPic(mainIds.map((id) => ({ id, picRole: rowById.get(id)?.step.picRole })), mainIds, assignees).length > 0) {
     throw new ActionError(MSG.picRequired);
   }
 
@@ -390,21 +522,32 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
   const epicId = group.epicId;
 
   // Kiểm hết (chỉ đọc) trước khi ghi: quyền tạo ở space, Epic cùng space + xem được, người làm là thành viên.
-  const plans: { stepId: string; plan: WorkItemCreatePlan }[] = [];
-  for (const stepId of selection.stepIds) {
-    const step = byId.get(stepId)!;
+  const plans: { rowId: string; checklist: boolean; stepId: string; plan: WorkItemCreatePlan; children: { title: string; deadline: string }[] }[] = [];
+  for (const rowId of mainIds) {
+    const row = rowById.get(rowId)!;
+    const step = row.step;
+    const checklist = isChecklistStep(step);
+    const dueDay = applyDueDay(step, data.startDate, holidays);
     const plan = await planWorkItemCreate(session, {
       spaceId: project.spaceId,
       typeId,
-      title: step.title,
+      title: plannedTitle(step.title, row.platform, (x) => PLATFORM_TITLE[x]),
       description: stepDescriptionHtml(step.description, version.template.name, version.version),
       status: "TODO",
       parentId: epicId ?? undefined,
       productId: project.productId ?? undefined,
-      assigneeId: assignees[stepId] ?? undefined,
-      deadline: stepDueDate(data.startDate, step.offsetDays),
+      assigneeId: assignees[rowId] ?? undefined,
+      deadline: checklist ? dueDay : stepDueDate(data.startDate, step.offsetDays),
+      ...(checklist ? { deadlineAt: dueInstant(dueDay, step.dueTime) } : {}),
     });
-    plans.push({ stepId, plan });
+    const key = keyOf(row);
+    plans.push({
+      rowId,
+      checklist,
+      stepId: step.id,
+      plan: brand ? { ...plan, data: { ...plan.data, brandId: brand.id, ...(key ? { dedupeKey: key } : {}) } } : plan,
+      children: childrenOf(rowId).map((c) => ({ title: c.step.title, deadline: applyDueDay(c.step, data.startDate, holidays) })),
+    });
   }
 
   let items: WorkItem[];
@@ -415,12 +558,29 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
         // Epic chung: có sẵn → dùng; chưa có → tạo + gắn cuối danh sách nhóm của dự án (khoá theo dự án, không sinh trùng).
         const { epicId: parentId, created: newEpic } = await writeProjectDefaultEpic(tx, group);
         const out: WorkItem[] = [];
-        for (const { stepId, plan } of plans) {
+        for (const { rowId, checklist, stepId, plan, children } of plans) {
           const item = await writeWorkItem(tx, epicId ? plan : withProjectEpic(plan, parentId));
-          await tx.projectTemplateApplication.create({
-            data: { projectId: project.id, versionId: version.id, stepId, workItemId: item.id, createdById: session.user.id },
-          });
+          // Mẫu cũ: ghi "đã áp" (unique dự án + bước). Mẫu checklist: chặn trùng bằng khoá kỳ (áp được nhiều campaign trong 1 dự án).
+          if (!checklist) {
+            await tx.projectTemplateApplication.create({
+              data: { projectId: project.id, versionId: version.id, stepId, workItemId: item.id, createdById: session.user.id },
+            });
+          }
           await tx.crmCustomerWorkItem.create({ data: { customerId, workItemId: item.id, createdById: session.user.id } });
+          let order = 0;
+          for (const child of children) {
+            await tx.subtask.create({
+              data: {
+                title: child.title,
+                workItemId: item.id,
+                assigneeId: assignees[rowId] ?? null,
+                reporterId: session.user.id,
+                deadline: new Date(`${child.deadline}T00:00:00Z`),
+                taskNumber: await nextTaskNumber(tx, project.spaceId),
+                order: order++,
+              },
+            });
+          }
           out.push(item);
         }
         return { items: out, newEpic };
@@ -429,6 +589,7 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
     ));
   } catch (err) {
     if (isUniqueViolation(err) && isTemplateApplyConflict((err as Prisma.PrismaClientKnownRequestError).meta)) throw new ActionError(MSG.conflict);
+    if (isUniqueViolation(err) && isDedupeTarget((err as Prisma.PrismaClientKnownRequestError).meta)) throw new ActionError(MSG.periodConflict);
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2003") throw new ActionError(EPIC_NOT_IN_PROJECT);
     throw err;
   }

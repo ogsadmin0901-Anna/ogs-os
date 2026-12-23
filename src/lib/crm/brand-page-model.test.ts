@@ -42,18 +42,26 @@ const PPL: BrandViewer = { scope: limited("people"), commerceView: false, annexV
 const keys = (v: BrandViewer) => visibleBrandTabs(v).map((t) => t.key);
 const stateOf = (v: BrandViewer, key: string) => visibleBrandTabs(v).find((t) => t.key === key)?.state ?? null;
 
-test("9 tab đúng thứ tự Mockup V6.3 + tab thứ 10 Mục tiêu GMV/NMV (OGS-213)", () => {
+test("9 tab đúng thứ tự Mockup V6.3 + tab thứ 10 Mục tiêu GMV/NMV (OGS-213) + tab thứ 11 Vận hành sàn (OGS-215)", () => {
   assert.deepEqual(
     [...BRAND_TABS],
-    ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "projects", "commerce", "sales-target"],
+    ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "projects", "commerce", "sales-target", "ops"],
   );
-  assert.deepEqual(keys(CEO), [...BRAND_TABS], "CEO thấy đủ 10 tab");
+  assert.deepEqual(keys(CEO), [...BRAND_TABS], "CEO thấy đủ 11 tab");
   assert.ok(visibleBrandTabs(CEO).every((t) => t.state === "open"));
   assert.deepEqual(
     [...BRAND_LIVE_TABS],
-    ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "sales-target"],
-    "OGS-211: tab 1, 3, 4, 5, 6, 7 có nội dung; OGS-199: Brief đề xuất; OGS-213: Mục tiêu GMV/NMV; Dự án, Vận hành thương mại vẫn Đang xây dựng",
+    ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "sales-target", "ops"],
+    "OGS-211: tab 1, 3, 4, 5, 6, 7 có nội dung; OGS-199: Brief đề xuất; OGS-213: Mục tiêu GMV/NMV; OGS-215: Vận hành sàn; Dự án, Vận hành thương mại vẫn Đang xây dựng",
   );
+});
+
+test("Vận hành sàn (OGS-215): CEO / Manager / Staff thấy; Finance, People không thấy", () => {
+  assert.equal(stateOf(CEO, "ops"), "open");
+  assert.equal(stateOf(MGR, "ops"), "open");
+  assert.equal(stateOf(STAFF, "ops"), "open");
+  assert.equal(stateOf(FIN, "ops"), null);
+  assert.equal(stateOf(PPL, "ops"), null);
 });
 
 test("Brief đề xuất: CEO / Manager / Staff mở được; Finance, People thấy tab khoá", () => {
