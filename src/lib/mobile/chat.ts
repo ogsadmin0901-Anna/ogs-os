@@ -19,6 +19,7 @@ import { requestChatUpload } from "@/actions/chat-attachments";
 import { canAccessChannel, requireChannelAccess } from "@/lib/chat-access";
 import { presignChatView } from "@/lib/chat-attachments-server";
 import { isId } from "@/lib/ids";
+import { loadLastMessages } from "@/lib/chat/chat-last-messages";
 import type { AuthSession } from "@/lib/require-auth";
 import { MobileApiError } from "@/lib/mobile/api";
 import { MOBILE_ERROR } from "@/lib/mobile/errors";
@@ -27,7 +28,6 @@ import {
   conversationTitle,
   filterChatUsers,
   toMobileMessage,
-  type LastMessageRow,
   type MobileChannelType,
   type MobileChatUser,
   type MobileConversation,
@@ -39,23 +39,6 @@ import {
 // Chat cho Ogs OS App (EXC-1436). Chạy TRONG runAsMobileUser (lib/mobile/api.ts) nên mọi server action chat gọi ở đây kiểm quyền
 // y như Web (requireAuth → người dùng app; requireChannelAccess: PUBLIC → mọi người, PRIVATE / DM → thành viên). Không viết lại
 // luật — chỉ đổi dạng dữ liệu (lib/mobile/chat-model.ts).
-
-/** Tin cuối (tin gốc, không tính trả lời trong luồng) của từng kênh — 1 truy vấn, mỗi kênh đi đúng index (channelId, createdAt). */
-async function loadLastMessages(channelIds: string[]): Promise<LastMessageRow[]> {
-  if (channelIds.length === 0) return [];
-  return db.$queryRaw<LastMessageRow[]>`
-    SELECT c.id AS "channelId", m.id, m.content, m."createdAt", m."authorId", u.name AS "authorName",
-           (SELECT array_agg(a.kind::text ORDER BY a."createdAt") FROM chat_attachment a WHERE a."messageId" = m.id) AS kinds
-      FROM unnest(${channelIds}::text[]) AS c(id)
-      CROSS JOIN LATERAL (
-        SELECT mm.id, mm.content, mm."createdAt", mm."authorId"
-          FROM chat_message mm
-         WHERE mm."channelId" = c.id AND mm."parentId" IS NULL
-         ORDER BY mm."createdAt" DESC
-         LIMIT 1
-      ) m
-      JOIN "user" u ON u.id = m."authorId"`;
-}
 
 export async function listConversations(session: AuthSession): Promise<MobileConversation[]> {
   const [channels, unread] = await Promise.all([getChannels(), getUnreadCounts()]);

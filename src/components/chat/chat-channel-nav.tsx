@@ -1,27 +1,41 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, Building2, FolderKanban } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MessageCirclePlus, Plus, Search, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { createDM, getOnlineUsers } from "@/actions/chat";
 import { useChatUnreadCounts } from "@/components/chat/realtime-chat-provider";
 import { CreateChannelDialog } from "@/components/chat/create-channel-dialog";
-import { roleBadgeClass, roleBadgeText } from "@/components/chat/role-badge";
+import { CreateDmDialog } from "@/components/chat/create-dm-dialog";
+import { getAvatarColor } from "@/components/chat/chat-format";
+import { useChatLocale } from "@/components/chat/chat-locale";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { OnlineDot } from "@/components/users/online-dot";
+import { useRealtimeEvents } from "@/hooks/use-realtime-events";
+import { messagePreview } from "@/lib/desktop-notify-rules";
+import type { RealtimeEvent } from "@/lib/realtime-events";
 import { cn } from "@/lib/utils";
-import { useChatT } from "@/components/chat/chat-locale";
-import { groupChatChannels } from "@/lib/chat/chat-channel-model";
-import type { ChatTranslator } from "@/lib/chat/chat-i18n";
-import { projectChatHref } from "@/lib/projects/project-chat-model";
-import { useTranslations } from "next-intl";
+import {
+  CHAT_LIST_TABS,
+  buildChatList,
+  filterChatList,
+  formatListTime,
+  humanPeople,
+  peopleToStart,
+  type ChatListItem,
+  type ChatListLastMessage,
+  type ChatListPerson,
+  type ChatListTab,
+} from "@/lib/chat/chat-list-model";
 
-// Danh sách kênh + tin nhắn riêng của 09 Chat (OGS-71): chuyển từ sidebar cũ vào cột trái của trang Chat, giữ nguyên hành vi
-// (số chưa đọc realtime, trạng thái online ~15s, bấm người chưa có DM → tạo DM). Mobile: /chat chỉ hiện danh sách, vào 1 kênh
-// thì danh sách ẩn (nút Quay lại của trình duyệt / breadcrumb để về).
-// OGS-37: kênh nhóm theo "Công ty" rồi từng dự án (lib/chat/chat-channel-model groupChatChannels) — mobile dùng cùng cách nhóm.
+// Cột trái 09 Chat — danh sách hội thoại kiểu Zalo (OGS-225, Anna 23/12; trước là 2 khối KÊNH / TIN NHẮN RIÊNG — OGS-71, OGS-37).
+//   - Kênh + tin nhắn riêng gộp 1 danh sách, mỗi hội thoại 1 dòng: avatar, tên, tin cuối, giờ, số chưa đọc; mới nhất lên đầu.
+//   - Trên cùng: ô tìm + nút Tạo mới (Tin nhắn mới / Tạo kênh), tab nhỏ Tất cả / Kênh / Cá nhân.
+//   - Ẩn kênh của dự án đã xoá và tin nhắn riêng với bot; không còn nhãn vai. Luật: lib/chat/chat-list-model.ts.
+//   - Tin cuối: server nạp lúc dựng trang (lib/chat/chat-last-messages) + cập nhật realtime (new_message / edit_message / delete_message).
+//   - Số chưa đọc realtime, chấm online (poll ~15s) giữ như cũ. Mobile: /chat chỉ hiện danh sách, vào 1 kênh thì danh sách ẩn.
 
 export interface ChatNavChannel {
   id: string;
@@ -34,38 +48,41 @@ export interface ChatNavChannel {
   projectName?: string | null;
   /** Dự án đang gắn — chỉ có khi người xem xem được dự án. */
   project?: { id: string; name: string; spaceId: string } | null;
-  members: { user: { id: string; name: string; avatarUrl?: string | null } }[];
+  updatedAt?: string | Date | null;
+  members: { user: { id: string; name: string; avatarUrl?: string | null; role?: string | null } }[];
 }
 
-export interface ChatNavUser {
-  id: string;
-  name: string;
-  role: string;
-  online: boolean;
-  avatarUrl?: string | null;
-}
+export type ChatNavUser = ChatListPerson & { online: boolean };
 
-/** Stable default — a fresh `{}` per render would look like a new server snapshot. */
+/** Stable defaults — a fresh `{}` per render would look like a new server snapshot. */
 const NO_UNREAD: Record<string, number> = {};
+const NO_LAST: Record<string, ChatListLastMessage> = {};
+
+const AVATAR_CLASS = "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold text-white";
 
 export function ChatChannelNav({
   currentUserId,
   channels,
   unreadCounts: serverUnreadCounts = NO_UNREAD,
+  lastMessages: serverLastMessages = NO_LAST,
   onlineUsers: onlineUsersProp,
 }: {
   currentUserId: string;
   channels: ChatNavChannel[];
   unreadCounts?: Record<string, number>;
+  lastMessages?: Record<string, ChatListLastMessage>;
   onlineUsers: ChatNavUser[];
 }) {
   const tr = useTranslations("components.chat.chatChannelNav");
+  const { t, locale } = useChatLocale();
   const pathname = usePathname();
   const router = useRouter();
   const unreadCounts = useChatUnreadCounts(serverUnreadCounts);
-  const [chatOpen, setChatOpen] = useState(true);
-  const [usersOpen, setUsersOpen] = useState(true);
+  const [tab, setTab] = useState<ChatListTab>("all");
+  const [query, setQuery] = useState("");
   const [showCreateChannel, setShowCreateChannel] = useState(false);
+  const [showCreateDm, setShowCreateDm] = useState(false);
+  const [now] = useState(() => new Date());
 
   // Presence realtime: poll trạng thái online ~15s (+ khi focus/visible) → chấm xanh/xám tự cập nhật. getOnlineUsers cache 10s.
   const [polledUsers, setPolledUsers] = useState<ChatNavUser[] | null>(null);
@@ -92,17 +109,79 @@ export function ChatChannelNav({
     };
   }, []);
 
-  const t = useChatT();
-  // OGS-37: "Công ty" trước, rồi mỗi dự án 1 nhóm (tên dự án). Chỉ có kênh người xem thấy được (server lọc theo quyền).
-  const groups = useMemo(() => groupChatChannels(channels), [channels]);
-  const hasGroupChannels = groups.some((g) => g.channels.length > 0);
-  const dmChannels = channels.filter((c) => c.type === "DM");
-  const totalUnread = Object.values(unreadCounts).reduce((s, n) => s + n, 0);
+  // Tin cuối realtime: chồng lên bản server (bản nào mới hơn thì lấy). Bản server mới (router.refresh) tự thắng các tin cũ hơn nó.
+  const [liveLast, setLiveLast] = useState<Record<string, ChatListLastMessage>>({});
+  const lastMessages = useMemo(() => {
+    const merged: Record<string, ChatListLastMessage> = { ...serverLastMessages };
+    for (const [channelId, live] of Object.entries(liveLast)) {
+      const server = merged[channelId];
+      if (!server || Date.parse(live.createdAt) >= Date.parse(server.createdAt)) merged[channelId] = live;
+    }
+    return merged;
+  }, [serverLastMessages, liveLast]);
+  const lastRef = useRef(lastMessages);
+  useEffect(() => {
+    lastRef.current = lastMessages;
+  }, [lastMessages]);
+
+  const onEvent = useCallback(
+    (event: RealtimeEvent) => {
+      if (event.type === "new_message") {
+        if (event.parentId) return; // trả lời trong luồng không đổi tin cuối của kênh
+        const last: ChatListLastMessage = {
+          id: event.messageId,
+          authorId: event.author.id,
+          authorName: event.author.name ?? "",
+          preview: messagePreview(event.content, event.attachments),
+          createdAt: event.createdAt,
+        };
+        setLiveLast((prev) => ({ ...prev, [event.channelId]: last }));
+        return;
+      }
+      if (event.type === "edit_message") {
+        const current = lastRef.current[event.channelId];
+        if (!current || current.id !== event.messageId) return;
+        setLiveLast((prev) => ({ ...prev, [event.channelId]: { ...current, preview: messagePreview(event.content, event.attachments) } }));
+        return;
+      }
+      if (event.type === "delete_message") {
+        // Xoá đúng tin cuối → nạp lại danh sách (tin cuối mới do server tính).
+        if (lastRef.current[event.channelId]?.id !== event.messageId) return;
+        setLiveLast((prev) => {
+          const rest = { ...prev };
+          delete rest[event.channelId];
+          return rest;
+        });
+        router.refresh();
+      }
+    },
+    [router],
+  );
+  useRealtimeEvents(onEvent);
+
+  const activeId = pathname.match(/^\/chat\/([^/?#]+)/)?.[1] ?? null;
+  const items = useMemo(
+    () => buildChatList(channels, lastMessages, currentUserId, { activeId, unread: unreadCounts }),
+    [channels, lastMessages, currentUserId, activeId, unreadCounts],
+  );
+  const visibleItems = useMemo(() => filterChatList(items, tab, query), [items, tab, query]);
+  const starters = useMemo(
+    () => (tab === "channels" ? [] : peopleToStart(onlineUsers, channels, currentUserId, query)),
+    [tab, onlineUsers, channels, currentUserId, query],
+  );
+  const dmPeople = useMemo(() => humanPeople(onlineUsers, currentUserId), [onlineUsers, currentUserId]);
+  const onlineById = useMemo(() => new Map(onlineUsers.map((u) => [u.id, u.online])), [onlineUsers]);
+  const tabUnread = useMemo(() => {
+    const sum = (kind: ChatListItem["kind"] | null) =>
+      items.reduce((s, item) => (kind && item.kind !== kind ? s : s + (unreadCounts[item.id] ?? 0)), 0);
+    return { all: sum(null), channels: sum("channel"), people: sum("dm") } satisfies Record<ChatListTab, number>;
+  }, [items, unreadCounts]);
 
   const handleStartDM = useCallback(
     async (userId: string) => {
       try {
         const channel = await createDM(userId);
+        setQuery("");
         router.push(`/chat/${channel.id}`);
         router.refresh();
       } catch {
@@ -112,218 +191,233 @@ export function ChatChannelNav({
     [router],
   );
 
-  const onChannelPage = pathname.startsWith("/chat/");
+  const tabLabel: Record<ChatListTab, string> = { all: tr("tabTatCa"), channels: tr("tabKenh"), people: tr("tabCaNhan") };
+  const searching = query.trim().length > 0;
 
   return (
     <aside
       aria-label={t("nav.listLabel")}
       className={cn(
-        "min-h-0 w-full shrink-0 flex-col overflow-y-auto border-os-line bg-white px-2 py-3 scrollbar-thin md:flex md:w-60 md:border-r",
-        onChannelPage ? "hidden" : "flex",
+        "min-h-0 w-full shrink-0 flex-col border-os-line bg-white md:flex md:w-72 md:border-r",
+        activeId ? "hidden" : "flex",
       )}
     >
-      <div className="mb-1 flex items-center gap-1 px-2">
-        <button type="button" onClick={() => setChatOpen(!chatOpen)} className="flex items-center gap-1">
-          <Caret open={chatOpen} />
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t("nav.channels")}</span>
-        </button>
-        {totalUnread > 0 && <UnreadBadge n={totalUnread} />}
-        <button
-          type="button"
-          onClick={() => setShowCreateChannel(true)}
-          className="ml-auto flex h-6 w-6 items-center justify-center rounded text-slate-400 transition-colors hover:bg-os-soft hover:text-os-ink"
-          title={t("nav.createChannel")}
-          aria-label={t("nav.createChannel")}
-        >
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-        </button>
-      </div>
-      {chatOpen && (
-        <div className="space-y-2" data-chat-groups>
-          {groups.map((group) => {
-            if (group.kind === "project") {
-              const label = group.label ?? t(group.deleted ? "nav.deletedProject" : "nav.privateProject");
-              return (
-                <div key={group.key} data-chat-group="project">
-                  <ProjectGroupHeader
-                    label={label}
-                    deleted={group.deleted && group.label !== null}
-                    href={group.project ? projectChatHref(group.project.spaceId, group.project.id) : null}
-                    t={t}
-                  />
-                  <div className="space-y-0.5">
-                    {group.channels.map((ch) => (
-                      <ChannelLink key={ch.id} channel={ch} active={pathname === `/chat/${ch.id}`} unread={unreadCounts[ch.id] ?? 0} />
-                    ))}
-                  </div>
-                </div>
-              );
-            }
-            return (
-              <div key={group.key} data-chat-group="company">
-                <GroupHeader label={t("nav.company")} icon={<Building2 className="size-3" aria-hidden />} />
-                <div className="space-y-0.5">
-                  {group.channels.length === 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowCreateChannel(true)}
-                      className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[12px] text-slate-400 transition-colors hover:bg-os-soft hover:text-os-ink"
-                    >
-                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                      {hasGroupChannels ? t("nav.noCompanyChannels") : t("nav.createFirst")}
-                    </button>
-                  )}
-                  {group.channels.map((ch) => (
-                    <ChannelLink key={ch.id} channel={ch} active={pathname === `/chat/${ch.id}`} unread={unreadCounts[ch.id] ?? 0} />
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="mb-1 mt-4 flex items-center gap-1 px-2">
-        <button type="button" onClick={() => setUsersOpen(!usersOpen)} className="flex items-center gap-1">
-          <Caret open={usersOpen} />
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{t("nav.directMessages")}</span>
-        </button>
-      </div>
-      {usersOpen && (
-        <div className="space-y-0.5">
-          {dmChannels.map((ch) => {
-            const other = ch.members.find((m) => m.user.id !== currentUserId)?.user;
-            if (!other) return null;
-            const isActive = pathname === `/chat/${ch.id}`;
-            const unread = unreadCounts[ch.id] ?? 0;
-            const info = onlineUsers.find((u) => u.id === other.id);
-            // Hàng = [avatar → thẻ hồ sơ] + [link mở DM]; link phủ cả hàng (after:inset-0), avatar nằm trên (z-10).
-            return (
-              <div
-                key={ch.id}
-                className={cn(
-                  "group relative flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors",
-                  isActive ? "bg-os-soft text-os-ink" : "text-slate-700 hover:bg-slate-50 hover:text-slate-800",
-                )}
+      <div className="space-y-2 px-3 pb-2 pt-3">
+        <div className="flex items-center gap-2">
+          <label className="relative flex min-w-0 flex-1 items-center">
+            <Search className="pointer-events-none absolute left-2.5 size-3.5 text-slate-400" aria-hidden />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              placeholder={tr("timKiem")}
+              aria-label={tr("timKiem")}
+              className="h-8 w-full min-w-0 rounded-full border border-transparent bg-slate-100 pl-8 pr-7 text-[13px] text-slate-800 placeholder:text-slate-400 focus:border-os-accent/40 focus:bg-white focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searching && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label={tr("xoaTimKiem")}
+                className="absolute right-1.5 flex size-5 items-center justify-center rounded-full text-slate-400 hover:text-slate-600"
               >
-                <UserCardTrigger userId={other.id} name={other.name} className="relative z-10 shrink-0">
-                  <UserAvatar
-                    name={other.name}
-                    avatarUrl={other.avatarUrl ?? info?.avatarUrl}
-                    className="relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[8px] font-bold text-slate-600"
-                  >
-                    <OnlineDot online={!!info?.online} />
-                  </UserAvatar>
-                </UserCardTrigger>
-                <Link
-                  href={`/chat/${ch.id}`}
-                  className="flex min-w-0 flex-1 items-center gap-2 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-os-accent/50"
-                >
-                  <span className="flex-1 truncate">{other.name ?? tr("khongRo")}</span>
-                  {unread > 0 ? (
-                    <UnreadBadge n={unread} />
-                  ) : info ? (
-                    <span className={cn("shrink-0 rounded-full px-1 py-0.5 text-[8px] font-semibold", roleBadgeClass(info.role, "bg-green-100 text-green-600"))}>
-                      {roleBadgeText(info.role)}
-                    </span>
-                  ) : null}
-                </Link>
-              </div>
-            );
-          })}
-          {onlineUsers
-            .filter((u) => u.id !== currentUserId && !dmChannels.some((ch) => ch.members.some((m) => m.user.id === u.id)))
-            .sort((a, b) => (a.online === b.online ? (a.name ?? "").localeCompare(b.name ?? "") : a.online ? -1 : 1))
-            .map((user) => (
-              // Hàng = [avatar → thẻ hồ sơ] + [nút bắt đầu DM phủ cả hàng].
-              <div key={user.id} className="relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[12px] text-slate-500 hover:bg-slate-50 hover:text-slate-600">
-                <UserCardTrigger userId={user.id} name={user.name} className="relative z-10 shrink-0">
-                  <UserAvatar
-                    name={user.name}
-                    avatarUrl={user.avatarUrl}
-                    className="relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[8px] font-bold text-slate-500"
-                  >
-                    <OnlineDot online={user.online} />
-                  </UserAvatar>
-                </UserCardTrigger>
-                <button
-                  type="button"
-                  onClick={() => handleStartDM(user.id)}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-os-accent/50"
-                >
-                  <span className={cn("flex-1 truncate", user.online ? "font-medium text-slate-700" : "text-slate-400")}>{user.name ?? tr("khongRo")}</span>
-                  <span className={cn("shrink-0 rounded-full px-1 py-0.5 text-[8px] font-semibold", roleBadgeClass(user.role, "bg-green-100 text-green-600"))}>
-                    {roleBadgeText(user.role)}
-                  </span>
-                </button>
-              </div>
-            ))}
+                <X className="size-3.5" aria-hidden />
+              </button>
+            )}
+          </label>
+          <NewMenu
+            label={tr("taoMoi")}
+            items={[
+              { key: "dm", label: tr("tinNhanMoi"), icon: <MessageCirclePlus className="size-4" aria-hidden />, onSelect: () => setShowCreateDm(true) },
+              { key: "channel", label: tr("taoKenh"), icon: <Users className="size-4" aria-hidden />, onSelect: () => setShowCreateChannel(true) },
+            ]}
+          />
         </div>
-      )}
+        <div role="tablist" aria-label={tr("locHoiThoai")} className="flex gap-1">
+          {CHAT_LIST_TABS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              className={cn(
+                "flex h-7 items-center gap-1 rounded-full px-3 text-[12px] font-medium transition-colors",
+                tab === key ? "bg-os-soft text-os-ink" : "text-slate-500 hover:bg-slate-100 hover:text-slate-700",
+              )}
+            >
+              {tabLabel[key]}
+              {tabUnread[key] > 0 && <span className="size-1.5 rounded-full bg-red-500" aria-label={tr("chuaDoc", { count: tabUnread[key] })} />}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3 scrollbar-thin" data-chat-list>
+        {visibleItems.length > 0 && (
+          <ul className="space-y-0.5">
+            {visibleItems.map((item) => (
+              <li key={item.id}>
+                <ConversationRow
+                  item={item}
+                  active={item.id === activeId}
+                  unread={unreadCounts[item.id] ?? 0}
+                  online={item.peer ? !!onlineById.get(item.peer.id) : false}
+                  currentUserId={currentUserId}
+                  time={item.lastMessage ? formatListTime(item.lastMessage.createdAt, now, locale, tr("homQua")) : ""}
+                  labels={{ you: tr("ban"), unknown: tr("khongRo"), untitled: tr("kenhKhongTen"), noMessages: tr("chuaCoTin") }}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {starters.length > 0 && (
+          <div className="mt-2">
+            <p className="px-2 pb-1 pt-2 text-[11px] font-semibold text-slate-500">{tr("batDauTroChuyen")}</p>
+            <ul className="space-y-0.5">
+              {starters.map((person) => (
+                <li key={person.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleStartDM(person.id)}
+                    className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors hover:bg-slate-50"
+                  >
+                    <UserAvatar name={person.name} avatarUrl={person.avatarUrl} className={cn(AVATAR_CLASS, getAvatarColor(person.name))}>
+                      <OnlineDot online={!!person.online} />
+                    </UserAvatar>
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800">{person.name || tr("khongRo")}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {visibleItems.length === 0 && starters.length === 0 && (
+          <p className="px-3 py-8 text-center text-[12px] text-slate-400">{searching ? tr("khongTimThay") : tr("chuaCoHoiThoai")}</p>
+        )}
+      </div>
+
       <CreateChannelDialog open={showCreateChannel} onOpenChange={setShowCreateChannel} />
+      <CreateDmDialog open={showCreateDm} onOpenChange={setShowCreateDm} users={dmPeople} currentUserId={currentUserId} />
     </aside>
   );
 }
 
-function ChannelLink({ channel, active, unread }: { channel: ChatNavChannel; active: boolean; unread: number }) {
+function ConversationRow({
+  item,
+  active,
+  unread,
+  online,
+  currentUserId,
+  time,
+  labels,
+}: {
+  item: ChatListItem;
+  active: boolean;
+  unread: number;
+  online: boolean;
+  currentUserId: string;
+  time: string;
+  labels: { you: string; unknown: string; untitled: string; noMessages: string };
+}) {
+  const title = item.title ?? (item.kind === "dm" ? labels.unknown : labels.untitled);
+  const last = item.lastMessage;
+  // Tin của mình → "Bạn: …"; kênh → "Tên: …"; tin riêng của người kia → chỉ nội dung (như Zalo).
+  const prefix = !last ? "" : last.authorId === currentUserId ? `${labels.you}: ` : item.kind === "channel" ? `${last.authorName || labels.unknown}: ` : "";
+  const hasUnread = unread > 0;
   return (
     <Link
-      href={`/chat/${channel.id}`}
+      href={`/chat/${item.id}`}
+      aria-current={active ? "page" : undefined}
+      data-chat-row={item.kind}
       className={cn(
-        "group flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors",
-        active ? "bg-os-soft text-os-ink" : "text-slate-700 hover:bg-slate-50 hover:text-slate-900",
+        "flex items-center gap-3 rounded-lg px-2 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-accent/50",
+        active ? "bg-os-soft" : "hover:bg-slate-50",
       )}
     >
-      <span className={cn("shrink-0", active ? "text-os-accent" : "text-slate-400")}>
-        {channel.type === "PRIVATE" || channel.projectId ? (
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></svg>
-        ) : (
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18" /></svg>
-        )}
+      <UserAvatar
+        name={title}
+        avatarUrl={item.peer?.avatarUrl}
+        className={cn(AVATAR_CLASS, getAvatarColor(title))}
+      >
+        {item.kind === "dm" && <OnlineDot online={online} />}
+      </UserAvatar>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-2">
+          <span className={cn("min-w-0 flex-1 truncate text-[13px] text-slate-800", hasUnread ? "font-semibold" : "font-medium")} title={title}>
+            {title}
+          </span>
+          {time && <span className={cn("shrink-0 text-[11px]", hasUnread ? "font-semibold text-os-accent" : "text-slate-400")}>{time}</span>}
+        </span>
+        <span className="mt-0.5 flex items-center gap-2">
+          <span className={cn("min-w-0 flex-1 truncate text-[12px]", hasUnread ? "font-medium text-slate-700" : "text-slate-500", !last && "italic text-slate-400")}>
+            {last ? `${prefix}${last.preview}` : labels.noMessages}
+          </span>
+          {hasUnread && (
+            <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
+        </span>
       </span>
-      <span className="flex-1 truncate">{channel.name}</span>
-      {unread > 0 && <UnreadBadge n={unread} />}
     </Link>
   );
 }
 
-function GroupHeader({ label, icon, children }: { label: string; icon: ReactNode; children?: ReactNode }) {
+/** Nút Tạo mới (+) và menu nhỏ: Tin nhắn mới / Tạo kênh. Đóng khi bấm ra ngoài hoặc Esc. */
+function NewMenu({ label, items }: { label: string; items: { key: string; label: string; icon: React.ReactNode; onSelect: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
   return (
-    <div className="flex min-w-0 items-center gap-1.5 px-2 pb-0.5 pt-1 text-[11px] font-semibold text-slate-500">
-      <span className="shrink-0 text-slate-400">{icon}</span>
-      <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
-      {children}
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={label}
+        aria-label={label}
+        className="flex size-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-os-soft hover:text-os-ink"
+      >
+        <Plus className="size-4" aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-9 z-30 w-44 overflow-hidden rounded-lg border border-os-line bg-white py-1 shadow-lg">
+          {items.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                item.onSelect();
+              }}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50"
+            >
+              <span className="text-slate-400">{item.icon}</span>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
-
-/** Đầu nhóm của 1 dự án: tên dự án (+ "đã xoá") và nút mở dự án (dự án còn và xem được). */
-function ProjectGroupHeader({ label, deleted, href, t }: { label: string; deleted: boolean; href: string | null; t: ChatTranslator }) {
-  return (
-    <GroupHeader label={deleted ? `${label} (${t("nav.deletedSuffix")})` : label} icon={<FolderKanban className="size-3" aria-hidden />}>
-      {href && (
-        <Link
-          href={href}
-          title={t("nav.openProject")}
-          aria-label={`${t("nav.openProject")}: ${label}`}
-          className="flex size-5 shrink-0 items-center justify-center rounded text-slate-400 transition-colors hover:bg-os-soft hover:text-os-ink"
-        >
-          <ArrowUpRight className="size-3" aria-hidden />
-        </Link>
-      )}
-    </GroupHeader>
-  );
-}
-
-function Caret({ open }: { open: boolean }) {
-  return (
-    <svg width="8" height="8" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className={cn("text-slate-400 transition-transform", open && "rotate-90")}>
-      <path d="M6 4L10 8L6 12" />
-    </svg>
-  );
-}
-
-function UnreadBadge({ n }: { n: number }) {
-  return <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">{n}</span>;
-}
-

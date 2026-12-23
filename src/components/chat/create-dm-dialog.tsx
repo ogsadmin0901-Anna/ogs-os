@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   Dialog,
   DialogContent,
@@ -14,7 +15,11 @@ import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/custom-select";
 import { OptionAvatar } from "@/components/ui/person-option";
 import { createDM } from "@/actions/chat";
+import { actionErrorMessage } from "@/lib/action-error";
 import { toast } from "sonner";
+
+// Hộp "Tin nhắn mới" (nút Tạo mới ở cột trái 09 Chat — OGS-225): chọn 1 người → mở / tạo tin nhắn riêng. Nơi gọi truyền sẵn danh sách
+// người thật (không bot, không chính mình — lib/chat/chat-list-model humanPeople).
 
 interface User {
   id: string;
@@ -30,33 +35,31 @@ interface CreateDmDialogProps {
 }
 
 export function CreateDmDialog({ open, onOpenChange, users, currentUserId }: CreateDmDialogProps) {
+  const t = useTranslations("components.chat.createDmDialog");
   const router = useRouter();
   const [selectedUserId, setSelectedUserId] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const otherUsers = users.filter((u) => u.id !== currentUserId);
-  const userOptions = otherUsers.map((u) => ({
-    value: u.id,
-    label: u.name ?? "Unknown",
-    leading: <OptionAvatar name={u.name ?? ""} avatarUrl={u.avatarUrl} />,
-  }));
+  const userOptions = users
+    .filter((u) => u.id !== currentUserId)
+    .map((u) => ({
+      value: u.id,
+      label: u.name ?? "",
+      leading: <OptionAvatar name={u.name ?? ""} avatarUrl={u.avatarUrl} />,
+    }));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedUserId) {
-      toast.error("Please select a user");
-      return;
-    }
-
+    if (!selectedUserId) return;
     setLoading(true);
     try {
       const channel = await createDM(selectedUserId);
-      toast.success("Conversation started");
       onOpenChange(false);
       setSelectedUserId("");
       router.push(`/chat/${channel.id}`);
-    } catch {
-      toast.error("Failed to create conversation");
+      router.refresh();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("loi")));
     } finally {
       setLoading(false);
     }
@@ -66,28 +69,19 @@ export function CreateDmDialog({ open, onOpenChange, users, currentUserId }: Cre
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>New direct message</DialogTitle>
-          <DialogDescription>
-            Start a private conversation with someone on the team.
-          </DialogDescription>
+          <DialogTitle>{t("tieuDe")}</DialogTitle>
+          <DialogDescription>{t("moTa")}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-[13px] font-medium text-slate-700">
-              Send to
-            </label>
-            <CustomSelect
-              value={selectedUserId}
-              onChange={setSelectedUserId}
-              options={userOptions}
-              placeholder="Select a person..."
-            />
+            <label className="mb-1.5 block text-[13px] font-medium text-slate-700">{t("guiToi")}</label>
+            <CustomSelect value={selectedUserId} onChange={setSelectedUserId} options={userOptions} placeholder={t("chonNguoi")} />
           </div>
 
           <DialogFooter>
             <Button type="submit" disabled={loading || !selectedUserId}>
-              {loading ? "Starting..." : "Start Conversation"}
+              {loading ? t("dangMo") : t("batDau")}
             </Button>
           </DialogFooter>
         </form>
