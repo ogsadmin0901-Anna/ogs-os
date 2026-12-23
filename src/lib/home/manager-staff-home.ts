@@ -13,6 +13,8 @@ import { hubViewerOf } from "@/lib/company-hub/hub-access";
 import { hubDetailHref, onboardingPack } from "@/lib/company-hub/hub-model";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
+import { brandPageHref } from "@/lib/crm/brand-page-model";
+import { compareBrandFacts, homeBrandNmvRows, salesTargetCan, type HomeBrandNmv } from "@/lib/crm/brand-sales-target-model";
 import {
   HOME_CONTRACT_STATUSES,
   HOME_LIST_LIMIT,
@@ -169,23 +171,75 @@ export async function loadHomeOnboarding(userId: string): Promise<HomeOnboarding
   );
 }
 
+// ---------- Mục tiêu NMV của Nhãn (OGS-213) ----------
+
+/** Trần số Nhãn có mục tiêu NMV đọc về trước khi xếp theo tên. */
+const BRAND_CAP = 500;
+
+/**
+ * Nhãn có mục tiêu NMV năm nay, thuộc khách người xem mở được (cùng điều kiện thẻ khách — space CRM mình là thành viên + luật xem khách
+ * OGS-174) → mục tiêu / thực tế / % tháng này + % lũy kế (cùng hàm tính với tab Mục tiêu GMV/NMV). Người không xem được tab → rỗng.
+ */
+export async function loadHomeBrandNmv(session: AuthSession, now: Date): Promise<HomeBrandNmv[]> {
+  if (!salesTargetCan(session.user.workScope).view) return [];
+  const today = vnToday(now);
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  const brands = await db.customerBrand.findMany({
+    where: { customer: myCustomersWhere(session), salesTargets: { some: { year, metric: "NMV" } } },
+    select: { id: true, name: true, customer: { select: { id: true, name: true, spaceId: true } } },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    take: BRAND_CAP + 1,
+  });
+  warnCap("nhãn có mục tiêu NMV", brands.length, BRAND_CAP);
+  const kept = brands.slice(0, BRAND_CAP);
+  if (kept.length === 0) return [];
+  const facts = kept.map((b) => ({
+    id: b.id,
+    name: b.name,
+    customerName: b.customer.name,
+    href: brandPageHref(b.customer.spaceId, b.customer.id, b.id, "sales-target"),
+  }));
+  // Chỉ HOME_LIST_LIMIT Nhãn đầu theo tên (cùng cách xếp của thẻ) mới cần số.
+  const shown = [...facts].sort(compareBrandFacts).slice(0, HOME_LIST_LIMIT);
+  const shownIds = shown.map((b) => b.id);
+  const [targets, actuals] = await Promise.all([
+    db.brandSalesTarget.findMany({
+      where: { brandId: { in: shownIds }, year, metric: "NMV" },
+      select: { brandId: true, metric: true, month: true, amount: true },
+    }),
+    db.brandSalesActual.findMany({
+      where: { brandId: { in: shownIds }, year },
+      select: { brandId: true, month: true, nmvActual: true },
+    }),
+  ]);
+  return homeBrandNmvRows({
+    brands: shown,
+    targets: targets.map((t) => ({ brandId: t.brandId, metric: t.metric, month: t.month, amount: Number(t.amount) })),
+    actuals: actuals.map((a) => ({ brandId: a.brandId, month: a.month, nmvActual: a.nmvActual === null ? null : Number(a.nmvActual) })),
+    month,
+    limit: HOME_LIST_LIMIT,
+  });
+}
+
 // ---------- Cả trang (API) ----------
 
 export async function canViewContractValue(userId: string): Promise<boolean> {
   return hasPermission(await getUserGrants(userId), "contract.value.view");
 }
 
-/** Dữ liệu 4 thẻ (người gọi đã kiểm canOpenHome). Mỗi thẻ lỗi riêng. */
+/** Dữ liệu 5 thẻ (người gọi đã kiểm canOpenHome). Mỗi thẻ lỗi riêng. */
 export async function loadManagerStaffHome(session: AuthSession, now: Date = new Date()): Promise<ManagerStaffHome> {
   const today = vnToday(now);
   const money = await canViewContractValue(session.user.id);
-  const [tasks, customers, notices, onboarding] = await Promise.all([
+  const [tasks, customers, notices, onboarding, brandNmv] = await Promise.all([
     withSection("tasks", () => loadTodayTasks(session, today, now)),
     withSection("customers", () => loadHomeCustomers(session, money)),
     withSection("notices", () => loadHomeNotices(session.user.id)),
     withSection("onboarding", () => loadHomeOnboarding(session.user.id)),
+    withSection("brandNmv", () => loadHomeBrandNmv(session, now)),
   ]);
-  return { today, tasks, customers, notices, onboarding };
+  return { today, tasks, customers, notices, onboarding, brandNmv };
 }
 
 export { withSection };

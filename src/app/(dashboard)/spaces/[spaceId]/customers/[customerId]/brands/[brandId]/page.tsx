@@ -21,12 +21,15 @@ import { BrandBudgetPanel } from "@/components/sales/brand/brand-budget-panel";
 import { BrandLockLine } from "@/components/sales/brand/brand-steps";
 import { BrandBriefPanel } from "@/components/sales/brand/brand-brief-panel";
 import { brandBriefFor } from "@/lib/crm/brand-brief-server";
+import { BrandSalesTargetPanel } from "@/components/sales/brand/brand-sales-target-panel";
+import { brandSalesViewFor } from "@/lib/crm/brand-sales-target-server";
 
 // Trang Nhãn hàng (W25 — OGS-216, Mockup V6.3): mở từ khối Nhãn ở Tổng quan hồ sơ khách và từ cây Danh mục việc. 9 tab (?tab=):
 // Tổng quan · Brief đề xuất · Việc trước hợp đồng · Báo giá & xác nhận (khối Báo giá OGS-176, lọc theo Nhãn) · Việc triển khai trước ký ·
 // Phụ lục & PRJ (bảng phụ lục OGS-177, lọc theo Nhãn — bấm 1 phụ lục mở /finance/annexes/<id>) · Kế hoạch & ngân sách · Dự án · Vận hành
 // thương mại. OGS-211: nội dung tab 1, 3, 4, 5, 6, 7 (luồng ra tiền 7 bước); OGS-199: tab Brief đề xuất (form 35 mã, Kênh, Đối thủ,
-// Dịch vụ, theme — API /api/v1/brands/<id>/brief); Dự án, Vận hành thương mại vẫn "Đang xây dựng" (TASK-0233/0234).
+// Dịch vụ, theme — API /api/v1/brands/<id>/brief); Dự án, Vận hành thương mại vẫn "Đang xây dựng" (TASK-0233/0234). OGS-213: tab thứ 10
+// "Mục tiêu GMV/NMV" (Mục tiêu NMV của Nhãn — upload file mục tiêu năm, nhập số thực tế, % đạt, chart; API /api/v1/brands/<id>/sales-targets).
 // Quyền (máy chủ, mỗi lượt): xem được khách theo OGS-174 + Nhãn thuộc khách + khách thuộc space → không thì 404. Quyền từng tab:
 // src/lib/crm/brand-page-model.ts — tab khoá / ẩn / ?tab= sai → Tổng quan, HTML không có nội dung tab đó. Action Báo giá / Phụ lục kiểm lại.
 
@@ -142,6 +145,9 @@ async function renderTab(tab: BrandTab, title: string, data: BrandPageData, sess
     }
     case "plan-budget":
       return <BrandBudgetPanel view={await brandBudgetViewFor(session, data.brand.id)} />;
+    case "sales-target":
+      // Đã qua resolveBrandTab (Finance / People không có tab này); brandSalesViewFor kiểm lại quyền (vai + mở được khách của Nhãn).
+      return <BrandSalesTargetPanel initial={await brandSalesViewFor(session, data.brand.id)} />;
     default:
       return <UnderConstruction title={title} tab />;
   }
