@@ -61,6 +61,8 @@ export const OS_BLOCKED_MODULES: readonly RegExp[] = [
   /^freelancers$/,
   // Báo giá (OGS-176): luồng ra tiền — duyệt, gửi khách, lưu xác nhận của khách chỉ do người làm.
   /^crm-customer-quotes$/,
+  // Trang Nhãn hàng (OGS-211): CEO duyệt kế hoạch / ngân sách — luồng ra tiền, chỉ người làm.
+  /^crm-brand-page$/,
 ];
 
 /**

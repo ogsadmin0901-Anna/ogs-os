@@ -1222,7 +1222,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   vuaCoNguoiTaoPhienBanMoi: "Vừa có người tạo phiên bản mới cho nhãn này — tải lại trang",
   chonFileBaoGia: "Chọn file báo giá",
   fileBaoGiaKhongHopLe: "File không hợp lệ — tải file lên hoặc dán link bắt đầu bằng http:// hoặc https://",
-  khachXacNhanSaiPhienBan: "Khách xác nhận phiên bản {confirmed} nhưng báo giá đã gửi là phiên bản {version} — chưa lưu xác nhận",
+  khachXacNhanSaiPhienBan: "Phiên bản khách xác nhận khác bản đã duyệt và đã gửi. Không mở bước sau, không tạo việc Finance.",
   baoGiaChuaGuiKhach: "Báo giá chưa gửi khách — chưa lưu được xác nhận",
   baoGiaDaCoPhienBanMoi: "Báo giá này đã có phiên bản mới — chưa lưu được xác nhận",
   phienBanXacNhanPhaiLaSoNguyen: "Phiên bản khách xác nhận phải là số nguyên từ 1",
