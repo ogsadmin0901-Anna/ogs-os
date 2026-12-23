@@ -172,7 +172,8 @@
                       "annexes": "Phụ lục & PRJ",
                       "plan-budget": "Kế hoạch & ngân sách",
                       "projects": "Dự án",
-                      "commerce": "Vận hành thương mại"
+                      "commerce": "Vận hành thương mại",
+                      "sales-target": "Mục tiêu GMV/NMV"
                     },
                     "khachCoMa": "{name} ({code})"
                   }
@@ -7376,6 +7377,77 @@
           "luuLanCuoi": "Lưu lần cuối {time} bởi {name}",
           "chuaCoBrief": "Nhãn chưa có brief — điền rồi bấm Lưu.",
           "luu": "Lưu"
+        },
+        "salesTarget": {
+          "tieuDe": "Mục tiêu NMV của Nhãn",
+          "ghiChu": "Mục tiêu GMV / NMV theo tháng của Nhãn — doanh thu của khách trên sàn, không phải doanh thu OGS. Khác ô \"NMV target\" của Deal / dự án.",
+          "nam": "Năm",
+          "chonNam": "Chọn năm",
+          "khongTaiDuoc": "Không tải được mục tiêu năm này",
+          "khongUploadDuoc": "Không upload được file mục tiêu",
+          "daCapNhat": "Đã cập nhật mục tiêu năm {year}",
+          "cotChiTieu": "Chỉ tiêu",
+          "cotTongNam": "Tổng năm",
+          "cotThang": "Tháng {month}",
+          "thangNgan": "T{month}",
+          "loi": {
+            "dongCoNhan": "Dòng {row} ({label})",
+            "dong": "Dòng {row}",
+            "oCot": "{where}, cột {col}",
+            "trong": "trống",
+            "not_xlsx": "File phải là Excel .xlsx",
+            "too_big": "File quá lớn (tối đa 2 MB)",
+            "empty_sheet": "Trang tính đầu tiên trống",
+            "missing_label": "Thiếu dòng {label}",
+            "bad_header": "{where}: tiêu đề phải là \"{expected}\" (đang là \"{value}\")",
+            "unknown_label": "{where}: cột Chỉ tiêu phải là \"Target GMV\" hoặc \"Target NMV\" (đang là \"{value}\")",
+            "duplicate_label": "{where}: có 2 dòng {label} (đã có ở dòng {first})",
+            "total_mismatch": "{where}: lệch tổng 12 tháng (tổng 12 tháng là {expected})",
+            "not_number": "{where}: không phải số (\"{value}\")",
+            "empty": "{where}: ô trống",
+            "negative": "{where}: số âm",
+            "decimal": "{where}: số lẻ, chỉ nhận số nguyên",
+            "too_large": "{where}: số quá lớn"
+          },
+          "khongLuuDuoc": "Không lưu được số thực tế",
+          "daLuu": "Đã lưu số thực tế",
+          "nhapThucTeGmv": "Thực tế GMV tháng {month}",
+          "nhapThucTeNmv": "Thực tế NMV tháng {month}",
+          "tongMucTieuGmv": "Mục tiêu GMV năm {year}",
+          "tongMucTieuNmv": "Mục tiêu NMV năm {year}",
+          "luyKeGmv": "% lũy kế GMV",
+          "luyKeNmv": "% lũy kế NMV",
+          "luyKeGoiY": "{count, plural, =0 {Chưa tháng nào có số} other {Tính trên # tháng đã có số}}",
+          "chuaCoMucTieu": "Chưa có mục tiêu năm {year}",
+          "khoiMucTieu": "Mục tiêu năm {year}",
+          "khoiMucTieuGoiY": "File .xlsx theo mẫu: 2 dòng Target GMV, Target NMV × 12 tháng + Tổng năm. Upload lại thì thay mục tiêu cũ.",
+          "taiFileMau": "Tải file mẫu",
+          "uploadFile": "Upload file mục tiêu",
+          "fileCoLoi": "{count, plural, other {File có # lỗi — chưa ghi gì, sửa rồi upload lại}}",
+          "lichSu": "Lịch sử upload",
+          "chuaCoLichSu": "Chưa có lần upload nào",
+          "khongRo": "Không rõ",
+          "dangDung": "Đang dùng",
+          "bang12Thang": "Bảng 12 tháng năm {year}",
+          "bangGoiYGhi": "Nhập số thực tế từng tháng rồi bấm Lưu. Để trống = chưa có số, không tính vào lũy kế.",
+          "bangGoiYXem": "Chỉ xem — Manager hoặc nhân viên kinh doanh phụ trách nhãn nhập số thực tế.",
+          "luu": "Lưu",
+          "thang": "Tháng",
+          "mucTieuGmv": "Mục tiêu GMV",
+          "thucTeGmv": "Thực tế GMV",
+          "mucTieuNmv": "Mục tiêu NMV",
+          "thucTeNmv": "Thực tế NMV",
+          "nguoiSua": "Người sửa",
+          "luyKe": "Lũy kế",
+          "luyKeCach": "Các tháng đã có số",
+          "bieuDo": "Biểu đồ năm {year}",
+          "bieuDoGoiY": "Cột là mục tiêu, đường là thực tế",
+          "chonChiTieu": "Chọn chỉ tiêu",
+          "thayMucTieuCu": "Thay mục tiêu cũ?",
+          "thayMucTieuCuMoTa": "Năm {year} đã có mục tiêu. Mục tiêu mới sẽ thay mục tiêu đang dùng; bản cũ vẫn giữ trong lịch sử upload.",
+          "thay": "Thay mục tiêu",
+          "chartMucTieu": "Mục tiêu",
+          "chartThucTe": "Thực tế"
         }
       }
     },
@@ -10901,6 +10973,12 @@
             "hint": "Mở việc, nộp kết quả và gửi duyệt"
           }
         }
+      },
+      "brandNmv": {
+        "title": "Mục tiêu NMV của Nhãn",
+        "empty": "Chưa có mục tiêu NMV",
+        "thangNay": "Tháng này: {actual} / {target}",
+        "luyKe": "Lũy kế {pct}"
       }
     },
     "financeHome": {

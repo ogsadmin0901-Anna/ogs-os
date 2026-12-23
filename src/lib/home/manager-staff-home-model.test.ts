@@ -204,12 +204,15 @@ function sampleHome(): ManagerStaffHome {
     customers: sectionOk([{ id: "c1", name: "Khách", projectCount: 2, contractValue: 150, href: "/y" }]),
     notices: sectionOk({ canOpenHub: true, items: [{ id: "n1", title: "Tin", tab: "info", updatedAt: "2026-12-01T00:00:00.000Z", href: "/z" }] }),
     onboarding: sectionOk(homeOnboarding([], { myWork: "/a", clients: "/b" })),
+    brandNmv: sectionOk([
+      { brandId: "b1", brandName: "Nhãn", customerName: "Khách", target: 100, actual: 80, monthPct: 80, ytdPct: 100, href: "/w" },
+    ]),
   };
 }
 
 test("homeApiDto: mỗi thẻ chỉ có đúng trường cho phép — không Đã thu / Còn phải thu / ngân sách / file phụ lục / số toàn công ty", () => {
   const dto = homeApiDto(sampleHome());
-  assert.deepEqual(Object.keys(dto).sort(), ["customers", "notices", "onboarding", "tasks", "today"]);
+  assert.deepEqual(Object.keys(dto).sort(), ["brand_nmv", "customers", "notices", "onboarding", "tasks", "today"]);
   const data = <T>(s: { status: string; data?: unknown }) => {
     assert.equal(s.status, "ok");
     return s.data as T;
@@ -222,6 +225,17 @@ test("homeApiDto: mỗi thẻ chỉ có đúng trường cho phép — không Đ
   const onboarding = data<{ kind: string; steps: object[] }>(dto.onboarding);
   assert.deepEqual(Object.keys(onboarding).sort(), ["kind", "steps"]);
   assert.deepEqual(Object.keys(onboarding.steps[0]).sort(), [...HOME_FIELDS.onboardingStep].sort());
+  assert.deepEqual(Object.keys(data<object[]>(dto.brand_nmv)[0]).sort(), [...HOME_FIELDS.brandNmv].sort());
+  assert.deepEqual(data<object[]>(dto.brand_nmv)[0], {
+    brand_id: "b1",
+    brand_name: "Nhãn",
+    customer_name: "Khách",
+    target: 100,
+    actual: 80,
+    month_pct: 80,
+    ytd_pct: 100,
+    href: "/w",
+  });
 
   // Quét MỌI khoá ở mọi tầng: không khoá nào là trường tiền / file bị cấm.
   const keys = new Set<string>();

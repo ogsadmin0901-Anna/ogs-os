@@ -1,23 +1,36 @@
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import { canSeeCommerceTab, isCommercialScope } from "@/lib/crm/customer-profile-model";
+import { salesTargetCan } from "@/lib/crm/brand-sales-target-model";
 import type { QuoteStatusValue } from "@/lib/quotes/quote-model";
 import type { AnnexStatusValue } from "@/lib/annexes/annex-model";
 import type { BudgetStatusValue } from "@/lib/budgets/budget-model";
 
 // Trang Nhãn hàng (W25 — OGS-216, Mockup V6.3) — THUẦN, dùng chung server / client / test (brand-page-model.test.ts).
-// Đường dẫn: /spaces/<space>/customers/<khách>/brands/<nhãn>?tab=… — 9 tab đúng thứ tự. Tab chưa có nội dung hiện "Đang xây dựng"
+// Đường dẫn: /spaces/<space>/customers/<khách>/brands/<nhãn>?tab=… — 9 tab đúng thứ tự + tab thứ 10 "Mục tiêu GMV/NMV" (OGS-213). Tab chưa có nội dung hiện "Đang xây dựng"
 // (còn Dự án và Vận hành thương mại — TASK-0233/0234; Brief đề xuất có nội dung từ OGS-199).
 // Quyền tab (spec mục 8) — tính ở máy chủ mỗi lượt:
 //  - Brief đề xuất: CEO / Commercial Manager / Commercial Staff mở được; chỉ Finance / chỉ People thấy tab KHOÁ (tên + biểu tượng khoá).
 //  - Vận hành thương mại: cùng luật tab cùng tên ở hồ sơ khách (canSeeCommerceTab — OGS-210); không đủ quyền → ẩn hẳn.
 //  - Phụ lục & PRJ: ai xem được phụ lục ở Tài chính (annexCan "view" — CEO / Finance) thấy danh sách; người khác thấy tab KHOÁ.
+//  - Mục tiêu GMV/NMV (OGS-213): CEO / Commercial Manager / Commercial Staff (salesTargetCan.view); chỉ Finance / chỉ People → ẩn hẳn.
 // Mở link ?tab= sai, tab khoá hoặc tab ẩn → về Tổng quan (resolveBrandTab).
 
-export const BRAND_TABS = ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "projects", "commerce"] as const;
+export const BRAND_TABS = [
+  "overview",
+  "brief",
+  "pre-contract",
+  "quotes",
+  "pre-sign",
+  "annexes",
+  "plan-budget",
+  "projects",
+  "commerce",
+  "sales-target",
+] as const;
 export type BrandTab = (typeof BRAND_TABS)[number];
 
-/** Tab có nội dung (OGS-211, Brief đề xuất — OGS-199). 2 tab còn lại (Dự án, Vận hành thương mại) hiện "Đang xây dựng". */
-export const BRAND_LIVE_TABS: readonly BrandTab[] = ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget"];
+/** Tab có nội dung (OGS-211, Brief đề xuất — OGS-199, Mục tiêu GMV/NMV — OGS-213). 2 tab còn lại (Dự án, Vận hành thương mại) hiện "Đang xây dựng". */
+export const BRAND_LIVE_TABS: readonly BrandTab[] = ["overview", "brief", "pre-contract", "quotes", "pre-sign", "annexes", "plan-budget", "sales-target"];
 
 export type BrandTabState = "open" | "locked";
 
@@ -48,6 +61,8 @@ export function brandTabState(tab: BrandTab, viewer: BrandViewer): BrandTabState
       return viewer.annexView ? "open" : "locked";
     case "commerce":
       return canSeeCommerceTab(viewer.scope, viewer.commerceView) ? "open" : null;
+    case "sales-target":
+      return salesTargetCan(viewer.scope).view ? "open" : null;
     default:
       return "open";
   }

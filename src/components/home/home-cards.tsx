@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
-import { BookOpen, Building2, CalendarCheck, Megaphone } from "lucide-react";
+import { BookOpen, Building2, CalendarCheck, Megaphone, Target } from "lucide-react";
 import { MoneyText, StatusChip, type StatusTone } from "@/components/os/os-ui";
 import { HomeCardRetry } from "@/components/home/home-card-retry";
 import { normalizeLocale } from "@/i18n/locale";
@@ -11,8 +11,10 @@ import { formatVnd, formatYmd } from "@/lib/finance/finance-format";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
 import { cn } from "@/lib/utils";
+import { formatSalesPct } from "@/lib/crm/brand-sales-target-model";
 import {
   canViewContractValue,
+  loadHomeBrandNmv,
   loadHomeCustomers,
   loadHomeNotices,
   loadHomeOnboarding,
@@ -29,13 +31,14 @@ const NS = "components.home";
 const LINK = "shrink-0 text-[13px] font-medium text-os-accent hover:underline";
 const ROW = "flex min-w-0 items-center gap-3 rounded-lg px-2 py-2 -mx-2 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50";
 
-type CardKey = "tasks" | "customers" | "notices" | "onboarding";
+type CardKey = "tasks" | "customers" | "notices" | "onboarding" | "brandNmv";
 
 const ICON: Record<CardKey, ReactNode> = {
   tasks: <CalendarCheck size={16} aria-hidden />,
   customers: <Building2 size={16} aria-hidden />,
   notices: <Megaphone size={16} aria-hidden />,
   onboarding: <BookOpen size={16} aria-hidden />,
+  brandNmv: <Target size={16} aria-hidden />,
 };
 
 /** Khung 1 thẻ: tiêu đề + link góc phải + nội dung. */
@@ -273,6 +276,57 @@ export async function OnboardingCard({ userId }: { userId: string }) {
           </ol>
         );
       })}
+    </HomeCard>
+  );
+}
+
+// ---------- Mục tiêu NMV của Nhãn (OGS-213) ----------
+
+/**
+ * Mỗi Nhãn người xem được xem có mục tiêu NMV năm nay: mục tiêu / thực tế / % tháng này + % lũy kế (số khớp tab Mục tiêu GMV/NMV). Bấm 1
+ * dòng mở tab đó của Nhãn. NMV là doanh thu của khách trên sàn — không ẩn theo quyền tiền OGS-170.
+ */
+export async function BrandNmvCard({ session, now }: { session: AuthSession; now: Date }) {
+  const t = await getTranslations(NS);
+  const locale = normalizeLocale(await getLocale());
+  const section = await withSection("brandNmv", () => loadHomeBrandNmv(session, now));
+  const num = (n: number | null) => (n === null ? "—" : formatVnd(n, locale));
+  return (
+    <HomeCard
+      card="brandNmv"
+      title={t("brandNmv.title")}
+      action={
+        <Link href={V63_HREF.clients} className={LINK}>
+          {t("xemTatCa")}
+        </Link>
+      }
+    >
+      {sectionBody(section, (rows) =>
+        rows.length === 0 ? (
+          <CardEmpty text={t("brandNmv.empty")} />
+        ) : (
+          <ul className="space-y-0.5">
+            {rows.map((b) => (
+              <li key={b.brandId} className="min-w-0">
+                <Link href={b.href} className={ROW}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-medium text-os-ink" title={b.brandName}>
+                      {b.brandName}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[12px] text-os-muted">
+                      {t("brandNmv.thangNay", { actual: num(b.actual), target: num(b.target) })}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-[14px] font-semibold tabular-nums text-os-ink">{formatSalesPct(b.monthPct, locale)}</span>
+                    <span className="block text-[11px] tabular-nums text-os-muted">{t("brandNmv.luyKe", { pct: formatSalesPct(b.ytdPct, locale) })}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ),
+      )}
     </HomeCard>
   );
 }
