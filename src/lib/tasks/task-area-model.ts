@@ -315,12 +315,17 @@ export function autoSpaceId(spaces: readonly { id: string }[]): string {
  * Lựa chọn khi mở form: Không gian gợi ý (hồ sơ khách → Clients) / Không gian chứa space đang mở / Không gian duy nhất; space gợi ý nếu
  * thuộc Không gian đó, không thì tự chọn khi chỉ có 1; khách gợi ý chỉ cho Clients.
  */
-export function initialTaskTarget(areas: readonly AreaChoice[], hint: { area?: WorkAreaValue | null; spaceId?: string | null; customerId?: string | null }): TaskTargetDraft {
+export function initialTaskTarget(
+  areas: readonly AreaChoice[],
+  hint: { area?: WorkAreaValue | null; spaceId?: string | null; customerId?: string | null; brandId?: string | null; projectId?: string | null },
+): TaskTargetDraft {
   let area: WorkAreaValue | "" = hint.area && areas.some((a) => a.area === hint.area) ? hint.area : "";
   if (!area && hint.spaceId) area = areas.find((a) => a.spaces.some((s) => s.id === hint.spaceId))?.area ?? "";
   if (!area && areas.length === 1) area = areas[0].area;
   if (!area) return { ...EMPTY_TASK_TARGET };
   const spaces = areas.find((a) => a.area === area)?.spaces ?? [];
   const spaceId = hint.spaceId && spaces.some((s) => s.id === hint.spaceId) ? hint.spaceId : autoSpaceId(spaces);
-  return { ...EMPTY_TASK_TARGET, area, spaceId, customerId: area === "CLIENTS" && spaceId ? (hint.customerId ?? "") : "" };
+  const customerId = area === "CLIENTS" && spaceId ? (hint.customerId ?? "") : "";
+  // OGS-212: "+ Tạo việc" ở dự án khách điền sẵn Nhãn + PRJ (chỉ khi đã có khách — máy chủ vẫn kiểm Nhãn / dự án thuộc khách).
+  return { ...EMPTY_TASK_TARGET, area, spaceId, customerId, brandId: customerId ? (hint.brandId ?? "") : "", projectId: customerId ? (hint.projectId ?? "") : "" };
 }

@@ -290,7 +290,7 @@ export function QuickCreateDialog({
   onClose: () => void;
   onCreated: (created: QuickCreateResult) => void;
   project?: QuickCreateMenu["project"];
-  prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string } | null;
+  prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string; brandId?: string; projectId?: string } | null;
   initial?: { title?: string; description?: string } | null;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateButton");
