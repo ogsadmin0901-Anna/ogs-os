@@ -1684,7 +1684,33 @@
         "dangXoa": "Deleting…"
       },
       "chatChannelNav": {
-        "khongRo": "Unknown"
+        "khongRo": "Unknown",
+        "timKiem": "Search",
+        "xoaTimKiem": "Clear search",
+        "taoMoi": "New",
+        "tinNhanMoi": "New message",
+        "taoKenh": "New channel",
+        "locHoiThoai": "Filter conversations",
+        "tabTatCa": "All",
+        "tabKenh": "Channels",
+        "tabCaNhan": "Direct",
+        "ban": "You",
+        "homQua": "Yesterday",
+        "chuaCoTin": "No messages yet",
+        "chuaCoHoiThoai": "No conversations yet",
+        "khongTimThay": "No conversations found",
+        "batDauTroChuyen": "Start a conversation",
+        "kenhKhongTen": "Untitled channel",
+        "chuaDoc": "{count} unread"
+      },
+      "createDmDialog": {
+        "tieuDe": "New message",
+        "moTa": "Pick someone to message privately.",
+        "guiToi": "Send to",
+        "chonNguoi": "Select a person…",
+        "batDau": "Start conversation",
+        "dangMo": "Opening…",
+        "loi": "Could not start the conversation"
       },
       "chatComposer": {
         "choTaiTepXong": "Wait for files to finish uploading",
