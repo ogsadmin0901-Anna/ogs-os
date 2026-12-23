@@ -37,10 +37,10 @@ export type DecisionStatus = (typeof DECISION_STATUSES)[number];
 export const CEO_TABS = ["goals", "ops", "clients", "tasks", "ai", "attendance"] as const;
 export type CeoTab = (typeof CEO_TABS)[number];
 /**
- * Tab chưa làm (hiện "Đang xây dựng") — làm ở V6.3 CEO 05. Điều hành + Client Overview: OGS-190 · Tasks Performance: OGS-191 ·
- * AI-Powered Management: OGS-192.
+ * Tab chưa làm (hiện "Đang xây dựng"). Hiện không còn tab nào: Điều hành + Client Overview: OGS-190 · Tasks Performance: OGS-191 ·
+ * AI-Powered Management: OGS-192 · Chấm công & OT: OGS-193.
  */
-export const CEO_TABS_UNDER_CONSTRUCTION: ReadonlySet<CeoTab> = new Set(["attendance"]);
+export const CEO_TABS_UNDER_CONSTRUCTION: ReadonlySet<CeoTab> = new Set<CeoTab>();
 export const parseCeoTab = (value: unknown): CeoTab => {
   const v = Array.isArray(value) ? value[0] : value;
   return (CEO_TABS as readonly unknown[]).includes(v) ? (v as CeoTab) : "goals";

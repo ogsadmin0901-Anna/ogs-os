@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { OsTable, SectionCard, type OsColumn } from "@/components/os/os-ui";
+import { OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { InlineLoadError, ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
 import { AttendanceToday, formatWorkDate } from "@/components/attendance/attendance-today";
 import { useAttendance } from "@/components/attendance/use-attendance";
@@ -20,6 +20,7 @@ import {
 
 // Tab "Chấm công của tôi" của trang Chấm công & OT (OGS-194): khối hôm nay + lịch sử theo tháng (mặc định tháng này, nút tháng trước /
 // tháng sau — không đi quá tháng này). Mỗi dòng: ngày, giờ IN, giờ OUT ("—" nếu trống), tổng giờ (chỉ khi có đủ IN và OUT).
+// OGS-193: dòng có IN muộn hơn giờ vào ca + ngưỡng (máy chủ tính — cờ `late`) có nhãn "Vào trễ" cạnh giờ IN.
 
 const NAV_BTN =
   "inline-flex h-8 w-8 items-center justify-center rounded-lg border border-os-line bg-os-surface text-os-ink transition-colors hover:bg-os-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50 disabled:cursor-not-allowed disabled:opacity-40";
@@ -36,7 +37,20 @@ export function AttendancePanel({ currentMonth }: { currentMonth: string }) {
 
   const columns: OsColumn<AttendanceDayApi>[] = [
     { key: "date", header: t("colDate"), mobile: "title", cell: (r) => <span className="capitalize">{formatWorkDate(r.work_date, locale, "short")}</span> },
-    { key: "in", header: t("colIn"), cell: (r) => <span className="tabular-nums">{vnClock(r.check_in_at) ?? t("empty")}</span> },
+    {
+      key: "in",
+      header: t("colIn"),
+      cell: (r) => (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <span className="tabular-nums">{vnClock(r.check_in_at) ?? t("empty")}</span>
+          {r.late && (
+            <span data-attendance-late>
+              <StatusChip label={t("late")} tone="yellow" />
+            </span>
+          )}
+        </span>
+      ),
+    },
     { key: "out", header: t("colOut"), cell: (r) => <span className="tabular-nums">{vnClock(r.check_out_at) ?? t("empty")}</span> },
     {
       key: "total",
