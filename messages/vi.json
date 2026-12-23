@@ -1684,7 +1684,33 @@
         "dangXoa": "Đang xoá…"
       },
       "chatChannelNav": {
-        "khongRo": "Không rõ"
+        "khongRo": "Không rõ",
+        "timKiem": "Tìm kiếm",
+        "xoaTimKiem": "Xoá ô tìm",
+        "taoMoi": "Tạo mới",
+        "tinNhanMoi": "Tin nhắn mới",
+        "taoKenh": "Tạo kênh",
+        "locHoiThoai": "Lọc cuộc trò chuyện",
+        "tabTatCa": "Tất cả",
+        "tabKenh": "Kênh",
+        "tabCaNhan": "Cá nhân",
+        "ban": "Bạn",
+        "homQua": "Hôm qua",
+        "chuaCoTin": "Chưa có tin nhắn",
+        "chuaCoHoiThoai": "Chưa có cuộc trò chuyện nào",
+        "khongTimThay": "Không tìm thấy cuộc trò chuyện",
+        "batDauTroChuyen": "Bắt đầu trò chuyện",
+        "kenhKhongTen": "Kênh không tên",
+        "chuaDoc": "{count} tin chưa đọc"
+      },
+      "createDmDialog": {
+        "tieuDe": "Tin nhắn mới",
+        "moTa": "Chọn người để nhắn riêng.",
+        "guiToi": "Gửi tới",
+        "chonNguoi": "Chọn người…",
+        "batDau": "Bắt đầu trò chuyện",
+        "dangMo": "Đang mở…",
+        "loi": "Không mở được cuộc trò chuyện"
       },
       "chatComposer": {
         "choTaiTepXong": "Chờ tải tệp xong",
