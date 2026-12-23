@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useScrollFade } from "@/components/os/use-scroll-fade";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { cn } from "@/lib/utils";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 import type { SpaceMenuItem } from "@/lib/space-menu-model";
@@ -48,23 +47,9 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
   const pathname = usePathname();
   const base = `/spaces/${spaceId}`;
 
-  // Thanh tab cuộn ngang (OGS-100): mép còn tab bị che thì mờ dần; tab đang mở luôn được cuộn vào giữa tầm nhìn.
-  const navRef = useRef<HTMLElement>(null);
-  const fade = useScrollFade(navRef);
-  useEffect(() => {
-    const nav = navRef.current;
-    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    // Chỉ cuộn ngang trong thanh tab (không dùng scrollIntoView — tránh kéo cả trang lên / xuống).
-    if (nav && active) nav.scrollLeft = Math.max(0, active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2);
-  }, [pathname]);
-
+  // Thanh tab chung (OGS-100, OGS-227): 1 hàng chỉ vuốt ngang, mép còn tab bị che thì mờ dần, tab đang mở tự vào giữa tầm nhìn.
   return (
-    <nav
-      ref={navRef}
-      aria-label={tr("cacTabCuaKhongGian")}
-      data-space-tabs
-      className={cn("relative", OS_TAB_BAR_CLASS, fade)}
-    >
+    <ScrollTabsNav ariaLabel={tr("cacTabCuaKhongGian")} activeKey={pathname} data-space-tabs className={OS_TAB_BAR_CLASS}>
       {tabs.map((tab) => {
         const href = `${base}${tab.suffix}`;
         // Tab lồng nhau (vd /a và /a/b): chỉ tab khớp dài nhất sáng.
@@ -87,6 +72,6 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
           </Link>
         );
       })}
-    </nav>
+    </ScrollTabsNav>
   );
 }

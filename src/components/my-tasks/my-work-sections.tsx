@@ -11,6 +11,7 @@ import type { MyWorkSection } from "@/lib/my-work-sections-model";
 import type { Translate } from "@/i18n/translate";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 
 // Tab của "Việc của tôi" (OGS-151; OGS-187 bỏ tab Deal): Việc của tôi · AI cần tôi xử lý (chỉ CEO / Admin hệ thống). Thanh tab ngang dùng
 // chung máy tính + điện thoại; danh sách việc AI (bấm = mở việc như trang "Chờ tôi"). Mỗi dòng có biểu tượng loại (Việc / AI —
@@ -58,7 +59,7 @@ export function MyWorkSectionTabs({
   className?: string;
 }) {
   const t = useTranslations("components.myTasks.myWorkSections");
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     const group = e.currentTarget;
@@ -68,9 +69,11 @@ export function MyWorkSectionTabs({
     requestAnimationFrame(() => group.querySelector<HTMLButtonElement>(`[data-my-work-section="${next}"]`)?.focus());
   };
   return (
-    <div
+    <ScrollTabsNav
+      as="div"
       role="tablist"
-      aria-label={t("nhomViec")}
+      ariaLabel={t("nhomViec")}
+      activeKey={value}
       onKeyDown={onKeyDown}
       className={cn(OS_TAB_BAR_CLASS, "md:inline-flex", className)}
     >
@@ -92,7 +95,7 @@ export function MyWorkSectionTabs({
           </button>
         );
       })}
-    </div>
+    </ScrollTabsNav>
   );
 }
 

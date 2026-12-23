@@ -21,6 +21,7 @@ import {
 import type { CeoAlertCardView, CeoAlertsView } from "@/lib/ceo/ceo-alerts-server";
 import { markCeoAlertSeen, saveCeoAlertThresholds } from "@/actions/ceo-alerts";
 import { KpiCard, KpiGrid, OS_ACTION_CLASS, OS_INPUT_CLASS, OS_TAB_BAR_CLASS, OsDot, SectionCard, osTabClass, type OsDotTone } from "@/components/os/os-ui";
+import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { ScreenEmpty } from "@/components/screen-state";
 import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
 
@@ -86,7 +87,7 @@ export function CeoAiAlertsView({ data }: { data: CeoAlertsView }) {
       </KpiGrid>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div role="tablist" aria-label={t("filter.aria")} className={cn(OS_TAB_BAR_CLASS, "flex-1")}>
+        <ScrollTabsNav as="div" role="tablist" ariaLabel={t("filter.aria")} activeKey={filter} className={cn(OS_TAB_BAR_CLASS, "flex-1")}>
           {(["all", ...CEO_ALERT_GROUPS] as const).map((key) => {
             const on = filter === key;
             const label = key === "all" ? t("filter.all") : t(`group.${key}`);
@@ -97,7 +98,7 @@ export function CeoAiAlertsView({ data }: { data: CeoAlertsView }) {
               </button>
             );
           })}
-        </div>
+        </ScrollTabsNav>
         <label htmlFor={toggleId} className="flex shrink-0 cursor-pointer items-center gap-2 pb-2 text-[13px] text-os-ink">
           <input
             id={toggleId}
