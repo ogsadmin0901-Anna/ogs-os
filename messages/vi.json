@@ -157,6 +157,26 @@
                 "binhLuanVeKhachHang": "Bình luận về khách hàng",
                 "hopDongDaChuyen": "Hợp đồng & Thanh toán đã chuyển sang trang Nhãn hàng / Dự án. Trong lúc chờ, người có quyền xem hợp đồng và hoá đơn ở mục Tài chính.",
                 "hoatDong": "Hoạt động"
+              },
+              "brands": {
+                "brandId": {
+                  "page": {
+                    "khach": "Khách {name}",
+                    "nhanDaAn": "Nhãn đã ẩn",
+                    "tabsLabel": "Nội dung Nhãn hàng",
+                    "tab": {
+                      "overview": "Tổng quan",
+                      "brief": "Brief đề xuất",
+                      "pre-contract": "Việc trước hợp đồng",
+                      "quotes": "Báo giá & xác nhận",
+                      "pre-sign": "Việc triển khai trước ký",
+                      "annexes": "Phụ lục & PRJ",
+                      "plan-budget": "Kế hoạch & ngân sách",
+                      "projects": "Dự án",
+                      "commerce": "Vận hành thương mại"
+                    }
+                  }
+                }
               }
             },
             "loading": {
@@ -169,7 +189,13 @@
                 "dangTaiDuAn": "Đang tải dự án"
               },
               "page": {
-                "banChuaXemDuocDu": "Bạn chưa xem được dự án này"
+                "banChuaXemDuocDu": "Bạn chưa xem được dự án này",
+                "clientTab": {
+                  "overview": "Tổng quan",
+                  "services": "Dịch vụ",
+                  "tasks": "Việc",
+                  "annexFiles": "Phụ lục & file"
+                }
               }
             },
             "loading": {
@@ -650,7 +676,8 @@
       "taiKhoanVaQuyen": "Tài khoản & quyền",
       "lichSuHieuLucLuong": "Lịch sử hiệu lực lương",
       "teamCuaToi": "Team của tôi",
-      "guiGopY": "Gửi góp ý"
+      "guiGopY": "Gửi góp ý",
+      "nhanHang": "Nhãn hàng"
     },
     "calendar": {
       "productWeek": {
@@ -4486,7 +4513,8 @@
         "mo2": "Mở →",
         "moViec": "Mở việc →",
         "bangDuLieu": "Bảng dữ liệu",
-        "tab": "Thẻ"
+        "tab": "Thẻ",
+        "tabKhoa": "Bạn chưa có quyền mở tab này"
       },
       "routeBanner": {
         "doiSpace": "Đổi không gian",
@@ -5027,7 +5055,8 @@
         "kyDo": "Kỳ đo",
         "mocTiepTheo": "Mốc tiếp theo",
         "tienDo": "Tiến độ",
-        "mucTieuKPI": "Mục tiêu / KPI"
+        "mucTieuKPI": "Mục tiêu / KPI",
+        "anTheoQuyen": "Ẩn theo quyền"
       },
       "projectBusinessFields": {
         "thongTinDuAn": "Thông tin dự án",
@@ -6646,7 +6675,8 @@
           "hienLai": "Hiện lại",
           "an": "Ẩn",
           "tenNhanMoi": "Tên nhãn mới",
-          "themNhan": "Thêm nhãn"
+          "themNhan": "Thêm nhãn",
+          "moTrangNhan": "Mở trang Nhãn"
         },
         "customerQuotesBlock": {
           "baoGia": "Báo giá",
@@ -6703,7 +6733,8 @@
             "SENT": "Đã gửi khách",
             "CONFIRMED": "Khách xác nhận",
             "SUPERSEDED": "Đã thay thế"
-          }
+          },
+          "moOTrangNhan": "Mở ở trang Nhãn"
         },
         "customerWorkCatalog": {
           "title": "Danh mục việc",
@@ -6759,7 +6790,9 @@
           "huy": "Huỷ",
           "dangGo": "Đang gỡ…",
           "daTao": "Đã tạo {code}",
-          "moViec": "Mở việc"
+          "moViec": "Mở việc",
+          "moTrangNhan": "Mở trang Nhãn",
+          "moTrangNhanTen": "Mở trang Nhãn {name}"
         },
         "customerCommerceTab": {
           "title": "Vận hành thương mại",

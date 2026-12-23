@@ -75,10 +75,13 @@ async function readAnnexOrThrow(db: AnnexDb | Tx, id: string): Promise<AnnexRowS
   return a;
 }
 
-/** Danh sách phụ lục (mới nhất trước), lọc theo trạng thái nếu có. */
-export async function listAnnexes(db: AnnexDb, filter: { status?: AnnexStatusValue | null; take?: number } = {}): Promise<AnnexRowSource[]> {
+/** Danh sách phụ lục (mới nhất trước), lọc theo trạng thái / Nhãn (tab Phụ lục & PRJ của trang Nhãn — OGS-216) nếu có. */
+export async function listAnnexes(
+  db: AnnexDb,
+  filter: { status?: AnnexStatusValue | null; brandId?: string | null; take?: number } = {},
+): Promise<AnnexRowSource[]> {
   const rows = await db.annex.findMany({
-    where: filter.status ? { status: filter.status } : {},
+    where: { ...(filter.status ? { status: filter.status } : {}), ...(filter.brandId ? { brandId: filter.brandId } : {}) },
     include: ANNEX_INCLUDE,
     orderBy: [{ updatedAt: "desc" }],
     take: filter.take ?? 500,

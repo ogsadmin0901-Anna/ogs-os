@@ -182,16 +182,21 @@ function IssueButton({ signed, disabledReason, onIssue }: { signed: boolean; dis
 
 // ---------- Tab "Phụ lục" ----------
 
-/** `inFrame` (OGS-201): mục con của Revenue & Invoice — máy chủ đã lọc theo Client / Brand / Status chung → ẩn ô Trạng thái riêng. */
+/**
+ * `inFrame` (OGS-201): mục con của Revenue & Invoice — máy chủ đã lọc theo Client / Brand / Status chung → ẩn ô Trạng thái riêng.
+ * `prefillBrandId` (OGS-216): tab Phụ lục & PRJ của trang Nhãn — hộp Tạo phụ lục chọn sẵn Nhãn đó (vẫn đổi được).
+ */
 export function AnnexesTab({
   annexes,
   canCreate,
   prefillTaskId,
+  prefillBrandId,
   inFrame,
 }: {
   annexes: AnnexDto[];
   canCreate: boolean;
   prefillTaskId: string | null;
+  prefillBrandId?: string | null;
   inFrame?: boolean;
 }) {
   const t = useTranslations("components.finance.annexes");
@@ -261,20 +266,28 @@ export function AnnexesTab({
           )}
         </SectionCard>
       )}
-      {creating && <CreateAnnexDialog prefillTaskId={prefillTaskId} onClose={() => setCreating(false)} />}
+      {creating && <CreateAnnexDialog prefillTaskId={prefillTaskId} prefillBrandId={prefillBrandId ?? null} onClose={() => setCreating(false)} />}
     </>
   );
 }
 
 type OptionsState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; options: AnnexFormOptions };
 
-function CreateAnnexDialog({ prefillTaskId, onClose }: { prefillTaskId: string | null; onClose: () => void }) {
+function CreateAnnexDialog({
+  prefillTaskId,
+  prefillBrandId,
+  onClose,
+}: {
+  prefillTaskId: string | null;
+  prefillBrandId: string | null;
+  onClose: () => void;
+}) {
   const t = useTranslations("components.finance.annexes");
   const router = useRouter();
   const { run, busy } = useFinanceAction();
   const [state, setState] = useState<OptionsState>({ status: "loading" });
   const [taskId, setTaskId] = useState(prefillTaskId ?? "");
-  const [brandId, setBrandId] = useState("");
+  const [brandId, setBrandId] = useState(prefillBrandId ?? "");
   const [number, setNumber] = useState("");
   const [error, setError] = useState<string | null>(null);
 

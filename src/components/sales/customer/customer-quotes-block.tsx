@@ -5,6 +5,7 @@
 // với người có quyền (máy chủ kiểm lại — src/lib/quotes/quote-server.ts). Finance chỉ xem. Hộp thoại dùng DialogShell (createPortal).
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { LoaderCircle, Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -61,7 +62,11 @@ async function uploadQuoteFile(brandId: string, file: File, fallback: string): P
   return data.fileUrl;
 }
 
-export function CustomerQuotesBlock({ customerId }: { customerId: string }) {
+/**
+ * `brandId` (trang Nhãn — OGS-216): chỉ hiện báo giá của Nhãn này. `brandBase` (hồ sơ khách): đường dẫn gốc trang Nhãn
+ * (/spaces/<space>/customers/<khách>/brands) → mỗi Nhãn có link "Mở ở trang Nhãn".
+ */
+export function CustomerQuotesBlock({ customerId, brandId, brandBase }: { customerId: string; brandId?: string; brandBase?: string }) {
   const t = useTranslations("components.sales.customer.customerQuotesBlock");
   const titleId = useId();
   const [state, setState] = useState<Load>({ status: "loading" });
@@ -102,7 +107,7 @@ export function CustomerQuotesBlock({ customerId }: { customerId: string }) {
 
   const view = state.status === "ready" ? state.view : null;
   const can = view?.can;
-  const brands = view?.brands.filter((b) => !b.archived || b.quotes.length > 0) ?? [];
+  const brands = view?.brands.filter((b) => (brandId ? b.id === brandId : !b.archived || b.quotes.length > 0)) ?? [];
 
   return (
     <section className={cn(CARD, "min-w-0 p-4")} aria-labelledby={titleId} data-customer-quotes>
@@ -121,7 +126,7 @@ export function CustomerQuotesBlock({ customerId }: { customerId: string }) {
           </button>
         </div>
       ) : brands.length === 0 ? (
-        <p className="text-[13px] text-slate-500">{t("chuaCoNhan")}</p>
+        <p className="text-[13px] text-slate-500">{brandId ? t("chuaCoBaoGia") : t("chuaCoNhan")}</p>
       ) : (
         <ul className="space-y-4">
           {brands.map((brand) => (
@@ -129,6 +134,15 @@ export function CustomerQuotesBlock({ customerId }: { customerId: string }) {
               <div className="mb-1.5 flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">{brand.name}</span>
                 {brand.archived && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">{t("nhanDaAn")}</span>}
+                {brandBase && (
+                  <Link
+                    href={`${brandBase}/${brand.id}?tab=quotes`}
+                    data-open-brand-page={brand.id}
+                    className={cn("shrink-0 whitespace-nowrap text-[12px] font-medium text-blue-700 hover:underline", FOCUS_RING)}
+                  >
+                    {t("moOTrangNhan")}
+                  </Link>
+                )}
                 {can?.create && !brand.archived && brand.quotes.length === 0 && (
                   <button type="button" className={BTN_OUTLINE} disabled={!!busy} onClick={() => setDialog({ kind: "create", brand })}>
                     {t("taoBaoGia")}

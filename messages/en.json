@@ -157,6 +157,26 @@
                 "binhLuanVeKhachHang": "Comments on customer",
                 "hopDongDaChuyen": "Contracts & Payments have moved to the Brand / Project pages. Meanwhile, people with access can view contracts and invoices in Finance.",
                 "hoatDong": "Activity"
+              },
+              "brands": {
+                "brandId": {
+                  "page": {
+                    "khach": "Client {name}",
+                    "nhanDaAn": "Hidden brand",
+                    "tabsLabel": "Brand content",
+                    "tab": {
+                      "overview": "Overview",
+                      "brief": "Proposal brief",
+                      "pre-contract": "Pre-contract work",
+                      "quotes": "Quotes & confirmation",
+                      "pre-sign": "Pre-signing delivery work",
+                      "annexes": "Annexes & PRJ",
+                      "plan-budget": "Plan & budget",
+                      "projects": "Projects",
+                      "commerce": "Commercial operations"
+                    }
+                  }
+                }
               }
             },
             "loading": {
@@ -169,7 +189,13 @@
                 "dangTaiDuAn": "Loading project"
               },
               "page": {
-                "banChuaXemDuocDu": "You can't view this project yet"
+                "banChuaXemDuocDu": "You can't view this project yet",
+                "clientTab": {
+                  "overview": "Overview",
+                  "services": "Services",
+                  "tasks": "Tasks",
+                  "annexFiles": "Annexes & files"
+                }
               }
             },
             "loading": {
@@ -650,7 +676,8 @@
       "taiKhoanVaQuyen": "Accounts & permissions",
       "lichSuHieuLucLuong": "Salary effective history",
       "teamCuaToi": "My team",
-      "guiGopY": "Send feedback"
+      "guiGopY": "Send feedback",
+      "nhanHang": "Brands"
     },
     "calendar": {
       "productWeek": {
@@ -4486,7 +4513,8 @@
         "mo2": "Open →",
         "moViec": "Open task →",
         "bangDuLieu": "Data table",
-        "tab": "Tabs"
+        "tab": "Tabs",
+        "tabKhoa": "You don't have access to this tab"
       },
       "routeBanner": {
         "doiSpace": "Switch space",
@@ -5027,7 +5055,8 @@
         "kyDo": "Measurement period",
         "mocTiepTheo": "Next milestone",
         "tienDo": "Progress",
-        "mucTieuKPI": "Goal / KPI"
+        "mucTieuKPI": "Goal / KPI",
+        "anTheoQuyen": "Hidden by permission"
       },
       "projectBusinessFields": {
         "thongTinDuAn": "Project information",
@@ -6646,7 +6675,8 @@
           "hienLai": "Show again",
           "an": "Hide",
           "tenNhanMoi": "New brand name",
-          "themNhan": "Add brand"
+          "themNhan": "Add brand",
+          "moTrangNhan": "Open brand page"
         },
         "customerQuotesBlock": {
           "baoGia": "Quotes",
@@ -6703,7 +6733,8 @@
             "SENT": "Sent to customer",
             "CONFIRMED": "Customer confirmed",
             "SUPERSEDED": "Superseded"
-          }
+          },
+          "moOTrangNhan": "Open on brand page"
         },
         "customerWorkCatalog": {
           "title": "Work catalog",
@@ -6759,7 +6790,9 @@
           "huy": "Cancel",
           "dangGo": "Unlinking…",
           "daTao": "Created {code}",
-          "moViec": "Open task"
+          "moViec": "Open task",
+          "moTrangNhan": "Open brand page",
+          "moTrangNhanTen": "Open brand page {name}"
         },
         "customerCommerceTab": {
           "title": "Commerce operations",

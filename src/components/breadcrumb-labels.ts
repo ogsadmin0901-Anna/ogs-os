@@ -120,6 +120,8 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   "module-map": "banDoModule",
   // OGS-214: Team của tôi (Commercial Manager — menu Account).
   team: "teamCuaToi",
+  // OGS-216: trang Nhãn hàng dưới hồ sơ khách (/spaces/…/customers/<khách>/brands/<nhãn>).
+  brands: "nhanHang",
 };
 
 /** Nhãn theo đường dẫn (thắng nhãn theo segment): tab "Phân quyền" của 06 Nhân sự là /hr/roles. */

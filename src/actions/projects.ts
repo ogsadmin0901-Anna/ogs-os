@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { quickCreateExtraShape } from "@/lib/quick-create-extra";
+import { projectIssuedFrom } from "@/lib/projects/project-tabs";
+import { viewerCanSeeMoney } from "@/lib/crm/customer-money";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
@@ -517,6 +519,10 @@ export async function getProjectDetail(input: { spaceId: string; id: string }): 
           select: { fileName: true, fileUrl: true, fileSize: true, sheets: true, sourceUrl: true, uploadedAt: true, uploadedBy: PERSON },
         },
         ...PROJECT_BUSINESS_SELECT,
+        // OGS-216: dự án khách = PRJ cấp từ phụ lục / hợp đồng (bộ 4 tab riêng).
+        annexId: true,
+        contractId: true,
+        issuedAnnex: { select: { id: true } },
       },
     }),
     db.space.findUniqueOrThrow({ where: { id: spaceId }, select: { key: true } }),
@@ -538,6 +544,9 @@ export async function getProjectDetail(input: { spaceId: string; id: string }): 
     loadProjectBusiness(ctx.project.id),
     canEdit ? serviceCategoryOptions(session) : Promise.resolve([]),
   ]);
+  const issuedFrom = projectIssuedFrom({ annexId: row.annexId, contractId: row.contractId, issuedAnnexId: row.issuedAnnex?.id ?? null });
+  // OGS-216 + OGS-170: dự án khách — người không có quyền money.collected.view không nhận Ngân sách / NMV (cắt ở máy chủ, không chỉ ẩn).
+  const moneyHidden = issuedFrom !== null && !(await viewerCanSeeMoney(session.user.id));
   const review = planReviewCounts(groups);
   const taskDone = groups.reduce((sum, g) => sum + g.done, 0);
   const taskTotal = groups.reduce((sum, g) => sum + g.total, 0);
@@ -554,7 +563,8 @@ export async function getProjectDetail(input: { spaceId: string; id: string }): 
     taskOpen: taskTotal - taskDone,
     taskOverdue: deadlines.overdue.get(ctx.project.id) ?? 0,
     nextMilestone: deadlines.milestones.get(ctx.project.id) ?? null,
-    business,
+    business: moneyHidden ? { ...business, nmvTarget: null, approvedBudget: null, budgetCurrency: null, moneyHidden: true } : business,
+    issuedFrom,
     serviceCategories,
     name: ctx.project.name,
     visibility: toProjectVisibility(ctx.project.visibility),

@@ -77,6 +77,7 @@ export function ProjectBusinessFields({
   currentService,
   sourceDealCode,
   autoFocus = false,
+  moneyHidden = false,
 }: {
   value: BusinessDraft;
   onChange: (next: BusinessDraft) => void;
@@ -86,6 +87,8 @@ export function ProjectBusinessFields({
   /** Có deal nguồn → NMV / ngân sách / kỳ đo chỉ xem; undefined = không có deal. */
   sourceDealCode?: string | null;
   autoFocus?: boolean;
+  /** OGS-216 + OGS-170: dự án khách, người xem không được xem tiền → không có ô NMV / ngân sách (số đã cắt ở máy chủ). */
+  moneyHidden?: boolean;
 }) {
   const t = useTranslations("components.projects.projectBusinessFields");
   const internalId = useId();
@@ -146,20 +149,22 @@ export function ProjectBusinessFields({
         </p>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="min-w-0 space-y-1.5">
-              <label htmlFor={nmvId} className={FIELD_LABEL}>
-                {t("nMVTarget")}
-              </label>
-              <NumberField id={nmvId} value={value.nmvTarget} onChange={(v) => set("nmvTarget", v)} suffix={t("d")} placeholder={t("chuaNhap")} />
+          {!moneyHidden && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1.5">
+                <label htmlFor={nmvId} className={FIELD_LABEL}>
+                  {t("nMVTarget")}
+                </label>
+                <NumberField id={nmvId} value={value.nmvTarget} onChange={(v) => set("nmvTarget", v)} suffix={t("d")} placeholder={t("chuaNhap")} />
+              </div>
+              <div className="min-w-0 space-y-1.5">
+                <label htmlFor={budgetId} className={FIELD_LABEL}>
+                  {t("nganSachDaDuyet")}
+                </label>
+                <NumberField id={budgetId} value={value.approvedBudget} onChange={(v) => set("approvedBudget", v)} suffix={t("d")} placeholder={t("chuaNhap")} />
+              </div>
             </div>
-            <div className="min-w-0 space-y-1.5">
-              <label htmlFor={budgetId} className={FIELD_LABEL}>
-                {t("nganSachDaDuyet")}
-              </label>
-              <NumberField id={budgetId} value={value.approvedBudget} onChange={(v) => set("approvedBudget", v)} suffix={t("d")} placeholder={t("chuaNhap")} />
-            </div>
-          </div>
+          )}
           <DateRangeFields
             label={t("kyDo")}
             start={value.measureFrom}
