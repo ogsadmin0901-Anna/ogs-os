@@ -2862,6 +2862,18 @@ model AppSetting {
   @@map("app_setting")
 }
 
+/// Cấu hình hệ thống dạng khoá – giá trị (OGS-206). Khoá đang dùng: "agent.cost.usdVndRate" — tỷ giá USD→₫ (số dương, chữ thập phân) để
+/// đổi chi phí agent sang ₫ so với trần; chỉ CEO (datahub.ceo.manage) sửa. Không có dòng = chưa đặt (không có số mặc định trong code).
+/// updatedById không khoá ngoại (giữ lịch sử khi tài khoản bị xoá).
+model SystemConfig {
+  key         String   @id @db.VarChar(100)
+  value       String
+  updatedById String?  @db.VarChar(30)
+  updatedAt   DateTime @updatedAt @db.Timestamptz()
+
+  @@map("system_config")
+}
+
 /// Menu cá nhân — không có dòng = dùng profile.
 model UserMenu {
   userId    String   @id @db.VarChar(30)
@@ -5780,6 +5792,8 @@ enum ImportBatchStatus {
   DONE // Xong
   FAILED // Lỗi
   ROLLED_BACK // Đã hoàn tác
+  PENDING // OGS-206 — lô Nhập dữ liệu lần đầu: Chờ xác nhận (đã tải file + xem trước, chờ CEO)
+  CANCELLED // OGS-206 — lô Nhập dữ liệu lần đầu: Đã huỷ
 }
 
 model ImportBatch {
@@ -5797,6 +5811,7 @@ model ImportBatch {
   /// Tên người chạy lệnh (chữ tự do, không phải tài khoản OS).
   createdBy    String            @db.VarChar(120)
   /// OGS-92 — loại lô: null = lệnh import OGS-70; "CUSTOMERS_ONLY" = màn Cài đặt CRM → Nhập khách (chỉ tạo khách).
+  /// OGS-206 — "CUSTOMER" = Hệ thống → Nhập dữ liệu lần đầu, loại Khách hàng (tối đa 1 lô DONE — index import_batch_first_import_done_uq).
   kind          String?   @db.VarChar(30)
   /// OGS-92 — space CRM nhận khách (lô của màn Nhập khách). Không khoá ngoại.
   spaceId       String?   @db.VarChar(30)
@@ -6660,6 +6675,12 @@ model AgentControlProfile {
   stopped        Boolean  @default(false)
   /// Chỉ đọc: mọi lệnh ghi qua /api/agent/v1 bị từ chối + log WRITE_BLOCKED.
   readOnly       Boolean  @default(false)
+  /// OGS-206 — Trần chi phí mỗi việc (₫, số nguyên 1–2.000.000.000; null = chưa đặt → không kiểm). Chỉ CEO (datahub.ceo.manage) sửa.
+  costCapPerTaskVnd Int?
+  /// OGS-206 — Trần chi phí tháng dương lịch, giờ Asia/Ho_Chi_Minh (₫, như trên). Chạm trần → tạm dừng agent (pauseReason MONTHLY_CAP).
+  costCapMonthlyVnd Int?
+  /// OGS-206 — Lý do đang dừng: MANUAL (người bấm Dừng) | MONTHLY_CAP (chạm trần tháng); null = đang chạy. CHECK ở prisma/sql/2026-12-23-ogs206-agent-cost-first-import.sql.
+  pauseReason    String?
   updatedById    String?  @db.VarChar(30)
   updatedBy      User?    @relation("AgentControlProfileUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
   createdAt      DateTime @default(now()) @db.Timestamptz()

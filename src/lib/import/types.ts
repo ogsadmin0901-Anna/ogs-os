@@ -73,13 +73,16 @@ export interface SourceResult {
   error: string | null;
 }
 
-export type BatchStatus = "RUNNING" | "DONE" | "FAILED" | "ROLLED_BACK";
+/** PENDING / CANCELLED: chỉ lô Nhập dữ liệu lần đầu (OGS-206 — Chờ xác nhận / Đã huỷ). */
+export type BatchStatus = "RUNNING" | "DONE" | "FAILED" | "ROLLED_BACK" | "PENDING" | "CANCELLED";
 
 export const BATCH_STATUS_LABEL: Record<BatchStatus, string> = {
   RUNNING: "Đang chạy",
   DONE: "Xong",
   FAILED: "Lỗi",
   ROLLED_BACK: "Đã hoàn tác",
+  PENDING: "Chờ xác nhận",
+  CANCELLED: "Đã huỷ",
 };
 
 /** Lưu vào ImportBatch.summary + dựng báo cáo Excel. */

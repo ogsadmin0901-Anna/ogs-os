@@ -26,7 +26,8 @@ async function loadBatches(spaceId: string, code?: string): Promise<{ view: Cust
       view: {
         code: b.code,
         fileName: b.fileName ?? "",
-        status: b.status,
+        // Lô của màn này (kind CUSTOMERS_ONLY) không bao giờ ở PENDING / CANCELLED (chỉ lô Nhập dữ liệu lần đầu — OGS-206).
+        status: b.status as CustomerBatchView["status"],
         confirmedBy: (b.confirmedById && nameOf.get(b.confirmedById)) || b.createdBy,
         confirmedAt: (b.confirmedAt ?? b.startedAt).toISOString(),
         rolledBackBy: b.rolledBackById ? (nameOf.get(b.rolledBackById) ?? b.rolledBackById) : null,

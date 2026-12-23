@@ -2,25 +2,25 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Bot, Pause, Play, ShieldAlert } from "lucide-react";
-import { FormGrid, OsTable, OS_ACTION_CLASS, SectionCard, StatusChip, type OsColumn, type StatusTone } from "@/components/os/os-ui";
+import { FormGrid, OsTable, OS_ACTION_CLASS, SectionCard, StatusChip, type StatusTone } from "@/components/os/os-ui";
 import { ScreenEmpty } from "@/components/screen-state";
 import { Switch } from "@/components/ui/switch";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { FinModal, InfoGrid, SelectField, TextAreaField, TextField, useFinanceAction } from "@/components/finance/finance-ui";
 import { useDataHubT } from "@/components/data-hub/data-hub-locale";
 import { BTN_DANGER, BTN_GHOST, DhModalFooter, Hint, MultilineText, TaskRefText } from "@/components/data-hub/data-hub-ui";
+import { AgentCostCard, AgentStateChip } from "@/components/data-hub/agent-cost";
 import { controlAgent, saveAgentProfile } from "@/actions/data-hub-agents";
 import { PROFILE_FIELDS, type AgentProfileInput } from "@/lib/agent/control-model";
 import { formatDateTime, formatDuration, isDataHubMsgKey, type DataHubMsgKey } from "@/lib/data-hub/data-hub-i18n";
-import type { AgentDetailView, AgentListRow, LiveStateKey, PersonRef } from "@/lib/data-hub/data-hub-types";
+import type { AgentDetailView, LiveStateKey, PersonRef } from "@/lib/data-hub/data-hub-types";
 import { cn } from "@/lib/utils";
 
-// Tab Agent Control của Data Hub (OGS-83 · 07.3): danh sách bot (?tab=agents) + chi tiết 1 bot (?tab=agents&bot=<id>): hồ sơ vận hành,
+// Tab Agent Control của Data Hub (OGS-83 · 07.3): chi tiết 1 bot (?tab=agents&bot=<id>; danh sách dạng thẻ ở agent-cost.tsx — OGS-206): hồ sơ vận hành,
 // Dừng / Chạy lại (hỏi xác nhận + lý do), công tắc Chỉ đọc, run log, nguồn đã đọc, trạng thái duyệt, nhật ký điều khiển. Nút sửa chỉ
 // hiện khi có quyền (máy chủ kiểm lại — actions/data-hub-agents.ts).
-
-const agentHref = (id: string) => `/data-hub?tab=agents&bot=${encodeURIComponent(id)}`;
 
 /** Dòng quy tắc cố định (spec 07.3). */
 export function AgentRuleBanner() {
@@ -46,53 +46,6 @@ function ReadOnlyChip({ on }: { on: boolean }) {
   return <StatusChip label={on ? `${t("ag.readOnly")}: ${t("ag.readOnly.on")}` : `${t("ag.readOnly")}: ${t("ag.readOnly.off")}`} tone={on ? "yellow" : "gray"} />;
 }
 
-// ---------- Danh sách ----------
-
-export function AgentListPanel({ rows }: { rows: readonly AgentListRow[] }) {
-  const { t, locale } = useDataHubT();
-  const columns: OsColumn<AgentListRow>[] = [
-    {
-      key: "name",
-      header: t("ag.col.name"),
-      mobile: "title",
-      cell: (r) => (
-        <span className="flex min-w-0 items-center gap-2">
-          <UserAvatar name={r.name} avatarUrl={r.avatarUrl} className="h-6 w-6 rounded-full text-[10px]" />
-          <span className="min-w-0">
-            <span className="block truncate font-semibold text-os-ink">{r.name}</span>
-            <span className="block truncate text-[10px] text-slate-500">@{r.username}</span>
-          </span>
-        </span>
-      ),
-    },
-    { key: "status", header: t("ag.col.status"), mobile: "status", cell: (r) => <RunStatusChip stopped={r.stopped} /> },
-    {
-      key: "readOnly",
-      header: t("ag.col.readOnly"),
-      cell: (r) => <StatusChip label={t(r.readOnly ? "ag.readOnly.on" : "ag.readOnly.off")} tone={r.readOnly ? "yellow" : "gray"} />,
-    },
-    { key: "pic", header: t("ag.col.pic"), cell: (r) => r.pic?.name ?? <span className="text-slate-400">—</span> },
-    {
-      key: "lastRun",
-      header: t("ag.col.lastRun"),
-      cell: (r) => (r.lastRunAt ? formatDateTime(r.lastRunAt, locale) : <span className="text-slate-400">{t("ag.never")}</span>),
-    },
-  ];
-  return (
-    <SectionCard title={t("ag.listTitle")} subtitle={t("ag.listSubtitle")}>
-      <OsTable
-        columns={columns}
-        rows={rows}
-        rowKey={(r) => r.id}
-        openHref={(r) => agentHref(r.id)}
-        openLabel={`${t("common.open")} →`}
-        mobileOpenLabel={t("ag.openMobile")}
-        empty={<ScreenEmpty icon={<Bot size={22} />} title={t("ag.emptyTitle")} hint={t("ag.emptyHint")} />}
-      />
-    </SectionCard>
-  );
-}
-
 export function AgentNotFound() {
   const { t } = useDataHubT();
   return (
@@ -111,9 +64,20 @@ export function AgentNotFound() {
 
 // ---------- Chi tiết ----------
 
-export function AgentDetailPanel({ detail, people, canManage }: { detail: AgentDetailView; people: readonly PersonRef[]; canManage: boolean }) {
+export function AgentDetailPanel({
+  detail,
+  people,
+  canManage,
+  canManageCeo,
+}: {
+  detail: AgentDetailView;
+  people: readonly PersonRef[];
+  canManage: boolean;
+  canManageCeo: boolean;
+}) {
   const { t } = useDataHubT();
   const { bot } = detail;
+  const ownerName = detail.profile?.picUserId ? (people.find((x) => x.id === detail.profile?.picUserId)?.name ?? detail.ownerName) : null;
   return (
     <div className="min-w-0" data-agent-detail={bot.id}>
       <Link href="/data-hub?tab=agents" className="mb-3 inline-flex text-[12px] font-medium text-os-accent hover:underline">
@@ -126,7 +90,7 @@ export function AgentDetailPanel({ detail, people, canManage }: { detail: AgentD
           <p className="truncate text-[11px] text-slate-500">@{bot.username}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <RunStatusChip stopped={detail.stopped} />
+          <AgentStateChip stopped={detail.stopped} cost={detail.cost} waiting={detail.approvals.length} />
           <ReadOnlyChip on={detail.readOnly} />
         </div>
       </div>
@@ -139,6 +103,7 @@ export function AgentDetailPanel({ detail, people, canManage }: { detail: AgentD
           <ControlCard detail={detail} canManage={canManage} />
         </div>
       </div>
+      <AgentCostCard botId={bot.id} name={bot.name} ownerName={ownerName} cost={detail.cost} canManageCeo={canManageCeo} />
       <RunLogCard detail={detail} />
       <SourcesCard detail={detail} />
       <ApprovalCard detail={detail} />
@@ -164,19 +129,22 @@ function emptyProfile(detail: AgentDetailView): Record<(typeof PROFILE_FIELDS)[n
 
 function ProfileCard({ detail, people, canManage }: { detail: AgentDetailView; people: readonly PersonRef[]; canManage: boolean }) {
   const { t, locale } = useDataHubT();
+  const tAg = useTranslations("components.dataHub.agents");
+  // OGS-206: ô "PIC" = Agent owner.
+  const fieldLabel = (k: (typeof PROFILE_FIELDS)[number]) => (k === "picUserId" ? tAg("owner") : t(`ag.f.${k}`));
   const { run, busy } = useFinanceAction();
   const [f, setF] = useState(() => emptyProfile(detail));
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
   const p = detail.profile;
   const subtitle = p ? t("ag.profileUpdated", { time: formatDateTime(p.updatedAt, locale), name: p.updatedBy ?? "—" }) : t("ag.profileNever");
-  const picName = (id: string | null | undefined) => (id ? (people.find((x) => x.id === id)?.name ?? "—") : null);
+  const picName = (id: string | null | undefined) => (id ? (people.find((x) => x.id === id)?.name ?? detail.ownerName ?? "—") : null);
 
   if (!canManage) {
     return (
       <SectionCard title={t("ag.profileTitle")} subtitle={subtitle}>
         <InfoGrid
           items={PROFILE_FIELDS.map((k) => ({
-            label: t(`ag.f.${k}`),
+            label: fieldLabel(k),
             value: k === "picUserId" ? picName(p?.picUserId) : <MultilineText text={p?.[k] ?? null} />,
           }))}
         />
@@ -201,10 +169,10 @@ function ProfileCard({ detail, people, canManage }: { detail: AgentDetailView; p
     >
       <FormGrid className="lg:grid-cols-2">
         {PROFILE_FIELDS.filter((k) => LONG_FIELDS.has(k)).map((k) => (
-          <TextAreaField key={k} label={t(`ag.f.${k}`)} value={f[k]} onChange={(v) => set(k, v)} />
+          <TextAreaField key={k} label={fieldLabel(k)} value={f[k]} onChange={(v) => set(k, v)} />
         ))}
         <SelectField
-          label={t("ag.f.picUserId")}
+          label={tAg("owner")}
           value={f.picUserId}
           onChange={(v) => set("picUserId", v)}
           options={[{ value: "", label: t("ag.f.noPic") }, ...people.map((x) => ({ value: x.id, label: x.name }))]}
@@ -227,6 +195,9 @@ type Pending = "STOP" | "RESUME" | "READONLY_ON" | "READONLY_OFF";
 
 function ControlCard({ detail, canManage }: { detail: AgentDetailView; canManage: boolean }) {
   const { t } = useDataHubT();
+  const tAg = useTranslations("components.dataHub.agents");
+  // OGS-206: bật agent chưa có Agent owner → nút khoá + gợi ý (máy chủ chặn lại — actions/data-hub-agents.ts).
+  const needsOwner = detail.stopped && !detail.cost.ownerActive;
   const { run, busy } = useFinanceAction();
   const [pending, setPending] = useState<Pending | null>(null);
   const [reason, setReason] = useState("");
@@ -270,7 +241,14 @@ function ControlCard({ detail, canManage }: { detail: AgentDetailView; canManage
             <RunStatusChip stopped={detail.stopped} />
             {canManage &&
               (detail.stopped ? (
-                <button type="button" onClick={() => open("RESUME")} className={OS_ACTION_CLASS} data-agent-resume>
+                <button
+                  type="button"
+                  onClick={() => open("RESUME")}
+                  disabled={needsOwner}
+                  title={needsOwner ? tAg("startNeedsOwner") : undefined}
+                  className={cn(OS_ACTION_CLASS, "disabled:cursor-not-allowed disabled:opacity-50")}
+                  data-agent-resume
+                >
                   <Play size={12} aria-hidden /> {t("ag.resume")}
                 </button>
               ) : (
@@ -279,6 +257,7 @@ function ControlCard({ detail, canManage }: { detail: AgentDetailView; canManage
                 </button>
               ))}
           </div>
+          {canManage && needsOwner && <p className="mb-1 text-[11px] font-medium text-amber-700" data-agent-needs-owner>{tAg("startNeedsOwner")}</p>}
           <Hint>{t("ag.stopHint")}</Hint>
         </div>
         <div className="border-t border-os-line pt-3">
