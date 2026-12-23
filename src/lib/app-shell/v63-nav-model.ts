@@ -68,7 +68,9 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
   // OGS-196: trang thật (W02), không còn trang tạm — chặn vai ở chính trang (canOpenHome) + GET /api/v1/home.
   home: { key: "home", href: V63_HREF.home, anyOf: [] },
   "finance-home": { key: "finance-home", href: V63_HREF.financeHome, anyOf: ["finance.view", "finance.manage"], placeholder: true },
-  "people-home": { key: "people-home", href: V63_HREF.peopleHome, anyOf: ["people.view"], placeholder: true },
+  // OGS-198: trang thật (W35), không còn trang tạm — chặn vai ở chính trang + GET /api/v1/people-home (canOpenPeopleHome); luật đường
+  // dẫn people.view (V63_ROUTE_RULES) vẫn giữ để chặn sớm.
+  "people-home": { key: "people-home", href: V63_HREF.peopleHome, anyOf: ["people.view"] },
   tasks: { key: "tasks", href: MY_WORK_HREF, anyOf: [] },
   calendar: { key: "calendar", href: CALENDAR_HREF, anyOf: [] },
   attendance: { key: "attendance", href: V63_HREF.attendance, anyOf: [] },
