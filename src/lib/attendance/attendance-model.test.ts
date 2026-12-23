@@ -271,8 +271,8 @@ test("AC4: thẻ Check IN/OUT ở Trang chủ Manager/Staff, Finance, People —
   const page = read("src/app/(dashboard)/attendance/page.tsx");
   assert.match(page, /await requireAuth\(\)/);
   assert.doesNotMatch(page, /requirePermissionOrForbidden/);
-  // OGS-214: tab "Chấm công của tôi" mở với mọi người; 3 tab OT / Duyệt OT / Báo cáo theo vai ("Đang xây dựng").
-  assert.match(page, /tab === "mine" \? <AttendancePanel/);
+  // OGS-214: tab "Chấm công của tôi" mở với mọi người; 3 tab OT / Duyệt OT / Báo cáo theo vai (nội dung ở OGS-195).
+  assert.match(page, /tab === "mine" \? \(?\s*<AttendancePanel/);
 });
 
 test("AC5: chữ mới có ở cả messages/vi.json và messages/en.json", () => {

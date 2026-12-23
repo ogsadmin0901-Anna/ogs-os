@@ -69,6 +69,9 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   // OGS-194: tên nút chấm công "Check IN" / "Check OUT" giữ nguyên theo spec (Mockup V6.3 màn W39)
   "Check IN",
   "Check OUT",
+  // OGS-195: cấp duyệt OT "Chờ Manager duyệt" (trạng thái Anna chốt 21/12) và tên cột "Emp_ID" của tab 05 Timesheet Import (HR Master)
+  "Manager",
+  "Emp_ID",
   // Từ mượn quen dùng trong tiếng Việt công sở (bảng thuật ngữ giữ "Chat"; Agent / AI là tên tính năng)
   "Chat",
   "Agent",

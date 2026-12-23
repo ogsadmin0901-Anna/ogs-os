@@ -115,7 +115,10 @@
           "page": {
             "title": "Attendance & OT",
             "sapCo": "Coming soon",
-            "moTa": "Timesheets and overtime (OT) will show here once Attendance is ready."
+            "moTa": "Timesheets and overtime (OT) will show here once Attendance is ready.",
+            "baoCaoTitle": "Attendance & OT report",
+            "baoCaoMoTa": "View approved OT hours by period and department, export Excel and lock periods on the Attendance & OT page.",
+            "moBaoCao": "Open report"
           }
         }
       },
@@ -9861,7 +9864,129 @@
       "viewHistory": "View history",
       "tabMyOt": "My OT",
       "tabOtApprove": "OT approval",
-      "tabReport": "Reports"
+      "tabReport": "Reports",
+      "ot": {
+        "status": {
+          "pending_mgr": "Awaiting Manager",
+          "pending_hr": "Awaiting HR",
+          "pending_ceo": "Awaiting CEO",
+          "approved": "Approved",
+          "returned": "Returned"
+        },
+        "type": {
+          "weekday": "Weekday",
+          "weekend": "Sat / Sun",
+          "holiday": "Holiday"
+        },
+        "empty": "—",
+        "loadError": "Couldn't load OT requests",
+        "errorUnauthorized": "Please sign in again",
+        "errorForbidden": "You don't have permission to do this",
+        "errorNetwork": "No connection, try again",
+        "errorGeneric": "Couldn't process this, try again in a few seconds",
+        "col": {
+          "code": "Code",
+          "date": "Date",
+          "time": "From–To",
+          "hours": "Hours",
+          "type": "Type",
+          "description": "Work done",
+          "status": "Status",
+          "returnReason": "Return reason",
+          "user": "Submitted by",
+          "department": "Department",
+          "pick": "Select",
+          "action": "Action"
+        },
+        "mine": {
+          "title": "My OT requests",
+          "subtitle": "Hours are calculated by the system. Requests are approved by Manager → HR → CEO.",
+          "submit": "Submit OT",
+          "empty": "You have no OT requests yet",
+          "emptyHint": "Click Submit OT to send an overtime request.",
+          "resubmit": "Edit and resubmit",
+          "sent": "Sent {code}, awaiting Manager",
+          "resent": "Resubmitted {code}, awaiting Manager"
+        },
+        "form": {
+          "titleNew": "Submit OT",
+          "titleEdit": "Edit and resubmit {code}",
+          "date": "Date",
+          "from": "From",
+          "to": "To",
+          "type": "OT type",
+          "description": "Work done",
+          "descriptionPlaceholder": "What you worked on during OT",
+          "hours": "Hours",
+          "hoursHint": "Recalculated by the system on submit",
+          "toBeforeFrom": "End time must be after start time. Split OT past midnight into 2 requests.",
+          "submit": "Submit",
+          "resubmit": "Resubmit",
+          "saving": "Sending…",
+          "cancel": "Cancel",
+          "returnReason": "Return reason"
+        },
+        "approve": {
+          "title": "OT requests awaiting your approval",
+          "subtitle": {
+            "mgr": "Requests from people you manage, awaiting Manager approval.",
+            "hr": "Requests awaiting HR approval.",
+            "ceo": "Requests awaiting CEO approval."
+          },
+          "selectAll": "Select all",
+          "selectRow": "Select {code}",
+          "selected": "{count} selected",
+          "approve": "Approve",
+          "return": "Return",
+          "working": "Processing…",
+          "empty": "No requests awaiting your approval",
+          "emptyHint": "Requests that reach your approval level will show here.",
+          "approved": "Approved {count} requests",
+          "returned": "Returned {count} requests",
+          "returnTitle": "Return {count} OT requests",
+          "returnReason": "Return reason",
+          "returnPlaceholder": "Say what needs fixing, the submitter will see this",
+          "returnHint": "A reason is required. Requests go back to the submitter to edit and resubmit."
+        },
+        "report": {
+          "period": "Period",
+          "department": "Department",
+          "allDepartments": "All",
+          "export": "Export Excel",
+          "exporting": "Exporting…",
+          "lock": "Lock period",
+          "locked": "Locked",
+          "lockTitle": "Lock period {period}?",
+          "lockDescription": "The system saves approved OT hours of every employee for this period. After locking, OT requests in this period can't be submitted, edited or approved, and the period can't be reopened yet.",
+          "lockPending": "{count} requests in this period are still awaiting approval. They can't be approved after locking.",
+          "lockConfirm": "Lock period",
+          "locking": "Locking…",
+          "lockedToast": "Locked period {period}",
+          "attendanceTitle": "Attendance",
+          "attendanceNote": "Numbers will appear once Check IN / OUT data is connected.",
+          "otTitle": "OT",
+          "otNote": "OT hours only count approved requests.",
+          "lockedNote": "Period locked. Hours come from the saved snapshot.",
+          "empty": "No employees match this filter",
+          "emptyHint": "Change Period or Department to view.",
+          "loadError": "Couldn't load the report",
+          "col": {
+            "period": "Period",
+            "empId": "Emp_ID",
+            "name": "Name",
+            "stdDays": "Std days",
+            "workedDays": "Worked days",
+            "paidLeave": "Paid leave",
+            "unpaidLeave": "Unpaid leave",
+            "mealDays": "Meal days",
+            "otWeekday": "Weekday OT hours",
+            "otWeekend": "Sat / Sun OT hours",
+            "otHoliday": "Holiday OT hours",
+            "otTotal": "Total approved hours",
+            "pending": "Pending requests"
+          }
+        }
+      }
     },
     "companyHub": {
       "filters": {
@@ -10963,7 +11088,11 @@
         "money_collected_view": "View Collected, Receivable, Budget",
         "contract_value_view": "View contract value (Manager / Staff: within scope)",
         "task_approve_submit": "Approve tasks for submission to the CEO (Manager)",
-        "task_approve_final": "Final approval (CEO)"
+        "task_approve_final": "Final approval (CEO)",
+        "ot_submit": "Submit OT requests, edit and resubmit returned ones (Commercial Staff)",
+        "ot_approve": "Approve / return OT requests at own level (Manager, People, CEO)",
+        "ot_report": "View Attendance & OT report, export Excel",
+        "ot_period_lock": "Lock attendance & OT period"
       },
       "module": {
         "goals": "Goals",
@@ -10986,7 +11115,8 @@
         "clients": "Clients",
         "commercialOps": "Commercial Operations",
         "people": "People",
-        "approvals": "Task approval"
+        "approvals": "Task approval",
+        "attendance": "Attendance & OT"
       },
       "space": {
         "space_view": {
@@ -12604,6 +12734,32 @@
     "buocDuyetDeTrinhKhongCoTraSua": "The Approve-to-submit step has no Request changes — open details to edit the draft directly",
     "nhapTenViecQuick": "Enter the task name.",
     "viecCuaKhachCanFormDayDu": "Client tasks need a Client and a Brand — click “Open full form” to create it",
-    "chiBoTickDuocViecHoanThanh": "Only Done tasks can be unticked — reload the page"
+    "chiBoTickDuocViecHoanThanh": "Only Done tasks can be unticked — reload the page",
+    "otDuLieuKhongHopLe": "The submitted data is invalid",
+    "otNgayKhongHopLe": "Invalid OT date",
+    "otTuGioKhongHopLe": "Invalid start time (hh:mm)",
+    "otDenGioKhongHopLe": "Invalid end time (hh:mm)",
+    "otDenGioPhaiSauTuGio": "End time must be after start time. Split OT past midnight into 2 requests",
+    "otChonLoai": "Pick an OT type: Weekday, Sat / Sun or Holiday",
+    "otNhapNoiDung": "Enter the work done",
+    "otNoiDungToiDa": "Work done is limited to {max} characters",
+    "otTrungGio": "Overlaps your OT request {codes} on the same day",
+    "otChuaCoManager": "No Manager to approve yet, contact People",
+    "otKyDaKhoaKhongGui": "Period {period} is locked, OT requests in it can't be submitted, edited or approved",
+    "otKhongTimThayPhieu": "OT request not found",
+    "otChiSuaPhieuTraSua": "Only returned requests can be edited and resubmitted",
+    "otChonItNhatMotPhieu": "Select at least one OT request",
+    "otToiDaPhieuMoiLan": "You can process at most {max} OT requests at once",
+    "otThieuQuyetDinh": "Missing decision: Approve or Return",
+    "otNhapLyDoTraSua": "Enter a return reason",
+    "otLyDoTraSuaToiDa": "Return reason is limited to {max} characters",
+    "otKhongDungCapDuyet": "Not at your approval level: {codes}. No request was changed",
+    "otPhieuThuocKyKhoa": "Requests in a locked period: {codes}. No request was changed",
+    "otPhieuDaDoiTrangThai": "Requests changed status, reload and try again: {codes}. No request was changed",
+    "otKyKhongHopLe": "Invalid period (YYYY-MM)",
+    "otBoPhanKhongHopLe": "Invalid department",
+    "otKyDaKhoaRoi": "Period {period} is already locked",
+    "otChuaToiKy": "Period {period} hasn't started, it can't be locked yet",
+    "otKyKhongCoNhanVien": "Period {period} has no employees to lock"
   }
 }
