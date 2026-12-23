@@ -18,6 +18,18 @@ import { PROJECT_NOT_IN_CLIENTS, TYPE_NOT_TASK } from "@/lib/crm/customer-task-t
 import { taskCode } from "@/lib/crm/customer-work-model";
 import { quickCreateDescription, quickCreateTypes } from "@/lib/quick-create/quick-create-model";
 import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
+import { vnToday } from "@/lib/calendar-time";
+import {
+  REMIND_BEFORE,
+  RECURRENCE_MSG,
+  dedupeKey,
+  normalizeRecurrence,
+  recurrenceInputSchema,
+  type RecurrenceRule,
+  type RemindBefore,
+} from "@/lib/recurrence/recurrence-model";
+import { remindAtOf, saveTaskRecurrence } from "@/lib/recurrence/recurrence-server";
+import { templatePeriodFor } from "@/lib/process-templates/template-dedupe-server";
 import {
   finishProjectDefaultEpic,
   planProjectDefaultEpic,
@@ -95,6 +107,16 @@ export const taskCoreSchema = z.strictObject({
   group: z.string().trim().max(200).optional(),
   teamId: id.optional(),
   isPrivate: z.boolean().optional(),
+  /** OGS-215 — khối "Lặp lại & nhắc việc" (W04): quy tắc lặp (Không lặp lại = bỏ trống / kind "none"). */
+  recurrence: recurrenceInputSchema.optional(),
+  /** OGS-215 — Nhắc trước so với hạn (Không nhắc / 15 phút / 1 giờ / 1 ngày / 3 ngày). Ô "Nhắc lúc" chọn tay thì thắng. */
+  remindBefore: z.enum(REMIND_BEFORE).optional(),
+  /**
+   * OGS-215 — việc tạo từ mẫu (Mã mẫu, vd "ECOM_OPS.daily") + sàn: có đủ Nhãn + Mã mẫu → khoá chống trùng "Nhãn|Sàn|Mã mẫu|Kỳ"; đã có
+   * việc cùng kỳ → báo "Đã có việc này trong kỳ" kèm mã + link việc có sẵn. Việc tạo tay tự do không có khoá.
+   */
+  templateCode: z.string().trim().min(1).max(100).regex(/^[^|]+$/).optional(),
+  platform: z.enum(["shopee", "tiktok"]).optional(),
 });
 export type TaskCoreInput = z.input<typeof taskCoreSchema>;
 
@@ -244,6 +266,9 @@ export interface TaskCorePlan {
   readonly customerId: string | null;
   readonly dealId: string | null;
   readonly userId: string;
+  /** OGS-215 — quy tắc lặp của việc gốc (null = không lặp) + Nhắc trước (lưu cùng quy tắc để việc sinh ra cũng được nhắc). */
+  readonly recurrence?: RecurrenceRule | null;
+  readonly remindBefore?: RemindBefore;
 }
 
 export interface TaskCorePlanOptions {
@@ -336,6 +361,25 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
   const startAt = parseInstant(input.startAt);
   const deadlineAt = parseInstant(input.deadlineAt);
 
+  // OGS-215 — lặp lại + nhắc trước + khoá chống trùng của việc tạo từ mẫu.
+  const startDay = input.startDate || input.deadline || vnToday();
+  const normalized = normalizeRecurrence(input.recurrence, startDay);
+  if (!normalized.ok) throw new ActionError(normalized.error);
+  const remindBefore: RemindBefore = input.remindBefore ?? "none";
+  const remindAuto =
+    !input.remindAt && remindBefore !== "none"
+      ? remindAtOf(remindBefore, { deadlineAt: deadlineAt ?? null, deadline: input.deadline || null, startDate: input.startDate || null })
+      : null;
+  const templateKey =
+    input.templateCode && area === "CLIENTS" && input.brandId
+      ? dedupeKey({
+          brandId: input.brandId,
+          platform: input.platform ?? null,
+          code: input.templateCode,
+          period: await templatePeriodFor(input.templateCode, input.startDate || vnToday()),
+        })
+      : null;
+
   const opsGroup = hrFinGroupOf(area);
   const work = await planWorkItemCreate(session, {
     spaceId,
@@ -358,8 +402,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     inputLinks: input.inputLinks,
     resultLinks: input.resultLinks,
     blockedReason: input.blockedReason,
-    remindUserIds: input.remindUserIds,
-    remindAt: input.remindAt || undefined,
+    remindUserIds: remindAuto && !input.remindUserIds?.length ? [input.assigneeId || session.user.id] : input.remindUserIds,
+    remindAt: input.remindAt || remindAuto?.toISOString() || undefined,
     // OGS-175 / OGS-181: Riêng tư = cột is_private (chỉ người tạo thấy), không phải Mức bảo mật — planWorkItemCreate kiểm luật ghi.
     isPrivate: input.isPrivate,
     ...(opsGroup ? { opsGroup } : {}),
@@ -379,12 +423,15 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
         sourceOfGrowth: input.sourceOfGrowth || null,
         taskGroup: input.group || null,
         teamId,
+        ...(templateKey ? { dedupeKey: templateKey } : {}),
       },
     },
     group,
     customerId: area === "CLIENTS" ? customerId : null,
     dealId,
     userId: session.user.id,
+    recurrence: normalized.rule,
+    remindBefore,
   };
 }
 
@@ -459,6 +506,8 @@ export async function writeTaskCore(tx: Tx, plan: TaskCorePlan): Promise<TaskCor
   const epic = plan.group ? await writeProjectDefaultEpic(tx, plan.group) : null;
   const work = epic && !plan.group?.epicId ? withProjectEpic(plan.work, epic.epicId) : plan.work;
   const item = await writeWorkItem(tx, work);
+  // OGS-215: việc gốc có lặp → lưu quy tắc + khoá kỳ của chính nó (hàm sinh không ra thêm việc cùng kỳ).
+  if (plan.recurrence) await saveTaskRecurrence(tx, item, plan.recurrence, plan.remindBefore ?? "none");
   if (plan.customerId) {
     await tx.crmCustomerWorkItem.create({ data: { customerId: plan.customerId, workItemId: item.id, createdById: plan.userId } });
   }
@@ -528,6 +577,28 @@ async function claimIdempotencyKey(tx: Tx, userId: string, key: string): Promise
 
 const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 
+/** Lỗi trùng do khoá chống trùng theo kỳ (work_item.dedupe_key) — không phải khoá khác (mã việc, Idempotency-Key). */
+function isDedupeConflict(err: unknown): boolean {
+  if (!isUniqueViolation(err)) return false;
+  const target = (err as Prisma.PrismaClientKnownRequestError).meta?.target;
+  const parts = Array.isArray(target) ? target.map(String) : typeof target === "string" ? [target] : [];
+  return parts.some((p) => /dedupe/i.test(p));
+}
+
+/**
+ * OGS-215 — tạo tay trùng khoá: "Đã có việc này trong kỳ — TASK-0123 (/spaces/…/work-items/…)" (mã + link việc có sẵn). Không đọc được việc
+ * có sẵn (không có quyền xem) → chỉ câu báo.
+ */
+export async function duplicateInPeriodError(session: AuthSession, key: string): Promise<ActionError> {
+  const row = await db.workItem.findFirst({
+    where: { AND: [readableWorkItemWhere(session), { dedupeKey: key }] },
+    select: { id: true, spaceId: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
+  });
+  if (!row) return new ActionError(RECURRENCE_MSG.duplicateInPeriod);
+  const code = row.taskCode ?? taskCode(row.space?.key, row.taskNumber);
+  return new ActionError(`${RECURRENCE_MSG.duplicateInPeriod} — ${code} (/spaces/${row.spaceId}/work-items/${row.id})`);
+}
+
 /**
  * Tạo 1 việc qua hàm lõi. `idempotencyKey` (header Idempotency-Key / form gửi kèm): cùng người + cùng khoá trong 24 giờ → trả lại đúng
  * việc đã tạo (`reused: true`), không tạo mới (AC4).
@@ -550,6 +621,7 @@ export async function createTaskCore(session: AuthSession, input: unknown, opts:
       return written;
     });
   } catch (err) {
+    if (isDedupeConflict(err) && plan.work.data.dedupeKey) throw await duplicateInPeriodError(session, String(plan.work.data.dedupeKey));
     if (key && isUniqueViolation(err)) {
       const prior = await findIdempotentTask(userId, key);
       if (prior) return prior;

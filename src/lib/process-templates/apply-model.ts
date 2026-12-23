@@ -7,7 +7,13 @@ import { customerHref } from "@/lib/search/global-search-model";
 
 /** Vai trò PIC duy nhất hiện có: "Phụ trách" — mặc định người phụ trách khách (OGS-131), sửa được từng việc. */
 export const PIC_ROLE_PROJECT_LEAD = "PROJECT_LEAD";
-export const PIC_ROLE_LABEL: Readonly<Record<string, string>> = { [PIC_ROLE_PROJECT_LEAD]: "Phụ trách dự án" };
+/** OGS-215 — "Phụ trách nhãn" (mẫu E-com): mặc định người phụ trách nhãn → người phụ trách khách → người đang áp mẫu. */
+export const PIC_ROLE_BRAND_OWNER_KEY = "BRAND_OWNER";
+export const PIC_ROLE_LABEL: Readonly<Record<string, string>> = { [PIC_ROLE_PROJECT_LEAD]: "Phụ trách dự án", [PIC_ROLE_BRAND_OWNER_KEY]: "Phụ trách nhãn" };
+/** Vai trò cần PIC (PIC mặc định = người "Phụ trách"). */
+export function isLeadRole(picRole: string | null | undefined): boolean {
+  return picRole === PIC_ROLE_PROJECT_LEAD || picRole === PIC_ROLE_BRAND_OWNER_KEY;
+}
 /** Chữ khi bước không có người làm. */
 export const PIC_EMPTY_LABEL = "Chưa giao";
 /** Giá trị "Tất cả" của ô lọc Service Category. */
@@ -19,12 +25,14 @@ export const MSG = {
   noSteps: "Chọn ít nhất 1 việc để tạo",
   stepUnknown: "Việc đã chọn không thuộc mẫu này — tải lại xem trước",
   conflict: "Mẫu vừa được áp, tải lại xem trước",
+  periodConflict: "Có việc đã có trong kỳ — tải lại xem trước",
+  brandNotFound: "Nhãn không thuộc khách đã chọn",
   startDateInvalid: "Ngày bắt đầu không hợp lệ",
   noTaskType: "Space của dự án không có loại Task — không tạo được việc",
   createDenied: "Bạn không có quyền tạo việc trong space của dự án này",
   customerNotFound: "Khách hàng không tồn tại hoặc bạn không xem được",
   customerNotLinked: "Khách đã chọn chưa gắn dự án này",
-  noTemplates: "Chưa có mẫu cho loại dịch vụ này",
+  noTemplates: "Chưa có mẫu việc cho nguồn tăng trưởng này. Gửi SOP checklist để thêm mẫu.",
   noProjects: "Khách này chưa có dự án bạn được xem",
   noProjectsAtAll: "Chưa có dự án bạn được xem",
   picRequired: "Còn việc chưa có PIC — chọn PIC cho các việc trước khi tạo",
@@ -67,7 +75,7 @@ export function stepsMissingPic(
   assignees: Readonly<Record<string, string | null | undefined>>,
 ): string[] {
   const selected = new Set(selectedIds);
-  return steps.filter((s) => selected.has(s.id) && s.picRole === PIC_ROLE_PROJECT_LEAD && !assignees[s.id]).map((s) => s.id);
+  return steps.filter((s) => selected.has(s.id) && isLeadRole(s.picRole) && !assignees[s.id]).map((s) => s.id);
 }
 
 /** PIC ban đầu của từng bước chưa có việc (sửa được từng dòng): bước "Phụ trách" → PIC mặc định, bước khác → "" (Chưa giao). */
@@ -112,7 +120,7 @@ export const NEW_EPIC = "__new__";
 
 /** Người làm của bước: PROJECT_LEAD → PIC "Phụ trách" (người phụ trách khách / dự án — defaultPicId, hoặc người áp mẫu chọn). */
 export function stepAssigneeId(picRole: string | null | undefined, projectLeadId: string | null | undefined): string | null {
-  return picRole === PIC_ROLE_PROJECT_LEAD ? (projectLeadId ?? null) : null;
+  return isLeadRole(picRole) ? (projectLeadId ?? null) : null;
 }
 
 export interface StepGroup<T> {

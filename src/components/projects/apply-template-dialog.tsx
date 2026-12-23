@@ -13,10 +13,12 @@ import { cn } from "@/lib/utils";
 import {
   applyTemplate,
   listProcessTemplates,
+  listTemplateBrands,
   listTemplateCustomers,
   listTemplateProjects,
   previewTemplateApplication,
 } from "@/actions/process-templates";
+import { applyCounts } from "@/lib/process-templates/checklist-rows-model";
 import {
   ALL_CATEGORIES,
   appliedNotice,
@@ -29,11 +31,11 @@ import {
   groupSteps,
   initialAssignees,
   pendingStepIds,
-  stepDueDate,
   stepsMissingPic,
 } from "@/lib/process-templates/apply-model";
 import type {
   ApplyTemplateResult,
+  TemplateBrandOption,
   TemplateCatalog,
   TemplateCustomerOption,
   TemplatePreview,
@@ -164,6 +166,9 @@ function TargetStep({
   customerId,
   onCustomer,
   customerLocked,
+  brands,
+  brandId,
+  onBrand,
   projects,
   projectId,
   onProject,
@@ -173,6 +178,10 @@ function TargetStep({
   onCustomer: (v: string) => void;
   /** Mở từ hồ sơ khách / hồ sơ Commerce: khách chọn sẵn, không đổi. */
   customerLocked: boolean;
+  /** OGS-215 — Nhãn hàng của khách (null = đang tải). */
+  brands: readonly TemplateBrandOption[] | null;
+  brandId: string;
+  onBrand: (v: string) => void;
   projects: readonly TemplateProjectOption[] | null;
   projectId: string;
   onProject: (v: string) => void;
@@ -180,6 +189,7 @@ function TargetStep({
   const tr = useTranslations("components.projects.applyTemplateDialog");
   const customerOptions: CustomSelectOption[] = customers.map((c) => ({ value: c.id, label: customerOptionLabel(c) }));
   const customer = customers.find((c) => c.id === customerId) ?? null;
+  const brandOptions: CustomSelectOption[] = [{ value: "", label: tr("khongChonNhan") }, ...(brands ?? []).map((b) => ({ value: b.id, label: b.name }))];
   return (
     <div className="space-y-4">
       <SelectField label={tr("khachHang")} hint={tr("danhSachDuAnLoc")}>
@@ -196,6 +206,19 @@ function TargetStep({
           />
         )}
       </SelectField>
+      {customerId && (
+        <SelectField label={tr("nhanHang")} hint={tr("nhanHangGoiY")}>
+          {(id) =>
+            brands === null ? (
+              <p className={MUTED}>{tr("dangTai")}</p>
+            ) : (
+              <div data-apply-template-brand>
+                <CustomSelect aria-labelledby={id} value={brandId} onChange={onBrand} options={brandOptions} alwaysSearchable emptyText={tr("khongTimThayNhan")} />
+              </div>
+            )
+          }
+        </SelectField>
+      )}
       <SelectField label={tr("duAn")}>
         {(id) =>
           !customerId ? (
@@ -233,13 +256,19 @@ function TargetStep({
   );
 }
 
+/** Chữ cột "Lặp lại" (W08): chu kỳ của bước; mẫu cũ = Một lần. */
+function cycleKey(cycle: string | null | undefined): string {
+  return cycle && ["daily", "weekly", "monthly", "campaign", "event"].includes(cycle) ? cycle : "once";
+}
+
 function StepRow({
   step,
   pic,
   onPic,
   picOptions,
-  startDate,
+  picLabel,
   checked,
+  parentChecked,
   onToggle,
   disabled,
 }: {
@@ -248,37 +277,48 @@ function StepRow({
   pic: string;
   onPic: (v: string) => void;
   picOptions: CustomSelectOption[];
-  startDate: string;
+  /** Mục con (việc con): PIC theo việc cha — chỉ hiện tên. */
+  picLabel: string | null;
   checked: boolean;
+  /** Mục con: dòng cha đang tích (bỏ tích việc cha → mục con không tạo). */
+  parentChecked: boolean;
   onToggle: () => void;
   disabled: boolean;
 }) {
   const tr = useTranslations("components.projects.applyTemplateDialog");
   const exists = step.existing !== null;
-  const due = startDate ? formatYmd(stepDueDate(startDate, step.offsetDays)) : "—";
+  const child = !!step.parentId;
+  const due = step.dueDay ? `${formatYmd(step.dueDay)}${step.dueTime ? ` ${step.dueTime}` : ""}` : "—";
   return (
-    <li data-apply-template-step={step.stepKey} className={cn("flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-2 sm:flex-nowrap", exists && "bg-slate-50")}>
+    <li
+      data-apply-template-step={step.stepKey}
+      data-apply-template-row={step.id}
+      className={cn(
+        "grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1.5 px-3 py-2 sm:grid-cols-[auto_minmax(0,1fr)_12rem_7.5rem_6.5rem] sm:items-center",
+        exists && "bg-slate-50",
+        child && "pl-9 sm:pl-9",
+      )}
+    >
       <input
         type="checkbox"
         aria-label={step.title}
-        checked={exists || checked}
-        disabled={exists || disabled}
+        checked={exists || (checked && (!child || parentChecked))}
+        disabled={exists || disabled || (child && !parentChecked)}
         onChange={onToggle}
-        className="mt-0.5 h-4 w-4 accent-blue-600 disabled:cursor-not-allowed"
+        className="mt-0.5 h-4 w-4 accent-blue-600 disabled:cursor-not-allowed sm:mt-0"
       />
-      <div className="min-w-0 flex-1">
-        <p className={cn("text-[13px] font-medium", exists ? "text-slate-500" : "text-slate-900")}>{step.title}</p>
-        <p className="mt-0.5 text-[12px] tabular-nums text-slate-600">
-          {tr("han", { due })} <span className="text-slate-500">{tr("ngay", { offsetDays: step.offsetDays })}</span>
-        </p>
+      <div className="min-w-0">
+        <p className={cn("text-[13px]", child ? "font-normal" : "font-medium", exists ? "text-slate-500" : "text-slate-900")}>{step.title}</p>
+        {step.existing && (
+          <span data-apply-template-existing data-in-period={step.existing.inPeriod ? "true" : undefined} className="mt-0.5 inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-700">
+            {step.existing.inPeriod ? tr("daCoTrongKy", { code: step.existing.code }) : tr("daCo", { code: step.existing.code })}
+          </span>
+        )}
       </div>
-      {step.existing ? (
-        <span data-apply-template-existing className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[12px] font-medium text-emerald-700">
-          {tr("daCo", { code: step.existing.code })}
-        </span>
-      ) : (
-        // PIC sửa được từng dòng (góp ý 11/12) — cả trên điện thoại (xuống dòng dưới tiêu đề).
-        <div data-apply-template-step-pic className="w-full pl-7 sm:w-48 sm:shrink-0 sm:pl-0">
+      <div data-apply-template-step-pic className="col-start-2 min-w-0 sm:col-start-auto">
+        {exists ? null : child ? (
+          <p className="truncate text-[12px] text-slate-600">{picLabel ?? "—"}</p>
+        ) : (
           <CustomSelect
             aria-label={tr("picCuaViec", { title: step.title })}
             size="sm"
@@ -289,8 +329,15 @@ function StepRow({
             emptyText={tr("khongCoAiKhop")}
             disabled={disabled || !checked}
           />
-        </div>
-      )}
+        )}
+      </div>
+      <p className="col-start-2 text-[12px] tabular-nums text-slate-600 sm:col-start-auto" data-apply-template-due>
+        <span className="sm:hidden">{tr("hanNgan")} </span>
+        {due}
+      </p>
+      <p className="col-start-2 text-[12px] text-slate-600 sm:col-start-auto" data-apply-template-cycle>
+        {tr(`cycle.${cycleKey(step.cycle)}`)}
+      </p>
     </li>
   );
 }
@@ -336,6 +383,7 @@ function PreviewStep({
     ? null
     : tr("daApMau", { name: preview.template.name, version: preview.template.version, existing: preview.existingCount, total: preview.steps.length });
   const groups = groupSteps(preview.steps);
+  const counts = applyCounts(preview.steps, selected);
   const people = preview.lead && !preview.members.some((m) => m.id === preview.lead?.id) ? [preview.lead, ...preview.members] : preview.members;
   const personOptions: CustomSelectOption[] = people.map((m) => ({ value: m.id, label: m.name }));
   const rowOptions: CustomSelectOption[] = [{ value: "", label: tlLibText("PIC_EMPTY_LABEL") }, ...personOptions];
@@ -353,6 +401,11 @@ function PreviewStep({
         {customerLabel && (
           <p className="mt-0.5">
             {tr("khach2")} <span className="font-semibold text-slate-900">{customerLabel}</span>
+          </p>
+        )}
+        {preview.brand && (
+          <p className="mt-0.5" data-apply-template-brand-name>
+            {tr("nhanHang2")} <span className="font-semibold text-slate-900">{preview.brand.name}</span>
           </p>
         )}
       </div>
@@ -411,24 +464,47 @@ function PreviewStep({
           </p>
         )}
       </div>
+      {/* OGS-215 (W08): 3 ô đếm Việc chính · Việc con · Việc lặp lại. */}
+      <div data-apply-template-counts className="grid grid-cols-3 gap-2">
+        {(["main", "sub", "recurring"] as const).map((k) => (
+          <div key={k} className="rounded-lg border border-slate-200 px-3 py-2">
+            <p className="text-[18px] font-semibold tabular-nums text-slate-900" data-count={k}>
+              {counts[k]}
+            </p>
+            <p className="text-[12px] text-slate-600">{tr(`count.${k}`)}</p>
+          </div>
+        ))}
+      </div>
+      {counts.recurring > 0 && <p className="text-[12px] text-slate-600">{tr("viecLapGhiChu")}</p>}
       <div className="space-y-3">
+        <div className="hidden grid-cols-[auto_minmax(0,1fr)_12rem_7.5rem_6.5rem] gap-x-3 px-3 text-[12px] font-semibold text-slate-500 sm:grid" aria-hidden>
+          <span className="w-4" />
+          <span>{tr("cotViec")}</span>
+          <span>{tr("cotPic")}</span>
+          <span>{tr("cotHan")}</span>
+          <span>{tr("cotLapLai")}</span>
+        </div>
         {groups.map((g) => (
           <section key={g.name} aria-label={g.name}>
             <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-slate-500">{g.name}</h3>
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-              {g.steps.map((s) => (
-                <StepRow
-                  key={s.id}
-                  step={s}
-                  pic={assignees[s.id] ?? ""}
-                  onPic={(v) => onAssignee(s.id, v)}
-                  picOptions={rowOptions}
-                  startDate={startDate}
-                  checked={selected.has(s.id)}
-                  onToggle={() => onToggle(s.id)}
-                  disabled={disabled}
-                />
-              ))}
+              {g.steps.map((s) => {
+                const parentPic = s.parentId ? people.find((m) => m.id === assignees[s.parentId ?? ""])?.name ?? tlLibText("PIC_EMPTY_LABEL") : null;
+                return (
+                  <StepRow
+                    key={s.id}
+                    step={s}
+                    pic={assignees[s.id] ?? ""}
+                    onPic={(v) => onAssignee(s.id, v)}
+                    picOptions={rowOptions}
+                    picLabel={parentPic}
+                    checked={selected.has(s.id)}
+                    parentChecked={!s.parentId || selected.has(s.parentId) || !!preview.steps.find((p) => p.id === s.parentId)?.existing}
+                    onToggle={() => onToggle(s.id)}
+                    disabled={disabled}
+                  />
+                );
+              })}
             </ul>
           </section>
         ))}
@@ -476,6 +552,8 @@ export function ApplyTemplateDialog({
   const [customerId, setCustomerId] = useState(lockedCustomerId ?? "");
   const [projects, setProjects] = useState<TemplateProjectOption[] | null>(null);
   const [projectId, setProjectId] = useState("");
+  const [brands, setBrands] = useState<TemplateBrandOption[] | null>(null);
+  const [brandId, setBrandId] = useState("");
   const [targetNotice, setTargetNotice] = useState<string | null>(null);
   const [preview, setPreview] = useState<TemplatePreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -493,11 +571,12 @@ export function ApplyTemplateDialog({
   const loadPreview = async (
     keep: boolean,
     ids: { versionId: string; projectId: string; customerId: string } = { versionId, projectId, customerId },
+    start: string = startDate,
   ) => {
     setLoadingPreview(true);
     setError(null);
     try {
-      const data = await previewTemplateApplication(ids.versionId, ids.projectId, ids.customerId || null);
+      const data = await previewTemplateApplication(ids.versionId, ids.projectId, ids.customerId || null, { brandId: brandId || null, startDate: start });
       const open = pendingStepIds(data.steps, data.steps.filter((s) => s.existing).map((s) => s.id));
       const people = new Set(data.members.map((m) => m.id).concat(data.lead ? [data.lead.id] : []));
       const fresh = initialAssignees(data.steps, data.lead?.id);
@@ -521,12 +600,18 @@ export function ApplyTemplateDialog({
 
   useEffect(() => {
     let alive = true;
-    Promise.all([listProcessTemplates(), listTemplateCustomers(), lockedCustomerId ? listTemplateProjects(lockedCustomerId) : Promise.resolve(null)])
-      .then(([cat, cus, prj]) => {
+    Promise.all([
+      listProcessTemplates(),
+      listTemplateCustomers(),
+      lockedCustomerId ? listTemplateProjects(lockedCustomerId) : Promise.resolve(null),
+      lockedCustomerId ? listTemplateBrands(lockedCustomerId).catch(() => []) : Promise.resolve(null),
+    ])
+      .then(([cat, cus, prj, brs]) => {
         if (!alive) return;
         setCatalog(cat);
         setCustomers(cus);
         if (prj && projectsRequest.current === 0) setProjects(prj);
+        if (brs && projectsRequest.current === 0) setBrands(brs);
         if (!preset) return;
         const template = cat.templates.find((t) => t.name === preset.templateName);
         if (!template) {
@@ -558,7 +643,19 @@ export function ApplyTemplateDialog({
   const shownTemplates = useMemo(() => (catalog ? filterTemplatesByCategory(catalog.templates, categoryId) : []), [catalog, categoryId]);
   const pending = useMemo(() => (preview ? pendingStepIds(preview.steps, preview.steps.filter((s) => s.existing).map((s) => s.id)) : []), [preview]);
   const selectedIds = pending.filter((id) => selected.has(id));
-  const selectedCount = selectedIds.length;
+  // OGS-215: việc chính = dòng không có cha; mục con chỉ gửi khi dòng cha của nó cũng tích (hoặc đã có).
+  const parentOf = useMemo(() => new Map((preview?.steps ?? []).map((s) => [s.id, s.parentId ?? null])), [preview]);
+  const mainSelectedIds = selectedIds.filter((id) => !parentOf.get(id));
+  const submitIds = selectedIds.filter((id) => {
+    const parent = parentOf.get(id);
+    return !parent || selected.has(parent);
+  });
+  const selectedCount = mainSelectedIds.length;
+  // Nhãn đang chọn → chỉ dự án của nhãn đó hoặc dự án chưa gắn nhãn.
+  const shownProjects = useMemo(
+    () => (projects && brandId ? projects.filter((p) => !p.brandId || p.brandId === brandId) : projects),
+    [projects, brandId],
+  );
 
   const close = () => {
     if (!submitting) onClose();
@@ -576,9 +673,18 @@ export function ApplyTemplateDialog({
     setCustomerId(value);
     setProjectId("");
     setProjects(null);
+    setBrands(null);
+    setBrandId("");
     setTargetNotice(null);
     setError(null);
     if (!value) return;
+    listTemplateBrands(value)
+      .then((rows) => {
+        if (request === projectsRequest.current) setBrands(rows);
+      })
+      .catch(() => {
+        if (request === projectsRequest.current) setBrands([]);
+      });
     // Đổi khách nhanh: chỉ nhận kết quả của lần chọn mới nhất (danh sách của khách cũ về muộn thì bỏ).
     listTemplateProjects(value)
       .then((rows) => {
@@ -604,7 +710,21 @@ export function ApplyTemplateDialog({
 
   const changeBulkPic = (value: string) => {
     setBulkPic(value);
-    setAssignees((prev) => applyBulkPic(prev, selectedIds, value));
+    setAssignees((prev) => applyBulkPic(prev, mainSelectedIds, value));
+  };
+
+  const changeBrand = (value: string) => {
+    setBrandId(value);
+    setError(null);
+    // Dự án đang chọn thuộc nhãn khác → bỏ chọn.
+    const current = projects?.find((p) => p.id === projectId);
+    if (value && current?.brandId && current.brandId !== value) setProjectId("");
+  };
+
+  const changeStartDate = (value: string) => {
+    setStartDate(value);
+    // Hạn / kỳ của từng dòng tính theo Ngày bắt đầu → tải lại xem trước (giữ PIC / việc đã tích).
+    if (preview && /^\d{4}-\d{2}-\d{2}$/.test(value)) void loadPreview(true, undefined, value);
   };
 
   const submit = async () => {
@@ -617,8 +737,9 @@ export function ApplyTemplateDialog({
         projectId: preview.project.id,
         customerId: customerId || null,
         startDate,
-        stepIds: selectedIds,
-        assignees: Object.fromEntries(selectedIds.map((id) => [id, assignees[id] || null])),
+        brandId: brandId || null,
+        stepIds: submitIds,
+        assignees: Object.fromEntries(mainSelectedIds.map((id) => [id, assignees[id] || null])),
         commerceRecordId: preset?.commerceRecordId ?? null,
       });
       setResult(res);
@@ -637,7 +758,7 @@ export function ApplyTemplateDialog({
     setStep((s) => (s === 3 ? 2 : 1));
   };
 
-  const missingPic = preview ? stepsMissingPic(preview.steps, selectedIds, assignees).length : 0;
+  const missingPic = preview ? stepsMissingPic(preview.steps, mainSelectedIds, assignees).length : 0;
   const blocked = !preview || !!preview.blocker || missingPic > 0;
   const canSubmit = canSubmitApply({ selectedCount, pendingCount: pending.length, startDate, blocked, submitting });
   const customerLabel = (() => {
@@ -686,7 +807,10 @@ export function ApplyTemplateDialog({
           customerId={customerId}
           onCustomer={changeCustomer}
           customerLocked={!!lockedCustomerId}
-          projects={projects}
+          brands={brands}
+          brandId={brandId}
+          onBrand={changeBrand}
+          projects={shownProjects}
           projectId={projectId}
           onProject={(v) => {
             setProjectId(v);
@@ -711,7 +835,7 @@ export function ApplyTemplateDialog({
         onBulkPic={changeBulkPic}
         missingPicCount={missingPic}
         startDate={startDate}
-        onStartDate={setStartDate}
+        onStartDate={changeStartDate}
         selected={selected}
         selectedCount={selectedCount}
         onToggle={toggle}
@@ -720,7 +844,7 @@ export function ApplyTemplateDialog({
     );
     primary = (
       <button type="button" data-apply-template-submit disabled={!canSubmit} onClick={() => void submit()} className={SUBMIT_BUTTON}>
-        {pending.length === 0 ? tr("daDuViec") : submitting ? tr("dangTaoViec") : tr("taoSoViec", { count: selectedCount })}
+        {pending.length === 0 ? tr("daDuViec") : submitting ? tr("dangTaoViec") : tr("xacNhanApMau")}
       </button>
     );
   }

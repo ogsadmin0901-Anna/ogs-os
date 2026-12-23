@@ -161,7 +161,7 @@ DO $$ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'process_template_step_pic_role_check') THEN
     ALTER TABLE "process_template_step" ADD CONSTRAINT "process_template_step_pic_role_check"
-      CHECK ("picRole" IS NULL OR "picRole" IN ('PROJECT_LEAD'));
+      CHECK ("picRole" IS NULL OR "picRole" IN ('PROJECT_LEAD', 'BRAND_OWNER'));
   END IF;
 END $$;
 
@@ -177,7 +177,9 @@ CREATE TRIGGER "process_template_version_immutable"
 
 DROP TRIGGER IF EXISTS "process_template_step_immutable" ON "process_template_step";
 CREATE TRIGGER "process_template_step_immutable"
-  BEFORE UPDATE OF "versionId", "stepKey", "title", "groupName", "order", "offsetDays", "picRole", "description" ON "process_template_step"
+  -- OGS-215: thêm các trường checklist E-com (chu kỳ, mã hạn, giờ hạn, sàn, nhóm, bước cha).
+  BEFORE UPDATE OF "versionId", "stepKey", "title", "groupName", "order", "offsetDays", "picRole", "description",
+    "cycle", "due_code", "due_offset", "due_time", "platform", "group", "parent_step_key" ON "process_template_step"
   FOR EACH ROW EXECUTE FUNCTION "process_template_version_immutable"();
 
 -- ── Data Hub · Từ điển KPI (OGS-83): phiên bản KPI và số đã chốt tạo xong KHÔNG sửa ─────────────────────────────────────

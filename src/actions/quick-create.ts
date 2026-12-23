@@ -6,6 +6,7 @@
 // Khách (OGS-57) / Deal (OGS-60) dùng lại ở thanh trên, điền sẵn dự án cho Task (projectId — OGS-163: việc vào Epic chung của dự án).
 
 import { z } from "zod";
+import { REMIND_BEFORE, recurrenceInputSchema } from "@/lib/recurrence/recurrence-model";
 import { quickCreateExtraShape } from "@/lib/quick-create-extra";
 import { db } from "@/lib/db";
 import { customerViewWhere } from "@/lib/tasks/work-view-model";
@@ -182,6 +183,9 @@ const createSchema = z.strictObject({
   idempotencyKey: z.string().max(200).optional(),
   /** OGS-175: việc Riêng tư — chỉ người tạo thấy; planWorkItemCreate chặn người làm khác người tạo. */
   isPrivate: z.boolean().optional(),
+  /** OGS-215: khối "Lặp lại & nhắc việc" — hàm lõi kiểm + lưu quy tắc (recurrence-model.ts). */
+  recurrence: recurrenceInputSchema.optional(),
+  remindBefore: z.enum(REMIND_BEFORE).optional(),
 });
 
 /**

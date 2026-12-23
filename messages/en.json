@@ -53,6 +53,45 @@
         },
         "loading": {
           "dangTaiTongQuanCEO": "Loading CEO overview"
+        },
+        "processTemplates": {
+          "page": {
+            "tieuDe": "{name} template",
+            "goiY": "Read only. To change it, send a new SOP and an Admin loads it as a new version.",
+            "chuaNap": "The {name} template has not been loaded yet.",
+            "phienBan": "Current version: v{version} · {count} steps",
+            "buoc": "Steps",
+            "cotBuoc": "Step",
+            "cotChuKy": "Cycle",
+            "cotHan": "Due code",
+            "cotGio": "Due time",
+            "cotSan": "Marketplace",
+            "cotNhom": "Group",
+            "cotPic": "PIC",
+            "lichSu": "Version history",
+            "cotPhienBan": "Version",
+            "cotNguoiNap": "Loaded by",
+            "cotLuc": "At",
+            "cotGhiChu": "Note",
+            "cycle": {
+              "once": "Once",
+              "daily": "Daily",
+              "weekly": "Weekly",
+              "monthly": "Monthly",
+              "campaign": "Per campaign",
+              "event": "Per event"
+            },
+            "san": {
+              "all": "All",
+              "shopee": "Shopee",
+              "tiktok": "TikTok Shop"
+            },
+            "pic": {
+              "BRAND_OWNER": "Brand owner",
+              "PROJECT_LEAD": "Project lead"
+            },
+            "viecCon": "Item of {parent}"
+          }
         }
       },
       "error": {
@@ -172,7 +211,8 @@
                       "annexes": "Annexes & PRJ",
                       "plan-budget": "Plan & budget",
                       "projects": "Projects",
-                      "commerce": "Commercial operations"
+                      "commerce": "Commercial operations",
+                      "ops": "Marketplace ops"
                     },
                     "khachCoMa": "{name} ({code})"
                   }
@@ -677,7 +717,8 @@
       "lichSuHieuLucLuong": "Salary effective history",
       "teamCuaToi": "My team",
       "guiGopY": "Send feedback",
-      "nhanHang": "Brands"
+      "nhanHang": "Brands",
+      "mauQuyTrinh": "Process templates"
     },
     "calendar": {
       "productWeek": {
@@ -4818,7 +4859,7 @@
         "stepPreview": "Preview",
         "khongCoAiKhop": "No one matches",
         "khachChuaCoNguoiPhuTrach": "This customer has no owner — choose a PIC for the tasks before creating them.",
-        "chuaCoMauChoLoai": "No templates for this service type yet",
+        "chuaCoMauChoLoai": "No task template for this growth source yet. Send the SOP checklist to add one.",
         "khachChuaCoDuAnXem": "This customer has no projects you can view",
         "daApMau": "This project already uses {name} v{version} ({existing}/{total} items exist)",
         "daDuViec": "All items exist",
@@ -4832,7 +4873,33 @@
         "picCuaViec": "PIC · {title}",
         "picMacDinhKhach": "Default PIC: the customer owner ({name}). You can change each item.",
         "picMacDinhBan": "This customer has no owner — the default PIC is you ({name}). You can change each item.",
-        "conViecChuaCoPic": "{count, plural, one {# item has} other {# items have}} no PIC — choose a PIC before creating."
+        "conViecChuaCoPic": "{count, plural, one {# item has} other {# items have}} no PIC — choose a PIC before creating.",
+        "nhanHang": "Brand",
+        "nhanHang2": "Brand:",
+        "nhanHangGoiY": "Pick a brand to create per-marketplace tasks and block duplicates in the period.",
+        "khongChonNhan": "No brand",
+        "khongTimThayNhan": "No brand found",
+        "daCoTrongKy": "Already in this period · {code}",
+        "hanNgan": "Due:",
+        "cycle": {
+          "once": "Once",
+          "daily": "Daily",
+          "weekly": "Weekly",
+          "monthly": "Monthly",
+          "campaign": "Per campaign",
+          "event": "Per event"
+        },
+        "count": {
+          "main": "Main tasks",
+          "sub": "Subtasks",
+          "recurring": "Recurring tasks"
+        },
+        "viecLapGhiChu": "Recurring tasks are created for this period only. To generate every period, turn them on in the brand's Marketplace ops tab.",
+        "cotViec": "Task",
+        "cotPic": "PIC",
+        "cotHan": "Due",
+        "cotLapLai": "Repeat",
+        "xacNhanApMau": "Confirm apply template"
       },
       "collapsible": {
         "moTatCa": "Expand all",
@@ -5916,6 +5983,58 @@
         "chuaThemDuocNhan": "Couldn't add the brand — try again",
         "dichVu": "Service",
         "khongChonDichVu": "No service"
+      },
+      "recurrence": {
+        "tieuDe": "Repeat & reminders",
+        "lapLai": "Repeat",
+        "nhacTruoc": "Remind before",
+        "lapVaoThu": "Repeat on",
+        "chonItNhatMotThu": "Pick at least one weekday",
+        "ngayTrongThang": "Day of month",
+        "ngayCuoiThang": "Last day of month",
+        "moi": "Every",
+        "soLan": "Number",
+        "donVi": "Unit",
+        "ketThuc": "Ends",
+        "denNgay": "End date",
+        "soLanLap": "Occurrences",
+        "ghiChu": "Each period creates a new task with the same content, never a duplicate of a task created manually in the same period. Stops from the next period if the owner leaves.",
+        "kind": {
+          "none": "Does not repeat",
+          "daily": "Daily",
+          "weekly": "Weekly",
+          "monthly": "Monthly",
+          "quarterly": "Quarterly",
+          "yearly": "Yearly",
+          "custom": "Custom"
+        },
+        "remind": {
+          "none": "No reminder",
+          "15m": "15 minutes",
+          "1h": "1 hour",
+          "1d": "1 day",
+          "3d": "3 days"
+        },
+        "weekday": {
+          "1": "Mon",
+          "2": "Tue",
+          "3": "Wed",
+          "4": "Thu",
+          "5": "Fri",
+          "6": "Sat",
+          "7": "Sun"
+        },
+        "unit": {
+          "day": "days",
+          "week": "weeks",
+          "month": "months",
+          "year": "years"
+        },
+        "end": {
+          "never": "Never",
+          "until": "On a date",
+          "count": "After a number of times"
+        }
       }
     },
     "richTextEditor": {
@@ -7376,6 +7495,40 @@
           "luuLanCuoi": "Last saved {time} by {name}",
           "chuaCoBrief": "This brand has no brief yet — fill it in and click Save.",
           "luu": "Save"
+        },
+        "ops": {
+          "tieuDe": "Marketplace ops",
+          "goiY": "Turn task groups on per marketplace — daily / weekly / monthly tasks for the current period are generated from the {name} template.",
+          "xemMau": "View ops template",
+          "chiXem": "Only a Manager or Admin can change this — view only.",
+          "cotNhom": "Task group",
+          "platform": {
+            "shopee": "Shopee",
+            "tiktok": "TikTok Shop"
+          },
+          "group": {
+            "OPS": "Operations",
+            "CAM": "Campaigns",
+            "ADS": "Ads",
+            "LIVE": "Livestream",
+            "AFF_VID": "Affiliate & video",
+            "REP": "Reports"
+          },
+          "batNhomTrenSan": "Turn on {group} on {platform}",
+          "prj": "Project (PRJ) for tasks",
+          "chuaChonPrj": "No PRJ selected",
+          "prjDaDong": "{label} (closed)",
+          "chuaCoPrjNao": "This brand has no PRJ yet — create one in the Annexes & PRJ tab.",
+          "khongTimThayPrj": "No PRJ found",
+          "prjGoiY": "Suggested: the brand's newest running PRJ. Click Save to use it.",
+          "canhBaoChuaCoPrj": "No running PRJ — no tasks are generated and the brand owner is reminded each period.",
+          "canhBaoPrjDaDong": "The PRJ is closed — no tasks are generated. Pick a running PRJ.",
+          "luatSinh": "Only the current period is generated, no catch-up. No daily / weekly tasks on holidays or weekends (except double-sale days like 11/11); monthly tasks move to the next working day. Unticking stops future periods; existing tasks stay.",
+          "capNhat": "Last updated: {name} · {at}",
+          "luu": "Save",
+          "sinhKyNay": "Generate this period",
+          "daLuu": "Marketplace ops saved",
+          "daSinh": "Generated {created} tasks · skipped {skipped} already in this period"
         }
       }
     },
