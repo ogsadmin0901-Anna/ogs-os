@@ -10745,8 +10745,8 @@
         "report": {
           "period": "Period",
           "department": "Department",
-          "allDepartments": "All",
-          "export": "Export Excel",
+          "allDepartments": "All departments",
+          "export": "Export Excel (HR Master format)",
           "exporting": "Exporting…",
           "lock": "Lock period",
           "locked": "Locked",
@@ -10756,10 +10756,10 @@
           "lockConfirm": "Lock period",
           "locking": "Locking…",
           "lockedToast": "Locked period {period}",
-          "attendanceTitle": "Attendance",
-          "attendanceNote": "Numbers will appear once Check IN / OUT data is connected.",
-          "otTitle": "OT",
-          "otNote": "OT hours only count approved requests.",
+          "attendanceTitle": "Attendance report · period {period}",
+          "attendanceNote": "Numbers will appear once the Attendance module has working-day rules.",
+          "otTitle": "OT report · period {period}",
+          "otNote": "Compiled from Check IN OUT and OT requests approved at all 3 levels. Columns follow the HR Master file (tab 04 Attendance, 05 Timesheet Import). OT pay is not shown here; it is calculated in payroll with separate access.",
           "lockedNote": "Period locked. Hours come from the saved snapshot.",
           "empty": "No employees match this filter",
           "emptyHint": "Change Period or Department to view.",
@@ -10778,9 +10778,20 @@
             "otHoliday": "Holiday OT hours",
             "otTotal": "Total approved hours",
             "pending": "Pending requests"
+          },
+          "none": "Not available",
+          "cards": {
+            "label": "Summary for period {period}",
+            "stdDays": "Standard days",
+            "late": "Late check-ins",
+            "otApproved": "Approved OT hours",
+            "otLockedHint": "From the locked snapshot",
+            "pending": "Pending OT requests",
+            "pendingHint": "Awaiting Manager, HR or CEO"
           }
         }
-      }
+      },
+      "late": "Late"
     },
     "companyHub": {
       "filters": {

@@ -544,7 +544,8 @@ export function toOtRequestApi(r: OtRequestRowLike): OtRequestApi {
   };
 }
 
-export interface OtReportApi {
+/** Số liệu báo cáo dùng cho Excel (12 cột) — không có số vào trễ. */
+export interface OtReportData {
   period: string;
   /** Kỳ đã khoá (đọc từ bản chốt). */
   locked: boolean;
@@ -553,4 +554,46 @@ export interface OtReportApi {
   rows: OtReportRow[];
   /** Tổng phiếu đang chờ trong kỳ (theo bộ lọc). */
   pending_total: number;
+}
+
+export interface OtReportApi extends OtReportData {
+  /** Số lần vào trễ trong kỳ (OGS-193): đếm từ attendance_logs của người đang lọc. KHÔNG xuất Excel. */
+  late_count: number;
+}
+
+// ---------- 4 thẻ trên báo cáo (OGS-193) ----------
+
+/** Số gặp nhiều nhất (bỏ null); bằng lượt thì lấy số lớn hơn. Không có số nào → null ("Chưa có"). */
+export function mostCommonValue(values: readonly (number | null)[]): number | null {
+  const counts = new Map<number, number>();
+  for (const v of values) if (v !== null && Number.isFinite(v)) counts.set(v, (counts.get(v) ?? 0) + 1);
+  let best: number | null = null;
+  let bestCount = 0;
+  for (const [v, c] of counts) {
+    if (c > bestCount || (c === bestCount && best !== null && v > best)) {
+      best = v;
+      bestCount = c;
+    }
+  }
+  return best;
+}
+
+export interface OtReportSummary {
+  /** Công chuẩn kỳ = std_days gặp nhiều nhất trong các dòng đang lọc; mọi dòng null → null. */
+  std_days: number | null;
+  /** Vào trễ trong kỳ (0 thật vẫn là 0). */
+  late_count: number;
+  /** Tổng giờ OT đã duyệt (hoặc bản chốt khi kỳ đã khoá) của các dòng đang lọc. */
+  ot_approved_h: number;
+  /** Phiếu OT đang chờ (Chờ Manager / HR / CEO). */
+  pending_total: number;
+}
+
+export function reportSummaryOf(report: Pick<OtReportApi, "rows" | "late_count" | "pending_total">): OtReportSummary {
+  return {
+    std_days: mostCommonValue(report.rows.map((r) => r.std_days)),
+    late_count: report.late_count,
+    ot_approved_h: report.rows.reduce((cents, r) => cents + toCents(r.ot_total_h), 0) / 100,
+    pending_total: report.pending_total,
+  };
 }

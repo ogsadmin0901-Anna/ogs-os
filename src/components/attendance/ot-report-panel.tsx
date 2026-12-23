@@ -7,14 +7,16 @@ import { useLocale, useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { MonthPicker } from "@/components/ui/month-picker";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { OsTable, SectionCard, type OsColumn } from "@/components/os/os-ui";
+import { KpiCard, KpiGrid, OsTable, SectionCard, type OsColumn } from "@/components/os/os-ui";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
 import { OT_BTN_PRIMARY, OT_BTN_SECONDARY, OtAlert, formatOtHours, otCall, useOtErrorText } from "@/components/attendance/ot-shared";
-import { exportFileName, type OtReportApi, type OtReportRow } from "@/lib/attendance/ot-model";
+import { exportFileName, reportSummaryOf, type OtReportApi, type OtReportRow } from "@/lib/attendance/ot-model";
 
 // Tab "Báo cáo" (People, CEO — OGS-195, W40): lọc Kỳ (YYYY-MM, mặc định tháng này giờ VN) + Bộ phận (Tất cả / Sơ đồ tổ chức). Bảng Chấm
-// công (cột số để trống tới khi nối Check IN / OUT) + bảng OT (chỉ tính phiếu Đã duyệt; Phiếu đang chờ đếm phiếu Chờ…). Xuất Excel đúng
-// bộ lọc (12 cột tab 05 Timesheet Import). Khoá kỳ chỉ People thấy; kỳ đã khoá hiện nhãn "Đã khoá". Không có số tiền.
+// công (cột số "Chưa có" tới khi module Chấm công có quy tắc tính công) + bảng OT (chỉ tính phiếu Đã duyệt; Phiếu đang chờ đếm phiếu
+// Chờ…). Xuất Excel đúng bộ lọc (12 cột tab 05 Timesheet Import). Khoá kỳ chỉ People thấy; kỳ đã khoá hiện nhãn "Đã khoá". Không có số tiền.
+// OGS-193: DÙNG CHUNG cho /attendance?tab=report và tab CEO /ceo?tab=attendance — 4 thẻ (Công chuẩn kỳ · Vào trễ trong kỳ · Giờ OT đã
+// duyệt · Phiếu OT đang chờ), kỳ trong tiêu đề 2 bảng, ghi chú Mockup dưới bảng OT.
 
 const REPORT_URL = "/api/v1/attendance/ot/report";
 const EXPORT_URL = "/api/v1/attendance/ot/report/export";
@@ -108,7 +110,10 @@ export function OtReportPanel({
 
   const view = report && report.period === period && report.department === department ? report : null;
   const empty = t("empty");
-  const blank = (v: number | null) => (v === null ? empty : formatOtHours(v, locale));
+  const none = t("report.none");
+  // Cột chấm công không có số → "Chưa có" (không hiện 0 — OGS-193 AC6).
+  const blank = (v: number | null) => (v === null ? none : formatOtHours(v, locale));
+  const summary = view ? reportSummaryOf(view) : null;
   const hours = (v: number) => <span className="tabular-nums">{formatOtHours(v, locale)}</span>;
   const empId = (r: OtReportRow) => <span className="tabular-nums">{r.emp_id ?? empty}</span>;
 
@@ -186,15 +191,33 @@ export function OtReportPanel({
         </div>
       )}
 
-      <SectionCard title={t("report.attendanceTitle")} subtitle={t("report.attendanceNote")}>
+      {summary && view && (
+        <section data-ot-report-cards aria-label={t("report.cards.label", { period })} className="mb-[var(--os-block-gap)]">
+          <KpiGrid cols={4}>
+            <KpiCard label={t("report.cards.stdDays")} value={summary.std_days === null ? none : formatOtHours(summary.std_days, locale)} />
+            <KpiCard label={t("report.cards.late")} value={formatOtHours(summary.late_count, locale)} />
+            <KpiCard
+              label={t("report.cards.otApproved")}
+              value={formatOtHours(summary.ot_approved_h, locale)}
+              hint={view.locked ? t("report.cards.otLockedHint") : undefined}
+            />
+            <KpiCard label={t("report.cards.pending")} value={formatOtHours(summary.pending_total, locale)} hint={t("report.cards.pendingHint")} />
+          </KpiGrid>
+        </section>
+      )}
+
+      <SectionCard title={t("report.attendanceTitle", { period })} subtitle={t("report.attendanceNote")}>
         {body((v) => (
           <OsTable columns={attendanceColumns} rows={v.rows} rowKey={(r) => r.emp_key} />
         ))}
       </SectionCard>
-      <SectionCard title={t("report.otTitle")} subtitle={view?.locked ? t("report.lockedNote") : t("report.otNote")}>
+      <SectionCard title={t("report.otTitle", { period })} subtitle={view?.locked ? t("report.lockedNote") : undefined}>
         {body((v) => (
           <OsTable columns={otColumns} rows={v.rows} rowKey={(r) => r.emp_key} />
         ))}
+        <p data-ot-report-note className="mt-3 text-[12px] text-os-muted">
+          {t("report.otNote")}
+        </p>
       </SectionCard>
 
       <ConfirmDialog

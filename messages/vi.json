@@ -10745,8 +10745,8 @@
         "report": {
           "period": "Kỳ",
           "department": "Bộ phận",
-          "allDepartments": "Tất cả",
-          "export": "Xuất Excel",
+          "allDepartments": "Tất cả bộ phận",
+          "export": "Xuất Excel theo file HR Master",
           "exporting": "Đang xuất…",
           "lock": "Khoá kỳ",
           "locked": "Đã khoá",
@@ -10756,10 +10756,10 @@
           "lockConfirm": "Khoá kỳ",
           "locking": "Đang khoá…",
           "lockedToast": "Đã khoá kỳ {period}",
-          "attendanceTitle": "Chấm công",
-          "attendanceNote": "Các cột số sẽ có khi nối dữ liệu Check IN / OUT.",
-          "otTitle": "OT",
-          "otNote": "Giờ OT chỉ tính phiếu Đã duyệt.",
+          "attendanceTitle": "Báo cáo chấm công · kỳ {period}",
+          "attendanceNote": "Các cột số sẽ có khi phần Chấm công có quy tắc tính công.",
+          "otTitle": "Báo cáo OT · kỳ {period}",
+          "otNote": "Tự tổng hợp từ Check IN OUT và phiếu OT đã duyệt đủ 3 cấp. Cột theo file HR Master (tab 04 Attendance, 05 Timesheet Import). Tiền OT không hiện ở đây, tính trong bảng lương có quyền riêng.",
           "lockedNote": "Kỳ đã khoá. Số giờ lấy từ bản chốt.",
           "empty": "Không có nhân viên nào trong bộ lọc này",
           "emptyHint": "Đổi Kỳ hoặc Bộ phận để xem.",
@@ -10778,9 +10778,20 @@
             "otHoliday": "Giờ OT lễ",
             "otTotal": "Tổng giờ đã duyệt",
             "pending": "Phiếu đang chờ"
+          },
+          "none": "Chưa có",
+          "cards": {
+            "label": "Tóm tắt kỳ {period}",
+            "stdDays": "Công chuẩn kỳ",
+            "late": "Vào trễ trong kỳ",
+            "otApproved": "Giờ OT đã duyệt",
+            "otLockedHint": "Theo bản chốt kỳ",
+            "pending": "Phiếu OT đang chờ",
+            "pendingHint": "Chờ Manager, HR hoặc CEO duyệt"
           }
         }
-      }
+      },
+      "late": "Vào trễ"
     },
     "companyHub": {
       "filters": {

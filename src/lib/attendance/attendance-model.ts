@@ -4,7 +4,9 @@ import { vnDateOnly, vnParts, vnTimeString } from "@/lib/vn-time";
 //  - 1 người 1 dòng mỗi ngày công; ngày công = ngày lịch giờ VN 00:00–23:59 (src/lib/vn-time.ts — work_date lưu UTC-midnight của ngày VN).
 //  - Giờ IN / OUT lấy theo giờ máy chủ, KHÔNG nhận giờ / vị trí từ client.
 //  - Bấm IN / OUT lần 2 → báo đã chấm, không ghi đè. Chưa IN thì không OUT. Qua 0h: ngày cũ chưa OUT giữ trống, không OUT bù.
-//  - Ngày nghỉ, CN, ngày lễ vẫn cho chấm. Không đánh dấu đi muộn / về sớm.
+//  - Ngày nghỉ, CN, ngày lễ vẫn cho chấm. Không đánh dấu về sớm.
+//  - Vào trễ (OGS-193): IN muộn hơn giờ vào ca + ngưỡng (mặc định 09:00 + 30 phút, cấu hình bằng biến môi trường máy chủ) → 1 lần / ngày
+//    công. Áp mọi ngày có IN (chưa có lịch ca). Lịch sử chấm công và thẻ "Vào trễ trong kỳ" của báo cáo dùng chung isLateCheckIn.
 
 /** Trạng thái hôm nay: chưa chấm · đã IN · đã đủ IN + OUT. */
 export type AttendanceState = "none" | "in" | "done";
@@ -131,6 +133,62 @@ export function splitMinutes(total: number): { hours: number; minutes: number } 
   return { hours: Math.floor(total / 60), minutes: total % 60 };
 }
 
+// ---------- Vào trễ (OGS-193) ----------
+
+/** Giờ vào ca + ngưỡng vào trễ (phút). */
+export interface LateConfig {
+  /** Giờ vào ca, phút tính từ 00:00 giờ VN. */
+  shiftStartMin: number;
+  /** IN muộn hơn giờ vào ca quá số phút này mới tính vào trễ. */
+  graceMinutes: number;
+}
+
+/** Số mặc định DUY NHẤT của luật vào trễ (Anna 23/12): vào ca 09:00, ngưỡng 30 phút → IN sau 09:30 là vào trễ. */
+export const DEFAULT_LATE_CONFIG: LateConfig = Object.freeze({ shiftStartMin: 9 * 60, graceMinutes: 30 });
+
+/** Biến môi trường máy chủ đọc cấu hình vào trễ. */
+export const LATE_CONFIG_ENV = { shiftStart: "ATTENDANCE_SHIFT_START", graceMinutes: "ATTENDANCE_LATE_GRACE_MINUTES" } as const;
+
+const MINUTES_PER_DAY = 24 * 60;
+const SHIFT_START_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+const GRACE_RE = /^\d{1,4}$/;
+
+/** "HH:mm" (giờ 0–23) → phút trong ngày; sai dạng / trống → null. */
+export function parseShiftStart(raw: string | null | undefined): number | null {
+  const m = SHIFT_START_RE.exec((raw ?? "").trim());
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/** Số phút ngưỡng (số nguyên 0 tới hết ngày); sai dạng / trống → null. */
+export function parseGraceMinutes(raw: string | null | undefined): number | null {
+  const v = (raw ?? "").trim();
+  if (!GRACE_RE.test(v)) return null;
+  const n = Number(v);
+  return n < MINUTES_PER_DAY ? n : null;
+}
+
+/** Cấu hình vào trễ từ biến môi trường; từng biến thiếu / sai thì lấy số mặc định của biến đó. */
+export function lateConfigFromEnv(env: Readonly<Record<string, string | undefined>>): LateConfig {
+  return {
+    shiftStartMin: parseShiftStart(env[LATE_CONFIG_ENV.shiftStart]) ?? DEFAULT_LATE_CONFIG.shiftStartMin,
+    graceMinutes: parseGraceMinutes(env[LATE_CONFIG_ENV.graceMinutes]) ?? DEFAULT_LATE_CONFIG.graceMinutes,
+  };
+}
+
+/**
+ * Check IN có phải vào trễ không: giờ IN (giờ VN, so theo phút như giờ hiện trên màn — bỏ giây) muộn hơn giờ vào ca + ngưỡng.
+ * Mặc định: 09:30 không trễ, 09:31 trễ. Mỗi ngày công chỉ có 1 IN nên tối đa 1 lần / ngày.
+ */
+export function isLateCheckIn(checkInAt: Date, config: LateConfig): boolean {
+  const p = vnParts(checkInAt);
+  return p.hour * 60 + p.minute > config.shiftStartMin + config.graceMinutes;
+}
+
+/** Số lần vào trễ trong các dòng chấm công (mỗi dòng = 1 ngày công của 1 người). */
+export function countLateCheckIns(rows: readonly { checkInAt: Date }[], config: LateConfig): number {
+  return rows.reduce((n, r) => n + (isLateCheckIn(r.checkInAt, config) ? 1 : 0), 0);
+}
+
 // ---------- Dữ liệu API (snake_case — dùng chung web + App) ----------
 
 export interface AttendanceDayApi {
@@ -139,6 +197,8 @@ export interface AttendanceDayApi {
   check_out_at: string | null;
   /** Phút; null khi chưa OUT. */
   worked_minutes: number | null;
+  /** Vào trễ theo giờ vào ca + ngưỡng của máy chủ (OGS-193). */
+  late: boolean;
 }
 
 export interface AttendanceTodayApi {
@@ -159,12 +219,13 @@ export interface AttendanceMeApi {
   items: AttendanceDayApi[];
 }
 
-export function toAttendanceDayApi(row: AttendanceRowLike): AttendanceDayApi {
+export function toAttendanceDayApi(row: AttendanceRowLike, lateConfig: LateConfig): AttendanceDayApi {
   return {
     work_date: ymdOf(row.workDate),
     check_in_at: row.checkInAt.toISOString(),
     check_out_at: row.checkOutAt ? row.checkOutAt.toISOString() : null,
     worked_minutes: workedMinutes(row.checkInAt, row.checkOutAt),
+    late: isLateCheckIn(row.checkInAt, lateConfig),
   };
 }
 
