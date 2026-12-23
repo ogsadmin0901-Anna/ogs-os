@@ -105,12 +105,15 @@ export type ControlCommand = { kind: "STOP" | "RESUME"; reason: string } | { kin
 export function applyControlCommand(
   flags: AgentControlFlags,
   cmd: ControlCommand,
+  ctx: { hasOwner: boolean } = { hasOwner: true },
 ): { ok: true; action: ControlAction; next: AgentControlFlags; reason: string | null } | { ok: false; error: string } {
   const reason = cmd.reason.trim().slice(0, REASON_MAX);
   if (cmd.kind !== "READONLY") {
     if (!reason) return { ok: false, error: cmd.kind === "STOP" ? "Nhập lý do dừng agent" : "Nhập lý do chạy lại agent" };
     if (cmd.kind === "STOP" && flags.stopped) return { ok: false, error: "Agent đã ở trạng thái Đã dừng" };
     if (cmd.kind === "RESUME" && !flags.stopped) return { ok: false, error: "Agent đang chạy — không cần Chạy lại" };
+    // OGS-206: bật agent phải có Agent owner (người thật) — chặn ở máy chủ, kể cả khi gọi thẳng action.
+    if (cmd.kind === "RESUME" && !canEnable(ctx.hasOwner)) return { ok: false, error: OWNER_REQUIRED_MESSAGE };
     return { ok: true, action: cmd.kind, next: { ...flags, stopped: cmd.kind === "STOP" }, reason };
   }
   if (flags.readOnly === cmd.on) return { ok: false, error: cmd.on ? "Chỉ đọc đã bật" : "Chỉ đọc đã tắt" };
@@ -145,3 +148,164 @@ export const agentProfileSchema = z.object({
 export function changedProfileFields(before: Partial<AgentProfileInput> | null, after: AgentProfileInput): ProfileField[] {
   return PROFILE_FIELDS.filter((f) => (before?.[f] ?? null) !== after[f]);
 }
+
+// ---------- OGS-206: Agent owner + trần chi phí (₫) ----------
+// Agent owner = ô picUserId của hồ sơ (người thật đang hoạt động). Trần mỗi việc / trần tháng là số nguyên ₫ (1–2.000.000.000), CEO đặt;
+// chi phí USD (AgentUsageRun.costUsd, bộ chạy báo) đổi sang ₫ bằng tỷ giá hiện tại trong cấu hình (SystemConfig "agent.cost.usdVndRate")
+// rồi làm tròn. KHÔNG có số trần / tỷ giá mặc định trong code: chưa đặt = không kiểm.
+
+export const OWNER_REQUIRED_MESSAGE = "Cần chọn Agent owner trước khi bật agent";
+export const OWNER_NOT_HUMAN_MESSAGE = "Agent owner phải là tài khoản người thật đang hoạt động";
+export const OWNER_REMOVE_RUNNING_MESSAGE = "Agent đang chạy — Dừng agent trước khi bỏ Agent owner";
+
+/** Bật được agent khi đã có Agent owner. */
+export function canEnable(owner: string | boolean | null | undefined): boolean {
+  return typeof owner === "string" ? owner.trim().length > 0 : owner === true;
+}
+
+/** Bỏ owner (có → không) khi agent đang chạy → từ chối (phải Dừng trước). */
+export function ownerRemovalBlocked(before: { picUserId: string | null; stopped: boolean } | null, nextOwner: string | null): boolean {
+  if (!before?.picUserId || nextOwner) return false;
+  return !before.stopped;
+}
+
+/** Lý do đang dừng. MANUAL = người bấm Dừng; MONTHLY_CAP = OS tự dừng vì chạm trần tháng. */
+export const PAUSE_REASONS = ["MANUAL", "MONTHLY_CAP"] as const;
+export type PauseReason = (typeof PAUSE_REASONS)[number];
+
+export function parsePauseReason(v: unknown): PauseReason | null {
+  return typeof v === "string" && (PAUSE_REASONS as readonly string[]).includes(v) ? (v as PauseReason) : null;
+}
+
+/** Khoá cấu hình tỷ giá USD→₫ (bảng system_config). */
+export const USD_VND_RATE_KEY = "agent.cost.usdVndRate";
+
+export const COST_CAP_MIN = 1;
+export const COST_CAP_MAX = 2_000_000_000;
+/** Tỷ giá tối đa nhận (chặn gõ nhầm thêm số 0) — không phải tỷ giá mặc định. */
+export const USD_VND_RATE_MAX = 10_000_000;
+
+export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export const COST_CAP_INVALID = "Trần chi phí là số nguyên ₫ từ 1 đến 2.000.000.000";
+export const USD_VND_RATE_INVALID = "Tỷ giá USD→₫ phải là số dương";
+
+/**
+ * Ô trần (₫): rỗng / null → null (chưa đặt); số nguyên 1–2.000.000.000 (nhận cả chuỗi "2.000.000" có dấu chấm / phẩy / khoảng trắng
+ * phân cách nghìn). Sai → lỗi.
+ */
+export function parseCostCap(raw: unknown): ParseResult<number | null> {
+  if (raw === null || raw === undefined) return { ok: true, value: null };
+  let n: number;
+  if (typeof raw === "number") n = raw;
+  else if (typeof raw === "string") {
+    const t = raw.replace(/[\s.,₫]/g, "");
+    if (!t) return { ok: true, value: null };
+    if (!/^\d+$/.test(t)) return { ok: false, error: COST_CAP_INVALID };
+    n = Number(t);
+  } else return { ok: false, error: COST_CAP_INVALID };
+  if (!Number.isSafeInteger(n) || n < COST_CAP_MIN || n > COST_CAP_MAX) return { ok: false, error: COST_CAP_INVALID };
+  return { ok: true, value: n };
+}
+
+/** Tỷ giá: số dương (cho phép phần thập phân, dấu "." hoặc ","), ≤ USD_VND_RATE_MAX. Trả chuỗi chuẩn để lưu ("25400.5"). */
+export function parseUsdVndRate(raw: unknown): ParseResult<string> {
+  const text = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim().replace(/\s/g, "").replace(",", ".") : "";
+  if (!/^\d+(\.\d{1,6})?$/.test(text)) return { ok: false, error: USD_VND_RATE_INVALID };
+  const n = Number(text);
+  if (!Number.isFinite(n) || n <= 0 || n > USD_VND_RATE_MAX) return { ok: false, error: USD_VND_RATE_INVALID };
+  return { ok: true, value: String(n) };
+}
+
+/** Giá trị đã lưu → tỷ giá (null = chưa đặt / hỏng → không đổi được sang ₫). */
+export function rateOf(stored: string | null | undefined): number | null {
+  if (!stored) return null;
+  const r = parseUsdVndRate(stored);
+  return r.ok ? Number(r.value) : null;
+}
+
+/** USD → ₫ (làm tròn). Chưa có tỷ giá → null. Lượt không có costUsd tính là 0. */
+export function usdToVnd(usd: number | null | undefined, rate: number | null): number | null {
+  if (rate === null || !(rate > 0)) return null;
+  const v = typeof usd === "number" && Number.isFinite(usd) ? usd : 0;
+  return Math.round(v * rate);
+}
+
+export type CapAction = "blockTask" | "pauseAgent";
+
+export interface CapCheckInput {
+  /** Tỷ giá hiện tại; null = chưa đặt → không kiểm trần nào. */
+  rate: number | null;
+  /** Tổng costUsd của agent trên việc của lượt vừa báo (null = lượt không gắn việc). */
+  taskCostUsd: number | null;
+  /** Tổng costUsd của agent trong tháng dương lịch hiện tại (giờ VN). */
+  monthCostUsd: number;
+  capPerTaskVnd: number | null;
+  capMonthlyVnd: number | null;
+  /** Việc đã ở "Cần người" (hoặc đã Xong) → không chuyển / báo lại. */
+  taskAlreadyBlocked: boolean;
+  /** Agent đang có cờ Dừng (người bấm hay trần tháng) → không dừng / báo lại. */
+  agentStopped: boolean;
+}
+
+/**
+ * Kiểm 2 trần sau mỗi lượt chạy → hành động: [] (none) · "blockTask" (việc sang "Cần người", báo Agent owner) · "pauseAgent" (Dừng agent,
+ * pauseReason MONTHLY_CAP, báo owner + CEO). Có thể cả hai. Chạm trần = chi phí ≥ trần. Lượt đang chạy không bị cắt — chặn từ lượt sau.
+ */
+export function checkCostCaps(i: CapCheckInput): CapAction[] {
+  if (i.rate === null) return [];
+  const out: CapAction[] = [];
+  if (i.capPerTaskVnd !== null && i.taskCostUsd !== null && !i.taskAlreadyBlocked) {
+    const vnd = usdToVnd(i.taskCostUsd, i.rate);
+    if (vnd !== null && vnd >= i.capPerTaskVnd) out.push("blockTask");
+  }
+  if (i.capMonthlyVnd !== null && !i.agentStopped) {
+    const vnd = usdToVnd(i.monthCostUsd, i.rate);
+    if (vnd !== null && vnd >= i.capMonthlyVnd) out.push("pauseAgent");
+  }
+  return out;
+}
+
+/**
+ * CEO lưu Trần tháng mới: agent đang tạm dừng VÌ TRẦN THÁNG tự chạy lại khi trần mới > chi phí tháng hiện tại (₫). Dừng tay (MANUAL),
+ * bỏ trần (null) hay chưa có tỷ giá → không tự chạy lại.
+ */
+export function shouldAutoResume(i: { stopped: boolean; pauseReason: PauseReason | null; newCapMonthlyVnd: number | null; monthCostVnd: number | null }): boolean {
+  return i.stopped && i.pauseReason === "MONTHLY_CAP" && i.newCapMonthlyVnd !== null && i.monthCostVnd !== null && i.newCapMonthlyVnd > i.monthCostVnd;
+}
+
+/** Tỷ lệ chi phí tháng / trần: ≥ 80% → chữ đỏ. Chưa có trần / chưa đổi được ₫ → false. */
+export const COST_WARN_RATIO = 0.8;
+export function costNearCap(costVnd: number | null, capVnd: number | null): boolean {
+  return costVnd !== null && capVnd !== null && capVnd > 0 && costVnd >= capVnd * COST_WARN_RATIO;
+}
+
+// ---------- Tháng dương lịch, giờ Asia/Ho_Chi_Minh (UTC+7, không đổi giờ mùa hè) ----------
+
+const VN_OFFSET_MS = 7 * 3_600_000;
+
+/** "YYYY-MM" của thời điểm `d` theo giờ VN. */
+export function vnMonthOf(d: Date): string {
+  return new Date(d.getTime() + VN_OFFSET_MS).toISOString().slice(0, 7);
+}
+
+/** "YYYY-MM" hợp lệ (năm 2000–2999) → chính nó; sai → null. */
+export function parseMonth(v: unknown): string | null {
+  return typeof v === "string" && /^2\d{3}-(0[1-9]|1[0-2])$/.test(v) ? v : null;
+}
+
+/** Khoảng [from, to) theo UTC của tháng "YYYY-MM" giờ VN. */
+export function vnMonthRange(month: string): { from: Date; to: Date } {
+  const [y, m] = month.split("-").map(Number);
+  return { from: new Date(Date.UTC(y, m - 1, 1) - VN_OFFSET_MS), to: new Date(Date.UTC(y, m, 1) - VN_OFFSET_MS) };
+}
+
+/** Khoảng [from, to) của ngày (giờ VN) chứa `d`. */
+export function vnDayRange(d: Date): { from: Date; to: Date } {
+  const day = new Date(d.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+  const from = new Date(Date.parse(`${day}T00:00:00Z`) - VN_OFFSET_MS);
+  return { from, to: new Date(from.getTime() + 86_400_000) };
+}
+
+/** Số dòng mỗi trang của Nhật ký chi phí. */
+export const COST_LOG_PAGE_SIZE = 50;

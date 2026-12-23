@@ -157,6 +157,13 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chiBanGiaoDuocDeal: "Chỉ bàn giao được deal đang ở nhóm Won (Sign off / Active / Inactive/ Closed)",
   chiBoSungHoacSua: "Chỉ bổ sung hoặc sửa được check-in trong 4 tuần gần nhất.",
   chiCeoAdminDuocSua: "Chỉ CEO / Admin được sửa Agent Control",
+  // OGS-206: Agent owner + trần chi phí + tỷ giá (Hệ thống → Điều khiển Agent).
+  chiCeoDuocLamThaoTacNay: "Chỉ CEO được làm thao tác này",
+  agentOwnerCanChonTruocKhiBat: "Cần chọn Agent owner trước khi bật agent",
+  agentOwnerPhaiLaNguoiThat: "Agent owner phải là tài khoản người thật đang hoạt động",
+  agentOwnerDungAgentTruocKhiBo: "Agent đang chạy — Dừng agent trước khi bỏ Agent owner",
+  tranChiPhiLaSoNguyenDong: "Trần chi phí là số nguyên ₫ từ 1 đến 2.000.000.000",
+  tyGiaUsdVndPhaiLaSoDuong: "Tỷ giá USD→₫ phải là số dương",
   chiCeoAdminDuocSuaB: "Chỉ CEO / Admin được sửa Từ điển KPI",
   chiChangCoDichLa: "Chỉ chặng có đích là OGS mới nối được giao dịch ngân hàng",
   chiChuSoHuuHoac: "Chỉ chủ sở hữu hoặc ADMIN mới xoá được saved query này",

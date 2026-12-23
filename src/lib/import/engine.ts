@@ -137,6 +137,8 @@ export async function rollbackBatch(store: ImportStore, code: string, now: Date 
     return { ok: false, error: `Lô ${batch.code} đã hoàn tác lúc ${batch.rolledBackAt?.toISOString() ?? "?"}`, blockers: [] };
   }
   if (batch.status === "RUNNING") return { ok: false, error: `Lô ${batch.code} đang chạy — chờ chạy xong rồi hoàn tác`, blockers: [] };
+  // OGS-206: lô Nhập dữ liệu lần đầu chưa nhập (Chờ xác nhận) / đã huỷ — không có bản ghi nào để hoàn tác.
+  if (batch.status === "PENDING" || batch.status === "CANCELLED") return { ok: false, error: `Lô ${batch.code} chưa nhập — không có gì để hoàn tác`, blockers: [] };
   // Lô chuyển dữ liệu V6.3 (OGS-182) chỉ sửa giá trị ô, không tạo bản ghi → hoàn tác bằng lệnh riêng (trả ô về giá trị cũ, có người duyệt).
   if (batch.kind === DATA_FIX_KIND) {
     return { ok: false, error: `Lô ${batch.code} là lô chuyển dữ liệu V6.3 — hoàn tác bằng: npm run data:v63 -- rollback --batch ${batch.code} --approved-by "<tên người duyệt>"`, blockers: [] };

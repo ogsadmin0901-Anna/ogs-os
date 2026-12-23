@@ -81,6 +81,11 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
     ],
   },
   { prefix: "serverErrors.brief", words: ["discount", "theme", "concept", "commercial"] },
+  // OGS-206: Hệ thống — "Agent owner" (nhãn Anna chốt cho ô Người phụ trách), tên 5 nguồn dữ liệu đúng Mockup V6.3 màn W12 ("SALES Master",
+  // "HR Master", "FIN Operations", "Financial Model", "Commercial"), cột "Customer_ID" của file mẫu OGS-92, đơn vị USD.
+  { prefix: "components.dataHub.", words: ["owner", "master", "operations", "financial", "model", "commercial", "fin", "hr", "sales", "customer_id", "usd", "reference", "deal", "customer"] },
+  { prefix: "serverErrors.agentOwner", words: ["owner"] },
+  { prefix: "serverErrors.tyGiaUsd", words: ["usd"] },
 ];
 
 function allowedWord(key: string, word: string): boolean {
