@@ -87,7 +87,10 @@ jobs:
           set -e
           S=.next/standalone
           cp -r .next/static "$S/.next/static"
-          cp -r public "$S/public"
+          # Standalone có thể đã tạo sẵn $S/public (vd. pwa-512.png do trace) → "cp -r public $S/public" sẽ lồng thành
+          # public/public và mọi file tĩnh (logo, favicon, sw.js, ảnh agent) bị 404. Chép NỘI DUNG vào.
+          mkdir -p "$S/public"
+          cp -r public/. "$S/public/"
           mkdir -p "$S/node_modules/.prisma/client"
           cp -r node_modules/.prisma/client/. "$S/node_modules/.prisma/client/"
           rm -f "$S"/.env*
