@@ -369,6 +369,8 @@ export function ExpensesTab({
   const columns: OsColumn<ExpenseRow>[] = [
     { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span> },
     { key: "date", header: tr("ngay"), cell: (r) => f.ymd(r.date) },
+    // OGS-202: Hạn thanh toán (không bắt buộc).
+    { key: "due", header: tr("han"), cell: (r) => f.ymd(r.dueDate) },
     { key: "vendor", header: tr("nhaCungCap"), cell: (r) => r.vendorName ?? "—" },
     { key: "desc", header: tr("noiDung"), cell: (r) => <span className="line-clamp-2">{r.description || "—"}</span> },
     { key: "cc", header: tr("costCenter"), mobile: "status", cell: (r) => <CostCenterChip code={r.costCenterCode} /> },

@@ -186,6 +186,8 @@ export interface ExpenseRow {
   bankTransactionId: string | null;
   bankCode: string | null;
   docUrl: string | null;
+  /** OGS-202: Hạn thanh toán (Payment Due Date) "YYYY-MM-DD" — không bắt buộc. */
+  dueDate: string | null;
   /** OGS-203: null = khoản chi cũ "Chưa phân loại". */
   categoryId: string | null;
   categoryName: string | null;
@@ -488,6 +490,8 @@ export const expenseSchema = z.object({
   vatRate,
   bankTransactionId: optionalId,
   docUrl,
+  /** OGS-202: Hạn thanh toán — không bắt buộc (không gửi / trống → null). */
+  dueDate: optionalDay("Hạn thanh toán"),
   /** OGS-203: Category / Sub-category — bắt buộc khi tạo (action kiểm); khoản chi cũ ("Chưa phân loại") sửa được khi còn trống. */
   categoryId: optionalId,
   subCategoryId: optionalId,

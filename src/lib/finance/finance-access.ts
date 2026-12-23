@@ -36,6 +36,22 @@ export async function requireFinanceManage(): Promise<{ session: AuthSession; vi
   return result;
 }
 
+/**
+ * OGS-202: xem 2 tab Bank Reconciliation + AR & AP Tracker (trang, API, loader) = quyền RIÊNG finance.recon.view (catalog cấp cho ceo,
+ * v63_ceo, v63_fin, accountant) VÀ còn quyền xem Finance (để mở được /finance). Không suy theo tên vai trò.
+ */
+export async function canViewFinanceRecon(userId: string): Promise<boolean> {
+  const [recon, viewer] = await Promise.all([can(userId, "finance.recon.view"), financeViewerOf(userId)]);
+  return recon && viewer.canView;
+}
+
+/** Cần quyền xem 2 tab đối soát / công nợ — không có thì ActionError (máy chủ chặn, kể cả gọi thẳng). */
+export async function requireFinanceRecon(): Promise<{ session: AuthSession; viewer: FinanceViewer }> {
+  const result = await requireFinanceView();
+  if (!(await can(result.session.user.id, "finance.recon.view"))) throw new ActionError(FIN_MSG.forbidden);
+  return result;
+}
+
 let seeding: Promise<void> | null = null;
 
 /**

@@ -50,6 +50,10 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   // OGS-201: tên 9 tab Finance đúng nguyên văn Mockup V6.3 màn W09 (Anna 20/12) + "Client" / "Brand" của bộ lọc chung.
   { prefix: "common.financeTab.", words: ["dashboard", "tasks", "revenue", "invoice", "expense", "payment", "bank", "transactions", "reconciliation", "tracker", "financial", "model"] },
   { prefix: "components.finance.frame.", words: V63_NAMES },
+  // OGS-202: 6 cột bảng MAT của Bank Reconciliation đúng nguyên văn Mockup V6.3 màn W09 (Match_ID, Bank_Txn_ID, Doc Type, Doc_ID, Amount
+  // matched, Line Status) + ô lọc "Line Status" của thanh lọc chung.
+  { prefix: "components.finance.recon.cot.", words: ["match", "bank", "txn", "doc", "type", "amount", "matched", "line", "status"] },
+  { prefix: "components.finance.frame.lineStatus", words: ["line", "status"] },
   { prefix: "components.finance.dashboard.", words: V63_NAMES },
   // OGS-204: thanh 5 tab People đúng tên Mockup V6.3 màn W10 ("All Staff", nhãn vùng "People").
   { prefix: "components.hr.hrUi.", words: [...V63_NAMES, "all"] },

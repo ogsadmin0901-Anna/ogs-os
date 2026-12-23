@@ -364,6 +364,8 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
     pitRate: initial?.pitRate ?? 0,
     bankTransactionId: initial?.bankTransactionId ?? "",
     docUrl: initial?.docUrl ?? "",
+    // OGS-202: Hạn thanh toán (Payment Due Date) — không bắt buộc; trống = xếp "Chưa đến hạn" ở AR & AP Tracker.
+    dueDate: initial?.dueDate ?? "",
   });
   // Sub-category vừa thêm bằng "+ Thêm mới" (chưa có trong options tới khi trang làm mới).
   const [added, setAdded] = useState<SubCategoryOption[]>([]);
@@ -428,7 +430,7 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
         <MoneyField label={t("tienTruocVAT")} value={f.amountExVat} onChange={(v) => set("amountExVat", v)} />
         <PercentField label="VAT%" value={f.vatRate} onChange={(v) => set("vatRate", v)} />
         <ReadonlyField label={t("gomVATTuTinh")} value={t("tienD", { value: fmt.vnd(withVat(f.amountExVat ?? 0, vat ?? 0)) })} />
-        <div />
+        <TextField label={t("hanThanhToan")} type="date" value={f.dueDate} onChange={(v) => set("dueDate", v)} />
         <SelectField
           label={t("pitPhanTram")}
           value={String(f.pitRate)}

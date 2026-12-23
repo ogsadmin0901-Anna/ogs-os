@@ -16,8 +16,11 @@ const SQL_FILE = "prisma/sql/2026-12-10-ogs87-ceo-hr-perms.sql";
 // OGS-166: khoá của bảng quyền V6.3 chỉ cấp cho 5 vai trò v63_* — vai trò CEO cũ không đổi (AC7), nên không tính ở đây.
 const VIEW_KEYS = PERMISSIONS.map((p) => p.key).filter((k) => k.endsWith(".view") && !V63_PERMISSION_KEYS.includes(k));
 const STAFF_ROLES = ["qa", "dev", "sale", "operation"] as const;
-/** *.view thêm sau OGS-87 — CEO được cấp ở DB bằng prisma/sql/2026-12-11-ogs146-projects-datahub-view.sql (OGS-146). */
-const LATER_VIEW_KEYS = ["projects.view", "datahub.view", "hr.view"] as const;
+/**
+ * *.view thêm sau OGS-87 — CEO được cấp ở DB bằng prisma/sql/2026-12-11-ogs146-projects-datahub-view.sql (OGS-146) và
+ * prisma/sql/2026-12-23-ogs202-expense-due-date-recon-perm.sql (OGS-202: finance.recon.view).
+ */
+const LATER_VIEW_KEYS = ["projects.view", "datahub.view", "hr.view", "finance.recon.view"] as const;
 
 const userWith = (roleKey: string): UserGrants => ({ isAdmin: false, isSystem: false, keys: new Set(DEFAULT_ROLE_GRANTS[roleKey]) });
 const can = (roleKey: string, perm: PermissionKey) => hasPermission(userWith(roleKey), perm);
