@@ -21,6 +21,7 @@ import { BrandBudgetPanel } from "@/components/sales/brand/brand-budget-panel";
 import { BrandLockLine } from "@/components/sales/brand/brand-steps";
 import { BrandBriefPanel } from "@/components/sales/brand/brand-brief-panel";
 import { brandBriefFor } from "@/lib/crm/brand-brief-server";
+import { proposalDraftFor } from "@/lib/crm/proposal-draft-server";
 import { BrandSalesTargetPanel } from "@/components/sales/brand/brand-sales-target-panel";
 import { brandSalesViewFor } from "@/lib/crm/brand-sales-target-server";
 
@@ -112,9 +113,13 @@ async function renderTab(tab: BrandTab, title: string, data: BrandPageData, sess
         <BrandTaskTable rows={tasks.preSign} variant="pre-sign" title={title} note={t("tasks.tab5GhiChu")} />
       );
     }
-    case "brief":
+    case "brief": {
       // Đã qua resolveBrandTab (tab khoá → không tới đây, không tải brief); brandBriefFor kiểm lại quyền (isCommercialScope + canOpenCustomer).
-      return <BrandBriefPanel initial={await brandBriefFor(session, data.brand.id)} />;
+      // OGS-200: khối Bản DRAFT chỉ tải khi can_draft (CEO / Manager rà báo giá) — proposalDraftFor kiểm lại quyền.
+      const brief = await brandBriefFor(session, data.brand.id);
+      const draft = brief.can_draft ? await proposalDraftFor(session, data.brand.id) : null;
+      return <BrandBriefPanel initial={brief} initialDraft={draft} />;
+    }
     case "quotes":
       // Khối Báo giá OGS-176 sắp lại theo Mockup — nút / quyền giữ nguyên, máy chủ kiểm lại (quote-server.ts).
       return <BrandQuotesPanel customerId={data.customer.id} brandId={data.brand.id} />;

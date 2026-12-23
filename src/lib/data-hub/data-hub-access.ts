@@ -14,21 +14,26 @@ import { DATA_HUB_DENIED, DATA_HUB_VIEW_PERMISSION } from "@/lib/rbac/project-ga
 //  - datahub.agent.manage: sửa hồ sơ, Dừng / Chạy lại, Chỉ đọc.  datahub.kpi.manage: KPI, phiên bản, chốt số, nơi dùng.
 //  - datahub.formula.view: công thức nội bộ — không có thì loader KHÔNG gửi công thức xuống trình duyệt.
 //  - Admin hệ thống: có cả 3 qua bypass (can()). Bot (route /api/agent) và MCP: chặn hẳn — bot không tự gỡ cờ của mình.
+//  - OGS-206 datahub.ceo.manage ("CEO"): sửa trần chi phí agent + tỷ giá USD→₫, xác nhận nhập / hoàn tác lô Nhập dữ liệu lần đầu. Quyền
+//    "chỉ gán" (EXPLICIT_ONLY_PERMISSIONS) — chỉ vai CEO V6.3, Admin KHÔNG tự có.
 
 export interface DataHubViewer {
   userId: string;
   canManageAgents: boolean;
   canManageKpi: boolean;
   canViewFormula: boolean;
+  /** OGS-206: CEO (datahub.ceo.manage). */
+  canManageCeo: boolean;
 }
 
 export async function dataHubViewerOf(userId: string): Promise<DataHubViewer> {
-  const [agents, kpi, formula] = await Promise.all([
+  const [agents, kpi, formula, ceo] = await Promise.all([
     can(userId, "datahub.agent.manage"),
     can(userId, "datahub.kpi.manage"),
     can(userId, "datahub.formula.view"),
+    can(userId, "datahub.ceo.manage"),
   ]);
-  return { userId, canManageAgents: agents, canManageKpi: kpi, canViewFormula: formula };
+  return { userId, canManageAgents: agents, canManageKpi: kpi, canViewFormula: formula, canManageCeo: ceo };
 }
 
 /** Đang chạy trong ngữ cảnh bot AI / MCP (không phải người bấm trên Web / app). */
@@ -50,6 +55,16 @@ export async function requireDataHubView(): Promise<{ session: AuthSession; view
 export async function requireAgentControlManage(): Promise<{ session: AuthSession; viewer: DataHubViewer }> {
   const result = await requireDataHubView();
   if (!result.viewer.canManageAgents) throw new ActionError("Chỉ CEO / Admin được sửa Agent Control");
+  return result;
+}
+
+/** Mã lỗi khi không phải CEO — action trả về / route đổi thành 403 (AC4). */
+export const DATA_HUB_CEO_ONLY = "Chỉ CEO được làm thao tác này";
+
+/** OGS-206: chỉ CEO (datahub.ceo.manage) — sửa trần / tỷ giá, xác nhận nhập, hoàn tác lô. */
+export async function requireDataHubCeo(): Promise<{ session: AuthSession; viewer: DataHubViewer }> {
+  const result = await requireDataHubView();
+  if (!result.viewer.canManageCeo) throw new ActionError(DATA_HUB_CEO_ONLY);
   return result;
 }
 

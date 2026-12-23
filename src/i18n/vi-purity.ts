@@ -31,12 +31,16 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Arena Open",
   "Claude",
   "Google Sheet",
+  "Google Slides",
   "Google Drive",
   "Google Calendar",
   "Google Meet",
   "Google",
   "GitHub",
   "Apple",
+  // Tên agent + bảng điểm agent theo Đặc tả V6.3 (OGS-200 — chữ chốt trong spec: "Gửi brief này cho Proposal Agent soạn…")
+  "Proposal Agent",
+  "Agent Scorecard",
   // Nút "Mở form đầy đủ" của form nhanh Việc mới (OGS-189 — chữ chốt trong spec)
   "Mở form đầy đủ",
   // Tên thẻ trong file Excel nhập khách / deal (dữ liệu nguồn, OGS-130)

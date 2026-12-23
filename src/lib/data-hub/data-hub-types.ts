@@ -5,7 +5,7 @@ import type { KpiGrain } from "@/lib/data-hub/kpi-model";
 
 /**
  * Tab của trang Hệ thống (OGS-183 — trước là Data Hub), đúng thứ tự Mockup V6.3 (OGS-214): Điều khiển Agent · Từ điển KPI · Nhập dữ liệu
- * lần đầu ("Đang xây dựng" — nội dung ở OGS-206) · Quyền theo vai trò ("roles", chỉ người có modulemap.view (CEO) thấy).
+ * lần đầu (OGS-206 — loại Khách hàng) · Quyền theo vai trò ("roles", chỉ người có modulemap.view (CEO) thấy).
  */
 export type DataHubTab = "agents" | "kpi" | "import" | "roles";
 export const DATA_HUB_TABS: readonly DataHubTab[] = ["agents", "kpi", "import", "roles"];
@@ -34,8 +34,58 @@ export interface AgentListRow {
   avatarUrl: string | null;
   stopped: boolean;
   readOnly: boolean;
+  /** Agent owner (ô picUserId — OGS-206). */
   pic: PersonRef | null;
   lastRunAt: string | null;
+  /** OGS-206 — thẻ agent theo Mockup: mô tả (Mục tiêu), Đọc (Dữ liệu được đọc), Quyền ghi (Phạm vi), Lịch. */
+  goal: string | null;
+  dataAllowed: string | null;
+  scope: string | null;
+  schedule: string | null;
+  /** Số việc của agent đang chờ người duyệt / trả lời (nhãn "Chờ duyệt"). */
+  waitingApprovals: number;
+  cost: AgentCostView;
+}
+
+/** OGS-206 — trần + chi phí tháng (₫) của 1 agent. Số ₫ = costUsd × tỷ giá hiện tại, làm tròn; null = chưa đặt tỷ giá. */
+export interface AgentCostView {
+  capPerTaskVnd: number | null;
+  capMonthlyVnd: number | null;
+  /** Tháng dương lịch hiện tại (giờ VN). */
+  monthCostVnd: number | null;
+  monthCostUsd: number;
+  /** MANUAL | MONTHLY_CAP | null. */
+  pauseReason: "MANUAL" | "MONTHLY_CAP" | null;
+  /** Agent owner hiện là người thật đang hoạt động (bật agent được). */
+  ownerActive: boolean;
+}
+
+/** OGS-206 — tỷ giá USD→₫ trong cấu hình (chữ đã lưu, null = chưa đặt). */
+export interface UsdVndRateView {
+  value: string | null;
+  updatedAt: string | null;
+}
+
+/** OGS-206 — đầu tab Điều khiển Agent (Mockup W12): 4 thẻ số + Nhật ký chạy gần nhất. */
+export interface AgentOverviewView {
+  enabled: number;
+  total: number;
+  runsToday: number;
+  approvalsWaiting: number;
+  errors7d: number;
+  recentRuns: { id: string; at: string; agentName: string; botName: string; ok: boolean; error: string | null; task: TaskRefView | null }[];
+  rate: UsdVndRateView;
+}
+
+/** OGS-206 — Nhật ký chi phí 1 agent trong 1 tháng (50 dòng / trang, mới nhất trước). */
+export interface AgentCostLogView {
+  month: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  /** Tỷ giá dùng để đổi (hiện tại); null = chưa đặt → cột ₫ trống. */
+  rate: number | null;
+  rows: { id: string; at: string; task: TaskRefView | null; costUsd: number; costVnd: number | null; missingCost: boolean }[];
 }
 
 /** Việc trỏ từ log: title / href null = người xem không có quyền xem việc đó (chỉ hiện mã). */
@@ -117,6 +167,10 @@ export interface AgentDetailView {
   approvals: ApprovalView[];
   pendingQuestions: number;
   logs: ControlLogView[];
+  /** OGS-206. */
+  cost: AgentCostView;
+  /** Tên Agent owner (người xem không sửa được hồ sơ vẫn thấy). */
+  ownerName: string | null;
 }
 
 // ---------- Từ điển KPI ----------

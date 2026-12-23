@@ -5,11 +5,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ImageUp, LoaderCircle, Pipette, Plus, Trash2 } from "lucide-react";
 import { saveBrandBrief, type BrandBriefView } from "@/actions/brand-brief";
+import type { ProposalDraftView } from "@/actions/proposal-draft";
 import { KpiCard, KpiGrid, OS_INPUT_CLASS, SectionCard } from "@/components/os/os-ui";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { BTN_OUTLINE, BTN_SOLID } from "@/components/sales/customer/customer-styles";
 import { formatVnDateTime } from "@/components/sales/customer/customer-format";
 import { BrandBriefCover } from "@/components/sales/brand/brand-brief-cover";
+import { BrandBriefDraft } from "@/components/sales/brand/brand-brief-draft";
 import { actionErrorMessage } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import {
@@ -50,6 +52,8 @@ import {
 // Kênh, Phần 3 Đối thủ, Phần 4 Dịch vụ (không giá), theme deck + xem trước bìa, nút Lưu. Kiểm dữ liệu ngay trên trình duyệt bằng đúng luật
 // máy chủ (brand-brief-model.ts parseBriefInput) — lỗi hiện dưới ô; máy chủ kiểm lại quyền + dữ liệu (brand-brief-server.ts). Lưu lỗi → báo
 // lỗi, giữ nguyên dữ liệu đang nhập. Ô Discount (%) chỉ mở cho CEO / Commercial Manager (can_discount).
+// OGS-200: khối "Bản DRAFT" (brand-brief-draft.tsx) dưới brief — chỉ khi can_draft (CEO / Manager rà báo giá của khách); dữ liệu DRAFT
+// tải riêng (initialDraft — API /api/v1/brands/<id>/proposal-draft), trạng thái brief đổi theo Soạn / Yêu cầu sửa.
 
 type Num = number | undefined;
 type FieldValue = string | number | undefined;
@@ -127,7 +131,7 @@ function issueMap(issues: readonly BriefIssue[]): Record<string, BriefIssueCode>
   return out;
 }
 
-export function BrandBriefPanel({ initial }: { initial: BrandBriefView }) {
+export function BrandBriefPanel({ initial, initialDraft = null }: { initial: BrandBriefView; initialDraft?: ProposalDraftView | null }) {
   const t = useTranslations("components.sales.brandPage.brief");
   const locale = useLocale();
   const uid = useId();
@@ -140,6 +144,7 @@ export function BrandBriefPanel({ initial }: { initial: BrandBriefView }) {
   const [uploading, setUploading] = useState(false);
   const [picking, setPicking] = useState(false);
   const [localLogo, setLocalLogo] = useState<string | null>(null);
+  const [draftView, setDraftView] = useState<ProposalDraftView | null>(initialDraft);
   const fileRef = useRef<HTMLInputElement>(null);
   const canEdit = view.can_edit;
   const canDiscount = view.can_discount;
@@ -356,6 +361,11 @@ export function BrandBriefPanel({ initial }: { initial: BrandBriefView }) {
     });
 
   const kpiMissing = view.missing.length;
+  const onDraftChange = (next: ProposalDraftView) => {
+    setDraftView(next);
+    setView((v) => ({ ...v, status: next.status }));
+  };
+  const draftFiles = view.can_draft && draftView ? draftView.files.length : 0;
   const yesNoOptions = (prefix: "yn" | "channelStatus", values: readonly string[]): CustomSelectOption[] => [
     { value: "", label: t("chuaChon") },
     ...values.map((v) => ({ value: v, label: t(`opt.${prefix}.${v}`) })),
@@ -367,7 +377,8 @@ export function BrandBriefPanel({ initial }: { initial: BrandBriefView }) {
         <KpiCard
           label={t("kpi.trangThai")}
           value={
-            <span className={cn("block break-words text-[18px] leading-snug", STATUS_CLASS[view.status])} data-kpi="status" data-status={view.status}>
+            <span className={cn("flex items-center gap-1.5 break-words text-[18px] leading-snug", STATUS_CLASS[view.status])} data-kpi="status" data-status={view.status}>
+              {view.status === "AGENT_DANG_SOAN" && <LoaderCircle size={16} className="shrink-0 animate-spin" aria-hidden />}
               {t(`status.${view.status}`)}
             </span>
           }
@@ -378,7 +389,7 @@ export function BrandBriefPanel({ initial }: { initial: BrandBriefView }) {
           hint={kpiMissing ? t("kpi.conTrong", { codes: view.missing.join(", ") }) : t("kpi.daDu")}
         />
         <KpiCard label={t("kpi.dichVu")} value={<span data-kpi="services">{view.brief?.services.length ?? 0}</span>} />
-        <KpiCard label={t("kpi.fileDraft")} value={<span className="text-[18px]" data-kpi="draft">{t("kpi.chuaCo")}</span>} />
+        <KpiCard label={t("kpi.fileDraft")} value={<span className="text-[18px]" data-kpi="draft">{draftFiles ? t("kpi.soFile", { count: draftFiles }) : t("kpi.chuaCo")}</span>} />
       </KpiGrid>
 
       {/* Phần 1 */}
@@ -856,6 +867,9 @@ export function BrandBriefPanel({ initial }: { initial: BrandBriefView }) {
           </p>
         </SectionCard>
       )}
+
+      {/* Bản DRAFT (OGS-200) — chỉ CEO / Manager rà báo giá */}
+      {view.can_draft && draftView && <BrandBriefDraft view={draftView} status={view.status} briefMissing={view.missing} dirty={dirty} onChange={onDraftChange} />}
 
       {/* Thanh Lưu */}
       <div className="sticky bottom-0 z-10 -mx-1 mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-os-line bg-os-surface/95 px-4 py-3 backdrop-blur" data-brief-savebar>
