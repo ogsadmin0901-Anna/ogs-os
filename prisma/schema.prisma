@@ -1196,9 +1196,10 @@ model WorkItem {
   taskNumber        Int? // sequential per space: PROJ-123
   /// Mã hiển thị chính TASK-#### (OGS-35) — 1 dãy toàn hệ thống: sequence work_item_task_code_seq + trigger BEFORE INSERT trong
   /// prisma/sql/bootstrap.sql (mọi đường tạo việc đều nhận mã, không trùng). Việc cũ được đánh bù theo createdAt. Khoá KEY-n (taskNumber)
-  /// vẫn là khoá hệ thống (URL / API / agent) — màn hình ghi "Mã cũ". UNIQUE INDEX "work_item_task_code_uq" tạo ở bootstrap.sql (thêm
-  /// @unique ở đây thì db push báo "có thể mất dữ liệu" và quy trình phát hành dừng).
-  taskCode          String?             @map("task_code") @db.VarChar(20)
+  /// vẫn là khoá hệ thống (URL / API / agent) — màn hình ghi "Mã cũ". UNIQUE INDEX "work_item_task_code_uq": DB thật đã có (bootstrap.sql
+  /// tạo từ OGS-35). OGS-230: khai ở đây ĐÚNG TÊN đó (map) để db push coi là cùng 1 index — trước đây không khai nên lượt nào Prisma cũng
+  /// đòi DROP INDEX rồi bootstrap dựng lại. Đừng đổi tên map / bỏ @unique: Prisma sẽ lại xoá index chống trùng mã TASK.
+  taskCode          String?             @unique(map: "work_item_task_code_uq") @map("task_code") @db.VarChar(20)
   /// Người phối hợp (id người dùng, thành viên space) — OGS-35.
   collaboratorIds   String[]            @default([]) @map("collaborator_ids") @db.VarChar(30)
   /// Freelancer bên ngoài làm Người phối hợp (id trong danh bạ Freelancer, không có tài khoản — OGS-145). Để riêng với collaboratorIds:

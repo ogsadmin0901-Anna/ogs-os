@@ -86,7 +86,8 @@ BEGIN
   RETURN NEW;
 END $$ LANGUAGE plpgsql;
 
--- Unique: db push không thêm được (báo "có thể mất dữ liệu" → phát hành dừng) nên tạo ở đây.
+-- Unique: DB thật có từ OGS-35 (tạo ở đây). OGS-230: schema.prisma cũng khai đúng tên này (@unique(map: "work_item_task_code_uq")) nên
+-- db push không còn xoá nó; dòng dưới giữ lại cho DB nào chưa có (IF NOT EXISTS — có rồi thì bỏ qua).
 CREATE UNIQUE INDEX IF NOT EXISTS "work_item_task_code_uq" ON "work_item" ("task_code");
 
 DROP TRIGGER IF EXISTS "work_item_task_code_assign" ON "work_item";
@@ -175,12 +176,23 @@ CREATE TRIGGER "process_template_version_immutable"
   BEFORE UPDATE OF "templateId", "version" ON "process_template_version"
   FOR EACH ROW EXECUTE FUNCTION "process_template_version_immutable"();
 
+-- OGS-215: thêm các trường checklist E-com (chu kỳ, mã hạn, giờ hạn, sàn, nhóm, bước cha).
+-- OGS-230: chỉ đưa các cột OGS-215 vào trigger khi DB ĐÃ CÓ đủ 7 cột. Khi db push dừng, script phát hành chạy lại file này lúc DB còn
+-- schema cũ (để dựng lại cột tìm kiếm bộ nhớ agent) — viết cứng tên cột thì Postgres báo `column "cycle" ... does not exist` và dừng
+-- giữa file (lượt 50). Lượt phát hành bình thường chạy file này SAU db push → đủ cột → trigger chặn đủ.
 DROP TRIGGER IF EXISTS "process_template_step_immutable" ON "process_template_step";
-CREATE TRIGGER "process_template_step_immutable"
-  -- OGS-215: thêm các trường checklist E-com (chu kỳ, mã hạn, giờ hạn, sàn, nhóm, bước cha).
-  BEFORE UPDATE OF "versionId", "stepKey", "title", "groupName", "order", "offsetDays", "picRole", "description",
-    "cycle", "due_code", "due_offset", "due_time", "platform", "group", "parent_step_key" ON "process_template_step"
-  FOR EACH ROW EXECUTE FUNCTION "process_template_version_immutable"();
+DO $$
+DECLARE
+  cols text := '"versionId", "stepKey", "title", "groupName", "order", "offsetDays", "picRole", "description"';
+BEGIN
+  IF (SELECT count(*) FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'process_template_step'
+        AND column_name IN ('cycle', 'due_code', 'due_offset', 'due_time', 'platform', 'group', 'parent_step_key')) = 7 THEN
+    cols := cols || ', "cycle", "due_code", "due_offset", "due_time", "platform", "group", "parent_step_key"';
+  END IF;
+  EXECUTE 'CREATE TRIGGER "process_template_step_immutable" BEFORE UPDATE OF ' || cols
+    || ' ON "process_template_step" FOR EACH ROW EXECUTE FUNCTION "process_template_version_immutable"()';
+END $$;
 
 -- ── Data Hub · Từ điển KPI (OGS-83): phiên bản KPI và số đã chốt tạo xong KHÔNG sửa ─────────────────────────────────────
 -- Đổi định nghĩa / công thức = tạo phiên bản mới; số đã chốt giữ phiên bản lúc chốt (src/lib/data-hub/kpi-model.ts). Chỉ chặn cột nội dung:

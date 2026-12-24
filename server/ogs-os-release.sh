@@ -121,9 +121,11 @@ stop_push() {
 # bảng / index, thêm giá trị enum, ALTER TABLE chỉ gồm ADD …) thì áp trong 1 transaction rồi push lại. Có lệnh khác (DROP, ALTER COLUMN,
 # RENAME, …) → vẫn dừng chờ người như cũ. Dữ liệu cũ vi phạm (trùng giá trị unique, cột NOT NULL không mặc định) → transaction lỗi,
 # Postgres huỷ hết, DB giữ nguyên, lượt phát hành dừng.
-# Ngoại lệ duy nhất: DROP INDEX của index mà prisma/sql/bootstrap.sql tạo lại ("CREATE … INDEX IF NOT EXISTS", bước 4 ngay sau) — Prisma
+# Ngoại lệ thứ nhất: DROP INDEX của index mà prisma/sql/bootstrap.sql tạo lại ("CREATE … INDEX IF NOT EXISTS", bước 4 ngay sau) — Prisma
 # không biết các index đó (unique riêng phần, index GIN…) nên lần db push nào cũng xoá rồi bootstrap dựng lại; đi đường SQL này cũng vậy.
-# 19/12 kẹt 4 lượt (OGS-177 → OGS-174) chỉ vì DROP INDEX "work_item_task_code_uq".
+# 19/12 kẹt 4 lượt (OGS-177 → OGS-174) chỉ vì DROP INDEX "work_item_task_code_uq" (OGS-230: nay khai trong schema.prisma, Prisma hết đòi xoá).
+# Ngoại lệ thứ hai: ALTER TABLE … ALTER COLUMN "x" DROP NOT NULL — chỉ NỚI ràng buộc (cột thành không bắt buộc), không mất dòng / giá trị
+# nào. 24/12 kẹt lượt 40 → 50 (OGS-203: hoá đơn không cần hợp đồng — fin_invoice."contractId" DROP NOT NULL).
 additive_only() {
   python3 - "$1" "$2" <<'PY'
 import re, sys
@@ -145,19 +147,29 @@ ok_single = [
     re.compile(rf"^CREATE (UNIQUE )?INDEX {NAME} ON {NAME}", re.S),
     re.compile(rf"^ALTER TYPE {NAME} ADD VALUE '[^']*'$"),
 ]
+# Mệnh đề của ALTER TABLE được nhận: ADD … (không chứa DROP / RENAME / TRUNCATE / ALTER COLUMN), hoặc nới NOT NULL của 1 cột.
+RISKY = re.compile(r"\b(DROP|RENAME|TRUNCATE)\b|ALTER COLUMN")
+RELAX_NOT_NULL = re.compile(rf"^ALTER COLUMN {NAME} DROP NOT NULL$")
+def ok_clause(c):
+    c = c.strip()
+    if RELAX_NOT_NULL.match(c):
+        return True
+    return c.startswith("ADD ") and not RISKY.search(c)
 for s in stmts:
     m = re.match(r'^DROP INDEX "([A-Za-z0-9_]+)"$', s)
     if m and m.group(1) in recreated:
         continue
-    if re.search(r"\b(DROP|RENAME|TRUNCATE)\b|ALTER COLUMN", s):
+    m = re.match(rf"^ALTER TABLE {NAME}\s+(.*)$", s, re.S)
+    if m:
+        if all(ok_clause(c) for c in re.split(r",\s*\n", m.group(1))):
+            continue
+        sys.exit(f"lệnh không chỉ thêm: {s[:160]}")
+    if RISKY.search(s):
         sys.exit(f"lệnh không chỉ thêm: {s[:160]}")
     if any(p.match(s) for p in ok_single):
         continue
-    m = re.match(rf"^ALTER TABLE {NAME}\s+(.*)$", s, re.S)
-    if m and all(c.strip().startswith("ADD ") for c in re.split(r",\s*\n", m.group(1))):
-        continue
     sys.exit(f"lệnh không chỉ thêm: {s[:160]}")
-print(f"{len(stmts)} lệnh, tất cả chỉ thêm (DROP INDEX chỉ với index bootstrap.sql dựng lại)")
+print(f"{len(stmts)} lệnh, tất cả chỉ thêm (DROP INDEX chỉ với index bootstrap.sql dựng lại; ALTER COLUMN chỉ DROP NOT NULL)")
 PY
 }
 
