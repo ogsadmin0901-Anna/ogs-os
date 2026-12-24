@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Eye, EyeOff, Trash2 } from "lucide-react";
+import { RowActionsMenu } from "@/components/os/row-actions-menu";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createLeadSource, deleteLeadSource, reorderLeadSources, updateLeadSource } from "@/actions/crm-leads";
@@ -111,7 +113,7 @@ export function LeadSourcesManager({ sources, spaceId, canManage }: { sources: S
                 <th className="w-[90px] px-4 py-2.5 text-center">{t("khach")}</th>
                 <th className="w-[90px] px-4 py-2.5 text-center">{t("deal")}</th>
                 <th className="w-[110px] px-4 py-2.5 text-center">{t("trangThai")}</th>
-                {canManage && <th className="w-[200px] px-4 py-2.5 text-right">{t("thaoTac")}</th>}
+                {canManage && <th className="w-px whitespace-nowrap px-4 py-2.5 text-right">{t("thaoTac")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -139,13 +141,23 @@ export function LeadSourcesManager({ sources, spaceId, canManage }: { sources: S
                     </span>
                   </td>
                   {canManage && (
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center justify-end gap-3 text-[12px] font-medium">
-                        <button onClick={() => startEdit(s)} className="text-blue-600 hover:underline">{t("sua")}</button>
-                        <button disabled={busy} onClick={() => run(() => updateLeadSource(s.id, { active: !s.active }), s.active ? t("daNgungDung") : t("daDungLai"))}
-                          className="text-slate-600 hover:underline">{s.active ? t("ngungDung") : t("dungLai")}</button>
-                        <button onClick={() => setConfirm(s)} className="text-red-600 hover:underline">{t("xoa")}</button>
-                      </div>
+                    <td className="px-4 py-2.5 text-right">
+                      {/* OGS-251: "Sửa" + menu "⋯" (Ngừng dùng / Dùng lại, Xoá cuối) — 1 dòng. */}
+                      <RowActionsMenu
+                        name={s.name}
+                        editLabel={t("sua")}
+                        onEdit={() => startEdit(s)}
+                        items={[
+                          {
+                            key: "toggle",
+                            label: s.active ? t("ngungDung") : t("dungLai"),
+                            icon: s.active ? <EyeOff size={15} /> : <Eye size={15} />,
+                            disabled: busy,
+                            onSelect: () => void run(() => updateLeadSource(s.id, { active: !s.active }), s.active ? t("daNgungDung") : t("daDungLai")),
+                          },
+                          { key: "delete", label: t("xoa"), icon: <Trash2 size={15} />, danger: true, onSelect: () => setConfirm(s) },
+                        ]}
+                      />
                     </td>
                   )}
                 </tr>
