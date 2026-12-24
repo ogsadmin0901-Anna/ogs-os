@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Check, Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
+import { ResetPasswordDialog, type ResetPasswordTarget } from "@/components/users/reset-password-dialog";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { Field, inputClass } from "@/components/hr/hr-ui";
 import { checkEmployeeDuplicate, saveEmployee } from "@/actions/hr-employees";
@@ -44,7 +45,7 @@ const NONE = "";
 const SHOW_ALL_TITLES = "__show_all_titles__";
 const ONLY_DEPARTMENT_TITLES = "__only_department_titles__";
 
-type Values = Omit<EmployeeFormValues, "id" | "accountUsername">;
+type Values = Omit<EmployeeFormValues, "id" | "accountUsername" | "accountUserId">;
 type FieldErrors = Partial<Record<"code" | "fullName" | "workEmail" | "password", string | null>>;
 
 const emptyPersonal = (): Values["personal"] => ({
@@ -120,12 +121,15 @@ export function EmployeeWizard({
   catalogs,
   people,
   cellOwners,
+  canResetPassword = false,
 }: {
   initial: EmployeeFormValues | null;
   catalogs: CatalogOptions;
   people: EmployeePickOption[];
   /** industryId null = phụ trách chính cả kênh (OGS-140). */
   cellOwners: { channelId: string; industryId: string | null; employeeId: string; fullName: string }[];
+  /** OGS-236: người xem có users.edit (Admin / CEO) → nút "Đặt lại mật khẩu" ở bước 5 khi hồ sơ đã gắn tài khoản. */
+  canResetPassword?: boolean;
 }) {
   const tlAssignmentRole = useTranslations("common.assignmentRole");
   const tlHrMsg = useTranslations("common.hrMsg");
@@ -145,6 +149,7 @@ export function EmployeeWizard({
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState<Record<string, boolean>>({});
+  const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null);
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
   const setPersonal = (key: PersonalField, value: string) =>
@@ -740,9 +745,28 @@ export function EmployeeWizard({
       </div>
     );
   } else {
-    body = initial?.accountUsername ? (
-      <div className="rounded-lg bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800">
-        {t("hoSoDaGanTai")} <span className="font-semibold">{initial.accountUsername}</span>.
+    const linkedUsername = initial?.accountUsername;
+    const linkedUserId = initial?.accountUserId;
+    body = linkedUsername ? (
+      <div className="space-y-3">
+        <div className="rounded-lg bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800">
+          {t("hoSoDaGanTai")} <span className="font-semibold">{linkedUsername}</span>.
+        </div>
+        {/* OGS-236: Admin / CEO đặt mật khẩu tạm — đọc tên đăng nhập ở trên cho người dùng; người dùng phải đổi khi đăng nhập. */}
+        {canResetPassword && linkedUserId && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setResetTarget({ userId: linkedUserId, name: values.fullName || initial?.fullName || linkedUsername, username: linkedUsername })}
+            >
+              {t("datLaiMatKhau")}
+            </Button>
+            <span className="text-[12px] text-slate-500">{t("datLaiMatKhauHint")}</span>
+          </div>
+        )}
+        <ResetPasswordDialog target={resetTarget} onClose={() => setResetTarget(null)} />
       </div>
     ) : (
       <div className="space-y-4">

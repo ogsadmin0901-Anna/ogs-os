@@ -26,6 +26,7 @@ import {
   type AccountStatusValue,
 } from "@/lib/users/account-status-model";
 import { CEO_ROLE_KEYS, isCeoRoleKey } from "@/lib/rbac/role-admin-model";
+import { tempPasswordError } from "@/lib/users/password-reset-model";
 import { assignQueueItem, enqueueOpenTasks, loadReassignQueue, type ReassignQueueData } from "@/lib/users/reassign-server";
 
 const ROLE_VALUES = ["ADMIN", "QA", "DEV", "SALE", "OPERATION"] as const;
@@ -284,6 +285,33 @@ export async function updateUser(id: string, data: z.input<typeof updateUserSche
   if (validated.password) await revokeAllUserGrants(result.user.id).catch((err: unknown) => console.error("[users] không ngắt được kết nối ứng dụng", err));
   revalidatePath("/users");
   return result.user;
+}
+
+/**
+ * Đặt lại mật khẩu (OGS-236 — nút "Đặt lại mật khẩu" ở /users và bước 5 Sửa hồ sơ Nhân sự): Admin / CEO (users.edit, kiểm ở đây — không
+ * chỉ ẩn nút) gõ mật khẩu tạm → lưu mã băm, bật cờ "phải đổi mật khẩu", ghi lúc đặt lại (phiên web / token app đăng nhập trước đó bị cắt —
+ * src/lib/require-auth.ts), cắt connector Claude + thiết bị nhận thông báo đẩy. Cùng luật chống leo thang như đổi mật khẩu ở form Sửa
+ * (tài khoản Admin chỉ Admin đặt lại; tài khoản CEO / có quyền lương chỉ Admin / CEO). Tự đặt lại cho mình: được, cũng bật cờ.
+ * Không trả / ghi mật khẩu ở đâu.
+ */
+export async function resetUserPassword(id: string, password: string): Promise<{ mustChangePassword: true }> {
+  const session = await requirePermission("users.edit");
+  const problem = tempPasswordError(password);
+  if (problem) throw new ActionError(problem);
+  const passwordHash = await hash(password, 12);
+
+  const userId = await serializable(async (tx) => {
+    const target = await loadTarget(session, id, tx);
+    await assertCanChangeLogin(session, tx, target, { password });
+    await tx.user.update({
+      where: { id: target.id },
+      data: { password: passwordHash, mustChangePassword: true, passwordResetAt: new Date() },
+    });
+    return target.id;
+  });
+  await cutConnections(userId);
+  revalidatePath("/users");
+  return { mustChangePassword: true };
 }
 
 /** Cắt mọi kết nối còn lại của người bị khóa: connector Claude (MCP) + điện thoại nhận thông báo đẩy. Web / app / SSE tự bị chặn vì

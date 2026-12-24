@@ -12,6 +12,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { CustomSelect } from "@/components/custom-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ResetPasswordDialog, type ResetPasswordTarget } from "@/components/users/reset-password-dialog";
 import {
   Table,
   TableBody,
@@ -135,6 +136,8 @@ export function UserManagement({
   const [activitySort, setActivitySort] = useState<ActivitySort>(null);
   const [tick, setTick] = useState(0);
   const [confirmTarget, setConfirmTarget] = useState<ConfirmState>(null);
+  // OGS-236: hộp "Đặt lại mật khẩu" (mật khẩu tạm, người dùng phải đổi khi đăng nhập).
+  const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null);
   const dialogTitleId = useId();
   const v63LabelId = useId();
   const dialogRef = useFocusTrap<HTMLDivElement>({ active: dialogOpen });
@@ -364,7 +367,7 @@ export function UserManagement({
                 </TableHead>
               )}
               <TableHead className={HEAD}>{t("colCreated")}</TableHead>
-              <TableHead className={`w-[160px] ${HEAD}`}>{t("colActions")}</TableHead>
+              <TableHead className={`w-[200px] ${HEAD}`}>{t("colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -429,6 +432,17 @@ export function UserManagement({
                         className="h-8 px-2.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-blue-600 hover:bg-blue-50"
                       >
                         {t("edit")}
+                      </Button>
+                    )}
+                    {/* OGS-236: chỉ người có users.edit (Admin / CEO) — máy chủ kiểm lại. Bot (SYSTEM) không đăng nhập bằng mật khẩu. */}
+                    {permissions.canEdit && canManage(user) && user.role !== "SYSTEM" && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setResetTarget({ userId: user.id, name: user.name, username: user.username })}
+                        className="h-8 px-2.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-blue-600 hover:bg-blue-50"
+                      >
+                        {t("resetPassword")}
                       </Button>
                     )}
                     {user.id !== currentUserId && canManage(user) && (
@@ -577,6 +591,8 @@ export function UserManagement({
           </div>
         </div>
       )}
+
+      <ResetPasswordDialog target={resetTarget} onClose={() => setResetTarget(null)} onDone={() => router.refresh()} />
 
       <ConfirmDialog
         open={confirmTarget !== null}

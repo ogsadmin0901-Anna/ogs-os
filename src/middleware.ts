@@ -8,7 +8,8 @@ const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
   const path = req.nextUrl.pathname;
-  const isOnLogin = path.startsWith("/login");
+  // OGS-236: trang Quên mật khẩu dùng khi chưa đăng nhập (như /login).
+  const isOnLogin = path.startsWith("/login") || path === "/forgot-password";
   const isAuthApi = path.startsWith("/api/auth");
   const isForceLogout = path.startsWith("/api/force-logout");
   // API cho bot AI (PM-AI / DEV-AI): tự xác thực token Bearer trong route (src/lib/agent/api.ts), không dùng cookie.
