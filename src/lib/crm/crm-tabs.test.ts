@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { ALL_SALES_PERMISSIONS } from "@/lib/sales/permissions";
 import { CRM_MENU_ITEMS, WEB_ONLY_CRM_TABS, crmMenu, hiddenSalesTabs } from "@/lib/crm/crm-tabs";
 
-test("CRM lõi: không ẩn tab nào theo quyền; đủ 9 mục, đúng nhóm và thứ tự", () => {
+test("CRM lõi: không ẩn tab nào theo quyền; đủ 8 mục (OGS-237 bỏ Chiến dịch), đúng nhóm và thứ tự", () => {
   assert.deepEqual(hiddenSalesTabs([...ALL_SALES_PERMISSIONS]), []);
   assert.deepEqual(hiddenSalesTabs(null), []);
   for (const permissions of [[...ALL_SALES_PERMISSIONS], null]) {
@@ -14,12 +14,12 @@ test("CRM lõi: không ẩn tab nào theo quyền; đủ 9 mục, đúng nhóm v
     assert.deepEqual(
       menu.map((g) => [g.label, g.items.map((i) => i.label)]),
       [
-        ["Khách hàng", ["Khách hàng", "Chiến dịch", "Timeline"]],
+        ["Khách hàng", ["Khách hàng", "Timeline"]],
         ["Bán hàng", ["Pipeline", "Sheets"]],
         ["Khác", ["Backlog", "Dashboard", "Tìm kiếm", "Cài đặt"]],
       ],
     );
-    assert.equal(menu.flatMap((g) => g.items).length, 9);
+    assert.equal(menu.flatMap((g) => g.items).length, 8);
   }
 });
 

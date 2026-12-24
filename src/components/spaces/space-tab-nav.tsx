@@ -20,7 +20,6 @@ export const CRM_DEFAULT_TABS = {
     { label: "Việc", suffix: "/board" },
     { label: "Khách hàng", suffix: "/customers" },
     { label: "Dự án", suffix: "/projects" },
-    { label: "Chiến dịch", suffix: "/campaigns" },
     { label: "Pipeline", suffix: "/pipeline" },
     { label: "Sheets", suffix: "/sheets" },
     { label: "Timeline", suffix: "/timeline" },
