@@ -12,6 +12,8 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { CustomSelect } from "@/components/custom-select";
 import { actionErrorMessage } from "@/lib/action-error";
 import { updateSubItem, updateWorkItem } from "@/actions/work-items";
+import { offerParentClose } from "@/components/parent-close/parent-close-store";
+import type { ParentCloseOffer } from "@/lib/parent-close-model";
 import { postponeMyTask } from "@/actions/my-task-quick";
 import { allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { SUBTASK_STATUSES, WORK_ITEM_STATUSES, STATUS_DOT } from "@/lib/work-item-status";
@@ -219,11 +221,13 @@ export function MyTaskQuickSheet({
     }
     setBusy("save");
     try {
-      if (isSubtask) await updateSubItem(entry.id, patch);
+      let parentReadyToClose: ParentCloseOffer | null = null;
+      if (isSubtask) parentReadyToClose = (await updateSubItem(entry.id, patch)).parentReadyToClose;
       else await updateWorkItem(entry.id, patch);
       toast.success(t("daLuu"));
       onSaved(entry, { status: patch.status as WorkItemStatus | undefined });
       onClose();
+      offerParentClose(parentReadyToClose); // OGS-239: việc con cuối cùng vừa xong → hỏi "Đóng luôn việc cha?".
     } catch (err) {
       setError(actionErrorMessage(err, t("chuaLuuDuoc")));
       setBusy(null);

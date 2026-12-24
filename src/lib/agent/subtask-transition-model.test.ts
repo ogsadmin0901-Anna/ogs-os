@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checklistSync, isWorkingState, parentCompletesAfterSubtaskDone, stateMismatch, workStatusAfter } from "./subtask-transition-model";
+import { checklistSync, isWorkingState, stateMismatch, workStatusAfter } from "./subtask-transition-model";
 import { AI_STATES } from "./pipeline";
 
 test("2 bot cùng nhận 1 subtask: bot đầu đổi ai:dang-code, bot sau gửi from=null đọc lại sau khoá → lệch → 409", () => {
@@ -25,26 +25,6 @@ test("workStatusAfter: bước đang làm → TO DO thành IN PROGRESS; Xong →
   assert.equal(workStatusAfter(AI_STATES.DONE, "TODO"), "DONE");
   assert.equal(workStatusAfter(AI_STATES.DONE, "DONE"), null);
   assert.equal(isWorkingState(AI_STATES.CODE_REVIEW), true);
-});
-
-test("subtask sang Xong khi các subtask khác của cha đã 100% → cha tự Xong", () => {
-  const subs = [
-    { id: "a", status: "IN_PROGRESS", progress: 40 },
-    { id: "b", status: "DONE", progress: null },
-    { id: "c", status: "IN_PROGRESS", progress: 100 },
-  ];
-  assert.equal(parentCompletesAfterSubtaskDone("IN_PROGRESS", subs, "a"), true);
-  assert.equal(parentCompletesAfterSubtaskDone("TODO", [{ id: "a", status: "TODO", progress: null }], "a"), true);
-});
-
-test("còn subtask chưa xong / cha đã Xong → cha giữ", () => {
-  const subs = [
-    { id: "a", status: "IN_PROGRESS", progress: null },
-    { id: "b", status: "TODO", progress: null },
-  ];
-  assert.equal(parentCompletesAfterSubtaskDone("IN_PROGRESS", subs, "a"), false);
-  assert.equal(parentCompletesAfterSubtaskDone("IN_PROGRESS", [{ id: "a", status: "IN_PROGRESS", progress: 90 }, { id: "b", status: "IN_PROGRESS", progress: 99 }], "a"), false);
-  assert.equal(parentCompletesAfterSubtaskDone("DONE", [{ id: "a", status: "TODO", progress: null }], "a"), false);
 });
 
 test("US giao Agent Dev có subtask cũng giao Agent Dev → subtask là checklist của dây chuyền US (đổi theo US)", () => {

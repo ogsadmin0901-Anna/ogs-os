@@ -3,17 +3,19 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { addDays, vnInstant, type Ymd } from "@/lib/calendar-time";
 import { isSystemAdmin, userHasOwnedPermission, isOwnedBy, type AuthzSession } from "@/lib/authz";
-import { loadCalendarWorkForScope, widestWorkScope } from "@/lib/my-work-scope";
+import { loadCalendarWorkForScope, myWorkScopes } from "@/lib/my-work-scope";
 import { humanOrSelfWhere, SYSTEM_USERNAMES } from "@/lib/system-users";
 import { viewablePeopleWhere, type CalendarAccess } from "@/lib/time-block-access";
 import { BLOCK_SELECT, shapeBlocks } from "@/lib/time-block-queries";
-import type { MyWorkEntry } from "@/lib/my-work-types";
+import type { MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
 import { taskKeyOf, type CalendarOsEvent, type CalendarW14Data, type CalendarW14Person, type CalendarW14PicPerson } from "./calendar-w14-model";
 
 // OGS-208 — dữ liệu OS của trang Lịch V6.3 (W14) trong [from, to] (giờ VN). Server-only, người gọi đã requireAuth + requireCalendarAccess.
-//  - Việc / Việc con: CÙNG hàm + quyền xem (OGS-174) với màn Công việc (src/lib/my-work.ts → loadMyWorkByDeadline), phạm vi rộng nhất
-//    người xem được (Toàn công ty > Team > Của tôi — my-work-scope.ts). Không tạo bản sao.
-//  - Lọc PIC: chỉ người trong phạm vi đó (Của tôi = chính mình; Team = thành viên phòng mình làm Trưởng phòng; Toàn công ty = mọi người).
+//  - Việc / Việc con: CÙNG hàm + quyền xem (OGS-174) với màn Công việc (src/lib/my-work.ts → loadMyWorkByDeadline). OGS-239: phạm vi
+//    mặc định "Của tôi" (cùng luật Việc của tôi — Người làm hoặc Người tạo là tôi); Team / Toàn công ty khi người xem chọn và có quyền
+//    (my-work-scope.ts — phạm vi không được phép → về "Của tôi"). Không tạo bản sao.
+//  - Lọc PIC: người trong phạm vi (Của tôi = chính mình + người làm các việc mình tạo; Team = thành viên phòng mình làm Trưởng phòng;
+//    Toàn công ty = mọi người).
 //  - Sự kiện OS = TimeBlock KHÔNG gắn việc (form W30 / sự kiện tự do cũ); Live = TimeBlock ca live (OGS-64). Khối gắn việc thường không
 //    hiện (việc đó đã hiện theo hạn). Chủ lịch trong phạm vi + xem được lịch (luật Calendar cũ), hoặc mình là chủ / được mời.
 //    Nội dung ẩn theo quyền xem việc gắn kèm (shapeBlocks → "Bận").
@@ -133,12 +135,27 @@ async function editableTaskKeys(session: AuthzSession, tasks: readonly MyWorkEnt
   return checks.flatMap((key) => key ?? []);
 }
 
-/** Dữ liệu OS của trang Lịch (Việc, Việc con, Sự kiện OS, Live) trong [from, to]. */
-export async function loadCalendarW14(session: AuthzSession, access: CalendarAccess, from: Ymd, to: Ymd, now: Date = new Date()): Promise<CalendarW14Data> {
-  const scope = await widestWorkScope(session);
+/** Người của ô PIC theo phạm vi: "Của tôi" thêm người làm các việc mình tạo (việc giao người khác vẫn lọc được theo PIC). */
+function picPeopleOf(scope: MyWorkScope, scopePeople: readonly string[] | "all", tasks: readonly MyWorkEntry[]): readonly string[] | "all" {
+  if (scope !== "mine" || scopePeople === "all") return scopePeople;
+  const assignees = tasks.flatMap((task) => (task.assignee ? [task.assignee.id] : []));
+  return [...new Set([...scopePeople, ...assignees])];
+}
+
+/** Dữ liệu OS của trang Lịch (Việc, Việc con, Sự kiện OS, Live) trong [from, to] theo phạm vi `requested` (mặc định Của tôi). */
+export async function loadCalendarW14(
+  session: AuthzSession,
+  access: CalendarAccess,
+  from: Ymd,
+  to: Ymd,
+  requested: MyWorkScope = "mine",
+  now: Date = new Date(),
+): Promise<CalendarW14Data> {
+  const scopes = await myWorkScopes(session);
+  const scope = scopes.includes(requested) ? requested : "mine";
   const work = await loadCalendarWorkForScope(session, scope, { start: from, end: to }, now);
   const [{ people, all, botIds }, events, editableKeys] = await Promise.all([
-    findPeople(access.actorId, work.people),
+    findPeople(access.actorId, picPeopleOf(scope, work.people, work.entries)),
     findEvents(access, from, to, work.people),
     editableTaskKeys(session, work.entries),
   ]);
@@ -148,6 +165,8 @@ export async function loadCalendarW14(session: AuthzSession, access: CalendarAcc
   return {
     from,
     to,
+    scope,
+    scopes,
     me,
     people: people.some((p) => p.id === me.id) ? people : [mePic, ...people],
     botIds,

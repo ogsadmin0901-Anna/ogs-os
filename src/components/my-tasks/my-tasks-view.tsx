@@ -58,6 +58,7 @@ import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 import { isClosedStatus } from "@/lib/work-item-status";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
+import { useOnParentClosed } from "@/components/parent-close/parent-close-store";
 
 // Tab "My Tasks" của Calendar (?view=tasks, client — OGS-56): 3 thẻ đếm (bấm = lọc, bấm lại = bỏ lọc) · phạm vi xem (Của tôi / Team /
 // Toàn công ty — theo tài khoản, server kiểm quyền) · bộ lọc Hạn / Dự án / Khách hàng / Trạng thái · bảng việc xếp theo hạn · cột phải
@@ -406,6 +407,8 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
     window.addEventListener(PULL_REFRESH_EVENT, onPull);
     return () => window.removeEventListener(PULL_REFRESH_EVENT, onPull);
   }, [reload]);
+  // OGS-239: người vừa bấm Có ở hộp "Đóng luôn việc cha?" → tải lại (việc cha đổi trạng thái, số đếm đổi).
+  useOnParentClosed(() => reload(true));
 
   const onChanged = useCallback(
     (entry: MyWorkEntry, change: TaskStatusChange) => {

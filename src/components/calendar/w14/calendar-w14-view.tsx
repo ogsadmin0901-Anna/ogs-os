@@ -13,7 +13,7 @@ import { allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { parseCalendarView } from "@/lib/app-shell/v63-frame-model";
 import { GOOGLE_CONNECT_MESSAGE } from "@/lib/google/connect-page";
 import type { Ymd } from "@/lib/calendar-time";
-import type { MyWorkEntry } from "@/lib/my-work-types";
+import type { MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
 import {
   CALENDAR_W14_MAX_DAYS,
   assignPersonColors,
@@ -51,6 +51,7 @@ import { WeekTab } from "./week-tab";
 import { BoardTab } from "./board-tab";
 import { NoResults } from "./no-results";
 import { EventFormDialog } from "./event-form-dialog";
+import { offerParentClose, useOnParentClosed } from "@/components/parent-close/parent-close-store";
 
 // OGS-208 — trang Lịch V6.3 (W14), client: thẻ Google Calendar · thanh lọc (Tháng · Từ · Đến · PIC) · chú thích màu · nội dung 4 tab
 // (Tháng · Tuần · Board · Việc — tab đang xem đọc từ ?view=, đổi tab không tải lại trang nên bộ lọc giữ nguyên) · nút "+ Sự kiện" (form W30)
@@ -60,6 +61,8 @@ import { EventFormDialog } from "./event-form-dialog";
 // OGS-229 (điện thoại gọn): Google 1 dòng (dòng "máy chủ chưa bật" chỉ CEO / Admin) · hàng lọc Năm · Tháng · PIC · Tuỳ chọn (Từ / Đến) — tháng
 // đang xem ghi lên URL (?date=YYYY-MM-01, như ?date cũ) · màu cấp theo danh sách PIC (assignPersonColors) · bot ẩn ở Tháng / Tuần / chú thích
 // trừ khi PIC chọn bot · điện thoại: chú thích nằm dưới lưới.
+// OGS-239: mở mặc định phạm vi "Của tôi" (cùng luật Việc của tôi); ô phạm vi Của tôi / Team / Toàn công ty (khi có hơn 1 phạm vi) tải lại từ
+// máy chủ. Đổi trạng thái việc con cuối cùng trên Board → hỏi "Đóng luôn việc cha?" (việc cha không tự đóng).
 
 const MOBILE_DETAIL_QUERY = "(max-width: 900px)";
 const POPUP_FEATURES = "popup,width=520,height=680";
@@ -130,13 +133,15 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
   // ---------- Dữ liệu OS ----------
   const [data, setData] = useState<CalendarW14Data | null>(initialData);
   const [load, setLoad] = useState<LoadState>(initialError ? { status: "error", message: initialError } : { status: "ready" });
+  // Phạm vi đang chọn (OGS-239 — mặc định Của tôi); máy chủ trả phạm vi thật đã áp (không được phép → Của tôi).
+  const [scope, setScope] = useState<MyWorkScope>(initialData?.scope ?? "mine");
   const requestRef = useRef(0);
   const reload = useCallback(
-    async (target: DayRange) => {
+    async (target: DayRange, nextScope: MyWorkScope) => {
       const id = ++requestRef.current;
       setLoad({ status: "loading" });
       try {
-        const next = await getCalendarW14(target);
+        const next = await getCalendarW14({ ...target, scope: nextScope });
         if (id !== requestRef.current) return;
         setData(next);
         setLoad({ status: "ready" });
@@ -151,12 +156,22 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
   useEffect(() => {
     if (!validRange) return;
     if (dataRange && sameRange(dataRange, validRange)) return;
-    void reload(validRange);
+    void reload(validRange, scope);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ tải lại khi khoảng hợp lệ đổi
   }, [validRange?.from, validRange?.to]);
   const reloadCurrent = useCallback(() => {
-    if (validRange) void reload(validRange);
-  }, [reload, validRange]);
+    if (validRange) void reload(validRange, scope);
+  }, [reload, validRange, scope]);
+  const changeScope = useCallback(
+    (next: MyWorkScope) => {
+      setScope(next);
+      setPic(null);
+      if (validRange) void reload(validRange, next);
+    },
+    [reload, validRange],
+  );
+  // OGS-239: người vừa bấm Có ở hộp "Đóng luôn việc cha?" → tải lại (việc cha đổi trạng thái).
+  useOnParentClosed(reloadCurrent);
 
   // ---------- Google ----------
   const [google, setGoogle] = useState<GoogleCardState>(() => initialGoogle(initialGoogleStatus));
@@ -335,10 +350,11 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
       setOverride((cur) => new Map(cur).set(key, status));
       setPending((cur) => new Set(cur).add(key));
       try {
-        await setCalendarTaskStatus({ task: { kind: task.kind, id: task.id }, status, blockedReason });
+        const saved = await setCalendarTaskStatus({ task: { kind: task.kind, id: task.id }, status, blockedReason });
         // Máy chủ đã nhận → ghi trạng thái mới vào dữ liệu đang có (tải lại lỗi mạng thì thẻ vẫn đúng cột), rồi tải lại.
         setData((cur) => cur && { ...cur, tasks: cur.tasks.map((t) => (taskKeyOf(t) === key ? { ...t, status } : t)) });
-        if (validRange) await reload(validRange);
+        offerParentClose(saved.parentReadyToClose);
+        if (validRange) await reload(validRange, scope);
       } catch (err) {
         toast.error(actionErrorMessage(err, tBoard("khongDoiDuoc")));
       } finally {
@@ -355,7 +371,7 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
         });
       }
     },
-    [reload, tBoard, validRange],
+    [reload, tBoard, validRange, scope],
   );
   const changeStatus = useCallback(
     (task: MyWorkEntry, status: WorkItemStatus) => {
@@ -436,6 +452,9 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
           onMonth={pickMonth}
           onRange={editRange}
           onPic={setPic}
+          scopes={data?.scopes ?? ["mine"]}
+          scope={scope}
+          onScope={changeScope}
         />
         {/* Máy tính: chú thích trên lưới (như cũ); điện thoại (≤ 760px): dưới lưới. */}
         <div className="flex min-w-0 flex-col gap-3">

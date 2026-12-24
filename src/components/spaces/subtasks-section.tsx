@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toastActionError } from "@/lib/toast-helpers";
 import { createSubtask, updateSubtask } from "@/actions/work-items";
+import { offerParentClose } from "@/components/parent-close/parent-close-store";
 import { Label } from "@/components/ui/label";
 import { SidePanel } from "@/components/side-panel";
 import { SubtaskDetailPanel } from "@/components/spaces/subtask-detail-panel";
@@ -113,8 +114,10 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
     const before = rows;
     setRows((list) => list.map((s) => (s.id === subtaskId ? { ...s, ...patch } : s)));
     try {
-      await updateSubtask(subtaskId, data);
+      const saved = await updateSubtask(subtaskId, data);
       router.refresh();
+      // OGS-239: việc con cuối cùng vừa xong → hỏi "Đóng luôn việc cha?".
+      offerParentClose(saved.parentReadyToClose);
     } catch (err) {
       setRows(before);
       toastActionError(err, t("khongCapNhatDuocSubtask"));

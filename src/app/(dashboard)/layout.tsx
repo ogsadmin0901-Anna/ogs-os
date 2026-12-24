@@ -36,6 +36,7 @@ import { ensureCompanyHubSeeded } from "@/lib/company-hub/hub-access";
 import { loadShellNav } from "@/lib/app-shell/shell-nav-server";
 import { enforceRouteGate } from "@/lib/rbac/forbidden";
 import { ChatLocaleProvider } from "@/components/chat/chat-locale";
+import { ParentClosePrompt } from "@/components/parent-close/parent-close-prompt";
 import { getChatLocale } from "@/lib/chat/chat-locale-server";
 import { UiThemeSync } from "@/components/theme/ui-theme-sync";
 import { normalizeUiTheme } from "@/lib/ui-theme-model";
@@ -179,6 +180,8 @@ export default async function DashboardLayout({
           <MobileBottomNav shell={shell} />
           <FeedbackWidget />
           <KeyboardShortcuts />
+          {/* OGS-239: hộp "Đóng luôn việc cha?" sau khi tick xong việc con cuối cùng (mọi màn dùng chung). */}
+          <ParentClosePrompt />
           {/* OGS-146: gõ thẳng URL khu không có quyền → máy chủ đưa về Trang chủ kèm ?denied=… → thông báo "Không có quyền". */}
           <Suspense fallback={null}>
             <AccessDeniedNotice />

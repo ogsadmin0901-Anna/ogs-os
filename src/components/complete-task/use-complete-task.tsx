@@ -8,6 +8,7 @@ import { completeTaskFromButton, undoCompleteFromButton } from "@/actions/comple
 import { actionErrorMessage } from "@/lib/action-error";
 import { isReviewMode, type CompleteMode, type CompleteTaskRef } from "@/lib/complete-task-model";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { offerParentClose } from "@/components/parent-close/parent-close-store";
 
 // Thao tác nút "Hoàn thành" / "Gửi duyệt" dùng chung (OGS-136): còn việc con chưa xong → hỏi "Còn n việc con chưa xong, vẫn hoàn
 // thành?"; thiếu minh chứng → báo lỗi + onEvidence (màn mở chi tiết việc); lưu được → toast ~5 giây có "Hoàn tác". Hoàn tác chạy
@@ -74,6 +75,8 @@ export function useCompleteTask() {
         const change: CompleteTaskChange = { task, from: res.from, to: res.to };
         const blockedReason = res.blockedReason;
         handlers.onCompleted?.(change);
+        // OGS-239: việc con cuối cùng vừa xong → hỏi "Đóng luôn việc cha?" (việc cha không tự đóng).
+        offerParentClose(res.parentReadyToClose);
         let undoing = false;
         toast.success(text.done, {
           duration: UNDO_TOAST_MS,
