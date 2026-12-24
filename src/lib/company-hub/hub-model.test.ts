@@ -38,10 +38,10 @@ const grants = (keys: string[], extra: { isAdmin?: boolean; isSystem?: boolean }
   keys: new Set(keys),
 });
 
-const normal: HubViewer = { userId: "u1", canView: true, canManage: false, canViewCore: false };
-const manager: HubViewer = { userId: "u2", canView: true, canManage: true, canViewCore: false };
-const ceo: HubViewer = { userId: "u3", canView: true, canManage: true, canViewCore: true };
-const outsider: HubViewer = { userId: "u4", canView: false, canManage: false, canViewCore: false };
+const normal: HubViewer = { userId: "u1", canView: true, canManage: false, canViewCore: false, canDelete: false };
+const manager: HubViewer = { userId: "u2", canView: true, canManage: true, canViewCore: false, canDelete: false };
+const ceo: HubViewer = { userId: "u3", canView: true, canManage: true, canViewCore: true, canDelete: true };
+const outsider: HubViewer = { userId: "u4", canView: false, canManage: false, canViewCore: false, canDelete: false };
 
 test("tab mặc định Company Info, tab lạ → Company Info; link tab giữ từ khoá", () => {
   assert.equal(parseHubTab(undefined), "info");
@@ -54,10 +54,10 @@ test("tab mặc định Company Info, tab lạ → Company Info; link tab giữ 
   assert.equal(normalizeHubQuery("x".repeat(300)).length, 100);
 });
 
-test("quyền: view / manage / core; admin có cả 3; tài khoản hệ thống không vào Hub", () => {
-  assert.deepEqual(hubViewerFromGrants("a", grants(["companyHub.view"])), { userId: "a", canView: true, canManage: false, canViewCore: false });
-  assert.deepEqual(hubViewerFromGrants("a", grants(["companyHub.manage"])), { userId: "a", canView: true, canManage: true, canViewCore: false });
-  assert.deepEqual(hubViewerFromGrants("a", grants([], { isAdmin: true })), { userId: "a", canView: true, canManage: true, canViewCore: true });
+test("quyền: view / manage / core; admin có cả 3 (không có Xoá — OGS-252); tài khoản hệ thống không vào Hub", () => {
+  assert.deepEqual(hubViewerFromGrants("a", grants(["companyHub.view"])), { userId: "a", canView: true, canManage: false, canViewCore: false, canDelete: false });
+  assert.deepEqual(hubViewerFromGrants("a", grants(["companyHub.manage"])), { userId: "a", canView: true, canManage: true, canViewCore: false, canDelete: false });
+  assert.deepEqual(hubViewerFromGrants("a", grants([], { isAdmin: true })), { userId: "a", canView: true, canManage: true, canViewCore: true, canDelete: false });
   // Có core.view mà không có quyền Xem Hub → vẫn không vào được.
   assert.equal(hubViewerFromGrants("a", grants(["companyHub.core.view"])).canViewCore, false);
   // Bot / tài khoản duyệt app: dù được gán quyền nào cũng không vào.

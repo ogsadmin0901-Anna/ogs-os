@@ -44,7 +44,7 @@ async function main() {
   const ownerId = owner.id;
   const others = await db.user.findMany({ where: { ...humanUserWhere(), locked: false, id: { not: ownerId } }, take: 2, select: { id: true } });
   const owner2 = others[0]?.id ?? ownerId;
-  const me: HubViewer = { userId: ownerId, canView: true, canManage: true, canViewCore: true };
+  const me: HubViewer = { userId: ownerId, canView: true, canManage: true, canViewCore: true, canDelete: true };
 
   // OGS-99: ô link cũ (url / notionUrl) → danh sách link nguồn (link đầu = "Mở nguồn").
   const withLinks = ({ url, notionUrl, ...rest }: { url?: unknown; notionUrl?: unknown } & Record<string, unknown>) => {

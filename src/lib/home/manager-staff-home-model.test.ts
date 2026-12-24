@@ -166,9 +166,9 @@ test("mergeHomeNotices: mới nhất trước, gộp 2 tab, tối đa 5", () => 
 });
 
 test("homeHubWhere: dùng đúng điều kiện quyền + mức chia sẻ của Company Hub", () => {
-  const noView: HubViewer = { userId: "u", canView: false, canManage: false, canViewCore: false };
-  const viewer: HubViewer = { userId: "u", canView: true, canManage: false, canViewCore: false };
-  const core: HubViewer = { userId: "u", canView: true, canManage: false, canViewCore: true };
+  const noView: HubViewer = { userId: "u", canView: false, canManage: false, canViewCore: false, canDelete: false };
+  const viewer: HubViewer = { userId: "u", canView: true, canManage: false, canViewCore: false, canDelete: false };
+  const core: HubViewer = { userId: "u", canView: true, canManage: false, canViewCore: true, canDelete: false };
   // Không có quyền Xem Hub → điều kiện không khớp dòng nào.
   for (const tab of ["info", "market", "training"] as const) assert.match(JSON.stringify(homeHubWhere(noView, tab)), /"id":\{"in":\[\]\}/);
   // Không có quyền xem Nội bộ cốt lõi → điều kiện mức chia sẻ khác người có quyền.

@@ -22,7 +22,7 @@ export default async function HubTemplatePage({ params }: { params: Promise<{ id
   }
   const [data, options] = await Promise.all([loadTemplateDetail(viewer, id.slice(0, 40)), loadOptions(viewer, "templates")]);
   if (!data) notFound();
-  const manage = { canManage: viewer.canManage, canViewCore: viewer.canViewCore, options };
+  const manage = { canManage: viewer.canManage, canDelete: viewer.canDelete, canViewCore: viewer.canViewCore, options };
   return (
     <HubI18nProvider locale={locale}>
       <TemplateDetail template={data.template} versions={data.versions} manage={manage} />

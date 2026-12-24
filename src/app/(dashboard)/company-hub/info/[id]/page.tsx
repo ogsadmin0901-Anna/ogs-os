@@ -21,7 +21,7 @@ export default async function HubInfoPage({ params }: { params: Promise<{ id: st
   }
   const [data, options] = await Promise.all([loadInfoDetail(viewer, id.slice(0, 40)), loadOptions(viewer, "info")]);
   if (!data) notFound();
-  const manage = { canManage: viewer.canManage, canViewCore: viewer.canViewCore, options };
+  const manage = { canManage: viewer.canManage, canDelete: viewer.canDelete, canViewCore: viewer.canViewCore, options };
   return (
     <HubI18nProvider locale={locale}>
       <InfoDetail row={data} manage={manage} />

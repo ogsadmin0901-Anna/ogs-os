@@ -9,17 +9,17 @@ import {
   Copy,
   ExternalLink,
   FileText,
+  Pencil,
   Globe,
   HardDrive,
-  Inbox,
   Lock,
   NotebookText,
   Plus,
   Presentation,
   RefreshCw,
   Search,
-  SearchX,
   Sheet,
+  Trash2,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -28,6 +28,7 @@ import { useMessages } from "next-intl";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
+import { OverflowMenu, type OverflowMenuItem } from "@/components/os/overflow-menu";
 import { FormField, OS_ACTION_CLASS, OS_INPUT_CLASS, StatusChip, type StatusTone } from "@/components/os/os-ui";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
@@ -44,6 +45,7 @@ import {
   checkHubLink,
   googleCopyUrl,
   hasHubFilters,
+  hubChipLabelKey,
   hubDateError,
   hubFilterHref,
   hubLinkKind,
@@ -51,6 +53,7 @@ import {
   hubTypeLabelKey,
   primaryLinkUrl,
   safeHref,
+  visibleHubChips,
   type HubFilters,
   type HubGroupCounts,
   type HubLinkKind,
@@ -166,6 +169,46 @@ export function AddButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+/**
+ * Nút "Mở" nhỏ của 1 dòng (OGS-252 — thay nút "Mở nguồn" xanh đậm): có link nguồn http(s) → mở link đầu tiên ở tab mới (icon theo loại
+ * link); không có → mở trang chi tiết.
+ */
+export function OpenButton({ links, detailHref }: { links: readonly { url: string }[]; detailHref: string }) {
+  const { t } = useHubT();
+  const url = primaryLinkUrl(links);
+  const href = safeHref(url);
+  if (!href) {
+    return (
+      <Link href={detailHref} title={t("list.openDetailTitle")} className={BTN_GHOST}>
+        <ExternalLink size={12} aria-hidden /> {t("list.open")}
+      </Link>
+    );
+  }
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" title={t("list.openSourceTitle", { kind: t(`linkKind.${hubLinkKind(url)}`) })} className={BTN_GHOST}>
+      <LinkKindIcon url={href} /> {t("list.open")}
+    </a>
+  );
+}
+
+/**
+ * Menu "⋯" của 1 dòng / trang chi tiết (OGS-252, kiểu OGS-251): `items` (thao tác riêng của tab) → Sửa → Xoá (chữ đỏ, cuối, có hỏi xác
+ * nhận ở nơi gọi). Không truyền onEdit / onDelete (không có quyền) thì không có mục đó; menu không còn mục nào → ẩn luôn nút "⋯".
+ */
+export function HubRowMenu({ name, items = [], onEdit, onDelete }: { name: string; items?: readonly OverflowMenuItem[]; onEdit?: () => void; onDelete?: () => void }) {
+  const { t } = useHubT();
+  return (
+    <OverflowMenu
+      label={t("common.actionsFor", { name })}
+      items={[
+        ...items,
+        { key: "edit", label: t("common.edit"), icon: <Pencil size={15} />, onSelect: onEdit, hidden: !onEdit },
+        { key: "delete", label: t("common.delete"), icon: <Trash2 size={15} />, onSelect: onDelete, danger: true, hidden: !onDelete },
+      ]}
+    />
+  );
+}
+
 // ---------- Thanh lọc chung 4 tab + chip nhóm (OGS-207) ----------
 
 /**
@@ -235,9 +278,9 @@ export function HubFilterBar({
   const departments = HUB_DEPARTMENTS.filter((d) => d !== "all").map((d) => ({ value: d, label: t(`department.${d}`) }));
   const types = HUB_TYPE_VALUES[tab].map((v) => ({ value: v, label: t(hubTypeLabelKey(tab, v)) }));
   return (
-    <div className={cn("mb-3 space-y-2", pending && "opacity-80")} aria-busy={pending || undefined}>
+    <div className={cn("mb-2 space-y-2", pending && "opacity-80")} aria-busy={pending || undefined}>
       <div role="search" aria-label={t("filters.barAria")} className="flex flex-wrap items-start gap-2">
-        <label className="relative min-w-[200px] flex-1 sm:max-w-xs">
+        <label className="relative min-w-[180px] flex-1 sm:max-w-[240px]">
           <span className="sr-only">{t("common.search")}</span>
           <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
@@ -250,7 +293,7 @@ export function HubFilterBar({
           />
         </label>
         <FilterSelect label={t("filters.department")} value={filters.dept ?? ""} onChange={(v) => go({ dept: (v || null) as HubFilters["dept"] })} options={departments} allLabel={t("department.all")} />
-        <FilterSelect label={t("filters.type")} value={filters.type ?? ""} onChange={(v) => go({ type: v || null })} options={types} />
+        {types.length > 0 && <FilterSelect label={t("filters.type")} value={filters.type ?? ""} onChange={(v) => go({ type: v || null })} options={types} />}
         {extraFilters?.(go)}
         <div className="flex flex-col">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -265,7 +308,7 @@ export function HubFilterBar({
               onChange={(e) => go({ from: e.target.value || null })}
               aria-invalid={dateError || undefined}
               aria-describedby={dateError ? errorId : undefined}
-              className={cn(OS_INPUT_CLASS, "w-[140px] text-[16px] md:text-[12px]", dateError && "border-red-400")}
+              className={cn(OS_INPUT_CLASS, "w-[132px] text-[16px] md:text-[12px]", dateError && "border-red-400")}
             />
             <label htmlFor={toId} className="text-[11px] font-semibold text-slate-600">
               {t("filters.to")}
@@ -278,7 +321,7 @@ export function HubFilterBar({
               onChange={(e) => go({ to: e.target.value || null })}
               aria-invalid={dateError || undefined}
               aria-describedby={dateError ? errorId : undefined}
-              className={cn(OS_INPUT_CLASS, "w-[140px] text-[16px] md:text-[12px]", dateError && "border-red-400")}
+              className={cn(OS_INPUT_CLASS, "w-[132px] text-[16px] md:text-[12px]", dateError && "border-red-400")}
             />
           </div>
           {dateError && (
@@ -297,16 +340,12 @@ export function HubFilterBar({
           </div>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <HubGroupChips tab={tab} selected={filters.group} counts={counts} onSelect={(group) => go({ group })} />
-        </div>
-        {shown !== undefined && (
-          <span className="shrink-0 text-[11px] text-slate-500 tabular-nums" aria-live="polite" data-hub-shown={shown}>
-            {t("filters.resultCount", { count: shown })}
-          </span>
-        )}
-      </div>
+      <HubGroupChips tab={tab} selected={filters.group} counts={counts} onSelect={(group) => go({ group })} />
+      {shown !== undefined && (
+        <p className="text-[11px] text-slate-500 tabular-nums" aria-live="polite" data-hub-shown={shown}>
+          {t("filters.resultCount", { count: shown })}
+        </p>
+      )}
     </div>
   );
 }
@@ -316,7 +355,10 @@ const CHIP_BASE =
 const chipClass = (on: boolean) =>
   cn(CHIP_BASE, on ? "border-os-primary bg-os-primary text-white" : "border-os-line bg-white text-slate-700 hover:bg-slate-50");
 
-/** Hàng chip nhóm: "Tất cả (N)" đứng đầu (mặc định); bấm chip đang chọn (hoặc "Tất cả") để bỏ. Chip 0 tài liệu vẫn hiện. 1 hàng, chỉ vuốt ngang (OGS-227). */
+/**
+ * Hàng chip nhóm: "Tất cả (N)" đứng đầu (mặc định, luôn có); bấm chip đang chọn (hoặc "Tất cả") để bỏ. Chip 0 tài liệu vẫn hiện — trừ
+ * Market Update: chip theo Chuyên mục, chỉ chuyên mục đang có bản tin (OGS-252, visibleHubChips). 1 hàng, chỉ vuốt ngang (OGS-227).
+ */
 export function HubGroupChips({ tab, selected, counts, onSelect }: { tab: HubTab; selected: string | null; counts: HubGroupCounts; onSelect: (group: string | null) => void }) {
   const { t } = useHubT();
   return (
@@ -324,11 +366,11 @@ export function HubGroupChips({ tab, selected, counts, onSelect }: { tab: HubTab
       <button type="button" aria-pressed={!selected} onClick={() => onSelect(null)} data-hub-chip="all" className={chipClass(!selected)}>
         {t("filters.allChip", { count: counts.total })}
       </button>
-      {counts.groups.map((g) => {
+      {visibleHubChips(tab, counts, selected).map((g) => {
         const on = selected === g.key;
         return (
           <button key={g.key} type="button" aria-pressed={on} onClick={() => onSelect(on ? null : g.key)} data-hub-chip={g.key} className={chipClass(on)}>
-            {t("filters.chip", { label: t(`hubGroup.${g.key}`), count: g.count })}
+            {t("filters.chip", { label: t(hubChipLabelKey(tab, g.key)), count: g.count })}
           </button>
         );
       })}
@@ -383,6 +425,8 @@ export function HubList<T>({
   actions,
   rowMenu,
   onRowClick,
+  sticky,
+  empty,
 }: {
   columns: readonly HubColumn<T>[];
   rows: readonly T[];
@@ -392,6 +436,13 @@ export function HubList<T>({
   rowMenu?: (row: T) => ReactNode;
   /** Bấm vào dòng (không phải nút / link trong dòng). */
   onRowClick?: (row: T) => void;
+  /**
+   * Bảng chính của 1 tab (OGS-252): khung có viền, cuộn dọc trong khung, hàng tiêu đề cột dính ở trên khi cuộn. Không bật (bảng phụ,
+   * vd danh sách phiên bản) → như cũ.
+   */
+  sticky?: boolean;
+  /** Bảng không có dòng nào → 1 dòng chữ này (vd "Chưa có tài liệu"). */
+  empty?: ReactNode;
 }) {
   const { t } = useHubT();
   const titleCol = columns.find((c) => c.mobile === "title") ?? columns[0];
@@ -401,39 +452,54 @@ export function HubList<T>({
     if (!onRowClick || (e.target as HTMLElement).closest("a,button,input,label")) return;
     onRowClick(row);
   };
+  const hasActions = !!(actions || rowMenu);
+  const th = cn("h-8 px-3 text-[11px] font-bold text-os-ink", sticky && "sticky top-0 z-[1] bg-os-soft shadow-[inset_0_-1px_0_var(--os-line)]");
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-md md:block">
+      <div
+        className={cn(
+          "hidden md:block",
+          sticky ? "max-h-[calc(100dvh-15rem)] overflow-auto rounded-lg border border-os-line bg-white" : "overflow-x-auto rounded-md",
+        )}
+        data-hub-table={sticky ? "" : undefined}
+      >
         <table className="w-full border-collapse text-left text-[12px]">
           <thead>
             <tr className="bg-os-soft">
               {columns.map((c) => (
-                <th key={c.key} scope="col" className={cn("h-8 px-3 text-[11px] font-bold text-os-ink", c.className)}>
+                <th key={c.key} scope="col" className={cn(th, c.className)}>
                   {c.header}
                 </th>
               ))}
-              {(actions || rowMenu) && (
-                <th scope="col" className={cn("h-8 px-3 text-right text-[11px] font-bold text-os-ink", rowMenu && !actions && "w-12")}>
+              {hasActions && (
+                <th scope="col" className={cn(th, "text-right", rowMenu && !actions && "w-12")}>
                   <span className="sr-only">{t("common.actions")}</span>
                 </th>
               )}
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 && empty && (
+              <tr data-hub-empty-row="">
+                <td colSpan={columns.length + (hasActions ? 1 : 0)} className="h-10 px-3 text-center text-[12px] text-slate-500">
+                  {empty}
+                </td>
+              </tr>
+            )}
             {rows.map((row) => (
               <tr
                 key={rowKey(row)}
                 onClick={onRowClick ? click(row) : undefined}
-                className={cn("min-h-9 border-b border-os-line bg-white last:border-b-0", onRowClick && "cursor-pointer hover:bg-os-input")}
+                className={cn("h-9 border-b border-os-line bg-white last:border-b-0", onRowClick && "cursor-pointer hover:bg-os-input")}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className={cn("px-3 py-1.5 align-middle text-slate-700", c.className)}>
+                  <td key={c.key} className={cn("px-3 py-1 align-middle text-slate-700", c.className)}>
                     {c.cell(row)}
                   </td>
                 ))}
-                {(actions || rowMenu) && (
-                  <td className="px-3 py-1.5 text-right align-middle">
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                {hasActions && (
+                  <td className="whitespace-nowrap px-3 py-1 text-right align-middle">
+                    <div className="flex items-center justify-end gap-1.5">
                       {actions?.(row)}
                       {rowMenu?.(row)}
                     </div>
@@ -444,6 +510,11 @@ export function HubList<T>({
           </tbody>
         </table>
       </div>
+      {rows.length === 0 && empty && (
+        <p data-hub-empty-row="" className="rounded-lg border border-os-line bg-white px-3 py-3 text-center text-[12px] text-slate-500 md:hidden">
+          {empty}
+        </p>
+      )}
       <ul className="space-y-2 md:hidden">
         {rows.map((row) => (
           <li key={rowKey(row)} onClick={onRowClick ? click(row) : undefined} className={cn("rounded-lg border border-os-line bg-white p-3", onRowClick && "cursor-pointer")}>
@@ -489,35 +560,28 @@ function StateIcon({ tone, children }: { tone: "blue" | "slate" | "red" | "amber
   );
 }
 
-export function HubEmpty({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
-  return (
-    <section data-screen-state="empty" className={cn(FRAME, "py-12")}>
-      <StateIcon tone="blue">
-        <Inbox size={22} />
-      </StateIcon>
-      <h2 className="mt-4 text-[15px] font-semibold text-slate-900">{title}</h2>
-      {hint && <p className="mx-auto mt-2 max-w-[520px] text-[13px] leading-relaxed text-slate-600">{hint}</p>}
-      {action && <div className="mt-5 flex justify-center">{action}</div>}
-    </section>
-  );
-}
-
-/** Danh sách rỗng vì bộ lọc (OGS-207): "Không có tài liệu khớp bộ lọc" + nút Xóa lọc (về mặc định, xoá cả từ khoá). */
-export function HubNoResults({ tab }: { tab: HubTab }) {
+/**
+ * Chữ của bảng rỗng (OGS-252 — 1 dòng trong bảng thay khung trống lớn): chưa lọc → "Chưa có tài liệu"; đang lọc → "Không có tài liệu khớp
+ * bộ lọc" + nút Xóa lọc (về mặc định, xoá cả từ khoá).
+ */
+export function HubEmptyRow({ tab, filters }: { tab: HubTab; filters: HubFilters }) {
   const { t } = useHubT();
   const router = useRouter();
   const [pending, start] = useTransition();
+  if (!hasHubFilters(filters)) return <span data-screen-state="empty">{t("list.empty")}</span>;
   return (
-    <section data-screen-state="no-results" className={FRAME}>
-      <StateIcon tone="slate">
-        <SearchX size={20} />
-      </StateIcon>
-      <p className="mt-3 text-[14px] font-semibold text-slate-900">{t("filters.noMatch")}</p>
-      <p className="mx-auto mt-1.5 max-w-[480px] text-[13px] text-slate-600">{t("filters.noMatchHint")}</p>
-      <button type="button" data-screen-clear-filters disabled={pending} onClick={() => start(() => router.replace(hubTabHref(tab), { scroll: false }))} className={cn(STATE_BTN, "mt-3")}>
+    <span data-screen-state="no-results" className="inline-flex flex-wrap items-center justify-center gap-2">
+      {t("filters.noMatch")}
+      <button
+        type="button"
+        data-screen-clear-filters
+        disabled={pending}
+        onClick={() => start(() => router.replace(hubTabHref(tab), { scroll: false }))}
+        className="font-semibold text-blue-700 hover:underline disabled:opacity-60"
+      >
         {t("filters.clear")}
       </button>
-    </section>
+    </span>
   );
 }
 

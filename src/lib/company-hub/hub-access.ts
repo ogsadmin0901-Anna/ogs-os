@@ -30,6 +30,13 @@ export async function requireHubManage(): Promise<{ session: AuthSession; viewer
   return result;
 }
 
+/** Cần companyHub.delete (OGS-252) — chỉ CEO (cũ, V6.3) và People; Admin không tự có. Gọi thẳng action không có quyền → lỗi. */
+export async function requireHubDelete(): Promise<{ session: AuthSession; viewer: HubViewer }> {
+  const result = await requireHubView();
+  if (!result.viewer.canDelete) throw new ActionError((await getHubT()).t("errors.forbidden"));
+  return result;
+}
+
 let seeding: Promise<void> | null = null;
 
 /**

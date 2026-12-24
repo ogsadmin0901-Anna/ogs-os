@@ -3,7 +3,8 @@ import { humanUserWhere } from "@/lib/system-users";
 import { canAssignSharingLevel, type SharingLevelCode } from "@/lib/sharing-level";
 import {
   EMPTY_HUB_FILTERS,
-  HUB_GROUPS,
+  HUB_CHIP_GROUPS,
+  hubChipField,
   companyInfoInput,
   dateOnly,
   firstIssueCode,
@@ -458,8 +459,9 @@ export async function countHubGroups(db: HubDb, viewer: HubViewer, tab: HubTab, 
         return db.hubMarketUpdate.count({ where: w as Prisma.HubMarketUpdateWhereInput });
     }
   };
-  const keys = HUB_GROUPS[tab] as readonly string[];
-  const [total, ...perGroup] = await Promise.all([count(null), ...keys.map((k) => count({ groupKey: k }))]);
+  const keys = HUB_CHIP_GROUPS[tab];
+  const field = hubChipField(tab);
+  const [total, ...perGroup] = await Promise.all([count(null), ...keys.map((k) => count({ [field]: k }))]);
   const grouped = keys.map((groupKey, i) => ({ groupKey, count: perGroup[i] }));
   const ungrouped = total - perGroup.reduce((a, n) => a + n, 0);
   return tallyHubGroups(tab, [...grouped, { groupKey: null, count: ungrouped }]);
@@ -487,7 +489,7 @@ export async function loadFormOptions(db: HubDb, viewer: HubViewer): Promise<Hub
   return { users, roles, serviceGroups: groups.map((g) => g.serviceGroup) };
 }
 
-// ---------- Ghi (người gọi đã kiểm companyHub.manage) ----------
+// ---------- Ghi (người gọi đã kiểm companyHub.manage; xoá: companyHub.delete) ----------
 
 function parse<T>(schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: import("zod").ZodError } }, raw: unknown): T {
   const r = schema.safeParse(raw);
@@ -497,6 +499,11 @@ function parse<T>(schema: { safeParse: (v: unknown) => { success: true; data: T 
 
 function assertManager(viewer: HubViewer) {
   if (!viewer.canView || !viewer.canManage) throw new HubStoreError("forbidden");
+}
+
+/** Xoá (OGS-252): quyền riêng companyHub.delete — chỉ CEO (cũ, V6.3) và People; không đi theo quyền Quản lý. */
+function assertDeleter(viewer: HubViewer) {
+  if (!viewer.canView || !viewer.canDelete) throw new HubStoreError("forbidden");
 }
 
 function assertLevel(viewer: HubViewer, level: SharingLevelCode) {
@@ -549,7 +556,7 @@ export async function saveCompanyInfo(db: HubDb, viewer: HubViewer, raw: unknown
 
 /** Xoá dòng — link / file xoá theo (Cascade); trả khoá R2 của file để action xoá object. */
 export async function deleteCompanyInfo(db: HubDb, viewer: HubViewer, id: string): Promise<DeleteResult> {
-  assertManager(viewer);
+  assertDeleter(viewer);
   return db.$transaction(async (tx) => {
     const files = await tx.hubFile.findMany({ where: { companyInfo: { AND: [{ id }, hubNamedWhere(viewer)] } }, select: { fileKey: true } });
     const { count } = await tx.hubCompanyInfo.deleteMany({ where: { AND: [{ id }, hubNamedWhere(viewer)] } });
@@ -602,7 +609,7 @@ export async function saveTemplate(db: HubDb, viewer: HubViewer, raw: unknown): 
 
 /** Xoá mẫu — phiên bản / link / file xoá theo (onDelete Cascade). */
 export async function deleteTemplate(db: HubDb, viewer: HubViewer, id: string): Promise<DeleteResult> {
-  assertManager(viewer);
+  assertDeleter(viewer);
   return db.$transaction(async (tx) => {
     const files = await tx.hubFile.findMany({ where: { template: { AND: [{ id }, hubNamedWhere(viewer)] } }, select: { fileKey: true } });
     const { count } = await tx.hubTemplate.deleteMany({ where: { AND: [{ id }, hubNamedWhere(viewer)] } });
@@ -644,7 +651,7 @@ export async function saveTraining(db: HubDb, viewer: HubViewer, raw: unknown): 
 }
 
 export async function deleteTraining(db: HubDb, viewer: HubViewer, id: string): Promise<DeleteResult> {
-  assertManager(viewer);
+  assertDeleter(viewer);
   return db.$transaction(async (tx) => {
     const files = await tx.hubFile.findMany({ where: { training: { AND: [{ id }, hubTopicWhere(viewer)] } }, select: { fileKey: true } });
     const { count } = await tx.hubTraining.deleteMany({ where: { AND: [{ id }, hubTopicWhere(viewer)] } });
@@ -697,7 +704,7 @@ export async function approveMarketUpdate(db: HubDb, viewer: HubViewer, id: stri
 }
 
 export async function deleteMarketUpdate(db: HubDb, viewer: HubViewer, id: string): Promise<DeleteResult> {
-  assertManager(viewer);
+  assertDeleter(viewer);
   return db.$transaction(async (tx) => {
     const files = await tx.hubFile.findMany({ where: { marketUpdate: { AND: [{ id }, hubMarketWhere(viewer)] } }, select: { fileKey: true } });
     const { count } = await tx.hubMarketUpdate.deleteMany({ where: { AND: [{ id }, hubMarketWhere(viewer)] } });

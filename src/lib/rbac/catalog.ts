@@ -144,7 +144,14 @@ export const PERMISSIONS = [
   {
     key: "companyHub.manage",
     module: "companyHub",
-    label: "Quản lý Company Hub: thêm / sửa / xoá tài liệu, mẫu, bài đào tạo, bản tin; duyệt Market Update (có luôn quyền Xem)",
+    label: "Quản lý Company Hub: thêm / sửa tài liệu, mẫu, bài đào tạo, bản tin; duyệt Market Update (có luôn quyền Xem)",
+  },
+  // OGS-252 (Anna 24/12): chỉ CEO và People được Xoá. Quyền "chỉ gán" (EXPLICIT_ONLY_PERMISSIONS): Admin không tự có.
+  // DB đang chạy: prisma/sql/2026-12-24-ogs252-hub-delete-perm.sql (= HUB_DELETE_GRANTS).
+  {
+    key: "companyHub.delete",
+    module: "companyHub",
+    label: "Xoá tài liệu Company Hub: xoá tài liệu, mẫu, bài đào tạo, bản tin (chỉ CEO và Nhân sự)",
   },
   {
     key: "companyHub.core.view",
@@ -188,7 +195,13 @@ export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
  * (src/lib/rbac/can.ts). hr.salary còn có thể đến từ cờ riêng User.salaryAccess (CEO bật — permission-model.ts).
  * OGS-206: datahub.ceo.manage (trần chi phí agent, tỷ giá, xác nhận / hoàn tác Nhập dữ liệu lần đầu) — chỉ vai CEO, Admin không tự có.
  */
-export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<PermissionKey>(["hr.salary", "users.salary_grant", "datahub.ceo.manage"]);
+export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<PermissionKey>([
+  "hr.salary",
+  "users.salary_grant",
+  "datahub.ceo.manage",
+  // OGS-252: Xoá tài liệu Company Hub — chỉ CEO và People, Admin không tự có.
+  "companyHub.delete",
+]);
 
 /** Thứ tự + nhãn module (= tên menu) để nhóm trong UI ma trận. */
 export const PERMISSION_MODULES: { key: string; label: string }[] = [
@@ -403,9 +416,25 @@ export const FINANCE_RECON_GRANTS: Record<"ceo" | "v63_ceo" | "v63_fin" | "accou
   accountant: ["finance.recon.view"],
 };
 
+/**
+ * OGS-252 (Anna 24/12): Xoá tài liệu Company Hub — chỉ CEO (vai cũ + V6.3) và People (V6.3; vai gộp Tài chính & Nhân sự có theo
+ * People). Admin, HR cũ và vai khác không có. Thêm / Sửa vẫn theo companyHub.manage như cũ.
+ * DB đang chạy: prisma/sql/2026-12-24-ogs252-hub-delete-perm.sql.
+ */
+export const HUB_DELETE_GRANTS: Record<"ceo" | "v63_ceo" | "v63_ppl", PermissionKey[]> = {
+  ceo: ["companyHub.delete"],
+  v63_ceo: ["companyHub.delete"],
+  v63_ppl: ["companyHub.delete"],
+};
+
 const V63_STAFF_DEFAULT_GRANTS: PermissionKey[] = [...V63_ROLE_GRANTS.v63_staff, ...V63_OT_GRANTS.v63_staff];
 const V63_FIN_DEFAULT_GRANTS: PermissionKey[] = [...V63_ROLE_GRANTS.v63_fin, ...FINANCE_RECON_GRANTS.v63_fin];
-const V63_PPL_DEFAULT_GRANTS: PermissionKey[] = [...V63_ROLE_GRANTS.v63_ppl, ...V63_ACCOUNT_GRANTS.v63_ppl, ...V63_OT_GRANTS.v63_ppl];
+const V63_PPL_DEFAULT_GRANTS: PermissionKey[] = [
+  ...V63_ROLE_GRANTS.v63_ppl,
+  ...V63_ACCOUNT_GRANTS.v63_ppl,
+  ...V63_OT_GRANTS.v63_ppl,
+  ...HUB_DELETE_GRANTS.v63_ppl,
+];
 
 /** Quyền mặc định khi seed cho role thường (admin = bypass, không cần grant). Idempotent, chỉ set khi role chưa có grant nào. */
 export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
@@ -479,6 +508,8 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "users.salary_grant",
     // OGS-202: Bank Reconciliation + AR & AP Tracker.
     ...FINANCE_RECON_GRANTS.ceo,
+    // OGS-252: Xoá tài liệu Company Hub.
+    ...HUB_DELETE_GRANTS.ceo,
   ],
   accountant: ["finance.view", "finance.manage", "companyHub.view", ...FINANCE_RECON_GRANTS.accountant],
   operation: [
@@ -496,12 +527,14 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   // OGS-195: + quyền Chấm công & OT (V63_OT_GRANTS).
   // OGS-206: + datahub.ceo.manage (V63_DATAHUB_CEO_GRANTS).
   // OGS-202: + finance.recon.view (FINANCE_RECON_GRANTS) cho CEO / Finance V6.3.
+  // OGS-252: + companyHub.delete (HUB_DELETE_GRANTS) cho CEO / People V6.3.
   v63_ceo: [
     ...V63_ROLE_GRANTS.v63_ceo,
     ...V63_ACCOUNT_GRANTS.v63_ceo,
     ...V63_OT_GRANTS.v63_ceo,
     ...V63_DATAHUB_CEO_GRANTS.v63_ceo,
     ...FINANCE_RECON_GRANTS.v63_ceo,
+    ...HUB_DELETE_GRANTS.v63_ceo,
   ],
   v63_mgr: [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr],
   v63_staff: V63_STAFF_DEFAULT_GRANTS,

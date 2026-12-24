@@ -2,12 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   EMPTY_HUB_FILTERS,
+  HUB_CHIP_GROUPS,
   HUB_GROUPS,
   HUB_TABS,
   companyInfoInput,
   firstIssueCode,
   hasHubFilters,
   hubDateError,
+  hubChipField,
   hubFilterConditions,
   hubFilterHref,
   hubListWhere,
@@ -15,6 +17,7 @@ import {
   parseHubFilters,
   tallyHubGroups,
   templateInput,
+  visibleHubChips,
   trainingInput,
   type HubFilters,
   type HubTab,
@@ -24,11 +27,12 @@ import {
 // OGS-207 (W13): bộ lọc Company Hub (Bộ phận · Loại tài liệu · Cập nhật Từ–Đến · chip nhóm · từ khoá) + đếm chip. Lọc / đếm chạy ở máy
 // chủ bằng điều kiện hubListWhere; test dưới đánh giá chính điều kiện đó trên dữ liệu giả (bộ chạy `matches` hiểu đúng tập toán tử
 // Prisma mà Hub dùng) — cùng cách hub-store.countHubGroups đếm: tổng + từng nhóm trên điều kiện KHÔNG có chip.
+// OGS-252: chip của Market Update theo Chuyên mục (category), không theo trường Nhóm (groupKey); Market không còn ô "Loại tài liệu".
 
-const staff: HubViewer = { userId: "s", canView: true, canManage: false, canViewCore: false };
-const manager: HubViewer = { userId: "m", canView: true, canManage: true, canViewCore: false };
-const ceo: HubViewer = { userId: "c", canView: true, canManage: true, canViewCore: true };
-const outsider: HubViewer = { userId: "o", canView: false, canManage: false, canViewCore: false };
+const staff: HubViewer = { userId: "s", canView: true, canManage: false, canViewCore: false, canDelete: false };
+const manager: HubViewer = { userId: "m", canView: true, canManage: true, canViewCore: false, canDelete: false };
+const ceo: HubViewer = { userId: "c", canView: true, canManage: true, canViewCore: true, canDelete: true };
+const outsider: HubViewer = { userId: "o", canView: false, canManage: false, canViewCore: false, canDelete: false };
 
 // ---------- Bộ chạy điều kiện Prisma (tập con Hub dùng) ----------
 
@@ -81,8 +85,9 @@ const list = (viewer: HubViewer, tab: HubTab, rows: Row[], f: HubFilters) => row
 function count(viewer: HubViewer, tab: HubTab, rows: Row[], f: HubFilters) {
   const where = hubListWhere(viewer, tab, f, false);
   const seen = rows.filter((r) => matches(r, where));
-  const keys = HUB_GROUPS[tab] as readonly string[];
-  const per = keys.map((k) => ({ groupKey: k, count: seen.filter((r) => r.groupKey === k).length }));
+  const keys = HUB_CHIP_GROUPS[tab];
+  const field = hubChipField(tab);
+  const per = keys.map((k) => ({ groupKey: k, count: seen.filter((r) => r[field] === k).length }));
   return tallyHubGroups(tab, [...per, { groupKey: null, count: seen.length - per.reduce((a, g) => a + g.count, 0) }]);
 }
 
@@ -91,10 +96,18 @@ const F = (patch: Partial<HubFilters> = {}): HubFilters => ({ ...EMPTY_HUB_FILTE
 // ---------- Đường dẫn ----------
 
 test("parseHubFilters: đọc dept, type, from, to, group, q; giá trị sai → bỏ qua (coi như không lọc)", () => {
-  const f = parseHubFilters("market", { dept: "fin", type: "AI", from: "2026-12-01", to: "2026-12-31", group: "ai", q: "  caption  " });
-  assert.deepEqual(f, { ...EMPTY_HUB_FILTERS, q: "caption", dept: "fin", type: "AI", from: "2026-12-01", to: "2026-12-31", group: "ai" });
+  const f = parseHubFilters("info", { dept: "fin", type: "LOGO", from: "2026-12-01", to: "2026-12-31", group: "brand", q: "  caption  " });
+  assert.deepEqual(f, { ...EMPTY_HUB_FILTERS, q: "caption", dept: "fin", type: "LOGO", from: "2026-12-01", to: "2026-12-31", group: "brand" });
   const bad = parseHubFilters("market", { dept: "marketing", type: "PROFILE", from: "2026-02-30", to: "31/12/2026", group: "brand" });
   assert.deepEqual(bad, EMPTY_HUB_FILTERS);
+  // OGS-252 — Market: chip = Chuyên mục; đường dẫn cũ theo trường Nhóm (?group=shopee) không khớp chip nào → Tất cả.
+  assert.equal(parseHubFilters("market", { group: "CROSS_BORDER" }).group, "CROSS_BORDER");
+  assert.equal(parseHubFilters("market", { group: "shopee" }).group, null);
+  assert.equal(parseHubFilters("market", { group: "others" }).group, null);
+  // Market không có ô Loại tài liệu: ?type=<chuyên mục> cũ thành chip; chip trên đường dẫn thắng.
+  assert.deepEqual(parseHubFilters("market", { type: "MACRO" }), { ...EMPTY_HUB_FILTERS, group: "MACRO" });
+  assert.equal(parseHubFilters("market", { type: "MACRO", group: "AI" }).group, "AI");
+  assert.equal(parseHubFilters("market", { type: "MACRO" }).type, null);
   // "all" = Tất cả bộ phận = không lọc.
   assert.equal(parseHubFilters("info", { dept: "all" }).dept, null);
   // Loại / nhóm phải thuộc ĐÚNG tab.
@@ -112,9 +125,9 @@ test("parseHubFilters: đọc dept, type, from, to, group, q; giá trị sai →
 test("hubFilterHref: ghi bộ lọc lên đường dẫn, bỏ tham số trống; mở lại link → đúng bộ lọc (AC6)", () => {
   assert.equal(hubFilterHref("info"), "/company-hub");
   assert.equal(hubFilterHref("info", EMPTY_HUB_FILTERS), "/company-hub");
-  const f = F({ q: "phí", dept: "commercial", type: "SHOPEE", from: "2026-12-01", to: "2026-12-31", group: "shopee" });
+  const f = F({ q: "phí", dept: "commercial", from: "2026-12-01", to: "2026-12-31", group: "SHOPEE" });
   const href = hubFilterHref("market", f);
-  assert.equal(href, "/company-hub?tab=market&q=ph%C3%AD&dept=commercial&type=SHOPEE&from=2026-12-01&to=2026-12-31&group=shopee");
+  assert.equal(href, "/company-hub?tab=market&q=ph%C3%AD&dept=commercial&from=2026-12-01&to=2026-12-31&group=SHOPEE");
   const sp = Object.fromEntries(new URL(href, "https://os.local").searchParams);
   assert.deepEqual(parseHubFilters("market", sp), f);
 });
@@ -173,17 +186,26 @@ test("AC1: tài liệu Chờ duyệt / Nội bộ cốt lõi không có trong da
   assert.deepEqual(list(staff, "market", MARKET, all), ["m1", "m2", "m5", "m6"]);
   const s = count(staff, "market", MARKET, all);
   assert.equal(s.total, 4);
-  assert.deepEqual(Object.fromEntries(s.groups.map((g) => [g.key, g.count])), { shopee: 2, tiktok: 0, metric: 0, ai: 1, others: 0 });
+  assert.deepEqual(Object.fromEntries(s.groups.map((g) => [g.key, g.count])), {
+    SHOPEE: 2,
+    TIKTOK: 0,
+    METRIC: 1,
+    AI: 1,
+    CROSS_BORDER: 0,
+    SKINCARE: 0,
+    MACRO: 0,
+    MICRO: 0,
+  });
   // Người quản lý không có quyền cốt lõi: thấy Chờ duyệt thường (m3), không thấy cốt lõi (m4, m7).
   assert.deepEqual(list(manager, "market", MARKET, all), ["m1", "m2", "m3", "m5", "m6"]);
   const m = count(manager, "market", MARKET, all);
   assert.equal(m.total, 5);
-  assert.equal(m.groups.find((g) => g.key === "tiktok")?.count, 1);
-  assert.equal(m.groups.find((g) => g.key === "others")?.count, 0);
+  assert.equal(m.groups.find((g) => g.key === "TIKTOK")?.count, 1);
+  assert.equal(m.groups.find((g) => g.key === "MICRO")?.count, 0);
   // CEO (có quyền cốt lõi + quản lý): thấy hết.
   assert.equal(count(ceo, "market", MARKET, all).total, 7);
   // Bộ lọc + chip vẫn không lộ bản ngoài quyền.
-  assert.deepEqual(list(staff, "market", MARKET, F({ group: "tiktok" })), []);
+  assert.deepEqual(list(staff, "market", MARKET, F({ group: "TIKTOK" })), []);
   assert.deepEqual(list(staff, "market", MARKET, F({ dept: "ceo" })), []);
   assert.equal(count(staff, "market", MARKET, F({ dept: "commercial" })).total, 1);
   // Không có quyền Xem → 0.
@@ -194,7 +216,7 @@ test("AC1: tài liệu Chờ duyệt / Nội bộ cốt lõi không có trong da
 
 test("AC3: mọi tổ hợp bộ lọc — bấm chip X thì số dòng = số trên chip X; 'Tất cả' = tổng khi chưa chọn chip; nhóm null chỉ ở 'Tất cả'", () => {
   const depts = [null, "commercial", "ceo", "fin"] as const;
-  const types = [null, "SHOPEE", "TIKTOK", "METRIC"];
+  const types = [null];
   const ranges: [string | null, string | null][] = [[null, null], ["2026-12-01", "2026-12-10"], ["2026-12-10", "2026-12-01"], [null, "2026-12-02"]];
   const qs = ["", "shopee", "tiktok"];
   let checked = 0;
@@ -213,10 +235,28 @@ test("AC3: mọi tổ hợp bộ lọc — bấm chip X thì số dòng = số t
     }
   }
   assert.ok(checked > 500);
-  // m6 chưa có nhóm: nằm trong "Tất cả", không vào chip nào; chip 0 tài liệu vẫn có.
+  // Market (OGS-252): mọi bản tin đều có Chuyên mục → tổng các chip = "Tất cả" (không bản tin nào bị mất); m6 (chưa có trường Nhóm) vẫn ở
+  // chip Chỉ số.
   const c = count(ceo, "market", MARKET, F({ dept: "fin" }));
   assert.equal(c.total, 1);
-  assert.deepEqual(c.groups.map((g) => g.count), [0, 0, 0, 0, 0]);
+  assert.deepEqual(c.groups.map((g) => g.count), [0, 0, 1, 0, 0, 0, 0, 0]);
+  const all = count(ceo, "market", MARKET, F());
+  assert.equal(all.groups.reduce((a, g) => a + g.count, 0), all.total);
+  // 3 tab đầu vẫn theo trường Nhóm: tài liệu chưa có nhóm chỉ ở "Tất cả".
+  const info = count(ceo, "info", [{ id: "i1", name: "x", groupKey: null, kind: "LOGO", department: "all", sharingLevel: "INTERNAL", updatedAt: at("2026-12-01T00:00:00Z") }], F());
+  assert.equal(info.total, 1);
+  assert.deepEqual(info.groups.map((g) => g.count), [0, 0, 0]);
+});
+
+test("OGS-252 chip Market: chỉ chuyên mục đang có bản tin (+ chip đang chọn); 3 tab đầu hiện đủ chip; điều kiện lọc theo category", () => {
+  const counts = { total: 3, groups: HUB_CHIP_GROUPS.market.map((key) => ({ key, count: key === "CROSS_BORDER" ? 2 : key === "MACRO" ? 1 : 0 })) };
+  assert.deepEqual(visibleHubChips("market", counts, null).map((g) => g.key), ["CROSS_BORDER", "MACRO"]);
+  assert.deepEqual(visibleHubChips("market", counts, "MICRO").map((g) => g.key), ["CROSS_BORDER", "MACRO", "MICRO"]);
+  const info = { total: 0, groups: HUB_CHIP_GROUPS.info.map((key) => ({ key, count: 0 })) };
+  assert.equal(visibleHubChips("info", info, null).length, 3);
+  assert.deepEqual(hubFilterConditions("market", F({ group: "CROSS_BORDER" })), [{ category: "CROSS_BORDER" }]);
+  assert.deepEqual(hubFilterConditions("training", F({ group: "reference" })), [{ groupKey: "reference" }]);
+  assert.deepEqual(HUB_CHIP_GROUPS.market, ["SHOPEE", "TIKTOK", "METRIC", "AI", "CROSS_BORDER", "SKINCARE", "MACRO", "MICRO"]);
 });
 
 test("tallyHubGroups: đủ chip của tab theo thứ tự, chip 0 vẫn có, nhóm lạ bị bỏ khỏi chip nhưng vẫn tính vào Tất cả", () => {
