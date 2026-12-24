@@ -11770,6 +11770,16 @@
         "resultCount": "{count} documents",
         "barAria": "Document filters"
       },
+      "list": {
+        "open": "Open",
+        "openSourceTitle": "Open source link ({kind})",
+        "openDetailTitle": "Open details",
+        "empty": "No documents yet",
+        "group": "Group",
+        "kind": "Type",
+        "versions": "Version history ({count})",
+        "moreActions": "More actions"
+      },
       "fields": {
         "department": "Department",
         "group": "Group",
@@ -13322,8 +13332,9 @@
         "datahub_formula_view": "View internal formulas (KPI formulas, calculated field formulas)",
         "datahub_ceo_manage": "CEO manages System: edit agent cost caps and exchange rate, confirm / undo first-time data import batches",
         "companyHub_view": "View Company Hub: see item 08, view Internal and Shareable documents",
-        "companyHub_manage": "Manage Company Hub: add / edit / delete documents, templates, training, newsletters; approve Market Updates (includes View)",
+        "companyHub_manage": "Manage Company Hub: add / edit documents, templates, training, newsletters; approve Market Updates (includes View)",
         "companyHub_core_view": "View Company Hub core internal documents: see, create and edit core internal records",
+        "companyHub_delete": "Delete Company Hub documents: delete documents, templates, training, newsletters (CEO and People only)",
         "work_items_view_all": "View all work: see the All work menu, read-only view of every work item in every space (including spaces you are not a member of and items with a security level)",
         "ceo_overview": "View CEO Overview (CEO's overview page)",
         "modulemap_view": "View Permissions by role (a tab of the System page)",

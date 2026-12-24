@@ -61,9 +61,9 @@ before(async () => {
   await cleanup();
   const owner = await db.user.create({ data: { name: `${P} Owner`, username: "zztest-hub-owner", password: "x", role: "DEV" } });
   ownerId = owner.id;
-  ceo = { userId: owner.id, canView: true, canManage: true, canViewCore: true };
-  manager = { userId: owner.id, canView: true, canManage: true, canViewCore: false };
-  staff = { userId: owner.id, canView: true, canManage: false, canViewCore: false };
+  ceo = { userId: owner.id, canView: true, canManage: true, canViewCore: true, canDelete: true };
+  manager = { userId: owner.id, canView: true, canManage: true, canViewCore: false, canDelete: true };
+  staff = { userId: owner.id, canView: true, canManage: false, canViewCore: false, canDelete: false };
 
   const gdoc = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrSt/edit";
   ids.infoCore = (await saveCompanyInfo(db, ceo, { groupKey: "company_profile", department: "people", kind: "MASTER_QUOTATION", name: `${P} Bảng giá gốc bí mật`, ownerId, links: [{ url: gdoc }], sharingLevel: "CORE_INTERNAL" })).id;

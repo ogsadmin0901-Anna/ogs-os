@@ -9,7 +9,8 @@ import { DEFAULT_ROLE_GRANTS, PERMISSIONS, type PermissionKey } from "@/lib/rbac
 //  2. 3 bài hướng dẫn trong gói onboarding — CHỈ khi bảng Training còn trống (người quản lý xoá / sửa sau đó thì không thêm lại).
 // Không import db / "server-only": dùng được ở script lẫn server (ensureCompanyHubSeeded — hub-access.ts).
 
-export const HUB_PERMISSIONS = ["companyHub.view", "companyHub.manage", "companyHub.core.view"] as const satisfies readonly PermissionKey[];
+// OGS-252: + companyHub.delete (DB đang chạy cấp bằng prisma/sql/2026-12-24-ogs252-hub-delete-perm.sql — đã có thì bước này bỏ qua).
+export const HUB_PERMISSIONS = ["companyHub.view", "companyHub.manage", "companyHub.core.view", "companyHub.delete"] as const satisfies readonly PermissionKey[];
 
 /** Vai trò mặc định có từng quyền Hub (lấy từ DEFAULT_ROLE_GRANTS — 1 nguồn). Admin có qua bypass, không cần cấp. */
 export function hubDefaultRoleKeys(perm: PermissionKey): string[] {

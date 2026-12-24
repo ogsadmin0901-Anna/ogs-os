@@ -1,12 +1,16 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Check, Download, Eye, Paperclip, Pencil } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { SectionCard, StatusChip } from "@/components/os/os-ui";
-import { approveHubMarketUpdate } from "@/actions/company-hub";
+import { approveHubMarketUpdate, deleteHubCompanyInfo, deleteHubMarketUpdate, deleteHubTemplate, deleteHubTraining } from "@/actions/company-hub";
+import { actionErrorMessage } from "@/lib/action-error";
 import { isRichHtml } from "@/lib/feedback-description";
-import { googleCopyUrl, hubLinkKind, hubLinkText, isHubFileViewable, primaryLinkUrl } from "@/lib/company-hub/hub-model";
+import { googleCopyUrl, hubLinkKind, hubLinkText, hubTabHref, isHubFileViewable, primaryLinkUrl, type HubTab } from "@/lib/company-hub/hub-model";
 import { parseMarkdown, type MdInline } from "@/lib/company-hub/hub-markdown";
 import type { HubBody, HubFileRow, HubFormOptions, HubLinkRow, InfoRow, MarketRow, TemplateRow, TrainingRow, VersionRow } from "@/lib/company-hub/hub-store";
 import { formatFileSize } from "@/lib/rich-media";
@@ -15,6 +19,7 @@ import {
   BTN_GHOST,
   ExternalButton,
   HubList,
+  HubRowMenu,
   LinkKindIcon,
   LinkWarning,
   OpenSourceButton,
@@ -27,11 +32,14 @@ import {
 
 // Trang chi tiết của 4 tab Company Hub (OGS-34, OGS-99): tiêu đề, ô riêng của tab, nội dung (đọc ngay trong OS), link nguồn (icon theo
 // loại), file đính kèm (xem / tải qua /api/company-hub/files/<id>); Templates thêm danh sách phiên bản. Máy chủ đã kiểm quyền + mức chia
-// sẻ (không thấy → 404) trước khi gửi dữ liệu xuống đây. Nút Sửa / Duyệt chỉ khi có quyền quản lý (action kiểm lại).
+// sẻ (không thấy → 404) trước khi gửi dữ liệu xuống đây. Nút Sửa / Duyệt chỉ khi có quyền quản lý; Xoá (menu "⋯", OGS-252) chỉ khi có
+// quyền Xoá — CEO và People (action kiểm lại).
 
-/** Quyền + lựa chọn form cho nút Sửa trên trang chi tiết. */
+/** Quyền + lựa chọn form cho nút Sửa / Xoá trên trang chi tiết. */
 export interface DetailManage {
   canManage: boolean;
+  /** companyHub.delete (OGS-252): chỉ CEO (cũ, V6.3) và People. */
+  canDelete: boolean;
   canViewCore: boolean;
   /** Lựa chọn của form — chỉ có khi canManage (Market Update không cần). */
   options: HubFormOptions | null;
@@ -69,6 +77,54 @@ function EditButton({ onClick }: { onClick: () => void }) {
 
 function HeaderActions({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center justify-end gap-1.5">{children}</div>;
+}
+
+const DELETE_ACTION: Record<HubTab, (id: string) => Promise<void>> = {
+  info: deleteHubCompanyInfo,
+  templates: deleteHubTemplate,
+  training: deleteHubTraining,
+  market: deleteHubMarketUpdate,
+};
+
+/**
+ * Menu "⋯" của trang chi tiết (OGS-252): chỉ có Xoá (đỏ, hỏi xác nhận) — không có quyền Xoá thì không hiện gì. Xoá xong về danh sách
+ * của tab (trang chi tiết không còn).
+ */
+function DetailDeleteMenu({ tab, id, name, canDelete }: { tab: HubTab; id: string; name: string; canDelete: boolean }) {
+  const { t } = useHubT();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!canDelete) return null;
+  return (
+    <>
+      <HubRowMenu name={name} onDelete={() => setOpen(true)} />
+      <ConfirmDialog
+        open={open}
+        title={t("common.deleteTitle", { name })}
+        description={t("common.deleteBody")}
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        busyLabel={t("common.deleting")}
+        variant="danger"
+        busy={busy}
+        onCancel={() => setOpen(false)}
+        onConfirm={async () => {
+          setBusy(true);
+          try {
+            await DELETE_ACTION[tab](id);
+            toast.success(t("common.deleted"));
+            setOpen(false);
+            router.replace(hubTabHref(tab));
+          } catch (err) {
+            toast.error(actionErrorMessage(err, t("common.saveFailed")));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      />
+    </>
+  );
 }
 
 // ---------- Nội dung / link / file ----------
@@ -236,6 +292,7 @@ export function InfoDetail({ row, manage }: { row: InfoRow; manage: DetailManage
           <HeaderActions>
             <OpenSourceButton links={row.links} primary />
             {manage.canManage && manage.options && <EditButton onClick={() => setEditing(true)} />}
+            <DetailDeleteMenu tab="info" id={row.id} name={row.name} canDelete={manage.canDelete} />
           </HeaderActions>
         }
       >
@@ -294,6 +351,7 @@ export function TemplateDetail({ template, versions, manage }: { template: Templ
             <TemplateCopyButton url={primaryLinkUrl(template.links)} />
             <OpenSourceButton links={template.links} primary />
             {manage.canManage && manage.options && <EditButton onClick={() => setEditing(true)} />}
+            <DetailDeleteMenu tab="templates" id={template.id} name={template.name} canDelete={manage.canDelete} />
           </HeaderActions>
         }
       >
@@ -360,6 +418,7 @@ export function TrainingDetail({ row, manage }: { row: TrainingRow; manage: Deta
           <HeaderActions>
             <OpenSourceButton links={row.links} primary />
             {manage.canManage && manage.options && <EditButton onClick={() => setEditing(true)} />}
+            <DetailDeleteMenu tab="training" id={row.id} name={row.topic} canDelete={manage.canDelete} />
           </HeaderActions>
         }
       >
@@ -413,6 +472,7 @@ export function MarketDetail({ row, manage }: { row: MarketRow; manage: DetailMa
             {manage.canManage && row.status === "PENDING" && <ApproveButton id={row.id} />}
             <OpenSourceButton links={row.links} primary />
             {manage.canManage && <EditButton onClick={() => setEditing(true)} />}
+            <DetailDeleteMenu tab="market" id={row.id} name={row.topic} canDelete={manage.canDelete} />
           </HeaderActions>
         }
       >

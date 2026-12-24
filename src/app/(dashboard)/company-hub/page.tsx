@@ -12,8 +12,9 @@ import { requireAuth } from "@/lib/require-auth";
 // 08 · Company Hub (OGS-34 HUB-01..04): 4 tab trên URL (?tab=) — Company Info · Templates & SOP · Training & Reference · Market Update;
 // ô tìm ghi ?q=; thanh lọc + chip nhóm (OGS-207) ghi dept, type, from, to, group (+ status, service ở Templates) — giá trị sai bỏ qua.
 // Máy chủ kiểm companyHub.view TRƯỚC khi đọc gì, rồi chỉ trả bản ghi người xem được thấy (mức chia sẻ — bản Nội bộ cốt
-// lõi chỉ người có companyHub.core.view). Nút Thêm / Sửa / Xoá / Duyệt chỉ khi có companyHub.manage (action kiểm lại).
-// 5 trạng thái: tải (loading.tsx) · trống · lỗi (Thử lại) · có dữ liệu · không có quyền. Chữ VI / EN theo lựa chọn chung của người dùng (OGS-73).
+// lõi chỉ người có companyHub.core.view). Nút Thêm / Sửa / Duyệt chỉ khi có companyHub.manage; Xoá chỉ khi có companyHub.delete (OGS-252 —
+// CEO và People) (action kiểm lại). 5 trạng thái: tải (loading.tsx) · trống (1 dòng trong bảng) · lỗi (Thử lại) · có dữ liệu · không có
+// quyền. Chữ VI / EN theo lựa chọn chung của người dùng (OGS-73).
 
 type SearchParams = Promise<HubSearchParams>;
 
@@ -50,8 +51,8 @@ export default async function CompanyHubPage({ searchParams }: { searchParams: S
 }
 
 async function renderTab(viewer: HubViewer, tab: HubTab, filters: HubFilters) {
-  const { data, options, counts, hasAny, serviceGroups } = await loadHubTab(viewer, tab, filters);
-  const common = { filters, counts, hasAny, canManage: viewer.canManage, canViewCore: viewer.canViewCore };
+  const { data, options, counts, serviceGroups } = await loadHubTab(viewer, tab, filters);
+  const common = { filters, counts, canManage: viewer.canManage, canDelete: viewer.canDelete, canViewCore: viewer.canViewCore };
   switch (data.tab) {
     case "info":
       return <InfoTab rows={data.rows} options={options} {...common} />;

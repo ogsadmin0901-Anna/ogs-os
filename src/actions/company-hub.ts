@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
-import { requireHubManage, requireHubView } from "@/lib/company-hub/hub-access";
+import { requireHubDelete, requireHubManage, requireHubView } from "@/lib/company-hub/hub-access";
 import { getHubT } from "@/lib/company-hub/hub-locale";
 import { deleteHubObjects } from "@/lib/company-hub/hub-files";
 import type { HubViewer } from "@/lib/company-hub/hub-model";
@@ -24,7 +24,8 @@ import {
   type VersionRow,
 } from "@/lib/company-hub/hub-store";
 
-// Company Hub (OGS-34, OGS-99) — server action. Đọc: companyHub.view; ghi / duyệt: companyHub.manage (requireHub*). Mức chia sẻ lọc
+// Company Hub (OGS-34, OGS-99) — server action. Đọc: companyHub.view; thêm / sửa / duyệt: companyHub.manage; xoá: companyHub.delete
+// (OGS-252 — chỉ CEO cũ / V6.3 và People, Admin không tự có) (requireHub*). Mức chia sẻ lọc
 // trong hub-store: bản ghi Nội bộ cốt lõi với người không có quyền trả "Không tìm thấy bản ghi" như id không tồn tại.
 // Lưu nhận nội dung + danh sách link (http/https) + file (giữ theo id, gắn file vừa tải theo khoá); file bị bỏ / xoá theo dòng → xoá
 // object R2 sau khi DB đã ghi xong. Không mở cho agent / MCP (OS_BLOCKED_MODULES /^company-hub/).
@@ -38,8 +39,10 @@ async function hubFail(err: unknown): Promise<never> {
   throw err;
 }
 
-async function write(fn: (viewer: HubViewer) => Promise<SaveResult | DeleteResult | void>): Promise<HubSaveResult | null> {
-  const { viewer } = await requireHubManage();
+type HubGuard = () => Promise<{ viewer: HubViewer }>;
+
+async function write(fn: (viewer: HubViewer) => Promise<SaveResult | DeleteResult | void>, guard: HubGuard = requireHubManage): Promise<HubSaveResult | null> {
+  const { viewer } = await guard();
   let result: SaveResult | DeleteResult | void;
   try {
     result = await fn(viewer);
@@ -51,6 +54,9 @@ async function write(fn: (viewer: HubViewer) => Promise<SaveResult | DeleteResul
   return result && "id" in result ? { id: result.id } : null;
 }
 
+/** Xoá: kiểm quyền Xoá riêng (không phải quyền Quản lý). */
+const remove = (fn: (viewer: HubViewer) => Promise<DeleteResult>) => write(fn, requireHubDelete);
+
 const idOf = (v: unknown) => (typeof v === "string" ? v.slice(0, 40) : "");
 
 export async function saveHubCompanyInfo(input: unknown) {
@@ -58,7 +64,7 @@ export async function saveHubCompanyInfo(input: unknown) {
 }
 
 export async function deleteHubCompanyInfo(id: unknown) {
-  await write((viewer) => deleteCompanyInfo(db, viewer, idOf(id)));
+  await remove((viewer) => deleteCompanyInfo(db, viewer, idOf(id)));
 }
 
 export async function saveHubTemplate(input: unknown) {
@@ -66,7 +72,7 @@ export async function saveHubTemplate(input: unknown) {
 }
 
 export async function deleteHubTemplate(id: unknown) {
-  await write((viewer) => deleteTemplate(db, viewer, idOf(id)));
+  await remove((viewer) => deleteTemplate(db, viewer, idOf(id)));
 }
 
 export async function saveHubTraining(input: unknown) {
@@ -74,7 +80,7 @@ export async function saveHubTraining(input: unknown) {
 }
 
 export async function deleteHubTraining(id: unknown) {
-  await write((viewer) => deleteTraining(db, viewer, idOf(id)));
+  await remove((viewer) => deleteTraining(db, viewer, idOf(id)));
 }
 
 export async function saveHubMarketUpdate(input: unknown) {
@@ -86,7 +92,7 @@ export async function approveHubMarketUpdate(id: unknown) {
 }
 
 export async function deleteHubMarketUpdate(id: unknown) {
-  await write((viewer) => deleteMarketUpdate(db, viewer, idOf(id)));
+  await remove((viewer) => deleteMarketUpdate(db, viewer, idOf(id)));
 }
 
 /** Danh sách phiên bản của 1 mẫu (lọc qua mức chia sẻ của mẫu) — mẫu không thấy → "Không tìm thấy bản ghi". */

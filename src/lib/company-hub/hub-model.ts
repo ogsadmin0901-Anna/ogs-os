@@ -77,12 +77,41 @@ export function isHubGroupOf(tab: HubTab, value: unknown): value is HubGroupKey 
   return typeof value === "string" && (HUB_GROUPS[tab] as readonly string[]).includes(value);
 }
 
-/** Giá trị của bộ lọc "Loại tài liệu" theo tab: Loại (Info, Templates), Tài liệu / Bài kiểm tra (Training), Chuyên mục (Market). */
+/**
+ * Chip lọc + cột "Nhóm" của bảng (OGS-252): 3 tab đầu theo trường Nhóm (groupKey, HUB_GROUPS); Market Update theo Chuyên mục
+ * (category, 8 giá trị) — trường Nhóm 5 giá trị của bản tin vẫn lưu như cũ nhưng không còn là chip. Đường dẫn cũ ?group=shopee…
+ * của Market không khớp chip nào → "Tất cả".
+ */
+export const HUB_CHIP_GROUPS: Record<HubTab, readonly string[]> = {
+  info: HUB_GROUPS.info,
+  templates: HUB_GROUPS.templates,
+  training: HUB_GROUPS.training,
+  market: MARKET_CATEGORIES,
+};
+
+/** Trường DB mà chip của tab lọc theo. */
+export function hubChipField(tab: HubTab): "groupKey" | "category" {
+  return tab === "market" ? "category" : "groupKey";
+}
+
+/** Khoá chữ (bộ dịch) của 1 chip / nhãn ở cột Nhóm. */
+export function hubChipLabelKey(tab: HubTab, key: string): string {
+  return tab === "market" ? `marketCategory.${key}` : `hubGroup.${key}`;
+}
+
+export function isHubChipOf(tab: HubTab, value: unknown): value is string {
+  return typeof value === "string" && HUB_CHIP_GROUPS[tab].includes(value);
+}
+
+/**
+ * Giá trị của bộ lọc "Loại tài liệu" theo tab: Loại (Info, Templates), Tài liệu / Bài kiểm tra (Training). Market Update không có ô này
+ * (OGS-252): Chuyên mục đã là chip — đường dẫn cũ ?type=<chuyên mục> được đổi thành chip (parseHubFilters).
+ */
 export const HUB_TYPE_VALUES: Record<HubTab, readonly string[]> = {
   info: INFO_KINDS,
   templates: TEMPLATE_KINDS,
   training: TRAINING_KINDS,
-  market: MARKET_CATEGORIES,
+  market: [],
 };
 
 /** Khoá chữ (bộ dịch) của 1 giá trị "Loại tài liệu". */
@@ -136,7 +165,7 @@ export function parseHubFilters(tab: HubTab, sp: HubSearchParams): HubFilters {
     type: type && HUB_TYPE_VALUES[tab].includes(type) ? type : null,
     from: isYmd(from) ? from : null,
     to: isYmd(to) ? to : null,
-    group: isHubGroupOf(tab, group) ? group : null,
+    group: isHubChipOf(tab, group) ? group : tab === "market" && isHubChipOf(tab, type) ? type : null,
     status: tab === "templates" && status && (TEMPLATE_STATUSES as readonly string[]).includes(status) ? status : null,
     service: tab === "templates" && service ? service : null,
   };
@@ -188,7 +217,7 @@ export function hubFilterConditions(tab: HubTab, f: HubFilters, withGroup = true
     if (f.status) out.push({ status: f.status });
     if (f.service) out.push({ serviceGroup: f.service });
   }
-  if (withGroup && f.group) out.push({ groupKey: f.group });
+  if (withGroup && f.group) out.push({ [hubChipField(tab)]: f.group });
   return out;
 }
 
@@ -205,7 +234,15 @@ export function tallyHubGroups(tab: HubTab, rows: readonly { groupKey: string | 
     total += r.count;
     if (r.groupKey) by.set(r.groupKey, (by.get(r.groupKey) ?? 0) + r.count);
   }
-  return { total, groups: HUB_GROUPS[tab].map((key) => ({ key, count: by.get(key) ?? 0 })) };
+  return { total, groups: HUB_CHIP_GROUPS[tab].map((key) => ({ key, count: by.get(key) ?? 0 })) };
+}
+
+/**
+ * Chip hiện trên thanh lọc (OGS-252): 3 tab đầu hiện đủ chip (chip 0 vẫn có); Market Update chỉ hiện chuyên mục đang có bản tin (số > 0)
+ * và chip đang chọn. Chip "Tất cả" luôn có (không nằm trong danh sách này).
+ */
+export function visibleHubChips(tab: HubTab, counts: HubGroupCounts, selected: string | null): HubGroupCounts["groups"] {
+  return tab === "market" ? counts.groups.filter((g) => g.count > 0 || g.key === selected) : counts.groups;
 }
 
 // ---------- Người xem ----------
@@ -214,8 +251,10 @@ export interface HubViewer extends SharingViewer {
   userId: string;
   /** companyHub.view (hoặc manage). */
   canView: boolean;
-  /** companyHub.manage: thêm / sửa / xoá / duyệt. */
+  /** companyHub.manage: thêm / sửa / duyệt. */
   canManage: boolean;
+  /** companyHub.delete (OGS-252): xoá tài liệu — chỉ CEO (cũ, V6.3) và People; quyền "chỉ gán", Admin không tự có. */
+  canDelete: boolean;
 }
 
 /**
@@ -223,10 +262,16 @@ export interface HubViewer extends SharingViewer {
  * (OGS-34 mục 8: tài khoản ngoài không có companyHub.view). Không có quyền Xem thì mọi quyền khác cũng không dùng được.
  */
 export function hubViewerFromGrants(userId: string, grants: UserGrants): HubViewer {
-  if (grants.isSystem) return { userId, canView: false, canManage: false, canViewCore: false };
+  if (grants.isSystem) return { userId, canView: false, canManage: false, canViewCore: false, canDelete: false };
   const manage = hasPermission(grants, "companyHub.manage");
   const view = manage || hasPermission(grants, "companyHub.view");
-  return { userId, canView: view, canManage: view && manage, canViewCore: view && hasPermission(grants, "companyHub.core.view") };
+  return {
+    userId,
+    canView: view,
+    canManage: view && manage,
+    canViewCore: view && hasPermission(grants, "companyHub.core.view"),
+    canDelete: view && hasPermission(grants, "companyHub.delete"),
+  };
 }
 
 // ---------- Điều kiện lọc DB (mọi chỗ trả dữ liệu đều đi qua đây) ----------

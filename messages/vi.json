@@ -11770,6 +11770,16 @@
         "resultCount": "{count} tài liệu",
         "barAria": "Bộ lọc tài liệu"
       },
+      "list": {
+        "open": "Mở",
+        "openSourceTitle": "Mở link nguồn ({kind})",
+        "openDetailTitle": "Mở trang chi tiết",
+        "empty": "Chưa có tài liệu",
+        "group": "Nhóm",
+        "kind": "Loại",
+        "versions": "Lịch sử phiên bản ({count})",
+        "moreActions": "Thao tác khác"
+      },
       "fields": {
         "department": "Bộ phận",
         "group": "Nhóm",
@@ -13322,8 +13332,9 @@
         "datahub_formula_view": "Xem công thức nội bộ (công thức KPI, công thức các trường tự tính)",
         "datahub_ceo_manage": "CEO quản lý Hệ thống: sửa trần chi phí agent và tỷ giá, xác nhận nhập / hoàn tác lô Nhập dữ liệu lần đầu",
         "companyHub_view": "Xem Company Hub: thấy mục 08, xem tài liệu Nội bộ và Có thể chia sẻ",
-        "companyHub_manage": "Quản lý Company Hub: thêm / sửa / xoá tài liệu, mẫu, bài đào tạo, bản tin; duyệt Cập nhật thị trường (có luôn quyền Xem)",
+        "companyHub_manage": "Quản lý Company Hub: thêm / sửa tài liệu, mẫu, bài đào tạo, bản tin; duyệt Cập nhật thị trường (có luôn quyền Xem)",
         "companyHub_core_view": "Xem tài liệu Nội bộ cốt lõi của Company Hub: thấy, tạo và sửa bản ghi Nội bộ cốt lõi",
+        "companyHub_delete": "Xoá tài liệu Company Hub: xoá tài liệu, mẫu, bài đào tạo, bản tin (chỉ CEO và Nhân sự)",
         "work_items_view_all": "Xem tất cả việc: thấy mục Tất cả việc, xem chỉ đọc mọi việc ở mọi không gian (kể cả không gian chưa là thành viên, việc có mức bảo mật)",
         "ceo_overview": "Xem Tổng quan CEO",
         "modulemap_view": "Xem Quyền theo vai trò (tab của trang Hệ thống)",
