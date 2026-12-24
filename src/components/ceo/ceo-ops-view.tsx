@@ -8,7 +8,7 @@ import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
 import { formatOneDecimal } from "@/lib/ceo/ceo-goal-cards-model";
 import { CONTRACT_STATUS_CODE, isOneOf, ACCEPTED_CONTRACT_STATUSES } from "@/lib/finance/finance-catalog";
-import { OPS_CARDS, fmtYmd, isAllMonths, opsHref, sumAmount, type OpsCard, type OpsQuery, type OpsRows, type OpsSummary } from "@/lib/ceo/ceo-ops-model";
+import { OPS_CARDS, fmtYmd, isYear, opsHref, sumAmount, type OpsCard, type OpsQuery, type OpsRows, type OpsSummary } from "@/lib/ceo/ceo-ops-model";
 
 // Tab "Điều hành" của CEO Overview (OGS-190, V6.3 CEO · 02 — Mockup V6.3): 5 thẻ tiền theo Tháng + Trạng thái HĐ, dòng số hợp đồng khớp
 // bộ lọc, danh sách gốc của thẻ đang mở (dòng Tổng = số trên thẻ), khối Chờ CEO duyệt (cùng nguồn nút Chờ tôi duyệt — OGS-179) và ghi chú
@@ -57,8 +57,8 @@ function CardLink({ q, card, active, children }: { q: OpsQuery; card: OpsCard; a
 function OpsCards({ q, m, locale, t }: { q: OpsQuery; m: OpsMoney; locale: BizLocale; t: Tr }) {
   const s = m.summary;
   const notAvailable = t("chuaCo");
-  // OGS-240: Tất cả tháng → câu gợi ý theo mọi thời gian (Còn phải thu tới hôm nay).
-  const h = isAllMonths(q.month) ? "hintAll" : "hint";
+  // OGS-240: xem cả năm → câu gợi ý theo năm.
+  const h = isYear(q.month) ? "hintYear" : "hint";
   const cards: Record<OpsCard, { value: ReactNode; hint: ReactNode }> = {
     value: { value: money(s.value, locale), hint: t(`${h}.value`) },
     collected: { value: money(s.collected, locale), hint: t("hint.collected", { pct: pct(s.collectedRatio, locale) }) },
@@ -68,7 +68,7 @@ function OpsCards({ q, m, locale, t }: { q: OpsQuery; m: OpsMoney; locale: BizLo
   };
   return (
     <div className="space-y-2">
-      <div role="group" aria-label={t(isAllMonths(q.month) ? "cardsAriaAll" : "cardsAria")} className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-5">
+      <div role="group" aria-label={t(isYear(q.month) ? "cardsAriaYear" : "cardsAria")} className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-5">
         {OPS_CARDS.map((card) => (
           <CardLink key={card} q={q} card={card} active={q.card === card}>
             <KpiCard label={t(`cards.${card}`)} value={cards[card].value} hint={cards[card].hint} />
@@ -251,7 +251,7 @@ function OpsList({ q, list, locale, t }: { q: OpsQuery; list: OpsRows; locale: B
     <SectionCard
       id="ceo-ops-list"
       title={t("list.tieuDe", { card: t(`cards.${list.card}`) })}
-      subtitle={t("list.phuDe", { count: list.rows.length, source: t(`list.${isAllMonths(q.month) ? "nguonAll" : "nguon"}.${list.card}`) })}
+      subtitle={t("list.phuDe", { count: list.rows.length, source: t(`list.${isYear(q.month) ? "nguonYear" : "nguon"}.${list.card}`) })}
       action={
         <Link href={opsHref({ ...q, card: null })} className="inline-flex h-8 items-center rounded-md px-2.5 text-[12px] font-medium text-os-muted hover:bg-os-soft">
           {t("list.dong")}

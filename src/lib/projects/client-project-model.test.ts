@@ -223,3 +223,17 @@ test("OGS-240: CHECK Status HĐ của dự án trong file SQL mới = đúng PRO
   assert.equal(projectContractStatusCode("Đang nghiệm thu"), "ACCEPTING");
   assert.equal(projectContractStatusCode("Tạm dừng"), "PAUSED", "chữ cũ vẫn có tên hiển thị");
 });
+
+test("OGS-240 (Anna sửa 24/12): SQL chạy tay Tạm dừng → Hủy cho hợp đồng + dự án, có audit_log và file quay lui", () => {
+  const dir = join(process.cwd(), "prisma/sql/manual");
+  const up = readFileSync(join(dir, "2026-12-24-ogs240-tam-dung-sang-huy.sql"), "utf8");
+  const down = readFileSync(join(dir, "2026-12-24-ogs240-tam-dung-sang-huy-rollback.sql"), "utf8");
+  assert.ok((CONTRACT_STATUSES as readonly string[]).includes("Hủy"), "Hủy là chữ DB của Hủy HĐ");
+  for (const [table, col] of [["fin_contract", "status"], ["space_project", "contract_status"]]) {
+    assert.match(up, new RegExp(`UPDATE "${table}" SET "${col}" = 'Hủy', "updatedAt" = now\\(\\) WHERE "${col}" = 'Tạm dừng'`), table);
+    assert.match(down, new RegExp(`UPDATE "${table}" \\w+ SET "${col}" = 'Tạm dừng'`), `${table} quay lui`);
+  }
+  assert.match(up, /'source', 'OGS-240-tam-dung'/);
+  assert.match(down, /last\.source = 'OGS-240-tam-dung'/);
+  assert.ok(PROJECT_CONTRACT_STATUSES.includes("Tạm dừng"), "CHECK vẫn nhận Tạm dừng → quay lui được");
+});

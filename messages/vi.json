@@ -1410,9 +1410,10 @@
       "ops": {
         "phuDeTab": "Tiền hợp đồng, tiền đã thu, ngân sách theo tháng và việc đang chờ CEO duyệt. Mọi số tiền tính trước VAT.",
         "filter": {
+          "namLabel": "Năm",
           "thangLabel": "Tháng",
-          "thang": "Tháng {month}/{year}",
-          "tatCaThang": "Tất cả tháng",
+          "thang": "Tháng {month}",
+          "caNam": "Cả năm",
           "trangThaiHd": "Trạng thái HĐ",
           "moiTrangThai": "Tất cả trạng thái",
           "xoaLoc": "Xoá lọc",
@@ -1420,7 +1421,7 @@
         },
         "chuaCo": "Chưa có",
         "cardsAria": "5 thẻ tiền của tháng đang chọn — bấm thẻ để mở danh sách",
-        "cardsAriaAll": "5 thẻ tiền của mọi tháng — bấm thẻ để mở danh sách",
+        "cardsAriaYear": "5 thẻ tiền của cả năm đang chọn — bấm thẻ để mở danh sách",
         "cards": {
           "value": "Giá trị HĐ",
           "collected": "Đã thu",
@@ -1436,11 +1437,11 @@
           "budgetMissing": "Kỳ này chưa có ngân sách đã duyệt",
           "spent": "{pct} ngân sách đã chi"
         },
-        "hintAll": {
-          "value": "Hợp đồng và phụ lục đã ký, mọi thời gian",
-          "receivable": "Hóa đơn xuất đến hôm nay, chưa thu đủ",
-          "budget": "Ngân sách đã duyệt của mọi kỳ",
-          "budgetMissing": "Chưa có ngân sách đã duyệt nào"
+        "hintYear": {
+          "value": "Hợp đồng và phụ lục ký trong năm",
+          "receivable": "Hóa đơn xuất đến hết năm, chưa thu đủ",
+          "budget": "Ngân sách đã duyệt của các tháng trong năm",
+          "budgetMissing": "Năm này chưa có ngân sách đã duyệt"
         },
         "soHopDong": "{contracts} hợp đồng · {annexes} phụ lục khớp bộ lọc",
         "list": {
@@ -1453,12 +1454,12 @@
             "budget": "ngân sách đã duyệt của kỳ",
             "spent": "yêu cầu chi được chi của các ngân sách trong kỳ"
           },
-          "nguonAll": {
-            "value": "Hợp đồng và phụ lục đã ký, mọi thời gian",
-            "collected": "chặng thu đã nối giao dịch ngân hàng, mọi thời gian",
-            "receivable": "hóa đơn xuất đến hôm nay chưa thu đủ",
-            "budget": "ngân sách đã duyệt của mọi kỳ",
-            "spent": "yêu cầu chi được chi của các ngân sách mọi kỳ"
+          "nguonYear": {
+            "value": "hợp đồng và phụ lục ký trong năm",
+            "collected": "chặng thu đã nối giao dịch ngân hàng trong năm",
+            "receivable": "hóa đơn xuất đến hết năm chưa thu đủ",
+            "budget": "ngân sách đã duyệt của các tháng trong năm",
+            "spent": "yêu cầu chi được chi của các ngân sách trong năm"
           },
           "dong": "Đóng danh sách",
           "tong": "Tổng",

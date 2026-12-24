@@ -1410,9 +1410,10 @@
       "ops": {
         "phuDeTab": "Contract value, cash collected, monthly budget and items waiting for CEO approval. All amounts exclude VAT.",
         "filter": {
+          "namLabel": "Year",
           "thangLabel": "Month",
-          "thang": "{month}/{year}",
-          "tatCaThang": "All months",
+          "thang": "Month {month}",
+          "caNam": "Whole year",
           "trangThaiHd": "Contract status",
           "moiTrangThai": "All statuses",
           "xoaLoc": "Clear filter",
@@ -1420,7 +1421,7 @@
         },
         "chuaCo": "Not available",
         "cardsAria": "5 money cards for the selected month — click a card to open its list",
-        "cardsAriaAll": "5 money cards for all months — click a card to open its list",
+        "cardsAriaYear": "5 money cards for the selected year — click a card to open its list",
         "cards": {
           "value": "Contract value",
           "collected": "Collected",
@@ -1436,11 +1437,11 @@
           "budgetMissing": "No approved budget for this period yet",
           "spent": "{pct} of budget spent"
         },
-        "hintAll": {
-          "value": "Contracts and annexes signed, all time",
-          "receivable": "Invoices issued up to today, not fully collected",
-          "budget": "Approved budgets of all periods",
-          "budgetMissing": "No approved budget yet"
+        "hintYear": {
+          "value": "Contracts and annexes signed in the year",
+          "receivable": "Invoices issued by year end, not fully collected",
+          "budget": "Approved budgets of the months in the year",
+          "budgetMissing": "No approved budget for this year yet"
         },
         "soHopDong": "{contracts} contracts · {annexes} annexes match the filter",
         "list": {
@@ -1453,12 +1454,12 @@
             "budget": "approved budgets for the period",
             "spent": "approved spend requests on this period's budgets"
           },
-          "nguonAll": {
-            "value": "contracts and annexes signed, all time",
-            "collected": "collection legs matched to a bank transaction, all time",
-            "receivable": "invoices issued up to today, not fully collected",
-            "budget": "approved budgets of all periods",
-            "spent": "approved spend requests on budgets of all periods"
+          "nguonYear": {
+            "value": "contracts and annexes signed in the year",
+            "collected": "collection legs matched to a bank transaction in the year",
+            "receivable": "invoices issued by year end, not fully collected",
+            "budget": "approved budgets of the months in the year",
+            "spent": "approved spend requests on the year's budgets"
           },
           "dong": "Close list",
           "tong": "Total",

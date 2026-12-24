@@ -24,8 +24,9 @@ export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 export const DEFAULT_CONTRACT_STATUS: ContractStatus = "Đang review HD";
 
 /**
- * Trạng thái cũ đã bỏ khỏi danh sách chọn (OGS-240: "Tạm dừng" — Mockup V6.3 không có). Dữ liệu cũ giữ nguyên (không SQL đổi): vẫn hiện
- * đúng tên, vẫn lưu lại được khi sửa trường khác, và người sửa tay sang trạng thái mới.
+ * Trạng thái cũ đã bỏ khỏi danh sách chọn (OGS-240: "Tạm dừng" — Mockup V6.3 không có). Anna chốt quy đổi Tạm dừng → Hủy bằng SQL chạy tay
+ * (prisma/sql/manual/2026-12-24-ogs240-tam-dung-sang-huy.sql, chạy sau khi Anna duyệt). Trước khi chạy / sau khi quay lui, dữ liệu cũ vẫn
+ * hiện đúng tên, vẫn lưu lại được khi sửa trường khác, và người sửa tay sang trạng thái mới được.
  */
 export const LEGACY_CONTRACT_STATUSES = ["Tạm dừng"] as const;
 export type LegacyContractStatus = (typeof LEGACY_CONTRACT_STATUSES)[number];
