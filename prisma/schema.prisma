@@ -6159,6 +6159,10 @@ model FinInvoice {
   /// OGS-182: Loại doanh thu — bắt buộc, mặc định REVENUE. Hóa đơn cũ được gắn lại qua lệnh chuyển dữ liệu có duyệt
   /// (npm run data:v63 — src/lib/import/data-fix*.ts), không sửa bằng SQL tự chạy.
   revenueType     FinRevenueType    @default(REVENUE) @map("revenue_type")
+  /// OGS-249 (sheet 03 Revenue & Invoice): Revenue Recognition Date — trống được (hóa đơn cũ để trống; Period (auto) khi đó theo issueDate).
+  revenueRecognitionDate DateTime?  @map("revenue_recognition_date") @db.Date
+  /// OGS-249: Nguồn dữ liệu — "OS" (tạo bằng Nhập Thu), "Nhập Excel" (tạo từ file sheet 03); hóa đơn cũ NULL.
+  dataSource      String?           @map("data_source") @db.VarChar(40)
   createdById     String?           @db.VarChar(30)
   createdBy       User?             @relation("FinInvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt       DateTime          @default(now()) @db.Timestamptz()

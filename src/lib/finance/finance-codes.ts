@@ -40,3 +40,15 @@ export async function bumpFinanceCounter(tx: CounterTx, key: string): Promise<nu
 export async function nextFinanceCode(tx: CounterTx, key: FinCodeKey, at: Date = new Date()): Promise<string> {
   return formatFinanceCode(key, await bumpFinanceCounter(tx, key), at);
 }
+
+/**
+ * OGS-249: đẩy bộ đếm `key` lên ÍT NHẤT `atLeast` (không kéo lùi) — sau khi nhập hóa đơn giữ mã của file (INV-YYYY-NNN), để mã Nhập Thu
+ * cấp sau không trùng mã đã nhập. Gọi TRONG giao dịch ghi.
+ */
+export async function raiseFinanceCounter(tx: CounterTx, key: FinCodeKey, atLeast: number): Promise<void> {
+  await tx.$queryRaw`
+    INSERT INTO "fin_code_counter" ("key", "value", "updatedAt")
+    VALUES (${key}, ${atLeast}, now())
+    ON CONFLICT ("key") DO UPDATE SET "value" = GREATEST("fin_code_counter"."value", EXCLUDED."value"), "updatedAt" = now()
+    RETURNING "value"`;
+}

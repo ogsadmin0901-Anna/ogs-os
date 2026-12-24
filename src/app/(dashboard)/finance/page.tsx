@@ -97,6 +97,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       actions={{
         newInvoiceHref: viewer.canManage ? newHref("revenue", "invoices") : null,
         newExpenseHref: viewer.canManage ? newHref("expense", "expenses") : null,
+        // OGS-249: Nhập Excel hóa đơn — ai được Nhập Thu thì được nhập.
+        importInvoices: viewer.canManage && loc.tab === "revenue" && loc.sub === "invoices",
       }}
       tabs={tabs}
       activeTab={loc.tab}

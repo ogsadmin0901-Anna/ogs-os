@@ -3556,7 +3556,8 @@
         "category": "Category",
         "subCategory": "Sub-category",
         "khongVaoPnl": "Không vào P&L",
-        "pit": "PIT"
+        "pit": "PIT",
+        "khongCoKetQuaBoLoc": "Không có kết quả cho bộ lọc này."
       },
       "annexes": {
         "hoacDanLink": "hoặc dán link",
@@ -3854,6 +3855,74 @@
           "chiSo": "Chỉ số",
           "giaTri": "Giá trị",
           "soChungTu": "Số chứng từ"
+        }
+      },
+      "invoiceImport": {
+        "nutNhapExcel": "Nhập Excel",
+        "tieuDe": "Nhập Excel hóa đơn",
+        "goiY": "Chọn file Excel có sheet 03 Revenue & Invoice (tiêu đề ở hàng 4). Invoice_ID chưa có sẽ được tạo hóa đơn mới; Invoice_ID đã có chỉ đối chiếu, không bị sửa. Không tạo lần thu từ file.",
+        "chonFile": "Chọn file",
+        "chonFileKhac": "Chọn file khác",
+        "dangDoc": "Đang đọc file…",
+        "dem": "Mới {new} · Khớp {match} · Lệch {diff} · Lỗi {error}",
+        "moiCoLech": "{count} dòng Mới có số tự tính lệch",
+        "loc": "Nhãn",
+        "tatCa": "Tất cả nhãn",
+        "label": {
+          "NEW": "Mới",
+          "MATCH": "Khớp",
+          "DIFF": "Lệch",
+          "ERROR": "Lỗi"
+        },
+        "cot": {
+          "dong": "Dòng",
+          "nhan": "Nhãn",
+          "chiTiet": "Chi tiết"
+        },
+        "seTao": "Sẽ tạo hóa đơn mới",
+        "seTaoSo": "Sẽ tạo {count} hóa đơn mới. Dòng Khớp, Lệch, Lỗi không được ghi.",
+        "khongCoDongMoi": "Không có dòng Mới để tạo.",
+        "lech": "{col}: file {file} · OS {os}",
+        "trong": "(trống)",
+        "khongCoKetQua": "Không có kết quả cho bộ lọc này.",
+        "fileTrong": "File không có dòng dữ liệu nào.",
+        "xacNhan": "Xác nhận",
+        "dangTao": "Đang tạo…",
+        "huy": "Hủy",
+        "ketQua": "Đã tạo {created} hóa đơn · {diff} dòng lệch · {error} dòng lỗi",
+        "err": {
+          "needFile": "Chưa chọn file",
+          "tooBig": "File quá lớn (tối đa {max} MB)",
+          "badTemplate": "File không đúng mẫu sheet 03 Revenue & Invoice.",
+          "tooManyRows": "File quá nhiều dòng (tối đa {max} dòng)",
+          "changed": "Dữ liệu đã đổi từ lúc xem trước — đã đối chiếu lại, xem rồi bấm Xác nhận lần nữa.",
+          "khongDocDuoc": "Không đọc được file, thử lại",
+          "khongTaoDuoc": "Không tạo được hóa đơn, thử lại"
+        },
+        "issue": {
+          "missingInvoiceId": "Thiếu {col}",
+          "invoiceIdTooLong": "{col} quá dài (tối đa {value} ký tự)",
+          "duplicateInFile": "{col} {value} trùng với dòng khác trong file",
+          "customerMissing": "Thiếu {col} (bắt buộc khi tạo mới)",
+          "customerNotFound": "Không tìm thấy {col} {value}",
+          "customerAmbiguous": "{col} {value} trùng nhiều khách trong Ogs OS",
+          "contractNotFound": "Không tìm thấy {col} {value}",
+          "projectNotFound": "Không tìm thấy {col} {value}",
+          "projectAmbiguous": "{col} {value} trùng nhiều dự án trong Ogs OS",
+          "contractProjectMismatch": "{col} khác dự án của hợp đồng ({value})",
+          "badDate": "{col}: sai định dạng ngày ({value}), dùng ngày/tháng/năm",
+          "badMoney": "{col}: sai định dạng tiền ({value})",
+          "badVat": "{col}: sai định dạng phần trăm ({value})",
+          "badNumber": "{col}: phải là số nguyên ({value})",
+          "totalMissing": "Thiếu {col}",
+          "revenueTypeMissing": "Thiếu {col}",
+          "revenueTypeUnknown": "{col} không hợp lệ: {value}",
+          "paymentMethodUnknown": "{col} không hợp lệ: {value}",
+          "servicePeriodFormat": "{col} phải có dạng YYYY-MM ({value})",
+          "dueBeforeIssue": "{col} phải từ ngày hóa đơn trở đi",
+          "periodLocked": "Kỳ {value} đã chốt, không tạo được hóa đơn trong kỳ này",
+          "textTooLong": "{col} quá dài (tối đa {value} ký tự)",
+          "badLink": "{col}: đường link không hợp lệ"
         }
       }
     },

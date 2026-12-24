@@ -20,6 +20,7 @@ import {
   loadInvoiceRowsFor,
 } from "@/lib/finance/finance-v63-queries";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
+import { SHEET03_NAME, sheet03ExportColumns, sheet03ExportRow, sheet03Record } from "@/lib/finance/invoice-sheet03-model";
 import { parsePnlFilters, parsePnlPeriod, pnlExportMatrix, rowLabel } from "@/lib/finance/pnl-model";
 import { loadPnlView } from "@/lib/finance/pnl-queries";
 import { annexListFor } from "@/lib/annexes/annex-server";
@@ -86,36 +87,8 @@ function invoiceSheet(ctx: ExportContext, name: string, rows: InvoiceRow[], full
   const { t } = ctx;
   const l = labels(ctx);
   if (!full) {
-    // Đúng cột tab Revenue & Invoice.
-    return {
-      name,
-      columns: [
-        col(t("col.ma"), "text", 16),
-        col(t("col.khachHang"), "text", 28),
-        col("CON", "text", 12),
-        col(t("col.ngay"), "date"),
-        col(t("col.han"), "date"),
-        col(t("col.loaiDoanhThu"), "text", 18),
-        col(t("col.hinhThucThu"), "text", 20),
-        col(t("col.gomVat"), "money"),
-        col(t("col.daVeOgs"), "money"),
-        col(t("col.conPhaiThu"), "money"),
-        col(t("col.trangThaiThanhToan"), "text", 16),
-      ],
-      rows: rows.map((r) => [
-        r.code,
-        r.customerName,
-        r.contractCode,
-        r.issueDate,
-        r.dueDate,
-        l.revenueType(r.revenueType),
-        l.paymentMethod(r.paymentMethod),
-        r.gross,
-        r.received,
-        r.outstanding,
-        l.payment(r.paymentStatus),
-      ]),
-    };
+    // OGS-249: đúng 27 cột sheet "03 Revenue & Invoice" như bảng (cùng hàm tính — invoice-sheet03-model.ts).
+    return { name, columns: sheet03ExportColumns(), rows: rows.map((r) => sheet03ExportRow(sheet03Record(r))) };
   }
   // Sổ thu: cột của tab + đủ ô của form Nhập Thu (Revenue Type, Hình thức thu…).
   return {
@@ -316,7 +289,8 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
           },
         ];
       }
-      return [invoiceSheet(ctx, sheetName, await loadInvoiceRowsFor(f), false)];
+      // OGS-249: tên sheet = tên sheet 03 → tải lên lại (Nhập Excel) đọc đúng sheet.
+      return [invoiceSheet(ctx, SHEET03_NAME, await loadInvoiceRowsFor(f), false)];
     }
     case "expense": {
       if (loc.sub === "vendors") {
