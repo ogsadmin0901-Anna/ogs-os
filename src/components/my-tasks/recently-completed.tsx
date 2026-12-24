@@ -48,7 +48,7 @@ export function RecentlyCompleted({ tasks }: { tasks: readonly MyWorkDoneEntry[]
           {tasks.map((task) => (
             <li key={`${task.kind}-${task.id}`}>
               <Link
-                href={workItemOpenHref({ spaceId: task.space.id, workItemId: task.workItemId })}
+                href={workItemOpenHref({ spaceId: task.space.id, workItemId: task.workItemId, typeName: task.typeName })}
                 className="flex items-center gap-2.5 px-4 py-2 text-[12px] transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40"
               >
                 <Check size={14} aria-hidden className="shrink-0 text-emerald-600" />
