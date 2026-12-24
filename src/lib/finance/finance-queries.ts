@@ -19,6 +19,7 @@ import {
   type MatRow,
 } from "@/lib/finance/finance-formulas";
 import { andWhere, dbDay, expenseScope, invoiceScope, type ScopeFilter } from "@/lib/finance/finance-scope";
+import { bankMatchedOf, collectedDateOf } from "@/lib/finance/invoice-sheet03-model";
 import { DEFAULT_COST_CENTER_CODE, type RevenueType } from "@/lib/finance/finance-catalog";
 import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
 import { recentMonths } from "@/lib/finance/period-lock";
@@ -46,6 +47,7 @@ const num = (d: Prisma.Decimal | number | null | undefined): number => (d == nul
 const legFactSelect = {
   route: true,
   amount: true,
+  date: true,
   bankTransaction: { select: { direction: true } },
 } satisfies Prisma.FinInvoiceLegSelect;
 
@@ -156,6 +158,7 @@ function toInvoiceRow(inv: InvoiceSource, today: Date): InvoiceRow {
   const f = factsOfInvoice(inv, today);
   // OGS-203: dự án lưu ở hóa đơn; hóa đơn cũ chưa lưu → dự án của hợp đồng.
   const project = inv.project ?? inv.contract?.project ?? null;
+  const sheetLegs = inv.legs.map((l) => ({ route: l.route, date: ymd(l.date)!, bankDirection: l.bankTransaction?.direction ?? null }));
   return {
     id: inv.id,
     code: inv.code,
@@ -164,6 +167,8 @@ function toInvoiceRow(inv: InvoiceSource, today: Date): InvoiceRow {
     contractTitle: inv.contract?.title ?? null,
     customerId: inv.customerId,
     customerName: inv.customer ? `${inv.customer.code ? `${inv.customer.code} · ` : ""}${inv.customer.name}` : null,
+    customerCode: inv.customer?.code ?? null,
+    customerOnlyName: inv.customer?.name ?? null,
     projectId: project?.id ?? null,
     projectCode: project?.projectCode ?? null,
     projectName: project?.name ?? null,
@@ -184,6 +189,10 @@ function toInvoiceRow(inv: InvoiceSource, today: Date): InvoiceRow {
     daysOverdue: f.daysOverdue,
     paymentStatus: f.status,
     overReceived: f.overReceived,
+    revenueRecognitionDate: ymd(inv.revenueRecognitionDate),
+    dataSource: inv.dataSource,
+    collectedDate: collectedDateOf(sheetLegs),
+    bankMatched: bankMatchedOf(sheetLegs),
   };
 }
 

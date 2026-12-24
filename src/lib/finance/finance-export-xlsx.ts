@@ -4,8 +4,15 @@ import { safeSheetNames, safeText, type ExportCellKind, type ExportSheet } from 
 // Ghi các sheet xuất của /finance (OGS-203) thành file .xlsx bằng exceljs (như pnl-export / OT export). Không đụng DB — test:
 // finance-export-xlsx.test.ts. Dòng 1 = tiêu đề (in đậm, cố định khi cuộn); không có dữ liệu → file chỉ có dòng tiêu đề.
 
-const NUM_FMT: Partial<Record<ExportCellKind, string>> = { money: "#,##0", percent: "0.0", number: "0", date: "dd/mm/yyyy" };
-const DEFAULT_WIDTH: Record<ExportCellKind, number> = { text: 20, money: 16, date: 12, number: 10, percent: 8 };
+const NUM_FMT: Partial<Record<ExportCellKind, string>> = {
+  money: "#,##0",
+  percent: "0.0",
+  number: "0",
+  date: "dd/mm/yyyy",
+  vnd: '#,##0" ₫"',
+  ratio: "0.0%",
+};
+const DEFAULT_WIDTH: Record<ExportCellKind, number> = { text: 20, money: 16, date: 12, number: 10, percent: 8, vnd: 18, ratio: 8 };
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function exportWorkbook(sheets: readonly ExportSheet[]): Promise<Uint8Array<ArrayBuffer>> {

@@ -123,6 +123,9 @@ export const VI_EXCEL_KEEP_PHRASES: readonly string[] = [
   "tab 04 Attendance",
   "04 Attendance",
   "05 Timesheet Import",
+  // OGS-249: sheet 03 của file FO (Nhập Excel hóa đơn) + cột mã hóa đơn
+  "sheet 03 Revenue & Invoice",
+  "Invoice_ID",
   // Cột file FO (Nhập Thu / Nhập Chi / Xuất Excel; bảng MAT của đối soát ngân hàng)
   "Account_Code",
   "Sub-category",

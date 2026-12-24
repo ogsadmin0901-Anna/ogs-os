@@ -3555,7 +3555,8 @@
         "category": "Category",
         "subCategory": "Sub-category",
         "khongVaoPnl": "Not in P&L",
-        "pit": "PIT"
+        "pit": "PIT",
+        "khongCoKetQuaBoLoc": "No results for this filter."
       },
       "annexes": {
         "hoacDanLink": "or paste a link",
@@ -3853,6 +3854,74 @@
           "chiSo": "Metric",
           "giaTri": "Value",
           "soChungTu": "Documents"
+        }
+      },
+      "invoiceImport": {
+        "nutNhapExcel": "Import Excel",
+        "tieuDe": "Import invoices from Excel",
+        "goiY": "Choose an Excel file with sheet 03 Revenue & Invoice (headers on row 4). New Invoice_IDs become new invoices; existing Invoice_IDs are only compared, never changed. No collections are created from the file.",
+        "chonFile": "Choose file",
+        "chonFileKhac": "Choose another file",
+        "dangDoc": "Reading file…",
+        "dem": "New {new} · Match {match} · Mismatch {diff} · Error {error}",
+        "moiCoLech": "{count} new rows have mismatched auto values",
+        "loc": "Label",
+        "tatCa": "All labels",
+        "label": {
+          "NEW": "New",
+          "MATCH": "Match",
+          "DIFF": "Mismatch",
+          "ERROR": "Error"
+        },
+        "cot": {
+          "dong": "Row",
+          "nhan": "Label",
+          "chiTiet": "Details"
+        },
+        "seTao": "Will create a new invoice",
+        "seTaoSo": "Will create {count} new invoices. Match, Mismatch and Error rows are not saved.",
+        "khongCoDongMoi": "No new rows to create.",
+        "lech": "{col}: file {file} · OS {os}",
+        "trong": "(blank)",
+        "khongCoKetQua": "No results for this filter.",
+        "fileTrong": "The file has no data rows.",
+        "xacNhan": "Confirm",
+        "dangTao": "Creating…",
+        "huy": "Cancel",
+        "ketQua": "Created {created} invoices · {diff} mismatched rows · {error} error rows",
+        "err": {
+          "needFile": "No file chosen",
+          "tooBig": "File too large (max {max} MB)",
+          "badTemplate": "The file does not match the sheet 03 Revenue & Invoice template.",
+          "tooManyRows": "Too many rows (max {max} rows)",
+          "changed": "Data changed since the preview — compared again, review and press Confirm once more.",
+          "khongDocDuoc": "Couldn't read the file, try again",
+          "khongTaoDuoc": "Couldn't create invoices, try again"
+        },
+        "issue": {
+          "missingInvoiceId": "Missing {col}",
+          "invoiceIdTooLong": "{col} too long (max {value} characters)",
+          "duplicateInFile": "{col} {value} is repeated in another row of the file",
+          "customerMissing": "Missing {col} (required for new invoices)",
+          "customerNotFound": "{col} {value} not found",
+          "customerAmbiguous": "{col} {value} matches several customers in Ogs OS",
+          "contractNotFound": "{col} {value} not found",
+          "projectNotFound": "{col} {value} not found",
+          "projectAmbiguous": "{col} {value} matches several projects in Ogs OS",
+          "contractProjectMismatch": "{col} differs from the contract's project ({value})",
+          "badDate": "{col}: invalid date ({value}), use dd/mm/yyyy",
+          "badMoney": "{col}: invalid amount ({value})",
+          "badVat": "{col}: invalid percentage ({value})",
+          "badNumber": "{col}: must be a whole number ({value})",
+          "totalMissing": "Missing {col}",
+          "revenueTypeMissing": "Missing {col}",
+          "revenueTypeUnknown": "Invalid {col}: {value}",
+          "paymentMethodUnknown": "Invalid {col}: {value}",
+          "servicePeriodFormat": "{col} must be YYYY-MM ({value})",
+          "dueBeforeIssue": "{col} must be on or after the invoice date",
+          "periodLocked": "Period {value} is locked, invoices can't be created in it",
+          "textTooLong": "{col} too long (max {value} characters)",
+          "badLink": "{col}: invalid link"
         }
       }
     },

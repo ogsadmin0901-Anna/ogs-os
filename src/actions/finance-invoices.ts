@@ -12,6 +12,7 @@ import { createOnce, isUniqueViolationError } from "@/lib/finance/finance-idempo
 import { assertLegBank } from "@/lib/finance/finance-guards";
 import { FIN_MSG, idSchema, invoiceSchema, legSchema, parseFinanceInput, type InvoiceInput } from "@/lib/finance/finance-model";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
+import { DATA_SOURCE_OS } from "@/lib/finance/invoice-sheet03-model";
 
 // Hóa đơn INV-YYYY-### + Chặng thu (OGS-69). Chỉ finance.manage. Mọi lệnh ghi chạy trong 1 giao dịch, kiểm khóa kỳ trong giao dịch:
 //  - Hóa đơn theo issueDate (cũ + mới), chặng theo date (cũ + mới).
@@ -71,7 +72,8 @@ export async function createFinInvoice(input: unknown): Promise<{ id: string; co
         const fields = await invoiceData(tx, data, null);
         const code = await nextFinanceCode(tx, "INV");
         return tx.finInvoice.create({
-          data: { ...fields, code, clientRequestId: data.clientRequestId, createdById: session.user.id },
+          // OGS-249: Nguồn dữ liệu của hóa đơn tạo trên OS (Nhập Thu) = "OS".
+          data: { ...fields, code, clientRequestId: data.clientRequestId, createdById: session.user.id, dataSource: DATA_SOURCE_OS },
           select: { id: true, code: true },
         });
       }),

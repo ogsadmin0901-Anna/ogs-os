@@ -39,8 +39,11 @@ export function exportFileName(purpose: ExportPurpose, from: string, to: string)
 
 // ---------- Sheet ----------
 
-/** Kiểu ô: money = số VND (định dạng #,##0); date = "YYYY-MM-DD" → ô ngày; percent = số % (1 số lẻ); number; text. */
-export type ExportCellKind = "text" | "money" | "date" | "number" | "percent";
+/**
+ * Kiểu ô: money = số VND (định dạng #,##0); date = "YYYY-MM-DD" → ô ngày; percent = số % (1 số lẻ); number; text.
+ * OGS-249 (sheet 03): vnd = số VND hiện kèm ₫ (#,##0 ₫); ratio = tỉ lệ (0.08) hiện "8.0%".
+ */
+export type ExportCellKind = "text" | "money" | "date" | "number" | "percent" | "vnd" | "ratio";
 export type ExportValue = string | number | null;
 
 export interface ExportColumn {
