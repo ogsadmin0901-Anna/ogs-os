@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  ALL_MONTHS,
   OPS_CARDS,
   OPS_DEBT_NOTE,
   buildOpsSummary,
@@ -87,8 +88,10 @@ test("URL: tháng mặc định = tháng hiện tại; tháng sai → mặc đ�
 test("AC1: URL giữ tháng + trạng thái HĐ (+ thẻ); đổi tháng ra link mới", () => {
   assert.equal(opsHref({ month: "2026-11", status: "Đã ký", card: "value" }), "/ceo?tab=ops&month=2026-11&status=SIGNED&card=value");
   assert.equal(opsHref({ month: "2026-12", status: null }), "/ceo?tab=ops&month=2026-12");
-  const q = parseOpsQuery(Object.fromEntries(new URLSearchParams("tab=ops&month=2026-11&status=PAUSED&card=spent")), TODAY);
-  assert.deepEqual(q, { month: "2026-11", status: "Tạm dừng", card: "spent" });
+  const q = parseOpsQuery(Object.fromEntries(new URLSearchParams("tab=ops&month=2026-11&status=ACCEPTING&card=spent")), TODAY);
+  assert.deepEqual(q, { month: "2026-11", status: "Đang nghiệm thu", card: "spent" });
+  // OGS-240: "Tạm dừng" bỏ khỏi bộ lọc → link cũ ?status=PAUSED = Tất cả trạng thái.
+  assert.equal(parseOpsQuery({ month: "2026-11", status: "PAUSED" }, TODAY).status, null);
 });
 
 test("tháng: ngày đầu / cuối (tháng 2, tháng 12), cộng trừ tháng, lựa chọn ô Tháng", () => {
@@ -98,10 +101,12 @@ test("tháng: ngày đầu / cuối (tháng 2, tháng 12), cộng trừ tháng, 
   assert.equal(shiftMonth("2026-01", -1), "2025-12");
   assert.equal(shiftMonth("2026-12", 1), "2027-01");
   const opts = monthOptions(TODAY, "2026-12");
-  assert.equal(opts[0], "2026-12");
+  assert.equal(opts[0], ALL_MONTHS, "OGS-240: Tất cả tháng đứng đầu");
+  assert.equal(opts[1], "2026-12");
   assert.equal(opts.at(-1), "2024-01");
-  assert.equal(opts.length, 36);
+  assert.equal(opts.length, 37);
   assert.ok(monthOptions(TODAY, "2020-05").includes("2020-05"));
+  assert.deepEqual(monthOptions(TODAY, ALL_MONTHS), opts, "đang chọn Tất cả tháng → không thêm lựa chọn lạ");
 });
 
 test("Giá trị HĐ: hợp đồng + phụ lục ký trong tháng, lọc trạng thái HĐ; đếm số hợp đồng / phụ lục", () => {
@@ -184,16 +189,16 @@ test("Ngân sách / Đã chi: ngân sách đã duyệt của kỳ, Đã chi = y�
       }),
       budget({ id: "b2", status: "SUBMITTED", amountLimit: 999 }),
       budget({ id: "b3", period: "2026-11", amountLimit: 777 }),
-      budget({ id: "b4", amountLimit: 30_000_000, contractStatuses: ["Tạm dừng"] }),
+      budget({ id: "b4", amountLimit: 30_000_000, contractStatuses: ["Đang nghiệm thu"] }),
     ],
   });
   const s = buildOpsSummary(f, DEC, TODAY);
   assert.equal(s.budget, 80_000_000);
   assert.equal(s.spent, 10_000_000);
   assert.equal(s.spentRatio, 0.125);
-  const paused = buildOpsSummary(f, { ...DEC, status: "Tạm dừng" }, TODAY);
-  assert.equal(paused.budget, 30_000_000);
-  assert.equal(paused.spent, 0, "có ngân sách mà chưa chi → 0 thật");
+  const accepting = buildOpsSummary(f, { ...DEC, status: "Đang nghiệm thu" }, TODAY);
+  assert.equal(accepting.budget, 30_000_000);
+  assert.equal(accepting.spent, 0, "có ngân sách mà chưa chi → 0 thật");
   const none = buildOpsSummary(f, { ...DEC, month: "2026-10" }, TODAY);
   assert.equal(none.budget, null);
   assert.equal(none.spent, null);
@@ -212,7 +217,7 @@ test("AC1: tổng danh sách mở từ thẻ = số trên thẻ, với mọi th�
     budgets: [budget({ spends: [{ id: "s1", item: "x", amount: 5, result: "APPROVED", decidedYmd: "2026-12-01", requesterName: null }] })],
   });
   for (const status of [null, "Đã ký", "Chờ ký", "Hủy"] as const) {
-    for (const month of ["2026-11", "2026-12"]) {
+    for (const month of ["2026-11", "2026-12", ALL_MONTHS]) {
       const q: OpsQuery = { month, status, card: null };
       const s = buildOpsSummary(f, q, TODAY);
       const card = { value: s.value, collected: s.collected, receivable: s.receivable, budget: s.budget ?? 0, spent: s.spent ?? 0 };
@@ -232,4 +237,67 @@ test("AC3: khối Chờ CEO duyệt gọi đúng hàm nguồn của nút Chờ t
   assert.match(src, /return await listMyApprovals\(session\);/);
   const page = readFileSync(join(process.cwd(), "src/app/(dashboard)/ceo/page.tsx"), "utf8");
   assert.match(page, /loadCeoApprovals\(session\)/);
+});
+
+// ---------- OGS-240: Tất cả tháng ----------
+
+test("OGS-240 URL: ?month=all → Tất cả tháng, link giữ month=all; mở lần đầu vẫn là tháng hiện tại", () => {
+  assert.equal(parseOpsQuery({ month: "all" }, TODAY).month, ALL_MONTHS);
+  assert.equal(parseOpsQuery({}, TODAY).month, "2026-12");
+  assert.equal(parseOpsQuery({ month: "ALL" }, TODAY).month, "2026-12", "chữ lạ → tháng hiện tại");
+  assert.equal(opsHref({ month: ALL_MONTHS, status: "Đã ký", card: "value" }), "/ceo?tab=ops&month=all&status=SIGNED&card=value");
+});
+
+test("OGS-240 Tất cả tháng: Giá trị HĐ / Đã thu / Đã chi cộng mọi thời gian, Còn phải thu tới hôm nay, Ngân sách mọi kỳ", () => {
+  const f = facts({
+    contracts: [
+      contract(),
+      contract({ id: "c2", code: "CON002", signedYmd: "2025-03-01", valueExVat: 40_000_000 }),
+      contract({ id: "c3", code: "CON003", signedYmd: "2027-02-01", valueExVat: 5 }),
+      contract({ id: "c4", code: "CON004", signedYmd: null, valueExVat: 999 }), // chưa ký → không tính (như theo tháng)
+    ],
+    invoices: [
+      invoice({
+        id: "i1",
+        issueYmd: "2026-10-01",
+        dueYmd: "2026-11-01",
+        legs: [leg({ id: "l1", amount: 11_000_000, bankYmd: "2026-10-15" }), leg({ id: "l2", amount: 5_500_000, bankYmd: "2026-12-20" })],
+      }), // 22tr gồm VAT, đã thu 16,5tr → còn 5tr trước VAT, quá hạn
+      invoice({ id: "i2", code: "INV-2", issueYmd: "2026-12-30", dueYmd: "2027-01-30" }), // xuất sau hôm nay → chưa tính
+      invoice({ id: "i3", code: "INV-3", issueYmd: "2026-12-01", dueYmd: "2026-12-31", legs: [leg({ id: "l3", amount: 22_000_000, bankYmd: "2026-12-25" })] }), // thu sau hôm nay → còn đủ 20tr
+    ],
+    budgets: [
+      budget({ spends: [{ id: "s1", item: "x", amount: 7, result: "APPROVED", decidedYmd: "2026-12-01", requesterName: null }] }),
+      budget({ id: "b2", period: "2026-11", amountLimit: 20_000_000, spends: [{ id: "s2", item: "y", amount: 3, result: "APPROVED", decidedYmd: "2026-11-03", requesterName: null }] }),
+      budget({ id: "b3", period: "2025-01", status: "DRAFT", amountLimit: 1 }),
+    ],
+  });
+  const all: OpsQuery = { month: ALL_MONTHS, status: null, card: null };
+  const s = buildOpsSummary(f, all, TODAY);
+  assert.equal(s.value, 140_000_005);
+  assert.equal(s.contractCount, 3);
+  assert.equal(s.collected, 35_000_000, "l1 10tr + l2 5tr + l3 20tr trước VAT, mọi ngày giao dịch");
+  assert.deepEqual(opsRows("receivable", f, all, TODAY).rows.map((r) => r.id), ["i1", "i3"]);
+  assert.equal(s.receivable, 25_000_000);
+  assert.deepEqual(s.overdue, { amount: 5_000_000, count: 1 }, "quá hạn = hạn trước hôm nay");
+  assert.equal(s.budget, 70_000_000);
+  assert.equal(s.spent, 10);
+  // Chọn lại 1 tháng → số như trước (chỉ tháng đó).
+  const dec = buildOpsSummary(f, DEC, TODAY);
+  assert.equal(dec.value, 100_000_000);
+  assert.equal(dec.budget, 50_000_000);
+  // Không có ngân sách đã duyệt nào → Chưa có.
+  assert.equal(buildOpsSummary(facts(), all, TODAY).budget, null);
+});
+
+test("OGS-240 Tất cả tháng: messages có chữ Tất cả tháng / Tất cả trạng thái và câu gợi ý riêng (vi + en)", () => {
+  for (const lang of ["vi", "en"]) {
+    const m = JSON.parse(readFileSync(join(process.cwd(), "messages", `${lang}.json`), "utf8")).components.ceo.ops;
+    assert.ok(m.filter.tatCaThang, lang);
+    for (const k of ["value", "receivable", "budget", "budgetMissing"]) assert.ok(m.hintAll[k], `${lang} hintAll.${k}`);
+    for (const k of OPS_CARDS) assert.ok(m.list.nguonAll[k], `${lang} nguonAll.${k}`);
+  }
+  const vi = JSON.parse(readFileSync(join(process.cwd(), "messages", "vi.json"), "utf8")).components.ceo.ops.filter;
+  assert.equal(vi.tatCaThang, "Tất cả tháng");
+  assert.equal(vi.moiTrangThai, "Tất cả trạng thái");
 });

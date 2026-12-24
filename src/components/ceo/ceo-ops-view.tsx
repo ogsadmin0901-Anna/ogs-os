@@ -7,8 +7,8 @@ import type { ApprovalItem } from "@/lib/approvals/approval-model";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
 import { formatOneDecimal } from "@/lib/ceo/ceo-goal-cards-model";
-import { CONTRACT_STATUS_CODE, isOneOf, CONTRACT_STATUSES } from "@/lib/finance/finance-catalog";
-import { OPS_CARDS, fmtYmd, opsHref, sumAmount, type OpsCard, type OpsQuery, type OpsRows, type OpsSummary } from "@/lib/ceo/ceo-ops-model";
+import { CONTRACT_STATUS_CODE, isOneOf, ACCEPTED_CONTRACT_STATUSES } from "@/lib/finance/finance-catalog";
+import { OPS_CARDS, fmtYmd, isAllMonths, opsHref, sumAmount, type OpsCard, type OpsQuery, type OpsRows, type OpsSummary } from "@/lib/ceo/ceo-ops-model";
 
 // Tab "Điều hành" của CEO Overview (OGS-190, V6.3 CEO · 02 — Mockup V6.3): 5 thẻ tiền theo Tháng + Trạng thái HĐ, dòng số hợp đồng khớp
 // bộ lọc, danh sách gốc của thẻ đang mở (dòng Tổng = số trên thẻ), khối Chờ CEO duyệt (cùng nguồn nút Chờ tôi duyệt — OGS-179) và ghi chú
@@ -57,16 +57,18 @@ function CardLink({ q, card, active, children }: { q: OpsQuery; card: OpsCard; a
 function OpsCards({ q, m, locale, t }: { q: OpsQuery; m: OpsMoney; locale: BizLocale; t: Tr }) {
   const s = m.summary;
   const notAvailable = t("chuaCo");
+  // OGS-240: Tất cả tháng → câu gợi ý theo mọi thời gian (Còn phải thu tới hôm nay).
+  const h = isAllMonths(q.month) ? "hintAll" : "hint";
   const cards: Record<OpsCard, { value: ReactNode; hint: ReactNode }> = {
-    value: { value: money(s.value, locale), hint: t("hint.value") },
+    value: { value: money(s.value, locale), hint: t(`${h}.value`) },
     collected: { value: money(s.collected, locale), hint: t("hint.collected", { pct: pct(s.collectedRatio, locale) }) },
-    receivable: { value: money(s.receivable, locale), hint: t("hint.receivable") },
-    budget: { value: s.budget === null ? <Missing text={notAvailable} /> : money(s.budget, locale), hint: s.budget === null ? t("hint.budgetMissing") : t("hint.budget") },
+    receivable: { value: money(s.receivable, locale), hint: t(`${h}.receivable`) },
+    budget: { value: s.budget === null ? <Missing text={notAvailable} /> : money(s.budget, locale), hint: s.budget === null ? t(`${h}.budgetMissing`) : t(`${h}.budget`) },
     spent: { value: s.spent === null ? <Missing text={notAvailable} /> : money(s.spent, locale), hint: t("hint.spent", { pct: pct(s.spentRatio, locale) }) },
   };
   return (
     <div className="space-y-2">
-      <div role="group" aria-label={t("cardsAria")} className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-5">
+      <div role="group" aria-label={t(isAllMonths(q.month) ? "cardsAriaAll" : "cardsAria")} className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-5">
         {OPS_CARDS.map((card) => (
           <CardLink key={card} q={q} card={card} active={q.card === card}>
             <KpiCard label={t(`cards.${card}`)} value={cards[card].value} hint={cards[card].hint} />
@@ -156,7 +158,7 @@ function RowsTable<T extends { id: string; amount: number; href: string | null }
 
 function OpsList({ q, list, locale, t }: { q: OpsQuery; list: OpsRows; locale: BizLocale; t: Tr }) {
   const tStatus = useTranslations("common.finContractStatus");
-  const statusText = (s: string) => (isOneOf(CONTRACT_STATUSES, s) ? tStatus(CONTRACT_STATUS_CODE[s]) : s);
+  const statusText = (s: string) => (isOneOf(ACCEPTED_CONTRACT_STATUSES, s) ? tStatus(CONTRACT_STATUS_CODE[s]) : s);
   const common = { totalLabel: t("list.tong"), locale, empty: t("list.trong") };
   let table: ReactNode;
   switch (list.card) {
@@ -249,7 +251,7 @@ function OpsList({ q, list, locale, t }: { q: OpsQuery; list: OpsRows; locale: B
     <SectionCard
       id="ceo-ops-list"
       title={t("list.tieuDe", { card: t(`cards.${list.card}`) })}
-      subtitle={t("list.phuDe", { count: list.rows.length, source: t(`list.nguon.${list.card}`) })}
+      subtitle={t("list.phuDe", { count: list.rows.length, source: t(`list.${isAllMonths(q.month) ? "nguonAll" : "nguon"}.${list.card}`) })}
       action={
         <Link href={opsHref({ ...q, card: null })} className="inline-flex h-8 items-center rounded-md px-2.5 text-[12px] font-medium text-os-muted hover:bg-os-soft">
           {t("list.dong")}

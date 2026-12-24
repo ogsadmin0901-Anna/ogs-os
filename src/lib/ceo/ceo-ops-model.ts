@@ -10,6 +10,10 @@
 //    ngân sách nào → "Chưa có" (không hiện 0), % "—".
 // Bộ lọc Trạng thái HĐ = cột status của hợp đồng Finance (8 giá trị finance-catalog.ts). Ngân sách khớp khi dự án của ngân sách có hợp
 // đồng ở trạng thái đó.
+// OGS-240 — "Tất cả tháng" (?month=all, đứng đầu ô Tháng; mở trang lần đầu vẫn là tháng hiện tại):
+//  - Giá trị HĐ, Đã thu: mọi thời gian (vẫn cần ngày ký / ngày giao dịch như theo tháng → = cộng mọi tháng).
+//  - Còn phải thu: tính tới hôm nay (hóa đơn xuất đến hôm nay, chặng đã về OGS đến hôm nay; quá hạn = hạn trước hôm nay).
+//  - Ngân sách: ngân sách đã duyệt của mọi kỳ; Đã chi: yêu cầu "Được chi" của các ngân sách đó.
 
 import { addDays, isYmd, type Ymd } from "@/lib/calendar-time";
 import { CONTRACT_STATUSES, CONTRACT_STATUS_CODE, type ContractStatus } from "@/lib/finance/finance-catalog";
@@ -38,8 +42,12 @@ const first = (v: string | string[] | undefined): string => (Array.isArray(v) ? 
 const STATUS_BY_CODE: ReadonlyMap<string, ContractStatus> = new Map(CONTRACT_STATUSES.map((s) => [CONTRACT_STATUS_CODE[s], s]));
 export const contractStatusFromCode = (code: string): ContractStatus | null => STATUS_BY_CODE.get(code) ?? null;
 
+/** Giá trị ?month= của "Tất cả tháng" (OGS-240). */
+export const ALL_MONTHS = "all";
+export const isAllMonths = (month: string): boolean => month === ALL_MONTHS;
+
 export interface OpsQuery {
-  /** "YYYY-MM". */
+  /** "YYYY-MM" hoặc ALL_MONTHS ("all" — Tất cả tháng). */
   month: string;
   /** Trạng thái HĐ (chữ DB); null = mọi trạng thái. */
   status: ContractStatus | null;
@@ -53,13 +61,18 @@ export const isMonth = (v: string): boolean => {
 };
 
 /**
- * Đọc URL. Tháng thiếu / sai → tháng chứa `today`; link cũ của OGS-36 (?from=YYYY-MM-DD) → tháng của ngày đó. Trạng thái lạ → mọi
- * trạng thái. Thẻ lạ → không mở danh sách.
+ * Đọc URL. ?month=all → Tất cả tháng. Tháng thiếu / sai → tháng chứa `today`; link cũ của OGS-36 (?from=YYYY-MM-DD) → tháng của ngày đó.
+ * Trạng thái lạ → mọi trạng thái. Thẻ lạ → không mở danh sách.
  */
 export function parseOpsQuery(params: RawParams, today: Ymd): OpsQuery {
   const rawMonth = first(params.month);
   const legacyFrom = first(params.from);
-  const month = isMonth(rawMonth) ? rawMonth : isYmd(legacyFrom) && isMonth(legacyFrom.slice(0, 7)) ? legacyFrom.slice(0, 7) : today.slice(0, 7);
+  const month =
+    isAllMonths(rawMonth) || isMonth(rawMonth)
+      ? rawMonth
+      : isYmd(legacyFrom) && isMonth(legacyFrom.slice(0, 7))
+        ? legacyFrom.slice(0, 7)
+        : today.slice(0, 7);
   const card = first(params.card);
   return { month, status: contractStatusFromCode(first(params.status)), card: isOpsCard(card) ? card : null };
 }
@@ -89,13 +102,28 @@ export function shiftMonth(month: string, delta: number): string {
   return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
 }
 
-/** Lựa chọn ô Tháng: từ tháng 1 của 2 năm trước tới tháng 12 năm nay (mới nhất trước); tháng đang chọn ngoài khoảng vẫn có. */
+/**
+ * Lựa chọn ô Tháng: "Tất cả tháng" (ALL_MONTHS) đứng đầu, rồi từ tháng 12 năm nay lùi tới tháng 1 của 2 năm trước (mới nhất trước);
+ * tháng đang chọn ngoài khoảng vẫn có.
+ */
 export function monthOptions(today: Ymd, selected: string): string[] {
   const year = Number(today.slice(0, 4));
   const out: string[] = [];
   for (let m = `${year}-12`; m >= `${year - 2}-01`; m = shiftMonth(m, -1)) out.push(m);
-  if (!out.includes(selected)) out.push(selected);
-  return out.sort().reverse();
+  if (isMonth(selected) && !out.includes(selected)) out.push(selected);
+  return [ALL_MONTHS, ...out.sort().reverse()];
+}
+
+/** Khoảng ngày của kỳ đang xem. Theo tháng: đầu → cuối tháng. Tất cả tháng: không chặn ngày. */
+const ALL_FROM: Ymd = "0000-01-01";
+const ALL_TO: Ymd = "9999-12-31";
+export function periodBounds(month: string): { from: Ymd; to: Ymd } {
+  return isAllMonths(month) ? { from: ALL_FROM, to: ALL_TO } : monthBounds(month);
+}
+
+/** Mốc tính Còn phải thu: theo tháng → hết tháng; Tất cả tháng → hôm nay. */
+export function receivableAsOf(month: string, today: Ymd): Ymd {
+  return isAllMonths(month) ? today : monthBounds(month).to;
 }
 
 // ---------- Dữ liệu đầu vào (đã đọc từ DB) ----------
@@ -252,7 +280,7 @@ export function overdueCutoff(monthEnd: Ymd, today: Ymd): Ymd {
 }
 
 function valueRows(facts: OpsFacts, q: OpsQuery): ValueRow[] {
-  const { from, to } = monthBounds(q.month);
+  const { from, to } = periodBounds(q.month);
   return facts.contracts
     .filter((c) => inRange(c.signedYmd, from, to) && matchesStatus(q.status, c.status))
     .map((c) => ({ id: c.id, code: c.code, title: c.title, kind: c.kind, status: c.status, signedYmd: c.signedYmd, amount: c.valueExVat, href: contractHref(c.id) }))
@@ -260,7 +288,7 @@ function valueRows(facts: OpsFacts, q: OpsQuery): ValueRow[] {
 }
 
 function collectedRows(facts: OpsFacts, q: OpsQuery): CollectedRow[] {
-  const { from, to } = monthBounds(q.month);
+  const { from, to } = periodBounds(q.month);
   const out: CollectedRow[] = [];
   for (const inv of facts.invoices) {
     if (!matchesStatus(q.status, inv.contractStatus)) continue;
@@ -282,7 +310,7 @@ function collectedRows(facts: OpsFacts, q: OpsQuery): CollectedRow[] {
 }
 
 function receivableRows(facts: OpsFacts, q: OpsQuery, today: Ymd): ReceivableRow[] {
-  const { to } = monthBounds(q.month);
+  const to = receivableAsOf(q.month, today);
   const cutoff = overdueCutoff(to, today);
   const out: ReceivableRow[] = [];
   for (const inv of facts.invoices) {
@@ -306,10 +334,10 @@ function receivableRows(facts: OpsFacts, q: OpsQuery, today: Ymd): ReceivableRow
   return out.sort((a, b) => (a.dueYmd ?? "9999").localeCompare(b.dueYmd ?? "9999") || a.code.localeCompare(b.code));
 }
 
-/** Ngân sách đã duyệt của kỳ = tháng, khớp bộ lọc trạng thái HĐ (qua hợp đồng của dự án). */
+/** Ngân sách đã duyệt của kỳ = tháng (Tất cả tháng: mọi kỳ), khớp bộ lọc trạng thái HĐ (qua hợp đồng của dự án). */
 function budgetsInScope(facts: OpsFacts, q: OpsQuery): OpsBudgetFact[] {
   return facts.budgets.filter(
-    (b) => b.period === q.month && b.status === "APPROVED" && (q.status === null || b.contractStatuses.includes(q.status)),
+    (b) => (isAllMonths(q.month) || b.period === q.month) && b.status === "APPROVED" && (q.status === null || b.contractStatuses.includes(q.status)),
   );
 }
 

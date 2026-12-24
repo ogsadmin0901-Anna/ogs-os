@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONTRACT_STATUSES } from "@/lib/finance/finance-catalog";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { CONTRACT_STATUSES, LEGACY_CONTRACT_STATUSES } from "@/lib/finance/finance-catalog";
 import {
   PROJECT_CONTRACT_STATUSES,
   PROJECT_ENDED_STATUS,
@@ -27,7 +29,8 @@ import {
 // OGS-212 — luật thuần của dự án khách: Status "Đã kết thúc", Đóng, Gia hạn, số liệu Tổng quan, bảng Dịch vụ / Việc / File.
 
 test("Status HĐ dự án: thêm Đã kết thúc (mã ENDED), không đổi danh mục Status của hợp đồng", () => {
-  assert.equal(PROJECT_CONTRACT_STATUSES.length, CONTRACT_STATUSES.length + 1);
+  // OGS-240: 8 chữ chọn được + "Tạm dừng" (chữ cũ, dữ liệu cũ còn) + "Đã kết thúc".
+  assert.equal(PROJECT_CONTRACT_STATUSES.length, CONTRACT_STATUSES.length + LEGACY_CONTRACT_STATUSES.length + 1);
   assert.ok(PROJECT_CONTRACT_STATUSES.includes(PROJECT_ENDED_STATUS));
   assert.ok(!(CONTRACT_STATUSES as readonly string[]).includes(PROJECT_ENDED_STATUS));
   assert.equal(projectContractStatusCode(PROJECT_ENDED_STATUS), "ENDED");
@@ -38,8 +41,8 @@ test("Status HĐ dự án: thêm Đã kết thúc (mã ENDED), không đổi dan
   assert.ok(!isProjectEnded("Hoàn thành"));
 });
 
-test("Đóng: 4 Status đóng được → close; đã kết thúc → 409; nội bộ / Status khác → 422", () => {
-  for (const s of ["Đang thực hiện", "Tạm dừng", "Hoàn thành", "Đã thanh lý"]) {
+test("Đóng: 5 Status đóng được (OGS-240 thêm Đang nghiệm thu) → close; đã kết thúc → 409; nội bộ / Status khác → 422", () => {
+  for (const s of ["Đang thực hiện", "Đang nghiệm thu", "Tạm dừng", "Hoàn thành", "Đã thanh lý"]) {
     assert.deepEqual(closeDecision({ issuedFrom: "annex", contractStatus: s }), { kind: "close" }, s);
   }
   assert.deepEqual(closeDecision({ issuedFrom: "contract", contractStatus: "Đang thực hiện" }), { kind: "close" });
@@ -208,4 +211,15 @@ test("Bảng File · Loại · Ngày: báo giá đã duyệt, bằng chứng kh�
 
 test("Câu báo ngân sách cho PRJ Đã kết thúc", () => {
   assert.equal(endedNoBudgetMessage("PRJ007"), "Dự án PRJ007 đã kết thúc — không thêm ngân sách tháng mới");
+});
+
+test("OGS-240: CHECK Status HĐ của dự án trong file SQL mới = đúng PROJECT_CONTRACT_STATUSES (có Đang nghiệm thu, Tạm dừng, Đã kết thúc)", () => {
+  const sql = readFileSync(join(process.cwd(), "prisma/sql/2026-12-24-ogs240-contract-status-accepting.sql"), "utf8");
+  const list = /"contract_status" IN \(([^)]*)\)/.exec(sql)?.[1] ?? "";
+  const values = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual([...values].sort(), [...PROJECT_CONTRACT_STATUSES].sort());
+  assert.ok(values.includes("Đang nghiệm thu"));
+  assert.doesNotMatch(sql, /^\s*(BEGIN|COMMIT)\b/im, "phát hành tự bọc transaction — file không tự BEGIN / COMMIT");
+  assert.equal(projectContractStatusCode("Đang nghiệm thu"), "ACCEPTING");
+  assert.equal(projectContractStatusCode("Tạm dừng"), "PAUSED", "chữ cũ vẫn có tên hiển thị");
 });

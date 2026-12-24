@@ -5,11 +5,11 @@ import type { AuthSession } from "@/lib/require-auth";
 import { ApprovalError, type ApprovalItem } from "@/lib/approvals/approval-model";
 import { listMyApprovals } from "@/lib/approvals/approval-server";
 import type { Ymd } from "@/lib/calendar-time";
-import { monthBounds, type OpsBudgetFact, type OpsContractFact, type OpsFacts, type OpsInvoiceFact, type OpsQuery } from "@/lib/ceo/ceo-ops-model";
+import { isAllMonths, monthBounds, type OpsBudgetFact, type OpsContractFact, type OpsFacts, type OpsInvoiceFact, type OpsQuery } from "@/lib/ceo/ceo-ops-model";
 
 // Đọc dữ liệu tab "Điều hành" (OGS-190). Server-only, KHÔNG "use server" — trang /ceo đã kiểm quyền khung (ceo.overview | ceo.view) và
-// finance.view TRƯỚC khi gọi loadOpsFacts (người thiếu finance.view không đọc số tiền nào). DB chỉ thu hẹp theo tháng + trạng thái HĐ;
-// quyết định cuối (dòng nào vào thẻ) nằm ở ceo-ops-model.ts.
+// finance.view TRƯỚC khi gọi loadOpsFacts (người thiếu finance.view không đọc số tiền nào). DB chỉ thu hẹp theo tháng + trạng thái HĐ
+// (Tất cả tháng — OGS-240: không thu hẹp theo ngày); quyết định cuối (dòng nào vào thẻ) nằm ở ceo-ops-model.ts.
 
 /** @db.Date ↔ "YYYY-MM-DD". */
 const dbDate = (ymd: Ymd): Date => new Date(`${ymd}T00:00:00.000Z`);
@@ -23,9 +23,11 @@ function warnCap(kind: string, n: number) {
 }
 
 async function loadContracts(q: OpsQuery): Promise<OpsContractFact[]> {
-  const { from, to } = monthBounds(q.month);
+  const signedDate: Prisma.DateTimeNullableFilter = isAllMonths(q.month)
+    ? { not: null }
+    : { gte: dbDate(monthBounds(q.month).from), lte: dbDate(monthBounds(q.month).to) };
   const rows = await db.finContract.findMany({
-    where: { signedDate: { gte: dbDate(from), lte: dbDate(to) }, ...(q.status ? { status: q.status } : {}) },
+    where: { signedDate, ...(q.status ? { status: q.status } : {}) },
     select: { id: true, code: true, title: true, kind: true, status: true, signedDate: true, valueExVat: true },
     orderBy: [{ signedDate: "asc" }, { code: "asc" }],
     take: CAP + 1,
@@ -44,15 +46,19 @@ async function loadContracts(q: OpsQuery): Promise<OpsContractFact[]> {
 
 /** Hóa đơn xuất đến hết tháng (Còn phải thu) + hóa đơn có chặng nối giao dịch ngân hàng trong tháng (Đã thu), kèm mọi chặng thu. */
 async function loadInvoices(q: OpsQuery): Promise<OpsInvoiceFact[]> {
-  const { from, to } = monthBounds(q.month);
-  const and: Prisma.FinInvoiceWhereInput[] = [
-    {
+  const and: Prisma.FinInvoiceWhereInput[] = [];
+  if (isAllMonths(q.month)) {
+    // Tất cả tháng: hóa đơn đã xuất (Còn phải thu tới hôm nay — model lọc tiếp) + hóa đơn có chặng đã nối giao dịch ngân hàng (Đã thu).
+    and.push({ OR: [{ issueDate: { not: null } }, { legs: { some: { bankTransaction: { isNot: null } } } }] });
+  } else {
+    const { from, to } = monthBounds(q.month);
+    and.push({
       OR: [
         { issueDate: { lte: dbDate(to) } },
         { legs: { some: { bankTransaction: { is: { date: { gte: dbDate(from), lte: dbDate(to) } } } } } },
       ],
-    },
-  ];
+    });
+  }
   if (q.status) and.push({ contract: { status: q.status } });
   const rows = await db.finInvoice.findMany({
     where: { AND: and },
@@ -91,9 +97,10 @@ async function loadInvoices(q: OpsQuery): Promise<OpsInvoiceFact[]> {
   }));
 }
 
-/** Ngân sách đã duyệt của kỳ = tháng (OGS-178) + yêu cầu chi của từng ngân sách. */
+/** Ngân sách đã duyệt của kỳ = tháng (OGS-178; Tất cả tháng: mọi kỳ) + yêu cầu chi của từng ngân sách. */
 async function loadBudgets(q: OpsQuery): Promise<OpsBudgetFact[]> {
-  const and: Prisma.BudgetWhereInput[] = [{ period: q.month }, { status: "APPROVED" }];
+  const and: Prisma.BudgetWhereInput[] = [{ status: "APPROVED" }];
+  if (!isAllMonths(q.month)) and.push({ period: q.month });
   if (q.status) and.push({ project: { OR: [{ finContracts: { some: { status: q.status } } }, { contract: { is: { status: q.status } } }] } });
   const rows = await db.budget.findMany({
     where: { AND: and },

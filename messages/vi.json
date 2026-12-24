@@ -1412,13 +1412,15 @@
         "filter": {
           "thangLabel": "Tháng",
           "thang": "Tháng {month}/{year}",
+          "tatCaThang": "Tất cả tháng",
           "trangThaiHd": "Trạng thái HĐ",
-          "moiTrangThai": "Mọi trạng thái",
+          "moiTrangThai": "Tất cả trạng thái",
           "xoaLoc": "Xoá lọc",
           "dangTai": "Đang tải…"
         },
         "chuaCo": "Chưa có",
         "cardsAria": "5 thẻ tiền của tháng đang chọn — bấm thẻ để mở danh sách",
+        "cardsAriaAll": "5 thẻ tiền của mọi tháng — bấm thẻ để mở danh sách",
         "cards": {
           "value": "Giá trị HĐ",
           "collected": "Đã thu",
@@ -1434,6 +1436,12 @@
           "budgetMissing": "Kỳ này chưa có ngân sách đã duyệt",
           "spent": "{pct} ngân sách đã chi"
         },
+        "hintAll": {
+          "value": "Hợp đồng và phụ lục đã ký, mọi thời gian",
+          "receivable": "Hóa đơn xuất đến hôm nay, chưa thu đủ",
+          "budget": "Ngân sách đã duyệt của mọi kỳ",
+          "budgetMissing": "Chưa có ngân sách đã duyệt nào"
+        },
         "soHopDong": "{contracts} hợp đồng · {annexes} phụ lục khớp bộ lọc",
         "list": {
           "tieuDe": "Danh sách · {card}",
@@ -1444,6 +1452,13 @@
             "receivable": "hóa đơn xuất đến hết tháng chưa thu đủ",
             "budget": "ngân sách đã duyệt của kỳ",
             "spent": "yêu cầu chi được chi của các ngân sách trong kỳ"
+          },
+          "nguonAll": {
+            "value": "Hợp đồng và phụ lục đã ký, mọi thời gian",
+            "collected": "chặng thu đã nối giao dịch ngân hàng, mọi thời gian",
+            "receivable": "hóa đơn xuất đến hôm nay chưa thu đủ",
+            "budget": "ngân sách đã duyệt của mọi kỳ",
+            "spent": "yêu cầu chi được chi của các ngân sách mọi kỳ"
           },
           "dong": "Đóng danh sách",
           "tong": "Tổng",
@@ -3608,6 +3623,7 @@
         "client": "Khách hàng",
         "brand": "Nhãn",
         "tatCa": "Tất cả",
+        "tatCaTrangThai": "Tất cả trạng thái",
         "khongGan": "Không gắn",
         "trangThai": "Trạng thái",
         "tuDen": "Từ ngày – Đến ngày",
@@ -12662,14 +12678,15 @@
       "model2027": "Mô hình tài chính 2027"
     },
     "finContractStatus": {
-      "REVIEW": "Đang rà soát HĐ",
-      "AWAITING_SIGNATURE": "Chờ ký",
-      "SIGNED": "Đã ký",
+      "REVIEW": "Đang review HĐ",
+      "AWAITING_SIGNATURE": "Đang ký HĐ",
+      "SIGNED": "Đã ký HĐ",
       "IN_PROGRESS": "Đang thực hiện",
+      "ACCEPTING": "Đang nghiệm thu",
       "PAUSED": "Tạm dừng",
       "COMPLETED": "Hoàn thành",
-      "LIQUIDATED": "Đã thanh lý",
-      "CANCELLED": "Hủy",
+      "LIQUIDATED": "Đã nghiệm thu & thanh lý HĐ",
+      "CANCELLED": "Hủy HĐ",
       "ENDED": "Đã kết thúc"
     },
     "finBillingFrequency": {

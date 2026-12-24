@@ -16,6 +16,7 @@ import { OS_ACTION_CLASS, OS_INPUT_CLASS, OsTable, SectionCard, StatusChip, type
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { BTN_GHOST, DocLink, FinModal, InfoGrid, ListToolbar, ModalFooter, SelectField, TextField, useFinanceAction } from "@/components/finance/finance-ui";
 import { formatVnDate } from "@/components/sales/customer/customer-format";
+import { useFinValueLabels } from "@/components/finance/fin-labels";
 import {
   createFinAnnex,
   getAnnexFormOptions,
@@ -375,6 +376,7 @@ function CreateAnnexDialog({
 
 export function AnnexDetail({ view }: { view: AnnexDetailView }) {
   const t = useTranslations("components.finance.annexes");
+  const vl = useFinValueLabels();
   const { annex: a, can } = view;
   const status = a.status as AnnexStatusValue;
   const { run, busy } = useFinanceAction();
@@ -399,7 +401,7 @@ export function AnnexDetail({ view }: { view: AnnexDetailView }) {
     { label: t("ceoDuyet"), value: a.ceo_approved_by ? t("nguoiNgay", { name: a.ceo_approved_by.name, date: formatVnDate(a.ceo_approved_at) }) : "—" },
     { label: t("fileHaiBenKy"), value: a.signed_file_url ? <span className="inline-flex gap-1"><DocLink url={a.signed_file_url} /> {formatVnDate(a.signed_at)}</span> : "—" },
     { label: t("prj"), value: a.project ? <ProjectLink project={a.project} /> : "—" },
-    { label: t("trangThaiHD"), value: a.project?.contract_status ?? "—" },
+    { label: t("trangThaiHD"), value: a.project?.contract_status ? vl.contractStatus(a.project.contract_status) : "—" },
     { label: t("nguoiTao"), value: a.created_by ? t("nguoiNgay", { name: a.created_by.name, date: formatVnDate(a.created_at) }) : "—" },
   ];
 
@@ -472,6 +474,8 @@ export function AnnexDetail({ view }: { view: AnnexDetailView }) {
 
 export function ContractSignBlock({ view }: { view: ContractIssueView }) {
   const t = useTranslations("components.finance.annexes");
+  // OGS-240: Status HĐ hiện theo chữ hiển thị (Đang review HĐ…), không hiện chữ lưu DB.
+  const vl = useFinValueLabels();
   const [brandId, setBrandId] = useState("");
   const brandOptions = useMemo(() => (view.brands ?? []).map((b) => ({ value: b.id, label: `${b.customerName} · ${b.name}` })), [view.brands]);
   if (view.oldAnnex) return null;
@@ -482,7 +486,7 @@ export function ContractSignBlock({ view }: { view: ContractIssueView }) {
           items={[
             { label: t("fileHaiBenKy"), value: view.signedFileUrl ? <span className="inline-flex gap-1"><DocLink url={view.signedFileUrl} /> {formatVnDate(view.signedAt)}</span> : t("chuaCo") },
             { label: t("prj"), value: view.project ? <ProjectLink project={view.project} /> : "—" },
-            { label: t("trangThaiHD"), value: view.project?.contract_status ?? "—" },
+            { label: t("trangThaiHD"), value: view.project?.contract_status ? vl.contractStatus(view.project.contract_status) : "—" },
           ]}
         />
         {!view.project && view.can.signedFile && (

@@ -5,8 +5,9 @@ import {
   BANK_DIRECTIONS,
   BILLING_FREQUENCIES,
   COLLECTION_ROUTES,
+  ACCEPTED_CONTRACT_STATUSES,
   CONTRACT_KINDS,
-  CONTRACT_STATUSES,
+  LEGACY_CONTRACT_STATUSES,
   DEFAULT_REVENUE_TYPE,
   LEG_ROUTES,
   PAYMENT_METHODS,
@@ -31,6 +32,7 @@ export const FIN_MSG = {
   annexProjectMismatch: "Hợp đồng gốc phải cùng dự án với phụ lục",
   annexSelfParent: "Hợp đồng gốc không được là chính nó",
   contractHasAnnexes: "Hợp đồng đang có phụ lục — không đổi được sang Phụ lục hay đổi dự án",
+  legacyContractStatus: "Trạng thái HĐ “{status}” đã bỏ khỏi danh sách — chọn trạng thái khác",
   partnerRequired: "Thu qua đối tác phải chọn đối tác (nhà cung cấp)",
   endBeforeStart: "Ngày kết thúc phải từ ngày bắt đầu trở đi",
   dueBeforeIssue: "Hạn thanh toán phải từ ngày xuất hóa đơn trở đi",
@@ -399,7 +401,8 @@ export const contractSchema = z
     // OGS-177: hợp đồng ký trước, Cấp PRJ sau → Hợp đồng được để trống dự án; Phụ lục cũ (CON###) vẫn bắt buộc (cùng dự án với gốc).
     projectId: optionalId,
     title: requiredText(300, "Tên hợp đồng"),
-    status: oneOf(CONTRACT_STATUSES, "Contract Status"),
+    // OGS-240: nhận cả chữ cũ ("Tạm dừng") để HĐ cũ sửa trường khác vẫn lưu được; chọn MỚI chữ cũ bị chặn ở legacyStatusProblem.
+    status: oneOf(ACCEPTED_CONTRACT_STATUSES, "Contract Status"),
     billingFrequency: oneOf(BILLING_FREQUENCIES, "Billing Frequency"),
     revenueRecognition: optionalOneOf(REVENUE_RECOGNITIONS, "Revenue Recognition"),
     signedDate: optionalDay("Ngày ký"),
@@ -426,6 +429,15 @@ export const contractSchema = z
     partnerVendorId: v.collectionRoute === "PARTNER" ? v.partnerVendorId : null,
   }));
 export type ContractInput = z.infer<typeof contractSchema>;
+
+/**
+ * OGS-240: Status HĐ cũ đã bỏ khỏi danh sách chọn ("Tạm dừng") chỉ được GIỮ NGUYÊN trên HĐ đang có chữ đó — tạo mới hay đổi sang chữ cũ
+ * → câu lỗi. `oldStatus` null = tạo mới.
+ */
+export function legacyStatusProblem(oldStatus: string | null, nextStatus: string): string | null {
+  if (!(LEGACY_CONTRACT_STATUSES as readonly string[]).includes(nextStatus) || nextStatus === oldStatus) return null;
+  return FIN_MSG.legacyContractStatus.replace("{status}", nextStatus);
+}
 
 /** OGS-203: mã chống bấm Lưu 2 lần do trình duyệt sinh (UUID) — gửi lại cùng mã → máy chủ trả bản ghi đã tạo. */
 const clientRequestId = z

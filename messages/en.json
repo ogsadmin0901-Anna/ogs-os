@@ -1412,6 +1412,7 @@
         "filter": {
           "thangLabel": "Month",
           "thang": "{month}/{year}",
+          "tatCaThang": "All months",
           "trangThaiHd": "Contract status",
           "moiTrangThai": "All statuses",
           "xoaLoc": "Clear filter",
@@ -1419,6 +1420,7 @@
         },
         "chuaCo": "Not available",
         "cardsAria": "5 money cards for the selected month — click a card to open its list",
+        "cardsAriaAll": "5 money cards for all months — click a card to open its list",
         "cards": {
           "value": "Contract value",
           "collected": "Collected",
@@ -1434,6 +1436,12 @@
           "budgetMissing": "No approved budget for this period yet",
           "spent": "{pct} of budget spent"
         },
+        "hintAll": {
+          "value": "Contracts and annexes signed, all time",
+          "receivable": "Invoices issued up to today, not fully collected",
+          "budget": "Approved budgets of all periods",
+          "budgetMissing": "No approved budget yet"
+        },
         "soHopDong": "{contracts} contracts · {annexes} annexes match the filter",
         "list": {
           "tieuDe": "List · {card}",
@@ -1444,6 +1452,13 @@
             "receivable": "invoices issued by month end, not fully collected",
             "budget": "approved budgets for the period",
             "spent": "approved spend requests on this period's budgets"
+          },
+          "nguonAll": {
+            "value": "contracts and annexes signed, all time",
+            "collected": "collection legs matched to a bank transaction, all time",
+            "receivable": "invoices issued up to today, not fully collected",
+            "budget": "approved budgets of all periods",
+            "spent": "approved spend requests on budgets of all periods"
           },
           "dong": "Close list",
           "tong": "Total",
@@ -3608,6 +3623,7 @@
         "client": "Client",
         "brand": "Brand",
         "tatCa": "All",
+        "tatCaTrangThai": "All statuses",
         "khongGan": "Not linked",
         "trangThai": "Status",
         "tuDen": "From – To",
@@ -12663,13 +12679,14 @@
     },
     "finContractStatus": {
       "REVIEW": "Contract under review",
-      "AWAITING_SIGNATURE": "Awaiting signature",
-      "SIGNED": "Signed",
+      "AWAITING_SIGNATURE": "Contract being signed",
+      "SIGNED": "Contract signed",
       "IN_PROGRESS": "In progress",
+      "ACCEPTING": "Under acceptance",
       "PAUSED": "Paused",
       "COMPLETED": "Completed",
-      "LIQUIDATED": "Liquidated",
-      "CANCELLED": "Cancelled",
+      "LIQUIDATED": "Accepted & liquidated",
+      "CANCELLED": "Contract cancelled",
       "ENDED": "Ended"
     },
     "finBillingFrequency": {

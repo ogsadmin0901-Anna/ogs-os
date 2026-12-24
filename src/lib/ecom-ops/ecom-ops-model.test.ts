@@ -95,6 +95,8 @@ test("Áp mẫu: kỳ theo chu kỳ + hạn D±n theo ngày bắt đầu", () =>
 test("PRJ: đã đóng không dùng; gợi ý PRJ đang chạy mới nhất", () => {
   assert.equal(isProjectClosed({ contractStatus: "Đã kết thúc" }), true);
   assert.equal(isProjectClosed({ status: "ON_TRACK", contractStatus: "Đang thực hiện" }), false);
+  // OGS-240: Đang nghiệm thu cùng nhóm Đang thực hiện → chưa đóng.
+  assert.equal(isProjectClosed({ status: "ON_TRACK", contractStatus: "Đang nghiệm thu" }), false);
   assert.equal(
     suggestProjectId([
       { id: "a", createdAt: "2027-01-01", contractStatus: "Đang thực hiện" },
