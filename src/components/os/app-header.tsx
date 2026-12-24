@@ -14,6 +14,7 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { bannerFor, spaceIdOfPath } from "@/lib/app-shell/app-nav-model";
 import { SpaceChip, spaceSwitchFor } from "@/components/os/route-banner";
 import { accountDataOf, type AppShellProps } from "@/components/sidebar";
+import { isClientsAreaPath } from "@/lib/crm/clients-screen-model";
 import { AccountAvatarButton } from "@/components/account/account-menu";
 import type { QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
 import { useTranslations } from "next-intl";
@@ -101,7 +102,10 @@ function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }
   const { key } = bannerFor(pathname, search, shell.spaces, appName, tNav);
   const sw = spaceSwitchFor(pathname, key, shell.spaces);
   const spaceId = spaceIdOfPath(pathname);
-  const spaceName = sw?.current.name ?? (spaceId ? shell.spaces.find((s) => s.id === spaceId)?.name : undefined);
+  // OGS-256: khu Khách hàng luôn mở space Clients (không đổi space ở đây) → thanh trên ghi tên mục "Khách hàng", cùng chữ với tiêu đề trang.
+  const spaceName = isClientsAreaPath(pathname)
+    ? tNav("label.crm")
+    : (sw?.current.name ?? (spaceId ? shell.spaces.find((s) => s.id === spaceId)?.name : undefined));
   const nameClass = "block min-w-0 truncate text-[15px] font-semibold leading-tight text-os-topbar-ink";
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
