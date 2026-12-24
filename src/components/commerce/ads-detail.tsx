@@ -78,10 +78,6 @@ export function AdsCampaignDetailView({
 
   return (
     <div className="min-w-0">
-      <Link href="/commerce?tab=ads" className="mb-3 inline-flex text-[12px] font-semibold text-os-accent hover:underline">
-        {ct("detail.back")}
-      </Link>
-
       <SectionCard
         title={campaign.name}
         subtitle={<AdsFlags row={campaign} />}

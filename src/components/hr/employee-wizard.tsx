@@ -1,10 +1,9 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Check, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { Check, Plus, Trash2, TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { ResetPasswordDialog, type ResetPasswordTarget } from "@/components/users/reset-password-dialog";
@@ -810,9 +809,6 @@ export function EmployeeWizard({
   const last = step === STEPS.length - 1;
   return (
     <div className="space-y-5">
-      <Link href={employeeId ? `/hr/employees/${employeeId}` : "/hr/employees"} className="inline-flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-800">
-        <ArrowLeft className="size-3.5" aria-hidden /> {employeeId ? t("veHoSo") : t("danhSachNhanVien")}
-      </Link>
       <div>
         <h1 className="text-2xl font-bold text-slate-900">{employeeId ? t("suaHoSo", { fullName: initial?.fullName ?? "" }) : t("themNhanVien")}</h1>
         <p className="text-[13px] text-slate-500">{t("dienLanLuot5Buoc")}</p>

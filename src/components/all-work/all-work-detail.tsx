@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Eye, Lock, Pencil } from "lucide-react";
+import { Eye, Lock, Pencil } from "lucide-react";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { useFormat } from "@/components/i18n/use-format";
-import { ALL_WORK_PATH, workKey } from "@/lib/all-work/all-work-model";
+import { workKey } from "@/lib/all-work/all-work-model";
 import type { AllWorkDetailData } from "@/lib/all-work/all-work-queries";
 import { displayAreaOf, isWorkArea } from "@/lib/tasks/task-area-model";
 import { StatusChip } from "./all-work-list";
@@ -51,11 +51,6 @@ export function AllWorkDetail({ item, access }: { item: AllWorkDetailData; acces
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 animate-fade-in">
-      <Link href={ALL_WORK_PATH} className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-slate-600 hover:text-blue-600 md:min-h-0 md:text-[13px]">
-        <ArrowLeft size={14} aria-hidden />
-        {t("tatCaViec")}
-      </Link>
-
       <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 sm:flex-row sm:items-center sm:justify-between" role="note" data-read-only-notice>
         <p className="flex items-start gap-2">
           <Eye size={16} aria-hidden className="mt-0.5 shrink-0" />

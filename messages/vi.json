@@ -271,7 +271,6 @@
               },
               "spec": {
                 "page": {
-                  "back": "Quay lại",
                   "interactiveSpec": "Đặc tả tương tác",
                   "featureSpec": "Đặc tả tính năng",
                   "noSpecUploadedYet": "Chưa tải lên đặc tả nào."
@@ -746,6 +745,10 @@
       "hubMauQuyTrinh": "Mẫu & quy trình",
       "hubDaoTaoThamKhao": "Đào tạo & tham khảo",
       "hubBanTinThiTruong": "Bản tin thị trường"
+    },
+    "backButton": {
+      "quayLai": "Quay lại",
+      "dieuHuong": "Quay lại trang trước"
     },
     "calendar": {
       "productWeek": {
@@ -10113,7 +10116,6 @@
         "nhapKhach": "Nhập khách",
         "caiDatSpace": "Cài đặt không gian",
         "mauViecDinhKy": "Mẫu việc định kỳ",
-        "danhSachKhongGian": "Danh sách không gian",
         "khongTimThayKhongGian": "Không tìm thấy không gian hoặc không gian đã bị xoá.",
         "maKhongGian": "Mã không gian",
         "canLaThanhVienDanhMucKhach": "Cần là thành viên của không gian này mới xem / sửa được danh mục khách. Thêm mình vào ở mục Vai trò & phân quyền rồi mở lại trang."
