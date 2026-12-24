@@ -11,6 +11,7 @@ import {
   workItemIdOfSpacePath,
   type FinCreatorItemFacts,
 } from "./fin-creator-model";
+import { defaultRolePermissions } from "@/lib/space-permissions";
 import { allowedAreas, isFinanceCreator } from "./task-area-model";
 import { canViewWorkItem, workViewScopeOf, type ViewItemFacts, type ViewerFacts } from "./work-view-model";
 
@@ -114,4 +115,17 @@ test("Layout space chỉ mở đúng trang chi tiết việc cho người tạo 
   assert.equal(workItemIdOfSpacePath("/spaces/s1", "s1"), null);
   assert.equal(workItemIdOfSpacePath("/spaces/s2/work-items/w1", "s1"), null);
   assert.equal(workItemIdOfSpacePath(null, "s1"), null);
+});
+
+// Rework OGS-235 (Anna 24/12): vai "Thành viên" ở space HR & FIN đủ quyền tạo việc + sửa việc của mình (kể cả Người làm); Không gian
+// theo vai V6.3 — chỉ Tài chính (fin, chưa chạy SQL OGS-226 file 1 + 2) thì không có People, Tài chính & Nhân sự (finppl) thì có.
+test("OGS-235: Thành viên space HR & FIN mặc định tạo được việc và sửa việc của mình", () => {
+  const perms = defaultRolePermissions("member", "HR_FIN");
+  for (const key of ["space.view", "issue.create", "issue.edit_own", "comment.create"] as const) assert.ok(perms.includes(key), key);
+  assert.ok(!perms.includes("issue.edit"), "không sửa việc người khác");
+});
+
+test("OGS-235: vai Tài chính (fin) không có Không gian People; Tài chính & Nhân sự (finppl) có", () => {
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
 });
