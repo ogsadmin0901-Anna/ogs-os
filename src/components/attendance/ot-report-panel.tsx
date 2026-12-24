@@ -13,7 +13,8 @@ import { OT_BTN_PRIMARY, OT_BTN_SECONDARY, OtAlert, formatOtHours, otCall, useOt
 import { exportFileName, reportSummaryOf, type OtReportApi, type OtReportRow } from "@/lib/attendance/ot-model";
 
 // Tab "Báo cáo" (People, CEO — OGS-195, W40): lọc Kỳ (YYYY-MM, mặc định tháng này giờ VN) + Bộ phận (Tất cả / Sơ đồ tổ chức). Bảng Chấm
-// công (cột số "Chưa có" tới khi module Chấm công có quy tắc tính công) + bảng OT (chỉ tính phiếu Đã duyệt; Phiếu đang chờ đếm phiếu
+// công (OGS-246: Công chuẩn, Công thực tế, Ngày PC cơm theo Quy tắc tính công ở tab Cài đặt chấm công; Nghỉ phép / Nghỉ không phép vẫn
+// "Chưa có"; kỳ có ngày lễ Chưa xác nhận → ghi chú dưới tiêu đề) + bảng OT (chỉ tính phiếu Đã duyệt; Phiếu đang chờ đếm phiếu
 // Chờ…). Xuất Excel đúng bộ lọc (12 cột tab 05 Timesheet Import). Khoá kỳ chỉ People thấy; kỳ đã khoá hiện nhãn "Đã khoá". Không có số tiền.
 // OGS-193: DÙNG CHUNG cho /attendance?tab=report và tab CEO /ceo?tab=attendance — 4 thẻ (Công chuẩn kỳ · Vào trễ trong kỳ · Giờ OT đã
 // duyệt · Phiếu OT đang chờ), kỳ trong tiêu đề 2 bảng, ghi chú Mockup dưới bảng OT.
@@ -206,7 +207,16 @@ export function OtReportPanel({
         </section>
       )}
 
-      <SectionCard title={t("report.attendanceTitle", { period })} subtitle={t("report.attendanceNote")}>
+      <SectionCard
+        title={t("report.attendanceTitle", { period })}
+        subtitle={
+          view?.holiday_unconfirmed ? (
+            <span data-ot-holiday-unconfirmed className="text-amber-700">
+              {t("report.holidayUnconfirmed")}
+            </span>
+          ) : undefined
+        }
+      >
         {body((v) => (
           <OsTable columns={attendanceColumns} rows={v.rows} rowKey={(r) => r.emp_key} />
         ))}

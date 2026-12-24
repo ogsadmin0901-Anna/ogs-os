@@ -100,7 +100,8 @@ export function activeCalendarTab(view: CalendarView): CalendarTabKey | null {
 
 // ---------- Chấm công & OT (/attendance) ----------
 
-export const ATTENDANCE_TABS = ["mine", "my-ot", "ot-approve", "report"] as const;
+/** OGS-246: "settings" = Cài đặt chấm công (Quy tắc tính công + Ngày nghỉ lễ), ngay sau tab Báo cáo, cùng vai xem Báo cáo. */
+export const ATTENDANCE_TABS = ["mine", "my-ot", "ot-approve", "report", "settings"] as const;
 export type AttendanceTab = (typeof ATTENDANCE_TABS)[number];
 
 /** Vai thấy tab (null = mọi người đăng nhập, kể cả người chưa có vai V6.3). */
@@ -109,6 +110,7 @@ const ATTENDANCE_TAB_ROLES: Readonly<Record<AttendanceTab, readonly V63Role[] | 
   "my-ot": ["staff"],
   "ot-approve": ["mgr", "ppl", "ceo"],
   report: ["ceo", "ppl"],
+  settings: ["ceo", "ppl"],
 };
 
 export function attendanceTabAllowed(tab: AttendanceTab, role: V63Role | null): boolean {

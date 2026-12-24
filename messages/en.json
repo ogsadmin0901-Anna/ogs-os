@@ -173,7 +173,8 @@
             "moTa": "Timesheets and overtime (OT) will show here once Attendance is ready.",
             "baoCaoTitle": "Attendance & OT report",
             "baoCaoMoTa": "View approved OT hours by period and department, export Excel and lock periods on the Attendance & OT page.",
-            "moBaoCao": "Open report"
+            "moBaoCao": "Open report",
+            "caiDat": "Attendance settings"
           }
         }
       },
@@ -11686,6 +11687,7 @@
       "tabMyOt": "My OT",
       "tabOtApprove": "OT approval",
       "tabReport": "Reports",
+      "tabSettings": "Settings",
       "ot": {
         "status": {
           "pending_mgr": "Awaiting Manager",
@@ -11784,7 +11786,6 @@
           "locking": "Locking…",
           "lockedToast": "Locked period {period}",
           "attendanceTitle": "Attendance report · period {period}",
-          "attendanceNote": "Numbers will appear once the Attendance module has working-day rules.",
           "otTitle": "OT report · period {period}",
           "otNote": "Compiled from Check IN OUT and OT requests approved at all 3 levels. Columns follow the HR Master file (tab 04 Attendance, 05 Timesheet Import). OT pay is not shown here; it is calculated in payroll with separate access.",
           "lockedNote": "Period locked. Hours come from the saved snapshot.",
@@ -11815,10 +11816,66 @@
             "otLockedHint": "From the locked snapshot",
             "pending": "Pending OT requests",
             "pendingHint": "Awaiting Manager, HR or CEO"
-          }
+          },
+          "holidayUnconfirmed": "Some holidays are unconfirmed — standard days don't subtract them yet."
         }
       },
-      "late": "Late"
+      "late": "Late",
+      "settings": {
+        "readOnly": "View only. CEO, People and Finance & People can edit.",
+        "loadError": "Couldn't load attendance settings",
+        "save": "Save",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "rules": {
+          "title": "Working-day rules",
+          "subtitle": "Applies to the whole company. After saving, open periods are recalculated; locked periods keep their numbers.",
+          "workdays": "Working days of the week",
+          "workdaysHint": "Monthly standard days = working days in the month minus Confirmed holidays.",
+          "shiftStart": "Shift start",
+          "grace": "Late grace (minutes)",
+          "annualLeave": "Annual leave (days)",
+          "lateHint": "Check IN after {time} counts as Late.",
+          "annualLeaveHint": "Annual leave is stored only, not used in calculations yet (waiting for the Leave feature).",
+          "notSaved": "Using default values. Press Save to confirm the rules.",
+          "saved": "Working-day rules saved"
+        },
+        "holidays": {
+          "title": "Public holidays",
+          "subtitle": "Only Confirmed days are subtracted from standard days. Holidays on Saturday or Sunday subtract nothing extra.",
+          "year": "Year",
+          "add": "Add holiday",
+          "empty": "No holidays for {year} yet.",
+          "noDate": "No date yet",
+          "col": {
+            "date": "Date",
+            "name": "Name",
+            "status": "Status",
+            "note": "Note"
+          },
+          "status": {
+            "confirmed": "Confirmed",
+            "unconfirmed": "Unconfirmed"
+          },
+          "statusHint": {
+            "confirmed": "Subtracted from standard days when it falls on a working day.",
+            "unconfirmed": "Not subtracted yet. Switch to Confirmed once officially announced."
+          },
+          "dateOptional": "Can be left empty while Unconfirmed.",
+          "titleNew": "Add a {year} holiday",
+          "titleEdit": "Edit holiday",
+          "edit": "Edit {name}",
+          "delete": "Delete {name}",
+          "deleteTitle": "Delete holiday?",
+          "deleteDescription": "Remove \"{name}\" from the holiday list. Open periods are recalculated; locked periods keep their numbers.",
+          "deleteConfirm": "Delete",
+          "deleted": "Holiday deleted",
+          "saved": "Holiday saved",
+          "monthsTitle": "Standard days by month",
+          "monthLine": "Standard days {month} = {days}",
+          "monthsHint": "Read-only, based on the saved rules and Confirmed holidays."
+        }
+      }
     },
     "companyHub": {
       "filters": {
@@ -15196,6 +15253,19 @@
     "motGiaoDichChiCoTienVaoHoacRa": "A transaction can only have Money In or Money Out",
     "soTienKhopPhaiLonHonKhong": "Amount matched must be greater than 0",
     "khongTimThayChungTuDoiSoat": "Document {code} not found — Doc Type INV / EXP must be an existing invoice / expense",
-    "dongLienKetCuChiSuaGhiChu": "Rows from old links can only change the note — change the amount / document on the collection leg or expense"
+    "dongLienKetCuChiSuaGhiChu": "Rows from old links can only change the note — change the amount / document on the collection leg or expense",
+    "ccChonNgayLamViec": "Pick at least 1 working day of the week",
+    "ccGioVaoCaKhongHopLe": "Shift start time is invalid (hour:minute, e.g. 09:00)",
+    "ccPhutTreKhongHopLe": "Late grace minutes must be a whole number from 0 to 1439",
+    "ccPhepNamKhongHopLe": "Annual leave days must be a whole number from 0 to 366",
+    "ccNhapTenNgayLe": "Enter the holiday name",
+    "ccTenNgayLeToiDa": "Holiday name can be at most 120 characters",
+    "ccNgayKhongHopLe": "Date is invalid (year-month-day)",
+    "ccNgayLeDaXacNhanPhaiCoNgay": "A Confirmed holiday must have a date",
+    "ccChonTrangThaiNgayLe": "Pick a status: Confirmed or Unconfirmed",
+    "ccNamKhongHopLe": "Year is invalid",
+    "ccGhiChuNgayLeToiDa": "Note can be at most 500 characters",
+    "ccNgayLeTrung": "This date is already in the holiday list",
+    "ccKhongTimThayNgayLe": "Holiday not found, reload and try again"
   }
 }

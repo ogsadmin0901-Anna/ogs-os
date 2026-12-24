@@ -106,6 +106,14 @@ export function canViewOtReport(a: OtActorFacts): boolean {
   return (v63HasRole(a.role, "ppl") || v63HasRole(a.role, "ceo")) && a.has("ot.report");
 }
 
+/**
+ * Sửa Cài đặt chấm công — quy tắc tính công + ngày nghỉ lễ (OGS-246): CEO và vai Nhân sự / Tài chính & Nhân sự (finppl có vai ppl bên
+ * trong), cần khoá ot.report như xem Báo cáo. Xem tab Cài đặt = ai xem được Báo cáo (canViewOtReport).
+ */
+export function canEditAttendanceSettings(a: OtActorFacts): boolean {
+  return (v63HasRole(a.role, "ppl") || v63HasRole(a.role, "ceo")) && a.has("ot.report");
+}
+
 /** Khoá kỳ: chỉ People. */
 export function canLockOtPeriod(a: OtActorFacts): boolean {
   return v63HasRole(a.role, "ppl") && a.has("ot.period.lock");
@@ -373,7 +381,10 @@ export function departmentSubtree(rootId: string, parentOf: ReadonlyMap<string, 
   return out;
 }
 
-/** Dòng báo cáo (1 nhân viên). Cột chấm công để trống (null) tới khi nối Check IN / OUT. Không có cột tiền. */
+/**
+ * Dòng báo cáo (1 nhân viên). OGS-246: Công chuẩn, Công thực tế, Ngày PC cơm tính theo Quy tắc tính công (kỳ đã khoá: số trong bản chốt,
+ * bản chốt cũ chưa có số → null "Chưa có"). Nghỉ phép, Nghỉ không phép, Ngày còn trống vẫn null. Không có cột tiền.
+ */
 export interface OtReportRow {
   /** Khoá dòng = hr_employee.id. */
   emp_key: string;
@@ -410,30 +421,41 @@ export function compareReportRows(a: Pick<OtReportRow, "emp_id" | "name">, b: Pi
   return byCode || a.name.localeCompare(b.name, "vi");
 }
 
+/** Số công của 1 nhân viên (null = "Chưa có"). */
+export interface OtDaySums {
+  std: number | null;
+  worked: number | null;
+  meal: number | null;
+}
+
 /**
  * Dựng dòng báo cáo: mỗi nhân viên 1 dòng, xếp theo Emp_ID. Giờ OT lấy từ `sums` (kỳ đang mở: tính từ phiếu Đã duyệt; kỳ đã khoá:
  * bản chốt — khoá theo emp_key) — `sumsBy` chọn khoá tra (userId hay employee id). Phiếu đang chờ tính theo userId.
+ * Số công (OGS-246) tra `days` theo `sumsBy` như giờ OT; không có → null.
  */
 export function buildReportRows(input: {
   employees: readonly OtReportEmployee[];
   sums: ReadonlyMap<string, OtHourSums>;
   sumsBy: "user" | "employee";
   pending: ReadonlyMap<string, number>;
+  days?: ReadonlyMap<string, OtDaySums>;
 }): OtReportRow[] {
   const zero: OtHourSums = { weekday: 0, weekend: 0, holiday: 0 };
+  const noDays: OtDaySums = { std: null, worked: null, meal: null };
   const rows = input.employees.map((e): OtReportRow => {
     const key = input.sumsBy === "employee" ? e.id : e.userId;
     const s = (key && input.sums.get(key)) || zero;
+    const d = (key && input.days?.get(key)) || noDays;
     return {
       emp_key: e.id,
       emp_id: e.code?.trim() || null,
       name: e.fullName,
       department: e.departmentName,
-      std_days: null,
-      worked_days: null,
+      std_days: d.std,
+      worked_days: d.worked,
       paid_leave: null,
       unpaid_leave: null,
-      meal_days: null,
+      meal_days: d.meal,
       blank_days: null,
       ot_weekday_h: s.weekday,
       ot_weekend_h: s.weekend,
@@ -467,7 +489,7 @@ export const OT_EXPORT_COLUMNS = [
 
 export type OtExportCell = string | number | null;
 
-/** 1 dòng Excel: cột 4–8 và 12 để trống (null) lần này; Emp_ID trống khi hồ sơ chưa có mã. */
+/** 1 dòng Excel: Công chuẩn, Công thực tế, Ngày PC cơm có số (OGS-246); Nghỉ phép, Nghỉ không phép, Ngày còn trống để trống (null). */
 export function exportRowOf(period: string, row: OtReportRow): OtExportCell[] {
   return [
     period,
@@ -556,6 +578,10 @@ export interface OtReportData {
   rows: OtReportRow[];
   /** Tổng phiếu đang chờ trong kỳ (theo bộ lọc). */
   pending_total: number;
+  /** Công chuẩn kỳ theo quy tắc (OGS-246) — kỳ đã khoá: số gặp nhiều nhất trong bản chốt (null nếu bản chốt cũ chưa có). */
+  std_days: number | null;
+  /** Kỳ đang mở có ngày lễ Chưa xác nhận (trong kỳ, hoặc chưa có ngày cùng năm) → màn hiện ghi chú. Kỳ đã khoá luôn false. */
+  holiday_unconfirmed: boolean;
 }
 
 export interface OtReportApi extends OtReportData {
@@ -581,7 +607,7 @@ export function mostCommonValue(values: readonly (number | null)[]): number | nu
 }
 
 export interface OtReportSummary {
-  /** Công chuẩn kỳ = std_days gặp nhiều nhất trong các dòng đang lọc; mọi dòng null → null. */
+  /** Công chuẩn kỳ = công chuẩn của kỳ (OGS-246); không có → std_days gặp nhiều nhất trong các dòng đang lọc; mọi dòng null → null. */
   std_days: number | null;
   /** Vào trễ trong kỳ (0 thật vẫn là 0). */
   late_count: number;
@@ -591,9 +617,9 @@ export interface OtReportSummary {
   pending_total: number;
 }
 
-export function reportSummaryOf(report: Pick<OtReportApi, "rows" | "late_count" | "pending_total">): OtReportSummary {
+export function reportSummaryOf(report: Pick<OtReportApi, "rows" | "late_count" | "pending_total"> & { std_days?: number | null }): OtReportSummary {
   return {
-    std_days: mostCommonValue(report.rows.map((r) => r.std_days)),
+    std_days: report.std_days ?? mostCommonValue(report.rows.map((r) => r.std_days)),
     late_count: report.late_count,
     ot_approved_h: report.rows.reduce((cents, r) => cents + toCents(r.ot_total_h), 0) / 100,
     pending_total: report.pending_total,

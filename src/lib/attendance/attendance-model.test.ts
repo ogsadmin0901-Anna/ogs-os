@@ -177,7 +177,8 @@ test("OGS-193: số mặc định 09:00 / 30 chỉ khai 1 chỗ; đọc env ở 
   assert.match(config, /lateConfigFromEnv\(process\.env\)/);
   assert.match(read("src/app/api/v1/attendance/me/route.ts"), /toAttendanceDayApi\(r, lateConfig\)/);
   const server = read("src/lib/attendance/ot-server.ts");
-  assert.match(server, /countLateCheckIns\(logs, attendanceLateConfig\(\)\)/);
+  // OGS-246: giờ vào ca + phút trễ đọc Cài đặt chấm công (DB), env chỉ là giá trị dự phòng.
+  assert.match(server, /countLateCheckIns\(logs, await attendanceLateConfig\(\)\)/);
   assert.doesNotMatch(server, /cached\(/);
   assert.match(read("src/components/attendance/attendance-panel.tsx"), /r\.late && /);
 });

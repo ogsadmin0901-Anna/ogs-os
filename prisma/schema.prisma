@@ -5843,12 +5843,17 @@ model BrandOpsToggle {
 }
 
 /// OGS-215 — ngày nghỉ lễ (việc ngày / tuần không sinh, việc tháng dời sang ngày làm việc kế tiếp). Nạp sẵn lịch lễ VN 2027 ở
-/// prisma/sql/2026-12-23-ogs215-ecom-ops.sql; chưa có màn nhập. Luật lịch: src/lib/recurrence/work-calendar-model.ts.
+/// prisma/sql/2026-12-23-ogs215-ecom-ops.sql. Luật lịch: src/lib/recurrence/work-calendar-model.ts.
+/// OGS-246 — Nhân sự nhập / sửa ở /attendance?tab=settings. status: confirmed (Đã xác nhận — trừ công chuẩn, việc tự sinh né ngày này) |
+/// unconfirmed (Chưa xác nhận — không trừ, không né). date được trống khi Chưa xác nhận (CHECK ở prisma/sql/2026-12-24-ogs246-attendance-rules.sql);
+/// year = năm của date, date trống thì là năm Nhân sự chọn. Luật tính công: src/lib/attendance/attendance-rules-model.ts.
 model Holiday {
-  id   String   @id @default(cuid(2)) @db.VarChar(30)
-  date DateTime @unique @db.Date
-  name String   @db.VarChar(120)
-  year Int
+  id     String    @id @default(cuid(2)) @db.VarChar(30)
+  date   DateTime? @unique @db.Date
+  name   String    @db.VarChar(120)
+  year   Int
+  status String    @default("confirmed") @db.VarChar(12)
+  note   String?   @db.VarChar(500)
 
   @@index([year])
   @@map("holiday")
@@ -7310,7 +7315,8 @@ model OtApproval {
 }
 
 /// Bản chốt kỳ chấm công & OT (OGS-195): People bấm Khoá kỳ → 1 dòng / nhân viên (emp_id = hr_employee.id) cho kỳ "YYYY-MM".
-/// Kỳ có dòng = kỳ đã khoá (không gửi / sửa / duyệt phiếu OT có ngày trong kỳ). Cột chấm công để trống (nối khi có attendance_logs).
+/// Kỳ có dòng = kỳ đã khoá (không gửi / sửa / duyệt phiếu OT có ngày trong kỳ). OGS-246: khoá kỳ ghi std_days, worked_days, meal_days
+/// theo Quy tắc tính công lúc khoá (bản chốt cũ giữ null); paid_leave, unpaid_leave vẫn trống. Đổi quy tắc sau đó không tính lại.
 /// Giờ OT 3 loại = tổng phiếu Đã duyệt lúc khoá. KHÔNG có cột tiền. emp_id không khoá ngoại (bản chốt giữ nguyên khi hồ sơ đổi).
 model AttendancePeriod {
   id          String   @id @default(cuid(2)) @db.VarChar(30)
@@ -7327,6 +7333,22 @@ model AttendancePeriod {
 
   @@unique([period, empId])
   @@map("attendance_periods")
+}
+
+/// Cài đặt chấm công (OGS-246 — Quy tắc tính công, Anna chốt 24/12): 1 dòng chung cả công ty (id = "company", CHECK ở
+/// prisma/sql/2026-12-24-ogs246-attendance-rules.sql). Chưa có dòng → giờ vào ca / phút trễ đọc biến môi trường ATTENDANCE_SHIFT_START /
+/// ATTENDANCE_LATE_GRACE_MINUTES, ngày làm việc T2–T6, phép năm 12. work_weekdays: thứ ISO 1 = T2 … 7 = CN. shift_start_min: phút từ 00:00
+/// giờ VN. annual_leave_days chỉ lưu (chưa tính). Sửa: CEO, Nhân sự, Tài chính & Nhân sự. updated_by không khoá ngoại.
+model AttendanceSetting {
+  id               String   @id @default("company") @db.VarChar(30)
+  workWeekdays     Int[]    @default([1, 2, 3, 4, 5]) @map("work_weekdays")
+  shiftStartMin    Int      @default(540) @map("shift_start_min")
+  lateGraceMinutes Int      @default(30) @map("late_grace_minutes")
+  annualLeaveDays  Int      @default(12) @map("annual_leave_days")
+  updatedById      String?  @map("updated_by") @db.VarChar(30)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("attendance_settings")
 }
 
 /// Ngưỡng cảnh báo của tab AI-Powered Management, Tổng quan CEO (OGS-192 — Anna duyệt 21/12). 1 dòng chung cả công ty (id = "company");

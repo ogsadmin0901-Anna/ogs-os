@@ -13,8 +13,7 @@ export const dynamic = "force-dynamic";
 export const GET = attendanceRoute(async ({ session, request, now }) => {
   const ym = parseMonthParam(request.nextUrl.searchParams.get("month"), now);
   if (!ym) return NextResponse.json({ error: ATTENDANCE_API_ERROR.monthInvalid }, { status: 422, headers: { "Cache-Control": "no-store" } });
-  const [today, rows] = await Promise.all([findToday(db, session.user.id, now), listMonth(db, session.user.id, ym)]);
-  const lateConfig = attendanceLateConfig();
+  const [today, rows, lateConfig] = await Promise.all([findToday(db, session.user.id, now), listMonth(db, session.user.id, ym), attendanceLateConfig()]);
   const data: AttendanceMeApi = {
     now: now.toISOString(),
     today: toAttendanceTodayApi(today, now),
