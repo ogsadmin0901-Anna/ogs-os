@@ -272,6 +272,12 @@ const OTHER_PAGE_TITLES: readonly (readonly [path: string, title: string, id: st
   ["/team", "Team của tôi", "myTeam"],
 ];
 
+/** OGS-247: màn tạo mở từ Khách hàng V6.3 — tiêu đề khung là tên màn (mục 01 vẫn sáng). */
+const CLIENTS_FORM_TITLES: readonly (readonly [path: RegExp, title: string, id: string])[] = [
+  [/^\/spaces\/[^/]+\/customers\/new\/?$/, "Tạo khách hàng", "createClient"],
+  [/^\/spaces\/[^/]+\/customers\/brands\/new\/?$/, "Tạo Nhãn hàng", "createBrand"],
+];
+
 export interface BannerInfo {
   /** Dòng nhỏ phía trên (đã viết hoa ở giao diện): "OGS OS / KHÁCH HÀNG". */
   eyebrow: string;
@@ -290,7 +296,9 @@ export function bannerFor(
   const key = activeAppNavKey(pathname, search, spaces);
   if (key) {
     const item = localizedNavItem(appNavItem(key), t);
-    return { key, eyebrow: `${appName} / ${item.group}`, title: appNavTitle(item) };
+    const form = key === "crm" ? CLIENTS_FORM_TITLES.find(([re]) => re.test(pathname)) : undefined;
+    const title = form ? (t ? t(`page.${form[2]}`) : form[1]) : appNavTitle(item);
+    return { key, eyebrow: `${appName} / ${item.group}`, title };
   }
   let best: (typeof OTHER_PAGE_TITLES)[number] | null = null;
   for (const entry of OTHER_PAGE_TITLES) {

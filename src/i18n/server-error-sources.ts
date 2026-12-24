@@ -449,6 +449,13 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   itemChaCuaUserStory: "Item cha của User Story phải là một Epic",
   jqlToiDaKyTu: "JQL tối đa {JQLMAX} ký tự",
   kenhKhongHopLe: "Kênh không hợp lệ",
+  // OGS-247 — màn Tạo khách hàng / Tạo Nhãn hàng (clients-create-model.ts).
+  canNhapTenKhach: "Cần nhập Tên khách.",
+  canNhapHoTenChoDauMoiThu: "Cần nhập Họ tên cho đầu mối thứ {n}.",
+  dieuKhoanThanhToanKhongHopLe: "Điều khoản thanh toán không hợp lệ",
+  toiDaDauMoiMoiLan: "Tối đa 20 đầu mối mỗi lần",
+  chonKhachHangChaChoNhan: "Chọn Khách hàng cha cho nhãn",
+  logoPhaiLaAnhDaTaiLen: "Logo phải là ảnh đã tải lên cho khách này",
   kenhKhongTonTai: "Kênh không tồn tại",
   kenhMucDaNgungSu: "Kênh \"{name}\": Mục đã ngừng sử dụng, chọn mục khác",
   kenhVuaDuocNguoiKhac: "Kênh vừa được người khác đổi dự án — tải lại trang rồi thử lại",

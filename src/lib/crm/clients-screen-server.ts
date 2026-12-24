@@ -1,0 +1,234 @@
+import "server-only";
+import { db } from "@/lib/db";
+import { ActionError } from "@/lib/action-error";
+import { canAccessSpace, readableWorkItemWhere } from "@/lib/authz";
+import { loadCustomerAccess } from "@/lib/crm/customer-access";
+import { CLIENT_STATUS_MSG, canCreateClient } from "@/lib/crm/client-status-model";
+import type { AuthSession } from "@/lib/require-auth";
+import { getUserGrants } from "@/lib/rbac/can";
+import { hasPermission } from "@/lib/rbac/permission-model";
+import { parseV63Role } from "@/lib/rbac/v63-model";
+import { SPACE_FORBIDDEN } from "@/lib/space-decision";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
+import { EPIC_TYPE_NAME } from "@/lib/epic-type";
+import { CUSTOMER_CODE_KEY, formatCode } from "@/lib/crm/codes";
+import { ensureCustomerCatalogs } from "@/lib/crm/customer-catalogs-db";
+import { humanUserWhere } from "@/lib/system-users";
+import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
+import { readableProjectIds } from "@/lib/projects/project-access";
+import { acceptanceSummary } from "@/lib/projects/client-project-model";
+import { vnToday } from "@/lib/calendar-time";
+import { loadProjectMoney } from "@/lib/crm/customer-money";
+import { brandProjectIds } from "@/lib/crm/customer-overview";
+import { MONEY_COLLECTED_PERMISSION, projectContractStatus } from "@/lib/crm/customer-overview-model";
+import { clientsViewerOf, compareClientRows, type ClientRow, type ClientsViewer, type SelectedClient } from "@/lib/crm/clients-screen-model";
+import { buildClientsOverview, type ClientsOverview } from "@/lib/crm/clients-overview-model";
+
+// OGS-247 — lớp máy chủ của màn Khách hàng V6.3 (6 tab ở cấp trang Clients). Server-only, KHÔNG "use server".
+//  - Phạm vi khách: thành viên space (canAccessSpace "read") + customerViewWhere (OGS-174): CEO / Finance mọi khách, Manager / Staff khách
+//    đội mình hoặc mình phụ trách, People không khách nào. Khách ngoài phạm vi = như không tồn tại (không lộ tên / số lượng).
+//  - Tiền: Đã thu / Còn phải thu chỉ khi có quyền money.collected.view — cắt ở buildClientsOverview (không trả khoá), kể cả dòng Tổng cộng.
+
+/** Vai + quyền của người xem trên màn Khách hàng (đọc lại mỗi lượt — đổi vai có hiệu lực ngay). */
+export async function loadClientsViewer(session: AuthSession): Promise<ClientsViewer> {
+  const grants = await getUserGrants(session.user.id);
+  return clientsViewerOf({
+    scope: session.user.workScope,
+    isBot: session.user.role === "SYSTEM",
+    canSeeMoney: hasPermission(grants, MONEY_COLLECTED_PERMISSION),
+    v63Role: parseV63Role(grants.v63Role),
+  });
+}
+
+/** Route /api/upload-brand-logo: chỉ CEO / Commercial Manager, khách cha trong phạm vi xem. Trả id khách đã kiểm. */
+export async function assertCanAddBrandLogo(session: AuthSession, customerId: string): Promise<string> {
+  if (!canCreateClient(session.user.workScope, session.user.role === "SYSTEM")) throw new ActionError(CLIENT_STATUS_MSG.createDenied);
+  return (await loadCustomerAccess(session, customerId)).customer.id;
+}
+
+async function assertClientsSpace(session: AuthSession, spaceId: string): Promise<void> {
+  if (!(await canAccessSpace(session, spaceId, "read"))) throw new ActionError(SPACE_FORBIDDEN);
+}
+
+// ---------- Tab Danh sách + ô chọn Khách hàng ----------
+
+/** Khách người xem thấy trong space, xếp theo mã CUS tăng dần. */
+export async function loadClientRows(session: AuthSession, spaceId: string): Promise<ClientRow[]> {
+  await assertClientsSpace(session, spaceId);
+  const rows = await db.crmCustomer.findMany({
+    where: { AND: [{ spaceId }, customerViewWhere(session.user.workScope)] },
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      status: true,
+      owner: { select: { id: true, name: true } },
+      brands: { where: { archivedAt: null }, select: { id: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: 1 },
+    },
+  });
+  return rows
+    .map((r) => ({ id: r.id, name: r.name, code: r.code, status: r.status, pic: r.owner, firstBrandId: r.brands[0]?.id ?? null }))
+    .sort(compareClientRows);
+}
+
+// ---------- Tab Tổng quan ----------
+
+export type ClientsOverviewResult =
+  | { kind: "ok"; selected: SelectedClient | null; overview: ClientsOverview }
+  /** ?customer= không có / ngoài phạm vi: màn "Không có quyền", không lộ gì của khách. */
+  | { kind: "forbidden" };
+
+const ymd = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10) : null);
+
+/**
+ * Số liệu tab Tổng quan cho 1 khách (`customerId`) hoặc mọi khách trong phạm vi (`null`). `rows` = danh sách khách người xem thấy (đã nạp cho
+ * ô chọn Khách hàng) — dùng làm phạm vi luôn, không truy vấn lại.
+ */
+export async function loadClientsOverview(
+  session: AuthSession,
+  rows: readonly ClientRow[],
+  customerId: string | null,
+  canSeeMoney: boolean,
+): Promise<ClientsOverviewResult> {
+  const selectedRow = customerId ? rows.find((r) => r.id === customerId) : null;
+  if (customerId && !selectedRow) return { kind: "forbidden" };
+  const customers = selectedRow ? [selectedRow] : rows;
+  const customerIds = customers.map((c) => c.id);
+  const [links, brands] = await Promise.all([
+    db.crmCustomerProject.findMany({
+      where: { customerId: { in: customerIds } },
+      select: {
+        customerId: true,
+        project: {
+          select: {
+            id: true,
+            spaceId: true,
+            projectCode: true,
+            name: true,
+            startDate: true,
+            contractStatus: true,
+            brandId: true,
+            brand: { select: { name: true } },
+            serviceCategory: { select: { name: true } },
+            services: { select: { service: { select: { name: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+          },
+        },
+      },
+      orderBy: [{ createdAt: "asc" }, { projectId: "asc" }],
+    }),
+    db.customerBrand.findMany({
+      where: { customerId: { in: customerIds }, archivedAt: null },
+      select: { id: true, customerId: true, name: true, channels: true, industry: { select: { name: true } } },
+    }),
+  ]);
+  // 1 dự án gắn nhiều khách đang xem → tính 1 lần, theo khách gắn đầu tiên.
+  const projectCustomer = new Map<string, string>();
+  const projects = links.flatMap((l) => {
+    if (projectCustomer.has(l.project.id)) return [];
+    projectCustomer.set(l.project.id, l.customerId);
+    return [l.project];
+  });
+  const projectIds = projects.map((p) => p.id);
+  const brandIds = brands.map((b) => b.id);
+  const [money, readable, byBrand, epics] = await Promise.all([
+    loadProjectMoney(projectIds),
+    readableProjectIds(session, projectIds),
+    brandProjectIds(brandIds, projectIds),
+    projectIds.length === 0
+      ? Promise.resolve([])
+      : db.workItem.findMany({
+          where: {
+            AND: [readableWorkItemWhere(session), visibleWorkWhere(), { projectGroup: { projectId: { in: projectIds } } }, { workItemType: { name: EPIC_TYPE_NAME } }],
+          },
+          select: { deliveryDate: true, acceptanceDate: true, acceptanceDocUrl: true, projectGroup: { select: { projectId: true } } },
+        }),
+  ]);
+  // OGS-218: dự án lưu Nhãn (space_project.brand_id) — cộng thêm vào cách gán theo việc gắn nhãn của OGS-170.
+  for (const p of projects) {
+    if (p.brandId && brandIds.includes(p.brandId)) byBrand.set(p.brandId, (byBrand.get(p.brandId) ?? new Set<string>()).add(p.id));
+  }
+  const brandNameOfProject = new Map<string, string>();
+  for (const b of brands) for (const pid of byBrand.get(b.id) ?? []) if (!brandNameOfProject.has(pid)) brandNameOfProject.set(pid, b.name);
+  const milestones = new Map<string, { deliveryDate: string | null; acceptanceDate: string | null; acceptanceDocUrl: string | null }[]>();
+  for (const e of epics) {
+    const pid = e.projectGroup?.projectId;
+    if (!pid) continue;
+    const list = milestones.get(pid) ?? [];
+    list.push({ deliveryDate: ymd(e.deliveryDate), acceptanceDate: ymd(e.acceptanceDate), acceptanceDocUrl: e.acceptanceDocUrl });
+    milestones.set(pid, list);
+  }
+  const overview = buildClientsOverview({
+    customers: customers.map((c) => ({ id: c.id, name: c.name })),
+    canSeeMoney,
+    today: vnToday(),
+    brands: brands.map((b) => ({
+      id: b.id,
+      customerId: b.customerId,
+      name: b.name,
+      industry: b.industry?.name ?? null,
+      channels: b.channels,
+      projectIds: [...(byBrand.get(b.id) ?? [])],
+    })),
+    projects: projects.map((p) => {
+      const m = money.get(p.id);
+      const services = p.services.map((s) => s.service.name);
+      return {
+        id: p.id,
+        spaceId: p.spaceId,
+        code: p.projectCode,
+        name: p.name,
+        customerId: projectCustomer.get(p.id)!,
+        brandName: p.brand?.name ?? brandNameOfProject.get(p.id) ?? null,
+        services: services.length > 0 ? services : p.serviceCategory ? [p.serviceCategory.name] : [],
+        startDate: ymd(p.startDate),
+        contractStatus: p.contractStatus ?? projectContractStatus(m?.contracts ?? []),
+        canOpen: readable.has(p.id),
+        contracts: m?.contracts ?? [],
+        received: m?.received ?? 0,
+        outstanding: m?.outstanding ?? 0,
+        acceptance: acceptanceSummary(milestones.get(p.id) ?? []),
+      };
+    }),
+  });
+  const selected = selectedRow
+    ? { id: selectedRow.id, name: selectedRow.name, code: selectedRow.code, status: selectedRow.status, picName: selectedRow.pic?.name ?? null }
+    : null;
+  return { kind: "ok", selected, overview };
+}
+
+// ---------- Màn Tạo khách hàng (W24) / Tạo Nhãn hàng (W19) ----------
+
+export interface ClientsFormLookups {
+  /** Người chọn được ở ô PIC: thành viên space Clients (không gồm tài khoản hệ thống / bot). */
+  people: { id: string; name: string }[];
+  /** Danh mục Ngành đang dùng của space (Cài đặt → Ngành) — cùng danh mục khách và nhãn. */
+  industries: { id: string; name: string }[];
+}
+
+/** Ô chọn của 2 form tạo. Danh mục Ngành trống (space mới) → nạp danh mục mặc định như form khách cũ. */
+export async function loadClientsFormLookups(session: AuthSession, spaceId: string): Promise<ClientsFormLookups> {
+  await assertClientsSpace(session, spaceId);
+  await ensureCustomerCatalogs(spaceId);
+  const [members, industries] = await Promise.all([
+    db.spaceMember.findMany({
+      where: { spaceId, user: humanUserWhere() },
+      select: { user: { select: { id: true, name: true } } },
+      orderBy: { user: { name: "asc" } },
+    }),
+    db.crmIndustry.findMany({ where: { spaceId, active: true }, select: { id: true, name: true }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
+  ]);
+  return { people: members.map((m) => m.user), industries };
+}
+
+/** Mã CUS OS sẽ cấp cho khách kế tiếp (chỉ xem trước — không tăng bộ đếm; mã thật cấp lúc lưu, có thể khác nếu người khác lưu trước). */
+export async function previewNextCustomerCode(spaceId: string): Promise<string> {
+  const key = CUSTOMER_CODE_KEY;
+  const pattern = `^${key}[0-9]+$`;
+  const [counter, rows] = await Promise.all([
+    db.crmCodeCounter.findUnique({ where: { spaceId_key: { spaceId, key } }, select: { value: true } }),
+    db.$queryRaw<{ max: number | null }[]>`
+      SELECT MAX(CAST(substr("code", ${key.length + 1}::int) AS BIGINT))::int AS "max"
+      FROM "crm_customer" WHERE "spaceId" = ${spaceId} AND "code" ~ ${pattern}`,
+  ]);
+  return formatCode(key, Math.max(counter?.value ?? 0, Number(rows[0]?.max ?? 0)) + 1);
+}

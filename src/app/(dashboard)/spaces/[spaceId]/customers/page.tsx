@@ -1,58 +1,129 @@
-import { getLeadOptions } from "@/actions/crm-leads";
-import { getCustomerExcelMeta, type CustomerExcelMeta } from "@/actions/crm-customer-excel";
-import { getCustomerListSnapshot } from "@/actions/crm-customer-list";
-import { getSpace, getSpaceMembers } from "@/actions/spaces";
-import { getSystemUserIds, withoutSystemUsers } from "@/lib/system-users-server";
-import { customerPicPeople } from "@/lib/crm/customer-pic-filter";
-import { CustomerList } from "@/components/spaces/customer-list";
-import { vnDateOnly } from "@/lib/vn-time";
-import { getSpaceAccess } from "@/lib/authz";
-import { requireAuth } from "@/lib/require-auth";
-import { getCustomerPageCrmLookups } from "@/actions/crm-customer-stages";
-import { isSystemAdmin } from "@/lib/permissions";
-import { customerImportHref } from "@/lib/import/customer-import-view";
+import { Suspense } from "react";
+import Link from "next/link";
+import { forbidden, unstable_rethrow } from "next/navigation";
+import { getTranslations } from "next-intl/server";
+import { db } from "@/lib/db";
+import { requireAuth, type AuthSession } from "@/lib/require-auth";
+import { loadCustomerPolicy } from "@/lib/crm/customer-access";
+import { loadClientRows, loadClientsOverview, loadClientsViewer } from "@/lib/crm/clients-screen-server";
+import {
+  clientsTabHref,
+  parseClientParam,
+  resolveClientsTab,
+  visibleClientsTabs,
+  type ClientsTab,
+  type ClientsViewer,
+} from "@/lib/crm/clients-screen-model";
+import { ClientsBackButton, ClientsTabsBar } from "@/components/clients/clients-nav";
+import { ClientsListTab } from "@/components/clients/clients-list-tab";
+import { ClientsOverviewTab } from "@/components/clients/clients-overview-tab";
+import { CustomerPicker } from "@/components/clients/customer-picker";
+import { PipelineSection } from "@/components/spaces/pipeline-section";
+import { ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
+import { UnderConstruction } from "@/components/os/under-construction";
 
-// Trang Khách hàng: kiểu xem Danh sách | Sheet (EXC-2027). OGS-16: bỏ tab B2B, Kanban, Bản đồ — mọi khách (cả khách B2B cũ)
-// hiện chung 1 danh sách; không có ?view=sheet (kể cả link cũ ?view=kanban / map, ?tab=b2b) → luôn mở Danh sách.
-// View sẵn + bộ lọc (?preset, f, sort, pic, src, st, ind, view) do danh sách đọc thẳng từ URL (useUrlState — OGS-63) → Back / Forward luôn đúng URL đang có.
-export default async function CustomersPage({ params }: { params: Promise<{ spaceId: string }> }) {
-  const [{ spaceId }, session] = await Promise.all([params, requireAuth()]);
-  const [snapshot, members, leadOptions, excelMeta, space, access, systemIds, crm] = await Promise.all([
-    // Khách + chỉ số (deal mở, tương tác gần nhất — chỉ space CRM; lỗi máy chủ → null, danh sách gắn cờ thay vì ẩn cột) + giá trị
-    // trường tuỳ chỉnh (cột ẩn / hiện). Kéo xuống để làm mới (OGS-113) chạy lại trang → bản mới; Thử lại gọi lại action này ở client.
-    getCustomerListSnapshot(spaceId),
-    getSpaceMembers(spaceId).then(withoutSystemUsers),
-    // Nguồn lead + nhóm khách cho cột, bộ lọc, form khách.
-    getLeadOptions(spaceId),
-    // Quyền + danh mục cho Import / Export Excel (space không phải CRM → null, ẩn nút).
-    getCustomerExcelMeta(spaceId).catch((): CustomerExcelMeta | null => null),
-    getSpace(spaceId),
-    // Cờ UI (server kiểm lại): thêm khách theo vai trò; sửa / xoá THEO TỪNG khách (của mình / của người khác —
-    // src/lib/crm/customer-permissions.ts); không đọc được space → không quyền gì.
-    getSpaceAccess(session, spaceId).catch(() => null),
-    getSystemUserIds(),
-    // Stage + Product line cho cột Sheet; null = người xem không phải thành viên space CRM (ẩn cột Stage).
-    getCustomerPageCrmLookups(spaceId),
+// Màn "Khách hàng" theo Mockup V6.3 (OGS-247 — thay danh sách khách kiểu CRM cũ): menu Khách hàng mở thẳng đây (space Clients). Không breadcrumb,
+// không thanh tab cũ của space (ẩn ở space-tab-nav / breadcrumb theo isClientsScreenPath). Tiêu đề "Khách hàng" do khung chung in (OGS-231).
+// 6 tab trên URL (?tab=): Danh sách (mặc định) · Tình trạng (Phễu bán hàng cũ) · Tổng quan · Thông tin & Đầu mối · Danh mục việc · Vận hành
+// thương mại. Khách đang chọn ?customer= dùng chung cho Tổng quan · Thông tin & Đầu mối · Danh mục việc. Quyền theo vai (máy chủ, mỗi lượt):
+// clients-screen-model.ts — Finance mở thẳng tab Vận hành thương mại → Tổng quan, HTML không có nội dung tab đó; People → Không có quyền.
+// US làm theo 5 đợt: đợt 1–2 xong Danh sách, Tình trạng, Tổng quan (+ màn Tạo khách hàng, Tạo Nhãn hàng); 3 tab còn lại đang làm.
+
+type Params = Promise<{ spaceId: string }>;
+type SearchParams = Promise<{ tab?: string | string[]; customer?: string | string[] }>;
+
+export default async function CustomersPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+  const [{ spaceId }, sp, session, t, tRole] = await Promise.all([
+    params,
+    searchParams,
+    requireAuth(),
+    getTranslations("components.clients.screen"),
+    getTranslations("common.v63Nav.role"),
   ]);
-  const memberOptions = members.map((m) => ({ id: m.id, name: m.name, avatarUrl: m.avatarUrl }));
-  const perms = access?.permissions ?? [];
+  const viewer = await loadClientsViewer(session);
+  if (viewer.kind === "none") forbidden();
+  const visible = visibleClientsTabs(viewer);
+  const tab = resolveClientsTab(sp.tab, visible);
+  const customerId = parseClientParam(sp.customer);
+  const tabs = visible.map((key) => ({ key, href: clientsTabHref(spaceId, key, customerId) }));
 
   return (
-    <CustomerList
-      snapshot={snapshot}
-      members={memberOptions}
-      // Ô lọc PIC (EXC-1987): thành viên + người đã rời space còn phụ trách khách; bỏ bot / admin.
-      picPeople={customerPicPeople(memberOptions, snapshot.customers, systemIds)}
-      spaceId={spaceId}
-      leadOptions={leadOptions}
-      excelMeta={excelMeta}
-      spaceKey={space?.key}
-      today={vnDateOnly().toISOString().slice(0, 10)}
-      crmLookups={crm}
-      // Mục "Nhập khách" (OGS-113 gộp 2 nút): Admin hệ thống ở space CRM → Cài đặt CRM → Nhập khách (OGS-92, trang + action kiểm lại ở
-      // máy chủ); người khác có quyền nhập → hộp nhập Excel (excelMeta.canImport). Màn "Nhập từ SALES Sheet" của OGS-91 đã bỏ (10/12).
-      customerImportHref={isSystemAdmin(session) && space?.type === "CRM" ? customerImportHref(spaceId) : null}
-      can={{ create: perms.includes("customer.create"), permissions: perms.filter((p) => p.startsWith("customer.")), meId: session.user.id }}
-    />
+    <div className="min-w-0">
+      <p className="text-[12px] font-medium text-os-muted">{tRole(viewer.roleKey)}</p>
+      <p data-page-subtitle className="mb-3 text-[13px] text-os-muted">
+        {t("moTa")}
+      </p>
+      <ClientsTabsBar tabs={tabs} active={tab} />
+      <Suspense key={`${tab}:${customerId ?? ""}`} fallback={<ScreenLoading variant="table" rows={6} />}>
+        <TabBody tab={tab} spaceId={spaceId} session={session} viewer={viewer} customerId={customerId} />
+      </Suspense>
+      <div className="mt-[var(--os-block-gap)]">
+        <ClientsBackButton />
+      </div>
+    </div>
   );
+}
+
+async function TabBody({
+  tab,
+  spaceId,
+  session,
+  viewer,
+  customerId,
+}: {
+  tab: ClientsTab;
+  spaceId: string;
+  session: AuthSession;
+  viewer: ClientsViewer;
+  customerId: string | null;
+}) {
+  const t = await getTranslations("components.clients.screen");
+  if (tab === "status") return <PipelineSection spaceId={spaceId} readOnly={viewer.kind === "finance"} />;
+  try {
+    const rows = await loadClientRows(session, spaceId);
+    if (tab === "list") {
+      const [space, policy] = await Promise.all([
+        db.space.findUnique({ where: { id: spaceId }, select: { key: true } }),
+        loadCustomerPolicy(session, spaceId),
+      ]);
+      return (
+        <ClientsListTab
+          spaceId={spaceId}
+          spaceKey={space?.key ?? "CRM"}
+          rows={rows}
+          viewerKind={viewer.kind}
+          meName={session.user.name ?? ""}
+          canCreate={viewer.canCreate}
+          canExport={policy?.has("customer.export") ?? false}
+        />
+      );
+    }
+    if (tab === "overview") {
+      const result = await loadClientsOverview(session, rows, customerId, viewer.canSeeMoney);
+      if (result.kind === "forbidden") return <ScreenForbidden />;
+      return <ClientsOverviewTab spaceId={spaceId} customers={rows} selected={result.selected} overview={result.overview} canCreate={viewer.canCreate} />;
+    }
+    // Đợt 3–5: Thông tin & Đầu mối · Danh mục việc · Vận hành thương mại — trong lúc làm, ô chọn khách vẫn giữ (dùng chung 3 tab) và có lối
+    // mở phần tương ứng ở hồ sơ khách cũ (không mất chức năng đang có).
+    const scoped = tab === "info" || tab === "catalog";
+    const pickedId = tab === "info" ? (customerId ?? rows[0]?.id ?? null) : customerId;
+    if (customerId && !rows.some((r) => r.id === customerId)) return <ScreenForbidden />;
+    const legacyTab = tab === "info" ? "info" : tab === "catalog" ? "catalog" : "commerce";
+    return (
+      <div className="space-y-[var(--os-block-gap)]">
+        {scoped && rows.length > 0 && <CustomerPicker spaceId={spaceId} tab={tab} customers={rows} value={pickedId} allowAll={tab !== "info"} />}
+        <UnderConstruction tab title={t(`tab.${tab}`)} />
+        {pickedId && (
+          <p className="text-center text-[13px]">
+            <Link href={`/spaces/${spaceId}/customers/${pickedId}?tab=${legacyTab}`} className="font-medium text-os-accent-ink underline-offset-2 hover:underline">
+              {t("moHoSoCu")}
+            </Link>
+          </p>
+        )}
+      </div>
+    );
+  } catch (err) {
+    unstable_rethrow(err);
+    return <ScreenErrorRefresh />;
+  }
 }
