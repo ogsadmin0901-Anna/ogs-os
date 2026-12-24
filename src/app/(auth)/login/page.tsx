@@ -5,6 +5,8 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
+import { FORGOT_PASSWORD_PATH } from "@/lib/users/password-reset-model";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -106,6 +108,12 @@ export default function LoginPage() {
               required
               className="h-10 rounded-lg border-slate-200 bg-slate-50/50 pl-9 text-sm transition-colors focus:border-blue-500 focus:bg-white focus:ring-blue-500/20"
             />
+          </div>
+          {/* OGS-236: chưa có gửi email → yêu cầu đi vào Thông báo của Admin / CEO. */}
+          <div className="flex justify-end">
+            <Link href={FORGOT_PASSWORD_PATH} className="text-[12px] font-medium text-blue-600 hover:text-blue-700 hover:underline">
+              {t("forgotPassword")}
+            </Link>
           </div>
         </div>
         {error && (

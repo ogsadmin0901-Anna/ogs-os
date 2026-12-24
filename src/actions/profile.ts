@@ -13,6 +13,7 @@ import { profileUpdateSchema, type ProfileUpdateInput } from "@/lib/user-profile
 import { deleteAvatarObject, invalidateAvatarCaches, ownedAvatarKey } from "@/lib/avatar-storage";
 import { revokeAllUserGrants } from "@/lib/mcp/oauth";
 import { isUiTheme } from "@/lib/ui-theme-model";
+import { PASSWORD_MSG } from "@/lib/users/password-reset-model";
 
 // Hồ sơ của CHÍNH người đăng nhập. Ảnh đại diện tải lên qua /api/upload-avatar (route lưu luôn avatarUrl);
 // ở đây chỉ có xoá ảnh. Field hồ sơ đi qua whitelist strict (profileUpdateSchema) — không đổi được role / username.
@@ -64,20 +65,26 @@ export async function removeAvatar() {
   revalidatePath("/", "layout");
 }
 
+/**
+ * Tự đổi mật khẩu (/profile và màn buộc đổi /change-password — OGS-236). Đổi thành công → tắt cờ "phải đổi mật khẩu". Đang phải đổi
+ * (mật khẩu hiện tại là mật khẩu tạm Admin đặt) thì mật khẩu mới phải khác mật khẩu tạm.
+ */
 export async function changePassword(data: { currentPassword: string; newPassword: string }) {
-  const session = await requireAuth();
+  // Người đang phải đổi mật khẩu vẫn gọi được action này (mọi action khác chuyển về /change-password).
+  const session = await requireAuth({ allowMustChangePassword: true });
   const input = parseInput(changePasswordSchema, data);
 
-  const user = await db.user.findUnique({ where: { id: session.user.id }, select: { password: true } });
+  const user = await db.user.findUnique({ where: { id: session.user.id }, select: { password: true, mustChangePassword: true } });
   if (!user) throw new ActionError("Tài khoản không tồn tại");
 
   const isValid = await compare(input.currentPassword, user.password);
   if (!isValid) throw new ActionError("Mật khẩu hiện tại không đúng");
+  if (user.mustChangePassword && input.newPassword === input.currentPassword) throw new ActionError(PASSWORD_MSG.sameAsTemp);
 
   const hashedPassword = await hash(input.newPassword, 12);
   await db.user.update({
     where: { id: session.user.id },
-    data: { password: hashedPassword },
+    data: { password: hashedPassword, mustChangePassword: false },
   });
   // Đổi mật khẩu = cắt mọi ứng dụng đã kết nối (connector Claude — docs/MCP.md); muốn dùng tiếp thì bấm Kết nối lại.
   await revokeAllUserGrants(session.user.id).catch((err: unknown) => console.error("[profile] không ngắt được kết nối ứng dụng", err));

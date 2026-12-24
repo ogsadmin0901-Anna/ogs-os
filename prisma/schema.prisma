@@ -1983,6 +1983,12 @@ model User {
   /// Quyền xem lương bật riêng cho người này (OGS-168) — chỉ CEO bật / tắt (quyền users.salary_grant). Được xem lương = vai trò có
   /// hr.salary HOẶC cờ này (src/lib/rbac/permission-model.ts). Bot không bao giờ có.
   salaryAccess  Boolean       @default(false) @map("salary_access")
+  /// Phải đổi mật khẩu (OGS-236): bật khi Admin / CEO "Đặt lại mật khẩu" (mật khẩu tạm), tắt khi chính người dùng đổi mật khẩu thành
+  /// công. Đang bật → mọi trang web chuyển về /change-password (src/lib/require-auth.ts). App không bị chặn (spec Q3).
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  /// Lúc Admin / CEO đặt lại mật khẩu gần nhất (OGS-236). Phiên web / token app đăng nhập TRƯỚC mốc này bị cắt
+  /// (src/lib/users/password-reset-model.ts). null = chưa đặt lại lần nào.
+  passwordResetAt    DateTime? @map("password_reset_at") @db.Timestamptz()
   lastSeen      DateTime?     @db.Timestamptz()
   createdAt     DateTime      @default(now()) @db.Timestamptz()
   updatedAt     DateTime      @updatedAt @db.Timestamptz()

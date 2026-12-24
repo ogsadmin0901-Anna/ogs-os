@@ -15,8 +15,25 @@
           "admin": "Nhập tên đăng nhập",
           "password": "Mật khẩu",
           "signingIn": "Đang đăng nhập...",
-          "signIn": "Đăng nhập"
+          "signIn": "Đăng nhập",
+          "forgotPassword": "Quên mật khẩu?"
         }
+      },
+      "forgotPassword": {
+        "title": "Quên mật khẩu",
+        "intro": "Nhập tên đăng nhập hoặc email công việc. Yêu cầu sẽ được gửi tới quản trị viên để đặt mật khẩu tạm cho bạn.",
+        "identifier": "Tên đăng nhập hoặc email công việc",
+        "send": "Gửi",
+        "sending": "Đang gửi…",
+        "sentMessage": "Nếu tài khoản tồn tại, yêu cầu đã được gửi tới quản trị viên. Vui lòng liên hệ quản trị viên để nhận mật khẩu tạm.",
+        "backToLogin": "Quay lại đăng nhập"
+      },
+      "changePassword": {
+        "title": "Đổi mật khẩu để tiếp tục",
+        "intro": "Quản trị viên vừa đặt mật khẩu tạm cho tài khoản của bạn. Hãy đặt mật khẩu mới trước khi dùng Ogs OS.",
+        "account": "Tài khoản:",
+        "currentIsTemp": "Mật khẩu hiện tại là mật khẩu tạm quản trị viên đã báo cho bạn.",
+        "signOut": "Đăng xuất"
       }
     },
     "dashboard": {
@@ -4176,7 +4193,9 @@
         "stepPersonal": "Cá nhân",
         "stepAccount": "Tài khoản đăng nhập",
         "nganhDaCoODongKhac": "Ngành {industry} trên kênh {channel} đã có ở dòng khác",
-        "nganhDaCoOwner": "{industry} trên {channel} đã có người phụ trách: {owner}"
+        "nganhDaCoOwner": "{industry} trên {channel} đã có người phụ trách: {owner}",
+        "datLaiMatKhau": "Đặt lại mật khẩu",
+        "datLaiMatKhauHint": "Đặt mật khẩu tạm, người dùng phải đổi khi đăng nhập."
       },
       "hrCatalog": {
         "khongCoPhongGoc": "— Không có (phòng gốc) —",
@@ -4691,6 +4710,7 @@
         "tagFin": "FIN",
         "tagAgent": "Agent AI",
         "tagPrivate": "Riêng tư",
+        "tagCreatedByMe": "Mình tạo",
         "tagOverdue": "Quá hạn",
         "nhanViec": "Nhãn của việc",
         "chuyenTiepTu": "Chuyển tiếp từ {date}",
@@ -10492,7 +10512,8 @@
         "v63RoleReadonly": "Chỉ CEO hoặc Quản trị được đổi vai trò",
         "v63RoleBot": "Tài khoản hệ thống không gán vai trò",
         "v63RoleUpdated": "Đã đổi vai trò của {name} thành {role} — người đó tải lại trang để thấy menu mới",
-        "v63RoleFailed": "Không đổi được vai trò"
+        "v63RoleFailed": "Không đổi được vai trò",
+        "resetPassword": "Đặt lại mật khẩu"
       },
       "userActivity": {
         "column": "Hoạt động",
@@ -10532,6 +10553,19 @@
         "assigning": "Đang giao…",
         "assigned": "Đã đổi người làm",
         "assignFailed": "Không giao được việc"
+      },
+      "resetPasswordDialog": {
+        "title": "Đặt lại mật khẩu",
+        "description": "Đặt mật khẩu tạm cho {name} (tên đăng nhập: {username}). Người dùng sẽ phải đổi mật khẩu khi đăng nhập. Hãy báo mật khẩu tạm trực tiếp cho người dùng.",
+        "tempPassword": "Mật khẩu tạm",
+        "confirmPassword": "Nhập lại mật khẩu tạm",
+        "minLength": "Tối thiểu {min} ký tự.",
+        "mismatch": "Mật khẩu nhập lại không khớp",
+        "cancel": "Huỷ",
+        "save": "Lưu",
+        "saving": "Đang lưu…",
+        "saved": "Đã đặt mật khẩu tạm. Người dùng sẽ phải đổi khi đăng nhập",
+        "failed": "Không đặt lại được mật khẩu"
       }
     },
     "waiting": {
@@ -14536,6 +14570,10 @@
     "draftKhongTimThayFile": "Không tìm thấy file DRAFT",
     "draftChiFileBaoGia": "Chỉ file báo giá mới đưa vào Báo giá được",
     "draftFileDaTaoPhienBan": "File này đã tạo phiên bản v{version}",
-    "vaiTroChuaTaoTrenHeThong": "Vai trò này chưa được tạo trên hệ thống — nhờ quản trị chạy file SQL tạo vai rồi thử lại"
+    "vaiTroChuaTaoTrenHeThong": "Vai trò này chưa được tạo trên hệ thống — nhờ quản trị chạy file SQL tạo vai rồi thử lại",
+    "matKhauTamToiThieu": "Mật khẩu tạm tối thiểu 6 ký tự",
+    "matKhauTamToiDa": "Mật khẩu tạm tối đa 200 ký tự",
+    "matKhauMoiPhaiKhacMatKhauTam": "Mật khẩu mới phải khác mật khẩu tạm",
+    "taiKhoanHeThongKhongDatLaiMatKhau": "Tài khoản hệ thống (bot) không đặt lại mật khẩu"
   }
 }

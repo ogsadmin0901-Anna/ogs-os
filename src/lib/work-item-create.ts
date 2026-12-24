@@ -28,6 +28,8 @@ import { notifyTaskChange } from "@/lib/notifications/task-notify";
 import { privateWriteError } from "@/lib/private-work-model";
 import { isPrivacyAgentCaller } from "@/lib/private-work";
 import { schedulePush } from "@/lib/google/os-push";
+import { isSelf, withoutSelf } from "@/lib/tasks/fin-creator-model";
+import { isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 
 // Tạo work item tách 3 bước (OGS-65) để nơi gọi ghi thêm dữ liệu CÙNG MỘT GIAO DỊCH với task (vd tạo task follow up + dòng nối khách
 // ↔ task + tương tác khách — lỗi bước nào thì không lưu gì):
@@ -190,14 +192,18 @@ async function taskExtraFieldsForCreate(
     collaboratorIds?: string[]; freelancerIds?: string[]; reviewerId?: string | null; inputLinks?: string[]; resultLinks?: string[];
     blockedReason?: string | null; remindUserIds?: string[]; remindAt?: Date | null; epicOutput?: string | null; deliveryDate?: Date | null;
   },
+  /** OGS-235: người tạo không là thành viên (nhóm Tài chính ở space HR & FIN) — chính họ được nằm trong "Người được nhắc". */
+  selfId: string | null = null,
 ) {
-  const [collaboratorIds, remindUserIds, reviewerId, freelancerIds] = await Promise.all([
+  const remind = selfId ? withoutSelf(selfId, input.remindUserIds) : { others: input.remindUserIds, hadSelf: false };
+  const [collaboratorIds, remindOthers, reviewerId, freelancerIds] = await Promise.all([
     assertSpaceMemberIds(spaceId, input.collaboratorIds, "Người phối hợp"),
-    assertSpaceMemberIds(spaceId, input.remindUserIds, "Người được nhắc"),
+    assertSpaceMemberIds(spaceId, remind.others, "Người được nhắc"),
     assertOptionalSpaceMemberUser(spaceId, input.reviewerId, "Người duyệt"),
     assertFreelancerIds(input.freelancerIds),
     assertNoNewAgents(spaceId, input.collaboratorIds ?? [], []),
   ]);
+  const remindUserIds = remind.hadSelf && selfId ? [selfId, ...(remindOthers ?? [])] : remindOthers;
   return {
     collaboratorIds: collaboratorIds ?? [],
     freelancerIds: freelancerIds ?? [],
@@ -223,12 +229,22 @@ export interface WorkItemCreatePlan {
   readonly isDeal: boolean;
 }
 
-/** Bước 1: kiểm quyền tạo ở space gốc, mọi khoá ngoại cùng space (Epic xem được, người làm là thành viên…). Chỉ đọc DB. */
-export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkItemData): Promise<WorkItemCreatePlan> {
+/**
+ * Bước 1: kiểm quyền tạo ở space gốc, mọi khoá ngoại cùng space (Epic xem được, người làm là thành viên…). Chỉ đọc DB.
+ * `opts.finCreator` (OGS-235 — chỉ hàm tạo lõi gửi, cho việc Không gian Finance): người có nhóm Tài chính tạo ở space HR & FIN mình không
+ * là thành viên — kiểm lại ở đây (isFinCreatorSpace), Người làm / Người được nhắc là chính mình thì không cần là thành viên.
+ */
+export async function planWorkItemCreate(
+  session: AuthSession,
+  raw: CreateWorkItemData,
+  opts: { finCreator?: boolean } = {},
+): Promise<WorkItemCreatePlan> {
   // goalId KHÔNG nhận ở đây: goal chỉ gắn với Epic qua setEpicGoal (kiểm quyền + ghi activity). reporter = người gọi.
   // Luôn tạo thẳng vào Backlog (intake ACCEPTED); đề xuất ở Discovery đi qua proposeWorkItem.
   const input = parseInput(createWorkItemSchema, withoutIntakeFields(raw));
-  const spaceId = await assertSpaceAccess(session, input.spaceId, "create");
+  const finCreator = opts.finCreator === true && input.opsGroup === "FIN" && (await isFinCreatorSpace(session, input.spaceId));
+  const spaceId = finCreator ? assertId(input.spaceId, "spaceId") : await assertSpaceAccess(session, input.spaceId, "create");
+  const selfId = finCreator ? session.user.id : null;
   const title = normalizeWorkItemTitle(input.title);
   const [typeId, parentId, sprintId, stageId, customerId, productId, assigneeId] = await Promise.all([
     assertOptionalSameSpaceFk(spaceId, "workItemType", input.typeId),
@@ -237,7 +253,7 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
     assertOptionalSameSpaceFk(spaceId, "crmPipelineStage", input.stageId),
     assertOptionalSameSpaceFk(spaceId, "crmCustomer", input.customerId),
     assertProductId(input.productId),
-    assertOptionalSpaceMemberUser(spaceId, input.assigneeId, "Người được giao"),
+    selfId && isSelf(selfId, input.assigneeId) ? selfId : assertOptionalSpaceMemberUser(spaceId, input.assigneeId, "Người được giao"),
   ]);
   // OGS-145: Agent chỉ làm Người làm ở space OGS.
   await assertNoNewAgents(spaceId, [assigneeId], []);
@@ -251,7 +267,7 @@ export async function planWorkItemCreate(session: AuthSession, raw: CreateWorkIt
   });
   if (privateError) throw new ActionError(privateError);
   const typeName = await typeNameOf(typeId);
-  const extra = await taskExtraFieldsForCreate(spaceId, input);
+  const extra = await taskExtraFieldsForCreate(spaceId, input, selfId);
   // OGS-148: việc HR & FIN không giao cho bot AI; Kỳ / Nhóm / Link tài liệu chỉ ở space HR & FIN.
   await assertNoAgentOnHrFin(spaceId, [assigneeId, extra.reviewerId]);
   const spaceInfo = await db.space.findUnique({ where: { id: spaceId }, select: { type: true, key: true } });

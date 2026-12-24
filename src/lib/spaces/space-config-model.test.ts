@@ -85,7 +85,8 @@ test("AC4: tab Không gian chỉ CEO / Admin — người khác mở thẳng lin
   assert.match(layout, /if \(!\(await isSpaceConfigAdmin\(session\)\)\) forbidden\(\);/);
   // Layout space không chặn theo thành viên ở trang cài đặt (CEO không là thành viên People vẫn vào được cài đặt People).
   const spaceLayout = read("src/app/(dashboard)/spaces/[spaceId]/layout.tsx");
-  assert.match(spaceLayout, /if \(!access && !settingsPage\) return <SpaceUnavailable/);
+  assert.match(spaceLayout, /if \(!access && !settingsPage\) \{/);
+  assert.match(spaceLayout, /return <SpaceUnavailable spaceId=\{spaceId\} \/>;\n  \}/);
 });
 
 test("AC2 / AC3: CEO qua ở phần cấu hình + thành viên; quyền xem việc không đổi", () => {

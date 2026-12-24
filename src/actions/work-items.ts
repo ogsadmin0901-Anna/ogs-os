@@ -77,6 +77,8 @@ import { privateWriteError } from "@/lib/private-work-model";
 import { isPrivacyAgentCaller } from "@/lib/private-work";
 import { notifyTaskChange } from "@/lib/notifications/task-notify";
 import { schedulePush } from "@/lib/google/os-push";
+import { isSelf } from "@/lib/tasks/fin-creator-model";
+import { isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 import {
   approveOnHumanEdit,
   finishEditApproval,
@@ -465,6 +467,23 @@ function activityValue(value: unknown): string {
 const TRACKED_FIELDS = ["status", "priority", "assigneeId", "reporterId", "managerId", "parentId", "sprintId", "estimate", "deadline", "deliveryDate", "points", "title", "stageId"] as const;
 
 /** Patch đã whitelist → data Prisma: FK phải thuộc đúng space của item, người được giao / báo cáo là thành viên space. */
+/**
+ * Người làm mới của bản sửa: phải là thành viên space (người ngoài không xem được việc → báo lỗi, không lưu). OGS-235: người có nhóm Tài
+ * chính sửa việc Finance mình tạo ở space HR & FIN mình không là thành viên → được giao lại cho chính mình.
+ */
+async function assigneeOfPatch(session: AuthSession, item: AccessibleWorkItem, assigneeId: unknown): Promise<string | null | undefined> {
+  if (
+    typeof assigneeId === "string" &&
+    isSelf(session.user.id, assigneeId) &&
+    item.reporterId === session.user.id &&
+    item.area === "FINANCE" &&
+    (await isFinCreatorSpace(session, item.spaceId))
+  ) {
+    return assigneeId;
+  }
+  return assertOptionalSpaceMemberUser(item.spaceId, assigneeId, "Người được giao");
+}
+
 async function workItemUpdateData(
   session: AuthSession,
   item: AccessibleWorkItem,
@@ -482,7 +501,7 @@ async function workItemUpdateData(
       assertOptionalSameSpaceFk(spaceId, "crmPipelineStage", patch.stageId),
       assertOptionalSameSpaceFk(spaceId, "crmCustomer", patch.customerId),
       assertProductId(patch.productId),
-      assertOptionalSpaceMemberUser(spaceId, patch.assigneeId, "Người được giao"),
+      assigneeOfPatch(session, item, patch.assigneeId),
       assertOptionalSpaceMemberUser(spaceId, patch.reporterId, "Người báo cáo"),
       assertOptionalSameSpaceFk(spaceId, "crmLeadSource", patch.leadSourceId),
       assertOptionalSpaceMemberUser(spaceId, patch.leadById, "Người khai thác"),

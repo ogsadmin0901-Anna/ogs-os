@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { finCreatorItemWhere } from "@/lib/tasks/fin-creator-model";
 
 // Mẫu space "HR & FIN" (OGS-148) — luật THUẦN (không import db), dùng chung server + client. Test: hr-fin-model.test.ts.
 // Space HR_FIN: việc vận hành Nhân sự / Tài chính, luôn Riêng tư (chỉ Admin hệ thống + thành viên), agent / MCP không bao giờ đọc,
@@ -295,6 +296,8 @@ export interface HrFinViewer {
   isAdmin: boolean;
   /** Đang chạy qua API agent / MCP / bot làm thay người — luôn không thấy HR_FIN, kể cả bot toàn quyền. */
   isAi: boolean;
+  /** OGS-235: người xem có nhóm Tài chính → thấy thêm việc Finance mình tạo ở space HR & FIN dù không là thành viên. */
+  finCreator?: boolean;
 }
 
 const NOT_HR_FIN_ITEM: Prisma.WorkItemWhereInput[] = [{ spaceId: null }, { space: { type: { not: "HR_FIN" } } }];
@@ -307,7 +310,8 @@ const NOT_HR_FIN_ITEM: Prisma.WorkItemWhereInput[] = [{ spaceId: null }, { space
 export function hrFinVisibilityWhere(viewer: HrFinViewer): Prisma.WorkItemWhereInput {
   if (viewer.isAi) return { OR: [...NOT_HR_FIN_ITEM] };
   if (viewer.isAdmin) return {};
-  return { OR: [...NOT_HR_FIN_ITEM, { space: { members: { some: { userId: viewer.userId } } } }] };
+  const mine: Prisma.WorkItemWhereInput[] = viewer.finCreator ? [finCreatorItemWhere(viewer.userId)] : [];
+  return { OR: [...NOT_HR_FIN_ITEM, { space: { members: { some: { userId: viewer.userId } } } }, ...mine] };
 }
 
 /** Như hrFinVisibilityWhere cho bảng space (menu space, danh sách space, lựa chọn bộ lọc). */

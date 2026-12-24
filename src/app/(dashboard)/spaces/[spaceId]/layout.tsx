@@ -17,6 +17,8 @@ import { SettingsOnlyGuard } from "@/components/spaces/settings-only-guard";
 import { enforceRouteGate } from "@/lib/rbac/forbidden";
 import { PATHNAME_HEADER } from "@/lib/app-shell/request-path";
 import { isSpaceSettingsPath } from "@/lib/app-shell/app-nav-model";
+import { FIN_CREATOR_UI_PERMISSIONS, workItemIdOfSpacePath } from "@/lib/tasks/fin-creator-model";
+import { isFinCreatorItemInSpace } from "@/lib/tasks/fin-creator-server";
 
 const NO_PERMISSIONS: readonly never[] = [];
 
@@ -39,7 +41,8 @@ export default async function SpaceLayout({
   // OGS-238: trang cài đặt space (/spaces/<id>/settings…, mở từ Hệ thống → Không gian) — layout settings tự chặn: chỉ CEO / Admin hệ
   // thống, kể cả không là thành viên (người khác → Không có quyền). Ở đây không chặn theo thành viên; thanh tab tự ẩn trên trang cài đặt.
   // Đường dẫn đọc từ header middleware ghi đè (trình duyệt không giả được); không có header → coi như trang thường (chặn như cũ).
-  const settingsPage = isSpaceSettingsPath((await headers()).get(PATHNAME_HEADER) ?? "");
+  const pathname = (await headers()).get(PATHNAME_HEADER);
+  const settingsPage = isSpaceSettingsPath(pathname ?? "");
   // OGS-146: space loại Dự án mà người xem thiếu quyền "Xem Dự án & Công việc" (gõ thẳng URL / link cũ) → về Trang chủ kèm thông báo
   // "Không có quyền". Dữ liệu vẫn do từng page / action tự chặn (authz coi space này như không phải thành viên).
   if (!settingsPage && session.user.blockedSpaceTypes.length > 0 && isId(spaceId)) {
@@ -51,7 +54,21 @@ export default async function SpaceLayout({
     if (err instanceof ActionError) return null; // không phải thành viên / space không tồn tại / id lạ
     throw err;
   });
-  if (!access && !settingsPage) return <SpaceUnavailable spaceId={spaceId} />;
+  if (!access && !settingsPage) {
+    // OGS-235: nhóm Tài chính mở chi tiết việc Finance MÌNH TẠO ở space HR & FIN mình không là thành viên → chỉ trang đó (không tab, quyền
+    // "sửa việc của mình"); mọi trang khác của space vẫn báo không có quyền. Dữ liệu trang tự kiểm (readableWorkItemWhere, workItemDeniedReason).
+    const itemId = workItemIdOfSpacePath(pathname, spaceId);
+    if (itemId && (await isFinCreatorItemInSpace(session, spaceId, itemId))) {
+      return (
+        <div className="space-y-4 animate-fade-in">
+          <SpacePermissionsProvider spaceId={spaceId} userId={session.user.id} permissions={FIN_CREATOR_UI_PERMISSIONS}>
+            {children}
+          </SpacePermissionsProvider>
+        </div>
+      );
+    }
+    return <SpaceUnavailable spaceId={spaceId} />;
+  }
   const space = isId(spaceId)
     ? await db.space.findUnique({ where: { id: spaceId }, select: { key: true, type: true, menuConfig: true } })
     : null;

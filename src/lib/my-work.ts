@@ -30,6 +30,7 @@ import { loadWaiting } from "@/lib/waiting/waiting-load";
 import { planReviewHref } from "@/lib/waiting/waiting-where";
 import { dueTimeOf } from "@/lib/work-item-deadline-model";
 import { DEAL_TYPE_NAME, aiEntriesOf, hasAiSection } from "@/lib/my-work-sections-model";
+import { isCreatedForOthers, myPlanPeopleWhere } from "@/lib/my-work-created-model";
 import {
   type MyTaskDayMarks,
   type MyWorkAiEntry,
@@ -110,6 +111,8 @@ const ITEM_SELECT = {
   workItemType: ITEM_TYPE,
   parent: PARENT_SELECT,
   assignee: PERSON,
+  // OGS-235: nhãn "Mình tạo" (việc mình tạo đang giao người khác).
+  reporterId: true,
   customer: CUSTOMER_SELECT,
   crmCustomerLinks: LINKED_CUSTOMER,
   projectGroup: PROJECT_OF,
@@ -301,7 +304,8 @@ function planItemBaseWhere(session: AuthzSession, query: MyWorkQuery): Prisma.Wo
     scopeItemWhere(session, query.companyWide === true),
     NOT_EPIC,
     NOT_DEAL,
-    assigneeWhere(query.assignees),
+    // OGS-235: phạm vi "Của tôi" thêm việc mình tạo, chưa xong, đang giao người khác (nhãn "Mình tạo") — my-work-created-model.ts.
+    myPlanPeopleWhere(query.scope, session.user.id, assigneeWhere(query.assignees)),
     finClientHiddenWhere(session),
   ];
 }
@@ -521,6 +525,8 @@ interface Extras {
   minutes: Awaited<ReturnType<typeof findTaskMinutesAcrossSpaces>>;
   checklists: Map<string, CalendarChecklistCount>;
   next: NextBlocks;
+  /** OGS-235: dòng nào hiện nhãn "Mình tạo" (theo phạm vi + người xem). */
+  createdForOthers: (row: ItemRow) => boolean;
 }
 
 const NO_CHECKLIST: CalendarChecklistCount = { done: 0, total: 0 };
@@ -555,6 +561,7 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     workItemId: row.id,
     workStage: stageOfRow(row),
     isPrivate: row.isPrivate,
+    createdByMe: extras.createdForOthers(row),
   };
 }
 
@@ -590,7 +597,13 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
 }
 
 /** Dòng việc / subtask → MyWorkEntry kèm phút đã làm / sắp tới, checklist, khối kế tiếp (số truy vấn cố định). */
-async function shapeEntries(session: AuthzSession, itemRows: ItemRow[], subtaskRows: SubtaskRow[], now: Date): Promise<MyWorkEntry[]> {
+async function shapeEntries(
+  session: AuthzSession,
+  scope: MyWorkScope,
+  itemRows: ItemRow[],
+  subtaskRows: SubtaskRow[],
+  now: Date,
+): Promise<MyWorkEntry[]> {
   const itemIds = itemRows.map((row) => row.id);
   const subtaskIds = subtaskRows.map((row) => row.id);
   const [minutes, checklists, next] = await Promise.all([
@@ -598,7 +611,9 @@ async function shapeEntries(session: AuthzSession, itemRows: ItemRow[], subtaskR
     findChecklistCounts(itemIds),
     findNextBlocks(session.user.id, itemIds, subtaskIds, now),
   ]);
-  const extras: Extras = { minutes, checklists, next };
+  const createdForOthers = (row: ItemRow) =>
+    isCreatedForOthers(scope, session.user.id, { reporterId: row.reporterId, assigneeId: row.assignee?.id ?? null });
+  const extras: Extras = { minutes, checklists, next, createdForOthers };
   return [
     ...itemRows.flatMap((row) => toItemEntry(row, extras) ?? []),
     ...subtaskRows.flatMap((row) => toSubtaskEntry(row, extras) ?? []),
@@ -633,7 +648,7 @@ export async function loadMyWorkByDeadline(
   const itemResult = capRows(items, PLAN_SAFETY_CAP, "việc trên Lịch");
   const subtaskResult = capRows(subtasks, PLAN_SAFETY_CAP, "subtask trên Lịch");
   return {
-    entries: await shapeEntries(session, itemResult.rows, subtaskResult.rows, now),
+    entries: await shapeEntries(session, query.scope, itemResult.rows, subtaskResult.rows, now),
     capped: itemResult.capped || subtaskResult.capped,
   };
 }
@@ -656,7 +671,7 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
     findMySpaces(session),
     hasAiSection(session.user) ? findMyAiWork(session) : Promise.resolve(null),
   ]);
-  const entries = await shapeEntries(session, itemResult.rows, subtaskResult.rows, now);
+  const entries = await shapeEntries(session, query.scope, itemResult.rows, subtaskResult.rows, now);
   return {
     scope: query.scope,
     today,

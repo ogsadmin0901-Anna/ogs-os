@@ -11,6 +11,7 @@ import { createNotification, createOrMergeNotification } from "@/lib/notify";
 import { COMMENT_MERGE_WINDOW_MS, commentMessage, commentSubject, mentionTitle, noticeRecipients, watcherTitle } from "@/lib/comment-notify-model";
 import { ActionError } from "@/lib/action-error";
 import { assertId, canAccessSpace, isSystemAdmin, readableWorkItemWhere, spaceDeniedMessage, userHasPermission } from "@/lib/authz";
+import { isFinCreatorItemInSpace } from "@/lib/tasks/fin-creator-server";
 import { canUserSeeWorkItem } from "@/lib/permissions";
 import { can } from "@/lib/rbac/can";
 import { parseInput } from "@/lib/validations/goal";
@@ -261,9 +262,13 @@ async function notifyComment(session: AuthSession, scope: ParentScope, content: 
   });
 }
 
-/** Viết bình luận: cha thuộc space → "comment.create" (ADMIN luôn được); cha không thuộc space → xem được là viết được. */
+/**
+ * Viết bình luận: cha thuộc space → "comment.create" (ADMIN luôn được); cha không thuộc space → xem được là viết được. OGS-235: nhóm Tài
+ * chính bình luận được trên việc Finance mình tạo ở space HR & FIN mình không là thành viên (như sửa việc của mình).
+ */
 async function canWriteComment(session: AuthSession, scope: ParentScope): Promise<boolean> {
-  return !scope.spaceId || canAccessSpace(session, scope.spaceId, "comment.create");
+  if (!scope.spaceId || (await canAccessSpace(session, scope.spaceId, "comment.create"))) return true;
+  return !!scope.workItemId && isFinCreatorItemInSpace(session, scope.spaceId, scope.workItemId);
 }
 
 /** Xoá bình luận của người khác: ADMIN, hoặc "comment.delete" trong space chứa cha. */
