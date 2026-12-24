@@ -128,6 +128,9 @@ export interface InvoiceRow {
   /** OGS-203: Khách hàng của hóa đơn (hóa đơn cũ null → bảng hiện khách suy qua hợp đồng nếu có). */
   customerId: string | null;
   customerName: string | null;
+  /** OGS-249: Customer_ID (mã khách) + tên khách riêng (cột "Khách hàng (auto)" của sheet 03). */
+  customerCode: string | null;
+  customerOnlyName: string | null;
   /** Dự án của hóa đơn (hoặc của hợp đồng khi hóa đơn cũ chưa lưu dự án). */
   projectId: string | null;
   projectCode: string | null;
@@ -151,6 +154,14 @@ export interface InvoiceRow {
   daysOverdue: number;
   paymentStatus: PaymentStatus;
   overReceived: boolean;
+  /** OGS-249: Revenue Recognition Date "YYYY-MM-DD" — hóa đơn cũ null. */
+  revenueRecognitionDate: string | null;
+  /** OGS-249: Nguồn dữ liệu ("OS" / "Nhập Excel") — hóa đơn cũ null. */
+  dataSource: string | null;
+  /** OGS-249: Collected Date — ngày lần thu gần nhất được tính "Đã thu"; chưa thu → null. */
+  collectedDate: string | null;
+  /** OGS-249: Bank match — mọi lần thu về OGS đã nối giao dịch NH. */
+  bankMatched: boolean;
 }
 
 export interface LegRow {
