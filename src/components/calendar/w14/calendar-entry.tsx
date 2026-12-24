@@ -3,10 +3,11 @@
 import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { entryColor, type CalendarW14Entry, type PersonColors } from "@/lib/calendar-w14/calendar-w14-model";
+import { entryClosed, entryColor, type CalendarW14Entry, type PersonColors } from "@/lib/calendar-w14/calendar-w14-model";
 
 // OGS-208 — 1 mục trên lịch (tab Tháng / danh sách ngày): viền trái màu PIC, nền nhạt cùng màu, chữ "{giờ} {tiêu đề}", chữ G trước mục
 // Google. Rê chuột: "{tiêu đề} · {PIC}". Bấm: Việc → chi tiết việc; Sự kiện OS / Live → form W30; Google → mở trên Google (tab mới).
+// OGS-239: Việc / Việc con Hoàn thành hoặc Đã huỷ → tên gạch ngang, mờ nhẹ (CLOSED_TITLE — dùng chung tab Tuần).
 
 /** Màu đã cấp cho từng người (OGS-229 — assignPersonColors) — màn Lịch bọc 1 lần, mục / chấm / chú thích đọc chung. */
 const PersonColorsContext = createContext<PersonColors>(new Map());
@@ -14,6 +15,8 @@ export const PersonColorsProvider = PersonColorsContext.Provider;
 export const usePersonColors = (): PersonColors => useContext(PersonColorsContext);
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
+/** Tên việc đã đóng (Hoàn thành / Đã huỷ): gạch ngang + mờ nhẹ. */
+export const CLOSED_TITLE = "line-through decoration-slate-400 text-slate-500";
 
 export function GoogleBadge() {
   return (
@@ -77,6 +80,7 @@ export function EntryTrigger({
 /** Mục đầy đủ (máy tính): viền trái + nền nhạt + "{giờ} {tiêu đề}". */
 export function EntryChip({ entry, onOpen }: { entry: CalendarW14Entry; onOpen: (entry: CalendarW14Entry) => void }) {
   const color = entryColor(entry, usePersonColors());
+  const closed = entryClosed(entry);
   return (
     <EntryTrigger
       entry={entry}
@@ -87,7 +91,9 @@ export function EntryChip({ entry, onOpen }: { entry: CalendarW14Entry; onOpen: 
       {entry.source === "google" && <GoogleBadge />}
       <span className="min-w-0 truncate">
         {entry.time && <span className="mr-1 font-semibold tabular-nums">{entry.time}</span>}
-        {entry.title}
+        <span className={cn(closed && CLOSED_TITLE)} data-entry-closed={closed ? "true" : undefined}>
+          {entry.title}
+        </span>
       </span>
     </EntryTrigger>
   );

@@ -2,14 +2,57 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { backFallbacks, isSafeInternalPath, isSubPage, sanitizeBackCandidates } from "./back-nav-model";
+import { backFallbacks, hasBackButton, isSafeInternalPath, isSubPage, sanitizeBackCandidates } from "./back-nav-model";
 import { EMPTY_TRAIL, backAction, restartTrail, visitUrl, type NavTrail } from "./nav-trail-model";
 
-// OGS-241: nút "← Quay lại" dùng chung cho mọi trang con.
+// OGS-241: nút "← Quay lại" dùng chung cho mọi trang (Anna 24/12 15:29: cả trang gốc menu và mọi tab).
+
+test("Mở rộng 24/12 — mọi trang và mọi tab đều có nút (trừ '/' — chuyển thẳng sang Việc của tôi)", () => {
+  for (const path of [
+    "/calendar",
+    "/calendar?view=tasks",
+    "/all-work",
+    "/spaces/s1/customers",
+    "/finance",
+    "/hr",
+    "/hr/employees",
+    "/ceo",
+    "/overview/home",
+    "/data-hub",
+    "/spaces",
+    "/spaces/s1",
+    "/spaces/s1/board",
+    "/chat",
+    "/chat/c1",
+    "/my-work/w1",
+    "/spaces/s1/work-items/w1",
+    "/hr/org",
+  ]) {
+    assert.equal(hasBackButton(path), true, path);
+  }
+  assert.equal(hasBackButton("/"), false);
+});
+
+test("Mở rộng 24/12 — trang gốc menu / tab, chưa có trang trước → Trang chủ", () => {
+  for (const [path, search] of [
+    ["/calendar", ""],
+    ["/calendar", "view=tasks"],
+    ["/finance", "tab=revenue&sub=contracts"],
+    ["/ceo", "tab=ops&month=2026-12"],
+    ["/data-hub", "tab=roles"],
+    ["/hr/employees", ""],
+    ["/spaces/s1/board", ""],
+    ["/chat/c1", ""],
+  ] as const) {
+    assert.deepEqual(backFallbacks(path, search), ["/"], `${path}?${search}`);
+  }
+  // Màn việc gọn (OGS-242) → Việc của tôi.
+  assert.deepEqual(backFallbacks("/my-work/w1"), ["/calendar?view=tasks", "/"]);
+});
 
 const root = join(__dirname, "..", "..");
 
-test("AC5 — trang gốc của menu không có nút", () => {
+test("trang gốc của menu không phải trang con (chưa có trang trước → Trang chủ)", () => {
   for (const path of [
     "/",
     "/finance",
@@ -38,7 +81,7 @@ test("AC5 — trang gốc của menu không có nút", () => {
   }
 });
 
-test("AC5 — đổi tab trong cùng trang không phải trang con", () => {
+test("đổi tab trong cùng trang không phải trang con", () => {
   assert.equal(isSubPage("/ceo", "tab=ops"), false);
   assert.equal(isSubPage("/ceo", "tab=ops&month=2026-12"), false);
   assert.equal(isSubPage("/data-hub", "tab=roles"), false);
@@ -46,7 +89,7 @@ test("AC5 — đổi tab trong cùng trang không phải trang con", () => {
   assert.equal(isSubPage("/calendar", "view=tasks"), false);
 });
 
-test("AC1 / AC5 — trang con trong bảng 'chưa có' và 'khác kiểu' đều có nút", () => {
+test("AC1 / AC5 — trang con trong bảng 'chưa có' và 'khác kiểu' về trang cha khi mở thẳng link", () => {
   const sub: [string, string?][] = [
     ["/ceo", "tab=ops&card=value"],
     ["/ceo/process-templates"],
@@ -137,7 +180,8 @@ test("AC4 — mở thẳng link trang con 2 cấp: Quay lại đi lên theo chu�
     return { trail: visitUrl(restartTrail(trail), url).trail, url };
   };
   for (const [start, chain] of [
-    ["/spaces/s1/work-items/w1/spec", ["/spaces/s1/work-items/w1", "/spaces/s1", "/spaces"]],
+    // Trang space là trang gốc → bấm tiếp về Trang chủ (mở rộng 24/12).
+    ["/spaces/s1/work-items/w1/spec", ["/spaces/s1/work-items/w1", "/spaces/s1", "/"]],
     ["/hr/employees/e1/edit", ["/hr/employees/e1", "/hr/employees"]],
     ["/commerce/ads/a1", ["/commerce/ads", "/commerce"]],
     ["/spaces/s1/settings/fields", ["/spaces/s1/settings", "/spaces/s1"]],
@@ -172,11 +216,12 @@ test("đường dẫn gửi máy chủ: chỉ đường dẫn nội bộ, tối 
   assert.deepEqual(sanitizeBackCandidates("x"), []);
 });
 
-test("AC5 — 1 thành phần cho cả 2 nút; bỏ các nút '← Danh sách …' tự làm riêng; chữ VI / EN", () => {
+test("AC5 — 1 nút duy nhất ở đầu trang (bỏ nút cuối trang); bỏ các nút '← Danh sách …' tự làm riêng; chữ VI / EN", () => {
   const crumb = readFileSync(join(root, "src/components/breadcrumb.tsx"), "utf8");
-  assert.match(crumb, /<BackButton placement="top" \/>/);
+  assert.match(crumb, /<BackButton \/>/);
   const main = readFileSync(join(root, "src/components/main-content.tsx"), "utf8");
-  assert.match(main, /<BackButton placement="bottom" \/>/);
+  assert.doesNotMatch(main, /BottomBackButton|placement="bottom"/);
+  assert.equal(main.match(/<BackButton \/>/g)?.length, 1, "Chat: nút cùng chỗ trong ChatCrumb");
   for (const file of [
     "src/components/finance/finance-detail.tsx",
     "src/components/finance/annex-ui.tsx",

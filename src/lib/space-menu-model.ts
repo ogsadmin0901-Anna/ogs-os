@@ -2,8 +2,9 @@
 // Cài đặt → Menu và server action lưu dùng chung; có test (space-menu-model.test.ts).
 // Thứ tự xử lý: luật loại space (Scrum mới có Discovery / Roadmap / Projects / Workload; space có bảng Feedback thì Discovery mở
 // trang Feedback và bỏ tab Feedback riêng) chạy TRƯỚC, rồi mới áp cấu hình: bỏ mục ẩn, xếp theo `order`.
-// Settings luôn hiện, luôn cuối. Mục chưa có trong `order` (mục mới) hiện, nằm cuối — trước Settings.
-// Mã lạ / mã mà loại space không có → bỏ qua khi hiển thị.
+// Mục chưa có trong `order` (mục mới) hiện, nằm cuối. Mã lạ / mã mà loại space không có → bỏ qua khi hiển thị.
+// OGS-238: thanh tab không còn mục Cài đặt (Settings) — cài đặt space mở từ Hệ thống → Không gian. Mã "settings" vẫn giữ trong
+// SPACE_MENU_CODES để cấu hình Menu đã lưu / gửi lên còn mã này đọc được, không lỗi (không loại space nào có → bị bỏ qua).
 
 export const SPACE_MENU_CODES = [
   "backlog",
@@ -28,13 +29,14 @@ export const SPACE_MENU_CODES = [
   "dashboard",
   // Space HR & FIN (OGS-148): tab Phê duyệt (việc Chờ duyệt).
   "approvals",
+  // OGS-238: mục Cài đặt đã bỏ khỏi thanh tab — giữ mã để cấu hình cũ không lỗi (xem đầu file).
   "settings",
 ] as const;
 
 export type SpaceMenuCode = (typeof SPACE_MENU_CODES)[number];
 
-/** Mục không ẩn được, luôn nằm cuối menu (để còn vào lại Cài đặt → Menu). */
-export const SPACE_MENU_FIXED_CODE: SpaceMenuCode = "settings";
+/** OGS-238: mã mục Cài đặt cũ — không còn trên thanh tab; có trong cấu hình đã lưu / gửi lên thì bỏ qua. */
+export const SPACE_MENU_LEGACY_SETTINGS_CODE: SpaceMenuCode = "settings";
 
 export interface SpaceMenuItem {
   code: SpaceMenuCode;
@@ -78,7 +80,6 @@ const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
   { code: "search", label: "Search", suffix: "/search" },
   // Chỉ ở space có bảng Feedback (và ở đó gộp vào mục Discovery).
   { code: "feedback", label: "Feedback", suffix: "/feedback" },
-  { code: "settings", label: "Settings", suffix: "/settings" },
 ];
 
 /**
@@ -98,18 +99,16 @@ const CRM_ITEMS: readonly SpaceMenuItem[] = [
   // Dashboard = Khai thác KH (lead) + Công việc.
   { code: "dashboard", label: "Dashboard", suffix: "/dashboard" },
   { code: "search", label: "Search", suffix: "/search" },
-  { code: "settings", label: "Settings", suffix: "/settings" },
 ];
 const CRM_TYPE = "CRM";
 
 /**
- * Menu space HR & FIN (OGS-148): Việc (Danh sách / Bảng — trang /board) · Phê duyệt · Cài đặt. Không có Sprint, Release, Backlog,
+ * Menu space HR & FIN (OGS-148): Việc (Danh sách / Bảng — trang /board) · Phê duyệt. Không có Sprint, Release, Backlog,
  * Pipeline, Discovery… (trang /spaces/<id> của space này chuyển sang Việc).
  */
 const HR_FIN_ITEMS: readonly SpaceMenuItem[] = [
   { code: "board", label: "Việc", suffix: "/board", labelKey: "work" },
   { code: "approvals", label: "Phê duyệt", suffix: "/approvals" },
-  { code: "settings", label: "Settings", suffix: "/settings" },
 ];
 const HR_FIN_TYPE = "HR_FIN";
 
@@ -156,7 +155,7 @@ export function parseSpaceMenuConfig(value: unknown): SpaceMenuConfig | null {
   return { order: uniqueCodes(v.order), hidden: uniqueCodes(v.hidden) };
 }
 
-/** Mọi mục của loại space, đã xếp theo cấu hình, kèm cờ ẩn — cho trang Cài đặt → Menu. Settings luôn cuối, không ẩn. */
+/** Mọi mục của loại space, đã xếp theo cấu hình, kèm cờ ẩn — cho trang Cài đặt → Menu. */
 export function arrangeSpaceMenu(
   base: readonly SpaceMenuItem[],
   config: SpaceMenuConfig | null,
@@ -164,14 +163,14 @@ export function arrangeSpaceMenu(
   const order = config?.order ?? [];
   const hidden = new Set(config?.hidden ?? []);
   const rank = (code: SpaceMenuCode) => {
-    if (code === SPACE_MENU_FIXED_CODE) return Number.MAX_SAFE_INTEGER;
     const i = order.indexOf(code);
-    return i === -1 ? order.length : i; // chưa có trong order → sau các mục đã xếp, trước Settings
+    return i === -1 ? order.length : i; // chưa có trong order → sau các mục đã xếp
   };
   return base
+    .filter((item) => item.code !== SPACE_MENU_LEGACY_SETTINGS_CODE)
     .map((item, i) => ({ item, i }))
     .sort((a, b) => rank(a.item.code) - rank(b.item.code) || a.i - b.i)
-    .map(({ item }) => ({ ...item, hidden: item.code !== SPACE_MENU_FIXED_CODE && hidden.has(item.code) }));
+    .map(({ item }) => ({ ...item, hidden: hidden.has(item.code) }));
 }
 
 /** Menu hiển thị: luật loại space (base) → bỏ mục ẩn → xếp theo order. Cấu hình null = giữ nguyên base. */
@@ -183,11 +182,9 @@ export function applySpaceMenuConfig(base: readonly SpaceMenuItem[], config: Spa
 }
 
 export const SPACE_MENU_INVALID_CODE = "Mục menu không hợp lệ";
-export const SPACE_MENU_SETTINGS_FIXED = "Không ẩn được mục Settings";
 
 /**
- * Kiểm cấu hình gửi lên để lưu. Trả cấu hình đã chuẩn hoá (bỏ trùng, bỏ Settings khỏi order vì luôn cuối) hoặc câu lỗi.
- * Mã lạ → lỗi; ẩn Settings → lỗi.
+ * Kiểm cấu hình gửi lên để lưu. Trả cấu hình đã chuẩn hoá (bỏ trùng, bỏ mã Cài đặt cũ — OGS-238) hoặc câu lỗi. Mã lạ → lỗi.
  */
 export function validateSpaceMenuConfigInput(input: unknown): { ok: true; config: SpaceMenuConfig } | { ok: false; error: string } {
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: SPACE_MENU_INVALID_CODE };
@@ -195,8 +192,8 @@ export function validateSpaceMenuConfigInput(input: unknown): { ok: true; config
   if (!Array.isArray(v.order) || !Array.isArray(v.hidden)) return { ok: false, error: SPACE_MENU_INVALID_CODE };
   if (v.order.length > 50 || v.hidden.length > 50) return { ok: false, error: SPACE_MENU_INVALID_CODE };
   if (![...v.order, ...v.hidden].every(isSpaceMenuCode)) return { ok: false, error: SPACE_MENU_INVALID_CODE };
-  const hidden = uniqueCodes(v.hidden);
-  if (hidden.includes(SPACE_MENU_FIXED_CODE)) return { ok: false, error: SPACE_MENU_SETTINGS_FIXED };
-  const order = uniqueCodes(v.order).filter((c) => c !== SPACE_MENU_FIXED_CODE);
+  const legacy = (c: SpaceMenuCode) => c !== SPACE_MENU_LEGACY_SETTINGS_CODE;
+  const hidden = uniqueCodes(v.hidden).filter(legacy);
+  const order = uniqueCodes(v.order).filter(legacy);
   return { ok: true, config: { order, hidden } };
 }

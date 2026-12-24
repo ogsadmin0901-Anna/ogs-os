@@ -7,6 +7,7 @@ import { addDays, dayOfWeek, weekdayShort, type Ymd } from "@/lib/calendar-time"
 import {
   formatCalendarDay,
   formatCalendarWeek,
+  entryClosed,
   weekOverlaps,
   type CalendarW14Entry,
   type CalendarW14Kind,
@@ -14,11 +15,13 @@ import {
 } from "@/lib/calendar-w14/calendar-w14-model";
 import { STATUS_LABEL } from "@/components/my-tasks/my-work-format";
 import { BTN_OUTLINE } from "@/components/spaces/calendar/calendar-modal";
-import { EntryTrigger, GoogleBadge } from "./calendar-entry";
+import { CLOSED_TITLE, EntryTrigger, GoogleBadge } from "./calendar-entry";
+import { cn } from "@/lib/utils";
 import { NoResults } from "./no-results";
 
 // OGS-208 — tab Tuần: bảng Ngày · Mục · Loại · Giờ VN · PIC · Trạng thái của tuần T2 → CN đang chọn (trong khoảng Từ / Đến), nút ‹ ›
 // đổi tuần (khoá khi tuần kề nằm ngoài khoảng). Sự kiện / Live / Google để trống ô trạng thái. OGS-229: ngày "1/12/2026" · "1 Dec 2026".
+// OGS-239: việc Hoàn thành / Đã huỷ → tên gạch ngang.
 
 export const KIND_LABEL_KEY: Record<CalendarW14Kind, string> = { task: "loaiViec", subtask: "loaiViecCon", event: "loaiSuKien", live: "loaiLive" };
 
@@ -82,7 +85,9 @@ export function WeekTab({
                   <td className="px-3 py-2 align-top">
                     <EntryTrigger entry={entry} onOpen={onOpen} className="inline-flex min-w-0 items-center font-medium text-slate-800 hover:underline">
                       {entry.source === "google" && <GoogleBadge />}
-                      <span className="break-words">{entry.title}</span>
+                      <span className={cn("break-words", entryClosed(entry) && CLOSED_TITLE)} data-entry-closed={entryClosed(entry) ? "true" : undefined}>
+                        {entry.title}
+                      </span>
                     </EntryTrigger>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 align-top text-slate-600">{t(KIND_LABEL_KEY[entry.kind])}</td>

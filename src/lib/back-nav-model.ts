@@ -1,14 +1,17 @@
 // Nút "← Quay lại" dùng chung (OGS-241, mở rộng nút của OGS-63) — luật THUẦN, có test (back-nav-model.test.ts). Dùng ở
-// src/components/back-button.tsx (nút ở hàng breadcrumb đầu trang + nút cuối trang của khung MainContent).
-//  - isSubPage: trang nào có nút. Mọi trang KHÔNG phải trang gốc của menu: trang có đường dẫn riêng dưới 1 mục menu (/hr/org,
-//    /commerce/ads…), màn chi tiết, màn tạo / sửa, và danh sách mở từ thẻ của Tổng quan CEO (/ceo?tab=ops&card=…). Đổi tab trong cùng
-//    1 trang (?tab=… của /ceo, /data-hub, /finance…) KHÔNG tính là trang con.
-//  - backFallbacks: mở thẳng bằng link (trong phiên chưa có trang trước) → các trang cha theo breadcrumb, gần nhất trước, cuối cùng là
-//    Trang chủ. Máy chủ chọn trang đầu tiên người xem được vào (src/actions/back-nav.ts — spec mục 8).
+// src/components/back-button.tsx — 1 nút duy nhất ở góc trên trái, cạnh breadcrumb (Mockup V6.3).
+//  - hasBackButton: MỌI trang trong khung đều có nút — kể cả trang gốc của menu (Lịch, Công việc, Tài chính…) và mọi tab (Anna
+//    24/12 15:29). Chỉ "/" (chuyển thẳng sang Việc của tôi) không có.
 //  - Có trang trước trong phiên → quay lại đúng trang đó (gồm bộ lọc, tab, thẻ trên URL) — backAction của nav-trail-model.ts.
+//  - backFallbacks (chưa có trang trước — mở thẳng bằng link / trang đầu của phiên):
+//      · trang gốc của menu + đổi tab trong cùng 1 trang (isSubPage = false) → Trang chủ;
+//      · trang con (isSubPage — trang có đường dẫn riêng dưới 1 mục menu, màn chi tiết, màn tạo / sửa, danh sách mở từ thẻ của Tổng quan
+//        CEO) → các trang cha theo breadcrumb, gần nhất trước, cuối cùng Trang chủ. Máy chủ chọn trang đầu tiên người xem được vào
+//        (src/actions/back-nav.ts — spec mục 8).
 
 import { CEO_PATH, ceoCrumbSteps, isCeoCardList } from "@/lib/ceo/ceo-overview-model";
 import { HUB_TABS, hubTabHref, type HubTab } from "@/lib/company-hub/hub-model";
+import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 
 export const HOME_PATH = "/";
 
@@ -40,6 +43,8 @@ function parentOverride(path: string): string | null {
   if (finance) return `/finance?tab=revenue&sub=${finance[1]}`;
   const hub = /^\/company-hub\/([^/]+)$/.exec(path);
   if (hub && (HUB_TABS as readonly string[]).includes(hub[1])) return hubTabHref(hub[1] as HubTab);
+  // Màn việc gọn của người làm (/my-work/<id> — OGS-242) → Việc của tôi.
+  if (path === "/my-work") return MY_WORK_HREF;
   return null;
 }
 
@@ -52,7 +57,15 @@ function isChat(path: string): boolean {
   return path === "/chat" || path.startsWith("/chat/");
 }
 
-/** Trang đang mở có nút Quay lại không. `search` = chuỗi query (không có "?"). Chat có khung riêng → không có nút. */
+/** Trang đang mở có nút Quay lại không: mọi trang trừ "/" (OGS-241 — Anna 24/12: cả trang gốc menu và mọi tab). */
+export function hasBackButton(pathname: string): boolean {
+  return normalize(pathname) !== HOME_PATH;
+}
+
+/**
+ * Trang con (không phải trang gốc của menu / 1 tab của trang gốc) — quyết định nút về đâu khi chưa có trang trước: trang con → trang cha
+ * theo breadcrumb; còn lại → Trang chủ. `search` = chuỗi query (không có "?"). Chat có khung riêng → coi như trang gốc.
+ */
 export function isSubPage(pathname: string, search = ""): boolean {
   const path = normalize(pathname);
   if (path === HOME_PATH || isChat(path)) return false;
@@ -70,13 +83,14 @@ export function isSubPage(pathname: string, search = ""): boolean {
 }
 
 /**
- * Trang cha theo breadcrumb (gần nhất trước, cuối cùng Trang chủ) — dùng khi mở thẳng bằng link. Danh sách thẻ CEO → tab Điều hành
- * (giữ tháng + trạng thái HĐ trên URL) → Tổng quan CEO.
+ * Trang về khi chưa có trang trước (gần nhất trước, cuối cùng Trang chủ). Trang gốc menu / tab → chỉ Trang chủ. Trang con → trang cha
+ * theo breadcrumb; danh sách thẻ CEO → tab Điều hành (giữ tháng + trạng thái HĐ trên URL) → Tổng quan CEO.
  * `contextParents`: cấp cha breadcrumb đang hiện khác URL (dự án / task mở với ?from=<khách> → Dự án, Khách — gần nhất trước) → ưu
  * tiên trước các cấp theo URL.
  */
 export function backFallbacks(pathname: string, search = "", contextParents: readonly string[] = []): string[] {
   const path = normalize(pathname);
+  if (!isSubPage(path, search)) return [HOME_PATH];
   const out: string[] = contextParents.filter(isSafeInternalPath);
   if (path === CEO_PATH) {
     const tab = ceoCrumbSteps(Object.fromEntries(new URLSearchParams(search))).find((s) => s.kind === "tab");

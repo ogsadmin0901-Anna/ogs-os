@@ -63,7 +63,7 @@ export async function loadMe(userId: string): Promise<MePayload | null> {
   if (!user) return null;
   const spaces = (await getSpaces().catch(() => []))
     .filter((s) => !isHiddenSpaceType(s.type))
-    .map((s) => ({ id: s.id, name: s.name, type: s.type }));
+    .map((s) => ({ id: s.id, name: s.name, type: s.type, key: s.key }));
   const [nav, tTabs] = await Promise.all([
     loadShellNav(user.id, spaces, user.locale),
     getTranslations({ locale: user.locale, namespace: "components.os.mobileTabBar.tabs" }),

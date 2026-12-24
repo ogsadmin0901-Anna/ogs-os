@@ -17,6 +17,7 @@ import { can } from "@/lib/rbac/can";
 import { parseInput } from "@/lib/validations/goal";
 import { hasRichContent } from "@/lib/rich-media";
 import { isSilentBotCommentContent } from "@/lib/agent/pending";
+import { workerItemLink } from "@/lib/my-work-item/my-work-item-link-server";
 
 // Bình luận gắn với ĐÚNG 1 đối tượng cha. Quyền (docs/AUTHZ.md):
 //  - Xem: xem được đối tượng cha — work item / subtask: thành viên space + security level; bug / test case:
@@ -88,8 +89,15 @@ function parseParent(params: unknown): ParentRef | null {
 }
 
 const parentColumns = (ref: ParentRef) => ({ [ref.key]: ref.id }) as Partial<Record<CommentParentKey, string>>;
-const workItemLink = (spaceId: string | null, workItemId: string) =>
-  spaceId ? `/spaces/${spaceId}/work-items/${workItemId}` : null;
+// OGS-242: thông báo bình luận về Task của người → màn việc gọn (workerItemLink); loại khác → trang việc trong không gian.
+const workItemLink = workerItemLink;
+
+/** Làm mới trang của đối tượng được bình luận. OGS-242: link có thể là màn việc gọn → làm mới cả trang việc trong không gian. */
+function revalidateScope(scope: ParentScope | null): void {
+  if (!scope) return;
+  if (scope.link) revalidatePath(scope.link);
+  if (scope.spaceId && scope.workItemId) revalidatePath(`/spaces/${scope.spaceId}/work-items/${scope.workItemId}`);
+}
 const codeOf = (key: string | null | undefined, n: number | null | undefined) => (key && n != null ? `${key}-${n}` : null);
 
 async function resolveWorkItemParent(session: AuthSession, ref: ParentRef): Promise<ParentScope | null> {
@@ -99,7 +107,7 @@ async function resolveWorkItemParent(session: AuthSession, ref: ParentRef): Prom
   });
   if (!item) return null;
   return {
-    ref, spaceId: item.spaceId, workItemId: item.id, link: workItemLink(item.spaceId, item.id), title: item.title,
+    ref, spaceId: item.spaceId, workItemId: item.id, link: await workItemLink(item.spaceId, item.id), title: item.title,
     code: codeOf(item.space?.key, item.taskNumber),
     watcherIds: [item.assigneeId, item.reporterId, item.managerId], notice: { type: "workitem_comment", label: "Bình luận mới" },
   };
@@ -116,7 +124,7 @@ async function resolveSubtaskParent(session: AuthSession, ref: ParentRef): Promi
   if (!sub) return null;
   const spaceId = sub.workItem.spaceId;
   return {
-    ref, spaceId, workItemId: sub.workItemId, link: workItemLink(spaceId, sub.workItemId), title: sub.title,
+    ref, spaceId, workItemId: sub.workItemId, link: await workItemLink(spaceId, sub.workItemId), title: sub.title,
     code: codeOf(sub.workItem.space?.key, sub.taskNumber),
     // Người phụ trách: của subtask, trống thì của việc cha (effectiveManager).
     watcherIds: [sub.assigneeId, sub.reporterId, sub.managerId ?? sub.workItem.managerId],
@@ -291,7 +299,7 @@ export async function addComment(data: { content: string } & CommentParent) {
     data: { content, authorId: session.user.id, ...parentColumns(ref) },
   });
   await notifyComment(session, scope, content);
-  if (scope.link) revalidatePath(scope.link);
+  revalidateScope(scope);
   return comment;
 }
 
@@ -358,7 +366,7 @@ export async function updateComment(id: string, content: string) {
   if (comment.authorId !== session.user.id) throw new ActionError("Chỉ người viết được sửa bình luận này");
 
   await db.comment.update({ where: { id: comment.id }, data: { content: next } });
-  if (scope.link) revalidatePath(scope.link);
+  revalidateScope(scope);
 }
 
 export async function deleteComment(id: string) {
@@ -375,5 +383,5 @@ export async function deleteComment(id: string) {
   if (!isAuthor && !(await canModerateComments(session, scope))) throw new ActionError(DELETE_DENIED);
 
   await db.comment.delete({ where: { id: comment.id } });
-  if (scope?.link) revalidatePath(scope.link);
+  revalidateScope(scope);
 }

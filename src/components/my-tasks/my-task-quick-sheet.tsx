@@ -12,6 +12,8 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { CustomSelect } from "@/components/custom-select";
 import { actionErrorMessage } from "@/lib/action-error";
 import { updateSubItem, updateWorkItem } from "@/actions/work-items";
+import { offerParentClose } from "@/components/parent-close/parent-close-store";
+import type { ParentCloseOffer } from "@/lib/parent-close-model";
 import { postponeMyTask } from "@/actions/my-task-quick";
 import { allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { SUBTASK_STATUSES, WORK_ITEM_STATUSES, STATUS_DOT } from "@/lib/work-item-status";
@@ -24,6 +26,7 @@ import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 import { reviewStatusOptions } from "@/lib/task-review-model";
 import { useCompleteMode } from "@/components/complete-task/complete-eligibility";
 import { SpaceDot, useSpaceLabel } from "./my-work-spaces";
+import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 
 // OGS-189 — tấm ⋯ trên dòng việc (máy tính: hộp nổi giữa màn; điện thoại: tấm từ dưới lên): tên việc + Không gian, Trạng thái (6 giá trị),
 // Ưu tiên P0 / P1 / P2, Ngày (hạn, giữ giờ). Nút: Lưu ("Đã lưu.") · Dời sang ngày mai (máy chủ tính — src/lib/my-task-quick-model.ts) ·
@@ -186,7 +189,10 @@ export function MyTaskQuickSheet({
   }));
   const priorityOptions = PLAN_PRIORITIES.map((p) => ({ value: p, label: t(PRIORITY_KEY[p]) }));
   const needReason = status === "BLOCKED" && entry.status !== "BLOCKED";
-  const detailHref = readOnlyOpen ? allWorkItemHref(entry.workItemId) : `/spaces/${entry.space.id}/work-items/${entry.workItemId}`;
+  // OGS-242: Task (không giao Agent AI) → màn việc gọn; Story / Bug / Epic → trang việc trong không gian. Subtask → việc cha.
+  const detailHref = readOnlyOpen
+    ? allWorkItemHref(entry.workItemId)
+    : workItemOpenHref({ spaceId: entry.space.id, workItemId: entry.workItemId, typeName: entry.kind === "item" ? (entry.type?.name ?? null) : undefined });
 
   const save = async () => {
     if (busy) return;
@@ -215,11 +221,13 @@ export function MyTaskQuickSheet({
     }
     setBusy("save");
     try {
-      if (isSubtask) await updateSubItem(entry.id, patch);
+      let parentReadyToClose: ParentCloseOffer | null = null;
+      if (isSubtask) parentReadyToClose = (await updateSubItem(entry.id, patch)).parentReadyToClose;
       else await updateWorkItem(entry.id, patch);
       toast.success(t("daLuu"));
       onSaved(entry, { status: patch.status as WorkItemStatus | undefined });
       onClose();
+      offerParentClose(parentReadyToClose); // OGS-239: việc con cuối cùng vừa xong → hỏi "Đóng luôn việc cha?".
     } catch (err) {
       setError(actionErrorMessage(err, t("chuaLuuDuoc")));
       setBusy(null);

@@ -11,9 +11,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { getSpace, updateSpace, deleteSpace } from "@/actions/spaces";
+import { getSpaceSettingsInfo, updateSpace, deleteSpace } from "@/actions/spaces";
 import { getCanDeleteSpace } from "@/actions/space-ownership";
 import { actionErrorMessage } from "@/lib/action-error";
+import { SYSTEM_SPACES_HREF } from "@/lib/spaces/space-config-model";
 
 interface SpaceMember {
   id: string;
@@ -51,11 +52,11 @@ export default function SpaceSettingsPage() {
 
   const fetchData = useCallback(async () => {
     try {
-      const [spaceData, deletable] = await Promise.all([getSpace(spaceId), getCanDeleteSpace(spaceId)]);
+      const [spaceData, deletable] = await Promise.all([getSpaceSettingsInfo(spaceId), getCanDeleteSpace(spaceId)]);
       setCanDelete(deletable);
       if (!spaceData) {
         toast.error(t("spaceNotFound"));
-        router.push("/spaces");
+        router.push(SYSTEM_SPACES_HREF);
         return;
       }
       setSpace(spaceData as SpaceData);
@@ -94,7 +95,7 @@ export default function SpaceSettingsPage() {
     try {
       await deleteSpace(spaceId);
       toast.success(t("spaceDeleted"));
-      router.push("/spaces");
+      router.push(SYSTEM_SPACES_HREF);
     } catch (err) {
       toast.error(actionErrorMessage(err, t("failedToDeleteSpace")));
     } finally {

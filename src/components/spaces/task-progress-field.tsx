@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { setTaskProgress } from "@/actions/work-week";
+import { offerParentClose } from "@/components/parent-close/parent-close-store";
 import { Label } from "@/components/ui/label";
 import { toastActionError } from "@/lib/toast-helpers";
 import { panelProgress, parsePercentInput, type PanelChecklistEntry } from "@/lib/work-week/panel-progress";
@@ -62,6 +63,7 @@ export function TaskProgressField({ task, status, progress, subtasks, onSaved }:
       const completed = result.status === "DONE" && status !== "DONE";
       toast.success(completed ? t("tienDo100DaChuyen") : t("daCapNhatTienDo", { progress: result.progress }));
       router.refresh();
+      offerParentClose(result.parentReadyToClose); // OGS-239: việc con cuối cùng lên 100% → hỏi "Đóng luôn việc cha?".
     } catch (err) {
       setSaved(before);
       toastActionError(err, t("khongCapNhatDuocTien"));

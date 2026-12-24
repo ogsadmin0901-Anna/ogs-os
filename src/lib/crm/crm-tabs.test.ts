@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { ALL_SALES_PERMISSIONS } from "@/lib/sales/permissions";
 import { CRM_MENU_ITEMS, WEB_ONLY_CRM_TABS, crmMenu, hiddenSalesTabs } from "@/lib/crm/crm-tabs";
 
-test("CRM lõi: không ẩn tab nào theo quyền; đủ 8 mục (OGS-237 bỏ Chiến dịch), đúng nhóm và thứ tự", () => {
+test("CRM lõi: không ẩn tab nào theo quyền; đủ 7 mục (OGS-237 bỏ Chiến dịch, OGS-238 bỏ Cài đặt), đúng nhóm và thứ tự", () => {
   assert.deepEqual(hiddenSalesTabs([...ALL_SALES_PERMISSIONS]), []);
   assert.deepEqual(hiddenSalesTabs(null), []);
   for (const permissions of [[...ALL_SALES_PERMISSIONS], null]) {
@@ -16,10 +16,12 @@ test("CRM lõi: không ẩn tab nào theo quyền; đủ 8 mục (OGS-237 bỏ C
       [
         ["Khách hàng", ["Khách hàng", "Timeline"]],
         ["Bán hàng", ["Pipeline", "Sheets"]],
-        ["Khác", ["Backlog", "Dashboard", "Tìm kiếm", "Cài đặt"]],
+        ["Khác", ["Backlog", "Dashboard", "Tìm kiếm"]],
       ],
     );
-    assert.equal(menu.flatMap((g) => g.items).length, 8);
+    assert.equal(menu.flatMap((g) => g.items).length, 7);
+    // OGS-238: menu app không còn mục Cài đặt (cài đặt space mở từ Hệ thống → Không gian trên Web).
+    assert.equal(menu.flatMap((g) => g.items).some((i) => i.key === "settings" || i.webPath === "/settings"), false);
   }
 });
 

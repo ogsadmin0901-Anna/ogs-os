@@ -22,15 +22,6 @@ function Breadcrumb() {
   );
 }
 
-/** Nút "← Quay lại" cuối trang (Mockup V6.3 — OGS-241): cùng thành phần + logic với nút ở hàng breadcrumb; chỉ hiện ở trang con. */
-function BottomBackButton() {
-  return (
-    <Suspense fallback={null}>
-      <BackButton placement="bottom" />
-    </Suspense>
-  );
-}
-
 /** Banner theo URL (OGS-71); fallback khi chưa đọc được ?view= — cùng banner, chỉ không có chip. */
 function Banner({ spaces }: { spaces: readonly ShellSpace[] }) {
   const pathname = usePathname();
@@ -62,7 +53,7 @@ const PAD = "px-[var(--os-content-px-mobile)] pt-[var(--os-content-px-mobile)] p
 /**
  * Vùng nội dung của khung (Mockup V3 — OGS-71; theme tối giản — OGS-183): nền trang, lề 24px, breadcrumb "OGS OS › …" cách header
  * 12px, tiêu đề trang, nội dung, chân trang nhỏ. 09 Chat: cao bằng phần còn lại của màn hình (danh sách tin tự cuộn bên trong).
- * Trang con có thêm nút Quay lại ở cuối trang (OGS-241).
+ * Nút Quay lại (OGS-241) ở MỌI trang, 1 chỗ: góc trên trái, cạnh breadcrumb (Chat: cùng chỗ, trong ChatCrumb).
  * Điện thoại (< 768px): không có chuỗi breadcrumb, chỉ giữ nút Quay lại (OGS-100); tiêu đề trang 26px hiện ở đầu nội dung (OGS-183 —
  * thanh trên chỉ còn logo / tên space). Riêng Chat ẩn tiêu đề trên điện thoại để khung tin nhắn đủ cao.
  */
@@ -87,18 +78,25 @@ export function MainContent({ children, spaces }: { children: React.ReactNode; s
       <Breadcrumb />
       <Banner spaces={spaces} />
       {children}
-      <BottomBackButton />
       <PageFooter appName={appName} />
     </div>
   );
 }
 
-/** Chat: breadcrumb tĩnh (breadcrumb theo đường đi ẩn ở /chat — tên kênh đã có trên đầu khung chat). */
+/**
+ * Chat: breadcrumb tĩnh (breadcrumb theo đường đi ẩn ở /chat — tên kênh đã có trên đầu khung chat) + nút Quay lại cùng chỗ, cùng kiểu
+ * như mọi trang (OGS-241). Điện thoại chỉ có nút.
+ */
 function ChatCrumb({ appName }: { appName: string }) {
   const t = useTranslations("components.mainContent");
   return (
-    <nav aria-label={t("breadcrumb")} className="mb-3 hidden text-[11px] text-[var(--os-muted)] md:block">
-      {appName} <span aria-hidden>›</span> <span className="font-medium text-slate-700">{t("chat")}</span>
+    <nav aria-label={t("breadcrumb")} className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--os-muted)]">
+      <Suspense fallback={null}>
+        <BackButton />
+      </Suspense>
+      <span className="hidden md:inline">
+        {appName} <span aria-hidden>›</span> <span className="font-medium text-slate-700">{t("chat")}</span>
+      </span>
     </nav>
   );
 }

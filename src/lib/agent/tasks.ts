@@ -73,7 +73,7 @@ import { logSubtaskChanges } from "@/lib/subtask-activity";
 import { assignerOf } from "@/lib/agent/assignment-chain";
 import { devBotIdsAmong, loadAssignmentHistory } from "@/lib/agent/assignment-history";
 import { claimBlockReason } from "@/lib/agent/dev-takeover-model";
-import { checklistSync, isWorkingState, parentCompletesAfterSubtaskDone, stateMismatch, workStatusAfter } from "@/lib/agent/subtask-transition-model";
+import { checklistSync, isWorkingState, stateMismatch, workStatusAfter } from "@/lib/agent/subtask-transition-model";
 import { OPEN_STATUS, isClosedStatus } from "@/lib/work-item-status";
 import { normalizeTaskCode } from "@/lib/work-item-task-code";
 
@@ -823,7 +823,7 @@ function touchesWorkflow(from: AiState | null, to: AiState): boolean {
 
 /**
  * Việc vừa sang ai:xong do NGƯỜI (Duyệt code khi quy trình tắt bước gộp — actions/code-review.ts): như bot đi ai:xong ở transitionTask —
- * subtask Xong (+ việc cha tự Xong khi mọi subtask 100%); work item giao bot: subtask của bot Xong, việc Xong khi bot làm cả US hoặc
+ * subtask Xong (việc cha KHÔNG tự Xong — OGS-239); work item giao bot: subtask của bot Xong, việc Xong khi bot làm cả US hoặc
  * checklist đủ 100%; work item giao người / chưa giao: việc Xong.
  */
 export async function settleAiDone(tx: Prisma.TransactionClient, ref: TaskRef, userId: string): Promise<void> {
@@ -846,28 +846,20 @@ export async function assigneeBotOf(tx: Prisma.TransactionClient, workItemId: st
 }
 
 /**
- * Subtask giao thẳng cho bot đổi bước: bước đang làm → subtask TO DO thành Đang làm; Xong → subtask Xong (100%, còn lại 0) rồi việc cha
- * tự Xong nếu mọi subtask đã 100% (luật checklist — parentCompletesAfterSubtaskDone). Có lịch sử subtask_activity / task_activity.
+ * Subtask giao thẳng cho bot đổi bước: bước đang làm → subtask TO DO thành Đang làm; Xong → subtask Xong (100%, còn lại 0). Có lịch sử
+ * subtask_activity / task_activity. OGS-239: việc cha KHÔNG tự Xong khi mọi subtask đã xong (không có người để hỏi) — người đóng việc cha.
  */
 async function syncSubtaskStatus(
   tx: Prisma.TransactionClient,
   ref: Extract<TaskRef, { kind: "subtask" }>,
   botId: string,
   to: AiState,
-): Promise<{ status?: "DONE" | "IN_PROGRESS"; parentStatus?: "DONE" | "bug-open" }> {
-  const parent = await tx.workItem.findUnique({
-    where: { id: ref.parentId },
-    select: { status: true, subtasks: { select: { id: true, status: true, progress: true } } },
-  });
-  const sub = parent?.subtasks.find((s) => s.id === ref.id);
+): Promise<{ status?: "DONE" | "IN_PROGRESS" }> {
+  const sub = await tx.subtask.findUnique({ where: { id: ref.id }, select: { status: true } });
   const next = sub ? workStatusAfter(to, sub.status) : null;
-  if (!parent || !sub || !next) return {};
+  if (!sub || !next) return {};
   if (next === "IN_PROGRESS") return (await markInProgress(tx, ref, botId)) === "IN_PROGRESS" ? { status: next } : {};
-  const done = await markDone(tx, ref, botId);
-  if (done !== "DONE") return {};
-  if (!parentCompletesAfterSubtaskDone(parent.status, parent.subtasks, ref.id)) return { status: "DONE" };
-  const parentDone = await markDone(tx, { kind: "workItem", id: ref.parentId, spaceId: ref.spaceId }, botId);
-  return { status: "DONE", ...(parentDone !== "unchanged" && { parentStatus: parentDone }) };
+  return (await markDone(tx, ref, botId)) === "DONE" ? { status: "DONE" } : {};
 }
 
 const BOT_MARK = { select: { id: true }, take: 1 } as const;

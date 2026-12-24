@@ -43,7 +43,8 @@ import {
   type ApprovalLevel,
   type ApprovalStepState,
 } from "@/lib/task-approval-model";
-import { REVIEW_ITEM_SELECT, reviewItemCode, reviewItemHref } from "@/lib/task-review-server";
+import { REVIEW_ITEM_SELECT, reviewItemCode } from "@/lib/task-review-server";
+import { workerItemLink } from "@/lib/my-work-item/my-work-item-link-server";
 import { approvalActorOf, approvalStateOf, ceoFlagsOf, ceoRecipientIds } from "@/lib/task-approval-server";
 import { updateWorkItem } from "./work-items";
 
@@ -340,7 +341,7 @@ export async function submitTaskForReview(input: SubmitReviewInput): Promise<{ f
         type: "task_review_request",
         title: toCeo ? APPROVAL_NOTICE.ceoTitle(reviewItemCode(row), row.title) : REVIEW_NOTICE.requestTitle(reviewItemCode(row), row.title),
         message: toCeo ? APPROVAL_NOTICE.submitCeoMessage(actor?.name ?? "") : REVIEW_NOTICE.requestMessage(actor?.name ?? ""),
-        link: reviewItemHref(row),
+        link: await workerItemLink(row.spaceId, row.id),
       });
     }
   } catch (err) {
