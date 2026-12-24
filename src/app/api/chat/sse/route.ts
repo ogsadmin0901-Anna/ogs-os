@@ -176,7 +176,7 @@ async function openRealtimeStream(
       send({ type: "resync" });
       pushCount();
     }),
-    // Locked / deleted while the stream is open → tell the client, then close.
+    // Locked / deleted / password reset (OGS-236) while the stream is open → tell the client, then close.
     watchActiveUser(sink, userId, { type: "session_ended" } satisfies RealtimeEvent),
   ];
 

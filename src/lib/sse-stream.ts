@@ -102,19 +102,23 @@ export function createSseResponse(signal: AbortSignal, setup: SseSetup): Respons
 }
 
 /**
- * Re-check every REALTIME_SESSION_CHECK_MS that the stream's user still exists
- * and is not locked — the 30-day JWT is not revoked when an account is locked
- * or deleted, so an open stream must not outlive the account. When it ended:
+ * Re-check every REALTIME_SESSION_CHECK_MS that the stream's user still exists,
+ * is not locked, and has not had their password reset by an admin since the
+ * stream opened (OGS-236 — that reset cuts every earlier session) — the 30-day
+ * JWT is not revoked when an account is locked or deleted, so an open stream
+ * must not outlive the account / session. When it ended:
  * send `endEvent` (if any), then close the stream. A failed check (DB hiccup)
  * keeps the stream and retries on the next tick. Returns the stop function
  * (call it from the stream's teardown).
  */
 export function watchActiveUser(sink: SseSink, userId: string, endEvent?: unknown): () => void {
   let inFlight = false;
+  // The caller verified the session just before opening the stream → a password reset after this moment revokes it.
+  const openedAtMs = Date.now();
   const timer = setInterval(() => {
     if (inFlight || sink.closed) return;
     inFlight = true;
-    isActiveUser(userId)
+    isActiveUser(userId, openedAtMs)
       .then((active) => {
         if (active || sink.closed) return;
         if (endEvent !== undefined) sink.send(endEvent);

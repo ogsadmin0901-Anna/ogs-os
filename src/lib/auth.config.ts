@@ -31,6 +31,9 @@ export const authConfig = {
       if (user) {
         token.id = user.id;
         token.role = user.role as UserRole;
+        // OGS-236: mốc đăng nhập (ms) — Admin / CEO đặt lại mật khẩu sau mốc này thì phiên bị cắt (src/lib/require-auth.ts).
+        // Không dùng token.iat: Auth.js ký lại JWT (iat mới) mỗi lần gia hạn phiên.
+        token.loginAt = Date.now();
       }
       return token;
     },
@@ -38,6 +41,7 @@ export const authConfig = {
       if (session.user) {
         session.user.id = token.id as string;
         session.user.role = token.role as UserRole;
+        session.user.loginAt = typeof token.loginAt === "number" ? token.loginAt : undefined;
       }
       return session;
     },
