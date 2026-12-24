@@ -637,7 +637,7 @@
       "chienDich": "Campaign",
       "lyDoThatBai": "Loss reason",
       "sua": "Edit",
-      "khachHangCRM": "Customers & CRM",
+      "khachHangCRM": "Customers",
       "baoCaoTaiChinh": "Reports & Finance",
       "chiTiet": "Details",
       "spaces": "Spaces",
@@ -12184,7 +12184,7 @@
     "nav": {
       "label": {
         "my-work": "My work",
-        "crm": "Customers & CRM",
+        "crm": "Customers",
         "projects": "Projects & Tasks",
         "ceo": "CEO overview",
         "commerce": "Commerce Operations",

@@ -637,7 +637,7 @@
       "chienDich": "Chiến dịch",
       "lyDoThatBai": "Lý do thất bại",
       "sua": "Sửa",
-      "khachHangCRM": "Khách hàng & CRM",
+      "khachHangCRM": "Khách hàng",
       "baoCaoTaiChinh": "Báo cáo & Tài chính",
       "chiTiet": "Chi tiết",
       "spaces": "Không gian",
@@ -12184,7 +12184,7 @@
     "nav": {
       "label": {
         "my-work": "Việc của tôi",
-        "crm": "Khách hàng & CRM",
+        "crm": "Khách hàng",
         "projects": "Dự án & Công việc",
         "ceo": "Tổng quan CEO",
         "commerce": "Vận hành thương mại",

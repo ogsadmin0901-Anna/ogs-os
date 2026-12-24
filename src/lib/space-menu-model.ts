@@ -20,6 +20,8 @@ export const SPACE_MENU_CODES = [
   "feedback",
   // Space CRM (khách hàng là trung tâm — docs/crm-sales/DESIGN.md).
   "customers",
+  // OGS-237: tab Chiến dịch đã bỏ khỏi space CRM — giữ mã để cấu hình Menu đã lưu / gửi lên có "campaigns" không lỗi
+  // (loại space nào cũng không có mục này nên bị bỏ qua khi hiển thị, Cài đặt → Menu không hiện).
   "campaigns",
   "pipeline",
   "sheets",
@@ -80,15 +82,15 @@ const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
 ];
 
 /**
- * Menu space CRM: Khách hàng (Danh sách / Sheet), Dự án khách, Chiến dịch, Pipeline + Sheets (cùng dữ liệu deal), Dashboard.
+ * Menu space CRM: Khách hàng (Danh sách / Sheet), Dự án khách, Pipeline + Sheets (cùng dữ liệu deal), Dashboard.
  * OGS-131: space Clients chứa cả việc làm cho khách — tab Board đổi tên "Việc" (bộ chuyển Người | Agent AI như OGS-118), thêm "Dự án".
+ * OGS-237: bỏ tab Chiến dịch (trang /campaigns vẫn còn để xem dữ liệu cũ, chỉ không có lối vào trên thanh tab).
  */
 const CRM_ITEMS: readonly SpaceMenuItem[] = [
   { code: "backlog", label: "Backlog", suffix: "" },
   { code: "board", label: "Việc", suffix: "/board", labelKey: "work" },
   { code: "customers", label: "Khách hàng", suffix: "/customers" },
   { code: "projects", label: "Dự án", suffix: "/projects" },
-  { code: "campaigns", label: "Chiến dịch", suffix: "/campaigns" },
   { code: "pipeline", label: "Pipeline", suffix: "/pipeline" },
   // Sheets (sheet "Sale Funnel") = Pipeline dạng bảng — cùng dữ liệu deal, đặt cạnh nhau.
   { code: "sheets", label: "Sheets", suffix: "/sheets" },

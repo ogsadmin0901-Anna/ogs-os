@@ -118,7 +118,7 @@ test("tên mục hiện cho người dùng chỉ có chữ, không có số 01�
   assert.deepEqual(APP_NAV_ITEMS.map(appNavTitle), [
     "Việc của tôi",
     "Tất cả việc",
-    "Khách hàng & CRM",
+    "Khách hàng",
     "Dự án & Công việc",
     "Tổng quan CEO",
     "Commerce Operations",
@@ -135,7 +135,7 @@ test("banner: mục 01–09 chỉ hiện tên, không số; trang cũ lấy tên
   assert.deepEqual(bannerFor("/spaces/c-1/customers", "", SPACES, "OGS OS"), {
     key: "crm",
     eyebrow: "OGS OS / Khách hàng",
-    title: "Khách hàng & CRM",
+    title: "Khách hàng",
   });
   assert.equal(bannerFor("/data-hub", "", SPACES, "OGS OS").title, "Hệ thống");
   assert.equal(bannerFor("/calendar", "view=tasks", SPACES, "OGS OS").title, "Việc của tôi");

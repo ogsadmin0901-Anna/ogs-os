@@ -67,7 +67,7 @@ test("nhân viên: chặn space loại Dự án (SCRUM / DISCOVERY), không ch�
     assert.equal(isSpaceTypeBlocked(blockedSpaceTypesOf(g), "CRM"), false);
     const nav = navOf(g);
     for (const hidden of ["projects", "data-hub", "hr"]) assert.equal(nav.includes(hidden as never), false, `${role}: ${nav.join(",")}`);
-    // Khách hàng & CRM, Chat vẫn còn.
+    // Khách hàng, Chat vẫn còn.
     assert.ok(nav.includes("crm") && nav.includes("chat"), `${role}: ${nav.join(",")}`);
   }
   // Commerce Operations giữ cho vai trò Vận hành (bình luận 11/12).

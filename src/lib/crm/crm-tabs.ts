@@ -46,7 +46,7 @@ export interface CrmMenuGroup {
 /** Mục CRM theo nhóm và thứ tự hiển thị trên app (spec EXC-1468 mục 6; EXC-1564 thêm Dashboard). */
 export const CRM_MENU_ITEMS: readonly CrmMenuItem[] = [
   { key: "customers", label: "Khách hàng", group: "customers", webPath: "/customers", native: true },
-  { key: "campaigns", label: "Chiến dịch", group: "customers", webPath: "/campaigns", native: false },
+  // OGS-237: bỏ mục Chiến dịch (khớp thanh tab Web).
   { key: "timeline", label: "Timeline", group: "customers", webPath: "/timeline", native: false },
   { key: "pipeline", label: "Pipeline", group: "sales", webPath: "/pipeline", native: true },
   { key: "sheets", label: "Sheets", group: "sales", webPath: "/sheets", native: false },

@@ -30,10 +30,22 @@ test("baseSpaceMenu: space có bảng Feedback → Discovery mở /feedback, kh�
 
 test("baseSpaceMenu: space CRM = bộ tab CRM (không có Sprints / Releases / Discovery)", () => {
   const base = baseSpaceMenu("CRM", false);
-  assert.deepEqual(labels(base), ["Backlog", "Việc", "Khách hàng", "Dự án", "Chiến dịch", "Pipeline", "Sheets", "Timeline", "Dashboard", "Search", "Settings"]);
-  assert.deepEqual(suffixes(base), ["", "/board", "/customers", "/projects", "/campaigns", "/pipeline", "/sheets", "/timeline", "/dashboard", "/search", "/settings"]);
+  assert.deepEqual(labels(base), ["Backlog", "Việc", "Khách hàng", "Dự án", "Pipeline", "Sheets", "Timeline", "Dashboard", "Search", "Settings"]);
+  assert.deepEqual(suffixes(base), ["", "/board", "/customers", "/projects", "/pipeline", "/sheets", "/timeline", "/dashboard", "/search", "/settings"]);
   // OGS-131: tab Board của Clients tên "Việc" — bản dịch theo khoá riêng, không theo mã "board" (tên "Bảng" của space Scrum).
   assert.equal(base.find((t) => t.code === "board")?.labelKey, "work");
+});
+
+test("OGS-237: space CRM không còn tab Chiến dịch — cấu hình Menu cũ có campaigns vẫn mở bình thường, Cài đặt → Menu không hiện mục", () => {
+  const base = baseSpaceMenu("CRM", false);
+  assert.equal(base.some((t) => t.code === "campaigns"), false);
+  const saved = parseSpaceMenuConfig({ order: ["customers", "campaigns", "board", "backlog"], hidden: ["campaigns", "timeline"] });
+  assert.deepEqual(applySpaceMenuConfig(base, saved).map((t) => t.code), [
+    "customers", "board", "backlog", "projects", "pipeline", "sheets", "dashboard", "search", "settings",
+  ]);
+  assert.equal(arrangeSpaceMenu(base, saved).some((t) => t.code === "campaigns"), false);
+  // Lưu lại cấu hình cũ (có campaigns) không lỗi.
+  assert.equal(validateSpaceMenuConfigInput({ order: ["campaigns"], hidden: ["campaigns"] }).ok, true);
 });
 
 test("bộ tab CRM khớp bản đối chiếu CRM_DEFAULT_TABS trong space-tab-nav.tsx (menu app đọc bản đó)", () => {
