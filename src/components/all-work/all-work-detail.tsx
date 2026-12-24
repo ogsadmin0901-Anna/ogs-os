@@ -6,6 +6,7 @@ import { RichTextEditor } from "@/components/rich-text-editor";
 import { useFormat } from "@/components/i18n/use-format";
 import { workKey } from "@/lib/all-work/all-work-model";
 import type { AllWorkDetailData } from "@/lib/all-work/all-work-queries";
+import { displayAreaOf, isWorkArea } from "@/lib/tasks/task-area-model";
 import { StatusChip } from "./all-work-list";
 
 // Chi tiết việc CHỈ XEM của "Tất cả việc" (OGS-141): mở được mọi việc (kể cả không gian chưa là thành viên, việc có Mức bảo mật) với
@@ -43,6 +44,7 @@ export function AllWorkDetail({ item, access }: { item: AllWorkDetailData; acces
   const key = workKey(item);
   const project = item.projectGroup?.project ?? item.parent?.projectGroup?.project ?? null;
   const spaceHref = item.space ? `/spaces/${item.space.id}/work-items/${item.id}` : null;
+  const area = displayAreaOf(isWorkArea(item.area) ? item.area : null, item.space?.key);
   const none = <span className="text-slate-400">—</span>;
   const deadline = dateOnly(item.deadline);
   const startDate = dateOnly(item.startDate);
@@ -91,7 +93,8 @@ export function AllWorkDetail({ item, access }: { item: AllWorkDetailData; acces
 
       <Card title={t("thongTin")}>
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label={t("khongGianViec")}>{item.area ? tlArea(item.area) : none}</Field>
+          {/* OGS-243: việc cũ ghi OS mà nằm ở space People hiện là Nhân sự (chỉ đổi chữ). */}
+          <Field label={t("khongGianViec")}>{area ? tlArea(area) : none}</Field>
           <Field label={t("khongGian")}>{item.space?.name ?? none}</Field>
           <Field label={t("duAn")}>{project?.name ?? none}</Field>
           <Field label={t("khachHang")}>{item.customer?.name ?? item.crmCustomerLinks[0]?.customer.name ?? none}</Field>

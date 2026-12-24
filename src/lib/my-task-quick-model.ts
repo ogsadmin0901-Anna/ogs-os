@@ -1,7 +1,7 @@
 import { addDays, type Ymd } from "@/lib/calendar-time";
 import { duePatchOf, type DuePatch } from "@/lib/work-item-deadline-model";
 import { workspaceFor, type WorkAreaValue } from "@/lib/tasks/task-area-model";
-import { CLIENT_KEY, customerIdOfKey, clientSpaceKey, type PlanSpaceKey } from "@/lib/my-work-space-model";
+import { CLIENT_KEY, OS_SPACE_KEY, canonicalSpaceKey, customerIdOfKey, clientSpaceKey, type PlanSpaceKey } from "@/lib/my-work-space-model";
 
 // OGS-189 — thao tác nhanh trên màn Việc của tôi: ô tick, tấm ⋯ (sửa nhanh + "Dời sang ngày mai"), form "Việc mới". Luật THUẦN dùng
 // chung server (src/actions/my-task-quick.ts) và client (src/components/my-tasks/my-task-quick-*.tsx). Test: my-task-quick-model.test.ts.
@@ -102,7 +102,7 @@ export function quickSpaceOptions(areas: readonly QuickSetupArea[], customers: r
       continue;
     }
     if (row.spaces.length === 0) {
-      const spaceKey = area === "FINANCE" ? "finance_legal" : area === "PEOPLE" ? "people" : "business";
+      const spaceKey = area === "FINANCE" ? "finance_legal" : area === "PEOPLE" ? "people" : OS_SPACE_KEY;
       options.push({ value: `area:${area}`, area, spaceId: null, spaceKey, spaceName: null, customer: null, needsFullForm: false });
       continue;
     }
@@ -140,8 +140,9 @@ export interface QuickSpaceHint {
 
 function matchKey(options: readonly QuickSpaceOption[], key: PlanSpaceKey | null | undefined, spaceId?: string | null): QuickSpaceOption | null {
   if (!key) return null;
+  key = canonicalSpaceKey(key);
   if (customerIdOfKey(key)) return options.find((o) => o.value === key) ?? options.find((o) => o.value === CLIENT_KEY) ?? null;
-  const same = options.filter((o) => o.spaceKey === key);
+  const same = options.filter((o) => canonicalSpaceKey(o.spaceKey) === key);
   return (spaceId ? same.find((o) => o.spaceId === spaceId) : undefined) ?? same[0] ?? null;
 }
 
@@ -150,7 +151,7 @@ export function defaultQuickSpaceValue(options: readonly QuickSpaceOption[], hin
   const picked =
     matchKey(options, hint.groupKey, hint.spaceId) ??
     matchKey(options, hint.selectedKey) ??
-    options.find((o) => o.spaceKey === "business" && !o.needsFullForm) ??
+    options.find((o) => o.spaceKey === OS_SPACE_KEY && !o.needsFullForm) ??
     options.find((o) => !o.needsFullForm) ??
     options[0];
   return picked?.value ?? "";

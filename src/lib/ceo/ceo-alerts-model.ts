@@ -7,6 +7,8 @@
 //    ghi, id) với mức lúc xem ≥ mức hiện tại. Thẻ ẩn khỏi danh sách mặc định khi MỌI bản ghi đã xem → mức tăng hoặc có bản ghi mới thì
 //    thẻ hiện lại.
 //  - Commerce (CIR, NMV giảm): OS chưa có số → "Chưa có nguồn" (null), không bao giờ hiện 0.
+//  - OGS-243: nhóm theo 4 không gian của công ty — Tài chính (finance) · Khách hàng (commerce) · Nhân sự (people) · OS (project). Nhân sự
+//    chưa có loại cảnh báo nào (chờ Anna duyệt — US riêng) → luôn "Chưa có nguồn". Khoá nhóm giữ nguyên (API /api/v1/ceo-alerts trả `group`).
 
 import type { Translate } from "@/i18n/translate";
 import { ActionError } from "@/lib/action-error";
@@ -23,9 +25,17 @@ export const CEO_ALERT_TYPES = ["APPROVAL_WAIT", "LATE_RATE", "INVOICE_OVERDUE",
 export type CeoAlertType = (typeof CEO_ALERT_TYPES)[number];
 export const isCeoAlertType = (v: unknown): v is CeoAlertType => typeof v === "string" && (CEO_ALERT_TYPES as readonly string[]).includes(v);
 
-/** Thứ tự tab lọc theo Mockup: Tất cả · Commerce · Finance · Project. */
-export const CEO_ALERT_GROUPS = ["commerce", "finance", "project"] as const;
+/** Thứ tự tab lọc (OGS-243): Tất cả · Tài chính · Khách hàng · Nhân sự · OS. */
+export const CEO_ALERT_GROUPS = ["finance", "commerce", "people", "project"] as const;
 export type CeoAlertGroup = (typeof CEO_ALERT_GROUPS)[number];
+
+/** Không gian của hộp Tạo việc ứng với nhóm cảnh báo (OGS-243: OS → OS, Tài chính → Tài chính, Khách hàng → Khách hàng, Nhân sự → Nhân sự). */
+export const CEO_ALERT_GROUP_AREA: Readonly<Record<CeoAlertGroup, "FINANCE" | "CLIENTS" | "PEOPLE" | "INTERNAL">> = {
+  finance: "FINANCE",
+  commerce: "CLIENTS",
+  people: "PEOPLE",
+  project: "INTERNAL",
+};
 
 export const CEO_ALERT_GROUP_OF: Readonly<Record<CeoAlertType, CeoAlertGroup>> = {
   APPROVAL_WAIT: "project",
@@ -151,6 +161,8 @@ export interface ApprovalWaitFact {
   /** Lúc chuyển sang chờ CEO duyệt; null = không rõ (không tính). */
   submittedAt: Date | null;
   href: string | null;
+  /** Người trình (gợi ý Người làm khi tạo việc từ cảnh báo — OGS-243); null = không rõ. */
+  ownerId?: string | null;
 }
 
 export interface LatePersonFact {
@@ -171,6 +183,8 @@ export interface OverdueInvoiceFact {
   dueYmd: Ymd | null;
   /** Còn phải thu (gồm VAT − đã về OGS). */
   outstanding: number;
+  /** Người tạo hóa đơn (gợi ý Người làm — OGS-243). */
+  ownerId?: string | null;
 }
 
 export interface BudgetBurnFact {
@@ -184,6 +198,8 @@ export interface BudgetBurnFact {
   /** Đã dùng = đã cam kết + đã chi. */
   spent: number;
   href: string | null;
+  /** Người trình ngân sách (gợi ý Người làm — OGS-243). */
+  ownerId?: string | null;
 }
 
 export interface CeoAlertFacts {
@@ -246,7 +262,15 @@ export interface CeoAlert {
   /** Mở bản ghi gốc: 1 bản ghi → mở thẳng; nhiều → danh sách đã lọc. */
   href: string;
   detail: CeoAlertDetail;
+  /**
+   * Người làm gợi ý khi tạo việc từ thẻ (OGS-243): thẻ theo người → chính người đó; thẻ gom nhiều bản ghi → người tạo / người trình bản ghi
+   * đứng đầu thẻ (bản ghi nặng nhất) có người; không có → null (để trống).
+   */
+  assigneeHint: string | null;
 }
+
+/** Người đầu tiên (theo thứ tự trong thẻ) có id. */
+const firstOwner = (owners: readonly (string | null | undefined)[]): string | null => owners.find((o): o is string => !!o) ?? null;
 
 /** Khối "Chờ CEO duyệt" của tab Điều hành — danh sách đủ các mục chờ (OGS-190). */
 export const CEO_APPROVALS_LIST_HREF = "/ceo?tab=ops#ceo-ops-approvals";
@@ -284,6 +308,7 @@ function approvalAlert(facts: readonly ApprovalWaitFact[], threshold: number, no
     severity: maxSeverity(records.map((r) => r.severity)),
     records,
     href: items.length === 1 ? (items[0].f.href ?? CEO_APPROVALS_LIST_HREF) : CEO_APPROVALS_LIST_HREF,
+    assigneeHint: firstOwner(items.map((x) => x.f.ownerId)),
     detail: {
       type: "APPROVAL_WAIT",
       threshold,
@@ -308,6 +333,7 @@ function lateAlerts(people: readonly LatePersonFact[], threshold: number, month:
         severity,
         records: [{ sourceType: "user_month" as const, sourceId: `${p.userId}:${month}`, severity }],
         href: personTasksHref(p.userId),
+        assigneeHint: p.userId,
         detail: {
           type: "LATE_RATE" as const,
           threshold,
@@ -341,6 +367,7 @@ function invoiceAlert(facts: readonly OverdueInvoiceFact[], threshold: number, t
     severity: maxSeverity(records.map((r) => r.severity)),
     records,
     href: items.length === 1 ? invoiceAlertHref(items[0].f.id) : overdueInvoicesHref(today),
+    assigneeHint: firstOwner(items.map((x) => x.f.ownerId)),
     detail: {
       type: "INVOICE_OVERDUE",
       threshold,
@@ -383,6 +410,7 @@ function budgetAlert(facts: readonly BudgetBurnFact[], now: Date): CeoAlert | nu
     severity: maxSeverity(records.map((r) => r.severity)),
     records,
     href: items.length === 1 ? (items[0].f.href ?? CEO_BUDGETS_LIST_HREF) : CEO_BUDGETS_LIST_HREF,
+    assigneeHint: firstOwner(items.map((x) => x.f.ownerId)),
     detail: {
       type: "BUDGET_BURN",
       items: items.map(({ f, elapsed, used }) => ({
@@ -423,13 +451,17 @@ export function buildCeoAlerts(facts: CeoAlertFacts, thresholds: CeoAlertThresho
 
 // ---------- Nguồn từng nhóm ----------
 
-/** true = có nguồn số; false = "Chưa có nguồn". Commerce chưa có NMV / CIR thực tế → luôn false (spec mục 7). */
+/**
+ * true = có nguồn số; false = "Chưa có nguồn". Khách hàng (commerce) chưa có NMV / CIR thực tế → luôn false (spec mục 7). Nhân sự (people)
+ * chưa có loại cảnh báo nào (OGS-243 — chờ Anna duyệt) → luôn false.
+ */
 export type CeoAlertSources = Readonly<Record<CeoAlertGroup, boolean>>;
 
 export function sourcesOf(facts: CeoAlertFacts): CeoAlertSources {
   return {
-    commerce: false,
     finance: facts.invoices !== null || facts.budgets !== null,
+    commerce: false,
+    people: false,
     project: facts.approvals !== null || facts.latePeople !== null,
   };
 }
@@ -582,21 +614,32 @@ export interface CeoAlertTaskDraft {
   title: string;
   /** HTML cho ô Mô tả (RichTextEditor). */
   description: string;
+  /** Không gian chọn sẵn ở hộp Tạo việc (theo nhóm cảnh báo — OGS-243). */
+  area: (typeof CEO_ALERT_GROUP_AREA)[CeoAlertGroup];
+  /** Người làm gợi ý (null = để trống); hộp chỉ dùng khi người này có trong danh sách người làm của space. */
+  assigneeId: string | null;
 }
 
 /**
  * Nội dung điền sẵn của form Tạo việc: tiêu đề = tiêu đề thẻ; mô tả = các dòng (bản KHÔNG có số tiền — việc có thể giao cho người không
- * có quyền Finance) + dòng đề xuất + link bản ghi gốc. Người phụ trách để trống (CEO chọn).
+ * có quyền Finance) + dòng đề xuất + link chữ "Mở bản ghi gốc" (OGS-243 — không hiện đường dẫn thô). Không gian theo nhóm cảnh báo, Người làm
+ * gợi ý theo thẻ (CEO đổi được).
  */
-export function alertTaskDraft(text: CeoAlertText, href: string, t: Translate): CeoAlertTaskDraft {
+export function alertTaskDraft(
+  text: CeoAlertText,
+  alert: Pick<CeoAlert, "href" | "group" | "assigneeHint">,
+  t: Translate,
+): CeoAlertTaskDraft {
   const lines = text.lines.map((l) => `<li>${escapeHtml(l)}</li>`).join("");
   return {
     title: text.title.slice(0, 250),
     description: [
       `<ul>${lines}</ul>`,
       `<p><strong>${escapeHtml(t("aiDeXuat"))}</strong> ${escapeHtml(text.suggestion)}</p>`,
-      `<p>${escapeHtml(t("task.source"))} <a href="${escapeHtml(href)}">${escapeHtml(href)}</a></p>`,
+      `<p><a href="${escapeHtml(alert.href)}">${escapeHtml(t("actions.open"))}</a></p>`,
     ].join(""),
+    area: CEO_ALERT_GROUP_AREA[alert.group],
+    assigneeId: alert.assigneeHint,
   };
 }
 

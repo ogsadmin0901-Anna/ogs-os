@@ -139,3 +139,11 @@ test("OGS-235 AC3: Tạo việc điền sẵn Người làm = người tạo khi
   assert.equal(defaultQuickAssignee(undefined, members), "");
   assert.equal(defaultQuickAssignee("sang", []), "");
 });
+
+test("OGS-243: Tạo việc từ cảnh báo — Người làm gợi ý nếu có trong danh sách chọn, không thì về người tạo", () => {
+  const members = [{ id: "sang" }, { id: "an" }];
+  assert.equal(defaultQuickAssignee("sang", members, "an"), "an");
+  assert.equal(defaultQuickAssignee("sang", members, "nguoi-ngoai"), "sang");
+  assert.equal(defaultQuickAssignee("admin", members, "nguoi-ngoai"), "");
+  assert.equal(defaultQuickAssignee("sang", members, null), "sang");
+});

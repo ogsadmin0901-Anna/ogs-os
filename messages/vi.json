@@ -1528,7 +1528,7 @@
         "phanTramDoanhThu": "% doanh thu"
       },
       "aiAlerts": {
-        "subtitle": "Cảnh báo cần xử lý của Dự án, Tài chính và Thương mại, kèm đề xuất và nút tạo việc.",
+        "subtitle": "Cảnh báo cần xử lý của Tài chính, Khách hàng, Nhân sự và OS, kèm đề xuất và nút tạo việc.",
         "dangTai": "Đang tính cảnh báo…",
         "error": {
           "title": "Chưa tải được cảnh báo",
@@ -1540,9 +1540,10 @@
           "chuaCoNguon": "Chưa có nguồn"
         },
         "group": {
-          "commerce": "Thương mại",
           "finance": "Tài chính",
-          "project": "Dự án"
+          "commerce": "Khách hàng",
+          "people": "Nhân sự",
+          "project": "OS"
         },
         "cards": {
           "aria": "Số cảnh báo",
@@ -1550,7 +1551,12 @@
           "chuaCoNguon": "Chưa có nguồn",
           "hintHigh": "Cần xử lý trước",
           "hintGroup": "Cảnh báo đang hiện",
-          "hintNoSource": "OS chưa có số NMV, CIR thực tế"
+          "hintNoSource": {
+            "finance": "Chưa đọc được số Tài chính",
+            "commerce": "OS chưa có số NMV, CIR thực tế",
+            "people": "Chưa có loại cảnh báo Nhân sự",
+            "project": "Chưa đọc được số việc, chờ duyệt"
+          }
         },
         "severity": {
           "LOW": "Thấp",
@@ -1574,7 +1580,10 @@
         "empty": "Không có cảnh báo",
         "emptyHint": "Số liệu trong nhóm này đang nằm trong ngưỡng.",
         "noSource": {
-          "commerce": "OS chưa có số NMV và CIR thực tế, nên chưa tính được cảnh báo Thương mại.",
+          "finance": "Chưa đọc được hóa đơn và ngân sách, nên chưa tính được cảnh báo Tài chính.",
+          "commerce": "OS chưa có số NMV và CIR thực tế, nên chưa tính được cảnh báo Khách hàng.",
+          "people": "Chưa có loại cảnh báo Nhân sự. Danh sách cảnh báo đang chờ CEO duyệt.",
+          "project": "Chưa đọc được số việc và mục chờ duyệt, nên chưa tính được cảnh báo OS.",
           "approvals": "Mục chờ CEO duyệt: chưa có nguồn — tài khoản này không có hàng chờ duyệt."
         },
         "kind": {
@@ -6236,6 +6245,9 @@
         "khongGian": "Không gian",
         "noiLuu": "Nơi lưu",
         "chonNoiLuu": "Chọn nơi lưu",
+        "chonNoiLuuTruoc": "Chọn nơi lưu trước",
+        "boNgayLam": "Bỏ ngày làm",
+        "dinhDangNgay": "ngày/tháng/năm",
         "chonKhongGian": "Chọn Không gian cho việc",
         "khongCoNoiLuu": "Chưa có nơi lưu nào bạn tạo được việc ở Không gian này — nhờ Quản trị cấp quyền",
         "chonNhan": "Chọn nhãn của khách"
@@ -13247,13 +13259,13 @@
       "CLIENTS": "Khách hàng",
       "FINANCE": "Tài chính",
       "PEOPLE": "Nhân sự",
-      "INTERNAL": "Nội bộ"
+      "INTERNAL": "OS"
     },
     "workWorkspace": {
-      "business": "Nội bộ – Kinh doanh",
-      "ai_os": "Nội bộ – Ogs OS",
+      "business": "OS",
+      "ai_os": "OS",
       "client": "Khách hàng",
-      "finance_legal": "Tài chính – Pháp lý",
+      "finance_legal": "Tài chính",
       "people": "Nhân sự"
     },
     "brandChannel": {

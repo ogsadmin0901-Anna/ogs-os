@@ -67,6 +67,7 @@ import {
   type QuickCreateExtra,
 } from "@/components/quick-create/quick-create-extra-fields";
 import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-warning";
+import { DmyDatePicker } from "@/components/ui/dmy-date-picker";
 import {
   EMPTY_RECURRENCE,
   QuickCreateRecurrenceFields,
@@ -282,11 +283,14 @@ function newIdempotencyKey(): string {
 }
 
 /**
- * Hộp Tạo việc — OGS-171: ô Không gian đặt đầu tiên (chỉ Không gian vai trò được phép — getTaskCreateSetup). Clients: Khách → Nhãn →
- * Dự án / Dịch vụ; Finance / People: space HR & FIN; Nội bộ: space dự án đã là thành viên (tự chọn nếu chỉ có 1). Đổi Không gian → xoá
- * các ô phía dưới; đổi khách → xoá Nhãn, Dự án, Dịch vụ. Lưu gửi kèm khoá chống trùng; nút Lưu khoá trong lúc gửi.
+ * Hộp Tạo việc — OGS-171: ô Không gian đặt đầu tiên (chỉ Không gian vai trò được phép — getTaskCreateSetup). OGS-243: đúng 4 Không gian
+ * Khách hàng · Tài chính · Nhân sự · OS. Khách hàng: Khách → Nhãn → Dự án / Dịch vụ; Tài chính: space HR & FIN; Nhân sự: space People;
+ * OS: space OGS OS. Không gian chỉ có 1 space → không hiện bước "Nơi lưu", chọn xong là ô Người làm mở ngay; ô Người làm còn khoá → dòng
+ * nhắc chọn Không gian / Nơi lưu trước. Đổi Không gian → xoá các ô phía dưới; đổi khách → xoá Nhãn, Dự án, Dịch vụ. Lưu gửi kèm khoá chống
+ * trùng; nút Lưu khoá trong lúc gửi. Ô Ngày làm hiện dd/mm/yyyy.
  * `project` (OGS-62, đang ở trang dự án) → điền sẵn dự án (việc vào Epic chung — OGS-163). `prefill` (hồ sơ khách) → Clients + khách.
- * `initial` (OGS-192, Tạo việc từ cảnh báo CEO) → điền sẵn Tên + Mô tả (HTML); người làm vẫn để trống. Chỉ tạo việc khi bấm Lưu.
+ * `initial` (OGS-192, Tạo việc từ cảnh báo CEO) → điền sẵn Tên + Mô tả (HTML) + Người làm gợi ý (OGS-243 — chỉ khi người đó có trong danh
+ * sách người làm của space). Chỉ tạo việc khi bấm Lưu.
  */
 export function QuickCreateDialog({
   onClose,
@@ -299,7 +303,7 @@ export function QuickCreateDialog({
   onCreated: (created: QuickCreateResult) => void;
   project?: QuickCreateMenu["project"];
   prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string; brandId?: string; projectId?: string } | null;
-  initial?: { title?: string; description?: string } | null;
+  initial?: { title?: string; description?: string; assigneeId?: string | null } | null;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateButton");
   const tlArea = useTranslations("common.workArea");
@@ -312,6 +316,8 @@ export function QuickCreateDialog({
   const typeLabelId = useId();
   const assigneeLabelId = useId();
   const startDateId = useId();
+  const assigneeHintId = useId();
+  const assigneeSuggestion = initial?.assigneeId ?? null;
   const projectLabelId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
 
@@ -394,12 +400,15 @@ export function QuickCreateDialog({
         if (!alive) return;
         setOptionsState({ spaceId, status: "ready", ...options });
         // OGS-235: Người làm mặc định = người tạo (có trong danh sách chọn của space) — người dùng vẫn đổi / bỏ giao được.
-        setAssigneeId((current) => current || defaultQuickAssignee(options.viewerId, options.members));
+        // OGS-243: mở từ cảnh báo → gợi ý người của cảnh báo (nếu là người làm được của space).
+        setAssigneeId((current) => current || defaultQuickAssignee(options.viewerId, options.members, assigneeSuggestion));
       })
       .catch(() => alive && setOptionsState({ spaceId, status: "error", ...NO_OPTIONS }));
     return () => {
       alive = false;
     };
+    // assigneeSuggestion cố định trong 1 lần mở hộp.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spaceId]);
 
   useEffect(() => {
@@ -464,6 +473,8 @@ export function QuickCreateDialog({
     [options?.members, tr],
   );
   const pendingPlaceholder = (ready: string) => (!spaceId ? tr("chonSpaceTruoc") : options?.status === "loading" ? tr("dangTai") : ready);
+  // OGS-243: ô Người làm còn khoá vì chưa có nơi lưu → dòng nhắc (không để mờ mà không lời giải thích).
+  const assigneeLockedHint = !spaceId ? (!target.area ? tr("chonSpaceTruoc") : areaSpaces.length > 1 ? tr("chonNoiLuuTruoc") : null) : null;
   const privateBlocked = privateAssigneeBlocked({ isPrivate, assigneeId, ownerId: options?.viewerId });
   // Thiếu Không gian / khách / nhãn KHÔNG khoá nút: bấm Tạo → báo ngay dưới ô (AC1). Chỉ khoá khi thiếu tên / đang gửi.
   const needsType = (space?.types.length ?? 0) > 1;
@@ -616,17 +627,14 @@ export function QuickCreateDialog({
               </div>
             )}
 
-            {target.area && areaSpaces.length > 0 && (
+            {/* OGS-243: Không gian chỉ có 1 space → bỏ bước "Nơi lưu" (space tự chọn); chỉ hiện ô chọn khi có nhiều space. */}
+            {target.area && (areaSpaces.length > 1 || needsType) && (
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="min-w-0">
-                  <span id={spaceLabelId} className={LABEL}>
-                    {tr("noiLuu")} <span className="text-red-600">*</span>
-                  </span>
-                  {areaSpaces.length === 1 ? (
-                    <p aria-labelledby={spaceLabelId} className="flex h-10 items-center truncate rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm text-slate-700">
-                      {areaSpaces[0].name}
-                    </p>
-                  ) : (
+                {areaSpaces.length > 1 && (
+                  <div className="min-w-0" data-quick-create-space>
+                    <span id={spaceLabelId} className={LABEL}>
+                      {tr("noiLuu")} <span className="text-red-600">*</span>
+                    </span>
                     <CustomSelect
                       value={spaceId}
                       onChange={onSpaceChange}
@@ -637,8 +645,8 @@ export function QuickCreateDialog({
                       // Đang gắn dự án → space theo dự án (bỏ gắn để chọn space khác).
                       disabled={saving || inProject}
                     />
-                  )}
-                </div>
+                  </div>
+                )}
                 {needsType && (
                   <div className="min-w-0">
                     <span id={typeLabelId} className={LABEL}>
@@ -712,23 +720,29 @@ export function QuickCreateDialog({
                   onChange={setAssigneeId}
                   options={assigneeOptions}
                   placeholder={pendingPlaceholder(tr("chuaGiao"))}
-                  aria-labelledby={assigneeLabelId}
+                  aria-labelledby={assigneeLockedHint ? `${assigneeLabelId} ${assigneeHintId}` : assigneeLabelId}
                   alwaysSearchable
                   emptyText={tr("khongCoAiKhop")}
                   disabled={!spaceId || saving || !optionsReady}
                 />
+                {assigneeLockedHint && (
+                  <p id={assigneeHintId} className="mt-1 text-[12px] text-slate-600" data-assignee-locked-hint>
+                    {assigneeLockedHint}
+                  </p>
+                )}
               </div>
               <div className="min-w-0">
                 <label htmlFor={startDateId} className={LABEL}>
                   {tr("ngayLam")}
                 </label>
-                <input
+                {/* OGS-243: luôn hiện dd/mm/yyyy (ô ngày gốc theo locale máy có thể ra mm/dd/yyyy). */}
+                <DmyDatePicker
                   id={startDateId}
-                  type="date"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={setStartDate}
                   disabled={saving}
-                  className={cn(INPUT, "os-date-input disabled:opacity-60")}
+                  placeholder={tr("dinhDangNgay")}
+                  clearLabel={tr("boNgayLam")}
                 />
               </div>
             </div>

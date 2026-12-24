@@ -34,6 +34,7 @@ import {
   type CeoAlertGroup,
   type CeoAlertSeverity,
   type CeoAlertSources,
+  type CeoAlertTaskDraft,
   type CeoAlertThresholds,
   type CeoAlertType,
   type CeoAlertViewRow,
@@ -131,6 +132,7 @@ async function loadApprovalFacts(session: AuthSession): Promise<ApprovalWaitFact
       code: item.code,
       submittedAt: item.submittedAt ? new Date(item.submittedAt) : null,
       href: item.href,
+      ownerId: item.submittedBy?.id ?? null,
     });
   }
   return out;
@@ -138,7 +140,19 @@ async function loadApprovalFacts(session: AuthSession): Promise<ApprovalWaitFact
 
 async function loadInvoiceFacts(today: string): Promise<OverdueInvoiceFact[]> {
   const rows = await loadReceivableInvoices(today);
-  return rows.map((r) => ({ id: r.id, code: r.code, customerName: r.customerName, dueYmd: r.dueDate, outstanding: outstandingOf(r) }));
+  // Người tạo hóa đơn — gợi ý Người làm khi tạo việc từ thẻ (OGS-243).
+  const creators = rows.length
+    ? await db.finInvoice.findMany({ where: { id: { in: rows.map((r) => r.id) } }, select: { id: true, createdById: true } })
+    : [];
+  const creatorOf = new Map(creators.map((c) => [c.id, c.createdById]));
+  return rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    customerName: r.customerName,
+    dueYmd: r.dueDate,
+    outstanding: outstandingOf(r),
+    ownerId: creatorOf.get(r.id) ?? null,
+  }));
 }
 
 async function loadBudgetFacts(month: string): Promise<BudgetBurnFact[]> {
@@ -150,6 +164,7 @@ async function loadBudgetFacts(month: string): Promise<BudgetBurnFact[]> {
       amountLimit: true,
       committed: true,
       used: true,
+      submittedById: true,
       project: { select: { name: true, projectCode: true } },
       plan: { select: { brand: { select: { name: true, customer: { select: { id: true, name: true, spaceId: true } } } } } },
     },
@@ -167,6 +182,7 @@ async function loadBudgetFacts(month: string): Promise<BudgetBurnFact[]> {
       spent: Number(r.committed) + Number(r.used),
       // Ngân sách chưa có trang riêng (OGS-178 chỉ có API) → mở hồ sơ khách như khối Chờ CEO duyệt / tab Điều hành.
       href: customer ? `/spaces/${customer.spaceId}/customers/${customer.id}` : null,
+      ownerId: r.submittedById,
     };
   });
 }
@@ -212,8 +228,8 @@ export interface CeoAlertCardView {
   title: string;
   lines: string[];
   suggestion: string;
-  /** Nội dung điền sẵn của form Tạo việc (mô tả KHÔNG có số tiền). */
-  task: { title: string; description: string };
+  /** Nội dung điền sẵn của form Tạo việc (mô tả KHÔNG có số tiền) + Không gian chọn sẵn + Người làm gợi ý (OGS-243). */
+  task: CeoAlertTaskDraft;
 }
 
 export interface CeoAlertsView {
@@ -252,7 +268,7 @@ export async function loadCeoAlertsView(session: AuthSession, now: Date, { t, lo
       title: text.title,
       lines: text.lines,
       suggestion: text.suggestion,
-      task: alertTaskDraft(plain, a.href, t),
+      task: alertTaskDraft(plain, a, t),
     };
   });
   return {
