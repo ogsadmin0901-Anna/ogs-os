@@ -6,8 +6,14 @@ import { requireAuth } from "@/lib/require-auth";
 import { assertSpaceAccess } from "@/lib/authz";
 import { isId } from "@/lib/ids";
 import { R2_PUBLIC_URL } from "@/lib/r2";
-import { createCustomer } from "@/actions/crm";
+import { createCustomer, updateCustomer } from "@/actions/crm";
 import { CUSTOMER_NOT_FOUND, loadCustomerAccess } from "@/lib/crm/customer-access";
+import { CLIENT_INFO_MSG, clientInfoPatch, type ClientInfoDraft } from "@/lib/crm/clients-info-model";
+import { db } from "@/lib/db";
+import { applyTemplate } from "@/actions/process-templates";
+import { MSG as APPLY_MODEL_MSG } from "@/lib/process-templates/apply-model";
+import { CLIENT_APPLY_MSG } from "@/lib/crm/clients-screen-model";
+import { GROWTH_SOURCE_LABEL, isGrowthSource, templateGrowthSource, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { contactInputSchema } from "@/lib/crm/customer-info-model";
 import { parseInput } from "@/lib/validations/goal";
 import { CLIENT_STATUS_MSG, canCreateClient } from "@/lib/crm/client-status-model";
@@ -138,4 +144,101 @@ export async function createBrandFromScreen(spaceId: string, input: CreateBrandI
   });
   revalidatePath(`/spaces/${sid}/customers`);
   return { id: String(brand.id), name: String(brand.name), customerId };
+}
+
+// ---------- Tab Thông tin & Đầu mối: Thêm đầu mối / Sửa thông tin khách (Anna chốt 24/12) ----------
+
+/** Chỉ CEO và Commercial Manager (canCreateClient) sửa thông tin khách / thêm đầu mối — Finance, Staff, bot bị chặn ở máy chủ. */
+function assertCanManage(session: Awaited<ReturnType<typeof requireAuth>>): void {
+  if (!canCreateClient(session.user.workScope, session.user.role === "SYSTEM")) throw new ActionError(CLIENT_INFO_MSG.manageDenied);
+}
+
+/** Khách thuộc space đang mở + trong phạm vi xem (ngoài phạm vi = không tồn tại). */
+async function screenCustomer(session: Awaited<ReturnType<typeof requireAuth>>, spaceId: string, customerId: unknown) {
+  const sid = await assertSpaceAccess(session, spaceId, "read");
+  if (typeof customerId !== "string" || !isId(customerId)) throw new ActionError(CUSTOMER_NOT_FOUND);
+  const access = await loadCustomerAccess(session, customerId);
+  if (access.customer.spaceId !== sid) throw new ActionError(CUSTOMER_NOT_FOUND);
+  return { sid, access };
+}
+
+/**
+ * Form "+ Thêm đầu mối": 1 cụm đúng các ô của bảng đầu mối (Họ tên, Chức danh, Điện thoại, Email, Vai trò, Zalo, Đầu mối chính). Ghi qua lõi
+ * chung với API (createClientContact — quyền sửa khách, đặt chính → chính cũ tự bỏ, ghi Lịch sử thay đổi).
+ */
+export async function addClientContactFromScreen(spaceId: string, customerId: string, draft: ContactDraft): Promise<void> {
+  const session = await requireAuth();
+  assertCanManage(session);
+  const { sid, access } = await screenCustomer(session, spaceId, customerId);
+  const rows = contactPayloads([draft]);
+  if (!rows.ok) throw new ActionError(rows.error);
+  const payload = rows.value[0];
+  if (!payload) throw new ActionError(CLIENT_CREATE_MSG.contactRequired);
+  await createClientContact(session, access.customer.id, parseInput(contactInputSchema, payload));
+  revalidatePath(`/spaces/${sid}/customers`);
+}
+
+/**
+ * Form "Sửa thông tin" của tab: Tên khách, Pháp nhân, Mã số thuế, Địa chỉ, Email nhận hóa đơn, Điều khoản thanh toán, PIC phía OGS (Mã CUS
+ * không sửa). Ghi qua updateCustomer (quyền sửa / đổi người phụ trách, chặn trùng tên, Lịch sử thay đổi). Mã số thuế / Địa chỉ chỉ ghi khi có
+ * quyền xem thông tin hoá đơn.
+ */
+export async function updateClientInfoFromScreen(spaceId: string, customerId: string, draft: ClientInfoDraft): Promise<void> {
+  const session = await requireAuth();
+  assertCanManage(session);
+  const { sid, access } = await screenCustomer(session, spaceId, customerId);
+  const result = clientInfoPatch(draft, access.policy.has("customer.billing.view"));
+  if ("error" in result) throw new ActionError(result.error);
+  await updateCustomer(access.customer.id, result.patch);
+  revalidatePath(`/spaces/${sid}/customers`);
+}
+
+// ---------- Màn Áp mẫu việc (W08) — tab Vận hành thương mại ----------
+
+export interface ApplyFromClientsInput {
+  source: GrowthSource;
+  versionId: string;
+  customerId: string;
+  brandId: string;
+  projectId: string;
+  startDate: string;
+  stepIds: string[];
+  assignees: Record<string, string | null>;
+}
+
+/**
+ * Xác nhận áp mẫu (W08): chỉ CEO và Commercial Manager; khách trong phạm vi xem, thuộc space đang mở; mẫu phải thuộc đúng nguồn đang áp.
+ * Tạo việc qua applyTemplate (OGS-67 / OGS-215 — dự án của khách, PIC, Epic chung, khoá chống trùng) và gắn Nguồn tăng trưởng cho việc chính.
+ * Áp lại cùng nguồn + nhãn + dự án (bước đã có việc) → "Mẫu này đã áp cho dự án này, không tạo trùng.", không tạo gì.
+ */
+export async function applyTemplateFromClients(spaceId: string, input: ApplyFromClientsInput): Promise<{ created: number }> {
+  const session = await requireAuth();
+  if (!canCreateClient(session.user.workScope, session.user.role === "SYSTEM")) throw new ActionError(CLIENT_APPLY_MSG.manageDenied);
+  const raw = (typeof input === "object" && input !== null ? input : {}) as Partial<ApplyFromClientsInput>;
+  const { access } = await screenCustomer(session, spaceId, raw.customerId);
+  if (!isGrowthSource(raw.source)) throw new ActionError(CLIENT_APPLY_MSG.wrongSource);
+  const versionId = str(raw.versionId, 64);
+  const version = isId(versionId)
+    ? await db.processTemplateVersion.findUnique({ where: { id: versionId }, select: { template: { select: { name: true } } } })
+    : null;
+  if (!version || templateGrowthSource(version.template.name) !== raw.source) throw new ActionError(CLIENT_APPLY_MSG.wrongSource);
+  try {
+    const result = await applyTemplate({
+      versionId,
+      projectId: str(raw.projectId, 64),
+      customerId: access.customer.id,
+      brandId: str(raw.brandId, 64) || null,
+      startDate: str(raw.startDate, 10),
+      stepIds: Array.isArray(raw.stepIds) ? raw.stepIds.filter((x): x is string => typeof x === "string") : [],
+      assignees: typeof raw.assignees === "object" && raw.assignees !== null ? raw.assignees : undefined,
+      sourceOfGrowth: GROWTH_SOURCE_LABEL[raw.source],
+    });
+    revalidatePath(`/spaces/${spaceId}/customers`);
+    return { created: result.created };
+  } catch (err) {
+    if (err instanceof ActionError && (err.message === APPLY_MODEL_MSG.conflict || err.message === APPLY_MODEL_MSG.periodConflict)) {
+      throw new ActionError(CLIENT_APPLY_MSG.alreadyApplied);
+    }
+    throw err;
+  }
 }

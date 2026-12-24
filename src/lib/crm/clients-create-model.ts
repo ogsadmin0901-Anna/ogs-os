@@ -12,6 +12,7 @@ import { BRAND_CHANNELS, isBrandChannel, type BrandChannelValue } from "@/lib/cr
 export const CLIENT_CREATE_MSG = {
   nameRequired: "Cần nhập Tên khách.",
   contactNameRequired: "Cần nhập Họ tên cho đầu mối thứ {n}.",
+  contactRequired: "Cần nhập Họ tên.",
   invalidPaymentTerm: "Điều khoản thanh toán không hợp lệ",
   invalidChannel: "Kênh không hợp lệ",
   tooManyContacts: "Tối đa 20 đầu mối mỗi lần",
@@ -73,9 +74,13 @@ export function emptyCreateClientDraft(): CreateClientDraft {
   };
 }
 
+/** Chữ của 1 ô (dữ liệu máy khách gửi có thể không phải chuỗi → ""). */
+const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const orNull = (v: unknown) => text(v) || null;
+
 /** Cụm đầu mối chưa điền ô chữ nào (bỏ qua khi lưu). */
 export function isBlankContact(c: Pick<ContactDraft, "fullName" | "title" | "phone" | "email">): boolean {
-  return [c.fullName, c.title, c.phone, c.email].every((v) => !v.trim());
+  return [c.fullName, c.title, c.phone, c.email].every((v) => !text(v));
 }
 
 /** Kênh chọn nhiều → đúng thứ tự Mockup, bỏ trùng / giá trị lạ. */
@@ -108,19 +113,16 @@ export interface ContactPayload {
   type: "COMMERCIAL" | "FINANCE";
 }
 
-const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const orNull = (v: unknown) => text(v) || null;
-
 /** 1 cụm đầu mối của form → dữ liệu đầu mối (contactInputSchema kiểm tiếp ở máy chủ). */
 export function contactPayload(c: ContactDraft, isPrimary: boolean): ContactPayload {
-  const role = (CONTACT_ROLE_CHOICES as readonly string[]).includes(c.role) ? (c.role as ContactRoleChoice) : null;
+  const role = typeof c.role === "string" && (CONTACT_ROLE_CHOICES as readonly string[]).includes(c.role) ? (c.role as ContactRoleChoice) : null;
   return {
     fullName: text(c.fullName),
     title: orNull(c.title),
     phone: orNull(c.phone),
     email: orNull(c.email),
     role,
-    channel: c.zalo ? "ZALO" : null,
+    channel: c.zalo === true ? "ZALO" : null,
     isPrimary,
     isActive: true,
     type: role === "ACCOUNTING" ? "FINANCE" : "COMMERCIAL",
@@ -136,10 +138,11 @@ export function contactPayloads(contacts: readonly ContactDraft[]): { ok: true; 
   let primaryTaken = false;
   const out: ContactPayload[] = [];
   for (let i = 0; i < contacts.length; i += 1) {
-    const c = contacts[i];
+    // Dữ liệu máy khách gửi: cụm không phải object → coi như cụm trống.
+    const c = (typeof contacts[i] === "object" && contacts[i] !== null ? contacts[i] : {}) as ContactDraft;
     if (isBlankContact(c)) continue;
-    if (!c.fullName.trim()) return { ok: false, error: CLIENT_CREATE_MSG.contactNameRequired.replace("{n}", String(i + 1)), index: i };
-    const primary = c.primary && !primaryTaken;
+    if (!text(c.fullName)) return { ok: false, error: CLIENT_CREATE_MSG.contactNameRequired.replace("{n}", String(i + 1)), index: i };
+    const primary = c.primary === true && !primaryTaken;
     if (primary) primaryTaken = true;
     out.push(contactPayload(c, primary));
   }

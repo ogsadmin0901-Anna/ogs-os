@@ -6,7 +6,6 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
-import { ClientsBackButton } from "@/components/clients/clients-nav";
 import { ClientsCard, FillerTag } from "@/components/clients/clients-ui";
 import { ChannelChips, Field, FORM_INPUT, ReadOnlyField } from "@/components/clients/clients-form-ui";
 import { createClientFromScreen } from "@/actions/clients-screen";
@@ -258,7 +257,6 @@ export function CreateClientForm({
       </ClientsCard>
 
       <div className="flex flex-wrap items-center gap-2">
-        <ClientsBackButton />
         <button type="submit" disabled={pending} className={cn(OS_ACTION_CLASS, "h-10 px-4 text-[13px]")}>
           {pending ? t("dangLuu") : t("luuKhachHang")}
         </button>

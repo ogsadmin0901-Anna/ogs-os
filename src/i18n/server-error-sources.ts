@@ -456,6 +456,12 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   toiDaDauMoiMoiLan: "Tối đa 20 đầu mối mỗi lần",
   chonKhachHangChaChoNhan: "Chọn Khách hàng cha cho nhãn",
   logoPhaiLaAnhDaTaiLen: "Logo phải là ảnh đã tải lên cho khách này",
+  // OGS-247 — tab Thông tin & Đầu mối, màn Áp mẫu việc (clients-info-model.ts, clients-screen-model.ts).
+  chiCeoVaQuanLySuaThongTinKhach: "Chỉ CEO và Quản lý kinh doanh sửa được thông tin khách",
+  canNhapHoTenDauMoi: "Cần nhập Họ tên.",
+  chiCeoVaQuanLyApMauViec: "Chỉ CEO và Quản lý kinh doanh áp được mẫu việc",
+  mauNayDaApChoDuAn: "Mẫu này đã áp cho dự án này, không tạo trùng.",
+  mauViecKhongThuocNguon: "Mẫu việc không thuộc nguồn tăng trưởng này",
   kenhKhongTonTai: "Kênh không tồn tại",
   kenhMucDaNgungSu: "Kênh \"{name}\": Mục đã ngừng sử dụng, chọn mục khác",
   kenhVuaDuocNguoiKhac: "Kênh vừa được người khác đổi dự án — tải lại trang rồi thử lại",

@@ -1,0 +1,158 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
+import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
+import { personColor } from "@/components/spaces/calendar/calendar-colors";
+import { ClientsTabsBar } from "@/components/clients/clients-nav";
+import { ClientsCreateTaskButton } from "@/components/clients/clients-create-task";
+import { ClientsCard, ClientsTable } from "@/components/clients/clients-ui";
+import { WorkFilterCard, WorkTree } from "@/components/clients/clients-work-tree";
+import { applyTemplateHref, commerceTabHref } from "@/lib/crm/clients-screen-model";
+import { GROWTH_SOURCES, GROWTH_SOURCE_LABEL, defaultGrowthSource, type GrowthSource } from "@/lib/crm/growth-source-model";
+import {
+  EMPTY_TREE_FILTER,
+  buildWorkTree,
+  countBySource,
+  filterTreeTasks,
+  isTreeFiltered,
+  treePeople,
+  type WorkTreeData,
+  type WorkTreeFilter,
+} from "@/lib/crm/clients-work-tree-model";
+import type { LiveShiftRow } from "@/lib/crm/clients-work-tree-server";
+import { cn } from "@/lib/utils";
+
+// Tab "Vận hành thương mại" (OGS-247, Mockup Phần 5 — chỉ CEO, Commercial Manager, Commercial Staff; Finance không có tab, máy chủ không dựng).
+//  - Tab con "Tất cả · n" + 7 nguồn "E-commerce · n"… (?source= trên URL); n = việc chính + việc con của nguồn trong phạm vi khách của vai.
+//  - "+ Tạo việc" chọn sẵn nguồn đang xem (Tất cả → E-commerce); "Áp mẫu việc" (CEO, Manager) mở màn W08 cho nguồn đang xem.
+//  - Tab Livestream: thẻ "Lịch Livestream" (ca live gắn việc Livestream).
+//  - Bộ lọc: Nhãn hàng · Từ ngày / Đến ngày (mặc định tháng hiện tại, theo hạn việc) · Tìm việc · PIC · Trạng thái · Nguồn (chỉ tab Tất cả).
+//    Không có ô chọn Khách hàng. Cây như Danh mục việc; tab Tất cả chỉ việc đã gắn nguồn, tab nguồn ẩn cột Nguồn tăng trưởng.
+
+const ddmmyyyy = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}`;
+
+export function ClientsCommerceTab({
+  spaceId,
+  source,
+  data,
+  liveShifts,
+  monthDefaults,
+  canManage,
+  hasCustomers,
+}: {
+  spaceId: string;
+  /** Tab con đang xem (null = Tất cả). */
+  source: GrowthSource | null;
+  data: WorkTreeData;
+  liveShifts: readonly LiveShiftRow[];
+  /** Ngày đầu / cuối tháng hiện tại (giờ VN) — mặc định Từ ngày / Đến ngày. */
+  monthDefaults: { from: string; to: string };
+  /** Áp mẫu việc: CEO, Commercial Manager. */
+  canManage: boolean;
+  hasCustomers: boolean;
+}) {
+  const t = useTranslations("components.clients.commerce");
+  const tTree = useTranslations("components.clients.tree");
+  const defaults: WorkTreeFilter = useMemo(() => ({ ...EMPTY_TREE_FILTER, from: monthDefaults.from, to: monthDefaults.to }), [monthDefaults.from, monthDefaults.to]);
+  const [filter, setFilter] = useState<WorkTreeFilter>(defaults);
+  const counts = useMemo(() => countBySource(data.tasks), [data.tasks]);
+  const effective = useMemo<WorkTreeFilter>(() => (source ? { ...filter, source } : filter), [filter, source]);
+  const shown = useMemo(() => filterTreeTasks(data, effective, true), [data, effective]);
+  const tree = useMemo(() => buildWorkTree(data, shown), [data, shown]);
+  const scoped = useMemo(() => data.tasks.filter((task) => (source ? task.source === source : task.source !== null)), [data.tasks, source]);
+  const people = useMemo(() => treePeople(scoped), [scoped]);
+  const brandOptions = useMemo(
+    () =>
+      [...data.brands]
+        .sort((a, b) => a.name.localeCompare(b.name, "vi"))
+        .map((b) => ({ id: b.id, label: `${b.name} · ${b.customerName}` })),
+    [data.brands],
+  );
+  const target = defaultGrowthSource(source);
+  const subTabs = [
+    { key: "all" as const, href: commerceTabHref(spaceId, null), label: t("tabTatCa", { n: counts.all }) },
+    ...GROWTH_SOURCES.map((s) => ({ key: s, href: commerceTabHref(spaceId, s), label: `${GROWTH_SOURCE_LABEL[s]} · ${counts[s]}` })),
+  ];
+  const live = source === "livestream" ? liveShifts.filter((l) => (!filter.from || l.day >= filter.from) && (!filter.to || l.day <= filter.to)) : [];
+
+  return (
+    <div className="space-y-[var(--os-block-gap)]">
+      <ClientsTabsBar ariaLabel={t("cacNguon")} active={source ?? "all"} tabs={subTabs} small />
+
+      <div className="flex flex-wrap gap-2">
+        <ClientsCreateTaskButton spaceId={spaceId} source={target} />
+        {canManage && (
+          <Link
+            href={applyTemplateHref(spaceId, target)}
+            className="inline-flex h-9 items-center rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page"
+          >
+            {t("apMauViec")}
+          </Link>
+        )}
+      </div>
+
+      {source === "livestream" && (
+        <ClientsCard title={t("lichLivestream")}>
+          {live.length === 0 ? (
+            <p data-screen-state="empty" className="py-3 text-[13px] text-os-muted">
+              {t("chuaCoCaLive")}
+            </p>
+          ) : (
+            <ClientsTable
+              ariaLabel={t("lichLivestream")}
+              rows={live}
+              rowKey={(l) => l.id}
+              columns={[
+                { key: "day", header: t("ngay"), cell: (l) => ddmmyyyy(l.day) },
+                { key: "time", header: t("gio"), cell: (l) => l.time },
+                // Ca live chưa có trường kênh / loại live — hiện "—" (xem báo cáo OGS-247).
+                { key: "channel", header: t("kenh"), cell: () => <span className="text-os-muted">—</span> },
+                { key: "brand", header: t("nhanHang"), cell: (l) => l.brandName ?? <span className="text-os-muted">—</span> },
+                {
+                  key: "pic",
+                  header: t("pic"),
+                  cell: (l) =>
+                    l.pic ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span aria-hidden className={cn("inline-block size-2 rounded-full", personColor(l.pic.id).dot)} />
+                        {l.pic.name}
+                      </span>
+                    ) : (
+                      <span className="text-os-muted">—</span>
+                    ),
+                },
+                { key: "type", header: t("loai"), cell: () => <span className="text-os-muted">—</span> },
+              ]}
+            />
+          )}
+          <p className="mt-3 text-[12px] text-os-muted">{t("ghiChuLive")}</p>
+        </ClientsCard>
+      )}
+
+      <WorkFilterCard
+        value={filter}
+        onChange={setFilter}
+        onReset={() => setFilter(defaults)}
+        people={people}
+        fields={{ brands: brandOptions, dates: true, source: source === null }}
+      />
+
+      {!hasCustomers ? (
+        <ScreenEmpty title={tTree("khongCoKhach")} />
+      ) : scoped.length === 0 ? (
+        <ScreenEmpty title={t("chuaCoViecNguon")} />
+      ) : tree.length === 0 ? (
+        <ScreenNoResults title={tTree("khongCoKetQua")} hint={isTreeFiltered(filter, defaults) ? undefined : t("ngoaiKhoangNgay")} onClear={() => setFilter({ ...defaults, from: "", to: "" })} />
+      ) : (
+        <WorkTree spaceId={spaceId} tree={tree} showSource={source === null} sourceLinks />
+      )}
+      {data.truncated && <p className="text-[12px] text-os-muted">{tTree("quaNhieuViec")}</p>}
+      <div className="space-y-1 text-[12px] text-os-muted">
+        <p>{t("ghiChu1")}</p>
+        <p>{t("ghiChu2")}</p>
+      </div>
+    </div>
+  );
+}

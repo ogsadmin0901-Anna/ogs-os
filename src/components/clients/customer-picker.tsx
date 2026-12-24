@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useId, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
-import { markClientsMove } from "@/components/clients/clients-nav";
 import { clientsTabHref, type ClientsTab } from "@/lib/crm/clients-screen-model";
 
 /** Giá trị của dòng "Tất cả khách hàng (n)". */
@@ -48,7 +47,6 @@ export function CustomerPicker({
         alwaysSearchable
         onChange={(next) => {
           if (next === (value ?? ALL)) return;
-          markClientsMove();
           start(() => router.push(clientsTabHref(spaceId, tab, next || null)));
         }}
       />

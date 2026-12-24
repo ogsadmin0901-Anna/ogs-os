@@ -6,11 +6,15 @@ import {
   clientRowHref,
   clientStatusTone,
   clientsTabHref,
+  applyTemplateHref,
   clientsViewerOf,
+  commerceTabHref,
   compareClientRows,
   contractStatusTone,
+  hiddenTabRequested,
   isClientsAreaPath,
   isClientsScreenPath,
+  legacyProfileHref,
   matchesClientSearch,
   parseClientParam,
   resolveClientsTab,
@@ -92,6 +96,7 @@ test("đường dẫn ẩn breadcrumb / thanh tab cũ", () => {
   assert.ok(isClientsScreenPath("/spaces/s1/customers"));
   assert.ok(isClientsScreenPath("/spaces/s1/customers/new"));
   assert.ok(isClientsScreenPath("/spaces/s1/customers/brands/new"));
+  assert.ok(isClientsScreenPath("/spaces/s1/customers/apply-template"));
   assert.equal(isClientsScreenPath("/spaces/s1/customers/c1"), false);
   assert.ok(isClientsAreaPath("/spaces/s1/customers/c1/brands/b1"));
   assert.equal(isClientsAreaPath("/spaces/s1/customers-x"), false);
@@ -126,4 +131,29 @@ test("tag: Tạm hoãn chấm cam, Đã hủy chấm đỏ, đang ký / review H
   assert.equal(contractStatusTone("CANCELLED"), "red");
   assert.equal(contractStatusTone("IN_PROGRESS"), "plain");
   assert.equal(contractStatusTone(null), "plain");
+});
+
+test("AC7 / G6: link cũ hồ sơ khách → tab Tổng quan chọn sẵn khách; ?tab=info / catalog / commerce cũ → đúng tab mới", () => {
+  assert.equal(legacyProfileHref("s1", "c1"), "/spaces/s1/customers?tab=overview&customer=c1");
+  assert.equal(legacyProfileHref("s1", "c1", "overview"), "/spaces/s1/customers?tab=overview&customer=c1");
+  assert.equal(legacyProfileHref("s1", "c1", "deals"), "/spaces/s1/customers?tab=overview&customer=c1");
+  assert.equal(legacyProfileHref("s1", "c1", "info"), "/spaces/s1/customers?tab=info&customer=c1");
+  assert.equal(legacyProfileHref("s1", "c1", ["catalog"]), "/spaces/s1/customers?tab=catalog&customer=c1");
+  assert.equal(legacyProfileHref("s1", "c1", "commerce"), "/spaces/s1/customers?tab=commerce");
+});
+
+test("AC4: Finance mở thẳng ?tab=commerce → phải đổi URL về Tổng quan; tab lạ / tab được thấy thì không", () => {
+  const fin = visibleClientsTabs(viewer(limited("finance"), true));
+  const ceo = visibleClientsTabs(viewer({ kind: "all" }, true));
+  assert.equal(hiddenTabRequested("commerce", fin), true);
+  assert.equal(hiddenTabRequested("commerce", ceo), false);
+  assert.equal(hiddenTabRequested("abc", fin), false);
+  assert.equal(hiddenTabRequested(undefined, fin), false);
+});
+
+test("tab Vận hành thương mại: tab con theo nguồn trên URL; Áp mẫu việc theo nguồn", () => {
+  assert.equal(commerceTabHref("s1", null), "/spaces/s1/customers?tab=commerce");
+  assert.equal(commerceTabHref("s1", "livestream"), "/spaces/s1/customers?tab=commerce&source=livestream");
+  assert.equal(clientsTabHref("s1", "overview", "c1", "livestream"), "/spaces/s1/customers?tab=overview&customer=c1");
+  assert.equal(applyTemplateHref("s1", "ecommerce"), "/spaces/s1/customers/apply-template?source=ecommerce");
 });

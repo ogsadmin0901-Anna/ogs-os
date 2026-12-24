@@ -58,6 +58,7 @@ import {
 } from "@/lib/quick-create/quick-create-menu-model";
 import { cn } from "@/lib/utils";
 import { OPEN_QUICK_CREATE_EVENT } from "@/components/os/shell-events";
+import { GROWTH_SOURCES, GROWTH_SOURCE_LABEL, isGrowthSource, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { fromVnLocalInput } from "@/lib/vn-datetime-input";
 import {
@@ -302,7 +303,8 @@ export function QuickCreateDialog({
   onClose: () => void;
   onCreated: (created: QuickCreateResult) => void;
   project?: QuickCreateMenu["project"];
-  prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string; brandId?: string; projectId?: string } | null;
+  /** OGS-247: `sourceOfGrowth` — mở từ tab Vận hành thương mại / Danh mục việc: chọn sẵn Nguồn tăng trưởng (1 trong 7 nguồn). */
+  prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string; brandId?: string; projectId?: string; sourceOfGrowth?: GrowthSource } | null;
   initial?: { title?: string; description?: string; assigneeId?: string | null } | null;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateButton");
@@ -342,6 +344,9 @@ export function QuickCreateDialog({
   const [customerError, setCustomerError] = useState<string | null>(null);
   const [brandError, setBrandError] = useState<string | null>(null);
   const [idempotencyKey] = useState(newIdempotencyKey);
+  // OGS-247: ô Nguồn tăng trưởng (chỉ Không gian Khách hàng) — "" = chưa gắn nguồn.
+  const [sourceOfGrowth, setSourceOfGrowth] = useState<GrowthSource | "">(prefill?.sourceOfGrowth ?? "");
+  const sourceLabelId = useId();
   const spaceId = target.spaceId;
 
   const areas = useMemo(() => (setup.status === "ready" ? setup.areas : []), [setup]);
@@ -504,6 +509,7 @@ export function QuickCreateDialog({
         customerId: clients ? target.customerId : undefined,
         brandId: clients ? target.brandId : undefined,
         serviceId: clients ? target.serviceId || undefined : undefined,
+        sourceOfGrowth: clients && sourceOfGrowth ? GROWTH_SOURCE_LABEL[sourceOfGrowth] : undefined,
         status: extra.status,
         priority: extra.priority,
         deadline: extra.deadline || undefined,
@@ -685,6 +691,21 @@ export function QuickCreateDialog({
                 customerError={customerError}
                 brandError={brandError}
               />
+            )}
+
+            {clients && spaceId && (
+              <div className="min-w-0 sm:max-w-[50%]">
+                <span id={sourceLabelId} className={LABEL}>
+                  {tr("nguonTangTruong")}
+                </span>
+                <CustomSelect
+                  value={sourceOfGrowth}
+                  onChange={(v) => setSourceOfGrowth(isGrowthSource(v) ? v : "")}
+                  options={[{ value: "", label: tr("chuaGanNguon") }, ...GROWTH_SOURCES.map((s) => ({ value: s, label: GROWTH_SOURCE_LABEL[s] }))]}
+                  aria-labelledby={sourceLabelId}
+                  disabled={saving}
+                />
+              </div>
             )}
 
             <div>

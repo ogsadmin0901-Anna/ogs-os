@@ -64,3 +64,21 @@ test("logo nhãn: chỉ nhận tệp đã tải lên cho đúng khách cha", () 
   assert.ok("error" in cleanBrandLogoUrl(`${base}/brand-logos/c1-1-../x.png`, base, "c1"));
   assert.ok("error" in cleanBrandLogoUrl(`${base}/brand-logos/c1-1-a.png`, undefined, "c1"));
 });
+
+test("đầu mối: dữ liệu máy khách gửi sai kiểu (không phải chuỗi / không phải object) không làm sập máy chủ", () => {
+  const weird = [null, 5, { fullName: 7, title: ["x"], phone: null, email: undefined, role: 3, zalo: "yes", primary: "yes" }] as unknown as Parameters<typeof contactPayloads>[0];
+  assert.deepEqual(contactPayloads(weird), { ok: true, value: [] });
+  const named = contactPayloads([{ fullName: "An", title: 1, phone: "", email: "", role: "X", zalo: "yes", primary: "yes" }] as unknown as Parameters<typeof contactPayloads>[0]);
+  assert.ok(named.ok);
+  assert.deepEqual(named.ok && named.value[0], {
+    fullName: "An",
+    title: null,
+    phone: null,
+    email: null,
+    role: null,
+    channel: null,
+    isPrimary: false,
+    isActive: true,
+    type: "COMMERCIAL",
+  });
+});

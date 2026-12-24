@@ -4,7 +4,6 @@ import { requireAuth } from "@/lib/require-auth";
 import { loadClientRows, loadClientsFormLookups, loadClientsViewer } from "@/lib/crm/clients-screen-server";
 import { parseClientParam } from "@/lib/crm/clients-screen-model";
 import { CreateBrandForm } from "@/components/clients/create-brand-form";
-import { ClientsBackButton } from "@/components/clients/clients-nav";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
 
 // Màn "Tạo Nhãn hàng" (W19 — OGS-247, Mockup V6.3 Phần 2): mở từ nút "+ Tạo Nhãn hàng" ở tab Tổng quan (?customer= = khách đang chọn → ô
@@ -33,18 +32,12 @@ export default async function CreateBrandPage({ params, searchParams }: { params
       </p>
     </>
   );
-  const back = (
-    <div className="mt-[var(--os-block-gap)]">
-      <ClientsBackButton />
-    </div>
-  );
 
   if (!viewer.canCreate) {
     return (
       <div className="min-w-0">
         {header}
         <ScreenForbidden title={t("khongTaoDuoc", { role })} />
-        {back}
       </div>
     );
   }
@@ -59,7 +52,6 @@ export default async function CreateBrandPage({ params, searchParams }: { params
         <div className="min-w-0">
           {header}
           <ScreenForbidden />
-          {back}
         </div>
       );
     }

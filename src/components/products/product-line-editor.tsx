@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -42,10 +41,7 @@ export function ProductLineEditor({
   return (
     <>
       <div>
-        <Link href="/products" className="text-[13px] text-blue-600 hover:underline">
-          ← Quay lại danh sách Product line
-        </Link>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Sửa Product line: {product.name}</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Sửa Product line: {product.name}</h1>
       </div>
 
       <div className="max-w-xl">

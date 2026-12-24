@@ -9,6 +9,7 @@
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import { canCreateClient, type ClientStatusValue } from "@/lib/crm/client-status-model";
 import type { V63Role } from "@/lib/rbac/v63-model";
+import type { GrowthSource } from "@/lib/crm/growth-source-model";
 
 export const CLIENTS_TABS = ["list", "status", "overview", "info", "catalog", "commerce"] as const;
 export type ClientsTab = (typeof CLIENTS_TABS)[number];
@@ -91,13 +92,40 @@ export function parseClientParam(raw: Raw): string | null {
 /** Đường dẫn gốc của màn Khách hàng trong 1 space. */
 export const clientsBase = (spaceId: string) => `/spaces/${spaceId}/customers`;
 
-/** Link 1 tab. Danh sách = đường dẫn gốc (không ?tab). Khách đang chọn chỉ đi kèm 3 tab dùng chung ô chọn Khách hàng. */
-export function clientsTabHref(spaceId: string, tab: ClientsTab, customerId?: string | null): string {
+/**
+ * Link 1 tab. Danh sách = đường dẫn gốc (không ?tab). Khách đang chọn chỉ đi kèm 3 tab dùng chung ô chọn Khách hàng; tab con theo nguồn
+ * tăng trưởng (?source=) chỉ đi kèm tab Vận hành thương mại.
+ */
+export function clientsTabHref(spaceId: string, tab: ClientsTab, customerId?: string | null, source?: GrowthSource | null): string {
   const q = new URLSearchParams();
   if (tab !== "list") q.set("tab", tab);
   if (customerId && CUSTOMER_SCOPED_TABS.includes(tab)) q.set("customer", customerId);
+  if (source && tab === "commerce") q.set("source", source);
   const s = q.toString();
   return s ? `${clientsBase(spaceId)}?${s}` : clientsBase(spaceId);
+}
+
+/** Tab Vận hành thương mại, đúng tab con của nguồn (null = Tất cả). */
+export const commerceTabHref = (spaceId: string, source: GrowthSource | null) => clientsTabHref(spaceId, "commerce", null, source);
+
+/** Màn Áp mẫu việc (W08) cho 1 nguồn tăng trưởng. */
+export const applyTemplateHref = (spaceId: string, source: GrowthSource) => `${clientsBase(spaceId)}/apply-template?source=${source}`;
+
+/**
+ * Link cũ hồ sơ khách /customers/<id>?tab= (OGS-210, đã bỏ — G6): về màn Khách hàng, chọn sẵn khách đó. ?tab=info / catalog → đúng tab đó;
+ * ?tab=commerce → tab Vận hành thương mại (không có ô chọn khách); còn lại (overview, finance, deals… hay không có) → tab Tổng quan.
+ */
+export function legacyProfileHref(spaceId: string, customerId: string, rawTab?: string | string[] | null): string {
+  const tab = first(rawTab);
+  if (tab === "info" || tab === "catalog") return clientsTabHref(spaceId, tab, customerId);
+  if (tab === "commerce") return clientsTabHref(spaceId, "commerce");
+  return clientsTabHref(spaceId, "overview", customerId);
+}
+
+/** Tab có trên URL nhưng người xem không được thấy (Finance mở thẳng Vận hành thương mại) → phải đổi URL về tab Tổng quan. */
+export function hiddenTabRequested(raw: Raw, visible: readonly ClientsTab[]): boolean {
+  const v = first(raw);
+  return isClientsTab(v) && !visible.includes(v);
 }
 
 /** Màn Tạo khách hàng (W24). */
@@ -119,9 +147,9 @@ export function clientRowHref(spaceId: string, row: { id: string; firstBrandId: 
   return row.firstBrandId ? brandPagePath(spaceId, row.id, row.firstBrandId) : clientsTabHref(spaceId, "overview", row.id);
 }
 
-/** Đường dẫn thuộc màn Khách hàng V6.3 (màn chính + 2 màn tạo) — không có breadcrumb, không thanh tab cũ của space. */
+/** Đường dẫn thuộc màn Khách hàng V6.3 (màn chính + 2 màn tạo + Áp mẫu việc) — không có chuỗi breadcrumb, không thanh tab cũ của space. */
 export function isClientsScreenPath(pathname: string): boolean {
-  return /^\/spaces\/[^/]+\/customers(\/new|\/brands\/new)?\/?$/.test(pathname);
+  return /^\/spaces\/[^/]+\/customers(\/new|\/brands\/new|\/apply-template)?\/?$/.test(pathname);
 }
 
 /** Cả khu khách của space (màn Khách hàng, hồ sơ cũ, trang Nhãn hàng) — không hiện thanh tab cũ của space (Việc chưa xếp, Việc…). */
@@ -193,3 +221,11 @@ export const clientStatusTone = (status: string): ClientTagTone => CLIENT_STATUS
 /** Tone của Status HĐ (theo mã CONTRACT_STATUS_CODE). */
 const CONTRACT_TONE: Readonly<Record<string, ClientTagTone>> = { REVIEW: "gray", AWAITING_SIGNATURE: "gray", PAUSED: "orange", CANCELLED: "red" };
 export const contractStatusTone = (code: string | null): ClientTagTone => (code ? (CONTRACT_TONE[code] ?? "plain") : "plain");
+
+// ---------- Màn Áp mẫu việc (W08) ----------
+
+export const CLIENT_APPLY_MSG = {
+  manageDenied: "Chỉ CEO và Quản lý kinh doanh áp được mẫu việc",
+  alreadyApplied: "Mẫu này đã áp cho dự án này, không tạo trùng.",
+  wrongSource: "Mẫu việc không thuộc nguồn tăng trưởng này",
+} as const;

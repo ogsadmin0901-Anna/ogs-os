@@ -276,6 +276,7 @@ const OTHER_PAGE_TITLES: readonly (readonly [path: string, title: string, id: st
 const CLIENTS_FORM_TITLES: readonly (readonly [path: RegExp, title: string, id: string])[] = [
   [/^\/spaces\/[^/]+\/customers\/new\/?$/, "Tạo khách hàng", "createClient"],
   [/^\/spaces\/[^/]+\/customers\/brands\/new\/?$/, "Tạo Nhãn hàng", "createBrand"],
+  [/^\/spaces\/[^/]+\/customers\/apply-template\/?$/, "Áp mẫu việc", "applyTemplate"],
 ];
 
 export interface BannerInfo {

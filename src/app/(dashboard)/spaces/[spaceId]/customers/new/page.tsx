@@ -4,7 +4,6 @@ import { requireAuth } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { loadClientsFormLookups, loadClientsViewer, previewNextCustomerCode } from "@/lib/crm/clients-screen-server";
 import { CreateClientForm } from "@/components/clients/create-client-form";
-import { ClientsBackButton } from "@/components/clients/clients-nav";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
 
 // Màn "Tạo khách hàng" (W24 — OGS-247, Mockup V6.3 Phần 1): mở từ nút "+ Tạo khách hàng" ở tab Danh sách. CEO và Commercial Manager tạo được;
@@ -37,9 +36,6 @@ export default async function CreateClientPage({ params }: { params: Params }) {
       <div className="min-w-0">
         {header}
         <ScreenForbidden title={t("khongTaoDuoc", { role })} />
-        <div className="mt-[var(--os-block-gap)]">
-          <ClientsBackButton />
-        </div>
       </div>
     );
   }
