@@ -81,3 +81,14 @@ test("schema.prisma khai index work_item_task_code_uq đúng tên — db push kh
   const schema = readFileSync(join(ROOT, "prisma/schema.prisma"), "utf8");
   assert.match(schema, /^\s*taskCode\s+String\?\s+@unique\(map: "work_item_task_code_uq"\) @map\("task_code"\)/m);
 });
+
+test("bootstrap.sql chạy được cả khi db push dừng (DB còn schema cũ): trigger bước mẫu không viết cứng cột OGS-215", () => {
+  // Lượt 50: db push dừng → script chạy lại bootstrap.sql để dựng cột search → `column "cycle" ... does not exist`.
+  const boot = readFileSync(join(ROOT, "prisma/sql/bootstrap.sql"), "utf8");
+  const block = /DROP TRIGGER IF EXISTS "process_template_step_immutable"[\s\S]*?\nEND \$\$;/.exec(boot)?.[0];
+  assert.ok(block, "không tìm thấy khối tạo trigger process_template_step_immutable");
+  assert.match(block, /information_schema\.columns/);
+  assert.match(block, /EXECUTE 'CREATE TRIGGER "process_template_step_immutable"/);
+  const outside = boot.replace(block, "");
+  assert.doesNotMatch(outside, /"process_template_step_immutable"[\s\S]{0,300}"cycle"/);
+});
