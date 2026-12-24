@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { getChannels, getChatIssueKeys, getOnlineUsers, getUnreadCounts } from "@/actions/chat";
 import { ChatChannelNav, type ChatNavChannel } from "@/components/chat/chat-channel-nav";
+import { toChatListPerson } from "@/lib/chat/chat-list-model";
 import { ChatIssueKeysProvider } from "@/components/chat/chat-locale";
 import { loadLastMessagePreviews } from "@/lib/chat/chat-last-messages";
 
@@ -28,7 +29,7 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
         channels={channels as ChatNavChannel[]}
         unreadCounts={unreadCounts as Record<string, number>}
         lastMessages={lastMessages}
-        onlineUsers={onlineUsers.map((u) => ({ id: u.id, name: u.name ?? "", role: u.role ?? "", online: u.online, avatarUrl: u.avatarUrl }))}
+        onlineUsers={onlineUsers.map(toChatListPerson)}
       />
       <div className="flex min-h-0 min-w-0 flex-1">{children}</div>
     </div>

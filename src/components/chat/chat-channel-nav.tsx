@@ -24,6 +24,7 @@ import {
   formatListTime,
   humanPeople,
   peopleToStart,
+  toChatListPerson,
   type ChatListItem,
   type ChatListLastMessage,
   type ChatListPerson,
@@ -94,7 +95,7 @@ export function ChatChannelNav({
       getOnlineUsers()
         .then((rows) => {
           if (cancelled) return;
-          setPolledUsers(rows.map((r) => ({ id: r.id, name: r.name ?? "", role: r.role ?? "", online: r.online, avatarUrl: r.avatarUrl })));
+          setPolledUsers(rows.map(toChatListPerson));
         })
         .catch(() => {});
     };

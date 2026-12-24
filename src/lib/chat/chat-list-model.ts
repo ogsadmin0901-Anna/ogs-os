@@ -140,6 +140,34 @@ export interface ChatListPerson {
   role: string;
   avatarUrl?: string | null;
   online?: boolean;
+  /**
+   * Họ tên ở hồ sơ Nhân sự gắn với tài khoản (OGS-232) — có thể khác tên tài khoản (vd tài khoản có sẵn "Ngọc Toàn", hồ sơ
+   * "Nguyễn Ngọc Toàn": wizard Nhân sự gắn hồ sơ vào tài khoản có sẵn mà không đổi tên). Chỉ để tìm, không hiện.
+   */
+  profileName?: string | null;
+}
+
+/** 1 dòng getOnlineUsers → người ở cột Chat (layout server + lượt poll ở trình duyệt). */
+export function toChatListPerson(r: {
+  id: string;
+  name: string | null;
+  role: string | null;
+  online: boolean;
+  avatarUrl: string | null;
+  profileName?: string | null;
+}): ChatListPerson & { online: boolean } {
+  return { id: r.id, name: r.name ?? "", role: r.role ?? "", online: r.online, avatarUrl: r.avatarUrl, profileName: r.profileName ?? null };
+}
+
+/** Người khớp ô tìm theo tên tài khoản HOẶC họ tên hồ sơ Nhân sự (không phân biệt hoa thường / dấu). */
+export function personMatchesQuery(person: Pick<ChatListPerson, "name" | "profileName">, query: string): boolean {
+  return matchesQuery(person.name, query) || (!!person.profileName && matchesQuery(person.profileName, query));
+}
+
+/** Chữ tìm thêm cho ô chọn người (CustomSelect keywords): họ tên hồ sơ khi khác tên tài khoản, không thì rỗng. */
+export function personSearchKeywords(person: Pick<ChatListPerson, "name" | "profileName">): string | undefined {
+  const profile = person.profileName?.trim();
+  return profile && searchKey(profile) !== searchKey(person.name) ? profile : undefined;
 }
 
 /**
@@ -155,11 +183,15 @@ export function peopleToStart(
   if (!searchKey(query)) return [];
   const withDm = new Set(channels.filter((c) => c.type === "DM").map((c) => dmPeer(c, meId)?.id).filter(Boolean));
   return people
-    .filter((p) => p.id !== meId && p.role !== BOT_ROLE && !withDm.has(p.id) && matchesQuery(p.name, query))
+    .filter((p) => p.id !== meId && p.role !== BOT_ROLE && !withDm.has(p.id) && personMatchesQuery(p, query))
     .sort((a, b) => (a.online === b.online ? a.name.localeCompare(b.name, "vi", { sensitivity: "base" }) : a.online ? -1 : 1));
 }
 
-/** Người chọn được ở hộp "Tin nhắn mới": người thật, không phải mình, theo tên. */
+/**
+ * Người chọn được ở hộp "Tin nhắn mới": người thật, không phải mình, theo tên. Luật (OGS-232): chỉ bỏ bot (role SYSTEM) — mọi vai
+ * khác (kể cả vai cũ, chưa có vai V6.3), chưa đăng nhập lần nào, Chờ kích hoạt, không chung space đều hiện. Tài khoản khoá / admin hệ
+ * thống đã bị server bỏ (getOnlineUsers).
+ */
 export function humanPeople<T extends { id: string; role: string; name: string }>(people: readonly T[], meId: string): T[] {
   return people.filter((p) => p.id !== meId && p.role !== BOT_ROLE).sort((a, b) => a.name.localeCompare(b.name, "vi", { sensitivity: "base" }));
 }

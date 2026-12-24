@@ -657,11 +657,26 @@ export async function getOnlineUsers() {
   })));
 }
 
-const ONLINE_USER_SELECT = { id: true, name: true, role: true, lastSeen: true, avatarUrl: true } as const;
+// OGS-232: kèm họ tên hồ sơ Nhân sự (profileName) để ô tìm ở Chat ra cả khi tên tài khoản khác tên hồ sơ (wizard Nhân sự gắn hồ sơ
+// vào tài khoản có sẵn mà không đổi tên tài khoản).
+const ONLINE_USER_SELECT = {
+  id: true,
+  name: true,
+  role: true,
+  lastSeen: true,
+  avatarUrl: true,
+  employee: { select: { fullName: true } },
+} as const;
 
-function withOnline<T extends { lastSeen: Date | null }>(users: T[]): (T & { online: boolean })[] {
+function withOnline<T extends { lastSeen: Date | null; employee: { fullName: string } | null }>(
+  users: T[],
+): (Omit<T, "employee"> & { online: boolean; profileName: string | null })[] {
   const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
-  return users.map((u) => ({ ...u, online: u.lastSeen ? u.lastSeen > fiveMinAgo : false }));
+  return users.map(({ employee, ...u }) => ({
+    ...u,
+    online: u.lastSeen ? u.lastSeen > fiveMinAgo : false,
+    profileName: employee?.fullName ?? null,
+  }));
 }
 
 // ========== UNREAD COUNT ==========
