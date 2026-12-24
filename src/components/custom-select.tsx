@@ -59,8 +59,11 @@ interface CustomSelectProps {
   label?: string;
   /** Giá trị coi là "tất cả / chưa lọc" (variant="filter"), mặc định "all". */
   allValue?: string;
-  /** variant="filter": nút rộng hết khung chứa (hàng lọc điện thoại) thay vì co theo nội dung tối đa 200px. */
-  fullWidth?: boolean;
+  /**
+   * variant="filter": nút rộng hết khung chứa (hàng lọc điện thoại) thay vì co theo nội dung tối đa 200px.
+   * "belowLg" = chỉ rộng hết khung dưới 1024px (lưới lọc điện thoại), từ lg trở lại co theo nội dung.
+   */
+  fullWidth?: boolean | "belowLg";
   /** Optional accessible label for the trigger when no visible label is associated. */
   "aria-label"?: string;
   /** Optional id of an external element labelling the trigger. */
@@ -366,7 +369,13 @@ export function CustomSelect({
         <button
           {...triggerProps}
           aria-label={ariaLabel ?? label ?? placeholder}
-          className={`inline-flex h-8 ${fullWidth ? "w-full max-w-full justify-between" : "max-w-[min(200px,100%)]"} items-center gap-1 rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ${
+          className={`inline-flex h-8 ${
+            fullWidth === "belowLg"
+              ? "w-full max-w-full justify-between lg:w-auto lg:max-w-[min(200px,100%)] lg:justify-start"
+              : fullWidth
+                ? "w-full max-w-full justify-between"
+                : "max-w-[min(200px,100%)]"
+          } items-center gap-1 rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 ${
             isFilterActive
               ? "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"
               : open
