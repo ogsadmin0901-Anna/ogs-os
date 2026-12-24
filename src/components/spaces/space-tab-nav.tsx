@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 import type { SpaceMenuItem } from "@/lib/space-menu-model";
 import { isSpaceSettingsPath } from "@/lib/app-shell/app-nav-model";
+import { isClientsAreaPath } from "@/lib/crm/clients-screen-model";
 import { useTranslations } from "next-intl";
 
 /**
@@ -48,7 +49,8 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
   const base = `/spaces/${spaceId}`;
   // OGS-238: trang cài đặt space (mở từ Hệ thống → Không gian) không hiện thanh tab việc của space. Kiểm theo URL ở trình duyệt vì
   // layout space không render lại khi chuyển trang trong app.
-  if (isSpaceSettingsPath(pathname)) return null;
+  // OGS-247: màn Khách hàng (V6.3) có 6 tab riêng ở cấp trang — không hiện thanh tab cũ của space trong cả nhánh /customers.
+  if (isSpaceSettingsPath(pathname) || isClientsAreaPath(pathname)) return null;
 
   // Thanh tab chung (OGS-100, OGS-227): 1 hàng chỉ vuốt ngang, mép còn tab bị che thì mờ dần, tab đang mở tự vào giữa tầm nhìn.
   return (

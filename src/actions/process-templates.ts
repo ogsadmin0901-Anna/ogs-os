@@ -35,6 +35,7 @@ import {
 } from "@/lib/projects/project-default-epic";
 import { ensureProcessTemplatesSeeded } from "@/lib/process-templates/apply-server";
 import { requireCommerceView } from "@/lib/commerce/commerce-access";
+import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
 import { isYmd, vnToday } from "@/lib/calendar-time";
 import { withAgentsForSpace } from "@/lib/system-users-server";
 import { loadHolidays } from "@/lib/recurrence/recurrence-server";
@@ -426,6 +427,8 @@ const applySchema = z.strictObject({
   commerceRecordId: z.string().min(1).max(64).nullable().optional(),
   /** OGS-215 — Nhãn hàng (W08): gắn Nhãn cho việc + khoá chống trùng theo kỳ. Trống = như cũ (không khoá kỳ). */
   brandId: z.string().min(1).max(64).nullable().optional(),
+  /** OGS-247 — Áp mẫu từ tab Vận hành thương mại (màn Khách hàng): gắn Nguồn tăng trưởng cho các việc chính tạo ra (1 trong 7 nguồn). */
+  sourceOfGrowth: z.enum(Object.values(GROWTH_SOURCE_LABEL) as [string, ...string[]]).nullable().optional(),
 });
 
 /**
@@ -545,7 +548,14 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
       rowId,
       checklist,
       stepId: step.id,
-      plan: brand ? { ...plan, data: { ...plan.data, brandId: brand.id, ...(key ? { dedupeKey: key } : {}) } } : plan,
+      plan: {
+        ...plan,
+        data: {
+          ...plan.data,
+          ...(brand ? { brandId: brand.id, ...(key ? { dedupeKey: key } : {}) } : {}),
+          ...(data.sourceOfGrowth ? { sourceOfGrowth: data.sourceOfGrowth } : {}),
+        },
+      },
       children: childrenOf(rowId).map((c) => ({ title: c.step.title, deadline: applyDueDay(c.step, data.startDate, holidays) })),
     });
   }

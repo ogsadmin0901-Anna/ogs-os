@@ -127,6 +127,8 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   team: "teamCuaToi",
   // OGS-216: trang Nhãn hàng dưới hồ sơ khách (/spaces/…/customers/<khách>/brands/<nhãn>).
   brands: "nhanHang",
+  // OGS-247: màn Áp mẫu việc (/spaces/…/customers/apply-template) — mở từ tab Vận hành thương mại.
+  "apply-template": "apMauViec",
 };
 
 /** Nhãn theo đường dẫn (thắng nhãn theo segment): tab "Phân quyền" của 06 Nhân sự là /hr/roles. */

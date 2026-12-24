@@ -70,8 +70,11 @@ export async function loadCustomerOverview(session: AuthzSession, customerId: un
   });
 }
 
-/** Nhãn → các dự án (trong `projectIds`) có việc gắn nhãn: Epic của dự án hoặc việc con trực tiếp của Epic đó. */
-async function brandProjectIds(brandIds: readonly string[], projectIds: readonly string[]): Promise<Map<string, Set<string>>> {
+/**
+ * Nhãn → các dự án (trong `projectIds`) có việc gắn nhãn: Epic của dự án hoặc việc con trực tiếp của Epic đó. Dùng lại ở tab Tổng quan màn
+ * Khách hàng (OGS-247 — clients-screen-server.ts).
+ */
+export async function brandProjectIds(brandIds: readonly string[], projectIds: readonly string[]): Promise<Map<string, Set<string>>> {
   const out = new Map<string, Set<string>>();
   if (brandIds.length === 0 || projectIds.length === 0) return out;
   const epics = await db.spaceProjectEpic.findMany({

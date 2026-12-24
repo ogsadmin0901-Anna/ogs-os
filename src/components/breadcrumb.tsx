@@ -26,6 +26,7 @@ import { hasRouteLabel, pathLabels, routeLabels, unknownSegmentText } from "@/co
 import { CEO_PATH, ceoCrumbSteps } from "@/lib/ceo/ceo-overview-model";
 import { bizMessages, toBizLocale, type BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { MY_WORK_ITEM_BASE } from "@/lib/my-work-item/my-work-item-model";
+import { isClientsScreenPath } from "@/lib/crm/clients-screen-model";
 
 // OGS-63: breadcrumb theo ĐƯỜNG ĐI THẬT trong phiên (src/lib/nav-trail-model.ts):
 //  - Cấp danh sách (Khách hàng, Projects) trỏ về đúng URL đã lọc lần cuối + nhãn ngắn ("Khách hàng · Có deal mở").
@@ -423,7 +424,9 @@ export function Breadcrumb() {
   // OGS-241: trang con của Tổng quan CEO (/ceo/process-templates) có breadcrumb + nút Quay lại như mọi trang con.
   const hidden = pathname === "/" || pathname.startsWith("/chat");
   // OGS-242: màn việc gọn của người làm (/my-work/<id>) không có chuỗi breadcrumb; nút Quay lại vẫn ở cùng chỗ như mọi trang (OGS-241).
-  const crumbsHidden = hidden || pathname.startsWith(`${MY_WORK_ITEM_BASE}/`);
+  // OGS-247: màn Khách hàng V6.3 (6 tab, Tạo khách hàng, Tạo Nhãn hàng, Áp mẫu việc) không có chuỗi breadcrumb — chỉ còn nút "← Quay lại"
+  // dùng chung của OGS-241 (1 nút duy nhất cho mọi trang).
+  const crumbsHidden = hidden || pathname.startsWith(`${MY_WORK_ITEM_BASE}/`) || isClientsScreenPath(pathname);
   const tCeoOps = useTranslations("components.ceo.ops");
   const bizLocale = toBizLocale(useLocale());
   const base = useMemo(() => {

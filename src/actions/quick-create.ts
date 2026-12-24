@@ -34,6 +34,7 @@ import { getDevSpaceCreateGuard, type DevSpaceCreateGuard } from "@/lib/work-kin
 import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/create-task-core";
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
+import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
 import { WORK_AREAS, allowedAreas, areaOfSpace, formAreaSpaces, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import {
   quickCreateCodeLabel,
@@ -187,6 +188,8 @@ const createSchema = z.strictObject({
   brandId: z.string().min(1).max(64).optional(),
   serviceId: z.string().min(1).max(64).optional(),
   dealId: z.string().min(1).max(64).optional(),
+  /** OGS-247: Nguồn tăng trưởng (ô của Không gian Khách hàng — 1 trong 7 nguồn, lưu đúng tên hiển thị). */
+  sourceOfGrowth: z.enum(Object.values(GROWTH_SOURCE_LABEL) as [string, ...string[]]).optional(),
   // OGS-35 — mục "Thêm thông tin": createWorkItem kiểm giá trị (trạng thái + điều kiện PIC / lý do, link http(s), người là thành viên).
   ...quickCreateExtraShape,
   deadline: z.string().max(10).optional(),
