@@ -106,9 +106,15 @@ export function FinanceFrame({
           ))}
         </ScrollTabsNav>
       )}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      {/* OGS-255: dưới lg (điện thoại / máy tính bảng) bộ lọc là lưới 2 cột thẳng hàng, ô Ngày chiếm cả hàng, hàng nút tách riêng bên
+          dưới (tự xuống dòng trong chính hàng nút, không tràn ngang). Từ lg giữ bố cục cũ: lọc + nút chung 1 hàng tự xuống dòng. */}
+      <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
         {showBar && (
-          <div role="group" aria-label={t("boLocChung")} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label={t("boLocChung")}
+            className="grid min-w-0 grid-cols-2 items-center gap-2 lg:flex lg:flex-1 lg:flex-wrap"
+          >
             {fields.scope && options && (
               <>
                 <CustomSelect
@@ -117,6 +123,7 @@ export function FinanceFrame({
                   allValue=""
                   value={filters.client ?? ""}
                   onChange={(v) => go({ client: v || null })}
+                  fullWidth="belowLg"
                   options={[allOpt, noneOpt, ...options.clients]}
                   aria-label={t("client")}
                 />
@@ -126,6 +133,7 @@ export function FinanceFrame({
                   allValue=""
                   value={filters.brand ?? ""}
                   onChange={(v) => go({ brand: v || null })}
+                  fullWidth="belowLg"
                   options={[allOpt, noneOpt, ...options.brands]}
                   aria-label={t("brand")}
                 />
@@ -138,6 +146,7 @@ export function FinanceFrame({
                 allValue=""
                 value={filters.status ?? ""}
                 onChange={(v) => go({ status: v || null })}
+                fullWidth="belowLg"
                 options={[
                   // OGS-240: lọc Trạng thái HĐ đứng đầu là "Tất cả trạng thái" (Mockup V6.3).
                   fields.status === "contract" ? { value: "", label: t("tatCaTrangThai") } : allOpt,
@@ -147,8 +156,8 @@ export function FinanceFrame({
               />
             )}
             {fields.dates && (
-              <div className="flex items-center gap-1.5">
-                <span className="text-[12px] font-medium text-slate-500">{t("tuDen")}</span>
+              <div className="col-span-2 flex min-w-0 items-center gap-1.5">
+                <span className="shrink-0 whitespace-nowrap text-[12px] font-medium text-slate-500">{t("tuDen")}</span>
                 <DateRangePicker
                   key={`${filters.from}:${filters.to}`}
                   from={filters.from}
@@ -167,14 +176,14 @@ export function FinanceFrame({
               <button
                 type="button"
                 onClick={() => go({ client: null, brand: null, status: null, from: null, to: null })}
-                className="text-[12px] font-medium text-os-accent hover:underline"
+                className="justify-self-start whitespace-nowrap text-[12px] font-medium text-os-accent hover:underline"
               >
                 {t("xoaBoLoc")}
               </button>
             )}
           </div>
         )}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 lg:ml-auto">
           {actions.newInvoiceHref && (
             <Link href={actions.newInvoiceHref} scroll={false} className={OS_ACTION_CLASS}>
               <Plus size={12} aria-hidden /> {t("nhapThu")}
