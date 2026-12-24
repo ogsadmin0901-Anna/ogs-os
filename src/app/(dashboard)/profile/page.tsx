@@ -27,7 +27,6 @@ export default async function ProfilePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-5 animate-fade-in">
       <div>
-        <h1 className="text-[20px] font-semibold tracking-tight text-slate-900">{t("hoSoCaNhan")}</h1>
         <p className="mt-0.5 text-[13px] text-slate-500">{t("anhDaiDienThongTin")}</p>
       </div>
       <ProfileHeaderCard profile={profile} />

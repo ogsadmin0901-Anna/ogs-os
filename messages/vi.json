@@ -511,8 +511,8 @@
       },
       "feedback": {
         "page": {
-          "title": "Gửi góp ý",
-          "tabsLabel": "Các thẻ của trang Gửi góp ý",
+          "title": "Góp ý",
+          "tabsLabel": "Các thẻ của trang Góp ý",
           "tabSend": "Gửi góp ý",
           "tabMine": "Góp ý của tôi",
           "tabInbox": "Hộp góp ý",
@@ -717,7 +717,7 @@
       "taiKhoanVaQuyen": "Tài khoản & quyền",
       "lichSuHieuLucLuong": "Lịch sử hiệu lực lương",
       "teamCuaToi": "Nhóm của tôi",
-      "guiGopY": "Gửi góp ý",
+      "gopY": "Góp ý",
       "nhanHang": "Nhãn hàng",
       "mauQuyTrinh": "Mẫu quy trình"
     },
@@ -12181,7 +12181,7 @@
         "profile": "Hồ sơ cá nhân",
         "bugs": "Lỗi",
         "testCases": "Kịch bản kiểm thử",
-        "feedback": "Phản hồi",
+        "feedback": "Góp ý",
         "ceoOverview": "Tổng quan CEO",
         "homeOverview": "Trang chủ",
         "financeHome": "Trang chủ Tài chính",

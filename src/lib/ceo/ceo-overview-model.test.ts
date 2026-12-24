@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CEO_LIST_PATH, CEO_OPS_PATH, ceoListFilterLabel, isCeoCardList, resolveCeoTab } from "@/lib/ceo/ceo-overview-model";
+import { CEO_LIST_PATH, CEO_OPS_PATH, ceoCrumbSteps, ceoListFilterLabel, isCeoCardList, resolveCeoTab } from "@/lib/ceo/ceo-overview-model";
 
 const root = process.cwd();
 
@@ -42,4 +42,17 @@ test("breadcrumb: danh sách mở từ thẻ của tab Điều hành có nhãn n
   assert.equal(isCeoCardList("/ceo", p("tab=clients&card=value")), false);
   assert.equal(ceoListFilterLabel(p("card=receivable")), "Còn phải thu");
   assert.equal(ceoListFilterLabel(p("card=overdue")), null);
+});
+
+test("OGS-231: breadcrumb của khung ở /ceo — Tổng quan CEO › tab (› thẻ của tab Điều hành), link tab giữ tháng + trạng thái", () => {
+  assert.deepEqual(ceoCrumbSteps({}), [{ kind: "tab", tab: "goals", href: "/ceo" }]);
+  assert.deepEqual(ceoCrumbSteps({ tab: "attendance" }), [{ kind: "tab", tab: "attendance", href: "/ceo?tab=attendance" }]);
+  assert.deepEqual(ceoCrumbSteps({ tab: "ops" }), [{ kind: "tab", tab: "ops", href: "/ceo?tab=ops" }]);
+  assert.deepEqual(ceoCrumbSteps({ tab: "ops", month: "2026-12", status: "SIGNED", card: "receivable" }), [
+    { kind: "tab", tab: "ops", href: "/ceo?tab=ops&month=2026-12&status=SIGNED" },
+    { kind: "card", card: "receivable" },
+  ]);
+  assert.deepEqual(ceoCrumbSteps({ tab: "ops", status: "SIGNED" }), [{ kind: "tab", tab: "ops", href: "/ceo?tab=ops&status=SIGNED" }]);
+  // Link cũ (?month= không có ?tab=) vẫn là tab Điều hành; thẻ lạ bỏ qua.
+  assert.deepEqual(ceoCrumbSteps({ month: "2026-11", card: "overdue" }), [{ kind: "tab", tab: "ops", href: "/ceo?tab=ops&month=2026-11" }]);
 });

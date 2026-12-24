@@ -1,6 +1,6 @@
 import { forbidden } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageBanner, OsTabs } from "@/components/os/os-ui";
+import { OsTabs } from "@/components/os/os-ui";
 import { AttendancePanel } from "@/components/attendance/attendance-panel";
 import { OtMinePanel } from "@/components/attendance/ot-mine-panel";
 import { OtApprovePanel } from "@/components/attendance/ot-approve-panel";
@@ -20,18 +20,14 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 // People). Tab ngoài vai bị ẩn; mở link trực tiếp → màn Không có quyền (403).
 // OGS-195: 3 tab OT — OT của tôi (gửi / sửa và gửi lại), Duyệt OT (duyệt / trả sửa theo lô), Báo cáo (lọc Kỳ + Bộ phận, xuất Excel, Khoá
 // kỳ chỉ People). Dữ liệu đọc / ghi qua /api/v1/attendance/ot/* — API tự kiểm vai + quyền (403), màn chỉ ẩn tab / nút.
+// OGS-231: tiêu đề "Chấm công & OT" do khung chung in — trang không in lại.
 export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const session = await requireAuth();
-  const [params, role, t, tNav] = await Promise.all([
-    searchParams,
-    v63RoleOf(session.user.id),
-    getTranslations("components.attendance"),
-    getTranslations("common.v63Nav.label"),
-  ]);
+  const [params, role, t] = await Promise.all([searchParams, v63RoleOf(session.user.id), getTranslations("components.attendance")]);
   const now = new Date();
   const tab = parseAttendanceTab(params.tab);
   if (!attendanceTabAllowed(tab, role)) forbidden();
@@ -48,7 +44,6 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
   }));
   return (
     <div data-page="attendance" data-attendance-tab={tab}>
-      <PageBanner title={tNav("attendance")} />
       <OsTabs ariaLabel={t("tabsLabel")} active={tab} tabs={tabs} />
       {tab === "mine" ? (
         <AttendancePanel currentMonth={monthKey(currentVnMonth(now))} />

@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import { forbidden } from "next/navigation";
-import { getTranslations } from "next-intl/server";
 import { AttendanceCard } from "@/components/attendance/attendance-card";
-import { PageBanner } from "@/components/os/os-ui";
 import {
   AttentionInvoicesCard,
   BankStat,
@@ -28,14 +26,12 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const session = await requireAuth();
   if (!(await canOpenFinanceHomeFor(session))) forbidden();
-  const t = await getTranslations("components.financeHome");
   const now = new Date();
   const today = vnToday(now);
   const asOf = financeHomeAsOf(now);
 
   return (
     <div className="min-w-0 animate-fade-in">
-      <PageBanner title={t("tieuDe")} />
       <FinanceQuickActions />
       <AttendanceCard />
       <div className="mb-[var(--os-block-gap)] grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-4">

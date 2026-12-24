@@ -150,10 +150,10 @@ export function GoalList({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("tieuDe")}</h1>
-          <p className="mt-1 text-[14px] text-slate-500">{t("moTa")}</p>
-        </div>
+        {/* OGS-231: tiêu đề trang do khung chung in — ở đây chỉ giữ dòng mô tả. */}
+        <p data-page-subtitle className="min-w-0 text-[14px] text-slate-500">
+          {t("moTa")}
+        </p>
         {canCreate && (
           <button
             type="button"

@@ -83,6 +83,18 @@ test("Nút Quay lại: mở bằng link trực tiếp → về danh sách mặc 
   assert.equal(originList(trail, "/spaces/s1/customers/c1"), null);
 });
 
+test("OGS-231 — đã ghé Việc của tôi rồi mở Lịch (cùng /calendar): cấp trang Lịch không mang tên Việc của tôi", () => {
+  const trail = walk("/calendar?view=tasks", "/calendar");
+  assert.equal(rememberedList(trail, "/calendar", "/calendar"), null);
+  assert.equal(rememberedList(trail, "/calendar", "/calendar?view=week"), null);
+  // Đang ở đúng Việc của tôi → vẫn là danh sách đã nhớ.
+  assert.equal(rememberedList(trail, "/calendar", "/calendar?view=tasks")?.routeId, "my-work");
+  // Cấp danh sách phía trên trang đang mở (không phải chính trang) giữ như cũ.
+  const crm = walk("/spaces/s1/customers?f=open", "/spaces/s1/customers/c1");
+  assert.equal(rememberedList(crm, "/spaces/s1/customers", "/spaces/s1/customers/c1")?.href, "/spaces/s1/customers?f=open");
+  assert.equal(rememberedList(crm, "/spaces/s1/customers", "/spaces/s1/customers?f=open")?.label, "Khách hàng · Có deal mở");
+});
+
 test("Bản ghi → bản ghi khác: không ghi đè nơi mở bằng trang không phải danh sách", () => {
   const trail = walk("/spaces/s1/projects?scope=all", "/spaces/s1/projects/p1", "/spaces/s1/work-items/w1");
   assert.equal(originList(trail, "/spaces/s1/projects/p1")?.href, "/spaces/s1/projects?scope=all");

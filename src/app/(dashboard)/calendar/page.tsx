@@ -309,15 +309,15 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const today = vnToday();
   const params = await searchParams;
   const view = pageView(params);
-  // 4 tab W14 trên điện thoại: chỉ còn thanh tab (tiêu đề "Lịch" đã ở thanh trên).
+  // 4 tab W14 trên điện thoại: chỉ còn thanh tab (OGS-229).
   const w14 = view === "calendar" || view === "week" || view === "board" || view === "items";
 
+  // OGS-231: tiêu đề trang ("Lịch" / "Việc của tôi") do khung chung in (main-content → RouteBanner) — trang không in lại thẻ h1.
   return (
     <div className="min-w-0 space-y-3">
-      {/* Mobile: tiêu đề + tab 1 dòng, mô tả dòng dưới; desktop: 1 dòng — cao như trước để khung lịch không đổi. */}
+      {/* Mobile: tab 1 dòng, mô tả dòng dưới; desktop: mô tả + tab 1 dòng — cao như trước để khung lịch không đổi. */}
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <h1 className={cn("order-1 text-xl font-bold tracking-tight text-slate-900", w14 && "max-[760px]:sr-only")}>{t("calendar")}</h1>
-        <p className={cn("order-3 w-full text-[13px] text-slate-500 sm:order-2 sm:w-auto sm:flex-1", w14 && "max-[760px]:hidden")}>
+        <p data-page-subtitle className={cn("order-3 w-full text-[13px] text-slate-500 sm:order-2 sm:w-auto sm:flex-1", w14 && "max-[760px]:hidden")}>
           {VIEW_DESCRIPTION(t)[view]}
         </p>
         <div className={cn("order-2 ml-auto min-w-0 max-w-full sm:order-3", w14 && "max-[760px]:ml-0 max-[760px]:w-full")}>

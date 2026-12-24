@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import { forbidden } from "next/navigation";
-import { getTranslations } from "next-intl/server";
 import { AttendanceCard } from "@/components/attendance/attendance-card";
-import { PageBanner } from "@/components/os/os-ui";
 import {
   PeopleCardSkeleton,
   PeopleChartCard,
@@ -25,14 +23,12 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const session = await requireAuth();
   if (!(await canOpenPeopleHomeFor(session))) forbidden();
-  const t = await getTranslations("components.peopleHome");
   const now = new Date();
   const today = vnToday(now);
   const props = { session, today, now };
 
   return (
     <div className="min-w-0 animate-fade-in space-y-[var(--os-block-gap)]">
-      <PageBanner title={t("tieuDe")} />
       <AttendanceCard />
       <Suspense fallback={<PeopleKpiSkeleton />}>
         <PeopleKpiRow {...props} />

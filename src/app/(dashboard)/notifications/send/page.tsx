@@ -21,7 +21,6 @@ export default async function SendNotificationPageServer() {
     <div className="space-y-6 animate-fade-in">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Notifications</h1>
           <p className="mt-1 text-[14px] text-slate-500">Send and manage notifications</p>
         </div>
       </div>

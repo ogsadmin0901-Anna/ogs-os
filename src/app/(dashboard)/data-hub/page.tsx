@@ -74,10 +74,10 @@ export default async function DataHubPage({ searchParams }: { searchParams: Sear
   return (
     <DataHubLocaleProvider locale={locale}>
       <div className="min-w-0" data-data-hub-page={tab}>
-        <div className="mb-3 min-w-0">
-          <h1 className="text-[20px] font-semibold text-os-ink">{tHub("title")}</h1>
-          <p className="text-[12px] text-slate-500">{tHub("subtitle")}</p>
-        </div>
+        {/* OGS-231: tiêu đề "Hệ thống" do khung chung in — trang chỉ giữ dòng mô tả. */}
+        <p data-page-subtitle className="mb-3 min-w-0 text-[12px] text-slate-500">
+          {tHub("subtitle")}
+        </p>
         <OsTabs tabs={tabs} active={tab} ariaLabel={tHub("title")} />
         {body}
       </div>

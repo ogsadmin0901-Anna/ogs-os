@@ -16,9 +16,6 @@ export default async function HrAttendancePage() {
   const canReport = attendanceTabAllowed("report", role);
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">{t("title")}</h1>
-      </div>
       <HrNav access={nav} />
       <section
         data-screen-state={canReport ? "link" : "coming-soon"}

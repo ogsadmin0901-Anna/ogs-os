@@ -3,8 +3,9 @@
 // Xuất CSV; tab Điều hành giờ là 5 thẻ tiền (ceo-ops-model.ts), khối Khách hàng của OGS-135 tách ra tab Client Overview (ceo-clients-model.ts).
 // Test: ceo-overview-model.test.ts.
 
-import { CEO_TABS, parseCeoTab, type CeoTab } from "@/lib/ceo/goal-business-model";
-import { OPS_CARD_LABEL, OPS_URL_KEYS, isOpsCard } from "@/lib/ceo/ceo-ops-model";
+import { CEO_TABS, ceoTabHref, parseCeoTab, type CeoTab } from "@/lib/ceo/goal-business-model";
+import { CONTRACT_STATUS_CODE } from "@/lib/finance/finance-catalog";
+import { OPS_CARD_LABEL, OPS_URL_KEYS, isOpsCard, opsHref, parseOpsQuery, type OpsCard } from "@/lib/ceo/ceo-ops-model";
 
 /** Quyền "Xem Tổng quan CEO" (catalog RBAC). Admin hệ thống luôn có (bypass của can()). */
 export const CEO_PERMISSION = "ceo.view" as const;
@@ -44,3 +45,23 @@ export const ceoListFilterLabel = (params: URLSearchParams): string | null => {
   const card = params.get("card");
   return isOpsCard(card) ? OPS_CARD_LABEL[card] : null;
 };
+
+/** 1 cấp sau "Tổng quan CEO" trên breadcrumb của khung: tab đang mở, rồi thẻ đang mở của tab Điều hành. */
+export type CeoCrumbStep = { kind: "tab"; tab: CeoTab; href: string } | { kind: "card"; card: OpsCard };
+
+/**
+ * OGS-231: breadcrumb của /ceo do khung vẽ (khung là nơi duy nhất in tiêu đề trang — breadcrumb riêng của trang CEO nằm giữa tiêu đề
+ * và dòng mô tả nên đã bỏ). Giữ đúng các cấp cũ: Tổng quan CEO › <tab> (› <thẻ> ở tab Điều hành). Link tab Điều hành giữ tháng +
+ * trạng thái HĐ trên URL (URL không có tháng → để máy chủ lấy tháng hiện tại, không đoán ngày ở trình duyệt).
+ */
+export function ceoCrumbSteps(params: RawParams): CeoCrumbStep[] {
+  const tab = resolveCeoTab(params);
+  if (tab !== "ops") return [{ kind: "tab", tab, href: ceoTabHref(tab) }];
+  const q = parseOpsQuery(params, "");
+  let href = CEO_OPS_PATH;
+  if (q.month) href = opsHref({ month: q.month, status: q.status });
+  else if (q.status) href = `${CEO_OPS_PATH}&status=${CONTRACT_STATUS_CODE[q.status]}`;
+  const steps: CeoCrumbStep[] = [{ kind: "tab", tab, href }];
+  if (q.card) steps.push({ kind: "card", card: q.card });
+  return steps;
+}

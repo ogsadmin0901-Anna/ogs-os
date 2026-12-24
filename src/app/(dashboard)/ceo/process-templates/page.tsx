@@ -1,6 +1,6 @@
 import { forbidden } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { PageBanner, SectionCard } from "@/components/os/os-ui";
+import { SectionCard } from "@/components/os/os-ui";
 import { ScreenEmpty } from "@/components/screen-state";
 import { requireAuth } from "@/lib/require-auth";
 import { ECOM_OPS_TEMPLATE_NAME, canViewOpsTemplate, dueCodeLabel } from "@/lib/ecom-ops/ecom-ops-model";
@@ -17,6 +17,13 @@ const PIC_ROLES = new Set(["BRAND_OWNER", "PROJECT_LEAD"]);
 const TH = "px-3 py-2 text-left text-[12px] font-semibold text-slate-500";
 const TD = "px-3 py-2 align-top text-[13px] text-os-ink";
 
+/**
+ * Tên mẫu đang xem. OGS-231: tiêu đề trang ("Tổng quan CEO") do khung chung in — tên mẫu là tiêu đề mục (h2), không phải tiêu đề trang thứ 2.
+ */
+function TemplateHeading({ title }: { title: string }) {
+  return <h2 className="mb-[var(--os-block-gap)] text-[16px] font-semibold text-os-ink">{title}</h2>;
+}
+
 export default async function ProcessTemplatesPage() {
   const session = await requireAuth();
   if (!canViewOpsTemplate(await opsActorOf(session))) forbidden();
@@ -27,7 +34,7 @@ export default async function ProcessTemplatesPage() {
   if (!template || !current) {
     return (
       <div className="min-w-0" data-page="ceo-process-templates">
-        <PageBanner title={t("tieuDe", { name: ECOM_OPS_TEMPLATE_NAME })} />
+        <TemplateHeading title={t("tieuDe", { name: ECOM_OPS_TEMPLATE_NAME })} />
         <ScreenEmpty title={t("chuaNap", { name: ECOM_OPS_TEMPLATE_NAME })} />
       </div>
     );
@@ -36,7 +43,7 @@ export default async function ProcessTemplatesPage() {
   const titleByKey = new Map(current.steps.map((s) => [s.stepKey, s.title]));
   return (
     <div className="min-w-0" data-page="ceo-process-templates">
-      <PageBanner title={t("tieuDe", { name: ECOM_OPS_TEMPLATE_NAME })} />
+      <TemplateHeading title={t("tieuDe", { name: ECOM_OPS_TEMPLATE_NAME })} />
       <p className="mb-[var(--os-block-gap)] text-[13px] text-os-muted">{t("goiY")}</p>
       <SectionCard title={t("buoc")} subtitle={t("phienBan", { version: current.version, count: current.steps.length })}>
         <div className="overflow-x-auto">

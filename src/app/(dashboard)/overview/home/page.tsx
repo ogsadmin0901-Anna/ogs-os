@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import { forbidden } from "next/navigation";
-import { getTranslations } from "next-intl/server";
 import { AttendanceCard } from "@/components/attendance/attendance-card";
-import { PageBanner } from "@/components/os/os-ui";
 import { BrandNmvCard, CompanyNoticesCard, HomeCardSkeleton, MyCustomersCard, OnboardingCard, TodayTasksCard } from "@/components/home/home-cards";
 import { requireAuth } from "@/lib/require-auth";
 import { vnToday } from "@/lib/calendar-time";
@@ -17,13 +15,11 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const session = await requireAuth();
   if (!(await canOpenHome(session))) forbidden();
-  const t = await getTranslations("components.home");
   const now = new Date();
   const today = vnToday(now);
 
   return (
     <div className="min-w-0 animate-fade-in">
-      <PageBanner title={t("tieuDe")} />
       <AttendanceCard />
       <div className="grid min-w-0 gap-[var(--os-block-gap)] md:grid-cols-2">
         <Suspense fallback={<HomeCardSkeleton card="tasks" />}>

@@ -512,7 +512,7 @@
       "feedback": {
         "page": {
           "title": "Send feedback",
-          "tabsLabel": "Send feedback page tabs",
+          "tabsLabel": "Feedback page tabs",
           "tabSend": "Send feedback",
           "tabMine": "My feedback",
           "tabInbox": "Feedback inbox",
@@ -717,7 +717,7 @@
       "taiKhoanVaQuyen": "Accounts & permissions",
       "lichSuHieuLucLuong": "Salary effective history",
       "teamCuaToi": "My team",
-      "guiGopY": "Send feedback",
+      "gopY": "Feedback",
       "nhanHang": "Brands",
       "mauQuyTrinh": "Process templates"
     },

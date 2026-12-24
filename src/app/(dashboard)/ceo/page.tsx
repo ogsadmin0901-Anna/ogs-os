@@ -10,12 +10,12 @@ import { CeoTasksTab } from "@/components/ceo/ceo-tasks-tab";
 import { CeoAiTab } from "@/components/ceo/ceo-ai-tab";
 import { requirePermissionOrForbidden } from "@/lib/rbac/forbidden";
 import { CEO_PAGE_PERMISSIONS, resolveCeoTab, type RawParams } from "@/lib/ceo/ceo-overview-model";
-import { buildOpsSummary, opsHref, opsRows, parseOpsQuery } from "@/lib/ceo/ceo-ops-model";
+import { buildOpsSummary, opsRows, parseOpsQuery } from "@/lib/ceo/ceo-ops-model";
 import { loadCeoApprovals, loadOpsFacts } from "@/lib/ceo/ceo-ops-server";
 import { loadClientOverview } from "@/lib/ceo/ceo-clients-server";
 import { financeViewerOf } from "@/lib/finance/finance-access";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
-import { CeoBreadcrumb, CeoHeader, CeoTabSoon } from "@/components/ceo/ceo-ui";
+import { CeoHeader, CeoTabSoon } from "@/components/ceo/ceo-ui";
 import { CeoOpsFilter } from "@/components/ceo/ceo-ops-filter";
 import { CeoOpsView, type OpsViewData } from "@/components/ceo/ceo-ops-view";
 import { CeoClientsView } from "@/components/ceo/ceo-clients-view";
@@ -45,7 +45,6 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   if (tab === "goals") {
     return (
       <div className="space-y-5 animate-fade-in">
-        <CeoBreadcrumb items={[{ label: bt.header.title, href: "/ceo" }, { label: bt.tabs.goals }]} />
         <CeoHeader
           subtitle={fillTemplate(bt.header.goalsSubtitle, { year: CEO_GOALS_YEAR, prior: CEO_GOALS_YEAR - 1 })}
           active="goals"
@@ -68,7 +67,6 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     const [departments, actor] = await Promise.all([loadOtDepartmentOptions(), otActorOf(session.user.id)]);
     return (
       <div className="space-y-5 animate-fade-in">
-        <CeoBreadcrumb items={[{ label: bt.header.title, href: "/ceo" }, { label: bt.tabs.attendance }]} />
         <CeoHeader subtitle={bt.header.attendanceSubtitle} active="attendance" locale={locale} />
         <OtReportPanel currentPeriod={monthKey(currentVnMonth(now))} departments={departments} canLock={canLockOtPeriod(actor)} />
       </div>
@@ -78,7 +76,6 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   if (CEO_TABS_UNDER_CONSTRUCTION.has(tab)) {
     return (
       <div className="space-y-5 animate-fade-in">
-        <CeoBreadcrumb items={[{ label: bt.header.title, href: "/ceo" }, { label: bt.tabs[tab] }]} />
         <CeoHeader subtitle={bt.header.soonSubtitle} active={tab} locale={locale} />
         <CeoTabSoon locale={locale} />
       </div>
@@ -98,7 +95,6 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     const data = await loadClientOverview(session, today, finance.canView);
     return (
       <div className="space-y-5 animate-fade-in">
-        <CeoBreadcrumb items={[{ label: bt.header.title, href: "/ceo" }, { label: bt.tabs.clients }]} />
         <CeoHeader subtitle={t("phuDeTab")} active="clients" locale={locale} />
         <CeoClientsView data={data} locale={locale} clientsHref={V63_HREF.clients} />
       </div>
@@ -117,13 +113,6 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <CeoBreadcrumb
-        items={[
-          { label: bt.header.title, href: "/ceo" },
-          { label: bt.tabs.ops, href: opsHref({ month: q.month, status: q.status }) },
-          ...(q.card ? [{ label: t(`cards.${q.card}`) }] : []),
-        ]}
-      />
       <CeoHeader subtitle={t("phuDeTab")} active="ops" locale={locale} />
       <CeoOpsFilter month={q.month} status={q.status} card={q.card} today={today} />
       <CeoOpsView data={data} locale={locale} />

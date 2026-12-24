@@ -236,7 +236,7 @@ const OTHER_PAGE_TITLES: readonly (readonly [path: string, title: string, id: st
   ["/profile", "Hồ sơ cá nhân", "profile"],
   ["/bugs", "Bugs", "bugs"],
   ["/test-cases", "Test Cases", "testCases"],
-  ["/feedback", "Phản hồi", "feedback"],
+  ["/feedback", "Góp ý", "feedback"], // OGS-231: 1 tên thống nhất (khung + breadcrumb)
   // OGS-166: trang tạm của menu V6.3 (tên chung — không tên bản ghi).
   ["/overview/home", "Trang chủ", "homeOverview"],
   ["/overview/finance", "Trang chủ Finance", "financeHome"],

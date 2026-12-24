@@ -133,8 +133,8 @@ export const PATH_LABEL_KEYS: Readonly<Record<string, string>> = {
   // OGS-166: trang tổng quan của từng vai trò V6.3.
   "overview/finance": "trangChuFinance",
   "overview/people": "trangChuPeople",
-  // OGS-214: trang Gửi góp ý (/feedback) — khác tab Khám phá của space (/spaces/…/feedback).
-  feedback: "guiGopY",
+  // OGS-214: trang Góp ý (/feedback) — khác tab Khám phá của space (/spaces/…/feedback). OGS-231: cùng chữ "Góp ý" với tiêu đề khung.
+  feedback: "gopY",
 };
 
 /** Map (không phải object) → segment kiểu "constructor" / "toString" không trúng thuộc tính prototype. */

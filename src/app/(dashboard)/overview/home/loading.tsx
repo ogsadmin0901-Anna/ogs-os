@@ -1,12 +1,11 @@
 import { useTranslations } from "next-intl";
 
-// Trang chủ Manager / Staff (OGS-196) — đang tải cả trang (lúc máy chủ kiểm vai): khung tiêu đề + ô Check IN / OUT + 4 khung thẻ, không có số.
+// Trang chủ Manager / Staff (OGS-196) — đang tải cả trang (lúc máy chủ kiểm vai): ô Check IN / OUT + 4 khung thẻ, không có số.
 export default function Loading() {
   const t = useTranslations("components.home");
   return (
     <div role="status" aria-busy="true" data-screen-state="loading" className="min-w-0 space-y-[var(--os-block-gap)]">
       <span className="sr-only">{t("dangTai")}</span>
-      <div className="h-9 w-40 animate-pulse rounded-md bg-slate-200/70 motion-reduce:animate-none" />
       <div className="h-24 animate-pulse rounded-xl border border-os-line bg-os-surface motion-reduce:animate-none" />
       <div className="grid gap-[var(--os-block-gap)] md:grid-cols-2">
         {Array.from({ length: 4 }, (_, i) => (
