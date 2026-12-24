@@ -26,7 +26,7 @@ import {
   type AccountStatusValue,
 } from "@/lib/users/account-status-model";
 import { CEO_ROLE_KEYS, isCeoRoleKey } from "@/lib/rbac/role-admin-model";
-import { tempPasswordError } from "@/lib/users/password-reset-model";
+import { PASSWORD_MSG, tempPasswordError } from "@/lib/users/password-reset-model";
 import { assignQueueItem, enqueueOpenTasks, loadReassignQueue, type ReassignQueueData } from "@/lib/users/reassign-server";
 
 const ROLE_VALUES = ["ADMIN", "QA", "DEV", "SALE", "OPERATION"] as const;
@@ -302,6 +302,8 @@ export async function resetUserPassword(id: string, password: string): Promise<{
 
   const userId = await serializable(async (tx) => {
     const target = await loadTarget(session, id, tx);
+    // Bot (role SYSTEM) không đăng nhập bằng mật khẩu — chặn ở máy chủ, không chỉ ẩn nút.
+    if (target.role === "SYSTEM") throw new ActionError(PASSWORD_MSG.systemAccount);
     await assertCanChangeLogin(session, tx, target, { password });
     await tx.user.update({
       where: { id: target.id },

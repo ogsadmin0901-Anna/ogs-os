@@ -30,6 +30,7 @@ export const PASSWORD_MSG = {
   tooShort: "Mật khẩu tạm tối thiểu 6 ký tự",
   tooLong: "Mật khẩu tạm tối đa 200 ký tự",
   sameAsTemp: "Mật khẩu mới phải khác mật khẩu tạm",
+  systemAccount: "Tài khoản hệ thống (bot) không đặt lại mật khẩu",
 } as const;
 
 /**
@@ -75,12 +76,12 @@ export const forgotRateKey = {
 };
 
 /**
- * IP người gửi: phần tử đầu của X-Forwarded-For (nginx đặt), không có thì X-Real-IP; không đọc được → "unknown" (vẫn bị đếm chung).
- * Cắt còn 64 ký tự để khoá Redis không phình.
+ * IP người gửi — cùng luật với clientIp ở src/lib/mcp/oauth-http.ts: X-Real-IP (nginx đặt = địa chỉ kết nối thật), không có thì mục
+ * CUỐI của X-Forwarded-For (mục do proxy của mình thêm). Mục đầu do người gửi tự đặt → không dùng (né giới hạn / làm đầy lượt của
+ * người khác). Không đọc được → "unknown" (vẫn bị đếm chung). Cắt còn 64 ký tự để khoá Redis không phình.
  */
 export function clientIpOf(forwardedFor: string | null | undefined, realIp: string | null | undefined): string {
-  const first = forwardedFor?.split(",")[0]?.trim();
-  const ip = first || realIp?.trim() || "unknown";
+  const ip = realIp?.trim() || forwardedFor?.split(",").at(-1)?.trim() || "unknown";
   return ip.slice(0, 64);
 }
 

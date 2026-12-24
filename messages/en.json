@@ -14558,6 +14558,7 @@
     "vaiTroChuaTaoTrenHeThong": "This role hasn't been created in the system yet — ask an admin to run the role SQL file, then try again",
     "matKhauTamToiThieu": "Temporary password must be at least 6 characters",
     "matKhauTamToiDa": "Temporary password must be at most 200 characters",
-    "matKhauMoiPhaiKhacMatKhauTam": "The new password must be different from the temporary password"
+    "matKhauMoiPhaiKhacMatKhauTam": "The new password must be different from the temporary password",
+    "taiKhoanHeThongKhongDatLaiMatKhau": "System (bot) accounts cannot have their password reset"
   }
 }

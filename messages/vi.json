@@ -14558,6 +14558,7 @@
     "vaiTroChuaTaoTrenHeThong": "Vai trò này chưa được tạo trên hệ thống — nhờ quản trị chạy file SQL tạo vai rồi thử lại",
     "matKhauTamToiThieu": "Mật khẩu tạm tối thiểu 6 ký tự",
     "matKhauTamToiDa": "Mật khẩu tạm tối đa 200 ký tự",
-    "matKhauMoiPhaiKhacMatKhauTam": "Mật khẩu mới phải khác mật khẩu tạm"
+    "matKhauMoiPhaiKhacMatKhauTam": "Mật khẩu mới phải khác mật khẩu tạm",
+    "taiKhoanHeThongKhongDatLaiMatKhau": "Tài khoản hệ thống (bot) không đặt lại mật khẩu"
   }
 }

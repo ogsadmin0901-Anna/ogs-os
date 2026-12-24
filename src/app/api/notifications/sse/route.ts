@@ -56,7 +56,7 @@ export async function GET(request: Request) {
         if (event.userId === userId) pushCount();
       }),
       subscribeResync(pushCount),
-      // Locked / deleted while the stream is open → close it (a reconnect then gets 401).
+      // Locked / deleted / password reset (OGS-236) while the stream is open → close it (a reconnect then gets 401).
       watchActiveUser(sink, userId),
     ];
     await sendCount();

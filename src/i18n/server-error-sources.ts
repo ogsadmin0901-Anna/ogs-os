@@ -639,6 +639,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   matKhauTamToiThieu: "Mật khẩu tạm tối thiểu 6 ký tự",
   matKhauTamToiDa: "Mật khẩu tạm tối đa 200 ký tự",
   matKhauMoiPhaiKhacMatKhauTam: "Mật khẩu mới phải khác mật khẩu tạm",
+  taiKhoanHeThongKhongDatLaiMatKhau: "Tài khoản hệ thống (bot) không đặt lại mật khẩu",
   matKhauToiThieuKy: "Mật khẩu tối thiểu {PASSWORDMIN} ký tự",
   mauChuDaoKhongHop: "Màu chủ đạo không hợp lệ",
   mauKhongHopLe: "Màu không hợp lệ",

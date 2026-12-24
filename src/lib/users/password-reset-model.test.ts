@@ -48,9 +48,12 @@ test("forgotLookupOf: tên đăng nhập giữ nguyên, email công việc về 
   assert.equal(forgotLookupOf("a".repeat(256)), null);
 });
 
-test("clientIpOf: lấy IP đầu của X-Forwarded-For, rồi X-Real-IP", () => {
-  assert.equal(clientIpOf("1.2.3.4, 10.0.0.1", "9.9.9.9"), "1.2.3.4");
-  assert.equal(clientIpOf(null, " 9.9.9.9 "), "9.9.9.9");
+test("clientIpOf: X-Real-IP trước, không có thì mục CUỐI của X-Forwarded-For (mục đầu do người gửi tự đặt)", () => {
+  assert.equal(clientIpOf("1.2.3.4, 10.0.0.1", " 9.9.9.9 "), "9.9.9.9");
+  assert.equal(clientIpOf("1.2.3.4, 10.0.0.1", null), "10.0.0.1");
+  assert.equal(clientIpOf("1.2.3.4", ""), "1.2.3.4");
+  // Người gửi đổi mục đầu mỗi lần → IP đếm vẫn giữ nguyên.
+  assert.equal(clientIpOf("5.6.7.8, 10.0.0.1", undefined), clientIpOf("8.7.6.5, 10.0.0.1", undefined));
   assert.equal(clientIpOf("", undefined), "unknown");
   assert.equal(clientIpOf("x".repeat(100), null).length, 64);
 });

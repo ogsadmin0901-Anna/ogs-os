@@ -110,9 +110,13 @@ export async function getActiveRouteSession(request?: Request): Promise<AuthSess
   return result.status === "active" && !result.mustChangePassword ? result.session : null;
 }
 
-/** User còn tồn tại và không bị khoá. Stream SSE đang mở dùng để kiểm lại định kỳ rồi đóng stream nếu false. */
-export async function isActiveUser(userId: string): Promise<boolean> {
+/**
+ * User còn tồn tại, không bị khoá, và (OGS-236) chưa bị Admin / CEO đặt lại mật khẩu sau mốc `sinceMs`. Stream SSE đang mở dùng để kiểm
+ * lại định kỳ rồi đóng stream nếu false — `sinceMs` = lúc mở stream (phiên đã qua kiểm tra lúc đó, nên đặt lại sau mốc này = phiên bị cắt).
+ */
+export async function isActiveUser(userId: string, sinceMs?: number): Promise<boolean> {
   if (!isId(userId)) return false;
-  const user = await db.user.findUnique({ where: { id: userId }, select: { accountStatus: true } });
-  return user !== null && user.accountStatus !== "LOCKED";
+  const user = await db.user.findUnique({ where: { id: userId }, select: { accountStatus: true, passwordResetAt: true } });
+  if (user === null || user.accountStatus === "LOCKED") return false;
+  return sinceMs === undefined || !isSessionRevoked(sinceMs, user.passwordResetAt);
 }
