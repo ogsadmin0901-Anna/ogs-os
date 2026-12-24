@@ -719,7 +719,17 @@
       "teamCuaToi": "My team",
       "gopY": "Feedback",
       "nhanHang": "Brands",
-      "mauQuyTrinh": "Process templates"
+      "mauQuyTrinh": "Process templates",
+      "vanHanhThuongMai": "Commerce Operations",
+      "quangCaoTraPhi": "Media Ads",
+      "pheuBanHang": "Pipeline",
+      "hangNgay": "Daily",
+      "vanHanhKinhDoanh": "Commercial Operations",
+      "nhanSuMuc": "People",
+      "hubThongTinCongTy": "Company Info",
+      "hubMauQuyTrinh": "Templates & SOP",
+      "hubDaoTaoThamKhao": "Training & Reference",
+      "hubBanTinThiTruong": "Market Update"
     },
     "calendar": {
       "productWeek": {
@@ -9400,6 +9410,7 @@
         "chuaChon2": "{MANAGER_LABEL}: not selected"
       },
       "workItemReposField": {
+        "nhan": "Repo",
         "khongLuuDuocRepoCua": "Couldn't save the task's repo",
         "chuaChon": "Not selected",
         "themRepoChoViec": "Add a repo for the task",
@@ -14444,6 +14455,7 @@
     "otKyDaKhoaRoi": "Period {period} is already locked",
     "otChuaToiKy": "Period {period} hasn't started, it can't be locked yet",
     "otKyKhongCoNhanVien": "Period {period} has no employees to lock",
+    "otKhongTaoDuocFileExcel": "Couldn't create the Excel file, try again later or contact your Ogs OS admin",
     "khongNgatDuocKetNoiGoogle": "Couldn't disconnect Google, please try again",
     "nguongCanhBaoPhaiLaSoNguyenDuong": "Alert thresholds must be positive whole numbers, at most {max}",
     "canhBaoNayKhongCon": "This alert no longer exists — reload the page",

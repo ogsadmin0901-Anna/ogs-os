@@ -116,7 +116,7 @@ test("AC5: PIC chưa là thành viên space đích → Lỗi (khoá Nhập)", ()
   const plan = planProjects(rows(referenceXlsx(SAMPLE_LINES)), c);
   assert.equal(plan.totals.error, 21);
   assert.ok(plan.entries.every((e) => e.reasons.length === 1 && e.reasons[0].key === "owner.notMember"));
-  assert.match(piText("vi")("owner.notMember", plan.entries[0].reasons[0].vars), /chưa là thành viên space đích/);
+  assert.match(piText("vi")("owner.notMember", plan.entries[0].reasons[0].vars), /chưa là thành viên không gian đích/);
 });
 
 test("PIC ghép ra hơn 1 người → Lỗi; PIC trống → cảnh báo, vẫn Tạo, không PIC", () => {

@@ -9,12 +9,10 @@ import type { RepoOption, RepoPickerView } from "@/lib/agent/task-write-model";
 import { toastActionError } from "@/lib/toast-helpers";
 import { useTranslations } from "next-intl";
 
-// Ô "Repo" trong Details của panel việc: việc đụng tới những repo nào (agent làm nhiều repo —
+// Ô "Kho mã" (EN "Repo", OGS-234) trong Details của panel việc: việc đụng tới những repo nào (agent làm nhiều repo —
 // docs/superpowers/specs/2026-11-10-multi-repo-agents-design.md). Chỉ hiện khi có repo đang dùng (ADMIN thêm ở Users → Agent AI → Repo).
 // Trống → chưa chọn repo: Agent Dev hỏi PO chọn trước khi làm (repo dùng chung, không mặc định theo space). Lưu ngay khi thêm / bỏ (updateWorkItemRepos: quyền sửa việc như các ô khác);
 // không sửa được → panel bọc <fieldset disabled> nên nút tự khoá.
-
-const WORK_ITEM_REPO_LABEL = "Repo"; // i18n-ignore — thuật ngữ kỹ thuật, giữ nguyên ở cả 2 bản (như "Pipeline")
 
 const ADD_TRIGGER_CLASS =
   "inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60 disabled:pointer-events-none disabled:opacity-60";
@@ -68,7 +66,7 @@ export function WorkItemReposRow({ workItemId }: WorkItemReposRowProps) {
   }
 
   return (
-    <FieldRow label={WORK_ITEM_REPO_LABEL}>
+    <FieldRow label={t("nhan")}>
       <div className="flex min-h-8 flex-wrap items-center gap-1.5" aria-busy={pending}>
         {selected.map((key) => (
           <RepoChip key={key} repo={byKey.get(key) ?? { key, name: key, kind: "other" }} disabled={pending}

@@ -50,7 +50,7 @@ test("AC4 chữ mới đủ ở vi.json và en.json (cùng khoá), phễu đủ 
     Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" ? flat(v as Record<string, unknown>, `${p}${k}.`) : [`${p}${k}`]));
   assert.deepEqual(flat(vi).sort(), flat(en).sort());
   assert.deepEqual(Object.keys(vi.funnel.steps), [...RECRUIT_FUNNEL_STEPS]);
-  assert.deepEqual(Object.values(vi.funnel.steps), ["CV mới", "Sàng lọc", "Phỏng vấn", "Offer", "Nhận việc"]);
+  assert.deepEqual(Object.values(vi.funnel.steps), ["CV mới", "Sàng lọc", "Phỏng vấn", "Mời nhận việc", "Nhận việc"]);
   assert.equal(vi.noRecruitData, "Chưa có dữ liệu tuyển dụng");
   assert.equal(vi.stats.resignedHint, "Tính từ lịch sử thay đổi");
 });

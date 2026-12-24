@@ -58,6 +58,7 @@ export const OT_MSG = {
   periodAlreadyLocked: "Kỳ {period} đã khoá rồi",
   periodFuture: "Chưa tới kỳ {period}, chưa khoá được",
   periodEmpty: "Kỳ {period} không có nhân viên nào để khoá",
+  exportFailed: "Không tạo được file Excel, thử lại sau hoặc báo quản trị Ogs OS",
 } as const;
 
 /** Điền {tên} trong câu báo. */
@@ -65,7 +66,8 @@ export function otMsg(template: string, values: Record<string, string | number> 
   return template.replace(/\{(\w+)\}/g, (all, key: string) => (key in values ? String(values[key]) : all));
 }
 
-export type OtErrorStatus = 400 | 403 | 404 | 409;
+/** 500 chỉ dùng khi tạo file Excel lỗi (OGS-233) — kèm câu báo rõ thay vì câu chung. */
+export type OtErrorStatus = 400 | 403 | 404 | 409 | 500;
 
 /** Lỗi nghiệp vụ OT → API trả { error: code, message } với mã HTTP `status`. */
 export class OtError extends Error {

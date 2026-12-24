@@ -138,7 +138,7 @@ test("Góp ý (/feedback): tiêu đề khung và breadcrumb cùng 1 chữ tiến
   assert.equal(vi.components.breadcrumb.gopY, "Góp ý");
   // Tab giữ nguyên.
   const tabs = vi.app.dashboard.feedback.page;
-  assert.deepEqual([tabs.tabSend, tabs.tabMine, tabs.tabInbox, tabs.tabAdmin], ["Gửi góp ý", "Góp ý của tôi", "Hộp góp ý", "Admin"]);
+  assert.deepEqual([tabs.tabSend, tabs.tabMine, tabs.tabInbox, tabs.tabAdmin], ["Gửi góp ý", "Góp ý của tôi", "Hộp góp ý", "Quản trị"]);
 });
 
 test("Tổng quan CEO: dòng mô tả theo tab nằm ngay dưới tiêu đề của khung (không còn tiêu đề / breadcrumb riêng ở giữa)", () => {

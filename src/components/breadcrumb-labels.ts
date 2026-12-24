@@ -6,24 +6,25 @@ import type { Translate } from "@/i18n/translate";
 /** Namespace messages của breadcrumb. */
 export const BREADCRUMB_NS = "components.breadcrumb";
 
-/** Tên riêng giữ nguyên ở 2 ngôn ngữ (bảng thuật ngữ: Commerce Operations, Data Hub, Company Hub, Pipeline). */
-// i18n-ignore — tên riêng / thuật ngữ giữ nguyên
-const FIXED_LABELS: Readonly<Record<string, string>> = {
-  commerce: "Commerce Operations",
-  ads: "Media Ads",
+/** Tên riêng giữ nguyên ở 2 ngôn ngữ. OGS-234: chỉ còn thương hiệu "Company Hub" — mọi nhãn khác dịch qua ROUTE_LABEL_KEYS. */
+// i18n-ignore — tên thương hiệu giữ nguyên
+export const FIXED_LABELS: Readonly<Record<string, string>> = {
   "company-hub": "Company Hub",
-  pipeline: "Pipeline",
-  // Tab Daily của space — tên người giao chốt, giữ nguyên ở 2 ngôn ngữ (OGS-20).
-  daily: "Daily",
-  // Tên mục menu V6.3 theo Mockup (OGS-166).
-  "commercial-ops": "Commercial Operations",
-  people: "People",
 };
 
 /** Segment → khoá message (namespace BREADCRUMB_NS). */
 // i18n-ignore — bảng segment → khoá
 export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   // OGS-183: Data Hub hiện tên "Hệ thống / System".
+  // OGS-234: các mục trước đây giữ tiếng Anh ở 2 ngôn ngữ — nay dịch.
+  commerce: "vanHanhThuongMai",
+  ads: "quangCaoTraPhi",
+  pipeline: "pheuBanHang",
+  // Tab Hằng ngày của space (OGS-20).
+  daily: "hangNgay",
+  // Mục menu V6.3 (OGS-166).
+  "commercial-ops": "vanHanhKinhDoanh",
+  people: "nhanSuMuc",
   "data-hub": "heThong",
   bugs: "loi",
   "all-work": "tatCaViec",
@@ -135,6 +136,11 @@ export const PATH_LABEL_KEYS: Readonly<Record<string, string>> = {
   "overview/people": "trangChuPeople",
   // OGS-214: trang Góp ý (/feedback) — khác tab Khám phá của space (/spaces/…/feedback). OGS-231: cùng chữ "Góp ý" với tiêu đề khung.
   feedback: "gopY",
+  // Company Hub (OGS-99): /company-hub/<tab>/<id> — cùng chữ với tab của Hub (companyHub.tabs.*). OGS-234: dịch theo ngôn ngữ.
+  "company-hub/info": "hubThongTinCongTy",
+  "company-hub/templates": "hubMauQuyTrinh",
+  "company-hub/training": "hubDaoTaoThamKhao",
+  "company-hub/market": "hubBanTinThiTruong",
 };
 
 /** Map (không phải object) → segment kiểu "constructor" / "toString" không trúng thuộc tính prototype. */

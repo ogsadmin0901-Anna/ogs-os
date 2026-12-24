@@ -507,13 +507,13 @@ test("AC5 — tuần đang chạy: sprint đang chạy quá hạn (chưa Complet
 
 const HOM_NAY = "2026-12-02"; // tuần đang chạy 30/11 – 06/12
 
-test("EXC-2042 AC1 — tuần trùng 1 sprint, chưa check-in: \"T.11-04 · 23/11 – 29/11 · Chưa check-in\"", () => {
+test("EXC-2042 AC1 — tuần trùng 1 sprint, chưa báo cáo: \"T.11-04 · 23/11 – 29/11 · Chưa báo cáo\"", () => {
   // Spec ghi ví dụ 24/11 – 30/11 (lịch năm khác); năm 2026 tuần T2–CN là 23/11 – 29/11.
   const s = sprint("T.11-04", "2026-11-23", "2026-11-29", "COMPLETED");
   const labels = weekSprintLabels([task("a", null, [s])], ["2026-11-23"], HOM_NAY);
   assert.equal(labels.get("2026-11-23"), "T.11-04");
-  assert.equal(weekOptionLabel("2026-11-23", "missing", labels.get("2026-11-23") ?? ""), "T.11-04 · 23/11 – 29/11 · Chưa check-in");
-  assert.equal(weekOptionLabel("2026-11-23", "sent", "T.11-04"), "T.11-04 · 23/11 – 29/11 · Đã check-in");
+  assert.equal(weekOptionLabel("2026-11-23", "missing", labels.get("2026-11-23") ?? ""), "T.11-04 · 23/11 – 29/11 · Chưa báo cáo");
+  assert.equal(weekOptionLabel("2026-11-23", "sent", "T.11-04"), "T.11-04 · 23/11 – 29/11 · Đã báo cáo");
 });
 
 test("EXC-2042 AC2 — tuần trùng 2 sprint của 2 space: ghép 2 tên bằng dấu phẩy, mỗi sprint 1 lần", () => {
@@ -521,14 +521,14 @@ test("EXC-2042 AC2 — tuần trùng 2 sprint của 2 space: ghép 2 tên bằng
   const crm = sprint("CRM S12", "2026-11-18", "2026-11-25", "COMPLETED");
   const labels = weekSprintLabels([task("a", exc, [exc]), task("b", null, [crm]), task("c", exc, [crm, exc])], ["2026-11-23"], HOM_NAY);
   assert.equal(labels.get("2026-11-23"), "CRM S12, EXC S48");
-  assert.equal(weekOptionLabel("2026-11-23", "sent", labels.get("2026-11-23") ?? ""), "CRM S12, EXC S48 · 23/11 – 29/11 · Đã check-in");
+  assert.equal(weekOptionLabel("2026-11-23", "sent", labels.get("2026-11-23") ?? ""), "CRM S12, EXC S48 · 23/11 – 29/11 · Đã báo cáo");
 });
 
 test("EXC-2042 AC3 — tuần không có sprint / chỉ sprint thiếu ngày bắt đầu: chỉ ngày + trạng thái, không \"·\" thừa", () => {
   const thieuNgay = sprint("Chưa ngày", null, "2026-11-20");
   const labels = weekSprintLabels([task("a", thieuNgay, [thieuNgay]), task("b", null, [])], ["2026-11-16", "2026-11-30"], HOM_NAY);
   assert.equal(labels.get("2026-11-16"), "");
-  assert.equal(weekOptionLabel("2026-11-16", "missing", ""), "16/11 – 22/11 · Chưa check-in");
+  assert.equal(weekOptionLabel("2026-11-16", "missing", ""), "16/11 – 22/11 · Chưa báo cáo");
   assert.equal(weekOptionLabel("2026-11-30", "running", "   "), "30/11 – 06/12 · Đang chạy");
 });
 
@@ -547,7 +547,7 @@ test("EXC-2042 AC5 — tên sprint dài bị cắt \"…\", tên ngắn giữ ng
   const cut = clipLabel(dai);
   assert.equal([...cut].length <= 40, true);
   assert.equal(cut.endsWith("…"), true);
-  assert.equal(weekOptionLabel("2026-11-23", "missing", dai), `${cut} · 23/11 – 29/11 · Chưa check-in`);
+  assert.equal(weekOptionLabel("2026-11-23", "missing", dai), `${cut} · 23/11 – 29/11 · Chưa báo cáo`);
   assert.equal(clipLabel("T.11-04"), "T.11-04");
   assert.equal(clipLabel("a".repeat(40)), "a".repeat(40));
   assert.equal(clipLabel("a".repeat(41)), `${"a".repeat(39)}…`);
