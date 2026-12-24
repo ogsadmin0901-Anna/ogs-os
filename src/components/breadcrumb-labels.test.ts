@@ -5,7 +5,9 @@ import { join } from "node:path";
 import vi from "../../messages/vi.json";
 import en from "../../messages/en.json";
 import { createTranslator } from "next-intl";
-import { BREADCRUMB_NS, hasRouteLabel, pathLabels, PATH_LABEL_KEYS, ROUTE_LABEL_KEYS, routeLabels, unknownSegmentText } from "./breadcrumb-labels";
+import { englishWordsInVi } from "@/i18n/vi-purity";
+import { VI_CHARS } from "@/i18n/hardcoded-scan";
+import { BREADCRUMB_NS, FIXED_LABELS, hasRouteLabel, pathLabels, PATH_LABEL_KEYS, ROUTE_LABEL_KEYS, routeLabels, unknownSegmentText } from "./breadcrumb-labels";
 import type { Translate } from "@/i18n/translate";
 
 const DASHBOARD = join(__dirname, "..", "app", "(dashboard)");
@@ -14,6 +16,8 @@ const DASHBOARD = join(__dirname, "..", "app", "(dashboard)");
 function staticSegments(dir: string, out = new Set<string>()): Set<string> {
   for (const name of readdirSync(dir)) {
     if (!statSync(join(dir, name)).isDirectory()) continue;
+    // Thư mục ẩn (".claude"…) không phải route.
+    if (name.startsWith(".")) continue;
     if (!name.startsWith("[") && !name.startsWith("(")) out.add(name);
     staticSegments(join(dir, name), out);
   }
@@ -44,8 +48,26 @@ test("mọi khoá nhãn có ở cả vi và en; nhãn khác nhau theo ngôn ng�
   assert.equal(routeLabels(tEn).get("hr"), "HR");
   assert.equal(routeLabels(tEn).get("org"), "Org chart");
   assert.equal(pathLabels(tVi).get("hr/roles"), "Phân quyền");
-  assert.equal(routeLabels(tVi).get("pipeline"), "Pipeline");
+  assert.equal(routeLabels(tVi).get("pipeline"), "Phễu bán hàng");
   assert.equal(routeLabels(tEn).get("pipeline"), "Pipeline");
+  assert.equal(routeLabels(tVi).get("commerce"), "Vận hành thương mại");
+  assert.equal(routeLabels(tVi).get("ads"), "Quảng cáo trả phí");
+  assert.equal(pathLabels(tVi).get("company-hub/info"), "Thông tin công ty");
+  assert.equal(pathLabels(tEn).get("company-hub/info"), "Company Info");
+});
+
+// OGS-234: nhãn breadcrumb hiện trên mọi trang — bản VI không lẫn chữ Anh, bản EN không lẫn chữ Việt (ngoài tên riêng giữ nguyên).
+test("nhãn breadcrumb bản VI không còn chữ tiếng Anh, bản EN không còn chữ tiếng Việt", () => {
+  const tVi = translator(vi, "vi");
+  const tEn = translator(en, "en");
+  const viLeaks = [...routeLabels(tVi), ...pathLabels(tVi)]
+    .map(([seg, text]) => ({ seg, text, words: englishWordsInVi(text) }))
+    .filter((x) => x.words.length > 0);
+  assert.deepEqual(viLeaks, []);
+  const enLeaks = [...routeLabels(tEn), ...pathLabels(tEn)].filter(([, text]) => VI_CHARS.test(text));
+  assert.deepEqual(enLeaks, []);
+  // Chỉ thương hiệu được giữ nguyên ở 2 ngôn ngữ.
+  assert.deepEqual(Object.keys(FIXED_LABELS), ["company-hub"]);
 });
 
 test("segment lạ: không viết hoa chữ trên URL — mã có số giữ nguyên, còn lại nhãn trung tính", () => {

@@ -11,9 +11,9 @@ export function normalizeCiLocale(value: unknown): CiLocale {
 
 const vi = {
   "page.title": "Nhập khách",
-  "page.note": "Nhập hồ sơ khách từ SALES Sheet (tab “Customer & Deal Reference”). Chỉ tạo khách — không tạo deal, không tạo dự án. Mã khách giữ đúng Customer_ID trong file.",
-  "page.adminOnly": "Chỉ Admin dùng được mục này.",
-  "page.notCrm": "Chỉ space CRM mới có mục Nhập khách.",
+  "page.note": "Nhập hồ sơ khách từ SALES Sheet (tab “Customer & Deal Reference”). Chỉ tạo khách — không tạo thương vụ, không tạo dự án. Mã khách giữ đúng Customer_ID trong file.",
+  "page.adminOnly": "Chỉ quản trị viên dùng được mục này.",
+  "page.notCrm": "Chỉ không gian CRM mới có mục Nhập khách.",
 
   "step1.title": "Bước 1 · Chọn file và xem trước",
   "step1.hint": "File .xlsx hoặc .csv, tối đa 2 MB và 500 dòng. Xem trước không ghi gì vào hệ thống.",
@@ -46,7 +46,7 @@ const vi = {
   "col.reason": "Lý do",
   "col.duplicate": "Trùng trên OS",
   "col.owner": "Phụ trách",
-  "col.leadSource": "Nguồn lead",
+  "col.leadSource": "Nguồn khách",
   "col.contact": "Đầu mối",
   "col.result": "Kết quả",
 
@@ -112,8 +112,8 @@ const vi = {
   "skip.name": "Cùng tên khác mã với hồ sơ đã có: {os}",
   "owner.notFound": "Phụ trách “{owner}” không ghép được tài khoản nào",
   "owner.ambiguous": "Phụ trách “{owner}” ghép ra hơn 1 người: {users}",
-  "owner.notMember": "Phụ trách “{owner}” ({user}) chưa là thành viên space CRM",
-  "source.notFound": "Nguồn “{source}” không có trong danh mục Nguồn lead",
+  "owner.notMember": "Phụ trách “{owner}” ({user}) chưa là thành viên không gian CRM",
+  "source.notFound": "Nguồn “{source}” không có trong danh mục Nguồn khách",
   "warn.industryDiffers": "Các dòng ghi Ngành khác nhau (dòng {rows}) — lấy “{value}”",
   "warn.industryNotFound": "Ngành “{industry}” không có trong danh mục — để trống",
 

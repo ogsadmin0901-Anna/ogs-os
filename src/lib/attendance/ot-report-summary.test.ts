@@ -20,7 +20,7 @@ import {
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
 const MOCKUP_NOTE =
-  "Tự tổng hợp từ Check IN OUT và phiếu OT đã duyệt đủ 3 cấp. Cột theo file HR Master (tab 04 Attendance, 05 Timesheet Import). Tiền OT không hiện ở đây, tính trong bảng lương có quyền riêng.";
+  "Tự tổng hợp từ giờ vào ca / ra ca và phiếu OT đã duyệt đủ 3 cấp. Cột theo file HR Master (tab 04 Attendance, 05 Timesheet Import). Tiền OT không hiện ở đây, tính trong bảng lương có quyền riêng.";
 
 const employees = [
   { id: "e1", code: "EMP001", fullName: "An", userId: "u1", departmentName: "Sales" },
