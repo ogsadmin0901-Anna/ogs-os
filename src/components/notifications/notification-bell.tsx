@@ -218,7 +218,8 @@ export function NotificationBell() {
             </div>
           </div>
 
-          <NotificationGroupFilter value={group} onChange={handleGroup} compact />
+          {/* Chuông không có chip "Chưa đọc" (OGS-254 chỉ áp cho trang) → không bao giờ nhận "unread". */}
+          <NotificationGroupFilter value={group} onChange={(next) => next !== "unread" && handleGroup(next)} compact />
 
           {/* List */}
           <div className="max-h-[400px] overflow-y-auto">

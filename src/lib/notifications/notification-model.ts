@@ -78,6 +78,72 @@ export function parseGroupParam(value: string | null | undefined): GroupParse {
   return isNotificationGroup(v) ? { ok: true, group: v } : { ok: false };
 }
 
+/** Chip "Chưa đọc" của trang /notifications (OGS-254): ?type=unread — CHỈ trang dùng, API vẫn kiểm bằng parseGroupParam. */
+export const UNREAD_FILTER = "unread";
+
+/** Bộ lọc của trang /notifications: "all", "unread" hoặc 1 nhóm. */
+export type NotificationPageFilter = NotificationGroup | "all" | typeof UNREAD_FILTER;
+
+/** ?type=… của trang /notifications → bộ lọc + điều kiện đọc. Giá trị lạ → coi như Tất cả (trang không báo lỗi). */
+export function parsePageFilter(value: string | null | undefined): {
+  filter: NotificationPageFilter;
+  group: NotificationGroup | null;
+  unreadOnly: boolean;
+} {
+  const v = value?.trim() ?? "";
+  if (v === UNREAD_FILTER) return { filter: UNREAD_FILTER, group: null, unreadOnly: true };
+  const parsed = parseGroupParam(v);
+  const group = parsed.ok ? parsed.group : null;
+  return { filter: group ?? "all", group, unreadOnly: false };
+}
+
+// ---------- Chia danh sách theo ngày (OGS-254) ----------
+
+export type NotificationDayKind = "today" | "yesterday" | "date";
+
+export interface NotificationDaySection<T> {
+  /** "yyyy-mm-dd" ngày lịch VN — làm key. */
+  key: string;
+  kind: NotificationDayKind;
+  /** "dd/mm/yyyy" (giờ VN) — tiêu đề nhóm khi kind = "date". */
+  date: string;
+  items: T[];
+}
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** Ngày lịch VN (Asia/Ho_Chi_Minh, UTC+7, không DST) của 1 thời điểm. */
+function vnDay(instant: Date): { key: string; date: string } {
+  const vn = new Date(instant.getTime() + VN_OFFSET_MS);
+  const y = vn.getUTCFullYear();
+  const m = pad2(vn.getUTCMonth() + 1);
+  const d = pad2(vn.getUTCDate());
+  return { key: `${y}-${m}-${d}`, date: `${d}/${m}/${y}` };
+}
+
+/**
+ * Chia thông báo theo ngày lịch VN: Hôm nay, Hôm qua, rồi từng ngày "dd/mm/yyyy". Giữ thứ tự của danh sách (mới nhất trước); nhóm theo
+ * thứ tự gặp ngày lần đầu.
+ */
+export function groupNotificationsByDay<T extends { createdAt: Date | string }>(rows: readonly T[], now: Date = new Date()): NotificationDaySection<T>[] {
+  const today = vnDay(now).key;
+  const yesterday = vnDay(new Date(now.getTime() - DAY_MS)).key;
+  const sections = new Map<string, NotificationDaySection<T>>();
+  for (const row of rows) {
+    const day = vnDay(new Date(row.createdAt));
+    let section = sections.get(day.key);
+    if (!section) {
+      const kind: NotificationDayKind = day.key === today ? "today" : day.key === yesterday ? "yesterday" : "date";
+      section = { key: day.key, kind, date: day.date, items: [] };
+      sections.set(day.key, section);
+    }
+    section.items.push(row);
+  }
+  return [...sections.values()];
+}
+
 // ---------- Cài đặt theo người ----------
 
 export interface NotificationSettingsRow {

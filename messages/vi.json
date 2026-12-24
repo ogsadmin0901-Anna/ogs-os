@@ -185,7 +185,7 @@
       "notifications": {
         "page": {
           "thongBao": "Thông báo",
-          "moiThongBaoCuaBan": "Mọi thông báo của bạn"
+          "moTa": "Chuông trong app. Push điện thoại là tùy chọn."
         }
       },
       "profile": {
@@ -4969,19 +4969,22 @@
       "notificationList": {
         "khongXoaDuocThongBao": "Không xoá được thông báo",
         "khongDanhDauDuocThu": "Không đánh dấu được — thử lại",
-        "xoaDaDoc": "Xoá đã đọc",
-        "danhDauDaDoc": "Đánh dấu tất cả đã đọc",
+        "danhDauDaDoc": "Đánh dấu đã đọc tất cả",
         "chuaCoThongBao": "Chưa có thông báo",
         "banDaXemHetThong": "Bạn đã xem hết thông báo.",
         "xoaThongBao": "Xoá thông báo: {title}",
         "xoa": "Xoá",
-        "khongCoThongBao": "Không có thông báo"
+        "khongCoThongBao": "Không có thông báo",
+        "homNay": "Hôm nay",
+        "homQua": "Hôm qua",
+        "khongConChuaDoc": "Không còn thông báo chưa đọc"
       },
       "notificationGroupFilter": {
+        "chuaDocDem": "Chưa đọc · {count}",
         "locTheoNhom": "Lọc theo nhóm thông báo",
         "nhom": {
           "all": "Tất cả",
-          "approve": "Duyệt",
+          "approve": "Phê duyệt",
           "assign": "Giao việc",
           "due": "Nhắc hạn",
           "chat": "Chat",
