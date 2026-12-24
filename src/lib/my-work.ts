@@ -4,13 +4,11 @@ import { CLOSED_STATUSES, isClosedStatus } from "@/lib/work-item-status";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { hrFinHiddenWhere } from "@/lib/hr-fin/hr-fin-access";
-import { customerViewWhere, workViewWhere } from "@/lib/tasks/work-view-model";
+import { workViewWhere } from "@/lib/tasks/work-view-model";
 import { addDays, calendarWeekStart, vnInstant, vnToday, type Ymd } from "@/lib/calendar-time";
 import { planDayOf, planRange, rangeInstants, type PlanView } from "@/lib/my-work-plan-model";
 import { monthStart } from "@/lib/calendar-month";
 import {
-  CEO_CLIENT_STATUSES,
-  hasClientRows,
   noteForSearch,
   spaceAudienceOf,
   spaceKeyOf,
@@ -64,8 +62,6 @@ import {
 // gắn khách chỉ CEO / Admin / Finance thấy ở màn này (finClientHiddenWhere) · chấm lịch nhỏ theo tháng (loadMyTaskDayMarks). Mọi truy
 // vấn việc vẫn đi qua readableWorkItemWhere / workViewWhere (OGS-174) + lọc Riêng tư ở src/lib/db.ts (OGS-175).
 
-/** Trần số khách của cột Không gian (Finance thấy mọi khách) — vượt thì log, cắt phần đầu theo tên. */
-const SPACE_CUSTOMER_CAP = 500;
 /** Trần việc / subtask đọc để tính chấm lịch nhỏ của 1 tháng. */
 const DAY_MARK_CAP = 5000;
 /** Trần khối chưa kết thúc (tìm khối kế tiếp) và khối của tôi trong tuần. */
@@ -342,22 +338,11 @@ function findPlanSubtasks(session: AuthzSession, query: MyWorkQuery, w: PlanWind
 // ---------- Không gian người xem thấy (OGS-187) ----------
 
 /**
- * Dòng Không gian theo bảng quyền V6.3 (spec mục 8): Business, AI OS · từng khách người xem mở được (customerViewWhere — OGS-174; CEO /
- * Admin chỉ khách Đang chào dịch vụ / Đang hoạt động) kể cả khách 0 việc · Finance & Legal · People. Không lộ khách ngoài quyền.
+ * Dòng Không gian theo bảng quyền V6.3 — OGS-243 (Anna chốt 24/12): đúng 4 Không gian Khách hàng · Tài chính · Nhân sự · OS theo vai trò
+ * người xem (không còn dòng riêng từng khách → không cần đọc danh sách khách).
  */
 async function findMySpaces(session: AuthzSession): Promise<MyWorkSpaceRow[]> {
-  const audience = spaceAudienceOf(session.user.workScope);
-  if (!hasClientRows(audience)) return spaceRowsFor(audience, []);
-  const where: Prisma.CrmCustomerWhereInput = {
-    AND: [customerViewWhere(session.user.workScope), audience.ceo ? { status: { in: [...CEO_CLIENT_STATUSES] } } : {}],
-  };
-  const rows = await db.crmCustomer.findMany({
-    where,
-    select: { id: true, name: true, code: true },
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-    take: SPACE_CUSTOMER_CAP + 1,
-  });
-  return spaceRowsFor(audience, capRows(rows, SPACE_CUSTOMER_CAP, "khách của cột Không gian").rows);
+  return spaceRowsFor(spaceAudienceOf(session.user.workScope));
 }
 
 // ---------- AI cần tôi xử lý ----------

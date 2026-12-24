@@ -5,8 +5,9 @@ import { v63GroupRoleKeys, v63RoleKeysWith } from "@/lib/rbac/v63-model";
 // gọi "Nội bộ"; mã giữ nguyên, chỉ đổi chữ — OGS-243). Space thật theo Không gian:
 //   Clients → space CRM · Finance → space HR_FIN · People → space People (mã PEP) — vẫn nhận space HR_FIN cho đường tạo cũ / API ·
 //   OS → space SCRUM mà người tạo là thành viên; tự chọn space OGS OS (mã OGS) khi không gửi space.
-// OGS-243: hộp Tạo việc chỉ đưa ĐÚNG 1 space cho OS (OGS) và Nhân sự (PEP) — formAreaSpaces; space dự án khác tạo từ trang dự án. Tìm space
-// theo MÃ space (AREA_SPACE_KEY), không viết cứng id. Việc cũ ghi OS mà nằm ở space People hiện là Nhân sự (displayAreaOf — chỉ đổi chữ,
+// OGS-243: hộp Tạo việc chỉ đưa ĐÚNG 1 space cho mỗi Không gian — 1 nút = 1 nơi lưu (Anna 24/12): Khách hàng = Clients (CRM) · Tài chính =
+// Finance (FIN) · Nhân sự = People (PEP) · OS = OGS OS (OGS) — formAreaSpaces; space dự án khác tạo từ trang dự án. Tìm space theo MÃ space
+// (AREA_SPACE_KEY), không viết cứng id, không theo loại space (space Finance đang có loại CRM nên trước đây lọt vào nút Khách hàng). Việc cũ ghi OS mà nằm ở space People hiện là Nhân sự (displayAreaOf — chỉ đổi chữ,
 // không đổi dữ liệu).
 // workspace tự suy ra (workspaceFor). Dữ liệu cũ gán bằng prisma/sql/2026-12-19-ogs171-task-area.sql — CÙNG luật với areaOfSpace.
 // Test: task-area-model.test.ts.
@@ -84,11 +85,17 @@ export function isFinanceCreator(actor: AreaActor): boolean {
 export const AI_OS_SPACE_KEY = "OGS";
 /** Mã space People — nơi lưu việc Nhân sự từ hộp Tạo việc (OGS-243). */
 export const PEOPLE_SPACE_KEY = "PEP";
+/** Mã space Clients — nơi lưu việc Khách hàng từ hộp Tạo việc (OGS-243). */
+export const CLIENTS_SPACE_KEY = "CRM";
+/** Mã space Finance — nơi lưu việc Tài chính từ hộp Tạo việc (OGS-243). */
+export const FINANCE_SPACE_KEY = "FIN";
 
-/** Không gian ứng đúng 1 space (theo mã space) ở hộp Tạo việc — OGS-243: OS = OGS OS, Nhân sự = People. */
-export const AREA_SPACE_KEY: Readonly<Partial<Record<WorkAreaValue, string>>> = {
-  INTERNAL: AI_OS_SPACE_KEY,
+/** Không gian ứng đúng 1 space (theo mã space) ở hộp Tạo việc — OGS-243: Khách hàng = Clients, Tài chính = Finance, Nhân sự = People, OS = OGS OS. */
+export const AREA_SPACE_KEY: Readonly<Record<WorkAreaValue, string>> = {
+  CLIENTS: CLIENTS_SPACE_KEY,
+  FINANCE: FINANCE_SPACE_KEY,
   PEOPLE: PEOPLE_SPACE_KEY,
+  INTERNAL: AI_OS_SPACE_KEY,
 };
 
 const normKey = (key: string | null | undefined) => (key ?? "").trim().toUpperCase();
@@ -100,11 +107,10 @@ export function isAreaHomeSpace(area: WorkAreaValue, spaceKey: string | null | u
 }
 
 /**
- * Space đưa vào hộp Tạo việc cho 1 Không gian (OGS-243): OS / Nhân sự → chỉ space có mã riêng (OGS / PEP; người tạo không tạo được việc ở
- * đó → rỗng, hộp báo "chưa có nơi lưu"); Khách hàng / Tài chính → mọi space được phép như trước.
+ * Space đưa vào hộp Tạo việc cho 1 Không gian (OGS-243): chỉ space có mã riêng của Không gian (CRM / FIN / PEP / OGS) → không còn bước
+ * "Nơi lưu". Người tạo không tạo được việc ở space đó → rỗng, hộp báo "chưa có nơi lưu".
  */
 export function formAreaSpaces<S extends { key: string }>(area: WorkAreaValue, spaces: readonly S[]): S[] {
-  if (!AREA_SPACE_KEY[area]) return [...spaces];
   return spaces.filter((s) => isAreaHomeSpace(area, s.key));
 }
 

@@ -153,8 +153,8 @@ export interface AreaSpace {
 
 /**
  * Space người gọi tạo được việc cho 1 Không gian: Clients → space CRM; Finance / People → space HR_FIN; Nội bộ (OS) → space SCRUM mà người
- * gọi là THÀNH VIÊN (cả Admin). OGS-243: thêm space có mã riêng của Không gian (OS → OGS, People → PEP) dù khác loại space — hộp Tạo việc
- * chỉ đưa space đó (formAreaSpaces), API / đường tạo cũ vẫn nhận các space khác. CRM / HR_FIN: Admin hệ thống thấy mọi space (như Tạo nhanh). Bỏ space bị chặn (OGS-146) và HR_FIN với
+ * gọi là THÀNH VIÊN (cả Admin). OGS-243: thêm space có mã riêng của Không gian (Clients → CRM, Finance → FIN, People → PEP, OS → OGS) dù
+ * khác loại space — hộp Tạo việc chỉ đưa space đó (formAreaSpaces), API / đường tạo cũ vẫn nhận các space khác. CRM / HR_FIN: Admin hệ thống thấy mọi space (như Tạo nhanh). Bỏ space bị chặn (OGS-146) và HR_FIN với
  * agent (OGS-148). Quyết định quyền tạo bằng hàm thuần (1 truy vấn cho cả danh sách).
  * OGS-235: Finance + người có nhóm Tài chính (Finance / Tài chính & Nhân sự, không CEO / Admin, không phải agent) → mọi space HR & FIN, không
  * cần là thành viên (chỉ mở quyền TẠO — xem / sửa chỉ việc mình tạo: fin-creator-model.ts). People giữ luật thành viên.

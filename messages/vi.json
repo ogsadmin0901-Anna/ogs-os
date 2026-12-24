@@ -13251,10 +13251,10 @@
       "INTERNAL": "OS"
     },
     "workWorkspace": {
-      "business": "Nội bộ – Kinh doanh",
-      "ai_os": "Nội bộ – Ogs OS",
+      "business": "OS",
+      "ai_os": "OS",
       "client": "Khách hàng",
-      "finance_legal": "Tài chính – Pháp lý",
+      "finance_legal": "Tài chính",
       "people": "Nhân sự"
     },
     "brandChannel": {

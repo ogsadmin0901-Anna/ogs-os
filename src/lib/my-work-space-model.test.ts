@@ -25,16 +25,17 @@ import {
 } from "./my-work-space-model";
 
 const A = { id: "cA", name: "An Phát", code: "CUS001" };
-const B = { id: "cB", name: "Bình Minh", code: "CUS002" };
 
-test("spaceKeyOf: việc khách → dòng khách; việc FIN gắn khách → dòng khách; nội bộ theo workspace; trống → Business", () => {
+test("spaceKeyOf: việc khách → dòng khách; việc FIN gắn khách → dòng khách; nội bộ theo workspace; trống / Kinh doanh → OS", () => {
   assert.equal(spaceKeyOf({ workspace: "client", area: "CLIENTS", customer: A }), "client:cA");
   assert.equal(spaceKeyOf({ workspace: "finance_legal", area: "CLIENTS", customer: A }), "client:cA");
   assert.equal(spaceKeyOf({ workspace: "finance_legal", area: "FINANCE", customer: null }), "finance_legal");
   assert.equal(spaceKeyOf({ workspace: "client", area: "CLIENTS", customer: null }), "client");
   assert.equal(spaceKeyOf({ workspace: "ai_os", customer: null }), "ai_os");
   assert.equal(spaceKeyOf({ workspace: "people", customer: null }), "people");
-  assert.equal(spaceKeyOf({ workspace: null, customer: null }), "business");
+  assert.equal(spaceKeyOf({ workspace: null, customer: null }), "ai_os");
+  // OGS-243: "Nội bộ – Kinh doanh" không phải space riêng — việc OS ở space dự án khác hiện chung dòng OS.
+  assert.equal(spaceKeyOf({ workspace: "business", customer: null }), "ai_os");
   // Thiếu area (dữ liệu cũ): việc finance_legal có khách = FIN gắn khách.
   assert.equal(isFinClientEntry({ workspace: "finance_legal", customer: A }), true);
   assert.equal(isFinClientEntry({ workspace: "finance_legal", customer: null }), false);
@@ -69,21 +70,29 @@ test("Bảng màu khách không có màu nội bộ / đỏ Quá hạn", () => {
   assert.equal(new Set(CLIENT_PALETTE).size, CLIENT_PALETTE.length, "không trùng màu");
 });
 
-test("AC1: dòng Không gian theo bảng quyền của 5 vai trò (thứ tự Business, AI OS, khách, Finance & Legal, People)", () => {
+test("AC1 + OGS-243: đúng 4 Không gian Khách hàng · Tài chính · Nhân sự · OS theo bảng quyền (không còn dòng từng khách / Kinh doanh)", () => {
   const keys = (rows: ReturnType<typeof spaceRowsFor>) => rows.map((r) => r.key);
   const ceo = spaceAudienceOf({ kind: "all" });
-  assert.deepEqual(keys(spaceRowsFor(ceo, [B, A])), ["business", "ai_os", "client:cA", "client:cB", "finance_legal", "people"]);
+  assert.deepEqual(keys(spaceRowsFor(ceo)), ["client", "finance_legal", "people", "ai_os"]);
   const commercial = spaceAudienceOf({ kind: "limited", groups: ["manager"] });
-  assert.deepEqual(keys(spaceRowsFor(commercial, [A])), ["business", "ai_os", "client:cA"]);
-  const staff = spaceAudienceOf({ kind: "limited", groups: ["staff"] });
-  assert.deepEqual(keys(spaceRowsFor(staff, [])), ["business", "ai_os"], "Staff team chưa có khách: chỉ 2 Không gian nội bộ");
+  assert.deepEqual(keys(spaceRowsFor(commercial)), ["client", "ai_os"]);
   const finance = spaceAudienceOf({ kind: "limited", groups: ["finance"] });
-  assert.deepEqual(keys(spaceRowsFor(finance, [A])), ["business", "ai_os", "client:cA", "finance_legal"]);
+  assert.deepEqual(keys(spaceRowsFor(finance)), ["client", "finance_legal", "ai_os"]);
   const people = spaceAudienceOf({ kind: "limited", groups: ["people"] });
-  assert.deepEqual(keys(spaceRowsFor(people, [A])), ["business", "ai_os", "people"], "People không thấy khách dù có truyền vào");
+  assert.deepEqual(keys(spaceRowsFor(people)), ["people", "ai_os"], "People không thấy dòng Khách hàng");
   // Nhiều vai trò → hợp.
   const both = spaceAudienceOf({ kind: "limited", groups: ["finance", "people"] });
-  assert.deepEqual(keys(spaceRowsFor(both, [])), ["business", "ai_os", "finance_legal", "people"]);
+  assert.deepEqual(keys(spaceRowsFor(both)), ["client", "finance_legal", "people", "ai_os"]);
+  assert.ok(spaceRowsFor(ceo).every((r) => r.customer === null && r.key !== "business"));
+});
+
+test("OGS-243: ô lọc đã lưu \"business\" = OS; lọc OS nhận cả việc OS ở space dự án khác", () => {
+  const rows = spaceRowsFor(spaceAudienceOf({ kind: "all" }));
+  assert.equal(knownSpaceFilter("business", rows), "ai_os");
+  assert.equal(knownSpaceFilter("client:cA", rows), null, "không còn dòng từng khách → bỏ lọc khách cũ");
+  assert.ok(spaceKeyMatches("business", "ai_os"));
+  assert.ok(spaceKeyMatches("ai_os", "business"));
+  assert.ok(!spaceKeyMatches("people", "ai_os"));
 });
 
 test("AC6: màu khách tất định theo mã khách (như nhau mỗi lần tải), nằm trong bảng màu; nội bộ màu cố định", () => {
@@ -125,7 +134,7 @@ interface E {
 const e = (over: Partial<E>): E => ({ title: "Việc", status: "TODO", priority: "MEDIUM", deadline: "2026-12-19", workspace: "business", customer: null, ...over });
 
 test("AC3: chế độ Ngày nhóm theo Không gian theo thứ tự cột trái; Tất cả dự án ẩn nhóm trống; chọn 1 Không gian thì nhóm trống vẫn có", () => {
-  const rows = spaceRowsFor(spaceAudienceOf({ kind: "all" }), [A, B]);
+  const rows = spaceRowsFor(spaceAudienceOf({ kind: "all" }));
   const list = [
     e({ title: "P", workspace: "people" }),
     e({ title: "FIN A", workspace: "finance_legal", area: "CLIENTS", customer: A }),
@@ -134,13 +143,16 @@ test("AC3: chế độ Ngày nhóm theo Không gian theo thứ tự cột trái;
     e({ title: "Ngoài cột", workspace: "client", area: "CLIENTS", customer: { id: "cX", name: "Xa", code: "CUS9" } }),
   ];
   const all = groupBySpace(list, rows, null);
-  assert.deepEqual(all.map((g) => g.key), ["business", "client:cA", "client:cX", "people"]);
+  // OGS-243: Khách hàng (tách theo khách) · Tài chính · Nhân sự · OS.
+  assert.deepEqual(all.map((g) => g.key), ["client:cA", "client:cX", "people", "ai_os"]);
   const a = all.find((g) => g.key === "client:cA");
   assert.deepEqual([a?.done, a?.total], [1, 2], "đã xong/tổng; việc FIN gắn khách nằm ở nhóm khách");
   assert.equal(all.find((g) => g.key === "client:cX")?.customer?.name, "Xa", "khách không có dòng vẫn có nhóm (tên lấy từ việc)");
+  // Chọn OS → gồm cả việc OS cũ ở space dự án khác (Kinh doanh).
+  assert.deepEqual(groupBySpace(list, rows, "ai_os").map((g) => [g.key, g.total]), [["ai_os", 1]]);
   // Chọn 1 Không gian trống → nhóm trống.
-  const empty = groupBySpace(list, rows, "ai_os");
-  assert.deepEqual(empty.map((g) => [g.key, g.total]), [["ai_os", 0]]);
+  const empty = groupBySpace(list.filter((x) => x.workspace !== "people"), rows, "people");
+  assert.deepEqual(empty.map((g) => [g.key, g.total]), [["people", 0]]);
   // Chọn "mọi khách" → chỉ nhóm khách có việc.
   assert.deepEqual(groupBySpace(list, rows, "client").map((g) => g.key), ["client:cA", "client:cX"]);
   // Finance & Legal không nhận việc FIN gắn khách.

@@ -123,17 +123,22 @@ const SPACES = [
   { id: "fin", key: "FIN" },
 ];
 
-test("OGS-243: thứ tự Không gian Khách hàng · Tài chính · Nhân sự · OS; OS = space OGS, Nhân sự = space People (theo mã space)", () => {
+test("OGS-243: thứ tự Không gian Khách hàng · Tài chính · Nhân sự · OS; 1 nút = 1 space theo mã (Clients · Finance · People · OGS OS)", () => {
   assert.deepEqual([...WORK_AREAS], ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  assert.deepEqual(AREA_SPACE_KEY, { INTERNAL: "OGS", PEOPLE: "PEP" });
+  assert.deepEqual(AREA_SPACE_KEY, { CLIENTS: "CRM", FINANCE: "FIN", PEOPLE: "PEP", INTERNAL: "OGS" });
 });
 
-test("OGS-243: hộp Tạo việc — OS chỉ còn space OGS OS, Nhân sự chỉ space People; Khách hàng / Tài chính giữ mọi space được phép", () => {
+test("OGS-243: hộp Tạo việc — mỗi Không gian chỉ còn đúng space của nó (không còn bước Nơi lưu)", () => {
   assert.deepEqual(formAreaSpaces("INTERNAL", SPACES).map((s) => s.id), ["ogs"]);
   // Mã space không phân biệt hoa thường / khoảng trắng.
   assert.deepEqual(formAreaSpaces("PEOPLE", SPACES).map((s) => s.id), ["pep"]);
-  assert.deepEqual(formAreaSpaces("FINANCE", SPACES).map((s) => s.id), ["prj", "ogs", "pep", "fin"]);
-  assert.deepEqual(formAreaSpaces("CLIENTS", [{ id: "c1", key: "CRM" }, { id: "c2", key: "CRM2" }]).map((s) => s.id), ["c1", "c2"]);
+  assert.deepEqual(formAreaSpaces("FINANCE", SPACES).map((s) => s.id), ["fin"]);
+  assert.deepEqual(formAreaSpaces("CLIENTS", [{ id: "c1", key: "CRM" }, { id: "c2", key: "CRM2" }]).map((s) => s.id), ["c1"]);
+  // Ảnh Anna 15:23: space Finance (loại CRM) không còn hiện ở nút Khách hàng; Khách hàng không lọt vào Tài chính.
+  const crmTyped = [{ id: "clients", key: "CRM" }, { id: "finance", key: "FIN" }];
+  assert.deepEqual(formAreaSpaces("CLIENTS", crmTyped).map((s) => s.id), ["clients"]);
+  assert.deepEqual(formAreaSpaces("FINANCE", crmTyped).map((s) => s.id), ["finance"]);
+  assert.deepEqual(formAreaSpaces("CLIENTS", [{ id: "finance", key: "FIN" }]), []);
   // Không là thành viên space OGS OS → không có nơi lưu (không lấy space dự án khác).
   assert.deepEqual(formAreaSpaces("INTERNAL", [{ id: "prj", key: "PRJ" }]), []);
 });
@@ -141,7 +146,8 @@ test("OGS-243: hộp Tạo việc — OS chỉ còn space OGS OS, Nhân sự ch�
 test("OGS-243: máy chủ không nhận space → tự chọn space riêng của Không gian khi có nhiều space", () => {
   assert.equal(homeSpaceIdOf("INTERNAL", SPACES), "ogs");
   assert.equal(homeSpaceIdOf("PEOPLE", SPACES), "pep");
-  assert.equal(homeSpaceIdOf("FINANCE", SPACES), null);
+  assert.equal(homeSpaceIdOf("FINANCE", SPACES), "fin");
+  assert.equal(homeSpaceIdOf("FINANCE", [{ id: "hrf", key: "HRF" }]), null);
   assert.deepEqual(pickAreaSpace("INTERNAL", ["prj", "ogs"], null, "ogs"), { spaceId: "ogs" });
   assert.deepEqual(pickAreaSpace("PEOPLE", ["fin", "pep"], null, "pep"), { spaceId: "pep" });
   // Gửi space khác vẫn được nếu được phép (API / đường tạo cũ).

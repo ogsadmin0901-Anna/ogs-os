@@ -372,7 +372,9 @@ test("OGS-187: lọc theo từng khách; việc FIN gắn khách thuộc dòng k
   assert.equal(run("client:cB"), 1);
   assert.equal(run("client"), 3, "mọi khách gồm cả việc FIN gắn khách");
   assert.equal(run("finance_legal"), 1, "Finance & Legal không gồm việc FIN gắn khách");
+  // OGS-243: "business" (Kinh doanh) gộp vào OS — lọc cũ "business" và lọc OS cùng kết quả.
   assert.equal(run("business"), 1);
+  assert.equal(run("ai_os"), 1);
   // URL / API nhận khoá khách.
   assert.deepEqual(planStateFromParams((n) => ({ ws: "client:cA" })[n as "ws"]), { workspace: "client:cA" });
   assert.ok("query" in parsePlanApiQuery({ workspace: "client:cA" }, "2026-12-19"));
@@ -388,7 +390,7 @@ test("OGS-187: lọc theo từng khách; việc FIN gắn khách thuộc dòng k
     ["client:cA", true],
     ["client:cB", false],
     ["finance_legal", false],
-    ["business", false],
+    ["ai_os", false],
   ]);
 });
 
