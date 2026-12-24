@@ -20,10 +20,18 @@ export const V63_TEST_ACCOUNTS: readonly TestAccount[] = [
   { username: "v63.staff", name: "Test Commercial Staff (V6.3)", role: "staff" },
   { username: "v63.fin", name: "Test Finance (V6.3)", role: "fin" },
   { username: "v63.ppl", name: "Test People (V6.3)", role: "ppl" },
+  // OGS-226: vai gộp Tài chính & Nhân sự.
+  { username: "v63.finppl", name: "Test Tài chính & Nhân sự (V6.3)", role: "finppl" },
+  // OGS-226 v2: vai Sales & Operation.
+  { username: "v63.salesops", name: "Test Kinh doanh & Vận hành (V6.3)", role: "salesops" },
 ];
 
-/** Team test: manager = tài khoản mgr; mgr + staff thuộc team. */
-export const V63_TEST_TEAM = { name: "Team Commercial (test V6.3)", managerUsername: "v63.mgr", memberUsernames: ["v63.mgr", "v63.staff"] } as const;
+/** Team test: manager = tài khoản mgr; mgr + staff (+ Sales & Operation — làm việc như Nhân viên kinh doanh, OGS-226) thuộc team. */
+export const V63_TEST_TEAM = {
+  name: "Team Commercial (test V6.3)",
+  managerUsername: "v63.mgr",
+  memberUsernames: ["v63.mgr", "v63.staff", "v63.salesops"],
+} as const;
 
 /** Dữ liệu giả: phòng ban + hồ sơ nhân viên cho 5 tài khoản (để /me có department_id, employment_status). */
 export const V63_TEST_DEPARTMENT = "Phòng thử V6.3 (dữ liệu giả)";

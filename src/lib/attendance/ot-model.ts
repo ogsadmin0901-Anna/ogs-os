@@ -1,5 +1,5 @@
 import type { PermissionKey } from "@/lib/rbac/catalog";
-import type { V63Role } from "@/lib/rbac/v63-model";
+import { v63HasRole, type V63Role } from "@/lib/rbac/v63-model";
 
 // Phiếu OT V6.3 (OGS-195, W39 / W40) — luật THUẦN, dùng chung máy chủ / màn hình / test (ot-model.test.ts).
 //  - Chỉ Commercial Staff gửi. Duyệt lần lượt: Manager cùng team V6.3 (mgr) → People (hr) → CEO (ceo) → Đã duyệt.
@@ -85,28 +85,28 @@ export interface OtActorFacts {
   has: (perm: PermissionKey) => boolean;
 }
 
-/** Gửi / sửa và gửi lại: chỉ Commercial Staff. Manager, CEO, Finance, People, Admin, người chưa có vai → không. */
+/** Gửi / sửa và gửi lại: chỉ Commercial Staff. Vai gộp (OGS-226) tính theo vai đơn bên trong (v63HasRole). Manager, CEO, Finance, People, Admin, người chưa có vai → không. */
 export function canSubmitOt(a: OtActorFacts): boolean {
-  return a.role === "staff" && a.has("ot.submit");
+  return v63HasRole(a.role, "staff") && a.has("ot.submit");
 }
 
 /** Cấp duyệt của người bấm: Manager → mgr, People → hr, CEO → ceo; vai khác / thiếu khoá → null. */
 export function approveLevelOf(a: OtActorFacts): OtLevel | null {
   if (!a.has("ot.approve")) return null;
-  if (a.role === "mgr") return "mgr";
-  if (a.role === "ppl") return "hr";
-  if (a.role === "ceo") return "ceo";
+  if (v63HasRole(a.role, "mgr")) return "mgr";
+  if (v63HasRole(a.role, "ppl")) return "hr";
+  if (v63HasRole(a.role, "ceo")) return "ceo";
   return null;
 }
 
 /** Báo cáo + xuất Excel: chỉ People và CEO. */
 export function canViewOtReport(a: OtActorFacts): boolean {
-  return (a.role === "ppl" || a.role === "ceo") && a.has("ot.report");
+  return (v63HasRole(a.role, "ppl") || v63HasRole(a.role, "ceo")) && a.has("ot.report");
 }
 
 /** Khoá kỳ: chỉ People. */
 export function canLockOtPeriod(a: OtActorFacts): boolean {
-  return a.role === "ppl" && a.has("ot.period.lock");
+  return v63HasRole(a.role, "ppl") && a.has("ot.period.lock");
 }
 
 // ---------- Trạng thái / cấp ----------

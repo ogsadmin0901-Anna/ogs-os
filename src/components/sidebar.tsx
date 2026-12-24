@@ -15,10 +15,12 @@ import {
   ListChecks,
   MessageSquare,
   MessageSquarePlus,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
   ShoppingBag,
+  Target,
   UserCog,
   UserRound,
   Users,
@@ -144,6 +146,9 @@ const NAV_ICON: Record<ShellNavKey, LucideIcon> = {
   attendance: Clock,
   clients: Users,
   people: UserCog,
+  // OGS-226 v2 (menu Sales & Operation) — Vận hành thương mại dùng chung icon "commerce" của menu cũ.
+  goals: Target,
+  products: Package,
   notifications: Bell,
   feedback: MessageSquarePlus,
   // Menu cũ (+ finance / data-hub / company-hub / chat dùng chung)

@@ -25,8 +25,11 @@ export const ADMIN_ROLE_LOCKED = "Role Admin khoá — không đổi tên / xoá
 // họ tự thành "CEO" hoặc tự bật xem lương. "CEO" (người làm) = người giữ users.salary_grant (quyền "chỉ gán": Admin không tự có —
 // catalog.ts; vai trò CEO cũ và vai trò V6.3 v63_ceo đều mang quyền này).
 
-/** Key vai trò RBAC "CEO": vai trò CEO cũ (SYSTEM_ROLES) và vai trò V6.3 v63_ceo (OGS-166 — đi theo cột User.v63_role). */
-export const CEO_ROLE_KEYS: readonly string[] = ["ceo", "v63_ceo"];
+/**
+ * Key vai trò RBAC "CEO" (luật CEO cuối cùng, người được đổi vai): vai trò V6.3 v63_ceo (OGS-166 — đi theo cột User.v63_role). OGS-226 (bỏ
+ * vai cũ): vai CEO cũ ("ceo") không còn được nhận — vẫn là vai chỉ-CEO gán / gỡ được vì mang quyền xem lương / cấp lương (isCeoOnlyRole).
+ */
+export const CEO_ROLE_KEYS: readonly string[] = ["v63_ceo"];
 /** Vai trò V6.3 của CEO (giá trị cột User.v63_role). */
 export const V63_CEO_ROLE = "ceo";
 /** Quyền cấp lương — người giữ = "CEO" (người làm). */
@@ -36,6 +39,11 @@ export const CEO_ONLY_PERMISSIONS: readonly string[] = [CEO_ONLY_PERMISSION, "hr
 export const CEO_ONLY_GRANT = "Chỉ CEO được gán hoặc gỡ vai trò CEO, quyền xem lương và quyền cấp lương";
 
 export const isCeoRoleKey = (key: string): boolean => CEO_ROLE_KEYS.includes(key);
+/**
+ * Luật BẢO VỆ (ai được gán / gỡ), không phải luật cấp quyền: vai CEO cũ ("ceo") vẫn mang nhiều quyền (Tổng quan CEO, Finance, Commerce…)
+ * nên vẫn chỉ CEO gán / gỡ được, kể cả khi Anna đã bỏ quyền lương khỏi vai này (OGS-226 giữ chặt như trước).
+ */
+const CEO_ONLY_ROLE_KEYS: readonly string[] = ["ceo", ...CEO_ROLE_KEYS];
 export const isCeoOnlyPermission = (key: string): boolean => CEO_ONLY_PERMISSIONS.includes(key);
 
 export interface CeoOnlyRoleInput {
@@ -45,7 +53,7 @@ export interface CeoOnlyRoleInput {
 
 /** Vai trò chỉ CEO gán / gỡ được: vai trò CEO (cũ hoặc V6.3), hoặc vai trò đang mang quyền xem lương / cấp lương. */
 export function isCeoOnlyRole(role: CeoOnlyRoleInput): boolean {
-  return isCeoRoleKey(role.key) || role.permKeys.some(isCeoOnlyPermission);
+  return CEO_ONLY_ROLE_KEYS.includes(role.key) || role.permKeys.some(isCeoOnlyPermission);
 }
 
 /** Gán / gỡ vai trò cho 1 người: đụng vai trò chỉ-CEO mà người làm không phải CEO → câu lỗi; được → null. */

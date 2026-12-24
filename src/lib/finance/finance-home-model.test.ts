@@ -45,15 +45,16 @@ test("AC1: HR cũ bị chặn dù có quyền Xem Finance (finance.view)", () =>
   assert.equal(canOpenFinanceHome(facts(["hr_admin"], { canViewFinance: true })), false);
 });
 
-test("AC1: ceo, v63_fin, accountant, Admin vào được; Staff, Manager, People bị chặn", () => {
-  for (const role of ["ceo", "v63_ceo", "v63_fin", "accountant"]) assert.equal(canOpenFinanceHome(facts([role])), true, role);
+test("AC1: CEO V6.3, Tài chính V6.3 (cả vai gộp), Admin vào được; Staff, Manager, People, Sales & Operation bị chặn", () => {
+  for (const role of ["v63_ceo", "v63_fin", "v63_finppl"]) assert.equal(canOpenFinanceHome(facts([role])), true, role);
   assert.equal(canOpenFinanceHome(facts([], { isAdmin: true })), true, "Admin");
-  for (const role of ["v63_staff", "v63_mgr", "v63_ppl", "hr", "member", "operation"]) {
+  for (const role of ["v63_staff", "v63_mgr", "v63_ppl", "v63_salesops", "hr", "member", "operation"]) {
     assert.equal(canOpenFinanceHome(facts([role])), false, role);
   }
   assert.equal(canOpenFinanceHome(facts([])), false, "chưa có vai trò");
-  // Có thêm vai Finance bên cạnh vai khác → vào được.
-  assert.equal(canOpenFinanceHome(facts(["v63_staff", "accountant"])), true);
+  // OGS-226 (bỏ vai cũ): CEO cũ / Kế toán cũ không kèm vai V6.3 không còn được nhận theo tên vai.
+  for (const role of ["ceo", "accountant"]) assert.equal(canOpenFinanceHome(facts([role])), false, role);
+  assert.equal(canOpenFinanceHome(facts(["accountant", "v63_fin"])), true);
 });
 
 test("AC1: bot không bao giờ vào; bị thu riêng quyền Xem Finance thì không vào", () => {

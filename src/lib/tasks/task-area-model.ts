@@ -1,3 +1,5 @@
+import { v63GroupRoleKeys, v63RoleKeysWith } from "@/lib/rbac/v63-model";
+
 // OGS-171 — Không gian (area) của việc: luật THUẦN dùng chung server (hàm tạo lõi, API /api/v1, các đường tạo cũ) + form + test.
 // Không gian là TRƯỜNG của việc (không phải space): Clients / Finance / People / Nội bộ. Space thật theo Không gian:
 //   Clients → space CRM · Finance / People → space HR_FIN · Nội bộ → space SCRUM mà người tạo là thành viên.
@@ -14,15 +16,15 @@ export const isWorkArea = (v: unknown): v is WorkAreaValue => typeof v === "stri
 
 // ---------- Vai trò → Không gian được chọn khi tạo (spec mục 8) ----------
 
-/** Vai trò toàn app (Role.key). Kế toán có sẵn = "accountant"; "finance" nhận thêm nếu sau này tạo role đó. Vai V6.3 (OGS-166, tiền tố
- * v63_) tính như vai cũ cùng nghĩa. */
-export const CEO_ROLE_KEY = "ceo";
-export const CEO_ROLE_KEYS: readonly string[] = [CEO_ROLE_KEY, "v63_ceo"];
-export const FINANCE_ROLE_KEYS: readonly string[] = ["accountant", "finance", "v63_fin"];
-/** People = HR Admin (OGS-168). */
-export const PEOPLE_ROLE_KEYS: readonly string[] = ["hr_admin", "v63_ppl"];
+/** Vai trò toàn app (Role.key) xét theo nhóm: CEO / Tài chính / Nhân sự / Quản lý; còn lại = Staff. */
+// OGS-226 (bỏ vai cũ — P4, phương án A): CHỈ đọc vai V6.3, qua v63RoleKeysWith (vai gộp Tài chính & Nhân sự v63_finppl tính là cả
+// Finance lẫn People). Vai cũ (CEO cũ "ceo", Kế toán "accountant", HR Admin "hr_admin") không còn được nhận ở đây — quyền của chúng vẫn
+// tính ở bảng quyền. Người đang giữ vai cũ được quy đổi sang vai V6.3 bằng prisma/sql/manual/2026-12-23-ogs226-3-quy-doi-vai-cu.sql.
+export const CEO_ROLE_KEYS: readonly string[] = v63RoleKeysWith("ceo");
+export const FINANCE_ROLE_KEYS: readonly string[] = v63RoleKeysWith("fin");
+export const PEOPLE_ROLE_KEYS: readonly string[] = v63RoleKeysWith("ppl");
 /** Manager = vai Commercial Manager V6.3 (v63_mgr của OGS-166, Anna chốt 19/12 — không tạo vai riêng). Tạo / chọn việc như Staff. */
-export const MANAGER_ROLE_KEYS: readonly string[] = ["v63_mgr"];
+export const MANAGER_ROLE_KEYS: readonly string[] = v63RoleKeysWith("mgr");
 
 export interface AreaActor {
   /** Admin hệ thống (enum ADMIN hoặc role isAdmin). */
@@ -59,8 +61,10 @@ export function allowedAreas(actor: AreaActor): WorkAreaValue[] {
   const special = new Set([...FINANCE_ROLE_KEYS, ...PEOPLE_ROLE_KEYS]);
   if (hasFinanceRole(actor)) FINANCE_AREAS.forEach((a) => picked.add(a));
   if (hasPeopleRole(actor)) PEOPLE_AREAS.forEach((a) => picked.add(a));
-  const hasOtherRole = actor.roleKeys.some((k) => !special.has(k));
-  if (hasOtherRole || actor.roleKeys.length === 0) STAFF_AREAS.forEach((a) => picked.add(a));
+  // OGS-226: có vai V6.3 → chỉ xét role v63_* (role cũ không còn kéo thêm Không gian của Staff).
+  const groupKeys = v63GroupRoleKeys(actor.roleKeys);
+  const hasOtherRole = groupKeys.some((k) => !special.has(k));
+  if (hasOtherRole || groupKeys.length === 0) STAFF_AREAS.forEach((a) => picked.add(a));
   return ALL_AREAS.filter((a) => picked.has(a));
 }
 

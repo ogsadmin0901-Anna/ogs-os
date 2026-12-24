@@ -7,7 +7,6 @@ import { ActionError } from "@/lib/action-error";
 import { can } from "@/lib/rbac/can";
 import { requirePermission } from "@/lib/rbac/require";
 import { CEO_ONLY_PERMISSION, CEO_ROLE_KEYS, ceoOnlyPermissionBlock, ceoOnlyV63RoleBlock, V63_CEO_ROLE } from "@/lib/rbac/role-admin-model";
-import { v63RoleKey } from "@/lib/rbac/v63-model";
 import { ACCOUNT_MSG } from "@/lib/users/account-status-model";
 import * as core from "@/lib/rbac/v63-admin";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
@@ -33,15 +32,13 @@ function done() {
 async function assertCeoV63Change(actorId: string, targetId: string, next: string | null): Promise<void> {
   const target = await db.user.findUnique({
     where: { id: targetId },
-    select: { v63Role: true, accountStatus: true, roleAssignments: { select: { role: { select: { key: true } } } } },
+    select: { v63Role: true, accountStatus: true },
   });
   if (!target || target.v63Role === next) return;
   const blocked = ceoOnlyV63RoleBlock(await isCeoActor(actorId), target.v63Role, next);
   if (blocked) throw new ActionError(blocked);
   if (target.v63Role !== V63_CEO_ROLE || target.accountStatus === "LOCKED") return;
-  // Vẫn giữ vai trò CEO cũ (key "ceo") thì gỡ CEO V6.3 vẫn còn là CEO.
-  const ceoV63Key = v63RoleKey(V63_CEO_ROLE);
-  if (target.roleAssignments.some((a) => CEO_ROLE_KEYS.includes(a.role.key) && a.role.key !== ceoV63Key)) return;
+  // OGS-226 (bỏ vai cũ): chỉ CEO V6.3 tính là CEO — giữ vai CEO cũ ("ceo") không còn được coi là "vẫn là CEO" khi gỡ CEO V6.3.
   const otherCeos = await db.user.count({
     where: { id: { not: targetId }, accountStatus: { not: "LOCKED" }, roleAssignments: { some: { role: { key: { in: [...CEO_ROLE_KEYS] } } } } },
   });

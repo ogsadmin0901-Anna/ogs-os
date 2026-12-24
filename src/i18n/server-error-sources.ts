@@ -1183,12 +1183,14 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chiCeoDoiDangNhapTaiKhoanLuong: "Chỉ CEO hoặc Admin được đổi mật khẩu, tên đăng nhập của tài khoản CEO hoặc có quyền xem lương",
   viecDaCoNguoiNhan: "Việc đã có người nhận hoặc đã đóng — đã gỡ khỏi hàng chờ",
   chiCeoGanVaiTroCeo: "Chỉ CEO được gán hoặc gỡ vai trò CEO, quyền xem lương và quyền cấp lương",
-  // OGS-219: ô Vai trò V6.3 (src/lib/users/v63-role-field-model.ts).
-  chiCeoAdminDoiVaiTroMoi: "Chỉ CEO hoặc Admin được đổi vai trò V6.3",
-  // OGS-166: vai trò V6.3, team, quyền riêng (src/lib/rbac/v63-model.ts V63_MSG, src/actions/roles.ts).
-  vaiTroMoiGanOCot: "Vai trò V6.3 (CEO, Commercial Manager, Commercial Staff, Finance, People) gán ở ô Vai trò V6.3 của người dùng, không gán ở đây",
-  vaiTroMoiKhongHopLe: "Vai trò V6.3 không hợp lệ",
-  botKhongGanVaiTroMoi: "Tài khoản hệ thống (bot) không gán vai trò V6.3",
+  // OGS-219: ô Vai trò (src/lib/users/v63-role-field-model.ts). OGS-226: bỏ chữ "V6.3" khỏi câu báo (chỉ còn 1 ô Vai trò).
+  chiCeoAdminDoiVaiTroMoi: "Chỉ CEO hoặc Admin được đổi vai trò",
+  // OGS-166: vai trò V6.3, team, quyền riêng (src/lib/rbac/v63-model.ts V63_MSG, src/actions/roles.ts). "Vai trò không hợp lệ" dùng chung
+  // khoá vaiTroKhongHopLe.
+  vaiTroMoiGanOCot: "Vai trò CEO, Quản lý kinh doanh, Nhân viên kinh doanh, Tài chính, Nhân sự, Tài chính & Nhân sự gán ở ô Vai trò của người dùng, không gán ở đây",
+  botKhongGanVaiTroMoi: "Tài khoản hệ thống (bot) không gán vai trò",
+  // OGS-226: role v63_* chưa có trong DB (vai gộp — file SQL chạy tay chưa chạy).
+  vaiTroChuaTaoTrenHeThong: "Vai trò này chưa được tạo trên hệ thống — nhờ quản trị chạy file SQL tạo vai rồi thử lại",
   khongTimThayTeamHoac: "Không tìm thấy team hoặc team đã lưu trữ",
   tenTeamLaBatBuoc: "Tên team là bắt buộc",
   khoaQuyenKhongCoTrong: "Khoá quyền không có trong danh mục",

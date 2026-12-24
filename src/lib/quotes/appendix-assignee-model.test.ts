@@ -8,7 +8,13 @@ test("người làm Soạn phụ lục (OGS-218): vai Finance V6.3 (cột hoặc
     AND: [
       humanUserWhere(),
       { locked: false, accountStatus: { not: "LOCKED" }, agentTokens: { none: {} } },
-      { OR: [{ v63Role: "fin" }, { roleAssignments: { some: { role: { key: "v63_fin" } } } }] },
+      // OGS-226: vai gộp Tài chính & Nhân sự cũng nhận việc như Finance.
+      {
+        OR: [
+          { v63Role: { in: ["fin", "finppl"] } },
+          { roleAssignments: { some: { role: { key: { in: ["v63_fin", "v63_finppl"] } } } } },
+        ],
+      },
     ],
   });
 });
