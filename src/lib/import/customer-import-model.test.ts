@@ -160,7 +160,7 @@ test("AC7: thoát công thức — ô chữ bắt đầu bằng = + - @ được
     rolledBackBy: null, rolledBackAt: null, totals: { rows: 1, customers: 1, create: 1, skip: 0, error: 0 },
   };
   const [detail, info] = reconcileSheets(view, [entry], "vi");
-  assert.deepEqual(detail.rows[0], ["Mã trong file", "Mã trên OS", "Tên", "Phụ trách", "Nguồn lead", "Kết quả", "Lý do"]);
+  assert.deepEqual(detail.rows[0], ["Mã trong file", "Mã trên OS", "Tên", "Phụ trách", "Nguồn khách", "Kết quả", "Lý do"]);
   assert.equal(detail.rows.length, 2);
   assert.equal(detail.rows[1][2], "'=HYPERLINK(\"http://x\")");
   assert.equal(detail.rows[1][5], "Đã tạo");

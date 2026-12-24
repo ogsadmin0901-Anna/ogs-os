@@ -1,4 +1,5 @@
-// Kiểm bản VI không lẫn chữ tiếng Anh (OGS-73 AC2). THUẦN — test: vi-purity.test.ts chạy trên messages/vi.json.
+// Kiểm bản VI không lẫn chữ tiếng Anh (OGS-73 AC2, OGS-234). THUẦN — test: vi-purity.test.ts chạy trên mọi bộ chữ (dictionaries.ts:
+// messages/vi.json + các bộ từ điển riêng).
 //
 // Cách nhận diện 1 từ là tiếng Anh: từ toàn chữ cái ASCII, không phải mã / viết tắt (toàn chữ HOA, có số), không thuộc danh sách
 // giữ nguyên (thương hiệu, thuật ngữ bảng thuật ngữ giữ tiếng Anh, giá trị danh mục chuẩn), và KHÔNG ghép được thành một âm tiết
@@ -8,154 +9,90 @@
 import { VI_CHARS } from "./hardcoded-scan";
 
 /**
- * Từ / cụm giữ nguyên tiếng Anh trong bản VI: thương hiệu, sản phẩm, đơn vị, thuật ngữ bảng thuật ngữ giữ nguyên
- * (Data Hub, Company Hub, Commerce Operations, Chat), giá trị danh mục chuẩn 10.3, định dạng file. So không phân biệt hoa thường.
+ * Từ / cụm giữ nguyên tiếng Anh trong bản VI — OGS-234 (Anna 24/12: "VI không còn chữ tiếng Anh") chỉ còn 3 nhóm, so không phân biệt
+ * hoa thường. Mọi chữ khác đều dịch, kể cả chữ các việc trước từng giữ (tab Tài chính / Nhân sự / Company Hub, Live, Board, Admin,
+ * trường Brief, tên 4 Không gian, Deal / Pipeline / Brief / Check IN/OUT). Thêm vào đây phải thuộc 1 trong 3 nhóm.
+ * Tên cột / tên tab của file Excel FO / HR Master mà khách nhập: VI_EXCEL_KEEP_PHRASES (dưới).
  */
 export const VI_KEEP_PHRASES: readonly string[] = [
-  // Thương hiệu / sản phẩm / tên riêng
+  // 1. Tên riêng / thương hiệu / sản phẩm (CEO, OT, PIC… viết hoa toàn bộ là mã — tự bỏ qua)
   "Ogs OS",
   "OGS OS",
   "Ogs",
-  "Data Hub",
   "Company Hub",
-  "Commerce Operations",
+  "Chat",
   "Agent Hub",
   "Agent Dev",
   "Agent PO",
   "Agent Review",
   "Agent Tester",
   "Google Maps",
-  "Meet",
-  "Word",
-  "Edge",
-  "Arena Open",
-  "Claude",
+  "Google Sheets",
   "Google Sheet",
   "Google Slides",
   "Google Drive",
   "Google Calendar",
   "Google Meet",
+  "Google Docs",
   "Google",
+  "Gmail",
+  "YouTube",
   "GitHub",
   "Apple",
-  // Tên agent + bảng điểm agent theo Đặc tả V6.3 (OGS-200 — chữ chốt trong spec: "Gửi brief này cho Proposal Agent soạn…")
-  "Proposal Agent",
-  "Agent Scorecard",
-  // Nút "Mở form đầy đủ" của form nhanh Việc mới (OGS-189 — chữ chốt trong spec)
-  "Mở form đầy đủ",
-  // Tên thẻ trong file Excel nhập khách / deal (dữ liệu nguồn, OGS-130)
-  "Customer & Deal Reference",
-  // Nguồn dữ liệu CRM cũ (OGS-130): file "Sale Funnel" xuất từ Jira — tên riêng của file nhập deal
-  "Jira",
-  "Sale Funnel",
+  "Claude",
   "Excel",
   "PowerPoint",
+  "Word",
   "Markdown",
+  "Notion",
+  "Jira",
   "Cloudflare",
+  "Firebase",
   "Android",
+  "iPhone",
+  "iPad",
   "Safari",
   "Chrome",
+  "Edge",
+  "Firefox",
   "Zalo",
+  "Zalo Mini App",
   "Facebook",
-  "TikTok",
+  "Instagram",
   "TikTok Shop",
+  "TikTok",
   "Shopee",
   "Lazada",
   "Telegram",
   "Slack",
-  "Gmail",
-  "YouTube",
-  "Instagram",
-  "Finance",
-  // OGS-171: tên 4 Không gian của việc (Clients · Finance · People · Nội bộ) giữ nguyên theo spec
-  "Clients",
-  "People",
-  // OGS-194: tên nút chấm công "Check IN" / "Check OUT" giữ nguyên theo spec (Mockup V6.3 màn W39)
-  "Check IN",
-  "Check OUT",
-  // OGS-195: cấp duyệt OT "Chờ Manager duyệt" (trạng thái Anna chốt 21/12) và tên cột "Emp_ID" của tab 05 Timesheet Import (HR Master)
-  "Manager",
-  "Emp_ID",
-  // OGS-193: tên file "HR Master" và tên tab trong file (04 Attendance, 05 Timesheet Import) — chữ chốt theo Mockup V6.3
-  "HR Master",
-  "tab 04 Attendance",
-  "05 Timesheet Import",
-  // Từ mượn quen dùng trong tiếng Việt công sở (bảng thuật ngữ giữ "Chat"; Agent / AI là tên tính năng)
-  "Chat",
+  "Arena Open",
+  "Arena",
+  // Tên phương pháp (loại không gian Scrum)
+  "Scrum",
+  // 2. Từ mượn quen dùng trong tiếng Việt công sở (spec OGS-234 mục 2). "tab", "menu", "video", "logo", "web": chính spec / Mockup
+  // dùng trong câu tiếng Việt ("các tab", "menu Tài khoản") — ghi rõ "Giữ" trong bảng chữ để Anna gạch nếu muốn dịch.
   "Agent",
-  "Bot",
-  "Email",
-  "Website",
-  "web",
   "Link",
   "File",
-  "Online",
-  "Offline",
-  "Check-in",
+  "Email",
   "Sprint",
-  "Prompt",
-  "Token",
-  "Video",
-  "Logo",
-  "Demo",
-  "Livestream",
-  "Booking",
-  "Emoji",
-  // Loại không gian (SpaceType) — tên chế độ trên màn tạo không gian (OGS-130)
-  "Scrum",
-  // Tên tab "Daily" của space — người giao chốt giữ nguyên chữ (OGS-20, spec G1)
-  "Daily",
-  // Giá trị danh mục chuẩn 10.3 / thuật ngữ thương mại điện tử giữ nguyên
-  "Seller",
-  "Brand",
-  "Affiliate",
-  "Creator",
-  "Ads",
-  "Gross",
-  "Net",
-  "PMAX",
-  // Thuật ngữ CRM anh Thiên An chốt 10/12 (OGS-113): "Deal" (bản ghi deal), "Pipeline" thay "Phễu bán hàng", "Nguồn lead".
-  // OGS-142: nút tạo trong hồ sơ khách tạo Dự án (mã PRJ); bản ghi deal gọi là "Deal".
-  "Deal",
-  "Pipeline",
-  "lead",
-  // Khối "Brief khách hàng" + nút "Chuyển Notes vào Brief" (OGS-134, anh Thiên An chốt 11/12) — Notes = tên ô Notes cũ của khách
-  "Brief",
-  "Notes",
-  // Nhãn "Freelancer" (OGS-145 — người giao chốt: avatar viền đứt + nhãn "Freelancer") — người ngoài, không có tài khoản
-  "Freelancer",
-  // OGS-213: chữ chốt trong spec — nút "Upload file mục tiêu", 2 dòng "Target GMV" / "Target NMV" của file mẫu, ô "NMV target" cũ của Deal
-  "Upload",
-  "Target GMV",
-  "Target NMV",
-  "NMV target",
-  // Pipeline Stage / Ngành (danh mục chuẩn 10.3)
-  "Pitching",
-  "Dealing contract",
-  "Sign off",
-  "Pet Care",
-  "Fashion",
-  "Active",
-  "Inactive",
-  // Contract Status mặc định do PO chốt (OGS-69) — giá trị danh mục lưu trong DB, giữ nguyên chữ
-  "Đang review HD",
-  // Phím / trình duyệt / thiết bị / định dạng file
+  "tab",
+  "menu",
+  "video",
+  "logo",
+  "web",
+  // 3. Kỹ thuật: phím, định dạng file, ký hiệu, viết tắt tiếng Việt
   "Ctrl",
   "Cmd",
   "Shift",
   "Enter",
   "Esc",
-  "Tab",
-  "Menu",
-  "iPhone",
-  "iPad",
-  "Firefox",
-  "Firebase",
-  "Arena",
   "xlsx",
+  "xls",
   "csv",
   "pdf",
   "docx",
+  "pptx",
   "md",
   "zip",
   "WebP",
@@ -163,11 +100,42 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "jpg",
   "jpeg",
   "html",
-  // Ký hiệu kiểu trường chữ (Aa) / viết tắt tiếng Việt
+  // Ký hiệu kiểu trường chữ (Aa) / viết tắt tiếng Việt ("vd"; "tr" = triệu trên trục biểu đồ tiền gọn 1,5tr)
   "Aa",
   "vd",
-  // "tr" = triệu trên trục biểu đồ tiền gọn (1,5tr) — viết tắt tiếng Việt (OGS-130)
   "tr",
+];
+
+/**
+ * Tên file / tên tab / tên cột / dòng của file Excel mà khách nhập (FO "03. OGS_FIN_Operations_Master", HR Master, SALES Master,
+ * file mẫu mục tiêu) — phải khớp đúng chữ trong file nên giữ nguyên (spec OGS-234 mục 2).
+ */
+export const VI_EXCEL_KEEP_PHRASES: readonly string[] = [
+  // Tên file / tab trong file
+  "HR Master",
+  "SALES Master",
+  "SALES Sheet",
+  "FIN Operations Master",
+  "FIN Operations",
+  "OGS_FIN_Operations_Master",
+  "Customer & Deal Reference",
+  "Sale Funnel",
+  "tab 04 Attendance",
+  "04 Attendance",
+  "05 Timesheet Import",
+  // Cột file FO (Nhập Thu / Nhập Chi / Xuất Excel; bảng MAT của đối soát ngân hàng)
+  "Account_Code",
+  "Sub-category",
+  "Match_ID",
+  "Bank_Txn_ID",
+  "Doc_ID",
+  // Cột file HR Master / SALES Master
+  "Emp_ID",
+  "Customer_ID",
+  "Project_ID",
+  // 2 dòng của file mẫu mục tiêu (OGS-213)
+  "Target GMV",
+  "Target NMV",
 ];
 
 /** Từ ASCII có thể là âm tiết tiếng Việt không dấu. Âm đầu + vần (vần đã bỏ dấu, ư→u, ơ→o, â/ă→a, ê→e, ô→o). */
@@ -195,29 +163,7 @@ function keepRegex(phrases: readonly string[]): RegExp {
   );
 }
 
-const KEEP_RE = keepRegex(VI_KEEP_PHRASES);
-
-/**
- * OGS-226 (Anna 23/12 — một ngôn ngữ cho toàn app): khung app (menu trái, thanh dưới, menu Tài khoản, tiêu đề trang, đường dẫn trang)
- * Việt hoá hết, kể cả tên mục / tên vai. Các chữ này KHÔNG còn được giữ nguyên tiếng Anh trong các khoá đó (vẫn giữ ở phần còn lại của
- * app — vd tên 4 Không gian của việc Clients · Finance · People · Nội bộ của OGS-171).
- */
-export const VI_MENU_NOT_KEPT: readonly string[] = ["Finance", "Clients", "People", "Commerce Operations", "Manager"];
-
-/** Nhóm khoá của khung app — kiểm chặt hơn (VI_MENU_NOT_KEPT không được giữ). Test: vi-purity.test.ts. */
-export const VI_MENU_PREFIXES: readonly string[] = [
-  "common.v63Nav.",
-  "common.nav.",
-  "components.os.mobileTabBar.",
-  "components.os.routeBanner.",
-  "components.os.appHeader.",
-  "components.accountMenu.",
-  "components.sidebar.",
-  "components.mobileNav.",
-  "components.breadcrumb.",
-];
-
-const MENU_KEEP_RE = keepRegex(VI_KEEP_PHRASES.filter((p) => !VI_MENU_NOT_KEPT.includes(p)));
+const KEEP_RE = keepRegex([...VI_KEEP_PHRASES, ...VI_EXCEL_KEEP_PHRASES]);
 
 /** Bỏ cú pháp ICU (tên biến, plural / select, thẻ <b>) — chỉ giữ chữ hiển thị. */
 export function stripIcu(text: string): string {
@@ -249,8 +195,8 @@ export const EN_FALSE_FRIENDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Các từ tiếng Anh còn trong 1 câu của bản VI (đã bỏ cụm giữ nguyên, mã, viết tắt). */
-export function englishWordsInVi(text: string, opts: { menu?: boolean } = {}): string[] {
-  const s = stripIcu(text).replace(opts.menu ? MENU_KEEP_RE : KEEP_RE, "$1 ");
+export function englishWordsInVi(text: string): string[] {
+  const s = stripIcu(text).replace(KEEP_RE, "$1 ");
   const asciiOnly = !VI_CHARS.test(s);
   const out: string[] = [];
   for (const token of s.split(/[^\p{L}\p{N}'’-]+/u)) {
@@ -268,18 +214,13 @@ export function englishWordsInVi(text: string, opts: { menu?: boolean } = {}): s
 
 export type MessageTree = { [k: string]: string | MessageTree };
 
-/** Khoá thuộc khung app (menu, thanh dưới, menu Tài khoản…) — kiểm chặt (OGS-226). */
-export function isViMenuKey(key: string): boolean {
-  return VI_MENU_PREFIXES.some((p) => key.startsWith(p));
-}
-
 /** Duyệt cây message → các khoá có giá trị VI còn từ tiếng Anh. */
 export function findEnglishInVi(tree: MessageTree, prefix = ""): { key: string; value: string; words: string[] }[] {
   const out: { key: string; value: string; words: string[] }[] = [];
   for (const [k, v] of Object.entries(tree)) {
     const key = prefix ? `${prefix}.${k}` : k;
     if (typeof v === "string") {
-      const words = englishWordsInVi(v, { menu: isViMenuKey(key) });
+      const words = englishWordsInVi(v);
       if (words.length) out.push({ key, value: v, words });
     } else out.push(...findEnglishInVi(v, key));
   }

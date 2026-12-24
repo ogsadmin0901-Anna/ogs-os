@@ -61,13 +61,13 @@ export const TARGET_STATUS_OPTIONS: readonly { value: string; label: string }[] 
   ...CHECK_IN_STATUSES.map((s) => ({ value: s, label: CHECK_IN_STATUS_HINT[s] })),
 ];
 
-/** "Check-in 17/11" theo giờ VN; chưa check-in → "Chưa check-in". */
+/** "Báo cáo 17/11" theo giờ VN; chưa báo cáo tuần → "Chưa báo cáo" (OGS-234: Việt hoá chữ "check-in"). */
 export function checkInDateLabel(at: Date | string | null | undefined): string {
-  if (!at) return "Chưa check-in";
+  if (!at) return "Chưa báo cáo";
   const date = typeof at === "string" ? new Date(at) : at;
-  if (Number.isNaN(date.getTime())) return "Chưa check-in";
+  if (Number.isNaN(date.getTime())) return "Chưa báo cáo";
   const ymd = vnYmd(date);
-  return `Check-in ${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+  return `Báo cáo ${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
 }
 
 // ---------- Ghi số chỉ tiêu trong 1 lần check-in ----------

@@ -1,49 +1,43 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { VI_CHARS } from "./hardcoded-scan";
-import { isViMenuKey, type MessageTree } from "./vi-purity";
+import { DICTIONARIES, dictKey, leaves, type Dictionary } from "./dictionaries";
 
-// OGS-226 (Anna 23/12 — một ngôn ngữ cho toàn app): bản EN phải đủ mọi khoá của bản VI. Thiếu khoá thì src/i18n/request.ts lấy chữ
-// tiếng Việt thay → màn EN lẫn chữ Việt. Test báo ngay khoá còn thiếu / khoá EN còn chữ tiếng Việt.
+// OGS-226 + OGS-234: bản EN phải đủ mọi khoá của bản VI và không còn chữ tiếng Việt — quét MỌI bộ chữ (dictionaries.ts: messages/*.json
+// + các bộ từ điển riêng). Thiếu khoá thì bộ dịch lấy chữ tiếng Việt thay → màn EN lẫn chữ Việt.
 
-const root = join(__dirname, "..", "..");
-const load = (lang: string) => JSON.parse(readFileSync(join(root, "messages", `${lang}.json`), "utf8")) as MessageTree;
-
-/** Khoá lá (chuỗi) → giá trị. */
-function leaves(tree: MessageTree, prefix = "", out = new Map<string, string>()): Map<string, string> {
-  for (const [k, v] of Object.entries(tree)) {
-    const key = prefix ? `${prefix}.${k}` : k;
-    if (typeof v === "string") out.set(key, v);
-    else leaves(v, key, out);
-  }
-  return out;
+function missingInEn(dicts: readonly Dictionary[]): string[] {
+  return dicts.flatMap((d) => {
+    const en = leaves(d.en);
+    return [...leaves(d.vi).keys()].filter((k) => !en.has(k)).map((k) => dictKey(d, k));
+  });
 }
 
-const vi = leaves(load("vi"));
-const en = leaves(load("en"));
+function vietnameseInEn(dicts: readonly Dictionary[]): string[] {
+  return dicts.flatMap((d) => [...leaves(d.en)].filter(([, v]) => VI_CHARS.test(v)).map(([k, v]) => `${dictKey(d, k)}: "${v.slice(0, 60)}"`));
+}
 
-test("AC3: en.json có đủ mọi khoá của vi.json (thiếu → màn EN hiện chữ tiếng Việt)", () => {
-  const missing = [...vi.keys()].filter((k) => !en.has(k));
-  assert.deepEqual(missing.slice(0, 30), [], `${missing.length} khoá có ở vi.json mà thiếu ở en.json — thêm bản tiếng Anh`);
+test("AC3 (OGS-226): mọi bộ chữ EN có đủ khoá của bản VI (thiếu → màn EN hiện chữ tiếng Việt)", () => {
+  const missing = missingInEn(DICTIONARIES);
+  assert.deepEqual(missing.slice(0, 30), [], `${missing.length} khoá có ở bản VI mà thiếu ở bản EN — thêm bản tiếng Anh`);
 });
 
-test("vi.json có đủ mọi khoá của en.json (2 bản cùng cấu trúc)", () => {
-  const extra = [...en.keys()].filter((k) => !vi.has(k));
-  assert.deepEqual(extra.slice(0, 30), [], `${extra.length} khoá chỉ có ở en.json`);
+test("bản VI có đủ mọi khoá của bản EN (2 bản cùng cấu trúc)", () => {
+  const extra = DICTIONARIES.flatMap((d) => {
+    const vi = leaves(d.vi);
+    return [...leaves(d.en).keys()].filter((k) => !vi.has(k)).map((k) => dictKey(d, k));
+  });
+  assert.deepEqual(extra.slice(0, 30), [], `${extra.length} khoá chỉ có ở bản EN`);
 });
 
-test("AC2: bản EN không còn chữ tiếng Việt (có dấu) — khung app (menu, thanh dưới, menu Tài khoản) và mọi màn", () => {
-  const found = [...en].filter(([, v]) => VI_CHARS.test(v)).map(([k, v]) => `${k}: "${v.slice(0, 60)}"`);
+test("OGS-234 AC2: bản EN không còn chữ tiếng Việt (có dấu) ở mọi bộ chữ — từ điển chính và từ điển riêng", () => {
+  const found = vietnameseInEn(DICTIONARIES);
   assert.deepEqual(found.slice(0, 30), [], `${found.length} câu EN còn chữ tiếng Việt`);
 });
 
-test("test tự kiểm: bắt được khoá thiếu và khoá khung app", () => {
-  const a = leaves({ common: { nav: { x: "Một", y: "Hai" } } });
-  const b = leaves({ common: { nav: { x: "One" } } });
-  assert.deepEqual([...a.keys()].filter((k) => !b.has(k)), ["common.nav.y"]);
-  assert.ok(isViMenuKey("common.v63Nav.label.tasks"));
-  assert.ok(isViMenuKey("components.os.mobileTabBar.tabs.people"));
-  assert.ok(!isViMenuKey("components.finance.frame.title"));
+test("test tự kiểm: bắt được khoá thiếu / chữ Việt ở bộ từ điển riêng", () => {
+  const d: Dictionary = { name: "thu", file: "-", vi: { a: { x: "Một", y: "Hai" } }, en: { a: { x: "Mục tiêu" } } };
+  assert.deepEqual(missingInEn([d]), ["thu:a.y"]);
+  assert.deepEqual(vietnameseInEn([d]), ['thu:a.x: "Mục tiêu"']);
+  assert.ok(DICTIONARIES.some((x) => x.name === "ceoGoals"));
 });

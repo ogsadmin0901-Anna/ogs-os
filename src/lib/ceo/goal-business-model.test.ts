@@ -83,7 +83,7 @@ test("AC3: tỷ lệ chi phí bán hàng → Chưa có công thức; mức hiệ
   assert.equal(formatTargetLabel("LOWER_BETTER", "PERCENT", 35, "vi"), "≤ 35%");
   assert.equal(formatTargetLabel("HIGHER_BETTER", "VND", 1_000_000_000, "vi"), "≥ 1.000.000.000 ₫");
   assert.equal(sourceLabel("SELLING_COST_RATIO", vi), "Tỷ lệ chi phí bán hàng · Chưa có công thức");
-  assert.equal(sourceLabel("NMV_DIRECT", vi), "NMV kênh Direct · Chưa có số NMV thực tế");
+  assert.equal(sourceLabel("NMV_DIRECT", vi), "NMV kênh trực tiếp · Chưa có số NMV thực tế");
 });
 
 test("% đạt càng cao càng tốt: kết quả / mức × 100, làm tròn 1 số; mức = 0 → —", () => {

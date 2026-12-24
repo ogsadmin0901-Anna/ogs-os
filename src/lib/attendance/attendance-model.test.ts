@@ -347,9 +347,9 @@ test("AC5: chữ mới có ở cả messages/vi.json và messages/en.json", () =
   const en = (JSON.parse(read("messages/en.json")) as Msgs).components.attendance;
   assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
   assert.equal(vi.historyEmpty, "Chưa có dữ liệu chấm công tháng này");
-  assert.equal(vi.errorAlreadyIn, "Hôm nay đã Check IN");
-  assert.equal(vi.errorAlreadyOut, "Hôm nay đã Check OUT");
-  assert.equal(vi.errorNotIn, "Chưa Check IN");
+  assert.equal(vi.errorAlreadyIn, "Hôm nay đã vào ca");
+  assert.equal(vi.errorAlreadyOut, "Hôm nay đã ra ca");
+  assert.equal(vi.errorNotIn, "Chưa vào ca");
   assert.equal(vi.stateDone, "Hôm nay đã chấm đủ");
   assert.equal(vi.tabMine, "Chấm công của tôi");
   // Mọi khoá màn hình dùng đều có.

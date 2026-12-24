@@ -38,7 +38,7 @@ export function ageLabel(t: Translate, since: Date, now: Date = new Date()): str
   return t("days", { count: Math.floor(ms / DAY) });
 }
 
-/** "Check-in 14/10" · "Chưa check-in" — như checkInDateLabel (projects/check-in). */
+/** "Báo cáo 14/10" · "Chưa báo cáo" — như checkInDateLabel (projects/check-in). */
 export function checkInLabel(t: Translate, at: Date | string | null | undefined): string {
   if (!at) return t("noCheckIn");
   const date = typeof at === "string" ? new Date(at) : at;

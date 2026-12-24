@@ -107,7 +107,7 @@ export function weekOptions(today: Ymd, projectCreatedOn: Ymd | null, sentWeeks:
 /** Tuần đã qua (trong phạm vi bổ sung) chưa check-in — mới nhất trước. */
 export const missingWeekStarts = (options: readonly WeekOption[]): Ymd[] => options.filter((o) => o.state === "missing").map((o) => o.weekStart);
 
-export const WEEK_STATE_LABEL: Record<WeekOptionState, string> = { running: "Đang chạy", sent: "Đã check-in", missing: "Chưa check-in" };
+export const WEEK_STATE_LABEL: Record<WeekOptionState, string> = { running: "Đang chạy", sent: "Đã báo cáo", missing: "Chưa báo cáo" };
 
 /**
  * Ngày bổ sung (giờ VN) nếu check-in được tạo sau khi tuần đó đã hết (sau 23:59:59 CN giờ VN); gửi trong tuần → null.
@@ -537,7 +537,7 @@ export function weekSprintLabels(tasks: readonly WeekTaskSource[], weekStarts: r
 }
 
 /**
- * Nhãn 1 dòng ô "Tuần": "T.11-04 · 24/11 – 30/11 · Chưa check-in"; không có sprint thì bỏ phần tên (không để "·" thừa ở đầu, AC3).
+ * Nhãn 1 dòng ô "Tuần": "T.11-04 · 24/11 – 30/11 · Chưa báo cáo"; không có sprint thì bỏ phần tên (không để "·" thừa ở đầu, AC3).
  */
 export function weekOptionLabel(weekStart: Ymd, state: WeekOptionState, sprintLabel: string): string {
   const name = sprintLabel.trim();
