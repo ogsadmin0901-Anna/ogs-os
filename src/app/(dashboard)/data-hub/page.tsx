@@ -9,6 +9,7 @@ import { AgentOverviewPanel } from "@/components/data-hub/agent-cost";
 import { FirstImportPanel } from "@/components/data-hub/first-import";
 import { ComputedFieldsCard, KpiDetailPanel, KpiListPanel, KpiNotFound } from "@/components/data-hub/kpi-dictionary";
 import { RoleMatrixPanel } from "@/components/data-hub/role-matrix";
+import { SystemSpacesPanel } from "@/components/data-hub/system-spaces";
 import { ActionError, actionErrorMessage } from "@/lib/action-error";
 import { isId } from "@/lib/ids";
 import { requireDataHubView, type DataHubViewer } from "@/lib/data-hub/data-hub-access";
@@ -16,7 +17,9 @@ import { loadAgentDetail, loadAgentList, loadAgentOverview, loadPicOptions } fro
 import { loadFirstImport } from "@/lib/import/first-import-db";
 import { computedFieldsFor, loadKpiDetail, loadKpiList } from "@/lib/data-hub/kpi-queries";
 import { dt, parseDataHubLocale } from "@/lib/data-hub/data-hub-i18n";
-import { parseDataHubTab, visibleDataHubTabs, type DataHubTab } from "@/lib/data-hub/data-hub-types";
+import { CEO_ONLY_DATA_HUB_TABS, parseDataHubTab, visibleDataHubTabs, type DataHubTab } from "@/lib/data-hub/data-hub-types";
+import { loadSystemSpaces } from "@/lib/spaces/space-config-server";
+import { SPACE_CONFIG_ADMIN_PERMISSION } from "@/lib/spaces/space-config-model";
 import { hasAnyPermission } from "@/lib/rbac/forbidden";
 import { loadV63RoleMatrix } from "@/lib/rbac/v63-role-matrix-server";
 import type { AuthSession } from "@/lib/require-auth";
@@ -25,7 +28,8 @@ import { DATA_HUB_DENIED, deniedRedirectHref } from "@/lib/rbac/project-gate-mod
 
 // 07 · Hệ thống (OGS-183 — trước là Data Hub, OGS-83 · DATA-03/04): 4 tab trên URL — ?tab=agents (Agent Control, &bot=<id> mở 1 bot) ·
 // ?tab=kpi (Từ điển KPI & Công thức, &kpi=<id> mở 1 KPI) · ?tab=import (Nhập dữ liệu lần đầu — OGS-206, loại Khách hàng) · ?tab=roles (Quyền theo vai trò — bảng chỉ xem 5 vai × 8 cột theo quyền thật trong DB (OGS-186), chỉ người có modulemap.view
-// = CEO / Admin như trang Bản đồ module cũ; người khác không thấy tab, mở thẳng link → màn Không có quyền 403). Xem: mọi người dùng đăng nhập (như trước); sửa theo quyền datahub.* (CEO / Admin) — action kiểm lại.
+// = CEO / Admin như trang Bản đồ module cũ; người khác không thấy tab, mở thẳng link → màn Không có quyền 403) · ?tab=spaces (Không gian —
+// OGS-238: mọi space → cài đặt + thành viên & vai trò; cùng quyền với Quyền theo vai trò). Xem: mọi người dùng đăng nhập (như trước); sửa theo quyền datahub.* (CEO / Admin) — action kiểm lại.
 // Công thức nội bộ không gửi xuống khi thiếu datahub.formula.view. OGS-146: xem cần quyền "datahub.view". Ngôn ngữ: lựa chọn chung VI | EN của người dùng (OGS-73).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -47,18 +51,29 @@ export default async function DataHubPage({ searchParams }: { searchParams: Sear
   }
 
   const tab = parseDataHubTab(params.tab);
-  const canViewRoles = await hasAnyPermission(access.session.user.id, ["modulemap.view"]);
-  // Tab Quyền theo vai trò ngoài quyền (gõ thẳng URL) → màn Không có quyền, như link cũ /module-map.
-  if (tab === "roles" && !canViewRoles) forbidden();
-  // Thứ tự tab đúng Mockup V6.3 (W12): Điều khiển Agent · Từ điển KPI · Nhập dữ liệu lần đầu (OGS-206) · Quyền theo vai trò.
+  // CEO / Admin (modulemap.view): tab Quyền theo vai trò + Không gian (OGS-238 — cùng quyền quản lý cấu hình mọi space ở @/lib/authz).
+  const canViewRoles = await hasAnyPermission(access.session.user.id, [SPACE_CONFIG_ADMIN_PERMISSION]);
+  // Tab chỉ CEO / Admin ngoài quyền (gõ thẳng URL) → màn Không có quyền, như link cũ /module-map.
+  if (CEO_ONLY_DATA_HUB_TABS.includes(tab) && !canViewRoles) forbidden();
+  // Thứ tự tab đúng Mockup V6.3 (W12): Điều khiển Agent · Từ điển KPI · Nhập dữ liệu lần đầu (OGS-206) · Quyền theo vai trò · Không gian.
   const tabLabel = (key: DataHubTab) =>
-    key === "roles" ? tHub("tabRoles") : key === "import" ? tHub("tabImport") : key === "agents" ? tHub("tabAgents") : dt("tab.kpi", undefined, locale);
+    key === "spaces"
+      ? tHub("tabSpaces")
+      : key === "roles"
+        ? tHub("tabRoles")
+        : key === "import"
+          ? tHub("tabImport")
+          : key === "agents"
+            ? tHub("tabAgents")
+            : dt("tab.kpi", undefined, locale);
   const tabs = visibleDataHubTabs(canViewRoles).map((key) => ({ key, label: tabLabel(key), href: `/data-hub?tab=${key}` }));
 
   let body: ReactNode;
   try {
     body =
-      tab === "roles"
+      tab === "spaces"
+        ? <SystemSpacesPanel rows={await loadSystemSpaces()} />
+        : tab === "roles"
         ? <RoleMatrixPanel matrix={await loadV63RoleMatrix()} />
         : tab === "import"
           ? <FirstImportPanel view={await loadFirstImport()} canManageCeo={access.viewer.canManageCeo} />

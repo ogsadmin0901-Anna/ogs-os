@@ -273,7 +273,6 @@
           },
           "settings": {
             "page": {
-              "quayLaiKhongGian": "Back to space",
               "caiDatKhongGian": "Space settings",
               "quanLy": "Manage {name}",
               "spaceNotFound": "Space not found",
@@ -10065,7 +10064,10 @@
         "customerFields": "Customer fields",
         "nhapKhach": "Import customers",
         "caiDatSpace": "Space settings",
-        "mauViecDinhKy": "Recurring templates"
+        "mauViecDinhKy": "Recurring templates",
+        "danhSachKhongGian": "Space list",
+        "khongTimThayKhongGian": "Space not found or has been deleted.",
+        "maKhongGian": "Space code"
       },
       "sheet": {
         "columnFilterPopover": {
@@ -10172,7 +10174,6 @@
         "duaLenB": "Move up",
         "duaXuong": "Move {label} down",
         "duaXuongB": "Move down",
-        "luonHienLuonOCuoi": "Always shown, always last",
         "veMacDinh": "Reset to default",
         "dangLuu": "Saving…",
         "luu": "Save"
@@ -11215,6 +11216,18 @@
     "dataHub": {
       "title": "System",
       "tabRoles": "Permissions by role",
+      "tabSpaces": "Spaces",
+      "spaces": {
+        "note": "Pick a space to configure it (general info, roles & permissions, work types, fields, layout, menu…) and manage its members.",
+        "ten": "Name",
+        "ma": "Code",
+        "thanhVien": "Members",
+        "tenDat": "Stored name: {name}",
+        "caiDat": "Settings",
+        "moCaiDat": "Open space settings",
+        "trong": "No spaces yet",
+        "trongGoiY": "Newly created spaces will show up here."
+      },
       "roleMatrix": {
         "note": "View only: which role can use which module (✓ has access, – no access).",
         "role": "Role",
@@ -11222,7 +11235,7 @@
         "no": "No access"
       },
       "tabImport": "Initial data import",
-      "subtitle": "Agent control, KPI dictionary, data import and role permissions. CEO only by default.",
+      "subtitle": "Agent control, KPI dictionary, data import, permissions by role and spaces. CEO only by default.",
       "tabAgents": "Agent control",
       "agents": {
         "statEnabled": "Agents on",

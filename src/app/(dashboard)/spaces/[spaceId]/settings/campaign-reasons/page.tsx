@@ -1,6 +1,6 @@
 import { listCampaignReasons } from "@/actions/crm-campaign";
 import { CampaignReasonsManager } from "@/components/crm/campaign/campaign-reasons-manager";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -9,7 +9,7 @@ export default async function CampaignReasonsPage({ params }: { params: Promise<
   const t = await getTranslations("app.dashboard.spaces.spaceId.settings.campaignReasons.page");
   const { spaceId } = await params;
   const session = await requireAuth();
-  const [reasons, access] = await Promise.all([listCampaignReasons(spaceId).catch(() => null), getSpaceAccess(session, spaceId).catch(() => null)]);
+  const [reasons, access] = await Promise.all([listCampaignReasons(spaceId).catch(() => null), getSpaceConfigAccess(session, spaceId).catch(() => null)]);
   return (
     <div className="max-w-3xl space-y-4">
       <div>

@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
@@ -13,6 +14,10 @@ import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { deniedRedirectHref, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { SpaceUnavailable } from "@/components/spaces/space-unavailable";
 import { enforceRouteGate } from "@/lib/rbac/forbidden";
+import { PATHNAME_HEADER } from "@/lib/app-shell/request-path";
+import { isSpaceSettingsPath } from "@/lib/app-shell/app-nav-model";
+
+const NO_PERMISSIONS: readonly never[] = [];
 
 export default async function SpaceLayout({
   children,
@@ -30,9 +35,13 @@ export default async function SpaceLayout({
   // OGS-166: người có vai trò V6.3 — space không tồn tại, space Dự án thiếu projects.view, space CRM thiếu clients.view → màn Không có
   // quyền ngay tại link (chuyển trang trong app; mở thẳng link đã chặn ở layout dashboard với HTTP 403). Người dùng cũ: như dưới.
   await enforceRouteGate(session.user.id, `/spaces/${spaceId}`);
+  // OGS-238: trang cài đặt space (/spaces/<id>/settings…, mở từ Hệ thống → Không gian) — layout settings tự chặn: chỉ CEO / Admin hệ
+  // thống, kể cả không là thành viên (người khác → Không có quyền). Ở đây không chặn theo thành viên; thanh tab tự ẩn trên trang cài đặt.
+  // Đường dẫn đọc từ header middleware ghi đè (trình duyệt không giả được); không có header → coi như trang thường (chặn như cũ).
+  const settingsPage = isSpaceSettingsPath((await headers()).get(PATHNAME_HEADER) ?? "");
   // OGS-146: space loại Dự án mà người xem thiếu quyền "Xem Dự án & Công việc" (gõ thẳng URL / link cũ) → về Trang chủ kèm thông báo
   // "Không có quyền". Dữ liệu vẫn do từng page / action tự chặn (authz coi space này như không phải thành viên).
-  if (session.user.blockedSpaceTypes.length > 0 && isId(spaceId)) {
+  if (!settingsPage && session.user.blockedSpaceTypes.length > 0 && isId(spaceId)) {
     const target = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
     if (isSpaceTypeBlocked(session.user.blockedSpaceTypes, target?.type)) redirect(deniedRedirectHref(MY_WORK_HREF, "projects"));
   }
@@ -41,8 +50,10 @@ export default async function SpaceLayout({
     if (err instanceof ActionError) return null; // không phải thành viên / space không tồn tại / id lạ
     throw err;
   });
-  if (!access) return <SpaceUnavailable spaceId={spaceId} />;
-  const space = await db.space.findUnique({ where: { id: spaceId }, select: { key: true, type: true, menuConfig: true } });
+  if (!access && !settingsPage) return <SpaceUnavailable spaceId={spaceId} />;
+  const space = isId(spaceId)
+    ? await db.space.findUnique({ where: { id: spaceId }, select: { key: true, type: true, menuConfig: true } })
+    : null;
   if (!space) return <SpaceUnavailable spaceId={spaceId} />;
   // Space phát triển + DISCOVERY_BOARD_SPACE_KEYS (vd Execution): tab "Discovery" là bảng Feedback riêng của space;
   // tab Discovery đề xuất US bị bỏ.
@@ -51,7 +62,7 @@ export default async function SpaceLayout({
   const tabs = applySpaceMenuConfig(baseSpaceMenu(space.type, feedbackAsDiscovery), parseSpaceMenuConfig(space.menuConfig));
   // Badge tab Discovery = số US "Cần quyết định" (chỉ space SCRUM). Không cộng Tiếp theo / Để sau: các mục đó đã có
   // quyết định "khi nào làm", badge chỉ báo việc đang chờ ai đó quyết định.
-  const intake = space.type === "SCRUM" && !feedbackAsDiscovery ? await getIntakeCounts(spaceId).catch(() => null) : null;
+  const intake = access && space.type === "SCRUM" && !feedbackAsDiscovery ? await getIntakeCounts(spaceId).catch(() => null) : null;
   const badges: Record<string, number> = intake ? { "/discovery": intake.proposed } : {};
 
   return (
@@ -62,7 +73,8 @@ export default async function SpaceLayout({
       <SpaceTabNav spaceId={spaceId} tabs={tabs} badges={badges} />
 
       {/* Page content */}
-      <SpacePermissionsProvider spaceId={spaceId} userId={session.user.id} permissions={access.permissions}>
+      {/* Trang cài đặt của CEO / Admin không là thành viên: không có quyền việc nào ở đây — layout settings cấp quyền cấu hình riêng. */}
+      <SpacePermissionsProvider spaceId={spaceId} userId={session.user.id} permissions={access?.permissions ?? NO_PERMISSIONS}>
         {children}
       </SpacePermissionsProvider>
     </div>

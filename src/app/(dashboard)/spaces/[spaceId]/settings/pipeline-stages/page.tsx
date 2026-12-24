@@ -1,6 +1,6 @@
 import { getPipelineStages } from "@/actions/crm";
 import { PipelineStagesManager } from "@/components/spaces/pipeline-stages-manager";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -11,7 +11,7 @@ export default async function PipelineStagesPage({ params }: { params: Promise<{
   const [stages, access] = await Promise.all([
     getPipelineStages(spaceId),
     // Thêm / sửa / xoá stage = "pipeline.manage" (server kiểm lại) — thiếu quyền → chỉ xem.
-    getSpaceAccess(session, spaceId).catch(() => null),
+    getSpaceConfigAccess(session, spaceId).catch(() => null),
   ]);
 
   return (

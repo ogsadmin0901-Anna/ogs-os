@@ -1,6 +1,6 @@
 import { listLeadSources } from "@/actions/crm-leads";
 import { LeadSourcesManager } from "@/components/crm/lead-sources-manager";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -11,7 +11,7 @@ export default async function LeadSourcesPage({ params }: { params: Promise<{ sp
   const session = await requireAuth();
   const [sources, access] = await Promise.all([
     listLeadSources(spaceId).catch(() => null),
-    getSpaceAccess(session, spaceId).catch(() => null),
+    getSpaceConfigAccess(session, spaceId).catch(() => null),
   ]);
 
   return (

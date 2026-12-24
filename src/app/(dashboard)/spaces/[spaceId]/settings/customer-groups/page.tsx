@@ -1,6 +1,6 @@
 import { listCustomerGroups } from "@/actions/crm-customer-groups";
 import { CustomerGroupsManager } from "@/components/crm/customer-groups-manager";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -11,7 +11,7 @@ export default async function CustomerGroupsPage({ params }: { params: Promise<{
   const session = await requireAuth();
   const [groups, access] = await Promise.all([
     listCustomerGroups(spaceId).catch(() => null),
-    getSpaceAccess(session, spaceId).catch(() => null),
+    getSpaceConfigAccess(session, spaceId).catch(() => null),
   ]);
 
   return (

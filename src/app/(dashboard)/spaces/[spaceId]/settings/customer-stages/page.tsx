@@ -1,6 +1,6 @@
 import { listCustomerStageDateFields, listCustomerStages } from "@/actions/crm-customer-stages";
 import { CustomerStagesManager } from "@/components/crm/customer-stages-manager";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -12,7 +12,7 @@ export default async function CustomerStagesPage({ params }: { params: Promise<{
   const [stages, dateFields, access] = await Promise.all([
     listCustomerStages({ spaceId }),
     listCustomerStageDateFields({ spaceId }),
-    getSpaceAccess(session, spaceId).catch(() => null),
+    getSpaceConfigAccess(session, spaceId).catch(() => null),
   ]);
   return (
     <div className="max-w-4xl space-y-4">

@@ -1,6 +1,6 @@
 import { listCrmPartners } from "@/actions/crm-partners";
 import { CrmPartnerManager } from "@/components/crm/crm-partner-manager";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -12,7 +12,7 @@ export default async function PartnersPage({ params }: { params: Promise<{ space
   const session = await requireAuth();
   const [items, access] = await Promise.all([
     listCrmPartners(spaceId).catch(() => null),
-    getSpaceAccess(session, spaceId).catch(() => null),
+    getSpaceConfigAccess(session, spaceId).catch(() => null),
   ]);
 
   return (

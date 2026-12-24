@@ -1,6 +1,6 @@
 import { listCustomerCatalog } from "@/actions/crm-customer-catalogs";
 import { CustomerCatalogManager } from "@/components/crm/customer-catalog-manager";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -11,7 +11,7 @@ export default async function IndustriesPage({ params }: { params: Promise<{ spa
   const session = await requireAuth();
   const [items, access] = await Promise.all([
     listCustomerCatalog("industry", spaceId).catch(() => null),
-    getSpaceAccess(session, spaceId).catch(() => null),
+    getSpaceConfigAccess(session, spaceId).catch(() => null),
   ]);
   const tlCrm = await getTranslations("common.crmLabels");
   const labels = { title: tlCrm("catalog.industry.title"), intro: tlCrm("catalog.industry.intro") };

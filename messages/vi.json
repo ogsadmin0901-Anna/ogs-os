@@ -273,7 +273,6 @@
           },
           "settings": {
             "page": {
-              "quayLaiKhongGian": "Quay lại không gian",
               "caiDatKhongGian": "Cài đặt không gian",
               "quanLy": "Quản lý {name}",
               "spaceNotFound": "Không tìm thấy không gian",
@@ -10065,7 +10064,10 @@
         "customerFields": "Trường khách hàng",
         "nhapKhach": "Nhập khách",
         "caiDatSpace": "Cài đặt không gian",
-        "mauViecDinhKy": "Mẫu việc định kỳ"
+        "mauViecDinhKy": "Mẫu việc định kỳ",
+        "danhSachKhongGian": "Danh sách không gian",
+        "khongTimThayKhongGian": "Không tìm thấy không gian hoặc không gian đã bị xoá.",
+        "maKhongGian": "Mã không gian"
       },
       "sheet": {
         "columnFilterPopover": {
@@ -10172,7 +10174,6 @@
         "duaLenB": "Đưa lên",
         "duaXuong": "Đưa {label} xuống",
         "duaXuongB": "Đưa xuống",
-        "luonHienLuonOCuoi": "Luôn hiện, luôn ở cuối",
         "veMacDinh": "Về mặc định",
         "dangLuu": "Đang lưu...",
         "luu": "Lưu"
@@ -11215,6 +11216,18 @@
     "dataHub": {
       "title": "Hệ thống",
       "tabRoles": "Quyền theo vai trò",
+      "tabSpaces": "Không gian",
+      "spaces": {
+        "note": "Chọn một không gian để cài đặt (thông tin chung, vai trò & phân quyền, loại việc, trường, bố cục, menu…) và quản lý thành viên.",
+        "ten": "Tên",
+        "ma": "Mã",
+        "thanhVien": "Thành viên",
+        "tenDat": "Tên đặt: {name}",
+        "caiDat": "Cài đặt",
+        "moCaiDat": "Mở cài đặt không gian",
+        "trong": "Chưa có không gian",
+        "trongGoiY": "Không gian mới tạo sẽ hiện ở đây."
+      },
       "roleMatrix": {
         "note": "Chỉ để xem: vai trò nào dùng được phân hệ nào (✓ có quyền, – không có quyền).",
         "role": "Vai trò",
@@ -11222,7 +11235,7 @@
         "no": "Không có quyền"
       },
       "tabImport": "Nhập dữ liệu lần đầu",
-      "subtitle": "Điều khiển Agent, từ điển KPI, nhập dữ liệu và quyền theo vai trò. Mặc định chỉ CEO.",
+      "subtitle": "Điều khiển Agent, từ điển KPI, nhập dữ liệu, quyền theo vai trò và không gian. Mặc định chỉ CEO.",
       "tabAgents": "Điều khiển Agent",
       "agents": {
         "statEnabled": "Agent đang bật",

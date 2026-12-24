@@ -1,6 +1,6 @@
 import { listServiceCategories } from "@/actions/crm-service-categories";
 import { ServiceCategoriesManager } from "@/components/crm/service-categories-manager";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -11,7 +11,7 @@ export default async function ServiceCategoriesPage({ params }: { params: Promis
   const session = await requireAuth();
   const [rows, access] = await Promise.all([
     listServiceCategories(spaceId).catch(() => null),
-    getSpaceAccess(session, spaceId).catch(() => null),
+    getSpaceConfigAccess(session, spaceId).catch(() => null),
   ]);
 
   return (
