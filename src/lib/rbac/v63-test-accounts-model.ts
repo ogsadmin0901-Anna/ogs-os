@@ -23,7 +23,7 @@ export const V63_TEST_ACCOUNTS: readonly TestAccount[] = [
   // OGS-226: vai gộp Tài chính & Nhân sự.
   { username: "v63.finppl", name: "Test Tài chính & Nhân sự (V6.3)", role: "finppl" },
   // OGS-226 v2: vai Sales & Operation.
-  { username: "v63.salesops", name: "Test Sales & Operation (V6.3)", role: "salesops" },
+  { username: "v63.salesops", name: "Test Kinh doanh & Vận hành (V6.3)", role: "salesops" },
 ];
 
 /** Team test: manager = tài khoản mgr; mgr + staff (+ Sales & Operation — làm việc như Nhân viên kinh doanh, OGS-226) thuộc team. */

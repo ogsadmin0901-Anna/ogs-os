@@ -248,7 +248,7 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; isA
   // thương mại, Mục tiêu, Sản phẩm. DB: prisma/sql/manual/2026-12-23-ogs226-1b-vai-salesops.sql.
   {
     key: "v63_salesops",
-    name: "Sales & Operation (V6.3)",
+    name: "Kinh doanh & Vận hành (V6.3)",
     description: "V6.3: Nhân viên kinh doanh + Vận hành thương mại, Mục tiêu, Sản phẩm (thay vai cũ Sale / Operation)",
     isAdmin: false,
     sortOrder: 26,

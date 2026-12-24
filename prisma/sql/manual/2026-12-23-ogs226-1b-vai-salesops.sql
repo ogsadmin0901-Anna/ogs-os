@@ -1,4 +1,4 @@
--- Ogs OS — OGS-226 (1b): TẠO VAI "Sales & Operation" (mã cột v63_role = 'salesops', role v63_salesops) — thay vai cũ Sale (Business
+-- Ogs OS — OGS-226 (1b): TẠO VAI "Kinh doanh & Vận hành" (EN: Sales & Operation) (mã cột v63_role = 'salesops', role v63_salesops) — thay vai cũ Sale (Business
 -- Development) và Operation. CHẠY TAY sau khi Anna duyệt — phát hành KHÔNG tự chạy file trong prisma/sql/manual/. Chạy sau file 1, trước
 -- file 3. Quay lui: prisma/sql/manual/2026-12-23-ogs226-1b-vai-salesops-rollback.sql. Xem trước (chỉ đọc): …-0-xem-truoc.sql (phần B2).
 --
@@ -23,7 +23,7 @@ ALTER TABLE "user" ADD CONSTRAINT "user_v63_role_chk"
 
 -- ── 2. Role hệ thống v63_salesops ───────────────────────────────────────────────────────────────────────────────
 INSERT INTO "role" ("id", "key", "name", "description", "isSystem", "isAdmin", "sortOrder", "updatedAt")
-VALUES ('ogs226' || substr(md5('v63_salesops'), 1, 20), 'v63_salesops', 'Sales & Operation (V6.3)',
+VALUES ('ogs226' || substr(md5('v63_salesops'), 1, 20), 'v63_salesops', 'Kinh doanh & Vận hành (V6.3)',
         'V6.3: Nhân viên kinh doanh + Vận hành thương mại, Mục tiêu, Sản phẩm (thay vai cũ Sale / Operation)', true, false, 26, CURRENT_TIMESTAMP)
 ON CONFLICT ("key") DO NOTHING;
 

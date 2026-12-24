@@ -121,7 +121,7 @@ test("file 1: luật kiểm cột nhận finppl, tạo role v63_finppl, quyền 
 test("file 1b: luật kiểm cột nhận salesops, tạo role v63_salesops, quyền = DB v63_staff + commerce / goals / products của sale, operation", () => {
   const up = code(read(`${M}1b-vai-salesops.sql`));
   assert.match(up, /'ceo', 'mgr', 'staff', 'fin', 'ppl', 'finppl', 'salesops'\) AND "role"::text <> 'SYSTEM'/);
-  assert.match(up, /'v63_salesops', 'Sales & Operation \(V6\.3\)'/);
+  assert.match(up, /'v63_salesops', 'Kinh doanh & Vận hành \(V6\.3\)'/);
   assert.match(up, /s\."key" = 'v63_staff'/);
   assert.match(up, /s\."key" IN \('sale', 'operation'\)\s+AND \(p\."key" LIKE 'commerce\.%' OR p\."key" LIKE 'goals\.%' OR p\."key" LIKE 'products\.%'\)/);
   assert.equal((up.match(/INSERT INTO/g) ?? []).length, (up.match(/ON CONFLICT( \("key"\))? DO NOTHING;/g) ?? []).length);

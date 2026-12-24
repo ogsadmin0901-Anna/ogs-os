@@ -13,7 +13,7 @@ export const V63_ROLE_EDIT_DENIED = "Chỉ CEO hoặc Admin được đổi vai 
 /** Giá trị "Chưa gán" của ô chọn (CustomSelect cần chuỗi) ↔ null ở cột v63_role. */
 export const V63_ROLE_UNSET = "none";
 
-/** Thứ tự lựa chọn của ô: Chưa gán · CEO · Quản lý kinh doanh · Nhân viên kinh doanh · Tài chính · Nhân sự · Tài chính & Nhân sự · Sales & Operation. */
+/** Thứ tự lựa chọn của ô: Chưa gán · CEO · Quản lý kinh doanh · Nhân viên kinh doanh · Tài chính · Nhân sự · Tài chính & Nhân sự · Kinh doanh & Vận hành. */
 export const V63_ROLE_FIELD_VALUES: readonly (V63Role | typeof V63_ROLE_UNSET)[] = [V63_ROLE_UNSET, ...V63_ROLES];
 
 export interface V63RoleEditorInput {

@@ -151,17 +151,17 @@ test("OGS-226: khung app kiểm chặt — Finance / Clients / People / Notifica
   const nav = (vi.common as MessageTree).v63Nav as MessageTree;
   assert.deepEqual(Object.values(nav.label as MessageTree), [
     "Tổng quan CEO", "Trang chủ", "Trang chủ Tài chính", "Trang chủ Nhân sự", "Công việc", "Lịch", "Chấm công & OT", "Khách hàng",
-    // OGS-226 v2: 3 mục của menu Sales & Operation.
+    // OGS-226 v2: 3 mục của menu Kinh doanh & Vận hành.
     "Vận hành thương mại", "Mục tiêu", "Sản phẩm",
     "Tài chính", "Nhân sự", "Hệ thống", "Company Hub", "Chat", "Thông báo", "Gửi góp ý",
   ]);
 });
 
-test("OGS-226 v2: tên vai Sales & Operation tạm giữ tiếng Anh (chờ Anna chốt tên VI) — kể cả ở khung app; chữ khác vẫn bị bắt", () => {
-  assert.deepEqual(englishWordsInVi("Sales & Operation", { menu: true }), []);
-  assert.deepEqual(englishWordsInVi("Sales & Operation"), []);
-  assert.deepEqual(englishWordsInVi("Operation", { menu: true }), ["Operation"]);
+test("OGS-226 v3: tên vai VI là \"Kinh doanh & Vận hành\" — \"Sales & Operation\" không còn được giữ nguyên (bị bắt ở mọi màn)", () => {
+  assert.deepEqual(englishWordsInVi("Sales & Operation", { menu: true }), ["Sales", "Operation"]);
+  assert.deepEqual(englishWordsInVi("Sales & Operation"), ["Sales", "Operation"]);
+  assert.deepEqual(englishWordsInVi("Kinh doanh & Vận hành", { menu: true }), []);
   const vi = JSON.parse(readFileSync(join(root, "messages", "vi.json"), "utf8")) as MessageTree;
   const role = ((vi.common as MessageTree).v63Nav as MessageTree).role as MessageTree;
-  assert.equal(role.salesops, "Sales & Operation");
+  assert.equal(role.salesops, "Kinh doanh & Vận hành");
 });

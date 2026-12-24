@@ -123,8 +123,8 @@ test("OGS-226 AC4: hộp sửa chỉ còn 1 ô \"Vai trò\" — ô loại tài k
   assert.equal(en.components.users.userManagement.fieldV63Role, "Role");
   assert.equal(vi.common.v63Nav.role.finppl, "Tài chính & Nhân sự");
   assert.equal(en.common.v63Nav.role.finppl, "Finance & HR");
-  // OGS-226 v2: tên vai Sales & Operation (VI tạm giữ tên tiếng Anh, chờ Anna chốt).
-  assert.equal(vi.common.v63Nav.role.salesops, "Sales & Operation");
+  // OGS-226 v3: tên vai Kinh doanh & Vận hành (Anna chốt 24/12), EN giữ Sales & Operation.
+  assert.equal(vi.common.v63Nav.role.salesops, "Kinh doanh & Vận hành");
   assert.equal(en.common.v63Nav.role.salesops, "Sales & Operation");
   for (const lang of [vi, en]) {
     for (const [k, v] of Object.entries(lang.components.users.userManagement as Record<string, string>)) {

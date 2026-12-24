@@ -41,9 +41,6 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   // Tên agent + bảng điểm agent theo Đặc tả V6.3 (OGS-200 — chữ chốt trong spec: "Gửi brief này cho Proposal Agent soạn…")
   "Proposal Agent",
   "Agent Scorecard",
-  // OGS-226 v2: tên vai "Sales & Operation" — Anna dặn dùng tạm khi chưa chốt tên tiếng Việt (PO đề xuất "Kinh doanh & Vận hành"). Anna
-  // chốt tên VI → đổi khoá common.v63Nav.role.salesops trong vi.json và GỠ dòng này.
-  "Sales & Operation",
   // Nút "Mở form đầy đủ" của form nhanh Việc mới (OGS-189 — chữ chốt trong spec)
   "Mở form đầy đủ",
   // Tên thẻ trong file Excel nhập khách / deal (dữ liệu nguồn, OGS-130)
