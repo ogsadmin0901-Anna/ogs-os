@@ -4,10 +4,10 @@
 /** Cột chat_channel.name VarChar(100) — khớp createChannelSchema. */
 export const CHANNEL_NAME_MAX = 100;
 
-export const CHANNEL_NAME_REQUIRED_MESSAGE = "Tên kênh bắt buộc";
-export const CHANNEL_NAME_TOO_LONG_MESSAGE = `Tên kênh tối đa ${CHANNEL_NAME_MAX} ký tự`;
+export const CHANNEL_NAME_REQUIRED_MESSAGE = "Tên nhóm bắt buộc";
+export const CHANNEL_NAME_TOO_LONG_MESSAGE = `Tên nhóm tối đa ${CHANNEL_NAME_MAX} ký tự`;
 export const RENAME_DM_MESSAGE = "Không đổi được tên tin nhắn riêng";
-export const RENAME_FORBIDDEN_MESSAGE = "Chỉ người tạo kênh hoặc người quản lý Chat mới đổi được tên kênh này";
+export const RENAME_FORBIDDEN_MESSAGE = "Chỉ người tạo nhóm hoặc người quản lý Chat mới đổi được tên nhóm này";
 
 export interface RenamableChannel {
   type: "PUBLIC" | "PRIVATE" | "DM" | string;

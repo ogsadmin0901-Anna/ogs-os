@@ -7,7 +7,7 @@ import type { ProjectExternalLink } from "@/lib/chat/external-channel-model";
 export const PROJECT_HAS_CHAT = "Dự án đã có nhóm chat";
 export const CHANNEL_HAS_PROJECT = "Nhóm đã thuộc dự án khác";
 export const NOT_A_GROUP = "Tin nhắn riêng không gắn được với dự án";
-export const NO_CHANNEL_MANAGE = "Chỉ người tạo kênh hoặc người quản lý Chat mới chọn được dự án cho kênh này";
+export const NO_CHANNEL_MANAGE = "Chỉ người tạo nhóm hoặc người quản lý Chat mới chọn được dự án cho nhóm này";
 
 /** ChatChannel.name VarChar(100) — tên dự án dài tới 160 ký tự. */
 export const CHANNEL_NAME_MAX = 100;
