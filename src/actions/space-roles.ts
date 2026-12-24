@@ -6,8 +6,8 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { invalidateCache } from "@/lib/cache";
 import { parseInput } from "@/lib/validations/goal";
-import { requireSpaceAccess } from "@/lib/space-access";
-import { assertId, getSpaceMembership, isSystemAdmin, type AuthzSession } from "@/lib/authz";
+import { requireSpaceManager } from "@/lib/space-access";
+import { assertId, getSpaceMembership, isSpaceConfigAdmin, type AuthzSession } from "@/lib/authz";
 import { fallbackRoleKey } from "@/lib/permissions";
 import {
   applicableSpacePermissions,
@@ -110,9 +110,9 @@ function toRoleView(role: SpaceRoleRow, spaceType: string, memberCount: number):
   };
 }
 
-/** Người gọi có được gán / gỡ vai trò Owner: Owner của space hoặc global ADMIN. */
+/** Người gọi có được gán / gỡ vai trò Owner: Owner của space hoặc global ADMIN / CEO (OGS-238 — Hệ thống → Không gian). */
 async function canAssignOwner(session: AuthzSession, spaceId: string): Promise<boolean> {
-  if (isSystemAdmin(session)) return true;
+  if (await isSpaceConfigAdmin(session)) return true;
   return (await getSpaceMembership(spaceId, session.user.id))?.isOwner ?? false;
 }
 
@@ -160,7 +160,7 @@ async function memberCounts(spaceId: string, roles: readonly SpaceRoleRow[]): Pr
 
 /** Dữ liệu trang "Vai trò & phân quyền" của space: catalog quyền theo loại space, vai trò + ma trận, thành viên + vai trò. */
 export async function getSpacePermissionSettings(spaceId: string): Promise<SpacePermissionSettings> {
-  const session = await requireSpaceAccess(spaceId, "space.manage");
+  const session = await requireSpaceManager(spaceId);
   const space = await spaceInfo(spaceId);
   const roles = await ensureSpaceRoles(space.id);
   const roleByKey = new Map(roles.map((role) => [role.key, role]));
@@ -191,7 +191,7 @@ export async function getSpacePermissionSettings(spaceId: string): Promise<Space
       isOwner: roleKey === OWNER_ROLE_KEY,
     };
   });
-  const isAdmin = isSystemAdmin(session);
+  const isAdmin = await isSpaceConfigAdmin(session);
   return {
     space,
     catalog: spacePermissionCatalog(space.type),
@@ -212,7 +212,7 @@ export async function getSpacePermissionSettings(spaceId: string): Promise<Space
  * của loại space; quyền `locked` ("space.view") luôn được thêm.
  */
 export async function updateRolePermissions(spaceId: string, roleKey: string, permissions: string[]): Promise<SpaceRoleView> {
-  await requireSpaceAccess(spaceId, "space.manage");
+  await requireSpaceManager(spaceId);
   const key = parseInput(roleKeySchema, roleKey);
   const space = await spaceInfo(spaceId);
   const role = await requireSpaceRole(space.id, key);
@@ -229,7 +229,7 @@ export async function updateRolePermissions(spaceId: string, roleKey: string, pe
  * Tên không trùng (không phân biệt hoa thường) trong space; tối đa 30 vai trò tuỳ chỉnh.
  */
 export async function createSpaceRole(spaceId: string, name: string, copyFrom?: string | null): Promise<SpaceRoleView> {
-  await requireSpaceAccess(spaceId, "space.manage");
+  await requireSpaceManager(spaceId);
   const roleName = parseInput(roleNameSchema, name);
   const source = copyFrom == null || copyFrom === "" ? null : parseInput(roleKeySchema, copyFrom);
   const space = await spaceInfo(spaceId);
@@ -268,7 +268,7 @@ export async function createSpaceRole(spaceId: string, name: string, copyFrom?: 
 
 /** Đổi tên vai trò tuỳ chỉnh (vai trò dựng sẵn giữ tên). Key không đổi. */
 export async function renameSpaceRole(spaceId: string, roleKey: string, name: string): Promise<SpaceRoleView> {
-  await requireSpaceAccess(spaceId, "space.manage");
+  await requireSpaceManager(spaceId);
   const key = parseInput(roleKeySchema, roleKey);
   const roleName = parseInput(roleNameSchema, name);
   const space = await spaceInfo(spaceId);
@@ -285,7 +285,7 @@ export async function renameSpaceRole(spaceId: string, roleKey: string, name: st
 
 /** Xoá vai trò tuỳ chỉnh. Thành viên đang giữ vai trò đó chuyển về "Thành viên". Trả số người bị chuyển. */
 export async function deleteSpaceRole(spaceId: string, roleKey: string): Promise<{ reassigned: number }> {
-  await requireSpaceAccess(spaceId, "space.manage");
+  await requireSpaceManager(spaceId);
   const key = parseInput(roleKeySchema, roleKey);
   const space = await spaceInfo(spaceId);
   const roles = await ensureSpaceRoles(space.id);
@@ -311,7 +311,7 @@ export async function deleteSpaceRole(spaceId: string, roleKey: string): Promise
  * cuối cùng. Enum cũ đồng bộ theo (Owner → OWNER, còn lại MEMBER).
  */
 export async function setMemberRole(spaceId: string, userId: string, roleKey: string): Promise<SpaceRoleMemberView> {
-  const session = await requireSpaceAccess(spaceId, "space.manage");
+  const session = await requireSpaceManager(spaceId);
   const uid = assertId(userId, "Người dùng");
   const key = parseInput(roleKeySchema, roleKey);
   const space = await spaceInfo(spaceId);
@@ -352,7 +352,7 @@ export async function setMemberRole(spaceId: string, userId: string, roleKey: st
  * ADMIN. Người dùng phải tồn tại và chưa bị khoá.
  */
 export async function addSpaceMemberWithRole(spaceId: string, userId: string, roleKey: string = MEMBER_ROLE_KEY): Promise<SpaceRoleMemberView> {
-  const session = await requireSpaceAccess(spaceId, "space.manage");
+  const session = await requireSpaceManager(spaceId);
   const uid = assertId(userId, "Người dùng");
   const key = parseInput(roleKeySchema, roleKey);
   const space = await spaceInfo(spaceId);

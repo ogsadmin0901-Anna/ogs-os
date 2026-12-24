@@ -6,12 +6,14 @@ import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { cn } from "@/lib/utils";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 import type { SpaceMenuItem } from "@/lib/space-menu-model";
+import { isSpaceSettingsPath } from "@/lib/app-shell/app-nav-model";
 import { useTranslations } from "next-intl";
 
 /**
  * Bộ tab mặc định của space CRM (trước cấu hình Cài đặt → Menu) — bản đối chiếu với menu CRM của app: src/lib/crm/crm-tabs.test.ts
  * đọc khối này. Thanh tab hiển thị lấy từ src/lib/space-menu-model.ts (baseSpaceMenu); space-menu-model.test.ts kiểm hai
  * bản luôn khớp. Kanban khách hàng không có tab riêng (OGS-16: đã bỏ hẳn, /customer-kanban chuyển về /customers).
+ * OGS-238: không còn tab Cài đặt — cài đặt space mở từ Hệ thống → Không gian.
  */
 // i18n-ignore — bản đối chiếu cho menu app (khớp baseSpaceMenu, test space-menu-model.test.ts), không hiển thị.
 export const CRM_DEFAULT_TABS = {
@@ -25,7 +27,6 @@ export const CRM_DEFAULT_TABS = {
     { label: "Timeline", suffix: "/timeline" },
     { label: "Dashboard", suffix: "/dashboard" },
     { label: "Search", suffix: "/search" },
-    { label: "Settings", suffix: "/settings" },
   ],
 } as const;
 
@@ -45,6 +46,9 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
   const tm = useTranslations("common.spaceMenu");
   const pathname = usePathname();
   const base = `/spaces/${spaceId}`;
+  // OGS-238: trang cài đặt space (mở từ Hệ thống → Không gian) không hiện thanh tab việc của space. Kiểm theo URL ở trình duyệt vì
+  // layout space không render lại khi chuyển trang trong app.
+  if (isSpaceSettingsPath(pathname)) return null;
 
   // Thanh tab chung (OGS-100, OGS-227): 1 hàng chỉ vuốt ngang, mép còn tab bị che thì mờ dần, tab đang mở tự vào giữa tầm nhìn.
   return (

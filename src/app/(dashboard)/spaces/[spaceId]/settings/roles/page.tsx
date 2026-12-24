@@ -3,7 +3,7 @@ import { getSpacePermissionSettings } from "@/actions/space-roles";
 import { MySpaceRole } from "@/components/spaces/roles/my-space-role";
 import { SpaceRolesSettings, type RolesTab } from "@/components/spaces/roles/space-roles-settings";
 import { db } from "@/lib/db";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { spacePermissionCatalog } from "@/lib/space-permissions";
 import { humanUserWhere } from "@/lib/system-users";
@@ -22,7 +22,7 @@ export default async function SpaceRolesPage({
   const t = await getTranslations("app.dashboard.spaces.spaceId.settings.roles.page");
   const [{ spaceId }, sp] = await Promise.all([params, searchParams]);
   const session = await requireAuth();
-  const access = await getSpaceAccess(session, spaceId).catch(() => null);
+  const access = await getSpaceConfigAccess(session, spaceId).catch(() => null);
   if (!access) notFound();
 
   const header = (

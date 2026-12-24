@@ -1,6 +1,6 @@
 import "server-only";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
-import { assertSpaceAccess, type AccessLevel } from "@/lib/authz";
+import { assertSpaceAccess, assertSpaceConfigAccess, type AccessLevel } from "@/lib/authz";
 
 // Lối tắt requireAuth() + assertSpaceAccess() cho server action thuộc 1 space. Server-only, KHÔNG "use server".
 // Server action là endpoint POST public: action nào đụng dữ liệu của 1 space phải tự kiểm tra ở đây hoặc qua
@@ -19,7 +19,17 @@ export async function requireSpaceMember(spaceId: unknown): Promise<AuthSession>
   return requireSpaceAccess(spaceId, "read");
 }
 
-/** Cấu hình space (settings, thành viên, field, scheme…): OWNER hoặc global ADMIN. = requireSpaceAccess(spaceId, "manage"). */
+/**
+ * Cấu hình space (settings, thành viên, field, scheme…): quản trị space ("manage" — Owner, vai trò có "Quản trị space") hoặc — OGS-238 —
+ * CEO / Admin hệ thống ở MỌI space (kể cả không là thành viên; Hệ thống → Không gian). Chỉ dùng cho action cấu hình, không cho dữ liệu việc.
+ */
 export async function requireSpaceManager(spaceId: unknown): Promise<AuthSession> {
-  return requireSpaceAccess(spaceId, "manage");
+  return requireSpaceConfig(spaceId, "manage");
+}
+
+/** Phần cấu hình space ở mức `level` — như requireSpaceAccess nhưng CEO / Admin hệ thống qua ở mọi space (OGS-238). */
+export async function requireSpaceConfig(spaceId: unknown, level: AccessLevel = "manage"): Promise<AuthSession> {
+  const session = await requireAuth();
+  await assertSpaceConfigAccess(session, spaceId, level);
+  return session;
 }

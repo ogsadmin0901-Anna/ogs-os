@@ -1,6 +1,6 @@
 import { getCustomerCustomFields } from "@/actions/custom-fields";
 import { CustomerFieldsManager } from "@/components/spaces/customer-fields-manager";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -11,7 +11,7 @@ export default async function CustomerFieldsPage({ params }: { params: Promise<{
   const [fields, access] = await Promise.all([
     getCustomerCustomFields(spaceId),
     // Cấu hình trường = "space.manage" (requireSpaceManager ở server) — thiếu quyền → chỉ xem.
-    getSpaceAccess(session, spaceId).catch(() => null),
+    getSpaceConfigAccess(session, spaceId).catch(() => null),
   ]);
 
   return (

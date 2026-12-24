@@ -17,6 +17,7 @@ import {
   canViewProjectArea,
   deniedRedirectHref,
   isLinkInSpaces,
+  isNotificationInSpaces,
   isSpaceTypeBlocked,
   notificationOutsideSpacesWhere,
   parseDeniedArea,
@@ -168,20 +169,40 @@ test("thông báo trỏ vào space bị chặn: nhận đúng link /spaces/<id>,
 test("điều kiện ẩn thông báo: không chặn gì → không thêm điều kiện; có chặn → giữ thông báo không link, bỏ link vào space bị chặn", () => {
   assert.deepEqual(notificationOutsideSpacesWhere([]), {});
   assert.deepEqual(notificationOutsideSpacesWhere(["sp1"]), {
-    OR: [
-      { link: null },
+    AND: [
       {
-        NOT: {
-          OR: [
-            { link: "/spaces/sp1" },
-            { link: { startsWith: "/spaces/sp1/" } },
-            { link: { startsWith: "/spaces/sp1?" } },
-            { link: { startsWith: "/spaces/sp1#" } },
-          ],
-        },
+        OR: [
+          { link: null },
+          {
+            NOT: {
+              OR: [
+                { link: "/spaces/sp1" },
+                { link: { startsWith: "/spaces/sp1/" } },
+                { link: { startsWith: "/spaces/sp1?" } },
+                { link: { startsWith: "/spaces/sp1#" } },
+              ],
+            },
+          },
+        ],
       },
+      // OGS-242: link màn việc gọn /my-work/<id> không chứa id space → lọc thêm theo space của việc gắn với thông báo.
+      { OR: [{ workItemId: null }, { workItem: { is: { spaceId: { notIn: ["sp1"] } } } }] },
     ],
   });
+});
+
+test("OGS-242: thông báo link /my-work/<id> của việc nằm trong space bị chặn cũng bị ẩn (popup realtime)", () => {
+  const ids = ["sp1"];
+  // Việc trong space bị chặn: link không chứa id space nhưng vẫn ẩn theo space của việc.
+  assert.equal(isNotificationInSpaces({ link: "/my-work/w1", itemSpaceId: "sp1" }, ids), true);
+  // Việc ở space khác: vẫn hiện.
+  assert.equal(isNotificationInSpaces({ link: "/my-work/w2", itemSpaceId: "sp2" }, ids), false);
+  // Link cũ /spaces/<id> vẫn ẩn như trước (kể cả chưa gắn việc).
+  assert.equal(isNotificationInSpaces({ link: "/spaces/sp1/work-items/w1", itemSpaceId: null }, ids), true);
+  // Thông báo không gắn việc, không link: hiện.
+  assert.equal(isNotificationInSpaces({ link: null }, ids), false);
+  // Không chặn gì: không ẩn.
+  assert.equal(isNotificationInSpaces({ link: "/my-work/w1", itemSpaceId: "sp1" }, []), false);
 });
 
 test("máy chủ (review OGS-146): Lịch có việc Clients, MCP / trợ lý, thông báo, chat đều bỏ khu Dự án bị chặn", () => {
@@ -207,7 +228,7 @@ test("máy chủ (review OGS-146): Lịch có việc Clients, MCP / trợ lý, t
   const sse = read("src/app/api/chat/sse/route.ts");
   assert.match(sse, /\[hiddenSpaceIds\(\), notificationItemWhereFor\(userId, role\)\]/);
   assert.match(sse, /notificationOutsideSpacesWhere\(outside\)/);
-  assert.match(sse, /isLinkInSpaces\(row\.link, await hiddenSpaceIds\(\)\)/);
+  assert.match(sse, /isNotificationInSpaces\(\{ link: row\.link, itemSpaceId: row\.workItem\?\.spaceId \}, await hiddenSpaceIds\(\)\)/);
   assert.match(sse, /\(await hiddenChannelSet\(\)\)\.has\(event\.channelId\)/);
   // Chat: số chưa đọc, đẩy thông báo điện thoại.
   assert.match(read("src/actions/chat.ts"), /blockedProjectChannelIds\(session\.user\.blockedSpaceTypes\)/);
