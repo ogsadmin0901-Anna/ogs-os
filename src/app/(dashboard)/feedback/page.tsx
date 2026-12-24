@@ -4,7 +4,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { canAccessSpace } from "@/lib/authz";
 import { findFeedbackSpace } from "@/lib/feedback-space";
 import { v63RoleOf } from "@/lib/rbac/forbidden";
-import { PageBanner, OsTabs } from "@/components/os/os-ui";
+import { OsTabs } from "@/components/os/os-ui";
 import { UnderConstruction } from "@/components/os/under-construction";
 import { FeedbackSendTab } from "@/components/feedback/feedback-send-tab";
 import { feedbackTabAllowed, parseFeedbackTab, visibleFeedbackTabs, type FeedbackTab } from "@/lib/app-shell/v63-frame-model";
@@ -34,7 +34,6 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Sea
   const tabs = visibleFeedbackTabs(role).map((key) => ({ key, label: label[key], href: key === "send" ? "/feedback" : `/feedback?tab=${key}` }));
   return (
     <div data-page="feedback" data-feedback-tab={tab}>
-      <PageBanner title={t("title")} />
       <OsTabs ariaLabel={t("tabsLabel")} active={tab} tabs={tabs} />
       {tab === "send" ? <FeedbackSendTab /> : <UnderConstruction title={label[tab]} tab />}
     </div>

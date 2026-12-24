@@ -1,13 +1,12 @@
 import { useTranslations } from "next-intl";
 
-// Trang chủ Finance (OGS-197) — đang tải cả trang (lúc máy chủ kiểm vai): khung tiêu đề, hàng nút, 4 ô và 3 thẻ màu xám, không có số.
+// Trang chủ Finance (OGS-197) — đang tải cả trang (lúc máy chủ kiểm vai): hàng nút, 4 ô và 3 thẻ màu xám, không có số.
 export default function Loading() {
   const t = useTranslations("components.financeHome");
   const bone = "animate-pulse rounded-md bg-slate-200/70 motion-reduce:animate-none";
   return (
     <div role="status" aria-busy="true" data-screen-state="loading" className="min-w-0 space-y-[var(--os-block-gap)]">
       <span className="sr-only">{t("dangTai")}</span>
-      <div className={`h-9 w-48 ${bone}`} />
       <div className="flex gap-2">
         {[0, 1, 2].map((i) => (
           <div key={i} className={`h-9 w-32 ${bone}`} />

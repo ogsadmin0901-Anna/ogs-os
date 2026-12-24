@@ -13,7 +13,6 @@ export default async function HrEmployeesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">{t("nhanSu")}</h1>
         <p className="text-[13px] text-slate-500">{t("aiLamGiThuocPhong")}</p>
       </div>
       <HrNav access={nav} />

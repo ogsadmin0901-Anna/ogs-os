@@ -23,7 +23,6 @@ export default async function HrAccountsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">{t("title")}</h1>
         <p className="text-[13px] text-slate-500">{t("subtitle")}</p>
       </div>
       <HrNav access={nav} />

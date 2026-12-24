@@ -21,7 +21,6 @@ export default async function ProductsPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Product line</h1>
         <p className="text-[14px] text-slate-500">Danh sách Product line</p>
       </div>
       <ProductManagement products={products} permissions={{ canCreate, canEdit, canDelete }} />

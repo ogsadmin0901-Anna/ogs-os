@@ -12,14 +12,17 @@ import {
   fromContextTarget,
   originList,
   parseFromParam,
+  parseUrl,
   rememberedList,
   visitUrl,
   type NavTrail,
 } from "@/lib/nav-trail-model";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { hasRouteLabel, pathLabels, routeLabels, unknownSegmentText } from "@/components/breadcrumb-labels";
+import { CEO_PATH, ceoCrumbSteps } from "@/lib/ceo/ceo-overview-model";
+import { bizMessages, toBizLocale, type BizLocale } from "@/lib/ceo/goal-business-i18n";
 
 // OGS-63: breadcrumb theo ĐƯỜNG ĐI THẬT trong phiên (src/lib/nav-trail-model.ts):
 //  - Cấp danh sách (Khách hàng, Projects) trỏ về đúng URL đã lọc lần cuối + nhãn ngắn ("Khách hàng · Có deal mở").
@@ -341,6 +344,23 @@ function defaultBackHref(crumbs: readonly Crumb[]): string | null {
   return null;
 }
 
+/**
+ * /ceo (OGS-231): Tổng quan CEO › <tab> (› <thẻ> của tab Điều hành). Đường dẫn cấp là khoá riêng ("__ceo…") để breadcrumb không thay
+ * bằng danh sách đã nhớ (danh sách thẻ của tab Điều hành vẫn nhớ cho trang hợp đồng / hóa đơn mở từ đó).
+ */
+function ceoCrumbs(t: Translate, tOps: Translate, locale: BizLocale, search: string): Crumb[] {
+  const biz = bizMessages(locale);
+  const steps = ceoCrumbSteps(Object.fromEntries(new URLSearchParams(search)));
+  return [
+    { path: "__ceo", href: CEO_PATH, text: t("tongQuanCeo") },
+    ...steps.map((step): Crumb =>
+      step.kind === "tab"
+        ? { path: `__ceo:tab:${step.tab}`, href: step.href, text: biz.tabs[step.tab] }
+        : { path: `__ceo:card:${step.card}`, href: null, text: tOps(`cards.${step.card}`) },
+    ),
+  ];
+}
+
 /** Nhãn cấp danh sách theo ngôn ngữ (tên danh sách dịch theo mã; phần bộ lọc giữ như model trả). */
 function listLabel(t: Translate, list: { routeId: string; filter: string | null }): string {
   const name = t(`danhSach.${list.routeId}`);
@@ -348,10 +368,10 @@ function listLabel(t: Translate, list: { routeId: string; filter: string | null 
 }
 
 /** Cấp danh sách theo URL (Khách hàng, Dự án) → URL đã lọc lần cuối trong phiên + nhãn ngắn. */
-function withRememberedLists(t: Translate, crumbs: readonly Crumb[], current: NavTrail): Crumb[] {
+function withRememberedLists(t: Translate, crumbs: readonly Crumb[], current: NavTrail, url: string): Crumb[] {
   return crumbs.map((c) => {
     if (!("text" in c) || !c.href) return c;
-    const list = rememberedList(current, c.path);
+    const list = rememberedList(current, c.path, url);
     return list ? { path: c.path, href: list.href, text: listLabel(t, list) } : c;
   });
 }
@@ -363,10 +383,11 @@ function withRememberedLists(t: Translate, crumbs: readonly Crumb[], current: Na
 function trailCrumbs(
   t: Translate,
   base: readonly Crumb[],
-  pathname: string,
+  url: string,
   current: NavTrail,
   context: CustomerContextTrail | null | undefined,
 ): Crumb[] {
+  const pathname = parseUrl(url).pathname;
   const last = base[base.length - 1];
   if (!last) return [];
   if (context === undefined) return [{ path: "__context", href: null, pending: true }, last];
@@ -380,7 +401,7 @@ function trailCrumbs(
   if (origin && !base.some((c) => c.path === origin.path)) {
     return [{ path: `__origin:${origin.path}`, href: origin.href, text: listLabel(t, origin) }, last];
   }
-  return withRememberedLists(t, base, current);
+  return withRememberedLists(t, base, current, url);
 }
 
 export function Breadcrumb() {
@@ -392,10 +413,16 @@ export function Breadcrumb() {
   const search = searchParams?.toString() ?? "";
   const current = useNavTrail(pathname, search);
   // Trang chủ + khu vực chat tự có header riêng → không hiển thị breadcrumb
-  // (chat từng kéo nội dung đè lên breadcrumb gây chữ chồng lệch). Tổng quan CEO (OGS-36) tự vẽ breadcrumb mang kỳ + bộ lọc.
-  const hidden =
-    pathname === "/" || pathname.startsWith("/chat") || pathname === "/ceo" || pathname.startsWith("/ceo/");
-  const base = useMemo(() => (hidden ? [] : buildCrumbs(t, pathname)), [hidden, pathname, t]);
+  // (chat từng kéo nội dung đè lên breadcrumb gây chữ chồng lệch). Trang con của Tổng quan CEO (/ceo/…) như cũ không có breadcrumb.
+  // OGS-231: /ceo dùng breadcrumb của khung (trước tự vẽ giữa tiêu đề và mô tả) — cấp tab / thẻ đọc từ URL (ceoCrumbSteps).
+  const hidden = pathname === "/" || pathname.startsWith("/chat") || pathname.startsWith("/ceo/");
+  const tCeoOps = useTranslations("components.ceo.ops");
+  const bizLocale = toBizLocale(useLocale());
+  const base = useMemo(() => {
+    if (hidden) return [];
+    if (pathname === CEO_PATH) return ceoCrumbs(t, tCeoOps, bizLocale, search);
+    return buildCrumbs(t, pathname);
+  }, [hidden, pathname, t, tCeoOps, bizLocale, search]);
 
   const from = parseFromParam(searchParams?.get("from"));
   const target = from ? fromContextTarget(pathname) : null;
@@ -407,7 +434,8 @@ export function Breadcrumb() {
   }, [contextKey]);
   const context = contextKey ? (contexts.has(contextKey) ? (contexts.get(contextKey) ?? null) : undefined) : null;
 
-  const crumbs = useMemo(() => trailCrumbs(t, base, pathname, current, context), [t, base, pathname, current, context]);
+  const url = search ? `${pathname}?${search}` : pathname;
+  const crumbs = useMemo(() => trailCrumbs(t, base, url, current, context), [t, base, url, current, context]);
   const refs = useMemo(() => crumbs.flatMap((c) => ("ref" in c ? [c.ref] : [])), [crumbs]);
   const read = useEntityLabels(refs);
   useGoalRenameSync();

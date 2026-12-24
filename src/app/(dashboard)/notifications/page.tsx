@@ -13,11 +13,10 @@ export default async function NotificationsPage({ searchParams }: { searchParams
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 animate-fade-in">
-      {/* Điện thoại (OGS-137): tiêu đề đã có ở thanh trên → ẩn tiêu đề to + dòng mô tả. */}
-      <div className="hidden md:block">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("thongBao")}</h1>
-        <p className="mt-1 text-[14px] text-slate-500">{t("moiThongBaoCuaBan")}</p>
-      </div>
+      {/* OGS-231: tiêu đề "Thông báo" do khung chung in — trang chỉ giữ dòng mô tả (điện thoại ẩn như OGS-137). */}
+      <p data-page-subtitle className="hidden text-[14px] text-slate-500 md:block">
+        {t("moiThongBaoCuaBan")}
+      </p>
       <NotificationList notifications={notifications} group={group ?? "all"} />
     </div>
   );

@@ -155,10 +155,17 @@ function remembered(route: ListRoute, url: string): RememberedList {
   return { href: url, label: listCrumbLabel(route, url), routeId: route.id, filter: route.filterLabel(parseUrl(url).params) };
 }
 
-export function rememberedList(trail: NavTrail, path: string): RememberedList | null {
+/**
+ * `currentUrl` (URL đang mở): cấp breadcrumb của CHÍNH trang đang mở chỉ mang tên danh sách đã nhớ khi URL hiện tại đúng là danh sách đó.
+ * OGS-231: Việc của tôi (/calendar?view=tasks) và Lịch (/calendar) chung đường dẫn — đã ghé Việc của tôi rồi mở Lịch thì breadcrumb
+ * phải ghi "Lịch", không ghi "Việc của tôi".
+ */
+export function rememberedList(trail: NavTrail, path: string, currentUrl?: string): RememberedList | null {
   const url = trail.lists[path];
   const route = url ? matchListRoute(url) : null;
-  return url && route ? remembered(route, url) : null;
+  if (!url || !route) return null;
+  if (currentUrl !== undefined && pathOf(currentUrl) === path && matchListRoute(currentUrl)?.id !== route.id) return null;
+  return remembered(route, url);
 }
 
 /** Danh sách đã mở trang `path` (đi từ danh sách vào) — dùng khi danh sách không phải cấp cha theo URL (vd Việc của tôi → task). */

@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { Ymd } from "@/lib/calendar-time";
 import type { AuthSession } from "@/lib/require-auth";
-import { bizMessages, type BizLocale } from "@/lib/ceo/goal-business-i18n";
+import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import {
   openInTasksHref,
   parseCeoTasksQuery,
@@ -17,7 +17,7 @@ import {
 import { loadCeoTasksCustomers, loadCeoTasksData, type CeoCustomerOption } from "@/lib/ceo/ceo-tasks-server";
 import { KpiCard, KpiGrid, OS_ACTION_CLASS, SectionCard } from "@/components/os/os-ui";
 import { ScreenErrorRefresh, ScreenLoading } from "@/components/screen-state";
-import { CeoBreadcrumb, CeoHeader } from "@/components/ceo/ceo-ui";
+import { CeoHeader } from "@/components/ceo/ceo-ui";
 import { CeoTasksFilter } from "@/components/ceo/ceo-tasks-filter";
 import { CeoTasksTableView } from "@/components/ceo/ceo-tasks-tables";
 
@@ -28,11 +28,9 @@ import { CeoTasksTableView } from "@/components/ceo/ceo-tasks-tables";
 type RawParams = Record<string, string | string[] | undefined>;
 
 export function CeoTasksTab({ session, params, today, locale }: { session: AuthSession; params: RawParams; today: Ymd; locale: BizLocale }) {
-  const biz = bizMessages(locale);
   const query = parseCeoTasksQuery(params, today);
   return (
     <div className="space-y-5 animate-fade-in">
-      <CeoBreadcrumb items={[{ label: biz.header.title, href: "/ceo" }, { label: biz.tabs.tasks }]} />
       <CeoTasksHeader locale={locale} />
       <Suspense fallback={<div className="h-[62px] rounded-xl border border-os-line bg-os-surface" aria-hidden />}>
         <FilterLoader session={session} query={query} today={today} />

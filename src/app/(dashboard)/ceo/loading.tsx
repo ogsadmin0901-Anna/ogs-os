@@ -1,13 +1,10 @@
 import { useTranslations } from "next-intl";
-// Tổng quan CEO — đang tải: khung tiêu đề + thanh lọc + hàng thẻ (không có số).
+// Tổng quan CEO — đang tải: dòng mô tả + thanh lọc + hàng thẻ (không có số). Tiêu đề trang do khung in (OGS-231).
 export default function Loading() {
   const t = useTranslations("app.dashboard.ceo.loading");
   return (
     <div className="space-y-5" aria-busy="true" aria-label={t("dangTaiTongQuanCEO")}>
-      <div className="space-y-2">
-        <div className="h-7 w-48 animate-pulse rounded bg-slate-200" />
-        <div className="h-4 w-80 animate-pulse rounded bg-slate-100" />
-      </div>
+      <div className="h-4 w-80 max-w-full animate-pulse rounded bg-slate-100" />
       <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {Array.from({ length: 5 }).map((_, i) => (
