@@ -1,120 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  AGING_BUCKETS,
-  agingBucketOf,
-  buildAging,
-  buildMatRows,
-  dueToneOf,
-  filterMatRows,
-  isLineStatus,
-  lineStatusOf,
-  type MatBankInput,
-} from "./finance-formulas";
+import { AGING_BUCKETS, agingBucketOf, buildAging, dueToneOf, isLineStatus } from "./finance-formulas";
 
-// OGS-202: bảng MAT (Bank Reconciliation) + tuổi nợ AR / AP (AR & AP Tracker) — luật thuần trong finance-formulas.ts.
+// OGS-202: tuổi nợ AR / AP (AR & AP Tracker) — luật thuần trong finance-formulas.ts. Bảng khớp của Đối soát (OGS-250): bank-sheet06-model.test.ts.
 
 const d = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
 const D = d("2027-03-10");
 const addDays = (date: Date, n: number) => new Date(date.getTime() + n * 86_400_000);
 
-const bank = (over: Partial<MatBankInput> & { id: string }): MatBankInput => ({
-  code: `BNK-${over.id}`,
-  amount: 10_000_000,
-  legs: [],
-  expenses: [],
-  ...over,
-});
-
-test("AC1: lần thu 10.000.000 nối giao dịch vào 10.000.000 → 1 dòng Hóa đơn, Amount matched 10.000.000, Đã khớp", () => {
-  const rows = buildMatRows([bank({ id: "in1", legs: [{ id: "leg1", amount: 10_000_000, invoiceId: "inv1", invoiceCode: "INV-2027-0001" }] })]);
-  assert.deepEqual(rows, [
-    {
-      key: "leg:leg1",
-      matchId: "leg1",
-      bankId: "in1",
-      bankCode: "BNK-in1",
-      docType: "INVOICE",
-      docRecordId: "inv1",
-      docId: "INV-2027-0001",
-      amount: 10_000_000,
-      lineStatus: "MATCHED",
-    },
-  ]);
-});
-
-test("AC1: khoản chi 10.000.000 nối giao dịch ra 10.000.000 → Match_ID = Doc_ID = mã khoản chi, Đã khớp", () => {
-  const rows = buildMatRows([bank({ id: "out1", expenses: [{ id: "exp1", code: "EXP-2027-0001", amount: 10_000_000 }] })]);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].matchId, "EXP-2027-0001");
-  assert.equal(rows[0].docId, "EXP-2027-0001");
-  assert.equal(rows[0].docType, "EXPENSE");
-  assert.equal(rows[0].amount, 10_000_000);
-  assert.equal(rows[0].lineStatus, "MATCHED");
-});
-
-test("AC2: giao dịch chưa nối chứng từ → 1 dòng Chưa khớp, Doc Type / Doc_ID / Amount trống; tổng nhỏ hơn → Khớp một phần", () => {
-  const rows = buildMatRows([
-    bank({ id: "free" }),
-    bank({ id: "half", legs: [{ id: "l1", amount: 4_000_000, invoiceId: "i1", invoiceCode: "INV-1" }] }),
-    bank({ id: "full", expenses: [{ id: "e1", code: "EXP-1", amount: 10_000_000 }] }),
-  ]);
-  assert.deepEqual(
-    rows.map((r) => [r.bankCode, r.matchId, r.docType, r.docId, r.amount, r.lineStatus]),
-    [
-      ["BNK-free", null, null, null, null, "UNMATCHED"],
-      ["BNK-half", "l1", "INVOICE", "INV-1", 4_000_000, "PARTIAL"],
-      ["BNK-full", "EXP-1", "EXPENSE", "EXP-1", 10_000_000, "MATCHED"],
-    ],
-  );
-  assert.deepEqual(
-    filterMatRows(rows, "UNMATCHED").map((r) => r.bankCode),
-    ["BNK-free"],
-  );
-  assert.deepEqual(
-    filterMatRows(rows, "PARTIAL").map((r) => r.bankCode),
-    ["BNK-half"],
-  );
-  assert.equal(filterMatRows(rows, null).length, 3);
-});
-
-test("1 giao dịch nối nhiều lần thu: mỗi lần thu 1 dòng, cùng Line Status của giao dịch", () => {
-  const rows = buildMatRows([
-    bank({
-      id: "multi",
-      legs: [
-        { id: "a", amount: 6_000_000, invoiceId: "i1", invoiceCode: "INV-1" },
-        { id: "b", amount: 4_000_000, invoiceId: "i2", invoiceCode: "INV-2" },
-      ],
-    }),
-    bank({
-      id: "multi2",
-      legs: [
-        { id: "c", amount: 3_000_000, invoiceId: "i1", invoiceCode: "INV-1" },
-        { id: "e", amount: 3_000_000, invoiceId: "i3", invoiceCode: "INV-3" },
-      ],
-    }),
-  ]);
-  assert.deepEqual(
-    rows.map((r) => [r.matchId, r.lineStatus]),
-    [
-      ["a", "MATCHED"],
-      ["b", "MATCHED"],
-      ["c", "PARTIAL"],
-      ["e", "PARTIAL"],
-    ],
-  );
-  assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
-});
-
-test("Line Status: chưa nối → Chưa khớp (kể cả giao dịch 0đ); thiếu → Khớp một phần; đủ / vượt → Đã khớp", () => {
-  assert.equal(lineStatusOf(0, []), "UNMATCHED");
-  assert.equal(lineStatusOf(100, []), "UNMATCHED");
-  assert.equal(lineStatusOf(100, [40, 59]), "PARTIAL");
-  assert.equal(lineStatusOf(100, [40, 60]), "MATCHED");
-  assert.equal(lineStatusOf(100, [120]), "MATCHED");
-  assert.ok(isLineStatus("PARTIAL"));
-  assert.ok(!isLineStatus("partial"));
+test("Line Status (mã API): MATCHED / UNMATCHED", () => {
+  assert.ok(isLineStatus("MATCHED"));
+  assert.ok(isLineStatus("UNMATCHED"));
+  assert.ok(!isLineStatus("PARTIAL"));
+  assert.ok(!isLineStatus("matched"));
   assert.ok(!isLineStatus(undefined));
 });
 

@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { DEFAULT_ROLE_GRANTS, FINANCE_RECON_GRANTS, PERMISSIONS } from "@/lib/rbac/catalog";
 import { hasPermission } from "@/lib/rbac/permission-model";
 import { expenseSchema, parseFinanceInput } from "./finance-model";
-import { buildAging, buildMatRows } from "./finance-formulas";
+import { buildAging } from "./finance-formulas";
+import { buildSheet06A, type MatchSource } from "./bank-sheet06-model";
 import { arapApiDto, matRowApiDto, reconciliationApiDto } from "./recon-arap-api";
 
 // OGS-202: quyền riêng finance.recon.view (catalog ↔ file SQL), chặn quyền ở trang / API / loader, cột Hạn thanh toán của khoản chi, dạng
@@ -76,21 +77,36 @@ test("AC6: Hạn thanh toán của khoản chi không bắt buộc — trống v
   assert.match(read("src/actions/finance-expenses.ts"), /await requireFinanceManage\(\);[\s\S]*await assertPeriodsOpen\(tx, \[old\.date, data\.date\]\);/);
 });
 
-test("API: dòng MAT đúng 6 cột theo thứ tự; tuổi nợ có 4 khoảng + màu cảnh báo", () => {
-  const rows = buildMatRows([
-    { id: "b1", code: "BNK-2027-0001", amount: 10_000_000, legs: [{ id: "leg1", amount: 10_000_000, invoiceId: "i1", invoiceCode: "INV-2027-0001" }], expenses: [] },
-    { id: "b2", code: "BNK-2027-0002", amount: 5_000_000, legs: [], expenses: [] },
-  ]);
+test("API: dòng khớp (bảng A sheet 06) đúng 6 trường theo thứ tự; tuổi nợ có 4 khoảng + màu cảnh báo", () => {
+  const src = (over: Partial<MatchSource> & { id: string }): MatchSource => ({
+    code: `MAT-${over.id}`,
+    bankId: "b1",
+    bankCode: "BNK-2027-0001",
+    bankDate: "2027-03-05",
+    docType: "INV",
+    docCode: "INV-2027-001",
+    docRecordId: "i1",
+    docDate: "2027-03-01",
+    docNeed: 10_000_000,
+    amount: 10_000_000,
+    source: "Thủ công",
+    note: null,
+    legacy: false,
+    ...over,
+  });
+  const rows = buildSheet06A([src({ id: "0001" }), src({ id: "0002", bankId: "b2", bankCode: "BNK-2027-0002", docType: "OTH", docCode: "LAI-T3", docRecordId: null, docDate: null, docNeed: null, amount: 5_000 })]);
   assert.deepEqual(Object.keys(matRowApiDto(rows[0])), ["match_id", "bank_txn_id", "doc_type", "doc_id", "amount_matched", "line_status"]);
-  assert.deepEqual(reconciliationApiDto({ from: "2027-03-01", to: "2027-03-31", status: null }, { rows, bankCount: 2, truncated: false }).rows, [
-    { match_id: "leg1", bank_txn_id: "BNK-2027-0001", doc_type: "INVOICE", doc_id: "INV-2027-0001", amount_matched: 10_000_000, line_status: "MATCHED" },
-    { match_id: null, bank_txn_id: "BNK-2027-0002", doc_type: null, doc_id: null, amount_matched: null, line_status: "UNMATCHED" },
+  const dto = reconciliationApiDto({ from: "2027-03-01", to: "2027-03-31", status: null }, rows);
+  assert.equal(dto.bank_count, 2);
+  assert.deepEqual(dto.rows, [
+    { match_id: "MAT-0001", bank_txn_id: "BNK-2027-0001", doc_type: "INV", doc_id: "INV-2027-001", amount_matched: 10_000_000, line_status: "MATCHED" },
+    { match_id: "MAT-0002", bank_txn_id: "BNK-2027-0002", doc_type: "OTH", doc_id: "LAI-T3", amount_matched: 5_000, line_status: "UNMATCHED" },
   ]);
   const today = new Date("2027-03-10T00:00:00Z");
   const aging = buildAging([{ id: "e1", code: "EXP-2027-0001", label: null, dueDate: today, outstanding: 2_200_000 }], today);
-  const dto = arapApiDto({ asOf: "2027-03-10", ar: aging, ap: buildAging([], today) });
-  assert.equal(dto.ar.buckets.length, 4);
-  assert.deepEqual(dto.ar.items[0], {
+  const arap = arapApiDto({ asOf: "2027-03-10", ar: aging, ap: buildAging([], today) });
+  assert.equal(arap.ar.buckets.length, 4);
+  assert.deepEqual(arap.ar.items[0], {
     id: "e1",
     code: "EXP-2027-0001",
     label: null,
@@ -100,5 +116,5 @@ test("API: dòng MAT đúng 6 cột theo thứ tự; tuổi nợ có 4 khoảng 
     alert: "red",
     outstanding: 2_200_000,
   });
-  assert.equal(dto.ap.total, 0);
+  assert.equal(arap.ap.total, 0);
 });

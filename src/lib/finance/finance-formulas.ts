@@ -177,79 +177,12 @@ export function contractFacts(contract: ContractInput): ContractFacts {
   };
 }
 
-// ---------- Bank Reconciliation — bảng MAT (OGS-202) ----------
-// Bảng chỉ để xem, DỰNG KHI XEM từ liên kết sẵn có (không lưu): chặng thu của hóa đơn nối giao dịch NH (tiền vào), khoản chi nối giao
-// dịch NH (tiền ra). Mỗi liên kết = 1 dòng; giao dịch chưa nối chứng từ nào = 1 dòng "Chưa khớp" (Doc Type / Doc_ID trống).
+// ---------- Bank Reconciliation — Line Status (OGS-202 → OGS-250) ----------
+// OGS-250: bảng khớp lưu riêng (fin_bank_match); cách tính Line Status / Matching Status ở src/lib/finance/bank-sheet06-model.ts.
 
-/** Line Status (mã trên URL / API). Chữ: messages components.finance.recon.lineStatus.<mã>. */
-export const LINE_STATUSES = ["UNMATCHED", "PARTIAL", "MATCHED"] as const;
+/** Line Status (mã trên URL / API): MATCHED = "Khớp", UNMATCHED = "Chưa khớp". Chữ: messages components.finance.recon.lineStatus.<mã>. */
+export const LINE_STATUSES = ["MATCHED", "UNMATCHED"] as const;
 export type LineStatus = (typeof LINE_STATUSES)[number];
-
-/**
- * Line Status của 1 giao dịch NH: chưa nối chứng từ nào → Chưa khớp; tổng tiền các chứng từ nối vào < số tiền giao dịch → Khớp một phần;
- * còn lại (bằng — hoặc vượt, chỉ có ở dữ liệu lỗi) → Đã khớp.
- */
-export function lineStatusOf(bankAmount: number, linkedAmounts: readonly number[]): LineStatus {
-  if (linkedAmounts.length === 0) return "UNMATCHED";
-  const linked = linkedAmounts.reduce((s, n) => s + n, 0);
-  return linked < bankAmount ? "PARTIAL" : "MATCHED";
-}
-
-export type MatDocType = "INVOICE" | "EXPENSE";
-
-export interface MatBankInput {
-  id: string;
-  code: string;
-  amount: number;
-  /** Chặng thu đang nối (theo thứ tự hiện). */
-  legs: readonly { id: string; amount: number; invoiceId: string; invoiceCode: string }[];
-  /** Khoản chi đang nối; `amount` = số tiền khoản chi (gồm VAT). */
-  expenses: readonly { id: string; code: string; amount: number }[];
-}
-
-export interface MatRow {
-  /** Khoá dòng (duy nhất trong bảng). */
-  key: string;
-  /** Mã lần thu (id chặng thu) hoặc mã khoản chi; null khi Chưa khớp. */
-  matchId: string | null;
-  bankId: string;
-  /** Bank_Txn_ID = mã giao dịch NH (BNK-YYYY-####). */
-  bankCode: string;
-  docType: MatDocType | null;
-  /** Id bản ghi chứng từ (để mở chi tiết); null khi Chưa khớp. */
-  docRecordId: string | null;
-  /** Doc_ID = mã hóa đơn (INV-…) hoặc mã khoản chi (EXP-…). */
-  docId: string | null;
-  /** Amount matched = số tiền của lần thu / của khoản chi; null khi Chưa khớp. */
-  amount: number | null;
-  /** Line Status của GIAO DỊCH (mọi dòng của 1 giao dịch cùng mức). */
-  lineStatus: LineStatus;
-}
-
-/** Dựng các dòng MAT theo thứ tự giao dịch đã cho; trong 1 giao dịch: chặng thu trước, khoản chi sau. */
-export function buildMatRows(banks: readonly MatBankInput[]): MatRow[] {
-  const rows: MatRow[] = [];
-  for (const b of banks) {
-    const status = lineStatusOf(b.amount, [...b.legs.map((l) => l.amount), ...b.expenses.map((e) => e.amount)]);
-    const base = { bankId: b.id, bankCode: b.code, lineStatus: status };
-    if (b.legs.length === 0 && b.expenses.length === 0) {
-      rows.push({ ...base, key: `bank:${b.id}`, matchId: null, docType: null, docRecordId: null, docId: null, amount: null });
-      continue;
-    }
-    for (const l of b.legs) {
-      rows.push({ ...base, key: `leg:${l.id}`, matchId: l.id, docType: "INVOICE", docRecordId: l.invoiceId, docId: l.invoiceCode, amount: l.amount });
-    }
-    for (const e of b.expenses) {
-      rows.push({ ...base, key: `exp:${b.id}:${e.id}`, matchId: e.code, docType: "EXPENSE", docRecordId: e.id, docId: e.code, amount: e.amount });
-    }
-  }
-  return rows;
-}
-
-/** Lọc theo Line Status (null = Tất cả). */
-export function filterMatRows(rows: readonly MatRow[], status: LineStatus | null): MatRow[] {
-  return status ? rows.filter((r) => r.lineStatus === status) : [...rows];
-}
 
 export function isLineStatus(value: unknown): value is LineStatus {
   return typeof value === "string" && (LINE_STATUSES as readonly string[]).includes(value);

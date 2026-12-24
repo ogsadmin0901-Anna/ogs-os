@@ -1445,4 +1445,12 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   draftKhongTimThayFile: "Không tìm thấy file DRAFT",
   draftChiFileBaoGia: "Chỉ file báo giá mới đưa vào Báo giá được",
   draftFileDaTaoPhienBan: "File này đã tạo phiên bản v{version}",
+  // OGS-250 — Giao dịch ngân hàng (sheet 05) + Đối soát (sheet 06).
+  giaoDichDangCoDongDoiSoat: "Giao dịch đang có dòng đối soát, xóa dòng khớp trước",
+  chungTuDangCoDongDoiSoat: "Chứng từ đang có dòng đối soát, xóa dòng khớp trước",
+  bankTxnIdDaCoNhapMaKhac: "Bank_Txn_ID này đã có — nhập mã khác",
+  motGiaoDichChiCoTienVaoHoacRa: "Một giao dịch chỉ có Money In hoặc Money Out",
+  soTienKhopPhaiLonHonKhong: "Amount matched phải lớn hơn 0",
+  khongTimThayChungTuDoiSoat: "Không tìm thấy chứng từ {code} — Doc Type INV / EXP phải là hóa đơn / khoản chi có thật",
+  dongLienKetCuChiSuaGhiChu: "Dòng chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
 };

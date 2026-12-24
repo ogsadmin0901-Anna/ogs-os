@@ -9,7 +9,6 @@ import { createFinInvoice, createFinInvoiceLeg, updateFinInvoice, updateFinInvoi
 import { createFinExpense, createFinExpenseSubCategory, updateFinExpense } from "@/actions/finance-expenses";
 import { createFinBankTransaction, updateFinBankTransaction } from "@/actions/finance-bank";
 import {
-  BANK_DIRECTIONS,
   BILLING_FREQUENCIES,
   COLLECTION_ROUTES,
   CONTRACT_KINDS,
@@ -30,6 +29,7 @@ import {
 import { exVatFromGross, withVat } from "@/lib/finance/finance-formulas";
 import type { BankRow, ContractRow, ExpenseRow, FinanceOptions, InvoiceRow, LegRow, SubCategoryOption, VendorRow } from "@/lib/finance/finance-model";
 import { newRequestId } from "@/lib/finance/request-id";
+import { BANK_FORM_LABEL } from "@/lib/finance/bank-sheet05-model";
 import {
   FinModal,
   ModalFooter,
@@ -37,6 +37,7 @@ import {
   PercentField,
   ReadonlyField,
   SelectField,
+  SignedMoneyField,
   TextAreaField,
   TextField,
   useFinFmt,
@@ -505,39 +506,68 @@ const CHECKBOX_CLASS = "size-4 rounded border-os-line accent-[var(--os-accent)]"
 
 // ---------- Giao dịch NH ----------
 
+/**
+ * OGS-250: form Thêm / Sửa giao dịch NH = các cột nhập của sheet 05 (A, C–N, Phân loại dòng tiền, Review flag, Ghi chú), nhãn = tên cột
+ * sheet. Money In / Money Out: 1 giao dịch chỉ có 1 trong 2 (máy chủ kiểm lại). Bank_Txn_ID trống khi thêm → tự cấp mã.
+ */
 export function BankFormDialog({ open, onClose, initial }: DialogProps<BankRow>) {
   const t = useTranslations("components.finance.financeForms");
-  const tlBankDirection = useTranslations("common.bankDirection");
+  const L = BANK_FORM_LABEL;
   const { run, busy } = useFinanceAction();
   const [f, setF] = useState({
+    code: initial?.code ?? "",
     date: initial?.date ?? "",
-    direction: initial?.direction ?? "IN",
-    amount: initial?.amount ?? (null as number | null),
-    account: initial?.account ?? "",
+    txnTime: initial?.txnTime ?? "",
+    reference: initial?.reference ?? "",
+    counterBank: initial?.counterBank ?? "",
+    counterAccount: initial?.counterAccount ?? "",
     counterparty: initial?.counterparty ?? "",
     content: initial?.content ?? "",
-    reference: initial?.reference ?? "",
+    moneyIn: initial ? (initial.direction === "IN" ? initial.amount : 0) : (null as number | null),
+    moneyOut: initial ? (initial.direction === "IN" ? 0 : initial.amount) : (null as number | null),
+    fee: initial?.fee ?? (null as number | null),
+    feeVat: initial?.feeVat ?? (null as number | null),
+    statementBalance: initial?.statementBalance ?? (null as number | null),
+    cashflowCategory: initial?.cashflowCategory ?? "",
+    reviewFlag: initial?.reviewFlag ?? "",
+    note: initial?.note ?? "",
   });
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   async function save() {
-    const input = { ...f, amount: f.amount ?? 0 };
+    const input = { ...f, moneyIn: f.moneyIn ?? 0, moneyOut: f.moneyOut ?? 0 };
     const ok = initial
       ? await run(() => updateFinBankTransaction(initial.id, input), t("daLuuGiaoDich"))
       : await run(() => createFinBankTransaction(input), (r) => t("daTao", { code: r.code }));
     if (ok !== null) onClose();
   }
   return (
-    <FinModal open={open} title={initial ? t("sua", { code: initial.code }) : t("themGiaoDichNganHang")} onClose={onClose} busy={busy} footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}>
+    <FinModal
+      open={open}
+      title={initial ? t("sua", { code: initial.code }) : t("themGiaoDichNganHang")}
+      onClose={onClose}
+      busy={busy}
+      width={860}
+      footer={<ModalFooter busy={busy} onClose={onClose} onSave={save} />}
+    >
       <FormGrid>
-        <TextField label={t("ngay")} type="date" value={f.date} onChange={(v) => set("date", v)} />
-        <SelectField label={t("chieu")} value={f.direction} onChange={(v) => set("direction", v)} options={labelled(BANK_DIRECTIONS, (v) => tlBankDirection(v))} />
-        <MoneyField label={t("soTien")} value={f.amount} onChange={(v) => set("amount", v)} />
-        <TextField label={t("taiKhoan")} value={f.account} onChange={(v) => set("account", v)} />
-        <TextField label={t("doiTacGiaoDich")} value={f.counterparty} onChange={(v) => set("counterparty", v)} className="sm:col-span-2" />
-        <TextField label={t("maThamChieu")} value={f.reference} onChange={(v) => set("reference", v)} />
-        <div />
-        <TextAreaField label={t("noiDung")} value={f.content} onChange={(v) => set("content", v)} className="sm:col-span-2 lg:col-span-4" />
+        <TextField label={L.code} value={f.code} onChange={(v) => set("code", v)} placeholder={initial ? undefined : t("maTuCap")} />
+        <TextField label={L.date} type="date" value={f.date} onChange={(v) => set("date", v)} />
+        <TextField label={L.txnTime} value={f.txnTime} onChange={(v) => set("txnTime", v)} placeholder={t("gioVd")} />
+        <TextField label={L.reference} value={f.reference} onChange={(v) => set("reference", v)} />
+        <TextField label={L.counterBank} value={f.counterBank} onChange={(v) => set("counterBank", v)} />
+        <TextField label={L.counterAccount} value={f.counterAccount} onChange={(v) => set("counterAccount", v)} />
+        <TextField label={L.counterparty} value={f.counterparty} onChange={(v) => set("counterparty", v)} className="sm:col-span-2" />
+        <TextAreaField label={L.content} value={f.content} onChange={(v) => set("content", v)} className="sm:col-span-2 lg:col-span-4" />
+        <MoneyField label={L.moneyIn} value={f.moneyIn} onChange={(v) => set("moneyIn", v)} />
+        <MoneyField label={L.moneyOut} value={f.moneyOut} onChange={(v) => set("moneyOut", v)} />
+        <MoneyField label={L.fee} value={f.fee} onChange={(v) => set("fee", v)} />
+        <MoneyField label={L.feeVat} value={f.feeVat} onChange={(v) => set("feeVat", v)} />
+        <SignedMoneyField label={L.statementBalance} value={f.statementBalance} onChange={(v) => set("statementBalance", v)} />
+        <TextField label={L.cashflowCategory} value={f.cashflowCategory} onChange={(v) => set("cashflowCategory", v)} />
+        <TextField label={L.reviewFlag} value={f.reviewFlag} onChange={(v) => set("reviewFlag", v)} className="sm:col-span-2" />
+        <TextAreaField label={L.note} value={f.note} onChange={(v) => set("note", v)} className="sm:col-span-2 lg:col-span-4" />
       </FormGrid>
+      <p className="mt-2 text-[11px] text-slate-500">{t("motChieuGoiY")}</p>
     </FinModal>
   );
 }

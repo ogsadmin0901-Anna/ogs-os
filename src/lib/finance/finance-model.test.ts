@@ -117,8 +117,14 @@ test("Chặng: chỉ chặng có đích OGS được nối BNK; ngày bắt bu�
 test("Khoản chi / BNK / NCC: trường bắt buộc và link chứng từ", () => {
   assert.throws(() => parseFinanceInput(expenseSchema, { date: "2027-01-01", amountExVat: 1, vatRate: 10 }), /Cost Center/);
   assert.throws(() => parseFinanceInput(expenseSchema, { date: "2027-01-01", costCenterId: "c", amountExVat: 1, vatRate: 10, docUrl: "abc" }), /Link chứng từ/);
-  assert.throws(() => parseFinanceInput(bankSchema, { date: "2027-01-01", direction: "X", amount: 1 }), /Chiều/);
-  assert.equal(parseFinanceInput(bankSchema, { date: "2027-01-01", direction: "IN", amount: 1 }).direction, "IN");
+  // OGS-250: form giao dịch theo cột sheet 05 — Money In / Money Out, 1 dòng chỉ có 1 trong 2; ô mới trống → null.
+  assert.throws(() => parseFinanceInput(bankSchema, { date: "2027-01-01", moneyIn: 1, moneyOut: 1 }), lit(FIN_MSG.bankInOutBoth));
+  assert.throws(() => parseFinanceInput(bankSchema, { date: "", moneyIn: 1, moneyOut: 0 }), /Transaction Date bắt buộc/);
+  const bank = parseFinanceInput(bankSchema, { date: "2027-01-01", moneyIn: 1, moneyOut: 0, fee: null, statementBalance: -5, code: " " });
+  assert.equal(bank.moneyIn, 1);
+  assert.equal(bank.fee, null);
+  assert.equal(bank.statementBalance, -5);
+  assert.equal(bank.code, null);
   assert.throws(() => parseFinanceInput(vendorSchema, { name: "  " }), /Tên nhà cung cấp bắt buộc/);
   assert.equal(parseFinanceInput(vendorSchema, { name: " NCC giả " }).name, "NCC giả");
 });

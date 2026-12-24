@@ -62,7 +62,7 @@ test("P&L theo tháng: mỗi tháng 1 cột + Tổng kỳ; Biên gộp tổng k�
       { issueDate: "2026-12-05", amountExVat: 300, revenueType: "REVENUE" },
       { issueDate: "2026-12-06", amountExVat: 999, revenueType: "FINANCIAL_INCOME" },
     ],
-    [{ date: "2026-12-10", amountExVat: 100, hasContract: true, ccCode: "CC01" }],
+    [{ date: "2026-12-10", amountExVat: 100, hasContract: true, ccCode: "CC01", categoryId: null }],
   );
   const rows = pnlMonthlyRows(pnl, (k) => k);
   const byKey = new Map(rows.map((r) => [r[0], r.slice(1)]));

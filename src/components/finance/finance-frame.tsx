@@ -25,6 +25,7 @@ import { Plus } from "lucide-react";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { FinanceExportMenu } from "@/components/finance/finance-export-menu";
 import { InvoiceImportButton } from "@/components/finance/invoice-import-dialog";
+import { BankImportButton } from "@/components/finance/bank-import-dialog";
 
 // Khung /finance V6.3 (OGS-201, màn W09): 9 tab → mục con (nếu có) → bộ lọc chung Client · Brand · Status · From–To (lưu trên URL) → nội
 // dung tab (máy chủ dựng). Đổi bộ lọc = đổi URL trong transition → nội dung hiện khung xương tới khi máy chủ trả số mới. Ô không áp cho tab
@@ -42,6 +43,8 @@ export interface FinanceFrameActions {
   newExpenseHref: string | null;
   /** OGS-249: nút "Nhập Excel" (file sheet 03) cạnh Xuất Excel — chỉ ở Doanh thu & Hóa đơn > Hóa đơn, người được Nhập Thu. */
   importInvoices?: boolean;
+  /** OGS-250: nút "Nhập sao kê Excel" (file theo cột sheet 05) — chỉ ở tab Giao dịch ngân hàng, người có finance.manage. */
+  importBank?: boolean;
 }
 
 export function FinanceFrame({
@@ -183,6 +186,7 @@ export function FinanceFrame({
             </Link>
           )}
           {actions.importInvoices && <InvoiceImportButton />}
+          {actions.importBank && <BankImportButton />}
           <FinanceExportMenu query={withFilterParam(search.toString(), { tab: activeTab, sub: activeSub })} />
         </div>
       </div>
