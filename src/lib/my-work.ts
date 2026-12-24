@@ -687,6 +687,8 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
 // ---------- Chấm lịch nhỏ (OGS-187) ----------
 
 const MARK_CUSTOMER = { select: { id: true } } as const;
+/** Mã space: việc OS cũ ở space People (PEP) chấm vào Nhân sự (OGS-243 — spaceKeyOf). */
+const MARK_SPACE = { select: { key: true } } as const;
 const MARK_LINKED = { select: { customer: MARK_CUSTOMER }, orderBy: { createdAt: "asc" }, take: 1 } as const;
 
 /**
@@ -703,7 +705,16 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
   const [items, subtasks] = await Promise.all([
     db.workItem.findMany({
       where: { AND: [...planItemBaseWhere(session, query), { OR: [{ deadline: inMonth }, closedInMonth] }] },
-      select: { status: true, deadline: true, updatedAt: true, workspace: true, area: true, customer: MARK_CUSTOMER, crmCustomerLinks: MARK_LINKED },
+      select: {
+        status: true,
+        deadline: true,
+        updatedAt: true,
+        workspace: true,
+        area: true,
+        space: MARK_SPACE,
+        customer: MARK_CUSTOMER,
+        crmCustomerLinks: MARK_LINKED,
+      },
       orderBy: [{ id: "asc" }],
       take: DAY_MARK_CAP + 1,
     }),
@@ -718,7 +729,9 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
         status: true,
         deadline: true,
         updatedAt: true,
-        workItem: { select: { deadline: true, workspace: true, area: true, customer: MARK_CUSTOMER, crmCustomerLinks: MARK_LINKED } },
+        workItem: {
+          select: { deadline: true, workspace: true, area: true, space: MARK_SPACE, customer: MARK_CUSTOMER, crmCustomerLinks: MARK_LINKED },
+        },
       },
       orderBy: [{ id: "asc" }],
       take: DAY_MARK_CAP + 1,
@@ -732,6 +745,7 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
     updatedAt: Date;
     workspace: string | null;
     area: string | null;
+    space: { key: string } | null;
     customer: { id: string } | null;
   }) => {
     const entry = {
@@ -756,6 +770,7 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
       updatedAt: row.updatedAt,
       workspace: parent.workspace,
       area: parent.area,
+      space: parent.space,
       customer: parent.customer ?? parent.crmCustomerLinks[0]?.customer ?? null,
     });
   }

@@ -157,7 +157,8 @@ export interface AreaSpace {
  * khác loại space — hộp Tạo việc chỉ đưa space đó (formAreaSpaces), API / đường tạo cũ vẫn nhận các space khác. CRM / HR_FIN: Admin hệ thống thấy mọi space (như Tạo nhanh). Bỏ space bị chặn (OGS-146) và HR_FIN với
  * agent (OGS-148). Quyết định quyền tạo bằng hàm thuần (1 truy vấn cho cả danh sách).
  * OGS-235: Finance + người có nhóm Tài chính (Finance / Tài chính & Nhân sự, không CEO / Admin, không phải agent) → mọi space HR & FIN, không
- * cần là thành viên (chỉ mở quyền TẠO — xem / sửa chỉ việc mình tạo: fin-creator-model.ts). People giữ luật thành viên.
+ * cần là thành viên (chỉ mở quyền TẠO — xem / sửa chỉ việc mình tạo: fin-creator-model.ts). People giữ luật thành viên. Space Finance (FIN,
+ * loại CRM — OGS-243) không thuộc ngoại lệ này: phải có quyền tạo theo thành viên như mọi space, để hộp Tạo việc không đưa space sẽ bị chặn lúc Lưu.
  */
 export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue): Promise<AreaSpace[]> {
   const userId = session.user.id;
@@ -170,7 +171,12 @@ export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue):
     where: {
       AND: [
         homeKey ? { OR: [{ type }, { key: { equals: homeKey, mode: "insensitive" as const } }] } : { type },
-        memberOnly ? { members: { some: { userId } } } : {},
+        memberOnly
+          ? { members: { some: { userId } } }
+          : // finCreator chỉ bỏ kiểm thành viên ở space HR & FIN; space khác (vd Finance — FIN, loại CRM) vẫn phải là thành viên.
+            finCreator
+            ? { OR: [{ type: "HR_FIN" }, { members: { some: { userId } } }] }
+            : {},
         allowedSpaceWhere(session),
         // finCreator đã loại agent / MCP (isFinCreatorViewer) — lớp ẩn HR & FIN chỉ còn chặn người không là thành viên.
         finCreator ? {} : hrFinHiddenSpaceWhere(session),
@@ -192,7 +198,7 @@ export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue):
       const member = s.members[0];
       const role = member ? (member.spaceRole ?? s.spaceRoles.find((r) => r.key === fallbackRoleKey(member.role)) ?? null) : null;
       const membership = member ? buildSpaceMembership(member.role, s.type, role) : null;
-      return finCreator || decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
+      return (finCreator && s.type === "HR_FIN") || decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
     })
     .map((s) => ({ id: s.id, name: s.name, key: s.key, type: s.type, types: s.workItemTypes }));
 }

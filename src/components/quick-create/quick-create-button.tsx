@@ -67,7 +67,7 @@ import {
   type QuickCreateExtra,
 } from "@/components/quick-create/quick-create-extra-fields";
 import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-warning";
-import { DmyDateInput } from "@/components/ui/dmy-date-input";
+import { DmyDatePicker } from "@/components/ui/dmy-date-picker";
 import {
   EMPTY_RECURRENCE,
   QuickCreateRecurrenceFields,
@@ -736,7 +736,14 @@ export function QuickCreateDialog({
                   {tr("ngayLam")}
                 </label>
                 {/* OGS-243: luôn hiện dd/mm/yyyy (ô ngày gốc theo locale máy có thể ra mm/dd/yyyy). */}
-                <DmyDateInput id={startDateId} value={startDate} onChange={setStartDate} disabled={saving} clearLabel={tr("boNgayLam")} />
+                <DmyDatePicker
+                  id={startDateId}
+                  value={startDate}
+                  onChange={setStartDate}
+                  disabled={saving}
+                  placeholder={tr("dinhDangNgay")}
+                  clearLabel={tr("boNgayLam")}
+                />
               </div>
             </div>
             {options?.status === "error" && (

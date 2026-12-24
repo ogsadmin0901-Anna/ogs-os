@@ -7,23 +7,24 @@ import { cn } from "@/lib/utils";
 
 // Ô ngày luôn hiện dd/mm/yyyy (OGS-243 — ô <input type="date"> gốc hiện theo locale máy, vd mm/dd/yyyy). Nút (icon lịch + ngày) mở bộ chọn
 // ngày gốc của trình duyệt qua showPicker; <input type="date"> nằm ẩn dưới nút chỉ để dùng bộ chọn. Giá trị vào / ra: "YYYY-MM-DD" ("" =
-// chưa chọn). Có nút X bỏ ngày khi đã chọn.
+// chưa chọn). Có nút X bỏ ngày khi đã chọn. Khác ô GÕ ngày DmyDateInput (components/my-work-item/dmy-date-input.tsx — gõ tay, lưu khi rời ô):
+// đây là nút + bộ chọn gốc, báo ngày qua onChange (dùng ở form, vd hộp Tạo việc).
 
-export interface DmyDateInputProps {
+export interface DmyDatePickerProps {
   /** id của nút (để <label htmlFor> trỏ tới). */
   id?: string;
   /** "YYYY-MM-DD" — "" = chưa chọn. */
   value: string;
   onChange: (ymd: string) => void;
   disabled?: boolean;
-  /** Chữ khi chưa chọn ngày. */
-  placeholder?: string;
+  /** Chữ khi chưa chọn ngày (qua i18n, vd "dd/mm/yyyy"). */
+  placeholder: string;
   /** Nhãn đọc màn hình của nút X. */
   clearLabel: string;
   className?: string;
 }
 
-export function DmyDateInput({ id, value, onChange, disabled = false, placeholder = "dd/mm/yyyy", clearLabel, className }: DmyDateInputProps) {
+export function DmyDatePicker({ id, value, onChange, disabled = false, placeholder, clearLabel, className }: DmyDatePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const display = fmtDateVN(value);
@@ -41,7 +42,7 @@ export function DmyDateInput({ id, value, onChange, disabled = false, placeholde
   }
 
   return (
-    <div className={cn("relative", className)} data-dmy-date-input>
+    <div className={cn("relative", className)} data-dmy-date-picker>
       <button
         ref={buttonRef}
         id={id}

@@ -95,6 +95,20 @@ test("OGS-243: ô lọc đã lưu \"business\" = OS; lọc OS nhận cả việc
   assert.ok(!spaceKeyMatches("people", "ai_os"));
 });
 
+test("OGS-243 AC5: việc cũ ghi OS ở space People (PEP-1) → dòng Nhân sự; space khác giữ OS", () => {
+  const pep1 = { workspace: "business", area: "INTERNAL", customer: null, space: { key: "PEP" } };
+  assert.equal(spaceKeyOf(pep1), "people");
+  assert.ok(spaceKeyMatches(spaceKeyOf(pep1), "people"), "lọc Nhân sự thấy PEP-1");
+  assert.ok(!spaceKeyMatches(spaceKeyOf(pep1), "ai_os"), "lọc OS không còn PEP-1");
+  assert.equal(spaceKeyOf({ workspace: null, area: null, customer: null, space: { key: "pep" } }), "people", "chưa có Không gian, mã thường");
+  assert.equal(spaceKeyOf({ workspace: "business", area: "INTERNAL", customer: null, space: { key: "OGS" } }), "ai_os");
+  assert.equal(spaceKeyOf({ workspace: "business", area: "INTERNAL", customer: null, space: { key: "ABC" } }), "ai_os");
+  assert.equal(spaceKeyOf({ workspace: "business", area: "INTERNAL", customer: null }), "ai_os", "không biết space → OS như cũ");
+  // Việc khách / tài chính ở space PEP giữ đúng Không gian của nó.
+  assert.equal(spaceKeyOf({ workspace: "client", area: "CLIENTS", customer: A, space: { key: "PEP" } }), "client:cA");
+  assert.equal(spaceKeyOf({ workspace: "finance_legal", area: "FINANCE", customer: null, space: { key: "PEP" } }), "finance_legal");
+});
+
 test("AC6: màu khách tất định theo mã khách (như nhau mỗi lần tải), nằm trong bảng màu; nội bộ màu cố định", () => {
   assert.equal(clientColor(A), clientColor({ ...A }));
   assert.equal(clientColor({ id: "khác-id", code: "CUS001" }), clientColor(A), "theo mã, không theo id");

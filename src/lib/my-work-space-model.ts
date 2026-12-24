@@ -1,7 +1,7 @@
 import type { Priority, WorkItemStatus } from "@prisma/client";
 import type { Ymd } from "@/lib/calendar-time";
 import { isClosedStatus } from "@/lib/work-item-status";
-import { WORK_WORKSPACES, type WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
+import { WORK_WORKSPACES, displayAreaOf, isWorkArea, type WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 
 // OGS-187 — Không gian công việc của màn Việc của tôi (V6.3 tab Công việc). Luật THUẦN (client + server + test my-work-space-model.test.ts):
 //  - Khoá Không gian của 1 việc (spaceKeyOf): business · ai_os · finance_legal · people · "client:<id khách>". Việc FIN gắn khách
@@ -68,6 +68,8 @@ export interface SpaceEntry {
   /** WorkArea của việc (subtask: của việc cha). Thiếu = suy theo khách. */
   area?: string | null;
   customer: { id: string } | null;
+  /** Space đang chứa việc (subtask: của việc cha) — OGS-243: việc OS cũ ở space People (PEP) hiện là Nhân sự. */
+  space?: { key: string } | null;
 }
 
 /** Việc FIN gắn khách (Finance tạo ở Clients — OGS-171): workspace finance_legal của việc Clients. */
@@ -81,6 +83,8 @@ export function spaceKeyOf(entry: SpaceEntry): PlanSpaceKey {
   if (entry.workspace === "client" || isFinClientEntry(entry)) return entry.customer ? clientSpaceKey(entry.customer.id) : CLIENT_KEY;
   const ws = entry.workspace;
   if (ws === "finance_legal" || ws === "people") return ws;
+  // OGS-243: việc ghi OS (hoặc chưa có Không gian) mà nằm ở space People → Nhân sự (cùng luật displayAreaOf của màn chi tiết).
+  if (displayAreaOf(isWorkArea(entry.area) ? entry.area : null, entry.space?.key) === "PEOPLE") return "people";
   // OGS-243: ai_os, business (việc OS ở space dự án khác) và việc chưa có workspace → OS.
   return OS_SPACE_KEY;
 }
