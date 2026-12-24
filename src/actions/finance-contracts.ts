@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { requireFinanceManage } from "@/lib/finance/finance-access";
 import { nextFinanceCode } from "@/lib/finance/finance-codes";
-import { contractSchema, FIN_MSG, idSchema, parseFinanceInput, type ContractInput } from "@/lib/finance/finance-model";
+import { contractSchema, FIN_MSG, idSchema, legacyStatusProblem, parseFinanceInput, type ContractInput } from "@/lib/finance/finance-model";
 import { contractEditProblem } from "@/lib/annexes/annex-model";
 
 // Hợp đồng / Phụ lục CON### (OGS-69). Chỉ finance.manage. Hợp đồng KHÔNG bị khóa kỳ.
@@ -64,6 +64,8 @@ function contractData(data: ContractInput) {
 export async function createFinContract(input: unknown): Promise<{ id: string; code: string }> {
   const { session } = await requireFinanceManage();
   const data = parseFinanceInput(contractSchema, input);
+  const legacy = legacyStatusProblem(null, data.status);
+  if (legacy) throw new ActionError(legacy);
   const created = await db.$transaction(async (tx) => {
     await assertContractRefs(tx, data, null);
     const code = await nextFinanceCode(tx, "CON");
@@ -80,9 +82,11 @@ export async function updateFinContract(id: unknown, input: unknown): Promise<vo
   await db.$transaction(async (tx) => {
     const old = await tx.finContract.findUnique({
       where: { id: contractId },
-      select: { projectId: true, issuedProject: { select: { id: true } }, _count: { select: { annexes: true } } },
+      select: { projectId: true, status: true, issuedProject: { select: { id: true } }, _count: { select: { annexes: true } } },
     });
     if (!old) throw new ActionError(FIN_MSG.notFound);
+    const legacy = legacyStatusProblem(old.status, data.status);
+    if (legacy) throw new ActionError(legacy);
     // OGS-177: hợp đồng đã Cấp PRJ → giữ nguyên dự án đã cấp + loại Hợp đồng.
     const locked = contractEditProblem(old.issuedProject?.id ?? null, { kind: data.kind, projectId: data.projectId });
     if (locked) throw new ActionError(locked);

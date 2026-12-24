@@ -13,6 +13,7 @@ import {
   monthInstantRange,
   openInTasksHref,
   parseCeoTasksQuery,
+  periodInstantRange,
   pctOf,
   performanceByPerson,
   shiftMonth,
@@ -109,6 +110,36 @@ test("hạn có giờ lúc 00:30 ngày 1 giờ VN (17:30 UTC hôm trước) thu�
   const r = fact({ id: "x", due: at("2026-11-30T17:30:00Z") });
   assert.equal(splitPeriodSet([r], { month: "2026-12", customer: "" }, new Set()).people.length, 1);
   assert.equal(splitPeriodSet([r], { month: "2026-11", customer: "" }, new Set()).people.length, 0);
+});
+
+test("OGS-240: lọc Năm — ?year=YYYY là cả năm (tháng hợp lệ thắng năm); link giữ ?year=; mặc định vẫn là tháng hiện tại", () => {
+  assert.deepEqual(parseCeoTasksQuery({ year: "2025" }, "2026-12-22"), { month: "2025", customer: "" });
+  assert.deepEqual(parseCeoTasksQuery({ year: "2025", month: "2025-03" }, "2026-12-22"), { month: "2025-03", customer: "" });
+  assert.deepEqual(parseCeoTasksQuery({ year: "abc" }, "2026-12-22"), { month: "2026-12", customer: "" });
+  assert.deepEqual(parseCeoTasksQuery({ year: "1999" }, "2026-12-22"), { month: "2026-12", customer: "" });
+  assert.equal(ceoTasksHref({ month: "2026", customer: "" }, "2026-12-22"), "/ceo?tab=tasks&year=2026");
+  assert.equal(ceoTasksHref({ month: "2025", customer: "internal" }, "2026-12-22"), "/ceo?tab=tasks&year=2025&customer=internal");
+  const r = periodInstantRange("2026");
+  assert.equal(r.start.toISOString(), "2025-12-31T17:00:00.000Z");
+  assert.equal(r.end.toISOString(), "2026-12-31T17:00:00.000Z");
+  assert.deepEqual(periodInstantRange("2026-12"), monthInstantRange("2026-12"));
+});
+
+test("OGS-240: cả năm = việc có hạn trong mọi tháng của năm (giờ VN); năm khác không vào", () => {
+  const rows: CeoTaskFact[] = [
+    fact({ id: "jan", due: day("2026-01-01") }),
+    fact({ id: "jun", due: day("2026-06-15") }),
+    fact({ id: "dec", due: day("2026-12-31") }),
+    fact({ id: "vnNewYear", due: at("2026-12-31T17:30:00Z") }), // 00:30 ngày 01/01/2027 giờ VN → năm 2027
+    fact({ id: "prev", due: day("2025-12-31") }),
+    fact({ id: "cancel", due: day("2026-05-05"), status: "CANCELLED" }),
+  ];
+  const y2026 = splitPeriodSet(rows, { month: "2026", customer: "" }, new Set());
+  assert.deepEqual(y2026.people.map((r) => r.id), ["jan", "jun", "dec"]);
+  const y2027 = splitPeriodSet(rows, { month: "2027", customer: "" }, new Set());
+  assert.deepEqual(y2027.people.map((r) => r.id), ["vnNewYear"]);
+  const jun = splitPeriodSet(rows, { month: "2026-06", customer: "" }, new Set());
+  assert.deepEqual(jun.people.map((r) => r.id), ["jun"], "chọn lại 1 tháng → đúng như trước");
 });
 
 test("AC2: 3 việc xong (1 xong trễ) + 1 việc quá hạn chưa xong → Đã hoàn thành = 3, Trễ hạn = 2", () => {

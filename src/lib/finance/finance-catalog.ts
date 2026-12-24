@@ -5,13 +5,17 @@
 // Spec 05.x chưa dán chữ danh mục: PO chỉ chốt "Đang review HD" (Contract Status mặc định) và "Chưa nhập" (Billing Frequency mặc
 // định) — các giá trị còn lại tạm dựng, OGS đối soát sau.
 
-/** Contract Status — 8 giá trị, chọn tay (không có máy trạng thái tự chuyển). */
+/**
+ * Contract Status — 8 giá trị chọn được, ĐÚNG thứ tự Mockup V6.3 (OGS-240), chọn tay (không có máy trạng thái tự chuyển).
+ * DB giữ chữ cũ, chỉ đổi chữ hiển thị (messages common.finContractStatus): "Đang review HD" → Đang review HĐ, "Chờ ký" → Đang ký HĐ,
+ * "Đã ký" → Đã ký HĐ, "Đã thanh lý" → Đã nghiệm thu & thanh lý HĐ, "Hủy" → Hủy HĐ. "Đang nghiệm thu" mới, lưu đúng chữ này.
+ */
 export const CONTRACT_STATUSES = [
   "Đang review HD",
   "Chờ ký",
   "Đã ký",
   "Đang thực hiện",
-  "Tạm dừng",
+  "Đang nghiệm thu",
   "Hoàn thành",
   "Đã thanh lý",
   "Hủy",
@@ -20,18 +24,36 @@ export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 export const DEFAULT_CONTRACT_STATUS: ContractStatus = "Đang review HD";
 
 /**
- * Mã dịch của các giá trị danh mục tiếng Việt (OGS-73): DB vẫn lưu đúng chữ tiếng Việt; giao diện EN đổi chữ qua
+ * Trạng thái cũ đã bỏ khỏi danh sách chọn (OGS-240: "Tạm dừng" — Mockup V6.3 không có). Anna chốt quy đổi Tạm dừng → Hủy bằng SQL chạy tay
+ * (prisma/sql/manual/2026-12-24-ogs240-tam-dung-sang-huy.sql, chạy sau khi Anna duyệt). Trước khi chạy / sau khi quay lui, dữ liệu cũ vẫn
+ * hiện đúng tên, vẫn lưu lại được khi sửa trường khác, và người sửa tay sang trạng thái mới được.
+ */
+export const LEGACY_CONTRACT_STATUSES = ["Tạm dừng"] as const;
+export type LegacyContractStatus = (typeof LEGACY_CONTRACT_STATUSES)[number];
+/** Mọi chữ Status HĐ hợp lệ trong DB (8 chọn được + chữ cũ). */
+export type AnyContractStatus = ContractStatus | LegacyContractStatus;
+export const ACCEPTED_CONTRACT_STATUSES: readonly AnyContractStatus[] = [...CONTRACT_STATUSES, ...LEGACY_CONTRACT_STATUSES];
+
+/** Lựa chọn của ô Status HĐ: 8 mục; giá trị đang lưu là chữ cũ ("Tạm dừng") thì thêm cuối để ô không bị trống. */
+export function contractStatusChoices(current: string | null | undefined): string[] {
+  const base: string[] = [...CONTRACT_STATUSES];
+  return current && !base.includes(current) && (LEGACY_CONTRACT_STATUSES as readonly string[]).includes(current) ? [...base, current] : base;
+}
+
+/**
+ * Mã dịch của các giá trị danh mục tiếng Việt (OGS-73): DB vẫn lưu đúng chữ tiếng Việt; giao diện đổi chữ qua
  * messages common.finContractStatus / finBillingFrequency / finRevenueRecognition theo mã này. Giá trị lạ → hiện nguyên chữ.
  */
-export const CONTRACT_STATUS_CODE: Record<ContractStatus, string> = {
+export const CONTRACT_STATUS_CODE: Record<AnyContractStatus, string> = {
   "Đang review HD": "REVIEW",
   "Chờ ký": "AWAITING_SIGNATURE",
   "Đã ký": "SIGNED",
   "Đang thực hiện": "IN_PROGRESS",
-  "Tạm dừng": "PAUSED",
+  "Đang nghiệm thu": "ACCEPTING",
   "Hoàn thành": "COMPLETED",
   "Đã thanh lý": "LIQUIDATED",
   "Hủy": "CANCELLED",
+  "Tạm dừng": "PAUSED",
 };
 
 /** Loại HĐ — 2 giá trị. */

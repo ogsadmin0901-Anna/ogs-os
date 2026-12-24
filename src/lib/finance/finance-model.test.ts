@@ -7,13 +7,16 @@ import {
   docMissing,
   expenseSchema,
   invoiceSchema,
+  legacyStatusProblem,
   legSchema,
   legUnverified,
   subCategorySchema,
   parseFinanceInput,
   vendorSchema,
 } from "./finance-model";
-import { parseFinanceTab } from "./finance-catalog";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { CONTRACT_STATUSES, CONTRACT_STATUS_CODE, contractStatusChoices, parseFinanceTab } from "./finance-catalog";
 
 const lit = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 
@@ -149,4 +152,45 @@ test("Định dạng tiền / ngày / %, tìm không dấu", async () => {
   assert.equal(matchSearch("CON00", null, "CON001"), true);
   assert.equal(matchSearch("xyz", "CON001"), false);
   assert.equal(matchSearch("  ", "CON001"), true);
+});
+
+// ---------- OGS-240: Trạng thái HĐ theo Mockup V6.3 ----------
+
+const viMessages = () => JSON.parse(readFileSync(join(process.cwd(), "messages", "vi.json"), "utf8"));
+
+test("OGS-240 AC1/AC2: danh mục 8 Trạng thái HĐ đúng tên hiển thị + đúng thứ tự Mockup V6.3, không có Tạm dừng", () => {
+  const vi = viMessages().common.finContractStatus;
+  assert.deepEqual(
+    CONTRACT_STATUSES.map((s) => vi[CONTRACT_STATUS_CODE[s]]),
+    ["Đang review HĐ", "Đang ký HĐ", "Đã ký HĐ", "Đang thực hiện", "Đang nghiệm thu", "Hoàn thành", "Đã nghiệm thu & thanh lý HĐ", "Hủy HĐ"],
+  );
+  assert.ok(!(CONTRACT_STATUSES as readonly string[]).includes("Tạm dừng"));
+  assert.equal(viMessages().components.finance.frame.tatCaTrangThai, "Tất cả trạng thái");
+  const en = JSON.parse(readFileSync(join(process.cwd(), "messages", "en.json"), "utf8")).common.finContractStatus;
+  for (const code of Object.values(CONTRACT_STATUS_CODE)) assert.ok(en[code] && vi[code], code);
+});
+
+test("OGS-240 AC3: giữ chữ lưu DB, chỉ đổi chữ hiển thị; HĐ cũ Tạm dừng vẫn có tên", () => {
+  const vi = viMessages().common.finContractStatus;
+  const shown = (db: keyof typeof CONTRACT_STATUS_CODE) => vi[CONTRACT_STATUS_CODE[db]];
+  assert.equal(shown("Đang review HD"), "Đang review HĐ");
+  assert.equal(shown("Chờ ký"), "Đang ký HĐ");
+  assert.equal(shown("Đã ký"), "Đã ký HĐ");
+  assert.equal(shown("Đã thanh lý"), "Đã nghiệm thu & thanh lý HĐ");
+  assert.equal(shown("Hủy"), "Hủy HĐ");
+  assert.equal(shown("Tạm dừng"), "Tạm dừng");
+  assert.deepEqual(CONTRACT_STATUSES.slice(0, 4), ["Đang review HD", "Chờ ký", "Đã ký", "Đang thực hiện"], "chữ DB cũ không đổi");
+});
+
+test("OGS-240: ô Status HĐ — HĐ đang Tạm dừng vẫn hiện (thêm cuối), HĐ khác chỉ 8 mục; lưu lại giữ Tạm dừng được, chọn mới thì không", () => {
+  assert.deepEqual(contractStatusChoices(null), [...CONTRACT_STATUSES]);
+  assert.deepEqual(contractStatusChoices("Đã ký"), [...CONTRACT_STATUSES]);
+  assert.deepEqual(contractStatusChoices("Tạm dừng"), [...CONTRACT_STATUSES, "Tạm dừng"]);
+  assert.deepEqual(contractStatusChoices("Lạ"), [...CONTRACT_STATUSES]);
+  assert.equal(parseFinanceInput(contractSchema, { ...CONTRACT, status: "Tạm dừng" }).status, "Tạm dừng");
+  assert.equal(parseFinanceInput(contractSchema, { ...CONTRACT, status: "Đang nghiệm thu" }).status, "Đang nghiệm thu");
+  assert.equal(legacyStatusProblem("Tạm dừng", "Tạm dừng"), null, "sửa trường khác của HĐ cũ");
+  assert.equal(legacyStatusProblem("Tạm dừng", "Đang thực hiện"), null, "đổi sang trạng thái mới");
+  assert.match(legacyStatusProblem(null, "Tạm dừng") ?? "", /Tạm dừng/, "tạo mới");
+  assert.match(legacyStatusProblem("Đã ký", "Tạm dừng") ?? "", /đã bỏ/);
 });
