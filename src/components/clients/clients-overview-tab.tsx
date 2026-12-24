@@ -216,8 +216,9 @@ export function ClientsOverviewTab({
 function Kpi({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-os-line bg-os-surface p-4">
-      <p className="truncate text-[13px] font-medium text-os-muted">{label}</p>
-      <p className="mt-2 text-right text-[22px] font-semibold leading-tight tabular-nums text-os-ink md:text-[24px]">{value}</p>
+      {/* OGS-256: không cắt nhãn; số tiền quá dài thì xuống dòng, không tràn khỏi ô. */}
+      <p className="break-words text-[13px] font-medium text-os-muted">{label}</p>
+      <p className="mt-2 text-right text-[22px] font-semibold leading-tight tabular-nums text-os-ink [overflow-wrap:anywhere] md:text-[24px]">{value}</p>
       {hint && <p className="mt-0.5 text-right text-[12px] text-os-muted">{hint}</p>}
     </div>
   );

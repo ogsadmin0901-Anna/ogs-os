@@ -40,12 +40,11 @@ type Params = Promise<{ spaceId: string }>;
 type SearchParams = Promise<{ tab?: string | string[]; customer?: string | string[]; source?: string | string[] }>;
 
 export default async function CustomersPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
-  const [{ spaceId }, sp, session, t, tRole] = await Promise.all([
+  const [{ spaceId }, sp, session, t] = await Promise.all([
     params,
     searchParams,
     requireAuth(),
     getTranslations("components.clients.screen"),
-    getTranslations("common.v63Nav.role"),
   ]);
   const viewer = await loadClientsViewer(session);
   if (viewer.kind === "none") forbidden();
@@ -59,7 +58,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
 
   return (
     <div className="min-w-0">
-      <p className="text-[12px] font-medium text-os-muted">{tRole(viewer.roleKey)}</p>
+      {/* OGS-256: bỏ dòng tên vai lẻ ("CEO") dưới tiêu đề — mọi khổ màn. */}
       <p data-page-subtitle className="mb-3 text-[13px] text-os-muted">
         {t("moTa")}
       </p>

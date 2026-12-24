@@ -9967,7 +9967,13 @@
         "tenStage": "Stage name",
         "them": "Add",
         "themStage": "Add stage",
-        "dichVuNgungDung": "{name} (inactive)"
+        "dichVuNgungDung": "{name} (inactive)",
+        "loc": "Filter",
+        "locSo": "Filter · {count}",
+        "xong": "Done",
+        "chipTrangThai": "{name} · {count}",
+        "trangThaiThuongVu": "Deal status",
+        "dangChon": "{count} selected"
       },
       "customerFieldsManager": {
         "text": "Text",

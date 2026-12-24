@@ -9967,7 +9967,13 @@
         "tenStage": "Tên giai đoạn",
         "them": "Thêm",
         "themStage": "Thêm giai đoạn",
-        "dichVuNgungDung": "{name} (ngừng dùng)"
+        "dichVuNgungDung": "{name} (ngừng dùng)",
+        "loc": "Lọc",
+        "locSo": "Lọc · {count}",
+        "xong": "Xong",
+        "chipTrangThai": "{name} · {count}",
+        "trangThaiThuongVu": "Trạng thái thương vụ",
+        "dangChon": "đang chọn {count}"
       },
       "customerFieldsManager": {
         "text": "Văn bản",
