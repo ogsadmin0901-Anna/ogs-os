@@ -54,7 +54,7 @@ export const CRM_MENU_ITEMS: readonly CrmMenuItem[] = [
   // Dashboard = Khai thác KH (dashboard lead) + biểu đồ công việc.
   { key: "dashboard", label: "Dashboard", group: "other", webPath: "/dashboard", native: false },
   { key: "search", label: "Tìm kiếm", group: "other", webPath: "/search", native: false },
-  { key: "settings", label: "Cài đặt", group: "other", webPath: "/settings", native: false },
+  // OGS-238: bỏ mục Cài đặt (khớp thanh tab Web — cài đặt space mở từ Hệ thống → Không gian).
 ];
 
 /** Menu theo nhóm sau khi bỏ mục bị ẩn theo quyền (cùng luật với Web); nhóm không còn mục nào bị bỏ. */

@@ -23,6 +23,7 @@ import { CompleteTaskButton } from "@/components/complete-task/complete-task-but
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { withDueTime } from "@/lib/work-item-deadline-model";
 import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
+import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 
 // Drawer phải (portal — SidePanel) của "Việc của tôi": dùng lại chi tiết việc của Calendar (getCalendarTaskDetail +
 // các phần của popup: tiến độ, thời gian, checklist, khối đã xếp) trong khung panel phẳng (PanelSection / FieldRow).
@@ -60,6 +61,12 @@ function DrawerTitle({ entry }: { entry: MyWorkEntry }) {
   );
 }
 
+/** OGS-242: Task (không giao Agent AI) → màn việc gọn; Story / Bug / Epic → trang việc trong không gian. Subtask → việc cha. */
+function openHrefOf(entry: MyWorkEntry): string {
+  const typeName = entry.kind === "item" ? (entry.type?.name ?? null) : undefined;
+  return workItemOpenHref({ spaceId: entry.space.id, workItemId: entry.workItemId, typeName });
+}
+
 function calendarHref(entry: MyWorkEntry): string {
   const base = `/spaces/${entry.space.id}/calendar`;
   return entry.nextBlock ? `${base}?date=${blockDay(entry.nextBlock)}` : base;
@@ -78,7 +85,7 @@ function Fields({ entry, detail, today, onDueSaved }: { entry: MyWorkEntry; deta
       <FieldRow label={entry.kind === "subtask" ? t("viecCha") : t("epic")}>
         {parent ? (
           <Link
-            href={`/spaces/${entry.space.id}/work-items/${parent.id}`}
+            href={entry.kind === "subtask" ? workItemOpenHref({ spaceId: entry.space.id, workItemId: parent.id }) : `/spaces/${entry.space.id}/work-items/${parent.id}`}
             className="block truncate rounded text-[13px] text-slate-700 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
             {parent.key && <span className="mr-1 font-mono text-[11px] text-slate-500">{parent.key}</span>}
@@ -244,7 +251,7 @@ function DrawerBody({ entry, today, onChanged, onDueChanged, focusStatus = false
         {...handlers}
       />
       <div className="mt-3 flex flex-wrap gap-2 pb-4">
-        <Link href={`/spaces/${entry.space.id}/work-items/${entry.workItemId}`} className={LINK_BUTTON}>
+        <Link href={openHrefOf(entry)} className={LINK_BUTTON}>
           <ExternalLink size={13} aria-hidden />
           {isSubtask ? t("moViecCha") : t("moCongViec")}
         </Link>

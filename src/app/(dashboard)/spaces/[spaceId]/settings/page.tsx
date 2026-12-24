@@ -11,9 +11,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { getSpace, updateSpace, deleteSpace } from "@/actions/spaces";
+import { getSpaceSettingsInfo, updateSpace, deleteSpace } from "@/actions/spaces";
 import { getCanDeleteSpace } from "@/actions/space-ownership";
 import { actionErrorMessage } from "@/lib/action-error";
+import { SYSTEM_SPACES_HREF } from "@/lib/spaces/space-config-model";
 
 interface SpaceMember {
   id: string;
@@ -51,11 +52,11 @@ export default function SpaceSettingsPage() {
 
   const fetchData = useCallback(async () => {
     try {
-      const [spaceData, deletable] = await Promise.all([getSpace(spaceId), getCanDeleteSpace(spaceId)]);
+      const [spaceData, deletable] = await Promise.all([getSpaceSettingsInfo(spaceId), getCanDeleteSpace(spaceId)]);
       setCanDelete(deletable);
       if (!spaceData) {
         toast.error(t("spaceNotFound"));
-        router.push("/spaces");
+        router.push(SYSTEM_SPACES_HREF);
         return;
       }
       setSpace(spaceData as SpaceData);
@@ -94,7 +95,7 @@ export default function SpaceSettingsPage() {
     try {
       await deleteSpace(spaceId);
       toast.success(t("spaceDeleted"));
-      router.push("/spaces");
+      router.push(SYSTEM_SPACES_HREF);
     } catch (err) {
       toast.error(actionErrorMessage(err, t("failedToDeleteSpace")));
     } finally {
@@ -114,18 +115,6 @@ export default function SpaceSettingsPage() {
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
-      {/* Back link */}
-      <button
-        type="button"
-        onClick={() => router.push(`/spaces/${spaceId}`)}
-        className="inline-flex items-center gap-1 text-[13px] text-slate-500 hover:text-slate-700 transition-colors"
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        {t("quayLaiKhongGian")}
-      </button>
-
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("caiDatKhongGian")}</h1>
         <p className="mt-1 text-[14px] text-slate-500">

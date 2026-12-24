@@ -8,6 +8,7 @@ import { formatDayMonth, formatMinutes, vnMinuteOfDay, vnYmd } from "@/lib/calen
 import type { MyWorkDoneEntry } from "@/lib/my-work-types";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 
 // "Vừa hoàn thành" của trang Việc của tôi: 10 việc / subtask xong gần nhất — gập mặc định, bấm để mở.
 // Mỗi dòng mở trang công việc (subtask → việc cha). Giờ theo giờ VN (server / trình duyệt cùng chữ).
@@ -47,7 +48,7 @@ export function RecentlyCompleted({ tasks }: { tasks: readonly MyWorkDoneEntry[]
           {tasks.map((task) => (
             <li key={`${task.kind}-${task.id}`}>
               <Link
-                href={`/spaces/${task.space.id}/work-items/${task.workItemId}`}
+                href={workItemOpenHref({ spaceId: task.space.id, workItemId: task.workItemId, typeName: task.typeName })}
                 className="flex items-center gap-2.5 px-4 py-2 text-[12px] transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40"
               >
                 <Check size={14} aria-hidden className="shrink-0 text-emerald-600" />

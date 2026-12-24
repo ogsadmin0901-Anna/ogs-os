@@ -1192,7 +1192,6 @@ export async function createSubItem(data: { title: string; workItemId: string; a
     actor: { id: session.user.id, name: session.user.name },
     item: { id: subtask.id, spaceId: parent.spaceId, title: subtask.title },
     assign: { prevAssigneeId: null, nextAssigneeId: subtask.assigneeId },
-    link: parent.spaceId ? `/spaces/${parent.spaceId}/work-items/${parent.id}` : null,
     workItemId: parent.id,
   });
   if (parent.spaceId) revalidatePath(`/spaces/${parent.spaceId}`);
@@ -1246,7 +1245,6 @@ export async function updateSubItem(id: string, data: Record<string, unknown>) {
       actor: { id: session.user.id, name: session.user.name },
       item: { id: subtask.id, spaceId: workItem.spaceId, title: updated.title },
       assign: { prevAssigneeId: subtask.assigneeId, nextAssigneeId: updated.assigneeId },
-      link: workItem.spaceId ? `/spaces/${workItem.spaceId}/work-items/${workItem.id}` : null,
       workItemId: workItem.id,
     });
   }

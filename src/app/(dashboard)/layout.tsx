@@ -100,7 +100,7 @@ export default async function DashboardLayout({
     getChatLocale(),
   ]);
   // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không hiện.
-  const spaces: ShellSpace[] = userSpaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type }));
+  const spaces: ShellSpace[] = userSpaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type, key: s.key }));
 
   // Menu trái / thanh dưới / tab Home dựng ở máy chủ, dùng chung với GET /me (OGS-166): có vai trò V6.3 → menu theo vai trò (Mockup
   // V6.3); không có → menu cũ 01–09 như trước (app-nav-model.ts).

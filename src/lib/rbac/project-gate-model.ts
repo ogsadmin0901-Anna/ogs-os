@@ -68,9 +68,23 @@ export function isLinkInSpaces(link: string | null | undefined, spaceIds: readon
 }
 
 /**
- * Điều kiện Prisma trên Notification: ẩn thông báo có link trỏ vào space bị chặn (tiêu đề việc của space Dự án không lộ ra chuông /
- * Việc của tôi). Không có space nào → {} (không thêm điều kiện). Giữ thông báo không có link (NOT trên cột nullable sẽ loại nhầm NULL).
- * Cùng luật với isLinkInSpaces.
+ * Thông báo thuộc 1 trong các space `spaceIds`: link trỏ vào space đó, HOẶC việc mà thông báo nói tới nằm trong space đó (link màn việc
+ * gọn "/my-work/<id>" của OGS-242 không chứa id space). `itemSpaceId` = space của việc (null khi thông báo không gắn việc / việc đã xoá).
+ * Cùng luật với notificationOutsideSpacesWhere — dùng cho popup realtime.
+ */
+export function isNotificationInSpaces(
+  row: { link: string | null | undefined; itemSpaceId?: string | null },
+  spaceIds: readonly string[],
+): boolean {
+  if (spaceIds.length === 0) return false;
+  return isLinkInSpaces(row.link, spaceIds) || (!!row.itemSpaceId && spaceIds.includes(row.itemSpaceId));
+}
+
+/**
+ * Điều kiện Prisma trên Notification: ẩn thông báo trỏ vào space bị chặn (tiêu đề việc của space Dự án không lộ ra chuông / Việc của
+ * tôi) — theo link /spaces/<id> VÀ theo space của việc gắn với thông báo (link /my-work/<id>, OGS-242). Không có space nào → {} (không
+ * thêm điều kiện). Giữ thông báo không có link / không gắn việc (NOT trên cột nullable sẽ loại nhầm NULL). Cùng luật với
+ * isNotificationInSpaces.
  */
 export function notificationOutsideSpacesWhere(spaceIds: readonly string[]): Prisma.NotificationWhereInput {
   if (spaceIds.length === 0) return {};
@@ -78,7 +92,12 @@ export function notificationOutsideSpacesWhere(spaceIds: readonly string[]): Pri
     const base = `/spaces/${id}`;
     return [{ link: base }, ...["/", "?", "#"].map((sep) => ({ link: { startsWith: base + sep } }))];
   });
-  return { OR: [{ link: null }, { NOT: { OR: inSpaces } }] };
+  return {
+    AND: [
+      { OR: [{ link: null }, { NOT: { OR: inSpaces } }] },
+      { OR: [{ workItemId: null }, { workItem: { is: { spaceId: { notIn: [...spaceIds] } } } }] },
+    ],
+  };
 }
 
 // ---------- Thông báo "Không có quyền" khi gõ thẳng URL (AC2) ----------

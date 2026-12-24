@@ -463,7 +463,7 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
   const [items, subtasks] = await Promise.all([
     db.workItem.findMany({
       where: { AND: [myReadableItemWhere(session), NOT_EPIC, NOT_DEAL, { assigneeId: userId, status: "DONE" }] },
-      select: { id: true, title: true, taskNumber: true, taskCode: true, updatedAt: true, space: SPACE_SELECT },
+      select: { id: true, title: true, taskNumber: true, taskCode: true, updatedAt: true, space: SPACE_SELECT, workItemType: { select: { name: true } } },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       take: DONE_LIMIT,
     }),
@@ -474,7 +474,9 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
         title: true,
         taskNumber: true,
         updatedAt: true,
-        workItem: { select: { id: true, title: true, taskNumber: true, taskCode: true, space: SPACE_SELECT } },
+        workItem: {
+          select: { id: true, title: true, taskNumber: true, taskCode: true, space: SPACE_SELECT, workItemType: { select: { name: true } } },
+        },
       },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       take: DONE_LIMIT,
@@ -483,7 +485,17 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
   const done: MyWorkDoneEntry[] = [
     ...items.flatMap((row): MyWorkDoneEntry[] =>
       row.space
-        ? [{ kind: "item", id: row.id, key: itemKey(row), title: row.title, space: row.space, parent: null, workItemId: row.id, doneAt: row.updatedAt.toISOString() }]
+        ? [{
+            kind: "item",
+            id: row.id,
+            key: itemKey(row),
+            title: row.title,
+            space: row.space,
+            parent: null,
+            workItemId: row.id,
+            typeName: row.workItemType?.name ?? null,
+            doneAt: row.updatedAt.toISOString(),
+          }]
         : [],
     ),
     ...subtasks.flatMap((row): MyWorkDoneEntry[] => {
@@ -497,6 +509,7 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
         space: parent.space,
         parent: { id: parent.id, key: itemKey(parent), title: parent.title },
         workItemId: parent.id,
+        typeName: parent.workItemType?.name ?? null,
         doneAt: row.updatedAt.toISOString(),
       }];
     }),

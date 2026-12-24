@@ -4,13 +4,13 @@ import { getSpaceMembers } from "@/actions/spaces";
 import { withoutSystemUsers } from "@/lib/system-users-server";
 import { EnterpriseSettings } from "@/components/spaces/enterprise-settings";
 import { requireAuth } from "@/lib/require-auth";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 
 export default async function EnterpriseSettingsPage({ params }: { params: Promise<{ spaceId: string }> }) {
   const { spaceId } = await params;
   const session = await requireAuth();
   // Cài đặt nâng cao = quyền quản lý space (Owner / Admin) — thành viên thường thấy thông báo thay vì trang lỗi.
-  const access = await getSpaceAccess(session, spaceId).catch(() => null);
+  const access = await getSpaceConfigAccess(session, spaceId).catch(() => null);
   if (!access) notFound();
   if (!access.canManage) {
     return (
