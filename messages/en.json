@@ -10423,12 +10423,12 @@
       },
       "userManagement": {
         "searchPlaceholder": "Search name or username…",
-        "allRoles": "All roles",
+        "allRoles": "All account types",
         "addUser": "Add user",
         "colName": "Name",
         "colUsername": "Username",
         "colContact": "Contact",
-        "colRole": "Role",
+        "colRole": "Account type",
         "colRoleHint": "System permission",
         "colStatus": "Status",
         "colCreated": "Created",
@@ -10454,7 +10454,7 @@
         "fieldUsername": "Username",
         "fieldPassword": "Password",
         "fieldPasswordKeep": "Password (leave empty to keep current)",
-        "fieldRole": "Role",
+        "fieldRole": "Account type",
         "roleChangeNeedsPermission": "— changing roles needs the change-role permission",
         "cancel": "Cancel",
         "saving": "Saving…",
@@ -10472,14 +10472,14 @@
         "salaryHint": "Personal salary access (only the CEO can turn it on / off)",
         "salaryEnabled": "Salary access granted to {name}",
         "salaryDisabled": "Personal salary access revoked for {name}",
-        "fieldV63Role": "V6.3 role",
+        "fieldV63Role": "Role",
         "v63RoleUnset": "Not assigned",
         "v63RoleCeoOnly": "Only the CEO can assign the CEO role",
         "v63RoleCeoLocked": "This person is the CEO — only the CEO can assign or remove the CEO role",
-        "v63RoleReadonly": "Only the CEO or an Admin can change the V6.3 role",
-        "v63RoleBot": "System accounts don't get a V6.3 role",
-        "v63RoleUpdated": "Changed {name}'s V6.3 role to {role} — they reload the page to see the new menu",
-        "v63RoleFailed": "Couldn't change the V6.3 role"
+        "v63RoleReadonly": "Only the CEO or an Admin can change the role",
+        "v63RoleBot": "System accounts don't get a role",
+        "v63RoleUpdated": "Changed {name}'s role to {role} — they reload the page to see the new menu",
+        "v63RoleFailed": "Couldn't change the role"
       },
       "userActivity": {
         "column": "Activity",
@@ -13056,6 +13056,9 @@
         "calendar": "Calendar",
         "attendance": "Attendance & OT",
         "clients": "Clients",
+        "commerce": "Commerce Operations",
+        "goals": "Goals",
+        "products": "Products",
         "finance": "Finance",
         "people": "People",
         "data-hub": "System",
@@ -13069,7 +13072,9 @@
         "mgr": "Commercial Manager",
         "staff": "Commercial Staff",
         "fin": "Finance",
-        "ppl": "People"
+        "ppl": "People",
+        "finppl": "Finance & HR",
+        "salesops": "Sales & Operation"
       }
     },
     "workArea": {
@@ -14255,10 +14260,9 @@
     "chiCeoDoiDangNhapTaiKhoanLuong": "Only the CEO or an Admin can change the password or username of a CEO account or an account with salary access",
     "viecDaCoNguoiNhan": "The task already has a new assignee or is closed — removed from the queue",
     "chiCeoGanVaiTroCeo": "Only the CEO can assign or remove the CEO role, the salary-view permission and the salary-grant permission",
-    "chiCeoAdminDoiVaiTroMoi": "Only the CEO or an Admin can change the V6.3 role",
-    "vaiTroMoiGanOCot": "V6.3 roles (CEO, Commercial Manager, Commercial Staff, Finance, People) are set in the user's V6.3 role field, not here",
-    "vaiTroMoiKhongHopLe": "Invalid V6.3 role",
-    "botKhongGanVaiTroMoi": "System accounts (bots) can't have a V6.3 role",
+    "chiCeoAdminDoiVaiTroMoi": "Only the CEO or an Admin can change the role",
+    "vaiTroMoiGanOCot": "The CEO, Commercial Manager, Commercial Staff, Finance, People and Finance & HR roles are set in the user's Role field, not here",
+    "botKhongGanVaiTroMoi": "System accounts (bots) can't have a role",
     "khongTimThayTeamHoac": "Team not found or archived",
     "tenTeamLaBatBuoc": "Team name is required",
     "khoaQuyenKhongCoTrong": "This permission key isn't in the catalog",
@@ -14505,6 +14509,7 @@
     "draftDiemKhongHopLe": "Invalid score — choose Used as is, Edited or Wrong",
     "draftKhongTimThayFile": "DRAFT file not found",
     "draftChiFileBaoGia": "Only quotation files can be added to Quotation",
-    "draftFileDaTaoPhienBan": "This file already created version v{version}"
+    "draftFileDaTaoPhienBan": "This file already created version v{version}",
+    "vaiTroChuaTaoTrenHeThong": "This role hasn't been created in the system yet — ask an admin to run the role SQL file, then try again"
   }
 }

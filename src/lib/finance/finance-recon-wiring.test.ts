@@ -21,8 +21,9 @@ test("AC4: quyền riêng chỉ cấp cho ceo, v63_ceo, v63_fin, accountant — 
     .filter(([, keys]) => keys.includes("finance.recon.view"))
     .map(([role]) => role)
     .sort();
-  assert.deepEqual(holders, ["accountant", "ceo", "v63_ceo", "v63_fin"]);
-  assert.deepEqual(Object.keys(FINANCE_RECON_GRANTS).sort(), holders);
+  // OGS-226: vai gộp Tài chính & Nhân sự có quyền của Finance (cấp qua file SQL vai gộp, không nằm trong FINANCE_RECON_GRANTS).
+  assert.deepEqual(holders, ["accountant", "ceo", "v63_ceo", "v63_fin", "v63_finppl"]);
+  assert.deepEqual(Object.keys(FINANCE_RECON_GRANTS).sort(), holders.filter((r) => r !== "v63_finppl"));
   const grantsOf = (role: string) => ({ isAdmin: false, isSystem: false, keys: new Set<string>(DEFAULT_ROLE_GRANTS[role] ?? []), v63Role: null });
   for (const role of ["hr", "hr_admin", "v63_mgr", "v63_staff", "v63_ppl", "qa", "dev", "sale", "operation"]) {
     assert.equal(hasPermission(grantsOf(role), "finance.recon.view"), false, role);

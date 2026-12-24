@@ -39,12 +39,8 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "components.sales.reports.reportsFrame.", words: ["lead"] },
   // OGS-131: hộp bàn giao dùng đúng nhãn spec "Bàn giao deal sang dự án" (Thiên An chốt 11/12).
   { prefix: "components.crm.deals.dealHandoverDialog.", words: ["deal"] },
-  // OGS-166: tên mục menu / vai trò V6.3 đúng nguyên văn Mockup V6.3 + spec (Anna 19/12): "CEO Overview", "Clients", "Commercial
-  // Operations", "People", "Notification", "Bản đồ module & quyền", "Commercial Manager / Staff", "khách team mình", "Client / Brand".
-  { prefix: "common.v63Nav.", words: V63_NAMES },
-  { prefix: "common.nav.page.", words: V63_NAMES },
-  { prefix: "components.breadcrumb.", words: V63_NAMES },
-  { prefix: "components.os.mobileTabBar.tabs.", words: V63_NAMES },
+  // OGS-166: tên vai trò V6.3 trong danh mục quyền. OGS-226 (Anna 23/12): khung app (menu, thanh dưới, menu Tài khoản, tiêu đề trang,
+  // đường dẫn trang — VI_MENU_PREFIXES) Việt hoá hết, không còn ngoại lệ tên mục / tên vai.
   { prefix: "common.permissionCatalog.", words: V63_NAMES },
   { prefix: "serverErrors.", words: V63_NAMES },
   // OGS-201: tên 9 tab Finance đúng nguyên văn Mockup V6.3 màn W09 (Anna 20/12) + "Client" / "Brand" của bộ lọc chung.
@@ -66,9 +62,8 @@ const ALLOWED_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string
   { prefix: "components.home.notices.tab.", words: ["company", "info", "market", "update"] },
   // OGS-208: loại mục "Live" (ca livestream) trên trang Lịch — đúng nhãn Mockup V6.3 màn W14 (Việc / Việc con / Sự kiện / Live).
   { prefix: "components.calendar.w14.", words: ["live"] },
-  // OGS-214: tên mục / tab đúng nguyên văn spec khung V6.3 (Anna 22/12): "Team của tôi", "Agent Control" (menu Account), tab "Board"
-  // của Lịch, tab "Admin" của trang Gửi góp ý.
-  { prefix: "components.accountMenu.", words: [...V63_NAMES, "control"] },
+  // OGS-214: tên mục / tab đúng nguyên văn spec khung V6.3 (Anna 22/12): "Team của tôi" (trang), tab "Board" của Lịch, tab "Admin" của
+  // trang Gửi góp ý. Menu Tài khoản thuộc khung app — không ngoại lệ (OGS-226).
   { prefix: "app.dashboard.team.page.", words: V63_NAMES },
   // OGS-224: màn Team của tôi — "team", "People" đúng tên mục menu V6.3.
   { prefix: "components.myTeam.", words: V63_NAMES },
@@ -144,4 +139,29 @@ test("englishWordsInVi: câu không dấu có từ tiếng Anh trùng âm tiết
 
 test("stripIcu giữ chữ trong nhánh plural / select", () => {
   assert.match(stripIcu("{n, plural, one {# item} other {# items}}"), /items/);
+});
+
+test("OGS-226: khung app kiểm chặt — Finance / Clients / People / Notification không còn được giữ nguyên ở menu", () => {
+  assert.deepEqual(englishWordsInVi("Trang chủ Finance", { menu: true }), ["Finance"]);
+  assert.deepEqual(englishWordsInVi("Trang chủ Finance"), []);
+  assert.deepEqual(englishWordsInVi("Notification", { menu: true }), ["Notification"]);
+  // Tên riêng vẫn giữ: Company Hub, Chat, CEO, OT.
+  assert.deepEqual(englishWordsInVi("Company Hub · Chat · Tổng quan CEO · Chấm công & OT", { menu: true }), []);
+  const vi = JSON.parse(readFileSync(join(root, "messages", "vi.json"), "utf8")) as MessageTree;
+  const nav = (vi.common as MessageTree).v63Nav as MessageTree;
+  assert.deepEqual(Object.values(nav.label as MessageTree), [
+    "Tổng quan CEO", "Trang chủ", "Trang chủ Tài chính", "Trang chủ Nhân sự", "Công việc", "Lịch", "Chấm công & OT", "Khách hàng",
+    // OGS-226 v2: 3 mục của menu Kinh doanh & Vận hành.
+    "Vận hành thương mại", "Mục tiêu", "Sản phẩm",
+    "Tài chính", "Nhân sự", "Hệ thống", "Company Hub", "Chat", "Thông báo", "Gửi góp ý",
+  ]);
+});
+
+test("OGS-226 v3: tên vai VI là \"Kinh doanh & Vận hành\" — \"Sales & Operation\" không còn được giữ nguyên (bị bắt ở mọi màn)", () => {
+  assert.deepEqual(englishWordsInVi("Sales & Operation", { menu: true }), ["Sales", "Operation"]);
+  assert.deepEqual(englishWordsInVi("Sales & Operation"), ["Sales", "Operation"]);
+  assert.deepEqual(englishWordsInVi("Kinh doanh & Vận hành", { menu: true }), []);
+  const vi = JSON.parse(readFileSync(join(root, "messages", "vi.json"), "utf8")) as MessageTree;
+  const role = ((vi.common as MessageTree).v63Nav as MessageTree).role as MessageTree;
+  assert.equal(role.salesops, "Kinh doanh & Vận hành");
 });

@@ -45,7 +45,8 @@ const actorOf = (role: V63Role | null, extra: PermissionKey[] = []) => {
 
 test("AC2: chỉ Commercial Staff gửi OT; Manager, CEO, Finance, People, người chưa có vai bị chặn", () => {
   const allowed = V63_ROLES.filter((r) => canSubmitOt(actorOf(r)));
-  assert.deepEqual(allowed, ["staff"]);
+  // OGS-226 v2: Sales & Operation dựng trên Nhân viên kinh doanh → gửi OT như Staff.
+  assert.deepEqual(allowed, ["staff", "salesops"]);
   assert.equal(canSubmitOt(actorOf(null)), false);
   // Có khoá ot.submit (cấp riêng / Admin bypass) mà không phải Staff → vẫn chặn.
   assert.equal(canSubmitOt(actorOf("mgr", ["ot.submit"])), false);
@@ -58,12 +59,15 @@ test("cấp duyệt theo vai: Manager → mgr, People → hr, CEO → ceo; Staff
   assert.equal(approveLevelOf(actorOf("ceo")), "ceo");
   assert.equal(approveLevelOf(actorOf("staff")), null);
   assert.equal(approveLevelOf(actorOf("fin")), null);
+  assert.equal(approveLevelOf(actorOf("finppl")), "hr");
+  assert.equal(approveLevelOf(actorOf("salesops")), null);
   assert.equal(approveLevelOf(actorOf("staff", ["ot.approve"])), null);
 });
 
 test("AC9: báo cáo / xuất Excel chỉ People và CEO; khoá kỳ chỉ People", () => {
-  assert.deepEqual(V63_ROLES.filter((r) => canViewOtReport(actorOf(r))), ["ceo", "ppl"]);
-  assert.deepEqual(V63_ROLES.filter((r) => canLockOtPeriod(actorOf(r))), ["ppl"]);
+  // OGS-226: vai gộp Tài chính & Nhân sự qua được mọi chỗ kiểm vai People.
+  assert.deepEqual(V63_ROLES.filter((r) => canViewOtReport(actorOf(r))), ["ceo", "ppl", "finppl"]);
+  assert.deepEqual(V63_ROLES.filter((r) => canLockOtPeriod(actorOf(r))), ["ppl", "finppl"]);
   assert.equal(canViewOtReport(actorOf("fin", ["ot.report"])), false);
 });
 

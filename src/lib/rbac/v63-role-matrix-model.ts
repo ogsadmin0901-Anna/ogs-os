@@ -24,7 +24,8 @@ export const V63_MATRIX_COLUMNS: readonly { key: V63MatrixColumn; anyOf: readonl
   { key: "approvals", anyOf: ["task.approve_submit", "task.approve_final"] },
 ];
 
-export type V63RoleGrantMap = Readonly<Record<`v63_${V63Role}`, readonly string[]>>;
+/** Thiếu vai (vd vai gộp chưa tạo trong DB) = không có quyền nào. */
+export type V63RoleGrantMap = Readonly<Partial<Record<`v63_${V63Role}`, readonly string[]>>>;
 
 export interface V63RoleMatrix {
   roles: readonly V63Role[];

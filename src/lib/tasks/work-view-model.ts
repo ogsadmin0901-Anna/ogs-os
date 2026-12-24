@@ -8,13 +8,14 @@ import {
   type WorkAreaValue,
   type WorkWorkspaceValue,
 } from "@/lib/tasks/task-area-model";
+import { v63GroupRoleKeys } from "@/lib/rbac/v63-model";
 
 // OGS-174 — Quyền XEM việc theo Không gian (bảng quyền V6.3). Luật THUẦN (không import db) dùng chung mọi đường đọc việc:
 // readableWorkItemWhere / loadVisibleWorkItem, filterVisibleWorkItems, Lịch, Tất cả việc, Việc của tôi, tìm kiếm, số đếm, API /api/v1/tasks.
 // Lớp này CHỒNG LÊN luật cũ (thành viên space + Mức bảo mật + luật HR & FIN của OGS-148), không thay. Test: work-view-model.test.ts.
 //
-// Vai trò (spec mục 8 + Anna chốt 19/12): CEO = role "ceo" / "v63_ceo" hoặc Admin hệ thống · Finance = kế toán / v63_fin · People = HR
-// Admin / v63_ppl · Manager = Commercial Manager (v63_mgr của OGS-166 — KHÔNG suy ra từ trưởng phòng HR) · Staff = người còn lại.
+// Vai trò (spec mục 8 + Anna chốt 19/12; OGS-226 bỏ vai cũ — chỉ đọc vai V6.3): CEO = v63_ceo hoặc Admin hệ thống · Finance = v63_fin /
+// v63_finppl · People = v63_ppl / v63_finppl · Manager = Commercial Manager (v63_mgr của OGS-166 — KHÔNG suy ra từ trưởng phòng HR) · Staff = người còn lại.
 // Nhiều vai trò → hợp quyền. Bot (enum SYSTEM) giữ luật cũ (không áp lớp này).
 //
 // Team = bảng teams V6.3 (OGS-166), KHÔNG phải phòng ban HR (Anna chốt 19/12): team của người = User.team_id; team của Manager = các team
@@ -84,7 +85,9 @@ export function viewGroupsOf(input: { isAdmin: boolean; roleKeys: readonly strin
   if (input.roleKeys.some((k) => PEOPLE_ROLE_KEYS.includes(k))) groups.push("people");
   if (input.roleKeys.some((k) => MANAGER_ROLE_KEYS.includes(k))) groups.push("manager");
   const special = new Set([...FINANCE_ROLE_KEYS, ...PEOPLE_ROLE_KEYS, ...MANAGER_ROLE_KEYS]);
-  if (input.roleKeys.length === 0 || input.roleKeys.some((k) => !special.has(k))) groups.push("staff");
+  // OGS-226: có vai V6.3 → chỉ xét role v63_* (vai cũ như Kế toán / HR không còn kéo thêm nhóm Staff).
+  const groupKeys = v63GroupRoleKeys(input.roleKeys);
+  if (groupKeys.length === 0 || groupKeys.some((k) => !special.has(k))) groups.push("staff");
   return groups;
 }
 

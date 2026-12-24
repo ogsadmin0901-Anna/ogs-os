@@ -25,30 +25,43 @@ import {
 
 test("Không gian theo vai trò (spec mục 8, AC6)", () => {
   assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: [] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  // OGS-201 (bảng quyền mục 8): CEO (cũ / V6.3) không tạo việc FIN — chỉ xem / duyệt; có thêm vai Finance thì được.
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["ceo"] }), ["CLIENTS", "PEOPLE", "INTERNAL"]);
+  // OGS-201 (bảng quyền mục 8): CEO không tạo việc FIN — chỉ xem / duyệt; có thêm vai Finance thì được.
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo"] }), ["CLIENTS", "PEOPLE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["ceo", "accountant"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: ["ceo"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  // Staff / Manager / chưa có vai trò: Clients + Nội bộ.
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["staff"] }), ["CLIENTS", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: [] }), ["CLIENTS", "INTERNAL"]);
-  // Kế toán: Finance, Clients, Nội bộ.
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["accountant"] }), ["CLIENTS", "FINANCE", "INTERNAL"]);
-  // HR Admin: People, Nội bộ (không Clients).
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["hr_admin"] }), ["PEOPLE", "INTERNAL"]);
-  // Nhiều vai trò → gộp.
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["hr_admin", "sale"] }), ["CLIENTS", "PEOPLE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["hr_admin", "accountant"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo", "v63_fin"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: ["v63_ceo"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  // Staff / Manager / Sales & Operation / chưa có vai trò: Clients + Nội bộ.
+  for (const keys of [["v63_staff"], ["v63_mgr"], ["v63_salesops"], ["dev"], []]) {
+    assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: keys }), ["CLIENTS", "INTERNAL"], keys.join());
+  }
+  // Tài chính: Finance, Clients, Nội bộ. Nhân sự: People, Nội bộ (không Clients). Vai gộp: cả hai.
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl"] }), ["PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+});
+
+test("OGS-226 (bỏ vai cũ): chỉ đọc vai V6.3 — vai cũ không còn cho Không gian, không kéo thêm Không gian của Staff", () => {
+  // Vai cũ không kèm vai V6.3 → như người chưa có vai (Clients + Nội bộ).
+  for (const keys of [["ceo"], ["accountant"], ["hr_admin"], ["hr"], ["sale"], ["operation"]]) {
+    assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: keys }), ["CLIENTS", "INTERNAL"], keys.join());
+  }
+  // Có vai V6.3 → role cũ đi kèm không đổi gì (Nhân sự + HR cũ / Operation cũ vẫn không có Clients).
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl", "hr_admin"] }), ["PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl", "operation"] }), ["PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl", "operation", "accountant"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_salesops", "sale", "operation"] }), ["CLIENTS", "INTERNAL"]);
+  // CEO cũ + Tài chính V6.3 → như Tài chính (không còn là CEO).
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["ceo", "v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL"]);
 });
 
 test("OGS-201: CEO không kèm vai Finance, không phải Admin → việc FIN chỉ xem / duyệt", () => {
-  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["ceo"] }), true);
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["v63_ceo"] }), true);
   assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["v63_ceo", "dev"] }), true);
-  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["ceo", "v63_fin"] }), false);
-  assert.equal(isFinanceTaskReadOnly({ isAdmin: true, roleKeys: ["ceo"] }), false);
-  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["accountant"] }), false);
-  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["hr_admin"] }), false);
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["v63_ceo", "v63_fin"] }), false);
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: true, roleKeys: ["v63_ceo"] }), false);
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["v63_fin"] }), false);
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["v63_ppl"] }), false);
+  // OGS-226: vai CEO cũ không còn được nhận là CEO.
+  assert.equal(isFinanceTaskReadOnly({ isAdmin: false, roleKeys: ["ceo"] }), false);
 });
 
 test("workspace suy ra từ Không gian", () => {
@@ -60,9 +73,12 @@ test("workspace suy ra từ Không gian", () => {
   assert.equal(workspaceFor("INTERNAL", { spaceKey: " ogs " }), "ai_os");
   assert.equal(workspaceFor("INTERNAL", { spaceKey: "PRJ" }), "business");
   assert.equal(workspaceFor("INTERNAL", {}), "business");
-  assert.equal(isFinanceCreator({ isAdmin: false, roleKeys: ["accountant"] }), true);
-  assert.equal(isFinanceCreator({ isAdmin: false, roleKeys: ["accountant", "ceo"] }), false);
-  assert.equal(isFinanceCreator({ isAdmin: true, roleKeys: ["accountant"] }), false);
+  assert.equal(isFinanceCreator({ isAdmin: false, roleKeys: ["v63_fin"] }), true);
+  assert.equal(isFinanceCreator({ isAdmin: false, roleKeys: ["v63_finppl"] }), true);
+  assert.equal(isFinanceCreator({ isAdmin: false, roleKeys: ["v63_fin", "v63_ceo"] }), false);
+  assert.equal(isFinanceCreator({ isAdmin: true, roleKeys: ["v63_fin"] }), false);
+  // OGS-226: Kế toán cũ không kèm vai Tài chính V6.3 → không còn là người tạo việc Tài chính.
+  assert.equal(isFinanceCreator({ isAdmin: false, roleKeys: ["accountant"] }), false);
 });
 
 test("Không gian suy từ space (đường tạo cũ + gán dữ liệu cũ)", () => {
