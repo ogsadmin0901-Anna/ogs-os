@@ -61,7 +61,7 @@ test("chatTranslator: thay {biến}, EN khác VI, ngôn ngữ lạ → VI", () =
   assert.equal(chatTranslator("en")("project.members", { n: 3 }), "3 members");
   assert.equal(chatTranslator("vi")("issue.forbidden"), "Không có quyền xem việc này");
   assert.equal(chatTranslator("vi")("issue.notFound"), "Không tìm thấy việc");
-  assert.equal(chatTranslator("vi")("external.empty"), "Chưa gắn kênh ngoài");
+  assert.equal(chatTranslator("vi")("external.empty"), "Chưa gắn nhóm ngoài");
   assert.equal(chatTranslator("vi")("khong.co"), "khong.co");
   assert.equal(normalizeChatLocale("en"), "en");
   assert.equal(normalizeChatLocale("fr"), "vi");

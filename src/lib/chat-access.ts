@@ -29,7 +29,7 @@ export interface ChannelInfo {
 const CHANNEL_INFO_SELECT = { id: true, type: true, createdById: true, projectId: true } as const;
 
 export async function loadChannel(channelId: unknown): Promise<ChannelInfo> {
-  const id = assertId(channelId, "Mã kênh");
+  const id = assertId(channelId, "Mã nhóm");
   const channel = await db.chatChannel.findUnique({ where: { id }, select: CHANNEL_INFO_SELECT });
   if (!channel) throw new ActionError("Channel not found");
   return channel;

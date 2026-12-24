@@ -10,12 +10,12 @@ import { FinanceDashboard } from "@/components/finance/finance-dashboard";
 import { FinanceTasksTab } from "@/components/finance/finance-tasks-tab";
 import { ArApTab, ReconciliationTab } from "@/components/finance/recon-arap-tabs";
 import { canViewFinanceRecon, financeViewerOf } from "@/lib/finance/finance-access";
-import { isLineStatus } from "@/lib/finance/finance-formulas";
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
 import { loadPeriodLogRows, loadPnlView } from "@/lib/finance/pnl-queries";
 import {
+  FINANCE_HIDDEN_TABS,
   FINANCE_PLACEHOLDER_TABS,
   FINANCE_RECON_TABS,
   FINANCE_TABS,
@@ -70,7 +70,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   const locale = await getFinLocale();
   const t = finMessages(locale);
   const [tTab, tSub] = await Promise.all([getTranslations("common.financeTab"), getTranslations("common.financeSub")]);
-  const tabs = FINANCE_TABS.filter((x) => canRecon || !FINANCE_RECON_TABS.includes(x.key)).map((x) => ({
+  // OGS-250: tab ẩn (Mô hình tài chính 2027) không lên thanh tab — chỉ gỡ khỏi giao diện.
+  const tabs = FINANCE_TABS.filter((x) => canRecon || !FINANCE_RECON_TABS.includes(x.key))
+    .filter((x) => !FINANCE_HIDDEN_TABS.includes(x.key))
+    .map((x) => ({
     key: x.key,
     label: tTab(x.key),
     href: financeHref({ tab: x.key, sub: null }, filters, defaults),
@@ -99,6 +102,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
         newExpenseHref: viewer.canManage ? newHref("expense", "expenses") : null,
         // OGS-249: Nhập Excel hóa đơn — ai được Nhập Thu thì được nhập.
         importInvoices: viewer.canManage && loc.tab === "revenue" && loc.sub === "invoices",
+        // OGS-250: Nhập sao kê Excel (file theo cột sheet 05) — chỉ finance.manage, tab Giao dịch ngân hàng.
+        importBank: viewer.canManage && loc.tab === "bank",
       }}
       tabs={tabs}
       activeTab={loc.tab}
@@ -158,7 +163,8 @@ async function renderTab(
     case "bank":
       return <BankTab rows={await loadBankRowsFor(filters)} canManage={canManage} inFrame />;
     case "reconciliation": {
-      const view = await loadReconciliation({ from: filters.from, to: filters.to, status: isLineStatus(filters.status) ? filters.status : null });
+      // OGS-250: bảng A + bảng B của sheet 06, không bộ lọc. Lựa chọn của form thêm dòng khớp chỉ nạp khi có finance.manage.
+      const view = await loadReconciliation({ withOptions: canManage });
       return <ReconciliationTab view={view} canManage={canManage} />;
     }
     case "arap":

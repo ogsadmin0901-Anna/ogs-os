@@ -9,7 +9,9 @@ import { pnlByMonth, type DashboardView, type DashPnl } from "@/lib/finance/fina
 import type { FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { scopeValueMatches } from "@/lib/finance/finance-filter-model";
 import { ymd, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
-import { loadPeriodRows, loadVendorRows } from "@/lib/finance/finance-queries";
+import { loadPeriodRows, loadReconciliation, loadVendorRows } from "@/lib/finance/finance-queries";
+import { SHEET05_NAME, sheet05ExportColumns, sheet05ExportRow } from "@/lib/finance/bank-sheet05-model";
+import { SHEET06_NAME, SHEET06B_SHEET_NAME, sheet06AExportColumns, sheet06AExportRow, sheet06BExportColumns, sheet06BExportRow } from "@/lib/finance/bank-sheet06-model";
 import { andWhere, dbDay, expenseScope, invoiceScope, PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
 import {
   loadBankRowsFor,
@@ -306,13 +308,16 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
       return [expenseSheet(ctx, sheetName, await loadExpenseRowsFor(f, null), false)];
     }
     case "bank": {
+      // OGS-250: đúng 25 cột sheet "05 Bank Transactions" như bảng, tên sheet = tên sheet 05 → tải lên lại (Nhập sao kê) đọc đúng sheet.
       const rows = await loadBankRowsFor(f);
+      return [{ name: SHEET05_NAME, columns: sheet05ExportColumns(), rows: rows.map((r) => sheet05ExportRow(r.sheet)) }];
+    }
+    case "reconciliation": {
+      // OGS-250: bảng A (13 cột) + bảng B (10 cột) của sheet "06 Bank Reconciliation" — 2 sheet, không bộ lọc (như màn hình).
+      const view = await loadReconciliation({ withOptions: false });
       return [
-        {
-          name: sheetName,
-          columns: [col(t("col.ma"), "text", 16), col(t("col.ngay"), "date"), col(t("col.chieu"), "text", 8), col(t("col.soTien"), "money"), col(t("col.daNoiChangThu"), "money"), col(t("col.doiTac"), "text", 28), col(t("col.noiDung"), "text", 36)],
-          rows: rows.map((r) => [r.code, r.date, tc(`bankDirection.${r.direction}`), r.amount, r.direction === "IN" ? r.legAmount : null, r.counterparty, r.content]),
-        },
+        { name: SHEET06_NAME, columns: sheet06AExportColumns(), rows: view.matches.map((m) => sheet06AExportRow(m.record)) },
+        { name: SHEET06B_SHEET_NAME, columns: sheet06BExportColumns(), rows: view.months.map((m) => sheet06BExportRow(m.record)) },
       ];
     }
     case "pnl": {
@@ -415,8 +420,8 @@ async function bankSheets(ctx: ExportContext): Promise<ExportSheet[]> {
         account: true,
         counterparty: true,
         content: true,
-        legs: { select: { invoice: { select: { code: true } } } },
-        expenses: { select: { code: true } },
+        // OGS-250: mã chứng từ đã khớp đọc theo bảng khớp (Đối soát) — gồm dòng "OS (cũ)" chuyển từ chặng thu / khoản chi.
+        matches: { select: { docCode: true, invoice: { select: { code: true } }, expense: { select: { code: true } } }, orderBy: { code: "asc" } },
       },
       orderBy: [{ date: "asc" }, { code: "asc" }],
     }),
@@ -433,7 +438,7 @@ async function bankSheets(ctx: ExportContext): Promise<ExportSheet[]> {
       account: x.account,
       counterparty: x.counterparty,
       content: x.content,
-      matched: [...x.legs.map((l) => l.invoice.code), ...x.expenses.map((e) => e.code)],
+      matched: [...new Set(x.matches.map((m) => m.invoice?.code ?? m.expense?.code ?? m.docCode))],
     })),
   );
   return [
@@ -477,13 +482,13 @@ async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<E
     db.finExpense.findMany({
       // Chỉ khoản chi Ghi P&L (OGS-203) — như tab P&L / Dashboard.
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE, expenseScope(f)),
-      select: { date: true, amountExVat: true, contractId: true, costCenter: { select: { code: true } } },
+      select: { date: true, amountExVat: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
   ]);
   const pnl = pnlByMonth(
     monthsInRange(f.from, f.to),
     invoices.map((i) => ({ issueDate: ymd(i.issueDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
-    expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null })),
+    expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
   );
   return pnlSheetOf(ctx, pnl);
 }

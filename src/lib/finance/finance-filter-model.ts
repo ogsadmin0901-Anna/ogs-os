@@ -94,7 +94,7 @@ const NONE_FIELDS: FilterFields = { scope: false, status: null, dates: false };
  *  - Revenue & Invoice: Hóa đơn — cả 4 (theo ngày hóa đơn); Hợp đồng / Phụ lục — Client, Brand, Status (không có ngày chung).
  *  - Expense & Payment: Khoản chi — cả 4 (theo ngày chi); Nhà cung cấp — không ô nào (danh mục).
  *  - Bank Transactions: From–To (giao dịch NH không gắn dự án).
- *  - Bank Reconciliation (OGS-202): Line Status + From–To (theo ngày giao dịch NH; không gắn dự án nên không có Client / Brand).
+ *  - Bank Reconciliation: OGS-250 — không ô nào (bảng A / B của sheet 06 hiện đủ dòng; API v1 vẫn nhận From–To + status riêng).
  *  - AR & AP Tracker (OGS-202): Client, Brand (tuổi nợ tính tới hôm nay — không có From–To, không có Status).
  *  - P&L: Client, Brand (kỳ tháng / quý / năm chọn trong tab); Khóa kỳ — không ô nào.
  *  - Tab "Đang xây dựng": không ô nào.
@@ -114,7 +114,7 @@ export function filterFieldsOf(loc: FinanceLocation): FilterFields {
     case "bank":
       return { scope: false, status: null, dates: true };
     case "reconciliation":
-      return { scope: false, status: "line", dates: true };
+      return NONE_FIELDS;
     case "arap":
       return { scope: true, status: null, dates: false };
     case "pnl":

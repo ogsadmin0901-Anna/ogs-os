@@ -211,6 +211,35 @@ export function MoneyField({ label, value, onChange, className }: { label: strin
   );
 }
 
+/** OGS-250: ô tiền VND được âm (số dư sao kê, Opening / Closing): gõ "-" ở đầu để nhập số âm. Rỗng → null. */
+export function SignedMoneyField({ label, value, onChange, className }: { label: string; value: number | null; onChange: (v: number | null) => void; className?: string }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.finance.financeUi");
+  const id = useId();
+  const [negOnly, setNegOnly] = useState(false);
+  const shown = value === null ? (negOnly ? "-" : "") : `${value < 0 ? "-" : ""}${formatVnd(Math.abs(value), locale)}`;
+  return (
+    <FormField label={label} htmlFor={id} className={className}>
+      <div className="relative">
+        <input
+          id={id}
+          inputMode="numeric"
+          value={shown}
+          onChange={(e) => {
+            const raw = e.target.value.trim();
+            const neg = raw.startsWith("-");
+            const digits = raw.replace(/\D/g, "").slice(0, 16);
+            setNegOnly(neg && !digits);
+            onChange(digits ? (neg ? -Number(digits) : Number(digits)) : null);
+          }}
+          className={cn(OS_INPUT_CLASS, "pr-7 text-right tabular-nums")}
+        />
+        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">{t("d")}</span>
+      </div>
+    </FormField>
+  );
+}
+
 /** Ô VAT%: số 0–100, có số lẻ. Rỗng → null. */
 export function PercentField({ label, value, onChange, className, placeholder }: { label: string; value: string; onChange: (v: string) => void; className?: string; placeholder?: string }) {
   const id = useId();

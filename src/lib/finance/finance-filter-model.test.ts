@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FINANCE_PLACEHOLDER_TABS, FINANCE_RECON_TABS, FINANCE_TABS, parseFinanceLocation, subtabsOf } from "./finance-catalog";
+import { FINANCE_HIDDEN_TABS, FINANCE_PLACEHOLDER_TABS, FINANCE_RECON_TABS, FINANCE_TABS, parseFinanceLocation, subtabsOf } from "./finance-catalog";
 import {
   FIN_NONE,
   contractStatusOfCode,
@@ -34,6 +34,11 @@ test("AC6: đúng 9 tab đúng thứ tự; 1 tab Đang xây dựng (OGS-202 làm
   assert.deepEqual(subtabsOf("dashboard"), []);
 });
 
+test("OGS-250: tab Mô hình tài chính 2027 ẩn khỏi thanh tab, link thẳng vẫn mở được (giữ code)", () => {
+  assert.deepEqual([...FINANCE_HIDDEN_TABS], ["model2027"]);
+  assert.equal(parseFinanceLocation("model2027").tab, "model2027");
+});
+
 test("AC6: link cũ ?tab=… mở đúng chỗ mới; tab lạ / thiếu → Dashboard; mục con lạ → mục đầu", () => {
   const cases: [string, string, string | null][] = [
     ["contracts", "revenue", "contracts"],
@@ -65,11 +70,11 @@ test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có tr�
   assert.deepEqual(filterFieldsOf({ tab: "expense", sub: "expenses" }), { scope: true, status: "expense", dates: true });
   assert.deepEqual(filterFieldsOf({ tab: "bank", sub: null }), { scope: false, status: null, dates: true });
   assert.deepEqual(filterFieldsOf({ tab: "pnl", sub: "report" }), { scope: true, status: null, dates: false });
-  // OGS-202: Bank Reconciliation lọc Line Status + From–To; AR & AP Tracker lọc Client / Brand (tuổi nợ tính tới hôm nay).
-  assert.deepEqual(filterFieldsOf({ tab: "reconciliation", sub: null }), { scope: false, status: "line", dates: true });
+  // OGS-250: Đối soát ngân hàng không bộ lọc; AR & AP Tracker lọc Client / Brand (tuổi nợ tính tới hôm nay — OGS-202).
+  assert.deepEqual(filterFieldsOf({ tab: "reconciliation", sub: null }), { scope: false, status: null, dates: false });
   assert.deepEqual(filterFieldsOf({ tab: "arap", sub: null }), { scope: true, status: null, dates: false });
   assert.deepEqual(filterFieldsOf({ tab: "model2027", sub: null }), { scope: false, status: null, dates: false });
-  assert.deepEqual(statusValues("line"), ["UNMATCHED", "PARTIAL", "MATCHED"]);
+  assert.deepEqual(statusValues("line"), ["MATCHED", "UNMATCHED"]);
   assert.deepEqual(statusValues("invoice"), ["PAID", "OVERDUE", "PARTIAL", "UNPAID"]);
   assert.deepEqual(statusValues("expense"), ["PAID", "UNPAID"]);
   assert.equal(statusValues("contract").length, 8);

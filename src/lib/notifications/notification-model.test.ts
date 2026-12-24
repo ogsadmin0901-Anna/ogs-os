@@ -10,6 +10,7 @@ import {
   CHAT_TYPES,
   DUE_TYPES,
   groupEnabled,
+  groupNotificationsByDay,
   isSameOrigin,
   itemVisibleWhere,
   notificationContext,
@@ -18,6 +19,7 @@ import {
   NOTIFICATION_SETTINGS_MSG,
   parseGroupParam,
   parseLimitParam,
+  parsePageFilter,
   parseSettingsPatch,
   reviewNotice,
   reviewRecipient,
@@ -193,4 +195,66 @@ test("cùng nguồn cho POST / PATCH", () => {
   assert.equal(isSameOrigin("https://evil.example", "os.ogs.vn"), false);
   assert.equal(isSameOrigin("https://os.ogs.vn", null), false);
   assert.equal(isSameOrigin("không phải url", "os.ogs.vn"), false);
+});
+
+// ---------- OGS-254: trang Thông báo theo Mockup V6.3 ----------
+
+test("OGS-254 AC2: ?type=unread chỉ trang dùng — lọc chưa đọc; giá trị lạ trên trang → Tất cả", () => {
+  assert.deepEqual(parsePageFilter("unread"), { filter: "unread", group: null, unreadOnly: true });
+  assert.deepEqual(parsePageFilter("approve"), { filter: "approve", group: "approve", unreadOnly: false });
+  assert.deepEqual(parsePageFilter(null), { filter: "all", group: null, unreadOnly: false });
+  assert.deepEqual(parsePageFilter("all"), { filter: "all", group: null, unreadOnly: false });
+  assert.deepEqual(parsePageFilter("lung-tung"), { filter: "all", group: null, unreadOnly: false });
+});
+
+test("OGS-254 AC5: API vẫn từ chối type lạ, kể cả unread (chip Chưa đọc chỉ của trang)", () => {
+  assert.deepEqual(parseGroupParam("unread"), { ok: false });
+  assert.deepEqual(parseGroupParam("lung-tung"), { ok: false });
+  assert.deepEqual(parseGroupParam("chat"), { ok: true, group: "chat" });
+});
+
+test("OGS-254 AC3: chia theo ngày giờ VN — Hôm nay, Hôm qua, rồi dd/mm/yyyy", () => {
+  // now = 24/12/2026 08:00 giờ VN (01:00 UTC).
+  const now = new Date("2026-12-24T01:00:00Z");
+  const rows = [
+    { id: "a", createdAt: new Date("2026-12-24T00:30:00Z") }, // 24/12 07:30 VN
+    { id: "b", createdAt: new Date("2026-12-23T17:05:00Z") }, // 24/12 00:05 VN — vẫn hôm nay dù UTC là 23/12
+    { id: "c", createdAt: new Date("2026-12-23T16:55:00Z") }, // 23/12 23:55 VN
+    { id: "d", createdAt: new Date("2026-12-22T03:00:00Z") }, // 22/12 VN
+    { id: "e", createdAt: new Date("2026-01-05T10:00:00Z") }, // 05/01/2026 VN
+  ];
+  const sections = groupNotificationsByDay(rows, now);
+  assert.deepEqual(
+    sections.map((s) => [s.kind, s.date, s.items.map((r) => r.id).join("")]),
+    [
+      ["today", "24/12/2026", "ab"],
+      ["yesterday", "23/12/2026", "c"],
+      ["date", "22/12/2026", "d"],
+      ["date", "05/01/2026", "e"],
+    ],
+  );
+  assert.deepEqual(groupNotificationsByDay([], now), []);
+});
+
+test("OGS-254: ngày tạo dạng chuỗi ISO (dữ liệu qua mạng) vẫn chia đúng; qua năm mới vẫn nhận Hôm qua", () => {
+  const now = new Date("2027-01-01T02:00:00Z"); // 01/01/2027 09:00 VN
+  const sections = groupNotificationsByDay([{ createdAt: "2026-12-31T10:00:00Z" }], now);
+  assert.equal(sections[0].kind, "yesterday");
+  assert.equal(sections[0].date, "31/12/2026");
+});
+
+test("OGS-254 AC1/AC4: trang bỏ khung hẹp + bỏ 'Xoá đã đọc'; chuông giữ 'Xoá đã đọc', không có chip Chưa đọc", () => {
+  const root = join(__dirname, "..", "..", "..");
+  const read = (rel: string) => readFileSync(join(root, rel), "utf8");
+  const page = read("src/app/(dashboard)/notifications/page.tsx");
+  assert.doesNotMatch(page, /max-w-2xl|mx-auto/);
+  const list = read("src/components/notifications/notification-list.tsx");
+  assert.doesNotMatch(list, /deleteReadNotifications|xoaDaDoc/);
+  assert.match(list, /unreadCount=\{unreadCount\}/);
+  const bell = read("src/components/notifications/notification-bell.tsx");
+  assert.match(bell, /deleteReadNotifications/);
+  assert.doesNotMatch(bell, /unreadCount=/);
+  const vi = JSON.parse(read("messages/vi.json"));
+  assert.equal(vi.components.notifications.notificationGroupFilter.nhom.approve, "Phê duyệt");
+  assert.equal(vi.app.dashboard.notifications.page.moTa, "Chuông trong app. Push điện thoại là tùy chọn.");
 });

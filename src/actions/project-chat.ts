@@ -53,7 +53,7 @@ import { getChatT } from "@/lib/chat/chat-locale-server";
 const idSchema = z.string().trim().min(1).max(40);
 const LINKABLE_MAX = 500;
 const PICKER_PROJECTS_MAX = 2000;
-const CHANGED_ELSEWHERE = "Kênh vừa được người khác đổi dự án — tải lại trang rồi thử lại";
+const CHANGED_ELSEWHERE = "Nhóm vừa được người khác đổi dự án — tải lại trang rồi thử lại";
 
 const isUniqueViolation = (err: unknown): boolean => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 

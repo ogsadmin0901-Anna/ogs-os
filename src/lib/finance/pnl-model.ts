@@ -1,19 +1,20 @@
-import { COST_CENTERS, countsAsRevenue } from "@/lib/finance/finance-catalog";
+import { countsAsRevenue } from "@/lib/finance/finance-catalog";
 import { fmt, type FinLocale, type FinMessages } from "@/lib/finance/pnl-i18n";
 import { vnParts } from "@/lib/vn-time";
 
 // Báo cáo Doanh thu / Chi phí / Lợi nhuận — Kế hoạch vs Thực tế (OGS-85, spec mục 6–7). THUẦN (không DB, không giờ hệ thống — "bây giờ"
 // do người gọi truyền vào). Đọc DB: pnl-queries.ts. Test: pnl-model.test.ts.
 //
-// Cách tính (số trước VAT, ngày theo lịch VN — cột @db.Date):
-//  - Doanh thu TT = tổng hóa đơn có ngày hóa đơn trong kỳ (hóa đơn chưa có trạng thái hủy → lấy hết).
-//  - Giá vốn TT = khoản chi gắn hợp đồng (theo ngày khoản chi — cùng ngày khóa kỳ dùng). Thiếu CC vẫn vào Giá vốn.
-//  - Chi phí CC TT = khoản chi KHÔNG gắn hợp đồng, nhóm theo mã CC. Không gắn hợp đồng + thiếu CC = "Chi phí chưa phân loại".
-//  - Lãi gộp = DT − GV; Biên gộp % = Lãi gộp / DT × 100 (DT = 0 → "—"); Lợi nhuận = Lãi gộp − Σ CC − Chưa phân loại.
-//  - Kế hoạch theo lineKey của từng tháng; quý / năm chỉ cộng khi ĐỦ mọi tháng, thiếu → "Chưa có". Lãi gộp / Biên / Lợi nhuận KH chỉ khi
-//    đủ dòng thành phần. "Chưa phân loại" không có dòng KH → "—". Lọc khách / dự án / dịch vụ / kênh → KH "Chưa có" mọi dòng.
+// Cách tính (số trước VAT, ngày theo lịch VN — cột @db.Date). Dòng theo Mockup / sheet 08 (OGS-250, Anna chốt 24/12 17:59):
+//  - DOANH THU DỊCH VỤ = tổng hóa đơn loại Doanh thu có ngày hóa đơn trong kỳ (không gồm Đặt cọc, Thu hộ).
+//  - Khoản chi (chỉ Sub-category Ghi P&L) xếp dòng theo Category — pnlLineOfExpense: Chi phí trực tiếp · Chi phí nhân sự · Chi phí bán hàng ·
+//    Chi phí G&A. Khoản chi cũ chưa có Category: gắn hợp đồng → trực tiếp, còn lại → G&A.
+//  - LÃI GỘP = DT − trực tiếp; Biên lãi gộp % = Lãi gộp / DT × 100 (DT = 0 → "—"); EBITDA = Lãi gộp − nhân sự − bán hàng − G&A;
+//    PBT = EBITDA − D&A; NPAT = PBT − Thuế TNDN. D&A, Thuế TNDN: OS chưa có nguồn số → 0 (đợt sheet 08).
+//  - Kế hoạch theo lineKey (REVENUE · COGS · STAFF · SALES · GA · DA · CIT) từng tháng; quý / năm chỉ cộng khi ĐỦ mọi tháng, thiếu →
+//    "Chưa có". Dòng tổng KH chỉ khi đủ dòng thành phần. Lọc khách / dự án / dịch vụ / kênh → KH "Chưa có" mọi dòng.
 //  - Chênh lệch = TT − KH; % đạt = TT / KH × 100. KH "Chưa có" → 2 ô trống; KH = 0 → % đạt "—".
-//  - Lọc Cost Center → chỉ dòng chi phí của CC đó có số, các dòng khác "—".
+//  - Lọc Cost Center → chỉ 4 dòng chi phí từ khoản chi có số Thực tế (của CC đó), các ô khác "—".
 
 // ---------- Kỳ ----------
 
@@ -202,7 +203,19 @@ const MISSING: PnlCell = { t: "missing" };
 const NA: PnlCell = { t: "na" };
 const BLANK: PnlCell = { t: "blank" };
 
-export type PnlRowKey = "REVENUE" | "COGS" | "GROSS" | "MARGIN" | `CC:${string}` | "UNCLASSIFIED" | "PROFIT";
+/**
+ * OGS-250 (Anna chốt 24/12 17:59): dòng ĐÚNG thứ tự Mockup / sheet 08 — DOANH THU DỊCH VỤ · Chi phí trực tiếp · LÃI GỘP (+ Biên lãi gộp %)
+ * · Chi phí nhân sự (không gồm delivery) · Chi phí bán hàng · Chi phí G&A · EBITDA · Khấu hao (D&A) · PBT · Thuế TNDN · NPAT.
+ * Bỏ dòng CC01–CC04 và "Chi phí chưa phân loại" (chi tiết CC / Sub-category để ở tab P&L đầy đủ sheet 08 — đợt sau).
+ */
+export const PNL_ROW_KEYS = ["REVENUE", "COGS", "GROSS", "MARGIN", "STAFF", "SALES", "GA", "EBITDA", "DA", "PBT", "CIT", "NPAT"] as const;
+export type PnlRowKey = (typeof PNL_ROW_KEYS)[number];
+
+/** Dòng in đậm (dòng tổng, in hoa) như Mockup. */
+export const PNL_STRONG_ROWS: ReadonlySet<PnlRowKey> = new Set<PnlRowKey>(["REVENUE", "GROSS", "EBITDA", "PBT", "NPAT"]);
+
+/** Dòng chi phí (Chênh lệch dương là xấu). */
+const COST_ROWS: ReadonlySet<PnlRowKey> = new Set<PnlRowKey>(["COGS", "STAFF", "SALES", "GA", "DA", "CIT"]);
 
 export interface PnlRow {
   key: PnlRowKey;
@@ -239,10 +252,12 @@ export interface PnlInvoiceFact {
 
 export interface PnlExpenseFact {
   amountExVat: number;
-  /** Có gắn hợp đồng → Giá vốn. */
+  /** Có gắn hợp đồng (khoản chi cũ chưa có Category → Chi phí trực tiếp). */
   hasContract: boolean;
-  /** Mã CC; null = thiếu CC. */
+  /** Mã CC; null = thiếu CC. Chỉ dùng cho bộ lọc Trung tâm chi phí. */
   ccCode: string | null;
+  /** OGS-203: Category theo file FO (fincat_cogs | fincat_ga | fincat_payroll | fincat_sales); null = khoản chi cũ. */
+  categoryId: string | null;
 }
 
 export interface PnlPlanFact {
@@ -253,34 +268,61 @@ export interface PnlPlanFact {
 
 export const PLAN_REVENUE = "REVENUE";
 export const PLAN_COGS = "COGS";
-export const planCcKey = (code: string) => `CC:${code}`;
+/** Dòng KH (lineKey) của các dòng chi phí mới — KH cũ theo CC (CC:<mã>) không còn dòng tương ứng. */
+export const PLAN_COST_KEYS = ["COGS", "STAFF", "SALES", "GA", "DA", "CIT"] as const;
+
+/** Dòng chi phí có số từ khoản chi. */
+export type PnlExpenseLine = "COGS" | "STAFF" | "SALES" | "GA";
+const EXPENSE_LINES: ReadonlySet<PnlRowKey> = new Set<PnlRowKey>(["COGS", "STAFF", "SALES", "GA"]);
+
+/**
+ * Khoản chi → dòng P&L theo Category (file FO): COGS/Direct Cost → Chi phí trực tiếp; Payroll → Chi phí nhân sự; Sales & Marketing →
+ * Chi phí bán hàng; G&A → Chi phí G&A. Khoản chi cũ chưa có Category: gắn hợp đồng → Chi phí trực tiếp, còn lại → Chi phí G&A.
+ * (Sub-category "Ghi P&L = Không" đã bị loại trước ở DB — PNL_EXPENSE_WHERE.)
+ */
+export function pnlLineOfExpense(e: Pick<PnlExpenseFact, "hasContract" | "categoryId">): PnlExpenseLine {
+  switch (e.categoryId) {
+    case "fincat_cogs":
+      return "COGS";
+    case "fincat_payroll":
+      return "STAFF";
+    case "fincat_sales":
+      return "SALES";
+    case "fincat_ga":
+      return "GA";
+    default:
+      return e.hasContract ? "COGS" : "GA";
+  }
+}
 
 export interface PnlActuals {
   revenue: number;
+  /** Chi phí trực tiếp. */
   cogs: number;
-  /** Theo mã CC (chỉ khoản chi không gắn hợp đồng). */
-  cc: Map<string, number>;
-  unclassified: number;
-  /** Tổng mọi khoản chi đã xếp vào báo cáo (GV + CC + chưa phân loại). */
+  /** Chi phí nhân sự (không gồm delivery). Lương từ HR (kỳ Paid) cộng vào ở đợt sheet 08. */
+  staff: number;
+  sales: number;
+  ga: number;
+  /** Khấu hao (D&A) — OS chưa có nguồn số → 0. */
+  da: number;
+  /** Thuế TNDN — OS chưa có nguồn số → 0. */
+  cit: number;
+  /** Tổng mọi khoản chi đã xếp vào báo cáo (trực tiếp + nhân sự + bán hàng + G&A). */
   expenseTotal: number;
 }
 
 export function actualsOf(invoices: readonly PnlInvoiceFact[], expenses: readonly PnlExpenseFact[]): PnlActuals {
-  const cc = new Map<string, number>();
-  let cogs = 0;
-  let unclassified = 0;
-  for (const e of expenses) {
-    if (e.hasContract) cogs += e.amountExVat;
-    else if (e.ccCode) cc.set(e.ccCode, (cc.get(e.ccCode) ?? 0) + e.amountExVat);
-    else unclassified += e.amountExVat;
-  }
-  const ccSum = [...cc.values()].reduce((s, v) => s + v, 0);
+  const sum: Record<PnlExpenseLine, number> = { COGS: 0, STAFF: 0, SALES: 0, GA: 0 };
+  for (const e of expenses) sum[pnlLineOfExpense(e)] += e.amountExVat;
   return {
     revenue: invoices.reduce((s, i) => (countsAsRevenue(i.revenueType) ? s + i.amountExVat : s), 0),
-    cogs,
-    cc,
-    unclassified,
-    expenseTotal: cogs + ccSum + unclassified,
+    cogs: sum.COGS,
+    staff: sum.STAFF,
+    sales: sum.SALES,
+    ga: sum.GA,
+    da: 0,
+    cit: 0,
+    expenseTotal: sum.COGS + sum.STAFF + sum.SALES + sum.GA,
   };
 }
 
@@ -293,14 +335,6 @@ export function planOf(lineKey: string, months: readonly string[], plan: readonl
     sum += line.amount;
   }
   return num(sum);
-}
-
-/** Mã CC thành dòng: CC01–CC04 cố định + mã lạ có trong số thực tế / đang lọc (xếp theo mã). */
-export function ccRowCodes(actualCodes: Iterable<string>, filterCc: string | null): string[] {
-  const codes = new Set<string>(COST_CENTERS.map((c) => c.code));
-  for (const c of actualCodes) codes.add(c);
-  if (filterCc) codes.add(filterCc);
-  return [...codes].sort();
 }
 
 export interface PnlReportInput {
@@ -318,41 +352,64 @@ export interface PnlReport {
   actuals: PnlActuals;
 }
 
+/** a − b − …; thiếu ô nào → "Chưa có" (KH chỉ có khi đủ dòng thành phần). */
+function minus(first: PnlCell, ...rest: PnlCell[]): PnlCell {
+  const all = [first, ...rest];
+  if (all.some((c) => c.t !== "num")) return MISSING;
+  return num(all.reduce((s, c, i) => (c.t !== "num" ? s : i === 0 ? c.v : s - c.v), 0));
+}
+
 export function buildPnlReport(input: PnlReportInput): PnlReport {
   const { period, filters } = input;
-  const a = actualsOf(input.invoices, input.expenses);
+  const ccFilter = filters.cc;
+  // Lọc Cost Center: dòng chi phí chỉ tính khoản chi của CC đó; các dòng khác "—".
+  const expenses = ccFilter ? input.expenses.filter((e) => e.ccCode === ccFilter) : input.expenses;
+  const a = actualsOf(input.invoices, expenses);
   const contractFilter = hasContractFilter(filters);
-  const codes = ccRowCodes(a.cc.keys(), filters.cc);
 
   const plan = (lineKey: string): PnlCell => (contractFilter ? MISSING : planOf(lineKey, period.months, input.plan));
-  const pRevenue = plan(PLAN_REVENUE);
-  const pCogs = plan(PLAN_COGS);
-  const pCc = new Map(codes.map((c) => [c, plan(planCcKey(c))]));
-  const pGross = pRevenue.t === "num" && pCogs.t === "num" ? num(pRevenue.v - pCogs.v) : MISSING;
-  const pCcValues = [...pCc.values()];
-  const pProfit = pGross.t === "num" && pCcValues.every((c) => c.t === "num") ? num(pGross.v - pCcValues.reduce((s, c) => s + (c.t === "num" ? c.v : 0), 0)) : MISSING;
-  const pUnclassified = contractFilter ? MISSING : NA;
+  const p = {
+    REVENUE: plan(PLAN_REVENUE),
+    COGS: plan("COGS"),
+    STAFF: plan("STAFF"),
+    SALES: plan("SALES"),
+    GA: plan("GA"),
+    DA: plan("DA"),
+    CIT: plan("CIT"),
+  };
+  const pGross = minus(p.REVENUE, p.COGS);
+  const pEbitda = minus(pGross, p.STAFF, p.SALES, p.GA);
+  const pPbt = minus(pEbitda, p.DA);
+  const pNpat = minus(pPbt, p.CIT);
 
-  const aGrossValue = a.revenue - a.cogs;
-  const aGross = num(aGrossValue);
-  const aCcSum = [...a.cc.values()].reduce((s, v) => s + v, 0);
+  const aGross = a.revenue - a.cogs;
+  const aEbitda = aGross - a.staff - a.sales - a.ga;
+  const aPbt = aEbitda - a.da;
+  const aNpat = aPbt - a.cit;
 
-  const row = (key: PnlRowKey, planCell: PnlCell, actual: PnlCell, opts: { unit?: "money" | "percent"; cost?: boolean } = {}): PnlRow => {
-    const masked = !!filters.cc && key !== `CC:${filters.cc}`;
-    const p = masked ? NA : planCell;
+  const row = (key: PnlRowKey, planCell: PnlCell, actual: PnlCell): PnlRow => {
+    const cost = COST_ROWS.has(key);
+    // Lọc CC: chỉ 4 dòng chi phí từ khoản chi có số Thực tế; KH không có theo CC → "—"; các dòng khác "—".
+    const masked = !!ccFilter && !EXPENSE_LINES.has(key);
+    const pc = ccFilter ? NA : planCell;
     const t = masked ? NA : actual;
-    const v = masked ? { diff: NA, pct: NA } : variance(p, t);
-    return { key, unit: opts.unit ?? "money", cost: !!opts.cost, plan: p, actual: t, ...v };
+    const v = masked ? { diff: NA, pct: NA } : variance(pc, t);
+    return { key, unit: key === "MARGIN" ? "percent" : "money", cost, plan: pc, actual: t, ...v };
   };
 
   const rows: PnlRow[] = [
-    row("REVENUE", pRevenue, num(a.revenue)),
-    row("COGS", pCogs, num(a.cogs), { cost: true }),
-    row("GROSS", pGross, aGross),
-    row("MARGIN", marginCell(pGross, pRevenue), marginCell(aGross, num(a.revenue)), { unit: "percent" }),
-    ...codes.map((c) => row(`CC:${c}`, pCc.get(c)!, num(a.cc.get(c) ?? 0), { cost: true })),
-    row("UNCLASSIFIED", pUnclassified, num(a.unclassified), { cost: true }),
-    row("PROFIT", pProfit, num(aGrossValue - aCcSum - a.unclassified)),
+    row("REVENUE", p.REVENUE, num(a.revenue)),
+    row("COGS", p.COGS, num(a.cogs)),
+    row("GROSS", pGross, num(aGross)),
+    row("MARGIN", marginCell(pGross, p.REVENUE), marginCell(num(aGross), num(a.revenue))),
+    row("STAFF", p.STAFF, num(a.staff)),
+    row("SALES", p.SALES, num(a.sales)),
+    row("GA", p.GA, num(a.ga)),
+    row("EBITDA", pEbitda, num(aEbitda)),
+    row("DA", p.DA, num(a.da)),
+    row("PBT", pPbt, num(aPbt)),
+    row("CIT", p.CIT, num(a.cit)),
+    row("NPAT", pNpat, num(aNpat)),
   ];
   return { rows, empty: input.invoices.length === 0 && input.expenses.length === 0, actuals: a };
 }
@@ -423,12 +480,7 @@ export interface PnlView {
 // ---------- Hiển thị / xuất file ----------
 
 export function rowLabel(key: PnlRowKey, t: FinMessages): string {
-  if (key.startsWith("CC:")) {
-    const code = key.slice(3);
-    const name = COST_CENTERS.find((c) => c.code === code)?.name;
-    return `${t.rows.cost} ${code}${name ? ` · ${name}` : ""}`;
-  }
-  return t.rows[key as Exclude<PnlRowKey, `CC:${string}`>];
+  return t.rows[key];
 }
 
 function numberLocale(locale: FinLocale): string {

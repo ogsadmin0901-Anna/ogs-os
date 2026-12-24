@@ -13,16 +13,18 @@ import {
   type DashExpense,
   type DashInvoice,
 } from "./finance-dashboard-model";
+import { PNL_ROW_KEYS } from "./pnl-model";
 
 // OGS-201: Dashboard /finance V6.3 — 4 thẻ + P&L 3 tháng (dữ liệu giả).
 
 const M = 1_000_000;
 const inv = (issueDate: string | null, amountExVat: number, revenueType = "REVENUE"): DashInvoice => ({ issueDate, amountExVat, revenueType });
-const exp = (date: string, amountExVat: number, hasContract = true, ccCode: string | null = "CC01"): DashExpense => ({
+const exp = (date: string, amountExVat: number, hasContract = true, ccCode: string | null = "CC01", categoryId: string | null = null): DashExpense => ({
   date,
   amountExVat,
   hasContract,
   ccCode,
+  categoryId,
 });
 const dash = (to: string, invoices: DashInvoice[], extra: Partial<Parameters<typeof buildDashboard>[0]> = {}) =>
   buildDashboard({ to, scoped: false, invoices, expenses: [], receivables: [], payables: [], bank: [], ...extra });
@@ -77,21 +79,26 @@ test("Phải trả (AP): Σ tiền gồm VAT của các khoản chi chưa trả 
   assert.equal(dash("2026-12-31", [], { payables: [{ amountExVat: 10 * M, vatRate: 8 }] }).payable, 10_800_000);
 });
 
-test("P&L 3 tháng gần nhất: cùng dòng / cách tính tab P&L, số thực tế từng tháng", () => {
+test("P&L 3 tháng gần nhất: cùng dòng / thứ tự / cách tính tab P&L (OGS-250 sheet 08), số thực tế từng tháng", () => {
   assert.deepEqual(dashboardMonths("2027-01-15"), ["2026-11", "2026-12", "2027-01"]);
   const invoices = [inv("2026-11-03", 100 * M), inv("2026-12-03", 200 * M), inv("2026-12-04", 50 * M, "DEPOSIT")];
-  const expenses = [exp("2026-12-05", 40 * M), exp("2027-01-05", 5 * M, false, "CC02"), exp("2027-01-06", 1 * M, false, "CC09"), exp("2027-01-07", 2 * M, false, null)];
+  const expenses = [
+    exp("2026-12-05", 40 * M),
+    exp("2027-01-05", 5 * M, false, "CC02", "fincat_sales"),
+    exp("2027-01-06", 1 * M, false, "CC09"),
+    exp("2027-01-07", 2 * M, false, null),
+    exp("2027-01-08", 3 * M, false, "CC03", "fincat_payroll"),
+  ];
   const pnl = pnlByMonth(dashboardMonths("2027-01-15"), invoices, expenses);
+  assert.deepEqual(pnl.rows.map((r) => r.key), [...PNL_ROW_KEYS]);
   const row = (key: string) => pnl.rows.find((r) => r.key === key)!.cells.map((c) => (c.t === "num" ? c.v : c.t));
   assert.deepEqual(row("REVENUE"), [100 * M, 200 * M, 0]);
   assert.deepEqual(row("COGS"), [0, 40 * M, 0]);
   assert.deepEqual(row("GROSS"), [100 * M, 160 * M, 0]);
-  assert.deepEqual(row("CC:CC02"), [0, 0, 5 * M]);
-  assert.deepEqual(row("CC:CC09"), [0, 0, 1 * M]);
-  assert.deepEqual(row("UNCLASSIFIED"), [0, 0, 2 * M]);
-  assert.deepEqual(row("PROFIT"), [100 * M, 160 * M, -8 * M]);
-  // CC lạ nằm trước "Chưa phân loại", "Lợi nhuận" cuối.
-  const keys = pnl.rows.map((r) => r.key);
-  assert.ok(keys.indexOf("CC:CC09") < keys.indexOf("UNCLASSIFIED"));
-  assert.equal(keys[keys.length - 1], "PROFIT");
+  assert.deepEqual(row("STAFF"), [0, 0, 3 * M]);
+  assert.deepEqual(row("SALES"), [0, 0, 5 * M]);
+  assert.deepEqual(row("GA"), [0, 0, 3 * M]); // khoản chi cũ không HĐ (có / thiếu CC) → G&A
+  assert.deepEqual(row("EBITDA"), [100 * M, 160 * M, -11 * M]);
+  assert.deepEqual(row("PBT"), [100 * M, 160 * M, -11 * M]);
+  assert.deepEqual(row("NPAT"), [100 * M, 160 * M, -11 * M]);
 });
