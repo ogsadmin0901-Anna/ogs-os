@@ -119,7 +119,12 @@ export interface ShellSpace {
   id: string;
   name: string;
   type: string;
+  /** Mã space (CRM, FIN, PEP…) — OGS-238: mục Khách hàng mở đúng space mã CRM (Clients). */
+  key?: string;
 }
+
+/** OGS-238: mã space Clients — mục Khách hàng mở space này (không có → space CRM đầu tiên như trước). */
+export const CLIENTS_SPACE_KEY = "CRM";
 
 /** Trang danh sách mở khi bấm 01 / 02 hoặc khi đổi space bằng chip. */
 const SPACE_ENTRY_SUFFIX: Record<"crm" | "projects", string> = { crm: "/customers", projects: "/projects" };
@@ -133,12 +138,16 @@ export function spacesFor(key: "crm" | "projects", spaces: readonly ShellSpace[]
 }
 
 /**
- * Link của 01 / 02. 01: space CRM đầu tiên người xem có. 02 (OGS-149): đúng 1 space có dự án → mở thẳng tab Dự án của space đó;
- * ≥ 2 space → trang chọn space (/projects), không tự mở space đầu tiên. Chưa có space nào → trang trạng thái trống (/crm, /projects).
+ * Link của 01 / 02. 01 (OGS-238): space Clients (mã CRM) — không có thì space CRM đầu tiên người xem có. 02 (OGS-149): đúng 1 space có
+ * dự án → mở thẳng tab Dự án của space đó; ≥ 2 space → trang chọn space (/projects), không tự mở space đầu tiên. Chưa có space nào →
+ * trang trạng thái trống (/crm, /projects).
  */
 export function spaceEntryHref(key: "crm" | "projects", spaces: readonly ShellSpace[]): string {
   const list = spacesFor(key, spaces);
-  const target = key === "projects" ? (list.length === 1 ? list[0] : undefined) : list[0];
+  const target =
+    key === "projects"
+      ? list.length === 1 ? list[0] : undefined
+      : (list.find((s) => s.key?.toUpperCase() === CLIENTS_SPACE_KEY) ?? list[0]);
   return target ? spaceSectionHref(key, target.id) : appNavItem(key).href;
 }
 
@@ -150,6 +159,16 @@ export function spaceSectionHref(key: "crm" | "projects", spaceId: string): stri
 const SPACE_PATH = /^\/spaces\/([^/]+)(\/[^/]+)?/;
 /** Trang chung của khu space, không phải 1 space (danh sách / tạo mới). */
 const NOT_A_SPACE_ID = new Set(["new"]);
+
+const SPACE_SETTINGS_PATH = /^\/spaces\/[^/]+\/settings(\/|$)/;
+
+/**
+ * OGS-238: trang cài đặt 1 space (/spaces/<id>/settings…) — mở từ Hệ thống → Không gian: thuộc mục Hệ thống, không hiện thanh tab việc
+ * của space, không có ô chọn space.
+ */
+export function isSpaceSettingsPath(pathname: string): boolean {
+  return SPACE_SETTINGS_PATH.test(pathname) && spaceIdOfPath(pathname) !== null;
+}
 
 /** Id space trên URL (/spaces/<id>/…); null khi không phải trang trong 1 space. */
 export function spaceIdOfPath(pathname: string): string | null {
@@ -179,7 +198,7 @@ function startsWith(pathname: string, base: string): boolean {
 }
 
 /**
- * Mục sidebar đang mở theo URL. Trang trong 1 space: space CRM → 01 (riêng tab Dự án của space CRM → 02, nơi mục 02 mở tới —
+ * Mục sidebar đang mở theo URL. Cài đặt space (/spaces/<id>/settings — OGS-238) → Hệ thống. Trang trong 1 space: space CRM → 01 (riêng tab Dự án của space CRM → 02, nơi mục 02 mở tới —
  * OGS-149), space khác → 02 (theo loại space trong danh sách của người xem; không có trong danh sách → đoán theo đường dẫn).
  * Trang không thuộc 01–09 (Calendar, Goals, Users…) → null.
  */
@@ -194,6 +213,8 @@ export function activeAppNavKey(pathname: string, search: string, spaces: readon
   if (startsWith(pathname, MY_WORK_ITEM_BASE)) return "my-work";
   if (startsWith(pathname, "/crm")) return "crm";
   if (startsWith(pathname, "/projects")) return "projects";
+  // OGS-238: cài đặt space nằm trong Hệ thống → Không gian.
+  if (isSpaceSettingsPath(pathname)) return "data-hub";
   const spaceId = spaceIdOfPath(pathname);
   if (spaceId) {
     const type = spaces.find((s) => s.id === spaceId)?.type;

@@ -20,6 +20,7 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
+import { SYSTEM_SPACES_HREF } from "@/lib/spaces/space-config-model";
 import { hasRouteLabel, pathLabels, routeLabels, unknownSegmentText } from "@/components/breadcrumb-labels";
 import { CEO_PATH, ceoCrumbSteps } from "@/lib/ceo/ceo-overview-model";
 import { bizMessages, toBizLocale, type BizLocale } from "@/lib/ceo/goal-business-i18n";
@@ -285,6 +286,16 @@ function buildCrumbs(t: Translate, pathname: string): Crumb[] {
   const spaceId = segments[0] === "spaces" && segments[1] && !hasRouteLabel(segments[1]) ? segments[1] : null;
   if (!spaceId) return scopeCrumbs(t, segments, "", GLOBAL_SCOPE);
   const base = `/spaces/${spaceId}`;
+  // OGS-238: cài đặt space mở từ Hệ thống → Không gian: Hệ thống › Không gian › <tên space> › <mục cài đặt>.
+  if (segments[2] === "settings") {
+    const settingsBase = `${base}/settings`;
+    return [
+      { path: "/data-hub", href: "/data-hub", text: t("heThong") },
+      { path: "__system-spaces", href: SYSTEM_SPACES_HREF, text: t("spaces") },
+      { path: settingsBase, href: settingsBase, ref: { kind: "spaceSettings", id: spaceId } },
+      ...scopeCrumbs(t, segments.slice(3), settingsBase, SPACE_SCOPE, spaceId),
+    ];
+  }
   return [
     { path: "/spaces", href: "/spaces", text: t("spaces") },
     { path: base, href: base, ref: { kind: "space", id: spaceId } },
@@ -332,7 +343,7 @@ function crumbLabel(crumb: Crumb, read: typeof readLabel): string | null | undef
 /** Trang chi tiết 1 bản ghi: cấp cuối theo URL là thực thể (không phải trang space). */
 function isRecordPage(crumbs: readonly Crumb[]): boolean {
   const last = crumbs[crumbs.length - 1];
-  return !!last && "ref" in last && last.ref.kind !== "space";
+  return !!last && "ref" in last && last.ref.kind !== "space" && last.ref.kind !== "spaceSettings";
 }
 
 /** Nút Quay lại khi mở bằng link trực tiếp: cấp có trang gần nhất phía trên theo URL — danh sách MẶC ĐỊNH của khu (không kèm lọc). */

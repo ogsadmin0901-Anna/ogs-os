@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
-import { assertSameSpaceFk, assertSpaceAccess, canAccessSpace, isId, type AuthzSession } from "@/lib/authz";
+import { assertSameSpaceFk, assertSpaceConfigAccess, canAccessSpace, canAccessSpaceConfig, isId, type AuthzSession } from "@/lib/authz";
 import { parseInput } from "@/lib/validations/goal";
 import { fieldLayoutItemsSchema } from "@/lib/validations/work-item";
 import { DEAL_HIDDEN_COMMON_FIELDS, SYSTEM_FIELDS } from "@/lib/field-layout-constants";
@@ -30,15 +30,19 @@ async function getCustomFieldsForType(spaceId: string, workItemTypeId: string | 
   return all.filter((cf) => cf.workItemTypes.length === 0 || cf.workItemTypes.some((w) => w.workItemTypeId === workItemTypeId));
 }
 
-/** Loại work item người gọi đọc được (thành viên space của loại đó / ADMIN); ngược lại null. */
-async function readableWorkItemType(session: AuthzSession, workItemTypeId: unknown) {
+/**
+ * Loại work item người gọi đọc được (thành viên space của loại đó / ADMIN); ngược lại null. `config` = trang cài đặt Bố cục (OGS-238:
+ * CEO / Admin hệ thống đọc được ở mọi space).
+ */
+async function readableWorkItemType(session: AuthzSession, workItemTypeId: unknown, config = false) {
   if (!isId(workItemTypeId)) return null;
   const workItemType = await db.workItemType.findUnique({
     where: { id: workItemTypeId },
     select: { id: true, spaceId: true, name: true },
   });
-  if (!workItemType || !(await canAccessSpace(session, workItemType.spaceId))) return null;
-  return workItemType;
+  if (!workItemType) return null;
+  const ok = config ? await canAccessSpaceConfig(session, workItemType.spaceId) : await canAccessSpace(session, workItemType.spaceId);
+  return ok ? workItemType : null;
 }
 
 async function layoutForType(workItemType: { id: string; spaceId: string; name: string }): Promise<FieldLayoutItem[]> {
@@ -52,7 +56,7 @@ async function layoutForType(workItemType: { id: string; spaceId: string; name: 
 /** Get the field layout for a specific work item type (trang cấu hình field). Không đọc được → layout mặc định. */
 export async function getFieldLayout(workItemTypeId: string): Promise<FieldLayoutItem[]> {
   const session = await requireAuth();
-  const workItemType = await readableWorkItemType(session, workItemTypeId);
+  const workItemType = await readableWorkItemType(session, workItemTypeId, true);
   return workItemType ? layoutForType(workItemType) : getDefaultLayout(null);
 }
 
@@ -85,7 +89,7 @@ export async function saveFieldLayout(
   items: { fieldKey: string; section: string; sortOrder: number; width: string }[]
 ) {
   const session = await requireAuth();
-  const sid = await assertSpaceAccess(session, spaceId, "manage");
+  const sid = await assertSpaceConfigAccess(session, spaceId, "manage");
   const typeId = await assertSameSpaceFk(sid, "workItemType", workItemTypeId);
   const layout = parseInput(fieldLayoutItemsSchema, items);
   await assertLayoutFieldKeys(sid, layout.map((item) => item.fieldKey));

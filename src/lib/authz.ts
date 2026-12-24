@@ -21,6 +21,8 @@ import {
 import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
 import { isAiCaller } from "@/lib/hr-fin/hr-fin-access";
 import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
+import { can } from "@/lib/rbac/can";
+import { SPACE_CONFIG_ADMIN_PERMISSION } from "@/lib/spaces/space-config-model";
 import { OWN_PERMISSION, resolveSpacePermission } from "@/lib/space-permissions";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { isCustomerReadOnly } from "@/lib/tasks/work-view-model";
@@ -206,6 +208,10 @@ export async function getSpaceAccess(session: AuthzSession, spaceId: unknown): P
   const id = assertId(spaceId, "spaceId");
   const access = await readableSpace(session, id);
   if (!access) throw new ActionError(isSystemAdmin(session) ? SPACE_NOT_FOUND : SPACE_FORBIDDEN);
+  return accessInfo(session, id, access);
+}
+
+function accessInfo(session: AuthzSession, id: string, access: SpaceAccess): SpaceAccessInfo {
   const actor = actorOf(session, access);
   const { membership } = access;
   return {
@@ -225,6 +231,55 @@ export async function getSpaceAccess(session: AuthzSession, spaceId: unknown): P
     canDecide: decideSpaceAccess(actor, "issue.decide"),
     canManage: decideSpaceAccess(actor, "space.manage"),
   };
+}
+
+// ---------- OGS-238: cấu hình space từ Hệ thống → Không gian ----------
+
+/**
+ * CEO / Admin hệ thống (người thật — không phải agent / MCP / tài khoản hệ thống): quản lý cấu hình + thành viên & vai trò của MỌI
+ * space, kể cả space mình không là thành viên (Hệ thống → Không gian). Cùng quyền với tab Quyền theo vai trò ("modulemap.view").
+ * KHÔNG mở quyền xem việc: chỉ các hàm *SpaceConfig* dưới đây dùng cờ này; assertSpaceAccess / readableWorkItemWhere giữ nguyên.
+ */
+export async function isSpaceConfigAdmin(session: AuthzSession): Promise<boolean> {
+  if (isAiCaller() || session.user.role === "SYSTEM") return false;
+  if (isSystemAdmin(session)) return true;
+  return can(session.user.id, SPACE_CONFIG_ADMIN_PERMISSION);
+}
+
+/** Space xem được (như readableSpace) hoặc — với CEO / Admin — mọi space có thật, coi như Admin trong phần cấu hình. */
+async function configSpace(session: AuthzSession, spaceId: string): Promise<SpaceAccess | null> {
+  const access = await readableSpace(session, spaceId);
+  if (access?.isAdmin || !(await isSpaceConfigAdmin(session))) return access;
+  const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
+  if (!space) return null;
+  return { spaceId, spaceType: space.type, isAdmin: true, membership: access?.membership ?? (await getSpaceMembership(spaceId, session.user.id)) };
+}
+
+/**
+ * Như assertSpaceAccess nhưng CHỈ cho phần cấu hình space (cài đặt, loại việc, trường, bố cục, menu, Enterprise, vai trò, thành viên):
+ * CEO / Admin hệ thống qua ở mọi space (OGS-238). Mặc định "manage". KHÔNG dùng cho dữ liệu việc / khách / deal.
+ */
+export async function assertSpaceConfigAccess(session: AuthzSession, spaceId: unknown, level: AccessLevel = "manage"): Promise<string> {
+  const id = assertId(spaceId, "spaceId");
+  const access = await configSpace(session, id);
+  if (!access) throw new ActionError(isSystemAdmin(session) ? SPACE_NOT_FOUND : SPACE_FORBIDDEN);
+  if (!decideSpaceAccess(actorOf(session, access), level)) throw new ActionError(spaceDeniedMessage(level));
+  return id;
+}
+
+/** Như canAccessSpace (mặc định "read") nhưng cho phần cấu hình space — CEO / Admin hệ thống qua ở mọi space (OGS-238). */
+export async function canAccessSpaceConfig(session: AuthzSession, spaceId: unknown, level: AccessLevel = "read"): Promise<boolean> {
+  if (!isId(spaceId)) return false;
+  const access = await configSpace(session, spaceId);
+  return access !== null && decideSpaceAccess(actorOf(session, access), level);
+}
+
+/** Như getSpaceAccess nhưng cho trang cài đặt space — CEO / Admin hệ thống = quyền Admin ở mọi space (OGS-238). */
+export async function getSpaceConfigAccess(session: AuthzSession, spaceId: unknown): Promise<SpaceAccessInfo> {
+  const id = assertId(spaceId, "spaceId");
+  const access = await configSpace(session, id);
+  if (!access) throw new ActionError(isSystemAdmin(session) ? SPACE_NOT_FOUND : SPACE_FORBIDDEN);
+  return accessInfo(session, id, access);
 }
 
 // ---------- Đối tượng có chủ: "của mình" / "của người khác" (2026-10-23) ----------

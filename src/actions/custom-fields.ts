@@ -13,6 +13,7 @@ import {
   assertIdArray,
   assertSpaceAccess,
   canAccessSpace,
+  canAccessSpaceConfig,
   isId,
   loadVisibleWorkItem,
   readableWorkItemWhere,
@@ -100,7 +101,8 @@ const logValue = (v: string | null | undefined) => (v ? v.slice(0, LOG_MAX) : nu
 
 export async function getCustomFields(spaceId: string) {
   const session = await requireAuth();
-  if (!(await canAccessSpace(session, spaceId, "read"))) return [];
+  // OGS-238: định nghĩa trường là cấu hình — CEO / Admin hệ thống đọc được ở mọi space (trang cài đặt).
+  if (!(await canAccessSpaceConfig(session, spaceId, "read"))) return [];
   return db.customField.findMany({
     where: { spaceId },
     include: {
@@ -263,7 +265,7 @@ export async function setCustomFieldValue(workItemId: string, customFieldId: str
 
 export async function getCustomerCustomFields(spaceId: string) {
   const session = await requireAuth();
-  if (!(await canAccessSpace(session, spaceId, "read"))) return [];
+  if (!(await canAccessSpaceConfig(session, spaceId, "read"))) return [];
   return db.customField.findMany({
     where: { spaceId, entity: "customer" },
     orderBy: { sortOrder: "asc" },

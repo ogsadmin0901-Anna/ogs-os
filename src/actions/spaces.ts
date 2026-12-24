@@ -20,11 +20,13 @@ import {
   allowedSpaceWhere,
   assertId,
   assertSpaceAccess,
+  assertSpaceConfigAccess,
   canAccessSpace,
+  canAccessSpaceConfig,
   getSpaceMembership,
   isId,
+  isSpaceConfigAdmin,
   isSpaceTypeBlockedFor,
-  isSystemAdmin,
   type AuthzSession,
 } from "@/lib/authz";
 import { PROJECTS_DENIED } from "@/lib/rbac/project-gate-model";
@@ -150,6 +152,24 @@ export async function getSpace(id: string) {
   });
 }
 
+/**
+ * OGS-238: space + thành viên cho trang cài đặt space (mở từ Hệ thống → Không gian). Như getSpace nhưng CEO / Admin hệ thống xem được
+ * mọi space (kể cả không là thành viên). null khi không tồn tại / không có quyền.
+ */
+export async function getSpaceSettingsInfo(id: string) {
+  const session = await requireAuth();
+  if (!(await canAccessSpaceConfig(session, id))) return null;
+  return db.space.findUnique({
+    where: { id },
+    include: {
+      members: {
+        include: { user: { select: { id: true, name: true, role: true, avatarUrl: true } } },
+        orderBy: { createdAt: "asc" },
+      },
+    },
+  });
+}
+
 export async function createSpace(data: { name: string; key: string; description?: string; type?: string }) {
   // Tạo space = quyền toàn app "spaces.create" (ADMIN luôn có); người tạo thành Owner của space mới.
   const session = await requirePermission("spaces.create");
@@ -251,9 +271,9 @@ function memberRole(role: unknown): MemberRole {
 
 const OWNER_ONLY = "Chỉ Owner của space hoặc Admin mới gán / gỡ vai trò Owner";
 
-/** Người gọi được gán / gỡ vai trò Owner (Owner của space hoặc global ADMIN) — ngược lại ném OWNER_ONLY. */
+/** Người gọi được gán / gỡ vai trò Owner (Owner của space hoặc global ADMIN / CEO — OGS-238) — ngược lại ném OWNER_ONLY. */
 async function assertCanTouchOwner(session: AuthzSession, spaceId: string) {
-  if (isSystemAdmin(session)) return;
+  if (await isSpaceConfigAdmin(session)) return;
   if ((await getSpaceMembership(spaceId, session.user.id))?.isOwner) return;
   throw new ActionError(OWNER_ONLY);
 }
@@ -324,7 +344,8 @@ export async function updateMemberRole(spaceId: string, userId: string, role: "O
 // Task types
 export async function getWorkItemTypes(spaceId: string) {
   const session = await requireAuth();
-  const id = await assertSpaceAccess(session, spaceId, "read");
+  // OGS-238: loại việc là cấu hình — CEO / Admin hệ thống đọc được ở mọi space (trang cài đặt); việc vẫn theo quyền thành viên.
+  const id = await assertSpaceConfigAccess(session, spaceId, "read");
   return cached(`workItemTypes:${id}`, 300, () =>
     db.workItemType.findMany({ where: { spaceId: id }, orderBy: { sortOrder: "asc" } })
   );
@@ -392,7 +413,8 @@ export async function deleteWorkItemType(id: string) {
 // Get space members for selects
 export async function getSpaceMembers(spaceId: string) {
   const session = await requireAuth();
-  const id = await assertSpaceAccess(session, spaceId, "read");
+  // OGS-238: danh sách thành viên — CEO / Admin hệ thống đọc được ở mọi space (quản lý thành viên từ Hệ thống → Không gian).
+  const id = await assertSpaceConfigAccess(session, spaceId, "read");
   return cached(`spaceMembers:${id}`, 120, async () => {
     const members = await db.spaceMember.findMany({
       where: { spaceId: id },
