@@ -19,6 +19,8 @@ export interface CustomSelectOption {
   group?: string;
   /** Cấp trong cây (vd team con trên sơ đồ tổ chức) — chỉ thụt lề dòng trong menu, trigger không đổi. */
   depth?: number;
+  /** Chữ tìm thêm, không hiện (vd họ tên hồ sơ Nhân sự khi khác tên tài khoản — OGS-232): ô tìm khớp nhãn HOẶC chữ này. */
+  keywords?: string;
   /** Hiện mờ, không chọn được (vd lựa chọn CEO khi người sửa chưa là CEO — OGS-219). Máy chủ vẫn phải tự chặn. */
   disabled?: boolean;
 }
@@ -158,7 +160,7 @@ export function CustomSelect({
   const searchable = alwaysSearchable || options.length > 5;
   const needle = normalizeSearch(search);
   const filtered = needle
-    ? options.filter((o) => normalizeSearch(o.label).includes(needle))
+    ? options.filter((o) => normalizeSearch(o.label).includes(needle) || (!!o.keywords && normalizeSearch(o.keywords).includes(needle)))
     : options;
 
   // Keep the highlighted index in range as the filtered list changes. When the

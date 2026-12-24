@@ -7,7 +7,10 @@ import {
   humanPeople,
   isDeletedProjectChannel,
   peopleToStart,
+  personMatchesQuery,
+  personSearchKeywords,
   searchKey,
+  toChatListPerson,
   type ChatListChannel,
   type ChatListLastMessage,
 } from "./chat-list-model";
@@ -122,6 +125,34 @@ describe("peopleToStart / humanPeople", () => {
   });
   it("hộp Tin nhắn mới: chỉ người thật, theo tên", () => {
     assert.deepEqual(humanPeople(people, "me").map((p) => p.id), ["binh", "thao", "an"]);
+  });
+});
+
+describe("OGS-232 · người tạo từ Nhân sự hiện ở Tin nhắn mới, tìm được theo tên", () => {
+  // Tài khoản có sẵn "Ngọc Toàn" (vai cũ Operation, chưa đăng nhập) được wizard Nhân sự gắn vào hồ sơ "Nguyễn Ngọc Toàn".
+  const toan = toChatListPerson({ id: "toan", name: "Ngọc Toàn", role: "OPERATION", online: false, avatarUrl: null, profileName: "Nguyễn Ngọc Toàn" });
+  const people = [
+    { id: "me", name: "Tôi", role: "DEV", online: true },
+    toan,
+    { id: "moi", name: "Lê Văn Mới", role: "DEV", online: false },
+    { id: "rong", name: "Không Vai", role: "", online: false },
+    { id: "bot", name: "Agent Dev", role: "SYSTEM", online: true },
+  ];
+  it("mọi tài khoản không phải bot đều hiện (vai cũ, vai rỗng, chưa đăng nhập); bot + chính mình thì không", () => {
+    assert.deepEqual(humanPeople(people, "me").map((p) => p.id).sort(), ["moi", "rong", "toan"]);
+  });
+  it("tìm theo tên tài khoản hoặc họ tên hồ sơ, có dấu / không dấu", () => {
+    for (const q of ["Toàn", "toan", "Nguyễn Ngọc Toàn", "nguyen ngoc", "NGOC TOAN"]) assert.ok(personMatchesQuery(toan, q), q);
+    assert.equal(personMatchesQuery(toan, "Thảo"), false);
+    assert.deepEqual(peopleToStart(people, [], "me", "nguyen").map((p) => p.id), ["toan"]);
+  });
+  it("chữ tìm thêm cho ô chọn = họ tên hồ sơ khi khác tên tài khoản", () => {
+    assert.equal(personSearchKeywords(toan), "Nguyễn Ngọc Toàn");
+    assert.equal(personSearchKeywords({ name: "Lê Văn Mới", profileName: "Le Van Moi" }), undefined);
+    assert.equal(personSearchKeywords({ name: "Bình", profileName: null }), undefined);
+  });
+  it("dòng chưa có họ tên hồ sơ (cache cũ / không có hồ sơ) → profileName null", () => {
+    assert.equal(toChatListPerson({ id: "x", name: null, role: null, online: true, avatarUrl: null }).profileName, null);
   });
 });
 

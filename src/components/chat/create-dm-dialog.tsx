@@ -16,15 +16,18 @@ import { CustomSelect } from "@/components/custom-select";
 import { OptionAvatar } from "@/components/ui/person-option";
 import { createDM } from "@/actions/chat";
 import { actionErrorMessage } from "@/lib/action-error";
+import { personSearchKeywords } from "@/lib/chat/chat-list-model";
 import { toast } from "sonner";
 
 // Hộp "Tin nhắn mới" (nút Tạo mới ở cột trái 09 Chat — OGS-225): chọn 1 người → mở / tạo tin nhắn riêng. Nơi gọi truyền sẵn danh sách
-// người thật (không bot, không chính mình — lib/chat/chat-list-model humanPeople).
+// người thật (không bot, không chính mình — lib/chat/chat-list-model humanPeople). Ô tìm khớp tên tài khoản hoặc họ tên hồ sơ Nhân sự.
 
 interface User {
   id: string;
   name: string | null;
   avatarUrl?: string | null;
+  /** Họ tên hồ sơ Nhân sự (OGS-232) — ô tìm khớp cả tên này khi khác tên tài khoản. */
+  profileName?: string | null;
 }
 
 interface CreateDmDialogProps {
@@ -45,6 +48,7 @@ export function CreateDmDialog({ open, onOpenChange, users, currentUserId }: Cre
     .map((u) => ({
       value: u.id,
       label: u.name ?? "",
+      keywords: personSearchKeywords({ name: u.name ?? "", profileName: u.profileName }),
       leading: <OptionAvatar name={u.name ?? ""} avatarUrl={u.avatarUrl} />,
     }));
 
