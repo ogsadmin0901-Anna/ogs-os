@@ -21,7 +21,9 @@ import { findDayMinutesByUser } from "@/lib/work-week/minutes";
 import { buildDailyAuto, dayRange, maskForViewer } from "@/lib/work-week/daily";
 import { checklistPercent, normalizePercent, resolveProgress, snapshotKey } from "@/lib/work-week/progress";
 import { manualPercentCompletes } from "@/lib/checklist-auto-done";
-import { autoCompleteWorkItem, completeParentIfChecklistDone } from "@/lib/work-item-auto-done";
+import { autoCompleteWorkItem } from "@/lib/work-item-auto-done";
+import { parentCloseOffer } from "@/lib/parent-close";
+import type { ParentCloseOffer } from "@/lib/parent-close-model";
 import { logSubtaskChanges } from "@/lib/subtask-activity";
 import {
   canEditReportDate,
@@ -147,7 +149,11 @@ const progressSchema = z.object({
  * % hoàn thành nhập tay (0..100) cho việc / subtask KHÔNG có checklist. Ghi luôn điểm hôm nay của đường tiến độ.
  * Trả `status` sau khi lưu (% lên 100 → có thể đã tự Xong) để side panel cập nhật ô Status không cần tải lại.
  */
-export async function setTaskProgress(input: { kind: WeekTaskKind; id: string; percent: number }): Promise<{ progress: number; status: string }> {
+export async function setTaskProgress(input: {
+  kind: WeekTaskKind;
+  id: string;
+  percent: number;
+}): Promise<{ progress: number; status: string; parentReadyToClose: ParentCloseOffer | null }> {
   const parsed = parseInput(progressSchema, input);
   const percent = normalizePercent(parsed.percent);
   if (percent === null) throw new ActionError("% hoàn thành phải là số từ 0 đến 100");
@@ -156,6 +162,7 @@ export async function setTaskProgress(input: { kind: WeekTaskKind; id: string; p
   const today = vnToday(now);
 
   let status: string;
+  let parentReadyToClose: ParentCloseOffer | null = null;
   if (parsed.kind === "item") {
     const item = await assertWorkItemAccess(session, parsed.id, "edit");
     const checklist = await db.subtask.count({ where: { workItemId: item.id } });
@@ -173,7 +180,8 @@ export async function setTaskProgress(input: { kind: WeekTaskKind; id: string; p
     });
     if (done && subtask.status !== "DONE") await closeSubtaskPipelineOnDone(subtask.id, session.user.id);
     status = done ? "DONE" : subtask.status;
-    await completeParentIfChecklistDone(subtask.workItemId);
+    // OGS-239: không tự đóng việc cha — % lên 100 làm xong việc con cuối cùng → trả cờ để giao diện hỏi "Đóng luôn việc cha?".
+    parentReadyToClose = await parentCloseOffer(session, subtask.workItemId, { childBefore: subtask.status, childAfter: status });
   }
 
   await quietly("chụp tiến độ", async () => {
@@ -197,7 +205,7 @@ export async function setTaskProgress(input: { kind: WeekTaskKind; id: string; p
     });
   }
   revalidatePath(CALENDAR_PATH);
-  return { progress: percent, status };
+  return { progress: percent, status, parentReadyToClose };
 }
 
 // ==================== Daily Report ====================

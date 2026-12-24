@@ -77,15 +77,10 @@ export async function loadDayMarksForScope(session: AuthzSession, scope: MyWorkS
   return loadMyTaskDayMarks(session, { scope, assignees, companyWide: scope === "company" }, month, now);
 }
 
-/** Phạm vi rộng nhất người đăng nhập được xem (Toàn công ty > Team > Của tôi) — trang Lịch (OGS-208). */
-export async function widestWorkScope(session: AuthzSession): Promise<MyWorkScope> {
-  const scopes = await myWorkScopes(session);
-  return scopes.includes("company") ? "company" : scopes.includes("team") ? "team" : "mine";
-}
-
 /**
  * OGS-208 — việc có hạn trong [start, end] của trang Lịch theo phạm vi (kiểm quyền như màn Công việc) + người trong phạm vi
- * ("all" = Toàn công ty) để dựng danh sách lọc PIC chỉ gồm người mình được xem.
+ * ("all" = Toàn công ty) để dựng danh sách lọc PIC chỉ gồm người mình được xem. OGS-239: Lịch mở mặc định "Của tôi" (cùng luật với Việc
+ * của tôi), không còn lấy phạm vi rộng nhất; Team / Toàn công ty chọn ở ô phạm vi của trang Lịch.
  */
 export async function loadCalendarWorkForScope(
   session: AuthzSession,

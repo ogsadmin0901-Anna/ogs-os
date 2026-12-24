@@ -10907,7 +10907,13 @@
       "huy": "Huỷ",
       "canLinkKetQua": "Việc này cần link kết quả trước khi hoàn thành",
       "khongHoanThanhDuoc": "Không hoàn thành được, thử lại",
-      "khongHoanTacDuoc": "Không hoàn tác được, thử lại"
+      "khongHoanTacDuoc": "Không hoàn tác được, thử lại",
+      "dongLuonViecCha": "Đóng luôn việc cha?",
+      "tatCaViecConDaXong": "Tất cả việc con của «{title}» đã xong.",
+      "co": "Có",
+      "khong": "Không",
+      "daDongViecCha": "Đã đóng việc cha",
+      "khongDongDuocViecCha": "Không đóng được việc cha, thử lại"
     },
     "allWork": {
       "allWorkList": {

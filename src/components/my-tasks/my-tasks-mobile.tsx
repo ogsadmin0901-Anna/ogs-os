@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { isOverdueEntry, type PlanView } from "@/lib/my-work-plan-model";
+import { isClosedStatus } from "@/lib/work-item-status";
 import type { SpaceGroup } from "@/lib/my-work-space-model";
 import { entryKey } from "./my-work-cards-model";
 import { deadlineHint, deadlineText } from "./my-work-format";
@@ -69,7 +70,8 @@ export function TaskCard({ entry, today, now, onOpen, complete, onMore, shownDay
         </span>
         <p className="min-w-0 flex-1 break-words text-[15px] font-semibold leading-snug text-slate-900">
           {entry.key && <span className="mr-1.5 font-mono text-[12px] font-semibold text-slate-500">{entry.key}</span>}
-          {entry.title}
+          {/* OGS-239: việc Hoàn thành / Đã huỷ → tên gạch ngang, mờ nhẹ (như dòng máy tính). */}
+          <span className={isClosedStatus(entry.status) ? "text-slate-500 line-through decoration-slate-300" : undefined}>{entry.title}</span>
         </p>
       </div>
       <EntryTagList entry={entry} now={now} className="mt-1.5" />

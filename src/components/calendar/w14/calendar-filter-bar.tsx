@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { YearMonthFilter } from "@/components/ui/year-month-filter";
 import { cn } from "@/lib/utils";
+import type { MyWorkScope } from "@/lib/my-work-types";
+import { ScopeToggle } from "@/components/my-tasks/my-tasks-header";
 import {
   GOOGLE_COLOR,
   personColor,
@@ -18,6 +20,7 @@ import {
 // OGS-229 — hàng lọc trang Lịch: Năm · Tháng (YearMonthFilter dùng chung) · PIC · nút "Tuỳ chọn" trên 1 hàng, tràn thì vuốt ngang (không
 // xuống dòng). Từ ngày / Đến ngày nằm trong "Tuỳ chọn" (đóng sẵn) — sửa tay khác tháng thì nút Tuỳ chọn sáng. Chú thích màu: chip nhỏ, 1
 // hàng cuộn ngang, cuối hàng "G Google Calendar"; lọc 1 PIC → người khác mờ. Không còn dòng báo trùng màu (màu cấp không trùng).
+// OGS-239: đầu hàng có ô phạm vi Của tôi / Team / Toàn công ty (như màn Việc của tôi) — chỉ hiện khi người xem có hơn 1 phạm vi.
 
 const ALL = "all";
 /** Hàng 1 dòng cuộn ngang (cùng CSS thanh tab OGS-227): không trôi dọc, vuốt ngang không kéo trang. */
@@ -37,6 +40,9 @@ export function CalendarFilterBar({
   onMonth,
   onRange,
   onPic,
+  scopes,
+  scope,
+  onScope,
 }: {
   /** "YYYY-MM" đang xem (Từ / Đến sửa tay → tháng của ngày Từ). */
   month: string;
@@ -52,6 +58,10 @@ export function CalendarFilterBar({
   onMonth: (month: string) => void;
   onRange: (range: DayRange) => void;
   onPic: (pic: string | null) => void;
+  /** Phạm vi người xem được chọn (OGS-239). */
+  scopes: readonly MyWorkScope[];
+  scope: MyWorkScope;
+  onScope: (scope: MyWorkScope) => void;
 }) {
   const t = useTranslations("components.calendar.w14.filter");
   const fromId = useId();
@@ -67,6 +77,11 @@ export function CalendarFilterBar({
   return (
     <div className="rounded-xl border border-slate-200 bg-white px-3 py-2" data-calendar-filter>
       <div className={cn(ROW_SCROLL_CLASS, "gap-2")} data-calendar-filter-row>
+        {scopes.length > 1 && (
+          <div className="shrink-0" data-calendar-scope={scope}>
+            <ScopeToggle scopes={scopes} value={scope} disabled={loading} onChange={onScope} />
+          </div>
+        )}
         <YearMonthFilter value={month} onChange={onMonth} today={today} />
         <div className="w-[176px] shrink-0">
           <CustomSelect
