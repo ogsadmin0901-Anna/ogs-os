@@ -144,9 +144,9 @@ export function toSettingsApi(row: NotificationSettingsRow | null): Notification
 
 // ---------- Việc mà thông báo nói tới ----------
 
-const WORK_ITEM_LINK = /^\/spaces\/[^/?#]+\/work-items\/([a-z0-9]{1,30})(?:[/?#]|$)/i;
+const WORK_ITEM_LINK = /^(?:\/spaces\/[^/?#]+\/work-items|\/my-work)\/([a-z0-9]{1,30})(?:[/?#]|$)/i;
 
-/** Id việc trong link "/spaces/<space>/work-items/<id>" (null khi link khác dạng). */
+/** Id việc trong link "/spaces/<space>/work-items/<id>" hoặc màn việc gọn "/my-work/<id>" (OGS-242); null khi link khác dạng. */
 export function workItemIdFromLink(link: string | null | undefined): string | null {
   if (!link) return null;
   return WORK_ITEM_LINK.exec(link)?.[1] ?? null;

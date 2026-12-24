@@ -19,6 +19,7 @@ import { REASON_LABEL, isTaskDone, isTaskOverdue, progressSourceText } from "./w
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { useAppLocale } from "@/components/i18n/use-format";
+import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 
 // 1 việc trong tuần: mã + tên (mở việc), space / việc cha, lý do có trong tuần, hạn chót, thanh % + nguồn %,
 // cập nhật % tay (không có checklist) hoặc tick checklist, giờ Est / Đã làm / Còn, đường tiến độ 7 ngày.
@@ -38,9 +39,10 @@ interface WeekTaskCardProps {
   onChecklistProgress: (item: WeekChecklistItem, percent: number) => void;
 }
 
+/** OGS-242: Task (không giao Agent AI) → màn việc gọn; Story / Bug / Epic → trang việc trong không gian. Subtask → việc cha. */
 function itemHref(task: WeekTask): string {
-  const itemId = task.kind === "subtask" ? (task.parent?.id ?? task.id) : task.id;
-  return `/spaces/${task.spaceId}/work-items/${itemId}`;
+  if (task.kind === "subtask") return workItemOpenHref({ spaceId: task.spaceId, workItemId: task.parent?.id ?? task.id });
+  return workItemOpenHref({ spaceId: task.spaceId, workItemId: task.id, typeName: task.typeName });
 }
 
 function progressBarClass(task: WeekTask, today: Ymd): string {

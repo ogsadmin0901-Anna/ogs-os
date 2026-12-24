@@ -100,6 +100,8 @@ test("id việc trong link", () => {
   assert.equal(workItemIdFromLink("/spaces/sp1/work-items/abc123"), "abc123");
   assert.equal(workItemIdFromLink("/spaces/sp1/work-items/abc123?tab=comments"), "abc123");
   assert.equal(workItemIdFromLink("/spaces/sp1/work-items/abc123#c1"), "abc123");
+  assert.equal(workItemIdFromLink("/my-work/abc123"), "abc123");
+  assert.equal(workItemIdFromLink("/my-work/"), null);
   assert.equal(workItemIdFromLink("/spaces/sp1/bugs"), null);
   assert.equal(workItemIdFromLink("/bugs/abc"), null);
   assert.equal(workItemIdFromLink("/spaces/sp1/work-items/"), null);

@@ -1,5 +1,6 @@
 import type { Translate } from "@/i18n/translate";
 import { hasProjectsSpaceType } from "@/lib/space-types";
+import { MY_WORK_ITEM_BASE } from "@/lib/my-work-item/my-work-item-model";
 // Khung app theo Mockup V3 (OGS-71): sidebar "Việc của tôi" + 01–09, banner tiêu đề trang, chip chọn space. THUẦN — dùng chung
 // server (layout tính link / quyền) + client (sidebar, banner); test: app-nav-model.test.ts.
 // Sidebar chính cố định thứ tự (menu theo profile — QMSDEV-14 — không áp dụng ở đây; các trang cũ nằm trong menu người dùng).
@@ -189,6 +190,8 @@ export function activeAppNavKey(pathname: string, search: string, spaces: readon
     const view = new URLSearchParams(search).get("view");
     return view === "tasks" || view === "live" ? "my-work" : null;
   }
+  // OGS-242: màn việc gọn mở từ Việc của tôi / Lịch / Thông báo → mục Việc của tôi sáng, banner "Việc của tôi".
+  if (startsWith(pathname, MY_WORK_ITEM_BASE)) return "my-work";
   if (startsWith(pathname, "/crm")) return "crm";
   if (startsWith(pathname, "/projects")) return "projects";
   const spaceId = spaceIdOfPath(pathname);
