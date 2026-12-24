@@ -28,6 +28,8 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   "data-hub": "heThong",
   bugs: "loi",
   "all-work": "tatCaViec",
+  // OGS-242: màn việc gọn /my-work/<id> (breadcrumb ẩn ở màn này — nhãn để đủ bộ).
+  "my-work": "viecCuaToi",
   "test-cases": "kichBanKiemThu",
   quality: "chatLuong",
   activity: "hoatDong",

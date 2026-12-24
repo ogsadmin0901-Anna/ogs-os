@@ -60,12 +60,14 @@ interface SubtasksSectionProps {
   onOpenSubtask?: (sub: SubtaskRow) => void;
   /** Việc cha thuộc dự án người xem tham gia → sửa được việc cha (và mọi subtask) dù không phải của mình. */
   parentEditable?: boolean;
+  /** OGS-242: số tăng mỗi lần màn cha bấm nút "+ Thêm việc con" bên ngoài → mở ô thêm (không truyền = như cũ). */
+  addSignal?: number;
 }
 
 /** Ô "•••": ẩn tới khi hover / focus dòng; luôn hiện khi đang mở menu và trên màn cảm ứng. */
 const ROW_MENU_CELL_CLASS = "opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100";
 
-export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, onOpenSubtask, parentEditable = false }: SubtasksSectionProps) {
+export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, onOpenSubtask, parentEditable = false, addSignal }: SubtasksSectionProps) {
   const t = useTranslations("components.spaces.subtasksSection");
   // Subtask là checklist của việc cha (docs/AUTHZ.md — assertSubtaskAccess): thêm subtask = sửa được việc cha; sửa / xoá
   // 1 subtask = "Sửa việc của người khác", hoặc "Sửa việc của mình" khi subtask do mình tạo / được giao HOẶC việc cha là
@@ -76,6 +78,11 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
   const router = useRouter();
   const [editingField, setEditingField] = useState<string | null>(null);
   const [addingSubtask, setAddingSubtask] = useState(false);
+  const [seenAddSignal, setSeenAddSignal] = useState(addSignal);
+  if (addSignal !== seenAddSignal) {
+    setSeenAddSignal(addSignal);
+    if (canAddSubtask) setAddingSubtask(true);
+  }
   const [newTitle, setNewTitle] = useState("");
   // Người phụ trách của subtask mới: mặc định người tạo (chưa giao ai) — chưa đụng thì server tự điền đúng như vậy.
   const viewerId = useSpaceViewerId(spaceId);

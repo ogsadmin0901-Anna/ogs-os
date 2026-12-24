@@ -5,11 +5,11 @@ import type { AuthSession } from "@/lib/require-auth";
 import { ApprovalError, type ApprovalItem } from "@/lib/approvals/approval-model";
 import { listMyApprovals } from "@/lib/approvals/approval-server";
 import type { Ymd } from "@/lib/calendar-time";
-import { monthBounds, type OpsBudgetFact, type OpsContractFact, type OpsFacts, type OpsInvoiceFact, type OpsQuery } from "@/lib/ceo/ceo-ops-model";
+import { isYear, periodBounds, type OpsBudgetFact, type OpsContractFact, type OpsFacts, type OpsInvoiceFact, type OpsQuery } from "@/lib/ceo/ceo-ops-model";
 
 // Đọc dữ liệu tab "Điều hành" (OGS-190). Server-only, KHÔNG "use server" — trang /ceo đã kiểm quyền khung (ceo.overview | ceo.view) và
-// finance.view TRƯỚC khi gọi loadOpsFacts (người thiếu finance.view không đọc số tiền nào). DB chỉ thu hẹp theo tháng + trạng thái HĐ;
-// quyết định cuối (dòng nào vào thẻ) nằm ở ceo-ops-model.ts.
+// finance.view TRƯỚC khi gọi loadOpsFacts (người thiếu finance.view không đọc số tiền nào). DB chỉ thu hẹp theo tháng + trạng thái HĐ
+// (cả năm — OGS-240: 01/01 → 31/12); quyết định cuối (dòng nào vào thẻ) nằm ở ceo-ops-model.ts.
 
 /** @db.Date ↔ "YYYY-MM-DD". */
 const dbDate = (ymd: Ymd): Date => new Date(`${ymd}T00:00:00.000Z`);
@@ -23,7 +23,7 @@ function warnCap(kind: string, n: number) {
 }
 
 async function loadContracts(q: OpsQuery): Promise<OpsContractFact[]> {
-  const { from, to } = monthBounds(q.month);
+  const { from, to } = periodBounds(q.month);
   const rows = await db.finContract.findMany({
     where: { signedDate: { gte: dbDate(from), lte: dbDate(to) }, ...(q.status ? { status: q.status } : {}) },
     select: { id: true, code: true, title: true, kind: true, status: true, signedDate: true, valueExVat: true },
@@ -42,9 +42,9 @@ async function loadContracts(q: OpsQuery): Promise<OpsContractFact[]> {
   }));
 }
 
-/** Hóa đơn xuất đến hết tháng (Còn phải thu) + hóa đơn có chặng nối giao dịch ngân hàng trong tháng (Đã thu), kèm mọi chặng thu. */
+/** Hóa đơn xuất đến hết kỳ (Còn phải thu) + hóa đơn có chặng nối giao dịch ngân hàng trong kỳ (Đã thu), kèm mọi chặng thu. */
 async function loadInvoices(q: OpsQuery): Promise<OpsInvoiceFact[]> {
-  const { from, to } = monthBounds(q.month);
+  const { from, to } = periodBounds(q.month);
   const and: Prisma.FinInvoiceWhereInput[] = [
     {
       OR: [
@@ -91,9 +91,10 @@ async function loadInvoices(q: OpsQuery): Promise<OpsInvoiceFact[]> {
   }));
 }
 
-/** Ngân sách đã duyệt của kỳ = tháng (OGS-178) + yêu cầu chi của từng ngân sách. */
+/** Ngân sách đã duyệt của kỳ = tháng (OGS-178; cả năm: mọi tháng của năm — OGS-240) + yêu cầu chi của từng ngân sách. */
 async function loadBudgets(q: OpsQuery): Promise<OpsBudgetFact[]> {
-  const and: Prisma.BudgetWhereInput[] = [{ period: q.month }, { status: "APPROVED" }];
+  const and: Prisma.BudgetWhereInput[] = [{ status: "APPROVED" }];
+  and.push(isYear(q.month) ? { period: { startsWith: `${q.month}-` } } : { period: q.month });
   if (q.status) and.push({ project: { OR: [{ finContracts: { some: { status: q.status } } }, { contract: { is: { status: q.status } } }] } });
   const rows = await db.budget.findMany({
     where: { AND: and },

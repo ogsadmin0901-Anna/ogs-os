@@ -24,6 +24,7 @@ import { SYSTEM_SPACES_HREF } from "@/lib/spaces/space-config-model";
 import { hasRouteLabel, pathLabels, routeLabels, unknownSegmentText } from "@/components/breadcrumb-labels";
 import { CEO_PATH, ceoCrumbSteps } from "@/lib/ceo/ceo-overview-model";
 import { bizMessages, toBizLocale, type BizLocale } from "@/lib/ceo/goal-business-i18n";
+import { MY_WORK_ITEM_BASE } from "@/lib/my-work-item/my-work-item-model";
 
 // OGS-63: breadcrumb theo ĐƯỜNG ĐI THẬT trong phiên (src/lib/nav-trail-model.ts):
 //  - Cấp danh sách (Khách hàng, Projects) trỏ về đúng URL đã lọc lần cuối + nhãn ngắn ("Khách hàng · Có deal mở").
@@ -222,6 +223,11 @@ function useNavTrail(pathname: string, search: string): NavTrail {
   return trail;
 }
 
+/** Trong phiên đã có trang trước trong ứng dụng (nút Quay lại riêng của trang — vd màn việc gọn OGS-242 — quay lại thay vì về trang mặc định). */
+export function hasPreviousPage(): boolean {
+  return backAction(trail, "").kind === "back";
+}
+
 let clearTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** Layout dashboard unmount thật (đăng xuất) → xoá cache. Hoãn 1 tick: StrictMode (dev) unmount rồi mount lại ngay → huỷ. */
@@ -418,7 +424,8 @@ export function Breadcrumb() {
   // Trang chủ + khu vực chat tự có header riêng → không hiển thị breadcrumb
   // (chat từng kéo nội dung đè lên breadcrumb gây chữ chồng lệch). Trang con của Tổng quan CEO (/ceo/…) như cũ không có breadcrumb.
   // OGS-231: /ceo dùng breadcrumb của khung (trước tự vẽ giữa tiêu đề và mô tả) — cấp tab / thẻ đọc từ URL (ceoCrumbSteps).
-  const hidden = pathname === "/" || pathname.startsWith("/chat") || pathname.startsWith("/ceo/");
+  // OGS-242: màn việc gọn của người làm (/my-work/<id>) không có breadcrumb — trang tự có nút Quay lại.
+  const hidden = pathname === "/" || pathname.startsWith("/chat") || pathname.startsWith("/ceo/") || pathname.startsWith(`${MY_WORK_ITEM_BASE}/`);
   const tCeoOps = useTranslations("components.ceo.ops");
   const bizLocale = toBizLocale(useLocale());
   const base = useMemo(() => {

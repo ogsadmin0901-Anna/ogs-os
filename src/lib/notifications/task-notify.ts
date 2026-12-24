@@ -9,6 +9,7 @@ import {
   TASK_ASSIGNED_TYPE,
   TASK_REVIEW_REQUEST_TYPE,
 } from "@/lib/notifications/notification-model";
+import { workerItemLink } from "@/lib/my-work-item/my-work-item-link-server";
 
 // Thông báo mặc định của việc (OGS-180), chạy SAU khi đã lưu, ở MỌI space (không cần luật của space):
 //  - giao việc: tạo việc có người làm / đổi người làm → người làm mới (tự giao cho mình thì không);
@@ -29,12 +30,15 @@ export interface TaskNotifyChange {
   assign?: { prevAssigneeId: string | null; nextAssigneeId: string | null };
   /** Trạng thái + người duyệt trước / sau khi lưu (tạo việc: prevStatus = null). */
   review?: { prevStatus: string | null; nextStatus: string; prevReviewerId: string | null; nextReviewerId: string | null };
-  /** Link mở khi bấm (mặc định trang việc). Việc con dạng checklist dùng link + id của việc cha. */
+  /**
+   * Link mở khi bấm. Mặc định (không truyền): việc `workItemId` (thiếu → việc này) — Task không giao Agent AI → màn việc gọn của người làm
+   * (OGS-242), loại khác → trang việc trong không gian. Việc con dạng checklist: truyền `workItemId` của việc cha.
+   */
   link?: string | null;
   workItemId?: string;
 }
 
-const itemLink = (item: TaskNotifyItem) => (item.spaceId ? `/spaces/${item.spaceId}/work-items/${item.id}` : null);
+
 
 async function humanIds(ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
@@ -52,8 +56,8 @@ export async function notifyTaskChange(change: TaskNotifyChange): Promise<string
   try {
     const humans = await humanIds(targets);
     const actorName = change.actor.name?.trim() || "Ai đó";
-    const link = change.link === undefined ? itemLink(change.item) : change.link;
     const workItemId = change.workItemId ?? change.item.id;
+    const link = change.link === undefined ? await workerItemLink(change.item.spaceId, workItemId) : change.link;
     if (assignee && humans.has(assignee)) {
       await createNotification({ userId: assignee, type: TASK_ASSIGNED_TYPE, group: "assign", ...assignNotice(actorName, change.item.title), link, workItemId });
     }

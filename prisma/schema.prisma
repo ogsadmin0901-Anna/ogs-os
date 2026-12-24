@@ -3836,7 +3836,7 @@ model SpaceProject {
   annex                Annex?                @relation("ProjectIssuedFromAnnex", fields: [annexId], references: [id], onDelete: SetNull)
   contractId           String?               @unique @map("contract_id") @db.VarChar(30)
   contract             FinContract?          @relation("ProjectIssuedFromContract", fields: [contractId], references: [id], onDelete: SetNull)
-  /// Status HĐ của PRJ — 1 trong 8 chữ CONTRACT_STATUSES (src/lib/finance/finance-catalog.ts; CHECK ở prisma/sql/2026-12-19-ogs177-annexes.sql).
+  /// Status HĐ của PRJ — 1 trong 10 chữ PROJECT_CONTRACT_STATUSES (src/lib/projects/client-project-model.ts; CHECK ở prisma/sql/2026-12-24-ogs240-contract-status-accepting.sql).
   /// Cấp PRJ ghi "Đang thực hiện". Không đồng bộ với cột status của hợp đồng. Dự án cũ: null.
   contractStatus       String?               @map("contract_status") @db.VarChar(60)
   /// Phụ lục trỏ tới dự án này (annexes.project_id).
