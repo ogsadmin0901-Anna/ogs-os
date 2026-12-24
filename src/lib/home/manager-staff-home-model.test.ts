@@ -127,6 +127,8 @@ test("rankHomeCustomers: Giá trị HĐ = tổng HĐ + phụ lục đang hiệu 
   ];
   const contracts = [
     { projectId: "p1", status: "Đang thực hiện", valueExVat: 100 },
+    { projectId: "p1", status: "Đang nghiệm thu", valueExVat: 7 }, // OGS-240: cùng nhóm Đang thực hiện → tính
+    { projectId: "p1", status: "Tạm dừng", valueExVat: 3 }, // chữ cũ, HĐ cũ còn → vẫn tính
     { projectId: "p2", status: "Đã ký", valueExVat: 50 },
     { projectId: "p2", status: "Hủy", valueExVat: 9_000 },
     { projectId: "p2", status: "Chờ ký", valueExVat: 9_000 },
@@ -138,7 +140,7 @@ test("rankHomeCustomers: Giá trị HĐ = tổng HĐ + phụ lục đang hiệu 
     rows.map((r) => [r.id, r.projectCount, r.contractValue]),
     [
       ["c2", 1, 500],
-      ["c1", 2, 150],
+      ["c1", 2, 160],
       ["c3", 0, 0],
     ],
   );

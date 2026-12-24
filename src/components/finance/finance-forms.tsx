@@ -13,7 +13,6 @@ import {
   BILLING_FREQUENCIES,
   COLLECTION_ROUTES,
   CONTRACT_KINDS,
-  CONTRACT_STATUSES,
   DEFAULT_BILLING_FREQUENCY,
   DEFAULT_CONTRACT_STATUS,
   DEFAULT_VAT_RATE,
@@ -23,6 +22,7 @@ import {
   PIT_RATES,
   REVENUE_RECOGNITIONS,
   REVENUE_TYPES,
+  contractStatusChoices,
   legReachesOgs,
   pitAmountOf,
   type RevenueType,
@@ -162,7 +162,7 @@ export function ContractFormDialog({ open, onClose, initial, options }: DialogPr
         {/* OGS-177: Hợp đồng để trống dự án được — ký xong bấm Cấp PRJ ở chi tiết hợp đồng. Phụ lục cũ vẫn bắt buộc. */}
         <SelectField label={t("duAnPRJ")} value={f.projectId} onChange={(v) => set("projectId", v)} options={options.projects} className="sm:col-span-2" allowEmpty={f.kind === "CONTRACT"} />
         <TextField label={t("tenHopDong")} value={f.title} onChange={(v) => set("title", v)} className="sm:col-span-2" />
-        <SelectField label={t("contractStatus")} value={f.status} onChange={(v) => set("status", v)} options={CONTRACT_STATUSES.map((v) => ({ value: v, label: vl.contractStatus(v) }))} />
+        <SelectField label={t("contractStatus")} value={f.status} onChange={(v) => set("status", v)} options={contractStatusChoices(initial?.status).map((v) => ({ value: v, label: vl.contractStatus(v) }))} />
         <SelectField label={t("billingFrequency")} value={f.billingFrequency} onChange={(v) => set("billingFrequency", v)} options={BILLING_FREQUENCIES.map((v) => ({ value: v, label: vl.billingFrequency(v) }))} />
         <SelectField label={t("revenueRecognition")} value={f.revenueRecognition} onChange={(v) => set("revenueRecognition", v)} options={REVENUE_RECOGNITIONS.map((v) => ({ value: v, label: vl.revenueRecognition(v) }))} allowEmpty />
         <SelectField label={t("nguoiPhuTrach")} value={f.ownerId} onChange={(v) => set("ownerId", v)} options={options.users} allowEmpty />

@@ -319,6 +319,7 @@ export const PLATFORM_TITLE: Readonly<Record<OpsPlatform, string>> = { shopee: "
 
 // ---------- PRJ ----------
 
+// OGS-240: "Đang nghiệm thu" chưa đóng (cùng nhóm "Đang thực hiện") — cố ý KHÔNG có ở đây.
 const CLOSED_CONTRACT = new Set(["Đã kết thúc", "Đã thanh lý", "Hủy", "Hoàn thành"]);
 const CLOSED_STATUS = new Set(["DONE", "CANCELLED"]);
 
