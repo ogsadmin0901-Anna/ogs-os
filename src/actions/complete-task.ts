@@ -27,6 +27,7 @@ import {
 } from "@/lib/complete-task-model";
 import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
 import { MY_TASK_QUICK_MSG, REOPEN_STATUS } from "@/lib/my-task-quick-model";
+import type { ParentCloseOffer } from "@/lib/parent-close-model";
 
 // Nút "Hoàn thành" / "Gửi duyệt" 1 chạm (OGS-136) — luật: src/lib/complete-task-model.ts. Server kiểm RIÊNG cho nút này: người làm /
 // người phụ trách / Admin hệ thống, không phải việc của Agent. Ghi trạng thái vẫn qua updateWorkItem (status gate, Bug liên kết,
@@ -132,8 +133,11 @@ export type CompleteTaskResult =
   | { result: "confirm"; openChildren: number }
   /** Loại việc bắt buộc minh chứng mà chưa có — mở chi tiết việc. Trạng thái không đổi. */
   | { result: "evidence"; message: string }
-  /** Đã lưu. from / blockedReason dùng cho Hoàn tác. */
-  | { result: "done"; from: WorkStatus; to: WorkStatus; blockedReason: string | null };
+  /**
+   * Đã lưu. from / blockedReason dùng cho Hoàn tác. OGS-239: `parentReadyToClose` = việc con cuối cùng của việc cha vừa xong → giao diện
+   * hỏi "Đóng luôn việc cha?" (việc cha không tự đóng).
+   */
+  | { result: "done"; from: WorkStatus; to: WorkStatus; blockedReason: string | null; parentReadyToClose: ParentCloseOffer | null };
 
 async function openChildrenOf(ref: CompleteTaskRef): Promise<number> {
   if (ref.kind === "subtask") return 0;
@@ -157,14 +161,15 @@ export async function completeTaskFromButton(input: { task: CompleteTaskRef; for
     if (openChildren > 0) return { result: "confirm", openChildren };
   }
   const to = completeTargetStatus(subject.mode);
+  let parentReadyToClose: ParentCloseOffer | null = null;
   try {
-    if (task.kind === "subtask") await updateSubItem(task.id, { status: to });
+    if (task.kind === "subtask") parentReadyToClose = (await updateSubItem(task.id, { status: to })).parentReadyToClose;
     else await updateWorkItem(task.id, { status: to });
   } catch (err) {
     if (err instanceof ActionError && err.message === STATUS_GATE_MSG.needEvidence) return { result: "evidence", message: err.message };
     throw err;
   }
-  return { result: "done", from: subject.status, to, blockedReason: subject.blockedReason };
+  return { result: "done", from: subject.status, to, blockedReason: subject.blockedReason, parentReadyToClose };
 }
 
 /** Bấm "Hoàn tác" trên toast: trả đúng trạng thái trước khi bấm (không gỡ thông báo / automation đã chạy). */

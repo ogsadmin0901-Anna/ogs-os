@@ -225,6 +225,7 @@ test("AC5: thông báo cũ trỏ tới việc Riêng tư bị ẩn; link khác g
   const id = "abcdefghijklmnopqrstuvwx";
   assert.deepEqual(notificationPrivacyWhere([id]), { OR: [{ link: null }, { NOT: { OR: [{ link: { contains: id } }] } }] });
   assert.deepEqual(workItemIdsInLink(`/spaces/s1/work-items/${id}`), [id]);
+  assert.deepEqual(workItemIdsInLink(`/my-work/${id}`), [id]);
   assert.deepEqual(workItemIdsInLink(`/all-work/${id}?x=1`), [id]);
   assert.deepEqual(workItemIdsInLink(`/spaces/s1/backlog?item=${id}`), [id]);
   assert.deepEqual(workItemIdsInLink("/goals/g1"), []);

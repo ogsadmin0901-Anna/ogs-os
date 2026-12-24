@@ -1,7 +1,6 @@
 // Luật thuần của transitionTask (lib/agent/tasks.ts) dùng chung work item / subtask: nhận việc không đụng hàng (`from` lệch → 409),
-// trạng thái việc đi theo bước AI, subtask Xong kéo việc cha Xong theo luật checklist. THUẦN — có test (subtask-transition-model.test.ts).
+// trạng thái việc đi theo bước AI; subtask Xong KHÔNG kéo việc cha Xong (OGS-239 — việc cha để người đóng). THUẦN — có test (subtask-transition-model.test.ts).
 
-import { checklistCompletesParent, type ChecklistEntry } from "@/lib/checklist-auto-done";
 import { AI_STATES, type AiState } from "@/lib/agent/pipeline";
 
 /**
@@ -23,21 +22,6 @@ export function isWorkingState(state: AiState): boolean {
 export function workStatusAfter(to: AiState, status: string): "DONE" | "IN_PROGRESS" | null {
   if (to === AI_STATES.DONE) return status === "DONE" ? null : "DONE";
   return isWorkingState(to) && status === "TODO" ? "IN_PROGRESS" : null;
-}
-
-/**
- * Subtask `doneId` vừa sang Xong: việc cha tự Xong khi MỌI subtask (tính cả subtask này đã Xong) đạt 100% — luật checklist hiện có
- * (checklistCompletesParent). Còn subtask chưa xong → cha giữ.
- */
-export function parentCompletesAfterSubtaskDone(
-  parentStatus: string,
-  subtasks: readonly (ChecklistEntry & { id: string })[],
-  doneId: string,
-): boolean {
-  return checklistCompletesParent(
-    parentStatus,
-    subtasks.map((s) => (s.id === doneId ? { status: "DONE", progress: 100 } : s)),
-  );
 }
 
 /**

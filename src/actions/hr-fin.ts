@@ -12,9 +12,11 @@ import {
   assertOptionalSameSpaceFk,
   assertOptionalSpaceMemberUser,
   assertSpaceAccess,
+  assertSpaceConfigAccess,
   assertWorkItemAccess,
-  getSpaceAccess,
+  getSpaceConfigAccess,
   isId,
+  isSpaceConfigAdmin,
 } from "@/lib/authz";
 import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem, type CreateWorkItemData } from "@/lib/work-item-create";
 import { assertNoAgentOnHrFin, isHrFinSpace } from "@/lib/hr-fin/hr-fin-server";
@@ -25,11 +27,10 @@ import {
   HR_FIN_TEMPLATE_NAME_MAX,
   isValidDueRule,
 } from "@/lib/hr-fin/hr-fin-model";
-import { isSystemAdmin } from "@/lib/permissions";
 
 // Space HR & FIN (OGS-148): tạo việc (kèm Nhân viên liên quan), Nhân viên liên quan, tab Phê duyệt, mẫu việc định kỳ (Cài đặt).
 // Quyền: xem / tạo việc = thành viên space (Admin hệ thống mọi space); agent / MCP không vào được space HR & FIN (lõi authz chặn).
-// Sửa mẫu định kỳ: chỉ chủ space + Admin. Luật duyệt nằm ở hàm đổi trạng thái lõi (src/lib/work-item-status-gate.ts).
+// Sửa mẫu định kỳ: chỉ chủ space + Admin / CEO (OGS-238). Luật duyệt nằm ở hàm đổi trạng thái lõi (src/lib/work-item-status-gate.ts).
 
 /** Tối đa nhân viên liên quan / việc. */
 const EMPLOYEES_MAX = 50;
@@ -128,9 +129,10 @@ export type HrFinTemplateInput = z.input<typeof templateSchema>;
 async function requireTemplateEditor(spaceId: unknown) {
   const session = await requireAuth();
   const id = assertId(spaceId, "spaceId");
-  const access = await getSpaceAccess(session, id);
+  // OGS-238: CEO / Admin hệ thống sửa được mẫu việc định kỳ của mọi space HR & FIN (Hệ thống → Không gian).
+  const access = await getSpaceConfigAccess(session, id);
   await assertHrFinSpace(id);
-  if (!access.isOwner && !isSystemAdmin(session)) throw new ActionError(HR_FIN_MSG.ownerOnly);
+  if (!access.isOwner && !(await isSpaceConfigAdmin(session))) throw new ActionError(HR_FIN_MSG.ownerOnly);
   return { session, spaceId: id };
 }
 
@@ -172,7 +174,7 @@ export interface HrFinTemplateRow {
 /** Mẫu việc định kỳ của space (thành viên xem được; chỉ chủ space / Admin sửa). */
 export async function listHrFinTemplates(spaceId: string): Promise<HrFinTemplateRow[]> {
   const session = await requireAuth();
-  const id = await assertSpaceAccess(session, spaceId, "read");
+  const id = await assertSpaceConfigAccess(session, spaceId, "read");
   await assertHrFinSpace(id);
   return db.hrFinTemplate.findMany({
     where: { spaceId: id },

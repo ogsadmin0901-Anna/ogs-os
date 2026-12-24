@@ -2,7 +2,8 @@
 
 import { getGoalTitle } from "@/actions/goals";
 import { ActionError } from "@/lib/action-error";
-import { canAccessSpace, loadVisibleWorkItem } from "@/lib/authz";
+import { canAccessSpace, canAccessSpaceConfig, loadVisibleWorkItem } from "@/lib/authz";
+import { spaceViName } from "@/lib/spaces/space-config-model";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
@@ -17,7 +18,7 @@ import { requireSales } from "@/lib/sales/access";
 const SPACE_KINDS = [
   "customer", "campaign", "workItem", "sheet", "release", "project", "brand",
 ] as const;
-const GLOBAL_KINDS = ["space", "goal", "bug", "testCase"] as const;
+const GLOBAL_KINDS = ["space", "spaceSettings", "goal", "bug", "testCase"] as const;
 
 type SpaceKind = (typeof SPACE_KINDS)[number];
 type GlobalKind = (typeof GLOBAL_KINDS)[number];
@@ -103,6 +104,8 @@ const SPACE_RESOLVERS: Record<SpaceKind, SpaceResolver> = {
 const GLOBAL_RESOLVERS: Record<GlobalKind, GlobalResolver> = {
   // Tên space: như getSpace của layout space — chỉ thành viên (hoặc ADMIN); người ngoài space không thấy gì.
   space: spaceLabel,
+  // OGS-238: trang cài đặt space (Hệ thống › Không gian › <tên>) — như trang: CEO / Admin hệ thống xem mọi space; tên VI thống nhất.
+  spaceSettings: spaceSettingsLabel,
   // Goal: giữ nguyên hành vi cũ — getGoalTitle (quyền "goals.view").
   goal: getGoalTitle,
   bug: signedIn(async (id) => {
@@ -120,6 +123,14 @@ async function spaceLabel(id: string): Found {
   const session = await requireAuth();
   if (!(await canAccessSpace(session, id))) return null;
   return (await db.space.findUnique({ where: { id }, select: { name: true } }))?.name;
+}
+
+/** Tên VI của space trên trang cài đặt (OGS-238): canAccessSpaceConfig như trang; không xem được → null. */
+async function spaceSettingsLabel(id: string): Found {
+  const session = await requireAuth();
+  if (!(await canAccessSpaceConfig(session, id))) return null;
+  const space = await db.space.findUnique({ where: { id }, select: { name: true, key: true } });
+  return space && spaceViName(space);
 }
 
 /**

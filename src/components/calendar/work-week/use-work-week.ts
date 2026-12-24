@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { getWorkWeek, setTaskProgress } from "@/actions/work-week";
 import { updateSubtask } from "@/actions/work-items";
+import { offerParentClose, useOnParentClosed } from "@/components/parent-close/parent-close-store";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { Ymd } from "@/lib/calendar-time";
 import type { WeekChecklistItem, WeekTask, WorkWeekView } from "@/lib/work-week/types";
@@ -66,6 +67,8 @@ export function useWorkWeek({ request, initialView, initialError }: UseWorkWeekO
   }, [load, request, version]);
 
   const retry = useCallback(() => setVersion((v) => v + 1), []);
+  // OGS-239: người vừa bấm Có ở hộp "Đóng luôn việc cha?" → tải lại tuần (trạng thái việc cha).
+  useOnParentClosed(retry);
 
   /** Thay 1 việc theo hàm (giữ nguyên phần còn lại). */
   const patchTasks = useCallback((fn: (tasks: WeekTask[]) => WeekTask[]) => {
@@ -86,6 +89,7 @@ export function useWorkWeek({ request, initialView, initialError }: UseWorkWeekO
         if (res.progress !== value) {
           patchTasks((tasks) => tasks.map((t) => (taskKey(t) === taskKey(task) ? applyManualProgress(t, res.progress, today) : t)));
         }
+        offerParentClose(res.parentReadyToClose); // OGS-239: việc con cuối cùng xong → hỏi "Đóng luôn việc cha?".
       } catch (err) {
         restoreTask(task);
         toast.error(actionErrorMessage(err, tr("khongCapNhatDuocTien")));
@@ -99,7 +103,8 @@ export function useWorkWeek({ request, initialView, initialError }: UseWorkWeekO
       const before = viewRef.current?.tasks ?? null;
       patchTasks((tasks) => applyChecklistToTasks(tasks, item.id, done, today));
       try {
-        await updateSubtask(item.id, { status: done ? "DONE" : "TODO" });
+        const saved = await updateSubtask(item.id, { status: done ? "DONE" : "TODO" });
+        offerParentClose(saved.parentReadyToClose);
       } catch (err) {
         // Trả lại đúng các việc liên quan (việc cha + subtask) theo bản chụp trước khi tick.
         if (before) {
@@ -124,7 +129,8 @@ export function useWorkWeek({ request, initialView, initialError }: UseWorkWeekO
       const before = viewRef.current?.tasks ?? null;
       patchTasks((tasks) => applyChecklistProgress(tasks, item.id, percent, today));
       try {
-        await setTaskProgress({ kind: "subtask", id: item.id, percent });
+        const res = await setTaskProgress({ kind: "subtask", id: item.id, percent });
+        offerParentClose(res.parentReadyToClose);
       } catch (err) {
         if (before) patchTasks(() => before);
         toast.error(actionErrorMessage(err, tr("khongCapNhatDuocTien2")));

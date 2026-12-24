@@ -1,6 +1,6 @@
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import type { V63Role } from "@/lib/rbac/v63-model";
-import { CALENDAR_HREF, MY_WORK_HREF, spaceIdOfPath, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { CALENDAR_HREF, MY_WORK_HREF, isSpaceSettingsPath, spaceIdOfPath, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 
 // Menu V6.3 theo vai trò (OGS-166, spec mục 7 — Mockup V6.3, Anna 19/12). THUẦN — 1 model dùng chung cho sidebar máy tính, menu chính
 // trên điện thoại (tab Trang chủ), thanh dưới và GET /me. Test: v63-nav-model.test.ts.
@@ -233,9 +233,11 @@ function startsWith(pathname: string, base: string): boolean {
   return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-/** Đường dẫn thuộc khu Clients (/crm, mọi trang của space CRM). */
+/** Đường dẫn thuộc khu Clients (/crm, mọi trang của space CRM trừ cài đặt space — OGS-238). */
 export function isClientsPath(pathname: string, spaces: readonly ShellSpace[]): boolean {
   if (startsWith(pathname, "/crm")) return true;
+  // OGS-238: cài đặt space thuộc Hệ thống → Không gian, kể cả space CRM.
+  if (isSpaceSettingsPath(pathname)) return false;
   const spaceId = spaceIdOfPath(pathname);
   if (!spaceId) return false;
   const type = spaces.find((s) => s.id === spaceId)?.type;
@@ -270,6 +272,7 @@ export function activeV63NavKey(pathname: string, search: string, spaces: readon
     const view = new URLSearchParams(search).get("view");
     return pathname.replace(/\/$/, "") === CALENDAR_HREF && (view === "tasks" || view === "live") ? "tasks" : "calendar";
   }
+  if (isSpaceSettingsPath(pathname)) return "data-hub";
   if (isClientsPath(pathname, spaces)) return "clients";
   for (const [base, key] of PREFIX_KEYS) if (startsWith(pathname, base)) return key;
   return null;

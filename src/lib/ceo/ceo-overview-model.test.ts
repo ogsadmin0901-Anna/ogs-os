@@ -13,6 +13,7 @@ test("OGS-190: link cũ không có ?tab= mà mang bộ lọc tab Điều hành �
   assert.equal(resolveCeoTab({ tab: "ops", month: "2026-12" }), "ops");
   assert.equal(resolveCeoTab({ from: "2026-12-01", to: "2026-12-31", team: "t1" }), "ops");
   assert.equal(resolveCeoTab({ month: "2026-11" }), "ops");
+  assert.equal(resolveCeoTab({ year: "2026" }), "ops");
   assert.equal(resolveCeoTab({ tab: "goals", month: "2026-11" }), "goals");
   assert.equal(resolveCeoTab({ tab: "xyz" }), "goals");
   assert.equal(resolveCeoTab({ tab: ["clients", "ops"] }), "clients");
@@ -55,4 +56,9 @@ test("OGS-231: breadcrumb của khung ở /ceo — Tổng quan CEO › tab (› 
   assert.deepEqual(ceoCrumbSteps({ tab: "ops", status: "SIGNED" }), [{ kind: "tab", tab: "ops", href: "/ceo?tab=ops&status=SIGNED" }]);
   // Link cũ (?month= không có ?tab=) vẫn là tab Điều hành; thẻ lạ bỏ qua.
   assert.deepEqual(ceoCrumbSteps({ month: "2026-11", card: "overdue" }), [{ kind: "tab", tab: "ops", href: "/ceo?tab=ops&month=2026-11" }]);
+  // OGS-240: xem cả năm (?year=) → link tab giữ year=.
+  assert.deepEqual(ceoCrumbSteps({ tab: "ops", year: "2026", card: "value" }), [
+    { kind: "tab", tab: "ops", href: "/ceo?tab=ops&year=2026" },
+    { kind: "card", card: "value" },
+  ]);
 });

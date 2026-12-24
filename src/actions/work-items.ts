@@ -6,7 +6,7 @@ import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import { revalidatePath } from "next/cache";
 import type { Prisma, WorkItemIntake, WorkItemStatus } from "@prisma/client";
 import { db } from "@/lib/db";
-import { completeParentIfChecklistDone } from "@/lib/work-item-auto-done";
+import { parentCloseOffer } from "@/lib/parent-close";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { assertResolveGate, BUG_TYPE_NAME_FILTER } from "@/lib/bug-rules";
@@ -1192,7 +1192,6 @@ export async function createSubItem(data: { title: string; workItemId: string; a
     actor: { id: session.user.id, name: session.user.name },
     item: { id: subtask.id, spaceId: parent.spaceId, title: subtask.title },
     assign: { prevAssigneeId: null, nextAssigneeId: subtask.assigneeId },
-    link: parent.spaceId ? `/spaces/${parent.spaceId}/work-items/${parent.id}` : null,
     workItemId: parent.id,
   });
   if (parent.spaceId) revalidatePath(`/spaces/${parent.spaceId}`);
@@ -1246,17 +1245,17 @@ export async function updateSubItem(id: string, data: Record<string, unknown>) {
       actor: { id: session.user.id, name: session.user.name },
       item: { id: subtask.id, spaceId: workItem.spaceId, title: updated.title },
       assign: { prevAssigneeId: subtask.assigneeId, nextAssigneeId: updated.assigneeId },
-      link: workItem.spaceId ? `/spaces/${workItem.spaceId}/work-items/${workItem.id}` : null,
       workItemId: workItem.id,
     });
   }
-  // Mọi subtask đã Xong → việc cha tự Xong (owner 2026-11-03).
   if (patch.status === "DONE" && subtask.status !== "DONE") await closePipelineOnDone({ kind: "subtask", id: subtask.id, parentId: workItem.id, spaceId: workItem.spaceId }, session.user.id);
-  if (patch.status !== undefined) await completeParentIfChecklistDone(workItem.id);
+  // OGS-239: KHÔNG tự đóng việc cha nữa. Việc con cuối cùng vừa Xong → trả cờ để giao diện hỏi "Đóng luôn việc cha?".
+  const parentReadyToClose =
+    patch.status === undefined ? null : await parentCloseOffer(session, workItem.id, { childBefore: subtask.status, childAfter: updated.status });
   // OGS-217: việc con có hạn → sự kiện Google Calendar của người làm việc con (chạy nền).
   schedulePush([{ kind: "subtask", id: subtask.id }]);
   revalidatePath(`/work-items/${workItem.id}`);
-  return updated;
+  return { ...updated, parentReadyToClose };
 }
 
 export async function deleteSubItem(id: string) {
@@ -1264,8 +1263,7 @@ export async function deleteSubItem(id: string) {
   const { subtask, workItem } = await assertSubtaskAccess(session, id, "delete");
   await db.subtask.delete({ where: { id: subtask.id } });
   schedulePush([{ kind: "subtask", id: subtask.id }]); // OGS-217: xoá sự kiện Google đã đẩy (nếu có).
-  // Xoá subtask dở cuối cùng → phần còn lại đều Xong → việc cha tự Xong.
-  await completeParentIfChecklistDone(workItem.id);
+  // OGS-239: xoá việc con dở cuối cùng không còn tự đóng việc cha.
   revalidatePath(`/work-items/${workItem.id}`);
   if (workItem.spaceId) revalidatePath(`/spaces/${workItem.spaceId}`);
 }

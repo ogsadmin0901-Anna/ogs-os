@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
-import { getSpaceAccess } from "@/lib/authz";
+import { getSpaceConfigAccess } from "@/lib/authz";
 import { isFeedbackBoardSpaceKey } from "@/lib/feedback-space";
 import { arrangeSpaceMenu, baseSpaceMenu, parseSpaceMenuConfig } from "@/lib/space-menu-model";
 import { SpaceMenuSettings } from "@/components/spaces/space-menu-settings";
@@ -14,7 +14,7 @@ export default async function SpaceMenuSettingsPage({ params }: { params: Promis
   const t = await getTranslations("app.dashboard.spaces.spaceId.settings.menu.page");
   const { spaceId } = await params;
   const session = await requireAuth();
-  const access = await getSpaceAccess(session, spaceId).catch(() => null);
+  const access = await getSpaceConfigAccess(session, spaceId).catch(() => null);
   if (!access) notFound();
 
   const header = (

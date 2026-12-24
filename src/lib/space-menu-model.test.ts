@@ -8,7 +8,6 @@ import {
   baseSpaceMenu,
   parseSpaceMenuConfig,
   SPACE_MENU_INVALID_CODE,
-  SPACE_MENU_SETTINGS_FIXED,
   validateSpaceMenuConfigInput,
 } from "./space-menu-model";
 
@@ -17,21 +16,21 @@ const suffixes = (items: { suffix: string }[]) => items.map((t) => t.suffix);
 
 test("baseSpaceMenu: Scrum thường = menu như trước OGS-1 (không có Feedback)", () => {
   const base = baseSpaceMenu("SCRUM", false);
-  assert.deepEqual(labels(base), ["Backlog", "Board", "Daily", "Discovery", "Timeline", "Roadmap", "Projects", "Workload", "Sprints", "Releases", "Search", "Settings"]);
-  assert.deepEqual(suffixes(base), ["", "/board", "/daily", "/discovery", "/timeline", "/roadmap", "/projects", "/workload", "/sprints", "/releases", "/search", "/settings"]);
+  assert.deepEqual(labels(base), ["Backlog", "Board", "Daily", "Discovery", "Timeline", "Roadmap", "Projects", "Workload", "Sprints", "Releases", "Search"]);
+  assert.deepEqual(suffixes(base), ["", "/board", "/daily", "/discovery", "/timeline", "/roadmap", "/projects", "/workload", "/sprints", "/releases", "/search"]);
 });
 
 test("baseSpaceMenu: space có bảng Feedback → Discovery mở /feedback, không có mục Feedback riêng", () => {
   const base = baseSpaceMenu("SCRUM", true);
-  assert.deepEqual(labels(base), ["Backlog", "Board", "Daily", "Discovery", "Timeline", "Roadmap", "Projects", "Workload", "Sprints", "Releases", "Search", "Settings"]);
+  assert.deepEqual(labels(base), ["Backlog", "Board", "Daily", "Discovery", "Timeline", "Roadmap", "Projects", "Workload", "Sprints", "Releases", "Search"]);
   assert.equal(base.find((t) => t.code === "discovery")?.suffix, "/feedback");
   assert.equal(base.some((t) => t.code === "feedback"), false);
 });
 
 test("baseSpaceMenu: space CRM = bộ tab CRM (không có Sprints / Releases / Discovery)", () => {
   const base = baseSpaceMenu("CRM", false);
-  assert.deepEqual(labels(base), ["Backlog", "Việc", "Khách hàng", "Dự án", "Pipeline", "Sheets", "Timeline", "Dashboard", "Search", "Settings"]);
-  assert.deepEqual(suffixes(base), ["", "/board", "/customers", "/projects", "/pipeline", "/sheets", "/timeline", "/dashboard", "/search", "/settings"]);
+  assert.deepEqual(labels(base), ["Backlog", "Việc", "Khách hàng", "Dự án", "Pipeline", "Sheets", "Timeline", "Dashboard", "Search"]);
+  assert.deepEqual(suffixes(base), ["", "/board", "/customers", "/projects", "/pipeline", "/sheets", "/timeline", "/dashboard", "/search"]);
   // OGS-131: tab Board của Clients tên "Việc" — bản dịch theo khoá riêng, không theo mã "board" (tên "Bảng" của space Scrum).
   assert.equal(base.find((t) => t.code === "board")?.labelKey, "work");
 });
@@ -41,7 +40,7 @@ test("OGS-237: space CRM không còn tab Chiến dịch — cấu hình Menu cũ
   assert.equal(base.some((t) => t.code === "campaigns"), false);
   const saved = parseSpaceMenuConfig({ order: ["customers", "campaigns", "board", "backlog"], hidden: ["campaigns", "timeline"] });
   assert.deepEqual(applySpaceMenuConfig(base, saved).map((t) => t.code), [
-    "customers", "board", "backlog", "projects", "pipeline", "sheets", "dashboard", "search", "settings",
+    "customers", "board", "backlog", "projects", "pipeline", "sheets", "dashboard", "search",
   ]);
   assert.equal(arrangeSpaceMenu(base, saved).some((t) => t.code === "campaigns"), false);
   // Lưu lại cấu hình cũ (có campaigns) không lỗi.
@@ -55,18 +54,18 @@ test("bộ tab CRM khớp bản đối chiếu CRM_DEFAULT_TABS trong space-tab-
   assert.deepEqual(pairs, baseSpaceMenu("CRM", false).map((t) => [t.label, t.suffix]));
 });
 
-test("baseSpaceMenu: space HR & FIN = Việc · Phê duyệt · Cài đặt (không Sprint / Release / Backlog / Pipeline — OGS-148)", () => {
+test("baseSpaceMenu: space HR & FIN = Việc · Phê duyệt (không Sprint / Release / Backlog / Pipeline — OGS-148)", () => {
   const base = baseSpaceMenu("HR_FIN", false);
-  assert.deepEqual(base.map((t) => t.code), ["board", "approvals", "settings"]);
-  assert.deepEqual(suffixes(base), ["/board", "/approvals", "/settings"]);
+  assert.deepEqual(base.map((t) => t.code), ["board", "approvals"]);
+  assert.deepEqual(suffixes(base), ["/board", "/approvals"]);
   assert.equal(base.find((t) => t.code === "board")?.labelKey, "work");
   // Cấu hình menu cũ có mã Sprints / Backlog → bỏ qua, không hiện.
-  assert.deepEqual(applySpaceMenuConfig(base, { order: ["sprints", "backlog", "approvals"], hidden: [] }).map((t) => t.code), ["approvals", "board", "settings"]);
+  assert.deepEqual(applySpaceMenuConfig(base, { order: ["sprints", "backlog", "approvals"], hidden: [] }).map((t) => t.code), ["approvals", "board"]);
 });
 
 test("baseSpaceMenu: space không phải Scrum → không có Discovery / Roadmap / Projects / Workload", () => {
   const base = baseSpaceMenu("DISCOVERY", false);
-  assert.deepEqual(labels(base), ["Backlog", "Board", "Daily", "Timeline", "Sprints", "Releases", "Search", "Settings"]);
+  assert.deepEqual(labels(base), ["Backlog", "Board", "Daily", "Timeline", "Sprints", "Releases", "Search"]);
 });
 
 test("OGS-20 AC1: tab Daily ngay sau Board ở mọi loại space trừ CRM", () => {
@@ -96,30 +95,45 @@ test("AC2: ẩn Timeline + đưa Sprints lên đầu", () => {
     hidden: ["timeline"],
   });
   const menu = applySpaceMenuConfig(base, config);
-  // Board (OGS-35), Workload (OGS-79) chưa có trong cấu hình cũ → mục mới, hiện cuối (trước Settings).
-  assert.deepEqual(labels(menu), ["Sprints", "Backlog", "Discovery", "Roadmap", "Projects", "Releases", "Search", "Board", "Daily", "Workload", "Settings"]);
+  // Board (OGS-35), Workload (OGS-79) chưa có trong cấu hình cũ → mục mới, hiện cuối.
+  assert.deepEqual(labels(menu), ["Sprints", "Backlog", "Discovery", "Roadmap", "Projects", "Releases", "Search", "Board", "Daily", "Workload"]);
 });
 
-test("AC3: Settings luôn cuối, không ẩn được kể cả khi cấu hình ghi ẩn / xếp đầu", () => {
-  const base = baseSpaceMenu("SCRUM", false);
-  const config = parseSpaceMenuConfig({ order: ["settings", "search"], hidden: ["settings"] });
-  const menu = applySpaceMenuConfig(base, config);
-  assert.equal(menu.at(-1)?.code, "settings");
-  assert.equal(menu[0].code, "search");
-  assert.equal(arrangeSpaceMenu(base, config).find((t) => t.code === "settings")?.hidden, false);
+test("OGS-238: mọi loại space không còn tab Cài đặt", () => {
+  for (const [type, feedback] of [["SCRUM", false], ["SCRUM", true], ["DISCOVERY", false], ["CRM", false], ["HR_FIN", false]] as const) {
+    const base = baseSpaceMenu(type, feedback);
+    assert.equal(base.some((t) => t.code === "settings" || t.suffix === "/settings"), false, `${type} feedback=${feedback}`);
+  }
 });
 
-test("Mục chưa có trong order → hiện, nằm cuối (trước Settings), giữ thứ tự mặc định giữa chúng", () => {
+test("OGS-238 AC8: cấu hình Menu cũ còn mục Cài đặt (xếp đầu / ẩn) → đọc được, không lỗi, mục không hiện", () => {
+  for (const type of ["SCRUM", "CRM", "HR_FIN"]) {
+    const base = baseSpaceMenu(type, false);
+    const config = parseSpaceMenuConfig({ order: ["settings", "search", "board"], hidden: ["settings"] });
+    assert.ok(config);
+    const menu = applySpaceMenuConfig(base, config);
+    assert.equal(menu.some((t) => t.code === "settings"), false, type);
+    assert.equal(arrangeSpaceMenu(base, config).some((t) => t.code === "settings"), false, type);
+    assert.equal(menu.length, base.length, type);
+  }
+  // Lưu lại cấu hình cũ có mã settings (thứ tự / ẩn) → hợp lệ, mã bị bỏ.
+  assert.deepEqual(validateSpaceMenuConfigInput({ order: ["settings", "board"], hidden: ["settings"] }), {
+    ok: true,
+    config: { order: ["board"], hidden: [] },
+  });
+});
+
+test("Mục chưa có trong order → hiện, nằm cuối, giữ thứ tự mặc định giữa chúng", () => {
   const base = baseSpaceMenu("SCRUM", false);
   const menu = applySpaceMenuConfig(base, parseSpaceMenuConfig({ order: ["search", "releases"], hidden: [] }));
-  assert.deepEqual(labels(menu), ["Search", "Releases", "Backlog", "Board", "Daily", "Discovery", "Timeline", "Roadmap", "Projects", "Workload", "Sprints", "Settings"]);
+  assert.deepEqual(labels(menu), ["Search", "Releases", "Backlog", "Board", "Daily", "Discovery", "Timeline", "Roadmap", "Projects", "Workload", "Sprints"]);
 });
 
 test("AC6: mã của mục loại space không có → bỏ qua, không lỗi", () => {
   const base = baseSpaceMenu("DISCOVERY", false);
   const config = parseSpaceMenuConfig({ order: ["roadmap", "projects", "sprints", "feedback", "xyz"], hidden: ["discovery", "xyz"] });
   const menu = applySpaceMenuConfig(base, config);
-  assert.deepEqual(labels(menu), ["Sprints", "Backlog", "Board", "Daily", "Timeline", "Releases", "Search", "Settings"]);
+  assert.deepEqual(labels(menu), ["Sprints", "Backlog", "Board", "Daily", "Timeline", "Releases", "Search"]);
   assert.equal(arrangeSpaceMenu(base, config).some((t) => ["discovery", "roadmap", "projects"].includes(t.code)), false);
 });
 
@@ -133,13 +147,12 @@ test("parseSpaceMenuConfig: bỏ mã lạ, mã trùng, giá trị không phải 
   assert.deepEqual(parseSpaceMenuConfig({ order: ["search", "search", 1, "x"], hidden: "timeline" }), { order: ["search"], hidden: [] });
 });
 
-test("validateSpaceMenuConfigInput: hợp lệ → chuẩn hoá; mã lạ / ẩn Settings → lỗi", () => {
+test("validateSpaceMenuConfigInput: hợp lệ → chuẩn hoá; mã lạ → lỗi", () => {
   assert.deepEqual(validateSpaceMenuConfigInput({ order: ["sprints", "settings", "sprints"], hidden: ["timeline"] }), {
     ok: true,
     config: { order: ["sprints"], hidden: ["timeline"] },
   });
   assert.deepEqual(validateSpaceMenuConfigInput({ order: ["abc"], hidden: [] }), { ok: false, error: SPACE_MENU_INVALID_CODE });
-  assert.deepEqual(validateSpaceMenuConfigInput({ order: [], hidden: ["settings"] }), { ok: false, error: SPACE_MENU_SETTINGS_FIXED });
   assert.deepEqual(validateSpaceMenuConfigInput(null), { ok: false, error: SPACE_MENU_INVALID_CODE });
   assert.deepEqual(validateSpaceMenuConfigInput({ order: "x", hidden: [] }), { ok: false, error: SPACE_MENU_INVALID_CODE });
 });

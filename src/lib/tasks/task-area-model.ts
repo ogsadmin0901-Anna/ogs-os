@@ -1,8 +1,10 @@
+import type { Prisma } from "@prisma/client";
 import { v63GroupRoleKeys, v63RoleKeysWith } from "@/lib/rbac/v63-model";
 
 // OGS-171 — Không gian (area) của việc: luật THUẦN dùng chung server (hàm tạo lõi, API /api/v1, các đường tạo cũ) + form + test.
 // Không gian là TRƯỜNG của việc (không phải space): Clients / Finance / People / Nội bộ. Space thật theo Không gian:
-//   Clients → space CRM · Finance / People → space HR_FIN · Nội bộ → space SCRUM mà người tạo là thành viên.
+//   Clients → space CRM · Finance → space HR_FIN hoặc space Finance (mã FIN, mọi loại — OGS-235) · People → space HR_FIN ·
+//   Nội bộ → space SCRUM mà người tạo là thành viên.
 // workspace tự suy ra (workspaceFor). Dữ liệu cũ gán bằng prisma/sql/2026-12-19-ogs171-task-area.sql — CÙNG luật với areaOfSpace.
 // Test: task-area-model.test.ts.
 
@@ -44,7 +46,8 @@ const hasPeopleRole = (a: AreaActor) => a.roleKeys.some((k) => PEOPLE_ROLE_KEYS.
 
 /**
  * OGS-201 (bảng quyền mục 8, Anna 21/12): CEO (vai cũ / V6.3) KHÔNG kèm vai Finance / Kế toán và không phải Admin → chỉ XEM và DUYỆT việc
- * Không gian Finance; không tạo / sửa / xoá. Duyệt đi đường riêng (decideTaskReview — chỉ cần xem được việc) nên không bị chặn.
+ * Không gian Finance của người khác; không sửa / xoá. Duyệt đi đường riêng (decideTaskReview — chỉ cần xem được việc) nên không bị chặn.
+ * OGS-235 (Anna 24/12): CEO / Admin TẠO được việc ở mọi Không gian (kể cả Finance) và sửa / xoá việc Finance chính mình tạo.
  */
 export function isFinanceTaskReadOnly(actor: AreaActor): boolean {
   return !actor.isAdmin && actor.roleKeys.some((k) => CEO_ROLE_KEYS.includes(k)) && !hasFinanceRole(actor);
@@ -52,11 +55,11 @@ export function isFinanceTaskReadOnly(actor: AreaActor): boolean {
 
 /**
  * Không gian người gọi được chọn khi tạo việc, theo thứ tự Clients → Finance → People → Nội bộ.
- * Admin: cả 4. CEO: cả 4 trừ Finance (OGS-201 — CEO chỉ xem / duyệt việc FIN; có thêm vai Finance thì được). Kế toán: Finance, Clients,
- * Nội bộ. HR Admin: People, Nội bộ. Vai trò khác (Manager / Staff) hoặc chưa có vai trò: Clients, Nội bộ. Có nhiều vai trò → gộp.
+ * Admin / CEO: cả 4 (OGS-235 — Anna 24/12: CEO / Admin tạo được việc ở mọi Không gian). Kế toán: Finance, Clients, Nội bộ. HR Admin:
+ * People, Nội bộ. Vai trò khác (Manager / Staff) hoặc chưa có vai trò: Clients, Nội bộ. Có nhiều vai trò → gộp.
  */
 export function allowedAreas(actor: AreaActor): WorkAreaValue[] {
-  if (isCeoOrAdmin(actor)) return isFinanceTaskReadOnly(actor) ? ALL_AREAS.filter((a) => a !== "FINANCE") : [...ALL_AREAS];
+  if (isCeoOrAdmin(actor)) return [...ALL_AREAS];
   const picked = new Set<WorkAreaValue>();
   const special = new Set([...FINANCE_ROLE_KEYS, ...PEOPLE_ROLE_KEYS]);
   if (hasFinanceRole(actor)) FINANCE_AREAS.forEach((a) => picked.add(a));
@@ -129,6 +132,31 @@ export function spaceTypeForArea(area: WorkAreaValue): "CRM" | "HR_FIN" | "SCRUM
   return "SCRUM";
 }
 
+/**
+ * Mã space Finance — nút Tài chính trỏ thẳng vào space này BẤT KỂ loại space (OGS-235 lỗi 1 / chốt OGS-243 "1 nút = 1 không gian"): space
+ * Finance thật (mã FIN) đang có loại CRM nên tìm theo loại HR & FIN không ra nơi lưu nào ("Chưa có nơi lưu…").
+ */
+export const FINANCE_SPACE_KEY = "FIN";
+
+const sameKey = (a: string | null | undefined, b: string) => (a ?? "").trim().toUpperCase() === b;
+
+/** Space nhận việc Không gian Finance: loại HR & FIN, hoặc đúng space Finance (mã FIN, không phân biệt hoa thường) dù loại gì. */
+export function isFinanceSpace(space: { type: string | null | undefined; key: string | null | undefined }): boolean {
+  return space.type === "HR_FIN" || sameKey(space.key, FINANCE_SPACE_KEY);
+}
+
+/** Điều kiện Prisma (Space) của Không gian — cùng luật với spaceTypeForArea + isFinanceSpace. */
+export function areaSpaceWhere(area: WorkAreaValue): Prisma.SpaceWhereInput {
+  const type = spaceTypeForArea(area);
+  if (area !== "FINANCE") return { type };
+  return { OR: [{ type }, { key: { equals: FINANCE_SPACE_KEY, mode: "insensitive" } }] };
+}
+
+/** Việc Finance / People theo kiểu HR & FIN (loại "Việc FIN" / "Việc HR", Nhóm HR / FIN) — chỉ khi space thật là loại HR & FIN. */
+export function isHrFinStyle(area: WorkAreaValue, spaceType: string | null | undefined): boolean {
+  return (area === "FINANCE" || area === "PEOPLE") && spaceType === "HR_FIN";
+}
+
 /** Nhóm HR / FIN ghi cho việc ở space HR & FIN theo Không gian (People → HR, Finance → FIN). */
 export function hrFinGroupOf(area: WorkAreaValue): "HR" | "FIN" | null {
   if (area === "PEOPLE") return "HR";
@@ -141,7 +169,7 @@ export function hrFinGroupOf(area: WorkAreaValue): "HR" | "FIN" | null {
 export const TASK_AREA_MSG = {
   areaRequired: "Chọn Không gian cho việc",
   areaDenied: "Vai trò của bạn không được tạo việc ở Không gian này",
-  financeReadOnly: "CEO chỉ xem và duyệt việc Finance — tạo, sửa, xoá việc FIN do Finance, Kế toán hoặc Quản trị làm",
+  financeReadOnly: "CEO chỉ xem và duyệt việc Finance của người khác — sửa, xoá việc FIN do Finance, Kế toán hoặc Quản trị làm",
   customerRequired: "Chọn khách hàng",
   brandRequired: "Chọn nhãn của khách",
   brandNotOfCustomer: "Nhãn không thuộc khách đã chọn",

@@ -3,15 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ChevronDown, ChevronUp, Eye, EyeOff, Lock } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { updateSpaceMenu } from "@/actions/space-menu";
 import { actionErrorMessage } from "@/lib/action-error";
-import { SPACE_MENU_FIXED_CODE, type SpaceMenuCode } from "@/lib/space-menu-model";
+import type { SpaceMenuCode } from "@/lib/space-menu-model";
 import { useTranslations } from "next-intl";
 
 // Cài đặt → Menu (OGS-1): quản trị space đổi thứ tự (mũi tên lên / xuống) và ẩn / hiện các mục trên thanh menu của space.
-// Settings luôn cuối, không ẩn được. Lưu lỗi → giữ nguyên các thay đổi chưa lưu.
+// OGS-238: không còn mục Cài đặt trên thanh tab (cài đặt mở từ Hệ thống → Không gian). Lưu lỗi → giữ nguyên các thay đổi chưa lưu.
 
 export interface SpaceMenuSettingsRow {
   code: SpaceMenuCode;
@@ -21,7 +21,7 @@ export interface SpaceMenuSettingsRow {
 
 interface Props {
   spaceId: string;
-  /** Mục loại space này có, đã xếp theo cấu hình đang lưu (Settings cuối). */
+  /** Mục loại space này có, đã xếp theo cấu hình đang lưu. */
   initialItems: SpaceMenuSettingsRow[];
   /** Thứ tự mặc định (chưa cấu hình) — cho nút "Về mặc định". */
   defaultItems: SpaceMenuSettingsRow[];
@@ -37,8 +37,7 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
   const [items, setItems] = useState(initialItems);
   const [saving, setSaving] = useState(false);
 
-  const fixed = items.filter((r) => r.code === SPACE_MENU_FIXED_CODE);
-  const movable = items.filter((r) => r.code !== SPACE_MENU_FIXED_CODE);
+  const movable = items;
   const dirty = !sameRows(items, saved);
 
   function move(index: number, delta: -1 | 1) {
@@ -46,11 +45,11 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
     if (to < 0 || to >= movable.length) return;
     const next = [...movable];
     [next[index], next[to]] = [next[to], next[index]];
-    setItems([...next, ...fixed]);
+    setItems(next);
   }
 
   function toggle(code: SpaceMenuCode) {
-    setItems(items.map((r) => (r.code === code && code !== SPACE_MENU_FIXED_CODE ? { ...r, hidden: !r.hidden } : r)));
+    setItems(items.map((r) => (r.code === code ? { ...r, hidden: !r.hidden } : r)));
   }
 
   async function handleSave() {
@@ -102,16 +101,6 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
               aria-label={t("duaXuong", { label: row.label })} title={t("duaXuongB")}>
               <ChevronDown className="h-4 w-4" />
             </button>
-          </li>
-        ))}
-        {fixed.map((row) => (
-          <li key={row.code} className={`${rowClass} bg-slate-50/60`}>
-            <span className="w-6 shrink-0" />
-            <span className="flex-1 text-[13px] font-medium text-slate-800">{row.label}</span>
-            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-              <Lock className="h-3.5 w-3.5" aria-hidden />
-              {t("luonHienLuonOCuoi")}
-            </span>
           </li>
         ))}
       </ul>

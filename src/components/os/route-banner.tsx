@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
 // Banner tiêu đề của mọi trang trong khung (OGS-71): tính từ URL (mục 01–09 hoặc tên trang cũ). Trang trong 1 space của 01 / 02:
-// người có ≥ 2 space đúng loại thấy chip chọn space ở góc phải; space đang chọn nằm trên URL (/spaces/<id>/…).
+// người có ≥ 2 space đúng loại thấy chip chọn space ở góc phải; space đang chọn nằm trên URL (/spaces/<id>/…). OGS-238: chỉ còn ở 02.
 
 export function RouteBanner({ spaces }: { spaces: readonly ShellSpace[] }) {
   const pathname = usePathname();
@@ -31,12 +31,13 @@ export interface SpaceSwitch {
 }
 
 /**
- * Space đang mở (trang trong 1 space của 01 / 02) + các space của mục người xem có (02: Scrum + CRM — OGS-149) — null khi không ở
- * trong space đó. Đổi sang space khác loại → trang danh sách mặc định của mục.
+ * Space đang mở (trang trong 1 space của mục 02 Dự án & Công việc) + các space của mục người xem có (Scrum + CRM — OGS-149) — null khi
+ * không ở trong space đó hoặc ở trang Khách hàng (OGS-238: bỏ ô chọn space). Đổi sang space khác loại → trang danh sách mặc định của mục.
  */
 export function spaceSwitchFor(pathname: string, navKey: string | null, spaces: readonly ShellSpace[]): SpaceSwitch | null {
   const spaceId = spaceIdOfPath(pathname);
-  const key = navKey === "crm" || navKey === "projects" ? navKey : null;
+  // OGS-238: chỉ trang Dự án & Công việc còn ô "Không gian: …"; trang Khách hàng luôn mở space Clients (không đổi space ở đây).
+  const key = navKey === "projects" ? navKey : null;
   if (!key || !spaceId) return null;
   const choices = spacesFor(key, spaces);
   const current = choices.find((s) => s.id === spaceId);

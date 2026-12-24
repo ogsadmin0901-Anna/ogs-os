@@ -290,7 +290,6 @@
           },
           "settings": {
             "page": {
-              "quayLaiKhongGian": "Back to space",
               "caiDatKhongGian": "Space settings",
               "quanLy": "Manage {name}",
               "spaceNotFound": "Space not found",
@@ -1348,9 +1347,6 @@
         "dangTai": "Loading task numbers…",
         "empty": "No tasks in this period",
         "filter": {
-          "thang": "Month",
-          "thangTruoc": "Previous month",
-          "thangSau": "Next month",
           "thangNay": "This month",
           "khach": "Client",
           "tatCa": "All",
@@ -1407,11 +1403,15 @@
           "message": "Something went wrong while reading data. Click Retry to reload."
         }
       },
+      "period": {
+        "namLabel": "Year",
+        "thangLabel": "Month",
+        "thang": "{month}/{year}",
+        "caNam": "Whole year"
+      },
       "ops": {
         "phuDeTab": "Contract value, cash collected, monthly budget and items waiting for CEO approval. All amounts exclude VAT.",
         "filter": {
-          "thangLabel": "Month",
-          "thang": "{month}/{year}",
           "trangThaiHd": "Contract status",
           "moiTrangThai": "All statuses",
           "xoaLoc": "Clear filter",
@@ -1419,6 +1419,7 @@
         },
         "chuaCo": "Not available",
         "cardsAria": "5 money cards for the selected month — click a card to open its list",
+        "cardsAriaYear": "5 money cards for the selected year — click a card to open its list",
         "cards": {
           "value": "Contract value",
           "collected": "Collected",
@@ -1434,6 +1435,12 @@
           "budgetMissing": "No approved budget for this period yet",
           "spent": "{pct} of budget spent"
         },
+        "hintYear": {
+          "value": "Contracts and annexes signed in the year",
+          "receivable": "Invoices issued by year end, not fully collected",
+          "budget": "Approved budgets of the months in the year",
+          "budgetMissing": "No approved budget for this year yet"
+        },
         "soHopDong": "{contracts} contracts · {annexes} annexes match the filter",
         "list": {
           "tieuDe": "List · {card}",
@@ -1444,6 +1451,13 @@
             "receivable": "invoices issued by month end, not fully collected",
             "budget": "approved budgets for the period",
             "spent": "approved spend requests on this period's budgets"
+          },
+          "nguonYear": {
+            "value": "contracts and annexes signed in the year",
+            "collected": "collection legs matched to a bank transaction in the year",
+            "receivable": "invoices issued by year end, not fully collected",
+            "budget": "approved budgets of the months in the year",
+            "spent": "approved spend requests on the year's budgets"
           },
           "dong": "Close list",
           "tong": "Total",
@@ -3608,6 +3622,7 @@
         "client": "Client",
         "brand": "Brand",
         "tatCa": "All",
+        "tatCaTrangThai": "All statuses",
         "khongGan": "Not linked",
         "trangThai": "Status",
         "tuDen": "From – To",
@@ -10085,7 +10100,11 @@
         "customerFields": "Customer fields",
         "nhapKhach": "Import customers",
         "caiDatSpace": "Space settings",
-        "mauViecDinhKy": "Recurring templates"
+        "mauViecDinhKy": "Recurring templates",
+        "danhSachKhongGian": "Space list",
+        "khongTimThayKhongGian": "Space not found or has been deleted.",
+        "maKhongGian": "Space code",
+        "canLaThanhVienDanhMucKhach": "You must be a member of this space to view or edit customer catalogs. Add yourself under Roles & permissions, then reopen this page."
       },
       "sheet": {
         "columnFilterPopover": {
@@ -10192,7 +10211,6 @@
         "duaLenB": "Move up",
         "duaXuong": "Move {label} down",
         "duaXuongB": "Move down",
-        "luonHienLuonOCuoi": "Always shown, always last",
         "veMacDinh": "Reset to default",
         "dangLuu": "Saving…",
         "luu": "Save"
@@ -10891,7 +10909,13 @@
       "huy": "Cancel",
       "canLinkKetQua": "This task needs a result link before it can be completed",
       "khongHoanThanhDuoc": "Couldn't complete, try again",
-      "khongHoanTacDuoc": "Couldn't undo, try again"
+      "khongHoanTacDuoc": "Couldn't undo, try again",
+      "dongLuonViecCha": "Close the parent task too?",
+      "tatCaViecConDaXong": "All subtasks of “{title}” are done.",
+      "co": "Yes",
+      "khong": "No",
+      "daDongViecCha": "Parent task closed",
+      "khongDongDuocViecCha": "Could not close the parent task, try again"
     },
     "allWork": {
       "allWorkList": {
@@ -11249,6 +11273,18 @@
     "dataHub": {
       "title": "System",
       "tabRoles": "Permissions by role",
+      "tabSpaces": "Spaces",
+      "spaces": {
+        "note": "Pick a space to configure it (general info, roles & permissions, work types, fields, layout, menu…) and manage its members.",
+        "ten": "Name",
+        "ma": "Code",
+        "thanhVien": "Members",
+        "tenDat": "Stored name: {name}",
+        "caiDat": "Settings",
+        "moCaiDat": "Open space settings",
+        "trong": "No spaces yet",
+        "trongGoiY": "Newly created spaces will show up here."
+      },
       "roleMatrix": {
         "note": "View only: which role can use which module (✓ has access, – no access).",
         "role": "Role",
@@ -11256,7 +11292,7 @@
         "no": "No access"
       },
       "tabImport": "Initial data import",
-      "subtitle": "Agent control, KPI dictionary, data import and role permissions. CEO only by default.",
+      "subtitle": "Agent control, KPI dictionary, data import, permissions by role and spaces. CEO only by default.",
       "tabAgents": "Agent control",
       "agents": {
         "statEnabled": "Agents on",
@@ -11888,6 +11924,86 @@
         "empty": "No open tasks",
         "chuaCoHan": "No due date",
         "han": "Due {date}"
+      }
+    },
+    "myWorkItem": {
+      "quayLai": "Back",
+      "khongTimThay": "Task not found or you do not have permission to view it",
+      "dangTai": "Loading task…",
+      "thieuTruongBatBuoc": "Required fields missing: {fields}",
+      "chuaGiao": "Unassigned",
+      "thongTin": "Information",
+      "truong": "Field",
+      "giaTri": "Value",
+      "trangThai": "Status",
+      "lyDo": "Reason: {reason}",
+      "sua": "Edit",
+      "nguoiDuyetHienTai": "Current approver",
+      "ceo": "CEO",
+      "pic": "PIC",
+      "han": "Due",
+      "ketQuaNop": "Submitted result",
+      "linkKetQua": "Result link",
+      "dinhKemLink": "Attachments / links",
+      "linkDauVao": "Input link",
+      "dinhKemGoiY": "Attach files in Comments or when submitting for approval.",
+      "hanhDong": "Task actions",
+      "themViecCon": "Add subtask",
+      "moNhanHang": "Open brand",
+      "daLuuMoTa": "Description saved",
+      "moTa": "Description",
+      "dangLuu": "Saving…",
+      "luu": "Save",
+      "huy": "Cancel",
+      "themMoTa": "Add a description…",
+      "dateInput": {
+        "ngayKhongHopLe": "Invalid date — use day/month/year, e.g. 24/12/2026",
+        "gioKhongHopLe": "Invalid time — use hour:minute, e.g. 14:30",
+        "dinhDang": "dd/mm/yyyy",
+        "dinhDangGio": "hh:mm",
+        "ngayHan": "Due date (dd/mm/yyyy)",
+        "gioHan": "Due time (hh:mm)",
+        "deTrongGio": "Leave time empty = end of day (23:59)"
+      },
+      "approval": {
+        "duyetHaiCap": "Two-level approval",
+        "quanLyRa": "Manager review",
+        "chuaChonNguoiDuyet": "No approver selected",
+        "ceoDuyetCuoi": "CEO final approval",
+        "moBuocSau": "Open next step",
+        "chuaTrinh": "Not submitted yet — click Submit for approval when you have a result.",
+        "xong": "Done",
+        "boQua": "Skipped",
+        "cho": "Waiting"
+      },
+      "more": {
+        "them": "More",
+        "themMoTa": "Project, progress, start date, history…",
+        "duAn": "Project",
+        "uuTien": "Priority",
+        "uuTienKhanCap": "Critical",
+        "uuTienCao": "High",
+        "uuTienTrungBinh": "Medium",
+        "uuTienThap": "Low",
+        "tienDo": "% progress",
+        "ngayBatDau": "Start date",
+        "nguoiPhoiHop": "Collaborators",
+        "truongNangCao": "Advanced fields (Admin)",
+        "uocLuongGio": "Estimate (hours)",
+        "nguoiTao": "Created by",
+        "sprint": "Sprint",
+        "ngayTao": "Created on",
+        "lichSu": "History ({count})",
+        "chuaCoLichSu": "No changes yet",
+        "daDoi": "changed",
+        "truongTrangThai": "Status",
+        "truongUuTien": "Priority",
+        "truongPic": "PIC",
+        "truongNguoiTao": "Created by",
+        "truongNguoiPhuTrach": "Owner",
+        "truongUocLuong": "Estimate",
+        "truongHan": "Due",
+        "truongTenViec": "Title"
       }
     }
   },
@@ -12663,13 +12779,14 @@
     },
     "finContractStatus": {
       "REVIEW": "Contract under review",
-      "AWAITING_SIGNATURE": "Awaiting signature",
-      "SIGNED": "Signed",
+      "AWAITING_SIGNATURE": "Contract being signed",
+      "SIGNED": "Contract signed",
       "IN_PROGRESS": "In progress",
+      "ACCEPTING": "Under acceptance",
       "PAUSED": "Paused",
       "COMPLETED": "Completed",
-      "LIQUIDATED": "Liquidated",
-      "CANCELLED": "Cancelled",
+      "LIQUIDATED": "Accepted & liquidated",
+      "CANCELLED": "Contract cancelled",
       "ENDED": "Ended"
     },
     "finBillingFrequency": {

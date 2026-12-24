@@ -1,7 +1,7 @@
 import type { WorkItemStatus } from "@prisma/client";
 import { addDays, calendarWeekStart, isYmd, vnMinuteOfDay, vnYmd, type Ymd } from "@/lib/calendar-time";
 import { daysInMonth, monthStart } from "@/lib/calendar-month";
-import type { MyWorkEntry } from "@/lib/my-work-types";
+import type { MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
 import type { AppLocale } from "@/i18n/locale";
 
 // OGS-208 — trang Lịch V6.3 (W14): 4 tab Tháng · Tuần · Board · Việc đọc CÙNG dữ liệu với màn Công việc (không bản sao việc).
@@ -12,6 +12,8 @@ import type { AppLocale } from "@/i18n/locale";
 //  - Màu nhân sự (OGS-229, thay luật "theo mã, 12 màu" của OGS-208): cấp theo danh sách PIC đã bỏ bot, xếp theo ngày tạo tài khoản —
 //    không trùng, không đổi khi đổi tháng, không lưu cột màu. Bot (vai Agent) ẩn ở Tháng / Tuần / chú thích trừ khi PIC chọn đúng bot.
 //  - Board: đúng 5 cột Cần làm · Đang làm · Chờ duyệt · Hoàn thành · Tạm hoãn; chỉ Việc / Việc con, không Đã hủy, không Sự kiện / Live.
+//  - OGS-239: mở mặc định phạm vi "Của tôi" (cùng luật với Việc của tôi — Người làm hoặc Người tạo là tôi); Team / Toàn công ty chọn ở ô
+//    phạm vi (chỉ hiện khi có hơn 1 phạm vi). Việc Hoàn thành / Đã huỷ hiện tên gạch ngang ở Tháng, Tuần (entryClosed) — Board không gạch.
 
 /** Từ / Đến tối đa (ngày, tính cả 2 đầu) — chặn truy vấn quá rộng. */
 export const CALENDAR_W14_MAX_DAYS = 93;
@@ -74,6 +76,10 @@ export type GoogleCalendarRead =
 export interface CalendarW14Data {
   from: Ymd;
   to: Ymd;
+  /** Phạm vi đang xem (OGS-239 — mặc định "Của tôi"). */
+  scope: MyWorkScope;
+  /** Phạm vi người xem được chọn (Của tôi luôn có; Team / Toàn công ty theo quyền). */
+  scopes: MyWorkScope[];
   me: CalendarW14Person;
   /** Danh sách lọc PIC — chỉ người mình được xem (server quyết theo phạm vi Công việc); người thật trước, bot (vai Agent) cuối. */
   people: CalendarW14PicPerson[];
@@ -113,6 +119,9 @@ export interface CalendarW14Entry {
   /** Google: link mở sự kiện. */
   link: string | null;
 }
+
+/** Mục Việc / Việc con đã đóng (Hoàn thành / Đã huỷ) → tên gạch ngang ở Tháng / Tuần (OGS-239). Sự kiện / Live / Google không có trạng thái. */
+export const entryClosed = (entry: Pick<CalendarW14Entry, "status">): boolean => entry.status === "DONE" || entry.status === "CANCELLED";
 
 // ---------- Khoảng ngày ----------
 

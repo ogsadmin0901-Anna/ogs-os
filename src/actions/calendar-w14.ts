@@ -13,6 +13,7 @@ import { disconnectGoogleAccount } from "@/lib/google/account";
 import { googleConfig } from "@/lib/google/config";
 import { clearGoogleEventsCache, readGoogleEvents } from "@/lib/google/calendar-read";
 import { scheduleReconcile } from "@/lib/google/os-push";
+import type { MyWorkScope } from "@/lib/my-work-types";
 
 // OGS-208 — trang Lịch V6.3 (W14). Server action = endpoint POST public → mọi hàm tự kiểm đăng nhập + dữ liệu vào (zod).
 //  - getCalendarW14: Việc / Việc con / Sự kiện OS / Live trong [from, to] — quyền xem theo màn Công việc (OGS-174).
@@ -42,12 +43,18 @@ const rangeSchema = z
     if (error) ctx.addIssue({ code: "custom", message: RANGE_MESSAGES[error], path: ["to"] });
   });
 
-/** Việc, Việc con, Sự kiện OS, Live trong [from, to] (giờ VN) — cùng bản ghi màn Công việc. */
-export async function getCalendarW14(input: { from: string; to: string }): Promise<CalendarW14Data> {
+const scopeSchema = z.enum(["mine", "team", "company"], "Phạm vi xem không hợp lệ").optional();
+
+/**
+ * Việc, Việc con, Sự kiện OS, Live trong [from, to] (giờ VN) — cùng bản ghi màn Công việc. OGS-239: `scope` thiếu = "Của tôi"; phạm vi
+ * không được phép → máy chủ trả "Của tôi".
+ */
+export async function getCalendarW14(input: { from: string; to: string; scope?: MyWorkScope }): Promise<CalendarW14Data> {
   const { from, to } = parseInput(rangeSchema, input);
+  const scope = parseInput(scopeSchema, input.scope);
   const session = await requireAuth();
   const access = await requireCalendarAccess();
-  return loadCalendarW14(session, access, from, to);
+  return loadCalendarW14(session, access, from, to, scope ?? "mine");
 }
 
 /** Sự kiện Google Calendar của người đăng nhập trong [from, to] — chỉ đọc. */

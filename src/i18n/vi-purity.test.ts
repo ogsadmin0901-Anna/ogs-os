@@ -12,6 +12,8 @@ import { englishWordsInVi, findEnglishInVi, isVietnameseAsciiSyllable, stripIcu,
 const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.chat.chatComposer.all",
   "components.roles.roleCreateDialog.releaseManager",
+  // OGS-240: tên Trạng thái HĐ đúng nguyên văn Mockup V6.3 Anna duyệt — "Đang review HĐ".
+  "common.finContractStatus.REVIEW",
 ]);
 
 /**

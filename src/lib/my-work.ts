@@ -30,7 +30,7 @@ import { loadWaiting } from "@/lib/waiting/waiting-load";
 import { planReviewHref } from "@/lib/waiting/waiting-where";
 import { dueTimeOf } from "@/lib/work-item-deadline-model";
 import { DEAL_TYPE_NAME, aiEntriesOf, hasAiSection } from "@/lib/my-work-sections-model";
-import { isCreatedForOthers, myPlanPeopleWhere } from "@/lib/my-work-created-model";
+import { isCreatedForOthers, scopePeopleWhere } from "@/lib/my-work-created-model";
 import {
   type MyTaskDayMarks,
   type MyWorkAiEntry,
@@ -111,7 +111,7 @@ const ITEM_SELECT = {
   workItemType: ITEM_TYPE,
   parent: PARENT_SELECT,
   assignee: PERSON,
-  // OGS-235: nhãn "Mình tạo" (việc mình tạo đang giao người khác).
+  // Nhãn "Mình tạo" (việc mình tạo đang giao người khác — OGS-235 / OGS-239).
   reporterId: true,
   customer: CUSTOMER_SELECT,
   crmCustomerLinks: LINKED_CUSTOMER,
@@ -226,8 +226,6 @@ export interface MyWorkQuery {
 
 const ORDER_BY_DEADLINE = [{ deadline: { sort: "asc", nulls: "last" } }, { updatedAt: "desc" }, { id: "asc" }] as const;
 
-const assigneeWhere = (assignees: MyWorkQuery["assignees"]) => (assignees === "all" ? {} : { assigneeId: { in: [...assignees] } });
-
 /** Cột @db.Date so với ngày lịch "YYYY-MM-DD". */
 const dbDay = (ymd: Ymd): Date => new Date(`${ymd}T00:00:00.000Z`);
 
@@ -296,25 +294,26 @@ function subtaskWindowWhere(w: PlanWindows): Prisma.SubtaskWhereInput {
 }
 
 /**
- * Việc của kế hoạch theo phạm vi (chưa xét cửa sổ ngày): quyền xem + không Epic / Deal + người được giao + ẩn việc FIN gắn khách.
- * OGS-179: chỉ việc giao cho người trong phạm vi — việc chờ tôi duyệt (Người duyệt = tôi) không còn trộn vào lịch / ô Chưa xong.
+ * Việc của kế hoạch theo phạm vi (chưa xét cửa sổ ngày): quyền xem + không Epic / Deal + người + ẩn việc FIN gắn khách.
+ * OGS-179: việc chờ tôi duyệt (Người duyệt = tôi) không trộn vào lịch / ô Chưa xong.
+ * OGS-239: "Của tôi" = Người làm là tôi HOẶC Người tạo là tôi, mọi trạng thái (luật chung — my-work-created-model.ts); Team / Toàn công ty =
+ * người được giao trong phạm vi. Mọi màn (Việc của tôi, chấm lịch nhỏ, Lịch, GET /api/v1/tasks) đi qua hàm này.
  */
 function planItemBaseWhere(session: AuthzSession, query: MyWorkQuery): Prisma.WorkItemWhereInput[] {
   return [
     scopeItemWhere(session, query.companyWide === true),
     NOT_EPIC,
     NOT_DEAL,
-    // OGS-235: phạm vi "Của tôi" thêm việc mình tạo, chưa xong, đang giao người khác (nhãn "Mình tạo") — my-work-created-model.ts.
-    myPlanPeopleWhere(query.scope, session.user.id, assigneeWhere(query.assignees)),
+    scopePeopleWhere(query.scope, session.user.id, query.assignees),
     finClientHiddenWhere(session),
   ];
 }
 
-/** Subtask của kế hoạch theo phạm vi: việc cha đọc được + người được giao; việc cha FIN gắn khách chỉ khi subtask là của mình. */
+/** Subtask của kế hoạch theo phạm vi: việc cha đọc được + người (cùng luật chung); việc cha FIN gắn khách chỉ khi subtask là của mình. */
 function planSubtaskBaseWhere(session: AuthzSession, query: MyWorkQuery): Prisma.SubtaskWhereInput[] {
   return [
     { workItem: scopeItemWhere(session, query.companyWide === true) },
-    assigneeWhere(query.assignees),
+    scopePeopleWhere(query.scope, session.user.id, query.assignees),
     { OR: [{ workItem: finClientHiddenWhere(session) }, { assigneeId: session.user.id }] },
   ];
 }
@@ -464,7 +463,7 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
   const [items, subtasks] = await Promise.all([
     db.workItem.findMany({
       where: { AND: [myReadableItemWhere(session), NOT_EPIC, NOT_DEAL, { assigneeId: userId, status: "DONE" }] },
-      select: { id: true, title: true, taskNumber: true, taskCode: true, updatedAt: true, space: SPACE_SELECT },
+      select: { id: true, title: true, taskNumber: true, taskCode: true, updatedAt: true, space: SPACE_SELECT, workItemType: { select: { name: true } } },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       take: DONE_LIMIT,
     }),
@@ -475,7 +474,9 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
         title: true,
         taskNumber: true,
         updatedAt: true,
-        workItem: { select: { id: true, title: true, taskNumber: true, taskCode: true, space: SPACE_SELECT } },
+        workItem: {
+          select: { id: true, title: true, taskNumber: true, taskCode: true, space: SPACE_SELECT, workItemType: { select: { name: true } } },
+        },
       },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       take: DONE_LIMIT,
@@ -484,7 +485,17 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
   const done: MyWorkDoneEntry[] = [
     ...items.flatMap((row): MyWorkDoneEntry[] =>
       row.space
-        ? [{ kind: "item", id: row.id, key: itemKey(row), title: row.title, space: row.space, parent: null, workItemId: row.id, doneAt: row.updatedAt.toISOString() }]
+        ? [{
+            kind: "item",
+            id: row.id,
+            key: itemKey(row),
+            title: row.title,
+            space: row.space,
+            parent: null,
+            workItemId: row.id,
+            typeName: row.workItemType?.name ?? null,
+            doneAt: row.updatedAt.toISOString(),
+          }]
         : [],
     ),
     ...subtasks.flatMap((row): MyWorkDoneEntry[] => {
@@ -498,6 +509,7 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
         space: parent.space,
         parent: { id: parent.id, key: itemKey(parent), title: parent.title },
         workItemId: parent.id,
+        typeName: parent.workItemType?.name ?? null,
         doneAt: row.updatedAt.toISOString(),
       }];
     }),
@@ -525,7 +537,7 @@ interface Extras {
   minutes: Awaited<ReturnType<typeof findTaskMinutesAcrossSpaces>>;
   checklists: Map<string, CalendarChecklistCount>;
   next: NextBlocks;
-  /** OGS-235: dòng nào hiện nhãn "Mình tạo" (theo phạm vi + người xem). */
+  /** Dòng nào hiện nhãn "Mình tạo" (theo phạm vi + người xem). */
   createdForOthers: (row: ItemRow) => boolean;
 }
 

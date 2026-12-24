@@ -20,7 +20,7 @@ export const CEO_OPS_PATH = `${CEO_PATH}?tab=ops`;
 export type RawParams = Record<string, string | string[] | undefined>;
 
 /** Tham số lọc của tab Điều hành (cũ OGS-36: from / to / team / customer; mới OGS-190: month / status / card). */
-const OPS_FILTER_KEYS = ["from", "to", "team", "customer", "month", "status", "card"] as const;
+const OPS_FILTER_KEYS = ["from", "to", "team", "customer", "month", "year", "status", "card"] as const;
 
 /**
  * Tab đang mở: ?tab= hợp lệ → tab đó (parseCeoTab). Thiếu ?tab= mà URL mang tham số lọc của tab Điều hành (link cũ của OGS-36

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import type { WorkItemStatus } from "@prisma/client";
 import { getCalendarTaskDetail, setCalendarTaskStatus } from "@/actions/calendar-tasks";
 import { setTaskProgress } from "@/actions/work-week";
+import { offerParentClose, useOnParentClosed } from "@/components/parent-close/parent-close-store";
 import { checklistPercent, taskPercent } from "@/lib/work-week/progress";
 import type { CalendarTaskDetail, CalendarTaskRef, TimeBlockItem } from "@/lib/time-block-types";
 import { errorMessage } from "./calendar-constants";
@@ -93,6 +94,8 @@ export function useTaskDetail(
   }, [kind, id, retryKey, t]);
 
   const retry = useCallback(() => setRetryKey((key) => key + 1), []);
+  // OGS-239: người vừa bấm Có ở hộp "Đóng luôn việc cha?" → đọc lại chi tiết đang mở (trạng thái việc cha / checklist).
+  useOnParentClosed(retry);
 
   const changeStatus = useCallback(
     async (change: TaskStatusChange): Promise<void> => {
@@ -102,10 +105,17 @@ export function useTaskDetail(
       setPendingId(change.task.id);
       setDetail(withStatus(before, change));
       try {
-        const next = await setCalendarTaskStatus({ task: change.task, status: change.status, blockedReason: change.blockedReason, view: before.ref });
+        const { parentReadyToClose, ...next } = await setCalendarTaskStatus({
+          task: change.task,
+          status: change.status,
+          blockedReason: change.blockedReason,
+          view: before.ref,
+        });
         setDetail(next);
         onChanged(change);
         onProgress?.(detailPercents(next));
+        // OGS-239: tick xong việc con cuối cùng → hỏi "Đóng luôn việc cha?" (việc cha không tự đóng).
+        offerParentClose(parentReadyToClose);
       } catch (err) {
         setDetail(before);
         toast.error(errorMessage(err, t("khongDoiDuocTrangThai")));
@@ -133,9 +143,10 @@ export function useTaskDetail(
       setPendingId(ref.id);
       setDetail(patch(before, percent));
       try {
-        const { progress } = await setTaskProgress({ kind: ref.kind, id: ref.id, percent });
+        const { progress, parentReadyToClose } = await setTaskProgress({ kind: ref.kind, id: ref.id, percent });
         setDetail((d) => (d ? patch(d, progress) : d));
         onProgress?.(detailPercents(patch(before, progress)));
+        offerParentClose(parentReadyToClose);
       } catch (err) {
         setDetail(before);
         toast.error(errorMessage(err, t("khongCapNhatDuocTien")));

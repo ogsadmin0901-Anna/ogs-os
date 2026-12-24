@@ -132,7 +132,11 @@ export function FinanceFrame({
                 allValue=""
                 value={filters.status ?? ""}
                 onChange={(v) => go({ status: v || null })}
-                options={[allOpt, ...statusValues(fields.status).map((v) => ({ value: v, label: statusLabel(fields.status!, v) }))]}
+                options={[
+                  // OGS-240: lọc Trạng thái HĐ đứng đầu là "Tất cả trạng thái" (Mockup V6.3).
+                  fields.status === "contract" ? { value: "", label: t("tatCaTrangThai") } : allOpt,
+                  ...statusValues(fields.status).map((v) => ({ value: v, label: statusLabel(fields.status!, v) })),
+                ]}
                 aria-label={statusFieldLabel}
               />
             )}

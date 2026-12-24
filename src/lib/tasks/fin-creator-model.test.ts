@@ -75,7 +75,11 @@ test("AC5: KHÔNG mở việc của người khác, việc People (HR), việc �
   assert.equal(isOwnFinCreatorItem(facts({ spaceType: "SCRUM" })), false);
   assert.equal(isOwnFinCreatorItem(facts({ finCreator: false })), false);
   // Điều kiện Prisma chỉ gồm việc do chính người xem tạo, Không gian Finance, space HR & FIN.
-  assert.deepEqual(finCreatorItemWhere("sang"), { reporterId: "sang", area: "FINANCE", space: { type: "HR_FIN" } });
+  assert.deepEqual(finCreatorItemWhere("sang"), {
+    reporterId: "sang",
+    area: "FINANCE",
+    space: { OR: [{ type: "HR_FIN" }, { key: { equals: "FIN", mode: "insensitive" } }] },
+  });
 });
 
 test("AC5: bảng quyền V6.3 giữ nguyên — người tạo luôn thấy việc mình tạo; vai Staff không thấy việc Finance của người khác", () => {
@@ -128,4 +132,21 @@ test("OGS-235: Thành viên space HR & FIN mặc định tạo được việc v
 test("OGS-235: vai Tài chính (fin) không có Không gian People; Tài chính & Nhân sự (finppl) có", () => {
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL"]);
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+});
+
+test("OGS-235 lỗi 1: space Finance (mã FIN) loại CRM vẫn là nơi lưu việc Finance — ngoại lệ người tạo áp như space HR & FIN", () => {
+  // Space FIN thật đang loại CRM (list_spaces 24/12) — người tạo vẫn mở / sửa được việc Finance mình tạo ở đó.
+  assert.equal(isOwnFinCreatorItem(facts({ spaceType: "CRM", spaceKey: "FIN" })), true);
+  assert.equal(finCreatorAllows(facts({ spaceType: "CRM", spaceKey: "fin" }), "issue.edit"), true);
+  assert.equal(finCreatorAllows(facts({ spaceType: "CRM", spaceKey: "FIN" }), "issue.delete"), false);
+  // Space Clients (CRM, mã khác) hay việc của người khác ở FIN: không mở.
+  assert.equal(isOwnFinCreatorItem(facts({ spaceType: "CRM", spaceKey: "CRM" })), false);
+  assert.equal(isOwnFinCreatorItem(facts({ spaceType: "CRM", spaceKey: "FIN", reporterId: "an.thien" })), false);
+  assert.equal(isOwnFinCreatorItem(facts({ spaceType: "CRM", spaceKey: "FIN", area: "CLIENTS" })), false);
+});
+
+test("OGS-235 lỗi 1: CEO / Admin tạo được việc ở mọi Không gian (kể cả Finance)", () => {
+  for (const actor of [{ isAdmin: false, roleKeys: ["v63_ceo"] }, { isAdmin: true, roleKeys: [] }]) {
+    assert.deepEqual(allowedAreas(actor), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  }
 });

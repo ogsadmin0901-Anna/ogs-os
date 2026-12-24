@@ -49,7 +49,8 @@ import {
   isFreshIdempotency,
   normalizeIdempotencyKey,
   pickAreaSpace,
-  spaceTypeForArea,
+  areaSpaceWhere,
+  isHrFinStyle,
   targetProblem,
   workspaceFor,
   IDEMPOTENCY_TTL_MS,
@@ -155,17 +156,17 @@ export interface AreaSpace {
  * agent (OGS-148). Quyết định quyền tạo bằng hàm thuần (1 truy vấn cho cả danh sách).
  * OGS-235: Finance + người có nhóm Tài chính (Finance / Tài chính & Nhân sự, không CEO / Admin, không phải agent) → mọi space HR & FIN, không
  * cần là thành viên (chỉ mở quyền TẠO — xem / sửa chỉ việc mình tạo: fin-creator-model.ts). People giữ luật thành viên.
+ * OGS-235 lỗi 1 (Anna 24/12): Finance còn nhận đúng space Finance (mã FIN) BẤT KỂ loại space — space FIN thật đang loại CRM (areaSpaceWhere).
  */
 export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue): Promise<AreaSpace[]> {
   const userId = session.user.id;
   const isAdmin = isSystemAdmin(session);
-  const type = spaceTypeForArea(area);
   const finCreator = area === "FINANCE" && isFinCreatorViewer(session);
   const memberOnly = area === "INTERNAL" || (!isAdmin && !finCreator);
   const spaces = await db.space.findMany({
     where: {
       AND: [
-        { type },
+        areaSpaceWhere(area),
         memberOnly ? { members: { some: { userId } } } : {},
         allowedSpaceWhere(session),
         // finCreator đã loại agent / MCP (isFinCreatorViewer) — lớp ẩn HR & FIN chỉ còn chặn người không là thành viên.
@@ -193,9 +194,9 @@ export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue):
     .map((s) => ({ id: s.id, name: s.name, key: s.key, type: s.type, types: s.workItemTypes }));
 }
 
-/** Loại việc mặc định của space theo Không gian (không gửi typeId). */
-function defaultTypeId(area: WorkAreaValue, types: readonly { id: string; name: string }[]): string | null {
-  if (area === "FINANCE" || area === "PEOPLE") {
+/** Loại việc mặc định của space theo Không gian (không gửi typeId). Space Finance không phải HR & FIN → như việc thường (Task). */
+function defaultTypeId(area: WorkAreaValue, spaceType: string, types: readonly { id: string; name: string }[]): string | null {
+  if (isHrFinStyle(area, spaceType)) {
     const name = area === "PEOPLE" ? HR_WORK_TYPE_NAME : FIN_WORK_TYPE_NAME;
     return types.find((t) => t.name === name)?.id ?? types[0]?.id ?? null;
   }
@@ -204,8 +205,8 @@ function defaultTypeId(area: WorkAreaValue, types: readonly { id: string; name: 
 }
 
 /** Loại gửi lên phải là loại tạo được của space (User Story / Task; space HR & FIN: mọi loại của space). */
-function typeAllowed(area: WorkAreaValue, typeId: string, types: readonly { id: string; name: string }[]): boolean {
-  if (area === "FINANCE" || area === "PEOPLE") return types.some((t) => t.id === typeId);
+function typeAllowed(area: WorkAreaValue, spaceType: string, typeId: string, types: readonly { id: string; name: string }[]): boolean {
+  if (isHrFinStyle(area, spaceType)) return types.some((t) => t.id === typeId);
   const picked = quickCreateTypes(types);
   if (area === "CLIENTS") return picked.some((t) => t.id === typeId && t.kind === "task");
   return picked.some((t) => t.id === typeId);
@@ -304,6 +305,7 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
   let spaceId: string;
   let types: { id: string; name: string }[];
   let spaceKey: string;
+  let spaceType = "CRM";
   if (area === "CLIENTS") {
     const customer =
       opts.customer ??
@@ -326,15 +328,15 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     const pick = pickAreaSpace(area, spaces.map((s) => s.id), input.spaceId);
     if ("error" in pick) throw new ActionError(pick.error);
     const space = spaces.find((s) => s.id === pick.spaceId)!;
-    ({ id: spaceId, types, key: spaceKey } = space);
+    ({ id: spaceId, types, key: spaceKey, type: spaceType } = space);
   }
 
   // Loại việc.
   let typeId: string | null;
   if (input.typeId) {
-    if (!typeAllowed(area, input.typeId, types)) throw new ActionError(area === "CLIENTS" ? TYPE_NOT_TASK : TYPE_DENIED);
+    if (!typeAllowed(area, spaceType, input.typeId, types)) throw new ActionError(area === "CLIENTS" ? TYPE_NOT_TASK : TYPE_DENIED);
     typeId = input.typeId;
-  } else typeId = defaultTypeId(area, types);
+  } else typeId = defaultTypeId(area, spaceType, types);
   if (!typeId) throw new ActionError(TYPE_DENIED);
 
   // Sprint đã kết thúc (ô chọn không có, nhưng gọi thẳng được). Sprint khác space do planWorkItemCreate chặn.
@@ -385,7 +387,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
         })
       : null;
 
-  const opsGroup = hrFinGroupOf(area);
+  // Nhóm HR / FIN chỉ có ở space HR & FIN (space Finance loại CRM không nhận trường HR & FIN — hrFinFieldsData báo lỗi).
+  const opsGroup = spaceType === "HR_FIN" ? hrFinGroupOf(area) : null;
   // OGS-235: việc Finance của người có nhóm Tài chính ở space HR & FIN mình không là thành viên → planWorkItemCreate dùng luật người tạo.
   const finCreator = area === "FINANCE" && (await isFinCreatorSpace(session, spaceId));
   const work = await planWorkItemCreate(session, {
