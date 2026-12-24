@@ -60,7 +60,7 @@ export const PERMISSIONS = [
   { key: "notifications.send", module: "notifications", label: "Gửi thông báo hệ thống" },
 
   // Chat — ai cũng chat / tạo kênh; quyền này để kiểm duyệt
-  { key: "chat.manage", module: "chat", label: "Quản lý Chat: xoá kênh / tin nhắn của người khác, thêm / gỡ thành viên mọi kênh" },
+  { key: "chat.manage", module: "chat", label: "Quản lý Chat: xoá nhóm / tin nhắn của người khác, thêm / gỡ thành viên mọi nhóm" },
 
   // Spaces
   { key: "spaces.create", module: "spaces", label: "Tạo space mới (Scrum / CRM)" },

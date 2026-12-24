@@ -321,7 +321,7 @@ export async function createDM(targetUserId: string) {
 export async function deleteChannel(id: string) {
   const session = await requireAuth();
   const ch = await db.chatChannel.findUnique({
-    where: { id: assertId(id, "Mã kênh") },
+    where: { id: assertId(id, "Mã nhóm") },
     select: { id: true, type: true, name: true, createdById: true },
   });
   if (!ch) throw new ActionError("Nhóm không còn tồn tại");
@@ -366,7 +366,7 @@ async function upsertMember(channelId: string, userId: string): Promise<void> {
 export async function joinChannel(channelId: string) {
   const session = await requireAuth();
   const ch = await loadChannel(channelId);
-  if (!isPublicCompanyChannel(ch)) throw new ActionError("Chỉ tự tham gia được kênh công khai");
+  if (!isPublicCompanyChannel(ch)) throw new ActionError("Chỉ tự tham gia được nhóm công khai");
   if (!canUsePublicChannels(await isReviewUser(session.user.id))) throw new ActionError("Forbidden");
   await upsertMember(ch.id, session.user.id);
   revalidatePath("/chat");
@@ -385,7 +385,7 @@ export async function addToChannel(channelId: string, userId: string) {
   const selfJoinPublic = isPublicCompanyChannel(ch) && targetId === me && canUsePublicChannels(meIsReview);
   const allowed =
     selfJoinPublic || ch.createdById === me || (await isChannelMember(ch.id, me)) || (await canModerate(session));
-  if (!allowed) throw new ActionError("Chỉ thành viên của kênh mới được thêm người vào kênh");
+  if (!allowed) throw new ActionError("Chỉ thành viên của nhóm mới được thêm người vào nhóm");
 
   await assertActiveTarget(targetId);
   await upsertMember(ch.id, targetId);
@@ -394,7 +394,7 @@ export async function addToChannel(channelId: string, userId: string) {
 
 export async function leaveChannel(channelId: string) {
   const session = await requireAuth();
-  const id = assertId(channelId, "Mã kênh");
+  const id = assertId(channelId, "Mã nhóm");
   await db.channelMember.deleteMany({ where: { channelId: id, userId: session.user.id } });
   revalidatePath("/chat");
 }
@@ -408,7 +408,7 @@ export async function removeFromChannel(channelId: string, userId: string) {
   if (targetId !== me) {
     if (ch.type === "DM") throw new ActionError("Không thể gỡ thành viên khỏi tin nhắn riêng");
     if (ch.createdById !== me && !(await canModerate(session))) {
-      throw new ActionError("Chỉ người tạo kênh hoặc người quản lý Chat mới được gỡ thành viên");
+      throw new ActionError("Chỉ người tạo nhóm hoặc người quản lý Chat mới được gỡ thành viên");
     }
   }
   await db.channelMember.deleteMany({ where: { channelId: ch.id, userId: targetId } });
@@ -490,7 +490,7 @@ export async function sendMessage(data: SendMessageInput) {
       where: { id: input.parentId },
       select: { channelId: true, parentId: true },
     });
-    if (!parent || parent.channelId !== ch.id) throw new ActionError("Tin nhắn gốc không tồn tại trong kênh này");
+    if (!parent || parent.channelId !== ch.id) throw new ActionError("Tin nhắn gốc không tồn tại trong nhóm này");
     if (parent.parentId) throw new ActionError("Không thể trả lời một tin nhắn trả lời");
   }
 
@@ -601,7 +601,7 @@ export async function toggleReaction(messageId: string, emoji: string) {
  */
 export async function markAsRead(channelId: string): Promise<number | null> {
   const session = await requireAuth();
-  const id = assertId(channelId, "Mã kênh");
+  const id = assertId(channelId, "Mã nhóm");
   const readAt = new Date();
   const { count } = await db.channelMember.updateMany({
     where: { channelId: id, userId: session.user.id },
