@@ -4,11 +4,22 @@ import createNextIntlPlugin from "next-intl/plugin";
 // Ngôn ngữ giao diện VI / EN (OGS-73): cấu hình mỗi request ở src/i18n/request.ts — không chèn /en vào đường dẫn.
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
+/** Gói phụ của exceljs có exports "module-sync" (OGS-233) — xem outputFileTracingIncludes. */
+export const STANDALONE_MODULE_SYNC_PACKAGES = ["generator-function", "async-function"] as const;
+
 const nextConfig: NextConfig = {
   output: "standalone",
 
   // OGS-195: xuất Excel báo cáo Chấm công & OT bằng exceljs — để nguyên gói Node (không gộp vào bundle máy chủ; standalone tự chép kèm).
   serverExternalPackages: ["exceljs"],
+
+  // OGS-233: trace standalone của Next bỏ sót file "module-sync" (require.mjs) của gói phụ mà exceljs kéo theo (unzipper → … →
+  // is-generator-function / is-async-function). Node ≥ 22.12 nạp đúng file đó → thiếu là route xuất Excel lỗi 500 "Chưa xử lý được".
+  // Chép kèm cho mọi API (các API xuất Excel sau này dùng chung). Thêm gói có exports "module-sync" mới vào STANDALONE_MODULE_SYNC_PACKAGES
+  // — test src/lib/build/standalone-trace.test.ts báo gói còn thiếu.
+  outputFileTracingIncludes: {
+    "/api/**/*": STANDALONE_MODULE_SYNC_PACKAGES.map((name) => `./node_modules/${name}/**/*.mjs`),
+  },
 
   // Thư mục build — mặc định .next. Đặt NEXT_DIST_DIR (vd .next-prodtest) để build/chạy thử bản production
   // song song với dev server mà không ghi đè .next của nó.

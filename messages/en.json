@@ -14454,6 +14454,7 @@
     "otKyDaKhoaRoi": "Period {period} is already locked",
     "otChuaToiKy": "Period {period} hasn't started, it can't be locked yet",
     "otKyKhongCoNhanVien": "Period {period} has no employees to lock",
+    "otKhongTaoDuocFileExcel": "Couldn't create the Excel file, try again later or contact your Ogs OS admin",
     "khongNgatDuocKetNoiGoogle": "Couldn't disconnect Google, please try again",
     "nguongCanhBaoPhaiLaSoNguyenDuong": "Alert thresholds must be positive whole numbers, at most {max}",
     "canhBaoNayKhongCon": "This alert no longer exists — reload the page",
