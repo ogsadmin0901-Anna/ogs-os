@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { requireSystemCeo } from "@/lib/data-hub/data-hub-access";
 import { batchCodePrefix, formatBatchCode, nextBatchSeq } from "@/lib/import/import-model";
 import { maxCustomerNumber, parseReferenceFile } from "@/lib/import/customer-import-model";
 import { PrismaReferenceTx } from "@/lib/import/customer-import-db";
@@ -21,7 +22,8 @@ import {
 } from "@/lib/import/first-import-model";
 import type { EntityType } from "@/lib/import/types";
 
-// Hệ thống → Nhập dữ liệu lần đầu, loại Khách hàng (OGS-206). Server-only; action đã kiểm quyền (actions/data-hub-import.ts).
+// Hệ thống → Nhập dữ liệu lần đầu, loại Khách hàng (OGS-206). Server-only; action đã kiểm quyền (actions/data-hub-import.ts);
+// loadFirstImport tự kiểm requireSystemCeo (OGS-257 — chỉ CEO V6.3).
 // Luồng lô (import_batch, kind "CUSTOMER"): Tải file → PENDING (Chờ xác nhận, lưu dòng đọc được + kết quả xem trước) → CEO xác nhận → DONE
 // (Đã nhập) / Huỷ → CANCELLED. DONE → CEO hoàn tác → ROLLED_BACK (luật OGS-70 rollbackBatch: khách đã bị sửa / đã có dữ liệu gắn → chặn,
 // liệt kê). Mỗi loại chỉ 1 lô DONE: khoá tư vấn "first-import:CUSTOMER" + kiểm trong transaction (+ index duy nhất trong DB). CEO xác nhận
@@ -189,6 +191,7 @@ export async function undoBatch(code: string, user: { id: string; now: Date }): 
 
 /** Trạng thái tab: lô Đã nhập (nếu có) + các lô Chờ xác nhận (mới nhất trước). */
 export async function loadFirstImport(): Promise<FirstImportView> {
+  await requireSystemCeo();
   const [space, done, pending] = await Promise.all([
     targetCrmSpace(),
     db.importBatch.findFirst({

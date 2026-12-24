@@ -1,5 +1,6 @@
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import type { V63Role } from "@/lib/rbac/v63-model";
+import { SYSTEM_CEO_ONLY_PREFIXES } from "@/lib/data-hub/data-hub-ceo-model";
 import { CALENDAR_HREF, MY_WORK_HREF, isSpaceSettingsPath, spaceIdOfPath, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 
 // Menu V6.3 theo vai trò (OGS-166, spec mục 7 — Mockup V6.3, Anna 19/12). THUẦN — 1 model dùng chung cho sidebar máy tính, menu chính
@@ -10,7 +11,8 @@ import { CALENDAR_HREF, MY_WORK_HREF, isSpaceSettingsPath, spaceIdOfPath, type S
 // OGS-194: Chấm công & OT (/attendance) đã có trang thật — bỏ cờ trang tạm.
 // OGS-188: CEO Overview trỏ trang thật /ceo (6 tab — Tổng quan CEO); trang tạm /overview/ceo đã bỏ.
 // OGS-183: "Kho dữ liệu" đổi tên thành "Hệ thống" (vẫn là /data-hub); "Bản đồ module & quyền" bỏ khỏi menu, thành tab "Quyền theo vai
-// trò" của trang Hệ thống — link cũ /module-map chuyển sang tab đó (vẫn chỉ CEO: luật chặn /module-map giữ nguyên bên dưới).
+// trò" của trang Hệ thống — link cũ /module-map chuyển sang tab đó.
+// OGS-257: /data-hub (mọi tab) + /module-map chỉ vai V6.3 CEO — luật chặn kind "ceo" áp cho MỌI người (Admin không đi tắt).
 // OGS-186: bỏ phân hệ Commercial Operations (gỡ khỏi menu CEO / Finance). Link cũ /commercial-ops: có clients.view → chuyển về Clients,
 // không có → màn Không có quyền (luật chặn bên dưới + trang src/app/(dashboard)/commercial-ops/page.tsx).
 // OGS-226 v2: vai Sales & Operation có 3 mục của menu cũ người Sale / Operation đang dùng: Vận hành thương mại (/commerce — Commerce
@@ -318,17 +320,17 @@ export type V63RouteGate =
   /** Hồ sơ nhân viên: của chính mình luôn mở được (như /profile); người khác cần quyền People. */
   | { kind: "employee"; employeeId: string; anyOf: readonly PermissionKey[] }
   /** Trang trong 1 space: không tồn tại → chặn; loại Dự án → projects.view; CRM → clients.view (chỉ người có v63_role). */
-  | { kind: "space"; spaceId: string };
+  | { kind: "space"; spaceId: string }
+  /** OGS-257 — Cài đặt công ty (/data-hub, /module-map): chỉ vai V6.3 CEO, áp cho MỌI người (Admin, quyền riêng, người dùng cũ đều chặn). */
+  | { kind: "ceo" };
 
 export const V63_ROUTE_RULES: readonly (readonly [prefix: string, anyOf: readonly PermissionKey[], scope: "all" | "v63"])[] = [
   [V63_HREF.financeHome, ["finance.view", "finance.manage"], "all"],
   [V63_HREF.peopleHome, ["people.view"], "all"],
   // Link cũ (OGS-186): chỉ ai có clients.view mới qua (trang chuyển về Clients) — mọi người, kể cả người dùng cũ.
   [V63_HREF.commercialOps, ["clients.view"], "all"],
-  [V63_HREF.moduleMap, ["modulemap.view"], "all"],
   // OGS-201: /finance chặn với MỌI người thiếu quyền Finance (kể cả vai cũ như HR) — trang + mọi trang con (hợp đồng, hóa đơn, phụ lục).
   ["/finance", ["finance.view", "finance.manage"], "all"],
-  ["/data-hub", ["datahub.view"], "v63"],
   ["/hr", ["people.view"], "v63"],
   ["/crm", ["clients.view"], "v63"],
   // OGS-188: trang /ceo tự trả 403 với MỌI người thiếu quyền (requirePermissionOrForbidden); luật này chặn sớm khi chuyển trang trong app.
@@ -351,6 +353,7 @@ export function v63RouteGate(pathname: string): V63RouteGate | null {
   if (employee) return { kind: "employee", employeeId: employee[1], anyOf: ["people.view"] };
   const spaceId = spaceIdOfPath(path);
   if (spaceId) return { kind: "space", spaceId };
+  if (SYSTEM_CEO_ONLY_PREFIXES.some((prefix) => startsWith(path, prefix))) return { kind: "ceo" };
   for (const [prefix, anyOf, scope] of V63_ROUTE_RULES) if (startsWith(path, prefix)) return { kind: "perm", anyOf, scope };
   return null;
 }
@@ -358,6 +361,8 @@ export function v63RouteGate(pathname: string): V63RouteGate | null {
 export interface V63GateContext {
   /** Người xem có v63_role. */
   isV63: boolean;
+  /** OGS-257: người thật có vai V6.3 CEO (isSystemCeo). Không truyền = không phải CEO. */
+  isCeo?: boolean;
   has: (perm: PermissionKey) => boolean;
   /** kind "employee": hồ sơ là của chính người xem. */
   selfEmployee?: boolean;
@@ -378,6 +383,8 @@ export function v63GateAllows(gate: V63RouteGate, ctx: V63GateContext): boolean 
     case "employee":
       if (!ctx.isV63 || ctx.selfEmployee) return true;
       return anyOf(gate.anyOf);
+    case "ceo":
+      return ctx.isCeo === true;
     case "space":
       if (!ctx.isV63) return true;
       if (!ctx.spaceType) return false;

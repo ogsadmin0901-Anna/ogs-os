@@ -2,7 +2,8 @@ import "server-only";
 import { getTranslations } from "next-intl/server";
 import { getUserGrants } from "@/lib/rbac/can";
 import { hasPermission, permissionKeysOf } from "@/lib/rbac/permission-model";
-import { blockedSpaceTypesOf, DATA_HUB_VIEW_PERMISSION, HR_VIEW_PERMISSION } from "@/lib/rbac/project-gate-model";
+import { blockedSpaceTypesOf, HR_VIEW_PERMISSION } from "@/lib/rbac/project-gate-model";
+import { isSystemCeoUser } from "@/lib/data-hub/data-hub-access";
 import { parseV63Role } from "@/lib/rbac/v63-model";
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import { hubViewerOf } from "@/lib/company-hub/hub-access";
@@ -20,9 +21,10 @@ export interface LoadedShellNav extends ShellNav {
 
 /** `locale` = ngôn ngữ nhãn (GET /me của app không có cookie → truyền User.locale); bỏ trống = ngôn ngữ của request. */
 export async function loadShellNav(userId: string, spaces: readonly ShellSpace[], locale?: string): Promise<LoadedShellNav> {
-  const [grants, hubViewer, tNav, tV63] = await Promise.all([
+  const [grants, hubViewer, systemCeo, tNav, tV63] = await Promise.all([
     getUserGrants(userId),
     hubViewerOf(userId),
+    isSystemCeoUser(userId),
     locale ? getTranslations({ locale, namespace: "common.nav" }) : getTranslations("common.nav"),
     locale ? getTranslations({ locale, namespace: "common.v63Nav" }) : getTranslations("common.v63Nav"),
   ]);
@@ -41,9 +43,10 @@ export async function loadShellNav(userId: string, spaces: readonly ShellSpace[]
       companyHubView: hubViewer.canView,
       // OGS-141: "Tất cả việc" — Admin hệ thống hoặc quyền "Xem tất cả việc".
       allWorkView: permKeys.has("work_items.view_all"),
-      // OGS-146: 02 Dự án & Công việc / 07 Data Hub / 06 Nhân sự theo quyền (bot không bị chặn Dự án — canViewProjectArea).
+      // OGS-146: 02 Dự án & Công việc / 06 Nhân sự theo quyền (bot không bị chặn Dự án — canViewProjectArea).
       projectsView: blockedSpaceTypesOf(grants).length === 0,
-      dataHubView: permKeys.has(DATA_HUB_VIEW_PERMISSION),
+      // OGS-257: 07 Hệ thống chỉ CEO V6.3 (Admin / quyền riêng datahub.view không còn thấy) — cùng luật chặn trang.
+      dataHubView: systemCeo,
       hrView: permKeys.has(HR_VIEW_PERMISSION) || permKeys.has("hr.manage"),
     },
     spaces,

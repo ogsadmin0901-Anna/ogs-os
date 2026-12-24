@@ -26,7 +26,8 @@ export type AppNavKey =
  * commerce = "commerce.view" (hoặc "commerce.manage") — OGS-80 / OGS-81;
  * companyHub = "companyHub.view" (hoặc manage), không mở cho tài khoản hệ thống — OGS-34;
  * allWork = Admin hệ thống hoặc quyền "work_items.view_all" (Tất cả việc — OGS-141);
- * projects = quyền "projects.view", dataHub = quyền "datahub.view", hr = quyền "hr.view" hoặc "hr.manage" (OGS-146 — Admin có qua bypass).
+ * projects = quyền "projects.view", hr = quyền "hr.view" hoặc "hr.manage" (OGS-146 — Admin có qua bypass); dataHub (Hệ thống) = chỉ vai
+ * V6.3 CEO (OGS-257 — Admin không đi tắt).
  */
 export type AppNavGate = "ceo" | "finance" | "commerce" | "companyHub" | "allWork" | "projects" | "dataHub" | "hr";
 
@@ -88,7 +89,7 @@ export interface AppNavAccess {
   allWorkView?: boolean;
   /** OGS-146: quyền "Xem Dự án & Công việc" (Admin có qua bypass). */
   projectsView: boolean;
-  /** OGS-146: quyền "Xem Data Hub" (Admin có qua bypass). */
+  /** OGS-257: người có vai V6.3 CEO (isSystemCeoUser) — Admin / quyền riêng datahub.view không tính. */
   dataHubView: boolean;
   /** OGS-146 (Anna chốt 11/12): quyền "Xem Nhân sự & Phân quyền" hoặc "Quản lý nhân sự" (Admin có qua bypass). */
   hrView: boolean;

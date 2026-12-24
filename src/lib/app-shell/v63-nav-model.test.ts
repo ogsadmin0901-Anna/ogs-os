@@ -168,6 +168,7 @@ test("thanh dưới sáng: menu mở → Trang chủ; Khách hàng chỉ ở dan
 const ctxOf = (role: V63Role | null, extra: Partial<V63GateContext> = {}): V63GateContext => ({
   isV63: role !== null,
   has: role ? hasOf(role) : () => false,
+  isCeo: role === "ceo",
   ...extra,
 });
 const allows = (path: string, ctx: V63GateContext) => {
@@ -205,16 +206,17 @@ test("vai trò được mở đúng khu của mình", () => {
 
 test("AC7: người chưa có vai trò V6.3 không bị chặn mới ở trang có sẵn (trang tự kiểm như cũ); trang tạm V6.3 vẫn kiểm quyền", () => {
   const legacy = ctxOf(null);
-  for (const path of ["/data-hub", "/hr/employees/e1", "/crm", "/projects", "/ceo", "/users"]) assert.equal(allows(path, legacy), true, path);
+  for (const path of ["/hr/employees/e1", "/crm", "/projects", "/ceo", "/users"]) assert.equal(allows(path, legacy), true, path);
   // OGS-201: /finance chặn cả người dùng cũ thiếu quyền Finance (vd HR cũ) — có finance.view thì qua.
   for (const path of ["/finance", "/finance?tab=revenue&sub=contracts", "/finance/contracts/c1"]) assert.equal(allows(path, legacy), false, path);
   const legacyFinance: V63GateContext = { isV63: false, has: (p) => p === "finance.view" };
   assert.equal(allows("/finance", legacyFinance), true);
   assert.equal(allows("/spaces/ghost", ctxOf(null, { spaceType: null })), true);
-  for (const path of ["/module-map", "/commercial-ops", "/overview/people"]) assert.equal(allows(path, legacy), false, path);
-  // Admin hệ thống (has = mọi khoá thường) mở được trang tạm.
+  for (const path of ["/module-map", "/data-hub", "/commercial-ops", "/overview/people"]) assert.equal(allows(path, legacy), false, path);
+  // Admin hệ thống (has = mọi khoá thường) mở được trang tạm; OGS-257: Cài đặt công ty (/data-hub, /module-map) chỉ CEO V6.3 — Admin bị chặn.
   const admin: V63GateContext = { isV63: false, has: (p) => hasPermission({ isAdmin: true, isSystem: false, keys: new Set() }, p) };
-  for (const path of ["/ceo", "/module-map", "/commercial-ops"]) assert.equal(allows(path, admin), true, path);
+  for (const path of ["/ceo", "/commercial-ops"]) assert.equal(allows(path, admin), true, path);
+  for (const path of ["/data-hub", "/data-hub?tab=spaces", "/module-map"]) assert.equal(allows(path, admin), false, path);
 });
 
 test("trang tạm kiểm đúng quyền của mục menu (cùng 1 khoá ở menu và ở máy chủ)", () => {

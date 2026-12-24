@@ -2,16 +2,18 @@ import "server-only";
 import { db } from "@/lib/db";
 import { vnDateOnly } from "@/lib/vn-time";
 import { COMPUTED_FIELDS } from "@/lib/data-hub/computed-fields";
-import type { DataHubViewer } from "@/lib/data-hub/data-hub-access";
+import { requireSystemCeo, type DataHubViewer } from "@/lib/data-hub/data-hub-access";
 import type { ComputedFieldView, KpiDetailView, KpiListRow } from "@/lib/data-hub/data-hub-types";
 import { earliestEffectiveFrom, formulaFor, suggestedEffectiveFrom, ymd, type KpiGrain } from "@/lib/data-hub/kpi-model";
 
-// Nạp dữ liệu tab Từ điển KPI & Công thức (OGS-83 · Data Hub 07.4). Server-only; người gọi đã qua requireDataHubView.
+// Nạp dữ liệu tab Từ điển KPI & Công thức (OGS-83 · Data Hub 07.4). Server-only; người gọi đã qua requireDataHubView; mỗi loader tự kiểm lại
+// requireSystemCeo (OGS-257 — chỉ CEO V6.3).
 // Công thức nội bộ (phiên bản KPI + trường tự tính) chỉ đi ra khi viewer.canViewFormula — người khác nhận null (màn: "Ẩn theo quyền").
 
 const asGrain = (g: string): KpiGrain => (g === "SKU" || g === "ORDER" ? g : "SHOP");
 
 export async function loadKpiList(): Promise<KpiListRow[]> {
+  await requireSystemCeo();
   const rows = await db.kpiDefinition.findMany({
     orderBy: { code: "asc" },
     select: {
@@ -37,6 +39,7 @@ export async function loadKpiList(): Promise<KpiListRow[]> {
 }
 
 export async function loadKpiDetail(viewer: DataHubViewer, kpiId: string): Promise<KpiDetailView | null> {
+  await requireSystemCeo();
   const k = await db.kpiDefinition.findUnique({
     where: { id: kpiId },
     select: {
