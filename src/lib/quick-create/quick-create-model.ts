@@ -88,8 +88,14 @@ export function initialQuickCreateTypeId(space: QuickCreateSpace | null | undefi
 /**
  * OGS-235: Người làm điền sẵn khi mở form Tạo việc / đổi space = người tạo, nếu người tạo có trong danh sách chọn của space (không có —
  * vd Admin không là thành viên — thì để "Chưa giao", tránh lỗi "không phải thành viên" khi lưu).
+ * OGS-243: có người gợi ý (Tạo việc từ cảnh báo) và người đó có trong danh sách chọn → người gợi ý; không thì như trên.
  */
-export function defaultQuickAssignee(viewerId: string | null | undefined, members: readonly { id: string }[]): string {
+export function defaultQuickAssignee(
+  viewerId: string | null | undefined,
+  members: readonly { id: string }[],
+  suggestedId: string | null = null,
+): string {
+  if (suggestedId && members.some((m) => m.id === suggestedId)) return suggestedId;
   return viewerId && members.some((m) => m.id === viewerId) ? viewerId : "";
 }
 

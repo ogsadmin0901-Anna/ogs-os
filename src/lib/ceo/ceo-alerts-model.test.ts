@@ -1,11 +1,13 @@
 // node:test — chạy: npx tsx --test src/lib/ceo/ceo-alerts-model.test.ts
 // Tab "AI-Powered Management" (OGS-192): mức theo tỷ số ngưỡng, đọc ngưỡng, bộ tính cảnh báo 4 loại, Đã xem / hiện lại khi mức tăng,
-// số đếm (Commerce "Chưa có nguồn"), chữ thẻ có / không số tiền, nội dung điền sẵn của form Tạo việc.
+// số đếm (Khách hàng, Nhân sự "Chưa có nguồn" — OGS-243), chữ thẻ có / không số tiền, nội dung điền sẵn của form Tạo việc (Không gian +
+// Người làm gợi ý — OGS-243).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { testTranslator } from "@/i18n/test-translator";
 import {
   CEO_ALERT_GROUPS,
+  CEO_ALERT_GROUP_AREA,
   DEFAULT_CEO_ALERT_THRESHOLDS,
   SEVERITY_HIGH_RATIO,
   SEVERITY_MEDIUM_RATIO,
@@ -218,10 +220,10 @@ test("AC3: Đã xem ẩn thẻ; mức tăng hoặc có bản ghi mới thì hi�
   assert.equal(isAlertSeen(first, [{ ...views[0], alertType: "BUDGET_BURN" }]), false);
 });
 
-test("AC4: Commerce luôn 'Chưa có nguồn' (null, không phải 0); số đếm theo nhóm và mức cao", () => {
+test("AC4 / OGS-243: 4 nhóm Tài chính · Khách hàng · Nhân sự · OS; Khách hàng + Nhân sự luôn 'Chưa có nguồn' (null, không phải 0)", () => {
   const sources = sourcesOf(EMPTY);
-  assert.deepEqual(sources, { commerce: false, finance: true, project: true });
-  assert.deepEqual([...CEO_ALERT_GROUPS], ["commerce", "finance", "project"]);
+  assert.deepEqual(sources, { finance: true, commerce: false, people: false, project: true });
+  assert.deepEqual([...CEO_ALERT_GROUPS], ["finance", "commerce", "people", "project"]);
   const counts = countAlerts(
     [
       { group: "finance", severity: "HIGH" },
@@ -230,12 +232,17 @@ test("AC4: Commerce luôn 'Chưa có nguồn' (null, không phải 0); số đ�
     ],
     sources,
   );
-  assert.deepEqual(counts, { all: 3, high: 2, byGroup: { commerce: null, finance: 1, project: 2 } });
-  assert.deepEqual(countAlerts([], sources).byGroup, { commerce: null, finance: 0, project: 0 });
-  assert.deepEqual(sourcesOf({ approvals: null, latePeople: null, invoices: null, budgets: null }), { commerce: false, finance: false, project: false });
+  assert.deepEqual(counts, { all: 3, high: 2, byGroup: { finance: 1, commerce: null, people: null, project: 2 } });
+  assert.deepEqual(countAlerts([], sources).byGroup, { finance: 0, commerce: null, people: null, project: 0 });
+  assert.deepEqual(sourcesOf({ approvals: null, latePeople: null, invoices: null, budgets: null }), {
+    finance: false,
+    commerce: false,
+    people: false,
+    project: false,
+  });
 });
 
-test("xếp thẻ: Cao trước, rồi Commerce → Finance → Project", () => {
+test("xếp thẻ: Cao trước, rồi Tài chính → Khách hàng → Nhân sự → OS", () => {
   const alerts = buildCeoAlerts(
     {
       approvals: [{ kind: "task", id: "t", title: "X", code: null, submittedAt: hoursAgo(100), href: null }],
@@ -256,13 +263,54 @@ test("mô tả dài: tối đa 5 dòng + 'và n mục khác'", () => {
   assert.equal(text.lines[5], "và 2 mục khác");
 });
 
-test("AC2: nội dung điền sẵn của form Tạo việc — tiêu đề, mô tả có đề xuất + link bản ghi gốc, chữ được thoát HTML", () => {
-  const draft = alertTaskDraft({ title: "2 hóa đơn quá hạn", lines: ["Khách <A> & B"], suggestion: "Gọi nhắc" }, "/finance?a=1&b=2", t);
+test("AC2 / OGS-243: nội dung điền sẵn của form Tạo việc — tiêu đề, mô tả có đề xuất + link chữ 'Mở bản ghi gốc', chữ được thoát HTML", () => {
+  const draft = alertTaskDraft(
+    { title: "2 hóa đơn quá hạn", lines: ["Khách <A> & B"], suggestion: "Gọi nhắc" },
+    { href: "/finance?a=1&b=2", group: "finance", assigneeHint: "u9" },
+    t,
+  );
   assert.equal(draft.title, "2 hóa đơn quá hạn");
   assert.equal(
     draft.description,
-    '<ul><li>Khách &lt;A&gt; &amp; B</li></ul><p><strong>AI đề xuất:</strong> Gọi nhắc</p><p>Bản ghi gốc: <a href="/finance?a=1&amp;b=2">/finance?a=1&amp;b=2</a></p>',
+    '<ul><li>Khách &lt;A&gt; &amp; B</li></ul><p><strong>AI đề xuất:</strong> Gọi nhắc</p><p><a href="/finance?a=1&amp;b=2">Mở bản ghi gốc</a></p>',
   );
+  assert.ok(!draft.description.includes(">/finance"), "không hiện đường dẫn thô");
+  assert.equal(draft.area, "FINANCE");
+  assert.equal(draft.assigneeId, "u9");
+});
+
+test("OGS-243: Không gian chọn sẵn theo nhóm cảnh báo (OS → OS, Tài chính → Tài chính, Khách hàng → Khách hàng, Nhân sự → Nhân sự)", () => {
+  assert.deepEqual(CEO_ALERT_GROUP_AREA, { finance: "FINANCE", commerce: "CLIENTS", people: "PEOPLE", project: "INTERNAL" });
+  const text = { title: "x", lines: [], suggestion: "y" };
+  assert.equal(alertTaskDraft(text, { href: "/a", group: "project", assigneeHint: null }, t).area, "INTERNAL");
+  assert.equal(alertTaskDraft(text, { href: "/a", group: "project", assigneeHint: null }, t).assigneeId, null);
+});
+
+test("OGS-243: Người làm gợi ý — thẻ theo người → chính người đó; thẻ gom → người tạo / trình bản ghi đứng đầu có người; không có → trống", () => {
+  const alerts = buildCeoAlerts(
+    {
+      approvals: [
+        { kind: "task", id: "t1", title: "A", code: null, submittedAt: hoursAgo(30), href: null, ownerId: "sub1" },
+        { kind: "task", id: "t2", title: "B", code: null, submittedAt: hoursAgo(100), href: null, ownerId: null },
+      ],
+      latePeople: [{ userId: "late1", name: "An", total: 4, late: 4, openCount: 2 }],
+      invoices: [
+        { ...invoice("i1", 40), ownerId: "fin1" },
+        { ...invoice("i2", 20), ownerId: "fin2" },
+      ],
+      budgets: [],
+    },
+    TH,
+    NOW,
+  );
+  const hint = Object.fromEntries(alerts.map((a) => [a.key, a.assigneeHint]));
+  assert.equal(hint["LATE_RATE:late1"], "late1");
+  // t2 chờ lâu hơn (đứng đầu) nhưng không rõ người trình → lấy người kế tiếp có người.
+  assert.equal(hint.APPROVAL_WAIT, "sub1");
+  // Hóa đơn quá hạn lâu nhất đứng đầu.
+  assert.equal(hint.INVOICE_OVERDUE, "fin1");
+  const none = buildCeoAlerts({ ...EMPTY, invoices: [invoice("i3", 40)] }, TH, NOW);
+  assert.equal(none[0].assigneeHint, null);
 });
 
 test("khoá thẻ hợp lệ; giờ cập nhật theo giờ VN", () => {

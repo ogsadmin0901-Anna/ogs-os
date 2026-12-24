@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { getTaskTarget } from "@/actions/task-target";
 import type { TaskTarget } from "@/lib/tasks/task-core-read";
+import { displayAreaOf } from "@/lib/tasks/task-area-model";
 
 export function TaskTargetLine({ workItemId, inherited = false }: { workItemId: string; inherited?: boolean }) {
   const t = useTranslations("components.spaces.taskTargetLine");
@@ -24,9 +25,11 @@ export function TaskTargetLine({ workItemId, inherited = false }: { workItemId: 
   }, [workItemId]);
 
   const v = target?.id === workItemId ? target.value : null;
-  if (!v?.area) return null;
+  // OGS-243: việc cũ ghi OS mà nằm ở space People hiện là Nhân sự (chỉ đổi chữ).
+  const area = displayAreaOf(v?.area, v?.space?.key);
+  if (!v || !area) return null;
   const parts: { label: string; value: string }[] = [
-    { label: t("khongGian"), value: tlArea(v.area) },
+    { label: t("khongGian"), value: tlArea(area) },
     ...(v.customer ? [{ label: t("khach"), value: v.customer.name }] : []),
     ...(v.brand ? [{ label: t("nhan"), value: v.brand.name }] : []),
     ...(v.project ? [{ label: t("duAn"), value: v.project.code ? `${v.project.code} · ${v.project.name}` : v.project.name }] : []),

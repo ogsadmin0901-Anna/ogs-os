@@ -1,8 +1,13 @@
 import { v63GroupRoleKeys, v63RoleKeysWith } from "@/lib/rbac/v63-model";
 
 // OGS-171 — Không gian (area) của việc: luật THUẦN dùng chung server (hàm tạo lõi, API /api/v1, các đường tạo cũ) + form + test.
-// Không gian là TRƯỜNG của việc (không phải space): Clients / Finance / People / Nội bộ. Space thật theo Không gian:
-//   Clients → space CRM · Finance / People → space HR_FIN · Nội bộ → space SCRUM mà người tạo là thành viên.
+// Không gian là TRƯỜNG của việc (không phải space): Khách hàng (CLIENTS) / Tài chính (FINANCE) / Nhân sự (PEOPLE) / OS (INTERNAL — trước
+// gọi "Nội bộ"; mã giữ nguyên, chỉ đổi chữ — OGS-243). Space thật theo Không gian:
+//   Clients → space CRM · Finance → space HR_FIN · People → space People (mã PEP) — vẫn nhận space HR_FIN cho đường tạo cũ / API ·
+//   OS → space SCRUM mà người tạo là thành viên; tự chọn space OGS OS (mã OGS) khi không gửi space.
+// OGS-243: hộp Tạo việc chỉ đưa ĐÚNG 1 space cho OS (OGS) và Nhân sự (PEP) — formAreaSpaces; space dự án khác tạo từ trang dự án. Tìm space
+// theo MÃ space (AREA_SPACE_KEY), không viết cứng id. Việc cũ ghi OS mà nằm ở space People hiện là Nhân sự (displayAreaOf — chỉ đổi chữ,
+// không đổi dữ liệu).
 // workspace tự suy ra (workspaceFor). Dữ liệu cũ gán bằng prisma/sql/2026-12-19-ogs171-task-area.sql — CÙNG luật với areaOfSpace.
 // Test: task-area-model.test.ts.
 
@@ -77,6 +82,45 @@ export function isFinanceCreator(actor: AreaActor): boolean {
 
 /** Mã space nội bộ xây OS — việc Nội bộ ở đây là ai_os (cùng mã với AGENT_SPACE_KEY). */
 export const AI_OS_SPACE_KEY = "OGS";
+/** Mã space People — nơi lưu việc Nhân sự từ hộp Tạo việc (OGS-243). */
+export const PEOPLE_SPACE_KEY = "PEP";
+
+/** Không gian ứng đúng 1 space (theo mã space) ở hộp Tạo việc — OGS-243: OS = OGS OS, Nhân sự = People. */
+export const AREA_SPACE_KEY: Readonly<Partial<Record<WorkAreaValue, string>>> = {
+  INTERNAL: AI_OS_SPACE_KEY,
+  PEOPLE: PEOPLE_SPACE_KEY,
+};
+
+const normKey = (key: string | null | undefined) => (key ?? "").trim().toUpperCase();
+
+/** Space có đúng mã space dành cho Không gian này không (Không gian không có mã riêng → false). */
+export function isAreaHomeSpace(area: WorkAreaValue, spaceKey: string | null | undefined): boolean {
+  const key = AREA_SPACE_KEY[area];
+  return !!key && normKey(spaceKey) === key;
+}
+
+/**
+ * Space đưa vào hộp Tạo việc cho 1 Không gian (OGS-243): OS / Nhân sự → chỉ space có mã riêng (OGS / PEP; người tạo không tạo được việc ở
+ * đó → rỗng, hộp báo "chưa có nơi lưu"); Khách hàng / Tài chính → mọi space được phép như trước.
+ */
+export function formAreaSpaces<S extends { key: string }>(area: WorkAreaValue, spaces: readonly S[]): S[] {
+  if (!AREA_SPACE_KEY[area]) return [...spaces];
+  return spaces.filter((s) => isAreaHomeSpace(area, s.key));
+}
+
+/** Space tự chọn khi không gửi space (máy chủ): space có mã riêng của Không gian nếu nằm trong danh sách được phép. */
+export function homeSpaceIdOf(area: WorkAreaValue, spaces: readonly { id: string; key: string }[]): string | null {
+  return spaces.find((s) => isAreaHomeSpace(area, s.key))?.id ?? null;
+}
+
+/**
+ * Không gian HIỂN THỊ của 1 việc (OGS-243): việc cũ ghi OS (hoặc chưa có Không gian) mà nằm ở space People → Nhân sự. Chỉ đổi chữ, dữ
+ * liệu giữ nguyên.
+ */
+export function displayAreaOf(area: WorkAreaValue | null | undefined, spaceKey: string | null | undefined): WorkAreaValue | null {
+  if ((!area || area === "INTERNAL") && isAreaHomeSpace("PEOPLE", spaceKey)) return "PEOPLE";
+  return area ?? null;
+}
 
 export function workspaceFor(area: WorkAreaValue, ctx: { spaceKey?: string | null; financeCreator?: boolean }): WorkWorkspaceValue {
   switch (area) {
@@ -173,17 +217,19 @@ export function noSpaceMessage(area: WorkAreaValue): string {
 // ---------- Chọn space theo Không gian ----------
 
 /**
- * Space của việc: gửi kèm → phải nằm trong danh sách được phép; không gửi → tự chọn khi chỉ có 1; 0 space → lỗi "chưa có space";
- * nhiều space → bắt chọn.
+ * Space của việc: gửi kèm → phải nằm trong danh sách được phép; không gửi → tự chọn khi chỉ có 1, hoặc space riêng của Không gian
+ * (`homeId` — OS → OGS OS, Nhân sự → People: OGS-243) nếu nằm trong danh sách; 0 space → lỗi "chưa có space"; còn lại → bắt chọn.
  */
 export function pickAreaSpace(
   area: WorkAreaValue,
   candidateIds: readonly string[],
   requested: string | null | undefined,
+  homeId: string | null = null,
 ): { spaceId: string } | { error: string } {
   if (candidateIds.length === 0) return { error: noSpaceMessage(area) };
   if (requested) return candidateIds.includes(requested) ? { spaceId: requested } : { error: TASK_AREA_MSG.spaceNotInArea };
   if (candidateIds.length === 1) return { spaceId: candidateIds[0] };
+  if (homeId && candidateIds.includes(homeId)) return { spaceId: homeId };
   return { error: TASK_AREA_MSG.spaceRequired };
 }
 

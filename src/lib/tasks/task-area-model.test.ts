@@ -1,9 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  AREA_SPACE_KEY,
   EMPTY_TASK_TARGET,
   TASK_AREA_MSG,
+  WORK_AREAS,
   allowedAreas,
+  displayAreaOf,
+  formAreaSpaces,
+  homeSpaceIdOf,
   areaFieldsOf,
   areaOfSpace,
   cleanBrandName,
@@ -107,6 +112,51 @@ test("chọn space theo Không gian", () => {
   assert.deepEqual(pickAreaSpace("INTERNAL", ["a", "b"], null), { error: TASK_AREA_MSG.spaceRequired });
   assert.deepEqual(pickAreaSpace("INTERNAL", ["a", "b"], "b"), { spaceId: "b" });
   assert.deepEqual(pickAreaSpace("INTERNAL", ["a", "b"], "c"), { error: TASK_AREA_MSG.spaceNotInArea });
+});
+
+// ---------- OGS-243: 4 Không gian, mỗi nhóm đúng 1 space ở hộp Tạo việc ----------
+
+const SPACES = [
+  { id: "prj", key: "PRJ" },
+  { id: "ogs", key: "OGS" },
+  { id: "pep", key: "pep" },
+  { id: "fin", key: "FIN" },
+];
+
+test("OGS-243: thứ tự Không gian Khách hàng · Tài chính · Nhân sự · OS; OS = space OGS, Nhân sự = space People (theo mã space)", () => {
+  assert.deepEqual([...WORK_AREAS], ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(AREA_SPACE_KEY, { INTERNAL: "OGS", PEOPLE: "PEP" });
+});
+
+test("OGS-243: hộp Tạo việc — OS chỉ còn space OGS OS, Nhân sự chỉ space People; Khách hàng / Tài chính giữ mọi space được phép", () => {
+  assert.deepEqual(formAreaSpaces("INTERNAL", SPACES).map((s) => s.id), ["ogs"]);
+  // Mã space không phân biệt hoa thường / khoảng trắng.
+  assert.deepEqual(formAreaSpaces("PEOPLE", SPACES).map((s) => s.id), ["pep"]);
+  assert.deepEqual(formAreaSpaces("FINANCE", SPACES).map((s) => s.id), ["prj", "ogs", "pep", "fin"]);
+  assert.deepEqual(formAreaSpaces("CLIENTS", [{ id: "c1", key: "CRM" }, { id: "c2", key: "CRM2" }]).map((s) => s.id), ["c1", "c2"]);
+  // Không là thành viên space OGS OS → không có nơi lưu (không lấy space dự án khác).
+  assert.deepEqual(formAreaSpaces("INTERNAL", [{ id: "prj", key: "PRJ" }]), []);
+});
+
+test("OGS-243: máy chủ không nhận space → tự chọn space riêng của Không gian khi có nhiều space", () => {
+  assert.equal(homeSpaceIdOf("INTERNAL", SPACES), "ogs");
+  assert.equal(homeSpaceIdOf("PEOPLE", SPACES), "pep");
+  assert.equal(homeSpaceIdOf("FINANCE", SPACES), null);
+  assert.deepEqual(pickAreaSpace("INTERNAL", ["prj", "ogs"], null, "ogs"), { spaceId: "ogs" });
+  assert.deepEqual(pickAreaSpace("PEOPLE", ["fin", "pep"], null, "pep"), { spaceId: "pep" });
+  // Gửi space khác vẫn được nếu được phép (API / đường tạo cũ).
+  assert.deepEqual(pickAreaSpace("INTERNAL", ["prj", "ogs"], "prj", "ogs"), { spaceId: "prj" });
+  // Space riêng không nằm trong danh sách → bắt chọn như cũ.
+  assert.deepEqual(pickAreaSpace("INTERNAL", ["prj", "abc"], null, "ogs"), { error: TASK_AREA_MSG.spaceRequired });
+});
+
+test("OGS-243: việc cũ ghi OS (Nội bộ) mà nằm ở space People hiện là Nhân sự — chỉ đổi chữ", () => {
+  assert.equal(displayAreaOf("INTERNAL", "PEP"), "PEOPLE");
+  assert.equal(displayAreaOf(null, "pep"), "PEOPLE");
+  assert.equal(displayAreaOf("INTERNAL", "OGS"), "INTERNAL");
+  assert.equal(displayAreaOf("CLIENTS", "PEP"), "CLIENTS");
+  assert.equal(displayAreaOf("FINANCE", "FIN"), "FINANCE");
+  assert.equal(displayAreaOf(null, "OGS"), null);
 });
 
 test("chuỗi Khách → Nhãn (AC1, mục 9)", () => {
