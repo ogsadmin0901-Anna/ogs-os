@@ -17,6 +17,7 @@
 import { OGS180_CONVERSIONS } from "@/lib/import/data-fix-ogs180";
 import { OGS201_CONVERSIONS } from "@/lib/import/data-fix-ogs201";
 import { OGS250_CONVERSIONS } from "@/lib/import/data-fix-ogs250";
+import { OGS246_CONVERSIONS } from "@/lib/import/data-fix-ogs246";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -99,6 +100,8 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   ...OGS201_CONVERSIONS,
   // OGS-250: chỉ xem trước — file SQL tự chạy khi phát hành chuyển liên kết cũ sang bảng khớp fin_bank_match ("OS (cũ)").
   ...OGS250_CONVERSIONS,
+  // OGS-246: chỉ xem trước — file SQL tự chạy khi phát hành đổi Giỗ Tổ / Nghỉ bù 1/5 năm 2027 thành Chưa xác nhận, để trống ngày.
+  ...OGS246_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

@@ -5,6 +5,7 @@ import { AttendancePanel } from "@/components/attendance/attendance-panel";
 import { OtMinePanel } from "@/components/attendance/ot-mine-panel";
 import { OtApprovePanel } from "@/components/attendance/ot-approve-panel";
 import { OtReportPanel } from "@/components/attendance/ot-report-panel";
+import { AttendanceSettingsPanel } from "@/components/attendance/attendance-settings-panel";
 import { requireAuth } from "@/lib/require-auth";
 import { v63RoleOf } from "@/lib/rbac/forbidden";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
@@ -21,6 +22,8 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 // OGS-195: 3 tab OT — OT của tôi (gửi / sửa và gửi lại), Duyệt OT (duyệt / trả sửa theo lô), Báo cáo (lọc Kỳ + Bộ phận, xuất Excel, Khoá
 // kỳ chỉ People). Dữ liệu đọc / ghi qua /api/v1/attendance/ot/* — API tự kiểm vai + quyền (403), màn chỉ ẩn tab / nút.
 // OGS-231: tiêu đề "Chấm công & OT" do khung chung in — trang không in lại.
+// OGS-246: tab "Cài đặt chấm công" (?tab=settings, CEO / People / Tài chính & Nhân sự) — Quy tắc tính công + Ngày nghỉ lễ; API
+// /api/v1/attendance/settings, /api/v1/attendance/holidays tự kiểm quyền xem / sửa (403).
 export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -36,6 +39,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     "my-ot": t("tabMyOt"),
     "ot-approve": t("tabOtApprove"),
     report: t("tabReport"),
+    settings: t("tabSettings"),
   };
   const tabs = visibleAttendanceTabs(role).map((key) => ({
     key,
@@ -51,6 +55,8 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
         <OtMinePanel today={ymdOf(workDateOf(now))} />
       ) : tab === "ot-approve" ? (
         <OtApprovePanel />
+      ) : tab === "settings" ? (
+        <AttendanceSettingsPanel currentYear={currentVnMonth(now).year} />
       ) : (
         <OtReportPanel
           currentPeriod={monthKey(currentVnMonth(now))}

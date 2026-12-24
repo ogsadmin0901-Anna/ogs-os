@@ -32,11 +32,17 @@ type Tx = Prisma.TransactionClient;
 
 export const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 
-/** Ngày lễ của năm nay + năm sau (đủ cho dời ngày làm việc qua cuối năm). `client` = giao dịch của nơi gọi (mặc định db). */
+/**
+ * Ngày lễ của năm nay + năm sau (đủ cho dời ngày làm việc qua cuối năm). `client` = giao dịch của nơi gọi (mặc định db). OGS-246: chỉ
+ * ngày lễ Đã xác nhận có ngày — dòng Chưa xác nhận (Nhân sự chưa chốt) không làm việc tự sinh né / dời ngày.
+ */
 export async function loadHolidays(today: Ymd = vnToday(), client: Pick<Tx, "holiday"> = db): Promise<HolidaySet> {
   const year = Number(today.slice(0, 4));
-  const rows = await client.holiday.findMany({ where: { year: { in: [year - 1, year, year + 1] } }, select: { date: true } });
-  return holidaySetOf(rows);
+  const rows = await client.holiday.findMany({
+    where: { year: { in: [year - 1, year, year + 1] }, status: "confirmed", date: { not: null } },
+    select: { date: true },
+  });
+  return holidaySetOf(rows.flatMap((r) => (r.date ? [{ date: r.date }] : [])));
 }
 
 const ymdOfDate = (d: Date | null | undefined): Ymd | null => (d ? d.toISOString().slice(0, 10) : null);

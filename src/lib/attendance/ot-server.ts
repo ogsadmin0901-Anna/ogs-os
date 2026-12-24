@@ -6,7 +6,15 @@ import { hasPermission } from "@/lib/rbac/permission-model";
 import { parseV63Role } from "@/lib/rbac/v63-model";
 import { departmentPathOf } from "@/lib/hr/org-model";
 import { countLateCheckIns, currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
-import { attendanceLateConfig } from "@/lib/attendance/attendance-config";
+import { humanUserWhere } from "@/lib/system-users";
+import { attendanceLateConfig, loadAttendanceSettings } from "@/lib/attendance/attendance-config";
+import {
+  confirmedHolidaySet,
+  hasUnconfirmedHoliday,
+  standardDaysOfPeriod,
+  workedDaysOf,
+  type HolidayLike,
+} from "@/lib/attendance/attendance-rules-model";
 import {
   OT_MSG,
   OtError,
@@ -19,6 +27,7 @@ import {
   clockToDate,
   dateToClock,
   departmentSubtree,
+  mostCommonValue,
   otCodeOf,
   otMsg,
   overlappingCodes,
@@ -33,6 +42,7 @@ import {
   toOtRequestApi,
   validateOtInput,
   type OtActorFacts,
+  type OtDaySums,
   type OtHourSums,
   type OtLevel,
   type OtReportApi,
@@ -338,16 +348,57 @@ async function parseDepartment(client: Client, raw: string | null | undefined): 
 }
 
 const num = (d: Prisma.Decimal | number | null) => (d === null ? 0 : Number(String(d)));
+const numOrNull = (d: Prisma.Decimal | null) => (d === null ? null : Number(String(d)));
 
 /**
- * Số liệu báo cáo 1 kỳ. Kỳ đã khoá: nhân viên + giờ OT đọc từ bản chốt. Kỳ đang mở: mọi nhân viên đang làm (Thử việc / Đang làm) + người
- * đã nghỉ nhưng có phiếu trong kỳ; giờ OT chỉ tính phiếu Đã duyệt. Phiếu đang chờ luôn đếm trực tiếp. Lọc Bộ phận theo bộ phận HIỆN TẠI
- * của nhân viên (gồm bộ phận con).
+ * Hồ sơ nhân viên KHÔNG phải tài khoản hệ thống (OGS-246 AC1): bỏ hồ sơ gắn bot (User.role SYSTEM — Agent Dev, PO, Review, Tester,
+ * UI/UX) và tài khoản hệ thống khác (SYSTEM_USERNAMES, vd admin). Hồ sơ chưa gắn tài khoản vẫn giữ.
+ */
+const humanEmployeeWhere = (): Prisma.EmployeeWhereInput => ({ OR: [{ userId: null }, { user: { is: humanUserWhere() } }] });
+
+/** Ngày lễ của năm kỳ (cả dòng Chưa xác nhận / chưa có ngày — để ghi chú). */
+async function holidaysOfYear(client: Client, year: number): Promise<HolidayLike[]> {
+  const rows = await client.holiday.findMany({ where: { year }, select: { date: true, status: true, year: true } });
+  return rows.map((r) => ({ date: r.date ? r.date.toISOString().slice(0, 10) : null, status: r.status, year: r.year }));
+}
+
+/**
+ * Số công kỳ đang mở theo Quy tắc tính công (OGS-246): Công chuẩn cả tháng như nhau cho mọi người (vào / nghỉ giữa kỳ vẫn cả tháng);
+ * Công thực tế = Ngày PC cơm = số ngày làm việc (không phải lễ đã xác nhận) có Check IN. Khoá theo userId; người chưa có tài khoản → computeReport truyền missingDays (công chuẩn, 0, 0).
+ */
+async function computeDays(client: Client, period: string, userIds: readonly string[]) {
+  const [{ settings }, holidays, logs] = await Promise.all([
+    loadAttendanceSettings(client),
+    holidaysOfYear(client, Number(period.slice(0, 4))),
+    userIds.length
+      ? client.attendanceLog.findMany({ where: { workDate: periodBounds(period), userId: { in: [...userIds] } }, select: { userId: true, workDate: true } })
+      : Promise.resolve([]),
+  ]);
+  const confirmed = confirmedHolidaySet(holidays);
+  const std = standardDaysOfPeriod(period, settings.workWeekdays, confirmed);
+  const datesByUser = new Map<string, string[]>();
+  for (const l of logs) datesByUser.set(l.userId, [...(datesByUser.get(l.userId) ?? []), l.workDate.toISOString().slice(0, 10)]);
+  const days = new Map<string, OtDaySums>();
+  for (const id of userIds) {
+    const { worked, meal } = workedDaysOf(datesByUser.get(id) ?? [], period, settings.workWeekdays, confirmed);
+    days.set(id, { std, worked, meal });
+  }
+  return { std, days, unconfirmed: hasUnconfirmedHoliday(period, holidays) };
+}
+
+/**
+ * Số liệu báo cáo 1 kỳ. Kỳ đã khoá: nhân viên + giờ OT + số công đọc từ bản chốt (đổi quy tắc sau đó không tính lại). Kỳ đang mở: mọi
+ * nhân viên đang làm (Thử việc / Đang làm) + người đã nghỉ nhưng có phiếu trong kỳ; giờ OT chỉ tính phiếu Đã duyệt; số công theo Quy tắc
+ * tính công (computeDays). Phiếu đang chờ luôn đếm trực tiếp. Lọc Bộ phận theo bộ phận HIỆN TẠI của nhân viên (gồm bộ phận con).
+ * Không bao giờ có tài khoản hệ thống / bot (humanEmployeeWhere — cả kỳ đã khoá).
  */
 async function computeReport(client: Client, period: string, department: string): Promise<{ report: OtReportData; userIds: string[] }> {
   const bounds = periodBounds(period);
   const [snapshot, requests, departments] = await Promise.all([
-    client.attendancePeriod.findMany({ where: { period }, select: { empId: true, otWeekdayH: true, otWeekendH: true, otHolidayH: true } }),
+    client.attendancePeriod.findMany({
+      where: { period },
+      select: { empId: true, otWeekdayH: true, otWeekendH: true, otHolidayH: true, stdDays: true, workedDays: true, mealDays: true },
+    }),
     client.otRequest.findMany({ where: { otDate: bounds }, select: { userId: true, otType: true, hours: true, status: true } }),
     client.hrDepartment.findMany({ select: { id: true, name: true, parentId: true } }),
   ]);
@@ -356,9 +407,14 @@ async function computeReport(client: Client, period: string, department: string)
   const inDept = department === "all" ? null : departmentSubtree(department, new Map(departments.map((d) => [d.id, d.parentId])));
   const otUserIds = [...new Set(requests.map((r) => r.userId))];
   const employees = await client.employee.findMany({
-    where: locked
-      ? { id: { in: snapshot.map((s) => s.empId) } }
-      : { OR: [{ status: { not: "RESIGNED" } }, ...(otUserIds.length ? [{ userId: { in: otUserIds } }] : [])] },
+    where: {
+      AND: [
+        humanEmployeeWhere(),
+        locked
+          ? { id: { in: snapshot.map((s) => s.empId) } }
+          : { OR: [{ status: { not: "RESIGNED" } }, ...(otUserIds.length ? [{ userId: { in: otUserIds } }] : [])] },
+      ],
+    },
     select: { id: true, code: true, fullName: true, userId: true, departmentId: true },
   });
   const list: OtReportEmployee[] = employees
@@ -375,25 +431,40 @@ async function computeReport(client: Client, period: string, department: string)
   const sums: Map<string, OtHourSums> = locked
     ? new Map(snapshot.map((s) => [s.empId, { weekday: num(s.otWeekdayH), weekend: num(s.otWeekendH), holiday: num(s.otHolidayH) }]))
     : sumApprovedHours(reqs);
-  const rows = buildReportRows({ employees: list, sums, sumsBy: locked ? "employee" : "user", pending });
+  const userIds = list.flatMap((e) => (e.userId ? [e.userId] : []));
+  const open = locked ? null : await computeDays(client, period, userIds);
+  const days: Map<string, OtDaySums> = open
+    ? open.days
+    : new Map(snapshot.map((s) => [s.empId, { std: numOrNull(s.stdDays), worked: numOrNull(s.workedDays), meal: numOrNull(s.mealDays) }]));
+  // Kỳ mở: hồ sơ chưa gắn tài khoản (không có lượt chấm công) vẫn có công chuẩn cả tháng, công thực tế / PC cơm = 0.
+  const missingDays: OtDaySums | undefined = open ? { std: open.std, worked: 0, meal: 0 } : undefined;
+  const rows = buildReportRows({ employees: list, sums, sumsBy: locked ? "employee" : "user", pending, days, missingDays });
   return {
-    report: { period, locked, department, rows, pending_total: rows.reduce((n, r) => n + r.pending_count, 0) },
-    userIds: list.flatMap((e) => (e.userId ? [e.userId] : [])),
+    report: {
+      period,
+      locked,
+      department,
+      rows,
+      pending_total: rows.reduce((n, r) => n + r.pending_count, 0),
+      std_days: open ? open.std : mostCommonValue(rows.map((r) => r.std_days)),
+      holiday_unconfirmed: open ? open.unconfirmed : false,
+    },
+    userIds,
   };
 }
 
 /**
  * Số lần vào trễ trong kỳ (OGS-193) từ attendance_logs, cùng luật isLateCheckIn với lịch sử chấm công. "Tất cả bộ phận" → mọi người có
- * chấm công trong kỳ (kể cả người chưa có hồ sơ nhân viên); 1 bộ phận → chỉ nhân viên đang lọc (chưa có hồ sơ / bộ phận thì không vào).
- * Đọc thẳng DB mỗi lần (không cache).
+ * chấm công trong kỳ (kể cả người chưa có hồ sơ nhân viên) trừ tài khoản hệ thống / bot (OGS-246); 1 bộ phận → chỉ nhân viên đang lọc
+ * (chưa có hồ sơ / bộ phận thì không vào). Giờ vào ca + phút trễ theo Cài đặt chấm công. Đọc thẳng DB mỗi lần (không cache).
  */
 async function countLateInPeriod(period: string, department: string, userIds: readonly string[]): Promise<number> {
   if (department !== "all" && userIds.length === 0) return 0;
   const logs = await db.attendanceLog.findMany({
-    where: { workDate: periodBounds(period), ...(department === "all" ? {} : { userId: { in: [...userIds] } }) },
+    where: { workDate: periodBounds(period), ...(department === "all" ? { user: humanUserWhere() } : { userId: { in: [...userIds] } }) },
     select: { checkInAt: true },
   });
-  return countLateCheckIns(logs, attendanceLateConfig());
+  return countLateCheckIns(logs, await attendanceLateConfig());
 }
 
 async function reportOf(actor: OtActor, rawPeriod: string | null, rawDepartment: string | null, now: Date) {
@@ -415,8 +486,9 @@ export async function otReportForExport(actor: OtActor, rawPeriod: string | null
 }
 
 /**
- * Khoá kỳ (chỉ People): ghi bản chốt attendance_periods cho MỌI nhân viên của kỳ (giờ OT 3 loại từ phiếu Đã duyệt, cột chấm công để
- * trống). Kỳ đã khoá / chưa tới / không có nhân viên → 409. Không mở lại được (ngoài phạm vi).
+ * Khoá kỳ (chỉ People): ghi bản chốt attendance_periods cho MỌI nhân viên của kỳ (không có bot): giờ OT 3 loại từ phiếu Đã duyệt + Công
+ * chuẩn, Công thực tế, Ngày PC cơm theo Quy tắc tính công lúc khoá (OGS-246); Nghỉ phép, Nghỉ không phép để trống. Kỳ đã khoá / chưa tới /
+ * không có nhân viên → 409. Không mở lại được (ngoài phạm vi).
  */
 export async function lockOtPeriod(actor: OtActor, body: unknown, now: Date): Promise<{ period: string; employees: number; pending: number }> {
   if (!canLockOtPeriod(actor)) throw forbidden();
@@ -438,6 +510,9 @@ export async function lockOtPeriod(actor: OtActor, body: unknown, now: Date): Pr
             otWeekdayH: new Prisma.Decimal(r.ot_weekday_h.toFixed(2)),
             otWeekendH: new Prisma.Decimal(r.ot_weekend_h.toFixed(2)),
             otHolidayH: new Prisma.Decimal(r.ot_holiday_h.toFixed(2)),
+            stdDays: r.std_days === null ? null : new Prisma.Decimal(r.std_days.toFixed(2)),
+            workedDays: r.worked_days === null ? null : new Prisma.Decimal(r.worked_days.toFixed(2)),
+            mealDays: r.meal_days === null ? null : new Prisma.Decimal(r.meal_days.toFixed(2)),
           })),
         });
         return { period, employees: report.rows.length, pending: report.pending_total };

@@ -173,7 +173,8 @@
             "moTa": "Bảng chấm công và giờ làm thêm (OT) sẽ hiện ở đây khi phần Chấm công xong.",
             "baoCaoTitle": "Báo cáo Chấm công & OT",
             "baoCaoMoTa": "Xem giờ OT đã duyệt theo kỳ và bộ phận, xuất Excel và khoá kỳ ở trang Chấm công & OT.",
-            "moBaoCao": "Mở Báo cáo"
+            "moBaoCao": "Mở Báo cáo",
+            "caiDat": "Cài đặt chấm công"
           }
         }
       },
@@ -11692,6 +11693,7 @@
       "tabMyOt": "OT của tôi",
       "tabOtApprove": "Duyệt OT",
       "tabReport": "Báo cáo",
+      "tabSettings": "Cài đặt chấm công",
       "ot": {
         "status": {
           "pending_mgr": "Chờ quản lý duyệt",
@@ -11790,7 +11792,6 @@
           "locking": "Đang khoá…",
           "lockedToast": "Đã khoá kỳ {period}",
           "attendanceTitle": "Báo cáo chấm công · kỳ {period}",
-          "attendanceNote": "Các cột số sẽ có khi phần Chấm công có quy tắc tính công.",
           "otTitle": "Báo cáo OT · kỳ {period}",
           "otNote": "Tự tổng hợp từ giờ vào ca / ra ca và phiếu OT đã duyệt đủ 3 cấp. Cột theo file HR Master (tab 04 Attendance, 05 Timesheet Import). Tiền OT không hiện ở đây, tính trong bảng lương có quyền riêng.",
           "lockedNote": "Kỳ đã khoá. Số giờ lấy từ bản chốt.",
@@ -11821,10 +11822,66 @@
             "otLockedHint": "Theo bản chốt kỳ",
             "pending": "Phiếu OT đang chờ",
             "pendingHint": "Chờ quản lý, Nhân sự hoặc CEO duyệt"
-          }
+          },
+          "holidayUnconfirmed": "Có ngày lễ chưa xác nhận — công chuẩn chưa trừ các ngày này."
         }
       },
-      "late": "Vào trễ"
+      "late": "Vào trễ",
+      "settings": {
+        "readOnly": "Bạn chỉ xem được. CEO, Nhân sự, Tài chính & Nhân sự sửa được.",
+        "loadError": "Không tải được cài đặt chấm công",
+        "save": "Lưu",
+        "saving": "Đang lưu…",
+        "cancel": "Huỷ",
+        "rules": {
+          "title": "Quy tắc tính công",
+          "subtitle": "Áp chung cả công ty. Lưu xong, báo cáo các kỳ chưa khoá tính lại theo quy tắc mới; kỳ đã khoá giữ nguyên.",
+          "workdays": "Ngày làm việc trong tuần",
+          "workdaysHint": "Công chuẩn tháng = số ngày làm việc trong tháng trừ ngày lễ Đã xác nhận.",
+          "shiftStart": "Giờ vào ca",
+          "grace": "Số phút trễ cho phép",
+          "annualLeave": "Phép năm (ngày)",
+          "lateHint": "Vào ca sau {time} là Vào trễ.",
+          "annualLeaveHint": "Phép năm hiện chỉ lưu, chưa dùng để tính (chờ tính năng Nghỉ phép).",
+          "notSaved": "Đang dùng giá trị mặc định. Bấm Lưu để chốt quy tắc.",
+          "saved": "Đã lưu quy tắc tính công"
+        },
+        "holidays": {
+          "title": "Ngày nghỉ lễ",
+          "subtitle": "Chỉ ngày Đã xác nhận mới trừ vào công chuẩn. Ngày lễ rơi vào T7, CN không trừ thêm.",
+          "year": "Năm",
+          "add": "Thêm ngày lễ",
+          "empty": "Năm {year} chưa có ngày nghỉ lễ nào.",
+          "noDate": "Chưa có ngày",
+          "col": {
+            "date": "Ngày",
+            "name": "Tên",
+            "status": "Trạng thái",
+            "note": "Ghi chú"
+          },
+          "status": {
+            "confirmed": "Đã xác nhận",
+            "unconfirmed": "Chưa xác nhận"
+          },
+          "statusHint": {
+            "confirmed": "Trừ vào công chuẩn nếu rơi vào ngày làm việc.",
+            "unconfirmed": "Chưa trừ vào công chuẩn. Đổi sang Đã xác nhận khi có thông báo chính thức."
+          },
+          "dateOptional": "Được để trống khi Chưa xác nhận.",
+          "titleNew": "Thêm ngày nghỉ lễ năm {year}",
+          "titleEdit": "Sửa ngày nghỉ lễ",
+          "edit": "Sửa {name}",
+          "delete": "Xoá {name}",
+          "deleteTitle": "Xoá ngày nghỉ lễ?",
+          "deleteDescription": "Xoá \"{name}\" khỏi bảng ngày nghỉ lễ. Công chuẩn các kỳ chưa khoá sẽ tính lại; kỳ đã khoá giữ nguyên.",
+          "deleteConfirm": "Xoá",
+          "deleted": "Đã xoá ngày nghỉ lễ",
+          "saved": "Đã lưu ngày nghỉ lễ",
+          "monthsTitle": "Công chuẩn theo tháng",
+          "monthLine": "Công chuẩn tháng {month} = {days}",
+          "monthsHint": "Chỉ đọc, tính theo quy tắc và ngày lễ Đã xác nhận đang lưu."
+        }
+      }
     },
     "companyHub": {
       "filters": {
@@ -15202,6 +15259,19 @@
     "motGiaoDichChiCoTienVaoHoacRa": "Một giao dịch chỉ có Money In hoặc Money Out",
     "soTienKhopPhaiLonHonKhong": "Amount matched phải lớn hơn 0",
     "khongTimThayChungTuDoiSoat": "Không tìm thấy chứng từ {code} — Doc Type INV / EXP phải là hóa đơn / khoản chi có thật",
-    "dongLienKetCuChiSuaGhiChu": "Dòng chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi"
+    "dongLienKetCuChiSuaGhiChu": "Dòng chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
+    "ccChonNgayLamViec": "Chọn ít nhất 1 ngày làm việc trong tuần",
+    "ccGioVaoCaKhongHopLe": "Giờ vào ca không hợp lệ (dạng giờ:phút, vd 09:00)",
+    "ccPhutTreKhongHopLe": "Số phút trễ cho phép phải là số nguyên từ 0 đến 1439",
+    "ccPhepNamKhongHopLe": "Số ngày phép năm phải là số nguyên từ 0 đến 366",
+    "ccNhapTenNgayLe": "Nhập tên ngày lễ",
+    "ccTenNgayLeToiDa": "Tên ngày lễ tối đa 120 ký tự",
+    "ccNgayKhongHopLe": "Ngày không hợp lệ (dạng năm-tháng-ngày)",
+    "ccNgayLeDaXacNhanPhaiCoNgay": "Ngày lễ Đã xác nhận phải có ngày",
+    "ccChonTrangThaiNgayLe": "Chọn trạng thái: Đã xác nhận hoặc Chưa xác nhận",
+    "ccNamKhongHopLe": "Năm không hợp lệ",
+    "ccGhiChuNgayLeToiDa": "Ghi chú tối đa 500 ký tự",
+    "ccNgayLeTrung": "Ngày này đã có trong bảng ngày nghỉ lễ",
+    "ccKhongTimThayNgayLe": "Không tìm thấy ngày nghỉ lễ, tải lại rồi thử lại"
   }
 }
