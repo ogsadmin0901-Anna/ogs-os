@@ -4,13 +4,11 @@ import { CLOSED_STATUSES, isClosedStatus } from "@/lib/work-item-status";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { hrFinHiddenWhere } from "@/lib/hr-fin/hr-fin-access";
-import { customerViewWhere, workViewWhere } from "@/lib/tasks/work-view-model";
+import { workViewWhere } from "@/lib/tasks/work-view-model";
 import { addDays, calendarWeekStart, vnInstant, vnToday, type Ymd } from "@/lib/calendar-time";
 import { planDayOf, planRange, rangeInstants, type PlanView } from "@/lib/my-work-plan-model";
 import { monthStart } from "@/lib/calendar-month";
 import {
-  CEO_CLIENT_STATUSES,
-  hasClientRows,
   noteForSearch,
   spaceAudienceOf,
   spaceKeyOf,
@@ -64,8 +62,6 @@ import {
 // gắn khách chỉ CEO / Admin / Finance thấy ở màn này (finClientHiddenWhere) · chấm lịch nhỏ theo tháng (loadMyTaskDayMarks). Mọi truy
 // vấn việc vẫn đi qua readableWorkItemWhere / workViewWhere (OGS-174) + lọc Riêng tư ở src/lib/db.ts (OGS-175).
 
-/** Trần số khách của cột Không gian (Finance thấy mọi khách) — vượt thì log, cắt phần đầu theo tên. */
-const SPACE_CUSTOMER_CAP = 500;
 /** Trần việc / subtask đọc để tính chấm lịch nhỏ của 1 tháng. */
 const DAY_MARK_CAP = 5000;
 /** Trần khối chưa kết thúc (tìm khối kế tiếp) và khối của tôi trong tuần. */
@@ -341,22 +337,11 @@ function findPlanSubtasks(session: AuthzSession, query: MyWorkQuery, w: PlanWind
 // ---------- Không gian người xem thấy (OGS-187) ----------
 
 /**
- * Dòng Không gian theo bảng quyền V6.3 (spec mục 8): Business, AI OS · từng khách người xem mở được (customerViewWhere — OGS-174; CEO /
- * Admin chỉ khách Đang chào dịch vụ / Đang hoạt động) kể cả khách 0 việc · Finance & Legal · People. Không lộ khách ngoài quyền.
+ * Dòng Không gian theo bảng quyền V6.3 — OGS-243 (Anna chốt 24/12): đúng 4 Không gian Khách hàng · Tài chính · Nhân sự · OS theo vai trò
+ * người xem (không còn dòng riêng từng khách → không cần đọc danh sách khách).
  */
 async function findMySpaces(session: AuthzSession): Promise<MyWorkSpaceRow[]> {
-  const audience = spaceAudienceOf(session.user.workScope);
-  if (!hasClientRows(audience)) return spaceRowsFor(audience, []);
-  const where: Prisma.CrmCustomerWhereInput = {
-    AND: [customerViewWhere(session.user.workScope), audience.ceo ? { status: { in: [...CEO_CLIENT_STATUSES] } } : {}],
-  };
-  const rows = await db.crmCustomer.findMany({
-    where,
-    select: { id: true, name: true, code: true },
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-    take: SPACE_CUSTOMER_CAP + 1,
-  });
-  return spaceRowsFor(audience, capRows(rows, SPACE_CUSTOMER_CAP, "khách của cột Không gian").rows);
+  return spaceRowsFor(spaceAudienceOf(session.user.workScope));
 }
 
 // ---------- AI cần tôi xử lý ----------
@@ -702,6 +687,8 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
 // ---------- Chấm lịch nhỏ (OGS-187) ----------
 
 const MARK_CUSTOMER = { select: { id: true } } as const;
+/** Mã space: việc OS cũ ở space People (PEP) chấm vào Nhân sự (OGS-243 — spaceKeyOf). */
+const MARK_SPACE = { select: { key: true } } as const;
 const MARK_LINKED = { select: { customer: MARK_CUSTOMER }, orderBy: { createdAt: "asc" }, take: 1 } as const;
 
 /**
@@ -718,7 +705,16 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
   const [items, subtasks] = await Promise.all([
     db.workItem.findMany({
       where: { AND: [...planItemBaseWhere(session, query), { OR: [{ deadline: inMonth }, closedInMonth] }] },
-      select: { status: true, deadline: true, updatedAt: true, workspace: true, area: true, customer: MARK_CUSTOMER, crmCustomerLinks: MARK_LINKED },
+      select: {
+        status: true,
+        deadline: true,
+        updatedAt: true,
+        workspace: true,
+        area: true,
+        space: MARK_SPACE,
+        customer: MARK_CUSTOMER,
+        crmCustomerLinks: MARK_LINKED,
+      },
       orderBy: [{ id: "asc" }],
       take: DAY_MARK_CAP + 1,
     }),
@@ -733,7 +729,9 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
         status: true,
         deadline: true,
         updatedAt: true,
-        workItem: { select: { deadline: true, workspace: true, area: true, customer: MARK_CUSTOMER, crmCustomerLinks: MARK_LINKED } },
+        workItem: {
+          select: { deadline: true, workspace: true, area: true, space: MARK_SPACE, customer: MARK_CUSTOMER, crmCustomerLinks: MARK_LINKED },
+        },
       },
       orderBy: [{ id: "asc" }],
       take: DAY_MARK_CAP + 1,
@@ -747,6 +745,7 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
     updatedAt: Date;
     workspace: string | null;
     area: string | null;
+    space: { key: string } | null;
     customer: { id: string } | null;
   }) => {
     const entry = {
@@ -771,6 +770,7 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
       updatedAt: row.updatedAt,
       workspace: parent.workspace,
       area: parent.area,
+      space: parent.space,
       customer: parent.customer ?? parent.crmCustomerLinks[0]?.customer ?? null,
     });
   }

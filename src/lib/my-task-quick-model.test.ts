@@ -60,7 +60,7 @@ test("ô Không gian: chỉ Không gian được phép, AI OS trước Kinh doan
 
 test("ô Không gian: Không gian được phép nhưng chưa có space → vẫn hiện (máy chủ báo chưa có nơi lưu)", () => {
   const options = quickSpaceOptions([{ area: "INTERNAL", spaces: [] }, { area: "PEOPLE", spaces: [{ id: "hr", name: "HR & FIN", key: "HRF" }] }]);
-  assert.deepEqual(options.map((o) => [o.value, o.spaceKey]), [["area:INTERNAL", "business"], ["space:hr", "people"]]);
+  assert.deepEqual(options.map((o) => [o.value, o.spaceKey]), [["area:INTERNAL", "ai_os"], ["space:hr", "people"]]);
 });
 
 test("ô Không gian: nhiều space Kinh doanh → hiện tên space", () => {
@@ -68,7 +68,7 @@ test("ô Không gian: nhiều space Kinh doanh → hiện tên space", () => {
   assert.deepEqual(options.map((o) => o.spaceName), [null, "A", "B"]);
 });
 
-test("mặc định: Không gian của nhóm → Không gian đang lọc → Kinh doanh (AC4)", () => {
+test("mặc định: Không gian của nhóm → Không gian đang lọc → OS (AC4; OGS-243: Kinh doanh gộp vào OS)", () => {
   const options = quickSpaceOptions(SETUP, [{ id: "c1", name: "Khách A" }]);
   assert.equal(defaultQuickSpaceValue(options, { groupKey: "ai_os" }), "space:ogs");
   assert.equal(defaultQuickSpaceValue(options, { groupKey: "business", spaceId: "biz" }), "space:biz");
@@ -77,7 +77,9 @@ test("mặc định: Không gian của nhóm → Không gian đang lọc → Kin
   assert.equal(defaultQuickSpaceValue(options, { groupKey: "client:zz" }), "client");
   // Nhóm không được phép (Staff không có People) → Không gian đang lọc.
   assert.equal(defaultQuickSpaceValue(options, { groupKey: "people", selectedKey: "ai_os" }), "space:ogs");
-  assert.equal(defaultQuickSpaceValue(options, {}), "space:biz");
+  assert.equal(defaultQuickSpaceValue(options, {}), "space:ogs");
+  // Ô lọc đã lưu "business" (trước OGS-243) = OS.
+  assert.equal(defaultQuickSpaceValue(options, { selectedKey: "business" }), "space:ogs");
   assert.equal(defaultQuickSpaceValue([], {}), "");
 });
 

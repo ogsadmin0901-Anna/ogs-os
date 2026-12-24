@@ -1524,7 +1524,7 @@
         "phanTramDoanhThu": "% of revenue"
       },
       "aiAlerts": {
-        "subtitle": "Alerts to act on across Project, Finance and Commerce, with a suggestion and a create-task button.",
+        "subtitle": "Alerts to act on across Finance, Clients, People and OS, with a suggestion and a create-task button.",
         "dangTai": "Calculating alerts…",
         "error": {
           "title": "Couldn't load alerts",
@@ -1536,9 +1536,10 @@
           "chuaCoNguon": "No source yet"
         },
         "group": {
-          "commerce": "Commerce",
           "finance": "Finance",
-          "project": "Project"
+          "commerce": "Clients",
+          "people": "People",
+          "project": "OS"
         },
         "cards": {
           "aria": "Alert counts",
@@ -1546,7 +1547,12 @@
           "chuaCoNguon": "No source yet",
           "hintHigh": "Handle these first",
           "hintGroup": "Alerts shown",
-          "hintNoSource": "OS has no actual NMV / CIR data yet"
+          "hintNoSource": {
+            "finance": "Finance data can't be read yet",
+            "commerce": "OS has no actual NMV / CIR data yet",
+            "people": "No People alert types yet",
+            "project": "Task and approval data can't be read yet"
+          }
         },
         "severity": {
           "LOW": "Low",
@@ -1570,7 +1576,10 @@
         "empty": "No alerts",
         "emptyHint": "Numbers in this group are within thresholds.",
         "noSource": {
-          "commerce": "OS has no actual NMV and CIR data yet, so Commerce alerts can't be calculated.",
+          "finance": "Invoices and budgets can't be read yet, so Finance alerts can't be calculated.",
+          "commerce": "OS has no actual NMV and CIR data yet, so Clients alerts can't be calculated.",
+          "people": "There are no People alert types yet. The alert list is awaiting CEO approval.",
+          "project": "Tasks and approval items can't be read yet, so OS alerts can't be calculated.",
           "approvals": "Items awaiting CEO approval: no source — this account has no approval queue."
         },
         "kind": {
@@ -6232,6 +6241,9 @@
         "khongGian": "Area",
         "noiLuu": "Space",
         "chonNoiLuu": "Choose a space",
+        "chonNoiLuuTruoc": "Choose where to save first",
+        "boNgayLam": "Clear work date",
+        "dinhDangNgay": "dd/mm/yyyy",
         "chonKhongGian": "Choose an area for the task",
         "khongCoNoiLuu": "No space in this area where you can create tasks — ask an administrator for access",
         "chonNhan": "Choose the client's brand"
@@ -13243,13 +13255,13 @@
       "CLIENTS": "Clients",
       "FINANCE": "Finance",
       "PEOPLE": "People",
-      "INTERNAL": "Internal"
+      "INTERNAL": "OS"
     },
     "workWorkspace": {
-      "business": "Internal – Business",
-      "ai_os": "Internal – Ogs OS",
+      "business": "OS",
+      "ai_os": "OS",
       "client": "Clients",
-      "finance_legal": "Finance – Legal",
+      "finance_legal": "Finance",
       "people": "People"
     },
     "brandChannel": {

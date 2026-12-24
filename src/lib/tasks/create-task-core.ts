@@ -43,7 +43,9 @@ import {
   HR_WORK_TYPE_NAME,
   TASK_AREA_MSG,
   WORK_AREAS,
+  isFinanceSpace,
   allowedAreas,
+  homeSpaceIdOf,
   hrFinGroupOf,
   isFinanceCreator,
   isFreshIdempotency,
@@ -151,12 +153,14 @@ export interface AreaSpace {
 }
 
 /**
- * Space người gọi tạo được việc cho 1 Không gian: Clients → space CRM; Finance / People → space HR_FIN; Nội bộ → space SCRUM mà người
- * gọi là THÀNH VIÊN (cả Admin). CRM / HR_FIN: Admin hệ thống thấy mọi space (như Tạo nhanh). Bỏ space bị chặn (OGS-146) và HR_FIN với
+ * Space người gọi tạo được việc cho 1 Không gian: Clients → space CRM; Finance / People → space HR_FIN; Nội bộ (OS) → space SCRUM mà người
+ * gọi là THÀNH VIÊN (cả Admin). OGS-243: thêm space có mã riêng của Không gian (Clients → CRM, Finance → FIN, People → PEP, OS → OGS) dù
+ * khác loại space — hộp Tạo việc chỉ đưa space đó (formAreaSpaces), API / đường tạo cũ vẫn nhận các space khác. CRM / HR_FIN: Admin hệ thống thấy mọi space (như Tạo nhanh). Bỏ space bị chặn (OGS-146) và HR_FIN với
  * agent (OGS-148). Quyết định quyền tạo bằng hàm thuần (1 truy vấn cho cả danh sách).
  * OGS-235: Finance + người có nhóm Tài chính (Finance / Tài chính & Nhân sự, không CEO / Admin, không phải agent) → mọi space HR & FIN, không
  * cần là thành viên (chỉ mở quyền TẠO — xem / sửa chỉ việc mình tạo: fin-creator-model.ts). People giữ luật thành viên.
- * OGS-235 lỗi 1 (Anna 24/12): Finance còn nhận đúng space Finance (mã FIN) BẤT KỂ loại space — space FIN thật đang loại CRM (areaSpaceWhere).
+ * OGS-235 lỗi 1 (Anna 24/12): Finance nhận cả space Finance (mã FIN) BẤT KỂ loại space — space FIN thật đang loại CRM (areaSpaceWhere) — và
+ * ngoại lệ người có nhóm Tài chính áp cho cả space FIN (fin-creator-server.isFinCreatorSpace cùng luật isFinanceSpace), nên lúc Lưu không bị chặn.
  */
 export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue): Promise<AreaSpace[]> {
   const userId = session.user.id;
@@ -189,7 +193,7 @@ export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue):
       const member = s.members[0];
       const role = member ? (member.spaceRole ?? s.spaceRoles.find((r) => r.key === fallbackRoleKey(member.role)) ?? null) : null;
       const membership = member ? buildSpaceMembership(member.role, s.type, role) : null;
-      return finCreator || decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
+      return (finCreator && isFinanceSpace(s)) || decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
     })
     .map((s) => ({ id: s.id, name: s.name, key: s.key, type: s.type, types: s.workItemTypes }));
 }
@@ -325,7 +329,7 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     ({ id: spaceId, workItemTypes: types, key: spaceKey } = space);
   } else {
     const spaces = await listAreaSpaces(session, area);
-    const pick = pickAreaSpace(area, spaces.map((s) => s.id), input.spaceId);
+    const pick = pickAreaSpace(area, spaces.map((s) => s.id), input.spaceId, homeSpaceIdOf(area, spaces));
     if ("error" in pick) throw new ActionError(pick.error);
     const space = spaces.find((s) => s.id === pick.spaceId)!;
     ({ id: spaceId, types, key: spaceKey, type: spaceType } = space);
@@ -387,7 +391,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
         })
       : null;
 
-  // Nhóm HR / FIN chỉ có ở space HR & FIN (space Finance loại CRM không nhận trường HR & FIN — hrFinFieldsData báo lỗi).
+  // Nhóm HR / FIN chỉ có ở space HR & FIN: space Finance loại CRM không nhận trường HR & FIN (hrFinFieldsData báo lỗi); việc Nhân sự ở space
+  // People không gắn nhóm (OGS-243).
   const opsGroup = spaceType === "HR_FIN" ? hrFinGroupOf(area) : null;
   // OGS-235: việc Finance của người có nhóm Tài chính ở space HR & FIN mình không là thành viên → planWorkItemCreate dùng luật người tạo.
   const finCreator = area === "FINANCE" && (await isFinCreatorSpace(session, spaceId));

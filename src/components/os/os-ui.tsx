@@ -296,8 +296,15 @@ export function KpiCard({
  * Hàng KPI: 4 thẻ (bản dựng thử CEO Overview — 2 cột khi màn dưới 1180px, 1 cột dưới 560px), 3 thẻ đều nhau (mặc định) hoặc 2 thẻ / hàng
  * cho thẻ tiền lớn. Các thẻ cách nhau 16px.
  */
-export function KpiGrid({ cols = 3, children, className }: { cols?: 2 | 3 | 4; children: ReactNode; className?: string }) {
-  const colClass = cols === 4 ? "min-[560px]:grid-cols-2 min-[1180px]:grid-cols-4" : cols === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2";
+export function KpiGrid({ cols = 3, children, className }: { cols?: 2 | 3 | 4 | 5; children: ReactNode; className?: string }) {
+  const colClass =
+    cols === 5
+      ? "min-[560px]:grid-cols-2 min-[900px]:grid-cols-3 min-[1280px]:grid-cols-5"
+      : cols === 4
+        ? "min-[560px]:grid-cols-2 min-[1180px]:grid-cols-4"
+        : cols === 3
+          ? "sm:grid-cols-3"
+          : "sm:grid-cols-2";
   return <div className={cn("grid grid-cols-1 gap-4", colClass, className)}>{children}</div>;
 }
 
