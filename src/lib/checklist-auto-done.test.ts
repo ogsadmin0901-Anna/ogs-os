@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checklistCompletesParent, manualPercentCompletes } from "@/lib/checklist-auto-done";
 
-test("mọi subtask Xong / 100% → việc cha tự Xong; còn 1 subtask dở (kể cả 99%) → chưa", () => {
+test("mọi subtask Xong / 100% → đủ điều kiện hỏi đóng việc cha; còn 1 subtask dở (kể cả 99%) → chưa", () => {
   const done = { status: "DONE", progress: null };
   assert.equal(checklistCompletesParent("IN_PROGRESS", [done, done, done, done]), true);
   assert.equal(checklistCompletesParent("TODO", [done, { status: "IN_PROGRESS", progress: 100 }]), true);

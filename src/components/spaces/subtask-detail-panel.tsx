@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { updateSubtask } from "@/actions/work-items";
+import { offerParentClose } from "@/components/parent-close/parent-close-store";
 import { CustomSelect } from "@/components/custom-select";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
@@ -122,7 +123,11 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
 
   // Auto-save helper
   async function autoSave(patch: Record<string, unknown>, revert?: () => void) {
-    try { await updateSubtask(subtask.id, patch); router.refresh(); }
+    try {
+      const saved = await updateSubtask(subtask.id, patch);
+      router.refresh();
+      offerParentClose(saved.parentReadyToClose); // OGS-239: việc con cuối cùng vừa xong → hỏi "Đóng luôn việc cha?".
+    }
     catch (err) { revert?.(); toast.error(actionErrorMessage(err, t("failed"))); }
   }
   const onStatusChange    = (v: string) => { setStatus(v);    autoSave({ status: v }); };

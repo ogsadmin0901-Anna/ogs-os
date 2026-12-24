@@ -6,7 +6,9 @@ import type { WorkItemStatus } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { updateWorkItem } from "@/actions/work-items";
-import { completeParentIfChecklistDone } from "@/lib/work-item-auto-done";
+import { parentCloseOffer } from "@/lib/parent-close";
+import type { ParentCloseOffer } from "@/lib/parent-close-model";
+import { requireAuth } from "@/lib/require-auth";
 import { logSubtaskChanges } from "@/lib/subtask-activity";
 import { parseInput } from "@/lib/validations/goal";
 import { calendarTaskDetailSchema, calendarTaskStatusSchema } from "@/lib/validations/time-block";
@@ -77,20 +79,21 @@ export async function setCalendarTaskStatus(input: {
   blockedReason?: string;
   /** Việc đang mở trong popup (vd tick 1 subtask khi đang xem việc cha) — trả chi tiết của việc này. */
   view?: CalendarTaskRef;
-}): Promise<CalendarTaskDetail> {
+}): Promise<CalendarTaskDetail & { parentReadyToClose: ParentCloseOffer | null }> {
   const { task, status, view, blockedReason } = parseInput(calendarTaskStatusSchema, input);
   const access = await requireCalendarAccess();
   const loaded = await loadCalendarTask(access, task);
   if (!(await canEditCalendarTask(access, loaded))) throw new ActionError(TASK_READ_ONLY);
 
+  let parentReadyToClose: ParentCloseOffer | null = null;
   if (loaded.subtask) {
     // Checklist chỉ có 3 trạng thái gốc (OGS-35).
     if (!(SUBTASK_STATUSES as readonly string[]).includes(status)) throw new ActionError("Checklist chỉ có Cần làm / Đang làm / Xong");
     if (loaded.subtask.status !== status) {
       await writeSubtaskStatus(loaded.subtask, status, access.actorId);
       schedulePush([{ kind: "subtask", id: loaded.subtask.id }]); // OGS-217: Xong → xoá sự kiện Google; mở lại → tạo lại.
-      // Tick mục checklist cuối cùng → việc cha tự Xong (owner 2026-11-03).
-      await completeParentIfChecklistDone(loaded.item.id);
+      // OGS-239: không tự đóng việc cha — tick mục checklist cuối cùng → trả cờ để giao diện hỏi "Đóng luôn việc cha?".
+      parentReadyToClose = await parentCloseOffer(await requireAuth(), loaded.item.id, { childBefore: loaded.subtask.status, childAfter: status });
     }
   } else if (loaded.item.status !== status || (status === "BLOCKED" && blockedReason !== undefined)) {
     await updateWorkItem(loaded.item.id, status === "BLOCKED" ? { status, blockedReason: blockedReason ?? null } : { status });
@@ -98,5 +101,5 @@ export async function setCalendarTaskStatus(input: {
   revalidatePath(`/work-items/${loaded.item.id}`);
   revalidatePath(CALENDAR_PATH);
   // Đọc lại SAU khi ghi (dữ liệu của `loaded` đã cũ).
-  return buildCalendarTaskDetail(access, await loadCalendarTask(access, view ?? task));
+  return { ...(await buildCalendarTaskDetail(access, await loadCalendarTask(access, view ?? task))), parentReadyToClose };
 }

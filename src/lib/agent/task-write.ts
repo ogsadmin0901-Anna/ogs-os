@@ -467,7 +467,7 @@ async function subtaskRefOf(session: AuthSession, code: string): Promise<Subtask
  * PATCH /tasks/<mã subtask>: { assignee?, manager?, repos?, status? } — trường khác → 400 "Subtask không đổi được <trường>". Như task: bot đang
  * là người làm được bắt tay làm ({ status: "IN_PROGRESS" }) / giao lại cho người ({ assignee }); sửa khác cần bot ADMIN / canPlan và
  * quyền sửa subtask (editableRef — sửa việc cha, hoặc subtask của mình). Người làm / trạng thái ghi qua updateSubItem như người bấm trên
- * panel (người làm phải là thành viên space của việc cha, lịch sử subtask_activity, mọi subtask Xong → việc cha tự Xong); repo ghi
+ * panel (người làm phải là thành viên space của việc cha, lịch sử subtask_activity; việc cha không tự Xong — OGS-239); repo ghi
  * subtask.repoKeys ([] = dùng repo việc cha). Subtask không nằm trong plan dự án → không áp khoá plan.
  */
 async function updateSubtaskForAgent(session: AuthSession, writer: PlanWriter, ref: SubtaskRef, code: string, body: unknown) {

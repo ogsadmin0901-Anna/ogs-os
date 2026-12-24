@@ -10909,7 +10909,13 @@
       "huy": "Cancel",
       "canLinkKetQua": "This task needs a result link before it can be completed",
       "khongHoanThanhDuoc": "Couldn't complete, try again",
-      "khongHoanTacDuoc": "Couldn't undo, try again"
+      "khongHoanTacDuoc": "Couldn't undo, try again",
+      "dongLuonViecCha": "Close the parent task too?",
+      "tatCaViecConDaXong": "All subtasks of “{title}” are done.",
+      "co": "Yes",
+      "khong": "No",
+      "daDongViecCha": "Parent task closed",
+      "khongDongDuocViecCha": "Could not close the parent task, try again"
     },
     "allWork": {
       "allWorkList": {
