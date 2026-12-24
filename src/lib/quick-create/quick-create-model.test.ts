@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   canSubmitQuickCreate,
+  defaultQuickAssignee,
   initialQuickCreateSpaceId,
   initialQuickCreateTypeId,
   QUICK_CREATE_CUSTOMER_REQUIRED,
@@ -128,4 +129,13 @@ test("OGS-131 quickCreateCustomerError: space CRM (Clients) chưa chọn khách 
 test("OGS-131 quickCreateCodeLabel: \"PRJ005 · Tên\", chưa có mã → chỉ tên", () => {
   assert.equal(quickCreateCodeLabel("PRJ005", "Adiva · TikTok Shop"), "PRJ005 · Adiva · TikTok Shop");
   assert.equal(quickCreateCodeLabel(null, "Deal mới"), "Deal mới");
+});
+
+test("OGS-235 AC3: Tạo việc điền sẵn Người làm = người tạo khi người tạo có trong danh sách chọn của space", () => {
+  const members = [{ id: "an.thien" }, { id: "sang" }];
+  assert.equal(defaultQuickAssignee("sang", members), "sang");
+  // Không có trong danh sách (vd Admin không là thành viên) / chưa biết người tạo → "Chưa giao".
+  assert.equal(defaultQuickAssignee("admin", members), "");
+  assert.equal(defaultQuickAssignee(undefined, members), "");
+  assert.equal(defaultQuickAssignee("sang", []), "");
 });

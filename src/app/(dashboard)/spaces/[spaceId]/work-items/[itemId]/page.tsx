@@ -15,10 +15,25 @@ import { isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import { requireAuth } from "@/lib/require-auth";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { getTranslations } from "next-intl/server";
+import { db } from "@/lib/db";
+import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
+import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 
-export default async function WorkItemDetailPage({ params }: { params: Promise<{ spaceId: string; itemId: string }> }) {
-  const t = await getTranslations("app.dashboard.spaces.spaceId.workItems.itemId.page");
-  const { spaceId, itemId } = await params;
+/**
+ * OGS-235: nhóm Tài chính mở việc Finance mình tạo ở space HR & FIN mình không là thành viên (layout đã chỉ mở đúng trang này) — không đọc
+ * dữ liệu space (thành viên mới đọc được): người làm = thành viên + chính mình, loại việc của space, không Epic / sprint / release / khách.
+ */
+async function loadFinCreatorPage(spaceId: string, itemId: string, session: Awaited<ReturnType<typeof requireAuth>>) {
+  const [item, members, workItemTypes, space] = await Promise.all([
+    getWorkItem(itemId),
+    finCreatorPeople(session, spaceId).then((people) => people.map((p) => ({ ...p, isAgent: false }))),
+    db.workItemType.findMany({ where: { spaceId }, orderBy: { sortOrder: "asc" } }),
+    db.space.findUnique({ where: { id: spaceId }, select: { name: true, key: true, type: true } }),
+  ]);
+  return { item, members, epics: [], workItemTypes, space, sprints: [], releases: [], stages: [], customers: [] };
+}
+
+async function loadSpacePage(spaceId: string, itemId: string) {
   // stages / customers cho item loại Deal (sys:stage, sys:customer) — space không phải CRM: danh sách rỗng.
   const [item, members, epics, workItemTypes, space, sprints, releases, stages, customers] = await Promise.all([
     getWorkItem(itemId),
@@ -33,10 +48,20 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
     getPipelineStages(spaceId).then((s) => sortDealStages(s)).catch(() => []),
     getCustomers(spaceId).catch(() => []),
   ]);
+  return { item, members, epics, workItemTypes, space, sprints, releases, stages, customers };
+}
 
-  if (!item) return notFound();
-  // Việc thuộc dự án người xem là PIC / người tạo / người tham gia → mở ô sửa như việc của mình (server vẫn kiểm — workItemDeniedReason).
+export default async function WorkItemDetailPage({ params }: { params: Promise<{ spaceId: string; itemId: string }> }) {
+  const t = await getTranslations("app.dashboard.spaces.spaceId.workItems.itemId.page");
+  const { spaceId, itemId } = await params;
   const session = await requireAuth();
+  const creatorOnly = await isFinCreatorSpace(session, spaceId);
+  const { item, members, epics, workItemTypes, space, sprints, releases, stages, customers } = creatorOnly
+    ? await loadFinCreatorPage(spaceId, itemId, session)
+    : await loadSpacePage(spaceId, itemId);
+
+  if (!item || (creatorOnly && item.spaceId !== spaceId)) return notFound();
+  // Việc thuộc dự án người xem là PIC / người tạo / người tham gia → mở ô sửa như việc của mình (server vẫn kiểm — workItemDeniedReason).
   const projectEditor = (await myProjectItemIds(session.user.id, [{ id: item.id, parentId: item.parentId }])).has(item.id);
 
   const spaceKey = space?.key ?? "";
@@ -61,7 +86,7 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
     <div className="space-y-4">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[14px] text-slate-600 md:text-[13px]">
         <Link
-          href={`/spaces/${spaceId}`}
+          href={creatorOnly ? MY_WORK_HREF : `/spaces/${spaceId}`}
           className="inline-flex min-h-11 items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-blue-600 md:min-h-0"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

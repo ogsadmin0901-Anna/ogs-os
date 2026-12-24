@@ -32,6 +32,7 @@ import { quickCreateKinds, type QuickCreateMenu } from "@/lib/quick-create/quick
 import { isCurrentSprint } from "@/lib/agent/sprint-scope";
 import { getDevSpaceCreateGuard, type DevSpaceCreateGuard } from "@/lib/work-kind/work-kind-server";
 import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/create-task-core";
+import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
 import { WORK_AREAS, allowedAreas, areaOfSpace, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import {
@@ -124,6 +125,16 @@ export async function listQuickCreateSpaces(): Promise<QuickCreateSpace[]> {
  */
 export async function listQuickCreateSpaceOptions(spaceId: string): Promise<QuickCreateSpaceOptions> {
   const session = await requireAuth();
+  // OGS-235: nhóm Tài chính chọn space HR & FIN mình không là thành viên (Không gian Finance) → người làm = thành viên + chính mình.
+  if (await isFinCreatorSpace(session, spaceId)) {
+    return {
+      members: (await finCreatorPeople(session, spaceId)).map((p) => ({ ...p, isAgent: false })),
+      sprints: [],
+      devGuard: null,
+      viewerIsAdmin: false,
+      viewerId: session.user.id,
+    };
+  }
   const id = await assertSpaceAccess(session, spaceId, "create");
   const [rows, sprints, space] = await Promise.all([
     db.spaceMember.findMany({

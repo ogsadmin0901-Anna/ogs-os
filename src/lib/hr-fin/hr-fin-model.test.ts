@@ -163,6 +163,25 @@ test("ai thấy HR_FIN: Admin + thành viên; agent không bao giờ (AC4, AC5)"
   });
 });
 
+test("OGS-235: nhóm Tài chính thấy thêm việc Finance MÌNH TẠO ở space HR & FIN (không thêm gì khác); agent / Admin không đổi", () => {
+  assert.deepEqual(hrFinVisibilityWhere({ userId: "sang", isAdmin: false, isAi: false, finCreator: true }), {
+    OR: [
+      { spaceId: null },
+      { space: { type: { not: "HR_FIN" } } },
+      { space: { members: { some: { userId: "sang" } } } },
+      { reporterId: "sang", area: "FINANCE", space: { type: "HR_FIN" } },
+    ],
+  });
+  // Agent / MCP: không bao giờ thấy HR & FIN, kể cả khi người nó làm thay có nhóm Tài chính.
+  assert.deepEqual(hrFinVisibilityWhere({ userId: "sang", isAdmin: false, isAi: true, finCreator: true }), {
+    OR: [{ spaceId: null }, { space: { type: { not: "HR_FIN" } } }],
+  });
+  // Space HR & FIN vẫn ẩn khỏi menu / danh sách space với người không là thành viên.
+  assert.deepEqual(hrFinSpaceVisibilityWhere({ userId: "sang", isAdmin: false, isAi: false, finCreator: true }), {
+    OR: [{ type: { not: "HR_FIN" } }, { members: { some: { userId: "sang" } } }],
+  });
+});
+
 test("tên trạng thái theo loại space", () => {
   assert.equal(workStatusNamespace("HR_FIN"), "common.workStatusHrFin");
   assert.equal(workStatusNamespace("SCRUM"), "common.workStatus");

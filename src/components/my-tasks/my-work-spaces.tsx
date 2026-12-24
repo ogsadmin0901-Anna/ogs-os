@@ -280,6 +280,12 @@ function Tag({ tag }: { tag: EntryTag }) {
           {t("tagPrivate")}
         </span>
       );
+    case "created":
+      return (
+        <span data-tag="created" className={cn(TAG, "border-sky-200 text-sky-700")}>
+          {t("tagCreatedByMe")}
+        </span>
+      );
     case "overdue":
       return (
         <span data-tag="overdue" className={cn(TAG, "border-red-200 font-semibold text-red-600")}>
@@ -304,11 +310,14 @@ function Tag({ tag }: { tag: EntryTag }) {
   }
 }
 
-/** Nhãn của 1 việc theo thứ tự FIN · Agent AI · Riêng tư · Quá hạn · trạng thái · ưu tiên. */
+/** Nhãn của 1 việc theo thứ tự FIN · Agent AI · Riêng tư · Mình tạo · Quá hạn · trạng thái · ưu tiên. */
 export function EntryTagList({ entry, now, className }: { entry: MyWorkEntry; now: Date; className?: string }) {
   const t = useTranslations("components.myTasks.myWorkSpaces");
   const isAgent = useIsAgentAssignee(entry.assignee?.id);
-  const tags = entryTags({ ...entry, isPrivate: entry.kind === "item" ? entry.isPrivate : false }, { isAgent, overdue: isOverdueEntry(entry, now) });
+  const tags = entryTags(
+    { ...entry, isPrivate: entry.kind === "item" ? entry.isPrivate : false, createdByMe: entry.kind === "item" ? entry.createdByMe : false },
+    { isAgent, overdue: isOverdueEntry(entry, now) },
+  );
   if (tags.length === 0) return null;
   return (
     <span role="list" aria-label={t("nhanViec")} className={cn("flex flex-wrap items-center gap-1", className)} data-entry-tags>

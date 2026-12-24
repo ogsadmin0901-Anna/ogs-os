@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
@@ -13,6 +14,9 @@ import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { deniedRedirectHref, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { SpaceUnavailable } from "@/components/spaces/space-unavailable";
 import { enforceRouteGate } from "@/lib/rbac/forbidden";
+import { PATHNAME_HEADER } from "@/lib/app-shell/request-path";
+import { FIN_CREATOR_UI_PERMISSIONS, workItemIdOfSpacePath } from "@/lib/tasks/fin-creator-model";
+import { isFinCreatorItemInSpace } from "@/lib/tasks/fin-creator-server";
 
 export default async function SpaceLayout({
   children,
@@ -41,7 +45,21 @@ export default async function SpaceLayout({
     if (err instanceof ActionError) return null; // không phải thành viên / space không tồn tại / id lạ
     throw err;
   });
-  if (!access) return <SpaceUnavailable spaceId={spaceId} />;
+  if (!access) {
+    // OGS-235: nhóm Tài chính mở chi tiết việc Finance MÌNH TẠO ở space HR & FIN mình không là thành viên → chỉ trang đó (không tab, quyền
+    // "sửa việc của mình"); mọi trang khác của space vẫn báo không có quyền. Dữ liệu trang tự kiểm (readableWorkItemWhere, workItemDeniedReason).
+    const itemId = workItemIdOfSpacePath((await headers()).get(PATHNAME_HEADER), spaceId);
+    if (itemId && (await isFinCreatorItemInSpace(session, spaceId, itemId))) {
+      return (
+        <div className="space-y-4 animate-fade-in">
+          <SpacePermissionsProvider spaceId={spaceId} userId={session.user.id} permissions={FIN_CREATOR_UI_PERMISSIONS}>
+            {children}
+          </SpacePermissionsProvider>
+        </div>
+      );
+    }
+    return <SpaceUnavailable spaceId={spaceId} />;
+  }
   const space = await db.space.findUnique({ where: { id: spaceId }, select: { key: true, type: true, menuConfig: true } });
   if (!space) return <SpaceUnavailable spaceId={spaceId} />;
   // Space phát triển + DISCOVERY_BOARD_SPACE_KEYS (vd Execution): tab "Discovery" là bảng Feedback riêng của space;

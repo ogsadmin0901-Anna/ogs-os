@@ -85,6 +85,14 @@ export function initialQuickCreateTypeId(space: QuickCreateSpace | null | undefi
   return (space.types.find((t) => t.kind === QUICK_CREATE_DEFAULT_KIND) ?? space.types[0])?.id ?? "";
 }
 
+/**
+ * OGS-235: Người làm điền sẵn khi mở form Tạo việc / đổi space = người tạo, nếu người tạo có trong danh sách chọn của space (không có —
+ * vd Admin không là thành viên — thì để "Chưa giao", tránh lỗi "không phải thành viên" khi lưu).
+ */
+export function defaultQuickAssignee(viewerId: string | null | undefined, members: readonly { id: string }[]): string {
+  return viewerId && members.some((m) => m.id === viewerId) ? viewerId : "";
+}
+
 /** Nút "Tạo" bấm được: đủ Space, Loại, Tên (không chỉ khoảng trắng) và không đang lưu. */
 export function canSubmitQuickCreate(input: { spaceId: string; typeId: string; title: string; saving: boolean }): boolean {
   return Boolean(input.spaceId && input.typeId && input.title.trim()) && !input.saving;

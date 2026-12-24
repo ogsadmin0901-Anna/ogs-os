@@ -4682,6 +4682,7 @@
         "tagFin": "FIN",
         "tagAgent": "Agent AI",
         "tagPrivate": "Private",
+        "tagCreatedByMe": "Created by me",
         "tagOverdue": "Overdue",
         "nhanViec": "Task labels",
         "chuyenTiepTu": "Carried over from {date}",
