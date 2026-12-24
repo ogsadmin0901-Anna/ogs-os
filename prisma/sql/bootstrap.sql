@@ -86,7 +86,8 @@ BEGIN
   RETURN NEW;
 END $$ LANGUAGE plpgsql;
 
--- Unique: db push không thêm được (báo "có thể mất dữ liệu" → phát hành dừng) nên tạo ở đây.
+-- Unique: DB thật có từ OGS-35 (tạo ở đây). OGS-230: schema.prisma cũng khai đúng tên này (@unique(map: "work_item_task_code_uq")) nên
+-- db push không còn xoá nó; dòng dưới giữ lại cho DB nào chưa có (IF NOT EXISTS — có rồi thì bỏ qua).
 CREATE UNIQUE INDEX IF NOT EXISTS "work_item_task_code_uq" ON "work_item" ("task_code");
 
 DROP TRIGGER IF EXISTS "work_item_task_code_assign" ON "work_item";
