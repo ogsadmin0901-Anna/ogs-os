@@ -5090,7 +5090,10 @@
         "dangLamMoi": "Refreshing"
       },
       "overflowMenu": {
-        "thaoTacKhac": "More actions"
+        "thaoTacKhac": "More actions",
+        "thaoTacKhacCho": "More actions: {name}",
+        "sua": "Edit",
+        "suaCho": "{action}: {name}"
       },
       "filterPanel": {
         "boLoc": "Filters",

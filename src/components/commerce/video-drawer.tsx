@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, Check, Lock, Pencil, PlayCircle, Send, Trash2, Truck, Undo2 } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Lock, PlayCircle, Send, Trash2, Truck, Undo2 } from "lucide-react";
 import { OS_ACTION_CLASS, OsTable, StatusChip, type OsColumn, type StatusTone } from "@/components/os/os-ui";
-import { BTN_DANGER, BTN_GHOST, FinModal } from "@/components/finance/finance-ui";
+import { BTN_GHOST, FinModal } from "@/components/finance/finance-ui";
+import { RowActionsMenu } from "@/components/os/row-actions-menu";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useCommerceT } from "@/components/commerce/commerce-locale";
 import { BookingDrawer, DrawerSection, IntInput, SelectInput, TextArea, TextInput, formatDateTimeVn, intFromText } from "@/components/commerce/booking-ui";
 import { getCommerceOpsFormOptions } from "@/actions/commerce-ops";
@@ -103,6 +105,7 @@ export function VideoDrawer({
   const [options, setOptions] = useState<OpsFormOptions | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<VersionDialog | null>(null);
+  const [deleting, setDeleting] = useState<VideoVersionRow | null>(null);
 
   useEffect(() => {
     if (!canManage) return;
@@ -240,38 +243,44 @@ export function VideoDrawer({
           );
         }
         const pending = v.reviewStatus === "PENDING";
+        const reviewNote = pending && !isReviewer && video?.reviewer ? t("video.reviewOnly", { name: video.reviewer.name }) : null;
+        // OGS-251: "Sửa" + menu "⋯" (Duyệt, Yêu cầu sửa, Xoá cuối) — 1 dòng; Xoá hỏi lại bằng hộp xác nhận.
         return (
-          <div className="flex flex-wrap gap-1">
-            {pending && isReviewer && (
-              <>
-                <button type="button" data-commerce-video-approve={v.id} disabled={busy} onClick={() => setDialog({ mode: "review", version: v, decision: "APPROVED" })} className={OS_ACTION_CLASS}>
-                  <Check size={12} aria-hidden /> {t("video.approve")}
-                </button>
-                <button type="button" data-commerce-video-changes={v.id} disabled={busy} onClick={() => setDialog({ mode: "review", version: v, decision: "CHANGES_REQUESTED" })} className={BTN_GHOST}>
-                  <Undo2 size={12} aria-hidden /> {t("video.requestChanges")}
-                </button>
-              </>
-            )}
-            {canManage && (
-              <>
-                <button type="button" disabled={busy} onClick={() => setDialog({ mode: "edit", version: v })} className={BTN_GHOST} aria-label={`${t("video.editVersion")} v${v.versionNo}`}>
-                  <Pencil size={12} aria-hidden /> {t("video.editVersion")}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    if (!window.confirm(t("video.deleteConfirm", { n: v.versionNo }))) return;
-                    void run(() => deleteVideoVersion(v.id), t("video.versionDeleted", { n: v.versionNo }));
-                  }}
-                  className={BTN_DANGER}
-                  aria-label={`${t("video.deleteVersion")} v${v.versionNo}`}
-                >
-                  <Trash2 size={12} aria-hidden /> {t("video.deleteVersion")}
-                </button>
-              </>
-            )}
-            {pending && !isReviewer && video?.reviewer && <span className="text-[11px] text-slate-500">{t("video.reviewOnly", { name: video.reviewer.name })}</span>}
+          <div className="flex flex-col items-start gap-1">
+            <RowActionsMenu
+              name={`v${v.versionNo}`}
+              editLabel={t("video.editVersion")}
+              editDisabled={busy}
+              onEdit={canManage ? () => setDialog({ mode: "edit", version: v }) : undefined}
+              items={[
+                {
+                  key: "approve",
+                  label: t("video.approve"),
+                  icon: <Check size={15} />,
+                  disabled: busy,
+                  hidden: !(pending && isReviewer),
+                  onSelect: () => setDialog({ mode: "review", version: v, decision: "APPROVED" }),
+                },
+                {
+                  key: "changes",
+                  label: t("video.requestChanges"),
+                  icon: <Undo2 size={15} />,
+                  disabled: busy,
+                  hidden: !(pending && isReviewer),
+                  onSelect: () => setDialog({ mode: "review", version: v, decision: "CHANGES_REQUESTED" }),
+                },
+                {
+                  key: "delete",
+                  label: t("video.deleteVersion"),
+                  icon: <Trash2 size={15} />,
+                  danger: true,
+                  disabled: busy,
+                  hidden: !canManage,
+                  onSelect: () => setDeleting(v),
+                },
+              ]}
+            />
+            {reviewNote && <span className="text-[11px] text-slate-500">{reviewNote}</span>}
           </div>
         );
       },
@@ -320,7 +329,7 @@ export function VideoDrawer({
         chips={chips}
         onClose={onClose}
         busy={busy}
-        paused={dialog !== null}
+        paused={dialog !== null || deleting !== null}
         footer={footer}
         dataAttr={{ "data-commerce-video-drawer": video?.id ?? "new" }}
       >
@@ -356,6 +365,20 @@ export function VideoDrawer({
               rows={video.versions}
               rowKey={(v) => v.id}
               empty={<p className="py-4 text-center text-[12px] text-slate-400">{t("video.versionsEmpty")}</p>}
+            />
+            <ConfirmDialog
+              open={deleting !== null}
+              title={deleting ? t("video.deleteConfirm", { n: deleting.versionNo }) : ""}
+              confirmLabel={t("video.deleteVersion")}
+              variant="danger"
+              busy={busy}
+              onCancel={() => setDeleting(null)}
+              onConfirm={async () => {
+                const v = deleting;
+                if (!v) return;
+                await run(() => deleteVideoVersion(v.id), t("video.versionDeleted", { n: v.versionNo }));
+                setDeleting(null);
+              }}
             />
           </DrawerSection>
         )}

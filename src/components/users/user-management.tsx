@@ -13,6 +13,9 @@ import { Label } from "@/components/ui/label";
 import { CustomSelect } from "@/components/custom-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ResetPasswordDialog, type ResetPasswordTarget } from "@/components/users/reset-password-dialog";
+import { KeyRound, Lock, LockOpen, Trash2, Wallet } from "lucide-react";
+import { RowActionsMenu, type RowActionItem } from "@/components/os/row-actions-menu";
+import { userRowActions, type UserRowMenuAction } from "@/lib/users/user-row-actions-model";
 import {
   Table,
   TableBody,
@@ -141,9 +144,9 @@ export function UserManagement({
   const dialogTitleId = useId();
   const v63LabelId = useId();
   const dialogRef = useFocusTrap<HTMLDivElement>({ active: dialogOpen });
-  // Chỉ ADMIN mới cấp được role Admin / sửa, khoá, xoá tài khoản Admin (server chặn trong actions/users — ở đây chỉ ẩn nút).
+  // Chỉ ADMIN mới cấp được role Admin / sửa, khoá, xoá tài khoản Admin (server chặn trong actions/users — ở đây chỉ ẩn nút;
+  // luật ẩn / hiện từng thao tác của dòng: lib/users/user-row-actions-model).
   const isAdmin = users.some((u) => u.id === currentUserId && u.role === "ADMIN");
-  const canManage = (user: User) => isAdmin || user.role !== "ADMIN";
   const roleOptions = isAdmin ? ROLE_OPTIONS : ROLE_OPTIONS.filter((o) => o.value !== "ADMIN");
   // Chọn / đổi role cần roles.manage (không có: tạo user với role mặc định DEV); chỉ Admin tự đổi role của mình.
   const roleEditable = permissions.canChangeRole && (isAdmin || !editingUser || editingUser.id !== currentUserId);
@@ -316,6 +319,44 @@ export function UserManagement({
     }
   }
 
+  // OGS-251: cột Thao tác = "Sửa" + menu "⋯" (Bật/Tắt xem lương, Đặt lại mật khẩu, Khoá / Mở khoá, Xoá cuối) — 1 dòng.
+  function renderRowActions(user: User) {
+    const actions = userRowActions({
+      canEdit: permissions.canEdit,
+      canDelete: permissions.canDelete,
+      canGrantSalary: permissions.canGrantSalary,
+      viewerIsAdmin: isAdmin,
+      isSelf: user.id === currentUserId,
+      role: user.role,
+      locked: user.accountStatus === "LOCKED",
+    });
+    const item: Record<UserRowMenuAction, RowActionItem> = {
+      salary: {
+        key: "salary",
+        label: user.salaryAccess ? t("salaryOff") : t("salaryOn"),
+        icon: <Wallet size={15} />,
+        onSelect: () => void handleSalary(user),
+      },
+      resetPassword: {
+        key: "resetPassword",
+        label: t("resetPassword"),
+        icon: <KeyRound size={15} />,
+        onSelect: () => setResetTarget({ userId: user.id, name: user.name, username: user.username }),
+      },
+      lock: { key: "lock", label: t("lock"), icon: <Lock size={15} />, onSelect: () => setConfirmTarget({ kind: "lock", user }) },
+      unlock: { key: "unlock", label: t("unlock"), icon: <LockOpen size={15} />, onSelect: () => void handleUnlock(user) },
+      delete: { key: "delete", label: t("delete"), icon: <Trash2 size={15} />, danger: true, onSelect: () => requestDelete(user) },
+    };
+    return (
+      <RowActionsMenu
+        name={user.name}
+        editLabel={t("edit")}
+        onEdit={actions.edit ? () => openEdit(user) : undefined}
+        items={actions.menu.map((a) => item[a])}
+      />
+    );
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/60 bg-white p-3 shadow-none">
@@ -367,7 +408,7 @@ export function UserManagement({
                 </TableHead>
               )}
               <TableHead className={HEAD}>{t("colCreated")}</TableHead>
-              <TableHead className={`w-[200px] ${HEAD}`}>{t("colActions")}</TableHead>
+              <TableHead className={`w-px whitespace-nowrap ${HEAD}`}>{t("colActions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -410,70 +451,8 @@ export function UserManagement({
                 <TableCell className="text-[13px] text-slate-400">
                   {fmt.date(user.createdAt)}
                 </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1">
-                    {permissions.canGrantSalary && user.role !== "SYSTEM" && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleSalary(user)}
-                        aria-pressed={!!user.salaryAccess}
-                        title={t("salaryHint")}
-                        className="h-8 px-2.5 text-[12px] font-medium text-violet-600 transition-colors hover:bg-violet-50 hover:text-violet-800"
-                      >
-                        {user.salaryAccess ? t("salaryOff") : t("salaryOn")}
-                      </Button>
-                    )}
-                    {permissions.canEdit && canManage(user) && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEdit(user)}
-                        className="h-8 px-2.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-blue-600 hover:bg-blue-50"
-                      >
-                        {t("edit")}
-                      </Button>
-                    )}
-                    {/* OGS-236: chỉ người có users.edit (Admin / CEO) — máy chủ kiểm lại. Bot (SYSTEM) không đăng nhập bằng mật khẩu. */}
-                    {permissions.canEdit && canManage(user) && user.role !== "SYSTEM" && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setResetTarget({ userId: user.id, name: user.name, username: user.username })}
-                        className="h-8 px-2.5 text-[12px] font-medium text-slate-600 transition-colors hover:text-blue-600 hover:bg-blue-50"
-                      >
-                        {t("resetPassword")}
-                      </Button>
-                    )}
-                    {user.id !== currentUserId && canManage(user) && (
-                      <>
-                        {permissions.canEdit && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => (user.accountStatus === "LOCKED" ? handleUnlock(user) : setConfirmTarget({ kind: "lock", user }))}
-                          className={`h-8 px-2.5 text-[12px] font-medium transition-colors ${
-                            user.accountStatus === "LOCKED"
-                              ? "text-green-500 hover:text-green-700 hover:bg-green-50"
-                              : "text-amber-500 hover:text-amber-700 hover:bg-amber-50"
-                          }`}
-                        >
-                          {user.accountStatus === "LOCKED" ? t("unlock") : t("lock")}
-                        </Button>
-                        )}
-                        {permissions.canDelete && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 px-2.5 text-[12px] font-medium text-red-400 transition-colors hover:text-red-600 hover:bg-red-50"
-                            onClick={() => requestDelete(user)}
-                          >
-                            {t("delete")}
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </div>
+                <TableCell className="w-px whitespace-nowrap">
+                  {renderRowActions(user)}
                 </TableCell>
               </TableRow>
             ))}
