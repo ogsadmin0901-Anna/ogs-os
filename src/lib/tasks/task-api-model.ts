@@ -236,7 +236,8 @@ export const AREA_LABEL: Readonly<Record<string, string>> = {
   CLIENTS: "Clients",
   FINANCE: "Finance",
   PEOPLE: "People",
-  INTERNAL: "Nội bộ",
+  // OGS-243: "Nội bộ" đổi tên thành "OS" (mã INTERNAL giữ nguyên).
+  INTERNAL: "OS",
 };
 
 // ---------- Trình / duyệt 2 cấp / kết quả / bình luận (OGS-172) ----------

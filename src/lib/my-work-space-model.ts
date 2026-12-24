@@ -1,13 +1,16 @@
 import type { Priority, WorkItemStatus } from "@prisma/client";
 import type { Ymd } from "@/lib/calendar-time";
 import { isClosedStatus } from "@/lib/work-item-status";
-import { WORK_WORKSPACES, type WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
+import { WORK_WORKSPACES, displayAreaOf, isWorkArea, type WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 
 // OGS-187 — Không gian công việc của màn Việc của tôi (V6.3 tab Công việc). Luật THUẦN (client + server + test my-work-space-model.test.ts):
 //  - Khoá Không gian của 1 việc (spaceKeyOf): business · ai_os · finance_legal · people · "client:<id khách>". Việc FIN gắn khách
 //    (area CLIENTS + workspace finance_legal — OGS-171) nằm ở dòng của KHÁCH, không ở Finance & Legal. Việc Clients chưa gắn khách → "client".
 //    Việc chưa có workspace (dữ liệu rất cũ) → Nội bộ · Business (cùng cách OGS-174 coi area trống là Nội bộ).
 //  - Ô lọc Không gian: null = mọi Không gian · "client" = mọi khách · "client:<id>" = 1 khách · 4 Không gian nội bộ.
+//  - OGS-243 (Anna chốt 24/12): cột "Không gian công việc" + ô lọc chỉ còn đúng 4 dòng Khách hàng · Tài chính · Nhân sự · OS (spaceRowsFor).
+//    "Nội bộ – Kinh doanh" (business) KHÔNG phải space: là workspace của việc OS nằm ở space dự án khác OGS OS → gộp vào OS (spaceKeyOf /
+//    canonicalSpaceKey), chỉ đổi cách hiển thị, dữ liệu giữ nguyên. Chế độ Ngày vẫn tách nhóm theo từng khách (để biết việc của khách nào).
 //  - Màu: 4 Không gian nội bộ màu cố định; khách = CLIENT_PALETTE[hash(mã khách) mod số màu] — tất định, không lưu DB.
 //  - Tìm việc: tên + ghi chú, không phân biệt hoa thường / dấu (NFD bỏ dấu, đ/Đ → d).
 //  - Nhóm chế độ Ngày theo Không gian, sắp theo hạn rồi ưu tiên; "Chuyển tiếp từ dd/mm" cho việc quá hạn kéo về hôm nay.
@@ -25,6 +28,14 @@ export type InternalSpaceKey = (typeof INTERNAL_SPACE_KEYS)[number];
 export type PlanSpaceKey = string;
 
 export const clientSpaceKey = (customerId: string): PlanSpaceKey => `${CLIENT_PREFIX}${customerId}`;
+
+/** Khoá Không gian OS (OGS-243): việc OS ở space OGS OS (ai_os) và việc OS cũ ở space dự án khác (business) chung 1 dòng. */
+export const OS_SPACE_KEY: InternalSpaceKey = "ai_os";
+
+/** Khoá đã gộp: "business" (trước hiện "Nội bộ – Kinh doanh") → OS; khoá khác giữ nguyên. */
+export function canonicalSpaceKey(key: PlanSpaceKey): PlanSpaceKey {
+  return key === "business" ? OS_SPACE_KEY : key;
+}
 
 /** Id khách của khoá "client:<id>" (khoá khác → null). */
 export function customerIdOfKey(key: string | null | undefined): string | null {
@@ -45,6 +56,7 @@ export function isPlanSpaceKey(v: unknown): v is PlanSpaceKey {
  * sách Không gian người xem thấy (tài khoản khác cùng máy không nhận bộ lọc khách ngoài quyền). Chưa có danh sách → giữ nguyên.
  */
 export function knownSpaceFilter(filter: PlanSpaceKey | null, rows: readonly { key: PlanSpaceKey }[] | null | undefined): PlanSpaceKey | null {
+  if (filter !== null) filter = canonicalSpaceKey(filter);
   if (filter === null || !rows || customerIdOfKey(filter) === null) return filter;
   return rows.some((r) => r.key === filter) ? filter : null;
 }
@@ -56,6 +68,8 @@ export interface SpaceEntry {
   /** WorkArea của việc (subtask: của việc cha). Thiếu = suy theo khách. */
   area?: string | null;
   customer: { id: string } | null;
+  /** Space đang chứa việc (subtask: của việc cha) — OGS-243: việc OS cũ ở space People (PEP) hiện là Nhân sự. */
+  space?: { key: string } | null;
 }
 
 /** Việc FIN gắn khách (Finance tạo ở Clients — OGS-171): workspace finance_legal của việc Clients. */
@@ -68,13 +82,18 @@ export function isFinClientEntry(entry: SpaceEntry): boolean {
 export function spaceKeyOf(entry: SpaceEntry): PlanSpaceKey {
   if (entry.workspace === "client" || isFinClientEntry(entry)) return entry.customer ? clientSpaceKey(entry.customer.id) : CLIENT_KEY;
   const ws = entry.workspace;
-  if (ws === "ai_os" || ws === "finance_legal" || ws === "people" || ws === "business") return ws;
-  return "business";
+  if (ws === "finance_legal" || ws === "people") return ws;
+  // OGS-243: việc ghi OS (hoặc chưa có Không gian) mà nằm ở space People → Nhân sự (cùng luật displayAreaOf của màn chi tiết).
+  if (displayAreaOf(isWorkArea(entry.area) ? entry.area : null, entry.space?.key) === "PEOPLE") return "people";
+  // OGS-243: ai_os, business (việc OS ở space dự án khác) và việc chưa có workspace → OS.
+  return OS_SPACE_KEY;
 }
 
 /** Khoá Không gian của việc có khớp ô lọc không (null = mọi Không gian; "client" = mọi khách). */
 export function spaceKeyMatches(key: PlanSpaceKey, filter: PlanSpaceKey | null): boolean {
   if (filter === null) return true;
+  key = canonicalSpaceKey(key);
+  filter = canonicalSpaceKey(filter);
   if (filter === CLIENT_KEY) return key === CLIENT_KEY || key.startsWith(CLIENT_PREFIX);
   return key === filter;
 }
@@ -116,20 +135,16 @@ export const CEO_CLIENT_STATUSES = ["PITCHING", "ACTIVE"] as const;
 export const hasClientRows = (a: SpaceAudience): boolean => a.ceo || a.finance || a.commercial;
 
 /**
- * Dòng Không gian theo bảng quyền (spec mục 8): Business, AI OS cho mọi người · từng khách (CEO / Finance / Commercial — danh sách khách
- * server đã lọc theo quyền, sắp theo tên) · Finance & Legal (CEO, Finance) · People (CEO, People). Nhiều vai trò → hợp.
+ * Dòng Không gian theo bảng quyền, OGS-243 (Anna chốt 24/12): đúng 4 Không gian theo thứ tự Khách hàng (CEO / Finance / Commercial — 1 dòng
+ * gộp mọi khách) · Tài chính (CEO, Finance) · Nhân sự (CEO, People) · OS (mọi người). Không còn dòng riêng từng khách hay "Nội bộ – Kinh
+ * doanh". Nhiều vai trò → hợp.
  */
-export function spaceRowsFor(audience: SpaceAudience, customers: readonly { id: string; name: string; code: string | null }[]): MyWorkSpaceRow[] {
-  const rows: MyWorkSpaceRow[] = [
-    { key: "business", workspace: "business", customer: null },
-    { key: "ai_os", workspace: "ai_os", customer: null },
-  ];
-  if (hasClientRows(audience)) {
-    const sorted = [...customers].sort((a, b) => a.name.localeCompare(b.name, "vi") || a.id.localeCompare(b.id));
-    for (const c of sorted) rows.push({ key: clientSpaceKey(c.id), workspace: "client", customer: { id: c.id, name: c.name, code: c.code } });
-  }
+export function spaceRowsFor(audience: SpaceAudience): MyWorkSpaceRow[] {
+  const rows: MyWorkSpaceRow[] = [];
+  if (hasClientRows(audience)) rows.push({ key: CLIENT_KEY, workspace: "client", customer: null });
   if (audience.ceo || audience.finance) rows.push({ key: "finance_legal", workspace: "finance_legal", customer: null });
   if (audience.ceo || audience.people) rows.push({ key: "people", workspace: "people", customer: null });
+  rows.push({ key: OS_SPACE_KEY, workspace: "ai_os", customer: null });
   return rows;
 }
 

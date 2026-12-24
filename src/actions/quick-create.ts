@@ -34,7 +34,7 @@ import { getDevSpaceCreateGuard, type DevSpaceCreateGuard } from "@/lib/work-kin
 import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/create-task-core";
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
-import { WORK_AREAS, allowedAreas, areaOfSpace, type WorkAreaValue } from "@/lib/tasks/task-area-model";
+import { WORK_AREAS, allowedAreas, areaOfSpace, formAreaSpaces, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import {
   quickCreateCodeLabel,
   quickCreateSprints,
@@ -220,17 +220,20 @@ export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateRe
 
 export interface TaskCreateArea {
   area: WorkAreaValue;
-  /** Space thật tạo được việc của Không gian này (Clients: space CRM; Finance / People: HR & FIN; Nội bộ: space dự án là thành viên). */
+  /**
+   * Space thật tạo được việc của Không gian này (Clients: space CRM; Finance: HR & FIN; OGS-243 — Nhân sự: đúng space People (PEP); OS: đúng
+   * space OGS OS). Space dự án khác tạo việc từ trang dự án.
+   */
   spaces: QuickCreateSpace[];
 }
 
-/** Không gian người gọi được chọn (theo vai trò) + space của từng Không gian. Máy chủ kiểm lại khi lưu. */
+/** Không gian người gọi được chọn (theo vai trò) + space của từng Không gian (formAreaSpaces — OGS-243). Máy chủ kiểm lại khi lưu. */
 export async function getTaskCreateSetup(): Promise<{ areas: TaskCreateArea[] }> {
   const session = await requireAuth();
   const allowed = allowedAreas(await loadAreaActor(session));
   const areas = await Promise.all(
     allowed.map(async (area) => {
-      const spaces = await listAreaSpaces(session, area);
+      const spaces = formAreaSpaces(area, await listAreaSpaces(session, area));
       return {
         area,
         spaces: spaces.map((s) => ({

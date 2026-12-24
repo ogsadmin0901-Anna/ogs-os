@@ -15,6 +15,7 @@ import {
   PLAN_PRIORITY_VALUE,
   PLAN_STATUSES,
   PLAN_VIEWS,
+  PLAN_FILTER_WORKSPACES,
   PLAN_WORKSPACES,
   cellPreview,
   isOverdueEntry,
@@ -214,7 +215,7 @@ const ALL_WORKSPACES = "all";
 
 /**
  * Lựa chọn ô lọc Không gian (OGS-187): Mọi không gian · các Không gian người xem thấy theo thứ tự cột trái, trước các khách có dòng
- * "Clients" (mọi khách). Chưa có danh sách (dữ liệu cũ) → 5 Không gian như trước.
+ * "Clients" (mọi khách). Chưa có danh sách (dữ liệu cũ) → 4 Không gian Khách hàng · Tài chính · Nhân sự · OS (OGS-243).
  */
 function workspaceOptions(
   spaces: readonly MyWorkSpaceRow[] | undefined,
@@ -223,7 +224,7 @@ function workspaceOptions(
   label: (row: MyWorkSpaceRow) => string,
 ): CustomSelectOption[] {
   const all = { value: ALL_WORKSPACES, label: allLabel };
-  if (!spaces) return [all, ...PLAN_WORKSPACES.map((w) => ({ value: w, label: wsLabel[w] }))];
+  if (!spaces) return [all, ...PLAN_FILTER_WORKSPACES.map((w) => ({ value: w, label: wsLabel[w] }))];
   const options: CustomSelectOption[] = [all];
   let clientAdded = false;
   for (const row of spaces) {

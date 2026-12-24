@@ -40,6 +40,8 @@ export function planPriorityOf(priority: Priority): PlanPriority | null {
 }
 
 export const PLAN_WORKSPACES: readonly WorkWorkspaceValue[] = WORK_WORKSPACES;
+/** Lựa chọn ô lọc Không gian khi chưa có danh sách theo vai — OGS-243: đúng 4 Không gian Khách hàng · Tài chính · Nhân sự · OS. */
+export const PLAN_FILTER_WORKSPACES: readonly WorkWorkspaceValue[] = ["client", "finance_legal", "people", "ai_os"];
 /** Giá trị ô lọc Không gian: 5 workspace (OGS-171) hoặc "client:<id khách>" (OGS-187). */
 export const isPlanWorkspace = (v: unknown): v is PlanSpaceKey => isPlanSpaceKey(v);
 

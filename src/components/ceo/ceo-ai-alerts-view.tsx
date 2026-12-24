@@ -25,10 +25,13 @@ import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { ScreenEmpty } from "@/components/screen-state";
 import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
 
-// Phần tương tác của tab "AI-Powered Management" (OGS-192): tab lọc Tất cả · Commerce · Finance · Project (kèm số), 4 thẻ số, danh sách
-// thẻ cảnh báo (3 nút: Mở bản ghi gốc · + Tạo việc từ cảnh báo · Đã xem), "Hiện cả cảnh báo đã xem", khối Ngưỡng cảnh báo.
-//  - Số đếm tính trên thẻ đang hiện (ẩn thẻ đã xem trừ khi bật "Hiện cả…"). Nhóm chưa có nguồn (Commerce) hiện "Chưa có nguồn", không 0.
-//  - "+ Tạo việc" mở form Tạo việc có sẵn, điền sẵn Tên + Mô tả; Người làm trống. Đóng form không Lưu → không có việc nào.
+// Phần tương tác của tab "AI-Powered Management" (OGS-192): tab lọc Tất cả · Tài chính · Khách hàng · Nhân sự · OS (kèm số — OGS-243),
+// 5 thẻ số (Cảnh báo mức cao + 4 nhóm), danh sách thẻ cảnh báo (3 nút: Mở bản ghi gốc · + Tạo việc từ cảnh báo · Đã xem), "Hiện cả cảnh
+// báo đã xem", khối Ngưỡng cảnh báo.
+//  - Số đếm tính trên thẻ đang hiện (ẩn thẻ đã xem trừ khi bật "Hiện cả…"). Nhóm chưa có nguồn (Khách hàng, Nhân sự) hiện "Chưa có nguồn",
+//    không 0, không giấu tab.
+//  - "+ Tạo việc" mở form Tạo việc có sẵn, điền sẵn Tên + Mô tả, chọn sẵn Không gian theo nhóm và gợi ý Người làm (OGS-243). Đóng form
+//    không Lưu → không có việc nào.
 //  - Đã xem: máy chủ tính lại mức rồi ghi; thẻ ẩn ngay ở màn này.
 
 type Filter = "all" | CeoAlertGroup;
@@ -74,14 +77,14 @@ export function CeoAiAlertsView({ data }: { data: CeoAlertsView }) {
 
   return (
     <div className="space-y-4">
-      <KpiGrid cols={4}>
+      <KpiGrid cols={5}>
         <KpiCard label={t("cards.high")} value={counts.high} danger={counts.high > 0} hint={t("cards.hintHigh")} />
         {CEO_ALERT_GROUPS.map((g) => (
           <KpiCard
             key={g}
             label={t(`group.${g}`)}
             value={groupValue(g)}
-            hint={counts.byGroup[g] === null ? t("cards.hintNoSource") : t("cards.hintGroup")}
+            hint={counts.byGroup[g] === null ? t(`cards.hintNoSource.${g}`) : t("cards.hintGroup")}
           />
         ))}
       </KpiGrid>
@@ -119,7 +122,7 @@ export function CeoAiAlertsView({ data }: { data: CeoAlertsView }) {
       )}
 
       {noSource ? (
-        <ScreenEmpty title={t("filter.chuaCoNguon")} hint={t("noSource.commerce")} />
+        <ScreenEmpty title={t("filter.chuaCoNguon")} hint={t(`noSource.${filter}`)} />
       ) : list.length === 0 ? (
         <ScreenEmpty title={t("empty")} hint={t("emptyHint")} />
       ) : (
@@ -137,12 +140,13 @@ export function CeoAiAlertsView({ data }: { data: CeoAlertsView }) {
         </ul>
       )}
 
-      {filter === "all" && !data.sources.commerce && (
-        <p className="flex items-start gap-2 text-[12px] text-os-muted">
-          <Info size={14} className="mt-0.5 shrink-0" aria-hidden />
-          {t("group.commerce")}: {t("noSource.commerce")}
-        </p>
-      )}
+      {filter === "all" &&
+        CEO_ALERT_GROUPS.filter((g) => !data.sources[g]).map((g) => (
+          <p key={g} className="flex items-start gap-2 text-[12px] text-os-muted" data-alert-no-source={g}>
+            <Info size={14} className="mt-0.5 shrink-0" aria-hidden />
+            {t(`group.${g}`)}: {t(`noSource.${g}`)}
+          </p>
+        ))}
 
       <p className="text-[12px] italic text-os-muted">{t("footnote")}</p>
 
@@ -151,6 +155,7 @@ export function CeoAiAlertsView({ data }: { data: CeoAlertsView }) {
       {taskFor && (
         <QuickCreateDialog
           initial={taskFor.task}
+          prefill={{ area: taskFor.task.area }}
           onClose={() => setTaskFor(null)}
           onCreated={(created) => toast.success(t("task.created", { code: created.code }))}
         />
