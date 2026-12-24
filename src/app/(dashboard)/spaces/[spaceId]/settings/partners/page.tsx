@@ -1,6 +1,6 @@
 import { listCrmPartners } from "@/actions/crm-partners";
 import { CrmPartnerManager } from "@/components/crm/crm-partner-manager";
-import { getSpaceConfigAccess } from "@/lib/authz";
+import { CustomerCatalogMemberOnly, getCustomerCatalogAccess } from "@/components/spaces/customer-catalog-member-only";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -10,10 +10,9 @@ export default async function PartnersPage({ params }: { params: Promise<{ space
   const t = await getTranslations("app.dashboard.spaces.spaceId.settings.partners.page");
   const { spaceId } = await params;
   const session = await requireAuth();
-  const [items, access] = await Promise.all([
-    listCrmPartners(spaceId).catch(() => null),
-    getSpaceConfigAccess(session, spaceId).catch(() => null),
-  ]);
+  // OGS-238: danh mục khách theo quyền thành viên (như dữ liệu khách) — CEO không là thành viên thấy câu báo, không gọi dữ liệu.
+  const access = await getCustomerCatalogAccess(session, spaceId);
+  const items = access ? await listCrmPartners(spaceId).catch(() => null) : null;
 
   return (
     <div className="max-w-4xl space-y-4">
@@ -23,12 +22,14 @@ export default async function PartnersPage({ params }: { params: Promise<{ space
           {t("doiTacGioiThieuKhach")}
         </p>
       </div>
-      {items === null ? (
+      {!access ? (
+        <CustomerCatalogMemberOnly />
+      ) : items === null ? (
         <p className="rounded-lg border border-slate-200 bg-white px-4 py-8 text-center text-[13px] text-slate-500">
           {t("chiSpaceCRMMoiCo")}
         </p>
       ) : (
-        <CrmPartnerManager items={items} spaceId={spaceId} canManage={access?.permissions.includes("pipeline.manage") ?? false} />
+        <CrmPartnerManager items={items} spaceId={spaceId} canManage={access.permissions.includes("pipeline.manage")} />
       )}
     </div>
   );

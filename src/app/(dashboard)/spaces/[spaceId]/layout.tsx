@@ -13,6 +13,7 @@ import { isId } from "@/lib/ids";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { deniedRedirectHref, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { SpaceUnavailable } from "@/components/spaces/space-unavailable";
+import { SettingsOnlyGuard } from "@/components/spaces/settings-only-guard";
 import { enforceRouteGate } from "@/lib/rbac/forbidden";
 import { PATHNAME_HEADER } from "@/lib/app-shell/request-path";
 import { isSpaceSettingsPath } from "@/lib/app-shell/app-nav-model";
@@ -70,12 +71,14 @@ export default async function SpaceLayout({
     // thanh trên (điện thoại, kèm tên space); mã / loại space xem ở Cài đặt space.
     <div className="space-y-4 animate-fade-in">
       {/* Sub-navigation tabs */}
-      <SpaceTabNav spaceId={spaceId} tabs={tabs} badges={badges} />
+      {/* Không là thành viên (chỉ vào Cài đặt từ Hệ thống) → không có thanh tab việc. */}
+      {access && <SpaceTabNav spaceId={spaceId} tabs={tabs} badges={badges} />}
 
       {/* Page content */}
       {/* Trang cài đặt của CEO / Admin không là thành viên: không có quyền việc nào ở đây — layout settings cấp quyền cấu hình riêng. */}
+      {/* Không là thành viên: chỉ trang cài đặt hiện được — rời /settings bằng link nội bộ (layout không render lại) → màn không mở được. */}
       <SpacePermissionsProvider spaceId={spaceId} userId={session.user.id} permissions={access?.permissions ?? NO_PERMISSIONS}>
-        {children}
+        {access ? children : <SettingsOnlyGuard spaceId={spaceId}>{children}</SettingsOnlyGuard>}
       </SpacePermissionsProvider>
     </div>
   );

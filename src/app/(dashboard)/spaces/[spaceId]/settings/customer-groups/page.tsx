@@ -1,6 +1,6 @@
 import { listCustomerGroups } from "@/actions/crm-customer-groups";
 import { CustomerGroupsManager } from "@/components/crm/customer-groups-manager";
-import { getSpaceConfigAccess } from "@/lib/authz";
+import { CustomerCatalogMemberOnly, getCustomerCatalogAccess } from "@/components/spaces/customer-catalog-member-only";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -9,10 +9,9 @@ export default async function CustomerGroupsPage({ params }: { params: Promise<{
   const t = await getTranslations("app.dashboard.spaces.spaceId.settings.customerGroups.page");
   const { spaceId } = await params;
   const session = await requireAuth();
-  const [groups, access] = await Promise.all([
-    listCustomerGroups(spaceId).catch(() => null),
-    getSpaceConfigAccess(session, spaceId).catch(() => null),
-  ]);
+  // OGS-238: danh mục khách theo quyền thành viên (như dữ liệu khách) — CEO không là thành viên thấy câu báo, không gọi dữ liệu.
+  const access = await getCustomerCatalogAccess(session, spaceId);
+  const groups = access ? await listCustomerGroups(spaceId).catch(() => null) : null;
 
   return (
     <div className="max-w-4xl space-y-4">
@@ -22,12 +21,14 @@ export default async function CustomerGroupsPage({ params }: { params: Promise<{
           {t("chiaKhachTheoNhomMoi")}
         </p>
       </div>
-      {groups === null ? (
+      {!access ? (
+        <CustomerCatalogMemberOnly />
+      ) : groups === null ? (
         <p className="rounded-lg border border-slate-200 bg-white px-4 py-8 text-center text-[13px] text-slate-500">
           {t("chiSpaceCRMMoiCo")}
         </p>
       ) : (
-        <CustomerGroupsManager groups={groups} spaceId={spaceId} canManage={access?.permissions.includes("pipeline.manage") ?? false} />
+        <CustomerGroupsManager groups={groups} spaceId={spaceId} canManage={access.permissions.includes("pipeline.manage")} />
       )}
     </div>
   );

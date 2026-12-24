@@ -1,6 +1,6 @@
 import { listCustomerStageDateFields, listCustomerStages } from "@/actions/crm-customer-stages";
 import { CustomerStagesManager } from "@/components/crm/customer-stages-manager";
-import { getSpaceConfigAccess } from "@/lib/authz";
+import { CustomerCatalogMemberOnly, getCustomerCatalogAccess } from "@/components/spaces/customer-catalog-member-only";
 import { requireAuth } from "@/lib/require-auth";
 import { getTranslations } from "next-intl/server";
 
@@ -9,11 +9,9 @@ export default async function CustomerStagesPage({ params }: { params: Promise<{
   const t = await getTranslations("app.dashboard.spaces.spaceId.settings.customerStages.page");
   const { spaceId } = await params;
   const session = await requireAuth();
-  const [stages, dateFields, access] = await Promise.all([
-    listCustomerStages({ spaceId }),
-    listCustomerStageDateFields({ spaceId }),
-    getSpaceConfigAccess(session, spaceId).catch(() => null),
-  ]);
+  // OGS-238: danh mục khách theo quyền thành viên (như dữ liệu khách) — CEO không là thành viên thấy câu báo, không gọi dữ liệu.
+  const access = await getCustomerCatalogAccess(session, spaceId);
+  const [stages, dateFields] = access ? await Promise.all([listCustomerStages({ spaceId }), listCustomerStageDateFields({ spaceId })]) : [null, null];
   return (
     <div className="max-w-4xl space-y-4">
       <div>
@@ -22,7 +20,11 @@ export default async function CustomerStagesPage({ params }: { params: Promise<{
           {t("khachDangOBuocNao")}
         </p>
       </div>
-      <CustomerStagesManager stages={stages} dateFields={dateFields} spaceId={spaceId} canManage={access?.permissions.includes("pipeline.manage") ?? false} />
+      {access && stages && dateFields ? (
+        <CustomerStagesManager stages={stages} dateFields={dateFields} spaceId={spaceId} canManage={access.permissions.includes("pipeline.manage")} />
+      ) : (
+        <CustomerCatalogMemberOnly />
+      )}
     </div>
   );
 }
