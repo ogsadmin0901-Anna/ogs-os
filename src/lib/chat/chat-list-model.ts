@@ -1,0 +1,183 @@
+// Danh sách hội thoại kiểu Zalo ở cột trái 09 Chat (OGS-225, Anna 23/12). THUẦN — test: chat-list-model.test.ts.
+// Luật:
+//   - Kênh + tin nhắn riêng gộp 1 danh sách, mỗi hội thoại 1 dòng, xếp theo tin mới nhất (chưa có tin → lúc kênh đổi gần nhất).
+//   - Ẩn: kênh của dự án đã xoá (dữ liệu chat giữ nguyên, vẫn mở được bằng link) và tin nhắn riêng với bot (role SYSTEM).
+//     Hội thoại bị ẩn vẫn hiện khi đang mở hoặc còn tin chưa đọc — để không còn số chưa đọc "ma" ở menu mà không bấm vào được.
+//   - Tab nhỏ: Tất cả / Kênh / Cá nhân. Ô tìm lọc theo tên, không phân biệt hoa thường / dấu.
+//   - Quyền xem kênh KHÔNG đổi: danh sách chỉ dựng từ kênh server đã lọc theo quyền (getChannels).
+
+import type { AppLocale } from "@/i18n/locale";
+import { formatDayMonth, formatTime, formatWeekday, vnParts } from "@/lib/locale-format";
+
+export type ChatListTab = "all" | "channels" | "people";
+export const CHAT_LIST_TABS: readonly ChatListTab[] = ["all", "channels", "people"];
+
+/** Role của bot AI (User.role) — ẩn khỏi danh sách Chat. */
+export const BOT_ROLE = "SYSTEM";
+
+export interface ChatListChannel {
+  id: string;
+  name: string | null;
+  type: string;
+  kind?: string | null;
+  projectId?: string | null;
+  projectName?: string | null;
+  /** ISO / Date — mốc xếp khi kênh chưa có tin. */
+  updatedAt?: string | Date | null;
+  members: { user: { id: string; name: string; avatarUrl?: string | null; role?: string | null } }[];
+}
+
+export interface ChatListLastMessage {
+  id: string;
+  authorId: string;
+  authorName: string;
+  /** 1 dòng, đã bỏ định dạng. */
+  preview: string;
+  /** ISO. */
+  createdAt: string;
+}
+
+export interface ChatListItem {
+  id: string;
+  kind: "channel" | "dm";
+  /** Kênh: tên kênh; tin riêng: tên người kia (null = không rõ → giao diện ghi chữ chung). */
+  title: string | null;
+  /** Tin riêng: người kia. */
+  peer: { id: string; name: string; avatarUrl: string | null } | null;
+  lastMessage: ChatListLastMessage | null;
+  /** Mốc xếp (ms). */
+  activityAt: number;
+}
+
+/** Kênh của dự án đã bị xoá: không còn projectId nhưng là kênh dự án (kind) hoặc còn tên dự án chụp lại. */
+export function isDeletedProjectChannel(ch: Pick<ChatListChannel, "type" | "kind" | "projectId" | "projectName">): boolean {
+  if (ch.type === "DM" || ch.projectId) return false;
+  return ch.kind === "project" || !!ch.projectName?.trim();
+}
+
+/** Người kia của tin nhắn riêng (null = tự nhắn / dữ liệu thiếu). */
+export function dmPeer(ch: Pick<ChatListChannel, "members">, meId: string): ChatListChannel["members"][number]["user"] | null {
+  return ch.members.find((m) => m.user.id !== meId)?.user ?? null;
+}
+
+/** Hội thoại bị ẩn theo luật (chưa xét "đang mở / còn chưa đọc"). */
+export function isHiddenByRule(ch: ChatListChannel, meId: string): boolean {
+  if (ch.type === "DM") return dmPeer(ch, meId)?.role === BOT_ROLE;
+  return isDeletedProjectChannel(ch);
+}
+
+function toMs(value: string | Date | null | undefined): number {
+  if (!value) return 0;
+  const ms = value instanceof Date ? value.getTime() : Date.parse(value);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+const byTitle = (a: ChatListItem, b: ChatListItem) => (a.title ?? "").localeCompare(b.title ?? "", "vi", { sensitivity: "base" });
+
+/**
+ * Dựng danh sách: bỏ hội thoại bị ẩn (trừ khi đang mở `activeId` hoặc còn chưa đọc), bỏ tin riêng không có người kia, xếp mới nhất
+ * lên đầu (bằng nhau → theo tên).
+ */
+export function buildChatList(
+  channels: readonly ChatListChannel[],
+  lastMessages: Readonly<Record<string, ChatListLastMessage | undefined>>,
+  meId: string,
+  opts: { activeId?: string | null; unread?: Readonly<Record<string, number>> } = {},
+): ChatListItem[] {
+  const items: ChatListItem[] = [];
+  for (const ch of channels) {
+    const keep = ch.id === opts.activeId || (opts.unread?.[ch.id] ?? 0) > 0;
+    if (!keep && isHiddenByRule(ch, meId)) continue;
+    const last = lastMessages[ch.id] ?? null;
+    const activityAt = last ? toMs(last.createdAt) : toMs(ch.updatedAt);
+    if (ch.type === "DM") {
+      const peer = dmPeer(ch, meId);
+      if (!peer) continue;
+      items.push({
+        id: ch.id,
+        kind: "dm",
+        title: peer.name?.trim() || null,
+        peer: { id: peer.id, name: peer.name, avatarUrl: peer.avatarUrl ?? null },
+        lastMessage: last,
+        activityAt,
+      });
+      continue;
+    }
+    items.push({ id: ch.id, kind: "channel", title: ch.name?.trim() || null, peer: null, lastMessage: last, activityAt });
+  }
+  return items.sort((a, b) => b.activityAt - a.activityAt || byTitle(a, b));
+}
+
+/** Chữ để so khi tìm: thường, bỏ dấu tiếng Việt (gõ "thang" vẫn ra "Thắng"). */
+export function searchKey(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLocaleLowerCase("vi")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function matchesQuery(text: string | null | undefined, query: string): boolean {
+  const key = searchKey(query);
+  return !key || searchKey(text ?? "").includes(key);
+}
+
+/** Lọc theo tab + ô tìm (giữ thứ tự). */
+export function filterChatList(items: readonly ChatListItem[], tab: ChatListTab, query: string): ChatListItem[] {
+  return items.filter((item) => {
+    if (tab === "channels" && item.kind !== "channel") return false;
+    if (tab === "people" && item.kind !== "dm") return false;
+    return matchesQuery(item.title, query);
+  });
+}
+
+export interface ChatListPerson {
+  id: string;
+  name: string;
+  role: string;
+  avatarUrl?: string | null;
+  online?: boolean;
+}
+
+/**
+ * Người để bắt đầu tin nhắn riêng khi tìm: người thật (không bot), không phải mình, chưa có tin nhắn riêng trong danh sách, khớp ô tìm.
+ * Ô tìm trống → không gợi ý ai (danh sách chỉ còn hội thoại, kiểu Zalo). Đang online trước, rồi theo tên.
+ */
+export function peopleToStart(
+  people: readonly ChatListPerson[],
+  channels: readonly ChatListChannel[],
+  meId: string,
+  query: string,
+): ChatListPerson[] {
+  if (!searchKey(query)) return [];
+  const withDm = new Set(channels.filter((c) => c.type === "DM").map((c) => dmPeer(c, meId)?.id).filter(Boolean));
+  return people
+    .filter((p) => p.id !== meId && p.role !== BOT_ROLE && !withDm.has(p.id) && matchesQuery(p.name, query))
+    .sort((a, b) => (a.online === b.online ? a.name.localeCompare(b.name, "vi", { sensitivity: "base" }) : a.online ? -1 : 1));
+}
+
+/** Người chọn được ở hộp "Tin nhắn mới": người thật, không phải mình, theo tên. */
+export function humanPeople<T extends { id: string; role: string; name: string }>(people: readonly T[], meId: string): T[] {
+  return people.filter((p) => p.id !== meId && p.role !== BOT_ROLE).sort((a, b) => a.name.localeCompare(b.name, "vi", { sensitivity: "base" }));
+}
+
+/**
+ * Giờ ở dòng hội thoại (giờ Việt Nam, như khung chat): hôm nay "14:05"; hôm qua → `yesterday`; trong 6 ngày → thứ ("T2" / "Mon");
+ * cùng năm → "09/12" / "Dec 9"; khác năm → "09/12/25" / "Dec 9, 25".
+ */
+export function formatListTime(iso: string, now: Date, locale: AppLocale, yesterday: string): string {
+  const at = vnParts(iso);
+  const today = vnParts(now);
+  if (!at || !today) return "";
+  const dayIndex = (p: { year: number; month: number; day: number }) => Date.UTC(p.year, p.month - 1, p.day) / 86_400_000;
+  const diff = dayIndex(today) - dayIndex(at);
+  if (diff <= 0) return formatTime(iso);
+  if (diff === 1) return yesterday;
+  if (diff < 7) return formatWeekday(iso, locale);
+  if (at.year === today.year) return formatDayMonth(iso, locale);
+  const yy = String(at.year % 100).padStart(2, "0");
+  return `${formatDayMonth(iso, locale)}${locale === "en" ? ", " : "/"}${yy}`;
+}

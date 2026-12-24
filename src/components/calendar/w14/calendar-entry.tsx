@@ -1,12 +1,17 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { entryColor, type CalendarW14Entry } from "@/lib/calendar-w14/calendar-w14-model";
+import { entryColor, type CalendarW14Entry, type PersonColors } from "@/lib/calendar-w14/calendar-w14-model";
 
 // OGS-208 — 1 mục trên lịch (tab Tháng / danh sách ngày): viền trái màu PIC, nền nhạt cùng màu, chữ "{giờ} {tiêu đề}", chữ G trước mục
 // Google. Rê chuột: "{tiêu đề} · {PIC}". Bấm: Việc → chi tiết việc; Sự kiện OS / Live → form W30; Google → mở trên Google (tab mới).
+
+/** Màu đã cấp cho từng người (OGS-229 — assignPersonColors) — màn Lịch bọc 1 lần, mục / chấm / chú thích đọc chung. */
+const PersonColorsContext = createContext<PersonColors>(new Map());
+export const PersonColorsProvider = PersonColorsContext.Provider;
+export const usePersonColors = (): PersonColors => useContext(PersonColorsContext);
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
@@ -71,7 +76,7 @@ export function EntryTrigger({
 
 /** Mục đầy đủ (máy tính): viền trái + nền nhạt + "{giờ} {tiêu đề}". */
 export function EntryChip({ entry, onOpen }: { entry: CalendarW14Entry; onOpen: (entry: CalendarW14Entry) => void }) {
-  const color = entryColor(entry);
+  const color = entryColor(entry, usePersonColors());
   return (
     <EntryTrigger
       entry={entry}
@@ -84,20 +89,6 @@ export function EntryChip({ entry, onOpen }: { entry: CalendarW14Entry; onOpen: 
         {entry.time && <span className="mr-1 font-semibold tabular-nums">{entry.time}</span>}
         {entry.title}
       </span>
-    </EntryTrigger>
-  );
-}
-
-/** Mục thu gọn (màn ≤ 760px): chỉ 1 thanh màu, không chữ. */
-export function EntryBar({ entry, onOpen }: { entry: CalendarW14Entry; onOpen: (entry: CalendarW14Entry) => void }) {
-  return (
-    <EntryTrigger
-      entry={entry}
-      onOpen={onOpen}
-      className="block h-1.5 w-full rounded-full"
-      style={{ backgroundColor: entryColor(entry).solid }}
-    >
-      <span className="sr-only">{entry.title}</span>
     </EntryTrigger>
   );
 }

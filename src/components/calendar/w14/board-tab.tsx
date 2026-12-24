@@ -8,9 +8,9 @@ import { cn } from "@/lib/utils";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CustomSelect } from "@/components/custom-select";
 import { CalendarItemIcon } from "@/components/spaces/calendar/calendar-type-icon";
-import { formatDayMonth } from "@/lib/calendar-time";
 import { SUBTASK_STATUSES } from "@/lib/work-item-status";
-import { BOARD_COLUMNS, boardColumns, personColor, taskKeyOf, type BoardColumn } from "@/lib/calendar-w14/calendar-w14-model";
+import { BOARD_COLUMNS, boardColumns, formatCalendarDay, personColor, taskKeyOf, type BoardColumn } from "@/lib/calendar-w14/calendar-w14-model";
+import { usePersonColors } from "./calendar-entry";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { NoResults } from "./no-results";
 
@@ -47,6 +47,7 @@ function BoardCard({
   const locale = useAppLocale();
   const draggable = editable && !pending;
   const statuses: readonly BoardColumn[] = task.kind === "subtask" ? BOARD_COLUMNS.filter((s) => (SUBTASK_STATUSES as readonly string[]).includes(s)) : BOARD_COLUMNS;
+  const colors = usePersonColors();
   const onDragStart = (e: DragEvent<HTMLElement>) => {
     e.dataTransfer.setData(DRAG_TYPE, taskKeyOf(task));
     e.dataTransfer.effectAllowed = "move";
@@ -60,7 +61,7 @@ function BoardCard({
         draggable && "cursor-grab active:cursor-grabbing max-[760px]:cursor-auto",
         pending && "opacity-60",
       )}
-      style={{ borderLeftColor: task.assignee ? personColor(task.assignee.id).solid : undefined }}
+      style={{ borderLeftColor: task.assignee ? personColor(colors, task.assignee.id).solid : undefined }}
       data-board-card={taskKeyOf(task)}
       data-board-editable={editable ? "true" : "false"}
       aria-busy={pending || undefined}
@@ -88,7 +89,7 @@ function BoardCard({
         <span>{task.assignee?.name ?? tEntry("chuaGiao")}</span>
         {task.deadline && (
           <span className="tabular-nums">
-            {formatDayMonth(task.deadline, locale)}
+            {formatCalendarDay(task.deadline, locale)}
             {task.deadlineTime ? ` ${task.deadlineTime}` : ""}
           </span>
         )}

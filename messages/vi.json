@@ -1202,27 +1202,25 @@
       "w14": {
         "google": {
           "tieuDe": "Google Calendar · đồng bộ 2 chiều",
-          "chuaKetNoi": "Chưa kết nối. Kết nối để thấy lịch Google.",
-          "canKetNoiLai": "Kết nối Google đã hết hạn hoặc bị thu hồi. Kết nối lại để thấy lịch Google.",
           "chuaCauHinh": "Máy chủ chưa bật kết nối Google — nhờ quản trị cấu hình.",
-          "daKetNoi": "Đã kết nối {email} · {minutes, plural, =0 {vừa cập nhật} other {cập nhật # phút trước}}",
-          "dangTai": "Đã kết nối {email} · đang tải lịch Google…",
-          "daKetNoiNgan": "Đã kết nối {email}",
           "moGoogle": "Mở Google Calendar ↗",
           "ngatKetNoi": "Ngắt kết nối",
           "dangNgat": "Đang ngắt…",
-          "ketNoi": "Kết nối Google Calendar",
-          "ketNoiLai": "Kết nối lại Google Calendar",
           "thuLai": "Thử lại",
           "ghiChu": "Sự kiện có chữ G lấy từ Google Calendar. Việc có hạn và ca Live của bạn trên Ogs OS tự hiện bên Google. Mỗi người chỉ kết nối lịch của chính mình.",
           "xacNhanTieuDe": "Ngắt kết nối Google Calendar?",
           "xacNhanMoTa": "Sự kiện Google sẽ không còn hiện trên Lịch. Việc và ca Live đã đẩy sang Google vẫn còn nhưng không được cập nhật nữa. Ngắt cũng gỡ kết nối dùng để tạo Google Meet; muốn tạo Meet phải kết nối lại.",
           "khongCoTieuDe": "(Không có tiêu đề)",
-          "loiDocGoogle": "Không đọc được lịch Google. Các mục trên Ogs OS vẫn hiện."
+          "loiDocGoogle": "Không đọc được lịch Google. Các mục trên Ogs OS vẫn hiện.",
+          "dongEmail": "Google · {email}",
+          "capNhat": "{minutes, plural, =0 {vừa cập nhật} other {cập nhật # phút trước}}",
+          "dongChuaKetNoi": "Google Calendar chưa kết nối",
+          "dongKetNoiLai": "Kết nối Google đã hết hạn",
+          "ketNoiNgan": "Kết nối Google",
+          "ketNoiLaiNgan": "Kết nối lại",
+          "loiNgan": "Không đọc được lịch Google"
         },
         "filter": {
-          "thang": "Tháng",
-          "chonThang": "Chọn tháng",
           "tuNgay": "Từ ngày",
           "denNgay": "Đến ngày",
           "pic": "PIC",
@@ -1230,11 +1228,12 @@
           "dangTai": "Đang tải…",
           "chuThich": "Chú thích màu theo nhân sự",
           "googleCalendar": "Google Calendar",
-          "trungMau": "Màu lịch của 2 nhân sự bị trùng",
           "khongCoKetQua": "Không có kết quả cho bộ lọc này.",
           "loiThuTu": "Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.",
           "loiQuaDai": "Chỉ xem được tối đa {days} ngày mỗi lần.",
-          "loiNgay": "Ngày không hợp lệ."
+          "loiNgay": "Ngày không hợp lệ.",
+          "tuyChon": "Tuỳ chọn",
+          "nhomAgent": "Agent"
         },
         "entry": {
           "chuaGiao": "Chưa giao",
@@ -1247,10 +1246,7 @@
           "luoiThang": "Lưới tháng",
           "soMuc": "{count} mục",
           "themMuc": "+{count} mục",
-          "danhSachMuc": "Danh sách mục trong khoảng",
-          "ngay": "Ngày",
-          "muc": "Mục",
-          "gioVn": "Giờ VN"
+          "moNgay": "Ngày {day} · {count} mục — mở danh sách"
         },
         "week": {
           "tuanTruoc": "Tuần trước",
@@ -1684,7 +1680,33 @@
         "dangXoa": "Đang xoá…"
       },
       "chatChannelNav": {
-        "khongRo": "Không rõ"
+        "khongRo": "Không rõ",
+        "timKiem": "Tìm kiếm",
+        "xoaTimKiem": "Xoá ô tìm",
+        "taoMoi": "Tạo mới",
+        "tinNhanMoi": "Tin nhắn mới",
+        "taoKenh": "Tạo kênh",
+        "locHoiThoai": "Lọc cuộc trò chuyện",
+        "tabTatCa": "Tất cả",
+        "tabKenh": "Kênh",
+        "tabCaNhan": "Cá nhân",
+        "ban": "Bạn",
+        "homQua": "Hôm qua",
+        "chuaCoTin": "Chưa có tin nhắn",
+        "chuaCoHoiThoai": "Chưa có cuộc trò chuyện nào",
+        "khongTimThay": "Không tìm thấy cuộc trò chuyện",
+        "batDauTroChuyen": "Bắt đầu trò chuyện",
+        "kenhKhongTen": "Kênh không tên",
+        "chuaDoc": "{count} tin chưa đọc"
+      },
+      "createDmDialog": {
+        "tieuDe": "Tin nhắn mới",
+        "moTa": "Chọn người để nhắn riêng.",
+        "guiToi": "Gửi tới",
+        "chonNguoi": "Chọn người…",
+        "batDau": "Bắt đầu trò chuyện",
+        "dangMo": "Đang mở…",
+        "loi": "Không mở được cuộc trò chuyện"
       },
       "chatComposer": {
         "choTaiTepXong": "Chờ tải tệp xong",
@@ -6329,7 +6351,9 @@
         "yellow": "Vàng",
         "pink": "Hồng"
       },
-      "themMoTa": "Thêm mô tả..."
+      "themMoTa": "Thêm mô tả...",
+      "them": "Thêm",
+      "themNutDinhDang": "Hiện thêm nút định dạng"
     },
     "richText": {
       "imageLightbox": {
@@ -10356,6 +10380,12 @@
       "confirmDialog": {
         "xacNhan": "Xác nhận",
         "huy": "Huỷ"
+      },
+      "yearMonthFilter": {
+        "nhom": "Năm và tháng",
+        "nam": "Năm",
+        "thang": "Tháng",
+        "thangSo": "Tháng {m}"
       }
     },
     "users": {
@@ -12135,7 +12165,7 @@
         "all-work": "Điều hành"
       },
       "page": {
-        "calendar": "Lịch / Tuần làm việc",
+        "calendar": "Lịch",
         "goals": "Mục tiêu",
         "workflow": "Quy trình",
         "quality": "Chất lượng",

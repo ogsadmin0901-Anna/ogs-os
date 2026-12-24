@@ -4,16 +4,18 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useAppLocale } from "@/components/i18n/use-format";
-import { dayOfWeek, formatDayMonth, weekdayShort, type Ymd } from "@/lib/calendar-time";
-import { gridWeeks, groupByDay, inRange, type CalendarW14Entry, type DayRange } from "@/lib/calendar-w14/calendar-w14-model";
+import { weekdayShort, type Ymd } from "@/lib/calendar-time";
+import { dayDots, formatCalendarDay, gridWeeks, groupByDay, inRange, type CalendarW14Entry, type DayRange } from "@/lib/calendar-w14/calendar-w14-model";
 import { CalendarModal, ModalBody } from "@/components/spaces/calendar/calendar-modal";
-import { EntryBar, EntryChip, EntryTrigger, GoogleBadge } from "./calendar-entry";
+import { EntryChip, usePersonColors } from "./calendar-entry";
 
 // OGS-208 — tab Tháng: lưới 7 cột T2 → CN phủ khoảng Từ / Đến, số ngày ở góc phải trên; ô hôm nay nền nhạt + số đậm; ngày ngoài
-// khoảng mờ. Mỗi ô tối đa MAX_IN_CELL mục, còn lại "+N" mở danh sách cả ngày. Màn ≤ 760px: mục chỉ còn thanh màu + danh sách mục
-// dưới lưới (Ngày · Mục · Giờ VN, sắp theo ngày).
+// khoảng mờ. Máy tính: mỗi ô tối đa MAX_IN_CELL mục, còn lại "+N" mở danh sách cả ngày.
+// OGS-229 — điện thoại (≤ 760px): ô ngày chỉ có tối đa 3 chấm màu PIC + số mục của ngày (ngày không có mục để trống); bấm ô mở hộp danh
+// sách mục của ngày (cùng hộp "+N" của máy tính). Bỏ bảng danh sách dưới lưới. Mục đã lọc quyền ở máy chủ — hộp chỉ có mục người xem thấy.
 
 const MAX_IN_CELL = 4;
+const MAX_DOTS = 3;
 /** Thứ tự cột T2 → CN (dayOfWeek: 0 = CN). */
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
@@ -21,7 +23,7 @@ function DayDialog({ day, entries, onOpen, onClose }: { day: Ymd; entries: Calen
   const t = useTranslations("components.calendar.w14.month");
   const locale = useAppLocale();
   return (
-    <CalendarModal title={t("mucNgay", { day: `${weekdayShort(dayOfWeek(day), locale)} ${formatDayMonth(day, locale)}` })} onClose={onClose} width="max-w-md">
+    <CalendarModal title={t("mucNgay", { day: formatCalendarDay(day, locale) })} onClose={onClose} width="max-w-md">
       <ModalBody>
         <ul className="space-y-1">
           {entries.map((entry) => (
@@ -54,8 +56,8 @@ export function MonthTab({
   onOpen: (entry: CalendarW14Entry) => void;
 }) {
   const t = useTranslations("components.calendar.w14.month");
-  const tEntry = useTranslations("components.calendar.w14.entry");
   const locale = useAppLocale();
+  const colors = usePersonColors();
   const [openDay, setOpenDay] = useState<Ymd | null>(null);
   const byDay = groupByDay(entries);
   const weeks = gridWeeks(range);
@@ -82,7 +84,7 @@ export function MonthTab({
                   <div
                     key={day}
                     role="gridcell"
-                    aria-label={`${formatDayMonth(day, locale)}${list.length ? ` · ${t("soMuc", { count: list.length })}` : ""}`}
+                    aria-label={`${formatCalendarDay(day, locale)}${list.length ? ` · ${t("soMuc", { count: list.length })}` : ""}`}
                     className={cn(
                       "flex min-h-[96px] min-w-0 flex-col gap-0.5 border-l border-slate-100 p-1 first:border-l-0 max-[760px]:min-h-[56px]",
                       isToday && "bg-blue-50/70",
@@ -95,25 +97,41 @@ export function MonthTab({
                     <span className={cn("self-end px-1 text-[12px] tabular-nums text-slate-600", isToday && "font-bold text-blue-700")}>
                       {Number(day.slice(8))}
                     </span>
-                    {shown.map((entry) => (
-                      <div key={entry.key} className="min-w-0">
-                        <div className="max-[760px]:hidden">
+                    <div className="contents max-[760px]:hidden">
+                      {shown.map((entry) => (
+                        <div key={entry.key} className="min-w-0">
                           <EntryChip entry={entry} onOpen={onOpen} />
                         </div>
-                        <div className="hidden max-[760px]:block">
-                          <EntryBar entry={entry} onOpen={onOpen} />
-                        </div>
-                      </div>
-                    ))}
-                    {more > 0 && (
+                      ))}
+                      {more > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setOpenDay(day)}
+                          aria-haspopup="dialog"
+                          className="self-start rounded px-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+                          data-day-more
+                        >
+                          {t("themMuc", { count: more })}
+                        </button>
+                      )}
+                    </div>
+                    {list.length > 0 && (
                       <button
                         type="button"
                         onClick={() => setOpenDay(day)}
                         aria-haspopup="dialog"
-                        className="self-start rounded px-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
-                        data-day-more
+                        aria-label={t("moNgay", { day: formatCalendarDay(day, locale), count: list.length })}
+                        className="hidden min-h-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 max-[760px]:flex"
+                        data-day-open
                       >
-                        {t("themMuc", { count: more })}
+                        <span className="flex items-center gap-0.5" aria-hidden>
+                          {dayDots(list, colors, MAX_DOTS).map((color, i) => (
+                            <span key={i} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color.solid }} />
+                          ))}
+                        </span>
+                        <span className="text-[11px] font-semibold tabular-nums leading-none text-slate-700" aria-hidden data-day-count>
+                          {list.length}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -124,39 +142,6 @@ export function MonthTab({
         </div>
       </div>
 
-      {/* Điện thoại: danh sách mục của khoảng, sắp theo ngày. */}
-      <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white max-[760px]:block" data-month-list>
-        <table className="w-full text-[13px]">
-          <caption className="sr-only">{t("danhSachMuc")}</caption>
-          <thead className="bg-slate-50 text-left text-[12px] text-slate-600">
-            <tr>
-              <th scope="col" className="px-3 py-1.5 font-semibold">
-                {t("ngay")}
-              </th>
-              <th scope="col" className="px-3 py-1.5 font-semibold">
-                {t("muc")}
-              </th>
-              <th scope="col" className="px-3 py-1.5 font-semibold">
-                {t("gioVn")}
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {entries.map((entry) => (
-              <tr key={entry.key}>
-                <td className="whitespace-nowrap px-3 py-2 align-top tabular-nums text-slate-600">{formatDayMonth(entry.day, locale)}</td>
-                <td className="px-3 py-2 align-top">
-                  <EntryTrigger entry={entry} onOpen={onOpen} className="inline-flex min-w-0 items-center text-slate-800 hover:underline">
-                    {entry.source === "google" && <GoogleBadge />}
-                    <span className="break-words">{entry.title}</span>
-                  </EntryTrigger>
-                </td>
-                <td className="whitespace-nowrap px-3 py-2 align-top tabular-nums text-slate-600">{entry.time ?? tEntry("khongGio")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
       {openDay && <DayDialog day={openDay} entries={byDay.get(openDay) ?? []} onOpen={onOpen} onClose={() => setOpenDay(null)} />}
     </div>
   );

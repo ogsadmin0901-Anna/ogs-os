@@ -7,7 +7,16 @@ import {
   PERSON_COLORS,
   boardColumns,
   buildEntries,
-  colorClashes,
+  GOOGLE_COLOR,
+  assignPersonColors,
+  dayDots,
+  entryColor,
+  formatCalendarDay,
+  formatCalendarMonth,
+  formatCalendarWeek,
+  hideBotEntries,
+  hideBotPeople,
+  personPalette,
   filterEntries,
   filterTasks,
   gridWeeks,
@@ -16,7 +25,6 @@ import {
   minutesSince,
   monthRange,
   osEventEntry,
-  personColorIndex,
   rangeError,
   taskEntry,
   weekOverlaps,
@@ -139,21 +147,93 @@ test("legendPeople: người có mục trong khoảng, PIC đang lọc luôn có
   assert.deepEqual(legendPeople(entries, [ANNA, TRANG], range, TRANG.id).map((p) => p.id), [ANNA.id, TRANG.id]);
 });
 
-test("màu nhân sự: 12 màu cố định, ổn định theo mã; báo trùng khi 2 người cùng màu", () => {
+test("personPalette: 12 màu sẵn trước, quá 12 thì sinh thêm HSL — luôn khác nhau", () => {
   assert.equal(PERSON_COLORS.length, 12);
-  assert.equal(personColorIndex("u_anna"), personColorIndex("u_anna"));
-  const people = Array.from({ length: 13 }, (_, i) => ({ id: `u${i}`, name: `N${i}` }));
-  assert.ok(colorClashes(people).length >= 1, "13 người / 12 màu → chắc chắn trùng");
-  const distinct: { id: string; name: string }[] = [];
-  const seen = new Set<number>();
-  for (let i = 0; distinct.length < 3; i++) {
-    const idx = personColorIndex(`p${i}`);
-    if (!seen.has(idx)) {
-      seen.add(idx);
-      distinct.push({ id: `p${i}`, name: `P${i}` });
-    }
-  }
-  assert.deepEqual(colorClashes(distinct), []);
+  assert.deepEqual(personPalette(3), PERSON_COLORS.slice(0, 3));
+  assert.deepEqual(personPalette(12), [...PERSON_COLORS]);
+  const big = personPalette(40);
+  assert.equal(big.length, 40);
+  assert.deepEqual(big.slice(0, 12), [...PERSON_COLORS]);
+  assert.ok(big[12].solid.startsWith("hsl("));
+  assert.equal(new Set(big.map((c) => c.solid)).size, 40);
+  assert.deepEqual(personPalette(0), []);
+});
+
+// OGS-229 — người: ngày tạo tài khoản quyết định thứ tự màu.
+const P = (id: string, createdAt: string, isBot = false) => ({ id, name: id, createdAt, isBot });
+
+test("AC5: assignPersonColors — mỗi người 1 màu, theo ngày tạo (cùng ngày → id), không phụ thuộc thứ tự đầu vào", () => {
+  const people = [P("u_thien_an", "2026-03-01"), P("u_binh", "2026-01-05"), P("u_anna", "2026-01-05"), P("u_dev_bot", "2025-12-01", true)];
+  const colors = assignPersonColors(people);
+  assert.equal(colors.get("u_anna"), PERSON_COLORS[0]);
+  assert.equal(colors.get("u_binh"), PERSON_COLORS[1]);
+  assert.equal(colors.get("u_thien_an"), PERSON_COLORS[2]);
+  // Bot tạo sớm nhất vẫn không chiếm màu của người; bot có màu riêng, khác mọi người.
+  const bot = colors.get("u_dev_bot")!;
+  assert.ok(bot && !PERSON_COLORS.includes(bot));
+  assert.equal(new Set([...colors.values()].map((c) => c.solid)).size, 4);
+  assert.deepEqual(assignPersonColors([...people].reverse()), colors);
+});
+
+test("AC5: màu không đổi khi đổi tháng (người có mục ngoài danh sách khác nhau) và người mới nhận màu cuối", () => {
+  const people = Array.from({ length: 15 }, (_, i) => P(`u${String(i).padStart(2, "0")}`, `2026-01-${String(i + 1).padStart(2, "0")}`));
+  const dec = assignPersonColors(people, ["locked_a"]);
+  const jan = assignPersonColors(people, ["locked_b", "locked_c"]);
+  for (const p of people) assert.equal(dec.get(p.id)!.solid, jan.get(p.id)!.solid);
+  const all = [...jan.values()].map((c) => c.solid);
+  assert.equal(new Set(all).size, all.length, "17 màu khác nhau");
+  const withNew = assignPersonColors([...people.slice(0, 5), P("u_new", "2026-12-23")]);
+  for (const p of people.slice(0, 5)) assert.equal(withNew.get(p.id), dec.get(p.id));
+  assert.equal(withNew.get("u_new"), PERSON_COLORS[5]);
+});
+
+test("entryColor: Google / chưa giao → xám; người lạ (chưa cấp màu) → xám", () => {
+  const colors = assignPersonColors([P(ANNA.id, "2026-01-01")]);
+  assert.equal(entryColor({ source: "os", pic: ANNA }, colors), PERSON_COLORS[0]);
+  assert.equal(entryColor({ source: "google", pic: ANNA }, colors), GOOGLE_COLOR);
+  assert.equal(entryColor({ source: "os", pic: null }, colors), GOOGLE_COLOR);
+  assert.equal(entryColor({ source: "os", pic: TRANG }, colors), GOOGLE_COLOR);
+});
+
+test("AC5: bot ẩn ở lịch / chú thích, trừ khi ô PIC chọn đúng bot", () => {
+  const BOT = { id: "u_bot", name: "Agent Dev" };
+  const entries = [
+    { key: "a", pic: ANNA },
+    { key: "b", pic: BOT },
+    { key: "c", pic: null },
+  ];
+  const bots = new Set([BOT.id]);
+  assert.deepEqual(hideBotEntries(entries, bots, null).map((e) => e.key), ["a", "c"]);
+  assert.deepEqual(hideBotEntries(entries, bots, ANNA.id).map((e) => e.key), ["a", "c"]);
+  assert.deepEqual(hideBotEntries(entries, bots, BOT.id).map((e) => e.key), ["a", "b", "c"]);
+  assert.deepEqual(hideBotEntries(entries, new Set(), null).map((e) => e.key), ["a", "b", "c"]);
+  assert.deepEqual(hideBotPeople([ANNA, BOT], bots, null).map((p) => p.id), [ANNA.id]);
+  assert.deepEqual(hideBotPeople([ANNA, BOT], bots, BOT.id).map((p) => p.id), [ANNA.id, BOT.id]);
+});
+
+test("dayDots: tối đa 3 chấm theo PIC khác nhau (ngày > 3 người vẫn 3 chấm)", () => {
+  const people = ["a", "b", "c", "d"].map((id, i) => P(id, `2026-01-0${i + 1}`));
+  const colors = assignPersonColors(people);
+  const pic = (id: string) => ({ id, name: id });
+  const list = [
+    { source: "os" as const, pic: pic("a") },
+    { source: "os" as const, pic: pic("a") },
+    { source: "os" as const, pic: pic("b") },
+    { source: "os" as const, pic: pic("c") },
+    { source: "os" as const, pic: pic("d") },
+  ];
+  assert.deepEqual(dayDots(list, colors), PERSON_COLORS.slice(0, 3));
+  assert.deepEqual(dayDots(list.slice(0, 2), colors), [PERSON_COLORS[0]]);
+  assert.deepEqual(dayDots([], colors), []);
+});
+
+test("AC4: ngày / tháng / tuần 1 kiểu ngắn theo ngôn ngữ", () => {
+  assert.equal(formatCalendarDay("2026-12-01", "vi"), "1/12/2026");
+  assert.equal(formatCalendarDay("2026-12-01", "en"), "1 Dec 2026");
+  assert.equal(formatCalendarMonth("2026-12", "vi"), "Tháng 12/2026");
+  assert.equal(formatCalendarMonth("2026-03", "en"), "Mar 2026");
+  assert.equal(formatCalendarWeek("2026-12-28", "vi"), "28/12/2026 – 3/1/2027");
+  assert.equal(formatCalendarWeek("2026-11-30", "en"), "30 Nov 2026 – 6 Dec 2026");
 });
 
 test("gridWeeks: tuần T2 → CN phủ trọn khoảng", () => {

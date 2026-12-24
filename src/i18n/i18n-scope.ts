@@ -160,7 +160,6 @@ export const I18N_DEFERRED: readonly string[] = [
   "src/components/calendar/time-insight/time-insight-header.tsx",
   "src/components/calendar/time-insight/use-slot-create.tsx",
   "src/components/calendar/time-insight/use-time-insight.ts",
-  "src/components/chat/create-dm-dialog.tsx",
   "src/components/projects/project-plan-file.tsx",
   "src/components/projects/project-plan-review.tsx",
   "src/components/spaces/time-tracking.tsx",

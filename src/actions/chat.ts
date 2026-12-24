@@ -116,8 +116,8 @@ function parseCursor(cursor: unknown): Date | null {
 
 export async function getChannels() {
   const session = await requireAuth();
-  // Sidebar-friendly shape: minimal fields, DM peer derived client-side from
-  // members[].user.{id,name}. No last-message fetch (not rendered in sidebar).
+  // Sidebar-friendly shape: minimal fields, DM peer derived client-side from members[].user.{id,name,role} (role: 09 Chat ẩn tin
+  // nhắn riêng với bot — OGS-225). Tin cuối nạp riêng (lib/chat/chat-last-messages).
   // Tài khoản duyệt app (src/lib/review-accounts.ts): chỉ kênh mình tham gia, không có kênh công khai của công ty.
   const isReview = await isReviewUser(session.user.id);
   const visible = visibleChannelsWhere(session.user.id, isReview);
@@ -148,7 +148,7 @@ export async function getChannels() {
       updatedAt: true,
       project: { select: { id: true, name: true, spaceId: true } },
       members: {
-        select: { user: { select: { id: true, name: true, avatarUrl: true } } },
+        select: { user: { select: { id: true, name: true, avatarUrl: true, role: true } } },
       },
       _count: { select: { members: true } },
     },

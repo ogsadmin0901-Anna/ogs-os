@@ -71,7 +71,7 @@ export function QuickCreateExtraFields({ value, onChange, members, disabled, hid
         {!hideDeadline && (
           <div className="min-w-0">
             <label htmlFor={ids.deadline} className={LABEL}>{t("han")}</label>
-            <input id={ids.deadline} type="date" value={value.deadline} onChange={(e) => set("deadline", e.target.value)} disabled={disabled} className={INPUT} />
+            <input id={ids.deadline} type="date" value={value.deadline} onChange={(e) => set("deadline", e.target.value)} disabled={disabled} className={cn(INPUT, "os-date-input")} />
           </div>
         )}
         {!hideEstimate && (
@@ -117,7 +117,7 @@ export function QuickCreateExtraFields({ value, onChange, members, disabled, hid
         </div>
         <div className="min-w-0">
           <label htmlFor={ids.remindAt} className={LABEL}>{t("nhacLucGMT7")}</label>
-          <input id={ids.remindAt} type="datetime-local" value={value.remindAt} onChange={(e) => set("remindAt", e.target.value)} disabled={disabled} className={INPUT} />
+          <input id={ids.remindAt} type="datetime-local" value={value.remindAt} onChange={(e) => set("remindAt", e.target.value)} disabled={disabled} className={cn(INPUT, "os-date-input")} />
         </div>
       </div>
     </div>
