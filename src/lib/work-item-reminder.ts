@@ -17,6 +17,7 @@ import {
   shouldSendReminder,
 } from "@/lib/work-reminder-model";
 import { canReceiveReminder, CLOSED_PRISMA_STATUSES, REMINDER_ITEM_SELECT, reminderFacts, syncWorkReminders } from "@/lib/work-reminder";
+import { workerItemLink } from "@/lib/my-work-item/my-work-item-link-server";
 
 // Gửi nhắc việc (OGS-35) — luật ở lib/work-item-reminder-model.ts. Gọi trong after() của layout dashboard (cùng chỗ nhắc "Chờ tôi").
 // Mỗi việc gửi 1 lần cho remindAt hiện tại: giữ chỗ bằng UPDATE … WHERE remind_sent_at IS NULL (2 tiến trình / 2 tab không gửi trùng);
@@ -63,7 +64,7 @@ async function sendDueManualReminders(now: Date): Promise<number> {
       const recipients = reminderRecipients(row.remindUserIds, new Set(active.map((u) => u.id)));
       const code = displayCode(row, legacyCode(row.space?.key, row.taskNumber)) || row.title;
       const { title, message } = reminderNotification({ code, title: row.title });
-      const link = row.spaceId ? `/spaces/${row.spaceId}/work-items/${row.id}` : undefined;
+      const link = (await workerItemLink(row.spaceId, row.id)) ?? undefined;
       for (const userId of recipients) {
         await createNotification({ userId, type: TASK_REMINDER_TYPE, title, message, link });
         sent++;
@@ -130,7 +131,7 @@ async function sendDueDeadlineReminders(now: Date): Promise<number> {
       }
       const code = displayCode(item, legacyCode(item.space?.key, item.taskNumber)) || item.title;
       const { title, message } = deadlineReminderNotification({ isEpic: facts.isEpic, code, title: item.title, dueDay: dueDayOf(facts) as string });
-      const link = item.spaceId ? `/spaces/${item.spaceId}/work-items/${item.id}` : null;
+      const link = await workerItemLink(item.spaceId, item.id);
       // OGS-180: nhóm "due" — người nhận tắt Nhắc hạn ở Hồ sơ, hoặc không còn xem được việc (dự án Riêng tư, HR & FIN) → hủy nhắc, không gửi.
       const data = await prepareNotification({ userId: row.recipientId, type: DEADLINE_REMINDER_TYPE, group: "due", title, message, link, workItemId: item.id });
       if (!data) {

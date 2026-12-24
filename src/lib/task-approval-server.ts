@@ -31,7 +31,8 @@ import {
   changeRequestReasonError,
   type TaskReviewDecision,
 } from "@/lib/task-review-model";
-import { lastSubmission, REVIEW_ITEM_SELECT, reviewItemCode, reviewItemHref } from "@/lib/task-review-server";
+import { lastSubmission, REVIEW_ITEM_SELECT, reviewItemCode } from "@/lib/task-review-server";
+import { workerItemLink } from "@/lib/my-work-item/my-work-item-link-server";
 
 // Duyệt 2 cấp (OGS-172, luật thuần: src/lib/task-approval-model.ts) — phần máy chủ: ai là CEO, cấp đang chờ của 1 việc, ghi dòng duyệt
 // (khoá theo việc — 2 người bấm cùng lúc chỉ 1 người ghi được), khoá Chờ duyệt → Hoàn thành ở mọi đường đổi trạng thái, thông báo.
@@ -282,7 +283,8 @@ export async function finishTaskDecision(session: AuthzSession, prepared: Prepar
     ]);
     const actorName = actor?.name ?? "";
     const code = reviewItemCode(row);
-    const link = reviewItemHref(row);
+    // OGS-242: thông báo trong Ogs OS về Task của người → màn việc gọn.
+    const link = await workerItemLink(row.spaceId, row.id);
     const doers = [row.assigneeId, submission?.userId].filter((id): id is string => !!id);
     if (decision === "changes") {
       await notifyMany(doers, session.user.id, {

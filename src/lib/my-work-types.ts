@@ -134,6 +134,8 @@ export interface MyWorkDoneEntry {
   /** Subtask → việc cha. */
   parent: MyWorkRef | null;
   workItemId: string;
+  /** Loại của việc mở ra (`workItemId`; subtask → loại việc cha) — chọn màn gọn / trang cũ (OGS-242). Thiếu = chưa biết. */
+  typeName?: string | null;
   /** ISO instant — lần cập nhật cuối (≈ lúc hoàn thành). */
   doneAt: string;
 }

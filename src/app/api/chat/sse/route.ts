@@ -14,7 +14,7 @@ import type { SpaceType } from "@prisma/client";
 import { blockedProjectChannelIds } from "@/lib/chat-access";
 import { blockedSpaceIds } from "@/lib/notification-visibility";
 import { notificationItemWhereFor } from "@/lib/notifications/notification-access";
-import { isLinkInSpaces, notificationOutsideSpacesWhere } from "@/lib/rbac/project-gate-model";
+import { isNotificationInSpaces, notificationOutsideSpacesWhere } from "@/lib/rbac/project-gate-model";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -130,15 +130,16 @@ async function openRealtimeStream(
     try {
       const row = await db.notification.findFirst({
         where: { id: notificationId, userId },
-        select: { type: true, title: true, message: true, link: true, workItemId: true },
+        select: { type: true, title: true, message: true, link: true, workItemId: true, workItem: { select: { spaceId: true } } },
       });
       if (sink.closed) return;
       if (!row) {
         send({ type: "notification_new", notificationId });
         return;
       }
-      // OGS-146: thông báo trỏ vào space bị chặn → không bật popup (chuông cũng đã ẩn).
-      if (isLinkInSpaces(row.link, await hiddenSpaceIds())) return;
+      // OGS-146: thông báo trỏ vào space bị chặn → không bật popup (chuông cũng đã ẩn). Kiểm cả space của việc: link màn việc gọn
+      // /my-work/<id> (OGS-242) không chứa id space.
+      if (isNotificationInSpaces({ link: row.link, itemSpaceId: row.workItem?.spaceId }, await hiddenSpaceIds())) return;
       // OGS-180: thông báo về việc người này không còn xem được (dự án Riêng tư, HR & FIN) → không bật popup.
       if (row.workItemId) {
         const itemWhere = await notificationItemWhereFor(userId, role);

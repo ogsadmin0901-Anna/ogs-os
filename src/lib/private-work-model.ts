@@ -350,11 +350,11 @@ export function notificationPrivacyWhere(hiddenIds: readonly string[]): Prisma.N
   return { OR: [{ link: null }, { NOT: { OR: hiddenIds.map((id) => ({ link: { contains: id } })) } }] };
 }
 
-/** Id việc trong 1 link nội bộ (…/work-items/<id>, ?item=<id>, /all-work/<id>…) — dùng chặn tạo thông báo mới. */
+/** Id việc trong 1 link nội bộ (…/work-items/<id>, ?item=<id>, /all-work/<id>, /my-work/<id> — OGS-242…) — dùng chặn tạo thông báo mới. */
 export function workItemIdsInLink(link: string | null | undefined): string[] {
   if (!link) return [];
   const ids = new Set<string>();
-  for (const m of link.matchAll(/(?:work-items|all-work|items|tasks)\/([a-z0-9]{20,30})/gi)) ids.add(m[1]);
+  for (const m of link.matchAll(/(?:work-items|all-work|my-work|items|tasks)\/([a-z0-9]{20,30})/gi)) ids.add(m[1]);
   for (const m of link.matchAll(/[?&](?:item|task|workItem|selected)=([a-z0-9]{20,30})/gi)) ids.add(m[1]);
   return [...ids];
 }
