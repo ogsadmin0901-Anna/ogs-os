@@ -2,7 +2,7 @@
 // import db) dùng chung máy chủ (client-project-server.ts, API /api/v1/projects/<id>/close|renew), giao diện và test (client-project-model.test.ts).
 //
 //  - Status HĐ của PRJ thêm "Đã kết thúc" (en "Ended") — chỉ cho dự án, KHÔNG thêm vào danh mục Status của hợp đồng (CONTRACT_STATUSES).
-//  - Đóng: Đang thực hiện / Tạm dừng / Hoàn thành / Đã thanh lý → Đã kết thúc (CEO, Finance — quyền Cấp PRJ hiện có). Đã kết thúc → không
+//  - Đóng: Đang thực hiện / Đang nghiệm thu / Tạm dừng (chữ cũ) / Hoàn thành / Đã thanh lý → Đã kết thúc (CEO, Finance — quyền Cấp PRJ hiện có). Đã kết thúc → không
 //    đổi, báo đã kết thúc (lượt này không mở lại). Việc còn mở giữ nguyên. PRJ Đã kết thúc không thêm được ngân sách tháng mới.
 //  - Gia hạn: chọn phụ lục Đã ký, có link file hai bên ký, chưa cấp PRJ, cùng Nhãn (và Khách) với PRJ cũ → cấp PRJ mới qua luồng
 //    issue-project (annex-store.ts), nối PRJ tiền nhiệm, chép Dịch vụ + PIC (không chép Giá trị, việc, công nợ, thu chi, hợp đồng…). Mỗi PRJ
@@ -10,17 +10,20 @@
 //  - Số liệu: Còn phải thu = Giá trị HĐ − Đã thu (không âm). Số ngày chạy = từ ngày bắt đầu tới hôm nay (giờ VN), tính cả ngày bắt đầu.
 
 import { ActionError } from "@/lib/action-error";
-import { CONTRACT_STATUSES, CONTRACT_STATUS_CODE, type ContractStatus } from "@/lib/finance/finance-catalog";
+import { CONTRACT_STATUSES, CONTRACT_STATUS_CODE, type AnyContractStatus } from "@/lib/finance/finance-catalog";
 import type { Ymd } from "@/lib/calendar-time";
 import type { ProjectIssuedFrom } from "@/lib/projects/project-tabs";
 
 // ---------- Status HĐ ----------
 
 export const PROJECT_ENDED_STATUS = "Đã kết thúc";
-export type ProjectContractStatus = ContractStatus | typeof PROJECT_ENDED_STATUS;
+export type ProjectContractStatus = AnyContractStatus | typeof PROJECT_ENDED_STATUS;
 
-/** 9 chữ Status HĐ của dự án (CHECK space_project_contract_status_chk — prisma/sql/2026-12-23-ogs212-project-close-renew.sql). */
-export const PROJECT_CONTRACT_STATUSES: readonly ProjectContractStatus[] = [...CONTRACT_STATUSES, PROJECT_ENDED_STATUS];
+/**
+ * 10 chữ Status HĐ của dự án (CHECK space_project_contract_status_chk — prisma/sql/2026-12-24-ogs240-contract-status-accepting.sql):
+ * 8 chữ chọn được của hợp đồng + "Tạm dừng" (chữ cũ, dữ liệu cũ còn) + "Đã kết thúc".
+ */
+export const PROJECT_CONTRACT_STATUSES: readonly ProjectContractStatus[] = [...CONTRACT_STATUSES, "Tạm dừng", PROJECT_ENDED_STATUS];
 
 /** Mã dịch của Status HĐ dự án (common.finContractStatus.<mã>) — giá trị lạ → null (hiện nguyên chữ). */
 export function projectContractStatusCode(status: string | null): string | null {
@@ -29,8 +32,8 @@ export function projectContractStatusCode(status: string | null): string | null 
   return (CONTRACT_STATUS_CODE as Record<string, string>)[status] ?? null;
 }
 
-/** Status HĐ đóng được (spec mục 5). */
-export const CLOSABLE_CONTRACT_STATUSES: readonly string[] = ["Đang thực hiện", "Tạm dừng", "Hoàn thành", "Đã thanh lý"];
+/** Status HĐ đóng được (OGS-212 spec mục 5; OGS-240 thêm "Đang nghiệm thu" — cùng nhóm "Đang thực hiện"; "Tạm dừng" = chữ cũ, giữ). */
+export const CLOSABLE_CONTRACT_STATUSES: readonly string[] = ["Đang thực hiện", "Đang nghiệm thu", "Tạm dừng", "Hoàn thành", "Đã thanh lý"];
 
 export const isProjectEnded = (status: string | null | undefined): boolean => status === PROJECT_ENDED_STATUS;
 

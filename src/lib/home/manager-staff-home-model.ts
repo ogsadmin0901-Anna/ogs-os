@@ -3,7 +3,7 @@ import type { Ymd } from "@/lib/calendar-time";
 import { v63HasRole, type V63Role } from "@/lib/rbac/v63-model";
 import { customerViewWhere, type WorkViewScope } from "@/lib/tasks/work-view-model";
 import { CLOSED_STATUSES } from "@/lib/work-item-status";
-import type { ContractStatus } from "@/lib/finance/finance-catalog";
+import type { AnyContractStatus } from "@/lib/finance/finance-catalog";
 import { EMPTY_HUB_FILTERS, hubListWhere, type HubViewer } from "@/lib/company-hub/hub-model";
 import type { HomeBrandNmv } from "@/lib/crm/brand-sales-target-model";
 
@@ -107,9 +107,10 @@ export function pickTodayTasks(
 
 /**
  * Trạng thái HĐ / phụ lục tính vào Giá trị HĐ (Anna chốt Q2 21/12: HĐ và phụ lục đang hiệu lực, bỏ nháp và đã hủy). Danh mục Finance
- * không có "Nháp": coi "Đang review HD" và "Chờ ký" (chưa ký) là nháp, "Hủy" là đã hủy — còn lại tính.
+ * không có "Nháp": coi "Đang review HD" và "Chờ ký" (chưa ký) là nháp, "Hủy" là đã hủy — còn lại tính. OGS-240: "Đang nghiệm thu" tính
+ * (cùng nhóm "Đang thực hiện"); "Tạm dừng" đã bỏ khỏi danh sách chọn nhưng HĐ cũ còn chữ này → vẫn tính.
  */
-export const HOME_CONTRACT_STATUSES: readonly ContractStatus[] = ["Đã ký", "Đang thực hiện", "Tạm dừng", "Hoàn thành", "Đã thanh lý"];
+export const HOME_CONTRACT_STATUSES: readonly AnyContractStatus[] = ["Đã ký", "Đang thực hiện", "Đang nghiệm thu", "Tạm dừng", "Hoàn thành", "Đã thanh lý"];
 
 export interface HomeCustomer {
   id: string;

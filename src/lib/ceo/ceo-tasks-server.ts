@@ -14,6 +14,7 @@ import { getAgentAssigneeIds } from "@/lib/work-kind/work-kind-server";
 import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import { currentAiState } from "@/lib/agent/pipeline";
+import { periodBounds } from "@/lib/ceo/ceo-ops-model";
 import {
   CEO_TASKS_CAP,
   CEO_TASKS_INTERNAL,
@@ -21,9 +22,8 @@ import {
   currentWeekRange,
   dueInstant,
   formatDueVn,
-  monthBounds,
-  monthInstantRange,
   performanceByPerson,
+  periodInstantRange,
   splitPeriodSet,
   summarizeAgentCards,
   summarizeCards,
@@ -182,10 +182,10 @@ function tableView(rows: readonly (PeriodRow & CeoTaskFact)[]): CeoTasksTableVie
   return { rows: slice.rows.map(rowView), total: slice.total };
 }
 
-/** Việc của kỳ (có hạn trong tháng) người xem đọc được, đã thu hẹp theo Khách. */
+/** Việc của kỳ (có hạn trong tháng, hoặc trong năm khi xem cả năm — OGS-240) người xem đọc được, đã thu hẹp theo Khách. */
 async function loadPeriodRows(session: AuthSession, query: CeoTasksQuery): Promise<PeriodRow[]> {
-  const { from, to } = monthBounds(query.month);
-  const range = monthInstantRange(query.month);
+  const { from, to } = periodBounds(query.month);
+  const range = periodInstantRange(query.month);
   const rows = await db.workItem.findMany({
     where: {
       AND: [

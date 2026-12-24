@@ -1352,9 +1352,6 @@
         "dangTai": "Loading task numbers…",
         "empty": "No tasks in this period",
         "filter": {
-          "thang": "Month",
-          "thangTruoc": "Previous month",
-          "thangSau": "Next month",
           "thangNay": "This month",
           "khach": "Client",
           "tatCa": "All",
@@ -1411,11 +1408,15 @@
           "message": "Something went wrong while reading data. Click Retry to reload."
         }
       },
+      "period": {
+        "namLabel": "Year",
+        "thangLabel": "Month",
+        "thang": "{month}/{year}",
+        "caNam": "Whole year"
+      },
       "ops": {
         "phuDeTab": "Contract value, cash collected, monthly budget and items waiting for CEO approval. All amounts exclude VAT.",
         "filter": {
-          "thangLabel": "Month",
-          "thang": "{month}/{year}",
           "trangThaiHd": "Contract status",
           "moiTrangThai": "All statuses",
           "xoaLoc": "Clear filter",
@@ -1423,6 +1424,7 @@
         },
         "chuaCo": "Not available",
         "cardsAria": "5 money cards for the selected month — click a card to open its list",
+        "cardsAriaYear": "5 money cards for the selected year — click a card to open its list",
         "cards": {
           "value": "Contract value",
           "collected": "Collected",
@@ -1438,6 +1440,12 @@
           "budgetMissing": "No approved budget for this period yet",
           "spent": "{pct} of budget spent"
         },
+        "hintYear": {
+          "value": "Contracts and annexes signed in the year",
+          "receivable": "Invoices issued by year end, not fully collected",
+          "budget": "Approved budgets of the months in the year",
+          "budgetMissing": "No approved budget for this year yet"
+        },
         "soHopDong": "{contracts} contracts · {annexes} annexes match the filter",
         "list": {
           "tieuDe": "List · {card}",
@@ -1448,6 +1456,13 @@
             "receivable": "invoices issued by month end, not fully collected",
             "budget": "approved budgets for the period",
             "spent": "approved spend requests on this period's budgets"
+          },
+          "nguonYear": {
+            "value": "contracts and annexes signed in the year",
+            "collected": "collection legs matched to a bank transaction in the year",
+            "receivable": "invoices issued by year end, not fully collected",
+            "budget": "approved budgets of the months in the year",
+            "spent": "approved spend requests on the year's budgets"
           },
           "dong": "Close list",
           "tong": "Total",
@@ -3612,6 +3627,7 @@
         "client": "Client",
         "brand": "Brand",
         "tatCa": "All",
+        "tatCaTrangThai": "All statuses",
         "khongGan": "Not linked",
         "trangThai": "Status",
         "tuDen": "From – To",
@@ -12667,13 +12683,14 @@
     },
     "finContractStatus": {
       "REVIEW": "Contract under review",
-      "AWAITING_SIGNATURE": "Awaiting signature",
-      "SIGNED": "Signed",
+      "AWAITING_SIGNATURE": "Contract being signed",
+      "SIGNED": "Contract signed",
       "IN_PROGRESS": "In progress",
+      "ACCEPTING": "Under acceptance",
       "PAUSED": "Paused",
       "COMPLETED": "Completed",
-      "LIQUIDATED": "Liquidated",
-      "CANCELLED": "Cancelled",
+      "LIQUIDATED": "Accepted & liquidated",
+      "CANCELLED": "Contract cancelled",
       "ENDED": "Ended"
     },
     "finBillingFrequency": {
