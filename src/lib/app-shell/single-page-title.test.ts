@@ -11,6 +11,7 @@ import { V63_ROLES } from "@/lib/rbac/v63-model";
 import { activeV63NavKey, v63Menu, type V63NavKey } from "@/lib/app-shell/v63-nav-model";
 import { ACCOUNT_HREF, COMPANY_SETTINGS_LINKS } from "@/lib/app-shell/v63-frame-model";
 import { bannerFor } from "@/lib/app-shell/app-nav-model";
+import { PATH_LABEL_KEYS } from "@/components/breadcrumb-labels";
 
 const root = process.cwd();
 const APP = "src/app/(dashboard)";
@@ -127,6 +128,17 @@ test("khung chung in tiêu đề đúng 1 lần; Chat trên điện thoại ẩn
   // Thanh trên điện thoại không lặp tiêu đề trang.
   const header = readFileSync(join(root, "src/components/os/app-header.tsx"), "utf8");
   assert.doesNotMatch(header, /<PageBanner\b|<RouteBanner\b|<h1[\s>]/);
+});
+
+test("Góp ý (/feedback): tiêu đề khung và breadcrumb cùng 1 chữ tiếng Việt \"Góp ý\" (không còn \"Phản hồi\" rồi \"Gửi góp ý\")", () => {
+  assert.equal(bannerFor("/feedback", "", [], APP_NAME).title, "Góp ý");
+  assert.equal(PATH_LABEL_KEYS.feedback, "gopY");
+  const vi = JSON.parse(readFileSync(join(root, "messages", "vi.json"), "utf8"));
+  assert.equal(vi.common.nav.page.feedback, "Góp ý");
+  assert.equal(vi.components.breadcrumb.gopY, "Góp ý");
+  // Tab giữ nguyên.
+  const tabs = vi.app.dashboard.feedback.page;
+  assert.deepEqual([tabs.tabSend, tabs.tabMine, tabs.tabInbox, tabs.tabAdmin], ["Gửi góp ý", "Góp ý của tôi", "Hộp góp ý", "Admin"]);
 });
 
 test("Tổng quan CEO: dòng mô tả theo tab nằm ngay dưới tiêu đề của khung (không còn tiêu đề / breadcrumb riêng ở giữa)", () => {
