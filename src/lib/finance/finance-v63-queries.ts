@@ -208,6 +208,7 @@ export async function loadExpenseRowsFor(f: FinanceFilters, editId: string | nul
 }
 
 /** Giao dịch NH: ngày trong From–To (không theo Client / Brand). */
+/** OGS-250: 25 cột sheet 05 — số dư tính trên mọi giao dịch, rồi lọc theo From–To (Transaction Date). */
 export async function loadBankRowsFor(f: FinanceFilters): Promise<BankRow[]> {
-  return loadBankRows({ date: dateRange(f) });
+  return loadBankRows({ from: f.from, to: f.to });
 }

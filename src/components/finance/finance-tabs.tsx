@@ -11,7 +11,7 @@ import { deleteFinExpense } from "@/actions/finance-expenses";
 import { deleteFinBankTransaction } from "@/actions/finance-bank";
 import { deleteFinVendor } from "@/actions/finance-vendors";
 import { lockFinPeriod, unlockFinPeriod } from "@/actions/finance-periods";
-import { CONTRACT_STATUSES, REVENUE_TYPES, type BankDirection, type ContractKind } from "@/lib/finance/finance-catalog";
+import { CONTRACT_STATUSES, REVENUE_TYPES, type ContractKind } from "@/lib/finance/finance-catalog";
 import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { monthLabel, normalizeUnlockReason, UNLOCK_REASON_MAX } from "@/lib/finance/period-lock";
 import { finMessages, fmt, type FinLocale } from "@/lib/finance/pnl-i18n";
@@ -27,6 +27,8 @@ import {
   type Sheet03Column,
   type Sheet03Record,
 } from "@/lib/finance/invoice-sheet03-model";
+import { formatSheet05, SHEET05_COLUMNS, SHEET05_MOBILE_META, sheet05Kind, type Sheet05Column } from "@/lib/finance/bank-sheet05-model";
+import { MATCH_STATUS } from "@/lib/finance/bank-sheet06-model";
 import { cn } from "@/lib/utils";
 import type { BankRow, ContractRow, ExpenseRow, FinanceOptions, InvoiceRow, PeriodLogRow, PeriodRow, VendorRow } from "@/lib/finance/finance-model";
 import { BankFormDialog, ContractFormDialog, ExpenseFormDialog, InvoiceFormDialog, VendorFormDialog } from "@/components/finance/finance-forms";
@@ -512,27 +514,53 @@ export function ExpensesTab({
 
 // ---------- Giao dịch NH ----------
 
+/** 1 cột của bảng Giao dịch NH theo sheet 05: tiền căn phải (có ₫, 0 → "0 ₫"), ngày dd/mm/yyyy. */
+function sheet05Column(col: Sheet05Column): OsColumn<BankRow> {
+  const kind = sheet05Kind(col);
+  const shown = (r: BankRow) => formatSheet05(col, r.sheet[col]) || EMPTY;
+  const base = {
+    key: col,
+    header: col,
+    className: kind === "money" ? "whitespace-nowrap text-right tabular-nums" : "whitespace-nowrap",
+    mobile: SHEET05_MOBILE_META.has(col) ? ("meta" as const) : ("hide" as const),
+    cell: (r: BankRow): ReactNode => shown(r),
+  };
+  switch (col) {
+    case "Bank_Txn_ID":
+      return { ...base, mobile: "title", cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span>, mobileCell: (r) => r.code };
+    case "Tên đối ứng":
+    case "Description":
+    case "Ghi chú":
+    case "Chứng từ khớp (auto)":
+      return { ...base, className: "min-w-[180px]", cell: (r) => <span className="line-clamp-2">{shown(r)}</span> };
+    case "Lệch số dư (auto)":
+      // Lệch khác 0 → tô đỏ (thiếu / trùng giao dịch so với sao kê).
+      return { ...base, cell: (r) => <span className={cn(typeof r.sheet[col] === "number" && r.sheet[col] !== 0 && "font-semibold text-red-600")}>{shown(r)}</span> };
+    case "Matching Status (auto)":
+      return { ...base, mobile: "status", cell: (r) => <StatusChip label={shown(r)} tone={r.sheet[col] === MATCH_STATUS.MATCHED ? "green" : "red"} /> };
+    default:
+      return base;
+  }
+}
+
+/**
+ * OGS-250: bảng 25 cột ĐÚNG tên + thứ tự sheet "05 Bank Transactions" (bank-sheet05-model.ts — cùng hàm với Xuất / Nhập Excel), cuộn ngang.
+ * Cột OS có mà sheet không có ("Đã nối chặng thu") để cuối, trước Thao tác. Giữ ô tìm, lọc Chiều, nút Thêm / Sửa / Xóa (finance.manage).
+ */
 export function BankTab({ rows, canManage, inFrame }: { rows: BankRow[]; canManage: boolean; inFrame?: boolean }) {
   const tr = useTranslations("components.finance.financeTabs");
   const f = useFinFmt();
-  const tlBankDirection = useTranslations("common.bankDirection");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<Editing<BankRow>>(null);
-  const filtered = rows.filter((r) => (!filter || r.direction === filter) && matchSearch(search, r.code, r.counterparty, r.content, r.reference, r.account));
+  const filtered = rows.filter(
+    (r) =>
+      (!filter || r.direction === filter) &&
+      matchSearch(search, r.code, r.counterparty, r.content, r.reference, r.account, r.counterBank, r.counterAccount, r.cashflowCategory, r.note, r.sheet["Chứng từ khớp (auto)"] as string | null),
+  );
   const columns: OsColumn<BankRow>[] = [
-    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <span className="font-semibold text-os-ink">{r.code}</span> },
-    { key: "date", header: tr("ngay"), cell: (r) => f.ymd(r.date) },
-    {
-      key: "dir",
-      header: tr("chieu"),
-      mobile: "status",
-      cell: (r) => <StatusChip label={tlBankDirection(r.direction as BankDirection)} tone={r.direction === "IN" ? "green" : "yellow"} />,
-    },
-    { key: "amount", header: tr("soTien"), className: "text-right", cell: (r) => money(f, r.amount) },
-    { key: "linked", header: tr("daNoiChangThu"), className: "text-right", cell: (r) => (r.direction === "IN" ? money(f, r.legAmount) : "—") },
-    { key: "cp", header: tr("doiTacGiaoDich"), cell: (r) => r.counterparty ?? "—" },
-    { key: "content", header: tr("noiDung"), cell: (r) => <span className="line-clamp-2">{r.content ?? "—"}</span> },
+    ...SHEET05_COLUMNS.map(sheet05Column),
+    { key: "linked", header: tr("daNoiChangThu"), className: "whitespace-nowrap text-right", mobile: "hide", cell: (r) => (r.direction === "IN" ? money(f, r.legAmount) : EMPTY) },
     ...(canManage
       ? [{ key: "act", header: tr("thaoTac"), mobile: "meta" as const, cell: (r: BankRow) => <RowActions label={r.code} onEdit={() => setEditing({ row: r })} onDelete={() => deleteFinBankTransaction(r.id)} /> }]
       : []),
@@ -560,6 +588,7 @@ export function BankTab({ rows, canManage, inFrame }: { rows: BankRow[]; canMana
           { value: "OUT", label: tr("ra") },
         ]}
         inFrame={inFrame}
+        noResultsTitle={tr("khongCoKetQuaBoLoc")}
       />
       {editing && <BankFormDialog open initial={editing.row} onClose={() => setEditing(null)} />}
     </>

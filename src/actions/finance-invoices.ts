@@ -13,6 +13,7 @@ import { assertLegBank } from "@/lib/finance/finance-guards";
 import { FIN_MSG, idSchema, invoiceSchema, legSchema, parseFinanceInput, type InvoiceInput } from "@/lib/finance/finance-model";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 import { DATA_SOURCE_OS } from "@/lib/finance/invoice-sheet03-model";
+import { assertDocHasNoMatches, legLegacyRef, removeLegacyMatch, syncLegMatch } from "@/lib/finance/bank-match-sync";
 
 // Hóa đơn INV-YYYY-### + Chặng thu (OGS-69). Chỉ finance.manage. Mọi lệnh ghi chạy trong 1 giao dịch, kiểm khóa kỳ trong giao dịch:
 //  - Hóa đơn theo issueDate (cũ + mới), chặng theo date (cũ + mới).
@@ -22,6 +23,8 @@ import { DATA_SOURCE_OS } from "@/lib/finance/invoice-sheet03-model";
 //    Gửi lại cùng client_request_id → trả hóa đơn đã tạo, không tạo thêm, không tốn mã (finance-idempotency.ts).
 //  - Chặng: chỉ chặng có đích OGS được nối BNK (chiều Vào); tổng các chặng nối 1 BNK ≤ số tiền BNK. Tổng chặng về OGS vượt
 //    tiền gồm VAT → vẫn lưu, trả cảnh báo.
+//  - OGS-250: chặng nối BNK ↔ 1 dòng khớp "OS (cũ)" ở Đối soát (bank-match-sync.ts) — lưu / xoá chặng thì dòng khớp đổi theo. Hóa đơn còn
+//    dòng khớp Thủ công → không xoá được.
 
 type Tx = Prisma.TransactionClient;
 
@@ -103,6 +106,7 @@ export async function deleteFinInvoice(id: unknown): Promise<void> {
     const old = await tx.finInvoice.findUnique({ where: { id: invoiceId }, select: { issueDate: true, _count: { select: { legs: true } } } });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     if (old._count.legs > 0) throw new ActionError(FIN_MSG.deleteInvoice);
+    await assertDocHasNoMatches(tx, { invoiceId });
     await assertPeriodsOpen(tx, [old.issueDate]);
     await tx.finInvoice.delete({ where: { id: invoiceId } });
   });
@@ -137,6 +141,7 @@ export async function createFinInvoiceLeg(invoiceId: unknown, input: unknown): P
     await assertPeriodsOpen(tx, [data.date]);
     if (data.bankTransactionId) await assertLegBank(tx, data.bankTransactionId, data.amount);
     const leg = await tx.finInvoiceLeg.create({ data: { ...data, invoiceId: invId, createdById: session.user.id }, select: { id: true } });
+    await syncLegMatch(tx, leg.id, session.user.id);
     return { id: leg.id, warning: await overReceivedWarning(tx, invId) };
   });
   revalidatePath("/finance", "layout");
@@ -144,7 +149,7 @@ export async function createFinInvoiceLeg(invoiceId: unknown, input: unknown): P
 }
 
 export async function updateFinInvoiceLeg(legId: unknown, input: unknown): Promise<LegSaveResult> {
-  await requireFinanceManage();
+  const { session } = await requireFinanceManage();
   const id = parseFinanceInput(idSchema, legId);
   const data = parseFinanceInput(legSchema, input);
   const result = await db.$transaction(async (tx) => {
@@ -153,6 +158,7 @@ export async function updateFinInvoiceLeg(legId: unknown, input: unknown): Promi
     await assertPeriodsOpen(tx, [old.date, data.date]);
     if (data.bankTransactionId) await assertLegBank(tx, data.bankTransactionId, data.amount, id);
     await tx.finInvoiceLeg.update({ where: { id }, data });
+    await syncLegMatch(tx, id, session.user.id);
     return { id, warning: await overReceivedWarning(tx, old.invoiceId) };
   });
   revalidatePath("/finance", "layout");
@@ -166,6 +172,7 @@ export async function deleteFinInvoiceLeg(legId: unknown): Promise<void> {
     const old = await tx.finInvoiceLeg.findUnique({ where: { id }, select: { date: true } });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     await assertPeriodsOpen(tx, [old.date]);
+    await removeLegacyMatch(tx, legLegacyRef(id));
     await tx.finInvoiceLeg.delete({ where: { id } });
   });
   revalidatePath("/finance", "layout");

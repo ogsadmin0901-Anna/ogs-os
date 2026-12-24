@@ -249,6 +249,48 @@ async function seedBase() {
       await expense("2027-02-10", { vendorId: v2.id, costCenterId: ccId("CC01"), contractId: conB.id, description: "Chi phí giả triển khai B", amountExVat: 20 * MILLION, vatRate: 10, bankTransactionId: bOut2.id });
       await expense("2027-03-03", { vendorId: v1.id, costCenterId: ccId("CC04"), description: "Chi phí giả hành chính", amountExVat: 5 * MILLION, vatRate: 0 });
 
+      // ---------- OGS-250: dòng khớp "OS (cũ)" cho mọi liên kết chặng thu / khoản chi → giao dịch NH (như file SQL chuyển dữ liệu) ----------
+      const linkedLegs = await tx.finInvoiceLeg.findMany({
+        where: { bankTransactionId: { not: null } },
+        select: { id: true, amount: true, bankTransactionId: true, invoice: { select: { id: true, code: true } } },
+        orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+      });
+      for (const l of linkedLegs) {
+        await tx.finBankMatch.create({
+          data: {
+            code: await nextFinanceCode(tx, "MAT"),
+            bankTransactionId: l.bankTransactionId!,
+            docType: "INV",
+            docCode: l.invoice.code,
+            invoiceId: l.invoice.id,
+            amount: l.amount,
+            source: "OS (cũ)",
+            legacyRef: `leg:${l.id}`,
+            createdById: by,
+          },
+        });
+      }
+      const linkedExpenses = await tx.finExpense.findMany({
+        where: { bankTransactionId: { not: null } },
+        select: { id: true, code: true, amountExVat: true, vatRate: true, bankTransactionId: true },
+        orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+      });
+      for (const e of linkedExpenses) {
+        await tx.finBankMatch.create({
+          data: {
+            code: await nextFinanceCode(tx, "MAT"),
+            bankTransactionId: e.bankTransactionId!,
+            docType: "EXP",
+            docCode: e.code,
+            expenseId: e.id,
+            amount: Math.round((Number(e.amountExVat) * (100 + Number(e.vatRate))) / 100),
+            source: "OS (cũ)",
+            legacyRef: `exp:${e.id}`,
+            createdById: by,
+          },
+        });
+      }
+
       return { customers, projects: projects.length };
     },
     { timeout: 60_000 },

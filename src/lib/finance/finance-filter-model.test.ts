@@ -65,11 +65,11 @@ test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có tr�
   assert.deepEqual(filterFieldsOf({ tab: "expense", sub: "expenses" }), { scope: true, status: "expense", dates: true });
   assert.deepEqual(filterFieldsOf({ tab: "bank", sub: null }), { scope: false, status: null, dates: true });
   assert.deepEqual(filterFieldsOf({ tab: "pnl", sub: "report" }), { scope: true, status: null, dates: false });
-  // OGS-202: Bank Reconciliation lọc Line Status + From–To; AR & AP Tracker lọc Client / Brand (tuổi nợ tính tới hôm nay).
-  assert.deepEqual(filterFieldsOf({ tab: "reconciliation", sub: null }), { scope: false, status: "line", dates: true });
+  // OGS-250: Đối soát ngân hàng không bộ lọc; AR & AP Tracker lọc Client / Brand (tuổi nợ tính tới hôm nay — OGS-202).
+  assert.deepEqual(filterFieldsOf({ tab: "reconciliation", sub: null }), { scope: false, status: null, dates: false });
   assert.deepEqual(filterFieldsOf({ tab: "arap", sub: null }), { scope: true, status: null, dates: false });
   assert.deepEqual(filterFieldsOf({ tab: "model2027", sub: null }), { scope: false, status: null, dates: false });
-  assert.deepEqual(statusValues("line"), ["UNMATCHED", "PARTIAL", "MATCHED"]);
+  assert.deepEqual(statusValues("line"), ["MATCHED", "UNMATCHED"]);
   assert.deepEqual(statusValues("invoice"), ["PAID", "OVERDUE", "PARTIAL", "UNPAID"]);
   assert.deepEqual(statusValues("expense"), ["PAID", "UNPAID"]);
   assert.equal(statusValues("contract").length, 8);

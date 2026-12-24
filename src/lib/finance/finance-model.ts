@@ -2,7 +2,6 @@ import { z } from "zod";
 import { ActionError } from "@/lib/action-error";
 import { parseDateOnly } from "@/lib/date-only";
 import {
-  BANK_DIRECTIONS,
   BILLING_FREQUENCIES,
   COLLECTION_ROUTES,
   ACCEPTED_CONTRACT_STATUSES,
@@ -19,6 +18,8 @@ import {
   type RevenueType,
 } from "@/lib/finance/finance-catalog";
 import type { PaymentStatus } from "@/lib/finance/finance-formulas";
+import type { Sheet05Record, Sheet05Source } from "@/lib/finance/bank-sheet05-model";
+import { DOC_TYPES } from "@/lib/finance/bank-sheet06-model";
 
 // Kiểu dữ liệu + câu báo + kiểm dữ liệu gửi lên các action Finance (OGS-69). THUẦN — server parse lại mọi thứ, không tin client.
 // Test: finance-model.test.ts.
@@ -65,6 +66,15 @@ export const FIN_MSG = {
   subCategoryDuplicate: "Đã có Sub-category này trong Category đã chọn",
   alreadyLocked: "Kỳ này đã chốt",
   notLocked: "Kỳ này đang mở",
+  // OGS-250 — Giao dịch ngân hàng (sheet 05) + Đối soát (sheet 06).
+  bankHasMatches: "Giao dịch đang có dòng đối soát, xóa dòng khớp trước",
+  docHasMatches: "Chứng từ đang có dòng đối soát, xóa dòng khớp trước",
+  bankCodeTaken: "Bank_Txn_ID này đã có — nhập mã khác",
+  bankInOutBoth: "Một giao dịch chỉ có Money In hoặc Money Out",
+  matchAmountPositive: "Amount matched phải lớn hơn 0",
+  matchDocNotFound: "Không tìm thấy chứng từ {code} — Doc Type INV / EXP phải là hóa đơn / khoản chi có thật",
+  matchBankNotFound: "Không tìm thấy giao dịch ngân hàng",
+  matchLegacyLocked: "Dòng chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
 } as const;
 
 export interface FinanceViewer {
@@ -213,19 +223,12 @@ export interface ExpenseRow {
   pitAmount: number;
 }
 
-export interface BankRow {
-  id: string;
-  code: string;
-  date: string;
-  direction: string;
-  amount: number;
-  account: string | null;
-  counterparty: string | null;
-  content: string | null;
-  reference: string | null;
-  /** Tổng tiền các chặng thu đã nối. */
+/** OGS-250: 1 giao dịch NH = dữ liệu lưu (Sheet05Source) + 25 cột sheet 05 đã tính (bank-sheet05-model.ts). */
+export interface BankRow extends Sheet05Source {
+  sheet: Sheet05Record;
+  /** Tổng tiền các chặng thu đã nối (cột OS "Đã nối chặng thu" — cuối bảng, chờ Anna chốt). */
   legAmount: number;
-  /** Số chặng thu + khoản chi đang nối. */
+  /** Số chặng thu + khoản chi + dòng khớp đang nối. */
   linkCount: number;
 }
 
@@ -537,16 +540,69 @@ export const subCategorySchema = z.object({
 });
 export type SubCategoryInput = z.infer<typeof subCategorySchema>;
 
-export const bankSchema = z.object({
-  date: requiredDay("Ngày giao dịch"),
-  direction: oneOf(BANK_DIRECTIONS, "Chiều"),
-  amount: money("Số tiền"),
-  account: text(120, "Tài khoản"),
-  counterparty: text(200, "Đối tác giao dịch"),
-  content: text(2000, "Nội dung"),
-  reference: text(120, "Mã tham chiếu"),
-});
+/** Tiền VND tuỳ chọn ≥ 0 (null = trống). */
+const optionalMoney = (label: string) => money(label).nullish().transform((v) => (v === undefined ? null : v));
+/** Số dư (có thể âm), tuỳ chọn. */
+const optionalSignedMoney = (label: string) =>
+  z
+    .number({ error: `${label} phải là số` })
+    .int(`${label} phải là số nguyên (đồng)`)
+    .min(-MAX_MONEY, `${label} quá lớn`)
+    .max(MAX_MONEY, `${label} quá lớn`)
+    .nullish()
+    .transform((v) => (v === undefined ? null : v));
+
+/**
+ * OGS-250: form Thêm / Sửa giao dịch NH = các cột nhập của sheet 05 (A, C–N, Phân loại dòng tiền, Review flag, Ghi chú). Tên trường báo lỗi
+ * theo tên cột sheet. Bank_Txn_ID trống: tạo → tự cấp mã, sửa → giữ mã cũ.
+ */
+export const bankSchema = z
+  .object({
+    code: text(20, "Bank_Txn_ID"),
+    date: requiredDay("Transaction Date"),
+    txnTime: text(20, "Thời gian lệnh"),
+    reference: text(120, "Reference Number"),
+    counterBank: text(200, "Ngân hàng đối ứng"),
+    counterAccount: text(60, "TK đối ứng"),
+    counterparty: text(200, "Tên đối ứng"),
+    content: text(2000, "Description"),
+    moneyIn: money("Money In"),
+    moneyOut: money("Money Out"),
+    fee: optionalMoney("Phí"),
+    feeVat: optionalMoney("VAT phí"),
+    statementBalance: optionalSignedMoney("Running Balance (sao kê)"),
+    cashflowCategory: text(120, "Phân loại dòng tiền"),
+    reviewFlag: text(120, "Review flag"),
+    note: text(4000, "Ghi chú"),
+  })
+  .superRefine((v, ctx) => {
+    if (v.moneyIn > 0 && v.moneyOut > 0) ctx.addIssue({ code: "custom", message: FIN_MSG.bankInOutBoth, path: ["moneyOut"] });
+  });
 export type BankInput = z.infer<typeof bankSchema>;
+
+/** OGS-250: thêm / sửa 1 dòng khớp (bảng A sheet 06). Doc_ID của INV / EXP = mã hóa đơn / khoản chi (máy chủ tra lại). */
+export const bankMatchSchema = z.object({
+  bankTransactionId: requiredId("Bank_Txn_ID"),
+  docType: oneOf(DOC_TYPES, "Doc Type"),
+  docCode: requiredText(60, "Doc_ID"),
+  amount: z
+    .number({ error: "Amount matched phải là số" })
+    .int("Amount matched phải là số nguyên (đồng)")
+    .max(MAX_MONEY, "Amount matched quá lớn")
+    .refine((v) => v > 0, FIN_MSG.matchAmountPositive),
+  note: text(4000, "Ghi chú"),
+});
+export type BankMatchInput = z.infer<typeof bankMatchSchema>;
+
+/** OGS-250: 4 số "(sao kê)" của 1 tháng (bảng B sheet 06). Trống = chưa nhập. */
+export const bankMonthSchema = z.object({
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Kỳ không hợp lệ"),
+  opening: optionalSignedMoney("Opening (sao kê)"),
+  totalCredit: optionalMoney("Tổng ghi có (sao kê)"),
+  totalDebit: optionalMoney("Tổng ghi nợ (sao kê, chưa gồm phí)"),
+  closing: optionalSignedMoney("Closing (sao kê)"),
+});
+export type BankMonthInput = z.infer<typeof bankMonthSchema>;
 
 export const idSchema = z.string().regex(ID_RE, "Mã không hợp lệ");
 

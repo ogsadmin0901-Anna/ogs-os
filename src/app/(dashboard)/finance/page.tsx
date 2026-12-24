@@ -10,7 +10,6 @@ import { FinanceDashboard } from "@/components/finance/finance-dashboard";
 import { FinanceTasksTab } from "@/components/finance/finance-tasks-tab";
 import { ArApTab, ReconciliationTab } from "@/components/finance/recon-arap-tabs";
 import { canViewFinanceRecon, financeViewerOf } from "@/lib/finance/finance-access";
-import { isLineStatus } from "@/lib/finance/finance-formulas";
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
@@ -99,6 +98,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
         newExpenseHref: viewer.canManage ? newHref("expense", "expenses") : null,
         // OGS-249: Nhập Excel hóa đơn — ai được Nhập Thu thì được nhập.
         importInvoices: viewer.canManage && loc.tab === "revenue" && loc.sub === "invoices",
+        // OGS-250: Nhập sao kê Excel (file theo cột sheet 05) — chỉ finance.manage, tab Giao dịch ngân hàng.
+        importBank: viewer.canManage && loc.tab === "bank",
       }}
       tabs={tabs}
       activeTab={loc.tab}
@@ -158,7 +159,8 @@ async function renderTab(
     case "bank":
       return <BankTab rows={await loadBankRowsFor(filters)} canManage={canManage} inFrame />;
     case "reconciliation": {
-      const view = await loadReconciliation({ from: filters.from, to: filters.to, status: isLineStatus(filters.status) ? filters.status : null });
+      // OGS-250: bảng A + bảng B của sheet 06, không bộ lọc. Lựa chọn của form thêm dòng khớp chỉ nạp khi có finance.manage.
+      const view = await loadReconciliation({ withOptions: canManage });
       return <ReconciliationTab view={view} canManage={canManage} />;
     }
     case "arap":
