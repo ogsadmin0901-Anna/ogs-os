@@ -132,6 +132,17 @@ export const VI_EXCEL_KEEP_PHRASES: readonly string[] = [
   "Match_ID",
   "Bank_Txn_ID",
   "Doc_ID",
+  // OGS-250: sheet 05 / 06 của file FO (Nhập sao kê Excel, Đối soát ngân hàng) — tên cột giữ nguyên như sheet
+  "sheet 05 Bank Transactions",
+  "Transaction Date",
+  "Money In",
+  "Money Out",
+  "Doc Type",
+  "Amount matched",
+  "Opening",
+  // OGS-250: dòng P&L theo Mockup / sheet 08 (Anna chốt 24/12 17:59) — chữ giữ nguyên như sheet
+  "không gồm delivery",
+  "kỳ đã Paid",
   // Cột file HR Master / SALES Master
   "Emp_ID",
   "Customer_ID",

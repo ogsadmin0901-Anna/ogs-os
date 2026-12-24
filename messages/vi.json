@@ -3483,7 +3483,10 @@
         "co": "Có",
         "khong": "Không",
         "ghiPnlGoiY": "Chọn Không cho tài khoản không vào P&L (vd 334, 3383, 3335, 3331, 242).",
-        "daThemSubCategory": "Đã thêm {name}"
+        "daThemSubCategory": "Đã thêm {name}",
+        "maTuCap": "Trống = tự cấp mã",
+        "gioVd": "vd 09:15:02",
+        "motChieuGoiY": "Mỗi giao dịch chỉ nhập Money In hoặc Money Out. Giao dịch tạo tay có Nguồn file là OS."
       },
       "financeTabs": {
         "dong": "{length} / {length2} dòng",
@@ -3683,27 +3686,27 @@
         "conNua": "Còn {n} việc nữa — thu hẹp bộ lọc để xem"
       },
       "recon": {
-        "tieuDe": "Bảng đối soát MAT",
-        "dong": "{count} dòng · {banks} giao dịch NH trong khoảng ngày",
-        "chiDeXem": "Bảng chỉ để xem. Nối chặng thu với giao dịch NH ở trang hóa đơn; nối khoản chi ở hộp sửa khoản chi.",
-        "biCat": "Khoảng ngày có quá nhiều giao dịch NH — chỉ hiện các giao dịch mới nhất. Thu hẹp Từ ngày – Đến ngày để xem hết.",
         "mo": "Mở",
-        "cot": {
-          "matchId": "Match_ID",
-          "bankTxnId": "Bank_Txn_ID",
-          "docType": "Doc Type",
-          "docId": "Doc_ID",
-          "amountMatched": "Amount matched",
-          "lineStatus": "Line Status"
-        },
+        "bangA": "Bảng A · Dòng khớp",
+        "soDong": "{count} dòng",
+        "themDongKhop": "Thêm dòng khớp",
+        "thamSo": "Tham số đối soát: sai số tiền cho phép 1 ₫ · sai lệch ngày cho phép 7 ngày. Dòng Nguồn khớp OS (cũ) chuyển từ việc nối chặng thu / khoản chi với giao dịch ngân hàng.",
+        "xoaDongCu": "Dòng này chuyển từ liên kết cũ — xóa sẽ gỡ giao dịch ngân hàng khỏi chặng thu / khoản chi tương ứng (Đã thu / Đã trả đổi theo).",
+        "dongCuChiSuaGhiChu": "Dòng chuyển từ liên kết cũ: chỉ sửa được Ghi chú. Đổi số tiền hay chứng từ ở chặng thu (trang hóa đơn) hoặc ở khoản chi.",
+        "daLuu": "Đã lưu dòng khớp",
+        "docIdTuDo": "Nhập mã chứng từ",
+        "bangBGoiY": "Nhập 4 số theo sao kê từng tháng (Opening tháng 2026-01 là số dư đầu kỳ 01/01/2026); các cột còn lại tự tính từ giao dịch ngân hàng.",
+        "daLuuThang": "Đã lưu số sao kê tháng {month}",
         "docType": {
-          "INVOICE": "Hóa đơn",
-          "EXPENSE": "Khoản chi"
+          "INV": "Hóa đơn",
+          "EXP": "Khoản chi",
+          "CAP": "Góp vốn",
+          "TD": "Tiền gửi kỳ hạn",
+          "OTH": "Khác"
         },
         "lineStatus": {
-          "UNMATCHED": "Chưa khớp",
-          "PARTIAL": "Khớp một phần",
-          "MATCHED": "Đã khớp"
+          "MATCHED": "Khớp",
+          "UNMATCHED": "Chưa khớp"
         }
       },
       "arap": {
@@ -3923,6 +3926,63 @@
           "periodLocked": "Kỳ {value} đã chốt, không tạo được hóa đơn trong kỳ này",
           "textTooLong": "{col} quá dài (tối đa {value} ký tự)",
           "badLink": "{col}: đường link không hợp lệ"
+        }
+      },
+      "bankImport": {
+        "nutNhap": "Nhập sao kê Excel",
+        "tieuDe": "Nhập sao kê Excel — Giao dịch ngân hàng",
+        "goiY": "Chọn file theo cột của sheet 05 Bank Transactions (dán sao kê vào đúng các cột đó; hàng tiêu đề nằm trong 30 hàng đầu). Dòng Mới được lưu; dòng Trùng (Bank_Txn_ID đã có, hoặc cùng ngày, số tham chiếu, số tiền với giao dịch đã có) không ghi đè. Có dòng Lỗi thì không lưu dòng nào.",
+        "chonFile": "Chọn file",
+        "chonFileKhac": "Chọn file khác",
+        "dangDoc": "Đang đọc file…",
+        "dem": "Mới {new} · Trùng {dup} · Lỗi {error}",
+        "loc": "Nhãn",
+        "tatCa": "Tất cả nhãn",
+        "label": {
+          "NEW": "Mới",
+          "DUP": "Trùng",
+          "ERROR": "Lỗi"
+        },
+        "cot": {
+          "dong": "Dòng",
+          "nhan": "Nhãn",
+          "chiTiet": "Chi tiết"
+        },
+        "tuCap": "(tự cấp mã)",
+        "seTao": "Sẽ lưu giao dịch mới",
+        "trungMa": "Trùng Bank_Txn_ID {code} đã có — không ghi đè",
+        "trungKey": "Trùng giao dịch {code} đã có (cùng ngày, số tham chiếu, số tiền) — không ghi đè",
+        "lech": "Lệch {col}: file {file} · OS {os}",
+        "trong": "(trống)",
+        "seLuuSo": "Sẽ lưu {count} giao dịch mới. Dòng Trùng không được ghi.",
+        "khongCoDongMoi": "Không có dòng Mới để lưu.",
+        "coLoiKhongLuu": "File có dòng Lỗi — sửa file rồi chọn lại, chưa lưu dòng nào.",
+        "khongCoKetQua": "Không có kết quả cho bộ lọc này.",
+        "fileTrong": "File không có dòng dữ liệu nào.",
+        "xacNhan": "Xác nhận",
+        "dangLuu": "Đang lưu…",
+        "huy": "Hủy",
+        "ketQua": "Đã lưu {created} giao dịch mới · {duplicate} dòng trùng bỏ qua",
+        "err": {
+          "needFile": "Chưa chọn file",
+          "tooBig": "File quá lớn (tối đa {max} MB)",
+          "badTemplate": "File không đúng mẫu sheet 05 Bank Transactions (cần hàng tiêu đề có Transaction Date và Money In / Money Out).",
+          "tooManyRows": "File quá nhiều dòng (tối đa {max} dòng)",
+          "changed": "Dữ liệu đã đổi từ lúc xem trước — đã đối chiếu lại, xem rồi bấm Xác nhận lần nữa.",
+          "hasErrors": "File có dòng Lỗi — chưa lưu dòng nào.",
+          "khongDocDuoc": "Không đọc được file, thử lại",
+          "khongLuuDuoc": "Không lưu được giao dịch, thử lại"
+        },
+        "issue": {
+          "idTooLong": "{col} dài quá {value} ký tự",
+          "dateMissing": "Thiếu {col}",
+          "badDate": "{col} không phải ngày: {value}",
+          "badMoney": "{col} không phải số tiền: {value}",
+          "bothInOut": "Một dòng chỉ có Money In hoặc Money Out",
+          "periodLocked": "Kỳ {value} đã chốt — không nhập được",
+          "textTooLong": "{col} dài quá {value} ký tự",
+          "duplicateIdInFile": "Bank_Txn_ID {value} lặp lại trong file",
+          "duplicateKeyInFile": "Trùng một dòng khác trong file (cùng ngày, số tham chiếu, số tiền)"
         }
       }
     },
@@ -5030,7 +5090,10 @@
         "dangLamMoi": "Đang làm mới"
       },
       "overflowMenu": {
-        "thaoTacKhac": "Thao tác khác"
+        "thaoTacKhac": "Thao tác khác",
+        "thaoTacKhacCho": "Thao tác khác: {name}",
+        "sua": "Sửa",
+        "suaCho": "{action}: {name}"
       },
       "filterPanel": {
         "boLoc": "Bộ lọc",
@@ -15112,6 +15175,13 @@
     "canNhapHoTenDauMoi": "Cần nhập Họ tên.",
     "chiCeoVaQuanLyApMauViec": "Chỉ CEO và Quản lý kinh doanh áp được mẫu việc",
     "mauNayDaApChoDuAn": "Mẫu này đã áp cho dự án này, không tạo trùng.",
-    "mauViecKhongThuocNguon": "Mẫu việc không thuộc nguồn tăng trưởng này"
+    "mauViecKhongThuocNguon": "Mẫu việc không thuộc nguồn tăng trưởng này",
+    "giaoDichDangCoDongDoiSoat": "Giao dịch đang có dòng đối soát, xóa dòng khớp trước",
+    "chungTuDangCoDongDoiSoat": "Chứng từ đang có dòng đối soát, xóa dòng khớp trước",
+    "bankTxnIdDaCoNhapMaKhac": "Bank_Txn_ID này đã có — nhập mã khác",
+    "motGiaoDichChiCoTienVaoHoacRa": "Một giao dịch chỉ có Money In hoặc Money Out",
+    "soTienKhopPhaiLonHonKhong": "Amount matched phải lớn hơn 0",
+    "khongTimThayChungTuDoiSoat": "Không tìm thấy chứng từ {code} — Doc Type INV / EXP phải là hóa đơn / khoản chi có thật",
+    "dongLienKetCuChiSuaGhiChu": "Dòng chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi"
   }
 }

@@ -1,26 +1,28 @@
-// Dạng JSON trả ra của API 2 tab Bank Reconciliation + AR & AP Tracker (OGS-202) — THUẦN, snake_case như các API v1 khác. Tiền là số
+// Dạng JSON trả ra của API 2 tab Bank Reconciliation (OGS-250: bảng A dòng khớp) + AR & AP Tracker (OGS-202) — THUẦN, snake_case như các API v1 khác. Tiền là số
 // nguyên ₫, ngày "YYYY-MM-DD". Test: recon-arap-api.test.ts.
 
-import type { AgingView, MatRow } from "@/lib/finance/finance-formulas";
+import type { AgingView } from "@/lib/finance/finance-formulas";
+import { MATCH_STATUS, type MatchRow } from "@/lib/finance/bank-sheet06-model";
 
 export interface MatRowApi {
-  match_id: string | null;
+  match_id: string;
   bank_txn_id: string;
-  doc_type: "INVOICE" | "EXPENSE" | null;
-  doc_id: string | null;
-  amount_matched: number | null;
+  doc_type: string;
+  doc_id: string;
+  amount_matched: number;
+  /** MATCHED ("Khớp") | UNMATCHED ("Chưa khớp"). */
   line_status: string;
 }
 
-/** 1 dòng MAT — đúng 6 cột của bảng, đúng thứ tự (Match_ID, Bank_Txn_ID, Doc Type, Doc_ID, Amount matched, Line Status). */
-export function matRowApiDto(r: MatRow): MatRowApi {
+/** 1 dòng khớp (bảng A sheet 06 — OGS-250): Match_ID, Bank_Txn_ID, Doc Type, Doc_ID, Amount matched, Line Status. */
+export function matRowApiDto(r: MatchRow): MatRowApi {
   return {
-    match_id: r.matchId,
+    match_id: r.code,
     bank_txn_id: r.bankCode,
     doc_type: r.docType,
-    doc_id: r.docId,
+    doc_id: r.docCode,
     amount_matched: r.amount,
-    line_status: r.lineStatus,
+    line_status: r.lineStatus === MATCH_STATUS.MATCHED ? "MATCHED" : "UNMATCHED",
   };
 }
 
@@ -33,11 +35,9 @@ export interface ReconciliationApi {
   rows: MatRowApi[];
 }
 
-export function reconciliationApiDto(
-  f: { from: string; to: string; status: string | null },
-  view: { rows: readonly MatRow[]; bankCount: number; truncated: boolean },
-): ReconciliationApi {
-  return { from: f.from, to: f.to, line_status: f.status, bank_count: view.bankCount, truncated: view.truncated, rows: view.rows.map(matRowApiDto) };
+/** bank_count = số giao dịch NH có trong các dòng; truncated luôn false (OGS-250 đọc đủ dòng — giữ trường cho bên gọi cũ). */
+export function reconciliationApiDto(f: { from: string; to: string; status: string | null }, rows: readonly MatchRow[]): ReconciliationApi {
+  return { from: f.from, to: f.to, line_status: f.status, bank_count: new Set(rows.map((r) => r.bankId)).size, truncated: false, rows: rows.map(matRowApiDto) };
 }
 
 export interface AgingApi {

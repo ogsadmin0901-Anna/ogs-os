@@ -78,7 +78,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
     db.finExpense.findMany({
       // OGS-203: khoản chi có Sub-category "Ghi P&L = Không" (334, 3383, 3335, 3331, 242) không vào báo cáo.
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE, expenseWhere),
-      select: { id: true, code: true, date: true, amountExVat: true, contractId: true, costCenter: { select: { code: true } } },
+      select: { id: true, code: true, date: true, amountExVat: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
       orderBy: [{ date: "asc" }, { code: "asc" }],
     }),
     hasContractFilter(filters) ? Promise.resolve([]) : db.finPlanLine.findMany({ where: { month: { in: period.months } }, select: { month: true, lineKey: true, amount: true } }),
@@ -96,7 +96,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
     period,
     filters,
     invoices: invoices.map((i) => ({ amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
-    expenses: expenses.map((e) => ({ amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null })),
+    expenses: expenses.map((e) => ({ amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
     plan: plan.map((p) => ({ month: p.month, lineKey: p.lineKey, amount: num(p.amount) })),
   });
   const check = totals ? checkTotals(report.actuals, num(totals[0]._sum.amountExVat), num(totals[1]._sum.amountExVat)) : null;

@@ -11,6 +11,7 @@ import { expenseSchema, FIN_MSG, idSchema, parseFinanceInput, subCategorySchema,
 import { pitAmountOf } from "@/lib/finance/finance-catalog";
 import { createOnce, isUniqueViolationError } from "@/lib/finance/finance-idempotency";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
+import { assertDocHasNoMatches, expenseLegacyRef, removeLegacyMatch, syncExpenseMatch } from "@/lib/finance/bank-match-sync";
 
 // Khoản chi EXP-YYYY-#### (OGS-69). Chỉ finance.manage. Gắn hợp đồng (tùy chọn) → tính vào COGS của hợp đồng đó.
 // BNK tùy chọn, phải chiều Ra. Khóa kỳ theo date (cũ + mới), kiểm trong cùng giao dịch ghi.
@@ -18,6 +19,8 @@ import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 // xoá được); Sub-category phải thuộc Category và đang dùng (giữ nguyên Sub-category cũ đã ngừng thì vẫn lưu được). PIT % 0 / 10, tiền PIT
 // máy chủ tự tính. Gửi lại cùng client_request_id → trả khoản chi đã tạo, không tạo thêm, không tốn mã (finance-idempotency.ts).
 // Thêm Sub-category (popup "+ Thêm mới"): chỉ finance.manage, trùng tên trong cùng Category → "Đã có".
+// OGS-250: khoản chi nối BNK ↔ 1 dòng khớp "OS (cũ)" ở Đối soát (bank-match-sync.ts) — lưu / xoá khoản chi thì dòng khớp đổi theo. Khoản chi
+// còn dòng khớp Thủ công → không xoá được.
 
 type Tx = Prisma.TransactionClient;
 
@@ -67,10 +70,12 @@ export async function createFinExpense(input: unknown): Promise<{ id: string; co
         await assertPeriodsOpen(tx, [data.date]);
         await assertExpenseRefs(tx, data, null);
         const code = await nextFinanceCode(tx, "EXP");
-        return tx.finExpense.create({
+        const row = await tx.finExpense.create({
           data: { ...expenseData(data), code, clientRequestId: data.clientRequestId, createdById: session.user.id },
           select: { id: true, code: true },
         });
+        await syncExpenseMatch(tx, row.id, session.user.id);
+        return row;
       }),
     isUniqueViolation: isUniqueViolationError,
   });
@@ -79,7 +84,7 @@ export async function createFinExpense(input: unknown): Promise<{ id: string; co
 }
 
 export async function updateFinExpense(id: unknown, input: unknown): Promise<void> {
-  await requireFinanceManage();
+  const { session } = await requireFinanceManage();
   const expenseId = parseFinanceInput(idSchema, id);
   const data = parseFinanceInput(expenseSchema, input);
   await db.$transaction(async (tx) => {
@@ -88,6 +93,7 @@ export async function updateFinExpense(id: unknown, input: unknown): Promise<voi
     await assertPeriodsOpen(tx, [old.date, data.date]);
     await assertExpenseRefs(tx, data, old);
     await tx.finExpense.update({ where: { id: expenseId }, data: expenseData(data) });
+    await syncExpenseMatch(tx, expenseId, session.user.id);
   });
   revalidatePath("/finance", "layout");
 }
@@ -123,6 +129,8 @@ export async function deleteFinExpense(id: unknown): Promise<void> {
     const old = await tx.finExpense.findUnique({ where: { id: expenseId }, select: { date: true } });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     await assertPeriodsOpen(tx, [old.date]);
+    await removeLegacyMatch(tx, expenseLegacyRef(expenseId));
+    await assertDocHasNoMatches(tx, { expenseId });
     await tx.finExpense.delete({ where: { id: expenseId } });
   });
   revalidatePath("/finance", "layout");

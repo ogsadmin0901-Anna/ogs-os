@@ -66,3 +66,35 @@ test("OGS-201: mục xem trước thu quyền Finance của HR cũ dùng ĐÚNG 
     assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
   }
 });
+
+test("OGS-250: mục xem trước dòng khớp OS (cũ) dùng ĐÚNG nguồn + thứ tự + mã MAT của câu INSERT trong file SQL, chỉ đọc, không áp bằng lệnh", async () => {
+  const { OGS250_CONVERSIONS, OGS250_SQL_FILE, OGS250_LEGACY_SOURCE, OGS250_LEGACY_ORDER, OGS250_MAT_CODE } = await import("./data-fix-ogs250");
+  const file = readFileSync(path.join(process.cwd(), OGS250_SQL_FILE), "utf8");
+  const code = file.replace(/--[^\n]*/g, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  assert.ok(norm(code).includes(norm(OGS250_LEGACY_SOURCE)), "nguồn của câu INSERT khác mục xem trước");
+  assert.ok(norm(code).includes(norm(OGS250_LEGACY_ORDER)), "thứ tự đánh số MAT khác mục xem trước");
+  assert.ok(norm(code).includes(norm(OGS250_MAT_CODE)), "mã MAT khác mục xem trước");
+  // Chỉ THÊM dòng: không UPDATE dòng cũ (ngoài ON CONFLICT của bộ đếm), không DELETE / DROP, không BEGIN / COMMIT.
+  assert.doesNotMatch(code, /^\s*(UPDATE|DELETE)\b/im);
+  assert.doesNotMatch(code, /\b(DROP|TRUNCATE|BEGIN;|COMMIT)\b/i);
+  assert.equal([...code.matchAll(/^INSERT INTO "fin_bank_match"/gm)].length, 1);
+  assert.match(code, /'OS \(cũ\)'/);
+  assert.match(code, /WHERE NOT EXISTS \(SELECT 1 FROM "fin_bank_match" m WHERE m\."legacy_ref" = s\."legacy_ref"\)/);
+  assert.equal(OGS250_CONVERSIONS.length, 1);
+  for (const c of OGS250_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === OGS250_SQL_FILE && c.proposalSqlBeforePush);
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    assert.equal(previewOnlyConversionOf(c.field.table, c.field.column), c);
+    for (const q of [c.proposalSql, c.proposalSqlBeforePush!]) {
+      assert.doesNotMatch(q, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+      assert.ok(norm(q).includes(norm(OGS250_LEGACY_SOURCE)) && norm(q).includes(norm(OGS250_LEGACY_ORDER)));
+    }
+    // Sau db push: bỏ dòng đã chuyển → file đã chạy thì 0 dòng. Trước db push: chưa có bảng fin_bank_match → không đọc bảng đó.
+    assert.match(c.proposalSql, /NOT EXISTS \(SELECT 1 FROM "fin_bank_match"/);
+    assert.doesNotMatch(c.proposalSqlBeforePush!, /fin_bank_match/);
+  }
+  const rollback = readFileSync(path.join(process.cwd(), "prisma/sql/manual/2026-12-24-ogs250-bank-match-rollback.sql"), "utf8");
+  assert.match(rollback, /DELETE FROM "fin_bank_match" WHERE "source" = 'OS \(cũ\)' AND "legacy_ref" IS NOT NULL;/);
+});

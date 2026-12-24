@@ -2244,6 +2244,8 @@ model User {
   finExpensesCreated             FinExpense[]            @relation("FinExpenseCreator")
   finExpenseSubCategoriesCreated FinExpenseSubCategory[] @relation("FinExpenseSubCategoryCreator")
   finBankTxnsCreated             FinBankTransaction[]    @relation("FinBankTransactionCreator")
+  finBankMatchesCreated          FinBankMatch[]          @relation("FinBankMatchCreator")
+  finBankMonthStatementsEdited   FinBankMonthStatement[] @relation("FinBankMonthStatementEditor")
   finPeriodLocks                 FinPeriodLock[]         @relation("FinPeriodLockBy")
   finPeriodLockLogs              FinPeriodLockLog[]      @relation("FinPeriodLockLogActor")
 
@@ -6168,7 +6170,8 @@ model FinInvoice {
   createdAt       DateTime          @default(now()) @db.Timestamptz()
   updatedAt       DateTime          @updatedAt @db.Timestamptz()
 
-  legs FinInvoiceLeg[]
+  legs        FinInvoiceLeg[]
+  bankMatches FinBankMatch[]
 
   @@index([contractId])
   @@index([customerId])
@@ -6239,6 +6242,8 @@ model FinExpense {
   createdAt         DateTime               @default(now()) @db.Timestamptz()
   updatedAt         DateTime               @updatedAt @db.Timestamptz()
 
+  bankMatches FinBankMatch[]
+
   @@index([date])
   @@index([vendorId])
   @@index([costCenterId])
@@ -6289,27 +6294,96 @@ model FinExpenseSubCategory {
 }
 
 /// Giao dịch ngân hàng BNK-YYYY-#### — direction IN (Vào) | OUT (Ra). Khóa kỳ theo date.
+/// OGS-250 (sheet "05 Bank Transactions", 25 cột — src/lib/finance/bank-sheet05-model.ts): Money In / Money Out = amount theo direction;
+/// account = Bank Account, reference = Reference Number, counterparty = Tên đối ứng, content = Description. Cột mới trống được (giao dịch
+/// cũ để trống). DB đang chạy: prisma/sql/2026-12-24-ogs250-bank-sheet05-06.sql.
 model FinBankTransaction {
-  id           String   @id @default(cuid(2)) @db.VarChar(30)
-  code         String   @unique @db.VarChar(20)
-  date         DateTime @db.Date
-  direction    String   @db.VarChar(3)
-  amount       Decimal  @default(0) @db.Decimal(18, 0)
-  account      String?  @db.VarChar(120)
-  counterparty String?  @db.VarChar(200)
-  content      String?  @db.Text
-  reference    String?  @db.VarChar(120)
-  createdById  String?  @db.VarChar(30)
-  createdBy    User?    @relation("FinBankTransactionCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt    DateTime @default(now()) @db.Timestamptz()
-  updatedAt    DateTime @updatedAt @db.Timestamptz()
+  id               String   @id @default(cuid(2)) @db.VarChar(30)
+  code             String   @unique @db.VarChar(20)
+  date             DateTime @db.Date
+  direction        String   @db.VarChar(3)
+  amount           Decimal  @default(0) @db.Decimal(18, 0)
+  account          String?  @db.VarChar(120)
+  counterparty     String?  @db.VarChar(200)
+  content          String?  @db.Text
+  reference        String?  @db.VarChar(120)
+  /// OGS-250: Thời gian lệnh (chữ như sao kê, vd "09:15:02").
+  txnTime          String?  @map("txn_time") @db.VarChar(20)
+  /// OGS-250: Ngân hàng đối ứng / TK đối ứng.
+  counterBank      String?  @map("counter_bank") @db.VarChar(200)
+  counterAccount   String?  @map("counter_account") @db.VarChar(60)
+  /// OGS-250: Phí / VAT phí (VND ≥ 0) — trống = 0 khi tính số dư.
+  fee              Decimal? @map("fee") @db.Decimal(18, 0)
+  feeVat           Decimal? @map("fee_vat") @db.Decimal(18, 0)
+  /// OGS-250: Running Balance (sao kê) — số dư ngân hàng in trên sao kê (có thể âm).
+  statementBalance Decimal? @map("statement_balance") @db.Decimal(18, 0)
+  /// OGS-250: Phân loại dòng tiền / Review flag — chữ tự do (khớp nguyên văn với sheet).
+  cashflowCategory String?  @map("cashflow_category") @db.VarChar(120)
+  reviewFlag       String?  @map("review_flag") @db.VarChar(120)
+  note             String?  @db.Text
+  /// OGS-250: Nguồn file — tên file khi Nhập sao kê; tạo tay = "OS"; giao dịch cũ trống.
+  sourceFile       String?  @map("source_file") @db.VarChar(255)
+  createdById      String?  @db.VarChar(30)
+  createdBy        User?    @relation("FinBankTransactionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt        DateTime @default(now()) @db.Timestamptz()
+  updatedAt        DateTime @updatedAt @db.Timestamptz()
 
   legs     FinInvoiceLeg[]
   expenses FinExpense[]
+  matches  FinBankMatch[]
 
   @@index([date])
   @@index([createdById])
   @@map("fin_bank_txn")
+}
+
+/// OGS-250: bảng A của sheet "06 Bank Reconciliation" — 1 dòng khớp MAT-NNNN = 1 giao dịch NH × 1 chứng từ (nhiều – nhiều).
+/// doc_type INV | EXP (phải trỏ hóa đơn / khoản chi có thật — invoice_id / expense_id) | CAP | TD | OTH (Doc_ID tự do — doc_code).
+/// source "Thủ công" (thêm ở tab Đối soát) | "OS (cũ)" (chuyển từ liên kết chặng thu / khoản chi → giao dịch NH; legacy_ref = "leg:<id>" |
+/// "exp:<id>" — giữ khớp 2 chiều với liên kết cũ: src/lib/finance/bank-match-sync.ts). Cột tự tính: src/lib/finance/bank-sheet06-model.ts.
+model FinBankMatch {
+  id                String             @id @default(cuid(2)) @db.VarChar(30)
+  code              String             @unique @db.VarChar(20)
+  bankTransactionId String             @map("bank_txn_id") @db.VarChar(30)
+  bankTransaction   FinBankTransaction @relation(fields: [bankTransactionId], references: [id], onDelete: Restrict)
+  docType           String             @map("doc_type") @db.VarChar(3)
+  docCode           String             @map("doc_code") @db.VarChar(60)
+  invoiceId         String?            @map("invoice_id") @db.VarChar(30)
+  invoice           FinInvoice?        @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  expenseId         String?            @map("expense_id") @db.VarChar(30)
+  expense           FinExpense?        @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  amount            Decimal            @default(0) @db.Decimal(18, 0)
+  source            String             @db.VarChar(20)
+  legacyRef         String?            @unique @map("legacy_ref") @db.VarChar(40)
+  note              String?            @db.Text
+  createdById       String?            @map("created_by_id") @db.VarChar(30)
+  createdBy         User?              @relation("FinBankMatchCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([bankTransactionId])
+  @@index([invoiceId])
+  @@index([expenseId])
+  @@index([createdById])
+  @@map("fin_bank_match")
+}
+
+/// OGS-250: bảng B của sheet 06 "Đối chiếu số dư theo sao kê tháng" — 4 số "(sao kê)" kế toán nhập theo tháng "YYYY-MM". Trống được.
+/// Opening tháng 2026-01 = Số dư đầu kỳ 01/01/2026 (điểm bắt đầu của Running Balance (tính lại) — bank-sheet05-model.ts).
+model FinBankMonthStatement {
+  id          String   @id @default(cuid(2)) @db.VarChar(30)
+  month       String   @unique @db.VarChar(7)
+  opening     Decimal? @db.Decimal(18, 0)
+  totalCredit Decimal? @map("total_credit") @db.Decimal(18, 0)
+  totalDebit  Decimal? @map("total_debit") @db.Decimal(18, 0)
+  closing     Decimal? @db.Decimal(18, 0)
+  updatedById String?  @map("updated_by_id") @db.VarChar(30)
+  updatedBy   User?    @relation("FinBankMonthStatementEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([updatedById])
+  @@map("fin_bank_month_statement")
 }
 
 /// Kỳ đã chốt (FIN-02) — 1 dòng / tháng "YYYY-MM". Mở lại kỳ = xoá dòng.

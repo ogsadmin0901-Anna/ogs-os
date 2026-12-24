@@ -3483,7 +3483,10 @@
         "co": "Yes",
         "khong": "No",
         "ghiPnlGoiY": "Choose No for accounts that stay out of P&L (e.g. 334, 3383, 3335, 3331, 242).",
-        "daThemSubCategory": "Added {name}"
+        "daThemSubCategory": "Added {name}",
+        "maTuCap": "Blank = auto code",
+        "gioVd": "e.g. 09:15:02",
+        "motChieuGoiY": "Each transaction has either Money In or Money Out. Manually created transactions have source file OS."
       },
       "financeTabs": {
         "dong": "{length} / {length2} rows",
@@ -3683,27 +3686,27 @@
         "conNua": "{n} more tasks — narrow the filters to see them"
       },
       "recon": {
-        "tieuDe": "MAT reconciliation table",
-        "dong": "{count} rows · {banks} bank transactions in the date range",
-        "chiDeXem": "View only. Link collection milestones to bank transactions on the invoice page; link expenses in the expense form.",
-        "biCat": "Too many bank transactions in this date range — only the latest are shown. Narrow From – To to see all.",
         "mo": "Open",
-        "cot": {
-          "matchId": "Match_ID",
-          "bankTxnId": "Bank_Txn_ID",
-          "docType": "Doc Type",
-          "docId": "Doc_ID",
-          "amountMatched": "Amount matched",
-          "lineStatus": "Line Status"
-        },
+        "bangA": "Table A · Matches",
+        "soDong": "{count} rows",
+        "themDongKhop": "Add match",
+        "thamSo": "Reconciliation parameters: amount tolerance 1 ₫ · date tolerance 7 days. Legacy rows (old OS links) come from collection legs / expenses linked to bank transactions.",
+        "xoaDongCu": "This row comes from an old link — deleting it unlinks the bank transaction from the collection leg / expense (Collected / Paid change accordingly).",
+        "dongCuChiSuaGhiChu": "Row from an old link: only the note can be edited. Change the amount or document on the collection leg (invoice page) or the expense.",
+        "daLuu": "Match saved",
+        "docIdTuDo": "Enter document code",
+        "bangBGoiY": "Enter the 4 statement figures per month (Opening of 2026-01 is the opening balance on 01/01/2026); the other columns are calculated from bank transactions.",
+        "daLuuThang": "Saved statement figures for {month}",
         "docType": {
-          "INVOICE": "Invoice",
-          "EXPENSE": "Expense"
+          "INV": "Invoice",
+          "EXP": "Expense",
+          "CAP": "Capital contribution",
+          "TD": "Term deposit",
+          "OTH": "Other"
         },
         "lineStatus": {
-          "UNMATCHED": "Unmatched",
-          "PARTIAL": "Partially matched",
-          "MATCHED": "Matched"
+          "MATCHED": "Matched",
+          "UNMATCHED": "Unmatched"
         }
       },
       "arap": {
@@ -3923,6 +3926,63 @@
           "periodLocked": "Period {value} is locked, invoices can't be created in it",
           "textTooLong": "{col} too long (max {value} characters)",
           "badLink": "{col}: invalid link"
+        }
+      },
+      "bankImport": {
+        "nutNhap": "Import bank statement",
+        "tieuDe": "Import bank statement — Bank transactions",
+        "goiY": "Choose a file with the columns of sheet 05 Bank Transactions (paste the statement into those columns; headers within the first 30 rows). New rows are saved; duplicate rows (existing Bank_Txn_ID, or same date, reference and amount as an existing transaction) are never overwritten. If any row has an error, nothing is saved.",
+        "chonFile": "Choose file",
+        "chonFileKhac": "Choose another file",
+        "dangDoc": "Reading file…",
+        "dem": "New {new} · Duplicate {dup} · Error {error}",
+        "loc": "Label",
+        "tatCa": "All labels",
+        "label": {
+          "NEW": "New",
+          "DUP": "Duplicate",
+          "ERROR": "Error"
+        },
+        "cot": {
+          "dong": "Row",
+          "nhan": "Label",
+          "chiTiet": "Details"
+        },
+        "tuCap": "(auto code)",
+        "seTao": "Will save a new transaction",
+        "trungMa": "Bank_Txn_ID {code} already exists — not overwritten",
+        "trungKey": "Same as existing transaction {code} (date, reference, amount) — not overwritten",
+        "lech": "Differs {col}: file {file} · OS {os}",
+        "trong": "(blank)",
+        "seLuuSo": "Will save {count} new transactions. Duplicate rows are not saved.",
+        "khongCoDongMoi": "No new rows to save.",
+        "coLoiKhongLuu": "The file has error rows — fix the file and choose it again; nothing saved yet.",
+        "khongCoKetQua": "No results for this filter.",
+        "fileTrong": "The file has no data rows.",
+        "xacNhan": "Confirm",
+        "dangLuu": "Saving…",
+        "huy": "Cancel",
+        "ketQua": "Saved {created} new transactions · skipped {duplicate} duplicate rows",
+        "err": {
+          "needFile": "No file chosen",
+          "tooBig": "File too large (max {max} MB)",
+          "badTemplate": "The file does not match the sheet 05 Bank Transactions template (needs a header row with Transaction Date and Money In / Money Out).",
+          "tooManyRows": "Too many rows (max {max} rows)",
+          "changed": "Data changed since the preview — compared again, review and press Confirm once more.",
+          "hasErrors": "The file has error rows — nothing saved.",
+          "khongDocDuoc": "Couldn't read the file, try again",
+          "khongLuuDuoc": "Couldn't save the transactions, try again"
+        },
+        "issue": {
+          "idTooLong": "{col} is longer than {value} characters",
+          "dateMissing": "Missing {col}",
+          "badDate": "{col} is not a date: {value}",
+          "badMoney": "{col} is not an amount: {value}",
+          "bothInOut": "A row can only have Money In or Money Out",
+          "periodLocked": "Period {value} is locked — cannot import",
+          "textTooLong": "{col} is longer than {value} characters",
+          "duplicateIdInFile": "Bank_Txn_ID {value} appears more than once in the file",
+          "duplicateKeyInFile": "Same as another row in the file (date, reference, amount)"
         }
       }
     },
@@ -5030,7 +5090,10 @@
         "dangLamMoi": "Refreshing"
       },
       "overflowMenu": {
-        "thaoTacKhac": "More actions"
+        "thaoTacKhac": "More actions",
+        "thaoTacKhacCho": "More actions: {name}",
+        "sua": "Edit",
+        "suaCho": "{action}: {name}"
       },
       "filterPanel": {
         "boLoc": "Filters",
@@ -15112,6 +15175,13 @@
     "canNhapHoTenDauMoi": "Full name is required.",
     "chiCeoVaQuanLyApMauViec": "Only the CEO and commercial managers can apply task templates",
     "mauNayDaApChoDuAn": "This template is already applied to this project — no duplicates created.",
-    "mauViecKhongThuocNguon": "This task template doesn't belong to this growth source"
+    "mauViecKhongThuocNguon": "This task template doesn't belong to this growth source",
+    "giaoDichDangCoDongDoiSoat": "This transaction has reconciliation matches — delete the matches first",
+    "chungTuDangCoDongDoiSoat": "This document has reconciliation matches — delete the matches first",
+    "bankTxnIdDaCoNhapMaKhac": "This Bank_Txn_ID already exists — enter another code",
+    "motGiaoDichChiCoTienVaoHoacRa": "A transaction can only have Money In or Money Out",
+    "soTienKhopPhaiLonHonKhong": "Amount matched must be greater than 0",
+    "khongTimThayChungTuDoiSoat": "Document {code} not found — Doc Type INV / EXP must be an existing invoice / expense",
+    "dongLienKetCuChiSuaGhiChu": "Rows from old links can only change the note — change the amount / document on the collection leg or expense"
   }
 }

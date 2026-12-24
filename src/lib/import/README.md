@@ -176,6 +176,10 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
 - `ogs201-hr-finance-revoke` (OGS-201, **chỉ xem trước**, `data-fix-ogs201.ts`): liệt kê đúng các dòng quyền `finance.view` /
   `finance.manage` của vai trò hệ thống HR mà `prisma/sql/2026-12-21-ogs201-hr-finance-view.sql` sẽ xoá (Giá trị mới trống = xoá), Ghi chú
   có số người đang giữ vai trò HR. Chọn bằng `--only OGS-201`.
+- `ogs250-bank-match-legacy` (OGS-250, **chỉ xem trước**, `data-fix-ogs250.ts`): liệt kê đúng các dòng khớp "OS (cũ)" (MAT-NNNN) mà
+  `prisma/sql/2026-12-24-ogs250-bank-sheet05-06.sql` sẽ THÊM vào `fin_bank_match` từ liên kết cũ chặng thu / khoản chi → giao dịch NH
+  (Mã = BNK, Giá trị mới = MAT · INV/EXP mã chứng từ · số tiền khớp). Liên kết cũ giữ nguyên. Chọn bằng `--only OGS-250`. Hoàn tác:
+  `prisma/sql/manual/2026-12-24-ogs250-bank-match-rollback.sql`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -194,6 +198,7 @@ Thêm lần chuyển mới:
 | `data-fix-conversions.ts` | Danh sách lần chuyển + cột được phép sửa (thuần) |
 | `data-fix-ogs180.ts` | Mục chỉ xem trước của OGS-180 (thuần) |
 | `data-fix-ogs201.ts` | Mục chỉ xem trước của OGS-201 — thu quyền Finance của HR cũ (thuần) |
+| `data-fix-ogs250.ts` | Mục chỉ xem trước của OGS-250 — chuyển liên kết cũ sang bảng Đối soát (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

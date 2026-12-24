@@ -18,6 +18,7 @@ import {
   periodChoices,
   periodKeyOfKind,
   periodLabel,
+  PNL_STRONG_ROWS,
   pnlQuery,
   rowLabel,
   type PeriodKind,
@@ -35,7 +36,6 @@ import { cn } from "@/lib/utils";
 // Xuất CSV / Excel = link tới /api/finance/pnl-export (máy chủ tự kiểm quyền). Chữ VI / EN theo ngôn ngữ chung của người dùng.
 
 const KINDS: PeriodKind[] = ["month", "quarter", "year"];
-const STRONG_ROWS = new Set(["GROSS", "PROFIT"]);
 
 /**
  * `inFrame` (OGS-201): tab P&L của khung 9 tab V6.3 — ô Client / Brand của bộ lọc chung thay ô Khách riêng (ẩn ô Khách); `keep` = tham số
@@ -165,6 +165,7 @@ export function PnlTab({ view, locale, nowIso, inFrame, keep }: { view: PnlView;
               </p>
             )}
             <PnlTable rows={view.report.rows} locale={locale} t={t} />
+            <p className="mt-2 text-[11px] text-slate-500">{t.footNote}</p>
           </>
         )}
       </SectionCard>
@@ -210,7 +211,7 @@ function PnlTable({ rows, locale, t }: { rows: PnlRow[]; locale: FinLocale; t: F
         </thead>
         <tbody>
           {rows.map((r) => {
-            const strong = STRONG_ROWS.has(r.key);
+            const strong = PNL_STRONG_ROWS.has(r.key);
             const diffTone =
               r.diff.t === "num" && r.diff.v !== 0 ? ((r.cost ? r.diff.v < 0 : r.diff.v > 0) ? "text-os-accent" : "text-red-600") : "text-slate-800";
             const td = "px-3 py-2 text-right tabular-nums whitespace-nowrap";
@@ -221,7 +222,6 @@ function PnlTable({ rows, locale, t }: { rows: PnlRow[]; locale: FinLocale; t: F
                   className={cn(
                     "sticky left-0 z-10 px-3 py-2 text-left align-top font-medium text-slate-800",
                     strong ? "bg-os-page font-bold text-os-ink" : "bg-white",
-                    r.key.startsWith("CC:") && "pl-5 font-normal",
                   )}
                 >
                   {rowLabel(r.key, t)}
