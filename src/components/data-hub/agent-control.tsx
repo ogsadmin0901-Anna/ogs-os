@@ -80,9 +80,6 @@ export function AgentDetailPanel({
   const ownerName = detail.profile?.picUserId ? (people.find((x) => x.id === detail.profile?.picUserId)?.name ?? detail.ownerName) : null;
   return (
     <div className="min-w-0" data-agent-detail={bot.id}>
-      <Link href="/data-hub?tab=agents" className="mb-3 inline-flex text-[12px] font-medium text-os-accent hover:underline">
-        {t("ag.back")}
-      </Link>
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[10px] bg-white p-4 shadow-none">
         <UserAvatar name={bot.name} avatarUrl={bot.avatarUrl} className="h-10 w-10 rounded-full text-[13px]" />
         <div className="min-w-0 flex-1">

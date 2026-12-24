@@ -271,7 +271,6 @@
               },
               "spec": {
                 "page": {
-                  "back": "Back",
                   "interactiveSpec": "Interactive Spec",
                   "featureSpec": "Feature spec",
                   "noSpecUploadedYet": "No spec uploaded yet."
@@ -10117,7 +10116,6 @@
         "nhapKhach": "Import customers",
         "caiDatSpace": "Space settings",
         "mauViecDinhKy": "Recurring templates",
-        "danhSachKhongGian": "Space list",
         "khongTimThayKhongGian": "Space not found or has been deleted.",
         "maKhongGian": "Space code",
         "canLaThanhVienDanhMucKhach": "You must be a member of this space to view or edit customer catalogs. Add yourself under Roles & permissions, then reopen this page."

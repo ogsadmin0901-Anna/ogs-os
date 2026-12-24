@@ -130,9 +130,6 @@ export function KpiDetailPanel({ detail, canManage }: { detail: KpiDetailView; c
 
   return (
     <div className="min-w-0" data-kpi-detail={detail.code}>
-      <Link href="/data-hub?tab=kpi" className="mb-3 inline-flex text-[12px] font-medium text-os-accent hover:underline">
-        {t("kpi.back")}
-      </Link>
       {!canManage && <Hint className="mb-3">{t("common.viewOnly")}</Hint>}
 
       <SectionCard

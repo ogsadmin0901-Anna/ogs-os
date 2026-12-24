@@ -231,9 +231,19 @@ test("AC5 — 1 nút duy nhất ở đầu trang (bỏ nút cuối trang); bỏ 
     "src/components/products/product-line-editor.tsx",
     "src/components/company-hub/hub-detail.tsx",
     "src/app/(dashboard)/spaces/[spaceId]/settings/page.tsx",
+    "src/app/(dashboard)/spaces/[spaceId]/settings/layout.tsx",
+    "src/components/commerce/ads-detail.tsx",
+    "src/app/(dashboard)/spaces/[spaceId]/work-items/[itemId]/spec/page.tsx",
+    "src/components/data-hub/agent-control.tsx",
+    "src/components/data-hub/kpi-dictionary.tsx",
   ]) {
     const src = readFileSync(join(root, file), "utf8");
-    assert.doesNotMatch(src, /ArrowLeft|BackLink|quayLaiKhongGian|danhSachNhanVien"\)|veHoSo|← Quay lại/, file);
+    assert.doesNotMatch(src, /ArrowLeft|BackLink|quayLaiKhongGian|danhSachNhanVien"\)|veHoSo|← Quay lại|danhSachKhongGian|"detail\.back"|t\("back"\)/, file);
+  }
+  // Chi tiết agent / KPI: không còn link "← Danh sách …" riêng ở đầu panel; link về danh sách chỉ còn ở màn "không tìm thấy".
+  for (const file of ["src/components/data-hub/agent-control.tsx", "src/components/data-hub/kpi-dictionary.tsx"]) {
+    const src = readFileSync(join(root, file), "utf8");
+    assert.equal(src.match(/<Link href="\/data-hub\?tab=(agents|kpi)"/g)?.length, 1, file);
   }
   const vi = JSON.parse(readFileSync(join(root, "messages", "vi.json"), "utf8"));
   const en = JSON.parse(readFileSync(join(root, "messages", "en.json"), "utf8"));
