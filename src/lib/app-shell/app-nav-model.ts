@@ -47,7 +47,7 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { key: "my-work", num: null, label: "Việc của tôi", href: MY_WORK_HREF, group: "Cá nhân" },
   // OGS-141: mọi việc của công ty (chỉ xem) — ngay dưới Việc của tôi, chỉ người có quyền "Xem tất cả việc" thấy.
   { key: "all-work", num: null, label: "Tất cả việc", href: "/all-work", group: "Điều hành", gate: "allWork" },
-  { key: "crm", num: "01", label: "Khách hàng & CRM", href: "/crm", group: "Khách hàng" },
+  { key: "crm", num: "01", label: "Khách hàng", href: "/crm", group: "Khách hàng" },
   { key: "projects", num: "02", label: "Dự án & Công việc", href: "/projects", group: "Dự án", gate: "projects" },
   { key: "ceo", num: "03", label: "Tổng quan CEO", href: "/ceo", group: "Điều hành", gate: "ceo" },
   { key: "commerce", num: "04", label: "Commerce Operations", href: "/commerce", group: "Commerce", gate: "commerce" },
@@ -73,7 +73,7 @@ export function localizedNavItem<T extends Pick<AppNavItem, "key" | "label" | "g
   return { ...item, label: t(`label.${item.key}`), group: t(`group.${item.key}`) };
 }
 
-/** Tên hiển thị cho người dùng: chỉ chữ ("Khách hàng & CRM"). Số mục (num) chỉ dùng nội bộ, không hiện (OGS-88). */
+/** Tên hiển thị cho người dùng: chỉ chữ ("Khách hàng"). Số mục (num) chỉ dùng nội bộ, không hiện (OGS-88). */
 export function appNavTitle(item: Pick<AppNavItem, "label">): string {
   return item.label;
 }
@@ -251,7 +251,7 @@ const OTHER_PAGE_TITLES: readonly (readonly [path: string, title: string, id: st
 export interface BannerInfo {
   /** Dòng nhỏ phía trên (đã viết hoa ở giao diện): "OGS OS / KHÁCH HÀNG". */
   eyebrow: string;
-  /** "Khách hàng & CRM" — không kèm số mục. */
+  /** "Khách hàng" — không kèm số mục. */
   title: string;
   key: AppNavKey | null;
 }
