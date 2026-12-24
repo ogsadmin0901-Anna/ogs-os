@@ -15,8 +15,25 @@
           "admin": "admin",
           "password": "Password",
           "signingIn": "Signing in...",
-          "signIn": "Sign in"
+          "signIn": "Sign in",
+          "forgotPassword": "Forgot password?"
         }
+      },
+      "forgotPassword": {
+        "title": "Forgot password",
+        "intro": "Enter your username or work email. The request will be sent to an administrator, who will set a temporary password for you.",
+        "identifier": "Username or work email",
+        "send": "Send",
+        "sending": "Sending…",
+        "sentMessage": "If the account exists, the request has been sent to an administrator. Please contact your administrator to get a temporary password.",
+        "backToLogin": "Back to sign in"
+      },
+      "changePassword": {
+        "title": "Change your password to continue",
+        "intro": "An administrator has set a temporary password for your account. Please set a new password before using Ogs OS.",
+        "account": "Account:",
+        "currentIsTemp": "Your current password is the temporary password the administrator gave you.",
+        "signOut": "Sign out"
       }
     },
     "dashboard": {
@@ -4177,7 +4194,9 @@
         "stepPersonal": "Personal",
         "stepAccount": "Login account",
         "nganhDaCoODongKhac": "Industry {industry} on channel {channel} is already in another row",
-        "nganhDaCoOwner": "{industry} on {channel} already has an owner: {owner}"
+        "nganhDaCoOwner": "{industry} on {channel} already has an owner: {owner}",
+        "datLaiMatKhau": "Reset password",
+        "datLaiMatKhauHint": "Set a temporary password; the user must change it when signing in."
       },
       "hrCatalog": {
         "khongCoPhongGoc": "— None (top-level department) —",
@@ -10490,7 +10509,8 @@
         "v63RoleReadonly": "Only the CEO or an Admin can change the role",
         "v63RoleBot": "System accounts don't get a role",
         "v63RoleUpdated": "Changed {name}'s role to {role} — they reload the page to see the new menu",
-        "v63RoleFailed": "Couldn't change the role"
+        "v63RoleFailed": "Couldn't change the role",
+        "resetPassword": "Reset password"
       },
       "userActivity": {
         "column": "Activity",
@@ -10530,6 +10550,19 @@
         "assigning": "Assigning…",
         "assigned": "Assignee changed",
         "assignFailed": "Couldn't reassign the task"
+      },
+      "resetPasswordDialog": {
+        "title": "Reset password",
+        "description": "Set a temporary password for {name} (username: {username}). They will have to change it when they sign in. Give the temporary password to them directly.",
+        "tempPassword": "Temporary password",
+        "confirmPassword": "Re-enter temporary password",
+        "minLength": "At least {min} characters.",
+        "mismatch": "Passwords do not match",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saving": "Saving…",
+        "saved": "Temporary password set. The user will have to change it when signing in",
+        "failed": "Couldn't reset the password"
       }
     },
     "waiting": {
@@ -14522,6 +14555,10 @@
     "draftKhongTimThayFile": "DRAFT file not found",
     "draftChiFileBaoGia": "Only quotation files can be added to Quotation",
     "draftFileDaTaoPhienBan": "This file already created version v{version}",
-    "vaiTroChuaTaoTrenHeThong": "This role hasn't been created in the system yet — ask an admin to run the role SQL file, then try again"
+    "vaiTroChuaTaoTrenHeThong": "This role hasn't been created in the system yet — ask an admin to run the role SQL file, then try again",
+    "matKhauTamToiThieu": "Temporary password must be at least 6 characters",
+    "matKhauTamToiDa": "Temporary password must be at most 200 characters",
+    "matKhauMoiPhaiKhacMatKhauTam": "The new password must be different from the temporary password",
+    "taiKhoanHeThongKhongDatLaiMatKhau": "System (bot) accounts cannot have their password reset"
   }
 }

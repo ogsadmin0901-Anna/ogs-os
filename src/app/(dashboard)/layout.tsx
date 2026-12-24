@@ -39,6 +39,7 @@ import { ChatLocaleProvider } from "@/components/chat/chat-locale";
 import { getChatLocale } from "@/lib/chat/chat-locale-server";
 import { UiThemeSync } from "@/components/theme/ui-theme-sync";
 import { normalizeUiTheme } from "@/lib/ui-theme-model";
+import { CHANGE_PASSWORD_PATH, isSessionRevoked } from "@/lib/users/password-reset-model";
 
 // Khung app theo Mockup V3 (OGS-71) + theme tối giản (OGS-183): thanh trên trắng hết bề ngang (logo · ô tìm 44px · Tạo nhanh · chuông
 // · avatar), bên dưới là sidebar cố định (src/lib/app-shell/app-nav-model.ts / v63-nav-model.ts) và vùng nội dung có breadcrumb + tiêu
@@ -62,11 +63,14 @@ export default async function DashboardLayout({
   // Verify user still exists in DB (handles DB reset, deleted user, locked account)
   const dbUser = await db.user.findUnique({
     where: { id: session.user.id! },
-    select: { id: true, accountStatus: true, name: true, avatarUrl: true, role: true, uiTheme: true }, // name/avatar/role mới nhất (JWT có thể cũ)
+    // name/avatar/role mới nhất (JWT có thể cũ); OGS-236: cờ phải đổi mật khẩu + lúc Admin đặt lại (cắt phiên cũ).
+    select: { id: true, accountStatus: true, name: true, avatarUrl: true, role: true, uiTheme: true, mustChangePassword: true, passwordResetAt: true },
   });
-  if (!dbUser || dbUser.accountStatus === "LOCKED") {
+  if (!dbUser || dbUser.accountStatus === "LOCKED" || isSessionRevoked(session.user.loginAt, dbUser.passwordResetAt)) {
     redirect("/api/force-logout");
   }
+  // OGS-236: Admin / CEO vừa đặt mật khẩu tạm → chỉ vào được màn đổi mật khẩu cho tới khi đổi xong.
+  if (dbUser.mustChangePassword) redirect(CHANGE_PASSWORD_PATH);
 
   // Nhắc "Chờ tôi" hằng ngày (lần tải trang đầu sau 08:00 VN): session + khoá đọc NGAY lúc render — trong after() không được đọc
   // cookies / headers; after() chỉ còn việc DB. Lỗi chỉ ghi log, không làm hỏng trang.

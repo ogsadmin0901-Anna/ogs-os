@@ -482,6 +482,8 @@ export interface EmployeeFormValues {
   personal: PersonalView;
   /** Đã gắn tài khoản: tên đăng nhập (bước 5 chỉ hiện, không tạo thêm). */
   accountUsername: string | null;
+  /** Mã tài khoản đã gắn — nút "Đặt lại mật khẩu" ở bước 5 (OGS-236). */
+  accountUserId: string | null;
 }
 
 export interface EmployeePickOption {
@@ -526,7 +528,7 @@ export async function loadEmployeeFormValues(id: string): Promise<EmployeeFormVa
       levelId: true,
       employeeTypeId: true,
       managerId: true,
-      user: { select: { username: true } },
+      user: { select: { id: true, username: true } },
       secondaryManagers: { select: { managerId: true } },
       assignments: {
         select: { channelId: true, industryId: true, role: true },
@@ -553,6 +555,7 @@ export async function loadEmployeeFormValues(id: string): Promise<EmployeeFormVa
     assignments: groupAssignmentRows(emp.assignments),
     personal: personalView(emp.personal),
     accountUsername: emp.user?.username ?? null,
+    accountUserId: emp.user?.id ?? null,
   };
 }
 
