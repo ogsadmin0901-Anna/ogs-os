@@ -232,7 +232,7 @@ export interface WorkItemCreatePlan {
 /**
  * Bước 1: kiểm quyền tạo ở space gốc, mọi khoá ngoại cùng space (Epic xem được, người làm là thành viên…). Chỉ đọc DB.
  * `opts.finCreator` (OGS-235 — chỉ hàm tạo lõi gửi, cho việc Không gian Finance): người có nhóm Tài chính tạo ở space HR & FIN mình không
- * là thành viên — kiểm lại ở đây (isFinCreatorSpace), Người làm / Người được nhắc là chính mình thì không cần là thành viên.
+ * là thành viên (space HR & FIN hoặc space Finance mã FIN) — kiểm lại ở đây (isFinCreatorSpace), Người làm / Người được nhắc là chính mình thì không cần là thành viên.
  */
 export async function planWorkItemCreate(
   session: AuthSession,
@@ -242,7 +242,8 @@ export async function planWorkItemCreate(
   // goalId KHÔNG nhận ở đây: goal chỉ gắn với Epic qua setEpicGoal (kiểm quyền + ghi activity). reporter = người gọi.
   // Luôn tạo thẳng vào Backlog (intake ACCEPTED); đề xuất ở Discovery đi qua proposeWorkItem.
   const input = parseInput(createWorkItemSchema, withoutIntakeFields(raw));
-  const finCreator = opts.finCreator === true && input.opsGroup === "FIN" && (await isFinCreatorSpace(session, input.spaceId));
+  // opts.finCreator chỉ hàm tạo lõi gửi cho việc Không gian Finance (space Finance loại CRM không có Nhóm FIN — không dựa vào opsGroup).
+  const finCreator = opts.finCreator === true && (await isFinCreatorSpace(session, input.spaceId));
   const spaceId = finCreator ? assertId(input.spaceId, "spaceId") : await assertSpaceAccess(session, input.spaceId, "create");
   const selfId = finCreator ? session.user.id : null;
   const title = normalizeWorkItemTitle(input.title);

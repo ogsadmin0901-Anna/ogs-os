@@ -26,12 +26,16 @@ import {
   withCustomer,
   withSpace,
   workspaceFor,
+  FINANCE_SPACE_KEY,
+  areaSpaceWhere,
+  isFinanceSpace,
+  isHrFinStyle,
 } from "./task-area-model";
 
 test("Không gian theo vai trò (spec mục 8, AC6)", () => {
   assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: [] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  // OGS-201 (bảng quyền mục 8): CEO không tạo việc FIN — chỉ xem / duyệt; có thêm vai Finance thì được.
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo"] }), ["CLIENTS", "PEOPLE", "INTERNAL"]);
+  // OGS-235 (Anna 24/12, thay OGS-201 ở phần tạo): CEO / Admin tạo được việc ở mọi Không gian, kể cả Finance.
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo", "v63_fin"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
   assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: ["v63_ceo"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
   // Staff / Manager / Sales & Operation / chưa có vai trò: Clients + Nội bộ.
@@ -234,4 +238,23 @@ test("form: lựa chọn ban đầu", async () => {
   assert.deepEqual(initialTaskTarget([{ area: "PEOPLE", spaces: [{ id: "h" }] }], {}), { ...EMPTY_TASK_TARGET, area: "PEOPLE", spaceId: "h" });
   assert.equal(autoSpaceId([{ id: "x" }]), "x");
   assert.equal(autoSpaceId([]), "");
+});
+
+test("OGS-235 lỗi 1: nút Tài chính trỏ thẳng space Finance (mã FIN) bất kể loại space", () => {
+  assert.equal(FINANCE_SPACE_KEY, "FIN");
+  // Space Finance thật đang có loại CRM → vẫn là nơi lưu việc Finance; space HR & FIN cũ vẫn nhận (API / đường tạo cũ).
+  assert.equal(isFinanceSpace({ type: "CRM", key: "FIN" }), true);
+  assert.equal(isFinanceSpace({ type: "CRM", key: " fin " }), true);
+  assert.equal(isFinanceSpace({ type: "HR_FIN", key: "HRF" }), true);
+  assert.equal(isFinanceSpace({ type: "CRM", key: "CRM" }), false);
+  assert.equal(isFinanceSpace({ type: "SCRUM", key: "FINX" }), false);
+  assert.deepEqual(areaSpaceWhere("FINANCE"), { OR: [{ type: "HR_FIN" }, { key: { equals: "FIN", mode: "insensitive" } }] });
+  // Các Không gian khác: đúng loại space hoặc space có mã riêng của Không gian (OGS-243).
+  assert.deepEqual(areaSpaceWhere("CLIENTS"), { OR: [{ type: "CRM" }, { key: { equals: "CRM", mode: "insensitive" } }] });
+  assert.deepEqual(areaSpaceWhere("PEOPLE"), { OR: [{ type: "HR_FIN" }, { key: { equals: "PEP", mode: "insensitive" } }] });
+  assert.deepEqual(areaSpaceWhere("INTERNAL"), { OR: [{ type: "SCRUM" }, { key: { equals: "OGS", mode: "insensitive" } }] });
+  // Loại "Việc FIN" / Nhóm FIN chỉ khi space thật là HR & FIN; space Finance loại CRM tạo như việc thường (loại Task).
+  assert.equal(isHrFinStyle("FINANCE", "HR_FIN"), true);
+  assert.equal(isHrFinStyle("FINANCE", "CRM"), false);
+  assert.equal(isHrFinStyle("CLIENTS", "HR_FIN"), false);
 });

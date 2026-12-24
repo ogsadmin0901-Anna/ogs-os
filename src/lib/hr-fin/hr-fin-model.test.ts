@@ -169,7 +169,7 @@ test("OGS-235: nhóm Tài chính thấy thêm việc Finance MÌNH TẠO ở spa
       { spaceId: null },
       { space: { type: { not: "HR_FIN" } } },
       { space: { members: { some: { userId: "sang" } } } },
-      { reporterId: "sang", area: "FINANCE", space: { type: "HR_FIN" } },
+      { reporterId: "sang", area: "FINANCE", space: { OR: [{ type: "HR_FIN" }, { key: { equals: "FIN", mode: "insensitive" } }] } },
     ],
   });
   // Agent / MCP: không bao giờ thấy HR & FIN, kể cả khi người nó làm thay có nhóm Tài chính.

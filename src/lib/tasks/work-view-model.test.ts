@@ -467,10 +467,12 @@ test("ngữ cảnh tối thiểu: bỏ trường Deal / tài chính ở máy ch�
   assert.equal(item.dealValue, 1_000_000);
 });
 
-test("OGS-201: CEO chỉ xem / duyệt việc FIN — tạo / sửa / xoá bị chặn; Finance, Admin, bot, CEO kèm Finance không bị chặn", () => {
+test("OGS-201: CEO chỉ xem / duyệt việc FIN — sửa / xoá bị chặn; Finance, Admin, bot, CEO kèm Finance không bị chặn", () => {
   assert.equal(SCOPES.ceo.kind === "all" && SCOPES.ceo.finTaskReadOnly, true);
   assert.equal(SCOPES.v63ceo.kind === "all" && SCOPES.v63ceo.finTaskReadOnly, true);
-  for (const key of ["issue.create", "issue.edit", "issue.edit_own", "issue.delete", "issue.delete_own", "space.manage"]) {
+  // OGS-235 (Anna 24/12): CEO tạo được việc ở mọi Không gian, kể cả Finance.
+  assert.equal(finTaskWriteBlocked(SCOPES.ceo, "FINANCE", "issue.create"), false);
+  for (const key of ["issue.edit", "issue.edit_own", "issue.delete", "issue.delete_own", "space.manage"]) {
     assert.equal(finTaskWriteBlocked(SCOPES.ceo, "FINANCE", key), true, key);
     assert.equal(finTaskWriteBlocked(SCOPES.ceo, "PEOPLE", key), false, key);
   }

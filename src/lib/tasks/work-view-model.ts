@@ -241,10 +241,11 @@ export function canSetCustomerTeam(scope: WorkViewScope, isBot: boolean): boolea
 }
 
 /**
- * OGS-201: mức quyền trên 1 việc Không gian Finance bị chặn với CEO chỉ xem (finTaskReadOnly): tạo / sửa / xoá (kể cả "của mình") và
- * quản trị space. Xem, bình luận, duyệt (decideTaskReview chỉ cần xem) vẫn được.
+ * OGS-201: mức quyền trên 1 việc Không gian Finance bị chặn với CEO chỉ xem (finTaskReadOnly): sửa / xoá và quản trị space. Xem, bình
+ * luận, duyệt (decideTaskReview chỉ cần xem) vẫn được. OGS-235 (Anna 24/12): CEO TẠO được việc Finance (bỏ issue.create) — việc Finance
+ * chính CEO tạo thì sửa / xoá được (workItemDeniedReason bỏ qua chặn này khi người tạo là người gọi).
  */
-export const FIN_TASK_WRITE_KEYS: readonly string[] = ["issue.create", "issue.edit", "issue.edit_own", "issue.delete", "issue.delete_own", "space.manage"];
+export const FIN_TASK_WRITE_KEYS: readonly string[] = ["issue.edit", "issue.edit_own", "issue.delete", "issue.delete_own", "space.manage"];
 
 /** Người xem bị chặn ghi việc ở Không gian `area` với quyền `permissionKey` (đã quy về key space — resolveSpacePermission). */
 export function finTaskWriteBlocked(scope: WorkViewScope | undefined, area: string | null | undefined, permissionKey: string): boolean {

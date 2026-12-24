@@ -43,7 +43,7 @@ import {
   HR_WORK_TYPE_NAME,
   TASK_AREA_MSG,
   WORK_AREAS,
-  AREA_SPACE_KEY,
+  isFinanceSpace,
   allowedAreas,
   homeSpaceIdOf,
   hrFinGroupOf,
@@ -51,7 +51,8 @@ import {
   isFreshIdempotency,
   normalizeIdempotencyKey,
   pickAreaSpace,
-  spaceTypeForArea,
+  areaSpaceWhere,
+  isHrFinStyle,
   targetProblem,
   workspaceFor,
   IDEMPOTENCY_TTL_MS,
@@ -157,26 +158,20 @@ export interface AreaSpace {
  * khác loại space — hộp Tạo việc chỉ đưa space đó (formAreaSpaces), API / đường tạo cũ vẫn nhận các space khác. CRM / HR_FIN: Admin hệ thống thấy mọi space (như Tạo nhanh). Bỏ space bị chặn (OGS-146) và HR_FIN với
  * agent (OGS-148). Quyết định quyền tạo bằng hàm thuần (1 truy vấn cho cả danh sách).
  * OGS-235: Finance + người có nhóm Tài chính (Finance / Tài chính & Nhân sự, không CEO / Admin, không phải agent) → mọi space HR & FIN, không
- * cần là thành viên (chỉ mở quyền TẠO — xem / sửa chỉ việc mình tạo: fin-creator-model.ts). People giữ luật thành viên. Space Finance (FIN,
- * loại CRM — OGS-243) không thuộc ngoại lệ này: phải có quyền tạo theo thành viên như mọi space, để hộp Tạo việc không đưa space sẽ bị chặn lúc Lưu.
+ * cần là thành viên (chỉ mở quyền TẠO — xem / sửa chỉ việc mình tạo: fin-creator-model.ts). People giữ luật thành viên.
+ * OGS-235 lỗi 1 (Anna 24/12): Finance nhận cả space Finance (mã FIN) BẤT KỂ loại space — space FIN thật đang loại CRM (areaSpaceWhere) — và
+ * ngoại lệ người có nhóm Tài chính áp cho cả space FIN (fin-creator-server.isFinCreatorSpace cùng luật isFinanceSpace), nên lúc Lưu không bị chặn.
  */
 export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue): Promise<AreaSpace[]> {
   const userId = session.user.id;
   const isAdmin = isSystemAdmin(session);
-  const type = spaceTypeForArea(area);
   const finCreator = area === "FINANCE" && isFinCreatorViewer(session);
   const memberOnly = area === "INTERNAL" || (!isAdmin && !finCreator);
-  const homeKey = AREA_SPACE_KEY[area];
   const spaces = await db.space.findMany({
     where: {
       AND: [
-        homeKey ? { OR: [{ type }, { key: { equals: homeKey, mode: "insensitive" as const } }] } : { type },
-        memberOnly
-          ? { members: { some: { userId } } }
-          : // finCreator chỉ bỏ kiểm thành viên ở space HR & FIN; space khác (vd Finance — FIN, loại CRM) vẫn phải là thành viên.
-            finCreator
-            ? { OR: [{ type: "HR_FIN" }, { members: { some: { userId } } }] }
-            : {},
+        areaSpaceWhere(area),
+        memberOnly ? { members: { some: { userId } } } : {},
         allowedSpaceWhere(session),
         // finCreator đã loại agent / MCP (isFinCreatorViewer) — lớp ẩn HR & FIN chỉ còn chặn người không là thành viên.
         finCreator ? {} : hrFinHiddenSpaceWhere(session),
@@ -198,17 +193,14 @@ export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue):
       const member = s.members[0];
       const role = member ? (member.spaceRole ?? s.spaceRoles.find((r) => r.key === fallbackRoleKey(member.role)) ?? null) : null;
       const membership = member ? buildSpaceMembership(member.role, s.type, role) : null;
-      return (finCreator && s.type === "HR_FIN") || decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
+      return (finCreator && isFinanceSpace(s)) || decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
     })
     .map((s) => ({ id: s.id, name: s.name, key: s.key, type: s.type, types: s.workItemTypes }));
 }
 
-/** Việc Finance / People lưu ở space HR & FIN (loại "Việc HR" / "Việc FIN", nhóm HR / FIN); People ở space People (OGS-243) → như OS. */
-const hrFinStyle = (area: WorkAreaValue, spaceType: string) => (area === "FINANCE" || area === "PEOPLE") && spaceType === "HR_FIN";
-
-/** Loại việc mặc định của space theo Không gian (không gửi typeId). */
+/** Loại việc mặc định của space theo Không gian (không gửi typeId). Space Finance không phải HR & FIN → như việc thường (Task). */
 function defaultTypeId(area: WorkAreaValue, spaceType: string, types: readonly { id: string; name: string }[]): string | null {
-  if (hrFinStyle(area, spaceType)) {
+  if (isHrFinStyle(area, spaceType)) {
     const name = area === "PEOPLE" ? HR_WORK_TYPE_NAME : FIN_WORK_TYPE_NAME;
     return types.find((t) => t.name === name)?.id ?? types[0]?.id ?? null;
   }
@@ -218,7 +210,7 @@ function defaultTypeId(area: WorkAreaValue, spaceType: string, types: readonly {
 
 /** Loại gửi lên phải là loại tạo được của space (User Story / Task; space HR & FIN: mọi loại của space). */
 function typeAllowed(area: WorkAreaValue, spaceType: string, typeId: string, types: readonly { id: string; name: string }[]): boolean {
-  if (hrFinStyle(area, spaceType)) return types.some((t) => t.id === typeId);
+  if (isHrFinStyle(area, spaceType)) return types.some((t) => t.id === typeId);
   const picked = quickCreateTypes(types);
   if (area === "CLIENTS") return picked.some((t) => t.id === typeId && t.kind === "task");
   return picked.some((t) => t.id === typeId);
@@ -399,7 +391,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
         })
       : null;
 
-  // Nhóm HR / FIN chỉ có nghĩa ở space HR & FIN (việc Nhân sự ở space People không gắn nhóm — OGS-243).
+  // Nhóm HR / FIN chỉ có ở space HR & FIN: space Finance loại CRM không nhận trường HR & FIN (hrFinFieldsData báo lỗi); việc Nhân sự ở space
+  // People không gắn nhóm (OGS-243).
   const opsGroup = spaceType === "HR_FIN" ? hrFinGroupOf(area) : null;
   // OGS-235: việc Finance của người có nhóm Tài chính ở space HR & FIN mình không là thành viên → planWorkItemCreate dùng luật người tạo.
   const finCreator = area === "FINANCE" && (await isFinCreatorSpace(session, spaceId));

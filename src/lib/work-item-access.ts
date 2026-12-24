@@ -126,8 +126,10 @@ export async function workItemDeniedReason(
 ): Promise<string | null> {
   if (isSystemAdmin(session)) return null;
   if (!item.spaceId) return workItemDeniedMessage(level);
-  // OGS-201: CEO (không kèm vai Finance) chỉ xem / duyệt việc Không gian Finance — tạo / sửa / xoá bị chặn ở máy chủ.
-  if (finTaskWriteBlocked(session.user.workScope, item.area, resolveSpacePermission(level))) return TASK_AREA_MSG.financeReadOnly;
+  // OGS-201: CEO (không kèm vai Finance) chỉ xem / duyệt việc Không gian Finance của người khác — sửa / xoá bị chặn ở máy chủ. OGS-235
+  // (Anna 24/12): CEO tạo được việc Finance → việc Finance chính CEO tạo thì sửa / xoá theo luật space như thường.
+  const ownCreated = !!item.reporterId && item.reporterId === session.user.id;
+  if (!ownCreated && finTaskWriteBlocked(session.user.workScope, item.area, resolveSpacePermission(level))) return TASK_AREA_MSG.financeReadOnly;
   const found = await getSpaceMembership(item.spaceId, session.user.id);
   // OGS-146: space loại Dự án khi thiếu quyền "Xem Dự án & Công việc" = như không phải thành viên.
   const membership = found && !isSpaceTypeBlocked(session.user.blockedSpaceTypes, found.spaceType) ? found : null;
@@ -136,8 +138,8 @@ export async function workItemDeniedReason(
   if (decideOwnedAccess(actor, level, isOwn)) return null;
   // OGS-235: nhóm Tài chính không là thành viên space HR & FIN vẫn sửa được việc Finance mình tạo (không xoá / quản trị).
   if (!membership && item.reporterId === session.user.id && item.area === "FINANCE" && isFinCreatorViewer(session)) {
-    const space = await db.space.findUnique({ where: { id: item.spaceId }, select: { type: true } });
-    const facts = { viewerId: session.user.id, finCreator: true, spaceType: space?.type, reporterId: item.reporterId, area: item.area };
+    const space = await db.space.findUnique({ where: { id: item.spaceId }, select: { type: true, key: true } });
+    const facts = { viewerId: session.user.id, finCreator: true, spaceType: space?.type, spaceKey: space?.key, reporterId: item.reporterId, area: item.area };
     if (finCreatorAllows(facts, resolveSpacePermission(level))) return null;
   }
   // Chỉ tra dự án khi quyền "của mình" đủ cho level này (tránh truy vấn thừa với Người xem / level không có cặp "của mình").
