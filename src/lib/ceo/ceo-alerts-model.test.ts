@@ -138,7 +138,7 @@ test("trễ hạn: 1 thẻ / người, tỷ lệ ≥ ngưỡng; người không 
   assert.match(alerts[0].href, /^\/all-work\?assignee=u2&status=/);
   const top = alertText(alerts[0], { t, locale: "vi", showMoney: false });
   assert.equal(top.title, "Bình trễ hạn 80% số việc trong tháng");
-  assert.deepEqual(top.lines, ["Tỷ lệ trễ hạn 80%, cao nhất team. Đang giữ 7 việc mở.", "4/5 việc có hạn trong tháng 12/2026 bị trễ."]);
+  assert.deepEqual(top.lines, ["Tỷ lệ trễ hạn 80%, cao nhất nhóm. Đang giữ 7 việc mở.", "4/5 việc có hạn trong tháng 12/2026 bị trễ."]);
   assert.equal(alertText(alerts[1], { t, locale: "vi", showMoney: false }).lines[0], "Tỷ lệ trễ hạn 30%. Đang giữ 4 việc mở.");
 });
 

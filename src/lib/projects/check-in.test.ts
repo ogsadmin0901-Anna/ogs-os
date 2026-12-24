@@ -37,11 +37,11 @@ test("AC6 — dự án cũ / giá trị lạ → 'Chưa cập nhật'", () => {
 });
 
 test("nhãn ngày check-in theo giờ VN (UTC+7)", () => {
-  assert.equal(checkInDateLabel(null), "Chưa check-in");
+  assert.equal(checkInDateLabel(null), "Chưa báo cáo");
   // 18:30 UTC ngày 16/11 = 01:30 sáng 17/11 giờ VN.
-  assert.equal(checkInDateLabel("2026-11-16T18:30:00.000Z"), "Check-in 17/11");
-  assert.equal(checkInDateLabel(new Date("2026-01-05T03:00:00.000Z")), "Check-in 05/01");
-  assert.equal(checkInDateLabel("không phải ngày"), "Chưa check-in");
+  assert.equal(checkInDateLabel("2026-11-16T18:30:00.000Z"), "Báo cáo 17/11");
+  assert.equal(checkInDateLabel(new Date("2026-01-05T03:00:00.000Z")), "Báo cáo 05/01");
+  assert.equal(checkInDateLabel("không phải ngày"), "Chưa báo cáo");
 });
 
 test("AC7 — nhập số mới 80 cho chỉ tiêu đang 50 → dòng 50 → 80, chụp tên + đơn vị", () => {

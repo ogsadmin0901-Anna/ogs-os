@@ -116,7 +116,7 @@
     },
     "external": {
       "title": "Kênh ngoài",
-      "hint": "Gắn link nhóm Zalo, Slack, Telegram… mà team đang dùng. Bấm Mở để mở ở tab mới.",
+      "hint": "Gắn link nhóm Zalo, Slack, Telegram… mà nhóm đang dùng. Bấm Mở để mở ở tab mới.",
       "empty": "Chưa gắn kênh ngoài",
       "add": "Thêm link",
       "edit": "Sửa",
