@@ -1348,9 +1348,6 @@
         "dangTai": "Đang tải số liệu công việc…",
         "empty": "Chưa có việc trong kỳ này",
         "filter": {
-          "thang": "Tháng",
-          "thangTruoc": "Tháng trước",
-          "thangSau": "Tháng sau",
           "thangNay": "Tháng này",
           "khach": "Khách hàng",
           "tatCa": "Tất cả",
@@ -1407,13 +1404,15 @@
           "message": "Có lỗi khi đọc dữ liệu. Bấm Thử lại để tải lại."
         }
       },
+      "period": {
+        "namLabel": "Năm",
+        "thangLabel": "Tháng",
+        "thang": "Tháng {month}/{year}",
+        "caNam": "Cả năm"
+      },
       "ops": {
         "phuDeTab": "Tiền hợp đồng, tiền đã thu, ngân sách theo tháng và việc đang chờ CEO duyệt. Mọi số tiền tính trước VAT.",
         "filter": {
-          "namLabel": "Năm",
-          "thangLabel": "Tháng",
-          "thang": "Tháng {month}",
-          "caNam": "Cả năm",
           "trangThaiHd": "Trạng thái HĐ",
           "moiTrangThai": "Tất cả trạng thái",
           "xoaLoc": "Xoá lọc",

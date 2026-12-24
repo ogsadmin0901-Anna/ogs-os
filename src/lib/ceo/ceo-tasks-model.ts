@@ -7,10 +7,13 @@
 //  - Mốc hoàn thành: việc đi qua Chờ duyệt → lúc nộp duyệt (lần nộp dẫn tới Hoàn thành); không qua duyệt → lúc chuyển Hoàn thành.
 //  - Hạn chỉ có ngày = hết 23:59:59 ngày đó, giờ VN.
 //  - Mẫu số = 0 → null (giao diện hiện "Chưa có", không hiện 0%).
+//  - OGS-240 (Anna bổ sung 24/12): kỳ = 1 tháng ("YYYY-MM", ?month=) hoặc cả năm ("YYYY", ?year= — mọi tháng của năm), cùng kiểu lọc
+//    Năm + Tháng với tab Điều hành. Cả năm: việc có hạn trong năm. Mở tab lần đầu vẫn là tháng hiện tại.
 
 import { addDays, calendarWeekStart, vnToday, weekRange, VN_OFFSET_MS, type Ymd } from "@/lib/calendar-time";
 import { AI_STATES } from "@/lib/agent/pipeline";
 import type { WorkStageKey } from "@/lib/work-stage-model";
+import { isYear, periodBounds } from "@/lib/ceo/ceo-ops-model";
 
 // ---------- Bộ lọc trên URL ----------
 
@@ -24,8 +27,8 @@ export const CEO_TASKS_CAP = 5000;
 export type YearMonth = string;
 
 export interface CeoTasksQuery {
-  /** "YYYY-MM" — tháng theo giờ VN. */
-  month: YearMonth;
+  /** Kỳ theo giờ VN: "YYYY-MM" (1 tháng) hoặc "YYYY" (cả năm — OGS-240). */
+  month: string;
   /** "" = Tất cả · "internal" = Nội bộ · id khách. */
   customer: string;
 }
@@ -41,12 +44,16 @@ export const monthOf = (ymd: Ymd): YearMonth => ymd.slice(0, 7);
 
 const ID_RE = /^[a-z0-9]{1,30}$/i;
 
-/** Đọc bộ lọc từ URL (?month=&customer=). Giá trị lạ → mặc định (tháng hiện tại giờ VN, Khách = Tất cả). */
+/**
+ * Đọc bộ lọc từ URL (?month=YYYY-MM | ?year=YYYY &customer=). Có tháng hợp lệ → tháng đó; không có mà có năm → cả năm. Giá trị lạ →
+ * mặc định (tháng hiện tại giờ VN, Khách = Tất cả).
+ */
 export function parseCeoTasksQuery(params: Record<string, RawValue>, today: Ymd): CeoTasksQuery {
   const month = first(params.month);
+  const year = (first(params.year) ?? "").trim();
   const customer = (first(params.customer) ?? "").trim();
   return {
-    month: isYearMonth(month) ? month : monthOf(today),
+    month: isYearMonth(month) ? month : isYear(year) ? year : monthOf(today),
     customer: customer === CEO_TASKS_INTERNAL || ID_RE.test(customer) ? customer : "",
   };
 }
@@ -54,7 +61,8 @@ export function parseCeoTasksQuery(params: Record<string, RawValue>, today: Ymd)
 /** Link của tab với bộ lọc (mặc định thì bỏ khoá cho URL gọn). */
 export function ceoTasksHref(query: CeoTasksQuery, today: Ymd): string {
   const sp = new URLSearchParams({ tab: "tasks" });
-  if (query.month !== monthOf(today)) sp.set("month", query.month);
+  if (isYear(query.month)) sp.set("year", query.month);
+  else if (query.month !== monthOf(today)) sp.set("month", query.month);
   if (query.customer) sp.set("customer", query.customer);
   return `/ceo?${sp.toString()}`;
 }
@@ -77,6 +85,12 @@ export function shiftMonth(month: YearMonth, delta: number): YearMonth {
 /** Khoảng thời điểm của tháng theo giờ VN: [00:00 ngày 1, 00:00 ngày 1 tháng sau). */
 export function monthInstantRange(month: YearMonth): { start: Date; end: Date } {
   const { from, to } = monthBounds(month);
+  return { start: vnMidnight(from), end: vnMidnight(addDays(to, 1)) };
+}
+
+/** Khoảng thời điểm của kỳ (tháng hoặc cả năm) theo giờ VN: [00:00 ngày đầu kỳ, 00:00 ngày sau kỳ). */
+export function periodInstantRange(period: string): { start: Date; end: Date } {
+  const { from, to } = periodBounds(period);
   return { start: vnMidnight(from), end: vnMidnight(addDays(to, 1)) };
 }
 
@@ -188,6 +202,10 @@ const EXCLUDED_STATUSES: ReadonlySet<string> = new Set(["CANCELLED"]);
 /** Hạn có nằm trong tháng (giờ VN) không. */
 export const dueInMonth = (due: Date, month: YearMonth): boolean => monthOf(vnYmdOfInstant(due)) === month;
 
+/** Hạn có nằm trong kỳ (tháng, hoặc cả năm — OGS-240) không, theo giờ VN. */
+export const dueInPeriod = (due: Date, period: string): boolean =>
+  isYear(period) ? vnYmdOfInstant(due).startsWith(`${period}-`) : dueInMonth(due, period);
+
 /**
  * Tách tập việc của kỳ: có hạn trong tháng, không Huỷ, khớp ô Khách → việc của Người (`people`) và việc của Agent (`agent`).
  * Giữ nguyên thứ tự đầu vào.
@@ -201,7 +219,7 @@ export function splitPeriodSet<T extends CeoTaskFact>(
   const agent: T[] = [];
   for (const r of rows) {
     if (!r.due || EXCLUDED_STATUSES.has(r.status)) continue;
-    if (!dueInMonth(r.due, query.month)) continue;
+    if (!dueInPeriod(r.due, query.month)) continue;
     if (!matchesCustomer(r.customerId, query.customer)) continue;
     if (r.assigneeId && agentIds.has(r.assigneeId)) agent.push(r);
     else people.push(r);

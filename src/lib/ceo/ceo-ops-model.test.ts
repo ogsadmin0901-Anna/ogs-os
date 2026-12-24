@@ -308,17 +308,20 @@ test("OGS-240 cả năm: 5 thẻ = mọi tháng trong năm (Còn phải thu đ�
   assert.equal(buildOpsSummary(f, { ...y, month: "2024" }, TODAY).budget, null);
 });
 
-test("OGS-240 lọc theo Năm: messages có ô Năm, Cả năm, Tất cả trạng thái và câu gợi ý theo năm (vi + en)", () => {
+test("OGS-240 lọc theo Năm: messages có ô Năm, Cả năm (dùng chung mọi tab CEO), Tất cả trạng thái và câu gợi ý theo năm (vi + en)", () => {
   for (const lang of ["vi", "en"]) {
-    const m = JSON.parse(readFileSync(join(process.cwd(), "messages", `${lang}.json`), "utf8")).components.ceo.ops;
-    assert.ok(m.filter.namLabel && m.filter.caNam, lang);
+    const ceo = JSON.parse(readFileSync(join(process.cwd(), "messages", `${lang}.json`), "utf8")).components.ceo;
+    const m = ceo.ops;
+    assert.ok(ceo.period.namLabel && ceo.period.thangLabel && ceo.period.caNam && ceo.period.thang, lang);
     assert.equal(m.filter.tatCaThang, undefined, `${lang}: bỏ Tất cả tháng`);
     assert.ok(m.cardsAriaYear, lang);
     for (const k of ["value", "receivable", "budget", "budgetMissing"]) assert.ok(m.hintYear[k], `${lang} hintYear.${k}`);
     for (const k of OPS_CARDS) assert.ok(m.list.nguonYear[k], `${lang} nguonYear.${k}`);
   }
-  const vi = JSON.parse(readFileSync(join(process.cwd(), "messages", "vi.json"), "utf8")).components.ceo.ops.filter;
-  assert.equal(vi.namLabel, "Năm");
-  assert.equal(vi.caNam, "Cả năm");
-  assert.equal(vi.moiTrangThai, "Tất cả trạng thái");
+  const vi = JSON.parse(readFileSync(join(process.cwd(), "messages", "vi.json"), "utf8")).components.ceo;
+  assert.equal(vi.period.namLabel, "Năm");
+  assert.equal(vi.period.caNam, "Cả năm");
+  // Anna 24/12: ô tháng bản VI hiện "Tháng 12/2026" (không phải "December 2026").
+  assert.equal(vi.period.thang.replace("{month}", "12").replace("{year}", "2026"), "Tháng 12/2026");
+  assert.equal(vi.ops.filter.moiTrangThai, "Tất cả trạng thái");
 });

@@ -1348,9 +1348,6 @@
         "dangTai": "Loading task numbers…",
         "empty": "No tasks in this period",
         "filter": {
-          "thang": "Month",
-          "thangTruoc": "Previous month",
-          "thangSau": "Next month",
           "thangNay": "This month",
           "khach": "Client",
           "tatCa": "All",
@@ -1407,13 +1404,15 @@
           "message": "Something went wrong while reading data. Click Retry to reload."
         }
       },
+      "period": {
+        "namLabel": "Year",
+        "thangLabel": "Month",
+        "thang": "{month}/{year}",
+        "caNam": "Whole year"
+      },
       "ops": {
         "phuDeTab": "Contract value, cash collected, monthly budget and items waiting for CEO approval. All amounts exclude VAT.",
         "filter": {
-          "namLabel": "Year",
-          "thangLabel": "Month",
-          "thang": "Month {month}",
-          "caNam": "Whole year",
           "trangThaiHd": "Contract status",
           "moiTrangThai": "All statuses",
           "xoaLoc": "Clear filter",
