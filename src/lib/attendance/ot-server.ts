@@ -364,7 +364,7 @@ async function holidaysOfYear(client: Client, year: number): Promise<HolidayLike
 
 /**
  * Số công kỳ đang mở theo Quy tắc tính công (OGS-246): Công chuẩn cả tháng như nhau cho mọi người (vào / nghỉ giữa kỳ vẫn cả tháng);
- * Công thực tế = Ngày PC cơm = số ngày làm việc (không phải lễ đã xác nhận) có Check IN. Khoá theo userId; người chưa có tài khoản → 0.
+ * Công thực tế = Ngày PC cơm = số ngày làm việc (không phải lễ đã xác nhận) có Check IN. Khoá theo userId; người chưa có tài khoản → computeReport truyền missingDays (công chuẩn, 0, 0).
  */
 async function computeDays(client: Client, period: string, userIds: readonly string[]) {
   const [{ settings }, holidays, logs] = await Promise.all([
@@ -436,7 +436,9 @@ async function computeReport(client: Client, period: string, department: string)
   const days: Map<string, OtDaySums> = open
     ? open.days
     : new Map(snapshot.map((s) => [s.empId, { std: numOrNull(s.stdDays), worked: numOrNull(s.workedDays), meal: numOrNull(s.mealDays) }]));
-  const rows = buildReportRows({ employees: list, sums, sumsBy: locked ? "employee" : "user", pending, days });
+  // Kỳ mở: hồ sơ chưa gắn tài khoản (không có lượt chấm công) vẫn có công chuẩn cả tháng, công thực tế / PC cơm = 0.
+  const missingDays: OtDaySums | undefined = open ? { std: open.std, worked: 0, meal: 0 } : undefined;
+  const rows = buildReportRows({ employees: list, sums, sumsBy: locked ? "employee" : "user", pending, days, missingDays });
   return {
     report: {
       period,

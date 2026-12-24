@@ -212,7 +212,16 @@ test("AC7 / AC8: Excel có Công chuẩn, Công thực tế, Ngày PC cơm; Ngh�
   assert.equal(col("Ngày PC cơm / Meal days"), 10);
   assert.equal(col("Nghỉ phép / Paid leave"), null);
   assert.equal(col("Nghỉ không phép / Unpaid leave"), null);
-  assert.equal(rows[1].std_days, null, "không có trong map → Chưa có");
+  assert.equal(rows[1].std_days, null, "không có trong map, không truyền missingDays → Chưa có");
+
+  // Kỳ mở: hồ sơ chưa gắn tài khoản (userId = null) vẫn có công chuẩn cả tháng, công thực tế / PC cơm = 0 — cả Excel.
+  const open = buildReportRows({ employees, sums: new Map(), sumsBy: "user", pending: new Map(), days, missingDays: { std: 15, worked: 0, meal: 0 } });
+  assert.deepEqual([open[0].std_days, open[0].worked_days, open[0].meal_days], [15, 10, 10]);
+  assert.deepEqual([open[1].std_days, open[1].worked_days, open[1].meal_days], [15, 0, 0]);
+  const noUserCells = exportRowOf("2027-02", open[1]);
+  assert.equal(noUserCells[OT_EXPORT_COLUMNS.indexOf("Công chuẩn / Std days")], 15);
+  assert.equal(noUserCells[OT_EXPORT_COLUMNS.indexOf("Công thực tế / Worked days")], 0);
+  assert.equal(noUserCells[OT_EXPORT_COLUMNS.indexOf("Ngày PC cơm / Meal days")], 0);
   assert.equal(reportSummaryOf({ rows, late_count: 0, pending_total: 0, std_days: 15 }).std_days, 15);
   assert.equal(reportSummaryOf({ rows: [rows[1]], late_count: 0, pending_total: 0, std_days: 20 }).std_days, 20, "thẻ Công chuẩn kỳ lấy số của kỳ");
 
@@ -221,6 +230,9 @@ test("AC7 / AC8: Excel có Công chuẩn, Công thực tế, Ngày PC cơm; Ngh�
   // Kỳ đã khoá: số công lấy từ bản chốt, KHÔNG tính lại theo quy tắc mới.
   assert.match(compute, /const open = locked \? null : await computeDays\(client, period, userIds\);/);
   assert.match(compute, /new Map\(snapshot\.map\(\(s\) => \[s\.empId, \{ std: numOrNull\(s\.stdDays\), worked: numOrNull\(s\.workedDays\), meal: numOrNull\(s\.mealDays\) \}\]\)\)/);
+  // Kỳ mở mới có missingDays (người chưa gắn tài khoản); kỳ đã khoá không bịa số.
+  assert.match(compute, /const missingDays: OtDaySums \| undefined = open \? \{ std: open\.std, worked: 0, meal: 0 \} : undefined;/);
+  assert.match(compute, /buildReportRows\(\{[^}]*missingDays \}\)/);
   // Khoá kỳ mới lưu 3 cột công vào bản chốt; Nghỉ phép / Nghỉ không phép không ghi.
   const lock = server.slice(server.indexOf("export async function lockOtPeriod"));
   for (const c of ["stdDays", "workedDays", "mealDays"]) assert.match(lock, new RegExp(`${c}: r\\.\\w+ === null \\? null : new Prisma\\.Decimal`));

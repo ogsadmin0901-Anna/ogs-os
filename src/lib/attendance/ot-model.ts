@@ -431,7 +431,8 @@ export interface OtDaySums {
 /**
  * Dựng dòng báo cáo: mỗi nhân viên 1 dòng, xếp theo Emp_ID. Giờ OT lấy từ `sums` (kỳ đang mở: tính từ phiếu Đã duyệt; kỳ đã khoá:
  * bản chốt — khoá theo emp_key) — `sumsBy` chọn khoá tra (userId hay employee id). Phiếu đang chờ tính theo userId.
- * Số công (OGS-246) tra `days` theo `sumsBy` như giờ OT; không có → null.
+ * Số công (OGS-246) tra `days` theo `sumsBy` như giờ OT; không có (vd hồ sơ chưa gắn tài khoản) → `missingDays` (kỳ mở: công chuẩn
+ * của kỳ, công thực tế / PC cơm = 0), không truyền → null ("Chưa có").
  */
 export function buildReportRows(input: {
   employees: readonly OtReportEmployee[];
@@ -439,9 +440,10 @@ export function buildReportRows(input: {
   sumsBy: "user" | "employee";
   pending: ReadonlyMap<string, number>;
   days?: ReadonlyMap<string, OtDaySums>;
+  missingDays?: OtDaySums;
 }): OtReportRow[] {
   const zero: OtHourSums = { weekday: 0, weekend: 0, holiday: 0 };
-  const noDays: OtDaySums = { std: null, worked: null, meal: null };
+  const noDays: OtDaySums = input.missingDays ?? { std: null, worked: null, meal: null };
   const rows = input.employees.map((e): OtReportRow => {
     const key = input.sumsBy === "employee" ? e.id : e.userId;
     const s = (key && input.sums.get(key)) || zero;
