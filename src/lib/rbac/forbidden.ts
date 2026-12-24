@@ -78,11 +78,19 @@ export async function isV63User(userId: string): Promise<boolean> {
 export async function enforceRouteGate(userId: string, pathname?: string | null): Promise<void> {
   const path = pathname ?? (await headers()).get(PATHNAME_HEADER);
   if (!path) return;
+  if (!(await routeGateAllows(userId, path))) forbidden();
+}
+
+/**
+ * Luật chặn theo đường dẫn (v63RouteGate) có cho người này mở `path` không — dùng chung cho enforceRouteGate và nút Quay lại (OGS-241:
+ * mở thẳng link mà không vào được trang cha → về trang cấp trên gần nhất được vào).
+ */
+export async function routeGateAllows(userId: string, path: string): Promise<boolean> {
   const gate = v63RouteGate(path);
-  if (!gate) return;
+  if (!gate) return true;
   const grants = await getUserGrants(userId);
   const isV63 = parseV63Role(grants.v63Role) !== null;
-  if (!isV63 && !(gate.kind === "perm" && gate.scope === "all")) return;
+  if (!isV63 && !(gate.kind === "perm" && gate.scope === "all")) return true;
   const ctx: V63GateContext = { isV63, has: (p) => hasPermission(grants, p) };
   if (gate.kind === "employee" && isId(gate.employeeId)) {
     const employee = await db.employee.findUnique({ where: { id: gate.employeeId }, select: { userId: true } });
@@ -93,7 +101,7 @@ export async function enforceRouteGate(userId: string, pathname?: string | null)
       ? ((await db.space.findUnique({ where: { id: gate.spaceId }, select: { type: true } }))?.type ?? null)
       : null;
   }
-  if (!v63GateAllows(gate, ctx)) forbidden();
+  return v63GateAllows(gate, ctx);
 }
 
 /** Layout của 1 khu (finance, data-hub, hr…): chặn theo đường dẫn với người đang đăng nhập. */

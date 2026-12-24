@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { ArrowLeft } from "lucide-react";
 import { useBranding } from "@/components/branding/branding-provider";
 import { getBreadcrumbLabel, getCustomerContextTrail, type BreadcrumbKind, type CustomerContextTrail } from "@/actions/breadcrumb";
 import {
   EMPTY_TRAIL,
-  backAction,
   fromContextTarget,
   originList,
   parseFromParam,
@@ -20,6 +18,8 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
+import { getNavTrail, setNavTrail } from "@/lib/nav-trail-store";
+import { BackButton, useBackNavigation } from "@/components/back-button";
 import { hasRouteLabel, pathLabels, routeLabels, unknownSegmentText } from "@/components/breadcrumb-labels";
 import { CEO_PATH, ceoCrumbSteps } from "@/lib/ceo/ceo-overview-model";
 import { bizMessages, toBizLocale, type BizLocale } from "@/lib/ceo/goal-business-i18n";
@@ -29,7 +29,8 @@ import { bizMessages, toBizLocale, type BizLocale } from "@/lib/ceo/goal-busines
 //  - Mở bản ghi từ 1 danh sách không phải cấp cha theo URL (vd Việc của tôi → task) → "Việc của tôi · … › Task".
 //  - ?from=<mã khách> trên trang dự án / task → "Khách › Dự án › Task" (máy chủ kiểm quyền từng cấp — getCustomerContextTrail).
 //  - Cấp không có quyền / không tồn tại → BỎ khỏi breadcrumb (không hiện "Chi tiết" thay tên).
-//  - Nút "Quay lại" trên trang chi tiết: có trang trước trong ứng dụng → quay lại; mở bằng link trực tiếp → danh sách mặc định của khu.
+//  - Nút "Quay lại" (OGS-241: thành phần dùng chung src/components/back-button.tsx — cùng nút cuối trang): hiện ở MỌI trang con (không
+//    chỉ trang chi tiết); có trang trước trong ứng dụng → quay lại; mở bằng link trực tiếp → trang cha theo breadcrumb được vào.
 //  - Back về danh sách → cố gắng trả vị trí cuộn cũ (khung <main>).
 
 /** Segment lạ dạng id (không có loại thực thể) — nhãn trung tính thay vì viết hoa chuỗi id. */
@@ -128,7 +129,7 @@ function clearLabels(): void {
   failed.clear();
   contexts.clear();
   contextInflight.clear();
-  trail = EMPTY_TRAIL;
+  setNavTrail(EMPTY_TRAIL);
   scrollTops.clear();
 }
 
@@ -155,7 +156,6 @@ function settleContext(gen: number, key: string, ctx: CustomerContextTrail | nul
 }
 
 // ── Đường đi trong phiên + vị trí cuộn (chỉ bộ nhớ trang, không lưu xuống máy) ────────────────────────────────────────
-let trail: NavTrail = EMPTY_TRAIL;
 const scrollTops = new Map<string, number>();
 let currentUrl = "";
 
@@ -171,10 +171,11 @@ function locationUrl(): string {
 
 /** Ghi URL mới vào đường đi; Back về 1 trang đã nhớ vị trí cuộn → cuộn lại (chờ nội dung đủ cao, tối đa ~1,5 giây). */
 function recordVisit(url: string): void {
-  const result = visitUrl(trail, url);
+  const before = getNavTrail();
+  const result = visitUrl(before, url);
   currentUrl = url;
-  if (result.trail === trail) return;
-  trail = result.trail;
+  if (result.trail === before) return;
+  setNavTrail(result.trail);
   version += 1;
   listeners.forEach((notify) => notify());
   const saved = scrollTops.get(url);
@@ -218,7 +219,7 @@ function useNavTrail(pathname: string, search: string): NavTrail {
       if (frame) cancelAnimationFrame(frame);
     };
   }, []);
-  return trail;
+  return getNavTrail();
 }
 
 let clearTimer: ReturnType<typeof setTimeout> | null = null;
@@ -329,13 +330,6 @@ function isRecordPage(crumbs: readonly Crumb[]): boolean {
   return !!last && "ref" in last && last.ref.kind !== "space";
 }
 
-/** Nút Quay lại khi mở bằng link trực tiếp: cấp có trang gần nhất phía trên theo URL — danh sách MẶC ĐỊNH của khu (không kèm lọc). */
-function defaultBackHref(crumbs: readonly Crumb[]): string | null {
-  if (!isRecordPage(crumbs)) return null;
-  for (let i = crumbs.length - 2; i >= 0; i -= 1) if (crumbs[i].href) return crumbs[i].href;
-  return null;
-}
-
 /**
  * /ceo (OGS-231): Tổng quan CEO › <tab> (› <thẻ> của tab Điều hành). Đường dẫn cấp là khoá riêng ("__ceo…") để breadcrumb không thay
  * bằng danh sách đã nhớ (danh sách thẻ của tab Điều hành vẫn nhớ cho trang hợp đồng / hóa đơn mở từ đó).
@@ -400,14 +394,14 @@ export function Breadcrumb() {
   const t = useTranslations("components.breadcrumb");
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const router = useRouter();
   const { appName } = useBranding();
   const search = searchParams?.toString() ?? "";
   const current = useNavTrail(pathname, search);
   // Trang chủ + khu vực chat tự có header riêng → không hiển thị breadcrumb
-  // (chat từng kéo nội dung đè lên breadcrumb gây chữ chồng lệch). Trang con của Tổng quan CEO (/ceo/…) như cũ không có breadcrumb.
+  // (chat từng kéo nội dung đè lên breadcrumb gây chữ chồng lệch).
   // OGS-231: /ceo dùng breadcrumb của khung (trước tự vẽ giữa tiêu đề và mô tả) — cấp tab / thẻ đọc từ URL (ceoCrumbSteps).
-  const hidden = pathname === "/" || pathname.startsWith("/chat") || pathname.startsWith("/ceo/");
+  // OGS-241: trang con của Tổng quan CEO (/ceo/process-templates) có breadcrumb + nút Quay lại như mọi trang con.
+  const hidden = pathname === "/" || pathname.startsWith("/chat");
   const tCeoOps = useTranslations("components.ceo.ops");
   const bizLocale = toBizLocale(useLocale());
   const base = useMemo(() => {
@@ -441,34 +435,17 @@ export function Breadcrumb() {
     const label = calendarLabel && crumb.path === "/calendar" ? calendarLabel : crumbLabel(crumb, read);
     return label === null ? [] : [{ crumb, label }];
   });
-  const backHref = defaultBackHref(base);
+  const { show: hasBack } = useBackNavigation();
 
   if (shown.length === 0) return null;
 
-  const goBack = () => {
-    if (!backHref) return;
-    const action = backAction(trail, backHref);
-    if (action.kind === "back") router.back();
-    else router.push(action.href);
-  };
-
-  // Điện thoại (OGS-100): không hiện chuỗi breadcrumb (thanh trên đã có tên trang + tên space) — chỉ giữ nút Quay lại ở trang chi tiết.
+  // Điện thoại (OGS-100): không hiện chuỗi breadcrumb (thanh trên đã có tên trang + tên space) — chỉ giữ nút Quay lại ở trang con.
   return (
     <nav
       aria-label={t("breadcrumb")}
-      className={cn("mb-3 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--os-muted)]", backHref ? "flex" : "hidden md:flex")}
+      className={cn("mb-3 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--os-muted)]", hasBack ? "flex" : "hidden md:flex")}
     >
-      {backHref && (
-        <button
-          type="button"
-          data-breadcrumb-back
-          onClick={goBack}
-          className="inline-flex h-11 shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-600 md:h-7 md:px-2 md:text-[11px] transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40"
-        >
-          <ArrowLeft size={13} aria-hidden />
-          {t("quayLai")}
-        </button>
-      )}
+      <BackButton placement="top" />
       <ol className="hidden min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 md:flex">
         {/* Gốc "OGS OS ›" (Mockup V3 — OGS-71) → Trang chủ (Việc của tôi). */}
         <li className="flex min-w-0 items-center">

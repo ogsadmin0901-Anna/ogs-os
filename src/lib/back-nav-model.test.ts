@@ -1,0 +1,158 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { backFallbacks, isSafeInternalPath, isSubPage, sanitizeBackCandidates } from "./back-nav-model";
+import { EMPTY_TRAIL, backAction, visitUrl } from "./nav-trail-model";
+
+// OGS-241: nút "← Quay lại" dùng chung cho mọi trang con.
+
+const root = join(__dirname, "..", "..");
+
+test("AC5 — trang gốc của menu không có nút", () => {
+  for (const path of [
+    "/",
+    "/finance",
+    "/goals",
+    "/bugs",
+    "/products",
+    "/commerce",
+    "/hr",
+    "/hr/employees",
+    "/overview/home",
+    "/overview/finance",
+    "/overview/people",
+    "/users/agents",
+    "/agents/live",
+    "/settings",
+    "/notifications",
+    "/spaces",
+    "/spaces/s1",
+    "/spaces/s1/board",
+    "/spaces/s1/customers",
+    "/spaces/s1/projects",
+    "/chat",
+    "/chat/c1",
+  ]) {
+    assert.equal(isSubPage(path), false, path);
+  }
+});
+
+test("AC5 — đổi tab trong cùng trang không phải trang con", () => {
+  assert.equal(isSubPage("/ceo", "tab=ops"), false);
+  assert.equal(isSubPage("/ceo", "tab=ops&month=2026-12"), false);
+  assert.equal(isSubPage("/data-hub", "tab=roles"), false);
+  assert.equal(isSubPage("/finance", "tab=revenue&sub=contracts"), false);
+  assert.equal(isSubPage("/calendar", "view=tasks"), false);
+});
+
+test("AC1 / AC5 — trang con trong bảng 'chưa có' và 'khác kiểu' đều có nút", () => {
+  const sub: [string, string?][] = [
+    ["/ceo", "tab=ops&card=value"],
+    ["/ceo/process-templates"],
+    ["/commerce/ads"],
+    ["/commerce/ads/a1"],
+    ["/products/p1/edit"],
+    ["/spaces/s1/sprints/sp1"],
+    ["/spaces/s1/work-items/w1/spec"],
+    ["/spaces/new"],
+    ["/bugs/new"],
+    ["/test-cases/new"],
+    ["/spaces/s1/test-cases/new"],
+    ["/notifications/send"],
+    ["/settings/appearance"],
+    ["/users/agents/memory"],
+    ["/hr/org"],
+    ["/hr/salary"],
+    ["/hr/attendance"],
+    ["/hr/accounts"],
+    ["/finance/contracts/c1"],
+    ["/finance/invoices/i1"],
+    ["/finance/annexes/a1"],
+    ["/hr/employees/e1"],
+    ["/hr/employees/new"],
+    ["/hr/employees/e1/edit"],
+    ["/spaces/s1/settings"],
+    ["/spaces/s1/settings/fields"],
+    ["/all-work/w1"],
+    // Đã có nút OGS-63 — vẫn có.
+    ["/spaces/s1/work-items/w1"],
+    ["/spaces/s1/customers/c1"],
+    ["/spaces/s1/customers/c1/brands/b1"],
+    ["/goals/g1"],
+    ["/company-hub/info/x1"],
+  ];
+  for (const [path, search] of sub) assert.equal(isSubPage(path, search), true, `${path}?${search ?? ""}`);
+  // Thẻ lạ → không phải danh sách thẻ.
+  assert.equal(isSubPage("/ceo", "tab=ops&card=bogus"), false);
+});
+
+test("AC4 — mở thẳng link: trang cha theo breadcrumb, gần nhất trước, cuối cùng Trang chủ", () => {
+  assert.deepEqual(backFallbacks("/spaces/s1/work-items/w1"), ["/spaces/s1", "/spaces", "/"]);
+  assert.deepEqual(backFallbacks("/spaces/s1/work-items/w1/spec"), ["/spaces/s1/work-items/w1", "/spaces/s1", "/spaces", "/"]);
+  assert.deepEqual(backFallbacks("/spaces/s1/customers/c1/brands/b1"), ["/spaces/s1/customers/c1", "/spaces/s1/customers", "/spaces/s1", "/spaces", "/"]);
+  assert.deepEqual(backFallbacks("/hr/employees/e1/edit"), ["/hr/employees/e1", "/hr/employees", "/hr", "/"]);
+  assert.deepEqual(backFallbacks("/hr/org"), ["/hr", "/"]);
+  assert.deepEqual(backFallbacks("/products/p1/edit"), ["/products", "/"]);
+  assert.deepEqual(backFallbacks("/test-cases/files/f1"), ["/test-cases", "/"]);
+  assert.deepEqual(backFallbacks("/spaces/new"), ["/spaces", "/"]);
+  assert.deepEqual(backFallbacks("/ceo/process-templates"), ["/ceo", "/"]);
+  assert.deepEqual(backFallbacks("/all-work/w1"), ["/all-work", "/"]);
+  assert.deepEqual(backFallbacks("/spaces/s1/settings"), ["/spaces/s1", "/spaces", "/"]);
+});
+
+test("AC2 / spec Q3 — hợp đồng / hóa đơn / phụ lục mở thẳng → danh sách tương ứng của Finance; Company Hub → đúng tab", () => {
+  assert.deepEqual(backFallbacks("/finance/contracts/c1"), ["/finance?tab=revenue&sub=contracts", "/finance", "/"]);
+  assert.deepEqual(backFallbacks("/finance/invoices/i1"), ["/finance?tab=revenue&sub=invoices", "/finance", "/"]);
+  assert.deepEqual(backFallbacks("/finance/annexes/a1"), ["/finance?tab=revenue&sub=annexes", "/finance", "/"]);
+  assert.deepEqual(backFallbacks("/company-hub/templates/x1"), ["/company-hub?tab=templates", "/company-hub", "/"]);
+  assert.deepEqual(backFallbacks("/company-hub/info/x1"), ["/company-hub", "/"]);
+});
+
+test("AC1 — danh sách thẻ CEO mở thẳng → tab Điều hành (giữ tháng + trạng thái HĐ) → Tổng quan CEO", () => {
+  const [first, ...rest] = backFallbacks("/ceo", "tab=ops&month=2026-12&card=value");
+  assert.match(first, /^\/ceo\?tab=ops/);
+  assert.match(first, /month=2026-12/);
+  assert.doesNotMatch(first, /card=/);
+  assert.deepEqual(rest, ["/ceo", "/"]);
+});
+
+test("AC1 / AC2 / AC3 — có trang trước trong phiên → quay lại đúng trang đó (trình duyệt giữ bộ lọc, tab, thẻ trên URL)", () => {
+  let trail = visitUrl(EMPTY_TRAIL, "/ceo?tab=ops&month=2026-12&card=value").trail;
+  trail = visitUrl(trail, "/finance/contracts/c1").trail;
+  assert.equal(backAction(trail, "/").kind, "back");
+  // Mở thẳng link (trang đầu tiên của phiên) → về trang cha.
+  assert.deepEqual(backAction(visitUrl(EMPTY_TRAIL, "/finance/contracts/c1").trail, "/finance"), { kind: "go", href: "/finance" });
+});
+
+test("đường dẫn gửi máy chủ: chỉ đường dẫn nội bộ, tối đa 8", () => {
+  assert.equal(isSafeInternalPath("/finance?tab=revenue&sub=contracts"), true);
+  for (const bad of ["//evil.com", "https://evil.com", "/\\evil", "/a b", "", 1, null]) assert.equal(isSafeInternalPath(bad), false, String(bad));
+  assert.deepEqual(sanitizeBackCandidates(["/a", "//b", 3, "/c"]), ["/a", "/c"]);
+  assert.equal(sanitizeBackCandidates(Array.from({ length: 20 }, (_, i) => `/p${i}`)).length, 8);
+  assert.deepEqual(sanitizeBackCandidates("x"), []);
+});
+
+test("AC5 — 1 thành phần cho cả 2 nút; bỏ các nút '← Danh sách …' tự làm riêng; chữ VI / EN", () => {
+  const crumb = readFileSync(join(root, "src/components/breadcrumb.tsx"), "utf8");
+  assert.match(crumb, /<BackButton placement="top" \/>/);
+  const main = readFileSync(join(root, "src/components/main-content.tsx"), "utf8");
+  assert.match(main, /<BackButton placement="bottom" \/>/);
+  for (const file of [
+    "src/components/finance/finance-detail.tsx",
+    "src/components/finance/annex-ui.tsx",
+    "src/components/hr/employee-profile.tsx",
+    "src/components/hr/employee-wizard.tsx",
+    "src/components/all-work/all-work-detail.tsx",
+    "src/components/products/product-line-editor.tsx",
+    "src/components/company-hub/hub-detail.tsx",
+    "src/app/(dashboard)/spaces/[spaceId]/settings/page.tsx",
+  ]) {
+    const src = readFileSync(join(root, file), "utf8");
+    assert.doesNotMatch(src, /ArrowLeft|BackLink|quayLaiKhongGian|danhSachNhanVien"\)|veHoSo|← Quay lại/, file);
+  }
+  const vi = JSON.parse(readFileSync(join(root, "messages", "vi.json"), "utf8"));
+  const en = JSON.parse(readFileSync(join(root, "messages", "en.json"), "utf8"));
+  assert.equal(vi.components.backButton.quayLai, "Quay lại");
+  assert.equal(en.components.backButton.quayLai, "Back");
+});

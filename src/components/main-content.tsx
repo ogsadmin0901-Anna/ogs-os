@@ -3,6 +3,7 @@
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { Breadcrumb as BreadcrumbInner } from "@/components/breadcrumb";
+import { BackButton } from "@/components/back-button";
 import { useBranding } from "@/components/branding/branding-provider";
 import { PageFooter } from "@/components/os/os-ui";
 import { RouteBanner } from "@/components/os/route-banner";
@@ -17,6 +18,15 @@ function Breadcrumb() {
   return (
     <Suspense fallback={null}>
       <BreadcrumbInner />
+    </Suspense>
+  );
+}
+
+/** Nút "← Quay lại" cuối trang (Mockup V6.3 — OGS-241): cùng thành phần + logic với nút ở hàng breadcrumb; chỉ hiện ở trang con. */
+function BottomBackButton() {
+  return (
+    <Suspense fallback={null}>
+      <BackButton placement="bottom" />
     </Suspense>
   );
 }
@@ -52,6 +62,7 @@ const PAD = "px-[var(--os-content-px-mobile)] pt-[var(--os-content-px-mobile)] p
 /**
  * Vùng nội dung của khung (Mockup V3 — OGS-71; theme tối giản — OGS-183): nền trang, lề 24px, breadcrumb "OGS OS › …" cách header
  * 12px, tiêu đề trang, nội dung, chân trang nhỏ. 09 Chat: cao bằng phần còn lại của màn hình (danh sách tin tự cuộn bên trong).
+ * Trang con có thêm nút Quay lại ở cuối trang (OGS-241).
  * Điện thoại (< 768px): không có chuỗi breadcrumb, chỉ giữ nút Quay lại (OGS-100); tiêu đề trang 26px hiện ở đầu nội dung (OGS-183 —
  * thanh trên chỉ còn logo / tên space). Riêng Chat ẩn tiêu đề trên điện thoại để khung tin nhắn đủ cao.
  */
@@ -76,6 +87,7 @@ export function MainContent({ children, spaces }: { children: React.ReactNode; s
       <Breadcrumb />
       <Banner spaces={spaces} />
       {children}
+      <BottomBackButton />
       <PageFooter appName={appName} />
     </div>
   );

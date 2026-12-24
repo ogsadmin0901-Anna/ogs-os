@@ -1,13 +1,12 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
 import { Check, Download, Eye, Paperclip, Pencil } from "lucide-react";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { SectionCard, StatusChip } from "@/components/os/os-ui";
 import { approveHubMarketUpdate } from "@/actions/company-hub";
 import { isRichHtml } from "@/lib/feedback-description";
-import { googleCopyUrl, hubLinkKind, hubLinkText, hubTabHref, isHubFileViewable, primaryLinkUrl, type HubTab } from "@/lib/company-hub/hub-model";
+import { googleCopyUrl, hubLinkKind, hubLinkText, isHubFileViewable, primaryLinkUrl } from "@/lib/company-hub/hub-model";
 import { parseMarkdown, type MdInline } from "@/lib/company-hub/hub-markdown";
 import type { HubBody, HubFileRow, HubFormOptions, HubLinkRow, InfoRow, MarketRow, TemplateRow, TrainingRow, VersionRow } from "@/lib/company-hub/hub-store";
 import { formatFileSize } from "@/lib/rich-media";
@@ -36,15 +35,6 @@ export interface DetailManage {
   canViewCore: boolean;
   /** Lựa chọn của form — chỉ có khi canManage (Market Update không cần). */
   options: HubFormOptions | null;
-}
-
-function BackLink({ tab }: { tab: HubTab }) {
-  const { t } = useHubT();
-  return (
-    <Link href={hubTabHref(tab)} className="mb-3 inline-flex text-[12px] font-medium text-os-accent hover:underline">
-      {t("common.back")}
-    </Link>
-  );
 }
 
 /** Bộ phận + Nhóm (OGS-207); tài liệu cũ chưa gắn nhóm → "—". */
@@ -234,7 +224,6 @@ export function InfoDetail({ row, manage }: { row: InfoRow; manage: DetailManage
   const [editing, setEditing] = useState(false);
   return (
     <div className="min-w-0">
-      <BackLink tab="info" />
       <SectionCard
         title={row.name}
         subtitle={
@@ -292,7 +281,6 @@ export function TemplateDetail({ template, versions, manage }: { template: Templ
   ];
   return (
     <div className="min-w-0">
-      <BackLink tab="templates" />
       <SectionCard
         title={template.name}
         subtitle={
@@ -350,7 +338,6 @@ export function TrainingDetail({ row, manage }: { row: TrainingRow; manage: Deta
   const [editing, setEditing] = useState(false);
   return (
     <div className="min-w-0">
-      <BackLink tab="training" />
       <SectionCard
         title={row.topic}
         subtitle={
@@ -412,7 +399,6 @@ export function MarketDetail({ row, manage }: { row: MarketRow; manage: DetailMa
   const multiline = (v: string | null) => (v ? <span className="whitespace-pre-line">{v}</span> : t("common.empty"));
   return (
     <div className="min-w-0">
-      <BackLink tab="market" />
       <SectionCard
         title={row.topic}
         subtitle={

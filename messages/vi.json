@@ -748,6 +748,10 @@
       "hubDaoTaoThamKhao": "Đào tạo & tham khảo",
       "hubBanTinThiTruong": "Bản tin thị trường"
     },
+    "backButton": {
+      "quayLai": "Quay lại",
+      "dieuHuong": "Quay lại trang trước"
+    },
     "calendar": {
       "productWeek": {
         "productWeekBlockPopup": {

@@ -748,6 +748,10 @@
       "hubDaoTaoThamKhao": "Training & Reference",
       "hubBanTinThiTruong": "Market Update"
     },
+    "backButton": {
+      "quayLai": "Back",
+      "dieuHuong": "Back to previous page"
+    },
     "calendar": {
       "productWeek": {
         "productWeekBlockPopup": {

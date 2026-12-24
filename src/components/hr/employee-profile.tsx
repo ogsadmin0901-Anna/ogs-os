@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { EmployeeAvatar, StatusBadge } from "@/components/hr/hr-ui";
 import { ContractsTab } from "@/components/hr/contracts-tab";
 import { SalaryTab } from "@/components/hr/salary-tab";
@@ -128,10 +128,6 @@ export function EmployeeProfile({
 
   return (
     <div className="space-y-5">
-      <Link href="/hr/employees" className="inline-flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-800">
-        <ArrowLeft className="size-3.5" aria-hidden /> {tr("danhSachNhanVien")}
-      </Link>
-
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200/70 bg-white p-5">
         <EmployeeAvatar name={detail.fullName} avatarUrl={detail.avatarUrl} size="lg" />
         <div className="min-w-0 flex-1">

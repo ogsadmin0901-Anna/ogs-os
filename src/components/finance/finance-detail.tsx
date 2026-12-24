@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { FormGrid, OS_ACTION_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { deleteFinContract } from "@/actions/finance-contracts";
@@ -33,14 +33,6 @@ import type { Translate } from "@/i18n/translate";
 // Nút sửa / xóa / thêm chỉ khi finance.manage (action kiểm lại).
 
 const money = (t: Translate, f: FinFmt, n: number) => t("d", { value: f.vnd(n) });
-
-function BackLink({ href, label }: { href: string; label: string }) {
-  return (
-    <Link href={href} className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-slate-600 hover:text-slate-900">
-      <ArrowLeft size={14} aria-hidden /> {label}
-    </Link>
-  );
-}
 
 /** Nút Xóa có hộp xác nhận; xóa xong về `afterHref`. */
 function DeleteButton({ label, onDelete, afterHref }: { label: string; onDelete: () => Promise<unknown>; afterHref?: string }) {
@@ -130,7 +122,6 @@ export function ContractDetailView({
   ];
   return (
     <div className="min-w-0">
-      <BackLink href="/finance?tab=revenue&sub=contracts" label={t("danhSachHopDong")} />
       <SectionCard
         num={c.kind === "ANNEX" ? t("phuLucCua", { value: c.parentCode ?? "—" }) : tlContractKind(c.kind as ContractKind)}
         title={`${c.code} · ${c.title}`}
@@ -256,7 +247,6 @@ export function InvoiceDetailView({ invoice: inv, legs, viewer, options }: { inv
   ];
   return (
     <div className="min-w-0">
-      <BackLink href="/finance?tab=revenue&sub=invoices" label={t("danhSachHoaDon")} />
       <SectionCard
         num={inv.contractCode ? t("hopDong", { contractCode: inv.contractCode }) : t("khongGanHopDong")}
         title={`${inv.code}${inv.invoiceNo ? t("so", { invoiceNo: inv.invoiceNo }) : ""}`}

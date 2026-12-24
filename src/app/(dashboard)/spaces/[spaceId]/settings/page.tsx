@@ -114,18 +114,6 @@ export default function SpaceSettingsPage() {
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
-      {/* Back link */}
-      <button
-        type="button"
-        onClick={() => router.push(`/spaces/${spaceId}`)}
-        className="inline-flex items-center gap-1 text-[13px] text-slate-500 hover:text-slate-700 transition-colors"
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        {t("quayLaiKhongGian")}
-      </button>
-
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("caiDatKhongGian")}</h1>
         <p className="mt-1 text-[14px] text-slate-500">

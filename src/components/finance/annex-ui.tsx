@@ -10,7 +10,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ExternalLink, LoaderCircle, Plus } from "lucide-react";
+import { ExternalLink, LoaderCircle, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { OS_ACTION_CLASS, OS_INPUT_CLASS, OsTable, SectionCard, StatusChip, type OsColumn, type StatusTone } from "@/components/os/os-ui";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
@@ -405,9 +405,6 @@ export function AnnexDetail({ view }: { view: AnnexDetailView }) {
 
   return (
     <div className="min-w-0">
-      <Link href="/finance?tab=revenue&sub=annexes" className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-slate-600 hover:text-slate-900">
-        <ArrowLeft size={14} aria-hidden /> {t("danhSachPhuLuc")}
-      </Link>
       <SectionCard num={t("phuLucV63")} title={t("phuLucSo", { number: a.number })} subtitle={`${a.client.name} · ${a.brand.name}`} action={<AnnexStatusChip status={status} />}>
         <InfoGrid items={info} />
       </SectionCard>
