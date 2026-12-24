@@ -1,23 +1,30 @@
-import { getNotifications } from "@/actions/notifications";
 import { NotificationList } from "@/components/notifications/notification-list";
-import { parseGroupParam } from "@/lib/notifications/notification-model";
+import { requireAuth } from "@/lib/require-auth";
+import { countUnread, listNotifications } from "@/lib/notifications/notification-server";
+import { parsePageFilter } from "@/lib/notifications/notification-model";
 import { getTranslations } from "next-intl/server";
 
 export default async function NotificationsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const t = await getTranslations("app.dashboard.notifications.page");
-  // Bộ lọc nhóm (OGS-180) nằm trên URL: ?type=approve|assign|due|chat|system. Giá trị lạ → coi như Tất cả.
+  const session = await requireAuth();
+  // Bộ lọc trên URL: ?type=approve|assign|due|chat|system (OGS-180) hoặc unread (chip "Chưa đọc", OGS-254 — chỉ trang này).
+  // Giá trị lạ → coi như Tất cả.
   const raw = (await searchParams).type;
-  const parsed = parseGroupParam(typeof raw === "string" ? raw : null);
-  const group = parsed.ok ? parsed.group : null;
-  const notifications = await getNotifications(group);
+  const { filter, group, unreadOnly } = parsePageFilter(typeof raw === "string" ? raw : null);
+  // Số ở chip "Chưa đọc" = tổng chưa đọc thật của mọi nhóm, không phụ thuộc chip đang chọn / 50 dòng đang tải.
+  const [notifications, unreadCount] = await Promise.all([
+    listNotifications(session.user, { group, unreadOnly }),
+    countUnread(session.user),
+  ]);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 animate-fade-in">
-      {/* OGS-231: tiêu đề "Thông báo" do khung chung in — trang chỉ giữ dòng mô tả (điện thoại ẩn như OGS-137). */}
+    <div className="space-y-4 animate-fade-in">
+      {/* OGS-231: tiêu đề "Thông báo" do khung chung in — trang chỉ giữ dòng mô tả (điện thoại ẩn như OGS-137). OGS-254: bỏ khung hẹp
+          ở giữa → mô tả căn trái ngay dưới tiêu đề như Mockup V6.3. */}
       <p data-page-subtitle className="hidden text-[14px] text-slate-500 md:block">
-        {t("moiThongBaoCuaBan")}
+        {t("moTa")}
       </p>
-      <NotificationList notifications={notifications} group={group ?? "all"} />
+      <NotificationList notifications={notifications} filter={filter} unreadCount={unreadCount} />
     </div>
   );
 }

@@ -14,6 +14,8 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.roles.roleCreateDialog.releaseManager",
   // OGS-240: tên Trạng thái HĐ đúng nguyên văn Mockup V6.3 Anna duyệt — "Đang review HĐ".
   "common.finContractStatus.REVIEW",
+  // OGS-254: câu mô tả trang Thông báo đúng nguyên văn Mockup V6.3 — "Chuông trong app. Push điện thoại là tùy chọn."
+  "app.dashboard.notifications.page.moTa",
 ]);
 
 /**

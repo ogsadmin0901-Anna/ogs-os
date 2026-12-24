@@ -3,29 +3,42 @@
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
-import { NOTIFICATION_GROUPS, type NotificationGroup } from "@/lib/notifications/notification-model";
+import { NOTIFICATION_GROUPS, UNREAD_FILTER, type NotificationGroup, type NotificationPageFilter } from "@/lib/notifications/notification-model";
 
 /** Bộ lọc của chuông / trang /notifications: "all" = mọi nhóm. */
 export type NotificationGroupChoice = NotificationGroup | "all";
 
-const CHOICES: readonly NotificationGroupChoice[] = ["all", ...NOTIFICATION_GROUPS];
-
-/** Hàng nút lọc theo nhóm (OGS-180): Tất cả, Duyệt, Giao việc, Nhắc hạn, Chat, Hệ thống — 1 hàng, chỉ vuốt ngang (OGS-227). */
+/**
+ * Hàng nút lọc theo nhóm (OGS-180): Tất cả, Phê duyệt, Giao việc, Nhắc hạn, Chat, Hệ thống — 1 hàng, chỉ vuốt ngang (OGS-227).
+ * Có `unreadCount` (chỉ trang /notifications, OGS-254) → thêm chip "Chưa đọc · n" ngay sau "Tất cả"; chuông không truyền nên không có.
+ */
 export function NotificationGroupFilter({
   value,
   onChange,
   disabled,
   compact,
+  unreadCount,
+  className,
 }: {
-  value: NotificationGroupChoice;
-  onChange: (next: NotificationGroupChoice) => void;
+  value: NotificationPageFilter;
+  onChange: (next: NotificationPageFilter) => void;
   disabled?: boolean;
   compact?: boolean;
+  unreadCount?: number;
+  className?: string;
 }) {
   const t = useTranslations("components.notifications.notificationGroupFilter");
+  const choices: NotificationPageFilter[] =
+    unreadCount == null ? ["all", ...NOTIFICATION_GROUPS] : ["all", UNREAD_FILTER, ...NOTIFICATION_GROUPS];
   return (
-    <ScrollTabsNav as="div" role="group" ariaLabel={t("locTheoNhom")} activeKey={value} className={cn("flex gap-1.5", compact && "border-b border-slate-100 px-4 py-2")}>
-      {CHOICES.map((choice) => {
+    <ScrollTabsNav
+      as="div"
+      role="group"
+      ariaLabel={t("locTheoNhom")}
+      activeKey={value}
+      className={cn("flex gap-1.5", compact && "border-b border-slate-100 px-4 py-2", className)}
+    >
+      {choices.map((choice) => {
         const active = choice === value;
         return (
           <button
@@ -41,7 +54,7 @@ export function NotificationGroupFilter({
               active ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50",
             )}
           >
-            {t(`nhom.${choice}`)}
+            {choice === UNREAD_FILTER ? t("chuaDocDem", { count: unreadCount ?? 0 }) : t(`nhom.${choice}`)}
           </button>
         );
       })}

@@ -26,13 +26,17 @@ async function mineWhere(reader: NotificationReader, extra: Prisma.NotificationW
   return { userId: reader.id, AND: [await visibleNotificationWhere(reader), extra] };
 }
 
-/** Thông báo mới nhất của người gọi (lọc theo nhóm nếu có). */
+/** Thông báo mới nhất của người gọi (lọc theo nhóm nếu có; `unreadOnly` = chỉ chưa đọc — chip "Chưa đọc" của trang, OGS-254). */
 export async function listNotifications(
   reader: NotificationReader,
-  opts: { group?: NotificationGroup | null; limit?: number } = {},
+  opts: { group?: NotificationGroup | null; unreadOnly?: boolean; limit?: number } = {},
 ): Promise<NotificationRow[]> {
+  const extra: Prisma.NotificationWhereInput = {
+    ...(opts.group ? { category: opts.group } : {}),
+    ...(opts.unreadOnly ? { read: false } : {}),
+  };
   return db.notification.findMany({
-    where: await mineWhere(reader, opts.group ? { category: opts.group } : {}),
+    where: await mineWhere(reader, extra),
     orderBy: { createdAt: "desc" },
     take: opts.limit ?? LIST_LIMIT_DEFAULT,
     select: NOTIFICATION_ROW_SELECT,

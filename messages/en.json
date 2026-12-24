@@ -185,7 +185,7 @@
       "notifications": {
         "page": {
           "thongBao": "Notifications",
-          "moiThongBaoCuaBan": "All your notifications"
+          "moTa": "In-app bell. Phone push is optional."
         }
       },
       "profile": {
@@ -4969,15 +4969,18 @@
       "notificationList": {
         "khongXoaDuocThongBao": "Couldn't delete the notification",
         "khongDanhDauDuocThu": "Couldn't mark — try again",
-        "xoaDaDoc": "Clear read",
         "danhDauDaDoc": "Mark all as read",
         "chuaCoThongBao": "No notifications yet",
         "banDaXemHetThong": "You've seen all notifications.",
         "xoaThongBao": "Delete notification: {title}",
         "xoa": "Delete",
-        "khongCoThongBao": "No notifications"
+        "khongCoThongBao": "No notifications",
+        "homNay": "Today",
+        "homQua": "Yesterday",
+        "khongConChuaDoc": "No unread notifications"
       },
       "notificationGroupFilter": {
+        "chuaDocDem": "Unread · {count}",
         "locTheoNhom": "Filter by notification group",
         "nhom": {
           "all": "All",
