@@ -72,10 +72,12 @@ export function isSubPage(pathname: string, search = ""): boolean {
 /**
  * Trang cha theo breadcrumb (gần nhất trước, cuối cùng Trang chủ) — dùng khi mở thẳng bằng link. Danh sách thẻ CEO → tab Điều hành
  * (giữ tháng + trạng thái HĐ trên URL) → Tổng quan CEO.
+ * `contextParents`: cấp cha breadcrumb đang hiện khác URL (dự án / task mở với ?from=<khách> → Dự án, Khách — gần nhất trước) → ưu
+ * tiên trước các cấp theo URL.
  */
-export function backFallbacks(pathname: string, search = ""): string[] {
+export function backFallbacks(pathname: string, search = "", contextParents: readonly string[] = []): string[] {
   const path = normalize(pathname);
-  const out: string[] = [];
+  const out: string[] = contextParents.filter(isSafeInternalPath);
   if (path === CEO_PATH) {
     const tab = ceoCrumbSteps(Object.fromEntries(new URLSearchParams(search))).find((s) => s.kind === "tab");
     if (tab?.kind === "tab") out.push(tab.href);

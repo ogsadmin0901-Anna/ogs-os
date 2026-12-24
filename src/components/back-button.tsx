@@ -6,8 +6,8 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { pickBackTarget } from "@/actions/back-nav";
 import { HOME_PATH, backFallbacks, isSubPage } from "@/lib/back-nav-model";
-import { backAction } from "@/lib/nav-trail-model";
-import { getNavTrail } from "@/lib/nav-trail-store";
+import { backAction, restartTrail } from "@/lib/nav-trail-model";
+import { getContextParents, getNavTrail, setNavTrail } from "@/lib/nav-trail-store";
 import { cn } from "@/lib/utils";
 
 // Nút "← Quay lại" DÙNG CHUNG (OGS-241, mở rộng nút của OGS-63) — 1 thành phần, 1 logic cho:
@@ -15,7 +15,8 @@ import { cn } from "@/lib/utils";
 //  - nút cuối trang theo Mockup V6.3 (khung src/components/main-content.tsx, placement "bottom").
 // Hiện ở mọi trang con (isSubPage — src/lib/back-nav-model.ts), không hiện ở trang gốc của menu.
 // Bấm: trong phiên có trang trước → quay lại đúng trang đó (giữ bộ lọc, tab, thẻ trên URL); mở thẳng bằng link → trang cha theo
-// breadcrumb mà người xem được vào (máy chủ chọn — pickBackTarget), không có thì Trang chủ.
+// breadcrumb mà người xem được vào (máy chủ chọn — pickBackTarget), không có thì Trang chủ; trang cha thay chỗ trang này trong lịch sử
+// và thành trang đầu của phiên → bấm tiếp lại lên cấp trên nữa.
 // Cần đọc useSearchParams → nơi dùng phải bọc <Suspense>.
 
 export interface BackNavigation {
@@ -36,10 +37,16 @@ export function useBackNavigation(): BackNavigation {
     }
     if (busy.current) return;
     busy.current = true;
-    const candidates = backFallbacks(pathname, search);
+    const url = search ? `${pathname}?${search}` : pathname;
+    const candidates = backFallbacks(pathname, search, getContextParents(url));
     pickBackTarget(candidates)
       .catch(() => candidates[0] ?? HOME_PATH)
-      .then((href) => router.push(href))
+      .then((href) => {
+        // Trang cha thành trang đầu của phiên (restartTrail + replace) — nếu push, trang cha (cũng là trang con) bấm Quay lại sẽ
+        // router.back() về đây, lặp mãi.
+        setNavTrail(restartTrail(getNavTrail()));
+        router.replace(href);
+      })
       .finally(() => {
         busy.current = false;
       });

@@ -18,7 +18,7 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
-import { getNavTrail, setNavTrail } from "@/lib/nav-trail-store";
+import { getNavTrail, setContextParents, setNavTrail } from "@/lib/nav-trail-store";
 import { BackButton, useBackNavigation } from "@/components/back-button";
 import { hasRouteLabel, pathLabels, routeLabels, unknownSegmentText } from "@/components/breadcrumb-labels";
 import { CEO_PATH, ceoCrumbSteps } from "@/lib/ceo/ceo-overview-model";
@@ -130,6 +130,7 @@ function clearLabels(): void {
   contexts.clear();
   contextInflight.clear();
   setNavTrail(EMPTY_TRAIL);
+  setContextParents("", []);
   scrollTops.clear();
 }
 
@@ -421,6 +422,11 @@ export function Breadcrumb() {
   const context = contextKey ? (contexts.has(contextKey) ? (contexts.get(contextKey) ?? null) : undefined) : null;
 
   const url = search ? `${pathname}?${search}` : pathname;
+  // OGS-241: cấp cha theo bối cảnh khách (Dự án, Khách — gần nhất trước) → nút Quay lại về đúng cấp breadcrumb khi mở thẳng link.
+  const contextHrefs = context?.customer ? [context.project?.href, context.customer.href].filter((h): h is string => !!h).join("\n") : "";
+  useEffect(() => {
+    setContextParents(url, contextHrefs ? contextHrefs.split("\n") : []);
+  }, [url, contextHrefs]);
   const crumbs = useMemo(() => trailCrumbs(t, base, url, current, context), [t, base, url, current, context]);
   const refs = useMemo(() => crumbs.flatMap((c) => ("ref" in c ? [c.ref] : [])), [crumbs]);
   const read = useEntityLabels(refs);

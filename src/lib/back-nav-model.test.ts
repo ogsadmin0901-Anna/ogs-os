@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { backFallbacks, isSafeInternalPath, isSubPage, sanitizeBackCandidates } from "./back-nav-model";
-import { EMPTY_TRAIL, backAction, visitUrl } from "./nav-trail-model";
+import { EMPTY_TRAIL, backAction, restartTrail, visitUrl, type NavTrail } from "./nav-trail-model";
 
 // OGS-241: nút "← Quay lại" dùng chung cho mọi trang con.
 
@@ -123,6 +123,45 @@ test("AC1 / AC2 / AC3 — có trang trước trong phiên → quay lại đúng 
   assert.equal(backAction(trail, "/").kind, "back");
   // Mở thẳng link (trang đầu tiên của phiên) → về trang cha.
   assert.deepEqual(backAction(visitUrl(EMPTY_TRAIL, "/finance/contracts/c1").trail, "/finance"), { kind: "go", href: "/finance" });
+});
+
+test("AC4 — mở thẳng link trang con 2 cấp: Quay lại đi lên theo chuỗi trang cha, không lặp giữa con và cha", () => {
+  // Giả lập nút: có trang trước → trình duyệt Back (pop); không có → restartTrail + replace sang trang cha đầu tiên.
+  const press = (trail: NavTrail, here: string): { trail: NavTrail; url: string } => {
+    if (backAction(trail, "/").kind === "back") {
+      const url = trail.stack[trail.stack.length - 2];
+      return { trail: visitUrl(trail, url).trail, url };
+    }
+    const [path, search = ""] = here.split("?");
+    const url = backFallbacks(path, search)[0];
+    return { trail: visitUrl(restartTrail(trail), url).trail, url };
+  };
+  for (const [start, chain] of [
+    ["/spaces/s1/work-items/w1/spec", ["/spaces/s1/work-items/w1", "/spaces/s1", "/spaces"]],
+    ["/hr/employees/e1/edit", ["/hr/employees/e1", "/hr/employees"]],
+    ["/commerce/ads/a1", ["/commerce/ads", "/commerce"]],
+    ["/spaces/s1/settings/fields", ["/spaces/s1/settings", "/spaces/s1"]],
+  ] as const) {
+    let state = { trail: visitUrl(EMPTY_TRAIL, start).trail, url: start as string };
+    for (const expected of chain) {
+      state = press(state.trail, state.url);
+      assert.equal(state.url, expected, start);
+      assert.deepEqual(state.trail.stack, [expected], `${start} → ${expected}: trang cha là trang đầu của phiên`);
+    }
+  }
+  // Giữ danh sách đã lọc + nơi mở (breadcrumb vẫn trỏ đúng bộ lọc).
+  const t = visitUrl(visitUrl(EMPTY_TRAIL, "/spaces/s1/customers?stage=deal").trail, "/spaces/s1/customers/c1").trail;
+  const r = restartTrail(t);
+  assert.deepEqual(r.stack, []);
+  assert.deepEqual(r.lists, t.lists);
+  assert.deepEqual(r.origins, t.origins);
+});
+
+test("AC4 — việc / dự án mở với ?from=<khách>: về cấp cha đang hiện trên breadcrumb (Dự án, Khách) trước cấp theo URL", () => {
+  const out = backFallbacks("/spaces/s1/work-items/w1", "from=c1", ["/spaces/crm/projects/p1", "/spaces/crm/customers/c1"]);
+  assert.deepEqual(out.slice(0, 3), ["/spaces/crm/projects/p1", "/spaces/crm/customers/c1", "/spaces/s1"]);
+  assert.equal(out[out.length - 1], "/");
+  assert.deepEqual(backFallbacks("/spaces/s1/projects/p1", "", ["//evil.com"]), ["/spaces/s1/projects", "/spaces/s1", "/spaces", "/"]);
 });
 
 test("đường dẫn gửi máy chủ: chỉ đường dẫn nội bộ, tối đa 8", () => {

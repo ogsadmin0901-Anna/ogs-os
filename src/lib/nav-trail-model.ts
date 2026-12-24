@@ -142,7 +142,15 @@ export function backAction(trail: NavTrail, fallback: string): { kind: "back" } 
   return trail.stack.length >= 2 ? { kind: "back" } : { kind: "go", href: fallback };
 }
 
-/** Cấp danh sách cho 1 đường dẫn trên breadcrumb: URL đã lọc gần nhất + nhãn; null = không phải danh sách / chưa ghé trong phiên. */
+/**
+ * Nút Quay lại về trang cha dự phòng (mở thẳng link — OGS-241): xoá các trang đã qua (giữ danh sách đã lọc + nơi mở) để trang cha
+ * thành trang ĐẦU của phiên. Nơi gọi chuyển trang bằng router.replace (không thêm mục lịch sử). Không xoá thì lần ghé trang cha bị ghi
+ * "push" → stack [con, cha] → bấm Quay lại ở trang cha lại router.back() về trang con, lặp mãi.
+ */
+export function restartTrail(trail: NavTrail): NavTrail {
+  return { ...trail, stack: [] };
+}
+
 /** Cấp danh sách đã nhớ: URL + nhãn tiếng Việt + mã danh sách và phần bộ lọc riêng (breadcrumb dịch tên danh sách theo mã — OGS-100). */
 export interface RememberedList {
   href: string;
