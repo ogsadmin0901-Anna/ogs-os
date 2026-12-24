@@ -107,6 +107,8 @@ export interface MyWorkItemEntry extends MyWorkBase {
   kind: "item";
   /** Việc Riêng tư (OGS-175) — chỉ người tạo thấy được việc, nên chỉ họ thấy khoá cạnh tên. */
   isPrivate?: boolean;
+  /** OGS-235: việc mình tạo đang giao người khác (phạm vi "Của tôi") — nhãn "Mình tạo". */
+  createdByMe?: boolean;
   type: CalendarWorkItemType | null;
   /** Việc cha của work item (thường là Epic). */
   epic: MyWorkRef | null;

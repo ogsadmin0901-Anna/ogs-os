@@ -10,6 +10,8 @@ import { hrFinHiddenWhere, isAiCaller } from "@/lib/hr-fin/hr-fin-access";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { finTaskWriteBlocked, workViewWhere } from "@/lib/tasks/work-view-model";
 import { TASK_AREA_MSG } from "@/lib/tasks/task-area-model";
+import { finCreatorAllows, finCreatorItemWhere } from "@/lib/tasks/fin-creator-model";
+import { isFinCreatorViewer } from "@/lib/tasks/fin-creator-server";
 import {
   getSpaceMemberRole,
   getSpaceMembership,
@@ -65,7 +67,10 @@ export function readableWorkItemWhere(session: AuthzSession): Prisma.WorkItemWhe
   const allowed = allowedSpaceTypeWhere(session.user.blockedSpaceTypes);
   // OGS-174: bảng quyền V6.3 (vai trò × Không gian) chồng lên thành viên space + Mức bảo mật. CEO / Admin / bot: {} (không giới hạn thêm).
   const byRole = workViewWhere(session.user.workScope);
-  return { AND: [security, { space: { members: { some: { userId: session.user.id } }, ...allowed } }, byRole, ...hrFin] };
+  const inMySpace: Prisma.WorkItemWhereInput = { space: { members: { some: { userId: session.user.id } }, ...allowed } };
+  // OGS-235: nhóm Tài chính thấy thêm việc Finance MÌNH TẠO ở space HR & FIN dù không là thành viên (không thấy việc người khác).
+  const spaceRule = isFinCreatorViewer(session) ? { OR: [inMySpace, finCreatorItemWhere(session.user.id)] } : inMySpace;
+  return { AND: [security, spaceRule, byRole, ...hrFin] };
 }
 
 /**
@@ -129,6 +134,12 @@ export async function workItemDeniedReason(
   const actor = { userId: session.user.id, spaceId: item.spaceId, isAdmin: false, membership };
   const isOwn = isOwnedBy(session.user.id, item.reporterId, item.assigneeId, item.ownerId);
   if (decideOwnedAccess(actor, level, isOwn)) return null;
+  // OGS-235: nhóm Tài chính không là thành viên space HR & FIN vẫn sửa được việc Finance mình tạo (không xoá / quản trị).
+  if (!membership && item.reporterId === session.user.id && item.area === "FINANCE" && isFinCreatorViewer(session)) {
+    const space = await db.space.findUnique({ where: { id: item.spaceId }, select: { type: true } });
+    const facts = { viewerId: session.user.id, finCreator: true, spaceType: space?.type, reporterId: item.reporterId, area: item.area };
+    if (finCreatorAllows(facts, resolveSpacePermission(level))) return null;
+  }
   // Chỉ tra dự án khi quyền "của mình" đủ cho level này (tránh truy vấn thừa với Người xem / level không có cặp "của mình").
   if (!isOwn && item.id && decideOwnedAccess(actor, level, true)) {
     const inMyProject = await myProjectItemIds(session.user.id, [{ id: item.id, parentId: item.parentId }]);

@@ -4711,6 +4711,7 @@
         "tagFin": "FIN",
         "tagAgent": "Agent AI",
         "tagPrivate": "Riêng tư",
+        "tagCreatedByMe": "Mình tạo",
         "tagOverdue": "Quá hạn",
         "nhanViec": "Nhãn của việc",
         "chuyenTiepTu": "Chuyển tiếp từ {date}",

@@ -12,6 +12,7 @@ import { isId } from "@/lib/ids";
 import type { AuthSession } from "@/lib/require-auth";
 import { parseInput } from "@/lib/validations/goal";
 import { hrFinHiddenSpaceWhere } from "@/lib/hr-fin/hr-fin-access";
+import { isFinCreatorSpace, isFinCreatorViewer } from "@/lib/tasks/fin-creator-server";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { resolveClientsTaskTarget } from "@/lib/crm/clients-task-target-server";
 import { PROJECT_NOT_IN_CLIENTS, TYPE_NOT_TASK } from "@/lib/crm/customer-task-target-model";
@@ -152,19 +153,23 @@ export interface AreaSpace {
  * Space người gọi tạo được việc cho 1 Không gian: Clients → space CRM; Finance / People → space HR_FIN; Nội bộ → space SCRUM mà người
  * gọi là THÀNH VIÊN (cả Admin). CRM / HR_FIN: Admin hệ thống thấy mọi space (như Tạo nhanh). Bỏ space bị chặn (OGS-146) và HR_FIN với
  * agent (OGS-148). Quyết định quyền tạo bằng hàm thuần (1 truy vấn cho cả danh sách).
+ * OGS-235: Finance + người có nhóm Tài chính (Finance / Tài chính & Nhân sự, không CEO / Admin, không phải agent) → mọi space HR & FIN, không
+ * cần là thành viên (chỉ mở quyền TẠO — xem / sửa chỉ việc mình tạo: fin-creator-model.ts). People giữ luật thành viên.
  */
 export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue): Promise<AreaSpace[]> {
   const userId = session.user.id;
   const isAdmin = isSystemAdmin(session);
   const type = spaceTypeForArea(area);
-  const memberOnly = area === "INTERNAL" || !isAdmin;
+  const finCreator = area === "FINANCE" && isFinCreatorViewer(session);
+  const memberOnly = area === "INTERNAL" || (!isAdmin && !finCreator);
   const spaces = await db.space.findMany({
     where: {
       AND: [
         { type },
         memberOnly ? { members: { some: { userId } } } : {},
         allowedSpaceWhere(session),
-        hrFinHiddenSpaceWhere(session),
+        // finCreator đã loại agent / MCP (isFinCreatorViewer) — lớp ẩn HR & FIN chỉ còn chặn người không là thành viên.
+        finCreator ? {} : hrFinHiddenSpaceWhere(session),
       ],
     },
     select: {
@@ -183,7 +188,7 @@ export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue):
       const member = s.members[0];
       const role = member ? (member.spaceRole ?? s.spaceRoles.find((r) => r.key === fallbackRoleKey(member.role)) ?? null) : null;
       const membership = member ? buildSpaceMembership(member.role, s.type, role) : null;
-      return decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
+      return finCreator || decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
     })
     .map((s) => ({ id: s.id, name: s.name, key: s.key, type: s.type, types: s.workItemTypes }));
 }
@@ -381,6 +386,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
       : null;
 
   const opsGroup = hrFinGroupOf(area);
+  // OGS-235: việc Finance của người có nhóm Tài chính ở space HR & FIN mình không là thành viên → planWorkItemCreate dùng luật người tạo.
+  const finCreator = area === "FINANCE" && (await isFinCreatorSpace(session, spaceId));
   const work = await planWorkItemCreate(session, {
     spaceId,
     typeId,
@@ -407,7 +414,7 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     // OGS-175 / OGS-181: Riêng tư = cột is_private (chỉ người tạo thấy), không phải Mức bảo mật — planWorkItemCreate kiểm luật ghi.
     isPrivate: input.isPrivate,
     ...(opsGroup ? { opsGroup } : {}),
-  });
+  }, { finCreator });
 
   const workspace: WorkWorkspaceValue = workspaceFor(area, { spaceKey, financeCreator: isFinanceCreator(actor) });
   return {

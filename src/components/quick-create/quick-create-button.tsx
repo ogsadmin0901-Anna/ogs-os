@@ -30,6 +30,7 @@ import {
 } from "@/actions/quick-create";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
+  defaultQuickAssignee,
   initialQuickCreateTypeId,
   quickCreateDescription,
   spaceIdFromPath,
@@ -389,7 +390,12 @@ export function QuickCreateDialog({
     let alive = true;
     setOptionsState({ spaceId, status: "loading", ...NO_OPTIONS });
     listQuickCreateSpaceOptions(spaceId)
-      .then((options) => alive && setOptionsState({ spaceId, status: "ready", ...options }))
+      .then((options) => {
+        if (!alive) return;
+        setOptionsState({ spaceId, status: "ready", ...options });
+        // OGS-235: Người làm mặc định = người tạo (có trong danh sách chọn của space) — người dùng vẫn đổi / bỏ giao được.
+        setAssigneeId((current) => current || defaultQuickAssignee(options.viewerId, options.members));
+      })
       .catch(() => alive && setOptionsState({ spaceId, status: "error", ...NO_OPTIONS }));
     return () => {
       alive = false;

@@ -325,21 +325,24 @@ export type EntryTag =
   | { kind: "fin" }
   | { kind: "agent" }
   | { kind: "private" }
+  | { kind: "created" }
   | { kind: "overdue" }
   | { kind: "status"; status: WorkItemStatus }
   | { kind: "priority"; level: "P0" | "P1" | "P2" };
 
 const PRIORITY_LEVEL: Partial<Record<Priority, "P0" | "P1" | "P2">> = { CRITICAL: "P0", HIGH: "P1", MEDIUM: "P2" };
 
-/** Nhãn theo đúng thứ tự spec: FIN · Agent AI · 🔒 Riêng tư · Quá hạn · trạng thái (≠ Cần làm) · ưu tiên P0 / P1 / P2 (Thấp: không nhãn). */
+/** Nhãn theo đúng thứ tự spec: FIN · Agent AI · 🔒 Riêng tư · Mình tạo (OGS-235) · Quá hạn · trạng thái (≠ Cần làm) · ưu tiên P0 / P1 / P2 (Thấp: không nhãn). */
 export function entryTags(
-  entry: SpaceEntry & { status: WorkItemStatus; priority: Priority; isPrivate?: boolean },
+  entry: SpaceEntry & { status: WorkItemStatus; priority: Priority; isPrivate?: boolean; createdByMe?: boolean },
   flags: { isAgent: boolean; overdue: boolean },
 ): EntryTag[] {
   const tags: EntryTag[] = [];
   if (isFinClientEntry(entry)) tags.push({ kind: "fin" });
   if (flags.isAgent) tags.push({ kind: "agent" });
   if (entry.isPrivate) tags.push({ kind: "private" });
+  // OGS-235: việc mình tạo đang giao người khác.
+  if (entry.createdByMe) tags.push({ kind: "created" });
   if (flags.overdue) tags.push({ kind: "overdue" });
   if (entry.status !== "TODO") tags.push({ kind: "status", status: entry.status });
   const level = PRIORITY_LEVEL[entry.priority];
