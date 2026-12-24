@@ -1,19 +1,23 @@
 import "server-only";
+import { cache } from "react";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
-import { can } from "@/lib/rbac/can";
+import { can, getUserGrants } from "@/lib/rbac/can";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { currentAgentUserId, currentPersonUserId } from "@/lib/agent/context";
 import { currentMcpUserId } from "@/lib/mcp/context";
 import { seedDataHub } from "@/lib/data-hub/data-hub-seed";
-import { DATA_HUB_DENIED, DATA_HUB_VIEW_PERMISSION } from "@/lib/rbac/project-gate-model";
+import { DATA_HUB_DENIED } from "@/lib/rbac/project-gate-model";
+import { isSystemCeo } from "@/lib/data-hub/data-hub-ceo-model";
 
 // Kiểm quyền Data Hub (OGS-83 mục 8). Server-only, KHÔNG "use server". Mọi trang / loader / action Data Hub gọi 1 hàm ở đây TRƯỚC khi
 // đọc hay ghi.
-//  - Xem Data Hub: người đăng nhập (không phải bot) có quyền "datahub.view" (OGS-146 — mặc định vai trò CEO; Admin có qua bypass).
+//  - OGS-257 (Anna chốt 24/12 "Khóa chỉ CEO"): mở / xem / sửa Hệ thống (mọi tab) và /module-map CHỈ người có vai V6.3 = CEO
+//    (requireSystemCeo — luật thuần ở data-hub-ceo-model.ts). Admin hệ thống, quyền riêng datahub.view / modulemap.view, người chưa có vai
+//    V6.3 đều bị chặn. Các quyền datahub.* bên dưới chỉ còn chia nút sửa trong trang của CEO.
 //  - datahub.agent.manage: sửa hồ sơ, Dừng / Chạy lại, Chỉ đọc.  datahub.kpi.manage: KPI, phiên bản, chốt số, nơi dùng.
 //  - datahub.formula.view: công thức nội bộ — không có thì loader KHÔNG gửi công thức xuống trình duyệt.
-//  - Admin hệ thống: có cả 3 qua bypass (can()). Bot (route /api/agent) và MCP: chặn hẳn — bot không tự gỡ cờ của mình.
+//  - Bot (route /api/agent), MCP, tài khoản hệ thống / có token agent: chặn hẳn — không mở ngoại lệ (bot không tự gỡ cờ của mình).
 //  - OGS-206 datahub.ceo.manage ("CEO"): sửa trần chi phí agent + tỷ giá USD→₫, xác nhận nhập / hoàn tác lô Nhập dữ liệu lần đầu. Quyền
 //    "chỉ gán" (EXPLICIT_ONLY_PERMISSIONS) — chỉ vai CEO V6.3, Admin KHÔNG tự có.
 
@@ -41,13 +45,34 @@ function isAgentOrMcpCaller(): boolean {
   return !!(currentAgentUserId() ?? currentPersonUserId() ?? currentMcpUserId());
 }
 
-/** Người thật đăng nhập (không phải bot / tài khoản hệ thống) có quyền Xem Data Hub — thiếu quyền → ActionError(DATA_HUB_DENIED). */
-export async function requireDataHubView(): Promise<{ session: AuthSession; viewer: DataHubViewer }> {
+/** Người thật (không phải enum SYSTEM, không có token agent) — đọc 1 lần / request. */
+const isHumanUser = cache(
+  async (userId: string): Promise<boolean> =>
+    (await db.user.count({ where: { id: userId, role: { not: "SYSTEM" }, agentTokens: { none: {} } } })) > 0,
+);
+
+/** OGS-257: người này (đã đăng nhập, ngoài ngữ cảnh bot / MCP) có phải CEO V6.3 không — dùng cho luật chặn theo đường dẫn. */
+export async function isSystemCeoUser(userId: string): Promise<boolean> {
+  const [human, grants] = await Promise.all([isHumanUser(userId), getUserGrants(userId)]);
+  return isSystemCeo({ agentOrMcp: isAgentOrMcpCaller(), human, isSystem: grants.isSystem, v63Role: grants.v63Role });
+}
+
+/**
+ * OGS-257 — CHỖ KIỂM CHUNG "là CEO V6.3" của Cài đặt công ty: mọi trang, loader, action của Hệ thống (và /module-map) gọi hàm này TRƯỚC
+ * khi đọc hay ghi. Bot / MCP → ActionError(câu riêng); người khác không phải CEO (kể cả Admin) → ActionError(DATA_HUB_DENIED).
+ */
+export async function requireSystemCeo(): Promise<AuthSession> {
   if (isAgentOrMcpCaller()) throw new ActionError("Data Hub không mở cho agent / MCP");
   const session = await requireAuth();
-  const human = await db.user.count({ where: { id: session.user.id, role: { not: "SYSTEM" }, agentTokens: { none: {} } } });
+  const [human, grants] = await Promise.all([isHumanUser(session.user.id), getUserGrants(session.user.id)]);
   if (!human) throw new ActionError("Data Hub chỉ dành cho người dùng");
-  if (!(await can(session.user.id, DATA_HUB_VIEW_PERMISSION))) throw new ActionError(DATA_HUB_DENIED);
+  if (!isSystemCeo({ agentOrMcp: false, human, isSystem: grants.isSystem, v63Role: grants.v63Role })) throw new ActionError(DATA_HUB_DENIED);
+  return session;
+}
+
+/** Trang / loader / action Hệ thống: CEO V6.3 (requireSystemCeo) + quyền chia nút sửa trong trang. */
+export async function requireDataHubView(): Promise<{ session: AuthSession; viewer: DataHubViewer }> {
+  const session = await requireSystemCeo();
   await ensureDataHubSeeded();
   return { session, viewer: await dataHubViewerOf(session.user.id) };
 }

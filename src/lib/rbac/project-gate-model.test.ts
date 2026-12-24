@@ -139,9 +139,11 @@ test("máy chủ: cổng dùng chung có kiểm loại space bị chặn; trang 
   assert.match(authz, /isSpaceTypeBlocked\(session\.user\.blockedSpaceTypes, membership\.spaceType\)/);
   assert.match(read("src/lib/work-item-access.ts"), /allowedSpaceTypeWhere\(session\.user\.blockedSpaceTypes\)/);
   assert.match(read("src/lib/require-auth.ts"), /blockedSpaceTypesOf\(await getUserGrants\(session\.user\.id\)\)/);
-  assert.match(read("src/lib/data-hub/data-hub-access.ts"), /can\(session\.user\.id, DATA_HUB_VIEW_PERMISSION\)/);
+  // OGS-257: Hệ thống chỉ CEO V6.3 (không còn theo quyền datahub.view) — kiểm ở data-hub-ceo-model.test.ts.
+  assert.match(read("src/lib/data-hub/data-hub-access.ts"), /isSystemCeo\(/);
   assert.match(read("src/app/(dashboard)/spaces/[spaceId]/layout.tsx"), /deniedRedirectHref\(MY_WORK_HREF, "projects"\)/);
-  assert.match(read("src/app/(dashboard)/data-hub/page.tsx"), /deniedRedirectHref\(MY_WORK_HREF, "data-hub"\)/);
+  // OGS-257: Hệ thống không chuyển về Trang chủ nữa mà hiện màn Không có quyền tại chỗ.
+  assert.match(read("src/app/(dashboard)/data-hub/page.tsx"), /DATA_HUB_DENIED\) forbidden\(\)/);
   assert.match(read("src/app/(dashboard)/layout.tsx"), /<AccessDeniedNotice \/>/);
   // 06 Nhân sự: mọi trang danh sách / sơ đồ / danh mục / phân quyền / thêm / sửa đi qua cổng; hồ sơ người khác cũng chặn.
   for (const rel of ["employees", "org", "catalog", "roles", "employees/new", "employees/[id]/edit"]) {

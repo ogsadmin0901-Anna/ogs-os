@@ -78,9 +78,10 @@ test("AC6 / AC9: ô \"Không gian: …\" chỉ còn ở Dự án & Công việc,
   assert.doesNotMatch(src, /navKey === "crm"/);
 });
 
-test("AC4: tab Không gian chỉ CEO / Admin — người khác mở thẳng link tab hay trang cài đặt → Không có quyền", () => {
+test("AC4: tab Không gian chỉ CEO (OGS-257 — cả trang Hệ thống chỉ CEO V6.3); trang cài đặt space giữ CEO / Admin", () => {
   const page = read("src/app/(dashboard)/data-hub/page.tsx");
-  assert.match(page, /if \(CEO_ONLY_DATA_HUB_TABS\.includes\(tab\) && !canViewRoles\) forbidden\(\);/);
+  assert.match(page, /err\.message === DATA_HUB_DENIED\) forbidden\(\);/);
+  assert.match(read("src/lib/spaces/space-config-server.ts"), /await requireSystemCeo\(\);/);
   const layout = read("src/app/(dashboard)/spaces/[spaceId]/settings/layout.tsx");
   assert.match(layout, /if \(!\(await isSpaceConfigAdmin\(session\)\)\) forbidden\(\);/);
   // Layout space không chặn theo thành viên ở trang cài đặt (CEO không là thành viên People vẫn vào được cài đặt People).

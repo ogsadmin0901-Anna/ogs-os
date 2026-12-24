@@ -5,23 +5,15 @@ import type { KpiGrain } from "@/lib/data-hub/kpi-model";
 
 /**
  * Tab của trang Hệ thống (OGS-183 — trước là Data Hub), đúng thứ tự Mockup V6.3 (OGS-214): Điều khiển Agent · Từ điển KPI · Nhập dữ liệu
- * lần đầu (OGS-206 — loại Khách hàng) · Quyền theo vai trò ("roles", chỉ người có modulemap.view (CEO) thấy) · Không gian ("spaces" —
- * OGS-238: mọi space → cài đặt + thành viên & vai trò; cùng quyền với Quyền theo vai trò).
+ * lần đầu (OGS-206 — loại Khách hàng) · Quyền theo vai trò ("roles") · Không gian ("spaces" — OGS-238: mọi space →
+ * cài đặt + thành viên & vai trò). OGS-257: cả trang chỉ CEO V6.3 mở được nên CEO thấy đủ 5 tab.
  */
 export type DataHubTab = "agents" | "kpi" | "import" | "roles" | "spaces";
 export const DATA_HUB_TABS: readonly DataHubTab[] = ["agents", "kpi", "import", "roles", "spaces"];
 
-/** Tab chỉ CEO / Admin thấy (quyền modulemap.view) — người khác không thấy, mở thẳng link → Không có quyền. */
-export const CEO_ONLY_DATA_HUB_TABS: readonly DataHubTab[] = ["roles", "spaces"];
-
 export function parseDataHubTab(v: string | string[] | undefined): DataHubTab {
   const s = Array.isArray(v) ? v[0] : v;
   return s === "kpi" || s === "import" || s === "roles" || s === "spaces" ? s : "agents";
-}
-
-/** Tab người xem thấy: bỏ "Quyền theo vai trò" + "Không gian" khi không có quyền xem bảng quyền (không phải CEO / Admin). */
-export function visibleDataHubTabs(canViewRoles: boolean): DataHubTab[] {
-  return DATA_HUB_TABS.filter((t) => canViewRoles || !CEO_ONLY_DATA_HUB_TABS.includes(t));
 }
 
 export interface PersonRef {

@@ -20,7 +20,7 @@ import {
 } from "@/lib/agent/control-model";
 import { OPEN_STATUS } from "@/lib/work-item-status";
 import { humanUserWhere, SYSTEM_USERNAMES } from "@/lib/system-users";
-import type { DataHubViewer } from "@/lib/data-hub/data-hub-access";
+import { requireSystemCeo, type DataHubViewer } from "@/lib/data-hub/data-hub-access";
 import type {
   AgentCostLogView,
   AgentCostView,
@@ -34,7 +34,8 @@ import type {
   UsdVndRateView,
 } from "@/lib/data-hub/data-hub-types";
 
-// Nạp dữ liệu tab Agent Control (OGS-83 · Data Hub 07.3). Server-only; người gọi đã qua requireDataHubView (data-hub-access.ts).
+// Nạp dữ liệu tab Agent Control (OGS-83 · Data Hub 07.3). Server-only; người gọi đã qua requireDataHubView (data-hub-access.ts)
+// và mỗi loader tự kiểm lại requireSystemCeo (OGS-257 — chỉ CEO V6.3).
 // Bot = AGENT_WHERE (cùng danh sách Users → Agent AI). Run log / trạng thái / nguồn đã đọc lấy từ dữ liệu OS có sẵn (AgentUsageRun,
 // AgentStatus, AgentMemorySearchLog) — không sửa bộ chạy. Việc người xem không có quyền: chỉ hiện mã (như /agents/live).
 
@@ -127,6 +128,7 @@ async function waitingByBot(ids: readonly string[]): Promise<Map<string, number>
 }
 
 export async function loadAgentList(): Promise<AgentListRow[]> {
+  await requireSystemCeo();
   const bots = await db.user.findMany({
     where: AGENT_WHERE,
     orderBy: [{ locked: "asc" }, { name: "asc" }],
@@ -179,6 +181,7 @@ const RECENT_RUN_LIMIT = 10;
 
 /** OGS-206 — 4 thẻ số + Nhật ký chạy gần nhất của tab Điều khiển Agent (mọi bot trong Users → Agent AI). */
 export async function loadAgentOverview(session: AuthzSession, rows: readonly AgentListRow[]): Promise<AgentOverviewView> {
+  await requireSystemCeo();
   const ids = rows.map((r) => r.id);
   const now = new Date();
   const today = vnDayRange(now);
@@ -218,6 +221,7 @@ export async function loadAgentOverview(session: AuthzSession, rows: readonly Ag
 
 /** OGS-206 — Nhật ký chi phí: lượt chạy của bot trong tháng (giờ VN), mới nhất trước, 50 dòng / trang. Lượt thiếu costUsd = 0 + ghi chú. */
 export async function loadAgentCostLog(session: AuthzSession, botId: string, month: string, page: number): Promise<AgentCostLogView> {
+  await requireSystemCeo();
   const { from, to } = vnMonthRange(month);
   const where = { userId: botId, createdAt: { gte: from, lt: to } };
   const [total, rows, rateView] = await Promise.all([
@@ -248,7 +252,8 @@ export async function loadAgentCostLog(session: AuthzSession, botId: string, mon
 
 /** Người chọn làm Agent owner (người thật, tài khoản đang hoạt động — OGS-206). */
 export async function loadPicOptions(): Promise<PersonRef[]> {
-  return db.user.findMany({ where: activeOwnerWhere(), orderBy: { name: "asc" }, select: { id: true, name: true } });
+  await requireSystemCeo();
+  return await db.user.findMany({ where: activeOwnerWhere(), orderBy: { name: "asc" }, select: { id: true, name: true } });
 }
 
 function taskRef(code: string | null, readable: Map<string, { title: string | null; href: string | null }>): TaskRefView | null {
@@ -258,6 +263,7 @@ function taskRef(code: string | null, readable: Map<string, { title: string | nu
 }
 
 export async function loadAgentDetail(session: AuthzSession, viewer: DataHubViewer, botId: string): Promise<AgentDetailView | null> {
+  await requireSystemCeo();
   const bot = await db.user.findFirst({
     where: { AND: [{ id: botId }, AGENT_WHERE] },
     select: {
