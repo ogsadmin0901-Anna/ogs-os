@@ -1,9 +1,14 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect, lazy, Suspense } from "react";
+import { useState, useRef, useCallback, useEffect, useId, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
+import type { MultiSelectOption } from "@/components/filters/multi-select-menu";
+import { M_BTN_PRIMARY, M_BTN_SECONDARY, MobileSheet } from "@/components/mobile/mobile-ui";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { activeFilterCount, pickMobileStage } from "@/lib/crm/pipeline-mobile-model";
+import { cn } from "@/lib/utils";
 import { matchesServiceCategory, serviceCategoryFilterOptions, type ServiceCategoryLike } from "@/lib/crm/service-category-filter-model";
 import { toast } from "sonner";
 import { createPipelineStage } from "@/actions/crm";
@@ -88,6 +93,13 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
     window.history.replaceState(window.history.state, "", url.toString());
   }, [fLead, fPic, fSrc, fCat]);
   const filtering = fLead.length + fPic.length + fSrc.length + fCat.length > 0;
+  const clearFilters = () => { setFLead([]); setFPic([]); setFSrc([]); setFCat([]); };
+  // Điện thoại (OGS-256): nút "Lọc · n" (n = số bộ lọc đang bật) mở tấm trượt từ đáy chứa 4 bộ lọc; lọc áp dụng ngay khi chọn.
+  const filterCount = activeFilterCount([fLead, fPic, fSrc, fCat]);
+  const [filterSheet, setFilterSheet] = useState(false);
+  // Điện thoại: chip trạng thái người xem đã bấm (null → chip đầu tiên có thương vụ).
+  const [mobilePick, setMobilePick] = useState<string | null>(null);
+  const chipRowRef = useRef<HTMLDivElement | null>(null);
   const NONE = "__none";
   const memberOptions = [{ value: NONE, label: t("chuaCo") }, ...members.map((m) => ({ value: m.id, label: m.name }))];
   const sourceOptions = [{ value: NONE, label: t("chuaCo") }, ...leadSources.map((o) => ({ value: o.id, label: o.name }))];
@@ -258,6 +270,25 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
     wonValue: wonShown.reduce((n, x) => n + x.d.value, 0),
   };
 
+  const mobileStats: { key: string; label: string; value: string; tone: string; wide?: boolean }[] = [
+    { key: "customers", label: t("khachHang"), value: fmt.number(customersCount, 0), tone: "text-slate-800" },
+    { key: "open", label: t("dangMo"), value: fmt.number(stats.open, 0), tone: "text-blue-600" },
+    { key: "won", label: t("thang"), value: fmt.number(stats.won, 0), tone: "text-green-600" },
+    { key: "lost", label: t("thua"), value: fmt.number(stats.lost, 0), tone: "text-red-500" },
+    { key: "total", label: t("giaTriDuKien"), value: fmt.money(stats.total), tone: "text-slate-800", wide: true },
+    { key: "wonValue", label: t("giaTriDuKienThang"), value: fmt.money(stats.wonValue), tone: "text-green-600", wide: true },
+  ];
+  const mobileStageId = pickMobileStage(filteredStages, mobilePick);
+  const mobileStage = filteredStages.find((s) => s.id === mobileStageId) ?? null;
+  // Chip đang chọn nằm ngoài khung (vd chip mặc định ở cuối hàng) → cuộn NGANG hàng chip tới chip đó, không cuộn trang.
+  useEffect(() => {
+    const row = chipRowRef.current;
+    const chip = row?.querySelector<HTMLElement>(`[aria-pressed="true"]`);
+    if (!row || !chip) return;
+    const left = chip.offsetLeft;
+    if (left < row.scrollLeft || left + chip.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, left - 16);
+  }, [mobileStageId]);
+
   const allDeals = stages.flatMap((s) => s.deals);
   const draggingDeal = draggingId ? allDeals.find((d) => d.id === draggingId) : null;
   const draggingStageColor = draggingId ? stages.find((s) => s.deals.some((d) => d.id === draggingId))?.color ?? "#3b82f6" : "#3b82f6";
@@ -265,8 +296,19 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
 
   return (
     <>
-      {/* Stats bar */}
-      <div className="mb-3 flex items-center gap-4 overflow-x-auto rounded-lg border border-slate-200/60 bg-white px-4 py-3">
+      {/* Điện thoại (OGS-256): lưới 2 cột, nhãn 1 dòng bên trái, số căn phải; 2 ô tiền chiếm cả hàng, đủ chữ số kèm ₫ (dài quá thì số
+          xuống dòng, không cắt). */}
+      <dl className="mb-3 grid grid-cols-2 gap-2 md:hidden">
+        {mobileStats.map((s) => (
+          <div key={s.key} className={cn("flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-lg border border-slate-200/60 bg-white px-3 py-2", s.wide && "col-span-2")}>
+            <dt className="whitespace-nowrap text-[13px] text-slate-500">{s.label}</dt>
+            <dd className={cn("ml-auto min-w-0 text-right text-[16px] font-bold tabular-nums [overflow-wrap:anywhere]", s.tone)}>{s.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {/* Stats bar — máy tính / tablet (≥ 768px) giữ nguyên */}
+      <div className="mb-3 hidden items-center gap-4 overflow-x-auto md:flex rounded-lg border border-slate-200/60 bg-white px-4 py-3">
         <div><span className="text-[11px] text-slate-400">{t("khachHang")}</span><p className="text-[16px] font-bold text-slate-800">{customersCount}</p></div>
         <div className="h-8 w-px bg-slate-200" />
         <div><span className="text-[11px] text-slate-400">{t("dangMo")}</span><p className="text-[16px] font-bold text-blue-600">{stats.open}</p></div>
@@ -278,8 +320,41 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
         <div><span className="text-[11px] text-slate-400">{t("giaTriDuKienThang")}</span><p className="text-[16px] font-bold text-green-600">{fmt.number(stats.wonValue, 0)}</p></div>
       </div>
 
-      {/* Search + Filter bar */}
-      <div className="flex flex-wrap items-center gap-3 mb-3">
+      {/* Điện thoại (OGS-256): ô Tìm + nút "Lọc · n" chung 1 hàng. */}
+      <div className="mb-3 flex items-center gap-2 md:hidden">
+        <div className="relative min-w-0 flex-1">
+          <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
+          </svg>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("timTrenBang")} aria-label={t("timTrenBang")}
+            className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[16px] text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-500/15" />
+        </div>
+        <button type="button" onClick={() => setFilterSheet(true)} aria-haspopup="dialog"
+          className={cn(
+            "inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-[15px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
+            filterCount > 0 ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700",
+          )}>
+          <SlidersHorizontal size={16} aria-hidden />
+          {filterCount > 0 ? t("locSo", { count: filterCount }) : t("loc")}
+        </button>
+      </div>
+      {filterSheet && (
+        <MobileSheet title={t("loc")} onClose={() => setFilterSheet(false)}>
+          <div className="divide-y divide-slate-100">
+            <SheetFilter label={t("nguoiKhaiThac")} options={memberOptions} selected={fLead} onChange={setFLead} searchPlaceholder={t("timNguoi")} />
+            <SheetFilter label="PIC" options={memberOptions} selected={fPic} onChange={setFPic} searchPlaceholder={t("timNguoi")} />
+            <SheetFilter label={t("nguonLead")} options={sourceOptions} selected={fSrc} onChange={setFSrc} />
+            <SheetFilter label={t("dichVu")} options={categoryOptions} selected={fCat} onChange={setFCat} searchPlaceholder={t("timDichVu")} />
+          </div>
+          <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
+            <button type="button" onClick={clearFilters} disabled={!filtering} className={cn(M_BTN_SECONDARY, "flex-1")}>{t("xoaLoc")}</button>
+            <button type="button" onClick={() => setFilterSheet(false)} className={cn(M_BTN_PRIMARY, "flex-1")}>{t("xong")}</button>
+          </div>
+        </MobileSheet>
+      )}
+
+      {/* Search + Filter bar — máy tính / tablet */}
+      <div className="mb-3 hidden flex-wrap items-center gap-3 md:flex">
         <div className="relative max-w-[220px]">
           <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
@@ -293,14 +368,80 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
         <MultiSelectFilter label={t("nguonLead")} options={sourceOptions} selected={fSrc} onChange={setFSrc} />
         <MultiSelectFilter label={t("dichVu")} options={categoryOptions} selected={fCat} onChange={setFCat} searchPlaceholder={t("timDichVu")} />
         {filtering && (
-          <button type="button" onClick={() => { setFLead([]); setFPic([]); setFSrc([]); setFCat([]); }}
+          <button type="button" onClick={clearFilters}
             className="rounded-md px-2 py-1.5 text-[12px] text-slate-500 hover:bg-slate-100">{t("xoaLoc")}</button>
         )}
         <div className="flex-1" />
         <span className="text-[12px] text-slate-400">{t("nhomTheoTrangThai")}</span>
       </div>
 
-      <div className="flex gap-3 overflow-x-auto pb-4 scrollbar-hide [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ minHeight: 400 }}>
+      {/* Điện thoại (OGS-256): hàng chip trạng thái cuộn ngang (đủ tên + số thương vụ) thay cho cột bị cắt; bấm chip → thẻ của trạng
+          thái đó, mỗi thẻ rộng hết màn. Bấm thẻ mở ngăn chi tiết như máy tính — không thêm thao tác đổi trạng thái. */}
+      <div className="md:hidden">
+        <div ref={chipRowRef} role="group" aria-label={t("trangThaiThuongVu")}
+          className="relative mb-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {filteredStages.map((stage) => {
+            const on = stage.id === mobileStageId;
+            return (
+              <button key={stage.id} type="button" data-stage-chip={stage.id} aria-pressed={on} onClick={() => setMobilePick(stage.id)}
+                className={cn(
+                  "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
+                  on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-700",
+                )}>
+                <StatusDot color={stage.color} />
+                {t("chipTrangThai", { name: stage.name, count: stage.deals.length })}
+              </button>
+            );
+          })}
+        </div>
+        {mobileStage && (
+          <div className="space-y-2">
+            {mobileStage.deals.length === 0 ? (
+              <p className="py-4 text-center text-[14px] text-slate-500">{t("chuaCoDeal")}</p>
+            ) : mobileStage.deals.map((deal) => {
+              const dealKey = deal.dealCode || (deal.dealNumber ? `${keyPrefix}-${deal.dealNumber}` : null);
+              return (
+                <button key={deal.id} type="button" onClick={() => openItemPanel(deal.id)} title={t("moNganChiTiet")}
+                  className="block w-full space-y-1 rounded-lg border border-slate-200/60 bg-white p-3 text-left transition-colors active:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40">
+                  <span className="block break-words text-[15px] font-semibold leading-snug text-slate-800">{deal.title}</span>
+                  {deal.customer && (
+                    <span className="block break-words text-[13px] text-slate-500">{deal.customer.name}{deal.customer.company ? ` - ${deal.customer.company}` : ""}</span>
+                  )}
+                  {deal.value > 0 && <span className="block text-[13px] tabular-nums text-slate-500">{t("duKienGiaTri", { value: fmt.moneyCompact(deal.value) })}</span>}
+                  <span className="flex items-center gap-2 pt-0.5">
+                    {dealKey && <span className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-blue-600">{dealKey}</span>}
+                    {deal.createdAt && <span className="text-[12px] text-slate-400">{fmt.date(deal.createdAt)}</span>}
+                    <span className="flex-1" />
+                    {deal.owner && (
+                      <UserAvatar name={deal.owner.name} avatarUrl={deal.owner.avatarUrl} className="flex h-6 w-6 items-center justify-center rounded-full text-[9px] font-bold text-white" style={{ background: mobileStage.color }} title={deal.owner.name} />
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+            {/* Tạo nhanh thương vụ trong trạng thái đang chọn — như nút "Tạo" cuối mỗi cột trên máy tính ("issue.create"). */}
+            {canCreateDeal && (quickAdd === mobileStage.id ? (
+              <div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50/30 p-3">
+                <Input autoFocus placeholder={t("tenDeal")} value={quickTitle} onChange={(e) => setQuickTitle(e.target.value)}
+                  onKeyDown={(e) => { if (isSubmitEnter(e)) handleQuickAdd(mobileStage.id); }}
+                  className="h-11 border-slate-200 bg-white text-[16px]" />
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setQuickAdd(null)} className={cn(M_BTN_SECONDARY, "flex-1")}>{t("huy")}</button>
+                  <button type="button" onClick={() => handleQuickAdd(mobileStage.id)} disabled={creating} className={cn(M_BTN_PRIMARY, "flex-1")}>{creating ? "..." : t("tao")}</button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" onClick={() => { setQuickAdd(mobileStage.id); setQuickTitle(""); }}
+                className="flex h-11 w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 text-[14px] font-medium text-slate-500 active:bg-slate-50">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M8 3v10M3 8h10" /></svg>
+                {t("tao")}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="hidden gap-3 overflow-x-auto pb-4 md:flex scrollbar-hide [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ minHeight: 400 }}>
         {filteredStages.map((stage) => {
           const isOver = dragOverStage === stage.id && draggingId;
 
@@ -499,5 +640,66 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
         ) : null}
       </SidePanel>
     </>
+  );
+}
+
+const norm = (v: string) => v.toLocaleLowerCase("vi").normalize("NFC");
+
+/**
+ * 1 bộ lọc trong tấm "Lọc" của điện thoại (OGS-256): dòng tên bộ lọc (kèm các giá trị đang chọn + số) bấm để mở / đóng danh sách ô tick
+ * ngay trong tấm — không mở menu nổi đè lên tấm. Danh sách dài (> 8) có ô tìm. Tick là lọc ngay (như máy tính).
+ */
+function SheetFilter({ label, options, selected, onChange, searchPlaceholder }: {
+  label: string;
+  options: readonly MultiSelectOption[];
+  selected: readonly string[];
+  onChange: (next: string[]) => void;
+  searchPlaceholder?: string;
+}) {
+  const t = useTranslations("components.spaces.pipelineBoard");
+  const tMenu = useTranslations("components.filters.multiSelectMenu");
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const listId = useId();
+  const picked = selected.map((v) => options.find((o) => o.value === v)?.label ?? v);
+  const q = norm(query.trim());
+  const shown = q ? options.filter((o) => norm(o.label).includes(q)) : options;
+  const toggle = (v: string) => onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
+  return (
+    <section className="py-1">
+      <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((o) => !o)}
+        className="flex min-h-12 w-full items-center gap-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-medium text-slate-800">{label}</span>
+          {picked.length > 0 && <span className="block break-words text-[13px] text-blue-700">{picked.join(", ")}</span>}
+        </span>
+        {selected.length > 0 && (
+          <span className="shrink-0 rounded-full bg-blue-600 px-2 text-[12px] font-bold leading-5 text-white" aria-label={t("dangChon", { count: selected.length })}>{selected.length}</span>
+        )}
+        <ChevronDown size={18} className={cn("shrink-0 text-slate-400 transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      {open && (
+        <div id={listId} className="pb-2">
+          {searchPlaceholder && options.length > 8 && (
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={searchPlaceholder} aria-label={searchPlaceholder}
+              className="mb-1 h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-[16px] text-slate-800 outline-none placeholder:text-slate-400 focus:border-blue-400 focus:bg-white" />
+          )}
+          {shown.length === 0 ? (
+            <p className="px-1 py-3 text-[14px] text-slate-500">{tMenu("khongTimThay")}</p>
+          ) : (
+            <ul className="max-h-64 overflow-y-auto overscroll-contain">
+              {shown.map((o) => (
+                <li key={o.value}>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 px-1 text-[15px] text-slate-700">
+                    <input type="checkbox" checked={selected.includes(o.value)} onChange={() => toggle(o.value)} className="h-5 w-5 shrink-0 accent-blue-600" />
+                    <span className="min-w-0 flex-1 break-words">{o.label}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
