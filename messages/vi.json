@@ -719,7 +719,17 @@
       "teamCuaToi": "Nhóm của tôi",
       "gopY": "Góp ý",
       "nhanHang": "Nhãn hàng",
-      "mauQuyTrinh": "Mẫu quy trình"
+      "mauQuyTrinh": "Mẫu quy trình",
+      "vanHanhThuongMai": "Vận hành thương mại",
+      "quangCaoTraPhi": "Quảng cáo trả phí",
+      "pheuBanHang": "Phễu bán hàng",
+      "hangNgay": "Hằng ngày",
+      "vanHanhKinhDoanh": "Vận hành kinh doanh",
+      "nhanSuMuc": "Nhân sự",
+      "hubThongTinCongTy": "Thông tin công ty",
+      "hubMauQuyTrinh": "Mẫu & quy trình",
+      "hubDaoTaoThamKhao": "Đào tạo & tham khảo",
+      "hubBanTinThiTruong": "Bản tin thị trường"
     },
     "calendar": {
       "productWeek": {
@@ -9399,6 +9409,7 @@
         "chuaChon2": "{MANAGER_LABEL}: chưa chọn"
       },
       "workItemReposField": {
+        "nhan": "Kho mã",
         "khongLuuDuocRepoCua": "Không lưu được kho mã của việc",
         "chuaChon": "Chưa chọn",
         "themRepoChoViec": "Thêm kho mã cho việc",

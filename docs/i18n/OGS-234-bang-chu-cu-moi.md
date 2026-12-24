@@ -4,32 +4,33 @@ Phạm vi: chữ trong mọi bộ từ điển của app (messages/vi.json + 9 b
 
 Cách duyệt: gạch dòng / chữ muốn giữ nguyên tiếng Anh hoặc ghi chữ khác — Dev sửa lại trên cùng nhánh `ai/OGS-234`.
 
-Tổng: 751 câu đổi, trong đó 681 câu ngược quyết định cũ (chữ các việc trước từng chốt giữ tiếng Anh).
+Tổng: 762 câu đổi (751 câu trong từ điển + 10 nhãn thanh đường dẫn + ô Repo của chi tiết việc), trong đó 692 câu ngược quyết định cũ (chữ các việc trước từng chốt giữ tiếng Anh).
 
 ## 1. Tóm tắt theo thuật ngữ
 
-| Trang / tab | Chữ cũ | Chữ mới VI | Giữ / Đổi | Ngược quyết định cũ |
-|---|---|---|---|---|
-| Tổng quan CEO · tab | Client Overview · Tasks Performance · AI-Powered Management | Tổng quan khách hàng · Hiệu suất công việc · Quản trị bằng AI | Đổi | không (tên đề xuất trong spec) |
-| Tổng quan CEO · Mục tiêu kinh doanh | trang Goals · Insight nổi bật · NMV kênh Direct | trang Mục tiêu · Nhận định nổi bật · NMV kênh trực tiếp | Đổi | không |
-| Tên Không gian / mục / vai | Finance · Clients · People · Commerce Operations · Commercial Operations | Tài chính · Khách hàng · Nhân sự · Vận hành thương mại · Vận hành kinh doanh | Đổi | có |
-| Tài chính · 9 tab | Dashboard · Tasks · Revenue & Invoice · Expense & Payment · Bank Transactions · Bank Reconciliation · AR & AP Tracker · Financial Model 2027 | Tổng quan · Công việc · Doanh thu & Hóa đơn · Chi phí & Thanh toán · Giao dịch ngân hàng · Đối soát ngân hàng · Phải thu & Phải trả · Mô hình tài chính 2027 | Đổi | có |
-| Tài chính · bộ lọc | Client · Brand · Cost Center · Service Category · Deposit | Khách hàng · Nhãn · Trung tâm chi phí · Nhóm dịch vụ · Đặt cọc | Đổi | có |
-| Nhân sự | All Staff · People · Offer (phễu tuyển dụng) · Gross (lương) | Tất cả nhân viên · Nhân sự · Mời nhận việc · Lương gộp | Đổi | có |
-| Company Hub / Trang chủ | Company Info · Market Update · Metric · Others · Commercial · FIN | Thông tin công ty · Bản tin thị trường · Chỉ số · Khác · Kinh doanh · Tài chính | Đổi | có |
-| Lịch / Vận hành thương mại | Live · livestream · Check-in ca live | Phát trực tiếp · phát trực tiếp · Điểm danh | Đổi | có |
-| Lịch · tab / Gửi góp ý · tab | Board · Admin | Bảng · Quản trị | Đổi | có |
-| Chấm công & OT | Check IN · Check OUT · Chờ Manager duyệt | Vào ca · Ra ca · Chờ quản lý duyệt | Đổi | có |
-| Công việc · Dự án | Check-in (dự án, theo tuần) · Chưa check-in | Báo cáo tuần · Chưa báo cáo | Đổi | có |
-| Khách hàng | Deal · Lead · Nguồn lead · Pipeline · Giai đoạn Pipeline | Thương vụ · Khách tiềm năng · Nguồn khách · Phễu bán hàng · Giai đoạn bán hàng | Đổi | có |
-| Khách hàng · trạng thái hồ sơ | Pitching · Dealing contract · Sign off · Active · Inactive | Đang chào hàng · Đang đàm phán HĐ · Đã ký HĐ · Đang hợp tác · Ngừng hợp tác | Đổi | có |
-| Khách hàng · Bản yêu cầu | Brief · deck · theme · concept · Discount · commission · Key learnings · Solution · Insight · DRAFT | Bản yêu cầu · bản trình bày · chủ đề · ý tưởng · Chiết khấu · hoa hồng · Bài học chính · Giải pháp · Nhận định · bản nháp | Đổi | có |
-| Khách hàng · trang Nhãn | Manager · Commercial Manager · Proposal Agent · Agent Scorecard · Upload · NMV target | Quản lý · Quản lý kinh doanh · Agent soạn đề xuất · Bảng điểm agent · Tải lên · Mục tiêu NMV | Đổi | có |
-| Hợp đồng / Tài chính | Đang review HD | Đang rà soát HĐ | Đổi | có |
-| Công việc | Freelancer · Mở form đầy đủ · space · team · Daily | Cộng tác viên · Mở biểu mẫu đầy đủ · không gian · nhóm · Hằng ngày | Đổi | có |
-| Hệ thống | Data Hub · Agent owner · Agent Control · Run log · Grain · bot | trang Hệ thống · Người phụ trách agent · Quản lý agent · Nhật ký chạy · Mức chi tiết · agent | Đổi | có (Agent owner) / không |
-| Vận hành thương mại | E-commerce · Social Commerce · Cross-border · Media Ads · Affiliate · Video Booking · Creator · sample · Shortlist · voucher · traffic · checklist | Thương mại điện tử · Bán qua mạng xã hội · Bán xuyên biên giới · Quảng cáo trả phí · Tiếp thị liên kết · Đặt video · Nhà sáng tạo · hàng mẫu · Danh sách chọn · mã giảm giá · lượt truy cập · danh sách kiểm tra | Đổi | có (Affiliate, Creator, Ads, Livestream) / không |
-| Chung | Website · Online · Offline · emoji · demo | Trang web · Trực tuyến · Ngoại tuyến · biểu tượng cảm xúc · trình diễn | Đổi | có |
+| Trang / tab | Chữ cũ | Chữ mới VI | Chữ mới EN | Giữ / Đổi | Ngược quyết định cũ |
+|---|---|---|---|---|---|
+| Tổng quan CEO · tab | Client Overview · Tasks Performance · AI-Powered Management | Tổng quan khách hàng · Hiệu suất công việc · Quản trị bằng AI | Client Overview · Tasks Performance · AI-Powered Management | Đổi | không (tên đề xuất trong spec) |
+| Tổng quan CEO · Mục tiêu kinh doanh | trang Goals · Insight nổi bật · NMV kênh Direct | trang Mục tiêu · Nhận định nổi bật · NMV kênh trực tiếp | Goals page · Key insights · Direct channel NMV | Đổi | không |
+| Tên Không gian / mục / vai | Finance · Clients · People · Commerce Operations · Commercial Operations | Tài chính · Khách hàng · Nhân sự · Vận hành thương mại · Vận hành kinh doanh | Finance · Clients · People · Commerce Operations · Commercial Operations | Đổi | có |
+| Tài chính · 9 tab | Dashboard · Tasks · Revenue & Invoice · Expense & Payment · Bank Transactions · Bank Reconciliation · AR & AP Tracker · Financial Model 2027 | Tổng quan · Công việc · Doanh thu & Hóa đơn · Chi phí & Thanh toán · Giao dịch ngân hàng · Đối soát ngân hàng · Phải thu & Phải trả · Mô hình tài chính 2027 | Dashboard · Tasks · Revenue & Invoice · Expense & Payment · Bank Transactions · Bank Reconciliation · AR & AP Tracker · Financial Model 2027 | Đổi | có |
+| Tài chính · bộ lọc | Client · Brand · Cost Center · Service Category · Deposit | Khách hàng · Nhãn · Trung tâm chi phí · Nhóm dịch vụ · Đặt cọc | Client · Brand · Cost Center · Service Category · Deposit | Đổi | có |
+| Nhân sự | All Staff · People · Offer (phễu tuyển dụng) · Gross (lương) | Tất cả nhân viên · Nhân sự · Mời nhận việc · Lương gộp | All Staff · People · Offer · Gross | Đổi | có |
+| Company Hub / Trang chủ | Company Info · Market Update · Metric · Others · Commercial · FIN | Thông tin công ty · Bản tin thị trường · Chỉ số · Khác · Kinh doanh · Tài chính | Company Info · Market Update · Metric · Others · Commercial · FIN | Đổi | có |
+| Lịch / Vận hành thương mại | Live · livestream · Check-in ca live | Phát trực tiếp · phát trực tiếp · Điểm danh | Live · livestream · Live shift check-in | Đổi | có |
+| Lịch · tab / Gửi góp ý · tab | Board · Admin | Bảng · Quản trị | Board · Admin | Đổi | có |
+| Chấm công & OT | Check IN · Check OUT · Chờ Manager duyệt | Vào ca · Ra ca · Chờ quản lý duyệt | Check IN · Check OUT · Awaiting manager approval | Đổi | có |
+| Công việc · Dự án | Check-in (dự án, theo tuần) · Chưa check-in | Báo cáo tuần · Chưa báo cáo | Check-in · Not checked in | Đổi | có |
+| Khách hàng | Deal · Lead · Nguồn lead · Pipeline · Giai đoạn Pipeline | Thương vụ · Khách tiềm năng · Nguồn khách · Phễu bán hàng · Giai đoạn bán hàng | Deal · Lead · Lead source · Pipeline · Pipeline stage | Đổi | có |
+| Khách hàng · trạng thái hồ sơ | Pitching · Dealing contract · Sign off · Active · Inactive | Đang chào hàng · Đang đàm phán HĐ · Đã ký HĐ · Đang hợp tác · Ngừng hợp tác | Pitching · Dealing contract · Sign off · Active · Inactive | Đổi | có |
+| Khách hàng · Bản yêu cầu | Brief · deck · theme · concept · Discount · commission · Key learnings · Solution · Insight · DRAFT | Bản yêu cầu · bản trình bày · chủ đề · ý tưởng · Chiết khấu · hoa hồng · Bài học chính · Giải pháp · Nhận định · bản nháp | Brief · deck · theme · concept · Discount · commission · Key learnings · Solution · Insight · DRAFT | Đổi | có |
+| Khách hàng · trang Nhãn | Manager · Commercial Manager · Proposal Agent · Agent Scorecard · Upload · NMV target | Quản lý · Quản lý kinh doanh · Agent soạn đề xuất · Bảng điểm agent · Tải lên · Mục tiêu NMV | Manager · Commercial Manager · Proposal Agent · Agent Scorecard · Upload · NMV target | Đổi | có |
+| Hợp đồng / Tài chính | Đang review HD | Đang rà soát HĐ | Contract under review | Đổi | có |
+| Công việc | Freelancer · Mở form đầy đủ · space · team · Daily | Cộng tác viên · Mở biểu mẫu đầy đủ · không gian · nhóm · Hằng ngày | Freelancer · Open full form · space · team · Daily | Đổi | có |
+| Hệ thống | Data Hub · Agent owner · Agent Control · Run log · Grain · bot | trang Hệ thống · Người phụ trách agent · Quản lý agent · Nhật ký chạy · Mức chi tiết · agent | System page · Agent owner · Agent Control · Run log · Grain · bot | Đổi | có (Agent owner) / không |
+| Vận hành thương mại | E-commerce · Social Commerce · Cross-border · Media Ads · Affiliate · Video Booking · Creator · sample · Shortlist · voucher · traffic · checklist | Thương mại điện tử · Bán qua mạng xã hội · Bán xuyên biên giới · Quảng cáo trả phí · Tiếp thị liên kết · Đặt video · Nhà sáng tạo · hàng mẫu · Danh sách chọn · mã giảm giá · lượt truy cập · danh sách kiểm tra | E-commerce · Social Commerce · Cross-border · Media Ads · Affiliate · Video Booking · Creator · sample · Shortlist · voucher · traffic · checklist | Đổi | có (Affiliate, Creator, Ads, Livestream) / không |
+| Chung | Website · Online · Offline · emoji · demo | Trang web · Trực tuyến · Ngoại tuyến · biểu tượng cảm xúc · trình diễn | Website · Online · Offline · emoji · demo | Đổi | có |
+| Thanh đường dẫn (breadcrumb) · mọi trang | Commerce Operations · Media Ads · Pipeline · Daily · Commercial Operations · People · Company Info · Templates & SOP · Training & Reference · Market Update | Vận hành thương mại · Quảng cáo trả phí · Phễu bán hàng · Hằng ngày · Vận hành kinh doanh · Nhân sự · Thông tin công ty · Mẫu & quy trình · Đào tạo & tham khảo · Bản tin thị trường | Commerce Operations · Media Ads · Pipeline · Daily · Commercial Operations · People · Company Info · Templates & SOP · Training & Reference · Market Update | Đổi | có |
 
 ## 2. Chữ giữ nguyên tiếng Anh
 
@@ -809,3 +810,14 @@ Tổng: 751 câu đổi, trong đó 681 câu ngược quyết định cũ (chữ
 | Vận hành thương mại · thanh tab | Livestream | Phát trực tiếp | Livestream | Đổi | có | `commerce:tab.live` |
 | Vận hành thương mại · thanh tab | Social Commerce / DTC | Bán qua mạng xã hội / DTC | Social Commerce / DTC | Đổi | có | `commerce:tab.social` |
 | Vận hành thương mại · thanh tab | Video Booking | Đặt video | Video Booking | Đổi | có | `commerce:tab.video` |
+| Thanh đường dẫn (breadcrumb) | Commerce Operations | Vận hành thương mại | Commerce Operations | Đổi | có | `components.breadcrumb.vanHanhThuongMai` |
+| Thanh đường dẫn (breadcrumb) | Media Ads | Quảng cáo trả phí | Media Ads | Đổi | có | `components.breadcrumb.quangCaoTraPhi` |
+| Thanh đường dẫn (breadcrumb) | Pipeline | Phễu bán hàng | Pipeline | Đổi | có | `components.breadcrumb.pheuBanHang` |
+| Thanh đường dẫn (breadcrumb) | Daily | Hằng ngày | Daily | Đổi | có | `components.breadcrumb.hangNgay` |
+| Thanh đường dẫn (breadcrumb) | Commercial Operations | Vận hành kinh doanh | Commercial Operations | Đổi | có | `components.breadcrumb.vanHanhKinhDoanh` |
+| Thanh đường dẫn (breadcrumb) | People | Nhân sự | People | Đổi | có | `components.breadcrumb.nhanSuMuc` |
+| Thanh đường dẫn (breadcrumb) | Company Info | Thông tin công ty | Company Info | Đổi | có | `components.breadcrumb.hubThongTinCongTy` |
+| Thanh đường dẫn (breadcrumb) | Templates & SOP | Mẫu & quy trình | Templates & SOP | Đổi | có | `components.breadcrumb.hubMauQuyTrinh` |
+| Thanh đường dẫn (breadcrumb) | Training & Reference | Đào tạo & tham khảo | Training & Reference | Đổi | có | `components.breadcrumb.hubDaoTaoThamKhao` |
+| Thanh đường dẫn (breadcrumb) | Market Update | Bản tin thị trường | Market Update | Đổi | có | `components.breadcrumb.hubBanTinThiTruong` |
+| Công việc · chi tiết việc | Repo | Kho mã | Repo | Đổi | có | `components.spaces.workItemReposField.nhan` |
