@@ -31,6 +31,7 @@ Tổng: 762 câu đổi (751 câu trong từ điển + 10 nhãn thanh đường 
 | Vận hành thương mại | E-commerce · Social Commerce · Cross-border · Media Ads · Affiliate · Video Booking · Creator · sample · Shortlist · voucher · traffic · checklist | Thương mại điện tử · Bán qua mạng xã hội · Bán xuyên biên giới · Quảng cáo trả phí · Tiếp thị liên kết · Đặt video · Nhà sáng tạo · hàng mẫu · Danh sách chọn · mã giảm giá · lượt truy cập · danh sách kiểm tra | E-commerce · Social Commerce · Cross-border · Media Ads · Affiliate · Video Booking · Creator · sample · Shortlist · voucher · traffic · checklist | Đổi | có (Affiliate, Creator, Ads, Livestream) / không |
 | Chung | Website · Online · Offline · emoji · demo | Trang web · Trực tuyến · Ngoại tuyến · biểu tượng cảm xúc · trình diễn | Website · Online · Offline · emoji · demo | Đổi | có |
 | Thanh đường dẫn (breadcrumb) · mọi trang | Commerce Operations · Media Ads · Pipeline · Daily · Commercial Operations · People · Company Info · Templates & SOP · Training & Reference · Market Update | Vận hành thương mại · Quảng cáo trả phí · Phễu bán hàng · Hằng ngày · Vận hành kinh doanh · Nhân sự · Thông tin công ty · Mẫu & quy trình · Đào tạo & tham khảo · Bản tin thị trường | Commerce Operations · Media Ads · Pipeline · Daily · Commercial Operations · People · Company Info · Templates & SOP · Training & Reference · Market Update | Đổi | có |
+| Chat (OGS-253) | Kênh · Tạo kênh · Kênh dự án · Rời kênh · Đổi tên kênh · Kênh ngoài | Nhóm · Tạo nhóm · Nhóm dự án · Rời nhóm · Đổi tên nhóm · Nhóm ngoài | Channels · New channel · Project channel · Leave channel · Rename channel · External channels | Đổi | không — chi tiết ở mục 5 |
 
 ## 2. Chữ giữ nguyên tiếng Anh
 
@@ -821,3 +822,101 @@ Tổng: 762 câu đổi (751 câu trong từ điển + 10 nhãn thanh đường 
 | Thanh đường dẫn (breadcrumb) | Training & Reference | Đào tạo & tham khảo | Training & Reference | Đổi | có | `components.breadcrumb.hubDaoTaoThamKhao` |
 | Thanh đường dẫn (breadcrumb) | Market Update | Bản tin thị trường | Market Update | Đổi | có | `components.breadcrumb.hubBanTinThiTruong` |
 | Công việc · chi tiết việc | Repo | Kho mã | Repo | Đổi | có | `components.spaces.workItemReposField.nhan` |
+
+## 5. Chat: "Kênh" → "Nhóm" (OGS-253)
+
+Anna yêu cầu 24/12: trong Chat, chữ "Kênh" (cuộc trò chuyện nhiều người) đổi thành "Nhóm". Chỉ đổi chữ tiếng Việt trong Chat (gồm tab Chat của dự án, quyền "Quản lý Chat", cài đặt thông báo Chat). Bản EN giữ "Channel". Không đổi khoá từ điển, dữ liệu, tên bảng.
+
+Giữ nguyên chữ "kênh" không thuộc Chat: kênh bán hàng (Shopee, Lazada…), kênh liên hệ, "Phân công kênh" ở Nhân sự, "Kênh mang khách về", "NMV kênh trực tiếp", bảng Kênh của bản yêu cầu Nhãn.
+
+Câu đã có sẵn chữ "nhóm" được viết lại cho khỏi lặp: "Tạo kênh công ty" → "Tạo nhóm"; mô tả hộp tạo bỏ "hoặc nhóm"; "Nhóm gắn vào thành kênh dự án Riêng tư" → "Sau khi gắn, nhóm chuyển sang loại Dự án, Riêng tư"; "Tin trong nhóm/kênh" → "Tin trong nhóm"; "link nhóm Zalo… mà nhóm đang dùng" → "… mà dự án đang dùng".
+
+| Trang / tab | Chữ cũ | Chữ mới VI | Chữ mới EN | Giữ / Đổi | Ngược quyết định cũ | Khoá |
+|---|---|---|---|---|---|---|
+| Chat | Kênh | Nhóm | Channels | Đổi | không | `chat:nav.channels` |
+| Chat | Tạo kênh công ty | Tạo nhóm | New company channel | Đổi | không | `chat:nav.createChannel` |
+| Chat | Tạo kênh đầu tiên | Tạo nhóm đầu tiên | Create your first channel | Đổi | không | `chat:nav.createFirst` |
+| Chat | Chưa có kênh công ty | Chưa có nhóm công ty | No company channels yet | Đổi | không | `chat:nav.noCompanyChannels` |
+| Chat | Kênh chat | Nhóm chat | Chat channels | Đổi | không | `chat:nav.listLabel` |
+| Chat | Kênh dự án | Nhóm dự án | Project channel | Đổi | không | `chat:header.projectChannel` |
+| Chat | Hiện ở đầu kênh cho mọi người trong kênh. Quy tắc lưu chỉ là ghi chú, tin nhắn không tự bị xoá. | Hiện ở đầu nhóm cho mọi người trong nhóm. Quy tắc lưu chỉ là ghi chú, tin nhắn không tự bị xoá. | Shown at the top of the channel for everyone in it. The retention rule is a note only — messages are never deleted automatically. | Đổi | không | `chat:infoDialog.description` |
+| Chat | Tên kênh | Tên nhóm | Channel name | Đổi | không | `chat:form.name` |
+| Chat | Kênh nói về chủ đề gì? | Nhóm nói về chủ đề gì? | What is this channel about? | Đổi | không | `chat:form.descriptionPlaceholder` |
+| Chat | Kênh này dùng để làm gì? | Nhóm này dùng để làm gì? | What is this channel for? | Đổi | không | `chat:form.purposePlaceholder` |
+| Chat | Tạo kênh công ty | Tạo nhóm | Create a company channel | Đổi | không | `chat:createCompany.title` |
+| Chat | Kênh chung để trao đổi theo chủ đề, phòng ban hoặc nhóm. Kênh dự án tạo ở tab Chat của dự án. | Nhóm chung của công ty để trao đổi theo chủ đề hoặc phòng ban. Nhóm dự án tạo ở tab Chat của dự án. | A shared channel for a topic, department or team. Project channels are created from the project's Chat tab. | Đổi | không | `chat:createCompany.description` |
+| Chat | Tạo kênh | Tạo nhóm | Create channel | Đổi | không | `chat:createCompany.submit` |
+| Chat | Đã tạo kênh | Đã tạo nhóm | Channel created | Đổi | không | `chat:createCompany.created` |
+| Chat | Không tạo được kênh | Không tạo được nhóm | Could not create the channel | Đổi | không | `chat:createCompany.failed` |
+| Chat | Không có quyền xem kênh này | Không có quyền xem nhóm này | You don't have access to this channel | Đổi | không | `chat:noAccess.title` |
+| Chat | Kênh dự án chỉ dành cho thành viên kênh và người xem được dự án. Nhờ người phụ trách dự án thêm bạn vào dự án. | Nhóm dự án chỉ dành cho thành viên nhóm và người xem được dự án. Nhờ người phụ trách dự án thêm bạn vào dự án. | Project channels are only for channel members and people who can view the project. Ask the project owner to add you. | Đổi | không | `chat:noAccess.body` |
+| Chat | Về danh sách kênh | Về danh sách nhóm | Back to channels | Đổi | không | `chat:noAccess.back` |
+| Dự án · tab Chat | Kênh dự án · Riêng tư | Nhóm dự án · Riêng tư | Project channel · Private | Đổi | không | `chat:project.privateChannel` |
+| Dự án · tab Chat | Kênh dự án · Công khai | Nhóm dự án · Công khai | Project channel · Public | Đổi | không | `chat:project.publicChannel` |
+| Dự án · tab Chat | Mở kênh | Mở nhóm | Open channel | Đổi | không | `chat:project.open` |
+| Dự án · tab Chat | Tạo kênh | Tạo nhóm | Create channel | Đổi | không | `chat:project.create` |
+| Dự án · tab Chat | Chọn 1 nhóm chưa thuộc dự án nào. Nhóm gắn vào thành kênh dự án Riêng tư — thành viên cũ vẫn vào được. | Chọn 1 nhóm chưa thuộc dự án nào. Sau khi gắn, nhóm chuyển sang loại Dự án, Riêng tư — thành viên cũ vẫn vào được. | Pick a channel that isn't linked to any project. It becomes a private project channel — current members keep access. | Đổi | không | `chat:project.linkDesc` |
+| Dự án · tab Chat | Tạo kênh dự án | Tạo nhóm dự án | Create project channel | Đổi | không | `chat:project.createTitle` |
+| Dự án · tab Chat | Kênh Riêng tư, loại Dự án. Ai xem được dự án cũng mở được kênh. | Nhóm Riêng tư, loại Dự án. Ai xem được dự án cũng mở được nhóm. | A private project channel. Anyone who can view the project can open it. | Đổi | không | `chat:project.createDesc` |
+| Dự án · tab Chat | Bạn luôn có trong kênh vừa tạo | Bạn luôn có trong nhóm vừa tạo | You are always added to the new channel | Đổi | không | `chat:project.youAlwaysIn` |
+| Dự án · tab Chat | Đã tạo kênh cho dự án | Đã tạo nhóm cho dự án | Project channel created | Đổi | không | `chat:project.created` |
+| Dự án · tab Chat | Không tạo được kênh | Không tạo được nhóm | Could not create the channel | Đổi | không | `chat:project.createFailed` |
+| Dự án · tab Chat | Kênh ngoài | Nhóm ngoài | External channels | Đổi | không | `chat:external.title` |
+| Dự án · tab Chat | Gắn link nhóm Zalo, Slack, Telegram… mà nhóm đang dùng. Bấm Mở để mở ở tab mới. | Gắn link nhóm Zalo, Slack, Telegram… mà dự án đang dùng. Bấm Mở để mở ở tab mới. | Add links to the Zalo, Slack, Telegram… groups your team already uses. Click Open to open them in a new tab. | Đổi | không | `chat:external.hint` |
+| Dự án · tab Chat | Chưa gắn kênh ngoài | Chưa gắn nhóm ngoài | No external channels yet | Đổi | không | `chat:external.empty` |
+| Dự án · tab Chat | Thêm kênh ngoài | Thêm nhóm ngoài | Add external channel | Đổi | không | `chat:external.addTitle` |
+| Dự án · tab Chat | Sửa kênh ngoài | Sửa nhóm ngoài | Edit external channel | Đổi | không | `chat:external.editTitle` |
+| Dự án · tab Chat | Chỉ lưu và mở link — Ogs OS không gửi tin ra kênh ngoài. | Chỉ lưu và mở link — Ogs OS không gửi tin ra nhóm ngoài. | Link only — Ogs OS never posts to external channels. | Đổi | không | `chat:external.dialogDesc` |
+| Dự án · tab Chat | Đã thêm kênh ngoài | Đã thêm nhóm ngoài | External channel added | Đổi | không | `chat:external.added` |
+| Dự án · tab Chat | Đã lưu kênh ngoài | Đã lưu nhóm ngoài | External channel saved | Đổi | không | `chat:external.updated` |
+| Dự án · tab Chat | Đã xoá kênh ngoài | Đã xoá nhóm ngoài | External channel removed | Đổi | không | `chat:external.removed` |
+| Dự án · tab Chat | Xoá kênh ngoài? | Xoá nhóm ngoài? | Remove external channel? | Đổi | không | `chat:external.removeTitle` |
+| Chat | Nhập tên kênh ngoài | Nhập tên nhóm ngoài | Enter a name | Đổi | không | `chat:errors.labelRequired` |
+| Chat | Mỗi dự án tối đa {max} link kênh ngoài | Mỗi dự án tối đa {max} link nhóm ngoài | A project can have at most {max} external links | Đổi | không | `chat:errors.linksMax` |
+| Chat | Chỉ người tạo kênh hoặc người quản lý Chat mới sửa được | Chỉ người tạo nhóm hoặc người quản lý Chat mới sửa được | Only the channel creator or a Chat manager can edit this | Đổi | không | `chat:errors.noEditChannel` |
+| Chat | Chỉ người sửa được dự án mới sửa được kênh dự án | Chỉ người sửa được dự án mới sửa được nhóm dự án | Only people who can edit the project can edit its channel | Đổi | không | `chat:errors.noEditProjectChannel` |
+| Chat | Nhập tên kênh | Nhập tên nhóm | Enter a channel name | Đổi | không | `chat:errors.nameRequired` |
+| Chat | Tên kênh tối đa 100 ký tự | Tên nhóm tối đa 100 ký tự | Channel name must be at most 100 characters | Đổi | không | `chat:errors.nameTooLong` |
+| Chat | Chọn một kênh | Chọn một nhóm | Pick a channel | Đổi | không | `app.dashboard.chat.page.chonMotKenh` |
+| Chat | Chọn kênh hoặc người ở cột bên trái để bắt đầu trò chuyện | Chọn nhóm hoặc người ở cột bên trái để bắt đầu trò chuyện | Pick a channel or person in the left column to start chatting | Đổi | không | `app.dashboard.chat.page.chonKenhHoacNguoiO` |
+| Chat | Kênh | Nhóm | Channel | Đổi | không | `app.dashboard.chat.channelIdPage.kenh` |
+| Chat | Đã tham gia kênh | Đã tham gia nhóm | Joined the channel | Đổi | không | `components.chat.channelMembersDialog.daThamGiaKenh` |
+| Chat | Đã rời kênh | Đã rời nhóm | Left the channel | Đổi | không | `components.chat.channelMembersDialog.daRoiKenh` |
+| Chat | Thêm hoặc gỡ người tham gia kênh này. | Thêm hoặc gỡ người tham gia nhóm này. | Add or remove people in this channel. | Đổi | không | `components.chat.channelMembersDialog.themHoacGoNguoiTham` |
+| Chat | Thêm người vào kênh. Chỉ người tạo kênh hoặc người quản lý Chat mới gỡ được thành viên. | Thêm người vào nhóm. Chỉ người tạo nhóm hoặc người quản lý Chat mới gỡ được thành viên. | Add people to the channel. Only the channel creator or a Chat manager can remove members. | Đổi | không | `components.chat.channelMembersDialog.themNguoiVaoKenhChi` |
+| Chat | Bạn chưa ở trong kênh này. Tham gia để thêm người khác. | Bạn chưa ở trong nhóm này. Tham gia để thêm người khác. | You're not in this channel. Join to add others. | Đổi | không | `components.chat.channelMembersDialog.banChuaOTrongKenh` |
+| Chat | Trong kênh ({length}) | Trong nhóm ({length}) | In channel ({length}) | Đổi | không | `components.chat.channelMembersDialog.trongKenh` |
+| Chat | Rời kênh | Rời nhóm | Leave channel | Đổi | không | `components.chat.channelMembersDialog.roiKenh` |
+| Chat | Gỡ khỏi kênh | Gỡ khỏi nhóm | Remove from channel | Đổi | không | `components.chat.channelMembersDialog.goKhoiKenh` |
+| Chat | Tham gia kênh | Tham gia nhóm | Join channel | Đổi | không | `components.chat.channelMembersDialog.thamGiaKenh` |
+| Chat | Mọi người đã ở trong kênh. | Mọi người đã ở trong nhóm. | Everyone is already in the channel. | Đổi | không | `components.chat.channelMembersDialog.moiNguoiDaOTrong` |
+| Chat | Tạo kênh | Tạo nhóm | New channel | Đổi | không | `components.chat.chatChannelNav.taoKenh` |
+| Chat | Kênh | Nhóm | Channels | Đổi | không | `components.chat.chatChannelNav.tabKenh` |
+| Chat | Kênh không tên | Nhóm không tên | Untitled channel | Đổi | không | `components.chat.chatChannelNav.kenhKhongTen` |
+| Chat | Nhắc tất cả thành viên kênh | Nhắc tất cả thành viên nhóm | Mention every channel member | Đổi | không | `components.chat.chatComposer.nhacTatCaThanhVien` |
+| Chat | Đổi tên kênh | Đổi tên nhóm | Rename channel | Đổi | không | `components.chat.chatHeader.doiTenKenh` |
+| Chat | kênh này | nhóm này | this channel | Đổi | không | `components.chat.chatMessages.kenhNay` |
+| Chat | Đây là khởi đầu của kênh — hãy mở màn cuộc trò chuyện! | Đây là khởi đầu của nhóm — hãy mở màn cuộc trò chuyện! | This is the start of the channel — kick off the conversation! | Đổi | không | `components.chat.chatMessages.dayLaKhoiDauCua` |
+| Chat | kênh | nhóm | channel | Đổi | không | `components.chat.chatMessages.kenh` |
+| Chat | Đã đổi tên kênh | Đã đổi tên nhóm | Channel renamed | Đổi | không | `components.chat.renameChannelDialog.daDoiTenKenh` |
+| Chat | Không đổi được tên kênh | Không đổi được tên nhóm | Couldn't rename the channel | Đổi | không | `components.chat.renameChannelDialog.khongDoiDuocTenKenh` |
+| Chat | Đổi tên kênh | Đổi tên nhóm | Rename channel | Đổi | không | `components.chat.renameChannelDialog.doiTenKenh` |
+| Chat | Tên mới hiện với mọi thành viên của kênh. | Tên mới hiện với mọi thành viên của nhóm. | The new name is shown to every channel member. | Đổi | không | `components.chat.renameChannelDialog.tenMoiHienVoiMoi` |
+| Chat | Tên kênh | Tên nhóm | Channel name | Đổi | không | `components.chat.renameChannelDialog.tenKenh` |
+| Chat · ghim tin | Chỉ ghim được tin trong kênh, không ghim tin trả lời trong luồng | Chỉ ghim được tin trong nhóm, không ghim tin trả lời trong luồng | Only channel messages can be pinned, not thread replies | Đổi | không | `components.chat.pinBar.errors.reply` |
+| Chat · ghim tin | Kênh đã ghim đủ {max} tin. Bỏ ghim bớt rồi ghim tiếp. | Nhóm đã ghim đủ {max} tin. Bỏ ghim bớt rồi ghim tiếp. | This channel already has {max} pinned messages. Unpin one before pinning another. | Đổi | không | `components.chat.pinBar.errors.limit` |
+| Cài đặt thông báo | Tin trong nhóm/kênh | Tin trong nhóm | Group/channel messages | Đổi | không | `components.profile.desktopNotifyCard.tinTrongNhomKenh` |
+| Cài đặt thông báo | Tin mới ở nhóm và kênh bạn là thành viên | Tin mới ở nhóm bạn là thành viên | New messages in groups and channels you're a member of | Đổi | không | `components.profile.desktopNotifyCard.tinMoiONhomVa` |
+| Vai trò · quyền Chat | Quản lý Chat: xoá kênh / tin nhắn của người khác, thêm / gỡ thành viên mọi kênh | Quản lý Chat: xoá nhóm / tin nhắn của người khác, thêm / gỡ thành viên mọi nhóm | Manage Chat: delete others' channels / messages, add / remove members in any channel | Đổi | không | `common.permissionCatalog.global.chat_manage` |
+| Chat · câu báo lỗi | Không tìm thấy kênh | Không tìm thấy nhóm | Channel not found | Đổi | không | `serverErrors.channelNotFound` |
+| Chat · câu báo lỗi | Chỉ người tạo kênh hoặc người quản lý Chat mới chọn được dự án cho kênh này | Chỉ người tạo nhóm hoặc người quản lý Chat mới chọn được dự án cho nhóm này | Only the channel creator or a Chat manager can pick a project for this channel | Đổi | không | `serverErrors.chiNguoiTaoKenhHoac` |
+| Chat · câu báo lỗi | Chỉ người tạo kênh hoặc người quản lý Chat mới được gỡ thành viên | Chỉ người tạo nhóm hoặc người quản lý Chat mới được gỡ thành viên | Only the channel creator or a Chat manager can remove members | Đổi | không | `serverErrors.chiNguoiTaoKenhHoacB` |
+| Chat · câu báo lỗi | Chỉ người tạo kênh hoặc người quản lý Chat mới đổi được tên kênh này | Chỉ người tạo nhóm hoặc người quản lý Chat mới đổi được tên nhóm này | Only the channel creator or a Chat manager can rename this channel | Đổi | không | `serverErrors.chiNguoiTaoKenhHoacC` |
+| Chat · câu báo lỗi | Chỉ thành viên của kênh mới được thêm người vào kênh | Chỉ thành viên của nhóm mới được thêm người vào nhóm | Only channel members can add people to the channel | Đổi | không | `serverErrors.chiThanhVienCuaKenh` |
+| Chat · câu báo lỗi | Chỉ tự tham gia được kênh công khai | Chỉ tự tham gia được nhóm công khai | You can only join public channels yourself | Đổi | không | `serverErrors.chiTuThamGiaDuoc` |
+| Chat · câu báo lỗi | Kênh vừa được người khác đổi dự án — tải lại trang rồi thử lại | Nhóm vừa được người khác đổi dự án — tải lại trang rồi thử lại | Someone just changed the channel's project — reload the page and try again | Đổi | không | `serverErrors.kenhVuaDuocNguoiKhac` |
+| Chat · câu báo lỗi | Tin nhắn gốc không tồn tại trong kênh này | Tin nhắn gốc không tồn tại trong nhóm này | The original message doesn't exist in this channel | Đổi | không | `serverErrors.tinNhanGocKhongTon` |
+| Chat · câu báo lỗi (trong code) | Tên kênh bắt buộc | Tên nhóm bắt buộc | — | Đổi | không | `src/lib/chat-channel-rename-model.ts` |
+| Chat · câu báo lỗi (trong code) | Tên kênh tối đa 100 ký tự | Tên nhóm tối đa 100 ký tự | — | Đổi | không | `src/lib/chat-channel-rename-model.ts` |
+| Chat · câu báo lỗi (trong code) | Mã kênh không hợp lệ | Mã nhóm không hợp lệ | {label} is invalid | Đổi | không | `src/actions/chat.ts`, `src/lib/chat-access.ts` |
+| Chat · API điện thoại | Kênh không tên | Nhóm không tên | — | Đổi | không | `src/lib/mobile/chat-model.ts` |

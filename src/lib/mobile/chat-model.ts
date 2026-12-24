@@ -93,7 +93,7 @@ export interface LastMessageRow {
 }
 
 const DM_FALLBACK = "Tin nhắn riêng";
-const CHANNEL_FALLBACK = "Kênh không tên";
+const CHANNEL_FALLBACK = "Nhóm không tên";
 
 /** Tên hiển thị của 1 hội thoại với người xem `meId`. */
 export function conversationTitle(channel: Pick<ChannelRow, "name" | "type" | "members">, meId: string): string {

@@ -26,7 +26,7 @@ const channel = (over: Partial<ChannelRow>): ChannelRow => ({
 test("tên hội thoại: tin riêng = tên người kia, kênh = tên kênh", () => {
   assert.equal(conversationTitle(channel({ type: "DM", name: null, members: [{ user: me }, { user: lan }] }), me.id), "Lan");
   assert.equal(conversationTitle(channel({ name: "  Kho  " }), me.id), "Kho");
-  assert.equal(conversationTitle(channel({ name: null }), me.id), "Kênh không tên");
+  assert.equal(conversationTitle(channel({ name: null }), me.id), "Nhóm không tên");
   assert.equal(conversationTitle(channel({ type: "DM", name: null, members: [{ user: me }] }), me.id), "Tin nhắn riêng");
 });
 
