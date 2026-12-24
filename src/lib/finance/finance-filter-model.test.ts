@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FINANCE_PLACEHOLDER_TABS, FINANCE_RECON_TABS, FINANCE_TABS, parseFinanceLocation, subtabsOf } from "./finance-catalog";
+import { FINANCE_HIDDEN_TABS, FINANCE_PLACEHOLDER_TABS, FINANCE_RECON_TABS, FINANCE_TABS, parseFinanceLocation, subtabsOf } from "./finance-catalog";
 import {
   FIN_NONE,
   contractStatusOfCode,
@@ -32,6 +32,11 @@ test("AC6: đúng 9 tab đúng thứ tự; 1 tab Đang xây dựng (OGS-202 làm
   assert.deepEqual(subtabsOf("expense"), ["expenses", "vendors"]);
   assert.deepEqual(subtabsOf("pnl"), ["report", "locks"]);
   assert.deepEqual(subtabsOf("dashboard"), []);
+});
+
+test("OGS-250: tab Mô hình tài chính 2027 ẩn khỏi thanh tab, link thẳng vẫn mở được (giữ code)", () => {
+  assert.deepEqual([...FINANCE_HIDDEN_TABS], ["model2027"]);
+  assert.equal(parseFinanceLocation("model2027").tab, "model2027");
 });
 
 test("AC6: link cũ ?tab=… mở đúng chỗ mới; tab lạ / thiếu → Dashboard; mục con lạ → mục đầu", () => {

@@ -140,6 +140,9 @@ export const VI_EXCEL_KEEP_PHRASES: readonly string[] = [
   "Doc Type",
   "Amount matched",
   "Opening",
+  // OGS-250: dòng P&L theo Mockup / sheet 08 (Anna chốt 24/12 17:59) — chữ giữ nguyên như sheet
+  "không gồm delivery",
+  "kỳ đã Paid",
   // Cột file HR Master / SALES Master
   "Emp_ID",
   "Customer_ID",

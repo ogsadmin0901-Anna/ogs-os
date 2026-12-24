@@ -187,6 +187,12 @@ export type FinanceTab = (typeof FINANCE_TABS)[number]["key"];
 /** Tab chỉ hiện "Đang xây dựng". */
 export const FINANCE_PLACEHOLDER_TABS: readonly FinanceTab[] = ["model2027"];
 
+/**
+ * OGS-250 (Anna chốt 24/12 17:59): tab ẩn khỏi thanh tab — chỉ gỡ khỏi giao diện, giữ code + dữ liệu (OGS-223 / TASK-0264 HOLD).
+ * Mở thẳng ?tab=model2027 vẫn ra "Đang xây dựng".
+ */
+export const FINANCE_HIDDEN_TABS: readonly FinanceTab[] = ["model2027"];
+
 /** OGS-202: 2 tab cần quyền riêng finance.recon.view — không có quyền thì ẩn tab, mở thẳng / gọi API → 403. */
 export const FINANCE_RECON_TABS: readonly FinanceTab[] = ["reconciliation", "arap"];
 

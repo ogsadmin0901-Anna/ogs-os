@@ -15,6 +15,7 @@ import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
 import { loadPeriodLogRows, loadPnlView } from "@/lib/finance/pnl-queries";
 import {
+  FINANCE_HIDDEN_TABS,
   FINANCE_PLACEHOLDER_TABS,
   FINANCE_RECON_TABS,
   FINANCE_TABS,
@@ -69,7 +70,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   const locale = await getFinLocale();
   const t = finMessages(locale);
   const [tTab, tSub] = await Promise.all([getTranslations("common.financeTab"), getTranslations("common.financeSub")]);
-  const tabs = FINANCE_TABS.filter((x) => canRecon || !FINANCE_RECON_TABS.includes(x.key)).map((x) => ({
+  // OGS-250: tab ẩn (Mô hình tài chính 2027) không lên thanh tab — chỉ gỡ khỏi giao diện.
+  const tabs = FINANCE_TABS.filter((x) => canRecon || !FINANCE_RECON_TABS.includes(x.key))
+    .filter((x) => !FINANCE_HIDDEN_TABS.includes(x.key))
+    .map((x) => ({
     key: x.key,
     label: tTab(x.key),
     href: financeHref({ tab: x.key, sub: null }, filters, defaults),

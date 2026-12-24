@@ -482,13 +482,13 @@ async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<E
     db.finExpense.findMany({
       // Chỉ khoản chi Ghi P&L (OGS-203) — như tab P&L / Dashboard.
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE, expenseScope(f)),
-      select: { date: true, amountExVat: true, contractId: true, costCenter: { select: { code: true } } },
+      select: { date: true, amountExVat: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
   ]);
   const pnl = pnlByMonth(
     monthsInRange(f.from, f.to),
     invoices.map((i) => ({ issueDate: ymd(i.issueDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
-    expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null })),
+    expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
   );
   return pnlSheetOf(ctx, pnl);
 }

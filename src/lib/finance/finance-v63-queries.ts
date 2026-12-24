@@ -81,7 +81,7 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
     db.finExpense.findMany({
       // OGS-203: bảng P&L chỉ gồm khoản chi Ghi P&L (khoản chi cũ chưa phân loại vẫn tính).
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: periodDates }, PNL_EXPENSE_WHERE, expenseScope(f)),
-      select: { date: true, amountExVat: true, contractId: true, costCenter: { select: { code: true } } },
+      select: { date: true, amountExVat: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
     // Phải thu: chỉ hóa đơn loại Doanh thu có ngày ≤ To (cột số, không kéo chặng); "đã về OGS" cộng ở DB theo hóa đơn.
     db.finInvoice.findMany({
@@ -106,7 +106,7 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
     to: f.to,
     scoped: !!(f.client || f.brand),
     invoices: invoices.map((i) => ({ issueDate: ymd(i.issueDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
-    expenses: expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null })),
+    expenses: expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
     receivables: receivables.map((i) => ({ amountExVat: num(i.amountExVat), vatRate: num(i.vatRate), received: receivedOf.get(i.id) ?? 0 })),
     payables: payables.map((e) => ({ amountExVat: num(e.amountExVat), vatRate: num(e.vatRate) })),
     // Đã gộp ≤ To ở DB → ngày = To.

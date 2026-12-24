@@ -35,6 +35,8 @@ export interface DashExpense {
   amountExVat: number;
   hasContract: boolean;
   ccCode: string | null;
+  /** OGS-250: Category của khoản chi (xếp dòng P&L — pnlLineOfExpense). */
+  categoryId: string | null;
 }
 
 /** Hóa đơn Doanh thu có ngày ≤ To (Phải thu): `received` = đã về OGS tới ngày To (DB cộng sẵn). */
@@ -102,7 +104,7 @@ export interface DashPnl {
   rows: DashPnlRow[];
 }
 
-/** Bảng P&L thực tế của các tháng (cùng dòng / cách tính tab P&L). Dòng CC lạ chỉ có ở 1 tháng → tháng khác = 0. */
+/** Bảng P&L thực tế của các tháng (cùng dòng / thứ tự / cách tính tab P&L — PNL_ROW_KEYS). */
 export function pnlByMonth(months: readonly string[], invoices: readonly DashInvoice[], expenses: readonly DashExpense[]): DashPnl {
   const reports = months.map((month) => {
     const period = parsePeriodKey(month)!;
@@ -112,24 +114,15 @@ export function pnlByMonth(months: readonly string[], invoices: readonly DashInv
       period,
       filters: EMPTY_FILTERS,
       invoices: invoices.filter((i) => inMonth(i.issueDate)).map((i) => ({ amountExVat: i.amountExVat, revenueType: i.revenueType })),
-      expenses: expenses.filter((e) => inMonth(e.date)).map((e) => ({ amountExVat: e.amountExVat, hasContract: e.hasContract, ccCode: e.ccCode })),
+      expenses: expenses.filter((e) => inMonth(e.date)).map((e) => ({ amountExVat: e.amountExVat, hasContract: e.hasContract, ccCode: e.ccCode, categoryId: e.categoryId })),
       plan: [],
     });
   });
-  // Thứ tự dòng: theo tháng nhiều dòng nhất (CC01–CC04 luôn có; CC lạ thêm vào trước "Chưa phân loại").
-  const keys: { key: PnlRowKey; unit: "money" | "percent" }[] = [];
-  for (const r of reports) {
-    for (const row of r.rows) {
-      if (keys.some((k) => k.key === row.key)) continue;
-      const at = row.key.startsWith("CC:") ? keys.findIndex((k) => k.key === "UNCLASSIFIED") : -1;
-      if (at >= 0) keys.splice(at, 0, { key: row.key, unit: row.unit });
-      else keys.push({ key: row.key, unit: row.unit });
-    }
-  }
   const ZERO: PnlCell = { t: "num", v: 0 };
+  const first = reports[0]?.rows ?? [];
   return {
     months: [...months],
-    rows: keys.map(({ key, unit }) => ({ key, unit, cells: reports.map((r) => r.rows.find((x) => x.key === key)?.actual ?? ZERO) })),
+    rows: first.map(({ key, unit }) => ({ key, unit, cells: reports.map((r) => r.rows.find((x) => x.key === key)?.actual ?? ZERO) })),
   };
 }
 

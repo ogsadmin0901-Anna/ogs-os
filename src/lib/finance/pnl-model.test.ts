@@ -18,8 +18,12 @@ import {
   periodKeyOfKind,
   periodLabel,
   planOf,
+  PNL_ROW_KEYS,
+  PNL_STRONG_ROWS,
   pnlExportMatrix,
+  pnlLineOfExpense,
   pnlQuery,
+  rowLabel,
   toCsv,
   variance,
   type PnlCell,
@@ -108,59 +112,102 @@ const plan3: PnlPlanFact[] = [
   ...["2026-09", "2026-10", "2026-11"].flatMap((month) => [
     { month, lineKey: "REVENUE", amount: 100 * M },
     { month, lineKey: "COGS", amount: 40 * M },
-    { month, lineKey: "CC:CC01", amount: 0 },
-    { month, lineKey: "CC:CC02", amount: 10 * M },
-    { month, lineKey: "CC:CC04", amount: 20 * M },
+    { month, lineKey: "STAFF", amount: 0 },
+    { month, lineKey: "SALES", amount: 10 * M },
+    { month, lineKey: "GA", amount: 20 * M },
+    { month, lineKey: "DA", amount: 0 },
   ]),
-  { month: "2026-09", lineKey: "CC:CC03", amount: 5 * M },
-  { month: "2026-11", lineKey: "CC:CC03", amount: 5 * M },
+  { month: "2026-09", lineKey: "CIT", amount: 5 * M },
+  { month: "2026-11", lineKey: "CIT", amount: 5 * M },
 ];
 
 const expenses: PnlExpenseFact[] = [
-  { amountExVat: 30 * M, hasContract: true, ccCode: "CC01" },
-  { amountExVat: 10 * M, hasContract: true, ccCode: null }, // gắn HĐ, thiếu CC → vẫn vào Giá vốn
-  { amountExVat: 12 * M, hasContract: false, ccCode: "CC02" },
-  { amountExVat: 20 * M, hasContract: false, ccCode: "CC04" },
-  { amountExVat: 5 * M, hasContract: false, ccCode: null }, // chưa phân loại
+  { amountExVat: 30 * M, hasContract: true, ccCode: "CC01", categoryId: null }, // cũ, gắn HĐ → trực tiếp
+  { amountExVat: 10 * M, hasContract: true, ccCode: null, categoryId: null }, // cũ, gắn HĐ, thiếu CC → trực tiếp
+  { amountExVat: 12 * M, hasContract: false, ccCode: "CC02", categoryId: "fincat_sales" },
+  { amountExVat: 20 * M, hasContract: false, ccCode: "CC04", categoryId: "fincat_ga" },
+  { amountExVat: 5 * M, hasContract: false, ccCode: null, categoryId: null }, // cũ, không HĐ → G&A
+  { amountExVat: 3 * M, hasContract: true, ccCode: "CC01", categoryId: "fincat_ga" }, // có Category → theo Category, không theo HĐ
+  { amountExVat: 2 * M, hasContract: false, ccCode: "CC03", categoryId: "fincat_payroll" },
 ];
 
-test("buildPnlReport: Doanh thu / Giá vốn / CC / Chưa phân loại / Lãi gộp / Biên / Lợi nhuận (tháng)", () => {
+const ROW_ORDER = ["REVENUE", "COGS", "GROSS", "MARGIN", "STAFF", "SALES", "GA", "EBITDA", "DA", "PBT", "CIT", "NPAT"];
+
+test("pnlLineOfExpense: Category quyết định dòng; khoản chi cũ: gắn HĐ → trực tiếp, còn lại → G&A", () => {
+  assert.equal(pnlLineOfExpense({ hasContract: false, categoryId: "fincat_cogs" }), "COGS");
+  assert.equal(pnlLineOfExpense({ hasContract: true, categoryId: "fincat_payroll" }), "STAFF");
+  assert.equal(pnlLineOfExpense({ hasContract: true, categoryId: "fincat_sales" }), "SALES");
+  assert.equal(pnlLineOfExpense({ hasContract: true, categoryId: "fincat_ga" }), "GA");
+  assert.equal(pnlLineOfExpense({ hasContract: true, categoryId: null }), "COGS");
+  assert.equal(pnlLineOfExpense({ hasContract: false, categoryId: null }), "GA");
+});
+
+test("OGS-250: dòng đúng thứ tự Mockup / sheet 08, không còn dòng CC / Chưa phân loại; dòng đậm = 5 dòng tổng", () => {
+  assert.deepEqual([...PNL_ROW_KEYS], ROW_ORDER);
+  assert.deepEqual([...PNL_STRONG_ROWS].sort(), ["EBITDA", "GROSS", "NPAT", "PBT", "REVENUE"]);
+  assert.deepEqual(
+    PNL_ROW_KEYS.map((k) => rowLabel(k, vi)),
+    [
+      "DOANH THU DỊCH VỤ",
+      "Chi phí trực tiếp",
+      "LÃI GỘP",
+      "Biên lãi gộp (%)",
+      "Chi phí nhân sự (không gồm delivery)",
+      "Chi phí bán hàng",
+      "Chi phí G&A",
+      "EBITDA",
+      "Khấu hao (D&A)",
+      "LỢI NHUẬN TRƯỚC THUẾ (PBT)",
+      "Thuế TNDN",
+      "LỢI NHUẬN SAU THUẾ (NPAT)",
+    ],
+  );
+  assert.equal(vi.footNote, "Chỉ tính kỳ đã phát sinh. Lương lấy theo kỳ đã Paid.");
+});
+
+test("buildPnlReport: DT / trực tiếp / Lãi gộp / Biên / nhân sự / bán hàng / G&A / EBITDA / PBT / NPAT (tháng)", () => {
   const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 90 * M, revenueType: "REVENUE" }, { amountExVat: 40 * M, revenueType: "REVENUE" }], expenses, plan: plan3 });
-  assert.deepEqual(r.rows.map((x) => x.key), ["REVENUE", "COGS", "GROSS", "MARGIN", "CC:CC01", "CC:CC02", "CC:CC03", "CC:CC04", "UNCLASSIFIED", "PROFIT"]);
+  assert.deepEqual(r.rows.map((x) => x.key), ROW_ORDER);
   assert.deepEqual(rowOf(r, "REVENUE").actual, num(130 * M));
   assert.deepEqual(rowOf(r, "COGS").actual, num(40 * M));
   assert.deepEqual(rowOf(r, "GROSS").actual, num(90 * M));
   const margin = rowOf(r, "MARGIN").actual;
   assert.ok(margin.t === "num" && Math.abs(margin.v - (90 / 130) * 100) < 1e-9);
-  assert.deepEqual(rowOf(r, "CC:CC01").actual, num(0)); // khoản CC01 gắn HĐ → Giá vốn, không vào dòng CC
-  assert.deepEqual(rowOf(r, "CC:CC02").actual, num(12 * M));
-  assert.deepEqual(rowOf(r, "UNCLASSIFIED").actual, num(5 * M));
-  assert.deepEqual(rowOf(r, "PROFIT").actual, num((90 - 12 - 20 - 5) * M));
-  // Tổng các dòng chi phí + Giá vốn = tổng khoản chi.
-  assert.equal(r.actuals.expenseTotal, 77 * M);
+  assert.deepEqual(rowOf(r, "STAFF").actual, num(2 * M));
+  assert.deepEqual(rowOf(r, "SALES").actual, num(12 * M));
+  assert.deepEqual(rowOf(r, "GA").actual, num(28 * M));
+  assert.deepEqual(rowOf(r, "EBITDA").actual, num((90 - 2 - 12 - 28) * M));
+  assert.deepEqual(rowOf(r, "DA").actual, num(0));
+  assert.deepEqual(rowOf(r, "PBT").actual, num(48 * M));
+  assert.deepEqual(rowOf(r, "CIT").actual, num(0));
+  assert.deepEqual(rowOf(r, "NPAT").actual, num(48 * M));
+  // Tổng 4 dòng chi phí = tổng khoản chi.
+  assert.equal(r.actuals.expenseTotal, 82 * M);
   assert.equal(r.empty, false);
 
-  // Kế hoạch T10: thiếu CC03 → dòng CC03 "Chưa có", % đạt + chênh lệch trống; Lợi nhuận KH "Chưa có"; Lãi gộp KH có.
-  assert.deepEqual(rowOf(r, "CC:CC03").plan, { t: "missing" });
-  assert.deepEqual(rowOf(r, "CC:CC03").pct, { t: "blank" });
-  assert.deepEqual(rowOf(r, "CC:CC03").diff, { t: "blank" });
+  // Kế hoạch T10: thiếu Thuế TNDN → dòng "Chưa có", % đạt + chênh lệch trống; NPAT KH "Chưa có"; PBT KH có.
+  assert.deepEqual(rowOf(r, "CIT").plan, { t: "missing" });
+  assert.deepEqual(rowOf(r, "CIT").pct, { t: "blank" });
+  assert.deepEqual(rowOf(r, "CIT").diff, { t: "blank" });
   assert.deepEqual(rowOf(r, "GROSS").plan, num(60 * M));
-  assert.deepEqual(rowOf(r, "PROFIT").plan, { t: "missing" });
+  assert.deepEqual(rowOf(r, "EBITDA").plan, num(30 * M));
+  assert.deepEqual(rowOf(r, "PBT").plan, num(30 * M));
+  assert.deepEqual(rowOf(r, "NPAT").plan, { t: "missing" });
   // Doanh thu: chênh lệch + % đạt.
   assert.deepEqual(rowOf(r, "REVENUE").diff, num(30 * M));
   assert.deepEqual(rowOf(r, "REVENUE").pct, num(130));
   // KH = 0 → % đạt "—", chênh lệch vẫn tính.
-  assert.deepEqual(rowOf(r, "CC:CC01").pct, { t: "na" });
-  assert.deepEqual(rowOf(r, "CC:CC01").diff, num(0));
-  // Chưa phân loại không có dòng KH → "—".
-  assert.deepEqual(rowOf(r, "UNCLASSIFIED").plan, { t: "na" });
+  assert.deepEqual(rowOf(r, "STAFF").pct, { t: "na" });
+  assert.deepEqual(rowOf(r, "STAFF").diff, num(2 * M));
   // Biên gộp KH = 60 / 100.
   assert.deepEqual(rowOf(r, "MARGIN").plan, num(60));
+  // Dòng chi phí đánh dấu cost (chênh lệch dương là xấu).
+  assert.deepEqual(r.rows.filter((x) => x.cost).map((x) => x.key), ["COGS", "STAFF", "SALES", "GA", "DA", "CIT"]);
 });
 
-test("buildPnlReport: tháng đủ Kế hoạch → Lợi nhuận KH = Lãi gộp − Σ CC", () => {
+test("buildPnlReport: tháng đủ Kế hoạch → NPAT KH = DT − trực tiếp − nhân sự − bán hàng − G&A − D&A − Thuế", () => {
   const r = buildPnlReport({ period: parsePeriodKey("2026-09")!, filters: EMPTY_FILTERS, invoices: [], expenses: [], plan: plan3 });
-  assert.deepEqual(rowOf(r, "PROFIT").plan, num((100 - 40 - 0 - 10 - 5 - 20) * M));
+  assert.deepEqual(rowOf(r, "NPAT").plan, num((100 - 40 - 0 - 10 - 20 - 0 - 5) * M));
   assert.equal(r.empty, true);
   assert.deepEqual(rowOf(r, "REVENUE").actual, num(0)); // không có số → 0 ở Thực tế
   assert.deepEqual(rowOf(r, "MARGIN").actual, { t: "na" }); // DT = 0 → "—"
@@ -172,7 +219,7 @@ test("Kế hoạch quý / năm: cộng khi đủ mọi tháng, thiếu tháng n�
   const q3 = parsePeriodKey("2026-Q3")!; // T7–T9: T7, T8 không có số
   assert.deepEqual(planOf("REVENUE", q3.months, plan3), { t: "missing" });
   assert.deepEqual(planOf("REVENUE", ["2026-09", "2026-10", "2026-11"], plan3), num(300 * M));
-  assert.deepEqual(planOf("CC:CC03", ["2026-09", "2026-10", "2026-11"], plan3), { t: "missing" });
+  assert.deepEqual(planOf("CIT", ["2026-09", "2026-10", "2026-11"], plan3), { t: "missing" });
   const r = buildPnlReport({ period: q, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 1, revenueType: "REVENUE" }], expenses: [], plan: plan3 });
   for (const row of r.rows) assert.notEqual(row.plan.t, "num", row.key);
 });
@@ -182,7 +229,7 @@ test("Lọc khách / dự án / dịch vụ / kênh → Kế hoạch 'Chưa có'
     period: parsePeriodKey("2026-09")!,
     filters: { ...EMPTY_FILTERS, customerId: "c1" },
     invoices: [{ amountExVat: 50 * M, revenueType: "REVENUE" }],
-    expenses: [{ amountExVat: 10 * M, hasContract: true, ccCode: "CC01" }],
+    expenses: [{ amountExVat: 10 * M, hasContract: true, ccCode: "CC01", categoryId: null }],
     plan: plan3,
   });
   for (const row of r.rows) {
@@ -192,15 +239,15 @@ test("Lọc khách / dự án / dịch vụ / kênh → Kế hoạch 'Chưa có'
   assert.deepEqual(rowOf(r, "COGS").actual, num(10 * M));
 });
 
-test("Lọc Cost Center → chỉ dòng chi phí của CC đó có số, dòng khác '—'", () => {
+test("Lọc Cost Center → chỉ 4 dòng chi phí từ khoản chi có số Thực tế (của CC đó), các ô khác '—'", () => {
   const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: { ...EMPTY_FILTERS, cc: "CC02" }, invoices: [{ amountExVat: 90 * M, revenueType: "REVENUE" }], expenses, plan: plan3 });
+  const NA = { t: "na" };
   for (const row of r.rows) {
-    if (row.key === "CC:CC02") {
-      assert.deepEqual(row.actual, num(12 * M));
-      assert.deepEqual(row.plan, num(10 * M));
-      assert.deepEqual(row.pct, num(120));
+    if (["COGS", "STAFF", "SALES", "GA"].includes(row.key)) {
+      assert.deepEqual(row.actual, num(row.key === "SALES" ? 12 * M : 0), row.key);
+      assert.deepEqual([row.plan, row.diff, row.pct], [NA, NA, NA], row.key);
     } else {
-      assert.deepEqual([row.plan, row.actual, row.diff, row.pct], [{ t: "na" }, { t: "na" }, { t: "na" }, { t: "na" }], row.key);
+      assert.deepEqual([row.plan, row.actual, row.diff, row.pct], [NA, NA, NA, NA], row.key);
     }
   }
 });
@@ -217,13 +264,13 @@ test("variance / marginCell", () => {
 
 test("checkTotals: khớp / lệch", () => {
   const r = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices: [{ amountExVat: 130 * M, revenueType: "REVENUE" }], expenses, plan: [] });
-  const ok = checkTotals(r.actuals, 130 * M, 77 * M);
+  const ok = checkTotals(r.actuals, 130 * M, 82 * M);
   assert.equal(ok.revenue.ok && ok.expense.ok, true);
   const bad = checkTotals(r.actuals, 131 * M, 70 * M);
-  assert.deepEqual([bad.revenue.ok, bad.revenue.diff, bad.expense.ok, bad.expense.diff], [false, -1 * M, false, 7 * M]);
+  assert.deepEqual([bad.revenue.ok, bad.revenue.diff, bad.expense.ok, bad.expense.diff], [false, -1 * M, false, 12 * M]);
 });
 
-test("OGS-182 AC2: hóa đơn Đặt cọc 100 triệu + Thu hộ (TK 3388) 50 triệu không cộng vào Doanh thu, Lãi gộp, Lợi nhuận", () => {
+test("OGS-182 AC2: hóa đơn Đặt cọc 100 triệu + Thu hộ (TK 3388) 50 triệu không cộng vào Doanh thu, Lãi gộp, lợi nhuận", () => {
   const invoices = [
     { amountExVat: 130 * M, revenueType: "REVENUE" },
     { amountExVat: 100 * M, revenueType: "DEPOSIT" },
@@ -235,7 +282,7 @@ test("OGS-182 AC2: hóa đơn Đặt cọc 100 triệu + Thu hộ (TK 3388) 50 t
   assert.deepEqual(actual("REVENUE"), { t: "num", v: 130 * M });
   assert.deepEqual(actual("GROSS"), { t: "num", v: 130 * M - 40 * M });
   // Kiểm tổng so với tổng hóa đơn loại Doanh thu (pnl-queries lọc revenueType = REVENUE) → khớp.
-  assert.equal(checkTotals(r.actuals, 130 * M, 77 * M).revenue.ok, true);
+  assert.equal(checkTotals(r.actuals, 130 * M, 82 * M).revenue.ok, true);
   // Chỉ có Đặt cọc / Thu hộ → Doanh thu 0, kỳ vẫn có dữ liệu.
   const onlyDeposit = buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: EMPTY_FILTERS, invoices: invoices.slice(1), expenses: [], plan: [] });
   assert.equal(onlyDeposit.actuals.revenue, 0);
@@ -263,16 +310,17 @@ test("pnlExportMatrix + toCsv: đúng dòng / cột đang hiện, số giữ d�
   const m = pnlExportMatrix(r, vi);
   assert.deepEqual(m[0], ["Chỉ tiêu", "Kế hoạch", "Thực tế", "Chênh lệch", "% đạt"]);
   assert.equal(m.length, r.rows.length + 1);
-  assert.deepEqual(m[1], ["Doanh thu", 100 * M, 130 * M, 30 * M, 130]);
-  const cc03 = m.find((row) => String(row[0]).startsWith("Chi phí CC03"))!;
-  assert.deepEqual(cc03.slice(1), ["Chưa có", 0, "", ""]);
+  assert.deepEqual(m[1], ["DOANH THU DỊCH VỤ", 100 * M, 130 * M, 30 * M, 130]);
+  assert.deepEqual(m.map((row) => row[0]).slice(1), PNL_ROW_KEYS.map((k) => rowLabel(k, vi)));
+  const cit = m.find((row) => row[0] === "Thuế TNDN")!;
+  assert.deepEqual(cit.slice(1), ["Chưa có", 0, "", ""]);
   const csv = toCsv(m);
   assert.ok(csv.startsWith("\uFEFFChỉ tiêu,Kế hoạch,Thực tế,Chênh lệch,% đạt\r\n"));
-  assert.ok(csv.includes("\r\nDoanh thu,100000000,130000000,30000000,130\r\n"));
+  assert.ok(csv.includes("\r\nDOANH THU DỊCH VỤ,100000000,130000000,30000000,130\r\n"));
   assert.equal(toCsv([["a,b", '"q"', "=SUM(A1)", -5]]), '\uFEFF"a,b","""q""",\'=SUM(A1),-5\r\n');
-  // Lọc CC → file cũng chỉ có số ở dòng CC đó.
+  // Lọc CC → file cũng chỉ có số Thực tế ở dòng chi phí của CC đó.
   const fc = pnlExportMatrix(buildPnlReport({ period: parsePeriodKey("2026-10")!, filters: { ...EMPTY_FILTERS, cc: "CC04" }, invoices: [], expenses, plan: plan3 }), en);
-  assert.deepEqual(fc[1], ["Revenue", "—", "—", "—", "—"]);
-  assert.deepEqual(fc.find((row) => String(row[0]).startsWith("Costs CC04"))!.slice(1), [20 * M, 20 * M, 0, 100]);
+  assert.deepEqual(fc[1], ["SERVICE REVENUE", "—", "—", "—", "—"]);
+  assert.deepEqual(fc.find((row) => row[0] === "G&A expenses")!.slice(1), ["—", 20 * M, "—", "—"]);
   assert.equal(exportFileName("2026-Q4", "xlsx"), "bao-cao-dt-cp-ln_2026-Q4.xlsx");
 });

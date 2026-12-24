@@ -4,14 +4,12 @@ import { useTranslations } from "next-intl";
 import { KpiCard, KpiGrid, SectionCard } from "@/components/os/os-ui";
 import { useFinFmt } from "@/components/finance/finance-ui";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
-import { formatCell, periodLabel, rowLabel } from "@/lib/finance/pnl-model";
+import { formatCell, periodLabel, PNL_STRONG_ROWS, rowLabel } from "@/lib/finance/pnl-model";
 import type { DashboardView } from "@/lib/finance/finance-dashboard-model";
 import { cn } from "@/lib/utils";
 
 // Tab Dashboard của /finance V6.3 (OGS-201, màn W09): 4 thẻ số + bảng P&L 3 tháng gần nhất (không biểu đồ). Cách tính:
 // finance-dashboard-model.ts. Tiền đủ chữ số, phân cách nghìn, canh phải (không viết tắt "tỷ" / "tr").
-
-const STRONG_ROWS = new Set(["GROSS", "PROFIT"]);
 
 export function FinanceDashboard({ view, locale }: { view: DashboardView; locale: FinLocale }) {
   const t = useTranslations("components.finance.dashboard");
@@ -60,7 +58,7 @@ export function FinanceDashboard({ view, locale }: { view: DashboardView; locale
             </thead>
             <tbody>
               {view.pnl.rows.map((r) => {
-                const strong = STRONG_ROWS.has(r.key);
+                const strong = PNL_STRONG_ROWS.has(r.key);
                 return (
                   <tr key={r.key} className={cn("border-t border-os-line", strong && "bg-os-page")}>
                     <th
@@ -68,10 +66,10 @@ export function FinanceDashboard({ view, locale }: { view: DashboardView; locale
                       className={cn(
                         "sticky left-0 z-10 px-3 py-2 text-left align-top font-medium text-slate-800",
                         strong ? "bg-os-page font-bold text-os-ink" : "bg-white",
-                        r.key.startsWith("CC:") && "pl-5 font-normal",
                       )}
                     >
                       {rowLabel(r.key, pt)}
+                      {r.key === "REVENUE" && <span className="block text-[10px] font-normal text-slate-500">{pt.revenueNote}</span>}
                     </th>
                     {r.cells.map((c, i) => (
                       <td key={view.pnl.months[i]} className={cn("whitespace-nowrap px-3 py-2 text-right tabular-nums", strong ? "font-bold text-os-ink" : "text-slate-900")}>
@@ -84,6 +82,7 @@ export function FinanceDashboard({ view, locale }: { view: DashboardView; locale
             </tbody>
           </table>
         </div>
+        <p className="mt-2 text-[11px] text-slate-500">{pt.footNote}</p>
       </SectionCard>
     </div>
   );
