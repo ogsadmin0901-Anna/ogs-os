@@ -353,16 +353,12 @@ const unionKeys = (...lists: readonly (readonly PermissionKey[])[]): PermissionK
 
 /**
  * OGS-226 v2: quyền Sales & Operation có THÊM so với Nhân viên kinh doanh — đúng các quyền vai cũ Sale / Operation đang có để mở Vận hành
- * thương mại (commerce.*, mức của Operation), Mục tiêu (goals.view + sửa goal của mình) và Sản phẩm (products.view). Không thêm quyền mà
- * 2 vai cũ không có (không goals.create, không products.create…). File SQL lấy theo DB thật (quyền đang có của sale / operation).
+ * thương mại (commerce.*, mức của Operation) và Sản phẩm (products.view). Không thêm quyền mà 2 vai cũ không có (không products.create…).
+ * File SQL lấy theo DB thật (quyền đang có của sale / operation).
+ * OGS-267 (Anna 25/12): bỏ Mục tiêu (goals.*) — Goals chỉ CEO (goal-ceo-model.ts). DB không sửa: chỗ kiểm chung đã chặn người không phải CEO.
+ * OGS-267 bổ sung ("Ẩn luôn Products"): bỏ Sản phẩm (products.view) — Products chỉ CEO (products-ceo-model.ts), cũng không sửa DB.
  */
-export const V63_SALESOPS_EXTRA_GRANTS: readonly PermissionKey[] = [
-  "commerce.view",
-  "commerce.manage",
-  "goals.view",
-  "goals.edit_own",
-  "products.view",
-];
+export const V63_SALESOPS_EXTRA_GRANTS: readonly PermissionKey[] = ["commerce.view", "commerce.manage"];
 
 /**
  * OGS-226: + vai gộp Tài chính & Nhân sự = quyền Finance + People (bảng quyền mục 8 của 2 vai đơn cộng lại); + Sales & Operation = Nhân
@@ -542,6 +538,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   v63_ppl: V63_PPL_DEFAULT_GRANTS,
   // OGS-226: vai gộp = mọi quyền mặc định của Finance + People (gồm quản lý tài khoản, OT của People, đối soát của Finance).
   v63_finppl: unionKeys(V63_FIN_DEFAULT_GRANTS, V63_PPL_DEFAULT_GRANTS),
-  // OGS-226 v2: Sales & Operation = mọi quyền mặc định của Nhân viên kinh doanh (gồm gửi OT) + Vận hành thương mại, Mục tiêu, Sản phẩm.
+  // OGS-226 v2: Sales & Operation = mọi quyền mặc định của Nhân viên kinh doanh (gồm gửi OT) + Vận hành thương mại, Sản phẩm (OGS-267: bỏ
+  // Mục tiêu — Goals chỉ CEO).
   v63_salesops: unionKeys(V63_STAFF_DEFAULT_GRANTS, V63_SALESOPS_EXTRA_GRANTS),
 };

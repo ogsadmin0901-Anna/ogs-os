@@ -113,7 +113,8 @@ export const OVERVIEW_HANDLERS: Record<string, Handler> = {
     if (rawStatus && !(GOAL_STATUSES as readonly string[]).includes(rawStatus)) {
       throw new ToolInputError(`"status" chỉ nhận: ${GOAL_STATUSES.join(", ")}`);
     }
-    // getGoalTree kiểm quyền xem Goals (goals.view) như trang /goals — không có quyền → ActionError, model báo lại.
+    // getGoalTree kiểm quyền xem Goals như trang /goals (OGS-267: chỉ tài khoản CEO có goals.view; bot luôn bị chặn) — không được → ActionError,
+    // model báo lại.
     const tree = await getGoalTree();
     return goalRows(
       tree,

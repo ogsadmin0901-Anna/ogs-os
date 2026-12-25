@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
-import { requireGoalViewer } from "@/lib/goal-access";
+import { canViewGoalsUser, requireGoalViewer } from "@/lib/goal-access";
 import { requireSales } from "@/lib/sales/access";
 import { createNotification, createOrMergeNotification } from "@/lib/notify";
 import { COMMENT_MERGE_WINDOW_MS, commentMessage, commentSubject, mentionTitle, noticeRecipients, watcherTitle } from "@/lib/comment-notify-model";
@@ -13,7 +13,6 @@ import { ActionError } from "@/lib/action-error";
 import { assertId, canAccessSpace, isSystemAdmin, readableWorkItemWhere, spaceDeniedMessage, userHasPermission } from "@/lib/authz";
 import { isFinCreatorItemInSpace } from "@/lib/tasks/fin-creator-server";
 import { canUserSeeWorkItem } from "@/lib/permissions";
-import { can } from "@/lib/rbac/can";
 import { parseInput } from "@/lib/validations/goal";
 import { hasRichContent } from "@/lib/rich-media";
 import { isSilentBotCommentContent } from "@/lib/agent/pending";
@@ -22,7 +21,7 @@ import { workerItemLink } from "@/lib/my-work-item/my-work-item-link-server";
 // Bình luận gắn với ĐÚNG 1 đối tượng cha. Quyền (docs/AUTHZ.md):
 //  - Xem: xem được đối tượng cha — work item / subtask: thành viên space + security level; bug / test case:
 //    thành viên space (bug / test case không thuộc space nào = QMS dùng chung, ai đăng nhập cũng xem); goal: RBAC
-//    goals.view; khách hàng: thành viên space CRM (requireSales).
+//    Goals (OGS-267: chỉ CEO — canViewGoalsUser); khách hàng: thành viên space CRM (requireSales).
 //  - Viết: xem được cha + cha thuộc space → quyền "comment.create" của space (tự có khi được tạo / sửa work item —
 //    IMPLIED_SPACE_PERMISSIONS; vai trò chỉ xem thì không). Cha không thuộc space (goal, bug / test case dùng chung): như xem.
 //  - Sửa: chỉ tác giả (khi còn xem được cha). Xoá: tác giả, người có "comment.delete" trong space chứa cha (tự có với
@@ -148,7 +147,7 @@ async function resolveQmsParent(session: AuthSession, ref: ParentRef): Promise<P
 }
 
 async function resolveGoalParent(ref: ParentRef): Promise<ParentScope | null> {
-  await requireGoalViewer(); // Thảo luận goal: ai xem được Goals (RBAC goals.view) thì bình luận được.
+  await requireGoalViewer(); // Thảo luận goal: ai xem được Goals (OGS-267: CEO có goals.view) thì bình luận được.
   const goal = await db.goal.findUnique({ where: { id: ref.id }, select: { title: true, ownerId: true } });
   if (!goal) return null;
   return {
@@ -198,7 +197,7 @@ async function resolveStoredParent(
 
 /** Người nhận thông báo phải xem được đối tượng cha (không gửi nội dung cho người ngoài space / security level). */
 async function canRecipientSee(userId: string, scope: ParentScope): Promise<boolean> {
-  if (scope.ref.key === "goalId") return can(userId, "goals.view");
+  if (scope.ref.key === "goalId") return canViewGoalsUser(userId);
   if (scope.workItemId && !scope.spaceId) return false; // item không thuộc space nào: chỉ ADMIN xem, bỏ qua thông báo.
   if (scope.spaceId && !(await userHasPermission(userId, scope.spaceId, "read"))) return false;
   return !scope.workItemId || canUserSeeWorkItem(scope.workItemId, userId);

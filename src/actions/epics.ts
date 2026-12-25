@@ -7,7 +7,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { EPIC_TYPE_NAME, ensureEpicType } from "@/lib/epic-type";
 import { createWorkItem } from "@/actions/work-items";
 import { setEpicGoal } from "@/actions/goal-epics";
-import { requireGoalViewer } from "@/lib/goal-access";
+import { canViewGoalsUser, requireGoalViewer } from "@/lib/goal-access";
 import { ActionError } from "@/lib/action-error";
 import { normalizeWorkItemTitle } from "@/lib/work-item-title";
 import { parseDateOnly, DATE_ONLY_ERROR, isDateOrderValid } from "@/lib/date-only";
@@ -67,7 +67,7 @@ export async function getEpics(filters?: {
   if (filters?.goalId) conditions.push({ goalId: assertId(filters.goalId, "goalId") });
   if (filters?.spaceId) conditions.push({ spaceId: assertId(filters.spaceId, "spaceId") });
 
-  return db.workItem.findMany({
+  const [rows, canViewGoals] = await Promise.all([db.workItem.findMany({
     where: { AND: conditions },
     include: {
       product: { select: { id: true, name: true } },
@@ -79,14 +79,16 @@ export async function getEpics(filters?: {
       children: { where: childWhere, select: { status: true } },
     },
     orderBy: [{ backlogOrder: "asc" }, { createdAt: "desc" }],
-  });
+  }), canViewGoalsUser(session.user.id)]);
+  // OGS-267: goal gắn trên epic là dữ liệu mục tiêu công ty — chỉ CEO; người khác không nhận tên goal (lọc theo goalId vẫn chạy như cũ).
+  return canViewGoals ? rows : rows.map((row) => ({ ...row, goal: null }));
 }
 
 export async function getEpic(id: string) {
   const session = await requireAuth();
   // Không có / không xem được (thành viên space + security level) → cùng 1 câu WORK_ITEM_NOT_FOUND.
   const visible = await loadVisibleWorkItem(session, id);
-  return db.workItem.findUnique({
+  const [epic, canViewGoals] = await Promise.all([db.workItem.findUnique({
     where: { id: visible.id },
     include: {
       product: { select: { id: true, name: true } },
@@ -108,7 +110,10 @@ export async function getEpic(id: string) {
         orderBy: { backlogOrder: "asc" },
       },
     },
-  });
+  }), canViewGoalsUser(session.user.id)]);
+  if (!epic) return null;
+  // OGS-267: không phải CEO → không gửi goal, panel epic ẩn ô Goal (canViewGoals).
+  return { ...epic, goal: canViewGoals ? epic.goal : null, canViewGoals };
 }
 
 export async function createEpic(data: {

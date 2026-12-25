@@ -21,6 +21,13 @@ export const isMenuIcon = (s: unknown): s is MenuIconKey => typeof s === "string
 
 /** `perm` đặc biệt: chỉ admin hệ thống (enum ADMIN / role isAdmin) thấy — không nằm trong catalog quyền nên không gán cho role khác được. */
 export const ADMIN_ONLY_PERM = "system.admin";
+/**
+ * OGS-267: `perm` đặc biệt của mục Goals — chỉ người được xem Goals (CEO có goals.view, canViewGoalsUser) thấy. Không nằm trong catalog;
+ * layout dashboard tự tính (không kiểm goals.view trực tiếp).
+ */
+export const GOALS_VIEWER_PERM = "goals.ceo_viewer";
+/** OGS-267 bổ sung: `perm` đặc biệt của mục Product line — chỉ CEO có products.view (canViewProductsUser). Không nằm trong catalog. */
+export const PRODUCTS_VIEWER_PERM = "products.ceo_viewer";
 
 export interface BuiltinMenuDef {
   key: string;
@@ -37,7 +44,8 @@ export interface BuiltinMenuDef {
 export const BUILTIN_MENU: readonly BuiltinMenuDef[] = [
   { key: "calendar", href: "/calendar", label: "Calendar", icon: "calendar", perm: null, section: "main" },
   // Việc Agent làm xong phần mình, đang chờ chính người xem (duyệt code / cần người / việc PO đề xuất) — ai cũng thấy, lọc trong trang.
-  { key: "goals", href: "/goals", label: "Goals", icon: "target", perm: "goals.view", section: "main" },
+  // OGS-267: chỉ CEO có goals.view (GOALS_VIEWER_PERM).
+  { key: "goals", href: "/goals", label: "Goals", icon: "target", perm: GOALS_VIEWER_PERM, section: "main" },
   { key: "workflow", href: "/workflow", label: "Workflow", icon: "workflow", perm: null, section: "main" },
   { key: "quality", href: "/quality", label: "Quality", icon: "award", perm: "quality.view", section: "main" },
   // Agent đang làm gì (docs/superpowers/specs/2026-11-17-agent-live-board-design.md): ai cũng xem; việc chỉ hiện việc mình đọc được.
@@ -51,7 +59,8 @@ export const BUILTIN_MENU: readonly BuiltinMenuDef[] = [
   { key: "activity", href: "/activity", label: "Activity", icon: "activity", perm: "activity.view", section: "admin" },
   { key: "users", href: "/users", label: "Users", icon: "users", perm: "users.view", section: "admin" },
   { key: "roles", href: "/roles", label: "Roles", icon: "shield-check", perm: "roles.view", section: "admin" },
-  { key: "products", href: "/products", label: "Product line", icon: "package", perm: "products.view", section: "admin" },
+  // OGS-267 bổ sung: chỉ CEO có products.view (PRODUCTS_VIEWER_PERM).
+  { key: "products", href: "/products", label: "Product line", icon: "package", perm: PRODUCTS_VIEWER_PERM, section: "admin" },
   { key: "notifications", href: "/notifications/send", label: "Notifications", icon: "bell", perm: "notifications.view", section: "admin" },
   // Trang Cài đặt (OGS-18): gom Left Menu (menus.manage) + Giao diện (OGS-9, chỉ admin hệ thống) thành các tab — có 1 trong 2 quyền là thấy.
   // Thay 2 mục cũ "menus" (/users/menus) và "appearance" (/settings/appearance); 2 link cũ tự chuyển sang tab tương ứng.

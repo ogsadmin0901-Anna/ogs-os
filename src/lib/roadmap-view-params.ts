@@ -42,7 +42,7 @@ export function parseRoadmapView(params: ParamReader): RoadmapViewState {
   };
 }
 
-/** Không có goals.view → làn theo goal không dùng được → theo sản phẩm. */
+/** Không được xem Goals (OGS-267: chỉ CEO) → làn theo goal không dùng được → theo sản phẩm. */
 export function effectiveLaneMode(mode: RoadmapLaneMode, canViewGoals: boolean): RoadmapLaneMode {
   return canViewGoals ? mode : "product";
 }

@@ -1,9 +1,11 @@
 import "server-only";
+import { cache } from "react";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
-import { can } from "@/lib/rbac/can";
-import { requirePermission } from "@/lib/rbac/require";
+import { can, getUserGrants } from "@/lib/rbac/can";
+import { hasPermission } from "@/lib/rbac/permission-model";
 import { ActionError } from "@/lib/action-error";
+import { canViewGoals, GOALS_DENIED } from "@/lib/goal-ceo-model";
 import { assertId } from "@/lib/ids";
 import {
   GOAL_OWNERSHIP_MAX_DEPTH,
@@ -19,13 +21,14 @@ import {
 
 /**
  * Authorization helpers cho Goal (server-only). Luật THUẦN ở @/lib/goal-rules (dùng chung với UI):
- * - Xem: `goals.view`.
+ * - Xem / dùng (OGS-267): CHỈ CEO có `goals.view` — canViewGoalsUser / requireGoalViewer (luật thuần goal-ceo-model.ts). Mọi thao tác
+ *   sửa / xoá / ghi chú / KR / file đi qua getGoalAccess nên cũng bị chặn với người không phải CEO, kể cả khi có goals.edit_own.
  * - Sửa goal (+ KR, update của goal, meeting, action plan, file): `goals.edit` (goal của người khác) HOẶC `goals.edit_own`
  *   khi goal là CỦA MÌNH = mình là PIC (ownerId) hoặc người tạo (createdById); goal không có ai → theo goal cha.
  * - Xoá goal: `goals.delete` HOẶC `goals.delete_own` khi goal là của mình.
  * - KR: như goal chứa nó, cộng PIC của KR có `goals.edit_own`. Ghi chú / update: người viết sửa mục của mình (goal-rules.ts).
  * - Gắn / gỡ epic: theo quyền sửa epic của space (actions/goal-epics.ts), không theo quyền goal.
- * ADMIN (enum hoặc role isAdmin) bỏ qua — can() trả true cho mọi key.
+ * ADMIN (enum hoặc role isAdmin) bỏ qua các quyền goals.edit / delete — can() trả true — nhưng vẫn phải là CEO mới xem / dùng Goals.
  */
 
 type SessionLike = { user: { id: string } };
@@ -51,9 +54,33 @@ export async function getGoalGrants(userId: string): Promise<GoalGrants> {
   return { editOthers, editOwn, deleteOthers, deleteOwn };
 }
 
-/** Xem dữ liệu Goal (danh sách, chi tiết, update, ghi chú, epic, timeline): cần RBAC `goals.view`. */
+/**
+ * OGS-267 — CHỖ KIỂM CHUNG "được xem Goals" của 1 tài khoản: quyền `goals.view` + là CEO (vai V6.3 CEO hoặc vai CEO cũ; bot / tài khoản
+ * hệ thống / có token agent không bao giờ). Cache theo request. Dùng cho trang, menu, luật chặn đường dẫn, Lộ trình, Timeline, ô chọn goal
+ * của epic, người nhận thông báo bình luận goal. KHÔNG kiểm `goals.view` trực tiếp ở nơi khác (test goal-ceo-model.test.ts rà).
+ */
+export const canViewGoalsUser = cache(async (userId: string): Promise<boolean> => {
+  const grants = await getUserGrants(userId);
+  if (!hasPermission(grants, "goals.view")) return false;
+  const account = await db.user.findUnique({
+    where: { id: userId },
+    select: { _count: { select: { agentTokens: true } }, roleAssignments: { select: { role: { select: { key: true } } } } },
+  });
+  if (!account) return false;
+  return canViewGoals({
+    hasGoalsView: true,
+    isSystem: grants.isSystem,
+    hasAgentToken: account._count.agentTokens > 0,
+    v63Role: grants.v63Role,
+    roleKeys: account.roleAssignments.map((a) => a.role.key),
+  });
+});
+
+/** Xem / dùng dữ liệu Goal (danh sách, chi tiết, update, ghi chú, epic, timeline, bình luận, MCP): CEO có `goals.view` (canViewGoalsUser). */
 export async function requireGoalViewer() {
-  return requirePermission("goals.view");
+  const session = await requireAuth();
+  if (!(await canViewGoalsUser(session.user.id))) throw new ActionError(GOALS_DENIED);
+  return session;
 }
 
 const OWNERSHIP_SELECT = { id: true, parentId: true, ownerId: true, createdById: true } as const;
@@ -84,8 +111,9 @@ export interface GoalAccess {
   canDelete: boolean;
 }
 
-/** Quyền của người gọi trên 1 goal. Goal không tồn tại → ActionError. */
+/** Quyền của người gọi trên 1 goal. Không được xem Goals (OGS-267: không phải CEO) / goal không tồn tại → ActionError. */
 export async function getGoalAccess(session: SessionLike, goalId: unknown): Promise<GoalAccess> {
+  if (!(await canViewGoalsUser(session.user.id))) throw new ActionError(GOALS_DENIED);
   const [grants, chain] = await Promise.all([getGoalGrants(session.user.id), loadOwnershipChain(goalId)]);
   const byId = new Map(chain.map((g) => [g.id, g]));
   const own = isOwnGoal(session.user.id, chain[0], (id) => byId.get(id));

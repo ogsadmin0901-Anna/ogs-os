@@ -269,10 +269,11 @@ test("OGS-226: vai gộp có quyền của từng vai đơn; Finance riêng vẫ
 
 // ---------- OGS-226 v2: Sales & Operation ----------
 
-test("OGS-226 v2: Sales & Operation = Nhân viên kinh doanh + mở Vận hành thương mại / Mục tiêu / Sản phẩm, có trong SYSTEM_ROLES", () => {
+test("OGS-226 v2: Sales & Operation = Nhân viên kinh doanh + mở Vận hành thương mại, có trong SYSTEM_ROLES", () => {
   assert.ok(V63_ROLES.includes("salesops"));
   assert.ok(SYSTEM_ROLES.some((r) => r.key === "v63_salesops" && !r.isAdmin));
-  const extra = ["commerce.view", "commerce.manage", "goals.view", "goals.edit_own", "products.view"];
+  // OGS-267: bỏ Mục tiêu (goals.*) và Sản phẩm (products.*) — Goals, Products chỉ CEO.
+  const extra = ["commerce.view", "commerce.manage"];
   assert.deepEqual([...V63_SALESOPS_EXTRA_GRANTS].sort(), [...extra].sort());
   const union = (a: readonly string[], b: readonly string[]) => [...new Set([...a, ...b])].sort();
   assert.deepEqual([...V63_ROLE_GRANTS.v63_salesops].sort(), union(V63_ROLE_GRANTS.v63_staff, extra));
@@ -284,7 +285,8 @@ test("OGS-226 v2: Sales & Operation không có quyền mà vai cũ Sale / Operat
   const staff = new Set<string>(DEFAULT_ROLE_GRANTS.v63_staff);
   for (const k of DEFAULT_ROLE_GRANTS.v63_salesops) assert.ok(staff.has(k) || legacy.has(k), k);
   // Không có Tài chính, Nhân sự, Tổng quan CEO, tạo / sửa sản phẩm, tạo goal.
-  for (const k of ["finance.view", "people.view", "hr.view", "ceo.overview", "ceo.view", "products.create", "goals.create", "clients.view_all"] as const) {
+  // OGS-267: không có quyền Goals nào (Goals chỉ CEO).
+  for (const k of ["finance.view", "people.view", "hr.view", "ceo.overview", "ceo.view", "products.create", "products.view", "goals.view", "goals.edit_own", "goals.create", "clients.view_all"] as const) {
     assert.equal(can("v63_salesops", k), false, k);
   }
 });
