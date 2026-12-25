@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ADMIN_ONLY_PERM,
   BUILTIN_MENU,
+  GOALS_VIEWER_PERM,
   activeMenuHref,
   builtinKeyForPath,
   defaultLayout,
@@ -104,7 +105,8 @@ test("resolveMenu: lọc quyền, mục ẩn, nhóm rỗng; tên / icon tuỳ ch
     ] },
     { id: "admin", label: "Admin", items: [{ id: "5", kind: "builtin", key: "users" }] },
   ];
-  const out = resolveMenu(layout, (p) => p === "goals.view");
+  // OGS-267: mục Goals theo cổng riêng GOALS_VIEWER_PERM (chỉ CEO được xem Goals).
+  const out = resolveMenu(layout, (p) => p === GOALS_VIEWER_PERM);
   assert.equal(out.length, 1);
   assert.deepEqual(out[0].items.map((i) => [i.label, i.icon, i.external, i.newTab]), [
     ["Trang chủ", "house", false, false],

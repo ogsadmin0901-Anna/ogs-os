@@ -290,7 +290,7 @@ export interface EpicGoalPickerProps {
 
 /**
  * Ô chọn goal cho 1 epic: lưu ngay qua setEpicGoal (server kiểm quyền sửa epic), lỗi thì trả lại giá trị cũ.
- * Không sửa được epic → chỉ hiện goal đang gắn; không có quyền xem Goals → chỉ hiện tên, không link.
+ * Không sửa được epic → chỉ hiện goal đang gắn. Không được xem Goals (OGS-267: chỉ CEO) → không hiện gì.
  */
 export function EpicGoalPicker({ epicId, goal }: EpicGoalPickerProps) {
   const tlGoalStatus = useTranslations("common.goalStatus");
@@ -336,8 +336,9 @@ export function EpicGoalPicker({ epicId, goal }: EpicGoalPickerProps) {
     }
   }
 
+  if (access && !access.canView) return null;
   if (access && !access.canEdit) {
-    return <ReadOnlyEpicGoal goal={goal} linkable={access.canView} />;
+    return <ReadOnlyEpicGoal goal={goal} />;
   }
 
   return (
@@ -369,8 +370,8 @@ export function EpicGoalPicker({ epicId, goal }: EpicGoalPickerProps) {
   );
 }
 
-/** Goal của epic khi user không sửa được epic (hoặc không có quyền xem Goals). */
-function ReadOnlyEpicGoal({ goal, linkable }: { goal: GoalRef | null; linkable: boolean }) {
+/** Goal của epic khi user (được xem Goals) không sửa được epic. */
+function ReadOnlyEpicGoal({ goal }: { goal: GoalRef | null }) {
   const t = useTranslations("components.goals.linkEpicDialog");
   if (!goal) return <span className="px-2 text-[13px] text-slate-400">{NO_GOAL_LABEL(t)}</span>;
   const content = (
@@ -379,9 +380,6 @@ function ReadOnlyEpicGoal({ goal, linkable }: { goal: GoalRef | null; linkable: 
       <span className="min-w-0 truncate">{goal.title}</span>
     </>
   );
-  if (!linkable) {
-    return <span className="flex min-w-0 items-center gap-1.5 px-2 text-[13px] text-slate-700">{content}</span>;
-  }
   return (
     <Link
       href={`/goals/${goal.id}`}

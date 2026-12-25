@@ -183,7 +183,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   workItemTypes?: { id: string; name: string; icon: string; color: string }[];
   /** Goal có ≥1 epic của space gắn tới (getSpaceTimelineGoals). */
   goals?: TimelineGoal[];
-  /** Không có quyền `goals.view` → ẩn mọi phần goal (goals cũng rỗng). */
+  /** Không được xem Goals (OGS-267: chỉ CEO có goals.view) → ẩn mọi phần goal (goals cũng rỗng). */
   canViewGoals?: boolean;
   /** Người đang xem — US tạo dưới epic mặc định giao cho người tạo. */
   currentUserId?: string | null;

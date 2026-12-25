@@ -1,6 +1,8 @@
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import type { V63Role } from "@/lib/rbac/v63-model";
 import { SYSTEM_CEO_ONLY_PREFIXES } from "@/lib/data-hub/data-hub-ceo-model";
+import { GOALS_CEO_ONLY_PREFIXES } from "@/lib/goal-ceo-model";
+import { PRODUCTS_CEO_ONLY_PREFIXES } from "@/lib/products-ceo-model";
 import { CALENDAR_HREF, MY_WORK_HREF, isSpaceSettingsPath, spaceIdOfPath, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 
 // Menu V6.3 theo vai trò (OGS-166, spec mục 7 — Mockup V6.3, Anna 19/12). THUẦN — 1 model dùng chung cho sidebar máy tính, menu chính
@@ -17,6 +19,10 @@ import { CALENDAR_HREF, MY_WORK_HREF, isSpaceSettingsPath, spaceIdOfPath, type S
 // không có → màn Không có quyền (luật chặn bên dưới + trang src/app/(dashboard)/commercial-ops/page.tsx).
 // OGS-226 v2: vai Sales & Operation có 3 mục của menu cũ người Sale / Operation đang dùng: Vận hành thương mại (/commerce — Commerce
 // Operations của OGS-80, khác Commercial Operations đã bỏ), Mục tiêu (/goals), Sản phẩm (/products).
+// OGS-267 (Anna 25/12): Goals chỉ CEO — mục Mục tiêu chỉ hiện với người được xem Goals (canViewGoals của goal-ceo-model.ts: CEO có goals.view);
+// /goals chặn với MỌI người khác (luật kind "goals", kể cả Admin không có vai CEO, người dùng cũ).
+// OGS-267 bổ sung (Anna 25/12 "Ẩn luôn Products"): Sản phẩm (/products) y như Goals — mục chỉ hiện với người được xem Products
+// (products-ceo-model.ts: CEO có products.view), /products chặn với MỌI người khác (luật kind "products").
 
 export type V63NavKey =
   | "ceo-overview"
@@ -48,6 +54,10 @@ export interface V63NavDef {
   action?: "feedback";
   /** Trang tạm "Đang xây dựng". */
   placeholder?: boolean;
+  /** OGS-267: chỉ người được xem Goals (CEO có goals.view — goal-ceo-model.ts), thay cho anyOf. */
+  goalsViewer?: true;
+  /** OGS-267 bổ sung: chỉ người được xem Products (CEO có products.view — products-ceo-model.ts), thay cho anyOf. */
+  productsViewer?: true;
 }
 
 /** Đường dẫn trang tổng quan / trang tạm. */
@@ -88,8 +98,10 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
   clients: { key: "clients", href: V63_HREF.clients, anyOf: ["clients.view"] },
   // OGS-226 v2 (menu Sales & Operation): cùng quyền với mục 04 / Goals / Products của menu cũ và luật chặn trang.
   commerce: { key: "commerce", href: V63_HREF.commerce, anyOf: ["commerce.view", "commerce.manage"] },
-  goals: { key: "goals", href: V63_HREF.goals, anyOf: ["goals.view"] },
-  products: { key: "products", href: V63_HREF.products, anyOf: ["products.view"] },
+  // OGS-267: chỉ CEO có goals.view (cờ goalsViewer — người gọi tính bằng canViewGoalsUser).
+  goals: { key: "goals", href: V63_HREF.goals, anyOf: [], goalsViewer: true },
+  // OGS-267 bổ sung: chỉ CEO có products.view (cờ productsViewer — người gọi tính bằng canViewProductsUser).
+  products: { key: "products", href: V63_HREF.products, anyOf: [], productsViewer: true },
   finance: { key: "finance", href: "/finance", anyOf: ["finance.view", "finance.manage"] },
   people: { key: "people", href: V63_HREF.people, anyOf: ["people.view"] },
   // "Hệ thống" (trước là "Kho dữ liệu" — OGS-183) = Data Hub có sẵn (OGS-83).
@@ -143,8 +155,22 @@ export interface V63MenuItem {
   overview: boolean;
 }
 
+/** Ngữ cảnh ngoài quyền của menu (luật không gói được bằng khoá quyền). */
+export interface V63MenuContext {
+  /** OGS-267: người xem được xem Goals (canViewGoalsUser). Không truyền = không. */
+  goalsViewer?: boolean;
+  /** OGS-267 bổ sung: người xem được xem Products (canViewProductsUser). Không truyền = không. */
+  productsViewer?: boolean;
+}
+
 /** Có quyền xem mục không (has = hàm kiểm quyền thực tế đã gộp role cũ + role v63 + quyền riêng; Admin có mọi khoá). */
-export function v63ItemAllowed(def: Pick<V63NavDef, "anyOf">, has: (perm: PermissionKey) => boolean): boolean {
+export function v63ItemAllowed(
+  def: Pick<V63NavDef, "anyOf" | "goalsViewer" | "productsViewer">,
+  has: (perm: PermissionKey) => boolean,
+  ctx: V63MenuContext = {},
+): boolean {
+  if (def.goalsViewer && ctx.goalsViewer !== true) return false;
+  if (def.productsViewer && ctx.productsViewer !== true) return false;
   return def.anyOf.length === 0 || def.anyOf.some(has);
 }
 
@@ -155,12 +181,13 @@ export function v63Menu(
   role: V63Role,
   has: (perm: PermissionKey) => boolean,
   hrefOverride: Partial<Record<V63NavKey, string>> = {},
+  ctx: V63MenuContext = {},
 ): V63MenuItem[] {
   const out: V63MenuItem[] = [];
   V63_ROLE_MENU[role].forEach((keys, group) => {
     for (const key of keys) {
       const def = V63_NAV[key];
-      if (!v63ItemAllowed(def, has)) continue;
+      if (!v63ItemAllowed(def, has, ctx)) continue;
       out.push({
         key,
         href: hrefOverride[key] ?? def.href,
@@ -322,7 +349,11 @@ export type V63RouteGate =
   /** Trang trong 1 space: không tồn tại → chặn; loại Dự án → projects.view; CRM → clients.view (chỉ người có v63_role). */
   | { kind: "space"; spaceId: string }
   /** OGS-257 — Cài đặt công ty (/data-hub, /module-map): chỉ vai V6.3 CEO, áp cho MỌI người (Admin, quyền riêng, người dùng cũ đều chặn). */
-  | { kind: "ceo" };
+  | { kind: "ceo" }
+  /** OGS-267 — Goals (/goals, /goals/[id]): chỉ người được xem Goals (CEO có goals.view), áp cho MỌI người. */
+  | { kind: "goals" }
+  /** OGS-267 bổ sung — Products (/products, /products/[id]/edit): chỉ người được xem Products (CEO có products.view), áp cho MỌI người. */
+  | { kind: "products" };
 
 export const V63_ROUTE_RULES: readonly (readonly [prefix: string, anyOf: readonly PermissionKey[], scope: "all" | "v63"])[] = [
   [V63_HREF.financeHome, ["finance.view", "finance.manage"], "all"],
@@ -354,6 +385,8 @@ export function v63RouteGate(pathname: string): V63RouteGate | null {
   const spaceId = spaceIdOfPath(path);
   if (spaceId) return { kind: "space", spaceId };
   if (SYSTEM_CEO_ONLY_PREFIXES.some((prefix) => startsWith(path, prefix))) return { kind: "ceo" };
+  if (GOALS_CEO_ONLY_PREFIXES.some((prefix) => startsWith(path, prefix))) return { kind: "goals" };
+  if (PRODUCTS_CEO_ONLY_PREFIXES.some((prefix) => startsWith(path, prefix))) return { kind: "products" };
   for (const [prefix, anyOf, scope] of V63_ROUTE_RULES) if (startsWith(path, prefix)) return { kind: "perm", anyOf, scope };
   return null;
 }
@@ -363,6 +396,10 @@ export interface V63GateContext {
   isV63: boolean;
   /** OGS-257: người thật có vai V6.3 CEO (isSystemCeo). Không truyền = không phải CEO. */
   isCeo?: boolean;
+  /** OGS-267: người được xem Goals (canViewGoalsUser). Không truyền = không. */
+  goalsViewer?: boolean;
+  /** OGS-267 bổ sung: người được xem Products (canViewProductsUser). Không truyền = không. */
+  productsViewer?: boolean;
   has: (perm: PermissionKey) => boolean;
   /** kind "employee": hồ sơ là của chính người xem. */
   selfEmployee?: boolean;
@@ -385,6 +422,10 @@ export function v63GateAllows(gate: V63RouteGate, ctx: V63GateContext): boolean 
       return anyOf(gate.anyOf);
     case "ceo":
       return ctx.isCeo === true;
+    case "goals":
+      return ctx.goalsViewer === true;
+    case "products":
+      return ctx.productsViewer === true;
     case "space":
       if (!ctx.isV63) return true;
       if (!ctx.spaceType) return false;

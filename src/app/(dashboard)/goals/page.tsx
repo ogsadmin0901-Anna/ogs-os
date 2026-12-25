@@ -1,9 +1,10 @@
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { can } from "@/lib/rbac/can";
 import { getGoalFormOptions, getGoalOptions, getGoalTree } from "@/actions/goals";
 import { GoalList } from "@/components/goals/goal-list";
 import { requireAuth } from "@/lib/require-auth";
+import { canViewGoalsUser } from "@/lib/goal-access";
 import { getBizLocale, loadBizFormContext } from "@/lib/ceo/goal-business-server";
 import { BizLocaleProvider } from "@/components/ceo/biz-locale";
 
@@ -12,7 +13,8 @@ type SearchParams = { create?: string; business?: string; q?: string; owner?: st
 export default async function GoalsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
-  if (!(await can(session.user.id, "goals.view"))) redirect("/calendar");
+  // OGS-267: Goals chỉ CEO (canViewGoalsUser) — người khác mở thẳng link → màn Không có quyền.
+  if (!(await canViewGoalsUser(session.user.id))) forbidden();
 
   const authz = await requireAuth();
   const [sp, tree, goalOptions, { users, products }, canCreate, canEditOthers, biz, locale] = await Promise.all([

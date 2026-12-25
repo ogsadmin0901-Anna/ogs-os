@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { parentCloseOffer } from "@/lib/parent-close";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
+import { canViewGoalsUser } from "@/lib/goal-access";
 import { assertResolveGate, BUG_TYPE_NAME_FILTER } from "@/lib/bug-rules";
 import { ActionError } from "@/lib/action-error";
 import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
@@ -270,8 +271,14 @@ export async function getWorkItems(filters?: {
     },
     orderBy: { backlogOrder: "asc" },
   });
+  // OGS-267: goal của epic chỉ CEO thấy — người khác không nhận tên goal.
+  const canViewGoals = await canViewGoalsUser(session.user.id);
   // `workStage` (không phải `stage` — tên đó là bước pipeline CRM của deal).
-  return rows.map(({ labels, merges, ...row }) => ({ ...row, workStage: stageOfRow({ status: row.status, labels, merges }) }));
+  return rows.map(({ labels, merges, ...row }) => ({
+    ...row,
+    goal: canViewGoals ? row.goal : null,
+    workStage: stageOfRow({ status: row.status, labels, merges }),
+  }));
 }
 
 /**
@@ -365,7 +372,7 @@ export async function getWorkItem(id: string) {
   });
   if (!item) return null;
   // OGS-132: ngữ cảnh "form gọn" (Task của staff / space Clients) cho mọi màn mở panel — lib/work-item-compact-form-model.ts.
-  const [space, agentIds, freelancers, collaborators, customerOpenable] = await Promise.all([
+  const [space, agentIds, freelancers, collaborators, customerOpenable, canViewGoals] = await Promise.all([
     item.spaceId ? db.space.findUnique({ where: { id: item.spaceId }, select: { type: true, key: true } }) : null,
     getAgentUserIds(),
     // OGS-145: freelancer làm Người phối hợp (kể cả đã ẩn — việc cũ vẫn hiện tên).
@@ -376,6 +383,8 @@ export async function getWorkItem(id: string) {
       : Promise.resolve([]),
     // OGS-174: việc của khách ngoài phạm vi (Staff được giao việc của khách team khác) → panel chỉ hiện ngữ cảnh tối thiểu.
     customerOpenableOf(session, item.id, item.customerId),
+    // OGS-267: goal của epic (ô Goal + lịch sử đổi goal) chỉ CEO thấy.
+    canViewGoalsUser(session.user.id),
   ]);
   const compactContext: WorkItemCompactContext = {
     spaceType: space?.type ?? null,
@@ -385,9 +394,11 @@ export async function getWorkItem(id: string) {
     viewerIsSystemAdmin: isSystemAdmin(session),
   };
   // OGS-175: chỉ người tạo thấy / đổi ô "Riêng tư" trên panel.
-  const extra = { compactContext, freelancers, collaborators, customerOpenable, viewerIsCreator: item.reporterId === session.user.id };
+  const extra = { compactContext, freelancers, collaborators, customerOpenable, viewerIsCreator: item.reporterId === session.user.id, canViewGoals };
+  // OGS-267: không phải CEO → bỏ goal + dòng lịch sử đổi goal (tên goal) ngay ở máy chủ.
+  const goalSafe = canViewGoals ? item : { ...item, goal: null, activities: item.activities.filter((a) => a.field !== "goal") };
   // OGS-174 mục 7: khách ngoài phạm vi → bỏ trường Deal / tài chính ngay ở máy chủ (không chỉ ẩn ở giao diện).
-  const shown = customerOpenable ? item : withMinimalCustomerContext(item);
+  const shown = customerOpenable ? goalSafe : withMinimalCustomerContext(goalSafe);
   if (!shown.parent) return { ...shown, ...extra };
   // Item cha bị security level ẩn với người xem → không lộ tiêu đề.
   const parentVisible = await db.workItem.count({ where: { AND: [{ id: shown.parent.id }, readable] } });
