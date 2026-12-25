@@ -87,3 +87,16 @@ export async function unsubscribeThisDevice(): Promise<string | null> {
   await sub.unsubscribe().catch(() => false);
   return endpoint;
 }
+
+export const WEB_PUSH_PUBLIC_KEY_URL = "/api/notifications/web-push/public-key";
+
+/**
+ * Hỏi máy chủ khoá công khai VAPID lúc chạy (cần đăng nhập; không dùng NEXT_PUBLIC_). null = máy chủ chưa đặt khoá.
+ * Lỗi mạng / phiên hết hạn → ném lỗi (thẻ giữ trạng thái cũ, lần sau hỏi lại).
+ */
+export async function fetchWebPushPublicKey(): Promise<string | null> {
+  const res = await fetch(WEB_PUSH_PUBLIC_KEY_URL, { cache: "no-store", credentials: "same-origin" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = (await res.json()) as { configured?: unknown; publicKey?: unknown };
+  return body.configured === true && typeof body.publicKey === "string" && body.publicKey.length > 0 ? body.publicKey : null;
+}

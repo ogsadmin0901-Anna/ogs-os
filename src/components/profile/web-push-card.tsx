@@ -16,6 +16,7 @@ import {
 } from "@/actions/web-push";
 import {
   currentWebPushSubscription,
+  fetchWebPushPublicKey,
   readWebPushEnv,
   subscribeThisDevice,
   unsubscribeThisDevice,
@@ -54,19 +55,20 @@ function UnblockHelp({ t, ios, appName }: { t: Translate; ios: boolean; appName:
 }
 
 interface Props {
-  /** Khoá công khai VAPID (null = máy chủ chưa đặt khoá). */
-  vapidPublicKey: string | null;
   initialQuiet: { start: string | null; end: string | null } | null;
 }
 
 /**
  * Thẻ "Thông báo trên điện thoại" (OGS-266) — bật / tắt Web Push cho máy đang dùng, trạng thái máy (đã bật / bị chặn / iPhone chưa
- * thêm vào màn hình chính), giờ yên lặng. Loại thông báo dùng chung công tắc của thẻ "Cài đặt thông báo".
+ * thêm vào màn hình chính / máy chủ chưa bật), giờ yên lặng. Loại thông báo dùng chung công tắc của thẻ "Cài đặt thông báo".
+ * Khoá công khai VAPID hỏi qua API lúc chạy (fetchWebPushPublicKey) — không gói vào bản build.
  */
-export function WebPushCard({ vapidPublicKey, initialQuiet }: Props) {
+export function WebPushCard({ initialQuiet }: Props) {
   const t = useTranslations("components.profile.webPushCard");
   const id = useId();
   const { appName } = useBranding();
+  /** undefined = đang hỏi máy chủ; null = máy chủ chưa đặt khoá VAPID. */
+  const [vapidPublicKey, setVapidPublicKey] = useState<string | null | undefined>(undefined);
   const [env, setEnv] = useState<ReturnType<typeof readWebPushEnv> | null>(null);
   const [subscribed, setSubscribed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -77,6 +79,10 @@ export function WebPushCard({ vapidPublicKey, initialQuiet }: Props) {
   const [savingQuiet, setSavingQuiet] = useState(false);
 
   const refresh = useCallback(async () => {
+    // Hỏi lại mỗi lần quay về trang: bên kỹ thuật vừa đặt khoá → thẻ mở khoá nút Bật, không cần tải lại. Lỗi mạng → giữ giá trị cũ.
+    fetchWebPushPublicKey()
+      .then((key) => setVapidPublicKey(key))
+      .catch(() => setVapidPublicKey((prev) => (prev === undefined ? null : prev)));
     const next = readWebPushEnv();
     setEnv(next);
     if (!next.hasPush) return setSubscribed(false);
@@ -95,7 +101,7 @@ export function WebPushCard({ vapidPublicKey, initialQuiet }: Props) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
 
-  const status: WebPushDeviceStatus | null = env
+  const status: WebPushDeviceStatus | null = env && vapidPublicKey !== undefined
     ? webPushDeviceStatus({ configured: !!vapidPublicKey, ...env, subscribed })
     : null;
 

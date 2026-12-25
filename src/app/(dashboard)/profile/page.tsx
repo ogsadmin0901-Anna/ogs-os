@@ -8,7 +8,6 @@ import { normalizeUiTheme } from "@/lib/ui-theme-model";
 import { DesktopNotifyCard } from "@/components/profile/desktop-notify-card";
 import { WebPushCard } from "@/components/profile/web-push-card";
 import { getMyQuietHours } from "@/actions/web-push";
-import { webPushPublicKey } from "@/lib/push/web-push";
 import { ConnectedAppsCard } from "@/components/profile/connected-apps-card";
 import { NotificationSettingsCard } from "@/components/profile/notification-settings-card";
 import { listMcpConnections } from "@/actions/mcp-oauth";
@@ -46,7 +45,7 @@ export default async function ProfilePage() {
       <ThemeCard initial={normalizeUiTheme(profile.uiTheme)} />
       <DesktopNotifyCard userId={profile.id} />
       {/* Thông báo đẩy lên điện thoại (OGS-266) — cạnh "Thông báo trên máy". */}
-      <WebPushCard vapidPublicKey={webPushPublicKey()} initialQuiet={quietHours} />
+      <WebPushCard initialQuiet={quietHours} />
       <NotificationSettingsCard initial={notifySettings} />
       <ConnectedAppsCard initial={connections} />
     </div>

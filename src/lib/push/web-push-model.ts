@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { messagePreview, previewText, type AttachmentLike, type ChatNotifyReason } from "@/lib/desktop-notify-rules";
 import { ASSIGN_TYPES, DUE_TYPES, TASK_REVIEW_REQUEST_TYPE } from "@/lib/notifications/notification-model";
+import { FEEDBACK_SUBMITTED_TYPE } from "@/lib/feedback-box-model";
 import { chatPushReason, type ChatPushCandidate, type ChatPushMessage } from "@/lib/push/chat-push-model";
 
 // ---------- Cấu hình VAPID (biến môi trường máy chủ) ----------
@@ -127,8 +128,8 @@ export function inQuietHours(start: string | null | undefined, end: string | nul
 
 /** Loại chi tiết "việc bị yêu cầu sửa" (task-approval-server.ts / approval-server.ts). */
 export const TASK_REVIEW_CHANGES_TYPE = "task_review_changes";
-/** Loại chi tiết "góp ý mới cho CEO/Admin" — do OGS-265 tạo qua createNotification; push tự đi theo, không có code gửi riêng. */
-export const FEEDBACK_SUBMITTED_TYPE = "feedback_submitted";
+/** Loại chi tiết "góp ý mới cho CEO/Admin" — OGS-265 tạo qua createNotifications (lib/feedback-box.ts); push tự đi theo, không có code gửi riêng. */
+export { FEEDBACK_SUBMITTED_TYPE };
 
 /**
  * Loại thông báo trong app có đẩy lên điện thoại: được giao việc, sắp tới hạn / nhắc việc, gửi mình duyệt, bị yêu cầu sửa, góp ý mới.

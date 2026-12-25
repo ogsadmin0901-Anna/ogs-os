@@ -24,10 +24,6 @@ module.exports = {
         // Thông báo đẩy app di động (FCM — EXC-1436). Thiếu cả 2 → bỏ qua gửi đẩy, chat vẫn chạy.
         FIREBASE_SERVICE_ACCOUNT_JSON: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
         FIREBASE_SERVICE_ACCOUNT_FILE: process.env.FIREBASE_SERVICE_ACCOUNT_FILE,
-        // Thông báo đẩy Web Push lên điện thoại (OGS-266). Thiếu 1 trong 3 → bỏ qua Web Push, thông báo trong app vẫn chạy.
-        VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
-        VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
-        VAPID_SUBJECT: process.env.VAPID_SUBJECT,
       },
       instances: 1,
       exec_mode: "fork",
