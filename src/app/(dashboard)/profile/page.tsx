@@ -6,6 +6,8 @@ import { LanguageCard } from "@/components/profile/language-card";
 import { ThemeCard } from "@/components/profile/theme-card";
 import { normalizeUiTheme } from "@/lib/ui-theme-model";
 import { DesktopNotifyCard } from "@/components/profile/desktop-notify-card";
+import { WebPushCard } from "@/components/profile/web-push-card";
+import { getMyQuietHours } from "@/actions/web-push";
 import { ConnectedAppsCard } from "@/components/profile/connected-apps-card";
 import { NotificationSettingsCard } from "@/components/profile/notification-settings-card";
 import { listMcpConnections } from "@/actions/mcp-oauth";
@@ -14,11 +16,15 @@ import { getTranslations } from "next-intl/server";
 
 export default async function ProfilePage() {
   const t = await getTranslations("app.dashboard.profile.page");
-  const [profile, connections, notifySettings] = await Promise.all([
+  const [profile, connections, notifySettings, quietHours] = await Promise.all([
     getProfile(),
     listMcpConnections().catch(() => []),
     getMyNotificationSettings().catch((err: unknown) => {
       console.error("[profile] tải cài đặt thông báo thất bại:", err);
+      return null;
+    }),
+    getMyQuietHours().catch((err: unknown) => {
+      console.error("[profile] tải giờ yên lặng thất bại:", err);
       return null;
     }),
   ]);
@@ -38,6 +44,8 @@ export default async function ProfilePage() {
       {/* Theme theo tài khoản (OGS-184) — cạnh Ngôn ngữ. */}
       <ThemeCard initial={normalizeUiTheme(profile.uiTheme)} />
       <DesktopNotifyCard userId={profile.id} />
+      {/* Thông báo đẩy lên điện thoại (OGS-266) — cạnh "Thông báo trên máy". */}
+      <WebPushCard initialQuiet={quietHours} />
       <NotificationSettingsCard initial={notifySettings} />
       <ConnectedAppsCard initial={connections} />
     </div>

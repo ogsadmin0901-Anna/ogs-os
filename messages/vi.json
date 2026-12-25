@@ -5270,6 +5270,57 @@
         "batThongBaoTrenMay": "Bật thông báo trên máy này",
         "congTacChungChoMoi": "Công tắc chung cho mọi loại bên dưới"
       },
+      "webPushCard": {
+        "tieuDe": "Thông báo trên điện thoại",
+        "moTa": "Điện thoại báo khi có tin nhắn riêng, được nhắc tên trong Chat, được giao việc, việc sắp tới hạn và việc cần bạn duyệt — kể cả khi đã đóng {appName}. Bật riêng cho từng máy.",
+        "trangThai": {
+          "on": "Đã bật",
+          "off": "Chưa bật",
+          "blocked": "Bị chặn",
+          "needInstall": "Cần cài lên màn hình chính",
+          "unsupported": "Không hỗ trợ",
+          "notConfigured": "Chưa sẵn sàng"
+        },
+        "mayChuChuaBat": "Máy chủ chưa bật thông báo đẩy. Nhờ quản trị hệ thống đặt khoá thông báo (VAPID) rồi quay lại đây.",
+        "khongHoTro": "Trình duyệt này không nhận được thông báo đẩy. Điện thoại Android: mở {appName} bằng Chrome. iPhone: cần phiên bản 16.4 trở lên và thêm {appName} vào màn hình chính.",
+        "iphoneCanCai": "Trên iPhone, thông báo chỉ chạy khi đã thêm {appName} vào màn hình chính (iPhone phiên bản 16.4 trở lên).",
+        "xemCachCai": "Xem cách cài",
+        "sauKhiCai": "Cài xong, mở {appName} từ biểu tượng ngoài màn hình chính, vào Hồ sơ rồi bấm “Bật thông báo”.",
+        "chuaBatMoTa": "Máy này chưa nhận thông báo. Bấm nút bên dưới rồi chọn “Cho phép” khi trình duyệt hỏi.",
+        "batThongBao": "Bật thông báo",
+        "dangBat": "Đang bật…",
+        "daBatMoTa": "Máy này đang nhận thông báo. Bấm “Gửi thử” để xem điện thoại báo thế nào.",
+        "guiThu": "Gửi thử",
+        "tatTrenMayNay": "Tắt trên máy này",
+        "daBatTrenMayNay": "Đã bật thông báo trên máy này",
+        "daTatTrenMayNay": "Đã tắt thông báo trên máy này",
+        "khongBatDuoc": "Không bật được thông báo — thử lại",
+        "khongTatDuoc": "Không tắt được thông báo — thử lại",
+        "biChanQuyen": "Bạn đã chặn thông báo — xem cách mở lại quyền trong thẻ",
+        "chuaChoPhep": "Bạn chưa cho phép thông báo",
+        "chuaSanSang": "Trang chưa sẵn sàng nhận thông báo — tải lại trang rồi thử lại",
+        "daGuiThu": "Đã gửi thử tới {count} máy",
+        "guiThuKhongDuoc": "Chưa gửi được — kiểm tra máy đã bật thông báo",
+        "moLai": {
+          "tieuDe": "Thông báo đang bị chặn. Mở lại quyền như sau:",
+          "android1": "Chrome: bấm biểu tượng bên trái ô địa chỉ → Quyền → Thông báo → Cho phép.",
+          "android2": "Hoặc Chrome → ⋮ → Cài đặt → Cài đặt trang web → Thông báo → bỏ chặn trang {appName}.",
+          "androidApp": "Đã cài {appName} lên màn hình chính: Cài đặt điện thoại → Ứng dụng → {appName} → Thông báo → bật.",
+          "ios1": "Mở Cài đặt của iPhone → Thông báo → {appName}.",
+          "ios2": "Bật “Cho phép thông báo”.",
+          "taiLai": "Quay lại {appName}, tải lại trang rồi bấm “Bật thông báo”."
+        },
+        "gioYenLang": "Giờ yên lặng",
+        "gioYenLangGoiY": "Giờ Việt Nam, áp cho mọi loại. Trong khung giờ này điện thoại không báo, hết giờ cũng không báo bù; thông báo vẫn có trong chuông.",
+        "tuLuc": "Từ",
+        "denLuc": "Đến",
+        "luu": "Lưu",
+        "khongDung": "Không dùng",
+        "daLuuGioYenLang": "Đã lưu giờ yên lặng {start} – {end}",
+        "daTatGioYenLang": "Đã tắt giờ yên lặng",
+        "khongLuuDuocGioYenLang": "Không lưu được giờ yên lặng — thử lại",
+        "loaiThongBao": "Loại nào được báo: theo công tắc Giao việc, Nhắc hạn, Chat ở thẻ <a>Cài đặt thông báo</a>. Duyệt và yêu cầu sửa luôn báo."
+      },
       "desktopNotifyHelp": {
         "trinhDuyetDangChanThong": "Trình duyệt đang chặn thông báo của trang này. Mở lại theo hướng dẫn:",
         "trinhDuyetNay": "Trình duyệt này",
@@ -5338,7 +5389,7 @@
       },
       "notificationSettingsCard": {
         "caiDatThongBao": "Cài đặt thông báo",
-        "chonNhomThongBao": "Chọn nhóm thông báo bạn muốn nhận trong chuông. Áp dụng cho tài khoản, trên mọi thiết bị.",
+        "chonNhomThongBao": "Chọn nhóm thông báo bạn muốn nhận trong chuông và trên điện thoại. Áp dụng cho tài khoản, trên mọi thiết bị.",
         "luonBat": "Luôn bật",
         "khongLuuDuocCaiDat": "Không lưu được cài đặt thông báo — thử lại",
         "khongTaiDuocCaiDat": "Không tải được cài đặt thông báo — tải lại trang",
@@ -5352,7 +5403,7 @@
         "goiY": {
           "assign": "Khi có người giao việc cho bạn hoặc đổi người làm sang bạn",
           "due": "Nhắc lúc 09:00 ngày đến hạn và nhắc việc bạn được chọn",
-          "chat": "Bình luận mới và khi có người nhắc tên bạn"
+          "chat": "Bình luận mới, khi có người nhắc tên bạn, và tin Chat báo lên điện thoại"
         }
       }
     },
@@ -15353,6 +15404,12 @@
     "ccNamKhongHopLe": "Năm không hợp lệ",
     "ccGhiChuNgayLeToiDa": "Ghi chú tối đa 500 ký tự",
     "ccNgayLeTrung": "Ngày này đã có trong bảng ngày nghỉ lễ",
-    "ccKhongTimThayNgayLe": "Không tìm thấy ngày nghỉ lễ, tải lại rồi thử lại"
+    "ccKhongTimThayNgayLe": "Không tìm thấy ngày nghỉ lễ, tải lại rồi thử lại",
+    "taiKhoanAgentKhongNhanThongBaoDay": "Tài khoản Agent không nhận thông báo đẩy",
+    "mayChuChuaBatThongBaoDay": "Máy chủ chưa bật thông báo đẩy — nhờ quản trị đặt khoá VAPID",
+    "dangKyThongBaoKhongHopLe": "Đăng ký thông báo của máy này không hợp lệ — tải lại trang rồi bật lại",
+    "gioYenLangPhaiTheoDang": "Giờ yên lặng phải theo dạng giờ:phút, vd 22:00",
+    "nhapDuGioBatDauVaKetThuc": "Nhập đủ giờ bắt đầu và giờ kết thúc, hoặc để trống cả hai",
+    "gioBatDauVaKetThucPhaiKhac": "Giờ bắt đầu và giờ kết thúc phải khác nhau"
   }
 }

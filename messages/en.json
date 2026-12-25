@@ -5270,6 +5270,57 @@
         "batThongBaoTrenMay": "Turn on notifications on this device",
         "congTacChungChoMoi": "Master switch for all types below"
       },
+      "webPushCard": {
+        "tieuDe": "Phone notifications",
+        "moTa": "Your phone alerts you about direct messages, Chat mentions, new assignments, upcoming due dates and items waiting for your approval — even when {appName} is closed. Turn on separately on each device.",
+        "trangThai": {
+          "on": "On",
+          "off": "Off",
+          "blocked": "Blocked",
+          "needInstall": "Add to Home Screen first",
+          "unsupported": "Not supported",
+          "notConfigured": "Not available"
+        },
+        "mayChuChuaBat": "Push notifications are not enabled on the server yet. Ask your system administrator to set the notification keys (VAPID), then come back here.",
+        "khongHoTro": "This browser cannot receive push notifications. Android phones: open {appName} in Chrome. iPhone: requires version 16.4 or later and {appName} added to the Home Screen.",
+        "iphoneCanCai": "On iPhone, notifications only work after you add {appName} to the Home Screen (iPhone version 16.4 or later).",
+        "xemCachCai": "How to install",
+        "sauKhiCai": "Once installed, open {appName} from the Home Screen icon, go to Profile and tap “Turn on notifications”.",
+        "chuaBatMoTa": "This device is not receiving notifications. Tap the button below, then choose “Allow” when the browser asks.",
+        "batThongBao": "Turn on notifications",
+        "dangBat": "Turning on…",
+        "daBatMoTa": "This device is receiving notifications. Tap “Send test” to see how they look.",
+        "guiThu": "Send test",
+        "tatTrenMayNay": "Turn off on this device",
+        "daBatTrenMayNay": "Notifications turned on for this device",
+        "daTatTrenMayNay": "Notifications turned off for this device",
+        "khongBatDuoc": "Could not turn on notifications — try again",
+        "khongTatDuoc": "Could not turn off notifications — try again",
+        "biChanQuyen": "You have blocked notifications — see how to allow them again in the card",
+        "chuaChoPhep": "You have not allowed notifications",
+        "chuaSanSang": "The page is not ready for notifications — reload and try again",
+        "daGuiThu": "Test sent to {count} device(s)",
+        "guiThuKhongDuoc": "Could not send — check that this device has notifications on",
+        "moLai": {
+          "tieuDe": "Notifications are blocked. To allow them again:",
+          "android1": "Chrome: tap the icon left of the address bar → Permissions → Notifications → Allow.",
+          "android2": "Or Chrome → ⋮ → Settings → Site settings → Notifications → unblock {appName}.",
+          "androidApp": "If {appName} is on your Home Screen: phone Settings → Apps → {appName} → Notifications → on.",
+          "ios1": "Open iPhone Settings → Notifications → {appName}.",
+          "ios2": "Turn on “Allow Notifications”.",
+          "taiLai": "Go back to {appName}, reload the page and tap “Turn on notifications”."
+        },
+        "gioYenLang": "Quiet hours",
+        "gioYenLangGoiY": "Vietnam time, applies to every type. During these hours your phone stays silent and nothing is re-sent afterwards; notifications still appear in the bell.",
+        "tuLuc": "From",
+        "denLuc": "To",
+        "luu": "Save",
+        "khongDung": "Don't use",
+        "daLuuGioYenLang": "Quiet hours saved: {start} – {end}",
+        "daTatGioYenLang": "Quiet hours turned off",
+        "khongLuuDuocGioYenLang": "Could not save quiet hours — try again",
+        "loaiThongBao": "Which types alert you: follows the Assignments, Due reminders and Chat switches in <a>Notification settings</a>. Approvals and change requests always alert."
+      },
       "desktopNotifyHelp": {
         "trinhDuyetDangChanThong": "The browser is blocking notifications from this page. Turn them back on as follows:",
         "trinhDuyetNay": "This browser",
@@ -5338,7 +5389,7 @@
       },
       "notificationSettingsCard": {
         "caiDatThongBao": "Notification settings",
-        "chonNhomThongBao": "Choose which notification groups show up in the bell. Applies to your account on every device.",
+        "chonNhomThongBao": "Choose which notification groups show up in the bell and on your phone. Applies to your account on every device.",
         "luonBat": "Always on",
         "khongLuuDuocCaiDat": "Couldn't save notification settings — try again",
         "khongTaiDuocCaiDat": "Couldn't load notification settings — reload the page",
@@ -5352,7 +5403,7 @@
         "goiY": {
           "assign": "When someone assigns a task to you or changes the assignee to you",
           "due": "Reminders at 09:00 on the due day and task reminders you're picked for",
-          "chat": "New comments and when someone mentions you"
+          "chat": "New comments, when someone mentions you, and Chat alerts on your phone"
         }
       }
     },
@@ -15353,6 +15404,12 @@
     "ccNamKhongHopLe": "Year is invalid",
     "ccGhiChuNgayLeToiDa": "Note can be at most 500 characters",
     "ccNgayLeTrung": "This date is already in the holiday list",
-    "ccKhongTimThayNgayLe": "Holiday not found, reload and try again"
+    "ccKhongTimThayNgayLe": "Holiday not found, reload and try again",
+    "taiKhoanAgentKhongNhanThongBaoDay": "Agent accounts do not receive push notifications",
+    "mayChuChuaBatThongBaoDay": "Push notifications are not enabled on the server — ask an administrator to set the VAPID keys",
+    "dangKyThongBaoKhongHopLe": "This device's notification subscription is invalid — reload the page and turn it on again",
+    "gioYenLangPhaiTheoDang": "Quiet hours must be in hour:minute format, e.g. 22:00",
+    "nhapDuGioBatDauVaKetThuc": "Enter both a start and an end time, or leave both empty",
+    "gioBatDauVaKetThucPhaiKhac": "Start and end times must be different"
   }
 }
