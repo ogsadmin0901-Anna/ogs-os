@@ -9139,7 +9139,8 @@
           "ngayHan": "Due date",
           "gioHan": "Due time",
           "deTrongGio": "Leave time empty to make it due at 23:59",
-          "hanKhongHopLe": "Invalid due date"
+          "hanKhongHopLe": "Invalid due date",
+          "dinhDang": "dd/mm/yyyy"
         }
       },
       "taskPlanSection": {

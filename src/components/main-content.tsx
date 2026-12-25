@@ -7,7 +7,7 @@ import { BackButton } from "@/components/back-button";
 import { useBranding } from "@/components/branding/branding-provider";
 import { PageFooter } from "@/components/os/os-ui";
 import { RouteBanner } from "@/components/os/route-banner";
-import { bannerFor, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { bannerFor, isWorkItemDetailPath, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { useTranslations } from "next-intl";
 import { InstallAppCard } from "@/components/pwa/pwa-client";
 import { cn } from "@/lib/utils";
@@ -76,7 +76,10 @@ export function MainContent({ children, spaces }: { children: React.ReactNode; s
     <div className={cn(PAD, !isWideContentPath(pathname) && "mx-auto max-w-[var(--os-content-max)]")}>
       <InstallAppCard />
       <Breadcrumb />
-      <Banner spaces={spaces} />
+      {/* OGS-262: trang chi tiết việc trên điện thoại chỉ giữ thanh trên + breadcrumb của trang — ẩn tiêu đề lớn (lặp tên trang). */}
+      <div className={cn(isWorkItemDetailPath(pathname) && "hidden md:block")}>
+        <Banner spaces={spaces} />
+      </div>
       {children}
       <PageFooter appName={appName} />
     </div>

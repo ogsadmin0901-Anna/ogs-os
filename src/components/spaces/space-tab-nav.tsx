@@ -6,7 +6,7 @@ import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { cn } from "@/lib/utils";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 import type { SpaceMenuItem } from "@/lib/space-menu-model";
-import { isSpaceSettingsPath } from "@/lib/app-shell/app-nav-model";
+import { isSpaceSettingsPath, isWorkItemDetailPath } from "@/lib/app-shell/app-nav-model";
 import { isClientsAreaPath } from "@/lib/crm/clients-screen-model";
 import { useTranslations } from "next-intl";
 
@@ -54,7 +54,9 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
 
   // Thanh tab chung (OGS-100, OGS-227): 1 hàng chỉ vuốt ngang, mép còn tab bị che thì mờ dần, tab đang mở tự vào giữa tầm nhìn.
   return (
-    <ScrollTabsNav ariaLabel={tr("cacTabCuaKhongGian")} activeKey={pathname} data-space-tabs className={OS_TAB_BAR_CLASS}>
+    // OGS-262: trang chi tiết việc trên điện thoại không hiện thanh tab (tab đang sáng lặp tên trang) — về space bằng breadcrumb của trang.
+    <ScrollTabsNav ariaLabel={tr("cacTabCuaKhongGian")} activeKey={pathname} data-space-tabs
+      className={cn(OS_TAB_BAR_CLASS, isWorkItemDetailPath(pathname) && "max-md:hidden")}>
       {tabs.map((tab) => {
         const href = `${base}${tab.suffix}`;
         // Tab lồng nhau (vd /a và /a/b): chỉ tab khớp dài nhất sáng.

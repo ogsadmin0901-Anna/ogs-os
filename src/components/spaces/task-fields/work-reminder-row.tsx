@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { FIELD_LABEL_CLASS, FIELD_LABEL_WIDTH_CLASS } from "@/components/panel/panel-kit";
 import { BellRing } from "lucide-react";
 import { getWorkReminders, type WorkReminderView } from "@/actions/work-reminders";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -21,7 +22,7 @@ const STATUS_TONE: Record<WorkReminderView["status"], string> = {
   CANCELLED: "border-slate-200 bg-slate-50 text-slate-500",
 };
 
-export function WorkReminderRow({ workItemId, refreshKey, labelWidth = 110 }: { workItemId: string; refreshKey?: string; labelWidth?: number }) {
+export function WorkReminderRow({ workItemId, refreshKey, labelWidth }: { workItemId: string; refreshKey?: string; labelWidth?: number }) {
   const t = useTranslations("components.spaces.taskFields.workReminderRow");
   const fmt = useFormat();
   const statusText = (r: WorkReminderView) =>
@@ -46,10 +47,13 @@ export function WorkReminderRow({ workItemId, refreshKey, labelWidth = 110 }: { 
 
   return (
     <div className="flex items-start gap-3 py-1" data-work-reminders={workItemId}>
-      <span className="shrink-0 pt-1 text-[12px] font-medium text-slate-500" style={{ width: labelWidth }}>
+      {/* Không truyền labelWidth (panel việc / Epic) → cùng cỡ, bề rộng nhãn với các hàng trường của panel (OGS-262); có (màn Việc của tôi)
+          → nhãn 12px, rộng theo màn đó như cũ. */}
+      <span className={labelWidth === undefined ? `shrink-0 pt-1 ${FIELD_LABEL_WIDTH_CLASS} ${FIELD_LABEL_CLASS}` : "shrink-0 pt-1 text-[12px] font-medium text-slate-500"}
+        style={labelWidth === undefined ? undefined : { width: labelWidth }}>
         {t("nhacHan")}
       </span>
-      <div className="min-w-0 flex-1 text-[12px]">
+      <div className={cn("min-w-0 flex-1 text-[12px]", labelWidth === undefined && "max-md:pt-0.5 max-md:text-[16px]")}>
         {load.status === "loading" && <span className="text-slate-400">{t("dangTai")}</span>}
         {load.status === "error" && <span className="text-rose-700">{load.message}</span>}
         {load.status === "ready" && load.rows.length === 0 && (

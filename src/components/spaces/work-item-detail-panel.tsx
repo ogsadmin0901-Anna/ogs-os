@@ -42,7 +42,7 @@ import { RichTextEditor } from "@/components/rich-text-editor";
 import { DEAL_DATE_FIELDS, DEAL_HIDDEN_COMMON_FIELDS, SYSTEM_FIELDS, type FieldLayoutItem } from "@/lib/field-layout-constants";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
-import { PanelSection as Section } from "@/components/panel/panel-kit";
+import { FIELD_LABEL_CLASS, FIELD_LABEL_WIDTH_CLASS, PanelSection as Section } from "@/components/panel/panel-kit";
 import { PlanEditHint } from "@/components/spaces/plan-edit-hint";
 import { InlineTitle } from "@/components/panel/inline-title";
 import { PrivateWorkBadge, PrivateWorkToggle } from "@/components/spaces/private-work-toggle";
@@ -485,7 +485,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         </>
       ) : (
         <button onClick={() => setEditingDescription(true)}
-          className="-mx-1 block w-[calc(100%+0.5rem)] rounded-lg border border-transparent px-2 py-2 text-left text-[13px] text-slate-700 transition-colors hover:border-slate-200 hover:bg-slate-50 min-h-[56px]">
+          className="-mx-1 block w-[calc(100%+0.5rem)] rounded-lg border border-transparent px-2 py-2 text-left text-[13px] text-slate-700 transition-colors hover:border-slate-200 hover:bg-slate-50 min-h-[56px] max-md:text-[16px] max-md:[&_.prose]:text-[16px]">
           {savedDescription
             ? <RichTextEditor value={savedDescription} readOnly />
             : <span className="text-slate-400">{tr("addADescription")}</span>}
@@ -533,17 +533,21 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
 
       {/* === Hero (flat, no card) === */}
       <div className="space-y-2.5 pb-1">
-        <div className="flex flex-wrap items-center gap-2">
+        {/* OGS-262: điện thoại — chip (mã, mã cũ, trạng thái, giai đoạn AI, độ ưu tiên) 1 hàng cuộn ngang, không xuống dòng; "Mở trang" và "…"
+            đứng riêng ở góc phải trên. Máy tính: chip vẫn xuống dòng khi hẹp (khung bên cạnh), nút ở góc phải như cũ. */}
+        <div className="flex items-start gap-2">
+          <div data-wi-chips
+            className="os-no-scrollbar flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2 max-md:flex-nowrap max-md:overflow-x-auto max-md:overflow-y-hidden max-md:overscroll-x-contain max-md:touch-pan-x max-md:whitespace-nowrap max-md:[&>*]:shrink-0">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-50 px-2 py-1 ring-1 ring-inset ring-slate-200">
             <WorkItemTypeIcon type={item.workItemType} size={14} />
-            <TaskCode taskCode={item.taskCode} legacy={legacyCode(spaceKey, item.taskNumber)} className="font-mono text-[11px] font-bold tracking-tight text-slate-600" />
-            {!item.taskCode && !item.taskNumber && <span className="font-mono text-[11px] text-slate-400">—</span>}
+            <TaskCode taskCode={item.taskCode} legacy={legacyCode(spaceKey, item.taskNumber)} className="font-mono text-[12px] font-bold tracking-tight text-slate-600 md:text-[11px]" />
+            {!item.taskCode && !item.taskNumber && <span className="font-mono text-[12px] text-slate-400 md:text-[11px]">—</span>}
           </span>
           {item.taskCode && item.taskNumber != null && spaceKey && (
-            <span className="text-[11px] text-slate-400">{tlLibText("LEGACY_CODE_LABEL")}: <span className="font-mono">{legacyCode(spaceKey, item.taskNumber)}</span></span>
+            <span className="text-[13px] text-slate-400 md:text-[11px]">{tlLibText("LEGACY_CODE_LABEL")}: <span className="font-mono">{legacyCode(spaceKey, item.taskNumber)}</span></span>
           )}
           {inDelivery ? (
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusBadge(status)}`}>
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-semibold md:text-[11px] ${statusBadge(status)}`}>
               <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
               {tlWorkStatus(status)}
             </span>
@@ -553,15 +557,18 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
           {/* Giai đoạn việc agent làm (Chờ duyệt / Chờ phát hành… — tooltip = bước AI chi tiết), ngay cạnh status. */}
           {!isDealItem && <AiPipelineChip key={item.id} target={{ workItemId: item.id }} />}
           {priority && PRIORITY_LABEL(tr)[priority] && (
-            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${PRIORITY_BADGE[priority] ?? "border-slate-200 bg-slate-100 text-slate-500"}`}>{PRIORITY_LABEL(tr)[priority]}</span>
+            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold md:text-[11px] ${PRIORITY_BADGE[priority] ?? "border-slate-200 bg-slate-100 text-slate-500"}`}>{PRIORITY_LABEL(tr)[priority]}</span>
           )}
-          <a href={`/spaces/${spaceId}/work-items/${item.id}`} target="_blank" rel="noopener noreferrer" title={tr("moTrangChiTiet")}
-            className="ml-auto inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700">
-            {tr("moTrang")}
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7M9 7h8v8" /></svg>
-          </a>
-          <WorkItemActionsMenu workItemId={item.id} spaceId={spaceId} onDeleted={handleDeleted}
-            onIntakeChanged={(next) => { intakeCtl.applyExternal(next); router.refresh(); }} />
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <a href={`/spaces/${spaceId}/work-items/${item.id}`} target="_blank" rel="noopener noreferrer" title={tr("moTrangChiTiet")}
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 px-2 py-1 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700 md:text-[11px]">
+              {tr("moTrang")}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7M9 7h8v8" /></svg>
+            </a>
+            <WorkItemActionsMenu workItemId={item.id} spaceId={spaceId} onDeleted={handleDeleted}
+              onIntakeChanged={(next) => { intakeCtl.applyExternal(next); router.refresh(); }} />
+          </div>
         </div>
         <div className="flex items-start gap-1.5">
           {item.isPrivate && <PrivateWorkBadge className="mt-1.5" />}
@@ -868,6 +875,12 @@ function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
 // Default field order when no layout config is provided
 const DEFAULT_CONTEXT_FIELDS = ["sys:status", "sys:priority", "sys:assignee", "sys:reporter", "sys:epic", "sys:release", "sys:estimate", "sys:points", "sys:startDate", "sys:deadline", "sys:timeSpent"];
 
+/**
+ * OGS-262: hàng trường dưới md xếp nhãn trên / giá trị dưới. Hạn chót = ô ngày (≥ 128px) + ô giờ (104px) ≈ 238px, mà phần giá trị sau
+ * nhãn 120px chỉ còn ~169px (khung 375px) / ~224px (430px) → để cạnh nhãn thì ô giờ rơi xuống dòng 2, hàng cao gấp đôi và lệch.
+ */
+const MOBILE_STACKED_FIELD_KEYS: ReadonlySet<string> = new Set(["sys:deadline"]);
+
 function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, due, onDueSave, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind, compact = null, reviewFlow = false }: {
   layout?: FieldLayoutItem[];
   /** OGS-153: việc theo luồng Gửi duyệt → dropdown trạng thái không có "Chờ duyệt" (vào bằng nút Gửi duyệt). */
@@ -1022,12 +1035,12 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
       render: () => inDelivery
         ? <CustomSelect value={releaseId} onChange={setReleaseId} placeholder={tr("noRelease")}
             options={[{ value: "", label: tr("noRelease") }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />
-        : <span className="block px-2 py-1.5 text-[12px] text-slate-500">{NOT_IN_DELIVERY_HINT(tr)}</span>,
+        : <span className="block px-2 py-1.5 text-[12px] text-slate-500 max-md:text-[14px]">{NOT_IN_DELIVERY_HINT(tr)}</span>,
       hasValue: () => !!releaseId,
     },
     "sys:labels": {
       label: tr("labels"),
-      render: () => <div className="text-[13px] text-slate-500 py-1.5">—</div>,
+      render: () => <div className="py-1.5 text-[13px] text-slate-500 max-md:text-[16px]">—</div>,
       hasValue: () => false,
     },
     // Story / Task / Bug (không phải Epic): sản phẩm riêng của việc — chưa gắn thì theo Epic cha (owner 2026-10-30:
@@ -1070,7 +1083,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
       label: tr("customer"),
       // Bấm "Xem" → mở trang khách hàng ở tab mới. OGS-174: khách ngoài phạm vi → chỉ tên khách, không đổi được, không link.
       render: () => item.customerOpenable === false ? (
-        <span className="block truncate py-1.5 text-[13px] font-medium text-slate-700" data-customer-minimal>
+        <span className="block truncate py-1.5 text-[13px] font-medium text-slate-700 max-md:text-[16px]" data-customer-minimal>
           {item.customer ? (item.customer.company ? `${item.customer.name} (${item.customer.company})` : item.customer.name) : tr("noCustomer")}
         </span>
       ) : (
@@ -1082,7 +1095,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
           {customerId && spaceId && (
             <Link href={`/spaces/${spaceId}/customers/${customerId}`} target="_blank" rel="noopener noreferrer"
               title={tr("moTrangKhachHangO")} aria-label={tr("moTrangKhachHangO")}
-              className="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-cyan-700 hover:bg-cyan-50 hover:underline">
+              className="flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-cyan-700 hover:bg-cyan-50 hover:underline max-md:h-10 max-md:text-[14px]">
               {tr("xem")}
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M7 17 17 7M8 7h9v9" />
@@ -1123,7 +1136,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
             </div>
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="space-y-1">
-                <Label className="text-[12px] font-medium text-slate-500">{tr("loggedHours")}</Label>
+                <Label className={FIELD_LABEL_CLASS}>{tr("loggedHours")}</Label>
                 <Input type="number" inputMode="decimal" step="0.5" value={timeSpent} onChange={(e) => {
                   const v = e.target.value;
                   setTimeSpent(v);
@@ -1132,7 +1145,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
                 }} className="h-9 text-[13px] !bg-white !border-slate-200" placeholder="0" />
               </div>
               <div className="space-y-1">
-                <Label className="text-[12px] font-medium text-slate-500">{tr("remainingHours")}</Label>
+                <Label className={FIELD_LABEL_CLASS}>{tr("remainingHours")}</Label>
                 <Input type="number" inputMode="decimal" step="0.5" value={timeRemaining === "" ? rem.toString() : timeRemaining} onChange={(e) => setTimeRemaining(e.target.value)} className="h-9 text-[13px] !bg-white !border-slate-200" placeholder="0" />
               </div>
             </div>
@@ -1220,6 +1233,10 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
   if (item.workItemType?.name !== "Epic") allFields = allFields.filter((f) => f.fieldKey !== "sys:goal");
   if (forceKeys) allFields = forceKeys.filter((key) => !!fieldRenderers[key]).map((fieldKey) => ({ fieldKey, isFullWidth: false }));
 
+  // OGS-262: thang cỡ chữ điện thoại (dưới md) — nhãn 14px (FIELD_LABEL_CLASS), giá trị 16px (= cỡ tối thiểu của ô nhập trên iPhone để
+  // không tự phóng to), ô / nút cao 40px → mọi hàng trường cao bằng nhau. Máy tính giữ như cũ (nhãn 12px, giá trị 13–14px, ô 32px).
+  // [&_input]:text-[16px] thắng cỡ chữ ô tự ghi (vd ô giờ của Hạn chót text-[13px]) vì bộ chọn con cụ thể hơn 1 lớp.
+  const mobileValueClass = "max-md:text-[16px] max-md:[&_button]:h-10 max-md:[&_button]:text-[16px] max-md:[&_input]:h-10 max-md:[&_input]:text-[16px]";
   // Jira-style: minimal chrome on inputs — no border/bg until hover/focus
   const ghostClass = "[&_button]:h-8 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-2 [&_button:hover]:bg-slate-100 [&_input]:h-8 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-2 [&_input:hover]:bg-slate-100 [&_input:focus]:bg-white [&_input:focus]:border-blue-400 [&_textarea]:border-transparent [&_textarea]:bg-transparent [&_textarea:hover]:bg-slate-100 [&_textarea:focus]:bg-white [&_textarea:focus]:border-blue-400";
 
@@ -1258,16 +1275,20 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
         if (isFull) {
           return (
             <div key={f.fieldKey} className="rounded-lg px-1 py-2 transition-colors duration-150 hover:bg-slate-50/70">
-              {fr.label && <Label className="mb-1 block text-[12px] font-medium text-slate-500">{fr.label}</Label>}
-              <div className={fr.plain ? undefined : ghostClass}>{fr.render()}</div>
+              {fr.label && <Label className={`mb-1 block ${FIELD_LABEL_CLASS}`}>{fr.label}</Label>}
+              <div className={fr.plain ? undefined : `${ghostClass} ${mobileValueClass}`}>{fr.render()}</div>
             </div>
           );
         }
         const cellClass = colorClassFor(f.fieldKey) ?? ghostClass;
+        // OGS-262: hàng không vừa 1 dòng sau nhãn trên điện thoại → dưới md xếp nhãn trên, giá trị cả bề ngang ở dưới (như hàng full-width),
+        // để không bị gãy giữa chừng thành 2 dòng lệch. Máy tính giữ nhãn trái như cũ.
+        const stacked = MOBILE_STACKED_FIELD_KEYS.has(f.fieldKey);
         return (
-          <div key={f.fieldKey} className="flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors duration-150 hover:bg-slate-50/70">
-            <Label className="w-[110px] shrink-0 text-[12px] font-medium text-slate-500">{fr.label}</Label>
-            <div className={`min-w-0 flex-1 ${cellClass}`}>{fr.render()}</div>
+          <div key={f.fieldKey} data-field-row
+            className={`flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors duration-150 hover:bg-slate-50/70 ${stacked ? "max-md:flex-col max-md:items-stretch max-md:gap-1 max-md:py-2" : "max-md:min-h-12 max-md:py-1"}`}>
+            <Label className={`${FIELD_LABEL_WIDTH_CLASS} shrink-0 ${FIELD_LABEL_CLASS} ${stacked ? "max-md:w-auto" : ""}`}>{fr.label}</Label>
+            <div className={`min-w-0 flex-1 ${cellClass} ${mobileValueClass}`}>{fr.render()}</div>
           </div>
         );
       })}

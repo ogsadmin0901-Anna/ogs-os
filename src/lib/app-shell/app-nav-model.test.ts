@@ -7,6 +7,8 @@ import {
   appNavTitle,
   bannerFor,
   isCalendarPage,
+  isClientsSpace,
+  isWorkItemDetailPath,
   spaceEntryHref,
   spaceIdOfPath,
   spaceSectionHref,
@@ -112,6 +114,27 @@ test("id space trên URL", () => {
   assert.equal(spaceIdOfPath("/spaces/new"), null);
   assert.equal(spaceIdOfPath("/spaces"), null);
   assert.equal(spaceIdOfPath("/calendar"), null);
+});
+
+test("OGS-262: trang chi tiết việc — chỉ đúng /spaces/<id>/work-items/<itemId>", () => {
+  assert.equal(isWorkItemDetailPath("/spaces/abc/work-items/xyz"), true);
+  assert.equal(isWorkItemDetailPath("/spaces/abc/work-items/xyz/"), true);
+  assert.equal(isWorkItemDetailPath("/spaces/abc/work-items/xyz/spec"), false);
+  assert.equal(isWorkItemDetailPath("/spaces/abc/work-items"), false);
+  assert.equal(isWorkItemDetailPath("/spaces/abc/customers/xyz"), false);
+  assert.equal(isWorkItemDetailPath("/spaces/new/work-items/xyz"), false);
+  assert.equal(isWorkItemDetailPath("/calendar"), false);
+});
+
+test("OGS-262: chỉ space mã CRM (Clients) là space Khách hàng — space loại CRM khác giữ tên riêng", () => {
+  assert.equal(isClientsSpace({ key: "CRM" }), true);
+  assert.equal(isClientsSpace({ key: "crm" }), true);
+  assert.equal(isClientsSpace({ key: "CRMN" }), false);
+  assert.equal(isClientsSpace({ key: "FIN" }), false);
+  assert.equal(isClientsSpace({}), false);
+  assert.equal(isClientsSpace({ key: null }), false);
+  assert.equal(isClientsSpace(null), false);
+  assert.equal(isClientsSpace(undefined), false);
 });
 
 test("tên mục hiện cho người dùng chỉ có chữ, không có số 01–09 (OGS-88)", () => {

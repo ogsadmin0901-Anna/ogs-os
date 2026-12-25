@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FIELD_LABEL_CLASS, FIELD_LABEL_WIDTH_CLASS } from "@/components/panel/panel-kit";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { setTaskProgress } from "@/actions/work-week";
@@ -133,8 +134,8 @@ export function TaskProgressField({ task, status, progress, subtasks, onSaved }:
 export function TaskProgressRow(props: TaskProgressFieldProps) {
   const t = useTranslations("components.spaces.taskProgressField");
   return (
-    <div className="mt-1 flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors duration-150 hover:bg-slate-50/70">
-      <Label className="w-[110px] shrink-0 text-[12px] font-medium text-slate-500">{TASK_PROGRESS_LABEL(t)}</Label>
+    <div className="mt-1 flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors duration-150 hover:bg-slate-50/70 max-md:min-h-12 max-md:py-1">
+      <Label className={`${FIELD_LABEL_WIDTH_CLASS} shrink-0 ${FIELD_LABEL_CLASS}`}>{TASK_PROGRESS_LABEL(t)}</Label>
       <div className="min-w-0 flex-1">
         <TaskProgressField {...props} />
       </div>
