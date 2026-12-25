@@ -11,7 +11,7 @@ import { GlobalSearch } from "@/components/os/global-search";
 import { OPEN_SEARCH_EVENT } from "@/components/os/shell-events";
 import { BrandMark, useBranding } from "@/components/branding/branding-provider";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
-import { bannerFor, spaceIdOfPath } from "@/lib/app-shell/app-nav-model";
+import { bannerFor, isClientsSpace, spaceIdOfPath } from "@/lib/app-shell/app-nav-model";
 import { SpaceChip, spaceSwitchFor } from "@/components/os/route-banner";
 import { accountDataOf, type AppShellProps } from "@/components/sidebar";
 import { isClientsAreaPath } from "@/lib/crm/clients-screen-model";
@@ -104,10 +104,11 @@ function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }
   const spaceId = spaceIdOfPath(pathname);
   // OGS-256: khu Khách hàng luôn mở space Clients (không đổi space ở đây) → thanh trên ghi tên mục "Khách hàng", cùng chữ với tiêu đề trang.
   // OGS-262: mọi trang khác của space Clients thuộc mục Khách hàng (vd chi tiết việc TASK-…) cũng ghi "Khách hàng", không ghi tên space
-  // "Clients". Space khác giữ tên space như cũ.
-  const spaceName = isClientsAreaPath(pathname) || key === "crm"
+  // "Clients". Chỉ đúng space mã CRM (G2) — space loại CRM khác và space khác giữ tên space như cũ.
+  const currentSpace = spaceId ? shell.spaces.find((s) => s.id === spaceId) : undefined;
+  const spaceName = isClientsAreaPath(pathname) || isClientsSpace(currentSpace)
     ? tNav("label.crm")
-    : (sw?.current.name ?? (spaceId ? shell.spaces.find((s) => s.id === spaceId)?.name : undefined));
+    : (sw?.current.name ?? currentSpace?.name);
   const nameClass = "block min-w-0 truncate text-[15px] font-semibold leading-tight text-os-topbar-ink";
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">

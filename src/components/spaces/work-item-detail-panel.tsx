@@ -875,6 +875,12 @@ function IntakeStatusSelect({ ctl }: { ctl: WorkItemIntakeController }) {
 // Default field order when no layout config is provided
 const DEFAULT_CONTEXT_FIELDS = ["sys:status", "sys:priority", "sys:assignee", "sys:reporter", "sys:epic", "sys:release", "sys:estimate", "sys:points", "sys:startDate", "sys:deadline", "sys:timeSpent"];
 
+/**
+ * OGS-262: hàng trường dưới md xếp nhãn trên / giá trị dưới. Hạn chót = ô ngày (≥ 128px) + ô giờ (104px) ≈ 238px, mà phần giá trị sau
+ * nhãn 120px chỉ còn ~169px (khung 375px) / ~224px (430px) → để cạnh nhãn thì ô giờ rơi xuống dòng 2, hàng cao gấp đôi và lệch.
+ */
+const MOBILE_STACKED_FIELD_KEYS: ReadonlySet<string> = new Set(["sys:deadline"]);
+
 function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, due, onDueSave, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind, compact = null, reviewFlow = false }: {
   layout?: FieldLayoutItem[];
   /** OGS-153: việc theo luồng Gửi duyệt → dropdown trạng thái không có "Chờ duyệt" (vào bằng nút Gửi duyệt). */
@@ -1229,7 +1235,8 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
 
   // OGS-262: thang cỡ chữ điện thoại (dưới md) — nhãn 14px (FIELD_LABEL_CLASS), giá trị 16px (= cỡ tối thiểu của ô nhập trên iPhone để
   // không tự phóng to), ô / nút cao 40px → mọi hàng trường cao bằng nhau. Máy tính giữ như cũ (nhãn 12px, giá trị 13–14px, ô 32px).
-  const mobileValueClass = "max-md:text-[16px] max-md:[&_button]:h-10 max-md:[&_button]:text-[16px] max-md:[&_input]:h-10";
+  // [&_input]:text-[16px] thắng cỡ chữ ô tự ghi (vd ô giờ của Hạn chót text-[13px]) vì bộ chọn con cụ thể hơn 1 lớp.
+  const mobileValueClass = "max-md:text-[16px] max-md:[&_button]:h-10 max-md:[&_button]:text-[16px] max-md:[&_input]:h-10 max-md:[&_input]:text-[16px]";
   // Jira-style: minimal chrome on inputs — no border/bg until hover/focus
   const ghostClass = "[&_button]:h-8 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-2 [&_button:hover]:bg-slate-100 [&_input]:h-8 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-2 [&_input:hover]:bg-slate-100 [&_input:focus]:bg-white [&_input:focus]:border-blue-400 [&_textarea]:border-transparent [&_textarea]:bg-transparent [&_textarea:hover]:bg-slate-100 [&_textarea:focus]:bg-white [&_textarea:focus]:border-blue-400";
 
@@ -1274,9 +1281,13 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
           );
         }
         const cellClass = colorClassFor(f.fieldKey) ?? ghostClass;
+        // OGS-262: hàng không vừa 1 dòng sau nhãn trên điện thoại → dưới md xếp nhãn trên, giá trị cả bề ngang ở dưới (như hàng full-width),
+        // để không bị gãy giữa chừng thành 2 dòng lệch. Máy tính giữ nhãn trái như cũ.
+        const stacked = MOBILE_STACKED_FIELD_KEYS.has(f.fieldKey);
         return (
-          <div key={f.fieldKey} data-field-row className="flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors duration-150 hover:bg-slate-50/70 max-md:min-h-12 max-md:py-1">
-            <Label className={`${FIELD_LABEL_WIDTH_CLASS} shrink-0 ${FIELD_LABEL_CLASS}`}>{fr.label}</Label>
+          <div key={f.fieldKey} data-field-row
+            className={`flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors duration-150 hover:bg-slate-50/70 ${stacked ? "max-md:flex-col max-md:items-stretch max-md:gap-1 max-md:py-2" : "max-md:min-h-12 max-md:py-1"}`}>
+            <Label className={`${FIELD_LABEL_WIDTH_CLASS} shrink-0 ${FIELD_LABEL_CLASS} ${stacked ? "max-md:w-auto" : ""}`}>{fr.label}</Label>
             <div className={`min-w-0 flex-1 ${cellClass} ${mobileValueClass}`}>{fr.render()}</div>
           </div>
         );

@@ -41,7 +41,9 @@ export function DeadlineInput({ value, onSave, disabled = false, className = "",
     if (ok === false) { setSaved(prev); setDraft(prev); }
   }
 
-  const base = "min-w-0 rounded-md border border-slate-200 bg-white px-2 text-slate-700 focus:border-blue-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60";
+  // OGS-262: điện thoại chữ 16px cho cả ô ngày lẫn ô giờ (bằng lớp dd/mm/yyyy; dưới 16px iPhone tự phóng to khi chạm) — thắng text-[..]
+  // của inputClassName vì biến thể max-md được xếp sau.
+  const base = "min-w-0 rounded-md border border-slate-200 bg-white px-2 text-slate-700 focus:border-blue-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 max-md:text-[16px]";
   // OGS-262: điện thoại — ô ngày gốc hiện theo ngôn ngữ máy ("13 Dec 2026" trên iPhone tiếng Anh) → chữ của ô trong suốt, lớp chữ tự vẽ
   // dd/mm/yyyy đè lên (không nhận chạm — chạm vẫn mở bộ chọn ngày của máy). Máy tính (≥ md) giữ ô gốc như cũ.
   // os-date-input + w-full + min-w-0: Safari iOS không cho ô ngày tràn khung (OGS-228 / OGS-261).

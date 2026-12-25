@@ -127,6 +127,14 @@ export interface ShellSpace {
 /** OGS-238: mã space Clients — mục Khách hàng mở space này (không có → space CRM đầu tiên như trước). */
 export const CLIENTS_SPACE_KEY = "CRM";
 
+/**
+ * OGS-262 (G2): đúng space Clients (mã CLIENTS_SPACE_KEY) mới ghi tên mục "Khách hàng" thay tên space ở thanh trên / breadcrumb. Space
+ * loại CRM khác giữ tên riêng (người có ≥ 2 space CRM vẫn biết mình đang ở space nào).
+ */
+export function isClientsSpace(space: { key?: string | null } | null | undefined): boolean {
+  return space?.key?.toUpperCase() === CLIENTS_SPACE_KEY;
+}
+
 /** Trang danh sách mở khi bấm 01 / 02 hoặc khi đổi space bằng chip. */
 const SPACE_ENTRY_SUFFIX: Record<"crm" | "projects", string> = { crm: "/customers", projects: "/projects" };
 

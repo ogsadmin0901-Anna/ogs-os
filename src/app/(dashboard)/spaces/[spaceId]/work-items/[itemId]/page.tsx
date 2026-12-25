@@ -16,7 +16,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
-import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
+import { isClientsSpace, MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { displayCode, legacyCode } from "@/lib/work-item-task-code";
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 
@@ -78,10 +78,9 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
   const taskNumber = (item as unknown as { taskNumber: number | null }).taskNumber;
   // OGS-262: breadcrumb ghi mã chính TASK-#### (cùng mã với chip đầu panel); mã cũ theo space chỉ còn ở chip phụ. Chưa đánh số TASK → mã cũ.
   const itemKey = displayCode({ taskCode: (item as unknown as { taskCode?: string | null }).taskCode }, legacyCode(spaceKey, taskNumber || null)) || null;
-  // OGS-262: space Clients (loại CRM) thuộc mục "Khách hàng" (thanh trên, tiêu đề trang) → breadcrumb ghi tên mục, không ghi tên space
-  // "Clients". Link vẫn về trang đầu của space như cũ (không đổi quyền / đích đến).
-  const isClientsSpace = space?.type === "CRM";
-  const crumbLabel = isClientsSpace ? tNav("label.crm") : (space?.name ?? t("space"));
+  // OGS-262: space Clients (mã CRM — G2) thuộc mục "Khách hàng" (thanh trên, tiêu đề trang) → breadcrumb ghi tên mục, không ghi tên space
+  // "Clients". Space loại CRM khác giữ tên riêng. Link vẫn về trang đầu của space như cũ (không đổi quyền / đích đến).
+  const crumbLabel = isClientsSpace(space) ? tNav("label.crm") : (space?.name ?? t("space"));
   // OGS-132: Task của staff → form gọn (ẩn cả Interactive Spec); panel tự đổi khi đổi người làm / Admin bấm "Hiện trường nâng cao".
   const initialCompact = isCompactWorkItem(
     { typeName: item.workItemType?.name },
