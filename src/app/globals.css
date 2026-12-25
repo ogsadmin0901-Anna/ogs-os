@@ -672,6 +672,28 @@
     }
   }
 
+  /*
+   * OGS-261: ô ngày của thanh lọc trên điện thoại (dưới sm) co hết ô 1/2 hàng — như .os-date-input nhưng chỉ dưới 640px để máy tính /
+   * máy tính bảng giữ ô ngày như cũ.
+   */
+  @media (width < 40rem) {
+    .os-filter-date {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .os-filter-date::-webkit-date-and-time-value {
+      text-align: left;
+      margin: 0;
+    }
+    @supports (-webkit-touch-callout: none) {
+      .os-filter-date {
+        display: block;
+        -webkit-appearance: none;
+        appearance: none;
+      }
+    }
+  }
+
   /* Chuẩn nút: thường / rê chuột / bấm / khoá (disabled) / đang tải (aria-busy="true"). */
   .os-btn {
     display: inline-flex;

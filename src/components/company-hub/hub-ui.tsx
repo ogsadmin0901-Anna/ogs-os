@@ -30,6 +30,7 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { OverflowMenu, type OverflowMenuItem } from "@/components/os/overflow-menu";
 import { FormField, OS_ACTION_CLASS, OS_INPUT_CLASS, StatusChip, type StatusTone } from "@/components/os/os-ui";
+import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
   formatHubDate,
@@ -279,8 +280,8 @@ export function HubFilterBar({
   const types = HUB_TYPE_VALUES[tab].map((v) => ({ value: v, label: t(hubTypeLabelKey(tab, v)) }));
   return (
     <div className={cn("mb-2 space-y-2", pending && "opacity-80")} aria-busy={pending || undefined}>
-      <div role="search" aria-label={t("filters.barAria")} className="flex flex-wrap items-start gap-2">
-        <label className="relative min-w-[180px] flex-1 sm:max-w-[240px]">
+      <div role="search" aria-label={t("filters.barAria")} className={cn("flex flex-wrap items-start gap-2", MOBILE_FILTER.grid)}>
+        <label className={cn("relative min-w-[180px] flex-1 sm:max-w-[240px]", MOBILE_FILTER.full)}>
           <span className="sr-only">{t("common.search")}</span>
           <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
@@ -295,34 +296,38 @@ export function HubFilterBar({
         <FilterSelect label={t("filters.department")} value={filters.dept ?? ""} onChange={(v) => go({ dept: (v || null) as HubFilters["dept"] })} options={departments} allLabel={t("department.all")} />
         {types.length > 0 && <FilterSelect label={t("filters.type")} value={filters.type ?? ""} onChange={(v) => go({ type: v || null })} options={types} />}
         {extraFilters?.(go)}
-        <div className="flex flex-col">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <label htmlFor={fromId} className="text-[11px] font-semibold text-slate-600">
-              {t("filters.from")}
-            </label>
-            <input
-              id={fromId}
-              type="date"
-              value={filters.from ?? ""}
-              max={filters.to ?? undefined}
-              onChange={(e) => go({ from: e.target.value || null })}
-              aria-invalid={dateError || undefined}
-              aria-describedby={dateError ? errorId : undefined}
-              className={cn(OS_INPUT_CLASS, "w-[132px] text-[16px] md:text-[12px]", dateError && "border-red-400")}
-            />
-            <label htmlFor={toId} className="text-[11px] font-semibold text-slate-600">
-              {t("filters.to")}
-            </label>
-            <input
-              id={toId}
-              type="date"
-              value={filters.to ?? ""}
-              min={filters.from ?? undefined}
-              onChange={(e) => go({ to: e.target.value || null })}
-              aria-invalid={dateError || undefined}
-              aria-describedby={dateError ? errorId : undefined}
-              className={cn(OS_INPUT_CLASS, "w-[132px] text-[16px] md:text-[12px]", dateError && "border-red-400")}
-            />
+        <div className={cn("flex flex-col", MOBILE_FILTER.full)}>
+          <div className={cn("flex flex-wrap items-center gap-1.5", MOBILE_FILTER.dates)}>
+            <div className={MOBILE_FILTER.dateCell}>
+              <label htmlFor={fromId} className="text-[11px] font-semibold text-slate-600">
+                {t("filters.from")}
+              </label>
+              <input
+                id={fromId}
+                type="date"
+                value={filters.from ?? ""}
+                max={filters.to ?? undefined}
+                onChange={(e) => go({ from: e.target.value || null })}
+                aria-invalid={dateError || undefined}
+                aria-describedby={dateError ? errorId : undefined}
+                className={cn(OS_INPUT_CLASS, "w-[132px] text-[16px] md:text-[12px]", MOBILE_FILTER.dateInput, dateError && "border-red-400")}
+              />
+            </div>
+            <div className={MOBILE_FILTER.dateCell}>
+              <label htmlFor={toId} className="text-[11px] font-semibold text-slate-600">
+                {t("filters.to")}
+              </label>
+              <input
+                id={toId}
+                type="date"
+                value={filters.to ?? ""}
+                min={filters.from ?? undefined}
+                onChange={(e) => go({ to: e.target.value || null })}
+                aria-invalid={dateError || undefined}
+                aria-describedby={dateError ? errorId : undefined}
+                className={cn(OS_INPUT_CLASS, "w-[132px] text-[16px] md:text-[12px]", MOBILE_FILTER.dateInput, dateError && "border-red-400")}
+              />
+            </div>
           </div>
           {dateError && (
             <p id={errorId} role="alert" className="mt-1 text-[11px] font-medium text-red-600">
@@ -330,15 +335,17 @@ export function HubFilterBar({
             </p>
           )}
         </div>
-        <button type="button" onClick={clear} disabled={!active} data-hub-clear-filters className={cn(BTN_GHOST, "h-8")}>
-          <X size={12} aria-hidden /> {t("filters.clear")}
-        </button>
-        {(extra || action) && (
-          <div className="ml-auto flex items-center gap-2">
-            {extra}
-            {action}
-          </div>
-        )}
+        <div className={MOBILE_FILTER.actions}>
+          <button type="button" onClick={clear} disabled={!active} data-hub-clear-filters className={cn(BTN_GHOST, "h-8")}>
+            <X size={12} aria-hidden /> {t("filters.clear")}
+          </button>
+          {(extra || action) && (
+            <div className="ml-auto flex items-center gap-2">
+              {extra}
+              {action}
+            </div>
+          )}
+        </div>
       </div>
       <HubGroupChips tab={tab} selected={filters.group} counts={counts} onSelect={(group) => go({ group })} />
       {shown !== undefined && (
@@ -393,17 +400,20 @@ export function FilterSelect({
   allLabel?: string;
 }) {
   const { t } = useHubT();
+  // Ô 1/2 hàng trên điện thoại (OGS-261); từ sm khung bọc biến mất.
   return (
-    <CustomSelect
-      variant="filter"
-      label={label}
-      allValue=""
-      value={value}
-      onChange={onChange}
-      options={[{ value: "", label: allLabel ?? t("common.all") }, ...options]}
-      aria-label={label}
-      emptyText={t("common.noOptions")}
-    />
+    <MobileFilterCell>
+      <CustomSelect
+        variant="filter"
+        label={label}
+        allValue=""
+        value={value}
+        onChange={onChange}
+        options={[{ value: "", label: allLabel ?? t("common.all") }, ...options]}
+        aria-label={label}
+        emptyText={t("common.noOptions")}
+      />
+    </MobileFilterCell>
   );
 }
 

@@ -9,6 +9,12 @@ import type { MultiSelectOption } from "@/components/filters/multi-select-menu";
 import { ALL, NO_ASSIGNEE, NO_PRODUCT, NO_STAGE, countActiveFilters, type Ref } from "@/lib/backlog-filter";
 import type { BacklogFilterState } from "@/hooks/use-backlog-filters";
 import { useTranslations } from "next-intl";
+import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
+import { cn } from "@/lib/utils";
+
+/** Điện thoại: ô chọn "Người phụ trách" giãn hết hàng, nút "Tôi phụ trách" giữ bề rộng theo chữ. */
+const MANAGER_STRETCH =
+  "max-sm:[&>button:first-child]:min-w-0 max-sm:[&>button:first-child]:max-w-none max-sm:[&>button:first-child]:flex-1 max-sm:[&>button:first-child]:justify-between";
 
 function ProductGlyph({ muted = false }: { muted?: boolean }) {
   return (
@@ -68,17 +74,20 @@ export function BacklogFilterBar({
 
   return (
     <div role="search" aria-label={tr("filterBacklog")}
-      className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-slate-200/60 bg-white px-3 py-2 shadow-none">
-      <div className="relative min-w-0 sm:min-w-[140px] sm:max-w-[200px]">
+      className={cn("flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-slate-200/60 bg-white px-3 py-2 shadow-none", MOBILE_FILTER.grid)}>
+      <div className={cn("relative min-w-0 sm:min-w-[140px] sm:max-w-[200px]", MOBILE_FILTER.full)}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" className="absolute left-2 top-1/2 -translate-y-1/2" aria-hidden><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
         <Input placeholder={tr("searchBacklog")} aria-label={tr("searchBacklog")} value={filters.query}
           onChange={(e) => setFilter("query", e.target.value)} className="h-8 pl-7 text-[12px]" />
       </div>
 
-      <AssigneeAvatarFilter people={people} selected={filters.assignees} onChange={(v) => setFilter("assignees", v)} currentUserId={currentUserId} />
+      {/* Điện thoại (OGS-261): hàng avatar người làm và hàng "Người phụ trách" + "Tôi phụ trách" mỗi thứ chiếm cả hàng. */}
+      <div className={cn(MOBILE_FILTER.full, "sm:contents")}>
+        <AssigneeAvatarFilter people={people} selected={filters.assignees} onChange={(v) => setFilter("assignees", v)} currentUserId={currentUserId} />
+      </div>
 
       {managers && (
-        <div className="flex items-center gap-1">
+        <div className={cn("flex items-center gap-1", MOBILE_FILTER.full, MANAGER_STRETCH)}>
           <MultiSelectFilter label={tlWorkItem("MANAGER_LABEL")} options={managerOptions} selected={filters.managers}
             onChange={(v) => setFilter("managers", v)} searchPlaceholder={tr("searchPeople")} />
           {currentUserId && (
@@ -90,45 +99,64 @@ export function BacklogFilterBar({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Điện thoại: khung này biến mất → các ô chọn thành ô 1/2 hàng của lưới; nút nhóm Epic / Dự án + Xóa lọc thành hàng cuối. */}
+      <div className="flex flex-wrap items-center gap-2 max-sm:contents">
         {products.length > 0 && (
-          <MultiSelectFilter label={tr("product")} options={productOptions} selected={filters.products}
-            onChange={(v) => setFilter("products", v)} searchPlaceholder={tr("searchProduct")} />
+          <MobileFilterCell>
+            <MultiSelectFilter label={tr("product")} options={productOptions} selected={filters.products}
+              onChange={(v) => setFilter("products", v)} searchPlaceholder={tr("searchProduct")} />
+          </MobileFilterCell>
         )}
         {(workStages.length > 0 || filters.stages.length > 0) && (
-          <MultiSelectFilter label={tr("stage")} options={stageOptions} selected={filters.stages}
-            onChange={(v) => setFilter("stages", v)} searchPlaceholder={tr("searchStage")} />
+          <MobileFilterCell>
+            <MultiSelectFilter label={tr("stage")} options={stageOptions} selected={filters.stages}
+              onChange={(v) => setFilter("stages", v)} searchPlaceholder={tr("searchStage")} />
+          </MobileFilterCell>
         )}
         {workTypes.length > 0 && (
-          <CustomSelect variant="filter" label={tr("workType")} value={filters.workTypeId} onChange={(v) => setFilter("workTypeId", v)}
-            options={[{ value: ALL, label: tr("allTypes") }, ...workTypes.map((w) => ({ value: w.id, label: w.name }))]} />
+          <MobileFilterCell>
+            <CustomSelect variant="filter" label={tr("workType")} value={filters.workTypeId} onChange={(v) => setFilter("workTypeId", v)}
+              options={[{ value: ALL, label: tr("allTypes") }, ...workTypes.map((w) => ({ value: w.id, label: w.name }))]} />
+          </MobileFilterCell>
         )}
         {scrum && (
           <>
-            <CustomSelect variant="filter" label={tr("version")} value={filters.releaseId} onChange={(v) => setFilter("releaseId", v)}
-              options={[{ value: ALL, label: tr("allVersions") }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />
-            <CustomSelect variant="filter" label={tr("epic")} value={filters.epicId} onChange={(v) => setFilter("epicId", v)}
-              options={[{ value: ALL, label: tr("allEpics") }, ...epics.map((e) => ({ value: e.id, label: e.title }))]} />
-            <button type="button" onClick={onToggleGroupByEpic} aria-pressed={groupByEpic} title={tr("groupByEpic")}
-              className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${groupByEpic ? "bg-violet-100 text-violet-700" : "text-slate-500 hover:bg-slate-100"}`}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><path d="M3 6h18M3 12h12M3 18h6" /></svg>
-              {tr("epic")}
-            </button>
-            {hasProjects && (
-              <button type="button" onClick={onToggleGroupByProject} aria-pressed={groupByProject} title={tr("groupByProject")}
-                className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${groupByProject ? "bg-sky-100 text-sky-700" : "text-slate-500 hover:bg-slate-100"}`}>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><path d="M3 6h18M3 12h12M3 18h6" /></svg>
-                {tr("project")}
-              </button>
-            )}
+            <MobileFilterCell>
+              <CustomSelect variant="filter" label={tr("version")} value={filters.releaseId} onChange={(v) => setFilter("releaseId", v)}
+                options={[{ value: ALL, label: tr("allVersions") }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />
+            </MobileFilterCell>
+            <MobileFilterCell>
+              <CustomSelect variant="filter" label={tr("epic")} value={filters.epicId} onChange={(v) => setFilter("epicId", v)}
+                options={[{ value: ALL, label: tr("allEpics") }, ...epics.map((e) => ({ value: e.id, label: e.title }))]} />
+            </MobileFilterCell>
           </>
         )}
-        {activeCount > 0 && (
-          <button type="button" onClick={clearFilters}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-500">
-            {tr("clearFilters")}
-            <span className="rounded-full bg-blue-600 px-1.5 text-[10px] font-bold leading-4 text-white">{activeCount}</span>
-          </button>
+        {(scrum || activeCount > 0) && (
+          <div className={MOBILE_FILTER.actions}>
+            {scrum && (
+              <div className={cn(MOBILE_FILTER.end, "sm:contents")}>
+                <button type="button" onClick={onToggleGroupByEpic} aria-pressed={groupByEpic} title={tr("groupByEpic")}
+                  className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${groupByEpic ? "bg-violet-100 text-violet-700" : "text-slate-500 hover:bg-slate-100"}`}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><path d="M3 6h18M3 12h12M3 18h6" /></svg>
+                  {tr("epic")}
+                </button>
+                {hasProjects && (
+                  <button type="button" onClick={onToggleGroupByProject} aria-pressed={groupByProject} title={tr("groupByProject")}
+                    className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors ${groupByProject ? "bg-sky-100 text-sky-700" : "text-slate-500 hover:bg-slate-100"}`}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><path d="M3 6h18M3 12h12M3 18h6" /></svg>
+                    {tr("project")}
+                  </button>
+                )}
+              </div>
+            )}
+            {activeCount > 0 && (
+              <button type="button" onClick={clearFilters}
+                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-blue-500 max-sm:order-first">
+                {tr("clearFilters")}
+                <span className="rounded-full bg-blue-600 px-1.5 text-[10px] font-bold leading-4 text-white">{activeCount}</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 
