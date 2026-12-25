@@ -80,11 +80,14 @@ test("AC8/AC9 Chấm công & OT: 4 tab đúng thứ tự, ẩn theo vai", () => 
   assert.equal(parseAttendanceTab("x"), "mine");
 });
 
-test("AC8/AC9 Gửi góp ý: 4 tab, Admin chỉ CEO; Hộp góp ý mọi vai", () => {
+test("AC8/AC9 Gửi góp ý: 4 tab, Admin chỉ CEO; Hộp góp ý chỉ CEO/Admin (OGS-265)", () => {
   assert.deepEqual(visibleFeedbackTabs("ceo"), ["send", "mine", "inbox", "admin"]);
-  for (const role of ["mgr", "staff", "fin", "ppl", null] as const) {
-    assert.deepEqual(visibleFeedbackTabs(role), ["send", "mine", "inbox"], String(role));
+  for (const role of ["mgr", "staff", "fin", "ppl", "finppl", "salesops", null] as const) {
+    assert.deepEqual(visibleFeedbackTabs(role), ["send", "mine"], String(role));
+    assert.equal(feedbackTabAllowed("inbox", role), false);
     assert.equal(feedbackTabAllowed("admin", role), false);
+    // Quyền ADMIN hệ thống thấy Hộp góp ý, không thấy Quản trị (chỉ CEO).
+    assert.deepEqual(visibleFeedbackTabs(role, true), ["send", "mine", "inbox"], String(role));
   }
   assert.equal(parseFeedbackTab("admin"), "admin");
   assert.equal(parseFeedbackTab(undefined), "send");
@@ -93,7 +96,7 @@ test("AC8/AC9 Gửi góp ý: 4 tab, Admin chỉ CEO; Hộp góp ý mọi vai", (
 test("AC9: trang có tab ẩn theo vai chặn ở máy chủ (forbidden) khi mở link trực tiếp", () => {
   const read = (p: string) => readFileSync(new URL(`../../app/(dashboard)/${p}`, import.meta.url), "utf8");
   assert.match(read("attendance/page.tsx"), /if \(!attendanceTabAllowed\(tab, role\)\) forbidden\(\);/);
-  assert.match(read("feedback/page.tsx"), /if \(!feedbackTabAllowed\(tab, role\)\) forbidden\(\);/);
+  assert.match(read("feedback/page.tsx"), /if \(!feedbackTabAllowed\(tab, role, systemAdmin\)\) forbidden\(\);/);
   assert.match(read("team/page.tsx"), /if \(!canOpenMyTeam\(await v63RoleOf\(session\.user\.id\)\)\) forbidden\(\);/);
 });
 
