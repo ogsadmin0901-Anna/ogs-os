@@ -191,6 +191,20 @@ export function matchesClientSearch(row: { name: string; code: string | null; pi
   return [row.name, row.code ?? "", row.picName ?? ""].some((s) => foldSearch(s).includes(q));
 }
 
+/** Bộ lọc tab Danh sách (OGS-264): ô Tìm + ô Trạng thái ("" = Tất cả trạng thái). */
+export interface ClientListFilter {
+  query: string;
+  status: ClientStatusValue | "";
+}
+
+/** Đang tìm hoặc đang lọc trạng thái → dòng đếm thêm "· đang hiện n", Xuất Excel chỉ xuất các khách đang hiện. */
+export const isClientListFiltered = (f: ClientListFilter): boolean => foldSearch(f.query) !== "" || f.status !== "";
+
+/** Khách khớp cả ô Tìm lẫn ô Trạng thái. */
+export function filterClientRows<T extends Pick<ClientRow, "name" | "code" | "status" | "pic">>(rows: readonly T[], f: ClientListFilter): T[] {
+  return rows.filter((r) => (f.status === "" || r.status === f.status) && matchesClientSearch({ name: r.name, code: r.code, picName: r.pic?.name ?? null }, f.query));
+}
+
 /** Tách mã khách thành tiền tố + số (CUS001 → ["CUS", 1]); mã không có số → số = vô cực. */
 function codeParts(code: string | null): [string, number] {
   const m = /^([^\d]*)(\d+)/.exec(code ?? "");

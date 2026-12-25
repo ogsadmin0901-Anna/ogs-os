@@ -16,6 +16,8 @@ import {
   isClientsScreenPath,
   legacyProfileHref,
   matchesClientSearch,
+  filterClientRows,
+  isClientListFiltered,
   parseClientParam,
   resolveClientsTab,
   visibleClientsTabs,
@@ -156,4 +158,20 @@ test("tab Vận hành thương mại: tab con theo nguồn trên URL; Áp mẫu 
   assert.equal(commerceTabHref("s1", "livestream"), "/spaces/s1/customers?tab=commerce&source=livestream");
   assert.equal(clientsTabHref("s1", "overview", "c1", "livestream"), "/spaces/s1/customers?tab=overview&customer=c1");
   assert.equal(applyTemplateHref("s1", "ecommerce"), "/spaces/s1/customers/apply-template?source=ecommerce");
+});
+
+test("OGS-264: lọc Trạng thái dùng chung với ô Tìm; đang lọc khi có tìm hoặc có trạng thái", () => {
+  const rows = [
+    { name: "Thắng Lợi", code: "CUS001", status: "ACTIVE" as const, pic: { id: "p1", name: "Đức Anh" } },
+    { name: "Thành Công", code: "CUS002", status: "PAUSED" as const, pic: null },
+    { name: "Bình Minh", code: "CUS003", status: "ACTIVE" as const, pic: { id: "p2", name: "Lan" } },
+  ];
+  assert.equal(filterClientRows(rows, { query: "", status: "" }).length, 3);
+  assert.deepEqual(filterClientRows(rows, { query: "", status: "ACTIVE" }).map((r) => r.code), ["CUS001", "CUS003"]);
+  assert.deepEqual(filterClientRows(rows, { query: "th", status: "ACTIVE" }).map((r) => r.code), ["CUS001"]);
+  assert.deepEqual(filterClientRows(rows, { query: "binh", status: "PAUSED" }), []);
+  assert.deepEqual(filterClientRows(rows, { query: "", status: "CANCELLED" }), []);
+  assert.equal(isClientListFiltered({ query: "  ", status: "" }), false);
+  assert.equal(isClientListFiltered({ query: "a", status: "" }), true);
+  assert.equal(isClientListFiltered({ query: "", status: "INACTIVE" }), true);
 });
