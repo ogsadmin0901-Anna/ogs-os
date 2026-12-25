@@ -18,6 +18,8 @@ import type { BoundFormat } from "@/lib/locale-format";
 import type { CatalogOptions, EmployeeRow } from "@/lib/hr/queries";
 import type { SalaryExportColumns } from "@/lib/hr/salary-model";
 import { useTranslations } from "next-intl";
+import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
+import { cn } from "@/lib/utils";
 import type { Translate } from "@/i18n/translate";
 
 // S1 — Danh sách nhân viên (OGS-13). Server lọc theo quyền (listEmployees); nút Thêm / lọc loại HĐ / NV nghỉ việc chỉ hiện cho
@@ -255,50 +257,86 @@ export function EmployeeList({
     }
   }
 
+  const actionButtons = (
+    <>
+      {canExport && (
+        // Màn rất hẹp (dưới 400px): chỉ biểu tượng để Xóa lọc + Xuất Excel + Thêm vừa 1 hàng (OGS-261); tên nút vẫn đọc được.
+        <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting || loading} title={tr("xuatExcel")}>
+          <Download className="size-4" aria-hidden /> <span className="max-[400px]:sr-only">{exporting ? tr("dangXuat") : tr("xuatExcel")}</span>
+        </Button>
+      )}
+      {canManage && (
+        <Link
+          href="/hr/employees/new"
+          className="inline-flex h-7 items-center gap-1 rounded-lg bg-primary px-2.5 text-[0.8rem] font-medium text-primary-foreground hover:bg-primary/80"
+        >
+          <Plus className="size-3.5" aria-hidden /> {tr("themNhanVien")}
+        </Link>
+      )}
+    </>
+  );
+  /** Nút Xóa lọc: máy tính ở cuối hàng ô lọc, điện thoại ở hàng cuối bên trái (OGS-261). */
+  const clearButton = (className?: string) => (
+    <button
+      type="button"
+      onClick={resetFilters}
+      className={cn("inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] text-slate-500 hover:bg-slate-100 hover:text-slate-700", className)}
+    >
+      <RotateCcw className="size-3.5" aria-hidden /> {tr("xoaLoc")}
+    </button>
+  );
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={tr("timTheoTenMaNV")}
-            aria-label={tr("timNhanVien")}
-            className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[13px] outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-          />
+      {/* Điện thoại (OGS-261): lưới 2 cột — ô tìm cả hàng, ô lọc 2 ô một hàng, hàng cuối Xóa lọc trái + Xuất Excel / Thêm phải. Từ sm
+          hai hàng giữ như cũ (2 khung hàng thành `contents` chỉ dưới sm; gap thay space-y vì hàng nút điện thoại ẩn ở cuối). */}
+      <div className={cn("sm:flex sm:flex-col sm:gap-4", MOBILE_FILTER.grid)}>
+        <div className="flex flex-wrap items-center gap-2 max-sm:contents">
+          <div className={cn("relative w-full sm:w-72", MOBILE_FILTER.full)}>
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={tr("timTheoTenMaNV")}
+              aria-label={tr("timNhanVien")}
+              className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[13px] outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+          <div className="ml-auto flex items-center gap-2 max-sm:hidden">{actionButtons}</div>
         </div>
-        <div className="ml-auto flex items-center gap-2">
-          {canExport && (
-            <Button variant="outline" size="sm" onClick={handleExport} disabled={exporting || loading}>
-              <Download className="size-4" aria-hidden /> {exporting ? tr("dangXuat") : tr("xuatExcel")}
-            </Button>
-          )}
-          {canManage && (
-            <Link
-              href="/hr/employees/new"
-              className="inline-flex h-7 items-center gap-1 rounded-lg bg-primary px-2.5 text-[0.8rem] font-medium text-primary-foreground hover:bg-primary/80"
-            >
-              <Plus className="size-3.5" aria-hidden /> {tr("themNhanVien")}
-            </Link>
-          )}
-        </div>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <CustomSelect variant="filter" label={tr("phongBan")} value={filters.departmentId} onChange={setFilter("departmentId")} options={departmentOptions} />
-        <CustomSelect variant="filter" label={tr("chucDanh")} value={filters.jobTitleId} onChange={setFilter("jobTitleId")} options={optionsOf(catalogs.jobTitle, tr("tatCaChucDanh"))} />
-        <CustomSelect variant="filter" label={tr("capBac")} value={filters.levelId} onChange={setFilter("levelId")} options={optionsOf(catalogs.level, tr("tatCaCapBac"))} />
-        <CustomSelect variant="filter" label={tr("kenh")} value={filters.channelId} onChange={setFilter("channelId")} options={optionsOf(catalogs.channel, tr("tatCaKenh"))} />
-        <CustomSelect variant="filter" label={tr("nganhHang")} value={filters.industryId} onChange={setFilter("industryId")} options={optionsOf(catalogs.industry, tr("tatCaNganhHang"))} />
-        <CustomSelect variant="filter" label={tr("trangThai")} value={filters.status} onChange={setFilter("status")} options={statusOptions} />
-        {canManage && (
-          <CustomSelect variant="filter" label={tr("loaiHD")} value={filters.contractType} onChange={setFilter("contractType")} options={contractOptions} />
-        )}
-        {hasFilter && (
-          <button type="button" onClick={resetFilters} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] text-slate-500 hover:bg-slate-100 hover:text-slate-700">
-            <RotateCcw className="size-3.5" aria-hidden /> {tr("xoaLoc")}
-          </button>
+        <div className="flex flex-wrap items-center gap-2 max-sm:contents">
+          <MobileFilterCell>
+            <CustomSelect variant="filter" label={tr("phongBan")} value={filters.departmentId} onChange={setFilter("departmentId")} options={departmentOptions} />
+          </MobileFilterCell>
+          <MobileFilterCell>
+            <CustomSelect variant="filter" label={tr("chucDanh")} value={filters.jobTitleId} onChange={setFilter("jobTitleId")} options={optionsOf(catalogs.jobTitle, tr("tatCaChucDanh"))} />
+          </MobileFilterCell>
+          <MobileFilterCell>
+            <CustomSelect variant="filter" label={tr("capBac")} value={filters.levelId} onChange={setFilter("levelId")} options={optionsOf(catalogs.level, tr("tatCaCapBac"))} />
+          </MobileFilterCell>
+          <MobileFilterCell>
+            <CustomSelect variant="filter" label={tr("kenh")} value={filters.channelId} onChange={setFilter("channelId")} options={optionsOf(catalogs.channel, tr("tatCaKenh"))} />
+          </MobileFilterCell>
+          <MobileFilterCell>
+            <CustomSelect variant="filter" label={tr("nganhHang")} value={filters.industryId} onChange={setFilter("industryId")} options={optionsOf(catalogs.industry, tr("tatCaNganhHang"))} />
+          </MobileFilterCell>
+          <MobileFilterCell>
+            <CustomSelect variant="filter" label={tr("trangThai")} value={filters.status} onChange={setFilter("status")} options={statusOptions} />
+          </MobileFilterCell>
+          {canManage && (
+            <MobileFilterCell>
+              <CustomSelect variant="filter" label={tr("loaiHD")} value={filters.contractType} onChange={setFilter("contractType")} options={contractOptions} />
+            </MobileFilterCell>
+          )}
+          {hasFilter && clearButton("max-sm:hidden")}
+        </div>
+
+        {(hasFilter || canExport || canManage) && (
+          <div className={cn(MOBILE_FILTER.full, "flex items-center gap-2 sm:hidden")}>
+            {hasFilter && clearButton()}
+            <div className="ml-auto flex items-center gap-2">{actionButtons}</div>
+          </div>
         )}
       </div>
 

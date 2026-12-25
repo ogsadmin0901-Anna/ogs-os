@@ -32,13 +32,17 @@ export function FilterButton({ open, count, onToggle, controls }: { open: boolea
   );
 }
 
-/** Ngăn lọc (khung trắng viền mảnh): các ô lọc xếp lưới, chân ngăn có "Xóa lọc" (khi có lọc) và "Đóng". */
+/**
+ * Ngăn lọc (khung trắng viền mảnh): các ô lọc xếp lưới, chân ngăn có "Xóa lọc" (khi có lọc) và "Đóng". `clearAtStart` (khung lọc điện
+ * thoại OGS-261): dưới sm "Xóa lọc" nằm mép trái chân ngăn, "Đóng" mép phải.
+ */
 export function FilterPanel({
   id,
   open,
   count,
   onClear,
   onClose,
+  clearAtStart = false,
   children,
 }: {
   id: string;
@@ -46,6 +50,7 @@ export function FilterPanel({
   count: number;
   onClear: () => void;
   onClose: () => void;
+  clearAtStart?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations("components.os.filterPanel");
@@ -64,7 +69,7 @@ export function FilterPanel({
       <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center [&>*]:min-w-0">{children}</div>
       <div className="mt-3 flex items-center justify-end gap-2 border-t border-[var(--os-line)] pt-2">
         {count > 0 && (
-          <button type="button" data-filter-clear onClick={onClear} className="os-btn os-btn-sm os-btn-ghost">
+          <button type="button" data-filter-clear onClick={onClear} className={cn("os-btn os-btn-sm os-btn-ghost", clearAtStart && "max-sm:mr-auto")}>
             {t("xoaLoc")}
           </button>
         )}
