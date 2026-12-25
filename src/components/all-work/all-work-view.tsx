@@ -12,6 +12,7 @@ import { CustomSelect } from "@/components/custom-select";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
 import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
 import { AssigneeKindSwitch } from "@/components/work-kind/assignee-kind-switch";
+import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
 import { useFormat } from "@/components/i18n/use-format";
 import {
   ALL_WORK_PATH,
@@ -225,52 +226,71 @@ export function AllWorkView({
         counts={data?.counts.kinds ?? { people: 0, agent: 0, all: 0 }}
       />
 
-      <div className="flex flex-wrap items-center gap-2" data-all-work-filters>
-        <MultiSelectFilter label={t("nguoiLam")} options={assigneeOptions} selected={query.assignee} onChange={set("assignee")} searchPlaceholder={t("timNguoi")} />
-        <MultiSelectFilter label={t("khachHang")} options={customerOptions} selected={query.customer} onChange={set("customer")} searchPlaceholder={t("timKhach")} />
-        <MultiSelectFilter label={t("duAn")} options={projectOptions} selected={query.project} onChange={set("project")} searchPlaceholder={t("timDuAn")} />
-        <MultiSelectFilter label={t("khongGian")} options={spaceOptions} selected={query.space} onChange={set("space")} />
+      {/* Điện thoại (OGS-261): lưới 2 cột — ô chọn 2 ô một hàng, Xóa bộ lọc hàng cuối bên trái. */}
+      <div className={cn("flex flex-wrap items-center gap-2", MOBILE_FILTER.grid)} data-all-work-filters>
+        <MobileFilterCell>
+          <MultiSelectFilter label={t("nguoiLam")} options={assigneeOptions} selected={query.assignee} onChange={set("assignee")} searchPlaceholder={t("timNguoi")} />
+        </MobileFilterCell>
+        <MobileFilterCell>
+          <MultiSelectFilter label={t("khachHang")} options={customerOptions} selected={query.customer} onChange={set("customer")} searchPlaceholder={t("timKhach")} />
+        </MobileFilterCell>
+        <MobileFilterCell>
+          <MultiSelectFilter label={t("duAn")} options={projectOptions} selected={query.project} onChange={set("project")} searchPlaceholder={t("timDuAn")} />
+        </MobileFilterCell>
+        <MobileFilterCell>
+          <MultiSelectFilter label={t("khongGian")} options={spaceOptions} selected={query.space} onChange={set("space")} />
+        </MobileFilterCell>
         {(options.freelancers.length > 0 || query.freelancer) && (
+          <MobileFilterCell>
+            <CustomSelect
+              variant="filter"
+              label={t("freelancer")}
+              allValue="all"
+              value={query.freelancer ?? "all"}
+              options={freelancerOptions}
+              alwaysSearchable
+              onChange={(v) => changeQuery({ ...query, freelancer: v === "all" ? null : v })}
+            />
+          </MobileFilterCell>
+        )}
+        <MobileFilterCell>
+          <MultiSelectFilter
+            label={t("trangThai")}
+            options={statusOptions}
+            selected={query.status}
+            onChange={(next) => changeQuery({ ...query, status: ALL_WORK_STATUSES.filter((s) => next.includes(s)) as WorkItemStatus[] })}
+          />
+        </MobileFilterCell>
+        <MobileFilterCell>
           <CustomSelect
             variant="filter"
-            label={t("freelancer")}
+            label={t("han")}
             allValue="all"
-            value={query.freelancer ?? "all"}
-            options={freelancerOptions}
-            alwaysSearchable
-            onChange={(v) => changeQuery({ ...query, freelancer: v === "all" ? null : v })}
+            value={query.due ?? "all"}
+            options={dueOptions}
+            onChange={(v) => changeQuery({ ...query, due: v === "all" ? null : (v as AllWorkDue) })}
           />
-        )}
-        <MultiSelectFilter
-          label={t("trangThai")}
-          options={statusOptions}
-          selected={query.status}
-          onChange={(next) => changeQuery({ ...query, status: ALL_WORK_STATUSES.filter((s) => next.includes(s)) as WorkItemStatus[] })}
-        />
-        <CustomSelect
-          variant="filter"
-          label={t("han")}
-          allValue="all"
-          value={query.due ?? "all"}
-          options={dueOptions}
-          onChange={(v) => changeQuery({ ...query, due: v === "all" ? null : (v as AllWorkDue) })}
-        />
-        <CustomSelect
-          variant="filter"
-          label={t("nhomTheo")}
-          allValue="none"
-          value={query.group}
-          options={groupOptions}
-          onChange={(v) => changeQuery({ ...query, group: v as AllWorkGroup })}
-        />
+        </MobileFilterCell>
+        <MobileFilterCell>
+          <CustomSelect
+            variant="filter"
+            label={t("nhomTheo")}
+            allValue="none"
+            value={query.group}
+            options={groupOptions}
+            onChange={(v) => changeQuery({ ...query, group: v as AllWorkGroup })}
+          />
+        </MobileFilterCell>
         {filtered && (
-          <button
-            type="button"
-            onClick={() => changeQuery(clearAllWorkFilters(query))}
-            className="inline-flex h-8 items-center rounded-md px-2 text-[13px] font-medium text-blue-700 hover:bg-blue-50"
-          >
-            {t("xoaBoLoc")}
-          </button>
+          <div className={MOBILE_FILTER.actions}>
+            <button
+              type="button"
+              onClick={() => changeQuery(clearAllWorkFilters(query))}
+              className="inline-flex h-8 items-center rounded-md px-2 text-[13px] font-medium text-blue-700 hover:bg-blue-50"
+            >
+              {t("xoaBoLoc")}
+            </button>
+          </div>
         )}
       </div>
       {query.status.length === 0 && <p className="text-[12px] text-slate-500">{t("khongTinhViecXong")}</p>}

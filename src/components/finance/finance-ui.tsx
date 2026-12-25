@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { FormField, OS_ACTION_CLASS, OS_INPUT_CLASS, StatusChip, type StatusTone } from "@/components/os/os-ui";
+import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
 import { actionErrorMessage } from "@/lib/action-error";
 import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { formatPercent, formatVnd, formatYmd, matchSearch } from "@/lib/finance/finance-format";
@@ -339,35 +340,40 @@ export function ListToolbar({
 }) {
   const t = useTranslations("components.finance.financeUi");
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2">
-      <label className="relative min-w-[200px] flex-1 sm:max-w-xs">
+    <div className={cn("mb-3 flex flex-wrap items-center gap-2", MOBILE_FILTER.grid)}>
+      <label className={cn("relative min-w-[200px] flex-1 sm:max-w-xs", MOBILE_FILTER.full)}>
         <span className="sr-only">{t("tim")}</span>
         <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
         <input value={search} onChange={(e) => onSearch(e.target.value)} placeholder={searchPlaceholder} className={cn(OS_INPUT_CLASS, "pl-8")} />
       </label>
       {filterOptions && onFilter && (
-        <CustomSelect
-          variant="filter"
-          label={filterLabel}
-          allValue=""
-          value={filter ?? ""}
-          onChange={onFilter}
-          options={[{ value: "", label: t("tatCa") }, ...filterOptions]}
-          aria-label={filterLabel}
-        />
+        <MobileFilterCell>
+          <CustomSelect
+            variant="filter"
+            label={filterLabel}
+            allValue=""
+            value={filter ?? ""}
+            onChange={onFilter}
+            options={[{ value: "", label: t("tatCa") }, ...filterOptions]}
+            aria-label={filterLabel}
+          />
+        </MobileFilterCell>
       )}
       {extraFilter && (
-        <CustomSelect
-          variant="filter"
-          label={extraFilter.label}
-          allValue=""
-          value={extraFilter.value}
-          onChange={extraFilter.onChange}
-          options={[{ value: "", label: t("tatCa") }, ...extraFilter.options]}
-          aria-label={extraFilter.label}
-        />
+        <MobileFilterCell>
+          <CustomSelect
+            variant="filter"
+            label={extraFilter.label}
+            allValue=""
+            value={extraFilter.value}
+            onChange={extraFilter.onChange}
+            options={[{ value: "", label: t("tatCa") }, ...extraFilter.options]}
+            aria-label={extraFilter.label}
+          />
+        </MobileFilterCell>
       )}
-      {action && <div className="ml-auto">{action}</div>}
+      {/* Điện thoại (OGS-261): nút Thêm ở hàng cuối, mép phải (thanh này không có Xóa lọc). */}
+      {action && <div className={cn("ml-auto", MOBILE_FILTER.full, "max-sm:flex max-sm:justify-end")}>{action}</div>}
     </div>
   );
 }

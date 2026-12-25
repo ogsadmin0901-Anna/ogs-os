@@ -518,9 +518,10 @@ export function CustomerListTable({ spaceId, customers, metrics, today, search, 
         <div className="ml-auto min-w-0">{sortControl}</div>
       </div>
       <div className="md:hidden">
-        <FilterPanel id={filterPanelId} open={filtersOpen} count={filterCount} onClear={clearFilters} onClose={() => setFiltersOpen(false)}>
-          {/* Nhãn ô lọc giãn hết chiều ngang → huy hiệu "+2" của ô chọn nhiều nằm sát mũi tên bên phải (OGS-133). */}
-          <div className="grid grid-cols-1 gap-2 [&>button]:h-11 [&>button]:w-full [&>button]:max-w-none [&>button]:justify-between [&>button]:text-[14px] [&>button>span:first-child]:flex-1 [&>button>span:first-child]:text-left">
+        <FilterPanel id={filterPanelId} open={filtersOpen} count={filterCount} onClear={clearFilters} onClose={() => setFiltersOpen(false)} clearAtStart>
+          {/* Nhãn ô lọc giãn hết chiều ngang → huy hiệu "+2" của ô chọn nhiều nằm sát mũi tên bên phải (OGS-133). Dưới sm: 2 ô một hàng,
+              số ô lẻ thì ô cuối vẫn 1/2 (OGS-261); từ sm (bảng lọc còn hiện tới 767px) giữ 1 cột như cũ. */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-1 [&>button]:h-11 [&>button]:w-full [&>button]:min-w-0 [&>button]:max-w-none [&>button]:justify-between [&>button]:text-[14px] [&>button>span:first-child]:flex-1 [&>button>span:first-child]:text-left">
             {filterControls}
           </div>
         </FilterPanel>
