@@ -117,11 +117,11 @@ test("AC1: menu V6.3 — mục Mục tiêu chỉ hiện với người được 
 test("AC1: menu cũ — mục Goals theo cổng riêng GOALS_VIEWER_PERM (không theo goals.view)", () => {
   assert.equal(BUILTIN_MENU.find((b) => b.key === "goals")?.perm, GOALS_VIEWER_PERM);
   const layout = read("src/app/(dashboard)/layout.tsx");
-  assert.match(layout, /perm === GOALS_VIEWER_PERM \? shellNav\.goalsViewer/);
+  assert.match(layout, /perm === GOALS_VIEWER_PERM\s*\?\s*shellNav\.goalsViewer/);
   const server = read("src/lib/app-shell/shell-nav-server.ts");
   assert.match(server, /canViewGoalsUser\(userId\)/);
   // Danh sách quyền gửi xuống giao diện / GET /me bỏ goals.* khi không được xem Goals.
-  assert.match(server, /permissionKeysOf\(grants\)\.filter\(\(k\) => goalsViewer \|\| !isGoalPermissionKey\(k\)\)/);
+  assert.match(server, /permissionKeysOf\(grants\)\s*\.filter\(\(k\) => goalsViewer \|\| !isGoalPermissionKey\(k\)\)/);
   assert.equal(isGoalPermissionKey("goals.view"), true);
   assert.equal(isGoalPermissionKey("goals.edit_own"), true);
   assert.equal(isGoalPermissionKey("products.view"), false);

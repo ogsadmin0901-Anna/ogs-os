@@ -26,6 +26,8 @@ export const ADMIN_ONLY_PERM = "system.admin";
  * layout dashboard tự tính (không kiểm goals.view trực tiếp).
  */
 export const GOALS_VIEWER_PERM = "goals.ceo_viewer";
+/** OGS-267 bổ sung: `perm` đặc biệt của mục Product line — chỉ CEO có products.view (canViewProductsUser). Không nằm trong catalog. */
+export const PRODUCTS_VIEWER_PERM = "products.ceo_viewer";
 
 export interface BuiltinMenuDef {
   key: string;
@@ -57,7 +59,8 @@ export const BUILTIN_MENU: readonly BuiltinMenuDef[] = [
   { key: "activity", href: "/activity", label: "Activity", icon: "activity", perm: "activity.view", section: "admin" },
   { key: "users", href: "/users", label: "Users", icon: "users", perm: "users.view", section: "admin" },
   { key: "roles", href: "/roles", label: "Roles", icon: "shield-check", perm: "roles.view", section: "admin" },
-  { key: "products", href: "/products", label: "Product line", icon: "package", perm: "products.view", section: "admin" },
+  // OGS-267 bổ sung: chỉ CEO có products.view (PRODUCTS_VIEWER_PERM).
+  { key: "products", href: "/products", label: "Product line", icon: "package", perm: PRODUCTS_VIEWER_PERM, section: "admin" },
   { key: "notifications", href: "/notifications/send", label: "Notifications", icon: "bell", perm: "notifications.view", section: "admin" },
   // Trang Cài đặt (OGS-18): gom Left Menu (menus.manage) + Giao diện (OGS-9, chỉ admin hệ thống) thành các tab — có 1 trong 2 quyền là thấy.
   // Thay 2 mục cũ "menus" (/users/menus) và "appearance" (/settings/appearance); 2 link cũ tự chuyển sang tab tương ứng.

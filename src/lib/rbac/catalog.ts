@@ -356,8 +356,9 @@ const unionKeys = (...lists: readonly (readonly PermissionKey[])[]): PermissionK
  * thương mại (commerce.*, mức của Operation) và Sản phẩm (products.view). Không thêm quyền mà 2 vai cũ không có (không products.create…).
  * File SQL lấy theo DB thật (quyền đang có của sale / operation).
  * OGS-267 (Anna 25/12): bỏ Mục tiêu (goals.*) — Goals chỉ CEO (goal-ceo-model.ts). DB không sửa: chỗ kiểm chung đã chặn người không phải CEO.
+ * OGS-267 bổ sung ("Ẩn luôn Products"): bỏ Sản phẩm (products.view) — Products chỉ CEO (products-ceo-model.ts), cũng không sửa DB.
  */
-export const V63_SALESOPS_EXTRA_GRANTS: readonly PermissionKey[] = ["commerce.view", "commerce.manage", "products.view"];
+export const V63_SALESOPS_EXTRA_GRANTS: readonly PermissionKey[] = ["commerce.view", "commerce.manage"];
 
 /**
  * OGS-226: + vai gộp Tài chính & Nhân sự = quyền Finance + People (bảng quyền mục 8 của 2 vai đơn cộng lại); + Sales & Operation = Nhân

@@ -13,6 +13,7 @@ import { v63GateAllows, v63RouteGate, type V63GateContext } from "@/lib/app-shel
 import { PATHNAME_HEADER } from "@/lib/app-shell/request-path";
 import { isSystemCeoUser } from "@/lib/data-hub/data-hub-access";
 import { canViewGoalsUser } from "@/lib/goal-access";
+import { canViewProductsUser } from "@/lib/products-access";
 
 // Lớp kiểm quyền dùng chung cho TRANG và API (OGS-166) — đặt cạnh require.ts (guard của server action).
 //  - Trang / layout: thiếu quyền → forbidden() của Next (experimental.authInterrupts ở next.config.ts) → màn Không có quyền
@@ -94,6 +95,8 @@ export async function routeGateAllows(userId: string, path: string): Promise<boo
   if (gate.kind === "ceo") return v63GateAllows(gate, { isV63: false, has: () => false, isCeo: await isSystemCeoUser(userId) });
   // OGS-267: Goals — chỉ CEO có goals.view, áp cho MỌI người (Admin không có vai CEO, người dùng cũ đều chặn).
   if (gate.kind === "goals") return v63GateAllows(gate, { isV63: false, has: () => false, goalsViewer: await canViewGoalsUser(userId) });
+  // OGS-267 bổ sung: Products (/products) — chỉ CEO có products.view, áp cho MỌI người.
+  if (gate.kind === "products") return v63GateAllows(gate, { isV63: false, has: () => false, productsViewer: await canViewProductsUser(userId) });
   const grants = await getUserGrants(userId);
   const isV63 = parseV63Role(grants.v63Role) !== null;
   if (!isV63 && !(gate.kind === "perm" && gate.scope === "all")) return true;

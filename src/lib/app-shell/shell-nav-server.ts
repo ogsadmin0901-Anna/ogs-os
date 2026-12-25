@@ -6,6 +6,8 @@ import { blockedSpaceTypesOf, HR_VIEW_PERMISSION } from "@/lib/rbac/project-gate
 import { isSystemCeoUser } from "@/lib/data-hub/data-hub-access";
 import { canViewGoalsUser } from "@/lib/goal-access";
 import { isGoalPermissionKey } from "@/lib/goal-ceo-model";
+import { canViewProductsUser } from "@/lib/products-access";
+import { isProductPermissionKey } from "@/lib/products-ceo-model";
 import { parseV63Role } from "@/lib/rbac/v63-model";
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import { hubViewerOf } from "@/lib/company-hub/hub-access";
@@ -21,25 +23,32 @@ export interface LoadedShellNav extends ShellNav {
   isAdmin: boolean;
   /** OGS-267: được xem Goals (CEO có goals.view) — mục Goals của menu cũ (layout) và menu V6.3. */
   goalsViewer: boolean;
+  /** OGS-267 bổ sung: được xem Products (CEO có products.view) — mục Product line của menu cũ (layout) và menu V6.3. */
+  productsViewer: boolean;
 }
 
 /** `locale` = ngôn ngữ nhãn (GET /me của app không có cookie → truyền User.locale); bỏ trống = ngôn ngữ của request. */
 export async function loadShellNav(userId: string, spaces: readonly ShellSpace[], locale?: string): Promise<LoadedShellNav> {
-  const [grants, hubViewer, systemCeo, goalsViewer, tNav, tV63] = await Promise.all([
+  const [grants, hubViewer, systemCeo, goalsViewer, productsViewer, tNav, tV63] = await Promise.all([
     getUserGrants(userId),
     hubViewerOf(userId),
     isSystemCeoUser(userId),
     canViewGoalsUser(userId),
+    canViewProductsUser(userId),
     locale ? getTranslations({ locale, namespace: "common.nav" }) : getTranslations("common.nav"),
     locale ? getTranslations({ locale, namespace: "common.v63Nav" }) : getTranslations("common.v63Nav"),
   ]);
   // OGS-267: không được xem Goals → bỏ mọi khoá goals.* khỏi danh sách quyền gửi xuống giao diện / GET /me (không còn nút / mục Goals nào).
-  const permissions = permissionKeysOf(grants).filter((k) => goalsViewer || !isGoalPermissionKey(k));
+  // OGS-267 bổ sung: tương tự, không được xem Products → bỏ mọi khoá products.*.
+  const permissions = permissionKeysOf(grants)
+    .filter((k) => goalsViewer || !isGoalPermissionKey(k))
+    .filter((k) => productsViewer || !isProductPermissionKey(k));
   const permKeys = new Set<string>(permissions);
   const nav = buildShellNav({
     v63Role: parseV63Role(grants.v63Role),
     has: (perm) => hasPermission(grants, perm),
     goalsViewer,
+    productsViewer,
     // Menu cũ (giữ nguyên luật cổng của layout trước OGS-166).
     legacyAccess: {
       // 03 theo "ceo.view" (OGS-36); 05 Báo cáo & Tài chính: finance.view / finance.manage (OGS-69); 04 Commerce: commerce.view / manage.
@@ -59,5 +68,5 @@ export async function loadShellNav(userId: string, spaces: readonly ShellSpace[]
     spaces,
     label: (key, v63) => (v63 ? tV63(`label.${key}`) : tNav(`label.${key}`)),
   });
-  return { ...nav, permissions, isAdmin: grants.isAdmin, goalsViewer };
+  return { ...nav, permissions, isAdmin: grants.isAdmin, goalsViewer, productsViewer };
 }

@@ -36,6 +36,8 @@ export interface ShellNavInput {
   has: (perm: PermissionKey) => boolean;
   /** OGS-267: được xem Goals (canViewGoalsUser) — mục Mục tiêu của menu V6.3. Không truyền = không. */
   goalsViewer?: boolean;
+  /** OGS-267 bổ sung: được xem Products (canViewProductsUser) — mục Sản phẩm của menu V6.3. Không truyền = không. */
+  productsViewer?: boolean;
   /** Cổng của menu cũ — chỉ dùng khi không có v63_role. */
   legacyAccess: AppNavAccess;
   spaces: readonly ShellSpace[];
@@ -63,7 +65,10 @@ export function buildShellNav(input: ShellNavInput): ShellNav {
     return { v63Role: null, navItems, v63Tabs: null };
   }
   const clients = spaceEntryHref("crm", spaces);
-  const navItems = v63Menu(v63Role, has, { clients }, { goalsViewer: input.goalsViewer === true }).map((i) => ({
+  const navItems = v63Menu(v63Role, has, { clients }, {
+    goalsViewer: input.goalsViewer === true,
+    productsViewer: input.productsViewer === true,
+  }).map((i) => ({
     key: i.key,
     num: null,
     label: label(i.key, true),
