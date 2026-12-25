@@ -103,7 +103,9 @@ function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }
   const sw = spaceSwitchFor(pathname, key, shell.spaces);
   const spaceId = spaceIdOfPath(pathname);
   // OGS-256: khu Khách hàng luôn mở space Clients (không đổi space ở đây) → thanh trên ghi tên mục "Khách hàng", cùng chữ với tiêu đề trang.
-  const spaceName = isClientsAreaPath(pathname)
+  // OGS-262: mọi trang khác của space Clients thuộc mục Khách hàng (vd chi tiết việc TASK-…) cũng ghi "Khách hàng", không ghi tên space
+  // "Clients". Space khác giữ tên space như cũ.
+  const spaceName = isClientsAreaPath(pathname) || key === "crm"
     ? tNav("label.crm")
     : (sw?.current.name ?? (spaceId ? shell.spaces.find((s) => s.id === spaceId)?.name : undefined));
   const nameClass = "block min-w-0 truncate text-[15px] font-semibold leading-tight text-os-topbar-ink";

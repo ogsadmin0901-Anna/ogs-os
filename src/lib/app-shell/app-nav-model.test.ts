@@ -7,6 +7,7 @@ import {
   appNavTitle,
   bannerFor,
   isCalendarPage,
+  isWorkItemDetailPath,
   spaceEntryHref,
   spaceIdOfPath,
   spaceSectionHref,
@@ -112,6 +113,16 @@ test("id space trên URL", () => {
   assert.equal(spaceIdOfPath("/spaces/new"), null);
   assert.equal(spaceIdOfPath("/spaces"), null);
   assert.equal(spaceIdOfPath("/calendar"), null);
+});
+
+test("OGS-262: trang chi tiết việc — chỉ đúng /spaces/<id>/work-items/<itemId>", () => {
+  assert.equal(isWorkItemDetailPath("/spaces/abc/work-items/xyz"), true);
+  assert.equal(isWorkItemDetailPath("/spaces/abc/work-items/xyz/"), true);
+  assert.equal(isWorkItemDetailPath("/spaces/abc/work-items/xyz/spec"), false);
+  assert.equal(isWorkItemDetailPath("/spaces/abc/work-items"), false);
+  assert.equal(isWorkItemDetailPath("/spaces/abc/customers/xyz"), false);
+  assert.equal(isWorkItemDetailPath("/spaces/new/work-items/xyz"), false);
+  assert.equal(isWorkItemDetailPath("/calendar"), false);
 });
 
 test("tên mục hiện cho người dùng chỉ có chữ, không có số 01–09 (OGS-88)", () => {

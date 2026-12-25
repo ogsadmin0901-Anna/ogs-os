@@ -9139,7 +9139,8 @@
           "ngayHan": "Ngày hạn",
           "gioHan": "Giờ hạn",
           "deTrongGio": "Để trống giờ thì hạn tính đến 23:59",
-          "hanKhongHopLe": "Hạn không hợp lệ"
+          "hanKhongHopLe": "Hạn không hợp lệ",
+          "dinhDang": "ngày/tháng/năm"
         }
       },
       "taskPlanSection": {

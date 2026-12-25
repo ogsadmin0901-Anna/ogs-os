@@ -171,6 +171,16 @@ export function isSpaceSettingsPath(pathname: string): boolean {
   return SPACE_SETTINGS_PATH.test(pathname) && spaceIdOfPath(pathname) !== null;
 }
 
+const WORK_ITEM_DETAIL_PATH = /^\/spaces\/[^/]+\/work-items\/[^/]+\/?$/;
+
+/**
+ * OGS-262: trang chi tiết 1 việc (/spaces/<id>/work-items/<itemId>, không gồm trang con như /spec). Điện thoại: chỉ giữ thanh trên + 1
+ * breadcrumb của trang — ẩn tiêu đề lớn (banner) và thanh tab của space để tên trang không lặp.
+ */
+export function isWorkItemDetailPath(pathname: string): boolean {
+  return WORK_ITEM_DETAIL_PATH.test(pathname) && spaceIdOfPath(pathname) !== null;
+}
+
 /** Id space trên URL (/spaces/<id>/…); null khi không phải trang trong 1 space. */
 export function spaceIdOfPath(pathname: string): string | null {
   const m = SPACE_PATH.exec(pathname);

@@ -17,6 +17,7 @@ import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
+import { displayCode, legacyCode } from "@/lib/work-item-task-code";
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 
 /**
@@ -53,6 +54,7 @@ async function loadSpacePage(spaceId: string, itemId: string) {
 
 export default async function WorkItemDetailPage({ params }: { params: Promise<{ spaceId: string; itemId: string }> }) {
   const t = await getTranslations("app.dashboard.spaces.spaceId.workItems.itemId.page");
+  const tNav = await getTranslations("common.nav");
   const { spaceId, itemId } = await params;
   const session = await requireAuth();
   const creatorOnly = await isFinCreatorSpace(session, spaceId);
@@ -74,7 +76,12 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
   const customerList = customers.map((c: { id: string; name: string; company: string | null }) => ({ id: c.id, name: c.name, company: c.company }));
   const specHtml = (item as unknown as { specHtml: string | null }).specHtml ?? null;
   const taskNumber = (item as unknown as { taskNumber: number | null }).taskNumber;
-  const itemKey = taskNumber && spaceKey ? `${spaceKey}-${taskNumber}` : null;
+  // OGS-262: breadcrumb ghi mã chính TASK-#### (cùng mã với chip đầu panel); mã cũ theo space chỉ còn ở chip phụ. Chưa đánh số TASK → mã cũ.
+  const itemKey = displayCode({ taskCode: (item as unknown as { taskCode?: string | null }).taskCode }, legacyCode(spaceKey, taskNumber || null)) || null;
+  // OGS-262: space Clients (loại CRM) thuộc mục "Khách hàng" (thanh trên, tiêu đề trang) → breadcrumb ghi tên mục, không ghi tên space
+  // "Clients". Link vẫn về trang đầu của space như cũ (không đổi quyền / đích đến).
+  const isClientsSpace = space?.type === "CRM";
+  const crumbLabel = isClientsSpace ? tNav("label.crm") : (space?.name ?? t("space"));
   // OGS-132: Task của staff → form gọn (ẩn cả Interactive Spec); panel tự đổi khi đổi người làm / Admin bấm "Hiện trường nâng cao".
   const initialCompact = isCompactWorkItem(
     { typeName: item.workItemType?.name },
@@ -92,12 +99,12 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5M12 19l-7-7 7-7" />
           </svg>
-          <span>{space?.name ?? t("space")}</span>
+          <span>{crumbLabel}</span>
         </Link>
         {itemKey && (
           <>
             <span className="text-slate-300">/</span>
-            <span className="font-mono text-[11px] font-semibold text-slate-500">{itemKey}</span>
+            <span className="font-mono text-[13px] font-semibold text-slate-500 md:text-[11px]">{itemKey}</span>
           </>
         )}
       </div>
