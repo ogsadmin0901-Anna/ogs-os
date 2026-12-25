@@ -4737,6 +4737,19 @@
         "hoanThanh": "Complete"
       },
       "myTasksView": {
+        "daLuuTru": "Archived “{title}”",
+        "daBoLuuTru": "Unarchived “{title}”",
+        "hoanTac": "Undo",
+        "chuaLuuTruDuoc": "Couldn't archive, please try again",
+        "chuaBoLuuTruDuoc": "Couldn't unarchive, please try again",
+        "daXoaViec": "Deleted {title}",
+        "chuaXoaDuoc": "Couldn't delete the task, please try again",
+        "xoaViecHoi": "Delete {title}?",
+        "xoaViecMoTa": "The task will be deleted permanently and can't be restored. Its checklist is deleted too; child Stories / Tasks are kept and unlinked from it.",
+        "xoaViecConMoTa": "The subtask will be deleted permanently and can't be restored.",
+        "xoa": "Delete",
+        "huy": "Cancel",
+        "dangXoa": "Deleting…",
         "chuaCoViecNao": "No tasks yet",
         "viecDuocGiaoChoBan": "Tasks assigned to you will show here, sorted by deadline. Items awaiting your approval are under the “Awaiting my approval” button. Create a new task to get started.",
         "taoViec": "Create task",
@@ -4869,6 +4882,9 @@
         "viecCon": "Subtask"
       },
       "myWorkPlan": {
+        "statusCancelled": "Cancelled",
+        "statusArchived": "Archived",
+        "khongCoViecNao": "No tasks",
         "cheDoXem": "View mode",
         "ngay": "Day",
         "tuan": "Week",
@@ -4929,6 +4945,11 @@
         "taoViecO": "New task in {name}",
         "chuaCoViecTrongKy": "No tasks in this period.",
         "chuaCoHan": "No due date"
+      },
+      "myTaskSwipe": {
+        "luuTru": "Archive",
+        "boLuuTru": "Unarchive",
+        "xoa": "Delete"
       },
       "myTaskQuick": {
         "dangChoDuyet": "Task is waiting for approval",
@@ -13954,6 +13975,9 @@
     "chiNguoiTaoViecMoiBatTatRiengTu": "Only the task's creator can turn Private on / off",
     "tatRiengTuTruocKhiDoiNguoiTaoViec": "Turn off Private before changing the task's creator",
     "tatRiengTuTruocKhiGiaoChoNguoiKhac": "Turn off Private before assigning to someone else",
+    "viecDangChayDayChuyenChuaXoaDuoc": "This task is running in the AI pipeline, so it can't be deleted yet",
+    "epicChiXoaOTrangChiTiet": "Epics can only be deleted from the task detail page",
+    "chuaXoaDuocViecThuLai": "Couldn't delete the task, please try again",
     "accountIsLocked": "Account is locked",
     "adminAccessRequired": "Admin access required",
     "adminChuaChonSpaceFinance": "The admin hasn't picked a Finance space yet",

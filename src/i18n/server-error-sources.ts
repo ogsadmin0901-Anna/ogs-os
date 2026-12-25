@@ -1473,5 +1473,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   motGiaoDichChiCoTienVaoHoacRa: "Một giao dịch chỉ có Money In hoặc Money Out",
   soTienKhopPhaiLonHonKhong: "Amount matched phải lớn hơn 0",
   khongTimThayChungTuDoiSoat: "Không tìm thấy chứng từ {code} — Doc Type INV / EXP phải là hóa đơn / khoản chi có thật",
+  viecDangChayDayChuyenChuaXoaDuoc: "Việc đang chạy trong dây chuyền AI nên chưa xoá được",
+  epicChiXoaOTrangChiTiet: "Epic chỉ xoá được ở trang chi tiết việc",
+  chuaXoaDuocViecThuLai: "Chưa xoá được việc, vui lòng thử lại",
   dongLienKetCuChiSuaGhiChu: "Dòng chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
 };

@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { CalendarArrowUp, ExternalLink, LoaderCircle, X } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarArrowUp, ExternalLink, LoaderCircle, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { WorkItemStatus } from "@prisma/client";
@@ -30,7 +30,7 @@ import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 
 // OGS-189 — tấm ⋯ trên dòng việc (máy tính: hộp nổi giữa màn; điện thoại: tấm từ dưới lên): tên việc + Không gian, Trạng thái (6 giá trị),
 // Ưu tiên P0 / P1 / P2, Ngày (hạn, giữ giờ). Nút: Lưu ("Đã lưu.") · Dời sang ngày mai (máy chủ tính — src/lib/my-task-quick-model.ts) ·
-// Mở chi tiết · Đóng. Lưu qua updateWorkItem / updateSubItem (quyền sửa việc, khoá Chờ duyệt → Hoàn thành của OGS-172, luật minh chứng,
+// Mở chi tiết · Đóng · OGS-270: Lưu trữ / Bỏ lưu trữ + Xoá (theo quyền — cờ canDelete; màn cha hỏi xác nhận rồi xoá). Lưu qua updateWorkItem / updateSubItem (quyền sửa việc, khoá Chờ duyệt → Hoàn thành của OGS-172, luật minh chứng,
 // Tạm hoãn cần lý do — đều ở máy chủ). QuickSheetShell dùng chung cho form Việc mới.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
@@ -144,6 +144,8 @@ export function MyTaskQuickSheet({
   readOnlyOpen,
   onClose,
   onSaved,
+  onArchive,
+  onDelete,
 }: {
   entry: MyWorkEntry;
   mobile: boolean;
@@ -151,8 +153,13 @@ export function MyTaskQuickSheet({
   readOnlyOpen: boolean;
   onClose: () => void;
   onSaved: (entry: MyWorkEntry, saved: QuickSheetSaved) => void;
+  /** OGS-270: Lưu trữ (true) / Bỏ lưu trữ (false) — riêng người xem. Thiếu = không có nút. */
+  onArchive?: (entry: MyWorkEntry, archived: boolean) => void;
+  /** OGS-270: bấm Xoá (chỉ khi entry.canDelete) → màn cha mở hộp xác nhận. */
+  onDelete?: (entry: MyWorkEntry) => void;
 }) {
   const t = useTranslations("components.myTasks.myTaskQuick");
+  const tSwipe = useTranslations("components.myTasks.myTaskSwipe");
   const router = useRouter();
   const spaceLabel = useSpaceLabel();
   const ids = { status: useId(), priority: useId(), date: useId(), time: useId(), reason: useId() };
@@ -279,6 +286,40 @@ export function MyTaskQuickSheet({
           <button type="button" onClick={onClose} disabled={busy !== null} className={cn(QUICK_SECONDARY, !mobile && "ml-auto")}>
             {t("dong")}
           </button>
+          {(onArchive || (onDelete && entry.canDelete)) && (
+            <div className={cn("flex gap-2 border-t border-slate-100 pt-2", mobile ? "col-span-2" : "w-full")} data-quick-archive-row>
+              {onArchive && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onArchive(entry, !entry.archived);
+                  }}
+                  disabled={busy !== null}
+                  className={cn(QUICK_SECONDARY, "flex-1")}
+                  data-quick-archive={entry.archived ? "unarchive" : "archive"}
+                >
+                  {entry.archived ? <ArchiveRestore size={14} aria-hidden /> : <Archive size={14} aria-hidden />}
+                  {entry.archived ? tSwipe("boLuuTru") : tSwipe("luuTru")}
+                </button>
+              )}
+              {onDelete && entry.canDelete && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onDelete(entry);
+                  }}
+                  disabled={busy !== null}
+                  className={cn(QUICK_SECONDARY, "flex-1 border-red-200 text-red-700 hover:bg-red-50")}
+                  data-quick-delete
+                >
+                  <Trash2 size={14} aria-hidden />
+                  {tSwipe("xoa")}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       }
     >

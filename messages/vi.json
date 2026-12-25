@@ -4737,6 +4737,19 @@
         "hoanThanh": "Hoàn thành"
       },
       "myTasksView": {
+        "daLuuTru": "Đã lưu trữ “{title}”",
+        "daBoLuuTru": "Đã bỏ lưu trữ “{title}”",
+        "hoanTac": "Hoàn tác",
+        "chuaLuuTruDuoc": "Chưa lưu trữ được, vui lòng thử lại",
+        "chuaBoLuuTruDuoc": "Chưa bỏ lưu trữ được, vui lòng thử lại",
+        "daXoaViec": "Đã xoá {title}",
+        "chuaXoaDuoc": "Chưa xoá được việc, vui lòng thử lại",
+        "xoaViecHoi": "Xoá {title}?",
+        "xoaViecMoTa": "Việc sẽ bị xoá vĩnh viễn, không khôi phục được. Danh sách việc con nhỏ bị xoá theo; các việc con riêng được giữ lại và chỉ gỡ khỏi việc này.",
+        "xoaViecConMoTa": "Việc con sẽ bị xoá vĩnh viễn, không khôi phục được.",
+        "xoa": "Xoá",
+        "huy": "Huỷ",
+        "dangXoa": "Đang xoá…",
         "chuaCoViecNao": "Chưa có việc nào",
         "viecDuocGiaoChoBan": "Việc được giao cho bạn sẽ hiện ở đây, xếp theo hạn. Việc chờ bạn duyệt nằm ở nút “Chờ tôi duyệt”. Tạo việc mới để bắt đầu.",
         "taoViec": "Tạo việc",
@@ -4869,6 +4882,9 @@
         "viecCon": "Việc con"
       },
       "myWorkPlan": {
+        "statusCancelled": "Đã hủy",
+        "statusArchived": "Đã lưu trữ",
+        "khongCoViecNao": "Không có việc nào",
         "cheDoXem": "Chế độ xem",
         "ngay": "Ngày",
         "tuan": "Tuần",
@@ -4929,6 +4945,11 @@
         "taoViecO": "Tạo việc ở {name}",
         "chuaCoViecTrongKy": "Chưa có việc trong kỳ này.",
         "chuaCoHan": "Chưa có hạn"
+      },
+      "myTaskSwipe": {
+        "luuTru": "Lưu trữ",
+        "boLuuTru": "Bỏ lưu trữ",
+        "xoa": "Xoá"
       },
       "myTaskQuick": {
         "dangChoDuyet": "Việc đang chờ duyệt",
@@ -13954,6 +13975,9 @@
     "chiNguoiTaoViecMoiBatTatRiengTu": "Chỉ người tạo việc mới bật / tắt được Riêng tư",
     "tatRiengTuTruocKhiDoiNguoiTaoViec": "Tắt Riêng tư trước khi đổi người tạo việc",
     "tatRiengTuTruocKhiGiaoChoNguoiKhac": "Tắt Riêng tư trước khi giao cho người khác",
+    "viecDangChayDayChuyenChuaXoaDuoc": "Việc đang chạy trong dây chuyền AI nên chưa xoá được",
+    "epicChiXoaOTrangChiTiet": "Nhóm việc chỉ xoá được ở trang chi tiết việc",
+    "chuaXoaDuocViecThuLai": "Chưa xoá được việc, vui lòng thử lại",
     "accountIsLocked": "Tài khoản đã bị khoá",
     "adminAccessRequired": "Cần quyền quản trị",
     "adminChuaChonSpaceFinance": "Quản trị viên chưa chọn không gian Tài chính",

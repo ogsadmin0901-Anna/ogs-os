@@ -8,6 +8,9 @@ import { toast } from "sonner";
 import { ArrowRight, CheckCircle2, Plus } from "lucide-react";
 import { ALL_WORK_PATH, allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { getMyTaskDayMarks, getMyTasks } from "@/actions/my-tasks";
+import { deleteMyTask, setMyTaskArchived } from "@/actions/my-task-archive";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import type { SwipeControls } from "./my-task-swipe";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { MyTaskDayMarks, MyWorkData, MyWorkEntry, MyWorkScope, MyWorkSide } from "@/lib/my-work-types";
 import type { TaskStatusChange } from "@/components/spaces/calendar/use-task-detail";
@@ -86,6 +89,9 @@ import { useOnParentClosed } from "@/components/parent-close/parent-close-store"
 // OGS-189: ô tick trên dòng / thẻ việc (thay nút Hoàn thành 1 chạm) · nút ⋯ → tấm sửa nhanh (Trạng thái, Ưu tiên, Ngày, Dời sang ngày mai,
 // Mở chi tiết) · "+ Việc mới" ở đầu màn và nút + của nhóm Không gian → form nhanh (my-task-quick-create.tsx); Không gian khách → form Tạo
 // việc đầy đủ (QuickCreateDialog). Đổi trạng thái → đổi tại chỗ (statusOverride) để 4 ô số / tiến độ / số Không gian đổi ngay, rồi tải lại.
+// OGS-270: 6 ô lọc (+ Đã hủy, Đã lưu trữ; Tất cả không gồm 2 nhóm này) · Lưu trữ / Bỏ lưu trữ (riêng người xem) và Xoá (theo quyền, hộp xác
+// nhận) — trượt trái trên thẻ điện thoại (my-task-swipe.tsx) + tấm ⋯. Lưu trữ đổi tại chỗ (archiveOverride: thẻ biến ngay, lỗi thì trở lại),
+// xoá xong ẩn ngay (removedKeys) rồi tải lại; lỗi (đang chạy dây chuyền AI…) → báo lỗi, thẻ còn nguyên.
 
 const MOBILE_QUERY = "(max-width: 900px)";
 
@@ -209,6 +215,14 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
   const [section, setSection] = useState<MyWorkSection>("tasks");
   /** Việc vừa bấm Hoàn thành — ẩn ngay trong lúc chờ tải lại (entryKey). */
   const [completedKeys, setCompletedKeys] = useState<ReadonlySet<string>>(new Set());
+  /** OGS-270: lưu trữ / bỏ lưu trữ vừa bấm (entryKey → đã lưu trữ?) trong lúc chờ tải lại. */
+  const [archiveOverride, setArchiveOverride] = useState<ReadonlyMap<string, boolean>>(new Map());
+  /** OGS-270: việc vừa xoá — ẩn ngay trong lúc chờ tải lại. */
+  const [removedKeys, setRemovedKeys] = useState<ReadonlySet<string>>(new Set());
+  /** OGS-270: thẻ đang trượt mở (mỗi lần 1 thẻ) · việc đang chờ xác nhận xoá. */
+  const [swipeOpenKey, setSwipeOpenKey] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<MyWorkEntry | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const requestRef = useRef(0);
   const today = data.today;
 
@@ -222,6 +236,8 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
         setData(loaded);
         setCompletedKeys(new Set());
         setStatusOverride(new Map());
+        setArchiveOverride(new Map());
+        setRemovedKeys(new Set());
         setLoad({ status: "ready" });
       })
       .catch((err: unknown) => {
@@ -325,12 +341,15 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
   const entries = useMemo(
     () =>
       filterByAssigneeKind(data.entries, wk.kind, wk.kindOf)
-        .filter((e) => !completedKeys.has(entryKey(e)))
+        .filter((e) => !completedKeys.has(entryKey(e)) && !removedKeys.has(entryKey(e)))
         .map((e) => {
-          const status = statusOverride.get(entryKey(e));
-          return status && status !== e.status ? { ...e, status } : e;
+          const key = entryKey(e);
+          const status = statusOverride.get(key);
+          const archived = archiveOverride.get(key);
+          if ((!status || status === e.status) && (archived === undefined || archived === (e.archived === true))) return e;
+          return { ...e, ...(status ? { status } : {}), ...(archived !== undefined ? { archived } : {}) };
         }),
-    [data.entries, wk.kind, wk.kindOf, completedKeys, statusOverride],
+    [data.entries, wk.kind, wk.kindOf, completedKeys, removedKeys, statusOverride, archiveOverride],
   );
   const now = useMemo(() => new Date(data.loadedAt), [data.loadedAt]);
   // Dữ liệu đang hiện là của chế độ / ngày nào (trong lúc tải chế độ mới vẫn giữ dữ liệu cũ).
@@ -464,6 +483,67 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
   );
   const closeQuickSheet = useCallback(() => setQuickEntry(null), []);
 
+  // ---------- OGS-270: Lưu trữ / Xoá ----------
+  const forgetArchive = useCallback((key: string) => {
+    setArchiveOverride((current) => {
+      const next = new Map(current);
+      next.delete(key);
+      return next;
+    });
+  }, []);
+  /** Lưu trữ (archived = true) / Bỏ lưu trữ: thẻ rời ô đang xem ngay, máy chủ lỗi → trở lại + báo lỗi. Thông báo có nút Hoàn tác. */
+  const toggleArchiveRef = useRef<(entry: MyWorkEntry, archived: boolean) => void>(() => {});
+  const toggleArchive = useCallback(
+    (entry: MyWorkEntry, archived: boolean) => {
+      const key = entryKey(entry);
+      setSwipeOpenKey(null);
+      setArchiveOverride((current) => new Map(current).set(key, archived));
+      setMyTaskArchived({ kind: entry.kind, id: entry.id, archived })
+        .then(() => {
+          toast.success(archived ? t("daLuuTru", { title: entry.title }) : t("daBoLuuTru", { title: entry.title }), {
+            action: { label: t("hoanTac"), onClick: () => toggleArchiveRef.current(entry, !archived) },
+          });
+          reload(true);
+        })
+        .catch((err: unknown) => {
+          forgetArchive(key);
+          toast.error(actionErrorMessage(err, archived ? t("chuaLuuTruDuoc") : t("chuaBoLuuTruDuoc")));
+        });
+    },
+    [forgetArchive, reload, t],
+  );
+  useEffect(() => {
+    toggleArchiveRef.current = toggleArchive;
+  }, [toggleArchive]);
+  const cancelDelete = useCallback(() => {
+    if (deleteBusy) return;
+    setDeleting(null);
+    setSwipeOpenKey(null);
+  }, [deleteBusy]);
+  const confirmDelete = useCallback(async () => {
+    if (!deleting || deleteBusy) return;
+    const entry = deleting;
+    setDeleteBusy(true);
+    try {
+      await deleteMyTask({ kind: entry.kind, id: entry.id });
+      setRemovedKeys((current) => new Set(current).add(entryKey(entry)));
+      toast.success(t("daXoaViec", { title: entry.key ?? entry.title }));
+      if (opened && entryKey(opened) === entryKey(entry)) setOpened(null);
+      reload(true);
+    } catch (err) {
+      // Máy chủ chặn (đang chạy dây chuyền AI, thiếu quyền…) → báo lỗi, thẻ còn nguyên (trượt về chỗ cũ).
+      toast.error(actionErrorMessage(err, t("chuaXoaDuoc")));
+    } finally {
+      setDeleteBusy(false);
+      setDeleting(null);
+      setSwipeOpenKey(null);
+    }
+  }, [deleting, deleteBusy, opened, reload, t]);
+  const swipe = useMemo<SwipeControls>(
+    () => ({ openKey: swipeOpenKey, setOpenKey: setSwipeOpenKey, onArchive: toggleArchive, onDelete: setDeleting }),
+    [swipeOpenKey, toggleArchive],
+  );
+
   const onCreated = useCallback(() => {
     toast.success(t("daTaoViec"));
     reload(true);
@@ -497,8 +577,11 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
 
   const listError = load.status === "error" ? load.message : null;
   const planLoad = load.status;
-  const isEmpty = basePlan.counts.all === 0 && basePlan.noDeadline.length === 0;
+  // OGS-270: ô Đã hủy / Đã lưu trữ đang chọn → không dùng màn trống "Tạo việc" (Tất cả trống không có nghĩa là 2 ô này trống).
+  const hiddenCell = filters.status === "cancelled" || filters.status === "archived";
+  const isEmpty = basePlan.counts.all === 0 && basePlan.noDeadline.length === 0 && !hiddenCell;
   const noResults = plan.entries.length === 0 && plan.noDeadline.length === 0;
+  const onlyCellFilter = filters.priorities.length === 0 && filters.workspace === null && search.trim() === "";
 
   /** Trạng thái chung (tải / lỗi / trống / không khớp) — null = có dữ liệu để vẽ. */
   let stateBlock: ReactNode = null;
@@ -509,6 +592,7 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
   else if (dayGroupsOwnEmpty) stateBlock = null;
   else if (data.entries.length === 0 || isEmpty) stateBlock = <EmptyState onCreate={() => openCreate()} view={shownView} />;
   else if (entries.length === 0) stateBlock = <WorkKindEmpty kind={wk.kind} className="rounded-xl border border-dashed border-slate-200 bg-white" />;
+  else if (noResults && hiddenCell && onlyCellFilter) stateBlock = <ScreenEmpty title={tPlan("khongCoViecNao")} />;
   else if (noResults) stateBlock = <ScreenNoResults hint={tPlan("khongCoViecKhopKy")} onClear={clearFilters} />;
 
   const showAssignee = data.scope !== "mine";
@@ -603,6 +687,7 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
           onCreate={openCreate}
           complete={completeHandlers}
           onMore={setQuickEntry}
+          swipe={swipe}
         />
       )}
       {cappedNote}
@@ -700,8 +785,22 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
           readOnlyOpen={readOnlyOpen}
           onClose={closeQuickSheet}
           onSaved={onQuickSaved}
+          onArchive={toggleArchive}
+          onDelete={setDeleting}
         />
       )}
+      <ConfirmDialog
+        open={deleting !== null}
+        title={deleting ? t("xoaViecHoi", { title: deleting.key ?? deleting.title }) : ""}
+        description={deleting ? (deleting.kind === "subtask" ? t("xoaViecConMoTa") : t("xoaViecMoTa")) : undefined}
+        confirmLabel={t("xoa")}
+        cancelLabel={t("huy")}
+        busy={deleteBusy}
+        busyLabel={t("dangXoa")}
+        variant="danger"
+        onConfirm={() => void confirmDelete()}
+        onCancel={cancelDelete}
+      />
       {isMobile && opened ? (
         <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} complete={completeHandlers} />
       ) : (
