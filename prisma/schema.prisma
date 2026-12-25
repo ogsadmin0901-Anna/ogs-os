@@ -1028,6 +1028,9 @@ model Idea {
   /// Spec Agent PO viết (Markdown) — Approved thì thành mô tả work item.
   specMd       String?       @db.Text
   specAt       DateTime?     @db.Timestamptz()
+  /// Hộp góp ý (OGS-265): lúc 1 CEO/Admin mở góp ý lần đầu — tính chung cho mọi CEO/Admin; null = chưa xem (số chưa xem). SQL
+  /// prisma/sql/2026-12-25-ogs265-feedback-seen.sql.
+  seenAt       DateTime?     @db.Timestamptz()
 
   workItems WorkItem[]    @relation("WorkItemIdea")
   insights  IdeaInsight[]

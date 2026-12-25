@@ -133,13 +133,18 @@ export function parseAttendanceTab(raw: string | string[] | undefined | null): A
 export const FEEDBACK_TABS = ["send", "mine", "inbox", "admin"] as const;
 export type FeedbackTab = (typeof FEEDBACK_TABS)[number];
 
-/** Admin chỉ CEO; 3 tab còn lại mọi người đăng nhập. */
-export function feedbackTabAllowed(tab: FeedbackTab, role: V63Role | null): boolean {
-  return tab !== "admin" || v63HasRole(role, "ceo");
+/**
+ * Gửi góp ý + Góp ý của tôi: mọi người đăng nhập. Hộp góp ý (OGS-265): chỉ CEO/Admin = vai CEO V6.3 hoặc quyền ADMIN hệ thống
+ * (`systemAdmin`). Quản trị: chỉ CEO.
+ */
+export function feedbackTabAllowed(tab: FeedbackTab, role: V63Role | null, systemAdmin = false): boolean {
+  if (tab === "admin") return v63HasRole(role, "ceo");
+  if (tab === "inbox") return systemAdmin || v63HasRole(role, "ceo");
+  return true;
 }
 
-export function visibleFeedbackTabs(role: V63Role | null): FeedbackTab[] {
-  return FEEDBACK_TABS.filter((t) => feedbackTabAllowed(t, role));
+export function visibleFeedbackTabs(role: V63Role | null, systemAdmin = false): FeedbackTab[] {
+  return FEEDBACK_TABS.filter((t) => feedbackTabAllowed(t, role, systemAdmin));
 }
 
 export function parseFeedbackTab(raw: string | string[] | undefined | null): FeedbackTab {

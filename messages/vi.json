@@ -3000,7 +3000,8 @@
       "gui": "Gửi",
       "guiFeedback": "Gửi phản hồi",
       "guiPhanHoi": "Gửi phản hồi",
-      "daGuiFeedbackCamOn": "Đã gửi phản hồi, cảm ơn bạn!"
+      "daGuiFeedbackCamOn": "Đã gửi phản hồi, cảm ơn bạn!",
+      "daGuiToiAdmin": "Đã gửi tới Admin"
     },
     "feedback": {
       "assigneeAvatars": {
@@ -3233,6 +3234,42 @@
         "create": "Tạo “{query}”",
         "khongCoKetQua": "Không có kết quả",
         "clear": "Bỏ chọn"
+      },
+      "feedbackBox": {
+        "statusAll": "Tất cả",
+        "status": {
+          "new": "Mới",
+          "in_progress": "Đang xử lý",
+          "done": "Đã xong",
+          "rejected": "Không làm"
+        },
+        "kinds": {
+          "US": "Yêu cầu người dùng",
+          "BUG": "Lỗi",
+          "IDEA": "Ý tưởng"
+        },
+        "filterLabel": "Lọc theo trạng thái",
+        "unseenCount": "{count} chưa xem",
+        "unseen": "chưa xem",
+        "listLabel": "Danh sách góp ý",
+        "emptyMineTitle": "Bạn chưa gửi góp ý nào",
+        "emptyMineHint": "Góp ý bạn gửi sẽ hiện ở đây kèm trạng thái xử lý.",
+        "sendFirst": "Gửi góp ý",
+        "emptyInboxTitle": "Chưa có góp ý nào",
+        "emptyInboxHint": "Góp ý nhân viên gửi sẽ hiện ở đây.",
+        "noResults": "Không có góp ý ở trạng thái này",
+        "notFound": "Không tìm thấy góp ý này",
+        "notFoundHint": "Góp ý không tồn tại, đã bị xoá hoặc bạn không có quyền xem.",
+        "selectHint": "Chọn một góp ý để xem chi tiết",
+        "back": "Quay lại danh sách",
+        "sentBy": "Người gửi",
+        "sentAt": "Ngày gửi",
+        "kind": "Loại",
+        "seenAt": "Đã xem lúc",
+        "workItem": "Việc đã tạo",
+        "noDescription": "Không có mô tả",
+        "openOnBoard": "Mở trên bảng Khám phá",
+        "markSeenFailed": "Chưa đánh dấu đã xem được, thử lại"
       }
     },
     "filters": {

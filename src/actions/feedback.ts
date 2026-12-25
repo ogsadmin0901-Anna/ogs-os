@@ -41,6 +41,7 @@ import {
   visibleFeedbackTargets,
   type FeedbackTargetRef,
 } from "@/lib/feedback-targets";
+import { feedbackBoxWhere, isFeedbackAdmin, loadFeedbackBox, notifyFeedbackAdmins, FEEDBACK_INBOX_DENIED, type FeedbackBoxItem } from "@/lib/feedback-box";
 
 // Bảng Feedback (tab Discovery của space phát triển + DISCOVERY_BOARD_SPACE_KEYS). Quyền theo vai trò của space
 // (docs/SPACE-ROLES.md — cờ UI cùng luật: getFeedbackPermissions ở @/lib/feedback-space):
@@ -232,7 +233,44 @@ export async function createFeedback(data: {
     select: { id: true },
   });
   revalidateFeedback(target.space.id);
+  if (!data.spaceId) {
+    // Góp ý từ nút góc màn hình / tab "Gửi góp ý" (OGS-265): báo mọi CEO/Admin ở chuông (trừ người gửi), hiện ngay trong "Góp ý của tôi".
+    await notifyFeedbackAdmins({ id: created.id, title: title.slice(0, 200), description, senderId: session.user.id, senderName: session.user.name ?? null });
+    revalidatePath("/feedback");
+  }
   return { id: created.id, spaceId: target.space.id };
+}
+
+// ── Góp ý của tôi + Hộp góp ý (OGS-265 — trang /feedback) ────────────────────────────
+// Phạm vi = góp ý gửi tới Admin (dự án nhận phản hồi, space phát triển / QMSDEV, góp ý cũ chưa gắn space) — lib/feedback-box.ts.
+// Trạng thái hộp quy đổi từ trạng thái Discovery (lib/feedback-box-model.ts), không đổi dữ liệu.
+
+/** Góp ý của chính người đang đăng nhập, mới nhất trước. Nhân viên không bao giờ nhận góp ý của người khác qua action này. */
+export async function getMyFeedback(): Promise<FeedbackBoxItem[]> {
+  const session = await requireAuth();
+  return loadFeedbackBox(session, { createdById: session.user.id });
+}
+
+/** Mọi góp ý trong Hộp góp ý — chỉ CEO/Admin (người khác → ActionError, không trả dữ liệu). */
+export async function getFeedbackInbox(): Promise<FeedbackBoxItem[]> {
+  const session = await requireAuth();
+  if (!(await isFeedbackAdmin(session))) throw new ActionError(FEEDBACK_INBOX_DENIED);
+  return loadFeedbackBox(session);
+}
+
+/**
+ * CEO/Admin mở 1 góp ý trong Hộp góp ý → đánh dấu đã xem (tính chung cho mọi CEO/Admin, chỉ ghi lần đầu). Không phải CEO/Admin → ActionError;
+ * id không có / ngoài hộp → "không tồn tại".
+ */
+export async function markFeedbackSeen(id: string): Promise<{ seen: boolean }> {
+  const feedbackId = assertId(id, "Mã góp ý");
+  const session = await requireAuth();
+  if (!(await isFeedbackAdmin(session))) throw new ActionError(FEEDBACK_INBOX_DENIED);
+  const where = await feedbackBoxWhere();
+  const { count } = await db.idea.updateMany({ where: { AND: [where, { id: feedbackId, seenAt: null }] }, data: { seenAt: new Date() } });
+  if (count === 0 && (await db.idea.count({ where: { AND: [where, { id: feedbackId }] } })) === 0) throw new ActionError(FEEDBACK_NOT_FOUND);
+  if (count > 0) revalidatePath("/feedback");
+  return { seen: count > 0 };
 }
 
 /** projectId: chỉ feedback gắn dự án đó (tab Discovery của trang dự án — EXC-1563); không có → cả bảng của space. */
