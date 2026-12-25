@@ -16,6 +16,8 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "common.finContractStatus.REVIEW",
   // OGS-254: câu mô tả trang Thông báo đúng nguyên văn Mockup V6.3 — "Chuông trong app. Push điện thoại là tùy chọn."
   "app.dashboard.notifications.page.moTa",
+  // OGS-265: chữ xác nhận gửi góp ý đúng nguyên văn spec — "Đã gửi tới Admin".
+  "components.feedbackWidget.daGuiToiAdmin",
 ]);
 
 /**

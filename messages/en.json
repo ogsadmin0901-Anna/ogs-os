@@ -3000,7 +3000,8 @@
       "gui": "Submit",
       "guiFeedback": "Send feedback",
       "guiPhanHoi": "Send feedback",
-      "daGuiFeedbackCamOn": "Feedback sent, thank you!"
+      "daGuiFeedbackCamOn": "Feedback sent, thank you!",
+      "daGuiToiAdmin": "Sent to Admin"
     },
     "feedback": {
       "assigneeAvatars": {
@@ -3233,6 +3234,42 @@
         "create": "Create “{query}”",
         "khongCoKetQua": "No results",
         "clear": "Clear"
+      },
+      "feedbackBox": {
+        "statusAll": "All",
+        "status": {
+          "new": "New",
+          "in_progress": "In progress",
+          "done": "Done",
+          "rejected": "Won't do"
+        },
+        "kinds": {
+          "US": "User story",
+          "BUG": "Bug",
+          "IDEA": "Idea"
+        },
+        "filterLabel": "Filter by status",
+        "unseenCount": "{count} unread",
+        "unseen": "unread",
+        "listLabel": "Feedback list",
+        "emptyMineTitle": "You haven't sent any feedback yet",
+        "emptyMineHint": "Feedback you send will show here with its status.",
+        "sendFirst": "Send feedback",
+        "emptyInboxTitle": "No feedback yet",
+        "emptyInboxHint": "Feedback from staff will show here.",
+        "noResults": "No feedback with this status",
+        "notFound": "Feedback not found",
+        "notFoundHint": "This feedback doesn't exist, was deleted, or you can't view it.",
+        "selectHint": "Select feedback to see details",
+        "back": "Back to list",
+        "sentBy": "Sent by",
+        "sentAt": "Sent on",
+        "kind": "Type",
+        "seenAt": "Read at",
+        "workItem": "Work item",
+        "noDescription": "No description",
+        "openOnBoard": "Open on Discovery board",
+        "markSeenFailed": "Couldn't mark as read, try again"
       }
     },
     "filters": {

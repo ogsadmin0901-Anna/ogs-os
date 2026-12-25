@@ -19,6 +19,8 @@ import {
 } from "@/lib/feedback-po";
 import { feedbackBoardSpaceKeys } from "@/lib/feedback-space";
 import { FEEDBACK_SCALE_DEFAULTS, FEEDBACK_SCALE_KEYS, type FeedbackScaleKey } from "@/lib/feedback-scales";
+import { isFeedbackAdmin, loadFeedbackBox } from "@/lib/feedback-box";
+import { feedbackBoxCounts, parseFeedbackBoxFilter } from "@/lib/feedback-box-model";
 
 // Bảng Feedback cho Agent PO (docs/superpowers/specs/2026-11-11-feedback-po-score-design.md):
 //  - GET /feedback?scope=score — "hàng chấm": mục trên bảng Feedback chưa quyết, chưa ai chấm, hoặc bot chấm lần cuối mà NGƯỜI bình
@@ -184,7 +186,7 @@ export async function listFeedbackForAgent(
   opts: { scope: string | null; spaceKey?: string; limit: string | null; canPlan: boolean },
 ) {
   assertCanPlan(opts.canPlan);
-  if (opts.scope !== "score") throw new AgentApiError(400, `scope phải là "score"`);
+  if (opts.scope !== "score") throw new AgentApiError(400, `scope phải là "score" hoặc "inbox"`);
   let limit: number;
   try {
     limit = parseFeedbackLimit(opts.limit);
@@ -199,6 +201,40 @@ export async function listFeedbackForAgent(
   const items = ids.flatMap((id) => byId.get(id) ?? []).map(toApiItem);
   const scales = await scalesOf([...new Set(items.map((it) => it.space).filter(Boolean))]);
   return { items, scales };
+}
+
+/**
+ * GET /api/agent/v1/feedback?scope=inbox[&box=new,in_progress,done,rejected][&limit=N] — Hộp góp ý (OGS-265) cho agent chia thành việc.
+ * Chỉ token canPlan hoặc tài khoản CEO/Admin (403). `box` = trạng thái hộp (quy đổi từ trạng thái Discovery — lib/feedback-box-model.ts),
+ * nhiều giá trị cách nhau dấu phẩy; trống = mọi trạng thái; sai → 400. Mới nhất trước. Đọc không đánh dấu đã xem.
+ * → { items: [{ id, space, kind, status, box, title, description, reporter, createdAt, seenAt, workItem }], counts: { all, unseen, new,
+ *    in_progress, done, rejected } } (counts tính trên cả hộp, trước khi lọc).
+ */
+export async function listFeedbackInboxForAgent(session: AuthzSession, opts: { box: string | null; limit: string | null; canPlan: boolean }) {
+  if (!opts.canPlan && !(await isFeedbackAdmin(session))) throw new AgentApiError(403, "Chỉ token canPlan hoặc tài khoản CEO/Admin đọc được Hộp góp ý");
+  let limit: number;
+  let boxes: ReturnType<typeof parseFeedbackBoxFilter>;
+  try {
+    limit = parseFeedbackLimit(opts.limit);
+    boxes = parseFeedbackBoxFilter(opts.box);
+  } catch (err) {
+    throw new AgentApiError(400, err instanceof Error ? err.message : "Tham số không hợp lệ");
+  }
+  const all = await loadFeedbackBox(session);
+  const items = (boxes ? all.filter((it) => boxes.includes(it.box)) : all).slice(0, limit).map((it) => ({
+    id: it.id,
+    space: it.space?.key ?? "",
+    kind: it.kind,
+    status: it.status,
+    box: it.box,
+    title: it.title,
+    description: it.description ? clip(htmlToText(it.description), DESCRIPTION_MAX) : "",
+    reporter: it.sender.name,
+    createdAt: it.createdAt,
+    seenAt: it.seenAt,
+    workItem: it.workItem?.code ?? null,
+  }));
+  return { items, counts: feedbackBoxCounts(all) };
 }
 
 /** Số mục hàng chấm cho /pending (`feedback`) — 0 nếu không phải token canPlan của bot làm. */

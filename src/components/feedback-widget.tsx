@@ -60,7 +60,8 @@ interface FeedbackFormPanelProps {
 export function FeedbackFormPanel({ open, onClose, spaceId, title: headingProp, successMessage: successMessageProp, products, projectId, cornerRight = FAB_EDGE, inline = false }: FeedbackFormPanelProps) {
   const tr = useTranslations("components.feedbackWidget");
   const heading = headingProp ?? tr("guiPhanHoi");
-  const successMessage = successMessageProp ?? tr("daGuiFeedbackCamOn");
+  // Nút góc màn hình / tab "Gửi góp ý" (không spaceId) → "Đã gửi tới Admin" (OGS-265: CEO/Admin nhận thông báo).
+  const successMessage = successMessageProp ?? (spaceId ? tr("daGuiFeedbackCamOn") : tr("daGuiToiAdmin"));
   const [type, setType] = useState<FeedbackType>("US");
   const [title, setTitle] = useState("");
   const [titleError, setTitleError] = useState(false);
