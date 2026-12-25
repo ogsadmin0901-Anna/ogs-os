@@ -2,19 +2,25 @@ import "server-only";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { isPushConfigured, sendPush } from "@/lib/push/fcm";
-import { planChatPush, type ChatPushCandidate, type ChatPushMessage } from "@/lib/push/chat-push-model";
-import { getUserGrants } from "@/lib/rbac/can";
-import { PROJECT_AREA_SPACE_TYPES, canViewProjectArea, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
+import { planChatPush, type ChatPushCandidate } from "@/lib/push/chat-push-model";
+import { loadChatPushMessage, projectAreaReaders } from "@/lib/push/chat-push-data";
+import { pushChatWebMessage } from "@/lib/push/chat-web-push";
 
 // Gửi thông báo đẩy cho 1 tin chat vừa tạo (EXC-1436) — gọi từ sendMessage (src/actions/chat.ts) SAU khi trả lời người gửi (after()),
 // nên chậm / lỗi FCM không làm chậm hay hỏng việc gửi tin. Ai nhận: lib/push/chat-push-model.ts. Mã FCM hỏng → xoá thiết bị.
 
-const THREAD_USERS_MAX = 100;
 const SEND_CONCURRENCY = 20;
 
-/** Xếp lịch đẩy cho tin `messageId` (không chờ). Ngoài request (script / job) → chạy nền luôn. */
+/**
+ * Xếp lịch đẩy cho tin `messageId` (không chờ). Ngoài request (script / job) → chạy nền luôn. Gửi cả 2 đường: FCM cho Ogs OS App
+ * (giữ nguyên như cũ) và Web Push cho trình duyệt / app thêm vào màn hình chính (OGS-266 — lib/push/chat-web-push.ts).
+ */
 export function queueChatPush(messageId: string): void {
-  const run = () => pushChatMessage(messageId).catch((err) => console.error("[push] chat push failed:", err));
+  const run = () =>
+    Promise.all([
+      pushChatMessage(messageId).catch((err) => console.error("[push] chat push failed:", err)),
+      pushChatWebMessage(messageId).catch((err) => console.error("[web-push] chat push failed:", err)),
+    ]);
   try {
     after(run);
   } catch {
@@ -22,52 +28,9 @@ export function queueChatPush(messageId: string): void {
   }
 }
 
-async function loadMessage(messageId: string): Promise<ChatPushMessage | null> {
-  const msg = await db.chatMessage.findUnique({
-    where: { id: messageId },
-    select: {
-      id: true,
-      content: true,
-      channelId: true,
-      parentId: true,
-      author: { select: { id: true, name: true, avatarUrl: true } },
-      channel: { select: { name: true, type: true } },
-      attachments: { select: { kind: true } },
-      parent: { select: { authorId: true, replies: { select: { authorId: true }, distinct: ["authorId"], take: THREAD_USERS_MAX } } },
-    },
-  });
-  if (!msg) return null;
-  return {
-    id: msg.id,
-    channelId: msg.channelId,
-    channelName: msg.channel.name,
-    channelType: msg.channel.type,
-    parentId: msg.parentId,
-    content: msg.content,
-    author: msg.author,
-    attachments: msg.attachments,
-    ...(msg.parent && { threadUserIds: [...new Set([msg.parent.authorId, ...msg.parent.replies.map((r) => r.authorId)])] }),
-  };
-}
-
-/**
- * OGS-146: kênh gắn dự án thuộc khu "Dự án & Công việc" → chỉ người có quyền xem khu đó (bot luôn có) được nhận đẩy. Kênh khác → null
- * (không lọc thêm).
- */
-async function projectAreaReaders(channelId: string, userIds: readonly string[]): Promise<Set<string> | null> {
-  const channel = await db.chatChannel.findUnique({
-    where: { id: channelId },
-    select: { project: { select: { space: { select: { type: true } } } } },
-  });
-  if (!isSpaceTypeBlocked(PROJECT_AREA_SPACE_TYPES, channel?.project?.space.type)) return null;
-  const ids = [...new Set(userIds)];
-  const grants = await Promise.all(ids.map((id) => getUserGrants(id)));
-  return new Set(ids.filter((_, i) => canViewProjectArea(grants[i])));
-}
-
 export async function pushChatMessage(messageId: string): Promise<void> {
   if (!isPushConfigured()) return;
-  const msg = await loadMessage(messageId);
+  const msg = await loadChatPushMessage(messageId);
   if (!msg) return;
 
   // Người có máy đăng ký, đang mở tài khoản: thành viên của kênh; kênh công khai thì mọi người (chỉ nhận khi bị @nhắc tên).
