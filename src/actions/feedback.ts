@@ -10,11 +10,13 @@ import { parseInput } from "@/lib/validations/goal";
 import { assertApprovalOwnershipChange } from "@/lib/agent/code-review";
 import {
   assertId,
+  assertIdArray,
   assertOwnedSpaceAccess,
   assertSameSpaceFk,
   assertSpaceAccess,
   assertSpaceMemberUser,
   assertWorkItemAccess,
+  canAccessOwned,
   canAccessSpace,
   readableWorkItemWhere,
   type AccessibleWorkItem,
@@ -41,6 +43,7 @@ import {
   visibleFeedbackTargets,
   type FeedbackTargetRef,
 } from "@/lib/feedback-targets";
+import { FEEDBACK_BULK_DELETE_MAX, type FeedbackBulkDeleteResult } from "@/lib/feedback-bulk-delete-model";
 import { feedbackBoxWhere, isFeedbackAdmin, loadFeedbackBox, notifyFeedbackAdmins, FEEDBACK_INBOX_DENIED, type FeedbackBoxItem } from "@/lib/feedback-box";
 
 // Bảng Feedback (tab Discovery của space phát triển + DISCOVERY_BOARD_SPACE_KEYS). Quyền theo vai trò của space
@@ -823,6 +826,49 @@ export async function deleteFeedback(id: string) {
   await assertOwnedSpaceAccess(session, space.id, "issue.delete", feedbackOwners(fb));
   await db.idea.delete({ where: { id: feedbackId } });
   revalidateFeedback(space.id);
+}
+
+/**
+ * Xoá nhiều feedback (ô tick trên bảng — OGS-269). Mỗi mục kiểm quyền đúng như deleteFeedback; mục thiếu quyền bị bỏ qua
+ * (đếm `denied`), mục không có / không xem được đếm `missing` (không lộ mục nào có thật). Xoá hẳn như nút Xoá lẻ: comment /
+ * insight / vote xoá theo khoá ngoại, work item đã tạo giữ nguyên (chỉ mất liên kết).
+ */
+export async function deleteFeedbacks(ids: string[]): Promise<FeedbackBulkDeleteResult> {
+  const session = await requireAuth();
+  const feedbackIds = assertIdArray(ids, FEEDBACK_BULK_DELETE_MAX, "Danh sách phản hồi");
+  if (feedbackIds.length === 0) return { deletedIds: [], denied: 0, missing: 0 };
+  const rows = await db.idea.findMany({
+    where: { id: { in: feedbackIds }, feedbackType: { not: null } },
+    select: { id: true, spaceId: true, createdById: true, assigneeId: true, workItems: { select: { assigneeId: true } } },
+  });
+  // Space có bảng Feedback + người gọi xem được — kiểm 1 lần mỗi space (như requireFeedbackInSpace).
+  const boardSpaces = new Map<string, boolean>();
+  const allowed: { id: string; spaceId: string }[] = [];
+  let denied = 0;
+  for (const row of rows) {
+    const spaceId = row.spaceId;
+    if (!spaceId) continue;
+    if (!boardSpaces.has(spaceId)) {
+      const board = await findFeedbackBoardSpace(spaceId);
+      boardSpaces.set(spaceId, board !== null && (await canAccessSpace(session, spaceId, "read")));
+    }
+    if (!boardSpaces.get(spaceId)) continue;
+    if (await canAccessOwned(session, spaceId, "issue.delete", feedbackOwners(row))) allowed.push({ id: row.id, spaceId });
+    else denied += 1;
+  }
+  const allowedIds = allowed.map((a) => a.id);
+  if (allowedIds.length > 0) {
+    // Lọc lại theo đúng space đã kiểm — feedback bị chuyển space giữa chừng không bị xoá theo quyền cũ.
+    const stillThere = await db.idea.findMany({
+      where: { OR: allowed.map((a) => ({ id: a.id, spaceId: a.spaceId })) },
+      select: { id: true },
+    });
+    const deletable = stillThere.map((r) => r.id);
+    if (deletable.length > 0) await db.idea.deleteMany({ where: { id: { in: deletable } } });
+    for (const spaceId of new Set(allowed.map((a) => a.spaceId))) revalidateFeedback(spaceId);
+    return { deletedIds: deletable, denied, missing: feedbackIds.length - deletable.length - denied };
+  }
+  return { deletedIds: [], denied, missing: feedbackIds.length - denied };
 }
 
 /** Bình luận của 1 feedback (id đã kiểm) + space chứa feedback (người gọi xem được). */
