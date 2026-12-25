@@ -8,8 +8,10 @@ import {
   WEB_PUSH_ENDPOINT_MAX,
   WEB_PUSH_ICON,
   WEB_PUSH_MAX_DEVICES_PER_USER,
+  UNSUPPORTED_PUSH_SERVICE,
   cleanUserAgent,
   isAgentRole,
+  isAllowedPushEndpoint,
   parseQuietHours,
   webPushSubscriptionSchema,
 } from "@/lib/push/web-push-model";
@@ -31,7 +33,11 @@ export async function registerWebPushDevice(input: { subscription: unknown; user
   if (isAgentRole(session.user.role)) throw new ActionError(AGENT_DENIED);
   if (!isWebPushConfigured()) throw new ActionError(PUSH_NOT_CONFIGURED);
   const parsed = webPushSubscriptionSchema.safeParse(input?.subscription);
-  if (!parsed.success) throw new ActionError(INVALID_SUBSCRIPTION);
+  if (!parsed.success) {
+    const endpoint = (input?.subscription as { endpoint?: unknown } | null | undefined)?.endpoint;
+    const badHost = typeof endpoint === "string" && /^https:\/\//i.test(endpoint.trim()) && !isAllowedPushEndpoint(endpoint.trim());
+    throw new ActionError(badHost ? UNSUPPORTED_PUSH_SERVICE : INVALID_SUBSCRIPTION);
+  }
   const { endpoint, keys } = parsed.data;
   const userId = session.user.id;
   const userAgent = cleanUserAgent(input?.userAgent);

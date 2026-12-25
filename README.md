@@ -60,7 +60,7 @@ npm run dev                  # http://localhost:3000/login
 | `OPS_RELEASE_TOKEN` | Không | Báo phát hành (≥ 24 ký tự ngẫu nhiên) |
 | `GITHUB_READ_TOKEN`, `GITHUB_ORG` | Không | Đọc code GitHub qua MCP (chỉ đọc) |
 | `SEED_ADMIN_USERNAME`, `SEED_ADMIN_PASSWORD` | Không | Tài khoản admin do `prisma db seed` tạo trên DB dev |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Không | Thông báo đẩy Web Push lên điện thoại (OGS-266). Tạo cặp khoá: `npx web-push generate-vapid-keys`; `VAPID_SUBJECT` dạng `mailto:<email quản trị>`. Đọc `process.env` lúc chạy (khoá công khai trả qua API, **không** dùng `NEXT_PUBLIC_`). Thiếu 1 trong 3 → bỏ qua gửi đẩy, thông báo trong app vẫn chạy |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Không | Thông báo đẩy Web Push lên điện thoại (OGS-266). Tạo cặp khoá: `npx web-push generate-vapid-keys`; `VAPID_SUBJECT` dạng `mailto:<email quản trị>`. Đọc `process.env` lúc chạy (khoá công khai trả qua API, **không** dùng `NEXT_PUBLIC_`). Thiếu 1 trong 3 → bỏ qua gửi đẩy, thông báo trong app vẫn chạy. Chỉ nhận máy chủ push của Google (`fcm.googleapis.com`) và Apple (`*.push.apple.com`) — Firefox / Edge máy tính không bật được |
 
 Kiểm repo không có key: khi thêm biến mới, chỉ ghi **tên** biến vào `.env.example`; giá trị thật đặt ở `.env.local` (máy mình) hoặc
 `/etc/ogs-os/env.production` (máy chủ, đổi bằng `server/push-env.sh`).

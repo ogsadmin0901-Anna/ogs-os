@@ -6,6 +6,7 @@ import {
   buildNotificationWebPush,
   inQuietHours,
   isAgentRole,
+  isAllowedPushEndpoint,
   isGoneStatus,
   isSensitiveSpace,
   isWebPushNotificationType,
@@ -84,15 +85,17 @@ export async function deliverWebPush(jobs: readonly WebPushJob[], options: Deliv
   );
   if (allowed.size === 0) return 0;
 
-  const subs = await db.webPushSubscription.findMany({
+  const allSubs = await db.webPushSubscription.findMany({
     where: { userId: { in: [...allowed] } },
     select: { id: true, userId: true, endpoint: true, p256dh: true, auth: true },
   });
+  // Đăng ký không trỏ tới máy chủ push Google / Apple (dữ liệu cũ trước khi siết luật) → không gửi, xoá luôn.
+  const gone: string[] = allSubs.filter((s) => !isAllowedPushEndpoint(s.endpoint)).map((s) => s.id);
+  const subs = allSubs.filter((s) => isAllowedPushEndpoint(s.endpoint));
   const byUser = new Map<string, typeof subs>();
   for (const sub of subs) byUser.set(sub.userId, [...(byUser.get(sub.userId) ?? []), sub]);
   const sends = jobs.flatMap((job) => (allowed.has(job.userId) ? (byUser.get(job.userId) ?? []).map((sub) => ({ sub, payload: job.payload })) : []));
 
-  const gone: string[] = [];
   const delivered: string[] = [];
   for (let i = 0; i < sends.length; i += SEND_CONCURRENCY) {
     const batch = sends.slice(i, i + SEND_CONCURRENCY);

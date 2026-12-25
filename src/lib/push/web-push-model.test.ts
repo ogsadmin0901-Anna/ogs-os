@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   QUIET_HOURS_MSG,
+  UNSUPPORTED_PUSH_SERVICE,
   base64UrlToBytes,
+  isAllowedPushEndpoint,
   webPushDeviceStatus,
   SENSITIVE_CHAT_TITLE,
   SENSITIVE_WORK_TITLE,
@@ -49,6 +51,42 @@ test("đăng ký: cần endpoint https + 2 khoá base64url", () => {
   assert.equal(webPushSubscriptionSchema.safeParse({ ...sub, keys: { p256dh: "", auth: "x" } }).success, false);
   assert.equal(webPushSubscriptionSchema.safeParse({ ...sub, keys: { p256dh: "a b", auth: "x" } }).success, false);
   assert.equal(webPushSubscriptionSchema.safeParse({ endpoint: `https://x.com/${"a".repeat(3000)}`, keys: sub.keys }).success, false);
+});
+
+test("đăng ký: chỉ nhận máy chủ push Google (fcm.googleapis.com) và Apple (*.push.apple.com)", () => {
+  const keys = { p256dh: "BNc-x_1", auth: "a_b-C" };
+  for (const ok of [
+    "https://fcm.googleapis.com/fcm/send/abc:APA91b",
+    "https://FCM.googleapis.com/wp/abc",
+    "https://web.push.apple.com/QGx2abc",
+    "https://api.push.apple.com/3/device/abc",
+  ]) {
+    assert.equal(isAllowedPushEndpoint(ok), true, ok);
+    assert.equal(webPushSubscriptionSchema.safeParse({ endpoint: ok, keys }).success, true, ok);
+  }
+  for (const bad of [
+    "https://updates.push.services.mozilla.com/wpush/v2/abc", // Firefox
+    "https://wns2-par02p.notify.windows.com/w/?token=abc", // Edge
+    "https://evil.com/fcm.googleapis.com/x",
+    "https://fcm.googleapis.com.evil.com/x",
+    "https://evilfcm.googleapis.com/x",
+    "https://push.apple.com/x",
+    "https://evilpush.apple.com/x",
+    "https://web.push.apple.com.evil.com/x",
+    "https://fcm.googleapis.com:8443/x",
+    "https://user:pw@fcm.googleapis.com/x",
+    "https://fcm.googleapis.com@169.254.169.254/x",
+    "https://127.0.0.1/x",
+    "https://localhost/x",
+    "http://fcm.googleapis.com/x",
+    "https://fcm.googleapis.com/a b",
+    "",
+  ]) {
+    assert.equal(isAllowedPushEndpoint(bad), false, bad);
+    assert.equal(webPushSubscriptionSchema.safeParse({ endpoint: bad, keys }).success, false, bad);
+  }
+  const r = webPushSubscriptionSchema.safeParse({ endpoint: "https://updates.push.services.mozilla.com/x", keys });
+  assert.equal(r.success ? null : r.error.issues[0]?.message, UNSUPPORTED_PUSH_SERVICE);
 });
 
 test("user agent: bỏ ký tự điều khiển, cắt 500 ký tự", () => {

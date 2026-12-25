@@ -42,12 +42,37 @@ export const WEB_PUSH_ENDPOINT_MAX = 2048;
 /** Tối đa bấy nhiêu máy / người — quá thì xoá máy dùng lâu nhất (tránh rác khi trình duyệt cấp endpoint mới liên tục). */
 export const WEB_PUSH_MAX_DEVICES_PER_USER = 20;
 
+/** Máy chủ push được nhận: Google (Chrome / Android) và Apple (Safari / iPhone). Firefox, Edge… không bật được (chặn SSRF). */
+const GOOGLE_PUSH_HOST = "fcm.googleapis.com";
+const APPLE_PUSH_SUFFIX = ".push.apple.com";
+export const UNSUPPORTED_PUSH_SERVICE =
+  "Trình duyệt này chưa hỗ trợ thông báo đẩy của Ogs OS — dùng Chrome (Android / máy tính) hoặc Safari (iPhone đã thêm vào màn hình chính)";
+
+/**
+ * Địa chỉ đăng ký hợp lệ: https, cổng mặc định, không kèm tên / mật khẩu, máy chủ là fcm.googleapis.com hoặc *.push.apple.com.
+ * Dùng cả lúc đăng ký (API) lẫn lúc gửi (bỏ + xoá đăng ký cũ không đạt).
+ */
+export function isAllowedPushEndpoint(endpoint: string): boolean {
+  if (typeof endpoint !== "string" || endpoint.length > WEB_PUSH_ENDPOINT_MAX || /\s/.test(endpoint)) return false;
+  if (!/^https:\/\//i.test(endpoint)) return false;
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
+  const host = url.hostname.toLowerCase();
+  if (host === GOOGLE_PUSH_HOST) return true;
+  return host.endsWith(APPLE_PUSH_SUFFIX) && host.length > APPLE_PUSH_SUFFIX.length && /^[a-z0-9.-]+$/.test(host);
+}
+
 export const webPushSubscriptionSchema = z.object({
   endpoint: z
     .string()
     .trim()
     .max(WEB_PUSH_ENDPOINT_MAX)
-    .refine((url) => /^https:\/\/[^\s/]+\/\S*$/i.test(url), "Địa chỉ đăng ký thông báo không hợp lệ"),
+    .refine(isAllowedPushEndpoint, UNSUPPORTED_PUSH_SERVICE),
   keys: z.object({
     p256dh: z.string().trim().min(1).max(255).regex(BASE64URL, "Khoá đăng ký thông báo không hợp lệ"),
     auth: z.string().trim().min(1).max(255).regex(BASE64URL, "Khoá đăng ký thông báo không hợp lệ"),
