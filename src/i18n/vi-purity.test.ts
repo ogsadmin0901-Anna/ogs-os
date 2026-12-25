@@ -38,6 +38,14 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // Cột file CSV số liệu quảng cáo khách tải lên (Commerce — OGS-81): date, spend, revenue, orders, orders_net.
   { prefix: "commerce:csv.", words: ["date", "spend", "revenue", "orders", "net"] },
   { prefix: "commerce:detail.csvHint", words: ["date", "spend", "revenue", "orders", "net"] },
+  // OGS-271: tab Working link — tên cột và giá trị Type / Source / Status giữ đúng tiếng Anh như bảng "Working link" ở Notion OGS | Clients
+  // (spec mục 7, Anna chốt). Drive / Sheet / Slides = tên sản phẩm Google.
+  { prefix: "components.clients.screen.tab.links", words: ["working"] },
+  {
+    prefix: "components.clients.links.",
+    words: ["working", "name", "type", "source", "status", "created", "time", "active", "closed", "internal", "drive", "sheet", "slides"],
+  },
+  { prefix: "serverErrors.workingLink", words: ["working", "name", "type", "source", "status"] },
 ];
 
 function excelWord(key: string, word: string): boolean {

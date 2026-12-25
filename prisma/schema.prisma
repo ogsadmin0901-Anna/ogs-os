@@ -2228,6 +2228,8 @@ model User {
   referredCustomers          CrmCustomer[]            @relation("CustomerReferrer")
   /// Khách do người này tạo (OGS-59).
   createdCustomers           CrmCustomer[]            @relation("CustomerCreatedBy")
+  /// Working link của khách do người này thêm (OGS-271).
+  createdWorkingLinks        CustomerWorkingLink[]    @relation("CustomerWorkingLinkCreatedBy")
   ownedCampaigns             CrmCampaign[]            @relation("CampaignOwner")
   createdCampaigns           CrmCampaign[]            @relation("CampaignCreatedBy")
   campaignContacts           CrmCampaignContact[]     @relation("CampaignContactAssignee")
@@ -4971,6 +4973,8 @@ model CrmCustomer {
   createdBy               User?                    @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   /// Đầu mối (nhiều người liên hệ) — xoá khách thì xoá theo.
   contacts                CrmCustomerContact[]
+  /// Working link (OGS-271) — link file làm việc của khách (tab "Working link"). Xoá khách thì xoá theo.
+  workingLinks            CustomerWorkingLink[]
   /// Link Facebook / Link Google Maps (EXC-2195) — link http(s) người dán, khác ô "Vị trí (Maps)" (latitude / longitude).
   facebookUrl             String?                  @db.VarChar(500)
   googleMapsUrl           String?                  @db.VarChar(500)
@@ -5034,6 +5038,55 @@ model CrmCustomerContact {
 
   @@index([customerId])
   @@map("crm_customer_contact")
+}
+
+/// Type của Working link (OGS-271) — chọn nhiều. Chữ hiển thị giữ đúng như Notion: Sales Plan P&L, Contract, Quotation, Market Research,
+/// Brief, Report (src/lib/crm/customer-working-link-model.ts).
+enum CustomerWorkingLinkType {
+  SALES_PLAN_PL
+  CONTRACT
+  QUOTATION
+  MARKET_RESEARCH
+  BRIEF
+  REPORT
+}
+
+/// Source của Working link (OGS-271): Internal · External OGS x Pmax · External OGS x Pmax x Client. Dòng Internal chỉ CEO, PIC của
+/// khách và người thêm dòng thấy (lọc ở máy chủ).
+enum CustomerWorkingLinkSource {
+  INTERNAL
+  EXTERNAL_OGS_PMAX
+  EXTERNAL_OGS_PMAX_CLIENT
+}
+
+/// Status của Working link (OGS-271): Active (mặc định) ↔ Closed.
+enum CustomerWorkingLinkStatus {
+  ACTIVE
+  CLOSED
+}
+
+/// Working link của khách (OGS-271) — link file làm việc (Drive, Sheet, Slides…) như bảng "Working link" ở Notion OGS | Clients.
+/// Luật quyền: src/lib/crm/customer-working-link-model.ts. CHECK (tên không rỗng, URL http(s), ≥ 1 Type) ở
+/// prisma/sql/2026-12-26-ogs271-customer-working-link.sql.
+model CustomerWorkingLink {
+  id          String                    @id @default(cuid(2)) @db.VarChar(30)
+  customerId  String                    @map("customer_id") @db.VarChar(30)
+  customer    CrmCustomer               @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name        String                    @db.VarChar(300)
+  /// Chỉ nhận http:// hoặc https:// — giữ nguyên link người dán.
+  url         String                    @db.VarChar(2048)
+  types       CustomerWorkingLinkType[]
+  source      CustomerWorkingLinkSource
+  status      CustomerWorkingLinkStatus @default(ACTIVE)
+  /// Người thêm dòng — tự ghi. Người dùng bị xoá → null.
+  createdById String?                   @map("created_by_id") @db.VarChar(30)
+  createdBy   User?                     @relation("CustomerWorkingLinkCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime                  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime                  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([customerId, status])
+  @@index([createdById])
+  @@map("customer_working_link")
 }
 
 /// Danh mục Đối tác giới thiệu khách của space CRM (OGS-59) — chỉ tên + quan hệ, không có tài khoản đăng nhập.

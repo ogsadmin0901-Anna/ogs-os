@@ -1,21 +1,23 @@
 // OGS-247 — màn "Khách hàng" theo Mockup V6.3 (W06): 6 tab ở CẤP TRANG của không gian Clients (/spaces/<id>/customers?tab=&customer=).
 // THUẦN (server + client + test) — test: clients-screen-model.test.ts.
-//  - Thứ tự tab: Danh sách · Tình trạng · Tổng quan · Thông tin & Đầu mối · Danh mục việc · Vận hành thương mại. Không ?tab → Danh sách.
+//  - Thứ tự tab: Danh sách · Tình trạng · Tổng quan · Thông tin & Đầu mối · Working link (OGS-271) · Danh mục việc · Vận hành thương mại.
+//    Không ?tab → Danh sách.
 //  - Vai (spec mục 8): CEO mọi khách, 6 tab, tạo được; Finance mọi khách, chỉ xem, 5 tab (không Vận hành thương mại — mở link thẳng tab đó
 //    → Tổng quan); Commercial Manager khách đội mình, 6 tab, tạo được; Commercial Staff khách đội mình, 6 tab, không tạo; People không vào.
 //    Vai lấy theo nhóm vai của OGS-174 (WorkViewScope) — cùng luật phạm vi khách customerViewWhere. Máy chủ kiểm lại mọi thao tác ghi.
-//  - Khách đang chọn (?customer=) dùng chung cho 3 tab Tổng quan · Thông tin & Đầu mối · Danh mục việc: link đổi giữa 3 tab này giữ ?customer=.
+//  - Khách đang chọn (?customer=) dùng chung cho 4 tab Tổng quan · Thông tin & Đầu mối · Working link · Danh mục việc: link đổi giữa các tab
+//    này giữ ?customer=.
 
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import { canCreateClient, type ClientStatusValue } from "@/lib/crm/client-status-model";
 import type { V63Role } from "@/lib/rbac/v63-model";
 import type { GrowthSource } from "@/lib/crm/growth-source-model";
 
-export const CLIENTS_TABS = ["list", "status", "overview", "info", "catalog", "commerce"] as const;
+export const CLIENTS_TABS = ["list", "status", "overview", "info", "links", "catalog", "commerce"] as const;
 export type ClientsTab = (typeof CLIENTS_TABS)[number];
 
 /** Tab có ô chọn "Khách hàng" dùng chung (giữ ?customer= khi đổi qua lại). */
-export const CUSTOMER_SCOPED_TABS: readonly ClientsTab[] = ["overview", "info", "catalog"];
+export const CUSTOMER_SCOPED_TABS: readonly ClientsTab[] = ["overview", "info", "links", "catalog"];
 
 export const isClientsTab = (v: unknown): v is ClientsTab => typeof v === "string" && (CLIENTS_TABS as readonly string[]).includes(v);
 

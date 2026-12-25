@@ -6,6 +6,17 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-271 — tab Working link của khách (actions/customer-working-links.ts, lib/crm/customer-working-link-model.ts).
+  workingLinkCanNhapName: "Cần nhập Name.",
+  workingLinkCanNhapUrl: "Cần nhập URL.",
+  workingLinkUrlPhaiHttp: "URL phải bắt đầu bằng http:// hoặc https://",
+  workingLinkChonType: "Chọn ít nhất 1 Type.",
+  workingLinkChonSource: "Chọn Source.",
+  workingLinkStatusKhongHopLe: "Status không hợp lệ",
+  workingLinkKhongTimThay: "Không tìm thấy link này — tải lại trang",
+  workingLinkTaiChinhChiXem: "Tài chính chỉ xem Working link, không thêm được",
+  workingLinkKhongDuocSua: "Chỉ người thêm, PIC của khách, CEO hoặc Quản lý kinh doanh sửa được link này",
+  workingLinkKhongDuocXoa: "Chỉ người thêm, CEO hoặc quản trị hệ thống xoá được link này",
   // OGS-266 — thông báo đẩy Web Push (actions/web-push.ts, lib/push/web-push-model.ts).
   taiKhoanAgentKhongNhanThongBaoDay: "Tài khoản Agent không nhận thông báo đẩy",
   mayChuChuaBatThongBaoDay: "Máy chủ chưa bật thông báo đẩy — nhờ quản trị đặt khoá VAPID",
