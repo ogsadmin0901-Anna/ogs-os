@@ -2045,6 +2045,8 @@ model User {
   notifications       Notification[]
   /// Cài đặt nhận thông báo trong app theo nhóm (OGS-180) — chưa có dòng = bật hết.
   notificationSetting NotificationSetting?
+  /// Đăng ký Web Push theo từng máy / trình duyệt (OGS-266).
+  webPushSubscriptions WebPushSubscription[]
 
   // Product Discovery
   ownedGoals             Goal[]                @relation("GoalOwner")
@@ -3505,14 +3507,35 @@ model Notification {
 
 /// Cài đặt thông báo trong app của 1 người (OGS-180). Chưa có dòng = bật hết. approve / system không có cột (luôn bật).
 model NotificationSetting {
-  userId    String   @id @map("user_id") @db.VarChar(30)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  assign    Boolean  @default(true)
-  due       Boolean  @default(true)
-  chat      Boolean  @default(true)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  userId     String   @id @map("user_id") @db.VarChar(30)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assign     Boolean  @default(true)
+  due        Boolean  @default(true)
+  chat       Boolean  @default(true)
+  /// Giờ yên lặng (OGS-266) — "HH:mm" giờ Việt Nam, trống = không dùng. Trong khung này không gửi Web Push (không gửi bù), thông báo
+  /// trong app vẫn ghi. Bắt đầu > kết thúc = qua đêm (vd 22:00 → 07:00). Luật: src/lib/push/web-push-model.ts.
+  quietStart String?  @map("quiet_start") @db.VarChar(5)
+  quietEnd   String?  @map("quiet_end") @db.VarChar(5)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
   @@map("notification_settings")
+}
+
+/// Đăng ký Web Push của 1 máy / trình duyệt (OGS-266) — 1 người nhiều máy thì nhiều dòng, máy nào cũng nhận. Endpoint do trình duyệt
+/// cấp (duy nhất); máy chủ push trả 404 / 410 → xoá dòng. Gửi: src/lib/push/web-push.ts.
+model WebPushSubscription {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  userId     String    @map("user_id") @db.VarChar(30)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique @db.VarChar(2048)
+  p256dh     String    @db.VarChar(255)
+  auth       String    @db.VarChar(255)
+  userAgent  String?   @map("user_agent") @db.VarChar(500)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz()
+
+  @@index([userId])
+  @@map("web_push_subscription")
 }
 
 // ==================== KPI (per-product, monthly) ====================

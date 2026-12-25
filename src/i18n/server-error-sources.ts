@@ -6,6 +6,13 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-266 — thông báo đẩy Web Push (actions/web-push.ts, lib/push/web-push-model.ts).
+  taiKhoanAgentKhongNhanThongBaoDay: "Tài khoản Agent không nhận thông báo đẩy",
+  mayChuChuaBatThongBaoDay: "Máy chủ chưa bật thông báo đẩy — nhờ quản trị đặt khoá VAPID",
+  dangKyThongBaoKhongHopLe: "Đăng ký thông báo của máy này không hợp lệ — tải lại trang rồi bật lại",
+  gioYenLangPhaiTheoDang: "Giờ yên lặng phải theo dạng giờ:phút, vd 22:00",
+  nhapDuGioBatDauVaKetThuc: "Nhập đủ giờ bắt đầu và giờ kết thúc, hoặc để trống cả hai",
+  gioBatDauVaKetThucPhaiKhac: "Giờ bắt đầu và giờ kết thúc phải khác nhau",
   agentKhongTaoBatDuocViecRiengTu: "Agent không tạo / bật được việc Riêng tư",
   chiNguoiTaoViecMoiBatTatRiengTu: "Chỉ người tạo việc mới bật / tắt được Riêng tư",
   tatRiengTuTruocKhiDoiNguoiTaoViec: "Tắt Riêng tư trước khi đổi người tạo việc",

@@ -3,6 +3,7 @@ import { runAsReminderSweep } from "@/lib/private-work";
 import { claimPeriodGeneration, runPeriodGeneration } from "@/lib/recurrence/generate";
 import { db } from "@/lib/db";
 import { createNotification, prepareNotification } from "@/lib/notify";
+import { queueNotificationWebPush } from "@/lib/push/web-push";
 import { isClosedStatus } from "@/lib/work-item-status";
 import { displayCode, legacyCode } from "@/lib/work-item-task-code";
 import { REMINDER_BATCH, reminderNotification, reminderRecipients, sweepDue, TASK_REMINDER_TYPE } from "@/lib/work-item-reminder-model";
@@ -142,12 +143,16 @@ async function sendDueDeadlineReminders(now: Date): Promise<number> {
       // không có Chuông); tiến trình khác giành trước → count 0 → không tạo gì.
       const delivered = await db.$transaction(async (tx) => {
         const claimed = await tx.workReminder.updateMany({ where: { id: row.id, status: "PENDING" }, data: { status: "SENT", sentAt: now } });
-        if (claimed.count === 0) return false;
+        if (claimed.count === 0) return null;
         const notification = await tx.notification.create({ data, select: { id: true } });
         await tx.workReminder.update({ where: { id: row.id }, data: { notificationId: notification.id } });
-        return true;
+        return notification.id;
       });
-      if (delivered) sent++;
+      if (delivered) {
+        sent++;
+        // OGS-266: đẩy lên điện thoại sau khi Chuông đã ghi (giờ yên lặng / Agent / thiếu VAPID → web-push.ts tự bỏ qua).
+        queueNotificationWebPush([{ ...data, id: delivered }]);
+      }
     }
     return sent;
   } catch (err) {
