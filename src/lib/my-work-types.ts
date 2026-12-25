@@ -101,6 +101,13 @@ interface MyWorkBase {
   area?: string | null;
   /** Ghi chú (mô tả, đã bỏ thẻ, cắt ngắn) — chỉ để ô Tìm việc tìm (OGS-187). */
   note?: string | null;
+  /** OGS-270: người XEM đã lưu trữ việc này khỏi "Việc của tôi" (riêng từng người) — chỉ hiện ở ô "Đã lưu trữ". */
+  archived?: boolean;
+  /**
+   * OGS-270: hiện nút Xoá ở màn Việc của tôi — người tạo việc (có quyền "Xoá việc của mình"), Admin / Owner, vai có quyền "Xoá việc của
+   * người khác"; Epic không. Chỉ là cờ giao diện: máy chủ vẫn kiểm theo luật xoá hiện tại (work-item-delete.ts / deleteSubItem).
+   */
+  canDelete?: boolean;
 }
 
 export interface MyWorkItemEntry extends MyWorkBase {

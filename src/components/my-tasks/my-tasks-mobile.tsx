@@ -15,6 +15,7 @@ import { useAppLocale } from "@/components/i18n/use-format";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { TaskTick } from "./my-task-tick";
 import { MyApprovalsButton } from "@/components/approvals/my-approvals-button";
+import { SwipeRow, type SwipeControls } from "./my-task-swipe";
 
 // "Việc của tôi" trên điện thoại (OGS-64, khung < md). OGS-173: kế hoạch Ngày / Tuần / Tháng như bản máy tính — Ngày: thẻ việc +
 // nhóm "Chưa có hạn" thu gọn; Tuần / Tháng: danh sách nhóm theo ngày (spec cho phép thay lưới trên điện thoại). Thẻ việc: tên · khách · dự án · hạn (giờ VN) · trạng thái · nút "Hoàn thành" (OGS-136, chỉ người được bấm) + "Mở việc" (≥ 44 px). Dữ liệu dùng chung với bản
@@ -22,6 +23,7 @@ import { MyApprovalsButton } from "@/components/approvals/my-approvals-button";
 // tôi" (thanh tab Việc / AI ở trên — my-work-sections.tsx); thẻ có biểu tượng loại Việc.
 // OGS-187: khung điện thoại là rộng ≤ 900px; chế độ Ngày nhóm thẻ theo Không gian (thẻ nhóm viền trái màu, nút +); nhãn (FIN · Agent AI ·
 // Riêng tư · Quá hạn · trạng thái · ưu tiên) xuống dòng 2 dưới tên; việc quá hạn kéo về hôm nay có dòng "Chuyển tiếp từ dd/mm".
+// OGS-270: trượt trái trên thẻ (cả việc con) → nút Lưu trữ / Bỏ lưu trữ + Xoá (theo quyền) — my-task-swipe.tsx.
 
 interface MyTasksMobileProps {
   view: PlanView;
@@ -44,9 +46,13 @@ interface MyTasksMobileProps {
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
   /** Nút ⋯ → tấm sửa nhanh từ dưới lên (OGS-189). */
   onMore?: (entry: MyWorkEntry) => void;
+  /** OGS-270: trượt trái → Lưu trữ / Xoá. */
+  swipe?: SwipeControls;
 }
 
-export function TaskCard({ entry, today, now, onOpen, complete, onMore, shownDay }: {
+const CARD_CLASS = "rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm";
+
+export function TaskCard({ entry, today, now, onOpen, complete, onMore, shownDay, swipe }: {
   entry: MyWorkEntry;
   today: Ymd;
   now: Date;
@@ -55,14 +61,16 @@ export function TaskCard({ entry, today, now, onOpen, complete, onMore, shownDay
   onMore?: (entry: MyWorkEntry) => void;
   /** Ngày đang xem của chế độ Ngày (thiếu = không hiện "Chuyển tiếp từ"). */
   shownDay?: Ymd;
+  /** OGS-270: trượt trái → Lưu trữ / Xoá (thiếu = thẻ không trượt). */
+  swipe?: SwipeControls;
 }) {
   const t = useTranslations("components.myTasks.myTasksMobile");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const locale = useAppLocale();
   // OGS-173: Quá hạn là cờ theo giờ VN (hạn có giờ so đúng giờ) — trạng thái gốc vẫn hiện ở nhãn (OGS-187).
   const overdue = isOverdueEntry(entry, now);
-  return (
-    <li className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm" data-mobile-task-card>
+  const body = (
+    <>
       <div className="flex items-start gap-3">
         {/* OGS-189: ô tick thay nút Hoàn thành 1 chạm. */}
         <span className="flex h-[22px] shrink-0 items-center">
@@ -106,6 +114,18 @@ export function TaskCard({ entry, today, now, onOpen, complete, onMore, shownDay
         </button>
         {onMore && <MoreButton entry={entry} onMore={onMore} size="lg" />}
       </div>
+    </>
+  );
+  if (swipe) {
+    return (
+      <SwipeRow entry={entry} rowKey={entryKey(entry)} controls={swipe} className={CARD_CLASS}>
+        {body}
+      </SwipeRow>
+    );
+  }
+  return (
+    <li className={CARD_CLASS} data-mobile-task-card>
+      {body}
     </li>
   );
 }
@@ -117,13 +137,15 @@ export function MyTasksMobileApprovals({ canApprove }: { canApprove: boolean }) 
 }
 
 /** Phần thân kế hoạch trên điện thoại (đã có dữ liệu — tải / lỗi / trống do MyTasksView lo). */
-export function MyTasksMobile({ view, groups, byDay, noDeadline, shownDay, today, now, onOpen, onPickDay, onCreate, complete, onMore }: MyTasksMobileProps) {
+export function MyTasksMobile({ view, groups, byDay, noDeadline, shownDay, today, now, onOpen, onPickDay, onCreate, complete, onMore, swipe }: MyTasksMobileProps) {
   if (view !== "day") {
-    const card = (entry: MyWorkEntry) => <TaskCard key={entryKey(entry)} entry={entry} today={today} now={now} onOpen={onOpen} complete={complete} onMore={onMore} />;
+    const card = (entry: MyWorkEntry) => (
+      <TaskCard key={entryKey(entry)} entry={entry} today={today} now={now} onOpen={onOpen} complete={complete} onMore={onMore} swipe={swipe} />
+    );
     return <PlanDayList byDay={byDay} today={today} renderEntry={card} onPickDay={view === "month" ? onPickDay : undefined} />;
   }
   const card = (entry: MyWorkEntry) => (
-    <TaskCard key={entryKey(entry)} entry={entry} today={today} now={now} onOpen={onOpen} complete={complete} onMore={onMore} shownDay={shownDay} />
+    <TaskCard key={entryKey(entry)} entry={entry} today={today} now={now} onOpen={onOpen} complete={complete} onMore={onMore} shownDay={shownDay} swipe={swipe} />
   );
   return (
     <div className="space-y-3" data-my-tasks-mobile>

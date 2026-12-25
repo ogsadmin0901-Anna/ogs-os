@@ -1381,6 +1381,8 @@ model WorkItem {
   comments            Comment[]
   attachments         Attachment[]
   activities          TaskActivity[]
+  /// OGS-270: người đã lưu trữ việc này khỏi "Việc của tôi" (riêng từng người).
+  myTaskArchives      WorkItemArchive[]
   testCases           TestCase[]         @relation("WorkItemTestCases")
   labels              Label[]            @relation("WorkItemLabels")
   /// Repo việc này đụng tới (key trong agent_repo). Rỗng = repo mặc định của space (agent_repo.defaultSpaceIds).
@@ -1565,6 +1567,8 @@ model Subtask {
   aiStep          String?        @map("ai_step") @db.VarChar(40)
 
   comments      Comment[]
+  /// OGS-270: người đã lưu trữ việc con này khỏi "Việc của tôi" (riêng từng người).
+  myTaskArchives WorkItemArchive[]
   /// Khối thời gian trên Calendar đã xếp cho subtask này.
   timeBlocks    TimeBlock[]
   activities    SubtaskActivity[]
@@ -1575,6 +1579,27 @@ model Subtask {
   @@index([assigneeId])
   @@index([managerId])
   @@map("subtask")
+}
+
+/// OGS-270 — việc người dùng đã "Lưu trữ" khỏi danh sách "Việc của tôi" (/calendar?view=tasks). RIÊNG TỪNG NGƯỜI: chỉ ẩn trong danh sách của
+/// chính người bấm, người khác vẫn thấy việc bình thường. Lưu trữ = thêm dòng, Bỏ lưu trữ = xoá dòng. Đúng 1 trong 2 cột việc có giá trị
+/// (CHECK work_item_archive_target_check — prisma/sql/2026-12-25-ogs270-work-item-archive.sql): work item HOẶC việc con (subtask).
+/// Xoá việc / việc con / người dùng → dòng lưu trữ xoá theo (cascade).
+model WorkItemArchive {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  userId     String    @map("user_id") @db.VarChar(30)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workItemId String?   @map("work_item_id") @db.VarChar(30)
+  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  subtaskId  String?   @map("subtask_id") @db.VarChar(30)
+  subtask    Subtask?  @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
+  archivedAt DateTime  @default(now()) @map("archived_at") @db.Timestamptz()
+
+  @@unique([userId, workItemId])
+  @@unique([userId, subtaskId])
+  @@index([workItemId])
+  @@index([subtaskId])
+  @@map("work_item_archive")
 }
 
 /// Lịch sử subtask (đổi người làm / trạng thái / trạng thái AI). Tách khỏi task_activity: báo cáo sprint / tuần / KPI đọc
@@ -2292,6 +2317,9 @@ model User {
   hubMarketUpdatesUpdated  HubMarketUpdate[]    @relation("HubMarketUpdateUpdatedBy")
   hubMarketUpdatesApproved HubMarketUpdate[]    @relation("HubMarketUpdateApprovedBy")
   hubFilesUploaded         HubFile[]            @relation("HubFileUploadedBy")
+
+  // ── Lưu trữ việc khỏi "Việc của tôi" (OGS-270) ──
+  myTaskArchives           WorkItemArchive[]
 
   @@index([menuProfileId])
   @@index([teamId])

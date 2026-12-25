@@ -10,8 +10,8 @@ import { taskCreateInput, taskDto } from "@/lib/tasks/task-api-model";
 // việc đã tạo (200, header Idempotent-Replayed: true), không tạo mới. Tạo mới → 201. Thân JSON snake_case (lib/tasks/task-api-model.ts).
 export const dynamic = "force-dynamic";
 
-// GET /api/v1/tasks?scope=mine|team|company&view=day|week|month&from=YYYY-MM-DD&workspace=&status=all|open|done|overdue&priority=P0,P1,P2
-// (OGS-173) — kế hoạch việc theo khoảng ngày (hàm dùng chung src/lib/tasks/task-plan.ts, cùng luật với màn Việc của tôi). Chưa đăng
+// GET /api/v1/tasks?scope=mine|team|company&view=day|week|month&from=YYYY-MM-DD&workspace=&status=all|open|done|overdue|cancelled|archived&priority=P0,P1,P2
+// (OGS-173; OGS-270: all không gồm Đã hủy + việc người gọi đã lưu trữ, thêm cancelled / archived) — kế hoạch việc theo khoảng ngày (hàm dùng chung src/lib/tasks/task-plan.ts, cùng luật với màn Việc của tôi). Chưa đăng
 // nhập → 401; tham số sai → 422; phạm vi không được phép → 403.
 export const GET = apiV1Route(async ({ session, request }) => {
   const now = new Date();

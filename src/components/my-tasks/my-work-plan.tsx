@@ -57,6 +57,8 @@ export const PLAN_STATUS_LABEL = (t: Translate): Record<PlanStatus, string> => (
   open: t("statusOpen"),
   done: t("statusDone"),
   overdue: t("statusOverdue"),
+  cancelled: t("statusCancelled"),
+  archived: t("statusArchived"),
 });
 
 /** Tiêu đề khoảng đang xem. */
@@ -144,13 +146,16 @@ export function PlanToolbar({
   );
 }
 
-// ---------- 4 ô lọc trạng thái ----------
+// ---------- Ô lọc trạng thái (OGS-270: 6 ô — + Đã hủy, Đã lưu trữ) ----------
 
 const STATUS_TONE: Record<PlanStatus, { count: string; active: string }> = {
   all: { count: "text-slate-900", active: "border-slate-500 bg-slate-50 ring-2 ring-slate-200" },
   open: { count: "text-blue-700", active: "border-blue-400 bg-blue-50 ring-2 ring-blue-200" },
   done: { count: "text-emerald-700", active: "border-emerald-400 bg-emerald-50 ring-2 ring-emerald-200" },
   overdue: { count: "text-red-600", active: "border-red-400 bg-red-50 ring-2 ring-red-200" },
+  // OGS-270: 2 ô mới — màu trung tính (không phải việc cần làm).
+  cancelled: { count: "text-slate-600", active: "border-slate-400 bg-slate-100 ring-2 ring-slate-200" },
+  archived: { count: "text-slate-600", active: "border-slate-400 bg-slate-100 ring-2 ring-slate-200" },
 };
 
 export function PlanStatusCells({
@@ -169,7 +174,7 @@ export function PlanStatusCells({
   const t = useTranslations("components.myTasks.myWorkPlan");
   const labels = PLAN_STATUS_LABEL(t);
   return (
-    <div role="radiogroup" aria-label={t("locTheoTrangThai")} className={`grid gap-1.5 sm:gap-3 ${compact ? "grid-cols-2" : "grid-cols-4"}`} data-plan-status-cells>
+    <div role="radiogroup" aria-label={t("locTheoTrangThai")} className={`grid gap-1.5 sm:gap-3 ${compact ? "grid-cols-3" : "grid-cols-3 2xl:grid-cols-6"}`} data-plan-status-cells>
       {PLAN_STATUSES.map((status) => {
         const selected = status === value;
         const tone = STATUS_TONE[status];

@@ -29,6 +29,7 @@ import { planReviewHref } from "@/lib/waiting/waiting-where";
 import { dueTimeOf } from "@/lib/work-item-deadline-model";
 import { DEAL_TYPE_NAME, aiEntriesOf, hasAiSection } from "@/lib/my-work-sections-model";
 import { isCreatedForOthers, scopePeopleWhere } from "@/lib/my-work-created-model";
+import { findArchivedIds, findDeleteFlags } from "@/lib/my-work-archive";
 import {
   type MyTaskDayMarks,
   type MyWorkAiEntry,
@@ -128,6 +129,8 @@ const SUBTASK_SELECT = {
   description: true,
   updatedAt: true,
   assignee: PERSON,
+  // OGS-270: người tạo việc con — cờ hiện nút Xoá.
+  reporterId: true,
   workItem: {
     select: {
       id: true,
@@ -524,6 +527,10 @@ interface Extras {
   next: NextBlocks;
   /** Dòng nào hiện nhãn "Mình tạo" (theo phạm vi + người xem). */
   createdForOthers: (row: ItemRow) => boolean;
+  /** OGS-270: id việc / việc con người xem đã lưu trữ. */
+  archived: { items: Set<string>; subtasks: Set<string> };
+  /** OGS-270: id việc / việc con được hiện nút Xoá ở màn Việc của tôi. */
+  deletable: { items: Set<string>; subtasks: Set<string> };
 }
 
 const NO_CHECKLIST: CalendarChecklistCount = { done: 0, total: 0 };
@@ -559,6 +566,8 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     workStage: stageOfRow(row),
     isPrivate: row.isPrivate,
     createdByMe: extras.createdForOthers(row),
+    archived: extras.archived.items.has(row.id),
+    canDelete: extras.deletable.items.has(row.id),
   };
 }
 
@@ -590,6 +599,8 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
     ...timeFields(row.estimate, extras.minutes.subtasks.get(row.id)),
     nextBlock: extras.next.subtasks.get(row.id) ?? null,
     workItemId: parent.id,
+    archived: extras.archived.subtasks.has(row.id),
+    canDelete: extras.deletable.subtasks.has(row.id),
   };
 }
 
@@ -603,14 +614,28 @@ async function shapeEntries(
 ): Promise<MyWorkEntry[]> {
   const itemIds = itemRows.map((row) => row.id);
   const subtaskIds = subtaskRows.map((row) => row.id);
-  const [minutes, checklists, next] = await Promise.all([
+  const [minutes, checklists, next, archived, deletable] = await Promise.all([
     findTaskMinutesAcrossSpaces(session.user.id, { itemIds, subtaskIds }, now),
     findChecklistCounts(itemIds),
     findNextBlocks(session.user.id, itemIds, subtaskIds, now),
+    findArchivedIds(session.user.id, itemIds, subtaskIds),
+    findDeleteFlags(
+      session,
+      itemRows.flatMap((row) =>
+        row.space
+          ? [{ id: row.id, spaceId: row.space.id, reporterId: row.reporterId, assigneeId: row.assignee?.id ?? null, typeName: row.workItemType?.name ?? null, area: row.area }]
+          : [],
+      ),
+      subtaskRows.flatMap((row) =>
+        row.workItem.space
+          ? [{ id: row.id, spaceId: row.workItem.space.id, reporterId: row.reporterId, assigneeId: row.assignee?.id ?? null, area: row.workItem.area }]
+          : [],
+      ),
+    ),
   ]);
   const createdForOthers = (row: ItemRow) =>
     isCreatedForOthers(scope, session.user.id, { reporterId: row.reporterId, assigneeId: row.assignee?.id ?? null });
-  const extras: Extras = { minutes, checklists, next, createdForOthers };
+  const extras: Extras = { minutes, checklists, next, createdForOthers, archived, deletable };
   return [
     ...itemRows.flatMap((row) => toItemEntry(row, extras) ?? []),
     ...subtaskRows.flatMap((row) => toSubtaskEntry(row, extras) ?? []),
