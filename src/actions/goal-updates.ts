@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import type { GoalStatus, Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requireAuth } from "@/lib/require-auth";
 import {
   assertId,
   canEditKeyResultOf,
@@ -195,7 +194,7 @@ async function canPostOn(
  * MÌNH khi VẪN còn quyền đăng cho goal/KR đó (PIC cũ đã bàn giao không đảo được trạng thái nữa).
  */
 async function loadUpdateForWrite(id: string) {
-  const session = await requireAuth();
+  const session = await requireGoalViewer(); // OGS-267: chỉ CEO.
   const upd = await db.goalUpdate.findUnique({
     where: { id: assertId(id) },
     select: {

@@ -8,7 +8,7 @@ import { getBizT, prepareBizWrite, syncGoalProjects } from "@/lib/ceo/goal-busin
 import { CEO_PATH } from "@/lib/ceo/ceo-overview-model";
 
 // Trường "Mục tiêu kinh doanh" của Goal (OGS-78): cờ, đơn vị, hướng đo, mức cần đạt, kỳ đo, nguồn + liên kết dự án.
-// Cần goals.view + "Xem Tổng quan CEO"; đặt mức VND cần thêm finance.view (goal-business-model.ts resolveBizWrite).
+// Cần được xem Goals (requireGoalViewer — OGS-267: CEO có goals.view) + "Xem Tổng quan CEO"; đặt mức VND cần thêm finance.view (goal-business-model.ts resolveBizWrite).
 // Không mở cho agent / MCP (OS_BLOCKED_MODULES).
 
 export async function saveGoalBusiness(goalId: string, input: unknown): Promise<void> {

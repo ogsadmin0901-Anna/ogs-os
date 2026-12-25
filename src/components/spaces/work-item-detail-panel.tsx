@@ -112,6 +112,8 @@ interface Story extends TaskExtraValues {
   deadlineAt?: Date | string | null;
   parent: { id: string; title: string; product?: { id: string; name: string } | null } | null;
   goal: { id: string; title: string } | null;
+  /** OGS-267: người xem được xem Goals (chỉ CEO — getWorkItem). false → ẩn ô Goal. */
+  canViewGoals?: boolean;
   assignee: { id: string; name: string; avatarUrl?: string | null } | null;
   reporter: { id: string; name: string; avatarUrl?: string | null } | null;
   /** Người phụ trách (người thật chịu trách nhiệm việc giao agent) — US / Task / Bug; Epic không có. */
@@ -1230,7 +1232,8 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
   }
   // Goal chỉ gắn với Epic ("Epic" = EPIC_TYPE_NAME; không import được vì file đó dùng db) —
   // ẩn cả khi layout mặc định chưa tải xong / layout cũ còn lưu sys:goal cho story/task/bug.
-  if (item.workItemType?.name !== "Epic") allFields = allFields.filter((f) => f.fieldKey !== "sys:goal");
+  // OGS-267: Goals chỉ CEO — người khác không thấy ô Goal.
+  if (item.workItemType?.name !== "Epic" || item.canViewGoals === false) allFields = allFields.filter((f) => f.fieldKey !== "sys:goal");
   if (forceKeys) allFields = forceKeys.filter((key) => !!fieldRenderers[key]).map((fieldKey) => ({ fieldKey, isFullWidth: false }));
 
   // OGS-262: thang cỡ chữ điện thoại (dưới md) — nhãn 14px (FIELD_LABEL_CLASS), giá trị 16px (= cỡ tối thiểu của ô nhập trên iPhone để

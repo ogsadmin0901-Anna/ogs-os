@@ -106,7 +106,7 @@ const GLOBAL_RESOLVERS: Record<GlobalKind, GlobalResolver> = {
   space: spaceLabel,
   // OGS-238: trang cài đặt space (Hệ thống › Không gian › <tên>) — như trang: CEO / Admin hệ thống xem mọi space; tên VI thống nhất.
   spaceSettings: spaceSettingsLabel,
-  // Goal: giữ nguyên hành vi cũ — getGoalTitle (quyền "goals.view").
+  // Goal: getGoalTitle — OGS-267: chỉ người được xem Goals (CEO có goals.view), người khác không thấy tên.
   goal: getGoalTitle,
   bug: signedIn(async (id) => {
     const bug = await db.bug.findUnique({ where: { id }, select: { bugNumber: true, title: true } });

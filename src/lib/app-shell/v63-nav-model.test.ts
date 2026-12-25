@@ -46,8 +46,9 @@ const SPEC_MENU: Record<V63Role, V63NavKey[][]> = {
   ppl: [["people-home"], ["tasks", "calendar", "attendance"], ["people"], ["company-hub", "chat", "notifications"]],
   // OGS-226: vai gộp Tài chính & Nhân sự = menu CEO bỏ Tổng quan CEO (không dòng Trang chủ).
   finppl: [["tasks", "calendar", "attendance"], ["clients", "finance", "people"], ["company-hub", "chat", "notifications"]],
-  // OGS-226 v2: Sales & Operation = menu CEO bỏ Tổng quan CEO, Tài chính, Nhân sự; thêm Vận hành thương mại, Mục tiêu, Sản phẩm.
-  salesops: [["tasks", "calendar", "attendance"], ["clients", "commerce", "goals", "products"], ["company-hub", "chat", "notifications"]],
+  // OGS-226 v2: Sales & Operation = menu CEO bỏ Tổng quan CEO, Tài chính, Nhân sự; thêm Vận hành thương mại, Sản phẩm. OGS-267: Mục tiêu
+  // chỉ CEO — vai này không thấy.
+  salesops: [["tasks", "calendar", "attendance"], ["clients", "commerce", "products"], ["company-hub", "chat", "notifications"]],
 };
 
 test("AC1: menu trái của từng vai trò đúng bảng mục 7 (thứ tự + nhóm) với quyền mặc định của vai trò", () => {
@@ -278,23 +279,25 @@ test("OGS-226: menu Finance riêng / People riêng giữ nguyên (có dòng Tran
 
 // ---------- OGS-226 v2: vai Sales & Operation ----------
 
-test("OGS-226 AC6: Sales & Operation — menu đúng mục 7, mở được Vận hành thương mại / Mục tiêu / Sản phẩm, /finance bị chặn", () => {
+test("OGS-226 AC6: Sales & Operation — menu đúng mục 7, mở được Vận hành thương mại / Sản phẩm, /finance và /goals (OGS-267) bị chặn", () => {
   const menu = v63Menu("salesops", hasOf("salesops"));
   assert.deepEqual(
     menu.map((i) => i.key),
-    ["tasks", "calendar", "attendance", "clients", "commerce", "goals", "products", "company-hub", "chat", "notifications"],
+    ["tasks", "calendar", "attendance", "clients", "commerce", "products", "company-hub", "chat", "notifications"],
   );
   assert.ok(!menu.some((i) => i.overview), "không có dòng Trang chủ");
   for (const k of ["ceo-overview", "finance", "people", "home", "finance-home", "people-home"] as const) assert.ok(!menu.some((i) => i.key === k), k);
   assert.equal(menu.find((i) => i.key === "commerce")?.href, "/commerce");
-  assert.equal(menu.find((i) => i.key === "goals")?.href, "/goals");
   assert.equal(menu.find((i) => i.key === "products")?.href, "/products");
+  // OGS-267: người được xem Goals (CEO) mới có mục Mục tiêu.
+  assert.equal(v63Menu("salesops", hasOf("salesops"), {}, { goalsViewer: true }).find((i) => i.key === "goals")?.href, "/goals");
   assert.equal(V63_OVERVIEW.salesops, null);
   const ctx = ctxOf("salesops");
-  for (const path of ["/commerce", "/goals", "/products", "/crm"]) {
+  for (const path of ["/commerce", "/products", "/crm"]) {
     const gate = v63RouteGate(path);
     assert.ok(gate === null || v63GateAllows(gate, ctx), path);
   }
+  assert.equal(v63GateAllows(v63RouteGate("/goals")!, ctx), false);
   assert.equal(v63GateAllows(v63RouteGate("/finance")!, ctx), false);
   assert.equal(v63GateAllows(v63RouteGate("/overview/finance")!, ctx), false);
   assert.equal(v63GateAllows(v63RouteGate("/hr/employees")!, ctx), false);
@@ -303,7 +306,9 @@ test("OGS-226 AC6: Sales & Operation — menu đúng mục 7, mở được Vậ
 test("OGS-226: 3 mục mới chỉ hiện khi có quyền (quyền bị thu → ẩn), vai khác không có 3 mục này", () => {
   const noCommerce = v63Menu("salesops", (p) => hasOf("salesops")(p) && !p.startsWith("commerce."));
   assert.ok(!noCommerce.some((i) => i.key === "commerce"));
-  assert.ok(noCommerce.some((i) => i.key === "goals"));
+  assert.ok(noCommerce.some((i) => i.key === "products"));
+  // OGS-267: Mục tiêu theo "được xem Goals", không theo khoá quyền.
+  assert.ok(!noCommerce.some((i) => i.key === "goals"));
   for (const role of V63_ROLES.filter((r) => r !== "salesops")) {
     const keys = V63_ROLE_MENU[role].flat();
     for (const k of ["commerce", "goals", "products"] as const) assert.ok(!keys.includes(k), `${role} ${k}`);

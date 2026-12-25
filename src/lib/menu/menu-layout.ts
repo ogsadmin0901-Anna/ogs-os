@@ -21,6 +21,11 @@ export const isMenuIcon = (s: unknown): s is MenuIconKey => typeof s === "string
 
 /** `perm` đặc biệt: chỉ admin hệ thống (enum ADMIN / role isAdmin) thấy — không nằm trong catalog quyền nên không gán cho role khác được. */
 export const ADMIN_ONLY_PERM = "system.admin";
+/**
+ * OGS-267: `perm` đặc biệt của mục Goals — chỉ người được xem Goals (CEO có goals.view, canViewGoalsUser) thấy. Không nằm trong catalog;
+ * layout dashboard tự tính (không kiểm goals.view trực tiếp).
+ */
+export const GOALS_VIEWER_PERM = "goals.ceo_viewer";
 
 export interface BuiltinMenuDef {
   key: string;
@@ -37,7 +42,8 @@ export interface BuiltinMenuDef {
 export const BUILTIN_MENU: readonly BuiltinMenuDef[] = [
   { key: "calendar", href: "/calendar", label: "Calendar", icon: "calendar", perm: null, section: "main" },
   // Việc Agent làm xong phần mình, đang chờ chính người xem (duyệt code / cần người / việc PO đề xuất) — ai cũng thấy, lọc trong trang.
-  { key: "goals", href: "/goals", label: "Goals", icon: "target", perm: "goals.view", section: "main" },
+  // OGS-267: chỉ CEO có goals.view (GOALS_VIEWER_PERM).
+  { key: "goals", href: "/goals", label: "Goals", icon: "target", perm: GOALS_VIEWER_PERM, section: "main" },
   { key: "workflow", href: "/workflow", label: "Workflow", icon: "workflow", perm: null, section: "main" },
   { key: "quality", href: "/quality", label: "Quality", icon: "award", perm: "quality.view", section: "main" },
   // Agent đang làm gì (docs/superpowers/specs/2026-11-17-agent-live-board-design.md): ai cũng xem; việc chỉ hiện việc mình đọc được.
