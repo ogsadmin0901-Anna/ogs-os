@@ -55,4 +55,45 @@ test("OGS-258 file 01: space OGS vào CHƯA CHẮC, space DEMO và tài khoản 
   assert.match(code, /WHEN k\.dac_biet = 'OGS' THEN 'CHƯA CHẮC'/);
   assert.match(code, /WHEN k\.dac_biet = 'DEMO' OR k\.kenh_demo THEN 'GIỮ'/);
   assert.match(code, /'appreview', 'appreview\.team'/);
+  // Dữ liệu của tài khoản duyệt app ngoài space DEMO (chấm công, tin nhắn…) cũng GIỮ.
+  assert.match(code, /WHEN k\.loai IN \('bot', 'duyet_app'\) THEN 'GIỮ'/);
+});
+
+// Mỗi khoá ngoại giữa các bảng liệt kê là 1 nhánh của CTE canh: [bảng con, cột, bảng cha, kiểu].
+const edge = (con: string, col: string, cha: string, kieu: string) =>
+  new RegExp(`SELECT '${con}'(::text)?, x\\."id"(::text)?, '${cha}'(::text)?, x\\."${col}"(::text)?, '${kieu}'`);
+
+test("OGS-258 file 01: cặp cha – con xét mọi khoá ngoại (1 dòng nhiều cha), kể cả các khoá Review chỉ ra", () => {
+  assert.match(code, /canh \(con_bang, con_id, cha_bang, cha_id, kieu\) AS \(/);
+  const edges: [string, string, string, string][] = [
+    ["fin_invoice", "customer_id", "crm_customer", "chặn xoá"],
+    ["fin_invoice", "contractId", "fin_contract", "chặn xoá"],
+    ["fin_expense", "contractId", "fin_contract", "chặn xoá"],
+    ["fin_expense", "bankTransactionId", "fin_bank_txn", "chặn xoá"],
+    ["fin_invoice_leg", "invoiceId", "fin_invoice", "chặn xoá"],
+    ["fin_invoice_leg", "bankTransactionId", "fin_bank_txn", "chặn xoá"],
+    ["fin_bank_match", "bank_txn_id", "fin_bank_txn", "chặn xoá"],
+    ["fin_bank_match", "invoice_id", "fin_invoice", "chặn xoá"],
+    ["fin_bank_match", "expense_id", "fin_expense", "chặn xoá"],
+    ["fin_contract", "parentContractId", "fin_contract", "chặn xoá"],
+    ["quote_confirmations", "quote_id", "quotes", "chặn xoá"],
+    ["chat_message", "channelId", "chat_channel", "kéo theo"],
+    ["chat_message", "parentId", "chat_message", "kéo theo"],
+    ["chat_channel", "projectId", "space_project", "mất liên kết"],
+    ["comment", "workItemId", "work_item", "kéo theo"],
+    ["work_item", "parentId", "work_item", "mất liên kết"],
+  ];
+  for (const [con, col, cha, kieu] of edges) assert.match(code, edge(con, col, cha, kieu), `${con}.${col} → ${cha}`);
+  // Cặp tính trên canh (không còn 1 cột cha cố định trong r), gộp mọi cặp của 1 dòng.
+  assert.doesNotMatch(code, /cha_tao/);
+  assert.match(code, /JOIN k con ON con\.bang = e\.con_bang AND con\.id = e\.con_id/);
+  assert.match(code, /JOIN k cha ON cha\.bang = e\.cha_bang AND cha\.id = e\.cha_id/);
+  assert.match(code, /string_agg\(d\.mo_ta/);
+});
+
+test("OGS-258 file 01: ngày giờ hiện theo giờ VN; chi tiết từng mã chỉ cho XOÁ và CHƯA CHẮC", () => {
+  assert.match(code, /BEGIN TRANSACTION READ ONLY;\s*SET LOCAL TIME ZONE 'UTC';/);
+  assert.match(code, /AT TIME ZONE 'Asia\/Ho_Chi_Minh', 'YYYY-MM-DD'/);
+  assert.doesNotMatch(code, /to_char\(h\.ngay_tao/, "ngày tạo phải đổi sang giờ VN trước khi hiện");
+  assert.match(code, /SELECT 'B\. CHI TIẾT'[\s\S]*?WHERE h\.nhom <> 'GIỮ'/);
 });
