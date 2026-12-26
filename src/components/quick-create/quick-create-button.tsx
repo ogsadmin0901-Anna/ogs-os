@@ -69,6 +69,7 @@ import {
 } from "@/components/quick-create/quick-create-extra-fields";
 import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-warning";
 import { DmyDatePicker } from "@/components/ui/dmy-date-picker";
+import { QUICK_START_DATE_KEYS, quickStartDate, type QuickStartDateKey } from "@/lib/quick-create/quick-start-date-model";
 import {
   EMPTY_RECURRENCE,
   QuickCreateRecurrenceFields,
@@ -101,6 +102,12 @@ const INPUT =
 const LABEL = "mb-1.5 block text-[13px] font-semibold text-slate-900";
 const EMPTY_SPACES = (tr: Translate) => (tr("banChuaOSpaceNao"));
 const NO_PROJECT = "";
+/** Khoá chữ (i18n) của nút nhanh dưới ô Ngày làm (OGS-300). */
+const QUICK_START_DATE_LABEL: Record<QuickStartDateKey, "nhanhHomNay" | "nhanhMai" | "nhanhThuHaiToi"> = {
+  today: "nhanhHomNay",
+  tomorrow: "nhanhMai",
+  nextMonday: "nhanhThuHaiToi",
+};
 
 const KIND_ICON: Record<QuickCreateMenuKind, typeof Building2> = { customer: Building2, deal: Handshake, task: ListTodo };
 const KIND_HINT = (tr: Translate): Record<QuickCreateMenuKind, string> => ({
@@ -765,6 +772,28 @@ export function QuickCreateDialog({
                   placeholder={tr("dinhDangNgay")}
                   clearLabel={tr("boNgayLam")}
                 />
+                {/* OGS-300: nút nhanh Hôm nay / Mai / Thứ Hai tới (giờ Việt Nam). */}
+                <div role="group" aria-label={tr("chonNhanhNgayLam")} className="mt-1.5 flex flex-wrap gap-1.5" data-quick-start-dates>
+                  {QUICK_START_DATE_KEYS.map((key) => {
+                    const ymd = quickStartDate(key);
+                    const active = startDate === ymd;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setStartDate(quickStartDate(key))}
+                        disabled={saving}
+                        aria-pressed={active}
+                        className={cn(
+                          "min-h-8 rounded-full border px-3 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60",
+                          active ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                        )}
+                      >
+                        {tr(QUICK_START_DATE_LABEL[key])}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
             {options?.status === "error" && (
