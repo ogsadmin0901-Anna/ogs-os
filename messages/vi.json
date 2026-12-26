@@ -9994,6 +9994,22 @@
         "taoViec": "Tạo việc",
         "khongCoViecKhop": "Không có việc khớp bộ lọc"
       },
+      "spaceBoardMobile": {
+        "boLoc": "Bộ lọc",
+        "nguoiLam": "Người làm",
+        "uuTien": "Ưu tiên",
+        "nguoiHayAgent": "Người / Agent AI",
+        "xong": "Xong",
+        "chipNguoiLam": "Người làm: {name}",
+        "chipUuTien": "Ưu tiên: {name}",
+        "chipNguoiHayAgent": "Hiện: {name}",
+        "uuTienAria": "Ưu tiên {name}",
+        "trangThaiAria": "Trạng thái {name}",
+        "thaoTacAria": "Thao tác cho việc {title}",
+        "chuyenSang": "Chuyển sang…",
+        "moChiTiet": "Mở chi tiết việc",
+        "goiYTaoViec": "Bấm nút + để tạo việc mới. Đổi trạng thái bằng nút ⋯ trên từng dòng."
+      },
       "spaceDaily": {
         "locBang": "Lọc bảng việc hằng ngày",
         "timNguoi": "Tìm người…",

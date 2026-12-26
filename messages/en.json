@@ -9994,6 +9994,22 @@
         "taoViec": "Create work item",
         "khongCoViecKhop": "No work items match the filters"
       },
+      "spaceBoardMobile": {
+        "boLoc": "Filters",
+        "nguoiLam": "Assignee",
+        "uuTien": "Priority",
+        "nguoiHayAgent": "People / AI agent",
+        "xong": "Done",
+        "chipNguoiLam": "Assignee: {name}",
+        "chipUuTien": "Priority: {name}",
+        "chipNguoiHayAgent": "Showing: {name}",
+        "uuTienAria": "Priority {name}",
+        "trangThaiAria": "Status {name}",
+        "thaoTacAria": "Actions for {title}",
+        "chuyenSang": "Move to…",
+        "moChiTiet": "Open task details",
+        "goiYTaoViec": "Tap + to create a task. Change status with the ⋯ button on each row."
+      },
       "spaceDaily": {
         "locBang": "Filter daily work",
         "timNguoi": "Search people…",

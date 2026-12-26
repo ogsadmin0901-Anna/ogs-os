@@ -21,12 +21,16 @@ import { TaskCode } from "@/components/spaces/task-fields/task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { AiChip, AssigneeKindSwitch, WorkKindEmpty, WorkKindGroupHeader } from "@/components/work-kind/assignee-kind-switch";
 import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
-import { countByWorkKind, splitByWorkKind, WORK_KIND_GROUPS, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
+import { countByWorkKind, defaultAssigneeKind, splitByWorkKind, WORK_KIND_GROUPS, type AssigneeKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskChange } from "@/components/complete-task/use-complete-task";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { resolveListState } from "@/lib/screen-state-model";
 import { useSpaceCan } from "@/components/spaces/space-permissions-context";
+import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
+import { SpaceBoardMobile } from "@/components/spaces/space-board-mobile";
+import { BOARD_MOBILE_QUERY } from "@/lib/board-mobile-model";
+import type { WorkStageTone } from "@/lib/work-stage-model";
 
 interface Story {
   id: string;
@@ -47,6 +51,8 @@ interface Story {
   workItemType?: { name: string } | null;
   atRisk?: boolean;
   riskNote?: string | null;
+  /** Giai đoạn AI (getWorkItems tính sẵn) — nhãn nhỏ trên dòng bản điện thoại (OGS-281). */
+  workStage?: { label: string; tone: WorkStageTone; hint?: string } | null;
 }
 
 interface Member { id: string; name: string; role: string; avatarUrl?: string | null }
@@ -54,6 +60,7 @@ interface Member { id: string; name: string; role: string; avatarUrl?: string | 
 // 6 cột theo thứ tự trạng thái (OGS-35): Cần làm · Đang làm · Chờ duyệt · Xong · Bị chặn · Hủy (cuối).
 // Tên cột lấy theo ngôn ngữ người xem (common.workStatus) lúc vẽ, không viết ở đây (OGS-73).
 const COLUMN_ICON: Record<WorkStatus, string> = { TODO: "circle", IN_PROGRESS: "clock", IN_REVIEW: "review", DONE: "check", BLOCKED: "blocked", CANCELLED: "cancel" };
+const COLUMN_STATUSES: readonly string[] = WORK_ITEM_STATUSES;
 const COLUMNS = WORK_ITEM_STATUSES.map((status) => ({
   status: status as string,
   ...STATUS_ACCENT[status],
@@ -94,6 +101,8 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
   const tr = useTranslations("components.spaces.spaceBoard");
   const tlWorkStatus = useTranslations(statusNamespace);
   const tlPriority = useTranslations("common.priority");
+  const tlKind = useTranslations("components.workKind");
+  const tm = useTranslations("components.spaces.spaceBoardMobile");
   const assigneePairTitle = useAssigneePairTitle();
   const colLabel = (status: string) => tlWorkStatus(status);
   const priorityLabel = (p: string) => (["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(p) ? tlPriority(p) : p);
@@ -129,8 +138,17 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
   const handleDropRef = useRef<(status: string) => void>(() => {});
   // Kéo sang "Bị chặn" (OGS-35) → hỏi lý do rồi mới lưu.
   const [blockedDrop, setBlockedDrop] = useState<string | null>(null);
+  // OGS-281: điện thoại (≤ 768px) → danh sách nhóm, không kéo thả. Việc đang lưu đổi trạng thái (dòng mờ, ở nhóm cũ tới khi lưu xong).
+  const isMobile = useMediaQuery(BOARD_MOBILE_QUERY, false);
+  const [savingIds, setSavingIds] = useState<ReadonlySet<string>>(() => new Set());
 
-  if (initialStories !== stories && !draggingId && !updating) setStories(initialStories);
+  // Nhận dữ liệu mới từ trang (router.refresh) khi không đang kéo / lưu. Chỉ đồng bộ khi trang thật sự gửi dữ liệu mới — không ghi đè
+  // trạng thái vừa đổi trên máy trong lúc chờ tải lại.
+  const [syncedFrom, setSyncedFrom] = useState(initialStories);
+  if (initialStories !== syncedFrom && !draggingId && !updating && savingIds.size === 0) {
+    setSyncedFrom(initialStories);
+    setStories(initialStories);
+  }
 
   // OGS-118: bộ chuyển (lọc sau bộ lọc thường; "Tất cả" → mỗi cột chia 2 phần Người / Agent AI, thu gọn được).
   const wk = useWorkKind(workKind, "board", spaceId, stories, storyAssigneeId);
@@ -219,6 +237,17 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
     finally { setTimeout(() => setDropping(null), 400); setUpdating(false); }
   }, [stories, router, tr, tlWorkStatus]);
 
+  // Bản điện thoại (menu ⋯): cùng action với kéo thả nhưng dòng ở lại nhóm cũ (mờ) tới khi máy chủ nhận; bị chặn → báo đúng lý do.
+  const moveOnMobile = useCallback(async (id: string, targetStatus: string, blockedReason?: string) => {
+    setSavingIds((p) => new Set(p).add(id));
+    try {
+      await updateWorkItem(id, blockedReason ? { status: targetStatus, blockedReason } : { status: targetStatus });
+      setStories((p) => p.map((s) => (s.id === id ? { ...s, status: targetStatus } : s)));
+      toast.success(tr("movedTo", { status: tlWorkStatus(targetStatus) })); router.refresh();
+    } catch (err) { toast.error(actionErrorMessage(err, tr("moveFailed"))); }
+    finally { setSavingIds((p) => { const n = new Set(p); n.delete(id); return n; }); }
+  }, [router, tr, tlWorkStatus]);
+
   const handleDrop = useCallback(async (targetStatus: string) => {
     const id = draggingIdRef.current; if (!id) return;
     const story = stories.find((s) => s.id === id);
@@ -253,6 +282,48 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
       onEvidence={() => router.push(`/spaces/${spaceId}/work-items/${story.id}`)}
     />
   );
+
+  if (isMobile) {
+    const defaultKind: AssigneeKind = workKind ? defaultAssigneeKind(workKind) : "all";
+    const kindVisible = wk.enabled && wk.switchVisible;
+    const kindLabel: Record<AssigneeKind, string> = { people: tlKind("nguoi"), agent: tlKind("agentAi"), all: tlKind("tatCa") };
+    const kindChanged = kindVisible && assigneeKind !== defaultKind;
+    const clearMobile = () => { clearFilters(); setSwimlane("none"); if (kindChanged) wk.setKind(defaultKind); };
+    let before: React.ReactNode = null;
+    if (listState === "empty") before = <ScreenEmpty title={tr("chuaCoViecNao")} hint={tm("goiYTaoViec")} />;
+    else if (listState === "no-results") before = <ScreenNoResults hint={tr("khongCoViecKhop")} onClear={clearMobile} />;
+    else if (wk.enabled && assigneeKind !== "all" && filtered.length === 0) before = <WorkKindEmpty kind={assigneeKind} className="rounded-lg border border-dashed border-slate-200 bg-white" />;
+    return (
+      <>
+        <SpaceBoardMobile
+          items={filtered}
+          statuses={COLUMN_STATUSES}
+          statusLabel={colLabel}
+          spaceId={spaceId}
+          members={members}
+          search={search}
+          onSearch={setSearch}
+          filterAssignee={filterAssignee}
+          onFilterAssignee={setFilterAssignee}
+          filterPriority={filterPriority}
+          onFilterPriority={setFilterPriority}
+          swimlane={swimlane === "assignee"}
+          onSwimlane={(on) => setSwimlane(on ? "assignee" : "none")}
+          kindSwitch={kindVisible ? <AssigneeKindSwitch value={assigneeKind} onChange={wk.setKind} counts={kindCounts} /> : null}
+          kindChip={kindChanged ? { key: "kind", label: tm("chipNguoiHayAgent", { name: kindLabel[assigneeKind] }), onRemove: () => wk.setKind(defaultKind) } : null}
+          onClearFilters={clearMobile}
+          canClear={filtering || swimlane === "assignee" || kindChanged}
+          savingIds={savingIds}
+          onMove={(story, status) => { if (status === "BLOCKED") setBlockedDrop(story.id); else void moveOnMobile(story.id, status); }}
+          renderTick={completeButton}
+          isAgent={(story) => wk.enabled && kindOf(story) === "agent"}
+          before={before}
+        />
+        <BlockedReasonDialog open={blockedDrop !== null} onCancel={() => setBlockedDrop(null)}
+          onConfirm={(reason) => { const id = blockedDrop; setBlockedDrop(null); if (id) void moveOnMobile(id, "BLOCKED", reason); }} />
+      </>
+    );
+  }
 
   const draggingStory = stories.find((s) => s.id === draggingId);
   const draggingCol = COLUMNS.find((c) => c.status === dragSourceCol.current);
