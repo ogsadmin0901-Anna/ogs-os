@@ -42,6 +42,8 @@ export default async function SpaceBoardPage({ params }: { params: Promise<{ spa
     workItemType: w.workItemType ? { name: w.workItemType.name } : null,
     atRisk: w.atRisk,
     riskNote: w.riskNote,
+    // OGS-281: nhãn giai đoạn AI trên dòng bản điện thoại.
+    workStage: w.workStage,
   }));
   return (
     <SpaceBoard
@@ -77,6 +79,7 @@ async function HrFinWorkTab({ spaceId, spaceKey }: { spaceId: string; spaceKey: 
     workItemType: w.workItemType ? { name: w.workItemType.name } : null,
     atRisk: w.atRisk,
     riskNote: w.riskNote,
+    workStage: w.workStage,
     opsGroup: w.opsGroup,
     periodKey: w.periodKey,
     reviewerId: w.reviewerId,
