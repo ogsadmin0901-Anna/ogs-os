@@ -131,6 +131,21 @@ export function backlogFiltersToSearch(currentSearch: string, filters: BacklogFi
 }
 
 /**
+ * OGS-283: đường dẫn cũ của tab Hằng ngày (/spaces/<id>/daily) → tab Backlog cùng space, bật sẵn lọc "Của tôi" (Người phụ trách
+ * là người xem — `manager=me`, vì Hằng ngày cũ lọc theo Người phụ trách). Link cũ đã có `?manager=` (khác rỗng) thì giữ nguyên;
+ * các tham số khác của link cũ (q, assignee…) cũng giữ. Trả đường dẫn đầy đủ.
+ */
+export function dailyRedirectHref(spaceId: string, params: RawParams): string {
+  const search = new URLSearchParams();
+  for (const [key, raw] of Object.entries(params)) {
+    const value = first(raw);
+    if (value) search.set(key, value);
+  }
+  if (!search.get(BACKLOG_FILTER_PARAMS.managers)) search.set(BACKLOG_FILTER_PARAMS.managers, ME);
+  return `/spaces/${encodeURIComponent(spaceId)}?${search.toString()}`;
+}
+
+/**
  * Dạng chuẩn của bộ lọc trên 1 URL: chỉ các tham số lọc, thứ tự cố định, `me` / id người xem quy về một dạng — để biết
  * 2 URL có cùng bộ lọc không (bỏ qua tham số khác).
  */

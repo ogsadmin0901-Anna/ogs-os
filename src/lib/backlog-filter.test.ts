@@ -5,6 +5,7 @@ import {
   backlogFiltersToSearch,
   collectManagers,
   countActiveFilters,
+  dailyRedirectHref,
   EMPTY_BACKLOG_FILTERS,
   matchesBacklogFilters,
   NO_ASSIGNEE,
@@ -47,7 +48,7 @@ test("Người phụ trách: lọc theo người phụ trách của việc + c�
   assert.equal(countActiveFilters(f), 1);
 });
 
-test("Người phụ trách trên URL: ?manager=me ↔ 'Việc tôi phụ trách'; nhiều người ghi id thật", () => {
+test("Người phụ trách trên URL: ?manager=me ↔ chip 'Của tôi'; nhiều người ghi id thật", () => {
   const parsed = parseBacklogFilters({ manager: "me,u-an" }, "u-me");
   assert.deepEqual(parsed.managers, ["u-me", "u-an"]);
   assert.equal(backlogFiltersToSearch("", { ...EMPTY_BACKLOG_FILTERS, managers: ["u-me"] }, "u-me"), "?manager=me");
@@ -81,4 +82,18 @@ test("OGS-35: ô tìm kiếm khớp cả mã TASK-#### và mã cũ KEY-n", () =>
   assert.equal(matchesBacklogFilters(item, q("OGS-35"), "OGS"), true);
   assert.equal(matchesBacklogFilters(item, q("báo giá"), "OGS"), true);
   assert.equal(matchesBacklogFilters(item, q("OGS-36"), "OGS"), false);
+});
+
+test("OGS-283: link cũ tab Hằng ngày → Backlog bật sẵn lọc Của tôi (manager=me)", () => {
+  assert.equal(dailyRedirectHref("sp1", {}), "/spaces/sp1?manager=me");
+  // Đã có ?manager= → giữ nguyên, không ghi đè bằng me.
+  assert.equal(dailyRedirectHref("sp1", { manager: "u2,none" }), "/spaces/sp1?manager=u2%2Cnone");
+  assert.equal(dailyRedirectHref("sp1", { manager: "me" }), "/spaces/sp1?manager=me");
+  // manager rỗng = như không có → me; tham số khác giữ lại.
+  assert.equal(dailyRedirectHref("sp1", { manager: "", q: "báo cáo" }), "/spaces/sp1?q=b%C3%A1o+c%C3%A1o&manager=me");
+  // Tham số lặp → lấy giá trị đầu (như searchParams của page); id space được mã hoá.
+  assert.equal(dailyRedirectHref("a b", { manager: ["u1", "u2"] }), "/spaces/a%20b?manager=u1");
+  // URL tạo ra đọc lại đúng bộ lọc Người phụ trách = người xem.
+  const params = Object.fromEntries(new URL(`http://x${dailyRedirectHref("sp1", {})}`).searchParams);
+  assert.deepEqual(parseBacklogFilters(params, "u1").managers, ["u1"]);
 });

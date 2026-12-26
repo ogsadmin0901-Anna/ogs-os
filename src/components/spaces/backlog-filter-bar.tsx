@@ -12,7 +12,7 @@ import { useTranslations } from "next-intl";
 import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
 import { cn } from "@/lib/utils";
 
-/** Điện thoại: ô chọn "Người phụ trách" giãn hết hàng, nút "Tôi phụ trách" giữ bề rộng theo chữ. */
+/** Điện thoại: ô chọn "Người phụ trách" giãn hết hàng, chip "Của tôi" giữ bề rộng theo chữ. */
 const MANAGER_STRETCH =
   "max-sm:[&>button:first-child]:min-w-0 max-sm:[&>button:first-child]:max-w-none max-sm:[&>button:first-child]:flex-1 max-sm:[&>button:first-child]:justify-between";
 
@@ -91,8 +91,9 @@ export function BacklogFilterBar({
           <MultiSelectFilter label={tlWorkItem("MANAGER_LABEL")} options={managerOptions} selected={filters.managers}
             onChange={(v) => setFilter("managers", v)} searchPlaceholder={tr("searchPeople")} />
           {currentUserId && (
-            <button type="button" aria-pressed={onlyMineManaged} onClick={() => setFilter("managers", onlyMineManaged ? [] : [currentUserId])}
-              className={`h-7 whitespace-nowrap rounded-md px-2 text-[12px] font-medium transition-colors ${onlyMineManaged ? "bg-blue-600 text-white hover:bg-blue-700" : "text-slate-600 hover:bg-slate-100"} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500`}>
+            // OGS-283: chip "Của tôi" (thay tab Hằng ngày đã ẩn) — bật / tắt lọc Người phụ trách = tôi (?manager=me).
+            <button type="button" aria-pressed={onlyMineManaged} title={tr("myManagedHint")} onClick={() => setFilter("managers", onlyMineManaged ? [] : [currentUserId])}
+              className={`h-7 whitespace-nowrap rounded-full border px-3 text-[12px] font-medium transition-colors ${onlyMineManaged ? "border-blue-600 bg-blue-600 text-white hover:bg-blue-700" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500`}>
               {tr("myManaged")}
             </button>
           )}

@@ -56,7 +56,7 @@ interface Story extends ItemOwners {
   /** Epic cha — product của epic là sản phẩm "thực" của việc (bộ lọc Sản phẩm). */
   parent: { id: string; title: string; product?: { id: string; name: string } | null } | null;
   assignee: { id: string; name: string; avatarUrl?: string | null } | null;
-  /** Người phụ trách (bộ lọc "Người phụ trách" / "Việc tôi phụ trách"). */
+  /** Người phụ trách (bộ lọc "Người phụ trách" / chip "Của tôi"). */
   manager?: { id: string; name: string; avatarUrl?: string | null } | null;
   release: { id: string; name: string } | null;
   product?: { id: string; name: string } | null;
