@@ -181,6 +181,29 @@ export function hasHubFilters(f: HubFilters): boolean {
   return !!(f.q || f.dept || f.type || f.from || f.to || f.group || f.status || f.service);
 }
 
+/**
+ * Số bộ lọc đang bật trong bảng "Lọc" của điện thoại (OGS-273): Bộ phận, Loại tài liệu, khoảng ngày cập nhật (Từ / Đến tính là 1), Nhóm
+ * dịch vụ, Trạng thái. Không tính từ khoá (ô tìm nằm ngoài) và chip nhóm (hàng chip nằm ngoài).
+ */
+export function hubSheetFilterCount(f: HubFilters): number {
+  return [f.dept, f.type, f.from || f.to, f.status, f.service].filter(Boolean).length;
+}
+
+/** "Xóa lọc" trong bảng Lọc: bỏ mọi ô của bảng, giữ từ khoá và chip nhóm đang chọn. */
+export const HUB_SHEET_CLEAR: Pick<HubFilters, "dept" | "type" | "from" | "to" | "status" | "service"> = {
+  dept: null,
+  type: null,
+  from: null,
+  to: null,
+  status: null,
+  service: null,
+};
+
+/** Market Update trên điện thoại (OGS-273): bản tin Chờ duyệt lên đầu, trong mỗi phần giữ nguyên thứ tự máy chủ trả. */
+export function pendingFirst<T extends { status: string }>(rows: readonly T[]): T[] {
+  return [...rows.filter((r) => r.status === "PENDING"), ...rows.filter((r) => r.status !== "PENDING")];
+}
+
 /** Đường dẫn tab + bộ lọc (bỏ tham số trống). Thứ tự tham số cố định để link gửi người khác giống nhau. */
 export function hubFilterHref(tab: HubTab, f: Partial<HubFilters> = {}): string {
   const params = new URLSearchParams();

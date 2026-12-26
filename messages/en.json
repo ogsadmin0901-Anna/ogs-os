@@ -12022,7 +12022,14 @@
         "noMatch": "No documents match the filters",
         "noMatchHint": "Remove some filters or pick another group.",
         "resultCount": "{count} documents",
-        "barAria": "Document filters"
+        "barAria": "Document filters",
+        "filter": "Filter",
+        "filterCount": "Filter · {count}",
+        "sheetTitle": "Filter documents",
+        "updatedRange": "Updated date",
+        "datePlaceholder": "dd/mm/yyyy",
+        "clearDate": "Clear date",
+        "done": "Done"
       },
       "list": {
         "open": "Open",
@@ -12033,7 +12040,8 @@
         "group": "Group",
         "kind": "Type",
         "versions": "Version history ({count})",
-        "moreActions": "More actions"
+        "moreActions": "More actions",
+        "addDocument": "Add document"
       },
       "fields": {
         "department": "Department",
