@@ -1,6 +1,6 @@
 // Menu (thanh tab) của space + cấu hình thứ tự / ẩn hiện theo space (OGS-1). THUẦN — layout space (server), trang
 // Cài đặt → Menu và server action lưu dùng chung; có test (space-menu-model.test.ts).
-// Thứ tự xử lý: luật loại space (Scrum mới có Discovery / Roadmap / Projects / Workload; space có bảng Feedback thì Discovery mở
+// Thứ tự xử lý: luật loại space (Scrum mới có Discovery / Roadmap / Projects; space có bảng Feedback thì Discovery mở
 // trang Feedback và bỏ tab Feedback riêng) chạy TRƯỚC, rồi mới áp cấu hình: bỏ mục ẩn, xếp theo `order`.
 // Mục chưa có trong `order` (mục mới) hiện, nằm cuối. Mã lạ / mã mà loại space không có → bỏ qua khi hiển thị.
 // OGS-238: thanh tab không còn mục Cài đặt (Settings) — cài đặt space mở từ Hệ thống → Không gian. Mã "settings" vẫn giữ trong
@@ -14,6 +14,8 @@ export const SPACE_MENU_CODES = [
   "timeline",
   "roadmap",
   "projects",
+  // OGS-282: tab Khối lượng việc đã ẩn khỏi mọi space — giữ mã để cấu hình Menu đã lưu / gửi lên có "workload" không lỗi
+  // (không loại space nào có mục này nên bị bỏ qua khi hiển thị, Cài đặt → Menu không hiện). Bật lại: thêm mục vào DEFAULT_ITEMS.
   "workload",
   "sprints",
   "releases",
@@ -72,8 +74,8 @@ const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
   { code: "roadmap", label: "Roadmap", suffix: "/roadmap" },
   // Dự án = vài Epic + chỉ tiêu (docs/superpowers/specs/2026-11-05-space-projects-design.md).
   { code: "projects", label: "Projects", suffix: "/projects" },
-  // Tải việc theo PIC + năng lực tuần (OGS-79) — src/components/projects/workload.
-  { code: "workload", label: "Workload", suffix: "/workload" },
+  // OGS-282: tab Workload (tải việc theo PIC + năng lực tuần — OGS-79, src/components/projects/workload) đã ẩn; trang /workload
+  // chuyển về /board. Bật lại: thêm { code: "workload", label: "Workload", suffix: "/workload" } ở đây + khôi phục trang.
   // Calendar đã ra menu trái (/calendar — QMSDEV-1/7); /spaces/<id>/calendar chuyển hướng sang đó.
   { code: "sprints", label: "Sprints", suffix: "/sprints" },
   { code: "releases", label: "Releases", suffix: "/releases" },
