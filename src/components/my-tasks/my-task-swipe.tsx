@@ -30,6 +30,7 @@ export function SwipeRow({
   rowKey,
   controls,
   className,
+  rowClassName = "rounded-xl",
   children,
 }: {
   entry: MyWorkEntry;
@@ -37,6 +38,8 @@ export function SwipeRow({
   controls: SwipeControls;
   /** Lớp của thẻ (nền, viền, bóng, padding) — đặt lên phần trượt. */
   className: string;
+  /** Lớp của khung ngoài (<li>) — mặc định bo góc như thẻ; dòng phẳng (OGS-278) truyền "" . */
+  rowClassName?: string;
   children: ReactNode;
 }) {
   const t = useTranslations("components.myTasks.myTaskSwipe");
@@ -121,7 +124,7 @@ export function SwipeRow({
     "flex h-full flex-col items-center justify-center gap-1 text-[12px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/70";
 
   return (
-    <li ref={rowRef} className="relative overflow-hidden rounded-xl" data-mobile-task-card data-swipe-open={open || undefined}>
+    <li ref={rowRef} className={cn("relative overflow-hidden", rowClassName)} data-mobile-task-card data-swipe-open={open || undefined}>
       <div
         className={cn("absolute inset-y-0 right-0 flex transition-opacity duration-200", shown ? "opacity-100" : "opacity-0")}
         style={{ width }}

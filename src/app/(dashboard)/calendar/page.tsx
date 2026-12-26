@@ -66,6 +66,7 @@ import { cn } from "@/lib/utils";
 // nằm trên thanh tab: lưới giờ theo tuần ở ?view=hours, "Công việc tuần" (Mục tiêu tuần, tiến độ, Daily Report) ở ?view=work-week.
 // OGS-229: 4 tab trên điện thoại (≤ 760px) ẩn tiêu đề + mô tả trong trang (thanh trên đã ghi "Lịch"), thanh tab 1 hàng vuốt ngang; dòng
 // "máy chủ chưa bật Google" chỉ CEO / Admin (cùng nhóm tab AI của Việc của tôi — hasAiSection).
+// OGS-278: Việc của tôi (?view=tasks) trên điện thoại (≤ 900px — ngưỡng của màn đó) cũng ẩn mô tả, thanh tab 1 hàng; điện thoại bỏ qua ?plan=.
 
 /** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
 type PageView = CalendarPageView;
@@ -311,16 +312,20 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const view = pageView(params);
   // 4 tab W14 trên điện thoại: chỉ còn thanh tab (OGS-229).
   const w14 = view === "calendar" || view === "week" || view === "board" || view === "items";
+  const tasks = view === "tasks";
 
   // OGS-231: tiêu đề trang ("Lịch" / "Việc của tôi") do khung chung in (main-content → RouteBanner) — trang không in lại thẻ h1.
   return (
     <div className="min-w-0 space-y-3">
       {/* Mobile: tab 1 dòng, mô tả dòng dưới; desktop: mô tả + tab 1 dòng — cao như trước để khung lịch không đổi. */}
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <p data-page-subtitle className={cn("order-3 w-full text-[13px] text-slate-500 sm:order-2 sm:w-auto sm:flex-1", w14 && "max-[760px]:hidden")}>
+        <p
+          data-page-subtitle
+          className={cn("order-3 w-full text-[13px] text-slate-500 sm:order-2 sm:w-auto sm:flex-1", w14 && "max-[760px]:hidden", tasks && "max-[900px]:hidden")}
+        >
           {VIEW_DESCRIPTION(t)[view]}
         </p>
-        <div className={cn("order-2 ml-auto min-w-0 max-w-full sm:order-3", w14 && "max-[760px]:ml-0 max-[760px]:w-full")}>
+        <div className={cn("order-2 ml-auto min-w-0 max-w-full sm:order-3", w14 && "max-[760px]:ml-0 max-[760px]:w-full", tasks && "max-[900px]:ml-0 max-[900px]:w-full")}>
           <CalendarViewTabs view={view} />
         </div>
       </div>

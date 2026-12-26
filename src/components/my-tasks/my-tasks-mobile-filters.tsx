@@ -1,0 +1,243 @@
+"use client";
+
+import { useId, type ReactNode } from "react";
+import { SlidersHorizontal, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { CustomSelect } from "@/components/custom-select";
+import { MobileSheet } from "@/components/mobile/mobile-ui";
+import { cn } from "@/lib/utils";
+import { MOBILE_STATUSES, type MobileChip, type MobileStatus } from "@/lib/my-work-mobile-model";
+import { PlanSearch } from "./my-work-spaces";
+
+// OGS-278 — đầu trang "Việc của tôi" trên điện thoại (≤ 900px): 1 hàng chip nhanh có số (mỗi lần 1 chip) · ô tìm + nút "Lọc" (số bộ lọc
+// đang bật) · chip bộ lọc đang bật (× gỡ đúng bộ lọc đó) · tấm Lọc kéo lên (kiểu Company Hub OGS-273 / Danh mục việc OGS-277): Phạm vi ·
+// Người / AI · Dự án · Ưu tiên + Không gian · Trạng thái — chọn là lọc ngay; nút Xoá lọc / Xong. Luật: src/lib/my-work-mobile-model.ts.
+
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40";
+const BAR_BTN = cn(
+  "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium hover:bg-os-page",
+  FOCUS,
+);
+
+const CHIP_LABEL_KEY: Record<MobileChip, string> = {
+  today: "chipHomNay",
+  overdue: "chipTreHan",
+  approvals: "chipChoDuyet",
+  all: "chipTatCa",
+  ai: "chipAi",
+};
+
+/** Hàng chip nhanh (cuộn ngang khi chật). `counts[chip]` null = đang tải. */
+export function MobileChipBar({
+  chips,
+  value,
+  counts,
+  onChange,
+}: {
+  chips: readonly MobileChip[];
+  value: MobileChip;
+  counts: Readonly<Record<MobileChip, number | null>>;
+  onChange: (chip: MobileChip) => void;
+}) {
+  const t = useTranslations("components.myTasks.myTasksMobile");
+  return (
+    <div role="group" aria-label={t("nhomChip")} className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-my-tasks-chips>
+      {chips.map((chip) => {
+        const on = chip === value;
+        const count = counts[chip];
+        const label = t(CHIP_LABEL_KEY[chip]);
+        const alert = chip === "overdue" && !!count && !on;
+        return (
+          <button
+            key={chip}
+            type="button"
+            aria-pressed={on}
+            aria-label={count === null ? label : t("chipAria", { label, count })}
+            onClick={() => onChange(chip)}
+            data-my-tasks-chip={chip}
+            className={cn(
+              "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border pl-3 pr-1.5 text-[13px] font-medium transition-colors",
+              FOCUS,
+              on ? "border-os-primary bg-os-primary text-white" : "border-os-line bg-os-surface text-os-ink hover:bg-os-page",
+            )}
+          >
+            {label}
+            <span
+              aria-hidden
+              className={cn(
+                "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[12px] font-semibold tabular-nums",
+                on ? "bg-white/20 text-white" : alert ? "bg-red-50 text-red-600" : "bg-os-page text-os-muted",
+              )}
+            >
+              {count ?? "…"}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export interface MobileFilterChip {
+  key: string;
+  label: string;
+  onRemove: () => void;
+}
+
+/** Ô tìm + nút Lọc + chip bộ lọc đang bật. */
+export function MobileSearchBar({
+  search,
+  onSearch,
+  chips,
+  onOpenFilters,
+}: {
+  search: string;
+  onSearch: (value: string) => void;
+  chips: readonly MobileFilterChip[];
+  onOpenFilters: () => void;
+}) {
+  const t = useTranslations("components.myTasks.myTasksMobile");
+  return (
+    <div className="space-y-2">
+      <div role="search" className="flex items-center gap-2">
+        <PlanSearch value={search} onChange={onSearch} className="min-w-0 flex-1" />
+        <button
+          type="button"
+          onClick={onOpenFilters}
+          aria-haspopup="dialog"
+          className={cn(BAR_BTN, chips.length > 0 ? "border-os-primary bg-os-soft text-os-primary" : "border-os-line bg-os-surface text-os-ink")}
+          data-my-tasks-filter-open
+        >
+          <SlidersHorizontal size={15} aria-hidden />
+          {t("loc")}
+          {chips.length > 0 && (
+            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-os-primary px-1.5 text-[11px] font-semibold tabular-nums text-white">
+              {chips.length}
+            </span>
+          )}
+        </button>
+      </div>
+      {chips.length > 0 && (
+        <ul aria-label={t("dangLoc")} className="flex flex-wrap gap-1.5" data-my-tasks-active-filters>
+          {chips.map((c) => (
+            <li key={c.key} className="min-w-0 max-w-full">
+              <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-os-line bg-os-surface py-0.5 pl-2.5 pr-0.5 text-[12px] text-os-ink">
+                <span className="min-w-0 truncate">{c.label}</span>
+                <button
+                  type="button"
+                  onClick={c.onRemove}
+                  aria-label={t("boLocChip", { name: c.label })}
+                  className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-full text-os-muted hover:bg-os-page hover:text-os-ink", FOCUS)}
+                  data-my-tasks-filter-remove={c.key}
+                >
+                  <X size={13} aria-hidden />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Section({ label, labelId, children }: { label: string; labelId?: string; children: ReactNode }) {
+  return (
+    <section className="space-y-1.5 py-3 first:pt-1">
+      <h3 id={labelId} className="text-[12px] font-medium text-os-muted">
+        {label}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** Tấm Lọc kéo lên. Các khối Phạm vi / Người – AI / Ưu tiên + Không gian do màn cha dựng (dùng lại control đang có). */
+export function MobileFilterSheet({
+  onClose,
+  onClear,
+  canClear,
+  scope,
+  kind,
+  facets,
+  projects,
+  project,
+  onProject,
+  status,
+  onStatus,
+}: {
+  onClose: () => void;
+  onClear: () => void;
+  canClear: boolean;
+  /** Mine / Team / Công ty (null = tài khoản chỉ có "Của tôi"). */
+  scope: ReactNode;
+  /** Người / Agent AI / Tất cả (null = không hiện bộ chuyển). */
+  kind: ReactNode;
+  /** Ưu tiên P0–P2 + Không gian. */
+  facets: ReactNode;
+  projects: readonly { id: string; name: string }[];
+  project: string | null;
+  onProject: (project: string | null) => void;
+  status: MobileStatus;
+  onStatus: (status: MobileStatus) => void;
+}) {
+  const t = useTranslations("components.myTasks.myTasksMobile");
+  const projectId = useId();
+  const statusId = useId();
+  return (
+    <MobileSheet title={t("boLoc")} onClose={onClose}>
+      <div className="divide-y divide-os-line-soft" data-my-tasks-filter-sheet>
+        {scope && <Section label={t("phamVi")}>{scope}</Section>}
+        {kind && <Section label={t("nguoiLam")}>{kind}</Section>}
+        <Section label={t("duAn")}>
+          <CustomSelect
+            id={projectId}
+            size="md"
+            value={project ?? ""}
+            onChange={(v) => onProject(v || null)}
+            options={[{ value: "", label: t("moiDuAn") }, ...projects.map((p) => ({ value: p.id, label: p.name }))]}
+            aria-label={t("duAn")}
+            fullWidth
+          />
+        </Section>
+        <Section label={t("uuTienKhongGian")}>{facets}</Section>
+        <Section label={t("trangThai")} labelId={statusId}>
+          <div role="radiogroup" aria-labelledby={statusId} className="grid grid-cols-2 gap-1.5" data-my-tasks-status>
+            {MOBILE_STATUSES.map((s) => {
+              const on = s === status;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => onStatus(s)}
+                  data-value={s}
+                  className={cn(
+                    "inline-flex h-10 items-center justify-center rounded-lg border px-2 text-[13px] font-medium transition-colors",
+                    FOCUS,
+                    on ? "border-os-primary bg-os-soft text-os-primary" : "border-os-line bg-os-surface text-os-ink hover:bg-os-page",
+                  )}
+                >
+                  {t(`status.${s}`)}
+                </button>
+              );
+            })}
+          </div>
+        </Section>
+      </div>
+      <div className="mt-3 flex gap-2">
+        <button type="button" onClick={onClear} disabled={!canClear} className={cn(BAR_BTN, "h-11 flex-1 justify-center border-os-line bg-os-surface text-os-ink disabled:opacity-50")} data-my-tasks-clear-filters>
+          {t("xoaLoc")}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className={cn("inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-os-primary px-3 text-[14px] font-semibold text-white hover:bg-os-primary-hover", FOCUS)}
+        >
+          {t("xong")}
+        </button>
+      </div>
+    </MobileSheet>
+  );
+}
