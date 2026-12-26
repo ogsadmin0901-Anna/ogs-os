@@ -4,8 +4,8 @@ import { PERMISSIONS } from "@/lib/rbac/catalog";
 import {
   AUDIT_ACTION,
   isCatalogPermission,
+  isV63Role,
   normalizeTeamName,
-  parseV63Role,
   V63_MSG,
   v63RoleSyncPlan,
   type AuditAction,
@@ -45,7 +45,8 @@ export async function setV63Role(
   db: PrismaClient,
   input: { actorId: string | null; userId: string; role: V63Role | string | null },
 ): Promise<{ changed: boolean }> {
-  const role = input.role === null ? null : parseV63Role(input.role);
+  // Chỉ nhận mã chọn được — vai đã bỏ (salesops, OGS-272) không gán mới được.
+  const role = input.role !== null && isV63Role(input.role) ? input.role : null;
   if (input.role !== null && !role) throw new ActionError(V63_MSG.invalidRole);
   return db.$transaction(async (tx) => {
     const user = await tx.user.findUnique({
@@ -61,7 +62,7 @@ export async function setV63Role(
     if (plan.remove.length) await tx.userRoleAssignment.deleteMany({ where: { userId: user.id, role: { key: { in: plan.remove } } } });
     for (const key of plan.add) {
       const roleRow = await tx.role.findUnique({ where: { key }, select: { id: true } });
-      // Role v63_* do file SQL tạo (OGS-166; OGS-226: prisma/sql/manual/2026-12-23-ogs226-1-vai-gop.sql, …-1b-vai-salesops.sql) — thiếu =
+      // Role v63_* do file SQL tạo (OGS-166; OGS-226: prisma/sql/manual/2026-12-23-ogs226-1-vai-gop.sql) — thiếu =
       // DB chưa chạy file đó → báo rõ, không ghi gì (transaction quay lui).
       if (!roleRow) throw new ActionError(V63_MSG.roleNotReady);
       await tx.userRoleAssignment.create({ data: { userId: user.id, roleId: roleRow.id, assignedById: input.actorId } });

@@ -167,7 +167,7 @@ test("AC6: chỉ CEO, Nhân sự, Tài chính & Nhân sự sửa được; máy 
     assert.equal(canEditAttendanceSettings(actor(role)), true, role);
     assert.equal(canViewOtReport(actor(role)), true, role);
   }
-  for (const role of ["mgr", "staff", "fin", "salesops", null] as const) assert.equal(canEditAttendanceSettings(actor(role)), false, String(role));
+  for (const role of ["mgr", "staff", "fin", null] as const) assert.equal(canEditAttendanceSettings(actor(role)), false, String(role));
   assert.equal(canEditAttendanceSettings(actor("ppl", [])), false, "thiếu khoá ot.report");
   const server = read("src/lib/attendance/attendance-settings-server.ts");
   for (const fn of ["saveAttendanceSettings", "createHoliday", "updateHoliday", "deleteHoliday"]) {

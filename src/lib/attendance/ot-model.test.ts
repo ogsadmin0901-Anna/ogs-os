@@ -45,11 +45,12 @@ const actorOf = (role: V63Role | null, extra: PermissionKey[] = []) => {
 
 test("AC2: chỉ Commercial Staff gửi OT; Manager, CEO, Finance, People, người chưa có vai bị chặn", () => {
   const allowed = V63_ROLES.filter((r) => canSubmitOt(actorOf(r)));
-  // OGS-226 v2: Sales & Operation dựng trên Nhân viên kinh doanh → gửi OT như Staff.
-  assert.deepEqual(allowed, ["staff", "salesops"]);
+  // OGS-272 (Thiên An 26/12): Quản lý kinh doanh KHÔNG Gửi OT — kể cả người chuyển từ salesops sang.
+  assert.deepEqual(allowed, ["staff"]);
   assert.equal(canSubmitOt(actorOf(null)), false);
   // Có khoá ot.submit (cấp riêng / Admin bypass) mà không phải Staff → vẫn chặn.
   assert.equal(canSubmitOt(actorOf("mgr", ["ot.submit"])), false);
+  assert.equal(canSubmitOt(actorOf("ceo", ["ot.submit"])), false);
   assert.equal(canSubmitOt(actorOf(null, ["ot.submit"])), false);
 });
 
@@ -60,7 +61,6 @@ test("cấp duyệt theo vai: Manager → mgr, People → hr, CEO → ceo; Staff
   assert.equal(approveLevelOf(actorOf("staff")), null);
   assert.equal(approveLevelOf(actorOf("fin")), null);
   assert.equal(approveLevelOf(actorOf("finppl")), "hr");
-  assert.equal(approveLevelOf(actorOf("salesops")), null);
   assert.equal(approveLevelOf(actorOf("staff", ["ot.approve"])), null);
 });
 

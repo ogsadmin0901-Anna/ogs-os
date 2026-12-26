@@ -7,10 +7,11 @@ import { V63_ROLES } from "./v63-model";
 
 // OGS-166 AC8: script tạo 5 tài khoản test.
 
-test("7 tài khoản (5 vai đơn + vai gộp + Sales & Operation OGS-226), mỗi vai trò 1, tên đăng nhập không trùng; team: manager = mgr, staff thuộc team", () => {
-  assert.deepEqual(V63_TEST_ACCOUNTS.map((a) => a.role), [...V63_ROLES]);
+test("7 tài khoản (5 vai đơn + vai gộp + Quản lý kinh doanh 2 — OGS-272 đổi v63.salesops sang mgr), tên đăng nhập không trùng; team: manager = mgr, staff thuộc team", () => {
+  assert.deepEqual([...new Set(V63_TEST_ACCOUNTS.map((a) => a.role))], [...V63_ROLES]);
   assert.equal(new Set(V63_TEST_ACCOUNTS.map((a) => a.username)).size, 7);
-  const mgr = V63_TEST_ACCOUNTS.find((a) => a.role === "mgr")!;
+  assert.equal(V63_TEST_ACCOUNTS.find((a) => a.username === "v63.salesops")?.role, "mgr");
+  const mgr = V63_TEST_ACCOUNTS.find((a) => a.username === "v63.mgr")!;
   const staff = V63_TEST_ACCOUNTS.find((a) => a.role === "staff")!;
   assert.equal(V63_TEST_TEAM.managerUsername, mgr.username);
   assert.ok((V63_TEST_TEAM.memberUsernames as readonly string[]).includes(staff.username));
