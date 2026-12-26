@@ -8,12 +8,12 @@ import { personColor } from "@/components/spaces/calendar/calendar-colors";
 import { ClientsTabsBar } from "@/components/clients/clients-nav";
 import { ClientsCreateTaskButton } from "@/components/clients/clients-create-task";
 import { ClientsCard, ClientsTable } from "@/components/clients/clients-ui";
-import { WorkFilterCard, WorkTree } from "@/components/clients/clients-work-tree";
+import { WorkFilterBar, WorkList } from "@/components/clients/clients-work-tree";
 import { applyTemplateHref, commerceTabHref } from "@/lib/crm/clients-screen-model";
 import { GROWTH_SOURCES, GROWTH_SOURCE_LABEL, defaultGrowthSource, type GrowthSource } from "@/lib/crm/growth-source-model";
 import {
   EMPTY_TREE_FILTER,
-  buildWorkTree,
+  buildWorkList,
   countBySource,
   filterTreeTasks,
   isTreeFiltered,
@@ -22,6 +22,7 @@ import {
   type WorkTreeFilter,
 } from "@/lib/crm/clients-work-tree-model";
 import type { LiveShiftRow } from "@/lib/crm/clients-work-tree-server";
+import type { Ymd } from "@/lib/calendar-time";
 import { cn } from "@/lib/utils";
 
 // Tab "Vận hành thương mại" (OGS-247, Mockup Phần 5 — chỉ CEO, Commercial Manager, Commercial Staff; Finance không có tab, máy chủ không dựng).
@@ -29,7 +30,8 @@ import { cn } from "@/lib/utils";
 //  - "+ Tạo việc" chọn sẵn nguồn đang xem (Tất cả → E-commerce); "Áp mẫu việc" (CEO, Manager) mở màn W08 cho nguồn đang xem.
 //  - Tab Livestream: thẻ "Lịch Livestream" (ca live gắn việc Livestream).
 //  - Bộ lọc: Nhãn hàng · Từ ngày / Đến ngày (mặc định tháng hiện tại, theo hạn việc) · Tìm việc · PIC · Trạng thái · Nguồn (chỉ tab Tất cả).
-//    Không có ô chọn Khách hàng. Cây như Danh mục việc; tab Tất cả chỉ việc đã gắn nguồn, tab nguồn ẩn cột Nguồn tăng trưởng.
+//    Không có ô chọn Khách hàng. OGS-277: thanh lọc gọn (ô tìm + nút Lọc mở tấm lọc, chip) và danh sách phẳng xếp theo hạn như Danh mục
+//    việc; mặc định ẩn việc Hoàn thành / Đã hủy. Tab Tất cả chỉ việc đã gắn nguồn, tab nguồn ẩn chip Nguồn tăng trưởng.
 
 const ddmmyyyy = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}`;
 
@@ -39,6 +41,7 @@ export function ClientsCommerceTab({
   data,
   liveShifts,
   monthDefaults,
+  today,
   canManage,
   hasCustomers,
 }: {
@@ -48,7 +51,9 @@ export function ClientsCommerceTab({
   data: WorkTreeData;
   liveShifts: readonly LiveShiftRow[];
   /** Ngày đầu / cuối tháng hiện tại (giờ VN) — mặc định Từ ngày / Đến ngày. */
-  monthDefaults: { from: string; to: string };
+  monthDefaults: { from: Ymd; to: Ymd };
+  /** Hôm nay (giờ VN) — tô đỏ / xếp việc trễ hạn. */
+  today: Ymd;
   /** Áp mẫu việc: CEO, Commercial Manager. */
   canManage: boolean;
   hasCustomers: boolean;
@@ -60,7 +65,7 @@ export function ClientsCommerceTab({
   const counts = useMemo(() => countBySource(data.tasks), [data.tasks]);
   const effective = useMemo<WorkTreeFilter>(() => (source ? { ...filter, source } : filter), [filter, source]);
   const shown = useMemo(() => filterTreeTasks(data, effective, true), [data, effective]);
-  const tree = useMemo(() => buildWorkTree(data, shown), [data, shown]);
+  const rows = useMemo(() => buildWorkList(data, shown, today), [data, shown, today]);
   const scoped = useMemo(() => data.tasks.filter((task) => (source ? task.source === source : task.source !== null)), [data.tasks, source]);
   const people = useMemo(() => treePeople(scoped), [scoped]);
   const brandOptions = useMemo(
@@ -131,11 +136,12 @@ export function ClientsCommerceTab({
         </ClientsCard>
       )}
 
-      <WorkFilterCard
+      <WorkFilterBar
         value={filter}
         onChange={setFilter}
         onReset={() => setFilter(defaults)}
         people={people}
+        resultCount={rows.length}
         fields={{ brands: brandOptions, dates: true, source: source === null }}
       />
 
@@ -143,10 +149,10 @@ export function ClientsCommerceTab({
         <ScreenEmpty title={tTree("khongCoKhach")} />
       ) : scoped.length === 0 ? (
         <ScreenEmpty title={t("chuaCoViecNguon")} />
-      ) : tree.length === 0 ? (
-        <ScreenNoResults title={tTree("khongCoKetQua")} hint={isTreeFiltered(filter, defaults) ? undefined : t("ngoaiKhoangNgay")} onClear={() => setFilter({ ...defaults, from: "", to: "" })} />
+      ) : rows.length === 0 ? (
+        <ScreenNoResults title={tTree("khongCoViecPhuHop")} hint={isTreeFiltered(filter, defaults) ? undefined : t("ngoaiKhoangNgay")} onClear={() => setFilter({ ...defaults, from: "", to: "" })} />
       ) : (
-        <WorkTree spaceId={spaceId} tree={tree} showSource={source === null} sourceLinks />
+        <WorkList spaceId={spaceId} rows={rows} today={today} showSource={source === null} sourceLinks />
       )}
       {data.truncated && <p className="text-[12px] text-os-muted">{tTree("quaNhieuViec")}</p>}
       <div className="space-y-1 text-[12px] text-os-muted">

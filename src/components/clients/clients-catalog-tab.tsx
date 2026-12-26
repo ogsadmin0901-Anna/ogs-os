@@ -1,23 +1,27 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { CustomerPicker } from "@/components/clients/customer-picker";
 import { ClientsCreateTaskButton } from "@/components/clients/clients-create-task";
-import { WorkFilterCard, WorkTree } from "@/components/clients/clients-work-tree";
+import { WorkFilterBar, WorkList } from "@/components/clients/clients-work-tree";
+import { clientsTabHref } from "@/lib/crm/clients-screen-model";
 import {
   EMPTY_TREE_FILTER,
-  buildWorkTree,
+  buildWorkList,
   filterTreeTasks,
   isTreeFiltered,
   treePeople,
   type WorkTreeData,
   type WorkTreeFilter,
 } from "@/lib/crm/clients-work-tree-model";
+import type { Ymd } from "@/lib/calendar-time";
 
-// Tab "Danh mục việc" (OGS-247, Mockup Phần 4): nút "+ Tạo việc" (không có với Finance — chỉ xem), thẻ bộ lọc (Khách hàng dùng chung với Tổng
-// quan · Tìm việc · PIC · Trạng thái · Nguồn tăng trưởng · Xóa lọc — Xóa lọc không đụng ô Khách hàng), cây Nhãn → Dự án → Việc → Việc con.
+// Tab "Danh mục việc" (OGS-247 → gọn ở OGS-277): hàng ô tìm + nút Lọc + "+ Tạo việc" (không có với Finance — chỉ xem), chip bộ lọc đang bật,
+// rồi danh sách phẳng xếp theo hạn (trễ hạn → hạn gần → không có hạn). Ô Khách hàng (dùng chung với Tổng quan, theo URL ?customer=) nằm trong
+// tấm lọc; Xóa lọc không đụng ô Khách hàng (bỏ bằng × trên chip). Mặc định ẩn việc Hoàn thành / Đã hủy.
 // Bộ lọc chạy ở trình duyệt trên dữ liệu máy chủ đã cắt theo phạm vi vai.
 
 export function ClientsCatalogTab({
@@ -25,6 +29,7 @@ export function ClientsCatalogTab({
   customers,
   customerId,
   data,
+  today,
   canCreateTask,
   sourceLinks,
 }: {
@@ -32,42 +37,66 @@ export function ClientsCatalogTab({
   customers: readonly { id: string; name: string; code: string | null }[];
   customerId: string | null;
   data: WorkTreeData;
+  /** Hôm nay (giờ VN) — tô đỏ / xếp việc trễ hạn. */
+  today: Ymd;
   /** "+ Tạo việc": CEO, Manager, Staff (Finance chỉ xem). */
   canCreateTask: boolean;
-  /** Tag nguồn mở tab Vận hành thương mại (Finance không có tab đó). */
+  /** Chip nguồn mở tab Vận hành thương mại (Finance không có tab đó). */
   sourceLinks: boolean;
 }) {
   const t = useTranslations("components.clients.tree");
+  const router = useRouter();
+  const [, startNav] = useTransition();
   const [filter, setFilter] = useState<WorkTreeFilter>(EMPTY_TREE_FILTER);
   const shown = useMemo(() => filterTreeTasks(data, filter), [data, filter]);
-  const tree = useMemo(() => buildWorkTree(data, shown), [data, shown]);
+  const rows = useMemo(() => buildWorkList(data, shown, today), [data, shown, today]);
   const people = useMemo(() => treePeople(data.tasks), [data.tasks]);
 
   if (customers.length === 0) return <ScreenEmpty title={t("khongCoKhach")} />;
 
+  const selected = customerId ? customers.find((c) => c.id === customerId) : undefined;
+  const reset = () => setFilter(EMPTY_TREE_FILTER);
+
   return (
-    <div className="space-y-[var(--os-block-gap)]">
-      {canCreateTask && (
-        <div className="flex flex-wrap gap-2">
-          <ClientsCreateTaskButton spaceId={spaceId} customerId={customerId} />
-        </div>
-      )}
-      <WorkFilterCard
+    <div className="space-y-3">
+      <WorkFilterBar
         value={filter}
         onChange={setFilter}
-        onReset={() => setFilter(EMPTY_TREE_FILTER)}
+        onReset={reset}
         people={people}
-        fields={{ customer: <CustomerPicker spaceId={spaceId} tab="catalog" customers={customers} value={customerId} />, source: true }}
+        resultCount={rows.length}
+        action={canCreateTask ? <ClientsCreateTaskButton spaceId={spaceId} customerId={customerId} /> : undefined}
+        fields={{
+          customer: {
+            picker: <CustomerPicker spaceId={spaceId} tab="catalog" customers={customers} value={customerId} />,
+            selected: selected ? selected.name : null,
+            onClear: () => startNav(() => router.push(clientsTabHref(spaceId, "catalog", null))),
+          },
+          source: true,
+        }}
       />
       {data.tasks.length === 0 ? (
         <ScreenEmpty title={t("chuaCoViec")} hint={t("chuaCoViecGoiY")} />
-      ) : tree.length === 0 && isTreeFiltered(filter) ? (
-        <ScreenNoResults title={t("khongCoKetQua")} onClear={() => setFilter(EMPTY_TREE_FILTER)} />
+      ) : rows.length === 0 && isTreeFiltered(filter) ? (
+        <ScreenNoResults title={t("khongCoViecPhuHop")} onClear={reset} />
+      ) : rows.length === 0 ? (
+        <ScreenEmpty
+          title={t("khongConViecCanLam")}
+          hint={t("khongConViecCanLamGoiY")}
+          action={
+            <button
+              type="button"
+              onClick={() => setFilter({ ...filter, showClosed: true })}
+              className="inline-flex h-9 items-center rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page"
+            >
+              {t("hienDaXong")}
+            </button>
+          }
+        />
       ) : (
-        <WorkTree spaceId={spaceId} tree={tree} showSource sourceLinks={sourceLinks} />
+        <WorkList spaceId={spaceId} rows={rows} today={today} showSource sourceLinks={sourceLinks} />
       )}
       {data.truncated && <p className="text-[12px] text-os-muted">{t("quaNhieuViec")}</p>}
-      <p className="text-[12px] text-os-muted">{t("ghiChuDanhMuc")}</p>
     </div>
   );
 }
