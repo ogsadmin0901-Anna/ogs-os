@@ -3,7 +3,8 @@ import { hasPermission, type UserGrants } from "@/lib/rbac/permission-model";
 import { canViewHrArea } from "@/lib/rbac/project-gate-model";
 import { parseV63Role } from "@/lib/rbac/v63-model";
 
-// Khu People = Nhân sự /hr gom 5 tab (OGS-204, V6.3 màn W10). THUẦN — test: people-nav-model.test.ts.
+// Khu People = Nhân sự /hr gom 5 tab (OGS-204, V6.3 màn W10) + tab Working File (OGS-302, cuối, chỉ CEO / vai gộp Tài chính & Nhân sự).
+// THUẦN — test: people-nav-model.test.ts.
 //  - Quyền: người có vai trò V6.3 cần "people.view" (CEO, People) để vào khu — thiếu thì chặn ở trang, action, API (G1: chỉ chặn vai
 //    V6.3, người dùng cũ giữ luật cũ hr.view / hr.manage). Hồ sơ của chính mình vẫn mở được (luật v63RouteGate kind "employee").
 //  - 5 tab giữ đường dẫn /hr/… (link cũ không gãy): mỗi tab gom các trang con và tô sáng đúng tab cha.
@@ -41,9 +42,10 @@ export const HR_HREF = {
   reassign: "/hr/reassign",
   salary: "/hr/salary",
   attendance: "/hr/attendance",
+  files: "/hr/files",
 } as const;
 
-export type HrTabKey = "staff" | "org" | "accounts" | "salary" | "attendance";
+export type HrTabKey = "staff" | "org" | "accounts" | "salary" | "attendance" | "files";
 export type HrSubKey = "accounts" | "roles" | "reassign";
 
 /** Cờ quyền của người xem để dựng thanh tab (máy chủ tính — trang con vẫn tự kiểm lại). */
@@ -58,6 +60,8 @@ export interface HrNavAccess {
   canReassign: boolean;
   /** hr.salary: tab "Lịch sử hiệu lực lương". */
   canSalary: boolean;
+  /** OGS-302: tab "Working File" — chỉ CEO / vai gộp Tài chính & Nhân sự (working-file-model.ts). Không có = ẩn. */
+  canFiles?: boolean;
 }
 
 export interface HrNavLink<K extends string = string> {
@@ -100,6 +104,7 @@ export function hrNavTabs(access: HrNavAccess): HrTab[] {
   }
   if (access.canSalary) tabs.push({ key: "salary", href: HR_HREF.salary, paths: [HR_HREF.salary], subs: [], extra: null });
   tabs.push({ key: "attendance", href: HR_HREF.attendance, paths: [HR_HREF.attendance], subs: [], extra: null });
+  if (access.canFiles === true) tabs.push({ key: "files", href: HR_HREF.files, paths: [HR_HREF.files], subs: [], extra: null });
   return tabs;
 }
 

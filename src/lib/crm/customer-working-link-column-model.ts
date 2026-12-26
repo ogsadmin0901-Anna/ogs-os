@@ -22,8 +22,8 @@ export type WorkingLinkOptionColor = (typeof WORKING_LINK_OPTION_COLORS)[number]
 export const isWorkingLinkOptionColor = (v: unknown): v is WorkingLinkOptionColor =>
   typeof v === "string" && (WORKING_LINK_OPTION_COLORS as readonly string[]).includes(v);
 
-/** Key cột hệ thống. */
-export type WorkingLinkColumnKey = "name" | "url" | "type" | "source" | "status" | "created_time";
+/** Key cột hệ thống. "group" = cột Nhóm của Working File Tài chính / Nhân sự (OGS-302 — cột mặc định thường, sửa / xoá được). */
+export type WorkingLinkColumnKey = "name" | "url" | "type" | "source" | "status" | "created_time" | "group";
 /** Cột khoá: không xoá, không đổi kiểu. */
 export const LOCKED_COLUMN_KEYS: readonly string[] = ["name", "url", "source", "status"];
 /** Key lựa chọn được bảo vệ (không xoá được). */

@@ -29,6 +29,7 @@ import {
 import { workingLinkKind, type WorkingLinkKind } from "@/lib/crm/customer-working-link-kind-model";
 import { cn } from "@/lib/utils";
 
+// DÙNG CHUNG (OGS-302): Working link của Khách hàng + Working File của Tài chính / Nhân sự. Chữ: messages components.workingLinks.
 // Ô của bảng Working link (OGS-271) theo kiểu cột như Notion: hiển thị (CellView) + ô nhập trong form Thêm / Sửa (CellInput). Chip lựa chọn
 // có màu như Notion (OptionChip). OGS-285: ô URL hiện icon + nhãn ngắn suy từ URL (UrlLabel), chấm Status cho dòng gọn (StatusDot).
 
@@ -102,7 +103,7 @@ export function LinkKindIcon({ kind, size = 14, className }: { kind: WorkingLink
 
 /** Ô URL gọn (OGS-285): icon + nhãn ngắn thay chuỗi dài; bấm mở URL gốc ở tab mới. URL lỗi: chuỗi rút gọn, không bấm được. */
 function UrlLabel({ url, rowName }: { url: string; rowName: string }) {
-  const t = useTranslations("components.clients.links");
+  const t = useTranslations("components.workingLinks");
   const { kind, label } = workingLinkKind(url);
   if (kind === "invalid") {
     return (
@@ -156,7 +157,7 @@ export function CellView({
   /** Tấm "Xem chi tiết": ô URL hiện đủ chuỗi (bảng thì hiện nhãn ngắn — OGS-285). */
   full?: boolean;
 }): ReactNode {
-  const t = useTranslations("components.clients.links");
+  const t = useTranslations("components.workingLinks");
   if (column.type === "CREATED_TIME") {
     return (
       <span className="block">
@@ -242,7 +243,7 @@ export function CellInput({
   people: readonly { id: string; name: string }[];
   autoFocus?: boolean;
 }): ReactNode {
-  const t = useTranslations("components.clients.links");
+  const t = useTranslations("components.workingLinks");
   const errorText = error ? t(`loi.${error}`) : null;
   const text = typeof value === "string" ? value : "";
   const list = Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];

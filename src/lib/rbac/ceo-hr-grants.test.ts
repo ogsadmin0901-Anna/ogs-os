@@ -168,7 +168,7 @@ test("HrNav: mục Phân quyền chỉ hiện khi có roles.view; mọi trang 06
   const vi = JSON.parse(read("messages/vi.json")) as { components: { hr: { hrUi: { sub: Record<string, string> } } } };
   assert.equal(vi.components.hr.hrUi.sub.roles, "Phân quyền theo vai trò");
   assert.match(read("src/lib/hr/access.ts"), /canViewRoles: hasPermission\(grants, "roles\.view"\)/);
-  for (const rel of ["employees", "org", "catalog", "roles", "reassign", "accounts", "salary", "attendance"]) {
+  for (const rel of ["employees", "org", "catalog", "roles", "reassign", "accounts", "salary", "attendance", "files"]) {
     const src = read(`src/app/(dashboard)/hr/${rel}/page.tsx`);
     assert.match(src, /loadHrNavAccess\(session, viewer\)/, rel);
     assert.match(src, /<HrNav access=\{nav\} \/>/, rel);

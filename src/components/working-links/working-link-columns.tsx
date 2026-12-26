@@ -10,14 +10,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { Field, FORM_INPUT } from "@/components/clients/clients-form-ui";
-import { OPTION_COLOR_CLASS } from "@/components/clients/clients-links-cells";
-import {
-  createWorkingLinkColumn,
-  deleteWorkingLinkColumn,
-  reorderWorkingLinkColumns,
-  setWorkingLinkColumnHidden,
-  updateWorkingLinkColumn,
-} from "@/actions/customer-working-link-columns";
+import { OPTION_COLOR_CLASS } from "@/components/working-links/working-link-cells";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
   COLUMN_NAME_MAX,
@@ -36,11 +29,32 @@ import {
 } from "@/lib/crm/customer-working-link-column-model";
 import { cn } from "@/lib/utils";
 
-// Sửa cột của bảng Working link như Notion (OGS-271, Anna bổ sung 26/12) — chỉ hiện cho CEO / Commercial Manager (máy chủ kiểm lại):
+// Sửa cột của bảng Working link như Notion (OGS-271, Anna bổ sung 26/12) — DÙNG CHUNG (OGS-302): Working link của Khách hàng và Working
+// File của Tài chính / Nhân sự. Bảng nào truyền action của bảng đó (`api`) + chữ riêng (`copy`); máy chủ kiểm quyền lại mỗi lượt.
 //  - ColumnsManagerDialog: danh sách cột — đổi thứ tự (lên / xuống), ẩn / hiện, sửa, xoá, Thêm cột.
 //  - ColumnEditorDialog: tên, kiểu (Text, Number, Select, Multi-select, Date, URL, Checkbox, Person, Created time), lựa chọn của Select /
 //    Multi-select (thêm, đổi tên, đổi màu, xoá), ẩn cột, xoá cột. Mở từ danh sách hoặc bấm tiêu đề cột trên bảng.
-// Áp dụng cho MỌI khách.
+
+/** Action sửa cột của 1 bảng (đã gắn sẵn space / khu — bảng gọi truyền vào). */
+export interface WorkingLinkColumnApi {
+  create: (draft: WorkingLinkColumnDraft) => Promise<{ id: string }>;
+  update: (columnId: string, draft: WorkingLinkColumnDraft) => Promise<void>;
+  setHidden: (columnId: string, hidden: boolean) => Promise<void>;
+  reorder: (ids: string[]) => Promise<void>;
+  remove: (columnId: string) => Promise<void>;
+}
+
+/** Chữ riêng của từng bảng ở hộp Sửa cột (đã dịch). */
+export interface WorkingLinkColumnCopy {
+  /** Tiêu đề hộp danh sách cột, vd "Cột của bảng Working link". */
+  title: string;
+  /** Mô tả dưới tiêu đề (cột áp dụng cho đâu). */
+  description: string;
+  /** Câu cảnh báo khi xoá cột. */
+  deleteDescription: string;
+  /** Ghi chú cuối hộp Thêm / Sửa cột. */
+  appliesTo: string;
+}
 
 const BUTTON_GHOST =
   "inline-flex h-9 items-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page disabled:cursor-not-allowed disabled:opacity-60";
@@ -55,19 +69,21 @@ function newOptionId(): string {
 
 /** Danh sách cột: đổi thứ tự, ẩn / hiện, sửa, xoá, thêm. */
 export function ColumnsManagerDialog({
-  spaceId,
+  api,
+  copy,
   columns,
   onEdit,
   onCreate,
   onClose,
 }: {
-  spaceId: string;
+  api: WorkingLinkColumnApi;
+  copy: WorkingLinkColumnCopy;
   columns: readonly WorkingLinkColumn[];
   onEdit: (column: WorkingLinkColumn) => void;
   onCreate: () => void;
   onClose: () => void;
 }) {
-  const t = useTranslations("components.clients.links");
+  const t = useTranslations("components.workingLinks");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [, start] = useTransition();
@@ -94,10 +110,10 @@ export function ColumnsManagerDialog({
       <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[560px]">
           <DialogHeader>
-            <DialogTitle>{t("cotTieuDe")}</DialogTitle>
+            <DialogTitle>{copy.title}</DialogTitle>
           </DialogHeader>
-          <p className="text-[13px] text-os-muted">{t("cotMoTa")}</p>
-          <ul className="divide-y divide-os-line-soft rounded-lg border border-os-line" aria-label={t("cotTieuDe")}>
+          <p className="text-[13px] text-os-muted">{copy.description}</p>
+          <ul className="divide-y divide-os-line-soft rounded-lg border border-os-line" aria-label={copy.title}>
             {columns.map((c, i) => (
               <li key={c.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <div className="min-w-0 flex-1">
@@ -111,16 +127,16 @@ export function ColumnsManagerDialog({
                   </p>
                 </div>
                 <div className="flex items-center gap-1">
-                  <button type="button" disabled={busy || i === 0} onClick={() => run(() => reorderWorkingLinkColumns(spaceId, moveColumn(ids, c.id, -1)))} aria-label={t("dichLen", { name: c.name })} title={t("dichLenNgan")} className={ICON_BUTTON}>
+                  <button type="button" disabled={busy || i === 0} onClick={() => run(() => api.reorder(moveColumn(ids, c.id, -1)))} aria-label={t("dichLen", { name: c.name })} title={t("dichLenNgan")} className={ICON_BUTTON}>
                     <ArrowUp size={14} aria-hidden />
                   </button>
-                  <button type="button" disabled={busy || i === columns.length - 1} onClick={() => run(() => reorderWorkingLinkColumns(spaceId, moveColumn(ids, c.id, 1)))} aria-label={t("dichXuong", { name: c.name })} title={t("dichXuongNgan")} className={ICON_BUTTON}>
+                  <button type="button" disabled={busy || i === columns.length - 1} onClick={() => run(() => api.reorder(moveColumn(ids, c.id, 1)))} aria-label={t("dichXuong", { name: c.name })} title={t("dichXuongNgan")} className={ICON_BUTTON}>
                     <ArrowDown size={14} aria-hidden />
                   </button>
                   <button
                     type="button"
                     disabled={busy || !canHideColumn(c)}
-                    onClick={() => run(() => setWorkingLinkColumnHidden(spaceId, c.id, !c.hidden))}
+                    onClick={() => run(() => api.setHidden(c.id, !c.hidden))}
                     aria-label={c.hidden ? t("hienCot", { name: c.name }) : t("anCot", { name: c.name })}
                     title={c.hidden ? t("hienCotNgan") : t("anCotNgan")}
                     className={ICON_BUTTON}
@@ -155,13 +171,25 @@ export function ColumnsManagerDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <DeleteColumnConfirm spaceId={spaceId} column={confirm} onDone={() => setConfirm(null)} />
+      <DeleteColumnConfirm api={api} copy={copy} column={confirm} onDone={() => setConfirm(null)} />
     </>
   );
 }
 
-function DeleteColumnConfirm({ spaceId, column, onDone, onDeleted }: { spaceId: string; column: WorkingLinkColumn | null; onDone: () => void; onDeleted?: () => void }) {
-  const t = useTranslations("components.clients.links");
+function DeleteColumnConfirm({
+  api,
+  copy,
+  column,
+  onDone,
+  onDeleted,
+}: {
+  api: WorkingLinkColumnApi;
+  copy: WorkingLinkColumnCopy;
+  column: WorkingLinkColumn | null;
+  onDone: () => void;
+  onDeleted?: () => void;
+}) {
+  const t = useTranslations("components.workingLinks");
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
@@ -169,7 +197,7 @@ function DeleteColumnConfirm({ spaceId, column, onDone, onDeleted }: { spaceId: 
       open={!!column}
       variant="danger"
       title={t("xoaCotTieuDe", { name: column?.name ?? "" })}
-      description={t("xoaCotMoTa")}
+      description={copy.deleteDescription}
       confirmLabel={t("xoa")}
       busy={pending}
       busyLabel={t("dangXoa")}
@@ -178,7 +206,7 @@ function DeleteColumnConfirm({ spaceId, column, onDone, onDeleted }: { spaceId: 
         column &&
         start(async () => {
           try {
-            await deleteWorkingLinkColumn(spaceId, column.id);
+            await api.remove(column.id);
             toast.success(t("daXoaCot", { name: column.name }));
             onDone();
             onDeleted?.();
@@ -193,8 +221,18 @@ function DeleteColumnConfirm({ spaceId, column, onDone, onDeleted }: { spaceId: 
 }
 
 /** Thêm (column = null) / sửa 1 cột. */
-export function ColumnEditorDialog({ spaceId, column, onClose }: { spaceId: string; column: WorkingLinkColumn | null; onClose: () => void }) {
-  const t = useTranslations("components.clients.links");
+export function ColumnEditorDialog({
+  api,
+  copy,
+  column,
+  onClose,
+}: {
+  api: WorkingLinkColumnApi;
+  copy: WorkingLinkColumnCopy;
+  column: WorkingLinkColumn | null;
+  onClose: () => void;
+}) {
+  const t = useTranslations("components.workingLinks");
   const router = useRouter();
   const locked = column ? isLockedColumn(column) : false;
   const [name, setName] = useState(column?.name ?? "");
@@ -231,12 +269,12 @@ export function ColumnEditorDialog({ spaceId, column, onClose }: { spaceId: stri
     start(async () => {
       try {
         if (column) {
-          await updateWorkingLinkColumn(spaceId, column.id, draft);
-          if (hidden !== column.hidden) await setWorkingLinkColumnHidden(spaceId, column.id, hidden);
+          await api.update(column.id, draft);
+          if (hidden !== column.hidden) await api.setHidden(column.id, hidden);
           toast.success(t("daLuuCot", { name: name.trim() }));
         } else {
-          const created = await createWorkingLinkColumn(spaceId, draft);
-          if (hidden) await setWorkingLinkColumnHidden(spaceId, created.id, true);
+          const created = await api.create(draft);
+          if (hidden) await api.setHidden(created.id, true);
           toast.success(t("daThemCot", { name: name.trim() }));
         }
         onClose();
@@ -346,7 +384,7 @@ export function ColumnEditorDialog({ spaceId, column, onClose }: { spaceId: stri
                 {t("anCotTrenBang")}
               </label>
             )}
-            <p className="text-[12px] text-os-muted">{t("apDungMoiKhach")}</p>
+            <p className="text-[12px] text-os-muted">{copy.appliesTo}</p>
             {error && (
               <p role="alert" className="text-[13px] text-os-danger">
                 {error}
@@ -373,7 +411,7 @@ export function ColumnEditorDialog({ spaceId, column, onClose }: { spaceId: stri
           </form>
         </DialogContent>
       </Dialog>
-      <DeleteColumnConfirm spaceId={spaceId} column={confirmDelete ? column : null} onDone={() => setConfirmDelete(false)} onDeleted={onClose} />
+      <DeleteColumnConfirm api={api} copy={copy} column={confirmDelete ? column : null} onDone={() => setConfirmDelete(false)} onDeleted={onClose} />
     </>
   );
 }
