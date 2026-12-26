@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronsUpDown } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { MoneyText } from "@/components/os/os-ui";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { formatVnd } from "@/lib/finance/finance-format";
@@ -94,11 +96,19 @@ export interface ClientsColumn<T> {
   /** Cột số / tiền: căn phải. */
   numeric?: boolean;
   className?: string;
+  /** OGS-299: bấm tiêu đề để sắp xếp (bảng phải có `sort` + `onSort`). */
+  sortable?: boolean;
 }
+
+/** Cột đang sắp xếp của bảng (null = chưa bấm cột nào). */
+export type ClientsSort = { key: string; dir: "asc" | "desc" } | null;
 
 /**
  * Bảng của màn Khách hàng: máy tính là bảng (dòng bấm được thì hover nền xám, bấm cả dòng mở `rowHref`); màn hẹp (< 768px) chuyển thành thẻ,
  * mỗi ô 1 dòng "Nhãn cột · giá trị". `footer` = dòng Tổng cộng (cùng cột).
+ * OGS-299 — `compact`: màn hẹp là BẢNG GỌN (vài cột chính, mỗi dòng 1 hàng thấp, tiêu đề dính khi cuộn): dòng có `rowHref` bấm mở như máy tính;
+ * dòng không có link bấm để mở / đóng phần "xem đủ" (mọi cột của máy tính, dạng "Nhãn · giá trị") ngay dưới. `sort` + `onSort`: tiêu đề cột
+ * `sortable` thành nút sắp xếp (mũi tên chỉ chiều). `stickyHeader`: tiêu đề máy tính dính khi cuộn (bỏ cuộn ngang — chỉ dùng cho bảng ít cột).
  */
 export function ClientsTable<T>({
   columns,
@@ -110,6 +120,10 @@ export function ClientsTable<T>({
   ariaLabel,
   minWidth = "min-w-[640px]",
   mobileList,
+  compact,
+  sort,
+  onSort,
+  stickyHeader = false,
 }: {
   columns: readonly ClientsColumn<T>[];
   rows: readonly T[];
@@ -122,18 +136,29 @@ export function ClientsTable<T>({
   minWidth?: string;
   /** Thay danh sách thẻ "Nhãn cột · giá trị" của màn hẹp (< 768px) bằng nội dung riêng (vd dòng gọn của Working link — OGS-285). */
   mobileList?: ReactNode;
+  /** OGS-299: màn hẹp hiện bảng gọn với các cột này (thường 3 cột chính) thay cho thẻ. */
+  compact?: { columns: readonly ClientsColumn<T>[] };
+  sort?: ClientsSort;
+  onSort?: (key: string) => void;
+  stickyHeader?: boolean;
 }) {
   const router = useRouter();
   return (
     <>
-      <div className="hidden overflow-x-auto md:block">
+      <div className={cn("hidden md:block", !stickyHeader && "overflow-x-auto")}>
         <table aria-label={ariaLabel} className={cn("w-full border-collapse text-[13px]", minWidth)}>
           <thead>
             <tr className="border-b border-os-line text-left text-[12px] font-medium text-os-muted">
               {columns.map((c) => (
-                <th key={c.key} scope="col" className={cn("px-3 py-2 font-medium", c.numeric && "text-right", c.className)}>
+                <SortableTh
+                  key={c.key}
+                  column={c}
+                  sort={sort}
+                  onSort={onSort}
+                  className={cn("px-3 py-2", c.className, stickyHeader && "sticky top-0 z-[1] bg-os-surface shadow-[inset_0_-1px_0_var(--os-line)]")}
+                >
                   {c.headerNode ?? c.header}
-                </th>
+                </SortableTh>
               ))}
             </tr>
           </thead>
@@ -176,6 +201,18 @@ export function ClientsTable<T>({
       </div>
       {mobileList !== undefined ? (
         <div className="md:hidden">{mobileList}</div>
+      ) : compact ? (
+        <CompactTable
+          columns={columns}
+          compactColumns={compact.columns}
+          rows={rows}
+          rowKey={rowKey}
+          rowHref={rowHref}
+          rowLabel={rowLabel}
+          ariaLabel={ariaLabel}
+          sort={sort}
+          onSort={onSort}
+        />
       ) : (
         <ul aria-label={ariaLabel} className="space-y-2 md:hidden">
           {rows.map((row) => {
@@ -202,6 +239,185 @@ export function ClientsTable<T>({
         </ul>
       )}
     </>
+  );
+}
+
+/** Ô tiêu đề cột: cột `sortable` (và bảng có `onSort`) thành nút; `aria-sort` + mũi tên chỉ chiều đang xếp. */
+function SortableTh<T>({
+  column,
+  sort,
+  onSort,
+  className,
+  children,
+}: {
+  column: ClientsColumn<T>;
+  sort?: ClientsSort;
+  onSort?: (key: string) => void;
+  className?: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations("components.clients.table");
+  const active = sort?.key === column.key ? sort.dir : null;
+  const canSort = !!column.sortable && !!onSort;
+  return (
+    <th
+      scope="col"
+      aria-sort={canSort ? (active === "asc" ? "ascending" : active === "desc" ? "descending" : "none") : undefined}
+      className={cn("font-medium", column.numeric && "text-right", className)}
+    >
+      {canSort ? (
+        <button
+          type="button"
+          onClick={() => onSort(column.key)}
+          title={t("sapXepTheo", { name: column.header })}
+          className={cn(
+            "-mx-1 inline-flex max-w-full items-center gap-1 rounded px-1 font-medium hover:text-os-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+            active && "text-os-ink",
+            column.numeric && "flex-row-reverse",
+          )}
+        >
+          <span className="min-w-0 truncate">{children}</span>
+          {active === "asc" ? (
+            <ArrowUp size={12} aria-hidden className="shrink-0" />
+          ) : active === "desc" ? (
+            <ArrowDown size={12} aria-hidden className="shrink-0" />
+          ) : (
+            <ChevronsUpDown size={12} aria-hidden className="shrink-0 opacity-40" />
+          )}
+        </button>
+      ) : (
+        children
+      )}
+    </th>
+  );
+}
+
+/**
+ * OGS-299 — bảng gọn của màn hẹp: chỉ các cột `compactColumns`, không cuộn ngang (ô đầu chiếm phần còn lại, nội dung dài tự cắt "…"), tiêu đề
+ * dính ở đầu vùng cuộn. Dòng có link → bấm mở; dòng không có link → bấm mở / đóng "xem đủ" (mọi cột `columns`) ngay dưới dòng.
+ */
+function CompactTable<T>({
+  columns,
+  compactColumns,
+  rows,
+  rowKey,
+  rowHref,
+  rowLabel,
+  ariaLabel,
+  sort,
+  onSort,
+}: {
+  columns: readonly ClientsColumn<T>[];
+  compactColumns: readonly ClientsColumn<T>[];
+  rows: readonly T[];
+  rowKey: (row: T) => string;
+  rowHref?: (row: T) => string | null;
+  rowLabel?: (row: T) => string;
+  ariaLabel: string;
+  sort?: ClientsSort;
+  onSort?: (key: string) => void;
+}) {
+  const t = useTranslations("components.clients.table");
+  const router = useRouter();
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const expandable = rows.some((row) => !(rowHref?.(row) ?? null));
+  const toggle = (key: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  const span = compactColumns.length + (expandable ? 1 : 0);
+  return (
+    <table aria-label={ariaLabel} data-clients-compact-table className="w-full border-collapse text-[13px] md:hidden">
+      <thead>
+        <tr className="text-left text-[12px] font-medium text-os-muted">
+          {compactColumns.map((c, i) => (
+            <SortableTh
+              key={c.key}
+              column={c}
+              sort={sort}
+              onSort={onSort}
+              className={cn(
+                "sticky top-0 z-[1] h-9 whitespace-nowrap bg-os-surface px-2 shadow-[inset_0_-1px_0_var(--os-line)]",
+                i === 0 && "w-full",
+                c.className,
+              )}
+            >
+              {c.header}
+            </SortableTh>
+          ))}
+          {expandable && (
+            <th scope="col" className="sticky top-0 z-[1] w-6 bg-os-surface shadow-[inset_0_-1px_0_var(--os-line)]">
+              <span className="sr-only">{t("xemDu")}</span>
+            </th>
+          )}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => {
+          const key = rowKey(row);
+          const href = rowHref?.(row) ?? null;
+          const isOpen = !href && open.has(key);
+          return (
+            <Fragment key={key}>
+              <tr
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest("a,button")) return;
+                  if (href) router.push(href);
+                  else toggle(key);
+                }}
+                className={cn("cursor-pointer border-b border-os-line-soft hover:bg-os-page", isOpen && "border-b-0 bg-os-page")}
+              >
+                {compactColumns.map((c, i) => (
+                  <td
+                    key={c.key}
+                    className={cn(
+                      "h-[52px] px-2 py-1.5 align-middle text-os-ink",
+                      i === 0 ? "max-w-0" : "whitespace-nowrap",
+                      c.numeric && "text-right tabular-nums",
+                      c.className,
+                    )}
+                  >
+                    {i === 0 ? (
+                      href ? (
+                        <Link href={href} aria-label={rowLabel?.(row)} className="block min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40">
+                          {c.cell(row)}
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => toggle(key)}
+                          className="block w-full min-w-0 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+                        >
+                          {c.cell(row)}
+                          <span className="sr-only">{` — ${isOpen ? t("thuGon") : t("xemDu")}`}</span>
+                        </button>
+                      )
+                    ) : (
+                      c.cell(row)
+                    )}
+                  </td>
+                ))}
+                {expandable && (
+                  <td className="w-6 pr-1 align-middle text-os-muted">
+                    {!href && <ChevronDown size={14} aria-hidden className={cn("transition-transform", isOpen && "rotate-180")} />}
+                  </td>
+                )}
+              </tr>
+              {isOpen && (
+                <tr className="border-b border-os-line-soft bg-os-page">
+                  <td colSpan={span} className="px-2 pb-3 pt-1">
+                    <MobileCells columns={columns} cells={(c) => c.cell(row)} />
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 

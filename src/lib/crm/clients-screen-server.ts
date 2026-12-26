@@ -15,13 +15,14 @@ import { CUSTOMER_CODE_KEY, formatCode } from "@/lib/crm/codes";
 import { ensureCustomerCatalogs } from "@/lib/crm/customer-catalogs-db";
 import { humanUserWhere } from "@/lib/system-users";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
-import { readableProjectIds } from "@/lib/projects/project-access";
+import { readableProjectIds, readableProjectWhere } from "@/lib/projects/project-access";
+import { EMPTY_CLIENT_LIST_STATS, buildClientListStats } from "@/lib/crm/clients-list-stats-model";
 import { acceptanceSummary } from "@/lib/projects/client-project-model";
 import { vnToday } from "@/lib/calendar-time";
 import { loadProjectMoney } from "@/lib/crm/customer-money";
 import { brandProjectIds } from "@/lib/crm/customer-overview";
 import { MONEY_COLLECTED_PERMISSION, projectContractStatus } from "@/lib/crm/customer-overview-model";
-import { clientsViewerOf, compareClientRows, type ClientRow, type ClientsViewer, type SelectedClient } from "@/lib/crm/clients-screen-model";
+import { clientsViewerOf, compareClientRows, type ClientListRow, type ClientRow, type ClientsViewer, type SelectedClient } from "@/lib/crm/clients-screen-model";
 import { buildClientsOverview, type ClientsOverview } from "@/lib/crm/clients-overview-model";
 import { buildStatusBoard, type StatusBoard } from "@/lib/crm/clients-status-board-model";
 
@@ -70,6 +71,43 @@ export async function loadClientRows(session: AuthSession, spaceId: string): Pro
   return rows
     .map((r) => ({ id: r.id, name: r.name, code: r.code, status: r.status, pic: r.owner, firstBrandId: r.brands[0]?.id ?? null }))
     .sort(compareClientRows);
+}
+
+/**
+ * OGS-299 — dòng tab Danh sách: `rows` (đã trong phạm vi người xem) + Ngành / Số nhãn / Số dự án đang chạy cho cột thêm của máy tính.
+ * Chỉ đọc; 3 truy vấn gộp cho cả danh sách (không truy vấn từng khách). Dự án chỉ đếm cái người xem mở được (như tab Tổng quan).
+ */
+export async function loadClientListRows(session: AuthSession, rows: readonly ClientRow[]): Promise<ClientListRow[]> {
+  const customerIds = rows.map((r) => r.id);
+  if (customerIds.length === 0) return [];
+  const [brands, links] = await Promise.all([
+    db.customerBrand.findMany({
+      where: { customerId: { in: customerIds }, archivedAt: null },
+      select: { customerId: true, industry: { select: { name: true } } },
+    }),
+    readableProjectWhere(session).then((readable) =>
+      db.crmCustomerProject.findMany({
+        where: { customerId: { in: customerIds }, project: readable },
+        select: { customerId: true, projectId: true, project: { select: { contractStatus: true } } },
+      }),
+    ),
+  ]);
+  const noStatus = [...new Set(links.filter((l) => !l.project.contractStatus).map((l) => l.projectId))];
+  const contracts =
+    noStatus.length === 0
+      ? []
+      : await db.finContract.findMany({
+          where: { projectId: { in: noStatus }, kind: "CONTRACT" },
+          select: { id: true, kind: true, status: true, signedDate: true, createdAt: true, projectId: true },
+        });
+  const stats = buildClientListStats({
+    brands: brands.map((b) => ({ customerId: b.customerId, industry: b.industry?.name ?? null })),
+    links: links.map((l) => ({ customerId: l.customerId, projectId: l.projectId, contractStatus: l.project.contractStatus })),
+    contracts: contracts.flatMap((c) =>
+      c.projectId ? [{ id: c.id, kind: c.kind, status: c.status, signedDate: ymd(c.signedDate), createdAt: c.createdAt.toISOString(), projectId: c.projectId }] : [],
+    ),
+  });
+  return rows.map((r) => ({ ...r, ...(stats.get(r.id) ?? EMPTY_CLIENT_LIST_STATS) }));
 }
 
 // ---------- Tab Tình trạng (OGS-292) ----------

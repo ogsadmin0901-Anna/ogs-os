@@ -60,3 +60,33 @@ test("AC7: hồ sơ khách cũ /customers/<id> chỉ còn chuyển hướng (kh�
   assert.match(src, /redirect\(id \? legacyProfileHref\(spaceId, id, sp\.tab\) : clientsBase\(spaceId\)\)/);
   assert.doesNotMatch(src, /CustomerActivities|CommentsSection|CustomerTimelinePanel/);
 });
+
+test("OGS-299: bỏ dòng mô tả dưới tiêu đề màn Khách hàng (trang + vi / en)", () => {
+  const page = read("src/app/(dashboard)/spaces/[spaceId]/customers/page.tsx");
+  assert.doesNotMatch(page, /t\("moTa"\)|data-page-subtitle/);
+  for (const lang of ["vi", "en"]) {
+    const screen = JSON.parse(read(`messages/${lang}.json`)).components.clients.screen;
+    assert.equal(screen.moTa, undefined, lang);
+  }
+  assert.doesNotMatch(read("messages/vi.json"), /Danh sách, hồ sơ và việc trong đúng phạm vi quyền\./);
+  // Tab Danh sách nạp số liệu cột thêm bằng truy vấn gộp (loadClientListRows), chỉ ở tab này.
+  assert.match(page, /loadClientListRows\(session, rows\)/);
+});
+
+test("OGS-299: bảng gọn điện thoại chỉ bật ở Danh sách, Nhãn hàng, Đầu mối, Lịch livestream — Pháp lý, Dự án, Working link giữ dạng riêng", () => {
+  const compactCount = (file: string) => (read(file).match(/compact=\{\{ columns: /g) ?? []).length;
+  assert.equal(compactCount("src/components/clients/clients-list-tab.tsx"), 1);
+  assert.equal(compactCount("src/components/clients/clients-overview-tab.tsx"), 1);
+  assert.equal(compactCount("src/components/clients/clients-info-tab.tsx"), 2);
+  assert.equal(compactCount("src/components/clients/clients-commerce-tab.tsx"), 1);
+  assert.equal(compactCount("src/components/clients/clients-links-tab.tsx"), 0);
+  // Pháp lý / Dự án / Working link vẫn dùng dòng gọn riêng (mobileList) — OGS-285, OGS-287, OGS-293.
+  assert.match(read("src/components/clients/clients-info-tab.tsx"), /mobileList=\{/);
+  assert.match(read("src/components/clients/clients-overview-tab.tsx"), /mobileList=\{<ProjectRows /);
+  assert.match(read("src/components/clients/clients-links-tab.tsx"), /mobileList=\{<LinkRows /);
+  // mobileList thắng compact trong bảng dùng chung.
+  const ui = read("src/components/clients/clients-ui.tsx");
+  assert.ok(ui.indexOf("mobileList !== undefined ?") < ui.indexOf(") : compact ? ("));
+  // Tiêu đề bảng gọn dính khi cuộn.
+  assert.match(ui, /sticky top-0 z-\[1\] h-9/);
+});

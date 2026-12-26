@@ -88,6 +88,35 @@ export function ClientsOverviewTab({
     },
   ];
 
+  // OGS-299 — điện thoại: bảng gọn 3 cột Nhãn hàng (tên khách nhỏ xám dưới) · Ngành · Số dự án; bấm dòng mở trang Nhãn hàng (xem đủ).
+  const brandCompactColumns: ClientsColumn<BrandRow>[] = [
+    {
+      key: "brand",
+      header: t("nhanHang"),
+      cell: (b) => (
+        <span className="block min-w-0 leading-tight">
+          <span className="block truncate text-[14px] font-semibold text-os-ink" title={b.name}>
+            {b.name}
+          </span>
+          <span className="mt-0.5 block truncate text-[12px] text-os-muted">{b.customerName}</span>
+        </span>
+      ),
+    },
+    {
+      key: "industry",
+      header: t("nganh"),
+      cell: (b) =>
+        b.industry ? (
+          <span className="block max-w-[96px] truncate" title={b.industry}>
+            {b.industry}
+          </span>
+        ) : (
+          <span className="text-os-muted">—</span>
+        ),
+    },
+    { key: "projects", header: t("duAn"), numeric: true, cell: (b) => b.projects.length + b.hiddenProjectCount },
+  ];
+
   const projectColumns: ClientsColumn<ProjectRow>[] = [
     {
       key: "project",
@@ -176,6 +205,7 @@ export function ClientsOverviewTab({
           <ClientsTable
             ariaLabel={t("bangNhanHang")}
             columns={brandColumns}
+            compact={{ columns: brandCompactColumns }}
             rows={overview.brands}
             rowKey={(b) => b.id}
             rowHref={(b) => brandPagePath(spaceId, b.customerId, b.id)}

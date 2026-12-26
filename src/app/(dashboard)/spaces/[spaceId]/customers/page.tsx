@@ -1,10 +1,9 @@
 import { Suspense } from "react";
 import { forbidden, redirect, unstable_rethrow } from "next/navigation";
-import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
-import { loadClientRows, loadClientsFormLookups, loadClientsOverview, loadClientsStatusBoard, loadClientsViewer } from "@/lib/crm/clients-screen-server";
+import { loadClientListRows, loadClientRows, loadClientsFormLookups, loadClientsOverview, loadClientsStatusBoard, loadClientsViewer } from "@/lib/crm/clients-screen-server";
 import {
   clientsTabHref,
   hiddenTabRequested,
@@ -44,12 +43,7 @@ type Params = Promise<{ spaceId: string }>;
 type SearchParams = Promise<{ tab?: string | string[]; customer?: string | string[]; source?: string | string[] }>;
 
 export default async function CustomersPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
-  const [{ spaceId }, sp, session, t] = await Promise.all([
-    params,
-    searchParams,
-    requireAuth(),
-    getTranslations("components.clients.screen"),
-  ]);
+  const [{ spaceId }, sp, session] = await Promise.all([params, searchParams, requireAuth()]);
   const viewer = await loadClientsViewer(session);
   if (viewer.kind === "none") forbidden();
   const visible = visibleClientsTabs(viewer);
@@ -62,10 +56,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
 
   return (
     <div className="min-w-0">
-      {/* OGS-256: bỏ dòng tên vai lẻ ("CEO") dưới tiêu đề — mọi khổ màn. */}
-      <p data-page-subtitle className="mb-3 text-[13px] text-os-muted">
-        {t("moTa")}
-      </p>
+      {/* OGS-256: bỏ dòng tên vai lẻ ("CEO") dưới tiêu đề; OGS-299: bỏ luôn dòng mô tả dưới tiêu đề — mọi khổ màn. */}
       <ClientsMainTabs tabs={tabs} active={tab} />
       <Suspense key={`${tab}:${customerId ?? ""}:${source ?? ""}`} fallback={<ScreenLoading variant="table" rows={6} />}>
         <TabBody tab={tab} spaceId={spaceId} session={session} viewer={viewer} customerId={customerId} source={source} />
@@ -93,15 +84,16 @@ async function TabBody({
     if (tab === "status") return <ClientsStatusTab spaceId={spaceId} board={await loadClientsStatusBoard(session, spaceId)} />;
     const rows = await loadClientRows(session, spaceId);
     if (tab === "list") {
-      const [space, policy] = await Promise.all([
+      const [space, policy, listRows] = await Promise.all([
         db.space.findUnique({ where: { id: spaceId }, select: { key: true } }),
         loadCustomerPolicy(session, spaceId),
+        loadClientListRows(session, rows),
       ]);
       return (
         <ClientsListTab
           spaceId={spaceId}
           spaceKey={space?.key ?? "CRM"}
-          rows={rows}
+          rows={listRows}
           viewerKind={viewer.kind}
           meName={session.user.name ?? ""}
           canCreate={viewer.canCreate}

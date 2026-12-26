@@ -12543,7 +12543,6 @@
     },
     "clients": {
       "screen": {
-        "moTa": "List, profile and work within your access scope.",
         "cacTab": "Clients tabs",
         "tatCaKhachHang": "All clients ({n})",
         "khachHang": "Client",
@@ -12557,9 +12556,13 @@
           "commerce": "Commercial operations"
         }
       },
+      "table": {
+        "sapXepTheo": "Sort by {name}",
+        "xemDu": "Show full details",
+        "thuGon": "Collapse"
+      },
       "list": {
         "khach": "Client",
-        "ma": "Code",
         "trangThai": "Status",
         "pic": "PIC",
         "sheetName": "Clients",
@@ -12577,6 +12580,10 @@
         "khongKhopGoiY": "Try another term, change Status or clear the filters.",
         "khongKhopBoLoc": "No clients match the filters",
         "tatCaTrangThai": "All statuses",
+        "dangTheoDoi": "Tracking",
+        "nganh": "Industry",
+        "soNhan": "Brands",
+        "soDuAnDangChay": "Running projects",
         "locTrangThai": "Filter by status",
         "dangHien": " · showing {n}",
         "bangKhachHang": "Clients table",
