@@ -52,7 +52,8 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   { key: "crm", num: "01", label: "Khách hàng", href: "/crm", group: "Khách hàng" },
   { key: "projects", num: "02", label: "Dự án & Công việc", href: "/projects", group: "Dự án", gate: "projects" },
   { key: "ceo", num: "03", label: "Tổng quan CEO", href: "/ceo", group: "Điều hành", gate: "ceo" },
-  { key: "commerce", num: "04", label: "Commerce Operations", href: "/commerce", group: "Commerce", gate: "commerce" },
+  // OGS-288: nhãn gốc (khi không có bản dịch) cũng tiếng Việt, khớp common.nav.label.commerce.
+  { key: "commerce", num: "04", label: "Vận hành thương mại", href: "/commerce", group: "Thương mại", gate: "commerce" },
   { key: "finance", num: "05", label: "Báo cáo & Tài chính", href: "/finance", group: "Tài chính", gate: "finance" },
   { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr/employees", group: "Nhân sự", gate: "hr" },
   // OGS-183: tên hiện là "Hệ thống" (trước là Data Hub); đường dẫn giữ /data-hub.
