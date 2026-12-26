@@ -6726,6 +6726,17 @@
         "dangTaiAnh": "Uploading image",
         "dangTaiVideo": "Uploading video",
         "dangTaiTep": "Uploading file"
+      },
+      "editorUploads": {
+        "needsSave": "Save first before inserting images/files",
+        "unsupportedEditor": "This editor doesn't support inserting images/files yet",
+        "uploadFailed": "Couldn't upload the file",
+        "uploadFailedFor": "{name}: {reason}",
+        "imageTooLarge": "{name}: Image is too large (max {max}MB)",
+        "fileTooLarge": "{name}: File is too large (max {max}MB)",
+        "unsupportedType": "{name}: This file type isn't supported (.{ext}). Choose a JPEG/PNG image, an MP4 video or a PDF, Word, Excel document",
+        "empty": "{name}: The file is empty, choose another file",
+        "heicNotShown": "{name}: HEIC image can't be displayed yet, choose a JPEG/PNG image"
       }
     },
     "roadmap": {

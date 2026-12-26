@@ -22,7 +22,7 @@ import { useMediaOrigin } from "@/components/rich-text/media-origin";
 import { ImageLightbox } from "@/components/rich-text/image-lightbox";
 import { SAFE_REL, SafeLink, createSafeImage, createVideo } from "@/components/rich-text/media-extensions";
 import { UploadPlaceholder } from "@/components/rich-text/upload-placeholder";
-import { editorUploadState, insertEditorFiles, pastedFiles } from "@/components/rich-text/editor-uploads";
+import { editorUploadState, insertEditorFiles, pastedFiles, type EditorUploadText } from "@/components/rich-text/editor-uploads";
 import { InsertMediaButton } from "@/components/rich-text/insert-media-button";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -75,6 +75,13 @@ function stripEmptyHtml(html: string): string {
   return out;
 }
 
+/** Chữ báo khi chèn ảnh / tệp — lấy trên trình duyệt bằng useTranslations (OGS-296: không dùng next-intl/server ở client). */
+function useEditorUploadText(): EditorUploadText {
+  const placeholder = useTranslations("components.richText.uploadPlaceholder");
+  const messages = useTranslations("components.richText.editorUploads");
+  return useMemo(() => ({ placeholder, messages }), [placeholder, messages]);
+}
+
 export function RichTextEditor({ value, onChange, placeholder: placeholderProp, autoFocus = false, readOnly = false, upload, onUploadingChange, compact = false }: Props) {
   // Chế độ xem: URL gõ / dán thành chữ thường cũng thành link bấm được (mở tab mới) — linkify.ts; HTML vẫn qua SafeLink.
   const tEditor = useTranslations("components.richTextEditor");
@@ -84,7 +91,12 @@ export function RichTextEditor({ value, onChange, placeholder: placeholderProp, 
   const [zoomed, setZoomed] = useState<{ src: string; alt: string } | null>(null);
   const closeZoom = useCallback(() => setZoomed(null), []);
   const mediaExtensions = useMemo(() => [createSafeImage(origin), createVideo(origin)], [origin]);
-  // Handler dán / thả được gắn 1 lần lúc tạo editor → đọc thực thể đích mới nhất qua ref.
+  // Handler dán / thả được gắn 1 lần lúc tạo editor → đọc thực thể đích + chữ báo mới nhất qua ref.
+  const uploadText = useEditorUploadText();
+  const uploadTextRef = useRef(uploadText);
+  useEffect(() => {
+    uploadTextRef.current = uploadText;
+  }, [uploadText]);
   const uploadRef = useRef(upload);
   useEffect(() => {
     uploadRef.current = upload;
@@ -133,7 +145,7 @@ export function RichTextEditor({ value, onChange, placeholder: placeholderProp, 
         const files = pastedFiles(event.clipboardData);
         if (files.length === 0 || !editorRef.current) return false;
         event.preventDefault();
-        insertEditorFiles(editorRef.current, uploadRef.current, files, view.state.selection.from, track);
+        insertEditorFiles(editorRef.current, uploadRef.current, files, view.state.selection.from, uploadTextRef.current, track);
         return true;
       },
       handleDrop(view, event, _slice, moved) {
@@ -141,7 +153,7 @@ export function RichTextEditor({ value, onChange, placeholder: placeholderProp, 
         if (moved || files.length === 0 || !editorRef.current) return false;
         event.preventDefault();
         const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.from;
-        insertEditorFiles(editorRef.current, uploadRef.current, files, pos, track);
+        insertEditorFiles(editorRef.current, uploadRef.current, files, pos, uploadTextRef.current, track);
         return true;
       },
       attributes: {
@@ -227,6 +239,7 @@ function Toolbar({
   compact: boolean;
 }) {
   const t = useTranslations("components.richTextEditor");
+  const uploadText = useEditorUploadText();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreId = useId();
   const Btn = ({ active, disabled, onClick, title, children }: { active?: boolean; disabled?: boolean; onClick: () => void; title: string; children: React.ReactNode }) => (
@@ -310,7 +323,7 @@ function Toolbar({
     </>
   );
   const link = <Btn title={t("link")} active={editor.isActive("link")} onClick={setLink}>🔗</Btn>;
-  const media = <InsertMediaButton state={editorUploadState(upload)} onFiles={(files) => insertEditorFiles(editor, upload, files, editor.state.selection.from, track)} />;
+  const media = <InsertMediaButton state={editorUploadState(upload)} onFiles={(files) => insertEditorFiles(editor, upload, files, editor.state.selection.from, uploadText, track)} />;
   const tableRule = (
     <>
       <Btn title={t("insertTable")} onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>▦</Btn>

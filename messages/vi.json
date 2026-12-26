@@ -6726,6 +6726,17 @@
         "dangTaiAnh": "Đang tải ảnh",
         "dangTaiVideo": "Đang tải video",
         "dangTaiTep": "Đang tải tệp"
+      },
+      "editorUploads": {
+        "needsSave": "Lưu trước rồi mới chèn ảnh/tệp",
+        "unsupportedEditor": "Ô soạn thảo này chưa hỗ trợ chèn ảnh/tệp",
+        "uploadFailed": "Không tải lên được tệp",
+        "uploadFailedFor": "{name}: {reason}",
+        "imageTooLarge": "{name}: Ảnh quá lớn (tối đa {max}MB)",
+        "fileTooLarge": "{name}: Tệp quá lớn (tối đa {max}MB)",
+        "unsupportedType": "{name}: Không hỗ trợ loại tệp này (.{ext}). Hãy chọn ảnh JPEG/PNG, video MP4 hoặc tài liệu PDF, Word, Excel",
+        "empty": "{name}: Tệp rỗng, hãy chọn tệp khác",
+        "heicNotShown": "{name}: Ảnh HEIC chưa hiển thị được, hãy chọn ảnh JPEG/PNG"
       }
     },
     "roadmap": {
