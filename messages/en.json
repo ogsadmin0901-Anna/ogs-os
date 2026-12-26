@@ -1340,6 +1340,12 @@
           "vuotTran": "This range has too many items — only the first ones are shown. Narrow From / To to see everything.",
           "themSuKien": "Event",
           "themViec": "Task"
+        },
+        "itemsMobile": {
+          "namThang": "Year · Month",
+          "chipPic": "PIC: {name}",
+          "chipKhoang": "{from} – {to}",
+          "goiYTrong": "The calendar only shows tasks due in the month you're viewing. Change the month or filters under Filter."
         }
       }
     },
@@ -9720,7 +9726,56 @@
         "anTruongNangCao": "Hide advanced fields",
         "themTruong": "Add fields",
         "anBotTruong": "Show fewer fields",
-        "ketQua": "Result"
+        "ketQua": "Result",
+        "theoEpic": "From Epic",
+        "theoEpicTen": "From Epic: {name}"
+      },
+      "workItemHistory": {
+        "activity": "Activity",
+        "noActivityYet": "No activity yet",
+        "changed": "changed",
+        "from": "from",
+        "to": "to",
+        "viaClaude": "acted via",
+        "field": {
+          "status": "Status",
+          "priority": "Priority",
+          "title": "Title",
+          "description": "Description",
+          "assignee": "Assignee",
+          "reporter": "Reporter",
+          "manager": "Owner",
+          "parent": "Parent",
+          "epic": "Epic",
+          "sprint": "Sprint",
+          "estimate": "Estimate (hours)",
+          "deadline": "Due date",
+          "deadlineAt": "Due (date & time)",
+          "deliveryDate": "Delivery milestone",
+          "points": "Story points",
+          "goal": "Goal",
+          "team": "Team",
+          "stage": "Stage",
+          "handoverProject": "Handover project",
+          "riskFlag": "Risk flag",
+          "riskNote": "Risk description",
+          "intake": "Discovery",
+          "intakeNote": "Discovery reason / notes",
+          "discoveryProject": "Project (Discovery)",
+          "adoptEpic": "Epic created by Agent PO for the item",
+          "aiState": "AI pipeline",
+          "aiStep": "AI step",
+          "runUiux": "Run Agent UI/UX",
+          "runTester": "Run Agent Tester",
+          "workflow": "Workflow",
+          "agentGuide": "Detailed guide for the Agent",
+          "demoVideo": "Record demo video",
+          "agentStartAt": "Agent starts at",
+          "planState": "Task approval",
+          "repoKeys": "Repo",
+          "release": "Release",
+          "viaClaude": "Acted via Claude"
+        }
       },
       "workItemHumanStep": {
         "chiHoacAdminBamDuoc": "Only {value} (or an admin) can click this",

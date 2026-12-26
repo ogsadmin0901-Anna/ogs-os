@@ -1340,6 +1340,12 @@
           "vuotTran": "Khoảng này có quá nhiều mục — chỉ hiện phần đầu. Thu hẹp Từ ngày / Đến ngày để xem đủ.",
           "themSuKien": "Sự kiện",
           "themViec": "Việc"
+        },
+        "itemsMobile": {
+          "namThang": "Năm · Tháng",
+          "chipPic": "PIC: {name}",
+          "chipKhoang": "{from} – {to}",
+          "goiYTrong": "Lịch chỉ hiện việc có hạn trong tháng đang xem. Đổi tháng hoặc bộ lọc trong nút Lọc."
         }
       }
     },
@@ -9720,7 +9726,56 @@
         "anTruongNangCao": "Ẩn trường nâng cao",
         "themTruong": "Thêm trường",
         "anBotTruong": "Thu gọn trường",
-        "ketQua": "Kết quả"
+        "ketQua": "Kết quả",
+        "theoEpic": "Theo nhóm việc",
+        "theoEpicTen": "Theo nhóm việc: {name}"
+      },
+      "workItemHistory": {
+        "activity": "Hoạt động",
+        "noActivityYet": "Chưa có hoạt động",
+        "changed": "đã đổi",
+        "from": "từ",
+        "to": "thành",
+        "viaClaude": "thao tác qua",
+        "field": {
+          "status": "Trạng thái",
+          "priority": "Độ ưu tiên",
+          "title": "Tên việc",
+          "description": "Mô tả",
+          "assignee": "Người làm",
+          "reporter": "Người báo cáo",
+          "manager": "Người phụ trách",
+          "parent": "Việc cha",
+          "epic": "Nhóm việc",
+          "sprint": "Chu kỳ",
+          "estimate": "Ước tính (giờ)",
+          "deadline": "Hạn chót",
+          "deadlineAt": "Hạn (ngày giờ)",
+          "deliveryDate": "Mốc bàn giao",
+          "points": "Điểm ước lượng",
+          "goal": "Mục tiêu",
+          "team": "Nhóm",
+          "stage": "Giai đoạn",
+          "handoverProject": "Dự án bàn giao",
+          "riskFlag": "Cờ rủi ro",
+          "riskNote": "Mô tả rủi ro",
+          "intake": "Khám phá",
+          "intakeNote": "Lý do / ghi chú Khám phá",
+          "discoveryProject": "Dự án (Khám phá)",
+          "adoptEpic": "Nhóm việc Agent PO tạo cho mục",
+          "aiState": "Dây chuyền AI",
+          "aiStep": "Bước AI",
+          "runUiux": "Chạy Agent UI/UX",
+          "runTester": "Chạy Agent Tester",
+          "workflow": "Quy trình",
+          "agentGuide": "Hướng dẫn chi tiết cho Agent",
+          "demoVideo": "Quay video trình diễn",
+          "agentStartAt": "Agent bắt đầu từ",
+          "planState": "Duyệt việc",
+          "repoKeys": "Kho mã",
+          "release": "Phát hành",
+          "viaClaude": "Thao tác qua Claude"
+        }
       },
       "workItemHumanStep": {
         "chiHoacAdminBamDuoc": "Chỉ {value} (hoặc quản trị viên) bấm được",
