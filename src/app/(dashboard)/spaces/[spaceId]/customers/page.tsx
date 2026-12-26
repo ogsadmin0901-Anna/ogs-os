@@ -126,7 +126,7 @@ async function TabBody({
     if (tab === "links") {
       // OGS-271: phải chọn 1 khách mới hiện bảng (không có "Tất cả"); khách ngoài phạm vi / đã xoá → Không có quyền. Dòng Internal cắt ở máy chủ.
       if (customerId && !rows.some((r) => r.id === customerId)) return <ScreenForbidden />;
-      const data = customerId ? await loadCustomerWorkingLinks(session, rows, customerId) : null;
+      const data = customerId ? await loadCustomerWorkingLinks(session, spaceId, rows, customerId) : null;
       if (customerId && !data) return <ScreenForbidden />;
       return <ClientsLinksTab spaceId={spaceId} customers={rows} data={data} />;
     }

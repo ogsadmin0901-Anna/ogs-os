@@ -40,8 +40,8 @@ test("AC2 / AC4 / AC5: thêm / sửa / đổi trạng thái / xoá kiểm quyề
   const create = body(src, "createCustomerWorkingLink");
   before(create, "scopedCustomer(session, spaceId, customerId)", "db.customerWorkingLink.create(", "createCustomerWorkingLink");
   before(create, "canAddWorkingLink(actor)", "db.customerWorkingLink.create(", "createCustomerWorkingLink");
-  before(create, "parseWorkingLinkInput(draft)", "db.customerWorkingLink.create(", "createCustomerWorkingLink");
-  assert.match(create, /status: "ACTIVE", createdById: session\.user\.id/);
+  before(create, "parseWorkingLinkInput(columns, draft)", "db.customerWorkingLink.create(", "createCustomerWorkingLink");
+  assert.match(create, /internal: parsed\.value\.internal,\n      createdById: session\.user\.id/);
 
   for (const [fn, guard, write] of [
     ["updateCustomerWorkingLink", "canEditWorkingLink(actor, customer.ownerId, link)", "db.customerWorkingLink.update("],
@@ -52,7 +52,10 @@ test("AC2 / AC4 / AC5: thêm / sửa / đổi trạng thái / xoá kiểm quyề
     before(b, "visibleLink(session, spaceId, linkId)", write, fn);
     before(b, guard, write, fn);
   }
-  before(body(src, "updateCustomerWorkingLink"), "parseWorkingLinkInput(draft)", "db.customerWorkingLink.update(", "updateCustomerWorkingLink");
+  // Cờ internal tính lại mỗi lần sửa (đổi Source sang Internal → người không còn quyền không thấy dòng nữa).
+  const update = body(src, "updateCustomerWorkingLink");
+  before(update, "parseWorkingLinkInput(columns, draft,", "db.customerWorkingLink.update(", "updateCustomerWorkingLink");
+  assert.match(update, /internal: parsed\.value\.internal \}/);
 });
 
 test("màn chính: tab Working link — khách ngoài phạm vi / đã xoá → Không có quyền; chưa chọn khách → không nạp dữ liệu", () => {
@@ -61,11 +64,28 @@ test("màn chính: tab Working link — khách ngoài phạm vi / đã xoá → 
   assert.ok(i > 0);
   const b = src.slice(i, src.indexOf('if (tab === "catalog")'));
   assert.match(b, /if \(customerId && !rows\.some\(\(r\) => r\.id === customerId\)\) return <ScreenForbidden \/>;/);
-  assert.match(b, /const data = customerId \? await loadCustomerWorkingLinks\(session, rows, customerId\) : null;/);
+  assert.match(b, /const data = customerId \? await loadCustomerWorkingLinks\(session, spaceId, rows, customerId\) : null;/);
   assert.match(b, /if \(customerId && !data\) return <ScreenForbidden \/>;/);
 });
 
+test("sửa cột (dùng chung mọi khách): chỉ CEO / Manager — kiểm quyền trước khi ghi DB; cột hệ thống không xoá", () => {
+  const src = read("src/actions/customer-working-link-columns.ts");
+  const guard = src.slice(src.indexOf("async function assertConfigure("), src.indexOf("async function findColumn("));
+  assert.match(guard, /if \(!canConfigureWorkingLinkColumns\(actor\)\) throw new ActionError\(WORKING_LINK_COLUMN_MSG\.configDenied\)/);
+  for (const [fn, write] of [
+    ["createWorkingLinkColumn", "db.customerWorkingLinkColumn.create("],
+    ["updateWorkingLinkColumn", "db.$transaction("],
+    ["setWorkingLinkColumnHidden", "db.customerWorkingLinkColumn.update("],
+    ["reorderWorkingLinkColumns", "db.$transaction("],
+    ["deleteWorkingLinkColumn", "db.$transaction("],
+  ] as const) {
+    before(body(src, fn), "assertConfigure(session, spaceId)", write, fn);
+  }
+  before(body(src, "deleteWorkingLinkColumn"), "if (isLockedColumn(column)) throw", "db.$transaction(", "deleteWorkingLinkColumn");
+  before(body(src, "setWorkingLinkColumnHidden"), "canHideColumn(column)", "db.customerWorkingLinkColumn.update(", "setWorkingLinkColumnHidden");
+});
+
 test("AC6: URL mở ở tab mới, không lộ trang gốc", () => {
-  const src = read("src/components/clients/clients-links-tab.tsx");
+  const src = read("src/components/clients/clients-links-cells.tsx");
   assert.match(src, /target="_blank"\n\s+rel="noopener noreferrer"/);
 });

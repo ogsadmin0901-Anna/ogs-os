@@ -5040,51 +5040,60 @@ model CrmCustomerContact {
   @@map("crm_customer_contact")
 }
 
-/// Type của Working link (OGS-271) — chọn nhiều. Chữ hiển thị giữ đúng như Notion: Sales Plan P&L, Contract, Quotation, Market Research,
-/// Brief, Report (src/lib/crm/customer-working-link-model.ts).
-enum CustomerWorkingLinkType {
-  SALES_PLAN_PL
-  CONTRACT
-  QUOTATION
-  MARKET_RESEARCH
-  BRIEF
-  REPORT
+/// Kiểu cột của bảng Working link (OGS-271 — như Notion): Text, Number, Select, Multi-select, Date, URL, Checkbox, Person, Created time.
+enum CustomerWorkingLinkColumnType {
+  TEXT
+  NUMBER
+  SELECT
+  MULTI_SELECT
+  DATE
+  URL
+  CHECKBOX
+  PERSON
+  CREATED_TIME
 }
 
-/// Source của Working link (OGS-271): Internal · External OGS x Pmax · External OGS x Pmax x Client. Dòng Internal chỉ CEO, PIC của
-/// khách và người thêm dòng thấy (lọc ở máy chủ).
-enum CustomerWorkingLinkSource {
-  INTERNAL
-  EXTERNAL_OGS_PMAX
-  EXTERNAL_OGS_PMAX_CLIENT
-}
+/// Cột của bảng Working link (OGS-271) — cấu hình DÙNG CHUNG cho mọi khách (sửa 1 lần áp tất cả khách). Luật:
+/// src/lib/crm/customer-working-link-column-model.ts. 6 cột mặc định (Name, URL, Type, Source, Status, Created time) tạo ở
+/// prisma/sql/2026-12-26-ogs271-working-link-columns.sql.
+model CustomerWorkingLinkColumn {
+  id        String                        @id @default(cuid(2)) @db.VarChar(40)
+  /// Cột hệ thống: name | url | source | status (không xoá / đổi kiểu), type | created_time (cột mặc định). null = cột người dùng thêm.
+  key       String?                       @unique @db.VarChar(30)
+  name      String                        @db.VarChar(100)
+  type      CustomerWorkingLinkColumnType
+  position  Int                           @default(0)
+  hidden    Boolean                       @default(false)
+  /// Lựa chọn của cột Select / Multi-select: [{ id, name, color, key? }] — key internal / active / closed không xoá được.
+  options   Json                          @default("[]")
+  createdAt DateTime                      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime                      @updatedAt @map("updated_at") @db.Timestamptz()
 
-/// Status của Working link (OGS-271): Active (mặc định) ↔ Closed.
-enum CustomerWorkingLinkStatus {
-  ACTIVE
-  CLOSED
+  @@index([position])
+  @@map("customer_working_link_column")
 }
 
 /// Working link của khách (OGS-271) — link file làm việc (Drive, Sheet, Slides…) như bảng "Working link" ở Notion OGS | Clients.
-/// Luật quyền: src/lib/crm/customer-working-link-model.ts. CHECK (tên không rỗng, URL http(s), ≥ 1 Type) ở
-/// prisma/sql/2026-12-26-ogs271-customer-working-link.sql.
+/// Name + URL là cột thật (bắt buộc); ô các cột khác ở `values` (id cột → giá trị). Luật quyền: src/lib/crm/customer-working-link-model.ts.
 model CustomerWorkingLink {
-  id          String                    @id @default(cuid(2)) @db.VarChar(30)
-  customerId  String                    @map("customer_id") @db.VarChar(30)
-  customer    CrmCustomer               @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  name        String                    @db.VarChar(300)
+  id          String      @id @default(cuid(2)) @db.VarChar(30)
+  customerId  String      @map("customer_id") @db.VarChar(30)
+  customer    CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name        String      @db.VarChar(300)
   /// Chỉ nhận http:// hoặc https:// — giữ nguyên link người dán.
-  url         String                    @db.VarChar(2048)
-  types       CustomerWorkingLinkType[]
-  source      CustomerWorkingLinkSource
-  status      CustomerWorkingLinkStatus @default(ACTIVE)
+  url         String      @db.VarChar(2048)
+  /// Ô các cột khác Name / URL: { "<id cột>": giá trị } (Text / URL / Date: chữ; Number: số; Checkbox: true; Select: id lựa chọn;
+  /// Multi-select / Person: mảng id).
+  values      Json        @default("{}")
+  /// Ô Source đang là lựa chọn Internal — tính lại mỗi lần lưu; dòng Internal chỉ CEO, PIC của khách và người thêm thấy (lọc ở máy chủ).
+  internal    Boolean     @default(false)
   /// Người thêm dòng — tự ghi. Người dùng bị xoá → null.
-  createdById String?                   @map("created_by_id") @db.VarChar(30)
-  createdBy   User?                     @relation("CustomerWorkingLinkCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt   DateTime                  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime                  @updatedAt @map("updated_at") @db.Timestamptz()
+  createdById String?     @map("created_by_id") @db.VarChar(30)
+  createdBy   User?       @relation("CustomerWorkingLinkCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
 
-  @@index([customerId, status])
+  @@index([customerId, internal])
   @@index([createdById])
   @@map("customer_working_link")
 }

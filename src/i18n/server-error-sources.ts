@@ -6,17 +6,31 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
-  // OGS-271 — tab Working link của khách (actions/customer-working-links.ts, lib/crm/customer-working-link-model.ts).
-  workingLinkCanNhapName: "Cần nhập Name.",
-  workingLinkCanNhapUrl: "Cần nhập URL.",
-  workingLinkUrlPhaiHttp: "URL phải bắt đầu bằng http:// hoặc https://",
-  workingLinkChonType: "Chọn ít nhất 1 Type.",
-  workingLinkChonSource: "Chọn Source.",
-  workingLinkStatusKhongHopLe: "Status không hợp lệ",
+  // OGS-271 — tab Working link của khách (actions/customer-working-links.ts + customer-working-link-columns.ts, lib/crm/customer-working-link-*-model.ts).
   workingLinkKhongTimThay: "Không tìm thấy link này — tải lại trang",
+  workingLinkStatusKhongHopLe: "Status không hợp lệ",
   workingLinkTaiChinhChiXem: "Tài chính chỉ xem Working link, không thêm được",
   workingLinkKhongDuocSua: "Chỉ người thêm, PIC của khách, CEO hoặc Quản lý kinh doanh sửa được link này",
   workingLinkKhongDuocXoa: "Chỉ người thêm, CEO hoặc quản trị hệ thống xoá được link này",
+  workingLinkOCanNhap: "{column}: cần nhập",
+  workingLinkOCanChonMot: "{column}: cần chọn 1 lựa chọn",
+  workingLinkOCanChonNhieu: "{column}: cần chọn ít nhất 1 lựa chọn",
+  workingLinkOLinkHttp: "{column}: link phải bắt đầu bằng http:// hoặc https://",
+  workingLinkOPhaiLaSo: "{column}: phải là số",
+  workingLinkONgaySai: "{column}: ngày không hợp lệ",
+  workingLinkCotKhongDuocSua: "Chỉ CEO hoặc Quản lý kinh doanh sửa được cột của bảng Working link",
+  workingLinkCotKhongTimThay: "Không tìm thấy cột này — tải lại trang",
+  workingLinkCotCanTen: "Cần nhập tên cột",
+  workingLinkCotTrungTen: "Đã có cột cùng tên — đặt tên khác",
+  workingLinkCotKieuSai: "Kiểu cột không hợp lệ",
+  workingLinkCotHeThong: "Cột này là cột hệ thống — không xoá hay đổi kiểu được",
+  workingLinkCotKhongAnName: "Không ẩn được cột Name",
+  workingLinkCotToiDa: "Bảng đã đủ 40 cột",
+  workingLinkLuaChonCanTen: "Lựa chọn cần có tên",
+  workingLinkLuaChonTrungTen: "Có 2 lựa chọn trùng tên trong cột",
+  workingLinkLuaChonToiDa: "Mỗi cột tối đa 100 lựa chọn",
+  workingLinkLuaChonHeThong: "Không xoá được lựa chọn Internal / Active / Closed (đổi tên, đổi màu thì được)",
+  workingLinkCotThuTuSai: "Thứ tự cột không khớp — tải lại trang",
   // OGS-266 — thông báo đẩy Web Push (actions/web-push.ts, lib/push/web-push-model.ts).
   taiKhoanAgentKhongNhanThongBaoDay: "Tài khoản Agent không nhận thông báo đẩy",
   mayChuChuaBatThongBaoDay: "Máy chủ chưa bật thông báo đẩy — nhờ quản trị đặt khoá VAPID",

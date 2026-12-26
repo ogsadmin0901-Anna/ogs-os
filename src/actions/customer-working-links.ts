@@ -1,30 +1,33 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Prisma } from "@prisma/client";
 import { ActionError } from "@/lib/action-error";
 import { requireAuth } from "@/lib/require-auth";
 import { assertSpaceAccess } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { isId } from "@/lib/ids";
 import { CUSTOMER_NOT_FOUND, loadCustomerAccess } from "@/lib/crm/customer-access";
-import { loadWorkingLinkActor } from "@/lib/crm/customer-working-link-server";
+import { loadWorkingLinkActor, loadWorkingLinkColumns, readValues } from "@/lib/crm/customer-working-link-server";
+import { columnByKey, optionByKey, type WorkingLinkColumn } from "@/lib/crm/customer-working-link-column-model";
 import {
   WORKING_LINK_MSG,
   canAddWorkingLink,
   canDeleteWorkingLink,
   canEditWorkingLink,
   canSeeWorkingLink,
-  isWorkingLinkStatus,
+  isStatusKey,
   parseWorkingLinkInput,
   type WorkingLinkDraft,
-  type WorkingLinkStatus,
+  type WorkingLinkInput,
 } from "@/lib/crm/customer-working-link-model";
 
-// OGS-271 — thao tác ghi của tab "Working link" (màn Khách hàng). Mọi luật kiểm Ở MÁY CHỦ mỗi lượt (giao diện chỉ ẩn nút), theo
-// customer-working-link-model.ts:
+// OGS-271 — thao tác ghi DÒNG của tab "Working link" (màn Khách hàng). Cột: customer-working-link-columns.ts. Mọi luật kiểm Ở MÁY CHỦ mỗi
+// lượt (giao diện chỉ ẩn nút), theo customer-working-link-model.ts:
 //  - Khách phải thuộc space đang mở + trong phạm vi xem theo vai (loadCustomerAccess — ngoài phạm vi / đã xoá = "không tồn tại").
 //  - Dòng người gọi không xem được (Internal của người khác, mà người gọi không phải CEO / PIC) = như không tồn tại: sửa / đổi trạng thái /
 //    xoá đều trả cùng câu "không tìm thấy", không lộ dòng có thật.
+//  - Cờ `internal` tính lại từ ô Source mỗi lần lưu (đổi Source sang Internal → người không còn quyền sẽ không thấy dòng nữa).
 
 type Session = Awaited<ReturnType<typeof requireAuth>>;
 
@@ -40,7 +43,10 @@ async function scopedCustomer(session: Session, spaceId: string, customerId: unk
 /** Dòng + khách của dòng (đã kiểm phạm vi khách) + vai người gọi. Không xem được dòng → "không tìm thấy". */
 async function visibleLink(session: Session, spaceId: string, linkId: unknown) {
   if (typeof linkId !== "string" || !isId(linkId)) throw new ActionError(WORKING_LINK_MSG.notFound);
-  const link = await db.customerWorkingLink.findUnique({ where: { id: linkId }, select: { id: true, customerId: true, source: true, createdById: true } });
+  const link = await db.customerWorkingLink.findUnique({
+    where: { id: linkId },
+    select: { id: true, customerId: true, name: true, url: true, values: true, internal: true, createdById: true },
+  });
   if (!link) throw new ActionError(WORKING_LINK_MSG.notFound);
   const { sid, customer } = await scopedCustomer(session, spaceId, link.customerId);
   const actor = await loadWorkingLinkActor(session);
@@ -48,42 +54,76 @@ async function visibleLink(session: Session, spaceId: string, linkId: unknown) {
   return { sid, customer, link, actor };
 }
 
+/** Ô Person chỉ giữ người dùng có thật. */
+async function keepRealPeople(columns: readonly WorkingLinkColumn[], values: WorkingLinkInput["values"]): Promise<WorkingLinkInput["values"]> {
+  const personCols = columns.filter((c) => c.type === "PERSON" && Array.isArray(values[c.id]));
+  const ids = [...new Set(personCols.flatMap((c) => values[c.id] as string[]))];
+  if (ids.length === 0) return values;
+  const real = new Set((await db.user.findMany({ where: { id: { in: ids } }, select: { id: true } })).map((u) => u.id));
+  const out = { ...values };
+  for (const c of personCols) {
+    const kept = (out[c.id] as string[]).filter((id) => real.has(id));
+    if (kept.length > 0) out[c.id] = kept;
+    else delete out[c.id];
+  }
+  return out;
+}
+
 const revalidate = (sid: string) => revalidatePath(`/spaces/${sid}/customers`);
 
-/** Thêm 1 dòng: Status Active, ghi người thêm = người gọi, ngày thêm = lúc lưu. */
+/** Thêm 1 dòng: Status Active (nếu form không chọn), ghi người thêm = người gọi, ngày thêm = lúc lưu. */
 export async function createCustomerWorkingLink(spaceId: string, customerId: string, draft: WorkingLinkDraft): Promise<{ id: string }> {
   const session = await requireAuth();
   const { sid, customer } = await scopedCustomer(session, spaceId, customerId);
   const actor = await loadWorkingLinkActor(session);
   if (!canAddWorkingLink(actor)) throw new ActionError(WORKING_LINK_MSG.addDenied);
-  const parsed = parseWorkingLinkInput(draft);
+  const columns = await loadWorkingLinkColumns();
+  const parsed = parseWorkingLinkInput(columns, draft);
   if ("error" in parsed) throw new ActionError(parsed.error);
+  const values = await keepRealPeople(columns, parsed.value.values);
   const created = await db.customerWorkingLink.create({
-    data: { customerId: customer.id, ...parsed.value, status: "ACTIVE", createdById: session.user.id },
+    data: {
+      customerId: customer.id,
+      name: parsed.value.name,
+      url: parsed.value.url,
+      values: values as Prisma.InputJsonValue,
+      internal: parsed.value.internal,
+      createdById: session.user.id,
+    },
     select: { id: true },
   });
   revalidate(sid);
   return { id: created.id };
 }
 
-/** Sửa Name, URL, Type, Source (Status đổi bằng nút riêng). Đổi sang Internal → người không còn quyền sẽ không thấy dòng nữa. */
+/** Sửa các ô của dòng. Cột không có trong form giữ giá trị cũ. Đổi Source sang Internal → người không còn quyền sẽ không thấy dòng nữa. */
 export async function updateCustomerWorkingLink(spaceId: string, linkId: string, draft: WorkingLinkDraft): Promise<void> {
   const session = await requireAuth();
   const { sid, customer, link, actor } = await visibleLink(session, spaceId, linkId);
   if (!canEditWorkingLink(actor, customer.ownerId, link)) throw new ActionError(WORKING_LINK_MSG.editDenied);
-  const parsed = parseWorkingLinkInput(draft);
+  const columns = await loadWorkingLinkColumns();
+  const parsed = parseWorkingLinkInput(columns, draft, { name: link.name, url: link.url, values: readValues(link.values) });
   if ("error" in parsed) throw new ActionError(parsed.error);
-  await db.customerWorkingLink.update({ where: { id: link.id }, data: parsed.value });
+  const values = await keepRealPeople(columns, parsed.value.values);
+  await db.customerWorkingLink.update({
+    where: { id: link.id },
+    data: { name: parsed.value.name, url: parsed.value.url, values: values as Prisma.InputJsonValue, internal: parsed.value.internal },
+  });
   revalidate(sid);
 }
 
-/** Đổi Status Active ↔ Closed. */
-export async function setCustomerWorkingLinkStatus(spaceId: string, linkId: string, status: WorkingLinkStatus): Promise<void> {
+/** Đổi Status Active ↔ Closed (lựa chọn có key active / closed của cột Status). */
+export async function setCustomerWorkingLinkStatus(spaceId: string, linkId: string, status: "active" | "closed"): Promise<void> {
   const session = await requireAuth();
-  if (!isWorkingLinkStatus(status)) throw new ActionError(WORKING_LINK_MSG.statusInvalid);
+  if (!isStatusKey(status)) throw new ActionError(WORKING_LINK_MSG.statusInvalid);
   const { sid, customer, link, actor } = await visibleLink(session, spaceId, linkId);
   if (!canEditWorkingLink(actor, customer.ownerId, link)) throw new ActionError(WORKING_LINK_MSG.editDenied);
-  await db.customerWorkingLink.update({ where: { id: link.id }, data: { status } });
+  const columns = await loadWorkingLinkColumns();
+  const col = columnByKey(columns, "status");
+  const opt = optionByKey(col, status);
+  if (!col || !opt) throw new ActionError(WORKING_LINK_MSG.statusInvalid);
+  const values = { ...readValues(link.values), [col.id]: opt.id };
+  await db.customerWorkingLink.update({ where: { id: link.id }, data: { values: values as Prisma.InputJsonValue } });
   revalidate(sid);
 }
 

@@ -1,0 +1,282 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Check, ExternalLink, Square, SquareCheck, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { CustomSelect } from "@/components/custom-select";
+import { Field, FORM_INPUT } from "@/components/clients/clients-form-ui";
+import type { WorkingLinkColumn, WorkingLinkOption, WorkingLinkOptionColor } from "@/lib/crm/customer-working-link-column-model";
+import {
+  WORKING_LINK_NAME_MAX,
+  WORKING_LINK_TEXT_MAX,
+  WORKING_LINK_URL_MAX,
+  isHttpUrl,
+  type WorkingLinkCell,
+  type WorkingLinkCellError,
+} from "@/lib/crm/customer-working-link-model";
+import { cn } from "@/lib/utils";
+
+// Ô của bảng Working link (OGS-271) theo kiểu cột như Notion: hiển thị (CellView) + ô nhập trong form Thêm / Sửa (CellInput). Chip lựa chọn
+// có màu như Notion (OptionChip).
+
+/** Màu chip lựa chọn (bảng màu nhạt như Notion). */
+export const OPTION_COLOR_CLASS: Readonly<Record<WorkingLinkOptionColor, string>> = {
+  default: "bg-[#F1F1EF] text-[#37352F]",
+  gray: "bg-[#E3E2E0] text-[#32302C]",
+  brown: "bg-[#EEE0DA] text-[#442A1E]",
+  orange: "bg-[#FADEC9] text-[#49290E]",
+  yellow: "bg-[#FDECC8] text-[#402C1B]",
+  green: "bg-[#DBEDDB] text-[#1C3829]",
+  blue: "bg-[#D3E5EF] text-[#183347]",
+  purple: "bg-[#E8DEEE] text-[#412454]",
+  pink: "bg-[#F5E0E9] text-[#4C2337]",
+  red: "bg-[#FFE2DD] text-[#5D1715]",
+};
+
+export function OptionChip({ option, className }: { option: Pick<WorkingLinkOption, "name" | "color">; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex max-w-full items-center whitespace-nowrap rounded px-1.5 py-0.5 text-[12px] font-medium leading-tight",
+        OPTION_COLOR_CLASS[option.color],
+        className,
+      )}
+    >
+      <span className="min-w-0 truncate">{option.name}</span>
+    </span>
+  );
+}
+
+const DATE_FMT = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
+const NUMBER_FMT = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 6 });
+
+/** "YYYY-MM-DD" → "dd/mm/yyyy". */
+const dayText = (s: string) => {
+  const [y, m, d] = s.split("-");
+  return `${d}/${m}/${y}`;
+};
+
+const Empty = () => <span className="text-os-muted">—</span>;
+
+/** Ô hiển thị trên bảng / thẻ. `createdByName` chỉ dùng cho cột Created time. */
+export function CellView({
+  column,
+  value,
+  rowName,
+  people,
+  createdByName,
+}: {
+  column: WorkingLinkColumn;
+  value: WorkingLinkCell;
+  rowName: string;
+  people: ReadonlyMap<string, string>;
+  createdByName?: string | null;
+}): ReactNode {
+  const t = useTranslations("components.clients.links");
+  if (column.type === "CREATED_TIME") {
+    return (
+      <span className="block">
+        <span className="tabular-nums">{typeof value === "string" ? DATE_FMT.format(new Date(value)) : "—"}</span>
+        <span className="block text-[12px] text-os-muted">{t("nguoiThem", { name: createdByName ?? "—" })}</span>
+      </span>
+    );
+  }
+  if (column.type === "CHECKBOX") {
+    return value === true ? (
+      <SquareCheck size={16} className="text-os-accent-ink" role="img" aria-label={t("co")} />
+    ) : (
+      <Square size={16} className="text-os-muted" role="img" aria-label={t("khong")} />
+    );
+  }
+  if (value === null || value === "" || (Array.isArray(value) && value.length === 0)) return <Empty />;
+  switch (column.type) {
+    case "TEXT":
+      return <span className={cn("whitespace-pre-line break-words", column.key === "name" && "font-medium")}>{String(value)}</span>;
+    case "URL": {
+      const url = String(value);
+      if (!isHttpUrl(url)) return <span className="break-all">{url}</span>;
+      return (
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t("moFile", { name: rowName })}
+          title={url}
+          className="inline-flex max-w-full items-center gap-1 text-os-accent-ink underline-offset-2 hover:underline md:max-w-[260px]"
+        >
+          <span className="min-w-0 break-all md:truncate md:break-normal">{url}</span>
+          <ExternalLink size={12} aria-hidden className="shrink-0" />
+        </a>
+      );
+    }
+    case "NUMBER":
+      return <span className="tabular-nums">{typeof value === "number" ? NUMBER_FMT.format(value) : String(value)}</span>;
+    case "DATE":
+      return <span className="tabular-nums">{dayText(String(value))}</span>;
+    case "SELECT": {
+      const opt = column.options.find((o) => o.id === value);
+      return opt ? <OptionChip option={opt} /> : <Empty />;
+    }
+    case "MULTI_SELECT": {
+      const ids = Array.isArray(value) ? value : [];
+      return (
+        <span className="flex flex-wrap gap-1">
+          {column.options
+            .filter((o) => ids.includes(o.id))
+            .map((o) => (
+              <OptionChip key={o.id} option={o} />
+            ))}
+        </span>
+      );
+    }
+    case "PERSON": {
+      const ids = Array.isArray(value) ? value : [];
+      return <span className="break-words">{ids.map((id) => people.get(id) ?? "—").join(", ")}</span>;
+    }
+    default:
+      return <Empty />;
+  }
+}
+
+/** Ô nhập 1 cột trong form Thêm / Sửa. */
+export function CellInput({
+  column,
+  value,
+  onChange,
+  required,
+  error,
+  people,
+  autoFocus,
+}: {
+  column: WorkingLinkColumn;
+  value: unknown;
+  onChange: (next: unknown) => void;
+  required: boolean;
+  error: WorkingLinkCellError | undefined;
+  people: readonly { id: string; name: string }[];
+  autoFocus?: boolean;
+}): ReactNode {
+  const t = useTranslations("components.clients.links");
+  const errorText = error ? t(`loi.${error}`) : null;
+  const text = typeof value === "string" ? value : "";
+  const list = Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
+
+  if (column.type === "MULTI_SELECT") {
+    return (
+      <div className="min-w-0">
+        <p className="mb-1 text-[12px] font-medium text-os-muted">
+          {column.name}
+          {required && <span className="text-os-danger"> *</span>}
+          <span className="font-normal"> · {t("chonNhieu")}</span>
+        </p>
+        {column.options.length === 0 ? (
+          <p className="text-[12px] text-os-muted">{t("cotChuaCoLuaChon")}</p>
+        ) : (
+          <div role="group" aria-label={column.name} className="flex flex-wrap gap-1.5">
+            {column.options.map((o) => {
+              const on = list.includes(o.id);
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onChange(on ? list.filter((v) => v !== o.id) : [...list, o.id])}
+                  className={cn(
+                    "inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-[13px] font-medium transition-colors md:min-h-8",
+                    on ? cn("border-os-accent", OPTION_COLOR_CLASS[o.color]) : "border-os-line bg-os-surface text-os-ink hover:bg-os-page",
+                  )}
+                >
+                  {on && <Check size={13} aria-hidden />}
+                  {o.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {errorText && (
+          <p role="alert" className="mt-1 text-[12px] text-os-danger">
+            {errorText}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (column.type === "CHECKBOX") {
+    return (
+      <label className="flex min-h-9 items-center gap-2 text-[13px] text-os-ink">
+        <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-[var(--os-accent)]" />
+        {column.name}
+      </label>
+    );
+  }
+
+  return (
+    <Field label={column.name} required={required} error={errorText} hint={column.key === "url" ? t("urlHint") : undefined}>
+      {(id, describedBy) => {
+        switch (column.type) {
+          case "SELECT": {
+            const options = [
+              { value: "", label: required ? t("chonGiaTri", { column: column.name }) : t("trong") },
+              ...column.options.map((o) => ({ value: o.id, label: o.name, leading: <span aria-hidden className={cn("inline-block size-2.5 rounded-sm", OPTION_COLOR_CLASS[o.color])} /> })),
+            ].filter((o) => !(required && o.value === "" && text !== ""));
+            return <CustomSelect id={id} value={column.options.some((o) => o.id === text) ? text : ""} onChange={onChange} options={options} />;
+          }
+          case "PERSON": {
+            const names = new Map(people.map((p) => [p.id, p.name]));
+            const rest = people.filter((p) => !list.includes(p.id));
+            return (
+              <div className="space-y-1.5" aria-describedby={describedBy}>
+                {list.length > 0 && (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {list.map((pid) => (
+                      <li key={pid} className="inline-flex items-center gap-1 rounded-full border border-os-line bg-os-page py-0.5 pl-2.5 pr-1 text-[13px] text-os-ink">
+                        {names.get(pid) ?? "—"}
+                        <button
+                          type="button"
+                          onClick={() => onChange(list.filter((v) => v !== pid))}
+                          aria-label={t("boNguoi", { name: names.get(pid) ?? "—" })}
+                          className="inline-flex size-6 items-center justify-center rounded-full text-os-muted hover:bg-os-surface hover:text-os-ink"
+                        >
+                          <X size={12} aria-hidden />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {rest.length > 0 && (
+                  <CustomSelect
+                    id={id}
+                    value=""
+                    onChange={(v) => v && onChange([...list, v])}
+                    options={[{ value: "", label: t("themNguoi") }, ...rest.map((p) => ({ value: p.id, label: p.name }))]}
+                    alwaysSearchable
+                  />
+                )}
+              </div>
+            );
+          }
+          default: {
+            const isName = column.key === "name";
+            const inputType = column.type === "URL" ? "url" : column.type === "DATE" ? "date" : "text";
+            return (
+              <input
+                id={id}
+                type={inputType}
+                inputMode={column.type === "URL" ? "url" : column.type === "NUMBER" ? "decimal" : undefined}
+                value={text}
+                maxLength={isName ? WORKING_LINK_NAME_MAX : column.type === "URL" ? WORKING_LINK_URL_MAX : WORKING_LINK_TEXT_MAX}
+                autoFocus={autoFocus}
+                aria-invalid={!!error}
+                aria-describedby={describedBy}
+                placeholder={isName ? t("nameGoiY") : column.type === "URL" ? t("urlGoiY") : undefined}
+                onChange={(e) => onChange(e.target.value)}
+                className={FORM_INPUT}
+              />
+            );
+          }
+        }
+      }}
+    </Field>
+  );
+}
