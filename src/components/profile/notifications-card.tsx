@@ -30,7 +30,12 @@ import {
   subscribeThisDevice,
   unsubscribeThisDevice,
 } from "@/lib/push/web-push-client";
-import { canEnableDevice, notificationDeviceStatus, type NotificationDeviceStatus } from "@/lib/push/notification-device-model";
+import {
+  canEnableDevice,
+  notificationCardView,
+  notificationDeviceStatus,
+  type NotificationDeviceStatus,
+} from "@/lib/push/notification-device-model";
 import type { DesktopNotifySettings } from "@/lib/desktop-notify-rules";
 import type { MutableGroup, NotificationSettingsApi } from "@/lib/notifications/notification-model";
 import type { Translate } from "@/i18n/translate";
@@ -40,6 +45,8 @@ import type { Translate } from "@/i18n/translate";
 // - 1 danh sách công tắc. Mỗi công tắc lưu ĐÚNG chỗ cũ: nhóm Giao việc / Nhắc hạn / Bình luận lưu theo tài khoản (updateMyNotificationSettings);
 //   Tin nhắn riêng / Nhắc đến bạn / Tin trong nhóm / Âm báo lưu trên trình duyệt (desktop-notify-settings, chữ nhỏ "máy này").
 // - Giờ yên lặng lưu theo tài khoản như cũ. Khoá VAPID vẫn hỏi qua fetchWebPushPublicKey (không gói vào bản build).
+// OGS-298: khối máy này (dòng trạng thái + công tắc "máy này") và Giờ yên lặng chỉ hiện khi máy chủ có khoá VAPID và trình duyệt
+// nhận được thông báo (notificationCardView). Ẩn chỉ là ẩn — không đổi dữ liệu đã lưu.
 
 type AccountRow = { kind: "account"; key: MutableGroup | "approve" | "system"; locked: boolean };
 type DeviceRow = { kind: "device"; key: Exclude<keyof DesktopNotifySettings, "enabled" | "system"> };
@@ -95,9 +102,11 @@ interface Props {
   userId: string;
   initialSettings: NotificationSettingsApi | null;
   initialQuiet: { start: string | null; end: string | null } | null;
+  /** CEO thấy dòng nhắc đặt khoá VAPID khi máy chủ chưa có khoá. */
+  isCeo: boolean;
 }
 
-export function NotificationsCard({ userId, initialSettings, initialQuiet }: Props) {
+export function NotificationsCard({ userId, initialSettings, initialQuiet, isCeo }: Props) {
   const t = useTranslations("components.profile.notificationsCard");
   const tUseDesktopNotify = useTranslations("hooks.useDesktopNotify");
   const id = useId();
@@ -151,6 +160,18 @@ export function NotificationsCard({ userId, initialSettings, initialQuiet }: Pro
   };
   const status = notificationDeviceStatus(facts);
   const showEnable = canEnableDevice(status, facts);
+  const view = notificationCardView({
+    ready: facts.ready,
+    configured: facts.configured,
+    mobile: env?.mobile ?? false,
+    ios: facts.ios,
+    standalone: facts.standalone,
+    hasPush: facts.hasPush,
+    permission: facts.permission,
+    isCeo,
+  });
+  const full = view === "full";
+  const rows = full ? ROWS : ROWS.filter((row) => row.kind === "account");
 
   async function enable() {
     setBusy(true);
@@ -277,47 +298,60 @@ export function NotificationsCard({ userId, initialSettings, initialQuiet }: Pro
         <p className="mt-0.5 text-[12px] text-slate-500">{t("moTa")}</p>
       </header>
 
-      <div className="px-5 pt-4">
-        <div
-          data-testid="notification-device-status"
-          data-status={status}
-          aria-live="polite"
-          aria-busy={status === "loading" || undefined}
-          className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-slate-200/70 bg-slate-50/70 px-3 py-2"
-        >
-          <p className="flex min-w-0 items-center gap-2 text-[13px] text-slate-700">
-            <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", DOT[status], status === "loading" && "animate-pulse")} />
-            <span className="min-w-0">{t(`trangThai.${status}`, { appName })}</span>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {status === "needInstall" && (
-              <button type="button" onClick={() => setGuide(true)} className={BTN_PRIMARY}>
-                {t("cachCai")}
-              </button>
-            )}
-            {status === "blocked" && (
-              <button type="button" onClick={() => setUnblockHelp((v) => !v)} aria-expanded={unblockHelp} className={BTN_SECONDARY}>
-                {unblockHelp ? t("anHuongDan") : t("cachMoLai")}
-              </button>
-            )}
-            {showEnable && (
-              <button type="button" onClick={enable} disabled={busy} aria-busy={busy || undefined} className={BTN_PRIMARY}>
-                {busy ? t("dangBat") : t("batTrenMayNay")}
-              </button>
-            )}
-            {status === "on" && (
-              <>
-                <button type="button" onClick={sendTest} disabled={busy} className={BTN_SECONDARY}>
-                  {t("guiThu")}
-                </button>
-                <button type="button" onClick={disable} disabled={busy} className={BTN_SECONDARY}>
-                  {t("tatTrenMayNay")}
-                </button>
-              </>
-            )}
+      <div data-testid="notification-card" data-view={view} className="px-5 pt-4 empty:hidden">
+        {view === "installHint" && (
+          <div
+            data-testid="notification-install-hint"
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-slate-200/70 bg-slate-50/70 px-3 py-2"
+          >
+            <p className="min-w-0 text-[13px] text-slate-700">{t("caiLenManHinhChinh", { appName })}</p>
+            <button type="button" onClick={() => setGuide(true)} className={BTN_PRIMARY}>
+              {t("cachCai")}
+            </button>
           </div>
-        </div>
-        {status === "blocked" && unblockHelp && env && (
+        )}
+        {view === "vapidHint" && (
+          <p data-testid="notification-vapid-hint" className="rounded-lg border border-amber-200/70 bg-amber-50/60 px-3 py-2 text-[12px] text-amber-800">
+            {t("nhacDatVapid")}
+          </p>
+        )}
+        {full && (
+          <div
+            data-testid="notification-device-status"
+            data-status={status}
+            aria-live="polite"
+            aria-busy={status === "loading" || undefined}
+            className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-slate-200/70 bg-slate-50/70 px-3 py-2"
+          >
+            <p className="flex min-w-0 items-center gap-2 text-[13px] text-slate-700">
+              <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", DOT[status], status === "loading" && "animate-pulse")} />
+              <span className="min-w-0">{t(`trangThai.${status}`, { appName })}</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {status === "blocked" && (
+                <button type="button" onClick={() => setUnblockHelp((v) => !v)} aria-expanded={unblockHelp} className={BTN_SECONDARY}>
+                  {unblockHelp ? t("anHuongDan") : t("cachMoLai")}
+                </button>
+              )}
+              {showEnable && (
+                <button type="button" onClick={enable} disabled={busy} aria-busy={busy || undefined} className={BTN_PRIMARY}>
+                  {busy ? t("dangBat") : t("batTrenMayNay")}
+                </button>
+              )}
+              {status === "on" && (
+                <>
+                  <button type="button" onClick={sendTest} disabled={busy} className={BTN_SECONDARY}>
+                    {t("guiThu")}
+                  </button>
+                  <button type="button" onClick={disable} disabled={busy} className={BTN_SECONDARY}>
+                    {t("tatTrenMayNay")}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        {full && status === "blocked" && unblockHelp && env && (
           <div className="mt-2">
             {env.mobile ? <MobileUnblockHelp t={t} ios={env.ios} appName={appName} /> : <DesktopNotifyUnblockHelp />}
           </div>
@@ -328,7 +362,7 @@ export function NotificationsCard({ userId, initialSettings, initialQuiet }: Pro
       </div>
 
       <div className="divide-y divide-slate-100 px-5 py-2">
-        {ROWS.map((row) => {
+        {rows.map((row) => {
           const rowId = `${id}-${row.key}`;
           let checked: boolean;
           let disabled: boolean;
@@ -374,50 +408,52 @@ export function NotificationsCard({ userId, initialSettings, initialQuiet }: Pro
           );
         })}
 
-        <div
-          role="group"
-          aria-labelledby={`${id}-quiet`}
-          aria-describedby={`${id}-quiet-hint`}
-          className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 py-3"
-        >
-          <div className="min-w-0">
-            <p id={`${id}-quiet`} className="text-[13px] font-medium text-slate-800">{t("gioYenLang")}</p>
-            <p id={`${id}-quiet-hint`} className="mt-0.5 text-[12px] text-slate-500">{t("gioYenLangGoiY")}</p>
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1 text-[12px] text-slate-600">
-              {t("tuLuc")}
-              <input
-                type="time"
-                value={quietStart}
-                onChange={(e) => setQuietStart(e.target.value)}
-                className="h-9 rounded-lg border border-slate-200 px-2 text-[16px] text-slate-800 sm:text-[13px]"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-[12px] text-slate-600">
-              {t("denLuc")}
-              <input
-                type="time"
-                value={quietEnd}
-                onChange={(e) => setQuietEnd(e.target.value)}
-                className="h-9 rounded-lg border border-slate-200 px-2 text-[16px] text-slate-800 sm:text-[13px]"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => void saveQuiet(quietStart, quietEnd)}
-              disabled={savingQuiet || !quietDirty}
-              className={BTN_PRIMARY}
-            >
-              {t("luu")}
-            </button>
-            {(savedQuiet.start || savedQuiet.end) && (
-              <button type="button" onClick={() => void saveQuiet("", "")} disabled={savingQuiet} className={BTN_SECONDARY}>
-                {t("khongDung")}
+        {full && (
+          <div
+            role="group"
+            aria-labelledby={`${id}-quiet`}
+            aria-describedby={`${id}-quiet-hint`}
+            className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 py-3"
+          >
+            <div className="min-w-0">
+              <p id={`${id}-quiet`} className="text-[13px] font-medium text-slate-800">{t("gioYenLang")}</p>
+              <p id={`${id}-quiet-hint`} className="mt-0.5 text-[12px] text-slate-500">{t("gioYenLangGoiY")}</p>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col gap-1 text-[12px] text-slate-600">
+                {t("tuLuc")}
+                <input
+                  type="time"
+                  value={quietStart}
+                  onChange={(e) => setQuietStart(e.target.value)}
+                  className="h-9 rounded-lg border border-slate-200 px-2 text-[16px] text-slate-800 sm:text-[13px]"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[12px] text-slate-600">
+                {t("denLuc")}
+                <input
+                  type="time"
+                  value={quietEnd}
+                  onChange={(e) => setQuietEnd(e.target.value)}
+                  className="h-9 rounded-lg border border-slate-200 px-2 text-[16px] text-slate-800 sm:text-[13px]"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => void saveQuiet(quietStart, quietEnd)}
+                disabled={savingQuiet || !quietDirty}
+                className={BTN_PRIMARY}
+              >
+                {t("luu")}
               </button>
-            )}
+              {(savedQuiet.start || savedQuiet.end) && (
+                <button type="button" onClick={() => void saveQuiet("", "")} disabled={savingQuiet} className={BTN_SECONDARY}>
+                  {t("khongDung")}
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
       {guide && <InstallGuideDialog onClose={() => setGuide(false)} />}
     </section>
