@@ -1340,6 +1340,12 @@
           "vuotTran": "This range has too many items — only the first ones are shown. Narrow From / To to see everything.",
           "themSuKien": "Event",
           "themViec": "Task"
+        },
+        "itemsMobile": {
+          "namThang": "Year · Month",
+          "chipPic": "PIC: {name}",
+          "chipKhoang": "{from} – {to}",
+          "goiYTrong": "The calendar only shows tasks due in the month you're viewing. Change the month or filters under Filter."
         }
       }
     },

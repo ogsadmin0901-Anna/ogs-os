@@ -141,7 +141,8 @@ export function MobileSearchBar({
   );
 }
 
-function Section({ label, labelId, children }: { label: string; labelId?: string; children: ReactNode }) {
+/** 1 khối của tấm Lọc (nhãn nhỏ + nội dung) — màn khác dùng để thêm khối riêng (vd Lịch > Việc: Năm · Tháng, PIC). */
+export function MobileFilterSection({ label, labelId, children }: { label: string; labelId?: string; children: ReactNode }) {
   return (
     <section className="space-y-1.5 py-3 first:pt-1">
       <h3 id={labelId} className="text-[12px] font-medium text-os-muted">
@@ -152,16 +153,21 @@ function Section({ label, labelId, children }: { label: string; labelId?: string
   );
 }
 
-/** Tấm Lọc kéo lên. Các khối Phạm vi / Người – AI / Ưu tiên + Không gian do màn cha dựng (dùng lại control đang có). */
+/**
+ * Tấm Lọc kéo lên. Các khối Phạm vi / Người – AI / Ưu tiên + Không gian do màn cha dựng (dùng lại control đang có). OGS-280: Lịch > Việc
+ * dùng chung tấm này — khối riêng của màn cha đưa vào `children` (nằm ngay sau Phạm vi); Người – AI / Dự án / Ưu tiên + Không gian bỏ trống
+ * thì không hiện.
+ */
 export function MobileFilterSheet({
   onClose,
   onClear,
   canClear,
   scope,
+  children,
   kind,
   facets,
   projects,
-  project,
+  project = null,
   onProject,
   status,
   onStatus,
@@ -171,13 +177,16 @@ export function MobileFilterSheet({
   canClear: boolean;
   /** Mine / Team / Công ty (null = tài khoản chỉ có "Của tôi"). */
   scope: ReactNode;
-  /** Người / Agent AI / Tất cả (null = không hiện bộ chuyển). */
-  kind: ReactNode;
-  /** Ưu tiên P0–P2 + Không gian. */
-  facets: ReactNode;
-  projects: readonly { id: string; name: string }[];
-  project: string | null;
-  onProject: (project: string | null) => void;
+  /** Khối riêng của màn cha (MobileFilterSection), sau Phạm vi. */
+  children?: ReactNode;
+  /** Người / Agent AI / Tất cả (null / bỏ trống = không hiện bộ chuyển). */
+  kind?: ReactNode;
+  /** Ưu tiên P0–P2 + Không gian (bỏ trống = không hiện). */
+  facets?: ReactNode;
+  /** Ô Dự án (bỏ trống = không hiện). */
+  projects?: readonly { id: string; name: string }[];
+  project?: string | null;
+  onProject?: (project: string | null) => void;
   status: MobileStatus;
   onStatus: (status: MobileStatus) => void;
 }) {
@@ -187,21 +196,24 @@ export function MobileFilterSheet({
   return (
     <MobileSheet title={t("boLoc")} onClose={onClose}>
       <div className="divide-y divide-os-line-soft" data-my-tasks-filter-sheet>
-        {scope && <Section label={t("phamVi")}>{scope}</Section>}
-        {kind && <Section label={t("nguoiLam")}>{kind}</Section>}
-        <Section label={t("duAn")}>
-          <CustomSelect
-            id={projectId}
-            size="md"
-            value={project ?? ""}
-            onChange={(v) => onProject(v || null)}
-            options={[{ value: "", label: t("moiDuAn") }, ...projects.map((p) => ({ value: p.id, label: p.name }))]}
-            aria-label={t("duAn")}
-            fullWidth
-          />
-        </Section>
-        <Section label={t("uuTienKhongGian")}>{facets}</Section>
-        <Section label={t("trangThai")} labelId={statusId}>
+        {scope && <MobileFilterSection label={t("phamVi")}>{scope}</MobileFilterSection>}
+        {children}
+        {kind && <MobileFilterSection label={t("nguoiLam")}>{kind}</MobileFilterSection>}
+        {projects && onProject && (
+          <MobileFilterSection label={t("duAn")}>
+            <CustomSelect
+              id={projectId}
+              size="md"
+              value={project ?? ""}
+              onChange={(v) => onProject(v || null)}
+              options={[{ value: "", label: t("moiDuAn") }, ...projects.map((p) => ({ value: p.id, label: p.name }))]}
+              aria-label={t("duAn")}
+              fullWidth
+            />
+          </MobileFilterSection>
+        )}
+        {facets && <MobileFilterSection label={t("uuTienKhongGian")}>{facets}</MobileFilterSection>}
+        <MobileFilterSection label={t("trangThai")} labelId={statusId}>
           <div role="radiogroup" aria-labelledby={statusId} className="grid grid-cols-2 gap-1.5" data-my-tasks-status>
             {MOBILE_STATUSES.map((s) => {
               const on = s === status;
@@ -224,7 +236,7 @@ export function MobileFilterSheet({
               );
             })}
           </div>
-        </Section>
+        </MobileFilterSection>
       </div>
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={onClear} disabled={!canClear} className={cn(BAR_BTN, "h-11 flex-1 justify-center border-os-line bg-os-surface text-os-ink disabled:opacity-50")} data-my-tasks-clear-filters>
