@@ -5,12 +5,13 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import { listReadableSpaceIds, type AuthzSession } from "@/lib/authz";
 import { dateOnlyPatch, isDateOrderValid } from "@/lib/date-only";
-import { isTaskOverdue, nextMilestone } from "@/lib/projects/project-code-model";
+import { isTaskOverdue, nextMilestone, nextTask, projectNextAction, type NextTaskCandidate } from "@/lib/projects/project-code-model";
 import type { Ymd } from "@/lib/calendar-time";
 import type {
   ProjectBusinessInfo,
   ProjectCustomerRef,
   ProjectMilestoneRef,
+  ProjectNextAction,
   ProjectServiceCategoryRef,
 } from "@/lib/projects/types";
 
@@ -121,18 +122,20 @@ export function customerRefOf(row: {
 }
 
 /**
- * Số việc quá hạn (chưa đóng, hạn đã qua — GMT+7) theo Epic và mốc tiếp theo theo dự án. `epicIdsByProject` chỉ gồm epic người xem
- * thấy; `taskWhere` = điều kiện việc người xem thấy (như đếm tiến độ).
+ * Số việc quá hạn (chưa đóng, hạn đã qua — GMT+7) theo Epic, mốc tiếp theo và việc cần làm tiếp theo (OGS-274) theo dự án.
+ * `epicIdsByProject` chỉ gồm epic người xem thấy; `taskWhere` = điều kiện việc người xem thấy (như đếm tiến độ) — việc Riêng tư người
+ * xem không thấy không vào được việc tiếp theo nên không lộ tên. 1 truy vấn việc + 1 truy vấn Epic cho cả danh sách.
  */
 export async function projectDeadlineFacts(
   epicIdsByProject: ReadonlyMap<string, readonly string[]>,
   taskWhere: Prisma.WorkItemWhereInput,
   now: Date = new Date(),
-): Promise<{ overdue: Map<string, number>; milestones: Map<string, ProjectMilestoneRef> }> {
+): Promise<{ overdue: Map<string, number>; milestones: Map<string, ProjectMilestoneRef>; nextActions: Map<string, ProjectNextAction> }> {
   const allEpicIds = [...new Set([...epicIdsByProject.values()].flat())];
   const overdue = new Map<string, number>();
   const milestones = new Map<string, ProjectMilestoneRef>();
-  if (allEpicIds.length === 0) return { overdue, milestones };
+  const nextActions = new Map<string, ProjectNextAction>();
+  if (allEpicIds.length === 0) return { overdue, milestones, nextActions };
   const [tasks, epics] = await Promise.all([
     // Chỉ việc chưa đóng có hạn — ít hơn nhiều so với mọi việc.
     db.workItem.findMany({
@@ -143,7 +146,7 @@ export async function projectDeadlineFacts(
           { OR: [{ deadlineAt: { not: null } }, { deadline: { not: null } }] },
         ],
       },
-      select: { parentId: true, status: true, deadline: true, deadlineAt: true },
+      select: { id: true, title: true, parentId: true, status: true, deadline: true, deadlineAt: true },
     }),
     db.workItem.findMany({
       where: { id: { in: allEpicIds }, deliveryDate: { not: null } },
@@ -151,16 +154,22 @@ export async function projectDeadlineFacts(
     }),
   ]);
   const overdueByEpic = new Map<string, number>();
+  const tasksByEpic = new Map<string, NextTaskCandidate[]>();
   for (const t of tasks) {
-    if (t.parentId && isTaskOverdue(t, now)) overdueByEpic.set(t.parentId, (overdueByEpic.get(t.parentId) ?? 0) + 1);
+    if (!t.parentId) continue;
+    if (isTaskOverdue(t, now)) overdueByEpic.set(t.parentId, (overdueByEpic.get(t.parentId) ?? 0) + 1);
+    tasksByEpic.set(t.parentId, [...(tasksByEpic.get(t.parentId) ?? []), t]);
   }
   const epicById = new Map(epics.map((e) => [e.id, { id: e.id, title: e.title, status: e.status, deliveryDate: ymdOf(e.deliveryDate) }]));
   for (const [projectId, ids] of epicIdsByProject) {
     overdue.set(projectId, ids.reduce((sum, id) => sum + (overdueByEpic.get(id) ?? 0), 0));
     const next = nextMilestone(ids.flatMap((id) => epicById.get(id) ?? []));
-    if (next?.deliveryDate) milestones.set(projectId, { epicId: next.id, title: next.title, date: next.deliveryDate });
+    const milestone = next?.deliveryDate ? { epicId: next.id, title: next.title, date: next.deliveryDate } : null;
+    if (milestone) milestones.set(projectId, milestone);
+    const action = projectNextAction(nextTask(ids.flatMap((id) => tasksByEpic.get(id) ?? [])), milestone, now);
+    if (action) nextActions.set(projectId, action);
   }
-  return { overdue, milestones };
+  return { overdue, milestones, nextActions };
 }
 
 /** Thông tin kinh doanh cho Tổng quan dự án. */
