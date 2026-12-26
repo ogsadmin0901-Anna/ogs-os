@@ -39,7 +39,7 @@ export function ClientTag({ tone = "plain", children, faint = false, className }
   );
 }
 
-/** Tag xám đậm chữ cạnh tiêu đề thẻ ("Nhóm kinh doanh điền", "Kế toán điền sau"…). */
+/** Tag xám đậm chữ cạnh tiêu đề thẻ ("Nhóm kinh doanh điền", "Tài chính điền sau"…). */
 export function FillerTag({ children }: { children: ReactNode }) {
   return <span className="inline-flex items-center rounded-md bg-os-page px-2 py-0.5 text-[11px] font-semibold text-os-ink-soft">{children}</span>;
 }
