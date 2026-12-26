@@ -9905,6 +9905,7 @@
         "giaiDoan": "Stage: {label}"
       },
       "spaceBacklog": {
+        "hienDaXong": "Show done / cancelled tasks",
         "movedN": "Moved {count, plural, one {# task} other {# tasks}}",
         "updatedN": "Updated {count, plural, one {# task} other {# tasks}}",
         "reorderedN": "Reordered {count, plural, one {# item} other {# items}}",
@@ -10068,6 +10069,9 @@
         "estimateOf": "Estimate: <b>{shown}</b> of <b>{total}</b>"
       },
       "backlogRow": {
+        "han": "Due",
+        "treHan": "Overdue",
+        "chuaGiao": "Unassigned",
         "subtaskUpdateFailed": "Could not update the subtask",
         "othersItemHint": "Someone else's task — requires the “Edit others' tasks” permission",
         "epic": "Epic",

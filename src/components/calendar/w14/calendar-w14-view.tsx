@@ -413,7 +413,12 @@ export function CalendarW14View({
   } else if (tab === "calendar") {
     body = (
       <>
-        {calendarShown.length === 0 && <NoResults />}
+        {/* OGS-290: điện thoại (≤ 900px) bỏ khung báo trống — lưới lịch trống tự nói đủ. Máy tính giữ như cũ. */}
+        {calendarShown.length === 0 && (
+          <div className="max-[900px]:hidden">
+            <NoResults />
+          </div>
+        )}
         <MonthTab range={filter.range} today={today} entries={calendarShown} onOpen={openEntry} />
       </>
     );
