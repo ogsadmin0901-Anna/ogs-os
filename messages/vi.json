@@ -187,6 +187,11 @@
         "page": {
           "thongBao": "Thông báo",
           "moTa": "Chuông trong app. Push điện thoại là tùy chọn."
+        },
+        "error": {
+          "khongTaiDuocThongBao": "Không tải được thông báo",
+          "taiQuaLau": "Tải thông báo lâu hơn bình thường",
+          "bamThuLai": "Kiểm tra mạng rồi bấm Thử lại để tải lại danh sách."
         }
       },
       "profile": {

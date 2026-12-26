@@ -187,6 +187,11 @@
         "page": {
           "thongBao": "Notifications",
           "moTa": "In-app bell. Phone push is optional."
+        },
+        "error": {
+          "khongTaiDuocThongBao": "Couldn't load notifications",
+          "taiQuaLau": "Notifications are taking longer than usual",
+          "bamThuLai": "Check your connection, then click Try again to reload the list."
         }
       },
       "profile": {
