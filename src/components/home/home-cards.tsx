@@ -11,7 +11,7 @@ import { formatVnd, formatYmd } from "@/lib/finance/finance-format";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
 import { cn } from "@/lib/utils";
-import { formatSalesPct } from "@/lib/crm/brand-sales-target-model";
+import { formatSalesPct, salesTargetCan } from "@/lib/crm/brand-sales-target-model";
 import {
   canViewContractValue,
   loadHomeBrandNmv,
@@ -21,7 +21,7 @@ import {
   loadTodayTasks,
   withSection,
 } from "@/lib/home/manager-staff-home";
-import type { HomeSection } from "@/lib/home/manager-staff-home-model";
+import { showBrandNmvCard, type HomeSection } from "@/lib/home/manager-staff-home-model";
 
 // 4 thẻ Trang chủ Manager / Staff (W02 — OGS-196). Server component: mỗi thẻ tự tải dữ liệu của mình (trang bọc từng thẻ trong
 // <Suspense fallback={<HomeCardSkeleton/>}>) → mỗi thẻ có khung xương riêng, thẻ lỗi chỉ thẻ đó báo lỗi + Thử lại. Trang đã kiểm vai
@@ -285,11 +285,13 @@ export async function OnboardingCard({ userId }: { userId: string }) {
 /**
  * Mỗi Nhãn người xem được xem có mục tiêu NMV năm nay: mục tiêu / thực tế / % tháng này + % lũy kế (số khớp tab Mục tiêu GMV/NMV). Bấm 1
  * dòng mở tab đó của Nhãn. NMV là doanh thu của khách trên sàn — không ẩn theo quyền tiền OGS-170.
+ * OGS-293: không có Nhãn nào và người xem không nhập được mục tiêu → ẩn cả thẻ.
  */
 export async function BrandNmvCard({ session, now }: { session: AuthSession; now: Date }) {
   const t = await getTranslations(NS);
   const locale = normalizeLocale(await getLocale());
   const section = await withSection("brandNmv", () => loadHomeBrandNmv(session, now));
+  if (!showBrandNmvCard(section, salesTargetCan(session.user.workScope).write)) return null;
   const num = (n: number | null) => (n === null ? "—" : formatVnd(n, locale));
   return (
     <HomeCard

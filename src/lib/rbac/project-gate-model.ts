@@ -88,16 +88,24 @@ export function isNotificationInSpaces(
  */
 export function notificationOutsideSpacesWhere(spaceIds: readonly string[]): Prisma.NotificationWhereInput {
   if (spaceIds.length === 0) return {};
+  return {
+    AND: [notificationLinkOutsideSpacesWhere(spaceIds), { OR: [{ workItemId: null }, { workItem: { is: { spaceId: { notIn: [...spaceIds] } } } }] }],
+  };
+}
+
+/** Phần theo link của notificationOutsideSpacesWhere (chỉ cột của bảng notification). Không có space nào → {}. */
+export function notificationLinkOutsideSpacesWhere(spaceIds: readonly string[]): Prisma.NotificationWhereInput {
+  if (spaceIds.length === 0) return {};
   const inSpaces = spaceIds.flatMap((id): Prisma.NotificationWhereInput[] => {
     const base = `/spaces/${id}`;
     return [{ link: base }, ...["/", "?", "#"].map((sep) => ({ link: { startsWith: base + sep } }))];
   });
-  return {
-    AND: [
-      { OR: [{ link: null }, { NOT: { OR: inSpaces } }] },
-      { OR: [{ workItemId: null }, { workItem: { is: { spaceId: { notIn: [...spaceIds] } } } }] },
-    ],
-  };
+  return { OR: [{ link: null }, { NOT: { OR: inSpaces } }] };
+}
+
+/** Phần theo việc của notificationOutsideSpacesWhere (điều kiện trên work_item). Không có space nào → null. */
+export function workItemOutsideSpacesWhere(spaceIds: readonly string[]): Prisma.WorkItemWhereInput | null {
+  return spaceIds.length === 0 ? null : { spaceId: { notIn: [...spaceIds] } };
 }
 
 // ---------- Thông báo "Không có quyền" khi gõ thẳng URL (AC2) ----------

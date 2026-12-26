@@ -188,6 +188,11 @@
         "page": {
           "thongBao": "Thông báo",
           "moTa": "Chuông trong app. Push điện thoại là tùy chọn."
+        },
+        "error": {
+          "khongTaiDuocThongBao": "Không tải được thông báo",
+          "taiQuaLau": "Tải thông báo lâu hơn bình thường",
+          "bamThuLai": "Kiểm tra mạng rồi bấm Thử lại để tải lại danh sách."
         }
       },
       "profile": {
@@ -5398,10 +5403,10 @@
       },
       "themeCard": {
         "theme": "Giao diện của bạn",
-        "moTa": "Sáng, Tối hoặc Thanh trên xanh — chỉ áp cho tài khoản của bạn, đăng nhập máy khác vẫn giữ.",
+        "moTa": "Chỉ áp cho tài khoản của bạn, đăng nhập máy khác vẫn giữ.",
         "sang": "Sáng",
         "toi": "Tối",
-        "thanhTrenXanh": "Thanh trên xanh",
+        "sangDauTrangXanh": "Sáng, đầu trang xanh",
         "khongLuuDuocTheme": "Không lưu được lựa chọn, đã trả về giao diện cũ"
       },
       "notificationSettingsCard": {
@@ -12272,7 +12277,7 @@
         }
       },
       "onboarding": {
-        "title": "Bắt đầu với Ogs OS",
+        "title": "Bắt đầu với OGS OS",
         "steps": {
           "findTasks": {
             "title": "Tìm việc",
@@ -12717,7 +12722,8 @@
       },
       "info": {
         "khongCoKhach": "Không có khách trong phạm vi của bạn.",
-        "anTheoQuyen": "Chỉ người có quyền xem thông tin hóa đơn thấy ô này",
+        "anTheoQuyen": "Ẩn",
+        "anTheoQuyenGiaiThich": "Chỉ người có quyền xem thông tin hóa đơn thấy ô này",
         "soNgay": "{n} ngày",
         "khachHang": "Khách hàng",
         "phapNhan": "Pháp nhân",
@@ -15594,7 +15600,7 @@
     "khongCoCaiDatThongBaoNay": "Không có cài đặt thông báo này",
     "giaTriCaiDatThongBao": "Giá trị cài đặt thông báo phải là bật hoặc tắt",
     "chuaChonCaiDatThongBao": "Chưa chọn cài đặt thông báo nào để lưu",
-    "giaoDienKhongHopLe": "Giao diện không hợp lệ — chọn Sáng, Tối hoặc Thanh trên xanh",
+    "giaoDienKhongHopLe": "Giao diện không hợp lệ — chọn lại 1 trong 3 lựa chọn",
     "khongCoQuyenXemMucChoDuyet": "Bạn không có quyền xem mục chờ duyệt — chỉ CEO, Quản trị hoặc quản lý",
     "maMucChoDuyetKhongHopLe": "Mã mục chờ duyệt không hợp lệ",
     "mucDaDuocNguoiKhacXuLy": "Mục này đã được người khác xử lý hoặc đã đổi trạng thái — tải lại danh sách",
