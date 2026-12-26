@@ -31,6 +31,13 @@ import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { SpaceBoardMobile } from "@/components/spaces/space-board-mobile";
 import { BOARD_MOBILE_QUERY } from "@/lib/board-mobile-model";
 import type { WorkStageTone } from "@/lib/work-stage-model";
+import { collectAssignees, collectManagers, collectProducts, countActiveFilters, matchesBacklogFilters, type FilterableItem, type Ref } from "@/lib/backlog-filter";
+import { useBacklogFilters } from "@/hooks/use-backlog-filters";
+import { projectOfEpicMap } from "@/lib/space-work-filter";
+import { collectWorkStages } from "@/lib/work-stage-model";
+import { vnToday } from "@/lib/calendar-time";
+import { SpaceWorkFilterBar, WorkFilterSection } from "@/components/spaces/space-work-filter-bar";
+import { Switch } from "@/components/ui/switch";
 
 interface Story {
   id: string;
@@ -52,7 +59,45 @@ interface Story {
   atRisk?: boolean;
   riskNote?: string | null;
   /** Giai đoạn AI (getWorkItems tính sẵn) — nhãn nhỏ trên dòng bản điện thoại (OGS-281). */
-  workStage?: { label: string; tone: WorkStageTone; hint?: string } | null;
+  workStage?: { key?: string; label: string; tone: WorkStageTone; hint?: string } | null;
+  // OGS-284 (space Dự án — bộ lọc chung): các trường để khớp lọc như Danh sách. Thiếu → lọc đó bỏ qua.
+  parent?: { id: string; product?: { id: string; name: string } | null } | null;
+  product?: { id: string; name: string } | null;
+  release?: { id: string } | null;
+  workTypeId?: string | null;
+  sprintId?: string | null;
+  deadline?: Date | string | null;
+  subtaskPeople?: { assignee: { id: string; name: string } | null; manager?: { id: string; name: string } | null }[];
+}
+
+/** OGS-284: dữ liệu dựng bộ lọc chung của tab Bảng (space loại Dự án). */
+export interface BoardFilterData {
+  currentUserId: string | null;
+  workTypes: readonly Ref[];
+  releases: readonly { id: string; name: string }[];
+  epics: readonly { id: string; title: string }[];
+  sprints: readonly { id: string; name: string; status: string }[];
+  projects: readonly { id: string; name: string; epicIds: string[] }[];
+}
+
+/** Thẻ Bảng → dạng khớp bộ lọc chung (lib/backlog-filter). */
+function toFilterable(s: Story): FilterableItem {
+  return {
+    title: s.title,
+    taskCode: s.taskCode,
+    taskNumber: s.taskNumber,
+    assignee: s.assignee,
+    manager: s.manager ?? null,
+    product: s.product ?? null,
+    parent: s.parent ?? null,
+    release: s.release ?? null,
+    workItemType: s.workTypeId ? { id: s.workTypeId } : null,
+    subtasks: s.subtaskPeople,
+    workStage: s.workStage?.key ? { key: s.workStage.key } : null,
+    sprintId: s.sprintId,
+    deadline: s.deadline,
+    status: s.status,
+  };
 }
 
 interface Member { id: string; name: string; role: string; avatarUrl?: string | null }
@@ -61,12 +106,15 @@ interface Member { id: string; name: string; role: string; avatarUrl?: string | 
 // Tên cột lấy theo ngôn ngữ người xem (common.workStatus) lúc vẽ, không viết ở đây (OGS-73).
 const COLUMN_ICON: Record<WorkStatus, string> = { TODO: "circle", IN_PROGRESS: "clock", IN_REVIEW: "review", DONE: "check", BLOCKED: "blocked", CANCELLED: "cancel" };
 const COLUMN_STATUSES: readonly string[] = WORK_ITEM_STATUSES;
-const COLUMNS = WORK_ITEM_STATUSES.map((status) => ({
+const ALL_COLUMNS = WORK_ITEM_STATUSES.map((status) => ({
   status: status as string,
   ...STATUS_ACCENT[status],
   icon: COLUMN_ICON[status],
   wipLimit: status === "IN_PROGRESS" ? 6 : 0,
 }));
+// OGS-284 (G1): Bảng của space loại Dự án chỉ 5 cột — việc Đã huỷ không lên Bảng (vẫn xem ở Danh sách).
+const PROJECT_COLUMNS = ALL_COLUMNS.filter((c) => c.status !== "CANCELLED");
+const PROJECT_COLUMN_STATUSES: readonly string[] = PROJECT_COLUMNS.map((c) => c.status);
 /** 6 cột: màn rộng xếp 1 hàng (cuộn ngang khi hẹp), điện thoại xếp dọc. */
 const BOARD_GRID = "grid grid-cols-1 gap-3 md:grid-flow-col md:auto-cols-[minmax(200px,1fr)] md:overflow-x-auto md:pb-1";
 
@@ -91,13 +139,21 @@ function StatusIcon({ type, size = 12 }: { type: string; size?: number }) {
   }
 }
 
-export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceKey, workKind = null, statusNamespace = "common.workStatus" }: {
+export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceKey, workKind = null, statusNamespace = "common.workStatus", projectFilters = null }: {
   workItems: Story[]; members: Member[]; spaceId: string; spaceKey: string;
   /** OGS-118: bộ chuyển Người / Agent AI / Tất cả. */
   workKind?: WorkKindContext | null;
   /** Tên cột / trạng thái — space HR & FIN (OGS-148) đổi tên hiển thị (Hoàn thành, Tạm hoãn): lib/hr-fin/hr-fin-model.ts workStatusNamespace. */
   statusNamespace?: "common.workStatus" | "common.workStatusHrFin";
+  /**
+   * OGS-284: tab Bảng của space loại Dự án — 5 cột (không có Đã huỷ), bộ lọc chung với Danh sách / Lộ trình (URL), thẻ không hiện mã
+   * việc. null = Bảng cũ (CRM "Việc", HR & FIN): 6 cột + ô tìm / người làm / ưu tiên riêng.
+   */
+  projectFilters?: BoardFilterData | null;
 }) {
+  const projectMode = projectFilters !== null;
+  const COLUMNS = projectMode ? PROJECT_COLUMNS : ALL_COLUMNS;
+  const columnStatuses = projectMode ? PROJECT_COLUMN_STATUSES : COLUMN_STATUSES;
   const tr = useTranslations("components.spaces.spaceBoard");
   const tlWorkStatus = useTranslations(statusNamespace);
   const tlPriority = useTranslations("common.priority");
@@ -155,10 +211,22 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
   const { kind: assigneeKind, kindOf } = wk;
   const splitMode = wk.enabled && wk.switchVisible && assigneeKind === "all";
 
+  // OGS-284: bộ lọc chung trên URL (cùng Danh sách / Lộ trình) — chỉ bật ở space Dự án; Bảng cũ giữ ô lọc riêng bên dưới.
+  const viewerId = projectFilters?.currentUserId ?? null;
+  const shared = useBacklogFilters(undefined, viewerId, projectMode);
+  const sharedFilters = shared.filters;
+  const projectList = projectFilters?.projects;
+  const matchCtx = useMemo(() => ({
+    projectOfEpic: projectList && projectList.length > 0 ? projectOfEpicMap(projectList) : undefined,
+    today: vnToday(),
+  }), [projectList]);
+
   // Filter stories once, and group by status — avoids re-filtering 3-6× per render
   // across columns/swimlanes. Keyed on the data + active filters.
   const { filtered, byStatus, kindCounts } = useMemo(() => {
     const base = stories.filter((s) => {
+      // OGS-284: space Dự án — 5 cột (không Đã huỷ) + bộ lọc chung.
+      if (projectMode) return s.status !== "CANCELLED" && matchesBacklogFilters(toFilterable(s), sharedFilters, spaceKey, matchCtx);
       // Tìm theo tên, mã TASK-#### hoặc mã cũ (OGS-35).
       if (search && !matchesWorkItemQuery(s, legacyCode(spaceKey, s.taskNumber), search)) return false;
       if (filterAssignee !== "all" && s.assignee?.id !== filterAssignee) return false;
@@ -173,13 +241,25 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
       if (bucket) bucket.push(s);
     }
     return { filtered: list, byStatus: map, kindCounts: countByWorkKind(base, kindOf) };
-  }, [stories, search, filterAssignee, filterPriority, spaceKey, assigneeKind, kindOf]);
+  }, [stories, search, filterAssignee, filterPriority, spaceKey, assigneeKind, kindOf, projectMode, sharedFilters, matchCtx, COLUMNS]);
 
   // 5 trạng thái dùng chung (OGS-167): bảng chưa có việc nào → "Chưa có dữ liệu" (giữ các cột để tạo nhanh); bộ lọc ra rỗng → "Không có
   // kết quả" + Xoá bộ lọc thay cho bảng. Bộ chuyển Người / Agent AI có câu rỗng riêng (WorkKindEmpty).
-  const filtering = search !== "" || filterAssignee !== "all" || filterPriority !== "all";
-  const listState = resolveListState(stories.length, kindCounts.all, filtering);
-  const clearFilters = () => { setSearch(""); setFilterAssignee("all"); setFilterPriority("all"); };
+  const filtering = projectMode ? countActiveFilters(sharedFilters) > 0 : search !== "" || filterAssignee !== "all" || filterPriority !== "all";
+  const listState = resolveListState(projectMode ? stories.filter((s) => s.status !== "CANCELLED").length : stories.length, kindCounts.all, filtering);
+  const clearFilters = () => { if (projectMode) shared.clearFilters(); else { setSearch(""); setFilterAssignee("all"); setFilterPriority("all"); } };
+
+  // OGS-284: tuỳ chọn của bộ lọc chung (người / sản phẩm / giai đoạn có trong Bảng).
+  const filterOptions = useMemo(() => {
+    if (!projectMode) return null;
+    const rows = stories.map((s) => ({ ...toFilterable(s), assignee: s.assignee, manager: s.manager ?? null, subtasks: s.subtaskPeople ?? [] }));
+    return {
+      people: collectAssignees(members, rows, viewerId),
+      managers: collectManagers(rows, viewerId),
+      products: collectProducts(rows.map((r) => ({ product: r.product, parent: r.parent, workItemType: null }))),
+      stages: collectWorkStages(stories.map((s) => ({ workStage: s.workStage?.key ? { key: s.workStage.key } : null }))),
+    };
+  }, [projectMode, stories, members, viewerId]);
 
   // Drag logic (same rAF pattern)
   useEffect(() => {
@@ -283,12 +363,32 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
     />
   );
 
+  const defaultKind: AssigneeKind = workKind ? defaultAssigneeKind(workKind) : "all";
+  const kindVisible = wk.enabled && wk.switchVisible;
+  const kindLabel: Record<AssigneeKind, string> = { people: tlKind("nguoi"), agent: tlKind("agentAi"), all: tlKind("tatCa") };
+  const kindChanged = kindVisible && assigneeKind !== defaultKind;
+  const clearAllFilters = () => { clearFilters(); setSwimlane("none"); if (kindChanged) wk.setKind(defaultKind); };
+  // OGS-284: thanh lọc chung (space Dự án) — dùng cho cả máy tính lẫn điện thoại. "Chia theo người" nằm trong tấm Lọc.
+  const projectToolbar = projectFilters && filterOptions ? (
+    <SpaceWorkFilterBar {...shared} currentUserId={viewerId} people={filterOptions.people} managers={filterOptions.managers}
+      products={filterOptions.products} workTypes={projectFilters.workTypes} releases={projectFilters.releases} epics={projectFilters.epics}
+      sprints={projectFilters.sprints} projects={projectFilters.projects} workStages={filterOptions.stages}
+      kindSwitch={kindVisible ? <AssigneeKindSwitch value={assigneeKind} onChange={wk.setKind} counts={kindCounts} /> : null}
+      kindChip={kindChanged ? { key: "kind", label: tm("chipNguoiHayAgent", { name: kindLabel[assigneeKind] }), onRemove: () => wk.setKind(defaultKind) } : null}
+      extraChips={swimlane === "assignee" ? [{ key: "swimlane", label: tr("swimlanes"), onRemove: () => setSwimlane("none") }] : []}
+      onClearAll={clearAllFilters}
+      panelExtra={
+        <WorkFilterSection label={tr("swimlanes")}>
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 text-[14px] text-os-ink">{tm("chiaTheoNguoiHint")}</span>
+            <Switch checked={swimlane === "assignee"} onChange={(on) => setSwimlane(on ? "assignee" : "none")} aria-label={tr("swimlanes")} />
+          </div>
+        </WorkFilterSection>
+      } />
+  ) : null;
+
   if (isMobile) {
-    const defaultKind: AssigneeKind = workKind ? defaultAssigneeKind(workKind) : "all";
-    const kindVisible = wk.enabled && wk.switchVisible;
-    const kindLabel: Record<AssigneeKind, string> = { people: tlKind("nguoi"), agent: tlKind("agentAi"), all: tlKind("tatCa") };
-    const kindChanged = kindVisible && assigneeKind !== defaultKind;
-    const clearMobile = () => { clearFilters(); setSwimlane("none"); if (kindChanged) wk.setKind(defaultKind); };
+    const clearMobile = clearAllFilters;
     let before: React.ReactNode = null;
     if (listState === "empty") before = <ScreenEmpty title={tr("chuaCoViecNao")} hint={tm("goiYTaoViec")} />;
     else if (listState === "no-results") before = <ScreenNoResults hint={tr("khongCoViecKhop")} onClear={clearMobile} />;
@@ -296,8 +396,9 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
     return (
       <>
         <SpaceBoardMobile
+          toolbar={projectToolbar}
           items={filtered}
-          statuses={COLUMN_STATUSES}
+          statuses={columnStatuses}
           statusLabel={colLabel}
           spaceId={spaceId}
           members={members}
@@ -348,7 +449,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
             {/* role=link chỉ bọc phần tiêu đề — avatar (nút mở hồ sơ) không được lồng trong link */}
             <div role="link" tabIndex={0}>
               <div className="mb-1.5 flex items-center gap-1.5">
-                <TaskCode taskCode={story.taskCode} legacy={key} className="text-[10px] font-semibold text-slate-400" />
+                {!projectMode && <TaskCode taskCode={story.taskCode} legacy={key} className="text-[10px] font-semibold text-slate-400" />}
                 <RiskFlagBadge item={story} />
                 <span className={`ml-auto inline-flex rounded-full border px-2 py-[2px] text-[10px] font-semibold ${PRIORITY_BADGE[story.priority] ?? "bg-slate-100 text-slate-500"}`}>{priorityLabel(story.priority)}</span>
               </div>
@@ -384,7 +485,8 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
 
   return (
     <>
-      {/* Filter bar */}
+      {/* Filter bar — OGS-284: space Dự án dùng bộ lọc chung */}
+      {projectToolbar ? <div className="mb-3">{projectToolbar}</div> : (
       <div className="mb-3 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-[0_1px_4px_0_rgba(0,0,0,0.06)]">
         <div className="relative flex-1 min-w-0 sm:min-w-[160px] sm:max-w-[240px]">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" className="absolute left-2.5 top-1/2 -translate-y-1/2">
@@ -407,9 +509,10 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
           {tr("swimlanes")}
         </button>
       </div>
+      )}
 
-      {/* OGS-118: bộ chuyển Người | Agent AI | Tất cả — 1 hàng ngay trên bảng, ngoài thanh lọc. */}
-      {wk.enabled && wk.switchVisible && (
+      {/* OGS-118: bộ chuyển Người | Agent AI | Tất cả — 1 hàng ngay trên bảng, ngoài thanh lọc (space Dự án: trong tấm Lọc). */}
+      {!projectMode && wk.enabled && wk.switchVisible && (
         <AssigneeKindSwitch className="mb-3" value={assigneeKind} onChange={wk.setKind} counts={kindCounts} />
       )}
       {wk.enabled && assigneeKind !== "all" && filtered.length === 0 && kindCounts.all > 0 && (
@@ -484,7 +587,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                                 onClick={() => { if (!didDrag.current && !draggingId) router.push(`/spaces/${spaceId}/work-items/${story.id}`); }}>
                                 <div className="flex items-center gap-1 mb-0.5">
                                   {completeButton(story)}
-                                  <TaskCode taskCode={story.taskCode} legacy={key} className="text-[9px] text-slate-400 font-mono" />
+                                  {!projectMode && <TaskCode taskCode={story.taskCode} legacy={key} className="text-[9px] text-slate-400 font-mono" />}
                                   <RiskFlagBadge item={story} />
                                   {wk.enabled && kindOf(story) === "agent" && <AiChip />}
                                   <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[story.priority] ?? ""}`}>{priorityLabel(story.priority)[0]}</span>
@@ -590,7 +693,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
             <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: draggingCol.accent }} />
             <div className="px-3 py-2.5 pl-4">
               <div className="mb-1.5 flex items-center gap-1.5">
-                <TaskCode taskCode={draggingStory.taskCode} legacy={taskKey(draggingStory)} className="text-[10px] font-semibold text-slate-400" />
+                {!projectMode && <TaskCode taskCode={draggingStory.taskCode} legacy={taskKey(draggingStory)} className="text-[10px] font-semibold text-slate-400" />}
                 <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[draggingStory.priority] ?? ""}`}>{priorityLabel(draggingStory.priority)}</span>
               </div>
               <p className="line-clamp-2 text-[12px] font-medium leading-[1.4] text-slate-800">{draggingStory.title}</p>

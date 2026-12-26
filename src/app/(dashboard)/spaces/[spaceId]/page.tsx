@@ -16,6 +16,7 @@ import { SpaceBacklog } from "@/components/spaces/space-backlog";
 import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 import { isSystemAdmin } from "@/lib/permissions";
 import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
+import { isProjectSpaceType, legacyWorkRedirect } from "@/lib/space-work-filter";
 
 export default async function SpaceDefaultPage({
   params,
@@ -37,6 +38,12 @@ export default async function SpaceDefaultPage({
 
   // Scrum và CRM dùng chung backlog trên WorkItem; CRM thêm pipeline stage (mục theo stage) + khách hàng (ô Customer của deal).
   const isCrm = space.type === "CRM";
+  // OGS-284: space loại Dự án — tab "Danh sách" (bộ lọc chung của 4 tab). Link có tham số cũ (?scope=, ?pic=…) đổi sang tham số mới.
+  const projectMode = isProjectSpaceType(space.type);
+  if (projectMode) {
+    const legacy = legacyWorkRedirect(`/spaces/${spaceId}`, sp);
+    if (legacy) redirect(legacy);
+  }
   // OGS-118: bộ chuyển Người / Agent AI (space Scrum) — nhân viên không nhận việc agent không liên quan (lọc ở server).
   const [allItems, sprints, members, epics, releases, workItemTypes, stages, customers, workKind] = await Promise.all([
     getWorkItems({ spaceId, excludeEpics: true, staffAgentFilter: !isCrm }),
@@ -78,6 +85,7 @@ export default async function SpaceDefaultPage({
       workKind={workKind}
       spaceType={space.type}
       viewerIsAdmin={isSystemAdmin(session)}
+      projectMode={projectMode}
       // Bộ lọc đọc từ URL (?q=&assignee=me,none&product=&type=&version=&epic=) — reload / chia sẻ link giữ lọc.
       initialFilters={parseBacklogFilters(sp, currentUserId)}
     />

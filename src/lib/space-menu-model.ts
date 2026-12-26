@@ -61,29 +61,25 @@ const SCRUM_ONLY_CODES: readonly SpaceMenuCode[] = ["discovery", "roadmap", "pro
 /** = DISCOVERY_SPACE_TYPE (src/lib/intake.ts) — chép lại để file này không kéo theo phụ thuộc của intake. */
 const SCRUM_TYPE = "SCRUM";
 
+// OGS-284: khu Dự án & Công việc (mọi space loại Dự án — Scrum và loại khác, trừ CRM / HR & FIN) đi từ lớn đến nhỏ, tối đa 4 tab:
+//   Dự án (/projects) > Lộ trình (/roadmap — gộp Dòng thời gian) > Bảng (/board) > Danh sách ("" — đổi tên từ Việc chưa xếp, gộp
+//   Hằng ngày + Tìm kiếm). Space không phải Scrum (đợt 1): Lộ trình = trang Dòng thời gian cũ (/timeline), chưa có tab Dự án.
+// Ẩn khỏi thanh tab (giữ mã trong SPACE_MENU_CODES để cấu hình Menu đã lưu vẫn đọc được; link cũ chuyển về tab mới — các trang
+// discovery / search / sprints / releases / timeline, luật ở src/lib/space-work-filter.ts): Dòng thời gian, Hằng ngày, Tìm kiếm,
+// Sprint, Bản phát hành, Khám phá (kể cả bảng Feedback mở từ tab Khám phá — trang /feedback vẫn mở được từ thông báo / Hộp góp ý),
+// Khối lượng việc. Bật lại 1 tab: thêm lại mục ở đây (mẫu cũ: { code: "sprints", label: "Sprints", suffix: "/sprints" }) + khôi phục trang.
 // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không có bộ tab riêng → dùng bộ SCRUM.
 const DEFAULT_ITEMS: readonly SpaceMenuItem[] = [
-  { code: "backlog", label: "Backlog", suffix: "" },
-  // Board 6 cột trạng thái (OGS-35) — cùng bản ghi việc với Backlog / Calendar / CRM.
-  { code: "board", label: "Board", suffix: "/board" },
-  // OGS-283: tab Daily (bảng việc hằng ngày — OGS-20, src/components/spaces/space-daily.tsx + src/lib/daily-view-model.ts) đã
-  // ẩn; trang /daily chuyển về Backlog lọc "Của tôi" (?manager=me). Bật lại: thêm { code: "daily", label: "Daily", suffix: "/daily" }
-  // ở đây (ngay sau Board) + khôi phục trang.
-  // Đề xuất US — src/components/spaces/intake.
-  { code: "discovery", label: "Discovery", suffix: "/discovery" },
-  { code: "timeline", label: "Timeline", suffix: "/timeline" },
-  // Epic + việc theo sản phẩm — src/components/roadmap.
-  { code: "roadmap", label: "Roadmap", suffix: "/roadmap" },
   // Dự án = vài Epic + chỉ tiêu (docs/superpowers/specs/2026-11-05-space-projects-design.md).
   { code: "projects", label: "Projects", suffix: "/projects" },
-  // OGS-282: tab Workload (tải việc theo PIC + năng lực tuần — OGS-79, src/components/projects/workload) đã ẩn; trang /workload
-  // chuyển về /board. Bật lại: thêm { code: "workload", label: "Workload", suffix: "/workload" } ở đây + khôi phục trang.
-  // Calendar đã ra menu trái (/calendar — QMSDEV-1/7); /spaces/<id>/calendar chuyển hướng sang đó.
-  { code: "sprints", label: "Sprints", suffix: "/sprints" },
-  { code: "releases", label: "Releases", suffix: "/releases" },
-  { code: "search", label: "Search", suffix: "/search" },
-  // Chỉ ở space có bảng Feedback (và ở đó gộp vào mục Discovery).
-  { code: "feedback", label: "Feedback", suffix: "/feedback" },
+  // Lộ trình: Epic + việc theo tháng — src/components/roadmap (Scrum).
+  { code: "roadmap", label: "Roadmap", suffix: "/roadmap" },
+  // Lộ trình của space không phải Scrum = Dòng thời gian cũ (cùng tên tab "Lộ trình"); space Scrum bỏ mục này (/timeline → /roadmap).
+  { code: "timeline", label: "Roadmap", suffix: "/timeline", labelKey: "roadmap" },
+  // Board 5 cột trạng thái (OGS-284: bỏ cột Đã huỷ ở space Dự án) — cùng bản ghi việc với Danh sách / Calendar / CRM.
+  { code: "board", label: "Board", suffix: "/board" },
+  // Danh sách (OGS-284 — trước là Backlog / Việc chưa xếp).
+  { code: "backlog", label: "List", suffix: "", labelKey: "list" },
 ];
 
 /**
@@ -129,21 +125,25 @@ export function isSpaceMenuCode(value: unknown): value is SpaceMenuCode {
 export function baseSpaceMenu(spaceType: string, feedbackAsDiscovery: boolean): SpaceMenuItem[] {
   if (spaceType === CRM_TYPE) return [...CRM_ITEMS];
   if (spaceType === HR_FIN_TYPE) return [...HR_FIN_ITEMS];
-  let items = [...DEFAULT_ITEMS];
-  if (feedbackAsDiscovery) {
-    items = items
-      .filter((t) => t.code !== "feedback")
-      .map((t) => (t.code === "discovery" ? { ...t, suffix: "/feedback" } : t));
-  } else {
-    items = items.filter((t) => t.code !== "feedback");
-  }
-  // Giữ đúng luật cũ: loại khác Scrum bỏ các tab theo đường dẫn /discovery, /roadmap, /projects
-  // (space có bảng Feedback: Discovery đã trỏ /feedback nên vẫn còn — như trước OGS-1).
-  if (spaceType !== SCRUM_TYPE) {
-    const scrumOnlySuffixes = DEFAULT_ITEMS.filter((t) => SCRUM_ONLY_CODES.includes(t.code)).map((t) => t.suffix);
-    items = items.filter((t) => !scrumOnlySuffixes.includes(t.suffix));
-  }
-  return items;
+  // OGS-284: bộ tab Dự án không còn Khám phá / Feedback → `feedbackAsDiscovery` không đổi gì nữa (giữ tham số cho nơi gọi cũ).
+  void feedbackAsDiscovery;
+  // Scrum: Lộ trình là /roadmap (bỏ mục Dòng thời gian). Loại khác: bỏ các mục chỉ Scrum có, Lộ trình là /timeline.
+  if (spaceType === SCRUM_TYPE) return DEFAULT_ITEMS.filter((t) => t.code !== "timeline");
+  return DEFAULT_ITEMS.filter((t) => !SCRUM_ONLY_CODES.includes(t.code));
+}
+
+/** OGS-284: space loại Dự án có thứ tự tab cố định (lớn → nhỏ); CRM / HR & FIN vẫn xếp theo Cài đặt → Menu. */
+export function hasFixedSpaceMenuOrder(spaceType: string): boolean {
+  return spaceType !== CRM_TYPE && spaceType !== HR_FIN_TYPE;
+}
+
+/**
+ * Cấu hình Menu áp cho loại space: space loại Dự án chỉ lấy phần ẩn / hiện, bỏ thứ tự đã lưu (cấu hình cũ xếp Việc chưa xếp lên đầu
+ * sẽ phá thứ tự Dự án > Lộ trình > Bảng > Danh sách — OGS-284 AC1).
+ */
+export function effectiveSpaceMenuConfig(spaceType: string, config: SpaceMenuConfig | null): SpaceMenuConfig | null {
+  if (!config || !hasFixedSpaceMenuOrder(spaceType)) return config;
+  return { order: [], hidden: config.hidden };
 }
 
 function uniqueCodes(value: unknown): SpaceMenuCode[] {

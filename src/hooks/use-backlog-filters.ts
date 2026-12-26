@@ -29,8 +29,9 @@ export interface BacklogFilterState {
  * - URL đổi từ BÊN NGOÀI mà trang không mount lại (bấm tab Backlog / link sidebar về /spaces/A, Back / Forward giữa 2 bước
  *   lịch sử của cùng trang) → đọc lại bộ lọc từ URL.
  * `initial` (bộ lọc server đọc sẵn) chỉ dùng khi không đọc được URL (render ngoài App Router).
+ * `enabled` = false: không đọc / ghi URL (màn dùng chung component nhưng không có bộ lọc này — vd Bảng của CRM / HR & FIN, OGS-284).
  */
-export function useBacklogFilters(initial: BacklogFilters | undefined, currentUserId: string | null): BacklogFilterState {
+export function useBacklogFilters(initial: BacklogFilters | undefined, currentUserId: string | null, enabled = true): BacklogFilterState {
   const searchParams = useSearchParams();
   // Bộ lọc trên URL ở dạng chuẩn (chỉ tham số lọc) — đổi khi điều hướng hoặc khi chính hook ghi URL.
   const urlKey = searchParams ? backlogFilterKey(searchParams, currentUserId) : null;
@@ -44,15 +45,16 @@ export function useBacklogFilters(initial: BacklogFilters | undefined, currentUs
 
   // URL → state, chỉ khi URL đổi KHÔNG do hook ghi.
   useEffect(() => {
-    if (urlKey === null || urlKey === syncedKeyRef.current) return;
+    if (!enabled || urlKey === null || urlKey === syncedKeyRef.current) return;
     // Render trễ của 1 URL cũ (useSearchParams cập nhật trong transition) trong khi trình duyệt đã ở URL mới hơn → bỏ qua.
     if (backlogFilterKey(window.location.search, currentUserId) !== urlKey) return;
     syncedKeyRef.current = urlKey;
     setFilters(parseBacklogFilters(paramsFromSearch(window.location.search), currentUserId));
-  }, [urlKey, currentUserId]);
+  }, [urlKey, currentUserId, enabled]);
 
   // state → URL.
   useEffect(() => {
+    if (!enabled) return;
     const timer = window.setTimeout(() => {
       const { pathname, search, hash } = window.location;
       const next = backlogFiltersToSearch(search, filters, currentUserId);
@@ -60,7 +62,7 @@ export function useBacklogFilters(initial: BacklogFilters | undefined, currentUs
       if (next !== search) window.history.replaceState(null, "", `${pathname}${next}${hash}`);
     }, writeDelayRef.current);
     return () => window.clearTimeout(timer);
-  }, [filters, currentUserId]);
+  }, [filters, currentUserId, enabled]);
 
   const setFilter = useCallback(<K extends keyof BacklogFilters>(key: K, value: BacklogFilters[K]) => {
     writeDelayRef.current = key === "query" ? URL_SYNC_DELAY_MS : 0;

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { getSpaceConfigAccess } from "@/lib/authz";
 import { isFeedbackBoardSpaceKey } from "@/lib/feedback-space";
-import { arrangeSpaceMenu, baseSpaceMenu, parseSpaceMenuConfig } from "@/lib/space-menu-model";
+import { arrangeSpaceMenu, baseSpaceMenu, effectiveSpaceMenuConfig, hasFixedSpaceMenuOrder, parseSpaceMenuConfig } from "@/lib/space-menu-model";
 import { SpaceMenuSettings } from "@/components/spaces/space-menu-settings";
 import { getTranslations } from "next-intl/server";
 
@@ -48,8 +48,10 @@ export default async function SpaceMenuSettingsPage({ params }: { params: Promis
       {header}
       <SpaceMenuSettings
         spaceId={access.spaceId}
-        initialItems={toRows(arrangeSpaceMenu(base, parseSpaceMenuConfig(space.menuConfig)))}
+        // OGS-284: space loại Dự án giữ thứ tự tab cố định — chỉ ẩn / hiện theo cấu hình.
+        initialItems={toRows(arrangeSpaceMenu(base, effectiveSpaceMenuConfig(space.type, parseSpaceMenuConfig(space.menuConfig))))}
         defaultItems={toRows(arrangeSpaceMenu(base, null))}
+        fixedOrder={hasFixedSpaceMenuOrder(space.type)}
       />
     </div>
   );
