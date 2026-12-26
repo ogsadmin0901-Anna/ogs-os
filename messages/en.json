@@ -12582,6 +12582,16 @@
         "khongCoNutTaoXoa": ". No create or delete buttons.",
         "financeChiXem": "Finance views all clients and cannot create or edit CUS."
       },
+      "statusBoard": {
+        "khachHang": "Customers",
+        "nhomTheo": "Grouped by: Profile status",
+        "trangThaiHoSo": "Profile status",
+        "chip": "{name} · {count}",
+        "chuaCoKhach": "No customers",
+        "chuaCoTrangThai": "No status",
+        "soKhach": "{count} customers",
+        "moHoSo": "Open customer profile {name}"
+      },
       "overview": {
         "khongCoKhach": "There are no clients in your scope.",
         "khachHang": "Client",
