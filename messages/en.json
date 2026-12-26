@@ -6132,7 +6132,15 @@
         "khongTaiDuocViecCua": "Couldn't load the project's tasks",
         "khongXemDuocViecCua": "Can't view the project's tasks",
         "dangTaiViec": "Loading tasks…",
-        "duAnChuaCoEpic": "The project has no epics yet."
+        "duAnChuaCoEpic": "The project has no epics yet.",
+        "taoNhomViecDauTien": "Create the first epic",
+        "duAnChuaCoNhomViecTaoNgay": "This project has no epics yet. Name the first epic to start adding tasks:",
+        "viDuTenNhomViec": "E.g. Preparation",
+        "taoNhomViec": "Create epic",
+        "dangTao": "Creating…",
+        "taoXongThemViecNgay": "Once created, you can add tasks right below.",
+        "daTaoNhomViec": "Created epic “{name}”",
+        "khongTaoDuocNhomViec": "Couldn't create the epic"
       },
       "projectStatus": {
         "trangThaiCheckIn": "Check-in status: {viLabel}",

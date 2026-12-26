@@ -1,15 +1,17 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState } from "react";
-import { Unlink } from "lucide-react";
-import { getProjectGroups, unlinkProjectEpic } from "@/actions/projects";
+import { createContext, useCallback, useContext, useId, useState } from "react";
+import { Plus, Unlink } from "lucide-react";
+import { addProjectGroup, getProjectGroups, unlinkProjectEpic } from "@/actions/projects";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { vnToday } from "@/lib/calendar-time";
 import { countByType, progressPct } from "@/lib/projects/model";
 import { isPlanItemHeld } from "@/lib/projects/plan-item";
 import type { ProjectEpicGroup, ProjectGroupsData, ProjectPerson } from "@/lib/projects/types";
 import { LinkEpicsButton } from "./link-epics-dialog";
-import { FOCUS, KeyChip, ProgressBar } from "./project-ui";
+import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
+import { cn } from "@/lib/utils";
+import { FOCUS, INPUT, KeyChip, ProgressBar, SUBMIT_BUTTON } from "./project-ui";
 import { TaskQuickAdd } from "./plan/task-quick-add";
 import { TaskRow } from "./plan/task-row";
 import { useProjectAction } from "./use-project-action";
@@ -34,6 +36,8 @@ interface EpicBlockProps {
   quickAdd: { projectId: string; taskTypes: ProjectGroupsData["taskTypes"] } | null;
   /** Sau khi bỏ epic khỏi dự án → dòng nạp lại việc. */
   onUnlinked: () => void;
+  /** Nhóm việc vừa tạo ngay trên dòng → mở sẵn ô "Thêm việc" (OGS-274). */
+  openQuickAdd?: boolean;
 }
 
 const UNLINK_BUTTON = `ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700 active:bg-rose-100 disabled:opacity-50 ${FOCUS}`;
@@ -84,7 +88,7 @@ function UnlinkEpicButton({ projectId, group, onUnlinked }: { projectId: string;
   );
 }
 
-function EpicBlock({ group, spaceId, people, repoOptions, quickAdd, onUnlinked }: EpicBlockProps) {
+function EpicBlock({ group, spaceId, people, repoOptions, quickAdd, onUnlinked, openQuickAdd = false }: EpicBlockProps) {
   const tr = useTranslations("components.projects.projectRowTasks");
   const today = vnToday();
   const pct = progressPct(group.done, group.total);
@@ -116,8 +120,67 @@ function EpicBlock({ group, spaceId, people, repoOptions, quickAdd, onUnlinked }
           ))}
         </ul>
       )}
-      {quickAdd && <TaskQuickAdd detail={{ id: quickAdd.projectId, taskTypes: quickAdd.taskTypes, members: [...people] }} group={group} />}
+      {quickAdd && (
+        <TaskQuickAdd detail={{ id: quickAdd.projectId, taskTypes: quickAdd.taskTypes, members: [...people] }} group={group} defaultOpen={openQuickAdd} />
+      )}
     </section>
+  );
+}
+
+/**
+ * Dự án chưa có nhóm việc (OGS-274 — góp ý UI/UX: "Thêm việc đầu tiên" không được dẫn vào ngõ cụt): gõ tên nhóm việc → tạo ngay
+ * (addProjectGroup, như "Tạo nhóm việc" ở Dòng thời gian của trang dự án) → dòng nạp lại, ô "Thêm việc" của nhóm mới mở sẵn.
+ */
+function FirstGroupAdd({ projectId, onCreated }: { projectId: string; onCreated: (groupId: string) => void }) {
+  const tr = useTranslations("components.projects.projectRowTasks");
+  const inputId = useId();
+  const { busy, run } = useProjectAction();
+  const [title, setTitle] = useState("");
+  const submit = async () => {
+    const name = title.trim();
+    if (!name || busy) return;
+    const created: { id: string | null } = { id: null };
+    const ok = await run(
+      async () => {
+        created.id = (await addProjectGroup({ projectId, title: name })).id;
+      },
+      { ok: tr("daTaoNhomViec", { name }), fail: tr("khongTaoDuocNhomViec") },
+    );
+    if (ok && created.id) {
+      setTitle("");
+      onCreated(created.id);
+    }
+  };
+  return (
+    <form
+      data-row-first-group
+      aria-label={tr("taoNhomViecDauTien")}
+      className="space-y-1.5 rounded-lg border border-slate-200 bg-white p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <label htmlFor={inputId} className="block text-[13px] font-medium text-slate-700">
+        {tr("duAnChuaCoNhomViecTaoNgay")}
+      </label>
+      <div className="flex min-w-0 gap-2">
+        <input
+          id={inputId}
+          autoFocus
+          maxLength={WORK_ITEM_TITLE_MAX}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={tr("viDuTenNhomViec")}
+          className={cn(INPUT, "flex-1")}
+        />
+        <button type="submit" disabled={busy || title.trim().length === 0} className={cn(SUBMIT_BUTTON, "h-9 shrink-0 px-3")}>
+          <Plus size={14} aria-hidden />
+          {busy ? tr("dangTao") : tr("taoNhomViec")}
+        </button>
+      </div>
+      <p className="text-[12px] text-slate-500">{tr("taoXongThemViecNgay")}</p>
+    </form>
   );
 }
 
@@ -127,6 +190,15 @@ export function ProjectRowTasks({ id, projectId, spaceId, people }: { id: string
   // Bỏ epic khỏi dự án ngay trên dòng → chỉ dòng này nạp lại (router.refresh của useProjectAction cập nhật số đếm của dòng).
   const [localVersion, setLocalVersion] = useState(0);
   const reload = useCallback(() => setLocalVersion((v) => v + 1), []);
+  // Nhóm việc vừa tạo ngay trên dòng → mở sẵn ô "Thêm việc" của nhóm đó.
+  const [createdGroupId, setCreatedGroupId] = useState<string | null>(null);
+  const onGroupCreated = useCallback(
+    (groupId: string) => {
+      setCreatedGroupId(groupId);
+      reload();
+    },
+    [reload],
+  );
   // Lỗi tải lại khi đã có việc → giữ danh sách cũ + cờ "Số liệu cũ" (OGS-63, chỉ trong phiên); máy chủ từ chối → không hiện việc.
   const sync = useSessionSync(() => getProjectGroups({ projectId }), [projectId, version, localVersion], tr("khongTaiDuocViecCua"));
   const data = sync.data;
@@ -141,7 +213,13 @@ export function ProjectRowTasks({ id, projectId, spaceId, people }: { id: string
       {data && sync.failed && sync.lastSuccessAt !== null && (
         <StaleDataNotice updatedAt={sync.lastSuccessAt} onRetry={sync.retry} retrying={sync.loading} />
       )}
-      {data && data.groups.length === 0 && <p className="text-[13px] text-slate-500">{tr("duAnChuaCoEpic")}</p>}
+      {data &&
+        data.groups.length === 0 &&
+        (data.canEdit ? (
+          <FirstGroupAdd projectId={projectId} onCreated={onGroupCreated} />
+        ) : (
+          <p className="text-[13px] text-slate-500">{tr("duAnChuaCoEpic")}</p>
+        ))}
       {data &&
         data.groups.map((g) => (
           <EpicBlock
@@ -152,9 +230,11 @@ export function ProjectRowTasks({ id, projectId, spaceId, people }: { id: string
             repoOptions={data.repoOptions}
             quickAdd={data.canEdit ? { projectId, taskTypes: data.taskTypes } : null}
             onUnlinked={reload}
+            openQuickAdd={g.id === createdGroupId}
           />
         ))}
-      {data && data.canEdit && (
+      {/* Không còn nhóm việc nào trong không gian để lấy → ẩn nút (hộp thoại trống, nút Thêm khoá — ngõ cụt, OGS-274). */}
+      {data && data.canEdit && data.availableEpics.length > 0 && (
         <div className="flex justify-start">
           <LinkEpicsButton projectId={projectId} epics={data.availableEpics} />
         </div>

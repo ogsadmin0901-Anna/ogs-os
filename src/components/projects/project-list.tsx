@@ -157,7 +157,7 @@ function TasksToggle({ p, open, controls, onToggle }: { p: ProjectSummary; open:
   );
 }
 
-/** 1 dự án: thẻ 2 dòng; mở mũi tên / "Thêm việc đầu tiên" → epic + việc ngay dưới thẻ (chỗ thêm việc như trước). */
+/** 1 dự án: thẻ 2 dòng; mở mũi tên / "Thêm việc đầu tiên" → nhóm việc + việc ngay dưới thẻ (chưa có nhóm việc → ô tạo nhóm việc rồi thêm việc ngay). */
 function ProjectRow({ p, people, openAll, stripCustomer }: { p: ProjectSummary; people: readonly ProjectPerson[]; openAll: boolean; stripCustomer: boolean }) {
   const tlCheckInStatus = useTranslations("common.checkInStatus");
   const tr = useTranslations("components.projects.projectList");
@@ -569,7 +569,13 @@ function ProjectListView({ data, sync }: { data: ProjectListData; sync: ListSync
   const [dialog, setDialog] = useState<"create" | "template" | null>(null);
   const filterPanelId = useId();
   const [version, setVersion] = useState(0);
-  const reloadTasks = useCallback(() => setVersion((v) => v + 1), []);
+  // Sửa / thêm việc ngay trên danh sách (hạn, trạng thái…) hoặc đóng side panel → nạp lại việc của dòng đang mở VÀ danh sách, để
+  // nhãn "Trễ N việc", việc tiếp theo và thứ tự trễ → chờ duyệt → còn lại cập nhật ngay, không phải tải lại trang (OGS-274).
+  const refreshList = sync.refresh;
+  const reloadTasks = useCallback(() => {
+    setVersion((v) => v + 1);
+    refreshList();
+  }, [refreshList]);
   const options = useFilterOptions(data.projects, data.members, data.currentUserId);
   // OGS-100: CEO / Admin hệ thống mặc định "Tất cả"; người khác mặc định "Của tôi" (ô PIC chọn sẵn chính mình).
   const defaultPic = defaultPicId(data.currentUserId, !!data.picAllByDefault);
