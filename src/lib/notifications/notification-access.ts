@@ -5,6 +5,7 @@ import { manageableSpaceIds } from "@/lib/projects/project-access";
 import { loadWorkViewScope } from "@/lib/tasks/work-view-server";
 import { workViewWhere } from "@/lib/tasks/work-view-model";
 import {
+  combineItemFilters,
   DEFAULT_SETTINGS,
   groupEnabled,
   isMutableGroup,
@@ -42,6 +43,16 @@ export async function notificationItemWhereFor(userId: string, role: string | nu
   const v63 = workViewWhere(scope);
   if (Object.keys(v63).length === 0) return base;
   return { AND: [base, { OR: [{ workItemId: null }, { workItem: { is: v63 } }] }] };
+}
+
+/**
+ * OGS-291: cùng luật với notificationItemWhereFor nhưng viết thành điều kiện trên work_item (để tìm trước id các việc còn xem được, rồi
+ * lọc thông báo theo danh sách id — xem visibleNotificationWhere). null = không giới hạn (Admin).
+ */
+export async function notificationWorkItemWhereFor(userId: string, role: string | null | undefined): Promise<Prisma.WorkItemWhereInput | null> {
+  if (role === "ADMIN") return null;
+  const [viewer, scope] = await Promise.all([notificationViewerFor(userId, role), loadWorkViewScope(userId)]);
+  return combineItemFilters([itemVisibleWhere(viewer), workViewWhere(scope)]);
 }
 
 /** Người nhận còn xem được việc `workItemId` (luật lọc lúc gửi — cùng điều kiện với lúc đọc). */

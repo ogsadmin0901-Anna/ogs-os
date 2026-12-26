@@ -35,7 +35,7 @@ import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/creat
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
 import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
-import { WORK_AREAS, allowedAreas, areaOfSpace, formAreaSpaces, type WorkAreaValue } from "@/lib/tasks/task-area-model";
+import { WORK_AREAS, allowedAreas, areaOfSpace, creatableAreas, formAreaSpaces, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import {
   quickCreateCodeLabel,
   quickCreateSprints,
@@ -230,7 +230,10 @@ export interface TaskCreateArea {
   spaces: QuickCreateSpace[];
 }
 
-/** Không gian người gọi được chọn (theo vai trò) + space của từng Không gian (formAreaSpaces — OGS-243). Máy chủ kiểm lại khi lưu. */
+/**
+ * Không gian người gọi được chọn (theo vai trò) + space của từng Không gian (formAreaSpaces — OGS-243). Máy chủ kiểm lại khi lưu.
+ * OGS-291: bỏ Không gian không có nơi lưu nào người gọi tạo được việc (vd vai Kinh doanh không thuộc space OGS OS → không hiện "OS").
+ */
 export async function getTaskCreateSetup(): Promise<{ areas: TaskCreateArea[] }> {
   const session = await requireAuth();
   const allowed = allowedAreas(await loadAreaActor(session));
@@ -251,7 +254,7 @@ export async function getTaskCreateSetup(): Promise<{ areas: TaskCreateArea[] }>
       };
     }),
   );
-  return { areas };
+  return { areas: creatableAreas(areas) };
 }
 
 export interface QuickCreateBrandOption {

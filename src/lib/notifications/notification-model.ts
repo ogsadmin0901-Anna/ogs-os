@@ -317,6 +317,32 @@ export function notificationItemWhere(viewer: NotificationViewer): Prisma.Notifi
   return { OR: [{ workItemId: null }, { workItem: { is: itemVisibleWhere(viewer) } }] };
 }
 
+/**
+ * OGS-291: gộp các điều kiện trên work_item (bỏ phần rỗng / null). Không còn điều kiện nào → null (không cần lọc theo việc).
+ */
+export function combineItemFilters(parts: readonly (Prisma.WorkItemWhereInput | null | undefined)[]): Prisma.WorkItemWhereInput | null {
+  const kept = parts.filter((p): p is Prisma.WorkItemWhereInput => !!p && Object.keys(p).length > 0);
+  if (kept.length === 0) return null;
+  return kept.length === 1 ? kept[0] : { AND: kept };
+}
+
+/**
+ * OGS-291: điều kiện trên notification khi đã biết trước id các việc người đọc còn xem được (trong số việc gắn với thông báo của họ):
+ * thông báo không gắn việc, hoặc gắn 1 việc trong danh sách. Cùng kết quả với `workItem: { is: <điều kiện> }` nhưng không bắt
+ * PostgreSQL chạy lại câu con trên work_item cho từng thông báo (trang Thông báo đứng ở khung xám).
+ */
+export function notificationItemsInWhere(visibleItemIds: readonly string[]): Prisma.NotificationWhereInput {
+  if (visibleItemIds.length === 0) return { workItemId: null };
+  return { OR: [{ workItemId: null }, { workItemId: { in: [...visibleItemIds] } }] };
+}
+
+/** Chia danh sách id thành từng lô (giới hạn số tham số của 1 câu SQL). */
+export function chunkIds<T>(ids: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size));
+  return out;
+}
+
 // ---------- Dữ liệu trả ra API ----------
 
 export interface NotificationRowLike {
