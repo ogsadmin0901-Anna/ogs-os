@@ -533,7 +533,7 @@ async function workItemUpdateData(
     // undefined = không gửi → không ghi đè (lưu qua mobile / API agent giữ nguyên freelancer).
     assertFreelancerIds(patch.freelancerIds, people?.freelancerIds ?? []),
     // OGS-145: space không phải OGS → không chọn Agent MỚI làm Người làm / Người phối hợp.
-    assertNoNewAgents(spaceId, [...(patch.collaboratorIds ?? []), assigneeId], [...(people?.collaboratorIds ?? []), item.assigneeId]),
+    assertNoNewAgents(spaceId, [...(patch.collaboratorIds ?? []), assigneeId], [...(people?.collaboratorIds ?? []), item.assigneeId], session),
   ]);
   // OGS-148: việc HR & FIN không giao cho bot AI; Kỳ / Nhóm / Link tài liệu chỉ ở space HR & FIN (định dạng kiểm ở hrFinFieldsData).
   await assertNoAgentOnHrFin(spaceId, [assigneeId, reviewerId]);
@@ -1172,7 +1172,7 @@ export async function createSubItem(data: { title: string; workItemId: string; a
   const parent = await assertWorkItemAccess(session, input.workItemId, "edit");
   const title = normalizeWorkItemTitle(input.title);
   const assigneeId = (await assertOptionalSpaceMemberUser(parent.spaceId, input.assigneeId, "Người được giao")) ?? null;
-  await assertNoNewAgents(parent.spaceId, [assigneeId], []); // OGS-145: Agent chỉ ở space OGS.
+  await assertNoNewAgents(parent.spaceId, [assigneeId], [], session); // OGS-145: Agent chỉ ở space OGS.
   // Người phụ trách: gửi kèm thắng; không gửi → người tạo: PIC là người → PIC, bot / trống → người tạo; bot tạo → PIC dự án / việc cha.
   const managerId = await managerForCreate(session, {
     spaceId: parent.spaceId,
@@ -1218,7 +1218,7 @@ export async function updateSubItem(id: string, data: Record<string, unknown>) {
     assertOptionalSpaceMemberUser(workItem.spaceId, patch.assigneeId, "Người được giao"),
     assertOptionalSpaceMemberUser(workItem.spaceId, patch.reporterId, "Người báo cáo"),
   ]);
-  await assertNoNewAgents(workItem.spaceId, [assigneeId], [subtask.assigneeId]); // OGS-145: Agent chỉ ở space OGS.
+  await assertNoNewAgents(workItem.spaceId, [assigneeId], [subtask.assigneeId], session); // OGS-145: Agent chỉ ở space OGS.
   const managerId = await managerForUpdate(session, {
     spaceId: workItem.spaceId,
     typeName: null,

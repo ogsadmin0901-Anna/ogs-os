@@ -45,6 +45,17 @@ import {
 } from "@/lib/feedback-targets";
 import { FEEDBACK_BULK_DELETE_MAX, type FeedbackBulkDeleteResult } from "@/lib/feedback-bulk-delete-model";
 import { feedbackBoxWhere, isFeedbackAdmin, loadFeedbackBox, notifyFeedbackAdmins, FEEDBACK_INBOX_DENIED, type FeedbackBoxItem } from "@/lib/feedback-box";
+import { htmlToText } from "@/lib/agent/markdown";
+import { spaceAllowsAgents } from "@/lib/people-options";
+import { AGENT_NOT_ALLOWED_IN_SPACE, assertNoNewAgents, findSpaceAgentDev, viewerSeesAgents } from "@/lib/system-users-server";
+import {
+  FEEDBACK_AGENT_DEV_DENIED,
+  FEEDBACK_AGENT_DEV_MISSING,
+  FEEDBACK_NO_WORK_TYPE,
+  feedbackWorkItemTitle,
+  parseApproveOptions,
+  pickFeedbackWorkType,
+} from "@/lib/feedback-approve-model";
 
 // Bảng Feedback (tab Discovery của space phát triển + DISCOVERY_BOARD_SPACE_KEYS). Quyền theo vai trò của space
 // (docs/SPACE-ROLES.md — cờ UI cùng luật: getFeedbackPermissions ở @/lib/feedback-space):
@@ -64,13 +75,6 @@ export type FeedbackType = (typeof FEEDBACK_TYPES)[number];
 
 const FEEDBACK_STATUSES = ["NEW", "REVIEWING", "DISCOVERY", "APPROVED", "REJECTED"] as const;
 export type FeedbackStatus = (typeof FEEDBACK_STATUSES)[number];
-
-// Loại WorkItem ưu tiên khi đưa vào Backlog, theo thứ tự fallback.
-const WORK_TYPE_BY_FEEDBACK: Record<FeedbackType, string[]> = {
-  US: ["Story", "Task"],
-  BUG: ["Bug", "Task"],
-  IDEA: ["Task", "Story"],
-};
 
 export interface FeedbackItem {
   id: string;
@@ -366,25 +370,22 @@ function clampScore(v: unknown): number {
 }
 
 /**
- * Tạo work item trong backlog của space chứa feedback (Story / Bug / Task theo loại feedback). Có spec Agent PO → mô tả = spec + đoạn
- * "Feedback gốc" (feedbackWorkItemHtml); không có → mô tả gốc như cũ.
+ * Tạo work item trong backlog của space chứa feedback. Loại + tên việc theo lib/feedback-approve-model.ts (OGS-297): space OGS → Task (lỗi:
+ * Bug), space khác giữ cách cũ; không bao giờ ra Epic, không có Task lẫn Story → FEEDBACK_NO_WORK_TYPE. Tiêu đề quá ngắn → câu đầu của nội
+ * dung. Có spec Agent PO → mô tả = spec + đoạn "Feedback gốc" (feedbackWorkItemHtml); không có → mô tả gốc như cũ.
  */
 async function createBacklogItem(
   feedback: { id: string; title: string; description: string | null; specMd: string | null; feedbackType: string | null; createdById: string; assigneeId: string | null; productId: string | null; epicId: string | null; sprintId: string | null },
   space: { id: string; key: string },
 ) {
-  const preferred = WORK_TYPE_BY_FEEDBACK[feedback.feedbackType as FeedbackType] ?? ["Task"];
-  const types = await db.workItemType.findMany({ where: { spaceId: space.id }, select: { id: true, name: true } });
-  const type =
-    preferred.map((n) => types.find((t) => t.name === n)).find(Boolean) ??
-    types.find((t) => t.name !== "Epic") ??
-    null;
-  if (!type) throw new ActionError("This space has no work item type");
+  const types = await db.workItemType.findMany({ where: { spaceId: space.id }, select: { id: true, name: true }, orderBy: { sortOrder: "asc" } });
+  const type = pickFeedbackWorkType(types, feedback.feedbackType, spaceAllowsAgents(space.key));
+  if (!type) throw new ActionError(FEEDBACK_NO_WORK_TYPE);
 
   // createWorkItem: kiểm quyền create_issue của space, cấp taskNumber, tạo Bug record, automation.
   const { createWorkItem } = await import("@/actions/work-items");
   const item = await createWorkItem({
-    title: feedback.title,
+    title: feedbackWorkItemTitle(feedback.title, feedback.description ? htmlToText(feedback.description) : null),
     // Mô tả có định dạng / ảnh chép nguyên; chữ thuần cũ → đoạn <p> giữ xuống dòng (OGS-8).
     description: feedbackWorkItemHtml(feedback.specMd, feedback.description) ?? (feedbackDescriptionHtml(feedback.description) || undefined),
     typeId: type.id,
@@ -455,13 +456,21 @@ async function guardLinkedItems(
   return items;
 }
 
+/** Tuỳ chọn khi duyệt (OGS-297). */
+export interface FeedbackApproveOptions {
+  /** Giao việc vừa tạo cho Agent Dev của space (chỉ CEO / Admin, chỉ space OGS, Agent Dev phải là thành viên space). */
+  assignAgentDev?: boolean;
+}
+
 /**
  * Cập nhật feedback. Chuyển sang APPROVED = tự đưa vào Backlog (tạo work item nếu chưa có).
+ * `options.assignAgentDev` (chỉ khi lần này tạo việc): người làm của việc = Agent Dev → vào luồng giao thẳng của Dev (đọc, hỏi PO rồi code).
  * Trả về mã work item vừa tạo (nếu có) để UI báo.
  */
-export async function updateFeedback(id: string, data: FeedbackPatch): Promise<{ workItemKey: string | null }> {
+export async function updateFeedback(id: string, data: FeedbackPatch, options?: FeedbackApproveOptions): Promise<{ workItemKey: string | null }> {
   const { session, space, feedbackId } = await requireFeedbackInSpace(id, "view");
   if (!data || typeof data !== "object" || Array.isArray(data)) throw new ActionError("Dữ liệu không hợp lệ");
+  const approveOptions = parseApproveOptions(options);
   const feedback = await db.idea.findFirst({
     where: { id: feedbackId, spaceId: space.id, feedbackType: { not: null } },
     select: {
@@ -534,6 +543,8 @@ export async function updateFeedback(id: string, data: FeedbackPatch): Promise<{
   }
   const syncAssignee = "assigneeId" in data;
   const assigneeId = syncAssignee && data.assigneeId ? await assertSpaceMemberUser(space.id, data.assigneeId, "Người làm") : null;
+  // OGS-297: chọn Agent MỚI làm người làm góp ý — chỉ space OGS, chỉ CEO / Admin (Agent đã gán từ trước giữ / gỡ được).
+  if (syncAssignee) await assertNoNewAgents(space.id, [assigneeId], [feedback.assigneeId, ...feedback.workItems.map((w) => w.assigneeId)], session);
   if (syncAssignee) clean.assigneeId = assigneeId;
 
   // Đã vào Backlog: đổi người làm thì đổi luôn trên mọi work item đã tạo; đổi epic / sprint thì chỉ item trong space của
@@ -554,6 +565,8 @@ export async function updateFeedback(id: string, data: FeedbackPatch): Promise<{
   // Duyệt lần đầu (chưa có work item) → giữ chỗ trạng thái rồi tạo item; tạo lỗi thì trả lại trạng thái cũ.
   const approveToBacklog = data.status === "APPROVED" && feedback.workItems.length === 0;
   if (data.status !== undefined && !approveToBacklog) clean.status = data.status;
+  // "Giao Agent Dev" (OGS-297): kiểm hết trước khi ghi gì.
+  const agentDevId = approveToBacklog && approveOptions.assignAgentDev ? await resolveAgentDevForApprove(session, space) : null;
 
   // EXC-1791: đổi Epic cha → bỏ chỉ tiêu không thuộc dự án của Epic mới (luật "chỉ tiêu thuộc dự án hiện tại của việc").
   const epicProjectId = syncEpic && linkedHere.length > 0 ? await projectIdOfEpic(epicId ?? null) : null;
@@ -581,7 +594,7 @@ export async function updateFeedback(id: string, data: FeedbackPatch): Promise<{
         workItemKey = await createBacklogItem(
           {
             ...feedback,
-            assigneeId: syncAssignee ? assigneeId : feedback.assigneeId,
+            assigneeId: agentDevId ?? (syncAssignee ? assigneeId : feedback.assigneeId),
             productId: syncProduct ? (clean.productId as string | null) : feedback.productId,
             epicId: syncEpic ? (epicId ?? null) : feedback.epicId,
             sprintId: syncSprint ? (sprintId ?? null) : feedback.sprintId,
@@ -599,6 +612,15 @@ export async function updateFeedback(id: string, data: FeedbackPatch): Promise<{
   revalidateFeedback(space.id);
   for (const sid of new Set(linked.map((w) => w.spaceId))) if (sid) revalidatePath(`/spaces/${sid}`);
   return { workItemKey };
+}
+
+/** Agent Dev nhận việc khi duyệt có bật "Giao Agent Dev": người gọi là CEO / Admin, space cho chọn Agent, Agent Dev là thành viên space. */
+async function resolveAgentDevForApprove(session: AuthSession, space: { id: string; key: string }): Promise<string> {
+  if (!(await viewerSeesAgents(session))) throw new ActionError(FEEDBACK_AGENT_DEV_DENIED);
+  if (!spaceAllowsAgents(space.key)) throw new ActionError(AGENT_NOT_ALLOWED_IN_SPACE);
+  const dev = await findSpaceAgentDev(space.id);
+  if (!dev) throw new ActionError(FEEDBACK_AGENT_DEV_MISSING);
+  return dev.id;
 }
 
 // ── Epic ─────────────────────────────────────────────────────────────────────────────
