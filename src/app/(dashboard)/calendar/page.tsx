@@ -67,6 +67,7 @@ import { cn } from "@/lib/utils";
 // OGS-229: 4 tab trên điện thoại (≤ 760px) ẩn tiêu đề + mô tả trong trang (thanh trên đã ghi "Lịch"), thanh tab 1 hàng vuốt ngang; dòng
 // "máy chủ chưa bật Google" chỉ CEO / Admin (cùng nhóm tab AI của Việc của tôi — hasAiSection).
 // OGS-278: Việc của tôi (?view=tasks) trên điện thoại (≤ 900px — ngưỡng của màn đó) cũng ẩn mô tả, thanh tab 1 hàng; điện thoại bỏ qua ?plan=.
+// OGS-280: tab Việc (?view=items) trên điện thoại (≤ 900px) — chip Chờ tôi duyệt theo cùng luật OGS-179 (approvalViewerOfSession).
 
 /** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
 type PageView = CalendarPageView;
@@ -144,6 +145,7 @@ async function CalendarW14Tab({ date, today }: { date: string; today: string }) 
       initialRange={range}
       google={{ configured: googleConfig() !== null, email }}
       canSeeGoogleSetup={hasAiSection(session.user)}
+      canApprove={approvalViewerOfSession(session) !== null}
       today={today}
     />
   );
