@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canEnableDevice, desktopOn, notificationDeviceStatus, type NotificationDeviceFacts } from "./notification-device-model";
+import {
+  canEnableDevice,
+  desktopOn,
+  deviceSupportsNotifications,
+  notificationCardView,
+  notificationDeviceStatus,
+  type NotificationCardFacts,
+  type NotificationDeviceFacts,
+} from "./notification-device-model";
 
 const base: NotificationDeviceFacts = {
   ready: true,
@@ -53,4 +61,60 @@ test("nút Bật: khi chưa bật; máy chủ chưa có khoá thì chỉ khi pop
   assert.equal(canEnableDevice("needInstall", base), false);
   assert.equal(canEnableDevice("blocked", base), false);
   assert.equal(desktopOn({ permission: "granted", desktopEnabled: false }), false);
+});
+
+// ---- OGS-298: thẻ hiện gì theo máy × hỗ trợ × khoá VAPID × CEO ----
+
+const iphoneSafari: NotificationCardFacts = {
+  ready: true,
+  configured: true,
+  mobile: true,
+  ios: true,
+  standalone: false,
+  hasPush: false,
+  permission: "unsupported",
+  isCeo: false,
+};
+const iphoneInstalled: NotificationCardFacts = { ...iphoneSafari, standalone: true, hasPush: true, permission: "default" };
+const android: NotificationCardFacts = { ...iphoneSafari, ios: false, hasPush: true, permission: "default" };
+const androidNoPush: NotificationCardFacts = { ...android, hasPush: false, permission: "unsupported" };
+const desktop: NotificationCardFacts = { ...android, mobile: false };
+const desktopNoPush: NotificationCardFacts = { ...desktop, hasPush: false, permission: "granted" };
+const desktopNone: NotificationCardFacts = { ...desktop, hasPush: false, permission: "unsupported" };
+
+const views = (f: NotificationCardFacts) =>
+  [true, false].flatMap((configured) => [true, false].map((isCeo) => notificationCardView({ ...f, configured, isCeo })));
+
+test("chưa đọc xong máy → loading với mọi vai", () => {
+  assert.equal(notificationCardView({ ...desktop, ready: false }), "loading");
+  assert.equal(notificationCardView({ ...desktop, ready: false, isCeo: true, configured: false }), "loading");
+});
+
+// Thứ tự kết quả của views(): [có VAPID + CEO, có VAPID + nhân viên, chưa VAPID + CEO, chưa VAPID + nhân viên].
+test("AC4: có VAPID + trình duyệt hỗ trợ → đủ khối; AC1/AC2: chưa VAPID → CEO dòng VAPID, nhân viên chỉ danh sách", () => {
+  for (const f of [desktop, desktopNoPush, android, iphoneInstalled]) {
+    assert.deepEqual(views(f), ["full", "full", "vapidHint", "listOnly"]);
+  }
+});
+
+test("AC3: điện thoại không hỗ trợ (Safari iPhone chưa cài, Android không có Web Push) → dòng cài khi có VAPID", () => {
+  assert.deepEqual(views(iphoneSafari), ["installHint", "installHint", "vapidHint", "listOnly"]);
+  assert.deepEqual(views(androidNoPush), ["installHint", "installHint", "vapidHint", "listOnly"]);
+  // Safari iPhone lộ Notification / PushManager khi chưa cài (bản lạ) vẫn phải cài mới nhận được.
+  assert.equal(notificationCardView({ ...iphoneSafari, hasPush: true, permission: "default" }), "installHint");
+});
+
+test("máy tính không hỗ trợ → không hiện gì thêm (chỉ CEO thấy dòng VAPID khi chưa có khoá)", () => {
+  assert.deepEqual(views(desktopNone), ["listOnly", "listOnly", "vapidHint", "listOnly"]);
+});
+
+test("iPhone đã cài lên Màn hình chính mà không có Web Push (iOS cũ) → không chỉ đi cài nữa", () => {
+  assert.deepEqual(views({ ...iphoneSafari, standalone: true }), ["listOnly", "listOnly", "vapidHint", "listOnly"]);
+});
+
+test("trình duyệt chặn thông báo vẫn là máy hỗ trợ → đủ khối để xem cách mở lại", () => {
+  assert.equal(notificationCardView({ ...desktop, permission: "denied" }), "full");
+  assert.equal(notificationCardView({ ...android, permission: "denied" }), "full");
+  assert.equal(deviceSupportsNotifications(desktopNone), false);
+  assert.equal(deviceSupportsNotifications(desktopNoPush), true);
 });

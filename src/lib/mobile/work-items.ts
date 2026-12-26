@@ -10,7 +10,7 @@ import { setTaskProgress } from "@/actions/work-week";
 import { assertWorkItemAccess } from "@/lib/authz";
 import { mayChangeApprovalOwnership } from "@/lib/agent/code-review";
 import { humansOnly } from "@/lib/people-options";
-import { withAgentsLast } from "@/lib/system-users-server";
+import { withAgentsForSpace, withAgentsLast } from "@/lib/system-users-server";
 import { usesManager } from "@/lib/work-item-manager-model";
 import { db } from "@/lib/db";
 import { MobileApiError } from "@/lib/mobile/api";
@@ -110,6 +110,11 @@ export async function getMobileWorkItem(session: AuthSession, id: string): Promi
     getSpaceMembers(spaceId),
   ]);
   const canEdit = denied === null;
+  // Ô Người làm (như Web — OGS-145 / OGS-297): bot chỉ ở space OGS và chỉ CEO / Admin thấy; tài khoản hệ thống khác bị bỏ. Người đang làm
+  // (vd việc đã giao bot từ trước) vẫn có trong danh sách để hiện đúng.
+  const assigneeChoices = await withAgentsForSpace(spaceId, members, session);
+  const currentAssignee = item.assignee ? members.find((m) => m.id === item.assignee?.id) : undefined;
+  const assigneePeople = currentAssignee && !assigneeChoices.some((m) => m.id === currentAssignee.id) ? [...assigneeChoices, currentAssignee] : assigneeChoices;
   const typeName = item.workItemType?.name ?? null;
   const managerApplies = usesManager(typeName);
   const [managerPeople, ownershipOk] = managerApplies
@@ -162,7 +167,7 @@ export async function getMobileWorkItem(session: AuthSession, id: string): Promi
     missingRequiredFields: required.missing,
     canEdit,
     canComment: thread.canComment,
-    assigneeOptions: members.map((m) => ({ id: m.id, name: m.name, avatarUrl: m.avatarUrl ?? null })),
+    assigneeOptions: assigneePeople.map((m) => ({ id: m.id, name: m.name, avatarUrl: m.avatarUrl ?? null })),
     manager: toMobileManager({
       typeName,
       current: toPerson(item.manager),

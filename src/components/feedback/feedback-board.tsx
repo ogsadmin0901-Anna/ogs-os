@@ -10,6 +10,7 @@ import {
   getFeedbackActivity,
   setFeedbackTargets,
   updateFeedback,
+  type FeedbackApproveOptions,
   type FeedbackComment,
   type FeedbackInsight,
   type FeedbackItem,
@@ -38,6 +39,7 @@ import { withCurrentPerson } from "@/lib/system-users";
 import { feedbacksInProject } from "@/lib/feedback-project";
 import { actionErrorMessage, isActionError } from "@/lib/action-error";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Switch } from "@/components/ui/switch";
 import {
   feedbackBulkDeleteTone,
   selectAllState,
@@ -72,7 +74,8 @@ import { Portal } from "./portal";
 import { PoScoreBlock, PoScoredMark } from "./feedback-po-score";
 import { useTranslations } from "next-intl";
 
-type Users = { id: string; name: string | null; locked: boolean; avatarUrl?: string | null }[];
+// isAgent: bot AI — chỉ có khi CEO / Admin xem bảng của space OGS (OGS-297), xếp cuối dưới tiêu đề "Agent".
+type Users = { id: string; name: string | null; locked: boolean; avatarUrl?: string | null; isAgent?: boolean }[];
 type Space = { id: string; key: string; name: string };
 
 const HIDDEN_KEY = "feedback.hiddenColumns";
@@ -274,10 +277,15 @@ interface Props {
   project?: { id: string; name: string } | null;
   /** Chỉ tiêu của dự án (tab Discovery của dự án — EXC-2088), theo thứ tự của dự án; bảng chung của space: []. */
   projectTargets?: FeedbackTargetRef[];
+  /**
+   * Agent Dev của space (OGS-297): chỉ có khi CEO / Admin xem bảng của space OGS và Agent Dev là thành viên space → chọn "Đã duyệt" mở hộp
+   * có công tắc "Giao Agent Dev" (mặc định bật). null / không có → duyệt thẳng như cũ.
+   */
+  agentDev?: { id: string; name: string | null } | null;
   me: { id: string; isAdmin: boolean };
 }
 
-export function FeedbackBoard({ feedbacks: initial, space, users, products, askProduct, fieldSettings, permissions, initialSelectedId, epics, sprints, themes, projects, project = null, projectTargets = [], me }: Props) {
+export function FeedbackBoard({ feedbacks: initial, space, users, products, askProduct, fieldSettings, permissions, initialSelectedId, epics, sprints, themes, projects, project = null, projectTargets = [], agentDev = null, me }: Props) {
   const tlLibText = useTranslations("common.libText");
   const tFeedbackView = useTranslations("components.feedback.feedbackView");
   const tr = useTranslations("components.feedback.feedbackBoard");
@@ -443,7 +451,25 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
     setSelectedId(id);
   }
 
-  function handleUpdate(id: string, data: FeedbackPatch) {
+  /** Đang hỏi trước khi duyệt (góp ý chưa có việc, có Agent Dev): id góp ý + công tắc "Giao Agent Dev". */
+  const [approving, setApproving] = useState<{ id: string; assignAgentDev: boolean } | null>(null);
+
+  /** Đổi trạng thái từ ô Trạng thái: "Đã duyệt" lần đầu + có Agent Dev → hỏi giao Agent Dev; còn lại lưu ngay. */
+  function changeStatus(f: FeedbackItem, status: FeedbackStatus) {
+    if (status === "APPROVED" && agentDev && f.workItems.length === 0) {
+      setApproving({ id: f.id, assignAgentDev: true });
+      return;
+    }
+    handleUpdate(f.id, { status });
+  }
+
+  function confirmApprove() {
+    if (!approving) return;
+    handleUpdate(approving.id, { status: "APPROVED" }, approving.assignAgentDev ? { assignAgentDev: true } : undefined);
+    setApproving(null);
+  }
+
+  function handleUpdate(id: string, data: FeedbackPatch, options?: FeedbackApproveOptions) {
     // Theme mới gõ từ ô chọn → thêm vào danh sách ngay (ngoài updater của useOptimistic: updater chạy lúc render).
     const newTheme = data.category;
     if (newTheme && !themeList.includes(newTheme)) setThemeList((l) => [...l, newTheme]);
@@ -463,6 +489,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             next.scoredBy = { id: me.id, name: users.find((u) => u.id === me.id)?.name ?? null, isBot: false };
           }
           if ("assigneeId" in data) next.assignee = users.find((u) => u.id === data.assigneeId) ?? null;
+          if (options?.assignAgentDev && agentDev) next.assignee = { id: agentDev.id, name: agentDev.name };
           if ("productId" in data) next.product = products.find((p) => p.id === data.productId) ?? null;
           if ("projectId" in data) {
             next.project = projects.find((p) => p.id === data.projectId) ?? null;
@@ -483,7 +510,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
         }),
       );
       try {
-        const res = await updateFeedback(id, data);
+        const res = await updateFeedback(id, data, options);
         if (res.workItemKey) toast.success(tr("daChuyenVaoBacklog", { workItemKey: res.workItemKey }));
         if (project && "projectId" in data && data.projectId !== project.id) toast.success(tr("feedbackDaRoiDuAn", { name: project.name }));
       } catch (e) {
@@ -604,7 +631,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
       case "score":
         return <ScorePill f={f} />;
       case "status":
-        return <StatusSelect f={f} perms={permissions} editable={editable} onChange={(st) => handleUpdate(f.id, { status: st })} />;
+        return <StatusSelect f={f} perms={permissions} editable={editable} onChange={(st) => changeStatus(f, st)} />;
       case "sprint":
         return (
           <SelectPicker compact value={f.sprint?.id ?? null} options={sprintOptions} placeholder="—" disabled={!editable}
@@ -981,7 +1008,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
               </h2>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-3 border-b border-slate-200 pb-4">
-              <StatusSelect f={selected} perms={permissions} editable={selectedEditable} onChange={(st) => handleUpdate(selected.id, { status: st })} />
+              <StatusSelect f={selected} perms={permissions} editable={selectedEditable} onChange={(st) => changeStatus(selected, st)} />
               {selected.workItems[0]?.spaceId ? (
                 <Link
                   href={`/spaces/${selected.workItems[0].spaceId}`}
@@ -1128,6 +1155,31 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
         onConfirm={handleBulkDelete}
         onCancel={() => setBulkConfirm(null)}
       />
+
+      {/* OGS-297: chọn "Đã duyệt" (CEO / Admin, space OGS có Agent Dev) → hỏi giao Agent Dev, mặc định bật. */}
+      <ConfirmDialog
+        open={approving !== null}
+        title={tr("duyetGopYTieuDe")}
+        description={tr("duyetGopYMoTa", { key: space.key })}
+        confirmLabel={tr("duyet")}
+        onConfirm={confirmApprove}
+        onCancel={() => setApproving(null)}
+      >
+        {approving && agentDev && (
+          <div data-approve-agent-dev className="mt-4 flex items-start justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
+            <div className="min-w-0">
+              <p id="feedback-approve-agent-dev" className="text-[13px] font-medium text-slate-900">{tr("giaoAgentDev")}</p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-slate-500">{tr("giaoAgentDevGoiY", { name: agentDev.name ?? "—" })}</p>
+            </div>
+            <Switch
+              checked={approving.assignAgentDev}
+              onChange={(on) => setApproving((cur) => (cur ? { ...cur, assignAgentDev: on } : cur))}
+              aria-labelledby="feedback-approve-agent-dev"
+              className="mt-0.5"
+            />
+          </div>
+        )}
+      </ConfirmDialog>
 
       <FeedbackFormPanel
         open={addOpen}
