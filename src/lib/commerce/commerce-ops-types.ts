@@ -29,6 +29,8 @@ interface OpsRecordBase {
   customer: OpsCustomerRef | null;
   project: OpsProjectRef | null;
   pic: { id: string; name: string } | null;
+  /** OGS-292: dự án không gắn với khách của hồ sơ (dữ liệu cũ) → cảnh báo "Dự án không thuộc khách này"; dữ liệu giữ nguyên. */
+  projectMismatch: boolean;
   archived: boolean;
   updatedAt: string;
 }
@@ -54,6 +56,8 @@ export interface OpsFormOptions {
   customers: Option[];
   projects: Option[];
   users: Option[];
+  /** OGS-292: dự án đã gắn của từng khách (customerId → projectId[]) — ô Dự án của hồ sơ Vận hành thương mại chỉ liệt kê dự án của khách đang chọn. */
+  customerProjects: Record<string, string[]>;
 }
 
 export type OpsSaveResult = { ok: true; id: string } | { ok: false; fieldErrors: FieldErrors };

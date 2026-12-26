@@ -9,8 +9,8 @@ import { requireAuth } from "@/lib/require-auth";
 import { db } from "@/lib/db";
 import { sortDealStages } from "@/lib/crm/deal-model";
 
-// Bảng thương vụ theo cột giai đoạn + thẻ tóm tắt (Phễu bán hàng) — dùng ở trang /spaces/<id>/pipeline và tab "Tình trạng" của màn Khách hàng
-// (OGS-247: Anna chốt giữ tab Phễu bán hàng, đổi tên Tình trạng). `readOnly` (vai Finance — chỉ xem): không tạo deal, không thêm giai đoạn,
+// Bảng thương vụ theo cột giai đoạn + thẻ tóm tắt (Phễu bán hàng) — trang /spaces/<id>/pipeline. Tab "Tình trạng" của màn Khách hàng
+// không còn dùng bảng này (OGS-292: bảng khách theo Trạng thái hồ sơ — components/clients/clients-status-tab.tsx). `readOnly` (vai Finance — chỉ xem): không tạo deal, không thêm giai đoạn,
 // không kéo thẻ (máy chủ vẫn tự kiểm quyền khi lưu).
 export async function PipelineSection({ spaceId, readOnly = false }: { spaceId: string; readOnly?: boolean }) {
   const session = await requireAuth();

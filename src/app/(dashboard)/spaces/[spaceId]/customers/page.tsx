@@ -4,7 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
-import { loadClientRows, loadClientsFormLookups, loadClientsOverview, loadClientsViewer } from "@/lib/crm/clients-screen-server";
+import { loadClientRows, loadClientsFormLookups, loadClientsOverview, loadClientsStatusBoard, loadClientsViewer } from "@/lib/crm/clients-screen-server";
 import {
   clientsTabHref,
   hiddenTabRequested,
@@ -28,12 +28,13 @@ import { ClientsInfoTab } from "@/components/clients/clients-info-tab";
 import { ClientsLinksTab } from "@/components/clients/clients-links-tab";
 import { ClientsCatalogTab } from "@/components/clients/clients-catalog-tab";
 import { ClientsCommerceTab } from "@/components/clients/clients-commerce-tab";
-import { PipelineSection } from "@/components/spaces/pipeline-section";
+import { ClientsStatusTab } from "@/components/clients/clients-status-tab";
 import { ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
 
 // Màn "Khách hàng" theo Mockup V6.3 (OGS-247 — thay danh sách khách kiểu CRM cũ): menu Khách hàng mở thẳng đây (space Clients). Không breadcrumb,
 // không thanh tab cũ của space (ẩn ở space-tab-nav / breadcrumb theo isClientsScreenPath). Tiêu đề "Khách hàng" do khung chung in (OGS-231).
-// 6 tab trên URL (?tab=): Danh sách (mặc định) · Tình trạng (Phễu bán hàng cũ) · Tổng quan · Thông tin & Đầu mối · Danh mục việc · Vận hành
+// 6 tab trên URL (?tab=): Danh sách (mặc định) · Tình trạng (OGS-292: bảng khách theo Trạng thái hồ sơ, chỉ xem — trang /pipeline vẫn là
+// bảng thương vụ) · Tổng quan · Thông tin & Đầu mối · Danh mục việc · Vận hành
 // thương mại; OGS-271 thêm Working link cạnh Thông tin & Đầu mối. Khách đang chọn ?customer= dùng chung cho Tổng quan · Thông tin & Đầu mối ·
 // Working link · Danh mục việc. Quyền theo vai (máy chủ, mỗi lượt):
 // clients-screen-model.ts — Finance mở thẳng tab Vận hành thương mại → Tổng quan, HTML không có nội dung tab đó; People → Không có quyền.
@@ -88,8 +89,8 @@ async function TabBody({
   customerId: string | null;
   source: GrowthSource | null;
 }) {
-  if (tab === "status") return <PipelineSection spaceId={spaceId} readOnly={viewer.kind === "finance"} />;
   try {
+    if (tab === "status") return <ClientsStatusTab spaceId={spaceId} board={await loadClientsStatusBoard(session, spaceId)} />;
     const rows = await loadClientRows(session, spaceId);
     if (tab === "list") {
       const [space, policy] = await Promise.all([
