@@ -98,6 +98,8 @@ export interface ClientsColumn<T> {
   className?: string;
   /** OGS-299: bấm tiêu đề để sắp xếp (bảng phải có `sort` + `onSort`). */
   sortable?: boolean;
+  /** OGS-299: tiêu đề bảng máy tính được xuống dòng dưới 1280px (cột số có tiêu đề dài, để bảng nhiều cột không tràn). */
+  wrapHeader?: boolean;
 }
 
 /** Cột đang sắp xếp của bảng (null = chưa bấm cột nào). */
@@ -276,7 +278,7 @@ function SortableTh<T>({
             column.numeric && "flex-row-reverse",
           )}
         >
-          <span className="min-w-0 truncate">{children}</span>
+          <span className={cn("min-w-0", column.wrapHeader ? "whitespace-normal leading-tight xl:truncate" : "truncate")}>{children}</span>
           {active === "asc" ? (
             <ArrowUp size={12} aria-hidden className="shrink-0" />
           ) : active === "desc" ? (

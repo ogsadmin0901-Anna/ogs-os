@@ -113,25 +113,37 @@ export function ClientsListTab({
     ) : (
       dash
     );
+  // Máy tính: không cuộn ngang (tiêu đề dính) nên bảng phải tự co: ô Khách chiếm phần còn lại và cắt "…" (w-full max-w-0), các cột khác
+  // không xuống dòng và có bề rộng tối đa. 768–1279px (tablet menu icon, laptop menu 248px) chỉ còn ~600–670px → ẩn cột Ngành, PIC hẹp hơn,
+  // tiêu đề cột số xuống dòng; từ 1280px hiện đủ 6 cột.
   const columns: ClientsColumn<ClientListRow>[] = [
-    nameColumn("max-w-[320px]"),
-    statusColumn,
-    { key: "pic", header: t("pic"), sortable: true, cell: (r) => picCell(r, "max-w-[180px]") },
+    { ...nameColumn(), className: "w-full max-w-0" },
+    { ...statusColumn, className: "whitespace-nowrap" },
+    { key: "pic", header: t("pic"), sortable: true, className: "whitespace-nowrap", cell: (r) => picCell(r, "max-w-[120px] xl:max-w-[180px]") },
     {
       key: "industry",
       header: t("nganh"),
       sortable: true,
+      className: "hidden whitespace-nowrap xl:table-cell",
       cell: (r) =>
         r.industries.length > 0 ? (
-          <span className="block max-w-[220px] truncate" title={r.industries.join(", ")}>
+          <span className="block max-w-[200px] truncate" title={r.industries.join(", ")}>
             {r.industries.join(", ")}
           </span>
         ) : (
           dash
         ),
     },
-    { key: "brands", header: t("soNhan"), sortable: true, numeric: true, cell: (r) => r.brandCount },
-    { key: "projects", header: t("soDuAnDangChay"), sortable: true, numeric: true, cell: (r) => r.runningProjectCount },
+    { key: "brands", header: t("soNhan"), sortable: true, numeric: true, wrapHeader: true, className: "whitespace-nowrap", cell: (r) => r.brandCount },
+    {
+      key: "projects",
+      header: t("soDuAnDangChay"),
+      sortable: true,
+      numeric: true,
+      wrapHeader: true,
+      className: "whitespace-nowrap",
+      cell: (r) => r.runningProjectCount,
+    },
   ];
   // Điện thoại: 3 cột vừa khít 390px — Khách chiếm phần còn lại (cắt "…"), PIC tối đa ~80px.
   const compactColumns: ClientsColumn<ClientListRow>[] = [

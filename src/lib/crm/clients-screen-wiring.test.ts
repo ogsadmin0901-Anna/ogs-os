@@ -90,3 +90,13 @@ test("OGS-299: bảng gọn điện thoại chỉ bật ở Danh sách, Nhãn h�
   // Tiêu đề bảng gọn dính khi cuộn.
   assert.match(ui, /sticky top-0 z-\[1\] h-9/);
 });
+
+test("OGS-299: bảng máy tính tab Danh sách (tiêu đề dính, không cuộn ngang) tự co ở 768–1279px", () => {
+  const list = read("src/components/clients/clients-list-tab.tsx");
+  assert.match(list, /stickyHeader/);
+  // Ô Khách chiếm phần còn lại + cắt "…"; Ngành chỉ hiện từ 1280px; tiêu đề cột số xuống dòng được.
+  assert.match(list, /\{ \.\.\.nameColumn\(\), className: "w-full max-w-0" \}/);
+  assert.match(list, /className: "hidden whitespace-nowrap xl:table-cell"/);
+  assert.equal((list.match(/wrapHeader: true/g) ?? []).length, 2);
+  assert.doesNotMatch(list, /max-w-\[320px\]/);
+});
