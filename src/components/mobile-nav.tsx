@@ -55,8 +55,8 @@ export function MobileNavDrawer({ open, onClose, shell }: { open: boolean; onClo
           <X size={20} aria-hidden />
         </button>
         <div className="min-h-0 flex-1">
-          <Suspense fallback={<AppSidebar {...shell} search="" onNavigate={onClose} showCalendar className="w-full [&>div:first-child]:pr-12" />}>
-            <AppSidebarLive {...shell} onNavigate={onClose} showCalendar className="w-full [&>div:first-child]:pr-12" />
+          <Suspense fallback={<AppSidebar {...shell} search="" onNavigate={onClose} className="w-full [&>div:first-child]:pr-12" />}>
+            <AppSidebarLive {...shell} onNavigate={onClose} className="w-full [&>div:first-child]:pr-12" />
           </Suspense>
         </div>
         <div className="shrink-0 space-y-0.5 border-t border-os-line px-3 py-2">

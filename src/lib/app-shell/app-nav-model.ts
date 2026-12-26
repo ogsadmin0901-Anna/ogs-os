@@ -8,6 +8,12 @@ import { MY_WORK_ITEM_BASE } from "@/lib/my-work-item/my-work-item-model";
 /** "Việc của tôi" = tab tasks của /calendar (OGS-56). Trang chủ "/" và đăng nhập xong đều về đây. */
 export const MY_WORK_HREF = "/calendar?view=tasks";
 
+/**
+ * OGS-294: tab "Lịch" của trang Công việc = /calendar (Tháng; Tuần = ?view=week). Link cũ /calendar, ?view=board|items, /spaces/:id/calendar
+ * và đường quay về sau khi kết nối Google đều tới đây.
+ */
+export const CALENDAR_HREF = "/calendar";
+
 export type AppNavKey =
   | "my-work"
   | "all-work"
@@ -220,15 +226,12 @@ function startsWith(pathname: string, base: string): boolean {
 /**
  * Mục sidebar đang mở theo URL. Cài đặt space (/spaces/<id>/settings — OGS-238) → Hệ thống. Trang trong 1 space: space CRM → 01 (riêng tab Dự án của space CRM → 02, nơi mục 02 mở tới —
  * OGS-149), space khác → 02 (theo loại space trong danh sách của người xem; không có trong danh sách → đoán theo đường dẫn).
- * Trang không thuộc 01–09 (Calendar, Goals, Users…) → null.
+ * Trang không thuộc 01–09 (Goals, Users…) → null. OGS-294: mọi trang /calendar (Việc của tôi, tab Lịch, màn cũ chỉ mở bằng link) → Việc
+ * của tôi (Lịch là tab của trang này, không còn mục riêng). `search` giữ cho người gọi.
  */
-export function activeAppNavKey(pathname: string, search: string, spaces: readonly ShellSpace[]): AppNavKey | null {
+export function activeAppNavKey(pathname: string, _search: string, spaces: readonly ShellSpace[]): AppNavKey | null {
   if (pathname === "/") return "my-work";
-  if (pathname === "/calendar" || pathname === "/calendar/") {
-    // "Ca live của tôi" (?view=live — OGS-64) mở từ Việc của tôi → cùng mục.
-    const view = new URLSearchParams(search).get("view");
-    return view === "tasks" || view === "live" ? "my-work" : null;
-  }
+  if (startsWith(pathname, CALENDAR_HREF)) return "my-work";
   // OGS-242: màn việc gọn mở từ Việc của tôi / Lịch / Thông báo → mục Việc của tôi sáng, banner "Việc của tôi".
   if (startsWith(pathname, MY_WORK_ITEM_BASE)) return "my-work";
   if (startsWith(pathname, "/crm")) return "crm";
@@ -250,21 +253,10 @@ export function activeAppNavKey(pathname: string, search: string, spaces: readon
   return null;
 }
 
-// ---------- Mục "Lịch" của menu chính trên điện thoại (OGS-113) ----------
-
-/** Lịch tuần làm việc — mục riêng trong menu chính mở từ "Trang chủ" của thanh đáy (không có trên sidebar máy tính). */
-export const CALENDAR_HREF = "/calendar";
-
-/** Đang ở trang Lịch (không phải tab "Việc của tôi" / "Ca live của tôi" cùng đường dẫn /calendar) → mục Lịch sáng. */
-export function isCalendarPage(pathname: string, search: string): boolean {
-  return startsWith(pathname, CALENDAR_HREF) && activeAppNavKey(pathname, search, []) !== "my-work";
-}
-
 // ---------- Banner ----------
 
 /** Trang ngoài 01–09 (mở từ menu người dùng): tiêu đề banner theo đường dẫn — khớp dài nhất. */
 const OTHER_PAGE_TITLES: readonly (readonly [path: string, title: string, id: string])[] = [
-  ["/calendar", "Lịch", "calendar"], // OGS-229: 1 tiêu đề (bỏ "/ Tuần làm việc")
   ["/goals", "Goals", "goals"],
   ["/workflow", "Workflow", "workflow"],
   ["/quality", "Quality", "quality"],

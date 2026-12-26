@@ -2,12 +2,12 @@
 
 import type { KeyboardEvent } from "react";
 import Link from "next/link";
-import { Bot, ChevronRight, ListChecks } from "lucide-react";
+import { Bot, CalendarDays, ChevronRight, ListChecks } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { vnParts } from "@/lib/vn-time";
 import type { MyWorkAiEntry, MyWorkAiGroup } from "@/lib/my-work-types";
-import type { MyWorkSection } from "@/lib/my-work-sections-model";
+import { workPageTabHref, workPageTabs, type MyWorkSection, type WorkPageTab } from "@/lib/my-work-sections-model";
 import type { Translate } from "@/i18n/translate";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
@@ -16,6 +16,9 @@ import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 // Tab của "Việc của tôi" (OGS-151; OGS-187 bỏ tab Deal): Việc của tôi · AI cần tôi xử lý (chỉ CEO / Admin hệ thống). Thanh tab ngang dùng
 // chung máy tính + điện thoại; danh sách việc AI (bấm = mở việc như trang "Chờ tôi"). Mỗi dòng có biểu tượng loại (Việc / AI —
 // MyWorkKindIcon). Dữ liệu: src/lib/my-work.ts (ai).
+// OGS-294: thêm tab "Lịch" cuối thanh (Lịch gộp vào Công việc) — là link sang /calendar (màn W14). Thanh dùng ở cả trang Việc của tôi
+// (Việc ↔ AI đổi tại chỗ qua onChange) lẫn tab Lịch (không có onChange → mọi tab là link). Điện thoại (≤ 900px): ẩn tab AI — đã có chip
+// "AI cần tôi" ở Việc của tôi (OGS-278) — còn Việc của tôi · Lịch.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
@@ -46,7 +49,20 @@ export function MyWorkKindIcon({ kind, className }: { kind: MyWorkKind; classNam
 
 const SECTION_KIND: Record<MyWorkSection, MyWorkKind> = { tasks: "task", ai: "ai" };
 
-/** Thanh tab ngang (role=tablist): ←/→ đổi tab, chỉ tab đang chọn nhận Tab. Điện thoại: cuộn ngang khi chật. */
+/** Biểu tượng tab Lịch (cùng cỡ biểu tượng loại của tab Việc / AI). */
+function CalendarTabIcon() {
+  return (
+    <span aria-hidden className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-emerald-700">
+      <CalendarDays size={14} />
+    </span>
+  );
+}
+
+/**
+ * Thanh tab ngang (role=tablist) của trang Công việc: Việc của tôi · AI cần tôi xử lý (nếu có) · Lịch. ←/→ chuyển tab (tab đổi tại chỗ
+ * thì chọn luôn, tab là link thì chỉ đưa focus — Enter để mở), chỉ tab đang chọn nhận Tab. `value` null = không tab nào sáng (màn cũ chỉ
+ * mở bằng link). Điện thoại: cuộn ngang khi chật.
+ */
 export function MyWorkSectionTabs({
   sections,
   value,
@@ -54,19 +70,25 @@ export function MyWorkSectionTabs({
   className,
 }: {
   sections: readonly MyWorkSection[];
-  value: MyWorkSection;
-  onChange: (section: MyWorkSection) => void;
+  value: WorkPageTab | null;
+  /** Có → Việc của tôi / AI đổi tại chỗ; không có → mọi tab là link. Lịch luôn là link. */
+  onChange?: (section: MyWorkSection) => void;
   className?: string;
 }) {
   const t = useTranslations("components.myTasks.myWorkSections");
+  const tabs = workPageTabs(sections.includes("ai"));
+  const inPlace = (tab: WorkPageTab): tab is MyWorkSection => tab !== "calendar" && onChange !== undefined;
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     const group = e.currentTarget;
-    const index = sections.indexOf(value);
-    const next = sections[(index + (e.key === "ArrowRight" ? 1 : -1) + sections.length) % sections.length];
-    onChange(next);
-    requestAnimationFrame(() => group.querySelector<HTMLButtonElement>(`[data-my-work-section="${next}"]`)?.focus());
+    // Chỉ tab đang hiện (tab AI ẩn trên điện thoại).
+    const shown = tabs.filter((tab) => group.querySelector<HTMLElement>(`[data-my-work-section="${tab}"]`)?.offsetParent !== null);
+    const focused = (document.activeElement as HTMLElement | null)?.dataset.myWorkSection as WorkPageTab | undefined;
+    const from = shown.indexOf(focused ?? value ?? shown[0]);
+    const next = shown[(Math.max(from, 0) + (e.key === "ArrowRight" ? 1 : -1) + shown.length) % shown.length];
+    if (inPlace(next)) onChange?.(next);
+    requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-my-work-section="${next}"]`)?.focus());
   };
   return (
     <ScrollTabsNav
@@ -77,22 +99,32 @@ export function MyWorkSectionTabs({
       onKeyDown={onKeyDown}
       className={cn(OS_TAB_BAR_CLASS, "md:inline-flex", className)}
     >
-      {sections.map((section) => {
-        const active = section === value;
+      {tabs.map((tab) => {
+        const active = tab === value;
+        const common = {
+          role: "tab",
+          "aria-selected": active,
+          tabIndex: active || (value === null && tab === tabs[0]) ? 0 : -1,
+          "data-my-work-section": tab,
+          className: cn(osTabClass(active), "min-h-11 md:min-h-10", tab === "ai" && "max-[900px]:hidden"),
+        } as const;
+        const label = (
+          <>
+            {tab === "calendar" ? <CalendarTabIcon /> : <MyWorkKindIcon kind={SECTION_KIND[tab]} className="h-5 w-5" />}
+            {t(tab)}
+          </>
+        );
+        if (inPlace(tab)) {
+          return (
+            <button key={tab} type="button" {...common} onClick={() => !active && onChange?.(tab)}>
+              {label}
+            </button>
+          );
+        }
         return (
-          <button
-            key={section}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            tabIndex={active ? 0 : -1}
-            data-my-work-section={section}
-            onClick={() => !active && onChange(section)}
-            className={cn(osTabClass(active), "min-h-11 md:min-h-10")}
-          >
-            <MyWorkKindIcon kind={SECTION_KIND[section]} className="h-5 w-5" />
-            {t(section)}
-          </button>
+          <Link key={tab} href={workPageTabHref(tab)} {...common}>
+            {label}
+          </Link>
         );
       })}
     </ScrollTabsNav>

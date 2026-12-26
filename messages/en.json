@@ -58,7 +58,8 @@
           "calendar": "Calendar",
           "khongTaiDuocCaLive": "Couldn't load live shifts. Check your connection, then click Try again.",
           "caLiveDuocGiaoCho": "Live shifts assigned to you today and upcoming — click Check-in when your shift starts",
-          "moTaLichW14": "One calendar, reading the same task data. No copies."
+          "moTaLichW14": "One calendar, reading the same task data. No copies.",
+          "moTaTabLich": "Tasks with due dates, events, meetings, campaigns and live shifts by month or week."
         }
       },
       "ceo": {
@@ -4901,6 +4902,7 @@
         "nhomViec": "Work type",
         "tasks": "My tasks",
         "ai": "AI needs me",
+        "calendar": "Calendar",
         "kindTask": "Task",
         "kindAi": "AI agent work",
         "dangTai": "Loading list…",

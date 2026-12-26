@@ -45,8 +45,8 @@ const MENU_PAGE_FILES: Readonly<Record<V63NavKey, readonly string[]>> = {
   home: staticPages(`${APP}/overview/home`),
   "finance-home": staticPages(`${APP}/overview/finance`),
   "people-home": staticPages(`${APP}/overview/people`),
-  tasks: [`${APP}/calendar/page.tsx`, "src/components/my-tasks/my-tasks-view.tsx"],
-  calendar: [...staticPages(`${APP}/calendar`), ...componentFiles("src/components/calendar/w14")],
+  // OGS-294: tab "Lịch" (W14) nằm trong trang Công việc.
+  tasks: [...staticPages(`${APP}/calendar`), "src/components/my-tasks/my-tasks-view.tsx", ...componentFiles("src/components/calendar/w14")],
   attendance: staticPages(`${APP}/attendance`),
   clients: [
     `${APP}/crm/page.tsx`,
@@ -115,8 +115,8 @@ test("khung chung có tiêu đề cho mọi đường dẫn trong menu (nguồn 
     assert.ok(title.trim().length > 0, href);
     assert.notEqual(title, APP_NAME, `${href}: khung chưa biết tên trang`);
   }
-  // Lịch và Công việc chung /calendar: mỗi đường dẫn 1 tên.
-  assert.equal(bannerFor("/calendar", "", [], APP_NAME).title, "Lịch");
+  // OGS-294: Lịch là tab của Công việc — cùng 1 tên trang.
+  assert.equal(bannerFor("/calendar", "", [], APP_NAME).title, "Việc của tôi");
   assert.equal(bannerFor("/calendar", "view=tasks", [], APP_NAME).title, "Việc của tôi");
 });
 

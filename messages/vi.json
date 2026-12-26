@@ -58,7 +58,8 @@
           "calendar": "Lịch",
           "khongTaiDuocCaLive": "Không tải được ca phát trực tiếp. Kiểm tra mạng rồi bấm Thử lại.",
           "caLiveDuocGiaoCho": "Ca phát trực tiếp được giao cho bạn hôm nay và sắp tới — bấm Điểm danh khi tới ca",
-          "moTaLichW14": "Một lịch, đọc cùng dữ liệu việc. Không tạo bản sao."
+          "moTaLichW14": "Một lịch, đọc cùng dữ liệu việc. Không tạo bản sao.",
+          "moTaTabLich": "Việc có hạn, sự kiện, cuộc họp, chiến dịch và ca phát trực tiếp theo tháng hoặc tuần."
         }
       },
       "ceo": {
@@ -4901,6 +4902,7 @@
         "nhomViec": "Loại việc",
         "tasks": "Việc của tôi",
         "ai": "AI cần tôi xử lý",
+        "calendar": "Lịch",
         "kindTask": "Việc",
         "kindAi": "Việc của agent AI",
         "dangTai": "Đang tải danh sách…",
