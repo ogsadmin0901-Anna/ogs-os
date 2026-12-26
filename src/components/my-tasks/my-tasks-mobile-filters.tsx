@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
@@ -40,8 +40,22 @@ export function MobileChipBar({
   onChange: (chip: MobileChip) => void;
 }) {
   const t = useTranslations("components.myTasks.myTasksMobile");
+  // OGS-290: hàng chip tràn → bóng mờ ở lề phải báo còn chip phía sau (ẩn khi đã vuốt tới cuối / không tràn); cuối hàng chừa 1 khoảng
+  // rộng hơn bóng mờ để chip cuối ("Tất cả") hiện trọn khi vuốt tới. Lịch > tab Việc dùng chung hàng chip này.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const measure = useCallback(() => {
+    const el = scrollRef.current;
+    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+  }, []);
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure, chips, counts]);
   return (
-    <div role="group" aria-label={t("nhomChip")} className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-my-tasks-chips>
+    <div className="relative">
+    <div ref={scrollRef} onScroll={measure} role="group" aria-label={t("nhomChip")} className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-my-tasks-chips>
       {chips.map((chip) => {
         const on = chip === value;
         const count = counts[chip];
@@ -74,6 +88,16 @@ export function MobileChipBar({
           </button>
         );
       })}
+      <span aria-hidden className="w-10 shrink-0" data-my-tasks-chips-end />
+    </div>
+    <span
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-os-page to-transparent transition-opacity",
+        more ? "opacity-100" : "opacity-0",
+      )}
+      data-my-tasks-chips-fade={more ? "" : undefined}
+    />
     </div>
   );
 }

@@ -4,13 +4,13 @@ import { ProfileInfoForm } from "@/components/profile/profile-info-form";
 import { ChangePasswordCard } from "@/components/profile/change-password-card";
 import { ThemeCard } from "@/components/profile/theme-card";
 import { normalizeUiTheme } from "@/lib/ui-theme-model";
-import { DesktopNotifyCard } from "@/components/profile/desktop-notify-card";
-import { WebPushCard } from "@/components/profile/web-push-card";
+import { NotificationsCard } from "@/components/profile/notifications-card";
 import { getMyQuietHours } from "@/actions/web-push";
 import { ConnectedAppsCard } from "@/components/profile/connected-apps-card";
-import { NotificationSettingsCard } from "@/components/profile/notification-settings-card";
 import { listMcpConnections } from "@/actions/mcp-oauth";
 import { getMyNotificationSettings } from "@/actions/notifications";
+import { can } from "@/lib/rbac/can";
+import { CEO_CONNECTED_APPS_PERMISSION, showConnectedApps } from "@/lib/profile/connected-apps-visibility";
 import { getTranslations } from "next-intl/server";
 
 export default async function ProfilePage() {
@@ -28,6 +28,8 @@ export default async function ProfilePage() {
     }),
   ]);
   if (!profile) return null;
+  // OGS-289: "Ứng dụng đã kết nối" là chữ kỹ thuật — CEO luôn thấy, người khác chỉ thấy khi đang có kết nối (để tự ngắt).
+  const isCeo = await can(profile.id, CEO_CONNECTED_APPS_PERMISSION).catch(() => false);
 
   return (
     <div className="mx-auto max-w-5xl space-y-5 animate-fade-in">
@@ -41,11 +43,9 @@ export default async function ProfilePage() {
       </div>
       {/* Theme theo tài khoản (OGS-184). OGS-288: bỏ thẻ Ngôn ngữ — giao diện khoá tiếng Việt. */}
       <ThemeCard initial={normalizeUiTheme(profile.uiTheme)} />
-      <DesktopNotifyCard userId={profile.id} />
-      {/* Thông báo đẩy lên điện thoại (OGS-266) — cạnh "Thông báo trên máy". */}
-      <WebPushCard initialQuiet={quietHours} />
-      <NotificationSettingsCard initial={notifySettings} />
-      <ConnectedAppsCard initial={connections} />
+      {/* OGS-289: 1 thẻ Thông báo thay 3 thẻ cũ (trên máy, trên điện thoại + giờ yên lặng, cài đặt theo tài khoản). */}
+      <NotificationsCard userId={profile.id} initialSettings={notifySettings} initialQuiet={quietHours} />
+      {showConnectedApps(isCeo, connections.length) && <ConnectedAppsCard initial={connections} hideWhenEmpty={!isCeo} />}
     </div>
   );
 }
