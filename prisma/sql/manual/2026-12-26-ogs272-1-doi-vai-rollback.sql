@@ -1,12 +1,13 @@
--- Ogs OS — QUAY LUI OGS-272 (1): trả những người file …-ogs272-1-doi-vai.sql đã đổi về "Kinh doanh & Vận hành" (salesops) và gỡ 3
+-- Ogs OS — QUAY LUI OGS-272 (1): trả những người file …-ogs272-1-doi-vai.sql đã đổi về "Kinh doanh & Vận hành" (salesops) và gỡ các
 -- quyền OGS-272 đã thêm cho Quản lý kinh doanh. CHẠY TAY — phát hành KHÔNG tự chạy file trong prisma/sql/manual/.
 -- Quay lui cả code OGS-272 thì chạy file này SAU khi đã trả code cũ (code OGS-272 vẫn tính salesops như Quản lý kinh doanh).
 --
 --   1. Người: chỉ người có dòng audit_log của file 1 (after."source" = 'OGS-272', lấy dòng mới nhất mỗi người) VÀ vai hiện tại vẫn là
 --      'mgr' (ai đã được đổi vai ở màn hình sau đó thì giữ nguyên). Trả cột v63_role về giá trị trước khi đổi, gán lại v63_salesops nếu
 --      file 1 đã gỡ, gỡ v63_mgr nếu file 1 đã gán thêm. Role cũ không đụng. Ghi audit_log ("source": "OGS-272 rollback").
---   2. Quyền: gỡ commerce.view, commerce.manage, ot.submit khỏi v63_mgr — CHỈ các dòng OGS-272 đã thêm (id 'ogs272…' của file 1 hoặc file
---      tự chạy prisma/sql/2026-12-26-ogs272-quyen-quan-ly-kinh-doanh.sql). Quyền v63_mgr đã có từ trước giữ nguyên.
+--   2. Quyền: gỡ commerce.view, commerce.manage khỏi v63_mgr — CHỈ các dòng OGS-272 đã thêm (id 'ogs272…' của file 1 hoặc file
+--      tự chạy prisma/sql/2026-12-26-ogs272-quyen-quan-ly-kinh-doanh.sql). Quyền v63_mgr đã có từ trước giữ nguyên. Danh sách có cả
+--      ot.submit để dọn dòng 'ogs272…' do bản thử đầu (đã bỏ Gửi OT cho Quản lý) có thể đã thêm ở DB thử; DB chưa có dòng đó thì thôi.
 -- DỪNG, không ghi gì khi role v63_salesops không còn trong DB.
 -- Chạy lại an toàn: người đã trả về không còn vai 'mgr' nên bỏ qua; quyền đã gỡ thì thôi.
 --

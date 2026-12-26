@@ -68,8 +68,8 @@ test("AC8 Lịch: 4 tab Tháng · Tuần · Board · Việc; ?view= cũ vẫn m�
 
 test("AC8/AC9 Chấm công & OT: 4 tab đúng thứ tự, ẩn theo vai", () => {
   assert.deepEqual(visibleAttendanceTabs("staff"), ["mine", "my-ot"]);
-  // OGS-272: Quản lý kinh doanh cũng Gửi OT (tab OT của tôi).
-  assert.deepEqual(visibleAttendanceTabs("mgr"), ["mine", "my-ot", "ot-approve"]);
+  // OGS-272: Quản lý kinh doanh KHÔNG Gửi OT (Thiên An 26/12) — không có tab OT của tôi.
+  assert.deepEqual(visibleAttendanceTabs("mgr"), ["mine", "ot-approve"]);
   assert.deepEqual(visibleAttendanceTabs("ppl"), ["mine", "ot-approve", "report", "settings"]);
   assert.deepEqual(visibleAttendanceTabs("ceo"), ["mine", "ot-approve", "report", "settings"]);
   assert.deepEqual(visibleAttendanceTabs("finppl"), ["mine", "ot-approve", "report", "settings"], "OGS-246: Tài chính & Nhân sự thấy Cài đặt chấm công");

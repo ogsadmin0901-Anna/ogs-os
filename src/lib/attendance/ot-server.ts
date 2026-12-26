@@ -273,8 +273,7 @@ export async function listPendingOt(actor: OtActor): Promise<{ level: OtLevel; i
   if (level === "mgr") {
     const teams = await managerTeamIdsOf(actor.userId);
     if (teams.size === 0) return { level, items: [] };
-    // OGS-272: Manager cũng gửi OT — không hiện phiếu của chính mình (Manager khác cùng team duyệt).
-    userWhere = { user: { teamId: { in: [...teams] } }, userId: { not: actor.userId } };
+    userWhere = { user: { teamId: { in: [...teams] } } };
   }
   const rows = await db.otRequest.findMany({
     where: { status: pendingStatusOf(level), ...userWhere },
@@ -302,17 +301,10 @@ export async function decideOt(actor: OtActor, body: unknown): Promise<{ count: 
     await lockPeriodsShared(tx, pre.map((r) => periodOfDate(r.otDate)));
     const rows = await tx.otRequest.findMany({
       where: { id: { in: ids } },
-      select: { id: true, code: true, status: true, otDate: true, userId: true, user: { select: { teamId: true } } },
+      select: { id: true, code: true, status: true, otDate: true, user: { select: { teamId: true } } },
     });
-    const batch = rows.map((r) => ({ id: r.id, code: r.code, status: r.status, period: periodOfDate(r.otDate), userTeamId: r.user.teamId, userId: r.userId }));
-    const check = checkOtBatch({
-      ids,
-      rows: batch,
-      level,
-      lockedPeriods: await lockedPeriodsOf(tx, batch.map((r) => r.period)),
-      managerTeamIds,
-      actorId: actor.userId,
-    });
+    const batch = rows.map((r) => ({ id: r.id, code: r.code, status: r.status, period: periodOfDate(r.otDate), userTeamId: r.user.teamId }));
+    const check = checkOtBatch({ ids, rows: batch, level, lockedPeriods: await lockedPeriodsOf(tx, batch.map((r) => r.period)), managerTeamIds });
     if (!check.ok) throw new OtError(check.status, check.code, check.message);
     const expected = pendingStatusOf(level);
     for (const id of ids) {

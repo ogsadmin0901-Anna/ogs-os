@@ -355,10 +355,11 @@ export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_
 
 /**
  * OGS-272 (Anna 26/12): bỏ vai Kinh doanh & Vận hành, người giữ chuyển sang Quản lý kinh doanh — vai Quản lý kinh doanh được thêm đúng các
- * quyền chỉ vai cũ có: Vận hành thương mại (xem + sửa, có mục menu trái) và Gửi OT. Áp cho MỌI Quản lý kinh doanh.
+ * quyền Vận hành thương mại (xem + sửa, có mục menu trái). Áp cho MỌI Quản lý kinh doanh.
+ * KHÔNG có Gửi OT (ot.submit): Thiên An 26/12 "Quản lý thì không được submit OT" — Gửi OT vẫn chỉ Nhân viên kinh doanh.
  * DB đang chạy: prisma/sql/2026-12-26-ogs272-quyen-quan-ly-kinh-doanh.sql (quay lui: prisma/sql/manual/…-ogs272-1-doi-vai-rollback.sql).
  */
-export const V63_MGR_EXTRA_GRANTS: readonly PermissionKey[] = ["commerce.view", "commerce.manage", "ot.submit"];
+export const V63_MGR_EXTRA_GRANTS: readonly PermissionKey[] = ["commerce.view", "commerce.manage"];
 
 /**
  * OGS-168 (Anna 19/12): quản lý tài khoản đi theo vai trò V6.3 — People = v63_ppl (KHÔNG dùng HR Admin cũ), CEO = v63_ceo.
@@ -522,7 +523,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     ...FINANCE_RECON_GRANTS.v63_ceo,
     ...HUB_DELETE_GRANTS.v63_ceo,
   ],
-  // OGS-272: + Vận hành thương mại, Gửi OT (V63_MGR_EXTRA_GRANTS).
+  // OGS-272: + Vận hành thương mại (V63_MGR_EXTRA_GRANTS). Không Gửi OT.
   v63_mgr: [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr, ...V63_MGR_EXTRA_GRANTS],
   v63_staff: V63_STAFF_DEFAULT_GRANTS,
   v63_fin: V63_FIN_DEFAULT_GRANTS,

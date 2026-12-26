@@ -17,7 +17,7 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 // Chấm công & OT (W39 — OGS-194), mục chung của mọi vai trò: ai đăng nhập cũng chấm được (kể cả CEO, người chưa có vai trò V6.3).
 // Tab "Chấm công của tôi": khối hôm nay (Check IN / Check OUT) + lịch sử theo tháng. Dữ liệu đọc / ghi qua /api/v1/attendance/* — API
 // chỉ đụng dòng của chính người gọi.
-// OGS-214 (khung V6.3): 4 tab ?tab= mine · my-ot (Commercial Staff; OGS-272: + Commercial Manager) · ot-approve (Commercial Manager, People, CEO) · report (CEO,
+// OGS-214 (khung V6.3): 4 tab ?tab= mine · my-ot (chỉ Commercial Staff) · ot-approve (Commercial Manager, People, CEO) · report (CEO,
 // People). Tab ngoài vai bị ẩn; mở link trực tiếp → màn Không có quyền (403).
 // OGS-195: 3 tab OT — OT của tôi (gửi / sửa và gửi lại), Duyệt OT (duyệt / trả sửa theo lô), Báo cáo (lọc Kỳ + Bộ phận, xuất Excel, Khoá
 // kỳ chỉ People). Dữ liệu đọc / ghi qua /api/v1/attendance/ot/* — API tự kiểm vai + quyền (403), màn chỉ ẩn tab / nút.

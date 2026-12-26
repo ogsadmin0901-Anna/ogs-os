@@ -214,11 +214,13 @@ test("OGS-272: role v63_salesops vẫn là role V6.3 — đổi vai gỡ đượ
 
 test("OGS-272 AC5: người còn mã cũ salesops (chưa chạy SQL) qua mọi chỗ kiểm như Quản lý kinh doanh", () => {
   const role = parseV63Role("salesops");
-  assert.equal(attendanceTabAllowed("my-ot", role), true);
   assert.equal(attendanceTabAllowed("ot-approve", role), true);
   assert.equal(attendanceTabAllowed("report", role), false);
   assert.equal(approveLevelOf({ role, has: has("mgr") }), "mgr");
-  assert.equal(canSubmitOt({ role, has: has("mgr") }), true);
+  // Quản lý kinh doanh không Gửi OT (Thiên An 26/12) — có khoá ot.submit cũng không gửi được.
+  assert.equal(canSubmitOt({ role, has: has("mgr") }), false);
+  assert.equal(canSubmitOt({ role, has: () => true }), false);
+  assert.equal(attendanceTabAllowed("my-ot", role), false);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["manager"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops", "operation", "sale"] }), ["manager"]);
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["CLIENTS", "INTERNAL"]);

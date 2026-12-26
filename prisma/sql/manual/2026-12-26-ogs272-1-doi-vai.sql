@@ -4,7 +4,8 @@
 -- Xem trước (chỉ đọc): prisma/sql/manual/2026-12-26-ogs272-0-xem-truoc.sql. Quay lui: …-ogs272-1-doi-vai-rollback.sql.
 --
 -- Làm trong 1 giao dịch:
---   1. Thêm quyền commerce.view, commerce.manage, ot.submit cho role v63_mgr nếu chưa có (áp cho MỌI Quản lý kinh doanh). Dòng thêm có
+--   1. Thêm quyền commerce.view, commerce.manage cho role v63_mgr nếu chưa có (áp cho MỌI Quản lý kinh doanh). KHÔNG thêm Gửi OT
+--      (ot.submit): Quản lý không gửi OT (Thiên An 26/12) — người chuyển từ salesops sang mất Gửi OT, đã chốt. Dòng thêm có
 --      id 'ogs272…' cố định — file quay lui chỉ gỡ đúng các dòng này (cùng id với file tự chạy
 --      prisma/sql/2026-12-26-ogs272-quyen-quan-ly-kinh-doanh.sql: chạy file nào trước cũng chỉ thêm 1 lần).
 --   2. Người đang giữ salesops (cột v63_role = 'salesops' HOẶC đang gán role v63_salesops): v63_role → 'mgr', gán role v63_mgr (đã có thì
@@ -51,7 +52,7 @@ BEGIN
     INSERT INTO "role_permission" ("id", "roleId", "permissionId")
     SELECT 'ogs272' || substr(md5(v_mgr || ':' || p."id"), 1, 20), v_mgr, p."id"
     FROM "permission" p
-    WHERE p."key" IN ('commerce.view', 'commerce.manage', 'ot.submit')
+    WHERE p."key" IN ('commerce.view', 'commerce.manage')
     ON CONFLICT DO NOTHING
     RETURNING "permissionId"
   )

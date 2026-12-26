@@ -10,7 +10,7 @@
 --      đang giữ (Sale / Operation… giữ nguyên, không gỡ). Cột canh_bao khác rỗng = file 1 sẽ DỪNG, cần xử lý tay người đó trước.
 --   B. So quyền THẬT trong DB giữa v63_salesops và v63_mgr (chỉ các quyền khác nhau). Dòng "chỉ Kinh doanh & Vận hành có" mà
 --      file_1_them = false → người chuyển sang sẽ MẤT quyền đó: báo Dev trước khi chạy file 1 (spec mục 12).
---   C. Số Quản lý kinh doanh hiện có sẽ được thêm 3 quyền mới (áp cho mọi Quản lý kinh doanh — spec mục 8).
+--   C. Số Quản lý kinh doanh hiện có sẽ được thêm 2 quyền Vận hành thương mại (áp cho mọi Quản lý kinh doanh — spec mục 8).
 
 -- ── A. Người sẽ đổi vai ─────────────────────────────────────────────────────────────────────────────────────────────
 WITH roles_of AS (
@@ -56,9 +56,11 @@ cmp AS (
 SELECT CASE WHEN salesops_co THEN 'chỉ Kinh doanh & Vận hành có' ELSE 'chỉ Quản lý kinh doanh có' END AS khac_biet,
        perm_key                                                                                      AS khoa_quyen,
        label                                                                                         AS ten_quyen,
-       perm_key IN ('commerce.view', 'commerce.manage', 'ot.submit')                                 AS file_1_them,
+       perm_key IN ('commerce.view', 'commerce.manage')                                              AS file_1_them,
        CASE
-         WHEN salesops_co AND perm_key NOT IN ('commerce.view', 'commerce.manage', 'ot.submit')
+         WHEN salesops_co AND perm_key = 'ot.submit'
+           THEN 'Người chuyển sang mất Gửi OT — đã chốt: Quản lý không gửi OT (Thiên An 26/12)'
+         WHEN salesops_co AND perm_key NOT IN ('commerce.view', 'commerce.manage')
            THEN 'Người chuyển sang sẽ mất quyền này — báo Dev trước khi chạy file 1'
          WHEN salesops_co THEN 'File 1 thêm quyền này vào Quản lý kinh doanh'
          ELSE 'Người chuyển sang được thêm'
@@ -73,5 +75,5 @@ SELECT p."key"                                                            AS kho
                WHERE r."key" = 'v63_mgr' AND rp."permissionId" = p."id")  AS v63_mgr_da_co,
        (SELECT COUNT(*) FROM "user" u WHERE u."v63_role" = 'mgr')         AS so_quan_ly_kinh_doanh_hien_co
 FROM "permission" p
-WHERE p."key" IN ('commerce.view', 'commerce.manage', 'ot.submit')
+WHERE p."key" IN ('commerce.view', 'commerce.manage')
 ORDER BY p."key";

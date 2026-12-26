@@ -50,7 +50,7 @@ test("5 role v63_* có trong SYSTEM_ROLES + DEFAULT_ROLE_GRANTS; mọi khoá c�
     const recon = (FINANCE_RECON_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
     // OGS-252: + companyHub.delete cho CEO / People V6.3 (file SQL riêng của OGS-252).
     const hubDelete = (HUB_DELETE_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
-    // OGS-272: + Vận hành thương mại, Gửi OT cho Quản lý kinh doanh (file SQL riêng của OGS-272).
+    // OGS-272: + Vận hành thương mại cho Quản lý kinh doanh (file SQL riêng của OGS-272).
     const mgrExtra = key === "v63_mgr" ? V63_MGR_EXTRA_GRANTS : [];
     assert.deepEqual(DEFAULT_ROLE_GRANTS[key], [...V63_ROLE_GRANTS[key], ...account, ...ot, ...ceoHub, ...recon, ...hubDelete, ...mgrExtra]);
     for (const k of V63_ROLE_GRANTS[key]) assert.ok(catalog.has(k), `${key}: ${k}`);
@@ -284,20 +284,21 @@ test("OGS-272: không còn vai Sales & Operation ở danh sách vai, SYSTEM_ROLE
   assert.ok(!Object.keys(V63_ROLE_GRANTS).includes("v63_salesops"));
 });
 
-test("OGS-272 AC3: Quản lý kinh doanh = quyền cũ + Vận hành thương mại (xem + sửa) + Gửi OT; quyền khác không đổi", () => {
-  assert.deepEqual([...V63_MGR_EXTRA_GRANTS].sort(), ["commerce.manage", "commerce.view", "ot.submit"]);
+test("OGS-272 AC3: Quản lý kinh doanh = quyền cũ + Vận hành thương mại (xem + sửa); không Gửi OT; quyền khác không đổi", () => {
+  assert.deepEqual([...V63_MGR_EXTRA_GRANTS].sort(), ["commerce.manage", "commerce.view"]);
   assert.deepEqual([...DEFAULT_ROLE_GRANTS.v63_mgr].sort(), [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr, ...V63_MGR_EXTRA_GRANTS].sort());
-  for (const k of ["commerce.view", "commerce.manage", "ot.submit", "ot.approve", "task.approve_submit", "client.create", "brand.create"] as const) {
+  for (const k of ["commerce.view", "commerce.manage", "ot.approve", "task.approve_submit", "client.create", "brand.create"] as const) {
     assert.ok(can("v63_mgr", k), k);
   }
-  for (const k of ["finance.view", "people.view", "ceo.overview", "clients.view_all", "goals.view", "products.view", "ot.report"] as const) {
+  // Thiên An 26/12: Quản lý không Gửi OT.
+  for (const k of ["ot.submit", "finance.view", "people.view", "ceo.overview", "clients.view_all", "goals.view", "products.view", "ot.report"] as const) {
     assert.equal(can("v63_mgr", k), false, k);
   }
   // Nhân viên kinh doanh không đổi (không có Vận hành thương mại).
   assert.equal(can("v63_staff", "commerce.view"), false);
 });
 
-test("OGS-272: file SQL tự chạy chỉ thêm đúng 3 quyền cho v63_mgr, chạy lại an toàn, không BEGIN / COMMIT", () => {
+test("OGS-272: file SQL tự chạy chỉ thêm đúng 2 quyền Vận hành thương mại cho v63_mgr, chạy lại an toàn, không BEGIN / COMMIT", () => {
   const c = code(SQL_272);
   assert.doesNotMatch(c, /^\s*(BEGIN|COMMIT)\s*;/im);
   assert.doesNotMatch(c, /^\s*\\/m);
@@ -326,6 +327,9 @@ test("OGS-272: file 0 chỉ đọc; file 1 đổi vai trong 1 giao dịch, ghi d
   // Cùng id với file tự chạy → chạy file nào trước cũng chỉ thêm 1 lần; quay lui gỡ đúng các dòng này.
   assert.match(up, /'ogs272' \|\| substr\(md5\(v_mgr \|\| ':' \|\| p\."id"\), 1, 20\)/);
   for (const k of V63_MGR_EXTRA_GRANTS) assert.match(up, new RegExp(`'${k.replace(".", "\\.")}'`), k);
+  // Thiên An 26/12: Quản lý không Gửi OT — file tự chạy và file 1 không thêm ot.submit.
+  assert.doesNotMatch(up, /'ot\.submit'/);
+  assert.doesNotMatch(code(SQL_272), /'ot\.submit'/);
   // Không xoá role v63_salesops, không đổi luật kiểm cột, không gỡ role cũ.
   assert.doesNotMatch(up, /DELETE FROM "role"\b|DELETE FROM "role_permission"|ALTER TABLE|'sale'|'operation'/);
 

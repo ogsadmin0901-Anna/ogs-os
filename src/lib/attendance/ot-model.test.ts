@@ -43,16 +43,14 @@ const actorOf = (role: V63Role | null, extra: PermissionKey[] = []) => {
   return { role, has: (p: PermissionKey) => keys.has(p) };
 };
 
-test("AC2 + OGS-272: Commercial Staff và Commercial Manager gửi OT; CEO, Finance, People, người chưa có vai bị chặn", () => {
+test("AC2: chỉ Commercial Staff gửi OT; Manager, CEO, Finance, People, người chưa có vai bị chặn", () => {
   const allowed = V63_ROLES.filter((r) => canSubmitOt(actorOf(r)));
-  // OGS-272 (Anna 26/12): Quản lý kinh doanh được Gửi OT (quyền ot.submit mặc định của v63_mgr).
-  assert.deepEqual(allowed, ["mgr", "staff"]);
+  // OGS-272 (Thiên An 26/12): Quản lý kinh doanh KHÔNG Gửi OT — kể cả người chuyển từ salesops sang.
+  assert.deepEqual(allowed, ["staff"]);
   assert.equal(canSubmitOt(actorOf(null)), false);
-  // Manager bị thu riêng ot.submit → không gửi được (vẫn cần khoá).
-  assert.equal(canSubmitOt({ role: "mgr", has: (p) => p !== "ot.submit" }), false);
-  // Có khoá ot.submit (cấp riêng / Admin bypass) mà không phải Staff / Manager → vẫn chặn.
+  // Có khoá ot.submit (cấp riêng / Admin bypass) mà không phải Staff → vẫn chặn.
+  assert.equal(canSubmitOt(actorOf("mgr", ["ot.submit"])), false);
   assert.equal(canSubmitOt(actorOf("ceo", ["ot.submit"])), false);
-  assert.equal(canSubmitOt(actorOf("fin", ["ot.submit"])), false);
   assert.equal(canSubmitOt(actorOf(null, ["ot.submit"])), false);
 });
 
@@ -176,19 +174,6 @@ test("AC4 / AC5 / AC11: kiểm lô tất cả hoặc không gì — sai cấp, k
   const changed = checkOtBatch({ ids: ["1", "2"], rows: mixed, level: "hr", lockedPeriods: none });
   assert.ok(!changed.ok && changed.codes.join() === "OT-2" && /Không phiếu nào được đổi/.test(changed.message));
   assert.equal(checkOtBatch({ ids: ["x"], rows: mixed, level: "hr", lockedPeriods: none }).ok, false);
-});
-
-test("OGS-272: Manager gửi OT — không tự duyệt phiếu của mình, Manager khác cùng team duyệt được", () => {
-  const rows = [
-    { id: "1", code: "OT-1", status: "pending_mgr", period: "2026-12", userTeamId: "t1", userId: "m1" },
-    { id: "2", code: "OT-2", status: "pending_mgr", period: "2026-12", userTeamId: "t1", userId: "s1" },
-  ];
-  const base = { rows, level: "mgr" as const, lockedPeriods: new Set<string>(), managerTeamIds: new Set(["t1"]) };
-  const self = checkOtBatch({ ...base, ids: ["1", "2"], actorId: "m1" });
-  assert.ok(!self.ok && self.status === 403);
-  assert.deepEqual(self.codes, ["OT-1"]);
-  assert.deepEqual(checkOtBatch({ ...base, ids: ["2"], actorId: "m1" }), { ok: true });
-  assert.deepEqual(checkOtBatch({ ...base, ids: ["1", "2"], actorId: "m2" }), { ok: true });
 });
 
 test("AC7: giờ OT chỉ tính phiếu Đã duyệt; Phiếu đang chờ đếm các phiếu Chờ…", () => {

@@ -107,8 +107,7 @@ export type AttendanceTab = (typeof ATTENDANCE_TABS)[number];
 /** Vai thấy tab (null = mọi người đăng nhập, kể cả người chưa có vai V6.3). */
 const ATTENDANCE_TAB_ROLES: Readonly<Record<AttendanceTab, readonly V63Role[] | null>> = {
   mine: null,
-  // OGS-272: Quản lý kinh doanh cũng Gửi OT (phiếu do Manager khác cùng team duyệt).
-  "my-ot": ["staff", "mgr"],
+  "my-ot": ["staff"],
   "ot-approve": ["mgr", "ppl", "ceo"],
   report: ["ceo", "ppl"],
   settings: ["ceo", "ppl"],

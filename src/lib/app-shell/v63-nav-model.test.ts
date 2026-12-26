@@ -24,7 +24,7 @@ import {
 const grantsOf = (role: V63Role, extra: PermissionKey[] = []): UserGrants => ({
   isAdmin: false,
   isSystem: false,
-  // OGS-272: Quản lý kinh doanh có thêm Vận hành thương mại + Gửi OT (V63_MGR_EXTRA_GRANTS).
+  // OGS-272: Quản lý kinh doanh có thêm Vận hành thương mại (V63_MGR_EXTRA_GRANTS).
   keys: new Set([...V63_ROLE_GRANTS[v63RoleKey(role)], ...(role === "mgr" ? V63_MGR_EXTRA_GRANTS : []), ...extra]),
   v63Role: role,
 });
