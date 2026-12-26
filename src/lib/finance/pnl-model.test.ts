@@ -64,6 +64,15 @@ test("parsePnlPeriod: mặc định = tháng hiện tại theo giờ VN", () => 
   assert.equal(currentMonthPeriod(now).kind, "month");
 });
 
+test("OGS-286: parsePnlPeriod — link cũ trỏ kỳ trước 2026 → kỳ đầu tiên hợp lệ cùng loại", () => {
+  const now = new Date("2026-10-31T20:00:00Z");
+  assert.equal(parsePnlPeriod("2025-12", now).key, "2026-01");
+  assert.equal(parsePnlPeriod("2025-Q4", now).key, "2026-Q1");
+  assert.equal(parsePnlPeriod("2024", now).key, "2026");
+  assert.equal(parsePnlPeriod("2026-02", now).key, "2026-02");
+  assert.equal(parsePeriodKey("2025-12")?.key, "2025-12", "đọc kỳ (nhãn / khoá kỳ cũ) vẫn nhận năm cũ");
+});
+
 test("periodKeyOfKind / periodChoices / periodLabel", () => {
   const p = parsePeriodKey("2026-11")!;
   assert.equal(periodKeyOfKind("quarter", p), "2026-Q4");
@@ -72,9 +81,13 @@ test("periodKeyOfKind / periodChoices / periodLabel", () => {
   const now = new Date("2026-12-10T03:00:00Z");
   const months = periodChoices("month", now);
   assert.equal(months[0], "2027-12");
-  assert.ok(months.includes("2026-12") && months.includes("2024-01"));
-  assert.deepEqual(periodChoices("year", now), ["2027", "2026", "2025", "2024"]);
-  assert.equal(periodChoices("month", now, "2019-05")[0], "2019-05");
+  assert.ok(months.includes("2026-12") && months.includes("2026-01"));
+  assert.equal(months.at(-1), "2026-01", "OGS-286: không có tháng trước 01/2026");
+  assert.deepEqual(periodChoices("year", now), ["2027", "2026"]);
+  assert.deepEqual(periodChoices("quarter", now).at(-1), "2026-Q1");
+  assert.deepEqual(periodChoices("year", new Date("2029-06-10T03:00:00Z")), ["2030", "2029", "2028", "2027"]);
+  assert.equal(periodChoices("month", now, "2031-05")[0], "2031-05", "kỳ đang chọn ngoài khoảng vẫn có");
+  assert.ok(!periodChoices("month", now, "2019-05").includes("2019-05"), "kỳ đang chọn trước 2026 không hiện");
   assert.equal(periodLabel("2026-10", "vi", vi), "10/2026");
   assert.equal(periodLabel("2026-10", "en", en), "Oct 2026");
   assert.equal(periodLabel("2026-Q4", "vi", vi), "Quý 4/2026");

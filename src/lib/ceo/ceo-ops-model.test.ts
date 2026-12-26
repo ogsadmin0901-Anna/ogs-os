@@ -15,6 +15,7 @@ import {
   opsRows,
   overdueCutoff,
   parseOpsQuery,
+  clampPeriod,
   ratioOf,
   shiftMonth,
   sumAmount,
@@ -236,9 +237,19 @@ test("AC3: khối Chờ CEO duyệt gọi đúng hàm nguồn của nút Chờ t
 
 // ---------- OGS-240: lọc theo Năm (Anna sửa 24/12, thay cho "Tất cả tháng") ----------
 
+test("OGS-286: link cũ trỏ kỳ trước 2026 → kỳ đầu tiên hợp lệ (cả năm 2026 / Tháng 01/2026), không lỗi", () => {
+  assert.equal(parseOpsQuery({ year: "2025" }, TODAY).month, "2026");
+  assert.equal(parseOpsQuery({ month: "2025-03" }, TODAY).month, "2026-01");
+  assert.equal(parseOpsQuery({ from: "2024-10-01" }, TODAY).month, "2026-01");
+  assert.equal(parseOpsQuery({ month: "2026-02" }, TODAY).month, "2026-02");
+  assert.equal(clampPeriod("2023"), "2026");
+  assert.equal(clampPeriod("2027"), "2027");
+  assert.equal(clampPeriod(""), "", "chuỗi rỗng (breadcrumb) giữ nguyên");
+});
+
 test("OGS-240 URL: ?year=2026 → cả năm, link giữ year=; ?month= thắng ?year=; mở lần đầu vẫn là tháng hiện tại", () => {
   assert.equal(parseOpsQuery({ year: "2026" }, TODAY).month, "2026");
-  assert.equal(parseOpsQuery({ year: "2025", month: "2025-03" }, TODAY).month, "2025-03");
+  assert.equal(parseOpsQuery({ year: "2027", month: "2027-03" }, TODAY).month, "2027-03");
   assert.equal(parseOpsQuery({}, TODAY).month, "2026-12");
   assert.equal(parseOpsQuery({ year: "1999" }, TODAY).month, "2026-12", "năm ngoài khoảng → tháng hiện tại");
   assert.equal(parseOpsQuery({ month: "all" }, TODAY).month, "2026-12", "bỏ Tất cả tháng → tháng hiện tại");
@@ -247,16 +258,17 @@ test("OGS-240 URL: ?year=2026 → cả năm, link giữ year=; ?month= thắng ?
 });
 
 test("OGS-240 ô Năm / ô Tháng: năm mới nhất trước; Cả năm đứng đầu rồi Tháng 01…12; đổi năm giữ lựa chọn tháng", () => {
-  assert.deepEqual(yearOptions(TODAY, "2026-12"), ["2026", "2025", "2024"]);
-  assert.deepEqual(yearOptions(TODAY, "2020"), ["2026", "2025", "2024", "2020"], "năm đang chọn ngoài khoảng vẫn có");
-  assert.deepEqual(yearOptions(TODAY, "2023-05"), ["2026", "2025", "2024", "2023"]);
-  const m = monthOptions("2025");
+  assert.deepEqual(yearOptions(TODAY, "2026-12"), ["2026"], "OGS-286: không có năm trước 2026");
+  assert.deepEqual(yearOptions("2028-05-01", "2028-05"), ["2028", "2027", "2026"]);
+  assert.deepEqual(yearOptions(TODAY, "2030"), ["2030", "2026"], "năm đang chọn ngoài khoảng vẫn có");
+  assert.deepEqual(yearOptions(TODAY, "2023-05"), ["2026"], "năm đang chọn trước 2026 cũng không hiện");
+  const m = monthOptions("2027");
   assert.equal(m.length, 13);
-  assert.equal(m[0], "2025", "Cả năm đứng đầu");
-  assert.equal(m[1], "2025-01");
-  assert.equal(m.at(-1), "2025-12");
-  assert.equal(withYear("2026", "2025"), "2025");
-  assert.equal(withYear("2026-03", "2025"), "2025-03");
+  assert.equal(m[0], "2027", "Cả năm đứng đầu");
+  assert.equal(m[1], "2027-01");
+  assert.equal(m.at(-1), "2027-12");
+  assert.equal(withYear("2026", "2027"), "2027");
+  assert.equal(withYear("2026-03", "2027"), "2027-03");
   assert.deepEqual(periodBounds("2026"), { from: "2026-01-01", to: "2026-12-31" });
   assert.deepEqual(periodBounds("2026-02"), { from: "2026-02-01", to: "2026-02-28" });
 });

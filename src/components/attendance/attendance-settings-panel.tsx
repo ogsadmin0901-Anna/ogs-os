@@ -12,6 +12,7 @@ import { OT_BTN_PRIMARY, OT_BTN_SECONDARY, OtAlert, OtModal, otCall, useOtErrorT
 import { weekdayShort } from "@/lib/calendar-time";
 import { localizeActionText } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
+import { clampStartYear, selectableYears } from "@/lib/company-start";
 import {
   GRACE_MINUTES_MAX,
   ANNUAL_LEAVE_MAX,
@@ -242,7 +243,7 @@ function HolidaySection({ currentYear }: { currentYear: number }) {
   const t = useTranslations("components.attendance.settings");
   const locale = useLocale();
   const errorText = useOtErrorText();
-  const [year, setYear] = useState(currentYear);
+  const [year, setYear] = useState(() => clampStartYear(currentYear));
   const [data, setData] = useState<HolidayYearApi | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -340,7 +341,7 @@ function HolidaySection({ currentYear }: { currentYear: number }) {
       : []),
   ];
 
-  const years = view?.years ?? [currentYear - 1, currentYear, currentYear + 1];
+  const years = view?.years ?? selectableYears([currentYear - 1, currentYear, currentYear + 1]);
 
   return (
     <SectionCard
@@ -406,7 +407,9 @@ function HolidaySection({ currentYear }: { currentYear: number }) {
         onSaved={(row) => {
           setTarget(null);
           toast.success(t("holidays.saved"));
-          if (row.year !== year) setYear(row.year);
+          // OGS-286: ngày lễ lưu vào năm trước 2026 → ô Năm không có năm đó, ở lại năm đang xem.
+          const nextYear = clampStartYear(row.year);
+          if (nextYear !== year) setYear(nextYear);
           else void load();
         }}
       />

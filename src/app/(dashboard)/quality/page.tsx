@@ -5,6 +5,7 @@ import { getQualityComparison } from "@/actions/quality";
 import { getProducts } from "@/actions/lookups";
 import { QualityTable } from "@/components/quality/quality-table";
 import { ExportPdfButton } from "@/components/export-pdf-button";
+import { clampStartYearMonth } from "@/lib/company-start";
 
 export default async function QualityPage({
   searchParams,
@@ -17,8 +18,8 @@ export default async function QualityPage({
   const { month: monthStr, year: yearStr, product: productId } = await searchParams;
 
   const now = new Date();
-  const month = monthStr ? parseInt(monthStr) : now.getMonth() + 1;
-  const year = yearStr ? parseInt(yearStr) : now.getFullYear();
+  // OGS-286: link cũ trỏ năm trước 2026 → tháng 1/2026 (kỳ đầu tiên hợp lệ).
+  const { month, year } = clampStartYearMonth(yearStr ? parseInt(yearStr) : now.getFullYear(), monthStr ? parseInt(monthStr) : now.getMonth() + 1);
 
   const [scorecard, products] = await Promise.all([
     getQualityComparison(month, year, productId),

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/custom-select";
 import { SpaceBoard } from "@/components/spaces/space-board";
 import { HrFinCreateDialog } from "@/components/hr-fin/hr-fin-create-dialog";
-import { comparePeriodKeys, formatPeriodKey, hrFinWorkTypeLabelKey } from "@/lib/hr-fin/hr-fin-model";
+import { comparePeriodKeys, formatPeriodKey, hrFinWorkTypeLabelKey, isSelectablePeriodKey } from "@/lib/hr-fin/hr-fin-model";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { resolveListState } from "@/lib/screen-state-model";
 import { useSpaceCan } from "@/components/spaces/space-permissions-context";
@@ -69,7 +69,8 @@ export function HrFinWorkView({ items, members, spaceId, spaceKey, workTypes }: 
   const [creating, setCreating] = useState(false);
 
   const periods = useMemo(
-    () => [...new Set(items.map((i) => i.periodKey).filter((k): k is string => !!k))].sort((a, b) => comparePeriodKeys(b, a)),
+    // OGS-286: ô lọc Kỳ không hiện kỳ trước 2026 (việc kỳ cũ vẫn ở "Tất cả kỳ").
+    () => [...new Set(items.map((i) => i.periodKey).filter((k): k is string => !!k && isSelectablePeriodKey(k)))].sort((a, b) => comparePeriodKeys(b, a)),
     [items],
   );
   const filtered = useMemo(

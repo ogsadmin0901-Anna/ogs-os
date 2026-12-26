@@ -13,7 +13,7 @@
 import { addDays, calendarWeekStart, vnToday, weekRange, VN_OFFSET_MS, type Ymd } from "@/lib/calendar-time";
 import { AI_STATES } from "@/lib/agent/pipeline";
 import type { WorkStageKey } from "@/lib/work-stage-model";
-import { isYear, periodBounds } from "@/lib/ceo/ceo-ops-model";
+import { clampPeriod, isYear, periodBounds } from "@/lib/ceo/ceo-ops-model";
 
 // ---------- Bộ lọc trên URL ----------
 
@@ -53,7 +53,8 @@ export function parseCeoTasksQuery(params: Record<string, RawValue>, today: Ymd)
   const year = (first(params.year) ?? "").trim();
   const customer = (first(params.customer) ?? "").trim();
   return {
-    month: isYearMonth(month) ? month : isYear(year) ? year : monthOf(today),
+    // OGS-286: kỳ trước 2026 (link cũ) → kỳ đầu tiên hợp lệ.
+    month: clampPeriod(isYearMonth(month) ? month : isYear(year) ? year : monthOf(today)),
     customer: customer === CEO_TASKS_INTERNAL || ID_RE.test(customer) ? customer : "",
   };
 }

@@ -1,4 +1,5 @@
 import { type Ymd } from "@/lib/calendar-time";
+import { COMPANY_START_DATE, clampStartDate, clampStartYear } from "@/lib/company-start";
 import { bucketOf, reportBuckets } from "@/lib/sales/report-buckets";
 import { LEAD_PHASES, type LeadPhase } from "@/lib/crm/lead-phase";
 import { OTHER_COLOR, UNASSIGNED_COLOR } from "@/lib/crm/lead-sources";
@@ -67,11 +68,11 @@ export function isYmd(value: unknown): value is Ymd {
 const dayDiff = (from: Ymd, to: Ymd): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 /**
- * Kỳ tùy chọn hợp lệ: 2 ngày thật, từ ≤ đến, không quá hôm nay (đến > hôm nay → cắt về hôm nay), từ năm 2000, dài tối đa
- * CUSTOM_RANGE_MAX_DAYS. Sai → null.
+ * Kỳ tùy chọn hợp lệ: 2 ngày thật, từ ≤ đến, không quá hôm nay (đến > hôm nay → cắt về hôm nay), từ 01/01/2026 (OGS-286 — trước đây
+ * từ năm 2000), dài tối đa CUSTOM_RANGE_MAX_DAYS. Sai → null.
  */
 export function customLeadRange(from: unknown, to: unknown, today: Ymd): { from: Ymd; to: Ymd } | null {
-  if (!isYmd(from) || !isYmd(to) || from > to || from > today || from < "2000-01-01") return null;
+  if (!isYmd(from) || !isYmd(to) || from > to || from > today || from < COMPANY_START_DATE) return null;
   const end = to > today ? today : to;
   if (dayDiff(from, end) > CUSTOM_RANGE_MAX_DAYS) return null;
   return { from, to: end };
@@ -103,14 +104,16 @@ export function leadReportRange(f: Pick<LeadReportFilters, "year" | "period" | "
 
 /**
  * Bộ lọc trên URL (khoá ly, lp, lfrom, lto, lg, lsvc, lsrc, lby). Mặc định: năm nay · cả năm · theo tháng. Kỳ Tùy chọn sai / thiếu
- * ngày → về cả năm.
+ * ngày → về cả năm. Năm / ngày trước 2026 kéo về 2026 (OGS-286).
  */
 export function parseLeadReportFilters(raw: RawParams, today: Ymd): LeadReportFilters {
   const thisYear = Number(today.slice(0, 4));
   const y = Number(first(raw.ly));
-  const year = Number.isInteger(y) && y >= 2000 && y <= thisYear ? y : thisYear;
+  // OGS-286: link cũ trỏ năm trước 2026 → năm 2026; kỳ Tùy chọn bắt đầu trước 01/01/2026 → bắt đầu từ 01/01/2026.
+  const year = Number.isInteger(y) && y >= 2000 && y <= thisYear ? clampStartYear(y) : thisYear;
   const p = first(raw.lp);
-  const custom = p === "custom" ? customLeadRange(first(raw.lfrom), first(raw.lto), today) : null;
+  const rawFrom = first(raw.lfrom);
+  const custom = p === "custom" ? customLeadRange(isYmd(rawFrom) ? clampStartDate(rawFrom) : rawFrom, first(raw.lto), today) : null;
   const validPeriod = p === "custom" ? custom !== null : isLeadPeriod(p) && leadRange(year, p, today) !== null;
   return {
     year,

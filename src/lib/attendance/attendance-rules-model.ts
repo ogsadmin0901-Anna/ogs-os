@@ -1,4 +1,5 @@
 import { DEFAULT_LATE_CONFIG, type LateConfig } from "@/lib/attendance/attendance-model";
+import { selectableYears } from "@/lib/company-start";
 
 // Quy tắc tính công (OGS-246, Anna chốt 24/12) — luật THUẦN, dùng chung máy chủ / màn hình / test (attendance-rules-model.test.ts).
 //  - Cài đặt chấm công: 1 dòng cả công ty (bảng attendance_settings, id = 'company'). Chưa có dòng → giờ vào ca / phút trễ lấy từ biến môi
@@ -313,7 +314,7 @@ export function compareHolidays(a: HolidayApi, b: HolidayApi): number {
   return a.name.localeCompare(b.name, "vi");
 }
 
-/** Năm để lọc: năm có trong bảng + năm nay + năm sau, tăng dần. */
+/** Năm để lọc: năm có trong bảng + năm nay + năm sau, tăng dần; bỏ năm trước 2026 kể cả khi có dữ liệu cũ (OGS-286). */
 export function holidayYearOptions(tableYears: readonly number[], currentYear: number): number[] {
-  return [...new Set([...tableYears, currentYear, currentYear + 1])].sort((a, b) => a - b);
+  return selectableYears([...new Set([...tableYears, currentYear, currentYear + 1])]).sort((a, b) => a - b);
 }

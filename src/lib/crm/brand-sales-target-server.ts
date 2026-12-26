@@ -9,6 +9,7 @@ import type { AuthSession } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { canOpenCustomer } from "@/lib/tasks/work-view-model";
 import { readXlsxFirstSheetCells } from "@/lib/import/table-reader";
+import { clampStartYear } from "@/lib/company-start";
 import {
   MONTH_COUNT,
   SALES_METRICS,
@@ -140,7 +141,8 @@ export async function brandSalesViewFor(session: AuthSession, brandId: unknown, 
   const { brand, canWrite } = await loadSalesBrand(session, brandId, "view");
   const year = yearRaw === undefined || yearRaw === null || yearRaw === "" ? currentYearOf(now) : parseSalesYear(yearRaw);
   if (year === null) throw new SalesTargetError(SALES_MSG.yearInvalid, 400);
-  return readView(brand, year, canWrite, now);
+  // OGS-286: link cũ trỏ năm trước 2026 → mở năm 2026 (dữ liệu cũ vẫn trong DB, chỉ không xem được qua ô Năm).
+  return readView(brand, clampStartYear(year), canWrite, now);
 }
 
 // ---------- Upload mục tiêu ----------
