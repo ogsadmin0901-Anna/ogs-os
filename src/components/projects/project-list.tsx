@@ -3,15 +3,12 @@
 import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useLinkRowNav } from "@/components/os/use-row-cursor";
-import { Briefcase, Building2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, FolderKanban, LayoutList, Lock, Plus, RefreshCw, Target } from "lucide-react";
-import { GoalStatusLozenge } from "@/components/goals/goal-ui";
-import { GOAL_STATUS_META } from "@/lib/goal-status";
-import { LIB_FORMAT_NS, checkInLabel } from "@/components/i18n/lib-format";
+import { Briefcase, Building2, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, ClipboardList, FolderKanban, LayoutList, Lock, Plus, RefreshCw } from "lucide-react";
 import { CustomSelect } from "@/components/custom-select";
 import { MultiSelectFilter } from "@/components/filters/multi-select-filter";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
-import { EMPTY_VALUE, formatAmount, formatCompact, formatCompactAmount, formatNumber, formatPct, formatRange } from "@/lib/projects/format";
-import { compareProjects, progressPct, targetPct } from "@/lib/projects/model";
+import { EMPTY_VALUE, formatAmount, formatCompact, formatCompactAmount, formatPct } from "@/lib/projects/format";
+import { compareProjects, nameWithoutCustomer, progressPct, projectReviewCount, targetPct } from "@/lib/projects/model";
 import {
   defaultPicId,
   effectiveProjectQuery,
@@ -40,13 +37,11 @@ import { listProjects } from "@/actions/projects";
 import { useSeededSync } from "@/hooks/use-session-sync";
 import { useUrlState } from "@/hooks/use-url-state";
 import { ProjectsNotice } from "./projects-notice";
-import { PlanStatusChip } from "./plan-status-chip";
 import { CreateProjectButton, CreateProjectDialog } from "./project-create-dialog";
 import { ApplyTemplateButton, ApplyTemplateDialog } from "./apply-template-dialog";
-import { TargetStatusBadge } from "./project-status";
 import { CARD, FOCUS, PersonAvatar, ProgressBar, projectHref } from "./project-ui";
 import { ProjectRowTasks, TasksReloadContext } from "./project-row-tasks";
-import { ProjectCodeTag, ProjectCustomerText, ProjectNextMilestone, ProjectTaskCounts, ProjectTaskProgress } from "./project-prj-facts";
+import { ProjectNextActionText, ProjectStatusDot } from "./project-prj-facts";
 import { TaskPanelProvider } from "./tasks/task-panel";
 import { TaskEditedContext } from "./plan/task-row";
 import { useTranslations } from "next-intl";
@@ -67,6 +62,9 @@ import { useAppLocale } from "@/components/i18n/use-format";
 // EXC-1891: ô "PIC / Tham gia" tách thành 2 ô "PIC" (?pic=) và "Tham gia" (?member=), kết hợp VÀ với các ô khác. Góp ý binh.lt
 // 2026-11-28: bỏ nút "Của tôi" / "Tất cả" — ô PIC mặc định chọn chính người xem ("Của tôi" = dự án mình là PIC); bỏ chọn = xem tất cả.
 // Mặc định mà trống → "Bạn chưa phụ trách dự án nào." + nút "Xem tất cả dự án".
+// OGS-274 (Anna 26/12 — thay EXC-1828 + EXC-1401 cho riêng danh sách này): mỗi dự án là thẻ gọn 2 dòng (xem ProjectRow), bỏ hàng tiêu
+// đề cột, mã PRJ, ngày, ngày báo cáo tuần, số nhóm việc, các dòng chỉ tiêu và các dòng "Chưa có…" (vẫn xem trong trang dự án). Trong
+// nhóm: dự án có việc trễ → có việc chờ duyệt → còn lại theo ngày (compareProjects). Ô Việc / Chỉ tiêu dưới đây vẫn dùng cho Timeline.
 
 const CELL_LABEL = "text-[12px] font-medium text-slate-600 lg:hidden";
 const ROW_X = "px-4 sm:px-5";
@@ -132,192 +130,118 @@ export function TargetsCell({ p }: { p: ProjectSummary }) {
   );
 }
 
-// ---------- Bảng kiểu OKRs (EXC-1828) ----------
-// Cột (≥md): Tên · Trạng thái · Ngày · Người phụ trách · Cập nhật — cùng khoảng cách trang Goals (goal-list.tsx / goal-list-rows.tsx).
-// <md: tên 1 dòng riêng, các ô xuống dòng 2; dưới sm ẩn Ngày + Cập nhật (spec mục 7 — 375px không tràn ngang, luôn giữ Tên + Trạng thái).
+// ---------- Thẻ dự án gọn 2 dòng (OGS-274 — thay bảng kiểu OKRs EXC-1828 + dòng PRJ-01 cho riêng danh sách này) ----------
+// Dòng 1: chấm trạng thái báo cáo tuần · tên (bỏ tên khách lặp khi nhóm theo khách, cắt 1 dòng) · nhãn đỏ "Trễ N việc" / cam "Chờ duyệt".
+// Dòng 2: việc tiếp theo / mốc gần nhất kèm hạn · thanh tiến độ mảnh · avatar PIC — thiếu phần nào ẩn phần đó; chưa có gì → 1 nút
+// "Thêm việc đầu tiên". Mã PRJ, ngày, ngày báo cáo, số nhóm việc, chỉ tiêu chỉ xem trong trang dự án. Bấm thẻ → trang dự án.
 
-const COL_STATUS = "md:w-[136px]";
-const COL_DATE = "hidden sm:block md:w-[132px]";
-const COL_OWNER = "md:w-[56px] lg:w-[160px]";
-const COL_UPDATED = "hidden w-[104px] lg:block";
-const TABLE_ROW = "border-b border-slate-100 px-3 py-2.5 transition-colors last:border-b-0 md:flex md:items-center md:gap-3 md:px-4";
-const CELLS = "mt-1.5 flex items-center gap-3 md:mt-0";
+const BADGE = "inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full px-1.5 text-[11px] font-semibold";
 
-/** Hàng tiêu đề cột của bảng (ẩn ở màn hẹp như trang Goals). */
-function ColumnHeader() {
-  const tr = useTranslations("components.projects.projectList");
-  return (
-    <div
-      aria-hidden
-      className="hidden items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 md:flex"
-    >
-      <span className="min-w-0 flex-1">{tr("ten")}</span>
-      <span className={cn("shrink-0", COL_STATUS)}>{tr("trangThai")}</span>
-      <span className={cn("shrink-0", COL_DATE)}>{tr("ngay")}</span>
-      <span className={cn("shrink-0", COL_OWNER)}>
-        <span className="lg:hidden">PIC</span>
-        <span className="hidden lg:inline">{tr("nguoiPhuTrach")}</span>
-      </span>
-      <span className={cn("shrink-0", COL_UPDATED)}>{tr("capNhat")}</span>
-    </div>
-  );
-}
-
-/** Ô Người phụ trách: ảnh + tên (màn md chỉ còn ảnh — rê chuột thấy tên — cho đủ chỗ cột Tên). */
-function OwnerCell({ owner }: { owner: ProjectPerson | null }) {
-  const tr = useTranslations("components.projects.projectList");
-  return (
-    <div className={cn("ml-auto flex min-w-0 shrink-0 items-center gap-1.5 md:ml-0", COL_OWNER)}>
-      {owner ? (
-        <>
-          <span title={owner.name} className="shrink-0">
-            <PersonAvatar person={owner} size="sm" />
-          </span>
-          <span className="min-w-0 max-w-[120px] truncate text-[12px] text-slate-700 md:sr-only lg:not-sr-only lg:max-w-none">{owner.name}</span>
-        </>
-      ) : (
-        <>
-          <span title={tr("chuaCoNguoiPhuTrach")} className="hidden shrink-0 md:inline-flex lg:hidden">
-            <EmptyOptionAvatar className="h-5 w-5" />
-          </span>
-          <span className="text-[12px] text-slate-500 md:sr-only lg:not-sr-only">{tr("chuaCoNguoiPhuTrach")}</span>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Dòng chỉ tiêu (lùi vào dưới dòng dự án): tên · thanh % · thực tế / mục tiêu · nhãn trạng thái (giống dòng Key Result). */
-function TargetTableRow({ t }: { t: ProjectTarget }) {
-  const locale = useAppLocale();
-  const tr = useTranslations("components.projects.projectList");
-  const pct = targetPct(t.actual, t.target);
-  const met = pct !== null && pct >= 100;
-  return (
-    <li data-project-target={t.name} className={cn(TABLE_ROW, "bg-white hover:bg-slate-50/60")}>
-      <div className="flex min-w-0 flex-1 items-start gap-2 pl-4 md:pl-7">
-        <Target size={14} aria-hidden className={cn("mt-0.5 shrink-0", GOAL_STATUS_META[t.status].text)} />
-        <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-[13px] text-slate-800 md:truncate" title={t.name}>
-            {t.name}
-          </p>
-          <div className="mt-1 flex min-w-0 items-center gap-2">
-            <ProgressBar
-              pct={pct}
-              tone="goal"
-              label={pct === null ? tr("chuaNhapSoThucTe", { name: t.name }) : tr("dat", { name: t.name, value: formatPct(pct, locale) })}
-              className="h-1.5 w-full max-w-[160px] shrink"
-            />
-            <span className="shrink-0 text-[12px] tabular-nums text-slate-600">
-              <span className="font-semibold text-slate-900">{formatNumber(t.actual, locale)}</span> / {formatAmount(t.target, t.unit, locale)}
-            </span>
-            <span className={cn("shrink-0 text-[12px] font-semibold tabular-nums", pct === null ? "text-slate-500" : met ? "text-emerald-700" : "text-slate-800")}>
-              {pct === null ? EMPTY_VALUE : formatPct(pct, locale)}
-            </span>
-          </div>
-        </div>
-      </div>
-      <div className={cn(CELLS, "pl-10 md:pl-0")}>
-        <div className={cn("shrink-0", COL_STATUS)}>
-          <TargetStatusBadge status={t.status} />
-        </div>
-        {/* Chỉ tiêu không có ngày / người phụ trách / ngày cập nhật riêng — để trống cho thẳng cột. */}
-        <span aria-hidden className={cn("hidden shrink-0 md:block", COL_DATE)} />
-        <span aria-hidden className={cn("hidden shrink-0 md:block", COL_OWNER)} />
-        <span aria-hidden className={cn("shrink-0", COL_UPDATED)} />
-      </div>
-    </li>
-  );
-}
-
-/** "Xem N việc" trên dòng dự án — mở epic + US / Task ngay dưới dòng. */
+/** Mũi tên nhỏ mở / đóng việc của dự án ngay dưới thẻ (thay nút "Xem N việc"). */
 function TasksToggle({ p, open, controls, onToggle }: { p: ProjectSummary; open: boolean; controls: string; onToggle: () => void }) {
   const tr = useTranslations("components.projects.projectList");
-  // Chưa có epic: người sửa được vẫn mở được dòng để "Thêm epic có sẵn".
-  if (p.groupCount === 0 && !p.canEdit) return null;
+  const label = open ? tr("anViec") : p.taskTotal > 0 ? tr("xemViec", { taskTotal: p.taskTotal }) : p.groupCount > 0 ? tr("xemEpic") : tr("themEpic");
   return (
     <button
       type="button"
       data-project-tasks-toggle
       aria-expanded={open}
       aria-controls={controls}
+      aria-label={label}
+      title={label}
       onClick={onToggle}
-      className={cn("-mx-1.5 inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-semibold text-blue-700 transition-colors hover:bg-blue-50", FOCUS)}
+      className={cn("relative z-10 -mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800", FOCUS)}
     >
-      <ChevronRight size={14} aria-hidden className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")} />
-      {open ? tr("anViec") : p.taskTotal > 0 ? tr("xemViec", { taskTotal: p.taskTotal }) : p.groupCount > 0 ? tr("xemEpic") : tr("themEpic")}
+      <ChevronRight size={16} aria-hidden className={cn("transition-transform duration-150 motion-reduce:transition-none", open && "rotate-90")} />
     </button>
   );
 }
 
-/** 1 dự án: dòng dự án (tên + việc · epic · plan, trạng thái check-in, ngày, PIC, lần check-in) rồi các dòng chỉ tiêu luôn hiện (G4). */
-function ProjectRow({ p, people, openAll }: { p: ProjectSummary; people: readonly ProjectPerson[]; openAll: boolean }) {
-  const locale = useAppLocale();
+/** 1 dự án: thẻ 2 dòng; mở mũi tên / "Thêm việc đầu tiên" → epic + việc ngay dưới thẻ (chỗ thêm việc như trước). */
+function ProjectRow({ p, people, openAll, stripCustomer }: { p: ProjectSummary; people: readonly ProjectPerson[]; openAll: boolean; stripCustomer: boolean }) {
   const tlCheckInStatus = useTranslations("common.checkInStatus");
   const tr = useTranslations("components.projects.projectList");
-  const tLib = useTranslations(LIB_FORMAT_NS);
-  const range = formatRange(p.startDate, p.endDate, locale);
   const [open, setOpen] = useState(openAll && p.groupCount > 0);
   const panelId = useId();
-  const statusLabel = tlCheckInStatus(p.status);
+  const statusLabel = tr("trangThaiCheckIn", { statusLabel: tlCheckInStatus(p.status) });
+  const shownName = stripCustomer && p.customer ? nameWithoutCustomer(p.name, p.customer.name) : p.name;
+  const review = projectReviewCount(p);
+  const action = p.nextAction ?? null;
+  const empty = p.taskTotal === 0 && !action && !p.nextMilestone;
+  const pct = progressPct(p.taskDone, p.taskTotal);
+  const canOpen = p.groupCount > 0 || p.canEdit;
+  const owner = p.owner && (
+    <span title={tr("pic", { name: p.owner.name })} className="relative z-10 ml-auto shrink-0">
+      <PersonAvatar person={p.owner} size="sm" />
+      <span className="sr-only">{tr("pic", { name: p.owner.name })}</span>
+    </span>
+  );
   return (
-    <li data-project-row={p.id} className="border-b border-slate-200 last:border-b-0">
-      <div className={cn(TABLE_ROW, "hover:bg-slate-50")}>
-        <div className="flex min-w-0 flex-1 items-start gap-2">
-          <FolderKanban size={15} aria-hidden className="mt-0.5 shrink-0 text-blue-600" />
-          <div className="min-w-0 flex-1">
+    <li data-project-row={p.id} className="border-b border-slate-100 last:border-b-0">
+      <div className={cn("relative flex min-h-[60px] items-center gap-2 py-2 transition-colors hover:bg-slate-50", ROW_X)}>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <ProjectStatusDot status={p.status} label={statusLabel} />
+            {p.visibility === "PRIVATE" && (
+              <span data-project-private title={tr("riengTuChiNguoiTham")} className="shrink-0 text-slate-500">
+                <Lock size={12} aria-hidden />
+                <span className="sr-only">{tr("riengTu")}</span>
+              </span>
+            )}
             <Link
               href={projectHref(p.spaceId, p.id)}
               data-row-link
               title={p.name}
-              className={cn("line-clamp-2 rounded text-[14px] font-semibold leading-snug text-slate-900 hover:text-blue-700 hover:underline md:block md:truncate", FOCUS)}
+              className={cn(
+                "min-w-0 truncate rounded text-[14px] font-semibold leading-5 text-slate-900 after:absolute after:inset-0 after:content-[''] hover:text-blue-700",
+                FOCUS,
+              )}
             >
-              {p.visibility === "PRIVATE" && (
-                <span data-project-private title={tr("riengTuChiNguoiTham")} className="mr-1.5 inline-block -translate-y-px text-slate-500">
-                  <Lock size={13} aria-hidden className="inline-block" />
-                  <span className="sr-only">{tr("riengTu")} </span>
-                </span>
-              )}
-              {p.projectCode && (
-                <>
-                  <ProjectCodeTag code={p.projectCode} className="inline-block -translate-y-px" />{" "}
-                </>
-              )}
-              {p.name}
+              {shownName}
             </Link>
-            {/* OGS-35 PRJ-01: khách / Nội bộ · việc mở / xong / quá hạn · tiến độ theo task · mốc tiếp theo. */}
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600">
-              <ProjectCustomerText p={p} />
-              <ProjectTaskCounts p={p} />
-              <ProjectTaskProgress p={p} />
-              <ProjectNextMilestone p={p} />
-            </p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-slate-600">
-              <PlanStatusChip status={p.planStatus} pending={p.planPending} needsChanges={p.planNeedsChanges} className="-my-0.5" />
-              <span>{p.groupCount === 0 ? tr("chuaCoEpic") : tr("epic", { groupCount: p.groupCount })}</span>
-              <TasksToggle p={p} open={open} controls={panelId} onToggle={() => setOpen((v) => !v)} />
-            </p>
+            {p.taskOverdue > 0 && (
+              <span data-project-overdue={p.taskOverdue} className={cn(BADGE, "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200")}>
+                {tr("treViec", { count: p.taskOverdue })}
+              </span>
+            )}
+            {review > 0 && (
+              <span data-project-review={review} title={tr("choDuyetGoiY", { count: review })} className={cn(BADGE, "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200")}>
+                {tr("choDuyet")}
+              </span>
+            )}
+          </div>
+          <div className="mt-1 flex min-h-5 min-w-0 items-center gap-2 pl-4 text-[12px] leading-[18px] text-slate-600">
+            {empty ? (
+              p.canEdit ? (
+                <button
+                  type="button"
+                  data-project-add-first-task
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                  onClick={() => setOpen((v) => !v)}
+                  className={cn("relative z-10 -ml-1 inline-flex h-6 items-center gap-1 rounded-md px-1.5 font-semibold text-blue-700 transition-colors hover:bg-blue-50", FOCUS)}
+                >
+                  <Plus size={13} aria-hidden />
+                  {tr("themViecDauTien")}
+                </button>
+              ) : (
+                owner
+              )
+            ) : (
+              <>
+                {action ? <ProjectNextActionText action={action} /> : <span className="flex-1" />}
+                {p.taskTotal > 0 && (
+                  <span title={tr("daXongViec", { pct })} className="shrink-0">
+                    <ProgressBar pct={pct} label={tr("daXongViec", { pct })} className="h-1 w-12 sm:w-16" />
+                  </span>
+                )}
+                {owner}
+              </>
+            )}
           </div>
         </div>
-        <div className={cn(CELLS, "pl-6 md:pl-0")}>
-          <div data-project-status={p.status} className={cn("shrink-0", COL_STATUS)}>
-            <GoalStatusLozenge status={p.status} title={tr("trangThaiCheckIn", { statusLabel })} />
-            <span className="sr-only">{tr("trangThaiCheckIn2", { statusLabel })}</span>
-          </div>
-          <div className={cn("shrink-0 text-[12px] tabular-nums text-slate-600", COL_DATE)}>
-            {range ?? <span className="text-slate-500">{tr("chuaCoNgay")}</span>}
-          </div>
-          <OwnerCell owner={p.owner} />
-          <div className={cn("shrink-0 text-[12px] tabular-nums text-slate-500", COL_UPDATED)}>{checkInLabel(tLib, p.statusUpdatedAt)}</div>
-        </div>
+        {canOpen && !empty && <TasksToggle p={p} open={open} controls={panelId} onToggle={() => setOpen((v) => !v)} />}
       </div>
-      {p.targets.length > 0 && (
-        <ul aria-label={tr("chiTieuCua", { name: p.name })} className="border-t border-slate-100">
-          {p.targets.map((t) => (
-            <TargetTableRow key={t.id} t={t} />
-          ))}
-        </ul>
-      )}
       {open && (
         <div className={cn("border-t border-slate-100 bg-slate-50/70 py-3", ROW_X)}>
           <ProjectRowTasks id={panelId} projectId={p.id} spaceId={p.spaceId} people={people} />
@@ -327,13 +251,14 @@ function ProjectRow({ p, people, openAll }: { p: ProjectSummary; people: readonl
   );
 }
 
-/** Thẻ 1 nhóm dự án (theo sản phẩm / người phụ trách / tất cả): đầu nhóm gập được + hàng tiêu đề cột + các dự án. */
+/** Thẻ 1 nhóm dự án (theo khách / dịch vụ / người phụ trách / tất cả): đầu nhóm gập được + các thẻ dự án (OGS-274: bỏ hàng tiêu đề cột). */
 function ProjectGroupSection({
   groupAttr,
   heading,
   items,
   people,
   openAll,
+  stripCustomer = false,
 }: {
   /** data-project-group-* để test / e2e tìm nhóm. */
   groupAttr: Record<string, string>;
@@ -341,6 +266,8 @@ function ProjectGroupSection({
   items: readonly ProjectSummary[];
   people: readonly ProjectPerson[];
   openAll: boolean;
+  /** Nhóm theo khách (OGS-274): bỏ tên khách ở đầu tên dự án. */
+  stripCustomer?: boolean;
 }) {
   const tr = useTranslations("components.projects.projectList");
   const [collapsed, setCollapsed] = useState(false);
@@ -369,10 +296,9 @@ function ProjectGroupSection({
       </div>
       {!collapsed && (
         <div id={bodyId}>
-          <ColumnHeader />
           <ul aria-label={tr("danhSachDuAn")}>
             {items.map((p) => (
-              <ProjectRow key={`${p.id}:${openAll}`} p={p} people={people} openAll={openAll} />
+              <ProjectRow key={`${p.id}:${openAll}`} p={p} people={people} openAll={openAll} stripCustomer={stripCustomer} />
             ))}
           </ul>
         </div>
@@ -464,6 +390,7 @@ function ProjectGroups({
       items={g.items}
       people={people}
       openAll={openAll}
+      stripCustomer={kind === "customer" && g.ref !== null}
     />
   ));
 }

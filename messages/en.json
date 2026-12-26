@@ -6050,11 +6050,6 @@
         "dat": "{name}: reached {value}",
         "chiTieu": "Targets",
         "chuaDatChiTieu": "No targets set",
-        "ten": "Name",
-        "trangThai": "Status",
-        "ngay": "Date",
-        "nguoiPhuTrach": "Owner (PIC)",
-        "capNhat": "Update",
         "chuaCoNguoiPhuTrach": "No owner yet",
         "anViec": "Hide tasks",
         "xemViec": "View {taskTotal} tasks",
@@ -6062,12 +6057,7 @@
         "themEpic": "Add epic",
         "riengTuChiNguoiTham": "Private — only participants can see it",
         "riengTu": "Private:",
-        "chuaCoEpic": "No epics yet",
-        "epic": "{groupCount} epic",
         "trangThaiCheckIn": "Check-in status: {statusLabel}",
-        "trangThaiCheckIn2": "Check-in status: {statusLabel}.",
-        "chuaCoNgay": "No dates yet",
-        "chiTieuCua": "Targets of {name}",
         "danhSachDuAn": "Project list",
         "tatCaDuAn": "All projects",
         "chuaCoDuAnNao": "No projects yet",
@@ -6095,7 +6085,12 @@
         "lamMoi": "Refresh",
         "taoMoi": "Create",
         "taoDuAn": "Create project",
-        "chuaPhuTrachDangHienTatCa": "You don't own any project yet — showing all"
+        "chuaPhuTrachDangHienTatCa": "You don't own any project yet — showing all",
+        "treViec": "{count, plural, one {# task overdue} other {# tasks overdue}}",
+        "choDuyet": "Awaiting review",
+        "choDuyetGoiY": "{count} items proposed by Agent PO awaiting review or changes",
+        "themViecDauTien": "Add first task",
+        "pic": "Owner: {name}"
       },
       "projectMemoryTab": {
         "boNhoCuaDuAn": "Project memory",
@@ -6117,7 +6112,11 @@
         "tienDoTheoTask": "Progress by task:",
         "chuaCoMocBanGiao": "No handover milestone yet",
         "mocBanGiaoGanNhat": "Next handover milestone of an unfinished Epic: {title}",
-        "mocTiep": "Next milestone:"
+        "mocTiep": "Next milestone:",
+        "viecTiepTheo": "Next task: {title}, due {date}",
+        "viecTiepTheoTre": "Next task: {title}, overdue since {date}",
+        "mocGanNhat": "Next milestone: {title}, on {date}",
+        "mocGanNhatTre": "Next milestone: {title}, overdue since {date}"
       },
       "projectRowTasks": {
         "daBoEpicKhoiDu": "Removed epic “{label}” from the project",
