@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
@@ -18,6 +18,8 @@ interface ConfirmDialogProps {
   busyLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Nội dung thêm giữa lời mô tả và 2 nút (vd công tắc tuỳ chọn). */
+  children?: ReactNode;
 }
 
 export function ConfirmDialog({
@@ -31,6 +33,7 @@ export function ConfirmDialog({
   busyLabel,
   onConfirm,
   onCancel,
+  children,
 }: ConfirmDialogProps) {
   const t = useTranslations("components.ui.confirmDialog");
   const confirmLabel = confirmLabelProp ?? t("xacNhan");
@@ -81,6 +84,7 @@ export function ConfirmDialog({
         {description && (
           <p id={descriptionId} className="mt-1.5 whitespace-pre-line text-[13px] leading-relaxed text-slate-500">{description}</p>
         )}
+        {children}
         <div className="mt-5 flex items-center justify-end gap-2">
           <Button ref={cancelButtonRef} variant="ghost" size="sm" onClick={onCancel} disabled={busy}>{cancelLabel}</Button>
           <Button

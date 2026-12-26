@@ -1199,6 +1199,11 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   coFreelancerDaBi: "Có freelancer đã bị ẩn — bỏ chọn rồi lưu lại",
   thongTinFreelancerQua: "Thông tin freelancer quá dài — rút gọn rồi lưu lại",
   spaceNayKhongGiao: "Space này không giao việc cho Agent — chỉ space OGS mới chọn được Agent",
+  // OGS-297 — duyệt góp ý (lib/feedback-approve-model.ts) + chỉ CEO / Admin chọn Agent (lib/system-users-server.ts).
+  spaceChuaCoLoaiTaskHayStory: "Space này chưa có loại Task hay Story — nhờ Admin thêm loại việc cho space rồi duyệt lại",
+  agentDevChuaLaThanhVien: "Agent Dev chưa là thành viên space này — Admin thêm Agent Dev vào space rồi duyệt lại",
+  chiCeoAdminGiaoAgentDev: "Chỉ CEO hoặc Admin giao việc cho Agent Dev",
+  chiCeoAdminGiaoAgent: "Chỉ CEO hoặc Admin giao việc cho Agent",
   // Nút Hoàn thành 1 chạm (OGS-136 — src/lib/complete-task-model.ts COMPLETE_TASK_MSG).
   chiNguoiLamNguoiPhuTrach: "Chỉ người làm, người phụ trách hoặc quản trị viên được hoàn thành việc này",
   viecCuaAgentDiTheoDayChuyen: "Việc của Agent đi theo dây chuyền agent — không hoàn thành từ nút này",
