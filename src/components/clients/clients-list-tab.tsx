@@ -3,16 +3,13 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download, Plus, Search } from "lucide-react";
-import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-import { exportCustomers } from "@/actions/crm-customer-excel";
-import { downloadXlsx, exportFileName } from "@/components/crm/customer-excel-client";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { CustomSelect } from "@/components/custom-select";
 import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
 import { ClientTag, ClientsCard, ClientsTable, type ClientsColumn } from "@/components/clients/clients-ui";
-import { actionErrorMessage } from "@/lib/action-error";
+import { ClientsExportDialog } from "@/components/clients/clients-export-dialog";
 import { CLIENT_STATUSES } from "@/lib/crm/client-status-model";
 import {
   DEFAULT_CLIENT_LIST_STATUS,
@@ -41,6 +38,8 @@ import { cn } from "@/lib/utils";
 // OGS-299: bảng cột gọn — Khách (tên đậm, mã CUS nhỏ xám ngay dưới) · Trạng thái · PIC; máy tính thêm Ngành · Số nhãn · Dự án đang chạy.
 // Tiêu đề cột dính khi cuộn, bấm tiêu đề để sắp xếp (lần 1 tăng, lần 2 giảm). Ô Trạng thái mặc định "Đang theo dõi" (ẩn Ngưng hoạt động / Đã
 // hủy); chưa bấm cột nào thì Ngưng hoạt động / Đã hủy xếp cuối.
+// OGS-299 (Anna chốt 26/12 18:56): Xuất Excel mở hộp chọn cột + trạng thái khách (clients-export-dialog.tsx), không còn xuất thẳng theo
+// ô Trạng thái của bảng.
 
 const GHOST =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink transition-colors hover:bg-os-page disabled:cursor-not-allowed disabled:opacity-60";
@@ -67,7 +66,7 @@ export function ClientsListTab({
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<ClientListFilter["status"]>(DEFAULT_CLIENT_LIST_STATUS);
   const [sort, setSort] = useState<ClientListSort>(null);
-  const [exporting, setExporting] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const filter: ClientListFilter = { query, status };
   const filtered = isClientListFiltered(filter);
   const shown = useMemo(() => sortClientRows(filterClientRows(rows, { query, status }), sort), [rows, query, status, sort]);
@@ -152,20 +151,6 @@ export function ClientsListTab({
     { key: "pic", header: t("pic"), sortable: true, cell: (r) => picCell(r, "max-w-[80px]") },
   ];
 
-  async function handleExport() {
-    setExporting(true);
-    try {
-      const data = await exportCustomers(spaceId, filtered ? shown.map((r) => r.id) : null);
-      await downloadXlsx(exportFileName(spaceKey), [{ name: t("sheetName"), rows: [data.headers, ...data.rows], widths: data.headers.map((h) => Math.max(12, h.length + 4)) }]);
-      toast.success(t("daXuat", { n: data.rows.length }));
-      if (data.truncated) toast.warning(t("chiXuatMotPhan"));
-    } catch (err) {
-      toast.error(actionErrorMessage(err, t("xuatKhongDuoc")));
-    } finally {
-      setExporting(false);
-    }
-  }
-
   const createLink = (className?: string) => (
     <Link href={clientsCreateHref(spaceId)} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]", className)}>
       <Plus size={14} aria-hidden />
@@ -205,9 +190,9 @@ export function ClientsListTab({
           <div className={MOBILE_FILTER.actions}>
             <div className={cn(MOBILE_FILTER.end, "sm:contents")}>
               {showExport && (
-                <button type="button" onClick={handleExport} disabled={exporting || shown.length === 0} className={cn(GHOST, "sm:ml-auto")}>
+                <button type="button" onClick={() => setExportOpen(true)} className={cn(GHOST, "sm:ml-auto")} aria-haspopup="dialog">
                   <Download size={14} aria-hidden />
-                  {exporting ? t("dangXuat") : t("xuatExcel")}
+                  {t("xuatExcel")}
                 </button>
               )}
               {/* Máy tính: nút Tạo vẫn đứng đầu thanh như cũ. */}
@@ -247,6 +232,8 @@ export function ClientsListTab({
         </p>
         {viewerKind === "finance" && <p>{t("financeChiXem")}</p>}
       </div>
+
+      {exportOpen && <ClientsExportDialog spaceId={spaceId} spaceKey={spaceKey} rows={rows} query={query} onClose={() => setExportOpen(false)} />}
     </div>
   );
 }
