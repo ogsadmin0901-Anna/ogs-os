@@ -5107,9 +5107,7 @@
         "banChuaThuocSpaceCRM": "You don't belong to any CRM space yet. Ask an administrator to add you to a CRM space to view customers.",
         "banChuaThuocSpaceDu": "You don't belong to any project space yet. Ask an administrator to add you to a space to view projects and tasks.",
         "chonSpace": "Choose space",
-        "theoTungSpaceChonSpace": "{label} by space — choose a space to open its list.",
-        "loai_SCRUM": "Scrum",
-        "loai_CRM": "CRM"
+        "theoTungSpaceChonSpace": "{label} by space — choose a space to open its list."
       },
       "dataTable": {
         "mo": "Open",
