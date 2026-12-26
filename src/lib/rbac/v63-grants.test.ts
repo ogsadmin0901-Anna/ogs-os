@@ -14,6 +14,7 @@ import {
   V63_PERMISSION_KEYS,
   V63_ROLE_GRANTS,
   V63_MGR_EXTRA_GRANTS,
+  V63_CEO_RADAR_GRANTS,
   type PermissionKey,
 } from "./catalog";
 import { hasPermission, mergePermissionKeys, type UserGrants } from "./permission-model";
@@ -52,7 +53,9 @@ test("5 role v63_* có trong SYSTEM_ROLES + DEFAULT_ROLE_GRANTS; mọi khoá c�
     const hubDelete = (HUB_DELETE_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
     // OGS-272: + Vận hành thương mại cho Quản lý kinh doanh (file SQL riêng của OGS-272).
     const mgrExtra = key === "v63_mgr" ? V63_MGR_EXTRA_GRANTS : [];
-    assert.deepEqual(DEFAULT_ROLE_GRANTS[key], [...V63_ROLE_GRANTS[key], ...account, ...ot, ...ceoHub, ...recon, ...hubDelete, ...mgrExtra]);
+    // OGS-303: + ceo.radar cho CEO V6.3 (file SQL riêng của OGS-303).
+    const radar = (V63_CEO_RADAR_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
+    assert.deepEqual(DEFAULT_ROLE_GRANTS[key], [...V63_ROLE_GRANTS[key], ...account, ...ot, ...ceoHub, ...recon, ...hubDelete, ...radar, ...mgrExtra]);
     for (const k of V63_ROLE_GRANTS[key]) assert.ok(catalog.has(k), `${key}: ${k}`);
   }
   for (const k of V63_PERMISSION_KEYS) assert.ok(catalog.has(k), k);

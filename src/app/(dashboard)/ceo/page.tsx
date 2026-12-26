@@ -2,10 +2,9 @@ import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { vnToday } from "@/lib/calendar-time";
 import { CEO_TABS_UNDER_CONSTRUCTION } from "@/lib/ceo/goal-business-model";
-import { bizMessages, fillTemplate } from "@/lib/ceo/goal-business-i18n";
+import { bizMessages } from "@/lib/ceo/goal-business-i18n";
 import { getBizLocale } from "@/lib/ceo/goal-business-server";
-import { CEO_GOALS_YEAR } from "@/lib/ceo/ceo-goal-cards-model";
-import { CeoGoalsTab, CeoGoalsTabSkeleton } from "@/components/ceo/ceo-goals-tab";
+import { CeoRadarSkeleton, CeoRadarTab } from "@/components/ceo/radar/ceo-radar-tab";
 import { CeoTasksTab } from "@/components/ceo/ceo-tasks-tab";
 import { CeoAiTab } from "@/components/ceo/ceo-ai-tab";
 import { requirePermissionOrForbidden } from "@/lib/rbac/forbidden";
@@ -25,7 +24,7 @@ import { canLockOtPeriod } from "@/lib/attendance/ot-model";
 import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 
 // Tổng quan CEO = mục menu "CEO Overview" của V6.3 (OGS-188): 6 tab theo Mockup V6.3 — Mục tiêu kinh doanh (mặc định, /ceo hoặc
-// ?tab=goals) · Điều hành (?tab=ops — OGS-190) · Client Overview (?tab=clients — OGS-190) · Tasks Performance (?tab=tasks — OGS-191) ·
+// ?tab=goals — OGS-303: màn CEO Radar, chỉ CEO V6.3) · Điều hành (?tab=ops — OGS-190) · Client Overview (?tab=clients — OGS-190) · Tasks Performance (?tab=tasks — OGS-191) ·
 // AI-Powered Management (?tab=ai — OGS-192) · Chấm công & OT (?tab=attendance — OGS-193: dùng chung màn Báo cáo OtReportPanel của
 // /attendance; API báo cáo / xuất tự kiểm quyền OGS-195, nút Khoá kỳ chỉ People). ?tab= lạ → Mục tiêu kinh doanh; link cũ không có tab mà mang bộ lọc của tab
 // Điều hành (?from=…, ?month=…) → Điều hành (resolveCeoTab).
@@ -41,17 +40,14 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   const locale = await getBizLocale();
   const bt = bizMessages(locale);
 
-  // Tab "Mục tiêu kinh doanh" (OGS-188): thanh tab hiện ngay; phần số tải trong Suspense (khung chờ không có số).
+  // Tab "Mục tiêu kinh doanh" = màn CEO Radar (OGS-303, thay 4 thẻ năm của OGS-188): thanh tab hiện ngay; CHỈ CEO V6.3 (khoá ceo.radar,
+  // Admin cũng bị chặn) — CeoRadarTab kiểm quyền trước khi nạp số, không có quyền → "Không có quyền". Phần số tải trong Suspense.
   if (tab === "goals") {
     return (
       <div className="space-y-5 animate-fade-in">
-        <CeoHeader
-          subtitle={fillTemplate(bt.header.goalsSubtitle, { year: CEO_GOALS_YEAR, prior: CEO_GOALS_YEAR - 1 })}
-          active="goals"
-          locale={locale}
-        />
-        <Suspense fallback={<CeoGoalsTabSkeleton label={bt.loading} />}>
-          <CeoGoalsTab session={session} locale={locale} />
+        <CeoHeader subtitle={bt.header.radarSubtitle} active="goals" locale={locale} />
+        <Suspense fallback={<CeoRadarSkeleton label={bt.radarLoading} />}>
+          <CeoRadarTab session={session} params={params} />
         </Suspense>
       </div>
     );

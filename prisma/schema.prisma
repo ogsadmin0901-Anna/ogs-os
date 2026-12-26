@@ -7551,6 +7551,43 @@ model CeoAlertView {
   @@map("ceo_alert_views")
 }
 
+/// Cài đặt CEO Radar (OGS-303 — tab Mục tiêu kinh doanh của Tổng quan CEO). 1 dòng chung cả công ty (id = "company"); chưa có dòng → code
+/// dùng số mặc định (DEFAULT_RADAR_SETTINGS — src/lib/ceo/radar-model.ts). Chỉ CEO V6.3 (khoá ceo.radar) đọc / sửa. JSON kiểm bằng zod.
+///  targets: { "2027": 17000000000 } · tier_thresholds: { A, B } (₫/tháng) · insurance: tỷ lệ / trần BH, công đoàn, tháng 13, nguồn, ngày
+///  hiệu lực · role_mapping: vai Radar → { levelId, jobTitleId } của HR. version tăng mỗi lần lưu (chặn 2 máy cùng sửa).
+/// updated_by_id không khoá ngoại (giữ lịch sử khi tài khoản bị xoá). DB: prisma/sql/2026-12-27-ogs303-ceo-radar.sql.
+model CeoRadarSetting {
+  id                 String   @id @default("company") @db.VarChar(30)
+  targets            Json     @db.JsonB
+  profitMarginTarget Decimal  @default(30) @map("profit_margin_target") @db.Decimal(5, 2)
+  headcountBudgetPct Decimal  @default(30) @map("headcount_budget_pct") @db.Decimal(5, 2)
+  tierThresholds     Json     @map("tier_thresholds") @db.JsonB
+  insurance          Json     @db.JsonB
+  roleMapping        Json     @map("role_mapping") @db.JsonB
+  version            Int      @default(1)
+  updatedById        String?  @map("updated_by_id") @db.VarChar(30)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("ceo_radar_settings")
+}
+
+/// Kịch bản mô phỏng của CEO Radar (OGS-303): mỗi năm tối đa 1 dòng / loại BASE | CONSERVATIVE | GROWTH. inputs = biến số mô phỏng (kiểm
+/// bằng zod — radarScenarioInputsSchema). US1 tự tạo Base bằng số giả mặc định nếu chưa có. client_request_id = mã lần bấm Lưu gần nhất
+/// (bấm 2 lần không ghi 2 lần). Chỉ CEO V6.3 đọc / sửa.
+model CeoRadarScenario {
+  id              String   @id @default(cuid(2)) @db.VarChar(30)
+  year            Int
+  kind            String   @db.VarChar(20)
+  inputs          Json     @db.JsonB
+  version         Int      @default(1)
+  clientRequestId String?  @unique @map("client_request_id") @db.VarChar(64)
+  updatedById     String?  @map("updated_by_id") @db.VarChar(30)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([year, kind])
+  @@map("ceo_radar_scenarios")
+}
+
 /// Danh mục Dịch vụ (OGS-199) — No., nhóm, tên, đơn vị, cờ External. KHÔNG có cột giá. Dữ liệu giả nạp ở
 /// prisma/sql/2026-12-23-ogs199-service-catalog-seed.sql; danh mục thật (Master Quotation tab External) Anna nạp khi nghiệm thu. Chưa có màn sửa.
 /// Dòng đơn vị "%" là dịch vụ tính theo % (không nhập số lượng — src/lib/crm/brand-brief-model.ts isPercentUnit).
