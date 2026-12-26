@@ -29,6 +29,7 @@ export default async function ProfilePage() {
   ]);
   if (!profile) return null;
   // OGS-289: "Ứng dụng đã kết nối" là chữ kỹ thuật — CEO luôn thấy, người khác chỉ thấy khi đang có kết nối (để tự ngắt).
+  // OGS-298: cùng cờ CEO cho thẻ Thông báo — chỉ CEO thấy dòng nhắc đặt khoá VAPID.
   const isCeo = await can(profile.id, CEO_CONNECTED_APPS_PERMISSION).catch(() => false);
 
   return (
@@ -44,7 +45,7 @@ export default async function ProfilePage() {
       {/* Theme theo tài khoản (OGS-184). OGS-288: bỏ thẻ Ngôn ngữ — giao diện khoá tiếng Việt. */}
       <ThemeCard initial={normalizeUiTheme(profile.uiTheme)} />
       {/* OGS-289: 1 thẻ Thông báo thay 3 thẻ cũ (trên máy, trên điện thoại + giờ yên lặng, cài đặt theo tài khoản). */}
-      <NotificationsCard userId={profile.id} initialSettings={notifySettings} initialQuiet={quietHours} />
+      <NotificationsCard userId={profile.id} initialSettings={notifySettings} initialQuiet={quietHours} isCeo={isCeo} />
       {showConnectedApps(isCeo, connections.length) && <ConnectedAppsCard initial={connections} hideWhenEmpty={!isCeo} />}
     </div>
   );

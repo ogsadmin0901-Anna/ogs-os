@@ -5299,6 +5299,8 @@
         "guiThu": "Gửi thử",
         "tatTrenMayNay": "Tắt trên máy này",
         "cachCai": "Cách cài",
+        "caiLenManHinhChinh": "Cài {appName} lên Màn hình chính để nhận thông báo trên điện thoại.",
+        "nhacDatVapid": "Máy chủ chưa đặt khoá VAPID nên chưa gửi được thông báo lên máy tính, điện thoại. Nhờ bên kỹ thuật đặt khoá.",
         "cachMoLai": "Cách mở lại",
         "anHuongDan": "Ẩn hướng dẫn",
         "daBatTrenMayNay": "Đã bật thông báo trên máy này",

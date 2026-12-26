@@ -5299,6 +5299,8 @@
         "guiThu": "Send test",
         "tatTrenMayNay": "Turn off on this device",
         "cachCai": "How to install",
+        "caiLenManHinhChinh": "Add {appName} to the Home Screen to get notifications on your phone.",
+        "nhacDatVapid": "The server has no VAPID key yet, so notifications can't reach computers or phones. Ask your technical team to set it.",
         "cachMoLai": "How to unblock",
         "anHuongDan": "Hide steps",
         "daBatTrenMayNay": "Notifications turned on for this device",
