@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { flattenKeys, normalizeLocale, pickLocale, withFallback, type MessageTree } from "./locale";
+import { flattenKeys, normalizeLocale, pickLocale, uiLocale, UI_LOCALE_LOCKED, withFallback, type MessageTree } from "./locale";
 
 // Test so khoá vi.json ↔ en.json (OGS-73 AC4): lệch khoá là CI đỏ. Khi chạy thật thiếu khoá EN thì hiện bản VI (withFallback).
 
@@ -57,7 +57,12 @@ test("flattenKeys bắt được khoá lệch", () => {
   assert.deepEqual(b, ["x.y"]);
 });
 
-test("chọn ngôn ngữ: hồ sơ thắng cookie, không có thì VI", () => {
+test("OGS-288 AC1: giao diện web luôn tiếng Việt — bỏ qua hồ sơ và cookie đã lưu \"en\"", () => {
+  assert.equal(UI_LOCALE_LOCKED, "vi");
+  assert.equal(uiLocale(), "vi");
+});
+
+test("ngôn ngữ đã lưu (chỉ API app di động): hồ sơ thắng cookie, không có thì VI", () => {
   assert.equal(pickLocale("en", "vi"), "en");
   assert.equal(pickLocale(null, "en"), "en");
   assert.equal(pickLocale(undefined, undefined), "vi");

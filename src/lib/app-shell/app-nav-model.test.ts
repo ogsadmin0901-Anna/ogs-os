@@ -144,7 +144,7 @@ test("tên mục hiện cho người dùng chỉ có chữ, không có số 01�
     "Khách hàng",
     "Dự án & Công việc",
     "Tổng quan CEO",
-    "Commerce Operations",
+    "Vận hành thương mại",
     "Báo cáo & Tài chính",
     "Nhân sự & Phân quyền",
     "Hệ thống",

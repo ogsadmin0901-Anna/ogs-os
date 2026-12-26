@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronUp,
   Keyboard,
-  Languages,
   LayoutGrid,
   LifeBuoy,
   LogOut,
@@ -26,7 +25,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-import { LanguageSwitch } from "@/components/i18n/language-switch";
 import { MenuIcon } from "@/components/menu/menu-icon";
 import { Switch } from "@/components/ui/switch";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -48,8 +46,8 @@ import { cn } from "@/lib/utils";
 //  - Máy tính / tablet: ô Account ở đáy menu trái (avatar · tên · vai trò) — bấm mở menu nổi phía trên ô; avatar ở thanh trên mở cùng
 //    menu (thả xuống). Bấm ra ngoài / Esc / chuyển trang → đóng.
 //  - Điện thoại: avatar ở thanh trên (và nút "Tài khoản" trong menu Trang chủ của thanh dưới) mở cùng menu dạng sheet từ dưới lên.
-// Mục: 7 mục chung đúng thứ tự + mục thêm theo vai (accountMenuItems — v63-frame-model.ts). Giao diện dùng đúng cột User.uiTheme và
-// action của OGS-184; Ngôn ngữ dùng nút VI | EN có sẵn (User.locale); Cài đặt thông báo dùng bảng notification_settings (OGS-180):
+// Mục: 6 mục chung đúng thứ tự + mục thêm theo vai (accountMenuItems — v63-frame-model.ts). Giao diện dùng đúng cột User.uiTheme và
+// action của OGS-184; không còn mục Ngôn ngữ (OGS-288 — khoá tiếng Việt); Cài đặt thông báo dùng bảng notification_settings (OGS-180):
 // "Chờ duyệt" luôn nhận (khoá), "Bình luận và nhắc tên" = nhóm chat (bình luận + nhắc tên). Trang cũ ngoài menu (Goals, Users, space…)
 // gom vào mục "Trang khác" (đóng sẵn) ngay trên Đăng xuất để không mất lối vào.
 
@@ -73,7 +71,6 @@ const ICON_CLASS = "shrink-0 text-os-muted";
 const ITEM_ICON: Record<AccountItemKey, LucideIcon> = {
   profile: UserRound,
   appearance: Sun,
-  language: Languages,
   notifications: BellRing,
   shortcuts: Keyboard,
   "company-settings": Building2,
@@ -112,14 +109,6 @@ export function AccountMenuPanel({ data, close, header }: { data: AccountMenuDat
               {label}
             </div>
             <ThemeChooser />
-          </div>
-        );
-      case "language":
-        return (
-          <div key={key} data-account-item={key} className="flex min-h-11 items-center gap-2.5 px-2.5 text-[14px] text-os-ink md:min-h-9 md:text-[13px]">
-            {icon}
-            {label}
-            <LanguageSwitch />
           </div>
         );
       case "notifications":
