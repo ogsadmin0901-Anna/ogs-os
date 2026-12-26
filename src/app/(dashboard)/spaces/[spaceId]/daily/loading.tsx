@@ -1,4 +1,4 @@
-// Khung chờ tab Daily (OGS-20): thanh lọc + bảng việc.
+// Khung chờ tab Daily (OGS-20). OGS-283: trang chỉ còn chuyển hướng về Backlog — giữ file để bật lại tab sau.
 export default function Loading() {
   return (
     <div className="space-y-3">
