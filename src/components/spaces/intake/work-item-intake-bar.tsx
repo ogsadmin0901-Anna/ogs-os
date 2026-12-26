@@ -41,13 +41,13 @@ export function intakeAge(tr: Translate, date: Date | string, now: number = Date
   return tr("thang", { value: Math.floor(days / MONTH_DAYS) });
 }
 
-/** Lozenge intake (cùng dạng ô trạng thái "TO DO" / "DONE"). */
+/** Lozenge intake (cùng dạng, cùng cỡ 12px với chip trạng thái ở đầu chi tiết việc — OGS-279). */
 export function IntakeLozenge({ intake, className = "" }: { intake: WorkItemIntake; className?: string }) {
   const tlIntakeHint = useTranslations("common.intake.hint");
   const tlIntakeLozenge = useTranslations("common.intake.lozenge");
   return (
     <span title={tlIntakeHint(intake)}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${INTAKE_BADGE[intake]} ${className}`}>
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-semibold ${INTAKE_BADGE[intake]} ${className}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
       {tlIntakeLozenge(intake)}
     </span>

@@ -1124,3 +1124,65 @@
 [data-ui-theme="dark"] .recharts-cartesian-grid line {
   stroke: var(--os-line);
 }
+
+/*
+ * OGS-279: thang cỡ chữ cho mọi nội dung soạn thảo (mô tả, bình luận, thảo luận lịch, tài liệu, trang công ty… — RichTextEditor gắn
+ * lớp .os-md). Tiêu đề việc (20px) luôn to nhất; trong nội dung: H1 18px > H2 16px đậm > H3 15px đậm, chữ thân 15px — cỡ cố định (px),
+ * không theo tỉ lệ em của prose (trước đây chữ thân 16px trên điện thoại → H1 ~34px). Đang soạn trên điện thoại (dưới md, lớp
+ * .os-md-edit): chữ thân 16px để iPhone không tự phóng to khi chạm ô nhập. Cùng số với bộ đọc Markdown dạng React
+ * (src/components/rich-text/md-scale.ts). Đặt trong @layer utilities, sau prose của @tailwindcss/typography → ".os-md h1" (0,1,1) thắng
+ * ":where(h1)" của prose; dòng .os-md đứng sau .prose-sm nên cỡ chữ thân 15px thắng 14px.
+ */
+@layer utilities {
+  .os-md {
+    font-size: 15px;
+    line-height: 1.6;
+    overflow-wrap: break-word;
+  }
+  .os-md h1 {
+    font-size: 18px;
+    line-height: 1.4;
+    font-weight: 700;
+    margin-top: 1.1em;
+    margin-bottom: 0.45em;
+  }
+  .os-md h2 {
+    font-size: 16px;
+    line-height: 1.4;
+    font-weight: 700;
+    margin-top: 1em;
+    margin-bottom: 0.4em;
+  }
+  .os-md :is(h3, h4, h5, h6) {
+    font-size: 15px;
+    line-height: 1.45;
+    font-weight: 700;
+    margin-top: 0.9em;
+    margin-bottom: 0.3em;
+  }
+  .os-md > :first-child {
+    margin-top: 0;
+  }
+  .os-md :is(pre, .tableWrapper) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .os-md :is(img, video) {
+    max-width: 100%;
+    height: auto;
+  }
+  @media (max-width: 767px) {
+    /* Bảng rộng hơn màn 390px → cuộn ngang trong khung, không đẩy cả trang tràn ngang. */
+    .os-md table {
+      display: block;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+    .os-md-edit {
+      font-size: 16px;
+    }
+    .os-md-edit :is(h3, h4, h5, h6) {
+      font-size: 16px;
+    }
+  }
+}

@@ -43,7 +43,7 @@ export function AiStateChip({ state, lastDevComment = null, compact = false, ste
   }
   return (
     <span title={hint} aria-label={t("giaiDoan", { text: chip.text })}
-      className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${chip.warn ? WARN_CLASS : WORK_STAGE_TONE_CLASS[chip.tone]}`}>
+      className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-semibold ${chip.warn ? WARN_CLASS : WORK_STAGE_TONE_CLASS[chip.tone]}`}>
       {dot}
       <span className="truncate">{chip.text}</span>
     </span>

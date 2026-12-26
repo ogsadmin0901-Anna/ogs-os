@@ -54,6 +54,7 @@ import {
   DEFAULT_MOBILE_CHIP,
   DEFAULT_MOBILE_FILTERS,
   DEFAULT_MOBILE_STATUS,
+  MY_WORK_MOBILE_QUERY,
   buildMobileList,
   knownProjectFilter,
   mobileChipOrDefault,
@@ -120,7 +121,7 @@ import { useOnParentClosed } from "@/components/parent-close/parent-close-store"
 // phẳng 1 dòng / việc, mặc định ẩn Xong / Huỷ / Lưu trữ (luật: src/lib/my-work-mobile-model.ts); Lịch hôm nay thu gọn dưới danh sách.
 // Điện thoại luôn tải Ngày của hôm nay (đủ mọi việc chưa xong — src/lib/my-work.ts); ?plan=week|month trên URL bị bỏ qua.
 
-const MOBILE_QUERY = "(max-width: 900px)";
+const MOBILE_QUERY = MY_WORK_MOBILE_QUERY;
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 const PRIMARY_BUTTON = `inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 ${FOCUS_RING}`;

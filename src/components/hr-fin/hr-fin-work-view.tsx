@@ -13,6 +13,7 @@ import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { resolveListState } from "@/lib/screen-state-model";
 import { useSpaceCan } from "@/components/spaces/space-permissions-context";
 import { statusBadge } from "@/lib/work-item-status";
+import type { WorkStageTone } from "@/lib/work-stage-model";
 
 type Person = { id: string; name: string; avatarUrl?: string | null };
 
@@ -32,6 +33,8 @@ export interface HrFinWorkRow {
   workItemType?: { name: string } | null;
   atRisk?: boolean;
   riskNote?: string | null;
+  /** Giai đoạn AI — Bảng bản điện thoại hiện nhãn nhỏ (OGS-281). */
+  workStage?: { label: string; tone: WorkStageTone; hint?: string } | null;
   opsGroup: "HR" | "FIN" | null;
   periodKey: string | null;
   reviewerId: string | null;

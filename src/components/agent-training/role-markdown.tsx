@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { MdBlock, MdInline } from "@/lib/agent-training/role-view";
+import { MD_SCALE, mdHeadingClass } from "@/components/rich-text/md-scale";
 
 // Hiện khung vai trò (Markdown) dễ đọc: khối đã tách sẵn (parseMarkdown — lib/agent-training/role-view.ts) dựng thành thẻ React.
 // Mọi chữ đi qua React (tự escape) — không dùng HTML thô, ký tự "<script>" trong khung vai trò hiện nguyên văn.
@@ -11,7 +12,7 @@ function Inline({ tokens }: { tokens: readonly MdInline[] }) {
         if (t.type === "text") return t.text;
         if (t.type === "code")
           return (
-            <code key={i} className="rounded bg-slate-100 px-1 py-px font-mono text-[12px] text-slate-800">
+            <code key={i} className={`rounded bg-slate-100 px-1 py-px font-mono ${MD_SCALE.small} text-slate-800`}>
               {t.text}
             </code>
           );
@@ -31,14 +32,12 @@ function Inline({ tokens }: { tokens: readonly MdInline[] }) {
   );
 }
 
-const HEADING_CLASS: Readonly<Record<number, string>> = {
-  1: "text-[15px] font-semibold text-slate-900",
-  2: "mt-5 text-[13px] font-semibold uppercase tracking-wide text-slate-800",
-};
+/** Khoảng cách trên tiêu đề (cỡ chữ theo thang chung — md-scale.ts, OGS-279). */
+const HEADING_GAP: Readonly<Record<number, string>> = { 1: "", 2: "mt-5" };
 
 /** Tiêu đề trong khung vai trò nằm dưới tiêu đề mục của trang → h3 trở xuống. */
 function Heading({ level, children }: { level: number; children: ReactNode }) {
-  const className = HEADING_CLASS[level] ?? "mt-4 text-[13px] font-semibold text-slate-800";
+  const className = `${HEADING_GAP[level] ?? "mt-4"} ${mdHeadingClass(level)} text-slate-900`;
   if (level <= 1) return <h3 className={className}>{children}</h3>;
   if (level === 2) return <h4 className={className}>{children}</h4>;
   return <h5 className={className}>{children}</h5>;
@@ -68,14 +67,14 @@ function Block({ block }: { block: MdBlock }) {
       return <hr className="border-slate-200" />;
     case "code":
       return (
-        <pre className="overflow-x-auto rounded-md border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[12px] leading-relaxed text-slate-800">
+        <pre className={`overflow-x-auto rounded-md border border-slate-200 bg-slate-50 px-3 py-2 font-mono ${MD_SCALE.small} leading-relaxed text-slate-800`}>
           {block.text}
         </pre>
       );
     case "table":
       return (
         <div className="overflow-x-auto">
-          <table className="min-w-full border-collapse text-[12px]">
+          <table className={`min-w-full border-collapse ${MD_SCALE.small}`}>
             <tbody>
               {block.rows.map((row, r) => (
                 <tr key={r} className={r === 0 ? "bg-slate-50 font-semibold text-slate-800" : undefined}>
@@ -116,7 +115,7 @@ function Block({ block }: { block: MdBlock }) {
 
 export function MarkdownBlocks({ blocks }: { blocks: readonly MdBlock[] }) {
   return (
-    <div className="space-y-2.5 text-[13px] leading-relaxed text-slate-700">
+    <div className={`min-w-0 space-y-2.5 break-words ${MD_SCALE.body} text-slate-700`}>
       {blocks.map((block, i) => (
         <Block key={i} block={block} />
       ))}
