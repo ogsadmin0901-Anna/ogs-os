@@ -34,7 +34,8 @@ import { WorkItemCodeReview } from "@/components/spaces/work-item-code-review";
 import { WorkItemHumanStep } from "@/components/spaces/work-item-human-step";
 import { AiPipelineChip } from "@/components/spaces/ai-pipeline-chip";
 import { WorkItemRiskFlag } from "@/components/spaces/work-item-risk-flag";
-import { RISK_FLAG_FIELD, RISK_NOTE_FIELD, usesRiskFlag, type RiskFlagChange } from "@/lib/work-item-risk-model";
+import { usesRiskFlag, type RiskFlagChange } from "@/lib/work-item-risk-model";
+import { historyDisplayValue, historyFieldKey } from "@/lib/work-item-history-model";
 
 const PRIORITY_LABEL = (tr: Translate): Record<string, string> => ({ CRITICAL: tr("critical"), HIGH: tr("high"), MEDIUM: tr("medium"), LOW: tr("low") });
 import { CommentsSection } from "@/components/comments-section";
@@ -487,7 +488,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         </>
       ) : (
         <button onClick={() => setEditingDescription(true)}
-          className="-mx-1 block w-[calc(100%+0.5rem)] rounded-lg border border-transparent px-2 py-2 text-left text-[13px] text-slate-700 transition-colors hover:border-slate-200 hover:bg-slate-50 min-h-[56px] max-md:text-[16px] max-md:[&_.prose]:text-[16px]">
+          className="-mx-1 block w-[calc(100%+0.5rem)] min-w-0 rounded-lg border border-transparent px-2 py-2 text-left text-[15px] text-slate-700 transition-colors hover:border-slate-200 hover:bg-slate-50 min-h-[56px]">
           {savedDescription
             ? <RichTextEditor value={savedDescription} readOnly />
             : <span className="text-slate-400">{tr("addADescription")}</span>}
@@ -542,14 +543,14 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             className="os-no-scrollbar flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2 max-md:flex-nowrap max-md:overflow-x-auto max-md:overflow-y-hidden max-md:overscroll-x-contain max-md:touch-pan-x max-md:whitespace-nowrap max-md:[&>*]:shrink-0">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-50 px-2 py-1 ring-1 ring-inset ring-slate-200">
             <WorkItemTypeIcon type={item.workItemType} size={14} />
-            <TaskCode taskCode={item.taskCode} legacy={legacyCode(spaceKey, item.taskNumber)} className="font-mono text-[12px] font-bold tracking-tight text-slate-600 md:text-[11px]" />
-            {!item.taskCode && !item.taskNumber && <span className="font-mono text-[12px] text-slate-400 md:text-[11px]">—</span>}
+            <TaskCode taskCode={item.taskCode} legacy={legacyCode(spaceKey, item.taskNumber)} className="font-mono text-[12px] font-bold tracking-tight text-slate-600" />
+            {!item.taskCode && !item.taskNumber && <span className="font-mono text-[12px] text-slate-400">—</span>}
           </span>
           {item.taskCode && item.taskNumber != null && spaceKey && (
-            <span className="text-[13px] text-slate-400 md:text-[11px]">{tlLibText("LEGACY_CODE_LABEL")}: <span className="font-mono">{legacyCode(spaceKey, item.taskNumber)}</span></span>
+            <span className="text-[12px] text-slate-400">{tlLibText("LEGACY_CODE_LABEL")}: <span className="font-mono">{legacyCode(spaceKey, item.taskNumber)}</span></span>
           )}
           {inDelivery ? (
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-semibold md:text-[11px] ${statusBadge(status)}`}>
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-semibold ${statusBadge(status)}`}>
               <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
               {tlWorkStatus(status)}
             </span>
@@ -559,12 +560,12 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
           {/* Giai đoạn việc agent làm (Chờ duyệt / Chờ phát hành… — tooltip = bước AI chi tiết), ngay cạnh status. */}
           {!isDealItem && <AiPipelineChip key={item.id} target={{ workItemId: item.id }} />}
           {priority && PRIORITY_LABEL(tr)[priority] && (
-            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold md:text-[11px] ${PRIORITY_BADGE[priority] ?? "border-slate-200 bg-slate-100 text-slate-500"}`}>{PRIORITY_LABEL(tr)[priority]}</span>
+            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold ${PRIORITY_BADGE[priority] ?? "border-slate-200 bg-slate-100 text-slate-500"}`}>{PRIORITY_LABEL(tr)[priority]}</span>
           )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <a href={`/spaces/${spaceId}/work-items/${item.id}`} target="_blank" rel="noopener noreferrer" title={tr("moTrangChiTiet")}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 px-2 py-1 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700 md:text-[11px]">
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 px-2 py-1 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700">
               {tr("moTrang")}
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7M9 7h8v8" /></svg>
             </a>
@@ -619,7 +620,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         )}
         {/* Việc PO đề xuất chờ duyệt + người xem là người duyệt → sửa / giao việc = Duyệt. */}
         <PlanEditHint workItemId={item.id} planState={(item as { planState?: string | null }).planState} />
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-slate-500">
           {inDelivery && item.sprint && !compact && (
             <span className="inline-flex items-center gap-1.5">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M2 12a10 10 0 1020 0 10 10 0 00-20 0z" /><path d="M12 6v6l4 2" /></svg>
@@ -756,7 +757,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
                   <WorkItemTypeIcon type={c.workItemType} size={14} />
                   {c.taskNumber != null && <span className="shrink-0 font-mono text-[10px] text-slate-400">{spaceKey}-{c.taskNumber}</span>}
                   <span className={`flex-1 truncate text-[12px] ${c.status === "DONE" ? "text-slate-400 line-through" : "text-slate-700"}`}>{c.title}</span>
-                  <span className={`inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${WORK_ITEM_STATUS_BADGE[c.status] ?? ""}`}>{c.status.replace(/_/g, " ")}</span>
+                  <span className={`inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${WORK_ITEM_STATUS_BADGE[c.status] ?? ""}`}>{tlWorkStatus.has(c.status) ? tlWorkStatus(c.status) : c.status.replace(/_/g, " ")}</span>
                 </ChildItemLink>
                 {c.assignee && (
                   <UserCardTrigger userId={c.assignee.id} name={c.assignee.name} className="mr-3 shrink-0">
@@ -796,12 +797,12 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
 
       {/* === Card 7: Comments === */}
       <Section title={tr("activity")}>
-        <ActivityTabs item={item} />
+        <ActivityTabs item={item} members={members} epics={epics} />
       </Section>
 
       {/* Meta footer */}
       <Section>
-        <div className="grid grid-cols-2 gap-2 text-[12px] text-slate-500">
+        <div className="grid grid-cols-2 gap-2 text-[13px] text-slate-500">
           {item.reporter && (
             <div>{tr("reporter")}
               <UserCardTrigger userId={item.reporter.id} name={item.reporter.name}><strong className="text-slate-700 hover:underline">{item.reporter.name}</strong></UserCardTrigger>
@@ -1037,7 +1038,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
       render: () => inDelivery
         ? <CustomSelect value={releaseId} onChange={setReleaseId} placeholder={tr("noRelease")}
             options={[{ value: "", label: tr("noRelease") }, ...releases.map((r) => ({ value: r.id, label: r.name }))]} />
-        : <span className="block px-2 py-1.5 text-[12px] text-slate-500 max-md:text-[14px]">{NOT_IN_DELIVERY_HINT(tr)}</span>,
+        : <span className="block px-2 py-1.5 text-[13px] text-slate-500 max-md:text-[16px]">{NOT_IN_DELIVERY_HINT(tr)}</span>,
       hasValue: () => !!releaseId,
     },
     "sys:labels": {
@@ -1051,7 +1052,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
       label: tr("product"),
       render: () => {
         const inherited = epicId && epicId === item.parent?.id ? item.parent.product : null;
-        const none = inherited ? `Theo Epic: ${inherited.name}` : epicId ? "Theo Epic" : tr("khongGan");
+        const none = inherited ? tr("theoEpicTen", { name: inherited.name }) : epicId ? tr("theoEpic") : tr("khongGan");
         return (
           <CustomSelect value={productId} onChange={onProductChange} placeholder={none}
             options={[{ value: "", label: none }, ...productOptions.map((p) => ({ value: p.id, label: p.name }))]} />
@@ -1236,8 +1237,8 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
   if (item.workItemType?.name !== "Epic" || item.canViewGoals === false) allFields = allFields.filter((f) => f.fieldKey !== "sys:goal");
   if (forceKeys) allFields = forceKeys.filter((key) => !!fieldRenderers[key]).map((fieldKey) => ({ fieldKey, isFullWidth: false }));
 
-  // OGS-262: thang cỡ chữ điện thoại (dưới md) — nhãn 14px (FIELD_LABEL_CLASS), giá trị 16px (= cỡ tối thiểu của ô nhập trên iPhone để
-  // không tự phóng to), ô / nút cao 40px → mọi hàng trường cao bằng nhau. Máy tính giữ như cũ (nhãn 12px, giá trị 13–14px, ô 32px).
+  // OGS-262 / OGS-279: thang cỡ chữ điện thoại (dưới md) — nhãn 13px (FIELD_LABEL_CLASS, mọi màn), giá trị 16px (= cỡ tối thiểu của ô nhập trên iPhone để
+  // không tự phóng to), ô / nút cao 40px → mọi hàng trường cao bằng nhau. Máy tính: nhãn 13px, giá trị 13px, ô 32px.
   // [&_input]:text-[16px] thắng cỡ chữ ô tự ghi (vd ô giờ của Hạn chót text-[13px]) vì bộ chọn con cụ thể hơn 1 lớp.
   const mobileValueClass = "max-md:text-[16px] max-md:[&_button]:h-10 max-md:[&_button]:text-[16px] max-md:[&_input]:h-10 max-md:[&_input]:text-[16px]";
   // Jira-style: minimal chrome on inputs — no border/bg until hover/focus
@@ -1337,34 +1338,42 @@ const LINK_TYPE_OPTIONS = (tr: Translate) => ([
 
 // ========== Activity Tabs (Comments + History merged) ==========
 
-/** Tên hiển thị của field trong History (field không có ở đây → giữ nguyên tên cột). */
-const HISTORY_FIELD_LABEL = (tr: Translate): Record<string, string> => ({
-  intake: tr("khamPha"),
-  intakeNote: tr("lyDoGhiChuDiscovery"),
-  discoveryProject: tr("duAnDiscovery"),
-  adoptEpic: tr("epicAgentPOTaoCho"),
-  repoKeys: tr("khoMa"),
-  // Cờ rủi ro + mô tả (EXC-1786, lib/work-item-risk-model.ts).
-  [RISK_FLAG_FIELD]: tr("coRuiRo"),
-  [RISK_NOTE_FIELD]: tr("moTaRuiRo"),
-});
-
-/** Giá trị History dễ đọc: intake (mã enum) → "Cần quyết định" / "Tiếp theo" / "Để sau" / "Làm ngay" / "Không làm". */
-function historyValue(tIntake: Translate, field: string, value: string): string {
-  return field === "intake" && isWorkItemIntake(value) ? tIntake(`label.${value}`) : value;
-}
-function ActivityTabs({ item }: { item: Story }) {
+/**
+ * OGS-279: dòng lịch sử theo ngôn ngữ tài khoản — tên trường (lib/work-item-history-model.ts → components.spaces.workItemHistory), giá trị
+ * trạng thái / độ ưu tiên / người / nhóm việc đổi sang chữ dễ đọc; intake (mã enum) → "Cần quyết định" / "Tiếp theo"… Không tra được →
+ * giữ nguyên giá trị đã lưu (không sửa dữ liệu cũ).
+ */
+function ActivityTabs({ item, members, epics }: { item: Story; members: Props["members"]; epics: Props["epics"] }) {
   const locale = useAppLocale();
   const tr = useTranslations("components.spaces.workItemDetailPanel");
+  const th = useTranslations("components.spaces.workItemHistory");
   const tIntake = useTranslations("common.intake");
+  const tlWorkStatus = useTranslations(workStatusNamespace(item.compactContext?.spaceType));
   const [tab, setTab] = useState<"comments" | "history" | "all">("comments");
   const activities = (item as unknown as { activities?: Array<{ id: string; field: string; oldValue: string | null; newValue: string | null; createdAt: Date; user: { id: string; name: string; avatarUrl?: string | null } }> }).activities ?? [];
+  const people = new Map<string, string>(members.map((m) => [m.id, m.name]));
+  for (const p of [item.assignee, item.reporter, item.manager]) if (p) people.set(p.id, p.name);
+  const epicTitles = new Map<string, string>(epics.map((e) => [e.id, e.title]));
+  if (item.parent) epicTitles.set(item.parent.id, item.parent.title);
+  const priorityLabels = PRIORITY_LABEL(tr);
+  const lookup = {
+    status: (v: string) => (tlWorkStatus.has(v) ? tlWorkStatus(v) : null),
+    priority: (v: string) => priorityLabels[v] ?? null,
+    person: (id: string) => people.get(id) ?? null,
+    epic: (id: string) => epicTitles.get(id) ?? null,
+  };
+  const fieldLabel = (field: string) => {
+    const key = historyFieldKey(field);
+    return key ? th(key) : field;
+  };
+  const valueText = (field: string, value: string) =>
+    field === "intake" && isWorkItemIntake(value) ? tIntake(`label.${value}`) : historyDisplayValue(field, value, lookup);
   return (
     <div>
       <div className="flex items-center gap-1 border-b border-slate-200 mb-3">
         {(["comments", "history", "all"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)}
-            className={`border-b-2 px-3 py-2 text-[12px] font-semibold transition-colors ${tab === t ? "border-blue-500 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
+            className={`border-b-2 px-3 py-2 text-[13px] font-semibold transition-colors ${tab === t ? "border-blue-500 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
             {t === "comments" ? tr("comments") : t === "history" ? tr("history", { length: activities.length }) : tr("all")}
           </button>
         ))}
@@ -1374,17 +1383,17 @@ function ActivityTabs({ item }: { item: Story }) {
         <div className="space-y-2 mt-3">
           {activities.length === 0 && <p className="py-6 text-center text-[13px] text-slate-400">{tr("noActivityYet")}</p>}
           {activities.map((a) => (
-            <div key={a.id} className="flex items-start gap-2 py-1.5 text-[12px]">
+            <div key={a.id} className="flex items-start gap-2 py-1.5 text-[13px]">
               <UserCardTrigger userId={a.user.id} name={a.user.name} className="shrink-0">
                 <UserAvatar name={a.user.name} avatarUrl={a.user.avatarUrl} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[9px] font-bold text-slate-600" />
               </UserCardTrigger>
-              <div className="flex-1 min-w-0">
+              <div className="flex-1 min-w-0 break-words">
                 <UserCardTrigger userId={a.user.id} name={a.user.name}><span className="font-medium text-slate-700 hover:underline">{a.user.name}</span></UserCardTrigger>
                 <span className="text-slate-500"> {tr("changed")} </span>
-                <span className="font-medium text-slate-700">{HISTORY_FIELD_LABEL(tr)[a.field] ?? a.field}</span>
-                {a.oldValue && <span className="text-slate-500"> {tr("from")} <span className="rounded bg-slate-100 px-1 text-slate-700 font-mono text-[11px]">{historyValue(tIntake, a.field, a.oldValue)}</span></span>}
-                {a.newValue && <span className="text-slate-500"> {tr("to")} <span className="rounded bg-blue-50 text-blue-700 px-1 font-mono text-[11px]">{historyValue(tIntake, a.field, a.newValue)}</span></span>}
-                <div className="text-[11px] text-slate-500 mt-0.5">{formatDate(a.createdAt, locale)}</div>
+                <span className="font-medium text-slate-700">{fieldLabel(a.field)}</span>
+                {a.oldValue && <span className="text-slate-500"> {tr("from")} <span className="rounded bg-slate-100 px-1 text-[12px] text-slate-700">{valueText(a.field, a.oldValue)}</span></span>}
+                {a.newValue && <span className="text-slate-500"> {tr("to")} <span className="rounded bg-blue-50 px-1 text-[12px] text-blue-700">{valueText(a.field, a.newValue)}</span></span>}
+                <div className="mt-0.5 text-[12px] text-slate-500">{formatDate(a.createdAt, locale)}</div>
               </div>
             </div>
           ))}

@@ -12,10 +12,11 @@ import type { SectionAccent } from "@/lib/section-accents";
  */
 
 /**
- * OGS-262: nhãn hàng trường của panel việc — 1 cỡ cho mọi nhãn. Điện thoại (dưới md) 14px, rộng 120px (đủ "Người phụ trách" 1 dòng);
- * máy tính 12px, rộng 110px như cũ. Giá trị trường trên điện thoại 16px (work-item-detail-panel.tsx → LayoutFields).
+ * OGS-262 / OGS-279: nhãn hàng trường của panel việc — 1 cỡ, 1 màu cho mọi nhãn, mọi màn: 13px (thang "nhãn phụ"), xám. Điện thoại
+ * (dưới md) rộng 120px (đủ "Người phụ trách" 1 dòng); máy tính rộng 110px. Giá trị trường: máy tính 13px, điện thoại 16px (cỡ tối
+ * thiểu của ô nhập trên iPhone — work-item-detail-panel.tsx → LayoutFields).
  */
-export const FIELD_LABEL_CLASS = "text-[14px] font-medium text-slate-500 md:text-[12px]";
+export const FIELD_LABEL_CLASS = "text-[13px] font-medium text-slate-500";
 export const FIELD_LABEL_WIDTH_CLASS = "w-[120px] md:w-[110px]";
 
 interface PanelSectionProps {

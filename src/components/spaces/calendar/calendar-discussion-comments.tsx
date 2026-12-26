@@ -33,6 +33,9 @@ export const RichTextView = dynamic(
   { ssr: false, loading: () => <div className="h-5 w-2/3 animate-pulse rounded bg-slate-100" /> },
 );
 
+/** OGS-279: ô nhập bình luận 16px trên điện thoại (dưới md) — dưới 16px iPhone tự phóng to màn khi chạm vào ô. */
+const COMMENT_TEXTAREA = `${TEXTAREA_CLASS} max-md:text-[16px]`;
+
 const SMALL_ACTION =
   "rounded px-1 text-[12px] font-medium text-slate-500 transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
@@ -76,7 +79,7 @@ function Composer({ onSubmit }: { onSubmit: (body: string) => Promise<boolean> }
         rows={2}
         maxLength={CALENDAR_COMMENT_MAX}
         placeholder={t("vietBinhLuan2")}
-        className={TEXTAREA_CLASS}
+        className={COMMENT_TEXTAREA}
       />
       <div className="flex items-center gap-2">
         <span className="hidden text-[11px] text-slate-500 sm:inline">{t("ctrlEnterDeGui")}</span>
@@ -135,9 +138,9 @@ function CommentItem({ comment, canEdit, canDelete, onEdit, onDelete }: CommentI
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <UserCardTrigger userId={comment.author.id} name={comment.author.name} className="min-w-0">
-            <span className="truncate text-[12px] font-semibold text-slate-800 hover:underline">{comment.author.name}</span>
+            <span className="truncate text-[13px] font-semibold text-slate-800 hover:underline">{comment.author.name}</span>
           </UserCardTrigger>
-          <span className="text-[11px] tabular-nums text-slate-500">{pending ? t("dangGui") : formatCommentTime(comment)}</span>
+          <span className="text-[13px] tabular-nums text-slate-500">{pending ? t("dangGui") : formatCommentTime(comment)}</span>
           {!pending && !editing && (canEdit || canDelete) && (
             <span className="ml-auto flex items-center gap-1">
               {canEdit && (
@@ -166,7 +169,7 @@ function CommentItem({ comment, canEdit, canDelete, onEdit, onDelete }: CommentI
               rows={2}
               maxLength={CALENDAR_COMMENT_MAX}
               autoFocus
-              className={TEXTAREA_CLASS}
+              className={COMMENT_TEXTAREA}
             />
             <div className="flex justify-end gap-1.5">
               <button type="button" onClick={cancel} className={`${BTN_SECONDARY} h-8`}>
@@ -178,11 +181,11 @@ function CommentItem({ comment, canEdit, canDelete, onEdit, onDelete }: CommentI
             </div>
           </div>
         ) : comment.format === "html" ? (
-          <div className="mt-0.5 break-words text-[13px] text-slate-700">
+          <div className="mt-0.5 min-w-0 break-words text-[15px] text-slate-700">
             <RichTextView value={comment.body} />
           </div>
         ) : (
-          <p className="mt-0.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-slate-700">{comment.body}</p>
+          <p className="mt-0.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-slate-700">{comment.body}</p>
         )}
       </div>
       <ConfirmDialog
