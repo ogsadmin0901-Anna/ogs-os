@@ -2,15 +2,12 @@
 
 import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from "react";
 import { collectWorkStages, type WorkStageView } from "@/lib/work-stage-model";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import { toastActionError } from "@/lib/toast-helpers";
-import { UserAvatar } from "@/components/ui/user-avatar";
-import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
 import { createWorkItem, updateWorkItem, updateSubtask, getWorkItem, bulkMoveToSprintAction, bulkUpdateStatusAction, reorderBacklog, moveAndReorderBacklog } from "@/actions/work-items";
-import { moveToSprint, completeSprint, startSprint, deleteSprint } from "@/actions/sprints";
+import { moveToSprint, completeSprint, startSprint } from "@/actions/sprints";
 import { Input } from "@/components/ui/input";
 import { SidePanel } from "@/components/side-panel";
 // Lazy — pulls the @tiptap rich-text editor; only mounts inside the side panel after fetch.
@@ -21,31 +18,31 @@ import { BacklogRow } from "@/components/spaces/backlog-row";
 import { EpicPickerMenu } from "@/components/spaces/epic-picker-menu";
 import { QuickCreateTypePicker } from "@/components/spaces/quick-create-type-picker";
 import { BacklogFilterBar } from "@/components/spaces/backlog-filter-bar";
-import { SprintGoalText } from "@/components/spaces/sprint-goal-text";
+import { SpaceWorkFilterBar, WorkFilterSection } from "@/components/spaces/space-work-filter-bar";
 import { SprintEditDialog } from "@/components/spaces/sprint-edit-dialog";
 import { SprintCreateInline } from "@/components/spaces/sprint-create-inline";
 import { SprintBulkCreateDialog } from "@/components/spaces/sprint-bulk-create-dialog";
 import { useBacklogFilters } from "@/hooks/use-backlog-filters";
 import { useBulkDelete } from "@/components/spaces/use-bulk-delete";
 import { useSpaceCan, useSpaceCanOn, type ItemOwners } from "@/components/spaces/space-permissions-context";
-import { collectAssignees, collectManagers, collectProducts, countActiveFilters, matchesBacklogFilters, NO_PRODUCT, type BacklogFilters } from "@/lib/backlog-filter";
+import { ALL, collectAssignees, collectManagers, collectProducts, countActiveFilters, matchesBacklogFilters, NO_PRODUCT, NO_SPRINT, type BacklogFilters } from "@/lib/backlog-filter";
+import { groupWorkByProject, projectOfEpicMap } from "@/lib/space-work-filter";
+import { vnToday } from "@/lib/calendar-time";
 import { sprintStartState } from "@/lib/sprint-naming";
 import { openSprints } from "@/lib/backlog-sections";
 import { agentsLast, withAgentFlags } from "@/lib/people-options";
 import { managerIdForCreate, NewItemManagerPicker } from "@/components/spaces/work-item-manager-field";
 import { usesManager } from "@/lib/work-item-manager-model";
-import { WORK_ITEM_STATUSES, isClosedStatus, statusBadge } from "@/lib/work-item-status";
+import { WORK_ITEM_STATUSES, statusBadge } from "@/lib/work-item-status";
 import { useTranslations } from "next-intl";
-import { useFormat } from "@/components/i18n/use-format";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { resolveListState } from "@/lib/screen-state-model";
-import type { BoundFormat } from "@/lib/locale-format";
 import { QuickCreateExtraSection } from "@/components/quick-create/quick-create-extra-fields";
 import { compactFormActive, compactToggleKind, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInput, type QuickCreateExtra } from "@/lib/quick-create-extra";
 import { AssigneeKindSwitch, WorkKindGroupHeader, workKindEmptyText } from "@/components/work-kind/assignee-kind-switch";
 import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
-import { countByWorkKind, splitByWorkKind, WORK_KIND_GROUPS, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
+import { countByWorkKind, defaultAssigneeKind, splitByWorkKind, WORK_KIND_GROUPS, type AssigneeKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
 
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface Story extends ItemOwners {
@@ -103,13 +100,10 @@ function formatEstimate(hours: number | null): string {
   return `${hours}h`;
 }
 
-/** Ngày đầu / cuối sprint theo ngôn ngữ: VI "09/12" · EN "Dec 9" (giờ VN). */
-function formatSprintDate(d: Date | string | null, fmt: BoundFormat): string {
-  if (!d) return "";
-  return fmt.dayMonth(d);
-}
+/** OGS-284: cách nhóm của Danh sách (mặc định theo Dự án). */
+type ListGroupMode = "project" | "epic" | "none";
 
-export function SpaceBacklog({ workItems, sprints, members, epics, releases, workItemTypes = [], stages = [], customers = [], spaceId, spaceKey, currentUserId = null, initialFilters, projects = [], workKind = null, spaceType = null, viewerIsAdmin = false }: {
+export function SpaceBacklog({ workItems, sprints, members, epics, releases, workItemTypes = [], stages = [], customers = [], spaceId, spaceKey, currentUserId = null, initialFilters, projects = [], workKind = null, spaceType = null, viewerIsAdmin = false, projectMode = false }: {
   workItems: Story[]; sprints: Sprint[]; members: Member[]; epics: Epic[]; releases: Release[];
   workItemTypes?: WorkItemType[];
   /** Space CRM: pipeline stage (backlog chia mục theo stage) + khách hàng (ô Customer của deal). Rỗng = space Scrum. */
@@ -126,11 +120,17 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   /** OGS-132: loại space (CRM → Task tạo mới ở form gọn) + người xem là Admin hệ thống (nút "Hiện trường nâng cao"). */
   spaceType?: string | null;
   viewerIsAdmin?: boolean;
+  /**
+   * OGS-284: tab "Danh sách" của space loại Dự án — 1 danh sách việc gọn (không còn khối sprint), bộ lọc chung SpaceWorkFilterBar (chip
+   * Tất cả · Hôm nay · Của tôi · Trễ hạn + nút Lọc), mặc định nhóm theo Dự án ("Chưa có dự án" cuối). Sprint chỉ còn là 1 bộ lọc; bắt đầu /
+   * hoàn thành / mục tiêu / tạo sprint ở menu ⋯ cạnh nút Lọc. Space CRM: false (giữ màn cũ theo giai đoạn).
+   */
+  projectMode?: boolean;
 }) {
   const tlWorkStatus = useTranslations("common.workStatus");
   const tr = useTranslations("components.spaces.spaceBacklog");
+  const tl = useTranslations("components.spaces.spaceWorkList");
   const tWorkKind = useTranslations("components.workKind");
-  const fmt = useFormat();
   const router = useRouter();
   // Nút ghi theo vai trò của space (server vẫn kiểm lại): Người xem không thấy Create / sprint actions.
   const can = useSpaceCan(spaceId);
@@ -142,7 +142,6 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   // Xoá nhiều (EXC-1729): nút Xoá chỉ hiện với người có quyền xoá — server vẫn kiểm từng việc.
   const canDeleteItems = can("issue.delete") || can("issue.delete_own");
   const canManageSprints = can("sprint.manage");
-  const canDeleteSprints = can("sprint.delete");
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(new Set());
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOverSection, setDragOverSection] = useState<string | null>(null);
@@ -236,8 +235,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   }
   const [groupByEpic, setGroupByEpic] = useState(false);
   const [groupByProject, setGroupByProject] = useState(false);
-  const [workloadSprintId, setWorkloadSprintId] = useState<string | null>(null);
-  const [includeSubtasks, setIncludeSubtasks] = useState(true);
+  // OGS-284: Danh sách mặc định nhóm theo Dự án (space chưa có dự án → không nhóm).
+  const [groupMode, setGroupMode] = useState<ListGroupMode>(projects.length > 0 ? "project" : "none");
   const [sprintMenuId, setSprintMenuId] = useState<string | null>(null);
   const [editSprint, setEditSprint] = useState<Sprint | null>(null);
   const [creatingSprint, setCreatingSprint] = useState(false);
@@ -273,6 +272,10 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   const wk = useWorkKind(workKind, "backlog", spaceId, workItems, storyAssigneeId);
   const { kind: assigneeKind, kindOf: kindOfStory } = wk;
   const isFiltering = countActiveFilters(filters) > 0 || (workKind !== null && wk.switchVisible && wk.kind !== "all");
+  // OGS-284: lọc Dự án (qua Epic cha) + chip Hôm nay / Trễ hạn (hôm nay giờ VN, tính 1 lần khi mở trang).
+  const projectOfEpic = useMemo(() => projectOfEpicMap(projects), [projects]);
+  const today = useMemo(() => vnToday(), []);
+  const matchCtx = useMemo(() => ({ projectOfEpic: projects.length > 0 ? projectOfEpic : undefined, today }), [projects.length, projectOfEpic, today]);
 
   // Sản phẩm (theo epic) + người phụ trách + loại công việc xuất hiện trong backlog (dựng bộ lọc).
   const productOptions = useMemo(() => collectProducts(workItems), [workItems]);
@@ -302,9 +305,11 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       const stageIds = new Set(stages.map((st) => st.id));
       return workItems.filter((s) => !s.stageId || stageIds.has(s.stageId));
     }
+    // OGS-284: Danh sách lọc đúng 1 sprint → mọi việc của sprint đó (kể cả sprint đã hoàn thành).
+    if (projectMode && filters.sprintId !== ALL && filters.sprintId !== NO_SPRINT) return workItems;
     const openSprintIds = new Set(activeSprints.map((sp) => sp.id));
     return workItems.filter((s) => !s.sprintId || openSprintIds.has(s.sprintId));
-  }, [stages, workItems, activeSprints]);
+  }, [stages, workItems, activeSprints, projectMode, filters.sprintId]);
 
   // Pre-aggregate estimate totals per story list once — avoids re-reducing on every
   // unrelated re-render (e.g. search keystroke). Keyed on the raw workItems data.
@@ -327,8 +332,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   }, []);
 
   const filterStoriesBase = useCallback((list: Story[]): Story[] =>
-    list.filter((s) => s.workItemType?.name.toLowerCase() !== "epic" && matchesBacklogFilters(s, filters, spaceKey)),
-  [filters, spaceKey]);
+    list.filter((s) => s.workItemType?.name.toLowerCase() !== "epic" && matchesBacklogFilters(s, filters, spaceKey, matchCtx)),
+  [filters, spaceKey, matchCtx]);
   const filterStories = useCallback((list: Story[]): Story[] => {
     const base = filterStoriesBase(list);
     return assigneeKind === "all" ? base : base.filter((s) => kindOfStory(s) === assigneeKind);
@@ -404,6 +409,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     const targetStory = workItems.find((s) => s.id === targetId);
     const draggedStory = workItems.find((s) => s.id === id);
     if (!targetStory || !draggedStory) return;
+    // OGS-284: Danh sách không còn khối sprint → kéo thả chỉ sắp lại thứ tự trong cùng sprint (đổi sprint ở trường Sprint của việc).
+    if (projectMode && draggedStory.sprintId !== targetStory.sprintId) return;
 
     const idsToMove = selectedIds.has(id) && selectedIds.size > 1 ? Array.from(selectedIds) : [id];
 
@@ -425,7 +432,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       setSelectedIds(new Set());
       router.refresh();
     } catch (err) { toastActionError(err); }
-  }, [draggingId, dropTarget, workItems, selectedIds, router]);
+  }, [draggingId, dropTarget, workItems, selectedIds, router, projectMode, tr]);
 
   async function handleCreate(sectionId: string | null) {
     if (!createTitle.trim() || quickCreateExtraBlocked(createExtra)) return;
@@ -473,13 +480,6 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   function openEditSprint(sprint: Sprint) {
     setEditSprint(sprint);
     setSprintMenuId(null);
-  }
-
-  async function handleDeleteSprint(id: string) {
-    if (!confirm(tr("confirmDeleteSprint"))) return;
-    setSprintMenuId(null);
-    try { await deleteSprint(id); toast.success(tr("sprintDeleted")); router.refresh(); }
-    catch (err) { toastActionError(err); }
   }
 
   function groupByEpicFn(list: Story[]) {
@@ -558,136 +558,38 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
   const { next: nextSprintToStart, running: runningSprint } = sprintStartState(activeSprints);
 
-  function renderSection(title: string, sectionId: string, allSectionStories: Story[], sprintId: string | null, sprint?: Sprint) {
+  // Mục theo giai đoạn của space CRM (OGS-284: space Dự án không còn khối sprint — xem renderWorkList).
+  function renderSection(title: string, sectionId: string, allSectionStories: Story[], sprintId: string | null) {
     const sectionStories = filterStories(allSectionStories);
     const totalAll = allSectionStories.length;
     const collapsed = collapsedSections.has(sectionId);
     const isOver = dragOverSection === sectionId;
     const { total: totalEstimate, done: doneEstimate } = sectionEstimate(allSectionStories);
-    const isActive = sprint?.status === "ACTIVE";
-    // Như Jira: chỉ sprint PLANNING trên cùng có "Start sprint"; đang có sprint chạy → nút tắt (mỗi space 1 sprint ACTIVE).
-    const isNextToStart = !!sprint && sprint.id === nextSprintToStart?.id;
-
-    const dateRange = sprint ? `${formatSprintDate(sprint.startDate, fmt)} – ${formatSprintDate(sprint.endDate, fmt)}` : "";
 
     return (
       <div key={sectionId}
         onDragOver={(e) => onDragOver(e, sectionId)} onDragLeave={onDragLeave} onDrop={(e) => onDrop(e, sprintId)}
-        className={`rounded-xl border transition-all ${isOver ? "border-blue-400 bg-blue-50/20 shadow-md" : isActive ? "border-blue-200/80 bg-white shadow-[0_2px_8px_-2px_color-mix(in_oklab,var(--brand-500)_12%,transparent)]" : "border-slate-200 bg-white shadow-none"}`}
-        style={isActive ? { borderLeftWidth: "3px", borderLeftColor: "var(--brand-500)" } : undefined}>
+        className={`rounded-xl border transition-all ${isOver ? "border-blue-400 bg-blue-50/20 shadow-md" : "border-slate-200 bg-white shadow-none"}`}>
 
-        {/* Section header — left column (name/dates/count/goal) flexes + wraps; right column
-            (estimates, actions, members) never shrinks. Narrow container (<42rem): right column stacks below. */}
-        <div className={`@container px-3 sm:px-4 py-2.5 sm:py-3 ${isActive ? "bg-blue-50/40" : "bg-slate-50/70"}`}>
+        {/* Section header — tên + số việc bên trái (xuống dòng được), ước lượng bên phải. Khung hẹp (<42rem): bên phải xuống dưới. */}
+        <div className="@container px-3 sm:px-4 py-2.5 sm:py-3 bg-slate-50/70">
           <div className="flex flex-col gap-2 @2xl:flex-row @2xl:items-start @2xl:gap-4">
-            {/* Left column: title + meta + goal */}
             <div className="flex min-w-0 flex-1 items-start gap-2">
               <button type="button" onClick={() => toggleSection(sectionId)} aria-expanded={!collapsed}
                 aria-label={collapsed ? tr("expandSection", { title }) : tr("collapseSection", { title })} className="mt-1 shrink-0">
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={`transition-transform text-slate-400 ${collapsed ? "" : "rotate-90"}`}><path d="M6 4L10 8L6 12" /></svg>
               </button>
-  
               <div className="min-w-0 flex-1">
                 <button type="button" onClick={() => toggleSection(sectionId)} className="flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 text-left">
                   <span className="min-w-0 text-[13px] sm:text-[14px] font-bold text-slate-900 [overflow-wrap:anywhere]">{title}</span>
-                  {sprint && <span className="whitespace-nowrap text-[11px] text-slate-400">{dateRange}</span>}
                   <span className="whitespace-nowrap text-[11px] text-slate-400">{tr("workItemsCount", { count: isFiltering ? `${sectionStories.length}/${totalAll}` : String(totalAll) })}</span>
                 </button>
-                {sprint?.goal && <SprintGoalText key={sprint.id} goal={sprint.goal} className="mt-0.5" />}
-                {sprint?.productGoals?.map((g) => (
-                  <SprintGoalText key={`${sprint.id}:${g.productId}`} goal={`${g.product.name}: ${g.goal}`} className="mt-0.5" />
-                ))}
-                {sprint && !sprint.goal && !sprint.productGoals?.length && canManageSprints && (
-                  <button type="button" onClick={() => openEditSprint(sprint)}
-                    className="mt-1.5 flex items-center gap-1 rounded border border-dashed border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-400 hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50/30 transition-colors">
-                    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
-                    {tr("addSprintGoal")}
-                  </button>
-                )}
               </div>
             </div>
-  
-            {/* Right column: estimates + actions, sprint members below */}
-            <div className="flex shrink-0 flex-col items-start gap-2 pl-5 @2xl:items-end @2xl:pl-0">
-              <div className="flex flex-wrap items-center gap-2 @2xl:flex-nowrap @2xl:gap-3">
-                <span className="whitespace-nowrap rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600" title={tr("totalEstimate")}>{formatEstimate(totalEstimate)}</span>
-                <span className="whitespace-nowrap rounded bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-700" title={tr("doneEstimate")}>{formatEstimate(doneEstimate)}</span>
-                <span className="whitespace-nowrap rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700" title={tr("remainingEstimate")}>{formatEstimate(totalEstimate - doneEstimate)}</span>
-                {isActive && canManageSprints && (
-                  <button type="button" onClick={() => handleCompleteSprint(sectionId)} className="whitespace-nowrap rounded-lg border border-blue-200 bg-white px-2 sm:px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-blue-700 hover:bg-blue-50 transition-colors">
-                    {tr("completeSprint")}
-                  </button>
-                )}
-                {isNextToStart && canManageSprints && allSectionStories.length > 0 && (
-                  <button type="button" onClick={() => handleStartSprint(sectionId)} disabled={!!runningSprint}
-                    title={runningSprint ? tr("sprintRunning", { name: runningSprint.name }) : undefined}
-                    className="whitespace-nowrap rounded-lg bg-blue-600 px-2 sm:px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-white hover:bg-blue-700 transition-colors disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">
-                    {tr("startSprint")}
-                  </button>
-                )}
-                {/* Create sprint button — on backlog header (Scrum mode only) */}
-                {!sprint && stages.length === 0 && canManageSprints && (
-                  <button onClick={() => setCreatingSprint(true)}
-                    className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 sm:px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition-colors whitespace-nowrap">
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg> {tr("createSprint")}
-                  </button>
-                )}
-                {!sprint && stages.length === 0 && canManageSprints && (
-                  <button type="button" onClick={() => setBulkSprintOpen(true)} title={tr("bulkCreateHint")}
-                    className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 sm:px-3 py-1 text-[10px] sm:text-[11px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition-colors whitespace-nowrap">
-                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" /></svg> {tr("bulkCreate")}
-                  </button>
-                )}
-                {/* "..." menu for sprint */}
-                {sprint && (canManageSprints || canDeleteSprints) && (
-                  <div className="relative">
-                    <button onClick={() => setSprintMenuId(sprintMenuId === sectionId ? null : sectionId)}
-                      className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition-colors">
-                      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13" cy="8" r="1.5" /></svg>
-                    </button>
-                    {sprintMenuId === sectionId && (
-                      <div className="absolute right-0 top-full z-30 mt-1 w-[150px] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-                        {canManageSprints && <button onClick={() => openEditSprint(sprint)} className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-slate-700 hover:bg-slate-50">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>
-                          {tr("editSprint")}
-                        </button>}
-                        {canDeleteSprints && <button onClick={() => handleDeleteSprint(sectionId)} className="flex w-full items-center gap-2 px-3 py-1.5 text-[12px] text-red-500 hover:bg-red-50">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /></svg>
-                          {tr("deleteSprint")}
-                        </button>}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-  
-              {/* Sprint member avatars + workload */}
-              {sprint && (() => {
-                const sprintMembers = new Map<string, { name: string; avatarUrl: string | null }>();
-                for (const s of allSectionStories) {
-                  if (s.assignee) sprintMembers.set(s.assignee.id, { name: s.assignee.name, avatarUrl: s.assignee.avatarUrl ?? null });
-                }
-                const memberList = Array.from(sprintMembers.entries());
-                if (memberList.length === 0) return null;
-                const shown = memberList.slice(0, 8);
-                const extra = memberList.length - 8;
-                return (
-                  <div className="flex items-center gap-1.5">
-                    <div className="flex -space-x-1">
-                      {shown.map(([id, { name, avatarUrl }]) => (
-                        <UserCardTrigger key={id} userId={id} name={name}>
-                          <UserAvatar name={name} avatarUrl={avatarUrl} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-blue-500 text-[8px] font-bold text-white" title={name} />
-                        </UserCardTrigger>
-                      ))}
-                      {extra > 0 && <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-slate-200 text-[9px] font-semibold text-slate-600">+{extra}</div>}
-                    </div>
-                    <button type="button" onClick={() => setWorkloadSprintId(workloadSprintId === sectionId ? null : sectionId)}
-                      className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-slate-100 text-slate-400 hover:bg-blue-100 hover:text-blue-600 transition-colors" title={tr("workload")} aria-label={tr("workload")}>
-                      <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13" cy="8" r="1.5" /></svg>
-                    </button>
-                  </div>
-                );
-              })()}
+            <div className="flex shrink-0 flex-wrap items-center gap-2 pl-5 @2xl:flex-nowrap @2xl:gap-3 @2xl:pl-0">
+              <span className="whitespace-nowrap rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600" title={tr("totalEstimate")}>{formatEstimate(totalEstimate)}</span>
+              <span className="whitespace-nowrap rounded bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-700" title={tr("doneEstimate")}>{formatEstimate(doneEstimate)}</span>
+              <span className="whitespace-nowrap rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700" title={tr("remainingEstimate")}>{formatEstimate(totalEstimate - doneEstimate)}</span>
             </div>
           </div>
         </div>
@@ -768,7 +670,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   }
 
   // Nút Tạo của trạng thái "Chưa có dữ liệu": mở ô tạo nhanh ở mục đầu (Việc chưa xếp, hoặc giai đoạn đầu của CRM).
-  const firstSectionId = stages.length > 0 ? `stage-${stages[0].id}` : "backlog";
+  const firstSectionId = stages.length > 0 ? `stage-${stages[0].id}` : projectMode ? "list" : "backlog";
   const openFirstQuickCreate = () => {
     setCreateSection(firstSectionId);
     setCreateTitle("");
@@ -776,23 +678,187 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     setCreateTypeId(workItemTypes[0]?.id ?? "");
   };
 
+  // ───────── OGS-284: tab Danh sách của space loại Dự án ─────────
+  const listCreateId = "list";
+  // Việc tạo nhanh ở Danh sách vào sprint đang lọc (lọc đúng 1 sprint), không thì chưa xếp sprint.
+  const listCreateSprint = filters.sprintId !== ALL && filters.sprintId !== NO_SPRINT ? filters.sprintId : null;
+  const defaultKind: AssigneeKind = workKind ? defaultAssigneeKind(workKind) : "all";
+  const kindVisible = wk.enabled && wk.switchVisible;
+  const kindChanged = kindVisible && assigneeKind !== defaultKind;
+  const kindLabel: Record<AssigneeKind, string> = { people: tWorkKind("nguoi"), agent: tWorkKind("agentAi"), all: tWorkKind("tatCa") };
+  // Nhóm theo Nhóm việc / đang lọc 1 nhóm việc → nhãn nhóm việc trên dòng trùng tiêu đề nhóm, ẩn đi.
+  const hideRowEpic = groupMode === "epic" || filters.epicId !== ALL;
+
+  function renderListRow(story: Story) {
+    return (
+      <BacklogRow key={story.id} story={story} spaceKey={spaceKey} spaceId={spaceId} epics={epics} members={members}
+        workItemTypes={workItemTypes} selected={selectedIds.has(story.id)} dragging={draggingId === story.id}
+        dropPosition={dropTarget?.id === story.id ? dropTarget.pos : null}
+        onSelect={toggleSelect} onDragStart={onDragStart} onDragEnd={onDragEnd}
+        onDragOverRow={onDragOverRow} onDropRow={onDropRow}
+        onOpenPanel={openItemPanel} onOpenSubtask={openSubtaskPanel}
+        expanded={expandedRows.has(story.id)} onToggleExpand={toggleExpand}
+        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} compact hideEpic={hideRowEpic} />
+    );
+  }
+
+  function renderListGroup(id: string, title: string, list: Story[], tone: "project" | "epic" | "none") {
+    const key = `list-${id}`;
+    const collapsed = collapsedSections.has(key);
+    return (
+      <section key={key} data-work-list-group={id}>
+        <button type="button" onClick={() => toggleSection(key)} aria-expanded={!collapsed}
+          className={`flex min-h-10 w-full items-center gap-2 border-b border-slate-100 px-3 text-left sm:px-4 ${tone === "none" ? "bg-slate-50" : tone === "epic" ? "bg-violet-50/70" : "bg-sky-50/70"}`}>
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden className={`shrink-0 text-slate-400 transition-transform ${collapsed ? "" : "rotate-90"}`}><path d="M6 4L10 8L6 12" /></svg>
+          <span className={`min-w-0 truncate text-[13px] font-semibold ${tone === "none" ? "text-slate-600" : tone === "epic" ? "text-violet-700" : "text-sky-800"}`}>{title}</span>
+          <span className="shrink-0 rounded-full bg-white/80 px-1.5 text-[11px] font-semibold tabular-nums text-slate-500">{list.length}</span>
+        </button>
+        {!collapsed && list.map(renderListRow)}
+      </section>
+    );
+  }
+
+  function renderWorkList() {
+    const list = filterStories(sectionPool);
+    let body: React.ReactNode;
+    if (groupMode === "project" && projects.length > 0) {
+      body = groupWorkByProject(list, projects, filters.projectId !== ALL).map((g) =>
+        renderListGroup(g.id, g.name ?? tl("noProject"), g.items, g.name === null ? "none" : "project"));
+    } else if (groupMode === "epic") {
+      body = groupByEpicFn(list).map((g) => renderListGroup(g.workItems[0]?.parent?.id ?? "none", g.title, g.workItems, g.workItems[0]?.parent ? "epic" : "none"));
+    } else {
+      body = list.map(renderListRow);
+    }
+    return (
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white" data-work-list>
+        {body}
+        {list.length === 0 && listState === "ready" && (
+          <p className="flex h-14 items-center justify-center text-[12px] text-slate-400">
+            {wk.enabled && assigneeKind !== "all" ? workKindEmptyText(tWorkKind, assigneeKind) : tr("noMatchingItems")}
+          </p>
+        )}
+        {createSection === listCreateId ? (
+          <form onSubmit={(e) => { e.preventDefault(); handleCreate(listCreateSprint); }} className="border-t border-slate-100 px-3 py-2">
+            <div className="flex items-center gap-2">
+              <QuickCreateTypePicker workItemTypes={workItemTypes} selectedId={createTypeId} onSelect={setCreateTypeId} spaceId={spaceId} />
+              <Input autoFocus placeholder={tr("whatNeedsToBeDone")} value={createTitle} onChange={(e) => setCreateTitle(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Escape") setCreateSection(null); }} disabled={creating}
+                className="h-8 flex-1 border-0 bg-transparent text-[13px] shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 p-0 placeholder:text-slate-400" />
+              {createUsesManager && (
+                <NewItemManagerPicker value={createManager} defaultId={currentUserId} onChange={setCreateManager} members={members} />
+              )}
+            </div>
+            <QuickCreateExtraSection className="mt-2" value={createExtra} onChange={setCreateExtra} members={members} disabled={creating} hideEstimate={createCompact} />
+            {createExtra.status === "BLOCKED" && !createExtra.blockedReason.trim() ? (
+              <p className="mt-1.5 text-[11px] text-amber-700">{tr("biChanCanLyDo")}</p>
+            ) : null}
+          </form>
+        ) : canCreateItems && (
+          <button type="button" onClick={() => { setCreateSection(listCreateId); setCreateTitle(""); setCreateExtra(EMPTY_QUICK_CREATE_EXTRA); setCreateTypeId(workItemTypes[0]?.id ?? ""); }}
+            className="flex min-h-11 w-full items-center gap-2 border-t border-dashed border-slate-200 px-4 text-[13px] font-medium text-slate-500 hover:bg-blue-50/40 hover:text-blue-600 transition-colors">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M8 3v10M3 8h10" /></svg>
+            {tr("create")}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // Menu ⋯ Sprint cạnh nút Lọc (G2): Bắt đầu / Hoàn thành / Mục tiêu sprint + Tạo sprint. Chỉ người quản lý sprint.
+  const goalSprint = runningSprint ?? nextSprintToStart ?? null;
+  const sprintMenuOpen = sprintMenuId === listCreateId;
+  const sprintMenu = projectMode && canManageSprints ? (
+    <div className="relative shrink-0">
+      <button type="button" onClick={() => setSprintMenuId(sprintMenuOpen ? null : listCreateId)} aria-haspopup="menu" aria-expanded={sprintMenuOpen}
+        aria-label={tl("sprintMenu")} title={tl("sprintMenu")}
+        className="inline-flex h-10 items-center gap-1 rounded-lg border border-os-line bg-os-surface px-2.5 text-[13px] font-medium text-os-ink hover:bg-os-page min-[901px]:h-8"
+        data-sprint-menu>
+        <span className="hidden sm:inline">{tl("sprint")}</span>
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden><circle cx="3" cy="8" r="1.5" /><circle cx="8" cy="8" r="1.5" /><circle cx="13" cy="8" r="1.5" /></svg>
+      </button>
+      {sprintMenuOpen && (
+        <>
+          <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-30 cursor-default" onClick={() => setSprintMenuId(null)} />
+          <div role="menu" className="absolute right-0 top-full z-40 mt-1 w-[240px] max-w-[calc(100vw-1.5rem)] rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+            <p className="truncate px-3 py-1.5 text-[11px] font-medium text-slate-400">
+              {runningSprint ? tl("sprintRunningNow", { name: runningSprint.name }) : tl("noRunningSprint")}
+            </p>
+            {nextSprintToStart && (
+              <button type="button" role="menuitem" disabled={!!runningSprint}
+                title={runningSprint ? tr("sprintRunning", { name: runningSprint.name }) : undefined}
+                onClick={() => { setSprintMenuId(null); void handleStartSprint(nextSprintToStart.id); }}
+                className="flex w-full items-center px-3 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400">
+                <span className="truncate">{tl("startSprintNamed", { name: nextSprintToStart.name })}</span>
+              </button>
+            )}
+            {runningSprint && (
+              <button type="button" role="menuitem" onClick={() => { setSprintMenuId(null); void handleCompleteSprint(runningSprint.id); }}
+                className="flex w-full items-center px-3 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">
+                <span className="truncate">{tl("completeSprintNamed", { name: runningSprint.name })}</span>
+              </button>
+            )}
+            {goalSprint && (
+              <button type="button" role="menuitem" onClick={() => openEditSprint(goalSprint)}
+                className="flex w-full items-center px-3 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">
+                <span className="truncate">{tl("sprintGoal", { name: goalSprint.name })}</span>
+              </button>
+            )}
+            <div role="separator" className="my-1 h-px bg-slate-100" />
+            <button type="button" role="menuitem" onClick={() => { setSprintMenuId(null); setCreatingSprint(true); }}
+              className="flex w-full items-center px-3 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">
+              {tr("createSprint")}
+            </button>
+            <button type="button" role="menuitem" title={tr("bulkCreateHint")} onClick={() => { setSprintMenuId(null); setBulkSprintOpen(true); }}
+              className="flex w-full items-center px-3 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">
+              {tr("bulkCreate")}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  ) : null;
+
   return (
     <div className="space-y-3">
-      <BacklogFilterBar {...filterState} people={assigneeOptions} managers={managerOptions} currentUserId={currentUserId}
-        products={productOptions} workTypes={workTypeOptions} releases={releases} epics={epics}
-        scrum={stages.length === 0} groupByEpic={groupByEpic} onToggleGroupByEpic={() => setGroupByEpic((g) => !g)}
-        hasProjects={projects.length > 0} groupByProject={groupByProject} onToggleGroupByProject={() => setGroupByProject((g) => !g)}
-        workStages={stageOptions} estimate={estimateTotals} />
+      {projectMode ? (
+        <SpaceWorkFilterBar {...filterState} currentUserId={currentUserId} people={assigneeOptions} managers={managerOptions ?? []}
+          products={productOptions} workTypes={workTypeOptions} releases={releases} epics={epics} sprints={sprints} projects={projects}
+          workStages={stageOptions}
+          kindSwitch={kindVisible ? <AssigneeKindSwitch value={assigneeKind} onChange={wk.setKind} counts={kindCounts} /> : null}
+          kindChip={kindChanged ? { key: "kind", label: tl("kindChip", { name: kindLabel[assigneeKind] }), onRemove: () => wk.setKind(defaultKind) } : null}
+          onClearAll={() => { filterState.clearFilters(); if (kindChanged) wk.setKind(defaultKind); }}
+          actions={sprintMenu}
+          panelExtra={
+            <WorkFilterSection label={tl("groupBy")}>
+              <div role="radiogroup" aria-label={tl("groupBy")} className="grid grid-cols-3 gap-1.5">
+                {(["project", "epic", "none"] as const).filter((m) => m !== "project" || projects.length > 0).map((m) => (
+                  <button key={m} type="button" role="radio" aria-checked={groupMode === m} onClick={() => setGroupMode(m)}
+                    className={`inline-flex h-10 items-center justify-center rounded-lg border px-2 text-[13px] font-medium ${groupMode === m ? "border-os-primary bg-os-soft text-os-primary" : "border-os-line bg-os-surface text-os-ink hover:bg-os-page"}`}>
+                    {tl(`group.${m}`)}
+                  </button>
+                ))}
+              </div>
+            </WorkFilterSection>
+          } />
+      ) : (
+        <>
+          <BacklogFilterBar {...filterState} people={assigneeOptions} managers={managerOptions} currentUserId={currentUserId}
+            products={productOptions} workTypes={workTypeOptions} releases={releases} epics={epics}
+            scrum={stages.length === 0} groupByEpic={groupByEpic} onToggleGroupByEpic={() => setGroupByEpic((g) => !g)}
+            hasProjects={projects.length > 0} groupByProject={groupByProject} onToggleGroupByProject={() => setGroupByProject((g) => !g)}
+            workStages={stageOptions} estimate={estimateTotals} />
 
-      {/* OGS-118: bộ chuyển Người | Agent AI | Tất cả — 1 hàng ngay trên danh sách, ngoài Bộ lọc. */}
-      {wk.enabled && wk.switchVisible && (
-        <AssigneeKindSwitch value={assigneeKind} onChange={wk.setKind} counts={kindCounts} />
+          {/* OGS-118: bộ chuyển Người | Agent AI | Tất cả — 1 hàng ngay trên danh sách, ngoài Bộ lọc. */}
+          {wk.enabled && wk.switchVisible && (
+            <AssigneeKindSwitch value={assigneeKind} onChange={wk.setKind} counts={kindCounts} />
+          )}
+        </>
       )}
 
       {listState === "empty" && (
         <ScreenEmpty
           title={stages.length > 0 ? tr("chuaCoDealNao") : tr("chuaCoViecNao")}
-          hint={stages.length > 0 ? tr("goiYTaoDeal") : tr("goiYTaoViec")}
+          hint={stages.length > 0 ? tr("goiYTaoDeal") : projectMode ? tl("emptyHint") : tr("goiYTaoViec")}
           action={canCreateItems ? (
             <button type="button" onClick={openFirstQuickCreate}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-blue-700">
@@ -817,7 +883,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
             {activeSprints.map((s) => (
               <button key={s.id} onClick={() => bulkMoveToSprint(s.id)} className="rounded bg-blue-600 px-2 py-1 sm:py-0.5 text-[10px] font-semibold text-white hover:bg-blue-700 min-h-[28px] sm:min-h-0">{s.name}</button>
             ))}
-            <button onClick={() => bulkMoveToSprint(null)} className="rounded bg-slate-600 px-2 py-1 sm:py-0.5 text-[10px] font-semibold text-white hover:bg-slate-700 min-h-[28px] sm:min-h-0">{tr("backlog")}</button>
+            <button onClick={() => bulkMoveToSprint(null)} className="rounded bg-slate-600 px-2 py-1 sm:py-0.5 text-[10px] font-semibold text-white hover:bg-slate-700 min-h-[28px] sm:min-h-0">{projectMode ? tl("noSprint") : tr("backlog")}</button>
           </div>
           <div className="hidden sm:block h-4 w-px bg-blue-200" />
           <div className="flex flex-wrap items-center gap-1.5">
@@ -850,14 +916,11 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         </>
       )}
 
-      {/* Scrum: sprint sections */}
-      {listState !== "no-results" && stages.length === 0 && activeSprints.map((sprint) => {
-        const sprintStories = workItems.filter((s) => s.sprintId === sprint.id);
-        return renderSection(sprint.name, sprint.id, sprintStories, sprint.id, sprint);
-      })}
+      {/* OGS-284: space loại Dự án — 1 danh sách gọn, nhóm theo Dự án (sprint chỉ còn là bộ lọc). */}
+      {projectMode && stages.length === 0 && (listState === "ready" || createSection === listCreateId) && renderWorkList()}
 
-      {/* Backlog section */}
-      {listState !== "no-results" && stages.length === 0 && renderSection(tr("backlog"), "backlog", backlogStories, null)}
+      {/* Space không có giai đoạn mà không phải space Dự án (dự phòng) — 1 mục Việc chưa xếp như cũ. */}
+      {listState !== "no-results" && !projectMode && stages.length === 0 && renderSection(tr("backlog"), "backlog", backlogStories, null)}
 
       {/* Create sprint inline form — tên + ngày điền sẵn theo sprint cuối (sửa được) */}
       {creatingSprint && (
@@ -899,10 +962,11 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
             </div>
           );
         })() : panelItem ? (() => {
-          const item = panelItem as unknown as { id: string; taskNumber: number | null; workItemType: { id: string; name: string; color: string; icon: string } | null; parent: { id: string; title: string; taskNumber: number | null } | null };
+          const item = panelItem as unknown as { id: string; taskNumber: number | null; taskCode?: string | null; workItemType: { id: string; name: string; color: string; icon: string } | null; parent: { id: string; title: string; taskNumber: number | null; taskCode?: string | null } | null };
           const parent = item.parent;
-          const epicKey = parent?.taskNumber && spaceKey ? `${spaceKey}-${parent.taskNumber}` : null;
-          const itemKey = item.taskNumber && spaceKey ? `${spaceKey}-${item.taskNumber}` : null;
+          // OGS-284: space Dự án không hiện mã cũ (KEY-n) — chỉ mã TASK, nhỏ, trong chi tiết việc.
+          const epicKey = projectMode ? (parent?.taskCode ?? null) : parent?.taskNumber && spaceKey ? `${spaceKey}-${parent.taskNumber}` : null;
+          const itemKey = projectMode ? (item.taskCode ?? null) : item.taskNumber && spaceKey ? `${spaceKey}-${item.taskNumber}` : null;
           return (
             <div className="flex items-center gap-1.5 text-[12px]">
               {parent ? (
@@ -962,118 +1026,6 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         ) : null}
       </SidePanel>
 
-      {/* Workload modal */}
-      {workloadSprintId && (() => {
-        const sprint = activeSprints.find((s) => s.id === workloadSprintId);
-        if (!sprint) return null;
-        const sprintStories = workItems.filter((s) => s.sprintId === workloadSprintId);
-
-        // Group by assignee
-        const assigneeMap = new Map<string, { name: string; avatarUrl: string | null; workItems: number; subtasks: number; totalEst: number; remainEst: number }>();
-        for (const s of sprintStories) {
-          const aId = s.assignee?.id ?? "__unassigned";
-          const aName = s.assignee?.name ?? tr("unassigned");
-          const prev = assigneeMap.get(aId) ?? { name: aName, avatarUrl: s.assignee?.avatarUrl ?? null, workItems: 0, subtasks: 0, totalEst: 0, remainEst: 0 };
-          prev.workItems += 1;
-          prev.subtasks += s._count.subtasks;
-          prev.totalEst += s.estimate ?? 0;
-          if (!isClosedStatus(s.status)) prev.remainEst += s.estimate ?? 0;
-          if (includeSubtasks) {
-            for (const sub of s.subtasks) {
-              prev.totalEst += sub.estimate ?? 0;
-              if (!isClosedStatus(sub.status)) prev.remainEst += sub.estimate ?? 0;
-            }
-          }
-          assigneeMap.set(aId, prev);
-        }
-        const rows = Array.from(assigneeMap.entries()).sort((a, b) => b[1].workItems - a[1].workItems);
-        const totals = rows.reduce((acc, [, r]) => ({ workItems: acc.workItems + r.workItems, subtasks: acc.subtasks + r.subtasks, totalEst: acc.totalEst + r.totalEst, remainEst: acc.remainEst + r.remainEst }), { workItems: 0, subtasks: 0, totalEst: 0, remainEst: 0 });
-
-        return createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={() => setWorkloadSprintId(null)}>
-            <div className="w-full max-w-[560px] max-h-[85vh] overflow-auto rounded-xl bg-white shadow-2xl border border-slate-200" onClick={(e) => e.stopPropagation()}>
-              {/* Header */}
-              <div className="flex items-start justify-between px-6 pt-5 pb-3">
-                <div>
-                  <h2 className="text-[16px] font-bold text-slate-900">{tr("workloadByAssignee")}</h2>
-                  <p className="mt-0.5 text-[13px] text-slate-500">{sprint.name}</p>
-                </div>
-                <button onClick={() => setWorkloadSprintId(null)} className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-                </button>
-              </div>
-
-              {/* Toggle */}
-              <div className="px-6 pb-4">
-                <button onClick={() => setIncludeSubtasks(!includeSubtasks)} className="flex items-center gap-2.5">
-                  <span className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${includeSubtasks ? "bg-green-500" : "bg-slate-300"}`}>
-                    <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${includeSubtasks ? "translate-x-4" : "translate-x-0.5"}`} />
-                  </span>
-                  <span className="text-[13px] text-slate-600">{tr("includeSubtasks")}</span>
-                </button>
-              </div>
-
-              {/* Content */}
-              <div className="px-6 pb-2">
-                {rows.length === 0 ? (
-                  <div className="py-10 text-center">
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" className="mx-auto mb-3 text-slate-300" strokeLinecap="round">
-                      <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />
-                    </svg>
-                    <p className="text-[14px] font-medium text-slate-500">{tr("noTasksInSprint")}</p>
-                    <p className="mt-1 text-[12px] text-slate-400">{tr("dragTasksHint")}</p>
-                  </div>
-                ) : (
-                  <table className="w-full">
-                    <thead>
-                      <tr className="border-b-2 border-slate-200">
-                        <th className="pb-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400">{tr("colAssignee")}</th>
-                        <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-16">{tr("colTasks")}</th>
-                        {includeSubtasks && <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-16">{tr("colSubtasks")}</th>}
-                        <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-20">{tr("colEstimate")}</th>
-                        <th className="pb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 w-20">{tr("colRemaining")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map(([id, row]) => (
-                        <tr key={id} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
-                          <td className="py-3">
-                            <UserCardTrigger userId={id === "__unassigned" ? null : id} name={row.name} className="group/user flex min-w-0 items-center gap-2.5">
-                              <UserAvatar name={row.name} avatarUrl={row.avatarUrl} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${id === "__unassigned" ? "bg-slate-400" : "bg-blue-500"}`} />
-                              <span className={`text-[13px] font-medium text-slate-800 ${id === "__unassigned" ? "" : "group-hover/user:underline"}`}>{row.name}</span>
-                            </UserCardTrigger>
-                          </td>
-                          <td className="text-center text-[13px] font-semibold text-slate-700">{row.workItems}</td>
-                          {includeSubtasks && <td className="text-center text-[13px] text-slate-500">{row.subtasks}</td>}
-                          <td className="text-center"><span className="inline-flex rounded-md bg-blue-50 px-2 py-0.5 text-[12px] font-semibold text-blue-700">{formatEstimate(row.totalEst)}</span></td>
-                          <td className="text-center"><span className="inline-flex rounded-md bg-amber-50 px-2 py-0.5 text-[12px] font-semibold text-amber-700">{formatEstimate(row.remainEst)}</span></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="border-t-2 border-slate-300">
-                        <td className="py-3 text-[13px] font-bold text-slate-900">{tr("total")}</td>
-                        <td className="text-center text-[13px] font-bold text-slate-900">{totals.workItems}</td>
-                        {includeSubtasks && <td className="text-center text-[13px] font-bold text-slate-900">{totals.subtasks}</td>}
-                        <td className="text-center"><span className="inline-flex rounded-md bg-blue-100 px-2 py-0.5 text-[12px] font-bold text-blue-800">{formatEstimate(totals.totalEst)}</span></td>
-                        <td className="text-center"><span className="inline-flex rounded-md bg-amber-100 px-2 py-0.5 text-[12px] font-bold text-amber-800">{formatEstimate(totals.remainEst)}</span></td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="flex justify-end border-t border-slate-100 px-6 py-3">
-                <button onClick={() => setWorkloadSprintId(null)}
-                  className="rounded-lg bg-blue-600 px-5 py-2 text-[13px] font-semibold text-white hover:bg-blue-700 transition-colors">
-                  {tr("close")}
-                </button>
-              </div>
-            </div>
-          </div>, document.body
-        );
-      })()}
     </div>
   );
 }

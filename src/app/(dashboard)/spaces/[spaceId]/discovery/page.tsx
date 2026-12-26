@@ -15,6 +15,7 @@ import { spaceProjectOptions } from "@/lib/discovery-info";
 import { WorkItemIntakeView } from "@/components/spaces/intake/work-item-intake-view";
 import { DiscussionProposals } from "@/components/discussion/discussion-proposals";
 import { DISCUSSION_PARAM } from "@/lib/discussion/ui-helpers";
+import { discoveryRedirectHref, isProjectSpaceType } from "@/lib/space-work-filter";
 
 // Tab Discovery (docs/_handoff-2026-10-21/feature-decisions-2026-10-21.md): đề xuất User Story + quyết định làm / không
 // làm, như một Backlog riêng. Chỉ space SCRUM; ?state=proposed|next|later|accepted|declined + bộ lọc kiểu Backlog trên URL.
@@ -31,6 +32,12 @@ export default async function SpaceDiscoveryPage({
   const session = await requireAuth();
   if (!(await canAccessSpace(session, spaceId))) notFound();
   const space = await db.space.findUnique({ where: { id: spaceId }, select: { key: true, type: true } });
+  // OGS-284: tab Khám phá đã ẩn — link cũ của tab (không trỏ vào 1 mục / nhóm việc / phiên trao đổi) về tab Danh sách, giữ lọc chung.
+  // Link từ thẻ Lộ trình / panel nhóm việc (?epic=, ?state=) và ?discussion= vẫn mở trang này để quyết định đề xuất.
+  if (space && isProjectSpaceType(space.type)) {
+    const listHref = discoveryRedirectHref(spaceId, sp);
+    if (listHref) redirect(listHref);
+  }
   if (!space || space.type !== DISCOVERY_SPACE_TYPE) notFound();
   // Space có bảng Feedback (QMSDEV, Execution…): tab Discovery là trang Feedback.
   // Giữ `?discussion=` (link phiên trao đổi với Claude) → bảng Feedback mở sẵn hộp duyệt.

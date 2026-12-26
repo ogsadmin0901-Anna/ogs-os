@@ -10008,7 +10008,8 @@
         "thaoTacAria": "Actions for {title}",
         "chuyenSang": "Move to…",
         "moChiTiet": "Open task details",
-        "goiYTaoViec": "Tap + to create a task. Change status with the ⋯ button on each row."
+        "goiYTaoViec": "Tap + to create a task. Change status with the ⋯ button on each row.",
+        "chiaTheoNguoiHint": "One row per person"
       },
       "spaceDaily": {
         "locBang": "Filter daily work",
@@ -10766,6 +10767,70 @@
         "daLuu": "Repeat schedule saved",
         "daDungToast": "Repeat stopped. Tasks already created stay as they are.",
         "khongLuuDuoc": "Could not save the repeat schedule"
+      },
+      "spaceWorkFilterBar": {
+        "filterAria": "Filter work",
+        "filter": "Filter",
+        "filterTitle": "Filters",
+        "countAria": "{count} filters on",
+        "presetsAria": "Quick views",
+        "preset": {
+          "all": "All",
+          "today": "Today",
+          "mine": "Mine",
+          "overdue": "Overdue"
+        },
+        "presetHint": {
+          "today": "Open work due today",
+          "mine": "Work I manage",
+          "overdue": "Open work past its due date"
+        },
+        "activeAria": "Active filters",
+        "removeChip": "Remove filter {name}",
+        "chip": "{label}: {value}",
+        "more": "{value} +{count}",
+        "clear": "Clear filters",
+        "done": "Done",
+        "searchInList": "Search…",
+        "pic": "PIC",
+        "manager": "Manager",
+        "project": "Project",
+        "stage": "Stage",
+        "workType": "Work type",
+        "version": "Version",
+        "epic": "Work group",
+        "sprint": "Sprint",
+        "product": "Product",
+        "kind": "People / AI agent",
+        "all": "All",
+        "me": "{name} (me)",
+        "unassigned": "Unassigned",
+        "notSet": "Not set",
+        "noProject": "No project",
+        "noSprint": "Not in a sprint",
+        "noProduct": "No product",
+        "noAgentStage": "Regular work (no agent)",
+        "sprintActive": "{name} (running)",
+        "sprintDone": "{name} (done)"
+      },
+      "spaceWorkList": {
+        "noProject": "No project",
+        "noSprint": "Not in a sprint",
+        "sprint": "Sprint",
+        "sprintMenu": "Sprint actions",
+        "sprintRunningNow": "Running: {name}",
+        "noRunningSprint": "No sprint running",
+        "startSprintNamed": "Start sprint {name}",
+        "completeSprintNamed": "Complete sprint {name}",
+        "sprintGoal": "Sprint goal: {name}",
+        "kindChip": "Done by: {name}",
+        "groupBy": "Group by",
+        "group": {
+          "project": "Project",
+          "epic": "Work group",
+          "none": "None"
+        },
+        "emptyHint": "Create the first work item. Put work into a project through its work group, and into a sprint with the Sprint field."
       }
     },
     "ui": {
@@ -13647,7 +13712,8 @@
       "dashboard": "Dashboard",
       "workload": "Workload",
       "work": "Tasks",
-      "approvals": "Approvals"
+      "approvals": "Approvals",
+      "list": "List"
     },
     "priority": {
       "CRITICAL": "Critical",

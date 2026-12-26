@@ -1,4 +1,6 @@
 import { legacyCode, matchesWorkItemQuery } from "@/lib/work-item-task-code";
+import { isClosedStatus } from "@/lib/work-item-status";
+import { vnToday } from "@/lib/calendar-time";
 // Bộ lọc Backlog của space (thuần, không React) — đọc/ghi URL + khớp từng work item.
 // Các bộ lọc kết hợp theo AND; trong một bộ lọc nhiều giá trị (người phụ trách, sản phẩm) là OR.
 
@@ -11,6 +13,13 @@ export const NO_PRODUCT = "none";
 export const ME = "me";
 /** Giá trị đặc biệt của bộ lọc Giai đoạn: việc thường không qua agent (không có giai đoạn). */
 export const NO_STAGE = "none";
+/** OGS-284: bộ lọc Sprint — việc chưa xếp vào sprint nào. */
+export const NO_SPRINT = "none";
+/** OGS-284: bộ lọc Dự án — việc chưa thuộc dự án nào (dự án nhận việc qua Epic cha). */
+export const NO_PROJECT = "none";
+/** OGS-284: chip hạn của Danh sách — Hôm nay (hạn = hôm nay) / Trễ hạn (hạn trước hôm nay); cả hai chỉ tính việc chưa đóng. */
+export const DUE_FILTERS = ["today", "overdue"] as const;
+export type DueFilter = (typeof DUE_FILTERS)[number];
 
 export interface Ref {
   id: string;
@@ -35,6 +44,12 @@ export interface BacklogFilters {
   epicId: string;
   /** Giai đoạn (lib/work-stage-model.ts WorkStageKey) | NO_STAGE — rỗng = không lọc. */
   stages: string[];
+  /** OGS-284: ALL | sprintId | NO_SPRINT. */
+  sprintId: string;
+  /** OGS-284: ALL | projectId | NO_PROJECT (chỉ áp khi màn truyền bảng Epic → dự án). */
+  projectId: string;
+  /** OGS-284: "" (không lọc) | DueFilter. */
+  due: "" | DueFilter;
 }
 
 export const EMPTY_BACKLOG_FILTERS: BacklogFilters = {
@@ -46,6 +61,9 @@ export const EMPTY_BACKLOG_FILTERS: BacklogFilters = {
   releaseId: ALL,
   epicId: ALL,
   stages: [],
+  sprintId: ALL,
+  projectId: ALL,
+  due: "",
 };
 
 /** Tên tham số URL cho từng bộ lọc (?q=&assignee=me,none&manager=me&product=a,none&type=&version=&epic=). */
@@ -58,6 +76,9 @@ export const BACKLOG_FILTER_PARAMS: Record<keyof BacklogFilters, string> = {
   releaseId: "version",
   epicId: "epic",
   stages: "stage",
+  sprintId: "sprint",
+  projectId: "project",
+  due: "due",
 };
 
 type RawParams = Record<string, string | string[] | undefined>;
@@ -100,13 +121,21 @@ export function parseBacklogFilters(params: RawParams, currentUserId: string | n
     releaseId: first(params[BACKLOG_FILTER_PARAMS.releaseId]) || ALL,
     epicId: first(params[BACKLOG_FILTER_PARAMS.epicId]) || ALL,
     stages: splitList(params[BACKLOG_FILTER_PARAMS.stages]),
+    sprintId: first(params[BACKLOG_FILTER_PARAMS.sprintId]) || ALL,
+    projectId: first(params[BACKLOG_FILTER_PARAMS.projectId]) || ALL,
+    due: parseDue(params[BACKLOG_FILTER_PARAMS.due]),
   };
+}
+
+function parseDue(raw: string | string[] | undefined): "" | DueFilter {
+  const value = first(raw);
+  return (DUE_FILTERS as readonly string[]).includes(value) ? (value as DueFilter) : "";
 }
 
 /** Bộ lọc → query string mới (giữ nguyên các tham số khác của URL). Trả "" hoặc "?…". */
 export function backlogFiltersToSearch(currentSearch: string, filters: BacklogFilters, currentUserId: string | null): string {
   const params = new URLSearchParams(currentSearch);
-  const scalar = (key: "query" | "workTypeId" | "releaseId" | "epicId", empty: string) => {
+  const scalar = (key: "query" | "workTypeId" | "releaseId" | "epicId" | "sprintId" | "projectId" | "due", empty: string) => {
     const value = filters[key].trim();
     if (!value || value === empty) params.delete(BACKLOG_FILTER_PARAMS[key]);
     else params.set(BACKLOG_FILTER_PARAMS[key], value);
@@ -119,6 +148,9 @@ export function backlogFiltersToSearch(currentSearch: string, filters: BacklogFi
   scalar("workTypeId", ALL);
   scalar("releaseId", ALL);
   scalar("epicId", ALL);
+  scalar("sprintId", ALL);
+  scalar("projectId", ALL);
+  scalar("due", "");
   // Bí danh `me` CHỈ cho đúng "Chỉ việc của tôi" (một mình người xem). Chọn nhiều người → ghi id thật: link chia sẻ phải
   // mở ra đúng những người đó, không đổi theo người mở link.
   const onlyMe = (ids: string[]) => currentUserId !== null && ids.length === 1 && ids[0] === currentUserId;
@@ -164,6 +196,9 @@ export function countActiveFilters(f: BacklogFilters): number {
     f.releaseId !== ALL,
     f.epicId !== ALL,
     f.stages.length > 0,
+    f.sprintId !== ALL,
+    f.projectId !== ALL,
+    f.due !== "",
   ].filter(Boolean).length;
 }
 
@@ -183,6 +218,39 @@ export interface FilterableItem {
   subtasks?: readonly { assignee: { id: string } | null; manager?: { id: string } | null }[];
   /** Giai đoạn tính ra (getWorkItems — lib/work-stage-model.ts); null / thiếu = việc thường không qua agent. */
   workStage?: { key: string } | null;
+  /** OGS-284: sprint của việc (null = chưa xếp). Thiếu (undefined) = màn không có dữ liệu sprint → bỏ qua bộ lọc Sprint. */
+  sprintId?: string | null;
+  /** OGS-284: hạn + trạng thái — chip Hôm nay / Trễ hạn. Thiếu trạng thái → bỏ qua chip hạn. */
+  deadline?: Date | string | null;
+  status?: string;
+}
+
+/** OGS-284: dữ liệu phụ để khớp bộ lọc Dự án / chip hạn (không có thì 2 bộ lọc này bỏ qua / tính theo hôm nay giờ VN). */
+export interface BacklogMatchContext {
+  /** epicId → projectId (dự án gom việc qua Epic cha). Thiếu = màn không có dự án → bỏ qua bộ lọc Dự án. */
+  projectOfEpic?: ReadonlyMap<string, string>;
+  /** Hôm nay "YYYY-MM-DD" giờ VN (truyền vào để test / để cả trang dùng cùng 1 ngày). */
+  today?: string;
+}
+
+/** Ngày hạn "YYYY-MM-DD" (hạn lưu dạng ngày — 00:00 UTC, như ô ngày của dòng Backlog). Không có / sai → null. */
+export function deadlineYmd(deadline: Date | string | null | undefined): string | null {
+  if (!deadline) return null;
+  const d = typeof deadline === "string" ? new Date(deadline) : deadline;
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+}
+
+/** Dự án của 1 việc theo Epic cha; không có → null (nhóm "Chưa có dự án"). */
+export function projectIdOf(item: Pick<FilterableItem, "parent">, projectOfEpic: ReadonlyMap<string, string>): string | null {
+  return (item.parent && projectOfEpic.get(item.parent.id)) ?? null;
+}
+
+/** Khớp chip hạn: chỉ việc chưa đóng có hạn — Hôm nay = hạn hôm nay, Trễ hạn = hạn trước hôm nay. */
+export function matchesDue(item: Pick<FilterableItem, "deadline" | "status">, due: DueFilter, today: string): boolean {
+  if (isClosedStatus(item.status)) return false;
+  const ymd = deadlineYmd(item.deadline);
+  if (!ymd) return false;
+  return due === "today" ? ymd === today : ymd < today;
 }
 
 /**
@@ -209,8 +277,8 @@ function managerKeys(item: Pick<FilterableItem, "manager" | "subtasks">): string
   return keys;
 }
 
-/** `spaceKey` (vd "OGS") để khớp mã cũ "OGS-35"; thiếu → chỉ khớp tên + mã TASK. */
-export function matchesBacklogFilters(item: FilterableItem, f: BacklogFilters, spaceKey?: string): boolean {
+/** `spaceKey` (vd "OGS") để khớp mã cũ "OGS-35"; thiếu → chỉ khớp tên + mã TASK. `ctx` — bộ lọc Dự án / chip hạn (OGS-284). */
+export function matchesBacklogFilters(item: FilterableItem, f: BacklogFilters, spaceKey?: string, ctx: BacklogMatchContext = {}): boolean {
   if (f.query.trim() && !matchesWorkItemQuery(item, legacyCode(spaceKey, item.taskNumber), f.query)) return false;
   if (f.epicId !== ALL && item.parent?.id !== f.epicId) return false;
   if (f.releaseId !== ALL && item.release?.id !== f.releaseId) return false;
@@ -219,6 +287,14 @@ export function matchesBacklogFilters(item: FilterableItem, f: BacklogFilters, s
   if (f.managers.length > 0 && !managerKeys(item).some((key) => f.managers.includes(key))) return false;
   if (f.products.length > 0 && !f.products.includes(effectiveProduct(item)?.id ?? NO_PRODUCT)) return false;
   if (f.stages.length > 0 && !f.stages.includes(item.workStage?.key ?? NO_STAGE)) return false;
+  if (f.sprintId !== ALL && item.sprintId !== undefined) {
+    if (f.sprintId === NO_SPRINT ? item.sprintId !== null : item.sprintId !== f.sprintId) return false;
+  }
+  if (f.projectId !== ALL && ctx.projectOfEpic) {
+    const pid = projectIdOf(item, ctx.projectOfEpic);
+    if (f.projectId === NO_PROJECT ? pid !== null : pid !== f.projectId) return false;
+  }
+  if (f.due && item.status !== undefined && !matchesDue(item, f.due, ctx.today ?? vnToday())) return false;
   return true;
 }
 

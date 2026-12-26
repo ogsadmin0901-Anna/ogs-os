@@ -125,6 +125,7 @@ export function SpaceBoardMobile<T extends BoardMobileItem>({
   renderTick,
   isAgent,
   before,
+  toolbar = null,
 }: {
   /** Việc đã lọc (ô tìm, người làm, ưu tiên, Người / Agent AI). */
   items: readonly T[];
@@ -154,6 +155,8 @@ export function SpaceBoardMobile<T extends BoardMobileItem>({
   isAgent: (item: T) => boolean;
   /** Khối trạng thái màn (trống / không kết quả / câu rỗng Agent AI) — hiện dưới thanh lọc, thay danh sách khi có. */
   before?: ReactNode;
+  /** OGS-284: thanh lọc chung của space Dự án — thay ô tìm + tấm Lọc riêng của bản này. */
+  toolbar?: ReactNode;
 }) {
   const t = useTranslations("components.spaces.spaceBoardMobile");
   const tBoard = useTranslations("components.spaces.spaceBoard");
@@ -299,7 +302,7 @@ export function SpaceBoardMobile<T extends BoardMobileItem>({
 
   return (
     <div className="space-y-3" data-board-mobile>
-      <MobileSearchBar search={search} onSearch={onSearch} chips={chips} onOpenFilters={() => setFilterOpen(true)} />
+      {toolbar ?? <MobileSearchBar search={search} onSearch={onSearch} chips={chips} onOpenFilters={() => setFilterOpen(true)} />}
       <div className="space-y-1">{body}</div>
 
       {filterOpen && (

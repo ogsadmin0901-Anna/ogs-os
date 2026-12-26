@@ -84,6 +84,7 @@ import { AiChip, AssigneeKindSwitch, WorkKindEmpty } from "@/components/work-kin
 import { DevSpaceStaffWarning, type DevSpaceGuardData } from "@/components/work-kind/dev-space-staff-warning";
 import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
 import { countByWorkKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
+import { timelineFiltersFromSearch, timelineFiltersToSearch } from "@/lib/space-work-filter";
 const WorkItemDetailPanel = lazy(() => import("@/components/spaces/work-item-detail-panel").then((m) => ({ default: m.WorkItemDetailPanel })));
 const EpicDetailPanel = lazy(() => import("@/components/spaces/epic-detail-panel").then((m) => ({ default: m.EpicDetailPanel })));
 
@@ -177,7 +178,7 @@ function toggleInSet(set: Set<string>, id: string): Set<string> {
 /** Người làm của việc — phân loại Người / Agent AI (OGS-118). */
 const timelineAssigneeId = (w: WorkItemData) => w.assignee?.id ?? w.assigneeId;
 
-export function SpaceTimeline({ epics, workItems, sprints, releases, products, members, spaceKey, spaceId, workItemTypes = [], goals = [], canViewGoals = true, currentUserId = null, projectId = null, projectPicker = null, projectSummaries = [], belowFilters = null, planReview = null, canEditProject = false, workKind = null, createGuard = null }: {
+export function SpaceTimeline({ epics, workItems, sprints, releases, products, members, spaceKey, spaceId, workItemTypes = [], goals = [], canViewGoals = true, currentUserId = null, projectId = null, projectPicker = null, projectSummaries = [], belowFilters = null, planReview = null, canEditProject = false, workKind = null, createGuard = null, shareFilters = false }: {
   epics: Epic[]; workItems: WorkItemData[]; sprints: Sprint[]; releases: Release[];
   products: Product[]; members: Member[]; spaceKey: string; spaceId?: string;
   workItemTypes?: { id: string; name: string; icon: string; color: string }[];
@@ -209,6 +210,11 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   workKind?: WorkKindContext | null;
   /** OGS-118: space phát triển → cảnh báo khi việc con mới giao cho nhân viên. */
   createGuard?: DevSpaceGuardData | null;
+  /**
+   * OGS-284: trang này là tab "Lộ trình" của space Dự án không phải Scrum — ô tìm / Nhóm việc / PIC / Sản phẩm / Loại việc đọc và ghi
+   * tham số lọc chung trên URL (q, epic, assignee, product, type — src/lib/space-work-filter.ts) → chuyển tab giữ lọc. CRM: false.
+   */
+  shareFilters?: boolean;
 }) {
   const tr = useTranslations("components.spaces.spaceTimeline");
   const monthTitle = useMonthTitle();
@@ -237,17 +243,29 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   // "Xoá" trong menu ••• của dòng epic → hộp xác nhận (item con giữ lại, chỉ gỡ khỏi epic).
   const { request: requestDeleteEpic, dialog: deleteEpicDialog } = useWorkItemDeleteDialog(() => router.refresh());
   const { request: requestUnlinkEpic, dialog: unlinkEpicDialog } = useUnlinkEpicDialog(projectId, () => router.refresh());
-  const [search, setSearch] = useState("");
+  // OGS-284: bộ lọc chung trên URL — đọc 1 lần lúc mở trang (shareFilters), ghi lại khi đổi (effect dưới).
+  const [sharedInit] = useState(() => (shareFilters ? timelineFiltersFromSearch(searchParams?.toString() ?? "", currentUserId) : null));
+  const [search, setSearch] = useState(sharedInit?.search ?? "");
   // Ngăn "Bộ lọc" trên điện thoại (OGS-116).
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterPanelId = useId();
   // Bấm / rê ô trống snap theo TUẦN ở mọi mức thu phóng (Quý: trục tháng chia tuần; Tuần / Tháng: cột ngày).
   const unit: TimelineUnit = "1w";
-  const [epicFilter, setEpicFilter] = useState("all");
+  const [epicFilter, setEpicFilter] = useState(sharedInit?.epic ?? "all");
   // Lọc theo người: "all" | userId | "none" (chưa giao). Chỉ theo PIC (Phụ trách) — người tạo không tính (owner 2026-10-23).
-  const [assigneeFilter, setAssigneeFilter] = useState("all");
-  const [productFilter, setProductFilter] = useState("all");
-  const [workTypeFilter, setWorkTypeFilter] = useState("all");
+  const [assigneeFilter, setAssigneeFilter] = useState(sharedInit?.assignee ?? "all");
+  const [productFilter, setProductFilter] = useState(sharedInit?.product ?? "all");
+  const [workTypeFilter, setWorkTypeFilter] = useState(sharedInit?.workType ?? "all");
+  useEffect(() => {
+    if (!shareFilters) return;
+    // Gom phím ô tìm rồi ghi URL bằng history.replaceState (không gọi lại server) — thanh tab đọc URL này để mang lọc sang tab khác.
+    const timer = window.setTimeout(() => {
+      const { pathname: path, search: current, hash } = window.location;
+      const next = timelineFiltersToSearch(current, { search, epic: epicFilter, assignee: assigneeFilter, product: productFilter, workType: workTypeFilter }, currentUserId);
+      if (next !== current) window.history.replaceState(null, "", `${path}${next}${hash}`);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [shareFilters, search, epicFilter, assigneeFilter, productFilter, workTypeFilter, currentUserId]);
   // Tùy chọn hiển thị kiểu Jira: ẩn epic đã hoàn thành + giới hạn dải tháng cho epic đã xong.
   const [showCompleted, setShowCompleted] = useState(false);
   // Nhóm epic theo dự án: mặc định TẮT, nhớ theo space trên máy (đọc trong effect để khỏi lệch hydration).

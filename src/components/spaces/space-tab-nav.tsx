@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { cn } from "@/lib/utils";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
@@ -9,6 +9,7 @@ import type { SpaceMenuItem } from "@/lib/space-menu-model";
 import { isSpaceSettingsPath, isWorkItemDetailPath } from "@/lib/app-shell/app-nav-model";
 import { isClientsAreaPath } from "@/lib/crm/clients-screen-model";
 import { useTranslations } from "next-intl";
+import { withSharedParams } from "@/lib/space-work-filter";
 
 /**
  * Bộ tab mặc định của space CRM (trước cấu hình Cài đặt → Menu) — bản đối chiếu với menu CRM của app: src/lib/crm/crm-tabs.test.ts
@@ -40,12 +41,19 @@ interface SpaceTabNavProps {
   tabs: SpaceMenuItem[];
   /** Số nhỏ cạnh tên tab theo suffix, vd { "/discovery": số đề xuất đang chờ quyết định }. 0 → không hiện. */
   badges?: Record<string, number>;
+  /**
+   * OGS-284: space loại Dự án — 4 tab dùng chung 1 bộ lọc: link tab mang theo tham số lọc chung đang có trên URL (q, assignee, manager,
+   * sprint, project, due… — src/lib/space-work-filter.ts) → chuyển tab vẫn giữ lọc. CRM / HR & FIN không bật.
+   */
+  shareFilters?: boolean;
 }
 
-export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
+export function SpaceTabNav({ spaceId, tabs, badges = {}, shareFilters = false }: SpaceTabNavProps) {
   const tr = useTranslations("components.spaces.spaceTabNav");
   const tm = useTranslations("common.spaceMenu");
   const pathname = usePathname();
+  // Cập nhật cả khi bộ lọc ghi URL bằng history.replaceState (Next đồng bộ useSearchParams với history API).
+  const searchParams = useSearchParams();
   const base = `/spaces/${spaceId}`;
   // OGS-238: trang cài đặt space (mở từ Hệ thống → Không gian) không hiện thanh tab việc của space. Kiểm theo URL ở trình duyệt vì
   // layout space không render lại khi chuyển trang trong app.
@@ -58,7 +66,7 @@ export function SpaceTabNav({ spaceId, tabs, badges = {} }: SpaceTabNavProps) {
     <ScrollTabsNav ariaLabel={tr("cacTabCuaKhongGian")} activeKey={pathname} data-space-tabs
       className={cn(OS_TAB_BAR_CLASS, isWorkItemDetailPath(pathname) && "max-md:hidden")}>
       {tabs.map((tab) => {
-        const href = `${base}${tab.suffix}`;
+        const href = shareFilters ? withSharedParams(`${base}${tab.suffix}`, searchParams?.toString() ?? "") : `${base}${tab.suffix}`;
         // Tab lồng nhau (vd /a và /a/b): chỉ tab khớp dài nhất sáng.
         const matches = (suffix: string) => pathname === `${base}${suffix}` || pathname.startsWith(`${base}${suffix}/`);
         const isActive = tab.suffix === ""
