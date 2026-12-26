@@ -305,11 +305,13 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       const stageIds = new Set(stages.map((st) => st.id));
       return workItems.filter((s) => !s.stageId || stageIds.has(s.stageId));
     }
-    // OGS-284: Danh sách lọc đúng 1 sprint → mọi việc của sprint đó (kể cả sprint đã hoàn thành).
+    // OGS-284: Danh sách lọc đúng 1 sprint → mọi việc của sprint đó (kể cả sprint đã hoàn thành). Ô tìm có chữ (Danh sách gộp
+    // trang Tìm kiếm cũ, link /search?q=…) → tìm trên mọi việc, kể cả việc thuộc sprint đã hoàn thành.
     if (projectMode && filters.sprintId !== ALL && filters.sprintId !== NO_SPRINT) return workItems;
+    if (projectMode && filters.query.trim() !== "") return workItems;
     const openSprintIds = new Set(activeSprints.map((sp) => sp.id));
     return workItems.filter((s) => !s.sprintId || openSprintIds.has(s.sprintId));
-  }, [stages, workItems, activeSprints, projectMode, filters.sprintId]);
+  }, [stages, workItems, activeSprints, projectMode, filters.sprintId, filters.query]);
 
   // Pre-aggregate estimate totals per story list once — avoids re-reducing on every
   // unrelated re-render (e.g. search keystroke). Keyed on the raw workItems data.

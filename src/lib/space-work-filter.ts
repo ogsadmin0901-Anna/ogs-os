@@ -273,18 +273,28 @@ export function timelineFiltersFromSearch(search: string | URLSearchParams, me: 
   };
 }
 
-/** Bộ lọc trang Dòng thời gian → query string mới (giữ tham số khác). Trả "" hoặc "?…". */
+/**
+ * Bộ lọc trang Dòng thời gian → query string mới (giữ tham số khác). Trả "" hoặc "?…".
+ * Ô nào có giá trị bằng đúng cái đọc được từ URL hiện tại (vd ?assignee=a,b → ô PIC = a) thì GIỮ NGUYÊN tham số đó — không thu
+ * danh sách nhiều giá trị (của Danh sách / Bảng) về 1 giá trị khi người dùng chưa đổi ô ấy (review OGS-284).
+ */
 export function timelineFiltersToSearch(currentSearch: string, f: TimelineShareFilters, me: string | null): string {
   const p = new URLSearchParams(currentSearch);
-  const put = (key: string, value: string) => {
+  const fromUrl = timelineFiltersFromSearch(p, me);
+  let changed = false;
+  const put = (field: keyof TimelineShareFilters, key: string, value: string) => {
+    if (fromUrl[field] === f[field]) return;
+    changed = true;
     if (value && value !== ALL) p.set(key, value);
     else p.delete(key);
   };
-  put(BACKLOG_FILTER_PARAMS.query, f.search.trim());
-  put(BACKLOG_FILTER_PARAMS.epicId, f.epic);
-  put(BACKLOG_FILTER_PARAMS.assignees, me !== null && f.assignee === me ? ME : f.assignee);
-  put(BACKLOG_FILTER_PARAMS.products, f.product);
-  put(BACKLOG_FILTER_PARAMS.workTypeId, f.workType);
+  put("search", BACKLOG_FILTER_PARAMS.query, f.search.trim());
+  put("epic", BACKLOG_FILTER_PARAMS.epicId, f.epic);
+  put("assignee", BACKLOG_FILTER_PARAMS.assignees, me !== null && f.assignee === me ? ME : f.assignee);
+  put("product", BACKLOG_FILTER_PARAMS.products, f.product);
+  put("workType", BACKLOG_FILTER_PARAMS.workTypeId, f.workType);
+  // Không ô nào đổi → trả nguyên chuỗi đang có (không mã hoá lại dấu phẩy) để trang khỏi ghi URL.
+  if (!changed) return currentSearch && currentSearch !== "?" ? (currentSearch.startsWith("?") ? currentSearch : `?${currentSearch}`) : "";
   const next = p.toString();
   return next ? `?${next}` : "";
 }

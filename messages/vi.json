@@ -10587,6 +10587,7 @@
         "nhomKhongSprint": "Chưa vào sprint"
       },
       "spaceMenuSettings": {
+        "thuTuCoDinh": "Không gian loại Dự án có thứ tự tab cố định (Dự án › Lộ trình › Bảng › Danh sách). Ở đây chỉ ẩn / hiện tab.",
         "daLuuMenuCuaSpace": "Đã lưu menu của không gian",
         "khongLuuDuocMenuVui": "Không lưu được menu, vui lòng thử lại",
         "dangAn": "Đang ẩn",

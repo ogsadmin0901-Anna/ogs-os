@@ -10587,6 +10587,7 @@
         "nhomKhongSprint": "No sprint"
       },
       "spaceMenuSettings": {
+        "thuTuCoDinh": "Project spaces have a fixed tab order (Projects › Roadmap › Board › List). You can only show / hide tabs here.",
         "daLuuMenuCuaSpace": "Space menu saved",
         "khongLuuDuocMenuVui": "Couldn't save the menu, please try again",
         "dangAn": "Hidden",

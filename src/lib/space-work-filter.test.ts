@@ -141,3 +141,21 @@ test("Lộ trình (Dòng thời gian cũ) đọc / ghi đúng tham số lọc ch
   assert.equal(timelineFiltersToSearch("?project=x&q=old", { search: "", epic: "all", assignee: "u-me", product: "all", workType: "t1" }, "u-me"), "?project=x&assignee=me&type=t1");
   assert.equal(timelineFiltersToSearch("?assignee=u2", { search: "", epic: "all", assignee: "all", product: "all", workType: "all" }, null), "");
 });
+
+test("Lộ trình không thu lọc nhiều giá trị về 1 giá trị khi chưa đổi ô đó (review OGS-284)", () => {
+  const me = "u-me";
+  for (const search of ["?assignee=a,b&product=p1,p2", "?assignee=me,none&product=none,p1&q=abc&type=t1", "?assignee=me,u2"]) {
+    // Vừa mở trang: ghi lại đúng bộ lọc vừa đọc → URL không đổi.
+    const f = timelineFiltersFromSearch(search, me);
+    assert.equal(timelineFiltersToSearch(search, f, me), search);
+  }
+  // Không biết người xem (me = null) mà URL có ?assignee=me → vẫn giữ.
+  assert.equal(timelineFiltersToSearch("?assignee=me,u2", timelineFiltersFromSearch("?assignee=me,u2", null), null), "?assignee=me,u2");
+  // Đổi ô khác → ô PIC (chưa đổi) vẫn giữ danh sách.
+  const start = "?assignee=a,b&product=p1,p2";
+  const f = timelineFiltersFromSearch(start, me);
+  assert.equal(timelineFiltersToSearch(start, { ...f, workType: "t9" }, me), "?assignee=a%2Cb&product=p1%2Cp2&type=t9");
+  // Đổi đúng ô PIC → ghi giá trị mới (1 giá trị); bỏ lọc → xoá tham số.
+  assert.equal(timelineFiltersToSearch(start, { ...f, assignee: "c" }, me), "?assignee=c&product=p1%2Cp2");
+  assert.equal(timelineFiltersToSearch(start, { ...f, product: "all" }, me), "?assignee=a%2Cb");
+});
