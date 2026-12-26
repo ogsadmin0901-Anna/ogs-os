@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CANCELLED_CONTRACT_STATUS } from "@/lib/crm/customer-overview-model";
-import { acceptanceTags, buildClientsOverview, receivedPercent, RUNNING_CONTRACT_STATUS, type ClientsOverviewProjectInput } from "./clients-overview-model";
+import { acceptanceTags, buildClientsOverview, isOverviewRunningProject, receivedPercent, RUNNING_CONTRACT_STATUS, type ClientsOverviewProjectInput } from "./clients-overview-model";
 
 // OGS-247 — tab Tổng quan: thẻ số, bảng Nhãn hàng / Dự án, cắt Đã thu / Còn phải thu theo quyền (máy chủ), dự án ngoài phạm vi gộp 1 dòng.
 
@@ -66,7 +66,8 @@ test("có quyền tiền: tổng gồm cả dự án ẩn, bỏ HĐ Hủy, đế
   assert.equal(o.totals.contractValue, 200_000_000);
   assert.equal(o.totals.received, 50_000_000);
   assert.equal(o.totals.outstanding, 30_000_000);
-  assert.equal(o.totals.runningProjects, 2);
+  // OGS-287: đang chạy = chưa kết thúc → cả 3 dự án (p2 "Tạm dừng" cũng tính), khớp 2 dòng bảng + 1 dự án ẩn.
+  assert.equal(o.totals.runningProjects, 3);
   assert.equal(receivedPercent(o.totals.receivedRatio), 25);
   assert.deepEqual(
     o.projects.map((p) => p.code),
@@ -116,4 +117,64 @@ test("không có dự án: tổng 0, tỉ lệ null, không dòng gộp", () => 
 test("biên bản nghiệm thu: chưa có mốc → Chưa đến kỳ", () => {
   assert.deepEqual(acceptanceTags([]), [{ kind: "notYet" }]);
   assert.deepEqual(acceptanceTags([{ state: "pending", year: 2026, month: 11 }]), [{ kind: "pending", month: 11, year: 2026 }]);
+});
+
+// OGS-287 — "Dự án đang chạy" khớp khối Dự án; tổng tiền cộng trên đúng các dự án đang hiện.
+
+test("đang chạy = chưa kết thúc: trống tính, Hủy / Đã thanh lý / Đã kết thúc không", () => {
+  assert.equal(isOverviewRunningProject(null), true);
+  assert.equal(isOverviewRunningProject(""), true);
+  assert.equal(isOverviewRunningProject(RUNNING_CONTRACT_STATUS), true);
+  assert.equal(isOverviewRunningProject("Đang nghiệm thu"), true);
+  assert.equal(isOverviewRunningProject("Đã ký"), true);
+  assert.equal(isOverviewRunningProject(CANCELLED_CONTRACT_STATUS), false);
+  assert.equal(isOverviewRunningProject("Đã thanh lý"), false);
+  assert.equal(isOverviewRunningProject("Đã kết thúc"), false);
+});
+
+test("dự án chưa có HĐ được đếm và liệt kê (PRJ018, PRJ022) — tổng 0 ₫ vẫn là số 0", () => {
+  const o = buildClientsOverview({
+    ...input(true),
+    brands: [],
+    projects: [project({ id: "a", code: "PRJ022", customerId: "c2" }), project({ id: "b", code: "PRJ018" })],
+  });
+  assert.equal(o.totals.runningProjects, 2);
+  assert.deepEqual(
+    o.projects.map((p) => p.code),
+    ["PRJ018", "PRJ022"],
+  );
+  assert.equal(o.totals.contractValue, 0);
+  assert.equal(o.hiddenProjects, null);
+});
+
+test("HĐ Hủy / Thanh lý / Đã kết thúc: không đếm, không liệt kê, không cộng tiền; nhãn hàng vẫn giữ dự án", () => {
+  const o = buildClientsOverview({
+    ...input(true),
+    projects: [
+      project({ id: "p1", code: "PRJ001", contracts: [contract("k1", 100_000_000)], contractStatus: RUNNING_CONTRACT_STATUS, received: 10_000_000 }),
+      project({ id: "p3", code: "PRJ003", contracts: [contract("k3", 70_000_000, CANCELLED_CONTRACT_STATUS)], contractStatus: CANCELLED_CONTRACT_STATUS }),
+      project({ id: "p4", code: "PRJ004", contracts: [contract("k4", 40_000_000, "Đã thanh lý")], contractStatus: "Đã thanh lý", received: 40_000_000 }),
+      project({ id: "p5", code: "PRJ005", canOpen: false, contracts: [contract("k5", 30_000_000)], contractStatus: "Đã kết thúc" }),
+    ],
+  });
+  assert.equal(o.totals.runningProjects, 1);
+  assert.deepEqual(
+    o.projects.map((p) => p.code),
+    ["PRJ001"],
+  );
+  assert.equal(o.hiddenProjects, null);
+  assert.equal(o.totals.contractValue, 100_000_000);
+  assert.equal(o.totals.received, 10_000_000);
+  // Ô Giá trị HĐ = tổng các dòng (không còn dòng gộp dự án ẩn).
+  assert.equal(o.totals.contractValue, o.projects.reduce((s, p) => s + p.contractValue, 0));
+  assert.deepEqual(
+    o.brands.find((b) => b.id === "b1")?.projects.map((p) => p.code),
+    ["PRJ001", "PRJ003"],
+  );
+});
+
+test("ô số = số dòng bảng + dự án ẩn; Giá trị HĐ = tổng dòng + dòng gộp", () => {
+  const o = buildClientsOverview(input(true));
+  assert.equal(o.totals.runningProjects, o.projects.length + (o.hiddenProjects?.count ?? 0));
+  assert.equal(o.totals.contractValue, o.projects.reduce((s, p) => s + p.contractValue, 0) + (o.hiddenProjects?.contractValue ?? 0));
 });

@@ -9,7 +9,7 @@ import { ScreenEmpty } from "@/components/screen-state";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CustomerPicker } from "@/components/clients/customer-picker";
 import { ClientTag, ClientsCard, ClientsTable, Money, type ClientsColumn } from "@/components/clients/clients-ui";
-import { formatYmd } from "@/lib/finance/finance-format";
+import { formatVnd, formatYmd } from "@/lib/finance/finance-format";
 import { projectContractStatusCode } from "@/lib/projects/client-project-model";
 import {
   brandCreateHref,
@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 // Tab Tổng quan (OGS-247, Mockup Phần 2 + bản "Sửa Phần 2"): nút "+ Tạo Nhãn hàng" (CEO, Commercial Manager), ô chọn Khách hàng (Tất cả /
 // từng khách), thẻ khách đang chọn, 4 thẻ số, bảng Nhãn hàng, bảng Dự án (+ dòng Tổng cộng). Đã thu / Còn phải thu chỉ hiện khi máy chủ gửi
 // (người có quyền money.collected.view) — không có quyền thì dữ liệu không có khoá đó, cột / thẻ không dựng.
+// OGS-287: bảng Dự án chỉ gồm dự án đang chạy (model); điện thoại (< 768px) thay thẻ 7 dòng bằng danh sách 1 dòng (ProjectRows), máy tính giữ bảng.
 
 type ProjectRow = ClientsOverview["projects"][number];
 type BrandRow = ClientsOverview["brands"][number];
@@ -124,6 +125,7 @@ export function ClientsOverviewTab({
     ...(money ? { received: <Money value={overview.totals.received ?? 0} />, outstanding: <Money value={overview.totals.outstanding ?? 0} /> } : {}),
   };
   const percent = receivedPercent(overview.totals.receivedRatio);
+  const projectHref = (p: ProjectRow) => `/spaces/${p.spaceId}/projects/${p.id}`;
 
   return (
     <div className="space-y-[var(--os-block-gap)]">
@@ -195,14 +197,15 @@ export function ClientsOverviewTab({
               columns={projectColumns}
               rows={overview.projects}
               rowKey={(p) => p.id}
-              rowHref={(p) => `/spaces/${p.spaceId}/projects/${p.id}`}
+              rowHref={projectHref}
               rowLabel={(p) => t("moDuAn", { name: p.code ?? p.name })}
               minWidth="min-w-[960px]"
               footer={{ label: t("tongCong"), cells: totalCells }}
+              mobileList={<ProjectRows rows={overview.projects} href={projectHref} total={overview.totals.contractValue} />}
             />
             {hidden && (
               <p className="mt-2 text-[12px] text-os-muted">
-                {t("duAnAnTong", { n: hidden.count })}
+                {t("duAnAnTong", { n: hidden.count, value: `${formatVnd(Math.round(hidden.contractValue), locale)} ₫` })}
               </p>
             )}
           </>
@@ -221,6 +224,40 @@ function Kpi({ label, value, hint }: { label: string; value: ReactNode; hint?: s
       <p className="mt-2 text-right text-[22px] font-semibold leading-tight tabular-nums text-os-ink [overflow-wrap:anywhere] md:text-[24px]">{value}</p>
       {hint && <p className="mt-0.5 text-right text-[12px] text-os-muted">{hint}</p>}
     </div>
+  );
+}
+
+/**
+ * OGS-287 — điện thoại: mỗi dự án 1 dòng (mã · tên, số ngày chạy, doanh thu HĐ căn phải, đủ chữ số); bấm dòng mở chi tiết dự án. Trường trống
+ * thì không hiện (không có "—"). Dòng cuối "Tổng doanh thu hợp đồng" luôn có số (0 → "0 ₫").
+ */
+function ProjectRows({ rows, href, total }: { rows: readonly ProjectRow[]; href: (p: ProjectRow) => string; total: number }) {
+  const t = useTranslations("components.clients.overview");
+  return (
+    <ul aria-label={t("bangDuAn")} className="divide-y divide-os-line-soft rounded-lg border border-os-line bg-os-surface" data-overview-project-rows>
+      {rows.map((p) => {
+        const title = p.code ? `${p.code} · ${p.name}` : p.name;
+        return (
+          <li key={p.id}>
+            <Link
+              href={href(p)}
+              aria-label={t("moDuAn", { name: p.code ?? p.name })}
+              className="flex min-h-12 items-center gap-3 px-3 py-2 hover:bg-os-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-accent/40"
+            >
+              <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-os-ink" title={title}>
+                {title}
+              </span>
+              {p.daysRunning != null && <span className="shrink-0 whitespace-nowrap text-[12px] tabular-nums text-os-muted">{t("soNgay", { n: p.daysRunning })}</span>}
+              <Money value={p.contractValue} className="shrink-0 whitespace-nowrap text-right text-[13px] tabular-nums text-os-ink" />
+            </Link>
+          </li>
+        );
+      })}
+      <li className="flex min-h-12 items-center gap-3 bg-os-page px-3 py-2 font-semibold text-os-ink">
+        <span className="min-w-0 flex-1 text-[13px]">{t("tongDoanhThuHd")}</span>
+        <Money value={total} className="shrink-0 whitespace-nowrap text-right text-[13px] tabular-nums" />
+      </li>
+    </ul>
   );
 }
 
