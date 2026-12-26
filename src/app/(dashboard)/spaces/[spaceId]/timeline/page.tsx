@@ -1,4 +1,6 @@
 import dynamic from "next/dynamic";
+import { redirect } from "next/navigation";
+import { isProjectSpaceType, legacyWorkRedirect, timelineRedirectHref } from "@/lib/space-work-filter";
 import { getEpics } from "@/actions/epics";
 import { getWorkItems } from "@/actions/work-items";
 import { getSprints } from "@/actions/sprints";
@@ -24,6 +26,15 @@ export default async function SpaceTimelinePage({ params, searchParams }: { para
   const [{ spaceId }, sp] = await Promise.all([params, searchParams]);
   const projectParam = typeof sp.project === "string" ? sp.project : null;
   const session = await requireAuth();
+  // OGS-284: space Scrum — Dòng thời gian gộp vào tab Lộ trình (/roadmap), link cũ chuyển sang (giữ lọc chung). Space Dự án khác: trang
+  // này chính là tab Lộ trình — link có tham số cũ đổi sang tham số mới. CRM giữ nguyên.
+  const spaceType = (await db.space.findUnique({ where: { id: spaceId }, select: { type: true } }).catch(() => null))?.type ?? null;
+  if (spaceType === "SCRUM") redirect(timelineRedirectHref(spaceId, sp));
+  const shareFilters = isProjectSpaceType(spaceType);
+  if (shareFilters) {
+    const legacy = legacyWorkRedirect(`/spaces/${spaceId}/timeline`, sp);
+    if (legacy) redirect(legacy);
+  }
   const [space, epics, stories, sprints, releases, products, members, workItemTypes, goalData] = await Promise.all([
     getSpace(spaceId),
     getEpics({ spaceId }),
@@ -76,5 +87,5 @@ export default async function SpaceTimelinePage({ params, searchParams }: { para
     if (me) assignable = [...members, { ...me, isAgent: false }];
   }
 
-  return <SpaceTimeline epics={tlEpics} workItems={tlItems} projectId={detail?.id ?? null} canEditProject={detail?.canEdit ?? false} workKind={workKind} createGuard={createGuard} projectSummaries={summaries.filter((p) => !detail || p.id === detail.id)} projectPicker={projects.length > 0 ? { projects, selectedId: detail?.id ?? null } : null} belowFilters={detail ? <TimelineProjectGoals detail={detail} /> : null} sprints={sprints} releases={releases} products={products} members={assignable} spaceKey={space?.key ?? ""} spaceId={spaceId} workItemTypes={workItemTypes} goals={goalData.goals} canViewGoals={goalData.canView} currentUserId={session.user.id} planReview={detail ? { projectId: detail.id, canReview: detail.plan.canReview, items: planReviewRefs(detail.groups) } : null} />;
+  return <SpaceTimeline shareFilters={shareFilters} epics={tlEpics} workItems={tlItems} projectId={detail?.id ?? null} canEditProject={detail?.canEdit ?? false} workKind={workKind} createGuard={createGuard} projectSummaries={summaries.filter((p) => !detail || p.id === detail.id)} projectPicker={projects.length > 0 ? { projects, selectedId: detail?.id ?? null } : null} belowFilters={detail ? <TimelineProjectGoals detail={detail} /> : null} sprints={sprints} releases={releases} products={products} members={assignable} spaceKey={space?.key ?? ""} spaceId={spaceId} workItemTypes={workItemTypes} goals={goalData.goals} canViewGoals={goalData.canView} currentUserId={session.user.id} planReview={detail ? { projectId: detail.id, canReview: detail.plan.canReview, items: planReviewRefs(detail.groups) } : null} />;
 }

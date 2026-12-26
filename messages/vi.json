@@ -10008,7 +10008,8 @@
         "thaoTacAria": "Thao tác cho việc {title}",
         "chuyenSang": "Chuyển sang…",
         "moChiTiet": "Mở chi tiết việc",
-        "goiYTaoViec": "Bấm nút + để tạo việc mới. Đổi trạng thái bằng nút ⋯ trên từng dòng."
+        "goiYTaoViec": "Bấm nút + để tạo việc mới. Đổi trạng thái bằng nút ⋯ trên từng dòng.",
+        "chiaTheoNguoiHint": "Mỗi người 1 hàng"
       },
       "spaceDaily": {
         "locBang": "Lọc bảng việc hằng ngày",
@@ -10586,6 +10587,7 @@
         "nhomKhongSprint": "Chưa vào sprint"
       },
       "spaceMenuSettings": {
+        "thuTuCoDinh": "Không gian loại Dự án có thứ tự tab cố định (Dự án › Lộ trình › Bảng › Danh sách). Ở đây chỉ ẩn / hiện tab.",
         "daLuuMenuCuaSpace": "Đã lưu menu của không gian",
         "khongLuuDuocMenuVui": "Không lưu được menu, vui lòng thử lại",
         "dangAn": "Đang ẩn",
@@ -10766,6 +10768,70 @@
         "daLuu": "Đã lưu lịch lặp lại",
         "daDungToast": "Đã dừng lặp. Việc đã sinh vẫn giữ nguyên.",
         "khongLuuDuoc": "Không lưu được lịch lặp lại"
+      },
+      "spaceWorkFilterBar": {
+        "filterAria": "Lọc việc",
+        "filter": "Lọc",
+        "filterTitle": "Bộ lọc",
+        "countAria": "{count} bộ lọc đang bật",
+        "presetsAria": "Xem nhanh",
+        "preset": {
+          "all": "Tất cả",
+          "today": "Hôm nay",
+          "mine": "Của tôi",
+          "overdue": "Trễ hạn"
+        },
+        "presetHint": {
+          "today": "Việc chưa xong có hạn hôm nay",
+          "mine": "Việc tôi phụ trách",
+          "overdue": "Việc chưa xong đã quá hạn"
+        },
+        "activeAria": "Lọc đang bật",
+        "removeChip": "Bỏ lọc {name}",
+        "chip": "{label}: {value}",
+        "more": "{value} +{count}",
+        "clear": "Xoá lọc",
+        "done": "Xong",
+        "searchInList": "Tìm…",
+        "pic": "PIC",
+        "manager": "Người phụ trách",
+        "project": "Dự án",
+        "stage": "Giai đoạn",
+        "workType": "Loại việc",
+        "version": "Phiên bản",
+        "epic": "Nhóm việc",
+        "sprint": "Sprint",
+        "product": "Sản phẩm",
+        "kind": "Người / Agent AI",
+        "all": "Tất cả",
+        "me": "{name} (tôi)",
+        "unassigned": "Chưa giao",
+        "notSet": "Chưa chọn",
+        "noProject": "Chưa có dự án",
+        "noSprint": "Chưa xếp sprint",
+        "noProduct": "Không có sản phẩm",
+        "noAgentStage": "Việc thường (không agent)",
+        "sprintActive": "{name} (đang chạy)",
+        "sprintDone": "{name} (đã xong)"
+      },
+      "spaceWorkList": {
+        "noProject": "Chưa có dự án",
+        "noSprint": "Chưa xếp sprint",
+        "sprint": "Sprint",
+        "sprintMenu": "Thao tác sprint",
+        "sprintRunningNow": "Đang chạy: {name}",
+        "noRunningSprint": "Chưa có sprint đang chạy",
+        "startSprintNamed": "Bắt đầu sprint {name}",
+        "completeSprintNamed": "Hoàn thành sprint {name}",
+        "sprintGoal": "Mục tiêu sprint {name}",
+        "kindChip": "Người làm: {name}",
+        "groupBy": "Nhóm theo",
+        "group": {
+          "project": "Dự án",
+          "epic": "Nhóm việc",
+          "none": "Không nhóm"
+        },
+        "emptyHint": "Tạo việc đầu tiên của không gian. Xếp việc vào dự án qua nhóm việc, vào sprint ở trường Sprint của việc."
       }
     },
     "ui": {
@@ -13655,7 +13721,8 @@
       "dashboard": "Bảng tổng quan",
       "workload": "Khối lượng việc",
       "work": "Việc",
-      "approvals": "Phê duyệt"
+      "approvals": "Phê duyệt",
+      "list": "Danh sách"
     },
     "priority": {
       "CRITICAL": "Khẩn cấp",

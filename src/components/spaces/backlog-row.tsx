@@ -104,12 +104,18 @@ interface BacklogRowProps {
   onToggleExpand: (id: string) => void;
   /** OGS-118: người làm là agent → chip "AI" cạnh người làm. */
   isAgentWork?: boolean;
+  /**
+   * OGS-284 (tab Danh sách — dòng gọn): không hiện mã việc (mã TASK chỉ còn trong chi tiết việc); Ước tính / Điểm chỉ hiện khi có giá trị.
+   */
+  compact?: boolean;
+  /** OGS-284: nhãn nhóm việc trùng nhóm đang xem (nhóm theo / lọc theo nhóm việc) → ẩn. */
+  hideEpic?: boolean;
 }
 
 export const BacklogRow = memo(function BacklogRow({
   story, spaceKey, spaceId, epics, members, workItemTypes,
   selected, dragging, dropPosition, onSelect, onDragStart, onDragEnd, onDragOverRow, onDropRow, onOpenPanel,
-  onOpenSubtask, expanded, onToggleExpand, isAgentWork = false,
+  onOpenSubtask, expanded, onToggleExpand, isAgentWork = false, compact = false, hideEpic = false,
 }: BacklogRowProps) {
   const tlIntakeDecision = useTranslations("common.intake.decision");
   const tlWorkStatus = useTranslations("common.workStatus");
@@ -266,9 +272,11 @@ export const BacklogRow = memo(function BacklogRow({
           </button>
         </div>
 
-        <button onClick={() => onOpenPanel(story.id)} className="shrink-0">
-          <TaskCode taskCode={story.taskCode} legacy={key} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-medium text-blue-600 hover:text-blue-700" />
-        </button>
+        {!compact && (
+          <button onClick={() => onOpenPanel(story.id)} className="shrink-0">
+            <TaskCode taskCode={story.taskCode} legacy={key} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-medium text-blue-600 hover:text-blue-700" />
+          </button>
+        )}
 
         <RiskFlagBadge item={story} />
         {story.isPrivate && <PrivateWorkBadge />}
@@ -292,8 +300,8 @@ export const BacklogRow = memo(function BacklogRow({
           </span>
         )}
 
-        {/* Epic — hidden for Deal type */}
-        {!isDeal && (
+        {/* Epic — hidden for Deal type / khi trùng nhóm đang xem (OGS-284) */}
+        {!isDeal && !hideEpic && (
         <div className="relative shrink-0 hidden sm:block w-[162px]">
           {story.parent ? (
             <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "epic" ? null : "epic"); }}
@@ -352,8 +360,8 @@ export const BacklogRow = memo(function BacklogRow({
           )}
         </div>
 
-        {/* Estimate — only for non-Deal types */}
-        {!isDeal && (
+        {/* Estimate — only for non-Deal types; dòng gọn (OGS-284): trống thì ẩn */}
+        {!isDeal && (!compact || !!story.estimate || editField === "est") && (
           editField === "est" ? (
             <input type="number" inputMode="decimal" step="0.5" autoFocus defaultValue={story.estimate ?? ""} className="shrink-0 w-[40px] h-5 rounded border border-blue-400 bg-white px-1 text-right text-[11px] text-slate-700 focus:outline-none hidden sm:inline-flex"
               onBlur={(e) => handleEdit("estimate", e.target.value)}
@@ -397,8 +405,8 @@ export const BacklogRow = memo(function BacklogRow({
         </div>
         )}
 
-        {/* Points — Fibonacci dropdown (non-Epic) */}
-        {!isDeal && !isEpic && (
+        {/* Points — Fibonacci dropdown (non-Epic); dòng gọn (OGS-284): trống thì ẩn */}
+        {!isDeal && !isEpic && (!compact || story.points > 0) && (
         <div className="relative shrink-0 hidden sm:block ml-1">
           <button onClick={(e) => { e.stopPropagation(); setEditField(editField === "pts" ? null : "pts"); }}
             className="inline-flex h-[22px] min-w-[26px] cursor-pointer items-center justify-center rounded-full bg-slate-100 px-1.5 text-[11px] font-bold text-slate-600 hover:bg-blue-100 hover:text-blue-600 transition-colors">
