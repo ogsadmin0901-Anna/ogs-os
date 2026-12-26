@@ -5410,10 +5410,10 @@
       },
       "themeCard": {
         "theme": "Your theme",
-        "moTa": "Light, Dark or Green top bar — applies to your account only and is kept when you sign in on another device.",
+        "moTa": "Applies to your account only and is kept when you sign in on another device.",
         "sang": "Light",
         "toi": "Dark",
-        "thanhTrenXanh": "Green top bar",
+        "sangDauTrangXanh": "Light, green header",
         "khongLuuDuocTheme": "Couldn't save the theme — switched back to the previous one"
       },
       "notificationSettingsCard": {
@@ -12280,7 +12280,7 @@
         }
       },
       "onboarding": {
-        "title": "Get started with Ogs OS",
+        "title": "Get started with OGS OS",
         "steps": {
           "findTasks": {
             "title": "Find your tasks",
@@ -12715,7 +12715,8 @@
       },
       "info": {
         "khongCoKhach": "No clients in your scope.",
-        "anTheoQuyen": "Only people who can view billing info see this field",
+        "anTheoQuyen": "Hidden",
+        "anTheoQuyenGiaiThich": "Only people who can view billing info see this field",
         "soNgay": "{n} days",
         "khachHang": "Client",
         "phapNhan": "Legal entity",
@@ -15592,7 +15593,7 @@
     "khongCoCaiDatThongBaoNay": "This notification setting doesn't exist",
     "giaTriCaiDatThongBao": "Notification setting values must be on or off",
     "chuaChonCaiDatThongBao": "No notification setting selected to save",
-    "giaoDienKhongHopLe": "Invalid theme — choose Light, Dark or Green top bar",
+    "giaoDienKhongHopLe": "Invalid theme — pick one of the 3 options",
     "khongCoQuyenXemMucChoDuyet": "You don't have permission to view items awaiting approval — CEO, Admin or Manager only",
     "maMucChoDuyetKhongHopLe": "Invalid approval item ID",
     "mucDaDuocNguoiKhacXuLy": "This item was already handled by someone else or its status changed — reload the list",

@@ -3,7 +3,6 @@
   "page.forbiddenTitle": "You don't have access to Commerce Operations",
   "page.forbiddenHint": "You need the View Commerce Operations permission. Ask an admin to grant it on the Roles page.",
   "page.loadError": "Could not load Commerce data. Check your connection and press Retry.",
-  "page.libraryNote": "This page keeps operation profiles and checklist templates. Task progress is tracked in Projects & Tasks.",
   "tab.ecommerce": "E-commerce",
   "tab.social": "Social Commerce / DTC",
   "tab.crossborder": "Cross-border",

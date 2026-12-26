@@ -95,7 +95,7 @@ export async function changePassword(data: { currentPassword: string; newPasswor
  */
 export async function setMyUiTheme(theme: string) {
   const session = await requireAuth();
-  if (!isUiTheme(theme)) throw new ActionError("Giao diện không hợp lệ — chọn Sáng, Tối hoặc Thanh trên xanh");
+  if (!isUiTheme(theme)) throw new ActionError("Giao diện không hợp lệ — chọn lại 1 trong 3 lựa chọn");
   await db.user.update({ where: { id: session.user.id }, data: { uiTheme: theme } });
   revalidatePath("/", "layout");
   return { uiTheme: theme };

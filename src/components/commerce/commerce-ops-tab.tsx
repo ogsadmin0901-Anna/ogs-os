@@ -15,7 +15,8 @@ import type { CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
 import type { OpsRecordRow } from "@/lib/commerce/commerce-ops-types";
 
 // Danh sách hồ sơ của 1 tab Commerce (OGS-80 mục 7): cột chung (tên, khách CUS, dự án PRJ, PIC) + cột riêng (E-com: sàn / shop + cờ đỏ;
-// Social: website; Cross-border: thị trường + biên "Ước tính"). Mobile: OsTable tự thành thẻ. Bấm tên → ngăn chi tiết.
+// Social: website; Cross-border: thị trường + biên "Ước tính"). Bấm tên → ngăn chi tiết.
+// Điện thoại (OGS-293): thẻ gọn chỉ tên + khách + PIC, bấm cả thẻ mở ngăn chi tiết; máy tính giữ bảng như cũ.
 // Trống: "Chưa có hồ sơ" + nút tạo (khi có commerce.manage); đang lọc mà rỗng: "Không có kết quả" + Xóa bộ lọc.
 
 const code = (c: string | null | undefined, name: string) => (c ? `${c} · ${name}` : name);
@@ -111,7 +112,36 @@ export function CommerceOpsTab({
   return (
     <>
       <SectionCard title={`${t("list.title")} · ${t(`tab.${tab}` as CommerceMsgKey)}`} subtitle={t("list.count", { count: rows.length })} action={addButton}>
-        <OsTable columns={[...common, ...specific]} rows={rows} rowKey={(r) => r.id} />
+        <div className="hidden md:block">
+          <OsTable columns={[...common, ...specific]} rows={rows} rowKey={(r) => r.id} />
+        </div>
+        <ul aria-label={t("list.title")} className="space-y-2 md:hidden">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <button
+                type="button"
+                data-commerce-open-mobile={r.id}
+                onClick={() => setOpenId(r.id)}
+                className="block w-full rounded-xl border border-os-line bg-os-surface p-3 text-left transition-colors active:bg-os-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 break-words text-[15px] font-semibold leading-snug text-os-ink">{r.name}</span>
+                  {r.archived && <StatusChip label={t("flag.archived")} tone="gray" />}
+                </span>
+                <span className="mt-1 block space-y-0.5 text-[13px] text-os-muted">
+                  <span className="flex min-w-0 gap-1">
+                    <span className="shrink-0">{t("col.customer")}:</span>
+                    <span className="min-w-0 break-words text-os-ink">{r.customer ? code(r.customer.code, r.customer.name) : "—"}</span>
+                  </span>
+                  <span className="flex min-w-0 gap-1">
+                    <span className="shrink-0">{t("col.pic")}:</span>
+                    <span className="min-w-0 break-words text-os-ink">{r.pic?.name ?? "—"}</span>
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </SectionCard>
       {dialogs}
     </>

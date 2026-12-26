@@ -18,6 +18,11 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "app.dashboard.notifications.page.moTa",
   // OGS-265: chữ xác nhận gửi góp ý đúng nguyên văn spec — "Đã gửi tới Admin".
   "components.feedbackWidget.daGuiToiAdmin",
+  // OGS-293: tên tab ngắn của Vận hành thương mại đúng nguyên văn PO chốt (Anna duyệt 26/12, vừa màn 390px) — "Social/DTC", "Live",
+  // "KOL/Affiliate".
+  "commerce:tab.social",
+  "commerce:tab.live",
+  "commerce:tab.kol",
 ]);
 
 /**
