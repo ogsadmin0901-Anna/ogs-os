@@ -1083,7 +1083,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                 </div>
               ) : selected.description ? (
                 // Có định dạng + ảnh (OGS-8); chữ thuần cũ → đoạn giữ xuống dòng. RichTextEditor chỉ đọc = bộ lọc thẻ / ảnh như mô tả việc.
-                <div key={selected.id} className="break-words text-slate-800 [&_.ProseMirror]:text-[15px] [&_.ProseMirror]:leading-relaxed">
+                <div key={selected.id} className="break-words text-slate-800">
                   <RichTextEditor value={feedbackDescriptionHtml(selected.description)} readOnly />
                 </div>
               ) : (

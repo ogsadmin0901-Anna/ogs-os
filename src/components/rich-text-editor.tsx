@@ -145,7 +145,9 @@ export function RichTextEditor({ value, onChange, placeholder: placeholderProp, 
         return true;
       },
       attributes: {
-        class: `prose prose-sm max-w-none ${MEDIA_CONTENT_CLASS} ${readOnly ? "[&_p]:my-0 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0" : compact ? "min-h-[72px] max-h-[45vh] overflow-y-auto px-3 py-2" : "min-h-[140px] px-3 py-2"} focus:outline-none text-[13px] [&_p.is-editor-empty:first-child::before]:text-slate-400 [&_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_p.is-editor-empty:first-child::before]:float-left [&_p.is-editor-empty:first-child::before]:pointer-events-none [&_p.is-editor-empty:first-child::before]:h-0`,
+        // OGS-279: cỡ chữ theo thang chung .os-md (globals.css) — thân 15px, H1 18 / H2 16 / H3 15px; đang soạn trên điện thoại 16px
+        // (.os-md-edit) để iPhone không tự phóng to. Khung chứa không cần (và không nên) ép cỡ chữ cho nội dung.
+        class: `prose prose-sm max-w-none os-md ${readOnly ? "" : "os-md-edit"} ${MEDIA_CONTENT_CLASS} ${readOnly ? "[&_p]:my-0 [&>*:first-child]:mt-0 [&>*:last-child]:mb-0" : compact ? "min-h-[72px] max-h-[45vh] overflow-y-auto px-3 py-2" : "min-h-[140px] px-3 py-2"} focus:outline-none [&_p.is-editor-empty:first-child::before]:text-slate-400 [&_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_p.is-editor-empty:first-child::before]:float-left [&_p.is-editor-empty:first-child::before]:pointer-events-none [&_p.is-editor-empty:first-child::before]:h-0`,
       },
     },
     onUpdate({ editor }) {

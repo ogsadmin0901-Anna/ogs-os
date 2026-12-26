@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Check, Download, Eye, Paperclip, Pencil } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RichTextEditor } from "@/components/rich-text-editor";
+import { MD_SCALE, mdHeadingClass } from "@/components/rich-text/md-scale";
 import { SectionCard, StatusChip } from "@/components/os/os-ui";
 import { approveHubMarketUpdate, deleteHubCompanyInfo, deleteHubMarketUpdate, deleteHubTemplate, deleteHubTraining } from "@/actions/company-hub";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -162,10 +163,11 @@ function Inline({ parts }: { parts: MdInline[] }) {
 export function HubMarkdown({ source }: { source: string }) {
   const blocks = parseMarkdown(source);
   return (
-    <div className="space-y-3 text-[14px] leading-relaxed text-slate-800">
+    <div className={`min-w-0 space-y-3 break-words ${MD_SCALE.body} text-slate-800`}>
       {blocks.map((b, i) => {
         if (b.type === "heading") {
-          const cls = b.level === 1 ? "text-[18px] font-bold text-os-ink" : b.level === 2 ? "pt-1 text-[15px] font-bold text-os-ink" : "text-[14px] font-semibold";
+          // OGS-279: cỡ tiêu đề theo thang chung (md-scale.ts).
+          const cls = `${b.level === 2 ? "pt-1 " : ""}${mdHeadingClass(b.level)} text-os-ink`;
           const Tag = b.level === 1 ? "h2" : b.level === 2 ? "h3" : "h4";
           return (
             <Tag key={i} className={cls}>

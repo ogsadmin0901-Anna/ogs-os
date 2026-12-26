@@ -40,12 +40,13 @@ export function MemoryFileView({ file, backLabel, onBack, onEdit, onRename, onHi
       </button>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-2 text-[18px] font-semibold text-slate-900">
+          {/* OGS-279: tên file to hơn H1 của nội dung (18px). */}
+          <h2 className="flex flex-wrap items-center gap-2 text-[20px] font-semibold leading-snug text-slate-900">
             <span className="min-w-0 break-words">{file.name}</span>
             <SourceBadge source={file.source} />
           </h2>
-          <p className="mt-0.5 break-words text-[11px] text-slate-500">{file.path}</p>
-          <p className="mt-0.5 text-[12px] text-slate-500">
+          <p className="mt-0.5 break-all text-[12px] text-slate-500">{file.path}</p>
+          <p className="mt-0.5 text-[13px] text-slate-500">
             {t("sua", { value: formatWhen(file.updatedAt), value2: file.updatedByName ?? (file.readOnly ? t("tuNap") : t("agent")) })}
           </p>
         </div>
