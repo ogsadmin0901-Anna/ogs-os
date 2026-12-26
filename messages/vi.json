@@ -9905,6 +9905,7 @@
         "giaiDoan": "Giai đoạn: {label}"
       },
       "spaceBacklog": {
+        "hienDaXong": "Hiện việc đã xong / đã huỷ",
         "movedN": "Đã chuyển {count} việc",
         "updatedN": "Đã cập nhật {count} việc",
         "reorderedN": "Đã sắp xếp lại {count} việc",
@@ -10068,6 +10069,9 @@
         "estimateOf": "Ước lượng: <b>{shown}</b> trên <b>{total}</b>"
       },
       "backlogRow": {
+        "han": "Hạn",
+        "treHan": "Trễ hạn",
+        "chuaGiao": "Chưa giao",
         "subtaskUpdateFailed": "Không cập nhật được việc con",
         "othersItemHint": "Việc của người khác — cần quyền “Sửa việc của người khác”",
         "epic": "Nhóm việc",

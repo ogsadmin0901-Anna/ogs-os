@@ -9,7 +9,8 @@ import { SpaceCard, type SpaceCardData } from "@/components/spaces/space-card";
 import { getTranslations } from "next-intl/server";
 
 // Danh sách space (chỉ space mình là thành viên — getSpaces). Thẻ cùng một khung cố định (tên · mã + loại · mô tả 2 dòng ·
-// chân thẻ thành viên + số việc) để mọi thẻ cao bằng nhau dù có / không có mô tả hay thành viên.
+// chân thẻ thành viên + số việc) để mọi thẻ cao bằng nhau dù có / không có mô tả hay thành viên. OGS-290: điện thoại — thẻ không có
+// mô tả ẩn dòng "Chưa có mô tả", thẻ co theo nội dung.
 
 export default async function SpacesPage() {
   const t = await getTranslations("app.dashboard.spaces.page");
@@ -41,8 +42,9 @@ export default async function SpacesPage() {
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("spaces")}</h1>
-          <p className="mt-1 text-[14px] text-slate-500">{t("khongGianLamViecBan")}</p>
+          {/* OGS-290: điện thoại (≤ 900px) — khung chung đã in tiêu đề "Không gian" (RouteBanner) → không in lại. Máy tính giữ như cũ. */}
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 max-[900px]:hidden">{t("spaces")}</h1>
+          <p className="mt-1 text-[14px] text-slate-500 max-[900px]:mt-0">{t("khongGianLamViecBan")}</p>
         </div>
         {canCreate && (
           <Link
