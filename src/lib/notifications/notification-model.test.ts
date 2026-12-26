@@ -25,7 +25,6 @@ import {
   parsePageFilter,
   parseSettingsPatch,
   reviewNotice,
-  reviewRecipient,
   toNotificationApi,
   toSettingsApi,
   workItemIdFromLink,
@@ -127,17 +126,6 @@ test("giao việc: báo người làm mới, tự giao cho mình / không đổi
   assert.equal(assignRecipient({ actorId: "a", prevAssigneeId: null, nextAssigneeId: "a" }), null);
   assert.equal(assignRecipient({ actorId: "a", prevAssigneeId: "b", nextAssigneeId: "b" }), null);
   assert.equal(assignRecipient({ actorId: "a", prevAssigneeId: "b", nextAssigneeId: null }), null);
-});
-
-test("đến lượt duyệt: vào Chờ duyệt hoặc đổi người duyệt khi đang Chờ duyệt (AC2)", () => {
-  const base = { actorId: "a", prevStatus: "IN_PROGRESS", nextStatus: "IN_REVIEW", prevReviewerId: "b", nextReviewerId: "b" };
-  assert.equal(reviewRecipient(base), "b");
-  assert.equal(reviewRecipient({ ...base, prevStatus: null }), "b");
-  assert.equal(reviewRecipient({ ...base, prevStatus: "IN_REVIEW" }), null);
-  assert.equal(reviewRecipient({ ...base, prevStatus: "IN_REVIEW", nextReviewerId: "c" }), "c");
-  assert.equal(reviewRecipient({ ...base, nextReviewerId: "a" }), null);
-  assert.equal(reviewRecipient({ ...base, nextReviewerId: null }), null);
-  assert.equal(reviewRecipient({ ...base, nextStatus: "DONE" }), null);
 });
 
 test("chữ thông báo giao việc / duyệt", () => {

@@ -924,7 +924,8 @@ async function applyWorkItemUpdate(
   }
 
   // OGS-180: thông báo mặc định ở mọi space — đổi người làm → người làm mới; vào Chờ duyệt / đổi người duyệt khi đang Chờ duyệt → người
-  // duyệt. Người đã nhận không nhận thêm thông báo của luật space cho cùng lần lưu (skipUserIds).
+  // duyệt (OGS-301: việc Tài chính / Nhân sự chờ thẳng CEO → mọi CEO). Người đã nhận không nhận thêm thông báo của luật space cho cùng lần
+  // lưu (skipUserIds).
   const notified =
     item.intake === "ACCEPTED"
       ? await notifyTaskChange({

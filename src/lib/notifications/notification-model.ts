@@ -235,25 +235,7 @@ export function assignRecipient(change: { actorId: string; prevAssigneeId: strin
   return next;
 }
 
-export const IN_REVIEW_STATUS = "IN_REVIEW";
-
-/**
- * Người nhận thông báo "đến lượt duyệt": việc vừa vào Chờ duyệt (hoặc đang Chờ duyệt mà đổi người duyệt) và có người duyệt khác người
- * thao tác.
- */
-export function reviewRecipient(change: {
-  actorId: string;
-  prevStatus: string | null;
-  nextStatus: string;
-  prevReviewerId: string | null;
-  nextReviewerId: string | null;
-}): string | null {
-  const reviewer = change.nextReviewerId;
-  if (change.nextStatus !== IN_REVIEW_STATUS || !reviewer || reviewer === change.actorId) return null;
-  const entered = change.prevStatus !== IN_REVIEW_STATUS;
-  const reviewerChanged = reviewer !== change.prevReviewerId;
-  return entered || reviewerChanged ? reviewer : null;
-}
+// Người nhận thông báo "đến lượt duyệt": review-recipients-model.ts (OGS-301 — khớp hàng "Chờ tôi duyệt", kể cả việc báo CEO).
 
 const TITLE_MAX = 255;
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
