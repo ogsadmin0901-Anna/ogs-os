@@ -1,32 +1,47 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { EditorUploadState } from "@/components/rich-text/editor-uploads";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
 
 const LABEL = (t: Translate) => (t("chenAnhTep"));
+/** Thời gian hiện lời nhắc "Lưu trước…" dưới nút (ms). */
+const HINT_MS = 4000;
 
 /**
  * Nút "Chèn ảnh/tệp" trên toolbar. Chưa lưu thực thể → nút mờ (aria-disabled, vẫn bấm được để hiện lời nhắc);
  * ô soạn thảo không hỗ trợ upload → không hiện nút.
+ * OGS-296: điện thoại không có tooltip (title) và nút chỉ còn biểu tượng → bấm khi chưa lưu hiện lời nhắc ngay dưới nút (vài giây) + toast.
  */
 export function InsertMediaButton({ state, onFiles }: { state: EditorUploadState; onFiles: (files: File[]) => void }) {
   const tlLibText = useTranslations("common.libText");
   const t = useTranslations("components.richText.insertMediaButton");
   const inputRef = useRef<HTMLInputElement>(null);
-  if (state === "off") return null;
+  const [hintOpen, setHintOpen] = useState(false);
   const blocked = state === "needsSave";
+  useEffect(() => {
+    if (!hintOpen) return;
+    const timer = window.setTimeout(() => setHintOpen(false), HINT_MS);
+    return () => window.clearTimeout(timer);
+  }, [hintOpen]);
+  if (state === "off") return null;
+  const needsSaveHint = tlLibText("UPLOAD_NEEDS_SAVE_HINT");
+
+  function remindSave() {
+    setHintOpen(true);
+    toast.warning(needsSaveHint, { id: "rte-upload-needs-save" });
+  }
 
   return (
-    <>
+    <span className="relative inline-flex shrink-0">
       <button
         type="button"
-        title={blocked ? tlLibText("UPLOAD_NEEDS_SAVE_HINT") : t("hoacDanKeoThaVao", { LABEL: LABEL(t) })}
+        title={blocked ? needsSaveHint : t("hoacDanKeoThaVao", { LABEL: LABEL(t) })}
         aria-label={LABEL(t)}
         aria-disabled={blocked || undefined}
-        onClick={() => (blocked ? toast.info(tlLibText("UPLOAD_NEEDS_SAVE_HINT")) : inputRef.current?.click())}
+        onClick={() => (blocked ? remindSave() : inputRef.current?.click())}
         className={`flex h-7 items-center gap-1 rounded px-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${
           blocked ? "cursor-not-allowed text-slate-400" : "text-slate-600 hover:bg-slate-100 active:bg-slate-200"
         }`}
@@ -36,6 +51,15 @@ export function InsertMediaButton({ state, onFiles }: { state: EditorUploadState
         </svg>
         <span className="hidden sm:inline">{LABEL(t)}</span>
       </button>
+      {blocked && hintOpen && (
+        <span
+          role="status"
+          data-testid="rte-needs-save-hint"
+          className="pointer-events-none absolute left-0 top-full z-30 mt-1 w-max max-w-[min(16rem,70vw)] rounded-md bg-slate-800 px-2.5 py-1.5 text-[13px] font-medium leading-snug text-white shadow-lg"
+        >
+          {needsSaveHint}
+        </span>
+      )}
       <input
         ref={inputRef}
         type="file"
@@ -48,6 +72,6 @@ export function InsertMediaButton({ state, onFiles }: { state: EditorUploadState
           if (files.length > 0) onFiles(files);
         }}
       />
-    </>
+    </span>
   );
 }
