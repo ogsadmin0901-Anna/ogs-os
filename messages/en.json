@@ -9891,6 +9891,7 @@
         "giaiDoan": "Stage: {label}"
       },
       "spaceBacklog": {
+        "hienDaXong": "Show done / cancelled tasks",
         "movedN": "Moved {count, plural, one {# task} other {# tasks}}",
         "updatedN": "Updated {count, plural, one {# task} other {# tasks}}",
         "reorderedN": "Reordered {count, plural, one {# item} other {# items}}",
@@ -10054,6 +10055,9 @@
         "estimateOf": "Estimate: <b>{shown}</b> of <b>{total}</b>"
       },
       "backlogRow": {
+        "han": "Due",
+        "treHan": "Overdue",
+        "chuaGiao": "Unassigned",
         "subtaskUpdateFailed": "Could not update the subtask",
         "othersItemHint": "Someone else's task — requires the “Edit others' tasks” permission",
         "epic": "Epic",
@@ -12564,6 +12568,16 @@
         "khongCoNutTaoXoa": ". No create or delete buttons.",
         "financeChiXem": "Finance views all clients and cannot create or edit CUS."
       },
+      "statusBoard": {
+        "khachHang": "Customers",
+        "nhomTheo": "Grouped by: Profile status",
+        "trangThaiHoSo": "Profile status",
+        "chip": "{name} · {count}",
+        "chuaCoKhach": "No customers",
+        "chuaCoTrangThai": "No status",
+        "soKhach": "{count} customers",
+        "moHoSo": "Open customer profile {name}"
+      },
       "overview": {
         "khongCoKhach": "There are no clients in your scope.",
         "khachHang": "Client",
@@ -12593,7 +12607,8 @@
         "bangDuAn": "Projects table",
         "moDuAn": "Open project {name}",
         "tongCong": "Total",
-        "duAnAnTong": "{n} more projects are outside your scope — not counted in the table.",
+        "soNgay": "{n, plural, one {# day} other {# days}}",
+        "tongDoanhThuHd": "Total contract revenue",
         "ghiChuCoTien": "Days running count from the start date to today. Outstanding is the invoiced amount not yet collected.",
         "ghiChuKhongTien": "Days running count from the start date to today.",
         "chuaDenKy": "Not due yet",

@@ -9891,6 +9891,7 @@
         "giaiDoan": "Giai đoạn: {label}"
       },
       "spaceBacklog": {
+        "hienDaXong": "Hiện việc đã xong / đã huỷ",
         "movedN": "Đã chuyển {count} việc",
         "updatedN": "Đã cập nhật {count} việc",
         "reorderedN": "Đã sắp xếp lại {count} việc",
@@ -10054,6 +10055,9 @@
         "estimateOf": "Ước lượng: <b>{shown}</b> trên <b>{total}</b>"
       },
       "backlogRow": {
+        "han": "Hạn",
+        "treHan": "Trễ hạn",
+        "chuaGiao": "Chưa giao",
         "subtaskUpdateFailed": "Không cập nhật được việc con",
         "othersItemHint": "Việc của người khác — cần quyền “Sửa việc của người khác”",
         "epic": "Nhóm việc",
@@ -12564,6 +12568,16 @@
         "khongCoNutTaoXoa": ". Không có nút tạo hoặc xóa.",
         "financeChiXem": "Tài chính xem toàn bộ khách hàng, không tạo hoặc sửa CUS."
       },
+      "statusBoard": {
+        "khachHang": "Khách hàng",
+        "nhomTheo": "Nhóm theo: Trạng thái hồ sơ",
+        "trangThaiHoSo": "Trạng thái hồ sơ",
+        "chip": "{name} · {count}",
+        "chuaCoKhach": "Chưa có khách",
+        "chuaCoTrangThai": "Chưa có trạng thái",
+        "soKhach": "{count} khách",
+        "moHoSo": "Mở hồ sơ khách {name}"
+      },
       "overview": {
         "khongCoKhach": "Không có khách trong phạm vi của bạn.",
         "khachHang": "Khách hàng",
@@ -12593,7 +12607,8 @@
         "bangDuAn": "Bảng dự án",
         "moDuAn": "Mở dự án {name}",
         "tongCong": "Tổng cộng",
-        "duAnAnTong": "Còn {n} dự án ngoài phạm vi xem của bạn — không tính vào bảng.",
+        "soNgay": "{n} ngày",
+        "tongDoanhThuHd": "Tổng doanh thu hợp đồng",
         "ghiChuCoTien": "Số ngày chạy tính từ ngày bắt đầu đến hôm nay. Còn phải thu là phần đã xuất hóa đơn chưa thu.",
         "ghiChuKhongTien": "Số ngày chạy tính từ ngày bắt đầu đến hôm nay.",
         "chuaDenKy": "Chưa đến kỳ",

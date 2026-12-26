@@ -23,6 +23,7 @@ import { brandProjectIds } from "@/lib/crm/customer-overview";
 import { MONEY_COLLECTED_PERMISSION, projectContractStatus } from "@/lib/crm/customer-overview-model";
 import { clientsViewerOf, compareClientRows, type ClientRow, type ClientsViewer, type SelectedClient } from "@/lib/crm/clients-screen-model";
 import { buildClientsOverview, type ClientsOverview } from "@/lib/crm/clients-overview-model";
+import { buildStatusBoard, type StatusBoard } from "@/lib/crm/clients-status-board-model";
 
 // OGS-247 — lớp máy chủ của màn Khách hàng V6.3 (6 tab ở cấp trang Clients). Server-only, KHÔNG "use server".
 //  - Phạm vi khách: thành viên space (canAccessSpace "read") + customerViewWhere (OGS-174): CEO / Finance mọi khách, Manager / Staff khách
@@ -69,6 +70,27 @@ export async function loadClientRows(session: AuthSession, spaceId: string): Pro
   return rows
     .map((r) => ({ id: r.id, name: r.name, code: r.code, status: r.status, pic: r.owner, firstBrandId: r.brands[0]?.id ?? null }))
     .sort(compareClientRows);
+}
+
+// ---------- Tab Tình trạng (OGS-292) ----------
+
+/**
+ * Bảng khách theo Trạng thái hồ sơ: cùng phạm vi khách với tab Danh sách (thành viên space + customerViewWhere) — người xem thấy đúng những
+ * khách đang thấy ở Danh sách. Chỉ đọc. Không đụng thương vụ (trang /pipeline vẫn dùng PipelineSection).
+ */
+export async function loadClientsStatusBoard(session: AuthSession, spaceId: string): Promise<StatusBoard> {
+  await assertClientsSpace(session, spaceId);
+  const [customers, statuses] = await Promise.all([
+    db.crmCustomer.findMany({
+      where: { AND: [{ spaceId }, customerViewWhere(session.user.workScope)] },
+      select: { id: true, name: true, code: true, profileStatusId: true, owner: { select: { name: true } } },
+    }),
+    db.crmProfileStatus.findMany({ where: { spaceId }, select: { id: true, name: true, color: true, order: true, active: true } }),
+  ]);
+  return buildStatusBoard(
+    statuses,
+    customers.map((c) => ({ id: c.id, name: c.name, code: c.code, profileStatusId: c.profileStatusId, picName: c.owner?.name ?? null })),
+  );
 }
 
 // ---------- Tab Tổng quan ----------

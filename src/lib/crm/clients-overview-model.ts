@@ -1,19 +1,40 @@
 // OGS-247 — tab Tổng quan của màn Khách hàng (Mockup V6.3, Phần 2 + bản sửa): chạy cho 1 khách hoặc "Tất cả khách hàng" trong phạm vi vai.
 // THUẦN — test: clients-overview-model.test.ts. Lớp DB: clients-screen-server.ts (loadClientsOverview).
-//  - Thẻ số: Giá trị HĐ (= tổng Doanh thu theo HĐ các dự án đang xem), Đã thu (+ "x% đã thu" = Đã thu ÷ Giá trị HĐ), Còn phải thu, Dự án
-//    đang chạy (Status HĐ = "Đang thực hiện").
+//  - Thẻ số: Giá trị HĐ (= tổng Doanh thu theo HĐ các dự án đang chạy), Đã thu (+ "x% đã thu" = Đã thu ÷ Giá trị HĐ), Còn phải thu, Dự án
+//    đang chạy.
+//  - OGS-287: "đang chạy" (chỉ tab này) = dự án chưa kết thúc — tính cả dự án chưa có HĐ (Status trống) và Hoàn thành; bỏ Hủy / Đã thanh lý /
+//    Đã kết thúc / Tạm dừng (isOverviewRunningProject — Anna chốt 26/12). Thẻ số, bảng Dự án và dòng Tổng cộng dùng chung tập này → số luôn
+//    khớp danh sách người xem thấy.
+//    Bảng Nhãn hàng vẫn liệt kê mọi dự án của nhãn. RUNNING_CONTRACT_STATUS giữ nguyên cho màn khác (nhãn Đang chạy — clients-info-model).
 //  - Doanh thu theo HĐ = tổng giá trị HĐ + phụ lục của dự án, chưa VAT, bỏ HĐ Hủy (contractValueOf — OGS-170). Còn phải thu = Đã xuất hóa đơn
 //    (gồm VAT) − Đã thu, cùng công thức công nợ Finance (loadProjectMoney).
 //  - Đã thu / Còn phải thu chỉ người có quyền money.collected.view (CEO, Finance): không có quyền → BỎ HẲN khoá received / outstanding ở số
 //    tổng, từng dự án và dòng gộp (cutCollectedMoney — OGS-170), kể cả dòng Tổng cộng.
-//  - Dự án người xem không mở được (Riêng tư / space khác): vẫn cộng vào số tổng, gộp thành 1 dòng chỉ có số đếm + tiền (không id / mã / tên).
+//  - Dự án người xem không mở được (Riêng tư / space khác): KHÔNG cộng vào thẻ số / Tổng cộng, không hiện ở bảng Dự án (OGS-287 — Anna chốt:
+//    ô số khớp đúng danh sách người đó thấy). Bảng Nhãn hàng chỉ đếm (hiddenProjectCount), không lộ id / mã / tên.
 
 import { contractValueOf, cutCollectedMoney, type ContractFact } from "@/lib/crm/customer-overview-model";
-import { daysRunning, type AcceptanceEntry } from "@/lib/projects/client-project-model";
+import { daysRunning, PROJECT_ENDED_STATUS, type AcceptanceEntry } from "@/lib/projects/client-project-model";
+import { ACCEPTED_CONTRACT_STATUSES, CONTRACT_STATUS_CODE } from "@/lib/finance/finance-catalog";
 import type { Ymd } from "@/lib/calendar-time";
 
 /** Status HĐ tính là "đang chạy" (thẻ Dự án đang chạy, trạng thái nhãn Đang chạy — G4). */
 export const RUNNING_CONTRACT_STATUS = "Đang thực hiện";
+
+/** Status HĐ KHÔNG tính là đang chạy ở tab Tổng quan (OGS-287): Hủy, Đã thanh lý, Tạm dừng (chữ cũ), Đã kết thúc. */
+const OVERVIEW_NOT_RUNNING_CODES: ReadonlySet<string> = new Set(["CANCELLED", "LIQUIDATED", "PAUSED"]);
+const OVERVIEW_FINISHED_STATUSES: ReadonlySet<string> = new Set([
+  ...ACCEPTED_CONTRACT_STATUSES.filter((s) => OVERVIEW_NOT_RUNNING_CODES.has(CONTRACT_STATUS_CODE[s])),
+  PROJECT_ENDED_STATUS,
+]);
+
+/**
+ * OGS-287 — dự án "đang chạy" ở tab Tổng quan = chưa kết thúc: Status trống (chưa có HĐ) và Hoàn thành cũng tính; Hủy / Đã thanh lý /
+ * Tạm dừng / Đã kết thúc thì không.
+ */
+export function isOverviewRunningProject(contractStatus: string | null | undefined): boolean {
+  return !contractStatus || !OVERVIEW_FINISHED_STATUSES.has(contractStatus);
+}
 
 export interface OverviewClientRef {
   id: string;
@@ -95,7 +116,6 @@ export interface ClientsOverview {
   totals: Cut<ClientsOverviewFullTotals>;
   brands: ClientsOverviewBrandRow[];
   projects: Cut<ClientsOverviewProjectRow>[];
-  hiddenProjects: (Cut<Money> & { count: number }) | null;
 }
 
 /** Bỏ Đã thu / Còn phải thu / tỉ lệ đã thu khi không có quyền (có quyền → giữ nguyên). */
@@ -142,11 +162,11 @@ export function buildClientsOverview(input: {
         acceptance: [...p.acceptance],
       } satisfies ClientsOverviewProjectRow,
     }));
-  const rows = all.map((p) => p.row);
-  const open = all.flatMap((p) => (p.canOpen ? [p.row] : []));
-  const hidden = all.flatMap((p) => (p.canOpen ? [] : [p.row]));
-  const openById = new Map(open.map((p) => [p.id, p]));
-  const hiddenIds = new Set(hidden.map((p) => p.id));
+  // Nhãn hàng: mọi dự án của nhãn (kể cả đã kết thúc) — như cũ.
+  const openById = new Map(all.flatMap((p) => (p.canOpen ? [[p.row.id, p.row] as const] : [])));
+  const hiddenIds = new Set(all.flatMap((p) => (p.canOpen ? [] : [p.row.id])));
+  // Thẻ số + bảng Dự án + Tổng cộng: chỉ dự án đang chạy mà người xem mở được (OGS-287) → ô số = số dòng bảng.
+  const rows = all.flatMap((p) => (p.canOpen && isOverviewRunningProject(p.row.contractStatus) ? [p.row] : []));
   const brands = input.brands
     .filter((b) => customerName.has(b.customerId))
     .map((b) => ({
@@ -166,7 +186,7 @@ export function buildClientsOverview(input: {
   const money = sum(rows);
   const totals: ClientsOverviewFullTotals = {
     ...money,
-    runningProjects: rows.filter((p) => p.contractStatus === RUNNING_CONTRACT_STATUS).length,
+    runningProjects: rows.length,
     receivedRatio: money.contractValue > 0 ? money.received / money.contractValue : null,
   };
   const see = input.canSeeMoney;
@@ -174,8 +194,7 @@ export function buildClientsOverview(input: {
     canSeeMoney: see,
     totals: cutMoney(totals, see),
     brands,
-    projects: open.map((p) => cutMoney(p, see)),
-    hiddenProjects: hidden.length > 0 ? { count: hidden.length, ...cutMoney(sum(hidden), see) } : null,
+    projects: rows.map((p) => cutMoney(p, see)),
   };
 }
 
