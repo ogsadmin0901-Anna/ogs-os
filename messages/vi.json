@@ -12550,7 +12550,6 @@
     },
     "clients": {
       "screen": {
-        "moTa": "Danh sách, hồ sơ và việc trong đúng phạm vi quyền.",
         "cacTab": "Các tab Khách hàng",
         "tatCaKhachHang": "Tất cả khách hàng ({n})",
         "khachHang": "Khách hàng",
@@ -12564,9 +12563,13 @@
           "commerce": "Vận hành thương mại"
         }
       },
+      "table": {
+        "sapXepTheo": "Sắp xếp theo {name}",
+        "xemDu": "Xem đủ thông tin",
+        "thuGon": "Thu gọn"
+      },
       "list": {
         "khach": "Khách",
-        "ma": "Mã",
         "trangThai": "Trạng thái",
         "pic": "PIC",
         "sheetName": "Khách hàng",
@@ -12584,6 +12587,10 @@
         "khongKhopGoiY": "Thử từ khác, đổi Trạng thái hoặc bấm Xoá bộ lọc.",
         "khongKhopBoLoc": "Không có khách khớp bộ lọc",
         "tatCaTrangThai": "Tất cả trạng thái",
+        "dangTheoDoi": "Đang theo dõi",
+        "nganh": "Ngành",
+        "soNhan": "Số nhãn",
+        "soDuAnDangChay": "Dự án đang chạy",
         "locTrangThai": "Lọc theo trạng thái",
         "dangHien": " · đang hiện {n}",
         "bangKhachHang": "Bảng khách hàng",
