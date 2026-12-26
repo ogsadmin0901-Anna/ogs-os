@@ -49,7 +49,13 @@ export function ClientsInfoTab({
 
   const label = info.code ? `${info.name} · ${info.code}` : info.name;
   const dash = <span className="text-os-muted">—</span>;
-  const billingHidden = <span className="text-os-muted">{t("anTheoQuyen")}</span>;
+  // OGS-293: ô khoá theo quyền ghi ngắn "Ẩn"; câu giải thích nằm ở chữ gợi ý khi rê chuột / trình đọc màn hình.
+  const billingHidden = (
+    <span className="text-os-muted" title={t("anTheoQuyenGiaiThich")}>
+      {t("anTheoQuyen")}
+      <span className="sr-only">{` (${t("anTheoQuyenGiaiThich")})`}</span>
+    </span>
+  );
   const termLabel = (days: number | null) => {
     const choice = paymentTermChoice(days);
     if (days !== null && choice === "") return t("soNgay", { n: days });
@@ -128,6 +134,17 @@ export function ClientsInfoTab({
           rows={legalRows}
           rowKey={(r) => r.key}
           minWidth="min-w-0"
+          mobileList={
+            // OGS-293: điện thoại — mỗi ô 1 dòng, tên trường trái, giá trị phải (không lặp chữ "Trường / Giá trị").
+            <dl aria-label={t("thePhapLy")} className="divide-y divide-os-line-soft text-[13px]">
+              {legalRows.map((r) => (
+                <div key={r.key} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                  <dt className="shrink-0 text-os-muted">{r.field}</dt>
+                  <dd className="min-w-0 break-words text-right text-os-ink">{r.value}</dd>
+                </div>
+              ))}
+            </dl>
+          }
         />
       </ClientsCard>
 

@@ -43,6 +43,9 @@ import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInpu
 import { AssigneeKindSwitch, WorkKindGroupHeader, workKindEmptyText } from "@/components/work-kind/assignee-kind-switch";
 import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
 import { countByWorkKind, defaultAssigneeKind, splitByWorkKind, WORK_KIND_GROUPS, type AssigneeKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
+import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
+import { Switch } from "@/components/ui/switch";
+import { BACKLOG_MOBILE_QUERY, foldEmptySection, visibleOnMobile } from "@/lib/backlog-mobile-model";
 
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface Story extends ItemOwners {
@@ -276,6 +279,12 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   const projectOfEpic = useMemo(() => projectOfEpicMap(projects), [projects]);
   const today = useMemo(() => vnToday(), []);
   const matchCtx = useMemo(() => ({ projectOfEpic: projects.length > 0 ? projectOfEpic : undefined, today }), [projects.length, projectOfEpic, today]);
+  // OGS-290: mục theo giai đoạn / Việc chưa xếp trên điện thoại (≤ 900px) — bỏ 3 chip ước lượng, mặc định ẩn việc Xong / Huỷ (công tắc
+  // "Hiện việc đã xong / đã huỷ"), dòng việc gọn (BacklogRow mobileLine), nhóm rỗng thu còn 1 dòng. Máy tính giữ nguyên (lib/backlog-mobile-model.ts).
+  const isMobile = useMediaQuery(BACKLOG_MOBILE_QUERY, false);
+  const [showClosed, setShowClosed] = useState(false);
+  const [openedEmpty, setOpenedEmpty] = useState<Set<string>>(new Set());
+  const mobileLine = useMemo(() => ({ today }), [today]);
 
   // Sản phẩm (theo epic) + người phụ trách + loại công việc xuất hiện trong backlog (dựng bộ lọc).
   const productOptions = useMemo(() => collectProducts(workItems), [workItems]);
@@ -554,7 +563,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         onDragOverRow={onDragOverRow} onDropRow={onDropRow}
         onOpenPanel={openItemPanel} onOpenSubtask={openSubtaskPanel}
         expanded={expandedRows.has(story.id)} onToggleExpand={toggleExpand}
-        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} />
+        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} mobileLine={mobileLine} />
     );
   }
 
@@ -562,10 +571,20 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
   // Mục theo giai đoạn của space CRM (OGS-284: space Dự án không còn khối sprint — xem renderWorkList).
   function renderSection(title: string, sectionId: string, allSectionStories: Story[], sprintId: string | null) {
-    const sectionStories = filterStories(allSectionStories);
+    const filtered = filterStories(allSectionStories);
+    // Điện thoại: công tắc tắt → ẩn việc Xong / Huỷ; số đầu nhóm chỉ đếm việc đang hiện.
+    const sectionStories = isMobile ? visibleOnMobile(filtered, showClosed) : filtered;
     const totalAll = allSectionStories.length;
-    const collapsed = collapsedSections.has(sectionId);
     const isOver = dragOverSection === sectionId;
+    // Điện thoại: nhóm rỗng thu còn 1 dòng (đầu nhóm) — bấm đầu nhóm mở ra (chữ báo trống + nút Tạo) như cũ.
+    const folded = foldEmptySection({ mobile: isMobile, shown: sectionStories.length, creatingHere: createSection === sectionId || isOver, openedByUser: openedEmpty.has(sectionId) });
+    const emptyFoldable = isMobile && sectionStories.length === 0;
+    const collapsed = emptyFoldable ? folded : collapsedSections.has(sectionId);
+    const onToggle = () => {
+      if (emptyFoldable) setOpenedEmpty((p) => { const n = new Set(p); if (n.has(sectionId)) n.delete(sectionId); else n.add(sectionId); return n; });
+      else toggleSection(sectionId);
+    };
+    const countLabel = isMobile ? String(sectionStories.length) : isFiltering ? `${sectionStories.length}/${totalAll}` : String(totalAll);
     const { total: totalEstimate, done: doneEstimate } = sectionEstimate(allSectionStories);
 
     return (
@@ -577,18 +596,19 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         <div className="@container px-3 sm:px-4 py-2.5 sm:py-3 bg-slate-50/70">
           <div className="flex flex-col gap-2 @2xl:flex-row @2xl:items-start @2xl:gap-4">
             <div className="flex min-w-0 flex-1 items-start gap-2">
-              <button type="button" onClick={() => toggleSection(sectionId)} aria-expanded={!collapsed}
+              <button type="button" onClick={onToggle} aria-expanded={!collapsed}
                 aria-label={collapsed ? tr("expandSection", { title }) : tr("collapseSection", { title })} className="mt-1 shrink-0">
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className={`transition-transform text-slate-400 ${collapsed ? "" : "rotate-90"}`}><path d="M6 4L10 8L6 12" /></svg>
               </button>
               <div className="min-w-0 flex-1">
-                <button type="button" onClick={() => toggleSection(sectionId)} className="flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 text-left">
+                <button type="button" onClick={onToggle} className="flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 text-left">
                   <span className="min-w-0 text-[13px] sm:text-[14px] font-bold text-slate-900 [overflow-wrap:anywhere]">{title}</span>
-                  <span className="whitespace-nowrap text-[11px] text-slate-400">{tr("workItemsCount", { count: isFiltering ? `${sectionStories.length}/${totalAll}` : String(totalAll) })}</span>
+                  <span className="whitespace-nowrap text-[11px] text-slate-400">{tr("workItemsCount", { count: countLabel })}</span>
                 </button>
               </div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2 pl-5 @2xl:flex-nowrap @2xl:gap-3 @2xl:pl-0">
+            {/* Ước lượng (tổng · xong · còn lại) — OGS-290: điện thoại ẩn. */}
+            <div className="flex shrink-0 flex-wrap items-center gap-2 pl-5 @2xl:flex-nowrap @2xl:gap-3 @2xl:pl-0 max-[900px]:hidden">
               <span className="whitespace-nowrap rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600" title={tr("totalEstimate")}>{formatEstimate(totalEstimate)}</span>
               <span className="whitespace-nowrap rounded bg-green-100 px-2 py-0.5 text-[11px] font-bold text-green-700" title={tr("doneEstimate")}>{formatEstimate(doneEstimate)}</span>
               <span className="whitespace-nowrap rounded bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700" title={tr("remainingEstimate")}>{formatEstimate(totalEstimate - doneEstimate)}</span>
@@ -853,6 +873,14 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
           {/* OGS-118: bộ chuyển Người | Agent AI | Tất cả — 1 hàng ngay trên danh sách, ngoài Bộ lọc. */}
           {wk.enabled && wk.switchVisible && (
             <AssigneeKindSwitch value={assigneeKind} onChange={wk.setKind} counts={kindCounts} />
+          )}
+
+          {/* OGS-290: điện thoại — công tắc hiện việc Xong / Huỷ (mặc định ẩn, cách OGS-277). */}
+          {listState === "ready" && (
+            <div className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 min-[901px]:hidden" data-backlog-show-closed>
+              <span id={`${spaceId}-show-closed`} className="text-[13px] text-slate-700">{tr("hienDaXong")}</span>
+              <Switch checked={showClosed} onChange={setShowClosed} aria-labelledby={`${spaceId}-show-closed`} />
+            </div>
           )}
         </>
       )}

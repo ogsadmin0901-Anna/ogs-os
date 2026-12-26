@@ -35,7 +35,7 @@ export function DesktopNotifyQuickToggle({ onNavigate }: { onNavigate?: () => vo
         <p className="text-[12px] font-medium text-slate-700">{t("thongBaoTrenMay")}</p>
         <p className="text-[11px] text-slate-500">
           {status} ·{" "}
-          <Link href="/profile#thong-bao-tren-may" onClick={onNavigate} className="text-blue-600 hover:underline">
+          <Link href="/profile#thong-bao" onClick={onNavigate} className="text-blue-600 hover:underline">
             {permission === "denied" ? t("cachBatLai") : t("tuyChinh")}
           </Link>
         </p>

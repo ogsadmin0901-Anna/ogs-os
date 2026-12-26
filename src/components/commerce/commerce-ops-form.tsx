@@ -15,10 +15,12 @@ import type { CommerceMsgKey } from "@/lib/commerce/commerce-i18n";
 import { OPS_FIELDS, type OpsFieldSpec } from "@/lib/commerce/commerce-ops-fields";
 import { emptyDetails, numberToInput, parseDecimalInput, parseMoneyInput, type FieldErrors } from "@/lib/commerce/commerce-ops-model";
 import type { OpsFormOptions, OpsRecordRow } from "@/lib/commerce/commerce-ops-types";
+import { isProjectMismatch, projectAfterCustomerChange, projectOptionsForCustomer } from "@/lib/commerce/customer-project-model";
 import { cn } from "@/lib/utils";
 
 // Form tạo / sửa hồ sơ vận hành Commerce (OGS-80 mục 6.1, 7): phần chung (tên, khách, dự án, PIC) + ô riêng của tab. Khách / dự án chỉ
-// hiện cái người dùng xem được; chọn độc lập (không bắt buộc đã gắn nhau). Server kiểm lại tất cả và trả lỗi THEO Ô — hiện ngay dưới ô.
+// hiện cái người dùng xem được. OGS-292: ô Dự án chỉ liệt kê dự án đã gắn với khách đang chọn (chưa chọn khách → trống); đổi khách thì
+// xoá dự án không thuộc khách mới; hồ sơ cũ đang lệch giữ nguyên giá trị + dòng cảnh báo. Server kiểm lại tất cả và trả lỗi THEO Ô.
 // Mobile: 1 cột.
 
 interface SaleRow {
@@ -99,13 +101,37 @@ function SpecInput({ spec, value, onChange, error }: { spec: OpsFieldSpec; value
   );
 }
 
-function SelectInput({ label, value, onChange, options, error, hint }: { label: string; value: string; onChange: (v: string) => void; options: CustomSelectOption[]; error?: string; hint?: string }) {
+function SelectInput({
+  label,
+  value,
+  onChange,
+  options,
+  error,
+  hint,
+  warning,
+  emptyText,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: CustomSelectOption[];
+  error?: string;
+  hint?: string;
+  /** Cảnh báo (không chặn) dưới ô — vd hồ sơ cũ có dự án không thuộc khách (OGS-292). Có lỗi thì chỉ hiện lỗi. */
+  warning?: string;
+  emptyText?: string;
+}) {
   const { t } = useCommerceT();
   const id = useId();
   return (
     <FieldShell label={label} error={error} required htmlFor={id}>
-      <CustomSelect id={id} size="sm" value={value} onChange={onChange} options={options} placeholder={t("form.choose")} emptyText={t("form.noOptions")} />
-      {hint && !error && <p className="mt-1 text-[10px] text-slate-400">{hint}</p>}
+      <CustomSelect id={id} size="sm" value={value} onChange={onChange} options={options} placeholder={t("form.choose")} emptyText={emptyText ?? t("form.noOptions")} />
+      {warning && !error && (
+        <p role="status" data-commerce-project-mismatch className="mt-1 text-[11px] font-medium text-amber-700">
+          {warning}
+        </p>
+      )}
+      {hint && !error && !warning && <p className="mt-1 text-[10px] text-slate-400">{hint}</p>}
     </FieldShell>
   );
 }
@@ -197,7 +223,15 @@ export function CommerceOpsFormDialog({ tab, initial, onClose, onSaved }: { tab:
   const withCurrent = (opts: readonly { value: string; label: string }[], current: { id: string; label: string } | null) =>
     current && !opts.some((o) => o.value === current.id) ? [{ value: current.id, label: current.label }, ...opts] : [...opts];
   const customerOptions = withCurrent(options?.customers ?? [], initial?.customer ? { id: initial.customer.id, label: initial.customer.code ? `${initial.customer.code} · ${initial.customer.name}` : initial.customer.name } : null);
-  const projectOptions = withCurrent(options?.projects ?? [], initial?.project ? { id: initial.project.id, label: initial.project.code ? `${initial.project.code} · ${initial.project.name}` : initial.project.name } : null);
+  // OGS-292: chỉ dự án đã gắn với khách đang chọn. Hồ sơ cũ đang lệch: dự án đang lưu vẫn hiện (kèm cảnh báo) tới khi người sửa đổi.
+  const customerProjects = options?.customerProjects ?? {};
+  const savedProject = initial?.project && projectId === initial.project.id ? { id: initial.project.id, label: initial.project.code ? `${initial.project.code} · ${initial.project.name}` : initial.project.name } : null;
+  const projectOptions = withCurrent(projectOptionsForCustomer(options?.projects ?? [], customerProjects, customerId), savedProject);
+  const projectMismatch = !!options && isProjectMismatch(customerProjects, customerId, projectId);
+  const changeCustomer = (next: string) => {
+    setCustomerId(next);
+    setProjectId((cur) => projectAfterCustomerChange(customerProjects, next, cur));
+  };
   const userOptions = withCurrent(options?.users ?? [], initial?.pic ? { id: initial.pic.id, label: initial.pic.name } : null);
 
   const err = (key: string) => (errors[key] ? t(errors[key]) : undefined);
@@ -266,8 +300,17 @@ export function CommerceOpsFormDialog({ tab, initial, onClose, onSaved }: { tab:
           <section aria-label={t("detail.info")} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {/* i18n-ignore — "field.name" là khoá chữ Commerce (SpecInput tự dịch) */}
             <SpecInput spec={{ key: "name", label: "field.name", kind: "text", required: true, wide: true }} value={name} onChange={setName} error={err("name")} />
-            <SelectInput label={t("field.customerId")} value={customerId} onChange={setCustomerId} options={customerOptions} error={err("customerId")} hint={t("form.customerHint")} />
-            <SelectInput label={t("field.projectId")} value={projectId} onChange={setProjectId} options={projectOptions} error={err("projectId")} hint={t("form.projectHint")} />
+            <SelectInput label={t("field.customerId")} value={customerId} onChange={changeCustomer} options={customerOptions} error={err("customerId")} hint={t("form.customerHint")} />
+            <SelectInput
+              label={t("field.projectId")}
+              value={projectId}
+              onChange={setProjectId}
+              options={projectOptions}
+              error={err("projectId")}
+              hint={t("form.projectHint")}
+              warning={projectMismatch ? t("flag.projectMismatch") : undefined}
+              emptyText={customerId ? t("form.projectNoneForCustomer") : t("form.projectPickCustomer")}
+            />
             <SelectInput label={t("field.picUserId")} value={picUserId} onChange={setPicUserId} options={userOptions} error={err("picUserId")} />
           </section>
           <section aria-label={t("detail.channel")} className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2">

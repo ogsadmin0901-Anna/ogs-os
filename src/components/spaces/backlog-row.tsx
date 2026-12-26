@@ -21,7 +21,8 @@ import { isProposableTypeName } from "@/lib/intake";
 import { agentsLast, isFirstAgent } from "@/lib/people-options";
 import { AssigneeWithManager, useAssigneePairTitle } from "@/components/spaces/assignee-with-manager";
 import { AiChip } from "@/components/work-kind/assignee-kind-switch";
-import { STATUS_OPTIONS, SUBTASK_STATUS_OPTIONS, statusBadge, statusDot, } from "@/lib/work-item-status";
+import { STATUS_OPTIONS, SUBTASK_STATUS_OPTIONS, isClosedStatus, statusBadge, statusDot, } from "@/lib/work-item-status";
+import { mobileDue } from "@/lib/backlog-mobile-model";
 import { legacyCode } from "@/lib/work-item-task-code";
 import { TaskCode } from "@/components/spaces/task-fields/task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
@@ -110,12 +111,17 @@ interface BacklogRowProps {
   compact?: boolean;
   /** OGS-284: nhãn nhóm việc trùng nhóm đang xem (nhóm theo / lọc theo nhóm việc) → ẩn. */
   hideEpic?: boolean;
+  /**
+   * OGS-290 (mục theo giai đoạn / Việc chưa xếp): điện thoại (≤ 900px) thay dòng đầy đủ bằng 1 dòng gọn — tên (xuống dòng, không cắt) ·
+   * người làm · hạn; bấm cả dòng mở việc. Máy tính giữ dòng đầy đủ. `today` = hôm nay giờ VN (tô đỏ hạn trễ).
+   */
+  mobileLine?: { today: string } | null;
 }
 
 export const BacklogRow = memo(function BacklogRow({
   story, spaceKey, spaceId, epics, members, workItemTypes,
   selected, dragging, dropPosition, onSelect, onDragStart, onDragEnd, onDragOverRow, onDropRow, onOpenPanel,
-  onOpenSubtask, expanded, onToggleExpand, isAgentWork = false, compact = false, hideEpic = false,
+  onOpenSubtask, expanded, onToggleExpand, isAgentWork = false, compact = false, hideEpic = false, mobileLine = null,
 }: BacklogRowProps) {
   const tlIntakeDecision = useTranslations("common.intake.decision");
   const tlWorkStatus = useTranslations("common.workStatus");
@@ -237,6 +243,8 @@ export const BacklogRow = memo(function BacklogRow({
         }} />
       {dropPosition === "above" && <div className="pointer-events-none absolute inset-x-2 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
       {dropPosition === "below" && <div className="pointer-events-none absolute inset-x-2 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
+      {mobileLine && <MobileLine story={story} today={mobileLine.today} onOpen={onOpenPanel} statusLabel={tlWorkStatus(story.status)}
+        labels={{ due: tr("han"), overdue: tr("treHan"), unassigned: tr("chuaGiao") }} />}
       <div draggable={canEdit} onDragStart={(e) => onDragStart(e, story.id)} onDragEnd={onDragEnd}
         onDragOver={(e) => onDragOverRow?.(e, story.id)}
         onDrop={(e) => onDropRow?.(e, story.id)}
@@ -246,7 +254,7 @@ export const BacklogRow = memo(function BacklogRow({
           setEditField(null);
           setCtxMenu({ x: e.clientX, y: e.clientY });
         }}
-        className={`group/row flex items-center gap-1.5 sm:gap-2 border-b border-slate-100 px-2 sm:px-3 py-2 transition-[transform,opacity,background-color] ${canEdit ? "cursor-grab active:cursor-grabbing" : ""} hover:bg-slate-50/80 ${dragging ? "opacity-25 scale-[0.98]" : ""} ${selected ? "bg-blue-50/60" : ""}`}>
+        className={`group/row flex items-center gap-1.5 sm:gap-2 border-b border-slate-100 px-2 sm:px-3 py-2 transition-[transform,opacity,background-color] ${mobileLine ? "max-[900px]:hidden" : ""} ${canEdit ? "cursor-grab active:cursor-grabbing" : ""} hover:bg-slate-50/80 ${dragging ? "opacity-25 scale-[0.98]" : ""} ${selected ? "bg-blue-50/60" : ""}`}>
         <input type="checkbox" checked={selected} onChange={() => onSelect(story.id)} disabled={!canSelect}
           title={canSelect ? undefined : tr("othersItemHint")}
           className="h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40" />
@@ -505,7 +513,7 @@ export const BacklogRow = memo(function BacklogRow({
 
       {/* Subtasks */}
       {expanded && hasChildren && (
-        <div className="ml-12 border-l-2 border-blue-200">
+        <div className={`ml-12 border-l-2 border-blue-200 ${mobileLine ? "max-[900px]:hidden" : ""}`}>
           {story.subtasks.map((sub) => (
             <div key={sub.id}
               draggable={canEdit}
@@ -606,3 +614,42 @@ export const BacklogRow = memo(function BacklogRow({
     </div>
   );
 });
+
+/** OGS-290: dòng gọn trên điện thoại — chấm trạng thái · tên (xuống dòng) · người làm · hạn; cả dòng là 1 nút mở việc. */
+function MobileLine({ story, today, onOpen, statusLabel, labels }: {
+  story: Pick<Story, "id" | "title" | "status" | "deadline" | "assignee">;
+  today: string;
+  onOpen: (id: string) => void;
+  statusLabel: string;
+  labels: { due: string; overdue: string; unassigned: string };
+}) {
+  const closed = isClosedStatus(story.status);
+  const due = mobileDue(story, today);
+  return (
+    <button type="button" onClick={() => onOpen(story.id)} data-backlog-mobile-row
+      className="flex min-h-11 w-full items-start gap-2.5 border-b border-slate-100 px-3 py-2.5 text-left hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 min-[901px]:hidden">
+      <span title={statusLabel} className="mt-[7px] inline-flex shrink-0">
+        <span aria-hidden className={`size-2 rounded-full ${statusDot(story.status)}`} />
+        <span className="sr-only">{statusLabel}</span>
+      </span>
+      <span className={`min-w-0 flex-1 break-words text-[14px] font-medium leading-5 ${closed ? "text-slate-400 line-through" : "text-slate-800"}`}>
+        {story.title}
+      </span>
+      <span className="flex shrink-0 items-center gap-2">
+        {story.assignee ? (
+          <UserAvatar name={story.assignee.name} avatarUrl={story.assignee.avatarUrl} title={story.assignee.name}
+            className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 text-[8px] font-bold text-white" />
+        ) : (
+          <span title={labels.unassigned} className="h-6 w-6 rounded-full border border-dashed border-slate-300">
+            <span className="sr-only">{labels.unassigned}</span>
+          </span>
+        )}
+        <span className={`w-11 text-right text-[12px] tabular-nums ${due.overdue ? "font-semibold text-red-600" : "text-slate-500"}`}>
+          {due.label ? (
+            <><span className="sr-only">{due.overdue ? labels.overdue : labels.due} </span>{due.label}</>
+          ) : <span aria-hidden>—</span>}
+        </span>
+      </span>
+    </button>
+  );
+}
