@@ -92,10 +92,13 @@ export function useHubT() {
 
 const SHARING_TONE: Record<SharingLevelCode, StatusTone> = { CORE_INTERNAL: "red", INTERNAL: "gray", SHAREABLE: "blue" };
 
-export function SharingChip({ level }: { level: SharingLevelCode }) {
+export function SharingChip({ level, className }: { level: SharingLevelCode; className?: string }) {
   const { t } = useHubT();
-  return <StatusChip label={t(`sharing.${level}`)} tone={SHARING_TONE[level]} />;
+  return <StatusChip label={t(`sharing.${level}`)} tone={SHARING_TONE[level]} className={className} />;
 }
+
+/** Cỡ nhỏ của chip trên thẻ gọn điện thoại (OGS-273): Nội bộ, Bài kiểm tra, trạng thái. */
+export const MINI_CHIP = "px-1.5 py-0 text-[10px] leading-4";
 
 /** "Link có thể hỏng" khi link không phải http(s) — chỉ còn ở dữ liệu cũ (chỉ kiểm định dạng, không gọi ra mạng). */
 export function LinkWarning({ url }: { url: string | null | undefined }) {
@@ -196,11 +199,25 @@ export function OpenButton({ links, detailHref }: { links: readonly { url: strin
  * Menu "⋯" của 1 dòng / trang chi tiết (OGS-252, kiểu OGS-251): `items` (thao tác riêng của tab) → Sửa → Xoá (chữ đỏ, cuối, có hỏi xác
  * nhận ở nơi gọi). Không truyền onEdit / onDelete (không có quyền) thì không có mục đó; menu không còn mục nào → ẩn luôn nút "⋯".
  */
-export function HubRowMenu({ name, items = [], onEdit, onDelete }: { name: string; items?: readonly OverflowMenuItem[]; onEdit?: () => void; onDelete?: () => void }) {
+export function HubRowMenu({
+  name,
+  items = [],
+  onEdit,
+  onDelete,
+  compact,
+}: {
+  name: string;
+  items?: readonly OverflowMenuItem[];
+  onEdit?: () => void;
+  onDelete?: () => void;
+  /** Nút "⋯" nhỏ không viền (thẻ gọn điện thoại, OGS-273) — vùng bấm vẫn cao 40px. */
+  compact?: boolean;
+}) {
   const { t } = useHubT();
   return (
     <OverflowMenu
       label={t("common.actionsFor", { name })}
+      triggerClassName={compact ? "h-10 w-9 border-transparent bg-transparent text-slate-500" : undefined}
       items={[
         ...items,
         { key: "edit", label: t("common.edit"), icon: <Pencil size={15} />, onSelect: onEdit, hidden: !onEdit },
@@ -437,6 +454,7 @@ export function HubList<T>({
   onRowClick,
   sticky,
   empty,
+  compactCard,
 }: {
   columns: readonly HubColumn<T>[];
   rows: readonly T[];
@@ -453,6 +471,11 @@ export function HubList<T>({
   sticky?: boolean;
   /** Bảng không có dòng nào → 1 dòng chữ này (vd "Chưa có tài liệu"). */
   empty?: ReactNode;
+  /**
+   * Thẻ gọn trên điện thoại (OGS-273, mặc định tắt — chỉ 4 tab Company Hub bật): mỗi dòng 1 thẻ 1–2 dòng (icon loại link · tên · chip nhỏ ·
+   * "⋯"), bấm thẻ = Mở. Bật thì trên điện thoại bỏ qua cột phụ, `actions` và `onRowClick`; máy tính không đổi.
+   */
+  compactCard?: (row: T) => HubCompactCard;
 }) {
   const { t } = useHubT();
   const titleCol = columns.find((c) => c.mobile === "title") ?? columns[0];
@@ -525,33 +548,136 @@ export function HubList<T>({
           {empty}
         </p>
       )}
-      <ul className="space-y-2 md:hidden">
-        {rows.map((row) => (
-          <li key={rowKey(row)} onClick={onRowClick ? click(row) : undefined} className={cn("rounded-lg border border-os-line bg-white p-3", onRowClick && "cursor-pointer")}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 break-words text-[13px] font-bold text-os-ink">{titleCol.cell(row)}</div>
-              {statusCols.map((c) => (
-                <div key={c.key} className="shrink-0">
-                  {c.cell(row)}
-                </div>
-              ))}
-              {rowMenu && <div className="-mr-1 -mt-1 shrink-0">{rowMenu(row)}</div>}
-            </div>
-            {metaCols.length > 0 && (
-              <div className="mt-1 space-y-0.5 text-[12px] text-slate-500">
-                {metaCols.map((c) => (
-                  <div key={c.key} className="flex min-w-0 gap-1">
-                    <span className="shrink-0 text-slate-400">{c.header}:</span>
-                    <span className="min-w-0 break-words">{c.cell(row)}</span>
+      {compactCard ? (
+        <ul className="space-y-1.5 md:hidden" data-hub-compact="">
+          {rows.map((row) => (
+            <HubCompactItem key={rowKey(row)} card={compactCard(row)} />
+          ))}
+        </ul>
+      ) : (
+        <ul className="space-y-2 md:hidden">
+          {rows.map((row) => (
+            <li key={rowKey(row)} onClick={onRowClick ? click(row) : undefined} className={cn("rounded-lg border border-os-line bg-white p-3", onRowClick && "cursor-pointer")}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 break-words text-[13px] font-bold text-os-ink">{titleCol.cell(row)}</div>
+                {statusCols.map((c) => (
+                  <div key={c.key} className="shrink-0">
+                    {c.cell(row)}
                   </div>
                 ))}
+                {rowMenu && <div className="-mr-1 -mt-1 shrink-0">{rowMenu(row)}</div>}
               </div>
-            )}
-            {actions && <div className="mt-2 flex flex-wrap gap-1.5 [&>*]:h-9 [&>*]:flex-1 [&>*]:text-[12px]">{actions(row)}</div>}
-          </li>
-        ))}
-      </ul>
+              {metaCols.length > 0 && (
+                <div className="mt-1 space-y-0.5 text-[12px] text-slate-500">
+                  {metaCols.map((c) => (
+                    <div key={c.key} className="flex min-w-0 gap-1">
+                      <span className="shrink-0 text-slate-400">{c.header}:</span>
+                      <span className="min-w-0 break-words">{c.cell(row)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {actions && <div className="mt-2 flex flex-wrap gap-1.5 [&>*]:h-9 [&>*]:flex-1 [&>*]:text-[12px]">{actions(row)}</div>}
+            </li>
+          ))}
+        </ul>
+      )}
     </>
+  );
+}
+
+/** Nội dung 1 thẻ gọn (OGS-273). */
+export interface HubCompactCard {
+  name: string;
+  /** Link nguồn đầu tiên: http(s) → bấm thẻ mở link ở tab mới; không có / không hợp lệ → bấm thẻ vào `detailHref`. */
+  url: string | null;
+  detailHref: string;
+  /** Chip nhỏ bên phải (MINI_CHIP): Nội bộ, Bài kiểm tra, trạng thái. */
+  chips?: ReactNode;
+  /** Menu "⋯" (nằm trên lớp link của thẻ — bấm không mở thẻ). */
+  menu?: ReactNode;
+}
+
+/**
+ * Thẻ gọn: icon loại link (không có link → icon tài liệu) · tên (tối đa 2 dòng, dư cắt "…") + icon "Link có thể hỏng" · chip nhỏ · "⋯".
+ * Cả thẻ là 1 link (lớp phủ ::after của tên) → bấm chỗ nào trên thẻ cũng Mở, trừ nút "⋯".
+ */
+function HubCompactItem({ card }: { card: HubCompactCard }) {
+  const { t } = useHubT();
+  const href = safeHref(card.url);
+  const broken = !!card.url && checkHubLink(card.url) !== "ok";
+  const Icon = href ? LINK_ICONS[hubLinkKind(href)] : FileText;
+  const nameClass =
+    "line-clamp-2 min-w-0 break-words text-[13px] font-semibold leading-snug text-os-ink outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']";
+  return (
+    <li
+      data-hub-card=""
+      className="relative flex min-h-12 items-center gap-2.5 rounded-lg border border-os-line bg-white py-1 pl-2.5 pr-0.5 transition-colors focus-within:ring-2 focus-within:ring-os-accent/50 active:bg-os-input"
+    >
+      <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-os-soft text-os-primary">
+        <Icon size={15} />
+      </span>
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        {href ? (
+          <a href={href} target="_blank" rel="noopener noreferrer" title={t("list.openSourceTitle", { kind: t(`linkKind.${hubLinkKind(href)}`) })} className={nameClass}>
+            {card.name}
+          </a>
+        ) : (
+          <Link href={card.detailHref} title={t("list.openDetailTitle")} className={nameClass}>
+            {card.name}
+          </Link>
+        )}
+        {broken && (
+          <span title={t("common.linkWarningHint")} data-hub-link-warning="" className="shrink-0 text-amber-600">
+            <AlertTriangle size={13} aria-hidden />
+            <span className="sr-only">{t("common.linkWarning")}</span>
+          </span>
+        )}
+      </div>
+      {card.chips && <div className="flex max-w-[104px] shrink-0 flex-col items-end gap-0.5">{card.chips}</div>}
+      {card.menu && <div className="relative z-[1] shrink-0">{card.menu}</div>}
+    </li>
+  );
+}
+
+/** Hộp "Xem chi tiết" từ menu "⋯" của thẻ gọn (OGS-273): các thông tin phụ không còn trên thẻ (Nhóm, Người cập nhật, Ngày sửa…). */
+export function HubFactsDialog({
+  title,
+  facts,
+  detailHref,
+  onClose,
+}: {
+  title: string;
+  facts: readonly { key: string; label: string; value: ReactNode }[];
+  detailHref: string;
+  onClose: () => void;
+}) {
+  const { t } = useHubT();
+  return (
+    <HubModal
+      open
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={BTN_GHOST}>
+            {t("common.close")}
+          </button>
+          <Link href={detailHref} className={OS_ACTION_CLASS}>
+            {t("list.openDetailTitle")}
+          </Link>
+        </>
+      }
+    >
+      <dl className="space-y-2 text-[13px]" data-hub-facts="">
+        {facts.map((f) => (
+          <div key={f.key} className="flex min-w-0 gap-3">
+            <dt className="w-[120px] shrink-0 text-slate-500">{f.label}</dt>
+            <dd className="min-w-0 flex-1 break-words text-os-ink">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </HubModal>
   );
 }
 

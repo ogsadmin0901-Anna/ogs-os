@@ -12028,6 +12028,7 @@
         "open": "Open",
         "openSourceTitle": "Open source link ({kind})",
         "openDetailTitle": "Open details",
+        "viewDetails": "View details",
         "empty": "No documents yet",
         "group": "Group",
         "kind": "Type",
