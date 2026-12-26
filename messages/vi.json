@@ -1340,6 +1340,12 @@
           "vuotTran": "Khoảng này có quá nhiều mục — chỉ hiện phần đầu. Thu hẹp Từ ngày / Đến ngày để xem đủ.",
           "themSuKien": "Sự kiện",
           "themViec": "Việc"
+        },
+        "itemsMobile": {
+          "namThang": "Năm · Tháng",
+          "chipPic": "PIC: {name}",
+          "chipKhoang": "{from} – {to}",
+          "goiYTrong": "Lịch chỉ hiện việc có hạn trong tháng đang xem. Đổi tháng hoặc bộ lọc trong nút Lọc."
         }
       }
     },

@@ -13,6 +13,9 @@ import { matchesSearch, normalizeSearch } from "@/lib/my-work-space-model";
 //  - Số trên chip = số việc khớp bộ lọc của bảng Lọc (ưu tiên · Không gian · dự án · trạng thái) + ô tìm, theo luật của từng chip.
 //  - Thứ tự: trễ hạn → hôm nay → sắp tới (hạn gần trước) → không hạn; cùng ngày: có giờ trước (giờ sớm trước), rồi ưu tiên cao trước.
 
+/** Ngưỡng "điện thoại" của danh sách việc 1 dòng — Việc của tôi (OGS-278) và Lịch > Việc (OGS-280) dùng chung. */
+export const MY_WORK_MOBILE_QUERY = "(max-width: 900px)";
+
 export type MobileChip = "today" | "overdue" | "approvals" | "all" | "ai";
 export const DEFAULT_MOBILE_CHIP: MobileChip = "all";
 

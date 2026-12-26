@@ -14,6 +14,8 @@ import { parseCalendarView } from "@/lib/app-shell/v63-frame-model";
 import { GOOGLE_CONNECT_MESSAGE } from "@/lib/google/connect-page";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
+import { MY_WORK_MOBILE_QUERY } from "@/lib/my-work-mobile-model";
+import { cn } from "@/lib/utils";
 import {
   CALENDAR_W14_MAX_DAYS,
   assignPersonColors,
@@ -50,6 +52,7 @@ import { MonthTab } from "./month-tab";
 import { WeekTab } from "./week-tab";
 import { BoardTab } from "./board-tab";
 import { NoResults } from "./no-results";
+import { CalendarItemsMobile } from "./calendar-items-mobile";
 import { EventFormDialog } from "./event-form-dialog";
 import { offerParentClose, useOnParentClosed } from "@/components/parent-close/parent-close-store";
 
@@ -63,8 +66,11 @@ import { offerParentClose, useOnParentClosed } from "@/components/parent-close/p
 // trừ khi PIC chọn bot · điện thoại: chú thích nằm dưới lưới.
 // OGS-239: mở mặc định phạm vi "Của tôi" (cùng luật Việc của tôi); ô phạm vi Của tôi / Team / Toàn công ty (khi có hơn 1 phạm vi) tải lại từ
 // máy chủ. Đổi trạng thái việc con cuối cùng trên Board → hỏi "Đóng luôn việc cha?" (việc cha không tự đóng).
+// OGS-280: tab Việc trên điện thoại (≤ 900px — cùng ngưỡng Việc của tôi OGS-278) dùng kiểu 1 dòng của Việc của tôi (CalendarItemsMobile):
+// ẩn khối Google, hàng lọc, chú thích màu — Phạm vi / Năm / Tháng / PIC vào tấm Lọc (vẫn là state chung của 4 tab, tháng vẫn ghi ?date=).
+// Ẩn / hiện bằng CSS (không nháy bố cục khi tải trang). Tháng / Tuần / Board và cả 4 tab trên máy tính giữ nguyên.
 
-const MOBILE_DETAIL_QUERY = "(max-width: 900px)";
+const MOBILE_DETAIL_QUERY = MY_WORK_MOBILE_QUERY;
 const POPUP_FEATURES = "popup,width=520,height=680";
 const POPUP_POLL_MS = 600;
 const NOW_TICK_MS = 60_000;
@@ -80,6 +86,8 @@ export interface CalendarW14Props {
   google: { configured: boolean; email: string | null };
   /** CEO / Admin — thấy dòng kỹ thuật "máy chủ chưa bật Google". */
   canSeeGoogleSetup: boolean;
+  /** CEO / Quản trị / Manager — chip "Chờ tôi duyệt" ở tab Việc trên điện thoại (OGS-280). */
+  canApprove?: boolean;
   today: Ymd;
 }
 
@@ -96,7 +104,15 @@ function initialGoogle(google: CalendarW14Props["google"]): GoogleCardState {
 
 const sameRange = (a: DayRange, b: DayRange) => a.from === b.from && a.to === b.to;
 
-export function CalendarW14View({ initialData, initialError, initialRange, google: initialGoogleStatus, canSeeGoogleSetup, today }: CalendarW14Props) {
+export function CalendarW14View({
+  initialData,
+  initialError,
+  initialRange,
+  google: initialGoogleStatus,
+  canSeeGoogleSetup,
+  canApprove = false,
+  today,
+}: CalendarW14Props) {
   const t = useTranslations("components.calendar.w14.view");
   const tFilter = useTranslations("components.calendar.w14.filter");
   const tBoard = useTranslations("components.calendar.w14.board");
@@ -406,59 +422,94 @@ export function CalendarW14View({ initialData, initialError, initialRange, googl
   } else if (tab === "board") {
     body = <BoardTab tasks={tasks} override={override} editableKeys={editableKeys} pendingKeys={pending} onOpen={openTask} onStatus={changeStatus} />;
   } else {
-    body =
-      tasks.length === 0 ? (
-        <NoResults />
-      ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white" data-calendar-items>
-          <PlanTaskList
-            entries={tasks}
+    body = (
+      <>
+        {/* Máy tính (> 900px): danh sách như cũ. */}
+        <div className="max-[900px]:hidden">
+          {tasks.length === 0 ? (
+            <NoResults />
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white" data-calendar-items>
+              <PlanTaskList
+                entries={tasks}
+                today={today}
+                now={new Date(now)}
+                shownDay={today}
+                showAssignee
+                activeKey={opened ? `${opened.kind}:${opened.id}` : null}
+                onOpen={openTask}
+                complete={complete}
+                formatDay={(day) => formatCalendarDay(day, locale)}
+              />
+            </div>
+          )}
+        </div>
+        {/* Điện thoại (≤ 900px — OGS-280): chip + tìm + Lọc, danh sách 1 dòng. */}
+        <div className="min-[901px]:hidden">
+          <CalendarItemsMobile
+            tasks={tasks}
+            loading={load.status === "loading"}
             today={today}
             now={new Date(now)}
-            shownDay={today}
-            showAssignee
-            activeKey={opened ? `${opened.kind}:${opened.id}` : null}
+            canApprove={canApprove}
+            active={isMobileDetail}
+            month={month}
+            range={range}
+            onMonth={pickMonth}
+            pic={pic}
+            people={data.people}
+            onPic={setPic}
+            scopes={data.scopes ?? ["mine"]}
+            scope={scope}
+            onScope={changeScope}
             onOpen={openTask}
             complete={complete}
-            formatDay={(day) => formatCalendarDay(day, locale)}
           />
         </div>
-      );
+      </>
+    );
   }
+  /** OGS-280: tab Việc trên điện thoại — khối Google, hàng lọc, chú thích màu ẩn (lọc nằm trong tấm Lọc). */
+  const hideOnItemsMobile = tab === "items" ? "max-[900px]:hidden" : undefined;
 
   const editingEvent = eventForm?.eventId ? (eventById.get(eventForm.eventId) ?? null) : null;
   return (
     <PersonColorsProvider value={colors}>
       <div className="min-w-0 space-y-3" data-calendar-w14={tab}>
-        <GoogleCard
-          state={google}
-          now={now}
-          canSeeSetup={canSeeGoogleSetup}
-          connecting={connecting}
-          disconnecting={disconnecting}
-          onConnect={connect}
-          onDisconnect={() => void disconnect()}
-          onRetry={() => googleEmail && validRange && void loadGoogle(validRange, googleEmail)}
-        />
-        <CalendarFilterBar
-          month={month}
-          customRange={customRange}
-          range={range}
-          pic={pic}
-          people={data?.people ?? []}
-          rangeMessage={rangeMessage}
-          loading={load.status === "loading" && data !== null}
-          today={today}
-          onMonth={pickMonth}
-          onRange={editRange}
-          onPic={setPic}
-          scopes={data?.scopes ?? ["mine"]}
-          scope={scope}
-          onScope={changeScope}
-        />
+        {/* GoogleCard có thể không vẽ gì (máy chủ chưa bật Google, người xem không phải CEO / Admin) → khung rỗng ẩn, không thừa khoảng. */}
+        <div className={cn("empty:hidden", hideOnItemsMobile)} data-calendar-google-wrap>
+          <GoogleCard
+            state={google}
+            now={now}
+            canSeeSetup={canSeeGoogleSetup}
+            connecting={connecting}
+            disconnecting={disconnecting}
+            onConnect={connect}
+            onDisconnect={() => void disconnect()}
+            onRetry={() => googleEmail && validRange && void loadGoogle(validRange, googleEmail)}
+          />
+        </div>
+        <div className={hideOnItemsMobile} data-calendar-filter-wrap>
+          <CalendarFilterBar
+            month={month}
+            customRange={customRange}
+            range={range}
+            pic={pic}
+            people={data?.people ?? []}
+            rangeMessage={rangeMessage}
+            loading={load.status === "loading" && data !== null}
+            today={today}
+            onMonth={pickMonth}
+            onRange={editRange}
+            onPic={setPic}
+            scopes={data?.scopes ?? ["mine"]}
+            scope={scope}
+            onScope={changeScope}
+          />
+        </div>
         {/* Máy tính: chú thích trên lưới (như cũ); điện thoại (≤ 760px): dưới lưới. */}
         <div className="flex min-w-0 flex-col gap-3">
-          {data && <CalendarLegend people={legend} pic={pic} colors={colors} className="max-[760px]:order-last" />}
+          {data && <CalendarLegend people={legend} pic={pic} colors={colors} className={cn("max-[760px]:order-last", hideOnItemsMobile)} />}
           {data && load.status === "error" && (
             <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
               {load.message}{" "}
