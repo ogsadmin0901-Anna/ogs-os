@@ -1,0 +1,126 @@
+import "server-only";
+import type { Prisma } from "@prisma/client";
+import { db } from "@/lib/db";
+import { ActionError } from "@/lib/action-error";
+import type { AuthSession } from "@/lib/require-auth";
+import { humanUserWhere } from "@/lib/system-users";
+import { compareColumns, readOptions, type WorkingLinkColumn } from "@/lib/crm/customer-working-link-column-model";
+import { compareWorkingLinks, readCell, type WorkingLinkBoardData, type WorkingLinkCell, type WorkingLinkRow } from "@/lib/crm/customer-working-link-model";
+import {
+  WORKING_FILE_AREA_DB,
+  WORKING_FILE_MSG,
+  canAccessWorkingFiles,
+  canDeleteWorkingFile,
+  defaultWorkingFileColumns,
+  workingFileActorOf,
+  type WorkingFileActor,
+  type WorkingFileArea,
+} from "@/lib/working-files/working-file-model";
+
+// OGS-302 — lớp DB của tab "Working File" (Tài chính / Nhân sự). Server-only, KHÔNG "use server". Luật: working-file-model.ts.
+//  - Vai người gọi đọc lại từ DB mỗi lượt (đổi vai có hiệu lực ngay). Chỉ CEO (v63_ceo) và vai gộp Tài chính & Nhân sự (v63_finppl).
+//  - Người không có quyền: loadWorkingFiles trả null (trang không dựng tab, không gửi dòng nào ra trình duyệt); action ném ActionError.
+
+/** Vai của người gọi cho luật Working File. */
+export async function loadWorkingFileActor(session: AuthSession): Promise<WorkingFileActor> {
+  const userId = session.user.id;
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { role: true, roleAssignments: { select: { role: { select: { key: true } } } } },
+  });
+  return workingFileActorOf(userId, user?.role, user?.roleAssignments.map((a) => a.role.key) ?? []);
+}
+
+/** Người gọi có quyền Working File không (dùng để ẩn tab). */
+export async function canSeeWorkingFiles(session: AuthSession): Promise<boolean> {
+  return canAccessWorkingFiles(await loadWorkingFileActor(session));
+}
+
+/** Cần quyền Working File — không có thì ActionError (máy chủ chặn, kể cả gọi thẳng action). */
+export async function requireWorkingFileActor(session: AuthSession): Promise<WorkingFileActor> {
+  const actor = await loadWorkingFileActor(session);
+  if (!canAccessWorkingFiles(actor)) throw new ActionError(WORKING_FILE_MSG.denied);
+  return actor;
+}
+
+type Tx = Prisma.TransactionClient | typeof db;
+
+const COLUMN_SELECT = { id: true, key: true, name: true, type: true, position: true, hidden: true, options: true } as const;
+
+/** Cột của 1 khu, đúng thứ tự. Khu chưa có cột hệ thống nào (file SQL chưa chạy) → tạo 6 cột mặc định. */
+export async function loadWorkingFileColumns(area: WorkingFileArea, tx: Tx = db): Promise<WorkingLinkColumn[]> {
+  const where = { area: WORKING_FILE_AREA_DB[area] };
+  let rows = await tx.officeWorkingFileColumn.findMany({ where, select: COLUMN_SELECT });
+  if (!rows.some((r) => r.key === "name")) {
+    await tx.officeWorkingFileColumn.createMany({
+      data: defaultWorkingFileColumns(area).map((c) => ({
+        id: c.id,
+        area: WORKING_FILE_AREA_DB[area],
+        key: c.key,
+        name: c.name,
+        type: c.type,
+        position: c.position,
+        hidden: c.hidden,
+        options: c.options as unknown as Prisma.InputJsonValue,
+      })),
+      skipDuplicates: true,
+    });
+    rows = await tx.officeWorkingFileColumn.findMany({ where, select: COLUMN_SELECT });
+  }
+  return rows.map((r) => ({ ...r, options: readOptions(r.options) })).sort(compareColumns);
+}
+
+const LIMIT = 500;
+
+/** Bảng Working File của 1 khu. Người gọi không có quyền → null (KHÔNG đọc dòng nào). */
+export async function loadWorkingFiles(session: AuthSession, area: WorkingFileArea): Promise<WorkingLinkBoardData | null> {
+  const actor = await loadWorkingFileActor(session);
+  if (!canAccessWorkingFiles(actor)) return null;
+  const [columns, files, users] = await Promise.all([
+    loadWorkingFileColumns(area),
+    db.officeWorkingFile.findMany({
+      where: { area: WORKING_FILE_AREA_DB[area] },
+      select: { id: true, name: true, url: true, values: true, createdById: true, createdAt: true, createdBy: { select: { name: true } } },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      take: LIMIT + 1,
+    }),
+    db.user.findMany({
+      where: { ...humanUserWhere(), accountStatus: { not: "LOCKED" } },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  const valueColumns = columns.filter((c) => c.key !== "name" && c.key !== "url" && c.type !== "CREATED_TIME");
+  const rows = files.slice(0, LIMIT).map((f): WorkingLinkRow => {
+    const values = typeof f.values === "object" && f.values !== null && !Array.isArray(f.values) ? (f.values as Record<string, unknown>) : {};
+    const cells: Record<string, WorkingLinkCell> = {};
+    for (const c of valueColumns) {
+      const v = readCell(c, values[c.id]);
+      if (v !== null) cells[c.id] = v;
+    }
+    return {
+      id: f.id,
+      name: f.name,
+      url: f.url,
+      cells,
+      createdByName: f.createdBy?.name ?? null,
+      createdAt: f.createdAt.toISOString(),
+      canEdit: true,
+      canDelete: canDeleteWorkingFile(actor, f),
+    };
+  });
+  // Người đang được gắn ở cột Person mà đã khoá / không còn trong danh sách → vẫn hiện tên.
+  const people = [...users];
+  const known = new Set(people.map((p) => p.id));
+  const missing = new Set<string>();
+  for (const r of rows) for (const c of columns) if (c.type === "PERSON") for (const id of (r.cells[c.id] as string[] | undefined) ?? []) if (!known.has(id)) missing.add(id);
+  if (missing.size > 0) people.push(...(await db.user.findMany({ where: { id: { in: [...missing] } }, select: { id: true, name: true } })));
+  return {
+    columns,
+    rows: rows.sort(compareWorkingLinks),
+    people,
+    canAdd: true,
+    canConfigure: true,
+    truncated: files.length > LIMIT,
+  };
+}

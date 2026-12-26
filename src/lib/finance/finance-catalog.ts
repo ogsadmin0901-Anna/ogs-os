@@ -166,7 +166,7 @@ export const DEFAULT_COST_CENTER_CODE = "CC01";
 export const DEFAULT_VAT_RATE = 10;
 
 /**
- * 9 tab V6.3 của /finance (OGS-201, màn W09) — ĐÚNG thứ tự này (?tab=). Chữ hiển thị: messages common.financeTab.<key>.
+ * 9 tab V6.3 của /finance (OGS-201, màn W09) — ĐÚNG thứ tự này (?tab=) + tab Working File (OGS-302, cuối thanh tab, chỉ CEO / vai gộp). Chữ hiển thị: messages common.financeTab.<key>.
  * Màn cũ (OGS-69 / 85 / 177) nằm thành mục con (?sub=) của tab V6.3: Hợp đồng, Phụ lục trong Revenue & Invoice; Nhà cung cấp trong
  * Expense & Payment; Khóa kỳ trong P&L. Financial Model 2027: "Đang xây dựng". Bank Reconciliation, AR & AP Tracker (OGS-202): chỉ người có
  * quyền riêng finance.recon.view thấy (FINANCE_RECON_TABS).
@@ -181,6 +181,7 @@ export const FINANCE_TABS = [
   { key: "arap" },
   { key: "pnl" },
   { key: "model2027" },
+  { key: "files" },
 ] as const;
 export type FinanceTab = (typeof FINANCE_TABS)[number]["key"];
 
@@ -195,6 +196,12 @@ export const FINANCE_HIDDEN_TABS: readonly FinanceTab[] = ["model2027"];
 
 /** OGS-202: 2 tab cần quyền riêng finance.recon.view — không có quyền thì ẩn tab, mở thẳng / gọi API → 403. */
 export const FINANCE_RECON_TABS: readonly FinanceTab[] = ["reconciliation", "arap"];
+
+/**
+ * OGS-302: tab "Working File" (?tab=files) — chỉ CEO và vai gộp Tài chính & Nhân sự (luật src/lib/working-files/working-file-model.ts),
+ * KHÔNG theo finance.view: Admin / Kế toán / vai Tài chính riêng vào được /finance nhưng không thấy tab, mở thẳng → 403.
+ */
+export const FINANCE_WORKING_FILE_TABS: readonly FinanceTab[] = ["files"];
 
 /** Mục con của tab (?sub=), mục đầu = mặc định. Chữ hiển thị: messages common.financeSub.<key>. */
 export const FINANCE_SUBTABS = {

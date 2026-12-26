@@ -167,20 +167,30 @@ export interface WorkingLinkRow {
   canDelete: boolean;
 }
 
-/** Dữ liệu tab cho 1 khách (máy chủ → giao diện). */
-export interface CustomerWorkingLinks {
-  customer: { id: string; name: string; code: string | null };
+/**
+ * Dữ liệu 1 bảng link (máy chủ → giao diện) — dùng chung cho Working link của khách và Working File của Tài chính / Nhân sự (OGS-302,
+ * bảng src/components/working-links/working-link-board.tsx). Máy chủ đã lọc dòng + tính cờ quyền.
+ */
+export interface WorkingLinkBoardData {
   /** Mọi cột (kể cả cột ẩn), đúng thứ tự. */
   columns: WorkingLinkColumn[];
   rows: WorkingLinkRow[];
-  /** Người chọn được ở cột Person (thành viên space) + người đang được gắn ở các dòng. */
+  /** Người chọn được ở cột Person + người đang được gắn ở các dòng. */
   people: { id: string; name: string }[];
-  /** Người xem thêm được dòng (ai xem được khách, trừ Finance). */
+  /** Người xem thêm được dòng. */
   canAdd: boolean;
-  /** Sửa được cấu hình cột (CEO, Manager). */
+  /** Sửa được cấu hình cột. */
   canConfigure: boolean;
-  /** Khách có hơn 500 dòng — chỉ gửi 500 dòng mới nhất. */
+  /** Có hơn 500 dòng — chỉ gửi 500 dòng mới nhất. */
   truncated: boolean;
+}
+
+/**
+ * Dữ liệu tab cho 1 khách. people = thành viên space + người đang được gắn; canAdd = ai xem được khách, trừ Finance; canConfigure = CEO,
+ * Manager.
+ */
+export interface CustomerWorkingLinks extends WorkingLinkBoardData {
+  customer: { id: string; name: string; code: string | null };
 }
 
 /** Giá trị ô của 1 dòng theo cột (Name / URL / Created time lấy từ cột thật). */
@@ -390,6 +400,18 @@ export function isWorkingLinkFiltered(f: WorkingLinkFilter, columns: readonly Wo
 export function compareWorkingLinks(a: Pick<WorkingLinkRow, "createdAt" | "name">, b: Pick<WorkingLinkRow, "createdAt" | "name">): number {
   if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
   return a.name.localeCompare(b.name, "vi");
+}
+
+/**
+ * Cột hiện chip ở dòng gọn điện thoại (OGS-285): cột Type; bảng không có Type (Working File — OGS-302) thì cột Nhóm (key "group"). Chỉ cột
+ * lựa chọn đang hiện.
+ */
+export function mobileChipColumn(columns: readonly WorkingLinkColumn[]): WorkingLinkColumn | null {
+  for (const key of ["type", "group"]) {
+    const c = columns.find((x) => x.key === key && !x.hidden && hasOptions(x.type));
+    if (c) return c;
+  }
+  return null;
 }
 
 /** Dòng đang Closed. */

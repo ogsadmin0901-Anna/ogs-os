@@ -55,6 +55,19 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     ],
   },
   { prefix: "serverErrors.workingLink", words: ["working", "name", "type", "source", "status", "internal", "active", "closed"] },
+  // OGS-302: phần bảng / ô / hộp Sửa cột dùng chung (Working link của khách + Working File Tài chính / Nhân sự) — cùng luật với tab Working
+  // link ở trên. Tên tab "Working File" giữ đúng chữ người giao (Anna 26/12).
+  {
+    prefix: "components.workingLinks.",
+    words: [
+      "working", "name", "type", "source", "status", "created", "time", "active", "closed", "internal", "drive", "sheet", "slides",
+      "text", "number", "select", "multi", "date", "url", "checkbox", "person",
+    ],
+  },
+  { prefix: "components.workingFiles.", words: ["working", "active", "closed", "drive", "sheet", "slides"] },
+  { prefix: "common.financeTab.files", words: ["working"] },
+  { prefix: "components.hr.hrUi.tab.files", words: ["working"] },
+  { prefix: "serverErrors.workingFile", words: ["working"] },
 ];
 
 function excelWord(key: string, word: string): boolean {

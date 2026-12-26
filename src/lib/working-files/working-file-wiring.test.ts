@@ -1,0 +1,104 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { hrNavTabs, type HrNavAccess } from "@/lib/hr/people-nav-model";
+
+// OGS-302 — nối dây quyền Ở MÁY CHỦ của tab Working File (không chỉ ẩn tab): mọi action đọc / ghi kiểm quyền CEO / vai gộp TRƯỚC khi chạm
+// DB; trang Tài chính / Nhân sự chỉ dựng tab khi máy chủ xác nhận quyền; tab Working link của Khách hàng vẫn dùng đúng action cũ.
+
+const root = join(__dirname, "..", "..", "..");
+const read = (file: string) => readFileSync(join(root, file), "utf8");
+
+function body(src: string, name: string): string {
+  const start = src.indexOf(`export async function ${name}(`);
+  assert.ok(start >= 0, `không thấy ${name}`);
+  const next = src.indexOf("\nexport ", start + 10);
+  return src.slice(start, next < 0 ? undefined : next);
+}
+
+const before = (b: string, first: string, later: string, fn: string) => {
+  const i = b.indexOf(first);
+  const j = b.indexOf(later);
+  assert.ok(i >= 0, `${fn}: thiếu ${first}`);
+  assert.ok(j > i, `${fn}: ${later} chạy trước ${first}`);
+};
+
+test("AC2: loader đọc danh sách kiểm quyền trước, không có quyền → null (không đọc dòng nào)", () => {
+  const src = read("src/lib/working-files/working-file-server.ts");
+  const load = body(src, "loadWorkingFiles");
+  before(load, "if (!canAccessWorkingFiles(actor)) return null;", "db.officeWorkingFile.findMany(", "loadWorkingFiles");
+  const req = body(src, "requireWorkingFileActor");
+  assert.match(req, /if \(!canAccessWorkingFiles\(actor\)\) throw new ActionError\(WORKING_FILE_MSG\.denied\)/);
+});
+
+test("AC2 / AC3: mọi action dòng kiểm quyền (guard) trước khi đọc / ghi; xoá kiểm CEO / người thêm", () => {
+  const src = read("src/actions/working-files.ts");
+  const guard = src.slice(src.indexOf("async function guard("), src.indexOf("async function findFile("));
+  before(guard, "requireWorkingFileActor(session)", "isWorkingFileArea(area)", "guard");
+  for (const [fn, write] of [
+    ["createWorkingFile", "db.officeWorkingFile.create("],
+    ["updateWorkingFile", "db.officeWorkingFile.update("],
+    ["setWorkingFileStatus", "db.officeWorkingFile.update("],
+    ["deleteWorkingFile", "db.officeWorkingFile.delete("],
+  ] as const) {
+    const b = body(src, fn);
+    before(b, "await guard(area)", write, fn);
+    if (fn !== "createWorkingFile") before(b, "await guard(area)", "findFile(", fn);
+  }
+  before(body(src, "deleteWorkingFile"), "if (!canDeleteWorkingFile(actor, file)) throw", "db.officeWorkingFile.delete(", "deleteWorkingFile");
+  // Link phải thuộc đúng khu đang mở.
+  assert.match(src, /if \(!file \|\| file\.area !== WORKING_FILE_AREA_DB\[area\]\) throw new ActionError\(WORKING_FILE_MSG\.notFound\)/);
+});
+
+test("AC2: mọi action cột kiểm quyền trước khi đọc / ghi; cột hệ thống không xoá", () => {
+  const src = read("src/actions/working-file-columns.ts");
+  const guard = src.slice(src.indexOf("async function assertConfigure("), src.indexOf("async function findColumn("));
+  assert.match(guard, /await requireWorkingFileActor\(session\);/);
+  for (const fn of ["createWorkingFileColumn", "updateWorkingFileColumn", "setWorkingFileColumnHidden", "reorderWorkingFileColumns", "deleteWorkingFileColumn"]) {
+    const b = body(src, fn);
+    before(b, "await assertConfigure(area)", "db.", fn);
+  }
+  before(body(src, "deleteWorkingFileColumn"), "if (isLockedColumn(column)) throw", "db.$transaction(", "deleteWorkingFileColumn");
+});
+
+test("AC1 / AC2: /finance — tab Working File chỉ khi có quyền; mở thẳng ?tab=files không có quyền → 403", () => {
+  const page = read("src/app/(dashboard)/finance/page.tsx");
+  assert.match(page, /const canFiles = await canSeeWorkingFiles\(session\);/);
+  assert.match(page, /if \(!canFiles && FINANCE_WORKING_FILE_TABS\.includes\(loc\.tab\)\) forbidden\(\);/);
+  assert.match(page, /\.filter\(\(x\) => canFiles \|\| !FINANCE_WORKING_FILE_TABS\.includes\(x\.key\)\)/);
+  const tab = page.slice(page.indexOf('case "files": {'));
+  assert.match(tab, /const data = await loadWorkingFiles\(session, "finance"\);\n\s*if \(!data\) forbidden\(\);/);
+});
+
+test("AC1 / AC2: /hr — tab Working File chỉ khi có quyền; trang /hr/files không có quyền → về Việc của tôi", () => {
+  const base: HrNavAccess = { canManage: true, canViewRoles: true, canViewUsers: true, canReassign: true, canSalary: true };
+  assert.equal(hrNavTabs(base).some((t) => t.key === "files"), false);
+  assert.equal(hrNavTabs({ ...base, canFiles: false }).some((t) => t.key === "files"), false);
+  assert.deepEqual(hrNavTabs({ ...base, canFiles: true }).at(-1), { key: "files", href: "/hr/files", paths: ["/hr/files"], subs: [], extra: null });
+  assert.match(read("src/lib/hr/access.ts"), /canSeeWorkingFiles\(session\)/);
+  const page = read("src/app/(dashboard)/hr/files/page.tsx");
+  assert.match(page, /loadWorkingFiles\(session, "hr"\)/);
+  before(page, 'if (!data) redirect(deniedRedirectHref(MY_WORK_HREF, "hr"));', "<WorkingFilesTab", "HrFilesPage");
+});
+
+test("AC5: tab Working link của Khách hàng dùng chung bảng nhưng vẫn gọi đúng action cũ của khách", () => {
+  const src = read("src/components/clients/clients-links-tab.tsx");
+  for (const fn of [
+    "createCustomerWorkingLink(spaceId, customerId, draft)",
+    "updateCustomerWorkingLink(spaceId, linkId, draft)",
+    "setCustomerWorkingLinkStatus(spaceId, linkId, status)",
+    "deleteCustomerWorkingLink(spaceId, linkId)",
+    "createWorkingLinkColumn(spaceId, draft)",
+    "updateWorkingLinkColumn(spaceId, columnId, draft)",
+    "setWorkingLinkColumnHidden(spaceId, columnId, hidden)",
+    "reorderWorkingLinkColumns(spaceId, ids)",
+    "deleteWorkingLinkColumn(spaceId, columnId)",
+  ]) {
+    assert.ok(src.includes(fn), fn);
+  }
+  assert.match(src, /note: t\("ghiChuInternal"\)/);
+  assert.match(src, /<WorkingLinkBoard data=\{data\} api=\{api\} columnApi=\{columnApi\} copy=\{copy\} \/>/);
+  // Working File dùng đúng bảng chung đó, không có bản sao riêng.
+  assert.match(read("src/components/working-files/working-files-tab.tsx"), /<WorkingLinkBoard data=\{data\} api=\{api\} columnApi=\{columnApi\} copy=\{copy\} \/>/);
+});

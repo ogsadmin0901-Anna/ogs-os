@@ -86,6 +86,7 @@ test("sửa cột (dùng chung mọi khách): chỉ CEO / Manager — kiểm quy
 });
 
 test("AC6: URL mở ở tab mới, không lộ trang gốc", () => {
-  const src = read("src/components/clients/clients-links-cells.tsx");
+  // OGS-302: ô của bảng tách ra src/components/working-links/ (dùng chung với Working File).
+  const src = read("src/components/working-links/working-link-cells.tsx");
   assert.match(src, /target="_blank"\n\s+rel="noopener noreferrer"/);
 });

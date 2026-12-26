@@ -83,7 +83,8 @@ test("OGS-299: bảng gọn điện thoại chỉ bật ở Danh sách, Nhãn h�
   // Pháp lý / Dự án / Working link vẫn dùng dòng gọn riêng (mobileList) — OGS-285, OGS-287, OGS-293.
   assert.match(read("src/components/clients/clients-info-tab.tsx"), /mobileList=\{/);
   assert.match(read("src/components/clients/clients-overview-tab.tsx"), /mobileList=\{<ProjectRows /);
-  assert.match(read("src/components/clients/clients-links-tab.tsx"), /mobileList=\{<LinkRows /);
+  // OGS-302: bảng Working link tách ra src/components/working-links/working-link-board.tsx (dùng chung với Working File).
+  assert.match(read("src/components/working-links/working-link-board.tsx"), /mobileList=\{<LinkRows /);
   // mobileList thắng compact trong bảng dùng chung.
   const ui = read("src/components/clients/clients-ui.tsx");
   assert.ok(ui.indexOf("mobileList !== undefined ?") < ui.indexOf(") : compact ? ("));

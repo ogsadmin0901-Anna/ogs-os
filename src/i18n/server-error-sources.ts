@@ -31,6 +31,10 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   workingLinkLuaChonToiDa: "Mỗi cột tối đa 100 lựa chọn",
   workingLinkLuaChonHeThong: "Không xoá được lựa chọn Internal / Active / Closed (đổi tên, đổi màu thì được)",
   workingLinkCotThuTuSai: "Thứ tự cột không khớp — tải lại trang",
+  // OGS-302 — tab Working File của Tài chính / Nhân sự (actions/working-files.ts + working-file-columns.ts, lib/working-files/working-file-model.ts).
+  workingFileKhongCoQuyen: "Chỉ CEO và vai Tài chính & Nhân sự xem được Working File",
+  workingFileKhongTimThay: "Không tìm thấy file này — tải lại trang",
+  workingFileKhongDuocXoa: "Chỉ CEO hoặc người thêm xoá được file này",
   // OGS-266 — thông báo đẩy Web Push (actions/web-push.ts, lib/push/web-push-model.ts).
   taiKhoanAgentKhongNhanThongBaoDay: "Tài khoản Agent không nhận thông báo đẩy",
   mayChuChuaBatThongBaoDay: "Máy chủ chưa bật thông báo đẩy — nhờ quản trị đặt khoá VAPID",

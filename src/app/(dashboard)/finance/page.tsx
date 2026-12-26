@@ -9,6 +9,7 @@ import { FinanceFrame, FinanceUnderConstruction } from "@/components/finance/fin
 import { FinanceDashboard } from "@/components/finance/finance-dashboard";
 import { FinanceTasksTab } from "@/components/finance/finance-tasks-tab";
 import { ArApTab, ReconciliationTab } from "@/components/finance/recon-arap-tabs";
+import { WorkingFilesTab } from "@/components/working-files/working-files-tab";
 import { canViewFinanceRecon, financeViewerOf } from "@/lib/finance/finance-access";
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
@@ -19,6 +20,7 @@ import {
   FINANCE_PLACEHOLDER_TABS,
   FINANCE_RECON_TABS,
   FINANCE_TABS,
+  FINANCE_WORKING_FILE_TABS,
   parseFinanceLocation,
   subtabsOf,
   type FinanceLocation,
@@ -37,6 +39,7 @@ import {
 } from "@/lib/finance/finance-v63-queries";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { annexListFor } from "@/lib/annexes/annex-server";
+import { canSeeWorkingFiles, loadWorkingFiles } from "@/lib/working-files/working-file-server";
 
 // /finance V6.3 (OGS-201, màn W09): 9 tab ĐÚNG thứ tự Dashboard · Tasks · Revenue & Invoice · Expense & Payment · Bank Transactions ·
 // Bank Reconciliation · AR & AP Tracker · P&L · Financial Model 2027 (?tab=, mục con ?sub=). Màn cũ (OGS-69 / 85 / 177) dùng lại làm tab /
@@ -49,6 +52,8 @@ import { annexListFor } from "@/lib/annexes/annex-server";
 // bypass): không có → 2 tab ẩn khỏi thanh tab, mở thẳng ?tab=reconciliation|arap → 403 (loader cũng tự kiểm lại).
 // OGS-203: nút Nhập Thu / Nhập Chi (chỉ finance.manage) mở tab Hóa đơn / Khoản chi với ?new=1 → form mở sẵn; nút Xuất Excel (finance.view)
 // tải file 6 mục đích theo bộ lọc đang chọn (GET /api/finance/export — máy chủ kiểm quyền lại).
+// OGS-302: tab Working File (?tab=files) — chỉ CEO / vai gộp Tài chính & Nhân sự thấy; người khác (kể cả Admin, Kế toán) → ẩn tab, mở thẳng
+// → 403; action Working File cũng tự chặn.
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -64,6 +69,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   const loc = parseFinanceLocation(params.tab, params.sub);
   const canRecon = await canViewFinanceRecon(session.user.id);
   if (!canRecon && FINANCE_RECON_TABS.includes(loc.tab)) forbidden();
+  const canFiles = await canSeeWorkingFiles(session);
+  // OGS-302: Working File chỉ CEO / vai gộp Tài chính & Nhân sự — người khác không thấy tab, mở thẳng ?tab=files → 403.
+  if (!canFiles && FINANCE_WORKING_FILE_TABS.includes(loc.tab)) forbidden();
   const filters = parseFinanceFilters(params, loc, now);
   const defaults = currentMonthRange(now);
   const fields = filterFieldsOf(loc);
@@ -73,6 +81,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   // OGS-250: tab ẩn (Mô hình tài chính 2027) không lên thanh tab — chỉ gỡ khỏi giao diện.
   const tabs = FINANCE_TABS.filter((x) => canRecon || !FINANCE_RECON_TABS.includes(x.key))
     .filter((x) => !FINANCE_HIDDEN_TABS.includes(x.key))
+    .filter((x) => canFiles || !FINANCE_WORKING_FILE_TABS.includes(x.key))
     .map((x) => ({
     key: x.key,
     label: tTab(x.key),
@@ -176,6 +185,12 @@ async function renderTab(
       }
       const view = await loadPnlView(parsePnlPeriod(params.period, now), parsePnlFilters(params));
       return <PnlTab view={view} locale={locale} nowIso={now.toISOString()} inFrame />;
+    }
+    case "files": {
+      // OGS-302: loader tự kiểm quyền lại — không phải CEO / vai gộp → null, không đọc dòng nào.
+      const data = await loadWorkingFiles(session, "finance");
+      if (!data) forbidden();
+      return <WorkingFilesTab area="finance" data={data} />;
     }
     default:
       return <FinanceUnderConstruction />;

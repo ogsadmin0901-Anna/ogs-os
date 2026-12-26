@@ -24,7 +24,8 @@ const NOW = new Date("2026-12-21T03:00:00.000Z"); // 21/12/2026 10:00 giờ VN
 test("AC6: đúng 9 tab đúng thứ tự; 1 tab Đang xây dựng (OGS-202 làm xong 2 tab đối soát / công nợ)", () => {
   assert.deepEqual(
     FINANCE_TABS.map((t) => t.key),
-    ["dashboard", "tasks", "revenue", "expense", "bank", "reconciliation", "arap", "pnl", "model2027"],
+    // OGS-302: thêm tab Working File (cuối, chỉ CEO / vai gộp Tài chính & Nhân sự — FINANCE_WORKING_FILE_TABS).
+    ["dashboard", "tasks", "revenue", "expense", "bank", "reconciliation", "arap", "pnl", "model2027", "files"],
   );
   assert.deepEqual([...FINANCE_PLACEHOLDER_TABS], ["model2027"]);
   assert.deepEqual([...FINANCE_RECON_TABS], ["reconciliation", "arap"]);

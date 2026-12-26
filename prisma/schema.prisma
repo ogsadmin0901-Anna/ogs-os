@@ -2231,6 +2231,8 @@ model User {
   createdCustomers           CrmCustomer[]            @relation("CustomerCreatedBy")
   /// Working link của khách do người này thêm (OGS-271).
   createdWorkingLinks        CustomerWorkingLink[]    @relation("CustomerWorkingLinkCreatedBy")
+  /// Working File của Tài chính / Nhân sự do người này thêm (OGS-302).
+  createdWorkingFiles        OfficeWorkingFile[]      @relation("OfficeWorkingFileCreatedBy")
   ownedCampaigns             CrmCampaign[]            @relation("CampaignOwner")
   createdCampaigns           CrmCampaign[]            @relation("CampaignCreatedBy")
   campaignContacts           CrmCampaignContact[]     @relation("CampaignContactAssignee")
@@ -5097,6 +5099,55 @@ model CustomerWorkingLink {
   @@index([customerId, internal])
   @@index([createdById])
   @@map("customer_working_link")
+}
+
+/// Khu có tab "Working File" (OGS-302): trang Tài chính (/finance) và trang Nhân sự (/hr/files). Mỗi khu 1 danh sách + 1 bộ cột riêng.
+enum OfficeWorkingFileArea {
+  FINANCE
+  HR
+}
+
+/// Cột của bảng Working File (OGS-302 — như cột Working link của khách, kiểu cột dùng chung enum CustomerWorkingLinkColumnType). Cấu hình
+/// riêng từng khu. Luật: src/lib/working-files/working-file-model.ts (+ customer-working-link-column-model.ts). 6 cột mặc định (Name, URL,
+/// Nhóm, Source, Status, Created time) tạo ở prisma/sql/2026-12-26-ogs302-working-file.sql.
+model OfficeWorkingFileColumn {
+  id        String                        @id @default(cuid(2)) @db.VarChar(40)
+  area      OfficeWorkingFileArea
+  /// Cột hệ thống: name | url | status (không xoá / đổi kiểu), group | created_time (cột mặc định). null = cột thường (kể cả Source).
+  key       String?                       @db.VarChar(30)
+  name      String                        @db.VarChar(100)
+  type      CustomerWorkingLinkColumnType
+  position  Int                           @default(0)
+  hidden    Boolean                       @default(false)
+  /// Lựa chọn của cột Select / Multi-select: [{ id, name, color, key? }] — key active / closed không xoá được.
+  options   Json                          @default("[]")
+  createdAt DateTime                      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime                      @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@unique([area, key])
+  @@index([area, position])
+  @@map("office_working_file_column")
+}
+
+/// Working File (OGS-302) — link file (Drive, Sheet, Slides…) của khu Tài chính / Nhân sự, không gắn khách. Chỉ CEO và vai gộp Tài chính &
+/// Nhân sự xem / thêm / sửa (file lương không lộ). Name + URL là cột thật; ô các cột khác ở `values` (id cột → giá trị).
+model OfficeWorkingFile {
+  id          String                @id @default(cuid(2)) @db.VarChar(30)
+  area        OfficeWorkingFileArea
+  name        String                @db.VarChar(300)
+  /// Chỉ nhận http:// hoặc https:// — giữ nguyên link người dán.
+  url         String                @db.VarChar(2048)
+  /// Ô các cột khác Name / URL: { "<id cột>": giá trị } (cùng dạng với customer_working_link.values).
+  values      Json                  @default("{}")
+  /// Người thêm — tự ghi; CEO và người thêm mới xoá được. Người dùng bị xoá → null.
+  createdById String?               @map("created_by_id") @db.VarChar(30)
+  createdBy   User?                 @relation("OfficeWorkingFileCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([area, createdAt])
+  @@index([createdById])
+  @@map("office_working_file")
 }
 
 /// Danh mục Đối tác giới thiệu khách của space CRM (OGS-59) — chỉ tên + quan hệ, không có tài khoản đăng nhập.

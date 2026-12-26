@@ -11,6 +11,7 @@ import { canAccessSalary } from "@/lib/hr/salary-server";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { HR_MSG, type HrViewer } from "@/lib/hr/hr-model";
 import { seedHr } from "@/lib/hr/seed";
+import { canSeeWorkingFiles } from "@/lib/working-files/working-file-server";
 
 // Kiểm quyền Nhân sự (OGS-13 mục 8). Server-only, KHÔNG "use server". Mọi action / trang /hr gọi 1 hàm ở đây trước khi đọc / ghi.
 //  - Ai đăng nhập cũng xem được S1 (NV Thử việc / Đang làm), tab Tổng quan / Công việc / Phân công.
@@ -41,13 +42,18 @@ export async function canViewHrDirectory(userId: string): Promise<boolean> {
 
 /** Cờ dựng thanh 5 tab People (OGS-204). Trang con vẫn tự kiểm lại quyền của mình. */
 export async function loadHrNavAccess(session: AuthSession, viewer: HrViewer): Promise<HrNavAccess> {
-  const [grants, canSalary] = await Promise.all([getUserGrants(session.user.id), canAccessSalary(session.user.id)]);
+  const [grants, canSalary, canFiles] = await Promise.all([
+    getUserGrants(session.user.id),
+    canAccessSalary(session.user.id),
+    canSeeWorkingFiles(session),
+  ]);
   return {
     canManage: viewer.canManage,
     canViewRoles: hasPermission(grants, "roles.view"),
     canViewUsers: hasPermission(grants, "users.view"),
     canReassign: hasPermission(grants, "users.reassign"),
     canSalary,
+    canFiles,
   };
 }
 
