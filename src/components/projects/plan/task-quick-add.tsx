@@ -23,13 +23,14 @@ import { useTranslations } from "next-intl";
 /** Đủ để thêm việc: id dự án, loại việc chọn được, người giao được. */
 export type QuickAddSource = Pick<ProjectDetail, "id" | "taskTypes" | "members">;
 
-export function TaskQuickAdd({ detail, group }: { detail: QuickAddSource; group: ProjectEpicGroup }) {
+/** `defaultOpen`: mở sẵn ô nhập (vd vừa tạo nhóm việc đầu tiên ở danh sách Dự án — OGS-274). */
+export function TaskQuickAdd({ detail, group, defaultOpen = false }: { detail: QuickAddSource; group: ProjectEpicGroup; defaultOpen?: boolean }) {
   const tr = useTranslations("components.projects.plan.taskQuickAdd");
   const types = detail.taskTypes;
   const onAdded = useContext(TaskEditedContext);
   const titleRef = useRef<HTMLInputElement>(null);
   const { busy, run } = useProjectAction();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [title, setTitle] = useState("");
   const [typeId, setTypeId] = useState(() => defaultTaskTypeId(types) ?? NO_VALUE);
   const [assigneeId, setAssigneeId] = useState(NO_VALUE);

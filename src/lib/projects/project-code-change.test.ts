@@ -246,7 +246,11 @@ test("AC8: trạng thái dự án hiện nhãn theo khoá i18n (không còn ch�
   const lozenge = src("src/components/goals/goal-ui.tsx");
   assert.match(lozenge, /\{tStatus\(`\$\{status\}\.label`\)\}/);
   assert.doesNotMatch(lozenge, /\{meta\.label\}/);
-  for (const file of ["project-status.tsx", "project-list.tsx", "project-check-in-tab.tsx"]) {
+  for (const file of ["project-status.tsx", "project-check-in-tab.tsx"]) {
     assert.match(src(`src/components/projects/${file}`), /<GoalStatusLozenge /, file);
   }
+  // OGS-274: danh sách dự án chỉ còn chấm màu (không chữ) — tên trạng thái vẫn lấy theo khoá i18n, ở title + chữ cho trình đọc màn hình.
+  const list = src("src/components/projects/project-list.tsx");
+  assert.match(list, /<ProjectStatusDot status=\{p\.status\} label=\{statusLabel\} \/>/);
+  assert.match(list, /tlCheckInStatus\(p\.status\)/);
 });

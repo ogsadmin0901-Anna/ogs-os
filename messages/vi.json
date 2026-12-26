@@ -6073,11 +6073,6 @@
         "dat": "{name}: đạt {value}",
         "chiTieu": "Chỉ tiêu",
         "chuaDatChiTieu": "Chưa đặt chỉ tiêu",
-        "ten": "Tên",
-        "trangThai": "Trạng thái",
-        "ngay": "Ngày",
-        "nguoiPhuTrach": "Người phụ trách",
-        "capNhat": "Cập nhật",
         "chuaCoNguoiPhuTrach": "Chưa có người phụ trách",
         "anViec": "Ẩn việc",
         "xemViec": "Xem {taskTotal} việc",
@@ -6085,12 +6080,7 @@
         "themEpic": "Thêm nhóm việc",
         "riengTuChiNguoiTham": "Riêng tư — chỉ người tham gia thấy",
         "riengTu": "Riêng tư:",
-        "chuaCoEpic": "Chưa có nhóm việc",
-        "epic": "{groupCount} nhóm việc",
         "trangThaiCheckIn": "Trạng thái báo cáo tuần: {statusLabel}",
-        "trangThaiCheckIn2": "Trạng thái báo cáo tuần: {statusLabel}.",
-        "chuaCoNgay": "Chưa có ngày",
-        "chiTieuCua": "Chỉ tiêu của {name}",
         "danhSachDuAn": "Danh sách dự án",
         "tatCaDuAn": "Tất cả dự án",
         "chuaCoDuAnNao": "Chưa có dự án nào",
@@ -6118,7 +6108,12 @@
         "lamMoi": "Làm mới",
         "taoMoi": "Tạo mới",
         "taoDuAn": "Tạo dự án",
-        "chuaPhuTrachDangHienTatCa": "Bạn chưa phụ trách dự án nào — đang hiện tất cả"
+        "chuaPhuTrachDangHienTatCa": "Bạn chưa phụ trách dự án nào — đang hiện tất cả",
+        "treViec": "Trễ {count} việc",
+        "choDuyet": "Chờ duyệt",
+        "choDuyetGoiY": "{count} việc / nhóm việc Agent PO đề xuất đang chờ duyệt hoặc cần sửa",
+        "themViecDauTien": "Thêm việc đầu tiên",
+        "pic": "Người phụ trách: {name}"
       },
       "projectMemoryTab": {
         "boNhoCuaDuAn": "Bộ nhớ của dự án",
@@ -6140,7 +6135,11 @@
         "tienDoTheoTask": "Tiến độ theo việc:",
         "chuaCoMocBanGiao": "Chưa có mốc bàn giao",
         "mocBanGiaoGanNhat": "Mốc bàn giao gần nhất của nhóm việc chưa xong: {title}",
-        "mocTiep": "Mốc tiếp:"
+        "mocTiep": "Mốc tiếp:",
+        "viecTiepTheo": "Việc tiếp theo: {title}, hạn {date}",
+        "viecTiepTheoTre": "Việc tiếp theo: {title}, trễ hạn {date}",
+        "mocGanNhat": "Mốc bàn giao gần nhất: {title}, ngày {date}",
+        "mocGanNhatTre": "Mốc bàn giao gần nhất: {title}, trễ từ {date}"
       },
       "projectRowTasks": {
         "daBoEpicKhoiDu": "Đã bỏ nhóm việc “{label}” khỏi dự án",
@@ -6158,7 +6157,15 @@
         "khongTaiDuocViecCua": "Không tải được việc của dự án",
         "khongXemDuocViecCua": "Không xem được việc của dự án",
         "dangTaiViec": "Đang tải việc…",
-        "duAnChuaCoEpic": "Dự án chưa có nhóm việc nào."
+        "duAnChuaCoEpic": "Dự án chưa có nhóm việc nào.",
+        "taoNhomViecDauTien": "Tạo nhóm việc đầu tiên",
+        "duAnChuaCoNhomViecTaoNgay": "Dự án chưa có nhóm việc. Đặt tên nhóm việc đầu tiên để thêm việc:",
+        "viDuTenNhomViec": "VD: Chuẩn bị",
+        "taoNhomViec": "Tạo nhóm việc",
+        "dangTao": "Đang tạo…",
+        "taoXongThemViecNgay": "Tạo xong là thêm việc được ngay bên dưới.",
+        "daTaoNhomViec": "Đã tạo nhóm việc “{name}”",
+        "khongTaoDuocNhomViec": "Không tạo được nhóm việc"
       },
       "projectStatus": {
         "trangThaiCheckIn": "Trạng thái báo cáo tuần: {viLabel}",
