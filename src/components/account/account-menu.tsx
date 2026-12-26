@@ -202,9 +202,9 @@ function Expandable({
 }
 
 const THEME_ICON: Record<UiTheme, LucideIcon> = { light: Sun, dark: Moon, "green-top": PanelTop };
-const THEME_LABEL = { light: "sang", dark: "toi", "green-top": "thanhTrenXanh" } as const satisfies Record<UiTheme, string>;
+const THEME_LABEL = { light: "sang", dark: "toi", "green-top": "sangDauTrangXanh" } as const satisfies Record<UiTheme, string>;
 
-/** Giao diện: Sáng | Tối | Thanh trên xanh — áp ngay (đổi <html data-ui-theme>), lưu vào tài khoản như thẻ Theme của Hồ sơ (OGS-184). */
+/** Giao diện: Sáng | Tối | Sáng, đầu trang xanh (OGS-293 đổi tên, giá trị lưu vẫn "green-top") — áp ngay (đổi <html data-ui-theme>), lưu vào tài khoản như thẻ Theme của Hồ sơ (OGS-184). */
 function ThemeChooser() {
   const t = useTranslations("components.profile.themeCard");
   const tMenu = useTranslations("components.accountMenu");

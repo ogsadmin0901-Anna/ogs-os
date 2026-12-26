@@ -1396,7 +1396,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   khongCoCaiDatThongBaoNay: "Không có cài đặt thông báo này",
   giaTriCaiDatThongBao: "Giá trị cài đặt thông báo phải là bật hoặc tắt",
   chuaChonCaiDatThongBao: "Chưa chọn cài đặt thông báo nào để lưu",
-  giaoDienKhongHopLe: "Giao diện không hợp lệ — chọn Sáng, Tối hoặc Thanh trên xanh",
+  giaoDienKhongHopLe: "Giao diện không hợp lệ — chọn lại 1 trong 3 lựa chọn",
   // OGS-195: phiếu OT (src/lib/attendance/ot-model.ts — OT_MSG; API /api/v1/attendance/ot/* trả nguyên câu)
   otDuLieuKhongHopLe: "Dữ liệu gửi lên không hợp lệ",
   otNgayKhongHopLe: "Ngày OT không hợp lệ",

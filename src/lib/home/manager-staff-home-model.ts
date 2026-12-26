@@ -54,6 +54,15 @@ export type HomeSection<T> = { status: "ok"; data: T } | { status: "error" };
 export const sectionOk = <T>(data: T): HomeSection<T> => ({ status: "ok", data });
 export const SECTION_ERROR: HomeSection<never> = { status: "error" };
 
+/**
+ * Thẻ "Mục tiêu NMV của Nhãn" có hiện không (OGS-293): ẩn khi không có Nhãn nào VÀ người xem không nhập được mục tiêu (chỉ Manager /
+ * Staff nhập được). Thẻ lỗi vẫn hiện để có nút Thử lại.
+ */
+export function showBrandNmvCard(section: HomeSection<readonly unknown[]>, canWriteTarget: boolean): boolean {
+  if (canWriteTarget || section.status === "error") return true;
+  return section.data.length > 0;
+}
+
 // ---------- Việc hôm nay ----------
 
 export interface HomeTask {
