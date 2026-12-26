@@ -12578,6 +12578,16 @@
         "khongCoNutTaoXoa": ". Không có nút tạo hoặc xóa.",
         "financeChiXem": "Tài chính xem toàn bộ khách hàng, không tạo hoặc sửa CUS."
       },
+      "statusBoard": {
+        "khachHang": "Khách hàng",
+        "nhomTheo": "Nhóm theo: Trạng thái hồ sơ",
+        "trangThaiHoSo": "Trạng thái hồ sơ",
+        "chip": "{name} · {count}",
+        "chuaCoKhach": "Chưa có khách",
+        "chuaCoTrangThai": "Chưa có trạng thái",
+        "soKhach": "{count} khách",
+        "moHoSo": "Mở hồ sơ khách {name}"
+      },
       "overview": {
         "khongCoKhach": "Không có khách trong phạm vi của bạn.",
         "khachHang": "Khách hàng",
