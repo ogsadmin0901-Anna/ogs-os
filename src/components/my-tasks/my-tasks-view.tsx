@@ -39,15 +39,29 @@ import { CLIENT_KEY, customerIdOfKey, groupBySpace, knownSpaceFilter, spaceKeyMa
 import type { WorkItemStatus } from "@prisma/client";
 import { addMonths, monthStart } from "@/lib/calendar-month";
 import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
-import { NoDeadlineGroup, PlanFacets, PlanMonthGrid, PlanProgress, PlanStatusCells, PlanToolbar, PlanWeekGrid } from "./my-work-plan";
-import { MiniMonthCalendar, PlanSearch, PlanTaskList, SpaceChips, SpaceGroupCard, SpaceList } from "./my-work-spaces";
+import { NoDeadlineGroup, PlanFacets, PlanMonthGrid, PlanProgress, PlanStatusCells, PlanToolbar, PlanWeekGrid, WORKSPACE_LABEL, workspaceOptions } from "./my-work-plan";
+import { MiniMonthCalendar, PlanSearch, PlanTaskList, SpaceGroupCard, SpaceList, useSpaceLabel } from "./my-work-spaces";
 import { MyTaskDrawer } from "./my-task-drawer";
 import { MyTaskMobileDetail } from "./my-task-mobile-detail";
-import { MyTasksMobile, MyTasksMobileApprovals } from "./my-tasks-mobile";
-import { MyTasksHeader, NewTaskButton, ScopeToggle } from "./my-tasks-header";
+import { MyTasksMobileList } from "./my-tasks-mobile";
+import { MobileChipBar, MobileFilterSheet, MobileSearchBar, type MobileFilterChip } from "./my-tasks-mobile-filters";
+import { MyTasksHeader, ScopeToggle } from "./my-tasks-header";
 import { MyTaskQuickSheet, type QuickSheetSaved } from "./my-task-quick-sheet";
 import { MyTaskQuickCreate, type QuickCreateHint } from "./my-task-quick-create";
-import { MyTasksSide } from "./my-tasks-side";
+import { MyTasksSide, MyTasksTodayCollapsible } from "./my-tasks-side";
+import { MyApprovalsBody, useMyApprovals } from "@/components/approvals/my-approvals-button";
+import {
+  DEFAULT_MOBILE_CHIP,
+  DEFAULT_MOBILE_FILTERS,
+  DEFAULT_MOBILE_STATUS,
+  buildMobileList,
+  knownProjectFilter,
+  mobileChipOrDefault,
+  mobileProjectOptions,
+  visibleMobileChips,
+  type MobileChip,
+  type MobileFilters,
+} from "@/lib/my-work-mobile-model";
 import { RecentlyCompleted } from "./recently-completed";
 import { MyAiList, MyWorkSectionTabs } from "./my-work-sections";
 import { availableSections, sectionOrDefault, type MyWorkSection } from "@/lib/my-work-sections-model";
@@ -56,7 +70,15 @@ import { useTranslations } from "next-intl";
 import { AssigneeKindSwitch, WorkKindEmpty } from "@/components/work-kind/assignee-kind-switch";
 import { AgentIdsProvider } from "@/components/work-kind/agent-ids-context";
 import { useWorkKind } from "@/components/work-kind/use-assignee-kind";
-import { ASSIGNEE_KIND_PARAM, countByWorkKind, filterByAssigneeKind, parseAssigneeKind, type WorkKindContext } from "@/lib/work-kind/work-kind-model";
+import {
+  ASSIGNEE_KIND_PARAM,
+  countByWorkKind,
+  defaultAssigneeKind,
+  filterByAssigneeKind,
+  parseAssigneeKind,
+  type AssigneeKind,
+  type WorkKindContext,
+} from "@/lib/work-kind/work-kind-model";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 import { isClosedStatus } from "@/lib/work-item-status";
@@ -92,6 +114,11 @@ import { useOnParentClosed } from "@/components/parent-close/parent-close-store"
 // OGS-270: 6 ô lọc (+ Đã hủy, Đã lưu trữ; Tất cả không gồm 2 nhóm này) · Lưu trữ / Bỏ lưu trữ (riêng người xem) và Xoá (theo quyền, hộp xác
 // nhận) — trượt trái trên thẻ điện thoại (my-task-swipe.tsx) + tấm ⋯. Lưu trữ đổi tại chỗ (archiveOverride: thẻ biến ngay, lỗi thì trở lại),
 // xoá xong ẩn ngay (removedKeys) rồi tải lại; lỗi (đang chạy dây chuyền AI…) → báo lỗi, thẻ còn nguyên.
+// OGS-278 (chỉ điện thoại ≤ 900px; máy tính giữ nguyên): đầu trang chỉ còn hàng chip có số (Hôm nay · Trễ hạn · Chờ tôi duyệt · Tất cả ·
+// AI cần tôi — thay hàng tab Việc / AI và nút Chờ tôi duyệt) + ô tìm + nút Lọc (tấm kéo lên: Phạm vi · Người / AI · Dự án · Ưu tiên ·
+// Không gian · Trạng thái). Bỏ nút Việc mới (dùng nút + chung của app), Ngày / Tuần / Tháng + chuyển ngày, 6 ô số, Tiến độ. Danh sách
+// phẳng 1 dòng / việc, mặc định ẩn Xong / Huỷ / Lưu trữ (luật: src/lib/my-work-mobile-model.ts); Lịch hôm nay thu gọn dưới danh sách.
+// Điện thoại luôn tải Ngày của hôm nay (đủ mọi việc chưa xong — src/lib/my-work.ts); ?plan=week|month trên URL bị bỏ qua.
 
 const MOBILE_QUERY = "(max-width: 900px)";
 
@@ -225,6 +252,11 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
   const [deleteBusy, setDeleteBusy] = useState(false);
   const requestRef = useRef(0);
   const today = data.today;
+  /** OGS-278 (điện thoại): chip nhanh đang chọn · bộ lọc riêng của điện thoại (trạng thái, dự án) · tấm Lọc đang mở. */
+  const [chip, setChip] = useState<MobileChip>(DEFAULT_MOBILE_CHIP);
+  const [mobileFilters, setMobileFilters] = useState<MobileFilters>(DEFAULT_MOBILE_FILTERS);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const isMobile = useMediaQuery(MOBILE_QUERY, false);
 
   /** Tải phạm vi + kế hoạch. quiet = giữ danh sách đang hiện trong lúc tải (sau khi đổi trạng thái / tạo việc). */
   const fetchPlan = useCallback((next: { scope: MyWorkScope; view: PlanView; from: Ymd }, quiet = false) => {
@@ -259,6 +291,10 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
     const url = planStateFromParams((name) => new URLSearchParams(window.location.search).get(name));
     const merged = initialPlan?.fromUrl ? mergePlanState(url, saved, scopes) : saved;
     const date = url.date ?? initialData.plan?.from ?? initialData.today;
+    // OGS-278: điện thoại luôn xem danh sách (Ngày của hôm nay) — ?plan=week|month / ngày khác trên URL bỏ qua, không báo lỗi.
+    const mobileNow = window.matchMedia(MOBILE_QUERY).matches;
+    const loadView = mobileNow ? "day" : merged.view;
+    const loadDate = mobileNow ? initialData.today : date;
     setScope(merged.scope);
     setView(merged.view);
     setAnchor(date);
@@ -266,8 +302,8 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
     // Bộ lọc khách đã lưu của tài khoản khác cùng máy (ngoài quyền người đang xem) → về Mọi không gian.
     setFilters({ ...merged.filters, workspace: knownSpaceFilter(merged.filters.workspace, initialData.spaces) });
     const loadedPlan = initialData.plan;
-    const sameRange = loadedPlan && planRange(loadedPlan.view, loadedPlan.from).start === planRange(merged.view, date).start && loadedPlan.view === merged.view;
-    if (merged.scope !== initialData.scope || !sameRange) fetchPlan({ scope: merged.scope, view: merged.view, from: date });
+    const sameRange = loadedPlan && planRange(loadedPlan.view, loadedPlan.from).start === planRange(loadView, loadDate).start && loadedPlan.view === loadView;
+    if (merged.scope !== initialData.scope || !sameRange) fetchPlan({ scope: merged.scope, view: loadView, from: loadDate });
   }, [scopes, initialData, initialPlan?.fromUrl, fetchPlan]);
 
   // Lưu lựa chọn: URL (chế độ, ngày, bộ lọc, phạm vi) + trình duyệt (trừ ngày — quay lại sau vẫn mở hôm nay).
@@ -301,9 +337,10 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
       setCalMonth(monthStart(nd));
       setScope(ns);
       setOpened(null);
-      fetchPlan({ scope: ns, view: nv, from: nd });
+      // OGS-278: điện thoại chỉ đổi phạm vi — luôn tải Ngày của hôm nay.
+      fetchPlan(isMobile ? { scope: ns, view: "day", from: today } : { scope: ns, view: nv, from: nd });
     },
-    [view, anchor, scope, fetchPlan],
+    [view, anchor, scope, fetchPlan, isMobile, today],
   );
   const changeScope = useCallback((next: MyWorkScope) => goTo({ scope: next }), [goTo]);
   const changeView = useCallback((next: PlanView) => goTo({ view: next }), [goTo]);
@@ -318,7 +355,17 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
   /** Bấm 1 dòng / chip Không gian: đồng bộ ô lọc Không gian, ô lọc 4 ô về Tất cả. */
   const selectSpace = useCallback((key: PlanSpaceKey | null) => setFilters((f) => ({ ...f, workspace: key, status: "all" })), []);
   const stepCalMonth = useCallback((dir: -1 | 1) => setCalMonth((m) => addMonths(m, dir)), []);
-  const reload = useCallback((quiet = false) => fetchPlan({ scope, view, from: anchor }, quiet), [fetchPlan, scope, view, anchor]);
+  const reload = useCallback(
+    (quiet = false) => fetchPlan(isMobile ? { scope, view: "day", from: today } : { scope, view, from: anchor }, quiet),
+    [fetchPlan, scope, view, anchor, isMobile, today],
+  );
+  // Đổi cỡ màn (xoay máy / kéo cửa sổ qua 900px): dữ liệu đang có không khớp chế độ của khung → tải lại (điện thoại: Ngày của hôm nay).
+  useEffect(() => {
+    if (!prefsLoadedRef.current || load.status !== "ready" || !data.plan) return;
+    const want = isMobile ? { view: "day" as const, from: today } : { view, from: anchor };
+    if (data.plan.view === want.view && data.plan.from === want.from) return;
+    fetchPlan({ scope, ...want });
+  }, [isMobile, data.plan, load.status, today, view, anchor, scope, fetchPlan]);
 
   // OGS-118: bộ chuyển lọc trước mọi ô đếm / bộ lọc (Của tôi thường chỉ có việc của người; việc agent tới từ phạm vi Team / Toàn
   // công ty — việc agent chờ tôi xử lý ở tab AI, OGS-151).
@@ -407,7 +454,6 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
     setSection(next);
     setOpened(null);
   }, []);
-  const isMobile = useMediaQuery(MOBILE_QUERY, false);
   const router = useRouter();
   // OGS-141: Toàn công ty của người xem không là thành viên mọi space → mở trang chỉ xem (panel cần quyền của space).
   const readOnlyOpen = scope === "company" && data.scope === "company" && allWork?.readOnlyOpen === true;
@@ -649,49 +695,139 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
     </p>
   );
 
+  // ---------- OGS-278: điện thoại ----------
+  const tApprovals = useTranslations("components.approvals.myApprovals");
+  const tMobile = useTranslations("components.myTasks.myTasksMobile");
+  const tScope = useTranslations("common.myWorkScope");
+  const tKind = useTranslations("components.workKind");
+  const tWs = useTranslations("common.workWorkspace");
+  const spaceLabel = useSpaceLabel();
+  const approvals = useMyApprovals(tApprovals("khongTaiDuoc"), canApprove && isMobile);
+  const mobileChips = useMemo(() => visibleMobileChips({ canApprove, hasAi: data.ai !== null }), [canApprove, data.ai]);
+  const activeChip = mobileChipOrDefault(chip, mobileChips);
+  const projectOptions = useMemo(() => mobileProjectOptions(entries), [entries]);
+  // Dự án đang lọc không còn trong dữ liệu (đổi phạm vi) → bỏ lọc dự án (chỉ khi dữ liệu đã tải xong).
+  const projectFilter = load.status === "ready" ? knownProjectFilter(mobileFilters.project, projectOptions) : mobileFilters.project;
+  const mobileList = useMemo(
+    () => buildMobileList(entries, { chip: activeChip, filters: { ...mobileFilters, project: projectFilter }, facets: filters, search, now }),
+    [entries, activeChip, mobileFilters, projectFilter, filters, search, now],
+  );
+  const chipCounts = useMemo<Record<MobileChip, number | null>>(
+    () => ({
+      today: load.status === "ready" ? mobileList.counts.today : null,
+      overdue: load.status === "ready" ? mobileList.counts.overdue : null,
+      all: load.status === "ready" ? mobileList.counts.all : null,
+      approvals: approvals.state.status === "ready" ? approvals.state.count : approvals.state.status === "error" ? 0 : null,
+      ai: data.ai?.length ?? 0,
+    }),
+    [load.status, mobileList.counts, approvals.state, data.ai],
+  );
+  const changeChip = useCallback(
+    (next: MobileChip) => {
+      setChip(next);
+      setSwipeOpenKey(null);
+      // Chờ tôi duyệt: bấm lại / chọn → tải lại lặng lẽ để có danh sách mới nhất.
+      if (next === "approvals" && approvals.state.status !== "loading") approvals.load(true);
+    },
+    [approvals],
+  );
+  const defaultKind: AssigneeKind = workKind ? defaultAssigneeKind(workKind) : "people";
+  const kindLabel: Record<AssigneeKind, string> = { people: tKind("nguoi"), agent: tKind("agentAi"), all: tKind("tatCa") };
+  const wsOptions = workspaceOptions(data.spaces, tPlan("moiKhongGian"), WORKSPACE_LABEL(tWs), spaceLabel);
+  const activeFilterChips: MobileFilterChip[] = [];
+  if (scopes.length > 1 && scope !== "mine") {
+    activeFilterChips.push({ key: "scope", label: tMobile("chipPhamVi", { name: tScope(scope) }), onRemove: () => changeScope("mine") });
+  }
+  if (wk.enabled && wk.switchVisible && wk.kind !== defaultKind) {
+    activeFilterChips.push({ key: "kind", label: tMobile("chipNguoiLam", { name: kindLabel[wk.kind] }), onRemove: () => wk.setKind(defaultKind) });
+  }
+  if (projectFilter) {
+    const name = projectOptions.find((p) => p.id === projectFilter)?.name ?? "…";
+    activeFilterChips.push({ key: "project", label: tMobile("chipDuAn", { name }), onRemove: () => setMobileFilters((f) => ({ ...f, project: null })) });
+  }
+  if (filters.priorities.length > 0) {
+    activeFilterChips.push({
+      key: "priority",
+      label: tMobile("chipUuTien", { name: filters.priorities.join(", ") }),
+      onRemove: () => setFilters((f) => ({ ...f, priorities: [] })),
+    });
+  }
+  if (filters.workspace !== null) {
+    const name = wsOptions.find((o) => o.value === filters.workspace)?.label ?? filters.workspace;
+    activeFilterChips.push({ key: "workspace", label: tMobile("chipKhongGian", { name }), onRemove: () => setFilters((f) => ({ ...f, workspace: null })) });
+  }
+  if (mobileFilters.status !== DEFAULT_MOBILE_STATUS) {
+    activeFilterChips.push({
+      key: "status",
+      label: tMobile("chipTrangThai", { name: tMobile(`status.${mobileFilters.status}`) }),
+      onRemove: () => setMobileFilters((f) => ({ ...f, status: DEFAULT_MOBILE_STATUS })),
+    });
+  }
+  const mobileFiltered = activeFilterChips.length > 0 || search.trim() !== "";
+  /** Xoá lọc (tấm Lọc + màn trống): mọi bộ lọc của tấm Lọc + ô tìm về mặc định. */
+  const clearMobileFilters = () => {
+    setMobileFilters(DEFAULT_MOBILE_FILTERS);
+    setFilters((f) => ({ ...f, priorities: [], workspace: null }));
+    setSearch("");
+    if (wk.enabled && wk.switchVisible && wk.kind !== defaultKind) wk.setKind(defaultKind);
+    if (scope !== "mine") changeScope("mine");
+  };
+
+  let mobileBody: ReactNode;
+  if (activeChip === "approvals") mobileBody = <MyApprovalsBody approvals={approvals} />;
+  else if (activeChip === "ai") mobileBody = <MyAiList entries={data.ai ?? []} load={load.status} errorMessage={listError} onRetry={() => reload()} />;
+  else if (load.status === "loading") mobileBody = <ScreenLoading variant="list" rows={6} label={tMobile("dangTai")} />;
+  else if (load.status === "error") mobileBody = <ScreenError title={tMobile("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />;
+  else if (mobileList.entries.length === 0) {
+    mobileBody = (
+      <ScreenEmpty
+        icon={<CheckCircle2 size={22} className="text-emerald-600" />}
+        title={tMobile("khongCoViecNao")}
+        action={
+          mobileFiltered ? (
+            <button type="button" onClick={clearMobileFilters} className={PRIMARY_BUTTON} data-my-tasks-empty-clear>
+              {tMobile("xoaLoc")}
+            </button>
+          ) : undefined
+        }
+      />
+    );
+  } else {
+    mobileBody = <MyTasksMobileList entries={mobileList.entries} today={today} now={now} onOpen={openEntry} complete={completeHandlers} swipe={swipe} />;
+  }
+  const taskChip = activeChip !== "approvals" && activeChip !== "ai";
+
   const mobileTasks = (
     <div className="space-y-3">
-      {isMobile && <MyTasksMobileApprovals canApprove={canApprove} />}
-      <div className="flex justify-end">
-        <NewTaskButton onClick={() => openCreate()} className="w-full min-[480px]:w-auto" />
-      </div>
-      <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} compact />
-      {scopes.length > 1 && (
-        <div className="overflow-x-auto">
-          <ScopeToggle scopes={scopes} value={scope} disabled={load.status === "loading"} onChange={changeScope} />
-        </div>
-      )}
-      {scope === "company" && allWork && (
-        <p className="flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
-          {t("dangXemViecToanCongTy")}
-          <AllWorkLink className="inline-flex h-11 items-center gap-1 font-semibold underline" />
-        </p>
-      )}
-      {kindSwitch}
-      <SpaceChips {...spaceProps} />
-      <PlanStatusCells counts={plan.counts} value={filters.status} load={planLoad} onChange={changeStatus} compact />
-      <PlanSearch value={search} onChange={setSearch} className="w-full" />
-      <PlanFacets filters={filters} onChange={setFilters} spaces={data.spaces} compact />
-      <PlanProgress progress={plan.progress} load={planLoad} />
-      {stateBlock ?? (
-        <MyTasksMobile
-          view={shownView}
-          groups={groups}
-          byDay={byDay}
-          noDeadline={plan.noDeadline}
-          shownDay={shownAnchor}
-          today={today}
-          now={now}
-          onOpen={openEntry}
-          onPickDay={pickDay}
-          onCreate={openCreate}
-          complete={completeHandlers}
-          onMore={setQuickEntry}
-          swipe={swipe}
+      <MobileChipBar chips={mobileChips} value={activeChip} counts={chipCounts} onChange={changeChip} />
+      {taskChip && <MobileSearchBar search={search} onSearch={setSearch} chips={activeFilterChips} onOpenFilters={() => setFilterSheetOpen(true)} />}
+      {mobileBody}
+      {taskChip && cappedNote}
+      <MyTasksTodayCollapsible events={sideData.events} today={today} />
+      {filterSheetOpen && (
+        <MobileFilterSheet
+          onClose={() => setFilterSheetOpen(false)}
+          onClear={clearMobileFilters}
+          canClear={activeFilterChips.length > 0}
+          scope={
+            scopes.length > 1 ? (
+              <div className="space-y-2">
+                <div className="overflow-x-auto">
+                  <ScopeToggle scopes={scopes} value={scope} disabled={load.status === "loading"} onChange={changeScope} />
+                </div>
+                {scope === "company" && allWork && <AllWorkLink className="inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-os-primary underline" />}
+              </div>
+            ) : null
+          }
+          kind={wk.enabled && wk.switchVisible ? <AssigneeKindSwitch value={wk.kind} onChange={wk.setKind} counts={kindCounts} /> : null}
+          facets={<PlanFacets filters={filters} onChange={setFilters} spaces={data.spaces} compact />}
+          projects={projectOptions}
+          project={projectFilter}
+          onProject={(project) => setMobileFilters((f) => ({ ...f, project }))}
+          status={mobileFilters.status}
+          onStatus={(status) => setMobileFilters((f) => ({ ...f, status }))}
         />
       )}
-      {cappedNote}
-      {side}
     </div>
   );
 
@@ -730,8 +866,7 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
   return (
     <AgentIdsProvider ids={workKind?.agentIds}>
       <div className="min-[901px]:hidden" data-my-tasks-mobile-layout>
-        {sections.length > 1 && <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} className="mb-3 w-full" />}
-        {activeSection === "tasks" ? mobileTasks : sectionList}
+        {mobileTasks}
       </div>
       <div className="hidden space-y-5 animate-fade-in min-[901px]:block">
         {sections.length > 1 && <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} />}

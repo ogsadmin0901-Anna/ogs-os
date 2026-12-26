@@ -62,6 +62,9 @@ import {
 // tính màu), area, ghi chú (để tìm), cờ Riêng tư (OGS-175) · `spaces` = Không gian người xem thấy theo bảng quyền (findMySpaces) · việc FIN
 // gắn khách chỉ CEO / Admin / Finance thấy ở màn này (finClientHiddenWhere) · chấm lịch nhỏ theo tháng (loadMyTaskDayMarks). Mọi truy
 // vấn việc vẫn đi qua readableWorkItemWhere / workViewWhere (OGS-174) + lọc Riêng tư ở src/lib/db.ts (OGS-175).
+// OGS-278: Ngày của hôm nay (mặc định — cũng là dữ liệu của bản điện thoại) tải thêm MỌI việc chưa xong (kể cả hạn xa hơn 7 ngày — chip
+// "Tất cả") + việc đã đóng trong LIST_CLOSED_DAYS ngày gần nhất (trạng thái Hoàn thành / Đã huỷ / Đã lưu trữ của bảng Lọc). Vẫn giữ trần
+// PLAN_SAFETY_CAP. Bản máy tính không đổi: buildPlan chỉ giữ việc thuộc ngày đang xem.
 
 /** Trần việc / subtask đọc để tính chấm lịch nhỏ của 1 tháng. */
 const DAY_MARK_CAP = 5000;
@@ -73,6 +76,8 @@ const DONE_LIMIT = 10;
 const PLAN_SAFETY_CAP = 5000;
 /** Cột phải "Hạn 7 ngày tới" cần việc chưa xong hạn từ hôm nay tới 7 ngày sau — tải kèm mọi chế độ. */
 const UPCOMING_DAYS = 7;
+/** OGS-278: bản điện thoại xem lại việc đã đóng (Hoàn thành / Đã huỷ / Đã lưu trữ) trong ngần này ngày gần nhất. */
+const LIST_CLOSED_DAYS = 30;
 const MINUTES_PER_HOUR = 60;
 const SECONDS_PER_MINUTE = 60;
 
@@ -240,6 +245,9 @@ interface PlanWindows {
   today: Ymd;
   overdue: boolean;
   noDeadline: boolean;
+  /** OGS-278: Ngày của hôm nay — thêm mọi việc chưa xong + việc đóng từ `listClosedFrom` (danh sách điện thoại). */
+  list: boolean;
+  listClosedFrom: Date;
 }
 
 function planWindows(plan: NonNullable<MyWorkQuery["plan"]>, today: Ymd): PlanWindows {
@@ -252,6 +260,8 @@ function planWindows(plan: NonNullable<MyWorkQuery["plan"]>, today: Ymd): PlanWi
     today,
     overdue: plan.view === "day" && range.start === today,
     noDeadline: plan.view === "day",
+    list: plan.view === "day" && range.start === today,
+    listClosedFrom: vnInstant(addDays(today, -LIST_CLOSED_DAYS), 0),
   };
 }
 
@@ -275,6 +285,7 @@ function itemWindowWhere(w: PlanWindows): Prisma.WorkItemWhereInput {
     { status: CLOSED_IN, updatedAt: { gte: w.closedFrom, lt: w.closedTo } },
   ];
   if (w.noDeadline) or.push({ status: OPEN, deadline: null });
+  if (w.list) or.push({ status: OPEN }, { status: CLOSED_IN, updatedAt: { gte: w.listClosedFrom } });
   return { OR: or };
 }
 
@@ -289,6 +300,7 @@ function subtaskWindowWhere(w: PlanWindows): Prisma.SubtaskWhereInput {
     { status: CLOSED_IN, updatedAt: { gte: w.closedFrom, lt: w.closedTo } },
   ];
   if (w.noDeadline) or.push({ status: OPEN, deadline: null, workItem: { deadline: null } });
+  if (w.list) or.push({ status: OPEN }, { status: CLOSED_IN, updatedAt: { gte: w.listClosedFrom } });
   return { OR: or };
 }
 
