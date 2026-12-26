@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   EMPTY_HUB_FILTERS,
   HUB_CHIP_GROUPS,
+  HUB_SHEET_CLEAR,
   HUB_GROUPS,
   HUB_TABS,
   companyInfoInput,
@@ -13,7 +14,9 @@ import {
   hubFilterConditions,
   hubFilterHref,
   hubListWhere,
+  hubSheetFilterCount,
   marketUpdateInput,
+  pendingFirst,
   parseHubFilters,
   tallyHubGroups,
   templateInput,
@@ -139,6 +142,31 @@ test("Xóa lọc → mặc định: không còn bộ lọc, chip, từ khoá (AC
   }
   // Nút Xóa lọc về đúng link tab không tham số.
   assert.equal(hubFilterHref("market", EMPTY_HUB_FILTERS), "/company-hub?tab=market");
+});
+
+test("OGS-273 bảng Lọc điện thoại: đếm ô đang bật (Từ / Đến tính 1, không tính từ khoá / chip); Xóa lọc giữ từ khoá + chip", () => {
+  assert.equal(hubSheetFilterCount(EMPTY_HUB_FILTERS), 0);
+  assert.equal(hubSheetFilterCount(F({ q: "abc", group: "ai" })), 0);
+  assert.equal(hubSheetFilterCount(F({ dept: "ceo", type: "AI" })), 2);
+  assert.equal(hubSheetFilterCount(F({ from: "2026-12-01" })), 1);
+  assert.equal(hubSheetFilterCount(F({ from: "2026-12-01", to: "2026-12-31" })), 1);
+  assert.equal(hubSheetFilterCount(F({ status: "ACTIVE", service: "Shopee", to: "2026-12-31" })), 3);
+  const cleared = { ...F({ q: "abc", group: "ai", dept: "ceo", type: "AI", from: "2026-12-01", to: "2026-12-31" }), ...HUB_SHEET_CLEAR };
+  assert.equal(hubSheetFilterCount(cleared), 0);
+  assert.equal(cleared.q, "abc");
+  assert.equal(cleared.group, "ai");
+});
+
+test("OGS-273 Market điện thoại: bản tin Chờ duyệt lên đầu, giữ thứ tự trong từng phần, không đổi mảng gốc", () => {
+  const rows = [
+    { id: "a", status: "APPROVED" },
+    { id: "b", status: "PENDING" },
+    { id: "c", status: "APPROVED" },
+    { id: "d", status: "PENDING" },
+  ];
+  assert.deepEqual(pendingFirst(rows).map((r) => r.id), ["b", "d", "a", "c"]);
+  assert.deepEqual(rows.map((r) => r.id), ["a", "b", "c", "d"]);
+  assert.deepEqual(pendingFirst([]), []);
 });
 
 // ---------- Điều kiện lọc ----------

@@ -405,9 +405,12 @@ export function statusTone(label: string): StatusTone {
   return TONE_BY_LABEL[label.trim().toLowerCase()] ?? "gray";
 }
 
-export function StatusChip({ label, tone }: { label: string; tone?: StatusTone }) {
+export function StatusChip({ label, tone, className }: { label: string; tone?: StatusTone; className?: string }) {
   return (
-    <span title={label} className={cn("inline-flex max-w-full items-center truncate rounded-md border bg-os-surface px-2 py-0.5 text-[11px] font-medium", TONE_CLASS[tone ?? statusTone(label)])}>
+    <span
+      title={label}
+      className={cn("inline-flex max-w-full items-center truncate rounded-md border bg-os-surface px-2 py-0.5 text-[11px] font-medium", TONE_CLASS[tone ?? statusTone(label)], className)}
+    >
       {label}
     </span>
   );

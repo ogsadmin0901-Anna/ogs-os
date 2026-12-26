@@ -15,7 +15,7 @@ test("CRM lõi: không ẩn tab nào theo quyền; đủ 7 mục (OGS-237 bỏ C
       menu.map((g) => [g.label, g.items.map((i) => i.label)]),
       [
         ["Khách hàng", ["Khách hàng", "Timeline"]],
-        ["Bán hàng", ["Pipeline", "Sheets"]],
+        ["Bán hàng", ["Tình trạng KH", "Sheets"]],
         ["Khác", ["Backlog", "Dashboard", "Tìm kiếm"]],
       ],
     );
@@ -32,7 +32,7 @@ test("không còn mục Bán hàng / club / kho / tài chính", () => {
   }
 });
 
-test("chỉ Khách hàng + Pipeline có màn trong app", () => {
+test("chỉ Khách hàng + Tình trạng KH (/pipeline) có màn trong app", () => {
   assert.deepEqual(
     CRM_MENU_ITEMS.filter((i) => i.native).map((i) => i.key),
     ["customers", "pipeline"],
