@@ -1,7 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Check, ExternalLink, Square, SquareCheck, X } from "lucide-react";
+import {
+  Check,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  Globe,
+  HardDrive,
+  Link as LinkIcon,
+  Presentation,
+  Square,
+  SquareCheck,
+  X,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { Field, FORM_INPUT } from "@/components/clients/clients-form-ui";
@@ -14,10 +26,11 @@ import {
   type WorkingLinkCell,
   type WorkingLinkCellError,
 } from "@/lib/crm/customer-working-link-model";
+import { workingLinkKind, type WorkingLinkKind } from "@/lib/crm/customer-working-link-kind-model";
 import { cn } from "@/lib/utils";
 
 // Ô của bảng Working link (OGS-271) theo kiểu cột như Notion: hiển thị (CellView) + ô nhập trong form Thêm / Sửa (CellInput). Chip lựa chọn
-// có màu như Notion (OptionChip).
+// có màu như Notion (OptionChip). OGS-285: ô URL hiện icon + nhãn ngắn suy từ URL (UrlLabel), chấm Status cho dòng gọn (StatusDot).
 
 /** Màu chip lựa chọn (bảng màu nhạt như Notion). */
 export const OPTION_COLOR_CLASS: Readonly<Record<WorkingLinkOptionColor, string>> = {
@@ -47,6 +60,74 @@ export function OptionChip({ option, className }: { option: Pick<WorkingLinkOpti
   );
 }
 
+/** Màu chấm Status (màu đậm của bảng màu Notion — chấm nhỏ cần đậm hơn nền chip). */
+const DOT_COLOR_CLASS: Readonly<Record<WorkingLinkOptionColor, string>> = {
+  default: "bg-[#9B9A97]",
+  gray: "bg-[#9B9A97]",
+  brown: "bg-[#64473A]",
+  orange: "bg-[#D9730D]",
+  yellow: "bg-[#DFAB01]",
+  green: "bg-[#0F7B6C]",
+  blue: "bg-[#0B6E99]",
+  purple: "bg-[#6940A5]",
+  pink: "bg-[#AD1A72]",
+  red: "bg-[#E03E3E]",
+};
+
+/** Chấm Status (dòng gọn trên điện thoại — OGS-285): màu theo lựa chọn, tên đọc cho trình đọc màn hình + hiện khi rê chuột. */
+export function StatusDot({ option, column }: { option: Pick<WorkingLinkOption, "name" | "color">; column: string }) {
+  const label = `${column}: ${option.name}`;
+  return (
+    <span role="img" aria-label={label} title={label} className="inline-flex size-4 shrink-0 items-center justify-center">
+      <span aria-hidden className={cn("inline-block size-2 rounded-full", DOT_COLOR_CLASS[option.color])} />
+    </span>
+  );
+}
+
+const KIND_ICON: Readonly<Record<WorkingLinkKind, { Icon: typeof Globe; className: string }>> = {
+  slides: { Icon: Presentation, className: "text-[#C88A00]" },
+  sheet: { Icon: FileSpreadsheet, className: "text-[#188038]" },
+  docs: { Icon: FileText, className: "text-[#1A73E8]" },
+  drive: { Icon: HardDrive, className: "text-[#5F6368]" },
+  pdf: { Icon: FileText, className: "text-[#D93025]" },
+  domain: { Icon: Globe, className: "text-os-muted" },
+  invalid: { Icon: LinkIcon, className: "text-os-muted" },
+};
+
+/** Icon loại link suy từ URL (Slides / Sheet / Docs / Drive / PDF / trang web). */
+export function LinkKindIcon({ kind, size = 14, className }: { kind: WorkingLinkKind; size?: number; className?: string }) {
+  const { Icon, className: color } = KIND_ICON[kind];
+  return <Icon size={size} aria-hidden className={cn("shrink-0", color, className)} />;
+}
+
+/** Ô URL gọn (OGS-285): icon + nhãn ngắn thay chuỗi dài; bấm mở URL gốc ở tab mới. URL lỗi: chuỗi rút gọn, không bấm được. */
+function UrlLabel({ url, rowName }: { url: string; rowName: string }) {
+  const t = useTranslations("components.clients.links");
+  const { kind, label } = workingLinkKind(url);
+  if (kind === "invalid") {
+    return (
+      <span title={url} className="inline-flex max-w-full items-center gap-1.5 text-os-ink-soft">
+        <LinkKindIcon kind={kind} />
+        <span className="min-w-0 truncate">{label}</span>
+      </span>
+    );
+  }
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={t("moFileLoai", { name: rowName, kind: label })}
+      title={url}
+      className="inline-flex max-w-full items-center gap-1.5 whitespace-nowrap text-os-accent-ink underline-offset-2 hover:underline"
+    >
+      <LinkKindIcon kind={kind} />
+      <span className="min-w-0 truncate">{label}</span>
+      <ExternalLink size={12} aria-hidden className="shrink-0 opacity-70" />
+    </a>
+  );
+}
+
 const DATE_FMT = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
 const NUMBER_FMT = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 6 });
 
@@ -58,19 +139,22 @@ const dayText = (s: string) => {
 
 const Empty = () => <span className="text-os-muted">—</span>;
 
-/** Ô hiển thị trên bảng / thẻ. `createdByName` chỉ dùng cho cột Created time. */
+/** Ô hiển thị trên bảng / tấm chi tiết. `createdByName` chỉ dùng cho cột Created time. */
 export function CellView({
   column,
   value,
   rowName,
   people,
   createdByName,
+  full = false,
 }: {
   column: WorkingLinkColumn;
   value: WorkingLinkCell;
   rowName: string;
   people: ReadonlyMap<string, string>;
   createdByName?: string | null;
+  /** Tấm "Xem chi tiết": ô URL hiện đủ chuỗi (bảng thì hiện nhãn ngắn — OGS-285). */
+  full?: boolean;
 }): ReactNode {
   const t = useTranslations("components.clients.links");
   if (column.type === "CREATED_TIME") {
@@ -94,20 +178,22 @@ export function CellView({
       return <span className={cn("whitespace-pre-line break-words", column.key === "name" && "font-medium")}>{String(value)}</span>;
     case "URL": {
       const url = String(value);
-      if (!isHttpUrl(url)) return <span className="break-all">{url}</span>;
-      return (
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={t("moFile", { name: rowName })}
-          title={url}
-          className="inline-flex max-w-full items-center gap-1 text-os-accent-ink underline-offset-2 hover:underline md:max-w-[260px]"
-        >
-          <span className="min-w-0 break-all md:truncate md:break-normal">{url}</span>
-          <ExternalLink size={12} aria-hidden className="shrink-0" />
-        </a>
-      );
+      if (full) {
+        if (!isHttpUrl(url)) return <span className="break-all">{url}</span>;
+        return (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t("moFile", { name: rowName })}
+            className="inline-flex max-w-full items-start gap-1 break-all text-os-accent-ink underline-offset-2 hover:underline"
+          >
+            <span className="min-w-0">{url}</span>
+            <ExternalLink size={12} aria-hidden className="mt-1 shrink-0" />
+          </a>
+        );
+      }
+      return <UrlLabel url={url} rowName={rowName} />;
     }
     case "NUMBER":
       return <span className="tabular-nums">{typeof value === "number" ? NUMBER_FMT.format(value) : String(value)}</span>;

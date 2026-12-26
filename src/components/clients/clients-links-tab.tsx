@@ -1,19 +1,20 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, Columns3, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, Columns3, Copy, ExternalLink, Eye, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
+import { OverflowMenu, type OverflowMenuItem } from "@/components/os/overflow-menu";
 import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { CustomerPicker } from "@/components/clients/customer-picker";
 import { ClientsCard, ClientsTable, type ClientsColumn } from "@/components/clients/clients-ui";
-import { CellInput, CellView } from "@/components/clients/clients-links-cells";
+import { CellInput, CellView, LinkKindIcon, OptionChip, StatusDot } from "@/components/clients/clients-links-cells";
 import { ColumnEditorDialog, ColumnsManagerDialog } from "@/components/clients/clients-links-columns";
 import {
   createCustomerWorkingLink,
@@ -31,6 +32,7 @@ import {
   filterColumns,
   filterWorkingLinks,
   isClosedRow,
+  isHttpUrl,
   isRequiredWorkingLinkColumn,
   isWorkingLinkFiltered,
   nextWorkingLinkStatus,
@@ -42,19 +44,20 @@ import {
   type WorkingLinkFilter,
   type WorkingLinkRow,
 } from "@/lib/crm/customer-working-link-model";
+import { workingLinkKind } from "@/lib/crm/customer-working-link-kind-model";
 import { cn } from "@/lib/utils";
 
 // Tab "Working link" (OGS-271) của màn Khách hàng: link file làm việc (Drive, Sheet, Slides…) của khách đang chọn, như bảng "Working link"
 // ở Notion OGS | Clients. Ô chọn Khách hàng (không có "Tất cả" — chưa chọn khách thì nhắc chọn). Cột linh hoạt như Notion (Anna bổ sung
 // 26/12): mặc định Name · URL · Type · Source · Status · Created time; CEO / Manager thêm, đổi tên, đổi kiểu, ẩn, xoá, đổi thứ tự cột và sửa
-// lựa chọn (nút "Sửa cột" hoặc bấm tiêu đề cột) — áp dụng mọi khách. Máy tính: bảng; điện thoại (< 768px): mỗi dòng 1 thẻ (ClientsTable).
-// Mặc định ẩn dòng Closed. Nút Thêm / Sửa / Đổi trạng thái / Xoá chỉ hiện khi máy chủ cho phép (cờ canAdd / canEdit / canDelete) — máy chủ
-// kiểm lại mỗi lượt.
+// lựa chọn (nút "Sửa cột" hoặc bấm tiêu đề cột) — áp dụng mọi khách. Mặc định ẩn dòng Closed.
+// OGS-285 (chỉ đổi hiển thị, URL lưu giữ nguyên): máy tính vẫn là bảng, ô URL hiện icon + nhãn ngắn (Slides / Sheet / Docs / Drive / PDF /
+// tên miền); điện thoại (< 768px): mỗi link 1 dòng gọn (LinkRows: icon loại, Name bấm mở link, chip Type, chấm Status — cột Type / Status
+// đang ẩn thì không hiện). Menu ⋯ mỗi link (LinkMenu): Copy link, Xem chi tiết (tấm chỉ đọc các cột đang hiện), Sửa, Đóng / Mở lại, Xoá.
+// Sửa / Đổi trạng thái / Xoá chỉ hiện khi máy chủ cho phép (cờ canEdit / canDelete) — máy chủ kiểm lại mỗi lượt.
 
 const BUTTON_GHOST =
   "inline-flex h-9 items-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page disabled:cursor-not-allowed disabled:opacity-60";
-const ROW_ACTION =
-  "inline-flex size-9 items-center justify-center rounded-lg border border-os-line bg-os-surface text-os-ink-soft hover:bg-os-page hover:text-os-ink disabled:cursor-not-allowed disabled:opacity-60 md:size-8";
 
 /** Giá trị "tất cả" của các ô lọc. */
 const ALL = "all";
@@ -83,6 +86,7 @@ type DialogState =
   | { kind: "add" }
   | { kind: "edit"; row: WorkingLinkRow }
   | { kind: "delete"; row: WorkingLinkRow }
+  | { kind: "detail"; row: WorkingLinkRow }
   | { kind: "columns" }
   | { kind: "column"; columnId: string | null }
   | null;
@@ -148,7 +152,31 @@ function LinksBody({ spaceId, data }: { spaceId: string; data: CustomerWorkingLi
     });
   }
 
+  async function copyLink(row: WorkingLinkRow) {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("clipboard");
+      await navigator.clipboard.writeText(row.url);
+      toast.success(t("daChepLink", { name: row.name }));
+    } catch {
+      toast.error(t("khongChepDuoc"));
+    }
+  }
+
   const visibleCols = columns.filter((c) => !c.hidden);
+  // Cột URL đang ẩn → bấm Name để mở link (bảng máy tính; dòng gọn điện thoại luôn bấm Name được).
+  const urlVisible = visibleCols.some((c) => c.key === "url");
+  const menuFor = (r: WorkingLinkRow) => (
+    <LinkMenu
+      row={r}
+      closed={isClosedRow(r, columns)}
+      busy={busyId === r.id}
+      onCopy={() => void copyLink(r)}
+      onDetail={() => setDialog({ kind: "detail", row: r })}
+      onEdit={() => setDialog({ kind: "edit", row: r })}
+      onToggle={() => toggleStatus(r)}
+      onDelete={() => setDialog({ kind: "delete", row: r })}
+    />
+  );
   const tableColumns: ClientsColumn<WorkingLinkRow>[] = visibleCols.map((c) => ({
     key: c.id,
     header: c.name,
@@ -164,25 +192,20 @@ function LinksBody({ spaceId, data }: { spaceId: string; data: CustomerWorkingLi
     ) : undefined,
     className: c.key === "name" ? "min-w-[160px]" : c.type === "TEXT" ? "min-w-[140px]" : undefined,
     numeric: c.type === "NUMBER",
-    cell: (r) => <CellView column={c} value={rowCell(c, r)} rowName={r.name} people={people} createdByName={r.createdByName} />,
-  }));
-  const hasActions = data.rows.some((r) => r.canEdit || r.canDelete);
-  if (hasActions) {
-    tableColumns.push({
-      key: "__actions",
-      header: t("thaoTac"),
-      cell: (r) => (
-        <RowActions
-          row={r}
-          closed={isClosedRow(r, columns)}
-          busy={busyId === r.id}
-          onEdit={() => setDialog({ kind: "edit", row: r })}
-          onToggle={() => toggleStatus(r)}
-          onDelete={() => setDialog({ kind: "delete", row: r })}
-        />
+    cell: (r) =>
+      c.key === "name" && !urlVisible ? (
+        <NameLink row={r} className="font-medium" />
+      ) : (
+        <CellView column={c} value={rowCell(c, r)} rowName={r.name} people={people} createdByName={r.createdByName} />
       ),
-    });
-  }
+  }));
+  tableColumns.push({
+    key: "__actions",
+    header: t("thaoTac"),
+    headerNode: <span className="sr-only">{t("thaoTac")}</span>,
+    className: "w-12",
+    cell: menuFor,
+  });
   // Lớp Tailwind phải là chữ cố định (không ghép chuỗi) để được sinh CSS.
   const minWidth = tableColumns.length <= 7 ? "min-w-[900px]" : tableColumns.length <= 10 ? "min-w-[1200px]" : "min-w-[1600px]";
   const editingColumn = dialog?.kind === "column" && dialog.columnId ? (columns.find((c) => c.id === dialog.columnId) ?? null) : null;
@@ -230,7 +253,14 @@ function LinksBody({ spaceId, data }: { spaceId: string; data: CustomerWorkingLi
                 className="border-0"
               />
             ) : (
-              <ClientsTable ariaLabel={t("bang")} columns={tableColumns} rows={shown} rowKey={(r) => r.id} minWidth={minWidth} />
+              <ClientsTable
+                ariaLabel={t("bang")}
+                columns={tableColumns}
+                rows={shown}
+                rowKey={(r) => r.id}
+                minWidth={minWidth}
+                mobileList={<LinkRows rows={shown} columns={columns} menuFor={menuFor} />}
+              />
             )}
             {data.truncated && <p className="text-[12px] text-os-muted">{t("gioiHan")}</p>}
           </div>
@@ -247,6 +277,9 @@ function LinksBody({ spaceId, data }: { spaceId: string; data: CustomerWorkingLi
           row={dialog.kind === "edit" ? dialog.row : null}
           onClose={() => setDialog(null)}
         />
+      )}
+      {dialog?.kind === "detail" && (
+        <LinkDetailDialog row={dialog.row} columns={visibleCols} people={people} onCopy={() => void copyLink(dialog.row)} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === "columns" && (
         <ColumnsManagerDialog
@@ -275,10 +308,73 @@ function LinksBody({ spaceId, data }: { spaceId: string; data: CustomerWorkingLi
   );
 }
 
-function RowActions({
+/** Name bấm mở URL gốc ở tab mới (URL lỗi → chữ thường). */
+function NameLink({ row, className }: { row: WorkingLinkRow; className?: string }) {
+  const t = useTranslations("components.clients.links");
+  if (!isHttpUrl(row.url)) return <span className={cn("break-words text-os-ink", className)}>{row.name}</span>;
+  return (
+    <a
+      href={row.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={t("moFile", { name: row.name })}
+      title={row.url}
+      className={cn("break-words text-os-ink underline-offset-2 hover:text-os-accent-ink hover:underline", className)}
+    >
+      {row.name}
+    </a>
+  );
+}
+
+/**
+ * Dòng gọn trên điện thoại (OGS-285): icon loại link · Name (bấm mở link, tối đa 2 dòng) · chip Type · chấm Status · ⋯. Chip / chấm chỉ hiện
+ * khi cột Type / Status đang hiện và là cột lựa chọn.
+ */
+function LinkRows({
+  rows,
+  columns,
+  menuFor,
+}: {
+  rows: readonly WorkingLinkRow[];
+  columns: readonly WorkingLinkColumn[];
+  menuFor: (row: WorkingLinkRow) => ReactNode;
+}) {
+  const t = useTranslations("components.clients.links");
+  const typeCol = columns.find((c) => c.key === "type" && !c.hidden && (c.type === "SELECT" || c.type === "MULTI_SELECT")) ?? null;
+  const statusCol = columns.find((c) => c.key === "status" && !c.hidden && c.type === "SELECT") ?? null;
+  return (
+    <ul aria-label={t("bang")} className="divide-y divide-os-line-soft rounded-lg border border-os-line bg-os-surface" data-working-link-rows>
+      {rows.map((r) => {
+        const typeValue = typeCol ? rowCell(typeCol, r) : null;
+        const typeIds = Array.isArray(typeValue) ? typeValue : typeof typeValue === "string" ? [typeValue] : [];
+        const typeOpts = typeCol ? typeCol.options.filter((o) => typeIds.includes(o.id)) : [];
+        const statusOpt = statusCol ? statusCol.options.find((o) => o.id === rowCell(statusCol, r)) : undefined;
+        return (
+          <li key={r.id} className="flex min-h-12 items-center gap-2 py-0.5 pl-3 pr-0.5">
+            <LinkKindIcon kind={workingLinkKind(r.url).kind} size={16} />
+            <NameLink row={r} className="line-clamp-2 min-w-0 flex-1 py-1 text-[14px] font-medium leading-snug" />
+            {typeCol && typeOpts.length > 0 && (
+              <span className="flex max-w-[96px] shrink-0 items-center gap-1" title={`${typeCol.name}: ${typeOpts.map((o) => o.name).join(", ")}`}>
+                <OptionChip option={typeOpts[0]} className="min-w-0 text-[11px]" />
+                {typeOpts.length > 1 && <span className="text-[11px] text-os-muted">+{typeOpts.length - 1}</span>}
+              </span>
+            )}
+            {statusCol && statusOpt && <StatusDot option={statusOpt} column={statusCol.name} />}
+            {menuFor(r)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Menu ⋯ của 1 link (máy tính + điện thoại): Copy link, Xem chi tiết, Sửa, Đóng / Mở lại, Xoá (theo quyền máy chủ gửi). */
+function LinkMenu({
   row,
   closed,
   busy,
+  onCopy,
+  onDetail,
   onEdit,
   onToggle,
   onDelete,
@@ -286,31 +382,85 @@ function RowActions({
   row: WorkingLinkRow;
   closed: boolean;
   busy: boolean;
+  onCopy: () => void;
+  onDetail: () => void;
   onEdit: () => void;
   onToggle: () => void;
   onDelete: () => void;
 }) {
   const t = useTranslations("components.clients.links");
-  if (!row.canEdit && !row.canDelete) return <span className="text-os-muted">—</span>;
-  const toggleLabel = closed ? t("moLai") : t("dongLink");
+  const items: OverflowMenuItem[] = [
+    { key: "copy", label: t("copyLink"), icon: <Copy size={15} />, onSelect: onCopy },
+    { key: "detail", label: t("xemChiTiet"), icon: <Eye size={15} />, onSelect: onDetail },
+    { key: "edit", label: t("sua"), icon: <Pencil size={15} />, onSelect: onEdit, hidden: !row.canEdit, disabled: busy },
+    {
+      key: "toggle",
+      label: closed ? t("moLai") : t("dongLink"),
+      icon: closed ? <RotateCcw size={15} /> : <Archive size={15} />,
+      onSelect: onToggle,
+      hidden: !row.canEdit,
+      disabled: busy,
+    },
+    { key: "delete", label: t("xoa"), icon: <Trash2 size={15} />, onSelect: onDelete, hidden: !row.canDelete, disabled: busy, danger: true },
+  ];
+  return <OverflowMenu items={items} label={t("thaoTacLink", { name: row.name })} triggerClassName="border-transparent bg-transparent hover:border-os-line" />;
+}
+
+/** Tấm "Xem chi tiết" chỉ đọc (OGS-285): các cột đang hiện theo tuỳ chỉnh cột (tên cột mới nhất), URL hiện đủ chuỗi. */
+function LinkDetailDialog({
+  row,
+  columns,
+  people,
+  onCopy,
+  onClose,
+}: {
+  row: WorkingLinkRow;
+  /** Cột đang hiện, đúng thứ tự. */
+  columns: readonly WorkingLinkColumn[];
+  people: ReadonlyMap<string, string>;
+  onCopy: () => void;
+  onClose: () => void;
+}) {
+  const t = useTranslations("components.clients.links");
+  const fields = columns.filter((c) => c.key !== "name");
+  const kind = workingLinkKind(row.url).kind;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5">
-      {row.canEdit && (
-        <>
-          <button type="button" onClick={onEdit} disabled={busy} aria-label={t("suaTen", { name: row.name })} title={t("sua")} className={ROW_ACTION}>
-            <Pencil size={14} aria-hidden />
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[520px]">
+        <DialogHeader>
+          <DialogTitle className="flex items-start gap-2 pr-6">
+            <LinkKindIcon kind={kind} size={18} className="mt-0.5" />
+            <span className="min-w-0 break-words">{row.name}</span>
+          </DialogTitle>
+        </DialogHeader>
+        {fields.length === 0 ? (
+          <p className="text-[13px] text-os-muted">{t("chiTietTrong")}</p>
+        ) : (
+          <dl className="space-y-2.5 text-[13px]" data-working-link-detail>
+            {fields.map((c) => (
+              <div key={c.id} className="grid grid-cols-[minmax(88px,32%)_1fr] items-start gap-3">
+                <dt className="break-words text-os-muted">{c.name}</dt>
+                <dd className="min-w-0 break-words text-os-ink">
+                  <CellView column={c} value={rowCell(c, row)} rowName={row.name} people={people} createdByName={row.createdByName} full />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <DialogFooter>
+          <button type="button" onClick={onCopy} className={BUTTON_GHOST}>
+            <Copy size={14} aria-hidden />
+            {t("copyLink")}
           </button>
-          <button type="button" onClick={onToggle} disabled={busy} aria-label={`${toggleLabel}: ${row.name}`} title={toggleLabel} className={ROW_ACTION}>
-            {closed ? <RotateCcw size={14} aria-hidden /> : <Archive size={14} aria-hidden />}
-          </button>
-        </>
-      )}
-      {row.canDelete && (
-        <button type="button" onClick={onDelete} disabled={busy} aria-label={t("xoaTen", { name: row.name })} title={t("xoa")} className={cn(ROW_ACTION, "hover:text-os-danger")}>
-          <Trash2 size={14} aria-hidden />
-        </button>
-      )}
-    </span>
+          {isHttpUrl(row.url) && (
+            <a href={row.url} target="_blank" rel="noopener noreferrer" className={cn(OS_ACTION_CLASS, "h-9 px-4 text-[13px]")}>
+              <ExternalLink size={14} aria-hidden />
+              {t("moLink")}
+            </a>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
