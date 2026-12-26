@@ -12020,7 +12020,14 @@
         "noMatch": "Không có tài liệu khớp bộ lọc",
         "noMatchHint": "Bỏ bớt bộ lọc hoặc chọn nhóm khác.",
         "resultCount": "{count} tài liệu",
-        "barAria": "Bộ lọc tài liệu"
+        "barAria": "Bộ lọc tài liệu",
+        "filter": "Lọc",
+        "filterCount": "Lọc · {count}",
+        "sheetTitle": "Lọc tài liệu",
+        "updatedRange": "Ngày cập nhật",
+        "datePlaceholder": "ngày/tháng/năm",
+        "clearDate": "Bỏ ngày",
+        "done": "Xong"
       },
       "list": {
         "open": "Mở",
@@ -12031,7 +12038,8 @@
         "group": "Nhóm",
         "kind": "Loại",
         "versions": "Lịch sử phiên bản ({count})",
-        "moreActions": "Thao tác khác"
+        "moreActions": "Thao tác khác",
+        "addDocument": "Thêm tài liệu"
       },
       "fields": {
         "department": "Bộ phận",
