@@ -139,6 +139,7 @@ async function TabBody({
           customers={rows}
           customerId={customerId}
           data={data}
+          today={vnToday()}
           canCreateTask={viewer.kind !== "finance"}
           sourceLinks={viewer.canSeeCommerce}
         />
@@ -154,6 +155,7 @@ async function TabBody({
         data={{ brands: data.brands, projects: data.projects, tasks: data.tasks, truncated: data.truncated }}
         liveShifts={data.liveShifts}
         monthDefaults={monthRange(vnToday())}
+        today={vnToday()}
         canManage={viewer.canManage}
         hasCustomers={rows.length > 0}
       />

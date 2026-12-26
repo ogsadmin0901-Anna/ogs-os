@@ -1,14 +1,14 @@
-// OGS-247 — cây việc dùng chung của tab "Danh mục việc" (Mockup Phần 4) và tab "Vận hành thương mại" (Phần 5) của màn Khách hàng V6.3.
+// OGS-247 / OGS-277 — danh sách việc dùng chung của tab "Danh mục việc" (Mockup Phần 4) và tab "Vận hành thương mại" (Phần 5) của màn Khách hàng V6.3.
 // THUẦN (server + trình duyệt + test) — test: clients-work-tree-model.test.ts. Lớp DB: clients-work-tree-server.ts.
-//  - Cây: Nhãn hàng → Dự án → Việc chính → Việc con. Việc chưa có dự án → nhóm "Việc trước hợp đồng" của nhãn. Việc không có nhãn (và dự án
-//    không có nhãn) → thẻ "Chưa gắn nhãn" (giữ như OGS-210).
+//  - OGS-277: bỏ cây Nhãn → Dự án (OGS-210 / OGS-247), thay bằng danh sách phẳng xếp theo hạn (trễ hạn → hạn gần → không có hạn); Nhãn · Dự án
+//    thành chữ mờ dưới tên. Việc con gom dưới việc chính. Mặc định ẩn việc Hoàn thành / Đã hủy (kể cả việc con) — công tắc showClosed.
 //  - Nhãn của việc: nhãn của dự án (nếu dự án có nhãn của khách đang xem) → nhãn lưu ở việc. Mỗi việc đúng 1 chỗ (cùng bản ghi với Công việc).
 //  - Lọc theo dòng (Tìm việc trong mã + tên, PIC, Trạng thái, Từ ngày / Đến ngày theo hạn): việc chính khớp → giữ đủ việc con; việc chính không
 //    khớp nhưng có việc con khớp → vẫn hiện việc chính (làm mờ) và chỉ các việc con khớp. Lọc theo phạm vi (Nguồn tăng trưởng, Nhãn hàng): bỏ
 //    cả việc (việc con theo nguồn của việc chính).
-//  - Đếm "<n> việc" của nhãn / tab nguồn = việc chính + việc con (sau lọc).
+//  - Đếm "<n> việc" của tab nguồn = việc chính + việc con (không tính lọc).
 
-import { isWorkStatus, type WorkStatus } from "@/lib/work-item-status";
+import { isClosedStatus, isWorkStatus, type WorkStatus } from "@/lib/work-item-status";
 import { isGrowthSource, type GrowthSource, GROWTH_SOURCES } from "@/lib/crm/growth-source-model";
 import { isYmd, type Ymd } from "@/lib/calendar-time";
 
@@ -79,9 +79,14 @@ export interface WorkTreeFilter {
   /** Khoảng hạn (tab Vận hành thương mại): "" = không chặn đầu / cuối. */
   from: Ymd | "";
   to: Ymd | "";
+  /** Công tắc "Hiện việc đã xong / đã huỷ" (OGS-277) — tắt: ẩn việc Hoàn thành / Đã hủy, kể cả việc con. */
+  showClosed: boolean;
 }
 
-export const EMPTY_TREE_FILTER: WorkTreeFilter = { q: "", pic: "", status: "", source: "", brandId: "", from: "", to: "" };
+export const EMPTY_TREE_FILTER: WorkTreeFilter = { q: "", pic: "", status: "", source: "", brandId: "", from: "", to: "", showClosed: false };
+
+/** Đang ẩn việc đã xong / đã huỷ: công tắc tắt và ô Trạng thái không chọn hẳn Hoàn thành / Đã hủy. */
+export const hidesClosed = (f: Pick<WorkTreeFilter, "showClosed" | "status">): boolean => !f.showClosed && !isClosedStatus(f.status);
 
 /** 6 trạng thái ở ô lọc Trạng thái (Mockup: Cần làm, Đang làm, Chờ duyệt, Hoàn thành, Tạm hoãn, Đã hủy). */
 export const TREE_STATUS_OPTIONS: readonly WorkStatus[] = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED", "CANCELLED"];
@@ -137,21 +142,25 @@ export function taskBrandId(task: Pick<TreeTask, "projectId" | "brandId">, proje
   return task.brandId && brandIds.has(task.brandId) ? task.brandId : null;
 }
 
-/** Áp bộ lọc lên việc. `onlySourced` = tab Vận hành thương mại "Tất cả": chỉ việc đã gắn nguồn. */
+/**
+ * Áp bộ lọc lên việc. Đang ẩn việc đã xong / đã huỷ (hidesClosed): bỏ việc con đã xong / huỷ; việc chính đã xong / huỷ mà còn việc con đang
+ * làm → hiện mờ kèm các việc con đó. `onlySourced` = tab Vận hành thương mại "Tất cả": chỉ việc đã gắn nguồn. */
 export function filterTreeTasks(data: Pick<WorkTreeData, "brands" | "projects" | "tasks">, f: WorkTreeFilter, onlySourced = false): ShownTask[] {
   const brandIds = new Set(data.brands.map((b) => b.id));
   const projectBrand = new Map(data.projects.map((p) => [p.id, p.brandId]));
   const byRow = rowFiltered(f);
+  const hideClosed = hidesClosed(f);
   const out: ShownTask[] = [];
   for (const task of data.tasks) {
     if (onlySourced && !task.source) continue;
     if (f.source && task.source !== f.source) continue;
     if (f.brandId && taskBrandId(task, projectBrand, brandIds) !== f.brandId) continue;
-    if (!byRow || rowMatches(task, f)) {
-      out.push({ task, dimmed: false });
+    const open = hideClosed ? task.subtasks.filter((s) => !isClosedStatus(s.status)) : task.subtasks;
+    if ((!hideClosed || !isClosedStatus(task.status)) && (!byRow || rowMatches(task, f))) {
+      out.push({ task: open === task.subtasks ? task : { ...task, subtasks: open }, dimmed: false });
       continue;
     }
-    const subtasks = task.subtasks.filter((s) => rowMatches(s, f));
+    const subtasks = byRow ? open.filter((s) => rowMatches(s, f)) : open;
     if (subtasks.length > 0) out.push({ task: { ...task, subtasks }, dimmed: true });
   }
   return out;
@@ -172,59 +181,65 @@ export function countBySource(tasks: readonly Pick<TreeTask, "source" | "subtask
   return out;
 }
 
-// ---------- Dựng cây ----------
+// ---------- Danh sách phẳng (OGS-277) ----------
 
-export interface TreeProjectNode {
-  /** null = nhóm "Việc trước hợp đồng" (việc chưa có dự án). */
-  project: TreeProject | null;
-  tasks: ShownTask[];
-}
-
-export interface TreeBrandNode {
-  key: string;
-  /** null = thẻ "Chưa gắn nhãn". */
+export interface WorkListRow extends ShownTask {
+  /** Nhãn của việc (theo nhãn của dự án → nhãn lưu ở việc) — chữ mờ dưới tên. */
   brand: TreeBrand | null;
-  groups: TreeProjectNode[];
-  count: number;
+  /** Dự án của việc (null = chưa có dự án). */
+  project: TreeProject | null;
+  /** Hạn đã qua mà việc chưa xong / chưa huỷ. */
+  overdue: boolean;
 }
 
-export const UNBRANDED_KEY = "__unbranded";
-export const PRE_CONTRACT_KEY = "__pre";
+/** Hạn đã qua (trước hôm nay) mà việc chưa Hoàn thành / Đã hủy → tô đỏ, xếp đầu. */
+export function isOverdue(row: { due: Ymd | null; status: string }, today: Ymd): boolean {
+  return !!row.due && row.due < today && !isClosedStatus(row.status);
+}
 
-const PROJECT_ORDER = (a: TreeProject, b: TreeProject) => (a.code ?? "\uffff").localeCompare(b.code ?? "\uffff", "vi", { numeric: true }) || a.name.localeCompare(b.name, "vi");
+/** Hạn dùng để xếp: việc chính hiện mờ (chỉ vì việc con khớp) → hạn sớm nhất của các việc con đang hiện. */
+function sortDue(s: ShownTask): Ymd | null {
+  if (!s.dimmed) return s.task.due;
+  let min: Ymd | null = null;
+  for (const sub of s.task.subtasks) if (sub.due && (!min || sub.due < min)) min = sub.due;
+  return min;
+}
+
+/** Nhóm xếp: 0 trễ hạn · 1 có hạn · 2 không có hạn · 3 đã xong / đã huỷ (chỉ khi bật hiện). */
+function sortRank(s: ShownTask, due: Ymd | null, today: Ymd): number {
+  if (!s.dimmed && isClosedStatus(s.task.status)) return 3;
+  if (!due) return 2;
+  return due < today ? 0 : 1;
+}
 
 /**
- * Dựng cây từ các việc đã lọc. Chỉ hiện nhãn / dự án có việc. Nhãn xếp theo tên khách rồi tên nhãn; "Chưa gắn nhãn" cuối. Trong nhãn: dự án
- * theo mã PRJ, "Việc trước hợp đồng" cuối.
+ * Danh sách phẳng từ các việc đã lọc, xếp: trễ hạn (trễ lâu nhất trước) → hạn gần nhất → không có hạn → việc đã xong / đã huỷ. Cùng hạn → theo
+ * mã việc. Mỗi dòng kèm Nhãn · Dự án để hiện chữ mờ dưới tên.
  */
-export function buildWorkTree(data: Pick<WorkTreeData, "brands" | "projects">, shown: readonly ShownTask[]): TreeBrandNode[] {
+export function buildWorkList(data: Pick<WorkTreeData, "brands" | "projects">, shown: readonly ShownTask[], today: Ymd): WorkListRow[] {
   const brandIds = new Set(data.brands.map((b) => b.id));
+  const brandById = new Map(data.brands.map((b) => [b.id, b]));
   const projectById = new Map(data.projects.map((p) => [p.id, p]));
   const projectBrand = new Map(data.projects.map((p) => [p.id, p.brandId]));
-  const groups = new Map<string, Map<string, ShownTask[]>>();
-  for (const s of shown) {
-    const brandKey = taskBrandId(s.task, projectBrand, brandIds) ?? UNBRANDED_KEY;
-    const projectKey = s.task.projectId && projectById.has(s.task.projectId) ? s.task.projectId : PRE_CONTRACT_KEY;
-    const byProject = groups.get(brandKey) ?? new Map<string, ShownTask[]>();
-    byProject.set(projectKey, [...(byProject.get(projectKey) ?? []), s]);
-    groups.set(brandKey, byProject);
-  }
-  const nodeOf = (key: string, brand: TreeBrand | null): TreeBrandNode | null => {
-    const byProject = groups.get(key);
-    if (!byProject) return null;
-    const projects = [...byProject.keys()]
-      .filter((k) => k !== PRE_CONTRACT_KEY)
-      .map((k) => projectById.get(k)!)
-      .sort(PROJECT_ORDER)
-      .map((p): TreeProjectNode => ({ project: p, tasks: byProject.get(p.id)! }));
-    const pre = byProject.get(PRE_CONTRACT_KEY);
-    const nodes = pre ? [...projects, { project: null, tasks: pre }] : projects;
-    return { key, brand, groups: nodes, count: nodes.reduce((n, g) => n + countWork(g.tasks), 0) };
-  };
-  const brands = [...data.brands].sort((a, b) => a.customerName.localeCompare(b.customerName, "vi") || a.name.localeCompare(b.name, "vi"));
-  const out = brands.map((b) => nodeOf(b.id, b)).filter((n): n is TreeBrandNode => n !== null);
-  const unbranded = nodeOf(UNBRANDED_KEY, null);
-  return unbranded ? [...out, unbranded] : out;
+  const keyed = shown.map((s) => {
+    const due = sortDue(s);
+    const brandId = taskBrandId(s.task, projectBrand, brandIds);
+    const row: WorkListRow = {
+      ...s,
+      brand: brandId ? (brandById.get(brandId) ?? null) : null,
+      project: s.task.projectId ? (projectById.get(s.task.projectId) ?? null) : null,
+      overdue: !s.dimmed && isOverdue(s.task, today),
+    };
+    return { row, due, rank: sortRank(s, due, today) };
+  });
+  keyed.sort(
+    (a, b) =>
+      a.rank - b.rank ||
+      (a.due ?? "").localeCompare(b.due ?? "") ||
+      a.row.task.code.localeCompare(b.row.task.code, "vi", { numeric: true }) ||
+      a.row.task.title.localeCompare(b.row.task.title, "vi"),
+  );
+  return keyed.map((k) => k.row);
 }
 
 /** Người ở ô lọc PIC: người làm việc chính + việc con (gộp, theo tên). */
@@ -248,5 +263,6 @@ export function cleanTreeFilter(raw: Partial<Record<keyof WorkTreeFilter, unknow
     brandId: s(raw.brandId).slice(0, 40),
     from: isYmd(raw.from) ? raw.from : "",
     to: isYmd(raw.to) ? raw.to : "",
+    showClosed: raw.showClosed === true,
   };
 }
