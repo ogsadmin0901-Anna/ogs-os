@@ -46,6 +46,7 @@ import {
 import { REVIEW_ITEM_SELECT, reviewItemCode } from "@/lib/task-review-server";
 import { workerItemLink } from "@/lib/my-work-item/my-work-item-link-server";
 import { approvalActorOf, approvalStateOf, ceoFlagsOf, ceoRecipientIds } from "@/lib/task-approval-server";
+import { reviewTurnTargets } from "@/lib/notifications/task-notify";
 import { updateWorkItem } from "./work-items";
 
 // Trình / duyệt 2 cấp của việc người (OGS-153 → OGS-172, luật: src/lib/task-approval-model.ts + task-review-model.ts):
@@ -333,9 +334,18 @@ export async function submitTaskForReview(input: SubmitReviewInput): Promise<{ f
   try {
     const actor = await db.user.findUnique({ where: { id: session.user.id }, select: { name: true } });
     const recipients = toCeo ? await ceoRecipientIds() : reviewerId ? [reviewerId] : [];
+    // OGS-180 / OGS-301: updateWorkItem đưa việc vào Chờ duyệt đã báo người thấy việc trong hàng "Chờ tôi duyệt" (Người duyệt; việc Tài
+    // chính / Nhân sự → mọi CEO) → không báo lại, mỗi người chỉ 1 thông báo.
+    const notified = new Set(
+      await reviewTurnTargets(session.user.id, row.id, {
+        prevStatus: row.status,
+        nextStatus: "IN_REVIEW",
+        prevReviewerId: row.reviewerId,
+        nextReviewerId: reviewerId,
+      }).catch(() => []),
+    );
     for (const userId of new Set(recipients)) {
-      // Người duyệt đã nhận thông báo "đến lượt duyệt" của OGS-180 khi updateWorkItem đưa việc vào Chờ duyệt → không báo lại.
-      if (userId === session.user.id || userId === reviewerId) continue;
+      if (userId === session.user.id || userId === reviewerId || notified.has(userId)) continue;
       await createNotification({
         userId,
         type: "task_review_request",

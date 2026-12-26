@@ -414,7 +414,8 @@ export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkI
   if (item.leadDate && item.stageId) await syncLeadMilestones(item.id, item.stageId);
   if (isBugWorkItemTypeName(plan.typeName)) revalidatePath(`/spaces/${spaceId}/bugs`);
 
-  // OGS-180: thông báo mặc định ở mọi space — người được giao + người duyệt (tạo thẳng ở Chờ duyệt). Đề xuất Discovery chưa quyết định
+  // OGS-180: thông báo mặc định ở mọi space — người được giao + người duyệt (tạo thẳng ở Chờ duyệt; OGS-301: ô Người duyệt trống ở việc
+  // Tài chính / Nhân sự → mọi CEO). Đề xuất Discovery chưa quyết định
   // làm thì chưa báo. Người đã nhận thông báo này không nhận thêm thông báo "item_created" của luật space.
   const notified =
     item.intake === "ACCEPTED"
