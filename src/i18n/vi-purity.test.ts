@@ -146,9 +146,9 @@ test("OGS-226: menu V6.3 bản VI — tên riêng Company Hub / Chat giữ, còn
   ]);
 });
 
-test("OGS-226 v3: tên vai VI là \"Kinh doanh & Vận hành\" — \"Sales & Operation\" bị bắt ở mọi màn", () => {
+test("OGS-226 v3: \"Sales & Operation\" bị bắt ở mọi màn; OGS-272: bỏ hẳn tên vai Kinh doanh & Vận hành", () => {
   assert.deepEqual(englishWordsInVi("Sales & Operation"), ["Sales", "Operation"]);
   assert.deepEqual(englishWordsInVi("Kinh doanh & Vận hành"), []);
   const role = ((DICTIONARIES[0].vi.common as MessageTree).v63Nav as MessageTree).role as MessageTree;
-  assert.equal(role.salesops, "Kinh doanh & Vận hành");
+  assert.equal(role.salesops, undefined);
 });

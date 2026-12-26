@@ -19,6 +19,7 @@ import { CALENDAR_HREF, MY_WORK_HREF, isSpaceSettingsPath, spaceIdOfPath, type S
 // không có → màn Không có quyền (luật chặn bên dưới + trang src/app/(dashboard)/commercial-ops/page.tsx).
 // OGS-226 v2: vai Sales & Operation có 3 mục của menu cũ người Sale / Operation đang dùng: Vận hành thương mại (/commerce — Commerce
 // Operations của OGS-80, khác Commercial Operations đã bỏ), Mục tiêu (/goals), Sản phẩm (/products).
+// OGS-272: bỏ vai Sales & Operation — mục Vận hành thương mại chuyển sang menu Quản lý kinh doanh.
 // OGS-267 (Anna 25/12): Goals chỉ CEO — mục Mục tiêu chỉ hiện với người được xem Goals (canViewGoals của goal-ceo-model.ts: CEO có goals.view);
 // /goals chặn với MỌI người khác (luật kind "goals", kể cả Admin không có vai CEO, người dùng cũ).
 // OGS-267 bổ sung (Anna 25/12 "Ẩn luôn Products"): Sản phẩm (/products) y như Goals — mục chỉ hiện với người được xem Products
@@ -120,21 +121,20 @@ const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications
  * Menu trái theo vai trò — mỗi mảng con là 1 nhóm (dấu · trong spec). Nhóm đầu = trang tổng quan của vai trò (vai gộp không có).
  * OGS-226 (Anna 23/12): vai gộp Tài chính & Nhân sự = đúng menu CEO, bỏ Tổng quan CEO (không có dòng Trang chủ Tài chính / Nhân sự).
  * Menu Finance riêng / People riêng giữ nguyên.
- * OGS-226 v2 (Anna 23/12 21:43): Sales & Operation = mẫu menu CEO, bỏ Tổng quan CEO, Tài chính, Nhân sự; thêm Vận hành thương mại, Mục
- * tiêu, Sản phẩm sau Khách hàng. Không có dòng Trang chủ.
+ * OGS-272 (Anna 26/12): bỏ vai Sales & Operation (menu riêng của OGS-226 v2) — Quản lý kinh doanh thêm Vận hành thương mại sau Khách
+ * hàng (mục chỉ hiện khi có commerce.view / commerce.manage). Mã cũ salesops đọc thành mgr (parseV63Role).
  */
 export const V63_ROLE_MENU: Readonly<Record<V63Role, readonly (readonly V63NavKey[])[]>> = {
   // OGS-214: "Hệ thống" chuyển vào menu Account (Cài đặt công ty) — không còn ở menu trái của CEO.
   ceo: [["ceo-overview"], COMMON_WORK, ["clients", "finance", "people"], COMMON_TAIL],
-  mgr: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
+  mgr: [["home"], COMMON_WORK, ["clients", "commerce"], COMMON_TAIL],
   staff: [["home"], COMMON_WORK, ["clients"], COMMON_TAIL],
   fin: [["finance-home"], COMMON_WORK, ["finance", "clients"], COMMON_TAIL],
   ppl: [["people-home"], COMMON_WORK, ["people"], COMMON_TAIL],
   finppl: [COMMON_WORK, ["clients", "finance", "people"], COMMON_TAIL],
-  salesops: [COMMON_WORK, ["clients", "commerce", "goals", "products"], COMMON_TAIL],
 };
 
-/** Trang tổng quan (dòng đầu tab Home): CEO = W01, Manager / Staff = W02, Finance = W34, People = W35; vai gộp / Sales & Operation không có (null). */
+/** Trang tổng quan (dòng đầu tab Home): CEO = W01, Manager / Staff = W02, Finance = W34, People = W35; vai gộp không có (null). */
 export const V63_OVERVIEW: Readonly<Record<V63Role, V63NavKey | null>> = {
   ceo: "ceo-overview",
   mgr: "home",
@@ -142,7 +142,6 @@ export const V63_OVERVIEW: Readonly<Record<V63Role, V63NavKey | null>> = {
   fin: "finance-home",
   ppl: "people-home",
   finppl: null,
-  salesops: null,
 };
 
 export interface V63MenuItem {
@@ -213,8 +212,6 @@ export const V63_ROLE_TABS: Readonly<Record<V63Role, readonly V63TabKey[]>> = {
   ppl: ["home", "tasks", "people", "calendar", "notifications"],
   // OGS-226: như CEO (Trang chủ · Việc · Dự án · Khách hàng · Thông báo) — vai gộp không có Xem Dự án nên Lịch thay chỗ Dự án.
   finppl: ["home", "tasks", "calendar", "clients", "notifications"],
-  // OGS-226 v2: giống vai gộp.
-  salesops: ["home", "tasks", "calendar", "clients", "notifications"],
 };
 
 const TAB_PERMS: Readonly<Record<V63TabKey, readonly PermissionKey[]>> = {

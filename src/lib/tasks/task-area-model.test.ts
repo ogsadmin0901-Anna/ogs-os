@@ -34,7 +34,7 @@ test("Không gian theo vai trò (spec mục 8, AC6)", () => {
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo"] }), ["CLIENTS", "PEOPLE", "INTERNAL"]);
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo", "v63_fin"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
   assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: ["v63_ceo"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  // Staff / Manager / Sales & Operation / chưa có vai trò: Clients + Nội bộ.
+  // Staff / Manager / vai đã bỏ Kinh doanh & Vận hành (OGS-272 — như Manager) / chưa có vai trò: Clients + Nội bộ.
   for (const keys of [["v63_staff"], ["v63_mgr"], ["v63_salesops"], ["dev"], []]) {
     assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: keys }), ["CLIENTS", "INTERNAL"], keys.join());
   }

@@ -2,6 +2,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import { effectiveKeys, hasPermission, mergePermissionKeys, permissionKeysOf, type UserGrants } from "@/lib/rbac/permission-model";
+import { v63CurrentRole, v63RetiredRoleKeyTarget } from "@/lib/rbac/v63-model";
 
 /**
  * Quyền của 1 user (server-only): cờ admin + key quyền của mọi role được gán (role cũ + role v63_*) + quyền riêng còn hiệu lực
@@ -21,6 +22,7 @@ export const getUserGrants = cache(async (userId: string): Promise<UserGrants> =
         select: {
           role: {
             select: {
+              key: true,
               isAdmin: true,
               rolePermissions: { select: { permission: { select: { key: true } } } },
             },
@@ -32,13 +34,24 @@ export const getUserGrants = cache(async (userId: string): Promise<UserGrants> =
   if (!user) return { isAdmin: false, isSystem: false, keys: new Set(), v63Role: null };
   const isSystem = user.role === "SYSTEM";
   const roleKeys = user.roleAssignments.flatMap((a) => a.role.rolePermissions.map((rp) => rp.permission.key));
+  // OGS-272: còn gán role của vai đã bỏ (v63_salesops — chưa chạy SQL đổi vai) → cộng thêm quyền THẬT của role thay thế (v63_mgr) để
+  // người đó có quyền như Quản lý kinh doanh, không mất quyền đang có.
+  const retiredTargets = [...new Set(user.roleAssignments.map((a) => v63RetiredRoleKeyTarget(a.role.key)).filter((k) => k !== null))];
+  if (retiredTargets.length) {
+    const targets = await db.role.findMany({
+      where: { key: { in: retiredTargets } },
+      select: { rolePermissions: { select: { permission: { select: { key: true } } } } },
+    });
+    for (const r of targets) for (const rp of r.rolePermissions) roleKeys.push(rp.permission.key);
+  }
   return {
     isAdmin: user.role === "ADMIN" || user.roleAssignments.some((a) => a.role.isAdmin),
     isSystem,
     // OGS-166: quyền role + quyền riêng còn hiệu lực; OGS-168: + quyền xem lương CEO bật riêng (User.salaryAccess).
     keys: effectiveKeys(mergePermissionKeys(roleKeys, user.userPermissions.map((p) => p.permission)), { salaryAccess: user.salaryAccess, isSystem }),
     // Bot không bao giờ theo menu V6.3 (spec mục 9) — kể cả khi cột bị ghi tay.
-    v63Role: isSystem ? null : user.v63Role,
+    // OGS-272: mã vai đã bỏ (salesops) đọc thành vai thay thế (mgr).
+    v63Role: isSystem ? null : v63CurrentRole(user.v63Role),
   };
 });
 

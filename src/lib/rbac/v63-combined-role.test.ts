@@ -2,16 +2,30 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { V63_BASE_ROLES, V63_ROLES, isV63Role, parseV63Role, v63HasRole, v63RoleKeysWith, v63RoleParts, v63RolesWith, v63RoleSyncPlan } from "./v63-model";
+import {
+  V63_BASE_ROLES,
+  V63_ROLES,
+  isV63Role,
+  isV63RoleKey,
+  parseV63Role,
+  v63CurrentRole,
+  v63GroupRoleKeys,
+  v63HasRole,
+  v63RetiredRoleKeyTarget,
+  v63RoleKeysWith,
+  v63RoleParts,
+  v63RolesWith,
+  v63RoleSyncPlan,
+} from "./v63-model";
 import { accountMenuItems, attendanceTabAllowed, canOpenMyTeam, feedbackTabAllowed } from "@/lib/app-shell/v63-frame-model";
-import { approveLevelOf, canLockOtPeriod, canViewOtReport } from "@/lib/attendance/ot-model";
+import { approveLevelOf, canLockOtPeriod, canSubmitOt, canViewOtReport } from "@/lib/attendance/ot-model";
 import { canOpenFinanceHome } from "@/lib/finance/finance-home-model";
 import { allowedAreas } from "@/lib/tasks/task-area-model";
 import { viewGroupsOf } from "@/lib/tasks/work-view-model";
 import { DEFAULT_ROLE_GRANTS, type PermissionKey } from "./catalog";
 
 // OGS-226: vai gộp Tài chính & Nhân sự (finppl) — 1 hàm dùng chung v63HasRole, qua được mọi chỗ kiểm vai Finance / People; file SQL chạy tay.
-// OGS-226 v2: vai Sales & Operation (salesops) dựng trên Nhân viên kinh doanh — qua mọi chỗ kiểm vai Staff (thay vai cũ Sale / Operation).
+// OGS-226 v2: vai Sales & Operation (salesops) dựng trên Nhân viên kinh doanh. OGS-272 bỏ vai này: mã cũ tính như Quản lý kinh doanh.
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 const has = (role: string) => {
@@ -22,7 +36,7 @@ const has = (role: string) => {
 test("mã vai gộp: hợp lệ ở cột v63_role (≤ 10 ký tự), gồm Finance + People", () => {
   assert.equal(parseV63Role("finppl"), "finppl");
   assert.ok(isV63Role("finppl"));
-  assert.deepEqual([...V63_ROLES], [...V63_BASE_ROLES, "finppl", "salesops"]);
+  assert.deepEqual([...V63_ROLES], [...V63_BASE_ROLES, "finppl"]);
   for (const r of V63_ROLES) assert.ok(r.length <= 10, r);
   assert.deepEqual(v63RoleParts("finppl"), ["fin", "ppl"]);
   assert.deepEqual(v63RoleParts("fin"), ["fin"]);
@@ -32,7 +46,7 @@ test("mã vai gộp: hợp lệ ở cột v63_role (≤ 10 ký tự), gồm Fina
 
 test("v63HasRole: vai gộp tính là có Finance và People; vai đơn không tính là có vai kia; không ai 'là' vai gộp trừ chính nó", () => {
   assert.ok(v63HasRole("finppl", "fin") && v63HasRole("finppl", "ppl") && v63HasRole("finppl", "finppl"));
-  for (const r of ["ceo", "mgr", "staff", "salesops"] as const) assert.equal(v63HasRole("finppl", r), false, r);
+  for (const r of ["ceo", "mgr", "staff"] as const) assert.equal(v63HasRole("finppl", r), false, r);
   assert.equal(v63HasRole("fin", "ppl"), false);
   assert.equal(v63HasRole("ppl", "fin"), false);
   assert.equal(v63HasRole("fin", "finppl"), false);
@@ -168,28 +182,49 @@ test("file xem trước: có phần quyền Sales & Operation (B2) và danh sác
   assert.match(preview, /Có cả Sale \/ Operation và Kế toán \/ HR/);
 });
 
-// ---------- OGS-226 v2: Sales & Operation ----------
+// ---------- OGS-272: bỏ vai Sales & Operation → Quản lý kinh doanh ----------
 
-test("Sales & Operation: mã hợp lệ, tính là có vai Nhân viên kinh doanh (staff) — không là Manager / CEO / Tài chính / Nhân sự", () => {
-  assert.ok(isV63Role("salesops"));
-  assert.deepEqual(v63RoleParts("salesops"), ["staff"]);
-  assert.ok(v63HasRole("salesops", "staff") && v63HasRole("salesops", "salesops"));
-  for (const r of ["ceo", "mgr", "fin", "ppl", "finppl"] as const) assert.equal(v63HasRole("salesops", r), false, r);
-  assert.equal(v63HasRole("staff", "salesops"), false);
-  assert.deepEqual(v63RolesWith("staff"), ["staff", "salesops"]);
-  assert.deepEqual(v63RoleSyncPlan(["operation", "v63_staff"], "salesops"), { remove: ["v63_staff"], add: ["v63_salesops"] });
+test("OGS-272: salesops không còn chọn / gán được; mã cũ ở cột v63_role đọc thành mgr", () => {
+  assert.equal(isV63Role("salesops"), false);
+  assert.equal(parseV63Role("salesops"), "mgr");
+  assert.equal(v63CurrentRole("salesops"), "mgr");
+  assert.equal(v63CurrentRole("staff"), "staff");
+  assert.equal(v63CurrentRole(null), null);
+  assert.deepEqual(v63RoleParts("salesops"), ["mgr"]);
+  assert.ok(v63HasRole("salesops", "mgr"));
+  for (const r of ["ceo", "staff", "fin", "ppl", "finppl"] as const) assert.equal(v63HasRole("salesops", r), false, r);
+  // Truy vấn theo cột / theo role được gán: Quản lý kinh doanh gồm cả mã cũ.
+  assert.deepEqual(v63RolesWith("mgr"), ["mgr", "salesops"]);
+  assert.deepEqual(v63RolesWith("staff"), ["staff"]);
+  assert.deepEqual(v63RoleKeysWith("mgr"), ["v63_mgr", "v63_salesops"]);
+  assert.deepEqual(v63RoleKeysWith("staff"), ["v63_staff"]);
 });
 
-test("Sales & Operation qua mọi chỗ kiểm vai Staff (OT, nhóm xem việc, Không gian); không vào Trang chủ Tài chính", () => {
-  assert.equal(attendanceTabAllowed("my-ot", "salesops"), true);
-  assert.equal(attendanceTabAllowed("report", "salesops"), false);
-  assert.equal(approveLevelOf({ role: "salesops", has: has("salesops") }), null);
-  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["staff"]);
-  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops", "operation", "sale"] }), ["staff"]);
+test("OGS-272: role v63_salesops vẫn là role V6.3 — đổi vai gỡ được, cộng quyền của v63_mgr; role cũ Sale / Operation không đụng", () => {
+  assert.ok(isV63RoleKey("v63_salesops"));
+  assert.equal(isV63RoleKey("sale"), false);
+  assert.equal(v63RetiredRoleKeyTarget("v63_salesops"), "v63_mgr");
+  assert.equal(v63RetiredRoleKeyTarget("v63_mgr"), null);
+  assert.equal(v63RetiredRoleKeyTarget("sale"), null);
+  assert.deepEqual(v63RoleSyncPlan(["sale", "operation", "v63_salesops"], "mgr"), { remove: ["v63_salesops"], add: ["v63_mgr"] });
+  // Vừa có v63_salesops vừa có v63_mgr → không gán trùng.
+  assert.deepEqual(v63RoleSyncPlan(["v63_salesops", "v63_mgr"], "mgr"), { remove: ["v63_salesops"], add: [] });
+  assert.deepEqual(v63GroupRoleKeys(["v63_salesops", "sale"]), ["v63_salesops"]);
+});
+
+test("OGS-272 AC5: người còn mã cũ salesops (chưa chạy SQL) qua mọi chỗ kiểm như Quản lý kinh doanh", () => {
+  const role = parseV63Role("salesops");
+  assert.equal(attendanceTabAllowed("my-ot", role), true);
+  assert.equal(attendanceTabAllowed("ot-approve", role), true);
+  assert.equal(attendanceTabAllowed("report", role), false);
+  assert.equal(approveLevelOf({ role, has: has("mgr") }), "mgr");
+  assert.equal(canSubmitOt({ role, has: has("mgr") }), true);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["manager"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops", "operation", "sale"] }), ["manager"]);
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["CLIENTS", "INTERNAL"]);
   assert.equal(canOpenFinanceHome({ isAdmin: false, isSystem: false, roleKeys: ["v63_salesops"], canViewFinance: true }), false);
-  assert.deepEqual(accountMenuItems("salesops"), accountMenuItems("staff"));
-  assert.equal(canOpenMyTeam("salesops"), false);
+  assert.deepEqual(accountMenuItems(role), accountMenuItems("mgr"));
+  assert.equal(canOpenMyTeam(role), canOpenMyTeam("mgr"));
 });
 
 // ---------- OGS-226 P4: bỏ vai cũ (phương án A) ----------

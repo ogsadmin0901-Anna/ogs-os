@@ -32,10 +32,13 @@ test("AC1 / AC5: câu từ chối trả 403 ở API", () => {
   assert.equal(apiStatusOf(CEO_ONLY_GRANT), 403);
 });
 
-test("ô chọn: Chưa gán + 5 vai + vai gộp Tài chính & Nhân sự + Sales & Operation (OGS-226) đúng thứ tự, đổi qua lại cột v63_role", () => {
-  assert.deepEqual([...V63_ROLE_FIELD_VALUES], ["none", "ceo", "mgr", "staff", "fin", "ppl", "finppl", "salesops"]);
+test("ô chọn: Chưa gán + 5 vai + vai gộp Tài chính & Nhân sự (OGS-226; OGS-272 bỏ Kinh doanh & Vận hành) đúng thứ tự, đổi qua lại cột v63_role", () => {
+  assert.deepEqual([...V63_ROLE_FIELD_VALUES], ["none", "ceo", "mgr", "staff", "fin", "ppl", "finppl"]);
   assert.equal(v63RoleFromField("finppl"), "finppl");
-  assert.equal(v63RoleFromField("salesops"), "salesops");
+  // OGS-272: người còn mã cũ salesops → ô hiện Quản lý kinh doanh (bấm Lưu là đổi hẳn sang mgr).
+  assert.equal(v63RoleToField("salesops"), "mgr");
+  assert.equal(v63RoleToField("staff"), "staff");
+  assert.equal(v63RoleToField(null), "none");
   assert.equal(v63RoleFromField("none"), null);
   assert.equal(v63RoleFromField(""), null);
   assert.equal(v63RoleFromField("fin"), "fin");
@@ -82,7 +85,7 @@ test("AC4: câu lỗi và chữ của ô có bản vi / en", () => {
   assert.match(read("src/i18n/server-error-sources.ts"), new RegExp(`chiCeoAdminDoiVaiTroMoi: "${V63_ROLE_EDIT_DENIED}"`));
   assert.ok(vi.serverErrors.chiCeoAdminDoiVaiTroMoi);
   assert.ok(en.serverErrors.chiCeoAdminDoiVaiTroMoi);
-  for (const role of ["ceo", "mgr", "staff", "fin", "ppl", "finppl", "salesops"]) {
+  for (const role of ["ceo", "mgr", "staff", "fin", "ppl", "finppl"]) {
     assert.ok(vi.common.v63Nav.role[role] && en.common.v63Nav.role[role], `tên vai ${role}`);
   }
   const keys = ["fieldV63Role", "v63RoleUnset", "v63RoleCeoOnly", "v63RoleReadonly", "v63RoleBot", "v63RoleUpdated"];
@@ -123,9 +126,9 @@ test("OGS-226 AC4: hộp sửa chỉ còn 1 ô \"Vai trò\" — ô loại tài k
   assert.equal(en.components.users.userManagement.fieldV63Role, "Role");
   assert.equal(vi.common.v63Nav.role.finppl, "Tài chính & Nhân sự");
   assert.equal(en.common.v63Nav.role.finppl, "Finance & HR");
-  // OGS-226 v3: tên vai Kinh doanh & Vận hành (Anna chốt 24/12), EN giữ Sales & Operation.
-  assert.equal(vi.common.v63Nav.role.salesops, "Kinh doanh & Vận hành");
-  assert.equal(en.common.v63Nav.role.salesops, "Sales & Operation");
+  // OGS-272: bỏ vai Kinh doanh & Vận hành — không còn tên vai.
+  assert.equal(vi.common.v63Nav.role.salesops, undefined);
+  assert.equal(en.common.v63Nav.role.salesops, undefined);
   for (const lang of [vi, en]) {
     for (const [k, v] of Object.entries(lang.components.users.userManagement as Record<string, string>)) {
       assert.doesNotMatch(v, /V6\.3/, k);

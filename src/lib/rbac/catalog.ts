@@ -257,15 +257,8 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; isA
   { key: "v63_ppl", name: "People (V6.3)", description: "V6.3: People (nhân sự)", isAdmin: false, sortOrder: 24 },
   // OGS-226: vai gộp Tài chính & Nhân sự (cột v63_role = finppl) — quyền = Finance + People. DB: prisma/sql/manual/2026-12-23-ogs226-1-vai-gop.sql.
   { key: "v63_finppl", name: "Tài chính & Nhân sự (V6.3)", description: "V6.3: vai gộp Finance + People — quyền của cả 2 vai", isAdmin: false, sortOrder: 25 },
-  // OGS-226 v2: vai Sales & Operation (cột v63_role = salesops) thay vai cũ Sale / Operation — quyền = Nhân viên kinh doanh + mở Vận hành
-  // thương mại, Mục tiêu, Sản phẩm. DB: prisma/sql/manual/2026-12-23-ogs226-1b-vai-salesops.sql.
-  {
-    key: "v63_salesops",
-    name: "Kinh doanh & Vận hành (V6.3)",
-    description: "V6.3: Nhân viên kinh doanh + Vận hành thương mại, Mục tiêu, Sản phẩm (thay vai cũ Sale / Operation)",
-    isAdmin: false,
-    sortOrder: 26,
-  },
+  // OGS-226 v2 có thêm role v63_salesops (Kinh doanh & Vận hành) — OGS-272 (Anna 26/12) bỏ vai này, gộp vào Quản lý kinh doanh: seed
+  // không tạo nữa; role vẫn để trong DB (không ai giữ) để quay lui. Mã cũ tính như v63_mgr (V63_RETIRED_ROLES — v63-model.ts).
 ];
 
 /** Map enum UserRole hiện tại → key system role (backfill UserRoleAssignment). */
@@ -352,23 +345,20 @@ const V63_BASE_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_fi
 const unionKeys = (...lists: readonly (readonly PermissionKey[])[]): PermissionKey[] => [...new Set(lists.flat())];
 
 /**
- * OGS-226 v2: quyền Sales & Operation có THÊM so với Nhân viên kinh doanh — đúng các quyền vai cũ Sale / Operation đang có để mở Vận hành
- * thương mại (commerce.*, mức của Operation) và Sản phẩm (products.view). Không thêm quyền mà 2 vai cũ không có (không products.create…).
- * File SQL lấy theo DB thật (quyền đang có của sale / operation).
- * OGS-267 (Anna 25/12): bỏ Mục tiêu (goals.*) — Goals chỉ CEO (goal-ceo-model.ts). DB không sửa: chỗ kiểm chung đã chặn người không phải CEO.
- * OGS-267 bổ sung ("Ẩn luôn Products"): bỏ Sản phẩm (products.view) — Products chỉ CEO (products-ceo-model.ts), cũng không sửa DB.
+ * OGS-226: + vai gộp Tài chính & Nhân sự = quyền Finance + People (bảng quyền mục 8 của 2 vai đơn cộng lại).
+ * OGS-272: bỏ vai Sales & Operation (v63_salesops) — gộp vào Quản lý kinh doanh (V63_MGR_EXTRA_GRANTS).
  */
-export const V63_SALESOPS_EXTRA_GRANTS: readonly PermissionKey[] = ["commerce.view", "commerce.manage"];
-
-/**
- * OGS-226: + vai gộp Tài chính & Nhân sự = quyền Finance + People (bảng quyền mục 8 của 2 vai đơn cộng lại); + Sales & Operation = Nhân
- * viên kinh doanh + V63_SALESOPS_EXTRA_GRANTS.
- */
-export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_fin" | "v63_ppl" | "v63_finppl" | "v63_salesops", PermissionKey[]> = {
+export const V63_ROLE_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_fin" | "v63_ppl" | "v63_finppl", PermissionKey[]> = {
   ...V63_BASE_ROLE_GRANTS,
   v63_finppl: unionKeys(V63_BASE_ROLE_GRANTS.v63_fin, V63_BASE_ROLE_GRANTS.v63_ppl),
-  v63_salesops: unionKeys(V63_BASE_ROLE_GRANTS.v63_staff, V63_SALESOPS_EXTRA_GRANTS),
 };
+
+/**
+ * OGS-272 (Anna 26/12): bỏ vai Kinh doanh & Vận hành, người giữ chuyển sang Quản lý kinh doanh — vai Quản lý kinh doanh được thêm đúng các
+ * quyền chỉ vai cũ có: Vận hành thương mại (xem + sửa, có mục menu trái) và Gửi OT. Áp cho MỌI Quản lý kinh doanh.
+ * DB đang chạy: prisma/sql/2026-12-26-ogs272-quyen-quan-ly-kinh-doanh.sql (quay lui: prisma/sql/manual/…-ogs272-1-doi-vai-rollback.sql).
+ */
+export const V63_MGR_EXTRA_GRANTS: readonly PermissionKey[] = ["commerce.view", "commerce.manage", "ot.submit"];
 
 /**
  * OGS-168 (Anna 19/12): quản lý tài khoản đi theo vai trò V6.3 — People = v63_ppl (KHÔNG dùng HR Admin cũ), CEO = v63_ceo.
@@ -532,13 +522,11 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     ...FINANCE_RECON_GRANTS.v63_ceo,
     ...HUB_DELETE_GRANTS.v63_ceo,
   ],
-  v63_mgr: [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr],
+  // OGS-272: + Vận hành thương mại, Gửi OT (V63_MGR_EXTRA_GRANTS).
+  v63_mgr: [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr, ...V63_MGR_EXTRA_GRANTS],
   v63_staff: V63_STAFF_DEFAULT_GRANTS,
   v63_fin: V63_FIN_DEFAULT_GRANTS,
   v63_ppl: V63_PPL_DEFAULT_GRANTS,
   // OGS-226: vai gộp = mọi quyền mặc định của Finance + People (gồm quản lý tài khoản, OT của People, đối soát của Finance).
   v63_finppl: unionKeys(V63_FIN_DEFAULT_GRANTS, V63_PPL_DEFAULT_GRANTS),
-  // OGS-226 v2: Sales & Operation = mọi quyền mặc định của Nhân viên kinh doanh (gồm gửi OT) + Vận hành thương mại, Sản phẩm (OGS-267: bỏ
-  // Mục tiêu — Goals chỉ CEO).
-  v63_salesops: unionKeys(V63_STAFF_DEFAULT_GRANTS, V63_SALESOPS_EXTRA_GRANTS),
 };

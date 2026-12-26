@@ -14099,8 +14099,7 @@
         "staff": "Commercial Staff",
         "fin": "Finance",
         "ppl": "People",
-        "finppl": "Finance & HR",
-        "salesops": "Sales & Operation"
+        "finppl": "Finance & HR"
       }
     },
     "workArea": {

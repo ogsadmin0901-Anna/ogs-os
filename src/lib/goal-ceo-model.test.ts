@@ -6,7 +6,7 @@ import { canViewGoals, GOALS_CEO_ONLY_PREFIXES, isGoalPermissionKey, isGoalsCeo,
 import { hasPermission, type UserGrants } from "@/lib/rbac/permission-model";
 import { DEFAULT_ROLE_GRANTS, V63_ROLE_GRANTS } from "@/lib/rbac/catalog";
 import { v63GateAllows, v63Menu, v63RouteGate, V63_ROLE_MENU, type V63GateContext } from "@/lib/app-shell/v63-nav-model";
-import { V63_ROLES } from "@/lib/rbac/v63-model";
+import { parseV63Role, V63_ROLES } from "@/lib/rbac/v63-model";
 import { buildShellNav } from "@/lib/app-shell/shell-nav-model";
 import { BUILTIN_MENU, GOALS_VIEWER_PERM } from "@/lib/menu/menu-layout";
 import { SEARCH_GROUP_ORDER } from "@/lib/search/global-search-model";
@@ -100,8 +100,9 @@ test("AC1: menu V6.3 — mục Mục tiêu chỉ hiện với người được 
     assert.equal(v63Menu(role, all, {}, { goalsViewer: false }).some((i) => i.key === "goals"), false, `${role} không phải CEO`);
   }
   const salesops = DENIED[0];
+  // OGS-272: mã cũ salesops đọc thành Quản lý kinh doanh (parseV63Role) — vẫn không có Goals.
   const nav = buildShellNav({
-    v63Role: "salesops",
+    v63Role: parseV63Role("salesops"),
     has: (p) => hasPermission(salesops.grants, p),
     goalsViewer: canViewGoals(candidate(salesops)),
     legacyAccess: { ceoView: false, financeView: false, commerceView: true, companyHubView: true, projectsView: false, dataHubView: false, hrView: false },
@@ -109,9 +110,8 @@ test("AC1: menu V6.3 — mục Mục tiêu chỉ hiện với người được 
     label: (k) => k,
   });
   assert.deepEqual(nav.navItems.map((i) => i.key).filter((k) => k === "goals"), [], "Kinh doanh & Vận hành không còn mục Goals");
-  // Định nghĩa menu Sales & Operation vẫn giữ vị trí mục (người được xem Goals mới thấy).
-  assert.ok(V63_ROLE_MENU.salesops.flat().includes("goals"));
-  assert.ok(v63Menu("salesops", () => true, {}, { goalsViewer: true }).some((i) => i.key === "goals"));
+  // OGS-272: bỏ menu Kinh doanh & Vận hành (nơi duy nhất có vị trí mục Mục tiêu) — không menu V6.3 nào còn mục này.
+  for (const role of V63_ROLES) assert.ok(!V63_ROLE_MENU[role].flat().includes("goals"), role);
 });
 
 test("AC1: menu cũ — mục Goals theo cổng riêng GOALS_VIEWER_PERM (không theo goals.view)", () => {
@@ -128,7 +128,7 @@ test("AC1: menu cũ — mục Goals theo cổng riêng GOALS_VIEWER_PERM (không
 });
 
 test("quyền mặc định: vai Kinh doanh & Vận hành và Tài chính & Nhân sự không có quyền Goals nào", () => {
-  for (const role of ["v63_salesops", "v63_finppl", "v63_fin", "v63_ppl", "v63_mgr", "v63_staff"] as const) {
+  for (const role of ["v63_finppl", "v63_fin", "v63_ppl", "v63_mgr", "v63_staff"] as const) {
     assert.equal(DEFAULT_ROLE_GRANTS[role].some(isGoalPermissionKey), false, role);
     assert.equal(V63_ROLE_GRANTS[role].some(isGoalPermissionKey), false, role);
   }

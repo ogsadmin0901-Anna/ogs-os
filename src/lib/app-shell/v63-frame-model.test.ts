@@ -68,7 +68,8 @@ test("AC8 Lịch: 4 tab Tháng · Tuần · Board · Việc; ?view= cũ vẫn m�
 
 test("AC8/AC9 Chấm công & OT: 4 tab đúng thứ tự, ẩn theo vai", () => {
   assert.deepEqual(visibleAttendanceTabs("staff"), ["mine", "my-ot"]);
-  assert.deepEqual(visibleAttendanceTabs("mgr"), ["mine", "ot-approve"]);
+  // OGS-272: Quản lý kinh doanh cũng Gửi OT (tab OT của tôi).
+  assert.deepEqual(visibleAttendanceTabs("mgr"), ["mine", "my-ot", "ot-approve"]);
   assert.deepEqual(visibleAttendanceTabs("ppl"), ["mine", "ot-approve", "report", "settings"]);
   assert.deepEqual(visibleAttendanceTabs("ceo"), ["mine", "ot-approve", "report", "settings"]);
   assert.deepEqual(visibleAttendanceTabs("finppl"), ["mine", "ot-approve", "report", "settings"], "OGS-246: Tài chính & Nhân sự thấy Cài đặt chấm công");
@@ -82,7 +83,7 @@ test("AC8/AC9 Chấm công & OT: 4 tab đúng thứ tự, ẩn theo vai", () => 
 
 test("AC8/AC9 Gửi góp ý: 4 tab, Admin chỉ CEO; Hộp góp ý chỉ CEO/Admin (OGS-265)", () => {
   assert.deepEqual(visibleFeedbackTabs("ceo"), ["send", "mine", "inbox", "admin"]);
-  for (const role of ["mgr", "staff", "fin", "ppl", "finppl", "salesops", null] as const) {
+  for (const role of ["mgr", "staff", "fin", "ppl", "finppl", null] as const) {
     assert.deepEqual(visibleFeedbackTabs(role), ["send", "mine"], String(role));
     assert.equal(feedbackTabAllowed("inbox", role), false);
     assert.equal(feedbackTabAllowed("admin", role), false);

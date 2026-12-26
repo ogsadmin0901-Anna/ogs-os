@@ -87,9 +87,13 @@ export interface OtActorFacts {
   has: (perm: PermissionKey) => boolean;
 }
 
-/** Gửi / sửa và gửi lại: chỉ Commercial Staff. Vai gộp (OGS-226) tính theo vai đơn bên trong (v63HasRole). Manager, CEO, Finance, People, Admin, người chưa có vai → không. */
+/**
+ * Gửi / sửa và gửi lại: Commercial Staff và Commercial Manager (OGS-272 — Anna 26/12: Quản lý kinh doanh được Gửi OT). Vai gộp (OGS-226)
+ * tính theo vai đơn bên trong (v63HasRole). CEO, Finance, People, Admin, người chưa có vai → không. Phiếu của Manager do Manager KHÁC
+ * cùng team duyệt (không tự duyệt — checkOtBatch).
+ */
 export function canSubmitOt(a: OtActorFacts): boolean {
-  return v63HasRole(a.role, "staff") && a.has("ot.submit");
+  return (v63HasRole(a.role, "staff") || v63HasRole(a.role, "mgr")) && a.has("ot.submit");
 }
 
 /** Cấp duyệt của người bấm: Manager → mgr, People → hr, CEO → ceo; vai khác / thiếu khoá → null. */
@@ -292,6 +296,8 @@ export interface OtBatchRow {
   period: string;
   /** Team V6.3 hiện tại của người gửi (chỉ dùng ở cấp Manager). */
   userTeamId: string | null;
+  /** Người gửi — không ai tự duyệt phiếu của mình (OGS-272: Manager cũng gửi OT). */
+  userId?: string;
 }
 
 export type OtBatchCheck = { ok: true } | { ok: false; status: 403 | 409; code: string; message: string; codes: string[] };
@@ -310,6 +316,8 @@ export function checkOtBatch(input: {
   lockedPeriods: ReadonlySet<string>;
   /** Team V6.3 Manager được duyệt (chỉ cấp mgr). */
   managerTeamIds?: ReadonlySet<string>;
+  /** Người bấm duyệt — phiếu của chính mình tính là sai cấp. */
+  actorId?: string;
 }): OtBatchCheck {
   const byId = new Map(input.rows.map((r) => [r.id, r]));
   const wrong: string[] = [];
@@ -324,6 +332,7 @@ export function checkOtBatch(input: {
     const rowLevel = levelOfStatus(row.status);
     if (!rowLevel) changed.push(row.code);
     else if (rowLevel !== input.level) wrong.push(row.code);
+    else if (input.actorId && row.userId === input.actorId) wrong.push(row.code);
     else if (input.level === "mgr" && !(row.userTeamId && input.managerTeamIds?.has(row.userTeamId))) wrong.push(row.code);
     else if (input.lockedPeriods.has(row.period)) locked.push(row.code);
   }

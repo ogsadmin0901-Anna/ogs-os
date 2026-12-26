@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getUserGrants } from "@/lib/rbac/can";
 import { hasPermission } from "@/lib/rbac/permission-model";
-import { parseV63Role } from "@/lib/rbac/v63-model";
+import { parseV63Role, v63RolesWith } from "@/lib/rbac/v63-model";
 import { departmentPathOf } from "@/lib/hr/org-model";
 import { countLateCheckIns, currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
 import { humanUserWhere } from "@/lib/system-users";
@@ -126,7 +126,8 @@ async function assertHasManager(userId: string): Promise<void> {
     const count = await db.user.count({
       where: {
         id: { not: userId },
-        v63Role: "mgr",
+        // OGS-272: gồm mã cũ salesops (đã bỏ, tính như Manager) khi chưa chạy SQL đổi vai.
+        v63Role: { in: v63RolesWith("mgr") },
         locked: false,
         OR: [{ teamId: team.id }, ...(team.managerId ? [{ id: team.managerId }] : [])],
       },
@@ -272,7 +273,8 @@ export async function listPendingOt(actor: OtActor): Promise<{ level: OtLevel; i
   if (level === "mgr") {
     const teams = await managerTeamIdsOf(actor.userId);
     if (teams.size === 0) return { level, items: [] };
-    userWhere = { user: { teamId: { in: [...teams] } } };
+    // OGS-272: Manager cũng gửi OT — không hiện phiếu của chính mình (Manager khác cùng team duyệt).
+    userWhere = { user: { teamId: { in: [...teams] } }, userId: { not: actor.userId } };
   }
   const rows = await db.otRequest.findMany({
     where: { status: pendingStatusOf(level), ...userWhere },
@@ -300,10 +302,17 @@ export async function decideOt(actor: OtActor, body: unknown): Promise<{ count: 
     await lockPeriodsShared(tx, pre.map((r) => periodOfDate(r.otDate)));
     const rows = await tx.otRequest.findMany({
       where: { id: { in: ids } },
-      select: { id: true, code: true, status: true, otDate: true, user: { select: { teamId: true } } },
+      select: { id: true, code: true, status: true, otDate: true, userId: true, user: { select: { teamId: true } } },
     });
-    const batch = rows.map((r) => ({ id: r.id, code: r.code, status: r.status, period: periodOfDate(r.otDate), userTeamId: r.user.teamId }));
-    const check = checkOtBatch({ ids, rows: batch, level, lockedPeriods: await lockedPeriodsOf(tx, batch.map((r) => r.period)), managerTeamIds });
+    const batch = rows.map((r) => ({ id: r.id, code: r.code, status: r.status, period: periodOfDate(r.otDate), userTeamId: r.user.teamId, userId: r.userId }));
+    const check = checkOtBatch({
+      ids,
+      rows: batch,
+      level,
+      lockedPeriods: await lockedPeriodsOf(tx, batch.map((r) => r.period)),
+      managerTeamIds,
+      actorId: actor.userId,
+    });
     if (!check.ok) throw new OtError(check.status, check.code, check.message);
     const expected = pendingStatusOf(level);
     for (const id of ids) {

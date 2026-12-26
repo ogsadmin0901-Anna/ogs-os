@@ -2205,7 +2205,8 @@ model User {
   reassignQueueResolved       ReassignQueueItem[]    @relation("ReassignQueueResolver")
   // ── Vai trò V6.3 (OGS-166, Anna duyệt phương án A: chỉ thêm, giữ cột role cũ) ──
   /// ceo | mgr | staff | fin | ppl (CHECK ở prisma/sql/2026-12-19-ogs166-v63-roles.sql) + vai gộp finppl = Tài chính & Nhân sự (OGS-226 —
-  /// CHECK mới ở prisma/sql/manual/2026-12-23-ogs226-1-vai-gop.sql) + salesops = Sales & Operation (OGS-226 v2 — …-1b-vai-salesops.sql).
+  /// CHECK mới ở prisma/sql/manual/2026-12-23-ogs226-1-vai-gop.sql) + salesops = Sales & Operation (OGS-226 v2 — …-1b-vai-salesops.sql;
+  /// OGS-272 bỏ vai này: không chọn được nữa, mã cũ code tính như mgr — SQL đổi vai prisma/sql/manual/2026-12-26-ogs272-1-doi-vai.sql).
   /// null = người dùng cũ: menu + quyền như trước.
   /// Chỉ đổi qua setV63Role (src/lib/rbac/v63-admin.ts) — đồng bộ đúng 1 vai trò v63_* trong user_role_assignment + ghi audit_log.
   v63Role                     String?                @map("v63_role") @db.VarChar(10)
