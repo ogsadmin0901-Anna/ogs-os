@@ -15,6 +15,7 @@ import {
   V63_NAV,
   V63_OVERVIEW,
   V63_ROLE_MENU,
+  V63_ROLE_TABS,
   type V63GateContext,
   type V63NavKey,
 } from "./v63-nav-model";
@@ -30,11 +31,11 @@ const grantsOf = (role: V63Role, extra: PermissionKey[] = []): UserGrants => ({
 });
 const hasOf = (role: V63Role) => (perm: PermissionKey) => hasPermission(grantsOf(role), perm);
 
-/** Bảng mục 7 của spec (dấu · = nhóm). */
+/** Bảng mục 7 của spec (dấu · = nhóm). OGS-294: bỏ mục Lịch (tab "Lịch" trong Công việc). */
 const SPEC_MENU: Record<V63Role, V63NavKey[][]> = {
   ceo: [
     ["ceo-overview"],
-    ["tasks", "calendar", "attendance"],
+    ["tasks", "attendance"],
     // OGS-186: bỏ Commercial Operations.
     // OGS-214: "Hệ thống" chuyển vào menu Account (Cài đặt công ty).
     ["clients", "finance", "people"],
@@ -42,12 +43,12 @@ const SPEC_MENU: Record<V63Role, V63NavKey[][]> = {
     ["company-hub", "chat", "notifications"],
   ],
   // OGS-272: + Vận hành thương mại sau Khách hàng (gộp vai Kinh doanh & Vận hành).
-  mgr: [["home"], ["tasks", "calendar", "attendance"], ["clients", "commerce"], ["company-hub", "chat", "notifications"]],
-  staff: [["home"], ["tasks", "calendar", "attendance"], ["clients"], ["company-hub", "chat", "notifications"]],
-  fin: [["finance-home"], ["tasks", "calendar", "attendance"], ["finance", "clients"], ["company-hub", "chat", "notifications"]],
-  ppl: [["people-home"], ["tasks", "calendar", "attendance"], ["people"], ["company-hub", "chat", "notifications"]],
+  mgr: [["home"], ["tasks", "attendance"], ["clients", "commerce"], ["company-hub", "chat", "notifications"]],
+  staff: [["home"], ["tasks", "attendance"], ["clients"], ["company-hub", "chat", "notifications"]],
+  fin: [["finance-home"], ["tasks", "attendance"], ["finance", "clients"], ["company-hub", "chat", "notifications"]],
+  ppl: [["people-home"], ["tasks", "attendance"], ["people"], ["company-hub", "chat", "notifications"]],
   // OGS-226: vai gộp Tài chính & Nhân sự = menu CEO bỏ Tổng quan CEO (không dòng Trang chủ).
-  finppl: [["tasks", "calendar", "attendance"], ["clients", "finance", "people"], ["company-hub", "chat", "notifications"]],
+  finppl: [["tasks", "attendance"], ["clients", "finance", "people"], ["company-hub", "chat", "notifications"]],
 };
 
 test("AC1: menu trái của từng vai trò đúng bảng mục 7 (thứ tự + nhóm) với quyền mặc định của vai trò", () => {
@@ -82,12 +83,37 @@ test("AC1: thanh dưới 5 mục đúng vai trò; mục đầu là nút mở men
   const links = { projects: "/projects", clients: "/spaces/s1/customers" };
   const keys = (role: V63Role) => v63BottomTabs(role, hasOf(role), links).map((t) => t.key);
   assert.deepEqual(keys("ceo"), ["home", "tasks", "projects", "clients", "notifications"]);
-  for (const role of ["mgr", "staff", "fin", "finppl"] as const) assert.deepEqual(keys(role), ["home", "tasks", "calendar", "clients", "notifications"], role);
-  assert.deepEqual(keys("ppl"), ["home", "tasks", "people", "calendar", "notifications"]);
+  // OGS-294: không còn Lịch — chỗ của Lịch là Dự án (người có Xem Dự án), không có quyền thì còn 4 mục.
+  for (const role of V63_ROLES) {
+    const expected = V63_ROLE_TABS[role].filter((k) => k !== "projects" || hasOf(role)("projects.view"));
+    assert.deepEqual(keys(role), expected, role);
+    assert.ok(!(keys(role) as string[]).includes("calendar"), role);
+  }
   const ceo = v63BottomTabs("ceo", hasOf("ceo"), links);
   assert.equal(ceo[0].href, null);
   assert.equal(ceo[1].href, MY_WORK_HREF);
   assert.equal(ceo[3].href, "/spaces/s1/customers");
+});
+
+test("OGS-294 AC1 / AC2: không vai nào còn Lịch ở menu trái / thanh dưới; thanh dưới có Dự án khi có Xem Dự án, không có thì 4 mục", () => {
+  const links = { projects: "/projects", clients: "/spaces/s1/customers" };
+  for (const role of V63_ROLES) {
+    assert.ok(!(v63Menu(role, () => true).map((i) => i.key) as string[]).includes("calendar"), role);
+    assert.ok(!(V63_ROLE_MENU[role].flat() as string[]).includes("calendar"), role);
+    assert.ok(!(V63_ROLE_TABS[role] as readonly string[]).includes("calendar"), role);
+    const all = v63BottomTabs(role, () => true, links).map((t) => t.key);
+    assert.equal(all.length, 5, role);
+    assert.ok(all.includes("projects"), role);
+    const noProjects = v63BottomTabs(role, (p) => p !== "projects.view", links).map((t) => t.key);
+    assert.equal(noProjects.length, 4, role);
+    assert.ok(!noProjects.includes("projects"), role);
+  }
+  assert.ok(!Object.keys(V63_NAV).includes("calendar"));
+  // Vai Nhân sự: Trang chủ · Việc · Nhân sự · Dự án · Thông báo (Dự án thay chỗ Lịch).
+  assert.deepEqual(
+    v63BottomTabs("ppl", () => true, links).map((t) => t.key),
+    ["home", "tasks", "people", "projects", "notifications"],
+  );
 });
 
 test("menu: mục thiếu quyền (vd quyền bị thu) bị bỏ; Clients dùng link space CRM layout truyền vào", () => {
@@ -125,13 +151,16 @@ test("OGS-186 AC3: không vai trò nào còn mục Commercial Operations trong m
   assert.ok(!Object.keys(V63_NAV).includes("commercial-ops"));
 });
 
-test("mục đang mở: Việc / Lịch cùng /calendar, Clients theo space CRM, People = khu /hr, trang tổng quan", () => {
+test("mục đang mở: mọi trang /calendar → Công việc (OGS-294), Clients theo space CRM, People = khu /hr, trang tổng quan", () => {
   const spaces = [
     { id: "crm1", name: "Clients", type: "CRM" },
     { id: "dev1", name: "Dev", type: "SCRUM" },
   ];
   assert.equal(activeV63NavKey("/calendar", "view=tasks", spaces), "tasks");
-  assert.equal(activeV63NavKey("/calendar", "", spaces), "calendar");
+  // OGS-294: tab Lịch (Tháng / Tuần), link cũ Board / Việc và các màn cũ chỉ mở bằng link đều sáng Công việc.
+  for (const search of ["", "view=calendar", "view=week", "view=board", "view=items", "date=2026-12-01", "view=hours", "view=work-week", "view=team", "view=product", "view=waiting", "view=live"]) {
+    assert.equal(activeV63NavKey("/calendar", search, spaces), "tasks", search);
+  }
   assert.equal(activeV63NavKey("/spaces/crm1/pipeline", "", spaces), "clients");
   assert.equal(activeV63NavKey("/spaces/dev1/backlog", "", spaces), null);
   assert.equal(activeV63NavKey("/spaces/zz/customers/abc", "", []), "clients");
@@ -156,6 +185,9 @@ test("thanh dưới sáng: menu mở → Trang chủ; Khách hàng chỉ ở dan
   const tabs = v63BottomTabs("mgr", hasOf("mgr"), { projects: "/projects", clients: "/spaces/crm1/customers" });
   assert.equal(activeV63Tab(tabs, "/calendar", "view=tasks", spaces, false, false), "tasks");
   assert.equal(activeV63Tab(tabs, "/calendar", "view=tasks", spaces, false, true), "home");
+  // OGS-294: tab Lịch của Công việc sáng mục Việc ở thanh dưới.
+  assert.equal(activeV63Tab(tabs, "/calendar", "", spaces, false, false), "tasks");
+  assert.equal(activeV63Tab(tabs, "/calendar", "view=week&date=2026-12-01", spaces, false, false), "tasks");
   assert.equal(activeV63Tab(tabs, "/spaces/crm1/customers/c1", "", spaces, false, false), "clients");
   assert.equal(activeV63Tab(tabs, "/spaces/crm1/pipeline", "", spaces, false, false), "home");
   assert.equal(activeV63Tab(tabs, "/notifications", "", spaces, false, false), "notifications");
@@ -283,7 +315,7 @@ test("OGS-272 AC2 / AC3: Quản lý kinh doanh có mục Vận hành thương m�
   const menu = v63Menu("mgr", hasOf("mgr"));
   assert.deepEqual(
     menu.map((i) => i.key),
-    ["home", "tasks", "calendar", "attendance", "clients", "commerce", "company-hub", "chat", "notifications"],
+    ["home", "tasks", "attendance", "clients", "commerce", "company-hub", "chat", "notifications"],
   );
   assert.equal(menu.find((i) => i.overview)?.key, "home");
   assert.equal(menu.find((i) => i.key === "commerce")?.href, "/commerce");

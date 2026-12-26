@@ -37,7 +37,7 @@ test("sanitize: giữ thứ tự đã lưu, bỏ key lạ / trùng / link nguy h
   const saved = [
     { id: "main", label: "", items: [
       { id: "a", kind: "builtin", key: "goals" },
-      { id: "b", kind: "builtin", key: "calendar", hidden: true },
+      { id: "b", kind: "builtin", key: "workflow", hidden: true },
       { id: "c", kind: "builtin", key: "goals" },
       { id: "d", kind: "builtin", key: "khong-ton-tai" },
       { id: "e", kind: "link", url: "javascript:alert(1)", label: "x" },
@@ -47,11 +47,11 @@ test("sanitize: giữ thứ tự đã lưu, bỏ key lạ / trùng / link nguy h
   ];
   const out = sanitizeLayout(saved);
   assert.deepEqual(out.map((s) => s.id), ["main", "s_tools"]);
-  assert.deepEqual(keysOf(out)[0].slice(0, 3), ["goals", "calendar", "/spaces/abc"]);
-  // calendar vẫn ẩn, không bị thêm lại
+  assert.deepEqual(keysOf(out)[0].slice(0, 3), ["goals", "workflow", "/spaces/abc"]);
+  // workflow vẫn ẩn, không bị thêm lại
   assert.equal(out[0].items[1].hidden, true);
   // trang main còn thiếu → cuối nhóm main; trang admin (không có nhóm "admin") → cuối nhóm cuối
-  assert.ok(keysOf(out)[0].includes("workflow"));
+  assert.ok(keysOf(out)[0].includes("quality"));
   assert.ok(keysOf(out)[1].includes("users"));
   assert.equal(out.flatMap((s) => s.items).filter((i) => i.kind === "builtin").length, BUILTIN_MENU.length);
 });
@@ -60,15 +60,27 @@ test("sanitize: bố cục đã lưu còn mục Dashboard / My Tasks (nay gộp 
   const saved = [{ id: "main", label: "", items: [
     { id: "b_dashboard", kind: "builtin", key: "dashboard" },
     { id: "b_my-tasks", kind: "builtin", key: "my-tasks", label: "Việc của tôi" },
-    { id: "b_calendar", kind: "builtin", key: "calendar" },
+    { id: "b_workflow", kind: "builtin", key: "workflow" },
   ] }];
   const out = sanitizeLayout(saved);
-  assert.equal(keysOf(out)[0][0], "calendar");
+  assert.equal(keysOf(out)[0][0], "workflow");
   assert.ok(!keysOf(out).flat().some((k) => k === "my-tasks" || k === "dashboard"));
   assert.equal(builtinKeyForPath("/my-tasks"), null);
   assert.equal(builtinKeyForPath("/"), null);
   // resolveMenu cũng bỏ qua key lạ nếu bố cục chưa qua sanitize
-  assert.deepEqual(resolveMenu(saved as MenuLayout, all)[0].items.map((i) => i.href), ["/calendar"]);
+  assert.deepEqual(resolveMenu(saved as MenuLayout, all)[0].items.map((i) => i.href), ["/workflow"]);
+});
+
+test("OGS-294: không còn mục Calendar (Lịch là tab trong Công việc) — bố cục đã lưu có mục này tự bỏ, không thêm lại", () => {
+  assert.ok(!BUILTIN_MENU.some((b) => b.key === "calendar" || b.href === "/calendar"));
+  assert.ok(!keysOf(defaultLayout()).flat().includes("calendar"));
+  const saved = [{ id: "main", label: "", items: [
+    { id: "b_calendar", kind: "builtin", key: "calendar", label: "Lịch" },
+    { id: "b_goals", kind: "builtin", key: "goals" },
+  ] }];
+  assert.ok(!keysOf(sanitizeLayout(saved)).flat().includes("calendar"));
+  assert.deepEqual(resolveMenu(saved as MenuLayout, all)[0].items.map((i) => i.href), ["/goals"]);
+  assert.equal(builtinKeyForPath("/calendar"), null);
 });
 
 test("sanitize: id trùng được đổi để kéo thả không lẫn mục", () => {
@@ -98,7 +110,7 @@ test("pickLayout: cá nhân → profile → profile mặc định → hệ thố
 test("resolveMenu: lọc quyền, mục ẩn, nhóm rỗng; tên / icon tuỳ chỉnh thắng mặc định", () => {
   const layout: MenuLayout = [
     { id: "main", label: "", items: [
-      { id: "1", kind: "builtin", key: "calendar", label: "Trang chủ", icon: "house" },
+      { id: "1", kind: "builtin", key: "workflow", label: "Trang chủ", icon: "house" },
       { id: "2", kind: "builtin", key: "goals" },
       { id: "3", kind: "builtin", key: "quality", hidden: true },
       { id: "4", kind: "link", url: "https://example.com/a", label: "Ngoài" },
@@ -141,7 +153,7 @@ test("OGS-18: mục Cài đặt hiện khi có menus.manage HOẶC là admin h�
 
 test("OGS-18: bố cục đã lưu có 2 mục cũ → bỏ 2 mục đó, thêm Cài đặt vào cuối nhóm Admin", () => {
   const saved = [
-    { id: "main", label: "", items: [{ id: "1", kind: "builtin", key: "calendar" }] },
+    { id: "main", label: "", items: [{ id: "1", kind: "builtin", key: "workflow" }] },
     { id: "admin", label: "Quản trị", items: [
       { id: "2", kind: "builtin", key: "menus", label: "Menu" },
       { id: "3", kind: "builtin", key: "users" },
@@ -157,7 +169,7 @@ test("OGS-18: bố cục đã lưu có 2 mục cũ → bỏ 2 mục đó, thêm 
 test("visibleLayout bỏ trang không có quyền nhưng giữ link", () => {
   const v = visibleLayout(defaultLayout(), () => false);
   assert.ok(v[1].items.length === 0);
-  assert.ok(v[0].items.some((i) => i.kind === "builtin" && i.key === "calendar"));
+  assert.ok(v[0].items.some((i) => i.kind === "builtin" && i.key === "workflow"));
 });
 
 test("normalizeMenuLink: cùng domain → đường dẫn; trùng trang built-in; link ngoài; chặn scheme lạ", () => {
@@ -177,7 +189,7 @@ test("normalizeMenuLink: cùng domain → đường dẫn; trùng trang built-in
 });
 
 test("builtinKeyForPath + guessLinkLabel", () => {
-  assert.equal(builtinKeyForPath("/calendar"), "calendar");
+  assert.equal(builtinKeyForPath("/workflow"), "workflow");
   assert.equal(builtinKeyForPath("/quality?tab=1"), "quality");
   assert.equal(builtinKeyForPath("/quality/abc"), null);
   assert.equal(guessLinkLabel("/spaces/sales-hcm"), "Sales hcm");

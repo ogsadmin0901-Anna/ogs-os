@@ -120,6 +120,8 @@ import { useOnParentClosed } from "@/components/parent-close/parent-close-store"
 // Không gian · Trạng thái). Bỏ nút Việc mới (dùng nút + chung của app), Ngày / Tuần / Tháng + chuyển ngày, 6 ô số, Tiến độ. Danh sách
 // phẳng 1 dòng / việc, mặc định ẩn Xong / Huỷ / Lưu trữ (luật: src/lib/my-work-mobile-model.ts); Lịch hôm nay thu gọn dưới danh sách.
 // Điện thoại luôn tải Ngày của hôm nay (đủ mọi việc chưa xong — src/lib/my-work.ts); ?plan=week|month trên URL bị bỏ qua.
+// OGS-294: thanh tab luôn hiện (cả người chỉ có Việc của tôi) vì có thêm tab "Lịch" (link sang /calendar — màn W14); điện thoại (≤ 900px)
+// thanh chỉ có Việc của tôi · Lịch, nằm trên hàng chip. ?section=ai mở thẳng tab AI (link từ tab Lịch).
 
 const MOBILE_QUERY = MY_WORK_MOBILE_QUERY;
 
@@ -195,6 +197,8 @@ interface MyTasksViewProps {
   initialPlan?: MyPlanInitial;
   /** OGS-179: CEO / Quản trị / Manager — nút "Chờ tôi duyệt" (server quyết theo vai trò). */
   canApprove?: boolean;
+  /** OGS-294: tab mở đầu (?section=ai — bấm "AI cần tôi xử lý" từ tab Lịch). Không có → Việc của tôi. */
+  initialSection?: MyWorkSection;
 }
 
 /** Người làm của việc — phân loại Người / Agent AI (OGS-118). */
@@ -211,7 +215,16 @@ function AllWorkLink({ className }: { className?: string }) {
   );
 }
 
-export function MyTasksView({ initialData, scopes, side: sideData, workKind = null, allWork = null, initialPlan, canApprove = false }: MyTasksViewProps) {
+export function MyTasksView({
+  initialData,
+  scopes,
+  side: sideData,
+  workKind = null,
+  allWork = null,
+  initialPlan,
+  canApprove = false,
+  initialSection = "tasks",
+}: MyTasksViewProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const t = useTranslations("components.myTasks.myTasksView");
   const tPlan = useTranslations("components.myTasks.myWorkPlan");
@@ -240,7 +253,7 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
   /** Tháng đang xem của lịch nhỏ (ngày 1) — ‹ › chỉ đổi tháng này. */
   const [calMonth, setCalMonth] = useState<Ymd>(monthStart(initialPlan?.date ?? initialData.plan?.from ?? initialData.today));
   const [marks, setMarks] = useState<MyTaskDayMarks | null>(null);
-  const [section, setSection] = useState<MyWorkSection>("tasks");
+  const [section, setSection] = useState<MyWorkSection>(initialSection);
   /** Việc vừa bấm Hoàn thành — ẩn ngay trong lúc chờ tải lại (entryKey). */
   const [completedKeys, setCompletedKeys] = useState<ReadonlySet<string>>(new Set());
   /** OGS-270: lưu trữ / bỏ lưu trữ vừa bấm (entryKey → đã lưu trữ?) trong lúc chờ tải lại. */
@@ -254,7 +267,8 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
   const requestRef = useRef(0);
   const today = data.today;
   /** OGS-278 (điện thoại): chip nhanh đang chọn · bộ lọc riêng của điện thoại (trạng thái, dự án) · tấm Lọc đang mở. */
-  const [chip, setChip] = useState<MobileChip>(DEFAULT_MOBILE_CHIP);
+  // OGS-294: ?section=ai (từ tab Lịch) → điện thoại mở chip "AI cần tôi" (không có tab AI trên điện thoại).
+  const [chip, setChip] = useState<MobileChip>(initialSection === "ai" ? "ai" : DEFAULT_MOBILE_CHIP);
   const [mobileFilters, setMobileFilters] = useState<MobileFilters>(DEFAULT_MOBILE_FILTERS);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const isMobile = useMediaQuery(MOBILE_QUERY, false);
@@ -866,11 +880,12 @@ export function MyTasksView({ initialData, scopes, side: sideData, workKind = nu
 
   return (
     <AgentIdsProvider ids={workKind?.agentIds}>
+      {/* OGS-294: Việc của tôi · AI cần tôi xử lý · Lịch — chung máy tính + điện thoại (điện thoại ẩn tab AI, đã có chip AI). */}
+      <MyWorkSectionTabs sections={sections} value={isMobile ? "tasks" : activeSection} onChange={changeSection} className="mb-3 min-[901px]:mb-5" />
       <div className="min-[901px]:hidden" data-my-tasks-mobile-layout>
         {mobileTasks}
       </div>
       <div className="hidden space-y-5 animate-fade-in min-[901px]:block">
-        {sections.length > 1 && <MyWorkSectionTabs sections={sections} value={activeSection} onChange={changeSection} />}
         {activeSection === "tasks" && (
           <MyTasksHeader today={today} scopes={scopes} scope={scope} onScopeChange={changeScope} load={load.status} canApprove={canApprove && !isMobile} onCreate={() => openCreate()}>
             <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} />

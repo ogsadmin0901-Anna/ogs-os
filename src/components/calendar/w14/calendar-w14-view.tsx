@@ -5,56 +5,45 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-import type { WorkItemStatus } from "@prisma/client";
 import { disconnectGoogleCalendar, getCalendarW14, getGoogleCalendarEvents } from "@/actions/calendar-w14";
-import { setCalendarTaskStatus } from "@/actions/calendar-tasks";
 import { actionErrorMessage } from "@/lib/action-error";
 import { allWorkItemHref } from "@/lib/all-work/all-work-model";
-import { parseCalendarView } from "@/lib/app-shell/v63-frame-model";
+import { REMOVED_CALENDAR_VIEWS, parseCalendarView } from "@/lib/app-shell/v63-frame-model";
 import { GOOGLE_CONNECT_MESSAGE } from "@/lib/google/connect-page";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
 import { MY_WORK_MOBILE_QUERY } from "@/lib/my-work-mobile-model";
-import { cn } from "@/lib/utils";
 import {
   CALENDAR_W14_MAX_DAYS,
   assignPersonColors,
   buildEntries,
-  formatCalendarDay,
   hideBotEntries,
   hideBotPeople,
   filterEntries,
-  filterTasks,
   initialWeek,
   legendPeople,
   monthKeyOf,
   monthRange,
   rangeError,
-  taskKeyOf,
   type CalendarW14Data,
   type CalendarW14Entry,
   type DayRange,
 } from "@/lib/calendar-w14/calendar-w14-model";
 import { ScreenError, ScreenLoading } from "@/components/screen-state";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
-import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
 import { MyTaskDrawer } from "@/components/my-tasks/my-task-drawer";
 import { MyTaskMobileDetail } from "@/components/my-tasks/my-task-mobile-detail";
-import { PlanTaskList } from "@/components/my-tasks/my-work-spaces";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { BTN_OUTLINE, BTN_PRIMARY } from "@/components/spaces/calendar/calendar-modal";
-import { useAppLocale } from "@/components/i18n/use-format";
 import { GoogleCard, type GoogleCardState } from "./google-card";
 import { CalendarFilterBar, CalendarLegend } from "./calendar-filter-bar";
 import { PersonColorsProvider } from "./calendar-entry";
 import { MonthTab } from "./month-tab";
 import { WeekTab } from "./week-tab";
-import { BoardTab } from "./board-tab";
 import { NoResults } from "./no-results";
-import { CalendarItemsMobile } from "./calendar-items-mobile";
 import { EventFormDialog } from "./event-form-dialog";
-import { offerParentClose, useOnParentClosed } from "@/components/parent-close/parent-close-store";
+import { useOnParentClosed } from "@/components/parent-close/parent-close-store";
 
 // OGS-208 — trang Lịch V6.3 (W14), client: thẻ Google Calendar · thanh lọc (Tháng · Từ · Đến · PIC) · chú thích màu · nội dung 4 tab
 // (Tháng · Tuần · Board · Việc — tab đang xem đọc từ ?view=, đổi tab không tải lại trang nên bộ lọc giữ nguyên) · nút "+ Sự kiện" (form W30)
@@ -69,13 +58,15 @@ import { offerParentClose, useOnParentClosed } from "@/components/parent-close/p
 // OGS-280: tab Việc trên điện thoại (≤ 900px — cùng ngưỡng Việc của tôi OGS-278) dùng kiểu 1 dòng của Việc của tôi (CalendarItemsMobile):
 // ẩn khối Google, hàng lọc, chú thích màu — Phạm vi / Năm / Tháng / PIC vào tấm Lọc (vẫn là state chung của 4 tab, tháng vẫn ghi ?date=).
 // Ẩn / hiện bằng CSS (không nháy bố cục khi tải trang). Tháng / Tuần / Board và cả 4 tab trên máy tính giữ nguyên.
+// OGS-294: màn này là tab "Lịch" của trang Công việc — chỉ còn Tháng · Tuần (bỏ Board — đã có Dự án > Bảng; bỏ Việc của OGS-280 — trùng
+// Việc của tôi), chiếm hết chiều ngang (không có cột bên). Link cũ ?view=board|items mở Tháng và tự bỏ ?view khỏi URL (giữ ?date).
 
 const MOBILE_DETAIL_QUERY = MY_WORK_MOBILE_QUERY;
 const POPUP_FEATURES = "popup,width=520,height=680";
 const POPUP_POLL_MS = 600;
 const NOW_TICK_MS = 60_000;
 
-type Tab = "calendar" | "week" | "board" | "items";
+type Tab = "calendar" | "week";
 type LoadState = { status: "ready" } | { status: "loading" } | { status: "error"; message: string };
 
 export interface CalendarW14Props {
@@ -86,14 +77,11 @@ export interface CalendarW14Props {
   google: { configured: boolean; email: string | null };
   /** CEO / Admin — thấy dòng kỹ thuật "máy chủ chưa bật Google". */
   canSeeGoogleSetup: boolean;
-  /** CEO / Quản trị / Manager — chip "Chờ tôi duyệt" ở tab Việc trên điện thoại (OGS-280). */
-  canApprove?: boolean;
   today: Ymd;
 }
 
 function tabOf(raw: string | null): Tab {
-  const view = parseCalendarView(raw);
-  return view === "week" || view === "board" || view === "items" ? view : "calendar";
+  return parseCalendarView(raw) === "week" ? "week" : "calendar";
 }
 
 function initialGoogle(google: CalendarW14Props["google"]): GoogleCardState {
@@ -110,16 +98,21 @@ export function CalendarW14View({
   initialRange,
   google: initialGoogleStatus,
   canSeeGoogleSetup,
-  canApprove = false,
   today,
 }: CalendarW14Props) {
   const t = useTranslations("components.calendar.w14.view");
   const tFilter = useTranslations("components.calendar.w14.filter");
-  const tBoard = useTranslations("components.calendar.w14.board");
-  const locale = useAppLocale();
   const router = useRouter();
   const params = useSearchParams();
   const tab = tabOf(params.get("view"));
+  // OGS-294: link cũ của tab Board / Việc (đã bỏ) → URL về tab Lịch (Tháng), giữ ?date và tham số khác. Không gọi lại máy chủ.
+  const rawView = params.get("view");
+  useEffect(() => {
+    if (!rawView || !(REMOVED_CALENDAR_VIEWS as readonly string[]).includes(rawView)) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("view");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+  }, [rawView]);
 
   // ---------- Bộ lọc ----------
   const [range, setRange] = useState<DayRange>(initialRange);
@@ -294,8 +287,7 @@ export function CalendarW14View({
   const entries = useMemo(() => (data ? buildEntries(data, google.status === "ok" ? google.events : []) : []), [data, google]);
   const filter = useMemo(() => ({ range: validRange ?? range, pic }), [validRange, range, pic]);
   const shown = useMemo(() => filterEntries(entries, filter), [entries, filter]);
-  const tasks = useMemo(() => (data ? filterTasks(data.tasks, filter) : []), [data, filter]);
-  // Bot (vai Agent): ẩn ở Tháng / Tuần / chú thích, trừ bot đang chọn ở ô PIC (Board / Việc vẫn hiện việc của bot).
+  // Bot (vai Agent): ẩn ở Tháng / Tuần / chú thích, trừ bot đang chọn ở ô PIC.
   const botIds = useMemo(() => new Set(data?.botIds ?? []), [data]);
   const calendarShown = useMemo(() => hideBotEntries(shown, botIds, pic), [shown, botIds, pic]);
   const legend = useMemo(
@@ -318,7 +310,6 @@ export function CalendarW14View({
     return map;
   }, [data]);
   const eventById = useMemo(() => new Map((data?.events ?? []).map((e) => [e.id, e])), [data]);
-  const editableKeys = useMemo(() => new Set(data?.editableKeys ?? []), [data]);
 
   // ---------- Chi tiết việc / form ----------
   const isMobileDetail = useMediaQuery(MOBILE_DETAIL_QUERY, false);
@@ -356,51 +347,6 @@ export function CalendarW14View({
     [openTask, reloadCurrent],
   );
 
-  // ---------- Board: đổi trạng thái ----------
-  const [override, setOverride] = useState<Map<string, WorkItemStatus>>(new Map());
-  const [pending, setPending] = useState<Set<string>>(new Set());
-  const [askBlocked, setAskBlocked] = useState<MyWorkEntry | null>(null);
-  const writeStatus = useCallback(
-    async (task: MyWorkEntry, status: WorkItemStatus, blockedReason?: string) => {
-      const key = taskKeyOf(task);
-      setOverride((cur) => new Map(cur).set(key, status));
-      setPending((cur) => new Set(cur).add(key));
-      try {
-        const saved = await setCalendarTaskStatus({ task: { kind: task.kind, id: task.id }, status, blockedReason });
-        // Máy chủ đã nhận → ghi trạng thái mới vào dữ liệu đang có (tải lại lỗi mạng thì thẻ vẫn đúng cột), rồi tải lại.
-        setData((cur) => cur && { ...cur, tasks: cur.tasks.map((t) => (taskKeyOf(t) === key ? { ...t, status } : t)) });
-        offerParentClose(saved.parentReadyToClose);
-        if (validRange) await reload(validRange, scope);
-      } catch (err) {
-        toast.error(actionErrorMessage(err, tBoard("khongDoiDuoc")));
-      } finally {
-        // Thành công: dữ liệu mới đã có trạng thái mới; lỗi: bỏ đổi tại chỗ → thẻ về cột cũ.
-        setOverride((cur) => {
-          const next = new Map(cur);
-          next.delete(key);
-          return next;
-        });
-        setPending((cur) => {
-          const next = new Set(cur);
-          next.delete(key);
-          return next;
-        });
-      }
-    },
-    [reload, tBoard, validRange, scope],
-  );
-  const changeStatus = useCallback(
-    (task: MyWorkEntry, status: WorkItemStatus) => {
-      // Việc sang Tạm hoãn cần lý do (luật trạng thái hiện có) — hỏi trước khi gửi.
-      if (status === "BLOCKED" && task.kind === "item") {
-        setAskBlocked(task);
-        return;
-      }
-      void writeStatus(task, status);
-    },
-    [writeStatus],
-  );
-
   // ---------- Hiển thị ----------
   let body: ReactNode;
   if (!data) {
@@ -422,67 +368,15 @@ export function CalendarW14View({
         <MonthTab range={filter.range} today={today} entries={calendarShown} onOpen={openEntry} />
       </>
     );
-  } else if (tab === "week") {
-    body = <WeekTab weekStart={weekStart} range={filter.range} entries={calendarShown} onWeek={setWeekStart} onOpen={openEntry} />;
-  } else if (tab === "board") {
-    body = <BoardTab tasks={tasks} override={override} editableKeys={editableKeys} pendingKeys={pending} onOpen={openTask} onStatus={changeStatus} />;
   } else {
-    body = (
-      <>
-        {/* Máy tính (> 900px): danh sách như cũ. */}
-        <div className="max-[900px]:hidden">
-          {tasks.length === 0 ? (
-            <NoResults />
-          ) : (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white" data-calendar-items>
-              <PlanTaskList
-                entries={tasks}
-                today={today}
-                now={new Date(now)}
-                shownDay={today}
-                showAssignee
-                activeKey={opened ? `${opened.kind}:${opened.id}` : null}
-                onOpen={openTask}
-                complete={complete}
-                formatDay={(day) => formatCalendarDay(day, locale)}
-              />
-            </div>
-          )}
-        </div>
-        {/* Điện thoại (≤ 900px — OGS-280): chip + tìm + Lọc, danh sách 1 dòng. */}
-        <div className="min-[901px]:hidden">
-          <CalendarItemsMobile
-            tasks={tasks}
-            loading={load.status === "loading"}
-            today={today}
-            now={new Date(now)}
-            canApprove={canApprove}
-            active={isMobileDetail}
-            month={month}
-            range={range}
-            onMonth={pickMonth}
-            pic={pic}
-            people={data.people}
-            onPic={setPic}
-            scopes={data.scopes ?? ["mine"]}
-            scope={scope}
-            onScope={changeScope}
-            onOpen={openTask}
-            complete={complete}
-          />
-        </div>
-      </>
-    );
+    body = <WeekTab weekStart={weekStart} range={filter.range} entries={calendarShown} onWeek={setWeekStart} onOpen={openEntry} />;
   }
-  /** OGS-280: tab Việc trên điện thoại — khối Google, hàng lọc, chú thích màu ẩn (lọc nằm trong tấm Lọc). */
-  const hideOnItemsMobile = tab === "items" ? "max-[900px]:hidden" : undefined;
-
   const editingEvent = eventForm?.eventId ? (eventById.get(eventForm.eventId) ?? null) : null;
   return (
     <PersonColorsProvider value={colors}>
       <div className="min-w-0 space-y-3" data-calendar-w14={tab}>
         {/* GoogleCard có thể không vẽ gì (máy chủ chưa bật Google, người xem không phải CEO / Admin) → khung rỗng ẩn, không thừa khoảng. */}
-        <div className={cn("empty:hidden", hideOnItemsMobile)} data-calendar-google-wrap>
+        <div className="empty:hidden" data-calendar-google-wrap>
           <GoogleCard
             state={google}
             now={now}
@@ -494,7 +388,7 @@ export function CalendarW14View({
             onRetry={() => googleEmail && validRange && void loadGoogle(validRange, googleEmail)}
           />
         </div>
-        <div className={hideOnItemsMobile} data-calendar-filter-wrap>
+        <div data-calendar-filter-wrap>
           <CalendarFilterBar
             month={month}
             customRange={customRange}
@@ -514,7 +408,7 @@ export function CalendarW14View({
         </div>
         {/* Máy tính: chú thích trên lưới (như cũ); điện thoại (≤ 760px): dưới lưới. */}
         <div className="flex min-w-0 flex-col gap-3">
-          {data && <CalendarLegend people={legend} pic={pic} colors={colors} className={cn("max-[760px]:order-last", hideOnItemsMobile)} />}
+          {data && <CalendarLegend people={legend} pic={pic} colors={colors} className="max-[760px]:order-last" />}
           {data && load.status === "error" && (
             <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
               {load.message}{" "}
@@ -571,15 +465,6 @@ export function CalendarW14View({
             }}
           />
         )}
-        <BlockedReasonDialog
-          open={askBlocked !== null}
-          onCancel={() => setAskBlocked(null)}
-          onConfirm={(reason) => {
-            const task = askBlocked;
-            setAskBlocked(null);
-            if (task) void writeStatus(task, "BLOCKED", reason);
-          }}
-        />
       </div>
     </PersonColorsProvider>
   );

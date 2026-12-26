@@ -42,7 +42,7 @@ export interface BuiltinMenuDef {
 
 /** Các trang có sẵn. Thêm trang mới ở đây → tự xuất hiện cuối nhóm của nó trong mọi bố cục đã lưu. */
 export const BUILTIN_MENU: readonly BuiltinMenuDef[] = [
-  { key: "calendar", href: "/calendar", label: "Calendar", icon: "calendar", perm: null, section: "main" },
+  // OGS-294: bỏ mục "Calendar" — Lịch là tab trong Công việc (/calendar). Bố cục đã lưu có mục này tự bỏ khi làm sạch (sanitizeLayout).
   // Việc Agent làm xong phần mình, đang chờ chính người xem (duyệt code / cần người / việc PO đề xuất) — ai cũng thấy, lọc trong trang.
   // OGS-267: chỉ CEO có goals.view (GOALS_VIEWER_PERM).
   { key: "goals", href: "/goals", label: "Goals", icon: "target", perm: GOALS_VIEWER_PERM, section: "main" },

@@ -6,7 +6,6 @@ import {
   activeAppNavKey,
   appNavTitle,
   bannerFor,
-  isCalendarPage,
   isClientsSpace,
   isWorkItemDetailPath,
   spaceEntryHref,
@@ -91,7 +90,10 @@ test("mục đang mở theo URL", () => {
   assert.equal(activeAppNavKey("/", "", SPACES), "my-work");
   assert.equal(activeAppNavKey("/calendar", "view=tasks", SPACES), "my-work");
   assert.equal(activeAppNavKey("/calendar", "view=live", SPACES), "my-work");
-  assert.equal(activeAppNavKey("/calendar", "view=week", SPACES), null);
+  // OGS-294: Lịch là tab của Việc của tôi — mọi trang /calendar (Tháng, Tuần, link cũ, màn cũ chỉ mở bằng link) sáng Việc của tôi.
+  for (const search of ["", "view=calendar", "view=week", "view=board", "view=items", "date=2026-12-01", "view=hours", "view=team", "view=waiting"]) {
+    assert.equal(activeAppNavKey("/calendar", search, SPACES), "my-work", search);
+  }
   assert.equal(activeAppNavKey("/spaces/c-2/customers/abc", "", SPACES), "crm");
   // OGS-149: tab Dự án của space CRM là nơi mục 02 mở tới.
   assert.equal(activeAppNavKey("/spaces/c-2/projects", "", SPACES), "projects");
@@ -164,14 +166,13 @@ test("banner: mục 01–09 chỉ hiện tên, không số; trang cũ lấy tên
   assert.equal(bannerFor("/calendar", "view=tasks", SPACES, "OGS OS").title, "Việc của tôi");
   assert.equal(bannerFor("/users/agents/x", "", SPACES, "OGS OS").title, "Agent AI");
   assert.equal(bannerFor("/users", "", SPACES, "OGS OS").title, "Users");
-  assert.equal(bannerFor("/calendar", "", SPACES, "OGS OS").title, "Lịch");
+  // OGS-294: tab Lịch nằm trong trang Việc của tôi → cùng tiêu đề.
+  assert.equal(bannerFor("/calendar", "", SPACES, "OGS OS").title, "Việc của tôi");
+  assert.equal(bannerFor("/calendar", "view=week", SPACES, "OGS OS").title, "Việc của tôi");
   assert.equal(bannerFor("/la-hoac", "", SPACES, "OGS OS").title, "OGS OS");
 });
 
-test("isCalendarPage (OGS-113): /calendar (tuần làm việc) → mục Lịch sáng; tab Việc của tôi / Ca live cùng đường dẫn thì không", () => {
-  assert.equal(isCalendarPage("/calendar", ""), true);
-  assert.equal(isCalendarPage("/calendar", "view=waiting"), true);
-  assert.equal(isCalendarPage("/calendar", "view=tasks"), false);
-  assert.equal(isCalendarPage("/calendar", "view=live"), false);
-  assert.equal(isCalendarPage("/chat", ""), false);
+test("OGS-294: menu cũ không có mục Lịch (Lịch là tab trong Việc của tôi)", () => {
+  assert.ok(!APP_NAV_ITEMS.some((i) => i.href.split("?")[0] === "/calendar" && i.key !== "my-work"));
+  assert.equal(APP_NAV_ITEMS.find((i) => i.key === "my-work")?.href, MY_WORK_HREF);
 });
