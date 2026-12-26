@@ -109,6 +109,7 @@ export function ClientsTable<T>({
   footer,
   ariaLabel,
   minWidth = "min-w-[640px]",
+  mobileList,
 }: {
   columns: readonly ClientsColumn<T>[];
   rows: readonly T[];
@@ -119,6 +120,8 @@ export function ClientsTable<T>({
   footer?: { label: string; cells: Partial<Record<string, ReactNode>> };
   ariaLabel: string;
   minWidth?: string;
+  /** Thay danh sách thẻ "Nhãn cột · giá trị" của màn hẹp (< 768px) bằng nội dung riêng (vd dòng gọn của Working link — OGS-285). */
+  mobileList?: ReactNode;
 }) {
   const router = useRouter();
   return (
@@ -171,29 +174,33 @@ export function ClientsTable<T>({
           )}
         </table>
       </div>
-      <ul aria-label={ariaLabel} className="space-y-2 md:hidden">
-        {rows.map((row) => {
-          const href = rowHref?.(row) ?? null;
-          const body = <MobileCells columns={columns} cells={(c) => c.cell(row)} />;
-          return (
-            <li key={rowKey(row)}>
-              {href ? (
-                <Link href={href} aria-label={rowLabel?.(row)} className="block rounded-lg border border-os-line bg-os-surface p-3 hover:bg-os-page">
-                  {body}
-                </Link>
-              ) : (
-                <div className="rounded-lg border border-os-line bg-os-surface p-3">{body}</div>
-              )}
+      {mobileList !== undefined ? (
+        <div className="md:hidden">{mobileList}</div>
+      ) : (
+        <ul aria-label={ariaLabel} className="space-y-2 md:hidden">
+          {rows.map((row) => {
+            const href = rowHref?.(row) ?? null;
+            const body = <MobileCells columns={columns} cells={(c) => c.cell(row)} />;
+            return (
+              <li key={rowKey(row)}>
+                {href ? (
+                  <Link href={href} aria-label={rowLabel?.(row)} className="block rounded-lg border border-os-line bg-os-surface p-3 hover:bg-os-page">
+                    {body}
+                  </Link>
+                ) : (
+                  <div className="rounded-lg border border-os-line bg-os-surface p-3">{body}</div>
+                )}
+              </li>
+            );
+          })}
+          {footer && (
+            <li className="rounded-lg border border-os-line bg-os-page p-3 font-semibold">
+              <p className="mb-1 text-[13px] text-os-ink">{footer.label}</p>
+              <MobileCells columns={columns.slice(1).filter((c) => footer.cells[c.key] !== undefined)} cells={(c) => footer.cells[c.key]} />
             </li>
-          );
-        })}
-        {footer && (
-          <li className="rounded-lg border border-os-line bg-os-page p-3 font-semibold">
-            <p className="mb-1 text-[13px] text-os-ink">{footer.label}</p>
-            <MobileCells columns={columns.slice(1).filter((c) => footer.cells[c.key] !== undefined)} cells={(c) => footer.cells[c.key]} />
-          </li>
-        )}
-      </ul>
+          )}
+        </ul>
+      )}
     </>
   );
 }
