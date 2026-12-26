@@ -9,7 +9,7 @@ import { ScreenEmpty } from "@/components/screen-state";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CustomerPicker } from "@/components/clients/customer-picker";
 import { ClientTag, ClientsCard, ClientsTable, Money, type ClientsColumn } from "@/components/clients/clients-ui";
-import { formatVnd, formatYmd } from "@/lib/finance/finance-format";
+import { formatYmd } from "@/lib/finance/finance-format";
 import { projectContractStatusCode } from "@/lib/projects/client-project-model";
 import {
   brandCreateHref,
@@ -119,7 +119,6 @@ export function ClientsOverviewTab({
     { key: "acceptance", header: t("bienBanNghiemThu"), cell: (p) => <AcceptanceCell entries={p.acceptance} /> },
   ];
 
-  const hidden = overview.hiddenProjects;
   const totalCells: Partial<Record<string, ReactNode>> = {
     value: <Money value={overview.totals.contractValue} />,
     ...(money ? { received: <Money value={overview.totals.received ?? 0} />, outstanding: <Money value={overview.totals.outstanding ?? 0} /> } : {}),
@@ -186,29 +185,22 @@ export function ClientsOverviewTab({
       </ClientsCard>
 
       <ClientsCard title={t("duAn")}>
-        {overview.projects.length === 0 && !hidden ? (
+        {overview.projects.length === 0 ? (
           <p data-screen-state="empty" className="py-3 text-[13px] text-os-muted">
             {t("chuaCoDuAnDai")}
           </p>
         ) : (
-          <>
-            <ClientsTable
-              ariaLabel={t("bangDuAn")}
-              columns={projectColumns}
-              rows={overview.projects}
-              rowKey={(p) => p.id}
-              rowHref={projectHref}
-              rowLabel={(p) => t("moDuAn", { name: p.code ?? p.name })}
-              minWidth="min-w-[960px]"
-              footer={{ label: t("tongCong"), cells: totalCells }}
-              mobileList={<ProjectRows rows={overview.projects} href={projectHref} total={overview.totals.contractValue} />}
-            />
-            {hidden && (
-              <p className="mt-2 text-[12px] text-os-muted">
-                {t("duAnAnTong", { n: hidden.count, value: `${formatVnd(Math.round(hidden.contractValue), locale)} ₫` })}
-              </p>
-            )}
-          </>
+          <ClientsTable
+            ariaLabel={t("bangDuAn")}
+            columns={projectColumns}
+            rows={overview.projects}
+            rowKey={(p) => p.id}
+            rowHref={projectHref}
+            rowLabel={(p) => t("moDuAn", { name: p.code ?? p.name })}
+            minWidth="min-w-[960px]"
+            footer={{ label: t("tongCong"), cells: totalCells }}
+            mobileList={<ProjectRows rows={overview.projects} href={projectHref} total={overview.totals.contractValue} />}
+          />
         )}
         <p className="mt-3 text-[12px] text-os-muted">{money ? t("ghiChuCoTien") : t("ghiChuKhongTien")}</p>
       </ClientsCard>
