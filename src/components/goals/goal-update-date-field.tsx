@@ -3,10 +3,12 @@
 import { useRef } from "react";
 import { Calendar, X } from "lucide-react";
 import { fmtDateVN } from "@/lib/date-range";
+import { NATIVE_DATE_OVERLAY_CLASS } from "@/components/ui/dmy-date-picker";
 import { cn } from "@/lib/utils";
 
 // Ô "Ngày mục tiêu" kiểu Atlassian: nút (icon lịch + ngày dd/mm/yyyy) mở bộ chọn ngày gốc của trình duyệt.
 // <input type="date"> nằm ẩn dưới nút chỉ để dùng picker native → hiển thị luôn dd/mm/yyyy (không theo locale máy).
+// OGS-300: máy cảm ứng — ô gốc trong suốt đè lên nút, nhận chạm thẳng (Safari iPhone bỏ qua showPicker gọi từ code).
 
 export interface GoalUpdateDateFieldProps {
   /** "YYYY-MM-DD" — "" = chưa đặt. */
@@ -38,7 +40,7 @@ export function GoalUpdateDateField({ value, onChange, min, invalid = false, des
 
   return (
     <div className="flex items-center gap-1">
-      <div className="relative">
+      <div className="relative isolate [&:has(>input:focus)>button]:ring-2 [&:has(>input:focus)>button]:ring-blue-500">
         <button
           ref={buttonRef}
           type="button"
@@ -64,7 +66,8 @@ export function GoalUpdateDateField({ value, onChange, min, invalid = false, des
           value={value}
           min={min || undefined}
           onChange={(e) => onChange(e.target.value)}
-          className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+          disabled={disabled}
+          className={NATIVE_DATE_OVERLAY_CLASS}
         />
       </div>
       {value && !disabled ? (
