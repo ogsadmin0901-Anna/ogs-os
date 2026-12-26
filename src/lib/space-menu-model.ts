@@ -92,7 +92,8 @@ const CRM_ITEMS: readonly SpaceMenuItem[] = [
   { code: "board", label: "Việc", suffix: "/board", labelKey: "work" },
   { code: "customers", label: "Khách hàng", suffix: "/customers" },
   { code: "projects", label: "Dự án", suffix: "/projects" },
-  { code: "pipeline", label: "Pipeline", suffix: "/pipeline" },
+  // OGS-276: tab "Phễu bán hàng" đổi tên "Tình trạng KH" (EN "Status") — chỉ đổi chữ, đường dẫn /pipeline giữ nguyên.
+  { code: "pipeline", label: "Tình trạng KH", suffix: "/pipeline" },
   // Sheets (sheet "Sale Funnel") = Pipeline dạng bảng — cùng dữ liệu deal, đặt cạnh nhau.
   { code: "sheets", label: "Sheets", suffix: "/sheets" },
   { code: "timeline", label: "Timeline", suffix: "/timeline" },

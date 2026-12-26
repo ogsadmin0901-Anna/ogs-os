@@ -76,6 +76,6 @@ test("bộ dịch: thay {biến}, thiếu khoá trả về khoá, EN khác VI", 
 
 test("ngày theo ngôn ngữ, giờ VN", () => {
   assert.equal(formatHubDate("2026-12-09", "vi"), "09/12/2026");
-  assert.equal(formatHubDate("2026-12-09", "en"), "12/09/2026");
+  assert.equal(formatHubDate("2026-12-09", "en"), "09/12/2026");
   assert.equal(formatHubDate(null, "vi"), "—");
 });

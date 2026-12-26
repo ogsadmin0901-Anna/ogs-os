@@ -28,15 +28,15 @@ import {
 const limited = (...groups: ViewGroup[]): WorkViewScope => ({ kind: "limited", userId: "u1", groups, clientTeamIds: ["t1"], internalTeamIds: [], ownTeamId: "t1" });
 const viewer = (scope: WorkViewScope, canSeeMoney = false) => clientsViewerOf({ scope, isBot: false, canSeeMoney, v63Role: null });
 
-test("CEO: mọi khách, 6 tab, tạo được", () => {
+test("CEO: mọi khách, 7 tab (OGS-271 thêm Working link), tạo được", () => {
   const v = viewer({ kind: "all" }, true);
   assert.equal(v.kind, "ceo");
   assert.equal(v.roleKey, "ceo");
   assert.ok(v.seesAllClients && v.canCreate && v.canManage && v.canSeeMoney);
-  assert.deepEqual(visibleClientsTabs(v), ["list", "status", "overview", "info", "catalog", "commerce"]);
+  assert.deepEqual(visibleClientsTabs(v), ["list", "status", "overview", "info", "links", "catalog", "commerce"]);
 });
 
-test("Finance: mọi khách, chỉ xem, 5 tab — mở thẳng Vận hành thương mại → Tổng quan", () => {
+test("Finance: mọi khách, chỉ xem, 6 tab — mở thẳng Vận hành thương mại → Tổng quan", () => {
   const v = viewer(limited("finance", "manager"), true);
   assert.equal(v.kind, "finance");
   assert.equal(v.roleKey, "fin");
@@ -44,11 +44,11 @@ test("Finance: mọi khách, chỉ xem, 5 tab — mở thẳng Vận hành thư�
   assert.equal(v.canCreate, false);
   assert.equal(v.canManage, false);
   const tabs = visibleClientsTabs(v);
-  assert.deepEqual(tabs, ["list", "status", "overview", "info", "catalog"]);
+  assert.deepEqual(tabs, ["list", "status", "overview", "info", "links", "catalog"]);
   assert.equal(resolveClientsTab("commerce", tabs), "overview");
 });
 
-test("Commercial Manager / Staff: khách đội mình, 6 tab; chỉ Manager tạo được", () => {
+test("Commercial Manager / Staff: khách đội mình, 7 tab; chỉ Manager tạo được", () => {
   const m = viewer(limited("manager"));
   const s = viewer(limited("staff"));
   assert.equal(m.kind, "manager");
@@ -57,8 +57,8 @@ test("Commercial Manager / Staff: khách đội mình, 6 tab; chỉ Manager tạ
   assert.ok(m.canCreate && m.canManage);
   assert.equal(s.canCreate, false);
   assert.equal(s.canManage, false);
-  assert.equal(visibleClientsTabs(m).length, 6);
-  assert.equal(visibleClientsTabs(s).length, 6);
+  assert.equal(visibleClientsTabs(m).length, 7);
+  assert.equal(visibleClientsTabs(s).length, 7);
 });
 
 test("People / bot không tạo; People không có tab nào", () => {
@@ -83,6 +83,8 @@ test("link tab: Danh sách không ?tab; khách đang chọn chỉ đi kèm Tổn
   assert.equal(clientsTabHref("s1", "overview", "c1"), "/spaces/s1/customers?tab=overview&customer=c1");
   assert.equal(clientsTabHref("s1", "info", "c1"), "/spaces/s1/customers?tab=info&customer=c1");
   assert.equal(clientsTabHref("s1", "catalog", "c1"), "/spaces/s1/customers?tab=catalog&customer=c1");
+  // OGS-271: tab Working link cũng giữ khách đang chọn.
+  assert.equal(clientsTabHref("s1", "links", "c1"), "/spaces/s1/customers?tab=links&customer=c1");
   assert.equal(clientsTabHref("s1", "status", "c1"), "/spaces/s1/customers?tab=status");
   assert.equal(clientsTabHref("s1", "commerce", "c1"), "/spaces/s1/customers?tab=commerce");
   assert.equal(brandCreateHref("s1", "c1"), "/spaces/s1/customers/brands/new?customer=c1");

@@ -88,6 +88,8 @@ export function ClientsCard({
 export interface ClientsColumn<T> {
   key: string;
   header: string;
+  /** Tiêu đề cột trên bảng máy tính thay cho `header` (vd nút sửa cột — OGS-271). Thẻ điện thoại vẫn dùng `header`. */
+  headerNode?: ReactNode;
   cell: (row: T) => ReactNode;
   /** Cột số / tiền: căn phải. */
   numeric?: boolean;
@@ -127,7 +129,7 @@ export function ClientsTable<T>({
             <tr className="border-b border-os-line text-left text-[12px] font-medium text-os-muted">
               {columns.map((c) => (
                 <th key={c.key} scope="col" className={cn("px-3 py-2 font-medium", c.numeric && "text-right", c.className)}>
-                  {c.header}
+                  {c.headerNode ?? c.header}
                 </th>
               ))}
             </tr>

@@ -29,7 +29,7 @@ test("baseSpaceMenu: space có bảng Feedback → Discovery mở /feedback, kh�
 
 test("baseSpaceMenu: space CRM = bộ tab CRM (không có Sprints / Releases / Discovery)", () => {
   const base = baseSpaceMenu("CRM", false);
-  assert.deepEqual(labels(base), ["Backlog", "Việc", "Khách hàng", "Dự án", "Pipeline", "Sheets", "Timeline", "Dashboard", "Search"]);
+  assert.deepEqual(labels(base), ["Backlog", "Việc", "Khách hàng", "Dự án", "Tình trạng KH", "Sheets", "Timeline", "Dashboard", "Search"]);
   assert.deepEqual(suffixes(base), ["", "/board", "/customers", "/projects", "/pipeline", "/sheets", "/timeline", "/dashboard", "/search"]);
   // OGS-131: tab Board của Clients tên "Việc" — bản dịch theo khoá riêng, không theo mã "board" (tên "Bảng" của space Scrum).
   assert.equal(base.find((t) => t.code === "board")?.labelKey, "work");

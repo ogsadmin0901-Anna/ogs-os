@@ -15,6 +15,7 @@ import {
   type ClientsViewer,
 } from "@/lib/crm/clients-screen-model";
 import { loadClientInfo } from "@/lib/crm/clients-info-server";
+import { loadCustomerWorkingLinks } from "@/lib/crm/customer-working-link-server";
 import { pickInfoCustomer } from "@/lib/crm/clients-info-model";
 import { loadClientsWorkTree } from "@/lib/crm/clients-work-tree-server";
 import { monthRange } from "@/lib/crm/clients-work-tree-model";
@@ -24,6 +25,7 @@ import { ClientsMainTabs } from "@/components/clients/clients-nav";
 import { ClientsListTab } from "@/components/clients/clients-list-tab";
 import { ClientsOverviewTab } from "@/components/clients/clients-overview-tab";
 import { ClientsInfoTab } from "@/components/clients/clients-info-tab";
+import { ClientsLinksTab } from "@/components/clients/clients-links-tab";
 import { ClientsCatalogTab } from "@/components/clients/clients-catalog-tab";
 import { ClientsCommerceTab } from "@/components/clients/clients-commerce-tab";
 import { PipelineSection } from "@/components/spaces/pipeline-section";
@@ -32,7 +34,8 @@ import { ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components
 // Màn "Khách hàng" theo Mockup V6.3 (OGS-247 — thay danh sách khách kiểu CRM cũ): menu Khách hàng mở thẳng đây (space Clients). Không breadcrumb,
 // không thanh tab cũ của space (ẩn ở space-tab-nav / breadcrumb theo isClientsScreenPath). Tiêu đề "Khách hàng" do khung chung in (OGS-231).
 // 6 tab trên URL (?tab=): Danh sách (mặc định) · Tình trạng (Phễu bán hàng cũ) · Tổng quan · Thông tin & Đầu mối · Danh mục việc · Vận hành
-// thương mại. Khách đang chọn ?customer= dùng chung cho Tổng quan · Thông tin & Đầu mối · Danh mục việc. Quyền theo vai (máy chủ, mỗi lượt):
+// thương mại; OGS-271 thêm Working link cạnh Thông tin & Đầu mối. Khách đang chọn ?customer= dùng chung cho Tổng quan · Thông tin & Đầu mối ·
+// Working link · Danh mục việc. Quyền theo vai (máy chủ, mỗi lượt):
 // clients-screen-model.ts — Finance mở thẳng tab Vận hành thương mại → Tổng quan, HTML không có nội dung tab đó; People → Không có quyền.
 // Tab Vận hành thương mại có tab con theo nguồn tăng trưởng (?source=). Link cũ hồ sơ khách /customers/<id> chuyển về đây ([customerId]/page.tsx).
 
@@ -119,6 +122,13 @@ async function TabBody({
         viewer.canManage ? loadClientsFormLookups(session, spaceId) : Promise.resolve(null),
       ]);
       return <ClientsInfoTab spaceId={spaceId} customers={rows} info={info} canManage={viewer.canManage} people={lookups?.people ?? []} />;
+    }
+    if (tab === "links") {
+      // OGS-271: phải chọn 1 khách mới hiện bảng (không có "Tất cả"); khách ngoài phạm vi / đã xoá → Không có quyền. Dòng Internal cắt ở máy chủ.
+      if (customerId && !rows.some((r) => r.id === customerId)) return <ScreenForbidden />;
+      const data = customerId ? await loadCustomerWorkingLinks(session, spaceId, rows, customerId) : null;
+      if (customerId && !data) return <ScreenForbidden />;
+      return <ClientsLinksTab spaceId={spaceId} customers={rows} data={data} />;
     }
     if (tab === "catalog") {
       if (customerId && !rows.some((r) => r.id === customerId)) return <ScreenForbidden />;
