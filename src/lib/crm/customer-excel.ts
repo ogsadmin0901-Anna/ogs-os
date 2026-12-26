@@ -37,6 +37,11 @@ export const EXPORT_EXTRA_HEADERS = {
   received: "Đã thu",
   outstanding: "Còn phải thu",
   budget: "Ngân sách",
+  // OGS-299: cột của bảng tab Danh sách (chỉ có khi người xuất tick trong hộp Xuất Excel) — file nhập lại thì bỏ qua lặng lẽ.
+  status: "Trạng thái",
+  industry: "Ngành",
+  brands: "Số nhãn",
+  projects: "Số dự án đang chạy",
 } as const;
 
 export type ExportMoneyColumn = "contractValue" | "received" | "outstanding" | "budget";

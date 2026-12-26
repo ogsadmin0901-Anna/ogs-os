@@ -258,6 +258,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chonItNhatKhach: "Chọn ít nhất 1 khách",
   chonItNhatViec: "Chọn ít nhất 1 việc",
   chonItNhatViecDe: "Chọn ít nhất 1 việc để tạo",
+  chonItNhatCotDeXuat: "Chọn ít nhất 1 cột để xuất",
+  chonItNhatTrangThaiKhachDeXuat: "Chọn ít nhất 1 trạng thái khách để xuất",
   chonKhachHang: "Chọn khách hàng",
   chonKyDoTuDen: "Chọn kỳ đo (từ – đến)",
   chonLyDoThatBai: "Chọn lý do thất bại cho khách không có nhu cầu",
