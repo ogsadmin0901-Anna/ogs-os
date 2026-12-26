@@ -17,11 +17,14 @@ import { loadCustomerPolicy, type SpaceCustomerPolicy } from "@/lib/crm/customer
 import { humanUserWhere } from "@/lib/system-users";
 import { loadCustomerMoneyTotals, viewerCanSeeMoney } from "@/lib/crm/customer-money";
 import { CUSTOMER_REASSIGN_DENIED, customerDeniedMessage, defaultCustomerOwner, isOwnerChange } from "@/lib/crm/customer-permissions";
+import { CLIENT_STATUSES, CLIENT_STATUS_LABELS } from "@/lib/crm/client-status-model";
+import { loadClientListRows } from "@/lib/crm/clients-screen-server";
+import type { ClientListRow } from "@/lib/crm/clients-screen-model";
+import { exportColumnCatalog, needsListStats, pickExportColumns, type ExportColumnOption } from "@/lib/crm/customer-export-model";
 import {
-  CUSTOMER_COLUMNS,
   duplicateRowName,
-  EXPORT_EXTRA_HEADERS,
   EXPORT_MAX_ROWS,
+  type ExportMoneyColumn,
   exportMoneyColumns,
   guardExistingRows,
   IMPORT_CELL_MAX,
@@ -318,19 +321,60 @@ export interface CustomerExport {
   truncated: boolean;
 }
 
-/** Dữ liệu file xuất — `customerIds` = các khách đang hiện theo bộ lọc (null = tất cả). */
-export async function exportCustomers(spaceId: string, customerIds: string[] | null): Promise<CustomerExport> {
+/** Cột người xuất chọn được trong hộp Xuất Excel (OGS-299) — cột tiền theo quyền như file xuất. */
+async function loadExportCatalog(sid: string, userId: string) {
+  const [fields, canSeeMoney] = await Promise.all([
+    db.customField.findMany({ where: { spaceId: sid, entity: "customer" }, select: { id: true, name: true, type: true }, orderBy: { sortOrder: "asc" } }),
+    viewerCanSeeMoney(userId),
+  ]);
+  const moneyColumns = exportMoneyColumns(canSeeMoney);
+  return { fields, canSeeMoney, moneyColumns, catalog: exportColumnCatalog({ customFields: fields, moneyColumns }) };
+}
+
+/** Danh mục cột cho hộp Xuất Excel của tab Khách hàng > Danh sách (OGS-299). */
+export async function getCustomerExportColumns(spaceId: string): Promise<ExportColumnOption[]> {
+  const session = await requireAuth();
+  const sid = await assertSpaceAccess(session, spaceId, "customer.export");
+  await requireCrmSpace(sid);
+  return (await loadExportCatalog(sid, session.user.id)).catalog;
+}
+
+const exportOptionsSchema = z
+  .object({
+    columns: z.array(z.string().min(1).max(60)).max(300).optional(),
+    statuses: z.array(z.enum(CLIENT_STATUSES)).max(CLIENT_STATUSES.length).optional(),
+  })
+  .optional();
+
+/**
+ * Dữ liệu file xuất — `customerIds` = các khách đang hiện theo bộ lọc / ô Tìm (null = tất cả).
+ * OGS-299: `options.columns` = khoá cột đã tick trong hộp Xuất Excel (thiếu = bố cục file cũ); `options.statuses` = trạng thái khách đã tick
+ * (thiếu = mọi trạng thái).
+ */
+export async function exportCustomers(
+  spaceId: string,
+  customerIds: string[] | null,
+  options?: { columns?: string[]; statuses?: string[] },
+): Promise<CustomerExport> {
   const session = await requireAuth();
   const sid = await assertSpaceAccess(session, spaceId, "customer.export");
   await requireCrmSpace(sid);
   const ids = customerIds === null ? null : parseInput(z.array(z.string().min(1).max(40)).max(EXPORT_MAX_ROWS + 1), customerIds);
+  const opts = parseInput(exportOptionsSchema, options);
+  if (opts?.columns && opts.columns.length === 0) throw new ActionError("Chọn ít nhất 1 cột để xuất");
+  if (opts?.statuses && opts.statuses.length === 0) throw new ActionError("Chọn ít nhất 1 trạng thái khách để xuất");
 
-  const [customers, fields, metrics] = await Promise.all([
+  const [customers, { fields, canSeeMoney, moneyColumns, catalog }, metrics] = await Promise.all([
     db.crmCustomer.findMany({
       // OGS-174: chỉ khách người xuất mở được (Manager / Staff: khách team mình hoặc mình phụ trách; People: không khách nào).
-      where: { AND: [{ spaceId: sid, ...(ids ? { id: { in: ids } } : {}) }, customerViewWhere(session.user.workScope)] },
+      where: {
+        AND: [
+          { spaceId: sid, ...(ids ? { id: { in: ids } } : {}), ...(opts?.statuses ? { status: { in: opts.statuses } } : {}) },
+          customerViewWhere(session.user.workScope),
+        ],
+      },
       select: {
-        id: true, code: true, name: true, phone: true, email: true, company: true, address: true, province: true, tags: true, notes: true, createdAt: true,
+        id: true, code: true, name: true, status: true, phone: true, email: true, company: true, address: true, province: true, tags: true, notes: true, createdAt: true,
         leadSource: { select: { name: true } },
         owner: { select: { username: true } },
         customFieldValues: { select: { customFieldId: true, value: true } },
@@ -338,40 +382,56 @@ export async function exportCustomers(spaceId: string, customerIds: string[] | n
       orderBy: { createdAt: "desc" },
       take: EXPORT_MAX_ROWS + 1,
     }),
-    db.customField.findMany({ where: { spaceId: sid, entity: "customer" }, select: { id: true, name: true, type: true }, orderBy: { sortOrder: "asc" } }),
+    loadExportCatalog(sid, session.user.id),
     getCustomerListMetrics(sid),
   ]);
+  const columns = pickExportColumns(catalog, opts?.columns ?? null);
+  if (columns.length === 0) throw new ActionError("Chọn ít nhất 1 cột để xuất");
   const truncated = customers.length > EXPORT_MAX_ROWS;
   const shown = customers.slice(0, EXPORT_MAX_ROWS);
   // OGS-170: Giá trị HĐ luôn có; Đã thu / Còn phải thu / Ngân sách chỉ khi có quyền money.collected.view (không có quyền → không có cột).
-  const canSeeMoney = await viewerCanSeeMoney(session.user.id);
-  const moneyColumns = exportMoneyColumns(canSeeMoney);
-  const money = await loadCustomerMoneyTotals(shown.map((c) => c.id), canSeeMoney);
-  const headers = [
-    ...CUSTOMER_COLUMNS.map((c) => c.header),
-    ...fields.map((f) => f.name),
-    EXPORT_EXTRA_HEADERS.createdAt,
-    EXPORT_EXTRA_HEADERS.openDeals,
-    ...moneyColumns.map((k) => EXPORT_EXTRA_HEADERS[k]),
-  ];
+  const money = moneyColumns.some((k) => columns.some((c) => c.key === k))
+    ? await loadCustomerMoneyTotals(shown.map((c) => c.id), canSeeMoney)
+    : new Map<string, unknown>();
+  // OGS-299: Ngành / Số nhãn / Số dự án đang chạy — cùng cách đếm với bảng tab Danh sách (truy vấn gộp), chỉ khi có tick các cột này.
+  const stats = needsListStats(columns)
+    ? new Map((await loadClientListRows(session, shown.map((c) => ({ id: c.id, name: c.name, code: c.code, status: c.status, pic: null, firstBrandId: null })))).map((r) => [r.id, r]))
+    : new Map<string, ClientListRow>();
+  const fieldById = new Map(fields.map((f) => [f.id, f]));
   const fmtDate = (d: Date) => new Date(d.getTime() + 7 * 3_600_000).toISOString().slice(0, 10).split("-").reverse().join("/");
   const cfCell = (type: string, v: string) => (type === "DATE" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split("-").reverse().join("/") : type === "CHECKBOX" ? (v === "true" ? "Có" : "Không") : v);
   const rows = shown.map((c) => {
     const m = metrics.byCustomer[c.id];
     const cash = money.get(c.id) as Partial<Record<(typeof moneyColumns)[number], number | null>> | undefined;
     const values = new Map(c.customFieldValues.map((v) => [v.customFieldId, v.value]));
-    const std: Record<string, string> = {
-      code: c.code ?? "", name: c.name, phone: c.phone ?? "", email: c.email ?? "", company: c.company ?? "", address: c.address ?? "", province: c.province ?? "",
-      source: c.leadSource?.name ?? "", owner: c.owner?.username ?? "",
-      tags: c.tags ?? "", notes: c.notes ?? "",
+    const st = stats.get(c.id);
+    const cell = (key: string): string | number => {
+      switch (key) {
+        case "code": return c.code ?? "";
+        case "name": return c.name;
+        case "status": return CLIENT_STATUS_LABELS[c.status] ?? c.status;
+        case "phone": return c.phone ?? "";
+        case "email": return c.email ?? "";
+        case "company": return c.company ?? "";
+        case "address": return c.address ?? "";
+        case "province": return c.province ?? "";
+        case "source": return c.leadSource?.name ?? "";
+        case "owner": return c.owner?.username ?? "";
+        case "tags": return c.tags ?? "";
+        case "notes": return c.notes ?? "";
+        case "industry": return st?.industries.join(", ") ?? "";
+        case "brands": return st?.brandCount ?? 0;
+        case "projects": return st?.runningProjectCount ?? 0;
+        case "createdAt": return fmtDate(c.createdAt);
+        case "openDeals": return m?.openDeals ?? 0;
+      }
+      if (key.startsWith("cf:")) {
+        const f = fieldById.get(key.slice(3));
+        return f ? cfCell(f.type, values.get(f.id) ?? "") : "";
+      }
+      return cash?.[key as ExportMoneyColumn] ?? "";
     };
-    return [
-      ...CUSTOMER_COLUMNS.map((col) => std[col.key]),
-      ...fields.map((f) => cfCell(f.type, values.get(f.id) ?? "")),
-      fmtDate(c.createdAt),
-      m?.openDeals ?? 0,
-      ...moneyColumns.map((k) => cash?.[k] ?? ""),
-    ];
+    return columns.map((col) => cell(col.key));
   });
-  return { headers, rows, truncated };
+  return { headers: columns.map((c) => c.header), rows, truncated };
 }
