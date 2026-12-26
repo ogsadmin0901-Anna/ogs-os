@@ -27,6 +27,7 @@ import { useDealWonFollowUp, WonProjectDialog, type WonProjectValues } from "@/c
 import { vnToday } from "@/lib/calendar-time";
 import { StatusDot } from "@/components/crm/status-chip";
 import { useTranslations } from "next-intl";
+import { useProfileStatusText } from "@/components/crm/use-profile-status-text";
 import { useFormat } from "@/components/i18n/use-format";
 
 // Lazy: panel kéo @tiptap — chỉ tải khi mở 1 deal.
@@ -73,6 +74,8 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
   canCreateDeal: boolean;
 }) {
   const t = useTranslations("components.spaces.pipelineBoard");
+  // OGS-288: tên nhóm trạng thái chuẩn chưa đổi (Pitching…) hiện tiếng Việt; tên đã đổi giữ nguyên. Chỉ đổi chữ hiển thị.
+  const statusText = useProfileStatusText();
   const fmt = useFormat();
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -389,7 +392,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
                   on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-700",
                 )}>
                 <StatusDot color={stage.color} />
-                {t("chipTrangThai", { name: stage.name, count: stage.deals.length })}
+                {t("chipTrangThai", { name: statusText(stage.name), count: stage.deals.length })}
               </button>
             );
           })}
@@ -455,7 +458,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
                 <div className="flex items-center gap-2">
                   {/* Chấm màu cột = màu stage, cùng màu chip trạng thái (OGS-124). */}
                   <StatusDot color={stage.color} />
-                  <span className="text-[13px] font-bold text-slate-800 truncate">{stage.name}</span>
+                  <span className="text-[13px] font-bold text-slate-800 truncate">{statusText(stage.name)}</span>
                   <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-200/70 px-1.5 text-[10px] font-bold text-slate-500">{stage.deals.length}</span>
                 </div>
                 {/* Tổng tiền cột: Dự kiến = Σ giá trị deal. */}
@@ -579,7 +582,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
       {wonFor && (
         <WonProjectDialog
           dealTitle={wonFor.title}
-          stageName={wonFor.stageName}
+          stageName={statusText(wonFor.stageName)}
           members={members}
           defaultOwnerId={wonFor.customerOwnerId}
           today={vnToday()}
@@ -592,7 +595,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
       {lossFor && (
         <DealLossDialog
           dealTitle={lossFor.title}
-          stageName={lossFor.stageName}
+          stageName={statusText(lossFor.stageName)}
           saving={lossSaving}
           onCancel={() => setLossFor(null)}
           onConfirm={(reason) => void confirmLoss(reason)}
@@ -629,7 +632,7 @@ export function PipelineBoard({ stages, members, epics = [], workItemTypes = [],
               members={members}
               epics={epics}
               workItemTypes={workItemTypes}
-              stages={stageList}
+              stages={stageList.map((st) => ({ ...st, name: statusText(st.name) }))}
               customers={customers}
               spaceId={spaceId}
               spaceKey={spaceKey}

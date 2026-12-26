@@ -21,16 +21,16 @@ import { ACCOUNT_MENU_SHORTCUTS, shortcutAction } from "./shell-ux-model";
 
 // OGS-214 — khung V6.3 · 01: menu Account, thanh tab Lịch / Chấm công & OT / Gửi góp ý.
 
-const COMMON = ["profile", "appearance", "language", "notifications", "shortcuts", "help", "logout"];
+const COMMON = ["profile", "appearance", "notifications", "shortcuts", "help", "logout"];
 
-test("AC1: menu Account có 7 mục chung đúng thứ tự; mục thêm của vai nằm sau Phím tắt, trước Trợ giúp", () => {
+test("AC1 (OGS-288: bỏ Ngôn ngữ): menu Account có 6 mục chung đúng thứ tự; mục thêm của vai nằm sau Phím tắt, trước Trợ giúp", () => {
   assert.deepEqual([...ACCOUNT_COMMON], COMMON);
-  assert.deepEqual(accountMenuItems("ceo"), ["profile", "appearance", "language", "notifications", "shortcuts", "company-settings", "help", "logout"]);
-  assert.deepEqual(accountMenuItems("mgr"), ["profile", "appearance", "language", "notifications", "shortcuts", "my-team", "help", "logout"]);
-  assert.deepEqual(accountMenuItems("ppl"), ["profile", "appearance", "language", "notifications", "shortcuts", "staff-accounts", "help", "logout"]);
+  assert.deepEqual(accountMenuItems("ceo"), ["profile", "appearance", "notifications", "shortcuts", "company-settings", "help", "logout"]);
+  assert.deepEqual(accountMenuItems("mgr"), ["profile", "appearance", "notifications", "shortcuts", "my-team", "help", "logout"]);
+  assert.deepEqual(accountMenuItems("ppl"), ["profile", "appearance", "notifications", "shortcuts", "staff-accounts", "help", "logout"]);
 });
 
-test("AC5: Commercial Staff, Finance và người chưa có vai V6.3 chỉ thấy 7 mục chung", () => {
+test("AC5: Commercial Staff, Finance và người chưa có vai V6.3 chỉ thấy 6 mục chung", () => {
   for (const role of ["staff", "fin", null] as const) assert.deepEqual(accountMenuItems(role), COMMON, String(role));
 });
 
