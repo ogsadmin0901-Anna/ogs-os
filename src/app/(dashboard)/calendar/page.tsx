@@ -38,6 +38,7 @@ import { parseCalendarView } from "@/lib/app-shell/v63-frame-model";
 import { requireCalendarAccess } from "@/lib/time-block-access";
 import { loadCalendarW14 } from "@/lib/calendar-w14/calendar-w14-server";
 import { monthRange } from "@/lib/calendar-w14/calendar-w14-model";
+import { clampStartDate } from "@/lib/company-start";
 import { googleConfig } from "@/lib/google/config";
 import { googleAccountEmail } from "@/lib/google/account";
 import { CalendarW14View } from "@/components/calendar/w14/calendar-w14-view";
@@ -126,7 +127,8 @@ const VIEW_DESCRIPTION = (t: Translate): Record<PageView, string> => ({
  */
 async function CalendarW14Tab({ date, today }: { date: string; today: string }) {
   const t = await getTranslations("app.dashboard.calendar.page");
-  const range = monthRange(date);
+  // OGS-286: link cũ trỏ tháng trước 01/2026 → mở tháng 01/2026.
+  const range = monthRange(clampStartDate(date));
   const session = await requireAuth();
   const [loaded, email] = await Promise.all([
     requireCalendarAccess()

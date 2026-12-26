@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { finCreatorItemWhere } from "@/lib/tasks/fin-creator-model";
+import { isSelectableYear, selectableYears } from "@/lib/company-start";
 
 // Mẫu space "HR & FIN" (OGS-148) — luật THUẦN (không import db), dùng chung server + client. Test: hr-fin-model.test.ts.
 // Space HR_FIN: việc vận hành Nhân sự / Tài chính, luôn Riêng tư (chỉ Admin hệ thống + thành viên), agent / MCP không bao giờ đọc,
@@ -180,12 +181,18 @@ export function formatPeriodKey(key: string | null | undefined): string {
   return key;
 }
 
-/** Lựa chọn kỳ cho ô chọn Quý / Năm quanh năm của `todayYmd` (năm trước → năm sau; Năm: ±2). Tháng dùng ô chọn tháng. */
+/**
+ * Lựa chọn kỳ cho ô chọn Quý / Năm quanh năm của `todayYmd` (năm trước → năm sau; Năm: ±2), không có năm trước 2026 (OGS-286).
+ * Tháng dùng ô chọn tháng.
+ */
 export function periodKeyChoices(type: "QUARTER" | "YEAR", todayYmd: string): string[] {
   const year = Number(todayYmd.slice(0, 4));
-  if (type === "YEAR") return [year - 2, year - 1, year, year + 1, year + 2].map(String);
-  return [year - 1, year, year + 1].flatMap((y) => [1, 2, 3, 4].map((q) => `${y}-Q${q}`));
+  if (type === "YEAR") return selectableYears([year - 2, year - 1, year, year + 1, year + 2]).map(String);
+  return selectableYears([year - 1, year, year + 1]).flatMap((y) => [1, 2, 3, 4].map((q) => `${y}-Q${q}`));
 }
+
+/** Kỳ ("YYYY-MM" / "YYYY-Qn" / "YYYY") được hiện trong ô lọc Kỳ: từ 2026 (OGS-286 — kỳ cũ là dữ liệu thử, vẫn giữ ở việc). */
+export const isSelectablePeriodKey = (key: string): boolean => isSelectableYear(Number(key.slice(0, 4)));
 
 /** Kỳ của việc so sánh được để xếp (key cùng dạng "YYYY…" → xếp chữ là đúng thứ tự thời gian trong cùng loại). */
 export function comparePeriodKeys(a: string, b: string): number {

@@ -82,6 +82,8 @@ test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có tr�
   assert.equal(contractStatusOfCode("XYZ"), null);
 });
 
+const pick = (f: { from: string; to: string }) => [f.from, f.to];
+
 test("parseFinanceFilters: From–To mặc định tháng hiện tại (giờ VN), ngày sai bị bỏ, đảo ngược thì đổi chỗ; Status chỉ nhận mã của tab", () => {
   assert.deepEqual(currentMonthRange(NOW), { from: "2026-12-01", to: "2026-12-31" });
   assert.deepEqual(currentMonthRange(new Date("2027-01-31T18:00:00.000Z")), { from: "2027-02-01", to: "2027-02-28" });
@@ -94,6 +96,9 @@ test("parseFinanceFilters: From–To mặc định tháng hiện tại (giờ VN
   assert.equal(parseFinanceFilters({ status: "PAID" }, { tab: "bank", sub: null }, NOW).status, null);
   assert.equal(parseFinanceFilters({ client: "x y!" }, inv, NOW).client, null);
   assert.equal(parseFinanceFilters({ from: "2026-02-30" }, inv, NOW).from, "2026-12-01");
+  // OGS-286: không lọc trước 01/01/2026 — đầu Từ kéo lên mốc; khoảng trọn trước mốc → tháng 01/2026.
+  assert.deepEqual(pick(parseFinanceFilters({ from: "2025-11-01", to: "2026-02-10" }, inv, NOW)), ["2026-01-01", "2026-02-10"]);
+  assert.deepEqual(pick(parseFinanceFilters({ from: "2025-01-01", to: "2025-03-31" }, inv, NOW)), ["2026-01-01", "2026-01-31"]);
   assert.equal(isYmd("2028-02-29"), true);
   assert.equal(isYmd("2027-02-29"), false);
 });

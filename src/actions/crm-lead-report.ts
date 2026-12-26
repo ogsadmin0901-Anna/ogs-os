@@ -10,6 +10,7 @@ import { vnToday, vnYmd, type Ymd } from "@/lib/calendar-time";
 import { bucketOf } from "@/lib/sales/report-buckets";
 import { personColor } from "@/lib/crm/lead-sources";
 import { phaseOf, type LeadPhase } from "@/lib/crm/lead-phase";
+import { clampStartYear } from "@/lib/company-start";
 import {
   assembleLeadReport,
   isLeadPeriod,
@@ -149,7 +150,9 @@ export async function getLeadReport(
   filters: LeadReportFilters,
 ): Promise<LeadReport & { years: number[]; customersWithoutDeal: number; services: LeadServiceOption[] }> {
   const access = await requireSales(spaceId);
-  const f = parseInput(filtersSchema, filters) as LeadReportFilters;
+  const parsed = parseInput(filtersSchema, filters) as LeadReportFilters;
+  // OGS-286: không xem năm trước 2026 (deal cũ là dữ liệu thử — vẫn trong DB).
+  const f: LeadReportFilters = { ...parsed, year: clampStartYear(parsed.year) };
   const today = vnToday();
   const range = leadReportRange(f, today) ?? leadRange(Number(today.slice(0, 4)), "year", today)!;
   const [items, entities, oldest, customersWithoutDeal, services] = await Promise.all([
@@ -177,7 +180,8 @@ export async function getLeadReport(
     people: entities.people,
   });
   const thisYear = Number(today.slice(0, 4));
-  const firstYear = Math.max(2000, Math.min(thisYear, oldest ? Number(vnYmd(oldest.leadDate ?? oldest.createdAt).slice(0, 4)) : thisYear, f.year));
+  // Ô Năm: từ năm của deal cũ nhất tới năm nay, nhưng không trước 2026 (OGS-286 — luôn ẩn năm cũ kể cả khi có deal cũ).
+  const firstYear = clampStartYear(Math.min(thisYear, oldest ? Number(vnYmd(oldest.leadDate ?? oldest.createdAt).slice(0, 4)) : thisYear, f.year));
   const years = Array.from({ length: thisYear - firstYear + 1 }, (_, i) => thisYear - i);
   return { ...report, years, customersWithoutDeal, services };
 }

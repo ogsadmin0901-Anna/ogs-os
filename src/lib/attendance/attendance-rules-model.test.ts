@@ -159,6 +159,8 @@ test("ngày lễ: Đã xác nhận phải có ngày (lỗi ở ô Ngày); Chưa 
   assert.equal((parseHolidayInput({ name: "X", status: "maybe", date: "2027-02-03" }) as { field: string }).field, "status");
   assert.equal((parseHolidayInput({ name: "X", status: "unconfirmed", date: null }) as { field: string }).field, "year");
   assert.deepEqual(holidayYearOptions([2027, 2027], 2026), [2026, 2027]);
+  // OGS-286: năm trước 2026 không hiện kể cả khi bảng có ngày lễ năm đó (dữ liệu thử vẫn giữ).
+  assert.deepEqual(holidayYearOptions([2023, 2025, 2026], 2026), [2026, 2027]);
 });
 
 test("AC6: chỉ CEO, Nhân sự, Tài chính & Nhân sự sửa được; máy chủ kiểm quyền TRƯỚC khi ghi", () => {

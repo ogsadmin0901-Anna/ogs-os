@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { currentVnMonth } from "@/lib/attendance/attendance-model";
+import { clampStartYear } from "@/lib/company-start";
 import { ATTENDANCE_SETTINGS_ID, loadAttendanceSettings } from "@/lib/attendance/attendance-config";
 import { OtError, canEditAttendanceSettings, canViewOtReport } from "@/lib/attendance/ot-model";
 import type { OtActor } from "@/lib/attendance/ot-server";
@@ -69,13 +70,13 @@ export async function saveAttendanceSettings(actor: OtActor, body: unknown): Pro
   return getAttendanceSettings(actor);
 }
 
-/** ?year= → năm 2000–2100; trống → năm nay (giờ VN); sai → 400. */
+/** ?year= → năm 2000–2100; trống → năm nay (giờ VN); sai → 400; năm trước 2026 (link cũ) → 2026 (OGS-286). */
 function parseYear(raw: string | null | undefined, now: Date): number {
   const v = (raw ?? "").trim();
-  if (!v) return currentVnMonth(now).year;
+  if (!v) return clampStartYear(currentVnMonth(now).year);
   const n = /^\d{4}$/.test(v) ? Number(v) : NaN;
   if (!(n >= HOLIDAY_YEAR_MIN && n <= HOLIDAY_YEAR_MAX)) throw bad("holiday_invalid", RULES_MSG.holidayYearInvalid);
-  return n;
+  return clampStartYear(n);
 }
 
 /** Ngày nghỉ lễ của 1 năm + năm để lọc + công chuẩn 12 tháng theo quy tắc đang lưu. */

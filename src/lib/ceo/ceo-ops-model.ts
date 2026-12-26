@@ -17,6 +17,7 @@
 //  - Ngân sách: ngân sách đã duyệt của mọi kỳ (tháng) trong năm; Đã chi: yêu cầu "Được chi" của các ngân sách đó.
 
 import { addDays, isYmd, type Ymd } from "@/lib/calendar-time";
+import { COMPANY_START_YEAR, clampStartMonth, selectableYears } from "@/lib/company-start";
 import { CONTRACT_STATUSES, CONTRACT_STATUS_CODE, type ContractStatus } from "@/lib/finance/finance-catalog";
 import { legCountsAsReceived, withVat } from "@/lib/finance/finance-formulas";
 
@@ -64,8 +65,17 @@ export const isYear = (v: string): boolean => YEAR_RE.test(v) && Number(v) >= 20
 export const periodYear = (period: string): string => period.slice(0, 4);
 
 /**
+ * Kỳ không trước 2026 (OGS-286 — link cũ): cả năm trước 2026 → cả năm 2026; tháng trước 01/2026 → Tháng 01/2026 (kỳ đầu tiên hợp lệ).
+ * Chuỗi khác (vd "" khi breadcrumb không có hôm nay) giữ nguyên.
+ */
+export function clampPeriod(period: string): string {
+  if (isYear(period)) return Number(period) < COMPANY_START_YEAR ? String(COMPANY_START_YEAR) : period;
+  return isMonth(period) ? clampStartMonth(period) : period;
+}
+
+/**
  * Đọc URL. ?month=YYYY-MM → tháng đó; không có tháng mà ?year=YYYY → cả năm. Thiếu / sai → tháng chứa `today`; link cũ của OGS-36
- * (?from=YYYY-MM-DD) → tháng của ngày đó. Trạng thái lạ → mọi trạng thái. Thẻ lạ → không mở danh sách.
+ * (?from=YYYY-MM-DD) → tháng của ngày đó. Kỳ trước 2026 → clampPeriod. Trạng thái lạ → mọi trạng thái. Thẻ lạ → không mở danh sách.
  */
 export function parseOpsQuery(params: RawParams, today: Ymd): OpsQuery {
   const rawMonth = first(params.month);
@@ -79,7 +89,7 @@ export function parseOpsQuery(params: RawParams, today: Ymd): OpsQuery {
         ? legacyFrom.slice(0, 7)
         : today.slice(0, 7);
   const card = first(params.card);
-  return { month, status: contractStatusFromCode(first(params.status)), card: isOpsCard(card) ? card : null };
+  return { month: clampPeriod(month), status: contractStatusFromCode(first(params.status)), card: isOpsCard(card) ? card : null };
 }
 
 /** Link tab Điều hành giữ kỳ (?month= hoặc ?year= khi cả năm) + trạng thái (+ thẻ). */
@@ -108,13 +118,16 @@ export function shiftMonth(month: string, delta: number): string {
   return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
 }
 
-/** Lựa chọn ô Năm: năm nay lùi tới 2 năm trước (mới nhất trước); năm đang chọn ngoài khoảng vẫn có. */
+/**
+ * Lựa chọn ô Năm: năm nay lùi tới 2 năm trước (mới nhất trước); năm đang chọn ngoài khoảng vẫn có. Không có năm trước 2026 (OGS-286),
+ * kể cả năm đang chọn.
+ */
 export function yearOptions(today: Ymd, selected: string): string[] {
   const year = Number(today.slice(0, 4));
   const out = [year, year - 1, year - 2].map(String);
   const sel = periodYear(selected);
   if (isYear(sel) && !out.includes(sel)) out.push(sel);
-  return out.sort().reverse();
+  return selectableYears(out).sort().reverse();
 }
 
 /** Lựa chọn ô Tháng của năm `year`: "YYYY" (Cả năm) đứng đầu, rồi Tháng 01 → 12. */

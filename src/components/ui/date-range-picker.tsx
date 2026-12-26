@@ -4,10 +4,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
+import { startFloor } from "@/lib/company-start";
 
 // Chọn khoảng ngày bằng lịch (2 tháng cạnh nhau): bấm ngày bắt đầu rồi ngày kết thúc (rê chuột xem trước khoảng),
 // hoặc gõ vào 2 ô Từ / Đến; "Áp dụng" mới gửi ra ngoài. Cột trái (tuỳ chọn) = các mốc chọn nhanh của nơi dùng.
 // Ngày "YYYY-MM-DD", tuần bắt đầu thứ Hai. Esc / bấm ra ngoài để đóng.
+// OGS-286: mốc nhỏ nhất không sớm hơn 01/01/2026 (COMPANY_START_DATE); không lùi lịch về tháng trước mốc đó.
 
 type Ymd = string;
 
@@ -96,7 +98,7 @@ function MonthGrid({ y, m, start, end, hover, min, max, onPick, onHover }: {
   );
 }
 
-export function DateRangePicker({ from, to, onApply, shortcuts = [], active = false, maxDays, min = "2000-01-01", max = "2100-12-31", label, reversedMessage, months = 2 }: {
+export function DateRangePicker({ from, to, onApply, shortcuts = [], active = false, maxDays, min: minProp, max = "2100-12-31", label, reversedMessage, months = 2 }: {
   from: Ymd;
   to: Ymd;
   onApply: (from: Ymd, to: Ymd) => void;
@@ -113,6 +115,7 @@ export function DateRangePicker({ from, to, onApply, shortcuts = [], active = fa
   months?: 1 | 2;
 }) {
   const t = useTranslations("components.ui.dateRangePicker");
+  const min = startFloor(minProp, "date");
   const [open, setOpen] = useState(false);
   const errorId = useId();
   const [start, setStart] = useState<Ymd | null>(from);
@@ -147,6 +150,8 @@ export function DateRangePicker({ from, to, onApply, shortcuts = [], active = fa
     const i = v.y * 12 + v.m + n;
     return { y: Math.floor(i / 12), m: ((i % 12) + 12) % 12 };
   });
+  // Tháng đang hiện bên trái đã là tháng của mốc nhỏ nhất (hoặc sớm hơn) → khoá nút lùi tháng.
+  const atMinMonth = view.y * 12 + view.m <= Number(min.slice(0, 4)) * 12 + Number(min.slice(5, 7)) - 1;
   const second = view.m === 11 ? { y: view.y + 1, m: 0 } : { y: view.y, m: view.m + 1 };
   const typed = (which: "start" | "end", v: string) => {
     if (which === "start") setStart(v || null); else setEnd(v || null);
@@ -209,7 +214,7 @@ export function DateRangePicker({ from, to, onApply, shortcuts = [], active = fa
               </label>
             </div>
             <div className="relative flex flex-col gap-4 md:flex-row md:gap-6">
-              <button type="button" aria-label={t("thangTruoc")} onClick={() => shift(-1)} className="absolute left-0 top-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><ChevronLeft size={16} /></button>
+              <button type="button" aria-label={t("thangTruoc")} disabled={atMinMonth} onClick={() => shift(-1)} className="absolute left-0 top-0 rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft size={16} /></button>
               <button type="button" aria-label={t("thangSau")} onClick={() => shift(1)} className="absolute right-0 top-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><ChevronRight size={16} /></button>
               <MonthGrid {...view} start={start} end={end} hover={hover} min={min} max={max} onPick={pick} onHover={setHover} />
               {months === 2 && (

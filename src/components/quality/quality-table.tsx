@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CustomSelect } from "@/components/custom-select";
+import { selectableYears } from "@/lib/company-start";
 import {
   Table,
   TableBody,
@@ -115,7 +116,8 @@ export function QualityTable({
   }
 
   const currentYear = new Date().getFullYear();
-  const years = Array.from({ length: 3 }, (_, i) => currentYear - i);
+  // OGS-286: không hiện năm trước 2026.
+  const years = selectableYears(Array.from({ length: 3 }, (_, i) => currentYear - i));
 
   // Sort by quality score descending for ranking
   const ranked = [...scorecard].sort((a, b) => b.qualityPercent - a.qualityPercent);
