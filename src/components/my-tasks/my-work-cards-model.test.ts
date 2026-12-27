@@ -116,6 +116,16 @@ test("upcomingDeadlines: từ hôm nay tới hết 7 ngày tới, bỏ việc xo
   assert.deepEqual(ids(upcomingDeadlines(entries, TODAY)), ["d0", "d7"]);
 });
 
+test("OGS-330: upcomingDeadlines theo bộ lọc của danh sách (keep) + bỏ việc đã lưu trữ", () => {
+  const entries = [
+    item("p1", { deadline: TODAY, priority: "HIGH" }),
+    item("p2", { deadline: "2026-12-10", priority: "MEDIUM" }),
+    item("arch", { deadline: "2026-12-09", archived: true }),
+  ];
+  assert.deepEqual(ids(upcomingDeadlines(entries, TODAY)), ["p1", "p2"]);
+  assert.deepEqual(ids(upcomingDeadlines(entries, TODAY, 7, (e) => e.priority !== "HIGH")), ["p2"]);
+});
+
 test("parseMyTasksPrefs: phạm vi không được phép → Của tôi; giá trị lạ → mặc định", () => {
   assert.deepEqual(parseMyTasksPrefs({ scope: "company", filters: { deadline: "today", status: "DONE", project: "p1" } }, ["mine"]), {
     scope: "mine",

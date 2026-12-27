@@ -5,7 +5,7 @@ import type { Ymd } from "@/lib/calendar-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRight, CheckCircle2, Plus } from "lucide-react";
+import { ArrowRight, CheckCircle2, Plus, X } from "lucide-react";
 import { ALL_WORK_PATH, allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { getMyTaskDayMarks, getMyTasks } from "@/actions/my-tasks";
 import { deleteMyTask, setMyTaskArchived } from "@/actions/my-task-archive";
@@ -24,7 +24,10 @@ import {
   groupByDay,
   mergePlanState,
   parsePlanPrefs,
+  planFacetKeep,
   planLoadOf,
+  planPrefsToSave,
+  planProgress,
   planRange,
   planStateFromParams,
   shiftAnchor,
@@ -202,7 +205,8 @@ function readPrefs(scopes: readonly MyWorkScope[]): MyPlanPrefs {
 
 function writePrefs(prefs: MyPlanPrefs) {
   try {
-    window.localStorage.setItem(MY_PLAN_PREFS_KEY, JSON.stringify(prefs));
+    // OGS-330: lọc ưu tiên không lưu — mở lại trang luôn bật đủ P0 / P1 / P2.
+    window.localStorage.setItem(MY_PLAN_PREFS_KEY, JSON.stringify(planPrefsToSave(prefs)));
   } catch {
     // Chặn lưu (chế độ riêng tư…) → chỉ nhớ trên URL.
   }
@@ -554,7 +558,12 @@ export function MyTasksView({
     () => buildFocus(filterByAssigneeKind(liveEntries, wk.kind, wk.kindOf), { viewerId: data.viewerId, now }),
     [liveEntries, wk.kind, wk.kindOf, data.viewerId, now],
   );
-  const upcoming = useMemo(() => upcomingDeadlines(entries, today), [entries, today]);
+  // OGS-330: thẻ "Hạn trong 7 ngày tới" theo cùng bộ lọc với danh sách chính (ưu tiên / Chờ người khác / Không gian / từ khoá; Người / Agent
+  // đã lọc ở `entries`) — thẻ không có việc mà danh sách không có.
+  const upcoming = useMemo(
+    () => upcomingDeadlines(entries, today, 7, planFacetKeep(filters, search)),
+    [entries, today, filters, search],
+  );
   // OGS-315: khung Lọc (máy tính) / tấm Lọc (điện thoại) — mục Việc Dev/Agent chỉ hiện khi người xem có bộ chuyển (Admin, hoặc có việc
   // Dev/Agent trong dữ liệu); Nhóm theo chỉ ở phạm vi khác Của tôi (máy tính: thêm chế độ Ngày).
   const kindVisible = wk.enabled && wk.switchVisible;
@@ -590,11 +599,12 @@ export function MyTasksView({
     [data.recentlyDone, wk.kind, devSpaceKey],
   );
 
-  // OGS-187: Không gian người xem thấy + số việc trong kỳ (không theo từ khoá tìm / ô Không gian / ô trạng thái).
+  // OGS-187: Không gian người xem thấy + số việc trong kỳ (không theo ô Không gian / ô trạng thái). OGS-330: cùng tập việc với danh sách
+  // chính (ưu tiên, Chờ người khác, từ khoá; Ngày: gồm việc chưa có hạn) → bấm 1 dòng thì ô Tất cả = số của dòng.
   const spaceRows = useMemo(() => data.spaces ?? [], [data.spaces]);
   const perSpace = useMemo(
-    () => spaceCounts(entries, { view: shownView, anchor: shownAnchor, now, priorities: filters.priorities }),
-    [entries, shownView, shownAnchor, now, filters.priorities],
+    () => spaceCounts(entries, { view: shownView, anchor: shownAnchor, now, priorities: filters.priorities, waiting: filters.waiting, search }),
+    [entries, shownView, shownAnchor, now, filters.priorities, filters.waiting, search],
   );
   const countOf = useCallback((key: PlanSpaceKey) => spaceCountOf(perSpace.byKey, key), [perSpace]);
   const groups = useMemo(() => groupBySpace(plan.entries, spaceRows, filters.workspace), [plan.entries, spaceRows, filters.workspace]);
@@ -1201,6 +1211,19 @@ export function MyTasksView({
             groupBy={desktopGroupByShown ? { value: groupBy, onChange: changeGroupBy } : null}
             onReset={resetFilterPanel}
           />
+          {/* OGS-330: đang lọc ưu tiên → chip rõ ràng, bấm × để bỏ lọc (bật đủ P0 / P1 / P2). */}
+          {filters.priorities.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setFilters((f) => ({ ...f, priorities: [] }))}
+              aria-label={tFilter("boLocUuTien", { name: filters.priorities.join(", ") })}
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-3 text-[12px] font-semibold text-blue-800 hover:bg-blue-100"
+              data-plan-priority-chip
+            >
+              {tMobile("chipUuTien", { name: filters.priorities.join(", ") })}
+              <X size={13} aria-hidden />
+            </button>
+          )}
         </div>
         {filtered && load.status === "ready" && (
           <button type="button" onClick={clearFilters} className="text-[12px] font-semibold text-blue-700 hover:underline">
@@ -1208,7 +1231,8 @@ export function MyTasksView({
           </button>
         )}
       </div>
-      <PlanProgress progress={plan.progress} load={planLoad} />
+      {/* OGS-330: tiến độ trên cùng số với ô Tất cả (Ngày: gồm việc chưa có hạn). */}
+      <PlanProgress progress={planProgress(cellCounts)} load={planLoad} />
       {desktopBody}
       {cappedNote}
       {load.status === "ready" && shownView === "day" && data.scope === "mine" && recentlyDone.length > 0 && !filtered && (
