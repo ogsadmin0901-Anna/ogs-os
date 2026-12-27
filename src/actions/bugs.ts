@@ -28,6 +28,7 @@ import { IN_DELIVERY } from "@/lib/intake";
 import { statusGateErrorOf } from "@/lib/work-item-status-gate";
 import { isDirectApprovalMove, taskReviewLockErrorOf } from "@/lib/task-review-gate";
 import { recordDirectCeoApproval } from "@/lib/task-approval-server";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 
 // Bug QMS (model Bug, khác work item loại Bug). Đọc (readableQmsWhere): bug thuộc space → thành viên space đó / ADMIN;
 // bug không thuộc space nào → mọi người đã đăng nhập (tracker QMS dùng chung).
@@ -74,6 +75,8 @@ async function syncLinkedItemStatus(session: AuthSession, workItemId: string, bu
   const moved = await db.workItem.updateMany({ where: { id: row.id, ...IN_DELIVERY }, data: { status: storyStatus } });
   // OGS-172: CEO / Quản trị đóng Bug → việc Chờ duyệt sang Hoàn thành → ghi dòng duyệt cấp 2.
   if (moved.count > 0 && isDirectApprovalMove(row.status, storyStatus)) await recordDirectCeoApproval([row], session.user.id);
+  // OGS-326: việc tạo từ góp ý Hoàn thành / mở lại theo bug → luồng trả lời góp ý (+ báo người gửi khi Xong).
+  if (moved.count > 0) await syncFeedbackThreadForWorkItems([row.id], session.user.id);
 }
 
 /** Id bug nếu người gọi xem được, ngược lại null (đọc: trả rỗng / null thay vì báo lỗi). */
