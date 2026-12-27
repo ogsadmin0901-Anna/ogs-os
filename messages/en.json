@@ -47,7 +47,7 @@
           "lichCuaBanSuKien": "Your calendar: events, invitations and task deadlines across all spaces",
           "capNhatTienDoCong": "Update task progress and daily reports in one place",
           "tienDoTuanCuaCa": "The whole team's weekly progress: who is on pace, who is at risk, who is behind",
-          "viecHanHomNayViec": "Tasks due today, overdue tasks and tasks awaiting your review in the spaces you belong to",
+          "viecHanHomNayViec": "One place to plan, execute and handle decisions.",
           "tongQuan1SanPham": "One product's week at a glance: what tasks, who is on them, how far along",
           "viecAgentDaLamXong": "Tasks the Agent has finished its part of and are waiting for you — longest waiting first",
           "khongTaiDuocTuanLam": "Couldn't load the work week",
@@ -615,7 +615,22 @@
         "xemPr": "View PR",
         "xemPrRepo": "PR {repo}",
         "xemPrAria": "View PR (opens a new tab): {title}",
-        "goiYDuyetCode": "Open the task to see the changes, then press Approve code"
+        "duyetMa": "Approve code",
+        "duyetMaAria": "Approve code: {title}",
+        "traSuaAria": "Request changes: {title}",
+        "duyetMaHoi": "Approve code?",
+        "duyetMaMoTa": "Merge the code of “{title}” into the development branch through the code review flow. Check the PR before approving.",
+        "daDuyetMa": "Code approved — merging: {title}",
+        "dangGop": "Approved — merging code into the development branch…",
+        "daGop": "Code merged into the development branch: {title}",
+        "daSangBuocKe": "Code approved — task moved to the next step: {title}",
+        "gopLau": "Code is still being merged — see the result in the task: {title}",
+        "xungDotTieuDe": "PR has conflicts — not merged into the development branch",
+        "xungDotMoTa": "Agent Dev is updating the branch. The task will come back to Pending approval for you to approve again.",
+        "xungDotToast": "PR has conflicts, not merged: {title}",
+        "daHieu": "Got it",
+        "daTraSuaMa": "Changes requested from Agent Dev: {title}",
+        "lyDoGoiYMa": "Describe what Agent Dev needs to fix"
       }
     },
     "branding": {
@@ -655,7 +670,7 @@
       "baoCaoTaiChinh": "Reports & Finance",
       "chiTiet": "Details",
       "spaces": "Spaces",
-      "viecCuaToi": "My work",
+      "viecCuaToi": "Tasks",
       "breadcrumb": "Breadcrumb",
       "quayLai": "Back",
       "dangTai": "Loading…",
@@ -708,7 +723,7 @@
       "danhSach": {
         "crm-customers": "Customers",
         "projects": "Projects",
-        "my-work": "My work",
+        "my-work": "Tasks",
         "ceo-list": "CEO overview"
       },
       "nhapDuAn": "Import projects",
@@ -5010,7 +5025,7 @@
         "huy": "Cancel",
         "dangXoa": "Deleting…",
         "chuaCoViecNao": "No tasks yet",
-        "viecDuocGiaoChoBan": "Tasks assigned to you will show here, sorted by deadline. Items awaiting your approval are under the “Awaiting my approval” button. Create a new task to get started.",
+        "viecDuocGiaoChoBan": "Tasks assigned to you will show here, sorted by deadline. Items awaiting your approval are in the Action inbox tab. Create a new task to get started.",
         "taoViec": "Create task",
         "daCoLoiKhiTai": "Something went wrong while loading the task list. Please try again in a few minutes.",
         "daTaoViec": "Task created",
@@ -5148,7 +5163,7 @@
       },
       "myWorkSections": {
         "nhomViec": "Work type",
-        "tasks": "My tasks",
+        "tasks": "Tasks",
         "ai": "AI needs me",
         "calendar": "Calendar",
         "kindTask": "Task",
@@ -5165,7 +5180,17 @@
         "buoc": "Step: {step}",
         "viecChoDuyet": "{count} items waiting for review",
         "choTu": "Waiting since {time}",
-        "viecCon": "Subtask"
+        "viecCon": "Subtask",
+        "duyet": "Approve",
+        "traSua": "Request changes",
+        "duyetAria": "Approve step {step}: {title}",
+        "traSuaAria": "Request changes on step {step}: {title}",
+        "duyetTieuDe": "Approve {step} — {title}",
+        "traSuaTieuDe": "Request changes on {step} — {title}",
+        "daDuyetBuoc": "{step} approved — task moved to the next step",
+        "daTraSuaBuoc": "Changes requested — {value}",
+        "buocDaDoi": "The task is no longer at this step — list reloaded",
+        "khongMoDuocBuoc": "Could not open this step — try again in a few minutes"
       },
       "myWorkFocus": {
         "nhomToday": "Today",
@@ -5328,9 +5353,12 @@
       "myWorkBlocks": {
         "nhomTheo": "Group by",
         "kieu": {
-          "space": "Area",
           "pic": "PIC",
-          "client": "Brand/Client"
+          "brand": "Brand",
+          "client": "Client",
+          "project": "Project",
+          "space": "Space",
+          "none": "No grouping"
         },
         "chuaGiao": "Unassigned",
         "chuaGanKhach": "No client",
@@ -5339,6 +5367,9 @@
         "quaHan": "{count} overdue",
         "thuGon": "Collapse {name}",
         "moRong": "Expand {name}",
+        "chuaGanNhan": "No brand",
+        "khongThuocDuAn": "No project",
+        "tatCaViec": "All tasks",
         "khoi": {
           "fin": "FIN",
           "client": "Client",
@@ -5364,6 +5395,73 @@
         "boLocUuTien": "Remove priority filter {name}",
         "chipNhomTheo": "Group by: {name}",
         "daXong": "Done ({count})"
+      },
+      "workV3": {
+        "tabsAria": "Tasks page",
+        "tabCongViec": "Tasks",
+        "tabHopXuLy": "Action inbox",
+        "viecMoi": "New task",
+        "cardsAria": "Numbers — click to filter the table",
+        "boLocThe": "Click again to clear the filter",
+        "card": {
+          "open": "Not done",
+          "overdue": "Overdue",
+          "waiting": "Waiting",
+          "done": "Done"
+        },
+        "cardHint": {
+          "open": "Includes waiting tasks",
+          "overdue": "By original deadline",
+          "waiting": "Waiting on others",
+          "done": "In the selected period"
+        },
+        "dangTai": "Loading…",
+        "chuaTaiDuoc": "Not loaded",
+        "timViec": "Search name, code, brand…",
+        "timViecAria": "Search tasks by name, code, brand, client, project (accents optional)",
+        "xoaTuKhoa": "Clear search",
+        "nhomTheoValue": "Group by {name}",
+        "boLoc": "Filters",
+        "cheDoXem": "View",
+        "mode": {
+          "list": "List",
+          "calendar": "Calendar"
+        },
+        "tienDo": {
+          "day": "Daily progress",
+          "week": "Weekly progress",
+          "month": "Monthly progress"
+        },
+        "tienDoValue": "{done}/{total} · {percent}%",
+        "nguyenTacTieuDe": "New principle",
+        "nguyenTacNoiDung": "The inbox is for decisions. The task list is for work to do. The calendar is another view of the same data.",
+        "bangViec": "Task table",
+        "col": {
+          "tick": "Done",
+          "ten": "Task",
+          "brand": "Brand",
+          "pic": "PIC",
+          "status": "Status",
+          "uuTien": "Priority",
+          "deadline": "Deadline",
+          "ma": "Task code"
+        },
+        "chuaGiao": "Unassigned",
+        "quaHan": "Overdue",
+        "moViec": "Open task {code}",
+        "soViecKhoi": "{shown} shown · {done} done",
+        "chuaCoNgay": "No date",
+        "chuaGanNhan": "No brand",
+        "khongThuocDuAn": "No project",
+        "tatCaViec": "All tasks",
+        "inbox": {
+          "locAria": "Filter action inbox",
+          "all": "All",
+          "approvals": "Awaiting approval",
+          "ai": "AI needs action",
+          "trongTieuDe": "Nothing waiting for you",
+          "trongGoiY": "Items waiting for your approval and AI work that needs you will show up here."
+        }
       }
     },
     "notifications": {
@@ -13840,7 +13938,7 @@
     },
     "nav": {
       "label": {
-        "my-work": "My work",
+        "my-work": "Tasks",
         "crm": "Customers",
         "projects": "Projects & Tasks",
         "ceo": "CEO overview",
@@ -16132,7 +16230,6 @@
     "maMucChoDuyetKhongHopLe": "Invalid approval item ID",
     "mucDaDuocNguoiKhacXuLy": "This item was already handled by someone else or its status changed — reload the list",
     "buocDuyetDeTrinhKhongCoTraSua": "The Approve-to-submit step has no Request changes — open details to edit the draft directly",
-    "duyetCodePhaiMoViec": "Code review must be done in the task — open it to see the changes, then press Approve code",
     "nhapTenViecQuick": "Enter the task name.",
     "viecCuaKhachCanFormDayDu": "Client tasks need a Client and a Brand — click “Open full form” to create it",
     "chiBoTickDuocViecHoanThanh": "Only Done tasks can be unticked — reload the page",

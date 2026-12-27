@@ -11,8 +11,11 @@ import {
   approvalsEntryVisible,
   budgetWaitsFor,
   canRequestChangesAt,
+  codeMergeOutcome,
+  codeReviewAiKeyOf,
   codeReviewItemId,
   codeReviewItemsFor,
+  codeReviewTargetOf,
   groupApprovalItems,
   isFinOrPeopleTask,
   parseApprovalItemId,
@@ -226,8 +229,8 @@ test("Trả sửa: kế hoạch / ngân sách ở bước Duyệt để trình (
   assert.equal(canRequestChangesAt(MGR_A, "budget"), false);
   assert.equal(canRequestChangesAt(MGR_A, "quote"), true);
   assert.equal(canRequestChangesAt(MGR_A, "task"), true);
-  for (const kind of APPROVAL_KINDS) assert.equal(canRequestChangesAt(CEO, kind), kind !== "code", kind);
-  assert.equal(canRequestChangesAt(MGR_A, "code"), false, "Duyệt code: không Trả sửa trên danh sách");
+  for (const kind of APPROVAL_KINDS) assert.equal(canRequestChangesAt(CEO, kind), true, kind);
+  assert.equal(canRequestChangesAt(MGR_A, "code"), true, "OGS-318: thẻ Duyệt mã có Trả sửa (góp ý cho Agent Dev, lý do bắt buộc)");
 });
 
 // ---------- OGS-323: Duyệt code ----------
@@ -276,7 +279,7 @@ test("AC1: việc do Agent AI làm, an.thien chịu trách nhiệm duyệt → 2
     assert.equal(it.reviewKind, "code_review");
     assert.match(it.prUrl ?? "", /^https:\/\/github\.com\/org\/ogs-os\/pull\/\d+$/);
     assert.ok(it.href, "có link Mở việc");
-    assert.equal(it.canRequestChanges, false);
+    assert.equal(it.canRequestChanges, true, "OGS-318: Trả sửa ngay trên thẻ");
     assert.equal(it.level, null);
   }
   // Cộng thêm dòng Duyệt kết quả: số = tổng số dòng.
@@ -334,4 +337,31 @@ test("AC3: nút / chip hiện cho CEO / Quản trị / Manager (cả khi 0) và 
   assert.equal(approvalsEntryVisible({ canApprove: false, count: 0, active: false }), false);
   assert.equal(approvalsEntryVisible({ canApprove: false, count: null, active: false }), false, "chưa tải xong");
   assert.equal(approvalsEntryVisible({ canApprove: false, count: 0, active: true }), true, "đang mở — duyệt xong dòng cuối không biến mất ngay");
+});
+
+// ---------- OGS-318: Duyệt mã ngay trên thẻ Hộp xử lý ----------
+
+test("OGS-318: id gốc dòng Duyệt mã → việc / việc con cho approveCode; sai dạng → null", () => {
+  assert.deepEqual(codeReviewTargetOf("w-abc123"), { workItemId: "abc123" });
+  assert.deepEqual(codeReviewTargetOf("s-xyz_9"), { subtaskId: "xyz_9" });
+  for (const bad of ["", "w-", "x-abc", "abc", "w_abc", "w-a b"]) assert.equal(codeReviewTargetOf(bad), null, bad);
+  // Đi vòng: khoá tab AI → id dòng → id gốc → việc.
+  const parsed = parseApprovalItemId(codeReviewItemId("w:0361"));
+  assert.ok(parsed);
+  assert.deepEqual(codeReviewTargetOf(parsed.sourceId), { workItemId: "0361" });
+});
+
+test("OGS-318: dòng Duyệt mã ↔ khoá nhóm chờ duyệt mã của tab AI (để Hộp xử lý không đếm 2 lần)", () => {
+  assert.equal(codeReviewAiKeyOf("code:w-0361"), "codeReview:w:0361");
+  assert.equal(codeReviewAiKeyOf("code:s-sub1"), "codeReview:s:sub1");
+  assert.equal(codeReviewAiKeyOf("task:0361"), null, "dòng Duyệt kết quả không trùng tab AI");
+  assert.equal(codeReviewAiKeyOf("rác"), null);
+});
+
+test("OGS-318: kết quả gộp sau Duyệt mã — xung đột / đang gộp / đã gộp / sang bước khác", () => {
+  assert.equal(codeMergeOutcome({ state: "ai:dang-code", mergeConflict: { details: ["src/a.ts"] } }), "conflict");
+  assert.equal(codeMergeOutcome({ state: "ai:dang-gop", mergeConflict: null }), "merging");
+  assert.equal(codeMergeOutcome({ state: "ai:cho-duyet-code", mergeConflict: null }), "merging");
+  assert.equal(codeMergeOutcome({ state: "ai:xong", mergeConflict: null }), "merged");
+  assert.equal(codeMergeOutcome(null), "moved");
 });

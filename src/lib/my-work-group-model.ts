@@ -2,8 +2,17 @@ import type { Priority, WorkItemStatus } from "@prisma/client";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkScope } from "@/lib/my-work-types";
 import type { MyWorkBlock } from "@/lib/my-work-blocks-model";
-import { DEFAULT_GROUP_BY, isOverdueEntry, type MyWorkGroupBy } from "@/lib/my-work-plan-model";
-import { compareByDueThenPriority, groupBySpace, type MyWorkSpaceRow, type PlanSpaceKey, type SpaceEntry } from "@/lib/my-work-space-model";
+import { isOverdueEntry, type MyWorkGroupBy } from "@/lib/my-work-plan-model";
+import {
+  CLIENT_KEY,
+  canonicalSpaceKey,
+  compareByDueThenPriority,
+  groupBySpace,
+  spaceKeyOf,
+  type MyWorkSpaceRow,
+  type PlanSpaceKey,
+  type SpaceEntry,
+} from "@/lib/my-work-space-model";
 
 // OGS-309 — "Nhóm theo" của màn Việc của tôi ở phạm vi Nhóm / Toàn công ty. THUẦN (client + test my-work-group-model.test.ts). Luật:
 //  - Chỉ có ở phạm vi khác "Của tôi" (Của tôi → luôn Khối, không hiện nút). Mặc định Khối.
@@ -15,11 +24,25 @@ import { compareByDueThenPriority, groupBySpace, type MyWorkSpaceRow, type PlanS
 //  - Trong khối: quá hạn trước, rồi hạn gần → xa (cùng ngày: có giờ sớm trước, rồi ưu tiên), chưa có hạn cuối.
 //  - Đầu khối: Hoàn thành / tổng việc trong khối + số quá hạn — tính trên đúng danh sách đã qua kỳ + bộ lọc (người gọi lọc trước).
 //  - Khối không có việc: không tạo.
+//  - OGS-318 (V3 — Nhóm theo áp cho mọi phạm vi trên máy tính): + Brand (Nhãn hàng, "Chưa gắn nhãn" cuối) · Dự án ("Không thuộc dự án" cuối) ·
+//    Không gian (đúng 4 khối Khách hàng · Tài chính · Nhân sự · OS — việc của mọi khách chung khối Khách hàng; thay 4 khối OGS-307) ·
+//    Không nhóm (1 khối "all", màn không vẽ đầu khối).
 
 export const BLOCK_NONE = "none";
 
-/** OGS-307: + "area" = 1 trong 4 khối FIN / Client / People / OS của tab Tất cả (my-work-blocks-model.ts). */
-export type WorkBlockKind = "space" | "person" | "unassigned" | "customer" | "noCustomer" | "area";
+/** OGS-307: + "area" = 1 trong 4 khối FIN / Client / People / OS của tab Tất cả (my-work-blocks-model.ts) — điện thoại. */
+export type WorkBlockKind =
+  | "space"
+  | "person"
+  | "unassigned"
+  | "customer"
+  | "noCustomer"
+  | "brand"
+  | "noBrand"
+  | "project"
+  | "noProject"
+  | "all"
+  | "area";
 
 export interface WorkBlock<E> {
   /**
@@ -58,11 +81,14 @@ export interface BlockEntry {
   title: string;
   assignee: Named | null;
   customer: (Named & { code?: string | null }) | null;
+  /** OGS-318: Nhãn hàng / Dự án — thiếu = chưa gắn. */
+  brand?: Named | null;
+  project?: Named | null;
 }
 
-/** "Nhóm theo" đang áp: phạm vi Của tôi → luôn Khối (không có nút). */
+/** "Nhóm theo" đang áp ở điện thoại: phạm vi Của tôi → luôn Khối (không có nút). Máy tính V3 (OGS-318) áp cho mọi phạm vi — không qua đây. */
 export function effectiveGroupBy(groupBy: MyWorkGroupBy, scope: MyWorkScope): MyWorkGroupBy {
-  return scope === "mine" ? DEFAULT_GROUP_BY : groupBy;
+  return scope === "mine" ? "space" : groupBy;
 }
 
 /** Hiện nút "Nhóm theo" (máy tính: thêm điều kiện chế độ Ngày — màn gọi tự xét). */
@@ -172,11 +198,87 @@ export function spaceBlocks<E extends SpaceBlockEntry>(
     );
 }
 
-/** Chia khối theo kiểu PIC / Brand-Client (Khối trên máy tính do SpaceGroupCard vẽ — không qua đây). */
-export function buildBlocks<E extends BlockEntry>(
+/** Gom theo 1 trường tên gọn (Nhãn hàng / Dự án): tên A–Z, khối "chưa gắn" cuối. */
+function groupByNamed<E extends BlockEntry>(
   entries: readonly E[],
-  groupBy: Exclude<MyWorkGroupBy, "space">,
+  field: "brand" | "project",
+  kinds: { named: WorkBlockKind; none: WorkBlockKind },
+  now: Date,
+): WorkBlock<E>[] {
+  const map = bucket(entries, (e) => e[field]?.id ?? BLOCK_NONE);
+  const named: WorkBlock<E>[] = [];
+  let none: WorkBlock<E> | null = null;
+  for (const [id, list] of map) {
+    if (id === BLOCK_NONE) {
+      none = makeBlock({ key: `${field}:${BLOCK_NONE}`, kind: kinds.none, name: null, viewer: false, customer: null, space: null }, list, now);
+      continue;
+    }
+    named.push(makeBlock({ key: `${field}:${id}`, kind: kinds.named, name: list[0][field]?.name ?? "", viewer: false, customer: null, space: null }, list, now));
+  }
+  named.sort(byName);
+  return [...named, ...(none ? [none] : [])];
+}
+
+/** OGS-318: Brand — mỗi Nhãn hàng 1 khối, tên A–Z, "Chưa gắn nhãn" cuối. */
+export function groupByBrand<E extends BlockEntry>(entries: readonly E[], opts: { now: Date }): WorkBlock<E>[] {
+  return groupByNamed(entries, "brand", { named: "brand", none: "noBrand" }, opts.now);
+}
+
+/** OGS-318: Dự án — mỗi dự án 1 khối, tên A–Z, "Không thuộc dự án" cuối. */
+export function groupByProject<E extends BlockEntry>(entries: readonly E[], opts: { now: Date }): WorkBlock<E>[] {
+  return groupByNamed(entries, "project", { named: "project", none: "noProject" }, opts.now);
+}
+
+/** OGS-318: thứ tự 4 khối Không gian (cùng thứ tự ô lọc Không gian — PLAN_FILTER_WORKSPACES). */
+export const WORKSPACE_BLOCK_ORDER: readonly PlanSpaceKey[] = [CLIENT_KEY, "finance_legal", "people", "ai_os"];
+
+/** Khoá 1 trong 4 Không gian của việc: mọi khách (kể cả việc FIN gắn khách) → "client"; "business" → OS. */
+export function workspaceBlockKey(entry: SpaceEntry): PlanSpaceKey {
+  const key = canonicalSpaceKey(spaceKeyOf(entry));
+  return key === CLIENT_KEY || key.startsWith(`${CLIENT_KEY}:`) ? CLIENT_KEY : key;
+}
+
+/** OGS-318: Không gian — đúng 4 khối Khách hàng · Tài chính · Nhân sự · OS (khối trống không tạo). */
+export function groupByWorkspace<E extends BlockEntry & SpaceEntry>(entries: readonly E[], opts: { now: Date }): WorkBlock<E>[] {
+  const map = bucket(entries, workspaceBlockKey);
+  const order = (k: string) => {
+    const i = WORKSPACE_BLOCK_ORDER.indexOf(k);
+    return i === -1 ? WORKSPACE_BLOCK_ORDER.length : i;
+  };
+  return [...map.entries()]
+    .sort(([a], [b]) => order(a) - order(b))
+    .map(([key, list]) =>
+      makeBlock({ key: `space:${key}`, kind: "space", name: null, viewer: false, customer: null, space: { key, workspace: key } }, list, opts.now),
+    );
+}
+
+/** OGS-318: Không nhóm — 1 khối chứa mọi việc (màn không vẽ đầu khối). Không có việc → không có khối. */
+export function groupAll<E extends BlockEntry>(entries: readonly E[], opts: { now: Date }): WorkBlock<E>[] {
+  if (entries.length === 0) return [];
+  return [makeBlock({ key: "all", kind: "all", name: null, viewer: false, customer: null, space: null }, [...entries], opts.now)];
+}
+
+/**
+ * Chia khối theo kiểu đang chọn. "space" = 4 khối Không gian (V3 máy tính); điện thoại vẫn gọi spaceBlocks riêng cho kiểu Khối (luật cũ,
+ * mỗi khách 1 khối).
+ */
+export function buildBlocks<E extends BlockEntry & SpaceEntry>(
+  entries: readonly E[],
+  groupBy: MyWorkGroupBy,
   opts: { viewerId: string | null | undefined; now: Date },
 ): WorkBlock<E>[] {
-  return groupBy === "pic" ? groupByPic(entries, opts) : groupByClient(entries, opts);
+  switch (groupBy) {
+    case "pic":
+      return groupByPic(entries, opts);
+    case "client":
+      return groupByClient(entries, opts);
+    case "brand":
+      return groupByBrand(entries, opts);
+    case "project":
+      return groupByProject(entries, opts);
+    case "space":
+      return groupByWorkspace(entries, opts);
+    case "none":
+      return groupAll(entries, opts);
+  }
 }

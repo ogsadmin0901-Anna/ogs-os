@@ -29,6 +29,15 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.myTasks.myWorkFilter.devAgent",
   "components.myTasks.myWorkFilter.devAgentChi",
   "components.myTasks.myWorkFilter.chipDevAgent",
+  // OGS-318: tên cột bảng + kiểu "Nhóm theo" + chữ thẻ / thẻ Nguyên tắc đúng nguyên văn Mockup V3 / Master Prompt V3 Anna duyệt (27/12) —
+  // "Brand", "Status", "Deadline", "Mã task", "Theo deadline gốc", "Inbox dành cho việc cần quyết định…".
+  "components.myTasks.myWorkBlocks.kieu.brand",
+  "components.myTasks.workV3.col.brand",
+  "components.myTasks.workV3.col.status",
+  "components.myTasks.workV3.col.deadline",
+  "components.myTasks.workV3.col.ma",
+  "components.myTasks.workV3.cardHint.overdue",
+  "components.myTasks.workV3.nguyenTacNoiDung",
   // OGS-307: tên 4 khối tab Tất cả đúng nguyên văn người giao + spec PO (Anna 27/12) — "FIN", "Client", "People", "OS".
   "components.myTasks.myWorkBlocks.khoi.client",
   "components.myTasks.myWorkBlocks.khoi.people",

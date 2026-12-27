@@ -8,6 +8,7 @@ import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { getAgentUserIds } from "@/lib/system-users-server";
 import { createNotification } from "@/lib/notify";
 import { decideTaskReview } from "@/actions/work-items";
+import { approveCode, getAiPipeline, requestCodeChanges } from "@/actions/code-review";
 import { ceoFlagsOf } from "@/lib/task-approval-server";
 import { currentRoundRecords, pendingApprovalLevel } from "@/lib/task-approval-model";
 import { reviewItemCode, reviewItemHref } from "@/lib/task-review-server";
@@ -24,7 +25,6 @@ import {
   RETURN_LOG,
   annexWaitsFor,
   approvalBadRequest,
-  approvalCodeReviewInTask,
   approvalForbidden,
   approvalIdInvalid,
   approvalItemId,
@@ -36,6 +36,7 @@ import {
   budgetWaitsFor,
   canRequestChangesAt,
   codeReviewItemsFor,
+  codeReviewTargetOf,
   parseApprovalItemId,
   parseChangeReason,
   quoteApproveAction,
@@ -434,6 +435,18 @@ async function assertBudgetStatus(kind: "plan" | "budget", id: string, viewer: A
   if (row.status !== budgetWaitStatus(viewer)) throw approvalStale();
 }
 
+/** Việc / việc con của dòng Duyệt code — id gốc sai dạng → 404 như id sai. */
+function codeTargetOrThrow(sourceId: string): { workItemId: string } | { subtaskId: string } {
+  const target = codeReviewTargetOf(sourceId);
+  if (!target) throw approvalIdInvalid();
+  return target;
+}
+
+/** Bước dây chuyền AI sau khi duyệt / trả sửa (vd ai:dang-gop, ai:dang-code) — "" nếu không còn. */
+async function aiStateAfter(target: { workItemId: string } | { subtaskId: string }): Promise<string> {
+  return (await getAiPipeline(target)).state ?? "";
+}
+
 export interface ApprovalDecisionResult {
   id: string;
   kind: ApprovalKind;
@@ -447,8 +460,13 @@ export interface ApprovalDecisionResult {
  */
 export async function approveApprovalFor(session: AuthSession, rawId: unknown): Promise<ApprovalDecisionResult> {
   const { kind, sourceId } = parseIdOrThrow(rawId);
-  // OGS-323: Duyệt code không duyệt trên danh sách — phải mở việc xem thay đổi (nút Duyệt code của việc).
-  if (kind === "code") throw approvalCodeReviewInTask();
+  // OGS-318: Duyệt mã ngay trên thẻ Hộp xử lý — đúng luồng Duyệt code của việc (approveCode tự kiểm ai bấm được + việc còn chờ duyệt;
+  // bước kế theo quy trình, thường Đang gộp → bộ chạy gộp vào develop). Không cần vai CEO / Manager (người duyệt code có thể là Staff).
+  if (kind === "code") {
+    const target = codeTargetOrThrow(sourceId);
+    await approveCode(target);
+    return { id: approvalItemId(kind, sourceId), kind, status: await aiStateAfter(target) };
+  }
   const viewer = viewerOrThrow(session);
   const id = approvalItemId(kind, sourceId);
   switch (kind) {
@@ -502,11 +520,16 @@ async function notifyReturned(userId: string | null | undefined, session: AuthSe
  */
 export async function requestChangesFor(session: AuthSession, rawId: unknown, body: Record<string, unknown>): Promise<ApprovalDecisionResult> {
   const { kind, sourceId } = parseIdOrThrow(rawId);
-  if (kind === "code") throw approvalCodeReviewInTask();
-  const viewer = viewerOrThrow(session);
   const parsed = parseChangeReason(body.reason);
   if ("error" in parsed) throw approvalBadRequest(parsed.error);
   const reason = parsed.value;
+  // OGS-318: Trả sửa thẻ Duyệt mã = Góp ý của khối Duyệt code (requestCodeChanges: về Agent Dev sửa tiếp, lý do là góp ý).
+  if (kind === "code") {
+    const target = codeTargetOrThrow(sourceId);
+    await requestCodeChanges({ ...target, note: reason });
+    return { id: approvalItemId(kind, sourceId), kind, status: await aiStateAfter(target) };
+  }
+  const viewer = viewerOrThrow(session);
   if (!canRequestChangesAt(viewer, kind)) throw approvalNoReturnStep();
   const id = approvalItemId(kind, sourceId);
   switch (kind) {

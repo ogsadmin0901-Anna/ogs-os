@@ -27,8 +27,8 @@ import { isFinClientEntry, isPlanSpaceKey, matchesSearch, normalizeSearch, space
 //  - OGS-311: Ngày của hôm nay thêm việc đang chờ đã tới ngày follow-up (≤ hôm nay — waitingGroupOf "followUp"), kể cả hạn xa / chưa có hạn.
 //    Bộ lọc "Chờ người khác" (`waiting`) chỉ giữ việc chưa đóng đang chờ; bật lọc ở Ngày của hôm nay thì mọi việc đang chờ (cả việc hạn xa)
 //    đều hiện ở hôm nay — việc chưa có hạn vẫn ở nhóm "Chưa có hạn".
-//  - OGS-309: "Nhóm theo" (Khối · PIC · Brand/Client — luật nhóm: my-work-group-model.ts) lưu cùng chỗ với bộ lọc: URL ?groupBy=pic|client
-//    (Khối = mặc định, không ghi) + trình duyệt. Giá trị lạ → Khối. Khoá `group` đã dùng cho tab Team của cùng trang nên dùng `groupBy`.
+//  - OGS-309: "Nhóm theo" (luật nhóm: my-work-group-model.ts) lưu cùng chỗ với bộ lọc: URL ?groupBy= + trình duyệt. OGS-318: 6 kiểu PIC ·
+//    Brand · Khách · Dự án · Không gian · Không nhóm, PIC = mặc định (không ghi), giá trị lạ → PIC. Khoá `group` đã dùng cho tab Team nên dùng `groupBy`.
 //  - OGS-330: lọc ưu tiên KHÔNG nhớ qua lần mở trang (trình duyệt không lưu / không đọc lại — chỉ giữ trong lúc xem; link có ?priority= vẫn
 //    theo link). Nút P0 / P1 / P2: không lọc = bật đủ 3 (togglePlanPriority). Thẻ "Hạn trong 7 ngày tới", 4 ô số, tiến độ, cột Không gian
 //    tính trên CÙNG tập việc với danh sách chính (planFacetKeep — ưu tiên + Chờ người khác + Không gian + từ khoá; bộ chuyển Người / Agent
@@ -61,10 +61,13 @@ export type PlanStatus = "all" | "open" | "done" | "overdue" | "cancelled" | "ar
 export const PLAN_STATUSES: readonly PlanStatus[] = ["all", "open", "done", "overdue", "cancelled", "archived"];
 export const isPlanStatus = (v: unknown): v is PlanStatus => typeof v === "string" && (PLAN_STATUSES as readonly string[]).includes(v);
 
-/** OGS-309: "Nhóm theo" — space = Khối (nhóm Không gian sẵn có) · pic = người được giao · client = Khách hàng (nhãn hiện trên dòng việc). */
-export type MyWorkGroupBy = "space" | "pic" | "client";
-export const MY_WORK_GROUP_BYS: readonly MyWorkGroupBy[] = ["space", "pic", "client"];
-export const DEFAULT_GROUP_BY: MyWorkGroupBy = "space";
+/**
+ * OGS-309: "Nhóm theo" — pic = người được giao · client = Khách hàng · space = Không gian. OGS-318 (V3): + brand = Nhãn hàng · project = Dự án ·
+ * none = Không nhóm; mặc định PIC (mọi phạm vi). Thứ tự = thứ tự trong ô chọn.
+ */
+export type MyWorkGroupBy = "pic" | "brand" | "client" | "project" | "space" | "none";
+export const MY_WORK_GROUP_BYS: readonly MyWorkGroupBy[] = ["pic", "brand", "client", "project", "space", "none"];
+export const DEFAULT_GROUP_BY: MyWorkGroupBy = "pic";
 export const isMyWorkGroupBy = (v: unknown): v is MyWorkGroupBy => typeof v === "string" && (MY_WORK_GROUP_BYS as readonly string[]).includes(v);
 
 export type PlanPriority = "P0" | "P1" | "P2";
@@ -115,6 +118,19 @@ export function planRange(view: PlanView, anchor: Ymd): PlanRange {
   const start = monthStart(anchor);
   const [y, m] = start.split("-").map(Number);
   return { start, end: addDays(start, daysInMonth(y, m) - 1) };
+}
+
+/**
+ * OGS-318 (Mockup V3): tiêu đề kỳ ngắn dạng số — Ngày "27/12/2026", Tuần / Tháng "01/12 – 31/12 / 2026"
+ * (khác năm: "28/12/2026 – 03/01/2027"). Không phụ thuộc ngôn ngữ, đủ ngắn để không bị cắt ở màn 1280px.
+ */
+export function planRangeShortTitle(view: PlanView, anchor: Ymd): string {
+  const { start, end } = planRange(view, anchor);
+  const dm = (d: Ymd) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  const year = (d: Ymd) => d.slice(0, 4);
+  if (start === end) return `${dm(start)}/${year(start)}`;
+  if (year(start) !== year(end)) return `${dm(start)}/${year(start)} – ${dm(end)}/${year(end)}`;
+  return `${dm(start)} – ${dm(end)} / ${year(start)}`;
 }
 
 /** Khoảng trước / sau (step = -1 / 1). Tháng: về ngày 1 của tháng kia. */
@@ -535,7 +551,8 @@ export function writePlanParams(
 
 // ---------- Lưu trong trình duyệt ----------
 
-export const MY_PLAN_PREFS_KEY = "ogs.myTasks.plan.v1";
+/** OGS-318: đổi khoá (v1 → v3) — mọi người mở lại trang Công việc V3 với mặc định mới (Hôm nay · Của tôi · Nhóm theo PIC). */
+export const MY_PLAN_PREFS_KEY = "ogs.myTasks.plan.v3";
 
 export interface MyPlanPrefs {
   scope: MyWorkScope;

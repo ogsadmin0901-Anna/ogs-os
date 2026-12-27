@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Hourglass } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
@@ -24,6 +24,7 @@ import {
   isPlanWorkspace,
   monthGrid,
   planRange,
+  planRangeShortTitle,
   rangeDays,
   type PlanCounts,
   type PlanFilters,
@@ -127,15 +128,58 @@ export function PlanToolbar({
   );
 }
 
+/**
+ * OGS-318 (trang Công việc V3, máy tính): chỉ Ngày / Tuần / Tháng (không Focus) — đặt giữa thanh trên, khoảng trước / sau ở bên trái.
+ * ←/→ đổi lựa chọn, chỉ nút đang chọn nhận Tab.
+ */
+export function PeriodToggle({ value, onChange, disabled = false }: { value: PlanView; onChange: (view: PlanView) => void; disabled?: boolean }) {
+  const t = useTranslations("components.myTasks.myWorkPlan");
+  const labels = VIEW_LABEL(t);
+  const views: readonly PlanView[] = ["day", "week", "month"];
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (disabled || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    const next = views[(views.indexOf(value) + (e.key === "ArrowRight" ? 1 : -1) + views.length) % views.length];
+    onChange(next);
+    const group = e.currentTarget;
+    requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-plan-view="${next}"]`)?.focus());
+  };
+  return (
+    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5" data-period-toggle>
+      {views.map((option) => {
+        const selected = option === value;
+        return (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            tabIndex={selected ? 0 : -1}
+            data-plan-view={option}
+            disabled={disabled && !selected}
+            onClick={() => !selected && onChange(option)}
+            className={`inline-flex h-8 items-center justify-center rounded-md px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-60 ${FOCUS_RING} ${
+              selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            {labels[option]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Khoảng trước / sau + tiêu đề khoảng + nút về hôm nay (chế độ Ngày / Tuần / Tháng). */
-function PlanStepper({
+export function PlanStepper({
   view,
   anchor,
   today,
   disabled,
   onStep,
   onToday,
-  compact,
+  compact = false,
+  alwaysToday = false,
 }: {
   view: PlanView;
   anchor: Ymd;
@@ -143,7 +187,9 @@ function PlanStepper({
   disabled: boolean;
   onStep: (step: -1 | 1) => void;
   onToday: () => void;
-  compact: boolean;
+  compact?: boolean;
+  /** OGS-318 (Mockup V3): nút luôn hiện, chữ "Hôm nay" ở mọi kỳ (đang ở kỳ chứa hôm nay → nút mờ, không bấm được). */
+  alwaysToday?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myWorkPlan");
   const locale = useAppLocale();
@@ -158,17 +204,24 @@ function PlanStepper({
       <button type="button" aria-label={steps.next} title={steps.next} disabled={disabled} onClick={() => onStep(1)} className={stepButton} data-plan-next>
         <ChevronRight size={16} aria-hidden />
       </button>
-      <p className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${compact ? "flex-1" : ""}`} aria-live="polite" data-plan-title>
-        {planRangeTitle(view, anchor, locale)}
+      <p
+        className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${alwaysToday ? "tabular-nums" : ""} ${compact ? "flex-1" : ""}`}
+        aria-live="polite"
+        title={planRangeTitle(view, anchor, locale)}
+        data-plan-title
+      >
+        {/* V3: tiêu đề số ngắn (mockup "01/12 – 31/12 / 2026"), tên đầy đủ ở tooltip. */}
+        {alwaysToday ? planRangeShortTitle(view, anchor) : planRangeTitle(view, anchor, locale)}
       </p>
-      {!isCurrent && (
+      {(alwaysToday || !isCurrent) && (
         <button
           type="button"
           onClick={onToday}
-          disabled={disabled}
-          className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 ${FOCUS_RING}`}
+          disabled={disabled || (alwaysToday && isCurrent)}
+          className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-white ${FOCUS_RING}`}
+          data-plan-today
         >
-          {view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}
+          {alwaysToday || view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}
         </button>
       )}
     </div>
