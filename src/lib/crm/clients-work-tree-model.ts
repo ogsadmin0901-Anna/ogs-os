@@ -11,13 +11,26 @@
 import { isClosedStatus, isWorkStatus, type WorkStatus } from "@/lib/work-item-status";
 import { isGrowthSource, type GrowthSource, GROWTH_SOURCES } from "@/lib/crm/growth-source-model";
 import { isYmd, type Ymd } from "@/lib/calendar-time";
+import type { Priority } from "@prisma/client";
 
 export interface TreePerson {
   id: string;
   name: string;
 }
 
-export interface TreeSubtask {
+/**
+ * OGS-306: thêm cho dòng việc dùng chung (src/lib/task-row) — ưu tiên, giờ hạn, loại việc, đã lưu trữ (riêng người xem), hiện Xoá. Không bắt
+ * buộc (dữ liệu cũ / test thiếu → Trung bình, không giờ, chưa lưu trữ, không có Xoá).
+ */
+export interface TreeRowExtras {
+  priority?: Priority;
+  deadlineTime?: string | null;
+  typeName?: string | null;
+  archived?: boolean;
+  canDelete?: boolean;
+}
+
+export interface TreeSubtask extends TreeRowExtras {
   id: string;
   /** Mã việc con (vd OGS-202.1) — "" khi việc chính chưa có mã. */
   code: string;
@@ -28,7 +41,7 @@ export interface TreeSubtask {
   due: Ymd | null;
 }
 
-export interface TreeTask {
+export interface TreeTask extends TreeRowExtras {
   id: string;
   code: string;
   title: string;
@@ -81,9 +94,11 @@ export interface WorkTreeFilter {
   to: Ymd | "";
   /** Công tắc "Hiện việc đã xong / đã huỷ" (OGS-277) — tắt: ẩn việc Hoàn thành / Đã hủy, kể cả việc con. */
   showClosed: boolean;
+  /** Công tắc "Hiện việc đã lưu trữ" (OGS-306) — tắt: ẩn việc / việc con người xem đã lưu trữ. */
+  showArchived: boolean;
 }
 
-export const EMPTY_TREE_FILTER: WorkTreeFilter = { q: "", pic: "", status: "", source: "", brandId: "", from: "", to: "", showClosed: false };
+export const EMPTY_TREE_FILTER: WorkTreeFilter = { q: "", pic: "", status: "", source: "", brandId: "", from: "", to: "", showClosed: false, showArchived: false };
 
 /** Đang ẩn việc đã xong / đã huỷ: công tắc tắt và ô Trạng thái không chọn hẳn Hoàn thành / Đã hủy. */
 export const hidesClosed = (f: Pick<WorkTreeFilter, "showClosed" | "status">): boolean => !f.showClosed && !isClosedStatus(f.status);
@@ -144,7 +159,8 @@ export function taskBrandId(task: Pick<TreeTask, "projectId" | "brandId">, proje
 
 /**
  * Áp bộ lọc lên việc. Đang ẩn việc đã xong / đã huỷ (hidesClosed): bỏ việc con đã xong / huỷ; việc chính đã xong / huỷ mà còn việc con đang
- * làm → hiện mờ kèm các việc con đó. `onlySourced` = tab Vận hành thương mại "Tất cả": chỉ việc đã gắn nguồn. */
+ * làm → hiện mờ kèm các việc con đó. `onlySourced` = tab Vận hành thương mại "Tất cả": chỉ việc đã gắn nguồn.
+ * OGS-306: công tắc "Hiện việc đã lưu trữ" tắt → bỏ việc đã lưu trữ (cả việc con của nó) và việc con đã lưu trữ. */
 export function filterTreeTasks(data: Pick<WorkTreeData, "brands" | "projects" | "tasks">, f: WorkTreeFilter, onlySourced = false): ShownTask[] {
   const brandIds = new Set(data.brands.map((b) => b.id));
   const projectBrand = new Map(data.projects.map((p) => [p.id, p.brandId]));
@@ -152,10 +168,14 @@ export function filterTreeTasks(data: Pick<WorkTreeData, "brands" | "projects" |
   const hideClosed = hidesClosed(f);
   const out: ShownTask[] = [];
   for (const task of data.tasks) {
+    if (!f.showArchived && task.archived) continue;
     if (onlySourced && !task.source) continue;
     if (f.source && task.source !== f.source) continue;
     if (f.brandId && taskBrandId(task, projectBrand, brandIds) !== f.brandId) continue;
-    const open = hideClosed ? task.subtasks.filter((s) => !isClosedStatus(s.status)) : task.subtasks;
+    const open =
+      hideClosed || !f.showArchived
+        ? task.subtasks.filter((s) => (!hideClosed || !isClosedStatus(s.status)) && (f.showArchived || !s.archived))
+        : task.subtasks;
     if ((!hideClosed || !isClosedStatus(task.status)) && (!byRow || rowMatches(task, f))) {
       out.push({ task: open === task.subtasks ? task : { ...task, subtasks: open }, dimmed: false });
       continue;
@@ -264,5 +284,6 @@ export function cleanTreeFilter(raw: Partial<Record<keyof WorkTreeFilter, unknow
     from: isYmd(raw.from) ? raw.from : "",
     to: isYmd(raw.to) ? raw.to : "",
     showClosed: raw.showClosed === true,
+    showArchived: raw.showArchived === true,
   };
 }

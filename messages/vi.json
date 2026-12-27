@@ -4993,7 +4993,8 @@
       "myTaskSwipe": {
         "luuTru": "Lưu trữ",
         "boLuuTru": "Bỏ lưu trữ",
-        "xoa": "Xoá"
+        "xoa": "Xoá",
+        "sua": "Sửa"
       },
       "myTaskQuick": {
         "dangChoDuyet": "Việc đang chờ duyệt",
@@ -13100,6 +13101,14 @@
         "finance": "Thay đổi chỉ áp dụng cho bảng Working File của Tài chính.",
         "hr": "Thay đổi chỉ áp dụng cho bảng Working File của Nhân sự."
       }
+    },
+    "taskRow": {
+      "danhSachViec": "Danh sách việc",
+      "thaoTac": "Thao tác: {title}",
+      "sua": "Sửa",
+      "daLuuTru": "Đã lưu trữ",
+      "hienDaLuuTru": "Hiện việc đã lưu trữ",
+      "chuaGiao": "Chưa giao"
     }
   },
   "hooks": {

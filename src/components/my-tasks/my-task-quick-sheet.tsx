@@ -32,6 +32,7 @@ import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 // Ưu tiên P0 / P1 / P2, Ngày (hạn, giữ giờ). Nút: Lưu ("Đã lưu.") · Dời sang ngày mai (máy chủ tính — src/lib/my-task-quick-model.ts) ·
 // Mở chi tiết · Đóng · OGS-270: Lưu trữ / Bỏ lưu trữ + Xoá (theo quyền — cờ canDelete; màn cha hỏi xác nhận rồi xoá). Lưu qua updateWorkItem / updateSubItem (quyền sửa việc, khoá Chờ duyệt → Hoàn thành của OGS-172, luật minh chứng,
 // Tạm hoãn cần lý do — đều ở máy chủ). QuickSheetShell dùng chung cho form Việc mới.
+// OGS-306: là hộp "Sửa" của dòng việc dùng chung (src/components/task-row) — trang Khách / Nhãn / Dự án dùng lại nguyên hộp này.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 export const QUICK_LABEL = "mb-1 block text-[12px] font-semibold text-slate-600";
@@ -138,30 +139,65 @@ export interface QuickSheetSaved {
   status?: WorkItemStatus;
 }
 
-export function MyTaskQuickSheet({
+/** Đủ để sửa nhanh 1 việc / việc con (OGS-306: dùng chung cho Việc của tôi và các danh sách việc của trang Khách / Nhãn / Dự án). */
+export type QuickSheetEntry = Pick<
+  MyWorkEntry,
+  "kind" | "id" | "title" | "status" | "priority" | "deadline" | "deadlineTime" | "deadlineFromParent" | "workItemId" | "archived" | "canDelete"
+>;
+
+/** Dòng Không gian (chấm màu + tên) dưới tên việc ở tấm ⋯ của Việc của tôi. */
+export function MyEntrySpaceLine({ entry }: { entry: MyWorkEntry }) {
+  const spaceLabel = useSpaceLabel();
+  const key = spaceKeyOf(entry);
+  const name = spaceLabel({
+    key,
+    workspace: ((entry.workspace as WorkWorkspaceValue | null | undefined) ?? "business"),
+    customer: key.startsWith("client") ? entry.customer : null,
+  });
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <SpaceDot color={spaceColor(key, key.startsWith("client") ? entry.customer : null)} />
+      <span className="min-w-0 truncate">{name}</span>
+    </span>
+  );
+}
+
+/**
+ * "Mở chi tiết" của 1 việc ở Việc của tôi. OGS-242: Task (không giao Agent AI) → màn việc gọn; Story / Bug / Epic → trang việc trong không gian.
+ * Subtask → việc cha. Phạm vi Toàn công ty của người không là thành viên mọi space → trang chỉ xem (OGS-141).
+ */
+export function myEntryDetailHref(entry: MyWorkEntry, readOnlyOpen: boolean): string {
+  return readOnlyOpen
+    ? allWorkItemHref(entry.workItemId)
+    : workItemOpenHref({ spaceId: entry.space.id, workItemId: entry.workItemId, typeName: entry.kind === "item" ? (entry.type?.name ?? null) : undefined });
+}
+
+export function MyTaskQuickSheet<E extends QuickSheetEntry>({
   entry,
   mobile,
-  readOnlyOpen,
+  subtitle,
+  detailHref,
   onClose,
   onSaved,
   onArchive,
   onDelete,
 }: {
-  entry: MyWorkEntry;
+  entry: E;
   mobile: boolean;
-  /** Phạm vi Toàn công ty của người không là thành viên mọi space → "Mở chi tiết" sang trang chỉ xem (OGS-141). */
-  readOnlyOpen: boolean;
+  /** Dòng nhỏ dưới tên việc (Việc của tôi: Không gian; danh sách khác: mã việc / PIC…). */
+  subtitle?: ReactNode;
+  /** Nút "Mở chi tiết". */
+  detailHref: string;
   onClose: () => void;
-  onSaved: (entry: MyWorkEntry, saved: QuickSheetSaved) => void;
+  onSaved: (entry: E, saved: QuickSheetSaved) => void;
   /** OGS-270: Lưu trữ (true) / Bỏ lưu trữ (false) — riêng người xem. Thiếu = không có nút. */
-  onArchive?: (entry: MyWorkEntry, archived: boolean) => void;
+  onArchive?: (entry: E, archived: boolean) => void;
   /** OGS-270: bấm Xoá (chỉ khi entry.canDelete) → màn cha mở hộp xác nhận. */
-  onDelete?: (entry: MyWorkEntry) => void;
+  onDelete?: (entry: E) => void;
 }) {
   const t = useTranslations("components.myTasks.myTaskQuick");
   const tSwipe = useTranslations("components.myTasks.myTaskSwipe");
   const router = useRouter();
-  const spaceLabel = useSpaceLabel();
   const ids = { status: useId(), priority: useId(), date: useId(), time: useId(), reason: useId() };
   const isSubtask = entry.kind === "subtask";
   const initialDue: DueValue = {
@@ -176,12 +212,6 @@ export function MyTaskQuickSheet({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"save" | "postpone" | null>(null);
 
-  const key = spaceKeyOf(entry);
-  const name = spaceLabel({
-    key,
-    workspace: ((entry.workspace as WorkWorkspaceValue | null | undefined) ?? "business"),
-    customer: key.startsWith("client") ? entry.customer : null,
-  });
   // Việc theo luồng Trình (có Người duyệt / HR & FIN — nút Hoàn thành ở chế độ "submit"): bỏ "Chờ duyệt" như ô trạng thái ở chi tiết việc
   // (Trình phải qua hộp có kết quả — OGS-153 / OGS-172). Chờ duyệt → Hoàn thành: máy chủ khoá (chỉ CEO / Admin).
   const reviewFlow = useCompleteMode({ kind: entry.kind, id: entry.id }) === "submit";
@@ -196,10 +226,6 @@ export function MyTaskQuickSheet({
   }));
   const priorityOptions = PLAN_PRIORITIES.map((p) => ({ value: p, label: t(PRIORITY_KEY[p]) }));
   const needReason = status === "BLOCKED" && entry.status !== "BLOCKED";
-  // OGS-242: Task (không giao Agent AI) → màn việc gọn; Story / Bug / Epic → trang việc trong không gian. Subtask → việc cha.
-  const detailHref = readOnlyOpen
-    ? allWorkItemHref(entry.workItemId)
-    : workItemOpenHref({ spaceId: entry.space.id, workItemId: entry.workItemId, typeName: entry.kind === "item" ? (entry.type?.name ?? null) : undefined });
 
   const save = async () => {
     if (busy) return;
@@ -263,12 +289,7 @@ export function MyTaskQuickSheet({
       onClose={onClose}
       dataAttr="data-task-quick-sheet"
       title={entry.title}
-      subtitle={
-        <span className="flex min-w-0 items-center gap-1.5">
-          <SpaceDot color={spaceColor(key, key.startsWith("client") ? entry.customer : null)} />
-          <span className="min-w-0 truncate">{name}</span>
-        </span>
-      }
+      subtitle={subtitle}
       footer={
         <div className={cn("gap-2", mobile ? "grid grid-cols-2" : "flex flex-wrap items-center")}>
           <button type="button" onClick={() => void save()} disabled={busy !== null} className={cn(QUICK_PRIMARY, mobile && "col-span-2")} data-quick-save>

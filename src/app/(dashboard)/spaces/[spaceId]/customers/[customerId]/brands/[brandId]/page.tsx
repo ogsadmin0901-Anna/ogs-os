@@ -111,9 +111,9 @@ async function renderTab(tab: BrandTab, title: string, data: BrandPageData, sess
       }
       const tasks = await loadBrandTasks(session, data, flow.milestone);
       return tab === "pre-contract" ? (
-        <BrandTaskTable rows={tasks.preContract} variant="pre-contract" title={title} note={t("tasks.tab3GhiChu")} />
+        <BrandTaskTable rows={tasks.preContract} title={title} note={t("tasks.tab3GhiChu")} />
       ) : (
-        <BrandTaskTable rows={tasks.preSign} variant="pre-sign" title={title} note={t("tasks.tab5GhiChu")} />
+        <BrandTaskTable rows={tasks.preSign} title={title} note={t("tasks.tab5GhiChu")} />
       );
     }
     case "brief": {
