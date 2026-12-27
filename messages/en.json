@@ -12879,7 +12879,16 @@
         "dangXemTatCa": "Viewing: all clients ({n})",
         "dangXemCuaToi": "Viewing: clients of {name} ({n})",
         "khongCoNutTaoXoa": ". No create or delete buttons.",
-        "financeChiXem": "Finance views all clients and cannot create or edit CUS."
+        "financeChiXem": "Finance views all clients and cannot create or edit CUS.",
+        "thaoTac": "Actions",
+        "thaoTacVoi": "Actions for {name}",
+        "xoaKhachHang": "Delete client",
+        "chonTatCaDangHien": "Select all shown clients",
+        "chonKhach": "Select {name}",
+        "thaoTacDaChon": "Actions for selected clients",
+        "daChon": "{n} clients selected",
+        "boChon": "Clear selection",
+        "xoaDaChon": "Delete {n} clients"
       },
       "statusBoard": {
         "khachHang": "Customers",
@@ -12926,7 +12935,12 @@
         "ghiChuKhongTien": "Days running count from the start date to today.",
         "chuaDenKy": "Not due yet",
         "daKyThang": "Signed M{month}",
-        "choKyThang": "Awaiting signature M{month}"
+        "choKyThang": "Awaiting signature M{month}",
+        "thaoTac": "Actions",
+        "thaoTacVoiNhan": "Actions for brand {name}",
+        "thaoTacVoiKhach": "Actions for client {name}",
+        "xoaNhan": "Delete brand",
+        "xoaKhachHang": "Delete client"
       },
       "create": {
         "moTa": "Enter a new client. OS assigns the CUS code and sets the status to Pitching.",
@@ -13216,6 +13230,62 @@
         "picCua": "PIC for {name}",
         "dinhDangNgay": "dd/mm/yyyy",
         "boNgay": "Clear date"
+      },
+      "deleteFlow": {
+        "kind": {
+          "brands": "{count, plural, one {# brand} other {# brands}}",
+          "workItems": "{count, plural, one {# task} other {# tasks}}",
+          "projects": "{count, plural, one {# project} other {# projects}}",
+          "contracts": "{count, plural, one {# contract} other {# contracts}}",
+          "quotes": "{count, plural, one {# quote} other {# quotes}}",
+          "annexes": "{count, plural, one {# annex} other {# annexes}}",
+          "invoices": "{count, plural, one {# invoice} other {# invoices}}",
+          "expenses": "{count, plural, one {# expense} other {# expenses}}",
+          "workingLinks": "{count, plural, one {# working link} other {# working links}}",
+          "budgetPlans": "{count, plural, one {# budget plan} other {# budget plans}}",
+          "salesTargets": "{count, plural, one {# sales target / actual} other {# sales targets / actuals}}",
+          "salesActuals": "{count, plural, one {# sales actual} other {# sales actuals}}",
+          "brief": "{count, plural, one {# brief} other {# briefs}}",
+          "opsToggles": "{count, plural, one {# marketplace ops setting} other {# marketplace ops settings}}",
+          "bookings": "{count, plural, one {# creator / video booking} other {# creator / video bookings}}",
+          "commerce": "{count, plural, one {# ops record / ad campaign} other {# ops records / ad campaigns}}",
+          "activities": "{count, plural, one {# care activity} other {# care activities}}",
+          "comments": "{count, plural, one {# comment} other {# comments}}",
+          "insights": "{count, plural, one {# customer insight} other {# customer insights}}",
+          "campaigns": "{count, plural, one {# outreach campaign} other {# outreach campaigns}}"
+        },
+        "dong": "Close",
+        "dangLuu": "Saving…",
+        "xoaKhachHoi": "Delete client {name}?",
+        "xoaNhanHoi": "Delete brand {brand} of {customer}?",
+        "moTaXoaKhach": "Only clients without related data (brands, tasks, projects, quotes, invoices…) can be deleted. This cannot be undone.",
+        "moTaXoaNhan": "Only brands without related data (tasks, projects, quotes, annexes, budgets…) can be deleted. This cannot be undone.",
+        "xoaKhach": "Delete client",
+        "xoaNhan": "Delete brand",
+        "khongXoa": "Cancel",
+        "dangXoa": "Deleting…",
+        "daXoaKhach": "Deleted client {name}",
+        "daXoaNhan": "Deleted brand {name}",
+        "khongXoaDuoc": "Couldn't delete, try again later",
+        "khongXoaDuocKhach": "Can't delete client {name}",
+        "khongXoaDuocNhan": "Can't delete brand {name}",
+        "khachCoDuLieu": "This client has related data, so it can't be deleted:",
+        "nhanCoDuLieu": "This brand has related data, so it can't be deleted:",
+        "goiYNgung": "Set the client to Inactive instead. Existing data is kept.",
+        "goiYAnNhan": "Hide the brand instead: it no longer shows in the Brand picker, existing data is kept.",
+        "chuyenNgung": "Set to Inactive",
+        "anNhan": "Hide brand",
+        "daAnNhan": "Hid brand {name}",
+        "daChuyenNgung": "Set client {name} to Inactive",
+        "chuaLuuDuoc": "Couldn't save, try again later",
+        "xoaNhieuHoi": "Delete {n} selected clients?",
+        "moTaXoaNhieu": "Clients with related data are kept and the reason is shown; the others are deleted and cannot be restored.",
+        "xoaNhieu": "Delete {n} clients",
+        "daXoaNhieu": "Deleted {n} clients",
+        "khongXoaDuocNhieu": "{n} clients couldn't be deleted",
+        "goiYNhieu": "The clients below are unchanged. Set them to Inactive if you no longer follow them.",
+        "khongTimThay": "Client not found (it may have been deleted)",
+        "thaoTacNhan": "Brand actions"
       }
     },
     "workingLinks": {
@@ -14323,7 +14393,8 @@
         "ot_submit": "Submit OT requests, edit and resubmit returned ones (Commercial Staff)",
         "ot_approve": "Approve / return OT requests at own level (Manager, People, CEO)",
         "ot_report": "View Attendance & OT report, export Excel",
-        "ot_period_lock": "Lock attendance & OT period"
+        "ot_period_lock": "Lock attendance & OT period",
+        "client_delete": "Delete clients / brands that have no related data (V6.3 CEO only, Admin does not get it automatically)"
       },
       "module": {
         "goals": "Goals",
@@ -16160,6 +16231,11 @@
     "waitingChoGiQuaDai": "\"Waiting for what\" can be at most 200 characters",
     "waitingNgayKhongHopLe": "Invalid follow-up date",
     "waitingKhongThayNguoi": "Couldn't find the waited-for person — pick again",
-    "waitingEpicChuaDung": "Epics can't use Waiting for yet"
+    "waitingEpicChuaDung": "Epics can't use Waiting for yet",
+    "clientDeleteChiCeo": "Only the CEO (V6.3) can delete clients / brands",
+    "clientDeleteKhongThayKhach": "Client not found",
+    "clientDeleteKhongThayNhan": "Brand not found",
+    "clientDeleteNhanCoDuLieu": "The brand still has {summary} — can't delete. Hide the brand instead",
+    "clientDeleteKhachCoDuLieu": "The client still has {summary} — can't delete. Set the status to Inactive instead"
   }
 }

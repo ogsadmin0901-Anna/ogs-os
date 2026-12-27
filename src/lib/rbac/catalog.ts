@@ -176,6 +176,13 @@ export const PERMISSIONS = [
   { key: "clients.edit", module: "clients", label: "Sửa hồ sơ khách (CUS)" },
   { key: "client.create", module: "clients", label: "Tạo Client" },
   { key: "brand.create", module: "clients", label: "Tạo Brand" },
+  // OGS-322 (Anna 27/12 "Chỉ CEO có quyền này"): xoá Khách hàng / Nhãn hàng — quyền "chỉ gán" (EXPLICIT_ONLY_PERMISSIONS): chỉ vai CEO V6.3,
+  // Admin không tự có; máy chủ kiểm thêm "là CEO V6.3" (người thật, không bot / MCP). DB: prisma/sql/2026-12-27-ogs322-client-delete.sql.
+  {
+    key: "client.delete",
+    module: "clients",
+    label: "Xoá Khách hàng / Nhãn hàng không có dữ liệu liên quan (chỉ CEO V6.3, Admin không tự có)",
+  },
   // OGS-186: "Cấp mã PRJ" và "Xem Giá trị HĐ" chuyển sang nhóm Clients (trước ở Commercial Operations / Tài chính).
   { key: "prj.issue", module: "clients", label: "Cấp mã PRJ" },
   { key: "contract.value.view", module: "clients", label: "Xem Giá trị hợp đồng (Manager / Staff: trong phạm vi)" },
@@ -210,6 +217,8 @@ export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<Per
   "companyHub.delete",
   // OGS-303: CEO Radar — chỉ CEO V6.3, Admin không tự có.
   "ceo.radar",
+  // OGS-322: Xoá Khách hàng / Nhãn hàng — chỉ CEO V6.3, Admin không tự có.
+  "client.delete",
 ]);
 
 /** Thứ tự + nhãn module (= tên menu) để nhóm trong UI ma trận. */
@@ -408,6 +417,12 @@ export const V63_DATAHUB_CEO_GRANTS: Record<"v63_ceo", PermissionKey[]> = { v63_
 export const V63_CEO_RADAR_GRANTS: Record<"v63_ceo", PermissionKey[]> = { v63_ceo: ["ceo.radar"] };
 
 /**
+ * OGS-322: Xoá Khách hàng / Nhãn hàng — chỉ vai CEO V6.3 (Anna 27/12: Admin, người phụ trách cũng không). DB đang chạy:
+ * prisma/sql/2026-12-27-ogs322-client-delete.sql.
+ */
+export const V63_CLIENT_DELETE_GRANTS: Record<"v63_ceo", PermissionKey[]> = { v63_ceo: ["client.delete"] };
+
+/**
  * OGS-202: xem Bank Reconciliation + AR & AP Tracker ở /finance — CEO (cũ + V6.3), Finance V6.3, Kế toán. HR cũ và vai khác không có.
  * DB đang chạy: prisma/sql/2026-12-23-ogs202-expense-due-date-recon-perm.sql.
  */
@@ -531,6 +546,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   // OGS-202: + finance.recon.view (FINANCE_RECON_GRANTS) cho CEO / Finance V6.3.
   // OGS-252: + companyHub.delete (HUB_DELETE_GRANTS) cho CEO / People V6.3.
   // OGS-303: + ceo.radar (V63_CEO_RADAR_GRANTS) cho CEO V6.3.
+  // OGS-322: + client.delete (V63_CLIENT_DELETE_GRANTS) cho CEO V6.3.
   v63_ceo: [
     ...V63_ROLE_GRANTS.v63_ceo,
     ...V63_ACCOUNT_GRANTS.v63_ceo,
@@ -539,6 +555,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     ...FINANCE_RECON_GRANTS.v63_ceo,
     ...HUB_DELETE_GRANTS.v63_ceo,
     ...V63_CEO_RADAR_GRANTS.v63_ceo,
+    ...V63_CLIENT_DELETE_GRANTS.v63_ceo,
   ],
   // OGS-272: + Vận hành thương mại (V63_MGR_EXTRA_GRANTS). Không Gửi OT.
   v63_mgr: [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr, ...V63_MGR_EXTRA_GRANTS],
