@@ -86,7 +86,7 @@ export async function getCustomerDealTab(spaceId: string, customerId: string): P
     db.workItem.findMany({
       where: { AND: [{ spaceId: access.spaceId, customerId: id, workItemType: { name: "Deal" } }, access.itemWhere] },
       select: {
-        id: true, title: true, taskNumber: true, dealCode: true, status: true, dealValue: true, currency: true, createdAt: true,
+        id: true, title: true, taskNumber: true, taskCode: true, dealCode: true, status: true, dealValue: true, currency: true, createdAt: true,
         channel: true, leadSourceId: true, expectedCloseDate: true, followUpDate: true, nextAction: true, quoteUrl: true, quoteVersion: true,
         lossReason: true, nmvTarget: true, approvedBudget: true, measureFrom: true, measureTo: true, stageChangedAt: true,
         wonAt: true, lostAt: true, handoverProjectId: true, handoverAt: true, reporterId: true, assigneeId: true, ownerId: true,
@@ -112,7 +112,7 @@ export async function getCustomerDealTab(spaceId: string, customerId: string): P
     return {
       id: d.id,
       code: d.dealCode,
-      key: d.taskNumber && d.space ? `${d.space.key}-${d.taskNumber}` : null,
+      key: d.taskCode ?? null,
       title: d.title,
       serviceCategory: d.serviceCategory,
       channel: d.channel,

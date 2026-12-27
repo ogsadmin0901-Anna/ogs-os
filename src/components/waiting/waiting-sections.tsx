@@ -50,7 +50,7 @@ function ItemRow({ row, now }: { row: WaitingRow; now: Date }) {
       <Link href={row.href} className={ROW_LINK}>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="font-mono text-[11px] font-semibold text-slate-600">{row.code}</span>
+            {row.code && <span className="font-mono text-[11px] font-semibold text-slate-600">{row.code}{row.isSubtask && " ›"}</span>}
             {row.isSubtask && (
               <span className="rounded-full border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-600">{t("subtask")}</span>
             )}

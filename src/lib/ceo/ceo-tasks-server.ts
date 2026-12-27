@@ -152,7 +152,8 @@ function warnCapped(kind: string, n: number) {
   if (n > CEO_TASKS_CAP) console.warn(`[ceo-tasks] ${kind} vượt trần ${CEO_TASKS_CAP} việc — chỉ dùng ${CEO_TASKS_CAP} dòng đầu`);
 }
 
-const codeOf = (r: PeriodRow): string => r.taskCode ?? (r.space && r.taskNumber != null ? `${r.space.key}-${r.taskNumber}` : r.id);
+/** OGS-331: chỉ mã TASK-#### — chưa có thì "" (giao diện hiện tên việc), không KEY-n / id. */
+const codeOf = (r: PeriodRow): string => r.taskCode ?? "";
 const hrefOf = (r: PeriodRow): string | null => (r.spaceId ? `/spaces/${r.spaceId}/work-items/${r.id}` : null);
 
 function contextOf(r: PeriodRow): string | null {

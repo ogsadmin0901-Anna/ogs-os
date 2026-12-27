@@ -33,7 +33,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 interface Story {
-  id: string; title: string; status: string; priority: string; points: number; taskNumber: number | null;
+  id: string; title: string; status: string; priority: string; points: number; taskNumber: number | null; taskCode?: string | null;
   assignee: { id: string; name: string } | null;
   // Người tạo / phụ trách / owner — việc "của mình" (quyền "Sửa việc của mình").
   reporterId?: string | null; assigneeId?: string | null; ownerId?: string | null;
@@ -104,7 +104,7 @@ export function ReleasesView({ releases, allStories, spaceId, spaceKey }: {
   const totalCount = releases.length;
   const unreleasedCount = releases.filter((r) => r.status !== "RELEASED").length;
 
-  function taskKey(s: Story) { return s.taskNumber ? `${spaceKey}-${s.taskNumber}` : null; }
+  function taskKey(s: Story) { return s.taskCode ?? null; }
 
   function getProgress(r: Release) {
     if (r.workItems.length === 0) return { done: 0, inProgress: 0, todo: 0, pct: 0, totalPts: 0, donePts: 0 };
@@ -218,7 +218,6 @@ export function ReleasesView({ releases, allStories, spaceId, spaceKey }: {
           <ReleasePanelContent
             release={panelRelease}
             spaceId={spaceId}
-            spaceKey={spaceKey}
             allStories={allStories}
             assignedIds={assignedIds}
             onUnassign={handleUnassign}
@@ -608,8 +607,8 @@ function ReleaseTableRow({ release, progress: p, menuOpen, spaceId, onRowClick, 
 }
 
 // ========== Release Side Panel Content ==========
-function ReleasePanelContent({ release, spaceId, spaceKey, allStories, assignedIds, onUnassign, onAssign, addingStoryTo, setAddingStoryTo, selectedStory, setSelectedStory, taskKey, onOpenWorkItem }: {
-  release: Release; spaceId: string; spaceKey: string;
+function ReleasePanelContent({ release, spaceId, allStories, assignedIds, onUnassign, onAssign, addingStoryTo, setAddingStoryTo, selectedStory, setSelectedStory, taskKey, onOpenWorkItem }: {
+  release: Release; spaceId: string;
   allStories: Story[]; assignedIds: Set<string>;
   onUnassign: (id: string) => void; onAssign: (releaseId: string) => void;
   addingStoryTo: string | null; setAddingStoryTo: (v: string | null) => void;
@@ -734,7 +733,7 @@ function ReleasePanelContent({ release, spaceId, spaceKey, allStories, assignedI
           <div className="flex items-center gap-2 mt-2">
             <div className="flex-1">
               <CustomSelect value={selectedStory} onChange={setSelectedStory} placeholder="Select work item..."
-                options={unassignedWorkItems.map((s) => ({ value: s.id, label: `${s.taskNumber ? spaceKey + "-" + s.taskNumber + " " : ""}${s.title}` }))} />
+                options={unassignedWorkItems.map((s) => ({ value: s.id, label: s.taskCode ? `${s.taskCode} ${s.title}` : s.title }))} />
             </div>
             <button onClick={() => onAssign(release.id)} disabled={!selectedStory}
               className="rounded-md bg-blue-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">Add</button>

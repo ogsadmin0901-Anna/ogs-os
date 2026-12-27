@@ -204,9 +204,9 @@ export const INTAKE_NO_PERMISSION_HINT = "Chỉ thành viên có quyền sửa m
 /** Câu báo khi item không còn ở trạng thái `from` của decision (người khác vừa đổi) — tải lại trang. */
 export const INTAKE_CONFLICT = "Đề xuất vừa được người khác cập nhật — tải lại trang";
 
-/** "APP-12" (null khi item chưa có số). */
-export function intakeItemKey(spaceKey: string | null | undefined, taskNumber: number | null | undefined): string | null {
-  return spaceKey && taskNumber != null ? `${spaceKey}-${taskNumber}` : null;
+/** Mã người dùng thấy: "TASK-0012" (null khi chưa có — OGS-331: không hiện khoá KEY-n, giao diện hiện tên). */
+export function intakeItemKey(item: { taskCode?: string | null } | null | undefined): string | null {
+  return item?.taskCode || null;
 }
 
 // ---------- Luật ----------

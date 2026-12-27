@@ -25,9 +25,9 @@ type ReviewItemRow = {
   space: { key: string; type: string } | null;
 };
 
-/** Mã việc hiển thị (KEY-12 / mã mới). */
+/** Mã việc hiển thị: TASK-#### ("" khi chưa có — OGS-331: không hiện khoá KEY-n). */
 export function reviewItemCode(row: ReviewItemRow): string {
-  return row.taskCode ?? (row.space && row.taskNumber != null ? `${row.space.key}-${row.taskNumber}` : "");
+  return row.taskCode ?? "";
 }
 
 export const reviewItemHref = (row: { id: string; spaceId: string | null }) => (row.spaceId ? `/spaces/${row.spaceId}/work-items/${row.id}` : null);

@@ -7,6 +7,7 @@ import {
   buildDemoMessage,
   demoChannelLabel,
   demoMessagePrefix,
+  previousDemoMatchers,
   demoReplacedComment,
   demoReplacedLine,
   demoVideoMaxAgeMs,
@@ -88,17 +89,36 @@ test("parseDemoRequest: thiếu attachmentId / sai kiểu / quá dài", () => {
 });
 
 test("buildDemoMessage: đúng mẫu của spec", () => {
-  const text = buildDemoMessage({ code: "EXC-12", title: "  Lọc   đơn  ", summary: "Lọc đơn theo ngày.", url: "https://os/x" });
+  const text = buildDemoMessage({ code: "TASK-0012", title: "  Lọc   đơn  ", summary: "Lọc đơn theo ngày.", url: "https://os/x" });
   assert.equal(
     text,
-    "🎬 Demo EXC-12 · Lọc đơn — đã qua kiểm thử, chưa lên production.\nLọc đơn theo ngày.\nGóp ý: trả lời ngay ở đây hoặc trong việc: https://os/x",
+    "🎬 Demo TASK-0012 · Lọc đơn — đã qua kiểm thử, chưa lên production.\nLọc đơn theo ngày.\nGóp ý: trả lời ngay ở đây hoặc trong việc: https://os/x",
   );
-  assert.ok(text.startsWith(demoMessagePrefix("EXC-12")));
+  assert.ok(text.startsWith(demoMessagePrefix("TASK-0012")));
 });
 
 test("buildDemoMessage: không có summary → bỏ dòng giữa", () => {
-  const text = buildDemoMessage({ code: "A-1", title: "T", summary: " ", url: "/u" });
-  assert.equal(text, "🎬 Demo A-1 · T — đã qua kiểm thử, chưa lên production.\nGóp ý: trả lời ngay ở đây hoặc trong việc: /u");
+  const text = buildDemoMessage({ code: "TASK-0001", title: "T", summary: " ", url: "/u" });
+  assert.equal(text, "🎬 Demo TASK-0001 · T — đã qua kiểm thử, chưa lên production.\nGóp ý: trả lời ngay ở đây hoặc trong việc: /u");
+});
+
+test("buildDemoMessage (OGS-331): chưa có mã TASK → không mã, không khoá KEY-n", () => {
+  const text = buildDemoMessage({ code: null, title: "T", summary: "", url: "/u" });
+  assert.equal(text, "🎬 Demo · T — đã qua kiểm thử, chưa lên production.\nGóp ý: trả lời ngay ở đây hoặc trong việc: /u");
+});
+
+test("previousDemoMatchers (OGS-331): nhận cả tin mới (TASK) lẫn tin cũ (KEY-n) — không gửi trùng", () => {
+  const url = "https://os/spaces/s1/work-items/w1";
+  const hit = (msg: string, ms: ReturnType<typeof previousDemoMatchers>) =>
+    ms.some((m) => msg.startsWith(m.prefix) && (!m.contains || msg.includes(m.contains)));
+  const ms = previousDemoMatchers("TASK-0012", "OGS-12", url);
+  assert.ok(hit(buildDemoMessage({ code: "TASK-0012", title: "T", summary: "", url }), ms), "tin mới");
+  assert.ok(hit("🎬 Demo OGS-12 · T — đã qua kiểm thử, chưa lên production.", ms), "tin cũ gửi trước OGS-331");
+  assert.ok(!hit("🎬 Demo OGS-120 · T", ms) && !hit("🎬 Demo TASK-0120 · T", ms), "không nhận nhầm việc khác");
+  const noCode = previousDemoMatchers(null, "OGS-12", url);
+  assert.ok(hit(buildDemoMessage({ code: null, title: "T", summary: "", url }), noCode));
+  assert.ok(!hit(buildDemoMessage({ code: null, title: "T", summary: "", url: "https://os/spaces/s1/work-items/w2" }), noCode), "việc khác chưa có mã");
+  assert.deepEqual(previousDemoMatchers(null, null, ""), []);
 });
 
 

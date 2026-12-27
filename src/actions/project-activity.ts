@@ -145,7 +145,7 @@ async function loadDiscovery(session: AuthzSession, projectId: string): Promise<
     select: {
       id: true,
       title: true,
-      taskNumber: true,
+      taskNumber: true, taskCode: true,
       intake: true,
       createdAt: true,
       discoveryImpact: true,
@@ -163,7 +163,7 @@ async function loadDiscovery(session: AuthzSession, projectId: string): Promise<
       const priority = impact !== null && reach !== null && effort !== null ? discoveryPriority({ impact, reach, effort }) : null;
       return {
         id: r.id,
-        key: r.taskNumber && r.space ? `${r.space.key}-${r.taskNumber}` : "",
+        key: r.taskCode ?? "",
         title: r.title,
         intake: r.intake,
         priority,
@@ -276,7 +276,8 @@ export async function createProjectCheckIn(input: CreateProjectCheckInInput): Pr
 // ---------- Check-in tuần + plan tuần sau (EXC-1758) ----------
 
 const ymdOf = (date: Date): Ymd => date.toISOString().slice(0, 10);
-const keyOf = (taskNumber: number | null, space: { key: string } | null) => (taskNumber && space ? `${space.key}-${taskNumber}` : "");
+/** OGS-331: mã người dùng thấy — TASK-####, chưa có → "" (không KEY-n). */
+const keyOf = (w: { taskCode: string | null }) => w.taskCode ?? "";
 
 /** Select check-in tuần; US trong plan lọc theo quyền đọc của người xem (không lộ việc có mức bảo mật). */
 const weeklySelect = (session: AuthzSession) =>
@@ -295,7 +296,7 @@ const weeklySelect = (session: AuthzSession) =>
     },
     planItems: {
       where: { workItem: readableWorkItemWhere(session) },
-      select: { workItem: { select: { id: true, title: true, taskNumber: true, status: true, space: { select: { key: true } } } } },
+      select: { workItem: { select: { id: true, title: true, taskNumber: true, taskCode: true, status: true, space: { select: { key: true } } } } },
     },
     notes: { where: { kind: "LEARNING" }, orderBy: { createdAt: "asc" }, take: 1, select: { body: true } },
   }) as const satisfies Prisma.ProjectWeeklyCheckInSelect;
@@ -322,7 +323,7 @@ function toWeeklyItem(r: WeeklyRow, sprintLabel: string): ProjectWeeklyCheckInIt
       status: toCheckInStatus(t.status),
     })),
     planItems: r.planItems
-      .map((p) => ({ id: p.workItem.id, key: keyOf(p.workItem.taskNumber, p.workItem.space), title: p.workItem.title, done: p.workItem.status === "DONE" }))
+      .map((p) => ({ id: p.workItem.id, key: keyOf(p.workItem), title: p.workItem.title, done: p.workItem.status === "DONE" }))
       .sort((a, b) => a.key.localeCompare(b.key, "vi", { numeric: true })),
     learning: r.notes[0]?.body ?? null,
     supplementedOn: supplementedOn(ymdOf(r.weekStart), r.createdAt),
@@ -395,7 +396,7 @@ async function loadWeekly(session: AuthzSession, project: { id: string; spaceId:
       select: {
         id: true,
         title: true,
-        taskNumber: true,
+        taskNumber: true, taskCode: true,
         status: true,
         sprintId: true,
         workItemType: { select: { name: true } },
@@ -418,7 +419,7 @@ async function loadWeekly(session: AuthzSession, project: { id: string; spaceId:
   const planned = new Set(currentRow?.planItems.map((p) => p.workItem.id) ?? []);
   const toTask = (t: (typeof tasks)[number]): ProjectWeeklyTask => ({
     id: t.id,
-    key: keyOf(t.taskNumber, t.space),
+    key: keyOf(t),
     title: t.title,
     typeLabel: taskTypeLabel(t.workItemType?.name),
     done: t.status === "DONE",
@@ -537,7 +538,7 @@ export async function saveProjectWeeklyCheckIn(input: SaveProjectWeeklyCheckInIn
       ? []
       : db.workItem.findMany({
           where: { AND: [projectTasksWhere(session, project.id), { id: { in: requested } }] },
-          select: { id: true, status: true, sprintId: true, taskNumber: true, space: { select: { key: true } } },
+          select: { id: true, title: true, status: true, sprintId: true, taskNumber: true, taskCode: true, space: { select: { key: true } } },
         }),
     existingIds.length === 0
       ? []
@@ -681,7 +682,7 @@ export async function saveProjectWeeklyCheckIn(input: SaveProjectWeeklyCheckInIn
         moved += 1;
       } catch (err) {
         if (!(err instanceof ActionError)) throw err;
-        failed.push(`${keyOf(item.taskNumber, item.space) || "Việc"}: ${err.message}`);
+        failed.push(`${keyOf(item) || `“${item.title}”`}: ${err.message}`);
       }
     }
   }

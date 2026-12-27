@@ -95,7 +95,8 @@ export interface LoadedTask {
   subtask: SubtaskRow | null;
 }
 
-const subtaskKeyOf = (item: RootItem, taskNumber: number | null) => itemKey({ taskNumber, space: item.space });
+/** OGS-331: subtask không có TASK riêng → mã TASK của việc cha (đứng cạnh tên subtask). */
+const subtaskKeyOf = (item: RootItem) => itemKey(item);
 
 /** Cùng 1 câu cho "không có" và "không được xem" → không lộ sự tồn tại của việc bị giới hạn. */
 function assertVisible(access: CalendarAccess, item: RootItem | null | undefined): Promise<RootItem> {
@@ -126,7 +127,7 @@ export async function canEditCalendarTask(access: CalendarAccess, task: LoadedTa
 function toChecklist(item: RootItem): CalendarChecklistItem[] {
   return item.subtasks.map((row) => ({
     id: row.id,
-    key: subtaskKeyOf(item, row.taskNumber),
+    key: subtaskKeyOf(item),
     title: row.title,
     status: row.status,
     assignee: row.assignee,
@@ -168,7 +169,7 @@ export async function findTaskEvents(
     user: row.user,
     canEdit: canEditBlock(access, row),
     subtask: row.subtask
-      ? { id: row.subtask.id, key: subtaskKeyOf(task.item, row.subtask.taskNumber), title: row.subtask.title }
+      ? { id: row.subtask.id, key: subtaskKeyOf(task.item), title: row.subtask.title }
       : null,
   }));
   return { events, eventCount: shown.length };
@@ -196,7 +197,7 @@ export async function buildCalendarTaskDetail(access: CalendarAccess, task: Load
     return {
       ...base,
       ref: task.ref,
-      key: subtaskKeyOf(item, subtask.taskNumber),
+      key: subtaskKeyOf(item),
       title: subtask.title,
       status: subtask.status,
       type: null,

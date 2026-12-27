@@ -64,7 +64,10 @@ test("người phải làm (thông báo + Việc chờ bạn): người chỉ đ
 });
 
 test("thông báo bước người + nhắc hằng ngày có nhóm bước chờ bạn", () => {
-  assert.equal(humanStepNoticeTitle("KEY-12", "Người test tay", "Trang đăng nhập"), "KEY-12 chờ bạn: Người test tay — Trang đăng nhập");
+  // OGS-331: mã TASK (việc con: TASK của việc cha + tên việc con), không có mã → chỉ tên — không bao giờ khoá KEY-n.
+  assert.equal(humanStepNoticeTitle({ code: "TASK-0012", name: "Trang đăng nhập", sub: false }, "Người test tay"), "TASK-0012 chờ bạn: Người test tay — Trang đăng nhập");
+  assert.equal(humanStepNoticeTitle({ code: "TASK-0012", name: "Nút quên mật khẩu", sub: true }, "Người test tay"), "TASK-0012 › Nút quên mật khẩu chờ bạn: Người test tay");
+  assert.equal(humanStepNoticeTitle({ code: null, name: "Trang đăng nhập", sub: false }, "Người test tay"), "Chờ bạn: Người test tay — Trang đăng nhập");
   assert.equal(humanStepNoticeMessage("\n Mở bản dev \n\n Thử 3 trình duyệt \n Ghi lỗi"), "Mở bản dev\nThử 3 trình duyệt");
   assert.match(humanStepNoticeMessage(""), /bấm “Xong”/);
   const counts = { codeReview: 1, humanSteps: 3, needsHuman: 0, planProposals: 0 };

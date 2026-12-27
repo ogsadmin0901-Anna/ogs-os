@@ -76,7 +76,7 @@ export const INTAKE_ITEM_SELECT = {
   points: true,
   estimate: true,
   deadline: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   backlogOrder: true,
   createdAt: true,
   updatedAt: true,
@@ -103,7 +103,7 @@ export const INTAKE_ITEM_SELECT = {
     select: {
       id: true,
       title: true,
-      taskNumber: true,
+      taskNumber: true, taskCode: true,
       product: { select: { id: true, name: true } },
       goal: { select: { id: true, title: true } },
       // Epic cha thuộc dự án nào — mục "Làm ngay" đã được PO nhận khi Epic cha thuộc đúng dự án của mục.

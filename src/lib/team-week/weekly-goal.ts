@@ -21,7 +21,8 @@ import {
 // Luật ghép (người ↔ dự án, tuần X−1, bỏ US đã chuyển dự án) ở weekly-goal-model.ts (thuần, có test).
 
 const ymdOf = (date: Date): Ymd => date.toISOString().slice(0, 10);
-const keyOf = (taskNumber: number | null, space: { key: string } | null) => (taskNumber && space ? `${space.key}-${taskNumber}` : "");
+/** OGS-331: mã người dùng thấy — TASK-####, chưa có → "" (không KEY-n). */
+const keyOf = (w: { taskCode: string | null }) => w.taskCode ?? "";
 const PERSON = { select: { id: true, name: true, avatarUrl: true } } as const;
 /** Chặn trên số dự án trong 1 tuần (an toàn khi dữ liệu lớn). */
 const PROJECTS_MAX = 500;
@@ -136,7 +137,7 @@ export const goalCheckInSelect = (session: AuthzSession) =>
           select: {
             id: true,
             title: true,
-            taskNumber: true,
+            taskNumber: true, taskCode: true,
             status: true,
             spaceId: true,
             space: { select: { key: true } },
@@ -171,7 +172,7 @@ export function toGoalCheckInSource(c: GoalCheckInRow): GoalCheckInSource {
     })),
     planItems: c.planItems.map(({ workItem: w }) => ({
       id: w.id,
-      key: keyOf(w.taskNumber, w.space),
+      key: keyOf(w),
       title: w.title,
       spaceId: w.spaceId,
       status: w.status,

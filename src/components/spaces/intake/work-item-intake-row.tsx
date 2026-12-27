@@ -100,11 +100,11 @@ function SubLine({ item, section }: { item: IntakeItem; section: DiscoverySectio
  * Cột nào cũng có bề rộng cố định ở mọi mục → 5 mục thẳng hàng nhau.
  */
 export function WorkItemIntakeRow({
-  item, section, spaceId, spaceKey, spaceType, epics, canEdit, canRank, busy, draft, selected, onSelect, drag,
+  item, section, spaceId, spaceType, epics, canEdit, canRank, busy, draft, selected, onSelect, drag,
   onOpen, onDecide, onChangeEpic, onDeleted,
 }: WorkItemIntakeRowProps) {
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null);
-  const key = intakeItemKey(spaceKey, item.taskNumber);
+  const key = intakeItemKey(item);
   const label = key ?? item.title;
   const locked = busy || draft;
   const draggable = !!drag && canRank && !locked;

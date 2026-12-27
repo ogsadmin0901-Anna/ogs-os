@@ -306,12 +306,12 @@ export async function getWorkItem(id: string) {
   const item = await db.workItem.findFirst({
     where: { AND: [{ id }, readable] },
     include: {
-      parent: { select: { id: true, title: true, taskNumber: true, workItemType: { select: { name: true, color: true } }, product: { select: { id: true, name: true } } } },
+      parent: { select: { id: true, title: true, taskNumber: true, taskCode: true, workItemType: { select: { name: true, color: true } }, product: { select: { id: true, name: true } } } },
       // Item con / link: chỉ những item người xem cũng xem được (security level + thành viên space).
       // Item con (tiến độ epic): chỉ việc đã quyết định làm — đề xuất đếm riêng ở tab Discovery.
       children: {
         where: { AND: [readable, IN_DELIVERY] },
-        select: { id: true, title: true, status: true, priority: true, points: true, taskNumber: true,
+        select: { id: true, title: true, status: true, priority: true, points: true, taskNumber: true, taskCode: true,
           assignee: { select: { id: true, name: true, avatarUrl: true } },
           workItemType: { select: { id: true, name: true, icon: true, color: true } } },
         orderBy: { backlogOrder: "asc" },
@@ -357,7 +357,7 @@ export async function getWorkItem(id: string) {
           ],
         },
         include: {
-          targetWorkItem: { select: { id: true, title: true, status: true, taskNumber: true, workItemType: { select: { name: true, color: true } }, space: { select: { id: true, name: true, key: true } } } },
+          targetWorkItem: { select: { id: true, title: true, status: true, taskNumber: true, taskCode: true, workItemType: { select: { name: true, color: true } }, space: { select: { id: true, name: true, key: true } } } },
           targetBug: { select: { id: true, title: true, status: true, severity: true, space: { select: { id: true, name: true } } } },
           targetTestCase: { select: { id: true, title: true, status: true, space: { select: { id: true, name: true } } } },
         },
@@ -365,7 +365,7 @@ export async function getWorkItem(id: string) {
       linksTo: {
         where: { source: readable },
         include: {
-          source: { select: { id: true, title: true, status: true, taskNumber: true, workItemType: { select: { name: true, color: true } }, space: { select: { id: true, name: true, key: true } } } },
+          source: { select: { id: true, title: true, status: true, taskNumber: true, taskCode: true, workItemType: { select: { name: true, color: true } }, space: { select: { id: true, name: true, key: true } } } },
         },
       },
       customFieldValues: {
@@ -1007,7 +1007,7 @@ export async function getWorkItemSpec(id: string) {
   if (!isId(id)) return null;
   return db.workItem.findFirst({
     where: { AND: [{ id }, readableWorkItemWhere(session)] },
-    select: { id: true, title: true, specHtml: true, taskNumber: true, space: { select: { key: true } } },
+    select: { id: true, title: true, specHtml: true, taskNumber: true, taskCode: true, space: { select: { key: true } } },
   });
 }
 
@@ -1335,7 +1335,7 @@ export async function bulkMoveToSprintAction(ids: string[], sprintId: string | n
 async function assertBulkStatusGate(session: AuthSession, itemIds: string[], nextStatus: string): Promise<void> {
   const rows = await db.workItem.findMany({
     where: { id: { in: itemIds } },
-    select: { id: true, spaceId: true, status: true, assigneeId: true, reviewerId: true, blockedReason: true, typeId: true, resultLinks: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
+    select: { id: true, spaceId: true, status: true, assigneeId: true, reviewerId: true, blockedReason: true, typeId: true, resultLinks: true, taskCode: true, title: true },
   });
   for (const row of rows) {
     if (row.status === nextStatus) continue;
@@ -1347,7 +1347,8 @@ async function assertBulkStatusGate(session: AuthSession, itemIds: string[], nex
         approval: { spaceId: row.spaceId, fromStatus: row.status, assigneeId: row.assigneeId, reviewerId: row.reviewerId, actor: session },
       }));
     if (error) {
-      const code = row.taskCode ?? (row.space && row.taskNumber != null ? `${row.space.key}-${row.taskNumber}` : row.id);
+      // OGS-331: câu lỗi người dùng đọc → mã TASK, chưa có thì tên việc (không KEY-n / id).
+      const code = row.taskCode ?? `“${row.title}”`;
       throw new ActionError(`${code}: ${error}`);
     }
   }

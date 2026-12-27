@@ -92,7 +92,7 @@ export interface RoadmapSpace {
 
 export interface RoadmapEpic {
   id: string;
-  /** "APP-12" (null khi chưa có số). */
+  /** Mã TASK-#### hiện cho người dùng (null khi chưa có mã — OGS-331: không dùng khoá KEY-n). */
   key: string | null;
   title: string;
   status: WorkItemStatus;

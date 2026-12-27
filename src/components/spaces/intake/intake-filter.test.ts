@@ -40,7 +40,7 @@ test("lọc người = chỉ người phụ trách (PIC), người đề xuất 
 
 test("Epic 'none' = chưa gắn Epic", () => {
   const loose = item("a", "Không epic");
-  const withEpic = item("b", "Có epic", { parent: { id: EPIC.id, title: EPIC.title, taskNumber: 1, product: null, goal: null, projectGroup: null } });
+  const withEpic = item("b", "Có epic", { parent: { id: EPIC.id, title: EPIC.title, taskNumber: 1, taskCode: null, product: null, goal: null, projectGroup: null } });
   assert.equal(matchIntake(loose, f({ epicId: DISCOVERY_FILTER_NONE }), null), true);
   assert.equal(matchIntake(withEpic, f({ epicId: DISCOVERY_FILTER_NONE }), null), false);
   assert.equal(matchIntake(withEpic, f({ epicId: EPIC.id }), null), true);

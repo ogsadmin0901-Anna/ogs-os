@@ -14,6 +14,8 @@ import { useTranslations } from "next-intl";
 export interface SprintInlineItem {
   id: string;
   title: string;
+  /** Mã TASK-#### (OGS-331 — không hiện khoá KEY-n). */
+  taskCode?: string | null;
   status: string;
   points: number;
   taskNumber: number | null;
@@ -29,7 +31,7 @@ function sortItems(items: readonly SprintInlineItem[]): SprintInlineItem[] {
   );
 }
 
-export function SprintItemsInline({ id, items, spaceId, spaceKey }: { id: string; items: readonly SprintInlineItem[]; spaceId: string; spaceKey: string }) {
+export function SprintItemsInline({ id, items, spaceId }: { id: string; items: readonly SprintInlineItem[]; spaceId: string; spaceKey: string }) {
   const tWorkStatus = useTranslations("common.workStatus");
   if (items.length === 0) {
     return (
@@ -49,9 +51,9 @@ export function SprintItemsInline({ id, items, spaceId, spaceKey }: { id: string
               <span className="inline-flex h-5 min-w-[38px] shrink-0 items-center justify-center rounded bg-slate-100 px-1.5 text-[11px] font-semibold text-slate-600">
                 {taskTypeLabel(item.workItemType?.name)}
               </span>
-              {item.taskNumber !== null && spaceKey && (
+              {item.taskCode && (
                 <span className="shrink-0 font-mono text-[12px] text-slate-500">
-                  {spaceKey}-{item.taskNumber}
+                  {item.taskCode}
                 </span>
               )}
               <TaskTitleLink

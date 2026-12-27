@@ -143,7 +143,7 @@ function ScorePill({ f }: { f: FeedbackItem }) {
 function workItemKey(f: FeedbackItem, fallback: string) {
   const wi = f.workItems[0];
   if (!wi) return null;
-  return wi.space && wi.taskNumber ? `${wi.space.key}-${wi.taskNumber}` : fallback;
+  return wi.taskCode ?? fallback;
 }
 
 function KindBadge({ type }: { type: string }) {

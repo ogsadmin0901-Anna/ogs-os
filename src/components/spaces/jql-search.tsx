@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 interface SearchResult {
   id: string;
   title: string;
+  taskCode?: string | null;
   status: string;
   priority: string;
   taskNumber: number | null;
@@ -38,7 +39,7 @@ const JQL_HELP = {
   intake: "intake = PROPOSED · intake IN (NEXT, LATER)",
 };
 
-export function JqlSearch({ spaceId, spaceKey }: { spaceId: string; spaceKey: string }) {
+export function JqlSearch({ spaceId }: { spaceId: string; spaceKey: string }) {
   const t = useTranslations("components.spaces.jqlSearch");
   const tlIntakeHint = useTranslations("common.intake.hint");
   const tlIntakeLozenge = useTranslations("common.intake.lozenge");
@@ -146,7 +147,7 @@ export function JqlSearch({ spaceId, spaceKey }: { spaceId: string; spaceKey: st
                         {r.workItemType.icon}
                       </span>
                     )}
-                    {r.taskNumber && <span className="font-mono text-[10px] text-slate-400">{spaceKey}-{r.taskNumber}</span>}
+                    {r.taskCode && <span className="font-mono text-[10px] text-slate-400">{r.taskCode}</span>}
                     <RiskFlagBadge item={r} />
                     <span className="min-w-0 flex-1 text-[13px] text-slate-700 truncate">{r.title}</span>
                     {r.intake && r.intake !== "ACCEPTED" && (
