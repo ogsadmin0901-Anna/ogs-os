@@ -6,8 +6,6 @@ import { type MyWorkScope } from "@/lib/my-work-types";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { MyApprovalsButton } from "@/components/approvals/my-approvals-button";
-import { Plus } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 // Đầu tab "My Tasks" (Calendar ?view=tasks, OGS-56): ngày hôm nay (giờ VN) + chọn phạm vi xem (chỉ hiện khi tài khoản có hơn 1 phạm
 // vi — Trưởng phòng: Team, admin: Toàn công ty). OGS-173: 3 thẻ Hôm nay / Quá hạn / Chờ tôi duyệt thay bằng 4 ô lọc của kế hoạch
@@ -77,35 +75,17 @@ interface HeaderProps {
   children?: ReactNode;
   /** OGS-179: CEO / Quản trị / Manager — hiện nút "Chờ tôi duyệt" (server quyết). */
   canApprove?: boolean;
-  /** OGS-189: nút "+ Việc mới" (form nhanh). */
-  onCreate?: () => void;
-}
-
-/** Nút "+ Việc mới" (OGS-189) — đầu màn Việc của tôi, cạnh "Chờ tôi duyệt"; điện thoại cao 44px. */
-export function NewTaskButton({ onClick, className }: { onClick: () => void; className?: string }) {
-  const t = useTranslations("components.myTasks.myTaskQuick");
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-haspopup="dialog"
-      data-new-task
-      className={cn(
-        "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 min-[901px]:h-9 min-[901px]:text-[13px]",
-        className,
-      )}
-    >
-      <Plus size={15} aria-hidden />
-      {t("viecMoiNut")}
-    </button>
-  );
+  /** OGS-313: ô Quick Add 1 dòng (thay nút "+ Việc mới" của OGS-189) — hàng riêng, rộng hết đầu màn. */
+  quickAdd?: ReactNode;
+  /** OGS-309: nút "Nhóm theo" — cạnh nút phạm vi (màn cha quyết khi nào hiện). */
+  groupBy?: ReactNode;
 }
 
 /**
  * Đầu tab: ngày hôm nay + (OGS-173) thanh chế độ kế hoạch + chọn phạm vi xem. 4 ô lọc nằm ở my-work-plan.tsx. OGS-179: nút "Chờ tôi
  * duyệt" (có số đếm, bấm xổ danh sách) ở góc phải, cạnh ngày — chỉ CEO / Quản trị / Manager.
  */
-export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, children, canApprove = false, onCreate }: HeaderProps) {
+export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, children, canApprove = false, quickAdd, groupBy }: HeaderProps) {
   const locale = useAppLocale();
   return (
     <header className="space-y-3">
@@ -113,16 +93,21 @@ export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, child
         <p className="min-w-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
           {weekdayLong(dayOfWeek(today), locale)}, {formatDayMonth(today, locale)}
         </p>
-        {(canApprove || onCreate) && (
+        {canApprove && (
           <div className="flex flex-wrap items-center gap-2">
-            {canApprove && <MyApprovalsButton variant="desktop" />}
-            {onCreate && <NewTaskButton onClick={onCreate} />}
+            <MyApprovalsButton variant="desktop" />
           </div>
         )}
       </div>
+      {quickAdd}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">{children}</div>
-        {scopes.length > 1 && <ScopeToggle scopes={scopes} value={scope} disabled={load === "loading"} onChange={onScopeChange} />}
+        {(groupBy || scopes.length > 1) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {groupBy}
+            {scopes.length > 1 && <ScopeToggle scopes={scopes} value={scope} disabled={load === "loading"} onChange={onScopeChange} />}
+          </div>
+        )}
       </div>
     </header>
   );

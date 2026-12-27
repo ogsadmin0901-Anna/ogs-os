@@ -15,6 +15,8 @@ import { TaskListRow, TaskRowList, type TaskRowControls } from "@/components/tas
 // chấm màu ưu tiên bên phải (trễ: chữ đỏ, không hạn: để trống). Bấm cả dòng mở việc.
 // OGS-270: trượt trái → Lưu trữ / Bỏ lưu trữ + Xoá (theo quyền). OGS-306: dòng tách thành component dùng chung với các danh sách việc của trang
 // Khách / Nhãn / Dự án (src/components/task-row/task-list-row.tsx) + thêm Sửa (hộp sửa nhanh) khi trượt trái.
+// OGS-309: phạm vi Nhóm / Toàn công ty — màn cha chia danh sách thành khối (my-work-blocks.tsx), mỗi khối 1 danh sách này; kiểu Brand/Client
+// đổi dòng phụ thành tên Nhãn hàng (khách đã là tên khối).
 
 /** Thao tác trượt trái của danh sách (màn cha giữ thẻ đang mở + xử lý Sửa / Lưu trữ / Xoá). */
 export interface MyTaskSwipeControls {
@@ -25,8 +27,8 @@ export interface MyTaskSwipeControls {
   onDelete: (entry: MyWorkEntry) => void;
 }
 
-/** Việc của Việc của tôi → dòng việc dùng chung (dòng phụ = khách). */
-export function myEntryRow(entry: MyWorkEntry): TaskRowItem {
+/** Việc của Việc của tôi → dòng việc dùng chung (dòng phụ = khách; `subtitle` truyền vào thì dùng thay). */
+export function myEntryRow(entry: MyWorkEntry, subtitle?: string | null): TaskRowItem {
   return {
     kind: entry.kind,
     id: entry.id,
@@ -39,7 +41,7 @@ export function myEntryRow(entry: MyWorkEntry): TaskRowItem {
     deadline: entry.deadline,
     deadlineTime: entry.deadlineTime ?? null,
     deadlineFromParent: entry.deadlineFromParent,
-    subtitle: entry.customer?.name ?? null,
+    subtitle: subtitle !== undefined ? subtitle : (entry.customer?.name ?? null),
     typeName: entry.kind === "item" ? (entry.type?.name ?? null) : null,
     archived: entry.archived === true,
     canDelete: entry.canDelete === true,
@@ -55,6 +57,8 @@ export function MyTasksMobileList({
   onOpen,
   complete,
   swipe,
+  subtitleOf,
+  className,
 }: {
   entries: readonly MyWorkEntry[];
   today: Ymd;
@@ -62,6 +66,9 @@ export function MyTasksMobileList({
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
   swipe?: MyTaskSwipeControls;
+  /** OGS-309: dòng phụ riêng (vd tên Nhãn hàng khi nhóm theo Brand/Client). Thiếu = tên khách. */
+  subtitleOf?: (entry: MyWorkEntry) => string | null;
+  className?: string;
 }) {
   const t = useTranslations("components.myTasks.myTasksMobile");
   const byKey = useMemo(() => new Map(entries.map((e) => [entryKey(e), e])), [entries]);
@@ -81,11 +88,11 @@ export function MyTasksMobileList({
     };
   }, [swipe, byKey]);
   return (
-    <TaskRowList label={t("danhSachViec")}>
+    <TaskRowList label={t("danhSachViec")} className={className}>
       {entries.map((entry) => (
         <TaskListRow
           key={entryKey(entry)}
-          row={myEntryRow(entry)}
+          row={myEntryRow(entry, subtitleOf ? subtitleOf(entry) : undefined)}
           today={today}
           now={now}
           onOpen={() => onOpen(entry)}

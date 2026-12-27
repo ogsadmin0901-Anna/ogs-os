@@ -1,14 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
 import type { RadarTier } from "@/lib/ceo/radar-model";
 import { cn } from "@/lib/utils";
+import { textWidthEm } from "@/components/ceo/radar/radar-settings-model";
 
 // Khối dùng chung của màn CEO Radar (OGS-303): màu (nền xanh rêu đậm, chữ nhấn xanh lá nhạt — mockup Anna), thẻ, dòng số tiền canh
 // phải, mục gập, thanh Tier 3 màu. Số chưa có → "N/A" (không ghi 0).
+// OGS-308: số tiền luôn nằm gọn trong ô (đủ chữ số, không viết tắt, không cắt ₫) — số lớn co cỡ chữ theo bề rộng ô (FitMoney), dòng số
+// tiền xuống hàng khi nhãn + số không đủ chỗ (MoneyRow).
 
 export const RADAR_COLOR = {
   received: "#4ade80",
@@ -58,17 +61,33 @@ export function GrossTag() {
   return <span className="rounded-full border border-[#3d5a44] px-2 py-0.5 text-[11px] text-[#9fb8a3]">{t("gross")}</span>;
 }
 
-/** Dòng nhãn — số (số canh phải, không xuống dòng giữa số). */
+/**
+ * Số tiền lớn co cỡ chữ theo bề rộng ô chứa (container query): cỡ = bề rộng ô / bề rộng chuỗi, kẹp trong [12px, maxPx] — đủ chữ số, không
+ * xuống dòng giữa số, không tràn. Ô rộng (desktop) → giữ đúng cỡ maxPx như cũ. `maxPx` đổi theo màn được: truyền class đặt biến
+ * --fit-max (vd "[--fit-max:22px] sm:[--fit-max:26px]") và bỏ maxPx.
+ */
+export function FitMoney({ value, maxPx, className }: { value: string; maxPx?: number; className?: string }) {
+  const style = { fontSize: `clamp(12px, calc(100cqi / ${textWidthEm(value).toFixed(2)}), var(--fit-max, ${maxPx ?? 20}px))` } as CSSProperties;
+  return (
+    <div className="@container w-full min-w-0">
+      <p className={cn("whitespace-nowrap font-bold leading-tight tabular-nums", className)} style={style}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
+/** Dòng nhãn — số (số canh phải, không xuống dòng giữa số; hẹp quá thì số xuống hàng dưới, vẫn canh phải). */
 export function MoneyRow({ label, value, sub, dot, strong }: { label: ReactNode; value: string; sub?: string; dot?: string; strong?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-1">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-1">
       <span className="flex min-w-0 items-center gap-2 text-[13px] text-[#b9cdb9]">
         {dot && <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: dot }} />}
         <span className="min-w-0">{label}</span>
       </span>
-      <span className="shrink-0 text-right tabular-nums">
+      <span className="ml-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-2 text-right tabular-nums">
         <span className={cn("whitespace-nowrap text-[13px]", strong ? "font-semibold text-[#e6f2df]" : "text-[#dbe9d6]")}>{value}</span>
-        {sub && <span className="ml-2 whitespace-nowrap text-[12px] text-[#9fb8a3]">{sub}</span>}
+        {sub && <span className="whitespace-nowrap text-[12px] text-[#9fb8a3]">{sub}</span>}
       </span>
     </div>
   );

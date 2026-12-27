@@ -68,6 +68,8 @@ import {
 // PLAN_SAFETY_CAP. Bản máy tính không đổi: buildPlan chỉ giữ việc thuộc ngày đang xem.
 // OGS-311: mỗi việc kèm trạng thái "Đang chờ" (`waiting` — chỉ work item, subtask không có). Ngày của hôm nay đã tải mọi việc chưa xong nên
 // việc tới ngày follow-up (hạn xa / chưa có hạn) vẫn có để đưa vào "Hôm nay" (my-work-plan-model.ts planDayOf).
+// OGS-309: mỗi việc kèm Nhãn hàng (WorkItem.brand; việc con theo việc cha) trong cùng truy vấn + `viewerId` (Nhóm theo PIC xếp người xem
+// đầu). Quyền xem không đổi.
 
 /** Trần việc / subtask đọc để tính chấm lịch nhỏ của 1 tháng. */
 const DAY_MARK_CAP = 5000;
@@ -120,6 +122,8 @@ const ITEM_SELECT = {
   reporterId: true,
   customer: CUSTOMER_SELECT,
   crmCustomerLinks: LINKED_CUSTOMER,
+  // OGS-309: Nhãn hàng (hiện trên dòng việc khi Nhóm theo Brand/Client) — cùng truy vấn, không truy vấn riêng từng việc.
+  brand: NAMED_SELECT,
   projectGroup: PROJECT_OF,
   isPrivate: true,
   // OGS-311: "Đang chờ" (nhãn "Chờ: tên", nhóm Follow-up, lọc Chờ người khác).
@@ -158,6 +162,8 @@ const SUBTASK_SELECT = {
       sprint: SPRINT_SELECT,
       customer: CUSTOMER_SELECT,
       crmCustomerLinks: LINKED_CUSTOMER,
+      // OGS-309: việc con lấy Nhãn hàng theo việc cha.
+      brand: NAMED_SELECT,
       projectGroup: PROJECT_OF,
       parent: { select: { projectGroup: PROJECT_OF } },
     },
@@ -572,6 +578,7 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     // Dự án qua Epic cha; việc là Epic gắn dự án thì lấy thẳng.
     project: named(row.projectGroup?.project ?? row.parent?.projectGroup?.project),
     customer: customerRef(row.customer ?? row.crmCustomerLinks[0]?.customer),
+    brand: named(row.brand),
     assignee: named(row.assignee),
     workspace: row.workspace,
     area: row.area,
@@ -609,6 +616,7 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
     parent: { id: parent.id, key: itemKey(parent), title: parent.title },
     project: named(parent.projectGroup?.project ?? parent.parent?.projectGroup?.project),
     customer: customerRef(parent.customer ?? parent.crmCustomerLinks[0]?.customer),
+    brand: named(parent.brand),
     assignee: named(row.assignee),
     workspace: parent.workspace,
     area: parent.area,
@@ -718,6 +726,7 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
   const entries = await shapeEntries(session, query.scope, itemResult.rows, subtaskResult.rows, now);
   return {
     scope: query.scope,
+    viewerId: session.user.id,
     today,
     weekStart,
     loadedAt: now.toISOString(),

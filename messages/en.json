@@ -5045,7 +5045,8 @@
         "chipUuTien": "Priority: {name}",
         "chipKhongGian": "Workspace: {name}",
         "chipTrangThai": "Status: {name}",
-        "khongCoViecNao": "No tasks"
+        "khongCoViecNao": "No tasks",
+        "taoViecNhanh": "Quick add task"
       },
       "myTaskMobileDetail": {
         "doiTrangThai": "Change status",
@@ -5168,7 +5169,8 @@
         "daXongTong": "{done}/{total} tasks done",
         "taoViecO": "New task in {name}",
         "chuaCoViecTrongKy": "No tasks in this period.",
-        "chuaCoHan": "No due date"
+        "chuaCoHan": "No due date",
+        "nhanHang": "Brand: {name}"
       },
       "myTaskSwipe": {
         "luuTru": "Archive",
@@ -5218,16 +5220,47 @@
         "nhapTenViec": "Enter the task name.",
         "chuaTaoDuoc": "Couldn't create the task, try again",
         "viecMoi": "New task",
-        "viecMoiNut": "New task",
         "dangTaiKhongGian": "Loading workspaces…",
         "chuaCoKhongGian": "You can't create tasks in any workspace yet — ask an admin for access.",
         "tenViec": "Task name",
         "khongGian": "Workspace",
-        "khachCanFormDayDu": "Client tasks need a Client and a Brand. Click “Open full form” to create it.",
-        "moFormDayDu": "Open full form",
         "ghiChu": "Note",
         "thaoTacNhanh": "Quick edit: {title}",
-        "thaoTacNhanhNgan": "Quick edit"
+        "thaoTacNhanhNgan": "Quick edit",
+        "quickAddPlaceholder": "Quick add: type a name and press Enter",
+        "tenViecPlaceholder": "Task name",
+        "tao": "Create",
+        "minh": "Me",
+        "picLabel": "Assignee (PIC): {name}",
+        "khachNhan": "Client · Brand",
+        "khongGanKhach": "No client",
+        "chuaCoNhan": "no brand yet",
+        "chonNhan": "pick a brand",
+        "loiChonNhan": "This client has several brands, pick a Brand before creating.",
+        "loiKhachChuaCoNhan": "This client has no brand yet. Add a brand on the client profile, then create the task.",
+        "loiKhachKhongCon": "This client can’t be picked, choose another client.",
+        "ghiChuLink": "Note / link",
+        "ghiChuPlaceholder": "Note, or paste a review link (https://…) to save it under Result links",
+        "them": "More",
+        "khongGianKhach": "A Client · Brand is picked, so the task goes to the Clients space.",
+        "khongGianKhachNgan": "Clients",
+        "daTaoViecMa": "Created task {code}.",
+        "daTaoGiaoCho": "Created, assigned to {name}."
+      },
+      "myWorkBlocks": {
+        "nhomTheo": "Group by",
+        "kieu": {
+          "space": "Area",
+          "pic": "PIC",
+          "client": "Brand/Client"
+        },
+        "chuaGiao": "Unassigned",
+        "chuaGanKhach": "No client",
+        "tenBan": "{name} (you)",
+        "daXongTong": "{done} of {total} tasks done",
+        "quaHan": "{count} overdue",
+        "thuGon": "Collapse {name}",
+        "moRong": "Expand {name}"
       }
     },
     "notifications": {

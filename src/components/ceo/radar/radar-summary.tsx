@@ -3,20 +3,22 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { RadarScenarioResult, RadarScenarioInputs } from "@/lib/ceo/radar-model";
-import { GrossTag, RADAR_CARD, RadarCollapsible, useRadarFormat } from "@/components/ceo/radar/radar-ui";
+import { FitMoney, GrossTag, RADAR_CARD, RadarCollapsible, useRadarFormat } from "@/components/ceo/radar/radar-ui";
 import { cn } from "@/lib/utils";
 
 // 4 ô tóm tắt của CEO Radar (OGS-303 — mockup Anna) tính từ kịch bản Base (computeScenario — radar-model.ts) + 5 mục 01–05 chỉ hiện tiêu
 // đề kèm "Đang làm" (US2–US4 làm sau).
+// OGS-308: màn ≤ 430px 4 ô xếp 1 cột (rộng hơn giữ 2 cột / 4 cột như cũ); số co cỡ theo bề rộng ô (FitMoney) nên không tràn, không cắt ₫.
+// Ô Profit không gắn nhãn "gồm VAT, PIT" (chỉ ô doanh thu / chi phí).
 
-function Tile({ label, value, hint, tone }: { label: string; value: string; hint: ReactNode; tone?: "danger" }) {
+function Tile({ label, value, hint, tone, gross = true }: { label: string; value: string; hint: ReactNode; tone?: "danger"; gross?: boolean }) {
   return (
     <div className={cn(RADAR_CARD, "flex min-w-0 flex-col gap-1")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12px] font-medium text-[#b9cdb9]">{label}</p>
-        <GrossTag />
+        {gross && <GrossTag />}
       </div>
-      <p className={cn("whitespace-nowrap text-right text-[20px] font-bold tabular-nums", tone === "danger" ? "text-rose-300" : "text-[#f1f8ec]")}>{value}</p>
+      <FitMoney value={value} maxPx={20} className={cn("text-right", tone === "danger" ? "text-rose-300" : "text-[#f1f8ec]")} />
       <p className={cn("text-right text-[12px]", tone === "danger" ? "text-rose-300" : "text-[#9fb8a3]")}>{hint}</p>
     </div>
   );
@@ -41,7 +43,7 @@ export function RadarSummaryTiles({
   return (
     <section aria-label={t("summary.aria")} className="space-y-2">
       <p className="text-[12px] text-[#9fb8a3]">{t("summary.fromBase", { year })}</p>
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[431px]:grid-cols-2 xl:grid-cols-4">
         <Tile label={t("summary.scenarioYear")} value={f.money(summary.revenueYear)} hint={t("summary.pctTarget", { pct: f.pct(summary.targetPct) })} />
         <Tile
           label={t("summary.revenueMonth")}
@@ -53,6 +55,7 @@ export function RadarSummaryTiles({
           value={f.money(summary.profit)}
           hint={t("summary.margin", { pct: f.pct(summary.marginPct), target: f.pct(profitMarginTarget) })}
           tone={summary.profit < 0 ? "danger" : undefined}
+          gross={false}
         />
         <Tile
           label={t("summary.hrCost")}

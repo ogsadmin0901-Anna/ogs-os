@@ -5045,7 +5045,8 @@
         "chipUuTien": "Ưu tiên: {name}",
         "chipKhongGian": "Không gian: {name}",
         "chipTrangThai": "Trạng thái: {name}",
-        "khongCoViecNao": "Không có việc nào"
+        "khongCoViecNao": "Không có việc nào",
+        "taoViecNhanh": "Tạo việc nhanh"
       },
       "myTaskMobileDetail": {
         "doiTrangThai": "Đổi trạng thái",
@@ -5168,7 +5169,8 @@
         "daXongTong": "{done}/{total} việc đã xong",
         "taoViecO": "Tạo việc ở {name}",
         "chuaCoViecTrongKy": "Chưa có việc trong kỳ này.",
-        "chuaCoHan": "Chưa có hạn"
+        "chuaCoHan": "Chưa có hạn",
+        "nhanHang": "Nhãn: {name}"
       },
       "myTaskSwipe": {
         "luuTru": "Lưu trữ",
@@ -5218,16 +5220,47 @@
         "nhapTenViec": "Nhập tên việc.",
         "chuaTaoDuoc": "Chưa tạo được việc, thử lại",
         "viecMoi": "Việc mới",
-        "viecMoiNut": "Việc mới",
         "dangTaiKhongGian": "Đang tải Không gian…",
         "chuaCoKhongGian": "Bạn chưa được tạo việc ở Không gian nào — nhờ Quản trị cấp quyền.",
         "tenViec": "Tên việc",
         "khongGian": "Không gian",
-        "khachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn. Bấm “Mở biểu mẫu đầy đủ” để tạo.",
-        "moFormDayDu": "Mở biểu mẫu đầy đủ",
         "ghiChu": "Ghi chú",
         "thaoTacNhanh": "Sửa nhanh: {title}",
-        "thaoTacNhanhNgan": "Sửa nhanh"
+        "thaoTacNhanhNgan": "Sửa nhanh",
+        "quickAddPlaceholder": "Thêm việc nhanh: gõ tên rồi bấm Enter",
+        "tenViecPlaceholder": "Tên việc",
+        "tao": "Tạo",
+        "minh": "Mình",
+        "picLabel": "Người làm (PIC): {name}",
+        "khachNhan": "Khách · Nhãn",
+        "khongGanKhach": "Không gắn khách",
+        "chuaCoNhan": "chưa có nhãn",
+        "chonNhan": "chọn nhãn",
+        "loiChonNhan": "Khách có nhiều nhãn, chọn Nhãn trước khi tạo.",
+        "loiKhachChuaCoNhan": "Khách này chưa có nhãn. Thêm nhãn ở hồ sơ khách rồi tạo việc.",
+        "loiKhachKhongCon": "Không chọn được khách này, chọn khách khác.",
+        "ghiChuLink": "Ghi chú / link",
+        "ghiChuPlaceholder": "Ghi chú, hoặc dán link duyệt (https://…) để lưu vào Link kết quả",
+        "them": "Thêm",
+        "khongGianKhach": "Đã chọn Khách · Nhãn nên việc lưu vào Không gian Khách hàng.",
+        "khongGianKhachNgan": "Khách hàng",
+        "daTaoViecMa": "Đã tạo việc {code}.",
+        "daTaoGiaoCho": "Đã tạo, giao cho {name}."
+      },
+      "myWorkBlocks": {
+        "nhomTheo": "Nhóm theo",
+        "kieu": {
+          "space": "Khối",
+          "pic": "PIC",
+          "client": "Brand/Client"
+        },
+        "chuaGiao": "Chưa giao",
+        "chuaGanKhach": "Chưa gắn khách",
+        "tenBan": "{name} (bạn)",
+        "daXongTong": "Đã xong {done} trên {total} việc",
+        "quaHan": "{count} quá hạn",
+        "thuGon": "Thu gọn {name}",
+        "moRong": "Mở {name}"
       }
     },
     "notifications": {

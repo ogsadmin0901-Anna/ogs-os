@@ -92,6 +92,8 @@ interface MyWorkBase {
   project: MyWorkNamed | null;
   /** Khách hàng (WorkItem.customer; subtask: của việc cha). */
   customer: MyWorkCustomer | null;
+  /** OGS-309: Nhãn hàng (WorkItem.brand; subtask: của việc cha). null / thiếu = chưa gắn nhãn. */
+  brand?: MyWorkNamed | null;
   /** Người được giao. */
   assignee: MyWorkNamed | null;
   /** Không gian (workspace — OGS-171) của việc; subtask theo việc cha. null / thiếu = chưa gán. */
@@ -178,6 +180,8 @@ export interface MyWorkAiEntry {
 export interface MyWorkData {
   /** Phạm vi đã tải. */
   scope: MyWorkScope;
+  /** OGS-309: id người xem — Nhóm theo PIC xếp khối của người xem đầu tiên. Thiếu (dữ liệu cũ) = không ưu tiên ai. */
+  viewerId?: string;
   /** Hôm nay theo giờ VN. */
   today: Ymd;
   /** Thứ Hai đầu tuần này (giờ VN). */
