@@ -1221,6 +1221,18 @@ model WorkItem {
   remindUserIds     String[]            @default([]) @map("remind_user_ids") @db.VarChar(30)
   remindAt          DateTime?           @map("remind_at") @db.Timestamptz(3)
   remindSentAt      DateTime?           @map("remind_sent_at") @db.Timestamptz(3)
+  /// ── OGS-311 "Đang chờ": việc đang chờ ai (người trong OS và / hoặc tên gõ tay), chờ gì, ngày follow-up. Đều tuỳ chọn; chỉ Task / Story /
+  ///    việc thường (không Epic, không subtask). Luật: src/lib/work-waiting-model.ts · ghi: src/actions/work-item-waiting.ts.
+  ///    waitingForName = tên hiển thị (chọn người trong OS → chép tên lúc chọn, để người bị xoá khỏi OS vẫn hiện tên); 1 việc chỉ 1 người.
+  ///    waitingNotifiedAt = đã gửi thông báo follow-up cho waitingFollowUpDate hiện tại (đổi / xoá ngày → null → báo lại vào ngày mới).
+  ///    SQL 2026-12-27-ogs311-waiting-for.sql.
+  waitingForUserId   String?            @map("waiting_for_user_id") @db.VarChar(30)
+  waitingForUser     User?              @relation("WorkItemWaitingFor", fields: [waitingForUserId], references: [id], onDelete: SetNull)
+  waitingForName     String?            @map("waiting_for_name") @db.VarChar(100)
+  waitingWhat        String?            @map("waiting_what") @db.VarChar(200)
+  /// Ngày follow-up (chỉ ngày, giờ VN). Không dùng cột followUpDate có sẵn — đó là trường riêng của Deal (OGS-60).
+  waitingFollowUpDate DateTime?         @map("waiting_follow_up_date") @db.Date
+  waitingNotifiedAt  DateTime?          @map("waiting_notified_at") @db.Timestamptz(3)
   /// Epic (OGS-35): đầu ra + mốc bàn giao. PIC của Epic = assigneeId.
   epicOutput        String?             @map("epic_output")
   deliveryDate      DateTime?           @map("delivery_date") @db.Date
@@ -1483,6 +1495,9 @@ model WorkItem {
   @@index([serviceId])
   @@index([teamId])
   @@index([leadSourceId])
+  /// OGS-311: lần quét nhắc tìm việc có ngày follow-up hôm nay.
+  @@index([waitingFollowUpDate])
+  @@index([waitingForUserId])
   @@map("work_item")
 }
 
@@ -2098,6 +2113,7 @@ model User {
   reportedWorkItems  WorkItem[]        @relation("WorkItemReporter")
   managedWorkItems   WorkItem[]        @relation("WorkItemManager") // việc mình là Người phụ trách
   reviewingWorkItems WorkItem[]        @relation("WorkItemReviewer") // việc mình là Người duyệt (OGS-35)
+  waitingOnWorkItems WorkItem[]        @relation("WorkItemWaitingFor") // việc đang chờ mình (OGS-311)
   resolvedWorkItems  WorkItem[]        @relation("WorkItemResolver")
   intakeDecisions    WorkItem[]        @relation("WorkItemIntakeDecider") // Discovery: item mình đã quyết định làm / không làm
   planReviews        WorkItem[]        @relation("WorkItemPlanReviewer") // việc PO đề xuất mình đã duyệt / góp ý / bỏ

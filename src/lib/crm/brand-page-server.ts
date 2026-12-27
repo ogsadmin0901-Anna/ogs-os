@@ -1,4 +1,5 @@
 import "server-only";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
@@ -218,6 +219,12 @@ export async function loadBrandTasks(
       space: { select: { key: true } },
       workItemType: { select: { name: true } },
       assignee: { select: { id: true, name: true } },
+      // OGS-311: "Đang chờ" (nhãn trên dòng việc dùng chung).
+      waitingForUserId: true,
+      waitingForName: true,
+      waitingWhat: true,
+      waitingFollowUpDate: true,
+      waitingForUser: { select: { name: true } },
     },
     orderBy: { createdAt: "asc" },
     take: 500,
@@ -250,6 +257,7 @@ export async function loadBrandTasks(
     pic: r.assignee?.name ?? null,
     archived: flags.archived.items.has(r.id),
     canDelete: flags.deletable.items.has(r.id),
+    waiting: waitingOfRow(r),
   });
   return { preContract: split.preContract.map(view), preSign: split.preSign.map(view) };
 }

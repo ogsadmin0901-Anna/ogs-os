@@ -4,7 +4,6 @@ import type { MyWorkItemEntry } from "@/lib/my-work-types";
 import {
   FOCUS_GROUPS,
   buildFocus,
-  defaultIsWaiting,
   focusGroupOf,
   focusTodayHint,
   isDoneToday,
@@ -12,7 +11,7 @@ import {
   visibleFocusGroups,
 } from "./my-work-focus-model";
 
-type Entry = MyWorkItemEntry & { waiting?: unknown };
+type Entry = MyWorkItemEntry;
 
 const vn = (local: string) => new Date(`${local}+07:00`);
 const NOW = vn("2026-12-27T10:00:00");
@@ -70,21 +69,28 @@ test("focusGroupOf: hạn có giờ hôm nay đã qua giờ vẫn ở Hôm nay (
   assert.equal(focusGroupOf(entry({ deadline: TODAY, deadlineTime: "08:00" }), TODAY), "today");
 });
 
+const waitingOf = (over: Partial<NonNullable<Entry["waiting"]>> = {}) => ({ userId: null, name: "Khách", what: "duyệt báo giá", followUpDate: null, ...over });
+
 test("focusGroupOf: Waiting for thắng mọi nhóm theo hạn (AC6, spec mục 9)", () => {
-  const waiting = { name: "Khách", what: "duyệt báo giá" };
   for (const deadline of ["2026-12-20", TODAY, "2026-12-29", "2027-02-01", null]) {
-    assert.equal(focusGroupOf(entry({ deadline, waiting }), TODAY), "waiting", `hạn ${deadline}`);
+    assert.equal(focusGroupOf(entry({ deadline, waiting: waitingOf() }), TODAY), "waiting", `hạn ${deadline}`);
+    // Chưa tới ngày follow-up → vẫn Chờ người khác.
+    assert.equal(focusGroupOf(entry({ deadline, waiting: waitingOf({ followUpDate: "2026-12-28" }) }), TODAY), "waiting");
   }
   // Hàm đọc Waiting for truyền vào thay cho mặc định.
-  assert.equal(focusGroupOf(entry({ deadline: TODAY }), TODAY, () => true), "waiting");
-  assert.equal(focusGroupOf(entry({ deadline: TODAY, waiting }), TODAY, () => false), "today");
+  assert.equal(focusGroupOf(entry({ deadline: TODAY }), TODAY, () => "waiting"), "waiting");
+  assert.equal(focusGroupOf(entry({ deadline: TODAY, waiting: waitingOf() }), TODAY, () => null), "today");
 });
 
-test("defaultIsWaiting: thiếu / null / false = không chờ (trường chưa có → nhóm Chờ người khác trống)", () => {
-  assert.equal(defaultIsWaiting({}), false);
-  assert.equal(defaultIsWaiting({ waiting: null }), false);
-  assert.equal(defaultIsWaiting({ waiting: false }), false);
-  assert.equal(defaultIsWaiting({ waiting: { name: "A" } }), true);
+test("focusGroupOf: OGS-311 — việc chờ đã tới / quá ngày follow-up → Hôm nay (luật chung của Đang chờ)", () => {
+  assert.equal(focusGroupOf(entry({ deadline: "2027-02-01", waiting: waitingOf({ followUpDate: TODAY }) }), TODAY), "today");
+  assert.equal(focusGroupOf(entry({ deadline: null, waiting: waitingOf({ followUpDate: "2026-12-20" }) }), TODAY), "today");
+  assert.equal(focusGroupOf(entry({ deadline: "2026-12-20", waiting: waitingOf({ followUpDate: "2026-12-26" }) }), TODAY), "today");
+});
+
+test("focusGroupOf: không có trạng thái chờ (null / mọi ô trống) → xét theo hạn", () => {
+  assert.equal(focusGroupOf(entry({ deadline: TODAY, waiting: null }), TODAY), "today");
+  assert.equal(focusGroupOf(entry({ deadline: TODAY, waiting: { userId: null, name: null, what: null, followUpDate: null } }), TODAY), "today");
 });
 
 test("focusGroupOf: việc đã đóng → không vào nhóm nào", () => {

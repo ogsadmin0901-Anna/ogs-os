@@ -15,6 +15,8 @@ import type { CompleteTaskHandlers } from "@/components/complete-task/use-comple
 import { TaskTick } from "@/components/my-tasks/my-task-tick";
 import { SwipeRow } from "@/components/my-tasks/my-task-swipe";
 import { PRIORITY_LABEL, deadlineHint, deadlineText } from "@/components/my-tasks/my-work-format";
+import { WaitingTags } from "@/components/work-waiting/waiting-tags";
+import { hasWaiting } from "@/lib/work-waiting-model";
 
 // OGS-306 — dòng việc dùng chung (thiết kế dòng Việc của tôi trên điện thoại — OGS-278 / kiểu Danh mục việc OGS-277) cho Việc của tôi và
 // các danh sách việc nhỏ của trang Khách hàng / Nhãn / Dự án. Cùng 1 dòng cho máy tính lẫn điện thoại:
@@ -130,6 +132,7 @@ export function TaskListRow<R extends TaskRowItem>({
       {row.title}
     </button>
   );
+  const waiting = hasWaiting(row.waiting) ? row.waiting : null;
   const hasSub = !!row.subtitle || !!row.key || row.archived || !!meta;
   const body = (
     <div
@@ -155,6 +158,10 @@ export function TaskListRow<R extends TaskRowItem>({
             )}
             {meta}
           </p>
+        )}
+        {waiting && (
+          // OGS-311: nhãn "Follow-up" + "Chờ: tên · dd/mm" (quá ngày follow-up → màu cảnh báo) — dòng riêng dưới dòng phụ.
+          <WaitingTags waiting={waiting} status={row.status} today={today} className="mt-0.5" />
         )}
       </div>
       <span

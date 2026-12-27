@@ -7,7 +7,7 @@
 
 import { z } from "zod";
 import { messagePreview, previewText, type AttachmentLike, type ChatNotifyReason } from "@/lib/desktop-notify-rules";
-import { ASSIGN_TYPES, DUE_TYPES, TASK_REVIEW_REQUEST_TYPE } from "@/lib/notifications/notification-model";
+import { ALL_DUE_TYPES, ASSIGN_TYPES, TASK_REVIEW_REQUEST_TYPE } from "@/lib/notifications/notification-model";
 import { FEEDBACK_SUBMITTED_TYPE } from "@/lib/feedback-box-model";
 import { chatPushReason, type ChatPushCandidate, type ChatPushMessage } from "@/lib/push/chat-push-model";
 
@@ -157,12 +157,13 @@ export const TASK_REVIEW_CHANGES_TYPE = "task_review_changes";
 export { FEEDBACK_SUBMITTED_TYPE };
 
 /**
- * Loại thông báo trong app có đẩy lên điện thoại: được giao việc, sắp tới hạn / nhắc việc, gửi mình duyệt, bị yêu cầu sửa, góp ý mới.
+ * Loại thông báo trong app có đẩy lên điện thoại: được giao việc, sắp tới hạn / nhắc việc / follow-up việc đang chờ (OGS-311), gửi mình
+ * duyệt, bị yêu cầu sửa, góp ý mới.
  * Loại khác (bình luận, kết quả duyệt, tin hệ thống…) chỉ có trong app.
  */
 export const WEB_PUSH_NOTIFICATION_TYPES: readonly string[] = [
   ...ASSIGN_TYPES,
-  ...DUE_TYPES,
+  ...ALL_DUE_TYPES,
   TASK_REVIEW_REQUEST_TYPE,
   TASK_REVIEW_CHANGES_TYPE,
   FEEDBACK_SUBMITTED_TYPE,

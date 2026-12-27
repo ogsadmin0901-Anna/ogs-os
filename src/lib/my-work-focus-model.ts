@@ -3,18 +3,19 @@ import { isClosedStatus } from "@/lib/work-item-status";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { closedDayOf } from "@/lib/my-work-plan-model";
 import { compareMobileEntries } from "@/lib/my-work-mobile-model";
+import { waitingGroupOf, type WaitingGroup } from "@/lib/work-waiting-model";
 
 // OGS-310 — chế độ "Focus" (Daily Focus) của Việc của tôi. THUẦN (client dùng), test: my-work-focus-model.test.ts. Luật (spec mục 6):
 //  - Lấy việc: Người làm là người xem · chưa đóng (chưa Hoàn thành / Hủy) · người xem chưa lưu trữ (OGS-270 — việc đã lưu trữ chỉ ở ô Đã lưu
 //    trữ). Việc mình tạo giao người khác KHÔNG vào.
 //  - Gán nhóm (xét từ trên xuống, khớp quy tắc đầu tiên thì dừng — mỗi việc đúng 1 nhóm); "hôm nay" = ngày giờ VN, hạn là NGÀY
 //    (subtask chưa đặt hạn mượn hạn việc cha — như mọi màn Việc của tôi):
-//      Đang chờ người khác (Waiting for) → Chờ người khác · hạn trước hôm nay → Quá hạn · hạn hôm nay → Hôm nay ·
+//      Đang chờ người khác (Waiting for, OGS-311) đã tới ngày follow-up → Hôm nay (luật chung của work-waiting-model.ts) ·
+//      đang chờ người khác (chưa tới follow-up / không có ngày) → Chờ người khác · hạn trước hôm nay → Quá hạn · hạn hôm nay → Hôm nay ·
 //      hạn từ mai tới hôm nay + 7 → Sắp đến hạn · không hạn / hạn sau 7 ngày → Backlog.
 //  - Thứ tự hiện: Hôm nay · Quá hạn · Chờ người khác · Sắp đến hạn · Backlog. Nhóm trống ẩn, riêng Hôm nay luôn hiện.
 //  - Đã xong hôm nay: Người làm là người xem, Hoàn thành (DONE — Hủy không tính) trong hôm nay (ngày hoàn thành giờ VN).
-//  - Waiting for (trường của việc tách riêng — chưa có): đọc qua `isWaiting`; mặc định đọc khoá tuỳ chọn `waiting` của việc (thiếu / null =
-//    không chờ) → nhóm Chờ người khác tự có việc khi dữ liệu có trường này.
+//  - Waiting for (OGS-311): đọc qua `waitingOf`; mặc định `waitingGroupOf` của src/lib/work-waiting-model.ts (trường `waiting` của việc).
 
 export type FocusGroup = "today" | "overdue" | "waiting" | "upcoming" | "backlog";
 
@@ -24,13 +25,10 @@ export const FOCUS_GROUPS: readonly FocusGroup[] = ["today", "overdue", "waiting
 /** Sắp đến hạn = từ ngày mai tới hết ngày thứ 7 sau hôm nay. */
 export const FOCUS_UPCOMING_DAYS = 7;
 
-export type FocusEntry = Pick<MyWorkEntry, "status" | "deadline" | "deadlineTime" | "priority" | "title" | "archived" | "closedAt" | "assignee"> & {
-  /** Waiting for (việc tách riêng): có giá trị = đang chờ người khác. Thiếu / null = không chờ. */
-  waiting?: unknown;
-};
+export type FocusEntry = Pick<MyWorkEntry, "status" | "deadline" | "deadlineTime" | "priority" | "title" | "archived" | "closedAt" | "assignee" | "waiting">;
 
-/** Việc đang chờ người khác — mặc định đọc khoá `waiting` của việc (hiện chưa có dữ liệu → luôn false). */
-export const defaultIsWaiting = (entry: { waiting?: unknown }): boolean => entry.waiting !== undefined && entry.waiting !== null && entry.waiting !== false;
+/** Cách đọc trạng thái chờ của 1 việc: "followUp" (tới ngày follow-up) · "waiting" (đang chờ) · null (không chờ). */
+export type FocusWaitingOf<E> = (entry: E, today: Ymd) => WaitingGroup | null;
 
 /** Việc của người xem (Người làm = người xem), chưa lưu trữ. */
 export const isMyFocusEntry = (entry: Pick<FocusEntry, "assignee" | "archived">, viewerId: string | null | undefined): boolean =>
@@ -39,9 +37,11 @@ export const isMyFocusEntry = (entry: Pick<FocusEntry, "assignee" | "archived">,
 /**
  * Nhóm Focus của 1 việc (đã là việc của người xem). Việc đã đóng → null (không vào nhóm nào). `today` = ngày giờ VN.
  */
-export function focusGroupOf<E extends FocusEntry>(entry: E, today: Ymd, isWaiting: (entry: E) => boolean = defaultIsWaiting): FocusGroup | null {
+export function focusGroupOf<E extends FocusEntry>(entry: E, today: Ymd, waitingOf: FocusWaitingOf<E> = waitingGroupOf): FocusGroup | null {
   if (isClosedStatus(entry.status)) return null;
-  if (isWaiting(entry)) return "waiting";
+  const waiting = waitingOf(entry, today);
+  if (waiting === "followUp") return "today";
+  if (waiting === "waiting") return "waiting";
   const deadline = entry.deadline;
   if (!deadline) return "backlog";
   if (deadline < today) return "overdue";
@@ -68,14 +68,14 @@ export interface FocusResult<E> {
 /** Chia việc của người xem vào 5 nhóm + danh sách Đã xong hôm nay. */
 export function buildFocus<E extends FocusEntry>(
   entries: readonly E[],
-  opts: { viewerId: string | null | undefined; now: Date; isWaiting?: (entry: E) => boolean },
+  opts: { viewerId: string | null | undefined; now: Date; waitingOf?: FocusWaitingOf<E> },
 ): FocusResult<E> {
   const today = vnYmd(opts.now);
   const groups: Record<FocusGroup, E[]> = { today: [], overdue: [], waiting: [], upcoming: [], backlog: [] };
   const doneToday: E[] = [];
   for (const entry of entries) {
     if (!isMyFocusEntry(entry, opts.viewerId)) continue;
-    const group = focusGroupOf(entry, today, opts.isWaiting);
+    const group = focusGroupOf(entry, today, opts.waitingOf);
     if (group) groups[group].push(entry);
     else if (isDoneToday(entry, today)) doneToday.push(entry);
   }

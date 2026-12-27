@@ -319,6 +319,8 @@ export async function getWorkItem(id: string) {
       assignee: { select: { id: true, name: true, avatarUrl: true } },
       reporter: { select: { id: true, name: true, avatarUrl: true } },
       manager: { select: { id: true, name: true, avatarUrl: true } },
+      // OGS-311: người trong OS đang được chờ (tên hiện tại; bị xoá → dùng tên đã lưu waitingForName).
+      waitingForUser: { select: { id: true, name: true } },
       sprint: { select: { id: true, name: true } },
       release: { select: { id: true, name: true } },
       workItemType: { select: { id: true, name: true, icon: true, color: true } },

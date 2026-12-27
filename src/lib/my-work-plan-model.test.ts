@@ -508,3 +508,58 @@ test("OGS-310: chế độ Focus — nhớ trên URL ?plan=focus + trình duyệ
   assert.deepEqual(planLoadOf({ ...base, view: "week", mobile: true }), { scope: "team", view: "day", from: "2026-12-27" });
   assert.deepEqual(planLoadOf({ ...base, view: "week", mobile: false }), { scope: "team", view: "week", from: "2026-12-10" });
 });
+
+// ---------- OGS-311: Đang chờ ----------
+
+const waitingOf = (over: Partial<NonNullable<MyWorkItemEntry["waiting"]>> = {}) => ({ userId: null, name: "PMAX", what: null, followUpDate: null, ...over });
+
+test("OGS-311 AC2: Ngày của hôm nay có việc đang chờ tới ngày follow-up (kể cả hạn xa / chưa có hạn); ngày khác / Tuần thì không", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const dueToday = entry({ deadline: "2027-01-20", waiting: waitingOf({ followUpDate: "2026-12-19" }) });
+  const pastFollowUp = entry({ deadline: null, waiting: waitingOf({ followUpDate: "2026-12-10" }) });
+  const notYet = entry({ deadline: "2027-01-20", waiting: waitingOf({ followUpDate: "2026-12-25" }) });
+  const done = entry({ status: "DONE", closedAt: vn("2026-12-01T10:00:00").toISOString(), deadline: "2027-01-20", waiting: waitingOf({ followUpDate: "2026-12-19" }) });
+  const plan = buildPlan([dueToday, pastFollowUp, notYet, done], { view: "day", anchor: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, now });
+  assert.deepEqual(plan.entries.map((e) => e.id), [dueToday.id, pastFollowUp.id]);
+  assert.equal(plan.days.get(dueToday), "2026-12-19");
+  // Việc chưa có hạn tới ngày follow-up nằm ở Hôm nay, không nằm thêm ở "Chưa có hạn".
+  assert.deepEqual(plan.noDeadline.map((e) => e.id), []);
+  assert.equal(planDayOf(dueToday, planRange("day", "2026-12-20"), "day", "2026-12-19"), null);
+  assert.equal(planDayOf(dueToday, planRange("week", "2026-12-19"), "week", "2026-12-19"), null);
+});
+
+test("OGS-311 AC5: lọc Chờ người khác chỉ còn việc chưa đóng đang chờ; Ngày của hôm nay hiện cả việc chờ hạn xa", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const plain = entry({ deadline: "2026-12-19" });
+  const waitingToday = entry({ deadline: "2026-12-19", waiting: waitingOf() });
+  const waitingFar = entry({ deadline: "2027-02-01", waiting: waitingOf({ followUpDate: "2027-01-05" }) });
+  const waitingNoDeadline = entry({ deadline: null, waiting: waitingOf() });
+  const doneWaiting = entry({ status: "DONE", deadline: "2026-12-19", closedAt: vn("2026-12-19T08:00:00").toISOString(), waiting: waitingOf() });
+  const filters: PlanFilters = { ...DEFAULT_PLAN_FILTERS, waiting: true };
+  const plan = buildPlan([plain, waitingToday, waitingFar, waitingNoDeadline, doneWaiting], { view: "day", anchor: "2026-12-19", filters, now });
+  assert.deepEqual(plan.entries.map((e) => e.id).sort(), [waitingFar.id, waitingToday.id].sort());
+  assert.deepEqual(plan.noDeadline.map((e) => e.id), [waitingNoDeadline.id]);
+  assert.equal(plan.counts.all, 2);
+  // Không lọc → việc chờ hạn xa (chưa tới follow-up) không thuộc hôm nay.
+  const all = buildPlan([plain, waitingToday, waitingFar], { view: "day", anchor: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, now });
+  assert.deepEqual(all.entries.map((e) => e.id).sort(), [plain.id, waitingToday.id].sort());
+});
+
+test("OGS-311: lọc Chờ người khác lưu trên URL (?wait=1) và trong trình duyệt", () => {
+  const written = writePlanParams(new URLSearchParams("view=tasks"), {
+    view: "day",
+    date: "2026-12-19",
+    today: "2026-12-19",
+    filters: { ...DEFAULT_PLAN_FILTERS, waiting: true },
+    scope: "mine",
+  });
+  assert.equal(written.get("wait"), "1");
+  assert.equal(planStateFromParams((n) => written.get(n)).waiting, true);
+  const cleared = writePlanParams(written, { view: "day", date: "2026-12-19", today: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, scope: "mine" });
+  assert.equal(cleared.has("wait"), false);
+  assert.equal(parsePlanPrefs({ filters: { waiting: true } }, ["mine"]).filters.waiting, true);
+  assert.equal(parsePlanPrefs({ filters: { waiting: "x" } }, ["mine"]).filters.waiting, undefined);
+  const saved = parsePlanPrefs({ filters: { waiting: true } }, ["mine"]);
+  assert.equal(mergePlanState({ waiting: false }, saved, ["mine"]).filters.waiting, undefined);
+  assert.equal(mergePlanState({}, saved, ["mine"]).filters.waiting, true);
+});
