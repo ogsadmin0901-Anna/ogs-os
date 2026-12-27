@@ -60,6 +60,8 @@ export async function getWorkKindContext(session: AuthzSession, spaceKey?: strin
     isAdmin: isSystemAdmin(session),
     isDevSpace: isDevSpaceKey(spaceKey),
     agentIds: [...(await getAgentAssigneeIds())],
+    // OGS-315: Việc của tôi coi việc ở space phát triển là "Việc Dev/Agent".
+    devSpaceKey: FEEDBACK_SPACE_KEY,
   };
 }
 

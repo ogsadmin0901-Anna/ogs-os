@@ -5,6 +5,7 @@ import {
   assigneeKindStorageKey,
   collapsedKindsStorageKey,
   defaultAssigneeKind,
+  devAgentKindOf,
   resolveAssigneeKind,
   showAssigneeKindSwitch,
   workKindOf,
@@ -119,16 +120,28 @@ export function useWorkKind<T>(
   spaceId: string | null | undefined,
   items: readonly T[],
   assigneeIdOf: (item: T) => string | null | undefined,
+  /**
+   * OGS-315 (Việc của tôi): mã space của việc — có thì việc ở space phát triển (ctx.devSpaceKey) cũng tính là "agent" (Việc Dev/Agent).
+   * Phải ổn định như `assigneeIdOf`.
+   */
+  spaceKeyOf?: (item: T) => string | null | undefined,
 ): WorkKindView<T> {
   const agentIds = useMemo(() => new Set(ctx?.agentIds ?? []), [ctx]);
-  const kindOf = useCallback((item: T) => workKindOf(assigneeIdOf(item), agentIds), [agentIds, assigneeIdOf]);
+  const devSpaceKey = ctx?.devSpaceKey ?? null;
+  const kindOf = useCallback(
+    (item: T) =>
+      spaceKeyOf
+        ? devAgentKindOf({ assigneeId: assigneeIdOf(item), spaceKey: spaceKeyOf(item) }, agentIds, devSpaceKey)
+        : workKindOf(assigneeIdOf(item), agentIds),
+    [agentIds, assigneeIdOf, spaceKeyOf, devSpaceKey],
+  );
   const agentCount = useMemo(() => items.reduce((n, item) => n + (kindOf(item) === "agent" ? 1 : 0), 0), [items, kindOf]);
   const switchVisible = !!ctx && showAssigneeKindSwitch({ isAdmin: ctx.isAdmin, agentCount });
   const state = useAssigneeKind({
     userId: ctx?.userId ?? "",
     page,
     spaceId,
-    fallback: ctx ? defaultAssigneeKind(ctx) : "people",
+    fallback: ctx ? defaultAssigneeKind(ctx, page) : "people",
     switchVisible,
   });
   return { ...state, kind: ctx ? state.kind : "all", enabled: !!ctx, switchVisible, isAdmin: !!ctx?.isAdmin, kindOf };

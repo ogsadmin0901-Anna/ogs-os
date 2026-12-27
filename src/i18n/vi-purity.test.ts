@@ -25,6 +25,10 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "commerce:tab.kol",
   // OGS-309: tên kiểu "Nhóm theo" đúng nguyên văn người giao + spec PO chốt (Anna 27/12) — "Brand/Client".
   "components.myTasks.myWorkBlocks.kieu.client",
+  // OGS-315: tên nhóm "Việc Dev/Agent" và lựa chọn "Chỉ Dev/Agent" đúng nguyên văn người giao + spec PO (Anna 27/12).
+  "components.myTasks.myWorkFilter.devAgent",
+  "components.myTasks.myWorkFilter.devAgentChi",
+  "components.myTasks.myWorkFilter.chipDevAgent",
 ]);
 
 /**
