@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -357,7 +357,8 @@ export function WorkList({
   const router = useRouter();
   const { now, today } = useTaskRowClock();
   const onOpen = useCallback((r: TaskRowItem) => router.push(workItemHref(r.spaceId, r.workItemId)), [router]);
-  const actions = useTaskRowActions({ data, onOpen });
+  const watchIds = useMemo(() => rows.flatMap((r) => [r.task.id, ...r.task.subtasks.map((sub) => sub.id)]), [rows]);
+  const actions = useTaskRowActions({ data, onOpen, watchIds });
   return (
     <>
       <TaskRowList>

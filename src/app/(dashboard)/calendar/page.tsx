@@ -5,7 +5,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { myWorkScopes } from "@/lib/my-work-scope";
 import { loadTaskPlanData } from "@/lib/tasks/task-plan";
 import type { MyWorkScope } from "@/lib/my-work-types";
-import { DEFAULT_PLAN_FILTERS, hasPlanState, planStateFromParams } from "@/lib/my-work-plan-model";
+import { DEFAULT_PLAN_FILTERS, hasPlanState, planLoadOf, planStateFromParams } from "@/lib/my-work-plan-model";
 import { loadMyWorkSide } from "@/lib/my-work-side";
 import { getCalendarContext, getCalendarRange } from "@/actions/time-blocks";
 import { getWorkWeek } from "@/actions/work-week";
@@ -239,7 +239,8 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
   const scope = url.scope && scopes.includes(url.scope) ? url.scope : "mine";
   const view = url.view ?? "day";
   const date = url.date ?? today;
-  const data = await loadTaskPlanData(session, { scope, view, from: date }).catch((err: unknown) => {
+  // OGS-310: ?plan=focus → tải Ngày của hôm nay, phạm vi Của tôi (máy tính / điện thoại như nhau).
+  const data = await loadTaskPlanData(session, planLoadOf({ view, date, scope, today, mobile: false })).catch((err: unknown) => {
     console.error("[calendar] tải My Tasks thất bại:", err);
     return null;
   });

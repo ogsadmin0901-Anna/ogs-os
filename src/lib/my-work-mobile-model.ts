@@ -17,7 +17,9 @@ import { waitingGroupOf } from "@/lib/work-waiting-model";
 /** Ngưỡng "điện thoại" của danh sách việc 1 dòng — Việc của tôi (OGS-278) và Lịch > Việc (OGS-280) dùng chung. */
 export const MY_WORK_MOBILE_QUERY = "(max-width: 900px)";
 
-export type MobileChip = "today" | "overdue" | "approvals" | "all" | "ai";
+//  - OGS-310: chip "Focus" (sau Tất cả) = chế độ Daily Focus (luật nhóm: my-work-focus-model.ts — không tính ở đây); số trên chip = số việc mở
+//    của người xem. Chọn chip này = chọn chế độ "focus" của màn (nhớ trên URL + trình duyệt như máy tính).
+export type MobileChip = "today" | "overdue" | "approvals" | "all" | "focus" | "ai";
 export const DEFAULT_MOBILE_CHIP: MobileChip = "all";
 
 export type MobileStatus = "open" | "done" | "cancelled" | "archived";
@@ -26,7 +28,7 @@ export const DEFAULT_MOBILE_STATUS: MobileStatus = "open";
 
 /** Chip người xem thấy, đúng thứ tự spec. */
 export function visibleMobileChips(opts: { canApprove: boolean; hasAi: boolean }): MobileChip[] {
-  return ["today", "overdue", ...(opts.canApprove ? (["approvals"] as const) : []), "all", ...(opts.hasAi ? (["ai"] as const) : [])];
+  return ["today", "overdue", ...(opts.canApprove ? (["approvals"] as const) : []), "all", "focus", ...(opts.hasAi ? (["ai"] as const) : [])];
 }
 
 /** Chip đang chọn không còn (mất quyền / chưa tải tab AI) → Tất cả. */
@@ -50,7 +52,7 @@ export function dueBucket(entry: Pick<MyWorkEntry, "deadline">, today: Ymd): 0 |
   return entry.deadline === today ? 1 : 2;
 }
 
-/** Việc thuộc chip (chỉ 3 chip tính từ danh sách việc). */
+/** Việc thuộc chip (chỉ 3 chip tính từ danh sách việc — Focus / Chờ tôi duyệt / AI có danh sách riêng). */
 export function matchesMobileChip(entry: Pick<MyWorkEntry, "status" | "deadline" | "waiting">, chip: MobileChip, today: Ymd): boolean {
   if (chip === "all") return true;
   // OGS-311: Hôm nay gồm cả việc đang chờ đã tới ngày follow-up (nhãn "Follow-up").

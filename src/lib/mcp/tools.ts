@@ -9,7 +9,7 @@ import { AgentApiError } from "@/lib/agent/api";
 import { markdownToHtml } from "@/lib/agent/markdown";
 import { resolveTaskRef } from "@/lib/agent/task-ref";
 import type { TaskRef } from "@/lib/agent/task-ref-model";
-import { resolveFields } from "@/lib/agent/task-write";
+import { assertNotDoneReopen, resolveFields } from "@/lib/agent/task-write";
 import { TaskInputError, parseCreateTask, parseUpdateTask } from "@/lib/agent/task-write-model";
 import { browseTasks, getTaskDetail, listAgentSpaces } from "@/lib/agent/tasks";
 import { searchKnowledge } from "@/lib/agent/memory";
@@ -340,6 +340,8 @@ const HANDLERS: Record<string, Handler> = {
     const hasFields = Object.keys(body).length > 0;
     const fields = hasFields ? parseUpdateTask(body) : null;
     const ref = await resolveTaskRef(session, code);
+    // OGS-314: việc đã Xong → MCP không đổi về trạng thái mở (chỉ người mở lại bằng tay trên Ogs OS) — báo lỗi, không ghi gì.
+    if (fields?.status !== undefined) await assertNotDoneReopen({ kind: ref.kind, id: ref.id }, fields.status);
     if (ref.kind === "subtask") {
       if (hasProject) throw new ToolInputError(PROJECT_EPIC_ONLY);
       if (fields) await updateSubtask(ref.id, fields, keys);

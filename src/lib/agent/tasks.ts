@@ -25,7 +25,8 @@ import { adoptTransitionFacts } from "@/lib/agent/discovery-facts";
 import { adoptTransitionAllowed } from "@/lib/discovery-queue";
 import { loadRepoRegistry } from "@/lib/agent/repos";
 import { assignedByOf, isDirectWorkFor } from "@/lib/agent/direct-work";
-import { reopenDoneItem } from "@/lib/agent/send-back";
+import { readWorkStatus } from "@/lib/agent/send-back";
+import { DONE_REOPEN_MESSAGE } from "@/lib/agent/done-guard-model";
 import { resolveTaskRepos } from "@/lib/agent/repo-model";
 import { getSubtaskDetail, listPipelineSubtasks, listUnstartedSubtasks, type SubtaskSummary } from "@/lib/agent/subtask-read";
 import { mergeOldestFirst } from "@/lib/agent/subtask-read-model";
@@ -730,6 +731,11 @@ export interface BotTransition {
  */
 export async function applyBotTransition(tx: Prisma.TransactionClient, ref: TaskRef, botId: string, t: BotTransition) {
   const { from: current, to } = t;
+  // OGS-314: làm tiếp sau "Cần người" mà người đã chuyển việc sang Xong → agent KHÔNG mở lại: không đổi gì (bước AI lẫn trạng thái việc),
+  // 409 — người muốn giao lại thì bấm "Yêu cầu sửa tiếp" hoặc bỏ tick. Kiểm TRƯỚC mọi lần ghi.
+  if (current === AI_STATES.NEEDS_HUMAN && isWorkingState(to) && (await readWorkStatus(tx, ref)) === "DONE") {
+    throw new AgentApiError(409, DONE_REOPEN_MESSAGE);
+  }
   await writeAiStep(tx, ref, botId, t.pointer, t.nextPointer);
   await writeAiState(tx, ref, to);
   // Mọi lần đổi bước đều ghi lịch sử việc: biết việc chờ ở bước hiện tại từ lúc nào ("Chờ tôi", Agent Control); báo kẹt thì trạng
@@ -737,10 +743,8 @@ export async function applyBotTransition(tx: Prisma.TransactionClient, ref: Task
   await logActivity(tx, ref, botId, AI_STATE_FIELD, current, to);
   // Bỏ bước người duyệt / gộp theo quy trình → ghi rõ trên việc (ai đọc cũng biết không ai duyệt code).
   if (t.skipText) await tx.comment.create({ data: { ...commentScope(ref), authorId: botId, content: plainTextToHtml(t.skipText) }, select: { id: true } });
-  // Làm tiếp sau "Cần người" mà người đã chuyển việc sang Done (bình luận "làm tiếp" trên việc đã đóng — PO đọc): mở lại Đang làm, không
-  // thì /pending bỏ qua việc DONE và Dev không bao giờ nhận.
-  const reopened = current === AI_STATES.NEEDS_HUMAN && isWorkingState(to) ? await reopenDoneItem(tx, ref, botId) : false;
-  if (ref.kind === "subtask") return { ...(await syncSubtaskStatus(tx, ref, botId, to)), ...(reopened && { reopened }) };
+  // Làm tiếp sau "Cần người" mà việc đã Xong: đã chặn ở đầu hàm (OGS-314 — agent không mở lại việc Xong).
+  if (ref.kind === "subtask") return await syncSubtaskStatus(tx, ref, botId, to);
   // Gộp code xong (Đang gộp → Xong / bước người sau gộp) → 1 lần gộp / repo của việc, chờ phát hành (lib/agent/release-merges.ts).
   if (isMergeSuccess(current, to)) await recordMerges(tx, ref.id);
   // Xong mà còn repo chưa phát hành → giữ IN PROGRESS ("Chờ phát hành"); bản phát hành repo cuối cùng tự Done việc (lib/agent/release.ts).
@@ -755,7 +759,7 @@ export async function applyBotTransition(tx: Prisma.TransactionClient, ref: Task
   // TO DO thành IN PROGRESS như người kéo thẻ (bảng / báo cáo thấy đang làm). Bot chỉ làm subtask của việc người khác → chỉ subtask
   // của bot đổi (syncBotSubtasks), việc cha để người.
   const status = isWorkingState(to) && !subtasks.scope ? await markInProgress(tx, ref, botId) : undefined;
-  return { ...(status && { status }), ...(subtasks.changed > 0 && { subtasksUpdated: subtasks.changed }), ...(reopened && { reopened, status: "IN_PROGRESS" as const }) };
+  return { ...(status && { status }), ...(subtasks.changed > 0 && { subtasksUpdated: subtasks.changed }) };
 }
 
 /**

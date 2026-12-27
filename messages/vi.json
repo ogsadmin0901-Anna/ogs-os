@@ -5019,6 +5019,7 @@
         "chipTreHan": "Trễ hạn",
         "chipChoDuyet": "Chờ tôi duyệt",
         "chipTatCa": "Tất cả",
+        "chipFocus": "Tập trung",
         "chipAi": "AI cần tôi",
         "chipAria": "{label}: {count}",
         "loc": "Lọc",
@@ -5106,6 +5107,21 @@
         "choTu": "Chờ từ {time}",
         "viecCon": "Việc con"
       },
+      "myWorkFocus": {
+        "nhomToday": "Hôm nay",
+        "nhomOverdue": "Quá hạn",
+        "nhomWaiting": "Chờ người khác",
+        "nhomUpcoming": "Sắp đến hạn",
+        "nhomBacklog": "Để sau",
+        "tieuDeNhom": "{name} ({count})",
+        "goiYHomNay": "Hôm nay chưa có việc đến hạn · Quá hạn: {overdue} · Để sau: {backlog}",
+        "hetViecMo": "Bạn không còn việc mở",
+        "hetViecMoGoiY": "Việc mới được giao cho bạn sẽ hiện ở đây.",
+        "daXongHomNay": "Đã xong hôm nay ({count})",
+        "thuGon": "Thu gọn nhóm {name}",
+        "moRong": "Mở nhóm {name}",
+        "nhomViec": "Các nhóm việc hôm nay"
+      },
       "myWorkPlan": {
         "statusCancelled": "Đã hủy",
         "statusArchived": "Đã lưu trữ",
@@ -5114,6 +5130,7 @@
         "ngay": "Ngày",
         "tuan": "Tuần",
         "thang": "Tháng",
+        "focus": "Tập trung",
         "ngayTruoc": "Ngày trước",
         "ngaySau": "Ngày sau",
         "tuanTruoc": "Tuần trước",

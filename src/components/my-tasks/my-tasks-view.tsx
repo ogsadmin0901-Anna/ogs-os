@@ -23,6 +23,7 @@ import {
   groupByDay,
   mergePlanState,
   parsePlanPrefs,
+  planLoadOf,
   planRange,
   planStateFromParams,
   shiftAnchor,
@@ -31,6 +32,7 @@ import {
   writePlanParams,
   type MyPlanPrefs,
   type MyWorkGroupBy,
+  type MyWorkView,
   type PlanFilters,
   type PlanStatus,
   type PlanView,
@@ -66,6 +68,8 @@ import {
   type MobileFilters,
 } from "@/lib/my-work-mobile-model";
 import { RecentlyCompleted } from "./recently-completed";
+import { MyWorkFocus } from "./my-work-focus";
+import { buildFocus } from "@/lib/my-work-focus-model";
 import { MyAiList, MyWorkSectionTabs } from "./my-work-sections";
 import { availableSections, sectionOrDefault, type MyWorkSection } from "@/lib/my-work-sections-model";
 import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
@@ -87,6 +91,7 @@ import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 import { isClosedStatus } from "@/lib/work-item-status";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { useOnParentClosed } from "@/components/parent-close/parent-close-store";
+import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 
 // Tab "My Tasks" của Calendar (?view=tasks, client — OGS-56): 3 thẻ đếm (bấm = lọc, bấm lại = bỏ lọc) · phạm vi xem (Của tôi / Team /
 // Toàn công ty — theo tài khoản, server kiểm quyền) · bộ lọc Hạn / Dự án / Khách hàng / Trạng thái · bảng việc xếp theo hạn · cột phải
@@ -133,7 +138,15 @@ import { useOnParentClosed } from "@/components/parent-close/parent-close-store"
 // khối thu gọn được (việc chưa có hạn nằm cuối khối). Điện thoại: mục "Nhóm theo" trong tấm Lọc, danh sách chia khối (cả Khối). Lựa chọn
 // lưu cùng bộ lọc (URL ?groupBy= + trình duyệt); đổi kiểu không đụng bộ lọc / kỳ / phạm vi. Của tôi: không có nút, giữ như cũ.
 
+// OGS-310: chế độ "Focus" (Daily Focus) — máy tính: nút sau Ngày / Tuần / Tháng; điện thoại: chip "Focus" sau Tất cả. Không phải mặc định;
+// nhớ như chế độ khác (URL ?plan=focus + trình duyệt). Luôn tải Ngày của hôm nay ở phạm vi Của tôi (planLoadOf) và chỉ lấy việc người xem là
+// Người làm (luật nhóm: src/lib/my-work-focus-model.ts; giao diện: my-work-focus.tsx). Ở Focus ẩn ô số / lọc / tiến độ / phạm vi / cột Không
+// gian (Focus không lọc). Tick Done: việc rời nhóm ngay nhờ đổi trạng thái tại chỗ (statusOverride ghi kèm lúc tick → vào "Đã xong hôm nay"),
+// rồi tải lại (máy chủ trả việc đã xong kèm ngày hoàn thành → không quay lại nhóm).
+
 const MOBILE_QUERY = MY_WORK_MOBILE_QUERY;
+/** Focus chỉ có phạm vi Của tôi — ẩn nút phạm vi. */
+const FOCUS_SCOPES: readonly MyWorkScope[] = ["mine"];
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 const PRIMARY_BUTTON = `inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 ${FOCUS_RING}`;
@@ -142,7 +155,8 @@ type LoadState = { status: "ready" } | { status: "loading" } | { status: "error"
 
 /** Kế hoạch đang xem (OGS-173) — chế độ + ngày mốc + bộ lọc + phạm vi. */
 export interface MyPlanInitial {
-  view: PlanView;
+  /** OGS-310: + "focus". */
+  view: MyWorkView;
   date: Ymd;
   filters: PlanFilters;
   scope: MyWorkScope;
@@ -168,11 +182,19 @@ function writePrefs(prefs: MyPlanPrefs) {
   }
 }
 
+/**
+ * Đổi URL tại chỗ (không tải lại trang, không thêm lịch sử). Truyền `null` (KHÔNG truyền window.history.state): state có cờ nội bộ
+ * `__NA` của Next.js → router bỏ qua, không ghi nhận URL mới → sau server action (tick Done…) router ghi đè lại URL cũ (OGS-310).
+ */
+function replaceUrl(url: URL) {
+  window.history.replaceState(null, "", url);
+}
+
 /** Ghi trạng thái màn lên URL (không tải lại trang, không thêm lịch sử). */
-function writeUrl(state: { view: PlanView; date: Ymd; today: Ymd; filters: PlanFilters; scope: MyWorkScope; groupBy: MyWorkGroupBy }) {
+function writeUrl(state: { view: MyWorkView; date: Ymd; today: Ymd; filters: PlanFilters; scope: MyWorkScope; groupBy: MyWorkGroupBy }) {
   const url = new URL(window.location.href);
   url.search = writePlanParams(url.searchParams, state).toString();
-  if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  if (url.href !== window.location.href) replaceUrl(url);
 }
 
 function EmptyState({ onCreate, view }: { onCreate: () => void; view: PlanView }) {
@@ -242,7 +264,7 @@ export function MyTasksView({
   const tPlan = useTranslations("components.myTasks.myWorkPlan");
   const [data, setData] = useState<MyWorkData>(initialData);
   const [scope, setScope] = useState<MyWorkScope>(initialData.scope);
-  const [view, setView] = useState<PlanView>(initialPlan?.view ?? initialData.plan?.view ?? "day");
+  const [view, setView] = useState<MyWorkView>(initialPlan?.view ?? initialData.plan?.view ?? "day");
   const [anchor, setAnchor] = useState<Ymd>(initialPlan?.date ?? initialData.plan?.from ?? initialData.today);
   const [filters, setFilters] = useState<PlanFilters>(initialPlan?.filters ?? DEFAULT_PLAN_FILTERS);
   /** OGS-309: "Nhóm theo" (chỉ áp ở phạm vi khác Của tôi) · khối đang thu gọn (khoá khối — không lưu). */
@@ -258,8 +280,11 @@ export function MyTasksView({
   const [quickCreate, setQuickCreate] = useState<QuickSpaceHint | null>(null);
   /** OGS-189: việc đang mở tấm ⋯. */
   const [quickEntry, setQuickEntry] = useState<MyWorkEntry | null>(null);
-  /** OGS-189: trạng thái vừa đổi tại chỗ (entryKey → trạng thái) trong lúc chờ tải lại — 4 ô số / tiến độ đổi ngay. */
-  const [statusOverride, setStatusOverride] = useState<ReadonlyMap<string, WorkItemStatus>>(new Map());
+  /**
+   * OGS-189: trạng thái vừa đổi tại chỗ (entryKey → trạng thái) trong lúc chờ tải lại — 4 ô số / tiến độ đổi ngay. OGS-310: + lúc đổi (ISO) —
+   * việc vừa tick Done có ngày hoàn thành ngay (Focus: vào "Đã xong hôm nay").
+   */
+  const [statusOverride, setStatusOverride] = useState<ReadonlyMap<string, { status: WorkItemStatus; at: string }>>(new Map());
   /** Ô "Tìm việc..." (không lưu). */
   const [search, setSearch] = useState("");
   /** Tháng đang xem của lịch nhỏ (ngày 1) — ‹ › chỉ đổi tháng này. */
@@ -280,7 +305,8 @@ export function MyTasksView({
   const today = data.today;
   /** OGS-278 (điện thoại): chip nhanh đang chọn · bộ lọc riêng của điện thoại (trạng thái, dự án) · tấm Lọc đang mở. */
   // OGS-294: ?section=ai (từ tab Lịch) → điện thoại mở chip "AI cần tôi" (không có tab AI trên điện thoại).
-  const [chip, setChip] = useState<MobileChip>(initialSection === "ai" ? "ai" : DEFAULT_MOBILE_CHIP);
+  // OGS-310: ?plan=focus → chip Focus ngay từ lần vẽ đầu.
+  const [chip, setChip] = useState<MobileChip>(initialSection === "ai" ? "ai" : initialPlan?.view === "focus" ? "focus" : DEFAULT_MOBILE_CHIP);
   const [mobileFilters, setMobileFilters] = useState<MobileFilters>(DEFAULT_MOBILE_FILTERS);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const isMobile = useMediaQuery(MOBILE_QUERY, false);
@@ -319,24 +345,25 @@ export function MyTasksView({
     const merged = initialPlan?.fromUrl ? mergePlanState(url, saved, scopes) : saved;
     const date = url.date ?? initialData.plan?.from ?? initialData.today;
     // OGS-278: điện thoại luôn xem danh sách (Ngày của hôm nay) — ?plan=week|month / ngày khác trên URL bỏ qua, không báo lỗi.
+    // OGS-310: Focus → Ngày của hôm nay, phạm vi Của tôi (máy tính lẫn điện thoại); điện thoại mở chip Focus (trừ khi vào thẳng tab AI).
     const mobileNow = window.matchMedia(MOBILE_QUERY).matches;
-    const loadView = mobileNow ? "day" : merged.view;
-    const loadDate = mobileNow ? initialData.today : date;
+    const want = planLoadOf({ view: merged.view, date, scope: merged.scope, today: initialData.today, mobile: mobileNow });
     setScope(merged.scope);
     setView(merged.view);
+    if (merged.view === "focus" && initialSection !== "ai") setChip("focus");
     setGroupBy(merged.groupBy);
     setAnchor(date);
     setCalMonth(monthStart(date));
     // Bộ lọc khách đã lưu của tài khoản khác cùng máy (ngoài quyền người đang xem) → về Mọi không gian.
     setFilters({ ...merged.filters, workspace: knownSpaceFilter(merged.filters.workspace, initialData.spaces) });
     const loadedPlan = initialData.plan;
-    const sameRange = loadedPlan && planRange(loadedPlan.view, loadedPlan.from).start === planRange(loadView, loadDate).start && loadedPlan.view === loadView;
-    if (merged.scope !== initialData.scope || !sameRange) fetchPlan({ scope: merged.scope, view: loadView, from: loadDate });
-  }, [scopes, initialData, initialPlan?.fromUrl, fetchPlan]);
+    const sameRange = loadedPlan && planRange(loadedPlan.view, loadedPlan.from).start === planRange(want.view, want.from).start && loadedPlan.view === want.view;
+    if (want.scope !== initialData.scope || !sameRange) fetchPlan(want);
+  }, [scopes, initialData, initialPlan?.fromUrl, initialSection, fetchPlan]);
 
   // Lưu lựa chọn: URL (chế độ, ngày, bộ lọc, phạm vi) + trình duyệt (trừ ngày — quay lại sau vẫn mở hôm nay).
   const persist = useCallback(
-    (next: { view: PlanView; date: Ymd; filters: PlanFilters; scope: MyWorkScope; groupBy: MyWorkGroupBy }) => {
+    (next: { view: MyWorkView; date: Ymd; filters: PlanFilters; scope: MyWorkScope; groupBy: MyWorkGroupBy }) => {
       writePrefs({ scope: next.scope, view: next.view, filters: next.filters, groupBy: next.groupBy });
       writeUrl({ ...next, today });
     },
@@ -356,7 +383,7 @@ export function MyTasksView({
   }, [view, anchor, filters, scope, groupBy]);
 
   const goTo = useCallback(
-    (next: { view?: PlanView; date?: Ymd; scope?: MyWorkScope }) => {
+    (next: { view?: MyWorkView; date?: Ymd; scope?: MyWorkScope }) => {
       const nv = next.view ?? view;
       const nd = next.date ?? anchor;
       const ns = next.scope ?? scope;
@@ -365,14 +392,17 @@ export function MyTasksView({
       setCalMonth(monthStart(nd));
       setScope(ns);
       setOpened(null);
-      // OGS-278: điện thoại chỉ đổi phạm vi — luôn tải Ngày của hôm nay.
-      fetchPlan(isMobile ? { scope: ns, view: "day", from: today } : { scope: ns, view: nv, from: nd });
+      // OGS-310: chip Focus của điện thoại đi cùng chế độ Focus (đổi ở máy tính cũng khớp khi thu cửa sổ).
+      if (nv === "focus") setChip("focus");
+      else setChip((c) => (c === "focus" ? DEFAULT_MOBILE_CHIP : c));
+      // OGS-278: điện thoại chỉ đổi phạm vi — luôn tải Ngày của hôm nay. OGS-310: Focus → Ngày của hôm nay, Của tôi.
+      fetchPlan(planLoadOf({ view: nv, date: nd, scope: ns, today, mobile: isMobile }));
     },
     [view, anchor, scope, fetchPlan, isMobile, today],
   );
   const changeScope = useCallback((next: MyWorkScope) => goTo({ scope: next }), [goTo]);
-  const changeView = useCallback((next: PlanView) => goTo({ view: next }), [goTo]);
-  const step = useCallback((dir: -1 | 1) => goTo({ date: shiftAnchor(view, anchor, dir) }), [goTo, view, anchor]);
+  const changeView = useCallback((next: MyWorkView) => goTo({ view: next }), [goTo]);
+  const step = useCallback((dir: -1 | 1) => goTo({ date: view === "focus" ? today : shiftAnchor(view, anchor, dir) }), [goTo, view, anchor, today]);
   const goToday = useCallback(() => goTo({ date: today }), [goTo, today]);
   const pickDay = useCallback((day: Ymd) => goTo({ view: "day", date: day }), [goTo]);
   const changeStatus = useCallback((status: PlanStatus) => setFilters((f) => ({ ...f, status })), []);
@@ -394,16 +424,17 @@ export function MyTasksView({
     });
   }, []);
   const reload = useCallback(
-    (quiet = false) => fetchPlan(isMobile ? { scope, view: "day", from: today } : { scope, view, from: anchor }, quiet),
+    (quiet = false) => fetchPlan(planLoadOf({ view, date: anchor, scope, today, mobile: isMobile }), quiet),
     [fetchPlan, scope, view, anchor, isMobile, today],
   );
   // Đổi cỡ màn (xoay máy / kéo cửa sổ qua 900px): dữ liệu đang có không khớp chế độ của khung → tải lại (điện thoại: Ngày của hôm nay).
+  // OGS-310: Focus cần dữ liệu phạm vi Của tôi.
   useEffect(() => {
     if (!prefsLoadedRef.current || load.status !== "ready" || !data.plan) return;
-    const want = isMobile ? { view: "day" as const, from: today } : { view, from: anchor };
-    if (data.plan.view === want.view && data.plan.from === want.from) return;
-    fetchPlan({ scope, ...want });
-  }, [isMobile, data.plan, load.status, today, view, anchor, scope, fetchPlan]);
+    const want = planLoadOf({ view, date: anchor, scope, today, mobile: isMobile });
+    if (data.plan.view === want.view && data.plan.from === want.from && (view !== "focus" || data.scope === want.scope)) return;
+    fetchPlan(want);
+  }, [isMobile, data.plan, data.scope, load.status, today, view, anchor, scope, fetchPlan]);
 
   // OGS-118: bộ chuyển lọc trước mọi ô đếm / bộ lọc (Của tôi thường chỉ có việc của người; việc agent tới từ phạm vi Team / Toàn
   // công ty — việc agent chờ tôi xử lý ở tab AI, OGS-151).
@@ -420,25 +451,33 @@ export function MyTasksView({
     if (!url.searchParams.has(ASSIGNEE_KIND_PARAM)) return;
     if (fromUrl) setWorkKind(fromUrl);
     url.searchParams.delete(ASSIGNEE_KIND_PARAM);
-    window.history.replaceState(window.history.state, "", url);
+    replaceUrl(url);
   }, [setWorkKind]);
   const kindCounts = useMemo(() => countByWorkKind(data.entries, wk.kindOf), [data.entries, wk.kindOf]);
-  const entries = useMemo(
+  /** Việc đã tải + thay đổi tại chỗ (trạng thái / lưu trữ / đã xoá) — chưa qua bộ chuyển Người / Agent. */
+  const liveEntries = useMemo(
     () =>
-      filterByAssigneeKind(data.entries, wk.kind, wk.kindOf)
-        .filter((e) => !completedKeys.has(entryKey(e)) && !removedKeys.has(entryKey(e)))
+      data.entries
+        .filter((e) => !removedKeys.has(entryKey(e)))
         .map((e) => {
           const key = entryKey(e);
-          const status = statusOverride.get(key);
+          const override = statusOverride.get(key);
+          const status = override?.status;
           const archived = archiveOverride.get(key);
           if ((!status || status === e.status) && (archived === undefined || archived === (e.archived === true))) return e;
-          return { ...e, ...(status ? { status } : {}), ...(archived !== undefined ? { archived } : {}) };
+          // Vừa đóng tại chỗ → ngày hoàn thành = lúc bấm; vừa mở lại → bỏ ngày hoàn thành.
+          const closedAt = status ? (isClosedStatus(status) ? (isClosedStatus(e.status) ? e.closedAt : override.at) : null) : e.closedAt;
+          return { ...e, ...(status ? { status, closedAt } : {}), ...(archived !== undefined ? { archived } : {}) };
         }),
-    [data.entries, wk.kind, wk.kindOf, completedKeys, removedKeys, statusOverride, archiveOverride],
+    [data.entries, removedKeys, statusOverride, archiveOverride],
+  );
+  const entries = useMemo(
+    () => filterByAssigneeKind(liveEntries, wk.kind, wk.kindOf).filter((e) => !completedKeys.has(entryKey(e))),
+    [liveEntries, wk.kind, wk.kindOf, completedKeys],
   );
   const now = useMemo(() => new Date(data.loadedAt), [data.loadedAt]);
   // Dữ liệu đang hiện là của chế độ / ngày nào (trong lúc tải chế độ mới vẫn giữ dữ liệu cũ).
-  const shownView = data.plan?.view ?? view;
+  const shownView: PlanView = data.plan?.view ?? (view === "focus" ? "day" : view);
   const shownAnchor = data.plan?.from ?? anchor;
   const plan = useMemo(
     () => buildPlan(entries, { view: shownView, anchor: shownAnchor, filters, now, search }),
@@ -449,6 +488,9 @@ export function MyTasksView({
     [entries, shownView, shownAnchor, now],
   );
   const byDay = useMemo(() => groupByDay(plan.entries, plan.days), [plan]);
+  // OGS-310: Focus — việc người xem là Người làm (không theo bộ chuyển Người / Agent, không theo bộ lọc).
+  const focusMode = view === "focus";
+  const focus = useMemo(() => buildFocus(liveEntries, { viewerId: data.viewerId, now }), [liveEntries, data.viewerId, now]);
   const upcoming = useMemo(() => upcomingDeadlines(entries, today), [entries, today]);
   const kindSwitch = wk.enabled && wk.switchVisible ? <AssigneeKindSwitch value={wk.kind} onChange={wk.setKind} counts={kindCounts} /> : null;
   const filtered = filters.status !== "all" || filters.priorities.length > 0 || filters.workspace !== null || filters.waiting === true || search.trim() !== "";
@@ -512,6 +554,17 @@ export function MyTasksView({
   }, [reload]);
   // OGS-239: người vừa bấm Có ở hộp "Đóng luôn việc cha?" → tải lại (việc cha đổi trạng thái, số đếm đổi).
   useOnParentClosed(() => reload(true));
+  // OGS-314: việc đang hiện đổi trạng thái ở máy khác (PC / iPhone) / quay lại tab → tải lại ngầm (gom ~1 giây). Yêu cầu sau thắng
+  // (requestRef) → bản tải cũ về muộn không đè.
+  useTaskStatusSync({
+    itemIds: [
+      ...data.entries.flatMap((e) => [e.id, e.workItemId]),
+      ...data.recentlyDone.map((e) => e.id),
+      opened?.id,
+    ],
+    reload: () => reload(true),
+    enabled: load.status === "ready",
+  });
 
   const onChanged = useCallback(
     (entry: MyWorkEntry, change: TaskStatusChange) => {
@@ -538,14 +591,15 @@ export function MyTasksView({
    * khi đang xem ô Hoàn thành / Tất cả; ô Chưa xong / Quá hạn thì ẩn ngay trong lúc chờ tải lại.
    */
   const overrideStatus = useCallback((key: string, status: WorkItemStatus) => {
-    setStatusOverride((current) => new Map(current).set(key, status));
+    setStatusOverride((current) => new Map(current).set(key, { status, at: new Date().toISOString() }));
   }, []);
   const completeHandlers = useCallback(
     (entry: MyWorkEntry): CompleteTaskHandlers => ({
       onCompleted: (change) => {
         // OGS-189: ô tick (cả bỏ tick → Cần làm) — đổi tại chỗ để 4 ô số, tiến độ, số Không gian đổi ngay.
         overrideStatus(entryKey(entry), change.to);
-        if (isClosedStatus(change.to) && (filters.status === "open" || filters.status === "overdue")) markCompleted(entryKey(entry), true);
+        // OGS-310: Focus không ẩn — việc tự rời nhóm sang "Đã xong hôm nay" theo trạng thái mới.
+        if (isClosedStatus(change.to) && !focusMode && (filters.status === "open" || filters.status === "overdue")) markCompleted(entryKey(entry), true);
         reload(true);
       },
       onUndone: (change) => {
@@ -555,7 +609,7 @@ export function MyTasksView({
       },
       onEvidence: () => openEntry(entry),
     }),
-    [reload, markCompleted, openEntry, overrideStatus, filters.status],
+    [reload, markCompleted, openEntry, overrideStatus, filters.status, focusMode],
   );
   /** Lưu ở tấm ⋯ (OGS-189): đổi trạng thái tại chỗ rồi tải lại (hạn / ưu tiên đổi → việc có thể sang ngày / ô khác). */
   const onQuickSaved = useCallback(
@@ -714,6 +768,31 @@ export function MyTasksView({
     }
   }
 
+  // OGS-310: Focus — tải / lỗi như các chế độ khác, còn lại là các nhóm Focus (trống tự lo: gợi ý / "Bạn không còn việc mở").
+  if (focusMode) {
+    if (load.status === "loading") desktopBody = <ScreenLoading variant="list" rows={6} label={tPlan("dangTai")} />;
+    else if (load.status === "error") desktopBody = <ScreenError title={tPlan("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />;
+    else
+      desktopBody = (
+        <MyWorkFocus
+          result={focus}
+          renderList={(items) => (
+            <PlanTaskList
+              entries={items}
+              today={today}
+              now={now}
+              shownDay={today}
+              showAssignee={false}
+              activeKey={activeKey}
+              onOpen={openEntry}
+              complete={completeHandlers}
+              actions={rowActions}
+            />
+          )}
+        />
+      );
+  }
+
   const docked = wide && opened !== null;
   // Tab AI: cùng danh sách cho máy tính và điện thoại.
   const sectionList =
@@ -759,19 +838,23 @@ export function MyTasksView({
       today: load.status === "ready" ? mobileList.counts.today : null,
       overdue: load.status === "ready" ? mobileList.counts.overdue : null,
       all: load.status === "ready" ? mobileList.counts.all : null,
+      focus: load.status === "ready" ? focus.openTotal : null,
       approvals: approvals.state.status === "ready" ? approvals.state.count : approvals.state.status === "error" ? 0 : null,
       ai: data.ai?.length ?? 0,
     }),
-    [load.status, mobileList.counts, approvals.state, data.ai],
+    [load.status, mobileList.counts, focus.openTotal, approvals.state, data.ai],
   );
   const changeChip = useCallback(
     (next: MobileChip) => {
+      // OGS-310: chip Focus = chế độ Focus (tải Của tôi, nhớ trên URL + trình duyệt); rời Focus → về Ngày (danh sách điện thoại như cũ).
+      if (next === "focus" && view !== "focus") goTo({ view: "focus" });
+      else if (next !== "focus" && view === "focus") goTo({ view: "day", date: today });
       setChip(next);
       setSwipeOpenKey(null);
       // Chờ tôi duyệt: bấm lại / chọn → tải lại lặng lẽ để có danh sách mới nhất.
       if (next === "approvals" && approvals.state.status !== "loading") approvals.load(true);
     },
-    [approvals],
+    [approvals, view, goTo, today],
   );
   const defaultKind: AssigneeKind = workKind ? defaultAssigneeKind(workKind) : "people";
   const kindLabel: Record<AssigneeKind, string> = { people: tKind("nguoi"), agent: tKind("agentAi"), all: tKind("tatCa") };
@@ -823,7 +906,17 @@ export function MyTasksView({
   else if (activeChip === "ai") mobileBody = <MyAiList entries={data.ai ?? []} load={load.status} errorMessage={listError} onRetry={() => reload()} />;
   else if (load.status === "loading") mobileBody = <ScreenLoading variant="list" rows={6} label={tMobile("dangTai")} />;
   else if (load.status === "error") mobileBody = <ScreenError title={tMobile("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />;
-  else if (mobileList.entries.length === 0) {
+  else if (activeChip === "focus") {
+    mobileBody = (
+      <MyWorkFocus
+        result={focus}
+        compact
+        renderList={(items) => (
+          <MyTasksMobileList entries={items} today={today} now={now} onOpen={openEntry} complete={completeHandlers} swipe={swipe} className="rounded-none border-0" />
+        )}
+      />
+    );
+  } else if (mobileList.entries.length === 0) {
     mobileBody = (
       <ScreenEmpty
         icon={<CheckCircle2 size={22} className="text-emerald-600" />}
@@ -863,7 +956,8 @@ export function MyTasksView({
   } else {
     mobileBody = <MyTasksMobileList entries={mobileList.entries} today={today} now={now} onOpen={openEntry} complete={completeHandlers} swipe={swipe} />;
   }
-  const taskChip = activeChip !== "approvals" && activeChip !== "ai";
+  // OGS-310: chip Focus không có ô tìm / Lọc (Focus không lọc) nhưng vẫn báo khi dữ liệu bị cắt bớt.
+  const taskChip = activeChip !== "approvals" && activeChip !== "ai" && activeChip !== "focus";
 
   const mobileTasks = (
     <div className="space-y-3">
@@ -872,7 +966,7 @@ export function MyTasksView({
         <MobileSearchBar search={search} onSearch={setSearch} chips={activeFilterChips} onOpenFilters={() => setFilterSheetOpen(true)} onCreate={() => openCreate()} />
       )}
       {mobileBody}
-      {taskChip && cappedNote}
+      {(taskChip || activeChip === "focus") && cappedNote}
       <MyTasksTodayCollapsible events={sideData.events} today={today} />
       {filterSheetOpen && (
         <MobileFilterSheet
@@ -908,7 +1002,12 @@ export function MyTasksView({
     </div>
   );
 
-  const desktopTasks = (
+  const desktopTasks = focusMode ? (
+    <>
+      {desktopBody}
+      {cappedNote}
+    </>
+  ) : (
     <>
       {scope === "company" && allWork && (
         <p className="flex flex-wrap items-center gap-x-2 rounded-lg bg-blue-50 px-3 py-2 text-[13px] text-blue-900" data-company-scope-note>
@@ -952,8 +1051,8 @@ export function MyTasksView({
         {activeSection === "tasks" && (
           <MyTasksHeader
             today={today}
-            scopes={scopes}
-            scope={scope}
+            scopes={focusMode ? FOCUS_SCOPES : scopes}
+            scope={focusMode ? "mine" : scope}
             onScopeChange={changeScope}
             load={load.status}
             canApprove={canApprove && !isMobile}
@@ -970,14 +1069,15 @@ export function MyTasksView({
               <MiniMonthCalendar
                 month={calMonth}
                 today={today}
-                selected={anchor}
-                range={planRange(view, anchor)}
+                selected={focusMode ? today : anchor}
+                range={focusMode ? planRange("day", today) : planRange(view, anchor)}
                 marked={marked}
                 load={marksLoad}
                 onMonth={stepCalMonth}
                 onPick={pickDay}
               />
-              <SpaceList {...spaceProps} />
+              {/* Focus không lọc theo Không gian → ẩn cột Không gian. */}
+              {!focusMode && <SpaceList {...spaceProps} />}
             </div>
             <div className="min-w-0 space-y-3">{desktopTasks}</div>
             {!docked && <div className="col-start-2 min-w-0 xl:col-start-3 xl:row-start-1">{side}</div>}
