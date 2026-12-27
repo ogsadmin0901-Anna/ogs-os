@@ -36,6 +36,8 @@ export interface TaskRowItem {
   archived: boolean;
   /** Hiện thao tác Xoá. */
   canDelete: boolean;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm — nhãn "dời N lần" khi ≥ 1. Thiếu = 0 (không nhãn). */
+  rolloverCount?: number;
   /** OGS-311: "Đang chờ" (nhãn "Chờ: tên · dd/mm", "Follow-up"). Thiếu = danh sách không tải trạng thái chờ (không hiện nhãn, không sửa). */
   waiting?: WorkWaiting | null;
 }

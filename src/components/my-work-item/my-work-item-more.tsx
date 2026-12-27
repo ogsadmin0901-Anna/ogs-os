@@ -14,6 +14,7 @@ import { privateAssigneeBlocked } from "@/lib/private-work-model";
 import { isWorkStatus } from "@/lib/work-item-status";
 import type { Translate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
+import { RolloverBadge } from "@/components/task-row/rollover-badge";
 
 // OGS-242: mục "Thêm" của màn việc gọn — thu gọn, mặc định đóng. Gom các trường người làm ít dùng: Dự án, Ưu tiên, % tiến độ, Ngày bắt
 // đầu, Nhắc hạn, Người phối hợp, Riêng tư (chỉ người tạo — OGS-175), Lịch sử; "Trường nâng cao" chỉ Admin hệ thống (như form gọn OGS-132).
@@ -40,6 +41,8 @@ export interface MyWorkItemMoreProps {
   progress: number | null;
   subtasks: readonly { id: string; status: string; progress?: number | null }[];
   startDate: Date | string | null;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm — nhãn "dời N lần" khi ≥ 1. */
+  rolloverCount?: number;
   /** Đổi Hạn / người làm / trạng thái → Nhắc hạn tải lại. */
   reminderKey: string;
   collaborators: readonly { id: string; name: string }[];
@@ -123,7 +126,11 @@ export function MyWorkItemMore(props: MyWorkItemMoreProps) {
                 subtasks={props.subtasks} onSaved={(r) => props.onStatus(r.status)} />
             </Row>
             <Row label={t("ngayBatDau")}>
-              <DmyDateInput value={startDate} onSave={onStartDate} disabled={!props.canEdit} label={t("ngayBatDau")} />
+              <div className="flex min-w-0 flex-col gap-1">
+                <DmyDateInput value={startDate} onSave={onStartDate} disabled={!props.canEdit} label={t("ngayBatDau")} />
+                {/* OGS-312: việc chưa xong đã tự dời Ngày làm N lần. */}
+                <RolloverBadge count={props.rolloverCount} />
+              </div>
             </Row>
           </fieldset>
           <WorkReminderRow workItemId={props.workItemId} refreshKey={props.reminderKey} labelWidth={120} />

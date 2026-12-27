@@ -13341,7 +13341,9 @@
       "sua": "Edit",
       "daLuuTru": "Archived",
       "hienDaLuuTru": "Show archived tasks",
-      "chuaGiao": "Unassigned"
+      "chuaGiao": "Unassigned",
+      "doiNLan": "moved {count}×",
+      "doiNLanGoiY": "Not done yet, so the work date has moved to a new day {count} times (deadline unchanged)"
     },
     "workWaiting": {
       "tieuDe": "Waiting for",

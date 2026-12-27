@@ -186,6 +186,7 @@ async function projectTasks(session: AuthSession, projectId: string) {
       taskNumber: true,
       deadline: true,
       deadlineAt: true,
+      rolloverCount: true,
       reporterId: true,
       area: true,
       workItemType: { select: { name: true } },
@@ -200,7 +201,7 @@ async function projectTasks(session: AuthSession, projectId: string) {
       waitingFollowUpDate: true,
       waitingForUser: { select: { name: true } },
       subtasks: {
-        select: { id: true, title: true, status: true, priority: true, deadline: true, reporterId: true, assignee: PERSON },
+        select: { id: true, title: true, status: true, priority: true, deadline: true, rolloverCount: true, reporterId: true, assignee: PERSON },
         orderBy: [{ order: "asc" }, { createdAt: "asc" }],
       },
     },
@@ -232,7 +233,7 @@ export async function loadClientServices(session: AuthSession, projectId: string
 
 /** OGS-306: dòng bảng Việc + phần của dòng việc dùng chung (ưu tiên, hạn, loại việc, đã lưu trữ — riêng người xem, hiện Xoá). */
 export type ClientTaskItem = ClientTaskRow<ClientPerson> &
-  Pick<TaskRowItem, "kind" | "priority" | "deadline" | "deadlineTime" | "deadlineFromParent" | "typeName" | "archived" | "canDelete" | "waiting">;
+  Pick<TaskRowItem, "kind" | "priority" | "deadline" | "deadlineTime" | "deadlineFromParent" | "typeName" | "archived" | "canDelete" | "rolloverCount" | "waiting">;
 
 export interface ClientTasksData {
   rows: ClientTaskItem[];
@@ -266,6 +267,7 @@ export async function loadClientTasks(session: AuthSession, projectId: string, h
       typeName: t.workItemType?.name ?? null,
       archived: flags.archived.items.has(t.id),
       canDelete: flags.deletable.items.has(t.id),
+      rolloverCount: t.rolloverCount,
       waiting: waitingOfRow(t),
     });
     for (const s of t.subtasks) {
@@ -280,6 +282,7 @@ export async function loadClientTasks(session: AuthSession, projectId: string, h
         typeName: null,
         archived: flags.archived.subtasks.has(s.id),
         canDelete: flags.deletable.subtasks.has(s.id),
+        rolloverCount: s.rolloverCount,
       });
     }
   }
