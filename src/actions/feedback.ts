@@ -111,7 +111,7 @@ export interface FeedbackItem {
   sprint: { id: string; name: string; status: string } | null;
   createdBy: { id: string; name: string | null; avatarUrl?: string | null };
   assignee: { id: string; name: string | null; avatarUrl?: string | null } | null;
-  workItems: { id: string; taskNumber: number | null; spaceId: string | null; space: { key: string; name: string } | null }[];
+  workItems: { id: string; taskNumber: number | null; taskCode: string | null; spaceId: string | null; space: { key: string; name: string } | null }[];
   _count: { comments: number; insights: number };
   /** Lần chấm Reach / Impact / Effort gần nhất (Agent PO hoặc người chỉnh tay); null = chưa ai chấm. */
   scoredAt: Date | null;
@@ -339,7 +339,7 @@ export async function getFeedbacks(spaceId?: string, projectId?: string): Promis
       assignee: { select: { id: true, name: true, avatarUrl: true } },
       workItems: {
         select: {
-          id: true, taskNumber: true, spaceId: true,
+          id: true, taskNumber: true, taskCode: true, spaceId: true,
           space: { select: { key: true, name: true } },
           assignee: { select: { id: true, name: true, avatarUrl: true } },
         },
@@ -435,7 +435,8 @@ async function createBacklogItem(
   });
   // createWorkItem chỉ nhận field client được phép gửi (docs/AUTHZ.md) → gắn idea + người báo ở server sau khi đã kiểm quyền.
   await db.workItem.update({ where: { id: item.id }, data: { ideaId: feedback.id, reporterId: feedback.createdById } });
-  return item.taskNumber ? `${space.key}-${item.taskNumber}` : space.key;
+  // OGS-331: mã người dùng thấy (toast "Đã chuyển vào backlog") — TASK-####, chưa có thì tên việc.
+  return item.taskCode ?? item.title;
 }
 
 /**
@@ -684,10 +685,10 @@ export async function getFeedbackEpics(spaceId?: string) {
   const { session, space } = await requireFeedbackAccess("view", spaceId);
   const epics = await db.workItem.findMany({
     where: { AND: [readableWorkItemWhere(session), { spaceId: space.id, workItemType: { name: "Epic" } }] },
-    select: { id: true, title: true, taskNumber: true },
+    select: { id: true, title: true, taskNumber: true, taskCode: true },
     orderBy: { taskNumber: "desc" },
   });
-  return epics.map((e) => ({ ...e, key: e.taskNumber ? `${space.key}-${e.taskNumber}` : null }));
+  return epics.map((e) => ({ ...e, key: e.taskCode }));
 }
 
 // ── Dự án ────────────────────────────────────────────────────────────────────────────

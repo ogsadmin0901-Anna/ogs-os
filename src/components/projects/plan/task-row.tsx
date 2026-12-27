@@ -228,7 +228,7 @@ export function TaskRow({
         <div className="flex min-w-0 basis-full items-center gap-2 sm:flex-1 sm:basis-auto">
           <PlanSelectBox item={planItem} />
           <TypeTag task={task} />
-          <TaskCode taskCode={task.taskCode} legacy={task.key || null} className="shrink-0 font-mono text-[12px] text-slate-500" />
+          <TaskCode taskCode={task.taskCode} className="shrink-0 font-mono text-[12px] text-slate-500" />
           <RiskFlagBadge item={task} typeName={task.type?.name} />
           <TaskTitleLink
             taskId={task.id}

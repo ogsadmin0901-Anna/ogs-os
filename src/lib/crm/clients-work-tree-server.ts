@@ -7,7 +7,7 @@ import type { AuthSession } from "@/lib/require-auth";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { IN_DELIVERY } from "@/lib/intake";
 import { effectiveDeadline } from "@/lib/crm/customer-work-model";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 import { vnYmd } from "@/lib/calendar-time";
 import { growthSourceOf } from "@/lib/crm/growth-source-model";
 import type { ClientRow } from "@/lib/crm/clients-screen-model";
@@ -169,7 +169,7 @@ export async function loadClientsWorkTree(
   );
 
   const tasks: TreeTask[] = kept.map((r) => {
-    const code = displayCode(r, legacyCode(r.space?.key, r.taskNumber));
+    const code = displayCode(r);
     const rawProject = r.parent?.projectGroup?.projectId ?? null;
     const projectId = rawProject && knownProjects.has(rawProject) ? rawProject : null;
     const brandId = r.brandId && brandSet.has(r.brandId) ? r.brandId : null;

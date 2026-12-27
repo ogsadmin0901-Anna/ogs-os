@@ -9,7 +9,7 @@ import { IN_DELIVERY } from "@/lib/intake";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { vnToday, vnYmd } from "@/lib/calendar-time";
 import { isClosedStatus } from "@/lib/work-item-status";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
 import { isTaskOverdue } from "@/lib/projects/project-code-model";
 import { projectIssuedFrom } from "@/lib/projects/project-tabs";
@@ -289,7 +289,7 @@ export async function loadClientTasks(session: AuthSession, projectId: string, h
   const flat = flattenTaskRows(
     tasks.map((t) => ({
       id: t.id,
-      code: displayCode(t, legacyCode(t.space?.key, t.taskNumber)),
+      code: displayCode(t),
       title: t.title,
       status: t.status,
       serviceName: t.service?.name ?? null,

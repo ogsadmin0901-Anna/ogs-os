@@ -8,7 +8,7 @@ export default async function WorkItemSpecFullPage({ params }: { params: Promise
   const item = await getWorkItemSpec(itemId);
   if (!item) return notFound();
 
-  const key = item.taskNumber && item.space?.key ? `${item.space.key}-${item.taskNumber}` : null;
+  const key = item.taskCode ?? null;
 
   return (
     <div className="-mx-4 -my-4 h-[calc(100vh-80px)] flex flex-col">

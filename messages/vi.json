@@ -7509,7 +7509,7 @@
           "chuaGiao": "Chưa giao",
           "goLienKet": "Gỡ liên kết",
           "chuaDoiDuocTrangThai": "Chưa đổi được trạng thái — thử lại",
-          "moBanGoc": "Mở bản gốc · {LEGACY_CODE_LABEL}: {legacyCode}",
+          "moBanGoc": "Mở bản gốc",
           "moBanGoc2": "Mở bản gốc",
           "mo": "Mở",
           "trangThai2": "Trạng thái {value}",
@@ -10423,7 +10423,11 @@
         "blockedReason": "Lý do bị chặn: {reason}",
         "dealValueHint": "Giá trị dự kiến của thương vụ",
         "unassigned": "Chưa giao",
-        "moreActionsFor": "Thao tác khác cho {name}"
+        "moreActionsFor": "Thao tác khác cho {name}",
+        "moveUp": "Đưa {name} lên trên",
+        "moveDown": "Đưa {name} xuống dưới",
+        "moveUpShort": "Đưa lên",
+        "moveDownShort": "Đưa xuống"
       },
       "sprintEditDialog": {
         "saved": "Đã lưu sprint",

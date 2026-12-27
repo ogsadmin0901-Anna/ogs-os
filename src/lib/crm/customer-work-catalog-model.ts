@@ -31,6 +31,7 @@ export interface CatalogTask {
   id: string;
   /** Mã chính TASK-#### (mã cũ "OGS-55" khi chưa đánh số; "" khi thiếu cả hai). */
   code: string;
+  /** Khoá cũ KEY-n — chỉ để ô tìm khớp, KHÔNG hiện ra màn hình (OGS-331). */
   legacyCode: string | null;
   title: string;
   spaceId: string;

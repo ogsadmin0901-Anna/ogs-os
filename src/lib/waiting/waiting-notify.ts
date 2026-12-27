@@ -13,6 +13,7 @@ import {
 import { activePerson, designatedApproverOf } from "@/lib/agent/step-doers";
 import type { TaskRef } from "@/lib/agent/task-ref-model";
 import { planProposalWhere, planReviewHref } from "@/lib/waiting/waiting-where";
+import { userTaskParts } from "@/lib/work-item-task-code";
 
 // Báo người khi việc vào bước chờ NGƯỜI ("Chờ tôi" — lib/waiting/waiting-model.ts chọn người). Gọi SAU khi đã lưu; lỗi chỉ ghi log —
 // không bao giờ làm hỏng việc đổi trạng thái của bot. Không báo chính người vừa đổi.
@@ -30,14 +31,17 @@ const refOf = ({ workItemId, subtaskId }: WaitingTarget): TaskRef =>
 /** Việc + subtask (nếu có) với các trường chọn người. null = không còn. */
 async function loadTarget({ workItemId, subtaskId }: WaitingTarget) {
   const [item, sub] = await Promise.all([
-    db.workItem.findUnique({ where: { id: workItemId }, select: { title: true, spaceId: true, ...ITEM_FACTS_SELECT } }),
+    db.workItem.findUnique({ where: { id: workItemId }, select: { title: true, taskCode: true, spaceId: true, ...ITEM_FACTS_SELECT } }),
     subtaskId ? db.subtask.findFirst({ where: { id: subtaskId, workItemId }, select: { title: true, ...SUB_FACTS_SELECT } }) : null,
   ]);
   if (!item || (subtaskId && !sub)) return null;
   return { item, sub };
 }
 
-/** Việc / subtask vừa sang "Chờ duyệt code" (ai:cho-duyet-code) → "Chờ bạn duyệt code: <mã> <tên>" cho người phải duyệt. */
+/**
+ * Việc / subtask vừa sang "Chờ duyệt code" (ai:cho-duyet-code) → "Chờ bạn duyệt code: TASK-#### <tên>" cho người phải duyệt. `code` (khoá
+ * KEY-n) chỉ để ghi log — tiêu đề lấy mã TASK từ DB (OGS-331).
+ */
 export async function notifyCodeReview(target: WaitingTarget, actorId: string | null, code: string): Promise<void> {
   try {
     const [loaded, designatedId] = await Promise.all([loadTarget(target), designatedApproverOf(refOf(target))]);
@@ -49,7 +53,7 @@ export async function notifyCodeReview(target: WaitingTarget, actorId: string | 
     await createNotification({
       userId,
       type: "agent_code_review",
-      title: codeReviewNoticeTitle(code, sub ? sub.title : item.title),
+      title: codeReviewNoticeTitle(userTaskParts(item, sub)),
       message: "Agent đã làm xong và các bước kiểm đã đạt. Mở việc, xem thay đổi rồi bấm “Duyệt code” hoặc “Góp ý”.",
       link: workItemHref(item.spaceId, target.workItemId),
     });
@@ -66,8 +70,8 @@ export interface HumanStepNotice {
 }
 
 /**
- * Việc / subtask vừa sang bước NGƯỜI (ai:cho-nguoi), hoặc bước đổi người làm khi việc đang chờ → "KEY-12 chờ bạn: <bước> — <tên việc>"
- * cho người làm bước (thông báo loại agent_human_step): người được chỉ định còn làm việc, không thì người phụ trách việc (luật Duyệt code).
+ * Việc / subtask vừa sang bước NGƯỜI (ai:cho-nguoi), hoặc bước đổi người làm khi việc đang chờ → "TASK-#### chờ bạn: <bước> — <tên việc>"
+ * (OGS-331: mã TASK, `code` chỉ để ghi log) cho người làm bước (thông báo loại agent_human_step): người được chỉ định còn làm việc, không thì người phụ trách việc (luật Duyệt code).
  */
 export async function notifyHumanStep(target: WaitingTarget, actorId: string | null, code: string, step: HumanStepNotice): Promise<void> {
   try {
@@ -79,7 +83,7 @@ export async function notifyHumanStep(target: WaitingTarget, actorId: string | n
     await createNotification({
       userId,
       type: "agent_human_step",
-      title: humanStepNoticeTitle(code, step.title, sub ? sub.title : item.title),
+      title: humanStepNoticeTitle(userTaskParts(item, sub), step.title),
       message: humanStepNoticeMessage(step.instructions),
       link: workItemHref(item.spaceId, target.workItemId),
     });

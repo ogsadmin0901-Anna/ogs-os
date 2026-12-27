@@ -90,7 +90,7 @@ const EpicDetailPanel = lazy(() => import("@/components/spaces/epic-detail-panel
 
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface WorkItemData {
-  id: string; title: string; status: string; priority: string; taskNumber: number | null;
+  id: string; title: string; status: string; priority: string; taskNumber: number | null; taskCode?: string | null;
   estimate: number | null; deadline: Date | string | null; createdAt: Date;
   parentId: string | null; sprintId: string | null;
   workItemType: WorkItemType | null;
@@ -1204,13 +1204,13 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
             aria-label={tr("chon", { title: item.title })}
             className="h-3.5 w-3.5 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500 focus:ring-offset-0 cursor-pointer" />
           <WorkItemTypeIcon type={item.workItemType} size={14} />
-          {!planRef && item.taskNumber && leftW >= LEFT_W_SHOW_KEY && <button onClick={() => openItemPanel(item.id)} title={tr("moSidePanel")} className="text-[9px] font-mono text-slate-500 shrink-0 hover:text-blue-600">{spaceKey}-{item.taskNumber}</button>}
+          {!planRef && item.taskCode && leftW >= LEFT_W_SHOW_KEY && <button onClick={() => openItemPanel(item.id)} title={tr("moSidePanel")} className="text-[9px] font-mono text-slate-500 shrink-0 hover:text-blue-600">{item.taskCode}</button>}
           {focus && done && <CircleCheck size={13} strokeWidth={2.2} aria-label={tr("daXong")} className="shrink-0 text-green-600" />}
           {planRef ? (
             // Việc PO đề xuất: hàng trên = mã + tên, hàng dưới = chip trạng thái + nút duyệt.
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 items-center gap-2">
-                {item.taskNumber && leftW >= LEFT_W_SHOW_KEY && <button onClick={() => openItemPanel(item.id)} title={tr("moSidePanel")} className="text-[9px] font-mono text-slate-500 shrink-0 hover:text-blue-600">{spaceKey}-{item.taskNumber}</button>}
+                {item.taskCode && leftW >= LEFT_W_SHOW_KEY && <button onClick={() => openItemPanel(item.id)} title={tr("moSidePanel")} className="text-[9px] font-mono text-slate-500 shrink-0 hover:text-blue-600">{item.taskCode}</button>}
                 <RiskFlagBadge item={item} />
                 <button onClick={() => openItemPanel(item.id)} className={`min-w-0 truncate text-left text-[12px] font-medium hover:text-blue-600 ${focus && done ? "text-slate-500" : "text-slate-700"}`}>{item.title}</button>
               </div>
@@ -1685,7 +1685,7 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
       {/* Side panel — item or epic */}
       <SidePanel open={panelOpen} onClose={() => { setPanelOpen(false); setPanelItem(null); setPanelEpic(null); }}
         title={panelEpic ? (() => {
-          const epicKey = panelEpic.taskNumber && spaceKey ? `${spaceKey}-${panelEpic.taskNumber}` : null;
+          const epicKey = panelEpic.taskCode ?? null;
           return (
             <div className="flex items-center gap-1.5 text-[12px]">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8b5cf6" strokeWidth="2.5" strokeLinecap="round" className="shrink-0"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg>
@@ -1693,10 +1693,11 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
             </div>
           );
         })() : panelItem ? (() => {
-          const item = panelItem as unknown as { id: string; taskNumber: number | null; workItemType: Parameters<typeof WorkItemTypeIcon>[0]["type"]; parent: { id: string; title: string; taskNumber: number | null } | null };
+          const item = panelItem as unknown as { id: string; taskNumber: number | null; taskCode?: string | null; workItemType: Parameters<typeof WorkItemTypeIcon>[0]["type"]; parent: { id: string; title: string; taskNumber: number | null; taskCode?: string | null } | null };
           const parent = item.parent;
-          const parentKey = parent?.taskNumber && spaceKey ? `${spaceKey}-${parent.taskNumber}` : null;
-          const itemKey = item.taskNumber && spaceKey ? `${spaceKey}-${item.taskNumber}` : null;
+          // OGS-331: chỉ TASK-#### (không khoá KEY-n).
+          const parentKey = parent?.taskCode ?? null;
+          const itemKey = item.taskCode ?? null;
           return (
             <div className="flex items-center gap-1.5 text-[12px]">
               {parent ? (

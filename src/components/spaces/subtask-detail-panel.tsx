@@ -22,7 +22,7 @@ import { WorkItemHumanStep } from "@/components/spaces/work-item-human-step";
 import { WorkItemSprintHistory } from "@/components/spaces/work-item-sprint-history";
 import { TASK_PROGRESS_LABEL, TaskProgressField } from "@/components/spaces/task-progress-field";
 import { actionErrorMessage } from "@/lib/action-error";
-import { SubtaskActionsMenu, subtaskKey, useSubtaskDeleteDialog } from "@/components/spaces/subtask-actions-menu";
+import { SubtaskActionsMenu, useSubtaskDeleteDialog } from "@/components/spaces/subtask-actions-menu";
 import { useSpaceCanOn, type ItemOwners } from "@/components/spaces/space-permissions-context";
 import { withCurrentPerson } from "@/lib/system-users";
 import { humansOnly, withAgentGroup } from "@/lib/people-options";
@@ -66,6 +66,8 @@ interface SubtaskData {
   parentStoryId: string;
   parentTitle: string;
   parentTaskNumber?: number | null;
+  /** Mã TASK của việc cha (OGS-331 — hiện thay khoá KEY-n). */
+  parentTaskCode?: string | null;
   /** Chủ của việc cha (reporter / assignee / owner): việc cha của mình → sửa / xoá được subtask. Thiếu → chỉ xét subtask. */
   parentOwners?: ItemOwners | null;
   spaceId?: string;
@@ -98,7 +100,6 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
   const parentSpaceId = subtask.spaceId ?? spaceId;
   const router = useRouter();
   const canOn = useSpaceCanOn(parentSpaceId);
-  const key = subtaskKey(subtask.spaceKey, subtask.taskNumber);
   const parentPath = parentSpaceId && subtask.parentStoryId ? `/spaces/${parentSpaceId}/work-items/${subtask.parentStoryId}` : null;
   const { request: requestDelete, dialog: deleteDialog } = useSubtaskDeleteDialog(({ id }) => {
     if (onDeleted) onDeleted(id);
@@ -184,8 +185,8 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
           )}
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <AiPipelineChip key={subtask.id} target={{ subtaskId: subtask.id }} initialState={subtask.aiState} />
-            <SubtaskActionsMenu variant="header" label={t("thaoTacKhacCho", { value: key ?? "subtask" })} copyLinkPath={parentPath ?? undefined}
-              onDelete={canEdit ? () => requestDelete({ id: subtask.id, key, title: subtask.title }) : undefined} />
+            <SubtaskActionsMenu variant="header" label={t("thaoTacKhacCho", { value: subtask.title })} copyLinkPath={parentPath ?? undefined}
+              onDelete={canEdit ? () => requestDelete({ id: subtask.id, key: null, title: subtask.title }) : undefined} />
           </div>
         </div>
         <h1 className="text-[20px] font-bold text-slate-900 leading-snug">{subtask.title}</h1>
@@ -288,7 +289,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
         workItemId={subtask.parentStoryId}
         currentSprintId={null}
         canEdit={false}
-        inheritedFrom={subtask.spaceKey && subtask.parentTaskNumber ? `${subtask.spaceKey}-${subtask.parentTaskNumber}` : subtask.parentTitle}
+        inheritedFrom={subtask.parentTaskCode || subtask.parentTitle}
       />
 
       {/* === Kế hoạch: Start → Due + Estimate → tự chia khung giờ lên Calendar của người tạo === */}

@@ -24,6 +24,8 @@ const NAME_MAX = "max-w-[8rem]";
 const BADGE = "inline-flex max-w-full items-center truncate whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-semibold";
 
 function CodeCell({ row }: { row: CeoTaskRowView }) {
+  // OGS-331: chưa có mã TASK → gạch ngang (không hiện khoá KEY-n).
+  if (!row.code) return <span className="text-[12px] text-os-muted">{DASH}</span>;
   if (!row.href) return <span className="whitespace-nowrap font-mono text-[12px] text-os-ink">{row.code}</span>;
   return (
     <Link href={row.href} className="whitespace-nowrap font-mono text-[12px] font-semibold text-os-accent-ink hover:underline">

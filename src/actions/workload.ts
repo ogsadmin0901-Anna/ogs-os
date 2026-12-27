@@ -12,7 +12,7 @@ import { hasProjectsSpaceType } from "@/lib/space-types";
 import { OPEN_STATUS } from "@/lib/work-item-status";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
 import { readableProjectIds, readableProjectWhere } from "@/lib/projects/project-access";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 import { loadDepartmentParents } from "@/lib/hr/queries";
 import { withDescendants } from "@/lib/hr/hr-model";
 import { addDays, weekRange, type Ymd } from "@/lib/calendar-time";
@@ -172,7 +172,7 @@ export async function getWorkload(input: z.input<typeof getSchema>): Promise<Wor
       return {
         id: r.id,
         spaceId: r.spaceId,
-        code: displayCode(r, legacyCode(r.space?.key, r.taskNumber)),
+        code: displayCode(r),
         title: r.title,
         status: r.status,
         typeName: r.workItemType?.name ?? null,

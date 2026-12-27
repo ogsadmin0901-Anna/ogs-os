@@ -5,7 +5,7 @@ import { ActionError } from "@/lib/action-error";
 import type { AuthzSession } from "@/lib/authz";
 import { createNotifications } from "@/lib/notify";
 import { htmlToText } from "@/lib/agent/markdown";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { userTaskCode, userTaskParts } from "@/lib/work-item-task-code";
 import { feedbackAdminIds, feedbackBoxWhere, isFeedbackAdmin } from "@/lib/feedback-box";
 import { hasRichContent } from "@/lib/rich-media";
 import {
@@ -157,13 +157,15 @@ const WORK_SELECT = {
   status: true,
   isPrivate: true,
   taskCode: true,
-  taskNumber: true,
-  space: { select: { key: true } },
+  title: true,
 } satisfies Prisma.WorkItemSelect;
 
-/** Mã hiển thị các việc (TASK-0378, OGS-12…), cách nhau dấu phẩy — bỏ việc Riêng tư (người gửi không được biết việc đó). Trống → null. */
-function codesOf(items: readonly { isPrivate: boolean; taskCode: string | null; taskNumber: number | null; space: { key: string } | null }[]): string | null {
-  const codes = items.filter((w) => !w.isPrivate).map((w) => displayCode(w, legacyCode(w.space?.key, w.taskNumber)));
+/**
+ * Mã hiển thị các việc (TASK-0378…), cách nhau dấu phẩy — bỏ việc Riêng tư (người gửi không được biết việc đó). Trống → null.
+ * OGS-331: không hiện khoá KEY-n; việc chưa có mã TASK → hiện tên việc.
+ */
+function codesOf(items: readonly { isPrivate: boolean; taskCode: string | null; title: string }[]): string | null {
+  const codes = items.filter((w) => !w.isPrivate).map((w) => userTaskCode(userTaskParts(w))).filter(Boolean);
   return codes.length > 0 ? codes.join(", ") : null;
 }
 

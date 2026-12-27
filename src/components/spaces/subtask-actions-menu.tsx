@@ -31,10 +31,6 @@ const DELETE_FALLBACK_ERROR = (t: Translate) => (t("khongXoaDuocSubtaskVui"));
 const ROW_TRIGGER_CLASS = "flex h-6 w-6 items-center justify-center rounded text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 aria-expanded:bg-slate-200/70 aria-expanded:text-slate-800";
 const HEADER_TRIGGER_CLASS = "inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 aria-expanded:bg-slate-100 aria-expanded:text-slate-800";
 
-export function subtaskKey(spaceKey: string | null | undefined, taskNumber: number | null | undefined): string | null {
-  return taskNumber && spaceKey ? `${spaceKey}-${taskNumber}` : null;
-}
-
 function targetLabel(target: SubtaskDeleteTarget): string {
   return target.key ?? `"${target.title}"`;
 }

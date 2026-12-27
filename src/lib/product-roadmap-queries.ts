@@ -17,6 +17,7 @@ import {
 } from "@/lib/product-roadmap-types";
 import { STAGE_SELECT, isDeclined, stageOf } from "@/lib/work-item-stage";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
+import { displayCode } from "@/lib/work-item-task-code";
 
 // Nạp dữ liệu Roadmap của 1 space SCRUM: mọi Epic người xem đọc được + việc con (US / Task / Bug…) của chúng + release có
 // ngày (mốc trên dòng thời gian), rồi lọc theo sản phẩm CỦA EPIC (tất cả / 1 sản phẩm / chưa có sản phẩm). Nạp cả space
@@ -35,6 +36,7 @@ const EPIC_SELECT = {
   title: true,
   status: true,
   taskNumber: true,
+  taskCode: true,
   spaceId: true,
   product: { select: { id: true, name: true } },
   startDate: true,
@@ -57,6 +59,7 @@ const ITEM_SELECT = {
   title: true,
   status: true,
   taskNumber: true,
+  taskCode: true,
   parentId: true,
   ...STAGE_SELECT,
   workItemType: { select: { name: true, icon: true, color: true } },
@@ -72,10 +75,11 @@ const RELEASE_CAP = 200;
 type EpicRow = Prisma.WorkItemGetPayload<{ select: typeof EPIC_SELECT }>;
 type ItemRow = Prisma.WorkItemGetPayload<{ select: typeof ITEM_SELECT }>;
 
-function toEpic(row: EpicRow, spaceKey: string): RoadmapEpic {
+// OGS-331: `key` hiện cho người dùng = mã TASK-#### (không bao giờ khoá KEY-n); chưa có mã → null (chỉ hiện tên).
+function toEpic(row: EpicRow): RoadmapEpic {
   return {
     id: row.id,
-    key: row.taskNumber != null ? `${spaceKey}-${row.taskNumber}` : null,
+    key: displayCode(row) || null,
     title: row.title,
     status: row.status,
     stage: stageOf(row),
@@ -96,10 +100,10 @@ function toEpic(row: EpicRow, spaceKey: string): RoadmapEpic {
   };
 }
 
-function toItem(row: ItemRow & { parentId: string }, spaceKey: string): RoadmapItem {
+function toItem(row: ItemRow & { parentId: string }): RoadmapItem {
   return {
     id: row.id,
-    key: row.taskNumber != null ? `${spaceKey}-${row.taskNumber}` : null,
+    key: displayCode(row) || null,
     title: row.title,
     status: row.status,
     stage: stageOf(row),
@@ -156,14 +160,13 @@ export async function loadSpaceRoadmap(scope: RoadmapScope, key: string | null):
   const productKey = product?.id ?? (key === NO_PRODUCT_KEY ? NO_PRODUCT_KEY : ALL_PRODUCTS_KEY);
   const matches = productMatcher(productKey);
 
-  const spaceKey = scope.space.key;
-  const epics = allEpics.filter((e) => matches(e.product?.id ?? null)).map((e) => toEpic(e, spaceKey));
+  const epics = allEpics.filter((e) => matches(e.product?.id ?? null)).map((e) => toEpic(e));
   const epicIds = new Set(epics.map((e) => e.id));
   // Cha phải là epic đang lên bảng (epic xem được, đúng sản phẩm) → cha bị ẩn thì việc con cũng không lên.
   const items = itemRows
     .slice(0, ITEM_CAP)
     .filter((row): row is ItemRow & { parentId: string } => !isDeclined(row) && !!row.parentId && epicIds.has(row.parentId))
-    .map((row) => toItem(row, spaceKey));
+    .map((row) => toItem(row));
   const goalIds = [...new Set(epics.map((e) => e.goalId).filter((id): id is string => !!id))];
   const goals = scope.canViewGoals && goalIds.length
     ? await db.goal.findMany({ where: { id: { in: goalIds } }, select: GOAL_SELECT })
