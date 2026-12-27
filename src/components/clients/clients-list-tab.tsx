@@ -3,25 +3,29 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download, Plus, Search } from "lucide-react";
-import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-import { exportCustomers } from "@/actions/crm-customer-excel";
-import { downloadXlsx, exportFileName } from "@/components/crm/customer-excel-client";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { CustomSelect } from "@/components/custom-select";
 import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
 import { ClientTag, ClientsCard, ClientsTable, type ClientsColumn } from "@/components/clients/clients-ui";
-import { actionErrorMessage } from "@/lib/action-error";
-import { CLIENT_STATUSES, isClientStatus } from "@/lib/crm/client-status-model";
+import { ClientsExportDialog } from "@/components/clients/clients-export-dialog";
+import { CLIENT_STATUSES } from "@/lib/crm/client-status-model";
 import {
+  DEFAULT_CLIENT_LIST_STATUS,
+  TRACKING_STATUS_FILTER,
   clientRowHref,
   clientStatusTone,
   clientsCreateHref,
   filterClientRows,
   isClientListFiltered,
+  isClientSortKey,
+  nextClientSort,
+  parseClientListStatus,
+  sortClientRows,
   type ClientListFilter,
-  type ClientRow,
+  type ClientListRow,
+  type ClientListSort,
   type ClientsViewerKind,
 } from "@/lib/crm/clients-screen-model";
 import { cn } from "@/lib/utils";
@@ -31,6 +35,11 @@ import { cn } from "@/lib/utils";
 // OGS-264: ô chọn Trạng thái cạnh ô Tìm (lọc chung với ô Tìm). Đang tìm / lọc → dòng đếm thêm "· đang hiện n", Xuất Excel chỉ xuất các
 // khách đang hiện (chưa lọc → toàn bộ khách trong phạm vi như cũ). Điện thoại (OGS-261): ô Tìm 1 hàng, ô Trạng thái hàng dưới, Xuất Excel /
 // Tạo khách hàng ở hàng cuối bên phải.
+// OGS-299: bảng cột gọn — Khách (tên đậm, mã CUS nhỏ xám ngay dưới) · Trạng thái · PIC; máy tính thêm Ngành · Số nhãn · Dự án đang chạy.
+// Tiêu đề cột dính khi cuộn, bấm tiêu đề để sắp xếp (lần 1 tăng, lần 2 giảm). Ô Trạng thái mặc định "Đang theo dõi" (ẩn Ngưng hoạt động / Đã
+// hủy); chưa bấm cột nào thì Ngưng hoạt động / Đã hủy xếp cuối.
+// OGS-299 (Anna chốt 26/12 18:56): Xuất Excel mở hộp chọn cột + trạng thái khách (clients-export-dialog.tsx), không còn xuất thẳng theo
+// ô Trạng thái của bảng.
 
 const GHOST =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink transition-colors hover:bg-os-page disabled:cursor-not-allowed disabled:opacity-60";
@@ -46,7 +55,7 @@ export function ClientsListTab({
 }: {
   spaceId: string;
   spaceKey: string;
-  rows: readonly ClientRow[];
+  rows: readonly ClientListRow[];
   viewerKind: ClientsViewerKind;
   meName: string;
   canCreate: boolean;
@@ -55,37 +64,92 @@ export function ClientsListTab({
   const t = useTranslations("components.clients.list");
   const tStatus = useTranslations("common.clientStatus");
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<ClientListFilter["status"]>("");
-  const [exporting, setExporting] = useState(false);
+  const [status, setStatus] = useState<ClientListFilter["status"]>(DEFAULT_CLIENT_LIST_STATUS);
+  const [sort, setSort] = useState<ClientListSort>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const filter: ClientListFilter = { query, status };
   const filtered = isClientListFiltered(filter);
-  const shown = useMemo(() => filterClientRows(rows, { query, status }), [rows, query, status]);
-  const statusOptions = [{ value: "", label: t("tatCaTrangThai") }, ...CLIENT_STATUSES.map((s) => ({ value: s, label: tStatus(s) }))];
+  const shown = useMemo(() => sortClientRows(filterClientRows(rows, { query, status }), sort), [rows, query, status, sort]);
+  const statusOptions = [
+    { value: "", label: t("tatCaTrangThai") },
+    { value: TRACKING_STATUS_FILTER, label: t("dangTheoDoi") },
+    ...CLIENT_STATUSES.map((s) => ({ value: s, label: tStatus(s) })),
+  ];
+  // Xoá bộ lọc (khi không khách nào khớp) → hiện tất cả khách.
   const clearFilters = () => {
     setQuery("");
     setStatus("");
   };
+  const onSort = (key: string) => {
+    if (isClientSortKey(key)) setSort((cur) => nextClientSort(cur, key));
+  };
 
-  const columns: ClientsColumn<ClientRow>[] = [
-    { key: "name", header: t("khach"), cell: (r) => <span className="font-medium">{r.name}</span> },
-    { key: "code", header: t("ma"), cell: (r) => <span className="text-[12px] text-os-muted">{r.code ?? "—"}</span> },
-    { key: "status", header: t("trangThai"), cell: (r) => <ClientTag tone={clientStatusTone(r.status)}>{tStatus(r.status)}</ClientTag> },
-    { key: "pic", header: t("pic"), cell: (r) => r.pic?.name ?? <span className="text-os-muted">—</span> },
+  const dash = <span className="text-os-muted">—</span>;
+  const nameColumn = (max?: string): ClientsColumn<ClientListRow> => ({
+    key: "name",
+    header: t("khach"),
+    sortable: true,
+    cell: (r) => (
+      <span className={cn("block min-w-0 leading-tight", max)}>
+        <span className="block truncate text-[14px] font-semibold text-os-ink" title={r.name}>
+          {r.name}
+        </span>
+        <span className="mt-0.5 block truncate text-[12px] text-os-muted">{r.code ?? "—"}</span>
+      </span>
+    ),
+  });
+  const statusColumn: ClientsColumn<ClientListRow> = {
+    key: "status",
+    header: t("trangThai"),
+    sortable: true,
+    cell: (r) => <ClientTag tone={clientStatusTone(r.status)}>{tStatus(r.status)}</ClientTag>,
+  };
+  const picCell = (r: ClientListRow, max: string) =>
+    r.pic ? (
+      <span className={cn("block truncate", max)} title={r.pic.name}>
+        {r.pic.name}
+      </span>
+    ) : (
+      dash
+    );
+  // Máy tính: không cuộn ngang (tiêu đề dính) nên bảng phải tự co: ô Khách chiếm phần còn lại và cắt "…" (w-full max-w-0), các cột khác
+  // không xuống dòng và có bề rộng tối đa. 768–1279px (tablet menu icon, laptop menu 248px) chỉ còn ~600–670px → ẩn cột Ngành, PIC hẹp hơn,
+  // tiêu đề cột số xuống dòng; từ 1280px hiện đủ 6 cột.
+  const columns: ClientsColumn<ClientListRow>[] = [
+    { ...nameColumn(), className: "w-full max-w-0" },
+    { ...statusColumn, className: "whitespace-nowrap" },
+    { key: "pic", header: t("pic"), sortable: true, className: "whitespace-nowrap", cell: (r) => picCell(r, "max-w-[120px] xl:max-w-[180px]") },
+    {
+      key: "industry",
+      header: t("nganh"),
+      sortable: true,
+      className: "hidden whitespace-nowrap xl:table-cell",
+      cell: (r) =>
+        r.industries.length > 0 ? (
+          <span className="block max-w-[200px] truncate" title={r.industries.join(", ")}>
+            {r.industries.join(", ")}
+          </span>
+        ) : (
+          dash
+        ),
+    },
+    { key: "brands", header: t("soNhan"), sortable: true, numeric: true, wrapHeader: true, className: "whitespace-nowrap", cell: (r) => r.brandCount },
+    {
+      key: "projects",
+      header: t("soDuAnDangChay"),
+      sortable: true,
+      numeric: true,
+      wrapHeader: true,
+      className: "whitespace-nowrap",
+      cell: (r) => r.runningProjectCount,
+    },
   ];
-
-  async function handleExport() {
-    setExporting(true);
-    try {
-      const data = await exportCustomers(spaceId, filtered ? shown.map((r) => r.id) : null);
-      await downloadXlsx(exportFileName(spaceKey), [{ name: t("sheetName"), rows: [data.headers, ...data.rows], widths: data.headers.map((h) => Math.max(12, h.length + 4)) }]);
-      toast.success(t("daXuat", { n: data.rows.length }));
-      if (data.truncated) toast.warning(t("chiXuatMotPhan"));
-    } catch (err) {
-      toast.error(actionErrorMessage(err, t("xuatKhongDuoc")));
-    } finally {
-      setExporting(false);
-    }
-  }
+  // Điện thoại: 3 cột vừa khít 390px — Khách chiếm phần còn lại (cắt "…"), PIC tối đa ~80px.
+  const compactColumns: ClientsColumn<ClientListRow>[] = [
+    nameColumn(),
+    statusColumn,
+    { key: "pic", header: t("pic"), sortable: true, cell: (r) => picCell(r, "max-w-[80px]") },
+  ];
 
   const createLink = (className?: string) => (
     <Link href={clientsCreateHref(spaceId)} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]", className)}>
@@ -117,7 +181,7 @@ export function ClientsListTab({
             label={t("trangThai")}
             allValue=""
             value={status}
-            onChange={(v) => setStatus(isClientStatus(v) ? v : "")}
+            onChange={(v) => setStatus(parseClientListStatus(v))}
             options={statusOptions}
             aria-label={t("locTrangThai")}
           />
@@ -126,9 +190,9 @@ export function ClientsListTab({
           <div className={MOBILE_FILTER.actions}>
             <div className={cn(MOBILE_FILTER.end, "sm:contents")}>
               {showExport && (
-                <button type="button" onClick={handleExport} disabled={exporting || shown.length === 0} className={cn(GHOST, "sm:ml-auto")}>
+                <button type="button" onClick={() => setExportOpen(true)} className={cn(GHOST, "sm:ml-auto")} aria-haspopup="dialog">
                   <Download size={14} aria-hidden />
-                  {exporting ? t("dangXuat") : t("xuatExcel")}
+                  {t("xuatExcel")}
                 </button>
               )}
               {/* Máy tính: nút Tạo vẫn đứng đầu thanh như cũ. */}
@@ -143,15 +207,19 @@ export function ClientsListTab({
       ) : shown.length === 0 ? (
         <ScreenNoResults title={t("khongKhopBoLoc")} hint={t("khongKhopGoiY")} onClear={clearFilters} />
       ) : (
-        <ClientsCard>
+        <ClientsCard className="p-1.5 md:p-5">
           <ClientsTable
             ariaLabel={t("bangKhachHang")}
             columns={columns}
+            compact={{ columns: compactColumns }}
             rows={shown}
             rowKey={(r) => r.id}
             rowHref={(r) => clientRowHref(spaceId, r)}
             rowLabel={(r) => t("moNhanHangCua", { name: r.name })}
-            minWidth="min-w-[560px]"
+            minWidth="min-w-0"
+            sort={sort}
+            onSort={onSort}
+            stickyHeader
           />
         </ClientsCard>
       )}
@@ -164,6 +232,8 @@ export function ClientsListTab({
         </p>
         {viewerKind === "finance" && <p>{t("financeChiXem")}</p>}
       </div>
+
+      {exportOpen && <ClientsExportDialog spaceId={spaceId} spaceKey={spaceKey} rows={rows} query={query} onClose={() => setExportOpen(false)} />}
     </div>
   );
 }

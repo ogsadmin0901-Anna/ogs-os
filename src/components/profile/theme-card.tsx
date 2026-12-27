@@ -10,10 +10,10 @@ import { UI_THEME_ATTR, UI_THEMES, type UiTheme } from "@/lib/ui-theme-model";
 import { cn } from "@/lib/utils";
 
 const ICON: Record<UiTheme, LucideIcon> = { light: Sun, dark: Moon, "green-top": PanelTop };
-const LABEL_KEY = { light: "sang", dark: "toi", "green-top": "thanhTrenXanh" } as const satisfies Record<UiTheme, string>;
+const LABEL_KEY = { light: "sang", dark: "toi", "green-top": "sangDauTrangXanh" } as const satisfies Record<UiTheme, string>;
 
 /**
- * Thẻ "Theme" ở Hồ sơ cá nhân (OGS-184), cạnh thẻ Ngôn ngữ: 3 lựa chọn Sáng · Tối · Thanh trên xanh, lựa chọn đang dùng được đánh dấu.
+ * Thẻ "Theme" ở Hồ sơ cá nhân (OGS-184), cạnh thẻ Ngôn ngữ: 3 lựa chọn Sáng · Tối · Sáng, đầu trang xanh (OGS-293 đổi tên, giá trị lưu vẫn "green-top"), lựa chọn đang dùng được đánh dấu.
  * Bấm → đổi <html data-ui-theme> ngay (không tải lại trang) rồi lưu vào tài khoản; lưu lỗi → trả về theme cũ + báo lỗi ngắn.
  */
 export function ThemeCard({ initial }: { initial: UiTheme }) {
@@ -67,14 +67,14 @@ export function ThemeCard({ initial }: { initial: UiTheme }) {
                 disabled={pending && !on}
                 onClick={() => choose(theme)}
                 className={cn(
-                  "flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 disabled:cursor-wait md:min-h-9",
+                  "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg border px-2 py-1.5 text-center text-[13px] font-medium leading-tight transition-colors sm:flex-row sm:gap-1.5 sm:px-3 sm:py-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 disabled:cursor-wait md:min-h-9",
                   on
                     ? "border-os-accent bg-os-accent-soft text-os-accent-ink"
                     : "border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900",
                 )}
               >
                 <Icon size={16} strokeWidth={1.75} aria-hidden />
-                <span className="whitespace-nowrap">{t(LABEL_KEY[theme])}</span>
+                <span className="sm:whitespace-nowrap">{t(LABEL_KEY[theme])}</span>
               </button>
             );
           })}

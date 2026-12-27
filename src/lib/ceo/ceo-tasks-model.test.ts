@@ -113,8 +113,11 @@ test("hạn có giờ lúc 00:30 ngày 1 giờ VN (17:30 UTC hôm trước) thu�
 });
 
 test("OGS-240: lọc Năm — ?year=YYYY là cả năm (tháng hợp lệ thắng năm); link giữ ?year=; mặc định vẫn là tháng hiện tại", () => {
-  assert.deepEqual(parseCeoTasksQuery({ year: "2025" }, "2026-12-22"), { month: "2025", customer: "" });
-  assert.deepEqual(parseCeoTasksQuery({ year: "2025", month: "2025-03" }, "2026-12-22"), { month: "2025-03", customer: "" });
+  assert.deepEqual(parseCeoTasksQuery({ year: "2027" }, "2026-12-22"), { month: "2027", customer: "" });
+  assert.deepEqual(parseCeoTasksQuery({ year: "2027", month: "2027-03" }, "2026-12-22"), { month: "2027-03", customer: "" });
+  // OGS-286: link cũ trỏ kỳ trước 2026 → kỳ đầu tiên hợp lệ.
+  assert.deepEqual(parseCeoTasksQuery({ year: "2025" }, "2026-12-22"), { month: "2026", customer: "" });
+  assert.deepEqual(parseCeoTasksQuery({ year: "2025", month: "2025-03" }, "2026-12-22"), { month: "2026-01", customer: "" });
   assert.deepEqual(parseCeoTasksQuery({ year: "abc" }, "2026-12-22"), { month: "2026-12", customer: "" });
   assert.deepEqual(parseCeoTasksQuery({ year: "1999" }, "2026-12-22"), { month: "2026-12", customer: "" });
   assert.equal(ceoTasksHref({ month: "2026", customer: "" }, "2026-12-22"), "/ceo?tab=tasks&year=2026");

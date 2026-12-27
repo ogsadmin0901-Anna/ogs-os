@@ -48,11 +48,12 @@ export function SpaceCard({ space }: { space: SpaceCardData }) {
         </div>
       </div>
 
-      <p className={`mt-3 line-clamp-2 min-h-10 text-[13px] leading-5 ${space.description ? "text-slate-600" : "text-slate-400"}`}>
+      {/* OGS-290: điện thoại (≤ 900px) — chưa có mô tả thì ẩn dòng "Chưa có mô tả", thẻ co theo nội dung. Máy tính giữ khung 2 dòng. */}
+      <p className={`mt-3 line-clamp-2 min-h-10 text-[13px] leading-5 ${space.description ? "text-slate-600 max-[900px]:min-h-0" : "text-slate-400 max-[900px]:hidden"}`}>
         {space.description || t("chuaCoMoTa")}
       </p>
 
-      <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+      <div className="mt-auto flex items-center max-[900px]:mt-3 justify-between gap-3 border-t border-slate-100 pt-3">
         {shown.length > 0 ? (
           <div className="flex h-7 min-w-0 items-center">
             <div className="flex -space-x-1.5">

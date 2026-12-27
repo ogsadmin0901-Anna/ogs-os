@@ -260,6 +260,7 @@ test("AC6: Manager / Staff xem + ghi; CEO / Admin chỉ xem; Finance / People kh
 
 test("năm: chọn được năm trước / năm nay / năm sau; năm lạ bị chặn", () => {
   assert.deepEqual(salesYearsOf(2027), [2026, 2027, 2028]);
+  assert.deepEqual(salesYearsOf(2026), [2026, 2027], "OGS-286: không có năm 2025");
   assert.equal(parseSalesYear("2027"), 2027);
   assert.equal(parseSalesYear(2027), 2027);
   assert.equal(parseSalesYear("27"), null);

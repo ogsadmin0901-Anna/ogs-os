@@ -193,7 +193,7 @@
       "approving": "Approving…",
       "approvedToast": "Update approved",
       "approvedBy": "Approved: {name} · {date}",
-      "pendingCount": "{count} pending approval",
+      "pendingCount": "Pending {count}",
       "count": "{count} updates",
       "pendingNote": "New updates are Pending — only managers see them (including attachments) until approved.",
       "approvedByLabel": "Approved by"

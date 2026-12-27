@@ -6,9 +6,11 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Columns3, Layers, ExternalLink, Link as LinkIcon, ListFilter, Pencil, Search, Trash2, X } from "lucide-react";
 import {
   deleteFeedback,
+  deleteFeedbacks,
   getFeedbackActivity,
   setFeedbackTargets,
   updateFeedback,
+  type FeedbackApproveOptions,
   type FeedbackComment,
   type FeedbackInsight,
   type FeedbackItem,
@@ -36,6 +38,16 @@ import { FEEDBACK_PROJECT_HAS_NO_TARGETS, FEEDBACK_TARGETS_LABEL, type FeedbackT
 import { withCurrentPerson } from "@/lib/system-users";
 import { feedbacksInProject } from "@/lib/feedback-project";
 import { actionErrorMessage, isActionError } from "@/lib/action-error";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Switch } from "@/components/ui/switch";
+import {
+  feedbackBulkDeleteTone,
+  selectAllState,
+  selectableVisibleIds,
+  toggleSelectAll,
+  toggleSelected,
+  type FeedbackBulkDeleteResult,
+} from "@/lib/feedback-bulk-delete-model";
 import {
   EMPTY_FILTERS,
   KIND,
@@ -62,7 +74,8 @@ import { Portal } from "./portal";
 import { PoScoreBlock, PoScoredMark } from "./feedback-po-score";
 import { useTranslations } from "next-intl";
 
-type Users = { id: string; name: string | null; locked: boolean; avatarUrl?: string | null }[];
+// isAgent: bot AI — chỉ có khi CEO / Admin xem bảng của space OGS (OGS-297), xếp cuối dưới tiêu đề "Agent".
+type Users = { id: string; name: string | null; locked: boolean; avatarUrl?: string | null; isAgent?: boolean }[];
 type Space = { id: string; key: string; name: string };
 
 const HIDDEN_KEY = "feedback.hiddenColumns";
@@ -205,6 +218,28 @@ function StatusSelect({ f, perms, editable, onChange }: { f: FeedbackItem; perms
 }
 
 
+/** Ô tick của bảng (cột chọn nhiều để xoá — OGS-269). `mixed` = chọn một phần (ô "Chọn tất cả"). */
+function RowCheckbox({ checked, mixed = false, disabled = false, label, title, onChange }: { checked: boolean; mixed?: boolean; disabled?: boolean; label: string; title?: string; onChange: () => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = mixed;
+  }, [mixed]);
+  // title đặt ở khung ngoài: ô bị khoá (disabled) không nhận rê chuột ở một số trình duyệt.
+  return (
+    <span title={title} className="flex h-6 w-6 items-center justify-center">
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        aria-label={label}
+        className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
+      />
+    </span>
+  );
+}
+
 function Count({ n, onClick, label }: { n: number; onClick: () => void; label: string }) {
   return (
     <button
@@ -242,10 +277,15 @@ interface Props {
   project?: { id: string; name: string } | null;
   /** Chỉ tiêu của dự án (tab Discovery của dự án — EXC-2088), theo thứ tự của dự án; bảng chung của space: []. */
   projectTargets?: FeedbackTargetRef[];
+  /**
+   * Agent Dev của space (OGS-297): chỉ có khi CEO / Admin xem bảng của space OGS và Agent Dev là thành viên space → chọn "Đã duyệt" mở hộp
+   * có công tắc "Giao Agent Dev" (mặc định bật). null / không có → duyệt thẳng như cũ.
+   */
+  agentDev?: { id: string; name: string | null } | null;
   me: { id: string; isAdmin: boolean };
 }
 
-export function FeedbackBoard({ feedbacks: initial, space, users, products, askProduct, fieldSettings, permissions, initialSelectedId, epics, sprints, themes, projects, project = null, projectTargets = [], me }: Props) {
+export function FeedbackBoard({ feedbacks: initial, space, users, products, askProduct, fieldSettings, permissions, initialSelectedId, epics, sprints, themes, projects, project = null, projectTargets = [], agentDev = null, me }: Props) {
   const tlLibText = useTranslations("common.libText");
   const tFeedbackView = useTranslations("components.feedback.feedbackView");
   const tr = useTranslations("components.feedback.feedbackBoard");
@@ -286,6 +326,12 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
   const [edit, setEdit] = useState<{ title: string; description: string; type: FeedbackItem["feedbackType"] } | null>(null);
   const [editUploading, setEditUploading] = useState(false);
   const [isDeleting, startDeleting] = useTransition();
+  // Chọn nhiều để xoá (OGS-269): id đã tick; đổi bộ lọc / tìm kiếm → bỏ hết lựa chọn.
+  const [checked, setChecked] = useState<string[]>([]);
+  const [checkedFilters, setCheckedFilters] = useState<Filters>(EMPTY_FILTERS);
+  // Hộp xác nhận đang mở: chụp danh sách id lúc bấm Xoá (số trong câu hỏi không đổi khi đang xoá).
+  const [bulkConfirm, setBulkConfirm] = useState<string[] | null>(null);
+  const [isBulkDeleting, startBulkDeleting] = useTransition();
   const [activity, setActivity] = useState<{ id: string; comments: FeedbackComment[]; insights: FeedbackInsight[] } | null>(null);
 
   const loadActivity = useCallback(async (id: string) => {
@@ -350,6 +396,22 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
   }));
   const groups = useMemo(() => groupRows(tFeedbackView, rows, groupBy, themeList, projectTargets), [tFeedbackView, rows, groupBy, themeList, projectTargets]);
 
+  // Cột ô tick chỉ hiện khi người xem có quyền xoá (của người khác hoặc của mình) — như nút Xoá lẻ.
+  const bulkEnabled = permissions.canDelete || permissions.canDeleteOwn;
+  if (checkedFilters !== filters) {
+    setCheckedFilters(filters);
+    if (checked.length > 0) setChecked([]);
+  }
+  const deletableIds = useMemo(
+    () => new Set(items.filter((f) => canDeleteFeedback(f, permissions, me.id)).map((f) => f.id)),
+    [items, permissions, me.id],
+  );
+  // Mục đã tick nhưng vừa bị xoá / mất quyền → không tính.
+  const selection = useMemo(() => checked.filter((id) => deletableIds.has(id)), [checked, deletableIds]);
+  const visibleSelectable = useMemo(() => selectableVisibleIds(groups, collapsed, (f) => deletableIds.has(f.id)), [groups, collapsed, deletableIds]);
+  const allState = selectAllState(selection, visibleSelectable);
+  const colCount = visibleColumns.length + (bulkEnabled ? 1 : 0);
+
   useEffect(() => {
     if (!selectedId) return;
     const onKey = (e: KeyboardEvent) => {
@@ -389,7 +451,25 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
     setSelectedId(id);
   }
 
-  function handleUpdate(id: string, data: FeedbackPatch) {
+  /** Đang hỏi trước khi duyệt (góp ý chưa có việc, có Agent Dev): id góp ý + công tắc "Giao Agent Dev". */
+  const [approving, setApproving] = useState<{ id: string; assignAgentDev: boolean } | null>(null);
+
+  /** Đổi trạng thái từ ô Trạng thái: "Đã duyệt" lần đầu + có Agent Dev → hỏi giao Agent Dev; còn lại lưu ngay. */
+  function changeStatus(f: FeedbackItem, status: FeedbackStatus) {
+    if (status === "APPROVED" && agentDev && f.workItems.length === 0) {
+      setApproving({ id: f.id, assignAgentDev: true });
+      return;
+    }
+    handleUpdate(f.id, { status });
+  }
+
+  function confirmApprove() {
+    if (!approving) return;
+    handleUpdate(approving.id, { status: "APPROVED" }, approving.assignAgentDev ? { assignAgentDev: true } : undefined);
+    setApproving(null);
+  }
+
+  function handleUpdate(id: string, data: FeedbackPatch, options?: FeedbackApproveOptions) {
     // Theme mới gõ từ ô chọn → thêm vào danh sách ngay (ngoài updater của useOptimistic: updater chạy lúc render).
     const newTheme = data.category;
     if (newTheme && !themeList.includes(newTheme)) setThemeList((l) => [...l, newTheme]);
@@ -409,6 +489,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             next.scoredBy = { id: me.id, name: users.find((u) => u.id === me.id)?.name ?? null, isBot: false };
           }
           if ("assigneeId" in data) next.assignee = users.find((u) => u.id === data.assigneeId) ?? null;
+          if (options?.assignAgentDev && agentDev) next.assignee = { id: agentDev.id, name: agentDev.name };
           if ("productId" in data) next.product = products.find((p) => p.id === data.productId) ?? null;
           if ("projectId" in data) {
             next.project = projects.find((p) => p.id === data.projectId) ?? null;
@@ -429,7 +510,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
         }),
       );
       try {
-        const res = await updateFeedback(id, data);
+        const res = await updateFeedback(id, data, options);
         if (res.workItemKey) toast.success(tr("daChuyenVaoBacklog", { workItemKey: res.workItemKey }));
         if (project && "projectId" in data && data.projectId !== project.id) toast.success(tr("feedbackDaRoiDuAn", { name: project.name }));
       } catch (e) {
@@ -464,6 +545,35 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
         toast.success(tr("daXoaFeedback"));
       } catch (e) {
         toast.error(e instanceof Error ? e.message : tr("xoaThatBai"));
+      }
+    });
+  }
+
+  function bulkDeleteMessage(res: FeedbackBulkDeleteResult): string {
+    const deleted = res.deletedIds.length;
+    if (res.denied === 0 && res.missing === 0) return tr("bulkDeleted", { n: deleted });
+    const base = res.denied > 0 ? tr("bulkDeletedPartial", { deleted, denied: res.denied }) : tr("bulkDeletedCount", { n: deleted });
+    return res.missing > 0 ? `${base}, ${tr("bulkMissing", { n: res.missing })}` : base;
+  }
+
+  /** Xoá các mục đã tick (sau khi xác nhận). Xong → ẩn thanh thao tác, xoá trắng lựa chọn; lỗi cả lô → giữ lựa chọn. */
+  function handleBulkDelete() {
+    const ids = bulkConfirm ?? [];
+    if (ids.length === 0) return;
+    startBulkDeleting(async () => {
+      try {
+        const res = await deleteFeedbacks(ids);
+        setChecked([]);
+        if (selectedId && res.deletedIds.includes(selectedId)) setSelectedId(null);
+        const tone = feedbackBulkDeleteTone(res);
+        const message = bulkDeleteMessage(res);
+        if (tone === "success") toast.success(message);
+        else if (tone === "warning") toast.warning(message);
+        else toast.error(message);
+      } catch (e) {
+        toast.error(actionErrorMessage(e, tr("xoaThatBai")));
+      } finally {
+        setBulkConfirm(null);
       }
     });
   }
@@ -521,7 +631,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
       case "score":
         return <ScorePill f={f} />;
       case "status":
-        return <StatusSelect f={f} perms={permissions} editable={editable} onChange={(st) => handleUpdate(f.id, { status: st })} />;
+        return <StatusSelect f={f} perms={permissions} editable={editable} onChange={(st) => changeStatus(f, st)} />;
       case "sprint":
         return (
           <SelectPicker compact value={f.sprint?.id ?? null} options={sprintOptions} placeholder="—" disabled={!editable}
@@ -668,17 +778,52 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
         })}
       </div>
 
-      {/* Bảng — cột Summary dính bên trái khi cuộn ngang */}
+      {/* Thanh thao tác khi đã tick ít nhất 1 dòng (OGS-269) */}
+      {bulkEnabled && selection.length > 0 && (
+        <div role="toolbar" aria-label={tr("bulkToolbar")} className="flex flex-wrap items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2">
+          <span className="text-[13px] font-semibold text-blue-800">{tr("bulkSelected", { n: selection.length })}</span>
+          <button
+            type="button"
+            onClick={() => setBulkConfirm(selection)}
+            disabled={isBulkDeleting}
+            className="flex h-8 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-[13px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            <Trash2 size={14} /> {tr("bulkDelete")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setChecked([])}
+            disabled={isBulkDeleting}
+            className="flex h-8 items-center gap-1 rounded-lg px-2 text-[13px] text-slate-600 hover:bg-white hover:text-slate-800 disabled:opacity-50"
+          >
+            <X size={14} /> {tr("bulkClear")}
+          </button>
+        </div>
+      )}
+
+      {/* Bảng — cột ô tick + Summary dính bên trái khi cuộn ngang */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-[14px]">
             <thead>
               <tr className="text-left text-[13px] font-medium text-slate-500">
+                {bulkEnabled && (
+                  <th className="sticky left-0 z-20 w-10 min-w-10 max-w-10 border-b border-slate-200 bg-slate-50 px-2 py-2">
+                    <RowCheckbox
+                      checked={allState === "all"}
+                      mixed={allState === "some"}
+                      disabled={visibleSelectable.length === 0 || isBulkDeleting}
+                      label={tr("bulkSelectAll")}
+                      title={tr("bulkSelectAll")}
+                      onChange={() => setChecked((c) => toggleSelectAll(c.filter((id) => deletableIds.has(id)), visibleSelectable))}
+                    />
+                  </th>
+                )}
                 {visibleColumns.map((col) => (
                   <th
                     key={col.key}
                     className={`border-b border-slate-200 bg-slate-50 px-3 py-2 ${cellWidth[col.key] ?? ""} ${
-                      col.key === "title" ? "sticky left-0 z-20 border-r" : "border-l border-slate-100"
+                      col.key === "title" ? `sticky ${bulkEnabled ? "left-10" : "left-0"} z-20 border-r` : "border-l border-slate-100"
                     }`}
                   >
                     <ColumnHeader
@@ -700,7 +845,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={visibleColumns.length} className="px-5 py-12 text-center text-[13px] text-slate-400">
+                  <td colSpan={colCount} className="px-5 py-12 text-center text-[13px] text-slate-400">
                     {items.length === 0 ? tr("chuaCoFeedbackNao") : tr("khongCoFeedbackNaoKhop")}
                   </td>
                 </tr>
@@ -711,7 +856,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                 <Fragment key={group.key}>
                 {groupBy !== "none" && (
                   <tr>
-                    <td colSpan={visibleColumns.length} className="border-b border-slate-200 bg-slate-50/80 p-0">
+                    <td colSpan={colCount} className="border-b border-slate-200 bg-slate-50/80 p-0">
                       <button
                         type="button"
                         onClick={() => setCollapsed((c) => (isCollapsed ? c.filter((k) => k !== group.key) : [...c, group.key]))}
@@ -726,14 +871,27 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                 )}
                 {!isCollapsed && group.items.map((f) => {
                 const isSelected = f.id === selectedId;
-                const bg = isSelected ? "bg-blue-50" : "bg-white group-hover/row:bg-slate-50";
+                const isChecked = selection.includes(f.id);
+                const canTick = deletableIds.has(f.id);
+                const bg = isSelected ? "bg-blue-50" : isChecked ? "bg-blue-50/50" : "bg-white group-hover/row:bg-slate-50";
                 return (
                   <tr key={f.id} className="group/row">
+                    {bulkEnabled && (
+                      <td className={`sticky left-0 z-10 w-10 min-w-10 max-w-10 border-b border-slate-100 px-2 py-2.5 ${bg}`}>
+                        <RowCheckbox
+                          checked={isChecked}
+                          disabled={!canTick || isBulkDeleting}
+                          label={tr("bulkSelectRow", { title: f.title })}
+                          title={canTick ? undefined : tr("bulkNoPermission")}
+                          onChange={() => setChecked((c) => toggleSelected(c, f.id))}
+                        />
+                      </td>
+                    )}
                     {visibleColumns.map((col) =>
                       col.key === "title" ? (
                         <td
                           key="title"
-                          className={`sticky left-0 z-10 border-b border-r border-slate-100 px-4 py-2.5 ${bg} ${cellWidth.title} ${isSelected ? "shadow-[inset_3px_0_0_var(--brand-600)]" : ""}`}
+                          className={`sticky ${bulkEnabled ? "left-10" : "left-0"} z-10 border-b border-r border-slate-100 px-4 py-2.5 ${bg} ${cellWidth.title} ${isSelected ? "shadow-[inset_3px_0_0_var(--brand-600)]" : ""}`}
                         >
                           <div className="flex items-center gap-2">
                             <button
@@ -850,7 +1008,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
               </h2>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-3 border-b border-slate-200 pb-4">
-              <StatusSelect f={selected} perms={permissions} editable={selectedEditable} onChange={(st) => handleUpdate(selected.id, { status: st })} />
+              <StatusSelect f={selected} perms={permissions} editable={selectedEditable} onChange={(st) => changeStatus(selected, st)} />
               {selected.workItems[0]?.spaceId ? (
                 <Link
                   href={`/spaces/${selected.workItems[0].spaceId}`}
@@ -952,7 +1110,7 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
                 </div>
               ) : selected.description ? (
                 // Có định dạng + ảnh (OGS-8); chữ thuần cũ → đoạn giữ xuống dòng. RichTextEditor chỉ đọc = bộ lọc thẻ / ảnh như mô tả việc.
-                <div key={selected.id} className="break-words text-slate-800 [&_.ProseMirror]:text-[15px] [&_.ProseMirror]:leading-relaxed">
+                <div key={selected.id} className="break-words text-slate-800">
                   <RichTextEditor value={feedbackDescriptionHtml(selected.description)} readOnly />
                 </div>
               ) : (
@@ -984,6 +1142,44 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
         </aside>
         </Portal>
       )}
+
+      <ConfirmDialog
+        open={bulkConfirm !== null}
+        variant="danger"
+        title={tr("bulkConfirmTitle", { n: bulkConfirm?.length ?? 0 })}
+        description={tr("bulkConfirmDescription")}
+        confirmLabel={tr("bulkDelete")}
+        cancelLabel={tr("bulkCancel")}
+        busy={isBulkDeleting}
+        busyLabel={tr("bulkDeleting")}
+        onConfirm={handleBulkDelete}
+        onCancel={() => setBulkConfirm(null)}
+      />
+
+      {/* OGS-297: chọn "Đã duyệt" (CEO / Admin, space OGS có Agent Dev) → hỏi giao Agent Dev, mặc định bật. */}
+      <ConfirmDialog
+        open={approving !== null}
+        title={tr("duyetGopYTieuDe")}
+        description={tr("duyetGopYMoTa", { key: space.key })}
+        confirmLabel={tr("duyet")}
+        onConfirm={confirmApprove}
+        onCancel={() => setApproving(null)}
+      >
+        {approving && agentDev && (
+          <div data-approve-agent-dev className="mt-4 flex items-start justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5">
+            <div className="min-w-0">
+              <p id="feedback-approve-agent-dev" className="text-[13px] font-medium text-slate-900">{tr("giaoAgentDev")}</p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-slate-500">{tr("giaoAgentDevGoiY", { name: agentDev.name ?? "—" })}</p>
+            </div>
+            <Switch
+              checked={approving.assignAgentDev}
+              onChange={(on) => setApproving((cur) => (cur ? { ...cur, assignAgentDev: on } : cur))}
+              aria-labelledby="feedback-approve-agent-dev"
+              className="mt-0.5"
+            />
+          </div>
+        )}
+      </ConfirmDialog>
 
       <FeedbackFormPanel
         open={addOpen}

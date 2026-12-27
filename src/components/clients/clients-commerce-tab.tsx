@@ -7,13 +7,13 @@ import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { personColor } from "@/components/spaces/calendar/calendar-colors";
 import { ClientsTabsBar } from "@/components/clients/clients-nav";
 import { ClientsCreateTaskButton } from "@/components/clients/clients-create-task";
-import { ClientsCard, ClientsTable } from "@/components/clients/clients-ui";
-import { WorkFilterCard, WorkTree } from "@/components/clients/clients-work-tree";
+import { ClientsCard, ClientsTable, type ClientsColumn } from "@/components/clients/clients-ui";
+import { WorkFilterBar, WorkList } from "@/components/clients/clients-work-tree";
 import { applyTemplateHref, commerceTabHref } from "@/lib/crm/clients-screen-model";
 import { GROWTH_SOURCES, GROWTH_SOURCE_LABEL, defaultGrowthSource, type GrowthSource } from "@/lib/crm/growth-source-model";
 import {
   EMPTY_TREE_FILTER,
-  buildWorkTree,
+  buildWorkList,
   countBySource,
   filterTreeTasks,
   isTreeFiltered,
@@ -22,14 +22,16 @@ import {
   type WorkTreeFilter,
 } from "@/lib/crm/clients-work-tree-model";
 import type { LiveShiftRow } from "@/lib/crm/clients-work-tree-server";
+import type { Ymd } from "@/lib/calendar-time";
 import { cn } from "@/lib/utils";
 
 // Tab "Vận hành thương mại" (OGS-247, Mockup Phần 5 — chỉ CEO, Commercial Manager, Commercial Staff; Finance không có tab, máy chủ không dựng).
 //  - Tab con "Tất cả · n" + 7 nguồn "E-commerce · n"… (?source= trên URL); n = việc chính + việc con của nguồn trong phạm vi khách của vai.
 //  - "+ Tạo việc" chọn sẵn nguồn đang xem (Tất cả → E-commerce); "Áp mẫu việc" (CEO, Manager) mở màn W08 cho nguồn đang xem.
-//  - Tab Livestream: thẻ "Lịch Livestream" (ca live gắn việc Livestream).
+//  - Tab Livestream: thẻ "Lịch Livestream" (ca live gắn việc Livestream); OGS-299: điện thoại là bảng gọn 3 cột.
 //  - Bộ lọc: Nhãn hàng · Từ ngày / Đến ngày (mặc định tháng hiện tại, theo hạn việc) · Tìm việc · PIC · Trạng thái · Nguồn (chỉ tab Tất cả).
-//    Không có ô chọn Khách hàng. Cây như Danh mục việc; tab Tất cả chỉ việc đã gắn nguồn, tab nguồn ẩn cột Nguồn tăng trưởng.
+//    Không có ô chọn Khách hàng. OGS-277: thanh lọc gọn (ô tìm + nút Lọc mở tấm lọc, chip) và danh sách phẳng xếp theo hạn như Danh mục
+//    việc; mặc định ẩn việc Hoàn thành / Đã hủy. Tab Tất cả chỉ việc đã gắn nguồn, tab nguồn ẩn chip Nguồn tăng trưởng.
 
 const ddmmyyyy = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}`;
 
@@ -39,6 +41,7 @@ export function ClientsCommerceTab({
   data,
   liveShifts,
   monthDefaults,
+  today,
   canManage,
   hasCustomers,
 }: {
@@ -48,7 +51,9 @@ export function ClientsCommerceTab({
   data: WorkTreeData;
   liveShifts: readonly LiveShiftRow[];
   /** Ngày đầu / cuối tháng hiện tại (giờ VN) — mặc định Từ ngày / Đến ngày. */
-  monthDefaults: { from: string; to: string };
+  monthDefaults: { from: Ymd; to: Ymd };
+  /** Hôm nay (giờ VN) — tô đỏ / xếp việc trễ hạn. */
+  today: Ymd;
   /** Áp mẫu việc: CEO, Commercial Manager. */
   canManage: boolean;
   hasCustomers: boolean;
@@ -60,7 +65,7 @@ export function ClientsCommerceTab({
   const counts = useMemo(() => countBySource(data.tasks), [data.tasks]);
   const effective = useMemo<WorkTreeFilter>(() => (source ? { ...filter, source } : filter), [filter, source]);
   const shown = useMemo(() => filterTreeTasks(data, effective, true), [data, effective]);
-  const tree = useMemo(() => buildWorkTree(data, shown), [data, shown]);
+  const rows = useMemo(() => buildWorkList(data, shown, today), [data, shown, today]);
   const scoped = useMemo(() => data.tasks.filter((task) => (source ? task.source === source : task.source !== null)), [data.tasks, source]);
   const people = useMemo(() => treePeople(scoped), [scoped]);
   const brandOptions = useMemo(
@@ -74,6 +79,50 @@ export function ClientsCommerceTab({
   const subTabs = [
     { key: "all" as const, href: commerceTabHref(spaceId, null), label: t("tabTatCa", { n: counts.all }) },
     ...GROWTH_SOURCES.map((s) => ({ key: s, href: commerceTabHref(spaceId, s), label: `${GROWTH_SOURCE_LABEL[s]} · ${counts[s]}` })),
+  ];
+  const picCell = (l: LiveShiftRow, max?: string) =>
+    l.pic ? (
+      <span className={cn("inline-flex max-w-full items-center gap-1.5", max)}>
+        <span aria-hidden className={cn("inline-block size-2 shrink-0 rounded-full", personColor(l.pic.id).dot)} />
+        <span className="min-w-0 truncate">{l.pic.name}</span>
+      </span>
+    ) : (
+      <span className="text-os-muted">—</span>
+    );
+  const liveColumns: ClientsColumn<LiveShiftRow>[] = [
+    { key: "day", header: t("ngay"), cell: (l) => ddmmyyyy(l.day) },
+    { key: "time", header: t("gio"), cell: (l) => l.time },
+    // Ca live chưa có trường kênh / loại live — hiện "—" (xem báo cáo OGS-247).
+    { key: "channel", header: t("kenh"), cell: () => <span className="text-os-muted">—</span> },
+    { key: "brand", header: t("nhanHang"), cell: (l) => l.brandName ?? <span className="text-os-muted">—</span> },
+    { key: "pic", header: t("pic"), cell: (l) => picCell(l) },
+    { key: "type", header: t("loai"), cell: () => <span className="text-os-muted">—</span> },
+  ];
+  // OGS-299 — điện thoại: bảng gọn 3 cột Ngày (giờ nhỏ xám dưới) · Nhãn hàng · PIC; bấm dòng mở phần xem đủ ngay dưới.
+  const liveCompactColumns: ClientsColumn<LiveShiftRow>[] = [
+    {
+      key: "day",
+      header: t("ngay"),
+      cell: (l) => (
+        <span className="block leading-tight">
+          <span className="block font-semibold tabular-nums text-os-ink">{ddmmyyyy(l.day)}</span>
+          <span className="mt-0.5 block truncate text-[12px] tabular-nums text-os-muted">{l.time}</span>
+        </span>
+      ),
+    },
+    {
+      key: "brand",
+      header: t("nhanHang"),
+      cell: (l) =>
+        l.brandName ? (
+          <span className="block max-w-[110px] truncate" title={l.brandName}>
+            {l.brandName}
+          </span>
+        ) : (
+          <span className="text-os-muted">—</span>
+        ),
+    },
+    { key: "pic", header: t("pic"), cell: (l) => picCell(l, "max-w-[96px]") },
   ];
   const live = source === "livestream" ? liveShifts.filter((l) => (!filter.from || l.day >= filter.from) && (!filter.to || l.day <= filter.to)) : [];
 
@@ -104,38 +153,20 @@ export function ClientsCommerceTab({
               ariaLabel={t("lichLivestream")}
               rows={live}
               rowKey={(l) => l.id}
-              columns={[
-                { key: "day", header: t("ngay"), cell: (l) => ddmmyyyy(l.day) },
-                { key: "time", header: t("gio"), cell: (l) => l.time },
-                // Ca live chưa có trường kênh / loại live — hiện "—" (xem báo cáo OGS-247).
-                { key: "channel", header: t("kenh"), cell: () => <span className="text-os-muted">—</span> },
-                { key: "brand", header: t("nhanHang"), cell: (l) => l.brandName ?? <span className="text-os-muted">—</span> },
-                {
-                  key: "pic",
-                  header: t("pic"),
-                  cell: (l) =>
-                    l.pic ? (
-                      <span className="inline-flex items-center gap-1.5">
-                        <span aria-hidden className={cn("inline-block size-2 rounded-full", personColor(l.pic.id).dot)} />
-                        {l.pic.name}
-                      </span>
-                    ) : (
-                      <span className="text-os-muted">—</span>
-                    ),
-                },
-                { key: "type", header: t("loai"), cell: () => <span className="text-os-muted">—</span> },
-              ]}
+              columns={liveColumns}
+              compact={{ columns: liveCompactColumns }}
             />
           )}
           <p className="mt-3 text-[12px] text-os-muted">{t("ghiChuLive")}</p>
         </ClientsCard>
       )}
 
-      <WorkFilterCard
+      <WorkFilterBar
         value={filter}
         onChange={setFilter}
         onReset={() => setFilter(defaults)}
         people={people}
+        resultCount={rows.length}
         fields={{ brands: brandOptions, dates: true, source: source === null }}
       />
 
@@ -143,10 +174,10 @@ export function ClientsCommerceTab({
         <ScreenEmpty title={tTree("khongCoKhach")} />
       ) : scoped.length === 0 ? (
         <ScreenEmpty title={t("chuaCoViecNguon")} />
-      ) : tree.length === 0 ? (
-        <ScreenNoResults title={tTree("khongCoKetQua")} hint={isTreeFiltered(filter, defaults) ? undefined : t("ngoaiKhoangNgay")} onClear={() => setFilter({ ...defaults, from: "", to: "" })} />
+      ) : rows.length === 0 ? (
+        <ScreenNoResults title={tTree("khongCoViecPhuHop")} hint={isTreeFiltered(filter, defaults) ? undefined : t("ngoaiKhoangNgay")} onClear={() => setFilter({ ...defaults, from: "", to: "" })} />
       ) : (
-        <WorkTree spaceId={spaceId} tree={tree} showSource={source === null} sourceLinks />
+        <WorkList spaceId={spaceId} rows={rows} showSource={source === null} sourceLinks data={data} showArchived={filter.showArchived} />
       )}
       {data.truncated && <p className="text-[12px] text-os-muted">{tTree("quaNhieuViec")}</p>}
       <div className="space-y-1 text-[12px] text-os-muted">

@@ -102,7 +102,7 @@ export function RoadmapBoardView({ data, filters, state, today, toolbar, onOpenI
   const { totals } = board;
   const summary = [`${totals.epics} epic`, `${totals.doneItems}/${totals.items} việc xong`];
   if (totals.hiddenDoneEpics > 0) summary.push(`${totals.hiddenDoneEpics} epic đã xong đang ẩn`);
-  // Không có goals.view → chỉ còn "Không nhóm" → ẩn công tắc.
+  // Không được xem Goals (OGS-267: chỉ CEO) → chỉ còn "Không nhóm" → ẩn công tắc.
   const groupSwitch = data.canViewGoals ? <GroupSwitch group={group} onChange={(g) => state.setFilter("group", g)} /> : null;
 
   return (

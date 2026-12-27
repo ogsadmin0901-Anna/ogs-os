@@ -1,15 +1,15 @@
 "use client";
 
 // Thanh đáy điện thoại (< 768px — OGS-74 / UX-05; thứ tự OGS-113): 5 mục Trang chủ · Việc của tôi · Dự án · Khách hàng · Thông báo.
-// OGS-146: người không có quyền Xem Dự án & Công việc thấy "Lịch" thay "Dự án".
-// "Trang chủ" (thay "Thêm") mở menu chính (sidebar 01–09 theo quyền + Lịch + hồ sơ + menu người dùng — MobileNavDrawer), không đi tới
+// OGS-294: bỏ mục "Lịch" (Lịch là tab trong Công việc) — người không có quyền Xem Dự án & Công việc thấy 4 mục.
+// "Trang chủ" (thay "Thêm") mở menu chính (sidebar 01–09 theo quyền + hồ sơ + menu người dùng — MobileNavDrawer), không đi tới
 // trang nào. Vùng bấm ≥ 44px, chừa vùng thanh home của iPhone (safe-area).
 // Nằm cuối cột nội dung (không đè trang): vùng nội dung cuộn riêng phía trên.
 
 import { Suspense, useCallback, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Bell, CalendarDays, FolderKanban, House, ListChecks, UserCog, Users, type LucideIcon } from "lucide-react";
+import { Bell, FolderKanban, House, ListChecks, UserCog, Users, type LucideIcon } from "lucide-react";
 import { useRealtimeEvents } from "@/hooks/use-realtime-events";
 import type { RealtimeEvent } from "@/lib/realtime-events";
 import { activeAppNavKey, type AppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
@@ -25,7 +25,6 @@ const ICON: Record<MobileTabKey | V63TabKey, LucideIcon> = {
   "my-work": ListChecks,
   tasks: ListChecks,
   projects: FolderKanban,
-  calendar: CalendarDays,
   crm: Users,
   clients: Users,
   people: UserCog,
@@ -103,7 +102,7 @@ function tabsFor(
   }
   // Không có vai trò V6.3 → navItems là menu cũ (key AppNavKey, luôn có link).
   const legacy = navItems.flatMap((i) => (i.href ? [{ key: i.key as AppNavKey, href: i.href }] : []));
-  return mobileTabs(legacy, legacyActive, pathname, moreOpen, search);
+  return mobileTabs(legacy, legacyActive, pathname, moreOpen);
 }
 
 function TabBar({ navItems, v63Tabs, spaces, moreOpen, onMore, search }: Props & { search: string }) {

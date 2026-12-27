@@ -29,7 +29,7 @@ export function TimelineControls({ axis, laneMode, canViewGoals, atToday, onLane
   const stepText = axis.zoom === "month" ? `${step} tháng` : `${step / 3} quý`;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 px-3 py-2.5">
-      {/* Không có goals.view → chỉ còn làn theo sản phẩm → ẩn công tắc. */}
+      {/* Không được xem Goals (OGS-267: chỉ CEO) → chỉ còn làn theo sản phẩm → ẩn công tắc. */}
       {canViewGoals && <SegmentedSwitch label="Nhóm" value={laneMode} options={ROADMAP_LANE_MODES} onChange={onLaneMode} />}
       <SegmentedSwitch label="Thu phóng" value={axis.zoom} options={ROADMAP_ZOOMS} onChange={onZoom} />
       <div role="group" aria-label="Dời khoảng thời gian" className="flex items-center gap-1.5">

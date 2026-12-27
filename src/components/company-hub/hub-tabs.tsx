@@ -3,10 +3,11 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Copy, ExternalLink, History } from "lucide-react";
+import { Check, Copy, ExternalLink, History, Info } from "lucide-react";
 import { ClampText } from "@/components/ui/clamp-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SectionCard, StatusChip, type StatusTone } from "@/components/os/os-ui";
+import { cn } from "@/lib/utils";
 import type { OverflowMenuItem } from "@/components/os/overflow-menu";
 import {
   approveHubMarketUpdate,
@@ -23,6 +24,7 @@ import {
   hubDetailHref,
   safeHref,
   onboardingPack,
+  pendingFirst,
   primaryLinkUrl,
   type HubFilters,
   type HubGroupCounts,
@@ -31,18 +33,21 @@ import {
 import type { HubFormOptions, InfoRow, MarketRow, TemplateRow, TrainingRow } from "@/lib/company-hub/hub-store";
 import { CompanyInfoForm, MarketUpdateForm, TemplateForm, TrainingForm } from "@/components/company-hub/hub-forms";
 import {
-  AddButton,
-  FilterSelect,
+  HubCompactItem,
   HubEmptyRow,
+  HubFactsDialog,
   HubFilterBar,
   HubList,
   HubRowMenu,
   LinkWarning,
+  MINI_CHIP,
   OpenButton,
   SharingChip,
   useHubAction,
   useHubT,
   type HubColumn,
+  type HubCompactCard,
+  type HubExtraSelect,
 } from "@/components/company-hub/hub-ui";
 
 // 4 tab của /company-hub (OGS-34, OGS-99). Dữ liệu đến từ máy chủ ĐÃ lọc theo quyền + mức chia sẻ + từ khoá + bộ lọc + chip (OGS-207 —
@@ -50,6 +55,10 @@ import {
 // OGS-252: mỗi tab đúng 1 bảng (hàng tiêu đề dính trên khi cuộn, mỗi tài liệu 1 hàng, không chia khối theo nhóm); Nhóm là 1 cột nhãn nhỏ
 // (Market: theo Chuyên mục). Thao tác: nút "Mở" nhỏ + menu "⋯" (Sửa nếu canManage, Xoá đỏ cuối có xác nhận nếu canDelete — action kiểm
 // lại); Market chỉ có "⋯". Bấm dòng → trang chi tiết /company-hub/<tab>/<id>. Bảng rỗng → 1 dòng "Chưa có tài liệu".
+// OGS-273: trên điện thoại mỗi tài liệu là 1 thẻ gọn 1 dòng (icon loại link · tên · chip nhỏ · "⋯"), bấm thẻ = Mở (link nguồn ở tab mới,
+// không có link → trang chi tiết); Nhóm / Loại / Người / Ngày / Phiên bản / Nguồn… chuyển vào "⋯" → "Xem chi tiết". Chip trên thẻ: Nội bộ
+// (Templates thêm trạng thái); Market chỉ Chờ duyệt (cam) / Đã duyệt (xanh), Chờ duyệt lên đầu. Thanh lọc điện thoại: ô tìm + nút Lọc
+// (bảng trượt) + hàng chip nhóm; nút Thêm thành nút + nổi. Gói onboarding: mỗi mục 1 dòng có số thứ tự, bấm cả dòng = Mở.
 
 interface TabProps<T> {
   rows: T[];
@@ -127,28 +136,42 @@ function TabTable<T>({
   counts,
   rows,
   placeholder,
-  action,
+  onAdd,
   extra,
-  extraFilters,
+  extraSelects,
   columns,
   detailHref,
   actions,
   rowMenu,
+  card,
+  compactOrder,
 }: {
   tab: HubTab;
   filters: HubFilters;
   counts: HubGroupCounts;
   rows: readonly T[];
   placeholder: string;
-  action?: ReactNode;
+  /** Có quyền Thêm (companyHub.manage) → nút Thêm (máy tính) / nút + nổi (điện thoại). */
+  onAdd?: () => void;
   extra?: ReactNode;
-  extraFilters?: Parameters<typeof HubFilterBar>[0]["extraFilters"];
+  extraSelects?: readonly HubExtraSelect[];
   columns: readonly HubColumn<T>[];
   detailHref: (row: T) => string;
   actions?: (row: T) => ReactNode;
   rowMenu?: (row: T) => ReactNode;
+  /** Thẻ gọn điện thoại; `viewDetails` = mục "Xem chi tiết" để đặt vào menu "⋯" của thẻ. */
+  card: (row: T, viewDetails: OverflowMenuItem) => HubCompactCard;
+  /** Thứ tự riêng của thẻ gọn điện thoại. */
+  compactOrder?: (rows: readonly T[]) => readonly T[];
 }) {
   const router = useRouter();
+  const { t } = useHubT();
+  const [peek, setPeek] = useState<{ row: T; name: string } | null>(null);
+  const titleCol = columns.find((c) => c.mobile === "title") ?? columns[0];
+  const compactCard = (row: T) => {
+    const c: HubCompactCard = card(row, { key: "details", label: t("list.viewDetails"), icon: <Info size={15} />, onSelect: () => setPeek({ row, name: c.name }) });
+    return c;
+  };
   return (
     <>
       <HubFilterBar
@@ -157,9 +180,9 @@ function TabTable<T>({
         counts={counts}
         shown={rows.length}
         placeholder={placeholder}
-        action={action}
+        onAdd={onAdd}
         extra={extra}
-        extraFilters={extraFilters}
+        extraSelects={extraSelects}
       />
       <HubList
         sticky
@@ -170,7 +193,18 @@ function TabTable<T>({
         actions={actions}
         rowMenu={rowMenu}
         empty={<HubEmptyRow tab={tab} filters={filters} />}
+        compactCard={compactCard}
+        compactOrder={compactOrder}
+        fabSpace={!!onAdd}
       />
+      {peek && (
+        <HubFactsDialog
+          title={peek.name}
+          detailHref={detailHref(peek.row)}
+          facts={columns.filter((c) => c !== titleCol).map((c) => ({ key: c.key, label: c.header, value: c.cell(peek.row) }))}
+          onClose={() => setPeek(null)}
+        />
+      )}
     </>
   );
 }
@@ -181,7 +215,7 @@ export function InfoTab({ rows, filters, counts, canManage, canDelete, canViewCo
   const { t, date } = useHubT();
   const [editing, setEditing] = useState<Editing<InfoRow>>(null);
   const [deleting, setDeleting] = useState<InfoRow | null>(null);
-  const add = canManage ? <AddButton onClick={() => setEditing({ row: null })} /> : undefined;
+  const add = canManage ? () => setEditing({ row: null }) : undefined;
   const detailHref = (r: InfoRow) => hubDetailHref("info", r.id);
   const columns: HubColumn<InfoRow>[] = [
     { key: "name", header: t("info.name"), mobile: "title", className: NAME_COL, cell: (r) => <NameCell name={r.name} level={r.sharingLevel} url={primaryLinkUrl(r.links)} href={detailHref(r)} /> },
@@ -199,7 +233,7 @@ export function InfoTab({ rows, filters, counts, canManage, canDelete, canViewCo
         counts={counts}
         rows={rows}
         placeholder={t("info.searchPlaceholder")}
-        action={add}
+        onAdd={add}
         columns={columns}
         detailHref={detailHref}
         actions={(r) => (
@@ -208,6 +242,21 @@ export function InfoTab({ rows, filters, counts, canManage, canDelete, canViewCo
             <HubRowMenu name={r.name} onEdit={canManage && options ? () => setEditing({ row: r }) : undefined} onDelete={canDelete ? () => setDeleting(r) : undefined} />
           </>
         )}
+        card={(r, viewDetails) => ({
+          name: r.name,
+          url: primaryLinkUrl(r.links),
+          detailHref: detailHref(r),
+          chips: <SharingChip level={r.sharingLevel} className={MINI_CHIP} />,
+          menu: (
+            <HubRowMenu
+              compact
+              name={r.name}
+              items={[viewDetails]}
+              onEdit={canManage && options ? () => setEditing({ row: r }) : undefined}
+              onDelete={canDelete ? () => setDeleting(r) : undefined}
+            />
+          ),
+        })}
       />
       {editing && options && (
         <CompanyInfoForm key={editing.row?.id ?? "new"} open onClose={() => setEditing(null)} row={editing.row} options={options} canViewCore={canViewCore} />
@@ -221,16 +270,21 @@ export function InfoTab({ rows, filters, counts, canManage, canDelete, canViewCo
 
 const TEMPLATE_STATUS_TONE: Record<string, StatusTone> = { DRAFT: "gray", ACTIVE: "green", RETIRED: "red" };
 
+function TemplateStatusChip({ status, className }: { status: TemplateRow["status"]; className?: string }) {
+  const { t } = useHubT();
+  return <StatusChip label={t(`templateStatus.${status}`)} tone={TEMPLATE_STATUS_TONE[status] ?? "gray"} className={className} />;
+}
+
 export function TemplatesTab({ rows, filters, counts, canManage, canDelete, canViewCore, options, serviceGroups }: TabProps<TemplateRow> & { serviceGroups: string[] }) {
   const { t, date } = useHubT();
   const [editing, setEditing] = useState<Editing<TemplateRow>>(null);
   const [deleting, setDeleting] = useState<TemplateRow | null>(null);
-  const add = canManage ? <AddButton onClick={() => setEditing({ row: null })} /> : undefined;
+  const add = canManage ? () => setEditing({ row: null }) : undefined;
   const groupOptions = [...new Set([...serviceGroups, ...(filters.service ? [filters.service] : [])])].map((g) => ({ value: g, label: g }));
   const detailHref = (r: TemplateRow) => hubDetailHref("templates", r.id);
   const columns: HubColumn<TemplateRow>[] = [
     { key: "name", header: t("templates.name"), mobile: "title", className: NAME_COL, cell: (r) => <NameCell name={r.name} level={r.sharingLevel} url={primaryLinkUrl(r.links)} href={detailHref(r)} /> },
-    { key: "status", header: t("templates.status"), mobile: "status", className: NOWRAP, cell: (r) => <StatusChip label={t(`templateStatus.${r.status}`)} tone={TEMPLATE_STATUS_TONE[r.status] ?? "gray"} /> },
+    { key: "status", header: t("templates.status"), mobile: "status", className: NOWRAP, cell: (r) => <TemplateStatusChip status={r.status} /> },
     { key: "kind", header: t("templates.kind"), className: NOWRAP, cell: (r) => t(`templateKind.${r.kind}`) },
     { key: "group", header: t("templates.serviceGroup"), cell: (r) => r.serviceGroup },
     { key: "owner", header: t("common.owner"), className: NOWRAP, cell: (r) => r.owner?.name ?? t("common.empty") },
@@ -253,18 +307,11 @@ export function TemplatesTab({ rows, filters, counts, canManage, canDelete, canV
         counts={counts}
         rows={rows}
         placeholder={t("templates.searchPlaceholder")}
-        action={add}
-        extraFilters={(go) => (
-          <>
-            <FilterSelect label={t("templates.serviceGroup")} value={filters.service ?? ""} onChange={(v) => go({ service: v || null })} options={groupOptions} />
-            <FilterSelect
-              label={t("templates.status")}
-              value={filters.status ?? ""}
-              onChange={(v) => go({ status: v || null })}
-              options={TEMPLATE_STATUSES.map((s) => ({ value: s, label: t(`templateStatus.${s}`) }))}
-            />
-          </>
-        )}
+        onAdd={add}
+        extraSelects={[
+          { field: "service", label: t("templates.serviceGroup"), options: groupOptions },
+          { field: "status", label: t("templates.status"), options: TEMPLATE_STATUSES.map((s) => ({ value: s, label: t(`templateStatus.${s}`) })) },
+        ]}
         columns={columns}
         detailHref={detailHref}
         actions={(r) => (
@@ -278,6 +325,26 @@ export function TemplatesTab({ rows, filters, counts, canManage, canDelete, canV
             />
           </>
         )}
+        card={(r, viewDetails) => ({
+          name: r.name,
+          url: primaryLinkUrl(r.links),
+          detailHref: detailHref(r),
+          chips: (
+            <>
+              <SharingChip level={r.sharingLevel} className={MINI_CHIP} />
+              <TemplateStatusChip status={r.status} className={MINI_CHIP} />
+            </>
+          ),
+          menu: (
+            <HubRowMenu
+              compact
+              name={r.name}
+              items={[viewDetails, ...templateItems(r)]}
+              onEdit={canManage && options ? () => setEditing({ row: r }) : undefined}
+              onDelete={canDelete ? () => setDeleting(r) : undefined}
+            />
+          ),
+        })}
       />
       {editing && options && <TemplateForm key={editing.row?.id ?? "new"} open onClose={() => setEditing(null)} row={editing.row} options={options} canViewCore={canViewCore} />}
       <DeleteConfirm target={deleting} onCancel={() => setDeleting(null)} onConfirm={deleteHubTemplate} />
@@ -291,7 +358,7 @@ export function TrainingTab({ rows, filters, counts, canManage, canDelete, canVi
   const { t, date } = useHubT();
   const [editing, setEditing] = useState<Editing<TrainingRow>>(null);
   const [deleting, setDeleting] = useState<TrainingRow | null>(null);
-  const add = canManage ? <AddButton onClick={() => setEditing({ row: null })} /> : undefined;
+  const add = canManage ? () => setEditing({ row: null }) : undefined;
   // Gói onboarding chỉ ở màn mặc định (chưa lọc) — đang lọc thì danh sách chỉ gồm tài liệu khớp, đếm khớp chip.
   const pack = hasHubFilters(filters) ? [] : onboardingPack(rows);
   const readHref = (r: TrainingRow) => hubDetailHref("training", r.id);
@@ -311,8 +378,14 @@ export function TrainingTab({ rows, filters, counts, canManage, canDelete, canVi
   return (
     <>
       {pack.length > 0 && (
-        <SectionCard title={t("training.onboardingTitle")} subtitle={t("training.onboardingSubtitle")} className="mb-3 border-os-accent p-4">
-          <ol className="space-y-1.5">
+        <SectionCard title={t("training.onboardingTitle")} subtitle={t("training.onboardingSubtitle")} className="mb-3 border-os-accent p-3 md:p-4">
+          {/* Điện thoại (OGS-273): mỗi mục 1 dòng — số thứ tự · tên; bấm cả dòng = Mở (link nguồn ở tab mới, không có link → trang chi tiết). */}
+          <ol className="space-y-1.5 md:hidden" data-hub-pack-compact="">
+            {pack.map((r, i) => (
+              <HubCompactItem key={r.id} card={{ name: r.topic, step: i + 1, url: primaryLinkUrl(r.links), detailHref: readHref(r) }} />
+            ))}
+          </ol>
+          <ol className="hidden space-y-1.5 md:block">
             {pack.map((r, i) => (
               <li key={r.id} className="flex flex-col gap-1.5 rounded-lg border border-os-line bg-os-input px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-2">
@@ -333,10 +406,25 @@ export function TrainingTab({ rows, filters, counts, canManage, canDelete, canVi
         counts={counts}
         rows={rows}
         placeholder={t("training.searchPlaceholder")}
-        action={add}
+        onAdd={add}
         columns={columns}
         detailHref={readHref}
         actions={actions}
+        card={(r, viewDetails) => ({
+          name: r.topic,
+          url: primaryLinkUrl(r.links),
+          detailHref: readHref(r),
+          chips: <SharingChip level={r.sharingLevel} className={MINI_CHIP} />,
+          menu: (
+            <HubRowMenu
+              compact
+              name={r.topic}
+              items={[viewDetails]}
+              onEdit={canManage && options ? () => setEditing({ row: r }) : undefined}
+              onDelete={canDelete ? () => setDeleting(r) : undefined}
+            />
+          ),
+        })}
       />
       {editing && options && <TrainingForm key={editing.row?.id ?? "new"} open onClose={() => setEditing(null)} row={editing.row} options={options} canViewCore={canViewCore} />}
       <DeleteConfirm target={deleting ? { id: deleting.id, name: deleting.topic } : null} onCancel={() => setDeleting(null)} onConfirm={deleteHubTraining} />
@@ -362,14 +450,33 @@ function LongText({ value, empty }: { value: string | null; empty: string }) {
 }
 
 /** Menu "⋯" của 1 bản tin (OGS-100, OGS-252): Duyệt · Mở nguồn · Sửa · Xoá (đỏ, cuối). Bấm dòng vẫn mở trang chi tiết (OGS-99). */
-function MarketRowMenu({ row, canManage, canDelete, onEdit, onDelete }: { row: MarketRow; canManage: boolean; canDelete: boolean; onEdit: () => void; onDelete: () => void }) {
+function MarketRowMenu({
+  row,
+  canManage,
+  canDelete,
+  onEdit,
+  onDelete,
+  extra = [],
+  compact,
+}: {
+  row: MarketRow;
+  canManage: boolean;
+  canDelete: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+  /** Mục đứng đầu (thẻ gọn điện thoại: "Xem chi tiết"). */
+  extra?: readonly OverflowMenuItem[];
+  compact?: boolean;
+}) {
   const { t } = useHubT();
   const { run, busy } = useHubAction();
   const href = safeHref(primaryLinkUrl(row.links));
   return (
     <HubRowMenu
+      compact={compact}
       name={row.topic}
       items={[
+        ...extra,
         {
           key: "approve",
           label: busy ? t("market.approving") : t("market.approve"),
@@ -386,11 +493,19 @@ function MarketRowMenu({ row, canManage, canDelete, onEdit, onDelete }: { row: M
   );
 }
 
+function MarketStatusChip({ status, className }: { status: MarketRow["status"]; className?: string }) {
+  const { t } = useHubT();
+  return <StatusChip label={t(`marketStatus.${status}`)} tone={status === "APPROVED" ? "green" : "yellow"} className={className} />;
+}
+
+/** Màu cam của "Chờ duyệt" trên thẻ gọn điện thoại + chip "Chờ duyệt n" (OGS-273: Chờ duyệt cam, Đã duyệt xanh). */
+const PENDING_ORANGE = "border-orange-200 text-orange-700";
+
 export function MarketTab({ rows, filters, counts, canManage, canDelete, canViewCore }: Omit<TabProps<MarketRow>, "options">) {
   const { t, date } = useHubT();
   const [editing, setEditing] = useState<Editing<MarketRow>>(null);
   const [deleting, setDeleting] = useState<MarketRow | null>(null);
-  const add = canManage ? <AddButton onClick={() => setEditing({ row: null })} /> : undefined;
+  const add = canManage ? () => setEditing({ row: null }) : undefined;
   const detailHref = (r: MarketRow) => hubDetailHref("market", r.id);
   const pending = rows.filter((r) => r.status === "PENDING").length;
   const columns: HubColumn<MarketRow>[] = [
@@ -403,7 +518,7 @@ export function MarketTab({ rows, filters, counts, canManage, canDelete, canView
       className: NOWRAP,
       cell: (r) => (
         <span title={r.approvedBy ? t("market.approvedBy", { name: r.approvedBy, date: date(r.approvedAt) }) : undefined}>
-          <StatusChip label={t(`marketStatus.${r.status}`)} tone={r.status === "APPROVED" ? "green" : "yellow"} />
+          <MarketStatusChip status={r.status} />
         </span>
       ),
     },
@@ -418,13 +533,35 @@ export function MarketTab({ rows, filters, counts, canManage, canDelete, canView
         counts={counts}
         rows={rows}
         placeholder={t("market.searchPlaceholder")}
-        action={add}
-        extra={canManage && pending > 0 ? <StatusChip label={t("market.pendingCount", { count: pending })} tone="yellow" /> : undefined}
+        onAdd={add}
+        extra={
+          canManage && pending > 0 ? (
+            <StatusChip label={t("market.pendingCount", { count: pending })} tone="yellow" className={cn("rounded-full font-semibold", PENDING_ORANGE)} />
+          ) : undefined
+        }
+        compactOrder={pendingFirst}
         columns={columns}
         detailHref={detailHref}
         rowMenu={(r) => (
           <MarketRowMenu row={r} canManage={canManage} canDelete={canDelete} onEdit={() => setEditing({ row: r })} onDelete={() => setDeleting(r)} />
         )}
+        card={(r, viewDetails) => ({
+          name: r.topic,
+          url: primaryLinkUrl(r.links),
+          detailHref: detailHref(r),
+          chips: <MarketStatusChip status={r.status} className={cn(MINI_CHIP, r.status === "PENDING" && PENDING_ORANGE)} />,
+          menu: (
+            <MarketRowMenu
+              compact
+              extra={[viewDetails]}
+              row={r}
+              canManage={canManage}
+              canDelete={canDelete}
+              onEdit={() => setEditing({ row: r })}
+              onDelete={() => setDeleting(r)}
+            />
+          ),
+        })}
       />
       {editing && <MarketUpdateForm key={editing.row?.id ?? "new"} open onClose={() => setEditing(null)} row={editing.row} canViewCore={canViewCore} />}
       <DeleteConfirm target={deleting ? { id: deleting.id, name: deleting.topic } : null} onCancel={() => setDeleting(null)} onConfirm={deleteHubMarketUpdate} />

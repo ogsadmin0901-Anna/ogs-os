@@ -1,5 +1,6 @@
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import type { MyWorkAiEntry, MyWorkAiGroup } from "@/lib/my-work-types";
+import { CALENDAR_HREF, MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 
 // Tab của "Việc của tôi" (OGS-151, OGS-187) — luật THUẦN, test: my-work-sections-model.test.ts.
 //  - Việc của tôi: task của người (không gồm Deal).
@@ -29,6 +30,33 @@ export function hasAiSection(user: { role?: string | null; workScope: Pick<WorkV
 /** Tab đang chọn còn được thấy không — không thì về "Việc của tôi". */
 export function sectionOrDefault(section: MyWorkSection, allowed: readonly MyWorkSection[]): MyWorkSection {
   return allowed.includes(section) ? section : "tasks";
+}
+
+// ---------- OGS-294: tab "Lịch" của trang Công việc ----------
+
+/**
+ * Tab của trang Công việc: Việc của tôi · AI cần tôi xử lý (CEO / Admin) · Lịch. Lịch là trang riêng trên máy chủ (/calendar — màn W14:
+ * Tháng · Tuần, việc có hạn, sự kiện, họp, campaign, live) nên đổi sang / từ tab Lịch là chuyển trang; Việc của tôi ↔ AI đổi tại chỗ.
+ */
+export type WorkPageTab = MyWorkSection | "calendar";
+
+/** Tham số URL mở thẳng 1 tab của Việc của tôi (từ tab Lịch bấm "AI cần tôi xử lý"). */
+export const MY_WORK_SECTION_PARAM = "section";
+
+export function workPageTabs(hasAi: boolean): WorkPageTab[] {
+  return [...availableSections(hasAi), "calendar"];
+}
+
+/** Link của 1 tab (dùng khi tab không đổi tại chỗ được). */
+export function workPageTabHref(tab: WorkPageTab): string {
+  if (tab === "calendar") return CALENDAR_HREF;
+  return tab === "ai" ? `${MY_WORK_HREF}&${MY_WORK_SECTION_PARAM}=ai` : MY_WORK_HREF;
+}
+
+/** ?section= → tab mở đầu của Việc của tôi. Lạ / trống → "tasks" (người không có tab AI cũng về "tasks" qua sectionOrDefault). */
+export function parseMyWorkSection(raw: string | string[] | null | undefined): MyWorkSection {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  return v === "ai" ? "ai" : "tasks";
 }
 
 // ---------- Tab AI ----------

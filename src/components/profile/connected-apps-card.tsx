@@ -8,10 +8,10 @@ import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
 
 // Thẻ "Ứng dụng đã kết nối" của trang hồ sơ: ứng dụng (vd Claude) đang được phép làm việc trên Ogs OS dưới tên mình qua connector
-// MCP (docs/MCP.md) — ngắt là ứng dụng mất quyền ngay.
+// MCP (docs/MCP.md) — ngắt là ứng dụng mất quyền ngay. OGS-289: trang Hồ sơ chỉ hiện thẻ cho CEO hoặc người đang có kết nối;
+// `hideWhenEmpty` (người không phải CEO) → ngắt hết thì ẩn thẻ, không hiện câu hướng dẫn kết nối (chữ kỹ thuật).
 
-
-export function ConnectedAppsCard({ initial }: { initial: McpConnectionView[] }) {
+export function ConnectedAppsCard({ initial, hideWhenEmpty = false }: { initial: McpConnectionView[]; hideWhenEmpty?: boolean }) {
   const fmt = useFormat();
   const t = useTranslations("components.profile.connectedAppsCard");
   const id = useId();
@@ -30,6 +30,8 @@ export function ConnectedAppsCard({ initial }: { initial: McpConnectionView[] })
       setBusyId(null);
     }
   }
+
+  if (hideWhenEmpty && rows.length === 0) return null;
 
   return (
     <section id="ung-dung-da-ket-noi" aria-labelledby={`${id}-title`} className="rounded-xl border border-slate-200/60 bg-white">

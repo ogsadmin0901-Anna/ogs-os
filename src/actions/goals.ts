@@ -4,9 +4,16 @@ import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
-import { can } from "@/lib/rbac/can";
 import { requirePermission } from "@/lib/rbac/require";
-import { assertId, getGoalAccess, getGoalGrants, requireGoalDeleter, requireGoalEditor, requireGoalViewer } from "@/lib/goal-access";
+import {
+  assertId,
+  canViewGoalsUser,
+  getGoalAccess,
+  getGoalGrants,
+  requireGoalDeleter,
+  requireGoalEditor,
+  requireGoalViewer,
+} from "@/lib/goal-access";
 import { canEditKeyResult, canWriteGoalNotes, goalAccessMap, type GoalGrants } from "@/lib/goal-rules";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { deleteOrphanGoalFiles } from "@/lib/goal-files";
@@ -69,10 +76,10 @@ function revalidateGoal(id?: string) {
   if (id) revalidatePath(`/goals/${id}`);
 }
 
-/** {id,title,status,parentId} cho picker (goal cha, gắn epic...). Không có `goals.view` → [] (picker trống, trang khác vẫn chạy). */
+/** {id,title,status,parentId} cho picker (goal cha, gắn epic...). Không được xem Goals (OGS-267: chỉ CEO) → [] (picker trống, trang khác vẫn chạy). */
 export async function getGoalOptions(): Promise<GoalPickerOption[]> {
   const session = await requireAuth();
-  if (!(await can(session.user.id, "goals.view"))) return [];
+  if (!(await canViewGoalsUser(session.user.id))) return [];
   return db.goal.findMany({
     select: { id: true, title: true, status: true, parentId: true },
     orderBy: { title: "asc" },
@@ -143,10 +150,10 @@ export async function getGoalTree(): Promise<GoalListNode[]> {
   return roots;
 }
 
-/** Tên goal cho breadcrumb ("Goals › <tên>"). */
+/** Tên goal cho breadcrumb ("Goals › <tên>"). Không được xem Goals (OGS-267: chỉ CEO) → null. */
 export async function getGoalTitle(id: string): Promise<string | null> {
   const session = await requireAuth();
-  if (!(await can(session.user.id, "goals.view"))) return null;
+  if (!(await canViewGoalsUser(session.user.id))) return null;
   const g = await db.goal.findUnique({ where: { id: assertId(id) }, select: { title: true } });
   return g?.title ?? null;
 }
@@ -235,6 +242,7 @@ export async function getGoalFormOptions() {
 }
 
 export async function createGoal(input: unknown) {
+  await requireGoalViewer(); // OGS-267: chỉ CEO — kể cả khi có quyền Tạo goal.
   const session = await requirePermission("goals.create");
   const data = parseInput(createGoalSchema, input);
   if (data.parentId) {

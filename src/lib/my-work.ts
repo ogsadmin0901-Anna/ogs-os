@@ -29,6 +29,8 @@ import { planReviewHref } from "@/lib/waiting/waiting-where";
 import { dueTimeOf } from "@/lib/work-item-deadline-model";
 import { DEAL_TYPE_NAME, aiEntriesOf, hasAiSection } from "@/lib/my-work-sections-model";
 import { isCreatedForOthers, scopePeopleWhere } from "@/lib/my-work-created-model";
+import { findArchivedIds, findDeleteFlags } from "@/lib/my-work-archive";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import {
   type MyTaskDayMarks,
   type MyWorkAiEntry,
@@ -61,6 +63,13 @@ import {
 // tính màu), area, ghi chú (để tìm), cờ Riêng tư (OGS-175) · `spaces` = Không gian người xem thấy theo bảng quyền (findMySpaces) · việc FIN
 // gắn khách chỉ CEO / Admin / Finance thấy ở màn này (finClientHiddenWhere) · chấm lịch nhỏ theo tháng (loadMyTaskDayMarks). Mọi truy
 // vấn việc vẫn đi qua readableWorkItemWhere / workViewWhere (OGS-174) + lọc Riêng tư ở src/lib/db.ts (OGS-175).
+// OGS-278: Ngày của hôm nay (mặc định — cũng là dữ liệu của bản điện thoại) tải thêm MỌI việc chưa xong (kể cả hạn xa hơn 7 ngày — chip
+// "Tất cả") + việc đã đóng trong LIST_CLOSED_DAYS ngày gần nhất (trạng thái Hoàn thành / Đã huỷ / Đã lưu trữ của bảng Lọc). Vẫn giữ trần
+// PLAN_SAFETY_CAP. Bản máy tính không đổi: buildPlan chỉ giữ việc thuộc ngày đang xem.
+// OGS-311: mỗi việc kèm trạng thái "Đang chờ" (`waiting` — chỉ work item, subtask không có). Ngày của hôm nay đã tải mọi việc chưa xong nên
+// việc tới ngày follow-up (hạn xa / chưa có hạn) vẫn có để đưa vào "Hôm nay" (my-work-plan-model.ts planDayOf).
+// OGS-309: mỗi việc kèm Nhãn hàng (WorkItem.brand; việc con theo việc cha) trong cùng truy vấn + `viewerId` (Nhóm theo PIC xếp người xem
+// đầu). Quyền xem không đổi.
 
 /** Trần việc / subtask đọc để tính chấm lịch nhỏ của 1 tháng. */
 const DAY_MARK_CAP = 5000;
@@ -72,6 +81,8 @@ const DONE_LIMIT = 10;
 const PLAN_SAFETY_CAP = 5000;
 /** Cột phải "Hạn 7 ngày tới" cần việc chưa xong hạn từ hôm nay tới 7 ngày sau — tải kèm mọi chế độ. */
 const UPCOMING_DAYS = 7;
+/** OGS-278: bản điện thoại xem lại việc đã đóng (Hoàn thành / Đã huỷ / Đã lưu trữ) trong ngần này ngày gần nhất. */
+const LIST_CLOSED_DAYS = 30;
 const MINUTES_PER_HOUR = 60;
 const SECONDS_PER_MINUTE = 60;
 
@@ -111,8 +122,16 @@ const ITEM_SELECT = {
   reporterId: true,
   customer: CUSTOMER_SELECT,
   crmCustomerLinks: LINKED_CUSTOMER,
+  // OGS-309: Nhãn hàng (hiện trên dòng việc khi Nhóm theo Brand/Client) — cùng truy vấn, không truy vấn riêng từng việc.
+  brand: NAMED_SELECT,
   projectGroup: PROJECT_OF,
   isPrivate: true,
+  // OGS-311: "Đang chờ" (nhãn "Chờ: tên", nhóm Follow-up, lọc Chờ người khác).
+  waitingForUserId: true,
+  waitingForName: true,
+  waitingWhat: true,
+  waitingFollowUpDate: true,
+  waitingForUser: { select: { name: true } },
   // Giai đoạn việc agent làm (Chờ duyệt / Chờ phát hành… — lib/work-stage-model.ts).
   ...STAGE_SELECT,
 } satisfies Prisma.WorkItemSelect;
@@ -128,6 +147,8 @@ const SUBTASK_SELECT = {
   description: true,
   updatedAt: true,
   assignee: PERSON,
+  // OGS-270: người tạo việc con — cờ hiện nút Xoá.
+  reporterId: true,
   workItem: {
     select: {
       id: true,
@@ -141,6 +162,8 @@ const SUBTASK_SELECT = {
       sprint: SPRINT_SELECT,
       customer: CUSTOMER_SELECT,
       crmCustomerLinks: LINKED_CUSTOMER,
+      // OGS-309: việc con lấy Nhãn hàng theo việc cha.
+      brand: NAMED_SELECT,
       projectGroup: PROJECT_OF,
       parent: { select: { projectGroup: PROJECT_OF } },
     },
@@ -237,6 +260,9 @@ interface PlanWindows {
   today: Ymd;
   overdue: boolean;
   noDeadline: boolean;
+  /** OGS-278: Ngày của hôm nay — thêm mọi việc chưa xong + việc đóng từ `listClosedFrom` (danh sách điện thoại). */
+  list: boolean;
+  listClosedFrom: Date;
 }
 
 function planWindows(plan: NonNullable<MyWorkQuery["plan"]>, today: Ymd): PlanWindows {
@@ -249,6 +275,8 @@ function planWindows(plan: NonNullable<MyWorkQuery["plan"]>, today: Ymd): PlanWi
     today,
     overdue: plan.view === "day" && range.start === today,
     noDeadline: plan.view === "day",
+    list: plan.view === "day" && range.start === today,
+    listClosedFrom: vnInstant(addDays(today, -LIST_CLOSED_DAYS), 0),
   };
 }
 
@@ -272,6 +300,7 @@ function itemWindowWhere(w: PlanWindows): Prisma.WorkItemWhereInput {
     { status: CLOSED_IN, updatedAt: { gte: w.closedFrom, lt: w.closedTo } },
   ];
   if (w.noDeadline) or.push({ status: OPEN, deadline: null });
+  if (w.list) or.push({ status: OPEN }, { status: CLOSED_IN, updatedAt: { gte: w.listClosedFrom } });
   return { OR: or };
 }
 
@@ -286,6 +315,7 @@ function subtaskWindowWhere(w: PlanWindows): Prisma.SubtaskWhereInput {
     { status: CLOSED_IN, updatedAt: { gte: w.closedFrom, lt: w.closedTo } },
   ];
   if (w.noDeadline) or.push({ status: OPEN, deadline: null, workItem: { deadline: null } });
+  if (w.list) or.push({ status: OPEN }, { status: CLOSED_IN, updatedAt: { gte: w.listClosedFrom } });
   return { OR: or };
 }
 
@@ -524,6 +554,10 @@ interface Extras {
   next: NextBlocks;
   /** Dòng nào hiện nhãn "Mình tạo" (theo phạm vi + người xem). */
   createdForOthers: (row: ItemRow) => boolean;
+  /** OGS-270: id việc / việc con người xem đã lưu trữ. */
+  archived: { items: Set<string>; subtasks: Set<string> };
+  /** OGS-270: id việc / việc con được hiện nút Xoá ở màn Việc của tôi. */
+  deletable: { items: Set<string>; subtasks: Set<string> };
 }
 
 const NO_CHECKLIST: CalendarChecklistCount = { done: 0, total: 0 };
@@ -544,6 +578,7 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     // Dự án qua Epic cha; việc là Epic gắn dự án thì lấy thẳng.
     project: named(row.projectGroup?.project ?? row.parent?.projectGroup?.project),
     customer: customerRef(row.customer ?? row.crmCustomerLinks[0]?.customer),
+    brand: named(row.brand),
     assignee: named(row.assignee),
     workspace: row.workspace,
     area: row.area,
@@ -559,6 +594,9 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     workStage: stageOfRow(row),
     isPrivate: row.isPrivate,
     createdByMe: extras.createdForOthers(row),
+    waiting: waitingOfRow(row),
+    archived: extras.archived.items.has(row.id),
+    canDelete: extras.deletable.items.has(row.id),
   };
 }
 
@@ -578,6 +616,7 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
     parent: { id: parent.id, key: itemKey(parent), title: parent.title },
     project: named(parent.projectGroup?.project ?? parent.parent?.projectGroup?.project),
     customer: customerRef(parent.customer ?? parent.crmCustomerLinks[0]?.customer),
+    brand: named(parent.brand),
     assignee: named(row.assignee),
     workspace: parent.workspace,
     area: parent.area,
@@ -590,6 +629,8 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
     ...timeFields(row.estimate, extras.minutes.subtasks.get(row.id)),
     nextBlock: extras.next.subtasks.get(row.id) ?? null,
     workItemId: parent.id,
+    archived: extras.archived.subtasks.has(row.id),
+    canDelete: extras.deletable.subtasks.has(row.id),
   };
 }
 
@@ -603,14 +644,28 @@ async function shapeEntries(
 ): Promise<MyWorkEntry[]> {
   const itemIds = itemRows.map((row) => row.id);
   const subtaskIds = subtaskRows.map((row) => row.id);
-  const [minutes, checklists, next] = await Promise.all([
+  const [minutes, checklists, next, archived, deletable] = await Promise.all([
     findTaskMinutesAcrossSpaces(session.user.id, { itemIds, subtaskIds }, now),
     findChecklistCounts(itemIds),
     findNextBlocks(session.user.id, itemIds, subtaskIds, now),
+    findArchivedIds(session.user.id, itemIds, subtaskIds),
+    findDeleteFlags(
+      session,
+      itemRows.flatMap((row) =>
+        row.space
+          ? [{ id: row.id, spaceId: row.space.id, reporterId: row.reporterId, assigneeId: row.assignee?.id ?? null, typeName: row.workItemType?.name ?? null, area: row.area }]
+          : [],
+      ),
+      subtaskRows.flatMap((row) =>
+        row.workItem.space
+          ? [{ id: row.id, spaceId: row.workItem.space.id, reporterId: row.reporterId, assigneeId: row.assignee?.id ?? null, area: row.workItem.area }]
+          : [],
+      ),
+    ),
   ]);
   const createdForOthers = (row: ItemRow) =>
     isCreatedForOthers(scope, session.user.id, { reporterId: row.reporterId, assigneeId: row.assignee?.id ?? null });
-  const extras: Extras = { minutes, checklists, next, createdForOthers };
+  const extras: Extras = { minutes, checklists, next, createdForOthers, archived, deletable };
   return [
     ...itemRows.flatMap((row) => toItemEntry(row, extras) ?? []),
     ...subtaskRows.flatMap((row) => toSubtaskEntry(row, extras) ?? []),
@@ -671,6 +726,7 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
   const entries = await shapeEntries(session, query.scope, itemResult.rows, subtaskResult.rows, now);
   return {
     scope: query.scope,
+    viewerId: session.user.id,
     today,
     weekStart,
     loadedAt: now.toISOString(),

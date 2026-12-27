@@ -1,7 +1,7 @@
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { ApiV1Error, apiV1Route } from "@/lib/tasks/api-v1";
 import { FORBIDDEN_BODY } from "@/lib/rbac/forbidden";
-import { pickLocale } from "@/i18n/locale";
+import { getStoredLocale } from "@/i18n/request";
 import type { Translate } from "@/i18n/translate";
 import { canUseCeoAlerts, loadCeoAlertsView } from "@/lib/ceo/ceo-alerts-server";
 
@@ -13,7 +13,9 @@ export const dynamic = "force-dynamic";
 
 export const GET = apiV1Route(async ({ session }) => {
   if (!(await canUseCeoAlerts(session))) throw new ApiV1Error(403, FORBIDDEN_BODY.error);
-  const [locale, tr] = await Promise.all([getLocale(), getTranslations("components.ceo.aiAlerts")]);
+  // OGS-288: giao diện web khoá VI, còn API app di động giữ ngôn ngữ đã lưu của người gọi như trước (Q3-B: để nguyên).
+  const locale = await getStoredLocale();
+  const tr = await getTranslations({ locale, namespace: "components.ceo.aiAlerts" });
   const t: Translate = (key, values) => (tr as unknown as Translate)(key, values);
-  return loadCeoAlertsView(session, new Date(), { t, locale: pickLocale(locale, null) });
+  return loadCeoAlertsView(session, new Date(), { t, locale });
 });

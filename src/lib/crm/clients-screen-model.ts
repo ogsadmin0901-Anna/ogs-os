@@ -1,21 +1,23 @@
 // OGS-247 — màn "Khách hàng" theo Mockup V6.3 (W06): 6 tab ở CẤP TRANG của không gian Clients (/spaces/<id>/customers?tab=&customer=).
 // THUẦN (server + client + test) — test: clients-screen-model.test.ts.
-//  - Thứ tự tab: Danh sách · Tình trạng · Tổng quan · Thông tin & Đầu mối · Danh mục việc · Vận hành thương mại. Không ?tab → Danh sách.
+//  - Thứ tự tab: Danh sách · Tình trạng · Tổng quan · Thông tin & Đầu mối · Working link (OGS-271) · Danh mục việc · Vận hành thương mại.
+//    Không ?tab → Danh sách.
 //  - Vai (spec mục 8): CEO mọi khách, 6 tab, tạo được; Finance mọi khách, chỉ xem, 5 tab (không Vận hành thương mại — mở link thẳng tab đó
 //    → Tổng quan); Commercial Manager khách đội mình, 6 tab, tạo được; Commercial Staff khách đội mình, 6 tab, không tạo; People không vào.
 //    Vai lấy theo nhóm vai của OGS-174 (WorkViewScope) — cùng luật phạm vi khách customerViewWhere. Máy chủ kiểm lại mọi thao tác ghi.
-//  - Khách đang chọn (?customer=) dùng chung cho 3 tab Tổng quan · Thông tin & Đầu mối · Danh mục việc: link đổi giữa 3 tab này giữ ?customer=.
+//  - Khách đang chọn (?customer=) dùng chung cho 4 tab Tổng quan · Thông tin & Đầu mối · Working link · Danh mục việc: link đổi giữa các tab
+//    này giữ ?customer=.
 
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
-import { canCreateClient, type ClientStatusValue } from "@/lib/crm/client-status-model";
+import { canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
 import type { V63Role } from "@/lib/rbac/v63-model";
 import type { GrowthSource } from "@/lib/crm/growth-source-model";
 
-export const CLIENTS_TABS = ["list", "status", "overview", "info", "catalog", "commerce"] as const;
+export const CLIENTS_TABS = ["list", "status", "overview", "info", "links", "catalog", "commerce"] as const;
 export type ClientsTab = (typeof CLIENTS_TABS)[number];
 
 /** Tab có ô chọn "Khách hàng" dùng chung (giữ ?customer= khi đổi qua lại). */
-export const CUSTOMER_SCOPED_TABS: readonly ClientsTab[] = ["overview", "info", "catalog"];
+export const CUSTOMER_SCOPED_TABS: readonly ClientsTab[] = ["overview", "info", "links", "catalog"];
 
 export const isClientsTab = (v: unknown): v is ClientsTab => typeof v === "string" && (CLIENTS_TABS as readonly string[]).includes(v);
 
@@ -191,18 +193,107 @@ export function matchesClientSearch(row: { name: string; code: string | null; pi
   return [row.name, row.code ?? "", row.picName ?? ""].some((s) => foldSearch(s).includes(q));
 }
 
-/** Bộ lọc tab Danh sách (OGS-264): ô Tìm + ô Trạng thái ("" = Tất cả trạng thái). */
+/** Ô Trạng thái: "Đang theo dõi" = mọi khách trừ Ngưng hoạt động / Đã hủy (OGS-299 — mặc định của tab Danh sách). */
+export const TRACKING_STATUS_FILTER = "tracking";
+
+/** Bộ lọc tab Danh sách (OGS-264): ô Tìm + ô Trạng thái ("" = Tất cả trạng thái, "tracking" = Đang theo dõi). */
 export interface ClientListFilter {
   query: string;
-  status: ClientStatusValue | "";
+  status: ClientStatusValue | "" | typeof TRACKING_STATUS_FILTER;
 }
 
-/** Đang tìm hoặc đang lọc trạng thái → dòng đếm thêm "· đang hiện n", Xuất Excel chỉ xuất các khách đang hiện. */
+/** OGS-299: vào tab lần đầu ô Trạng thái là "Đang theo dõi". */
+export const DEFAULT_CLIENT_LIST_STATUS: ClientListFilter["status"] = TRACKING_STATUS_FILTER;
+
+/** Khách còn theo dõi (không phải Ngưng hoạt động / Đã hủy). */
+export const isTrackedClientStatus = (status: string): boolean => status !== "INACTIVE" && status !== "CANCELLED";
+
+/** Giá trị ô Trạng thái từ CustomSelect (chuỗi lạ → Tất cả). */
+export function parseClientListStatus(v: string): ClientListFilter["status"] {
+  if (v === TRACKING_STATUS_FILTER) return TRACKING_STATUS_FILTER;
+  return isClientStatus(v) ? v : "";
+}
+
+/** Đang tìm hoặc đang lọc trạng thái (kể cả "Đang theo dõi") → dòng đếm thêm "· đang hiện n", Xuất Excel chỉ xuất các khách đang hiện. */
 export const isClientListFiltered = (f: ClientListFilter): boolean => foldSearch(f.query) !== "" || f.status !== "";
+
+function matchesStatusFilter(status: string, f: ClientListFilter["status"]): boolean {
+  if (f === "") return true;
+  if (f === TRACKING_STATUS_FILTER) return isTrackedClientStatus(status);
+  return status === f;
+}
 
 /** Khách khớp cả ô Tìm lẫn ô Trạng thái. */
 export function filterClientRows<T extends Pick<ClientRow, "name" | "code" | "status" | "pic">>(rows: readonly T[], f: ClientListFilter): T[] {
-  return rows.filter((r) => (f.status === "" || r.status === f.status) && matchesClientSearch({ name: r.name, code: r.code, picName: r.pic?.name ?? null }, f.query));
+  return rows.filter((r) => matchesStatusFilter(r.status, f.status) && matchesClientSearch({ name: r.name, code: r.code, picName: r.pic?.name ?? null }, f.query));
+}
+
+// ---------- Sắp xếp theo cột (OGS-299) ----------
+
+/** Dòng tab Danh sách: khách + số liệu chỉ đọc cho cột thêm của máy tính (Ngành, Số nhãn, Số dự án đang chạy). */
+export interface ClientListRow extends ClientRow {
+  /** Ngành của các nhãn đang dùng (không trùng, theo tên). */
+  industries: string[];
+  brandCount: number;
+  runningProjectCount: number;
+}
+
+export const CLIENT_SORT_KEYS = ["name", "status", "pic", "industry", "brands", "projects"] as const;
+export type ClientSortKey = (typeof CLIENT_SORT_KEYS)[number];
+export type ClientListSort = { key: ClientSortKey; dir: "asc" | "desc" } | null;
+
+export const isClientSortKey = (v: string): v is ClientSortKey => (CLIENT_SORT_KEYS as readonly string[]).includes(v);
+
+/** Bấm tiêu đề cột: cột mới → tăng; bấm lại cùng cột → đảo chiều. */
+export function nextClientSort(current: ClientListSort, key: ClientSortKey): ClientListSort {
+  if (current?.key === key) return { key, dir: current.dir === "asc" ? "desc" : "asc" };
+  return { key, dir: "asc" };
+}
+
+const STATUS_RANK: Readonly<Record<string, number>> = { PITCHING: 0, ACTIVE: 1, PAUSED: 2, INACTIVE: 3, CANCELLED: 4 };
+const viCompare = (a: string, b: string) => a.localeCompare(b, "vi", { sensitivity: "base" });
+
+type SortableClient = Pick<ClientRow, "name" | "code" | "status" | "pic"> & Partial<Pick<ClientListRow, "industries" | "brandCount" | "runningProjectCount">>;
+
+/** So 2 giá trị của 1 cột; null = ô trống ("—") — luôn xếp cuối dù tăng hay giảm. */
+function sortValue(row: SortableClient, key: ClientSortKey): string | number | null {
+  switch (key) {
+    case "name":
+      return row.name;
+    case "status":
+      return STATUS_RANK[row.status] ?? 99;
+    case "pic":
+      return row.pic?.name ?? null;
+    case "industry":
+      return row.industries && row.industries.length > 0 ? row.industries.join(", ") : null;
+    case "brands":
+      return row.brandCount ?? 0;
+    case "projects":
+      return row.runningProjectCount ?? 0;
+  }
+}
+
+/**
+ * Thứ tự dòng tab Danh sách. Chưa bấm cột nào: khách còn theo dõi trước, Ngưng hoạt động / Đã hủy cuối; trong mỗi nhóm theo mã CUS
+ * (compareClientRows). Đã bấm cột: theo cột đó (ô trống cuối), trùng giá trị → theo mã CUS.
+ */
+export function sortClientRows<T extends SortableClient>(rows: readonly T[], sort: ClientListSort): T[] {
+  return [...rows].sort((a, b) => {
+    if (!sort) {
+      const ta = isTrackedClientStatus(a.status);
+      if (ta !== isTrackedClientStatus(b.status)) return ta ? -1 : 1;
+      return compareClientRows(a, b);
+    }
+    const va = sortValue(a, sort.key);
+    const vb = sortValue(b, sort.key);
+    if (va === null || vb === null) {
+      if (va !== vb) return va === null ? 1 : -1;
+      return compareClientRows(a, b);
+    }
+    const diff = typeof va === "number" && typeof vb === "number" ? va - vb : viCompare(String(va), String(vb));
+    if (diff !== 0) return sort.dir === "asc" ? diff : -diff;
+    return compareClientRows(a, b);
+  });
 }
 
 /** Tách mã khách thành tiền tố + số (CUS001 → ["CUS", 1]); mã không có số → số = vô cực. */

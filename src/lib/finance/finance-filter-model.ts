@@ -11,6 +11,7 @@ import { CONTRACT_STATUS_CODE, CONTRACT_STATUSES, type FinanceLocation } from "@
 import { LINE_STATUSES, PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { ANNEX_STATUSES } from "@/lib/annexes/annex-model";
 import { vnParts } from "@/lib/vn-time";
+import { COMPANY_START_DATE, COMPANY_START_MONTH, clampStartDate } from "@/lib/company-start";
 
 /** Giá trị "Không gắn" của Client / Brand. */
 export const FIN_NONE = "none";
@@ -183,13 +184,16 @@ export function pickScopeValue(value: unknown): string | null {
   return typeof value === "string" && ID_RE.test(value) ? value : null;
 }
 
-/** Query string → bộ lọc của chỗ đang mở. Giá trị lạ bị bỏ; Status không thuộc tab → bỏ; From–To thiếu / sai → tháng hiện tại. */
+/** Query string → bộ lọc của chỗ đang mở. Giá trị lạ bị bỏ; Status không thuộc tab → bỏ; From–To thiếu / sai → tháng hiện tại; trước 2026 → kéo về 2026. */
 export function parseFinanceFilters(params: Record<string, unknown>, loc: FinanceLocation, now: Date): FinanceFilters {
   const fields = filterFieldsOf(loc);
   const month = currentMonthRange(now);
   let from = isYmd(params.from) ? params.from : month.from;
   let to = isYmd(params.to) ? params.to : month.to;
   if (from > to) [from, to] = [to, from];
+  // OGS-286: không lọc trước 01/01/2026 — khoảng nằm trọn trước mốc → tháng đầu tiên hợp lệ (01/2026); chỉ đầu Từ trước mốc → kéo lên mốc.
+  if (to < COMPANY_START_DATE) ({ from, to } = monthBounds(COMPANY_START_MONTH));
+  else from = clampStartDate(from);
   const status = typeof params.status === "string" && fields.status && statusValues(fields.status).includes(params.status) ? params.status : null;
   return { client: pickScopeValue(params.client), brand: pickScopeValue(params.brand), status, from, to };
 }

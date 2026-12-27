@@ -163,7 +163,6 @@ export const I18N_DEFERRED: readonly string[] = [
   "src/components/projects/project-plan-file.tsx",
   "src/components/projects/project-plan-review.tsx",
   "src/components/spaces/time-tracking.tsx",
-  "src/components/spaces/work-item-activity.tsx",
   "src/components/spaces/work-item-attachments.tsx",
   "src/components/spaces/work-item-labels.tsx",
 ];

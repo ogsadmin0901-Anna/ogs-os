@@ -204,7 +204,9 @@ test("nhóm vai trò: CEO / Admin, Finance, People, Manager (v63_mgr), Staff; ch
   // Có vai V6.3 → role cũ đi kèm (sale, accountant…) không thêm nhóm (OGS-226 bỏ vai cũ).
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_mgr", "sale"] }), ["manager"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_staff"] }), ["staff"]);
-  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["staff"]);
+  // OGS-272: role của vai đã bỏ Kinh doanh & Vận hành (chưa chạy SQL đổi vai) xem việc như Quản lý kinh doanh (theo team).
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["manager"]);
+  assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops", "sale"] }), ["manager"]);
   // Vai cũ không kèm vai V6.3 → như người chưa có vai (Staff).
   for (const k of ["ceo", "accountant", "hr_admin", "sale", "operation"]) assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: [k] }), ["staff"], k);
   // Vai riêng "commercial_manager" không còn (dùng chung v63_mgr) → Staff.

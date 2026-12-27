@@ -5,6 +5,10 @@
  * đó là dữ liệu theo quyền → lưu lại sẽ lộ giữa các tài khoản dùng chung máy.
  *
  * Mở trang khi mất mạng → hiện offline.html (nút "Thử lại"). Có bản mới → cache cũ bị xoá khi kích hoạt.
+ *
+ * OGS-266: nhận thông báo đẩy Web Push (máy chủ: src/lib/push/web-push.ts — dữ liệu { title, body, url, tag, icon, renotify }) và mở đúng
+ * trang khi bấm vào. Tab Ogs OS đang mở và đang xem → không hiện thêm (app tự báo bằng chuông / desktop-notify), trừ iPhone: Safari đòi
+ * mỗi lần push phải hiện thông báo, không thì tự huỷ đăng ký.
  */
 const VERSION = "ogs-shell-v1";
 const SHELL = ["/offline.html", "/pwa-192.png", "/pwa-512.png", "/pwa-maskable-512.png"];
@@ -69,4 +73,65 @@ self.addEventListener("fetch", (event) => {
     );
   }
   // Còn lại (API, dữ liệu trang, ảnh tải lên…): để trình duyệt tự xử lý, không lưu.
+});
+
+// ---------- Thông báo đẩy (OGS-266) ----------
+
+const PUSH_ICON = "/pwa-192.png";
+
+/** Chỉ đường dẫn nội bộ ("/…", không phải "//host" hay "/\host"); còn lại → trang Thông báo. */
+function safePath(value) {
+  return typeof value === "string" && /^\/(?![/\\])/.test(value) ? value : "/notifications";
+}
+
+function isIosWorker() {
+  const ua = (self.navigator && self.navigator.userAgent) || "";
+  return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && /Mobile\//.test(ua));
+}
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  const title = typeof data.title === "string" && data.title ? data.title : "Ogs OS";
+  const tag = typeof data.tag === "string" && data.tag ? data.tag : undefined;
+  const options = {
+    body: typeof data.body === "string" ? data.body : "",
+    icon: typeof data.icon === "string" && data.icon.startsWith("/") ? data.icon : PUSH_ICON,
+    badge: PUSH_ICON,
+    tag,
+    renotify: Boolean(tag && data.renotify),
+    data: { url: safePath(data.url) },
+  };
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const watching = list.some((c) => c.visibilityState === "visible" && c.focused);
+      if (watching && !isIosWorker()) return undefined;
+      return self.registration.showNotification(title, options);
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(safePath(event.notification.data && event.notification.data.url), self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of list) {
+        if (new URL(client.url).origin !== self.location.origin) continue;
+        try {
+          const navigated = "navigate" in client ? await client.navigate(target) : null;
+          await (navigated || client).focus();
+          return;
+        } catch {
+          // Tab chưa do service worker quản lý → không điều hướng được, mở cửa sổ mới bên dưới.
+        }
+      }
+      if (self.clients.openWindow) await self.clients.openWindow(target);
+    })(),
+  );
 });

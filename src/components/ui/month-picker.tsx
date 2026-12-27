@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarRange, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
+import { startFloor } from "@/lib/company-start";
 
 // Chọn 1 tháng (tháng + năm): bấm nút mở bảng 12 tháng, mũi tên đổi năm, bấm tháng là áp dụng ngay. Giá trị "YYYY-MM".
-// Tháng ngoài [min, max] bị khoá. Esc / bấm ra ngoài để đóng.
+// Tháng ngoài [min, max] bị khoá. Esc / bấm ra ngoài để đóng. OGS-286: min không sớm hơn 01/2026 (COMPANY_START_MONTH).
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -14,7 +15,7 @@ export function MonthPicker({
   value,
   onPick,
   active = false,
-  min = "2000-01",
+  min: minProp,
   max = "2100-12",
   placeholder,
 }: {
@@ -28,11 +29,14 @@ export function MonthPicker({
   placeholder?: string;
 }) {
   const t = useTranslations("components.ui.monthPicker");
+  const min = startFloor(minProp, "month");
   const [open, setOpen] = useState(false);
-  const [year, setYear] = useState(() => Number((value ?? max).slice(0, 4)));
-  const ref = useRef<HTMLDivElement>(null);
   const minYear = Number(min.slice(0, 4));
   const maxYear = Number(max.slice(0, 4));
+  // Năm mở bảng: năm của tháng đang chọn, không trước năm của mốc nhỏ nhất (OGS-286 — giá trị cũ trước 2026).
+  const openYear = () => Math.min(Math.max(Number((value ?? max).slice(0, 4)), minYear), maxYear);
+  const [year, setYear] = useState(openYear);
+  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -44,7 +48,7 @@ export function MonthPicker({
   }, [open]);
 
   const toggle = () => {
-    if (!open) setYear(Number((value ?? max).slice(0, 4)));
+    if (!open) setYear(openYear());
     setOpen((o) => !o);
   };
 

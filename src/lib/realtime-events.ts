@@ -11,6 +11,7 @@
 
 import type { ChatAttachmentView } from "@/lib/chat-attachments";
 import type { TypingEvent } from "@/lib/chat-typing-model";
+import type { TaskStatusEvent } from "@/lib/task-sync/task-status-sync-model";
 
 export const REALTIME_SSE_PATH = "/api/chat/sse";
 /**
@@ -100,7 +101,7 @@ export interface ReactionEvent {
   added: boolean;
 }
 
-export type { TypingEvent };
+export type { TypingEvent, TaskStatusEvent };
 
 export type RealtimeEvent =
   | NewMessageEvent
@@ -115,6 +116,11 @@ export type RealtimeEvent =
   | { type: "channel_deleted"; channelId: string }
   | { type: "notification_count"; count: number }
   | NotificationNewEvent
+  /**
+   * OGS-314: 1 việc / việc con đổi trạng thái (trigger DB — prisma/sql/2026-12-27-ogs314-task-status-notify.sql). Chỉ mang mã; màn đang hiện
+   * việc đó tự tải lại theo quyền người xem (src/hooks/use-task-status-sync.ts).
+   */
+  | TaskStatusEvent
   /** Được mời vào cuộc họp riêng tư — hộp lời mời góc trên bên phải tự tải (src/components/meet-transcript/meeting-invite-popup.tsx). */
   | { type: "meeting_invite"; recordingId: string }
   /** First event of every stream: the user the server authenticated it for. */
@@ -141,6 +147,7 @@ const EVENT_TYPES: ReadonlySet<string> = new Set<RealtimeEventType>([
   "notification_count",
   "notification_new",
   "meeting_invite",
+  "work_item_status",
   "session",
   "session_ended",
   "resync",

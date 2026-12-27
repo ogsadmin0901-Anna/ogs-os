@@ -1,5 +1,6 @@
 import { isCommercialScope } from "@/lib/crm/customer-profile-model";
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
+import { selectableYears } from "@/lib/company-start";
 
 // Mục tiêu GMV / NMV của Nhãn (OGS-213, V6.3 Bổ sung · 17) — luật THUẦN, dùng chung máy chủ / giao diện / test
 // (brand-sales-target-model.test.ts). Máy chủ: brand-sales-target-server.ts · API: /api/v1/brands/<id>/sales-targets…
@@ -26,9 +27,9 @@ export const TARGET_FILE_MAX_BYTES = 2 * 1024 * 1024;
 
 // ---------- Năm ----------
 
-/** Năm chọn được: năm trước, năm nay, năm sau (giả định spec mục 12 — nới ở đây). */
+/** Năm chọn được: năm trước, năm nay, năm sau (giả định spec mục 12 — nới ở đây); bỏ năm trước 2026 (OGS-286). */
 export function salesYearsOf(currentYear: number): number[] {
-  return [currentYear - 1, currentYear, currentYear + 1];
+  return selectableYears([currentYear - 1, currentYear, currentYear + 1]);
 }
 
 /** Năm hợp lệ để đọc (2000–2100). Không hợp lệ → null. */

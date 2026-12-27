@@ -236,7 +236,7 @@ function FeedbackBoxDetail({ item, mode, statusLabel }: { item: FeedbackBoxItem;
 
       <section className="mt-5 border-t border-os-line pt-4">
         {item.description ? (
-          <div key={item.id} className="break-words text-os-ink [&_.ProseMirror]:text-[14px] [&_.ProseMirror]:leading-relaxed">
+          <div key={item.id} className="break-words text-os-ink">
             <RichTextEditor value={feedbackDescriptionHtml(item.description)} readOnly />
           </div>
         ) : (

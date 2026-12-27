@@ -21,6 +21,10 @@ import {
   parseClientParam,
   resolveClientsTab,
   visibleClientsTabs,
+  DEFAULT_CLIENT_LIST_STATUS,
+  nextClientSort,
+  parseClientListStatus,
+  sortClientRows,
 } from "./clients-screen-model";
 
 // OGS-247 — màn Khách hàng V6.3: vai → tab / quyền, link tab giữ khách đang chọn, tìm / xếp dòng, kiểu tag.
@@ -28,15 +32,15 @@ import {
 const limited = (...groups: ViewGroup[]): WorkViewScope => ({ kind: "limited", userId: "u1", groups, clientTeamIds: ["t1"], internalTeamIds: [], ownTeamId: "t1" });
 const viewer = (scope: WorkViewScope, canSeeMoney = false) => clientsViewerOf({ scope, isBot: false, canSeeMoney, v63Role: null });
 
-test("CEO: mọi khách, 6 tab, tạo được", () => {
+test("CEO: mọi khách, 7 tab (OGS-271 thêm Working link), tạo được", () => {
   const v = viewer({ kind: "all" }, true);
   assert.equal(v.kind, "ceo");
   assert.equal(v.roleKey, "ceo");
   assert.ok(v.seesAllClients && v.canCreate && v.canManage && v.canSeeMoney);
-  assert.deepEqual(visibleClientsTabs(v), ["list", "status", "overview", "info", "catalog", "commerce"]);
+  assert.deepEqual(visibleClientsTabs(v), ["list", "status", "overview", "info", "links", "catalog", "commerce"]);
 });
 
-test("Finance: mọi khách, chỉ xem, 5 tab — mở thẳng Vận hành thương mại → Tổng quan", () => {
+test("Finance: mọi khách, chỉ xem, 6 tab — mở thẳng Vận hành thương mại → Tổng quan", () => {
   const v = viewer(limited("finance", "manager"), true);
   assert.equal(v.kind, "finance");
   assert.equal(v.roleKey, "fin");
@@ -44,11 +48,11 @@ test("Finance: mọi khách, chỉ xem, 5 tab — mở thẳng Vận hành thư�
   assert.equal(v.canCreate, false);
   assert.equal(v.canManage, false);
   const tabs = visibleClientsTabs(v);
-  assert.deepEqual(tabs, ["list", "status", "overview", "info", "catalog"]);
+  assert.deepEqual(tabs, ["list", "status", "overview", "info", "links", "catalog"]);
   assert.equal(resolveClientsTab("commerce", tabs), "overview");
 });
 
-test("Commercial Manager / Staff: khách đội mình, 6 tab; chỉ Manager tạo được", () => {
+test("Commercial Manager / Staff: khách đội mình, 7 tab; chỉ Manager tạo được", () => {
   const m = viewer(limited("manager"));
   const s = viewer(limited("staff"));
   assert.equal(m.kind, "manager");
@@ -57,8 +61,8 @@ test("Commercial Manager / Staff: khách đội mình, 6 tab; chỉ Manager tạ
   assert.ok(m.canCreate && m.canManage);
   assert.equal(s.canCreate, false);
   assert.equal(s.canManage, false);
-  assert.equal(visibleClientsTabs(m).length, 6);
-  assert.equal(visibleClientsTabs(s).length, 6);
+  assert.equal(visibleClientsTabs(m).length, 7);
+  assert.equal(visibleClientsTabs(s).length, 7);
 });
 
 test("People / bot không tạo; People không có tab nào", () => {
@@ -83,6 +87,8 @@ test("link tab: Danh sách không ?tab; khách đang chọn chỉ đi kèm Tổn
   assert.equal(clientsTabHref("s1", "overview", "c1"), "/spaces/s1/customers?tab=overview&customer=c1");
   assert.equal(clientsTabHref("s1", "info", "c1"), "/spaces/s1/customers?tab=info&customer=c1");
   assert.equal(clientsTabHref("s1", "catalog", "c1"), "/spaces/s1/customers?tab=catalog&customer=c1");
+  // OGS-271: tab Working link cũng giữ khách đang chọn.
+  assert.equal(clientsTabHref("s1", "links", "c1"), "/spaces/s1/customers?tab=links&customer=c1");
   assert.equal(clientsTabHref("s1", "status", "c1"), "/spaces/s1/customers?tab=status");
   assert.equal(clientsTabHref("s1", "commerce", "c1"), "/spaces/s1/customers?tab=commerce");
   assert.equal(brandCreateHref("s1", "c1"), "/spaces/s1/customers/brands/new?customer=c1");
@@ -174,4 +180,51 @@ test("OGS-264: lọc Trạng thái dùng chung với ô Tìm; đang lọc khi c�
   assert.equal(isClientListFiltered({ query: "  ", status: "" }), false);
   assert.equal(isClientListFiltered({ query: "a", status: "" }), true);
   assert.equal(isClientListFiltered({ query: "", status: "INACTIVE" }), true);
+});
+
+test("OGS-299: ô Trạng thái mặc định Đang theo dõi — ẩn Ngưng hoạt động / Đã hủy; Tất cả hiện đủ", () => {
+  const rows = [
+    { name: "A", code: "CUS001", status: "INACTIVE" as const, pic: null },
+    { name: "B", code: "CUS002", status: "ACTIVE" as const, pic: null },
+    { name: "C", code: "CUS003", status: "CANCELLED" as const, pic: null },
+    { name: "D", code: "CUS004", status: "PAUSED" as const, pic: null },
+    { name: "E", code: "CUS005", status: "PITCHING" as const, pic: null },
+  ];
+  assert.equal(DEFAULT_CLIENT_LIST_STATUS, "tracking");
+  assert.deepEqual(filterClientRows(rows, { query: "", status: DEFAULT_CLIENT_LIST_STATUS }).map((r) => r.code), ["CUS002", "CUS004", "CUS005"]);
+  assert.equal(filterClientRows(rows, { query: "", status: "" }).length, 5);
+  assert.deepEqual(filterClientRows(rows, { query: "", status: "INACTIVE" }).map((r) => r.code), ["CUS001"]);
+  // Đang theo dõi tính là đang lọc (dòng "đang hiện n", Xuất Excel chỉ các khách đang hiện).
+  assert.equal(isClientListFiltered({ query: "", status: "tracking" }), true);
+  assert.equal(parseClientListStatus("tracking"), "tracking");
+  assert.equal(parseClientListStatus("PAUSED"), "PAUSED");
+  assert.equal(parseClientListStatus("la"), "");
+  assert.equal(parseClientListStatus(""), "");
+  // Chưa bấm cột nào: Ngưng hoạt động / Đã hủy xếp cuối, mỗi nhóm theo mã CUS.
+  assert.deepEqual(sortClientRows(rows, null).map((r) => r.code), ["CUS002", "CUS004", "CUS005", "CUS001", "CUS003"]);
+});
+
+test("OGS-299: bấm tiêu đề cột — lần 1 tăng, lần 2 giảm; ô trống (không PIC / không ngành) luôn cuối", () => {
+  assert.deepEqual(nextClientSort(null, "name"), { key: "name", dir: "asc" });
+  assert.deepEqual(nextClientSort({ key: "name", dir: "asc" }, "name"), { key: "name", dir: "desc" });
+  assert.deepEqual(nextClientSort({ key: "name", dir: "desc" }, "name"), { key: "name", dir: "asc" });
+  assert.deepEqual(nextClientSort({ key: "name", dir: "desc" }, "pic"), { key: "pic", dir: "asc" });
+  const rows = [
+    { name: "Bình Minh", code: "CUS001", status: "CANCELLED" as const, pic: { id: "p1", name: "Lan" }, industries: [], brandCount: 2, runningProjectCount: 0 },
+    { name: "an phát", code: "CUS002", status: "ACTIVE" as const, pic: null, industries: ["FMCG"], brandCount: 0, runningProjectCount: 3 },
+    { name: "Đông Á", code: "CUS003", status: "PITCHING" as const, pic: { id: "p2", name: "Anh" }, industries: ["Bán lẻ", "FMCG"], brandCount: 1, runningProjectCount: 1 },
+  ];
+  const codes = (sort: Parameters<typeof sortClientRows>[1]) => sortClientRows(rows, sort).map((r) => r.code);
+  assert.deepEqual(codes({ key: "name", dir: "asc" }), ["CUS002", "CUS001", "CUS003"]);
+  assert.deepEqual(codes({ key: "name", dir: "desc" }), ["CUS003", "CUS001", "CUS002"]);
+  // Trạng thái theo thứ tự Đang chào → Đang hoạt động → … → Đã hủy.
+  assert.deepEqual(codes({ key: "status", dir: "asc" }), ["CUS003", "CUS002", "CUS001"]);
+  assert.deepEqual(codes({ key: "status", dir: "desc" }), ["CUS001", "CUS002", "CUS003"]);
+  assert.deepEqual(codes({ key: "pic", dir: "asc" }), ["CUS003", "CUS001", "CUS002"]);
+  assert.deepEqual(codes({ key: "pic", dir: "desc" }), ["CUS001", "CUS003", "CUS002"]);
+  assert.deepEqual(codes({ key: "industry", dir: "asc" }), ["CUS003", "CUS002", "CUS001"]);
+  assert.deepEqual(codes({ key: "brands", dir: "desc" }), ["CUS001", "CUS003", "CUS002"]);
+  assert.deepEqual(codes({ key: "projects", dir: "asc" }), ["CUS001", "CUS003", "CUS002"]);
+  // Không đổi mảng gốc.
+  assert.deepEqual(rows.map((r) => r.code), ["CUS001", "CUS002", "CUS003"]);
 });

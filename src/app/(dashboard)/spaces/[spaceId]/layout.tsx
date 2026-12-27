@@ -8,7 +8,8 @@ import { SpaceTabNav } from "@/components/spaces/space-tab-nav";
 import { SpacePermissionsProvider } from "@/components/spaces/space-permissions-context";
 import { isFeedbackBoardSpaceKey } from "@/lib/feedback-space";
 import { getIntakeCounts } from "@/actions/work-item-intake";
-import { applySpaceMenuConfig, baseSpaceMenu, parseSpaceMenuConfig } from "@/lib/space-menu-model";
+import { applySpaceMenuConfig, baseSpaceMenu, effectiveSpaceMenuConfig, parseSpaceMenuConfig } from "@/lib/space-menu-model";
+import { isProjectSpaceType } from "@/lib/space-work-filter";
 import { isId } from "@/lib/ids";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { deniedRedirectHref, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
@@ -77,10 +78,15 @@ export default async function SpaceLayout({
   // tab Discovery đề xuất US bị bỏ.
   const feedbackAsDiscovery = isFeedbackBoardSpaceKey(space.key);
   // Luật loại space trước, rồi cấu hình Cài đặt → Menu (OGS-1: ẩn + thứ tự; chỉ ẩn khỏi menu, link vẫn mở được).
-  const tabs = applySpaceMenuConfig(baseSpaceMenu(space.type, feedbackAsDiscovery), parseSpaceMenuConfig(space.menuConfig));
-  // Badge tab Discovery = số US "Cần quyết định" (chỉ space SCRUM). Không cộng Tiếp theo / Để sau: các mục đó đã có
-  // quyết định "khi nào làm", badge chỉ báo việc đang chờ ai đó quyết định.
-  const intake = access && space.type === "SCRUM" && !feedbackAsDiscovery ? await getIntakeCounts(spaceId).catch(() => null) : null;
+  // OGS-284: space loại Dự án giữ thứ tự tab cố định Dự án > Lộ trình > Bảng > Danh sách (cấu hình chỉ còn ẩn / hiện).
+  const tabs = applySpaceMenuConfig(
+    baseSpaceMenu(space.type, feedbackAsDiscovery),
+    effectiveSpaceMenuConfig(space.type, parseSpaceMenuConfig(space.menuConfig)),
+  );
+  // Badge tab Discovery = số US "Cần quyết định" (chỉ space SCRUM, khi tab Discovery còn trên thanh tab — OGS-284 đã ẩn). Không cộng
+  // Tiếp theo / Để sau: các mục đó đã có quyết định "khi nào làm", badge chỉ báo việc đang chờ ai đó quyết định.
+  const hasDiscoveryTab = tabs.some((t) => t.suffix === "/discovery");
+  const intake = access && hasDiscoveryTab && space.type === "SCRUM" && !feedbackAsDiscovery ? await getIntakeCounts(spaceId).catch(() => null) : null;
   const badges: Record<string, number> = intake ? { "/discovery": intake.proposed } : {};
 
   return (
@@ -89,7 +95,7 @@ export default async function SpaceLayout({
     <div className="space-y-4 animate-fade-in">
       {/* Sub-navigation tabs */}
       {/* Không là thành viên (chỉ vào Cài đặt từ Hệ thống) → không có thanh tab việc. */}
-      {access && <SpaceTabNav spaceId={spaceId} tabs={tabs} badges={badges} />}
+      {access && <SpaceTabNav spaceId={spaceId} tabs={tabs} badges={badges} shareFilters={isProjectSpaceType(space.type)} />}
 
       {/* Page content */}
       {/* Trang cài đặt của CEO / Admin không là thành viên: không có quyền việc nào ở đây — layout settings cấp quyền cấu hình riêng. */}

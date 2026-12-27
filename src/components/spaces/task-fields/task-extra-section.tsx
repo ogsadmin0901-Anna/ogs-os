@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CustomSelect } from "@/components/custom-select";
-import { PanelSection as Section } from "@/components/panel/panel-kit";
+import { FIELD_LABEL_CLASS, PanelSection as Section } from "@/components/panel/panel-kit";
 import { PeopleMultiField } from "@/components/spaces/task-fields/people-multi-field";
 import { LinksField } from "@/components/spaces/task-fields/links-field";
 import { fromVnLocalInput, toVnLocalInput } from "@/lib/vn-datetime-input";
@@ -32,7 +32,7 @@ const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.l
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[120px_minmax(0,1fr)] items-start gap-3 py-1.5">
-      <span className="pt-2 text-[12px] font-medium text-slate-500">{label}</span>
+      <span className={`pt-2 ${FIELD_LABEL_CLASS}`}>{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );

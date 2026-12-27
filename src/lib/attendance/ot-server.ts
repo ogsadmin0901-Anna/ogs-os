@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getUserGrants } from "@/lib/rbac/can";
 import { hasPermission } from "@/lib/rbac/permission-model";
-import { parseV63Role } from "@/lib/rbac/v63-model";
+import { parseV63Role, v63RolesWith } from "@/lib/rbac/v63-model";
 import { departmentPathOf } from "@/lib/hr/org-model";
 import { countLateCheckIns, currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
 import { humanUserWhere } from "@/lib/system-users";
@@ -126,7 +126,8 @@ async function assertHasManager(userId: string): Promise<void> {
     const count = await db.user.count({
       where: {
         id: { not: userId },
-        v63Role: "mgr",
+        // OGS-272: gồm mã cũ salesops (đã bỏ, tính như Manager) khi chưa chạy SQL đổi vai.
+        v63Role: { in: v63RolesWith("mgr") },
         locked: false,
         OR: [{ teamId: team.id }, ...(team.managerId ? [{ id: team.managerId }] : [])],
       },

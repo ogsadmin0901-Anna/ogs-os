@@ -41,6 +41,7 @@ import { HelpPopover, type TileHelp } from "@/components/crm/lead-report/help-po
 import { StatusChip } from "@/components/crm/status-chip";
 import { EmptyOptionAvatar, personOption } from "@/components/ui/person-option";
 import { useTranslations } from "next-intl";
+import { COMPANY_START_DATE } from "@/lib/company-start";
 
 // Bảng tổng quan khách hàng (dashboard Lead) — docs/specs/CRM-lead-dashboard.md 7.5; OGS-100 làm gọn: 1 ô "Kỳ" (Năm / Quý / Tháng /
 // Tùy chọn) + 1 nút "Bộ lọc" (ngăn: Dịch vụ, Nguồn lead, Người khai thác, chia cột theo Tuần / Tháng) + menu "⋯" (Tải CSV). Thẻ số có
@@ -394,11 +395,11 @@ function CustomRange({ from, to, today, onApply, onCancel }: { from: string; to:
     <div className="grid grid-cols-2 items-end gap-2 rounded-[var(--os-radius-lg)] border border-[var(--os-line)] bg-white p-3 sm:flex sm:flex-wrap">
       <label htmlFor={`${uid}-from`} className="min-w-0 text-[12px] font-medium text-slate-600">
         {t("tuNgay")}
-        <input id={`${uid}-from`} type="date" value={a} max={today} onChange={(e) => setA(e.target.value)} className={cn(input, "mt-1 block")} />
+        <input id={`${uid}-from`} type="date" value={a} min={COMPANY_START_DATE} max={today} onChange={(e) => setA(e.target.value)} className={cn(input, "mt-1 block")} />
       </label>
       <label htmlFor={`${uid}-to`} className="min-w-0 text-[12px] font-medium text-slate-600">
         {t("denNgay")}
-        <input id={`${uid}-to`} type="date" value={b} min={a || undefined} max={today} onChange={(e) => setB(e.target.value)} className={cn(input, "mt-1 block")} />
+        <input id={`${uid}-to`} type="date" value={b} min={a || COMPANY_START_DATE} max={today} onChange={(e) => setB(e.target.value)} className={cn(input, "mt-1 block")} />
       </label>
       <div className="col-span-2 flex items-center gap-2 sm:col-span-1">
         <button type="button" disabled={!valid} onClick={() => onApply(a, b)} className="os-btn os-btn-sm os-btn-primary">

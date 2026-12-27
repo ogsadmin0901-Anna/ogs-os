@@ -16,6 +16,7 @@ import {
   pickTodayTasks,
   rankHomeCustomers,
   sectionOk,
+  showBrandNmvCard,
   type HomeNotice,
   type ManagerStaffHome,
   type TaskEntryLike,
@@ -265,4 +266,11 @@ test("homeApiDto: thẻ lỗi chỉ báo lỗi thẻ đó, thẻ khác vẫn có
   assert.equal(dto.onboarding.status, "ok");
   assert.ok(dto.tasks.status === "ok");
   assert.deepEqual(Object.keys(dto.tasks.data[0]).sort(), [...HOME_FIELDS.task].sort());
+});
+
+test("OGS-293: thẻ Mục tiêu NMV ẩn khi không có Nhãn và người xem không nhập được mục tiêu", () => {
+  assert.equal(showBrandNmvCard(sectionOk([]), false), false);
+  assert.equal(showBrandNmvCard(sectionOk([]), true), true, "Manager / Staff vẫn thấy thẻ trống");
+  assert.equal(showBrandNmvCard(sectionOk([{ brandId: "b1" }]), false), true, "có Nhãn thì vẫn hiện");
+  assert.equal(showBrandNmvCard(SECTION_ERROR, false), true, "thẻ lỗi vẫn hiện để Thử lại");
 });

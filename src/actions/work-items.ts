@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { parentCloseOffer } from "@/lib/parent-close";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
+import { canViewGoalsUser } from "@/lib/goal-access";
 import { assertResolveGate, BUG_TYPE_NAME_FILTER } from "@/lib/bug-rules";
 import { ActionError } from "@/lib/action-error";
 import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
@@ -270,8 +271,14 @@ export async function getWorkItems(filters?: {
     },
     orderBy: { backlogOrder: "asc" },
   });
+  // OGS-267: goal của epic chỉ CEO thấy — người khác không nhận tên goal.
+  const canViewGoals = await canViewGoalsUser(session.user.id);
   // `workStage` (không phải `stage` — tên đó là bước pipeline CRM của deal).
-  return rows.map(({ labels, merges, ...row }) => ({ ...row, workStage: stageOfRow({ status: row.status, labels, merges }) }));
+  return rows.map(({ labels, merges, ...row }) => ({
+    ...row,
+    goal: canViewGoals ? row.goal : null,
+    workStage: stageOfRow({ status: row.status, labels, merges }),
+  }));
 }
 
 /**
@@ -312,6 +319,8 @@ export async function getWorkItem(id: string) {
       assignee: { select: { id: true, name: true, avatarUrl: true } },
       reporter: { select: { id: true, name: true, avatarUrl: true } },
       manager: { select: { id: true, name: true, avatarUrl: true } },
+      // OGS-311: người trong OS đang được chờ (tên hiện tại; bị xoá → dùng tên đã lưu waitingForName).
+      waitingForUser: { select: { id: true, name: true } },
       sprint: { select: { id: true, name: true } },
       release: { select: { id: true, name: true } },
       workItemType: { select: { id: true, name: true, icon: true, color: true } },
@@ -365,7 +374,7 @@ export async function getWorkItem(id: string) {
   });
   if (!item) return null;
   // OGS-132: ngữ cảnh "form gọn" (Task của staff / space Clients) cho mọi màn mở panel — lib/work-item-compact-form-model.ts.
-  const [space, agentIds, freelancers, collaborators, customerOpenable] = await Promise.all([
+  const [space, agentIds, freelancers, collaborators, customerOpenable, canViewGoals] = await Promise.all([
     item.spaceId ? db.space.findUnique({ where: { id: item.spaceId }, select: { type: true, key: true } }) : null,
     getAgentUserIds(),
     // OGS-145: freelancer làm Người phối hợp (kể cả đã ẩn — việc cũ vẫn hiện tên).
@@ -376,6 +385,8 @@ export async function getWorkItem(id: string) {
       : Promise.resolve([]),
     // OGS-174: việc của khách ngoài phạm vi (Staff được giao việc của khách team khác) → panel chỉ hiện ngữ cảnh tối thiểu.
     customerOpenableOf(session, item.id, item.customerId),
+    // OGS-267: goal của epic (ô Goal + lịch sử đổi goal) chỉ CEO thấy.
+    canViewGoalsUser(session.user.id),
   ]);
   const compactContext: WorkItemCompactContext = {
     spaceType: space?.type ?? null,
@@ -385,9 +396,11 @@ export async function getWorkItem(id: string) {
     viewerIsSystemAdmin: isSystemAdmin(session),
   };
   // OGS-175: chỉ người tạo thấy / đổi ô "Riêng tư" trên panel.
-  const extra = { compactContext, freelancers, collaborators, customerOpenable, viewerIsCreator: item.reporterId === session.user.id };
+  const extra = { compactContext, freelancers, collaborators, customerOpenable, viewerIsCreator: item.reporterId === session.user.id, canViewGoals };
+  // OGS-267: không phải CEO → bỏ goal + dòng lịch sử đổi goal (tên goal) ngay ở máy chủ.
+  const goalSafe = canViewGoals ? item : { ...item, goal: null, activities: item.activities.filter((a) => a.field !== "goal") };
   // OGS-174 mục 7: khách ngoài phạm vi → bỏ trường Deal / tài chính ngay ở máy chủ (không chỉ ẩn ở giao diện).
-  const shown = customerOpenable ? item : withMinimalCustomerContext(item);
+  const shown = customerOpenable ? goalSafe : withMinimalCustomerContext(goalSafe);
   if (!shown.parent) return { ...shown, ...extra };
   // Item cha bị security level ẩn với người xem → không lộ tiêu đề.
   const parentVisible = await db.workItem.count({ where: { AND: [{ id: shown.parent.id }, readable] } });
@@ -522,7 +535,7 @@ async function workItemUpdateData(
     // undefined = không gửi → không ghi đè (lưu qua mobile / API agent giữ nguyên freelancer).
     assertFreelancerIds(patch.freelancerIds, people?.freelancerIds ?? []),
     // OGS-145: space không phải OGS → không chọn Agent MỚI làm Người làm / Người phối hợp.
-    assertNoNewAgents(spaceId, [...(patch.collaboratorIds ?? []), assigneeId], [...(people?.collaboratorIds ?? []), item.assigneeId]),
+    assertNoNewAgents(spaceId, [...(patch.collaboratorIds ?? []), assigneeId], [...(people?.collaboratorIds ?? []), item.assigneeId], session),
   ]);
   // OGS-148: việc HR & FIN không giao cho bot AI; Kỳ / Nhóm / Link tài liệu chỉ ở space HR & FIN (định dạng kiểm ở hrFinFieldsData).
   await assertNoAgentOnHrFin(spaceId, [assigneeId, reviewerId]);
@@ -913,7 +926,8 @@ async function applyWorkItemUpdate(
   }
 
   // OGS-180: thông báo mặc định ở mọi space — đổi người làm → người làm mới; vào Chờ duyệt / đổi người duyệt khi đang Chờ duyệt → người
-  // duyệt. Người đã nhận không nhận thêm thông báo của luật space cho cùng lần lưu (skipUserIds).
+  // duyệt (OGS-301: việc Tài chính / Nhân sự chờ thẳng CEO → mọi CEO). Người đã nhận không nhận thêm thông báo của luật space cho cùng lần
+  // lưu (skipUserIds).
   const notified =
     item.intake === "ACCEPTED"
       ? await notifyTaskChange({
@@ -1161,7 +1175,7 @@ export async function createSubItem(data: { title: string; workItemId: string; a
   const parent = await assertWorkItemAccess(session, input.workItemId, "edit");
   const title = normalizeWorkItemTitle(input.title);
   const assigneeId = (await assertOptionalSpaceMemberUser(parent.spaceId, input.assigneeId, "Người được giao")) ?? null;
-  await assertNoNewAgents(parent.spaceId, [assigneeId], []); // OGS-145: Agent chỉ ở space OGS.
+  await assertNoNewAgents(parent.spaceId, [assigneeId], [], session); // OGS-145: Agent chỉ ở space OGS.
   // Người phụ trách: gửi kèm thắng; không gửi → người tạo: PIC là người → PIC, bot / trống → người tạo; bot tạo → PIC dự án / việc cha.
   const managerId = await managerForCreate(session, {
     spaceId: parent.spaceId,
@@ -1207,7 +1221,7 @@ export async function updateSubItem(id: string, data: Record<string, unknown>) {
     assertOptionalSpaceMemberUser(workItem.spaceId, patch.assigneeId, "Người được giao"),
     assertOptionalSpaceMemberUser(workItem.spaceId, patch.reporterId, "Người báo cáo"),
   ]);
-  await assertNoNewAgents(workItem.spaceId, [assigneeId], [subtask.assigneeId]); // OGS-145: Agent chỉ ở space OGS.
+  await assertNoNewAgents(workItem.spaceId, [assigneeId], [subtask.assigneeId], session); // OGS-145: Agent chỉ ở space OGS.
   const managerId = await managerForUpdate(session, {
     spaceId: workItem.spaceId,
     typeName: null,

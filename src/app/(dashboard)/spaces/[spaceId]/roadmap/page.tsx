@@ -1,4 +1,6 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { canAccessSpace } from "@/lib/authz";
+import { isProjectSpaceType, legacyWorkRedirect, withSharedParams } from "@/lib/space-work-filter";
 import { ProductRoadmap } from "@/components/roadmap/product-roadmap";
 import { getSpaceRoadmapScope } from "@/lib/product-roadmap-access";
 import { parseProductKey } from "@/lib/product-roadmap-filters";
@@ -21,7 +23,19 @@ export default async function SpaceRoadmapPage({
 }) {
   const [{ spaceId }, sp, session] = await Promise.all([params, searchParams, requireAuth()]);
   const scope = await getSpaceRoadmapScope(session, spaceId);
-  if (!scope) notFound();
+  if (!scope) {
+    // OGS-284: space Dự án không phải Scrum — tab Lộ trình là trang Dòng thời gian (/timeline), giữ lọc chung.
+    if (await canAccessSpace(session, spaceId)) {
+      const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
+      if (space && space.type !== "SCRUM" && isProjectSpaceType(space.type)) {
+        redirect(withSharedParams(`/spaces/${spaceId}/timeline`, sp));
+      }
+    }
+    notFound();
+  }
+  // OGS-284: link có tham số cũ (?scope=, ?pic=…) → tham số lọc chung của khu Dự án & Công việc.
+  const legacy = legacyWorkRedirect(`/spaces/${spaceId}/roadmap`, sp);
+  if (legacy) redirect(legacy);
   const [data, me] = await Promise.all([
     loadSpaceRoadmap(scope, parseProductKey(sp.product)),
     db.user.findUnique({ where: { id: session.user.id }, select: { avatarUrl: true } }),

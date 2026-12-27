@@ -8,6 +8,8 @@ import {
   assignNotice,
   assignRecipient,
   CHAT_TYPES,
+  chunkIds,
+  combineItemFilters,
   DUE_TYPES,
   groupEnabled,
   groupNotificationsByDay,
@@ -16,13 +18,13 @@ import {
   notificationContext,
   notificationGroupOf,
   notificationItemWhere,
+  notificationItemsInWhere,
   NOTIFICATION_SETTINGS_MSG,
   parseGroupParam,
   parseLimitParam,
   parsePageFilter,
   parseSettingsPatch,
   reviewNotice,
-  reviewRecipient,
   toNotificationApi,
   toSettingsApi,
   workItemIdFromLink,
@@ -124,17 +126,6 @@ test("giao việc: báo người làm mới, tự giao cho mình / không đổi
   assert.equal(assignRecipient({ actorId: "a", prevAssigneeId: null, nextAssigneeId: "a" }), null);
   assert.equal(assignRecipient({ actorId: "a", prevAssigneeId: "b", nextAssigneeId: "b" }), null);
   assert.equal(assignRecipient({ actorId: "a", prevAssigneeId: "b", nextAssigneeId: null }), null);
-});
-
-test("đến lượt duyệt: vào Chờ duyệt hoặc đổi người duyệt khi đang Chờ duyệt (AC2)", () => {
-  const base = { actorId: "a", prevStatus: "IN_PROGRESS", nextStatus: "IN_REVIEW", prevReviewerId: "b", nextReviewerId: "b" };
-  assert.equal(reviewRecipient(base), "b");
-  assert.equal(reviewRecipient({ ...base, prevStatus: null }), "b");
-  assert.equal(reviewRecipient({ ...base, prevStatus: "IN_REVIEW" }), null);
-  assert.equal(reviewRecipient({ ...base, prevStatus: "IN_REVIEW", nextReviewerId: "c" }), "c");
-  assert.equal(reviewRecipient({ ...base, nextReviewerId: "a" }), null);
-  assert.equal(reviewRecipient({ ...base, nextReviewerId: null }), null);
-  assert.equal(reviewRecipient({ ...base, nextStatus: "DONE" }), null);
 });
 
 test("chữ thông báo giao việc / duyệt", () => {
@@ -257,4 +248,39 @@ test("OGS-254 AC1/AC4: trang bỏ khung hẹp + bỏ 'Xoá đã đọc'; chuông
   const vi = JSON.parse(read("messages/vi.json"));
   assert.equal(vi.components.notifications.notificationGroupFilter.nhom.approve, "Phê duyệt");
   assert.equal(vi.app.dashboard.notifications.page.moTa, "Chuông trong app. Push điện thoại là tùy chọn.");
+});
+
+test("OGS-291: lọc thông báo theo danh sách việc còn xem được (tìm trước id, không câu con theo từng thông báo)", () => {
+  // Gộp điều kiện trên việc: bỏ phần rỗng / null; không còn gì → null (không lọc theo việc).
+  assert.equal(combineItemFilters([null, {}, undefined]), null);
+  assert.deepEqual(combineItemFilters([{ spaceId: { notIn: ["s1"] } }, null]), { spaceId: { notIn: ["s1"] } });
+  assert.deepEqual(combineItemFilters([{ assigneeId: "u" }, { reporterId: "u" }]), { AND: [{ assigneeId: "u" }, { reporterId: "u" }] });
+  // Không việc nào còn xem được → chỉ giữ thông báo không gắn việc.
+  assert.deepEqual(notificationItemsInWhere([]), { workItemId: null });
+  assert.deepEqual(notificationItemsInWhere(["w1", "w2"]), { OR: [{ workItemId: null }, { workItemId: { in: ["w1", "w2"] } }] });
+  assert.deepEqual(chunkIds([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+  assert.deepEqual(chunkIds([], 2), []);
+  // Admin thấy hết → itemVisibleWhere rỗng → không cần lọc theo việc.
+  const admin: NotificationViewer = { userId: "a", isAdmin: true, isBot: false, managedSpaceIds: [] };
+  assert.equal(combineItemFilters([itemVisibleWhere(admin), null]), null);
+  // Luật ẩn theo quyền giữ nguyên: người thường vẫn lọc đúng điều kiện itemVisibleWhere cũ.
+  const staff: NotificationViewer = { userId: "u", isAdmin: false, isBot: false, managedSpaceIds: [] };
+  assert.deepEqual(combineItemFilters([itemVisibleWhere(staff)]), itemVisibleWhere(staff));
+});
+
+test("OGS-291: chuông, trang, API, cột Việc của tôi vẫn đọc qua 1 hàm lọc; trang Thông báo có giới hạn chờ + màn lỗi Thử lại", () => {
+  const read = (rel: string) => readFileSync(join(__dirname, "..", "..", "..", rel), "utf8");
+  const vis = read("src/lib/notification-visibility.ts");
+  assert.match(vis, /notificationWorkItemWhereFor\(reader\.id, reader\.role\)/);
+  assert.match(vis, /notificationItemsInWhere\(await visibleItemIdsOf\(reader\.id, itemFilter\)\)/);
+  assert.match(vis, /where: \{ userId, workItemId: \{ not: null \} \}/);
+  const page = read("src/app/(dashboard)/notifications/page.tsx");
+  assert.match(page, /withTimeout\(/);
+  assert.match(read("src/app/(dashboard)/notifications/error.tsx"), /onRetry/);
+  assert.match(read("src/app/(dashboard)/notifications/loading.tsx"), /onRetry/);
+});
+
+test("OGS-311: follow-up việc đang chờ thuộc nhóm due (ngoài bảng file SQL OGS-180)", () => {
+  assert.equal(notificationGroupOf("waiting_follow_up"), "due");
+  assert.equal(DUE_TYPES.includes("waiting_follow_up"), false);
 });

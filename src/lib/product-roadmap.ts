@@ -115,7 +115,7 @@ export function roadmapCardMatcher(f: RoadmapFilters): (card: RoadmapCard) => bo
     (text(card.epic) || card.children.some(text)) && (person(card.epic) || card.children.some(person));
 }
 
-/** Không có quyền goals.view → hàng theo goal tự chuyển sang không nhóm. */
+/** Không được xem Goals (OGS-267: chỉ CEO) → hàng theo goal tự chuyển sang không nhóm. */
 export function effectiveGroup(group: RoadmapGroup, canViewGoals: boolean): RoadmapGroup {
   return group === "goal" && !canViewGoals ? "none" : group;
 }

@@ -10,6 +10,7 @@ import { EmptyOptionAvatar, personOption, type PersonOptionSource } from "@/comp
 import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, MODAL_TEXTAREA, ModalField } from "@/components/goals/goal-modal";
 import { useFormat } from "@/components/i18n/use-format";
 import { DealStatusBadge } from "@/components/crm/deals/deal-format";
+import { useProfileStatusText } from "@/components/crm/use-profile-status-text";
 import { defaultWonProject, WonProjectFields, type WonProjectValues } from "@/components/crm/deals/deal-won";
 import { actionErrorMessage } from "@/lib/action-error";
 import { DEAL_CURRENCIES, isValidQuoteUrl, LOSS_REASON_MAX, measureRangeError, NEXT_ACTION_MAX, QUOTE_VERSION_MAX, type DealStatus } from "@/lib/crm/deal-model";
@@ -69,6 +70,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 export function DealFormDialog({ spaceId, customerId, customerName, data, members, meId, deal, today, onClose, onSaved }: Props) {
   const tlLibText = useTranslations("common.libText");
   const t = useTranslations("components.crm.deals.dealFormDialog");
+  const statusText = useProfileStatusText(); // OGS-288: tên stage chuẩn chưa đổi → tiếng Việt
   const fmt = useFormat();
   const uid = useId();
   const f = (name: string) => `${uid}-${name}`;
@@ -101,7 +103,8 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
 
   const errors = {
     title: title.trim() ? null : t("nhapTenDeal"),
-    lossReason: status === "LOST" && !lossReason.trim() ? t("nhapLyDoMatTam", { value: stage?.name ?? "Cancel" }) : null,
+    // i18n-ignore — "Cancel" là tên stage gốc (dữ liệu); statusText đổi ra chữ hiển thị (Đã hủy).
+    lossReason: status === "LOST" && !lossReason.trim() ? t("nhapLyDoMatTam", { value: statusText(stage?.name ?? "Cancel") }) : null,
     measure: measureRangeError(measureFrom || null, measureTo || null),
     quoteUrl: quoteUrl.trim() && !isValidQuoteUrl(quoteUrl.trim()) ? tlLibText("QUOTE_URL_ERROR") : null,
     wonStart: createsProject && !wonProject.startDate ? t("chonNgayBatDau") : null,
@@ -254,7 +257,7 @@ export function DealFormDialog({ spaceId, customerId, customerName, data, member
           <CustomSelect
             value={stageId}
             onChange={setStageId}
-            options={data.stages.length ? data.stages.map((s) => ({ value: s.id, label: s.name })) : [{ value: "", label: emptyLabel }]}
+            options={data.stages.length ? data.stages.map((s) => ({ value: s.id, label: statusText(s.name) })) : [{ value: "", label: emptyLabel }]}
             aria-labelledby={f("stage")}
           />
         </ModalField>

@@ -29,7 +29,7 @@ import { DesktopNotifyBanner } from "@/components/notifications/desktop-notify-b
 import { TabTitleBadge } from "@/components/notifications/tab-title-badge";
 import { ensureChatPubSub } from "@/lib/chat-pubsub";
 import { loadMyMenu } from "@/lib/menu/menu-server";
-import { ADMIN_ONLY_PERM, resolveMenu } from "@/lib/menu/menu-layout";
+import { ADMIN_ONLY_PERM, GOALS_VIEWER_PERM, PRODUCTS_VIEWER_PERM, resolveMenu } from "@/lib/menu/menu-layout";
 import { getTranslations } from "next-intl/server";
 import type { ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { ensureCompanyHubSeeded } from "@/lib/company-hub/hub-access";
@@ -108,7 +108,16 @@ export default async function DashboardLayout({
   const permKeys = new Set<string>(shellNav.permissions);
   const isAdmin = shellNav.isAdmin;
   // Mục chỉ admin (Cài đặt giao diện — OGS-9) không có key trong catalog quyền → kiểm riêng.
-  const canSee = (perm: string) => (perm === ADMIN_ONLY_PERM ? isAdmin : permKeys.has(perm));
+  // OGS-267: mục Goals chỉ người được xem Goals (CEO có goals.view — loadShellNav tính bằng canViewGoalsUser); mục Product line tương tự
+  // (CEO có products.view — canViewProductsUser).
+  const canSee = (perm: string) =>
+    perm === ADMIN_ONLY_PERM
+      ? isAdmin
+      : perm === GOALS_VIEWER_PERM
+        ? shellNav.goalsViewer
+        : perm === PRODUCTS_VIEWER_PERM
+          ? shellNav.productsViewer
+          : permKeys.has(perm);
   const navItems = shellNav.navItems;
   // Menu người dùng = menu cũ (bố cục profile + quyền), bỏ mục đã có trên sidebar (Nhân sự → 06, Tổng quan CEO → 03).
   // OGS-166: người có vai trò V6.3 bỏ thêm mọi trang đã có trong menu V6.3 (Lịch, Thông báo…); người dùng cũ giữ nguyên như trước.

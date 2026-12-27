@@ -37,7 +37,7 @@ const DENIED: Account[] = [
   acc("quyền riêng modulemap.view", { keys: new Set(["modulemap.view"]) }),
   acc("vai V6.3 khác có datahub.view", { v63Role: "fin", keys: new Set(["datahub.view", "modulemap.view"]) }),
   acc("vai gộp Tài chính & Nhân sự", { v63Role: "finppl", keys: new Set(["datahub.view"]) }),
-  acc("vai gộp Sales & Operation", { v63Role: "salesops" }),
+  acc("vai đã bỏ Kinh doanh & Vận hành (OGS-272 — tính như Quản lý kinh doanh)", { v63Role: "salesops" }),
   acc("người chưa có vai V6.3", {}),
   acc("vai cũ CEO (role ceo, chưa có vai V6.3)", { keys: new Set(["datahub.view", "modulemap.view", "ceo.view"]) }),
   // Bot: getUserGrants trả v63Role = null cho enum SYSTEM — kể cả khi cột bị ghi tay; ở đây giả cột vẫn là "ceo" để chắc không lọt.
@@ -93,7 +93,7 @@ test("AC4: menu cũ ẩn mục Hệ thống khi không phải CEO; menu Account 
     assert.equal(keys.includes("data-hub"), a === CEO, a.name);
   }
   assert.ok(accountMenuItems("ceo").includes("company-settings"));
-  for (const role of ["mgr", "staff", "fin", "ppl", "finppl", "salesops", null] as const) {
+  for (const role of ["mgr", "staff", "fin", "ppl", "finppl", null] as const) {
     assert.equal(accountMenuItems(role).includes("company-settings"), false, String(role));
   }
 });

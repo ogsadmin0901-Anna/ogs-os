@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db, dbUnscoped } from "@/lib/db";
 import { workItemIdsInLink } from "@/lib/private-work-model";
 import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { queueNotificationWebPush } from "@/lib/push/web-push";
 import { isGroupEnabledFor, recipientViewer, viewerSeesItem } from "@/lib/notifications/notification-access";
 import {
   NOTIFICATION_GROUPS,
@@ -21,6 +22,8 @@ import {
 //  - người nhận tắt nhóm (assign / due / chat) ở Hồ sơ → không tạo;
 //  - thông báo về 1 việc (truyền `workItemId`, hoặc link dạng /spaces/<space>/work-items/<id>): người nhận không còn xem được việc
 //    (dự án Riêng tư, space HR & FIN) → không tạo; tự điền `context` "Tên space · mã việc" nếu nơi gọi không truyền.
+// OGS-266: ghi xong thì xếp lịch đẩy Web Push lên điện thoại (chỉ loại giao việc / hạn / duyệt / yêu cầu sửa / góp ý — lib/push/web-push.ts).
+//  Nơi gọi prepareNotification rồi tự ghi (vd nhắc hạn) phải tự gọi queueNotificationWebPush sau khi ghi.
 
 /** Link nội bộ: đường dẫn tương đối bắt đầu bằng "/" (không phải "//host" hay "/\host" — chặn chuyển hướng ra ngoài). */
 const INTERNAL_LINK = /^\/(?![/\\])/;
@@ -90,7 +93,9 @@ export async function prepareNotification(input: NotificationInput): Promise<Pre
 export async function createNotification(input: NotificationInput) {
   const data = await prepareNotification(input);
   if (!data) return null;
-  return db.notification.create({ data });
+  const created = await db.notification.create({ data });
+  queueNotificationWebPush([created]);
+  return created;
 }
 
 /** Ghi nhiều thông báo (mỗi dòng qua cùng luật lọc). Trả số dòng đã ghi. */
@@ -102,6 +107,7 @@ export async function createNotifications(inputs: readonly NotificationInput[]):
   }
   if (rows.length === 0) return 0;
   const { count } = await db.notification.createMany({ data: rows });
+  queueNotificationWebPush(rows);
   return count;
 }
 
@@ -125,9 +131,12 @@ export async function createOrMergeNotification(input: NotificationInput, merge:
     orderBy: { createdAt: "desc" },
     select: { id: true },
   });
-  if (!recent) return db.notification.create({ data });
-  return db.notification.update({
-    where: { id: recent.id },
-    data: { message: data.message, link: data.link, context: data.context, workItemId: data.workItemId, createdAt: new Date() },
-  });
+  const saved = recent
+    ? await db.notification.update({
+        where: { id: recent.id },
+        data: { message: data.message, link: data.link, context: data.context, workItemId: data.workItemId, createdAt: new Date() },
+      })
+    : await db.notification.create({ data });
+  queueNotificationWebPush([saved]);
+  return saved;
 }

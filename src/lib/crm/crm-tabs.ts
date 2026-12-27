@@ -48,7 +48,8 @@ export const CRM_MENU_ITEMS: readonly CrmMenuItem[] = [
   { key: "customers", label: "Khách hàng", group: "customers", webPath: "/customers", native: true },
   // OGS-237: bỏ mục Chiến dịch (khớp thanh tab Web).
   { key: "timeline", label: "Timeline", group: "customers", webPath: "/timeline", native: false },
-  { key: "pipeline", label: "Pipeline", group: "sales", webPath: "/pipeline", native: true },
+  // OGS-276: tên hiển thị "Tình trạng KH" (đường dẫn /pipeline giữ nguyên).
+  { key: "pipeline", label: "Tình trạng KH", group: "sales", webPath: "/pipeline", native: true },
   { key: "sheets", label: "Sheets", group: "sales", webPath: "/sheets", native: false },
   { key: "backlog", label: "Backlog", group: "other", webPath: "", native: false },
   // Dashboard = Khai thác KH (dashboard lead) + biểu đồ công việc.

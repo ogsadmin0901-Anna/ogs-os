@@ -36,8 +36,8 @@ async function callApi<T>(url: string, init: RequestInit | undefined, fallback: 
 
 const itemPath = (id: string) => `/api/v1/approvals/${encodeURIComponent(id)}`;
 
-/** Danh sách chờ duyệt của người xem + thao tác Duyệt / Trả sửa. */
-function useMyApprovals(fallbackError: string) {
+/** Danh sách chờ duyệt của người xem + thao tác Duyệt / Trả sửa. `enabled` = false → không gọi API (người không có quyền duyệt). */
+export function useMyApprovals(fallbackError: string, enabled = true) {
   const [state, setState] = useState<ListState>({ status: "loading" });
   const requestRef = useRef(0);
   const load = useCallback(
@@ -58,14 +58,16 @@ function useMyApprovals(fallbackError: string) {
     [fallbackError],
   );
   useEffect(() => {
-    load();
-  }, [load]);
+    if (enabled) load();
+  }, [load, enabled]);
   /** Bỏ dòng vừa xử lý xong ngay (số giảm 1) rồi tải lại lặng lẽ. */
   const remove = useCallback((id: string) => {
     setState((s) => (s.status === "ready" ? { status: "ready", ...withoutItem(s, id) } : s));
   }, []);
   return { state, load, remove };
 }
+
+export type MyApprovalsState = ReturnType<typeof useMyApprovals>;
 
 // ---------- Hộp Trả sửa ----------
 
@@ -233,41 +235,17 @@ function ApprovalRow({
 
 // ---------- Nút + danh sách ----------
 
-export function MyApprovalsButton({ variant = "desktop" }: { variant?: "desktop" | "mobile" }) {
+/**
+ * Phần thân danh sách chờ duyệt (nhóm + dòng + Duyệt / Trả sửa) — dùng trong bảng của nút và ở chip "Chờ tôi duyệt" của Việc của tôi trên
+ * điện thoại (OGS-278). `approvals` = kết quả useMyApprovals của màn cha (số trên chip / nút dùng chung).
+ */
+export function MyApprovalsBody({ approvals }: { approvals: MyApprovalsState }) {
   const t = useTranslations("components.approvals.myApprovals");
   const fallbackError = t("loiChung");
-  const { state, load, remove } = useMyApprovals(t("khongTaiDuoc"));
-  const [open, setOpen] = useState(false);
+  const { state, load, remove } = approvals;
   const [busy, setBusy] = useState<{ id: string; action: "approve" | "changes" } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [returning, setReturning] = useState<ApprovalItem | null>(null);
-  const panelId = useId();
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const mobile = variant === "mobile";
-
-  // Máy tính: bấm ra ngoài / Esc → đóng bảng nổi (hộp Trả sửa đang mở thì để hộp xử lý Esc).
-  useEffect(() => {
-    if (!open || mobile) return;
-    const onDown = (e: MouseEvent) => {
-      if (returning) return;
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !returning && !e.defaultPrevented) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, mobile, returning]);
-
-  // Mở lại → tải lại lặng lẽ (số + danh sách mới nhất), giữ danh sách đang có trong lúc tải.
-  const toggle = () => {
-    if (!open && state.status !== "loading") load(true);
-    setOpen(!open);
-  };
 
   const fail = (item: ApprovalItem, err: unknown) => {
     const message = err instanceof Error && err.message ? err.message : fallbackError;
@@ -314,7 +292,6 @@ export function MyApprovalsButton({ variant = "desktop" }: { variant?: "desktop"
     }
   };
 
-  const count = state.status === "ready" ? state.count : null;
   const groups = state.status === "ready" ? groupApprovalItems(state.items) : [];
 
   let body;
@@ -346,6 +323,58 @@ export function MyApprovalsButton({ variant = "desktop" }: { variant?: "desktop"
         ))}
       </div>
     );
+
+  return (
+    <div data-approval-body>
+      {body}
+      {returning && (
+        <RequestChangesDialog
+          item={returning}
+          busy={busy?.id === returning.id && busy.action === "changes"}
+          onSubmit={(reason) => requestChanges(returning, reason)}
+          onCancel={() => setReturning(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export function MyApprovalsButton({ variant = "desktop" }: { variant?: "desktop" | "mobile" }) {
+  const t = useTranslations("components.approvals.myApprovals");
+  const approvals = useMyApprovals(t("khongTaiDuoc"));
+  const { state, load } = approvals;
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const mobile = variant === "mobile";
+
+  // Máy tính: bấm ra ngoài / Esc → đóng bảng nổi (hộp Trả sửa đang mở thì để hộp xử lý Esc — hộp là dialog portal ngoài nút).
+  useEffect(() => {
+    if (!open || mobile) return;
+    const inDialog = (target: EventTarget | null) => target instanceof Element && target.closest("[data-approval-return-dialog]") !== null;
+    const dialogOpen = () => document.querySelector("[data-approval-return-dialog]") !== null;
+    const onDown = (e: MouseEvent) => {
+      if (dialogOpen() || inDialog(e.target)) return;
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !dialogOpen() && !e.defaultPrevented) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, mobile]);
+
+  // Mở lại → tải lại lặng lẽ (số + danh sách mới nhất), giữ danh sách đang có trong lúc tải.
+  const toggle = () => {
+    if (!open && state.status !== "loading") load(true);
+    setOpen(!open);
+  };
+
+  const count = state.status === "ready" ? state.count : null;
 
   const badge = (
     <span
@@ -402,16 +431,8 @@ export function MyApprovalsButton({ variant = "desktop" }: { variant?: "desktop"
               </button>
             </div>
           )}
-          {body}
+          <MyApprovalsBody approvals={approvals} />
         </div>
-      )}
-      {returning && (
-        <RequestChangesDialog
-          item={returning}
-          busy={busy?.id === returning.id && busy.action === "changes"}
-          onSubmit={(reason) => requestChanges(returning, reason)}
-          onCancel={() => setReturning(null)}
-        />
       )}
     </div>
   );

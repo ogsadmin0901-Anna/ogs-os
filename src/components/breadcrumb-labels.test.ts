@@ -48,8 +48,8 @@ test("mọi khoá nhãn có ở cả vi và en; nhãn khác nhau theo ngôn ng�
   assert.equal(routeLabels(tEn).get("hr"), "HR");
   assert.equal(routeLabels(tEn).get("org"), "Org chart");
   assert.equal(pathLabels(tVi).get("hr/roles"), "Phân quyền");
-  assert.equal(routeLabels(tVi).get("pipeline"), "Phễu bán hàng");
-  assert.equal(routeLabels(tEn).get("pipeline"), "Pipeline");
+  assert.equal(routeLabels(tVi).get("pipeline"), "Tình trạng KH");
+  assert.equal(routeLabels(tEn).get("pipeline"), "Status");
   assert.equal(routeLabels(tVi).get("commerce"), "Vận hành thương mại");
   assert.equal(routeLabels(tVi).get("ads"), "Quảng cáo trả phí");
   assert.equal(pathLabels(tVi).get("company-hub/info"), "Thông tin công ty");

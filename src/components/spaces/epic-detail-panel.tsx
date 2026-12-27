@@ -52,6 +52,8 @@ interface Epic {
   epicOutput?: string | null; deliveryDate?: Date | string | null;
   product: { id: string; name: string } | null;
   goal: { id: string; title: string } | null;
+  /** OGS-267: người xem được xem Goals (chỉ CEO — getEpic). false → ẩn ô Goal. */
+  canViewGoals?: boolean;
   assignee: { id: string; name: string } | null;
   // Cột scalar (getEpic dùng include) → biết epic có phải "của mình" (quyền "Sửa việc của mình").
   reporterId?: string | null; ownerId?: string | null;
@@ -249,10 +251,12 @@ export function EpicDetailPanel({ epic, members, products, spaceId, projectEdito
           <Row label={t("product")} cellClass={COLOR_CLASS.product}>
             <CustomSelect value={productId} onChange={onProductChange} placeholder={t("none")} options={[{ value: "", label: t("none") }, ...products.map((p) => ({ value: p.id, label: p.name }))]} />
           </Row>
-          {/* Goal v2: epic gắn tối đa 1 goal — đổi tại đây (lưu ngay, server kiểm quyền sửa epic). */}
-          <Row label={t("goal")} cellClass={COLOR_CLASS.goal}>
-            <EpicGoalPicker key={epic.id} epicId={epic.id} goal={epic.goal} />
-          </Row>
+          {/* Goal v2: epic gắn tối đa 1 goal — đổi tại đây (lưu ngay, server kiểm quyền sửa epic). OGS-267: chỉ CEO thấy ô này. */}
+          {epic.canViewGoals !== false && (
+            <Row label={t("goal")} cellClass={COLOR_CLASS.goal}>
+              <EpicGoalPicker key={epic.id} epicId={epic.id} goal={epic.goal} />
+            </Row>
+          )}
           {projectFields.enabled && (
             <>
               <Row label={PROJECT_FIELD_LABEL(tWorkItemProjectFields)} cellClass={ghostClass}>{projectFields.projectField}</Row>

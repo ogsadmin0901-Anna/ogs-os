@@ -188,7 +188,7 @@ const EMPTY_FORM: BizFormValue = {
   projectIds: [],
 };
 
-/** Phần "Mục tiêu kinh doanh" ở trang chi tiết goal. Người gọi đã kiểm goals.view. null = goal không tồn tại. */
+/** Phần "Mục tiêu kinh doanh" ở trang chi tiết goal. Người gọi đã kiểm quyền xem Goals (requireGoalViewer — OGS-267: chỉ CEO). null = goal không tồn tại. */
 export async function loadGoalBizPanel(session: AuthzSession, goalId: string): Promise<GoalBizPanelData | null> {
   const [row, links, ctx] = await Promise.all([
     db.goal.findUnique({ where: { id: goalId }, select: BIZ_GOAL_SELECT }),

@@ -194,6 +194,8 @@ async function taskExtraFieldsForCreate(
   },
   /** OGS-235: người tạo không là thành viên (nhóm Tài chính ở space HR & FIN) — chính họ được nằm trong "Người được nhắc". */
   selfId: string | null = null,
+  /** Người tạo — OGS-297: chỉ CEO / Admin chọn Agent mới. */
+  viewer?: AuthSession,
 ) {
   const remind = selfId ? withoutSelf(selfId, input.remindUserIds) : { others: input.remindUserIds, hadSelf: false };
   const [collaboratorIds, remindOthers, reviewerId, freelancerIds] = await Promise.all([
@@ -201,7 +203,7 @@ async function taskExtraFieldsForCreate(
     assertSpaceMemberIds(spaceId, remind.others, "Người được nhắc"),
     assertOptionalSpaceMemberUser(spaceId, input.reviewerId, "Người duyệt"),
     assertFreelancerIds(input.freelancerIds),
-    assertNoNewAgents(spaceId, input.collaboratorIds ?? [], []),
+    assertNoNewAgents(spaceId, input.collaboratorIds ?? [], [], viewer),
   ]);
   const remindUserIds = remind.hadSelf && selfId ? [selfId, ...(remindOthers ?? [])] : remindOthers;
   return {
@@ -256,7 +258,7 @@ export async function planWorkItemCreate(
     selfId && isSelf(selfId, input.assigneeId) ? selfId : assertOptionalSpaceMemberUser(spaceId, input.assigneeId, "Người được giao"),
   ]);
   // OGS-145: Agent chỉ làm Người làm ở space OGS.
-  await assertNoNewAgents(spaceId, [assigneeId], []);
+  await assertNoNewAgents(spaceId, [assigneeId], [], session);
   // OGS-175: việc Riêng tư — người làm là người tạo hoặc trống; agent không tạo được việc Riêng tư.
   const isPrivate = input.isPrivate === true;
   const privateError = privateWriteError({
@@ -267,7 +269,7 @@ export async function planWorkItemCreate(
   });
   if (privateError) throw new ActionError(privateError);
   const typeName = await typeNameOf(typeId);
-  const extra = await taskExtraFieldsForCreate(spaceId, input, selfId);
+  const extra = await taskExtraFieldsForCreate(spaceId, input, selfId, session);
   // OGS-148: việc HR & FIN không giao cho bot AI; Kỳ / Nhóm / Link tài liệu chỉ ở space HR & FIN.
   await assertNoAgentOnHrFin(spaceId, [assigneeId, extra.reviewerId]);
   const spaceInfo = await db.space.findUnique({ where: { id: spaceId }, select: { type: true, key: true } });
@@ -412,7 +414,8 @@ export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkI
   if (item.leadDate && item.stageId) await syncLeadMilestones(item.id, item.stageId);
   if (isBugWorkItemTypeName(plan.typeName)) revalidatePath(`/spaces/${spaceId}/bugs`);
 
-  // OGS-180: thông báo mặc định ở mọi space — người được giao + người duyệt (tạo thẳng ở Chờ duyệt). Đề xuất Discovery chưa quyết định
+  // OGS-180: thông báo mặc định ở mọi space — người được giao + người duyệt (tạo thẳng ở Chờ duyệt; OGS-301: ô Người duyệt trống ở việc
+  // Tài chính / Nhân sự → mọi CEO). Đề xuất Discovery chưa quyết định
   // làm thì chưa báo. Người đã nhận thông báo này không nhận thêm thông báo "item_created" của luật space.
   const notified =
     item.intake === "ACCEPTED"

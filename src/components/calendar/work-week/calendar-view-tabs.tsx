@@ -14,9 +14,11 @@ import { CALENDAR_TABS, activeCalendarTab, parseCalendarView, type CalendarTabKe
 // View cũ bỏ khỏi thanh tab nhưng đường dẫn vẫn mở được (link cũ không lỗi): ?view=hours (lưới giờ cũ), ?view=work-week (Công việc tuần
 // cũ), ?view=tasks (Việc của tôi — mục "Công việc" trên menu, OGS-187), ?view=team (Toàn đội), ?view=product (Chi tiết công việc),
 // ?view=waiting (Chờ tôi), ?view=live (Ca live của tôi — OGS-64). Mở các view đó thì thanh tab không sáng tab nào.
+// OGS-294: Lịch thành tab "Lịch" của trang Công việc — thanh này chỉ còn chế độ Tháng · Tuần của tab đó (Board / Việc bỏ), trang chỉ vẽ nó
+// khi đang ở tab Lịch.
 export type CalendarPageView = CalendarView;
 
-const LABEL_KEY = { calendar: "thang", week: "tuan", board: "board", items: "viec" } as const satisfies Record<CalendarTabKey, string>;
+const LABEL_KEY = { calendar: "thang", week: "tuan" } as const satisfies Record<CalendarTabKey, string>;
 
 function tabHref(params: URLSearchParams, view: CalendarTabKey): string {
   const next = new URLSearchParams();

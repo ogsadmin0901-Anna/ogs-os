@@ -1221,6 +1221,18 @@ model WorkItem {
   remindUserIds     String[]            @default([]) @map("remind_user_ids") @db.VarChar(30)
   remindAt          DateTime?           @map("remind_at") @db.Timestamptz(3)
   remindSentAt      DateTime?           @map("remind_sent_at") @db.Timestamptz(3)
+  /// ── OGS-311 "Đang chờ": việc đang chờ ai (người trong OS và / hoặc tên gõ tay), chờ gì, ngày follow-up. Đều tuỳ chọn; chỉ Task / Story /
+  ///    việc thường (không Epic, không subtask). Luật: src/lib/work-waiting-model.ts · ghi: src/actions/work-item-waiting.ts.
+  ///    waitingForName = tên hiển thị (chọn người trong OS → chép tên lúc chọn, để người bị xoá khỏi OS vẫn hiện tên); 1 việc chỉ 1 người.
+  ///    waitingNotifiedAt = đã gửi thông báo follow-up cho waitingFollowUpDate hiện tại (đổi / xoá ngày → null → báo lại vào ngày mới).
+  ///    SQL 2026-12-27-ogs311-waiting-for.sql.
+  waitingForUserId   String?            @map("waiting_for_user_id") @db.VarChar(30)
+  waitingForUser     User?              @relation("WorkItemWaitingFor", fields: [waitingForUserId], references: [id], onDelete: SetNull)
+  waitingForName     String?            @map("waiting_for_name") @db.VarChar(100)
+  waitingWhat        String?            @map("waiting_what") @db.VarChar(200)
+  /// Ngày follow-up (chỉ ngày, giờ VN). Không dùng cột followUpDate có sẵn — đó là trường riêng của Deal (OGS-60).
+  waitingFollowUpDate DateTime?         @map("waiting_follow_up_date") @db.Date
+  waitingNotifiedAt  DateTime?          @map("waiting_notified_at") @db.Timestamptz(3)
   /// Epic (OGS-35): đầu ra + mốc bàn giao. PIC của Epic = assigneeId.
   epicOutput        String?             @map("epic_output")
   deliveryDate      DateTime?           @map("delivery_date") @db.Date
@@ -1381,6 +1393,8 @@ model WorkItem {
   comments            Comment[]
   attachments         Attachment[]
   activities          TaskActivity[]
+  /// OGS-270: người đã lưu trữ việc này khỏi "Việc của tôi" (riêng từng người).
+  myTaskArchives      WorkItemArchive[]
   testCases           TestCase[]         @relation("WorkItemTestCases")
   labels              Label[]            @relation("WorkItemLabels")
   /// Repo việc này đụng tới (key trong agent_repo). Rỗng = repo mặc định của space (agent_repo.defaultSpaceIds).
@@ -1481,6 +1495,9 @@ model WorkItem {
   @@index([serviceId])
   @@index([teamId])
   @@index([leadSourceId])
+  /// OGS-311: lần quét nhắc tìm việc có ngày follow-up hôm nay.
+  @@index([waitingFollowUpDate])
+  @@index([waitingForUserId])
   @@map("work_item")
 }
 
@@ -1565,6 +1582,8 @@ model Subtask {
   aiStep          String?        @map("ai_step") @db.VarChar(40)
 
   comments      Comment[]
+  /// OGS-270: người đã lưu trữ việc con này khỏi "Việc của tôi" (riêng từng người).
+  myTaskArchives WorkItemArchive[]
   /// Khối thời gian trên Calendar đã xếp cho subtask này.
   timeBlocks    TimeBlock[]
   activities    SubtaskActivity[]
@@ -1575,6 +1594,27 @@ model Subtask {
   @@index([assigneeId])
   @@index([managerId])
   @@map("subtask")
+}
+
+/// OGS-270 — việc người dùng đã "Lưu trữ" khỏi danh sách "Việc của tôi" (/calendar?view=tasks). RIÊNG TỪNG NGƯỜI: chỉ ẩn trong danh sách của
+/// chính người bấm, người khác vẫn thấy việc bình thường. Lưu trữ = thêm dòng, Bỏ lưu trữ = xoá dòng. Đúng 1 trong 2 cột việc có giá trị
+/// (CHECK work_item_archive_target_check — prisma/sql/2026-12-25-ogs270-work-item-archive.sql): work item HOẶC việc con (subtask).
+/// Xoá việc / việc con / người dùng → dòng lưu trữ xoá theo (cascade).
+model WorkItemArchive {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  userId     String    @map("user_id") @db.VarChar(30)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workItemId String?   @map("work_item_id") @db.VarChar(30)
+  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  subtaskId  String?   @map("subtask_id") @db.VarChar(30)
+  subtask    Subtask?  @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
+  archivedAt DateTime  @default(now()) @map("archived_at") @db.Timestamptz()
+
+  @@unique([userId, workItemId])
+  @@unique([userId, subtaskId])
+  @@index([workItemId])
+  @@index([subtaskId])
+  @@map("work_item_archive")
 }
 
 /// Lịch sử subtask (đổi người làm / trạng thái / trạng thái AI). Tách khỏi task_activity: báo cáo sprint / tuần / KPI đọc
@@ -2045,6 +2085,8 @@ model User {
   notifications       Notification[]
   /// Cài đặt nhận thông báo trong app theo nhóm (OGS-180) — chưa có dòng = bật hết.
   notificationSetting NotificationSetting?
+  /// Đăng ký Web Push theo từng máy / trình duyệt (OGS-266).
+  webPushSubscriptions WebPushSubscription[]
 
   // Product Discovery
   ownedGoals             Goal[]                @relation("GoalOwner")
@@ -2071,6 +2113,7 @@ model User {
   reportedWorkItems  WorkItem[]        @relation("WorkItemReporter")
   managedWorkItems   WorkItem[]        @relation("WorkItemManager") // việc mình là Người phụ trách
   reviewingWorkItems WorkItem[]        @relation("WorkItemReviewer") // việc mình là Người duyệt (OGS-35)
+  waitingOnWorkItems WorkItem[]        @relation("WorkItemWaitingFor") // việc đang chờ mình (OGS-311)
   resolvedWorkItems  WorkItem[]        @relation("WorkItemResolver")
   intakeDecisions    WorkItem[]        @relation("WorkItemIntakeDecider") // Discovery: item mình đã quyết định làm / không làm
   planReviews        WorkItem[]        @relation("WorkItemPlanReviewer") // việc PO đề xuất mình đã duyệt / góp ý / bỏ
@@ -2178,7 +2221,8 @@ model User {
   reassignQueueResolved       ReassignQueueItem[]    @relation("ReassignQueueResolver")
   // ── Vai trò V6.3 (OGS-166, Anna duyệt phương án A: chỉ thêm, giữ cột role cũ) ──
   /// ceo | mgr | staff | fin | ppl (CHECK ở prisma/sql/2026-12-19-ogs166-v63-roles.sql) + vai gộp finppl = Tài chính & Nhân sự (OGS-226 —
-  /// CHECK mới ở prisma/sql/manual/2026-12-23-ogs226-1-vai-gop.sql) + salesops = Sales & Operation (OGS-226 v2 — …-1b-vai-salesops.sql).
+  /// CHECK mới ở prisma/sql/manual/2026-12-23-ogs226-1-vai-gop.sql) + salesops = Sales & Operation (OGS-226 v2 — …-1b-vai-salesops.sql;
+  /// OGS-272 bỏ vai này: không chọn được nữa, mã cũ code tính như mgr — SQL đổi vai prisma/sql/manual/2026-12-26-ogs272-1-doi-vai.sql).
   /// null = người dùng cũ: menu + quyền như trước.
   /// Chỉ đổi qua setV63Role (src/lib/rbac/v63-admin.ts) — đồng bộ đúng 1 vai trò v63_* trong user_role_assignment + ghi audit_log.
   v63Role                     String?                @map("v63_role") @db.VarChar(10)
@@ -2201,6 +2245,10 @@ model User {
   referredCustomers          CrmCustomer[]            @relation("CustomerReferrer")
   /// Khách do người này tạo (OGS-59).
   createdCustomers           CrmCustomer[]            @relation("CustomerCreatedBy")
+  /// Working link của khách do người này thêm (OGS-271).
+  createdWorkingLinks        CustomerWorkingLink[]    @relation("CustomerWorkingLinkCreatedBy")
+  /// Working File của Tài chính / Nhân sự do người này thêm (OGS-302).
+  createdWorkingFiles        OfficeWorkingFile[]      @relation("OfficeWorkingFileCreatedBy")
   ownedCampaigns             CrmCampaign[]            @relation("CampaignOwner")
   createdCampaigns           CrmCampaign[]            @relation("CampaignCreatedBy")
   campaignContacts           CrmCampaignContact[]     @relation("CampaignContactAssignee")
@@ -2292,6 +2340,9 @@ model User {
   hubMarketUpdatesUpdated  HubMarketUpdate[]    @relation("HubMarketUpdateUpdatedBy")
   hubMarketUpdatesApproved HubMarketUpdate[]    @relation("HubMarketUpdateApprovedBy")
   hubFilesUploaded         HubFile[]            @relation("HubFileUploadedBy")
+
+  // ── Lưu trữ việc khỏi "Việc của tôi" (OGS-270) ──
+  myTaskArchives           WorkItemArchive[]
 
   @@index([menuProfileId])
   @@index([teamId])
@@ -3505,14 +3556,35 @@ model Notification {
 
 /// Cài đặt thông báo trong app của 1 người (OGS-180). Chưa có dòng = bật hết. approve / system không có cột (luôn bật).
 model NotificationSetting {
-  userId    String   @id @map("user_id") @db.VarChar(30)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  assign    Boolean  @default(true)
-  due       Boolean  @default(true)
-  chat      Boolean  @default(true)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  userId     String   @id @map("user_id") @db.VarChar(30)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assign     Boolean  @default(true)
+  due        Boolean  @default(true)
+  chat       Boolean  @default(true)
+  /// Giờ yên lặng (OGS-266) — "HH:mm" giờ Việt Nam, trống = không dùng. Trong khung này không gửi Web Push (không gửi bù), thông báo
+  /// trong app vẫn ghi. Bắt đầu > kết thúc = qua đêm (vd 22:00 → 07:00). Luật: src/lib/push/web-push-model.ts.
+  quietStart String?  @map("quiet_start") @db.VarChar(5)
+  quietEnd   String?  @map("quiet_end") @db.VarChar(5)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
   @@map("notification_settings")
+}
+
+/// Đăng ký Web Push của 1 máy / trình duyệt (OGS-266) — 1 người nhiều máy thì nhiều dòng, máy nào cũng nhận. Endpoint do trình duyệt
+/// cấp (duy nhất); máy chủ push trả 404 / 410 → xoá dòng. Gửi: src/lib/push/web-push.ts.
+model WebPushSubscription {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  userId     String    @map("user_id") @db.VarChar(30)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique @db.VarChar(2048)
+  p256dh     String    @db.VarChar(255)
+  auth       String    @db.VarChar(255)
+  userAgent  String?   @map("user_agent") @db.VarChar(500)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz()
+
+  @@index([userId])
+  @@map("web_push_subscription")
 }
 
 // ==================== KPI (per-product, monthly) ====================
@@ -4920,6 +4992,8 @@ model CrmCustomer {
   createdBy               User?                    @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   /// Đầu mối (nhiều người liên hệ) — xoá khách thì xoá theo.
   contacts                CrmCustomerContact[]
+  /// Working link (OGS-271) — link file làm việc của khách (tab "Working link"). Xoá khách thì xoá theo.
+  workingLinks            CustomerWorkingLink[]
   /// Link Facebook / Link Google Maps (EXC-2195) — link http(s) người dán, khác ô "Vị trí (Maps)" (latitude / longitude).
   facebookUrl             String?                  @db.VarChar(500)
   googleMapsUrl           String?                  @db.VarChar(500)
@@ -4983,6 +5057,113 @@ model CrmCustomerContact {
 
   @@index([customerId])
   @@map("crm_customer_contact")
+}
+
+/// Kiểu cột của bảng Working link (OGS-271 — như Notion): Text, Number, Select, Multi-select, Date, URL, Checkbox, Person, Created time.
+enum CustomerWorkingLinkColumnType {
+  TEXT
+  NUMBER
+  SELECT
+  MULTI_SELECT
+  DATE
+  URL
+  CHECKBOX
+  PERSON
+  CREATED_TIME
+}
+
+/// Cột của bảng Working link (OGS-271) — cấu hình DÙNG CHUNG cho mọi khách (sửa 1 lần áp tất cả khách). Luật:
+/// src/lib/crm/customer-working-link-column-model.ts. 6 cột mặc định (Name, URL, Type, Source, Status, Created time) tạo ở
+/// prisma/sql/2026-12-26-ogs271-working-link-columns.sql.
+model CustomerWorkingLinkColumn {
+  id        String                        @id @default(cuid(2)) @db.VarChar(40)
+  /// Cột hệ thống: name | url | source | status (không xoá / đổi kiểu), type | created_time (cột mặc định). null = cột người dùng thêm.
+  key       String?                       @unique @db.VarChar(30)
+  name      String                        @db.VarChar(100)
+  type      CustomerWorkingLinkColumnType
+  position  Int                           @default(0)
+  hidden    Boolean                       @default(false)
+  /// Lựa chọn của cột Select / Multi-select: [{ id, name, color, key? }] — key internal / active / closed không xoá được.
+  options   Json                          @default("[]")
+  createdAt DateTime                      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime                      @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([position])
+  @@map("customer_working_link_column")
+}
+
+/// Working link của khách (OGS-271) — link file làm việc (Drive, Sheet, Slides…) như bảng "Working link" ở Notion OGS | Clients.
+/// Name + URL là cột thật (bắt buộc); ô các cột khác ở `values` (id cột → giá trị). Luật quyền: src/lib/crm/customer-working-link-model.ts.
+model CustomerWorkingLink {
+  id          String      @id @default(cuid(2)) @db.VarChar(30)
+  customerId  String      @map("customer_id") @db.VarChar(30)
+  customer    CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name        String      @db.VarChar(300)
+  /// Chỉ nhận http:// hoặc https:// — giữ nguyên link người dán.
+  url         String      @db.VarChar(2048)
+  /// Ô các cột khác Name / URL: { "<id cột>": giá trị } (Text / URL / Date: chữ; Number: số; Checkbox: true; Select: id lựa chọn;
+  /// Multi-select / Person: mảng id).
+  values      Json        @default("{}")
+  /// Ô Source đang là lựa chọn Internal — tính lại mỗi lần lưu; dòng Internal chỉ CEO, PIC của khách và người thêm thấy (lọc ở máy chủ).
+  internal    Boolean     @default(false)
+  /// Người thêm dòng — tự ghi. Người dùng bị xoá → null.
+  createdById String?     @map("created_by_id") @db.VarChar(30)
+  createdBy   User?       @relation("CustomerWorkingLinkCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([customerId, internal])
+  @@index([createdById])
+  @@map("customer_working_link")
+}
+
+/// Khu có tab "Working File" (OGS-302): trang Tài chính (/finance) và trang Nhân sự (/hr/files). Mỗi khu 1 danh sách + 1 bộ cột riêng.
+enum OfficeWorkingFileArea {
+  FINANCE
+  HR
+}
+
+/// Cột của bảng Working File (OGS-302 — như cột Working link của khách, kiểu cột dùng chung enum CustomerWorkingLinkColumnType). Cấu hình
+/// riêng từng khu. Luật: src/lib/working-files/working-file-model.ts (+ customer-working-link-column-model.ts). 6 cột mặc định (Name, URL,
+/// Nhóm, Source, Status, Created time) tạo ở prisma/sql/2026-12-26-ogs302-working-file.sql.
+model OfficeWorkingFileColumn {
+  id        String                        @id @default(cuid(2)) @db.VarChar(40)
+  area      OfficeWorkingFileArea
+  /// Cột hệ thống: name | url | status (không xoá / đổi kiểu), group | created_time (cột mặc định). null = cột thường (kể cả Source).
+  key       String?                       @db.VarChar(30)
+  name      String                        @db.VarChar(100)
+  type      CustomerWorkingLinkColumnType
+  position  Int                           @default(0)
+  hidden    Boolean                       @default(false)
+  /// Lựa chọn của cột Select / Multi-select: [{ id, name, color, key? }] — key active / closed không xoá được.
+  options   Json                          @default("[]")
+  createdAt DateTime                      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime                      @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@unique([area, key])
+  @@index([area, position])
+  @@map("office_working_file_column")
+}
+
+/// Working File (OGS-302) — link file (Drive, Sheet, Slides…) của khu Tài chính / Nhân sự, không gắn khách. Chỉ CEO và vai gộp Tài chính &
+/// Nhân sự xem / thêm / sửa (file lương không lộ). Name + URL là cột thật; ô các cột khác ở `values` (id cột → giá trị).
+model OfficeWorkingFile {
+  id          String                @id @default(cuid(2)) @db.VarChar(30)
+  area        OfficeWorkingFileArea
+  name        String                @db.VarChar(300)
+  /// Chỉ nhận http:// hoặc https:// — giữ nguyên link người dán.
+  url         String                @db.VarChar(2048)
+  /// Ô các cột khác Name / URL: { "<id cột>": giá trị } (cùng dạng với customer_working_link.values).
+  values      Json                  @default("{}")
+  /// Người thêm — tự ghi; CEO và người thêm mới xoá được. Người dùng bị xoá → null.
+  createdById String?               @map("created_by_id") @db.VarChar(30)
+  createdBy   User?                 @relation("OfficeWorkingFileCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime              @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime              @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@index([area, createdAt])
+  @@index([createdById])
+  @@map("office_working_file")
 }
 
 /// Danh mục Đối tác giới thiệu khách của space CRM (OGS-59) — chỉ tên + quan hệ, không có tài khoản đăng nhập.
@@ -7384,6 +7565,43 @@ model CeoAlertView {
 
   @@index([alertType, sourceId])
   @@map("ceo_alert_views")
+}
+
+/// Cài đặt CEO Radar (OGS-303 — tab Mục tiêu kinh doanh của Tổng quan CEO). 1 dòng chung cả công ty (id = "company"); chưa có dòng → code
+/// dùng số mặc định (DEFAULT_RADAR_SETTINGS — src/lib/ceo/radar-model.ts). Chỉ CEO V6.3 (khoá ceo.radar) đọc / sửa. JSON kiểm bằng zod.
+///  targets: { "2027": 17000000000 } · tier_thresholds: { A, B } (₫/tháng) · insurance: tỷ lệ / trần BH, công đoàn, tháng 13, nguồn, ngày
+///  hiệu lực · role_mapping: vai Radar → { levelId, jobTitleId } của HR. version tăng mỗi lần lưu (chặn 2 máy cùng sửa).
+/// updated_by_id không khoá ngoại (giữ lịch sử khi tài khoản bị xoá). DB: prisma/sql/2026-12-27-ogs303-ceo-radar.sql.
+model CeoRadarSetting {
+  id                 String   @id @default("company") @db.VarChar(30)
+  targets            Json     @db.JsonB
+  profitMarginTarget Decimal  @default(30) @map("profit_margin_target") @db.Decimal(5, 2)
+  headcountBudgetPct Decimal  @default(30) @map("headcount_budget_pct") @db.Decimal(5, 2)
+  tierThresholds     Json     @map("tier_thresholds") @db.JsonB
+  insurance          Json     @db.JsonB
+  roleMapping        Json     @map("role_mapping") @db.JsonB
+  version            Int      @default(1)
+  updatedById        String?  @map("updated_by_id") @db.VarChar(30)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("ceo_radar_settings")
+}
+
+/// Kịch bản mô phỏng của CEO Radar (OGS-303): mỗi năm tối đa 1 dòng / loại BASE | CONSERVATIVE | GROWTH. inputs = biến số mô phỏng (kiểm
+/// bằng zod — radarScenarioInputsSchema). US1 tự tạo Base bằng số giả mặc định nếu chưa có. client_request_id = mã lần bấm Lưu gần nhất
+/// (bấm 2 lần không ghi 2 lần). Chỉ CEO V6.3 đọc / sửa.
+model CeoRadarScenario {
+  id              String   @id @default(cuid(2)) @db.VarChar(30)
+  year            Int
+  kind            String   @db.VarChar(20)
+  inputs          Json     @db.JsonB
+  version         Int      @default(1)
+  clientRequestId String?  @unique @map("client_request_id") @db.VarChar(64)
+  updatedById     String?  @map("updated_by_id") @db.VarChar(30)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([year, kind])
+  @@map("ceo_radar_scenarios")
 }
 
 /// Danh mục Dịch vụ (OGS-199) — No., nhóm, tên, đơn vị, cờ External. KHÔNG có cột giá. Dữ liệu giả nạp ở

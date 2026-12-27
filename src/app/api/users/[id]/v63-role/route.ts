@@ -1,8 +1,8 @@
 import { setUserV63Role } from "@/actions/v63-access";
 import { readJsonBody, usersApiRoute } from "@/lib/users/users-api";
 
-// OGS-219 — PATCH /api/users/:id/v63-role, body { role: "ceo" | "mgr" | "staff" | "fin" | "ppl" | "finppl" | "salesops" | null }: đổi Vai trò V6.3 (null / ""
-// = Chưa gán). Chỉ Admin hoặc CEO — vai khác (kể cả có quyền "Sửa phân quyền") → 403; gán / gỡ CEO chỉ CEO → 403; mã lạ → 400.
+// OGS-219 — PATCH /api/users/:id/v63-role, body { role: "ceo" | "mgr" | "staff" | "fin" | "ppl" | "finppl" | null }: đổi Vai trò V6.3 (null / ""
+// = Chưa gán). Chỉ Admin hoặc CEO — vai khác (kể cả có quyền "Sửa phân quyền") → 403; gán / gỡ CEO chỉ CEO → 403; mã lạ (kể cả vai đã bỏ "salesops" — OGS-272) → 400.
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";

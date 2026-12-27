@@ -1,5 +1,5 @@
 import { isCeoRoleKey, V63_CEO_ROLE } from "@/lib/rbac/role-admin-model";
-import { V63_ROLES, type V63Role } from "@/lib/rbac/v63-model";
+import { V63_ROLES, v63CurrentRole, type V63Role } from "@/lib/rbac/v63-model";
 
 // Ô "Vai trò V6.3" trong hộp sửa người dùng (OGS-219) — THUẦN, dùng chung máy chủ (src/actions/v63-access.ts, bộ nạp /users) và giao
 // diện (src/components/users/user-management.tsx); test: v63-role-field-model.test.ts.
@@ -13,7 +13,7 @@ export const V63_ROLE_EDIT_DENIED = "Chỉ CEO hoặc Admin được đổi vai 
 /** Giá trị "Chưa gán" của ô chọn (CustomSelect cần chuỗi) ↔ null ở cột v63_role. */
 export const V63_ROLE_UNSET = "none";
 
-/** Thứ tự lựa chọn của ô: Chưa gán · CEO · Quản lý kinh doanh · Nhân viên kinh doanh · Tài chính · Nhân sự · Tài chính & Nhân sự · Kinh doanh & Vận hành. */
+/** Thứ tự lựa chọn của ô: Chưa gán · CEO · Quản lý kinh doanh · Nhân viên kinh doanh · Tài chính · Nhân sự · Tài chính & Nhân sự (OGS-272: bỏ Kinh doanh & Vận hành). */
 export const V63_ROLE_FIELD_VALUES: readonly (V63Role | typeof V63_ROLE_UNSET)[] = [V63_ROLE_UNSET, ...V63_ROLES];
 
 export interface V63RoleEditorInput {
@@ -33,8 +33,9 @@ export function v63RoleFromField(value: string): string | null {
   return value === V63_ROLE_UNSET || value === "" ? null : value;
 }
 
+/** Cột → giá trị ô. Vai đã bỏ hiện thành vai thay thế (salesops → mgr — OGS-272): lưu lại là đổi hẳn sang vai đó. */
 export function v63RoleToField(role: string | null | undefined): string {
-  return role ?? V63_ROLE_UNSET;
+  return v63CurrentRole(role) ?? V63_ROLE_UNSET;
 }
 
 /**

@@ -1,4 +1,5 @@
 import "server-only";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
@@ -13,6 +14,8 @@ import { readableWorkItemWhere } from "@/lib/work-item-access";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import type { QuoteStatusValue } from "@/lib/quotes/quote-model";
 import type { AnnexStatusValue } from "@/lib/annexes/annex-model";
+import type { TaskRowItem } from "@/lib/task-row/task-row-model";
+import { itemDue, loadTaskRowFlags } from "@/lib/task-row/task-row-server";
 import {
   brandFlow,
   preSignMilestone,
@@ -171,13 +174,8 @@ export async function countOpenBrandTasks(session: AuthSession, data: BrandPageD
   });
 }
 
-export interface BrandTaskRow {
-  id: string;
-  spaceId: string;
-  code: string | null;
-  title: string;
-  type: string | null;
-  status: string;
+/** OGS-306: dòng việc dùng chung (task-row-model.ts) — dòng phụ là PIC (giao diện điền "Chưa giao" khi trống). */
+export interface BrandTaskRow extends Omit<TaskRowItem, "subtitle"> {
   pic: string | null;
 }
 
@@ -210,25 +208,56 @@ export async function loadBrandTasks(
       spaceId: true,
       title: true,
       status: true,
+      priority: true,
+      deadline: true,
+      deadlineAt: true,
+      reporterId: true,
+      area: true,
       createdAt: true,
       taskCode: true,
       taskNumber: true,
       space: { select: { key: true } },
       workItemType: { select: { name: true } },
-      assignee: { select: { name: true } },
+      assignee: { select: { id: true, name: true } },
+      // OGS-311: "Đang chờ" (nhãn trên dòng việc dùng chung).
+      waitingForUserId: true,
+      waitingForName: true,
+      waitingWhat: true,
+      waitingFollowUpDate: true,
+      waitingForUser: { select: { name: true } },
     },
     orderBy: { createdAt: "asc" },
     take: 500,
   });
   const split = splitBrandTasks(rows, milestone);
+  // OGS-306: cờ Lưu trữ (riêng người xem) + Xoá cho cả danh sách trong 1 lượt.
+  const flags = await loadTaskRowFlags(
+    session,
+    rows.map((r) => ({
+      id: r.id,
+      spaceId: r.spaceId as string,
+      reporterId: r.reporterId,
+      assigneeId: r.assignee?.id ?? null,
+      typeName: r.workItemType?.name ?? null,
+      area: r.area,
+    })),
+  );
   const view = (r: (typeof rows)[number]): BrandTaskRow => ({
+    kind: "item",
     id: r.id,
+    workItemId: r.id,
     spaceId: r.spaceId as string,
-    code: r.taskCode ?? (r.space && r.taskNumber != null ? `${r.space.key}-${r.taskNumber}` : null),
+    key: r.taskCode ?? (r.space && r.taskNumber != null ? `${r.space.key}-${r.taskNumber}` : null),
     title: r.title,
-    type: r.workItemType?.name ?? null,
+    typeName: r.workItemType?.name ?? null,
     status: r.status,
+    priority: r.priority,
+    ...itemDue(r),
+    deadlineFromParent: false,
     pic: r.assignee?.name ?? null,
+    archived: flags.archived.items.has(r.id),
+    canDelete: flags.deletable.items.has(r.id),
+    waiting: waitingOfRow(r),
   });
   return { preContract: split.preContract.map(view), preSign: split.preSign.map(view) };
 }

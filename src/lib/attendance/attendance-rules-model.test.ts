@@ -159,6 +159,8 @@ test("ngày lễ: Đã xác nhận phải có ngày (lỗi ở ô Ngày); Chưa 
   assert.equal((parseHolidayInput({ name: "X", status: "maybe", date: "2027-02-03" }) as { field: string }).field, "status");
   assert.equal((parseHolidayInput({ name: "X", status: "unconfirmed", date: null }) as { field: string }).field, "year");
   assert.deepEqual(holidayYearOptions([2027, 2027], 2026), [2026, 2027]);
+  // OGS-286: năm trước 2026 không hiện kể cả khi bảng có ngày lễ năm đó (dữ liệu thử vẫn giữ).
+  assert.deepEqual(holidayYearOptions([2023, 2025, 2026], 2026), [2026, 2027]);
 });
 
 test("AC6: chỉ CEO, Nhân sự, Tài chính & Nhân sự sửa được; máy chủ kiểm quyền TRƯỚC khi ghi", () => {
@@ -167,7 +169,7 @@ test("AC6: chỉ CEO, Nhân sự, Tài chính & Nhân sự sửa được; máy 
     assert.equal(canEditAttendanceSettings(actor(role)), true, role);
     assert.equal(canViewOtReport(actor(role)), true, role);
   }
-  for (const role of ["mgr", "staff", "fin", "salesops", null] as const) assert.equal(canEditAttendanceSettings(actor(role)), false, String(role));
+  for (const role of ["mgr", "staff", "fin", null] as const) assert.equal(canEditAttendanceSettings(actor(role)), false, String(role));
   assert.equal(canEditAttendanceSettings(actor("ppl", [])), false, "thiếu khoá ot.report");
   const server = read("src/lib/attendance/attendance-settings-server.ts");
   for (const fn of ["saveAttendanceSettings", "createHoliday", "updateHoliday", "deleteHoliday"]) {

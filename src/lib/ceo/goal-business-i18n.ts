@@ -23,6 +23,7 @@ const vi = {
   header: {
     title: "Tổng quan CEO",
     goalsSubtitle: "Mục tiêu năm {year} so với ước tính năm {prior}.",
+    radarSubtitle: "Doanh thu, khách theo hạng và dòng tiền 2026–2027. Chỉ CEO xem.",
     soonSubtitle: "Tab này đang được xây dựng.",
     attendanceSubtitle: "Chấm công và giờ OT theo kỳ, theo bộ phận. Không hiện tiền OT hay lương.",
     language: "Ngôn ngữ",
@@ -114,6 +115,7 @@ const vi = {
   },
   empty: { title: "Chưa có mục tiêu kinh doanh", hint: "Bật cờ \"Mục tiêu kinh doanh\" khi tạo hoặc sửa mục tiêu ở trang Mục tiêu." },
   loading: "Đang tải mục tiêu kinh doanh…",
+  radarLoading: "Đang tải số liệu kế hoạch kinh doanh…",
   decisions: {
     title: "Việc cần quyết",
     subtitle: "Quyết định đang chờ của các mục tiêu kinh doanh, sắp theo hạn. Bấm để mở mục tiêu.",
@@ -207,6 +209,7 @@ const en: BizMessages = {
   header: {
     title: "CEO overview",
     goalsSubtitle: "{year} targets against the {prior} estimate.",
+    radarSubtitle: "Revenue, clients by tier and cash flow for 2026–2027. CEO only.",
     soonSubtitle: "This tab is under construction.",
     attendanceSubtitle: "Attendance and OT hours by period and department. No OT pay or salary shown.",
     language: "Language",
@@ -298,6 +301,7 @@ const en: BizMessages = {
   },
   empty: { title: "No business goals yet", hint: "Turn on \"Business goal\" when creating or editing a goal on the Goals page." },
   loading: "Loading business goals…",
+  radarLoading: "Loading CEO Radar…",
   decisions: {
     title: "Decisions needed",
     subtitle: "Pending decisions of business goals, sorted by due date. Click to open the goal.",

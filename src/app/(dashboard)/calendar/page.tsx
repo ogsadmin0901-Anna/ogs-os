@@ -5,7 +5,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { myWorkScopes } from "@/lib/my-work-scope";
 import { loadTaskPlanData } from "@/lib/tasks/task-plan";
 import type { MyWorkScope } from "@/lib/my-work-types";
-import { DEFAULT_PLAN_FILTERS, hasPlanState, planStateFromParams } from "@/lib/my-work-plan-model";
+import { DEFAULT_PLAN_FILTERS, hasPlanState, planLoadOf, planStateFromParams } from "@/lib/my-work-plan-model";
 import { loadMyWorkSide } from "@/lib/my-work-side";
 import { getCalendarContext, getCalendarRange } from "@/actions/time-blocks";
 import { getWorkWeek } from "@/actions/work-week";
@@ -34,15 +34,16 @@ import { getTranslations } from "next-intl/server";
 import type { Translate } from "@/i18n/translate";
 import { listMyLiveShifts } from "@/actions/live-shifts";
 import { LiveShiftView } from "@/components/live-shift/live-shift-view";
-import { parseCalendarView } from "@/lib/app-shell/v63-frame-model";
+import { isWorkCalendarView, parseCalendarView } from "@/lib/app-shell/v63-frame-model";
 import { requireCalendarAccess } from "@/lib/time-block-access";
 import { loadCalendarW14 } from "@/lib/calendar-w14/calendar-w14-server";
 import { monthRange } from "@/lib/calendar-w14/calendar-w14-model";
+import { clampStartDate } from "@/lib/company-start";
 import { googleConfig } from "@/lib/google/config";
 import { googleAccountEmail } from "@/lib/google/account";
 import { CalendarW14View } from "@/components/calendar/w14/calendar-w14-view";
-import { hasAiSection } from "@/lib/my-work-sections-model";
-import { cn } from "@/lib/utils";
+import { availableSections, hasAiSection, parseMyWorkSection } from "@/lib/my-work-sections-model";
+import { MyWorkSectionTabs } from "@/components/my-tasks/my-work-sections";
 
 // Calendar cá nhân (menu trái, QMSDEV-1/7) — 1 lịch cho mọi space, mỗi người thấy lịch của chính mình:
 // sự kiện của mình + được mời (QMSDEV-13) + hạn chót việc giao cho mình. ?date=YYYY-MM-DD = tuần đang xem,
@@ -66,6 +67,13 @@ import { cn } from "@/lib/utils";
 // nằm trên thanh tab: lưới giờ theo tuần ở ?view=hours, "Công việc tuần" (Mục tiêu tuần, tiến độ, Daily Report) ở ?view=work-week.
 // OGS-229: 4 tab trên điện thoại (≤ 760px) ẩn tiêu đề + mô tả trong trang (thanh trên đã ghi "Lịch"), thanh tab 1 hàng vuốt ngang; dòng
 // "máy chủ chưa bật Google" chỉ CEO / Admin (cùng nhóm tab AI của Việc của tôi — hasAiSection).
+// OGS-278: Việc của tôi (?view=tasks) trên điện thoại (≤ 900px — ngưỡng của màn đó) cũng ẩn mô tả, thanh tab 1 hàng; điện thoại bỏ qua ?plan=.
+// OGS-280: tab Việc (?view=items) trên điện thoại (≤ 900px) — chip Chờ tôi duyệt theo cùng luật OGS-179 (approvalViewerOfSession).
+// OGS-294 (Anna 26/12): Lịch gộp vào Công việc. Trang này là trang Công việc với thanh tab Việc của tôi · AI cần tôi xử lý · Lịch
+// (MyWorkSectionTabs). Tab "Lịch" = /calendar (Tháng) · ?view=week (Tuần) — màn W14 chiếm hết chiều ngang, thanh Tháng · Tuần bên phải
+// thanh tab. Bỏ Board (?view=board) và Việc (?view=items): link cũ mở Tháng (giữ ?date). /spaces/:id/calendar chuyển về /calendar
+// (next.config.ts). Màn cũ chỉ mở bằng link (lưới giờ, Công việc tuần, Toàn đội, Theo sản phẩm, Chờ tôi, Ca live) để nguyên, thanh tab
+// không sáng tab nào. Mọi trang /calendar sáng mục Công việc (v63-nav-model.ts / app-nav-model.ts).
 
 /** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
 type PageView = CalendarPageView;
@@ -80,6 +88,8 @@ type CalendarPageParams = CalendarSearchParams & {
   priority?: string | string[];
   ws?: string | string[];
   scope?: string | string[];
+  /** OGS-294: tab mở đầu của Việc của tôi (ai — bấm "AI cần tôi xử lý" từ tab Lịch). */
+  section?: string | string[];
 };
 
 const UNAVAILABLE_COPY = (t: Translate) => ({
@@ -105,10 +115,8 @@ function pageView(params: CalendarSearchParams): PageView {
 }
 
 const VIEW_DESCRIPTION = (t: Translate): Record<PageView, string> => ({
-  calendar: t("moTaLichW14"),
-  week: t("moTaLichW14"),
-  board: t("moTaLichW14"),
-  items: t("moTaLichW14"),
+  calendar: t("moTaTabLich"),
+  week: t("moTaTabLich"),
   hours: t("lichCuaBanSuKien"),
   "work-week": t("capNhatTienDoCong"),
   team: t("tienDoTuanCuaCa"),
@@ -119,12 +127,13 @@ const VIEW_DESCRIPTION = (t: Translate): Record<PageView, string> => ({
 });
 
 /**
- * 4 tab W14 (OGS-208) — tải dữ liệu OS của tháng chứa ?date (mặc định tháng này) trên server; Google đọc ở client (không chặn trang).
+ * Tab "Lịch" của Công việc (W14 — OGS-208; OGS-294 chỉ còn Tháng · Tuần) — tải dữ liệu OS của tháng chứa ?date (mặc định tháng này) trên server; Google đọc ở client (không chặn trang).
  * Lỗi tải → màn client tự hiện lỗi + Thử lại.
  */
 async function CalendarW14Tab({ date, today }: { date: string; today: string }) {
   const t = await getTranslations("app.dashboard.calendar.page");
-  const range = monthRange(date);
+  // OGS-286: link cũ trỏ tháng trước 01/2026 → mở tháng 01/2026.
+  const range = monthRange(clampStartDate(date));
   const session = await requireAuth();
   const [loaded, email] = await Promise.all([
     requireCalendarAccess()
@@ -230,7 +239,8 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
   const scope = url.scope && scopes.includes(url.scope) ? url.scope : "mine";
   const view = url.view ?? "day";
   const date = url.date ?? today;
-  const data = await loadTaskPlanData(session, { scope, view, from: date }).catch((err: unknown) => {
+  // OGS-310: ?plan=focus → tải Ngày của hôm nay, phạm vi Của tôi (máy tính / điện thoại như nhau).
+  const data = await loadTaskPlanData(session, planLoadOf({ view, date, scope, today, mobile: false })).catch((err: unknown) => {
     console.error("[calendar] tải My Tasks thất bại:", err);
     return null;
   });
@@ -245,13 +255,26 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
     date,
     scope,
     fromUrl: hasPlanState(url),
+    // OGS-309: "Nhóm theo" trên URL (?groupBy=) — thiếu thì client lấy lựa chọn đã lưu.
+    groupBy: url.groupBy,
     filters: {
       status: url.status ?? DEFAULT_PLAN_FILTERS.status,
       priorities: url.priorities ?? [],
       workspace: url.workspace ?? null,
     },
   };
-  return <MyTasksView initialData={data} scopes={scopes} side={side} workKind={workKind} allWork={allWork} initialPlan={initialPlan} canApprove={canApprove} />;
+  return (
+    <MyTasksView
+      initialData={data}
+      scopes={scopes}
+      side={side}
+      workKind={workKind}
+      allWork={allWork}
+      initialPlan={initialPlan}
+      canApprove={canApprove}
+      initialSection={parseMyWorkSection(params.section)}
+    />
+  );
 }
 
 /** Tab "Theo sản phẩm" — tải tuần đầu tiên trên server; lỗi → board tự hiện lỗi + thử lại. */
@@ -309,20 +332,38 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const today = vnToday();
   const params = await searchParams;
   const view = pageView(params);
-  // 4 tab W14 trên điện thoại: chỉ còn thanh tab (OGS-229).
-  const w14 = view === "calendar" || view === "week" || view === "board" || view === "items";
+  const tasks = view === "tasks";
+  const description = (
+    // Điện thoại (≤ 900px — ngưỡng của Việc của tôi, OGS-278): ẩn mô tả, chỉ còn thanh tab (thanh trên đã ghi tên trang).
+    <p data-page-subtitle className="text-[13px] text-slate-500 max-[900px]:hidden">
+      {VIEW_DESCRIPTION(t)[view]}
+    </p>
+  );
 
-  // OGS-231: tiêu đề trang ("Lịch" / "Việc của tôi") do khung chung in (main-content → RouteBanner) — trang không in lại thẻ h1.
+  // OGS-231: tiêu đề trang do khung chung in (main-content → RouteBanner) — trang không in lại thẻ h1.
+  // Việc của tôi: thanh tab Việc của tôi · AI · Lịch do MyTasksView vẽ (Việc ↔ AI đổi tại chỗ).
+  if (tasks) {
+    return (
+      <div className="min-w-0 space-y-3">
+        {description}
+        <CalendarTabContent view={view} params={params} today={today} />
+      </div>
+    );
+  }
+  // OGS-294: tab Lịch (Tháng · Tuần) và màn cũ chỉ mở bằng link — cùng thanh tab của Công việc (link), tab AI theo cùng luật Việc của tôi.
+  const session = await requireAuth();
+  const sections = availableSections(hasAiSection(session.user));
+  const calendarTab = isWorkCalendarView(view);
   return (
     <div className="min-w-0 space-y-3">
-      {/* Mobile: tab 1 dòng, mô tả dòng dưới; desktop: mô tả + tab 1 dòng — cao như trước để khung lịch không đổi. */}
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <p data-page-subtitle className={cn("order-3 w-full text-[13px] text-slate-500 sm:order-2 sm:w-auto sm:flex-1", w14 && "max-[760px]:hidden")}>
-          {VIEW_DESCRIPTION(t)[view]}
-        </p>
-        <div className={cn("order-2 ml-auto min-w-0 max-w-full sm:order-3", w14 && "max-[760px]:ml-0 max-[760px]:w-full")}>
-          <CalendarViewTabs view={view} />
-        </div>
+      {description}
+      <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2" data-work-calendar-tabs>
+        <MyWorkSectionTabs sections={sections} value={calendarTab ? "calendar" : null} />
+        {calendarTab && (
+          <div className="min-w-0 max-w-full max-[900px]:w-full">
+            <CalendarViewTabs view={view} />
+          </div>
+        )}
       </div>
       <CalendarTabContent view={view} params={params} today={today} />
     </div>

@@ -87,7 +87,10 @@ export interface OtActorFacts {
   has: (perm: PermissionKey) => boolean;
 }
 
-/** Gửi / sửa và gửi lại: chỉ Commercial Staff. Vai gộp (OGS-226) tính theo vai đơn bên trong (v63HasRole). Manager, CEO, Finance, People, Admin, người chưa có vai → không. */
+/**
+ * Gửi / sửa và gửi lại: chỉ Commercial Staff. Vai gộp (OGS-226) tính theo vai đơn bên trong (v63HasRole). Manager, CEO, Finance, People,
+ * Admin, người chưa có vai → không. OGS-272 (Thiên An 26/12): Quản lý kinh doanh KHÔNG gửi OT — kể cả người chuyển từ vai salesops sang.
+ */
 export function canSubmitOt(a: OtActorFacts): boolean {
   return v63HasRole(a.role, "staff") && a.has("ot.submit");
 }

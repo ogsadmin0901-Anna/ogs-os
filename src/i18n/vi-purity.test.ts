@@ -18,6 +18,13 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "app.dashboard.notifications.page.moTa",
   // OGS-265: chữ xác nhận gửi góp ý đúng nguyên văn spec — "Đã gửi tới Admin".
   "components.feedbackWidget.daGuiToiAdmin",
+  // OGS-293: tên tab ngắn của Vận hành thương mại đúng nguyên văn PO chốt (Anna duyệt 26/12, vừa màn 390px) — "Social/DTC", "Live",
+  // "KOL/Affiliate".
+  "commerce:tab.social",
+  "commerce:tab.live",
+  "commerce:tab.kol",
+  // OGS-309: tên kiểu "Nhóm theo" đúng nguyên văn người giao + spec PO chốt (Anna 27/12) — "Brand/Client".
+  "components.myTasks.myWorkBlocks.kieu.client",
 ]);
 
 /**
@@ -38,6 +45,45 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // Cột file CSV số liệu quảng cáo khách tải lên (Commerce — OGS-81): date, spend, revenue, orders, orders_net.
   { prefix: "commerce:csv.", words: ["date", "spend", "revenue", "orders", "net"] },
   { prefix: "commerce:detail.csvHint", words: ["date", "spend", "revenue", "orders", "net"] },
+  // OGS-271: tab Working link — tên cột, giá trị Type / Source / Status và tên kiểu cột (Text, Number, Select, Multi-select, Date, URL,
+  // Checkbox, Person, Created time) giữ đúng tiếng Anh như bảng "Working link" ở Notion OGS | Clients (spec mục 7, Anna chốt 26/12).
+  // Drive / Sheet / Slides = tên sản phẩm Google.
+  { prefix: "components.clients.screen.tab.links", words: ["working"] },
+  {
+    prefix: "components.clients.links.",
+    words: [
+      "working", "name", "type", "source", "status", "created", "time", "active", "closed", "internal", "drive", "sheet", "slides",
+      "text", "number", "select", "multi", "date", "url", "checkbox", "person",
+    ],
+  },
+  { prefix: "serverErrors.workingLink", words: ["working", "name", "type", "source", "status", "internal", "active", "closed"] },
+  // OGS-302: phần bảng / ô / hộp Sửa cột dùng chung (Working link của khách + Working File Tài chính / Nhân sự) — cùng luật với tab Working
+  // link ở trên. Tên tab "Working File" giữ đúng chữ người giao (Anna 26/12).
+  {
+    prefix: "components.workingLinks.",
+    words: [
+      "working", "name", "type", "source", "status", "created", "time", "active", "closed", "internal", "drive", "sheet", "slides",
+      "text", "number", "select", "multi", "date", "url", "checkbox", "person",
+    ],
+  },
+  { prefix: "components.workingFiles.", words: ["working", "active", "closed", "drive", "sheet", "slides"] },
+  { prefix: "common.financeTab.files", words: ["working"] },
+  { prefix: "components.hr.hrUi.tab.files", words: ["working"] },
+  { prefix: "serverErrors.workingFile", words: ["working"] },
+  // OGS-311: "Đang chờ" — nhãn "Follow-up" và ô "Ngày follow-up" giữ đúng nguyên văn spec (PO v2, Anna giao 27/12).
+  { prefix: "components.workWaiting.", words: ["follow", "up"] },
+  { prefix: "components.spaces.workItemHistory.field.waitingFollowUpDate", words: ["follow", "up"] },
+  { prefix: "serverErrors.waitingNgayKhongHopLe", words: ["follow", "up"] },
+  // OGS-303: CEO Radar — tên khối / nhãn giữ đúng tiếng Anh như mockup Anna duyệt (spec v3 mục 7: Performance, Target Revenue, Target /
+  // Actual Client, Tier, Unclassified, Private, Cashflow, Estimated Profit, tên vai và tên 5 mục 01–05). Chữ tiếng Anh khác vẫn bị bắt.
+  {
+    prefix: "components.ceo.radar.",
+    words: [
+      "radar", "private", "cashflow", "performance", "target", "revenue", "actual", "client", "clients", "tier", "unclassified", "estimated",
+      "profit", "base", "budget", "manager", "senior", "junior", "executive", "intern", "finance", "headcount", "salary", "commission",
+      "summary",
+    ],
+  },
 ];
 
 function excelWord(key: string, word: string): boolean {
@@ -134,9 +180,9 @@ test("OGS-226: menu V6.3 bản VI — tên riêng Company Hub / Chat giữ, còn
   ]);
 });
 
-test("OGS-226 v3: tên vai VI là \"Kinh doanh & Vận hành\" — \"Sales & Operation\" bị bắt ở mọi màn", () => {
+test("OGS-226 v3: \"Sales & Operation\" bị bắt ở mọi màn; OGS-272: bỏ hẳn tên vai Kinh doanh & Vận hành", () => {
   assert.deepEqual(englishWordsInVi("Sales & Operation"), ["Sales", "Operation"]);
   assert.deepEqual(englishWordsInVi("Kinh doanh & Vận hành"), []);
   const role = ((DICTIONARIES[0].vi.common as MessageTree).v63Nav as MessageTree).role as MessageTree;
-  assert.equal(role.salesops, "Kinh doanh & Vận hành");
+  assert.equal(role.salesops, undefined);
 });

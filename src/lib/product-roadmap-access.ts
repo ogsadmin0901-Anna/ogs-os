@@ -1,8 +1,8 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
-import { can } from "@/lib/rbac/can";
 import { db } from "@/lib/db";
 import { canAccessSpace, readableWorkItemWhere, type AuthzSession } from "@/lib/authz";
+import { canViewGoalsUser } from "@/lib/goal-access";
 import type { RoadmapSpace } from "@/lib/product-roadmap-types";
 
 // Phạm vi người xem của tab Roadmap (docs/AUTHZ.md): đúng 1 space SCRUM mình là thành viên (ADMIN: mọi space) + security
@@ -11,6 +11,7 @@ import type { RoadmapSpace } from "@/lib/product-roadmap-types";
 export interface RoadmapScope {
   session: AuthzSession;
   space: RoadmapSpace;
+  /** OGS-267: chỉ CEO có goals.view (canViewGoalsUser) — không thì Lộ trình ẩn mọi phần goal. */
   canViewGoals: boolean;
 }
 
@@ -19,7 +20,7 @@ export async function getSpaceRoadmapScope(session: AuthzSession, spaceId: strin
   if (!(await canAccessSpace(session, spaceId))) return null;
   const [space, canViewGoals] = await Promise.all([
     db.space.findUnique({ where: { id: spaceId }, select: { id: true, key: true, name: true, type: true } }),
-    can(session.user.id, "goals.view"),
+    canViewGoalsUser(session.user.id),
   ]);
   if (!space || space.type !== "SCRUM") return null;
   return { session, space: { id: space.id, key: space.key, name: space.name }, canViewGoals };

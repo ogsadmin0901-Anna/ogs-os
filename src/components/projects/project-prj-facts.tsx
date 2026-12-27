@@ -1,17 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, Flag } from "lucide-react";
+import { Building2, CircleDot, Flag } from "lucide-react";
+import { GOAL_STATUS_META } from "@/lib/goal-status";
+import { vnToday } from "@/lib/calendar-time";
 import { EMPTY_VALUE, formatYmd } from "@/lib/projects/format";
 import { progressPct } from "@/lib/projects/model";
-import type { ProjectSummary } from "@/lib/projects/types";
+import type { ProjectNextAction, ProjectSummary } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
 import { FOCUS } from "./project-ui";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 
-// Thông tin PRJ-01 (OGS-35) dùng chung cho dòng dự án (danh sách) và đầu trang dự án: mã PRJ###, khách / "Nội bộ", số việc
+// Thông tin PRJ-01 (OGS-35) dùng chung cho đầu trang dự án (thẻ kinh doanh / mã PRJ ở đầu trang): mã PRJ###, khách / "Nội bộ", số việc
 // mở / xong / quá hạn, tiến độ ghi rõ "theo task" (Xong / (tổng − Hủy)), mốc tiếp theo (mốc bàn giao gần nhất của Epic chưa xong).
+// OGS-274: danh sách dự án không còn dùng các dòng này (thẻ gọn 2 dòng chỉ dùng ProjectStatusDot + ProjectNextActionText ở cuối file).
 
 const customerHref = (spaceId: string, id: string) => `/spaces/${spaceId}/customers/${id}`;
 
@@ -85,6 +88,42 @@ export function ProjectNextMilestone({ p }: { p: Pick<ProjectSummary, "nextMiles
       <span className="shrink-0">{t("mocTiep")}</span>
       <span className="min-w-0 max-w-[200px] truncate text-slate-800">{m.title}</span>
       <span className="shrink-0 font-semibold tabular-nums text-slate-800">{formatYmd(m.date, true, locale)}</span>
+    </span>
+  );
+}
+
+// ---------- Thẻ dự án gọn 2 dòng của danh sách (OGS-274) — trang dự án / Timeline không dùng ----------
+
+/** Chấm màu trạng thái báo cáo tuần (không chữ; "Chưa cập nhật" = chấm xám) — tên trạng thái ở title + cho trình đọc màn hình. */
+export function ProjectStatusDot({ status, label }: { status: ProjectSummary["status"]; label: string }) {
+  return (
+    <span data-project-status={status} title={label} className="inline-flex h-5 w-2.5 shrink-0 items-center justify-center">
+      <span aria-hidden className={cn("h-2 w-2 rounded-full", GOAL_STATUS_META[status].dot)} />
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+/** Việc tiếp theo / mốc gần nhất kèm hạn (trễ → hạn chữ đỏ). Tên cắt 1 dòng "…". */
+export function ProjectNextActionText({ action }: { action: ProjectNextAction }) {
+  const locale = useAppLocale();
+  const t = useTranslations("components.projects.projectPrjFacts");
+  const date = formatYmd(action.dueDate, action.dueDate.slice(0, 4) !== vnToday().slice(0, 4), locale);
+  const label =
+    action.kind === "task"
+      ? t(action.overdue ? "viecTiepTheoTre" : "viecTiepTheo", { title: action.title, date })
+      : t(action.overdue ? "mocGanNhatTre" : "mocGanNhat", { title: action.title, date });
+  const Icon = action.kind === "task" ? CircleDot : Flag;
+  return (
+    <span data-project-next-action={action.kind} title={label} className="flex min-w-0 flex-1 items-center gap-1">
+      <span className="sr-only">{label}</span>
+      <Icon size={12} aria-hidden className={cn("shrink-0", action.kind === "task" ? "text-slate-400" : "text-amber-600")} />
+      <span aria-hidden className="min-w-0 truncate text-slate-800">
+        {action.title}
+      </span>
+      <span aria-hidden className={cn("shrink-0 tabular-nums", action.overdue ? "font-semibold text-red-700" : "text-slate-500")}>
+        · {date}
+      </span>
     </span>
   );
 }

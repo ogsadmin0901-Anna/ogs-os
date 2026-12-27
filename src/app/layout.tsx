@@ -64,7 +64,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const branding = await getBranding();
-  // Ngôn ngữ giao diện (OGS-73): hồ sơ người dùng → cookie → VI (src/i18n/request.ts).
+  // Ngôn ngữ giao diện (OGS-73): OGS-288 khoá tiếng Việt cho mọi người (src/i18n/request.ts).
   const locale = await getLocale();
   // Theme theo tài khoản (OGS-184): gắn ngay khi trả trang → không nháy; màn đăng nhập / chưa đăng nhập luôn Sáng.
   const uiTheme = await getRequestUiTheme();

@@ -4,12 +4,15 @@ import { readFileSync } from "node:fs";
 import {
   ACCOUNT_COMMON,
   ACCOUNT_NOTIFY_ROWS,
+  CALENDAR_TABS,
   COMPANY_SETTINGS_LINKS,
+  REMOVED_CALENDAR_VIEWS,
   accountMenuItems,
   activeCalendarTab,
   attendanceTabAllowed,
   canOpenMyTeam,
   feedbackTabAllowed,
+  isWorkCalendarView,
   parseAttendanceTab,
   parseCalendarView,
   parseFeedbackTab,
@@ -21,16 +24,16 @@ import { ACCOUNT_MENU_SHORTCUTS, shortcutAction } from "./shell-ux-model";
 
 // OGS-214 — khung V6.3 · 01: menu Account, thanh tab Lịch / Chấm công & OT / Gửi góp ý.
 
-const COMMON = ["profile", "appearance", "language", "notifications", "shortcuts", "help", "logout"];
+const COMMON = ["profile", "appearance", "notifications", "shortcuts", "help", "logout"];
 
-test("AC1: menu Account có 7 mục chung đúng thứ tự; mục thêm của vai nằm sau Phím tắt, trước Trợ giúp", () => {
+test("AC1 (OGS-288: bỏ Ngôn ngữ): menu Account có 6 mục chung đúng thứ tự; mục thêm của vai nằm sau Phím tắt, trước Trợ giúp", () => {
   assert.deepEqual([...ACCOUNT_COMMON], COMMON);
-  assert.deepEqual(accountMenuItems("ceo"), ["profile", "appearance", "language", "notifications", "shortcuts", "company-settings", "help", "logout"]);
-  assert.deepEqual(accountMenuItems("mgr"), ["profile", "appearance", "language", "notifications", "shortcuts", "my-team", "help", "logout"]);
-  assert.deepEqual(accountMenuItems("ppl"), ["profile", "appearance", "language", "notifications", "shortcuts", "staff-accounts", "help", "logout"]);
+  assert.deepEqual(accountMenuItems("ceo"), ["profile", "appearance", "notifications", "shortcuts", "company-settings", "help", "logout"]);
+  assert.deepEqual(accountMenuItems("mgr"), ["profile", "appearance", "notifications", "shortcuts", "my-team", "help", "logout"]);
+  assert.deepEqual(accountMenuItems("ppl"), ["profile", "appearance", "notifications", "shortcuts", "staff-accounts", "help", "logout"]);
 });
 
-test("AC5: Commercial Staff, Finance và người chưa có vai V6.3 chỉ thấy 7 mục chung", () => {
+test("AC5: Commercial Staff, Finance và người chưa có vai V6.3 chỉ thấy 6 mục chung", () => {
   for (const role of ["staff", "fin", null] as const) assert.deepEqual(accountMenuItems(role), COMMON, String(role));
 });
 
@@ -51,23 +54,30 @@ test("Cài đặt thông báo: Giao việc · Chờ duyệt (khoá) · Nhắc h�
   assert.deepEqual(ACCOUNT_NOTIFY_ROWS.filter((r) => r.locked).map((r) => r.key), ["approve"]);
 });
 
-test("AC8 Lịch: 4 tab Tháng · Tuần · Board · Việc; ?view= cũ vẫn mở được, không sáng tab nào", () => {
+test("OGS-294 tab Lịch của Công việc: chỉ Tháng · Tuần; link cũ Board / Việc mở Tháng; ?view= cũ khác vẫn mở được, không sáng tab nào", () => {
+  assert.deepEqual([...CALENDAR_TABS], ["calendar", "week"]);
   assert.equal(parseCalendarView(undefined), "calendar");
+  assert.equal(parseCalendarView("calendar"), "calendar");
   assert.equal(parseCalendarView("week"), "week");
   assert.equal(parseCalendarView("time"), "work-week");
-  assert.equal(parseCalendarView("board"), "board");
-  assert.equal(parseCalendarView("items"), "items");
+  for (const removed of REMOVED_CALENDAR_VIEWS) {
+    assert.equal(parseCalendarView(removed), "calendar", removed);
+    assert.equal(activeCalendarTab(parseCalendarView(removed)), "calendar", removed);
+  }
   assert.equal(parseCalendarView("la"), "calendar");
   for (const old of ["hours", "work-week", "team", "tasks", "product", "waiting", "live"]) {
     assert.equal(parseCalendarView(old), old);
     assert.equal(activeCalendarTab(parseCalendarView(old)), null, old);
+    assert.equal(isWorkCalendarView(parseCalendarView(old)), false, old);
   }
-  assert.equal(activeCalendarTab("items"), "items");
-  assert.equal(activeCalendarTab("calendar"), "calendar");
+  assert.equal(activeCalendarTab("week"), "week");
+  assert.equal(isWorkCalendarView("calendar"), true);
+  assert.equal(isWorkCalendarView("week"), true);
 });
 
 test("AC8/AC9 Chấm công & OT: 4 tab đúng thứ tự, ẩn theo vai", () => {
   assert.deepEqual(visibleAttendanceTabs("staff"), ["mine", "my-ot"]);
+  // OGS-272: Quản lý kinh doanh KHÔNG Gửi OT (Thiên An 26/12) — không có tab OT của tôi.
   assert.deepEqual(visibleAttendanceTabs("mgr"), ["mine", "ot-approve"]);
   assert.deepEqual(visibleAttendanceTabs("ppl"), ["mine", "ot-approve", "report", "settings"]);
   assert.deepEqual(visibleAttendanceTabs("ceo"), ["mine", "ot-approve", "report", "settings"]);
@@ -82,7 +92,7 @@ test("AC8/AC9 Chấm công & OT: 4 tab đúng thứ tự, ẩn theo vai", () => 
 
 test("AC8/AC9 Gửi góp ý: 4 tab, Admin chỉ CEO; Hộp góp ý chỉ CEO/Admin (OGS-265)", () => {
   assert.deepEqual(visibleFeedbackTabs("ceo"), ["send", "mine", "inbox", "admin"]);
-  for (const role of ["mgr", "staff", "fin", "ppl", "finppl", "salesops", null] as const) {
+  for (const role of ["mgr", "staff", "fin", "ppl", "finppl", null] as const) {
     assert.deepEqual(visibleFeedbackTabs(role), ["send", "mine"], String(role));
     assert.equal(feedbackTabAllowed("inbox", role), false);
     assert.equal(feedbackTabAllowed("admin", role), false);
@@ -108,7 +118,7 @@ test("AC10: chữ mới có ở cả vi.json và en.json", () => {
     for (const k of [...COMMON, "company-settings", "my-team", "staff-accounts"]) assert.ok(acc.item[k], k);
     for (const r of ACCOUNT_NOTIFY_ROWS) assert.ok(acc.thongBao[r.key], r.key);
     for (const k of ["send", "mine", "inbox", "admin"]) assert.ok(m.app.dashboard.feedback.page[`tab${k[0].toUpperCase()}${k.slice(1)}`], k);
-    for (const k of ["thang", "tuan", "board", "viec"]) assert.ok(m.components.calendar.workWeek.calendarViewTabs[k], k);
+    for (const k of ["thang", "tuan"]) assert.ok(m.components.calendar.workWeek.calendarViewTabs[k], k);
     for (const k of ["tabMine", "tabMyOt", "tabOtApprove", "tabReport"]) assert.ok(m.components.attendance[k], k);
     assert.ok(m.components.dataHub.tabImport);
     assert.ok(m.components.mobileNav.taiKhoan);

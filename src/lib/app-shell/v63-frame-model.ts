@@ -1,8 +1,8 @@
 import { v63HasRole, v63RoleParts, type V63BaseRole, type V63Role } from "@/lib/rbac/v63-model";
 
 // Khung V6.3 · 01 (OGS-214) — THUẦN, dùng chung server / client / test (v63-frame-model.test.ts):
-//  - Menu Account (ô ở đáy menu trái / avatar thanh trên điện thoại): 7 mục chung + mục thêm theo vai trò V6.3.
-//  - Thanh tab các trang nhỏ: Lịch (/calendar), Chấm công & OT (/attendance), Gửi góp ý (/feedback). Tab ẩn theo vai được trang
+//  - Menu Account (ô ở đáy menu trái / avatar thanh trên điện thoại): 6 mục chung + mục thêm theo vai trò V6.3.
+//  - Thanh tab các trang nhỏ: Lịch (/calendar — OGS-294: tab "Lịch" của Công việc, chỉ còn Tháng · Tuần), Chấm công & OT (/attendance), Gửi góp ý (/feedback). Tab ẩn theo vai được trang
 //    kiểm lại ở máy chủ (mở link trực tiếp → màn Không có quyền).
 // Tab của Hệ thống (/data-hub) nằm ở src/lib/data-hub/data-hub-types.ts.
 
@@ -11,7 +11,6 @@ import { v63HasRole, v63RoleParts, type V63BaseRole, type V63Role } from "@/lib/
 export type AccountItemKey =
   | "profile"
   | "appearance"
-  | "language"
   | "notifications"
   | "shortcuts"
   | "company-settings"
@@ -20,8 +19,11 @@ export type AccountItemKey =
   | "help"
   | "logout";
 
-/** 7 mục chung, đúng thứ tự. Mục thêm theo vai trò chèn sau "Phím tắt", trước "Trợ giúp". */
-export const ACCOUNT_COMMON: readonly AccountItemKey[] = ["profile", "appearance", "language", "notifications", "shortcuts", "help", "logout"];
+/**
+ * 6 mục chung, đúng thứ tự. Mục thêm theo vai trò chèn sau "Phím tắt", trước "Trợ giúp". OGS-288: bỏ mục Ngôn ngữ (nút VI | EN) —
+ * giao diện khoá tiếng Việt cho mọi người.
+ */
+export const ACCOUNT_COMMON: readonly AccountItemKey[] = ["profile", "appearance", "notifications", "shortcuts", "help", "logout"];
 
 /**
  * Mục thêm theo vai trò: CEO = Cài đặt công ty; Commercial Manager = Team của tôi; People = Quản lý tài khoản nhân viên. Vai gộp (OGS-226)
@@ -35,14 +37,14 @@ export const ACCOUNT_ROLE_EXTRA: Readonly<Record<V63BaseRole, readonly AccountIt
   ppl: ["staff-accounts"],
 };
 
-/** Danh sách mục của menu Account. Người chưa có vai V6.3 (null) chỉ thấy 7 mục chung. */
+/** Danh sách mục của menu Account. Người chưa có vai V6.3 (null) chỉ thấy 6 mục chung. */
 export function accountMenuItems(role: V63Role | null): AccountItemKey[] {
   const extra = [...new Set(v63RoleParts(role).flatMap((r) => ACCOUNT_ROLE_EXTRA[r]))];
   const at = ACCOUNT_COMMON.indexOf("shortcuts") + 1;
   return [...ACCOUNT_COMMON.slice(0, at), ...extra, ...ACCOUNT_COMMON.slice(at)];
 }
 
-/** Đường dẫn trang của mục Account (mục mở rộng tại chỗ — Giao diện, Ngôn ngữ… — không có). */
+/** Đường dẫn trang của mục Account (mục mở rộng tại chỗ — Giao diện, Thông báo… — không có). */
 export const ACCOUNT_HREF = {
   profile: "/profile",
   help: "/feedback",
@@ -75,22 +77,36 @@ export function canOpenMyTeam(role: V63Role | null): boolean {
 
 // ---------- Lịch (/calendar) ----------
 
-/** 4 tab đúng thứ tự: Tháng · Tuần · Board · Việc (nội dung W14 — OGS-208). */
-export const CALENDAR_TABS = ["calendar", "week", "board", "items"] as const;
+/**
+ * Chế độ của tab "Lịch" trong Công việc, đúng thứ tự: Tháng · Tuần (nội dung W14 — OGS-208). OGS-294: bỏ Board (đã có Dự án > Bảng) và
+ * Việc (OGS-280 — trùng Việc của tôi).
+ */
+export const CALENDAR_TABS = ["calendar", "week"] as const;
 export type CalendarTabKey = (typeof CALENDAR_TABS)[number];
 
+/** OGS-294: ?view= của 2 tab đã bỏ — link cũ mở tab Lịch, chế độ Tháng (giữ ?date). */
+export const REMOVED_CALENDAR_VIEWS = ["board", "items"] as const;
+
 /**
- * Mọi ?view= mở được: 4 tab + view cũ giữ đường dẫn (tasks = Việc của tôi, team, product, waiting, live). OGS-208: lưới giờ cũ ở
+ * Mọi ?view= mở được: Tháng · Tuần + view cũ giữ đường dẫn (tasks = Việc của tôi, team, product, waiting, live). OGS-208: lưới giờ cũ ở
  * ?view=hours, "Công việc tuần" cũ ở ?view=work-week — mở được bằng link, không nằm trên thanh tab.
  */
-export const CALENDAR_VIEWS = ["calendar", "week", "board", "items", "hours", "work-week", "team", "tasks", "product", "waiting", "live"] as const;
+export const CALENDAR_VIEWS = ["calendar", "week", "hours", "work-week", "team", "tasks", "product", "waiting", "live"] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
 
-/** ?view= → view. Lạ / trống → calendar (Tháng); "time" (tab cũ đã bỏ — biểu đồ giờ ở Công việc tuần) → work-week. */
+/**
+ * ?view= → view. Lạ / trống → calendar (Tháng); "time" (tab cũ đã bỏ — biểu đồ giờ ở Công việc tuần) → work-week; "board" / "items" (bỏ ở
+ * OGS-294) → calendar.
+ */
 export function parseCalendarView(raw: string | string[] | undefined | null): CalendarView {
   const v = Array.isArray(raw) ? raw[0] : raw;
   if (v === "time") return "work-week";
   return (CALENDAR_VIEWS as readonly string[]).includes(v ?? "") ? (v as CalendarView) : "calendar";
+}
+
+/** OGS-294: view thuộc tab "Lịch" của Công việc (Tháng / Tuần). */
+export function isWorkCalendarView(view: CalendarView): view is CalendarTabKey {
+  return (CALENDAR_TABS as readonly string[]).includes(view);
 }
 
 /** Tab đang sáng; null = view cũ không có tab (Việc của tôi, Toàn đội, lưới giờ, Công việc tuần…) → thanh tab không sáng tab nào. */

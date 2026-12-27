@@ -4,9 +4,31 @@ import {
   aiEntriesOf,
   availableSections,
   hasAiSection,
+  parseMyWorkSection,
   sectionOrDefault,
+  workPageTabHref,
+  workPageTabs,
   type AiSourceRow,
 } from "./my-work-sections-model";
+import { activeAppNavKey } from "@/lib/app-shell/app-nav-model";
+import { activeV63NavKey } from "@/lib/app-shell/v63-nav-model";
+
+test("OGS-294 AC3: trang Công việc có tab Lịch cuối (cạnh Việc của tôi / AI cần tôi xử lý); link mỗi tab đều sáng mục Công việc", () => {
+  assert.deepEqual(workPageTabs(false), ["tasks", "calendar"]);
+  assert.deepEqual(workPageTabs(true), ["tasks", "ai", "calendar"]);
+  assert.equal(workPageTabHref("calendar"), "/calendar");
+  assert.equal(workPageTabHref("tasks"), "/calendar?view=tasks");
+  assert.equal(workPageTabHref("ai"), "/calendar?view=tasks&section=ai");
+  for (const tab of workPageTabs(true)) {
+    const [path, search = ""] = workPageTabHref(tab).split("?");
+    assert.equal(activeV63NavKey(path, search, []), "tasks", tab);
+    assert.equal(activeAppNavKey(path, search, []), "my-work", tab);
+  }
+  assert.equal(parseMyWorkSection("ai"), "ai");
+  assert.equal(parseMyWorkSection(["ai", "tasks"]), "ai");
+  assert.equal(parseMyWorkSection("calendar"), "tasks");
+  assert.equal(parseMyWorkSection(undefined), "tasks");
+});
 
 test("OGS-187 AC4: không còn tab Deal; tab AI chỉ CEO / Admin; vai trò khác chỉ có Việc của tôi", () => {
   assert.deepEqual(availableSections(false), ["tasks"]);

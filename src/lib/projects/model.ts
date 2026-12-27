@@ -113,6 +113,10 @@ interface SortableProject {
   name: string;
   startDate: Ymd | null;
   endDate: Ymd | null;
+  /** OGS-274: số việc quá hạn / việc PO đề xuất chờ duyệt / cần sửa — có thì dự án lên đầu nhóm. Vắng = 0. */
+  taskOverdue?: number;
+  planPending?: number;
+  planNeedsChanges?: number;
 }
 
 /** Dự án đã kết thúc = có ngày kết thúc trước hôm nay (để sắp xếp — trạng thái check-in EXC-1401 không dùng để sắp). */
@@ -120,11 +124,24 @@ export function isProjectEnded(project: Pick<SortableProject, "endDate">, today:
   return project.endDate !== null && project.endDate < today;
 }
 
+/** Số việc / nhóm việc Agent PO đề xuất đang chờ duyệt hoặc cần sửa (cờ "Chờ duyệt" trên thẻ dự án — OGS-274). */
+export function projectReviewCount(p: Pick<SortableProject, "planPending" | "planNeedsChanges">): number {
+  return (p.planPending ?? 0) + (p.planNeedsChanges ?? 0);
+}
+
+/** Mức cần xử lý (OGS-274): 0 = có việc trễ, 1 = có việc chờ duyệt, 2 = còn lại. */
+export function projectAttentionRank(p: Pick<SortableProject, "taskOverdue" | "planPending" | "planNeedsChanges">): 0 | 1 | 2 {
+  if ((p.taskOverdue ?? 0) > 0) return 0;
+  return projectReviewCount(p) > 0 ? 1 : 2;
+}
+
 /**
- * Thứ tự trong 1 nhóm: dự án chưa kết thúc trước (bắt đầu sớm trước, chưa có ngày cuối), rồi dự án đã kết thúc (kết thúc gần
- * nhất trước); cùng ngày theo tên.
+ * Thứ tự trong 1 nhóm: dự án có việc trễ trước, rồi dự án có việc chờ duyệt (OGS-274); trong mỗi mức như cũ — dự án chưa kết thúc
+ * trước (bắt đầu sớm trước, chưa có ngày cuối), rồi dự án đã kết thúc (kết thúc gần nhất trước); cùng ngày theo tên.
  */
 export function compareProjects(a: SortableProject, b: SortableProject, today: Ymd): number {
+  const rank = projectAttentionRank(a) - projectAttentionRank(b);
+  if (rank !== 0) return rank;
   const endedA = isProjectEnded(a, today);
   const endedB = isProjectEnded(b, today);
   if (endedA !== endedB) return endedA ? 1 : -1;
@@ -136,6 +153,28 @@ export function compareProjects(a: SortableProject, b: SortableProject, today: Y
     return endedA ? (ka < kb ? 1 : -1) : ka < kb ? -1 : 1;
   }
   return a.name.localeCompare(b.name, "vi");
+}
+
+/** Dấu ngăn giữa tên khách và phần còn lại của tên dự án ("Adiva – Livestream", "Adiva: …", "Adiva | …"). */
+const CUSTOMER_PREFIX_SEP = /^\s*(?:[–—\-:|/·]+\s*|\s+)/u;
+const fold = (value: string): string => clean(value).normalize("NFC").toLocaleLowerCase("vi");
+
+/**
+ * Tên dự án hiện trong nhóm theo khách (OGS-274): bỏ phần tên khách ở đầu tên ("Adiva – Livestream T12" → "Livestream T12"), không
+ * phân biệt hoa thường. Tên trùng đúng tên khách, không bắt đầu bằng tên khách, hoặc tên khách chỉ là đầu của 1 từ dài hơn ("Adivas…")
+ * → giữ tên gốc. Chỉ đổi cách hiện, không đổi dữ liệu.
+ */
+export function nameWithoutCustomer(projectName: string, customerName: string | null | undefined): string {
+  const name = clean(projectName);
+  const customer = customerName ? clean(customerName) : "";
+  if (!customer || fold(name) === fold(customer)) return projectName;
+  const head = name.slice(0, customer.length);
+  if (fold(head) !== fold(customer)) return projectName;
+  const rest = name.slice(customer.length);
+  const sep = CUSTOMER_PREFIX_SEP.exec(rest);
+  if (!sep) return projectName;
+  const shown = rest.slice(sep[0].length).trim();
+  return shown ? shown : projectName;
 }
 
 export interface ProjectProductGroup<T> {

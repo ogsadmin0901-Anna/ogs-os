@@ -52,15 +52,19 @@ export const APPROVE_TYPES: readonly string[] = [
   "intake_accepted",
   "intake_declined",
 ];
-/** Nhắc hạn (09:00 ngày đến hạn) và nhắc việc tự chọn giờ. */
+/** Nhắc hạn (09:00 ngày đến hạn) và nhắc việc tự chọn giờ — đúng bảng của file SQL OGS-180 (đổi dữ liệu cũ, đã chạy). */
 export const DUE_TYPES: readonly string[] = ["deadline_reminder", "task_reminder"];
+/** OGS-311: follow-up việc đang chờ (09:00 ngày follow-up) — nhóm "due"; loại mới, không có dòng cũ nên không cần trong file SQL OGS-180. */
+export const WAITING_FOLLOW_UP_TYPE = "waiting_follow_up";
+/** Mọi loại thuộc nhóm "due" (gồm loại thêm sau OGS-180). */
+export const ALL_DUE_TYPES: readonly string[] = [...DUE_TYPES, WAITING_FOLLOW_UP_TYPE];
 
 /** Nhóm của 1 loại chi tiết. Loại lạ → system. */
 export function notificationGroupOf(type: string): NotificationGroup {
   if (CHAT_TYPES.includes(type)) return "chat";
   if (ASSIGN_TYPES.includes(type)) return "assign";
   if (APPROVE_TYPES.includes(type)) return "approve";
-  if (DUE_TYPES.includes(type)) return "due";
+  if (ALL_DUE_TYPES.includes(type)) return "due";
   return "system";
 }
 
@@ -235,25 +239,7 @@ export function assignRecipient(change: { actorId: string; prevAssigneeId: strin
   return next;
 }
 
-export const IN_REVIEW_STATUS = "IN_REVIEW";
-
-/**
- * Người nhận thông báo "đến lượt duyệt": việc vừa vào Chờ duyệt (hoặc đang Chờ duyệt mà đổi người duyệt) và có người duyệt khác người
- * thao tác.
- */
-export function reviewRecipient(change: {
-  actorId: string;
-  prevStatus: string | null;
-  nextStatus: string;
-  prevReviewerId: string | null;
-  nextReviewerId: string | null;
-}): string | null {
-  const reviewer = change.nextReviewerId;
-  if (change.nextStatus !== IN_REVIEW_STATUS || !reviewer || reviewer === change.actorId) return null;
-  const entered = change.prevStatus !== IN_REVIEW_STATUS;
-  const reviewerChanged = reviewer !== change.prevReviewerId;
-  return entered || reviewerChanged ? reviewer : null;
-}
+// Người nhận thông báo "đến lượt duyệt": review-recipients-model.ts (OGS-301 — khớp hàng "Chờ tôi duyệt", kể cả việc báo CEO).
 
 const TITLE_MAX = 255;
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -315,6 +301,32 @@ export function itemVisibleWhere(viewer: NotificationViewer): Prisma.WorkItemWhe
 export function notificationItemWhere(viewer: NotificationViewer): Prisma.NotificationWhereInput {
   if (seesAllItems(viewer)) return {};
   return { OR: [{ workItemId: null }, { workItem: { is: itemVisibleWhere(viewer) } }] };
+}
+
+/**
+ * OGS-291: gộp các điều kiện trên work_item (bỏ phần rỗng / null). Không còn điều kiện nào → null (không cần lọc theo việc).
+ */
+export function combineItemFilters(parts: readonly (Prisma.WorkItemWhereInput | null | undefined)[]): Prisma.WorkItemWhereInput | null {
+  const kept = parts.filter((p): p is Prisma.WorkItemWhereInput => !!p && Object.keys(p).length > 0);
+  if (kept.length === 0) return null;
+  return kept.length === 1 ? kept[0] : { AND: kept };
+}
+
+/**
+ * OGS-291: điều kiện trên notification khi đã biết trước id các việc người đọc còn xem được (trong số việc gắn với thông báo của họ):
+ * thông báo không gắn việc, hoặc gắn 1 việc trong danh sách. Cùng kết quả với `workItem: { is: <điều kiện> }` nhưng không bắt
+ * PostgreSQL chạy lại câu con trên work_item cho từng thông báo (trang Thông báo đứng ở khung xám).
+ */
+export function notificationItemsInWhere(visibleItemIds: readonly string[]): Prisma.NotificationWhereInput {
+  if (visibleItemIds.length === 0) return { workItemId: null };
+  return { OR: [{ workItemId: null }, { workItemId: { in: [...visibleItemIds] } }] };
+}
+
+/** Chia danh sách id thành từng lô (giới hạn số tham số của 1 câu SQL). */
+export function chunkIds<T>(ids: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size));
+  return out;
 }
 
 // ---------- Dữ liệu trả ra API ----------

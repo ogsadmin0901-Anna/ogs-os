@@ -10,7 +10,8 @@ import { getTranslations } from "next-intl/server";
 /**
  * Trang /crm (01) và /projects (02) — OGS-71. 01: sidebar trỏ thẳng vào space CRM đầu tiên, trang này chỉ gặp khi chưa thuộc space
  * CRM nào hoặc gõ thẳng đường dẫn. 02 (OGS-149): người có ≥ 2 space có dự án (Scrum + CRM, vd Clients) bấm mục 02 là tới đây — danh
- * sách space (tên + loại) để chọn; đúng 1 space thì sidebar mở thẳng space đó. Không có space nào → "Chưa có không gian".
+ * sách space (chỉ tên — OGS-275 bỏ nhãn loại CRM / Scrum) để chọn; đúng 1 space thì sidebar mở thẳng space đó. Không có space nào →
+ * "Chưa có không gian".
  * Không redirect() trong page (layout đã stream — xem next.config.ts).
  */
 export async function SpaceEntry({ navKey }: { navKey: "crm" | "projects" }) {
@@ -48,9 +49,6 @@ export async function SpaceEntry({ navKey }: { navKey: "crm" | "projects" }) {
                 {s.name.charAt(0).toUpperCase()}
               </span>
               <span className="min-w-0 flex-1 truncate">{s.name}</span>
-              <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-                {t.has(`loai_${s.type}`) ? t(`loai_${s.type}`) : s.type}
-              </span>
             </Link>
           </li>
         ))}

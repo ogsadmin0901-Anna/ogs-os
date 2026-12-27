@@ -49,7 +49,8 @@ test("có v63_role → menu V6.3 (nhãn V6.3, nhóm, dòng tổng quan), Clients
   assert.equal(nav.navItems.find((i) => i.key === "clients")?.href, "/spaces/crm1/customers");
   assert.deepEqual(
     shellBottomTabs(nav).map((t) => t.key),
-    ["home", "tasks", "calendar", "clients", "notifications"],
+    // OGS-294: không còn Lịch; Quản lý kinh doanh mặc định không có Xem Dự án → 4 mục.
+    ["home", "tasks", "clients", "notifications"],
   );
   assert.equal(shellBottomTabs(nav).find((t) => t.key === "clients")?.href, "/spaces/crm1/customers");
 });

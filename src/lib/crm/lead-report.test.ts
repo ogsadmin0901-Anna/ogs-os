@@ -117,6 +117,18 @@ test("OGS-100 — kỳ Tùy chọn: 2 ngày thật, từ ≤ đến, cắt tới
   assert.equal(leadRange(2026, "custom", today), null);
 });
 
+test("OGS-286 — Báo cáo Lead không cho chọn trước 2026: link cũ năm 2025 → 2026; Tùy chọn bắt đầu trước 01/01/2026 → từ 01/01/2026", () => {
+  const today = "2026-12-10";
+  assert.equal(customLeadRange("2025-12-01", "2026-01-15", today), null, "ô Tùy chọn: từ ngày trước 2026 không áp dụng được");
+  assert.deepEqual(customLeadRange("2026-01-01", "2026-01-15", today), { from: "2026-01-01", to: "2026-01-15" });
+  assert.equal(parseLeadReportFilters({ ly: "2025" }, today).year, 2026);
+  assert.equal(parseLeadReportFilters({ ly: "2025", lp: "q4" }, today).period, "q4", "kỳ giữ nguyên, chỉ năm kéo về 2026");
+  const link = parseLeadReportFilters({ lp: "custom", lfrom: "2025-11-01", lto: "2026-02-01" }, today);
+  assert.deepEqual([link.period, link.from, link.to], ["custom", "2026-01-01", "2026-02-01"]);
+  const old = parseLeadReportFilters({ lp: "custom", lfrom: "2025-01-01", lto: "2025-02-01" }, today);
+  assert.equal(old.period, "year", "khoảng nằm trọn trước 2026 → về cả năm nay");
+});
+
 test("OGS-100 — deal chưa có Ngày nhận lead (đã thay bằng ngày tạo) vẫn được đếm vào đúng tháng", () => {
   // Máy chủ (crm-lead-report.ts → toRow) điền leadDate = ngày tạo deal khi Ngày nhận lead trống; model đếm như mọi lead.
   const rows = [row("2026-11-03", "LEAD", null), row("2026-11-20", "QUALIFIED", 5)];

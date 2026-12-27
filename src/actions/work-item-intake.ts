@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
+import { canViewGoalsUser } from "@/lib/goal-access";
 import { ActionError } from "@/lib/action-error";
 import { normalizeWorkItemTitle } from "@/lib/work-item-title";
 import { changeDiscoveryProject, loadDiscoveryInfo } from "@/lib/discovery-info";
@@ -321,9 +322,14 @@ export async function getDiscoveryItems(spaceId: string, filters?: DiscoveryFilt
 
   const [rows, counts] = await Promise.all([Promise.all(DISCOVERY_SECTIONS.map(list)), countSections(base, acceptedSince)]);
   // Nhãn "Dự án" trên dòng: dự án Riêng tư người xem không có quyền → không hiện tên (EXC-1788 mục 9; việc vẫn hiện — G1).
-  const readableProjects = await readableProjectIds(session, rows.flat().map((r) => r.discoveryProjectId));
+  const [readableProjects, canViewGoals] = await Promise.all([
+    readableProjectIds(session, rows.flat().map((r) => r.discoveryProjectId)),
+    canViewGoalsUser(session.user.id),
+  ]);
+  // OGS-267: goal của Epic cha chỉ CEO thấy.
+  const hideGoal = (r: IntakeItem): IntakeItem => (!canViewGoals && r.parent?.goal ? { ...r, parent: { ...r.parent, goal: null } } : r);
   const hideProject = (items: IntakeItem[]): IntakeItem[] =>
-    items.map((r) => (r.discoveryProject && !readableProjects.has(r.discoveryProject.id) ? { ...r, discoveryProject: null } : r));
+    items.map((r) => hideGoal(r.discoveryProject && !readableProjects.has(r.discoveryProject.id) ? { ...r, discoveryProject: null } : r));
   const lists = Object.fromEntries(DISCOVERY_SECTIONS.map((section, i) => [section, hideProject(rows[i])])) as DiscoveryLists;
   // Cờ UI = đúng luật server: quyết định (decideIntake) = "issue.decide"; xếp hạng (reorderBacklog) / đổi Epic = "issue.edit"
   // (mọi việc) hoặc "issue.edit_own" (việc của mình).

@@ -1,4 +1,6 @@
 import { isClosedStatus } from "@/lib/work-item-status";
+import { vnToday, vnYmd } from "@/lib/calendar-time";
+import type { ProjectMilestoneRef, ProjectNextAction } from "@/lib/projects/types";
 
 // Dự án PRJ-01 (OGS-35 Phần B) — luật thuần, dùng được cả server lẫn client:
 //  - Mã PRJ### theo space (bộ đếm crm_code_counter key "PRJ", chỉ tăng — cấp ở src/lib/projects/project-code.ts).
@@ -103,6 +105,40 @@ export interface EpicMilestone {
   status: string;
   /** "YYYY-MM-DD" — mốc bàn giao của Epic. */
   deliveryDate: string | null;
+}
+
+export interface NextTaskCandidate {
+  id: string;
+  title: string;
+  status: string;
+  deadline: Date | null;
+  deadlineAt: Date | null;
+}
+
+/**
+ * Việc tiếp theo (OGS-274): việc chưa đóng có hạn sớm nhất — việc đã trễ tự đứng trước vì hạn đã qua; cùng hạn theo id cho ổn định.
+ * Không có việc chưa đóng nào có hạn → null. Người gọi chỉ truyền việc người xem được thấy.
+ */
+export function nextTask<T extends NextTaskCandidate>(tasks: readonly T[]): { task: T; due: Date } | null {
+  let best: { task: T; due: Date } | null = null;
+  for (const task of tasks) {
+    if (isClosedStatus(task.status)) continue;
+    const due = taskDueInstant(task);
+    if (!due) continue;
+    if (!best || due.getTime() < best.due.getTime() || (due.getTime() === best.due.getTime() && task.id < best.task.id)) best = { task, due };
+  }
+  return best;
+}
+
+/** Việc cần làm tiếp theo của dự án: việc tiếp theo, không có thì mốc bàn giao gần nhất, không có cả hai → null. */
+export function projectNextAction(
+  task: { task: { id: string; title: string }; due: Date } | null,
+  milestone: ProjectMilestoneRef | null,
+  now: Date,
+): ProjectNextAction | null {
+  if (task) return { kind: "task", id: task.task.id, title: task.task.title, dueDate: vnYmd(task.due), overdue: task.due.getTime() < now.getTime() };
+  if (milestone) return { kind: "milestone", id: milestone.epicId, title: milestone.title, dueDate: milestone.date, overdue: milestone.date < vnToday(now) };
+  return null;
 }
 
 /** Mốc tiếp theo: Epic chưa đóng có mốc bàn giao sớm nhất (kể cả mốc đã qua mà Epic chưa xong); null = không có. */

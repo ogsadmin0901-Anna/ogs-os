@@ -11,7 +11,9 @@ import {
   groupProjectsByProduct,
   isProjectEnded,
   moveInOrder,
+  nameWithoutCustomer,
   progressPct,
+  projectAttentionRank,
   projectEpicTitle,
   renamedEpicTitle,
   targetPct,
@@ -108,6 +110,36 @@ test("compareProjects: chưa có ngày xếp cuối; đã kết thúc xếp sau,
   assert.deepEqual(list.map((x) => x.name), ["A", "B", "Z"]);
   const done = [p("Cũ", null, "2026-01-01"), p("Đang", "2026-12-01"), p("Mới", null, "2026-10-01")].sort((a, b) => compareProjects(a, b, TODAY));
   assert.deepEqual(done.map((x) => x.name), ["Đang", "Mới", "Cũ"]);
+});
+
+test("compareProjects (OGS-274): trễ trước, rồi chờ duyệt / cần sửa, còn lại theo ngày như cũ", () => {
+  const list = [
+    p("Thường sớm", "2026-10-01"),
+    { ...p("Chờ duyệt", "2026-11-20"), planPending: 2 },
+    { ...p("Trễ muộn", "2026-12-01"), taskOverdue: 1 },
+    { ...p("Cần sửa", "2026-11-01"), planNeedsChanges: 1 },
+    { ...p("Trễ kèm chờ duyệt", "2026-11-01"), taskOverdue: 3, planPending: 1 },
+    { ...p("Đã kết thúc", null, "2026-01-01"), taskOverdue: 0, planPending: 0 },
+  ].sort((a, b) => compareProjects(a, b, TODAY));
+  assert.deepEqual(list.map((x) => x.name), ["Trễ kèm chờ duyệt", "Trễ muộn", "Cần sửa", "Chờ duyệt", "Thường sớm", "Đã kết thúc"]);
+});
+
+test("projectAttentionRank: trễ = 0, chờ duyệt / cần sửa = 1, còn lại (kể cả thiếu trường) = 2", () => {
+  assert.equal(projectAttentionRank({ taskOverdue: 2, planPending: 1 }), 0);
+  assert.equal(projectAttentionRank({ taskOverdue: 0, planNeedsChanges: 1 }), 1);
+  assert.equal(projectAttentionRank({}), 2);
+});
+
+test("nameWithoutCustomer: bỏ tên khách ở đầu tên, giữ tên gốc khi trùng hẳn / không khớp", () => {
+  assert.equal(nameWithoutCustomer("Adiva – Livestream T12", "Adiva"), "Livestream T12");
+  assert.equal(nameWithoutCustomer("adiva - Livestream", "Adiva"), "Livestream");
+  assert.equal(nameWithoutCustomer("Bé Bé: Tết 2027", "Bé Bé"), "Tết 2027");
+  assert.equal(nameWithoutCustomer("Bé Bé Tết 2027", "Bé Bé"), "Tết 2027");
+  assert.equal(nameWithoutCustomer("Adiva", "Adiva"), "Adiva");
+  assert.equal(nameWithoutCustomer("Adiva – ", "Adiva"), "Adiva – ");
+  assert.equal(nameWithoutCustomer("Adivas Shop", "Adiva"), "Adivas Shop");
+  assert.equal(nameWithoutCustomer("Livestream Adiva", "Adiva"), "Livestream Adiva");
+  assert.equal(nameWithoutCustomer("Livestream", null), "Livestream");
 });
 
 test("isProjectEnded: chỉ khi ngày kết thúc trước hôm nay", () => {

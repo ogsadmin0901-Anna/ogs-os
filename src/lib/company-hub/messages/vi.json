@@ -193,7 +193,7 @@
       "approving": "Đang duyệt…",
       "approvedToast": "Đã duyệt bản tin",
       "approvedBy": "Duyệt: {name} · {date}",
-      "pendingCount": "{count} bản chờ duyệt",
+      "pendingCount": "Chờ duyệt {count}",
       "count": "{count} bản tin",
       "pendingNote": "Bản mới ở trạng thái Chờ duyệt — chỉ người quản lý thấy (cả file đính kèm) cho tới khi Duyệt.",
       "approvedByLabel": "Người duyệt"

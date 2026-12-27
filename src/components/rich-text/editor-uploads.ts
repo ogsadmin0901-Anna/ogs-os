@@ -2,24 +2,19 @@ import type { Editor, JSONContent } from "@tiptap/core";
 import { toast } from "sonner";
 import { actionErrorMessage } from "@/lib/action-error";
 import { uploadEntityFileWithProgress, type UploadedFile } from "@/lib/upload-client";
-import {
-  FILE_CHIP_CLASS,
-  UPLOAD_NEEDS_SAVE_HINT,
-  UPLOAD_UNSUPPORTED_HINT,
-  editorMediaType,
-  editorUploadLimit,
-  fileChipText,
-  tooLargeMessage,
-  type EditorMediaType,
-  type EditorUploadTarget,
-} from "@/lib/rich-media";
+import { FILE_CHIP_CLASS, editorMediaType, fileChipText, type EditorMediaType, type EditorUploadTarget } from "@/lib/rich-media";
+import { isHeicFile, nameWithExtension, prepareEditorFile, type EditorFileProblem } from "@/lib/editor-upload-model";
 import { addPlaceholder, createPlaceholderElement, findPlaceholder, removePlaceholder } from "@/components/rich-text/upload-placeholder";
-import { getTranslations } from "next-intl/server";
+import { heicToJpeg } from "@/components/rich-text/heic-to-jpeg";
+import type { Translate } from "@/i18n/translate";
 
 // Dán / kéo thả / chọn file trong RichTextEditor → tải lên route của thực thể đang sửa (kiểm quyền SỬA + thư mục R2
 // riêng: tasks/ bugs/ test-cases/ goals/ feedback/) → chèn ảnh / video / chip tệp vào đúng chỗ.
 //  - target undefined: ô soạn thảo không gắn thực thể nào (vd timeline khách hàng) → báo không hỗ trợ.
 //  - target null: thực thể chưa tồn tại (form tạo mới) → nhắc lưu trước, KHÔNG tải file mồ côi.
+// Chạy trên TRÌNH DUYỆT: chữ báo lấy qua `text` (useTranslations của component truyền vào) — KHÔNG dùng next-intl/server ở đây
+// (OGS-296: getTranslations của server ném lỗi trên trình duyệt trước khi tải, lỗi bị nuốt → chọn / dán / kéo thả ảnh không có gì xảy ra).
+// Mọi lỗi lúc chuẩn bị / tải đều hiện toast, không im lặng.
 
 export type EditorUploadState = "ready" | "needsSave" | "off";
 
@@ -72,26 +67,60 @@ function placeUploaded(editor: Editor, id: string, type: EditorMediaType, file: 
   editor.chain().insertContentAt(pos, contentFor(type, file), { updateSelection: false }).run();
 }
 
-async function uploadOne(editor: Editor, target: EditorUploadTarget, file: File, pos: number, track?: UploadTracker): Promise<void> {
-  const tlLibText = await getTranslations("common.libText");
-  const tUploadPlaceholder = await getTranslations("components.richText.uploadPlaceholder");
-  const limit = editorUploadLimit(target.kind, file.name);
-  if (file.size > limit) {
-    toast.error(tooLargeMessage(file.name, limit));
-    return;
+/** Chữ báo của ô soạn thảo: placeholder = "components.richText.uploadPlaceholder", messages = "components.richText.editorUploads". */
+export interface EditorUploadText {
+  placeholder: Translate;
+  messages: Translate;
+}
+
+/** Câu báo vì sao file không được tải (sai loại / rỗng / quá lớn). */
+export function editorFileProblemMessage(t: Translate, fileName: string, problem: EditorFileProblem): string {
+  switch (problem.code) {
+    case "unsupportedType":
+      return t("unsupportedType", { name: fileName, ext: problem.ext || "?" });
+    case "empty":
+      return t("empty", { name: fileName });
+    case "imageTooLarge":
+      return t("imageTooLarge", { name: fileName, max: problem.maxMb });
+    case "fileTooLarge":
+      return t("fileTooLarge", { name: fileName, max: problem.maxMb });
   }
-  const type = editorMediaType(file.name);
+}
+
+async function uploadOne(
+  editor: Editor,
+  target: EditorUploadTarget,
+  original: File,
+  pos: number,
+  text: EditorUploadText,
+  track?: UploadTracker,
+): Promise<void> {
+  const t = text.messages;
+  // Ô "đang tải" hiện ngay (kể cả lúc đang đổi HEIC → JPEG) để người dùng thấy đã nhận file.
   const id = `upload-${Date.now()}-${++placeholderSeq}`;
-  const { element, setProgress } = createPlaceholderElement(tUploadPlaceholder, file.name, type);
-  editor.view.dispatch(addPlaceholder(editor.state.tr, id, pos, element));
+  const guessName = nameWithExtension(original.name, original.type);
+  const guessType: EditorMediaType = isHeicFile({ name: guessName, type: original.type }) ? "image" : editorMediaType(guessName);
+  let placed = false;
   track?.(1);
   try {
+    const { element, setProgress } = createPlaceholderElement(text.placeholder, guessName, guessType);
+    editor.view.dispatch(addPlaceholder(editor.state.tr, id, pos, element));
+    placed = true;
+
+    const prepared = await prepareEditorFile(target.kind, original, heicToJpeg);
+    if (prepared.heicFailed) toast.warning(t("heicNotShown", { name: guessName }));
+    if (!prepared.ok) {
+      toast.error(editorFileProblemMessage(t, guessName, prepared.problem));
+      return;
+    }
+    const file = prepared.file;
     const uploaded = await uploadEntityFileWithProgress(target.kind, target.entityId, file, setProgress);
-    placeUploaded(editor, id, type, uploaded);
+    placed = false;
+    placeUploaded(editor, id, editorMediaType(file.name), uploaded);
   } catch (err) {
-    dropPlaceholder(editor, id);
-    toast.error(`${file.name}: ${actionErrorMessage(err, tlLibText("UPLOAD_FAILED_MESSAGE"))}`);
+    toast.error(t("uploadFailedFor", { name: guessName, reason: actionErrorMessage(err, t("uploadFailed")) }));
   } finally {
+    if (placed) dropPlaceholder(editor, id);
     track?.(-1);
   }
 }
@@ -102,14 +131,20 @@ export function insertEditorFiles(
   target: EditorUploadTarget | null | undefined,
   files: readonly File[],
   pos: number,
+  text: EditorUploadText,
   track?: UploadTracker,
 ): void {
   if (files.length === 0 || editor.isDestroyed || !editor.isEditable) return;
   const state = editorUploadState(target);
   if (state !== "ready" || !target) {
-    toast.info(state === "needsSave" ? UPLOAD_NEEDS_SAVE_HINT : UPLOAD_UNSUPPORTED_HINT);
+    if (state === "needsSave") toast.warning(text.messages("needsSave"));
+    else toast.info(text.messages("unsupportedEditor"));
     return;
   }
   const safePos = Math.max(0, Math.min(pos, editor.state.doc.content.size));
-  for (const file of files) void uploadOne(editor, target, file, safePos, track);
+  for (const file of files) {
+    uploadOne(editor, target, file, safePos, text, track).catch((err: unknown) => {
+      toast.error(actionErrorMessage(err, text.messages("uploadFailed")));
+    });
+  }
 }

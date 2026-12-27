@@ -4,9 +4,8 @@ import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
-import { can } from "@/lib/rbac/can";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
-import { assertId, requireGoalViewer } from "@/lib/goal-access";
+import { assertId, canViewGoalsUser, requireGoalViewer } from "@/lib/goal-access";
 import {
   assertSpaceAccess,
   assertWorkItemAccess,
@@ -135,12 +134,12 @@ export async function searchEpicsToLink(query: string): Promise<GoalEpicItem[]> 
     .map((r) => toEpicItem(r, true));
 }
 
-/** Ô "Goal" trên epic: user có xem goal được không, có sửa epic được không, + danh sách goal để chọn. */
+/** Ô "Goal" trên epic: user có xem goal được không (OGS-267: chỉ CEO — không thì ô ẩn hẳn), có sửa epic được không, + danh sách goal để chọn. */
 export async function getEpicGoalPickerData(
   epicId: string,
 ): Promise<{ canView: boolean; canEdit: boolean; goals: GoalPickerOption[] }> {
   const session = await requireAuth();
-  if (!(await can(session.user.id, "goals.view"))) return { canView: false, canEdit: false, goals: [] };
+  if (!(await canViewGoalsUser(session.user.id))) return { canView: false, canEdit: false, goals: [] };
   // Không đọc được epic (ngoài space / security level) → cùng câu "không tồn tại", không lộ gì.
   const epic = await loadVisibleWorkItem(session, epicId);
   const [deniedReason, goals] = await Promise.all([workItemDeniedReason(session, epic, "edit"), getGoalOptions()]);
@@ -206,13 +205,13 @@ export async function setEpicGoal(epicId: string, goalId: string | null) {
 
 /**
  * Goal hiện trên Timeline của space: goal có ≥1 epic (user thấy được) của space này gắn tới.
- * Người ngoài space không đọc được gì của space (ném như assertSpaceAccess). Không có `goals.view` →
+ * Người ngoài space không đọc được gì của space (ném như assertSpaceAccess). Không được xem Goals (OGS-267: chỉ CEO có goals.view) →
  * canView=false, không trả goal nào (timeline vẫn chạy, ẩn phần goal).
  */
 export async function getSpaceTimelineGoals(spaceId: string): Promise<{ canView: boolean; goals: TimelineGoal[] }> {
   const session = await requireAuth();
   const sid = await assertSpaceAccess(session, spaceId, "read");
-  if (!(await can(session.user.id, "goals.view"))) return { canView: false, goals: [] };
+  if (!(await canViewGoalsUser(session.user.id))) return { canView: false, goals: [] };
   const goals = await db.goal.findMany({
     where: {
       workItems: { some: { AND: [{ spaceId: sid, ...EPIC_ONLY }, readableWorkItemWhere(session)] } },

@@ -1,21 +1,22 @@
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { can } from "@/lib/rbac/can";
+import { canUseProductsUser, canViewProductsUser } from "@/lib/products-access";
 import { getAllProducts } from "@/actions/products";
 import { ProductManagement } from "@/components/products/product-management";
 
 export default async function ProductsPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
-  // RBAC: cần products.view (admin bypass).
-  if (!(await can(session.user.id, "products.view"))) redirect("/calendar");
+  // OGS-267 bổ sung (Anna 25/12 "Ẩn luôn Products"): chỉ CEO có products.view (canViewProductsUser) — người khác mở thẳng link → màn
+  // Không có quyền.
+  if (!(await canViewProductsUser(session.user.id))) forbidden();
 
   const uid = session.user.id;
   const [products, canCreate, canEdit, canDelete] = await Promise.all([
     getAllProducts(),
-    can(uid, "products.create"),
-    can(uid, "products.edit"),
-    can(uid, "products.delete"),
+    canUseProductsUser(uid, "products.create"),
+    canUseProductsUser(uid, "products.edit"),
+    canUseProductsUser(uid, "products.delete"),
   ]);
 
   return (

@@ -49,7 +49,13 @@ export function ClientsInfoTab({
 
   const label = info.code ? `${info.name} · ${info.code}` : info.name;
   const dash = <span className="text-os-muted">—</span>;
-  const billingHidden = <span className="text-os-muted">{t("anTheoQuyen")}</span>;
+  // OGS-293: ô khoá theo quyền ghi ngắn "Ẩn"; câu giải thích nằm ở chữ gợi ý khi rê chuột / trình đọc màn hình.
+  const billingHidden = (
+    <span className="text-os-muted" title={t("anTheoQuyenGiaiThich")}>
+      {t("anTheoQuyen")}
+      <span className="sr-only">{` (${t("anTheoQuyenGiaiThich")})`}</span>
+    </span>
+  );
   const termLabel = (days: number | null) => {
     const choice = paymentTermChoice(days);
     if (days !== null && choice === "") return t("soNgay", { n: days });
@@ -95,6 +101,74 @@ export function ClientsInfoTab({
     { key: "role", header: t("vaiTro"), cell: (c) => (c.role ? tCreate(`vaiTro.${c.role}`) : dash) },
   ];
 
+  // OGS-299 — điện thoại: bảng gọn 3 cột. Nhãn hàng: Nhãn hàng (ngành nhỏ xám dưới) · PIC OGS · Trạng thái, bấm dòng mở trang Nhãn hàng.
+  // Đầu mối: Họ tên · Chức danh · Điện thoại, bấm dòng mở phần xem đủ ngay dưới.
+  const brandCompactColumns: ClientsColumn<ClientInfoBrand>[] = [
+    {
+      key: "name",
+      header: t("nhanHang"),
+      cell: (b) => (
+        <span className="block min-w-0 leading-tight">
+          <span className="block truncate text-[14px] font-semibold text-os-ink" title={b.name}>
+            {b.name}
+          </span>
+          <span className="mt-0.5 block truncate text-[12px] text-os-muted">{b.industry ?? "—"}</span>
+        </span>
+      ),
+    },
+    {
+      key: "pic",
+      header: t("picOgs"),
+      cell: (b) =>
+        b.picName ? (
+          <span className="block max-w-[88px] truncate" title={b.picName}>
+            {b.picName}
+          </span>
+        ) : (
+          dash
+        ),
+    },
+    { key: "state", header: t("trangThai"), cell: (b) => <ClientTag>{t(`trangThaiNhan.${b.state}`)}</ClientTag> },
+  ];
+  const contactCompactColumns: ClientsColumn<ClientInfoContact>[] = [
+    {
+      key: "name",
+      header: t("hoTen"),
+      cell: (c) => (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="min-w-0 truncate text-[14px] font-semibold text-os-ink" title={c.fullName}>
+            {c.fullName}
+          </span>
+          {c.isPrimary && <ClientTag className="shrink-0">{t("chinh")}</ClientTag>}
+        </span>
+      ),
+    },
+    {
+      key: "title",
+      header: t("chucDanh"),
+      cell: (c) =>
+        c.title ? (
+          <span className="block max-w-[88px] truncate" title={c.title}>
+            {c.title}
+          </span>
+        ) : (
+          dash
+        ),
+    },
+    {
+      key: "phone",
+      header: t("dienThoai"),
+      cell: (c) =>
+        c.phone ? (
+          <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="tabular-nums text-os-ink underline-offset-2 hover:underline">
+            {c.phone}
+          </a>
+        ) : (
+          dash
+        ),
+    },
+  ];
+
   return (
     <div className="space-y-[var(--os-block-gap)]">
       {canManage && (
@@ -128,6 +202,17 @@ export function ClientsInfoTab({
           rows={legalRows}
           rowKey={(r) => r.key}
           minWidth="min-w-0"
+          mobileList={
+            // OGS-293: điện thoại — mỗi ô 1 dòng, tên trường trái, giá trị phải (không lặp chữ "Trường / Giá trị").
+            <dl aria-label={t("thePhapLy")} className="divide-y divide-os-line-soft text-[13px]">
+              {legalRows.map((r) => (
+                <div key={r.key} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                  <dt className="shrink-0 text-os-muted">{r.field}</dt>
+                  <dd className="min-w-0 break-words text-right text-os-ink">{r.value}</dd>
+                </div>
+              ))}
+            </dl>
+          }
         />
       </ClientsCard>
 
@@ -140,6 +225,7 @@ export function ClientsInfoTab({
           <ClientsTable
             ariaLabel={t("theNhanHang")}
             columns={brandColumns}
+            compact={{ columns: brandCompactColumns }}
             rows={info.brands}
             rowKey={(b) => b.id}
             rowHref={(b) => brandPagePath(spaceId, info.id, b.id)}
@@ -154,7 +240,14 @@ export function ClientsInfoTab({
             {t("chuaCoDauMoi")}
           </p>
         ) : (
-          <ClientsTable ariaLabel={t("theDauMoi")} columns={contactColumns} rows={info.contacts} rowKey={(c) => c.id} minWidth="min-w-[760px]" />
+          <ClientsTable
+            ariaLabel={t("theDauMoi")}
+            columns={contactColumns}
+            compact={{ columns: contactCompactColumns }}
+            rows={info.contacts}
+            rowKey={(c) => c.id}
+            minWidth="min-w-[760px]"
+          />
         )}
         <p className="mt-3 text-[12px] text-os-muted">{canManage ? t("ghiChuSua") : t("ghiChuChiXem")}</p>
       </ClientsCard>

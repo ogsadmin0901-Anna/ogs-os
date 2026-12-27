@@ -26,6 +26,7 @@ import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { FinanceExportMenu } from "@/components/finance/finance-export-menu";
 import { InvoiceImportButton } from "@/components/finance/invoice-import-dialog";
 import { BankImportButton } from "@/components/finance/bank-import-dialog";
+import { COMPANY_START_MONTH } from "@/lib/company-start";
 
 // Khung /finance V6.3 (OGS-201, màn W09): 9 tab → mục con (nếu có) → bộ lọc chung Client · Brand · Status · From–To (lưu trên URL) → nội
 // dung tab (máy chủ dựng). Đổi bộ lọc = đổi URL trong transition → nội dung hiện khung xương tới khi máy chủ trả số mới. Ô không áp cho tab
@@ -167,7 +168,10 @@ export function FinanceFrame({
                   onApply={(from, to) => go({ from, to })}
                   shortcuts={[
                     { label: t("thangNay"), active: isRange(monthBounds(thisMonth)), onPick: () => go({ from: null, to: null }) },
-                    { label: t("thangTruoc"), active: isRange(monthBounds(lastMonth)), onPick: () => go(monthBounds(lastMonth)) },
+                    // OGS-286: tháng trước rơi trước 01/2026 → bỏ mốc chọn nhanh này.
+                    ...(lastMonth >= COMPANY_START_MONTH
+                      ? [{ label: t("thangTruoc"), active: isRange(monthBounds(lastMonth)), onPick: () => go(monthBounds(lastMonth)) }]
+                      : []),
                   ]}
                 />
               </div>

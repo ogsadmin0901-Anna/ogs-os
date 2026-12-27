@@ -33,6 +33,7 @@ import { requireAuth } from "@/lib/require-auth";
 //    (?customer=&project=&pic=&status=&archived=1). Phí creator bỏ ở server khi người xem không có quyền.
 // Máy chủ kiểm commerce.view TRƯỚC khi đọc gì; không có quyền → "Không có quyền". Nút Tạo / Sửa chỉ khi có commerce.manage (action kiểm
 // lại). Tiến độ việc KHÔNG hiện ở đây — xem ở Dự án & Công việc. Ngôn ngữ: lựa chọn chung VI | EN của người dùng (OGS-73).
+// OGS-293: bỏ đoạn mô tả dưới tiêu đề; tên tab ngắn (TMĐT, Social/DTC…) — hàng tab cuộn ngang khi không vừa.
 // Tab Livestream: chờ Check-in ca live (OGS-64) vào develop mới làm (spec OGS-81 mục 2 — PR2).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -80,9 +81,6 @@ export default async function CommercePage({ searchParams }: { searchParams: Sea
   return (
     <CommerceLocaleProvider locale={locale}>
       <div className="min-w-0" data-commerce-page={tab}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {isOpsTab(tab) || isBookingTab(tab) ? <p className="text-[12px] text-slate-500">{ct("page.libraryNote", undefined, locale)}</p> : <span />}
-        </div>
         <OsTabs tabs={tabs} active={tab} ariaLabel={ct("page.title", undefined, locale)} />
         {body}
       </div>

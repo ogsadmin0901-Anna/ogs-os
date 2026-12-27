@@ -1,4 +1,5 @@
 import "server-only";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { isId } from "@/lib/ids";
@@ -33,6 +34,8 @@ import {
   type AnnexFileRow,
   type ClientTaskRow,
 } from "@/lib/projects/client-project-model";
+import type { TaskRowItem } from "@/lib/task-row/task-row-model";
+import { itemDue, loadTaskRowFlags, ymdOfDate } from "@/lib/task-row/task-row-server";
 import { closeClientProject, projectBrandCustomer, readProjectServices, renewClientProject } from "@/lib/projects/client-project-store";
 
 // OGS-212 — lớp máy chủ của trang Dự án khách (4 tab W26) + Đóng / Gia hạn (W21, form W20). Server-only, KHÔNG "use server".
@@ -177,16 +180,29 @@ async function projectTasks(session: AuthSession, projectId: string) {
       id: true,
       title: true,
       status: true,
+      priority: true,
       spaceId: true,
       taskCode: true,
       taskNumber: true,
       deadline: true,
       deadlineAt: true,
+      reporterId: true,
+      area: true,
+      workItemType: { select: { name: true } },
       serviceId: true,
       service: { select: { name: true } },
       assignee: PERSON,
       space: { select: { key: true } },
-      subtasks: { select: { id: true, title: true, status: true, assignee: PERSON }, orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
+      // OGS-311: "Đang chờ" (nhãn trên dòng việc dùng chung).
+      waitingForUserId: true,
+      waitingForName: true,
+      waitingWhat: true,
+      waitingFollowUpDate: true,
+      waitingForUser: { select: { name: true } },
+      subtasks: {
+        select: { id: true, title: true, status: true, priority: true, deadline: true, reporterId: true, assignee: PERSON },
+        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+      },
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: TASKS_MAX,
@@ -214,15 +230,60 @@ export async function loadClientServices(session: AuthSession, projectId: string
   });
 }
 
+/** OGS-306: dòng bảng Việc + phần của dòng việc dùng chung (ưu tiên, hạn, loại việc, đã lưu trữ — riêng người xem, hiện Xoá). */
+export type ClientTaskItem = ClientTaskRow<ClientPerson> &
+  Pick<TaskRowItem, "kind" | "priority" | "deadline" | "deadlineTime" | "deadlineFromParent" | "typeName" | "archived" | "canDelete" | "waiting">;
+
 export interface ClientTasksData {
-  rows: ClientTaskRow<ClientPerson>[];
+  rows: ClientTaskItem[];
   /** Điền sẵn hộp Tạo việc: Clients + khách + Nhãn + PRJ. */
   prefill: { spaceId: string; customerId: string; brandId: string | null; projectId: string } | null;
 }
 
 export async function loadClientTasks(session: AuthSession, projectId: string, head: ClientProjectHead): Promise<ClientTasksData> {
   const tasks = await projectTasks(session, projectId);
-  const rows = flattenTaskRows(
+  const flags = await loadTaskRowFlags(
+    session,
+    tasks.map((t) => ({
+      id: t.id,
+      spaceId: t.spaceId ?? "",
+      reporterId: t.reporterId,
+      assigneeId: t.assignee?.id ?? null,
+      typeName: t.workItemType?.name ?? null,
+      area: t.area,
+    })),
+    tasks.flatMap((t) => t.subtasks.map((s) => ({ id: s.id, spaceId: t.spaceId ?? "", reporterId: s.reporterId, assigneeId: s.assignee?.id ?? null, area: t.area }))),
+  );
+  type Extra = Omit<ClientTaskItem, keyof ClientTaskRow<ClientPerson>>;
+  const extras = new Map<string, Extra>();
+  for (const t of tasks) {
+    const due = itemDue(t);
+    extras.set(t.id, {
+      kind: "item",
+      priority: t.priority,
+      ...due,
+      deadlineFromParent: false,
+      typeName: t.workItemType?.name ?? null,
+      archived: flags.archived.items.has(t.id),
+      canDelete: flags.deletable.items.has(t.id),
+      waiting: waitingOfRow(t),
+    });
+    for (const s of t.subtasks) {
+      // Việc con chưa đặt hạn riêng → theo hạn việc cha (như màn Việc của tôi).
+      const own = ymdOfDate(s.deadline);
+      extras.set(s.id, {
+        kind: "subtask",
+        priority: s.priority,
+        deadline: own ?? due.deadline,
+        deadlineTime: own ? null : due.deadlineTime,
+        deadlineFromParent: !own && due.deadline !== null,
+        typeName: null,
+        archived: flags.archived.subtasks.has(s.id),
+        canDelete: flags.deletable.subtasks.has(s.id),
+      });
+    }
+  }
+  const flat = flattenTaskRows(
     tasks.map((t) => ({
       id: t.id,
       code: displayCode(t, legacyCode(t.space?.key, t.taskNumber)),
@@ -234,6 +295,10 @@ export async function loadClientTasks(session: AuthSession, projectId: string, h
       subtasks: t.subtasks.map((s) => ({ id: s.id, title: s.title, status: s.status, pic: s.assignee })),
     })),
   );
+  const rows = flat.flatMap((r) => {
+    const extra = extras.get(r.id);
+    return extra ? [{ ...r, ...extra }] : [];
+  });
   const prefill = head.customer ? { spaceId: head.customer.spaceId, customerId: head.customer.id, brandId: head.brand?.id ?? null, projectId } : null;
   return { rows, prefill };
 }

@@ -141,9 +141,17 @@ export function CommerceOpsDrawer({ row, canManage, onClose }: { row: OpsRecordR
                     {
                       label: t("field.projectId"),
                       value: row.project ? (
-                        <Link href={projectHref(row.project.spaceId, row.project.id)} className="text-os-accent underline underline-offset-2">
-                          {label(row.project.code, row.project.name)}
-                        </Link>
+                        <>
+                          <Link href={projectHref(row.project.spaceId, row.project.id)} className="text-os-accent underline underline-offset-2">
+                            {label(row.project.code, row.project.name)}
+                          </Link>
+                          {/* OGS-292: hồ sơ cũ có dự án không gắn với khách — chỉ cảnh báo, dữ liệu giữ nguyên tới khi người sửa. */}
+                          {row.projectMismatch && (
+                            <span role="status" data-commerce-project-mismatch className="mt-0.5 block text-[11px] font-medium text-amber-700">
+                              {t("flag.projectMismatch")}
+                            </span>
+                          )}
+                        </>
                       ) : (
                         "—"
                       ),

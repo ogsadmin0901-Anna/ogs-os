@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { YearMonthFilter } from "@/components/ui/year-month-filter";
 import { cn } from "@/lib/utils";
+import { COMPANY_START_DATE, clampStartDate } from "@/lib/company-start";
 import type { MyWorkScope } from "@/lib/my-work-types";
 import { ScopeToggle } from "@/components/my-tasks/my-tasks-header";
 import {
@@ -123,7 +124,8 @@ export function CalendarFilterBar({
                 id={fromId}
                 type="date"
                 value={range.from}
-                onChange={(e) => e.target.value && onRange({ ...range, from: e.target.value })}
+                min={COMPANY_START_DATE}
+                onChange={(e) => e.target.value && onRange({ ...range, from: clampStartDate(e.target.value) })}
                 aria-invalid={rangeMessage ? true : undefined}
                 aria-describedby={rangeMessage ? errorId : undefined}
                 className={DATE_INPUT}
@@ -136,7 +138,8 @@ export function CalendarFilterBar({
                 id={toId}
                 type="date"
                 value={range.to}
-                onChange={(e) => e.target.value && onRange({ ...range, to: e.target.value })}
+                min={COMPANY_START_DATE}
+                onChange={(e) => e.target.value && onRange({ ...range, to: clampStartDate(e.target.value) })}
                 aria-invalid={rangeMessage ? true : undefined}
                 aria-describedby={rangeMessage ? errorId : undefined}
                 className={DATE_INPUT}

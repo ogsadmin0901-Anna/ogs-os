@@ -7,12 +7,15 @@ import { idTokenEmail } from "@/lib/google/id-token";
 import { exchangeCode } from "@/lib/google/oauth";
 import { scheduleReconcile } from "@/lib/google/os-push";
 import { verifyState } from "@/lib/google/secrets";
+import { CALENDAR_HREF } from "@/lib/app-shell/app-nav-model";
 
 // Google chuyển về đây sau khi người dùng đồng ý (redirect_uri đăng ký trong Google Cloud — docs/google-meet/SETUP.md).
 // Kiểm: chữ ký + hạn của `state`, nonce khớp cookie, người đang đăng nhập = người bắt đầu kết nối, đã cấp quyền sự kiện lịch.
 // Đổi code → token, lưu MÃ HOÁ (google_account). Trả trang nhỏ: popup báo form rồi tự đóng / cả trang quay về Calendar.
 
-const DEFAULT_RETURN = "/calendar";
+// OGS-294: không có đường quay về (state hỏng / hết hạn) → tab "Lịch" của trang Công việc (/calendar). Bấm Kết nối từ tab Lịch thì
+// returnTo là chính URL đang mở (giữ ?view=week / ?date) — cũng là tab Lịch.
+const DEFAULT_RETURN = CALENDAR_HREF;
 
 function page(result: GoogleConnectResult, origin: string, returnTo: string): Response {
   const res = new Response(connectResultPage(result, origin, returnTo), {

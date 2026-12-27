@@ -1,4 +1,4 @@
-import { notFound, redirect } from "next/navigation";
+import { forbidden, notFound, redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { can } from "@/lib/rbac/can";
 import {
@@ -14,6 +14,7 @@ import { GoalDetailView } from "@/components/goals/goal-detail-view";
 import { BizLocaleProvider } from "@/components/ceo/biz-locale";
 import { getBizLocale, loadGoalBizPanel } from "@/lib/ceo/goal-business-server";
 import { requireAuth } from "@/lib/require-auth";
+import { canViewGoalsUser } from "@/lib/goal-access";
 import { assertId } from "@/lib/ids";
 
 export default async function GoalDetailPage({
@@ -26,7 +27,8 @@ export default async function GoalDetailPage({
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
   const userId = session.user.id;
-  if (!(await can(userId, "goals.view"))) redirect("/calendar");
+  // OGS-267: Goals chỉ CEO (canViewGoalsUser) — người khác mở thẳng link → màn Không có quyền.
+  if (!(await canViewGoalsUser(userId))) forbidden();
 
   const [{ id }, { tab }] = await Promise.all([params, searchParams]);
   const authz = await requireAuth();

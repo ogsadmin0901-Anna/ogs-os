@@ -20,6 +20,8 @@ import {
   isNotificationInSpaces,
   isSpaceTypeBlocked,
   notificationOutsideSpacesWhere,
+  notificationLinkOutsideSpacesWhere,
+  workItemOutsideSpacesWhere,
   parseDeniedArea,
   withoutDeniedParam,
 } from "./project-gate-model";
@@ -193,6 +195,14 @@ test("điều kiện ẩn thông báo: không chặn gì → không thêm điề
   });
 });
 
+test("OGS-291: 2 phần của điều kiện ẩn thông báo theo space bị chặn khớp điều kiện gộp", () => {
+  assert.deepEqual(notificationLinkOutsideSpacesWhere([]), {});
+  assert.equal(workItemOutsideSpacesWhere([]), null);
+  const full = notificationOutsideSpacesWhere(["sp1"]) as { AND: unknown[] };
+  assert.deepEqual(notificationLinkOutsideSpacesWhere(["sp1"]), full.AND[0]);
+  assert.deepEqual(workItemOutsideSpacesWhere(["sp1"]), { spaceId: { notIn: ["sp1"] } });
+});
+
 test("OGS-242: thông báo link /my-work/<id> của việc nằm trong space bị chặn cũng bị ẩn (popup realtime)", () => {
   const ids = ["sp1"];
   // Việc trong space bị chặn: link không chứa id space nhưng vẫn ẩn theo space của việc.
@@ -221,7 +231,9 @@ test("máy chủ (review OGS-146): Lịch có việc Clients, MCP / trợ lý, t
   assert.match(read("src/lib/agent/brief.ts"), /\{ type: "SCRUM" \}, allowedSpaceWhere\(session\)/);
   // Thông báo: chuông, cột Việc của tôi, số chưa đọc (2 luồng realtime), popup.
   // OGS-180: chuông / trang / API đọc qua notification-server.ts; visibleNotificationWhere nhận cả session.user (blockedSpaceTypes + vai trò).
-  assert.match(read("src/lib/notification-visibility.ts"), /notificationOutsideSpacesWhere\(spaceIds\)/);
+  // OGS-291: tách 2 phần — theo link (trên notification) + theo space của việc (tìm trước id việc còn xem được).
+  assert.match(read("src/lib/notification-visibility.ts"), /notificationLinkOutsideSpacesWhere\(spaceIds\)/);
+  assert.match(read("src/lib/notification-visibility.ts"), /combineItemFilters\(\[workItemOutsideSpacesWhere\(spaceIds\), itemWhere\]\)/);
   assert.match(read("src/lib/notification-visibility.ts"), /blockedSpaceIds\(reader\.blockedSpaceTypes\)/);
   assert.match(read("src/actions/notifications.ts"), /listNotifications\(session\.user, /);
   assert.match(read("src/lib/notifications/notification-server.ts"), /await visibleNotificationWhere\(reader\)/);

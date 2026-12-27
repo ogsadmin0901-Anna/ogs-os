@@ -11,7 +11,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
 
   // OGS-195: xuất Excel báo cáo Chấm công & OT bằng exceljs — để nguyên gói Node (không gộp vào bundle máy chủ; standalone tự chép kèm).
-  serverExternalPackages: ["exceljs"],
+  // OGS-266: Web Push (web-push) — gói Node thuần (https, crypto), cũng để nguyên.
+  serverExternalPackages: ["exceljs", "web-push"],
 
   // OGS-233: trace standalone của Next bỏ sót file "module-sync" (require.mjs) của gói phụ mà exceljs kéo theo (unzipper → … →
   // is-generator-function / is-async-function). Node ≥ 22.12 nạp đúng file đó → thiếu là route xuất Excel lỗi 500 "Chưa xử lý được".

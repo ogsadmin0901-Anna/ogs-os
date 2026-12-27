@@ -79,12 +79,12 @@ export function flattenHubKeys(tree: Tree, prefix = ""): string[] {
   return out;
 }
 
-/** Ngày "YYYY-MM-DD" / ISO → "dd/mm/yyyy" (VI) hoặc "mm/dd/yyyy" (EN), theo giờ VN. */
+/** Ngày "YYYY-MM-DD" / ISO → "dd/mm/yyyy" ở cả VI lẫn EN (OGS-273: ngày luôn dd/mm/yyyy), theo giờ VN. */
 export function formatHubDate(value: string | null | undefined, locale: HubLocale): string {
   if (!value) return "—";
   const d = new Date(value.length === 10 ? `${value}T00:00:00+07:00` : value);
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh",
     day: "2-digit",
     month: "2-digit",
@@ -97,7 +97,7 @@ export function formatHubDateTime(value: string | null | undefined, locale: HubL
   if (!value) return "—";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "—";
-  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh",
     day: "2-digit",
     month: "2-digit",

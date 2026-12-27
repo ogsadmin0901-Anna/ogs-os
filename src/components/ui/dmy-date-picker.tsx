@@ -9,6 +9,16 @@ import { cn } from "@/lib/utils";
 // ngày gốc của trình duyệt qua showPicker; <input type="date"> nằm ẩn dưới nút chỉ để dùng bộ chọn. Giá trị vào / ra: "YYYY-MM-DD" ("" =
 // chưa chọn). Có nút X bỏ ngày khi đã chọn. Khác ô GÕ ngày DmyDateInput (components/my-work-item/dmy-date-input.tsx — gõ tay, lưu khi rời ô):
 // đây là nút + bộ chọn gốc, báo ngày qua onChange (dùng ở form, vd hộp Tạo việc).
+// OGS-300: Safari iPhone bỏ qua showPicker / click() gọi từ code → bấm nút không ra bộ chọn. Máy cảm ứng (pointer-coarse): ô ngày gốc
+// (trong suốt) nằm ĐÈ lên nút và nhận chạm thẳng → trình duyệt tự mở bộ chọn của máy. Máy tính giữ như cũ (ô gốc không nhận chuột, nút
+// mở bằng showPicker).
+
+/**
+ * Lớp cho ô <input type="date"> trong suốt nằm trên nút ngày (OGS-300): máy tính không nhận chuột; máy cảm ứng nhận chạm (đè lên nút,
+ * dưới nút X — nút X đặt z-20). Chữ 16px để iPhone không tự phóng to khi chạm. Dùng chung cho các ô "nút + bộ chọn gốc".
+ */
+export const NATIVE_DATE_OVERLAY_CLASS =
+  "pointer-events-none absolute inset-0 z-10 block h-full w-full appearance-none text-base opacity-0 pointer-coarse:enabled:pointer-events-auto pointer-coarse:enabled:cursor-pointer";
 
 export interface DmyDatePickerProps {
   /** id của nút (để <label htmlFor> trỏ tới). */
@@ -42,7 +52,8 @@ export function DmyDatePicker({ id, value, onChange, disabled = false, placehold
   }
 
   return (
-    <div className={cn("relative", className)} data-dmy-date-picker>
+    // Ô gốc đang được chạm / có focus (máy cảm ứng) → nút hiện viền focus như khi bấm nút.
+    <div className={cn("relative isolate [&:has(>input:focus)>button]:border-blue-400 [&:has(>input:focus)>button]:ring-2 [&:has(>input:focus)>button]:ring-blue-100", className)} data-dmy-date-picker>
       <button
         ref={buttonRef}
         id={id}
@@ -67,7 +78,7 @@ export function DmyDatePicker({ id, value, onChange, disabled = false, placehold
         value={value}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+        className={NATIVE_DATE_OVERLAY_CLASS}
       />
       {value && !disabled && (
         <button
@@ -78,7 +89,7 @@ export function DmyDatePicker({ id, value, onChange, disabled = false, placehold
           }}
           aria-label={clearLabel}
           title={clearLabel}
-          className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="absolute right-1 top-1/2 z-20 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           <X size={14} aria-hidden />
         </button>

@@ -349,14 +349,20 @@ export interface AreaChoice {
   spaces: readonly { id: string }[];
 }
 
+/** OGS-291: chỉ giữ Không gian có ít nhất 1 nơi lưu người dùng tạo được việc (giữ thứ tự). */
+export function creatableAreas<T extends AreaChoice>(areas: readonly T[]): T[] {
+  return areas.filter((a) => a.spaces.length > 0);
+}
+
 /** Space tự chọn khi Không gian chỉ có 1 space. */
 export function autoSpaceId(spaces: readonly { id: string }[]): string {
   return spaces.length === 1 ? spaces[0].id : "";
 }
 
 /**
- * Lựa chọn khi mở form: Không gian gợi ý (hồ sơ khách → Clients) / Không gian chứa space đang mở / Không gian duy nhất; space gợi ý nếu
- * thuộc Không gian đó, không thì tự chọn khi chỉ có 1; khách gợi ý chỉ cho Clients.
+ * Lựa chọn khi mở form: Không gian gợi ý (hồ sơ khách → Clients) / Không gian chứa space đang mở / Không gian đầu tiên tạo được việc
+ * (OGS-291 — gợi ý ngoài danh sách thì bỏ phần điền sẵn); space gợi ý nếu thuộc Không gian đó, không thì tự chọn khi chỉ có 1; khách gợi
+ * ý chỉ cho Clients. Không gian rỗng (không nơi lưu) không được chọn sẵn.
  */
 export function initialTaskTarget(
   areas: readonly AreaChoice[],
@@ -364,8 +370,12 @@ export function initialTaskTarget(
 ): TaskTargetDraft {
   let area: WorkAreaValue | "" = hint.area && areas.some((a) => a.area === hint.area) ? hint.area : "";
   if (!area && hint.spaceId) area = areas.find((a) => a.spaces.some((s) => s.id === hint.spaceId))?.area ?? "";
-  if (!area && areas.length === 1) area = areas[0].area;
-  if (!area) return { ...EMPTY_TASK_TARGET };
+  // OGS-291: gợi ý không thuộc Không gian nào tạo được → bỏ hẳn phần điền sẵn (khách, nhãn, dự án), chọn Không gian đầu tiên.
+  if (!area) {
+    const first = areas.find((a) => a.spaces.length > 0);
+    if (!first) return { ...EMPTY_TASK_TARGET };
+    return { ...EMPTY_TASK_TARGET, area: first.area, spaceId: autoSpaceId(first.spaces) };
+  }
   const spaces = areas.find((a) => a.area === area)?.spaces ?? [];
   const spaceId = hint.spaceId && spaces.some((s) => s.id === hint.spaceId) ? hint.spaceId : autoSpaceId(spaces);
   const customerId = area === "CLIENTS" && spaceId ? (hint.customerId ?? "") : "";

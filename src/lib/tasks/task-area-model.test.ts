@@ -34,7 +34,7 @@ test("Không gian theo vai trò (spec mục 8, AC6)", () => {
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo"] }), ["CLIENTS", "PEOPLE", "INTERNAL"]);
   assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo", "v63_fin"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
   assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: ["v63_ceo"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  // Staff / Manager / Sales & Operation / chưa có vai trò: Clients + Nội bộ.
+  // Staff / Manager / vai đã bỏ Kinh doanh & Vận hành (OGS-272 — như Manager) / chưa có vai trò: Clients + Nội bộ.
   for (const keys of [["v63_staff"], ["v63_mgr"], ["v63_salesops"], ["dev"], []]) {
     assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: keys }), ["CLIENTS", "INTERNAL"], keys.join());
   }
@@ -226,12 +226,33 @@ test("form: lựa chọn ban đầu", async () => {
   assert.deepEqual(initialTaskTarget(areas, { area: "CLIENTS", spaceId: "crm", customerId: "c1" }), { ...EMPTY_TASK_TARGET, area: "CLIENTS", spaceId: "crm", customerId: "c1" });
   // Đang ở space dự án b → Nội bộ + b.
   assert.deepEqual(initialTaskTarget(areas, { spaceId: "b" }), { ...EMPTY_TASK_TARGET, area: "INTERNAL", spaceId: "b" });
-  // Không gợi ý, nhiều Không gian → để trống.
-  assert.deepEqual(initialTaskTarget(areas, {}), EMPTY_TASK_TARGET);
-  // Không gian gợi ý ngoài quyền → bỏ qua.
-  assert.deepEqual(initialTaskTarget(areas, { area: "FINANCE" }), EMPTY_TASK_TARGET);
+  // OGS-291: không gợi ý, nhiều Không gian → chọn Không gian đầu tiên tạo được (Khách hàng).
+  assert.deepEqual(initialTaskTarget(areas, {}), { ...EMPTY_TASK_TARGET, area: "CLIENTS", spaceId: "crm" });
+  // Không gian gợi ý ngoài quyền → bỏ phần điền sẵn, chọn Không gian đầu tiên tạo được.
+  assert.deepEqual(initialTaskTarget(areas, { area: "FINANCE" }), { ...EMPTY_TASK_TARGET, area: "CLIENTS", spaceId: "crm" });
+  // OGS-291 AC2: đang đứng ở space không tạo được việc (không có trong danh sách) → bỏ điền sẵn, chọn Không gian đầu tiên.
+  assert.deepEqual(initialTaskTarget(areas, { spaceId: "ogs", customerId: "c1" }), { ...EMPTY_TASK_TARGET, area: "CLIENTS", spaceId: "crm" });
+  // Không có Không gian nào → để trống (form hiện "Chưa có Không gian nào…").
+  assert.deepEqual(initialTaskTarget([], {}), EMPTY_TASK_TARGET);
   // 1 Không gian, 1 space → tự chọn.
   assert.deepEqual(initialTaskTarget([{ area: "PEOPLE", spaces: [{ id: "h" }] }], {}), { ...EMPTY_TASK_TARGET, area: "PEOPLE", spaceId: "h" });
+  // Không gian rỗng không bao giờ được chọn sẵn.
+  assert.deepEqual(initialTaskTarget([{ area: "INTERNAL", spaces: [] }, { area: "CLIENTS", spaces: [{ id: "crm" }] }], {}), { ...EMPTY_TASK_TARGET, area: "CLIENTS", spaceId: "crm" });
   assert.equal(autoSpaceId([{ id: "x" }]), "x");
   assert.equal(autoSpaceId([]), "");
+});
+
+test("OGS-291: form Tạo việc chỉ nhận Không gian có nơi lưu tạo được việc", async () => {
+  const { creatableAreas } = await import("./task-area-model");
+  // Vai Kinh doanh không thuộc space OGS OS: Không gian OS rỗng → bỏ; thứ tự giữ nguyên.
+  const areas = [
+    { area: "CLIENTS" as const, spaces: [{ id: "crm" }] },
+    { area: "INTERNAL" as const, spaces: [] },
+  ];
+  assert.deepEqual(creatableAreas(areas).map((a) => a.area), ["CLIENTS"]);
+  // Không tạo được ở đâu → danh sách rỗng (form giữ câu "Chưa có Không gian nào…").
+  assert.deepEqual(creatableAreas([{ area: "INTERNAL", spaces: [] }]), []);
+  // Máy chủ lọc trước khi trả cho form.
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync("src/actions/quick-create.ts", "utf8"), /return \{ areas: creatableAreas\(areas\) \};/);
 });

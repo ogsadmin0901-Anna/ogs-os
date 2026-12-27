@@ -185,7 +185,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
               onDelete={canEdit ? () => requestDelete({ id: subtask.id, key, title: subtask.title }) : undefined} />
           </div>
         </div>
-        <h1 className="text-[18px] font-bold text-slate-900 leading-snug">{subtask.title}</h1>
+        <h1 className="text-[20px] font-bold text-slate-900 leading-snug">{subtask.title}</h1>
         {/* OGS-171: việc con mang đích của việc cha (chỉ đọc). */}
         <TaskTargetLine workItemId={subtask.parentStoryId} inherited />
         {/* OGS-136: "Đánh dấu hoàn thành" 1 chạm — việc con không hỏi xác nhận; chỉ người làm / người phụ trách / Admin. */}

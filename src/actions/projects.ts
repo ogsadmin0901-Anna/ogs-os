@@ -452,6 +452,7 @@ export async function listProjects(input: { spaceId: string }): Promise<ProjectL
       taskOpen: tally.total - tally.done,
       taskOverdue: deadlines.overdue.get(r.id) ?? 0,
       nextMilestone: deadlines.milestones.get(r.id) ?? null,
+      nextAction: deadlines.nextActions.get(r.id) ?? null,
       name: r.name,
       visibility: toProjectVisibility(r.visibility),
       startDate: ymdOf(r.startDate),

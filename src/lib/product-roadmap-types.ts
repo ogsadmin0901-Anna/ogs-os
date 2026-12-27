@@ -157,7 +157,7 @@ export interface RoadmapData {
   items: RoadmapItem[];
   /** Release có ngày phát hành của space, theo ngày. */
   releases: RoadmapRelease[];
-  /** Goal của các epic (null = người xem không có quyền goals.view). */
+  /** Goal của các epic (null = người xem không được xem Goals — OGS-267: chỉ CEO). */
   goals: TimelineGoal[] | null;
   canViewGoals: boolean;
   /** Dữ liệu vượt EPIC_CAP / ITEM_CAP → đã cắt bớt. */

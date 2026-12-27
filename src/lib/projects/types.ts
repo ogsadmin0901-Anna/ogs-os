@@ -171,6 +171,18 @@ export interface ProjectMilestoneRef {
   date: Ymd;
 }
 
+/** Việc cần làm tiếp theo trên thẻ dự án (OGS-274): 1 việc (kind "task") hoặc mốc bàn giao của Epic (kind "milestone"). */
+export interface ProjectNextAction {
+  kind: "task" | "milestone";
+  /** Id việc / Epic. */
+  id: string;
+  title: string;
+  /** Hạn (ngày GMT+7) của việc / ngày mốc bàn giao. */
+  dueDate: Ymd;
+  /** Đã qua hạn mà chưa xong. */
+  overdue: boolean;
+}
+
 export type ProjectChannel = "DIRECT" | "PMAX";
 
 export interface ProjectServiceCategoryRef {
@@ -200,6 +212,11 @@ export interface ProjectSummary {
   taskOpen: number;
   taskOverdue: number;
   nextMilestone: ProjectMilestoneRef | null;
+  /**
+   * Việc cần làm tiếp theo (OGS-274 — chỉ danh sách dự án): việc chưa xong có hạn sớm nhất người xem thấy (trễ đứng trước), không có
+   * thì mốc bàn giao gần nhất; vắng / null = không có cả hai.
+   */
+  nextAction?: ProjectNextAction | null;
   name: string;
   /** Ai được xem (EXC-1788): PUBLIC = mọi thành viên space; PRIVATE = người liên quan (hiện biểu tượng khoá). */
   visibility: ProjectVisibility;

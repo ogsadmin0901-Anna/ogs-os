@@ -41,7 +41,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex gap-3 py-2.5">
       <dt className="w-24 shrink-0 text-[13px] text-slate-500">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words text-[14px] text-slate-800">{children}</dd>
+      <dd className="min-w-0 flex-1 break-words text-[15px] text-slate-800">{children}</dd>
     </div>
   );
 }
@@ -228,9 +228,9 @@ function Content({ discussion }: { discussion: ReturnType<typeof useCalendarDisc
     );
   }
   const description = discussion.data.kind === "work" ? discussion.data.work.description : null;
-  if (!hasDescription(description, "html")) return <p className="text-[14px] text-slate-500">{t("chuaCoNoiDung")}</p>;
+  if (!hasDescription(description, "html")) return <p className="text-[15px] text-slate-500">{t("chuaCoNoiDung")}</p>;
   return (
-    <div className="break-words text-[14px] text-slate-700 [&_img]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:overflow-x-auto">
+    <div className="min-w-0 break-words text-[15px] text-slate-700">
       <RichTextView value={description} />
     </div>
   );
@@ -312,11 +312,12 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChan
       <div className="space-y-4 px-4 py-4" data-my-task-mobile-detail>
         <section className="rounded-xl border border-slate-200 bg-white px-4 py-3">
           {entry.kind === "subtask" && (
-            <p className="mb-1 break-words text-[12px] text-slate-500">
+            <p className="mb-1 break-words text-[13px] text-slate-500">
               {t("subtaskThuoc")} {entry.parent.key && <span className="font-mono">{entry.parent.key}</span>} {entry.parent.title}
             </p>
           )}
-          <h2 className="break-words text-[18px] font-semibold leading-snug text-slate-900">{entry.title}</h2>
+          {/* OGS-279: tên việc to nhất màn (20px) — H1 trong mô tả chỉ 18px. */}
+          <h2 className="break-words text-[20px] font-bold leading-snug text-slate-900">{entry.title}</h2>
           <CompleteTaskButton
             task={{ kind: entry.kind, id: entry.id, title: entry.title, status }}
             variant="primary"
@@ -335,7 +336,7 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChan
                   <TaskDueField workItemId={entry.id} deadline={detail.deadline} deadlineTime={detail.deadlineTime ?? null}
                     disabled={!canEdit} onSaved={() => { retry(); onDueChanged?.(); }} className="w-full" inputClassName="h-11 text-[15px]" />
                   {detail.deadline && (
-                    <p className={`text-[12px] ${detail.deadline < today && !isClosedStatus(status) ? "font-semibold text-red-600" : "text-slate-500"}`}>
+                    <p className={`text-[13px] ${detail.deadline < today && !isClosedStatus(status) ? "font-semibold text-red-600" : "text-slate-500"}`}>
                       {deadlineRelative(tFormat, detail.deadline, today)}
                     </p>
                   )}

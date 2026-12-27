@@ -1,8 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { isAppLocale, LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from "@/i18n/locale";
 import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { hash, compare } from "bcryptjs";
@@ -91,26 +89,13 @@ export async function changePassword(data: { currentPassword: string; newPasswor
 }
 
 /**
- * Đổi ngôn ngữ giao diện của CHÍNH mình (OGS-73): lưu hồ sơ (đăng nhập máy khác vẫn giữ) + cookie trên máy này (trang đăng nhập),
- * rồi làm mới mọi trang để chữ đổi ngay — không đăng xuất. Giá trị lạ → lỗi, giữ ngôn ngữ cũ.
- */
-export async function setMyLocale(locale: string) {
-  const session = await requireAuth();
-  if (!isAppLocale(locale)) throw new ActionError("Ngôn ngữ không hợp lệ");
-  await db.user.update({ where: { id: session.user.id }, data: { locale } });
-  (await cookies()).set(LOCALE_COOKIE, locale, { path: "/", maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: "lax" });
-  revalidatePath("/", "layout");
-  return { locale };
-}
-
-/**
  * Đổi theme giao diện của CHÍNH mình (OGS-184): Sáng | Tối | Thanh trên xanh — lưu hồ sơ (đăng nhập máy khác vẫn giữ). Màn hình đã đổi
  * theme ngay trước khi gọi (ThemeCard); ở đây chỉ lưu rồi làm mới layout để lần tải sau server gắn đúng theme. Giá trị lạ → lỗi
  * (tương đương 422), giữ theme cũ.
  */
 export async function setMyUiTheme(theme: string) {
   const session = await requireAuth();
-  if (!isUiTheme(theme)) throw new ActionError("Giao diện không hợp lệ — chọn Sáng, Tối hoặc Thanh trên xanh");
+  if (!isUiTheme(theme)) throw new ActionError("Giao diện không hợp lệ — chọn lại 1 trong 3 lựa chọn");
   await db.user.update({ where: { id: session.user.id }, data: { uiTheme: theme } });
   revalidatePath("/", "layout");
   return { uiTheme: theme };

@@ -1,6 +1,7 @@
 import { countsAsRevenue } from "@/lib/finance/finance-catalog";
 import { fmt, type FinLocale, type FinMessages } from "@/lib/finance/pnl-i18n";
 import { vnParts } from "@/lib/vn-time";
+import { COMPANY_START_MONTH, COMPANY_START_YEAR, clampStartYear, isSelectableYear } from "@/lib/company-start";
 
 // Báo cáo Doanh thu / Chi phí / Lợi nhuận — Kế hoạch vs Thực tế (OGS-85, spec mục 6–7). THUẦN (không DB, không giờ hệ thống — "bây giờ"
 // do người gọi truyền vào). Đọc DB: pnl-queries.ts. Test: pnl-model.test.ts.
@@ -79,9 +80,15 @@ export function parsePeriodKey(value: unknown): PnlPeriod | null {
   return null;
 }
 
-/** ?period= → kỳ; lạ / thiếu → tháng hiện tại. */
+/** Kỳ đầu tiên hợp lệ của mỗi loại (OGS-286 — OGS thành lập 2026): 01/2026 · Quý 1/2026 · 2026. */
+export function firstPeriodKey(kind: PeriodKind): string {
+  return kind === "month" ? COMPANY_START_MONTH : kind === "quarter" ? `${COMPANY_START_YEAR}-Q1` : String(COMPANY_START_YEAR);
+}
+
+/** ?period= → kỳ; lạ / thiếu → tháng hiện tại; kỳ trước 2026 (link cũ) → kỳ đầu tiên hợp lệ cùng loại (OGS-286). */
 export function parsePnlPeriod(value: unknown, now: Date): PnlPeriod {
-  return parsePeriodKey(value) ?? currentMonthPeriod(now);
+  const p = parsePeriodKey(value) ?? currentMonthPeriod(now);
+  return Number(p.months[0].slice(0, 4)) < COMPANY_START_YEAR ? parsePeriodKey(firstPeriodKey(p.kind))! : p;
 }
 
 /** Kỳ mặc định khi đổi loại kỳ: kỳ chứa tháng đầu của kỳ đang chọn. */
@@ -92,16 +99,20 @@ export function periodKeyOfKind(kind: PeriodKind, current: PnlPeriod): string {
   return String(y);
 }
 
-/** Danh sách kỳ để chọn: từ năm hiện tại − 2 đến năm hiện tại + 1, mới nhất trước. Kỳ đang chọn ngoài khoảng vẫn được thêm. */
+/**
+ * Danh sách kỳ để chọn: từ năm hiện tại − 2 (không trước 2026 — OGS-286) đến năm hiện tại + 1, mới nhất trước. Kỳ đang chọn ngoài
+ * khoảng vẫn được thêm, trừ kỳ trước 2026.
+ */
 export function periodChoices(kind: PeriodKind, now: Date, selected?: string): string[] {
   const y = vnParts(now).year;
   const out: string[] = [];
-  for (let year = y + 1; year >= y - 2; year--) {
+  for (let year = y + 1; year >= clampStartYear(y - 2); year--) {
     if (kind === "year") out.push(String(year));
     else if (kind === "quarter") for (let q = 4; q >= 1; q--) out.push(`${year}-Q${q}`);
     else for (let m = 12; m >= 1; m--) out.push(monthKey(year, m));
   }
-  if (selected && parsePeriodKey(selected)?.kind === kind && !out.includes(selected)) out.unshift(selected);
+  const sel = selected ? parsePeriodKey(selected) : null;
+  if (selected && sel?.kind === kind && isSelectableYear(Number(sel.months[0].slice(0, 4))) && !out.includes(selected)) out.unshift(selected);
   return out;
 }
 

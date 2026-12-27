@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Search,
   Sheet,
+  SlidersHorizontal,
   Trash2,
   X,
   type LucideIcon,
@@ -30,7 +31,9 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { OverflowMenu, type OverflowMenuItem } from "@/components/os/overflow-menu";
 import { FormField, OS_ACTION_CLASS, OS_INPUT_CLASS, StatusChip, type StatusTone } from "@/components/os/os-ui";
-import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
+import { MobileFilterCell } from "@/components/os/mobile-filter-grid";
+import { M_BTN_PRIMARY, M_BTN_SECONDARY, MobileSheet } from "@/components/mobile/mobile-ui";
+import { DmyDatePicker } from "@/components/ui/dmy-date-picker";
 import { actionErrorMessage } from "@/lib/action-error";
 import {
   formatHubDate,
@@ -42,6 +45,7 @@ import {
 } from "@/lib/company-hub/hub-i18n";
 import {
   HUB_DEPARTMENTS,
+  HUB_SHEET_CLEAR,
   HUB_TYPE_VALUES,
   checkHubLink,
   googleCopyUrl,
@@ -50,6 +54,7 @@ import {
   hubDateError,
   hubFilterHref,
   hubLinkKind,
+  hubSheetFilterCount,
   hubTabHref,
   hubTypeLabelKey,
   primaryLinkUrl,
@@ -92,10 +97,13 @@ export function useHubT() {
 
 const SHARING_TONE: Record<SharingLevelCode, StatusTone> = { CORE_INTERNAL: "red", INTERNAL: "gray", SHAREABLE: "blue" };
 
-export function SharingChip({ level }: { level: SharingLevelCode }) {
+export function SharingChip({ level, className }: { level: SharingLevelCode; className?: string }) {
   const { t } = useHubT();
-  return <StatusChip label={t(`sharing.${level}`)} tone={SHARING_TONE[level]} />;
+  return <StatusChip label={t(`sharing.${level}`)} tone={SHARING_TONE[level]} className={className} />;
 }
+
+/** Cỡ nhỏ của chip trên thẻ gọn điện thoại (OGS-273): Nội bộ, Bài kiểm tra, trạng thái. */
+export const MINI_CHIP = "px-1.5 py-0 text-[10px] leading-4";
 
 /** "Link có thể hỏng" khi link không phải http(s) — chỉ còn ở dữ liệu cũ (chỉ kiểm định dạng, không gọi ra mạng). */
 export function LinkWarning({ url }: { url: string | null | undefined }) {
@@ -196,11 +204,25 @@ export function OpenButton({ links, detailHref }: { links: readonly { url: strin
  * Menu "⋯" của 1 dòng / trang chi tiết (OGS-252, kiểu OGS-251): `items` (thao tác riêng của tab) → Sửa → Xoá (chữ đỏ, cuối, có hỏi xác
  * nhận ở nơi gọi). Không truyền onEdit / onDelete (không có quyền) thì không có mục đó; menu không còn mục nào → ẩn luôn nút "⋯".
  */
-export function HubRowMenu({ name, items = [], onEdit, onDelete }: { name: string; items?: readonly OverflowMenuItem[]; onEdit?: () => void; onDelete?: () => void }) {
+export function HubRowMenu({
+  name,
+  items = [],
+  onEdit,
+  onDelete,
+  compact,
+}: {
+  name: string;
+  items?: readonly OverflowMenuItem[];
+  onEdit?: () => void;
+  onDelete?: () => void;
+  /** Nút "⋯" nhỏ không viền (thẻ gọn điện thoại, OGS-273) — vùng bấm vẫn cao 40px. */
+  compact?: boolean;
+}) {
   const { t } = useHubT();
   return (
     <OverflowMenu
       label={t("common.actionsFor", { name })}
+      triggerClassName={compact ? "h-10 w-9 border-transparent bg-transparent text-slate-500" : undefined}
       items={[
         ...items,
         { key: "edit", label: t("common.edit"), icon: <Pencil size={15} />, onSelect: onEdit, hidden: !onEdit },
@@ -212,19 +234,27 @@ export function HubRowMenu({ name, items = [], onEdit, onDelete }: { name: strin
 
 // ---------- Thanh lọc chung 4 tab + chip nhóm (OGS-207) ----------
 
+/** Ô lọc riêng của tab (Templates: Nhóm dịch vụ, Trạng thái) — máy tính là ô chọn trên thanh, điện thoại là 1 mục trong bảng Lọc. */
+export interface HubExtraSelect {
+  field: "service" | "status";
+  label: string;
+  options: readonly CustomSelectOption[];
+}
+
 /**
- * Thanh lọc chung: ô tìm (?q=, gõ xong 300 ms) · Bộ phận · Loại tài liệu · Cập nhật Từ – Đến · (Templates: Nhóm dịch vụ, Trạng thái qua
- * `extraFilters`) · Xóa lọc; dưới là hàng chip "Tất cả (N)" + nhóm của tab. Mọi thay đổi ghi lên đường dẫn → máy chủ lọc + đếm lại (theo
- * quyền). `extra`: chip phụ cạnh nút Thêm (vd số bản tin Chờ duyệt).
+ * Thanh lọc chung. Máy tính (≥ md): ô tìm (?q=, gõ xong 300 ms) · Bộ phận · Loại tài liệu · (Templates: `extraSelects`) · Cập nhật Từ –
+ * Đến · Xóa lọc · chip phụ (`extra`) + nút Thêm. Điện thoại (OGS-273): ô tìm + nút "Lọc · n" (Bộ phận, Loại tài liệu, ô riêng của tab,
+ * ngày cập nhật Từ / Đến nằm trong bảng Lọc trượt từ đáy) và nút + nổi thay nút Thêm. Dưới cùng là hàng chip "Tất cả (N)" + nhóm của
+ * tab. Mọi thay đổi ghi lên đường dẫn → máy chủ lọc + đếm lại (theo quyền).
  */
 export function HubFilterBar({
   tab,
   filters,
   counts,
   placeholder,
-  action,
+  onAdd,
   extra,
-  extraFilters,
+  extraSelects = [],
   shown,
 }: {
   tab: HubTab;
@@ -233,13 +263,16 @@ export function HubFilterBar({
   /** Số tài liệu đang hiện (= số trên chip đang chọn). */
   shown?: number;
   placeholder: string;
-  action?: ReactNode;
+  /** Có quyền Thêm → nút Thêm (máy tính) / nút + nổi (điện thoại). */
+  onAdd?: () => void;
+  /** Chip phụ (vd số bản tin Chờ duyệt): máy tính cạnh nút Thêm, điện thoại cạnh dòng số tài liệu. */
   extra?: ReactNode;
-  extraFilters?: (go: (patch: Partial<HubFilters>) => void) => ReactNode;
+  extraSelects?: readonly HubExtraSelect[];
 }) {
   const { t } = useHubT();
   const router = useRouter();
   const [value, setValue] = useState(filters.q);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [pending, start] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fromId = useId();
@@ -276,58 +309,78 @@ export function HubFilterBar({
   };
   const dateError = hubDateError(filters);
   const active = hasHubFilters(filters);
+  const sheetCount = hubSheetFilterCount(filters);
   const departments = HUB_DEPARTMENTS.filter((d) => d !== "all").map((d) => ({ value: d, label: t(`department.${d}`) }));
   const types = HUB_TYPE_VALUES[tab].map((v) => ({ value: v, label: t(hubTypeLabelKey(tab, v)) }));
+  const searchInput = (className: string, inputClass?: string) => (
+    <label className={cn("relative", className)}>
+      <span className="sr-only">{t("common.search")}</span>
+      <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+      <input
+        type="search"
+        maxLength={100}
+        value={value}
+        onChange={(e) => onSearch(e.target.value)}
+        placeholder={placeholder}
+        className={cn(OS_INPUT_CLASS, "pl-8 text-[16px] md:text-[12px]", inputClass)}
+      />
+    </label>
+  );
   return (
     <div className={cn("mb-2 space-y-2", pending && "opacity-80")} aria-busy={pending || undefined}>
-      <div role="search" aria-label={t("filters.barAria")} className={cn("flex flex-wrap items-start gap-2", MOBILE_FILTER.grid)}>
-        <label className={cn("relative min-w-[180px] flex-1 sm:max-w-[240px]", MOBILE_FILTER.full)}>
-          <span className="sr-only">{t("common.search")}</span>
-          <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            maxLength={100}
-            value={value}
-            onChange={(e) => onSearch(e.target.value)}
-            placeholder={placeholder}
-            className={cn(OS_INPUT_CLASS, "pl-8 text-[16px] md:text-[12px]")}
-          />
-        </label>
+      {/* Điện thoại / máy tính bảng nhỏ (< md): 1 hàng ô tìm + nút Lọc. */}
+      <div role="search" aria-label={t("filters.barAria")} className="flex items-center gap-2 md:hidden" data-hub-mobile-filter="">
+        {searchInput("min-w-0 flex-1", "h-10")}
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          aria-haspopup="dialog"
+          data-hub-filter-button=""
+          className={cn(
+            "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50",
+            sheetCount > 0 ? "border-os-primary bg-os-soft text-os-primary" : "border-os-line bg-white text-slate-700",
+          )}
+        >
+          <SlidersHorizontal size={14} aria-hidden />
+          {sheetCount > 0 ? t("filters.filterCount", { count: sheetCount }) : t("filters.filter")}
+        </button>
+      </div>
+      {/* Máy tính (≥ md): thanh lọc đầy đủ như cũ. */}
+      <div role="search" aria-label={t("filters.barAria")} className="hidden flex-wrap items-start gap-2 md:flex">
+        {searchInput("min-w-[180px] flex-1 sm:max-w-[240px]")}
         <FilterSelect label={t("filters.department")} value={filters.dept ?? ""} onChange={(v) => go({ dept: (v || null) as HubFilters["dept"] })} options={departments} allLabel={t("department.all")} />
         {types.length > 0 && <FilterSelect label={t("filters.type")} value={filters.type ?? ""} onChange={(v) => go({ type: v || null })} options={types} />}
-        {extraFilters?.(go)}
-        <div className={cn("flex flex-col", MOBILE_FILTER.full)}>
-          <div className={cn("flex flex-wrap items-center gap-1.5", MOBILE_FILTER.dates)}>
-            <div className={MOBILE_FILTER.dateCell}>
-              <label htmlFor={fromId} className="text-[11px] font-semibold text-slate-600">
-                {t("filters.from")}
-              </label>
-              <input
-                id={fromId}
-                type="date"
-                value={filters.from ?? ""}
-                max={filters.to ?? undefined}
-                onChange={(e) => go({ from: e.target.value || null })}
-                aria-invalid={dateError || undefined}
-                aria-describedby={dateError ? errorId : undefined}
-                className={cn(OS_INPUT_CLASS, "w-[132px] text-[16px] md:text-[12px]", MOBILE_FILTER.dateInput, dateError && "border-red-400")}
-              />
-            </div>
-            <div className={MOBILE_FILTER.dateCell}>
-              <label htmlFor={toId} className="text-[11px] font-semibold text-slate-600">
-                {t("filters.to")}
-              </label>
-              <input
-                id={toId}
-                type="date"
-                value={filters.to ?? ""}
-                min={filters.from ?? undefined}
-                onChange={(e) => go({ to: e.target.value || null })}
-                aria-invalid={dateError || undefined}
-                aria-describedby={dateError ? errorId : undefined}
-                className={cn(OS_INPUT_CLASS, "w-[132px] text-[16px] md:text-[12px]", MOBILE_FILTER.dateInput, dateError && "border-red-400")}
-              />
-            </div>
+        {extraSelects.map((x) => (
+          <FilterSelect key={x.field} label={x.label} value={filters[x.field] ?? ""} onChange={(v) => go({ [x.field]: v || null })} options={x.options} />
+        ))}
+        <div className="flex flex-col">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label htmlFor={fromId} className="text-[11px] font-semibold text-slate-600">
+              {t("filters.from")}
+            </label>
+            <input
+              id={fromId}
+              type="date"
+              value={filters.from ?? ""}
+              max={filters.to ?? undefined}
+              onChange={(e) => go({ from: e.target.value || null })}
+              aria-invalid={dateError || undefined}
+              aria-describedby={dateError ? errorId : undefined}
+              className={cn(OS_INPUT_CLASS, "w-[132px] text-[16px] md:text-[12px]", dateError && "border-red-400")}
+            />
+            <label htmlFor={toId} className="text-[11px] font-semibold text-slate-600">
+              {t("filters.to")}
+            </label>
+            <input
+              id={toId}
+              type="date"
+              value={filters.to ?? ""}
+              min={filters.from ?? undefined}
+              onChange={(e) => go({ to: e.target.value || null })}
+              aria-invalid={dateError || undefined}
+              aria-describedby={dateError ? errorId : undefined}
+              className={cn(OS_INPUT_CLASS, "w-[132px] text-[16px] md:text-[12px]", dateError && "border-red-400")}
+            />
           </div>
           {dateError && (
             <p id={errorId} role="alert" className="mt-1 text-[11px] font-medium text-red-600">
@@ -335,25 +388,125 @@ export function HubFilterBar({
             </p>
           )}
         </div>
-        <div className={MOBILE_FILTER.actions}>
-          <button type="button" onClick={clear} disabled={!active} data-hub-clear-filters className={cn(BTN_GHOST, "h-8")}>
-            <X size={12} aria-hidden /> {t("filters.clear")}
-          </button>
-          {(extra || action) && (
-            <div className="ml-auto flex items-center gap-2">
-              {extra}
-              {action}
-            </div>
-          )}
-        </div>
+        <button type="button" onClick={clear} disabled={!active} data-hub-clear-filters className={cn(BTN_GHOST, "h-8")}>
+          <X size={12} aria-hidden /> {t("filters.clear")}
+        </button>
+        {(extra || onAdd) && (
+          <div className="ml-auto flex items-center gap-2">
+            {extra}
+            {onAdd && <AddButton onClick={onAdd} />}
+          </div>
+        )}
       </div>
       <HubGroupChips tab={tab} selected={filters.group} counts={counts} onSelect={(group) => go({ group })} />
-      {shown !== undefined && (
-        <p className="text-[11px] text-slate-500 tabular-nums" aria-live="polite" data-hub-shown={shown}>
-          {t("filters.resultCount", { count: shown })}
-        </p>
+      {(shown !== undefined || extra) && (
+        <div className="flex min-h-4 flex-wrap items-center gap-2">
+          {shown !== undefined && (
+            <p className="text-[11px] text-slate-500 tabular-nums" aria-live="polite" data-hub-shown={shown}>
+              {t("filters.resultCount", { count: shown })}
+            </p>
+          )}
+          {extra && <div className="md:hidden">{extra}</div>}
+        </div>
       )}
+      {sheetOpen && (
+        <MobileSheet title={t("filters.sheetTitle")} onClose={() => setSheetOpen(false)}>
+          <div className="divide-y divide-os-line" data-hub-filter-sheet="">
+            <SheetOptions label={t("filters.department")} value={filters.dept} allLabel={t("department.all")} options={departments} onChange={(v) => go({ dept: v as HubFilters["dept"] })} />
+            {types.length > 0 && <SheetOptions label={t("filters.type")} value={filters.type} options={types} onChange={(v) => go({ type: v })} />}
+            {extraSelects.map((x) => (
+              <SheetOptions key={x.field} label={x.label} value={filters[x.field]} options={x.options} onChange={(v) => go({ [x.field]: v })} />
+            ))}
+            <fieldset className="py-3">
+              <legend className="mb-2 text-[13px] font-semibold text-os-ink">{t("filters.updatedRange")}</legend>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="min-w-0">
+                  <label htmlFor={`${fromId}-m`} className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    {t("filters.from")}
+                  </label>
+                  <DmyDatePicker id={`${fromId}-m`} value={filters.from ?? ""} onChange={(v) => go({ from: v || null })} placeholder={t("filters.datePlaceholder")} clearLabel={t("filters.clearDate")} />
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor={`${toId}-m`} className="mb-1 block text-[11px] font-semibold text-slate-600">
+                    {t("filters.to")}
+                  </label>
+                  <DmyDatePicker id={`${toId}-m`} value={filters.to ?? ""} onChange={(v) => go({ to: v || null })} placeholder={t("filters.datePlaceholder")} clearLabel={t("filters.clearDate")} />
+                </div>
+              </div>
+              {dateError && (
+                <p role="alert" className="mt-1 text-[11px] font-medium text-red-600">
+                  {t("filters.dateRangeInvalid")}
+                </p>
+              )}
+            </fieldset>
+          </div>
+          <div className="mt-2 flex gap-2 border-t border-os-line pt-3">
+            <button type="button" onClick={() => go(HUB_SHEET_CLEAR)} disabled={sheetCount === 0} data-hub-clear-filters className={cn(M_BTN_SECONDARY, "flex-1")}>
+              {t("filters.clear")}
+            </button>
+            <button type="button" onClick={() => setSheetOpen(false)} className={cn(M_BTN_PRIMARY, "flex-1")}>
+              {t("filters.done")}
+            </button>
+          </div>
+        </MobileSheet>
+      )}
+      {onAdd && <AddFab onClick={onAdd} />}
     </div>
+  );
+}
+
+/** 1 ô lọc trong bảng Lọc điện thoại: các lựa chọn là nút tròn, chọn 1 (bấm "Tất cả" hoặc bấm lại lựa chọn đang chọn để bỏ). */
+function SheetOptions({
+  label,
+  value,
+  options,
+  allLabel,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  options: readonly CustomSelectOption[];
+  allLabel?: string;
+  onChange: (v: string | null) => void;
+}) {
+  const { t } = useHubT();
+  return (
+    <fieldset className="py-3">
+      <legend className="mb-2 text-[13px] font-semibold text-os-ink">{label}</legend>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" aria-pressed={!value} onClick={() => onChange(null)} className={cn(chipClass(!value), "h-9")}>
+          {allLabel ?? t("common.all")}
+        </button>
+        {options.map((o) => {
+          const on = value === o.value;
+          return (
+            <button key={o.value} type="button" aria-pressed={on} onClick={() => onChange(on ? null : o.value)} className={cn(chipClass(on), "h-9 max-w-full truncate")}>
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Nút + nổi "Thêm tài liệu" của điện thoại (< md, OGS-273). Nút Tạo nhanh chung của app đã nằm ở góc phải dưới (56px, ngay trên thanh
+ * đáy) → nút này đứng ngay trên nó, nhỏ hơn (48px), nền trắng chữ màu chủ đạo để không lẫn.
+ */
+function AddFab({ onClick }: { onClick: () => void }) {
+  const { t } = useHubT();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={t("list.addDocument")}
+      title={t("list.addDocument")}
+      data-hub-add-fab=""
+      className="no-print fixed bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+84px)] right-5 z-40 inline-flex size-12 items-center justify-center rounded-full border border-os-primary bg-white text-os-primary shadow-[var(--os-shadow-pop)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50 active:bg-os-soft md:hidden"
+    >
+      <Plus size={22} aria-hidden />
+    </button>
   );
 }
 
@@ -437,6 +590,9 @@ export function HubList<T>({
   onRowClick,
   sticky,
   empty,
+  compactCard,
+  compactOrder,
+  fabSpace,
 }: {
   columns: readonly HubColumn<T>[];
   rows: readonly T[];
@@ -453,6 +609,15 @@ export function HubList<T>({
   sticky?: boolean;
   /** Bảng không có dòng nào → 1 dòng chữ này (vd "Chưa có tài liệu"). */
   empty?: ReactNode;
+  /**
+   * Thẻ gọn trên điện thoại (OGS-273, mặc định tắt — chỉ 4 tab Company Hub bật): mỗi dòng 1 thẻ 1 dòng (icon loại link · tên · chip nhỏ ·
+   * "⋯"), bấm thẻ = Mở. Bật thì trên điện thoại bỏ qua cột phụ, `actions` và `onRowClick`; máy tính không đổi.
+   */
+  compactCard?: (row: T) => HubCompactCard;
+  /** Thứ tự riêng của thẻ gọn điện thoại (vd Market: Chờ duyệt lên đầu); bảng máy tính giữ thứ tự `rows`. */
+  compactOrder?: (rows: readonly T[]) => readonly T[];
+  /** Trang có nút + nổi (điện thoại) → chừa chỗ cuối danh sách thẻ để nút không che thẻ cuối. */
+  fabSpace?: boolean;
 }) {
   const { t } = useHubT();
   const titleCol = columns.find((c) => c.mobile === "title") ?? columns[0];
@@ -525,33 +690,144 @@ export function HubList<T>({
           {empty}
         </p>
       )}
-      <ul className="space-y-2 md:hidden">
-        {rows.map((row) => (
-          <li key={rowKey(row)} onClick={onRowClick ? click(row) : undefined} className={cn("rounded-lg border border-os-line bg-white p-3", onRowClick && "cursor-pointer")}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 break-words text-[13px] font-bold text-os-ink">{titleCol.cell(row)}</div>
-              {statusCols.map((c) => (
-                <div key={c.key} className="shrink-0">
-                  {c.cell(row)}
-                </div>
-              ))}
-              {rowMenu && <div className="-mr-1 -mt-1 shrink-0">{rowMenu(row)}</div>}
-            </div>
-            {metaCols.length > 0 && (
-              <div className="mt-1 space-y-0.5 text-[12px] text-slate-500">
-                {metaCols.map((c) => (
-                  <div key={c.key} className="flex min-w-0 gap-1">
-                    <span className="shrink-0 text-slate-400">{c.header}:</span>
-                    <span className="min-w-0 break-words">{c.cell(row)}</span>
+      {compactCard ? (
+        <ul className={cn("space-y-1.5 md:hidden", fabSpace && "pb-16")} data-hub-compact="">
+          {(compactOrder ? compactOrder(rows) : rows).map((row) => (
+            <HubCompactItem key={rowKey(row)} card={compactCard(row)} />
+          ))}
+        </ul>
+      ) : (
+        <ul className="space-y-2 md:hidden">
+          {rows.map((row) => (
+            <li key={rowKey(row)} onClick={onRowClick ? click(row) : undefined} className={cn("rounded-lg border border-os-line bg-white p-3", onRowClick && "cursor-pointer")}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 break-words text-[13px] font-bold text-os-ink">{titleCol.cell(row)}</div>
+                {statusCols.map((c) => (
+                  <div key={c.key} className="shrink-0">
+                    {c.cell(row)}
                   </div>
                 ))}
+                {rowMenu && <div className="-mr-1 -mt-1 shrink-0">{rowMenu(row)}</div>}
               </div>
-            )}
-            {actions && <div className="mt-2 flex flex-wrap gap-1.5 [&>*]:h-9 [&>*]:flex-1 [&>*]:text-[12px]">{actions(row)}</div>}
-          </li>
-        ))}
-      </ul>
+              {metaCols.length > 0 && (
+                <div className="mt-1 space-y-0.5 text-[12px] text-slate-500">
+                  {metaCols.map((c) => (
+                    <div key={c.key} className="flex min-w-0 gap-1">
+                      <span className="shrink-0 text-slate-400">{c.header}:</span>
+                      <span className="min-w-0 break-words">{c.cell(row)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {actions && <div className="mt-2 flex flex-wrap gap-1.5 [&>*]:h-9 [&>*]:flex-1 [&>*]:text-[12px]">{actions(row)}</div>}
+            </li>
+          ))}
+        </ul>
+      )}
     </>
+  );
+}
+
+/** Nội dung 1 thẻ gọn (OGS-273). */
+export interface HubCompactCard {
+  name: string;
+  /** Số thứ tự (Gói onboarding) — có thì hiện số thay icon loại link. */
+  step?: number;
+  /** Link nguồn đầu tiên: http(s) → bấm thẻ mở link ở tab mới; không có / không hợp lệ → bấm thẻ vào `detailHref`. */
+  url: string | null;
+  detailHref: string;
+  /** Chip nhỏ bên phải tên, cùng hàng (MINI_CHIP): Nội bộ; Templates thêm trạng thái; Market chỉ Chờ duyệt / Đã duyệt. */
+  chips?: ReactNode;
+  /** Menu "⋯" (nằm trên lớp link của thẻ — bấm không mở thẻ). */
+  menu?: ReactNode;
+}
+
+/**
+ * Thẻ gọn 1 dòng (cao 44px): icon loại link (không có link → icon tài liệu) · tên (1 dòng, dư cắt "…") + icon "Link có thể hỏng" · chip
+ * nhỏ cùng hàng · "⋯". Cả thẻ là 1 link (lớp phủ ::after của tên) → bấm chỗ nào trên thẻ cũng Mở, trừ nút "⋯" (z-[1], nằm trên lớp phủ).
+ */
+export function HubCompactItem({ card }: { card: HubCompactCard }) {
+  const { t } = useHubT();
+  const href = safeHref(card.url);
+  const broken = !!card.url && checkHubLink(card.url) !== "ok";
+  const Icon = href ? LINK_ICONS[hubLinkKind(href)] : FileText;
+  const nameClass =
+    "min-w-0 truncate text-[13px] font-semibold leading-snug text-os-ink outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']";
+  return (
+    <li
+      data-hub-card=""
+      className="relative flex min-h-11 items-center gap-2.5 rounded-lg border border-os-line bg-white py-1 pl-2.5 pr-0.5 transition-colors focus-within:ring-2 focus-within:ring-os-accent/50 active:bg-os-input"
+    >
+      {card.step !== undefined ? (
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-os-primary text-[11px] font-bold text-white" aria-label={t("training.step", { n: card.step })}>
+          {card.step}
+        </span>
+      ) : (
+        <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-os-soft text-os-primary">
+          <Icon size={15} />
+        </span>
+      )}
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        {href ? (
+          <a href={href} target="_blank" rel="noopener noreferrer" title={t("list.openSourceTitle", { kind: t(`linkKind.${hubLinkKind(href)}`) })} className={nameClass}>
+            {card.name}
+          </a>
+        ) : (
+          <Link href={card.detailHref} title={t("list.openDetailTitle")} className={nameClass}>
+            {card.name}
+          </Link>
+        )}
+        {broken && (
+          <span title={t("common.linkWarningHint")} data-hub-link-warning="" className="shrink-0 text-amber-600">
+            <AlertTriangle size={13} aria-hidden />
+            <span className="sr-only">{t("common.linkWarning")}</span>
+          </span>
+        )}
+      </div>
+      {card.chips && <div className="flex max-w-[45%] shrink-0 items-center gap-1 overflow-hidden">{card.chips}</div>}
+      {card.menu && <div className="relative z-[1] shrink-0">{card.menu}</div>}
+    </li>
+  );
+}
+
+/** Hộp "Xem chi tiết" từ menu "⋯" của thẻ gọn (OGS-273): các thông tin phụ không còn trên thẻ (Nhóm, Người cập nhật, Ngày sửa…). */
+export function HubFactsDialog({
+  title,
+  facts,
+  detailHref,
+  onClose,
+}: {
+  title: string;
+  facts: readonly { key: string; label: string; value: ReactNode }[];
+  detailHref: string;
+  onClose: () => void;
+}) {
+  const { t } = useHubT();
+  return (
+    <HubModal
+      open
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={BTN_GHOST}>
+            {t("common.close")}
+          </button>
+          <Link href={detailHref} className={OS_ACTION_CLASS}>
+            {t("list.openDetailTitle")}
+          </Link>
+        </>
+      }
+    >
+      <dl className="space-y-2 text-[13px]" data-hub-facts="">
+        {facts.map((f) => (
+          <div key={f.key} className="flex min-w-0 gap-3">
+            <dt className="w-[120px] shrink-0 text-slate-500">{f.label}</dt>
+            <dd className="min-w-0 flex-1 break-words text-os-ink">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </HubModal>
   );
 }
 

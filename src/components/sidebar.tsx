@@ -6,7 +6,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   Bell,
   Building2,
-  CalendarDays,
   Clock,
   House,
   FolderKanban,
@@ -30,7 +29,7 @@ import {
 import { BrandMark, useBranding } from "@/components/branding/branding-provider";
 import { useChatUnreadCounts } from "@/components/chat/realtime-chat-provider";
 import { AccountCell, type AccountMenuData } from "@/components/account/account-menu";
-import { CALENDAR_HREF, activeAppNavKey, isCalendarPage, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { activeAppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { activeV63NavKey, type V63TabLink } from "@/lib/app-shell/v63-nav-model";
 import type { ShellNavItem, ShellNavKey } from "@/lib/app-shell/shell-nav-model";
 import { OPEN_FEEDBACK_EVENT } from "@/components/feedback-widget";
@@ -82,8 +81,6 @@ type SidebarExtra = {
   className?: string;
   mode?: SidebarMode;
   onToggleCollapsed?: () => void;
-  /** Thêm mục "Lịch" ngay sau "Việc của tôi" — menu chính trên điện thoại (OGS-113); sidebar máy tính không có. */
-  showCalendar?: boolean;
 };
 
 /** Bản đọc ?view= trên URL (Việc của tôi = /calendar?view=tasks). Layout bọc Suspense, fallback là AppSidebar search="". */
@@ -142,7 +139,6 @@ const NAV_ICON: Record<ShellNavKey, LucideIcon> = {
   "finance-home": Wallet,
   "people-home": UserRound,
   tasks: ListChecks,
-  calendar: CalendarDays,
   attendance: Clock,
   clients: Users,
   people: UserCog,
@@ -199,7 +195,6 @@ export function AppSidebar({
   className,
   mode = "expanded",
   onToggleCollapsed,
-  showCalendar = false,
   ...shell
 }: AppShellProps & SidebarExtra & { search: string }) {
   const { navItems, v63Tabs, spaces, chatUnread } = shell;
@@ -208,11 +203,10 @@ export function AppSidebar({
   const branding = useBranding();
   const unread = useChatUnreadCounts(chatUnread);
   const totalUnread = Object.values(unread).reduce((s, n) => s + n, 0);
-  // OGS-166: menu V6.3 có mục sáng theo luật riêng (Công việc / Lịch, Clients, People…); Lịch đã nằm trong menu nên không thêm mục Lịch riêng.
+  // OGS-166: menu V6.3 có mục sáng theo luật riêng (Công việc, Clients, People…). OGS-294: không còn mục "Lịch" (kể cả mục Lịch riêng của
+  // menu chính trên điện thoại cho người dùng cũ — OGS-113) — Lịch là tab trong Công việc, mọi trang /calendar sáng Công việc.
   const isV63 = !!v63Tabs;
   const active: ShellNavKey | null = isV63 ? activeV63NavKey(pathname, search, spaces) : activeAppNavKey(pathname, search, spaces);
-  const withCalendar = showCalendar && !isV63;
-  const calendarOn = withCalendar && isCalendarPage(pathname, search);
   const mc = modeClasses(mode);
   const collapsed = mode === "collapsed";
 
@@ -248,22 +242,6 @@ export function AppSidebar({
             const badge = item.key === "chat" && totalUnread > 0 ? totalUnread : 0;
             const Icon = NAV_ICON[item.key];
             const title = item.label; // OGS-88: chỉ hiện chữ, số mục (num) dùng nội bộ
-            const calendarItem = withCalendar && item.key === "my-work" && (
-              <li key="calendar">
-                <Link
-                  href={CALENDAR_HREF}
-                  onClick={onNavigate}
-                  aria-current={calendarOn ? "page" : undefined}
-                  className={cn(
-                    NAV_ITEM,
-                    calendarOn ? NAV_ON : NAV_OFF,
-                  )}
-                >
-                  <CalendarDays size={18} strokeWidth={NAV_STROKE} className="shrink-0" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{t("lich")}</span>
-                </Link>
-              </li>
-            );
             return [
               divider,
               <li key={item.key}>
@@ -301,7 +279,6 @@ export function AppSidebar({
                   </NavLink>
                 </IconTip>
               </li>,
-              calendarItem,
             ];
           })}
         </ul>

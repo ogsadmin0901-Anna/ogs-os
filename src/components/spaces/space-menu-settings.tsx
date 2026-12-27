@@ -25,12 +25,14 @@ interface Props {
   initialItems: SpaceMenuSettingsRow[];
   /** Thứ tự mặc định (chưa cấu hình) — cho nút "Về mặc định". */
   defaultItems: SpaceMenuSettingsRow[];
+  /** OGS-284: space loại Dự án — thứ tự tab cố định, chỉ ẩn / hiện (ẩn nút lên / xuống, không lưu thứ tự). */
+  fixedOrder?: boolean;
 }
 
-const sameRows = (a: SpaceMenuSettingsRow[], b: SpaceMenuSettingsRow[]) =>
+const sameRows = (a: readonly SpaceMenuSettingsRow[], b: readonly SpaceMenuSettingsRow[]) =>
   a.length === b.length && a.every((r, i) => r.code === b[i].code && r.hidden === b[i].hidden);
 
-export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props) {
+export function SpaceMenuSettings({ spaceId, initialItems, defaultItems, fixedOrder = false }: Props) {
   const t = useTranslations("components.spaces.spaceMenuSettings");
   const router = useRouter();
   const [saved, setSaved] = useState(initialItems);
@@ -56,7 +58,7 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
     setSaving(true);
     try {
       await updateSpaceMenu(spaceId, {
-        order: movable.map((r) => r.code),
+        order: fixedOrder ? [] : movable.map((r) => r.code),
         hidden: movable.filter((r) => r.hidden).map((r) => r.code),
       });
       setSaved(items);
@@ -76,6 +78,7 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
 
   return (
     <div className="space-y-4">
+      {fixedOrder && <p className="text-[13px] text-slate-500">{t("thuTuCoDinh")}</p>}
       <ul className="divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-white">
         {movable.map((row, i) => (
           <li key={row.code} className={rowClass}>
@@ -93,6 +96,7 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
             >
               {row.hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
+            {!fixedOrder && <>
             <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className={iconBtn}
               aria-label={t("duaLen", { label: row.label })} title={t("duaLenB")}>
               <ChevronUp className="h-4 w-4" />
@@ -101,6 +105,7 @@ export function SpaceMenuSettings({ spaceId, initialItems, defaultItems }: Props
               aria-label={t("duaXuong", { label: row.label })} title={t("duaXuongB")}>
               <ChevronDown className="h-4 w-4" />
             </button>
+            </>}
           </li>
         ))}
       </ul>

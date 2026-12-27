@@ -6,7 +6,9 @@ import {
   formatProjectCode,
   isTaskOverdue,
   nextMilestone,
+  nextTask,
   progressTotal,
+  projectNextAction,
   projectCodeNumber,
   tallyStatus,
   taskProgressPct,
@@ -58,4 +60,30 @@ test("mốc tiếp theo: Epic chưa đóng có mốc bàn giao sớm nhất", ()
   ];
   assert.equal(nextMilestone(epics)?.id, "c");
   assert.equal(nextMilestone(epics.filter((e) => e.id !== "c" && e.id !== "b")), null);
+});
+
+test("nextTask (OGS-274): việc chưa đóng có hạn sớm nhất, việc trễ đứng trước, bỏ việc đã đóng / không hạn", () => {
+  const t = (id: string, status: string, deadline: string | null, deadlineAt: string | null = null) => ({
+    id,
+    title: `Việc ${id}`,
+    status,
+    deadline: deadline ? new Date(`${deadline}T00:00:00Z`) : null,
+    deadlineAt: deadlineAt ? new Date(deadlineAt) : null,
+  });
+  const list = [t("a", "TODO", "2026-12-30"), t("b", "IN_PROGRESS", "2026-12-20"), t("c", "DONE", "2026-12-01"), t("d", "TODO", null)];
+  assert.equal(nextTask(list)?.task.id, "b");
+  // Hạn ngày giờ sớm hơn hết ngày của ô Hạn (ngày) cùng ngày.
+  assert.equal(nextTask([t("x", "TODO", "2026-12-20"), t("y", "TODO", null, "2026-12-20T03:00:00Z")])?.task.id, "y");
+  assert.equal(nextTask([t("c", "CANCELLED", "2026-12-01"), t("d", "TODO", null)]), null);
+});
+
+test("projectNextAction: việc trước, không có thì mốc bàn giao, không có cả hai → null; trễ theo GMT+7", () => {
+  const now = new Date("2026-12-26T05:00:00Z");
+  const task = { task: { id: "t1", title: "Gửi báo giá" }, due: new Date("2026-12-24T16:59:59.999Z") };
+  assert.deepEqual(projectNextAction(task, null, now), { kind: "task", id: "t1", title: "Gửi báo giá", dueDate: "2026-12-24", overdue: true });
+  const ms = { epicId: "e1", title: "Bàn giao", date: "2026-12-26" };
+  assert.deepEqual(projectNextAction(null, ms, now), { kind: "milestone", id: "e1", title: "Bàn giao", dueDate: "2026-12-26", overdue: false });
+  assert.equal(projectNextAction(null, { ...ms, date: "2026-12-25" }, now)?.overdue, true);
+  assert.equal(projectNextAction(task, ms, now)?.kind, "task");
+  assert.equal(projectNextAction(null, null, now), null);
 });

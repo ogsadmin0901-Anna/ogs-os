@@ -1,9 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { AppLocale } from "@/i18n/locale";
 import Link from "next/link";
-import { Bell, CalendarClock, CalendarDays } from "lucide-react";
+import { Bell, CalendarClock, CalendarDays, ChevronDown } from "lucide-react";
 import { formatDayMonth, formatMinutes, vnMinuteOfDay, vnYmd, type Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry, MyWorkSide } from "@/lib/my-work-types";
 import { isAbsoluteUrl } from "@/lib/utils";
@@ -15,6 +15,7 @@ import { useAppLocale } from "@/components/i18n/use-format";
 
 // Cột phải của tab My Tasks (OGS-56): Lịch hôm nay (Calendar của tôi) · Hạn 7 ngày tới (từ danh sách việc đang xem) · Thông báo mới
 // (chưa đọc — nguồn của chuông). Khối rỗng → 1 câu hướng dẫn; khối lỗi → câu báo lỗi riêng khối đó.
+// OGS-278: điện thoại (≤ 900px) chỉ còn "Lịch hôm nay" dưới danh sách việc, mặc định thu gọn (MyTasksTodayCollapsible) — bấm để mở.
 
 const UPCOMING_LIMIT = 8;
 const LINK_CLASS = "rounded font-medium text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
@@ -44,6 +45,26 @@ const Failed = ({ what }: { what: string }) => {
 
 const hm = (iso: string) => formatMinutes(vnMinuteOfDay(new Date(iso)));
 
+function TodayEventsList({ events, today }: { events: MyWorkSide["events"]; today: Ymd }) {
+  const t = useTranslations("components.myTasks.myTasksSide");
+  if (events === null) return <Failed what={t("lichHomNay2")} />;
+  if (events.length === 0) return <Hint>{t("homNayBanChuaCo")}</Hint>;
+  return (
+    <ul className="space-y-1.5">
+      {events.map((event) => (
+        <li key={event.id} className="flex min-w-0 items-baseline gap-2 text-[12px]">
+          <span className="w-[76px] shrink-0 tabular-nums text-slate-500">
+            {vnYmd(new Date(event.startAt)) === today ? hm(event.startAt) : t("tuHomQua")}–{hm(event.endAt)}
+          </span>
+          <span className="min-w-0 truncate text-slate-800" title={event.title}>
+            {event.title}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TodayEvents({ events, today }: { events: MyWorkSide["events"]; today: Ymd }) {
   const t = useTranslations("components.myTasks.myTasksSide");
   const calendarLink = (
@@ -53,25 +74,39 @@ function TodayEvents({ events, today }: { events: MyWorkSide["events"]; today: Y
   );
   return (
     <Block title={t("lichHomNay")} icon={<CalendarDays size={14} aria-hidden className="text-blue-500" />} action={calendarLink}>
-      {events === null ? (
-        <Failed what={t("lichHomNay2")} />
-      ) : events.length === 0 ? (
-        <Hint>{t("homNayBanChuaCo")}</Hint>
-      ) : (
-        <ul className="space-y-1.5">
-          {events.map((event) => (
-            <li key={event.id} className="flex min-w-0 items-baseline gap-2 text-[12px]">
-              <span className="w-[76px] shrink-0 tabular-nums text-slate-500">
-                {vnYmd(new Date(event.startAt)) === today ? hm(event.startAt) : t("tuHomQua")}–{hm(event.endAt)}
-              </span>
-              <span className="min-w-0 truncate text-slate-800" title={event.title}>
-                {event.title}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <TodayEventsList events={events} today={today} />
     </Block>
+  );
+}
+
+/** OGS-278: "Lịch hôm nay" thu gọn dưới danh sách việc (điện thoại) — bấm tiêu đề để mở / đóng; số = số lịch hôm nay. */
+export function MyTasksTodayCollapsible({ events, today }: { events: MyWorkSide["events"]; today: Ymd }) {
+  const t = useTranslations("components.myTasks.myTasksSide");
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  return (
+    <section aria-label={t("lichHomNay")} className="rounded-xl border border-os-line bg-os-surface" data-my-tasks-today-calendar>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-accent/40"
+      >
+        <CalendarDays size={15} aria-hidden className="shrink-0 text-os-muted" />
+        <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-os-ink">{t("lichHomNay")}</span>
+        {events !== null && <span className="shrink-0 text-[12px] tabular-nums text-os-muted">{events.length}</span>}
+        <ChevronDown size={16} aria-hidden className={`shrink-0 text-os-muted transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div id={panelId} className="border-t border-os-line-soft px-3 py-2.5">
+          <TodayEventsList events={events} today={today} />
+          <Link href={`/calendar?date=${today}`} className={`mt-2 inline-flex min-h-9 items-center text-[13px] ${LINK_CLASS}`}>
+            {t("moLich")}
+          </Link>
+        </div>
+      )}
+    </section>
   );
 }
 

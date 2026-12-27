@@ -185,7 +185,7 @@ export function CommentsSection({ bugId, testCaseId, workItemId, subtaskId, deal
           </>
         ) : (
           <button onClick={() => setEditing(true)}
-            className="block w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-[13px] text-slate-500 hover:border-slate-300 hover:bg-slate-50 transition-colors">
+            className="block w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-[15px] text-slate-500 hover:border-slate-300 hover:bg-slate-50 transition-colors">
             {t.placeholder}
           </button>
         )}
@@ -206,9 +206,9 @@ export function CommentsSection({ bugId, testCaseId, workItemId, subtaskId, deal
               <div className="flex items-center gap-2 mb-1">
                 <UserCardTrigger userId={comment.author.id} name={comment.author.name} className="min-w-0 gap-2">
                   <UserAvatar name={comment.author.name} avatarUrl={comment.author.avatarUrl} className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-500 text-[10px] font-bold text-white" />
-                  <span className="min-w-0 truncate text-[12px] font-semibold text-slate-800 hover:underline">{comment.author.name}</span>
+                  <span className="min-w-0 truncate text-[13px] font-semibold text-slate-800 hover:underline">{comment.author.name}</span>
                 </UserCardTrigger>
-                <span className="shrink-0 text-[12px] text-slate-500">{formatDate(comment.createdAt, locale)}</span>
+                <span className="shrink-0 text-[13px] text-slate-500">{formatDate(comment.createdAt, locale)}</span>
                 {(comment.author.id === (currentUserId ?? access.viewerId) || access.canModerate) && (
                   <button onClick={() => handleDelete(comment.id)}
                     className="ml-auto shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-[12px] text-slate-500 hover:text-red-600 transition-all">
@@ -216,7 +216,7 @@ export function CommentsSection({ bugId, testCaseId, workItemId, subtaskId, deal
                   </button>
                 )}
               </div>
-              <div className="ml-8 text-[13px] text-slate-700">
+              <div className="ml-8 min-w-0 break-words text-[15px] text-slate-700">
                 {comment.agentQuestion ? (
                   <AgentQuestionCard
                     question={comment.agentQuestion}

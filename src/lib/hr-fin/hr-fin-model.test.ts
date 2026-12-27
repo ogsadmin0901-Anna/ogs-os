@@ -17,6 +17,7 @@ import {
   formatPeriodKey,
   isValidPeriodKey,
   periodKeyChoices,
+  isSelectablePeriodKey,
   periodKeyOf,
   workStatusNamespace,
   type HrFinApprovalInput,
@@ -193,11 +194,16 @@ test("kỳ hiển thị + lựa chọn kỳ", () => {
   assert.equal(formatPeriodKey("2026-Q4"), "Q4/2026");
   assert.equal(formatPeriodKey("2026"), "2026");
   assert.equal(formatPeriodKey(null), "");
-  assert.deepEqual(periodKeyChoices("YEAR", "2026-12-11"), ["2024", "2025", "2026", "2027", "2028"]);
+  // OGS-286: không có năm trước 2026.
+  assert.deepEqual(periodKeyChoices("YEAR", "2026-12-11"), ["2026", "2027", "2028"]);
+  assert.deepEqual(periodKeyChoices("YEAR", "2028-12-11"), ["2026", "2027", "2028", "2029", "2030"]);
   const q = periodKeyChoices("QUARTER", "2026-12-11");
-  assert.equal(q.length, 12);
-  assert.equal(q[0], "2025-Q1");
-  assert.equal(q[11], "2027-Q4");
+  assert.equal(q.length, 8);
+  assert.equal(q[0], "2026-Q1");
+  assert.equal(q[7], "2027-Q4");
+  assert.equal(periodKeyChoices("QUARTER", "2027-05-01")[0], "2026-Q1");
+  assert.equal(isSelectablePeriodKey("2025-Q4"), false);
+  assert.equal(isSelectablePeriodKey("2026-01"), true);
 });
 
 test("loại việc nạp sẵn hiện theo ngôn ngữ; tên đã đổi / tự thêm giữ nguyên (OGS-167)", () => {

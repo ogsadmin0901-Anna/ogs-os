@@ -58,7 +58,7 @@ import {
 } from "@/lib/quick-create/quick-create-menu-model";
 import { cn } from "@/lib/utils";
 import { OPEN_QUICK_CREATE_EVENT } from "@/components/os/shell-events";
-import { GROWTH_SOURCES, GROWTH_SOURCE_LABEL, isGrowthSource, type GrowthSource } from "@/lib/crm/growth-source-model";
+import { GROWTH_SOURCE_LABEL, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { fromVnLocalInput } from "@/lib/vn-datetime-input";
 import {
@@ -69,6 +69,7 @@ import {
 } from "@/components/quick-create/quick-create-extra-fields";
 import { DevSpaceStaffWarning } from "@/components/work-kind/dev-space-staff-warning";
 import { DmyDatePicker } from "@/components/ui/dmy-date-picker";
+import { QUICK_START_DATE_KEYS, quickStartDate, type QuickStartDateKey } from "@/lib/quick-create/quick-start-date-model";
 import {
   EMPTY_RECURRENCE,
   QuickCreateRecurrenceFields,
@@ -77,6 +78,14 @@ import {
   type RecurrenceDraft,
 } from "@/components/quick-create/quick-create-recurrence-fields";
 import { PrivateWorkToggle } from "@/components/spaces/private-work-toggle";
+import {
+  EMPTY_WAITING_FORM,
+  WaitingFields,
+  waitingFormFilled,
+  waitingFormInvalid,
+  waitingPayload,
+  type WaitingFormValue,
+} from "@/components/work-waiting/waiting-fields";
 import { privateAssigneeBlocked } from "@/lib/private-work-model";
 import {
   QuickCreateCustomerFields,
@@ -101,6 +110,12 @@ const INPUT =
 const LABEL = "mb-1.5 block text-[13px] font-semibold text-slate-900";
 const EMPTY_SPACES = (tr: Translate) => (tr("banChuaOSpaceNao"));
 const NO_PROJECT = "";
+/** Khoá chữ (i18n) của nút nhanh dưới ô Ngày làm (OGS-300). */
+const QUICK_START_DATE_LABEL: Record<QuickStartDateKey, "nhanhHomNay" | "nhanhMai" | "nhanhThuHaiToi"> = {
+  today: "nhanhHomNay",
+  tomorrow: "nhanhMai",
+  nextMonday: "nhanhThuHaiToi",
+};
 
 const KIND_ICON: Record<QuickCreateMenuKind, typeof Building2> = { customer: Building2, deal: Handshake, task: ListTodo };
 const KIND_HINT = (tr: Translate): Record<QuickCreateMenuKind, string> => ({
@@ -303,11 +318,12 @@ export function QuickCreateDialog({
   onClose: () => void;
   onCreated: (created: QuickCreateResult) => void;
   project?: QuickCreateMenu["project"];
-  /** OGS-247: `sourceOfGrowth` — mở từ tab Vận hành thương mại / Danh mục việc: chọn sẵn Nguồn tăng trưởng (1 trong 7 nguồn). */
+  /** OGS-247 / OGS-304: `sourceOfGrowth` — mở từ tab Vận hành thương mại: gắn ngầm Nguồn tăng trưởng của tab (form không hiện ô nguồn). */
   prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string; brandId?: string; projectId?: string; sourceOfGrowth?: GrowthSource } | null;
   initial?: { title?: string; description?: string; assigneeId?: string | null } | null;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateButton");
+  const tWaiting = useTranslations("components.workWaiting");
   const tlArea = useTranslations("common.workArea");
   const router = useRouter();
   const pathname = usePathname();
@@ -333,6 +349,9 @@ export function QuickCreateDialog({
   const [isPrivate, setIsPrivate] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [showExtra, setShowExtra] = useState(false);
+  // OGS-311: khối "Đang chờ" (đang chờ ai / chờ gì / ngày follow-up) — tuỳ chọn, thu gọn mặc định.
+  const [showWaiting, setShowWaiting] = useState(false);
+  const [waiting, setWaiting] = useState<WaitingFormValue>(EMPTY_WAITING_FORM);
   const [extra, setExtra] = useState<QuickCreateExtra>(EMPTY_QUICK_CREATE_EXTRA);
   // OGS-215: khối "Lặp lại & nhắc việc".
   const [recurrence, setRecurrence] = useState<RecurrenceDraft>(EMPTY_RECURRENCE);
@@ -344,9 +363,9 @@ export function QuickCreateDialog({
   const [customerError, setCustomerError] = useState<string | null>(null);
   const [brandError, setBrandError] = useState<string | null>(null);
   const [idempotencyKey] = useState(newIdempotencyKey);
-  // OGS-247: ô Nguồn tăng trưởng (chỉ Không gian Khách hàng) — "" = chưa gắn nguồn.
-  const [sourceOfGrowth, setSourceOfGrowth] = useState<GrowthSource | "">(prefill?.sourceOfGrowth ?? "");
-  const sourceLabelId = useId();
+  // OGS-304: bỏ ô Nguồn tăng trưởng khỏi form (trùng Dịch vụ). Mở từ tab nguồn của Vận hành thương mại → vẫn gắn ngầm nguồn
+  // của tab đó (tab con + số đếm + lịch Livestream chia việc theo nguồn); mở từ chỗ khác → không gắn nguồn.
+  const sourceOfGrowth = prefill?.sourceOfGrowth ?? null;
   const spaceId = target.spaceId;
 
   const areas = useMemo(() => (setup.status === "ready" ? setup.areas : []), [setup]);
@@ -484,7 +503,8 @@ export function QuickCreateDialog({
   // Thiếu Không gian / khách / nhãn KHÔNG khoá nút: bấm Tạo → báo ngay dưới ô (AC1). Chỉ khoá khi thiếu tên / đang gửi.
   const needsType = (space?.types.length ?? 0) > 1;
   const canSubmit =
-    !!title.trim() && !saving && (!needsType || !!typeId) && !quickCreateExtraBlocked(extra) && !privateBlocked && !recurrenceDraftBlocked(recurrence);
+    !!title.trim() && !saving && (!needsType || !!typeId) && !quickCreateExtraBlocked(extra) && !privateBlocked && !recurrenceDraftBlocked(recurrence) &&
+    !waitingFormInvalid(waiting);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -526,6 +546,7 @@ export function QuickCreateDialog({
         isPrivate: isPrivate || undefined,
         recurrence: recurrenceInputOf(recurrence),
         remindBefore: recurrence.remindBefore !== "none" ? recurrence.remindBefore : undefined,
+        waiting: waitingFormFilled(waiting) ? waitingPayload(waiting) : undefined,
       });
       onCreated(created);
       // Đang xem chính space đó (vd Backlog, hồ sơ khách) → làm mới để thấy việc vừa tạo.
@@ -693,21 +714,6 @@ export function QuickCreateDialog({
               />
             )}
 
-            {clients && spaceId && (
-              <div className="min-w-0 sm:max-w-[50%]">
-                <span id={sourceLabelId} className={LABEL}>
-                  {tr("nguonTangTruong")}
-                </span>
-                <CustomSelect
-                  value={sourceOfGrowth}
-                  onChange={(v) => setSourceOfGrowth(isGrowthSource(v) ? v : "")}
-                  options={[{ value: "", label: tr("chuaGanNguon") }, ...GROWTH_SOURCES.map((s) => ({ value: s, label: GROWTH_SOURCE_LABEL[s] }))]}
-                  aria-labelledby={sourceLabelId}
-                  disabled={saving}
-                />
-              </div>
-            )}
-
             <div>
               <label htmlFor={nameId} className={LABEL}>
                 {tr("ten")} <span className="text-red-600">*</span>
@@ -765,6 +771,28 @@ export function QuickCreateDialog({
                   placeholder={tr("dinhDangNgay")}
                   clearLabel={tr("boNgayLam")}
                 />
+                {/* OGS-300: nút nhanh Hôm nay / Mai / Thứ Hai tới (giờ Việt Nam). */}
+                <div role="group" aria-label={tr("chonNhanhNgayLam")} className="mt-1.5 flex flex-wrap gap-1.5" data-quick-start-dates>
+                  {QUICK_START_DATE_KEYS.map((key) => {
+                    const ymd = quickStartDate(key);
+                    const active = startDate === ymd;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setStartDate(quickStartDate(key))}
+                        disabled={saving}
+                        aria-pressed={active}
+                        className={cn(
+                          "min-h-8 rounded-full border px-3 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60",
+                          active ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                        )}
+                      >
+                        {tr(QUICK_START_DATE_LABEL[key])}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
             {options?.status === "error" && (
@@ -800,6 +828,23 @@ export function QuickCreateDialog({
                     disabled={saving || !spaceId}
                     hideEstimate={compact}
                   />
+                </div>
+              )}
+            </div>
+            {/* OGS-311: Đang chờ ai / chờ gì / ngày follow-up (tuỳ chọn). */}
+            <div className="rounded-lg border border-slate-200" data-quick-create-waiting>
+              <button
+                type="button"
+                onClick={() => setShowWaiting((v) => !v || waitingFormInvalid(waiting))}
+                aria-expanded={showWaiting}
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <span>{tWaiting("tieuDe")}</span>
+                <span aria-hidden className="text-slate-400">{showWaiting ? "−" : "+"}</span>
+              </button>
+              {showWaiting && (
+                <div className="border-t border-slate-100 px-3 py-3">
+                  <WaitingFields value={waiting} onChange={setWaiting} disabled={saving} />
                 </div>
               )}
             </div>

@@ -49,7 +49,7 @@ export function WorkReminderRow({ workItemId, refreshKey, labelWidth }: { workIt
     <div className="flex items-start gap-3 py-1" data-work-reminders={workItemId}>
       {/* Không truyền labelWidth (panel việc / Epic) → cùng cỡ, bề rộng nhãn với các hàng trường của panel (OGS-262); có (màn Việc của tôi)
           → nhãn 12px, rộng theo màn đó như cũ. */}
-      <span className={labelWidth === undefined ? `shrink-0 pt-1 ${FIELD_LABEL_WIDTH_CLASS} ${FIELD_LABEL_CLASS}` : "shrink-0 pt-1 text-[12px] font-medium text-slate-500"}
+      <span className={labelWidth === undefined ? `shrink-0 pt-1 ${FIELD_LABEL_WIDTH_CLASS} ${FIELD_LABEL_CLASS}` : `shrink-0 pt-1 ${FIELD_LABEL_CLASS}`}
         style={labelWidth === undefined ? undefined : { width: labelWidth }}>
         {t("nhacHan")}
       </span>

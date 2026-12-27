@@ -9,6 +9,7 @@ import { DealStatusBadge, formatDealMoneyCompact } from "@/components/crm/deals/
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { StatusDot } from "@/components/crm/status-chip";
+import { useProfileStatusText } from "@/components/crm/use-profile-status-text";
 
 // Kanban tab Deal (OGS-60): 1 cột / Pipeline Stage theo thứ tự danh mục; thẻ hiện mã, tên, giá trị dự kiến, người phụ trách,
 // follow up. Kéo thẻ (chuột / cảm ứng, như pipeline-board.tsx) sang cột khác → onDrop; bấm thẻ (hoặc Enter) → mở form.
@@ -35,6 +36,7 @@ export function DealKanban({
 }) {
   const locale = useAppLocale();
   const t = useTranslations("components.crm.deals.dealKanban");
+  const statusText = useProfileStatusText(); // OGS-288: tên cột chuẩn chưa đổi → tiếng Việt
   const [drag, setDrag] = useState<{ deal: DealTabRow; x: number; y: number; over: string | null } | null>(null);
   const suppressClick = useRef(false);
 
@@ -86,12 +88,12 @@ export function DealKanban({
             <section
               key={col.id}
               data-stage-id={col.id === NO_STAGE ? undefined : col.id}
-              aria-label={t("deal", { name: col.name, length: col.deals.length })}
+              aria-label={t("deal", { name: statusText(col.name), length: col.deals.length })}
               className={`flex w-[240px] min-w-[240px] flex-col rounded-xl border transition-colors ${isOver ? "border-blue-400 bg-blue-50/60" : "border-slate-200/80 bg-slate-50/70"}`}
             >
               <header className="flex items-center gap-2 border-b border-slate-200/70 px-3 py-2.5">
                 <StatusDot color={col.color} />
-                <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">{col.name}</h3>
+                <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-800">{statusText(col.name)}</h3>
                 {col.status && <DealStatusBadge status={col.status} />}
                 <span className="rounded-full bg-slate-200/80 px-1.5 text-[11px] font-semibold tabular-nums text-slate-600">{col.deals.length}</span>
               </header>
