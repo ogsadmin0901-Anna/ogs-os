@@ -126,17 +126,21 @@ export function MobileSearchBar({
   search,
   onSearch,
   chips,
+  count,
   onOpenFilters,
   onCreate,
 }: {
   search: string;
   onSearch: (value: string) => void;
   chips: readonly MobileFilterChip[];
+  /** OGS-315: số trên nút Lọc (countMobileFilters). Thiếu = số chip đang lọc. */
+  count?: number;
   onOpenFilters: () => void;
   /** OGS-313: nút + → form gọn Quick Add. */
   onCreate?: () => void;
 }) {
   const t = useTranslations("components.myTasks.myTasksMobile");
+  const active = count ?? chips.length;
   return (
     <div className="space-y-2">
       <div role="search" className="flex items-center gap-2">
@@ -145,14 +149,17 @@ export function MobileSearchBar({
           type="button"
           onClick={onOpenFilters}
           aria-haspopup="dialog"
-          className={cn(BAR_BTN, chips.length > 0 ? "border-os-primary bg-os-soft text-os-primary" : "border-os-line bg-os-surface text-os-ink")}
+          className={cn(BAR_BTN, active > 0 ? "border-os-primary bg-os-soft text-os-primary" : "border-os-line bg-os-surface text-os-ink")}
           data-my-tasks-filter-open
         >
           <SlidersHorizontal size={15} aria-hidden />
           {t("loc")}
-          {chips.length > 0 && (
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-os-primary px-1.5 text-[11px] font-semibold tabular-nums text-white">
-              {chips.length}
+          {active > 0 && (
+            <span
+              className="inline-flex min-w-5 items-center justify-center rounded-full bg-os-primary px-1.5 text-[11px] font-semibold tabular-nums text-white"
+              data-my-tasks-filter-count
+            >
+              {active}
             </span>
           )}
         </button>
@@ -218,6 +225,7 @@ export function MobileFilterSheet({
   scope,
   children,
   kind,
+  kindLabel,
   facets,
   projects,
   project = null,
@@ -234,6 +242,8 @@ export function MobileFilterSheet({
   children?: ReactNode;
   /** Người / Agent AI / Tất cả (null / bỏ trống = không hiện bộ chuyển). */
   kind?: ReactNode;
+  /** OGS-315: tên khối của `kind` (Việc của tôi: "Việc Dev/Agent"). Thiếu = "Người làm". */
+  kindLabel?: string;
   /** Ưu tiên P0–P2 + Không gian (bỏ trống = không hiện). */
   facets?: ReactNode;
   /** Ô Dự án (bỏ trống = không hiện). */
@@ -251,7 +261,7 @@ export function MobileFilterSheet({
       <div className="divide-y divide-os-line-soft" data-my-tasks-filter-sheet>
         {scope && <MobileFilterSection label={t("phamVi")}>{scope}</MobileFilterSection>}
         {children}
-        {kind && <MobileFilterSection label={t("nguoiLam")}>{kind}</MobileFilterSection>}
+        {kind && <MobileFilterSection label={kindLabel ?? t("nguoiLam")}>{kind}</MobileFilterSection>}
         {projects && onProject && (
           <MobileFilterSection label={t("duAn")}>
             <CustomSelect

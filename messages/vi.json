@@ -4911,7 +4911,9 @@
         "thongBao": "thông báo",
         "banDaDocHetThong": "Bạn đã đọc hết thông báo. Thông báo mới (được giao việc, nhắc tên, chờ duyệt…) sẽ hiện ở đây.",
         "homNayCuaBan": "Hôm nay của bạn",
-        "chuaTaiDuocDanhSach": "Chưa tải được danh sách việc — bấm “Thử lại” ở danh sách."
+        "chuaTaiDuocDanhSach": "Chưa tải được danh sách việc — bấm “Thử lại” ở danh sách.",
+        "xemThem": "Xem thêm ({count})",
+        "thuGon": "Thu gọn"
       },
       "myTasksTable": {
         "chuaCoHan": "Chưa có hạn",
@@ -5278,6 +5280,23 @@
         "quaHan": "{count} quá hạn",
         "thuGon": "Thu gọn {name}",
         "moRong": "Mở {name}"
+      },
+      "myWorkFilter": {
+        "loc": "Lọc",
+        "locDangBat": "Lọc — {count} bộ lọc đang bật",
+        "boLoc": "Bộ lọc",
+        "uuTien": "Ưu tiên",
+        "dangCho": "Đang chờ",
+        "devAgent": "Việc Dev/Agent",
+        "devAgentAn": "Ẩn",
+        "devAgentChi": "Chỉ Dev/Agent",
+        "devAgentTatCa": "Tất cả",
+        "datLai": "Đặt lại",
+        "xong": "Xong",
+        "datLaiBoLoc": "Đặt lại bộ lọc",
+        "chipDevAgent": "Việc Dev/Agent: {name}",
+        "chipNhomTheo": "Nhóm theo: {name}",
+        "daXong": "Đã xong ({count})"
       }
     },
     "notifications": {

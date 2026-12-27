@@ -119,3 +119,22 @@ test("lọc trong bộ nhớ (dữ liệu cache dùng chung): nhân viên chỉ 
   assert.equal(staffCanSeeWork(staff, agents, { assigneeId: null }), true);
   assert.equal(staffCanSeeWork({ userId: "an", isAdmin: true }, agents, { assigneeId: "bot-dev" }), true);
 });
+
+test("OGS-315: Việc Dev/Agent = space phát triển HOẶC người làm agent (kể cả việc space phát triển giao người thật)", async () => {
+  const { devAgentKindOf, sameSpaceKey } = await import("./work-kind-model");
+  assert.equal(devAgentKindOf({ assigneeId: "bot-dev", spaceKey: "EXC" }, agents, "OGS"), "agent");
+  assert.equal(devAgentKindOf({ assigneeId: "toan", spaceKey: "OGS" }, agents, "OGS"), "agent");
+  assert.equal(devAgentKindOf({ assigneeId: null, spaceKey: "ogs " }, agents, "OGS"), "agent");
+  assert.equal(devAgentKindOf({ assigneeId: "toan", spaceKey: "EXC" }, agents, "OGS"), "people");
+  assert.equal(devAgentKindOf({ assigneeId: "toan", spaceKey: "OGS" }, agents, null), "people");
+  assert.equal(sameSpaceKey(null, "OGS"), false);
+});
+
+test("OGS-315: trang Việc của tôi mặc định Người cho mọi người, kể cả Admin ở space phát triển", () => {
+  assert.equal(defaultAssigneeKind({ isAdmin: true, isDevSpace: true }, "my-tasks"), "people");
+  assert.equal(defaultAssigneeKind({ isAdmin: false, isDevSpace: false }, "my-tasks"), "people");
+  // Trang khác giữ luật cũ.
+  assert.equal(defaultAssigneeKind({ isAdmin: true, isDevSpace: true }, "backlog"), "all");
+  // Lựa chọn đã lưu thắng mặc định (người đã chọn "Tất cả" giữ nguyên).
+  assert.equal(resolveAssigneeKind("all", defaultAssigneeKind({ isAdmin: true, isDevSpace: false }, "my-tasks"), true), "all");
+});

@@ -4911,7 +4911,9 @@
         "thongBao": "notifications",
         "banDaDocHetThong": "You've read all notifications. New ones (task assigned, mentions, awaiting review…) will show here.",
         "homNayCuaBan": "Your today",
-        "chuaTaiDuocDanhSach": "Couldn't load the task list — click “Try again” in the list."
+        "chuaTaiDuocDanhSach": "Couldn't load the task list — click “Try again” in the list.",
+        "xemThem": "Show more ({count})",
+        "thuGon": "Show less"
       },
       "myTasksTable": {
         "chuaCoHan": "No deadline",
@@ -5278,6 +5280,23 @@
         "quaHan": "{count} overdue",
         "thuGon": "Collapse {name}",
         "moRong": "Expand {name}"
+      },
+      "myWorkFilter": {
+        "loc": "Filter",
+        "locDangBat": "Filter — {count} active",
+        "boLoc": "Filters",
+        "uuTien": "Priority",
+        "dangCho": "Waiting",
+        "devAgent": "Dev/Agent work",
+        "devAgentAn": "Hide",
+        "devAgentChi": "Dev/Agent only",
+        "devAgentTatCa": "All",
+        "datLai": "Reset",
+        "xong": "Done",
+        "datLaiBoLoc": "Reset filters",
+        "chipDevAgent": "Dev/Agent work: {name}",
+        "chipNhomTheo": "Group by: {name}",
+        "daXong": "Done ({count})"
       }
     },
     "notifications": {
