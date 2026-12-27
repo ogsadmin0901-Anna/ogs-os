@@ -10,7 +10,6 @@ import { ALL_WORK_PATH, allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { getMyTaskDayMarks, getMyTasks } from "@/actions/my-tasks";
 import { deleteMyTask, setMyTaskArchived } from "@/actions/my-task-archive";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import type { SwipeControls } from "./my-task-swipe";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { MyTaskDayMarks, MyWorkData, MyWorkEntry, MyWorkScope, MyWorkSide } from "@/lib/my-work-types";
 import type { TaskStatusChange } from "@/components/spaces/calendar/use-task-detail";
@@ -43,10 +42,10 @@ import { NoDeadlineGroup, PlanFacets, PlanMonthGrid, PlanProgress, PlanStatusCel
 import { MiniMonthCalendar, PlanSearch, PlanTaskList, SpaceGroupCard, SpaceList, useSpaceLabel } from "./my-work-spaces";
 import { MyTaskDrawer } from "./my-task-drawer";
 import { MyTaskMobileDetail } from "./my-task-mobile-detail";
-import { MyTasksMobileList } from "./my-tasks-mobile";
+import { MyTasksMobileList, type MyTaskSwipeControls } from "./my-tasks-mobile";
 import { MobileChipBar, MobileFilterSheet, MobileSearchBar, type MobileFilterChip } from "./my-tasks-mobile-filters";
 import { MyTasksHeader, ScopeToggle } from "./my-tasks-header";
-import { MyTaskQuickSheet, type QuickSheetSaved } from "./my-task-quick-sheet";
+import { MyEntrySpaceLine, MyTaskQuickSheet, myEntryDetailHref, type QuickSheetSaved } from "./my-task-quick-sheet";
 import { MyTaskQuickCreate, type QuickCreateHint } from "./my-task-quick-create";
 import { MyTasksSide, MyTasksTodayCollapsible } from "./my-tasks-side";
 import { MyApprovalsBody, useMyApprovals } from "@/components/approvals/my-approvals-button";
@@ -120,6 +119,8 @@ import { useOnParentClosed } from "@/components/parent-close/parent-close-store"
 // Không gian · Trạng thái). Bỏ nút Việc mới (dùng nút + chung của app), Ngày / Tuần / Tháng + chuyển ngày, 6 ô số, Tiến độ. Danh sách
 // phẳng 1 dòng / việc, mặc định ẩn Xong / Huỷ / Lưu trữ (luật: src/lib/my-work-mobile-model.ts); Lịch hôm nay thu gọn dưới danh sách.
 // Điện thoại luôn tải Ngày của hôm nay (đủ mọi việc chưa xong — src/lib/my-work.ts); ?plan=week|month trên URL bị bỏ qua.
+// OGS-306: dòng việc điện thoại thành component dùng chung (src/components/task-row) với các danh sách việc của trang Khách / Nhãn / Dự án;
+// trượt trái (điện thoại) và menu ⋯ (dòng máy tính) cùng có Sửa (tấm sửa nhanh) / Lưu trữ / Xoá.
 // OGS-294: thanh tab luôn hiện (cả người chỉ có Việc của tôi) vì có thêm tab "Lịch" (link sang /calendar — màn W14); điện thoại (≤ 900px)
 // thanh chỉ có Việc của tôi · Lịch, nằm trên hàng chip. ?section=ai mở thẳng tab AI (link từ tab Lịch).
 
@@ -600,10 +601,12 @@ export function MyTasksView({
       setSwipeOpenKey(null);
     }
   }, [deleting, deleteBusy, opened, reload, t]);
-  const swipe = useMemo<SwipeControls>(
-    () => ({ openKey: swipeOpenKey, setOpenKey: setSwipeOpenKey, onArchive: toggleArchive, onDelete: setDeleting }),
+  // OGS-306: + Sửa (hộp sửa nhanh) khi trượt trái và ở menu ⋯ của dòng máy tính.
+  const swipe = useMemo<MyTaskSwipeControls>(
+    () => ({ openKey: swipeOpenKey, setOpenKey: setSwipeOpenKey, onEdit: setQuickEntry, onArchive: toggleArchive, onDelete: setDeleting }),
     [swipeOpenKey, toggleArchive],
   );
+  const rowActions = useMemo(() => ({ onEdit: setQuickEntry, onArchive: toggleArchive, onDelete: setDeleting }), [toggleArchive]);
 
   const onCreated = useCallback(() => {
     toast.success(t("daTaoViec"));
@@ -673,7 +676,7 @@ export function MyTasksView({
           activeKey={activeKey}
           onOpen={openEntry}
           complete={completeHandlers}
-          onMore={setQuickEntry}
+          actions={rowActions}
         />
       );
       desktopBody = (
@@ -933,7 +936,8 @@ export function MyTasksView({
           key={entryKey(quickEntry)}
           entry={quickEntry}
           mobile={isMobile}
-          readOnlyOpen={readOnlyOpen}
+          subtitle={<MyEntrySpaceLine entry={quickEntry} />}
+          detailHref={myEntryDetailHref(quickEntry, readOnlyOpen)}
           onClose={closeQuickSheet}
           onSaved={onQuickSaved}
           onArchive={toggleArchive}

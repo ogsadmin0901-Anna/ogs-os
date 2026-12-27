@@ -7,8 +7,8 @@ export const SWIPE_SLOP = 10;
 export const SWIPE_RATIO = 1.5;
 export const EDGE_GUARD = 24;
 export const OPEN_RATIO = 0.4;
-/** Bề rộng 1 nút sau thẻ (px). */
-export const SWIPE_ACTION_WIDTH = 84;
+/** Bề rộng 1 nút sau thẻ (px). OGS-306: 84 → 76 vì có thêm nút Sửa (3 nút = 228px, iPhone nhỏ 320px vẫn còn thấy tên việc). */
+export const SWIPE_ACTION_WIDTH = 76;
 
 export type SwipeIntent = "horizontal" | "vertical" | null;
 

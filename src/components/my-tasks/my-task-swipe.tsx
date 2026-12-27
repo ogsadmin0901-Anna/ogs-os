@@ -1,41 +1,49 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Archive, ArchiveRestore, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import type { MyWorkEntry } from "@/lib/my-work-types";
 import { SWIPE_ACTION_WIDTH, dragOffset, settlesOpen, startsAtEdge, swipeIntent } from "./my-task-swipe-model";
 
-// OGS-270 — trượt trái trên thẻ việc (điện thoại, trang /calendar?view=tasks): lộ nút Lưu trữ (trung tính; ở ô "Đã lưu trữ" là Bỏ lưu trữ)
-// + Xoá (đỏ, chỉ khi `entry.canDelete`). Tự làm bằng pointer event (không thư viện): `touch-action: pan-y` để trình duyệt vẫn cuộn dọc —
-// cuộn dọc bắt đầu thì trình duyệt huỷ cử chỉ (pointercancel). Chỉ ngón tay / bút (chuột dùng menu ⋯). Luật quãng / mép màn:
+// OGS-270 — trượt trái trên thẻ việc (điện thoại): lộ nút Lưu trữ (trung tính; việc đã lưu trữ là Bỏ lưu trữ) + Xoá (đỏ, chỉ khi có quyền).
+// OGS-306: thêm Sửa (xanh, đầu hàng — mở hộp sửa nhanh) và dùng chung cho mọi danh sách việc (dòng việc dùng chung src/components/task-row):
+// thẻ không biết gì về dữ liệu, màn cha truyền thao tác. Tự làm bằng pointer event (không thư viện): `touch-action: pan-y` để trình duyệt vẫn
+// cuộn dọc — cuộn dọc bắt đầu thì trình duyệt huỷ cử chỉ (pointercancel). Chỉ ngón tay / bút (chuột dùng menu ⋯). Luật quãng / mép màn:
 // my-task-swipe-model.ts. Mỗi lần chỉ mở 1 thẻ (`openKey` ở màn cha); chạm ra ngoài / chạm vào thẻ / trượt phải → đóng.
 
-/** Điều khiển trượt dùng chung cho mọi thẻ của danh sách (màn cha giữ thẻ đang mở + xử lý Lưu trữ / Xoá). */
-export interface SwipeControls {
-  /** entryKey của thẻ đang mở (null = không thẻ nào). */
+/** Thẻ đang mở của danh sách (mỗi lần 1 thẻ) — màn cha giữ. */
+export interface SwipeOpenState {
+  /** Khoá của thẻ đang mở (null = không thẻ nào). */
   openKey: string | null;
   setOpenKey: (key: string | null) => void;
+}
+
+/** Thao tác sau thẻ của 1 dòng. */
+export interface SwipeActions {
+  /** Sửa → hộp sửa nhanh. Thiếu = không có nút. */
+  onEdit?: () => void;
   /** Lưu trữ (archived = true) / Bỏ lưu trữ (false). */
-  onArchive: (entry: MyWorkEntry, archived: boolean) => void;
-  /** Bấm Xoá → màn cha mở hộp xác nhận (thẻ vẫn mở tới khi hộp đóng). */
-  onDelete: (entry: MyWorkEntry) => void;
+  onArchive: (archived: boolean) => void;
+  /** Xoá (chỉ khi có quyền) → màn cha mở hộp xác nhận (thẻ vẫn mở tới khi hộp đóng). Thiếu = không có nút. */
+  onDelete?: () => void;
+  /** Việc đang lưu trữ (nút thành Bỏ lưu trữ). */
+  archived: boolean;
 }
 
 type Gesture = { pointerId: number; x: number; y: number; base: number; intent: "horizontal" | "vertical" | null };
 
 export function SwipeRow({
-  entry,
   rowKey,
-  controls,
+  open: openState,
+  actions,
   className,
   rowClassName = "rounded-xl",
   children,
 }: {
-  entry: MyWorkEntry;
   rowKey: string;
-  controls: SwipeControls;
+  open: SwipeOpenState;
+  actions: SwipeActions;
   /** Lớp của thẻ (nền, viền, bóng, padding) — đặt lên phần trượt. */
   className: string;
   /** Lớp của khung ngoài (<li>) — mặc định bo góc như thẻ; dòng phẳng (OGS-278) truyền "" . */
@@ -43,11 +51,10 @@ export function SwipeRow({
   children: ReactNode;
 }) {
   const t = useTranslations("components.myTasks.myTaskSwipe");
-  const { openKey, setOpenKey, onArchive, onDelete } = controls;
+  const { openKey, setOpenKey } = openState;
+  const { onEdit, onArchive, onDelete, archived } = actions;
   const open = openKey === rowKey;
-  const archived = entry.archived === true;
-  const canDelete = entry.canDelete === true;
-  const width = SWIPE_ACTION_WIDTH * (canDelete ? 2 : 1);
+  const width = SWIPE_ACTION_WIDTH * (1 + (onEdit ? 1 : 0) + (onDelete ? 1 : 0));
   const [drag, setDragState] = useState<number | null>(null);
   /** Bản mới nhất của `drag` (pointerup có thể tới trước lần vẽ lại). */
   const dragRef = useRef<number | null>(null);
@@ -131,12 +138,27 @@ export function SwipeRow({
         aria-hidden={!open || undefined}
         data-swipe-actions
       >
+        {onEdit && (
+          <button
+            type="button"
+            tabIndex={open ? 0 : -1}
+            onClick={() => {
+              setOpenKey(null);
+              onEdit();
+            }}
+            className={cn(actionClass, "flex-1 bg-blue-600 active:bg-blue-700")}
+            data-swipe-edit
+          >
+            <Pencil size={18} aria-hidden />
+            {t("sua")}
+          </button>
+        )}
         <button
           type="button"
           tabIndex={open ? 0 : -1}
           onClick={() => {
             setOpenKey(null);
-            onArchive(entry, !archived);
+            onArchive(!archived);
           }}
           className={cn(actionClass, "flex-1 bg-slate-500 active:bg-slate-600")}
           data-swipe-archive={archived ? "unarchive" : "archive"}
@@ -144,11 +166,11 @@ export function SwipeRow({
           {archived ? <ArchiveRestore size={18} aria-hidden /> : <Archive size={18} aria-hidden />}
           {archived ? t("boLuuTru") : t("luuTru")}
         </button>
-        {canDelete && (
+        {onDelete && (
           <button
             type="button"
             tabIndex={open ? 0 : -1}
-            onClick={() => onDelete(entry)}
+            onClick={onDelete}
             className={cn(actionClass, "flex-1 bg-red-600 active:bg-red-700")}
             data-swipe-delete
           >

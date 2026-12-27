@@ -20,7 +20,10 @@ import { SubmitReviewDialog } from "@/components/task-review/submit-review-dialo
 //  - Chờ duyệt: khoá với mọi người (rê chuột "Việc đang chờ duyệt"); Đã hủy / không có quyền: khoá.
 // Màn cha nhận onCompleted (cả khi mở lại) để đổi trạng thái tại chỗ → 4 ô số, tiến độ, số Không gian đổi ngay, rồi tải lại.
 
-export function TaskTick({ entry, handlers, size = "md" }: { entry: MyWorkEntry; handlers?: CompleteTaskHandlers; size?: "md" | "lg" }) {
+/** Đủ để tick: việc / việc con + trạng thái + tên (OGS-306: dòng việc dùng chung của mọi danh sách, không chỉ Việc của tôi). */
+export type TickEntry = Pick<MyWorkEntry, "kind" | "id" | "status" | "title">;
+
+export function TaskTick({ entry, handlers, size = "md" }: { entry: TickEntry; handlers?: CompleteTaskHandlers; size?: "md" | "lg" }) {
   const t = useTranslations("components.myTasks.myTaskQuick");
   const task = { kind: entry.kind, id: entry.id };
   const mode = useCompleteMode(task);

@@ -91,7 +91,7 @@ export function ClientsCatalogTab({
           }
         />
       ) : (
-        <WorkList spaceId={spaceId} rows={rows} today={today} showSource={false} sourceLinks={false} />
+        <WorkList spaceId={spaceId} rows={rows} showSource={false} sourceLinks={false} data={data} showArchived={filter.showArchived} />
       )}
       {data.truncated && <p className="text-[12px] text-os-muted">{t("quaNhieuViec")}</p>}
     </div>

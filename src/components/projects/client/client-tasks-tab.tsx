@@ -1,36 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
+import type { WorkItemStatus } from "@prisma/client";
 import { CustomSelect } from "@/components/custom-select";
 import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, ModalField } from "@/components/goals/goal-modal";
 import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
-import type { ClientTasksData } from "@/lib/projects/client-project-server";
-import type { ClientTaskRow } from "@/lib/projects/client-project-model";
-import type { ClientPerson } from "@/lib/projects/client-project-server";
-import { STATUS_BADGE, statusLabel } from "@/lib/work-item-status";
-import { cn } from "@/lib/utils";
-import { TaskTitleLink, useOpenItem } from "../tasks/task-panel";
+import { ScreenEmpty } from "@/components/screen-state";
+import { TaskListRow, TaskRowList } from "@/components/task-row/task-list-row";
+import { ShowArchivedSwitch } from "@/components/task-row/show-archived-switch";
+import { useTaskRowActions, useTaskRowClock } from "@/components/task-row/use-task-row-actions";
+import type { ClientTaskItem, ClientTasksData } from "@/lib/projects/client-project-server";
+import type { TaskRowItem } from "@/lib/task-row/task-row-model";
+import { useOpenItem } from "../tasks/task-panel";
 import { SECONDARY_BUTTON, workItemHref } from "../project-ui";
-import { ClientNote, ClientTable, type ClientColumn } from "./client-ui";
+import { ClientNote } from "./client-ui";
 
-// OGS-212 — tab Việc của dự án khách (W26): Mã · Việc · Dịch vụ · PIC · Trạng thái; việc con hiện mã con (vd OGS-201.1) ngay dưới việc cha.
-// Bấm dòng → mở chi tiết việc (side panel của trang dự án; việc con → việc cha). "+ Tạo việc" = hộp Tạo việc điền sẵn Clients + Khách + Nhãn +
-// PRJ; "+ Việc con" = chọn việc cha rồi mở chi tiết việc cha (form Việc con sẵn có trong đó).
+// OGS-212 — tab Việc của dự án khách (W26); việc con (mã con, vd OGS-201.1) ngay dưới việc cha. Bấm dòng → mở chi tiết việc (side panel của
+// trang dự án; việc con → việc cha). "+ Tạo việc" = hộp Tạo việc điền sẵn Clients + Khách + Nhãn + PRJ; "+ Việc con" = chọn việc cha rồi mở
+// chi tiết việc cha (form Việc con sẵn có trong đó).
+// OGS-306: bỏ bảng nhiều cột — mỗi việc 1 dòng dùng chung với Việc của tôi (src/components/task-row): ô tick · tên · dòng phụ PIC · Dịch vụ +
+// mã · hạn + chấm ưu tiên; trượt trái (điện thoại) / ⋯ (máy tính) → Sửa / Lưu trữ / Xoá. Mặc định ẩn việc người xem đã lưu trữ (công tắc).
 
-type Row = ClientTaskRow<ClientPerson>;
+type Row = ClientTaskItem;
 
-function StatusBadge({ status }: { status: string }) {
-  const tWorkStatus = useTranslations("common.workStatus");
-  return (
-    <span className={cn("inline-flex max-w-full truncate rounded-full border px-1.5 py-px text-[11px] font-medium", STATUS_BADGE[status as keyof typeof STATUS_BADGE])}>
-      {tWorkStatus.has(status) ? tWorkStatus(status) : statusLabel(status)}
-    </span>
-  );
-}
+/** Dòng việc dùng chung của 1 dòng bảng Việc (việc con: mở việc cha). */
+const itemOf = (r: Row, unassigned: string): TaskRowItem => ({
+  kind: r.kind,
+  id: r.id,
+  workItemId: r.openTaskId,
+  spaceId: r.spaceId ?? "",
+  key: r.code || null,
+  title: r.title,
+  status: r.status as WorkItemStatus,
+  priority: r.priority,
+  deadline: r.deadline,
+  deadlineTime: r.deadlineTime,
+  deadlineFromParent: r.deadlineFromParent,
+  subtitle: [r.pic?.name ?? unassigned, r.serviceName].filter(Boolean).join(" · "),
+  typeName: r.typeName,
+  archived: r.archived,
+  canDelete: r.canDelete,
+});
 
 function SubtaskParentDialog({ rows, onClose, onPick }: { rows: Row[]; onClose: () => void; onPick: (taskId: string) => void }) {
   const t = useTranslations("components.projects.clientProject.tasks");
@@ -71,45 +85,32 @@ function SubtaskParentDialog({ rows, onClose, onPick }: { rows: Row[]; onClose: 
 
 export function ClientTasksTab({ data }: { data: ClientTasksData }) {
   const t = useTranslations("components.projects.clientProject.tasks");
+  const tRow = useTranslations("components.taskRow");
   const router = useRouter();
   const openItem = useOpenItem();
   const [creating, setCreating] = useState(false);
   const [pickingParent, setPickingParent] = useState(false);
-  const open = (row: Row) => openItem?.(row.openTaskId);
-
-  const columns: ClientColumn<Row>[] = [
-    {
-      key: "code",
-      header: t("ma"),
-      cell: (r) => <span className={cn("font-mono text-[12px] text-os-muted", r.child && "pl-3")}>{r.code}</span>,
-      className: "w-[16%]",
+  const [showArchived, setShowArchived] = useState(false);
+  const { now, today } = useTaskRowClock();
+  const onOpen = useCallback(
+    (r: TaskRowItem) => {
+      if (openItem) openItem(r.workItemId);
+      else if (r.spaceId) router.push(workItemHref(r.spaceId, r.workItemId));
     },
-    {
-      key: "title",
-      header: t("viec"),
-      mobile: "title",
-      cell: (r) => (
-        <span className={cn("inline-flex min-w-0 flex-col", r.child && "md:pl-3")}>
-          <TaskTitleLink
-            taskId={r.openTaskId}
-            href={r.spaceId ? workItemHref(r.spaceId, r.openTaskId) : "#"}
-            className="min-w-0 break-words font-medium text-os-ink hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
-          >
-            {r.child ? `↳ ${r.title}` : r.title}
-          </TaskTitleLink>
-        </span>
-      ),
-    },
-    { key: "service", header: t("dichVu"), cell: (r) => r.serviceName ?? "—", className: "w-[18%]" },
-    { key: "pic", header: t("pic"), cell: (r) => r.pic?.name ?? t("chuaGiao"), className: "w-[16%]" },
-    { key: "status", header: t("trangThai"), cell: (r) => <StatusBadge status={r.status} />, mobile: "status", className: "w-[14%]" },
-  ];
+    [openItem, router],
+  );
+  const actions = useTaskRowActions({ data: data.rows, onOpen });
+  const items = useMemo(() => data.rows.map((r) => itemOf(r, tRow("chuaGiao"))), [data.rows, tRow]);
+  // Việc cha đang ẩn (đã lưu trữ / vừa xoá) → ẩn luôn việc con của nó (như Danh mục việc).
+  const hiddenParents = new Set(items.filter((r) => r.kind === "item" && !actions.shown(r, showArchived)).map((r) => r.id));
+  const shown = items.filter((r) => actions.shown(r, showArchived) && !(r.kind === "subtask" && hiddenParents.has(r.workItemId))).map(actions.view);
 
   return (
     <div className="space-y-3" data-client-tasks>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ClientNote>{t("ghiChuViec")}</ClientNote>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {data.rows.length > 0 && <ShowArchivedSwitch checked={showArchived} onChange={setShowArchived} className="mr-1" />}
           <button type="button" data-client-task-create onClick={() => setCreating(true)} className={SECONDARY_BUTTON}>
             <Plus size={14} aria-hidden />
             {t("taoViec")}
@@ -120,15 +121,26 @@ export function ClientTasksTab({ data }: { data: ClientTasksData }) {
           </button>
         </div>
       </div>
-      <ClientTable
-        columns={columns}
-        rows={data.rows}
-        rowKey={(r) => r.id}
-        ariaLabel={t("bangViec")}
-        empty={t("chuaCoViec")}
-        onRowClick={openItem ? open : undefined}
-        rowClassName={(r) => (r.child ? "bg-slate-50/60" : undefined)}
-      />
+      {shown.length === 0 ? (
+        <ScreenEmpty title={t("chuaCoViec")} />
+      ) : (
+        <TaskRowList label={t("bangViec")}>
+          {shown.map((r) => (
+            <TaskListRow
+              key={`${r.kind}:${r.id}`}
+              row={r}
+              today={today}
+              now={now}
+              href={openItem || !r.spaceId ? undefined : workItemHref(r.spaceId, r.workItemId)}
+              onOpen={onOpen}
+              complete={actions.complete(r)}
+              controls={actions.controls}
+              nested={r.kind === "subtask"}
+            />
+          ))}
+        </TaskRowList>
+      )}
+      {actions.dialogs}
       {creating && (
         <QuickCreateDialog
           onClose={() => setCreating(false)}

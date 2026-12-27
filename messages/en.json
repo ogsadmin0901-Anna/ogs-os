@@ -5173,7 +5173,8 @@
       "myTaskSwipe": {
         "luuTru": "Archive",
         "boLuuTru": "Unarchive",
-        "xoa": "Delete"
+        "xoa": "Delete",
+        "sua": "Edit"
       },
       "myTaskQuick": {
         "dangChoDuyet": "Task is waiting for approval",
@@ -13280,6 +13281,14 @@
         "finance": "Changes apply only to the Finance Working File table.",
         "hr": "Changes apply only to the People Working File table."
       }
+    },
+    "taskRow": {
+      "danhSachViec": "Task list",
+      "thaoTac": "Actions: {title}",
+      "sua": "Edit",
+      "daLuuTru": "Archived",
+      "hienDaLuuTru": "Show archived tasks",
+      "chuaGiao": "Unassigned"
     }
   },
   "hooks": {
