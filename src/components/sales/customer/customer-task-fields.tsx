@@ -7,7 +7,7 @@
 // không có quyền) → hiện lỗi rõ, không cho lưu. Luật thuần: src/lib/crm/customer-task-target-model.ts.
 // Dữ liệu form nằm ở nơi gọi (draft + setDraft) để nơi gọi gửi cùng thao tác lưu của mình.
 
-import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type Dispatch, type Ref, type SetStateAction } from "react";
 import { LoaderCircle } from "lucide-react";
 import { CustomSelect } from "@/components/custom-select";
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -20,7 +20,7 @@ import {
   type QuickCreateBrandOption,
   type QuickCreateSpaceOptions,
 } from "@/actions/quick-create";
-import { BrandPicker } from "@/components/quick-create/brand-picker";
+import { BrandPicker, type BrandPickerHandle } from "@/components/quick-create/brand-picker";
 import { actionErrorMessage } from "@/lib/action-error";
 import { parseVnDateTimeInput } from "@/lib/crm/customer-work-model";
 import { clientsProjects, defaultCustomerTaskProjectId } from "@/lib/crm/customer-task-target-model";
@@ -91,18 +91,30 @@ export interface TaskRequirements {
   deadline?: boolean;
 }
 
-/** Lý do chưa lưu được (null = đủ). Nơi lưu (Clients) lỗi → đúng câu lỗi đó; chưa có loại = đang xác định nơi lưu. */
-export function customerTaskDraftProblem(tr: Translate, d: CustomerTaskDraft, req: TaskRequirements = {}): string | null {
-  if (d.targetError) return d.targetError;
-  if (!d.typeId) return tr("dangXacDinhNoiLuu");
-  if (!d.brandId) return tr("chonNhan");
-  if (!d.title.trim()) return tr("nhapTenTask");
-  if (req.assignee && !d.assigneeId) return tr("chonPICNguoiLam");
+/** Ô của form Tạo task đang sai (OGS-327 — để báo đỏ đúng ô và cuộn tới). "target" = nơi lưu (Clients) chưa dùng được. */
+export type CustomerTaskField = "target" | "brand" | "title" | "assignee" | "deadline" | "extra";
+export interface CustomerTaskIssue {
+  field: CustomerTaskField;
+  message: string;
+}
+
+/** Lỗi đầu tiên (theo thứ tự trên màn) — null = đủ. Nơi lưu (Clients) lỗi → đúng câu lỗi đó; chưa có loại = đang xác định nơi lưu. */
+export function customerTaskDraftIssue(tr: Translate, d: CustomerTaskDraft, req: TaskRequirements = {}): CustomerTaskIssue | null {
+  if (d.targetError) return { field: "target", message: d.targetError };
+  if (!d.typeId) return { field: "target", message: tr("dangXacDinhNoiLuu") };
+  if (!d.brandId) return { field: "brand", message: tr("chonHoacLuuNhan") };
+  if (!d.title.trim()) return { field: "title", message: tr("nhapTenTask") };
+  if (req.assignee && !d.assigneeId) return { field: "assignee", message: tr("chonPICNguoiLam") };
   const due = parseVnDateTimeInput(d.deadline);
-  if (due === undefined) return tr("hanChuaDungDangNgay");
-  if (req.deadline && !due) return tr("chonHan");
-  if (quickCreateExtraBlocked(d.extra)) return tr("nhapLyDoBiChan");
+  if (due === undefined) return { field: "deadline", message: tr("hanChuaDungDangNgay") };
+  if (req.deadline && !due) return { field: "deadline", message: tr("chonHan") };
+  if (quickCreateExtraBlocked(d.extra)) return { field: "extra", message: tr("nhapLyDoBiChan") };
   return null;
+}
+
+/** Lý do chưa lưu được (null = đủ). */
+export function customerTaskDraftProblem(tr: Translate, d: CustomerTaskDraft, req: TaskRequirements = {}): string | null {
+  return customerTaskDraftIssue(tr, d, req)?.message ?? null;
 }
 
 /** Draft → input của createCustomerTask / follow up của tương tác. Nơi lưu do máy chủ quyết (space Clients của khách). */
@@ -142,6 +154,8 @@ export function CustomerTaskFields({
   disabled = false,
   required = {},
   autoFocusTitle = false,
+  issue = null,
+  brandRef,
 }: {
   /** Space CRM của khách ("Clients") — nơi lưu task. */
   spaceId: string;
@@ -155,6 +169,10 @@ export function CustomerTaskFields({
   disabled?: boolean;
   required?: TaskRequirements;
   autoFocusTitle?: boolean;
+  /** OGS-327: đã bấm Tạo mà còn ô sai → báo đỏ dưới đúng ô đó (ô có `data-customer-task-field` để nơi gọi cuộn tới). */
+  issue?: CustomerTaskIssue | null;
+  /** OGS-327: nơi gọi đọc tên nhãn gõ dở chưa Lưu và tự lưu khi bấm Tạo. */
+  brandRef?: Ref<BrandPickerHandle>;
 }) {
   const tr = useTranslations("components.sales.customer.customerTaskFields");
   const nameId = useId();
@@ -254,6 +272,18 @@ export function CustomerTaskFields({
   );
   const deadlineInvalid = parseVnDateTimeInput(draft.deadline) === undefined;
   const star = <span className="text-red-600">*</span>;
+  const issueOf = (field: CustomerTaskField) => (issue?.field === field ? issue.message : null);
+  const issueText = (field: CustomerTaskField) =>
+    issueOf(field) && (
+      <p role="alert" className="mt-1 text-[12px] font-medium text-red-700">
+        {issueOf(field)}
+      </p>
+    );
+  // Lỗi ở mục "Thêm thông tin" (vd thiếu lý do bị chặn) → mở mục đó ra.
+  const extraIssue = issue?.field === "extra";
+  useEffect(() => {
+    if (extraIssue) setShowExtra(true);
+  }, [extraIssue]);
 
   if (target.status === "loading")
     return (
@@ -301,6 +331,7 @@ export function CustomerTaskFields({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <BrandPicker
+          ref={brandRef}
           spaceId={targetSpaceId ?? spaceId}
           customerId={customerId}
           brands={catalogReady ? catalogReady.brands : null}
@@ -310,6 +341,7 @@ export function CustomerTaskFields({
             setCatalog((c) => (c ? { ...c, brands: [...c.brands.filter((b) => b.id !== brand.id), brand].sort((a, b) => a.name.localeCompare(b.name, "vi")) } : c))
           }
           disabled={disabled}
+          error={issueOf("brand")}
           placeholder={catalogReady ? undefined : tr("dangTai")}
         />
         <div className="min-w-0">
@@ -329,7 +361,7 @@ export function CustomerTaskFields({
         </div>
       </div>
 
-      <div>
+      <div data-customer-task-field="title">
         <label htmlFor={nameId} className={TASK_LABEL}>
           {tr("ten")} {star}
         </label>
@@ -341,30 +373,35 @@ export function CustomerTaskFields({
           required
           autoFocus={autoFocusTitle}
           placeholder={tr("tenTaskCanLam")}
-          className={TASK_INPUT}
+          className={cn(TASK_INPUT, issueOf("title") && "border-red-400")}
           autoComplete="off"
           disabled={disabled}
+          aria-invalid={issueOf("title") ? true : undefined}
         />
+        {issueText("title")}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="min-w-0">
+        <div className="min-w-0" data-customer-task-field="assignee">
           <span id={assigneeLabelId} className={TASK_LABEL}>
             {required.assignee ? <>{tr("pICNguoiLam")} {star}</> : tr("nguoiLam")}
           </span>
-          <CustomSelect
-            value={draft.assigneeId}
-            onChange={(v) => set({ assigneeId: v })}
-            options={assigneeOptions}
-            placeholder={memberState?.status !== "ready" ? tr("dangTai") : required.assignee ? tr("chonPIC") : tr("chuaGiao")}
-            aria-labelledby={assigneeLabelId}
-            alwaysSearchable
-            emptyText={tr("khongCoAiKhop")}
-            disabled={disabled || memberState?.status !== "ready"}
-          />
+          <div className={cn("rounded-lg", issueOf("assignee") && "ring-2 ring-red-400")}>
+            <CustomSelect
+              value={draft.assigneeId}
+              onChange={(v) => set({ assigneeId: v })}
+              options={assigneeOptions}
+              placeholder={memberState?.status !== "ready" ? tr("dangTai") : required.assignee ? tr("chonPIC") : tr("chuaGiao")}
+              aria-labelledby={assigneeLabelId}
+              alwaysSearchable
+              emptyText={tr("khongCoAiKhop")}
+              disabled={disabled || memberState?.status !== "ready"}
+            />
+          </div>
           {memberState?.status === "error" && <p className="mt-1 text-[12px] text-red-700">{memberState.message}</p>}
+          {issueText("assignee")}
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0" data-customer-task-field="deadline">
           <label htmlFor={deadlineId} className={TASK_LABEL}>
             {tr("hanNgayGio")} {required.deadline && star} <span className="font-normal text-slate-500">GMT+7</span>
           </label>
@@ -375,10 +412,10 @@ export function CustomerTaskFields({
             onChange={(e) => set({ deadline: e.target.value })}
             disabled={disabled}
             required={required.deadline}
-            aria-invalid={deadlineInvalid}
-            className={cn(TASK_INPUT, "os-date-input", deadlineInvalid && "border-red-400")}
+            aria-invalid={deadlineInvalid || !!issueOf("deadline")}
+            className={cn(TASK_INPUT, "os-date-input", (deadlineInvalid || issueOf("deadline")) && "border-red-400")}
           />
-          {deadlineInvalid && <p className="mt-1 text-[12px] text-red-700">{tr("hanChuaDungDangNgay")}</p>}
+          {deadlineInvalid ? <p className="mt-1 text-[12px] text-red-700">{tr("hanChuaDungDangNgay")}</p> : issueText("deadline")}
         </div>
       </div>
 
@@ -387,7 +424,7 @@ export function CustomerTaskFields({
         <RichTextEditor value={draft.description} onChange={(v) => set({ description: v })} placeholder={tr("moTaTask")} upload={null} compact />
       </div>
 
-      <div className="rounded-lg border border-slate-200">
+      <div className={cn("rounded-lg border", extraIssue ? "border-red-400" : "border-slate-200")} data-customer-task-field="extra">
         <button
           type="button"
           onClick={() => setShowExtra((v) => !v)}
@@ -411,6 +448,7 @@ export function CustomerTaskFields({
             />
           </div>
         )}
+        {extraIssue && <p role="alert" className="border-t border-red-100 px-3 py-1.5 text-[12px] font-medium text-red-700">{issue?.message}</p>}
       </div>
     </div>
   );

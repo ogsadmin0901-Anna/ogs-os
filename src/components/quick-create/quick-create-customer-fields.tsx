@@ -4,10 +4,10 @@
 // nhãn (chưa ẩn), dự án (cùng space, đã gắn khách), dịch vụ. Đổi khách → xoá Nhãn, Dự án, Dịch vụ (AC2 — withCustomer). Khách chưa có
 // nhãn → nút "Thêm nhãn" (nhập tên, lưu ngay rồi chọn luôn). Máy chủ kiểm lại hết (hàm tạo lõi).
 
-import { useEffect, useId, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useId, useMemo, useState, type Dispatch, type Ref, type SetStateAction } from "react";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
-import { BrandPicker } from "@/components/quick-create/brand-picker";
+import { BrandPicker, type BrandPickerHandle } from "@/components/quick-create/brand-picker";
 import {
   listQuickCreateCustomers,
   listQuickCreateCustomerTargets,
@@ -17,6 +17,7 @@ import {
 } from "@/actions/quick-create";
 import { actionErrorMessage } from "@/lib/action-error";
 import { customerOptionLabel } from "@/lib/process-templates/apply-model";
+import { cn } from "@/lib/utils";
 
 export interface QuickCreateCustomerValue {
   customerId: string;
@@ -40,6 +41,7 @@ export function QuickCreateCustomerFields({
   disabled,
   customerError,
   brandError,
+  brandRef,
 }: {
   spaceId: string;
   value: QuickCreateCustomerValue;
@@ -49,6 +51,8 @@ export function QuickCreateCustomerFields({
   customerError: string | null;
   /** Hiện dưới ô Nhãn khi bấm Tạo mà chưa chọn nhãn. */
   brandError?: string | null;
+  /** OGS-327: form cha đọc tên nhãn gõ dở chưa Lưu và tự lưu khi bấm Tạo. */
+  brandRef?: Ref<BrandPickerHandle>;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateCustomerFields");
   const customerLabelId = useId();
@@ -98,20 +102,22 @@ export function QuickCreateCustomerFields({
 
   return (
     <div className="grid gap-4 sm:grid-cols-2" data-quick-create-customer>
-      <div className="min-w-0">
+      <div className="min-w-0" data-quick-create-field="customer">
         <span id={customerLabelId} className={LABEL}>
           {tr("khachHang")} <span className="text-red-600">*</span>
         </span>
-        <CustomSelect
-          value={customerId}
-          onChange={pickCustomer}
-          options={customerOptions}
-          placeholder={customers.status === "loading" ? tr("dangTai") : tr("chonKhachHang")}
-          aria-labelledby={customerLabelId}
-          alwaysSearchable
-          emptyText={tr("khongTimThayKhach")}
-          disabled={disabled || customers.status !== "ready"}
-        />
+        <div className={cn("rounded-lg", customerError && "ring-2 ring-red-400")}>
+          <CustomSelect
+            value={customerId}
+            onChange={pickCustomer}
+            options={customerOptions}
+            placeholder={customers.status === "loading" ? tr("dangTai") : tr("chonKhachHang")}
+            aria-labelledby={customerLabelId}
+            alwaysSearchable
+            emptyText={tr("khongTimThayKhach")}
+            disabled={disabled || customers.status !== "ready"}
+          />
+        </div>
         {customers.status === "error" && <p className="mt-1 text-[12px] text-red-700">{customers.message}</p>}
         {customerError && (
           <p role="alert" data-quick-create-customer-error className="mt-1 text-[12px] font-medium text-red-700">
@@ -121,6 +127,7 @@ export function QuickCreateCustomerFields({
       </div>
 
       <BrandPicker
+        ref={brandRef}
         spaceId={spaceId}
         customerId={customerId}
         brands={ready?.brands ?? null}

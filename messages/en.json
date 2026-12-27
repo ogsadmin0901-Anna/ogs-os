@@ -6851,7 +6851,12 @@
         "khongCoNoiLuu": "No space in this area where you can create tasks — ask an administrator for access",
         "chonNhan": "Choose the client's brand",
         "nguonTangTruong": "Growth source",
-        "chuaGanNguon": "No source"
+        "chuaGanNguon": "No source",
+        "chonHoacLuuNhan": "Choose or save a brand before creating the task",
+        "nhapTenViec": "Enter a task name",
+        "chonLoaiViec": "Choose a task type",
+        "suaLapLai": "Repeat settings are incomplete — pick weekdays, the interval, an end date or a count",
+        "nhapLyDoBiChan": "Enter the reason blocked"
       },
       "quickCreateExtraFields": {
         "khanCap": "Urgent",
@@ -7665,7 +7670,8 @@
           "chonNhan": "Choose the client's brand",
           "khongGian": "Area",
           "dichVu": "Service",
-          "khongChonDichVu": "No service"
+          "khongChonDichVu": "No service",
+          "chonHoacLuuNhan": "Choose or save a brand before creating the task"
         },
         "customerTimelinePanel": {
           "chuaCoTuongTacNao": "No interactions with this customer yet.",
