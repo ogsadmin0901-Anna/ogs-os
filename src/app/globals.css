@@ -1096,6 +1096,32 @@
   --os-brand-line-300: color-mix(in srgb, var(--brand-600) 60%, #1C1C1A);
 }
 
+/* Ô soạn thảo / nội dung có định dạng (RichTextEditor — lớp prose của @tailwindcss/typography) ở theme Tối (OGS-325): plugin ghi
+   cứng mã màu xám gốc của Tailwind vào --tw-prose-* (chữ #374151…) nên không theo thang xám đảo → chữ gõ vào ô Mô tả (form Góp ý,
+   bình luận, mô tả việc…) đen trên nền tối. Trỏ lại vào thang --os-gray-* (Tối đã đảo: 700 = chữ sáng) — cùng bậc như prose dùng ở
+   theme Sáng; Sáng / Thanh trên xanh không đổi. Khối ngoài @layer → thắng .prose / .prose-slate… của plugin. Placeholder của ô soạn
+   thảo đã là text-slate-400 (theo theme). */
+[data-ui-theme="dark"] .prose {
+  --tw-prose-body: var(--os-gray-700);
+  --tw-prose-headings: var(--os-gray-900);
+  --tw-prose-lead: var(--os-gray-600);
+  --tw-prose-links: var(--os-gray-900);
+  --tw-prose-bold: var(--os-gray-900);
+  --tw-prose-counters: var(--os-gray-500);
+  --tw-prose-bullets: var(--os-gray-400);
+  --tw-prose-hr: var(--os-gray-200);
+  --tw-prose-quotes: var(--os-gray-900);
+  --tw-prose-quote-borders: var(--os-gray-200);
+  --tw-prose-captions: var(--os-gray-500);
+  --tw-prose-kbd: var(--os-gray-900);
+  --tw-prose-kbd-shadows: rgb(255 255 255 / 0.1);
+  --tw-prose-code: var(--os-gray-900);
+  --tw-prose-pre-code: var(--os-gray-800);
+  --tw-prose-pre-bg: var(--os-bg-gray-950);
+  --tw-prose-th-borders: var(--os-gray-300);
+  --tw-prose-td-borders: var(--os-gray-200);
+}
+
 /* Chấm trạng thái lấy màu từ dữ liệu (OGS-124 — giữ nguyên mã màu): viền sáng mảnh để chấm màu đậm (#377301, xám) vẫn thấy trên nền tối. */
 [data-ui-theme="dark"] [data-os-dot] {
   box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.4);

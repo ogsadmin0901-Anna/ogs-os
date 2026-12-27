@@ -2,10 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MY_WORK_BLOCKS,
+  NOTICE_PREVIEW_LIMIT,
+  areaBlockKey,
+  areaBlockOfKey,
+  areaWorkBlocks,
   blockOf,
   groupByBlock,
+  noticePreview,
+  noticesOpenByDefault,
   parseCollapsedBlocks,
   serializeCollapsedBlocks,
+  splitOpenDone,
   toggleCollapsedBlock,
 } from "./my-work-blocks-model";
 
@@ -95,4 +102,68 @@ test("gập / mở: đọc chuỗi đã lưu an toàn, lưu theo thứ tự kh�
   assert.deepEqual(toggleCollapsedBlock([], "people"), ["people"]);
   assert.deepEqual(toggleCollapsedBlock(["fin", "people"], "people"), ["fin"]);
   assert.deepEqual(toggleCollapsedBlock(["os"], "client"), ["client", "os"]);
+});
+
+test("khoá khối chung: area:<khối> ↔ khối, khoá kiểu nhóm khác → null", () => {
+  for (const block of MY_WORK_BLOCKS) assert.equal(areaBlockOfKey(areaBlockKey(block)), block);
+  assert.equal(areaBlockOfKey("space:client"), null);
+  assert.equal(areaBlockOfKey("area:lạ"), null);
+});
+
+test("areaWorkBlocks: dạng khối chung — thứ tự, xếp theo hạn, số Hoàn thành / tổng / quá hạn", () => {
+  const now = new Date("2026-12-27T03:00:00Z");
+  const row = (over: Partial<E> & { status: "TODO" | "DONE" }) => ({ ...e(over), assignee: null, customer: null, status: over.status });
+  const list = [
+    row({ workspace: "ai_os", title: "OS không hạn", status: "TODO" }),
+    row({ workspace: "ai_os", title: "OS quá hạn", deadline: "2026-12-20", status: "TODO" }),
+    row({ workspace: "ai_os", title: "OS xong", deadline: TODAY, status: "DONE" }),
+    row({ workspace: "finance_legal", title: "FIN", deadline: "2027-01-03", status: "TODO" }),
+  ];
+  const blocks = areaWorkBlocks(list, { today: TODAY, now });
+  assert.deepEqual(blocks.map((b) => [b.key, b.kind, b.area]), [["area:fin", "area", "fin"], ["area:os", "area", "os"]]);
+  assert.deepEqual(blocks[1].entries.map((x) => x.title), ["OS quá hạn", "OS xong", "OS không hạn"]);
+  assert.deepEqual({ done: blocks[1].done, total: blocks[1].total, overdue: blocks[1].overdue }, { done: 1, total: 3, overdue: 1 });
+  assert.equal(blocks.reduce((n, b) => n + b.total, 0), list.length);
+});
+
+// ---------- OGS-315 ----------
+
+const rows = [
+  { id: "a", status: "DONE" },
+  { id: "b", status: "TODO" },
+  { id: "c", status: "CANCELLED" },
+  { id: "d", status: "IN_PROGRESS" },
+  { id: "e", status: "DONE" },
+];
+
+test("OGS-315 AC5: ô Tất cả — việc mở trên (giữ thứ tự), việc xong gom riêng", () => {
+  const { open, done } = splitOpenDone(rows, "all");
+  assert.deepEqual(open.map((r) => r.id), ["b", "d"]);
+  assert.deepEqual(done.map((r) => r.id), ["a", "c", "e"]);
+});
+
+test("OGS-315: ô khác Tất cả không gom (Hoàn thành hiện thẳng việc xong)", () => {
+  for (const status of ["open", "done", "overdue", "cancelled", "archived"] as const) {
+    const { open, done } = splitOpenDone(rows, status);
+    assert.equal(open.length, rows.length);
+    assert.equal(done.length, 0);
+  }
+});
+
+test("OGS-315: khối không có việc xong → không có dòng Đã xong", () => {
+  assert.equal(splitOpenDone([{ status: "TODO" }], "all").done.length, 0);
+});
+
+test("OGS-315 AC6: 5 thông báo → hiện 3 + còn 2; mở rộng → đủ 5", () => {
+  const list = [1, 2, 3, 4, 5];
+  assert.equal(NOTICE_PREVIEW_LIMIT, 3);
+  assert.deepEqual(noticePreview(list, false), { shown: [1, 2, 3], hidden: 2 });
+  assert.deepEqual(noticePreview(list, true), { shown: list, hidden: 0 });
+  assert.deepEqual(noticePreview([1, 2, 3], false), { shown: [1, 2, 3], hidden: 0 });
+});
+
+test("OGS-315 AC6: 0 thông báo chưa đọc → khối gập; lỗi tải → mở", () => {
+  assert.equal(noticesOpenByDefault([]), false);
+  assert.equal(noticesOpenByDefault([1]), true);
+  assert.equal(noticesOpenByDefault(null), true);
 });

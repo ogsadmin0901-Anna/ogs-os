@@ -53,7 +53,7 @@ import { privateAssigneeBlocked } from "@/lib/private-work-model";
 import { EpicGoalPicker } from "@/components/goals/link-epic-dialog";
 import { DealCampaignsLine } from "@/components/crm/campaign/deal-campaigns-line";
 import { DEAL_LEAD_FIELD_KEYS, useDealLeadFields } from "@/components/crm/deal-lead-fields";
-import { WorkItemActionsMenu } from "@/components/spaces/work-item-actions-menu";
+import { WorkItemActionsMenu, WorkItemCopyLinkButton } from "@/components/spaces/work-item-actions-menu";
 import { useSpaceCanOn } from "@/components/spaces/space-permissions-context";
 import { IntakeLozenge, useWorkItemIntakeDecision, WorkItemIntakeBar, type WorkItemIntakeController } from "@/components/spaces/intake/work-item-intake-bar";
 import { isIntakeDecision, isWorkItemIntake, type WorkItemIntake } from "@/lib/intake";
@@ -564,6 +564,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             <TaskCode taskCode={item.taskCode} legacy={legacyCode(spaceKey, item.taskNumber)} className="font-mono text-[12px] font-bold tracking-tight text-slate-600" />
             {!item.taskCode && !item.taskNumber && <span className="font-mono text-[12px] text-slate-400">—</span>}
           </span>
+          {/* OGS-324: sao chép liên kết việc 1 lần bấm (cùng hàm với mục trong menu "•••"). */}
+          <WorkItemCopyLinkButton workItemId={item.id} spaceId={spaceId} />
           {item.taskCode && item.taskNumber != null && spaceKey && (
             <span className="text-[12px] text-slate-400">{tlLibText("LEGACY_CODE_LABEL")}: <span className="font-mono">{legacyCode(spaceKey, item.taskNumber)}</span></span>
           )}

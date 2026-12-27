@@ -4,19 +4,22 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ClipboardCheck, ChevronDown, ExternalLink, X } from "lucide-react";
+import { ClipboardCheck, ChevronDown, ExternalLink, GitPullRequest, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
 import { useFormat } from "@/components/i18n/use-format";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
-import { groupApprovalItems, parseChangeReason, withoutItem, type ApprovalItem } from "@/lib/approvals/approval-model";
+import { approvalsEntryVisible, groupApprovalItems, parseChangeReason, withoutItem, type ApprovalItem } from "@/lib/approvals/approval-model";
 
 // Nút "Chờ tôi duyệt" ở đầu màn Công việc (OGS-179) — chỉ CEO / Quản trị / Manager (server quyết `canApprove`). Số đếm = số dòng của
 // GET /api/v1/approvals/mine (0 vẫn hiện, số mờ). Bấm → danh sách xổ ra, chia nhóm Báo giá · Phụ lục · Kế hoạch · Ngân sách · Việc; mỗi
 // dòng: tên, người trình, ngày trình, Duyệt, Trả sửa (hộp nhập lý do — bắt buộc), Mở chi tiết. Duyệt / Trả sửa xong → dòng rời danh sách,
 // số giảm 1. Lỗi → hiện câu lỗi ở dòng (mục vẫn còn) + tải lại danh sách (mục đã có người khác xử lý sẽ tự biến mất).
 // Máy tính: bảng nổi dưới nút; điện thoại: danh sách xổ ngay dưới nút, rộng hết khung.
+// OGS-323: thêm dòng "Duyệt mã" (việc Agent AI chờ duyệt PR, người xem là người chịu trách nhiệm duyệt) — mỗi dòng có nhãn loại (Duyệt mã /
+// Duyệt kết quả); dòng Duyệt mã: link PR (tab mới, chỉ khi có) + Mở việc, không Duyệt / Trả sửa trên danh sách. Người không phải CEO /
+// Quản trị / Manager thấy nút khi có ít nhất 1 dòng (`alwaysShow` = false).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
@@ -185,8 +188,9 @@ function ApprovalRow({
   const submitted = item.submittedAt ? fmt.date(item.submittedAt) : null;
   const who = item.submittedBy?.name ?? null;
   const meta = who && submitted ? t("nguoiTrinhNgay", { name: who, date: submitted }) : who ? t("nguoiTrinh", { name: who }) : submitted ? t("ngayTrinh", { date: submitted }) : null;
+  const isCode = item.reviewKind === "code_review";
   return (
-    <li className="px-3 py-2.5" data-approval-item={item.id}>
+    <li className="px-3 py-2.5" data-approval-item={item.id} data-review-kind={item.reviewKind}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="break-words text-[13px] font-semibold leading-snug text-slate-900">
@@ -194,6 +198,12 @@ function ApprovalRow({
             {item.title}
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-slate-500">
+            <span
+              className={`rounded px-1 text-[11px] font-semibold ${isCode ? "bg-violet-50 text-violet-700" : "bg-blue-50 text-blue-700"}`}
+              data-review-kind-label
+            >
+              {isCode ? t("loaiDuyetCode") : t("loaiDuyetKetQua")}
+            </span>
             {item.kind === "task" && (
               <span className="rounded bg-slate-100 px-1 text-[11px] font-semibold text-slate-600">{item.level === 1 ? t("capMot") : t("capCeo")}</span>
             )}
@@ -205,25 +215,60 @@ function ApprovalRow({
           <Link
             href={item.href}
             className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-blue-700 hover:bg-blue-50 ${FOCUS_RING}`}
-            aria-label={t("moChiTietAria", { title: item.title })}
+            aria-label={isCode ? t("moViecAria", { title: item.title }) : t("moChiTietAria", { title: item.title })}
+            data-approval-open
           >
-            {t("moChiTiet")}
+            {isCode ? t("moViec") : t("moChiTiet")}
             <ExternalLink size={13} aria-hidden />
           </Link>
         )}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={onApprove} disabled={busy !== null} aria-busy={busy === "approve" || undefined} className="min-h-9 sm:min-h-8" data-approval-approve>
-          {busy === "approve" ? t("dangDuyet") : t("duyet")}
-        </Button>
-        {item.canRequestChanges ? (
-          <Button size="sm" variant="outline" onClick={onRequestChanges} disabled={busy !== null} className="min-h-9 sm:min-h-8" data-approval-request-changes>
-            {t("traSua")}
+      {isCode ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {item.prLinks.map((pr) => (
+            <a
+              key={pr.url}
+              href={pr.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex min-h-9 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-[12px] font-semibold text-slate-800 hover:bg-slate-50 sm:min-h-8 ${FOCUS_RING}`}
+              aria-label={t("xemPrAria", { title: item.prLinks.length > 1 ? `${item.title} · ${pr.repo}` : item.title })}
+              data-approval-pr
+            >
+              <GitPullRequest size={13} aria-hidden className="text-violet-700" />
+              {item.prLinks.length > 1 ? t("xemPrRepo", { repo: pr.repo.split("/").pop() || pr.repo }) : t("xemPr")}
+            </a>
+          ))}
+          <span className="text-[12px] text-slate-500">{t("goiYDuyetCode")}</span>
+        </div>
+      ) : (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            onClick={onApprove}
+            disabled={busy !== null}
+            aria-busy={busy === "approve" || undefined}
+            className="min-h-9 sm:min-h-8"
+            data-approval-approve
+          >
+            {busy === "approve" ? t("dangDuyet") : t("duyet")}
           </Button>
-        ) : (
-          <span className="text-[12px] text-slate-500">{t("khongCoTraSua")}</span>
-        )}
-      </div>
+          {item.canRequestChanges ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={onRequestChanges}
+              disabled={busy !== null}
+              className="min-h-9 sm:min-h-8"
+              data-approval-request-changes
+            >
+              {t("traSua")}
+            </Button>
+          ) : (
+            <span className="text-[12px] text-slate-500">{t("khongCoTraSua")}</span>
+          )}
+        </div>
+      )}
       {error && (
         <p role="alert" className="mt-1.5 rounded-md bg-red-50 px-2 py-1 text-[12px] text-red-700">
           {error}
@@ -339,7 +384,11 @@ export function MyApprovalsBody({ approvals }: { approvals: MyApprovalsState }) 
   );
 }
 
-export function MyApprovalsButton({ variant = "desktop" }: { variant?: "desktop" | "mobile" }) {
+/**
+ * `alwaysShow` (mặc định): CEO / Quản trị / Manager — nút luôn hiện (0 vẫn hiện). false: người khác — nút chỉ hiện khi có ít nhất 1 dòng
+ * (Duyệt mã của mình) hoặc đang mở bảng (approvalsEntryVisible, OGS-323).
+ */
+export function MyApprovalsButton({ variant = "desktop", alwaysShow = true }: { variant?: "desktop" | "mobile"; alwaysShow?: boolean }) {
   const t = useTranslations("components.approvals.myApprovals");
   const approvals = useMyApprovals(t("khongTaiDuoc"));
   const { state, load } = approvals;
@@ -375,6 +424,7 @@ export function MyApprovalsButton({ variant = "desktop" }: { variant?: "desktop"
   };
 
   const count = state.status === "ready" ? state.count : null;
+  const visible = approvalsEntryVisible({ canApprove: alwaysShow, count, active: open });
 
   const badge = (
     <span
@@ -386,6 +436,8 @@ export function MyApprovalsButton({ variant = "desktop" }: { variant?: "desktop"
       {count ?? "…"}
     </span>
   );
+
+  if (!visible) return null;
 
   return (
     <div ref={wrapRef} className={mobile ? "w-full" : "relative"} data-my-approvals>

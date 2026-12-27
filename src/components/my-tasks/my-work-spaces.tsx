@@ -423,6 +423,7 @@ function PlanTaskRow({
   shownDay,
   showAssignee,
   showBrand = false,
+  showCustomer = false,
   active,
   onOpen,
   complete,
@@ -435,6 +436,7 @@ function PlanTaskRow({
   shownDay: Ymd;
   showAssignee: boolean;
   showBrand?: boolean;
+  showCustomer?: boolean;
   active: boolean;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
@@ -448,6 +450,8 @@ function PlanTaskRow({
   const overdue = isOverdueEntry(entry, now);
   const closed = isClosedStatus(entry.status);
   const context: string[] = [];
+  // OGS-307: khối Client của tab Tất cả gộp mọi khách → dòng việc ghi tên khách.
+  if (showCustomer && entry.customer) context.push(entry.customer.name);
   if (entry.kind === "subtask") context.push(tTable("subtaskThuoc", { title: entry.parent.title }));
   if (showAssignee) context.push(entry.assignee ? tTable("giaoCho", { name: entry.assignee.name }) : tTable("chuaGiao"));
   // OGS-309: nhóm theo Brand/Client — khách là tên khối, dòng việc ghi Nhãn hàng.
@@ -510,6 +514,7 @@ export function PlanTaskList({
   shownDay,
   showAssignee,
   showBrand,
+  showCustomer,
   activeKey,
   onOpen,
   complete,
@@ -523,6 +528,8 @@ export function PlanTaskList({
   showAssignee: boolean;
   /** OGS-309: ghi tên Nhãn hàng trên dòng (nhóm theo Brand/Client). */
   showBrand?: boolean;
+  /** OGS-307: ghi tên khách trên dòng (khối Client của tab Tất cả). */
+  showCustomer?: boolean;
   activeKey: string | null;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
@@ -543,6 +550,7 @@ export function PlanTaskList({
           shownDay={shownDay}
           showAssignee={showAssignee}
           showBrand={showBrand}
+          showCustomer={showCustomer}
           active={activeKey === entryKey(entry)}
           onOpen={onOpen}
           complete={complete}

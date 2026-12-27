@@ -585,7 +585,8 @@
           "annex": "Annexes",
           "plan": "Plans",
           "budget": "Budgets",
-          "task": "Tasks"
+          "task": "Tasks",
+          "code": "Code review"
         },
         "capMot": "Level 1",
         "capCeo": "CEO level",
@@ -606,7 +607,15 @@
         "canLyDo": "Enter a reason for the changes",
         "huy": "Cancel",
         "guiTraSua": "Send request",
-        "dangGui": "Sending…"
+        "dangGui": "Sending…",
+        "loaiDuyetCode": "Code review",
+        "loaiDuyetKetQua": "Result review",
+        "moViec": "Open task",
+        "moViecAria": "Open task: {title}",
+        "xemPr": "View PR",
+        "xemPrRepo": "PR {repo}",
+        "xemPrAria": "View PR (opens a new tab): {title}",
+        "goiYDuyetCode": "Open the task to see the changes, then press Approve code"
       }
     },
     "branding": {
@@ -4908,10 +4917,13 @@
         "vaViecKhac": "and {value} more tasks",
         "xemTatCa": "View all",
         "thongBaoMoi": "New notifications",
+        "thongBaoTieuDe": "Notifications",
         "thongBao": "notifications",
         "banDaDocHetThong": "You've read all notifications. New ones (task assigned, mentions, awaiting review…) will show here.",
         "homNayCuaBan": "Your today",
-        "chuaTaiDuocDanhSach": "Couldn't load the task list — click “Try again” in the list."
+        "chuaTaiDuocDanhSach": "Couldn't load the task list — click “Try again” in the list.",
+        "xemThem": "Show more ({count})",
+        "thuGon": "Show less"
       },
       "myTasksTable": {
         "chuaCoHan": "No deadline",
@@ -5026,7 +5038,6 @@
         "boLoc": "Filters",
         "dangLoc": "Active filters",
         "boLocChip": "Remove filter {name}",
-        "xoaLoc": "Clear filters",
         "xong": "Done",
         "phamVi": "Scope",
         "nguoiLam": "Assignee",
@@ -5160,7 +5171,6 @@
         "themN": "+{count}",
         "khongTaiDuoc": "Couldn't load the task plan",
         "coRatNhieu": "This range has a lot of tasks — only the first part is shown. Pick a shorter range or add filters.",
-        "xoaBoLoc": "Clear filters",
         "khongCoViecNgay": "No tasks on this day yet",
         "khongCoViecTuan": "No tasks this week yet",
         "khongCoViecThang": "No tasks this month yet",
@@ -5277,7 +5287,31 @@
         "daXongTong": "{done} of {total} tasks done",
         "quaHan": "{count} overdue",
         "thuGon": "Collapse {name}",
-        "moRong": "Expand {name}"
+        "moRong": "Expand {name}",
+        "khoi": {
+          "fin": "FIN",
+          "client": "Client",
+          "people": "People",
+          "os": "OS"
+        },
+        "soViec": "{count, plural, one {# task} other {# tasks}}"
+      },
+      "myWorkFilter": {
+        "loc": "Filter",
+        "locDangBat": "Filter — {count} active",
+        "boLoc": "Filters",
+        "uuTien": "Priority",
+        "dangCho": "Waiting",
+        "devAgent": "Dev/Agent work",
+        "devAgentAn": "Hide",
+        "devAgentChi": "Dev/Agent only",
+        "devAgentTatCa": "All",
+        "datLai": "Reset",
+        "xong": "Done",
+        "datLaiBoLoc": "Reset filters",
+        "chipDevAgent": "Dev/Agent work: {name}",
+        "chipNhomTheo": "Group by: {name}",
+        "daXong": "Done ({count})"
       }
     },
     "notifications": {
@@ -15962,6 +15996,7 @@
     "maMucChoDuyetKhongHopLe": "Invalid approval item ID",
     "mucDaDuocNguoiKhacXuLy": "This item was already handled by someone else or its status changed — reload the list",
     "buocDuyetDeTrinhKhongCoTraSua": "The Approve-to-submit step has no Request changes — open details to edit the draft directly",
+    "duyetCodePhaiMoViec": "Code review must be done in the task — open it to see the changes, then press Approve code",
     "nhapTenViecQuick": "Enter the task name.",
     "viecCuaKhachCanFormDayDu": "Client tasks need a Client and a Brand — click “Open full form” to create it",
     "chiBoTickDuocViecHoanThanh": "Only Done tasks can be unticked — reload the page",

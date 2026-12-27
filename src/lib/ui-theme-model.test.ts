@@ -177,6 +177,35 @@ test("Tối: chữ màu (đỏ, cam, xanh lá, tím…) đổi sang sắc sáng,
   assert.ok(checked >= 17 * 6, `chỉ kiểm ${checked} chữ màu`);
 });
 
+test("Tối: ô soạn thảo (prose — ô Mô tả form Góp ý, bình luận…) chữ sáng theo thang xám đảo, placeholder nhạt hơn mà vẫn đọc rõ (OGS-325)", () => {
+  const prose = block('[data-ui-theme="dark"] .prose', "--tw-prose-body");
+  // Mọi biến màu plugin typography đặt cho .prose (bản xám mặc định) đều được khai lại — sót biến nào là màu cứng của Sáng lọt sang Tối.
+  const plugin = readFileSync(join(process.cwd(), "node_modules/@tailwindcss/typography/src/styles.js"), "utf8");
+  const gray = plugin.slice(plugin.indexOf("  gray: {"), plugin.indexOf("  zinc: {"));
+  const names = [...gray.matchAll(/'(--tw-prose-(?!invert-)[\w-]+)'/g)].map((m) => m[1]);
+  assert.ok(names.length >= 15, `chỉ đọc được ${names.length} biến prose`);
+  for (const n of names) assert.ok(prose.has(n), `theme Tối thiếu ${n} cho .prose`);
+  const resolve = (name: string): string => {
+    const m = prose.get(name)?.match(/^var\((--os-(?:bg-)?gray-\d+)\)$/);
+    assert.ok(m, `${name} phải trỏ vào thang --os-gray-* (đang là ${prose.get(name)})`);
+    return hex(DARK, m[1]);
+  };
+  // Nền ô soạn thảo: bg-white (= nền thẻ ở Tối), nền trang, nền ô nhập.
+  const bgs = ["--os-surface", "--os-page", "--os-input"].map((n) => hex(DARK, n));
+  for (const fg of ["--tw-prose-body", "--tw-prose-headings", "--tw-prose-bold", "--tw-prose-links", "--tw-prose-quotes", "--tw-prose-code", "--tw-prose-captions", "--tw-prose-counters"]) {
+    for (const bg of bgs) assertAA(resolve(fg), bg, `Tối ${fg}`);
+  }
+  assertAA(resolve("--tw-prose-pre-code"), resolve("--tw-prose-pre-bg"), "Tối chữ khối code");
+  // Placeholder ô soạn thảo (text-slate-400 = --os-gray-400): đọc được trên nền ô, nhạt hơn chữ đã gõ.
+  const editor = read("src/components/rich-text-editor.tsx");
+  assert.match(editor, /is-editor-empty:first-child::before\]:text-slate-400/);
+  const placeholder = hex(DARK, "--os-gray-400");
+  for (const bg of bgs) assertAA(placeholder, bg, "Tối placeholder ô soạn thảo");
+  assert.ok(contrastRatio(placeholder, bgs[0]) < contrastRatio(resolve("--tw-prose-body"), bgs[0]), "placeholder phải nhạt hơn chữ đã gõ");
+  // Sáng không bị đổi: chỉ khai trong khối Tối.
+  assert.doesNotMatch(CSS, /(^|\n)(:root|\.prose)[^{\n]*\{[^}]*--tw-prose-body/);
+});
+
 test("Thanh trên xanh: nền = màu chủ đạo, chữ / icon trắng; nút Tạo nhanh trắng chữ màu chủ đạo", () => {
   assert.equal(GREEN.get("--os-topbar-bg"), "var(--brand-600)");
   assertAA(hex(GREEN, "--os-topbar-ink"), BRAND, "chữ thanh trên");

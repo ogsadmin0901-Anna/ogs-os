@@ -288,42 +288,13 @@ export function PlanFacets({
   waitingToggle?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myWorkPlan");
-  const tWaiting = useTranslations("components.workWaiting");
   const tWs = useTranslations("common.workWorkspace");
-  const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const spaceLabel = useSpaceLabel();
-  const priorityLabel = PRIORITY_LABEL(tFormat);
   const wsLabel = WORKSPACE_LABEL(tWs);
   const options = workspaceOptions(spaces, t("moiKhongGian"), wsLabel, spaceLabel);
-  const togglePriority = (p: PlanPriority) => {
-    const has = filters.priorities.includes(p);
-    const next = PLAN_PRIORITIES.filter((x) => (x === p ? !has : filters.priorities.includes(x)));
-    onChange({ ...filters, priorities: next });
-  };
   return (
     <div className="flex flex-wrap items-center gap-2" data-plan-facets>
-      <div role="group" aria-label={t("uuTien")} className="flex items-center gap-1">
-        <span className="mr-0.5 text-[12px] font-medium text-slate-500">{t("uuTien")}</span>
-        {PLAN_PRIORITIES.map((p) => {
-          const on = filters.priorities.includes(p);
-          return (
-            <button
-              key={p}
-              type="button"
-              aria-pressed={on}
-              data-plan-priority={p}
-              title={priorityLabel[PLAN_PRIORITY_VALUE[p]]}
-              onClick={() => togglePriority(p)}
-              className={`inline-flex ${compact ? "h-10 min-w-11" : "h-8"} items-center gap-1 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
-                on ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              <PriorityGlyph priority={PLAN_PRIORITY_VALUE[p]} />
-              {p}
-            </button>
-          );
-        })}
-      </div>
+      <PriorityToggles filters={filters} onChange={onChange} compact={compact} withLabel />
       {/* Điện thoại: ô Không gian 1 hàng riêng, rộng hết màn — tên khách dài cắt "…" trong nút, không tràn khỏi màn (OGS-187 AC9). */}
       <div className={compact ? "w-full min-w-0" : "w-[220px] min-w-0"} data-plan-workspace>
         <CustomSelect
@@ -338,23 +309,76 @@ export function PlanFacets({
           fullWidth={compact}
         />
       </div>
-      {waitingToggle && (
-        <button
-          type="button"
-          aria-pressed={filters.waiting === true}
-          title={tWaiting("locChoNguoiKhacHint")}
-          onClick={() => onChange({ ...filters, waiting: !filters.waiting })}
-          className={`inline-flex ${compact ? "h-10" : "h-8"} items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
-            filters.waiting ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          }`}
-          data-plan-waiting
-        >
-          <Hourglass size={13} aria-hidden />
-          {tWaiting("locChoNguoiKhac")}
-        </button>
-      )}
+      {waitingToggle && <WaitingToggle filters={filters} onChange={onChange} compact={compact} />}
       {extra}
     </div>
+  );
+}
+
+/** Nút lọc ưu tiên P0–P2 (chọn nhiều) — tấm Lọc điện thoại (trong PlanFacets) + khung Lọc máy tính (OGS-315). */
+export function PriorityToggles({
+  filters,
+  onChange,
+  compact = false,
+  withLabel = false,
+}: {
+  filters: PlanFilters;
+  onChange: (filters: PlanFilters) => void;
+  compact?: boolean;
+  /** Ghi chữ "Ưu tiên" đầu hàng (khung Lọc máy tính đã có tiêu đề mục → không ghi). */
+  withLabel?: boolean;
+}) {
+  const t = useTranslations("components.myTasks.myWorkPlan");
+  const tFormat = useTranslations("components.myTasks.myWorkFormat");
+  const priorityLabel = PRIORITY_LABEL(tFormat);
+  const togglePriority = (p: PlanPriority) => {
+    const has = filters.priorities.includes(p);
+    const next = PLAN_PRIORITIES.filter((x) => (x === p ? !has : filters.priorities.includes(x)));
+    onChange({ ...filters, priorities: next });
+  };
+  return (
+    <div role="group" aria-label={t("uuTien")} className="flex items-center gap-1">
+      {withLabel && <span className="mr-0.5 text-[12px] font-medium text-slate-500">{t("uuTien")}</span>}
+      {PLAN_PRIORITIES.map((p) => {
+        const on = filters.priorities.includes(p);
+        return (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={on}
+            data-plan-priority={p}
+            title={priorityLabel[PLAN_PRIORITY_VALUE[p]]}
+            onClick={() => togglePriority(p)}
+            className={`inline-flex ${compact ? "h-10 min-w-11" : "h-8"} items-center gap-1 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
+              on ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <PriorityGlyph priority={PLAN_PRIORITY_VALUE[p]} />
+            {p}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** OGS-311: nút lọc "Chờ người khác" (bật / tắt) — tấm Lọc điện thoại + khung Lọc máy tính (OGS-315). */
+export function WaitingToggle({ filters, onChange, compact = false }: { filters: PlanFilters; onChange: (filters: PlanFilters) => void; compact?: boolean }) {
+  const tWaiting = useTranslations("components.workWaiting");
+  return (
+    <button
+      type="button"
+      aria-pressed={filters.waiting === true}
+      title={tWaiting("locChoNguoiKhacHint")}
+      onClick={() => onChange({ ...filters, waiting: !filters.waiting })}
+      className={`inline-flex ${compact ? "h-10" : "h-8"} items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
+        filters.waiting ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+      }`}
+      data-plan-waiting
+    >
+      <Hourglass size={13} aria-hidden />
+      {tWaiting("locChoNguoiKhac")}
+    </button>
   );
 }
 

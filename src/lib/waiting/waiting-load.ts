@@ -135,17 +135,17 @@ function candidate(
   };
 }
 
-async function loadPipelineCandidates(session: AuthzSession): Promise<Candidate[]> {
+async function loadPipelineCandidates(session: AuthzSession, states: readonly AiState[] = WAITING_STATES): Promise<Candidate[]> {
   const readable = readableWorkItemWhere(session);
   const [items, subs] = await Promise.all([
     db.workItem.findMany({
-      where: { AND: [readable, { labels: { some: { name: { in: WAITING_STATES } } } }] },
+      where: { AND: [readable, { labels: { some: { name: { in: [...states] } } } }] },
       orderBy: { updatedAt: "asc" },
       take: ITEM_LIMIT,
       select: workItemSelect,
     }),
     db.subtask.findMany({
-      where: { workItem: readable, aiState: { in: WAITING_STATES } },
+      where: { workItem: readable, aiState: { in: [...states] } },
       orderBy: { updatedAt: "asc" },
       take: ITEM_LIMIT,
       select: subtaskSelect,
@@ -172,7 +172,8 @@ async function loadPipelineCandidates(session: AuthzSession): Promise<Candidate[
       { typeName: null, isSubtask: true, choice: pickWorkflowChoice(r), pointer: r.aiStep },
     ),
   );
-  return designate([...fromItems, ...fromSubs].filter((c): c is Candidate => c !== null), await loadWorkflows());
+  const found = [...fromItems, ...fromSubs].filter((c): c is Candidate => c !== null && states.includes(c.state));
+  return designate(found, await loadWorkflows());
 }
 
 /**
@@ -225,6 +226,19 @@ async function loadPlanProposals(session: AuthzSession): Promise<ProposalGroup[]
 async function loadMyPipelineCandidates(session: AuthzSession): Promise<Candidate[]> {
   const candidates = await loadPipelineCandidates(session);
   return candidates.filter((c) => responsibleOf(c) === session.user.id);
+}
+
+/**
+ * OGS-323 — việc chờ duyệt code mà người xem là người chịu trách nhiệm duyệt (đúng nhóm "Việc agent chờ bạn duyệt mã" của tab AI cần tôi,
+ * cùng luật với chuông "Chờ bạn duyệt code"). Nguồn Duyệt code của nút "Chờ tôi duyệt" (approval-server.ts listMyPendingReviews) — kèm id
+ * người chịu trách nhiệm để luật thuần (approval-model.ts codeReviewItemsFor) lọc lại.
+ */
+export async function loadMyCodeReviewWaiting(session: AuthzSession): Promise<{ row: WaitingRow; responsibleId: string }[]> {
+  const candidates = await loadPipelineCandidates(session, [AI_STATES.CODE_REVIEW]);
+  return candidates.flatMap((c) => {
+    const responsibleId = responsibleOf(c);
+    return responsibleId && responsibleId === session.user.id ? [{ row: c.row, responsibleId }] : [];
+  });
 }
 
 const oldestFirst = (a: WaitingRow, b: WaitingRow) => a.since.getTime() - b.since.getTime();
