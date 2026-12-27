@@ -89,8 +89,8 @@ test("URL: tháng mặc định = tháng hiện tại; tháng sai → mặc đ�
 });
 
 test("AC1: URL giữ tháng + trạng thái HĐ (+ thẻ); đổi tháng ra link mới", () => {
-  assert.equal(opsHref({ month: "2026-11", status: "Đã ký", card: "value" }), "/ceo?tab=ops&month=2026-11&status=SIGNED&card=value");
-  assert.equal(opsHref({ month: "2026-12", status: null }), "/ceo?tab=ops&month=2026-12");
+  assert.equal(opsHref({ month: "2026-11", status: "Đã ký", card: "value" }), "/ceo?tab=cash&month=2026-11&status=SIGNED&card=value");
+  assert.equal(opsHref({ month: "2026-12", status: null }), "/ceo?tab=cash&month=2026-12");
   const q = parseOpsQuery(Object.fromEntries(new URLSearchParams("tab=ops&month=2026-11&status=ACCEPTING&card=spent")), TODAY);
   assert.deepEqual(q, { month: "2026-11", status: "Đang nghiệm thu", card: "spent" });
   // OGS-240: "Tạm dừng" bỏ khỏi bộ lọc → link cũ ?status=PAUSED = Tất cả trạng thái.
@@ -253,8 +253,8 @@ test("OGS-240 URL: ?year=2026 → cả năm, link giữ year=; ?month= thắng ?
   assert.equal(parseOpsQuery({}, TODAY).month, "2026-12");
   assert.equal(parseOpsQuery({ year: "1999" }, TODAY).month, "2026-12", "năm ngoài khoảng → tháng hiện tại");
   assert.equal(parseOpsQuery({ month: "all" }, TODAY).month, "2026-12", "bỏ Tất cả tháng → tháng hiện tại");
-  assert.equal(opsHref({ month: "2026", status: "Đã ký", card: "value" }), "/ceo?tab=ops&year=2026&status=SIGNED&card=value");
-  assert.equal(opsHref({ month: "2026-03", status: null }), "/ceo?tab=ops&month=2026-03");
+  assert.equal(opsHref({ month: "2026", status: "Đã ký", card: "value" }), "/ceo?tab=cash&year=2026&status=SIGNED&card=value");
+  assert.equal(opsHref({ month: "2026-03", status: null }), "/ceo?tab=cash&month=2026-03");
 });
 
 test("OGS-240 ô Năm / ô Tháng: năm mới nhất trước; Cả năm đứng đầu rồi Tháng 01…12; đổi năm giữ lựa chọn tháng", () => {

@@ -1514,14 +1514,6 @@
           "ngayDuyet": "Ngày được chi",
           "soTienChi": "Số tiền chi"
         },
-        "approvals": {
-          "tieuDe": "Chờ CEO duyệt",
-          "phuDe": "{count} mục — cùng danh sách với nút Chờ tôi duyệt",
-          "trong": "Không có mục nào đang chờ duyệt",
-          "viec": "Việc",
-          "tu": "Từ",
-          "loai": "Loại"
-        },
         "debt": {
           "tieuDe": "Còn phải thu & quá hạn",
           "tongQuaHan": "Tổng tiền quá hạn:",
@@ -1683,19 +1675,10 @@
           "totalIn": "Tổng thu"
         },
         "period": {
-          "label": "Kỳ",
-          "year": "Năm",
-          "quarter": "Quý",
-          "month": "Tháng",
-          "range": "2026–2027",
-          "yearAria": "Chọn năm",
-          "subAria": "Chọn quý / tháng",
-          "quarterOption": "Quý {quarter}",
-          "monthOption": "Tháng {month}",
           "labelYear": "năm {year}",
           "labelQuarter": "quý {quarter}/{year}",
           "labelMonth": "tháng {month}/{year}",
-          "labelRange": "2026 + 2027"
+          "labelYtd": "từ đầu năm {year} tới nay"
         },
         "performance": {
           "title": "Performance {label}",
@@ -1837,6 +1820,39 @@
           "inputAria": "{label} — ô nhập",
           "datePlaceholder": "ngày/tháng/năm",
           "clearDate": "Bỏ ngày"
+        }
+      },
+      "shell": {
+        "period": {
+          "label": "Kỳ",
+          "modeAria": "Chọn loại kỳ",
+          "yearAria": "Chọn năm",
+          "subAria": "Chọn quý / tháng",
+          "modes": {
+            "year": "Năm",
+            "quarter": "Quý",
+            "month": "Tháng",
+            "ytd": "YTD"
+          },
+          "quarterOption": "Quý {quarter}",
+          "monthOption": "Tháng {month}",
+          "range": "{from} – {to}",
+          "ytdEmpty": "Năm {year} chưa bắt đầu — chưa có dữ liệu",
+          "notLinked": "Số ở tab này chưa theo kỳ chung — dùng bộ lọc riêng của tab.",
+          "dangDoi": "Đang đổi kỳ…"
+        },
+        "approvals": {
+          "tieuDe": "Chờ CEO duyệt",
+          "badgeAria": "{count} mục đang chờ duyệt",
+          "phuDe": "Cùng danh sách với nút Chờ tôi duyệt",
+          "trong": "Không có mục nào đang chờ duyệt",
+          "chuaCo": "Chưa có",
+          "viec": "Việc",
+          "tu": "Từ",
+          "loai": "Loại"
+        },
+        "soon": {
+          "message": "Tab này đang được làm."
         }
       }
     },

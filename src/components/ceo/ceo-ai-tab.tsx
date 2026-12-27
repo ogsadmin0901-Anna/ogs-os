@@ -6,17 +6,17 @@ import type { Translate } from "@/i18n/translate";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { loadCeoAlertsView, type CeoAlertsView } from "@/lib/ceo/ceo-alerts-server";
 import { ScreenErrorRefresh, ScreenLoading } from "@/components/screen-state";
-import { CeoHeader } from "@/components/ceo/ceo-ui";
+import { CeoHeader, type CeoShellData } from "@/components/ceo/ceo-ui";
 import { CeoAiAlertsView } from "@/components/ceo/ceo-ai-alerts-view";
 
-// Tab "AI-Powered Management" của Tổng quan CEO (OGS-192, /ceo?tab=ai). Server component — trang /ceo đã qua cổng quyền "Xem Tổng quan
-// CEO" trước; loadCeoAlertsView kiểm lại. Cảnh báo tính mới mỗi lần mở tab (không lưu, không cache). Trạng thái: Đang tải → khung xương
+// Tab "Quản trị bằng AI" của CEO Command Center (OGS-192, /ceo?tab=ai). Server component — trang /ceo đã qua cổng quyền CEO (OGS-337:
+// luật CEO Radar) trước; loadCeoAlertsView kiểm lại. Cảnh báo tính mới mỗi lần mở tab (không lưu, không cache). Trạng thái: Đang tải → khung xương
 // (Suspense) · Không có cảnh báo → "Không có cảnh báo" · Lỗi → thông báo + Thử lại. Không gọi AI, không gửi thông báo.
 
-export function CeoAiTab({ session, locale }: { session: AuthSession; locale: BizLocale }) {
+export function CeoAiTab({ session, locale, shell }: { session: AuthSession; locale: BizLocale; shell: CeoShellData }) {
   return (
     <div className="space-y-5 animate-fade-in">
-      <CeoAiHeader locale={locale} />
+      <CeoAiHeader locale={locale} shell={shell} />
       <Suspense fallback={<CeoAiSkeleton />}>
         <CeoAiBody session={session} />
       </Suspense>
@@ -24,9 +24,9 @@ export function CeoAiTab({ session, locale }: { session: AuthSession; locale: Bi
   );
 }
 
-async function CeoAiHeader({ locale }: { locale: BizLocale }) {
+async function CeoAiHeader({ locale, shell }: { locale: BizLocale; shell: CeoShellData }) {
   const t = await getTranslations("components.ceo.aiAlerts");
-  return <CeoHeader subtitle={t("subtitle")} active="ai" locale={locale} />;
+  return <CeoHeader subtitle={t("subtitle")} active="ai" locale={locale} shell={shell} />;
 }
 
 async function CeoAiSkeleton() {

@@ -51,9 +51,12 @@ const SPEC_MENU: Record<V63Role, V63NavKey[][]> = {
   finppl: [["tasks", "attendance"], ["clients", "finance", "people"], ["company-hub", "chat", "notifications"]],
 };
 
+/** OGS-337: CEO V6.3 với quyền mặc định có khoá ceo.radar → được vào CEO Command Center (cờ do máy chủ tính — canUseCeoRadarUser). */
+const ctxOfRole = (role: V63Role) => ({ ceoRadarViewer: role === "ceo" });
+
 test("AC1: menu trái của từng vai trò đúng bảng mục 7 (thứ tự + nhóm) với quyền mặc định của vai trò", () => {
   for (const role of V63_ROLES) {
-    const menu = v63Menu(role, hasOf(role));
+    const menu = v63Menu(role, hasOf(role), {}, ctxOfRole(role));
     const groups: V63NavKey[][] = [];
     for (const item of menu) (groups[item.group] ??= []).push(item.key);
     assert.deepEqual(groups, SPEC_MENU[role], role);
@@ -70,7 +73,7 @@ test("AC2: dòng đầu là trang tổng quan của vai trò (W01 / W02 / W34 / 
     ppl: ["people-home", "/overview/people"],
   };
   for (const role of V63_BASE_ROLES) {
-    const menu = v63Menu(role, hasOf(role));
+    const menu = v63Menu(role, hasOf(role), {}, ctxOfRole(role));
     assert.equal(menu[0].key, expected[role][0], role);
     assert.equal(menu[0].href, expected[role][1], role);
     assert.equal(menu[0].overview, true);
@@ -261,12 +264,16 @@ test("trang tạm kiểm đúng quyền của mục menu (cùng 1 khoá ở menu
   }
 });
 
-test("OGS-188 AC1 / AC6: CEO Overview mở /ceo (menu trái + menu chính của thanh dưới), không còn trang tạm; Manager, Staff, Finance, People mở /ceo hoặc /ceo?tab=… → chặn", () => {
+test("OGS-188 / OGS-337 AC3: Tổng quan CEO mở /ceo; mục menu chỉ hiện khi được vào CEO Command Center (CEO V6.3 + ceo.radar); Manager, Staff, Finance, People mở /ceo hoặc /ceo?tab=… → chặn", () => {
   const def = V63_NAV["ceo-overview"];
   assert.equal(def.href, "/ceo");
   assert.equal(def.placeholder, undefined);
-  assert.deepEqual([...def.anyOf], ["ceo.overview", "ceo.view"]);
-  assert.equal(activeV63NavKey("/ceo", "?tab=ops", []), "ceo-overview");
+  assert.deepEqual([...def.anyOf], []);
+  assert.equal(def.ceoRadarViewer, true);
+  // Có mọi khoá (Admin / cấp tay ceo.view, ceo.overview) mà máy chủ không cho cờ ceoRadarViewer → không thấy mục.
+  assert.equal(v63Menu("ceo", () => true).some((i) => i.key === "ceo-overview"), false);
+  assert.equal(v63Menu("ceo", () => true, {}, { ceoRadarViewer: true }).some((i) => i.key === "ceo-overview"), true);
+  assert.equal(activeV63NavKey("/ceo", "?tab=cash", []), "ceo-overview");
   assert.equal(v63RouteGate("/overview/ceo"), null, "luật trang tạm đã bỏ");
   for (const role of ["mgr", "staff", "fin", "ppl"] as const) {
     assert.equal(v63Menu(role, hasOf(role)).some((i) => i.key === "ceo-overview"), false, role);
@@ -274,7 +281,8 @@ test("OGS-188 AC1 / AC6: CEO Overview mở /ceo (menu trái + menu chính của 
       assert.equal(allows(path, ctxOf(role)), false, `${role} ${path}`);
     }
   }
-  // Có 1 trong 2 quyền là qua (V6.3 CEO có cả hai).
+  // Luật đường dẫn (chặn sớm khi chuyển trang) giữ như cũ: có 1 trong 2 quyền là qua — OGS-337: chính trang /ceo chặn tiếp nếu không
+  // phải CEO V6.3 có khoá ceo.radar (ceo-access.test.ts); luật này còn để giữ quyền cũ của /ceo/process-templates.
   assert.equal(allows("/ceo", ctxOf("staff", { has: (p) => p === "ceo.overview" })), true);
   assert.equal(allows("/ceo", ctxOf("staff", { has: (p) => p === "ceo.view" })), true);
 });

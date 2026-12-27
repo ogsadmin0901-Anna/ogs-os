@@ -3,16 +3,15 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { KpiCard, MoneyText, SectionCard } from "@/components/os/os-ui";
 import { cn } from "@/lib/utils";
-import type { ApprovalItem } from "@/lib/approvals/approval-model";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
 import { formatOneDecimal } from "@/lib/ceo/ceo-goal-cards-model";
 import { CONTRACT_STATUS_CODE, isOneOf, ACCEPTED_CONTRACT_STATUSES } from "@/lib/finance/finance-catalog";
 import { OPS_CARDS, fmtYmd, isYear, opsHref, sumAmount, type OpsCard, type OpsQuery, type OpsRows, type OpsSummary } from "@/lib/ceo/ceo-ops-model";
 
-// Tab "Điều hành" của CEO Overview (OGS-190, V6.3 CEO · 02 — Mockup V6.3): 5 thẻ tiền theo Tháng + Trạng thái HĐ, dòng số hợp đồng khớp
-// bộ lọc, danh sách gốc của thẻ đang mở (dòng Tổng = số trên thẻ), khối Chờ CEO duyệt (cùng nguồn nút Chờ tôi duyệt — OGS-179) và ghi chú
-// công nợ kèm tổng quá hạn. Phần HIỂN THỊ thuần (không db) — trang /ceo nạp dữ liệu. Không có finance.view → không có số tiền nào.
+// Tab "Dòng tiền & Công nợ" của CEO Command Center (trước là "Điều hành" — OGS-190, V6.3 CEO · 02): 5 thẻ tiền theo Tháng + Trạng thái HĐ,
+// dòng số hợp đồng khớp bộ lọc, danh sách gốc của thẻ đang mở (dòng Tổng = số trên thẻ) và ghi chú công nợ kèm tổng quá hạn. OGS-337: khối
+// Chờ CEO duyệt chuyển thành hộp DÙNG CHUNG mọi tab (ceo-approvals-box.tsx). Phần HIỂN THỊ thuần (không db) — trang /ceo nạp dữ liệu. Không có finance.view → không có số tiền nào.
 
 export interface OpsMoney {
   summary: OpsSummary;
@@ -24,8 +23,6 @@ export interface OpsViewData {
   q: OpsQuery;
   /** null = người xem không có finance.view. */
   money: OpsMoney | null;
-  /** null = người xem không có hàng chờ duyệt (khối hiện "Chưa có"). */
-  approvals: { count: number; items: ApprovalItem[] } | null;
 }
 
 type Tr = ReturnType<typeof useTranslations>;
@@ -263,74 +260,6 @@ function OpsList({ q, list, locale, t }: { q: OpsQuery; list: OpsRows; locale: B
   );
 }
 
-// ---------- Chờ CEO duyệt ----------
-
-function Approvals({ data, t }: { data: OpsViewData["approvals"]; t: Tr }) {
-  const tKind = useTranslations("components.approvals.myApprovals");
-  return (
-    <SectionCard
-      id="ceo-ops-approvals"
-      title={t("approvals.tieuDe")}
-      subtitle={data ? t("approvals.phuDe", { count: data.count }) : undefined}
-    >
-      {!data ? (
-        <p className="py-4 text-center text-[13px] text-os-muted">{t("chuaCo")}</p>
-      ) : data.items.length === 0 ? (
-        <p className="py-4 text-center text-[13px] text-os-muted" data-screen-state="empty">
-          {t("approvals.trong")}
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] border-collapse text-[13px]" data-ceo-approvals={data.count}>
-            <thead>
-              <tr className="border-b border-os-line bg-os-soft text-left text-[12px] text-os-muted">
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {t("approvals.viec")}
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {t("approvals.tu")}
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  {t("approvals.loai")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((item) => {
-                const title = (
-                  <>
-                    {item.code && <span className="mr-1.5 font-mono text-[12px] text-os-muted">{item.code}</span>}
-                    {item.title}
-                  </>
-                );
-                return (
-                  <tr key={item.id} className="border-b border-os-line last:border-b-0 hover:bg-os-soft" data-approval-item={item.id}>
-                    <td className="px-3 py-2 align-top text-os-ink">
-                      {item.href ? (
-                        <Link href={item.href} className="font-medium hover:underline">
-                          {title}
-                        </Link>
-                      ) : (
-                        title
-                      )}
-                      {item.context && <span className="block text-[12px] text-os-muted">{item.context}</span>}
-                    </td>
-                    <td className="px-3 py-2 align-top text-os-ink">{item.submittedBy?.name ?? "—"}</td>
-                    <td className="px-3 py-2 align-top text-os-ink">
-                      {tKind(`nhom.${item.kind}`)}
-                      {item.kind === "task" && <span className="ml-1 text-[12px] text-os-muted">· {item.level === 1 ? tKind("capMot") : tKind("capCeo")}</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </SectionCard>
-  );
-}
-
 // ---------- Ghi chú công nợ ----------
 
 function DebtNote({ m, locale, t }: { m: OpsMoney | null; locale: BizLocale; t: Tr }) {
@@ -354,7 +283,7 @@ function DebtNote({ m, locale, t }: { m: OpsMoney | null; locale: BizLocale; t: 
   );
 }
 
-/** Toàn bộ tab Điều hành (dưới thanh lọc). */
+/** Toàn bộ tab Dòng tiền & Công nợ (dưới thanh lọc). */
 export function CeoOpsView({ data, locale }: { data: OpsViewData; locale: BizLocale }) {
   const t = useTranslations("components.ceo.ops");
   return (
@@ -369,10 +298,7 @@ export function CeoOpsView({ data, locale }: { data: OpsViewData; locale: BizLoc
           {t("canQuyenFinance")}
         </p>
       )}
-      <div className="grid grid-cols-1 gap-x-4 min-[1180px]:grid-cols-[2fr_1fr]">
-        <Approvals data={data.approvals} t={t} />
-        <DebtNote m={data.money} locale={locale} t={t} />
-      </div>
+      <DebtNote m={data.money} locale={locale} t={t} />
     </div>
   );
 }

@@ -38,6 +38,8 @@ export interface ShellNavInput {
   goalsViewer?: boolean;
   /** OGS-267 bổ sung: được xem Products (canViewProductsUser) — mục Sản phẩm của menu V6.3. Không truyền = không. */
   productsViewer?: boolean;
+  /** OGS-337: được vào CEO Command Center (canUseCeoRadarUser) — mục Tổng quan CEO của menu V6.3. Không truyền = không. */
+  ceoRadarViewer?: boolean;
   /** Cổng của menu cũ — chỉ dùng khi không có v63_role. */
   legacyAccess: AppNavAccess;
   spaces: readonly ShellSpace[];
@@ -68,6 +70,7 @@ export function buildShellNav(input: ShellNavInput): ShellNav {
   const navItems = v63Menu(v63Role, has, { clients }, {
     goalsViewer: input.goalsViewer === true,
     productsViewer: input.productsViewer === true,
+    ceoRadarViewer: input.ceoRadarViewer === true,
   }).map((i) => ({
     key: i.key,
     num: null,

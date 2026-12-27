@@ -91,6 +91,8 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
       "summary",
     ],
   },
+  // OGS-337: tên tab "CEO Radar" của CEO Command Center giữ đúng nguyên văn spec (tên khối OGS-303).
+  { prefix: "ceoGoals:tabs.radar", words: ["radar"] },
 ];
 
 function excelWord(key: string, word: string): boolean {
@@ -127,7 +129,8 @@ test("OGS-234 AC4: thêm 1 chữ tiếng Anh vào bất kỳ bộ từ điển r
 test("OGS-234 AC3: tab Tổng quan CEO bản VI đã Việt hoá, chữ Goals → Mục tiêu", () => {
   const ceo = DICTIONARIES.find((d) => d.name === "ceoGoals")!.vi;
   const tabs = ceo.tabs as MessageTree;
-  assert.equal(tabs.clients, "Tổng quan khách hàng");
+  // OGS-337: tên 7 tab theo spec CEO Command Center.
+  assert.equal(tabs.clients, "Danh mục khách hàng");
   assert.equal(tabs.tasks, "Hiệu suất công việc");
   assert.equal(tabs.ai, "Quản trị bằng AI");
   const year = ceo.yearCards as MessageTree;
