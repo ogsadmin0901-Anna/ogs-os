@@ -22,6 +22,7 @@ import {
   isPlanWorkspace,
   monthGrid,
   planRange,
+  planRangeShortTitle,
   rangeDays,
   type PlanCounts,
   type PlanFilters,
@@ -201,8 +202,14 @@ export function PlanStepper({
       <button type="button" aria-label={steps.next} title={steps.next} disabled={disabled} onClick={() => onStep(1)} className={stepButton} data-plan-next>
         <ChevronRight size={16} aria-hidden />
       </button>
-      <p className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${compact ? "flex-1" : ""}`} aria-live="polite" data-plan-title>
-        {planRangeTitle(view, anchor, locale)}
+      <p
+        className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${alwaysToday ? "tabular-nums" : ""} ${compact ? "flex-1" : ""}`}
+        aria-live="polite"
+        title={planRangeTitle(view, anchor, locale)}
+        data-plan-title
+      >
+        {/* V3: tiêu đề số ngắn (mockup "01/12 – 31/12 / 2026"), tên đầy đủ ở tooltip. */}
+        {alwaysToday ? planRangeShortTitle(view, anchor) : planRangeTitle(view, anchor, locale)}
       </p>
       {(alwaysToday || !isCurrent) && (
         <button

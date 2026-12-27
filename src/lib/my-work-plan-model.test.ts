@@ -17,6 +17,7 @@ import {
   planDayOf,
   planLoadOf,
   planRange,
+  planRangeShortTitle,
   planProgress,
   planStateFromParams,
   rangeInstants,
@@ -599,5 +600,17 @@ test("OGS-307: Tuần / Tháng — ô Tất cả giữ planCounts (không có nh
   for (const view of ["week", "month"] as const) {
     const opts = { view, anchor: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, now };
     assert.deepEqual(planCellCounts(list, opts), buildPlan(list, opts).counts, view);
+  }
+});
+
+test("OGS-318: planRangeShortTitle — tiêu đề kỳ ngắn dạng số theo mockup V3", () => {
+  assert.equal(planRangeShortTitle("day", "2026-12-27"), "27/12/2026");
+  assert.equal(planRangeShortTitle("month", "2026-12-19"), "01/12 – 31/12 / 2026");
+  const week = planRange("week", "2026-12-23");
+  assert.equal(planRangeShortTitle("week", "2026-12-23"), `${week.start.slice(8, 10)}/12 – ${week.end.slice(8, 10)}/12 / 2026`);
+  // Tuần vắt qua năm: ghi đủ năm 2 đầu.
+  const cross = planRange("week", "2026-12-31");
+  if (cross.start.slice(0, 4) !== cross.end.slice(0, 4)) {
+    assert.match(planRangeShortTitle("week", "2026-12-31"), /^\d\d\/12\/2026 – \d\d\/01\/2027$/);
   }
 });

@@ -103,6 +103,19 @@ export function planRange(view: PlanView, anchor: Ymd): PlanRange {
   return { start, end: addDays(start, daysInMonth(y, m) - 1) };
 }
 
+/**
+ * OGS-318 (Mockup V3): tiêu đề kỳ ngắn dạng số — Ngày "27/12/2026", Tuần / Tháng "01/12 – 31/12 / 2026"
+ * (khác năm: "28/12/2026 – 03/01/2027"). Không phụ thuộc ngôn ngữ, đủ ngắn để không bị cắt ở màn 1280px.
+ */
+export function planRangeShortTitle(view: PlanView, anchor: Ymd): string {
+  const { start, end } = planRange(view, anchor);
+  const dm = (d: Ymd) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  const year = (d: Ymd) => d.slice(0, 4);
+  if (start === end) return `${dm(start)}/${year(start)}`;
+  if (year(start) !== year(end)) return `${dm(start)}/${year(start)} – ${dm(end)}/${year(end)}`;
+  return `${dm(start)} – ${dm(end)} / ${year(start)}`;
+}
+
 /** Khoảng trước / sau (step = -1 / 1). Tháng: về ngày 1 của tháng kia. */
 export function shiftAnchor(view: PlanView, anchor: Ymd, step: number): Ymd {
   if (view === "day") return addDays(anchor, step);

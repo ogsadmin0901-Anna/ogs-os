@@ -213,7 +213,13 @@ export function GroupBySelect({ value, onChange }: { value: MyWorkGroupBy; onCha
         options={options}
         size="sm"
         aria-label={tBlocks("nhomTheo")}
-        triggerContent={<span className="truncate">{t("nhomTheoValue", { name: tBlocks(`kieu.${value}`) })}</span>}
+        triggerContent={
+          <>
+            <span className="min-w-0 flex-1 truncate text-left">{t("nhomTheoValue", { name: tBlocks(`kieu.${value}`) })}</span>
+            <ChevronDown size={14} aria-hidden className="shrink-0 text-slate-400" />
+          </>
+        }
+        triggerClassName="flex h-8 w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40"
       />
     </div>
   );
@@ -299,10 +305,13 @@ export function PrincipleCard() {
 // ---------- Bảng 1 dòng / việc ----------
 
 /** 7 cột cố định: ô tick · Tên việc · Brand · Status · Ưu tiên · Deadline · Mã task. Có PIC: thêm cột PIC sau Brand (Mã task vẫn cuối). */
-const GRID_7 = "grid grid-cols-[32px_minmax(200px,1fr)_130px_112px_64px_88px_96px] items-center gap-x-3";
-const GRID_8 = "grid grid-cols-[32px_minmax(200px,1fr)_130px_130px_112px_64px_88px_96px] items-center gap-x-3";
-/** Bề rộng tối thiểu = tổng cột + khoảng cách + lề — hẹp hơn thì cuộn ngang (không mất cột). */
-const TABLE_MIN = { 7: "min-w-[820px]", 8: "min-w-[960px]" } as const;
+const GRID_7 = "grid grid-cols-[28px_minmax(160px,1fr)_110px_104px_56px_84px_88px] items-center gap-x-2";
+const GRID_8 = "grid grid-cols-[28px_minmax(160px,1fr)_110px_120px_104px_56px_84px_88px] items-center gap-x-2";
+/**
+ * Bề rộng tối thiểu = tổng cột + khoảng cách + lề (px-3) — hẹp hơn thì cuộn ngang (không mất cột).
+ * 7 cột: 630 + 6×8 + 24 = 702px → vừa khung nội dung ở màn 1280px (≈728px).
+ */
+const TABLE_MIN = { 7: "min-w-[702px]", 8: "min-w-[830px]" } as const;
 
 const STATUS_TONE: Record<WorkItemStatus, string> = {
   TODO: "bg-slate-100 text-slate-700",
@@ -364,8 +373,9 @@ function HeaderRow({ withPic, grid }: { withPic: boolean; grid: string }) {
   const t = useTranslations("components.myTasks.workV3");
   return (
     <div role="row" className={cn(grid, "h-9 border-b border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500")}>
-      <span role="columnheader" className="sr-only">
-        {t("col.tick")}
+      {/* Ô tiêu đề phải nằm trong lưới (không sr-only chính ô) — chỉ ẩn chữ, nếu không các tiêu đề sau dồn lệch 1 cột. */}
+      <span role="columnheader">
+        <span className="sr-only">{t("col.tick")}</span>
       </span>
       <span role="columnheader">{t("col.ten")}</span>
       <span role="columnheader">{t("col.brand")}</span>
