@@ -10407,7 +10407,11 @@
         "blockedReason": "Lý do bị chặn: {reason}",
         "dealValueHint": "Giá trị dự kiến của thương vụ",
         "unassigned": "Chưa giao",
-        "moreActionsFor": "Thao tác khác cho {name}"
+        "moreActionsFor": "Thao tác khác cho {name}",
+        "moveUp": "Đưa {name} lên trên",
+        "moveDown": "Đưa {name} xuống dưới",
+        "moveUpShort": "Đưa lên",
+        "moveDownShort": "Đưa xuống"
       },
       "sprintEditDialog": {
         "saved": "Đã lưu sprint",

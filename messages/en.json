@@ -10407,7 +10407,11 @@
         "blockedReason": "Blocked reason: {reason}",
         "dealValueHint": "Expected deal value",
         "unassigned": "Unassigned",
-        "moreActionsFor": "More actions for {name}"
+        "moreActionsFor": "More actions for {name}",
+        "moveUp": "Move {name} up",
+        "moveDown": "Move {name} down",
+        "moveUpShort": "Move up",
+        "moveDownShort": "Move down"
       },
       "sprintEditDialog": {
         "saved": "Sprint saved",
