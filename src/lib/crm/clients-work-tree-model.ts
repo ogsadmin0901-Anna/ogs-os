@@ -29,6 +29,8 @@ export interface TreeRowExtras {
   typeName?: string | null;
   archived?: boolean;
   canDelete?: boolean;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm — nhãn "dời N lần" khi ≥ 1. */
+  rolloverCount?: number;
   /** OGS-311: "Đang chờ" (chỉ việc chính). Thiếu = không chờ. */
   waiting?: WorkWaiting | null;
 }

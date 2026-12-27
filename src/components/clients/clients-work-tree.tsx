@@ -306,6 +306,7 @@ function taskItem(row: WorkListRow, spaceId: string): TaskRowItem {
     typeName: task.typeName ?? null,
     archived: task.archived === true,
     canDelete: task.canDelete === true,
+    rolloverCount: task.rolloverCount ?? 0,
     waiting: task.waiting ?? null,
   };
 }
@@ -327,6 +328,7 @@ function subtaskItem(sub: TreeSubtask, parent: TaskRowItem): TaskRowItem {
     typeName: null,
     archived: sub.archived === true,
     canDelete: sub.canDelete === true,
+    rolloverCount: sub.rolloverCount ?? 0,
   };
 }
 

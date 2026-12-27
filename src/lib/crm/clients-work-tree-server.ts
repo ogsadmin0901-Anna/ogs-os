@@ -39,6 +39,7 @@ const TASK_SELECT = {
   priority: true,
   deadline: true,
   deadlineAt: true,
+  rolloverCount: true,
   spaceId: true,
   reporterId: true,
   area: true,
@@ -57,7 +58,7 @@ const TASK_SELECT = {
   parent: { select: { projectGroup: { select: { projectId: true } } } },
   subtasks: {
     orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-    select: { id: true, title: true, status: true, priority: true, deadline: true, reporterId: true, assignee: PERSON },
+    select: { id: true, title: true, status: true, priority: true, deadline: true, rolloverCount: true, reporterId: true, assignee: PERSON },
   },
 } satisfies Prisma.WorkItemSelect;
 
@@ -190,6 +191,7 @@ export async function loadClientsWorkTree(
       typeName: r.workItemType?.name ?? null,
       archived: flags.archived.items.has(r.id),
       canDelete: flags.deletable.items.has(r.id),
+      rolloverCount: r.rolloverCount,
       waiting: waitingOfRow(r),
       subtasks: r.subtasks.map((s, i) => ({
         id: s.id,
@@ -201,6 +203,7 @@ export async function loadClientsWorkTree(
         priority: s.priority,
         archived: flags.archived.subtasks.has(s.id),
         canDelete: flags.deletable.subtasks.has(s.id),
+        rolloverCount: s.rolloverCount,
       })),
     };
   });

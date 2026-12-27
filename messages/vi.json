@@ -13341,7 +13341,9 @@
       "sua": "Sửa",
       "daLuuTru": "Đã lưu trữ",
       "hienDaLuuTru": "Hiện việc đã lưu trữ",
-      "chuaGiao": "Chưa giao"
+      "chuaGiao": "Chưa giao",
+      "doiNLan": "dời {count} lần",
+      "doiNLanGoiY": "Việc chưa xong nên Ngày làm đã tự dời sang ngày mới {count} lần (Hạn chót không đổi)"
     },
     "workWaiting": {
       "tieuDe": "Đang chờ",

@@ -93,6 +93,7 @@ import type { WorkItemCompactContext } from "@/actions/work-items";
 import { HrFinFieldsSection } from "@/components/hr-fin/hr-fin-fields-section";
 import { SensitiveNumberWarning } from "@/components/hr-fin/sensitive-number-warning";
 import { isHrFinSpaceType, workStatusNamespace } from "@/lib/hr-fin/hr-fin-model";
+import { RolloverBadge } from "@/components/task-row/rollover-badge";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
 interface WorkItemType { id: string; name: string; icon: string; color: string }
@@ -111,6 +112,8 @@ interface Story extends TaskExtraValues {
   /** Mô tả rủi ro (EXC-1786) — null = chưa ghi (việc cũ gắn cờ từ bản 1). */
   riskNote?: string | null;
   deadline: Date | string | null;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm (startDate) — nhãn "dời N lần" cạnh ô Ngày làm khi ≥ 1. */
+  rolloverCount?: number;
   /** OGS-311: "Đang chờ" (getWorkItem) — thiếu = không chờ. */
   waitingForUserId?: string | null;
   waitingForName?: string | null;
@@ -1043,8 +1046,12 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
     "sys:startDate": {
       label: tr("startDate"),
       render: () => (
-        <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-          className="h-9 text-[13px]" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+            className="h-9 text-[13px]" />
+          {/* OGS-312: việc chưa xong đã tự dời Ngày làm N lần. */}
+          <RolloverBadge count={item.rolloverCount} />
+        </div>
       ),
       hasValue: () => !!startDate,
     },

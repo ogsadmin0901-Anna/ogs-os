@@ -1139,8 +1139,12 @@ model WorkItem {
   weeklyPlanItems ProjectWeeklyPlanItem[]
 
   // Epic-specific date range fields (used when workItemType is Epic)
-  startDate DateTime? @db.Date
-  endDate   DateTime? @db.Date
+  /// Epic: ngày bắt đầu. Story / Task: "Ngày làm" (ngày định làm, tách khỏi Deadline — OGS-312: việc chưa xong tự dời sang ngày mới).
+  startDate     DateTime? @db.Date
+  endDate       DateTime? @db.Date
+  /// OGS-312: số lần hệ thống TỰ DỜI Ngày làm (mỗi ngày mới +1, chỉ tăng, người sửa tay không tính). Nhãn "dời N lần" khi ≥ 1.
+  /// Luật: src/lib/work-rollover-model.ts · câu dời: src/lib/work-rollover.ts. SQL: prisma/sql/2026-12-27-ogs312-ngay-lam-tu-doi.sql.
+  rolloverCount Int       @default(0) @map("rollover_count")
   goalId    String?   @db.VarChar(30)
   goal      Goal?     @relation(fields: [goalId], references: [id], onDelete: SetNull)
 
@@ -1549,7 +1553,10 @@ model Subtask {
   progress      Int?
   points        Int            @default(0)
   taskNumber    Int? // sequential per space, shared with WorkItem
+  /// "Ngày làm" — OGS-312: việc con chưa xong tự dời sang ngày mới (rolloverCount +1).
   startDate     DateTime?      @db.Date
+  /// OGS-312: số lần hệ thống tự dời Ngày làm (như work_item.rolloverCount).
+  rolloverCount Int            @default(0) @map("rollover_count")
   deadline      DateTime?      @db.Date
   order         Int            @default(0)
   createdAt     DateTime       @default(now()) @db.Timestamptz()
