@@ -296,27 +296,28 @@ test("URL: đọc / ghi trạng thái màn, giữ ?view=tasks, bỏ khoá mặc 
 });
 
 test("localStorage: đọc lựa chọn đã lưu, phạm vi không còn quyền → Của tôi; URL thắng đã lưu", () => {
-  assert.deepEqual(parsePlanPrefs("rác", ["mine"]), { scope: "mine", view: "day", filters: DEFAULT_PLAN_FILTERS, groupBy: "space" });
+  assert.deepEqual(parsePlanPrefs("rác", ["mine"]), { scope: "mine", view: "day", filters: DEFAULT_PLAN_FILTERS, groupBy: "pic" });
   const saved = parsePlanPrefs({ scope: "team", view: "month", filters: { status: "done", priorities: ["P2", "P9"], workspace: "people" } }, ["mine", "team"]);
-  assert.deepEqual(saved, { scope: "team", view: "month", filters: { status: "done", priorities: ["P2"], workspace: "people" }, groupBy: "space" });
+  assert.deepEqual(saved, { scope: "team", view: "month", filters: { status: "done", priorities: ["P2"], workspace: "people" }, groupBy: "pic" });
   assert.equal(parsePlanPrefs({ scope: "team" }, ["mine"]).scope, "mine");
   const merged = mergePlanState({ view: "week", workspace: null }, saved, ["mine", "team"]);
-  assert.deepEqual(merged, { scope: "team", view: "week", filters: { status: "done", priorities: ["P2"], workspace: null }, groupBy: "space" });
+  assert.deepEqual(merged, { scope: "team", view: "week", filters: { status: "done", priorities: ["P2"], workspace: null }, groupBy: "pic" });
   assert.equal(mergePlanState({ scope: "company" }, saved, ["mine", "team"]).scope, "team");
 });
 
 test("OGS-309: Nhóm theo — URL ?groupBy= + trình duyệt; Khối mặc định không ghi; giá trị lạ → Khối; đổi kiểu giữ bộ lọc", () => {
   const filters = { status: "overdue" as const, priorities: ["P1" as const], workspace: "people" };
-  const written = writePlanParams(new URLSearchParams("view=tasks&group=project"), { view: "day", date: "2026-12-19", today: "2026-12-19", filters, scope: "team", groupBy: "pic" });
-  assert.equal(written.get("groupBy"), "pic");
+  const written = writePlanParams(new URLSearchParams("view=tasks&group=project"), { view: "day", date: "2026-12-19", today: "2026-12-19", filters, scope: "team", groupBy: "brand" });
+  assert.equal(written.get("groupBy"), "brand");
   // Khoá `group` của tab Team giữ nguyên.
   assert.equal(written.get("group"), "project");
-  assert.deepEqual(planStateFromParams((n) => written.get(n)), { view: "day", status: "overdue", priorities: ["P1"], workspace: "people", scope: "team", groupBy: "pic" });
-  const back = writePlanParams(written, { view: "day", date: "2026-12-19", today: "2026-12-19", filters, scope: "team", groupBy: "space" });
+  assert.deepEqual(planStateFromParams((n) => written.get(n)), { view: "day", status: "overdue", priorities: ["P1"], workspace: "people", scope: "team", groupBy: "brand" });
+  const back = writePlanParams(written, { view: "day", date: "2026-12-19", today: "2026-12-19", filters, scope: "team", groupBy: "pic" });
   assert.equal(back.has("groupBy"), false);
-  assert.deepEqual(planStateFromParams((n) => ({ groupBy: "brand" })[n as "groupBy"]), {});
+  assert.deepEqual(planStateFromParams((n) => ({ groupBy: "brandx" })[n as "groupBy"]), {});
+  assert.deepEqual(planStateFromParams((n) => ({ groupBy: "project" })[n as "groupBy"]), { groupBy: "project" });
   assert.equal(parsePlanPrefs({ groupBy: "client" }, ["mine"]).groupBy, "client");
-  assert.equal(parsePlanPrefs({ groupBy: "xyz" }, ["mine"]).groupBy, "space");
+  assert.equal(parsePlanPrefs({ groupBy: "xyz" }, ["mine"]).groupBy, "pic");
   const saved = parsePlanPrefs({ scope: "team", groupBy: "client", filters }, ["mine", "team"]);
   assert.equal(mergePlanState({ groupBy: "pic" }, saved, ["mine", "team"]).groupBy, "pic");
   const kept = mergePlanState({}, saved, ["mine", "team"]);

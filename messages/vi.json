@@ -47,7 +47,7 @@
           "lichCuaBanSuKien": "Lịch của bạn: sự kiện, lời mời và hạn chót công việc ở mọi không gian",
           "capNhatTienDoCong": "Cập nhật tiến độ công việc và báo cáo ngày ở một chỗ",
           "tienDoTuanCuaCa": "Tiến độ tuần của cả đội: ai đúng nhịp, ai có rủi ro, ai đang chậm",
-          "viecHanHomNayViec": "Việc hạn hôm nay, việc quá hạn và việc đang chờ bạn duyệt ở các không gian bạn tham gia",
+          "viecHanHomNayViec": "Một nơi để lên kế hoạch, thực thi và xử lý quyết định.",
           "tongQuan1SanPham": "Tổng quan 1 sản phẩm trong tuần: việc gì, ai làm, tiến độ tới đâu",
           "viecAgentDaLamXong": "Việc Agent đã làm xong phần mình và đang chờ bạn xử lý — việc chờ lâu nhất ở trên cùng",
           "khongTaiDuocTuanLam": "Không tải được tuần làm việc",
@@ -5099,7 +5099,7 @@
       },
       "myWorkSections": {
         "nhomViec": "Loại việc",
-        "tasks": "Việc của tôi",
+        "tasks": "Công việc",
         "ai": "AI cần tôi xử lý",
         "calendar": "Lịch",
         "kindTask": "Việc",
@@ -5277,9 +5277,12 @@
       "myWorkBlocks": {
         "nhomTheo": "Nhóm theo",
         "kieu": {
-          "space": "Khối",
           "pic": "PIC",
-          "client": "Brand/Client"
+          "brand": "Brand",
+          "client": "Khách",
+          "project": "Dự án",
+          "space": "Không gian",
+          "none": "Không nhóm"
         },
         "chuaGiao": "Chưa giao",
         "chuaGanKhach": "Chưa gắn khách",
@@ -5287,7 +5290,10 @@
         "daXongTong": "Đã xong {done} trên {total} việc",
         "quaHan": "{count} quá hạn",
         "thuGon": "Thu gọn {name}",
-        "moRong": "Mở {name}"
+        "moRong": "Mở {name}",
+        "chuaGanNhan": "Chưa gắn nhãn",
+        "khongThuocDuAn": "Không thuộc dự án",
+        "tatCaViec": "Tất cả việc"
       },
       "myWorkFilter": {
         "loc": "Lọc",
@@ -5305,6 +5311,73 @@
         "chipDevAgent": "Việc Dev/Agent: {name}",
         "chipNhomTheo": "Nhóm theo: {name}",
         "daXong": "Đã xong ({count})"
+      },
+      "workV3": {
+        "tabsAria": "Trang Công việc",
+        "tabCongViec": "Công việc",
+        "tabHopXuLy": "Hộp xử lý",
+        "viecMoi": "Việc mới",
+        "cardsAria": "Số liệu — bấm để lọc bảng",
+        "boLocThe": "Bấm lại để bỏ lọc",
+        "card": {
+          "open": "Chưa xong",
+          "overdue": "Quá hạn",
+          "waiting": "Đang chờ",
+          "done": "Hoàn thành"
+        },
+        "cardHint": {
+          "open": "Bao gồm việc đang chờ",
+          "overdue": "Theo deadline gốc",
+          "waiting": "Đang chờ bên khác",
+          "done": "Trong kỳ đang xem"
+        },
+        "dangTai": "Đang tải…",
+        "chuaTaiDuoc": "Chưa tải được",
+        "timViec": "Tìm tên việc, mã, nhãn…",
+        "timViecAria": "Tìm việc theo tên, mã, nhãn hàng, khách, dự án (không cần gõ dấu)",
+        "xoaTuKhoa": "Xoá từ khoá",
+        "nhomTheoValue": "Nhóm theo {name}",
+        "boLoc": "Bộ lọc",
+        "cheDoXem": "Chế độ xem",
+        "mode": {
+          "list": "Danh sách",
+          "calendar": "Lịch"
+        },
+        "tienDo": {
+          "day": "Tiến độ ngày",
+          "week": "Tiến độ tuần",
+          "month": "Tiến độ tháng"
+        },
+        "tienDoValue": "{done}/{total} · {percent}%",
+        "nguyenTacTieuDe": "Nguyên tắc mới",
+        "nguyenTacNoiDung": "Inbox dành cho việc cần quyết định. Danh sách công việc dành cho việc cần làm. Lịch là chế độ xem của cùng dữ liệu.",
+        "bangViec": "Bảng công việc",
+        "col": {
+          "tick": "Hoàn thành",
+          "ten": "Tên việc",
+          "brand": "Brand",
+          "pic": "PIC",
+          "status": "Status",
+          "uuTien": "Ưu tiên",
+          "deadline": "Deadline",
+          "ma": "Mã task"
+        },
+        "chuaGiao": "Chưa giao",
+        "quaHan": "Quá hạn",
+        "moViec": "Mở việc {code}",
+        "soViecKhoi": "{shown} việc hiển thị · {done} xong",
+        "chuaCoNgay": "Chưa có ngày",
+        "chuaGanNhan": "Chưa gắn nhãn",
+        "khongThuocDuAn": "Không thuộc dự án",
+        "tatCaViec": "Tất cả việc",
+        "inbox": {
+          "locAria": "Lọc Hộp xử lý",
+          "all": "Tất cả",
+          "approvals": "Chờ duyệt",
+          "ai": "AI cần xử lý",
+          "trongTieuDe": "Không có việc nào chờ bạn xử lý",
+          "trongGoiY": "Việc chờ bạn duyệt và việc AI cần bạn xử lý sẽ hiện ở đây."
+        }
       }
     },
     "notifications": {

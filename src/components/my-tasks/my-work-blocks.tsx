@@ -46,7 +46,7 @@ export function GroupByToggle({
       aria-label={t("nhomTheo")}
       onKeyDown={onKeyDown}
       data-my-tasks-group-by={value}
-      className={grid ? "grid grid-cols-3 gap-1.5" : "inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5"}
+      className={grid ? "grid grid-cols-3 gap-1.5" : "inline-flex shrink-0 flex-wrap rounded-lg border border-slate-200 bg-white p-0.5"}
     >
       {MY_WORK_GROUP_BYS.map((option) => {
         const selected = option === value;
@@ -113,6 +113,16 @@ function useBlockLabel(): (block: WorkBlock<unknown>) => { name: string; color: 
         return { name: block.name ?? "", color: block.customer ? clientColor(block.customer) : NEUTRAL_DOT };
       case "noCustomer":
         return { name: t("chuaGanKhach"), color: NEUTRAL_DOT };
+      // OGS-318: kiểu nhóm mới (điện thoại dùng chung khối).
+      case "brand":
+      case "project":
+        return { name: block.name ?? "", color: NEUTRAL_DOT };
+      case "noBrand":
+        return { name: t("chuaGanNhan"), color: NEUTRAL_DOT };
+      case "noProject":
+        return { name: t("khongThuocDuAn"), color: NEUTRAL_DOT };
+      case "all":
+        return { name: t("tatCaViec"), color: NEUTRAL_DOT };
     }
   };
 }

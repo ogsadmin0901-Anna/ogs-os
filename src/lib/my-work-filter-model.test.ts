@@ -10,7 +10,7 @@ import {
   type FilterPanelState,
 } from "./my-work-filter-model";
 
-const base: FilterPanelState = { priorities: [], waiting: false, kind: "people", groupBy: "space" };
+const base: FilterPanelState = { priorities: [], waiting: false, kind: "people", groupBy: "pic" };
 
 test("OGS-315: mặc định → số 0 (nút không hiện số)", () => {
   assert.equal(countFilterPanel(base), 0);
@@ -32,7 +32,7 @@ test("OGS-315: Ưu tiên chọn nhiều mức vẫn tính 1", () => {
 });
 
 test("OGS-315: Nhóm theo khác Khối tính 1; mục không hiện không đếm", () => {
-  assert.equal(countFilterPanel({ ...base, groupBy: "pic" }), 1);
+  assert.equal(countFilterPanel({ ...base, groupBy: "space" }), 1);
   assert.equal(countFilterPanel({ ...base, groupBy: null }), 0);
   assert.equal(countFilterPanel({ ...base, kind: null }), 0);
 });

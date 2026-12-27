@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
+import { CUSTOM_SELECT_MENU_SELECTOR } from "@/components/custom-select";
 import type { MyWorkGroupBy, PlanFilters } from "@/lib/my-work-plan-model";
 import { ASSIGNEE_KINDS, type AssigneeKind } from "@/lib/work-kind/work-kind-model";
 import { GroupByToggle } from "./my-work-blocks";
@@ -88,7 +89,7 @@ export function DevAgentToggle({
   );
 }
 
-function PanelSection({ label, children }: { label: string; children: ReactNode }) {
+export function PanelSection({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="space-y-1.5 py-2.5 first:pt-0">
       <h3 className="text-[12px] font-medium text-slate-500">{label}</h3>
@@ -108,10 +109,14 @@ export interface MyWorkFilterButtonProps {
   groupBy: { value: MyWorkGroupBy; onChange: (groupBy: MyWorkGroupBy) => void } | null;
   onReset: () => void;
   disabled?: boolean;
+  /** OGS-318: mục thêm ở đầu khung (vd Không gian — trang Công việc V3 bỏ cột Không gian bên trái). */
+  before?: ReactNode;
+  /** OGS-318: chữ trên nút (mặc định "Lọc"). */
+  label?: string;
 }
 
 /** Nút "Lọc (n)" + khung mở ra (máy tính). */
-export function MyWorkFilterButton({ count, filters, onFilters, kind, groupBy, onReset, disabled = false }: MyWorkFilterButtonProps) {
+export function MyWorkFilterButton({ count, filters, onFilters, kind, groupBy, onReset, disabled = false, before, label }: MyWorkFilterButtonProps) {
   const t = useTranslations("components.myTasks.myWorkFilter");
   const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
   const [open, setOpen] = useState(false);
@@ -122,6 +127,8 @@ export function MyWorkFilterButton({ count, filters, onFilters, kind, groupBy, o
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
+      // Menu của ô chọn trong khung (CustomSelect vẽ ra document.body) không tính là bấm ra ngoài.
+      if (e.target instanceof Element && e.target.closest(CUSTOM_SELECT_MENU_SELECTOR)) return;
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -146,7 +153,7 @@ export function MyWorkFilterButton({ count, filters, onFilters, kind, groupBy, o
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        aria-label={active ? t("locDangBat", { count }) : t("loc")}
+        aria-label={label ? (active ? `${label} (${count})` : label) : active ? t("locDangBat", { count }) : t("loc")}
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
         className={cn(
@@ -157,7 +164,7 @@ export function MyWorkFilterButton({ count, filters, onFilters, kind, groupBy, o
         data-my-work-filter-open
       >
         <SlidersHorizontal size={15} aria-hidden />
-        {t("loc")}
+        {label ?? t("loc")}
         {active && (
           <span
             aria-hidden
@@ -177,6 +184,7 @@ export function MyWorkFilterButton({ count, filters, onFilters, kind, groupBy, o
           data-my-work-filter-panel
         >
           <div className="divide-y divide-slate-100">
+            {before}
             <PanelSection label={t("uuTien")}>
               <PriorityToggles filters={filters} onChange={onFilters} />
             </PanelSection>

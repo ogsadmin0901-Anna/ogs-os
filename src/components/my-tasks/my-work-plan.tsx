@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Hourglass } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
@@ -125,15 +125,57 @@ export function PlanToolbar({
   );
 }
 
+/**
+ * OGS-318 (trang Công việc V3, máy tính): chỉ Ngày / Tuần / Tháng (không Focus) — đặt giữa thanh trên, khoảng trước / sau ở bên trái.
+ * ←/→ đổi lựa chọn, chỉ nút đang chọn nhận Tab.
+ */
+export function PeriodToggle({ value, onChange, disabled = false }: { value: PlanView; onChange: (view: PlanView) => void; disabled?: boolean }) {
+  const t = useTranslations("components.myTasks.myWorkPlan");
+  const labels = VIEW_LABEL(t);
+  const views: readonly PlanView[] = ["day", "week", "month"];
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (disabled || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    const next = views[(views.indexOf(value) + (e.key === "ArrowRight" ? 1 : -1) + views.length) % views.length];
+    onChange(next);
+    const group = e.currentTarget;
+    requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-plan-view="${next}"]`)?.focus());
+  };
+  return (
+    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5" data-period-toggle>
+      {views.map((option) => {
+        const selected = option === value;
+        return (
+          <button
+            key={option}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            tabIndex={selected ? 0 : -1}
+            data-plan-view={option}
+            disabled={disabled && !selected}
+            onClick={() => !selected && onChange(option)}
+            className={`inline-flex h-8 items-center justify-center rounded-md px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-60 ${FOCUS_RING} ${
+              selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            {labels[option]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Khoảng trước / sau + tiêu đề khoảng + nút về hôm nay (chế độ Ngày / Tuần / Tháng). */
-function PlanStepper({
+export function PlanStepper({
   view,
   anchor,
   today,
   disabled,
   onStep,
   onToday,
-  compact,
+  compact = false,
 }: {
   view: PlanView;
   anchor: Ymd;
@@ -141,7 +183,7 @@ function PlanStepper({
   disabled: boolean;
   onStep: (step: -1 | 1) => void;
   onToday: () => void;
-  compact: boolean;
+  compact?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myWorkPlan");
   const locale = useAppLocale();

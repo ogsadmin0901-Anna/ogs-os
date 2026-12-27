@@ -1,0 +1,628 @@
+"use client";
+
+import { useId, type KeyboardEvent, type ReactNode } from "react";
+import { ChevronDown, Lightbulb, Plus, Search, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import type { Priority, WorkItemStatus } from "@prisma/client";
+import { cn } from "@/lib/utils";
+import { getInitials } from "@/lib/initials";
+import { isClosedStatus } from "@/lib/work-item-status";
+import type { Ymd } from "@/lib/calendar-time";
+import type { MyWorkEntry } from "@/lib/my-work-types";
+import { MY_WORK_GROUP_BYS, isOverdueEntry, type MyWorkGroupBy, type PlanView } from "@/lib/my-work-plan-model";
+import { V3_CARDS, V3_MODES, type V3Block, type V3Card, type V3CardFilter, type V3Counts, type V3Mode } from "@/lib/my-work-v3-model";
+import { clientColor, ddmm, spaceColor } from "@/lib/my-work-space-model";
+import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
+import { CustomSelect } from "@/components/custom-select";
+import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
+import { useAppLocale } from "@/components/i18n/use-format";
+import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
+import { STATUS_LABEL, PRIORITY_LABEL, deadlineHint } from "./my-work-format";
+import { entryKey } from "./my-work-cards-model";
+import { TaskTick } from "./my-task-tick";
+import { useSpaceLabel } from "./my-work-spaces";
+
+// OGS-318 — các khối của trang Công việc V3 (máy tính): 2 tab Công việc · Hộp xử lý (+ nút Việc mới) · 4 thẻ số bấm để lọc · hàng công cụ
+// (ô tìm, Nhóm theo, nút Bộ lọc, Danh sách / Lịch) · tiến độ kỳ · bảng 1 dòng / việc đúng 7 cột (thêm cột PIC khi nhóm khác PIC) · thẻ
+// "Nguyên tắc mới" của cột trái. Dòng việc KHÔNG gắn nhãn nào (Mình tạo, FIN, Agent AI, Riêng tư, Quá hạn, Đang chờ…) — xem trong chi tiết
+// việc. Luật dữ liệu: src/lib/my-work-v3-model.ts.
+
+const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
+
+export type WorkPageSection = "tasks" | "inbox";
+
+// ---------- Tab + nút Việc mới ----------
+
+export function WorkPageTabs({
+  value,
+  onChange,
+  inboxCount,
+  onCreate,
+}: {
+  value: WorkPageSection;
+  onChange: (value: WorkPageSection) => void;
+  /** null = đang tải. */
+  inboxCount: number | null;
+  onCreate: () => void;
+}) {
+  const t = useTranslations("components.myTasks.workV3");
+  const tabs: WorkPageSection[] = ["tasks", "inbox"];
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const next = value === "tasks" ? "inbox" : "tasks";
+    onChange(next);
+    const group = e.currentTarget;
+    requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-work-tab="${next}"]`)?.focus());
+  };
+  return (
+    <div className="flex min-w-0 items-end justify-between gap-3" data-work-tabs-row>
+      <div role="tablist" aria-label={t("tabsAria")} onKeyDown={onKeyDown} className={cn(OS_TAB_BAR_CLASS, "inline-flex")}>
+        {tabs.map((tab) => {
+          const active = tab === value;
+          return (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              data-work-tab={tab}
+              onClick={() => !active && onChange(tab)}
+              className={cn(osTabClass(active), "min-h-10")}
+            >
+              {tab === "tasks" ? t("tabCongViec") : t("tabHopXuLy")}
+              {tab === "inbox" && (
+                <span
+                  className={cn(
+                    "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums",
+                    inboxCount ? "bg-os-primary text-white" : "bg-slate-100 text-slate-500",
+                  )}
+                  data-work-inbox-count
+                >
+                  {inboxCount ?? "…"}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        onClick={onCreate}
+        aria-haspopup="dialog"
+        className={cn(
+          "mb-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-os-primary px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-os-primary-hover",
+          FOCUS_RING,
+        )}
+        data-work-create
+      >
+        <Plus size={15} aria-hidden />
+        {t("viecMoi")}
+      </button>
+    </div>
+  );
+}
+
+// ---------- 4 thẻ số ----------
+
+const CARD_TONE: Record<V3Card, string> = {
+  open: "text-slate-900",
+  overdue: "text-red-600",
+  waiting: "text-amber-600",
+  done: "text-emerald-600",
+};
+
+export function WorkCards({
+  counts,
+  value,
+  load,
+  onChange,
+}: {
+  counts: V3Counts;
+  value: V3CardFilter;
+  load: "ready" | "loading" | "error";
+  onChange: (value: V3CardFilter) => void;
+}) {
+  const t = useTranslations("components.myTasks.workV3");
+  return (
+    <div role="group" aria-label={t("cardsAria")} className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-work-cards>
+      {V3_CARDS.map((card) => {
+        const active = card === value;
+        return (
+          <button
+            key={card}
+            type="button"
+            aria-pressed={active}
+            title={active ? t("boLocThe") : undefined}
+            onClick={() => onChange(active ? "all" : card)}
+            data-work-card={card}
+            className={cn(
+              "flex min-w-0 flex-col rounded-xl border bg-white px-4 py-3 text-left transition-colors",
+              FOCUS_RING,
+              active ? "border-os-primary ring-2 ring-os-primary/20" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50",
+            )}
+          >
+            <span className="text-[12px] font-semibold text-slate-600">{t(`card.${card}`)}</span>
+            <span className={cn("mt-0.5 text-[24px] font-semibold leading-tight tabular-nums", CARD_TONE[card])} data-work-card-count={card}>
+              {load === "loading" ? (
+                <>
+                  <span className="inline-block h-6 w-8 animate-pulse rounded bg-slate-100 align-middle" aria-hidden />
+                  <span className="sr-only">{t("dangTai")}</span>
+                </>
+              ) : load === "error" ? (
+                <span aria-label={t("chuaTaiDuoc")}>—</span>
+              ) : (
+                counts[card]
+              )}
+            </span>
+            <span className="mt-0.5 truncate text-[12px] text-slate-500">{t(`cardHint.${card}`)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------- Hàng công cụ ----------
+
+export function WorkSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useTranslations("components.myTasks.workV3");
+  return (
+    <div className="relative w-[280px] min-w-0 max-w-full" data-work-search>
+      <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={t("timViec")}
+        aria-label={t("timViecAria")}
+        maxLength={100}
+        className={cn(
+          "h-9 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-8 pr-9 text-[13px] text-slate-800 placeholder:text-slate-400 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
+          FOCUS_RING,
+        )}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label={t("xoaTuKhoa")}
+          title={t("xoaTuKhoa")}
+          className={cn("absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:text-slate-700", FOCUS_RING)}
+        >
+          <X size={14} aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function GroupBySelect({ value, onChange }: { value: MyWorkGroupBy; onChange: (value: MyWorkGroupBy) => void }) {
+  const t = useTranslations("components.myTasks.workV3");
+  const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
+  const options = MY_WORK_GROUP_BYS.map((g) => ({ value: g, label: tBlocks(`kieu.${g}`) }));
+  return (
+    <div className="w-[190px] min-w-0" data-work-group-by={value}>
+      <CustomSelect
+        value={value}
+        onChange={(v) => {
+          const next = MY_WORK_GROUP_BYS.find((g) => g === v);
+          if (next) onChange(next);
+        }}
+        options={options}
+        size="sm"
+        aria-label={tBlocks("nhomTheo")}
+        triggerContent={<span className="truncate">{t("nhomTheoValue", { name: tBlocks(`kieu.${value}`) })}</span>}
+      />
+    </div>
+  );
+}
+
+export function WorkModeSwitch({ value, onChange }: { value: V3Mode; onChange: (value: V3Mode) => void }) {
+  const t = useTranslations("components.myTasks.workV3");
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const i = V3_MODES.indexOf(value);
+    const next = V3_MODES[(i + (e.key === "ArrowRight" ? 1 : -1) + V3_MODES.length) % V3_MODES.length];
+    onChange(next);
+    const group = e.currentTarget;
+    requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-work-mode="${next}"]`)?.focus());
+  };
+  return (
+    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+      {V3_MODES.map((mode) => {
+        const selected = mode === value;
+        return (
+          <button
+            key={mode}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            tabIndex={selected ? 0 : -1}
+            data-work-mode={mode}
+            onClick={() => !selected && onChange(mode)}
+            className={cn(
+              "inline-flex h-8 items-center rounded-md px-3 text-[13px] font-semibold transition-colors",
+              FOCUS_RING,
+              selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
+            )}
+          >
+            {t(`mode.${mode}`)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------- Tiến độ ----------
+
+export function WorkProgress({ view, progress, load }: { view: PlanView; progress: { done: number; total: number; percent: number }; load: "ready" | "loading" | "error" }) {
+  const t = useTranslations("components.myTasks.workV3");
+  if (load !== "ready") return null;
+  const label = t(`tienDo.${view}`);
+  return (
+    <div className="flex items-center gap-3" data-work-progress>
+      <span className="shrink-0 text-[12px] font-semibold text-slate-600">{label}</span>
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={progress.total}
+        aria-valuenow={progress.done}
+        className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100"
+      >
+        <div className="h-full rounded-full bg-os-primary transition-[width]" style={{ width: `${progress.percent}%` }} />
+      </div>
+      <span className="shrink-0 text-[12px] tabular-nums text-slate-600">{t("tienDoValue", { done: progress.done, total: progress.total, percent: progress.percent })}</span>
+    </div>
+  );
+}
+
+// ---------- Thẻ "Nguyên tắc mới" (cột trái) ----------
+
+export function PrincipleCard() {
+  const t = useTranslations("components.myTasks.workV3");
+  return (
+    <aside className="rounded-xl border border-dashed border-slate-300 bg-white px-3.5 py-3" data-work-principle>
+      <p className="flex items-center gap-1.5 text-[12px] font-semibold text-os-primary">
+        <Lightbulb size={14} aria-hidden />
+        {t("nguyenTacTieuDe")}
+      </p>
+      <p className="mt-1 text-[12px] leading-relaxed text-slate-600">{t("nguyenTacNoiDung")}</p>
+    </aside>
+  );
+}
+
+// ---------- Bảng 1 dòng / việc ----------
+
+/** 7 cột cố định: ô tick · Tên việc · Brand · Status · Ưu tiên · Deadline · Mã task. Có PIC: thêm cột PIC sau Brand (Mã task vẫn cuối). */
+const GRID_7 = "grid grid-cols-[32px_minmax(200px,1fr)_130px_112px_64px_88px_96px] items-center gap-x-3";
+const GRID_8 = "grid grid-cols-[32px_minmax(200px,1fr)_130px_130px_112px_64px_88px_96px] items-center gap-x-3";
+/** Bề rộng tối thiểu = tổng cột + khoảng cách + lề — hẹp hơn thì cuộn ngang (không mất cột). */
+const TABLE_MIN = { 7: "min-w-[820px]", 8: "min-w-[960px]" } as const;
+
+const STATUS_TONE: Record<WorkItemStatus, string> = {
+  TODO: "bg-slate-100 text-slate-700",
+  IN_PROGRESS: "bg-blue-50 text-blue-700",
+  BLOCKED: "bg-amber-50 text-amber-800",
+  IN_REVIEW: "bg-violet-50 text-violet-700",
+  DONE: "bg-emerald-50 text-emerald-700",
+  CANCELLED: "bg-slate-50 text-slate-500",
+};
+
+const PRIORITY_META: Record<Priority, { code: string; dot: string }> = {
+  CRITICAL: { code: "P0", dot: "bg-red-500" },
+  HIGH: { code: "P1", dot: "bg-amber-400" },
+  MEDIUM: { code: "P2", dot: "bg-slate-400" },
+  LOW: { code: "P3", dot: "bg-slate-200" },
+};
+
+const NEUTRAL = "#94A3B8";
+
+/** Tên + biểu tượng đầu khối (PIC: avatar chữ tắt; khác: chấm màu). */
+function useBlockHead(): (block: V3Block<MyWorkEntry>) => { name: string; avatar: string | null; color: string } {
+  const t = useTranslations("components.myTasks.workV3");
+  const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
+  const spaceLabel = useSpaceLabel();
+  return (block) => {
+    switch (block.kind) {
+      case "person":
+        return { name: block.viewer ? tBlocks("tenBan", { name: block.name ?? "" }) : (block.name ?? ""), avatar: getInitials(block.name), color: NEUTRAL };
+      case "unassigned":
+        return { name: tBlocks("chuaGiao"), avatar: "?", color: NEUTRAL };
+      case "customer":
+        return { name: block.name ?? "", avatar: null, color: block.customer ? clientColor(block.customer) : NEUTRAL };
+      case "noCustomer":
+        return { name: tBlocks("chuaGanKhach"), avatar: null, color: NEUTRAL };
+      case "brand":
+      case "project":
+        return { name: block.name ?? "", avatar: null, color: NEUTRAL };
+      case "noBrand":
+        return { name: t("chuaGanNhan"), avatar: null, color: NEUTRAL };
+      case "noProject":
+        return { name: t("khongThuocDuAn"), avatar: null, color: NEUTRAL };
+      case "space": {
+        const key = block.space?.key ?? "ai_os";
+        const workspace = (block.space?.workspace ?? "ai_os") as WorkWorkspaceValue;
+        return { name: spaceLabel({ key, workspace, customer: null }), avatar: null, color: spaceColor(key) };
+      }
+      case "noDate":
+        return { name: t("chuaCoNgay"), avatar: getInitials(t("chuaCoNgay")), color: NEUTRAL };
+      case "all":
+        return { name: t("tatCaViec"), avatar: null, color: NEUTRAL };
+    }
+  };
+}
+
+function HeaderRow({ withPic, grid }: { withPic: boolean; grid: string }) {
+  const t = useTranslations("components.myTasks.workV3");
+  return (
+    <div role="row" className={cn(grid, "h-9 border-b border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500")}>
+      <span role="columnheader" className="sr-only">
+        {t("col.tick")}
+      </span>
+      <span role="columnheader">{t("col.ten")}</span>
+      <span role="columnheader">{t("col.brand")}</span>
+      {withPic && <span role="columnheader">{t("col.pic")}</span>}
+      <span role="columnheader">{t("col.status")}</span>
+      <span role="columnheader">{t("col.uuTien")}</span>
+      <span role="columnheader">{t("col.deadline")}</span>
+      <span role="columnheader" className="text-right">
+        {t("col.ma")}
+      </span>
+    </div>
+  );
+}
+
+function TaskRow({
+  entry,
+  withPic,
+  grid,
+  today,
+  now,
+  active,
+  onOpen,
+  complete,
+}: {
+  entry: MyWorkEntry;
+  withPic: boolean;
+  grid: string;
+  today: Ymd;
+  now: Date;
+  active: boolean;
+  onOpen: (entry: MyWorkEntry) => void;
+  complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+}) {
+  const t = useTranslations("components.myTasks.workV3");
+  const tFormat = useTranslations("components.myTasks.myWorkFormat");
+  const locale = useAppLocale();
+  const closed = isClosedStatus(entry.status);
+  const overdue = isOverdueEntry(entry, now);
+  const brand = entry.brand?.name ?? null;
+  const fallbackClient = brand ? null : (entry.customer?.name ?? null);
+  const priority = PRIORITY_META[entry.priority];
+  const dash = <span className="text-slate-300">—</span>;
+  const open = () => onOpen(entry);
+  return (
+    <div
+      role="row"
+      data-work-row={entry.kind}
+      data-task-id={entry.id}
+      className={cn(grid, "h-11 border-b border-slate-100 px-3 text-[13px] transition-colors last:border-b-0 hover:bg-slate-50", active && "bg-os-soft")}
+    >
+      <span role="cell" className="flex items-center">
+        <TaskTick entry={entry} handlers={complete?.(entry)} />
+      </span>
+      <span role="cell" className="min-w-0">
+        <button
+          type="button"
+          onClick={open}
+          aria-haspopup="dialog"
+          title={entry.title}
+          className={cn("block max-w-full truncate rounded text-left font-medium", FOCUS_RING, closed ? "text-slate-400 line-through decoration-slate-300" : "text-slate-800 hover:text-os-primary")}
+          data-work-row-title
+        >
+          {entry.title}
+        </button>
+      </span>
+      <span role="cell" className="min-w-0 truncate text-slate-700" title={brand ?? fallbackClient ?? undefined} data-work-row-brand>
+        {brand ?? (fallbackClient ? <span className="text-slate-500">{fallbackClient}</span> : dash)}
+      </span>
+      {withPic && (
+        <span role="cell" className="min-w-0 truncate text-slate-700" title={entry.assignee?.name} data-work-row-pic>
+          {entry.assignee?.name ?? <span className="text-slate-400">{t("chuaGiao")}</span>}
+        </span>
+      )}
+      <span role="cell" className="min-w-0">
+        <span className={cn("inline-flex h-6 max-w-full items-center truncate rounded-md px-2 text-[12px] font-medium", STATUS_TONE[entry.status])} data-work-row-status={entry.status}>
+          {STATUS_LABEL(tFormat)[entry.status]}
+        </span>
+      </span>
+      <span role="cell" className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700" title={PRIORITY_LABEL(tFormat)[entry.priority]} data-work-row-priority={priority.code}>
+        <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", priority.dot)} />
+        {priority.code}
+      </span>
+      <span
+        role="cell"
+        className={cn("whitespace-nowrap text-[12px] tabular-nums", overdue ? "font-semibold text-red-600" : "text-slate-600")}
+        title={entry.deadline ? deadlineHint(tFormat, entry, today, locale) : undefined}
+        data-work-row-deadline={overdue ? "overdue" : undefined}
+      >
+        {entry.deadline ? (
+          <>
+            {[ddmm(entry.deadline), entry.deadlineTime].filter(Boolean).join(" ")}
+            {overdue && (
+              <span className="ml-1" aria-label={t("quaHan")}>
+                !
+              </span>
+            )}
+          </>
+        ) : (
+          dash
+        )}
+      </span>
+      <span role="cell" className="min-w-0 text-right">
+        {entry.key ? (
+          <button
+            type="button"
+            onClick={open}
+            aria-label={t("moViec", { code: entry.key })}
+            className={cn("max-w-full truncate rounded font-mono text-[12px] font-semibold text-slate-500 hover:text-os-primary hover:underline", FOCUS_RING)}
+            data-work-row-code
+          >
+            {entry.key}
+          </button>
+        ) : (
+          dash
+        )}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Bảng việc: 1 hàng tiêu đề cột + các khối (đầu khối: mũi tên thu gọn · avatar / chấm · tên · "N việc hiển thị · M xong"). Khối "all"
+ * (Không nhóm) không có đầu khối. Rộng hẹp → cuộn ngang, không mất cột.
+ */
+export function WorkTable({
+  blocks,
+  withPic,
+  collapsed,
+  onToggle,
+  today,
+  now,
+  activeKey,
+  onOpen,
+  complete,
+}: {
+  blocks: readonly V3Block<MyWorkEntry>[];
+  withPic: boolean;
+  collapsed: ReadonlySet<string>;
+  onToggle: (key: string) => void;
+  today: Ymd;
+  now: Date;
+  activeKey: string | null;
+  onOpen: (entry: MyWorkEntry) => void;
+  complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+}) {
+  const t = useTranslations("components.myTasks.workV3");
+  const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
+  const headOf = useBlockHead();
+  const idPrefix = useId();
+  const grid = withPic ? GRID_8 : GRID_7;
+  return (
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" data-work-table>
+      <div role="table" aria-label={t("bangViec")} className={withPic ? TABLE_MIN[8] : TABLE_MIN[7]}>
+        <div role="rowgroup">
+          <HeaderRow withPic={withPic} grid={grid} />
+        </div>
+        {blocks.map((block) => {
+          const rows = (
+            <>
+              {block.rows.map((entry) => (
+                <TaskRow
+                  key={entryKey(entry)}
+                  entry={entry}
+                  withPic={withPic}
+                  grid={grid}
+                  today={today}
+                  now={now}
+                  active={activeKey === entryKey(entry)}
+                  onOpen={onOpen}
+                  complete={complete}
+                />
+              ))}
+            </>
+          );
+          if (block.kind === "all") {
+            return (
+              <div role="rowgroup" key={block.key} data-work-block="all">
+                {rows}
+              </div>
+            );
+          }
+          const head = headOf(block);
+          const open = !collapsed.has(block.key);
+          const bodyId = `${idPrefix}-${block.key.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+          return (
+            <div role="rowgroup" key={block.key} aria-label={head.name} data-work-block={block.key} data-work-block-kind={block.kind}>
+              <div role="row" className="border-b border-slate-200 bg-slate-50/70">
+                <span role="cell" className="block">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={bodyId}
+                    onClick={() => onToggle(block.key)}
+                    title={open ? tBlocks("thuGon", { name: head.name }) : tBlocks("moRong", { name: head.name })}
+                    className={cn("flex h-11 w-full min-w-0 items-center gap-2 px-3 text-left hover:bg-slate-100", FOCUS_RING)}
+                    data-work-block-toggle
+                  >
+                    <ChevronDown size={15} aria-hidden className={cn("shrink-0 text-slate-500 transition-transform", open ? "" : "-rotate-90")} />
+                    {head.avatar ? (
+                      <span aria-hidden className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-os-soft text-[10px] font-bold text-os-primary">
+                        {head.avatar}
+                      </span>
+                    ) : (
+                      <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: head.color }} />
+                    )}
+                    <span className="min-w-0 truncate text-[13px] font-semibold text-slate-800">{head.name}</span>
+                    <span className="ml-auto shrink-0 text-[12px] tabular-nums text-slate-500" data-work-block-count>
+                      {t("soViecKhoi", { shown: block.rows.length, done: block.done })}
+                    </span>
+                  </button>
+                </span>
+              </div>
+              {open && <div id={bodyId}>{rows}</div>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Hộp xử lý: bộ lọc ----------
+
+export type InboxFilter = "all" | "approvals" | "ai";
+const INBOX_FILTERS: readonly InboxFilter[] = ["all", "approvals", "ai"];
+
+export function InboxFilterChips({ value, onChange, counts }: { value: InboxFilter; onChange: (value: InboxFilter) => void; counts: Record<InboxFilter, number | null> }) {
+  const t = useTranslations("components.myTasks.workV3");
+  return (
+    <div role="radiogroup" aria-label={t("inbox.locAria")} className="flex flex-wrap gap-2" data-inbox-filter={value}>
+      {INBOX_FILTERS.map((f) => {
+        const selected = f === value;
+        return (
+          <button
+            key={f}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => !selected && onChange(f)}
+            data-inbox-filter-option={f}
+            className={cn(
+              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors",
+              FOCUS_RING,
+              selected ? "border-os-primary bg-os-soft text-os-primary" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+            )}
+          >
+            {t(`inbox.${f}`)}
+            <span className="tabular-nums text-[12px] opacity-80">{counts[f] ?? "…"}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function InboxSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{title}</h3>
+      {children}
+    </section>
+  );
+}

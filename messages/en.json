@@ -47,7 +47,7 @@
           "lichCuaBanSuKien": "Your calendar: events, invitations and task deadlines across all spaces",
           "capNhatTienDoCong": "Update task progress and daily reports in one place",
           "tienDoTuanCuaCa": "The whole team's weekly progress: who is on pace, who is at risk, who is behind",
-          "viecHanHomNayViec": "Tasks due today, overdue tasks and tasks awaiting your review in the spaces you belong to",
+          "viecHanHomNayViec": "One place to plan, execute and handle decisions.",
           "tongQuan1SanPham": "One product's week at a glance: what tasks, who is on them, how far along",
           "viecAgentDaLamXong": "Tasks the Agent has finished its part of and are waiting for you — longest waiting first",
           "khongTaiDuocTuanLam": "Couldn't load the work week",
@@ -5099,7 +5099,7 @@
       },
       "myWorkSections": {
         "nhomViec": "Work type",
-        "tasks": "My tasks",
+        "tasks": "Tasks",
         "ai": "AI needs me",
         "calendar": "Calendar",
         "kindTask": "Task",
@@ -5277,9 +5277,12 @@
       "myWorkBlocks": {
         "nhomTheo": "Group by",
         "kieu": {
-          "space": "Area",
           "pic": "PIC",
-          "client": "Brand/Client"
+          "brand": "Brand",
+          "client": "Client",
+          "project": "Project",
+          "space": "Space",
+          "none": "No grouping"
         },
         "chuaGiao": "Unassigned",
         "chuaGanKhach": "No client",
@@ -5287,7 +5290,10 @@
         "daXongTong": "{done} of {total} tasks done",
         "quaHan": "{count} overdue",
         "thuGon": "Collapse {name}",
-        "moRong": "Expand {name}"
+        "moRong": "Expand {name}",
+        "chuaGanNhan": "No brand",
+        "khongThuocDuAn": "No project",
+        "tatCaViec": "All tasks"
       },
       "myWorkFilter": {
         "loc": "Filter",
@@ -5305,6 +5311,73 @@
         "chipDevAgent": "Dev/Agent work: {name}",
         "chipNhomTheo": "Group by: {name}",
         "daXong": "Done ({count})"
+      },
+      "workV3": {
+        "tabsAria": "Tasks page",
+        "tabCongViec": "Tasks",
+        "tabHopXuLy": "Action inbox",
+        "viecMoi": "New task",
+        "cardsAria": "Numbers — click to filter the table",
+        "boLocThe": "Click again to clear the filter",
+        "card": {
+          "open": "Not done",
+          "overdue": "Overdue",
+          "waiting": "Waiting",
+          "done": "Done"
+        },
+        "cardHint": {
+          "open": "Includes waiting tasks",
+          "overdue": "By original deadline",
+          "waiting": "Waiting on others",
+          "done": "In the selected period"
+        },
+        "dangTai": "Loading…",
+        "chuaTaiDuoc": "Not loaded",
+        "timViec": "Search name, code, brand…",
+        "timViecAria": "Search tasks by name, code, brand, client, project (accents optional)",
+        "xoaTuKhoa": "Clear search",
+        "nhomTheoValue": "Group by {name}",
+        "boLoc": "Filters",
+        "cheDoXem": "View",
+        "mode": {
+          "list": "List",
+          "calendar": "Calendar"
+        },
+        "tienDo": {
+          "day": "Daily progress",
+          "week": "Weekly progress",
+          "month": "Monthly progress"
+        },
+        "tienDoValue": "{done}/{total} · {percent}%",
+        "nguyenTacTieuDe": "New principle",
+        "nguyenTacNoiDung": "The inbox is for decisions. The task list is for work to do. The calendar is another view of the same data.",
+        "bangViec": "Task table",
+        "col": {
+          "tick": "Done",
+          "ten": "Task",
+          "brand": "Brand",
+          "pic": "PIC",
+          "status": "Status",
+          "uuTien": "Priority",
+          "deadline": "Deadline",
+          "ma": "Task code"
+        },
+        "chuaGiao": "Unassigned",
+        "quaHan": "Overdue",
+        "moViec": "Open task {code}",
+        "soViecKhoi": "{shown} shown · {done} done",
+        "chuaCoNgay": "No date",
+        "chuaGanNhan": "No brand",
+        "khongThuocDuAn": "No project",
+        "tatCaViec": "All tasks",
+        "inbox": {
+          "locAria": "Filter action inbox",
+          "all": "All",
+          "approvals": "Awaiting approval",
+          "ai": "AI needs action",
+          "trongTieuDe": "Nothing waiting for you",
+          "trongGoiY": "Items waiting for your approval and AI work that needs you will show up here."
+        }
       }
     },
     "notifications": {

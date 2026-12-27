@@ -257,7 +257,8 @@ const dbDay = (ymd: Ymd): Date => new Date(`${ymd}T00:00:00.000Z`);
 /**
  * Các "cửa sổ" ngày của kế hoạch (OGS-173) — tập RỘNG hơn khoảng đang xem; my-work-plan-model.ts lọc đúng luật ở sau:
  * hạn trong khoảng (mọi trạng thái) · đã đóng, cập nhật cuối trong khoảng (≈ ngày hoàn thành) · chưa xong hạn 7 ngày tới (cột phải) ·
- * Ngày của hôm nay: chưa xong đã quá hạn · Ngày: chưa xong chưa có hạn (nhóm "Chưa có hạn").
+ * Ngày của hôm nay: chưa xong đã quá hạn · chưa xong chưa có hạn (nhóm "Chưa có hạn" — OGS-318: mọi chế độ, khối "Chưa có ngày" của
+ * trang Công việc V3) · OGS-318: chưa xong có Ngày làm trong khoảng (V3 xếp việc theo Ngày làm; luật hiện ở my-work-v3-model.ts).
  */
 interface PlanWindows {
   range: { start: Ymd; end: Ymd };
@@ -280,7 +281,8 @@ function planWindows(plan: NonNullable<MyWorkQuery["plan"]>, today: Ymd): PlanWi
     closedTo: to,
     today,
     overdue: plan.view === "day" && range.start === today,
-    noDeadline: plan.view === "day",
+    // OGS-318: mọi chế độ (Tuần / Tháng cũng có khối "Chưa có ngày"). Kế hoạch cũ / GET /api/v1/tasks vẫn chỉ xếp nhóm này ở Ngày.
+    noDeadline: true,
     list: plan.view === "day" && range.start === today,
     listClosedFrom: vnInstant(addDays(today, -LIST_CLOSED_DAYS), 0),
   };
@@ -306,6 +308,8 @@ function itemWindowWhere(w: PlanWindows): Prisma.WorkItemWhereInput {
     { status: CLOSED_IN, updatedAt: { gte: w.closedFrom, lt: w.closedTo } },
   ];
   if (w.noDeadline) or.push({ status: OPEN, deadline: null });
+  // OGS-318: việc chưa xong có Ngày làm trong khoảng (hạn ở ngoài khoảng).
+  or.push({ status: OPEN, startDate: { gte: dbDay(w.range.start), lte: dbDay(w.range.end) } });
   if (w.list) or.push({ status: OPEN }, { status: CLOSED_IN, updatedAt: { gte: w.listClosedFrom } });
   return { OR: or };
 }
@@ -321,6 +325,7 @@ function subtaskWindowWhere(w: PlanWindows): Prisma.SubtaskWhereInput {
     { status: CLOSED_IN, updatedAt: { gte: w.closedFrom, lt: w.closedTo } },
   ];
   if (w.noDeadline) or.push({ status: OPEN, deadline: null, workItem: { deadline: null } });
+  or.push({ status: OPEN, startDate: { gte: dbDay(w.range.start), lte: dbDay(w.range.end) } });
   if (w.list) or.push({ status: OPEN }, { status: CLOSED_IN, updatedAt: { gte: w.listClosedFrom } });
   return { OR: or };
 }
