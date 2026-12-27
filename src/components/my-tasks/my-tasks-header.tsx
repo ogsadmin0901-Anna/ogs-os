@@ -79,6 +79,8 @@ interface HeaderProps {
   canApprove?: boolean;
   /** OGS-189: nút "+ Việc mới" (form nhanh). */
   onCreate?: () => void;
+  /** OGS-309: nút "Nhóm theo" — cạnh nút phạm vi (màn cha quyết khi nào hiện). */
+  groupBy?: ReactNode;
 }
 
 /** Nút "+ Việc mới" (OGS-189) — đầu màn Việc của tôi, cạnh "Chờ tôi duyệt"; điện thoại cao 44px. */
@@ -105,7 +107,7 @@ export function NewTaskButton({ onClick, className }: { onClick: () => void; cla
  * Đầu tab: ngày hôm nay + (OGS-173) thanh chế độ kế hoạch + chọn phạm vi xem. 4 ô lọc nằm ở my-work-plan.tsx. OGS-179: nút "Chờ tôi
  * duyệt" (có số đếm, bấm xổ danh sách) ở góc phải, cạnh ngày — chỉ CEO / Quản trị / Manager.
  */
-export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, children, canApprove = false, onCreate }: HeaderProps) {
+export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, children, canApprove = false, onCreate, groupBy }: HeaderProps) {
   const locale = useAppLocale();
   return (
     <header className="space-y-3">
@@ -122,7 +124,12 @@ export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, child
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">{children}</div>
-        {scopes.length > 1 && <ScopeToggle scopes={scopes} value={scope} disabled={load === "loading"} onChange={onScopeChange} />}
+        {(groupBy || scopes.length > 1) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {groupBy}
+            {scopes.length > 1 && <ScopeToggle scopes={scopes} value={scope} disabled={load === "loading"} onChange={onScopeChange} />}
+          </div>
+        )}
       </div>
     </header>
   );

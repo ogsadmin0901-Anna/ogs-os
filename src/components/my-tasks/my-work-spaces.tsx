@@ -420,6 +420,7 @@ function PlanTaskRow({
   now,
   shownDay,
   showAssignee,
+  showBrand = false,
   active,
   onOpen,
   complete,
@@ -431,6 +432,7 @@ function PlanTaskRow({
   now: Date;
   shownDay: Ymd;
   showAssignee: boolean;
+  showBrand?: boolean;
   active: boolean;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
@@ -446,6 +448,8 @@ function PlanTaskRow({
   const context: string[] = [];
   if (entry.kind === "subtask") context.push(tTable("subtaskThuoc", { title: entry.parent.title }));
   if (showAssignee) context.push(entry.assignee ? tTable("giaoCho", { name: entry.assignee.name }) : tTable("chuaGiao"));
+  // OGS-309: nhóm theo Brand/Client — khách là tên khối, dòng việc ghi Nhãn hàng.
+  if (showBrand && entry.brand) context.push(t("nhanHang", { name: entry.brand.name }));
   if (entry.project) context.push(entry.project.name);
   const carried = carriedFrom(entry, shownDay, today);
   return (
@@ -499,6 +503,7 @@ export function PlanTaskList({
   now,
   shownDay,
   showAssignee,
+  showBrand,
   activeKey,
   onOpen,
   complete,
@@ -510,6 +515,8 @@ export function PlanTaskList({
   now: Date;
   shownDay: Ymd;
   showAssignee: boolean;
+  /** OGS-309: ghi tên Nhãn hàng trên dòng (nhóm theo Brand/Client). */
+  showBrand?: boolean;
   activeKey: string | null;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
@@ -529,6 +536,7 @@ export function PlanTaskList({
           now={now}
           shownDay={shownDay}
           showAssignee={showAssignee}
+          showBrand={showBrand}
           active={activeKey === entryKey(entry)}
           onOpen={onOpen}
           complete={complete}

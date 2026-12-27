@@ -23,6 +23,8 @@ import { isFinClientEntry, isPlanSpaceKey, matchesSearch, normalizeSearch, space
 //  - Không gian (OGS-187): ô lọc nhận thêm "client:<id khách>" (luật khoá: my-work-space-model.ts — việc FIN gắn khách thuộc dòng khách).
 //  - P0 / P1 / P2 = Priority Cao nhất / Cao / Trung bình; bỏ trống = mọi mức.
 //  - "Chưa có hạn" (chỉ ở Ngày): việc chưa đóng không có hạn — nhóm riêng, không vào số đếm / tiến độ.
+//  - OGS-309: "Nhóm theo" (Khối · PIC · Brand/Client — luật nhóm: my-work-group-model.ts) lưu cùng chỗ với bộ lọc: URL ?groupBy=pic|client
+//    (Khối = mặc định, không ghi) + trình duyệt. Giá trị lạ → Khối. Khoá `group` đã dùng cho tab Team của cùng trang nên dùng `groupBy`.
 
 export type PlanView = "day" | "week" | "month";
 export const PLAN_VIEWS: readonly PlanView[] = ["day", "week", "month"];
@@ -31,6 +33,12 @@ export const isPlanView = (v: unknown): v is PlanView => typeof v === "string" &
 export type PlanStatus = "all" | "open" | "done" | "overdue" | "cancelled" | "archived";
 export const PLAN_STATUSES: readonly PlanStatus[] = ["all", "open", "done", "overdue", "cancelled", "archived"];
 export const isPlanStatus = (v: unknown): v is PlanStatus => typeof v === "string" && (PLAN_STATUSES as readonly string[]).includes(v);
+
+/** OGS-309: "Nhóm theo" — space = Khối (nhóm Không gian sẵn có) · pic = người được giao · client = Khách hàng (nhãn hiện trên dòng việc). */
+export type MyWorkGroupBy = "space" | "pic" | "client";
+export const MY_WORK_GROUP_BYS: readonly MyWorkGroupBy[] = ["space", "pic", "client"];
+export const DEFAULT_GROUP_BY: MyWorkGroupBy = "space";
+export const isMyWorkGroupBy = (v: unknown): v is MyWorkGroupBy => typeof v === "string" && (MY_WORK_GROUP_BYS as readonly string[]).includes(v);
 
 export type PlanPriority = "P0" | "P1" | "P2";
 export const PLAN_PRIORITIES: readonly PlanPriority[] = ["P0", "P1", "P2"];
@@ -390,6 +398,8 @@ export interface PlanUrlState {
   priorities?: PlanPriority[];
   workspace?: PlanSpaceKey | null;
   scope?: MyWorkScope;
+  /** OGS-309: ?groupBy= */
+  groupBy?: MyWorkGroupBy;
 }
 
 const first = (v: string | readonly string[] | null | undefined): string | undefined =>
@@ -416,13 +426,15 @@ export function planStateFromParams(get: (name: string) => string | readonly str
   }
   const scope = first(get("scope"));
   if (isMyWorkScope(scope)) state.scope = scope;
+  const groupBy = first(get("groupBy"));
+  if (isMyWorkGroupBy(groupBy)) state.groupBy = groupBy;
   return state;
 }
 
 /** Ghi trạng thái màn vào URL (giữ các tham số khác như ?view=tasks). Mặc định thì bỏ khoá cho URL gọn. */
 export function writePlanParams(
   params: URLSearchParams,
-  state: { view: PlanView; date: Ymd; today: Ymd; filters: PlanFilters; scope: MyWorkScope },
+  state: { view: PlanView; date: Ymd; today: Ymd; filters: PlanFilters; scope: MyWorkScope; groupBy?: MyWorkGroupBy },
 ): URLSearchParams {
   const next = new URLSearchParams(params);
   next.set("plan", state.view);
@@ -436,6 +448,8 @@ export function writePlanParams(
   else next.set("ws", state.filters.workspace);
   if (state.scope === "mine") next.delete("scope");
   else next.set("scope", state.scope);
+  if (!state.groupBy || state.groupBy === DEFAULT_GROUP_BY) next.delete("groupBy");
+  else next.set("groupBy", state.groupBy);
   return next;
 }
 
@@ -447,6 +461,8 @@ export interface MyPlanPrefs {
   scope: MyWorkScope;
   view: PlanView;
   filters: PlanFilters;
+  /** OGS-309: "Nhóm theo" (nhớ cả khi đang ở Của tôi — quay lại Team / Toàn công ty vẫn giữ). */
+  groupBy: MyWorkGroupBy;
 }
 
 /** Đọc lựa chọn đã lưu (JSON bất kỳ). Phạm vi không còn được phép → "Của tôi"; giá trị lạ → mặc định. */
@@ -462,6 +478,7 @@ export function parsePlanPrefs(raw: unknown, allowed: readonly MyWorkScope[]): M
       priorities,
       workspace: isPlanWorkspace(f.workspace) ? f.workspace : null,
     },
+    groupBy: isMyWorkGroupBy(obj.groupBy) ? obj.groupBy : DEFAULT_GROUP_BY,
   };
 }
 
@@ -475,6 +492,7 @@ export function mergePlanState(url: PlanUrlState, saved: MyPlanPrefs, allowed: r
       priorities: url.priorities ?? saved.filters.priorities,
       workspace: url.workspace !== undefined ? url.workspace : saved.filters.workspace,
     },
+    groupBy: url.groupBy ?? saved.groupBy,
   };
 }
 

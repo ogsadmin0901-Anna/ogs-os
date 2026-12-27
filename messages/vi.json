@@ -5168,7 +5168,8 @@
         "daXongTong": "{done}/{total} việc đã xong",
         "taoViecO": "Tạo việc ở {name}",
         "chuaCoViecTrongKy": "Chưa có việc trong kỳ này.",
-        "chuaCoHan": "Chưa có hạn"
+        "chuaCoHan": "Chưa có hạn",
+        "nhanHang": "Nhãn: {name}"
       },
       "myTaskSwipe": {
         "luuTru": "Lưu trữ",
@@ -5228,6 +5229,21 @@
         "ghiChu": "Ghi chú",
         "thaoTacNhanh": "Sửa nhanh: {title}",
         "thaoTacNhanhNgan": "Sửa nhanh"
+      },
+      "myWorkBlocks": {
+        "nhomTheo": "Nhóm theo",
+        "kieu": {
+          "space": "Khối",
+          "pic": "PIC",
+          "client": "Brand/Client"
+        },
+        "chuaGiao": "Chưa giao",
+        "chuaGanKhach": "Chưa gắn khách",
+        "tenBan": "{name} (bạn)",
+        "daXongTong": "Đã xong {done} trên {total} việc",
+        "quaHan": "{count} quá hạn",
+        "thuGon": "Thu gọn {name}",
+        "moRong": "Mở {name}"
       }
     },
     "notifications": {
