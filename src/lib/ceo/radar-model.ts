@@ -1,5 +1,14 @@
 import { z } from "zod";
 import { AGING_BUCKETS, buildAging, type AgingBucket } from "@/lib/finance/finance-formulas";
+import {
+  CEO_PERIOD_PARAM,
+  CEO_PERIOD_YEARS,
+  ceoPeriodParam,
+  ceoPeriodRange,
+  resolveCeoPeriod,
+  type CeoPeriod,
+  type CeoPeriodYear,
+} from "@/lib/ceo/ceo-period-model";
 
 // CEO Radar (OGS-303 — US1 của đợt 2, Anna duyệt v2 ngày 27/12/2026) — luật THUẦN (không DB, không giờ hệ thống: "hôm nay" do người gọi
 // truyền vào). Test: radar-model.test.ts. Đọc DB + kiểm quyền ở radar-server.ts.
@@ -20,95 +29,44 @@ import { AGING_BUCKETS, buildAging, type AgingBucket } from "@/lib/finance/finan
 //    Expense. Commission nằm trong chi phí nhân sự và chỉ trừ 1 lần. CEO không có commission.
 
 // ---------- Kỳ ----------
+// OGS-337: Radar dùng bộ chọn kỳ CHUNG của CEO Command Center (ceo-period-model.ts — Năm / Quý / Tháng / YTD, năm 2026 / 2027). Bỏ
+// bộ chọn riêng và chế độ "2026–2027" của OGS-303.
 
-export const RADAR_YEARS = [2026, 2027] as const;
-export type RadarYear = (typeof RADAR_YEARS)[number];
-/** Năm kế hoạch (nhãn "KẾ HOẠCH KINH DOANH 2027", target mặc định 2027). Chế độ 2026–2027 dùng kịch bản của năm này. */
-export const RADAR_PLAN_YEAR: RadarYear = 2027;
-
-export const RADAR_PERIOD_MODES = ["year", "quarter", "month", "range"] as const;
-export type RadarPeriodMode = (typeof RADAR_PERIOD_MODES)[number];
-
-export interface RadarPeriod {
-  mode: RadarPeriodMode;
-  year: RadarYear;
-  /** 1–4 (chỉ dùng khi mode = quarter). */
-  quarter: number;
-  /** 1–12 (chỉ dùng khi mode = month). */
-  month: number;
-}
+export const RADAR_YEARS = CEO_PERIOD_YEARS;
+export type RadarYear = CeoPeriodYear;
+export type RadarPeriod = CeoPeriod;
 
 type RawParams = Record<string, string | string[] | undefined>;
-const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const intIn = (raw: string | undefined, min: number, max: number): number | null => {
-  if (!raw || !/^\d{1,4}$/.test(raw)) return null;
-  const n = Number(raw);
-  return n >= min && n <= max ? n : null;
-};
 
-/** Năm của "hôm nay" kẹp vào 2026–2027. */
-export function clampRadarYear(year: number): RadarYear {
-  return year <= RADAR_YEARS[0] ? RADAR_YEARS[0] : year >= RADAR_YEARS[RADAR_YEARS.length - 1] ? RADAR_YEARS[RADAR_YEARS.length - 1] : (year as RadarYear);
-}
-
-/** Mặc định: 2026–2027 (như mockup Performance 2026 + 2027); năm / quý / tháng mặc định theo hôm nay. Tham số lạ → mặc định. */
+/** Kỳ từ tham số URL (?ky=, cùng dạng bộ chọn chung); thiếu / lạ → Năm của hôm nay. */
 export function parseRadarPeriod(raw: RawParams, today: string): RadarPeriod {
-  const todayYear = Number(today.slice(0, 4));
-  const todayMonth = Number(today.slice(5, 7));
-  const modeRaw = first(raw.mode);
-  const mode = (RADAR_PERIOD_MODES as readonly string[]).includes(modeRaw ?? "") ? (modeRaw as RadarPeriodMode) : "range";
-  const year = clampRadarYear(intIn(first(raw.year), 2000, 2100) ?? todayYear);
-  const sameYear = year === todayYear;
-  const month = intIn(first(raw.month), 1, 12) ?? (sameYear ? todayMonth : 1);
-  const quarter = intIn(first(raw.quarter), 1, 4) ?? Math.ceil(month / 3);
-  return { mode, year, quarter, month };
+  return resolveCeoPeriod(raw[CEO_PERIOD_PARAM], null, today);
 }
 
-const pad2 = (n: number) => String(n).padStart(2, "0");
-const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
-
-/** Khoảng ngày + danh sách tháng "YYYY-MM" của kỳ. */
+/** Khoảng ngày + danh sách tháng "YYYY-MM" của kỳ (YTD của năm chưa tới → rỗng). */
 export function periodRange(p: RadarPeriod): { from: string; to: string; months: string[] } {
-  let y1 = p.year;
-  let m1 = 1;
-  let y2 = p.year;
-  let m2 = 12;
-  if (p.mode === "quarter") {
-    m1 = (p.quarter - 1) * 3 + 1;
-    m2 = m1 + 2;
-  } else if (p.mode === "month") {
-    m1 = p.month;
-    m2 = p.month;
-  } else if (p.mode === "range") {
-    y1 = RADAR_YEARS[0];
-    y2 = RADAR_YEARS[RADAR_YEARS.length - 1];
-  }
-  const months: string[] = [];
-  for (let y = y1; y <= y2; y++) {
-    for (let m = y === y1 ? m1 : 1; m <= (y === y2 ? m2 : 12); m++) months.push(`${y}-${pad2(m)}`);
-  }
-  return { from: `${y1}-${pad2(m1)}-01`, to: `${y2}-${pad2(m2)}-${pad2(lastDay(y2, m2))}`, months };
+  const { from, to, months } = ceoPeriodRange(p);
+  return { from, to, months };
 }
 
 /**
- * Target Revenue của kỳ: năm = target năm; quý = target năm ÷ 4; tháng = target năm ÷ 12; 2026–2027 = cộng target các năm đã đặt
- * (mặc định chỉ có 2027 = 17 tỷ → so với 17 tỷ — Q4-A). Chưa đặt target nào → null (hiện N/A).
+ * Target Revenue của kỳ: năm = target năm; quý = target năm ÷ 4; tháng = target năm ÷ 12; YTD = target năm × số tháng đã qua (gồm
+ * tháng hiện tại) ÷ 12 — YTD của năm chưa tới → null (không có dữ liệu). Chưa đặt target năm → null (hiện N/A).
  */
 export function periodTarget(p: RadarPeriod, targets: Readonly<Record<string, number>>): number | null {
-  const of = (y: number) => (typeof targets[String(y)] === "number" ? targets[String(y)] : null);
-  if (p.mode === "range") {
-    const list = RADAR_YEARS.map(of).filter((v): v is number => v !== null);
-    return list.length ? list.reduce((s, v) => s + v, 0) : null;
-  }
-  const t = of(p.year);
+  const t = typeof targets[String(p.year)] === "number" ? targets[String(p.year)] : null;
   if (t === null) return null;
   if (p.mode === "quarter") return Math.round(t / 4);
   if (p.mode === "month") return Math.round(t / 12);
+  if (p.mode === "ytd") {
+    const months = periodRange(p).months.length;
+    return months === 0 ? null : Math.round((t * months) / 12);
+  }
   return t;
 }
 
-/** Năm của kịch bản dùng cho 4 ô tóm tắt / Target Client: năm đang chọn; 2026–2027 → năm kế hoạch. */
-export const periodScenarioYear = (p: RadarPeriod): RadarYear => (p.mode === "range" ? RADAR_PLAN_YEAR : p.year);
+/** Năm của kịch bản dùng cho 4 ô tóm tắt / Target Client: năm đang chọn. */
+export const periodScenarioYear = (p: RadarPeriod): RadarYear => p.year;
 
 // ---------- Cài đặt ----------
 
@@ -432,7 +390,7 @@ export function buildPerformance(
   );
   const noDue = expected.filter((i) => i.dueDate === null);
   const years = RADAR_YEARS.map((year) => {
-    const r = periodRange({ mode: "year", year, quarter: 1, month: 1 });
+    const r = { from: `${year}-01-01`, to: `${year}-12-31` };
     const inYear = items.filter((i) => inRange(i.date, r.from, r.to));
     const rec = sum(inYear.filter((i) => i.status === "RECEIVED"));
     const exp = sum(inYear.filter((i) => i.status === "EXPECTED"));
@@ -734,10 +692,7 @@ export function buildRadarView(input: {
   };
 }
 
-/** Query string của kỳ (API GET /api/v1/ceo/radar). */
+/** Query string của kỳ (API GET /api/v1/ceo/radar): ?ky= như bộ chọn chung. */
 export function radarPeriodQuery(p: RadarPeriod): string {
-  const q = new URLSearchParams({ mode: p.mode, year: String(p.year) });
-  if (p.mode === "quarter") q.set("quarter", String(p.quarter));
-  if (p.mode === "month") q.set("month", String(p.month));
-  return q.toString();
+  return new URLSearchParams({ [CEO_PERIOD_PARAM]: ceoPeriodParam(p) }).toString();
 }

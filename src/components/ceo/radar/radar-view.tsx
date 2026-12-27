@@ -3,8 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Check, Lock, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { CustomSelect } from "@/components/custom-select";
-import { RADAR_PERIOD_MODES, RADAR_YEARS, radarPeriodQuery, type RadarPeriod, type RadarView } from "@/lib/ceo/radar-model";
+import { radarPeriodQuery, type RadarPeriod, type RadarView } from "@/lib/ceo/radar-model";
 import { RadarHeader } from "@/components/ceo/radar/radar-header";
 import { RadarPerformanceCard, RadarTargetClientCard } from "@/components/ceo/radar/radar-performance";
 import { RadarClientList, RadarMonthlyCharts, RadarTierCards } from "@/components/ceo/radar/radar-tiers";
@@ -12,8 +11,9 @@ import { RadarModulesSoon, RadarSummaryTiles } from "@/components/ceo/radar/rada
 import { RadarSettingsPanel } from "@/components/ceo/radar/radar-settings";
 import { RADAR_CARD, useRadarFormat } from "@/components/ceo/radar/radar-ui";
 
-// Màn CEO Radar (OGS-303) — tab Mục tiêu kinh doanh của Tổng quan CEO. Số lần đầu do máy chủ nạp (ceo-radar-tab.tsx); đổi kỳ / lưu cài đặt →
-// gọi lại GET /api/v1/ceo/radar (chỉ CEO V6.3). Kỳ đang chọn giữ trên URL (?tab=goals&mode=…) để tải lại trang vẫn đúng kỳ.
+// Màn CEO Radar (OGS-303) — tab CEO Radar của CEO Command Center (OGS-337). Số lần đầu do máy chủ nạp (ceo-radar-tab.tsx) theo kỳ của bộ
+// chọn kỳ CHUNG trên đầu trang (đổi kỳ → máy chủ vẽ lại tab, trang gắn key theo kỳ nên màn này nạp lại từ đầu); lưu cài đặt / Thử lại →
+// gọi lại GET /api/v1/ceo/radar?ky=… (chỉ CEO V6.3). Không còn bộ chọn kỳ riêng / chế độ "2026–2027".
 // Đang tải: khung chờ không có số. Lỗi: câu báo + nút Thử lại.
 
 type LoadState = "idle" | "loading" | "error";
@@ -21,42 +21,11 @@ type LoadState = "idle" | "loading" | "error";
 function usePeriodLabel() {
   const t = useTranslations("components.ceo.radar.period");
   return (p: RadarPeriod) => {
-    if (p.mode === "range") return t("labelRange");
+    if (p.mode === "ytd") return t("labelYtd", { year: p.year });
     if (p.mode === "quarter") return t("labelQuarter", { quarter: p.quarter, year: p.year });
     if (p.mode === "month") return t("labelMonth", { month: p.month, year: p.year });
     return t("labelYear", { year: p.year });
   };
-}
-
-function syncUrl(p: RadarPeriod) {
-  const params = new URLSearchParams(window.location.search);
-  for (const k of ["mode", "year", "quarter", "month"]) params.delete(k);
-  params.set("tab", "goals");
-  for (const [k, v] of new URLSearchParams(radarPeriodQuery(p))) params.set(k, v);
-  window.history.replaceState(window.history.state, "", `${window.location.pathname}?${params.toString()}`);
-}
-
-function PeriodPicker({ period, onChange, disabled }: { period: RadarPeriod; onChange: (p: RadarPeriod) => void; disabled: boolean }) {
-  const t = useTranslations("components.ceo.radar.period");
-  const modeOptions = RADAR_PERIOD_MODES.map((m) => ({ value: m, label: t(m) }));
-  const yearOptions = RADAR_YEARS.map((y) => ({ value: String(y), label: String(y) }));
-  const quarterOptions = [1, 2, 3, 4].map((q) => ({ value: String(q), label: t("quarterOption", { quarter: q }) }));
-  const monthOptions = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: t("monthOption", { month: i + 1 }) }));
-  return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("label")}>
-      <span className="text-[12px] font-medium text-[#b9cdb9]">{t("label")}</span>
-      <CustomSelect size="sm" aria-label={t("label")} value={period.mode} options={modeOptions} disabled={disabled} onChange={(v) => onChange({ ...period, mode: v as RadarPeriod["mode"] })} />
-      {period.mode !== "range" && (
-        <CustomSelect size="sm" aria-label={t("yearAria")} value={String(period.year)} options={yearOptions} disabled={disabled} onChange={(v) => onChange({ ...period, year: Number(v) as RadarPeriod["year"] })} />
-      )}
-      {period.mode === "quarter" && (
-        <CustomSelect size="sm" aria-label={t("subAria")} value={String(period.quarter)} options={quarterOptions} disabled={disabled} onChange={(v) => onChange({ ...period, quarter: Number(v) })} />
-      )}
-      {period.mode === "month" && (
-        <CustomSelect size="sm" aria-label={t("subAria")} value={String(period.month)} options={monthOptions} disabled={disabled} onChange={(v) => onChange({ ...period, month: Number(v) })} />
-      )}
-    </div>
-  );
 }
 
 function SyncCard({ view }: { view: RadarView }) {
@@ -120,7 +89,7 @@ export function RadarScreen({ initial }: { initial: RadarView }) {
   const t = useTranslations("components.ceo.radar");
   const periodLabel = usePeriodLabel();
   const [view, setView] = useState(initial);
-  const [period, setPeriod] = useState(initial.period);
+  const period = initial.period;
   const [state, setState] = useState<LoadState>("idle");
   const reqId = useRef(0);
 
@@ -139,22 +108,11 @@ export function RadarScreen({ initial }: { initial: RadarView }) {
     }
   }, []);
 
-  const changePeriod = (p: RadarPeriod) => {
-    setPeriod(p);
-    syncUrl(p);
-    void load(p);
-  };
-
   const label = periodLabel(view.period);
   return (
     <section data-screen="ceo-radar" className="space-y-5 overflow-hidden rounded-2xl bg-[#16231a] p-4 text-[#e6f2df] sm:p-6">
       <RadarHeader year={view.scenario.year} />
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-        <SyncCard view={view} />
-        <div className={`${RADAR_CARD} lg:w-auto`}>
-          <PeriodPicker period={period} onChange={changePeriod} disabled={state === "loading"} />
-        </div>
-      </div>
+      <SyncCard view={view} />
 
       {state === "loading" && <RadarBodySkeleton label={t("loading")} />}
       {state === "error" && (

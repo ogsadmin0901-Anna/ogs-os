@@ -28,6 +28,8 @@ export const ADMIN_ONLY_PERM = "system.admin";
 export const GOALS_VIEWER_PERM = "goals.ceo_viewer";
 /** OGS-267 bổ sung: `perm` đặc biệt của mục Product line — chỉ CEO có products.view (canViewProductsUser). Không nằm trong catalog. */
 export const PRODUCTS_VIEWER_PERM = "products.ceo_viewer";
+/** OGS-337: `perm` đặc biệt của mục Tổng quan CEO — chỉ CEO V6.3 có khoá ceo.radar (canUseCeoRadarUser). Không nằm trong catalog. */
+export const CEO_RADAR_VIEWER_PERM = "ceo.radar_viewer";
 
 export interface BuiltinMenuDef {
   key: string;
@@ -55,7 +57,7 @@ export const BUILTIN_MENU: readonly BuiltinMenuDef[] = [
   // Nhân sự (OGS-13): ai đăng nhập cũng thấy danh sách NV đang làm; thêm / sửa / danh mục cần hr.manage (kiểm trong trang).
   { key: "hr", href: "/hr/employees", label: "Nhân sự", icon: "briefcase", perm: null, section: "main" },
   // Tổng quan CEO – tab Điều hành (OGS-36): mục riêng theo quyền "Xem Tổng quan CEO" (admin hệ thống luôn có), không thay trang chủ.
-  { key: "ceo", href: "/ceo", label: "Tổng quan CEO", icon: "gauge", perm: "ceo.view", section: "main" },
+  { key: "ceo", href: "/ceo", label: "Tổng quan CEO", icon: "gauge", perm: CEO_RADAR_VIEWER_PERM, section: "main" },
   { key: "activity", href: "/activity", label: "Activity", icon: "activity", perm: "activity.view", section: "admin" },
   { key: "users", href: "/users", label: "Users", icon: "users", perm: "users.view", section: "admin" },
   { key: "roles", href: "/roles", label: "Roles", icon: "shield-check", perm: "roles.view", section: "admin" },

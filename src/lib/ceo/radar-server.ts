@@ -3,8 +3,7 @@ import { Prisma, type FinRevenueType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import type { AuthSession } from "@/lib/require-auth";
-import { can } from "@/lib/rbac/can";
-import { isSystemCeoUser } from "@/lib/data-hub/data-hub-access";
+import { canUseCeoRadar } from "@/lib/ceo/ceo-access-server";
 import { andWhere, dbDay, receivableInvoiceWhere, receivedLegWhere } from "@/lib/finance/finance-scope";
 import { vnToday } from "@/lib/calendar-time";
 import {
@@ -13,10 +12,8 @@ import {
   buildRadarView,
   decideSave,
   outstandingOf,
-  periodRange,
   periodScenarioYear,
   placeExpectedDate,
-  radarAccessAllowed,
   radarScenarioSaveSchema,
   radarSettingsSaveSchema,
   scenarioInputsOf,
@@ -58,12 +55,8 @@ export class RadarError extends ActionError {
   }
 }
 
-/** Người gọi được dùng CEO Radar không (chỉ CEO V6.3 có khoá ceo.radar; Admin, bot không bao giờ). */
-export async function canUseCeoRadar(session: AuthSession): Promise<boolean> {
-  if (session.user.role === "SYSTEM") return false;
-  const [systemCeo, hasRadarKey] = await Promise.all([isSystemCeoUser(session.user.id), can(session.user.id, "ceo.radar")]);
-  return radarAccessAllowed({ systemCeo, hasRadarKey });
-}
+/** Luật quyền (dùng chung cả 7 tab của /ceo — OGS-337): ceo-access-server.ts. */
+export { canUseCeoRadar };
 
 /** Cổng quyền của mọi API / loader Radar. */
 export async function assertCeoRadar(session: AuthSession): Promise<void> {
@@ -109,7 +102,8 @@ function depositInvoiceWhere(asOf: string): Prisma.FinInvoiceWhereInput {
 }
 
 async function loadCashItems(today: string): Promise<{ items: RadarCashItem[]; undatedInvoices: number }> {
-  const all = periodRange({ mode: "range", year: RADAR_YEARS[0], quarter: 1, month: 1 });
+  // Đọc 1 lần cả 2026–2027 (mọi kỳ của bộ chọn chung nằm trong khoảng này); lọc theo kỳ ở radar-model.ts.
+  const all = { from: `${RADAR_YEARS[0]}-01-01`, to: `${RADAR_YEARS[RADAR_YEARS.length - 1]}-12-31` };
   const openWhere: Prisma.FinInvoiceWhereInput = { OR: [receivableInvoiceWhere(today), depositInvoiceWhere(today)] };
   const [legs, open, openReceived, undated] = await Promise.all([
     // Đã thu: chặng về OGS (đích OGS + giao dịch NH chiều Vào) trong 2026–2027, hoá đơn Dịch vụ / Cọc.

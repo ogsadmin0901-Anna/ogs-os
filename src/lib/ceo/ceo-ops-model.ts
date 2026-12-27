@@ -92,9 +92,9 @@ export function parseOpsQuery(params: RawParams, today: Ymd): OpsQuery {
   return { month: clampPeriod(month), status: contractStatusFromCode(first(params.status)), card: isOpsCard(card) ? card : null };
 }
 
-/** Link tab Điều hành giữ kỳ (?month= hoặc ?year= khi cả năm) + trạng thái (+ thẻ). */
+/** Link tab Dòng tiền & Công nợ (trước là Điều hành — OGS-337: ?tab=cash) giữ kỳ (?month= hoặc ?year= khi cả năm) + trạng thái (+ thẻ). */
 export function opsHref(q: Pick<OpsQuery, "month" | "status"> & { card?: OpsCard | null }): string {
-  const sp = new URLSearchParams({ tab: "ops" });
+  const sp = new URLSearchParams({ tab: "cash" });
   sp.set(isYear(q.month) ? "year" : "month", q.month);
   if (q.status) sp.set("status", CONTRACT_STATUS_CODE[q.status]);
   if (q.card) sp.set("card", q.card);

@@ -13,6 +13,7 @@ import {
   nextProjectLinks,
   outcomeOf,
   CEO_TABS,
+  CEO_TABS_UNDER_CONSTRUCTION,
   ceoTabHref,
   parseCeoTab,
   resolveBizWrite,
@@ -143,15 +144,30 @@ test("AC5: số VND ẩn khi không có finance.view; %, số lượng vẫn hi�
   assert.equal(amountHidden(null, false), false);
 });
 
-test("OGS-188: 6 tab đúng thứ tự mockup, mặc định goals, ?tab= lạ → goals; link cũ ?tab=goals / ?tab=ops vẫn chạy", () => {
-  assert.deepEqual([...CEO_TABS], ["goals", "ops", "clients", "tasks", "ai", "attendance"]);
+test("OGS-337 AC1: 7 tab đúng thứ tự spec, mặc định goals, ?tab= lạ → goals; key cũ ops / attendance → cash / people", () => {
+  assert.deepEqual([...CEO_TABS], ["goals", "radar", "cash", "clients", "tasks", "people", "ai"]);
   for (const tab of CEO_TABS) assert.equal(parseCeoTab(tab), tab);
   assert.equal(parseCeoTab(undefined), "goals");
   assert.equal(parseCeoTab("xyz"), "goals");
-  assert.equal(parseCeoTab(["ops", "goals"]), "ops");
+  assert.equal(parseCeoTab("toString"), "goals");
+  assert.equal(parseCeoTab(["ops", "goals"]), "cash");
+  assert.equal(parseCeoTab("attendance"), "people");
   assert.equal(ceoTabHref("goals"), "/ceo");
-  assert.equal(ceoTabHref("ops"), "/ceo?tab=ops");
-  assert.equal(ceoTabHref("attendance"), "/ceo?tab=attendance");
+  assert.equal(ceoTabHref("cash"), "/ceo?tab=cash");
+  assert.equal(ceoTabHref("people"), "/ceo?tab=people");
+  // Chỉ Mục tiêu kinh doanh còn "Đang làm".
+  assert.deepEqual([...CEO_TABS_UNDER_CONSTRUCTION], ["goals"]);
+  // Tên tab đúng spec (vi) + có bản en.
+  assert.deepEqual(CEO_TABS.map((k) => vi.tabs[k]), [
+    "Mục tiêu kinh doanh",
+    "CEO Radar",
+    "Dòng tiền & Công nợ",
+    "Danh mục khách hàng",
+    "Hiệu suất công việc",
+    "Nhân sự & Năng lực",
+    "Quản trị bằng AI",
+  ]);
+  for (const k of CEO_TABS) assert.ok(bizMessages("en").tabs[k], k);
 });
 
 test("OGS-188: 2 nguồn tỷ lệ mới hiện 'Chưa có công thức'", () => {
