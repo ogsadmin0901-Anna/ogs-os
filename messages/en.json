@@ -5302,6 +5302,8 @@
         "ghiChuLink": "Note / link",
         "ghiChuPlaceholder": "Note, or paste a review link (https://…) to save it under Result links",
         "them": "More",
+        "chuaCoKhachHang": "No clients yet — create a client first",
+        "khachChonOKhachNhan": "Client tasks: pick a Client · Brand.",
         "khongGianKhach": "A Client · Brand is picked, so the task goes to the Clients space.",
         "khongGianKhachNgan": "Clients",
         "daTaoViecMa": "Created task {code}.",
@@ -5343,6 +5345,7 @@
         "xong": "Done",
         "datLaiBoLoc": "Reset filters",
         "chipDevAgent": "Dev/Agent work: {name}",
+        "boLocUuTien": "Remove priority filter {name}",
         "chipNhomTheo": "Group by: {name}",
         "daXong": "Done ({count})"
       }

@@ -13,6 +13,8 @@ import type { MyWorkEntry } from "@/lib/my-work-types";
 import {
   PLAN_PRIORITIES,
   PLAN_PRIORITY_VALUE,
+  isPlanPriorityOn,
+  togglePlanPriority,
   PLAN_STATUSES,
   MY_WORK_VIEWS,
   PLAN_FILTER_WORKSPACES,
@@ -331,16 +333,13 @@ export function PriorityToggles({
   const t = useTranslations("components.myTasks.myWorkPlan");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const priorityLabel = PRIORITY_LABEL(tFormat);
-  const togglePriority = (p: PlanPriority) => {
-    const has = filters.priorities.includes(p);
-    const next = PLAN_PRIORITIES.filter((x) => (x === p ? !has : filters.priorities.includes(x)));
-    onChange({ ...filters, priorities: next });
-  };
+  // OGS-330: không lọc = bật đủ P0 / P1 / P2; bấm 1 nút = tắt / bật mức đó (bật lại đủ / tắt hết → không lọc).
+  const togglePriority = (p: PlanPriority) => onChange({ ...filters, priorities: togglePlanPriority(filters.priorities, p) });
   return (
     <div role="group" aria-label={t("uuTien")} className="flex items-center gap-1">
       {withLabel && <span className="mr-0.5 text-[12px] font-medium text-slate-500">{t("uuTien")}</span>}
       {PLAN_PRIORITIES.map((p) => {
-        const on = filters.priorities.includes(p);
+        const on = isPlanPriorityOn(filters.priorities, p);
         return (
           <button
             key={p}

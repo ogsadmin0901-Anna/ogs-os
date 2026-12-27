@@ -243,10 +243,11 @@ export interface TaskCreateArea {
  */
 export async function getTaskCreateSetup(): Promise<{ areas: TaskCreateArea[] }> {
   const session = await requireAuth();
-  const allowed = allowedAreas(await loadAreaActor(session));
+  const actor = await loadAreaActor(session);
+  const allowed = allowedAreas(actor);
   const areas = await Promise.all(
     allowed.map(async (area) => {
-      const spaces = formAreaSpaces(area, await listAreaSpaces(session, area));
+      const spaces = formAreaSpaces(area, await listAreaSpaces(session, area, actor));
       return {
         area,
         spaces: spaces.map((s) => ({

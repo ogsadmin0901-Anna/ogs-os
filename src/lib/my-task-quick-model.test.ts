@@ -215,6 +215,9 @@ test("Quick Add lưu qua hàm tạo lõi: quyền Không gian Khách hàng, Khá
   assert.match(body, /customerId/);
   assert.match(body, /assigneeId: picId/);
   assert.match(body, /resultLinks: split\.links/);
-  // Danh sách khách chỉ cho người có Không gian Khách hàng.
-  assert.match(src, /allowedAreas\(await loadAreaActor\(session\)\)\.includes\("CLIENTS"\)/);
+  // Danh sách khách chỉ cho người có Không gian Khách hàng (OGS-330: vai trò nạp 1 lần, dùng chung cho listAreaSpaces).
+  assert.match(src, /allowedAreas\(actor\)\.includes\("CLIENTS"\)/);
+  assert.match(src, /listAreaSpaces\(session, "CLIENTS", actor\)/);
+  // OGS-330: chỉ vai CEO giữ ô Khách hàng khi chưa có khách.
+  assert.match(src, /keepWhenEmpty: ceoOpensAreaFor\(session, actor, "CLIENTS"\)/);
 });
