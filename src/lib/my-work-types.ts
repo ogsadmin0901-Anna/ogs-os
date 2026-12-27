@@ -72,6 +72,13 @@ interface MyWorkBase {
   deadlineTime?: string | null;
   /** `deadline` là hạn của việc cha (subtask chưa đặt hạn riêng). */
   deadlineFromParent: boolean;
+  /**
+   * OGS-312: "Ngày làm" "YYYY-MM-DD" của chính việc / việc con (không mượn việc cha) — null / thiếu = chưa đặt. Việc chưa xong có Ngày làm cũ
+   * được tự dời sang hôm nay (lib/work-rollover-model.ts — effectiveWorkDate / workDayGroup).
+   */
+  startDate?: Ymd | null;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm — nhãn "dời N lần" khi ≥ 1. Thiếu = 0. */
+  rolloverCount?: number;
   /** Ước lượng (giờ) — null = chưa ước lượng. */
   estimate: number | null;
   /** Phút đã làm (work item: gồm khối gắn subtask của nó, như chi tiết việc trên Calendar). */

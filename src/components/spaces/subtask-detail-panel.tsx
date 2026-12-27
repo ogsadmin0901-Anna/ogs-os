@@ -35,6 +35,7 @@ import { useAppLocale } from "@/components/i18n/use-format";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import { TaskTargetLine } from "@/components/spaces/task-target-line";
 import type { WorkItemStatus } from "@prisma/client";
+import { RolloverBadge } from "@/components/task-row/rollover-badge";
 
 interface SubtaskData {
   id: string;
@@ -52,6 +53,8 @@ interface SubtaskData {
   points?: number;
   taskNumber?: number | null;
   startDate?: Date | string | null;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm — nhãn "dời N lần" khi ≥ 1. */
+  rolloverCount?: number;
   deadline?: Date | string | null;
   createdAt?: Date;
   assignee: { id: string; name: string } | null;
@@ -260,7 +263,11 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
             <CustomSelect value={reporterId} onChange={onReporterChange} placeholder="—" options={[{ value: "", label: "—" }, ...withCurrentPerson(humansOnly(members), subtask.reporter).map((m) => ({ value: m.id, label: m.name, leading: <UserAvatar name={m.name} avatarUrl={m.avatarUrl} className="h-5 w-5 rounded-full bg-blue-500 text-[8px] font-bold text-white" /> }))]} />
           </Row>
           <Row label={t("startDate")} cellClass={ghostClass}>
-            <Input type="date" value={startDate} onChange={(e) => onStartDateChange(e.target.value)} className="h-9 text-[13px]" />
+            <div className="flex min-w-0 flex-col gap-1">
+              <Input type="date" value={startDate} onChange={(e) => onStartDateChange(e.target.value)} className="h-9 text-[13px]" />
+              {/* OGS-312: việc con chưa xong đã tự dời Ngày làm N lần. */}
+              <RolloverBadge count={subtask.rolloverCount} />
+            </div>
           </Row>
           <Row label={t("dueDate")} cellClass={ghostClass}>
             <Input type="date" value={deadline} onChange={(e) => onDeadlineChange(e.target.value)} className="h-9 text-[13px]" />

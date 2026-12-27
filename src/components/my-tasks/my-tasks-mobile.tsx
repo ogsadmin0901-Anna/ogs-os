@@ -45,6 +45,7 @@ export function myEntryRow(entry: MyWorkEntry, subtitle?: string | null): TaskRo
     typeName: entry.kind === "item" ? (entry.type?.name ?? null) : null,
     archived: entry.archived === true,
     canDelete: entry.canDelete === true,
+    rolloverCount: entry.rolloverCount ?? 0,
   };
 }
 

@@ -106,6 +106,9 @@ const ITEM_SELECT = {
   estimate: true,
   deadline: true,
   deadlineAt: true,
+  // OGS-312: Ngày làm + số lần tự dời (nhóm Hôm nay của Tập trung, nhãn "dời N lần").
+  startDate: true,
+  rolloverCount: true,
   workspace: true,
   area: true,
   description: true,
@@ -135,6 +138,9 @@ const SUBTASK_SELECT = {
   taskNumber: true,
   estimate: true,
   deadline: true,
+  // OGS-312: Ngày làm của chính việc con (không mượn việc cha) + số lần tự dời.
+  startDate: true,
+  rolloverCount: true,
   description: true,
   updatedAt: true,
   assignee: PERSON,
@@ -578,6 +584,8 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     deadline: row.deadline ? dateOnly(row.deadline) : null,
     deadlineTime: dueTimeOf(row.deadlineAt),
     deadlineFromParent: false,
+    startDate: row.startDate ? dateOnly(row.startDate) : null,
+    rolloverCount: row.rolloverCount,
     checklist: extras.checklists.get(row.id) ?? NO_CHECKLIST,
     ...timeFields(row.estimate, extras.minutes.items.get(row.id)),
     nextBlock: extras.next.items.get(row.id) ?? null,
@@ -616,6 +624,8 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
     // Subtask chỉ có ngày; mượn hạn việc cha thì mượn cả giờ (OGS-152).
     deadlineTime: row.deadline === null ? dueTimeOf(parent.deadlineAt) : null,
     deadlineFromParent: row.deadline === null && parent.deadline !== null,
+    startDate: row.startDate ? dateOnly(row.startDate) : null,
+    rolloverCount: row.rolloverCount,
     ...timeFields(row.estimate, extras.minutes.subtasks.get(row.id)),
     nextBlock: extras.next.subtasks.get(row.id) ?? null,
     workItemId: parent.id,

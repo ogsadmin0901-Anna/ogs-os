@@ -210,6 +210,7 @@ export async function loadBrandTasks(
       priority: true,
       deadline: true,
       deadlineAt: true,
+      rolloverCount: true,
       reporterId: true,
       area: true,
       createdAt: true,
@@ -250,6 +251,7 @@ export async function loadBrandTasks(
     pic: r.assignee?.name ?? null,
     archived: flags.archived.items.has(r.id),
     canDelete: flags.deletable.items.has(r.id),
+    rolloverCount: r.rolloverCount,
   });
   return { preContract: split.preContract.map(view), preSign: split.preSign.map(view) };
 }

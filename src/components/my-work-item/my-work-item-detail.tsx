@@ -61,6 +61,8 @@ type ItemExtra = {
   atRisk?: boolean;
   riskNote?: string | null;
   startDate?: Date | string | null;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm. */
+  rolloverCount?: number;
   isPrivate?: boolean;
   viewerIsCreator?: boolean;
   collaborators?: { id: string; name: string }[];
@@ -318,6 +320,7 @@ export function MyWorkItemDetail({ item, spaceId, spaceKey, spaceType, members, 
             progress={extra.progress ?? null}
             subtasks={item.subtasks}
             startDate={extra.startDate ?? null}
+            rolloverCount={extra.rolloverCount ?? 0}
             reminderKey={`${due.date}|${due.time}|${assigneeId}|${status}`}
             collaborators={extra.collaborators ?? []}
             isPrivate={!!extra.isPrivate}

@@ -15,6 +15,8 @@ import type { CompleteTaskHandlers } from "@/components/complete-task/use-comple
 import { TaskTick } from "@/components/my-tasks/my-task-tick";
 import { SwipeRow } from "@/components/my-tasks/my-task-swipe";
 import { PRIORITY_LABEL, deadlineHint, deadlineText } from "@/components/my-tasks/my-work-format";
+import { RolloverBadge } from "@/components/task-row/rollover-badge";
+import { rolloverBadgeCount } from "@/lib/work-rollover-model";
 
 // OGS-306 — dòng việc dùng chung (thiết kế dòng Việc của tôi trên điện thoại — OGS-278 / kiểu Danh mục việc OGS-277) cho Việc của tôi và
 // các danh sách việc nhỏ của trang Khách hàng / Nhãn / Dự án. Cùng 1 dòng cho máy tính lẫn điện thoại:
@@ -22,6 +24,7 @@ import { PRIORITY_LABEL, deadlineHint, deadlineText } from "@/components/my-task
 // Bấm cả dòng mở việc (lớp phủ after:inset-0 của nút / link tên; ô tick, nút ⋯ và `meta` nằm trên lớp phủ bằng relative z-[1]).
 // Thao tác (khi có `controls`): điện thoại trượt trái → Sửa / Lưu trữ (Bỏ lưu trữ) / Xoá (chỉ khi có quyền) — my-task-swipe.tsx; máy tính
 // (rộng > 900px hoặc có chuột) nút ⋯ → menu cùng 3 thao tác. Sửa = hộp sửa nhanh (my-task-quick-sheet.tsx).
+// OGS-312: dòng phụ có nhãn "dời N lần" khi việc chưa xong đã bị tự dời Ngày làm ≥ 1 lần (rolloverCount).
 
 export const TASK_PRIORITY_DOT: Record<TaskRowItem["priority"], string> = {
   CRITICAL: "bg-red-500",
@@ -130,7 +133,9 @@ export function TaskListRow<R extends TaskRowItem>({
       {row.title}
     </button>
   );
-  const hasSub = !!row.subtitle || !!row.key || row.archived || !!meta;
+  // OGS-312: nhãn "dời N lần" (N ≥ 1).
+  const rollover = rolloverBadgeCount(row.rolloverCount);
+  const hasSub = !!row.subtitle || !!row.key || row.archived || rollover !== null || !!meta;
   const body = (
     <div
       className={cn("relative flex min-h-[52px] items-center gap-3 py-2 pr-3", nested ? "pl-9" : "pl-3", dimmed && "opacity-55")}
@@ -147,6 +152,7 @@ export function TaskListRow<R extends TaskRowItem>({
           <p className="flex min-w-0 items-center gap-x-1.5 text-[12px] leading-4 text-os-muted">
             {row.subtitle && <span className="min-w-0 truncate">{row.subtitle}</span>}
             {row.key && <span className="shrink-0 text-[11px] text-slate-400" data-task-row-code>{row.key}</span>}
+            {rollover !== null && <RolloverBadge count={rollover} />}
             {row.archived && (
               <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] text-slate-500" data-task-row-archived>
                 <Archive size={11} aria-hidden />

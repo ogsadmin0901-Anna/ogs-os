@@ -19,12 +19,14 @@ import {
 } from "@/lib/work-reminder-model";
 import { canReceiveReminder, CLOSED_PRISMA_STATUSES, REMINDER_ITEM_SELECT, reminderFacts, syncWorkReminders } from "@/lib/work-reminder";
 import { workerItemLink } from "@/lib/my-work-item/my-work-item-link-server";
+import { rollOverWorkDates } from "@/lib/work-rollover";
 
 // Gửi nhắc việc (OGS-35) — luật ở lib/work-item-reminder-model.ts. Gọi trong after() của layout dashboard (cùng chỗ nhắc "Chờ tôi").
 // Mỗi việc gửi 1 lần cho remindAt hiện tại: giữ chỗ bằng UPDATE … WHERE remind_sent_at IS NULL (2 tiến trình / 2 tab không gửi trùng);
 // đổi giờ nhắc / người nhắc ở updateWorkItem → remind_sent_at = null → nhắc lại theo giờ mới. Việc đã đóng (Xong / Hủy) không nhắc.
 // OGS-66: cùng lần quét này gửi luôn NHẮC HẠN (bảng work_reminder — 09:00 giờ VN ngày đến hạn, PIC của việc / mốc): không có luồng
 // thứ hai, không khoá trong bộ nhớ — mỗi dòng Chờ gửi chỉ tiến trình giành được (UPDATE … WHERE status = 'PENDING') mới tạo Chuông.
+// OGS-312: đầu lần quét — tự dời Ngày làm của việc chưa xong sang ngày mới (rollOverWorkDatesOnce).
 
 let lastSweepMs = 0;
 
@@ -35,10 +37,29 @@ export function claimReminderSweep(nowMs: number = Date.now()): boolean {
   return true;
 }
 
+let lastRolloverDay: string | null = null;
+
+/**
+ * OGS-312: tự dời Ngày làm của việc chưa xong sang hôm nay — mỗi tiến trình chạy 1 lần / ngày VN (lần quét đầu tiên sau 00:00). Câu UPDATE
+ * tự chặn cộng 2 lần (work-rollover.ts) nên nhiều tiến trình cùng chạy vẫn đúng. Lỗi → ghi log, lần quét sau thử lại.
+ */
+async function rollOverWorkDatesOnce(now: Date): Promise<void> {
+  const today = vnToday(now);
+  if (lastRolloverDay === today) return;
+  lastRolloverDay = today;
+  try {
+    await rollOverWorkDates(db, today);
+  } catch (err) {
+    lastRolloverDay = null;
+    console.error("[work-date-rollover]", err);
+  }
+}
+
 /** Quét + gửi các nhắc việc đã tới giờ. Lỗi chỉ ghi log. */
 export async function sendDueTaskReminders(now: Date = new Date()): Promise<number> {
   // OGS-175: chạy nền (không người xem) → thấy cả việc Riêng tư để chủ việc vẫn được nhắc; người khác bị chặn ở createNotification.
   return runAsReminderSweep(async () => {
+    await rollOverWorkDatesOnce(now);
     // OGS-215: sinh kỳ hiện tại của việc lặp + mẫu E-com cùng nhịp quét (giãn tối đa 1 lần / 10 phút) — TRƯỚC nhắc việc để việc vừa sinh
     // có "Nhắc trước" tới giờ thì được nhắc ngay lượt này. Thấy cả việc gốc Riêng tư (chủ việc vẫn có kỳ mới).
     if (claimPeriodGeneration(now.getTime())) await runPeriodGeneration(now);

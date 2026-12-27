@@ -35,6 +35,8 @@ export interface TaskRowItem {
   archived: boolean;
   /** Hiện thao tác Xoá. */
   canDelete: boolean;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm — nhãn "dời N lần" khi ≥ 1. Thiếu = 0 (không nhãn). */
+  rolloverCount?: number;
 }
 
 /** Khoá ổn định của 1 dòng (việc và việc con có thể trùng id ở 2 bảng khác nhau). */
