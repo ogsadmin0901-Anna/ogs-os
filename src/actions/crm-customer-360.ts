@@ -10,6 +10,8 @@ import { customerCan } from "@/lib/crm/customer-permissions";
 import { changeLogWhere } from "@/lib/crm/customer-change-log-where";
 import { dealOutcome, type DealOutcome } from "@/lib/crm/deal-outcome";
 import { canSetCustomerTeam } from "@/lib/tasks/work-view-model";
+import { requireAuth } from "@/lib/require-auth";
+import { canDeleteClients } from "@/lib/crm/client-delete-server";
 
 // Khách hàng là trung tâm (customer 360): thông tin + chỉ số deal / tương tác của 1 khách, danh sách deal của khách.
 // Port phần CRM của arena src/actions/sales/orders-customer.ts — doanh thu / đã thu / công nợ / đơn hàng đã bỏ cùng Bán hàng.
@@ -68,7 +70,7 @@ export interface Customer360 {
   counts: { activities: number; comments: number; changes: number; openFollowUps: number; overdueFollowUps: number };
   /**
    * Quyền của người xem trên KHÁCH NÀY — chỉ để ẩn nút, server kiểm lại (src/lib/crm/customer-permissions.ts): sửa khách
-   * + ghi hoạt động / việc cần làm (`edit`), xoá khách (`delete`), đổi người phụ trách (`reassign`), xoá hoạt động của
+   * + ghi hoạt động / việc cần làm (`edit`), xoá khách (`delete` — OGS-322: chỉ CEO V6.3), đổi người phụ trách (`reassign`), xoá hoạt động của
    * người khác ("customer.activity.delete"), tạo deal ("issue.create"), bình luận ("comment.create").
    */
   customerPermissions: {
@@ -152,7 +154,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
   });
   if (!customer) return null;
   const today = vnDateOnly();
-  const [deals, lastActivity, lastComment, counts] = await Promise.all([
+  const [deals, lastActivity, lastComment, counts, canDelete] = await Promise.all([
     db.workItem.findMany({
       where: DEAL_WHERE(access.spaceId, id, access.itemWhere),
       select: { status: true, dealValue: true, stage: { select: { name: true, phase: true } } },
@@ -166,6 +168,8 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       db.customerActivity.count({ where: { customerId: id, followUpDone: false, followUpAt: { not: null } } }),
       db.customerActivity.count({ where: { customerId: id, followUpDone: false, followUpAt: { lt: today } } }),
     ]),
+    // OGS-322: Xoá khách chỉ CEO V6.3 (không còn theo quyền "của mình / của người khác").
+    requireAuth().then(canDeleteClients),
   ]);
   const dealCounts: Record<DealOutcome, number> = { OPEN: 0, WON: 0, LOST: 0 };
   let expectedOpen = 0;
@@ -184,6 +188,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
     counts: { activities: counts[0], comments: counts[1], changes: counts[2], openFollowUps: counts[3], overdueFollowUps: counts[4] },
     customerPermissions: {
       ...customerCan(access.hasSpace, access.userId, customer.owner?.id),
+      delete: canDelete,
       deleteOthersActivity: access.hasSpace("customer.activity.delete"),
       // OGS-174: Finance chỉ đọc hồ sơ khách — không tạo Deal từ hồ sơ.
       createDeal: access.hasSpace("issue.create") && !access.customerReadOnly,

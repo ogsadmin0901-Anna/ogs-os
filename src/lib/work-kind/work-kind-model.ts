@@ -8,6 +8,9 @@ import type { Prisma } from "@prisma/client";
 //  - Mặc định: Người. Admin ở space phát triển (FEEDBACK_SPACE_KEY): Tất cả.
 //  - Nhân viên không phải Admin chỉ thấy việc agent mà họ là Người phụ trách / người duyệt (code / plan) — lọc ở truy vấn server
 //    (staffVisibleWorkWhere). Link trực tiếp, thông báo, tìm kiếm KHÔNG lọc.
+//  - OGS-315 (trang Việc của tôi): "Việc Dev/Agent" = việc ở space phát triển (space xây OS — FEEDBACK_SPACE_KEY, gửi xuống qua
+//    WorkKindContext.devSpaceKey) HOẶC người làm là agent (devAgentKindOf). Việc ở space phát triển giao cho người thật vẫn là Dev/Agent.
+//    Mặc định của trang khi chưa lưu: Người (ẩn Dev/Agent) với mọi người, kể cả Admin. Giá trị lưu / ?kind= vẫn people | agent | all.
 
 /** Dữ liệu bộ chuyển server gửi xuống giao diện (work-kind-server.ts getWorkKindContext) — ngoài id bot không gửi gì của người khác. */
 export interface WorkKindContext {
@@ -17,6 +20,8 @@ export interface WorkKindContext {
   isDevSpace: boolean;
   /** Id tài khoản agent — phân loại việc theo người làm. */
   agentIds: string[];
+  /** OGS-315: mã space phát triển (space xây OS) — việc ở space này là "Việc Dev/Agent" ở trang Việc của tôi. Thiếu = chỉ xét người làm. */
+  devSpaceKey?: string | null;
 }
 
 /** Chế độ của bộ chuyển. */
@@ -46,8 +51,12 @@ export function collapsedKindsStorageKey(userId: string, page: AssigneeKindPage,
   return `${assigneeKindStorageKey(userId, page, spaceId)}:collapsed`;
 }
 
-/** Lựa chọn khi chưa lưu gì: Admin ở space phát triển → Tất cả; còn lại → Người. */
-export function defaultAssigneeKind(flags: { isAdmin: boolean; isDevSpace: boolean }): AssigneeKind {
+/**
+ * Lựa chọn khi chưa lưu gì: Admin ở space phát triển → Tất cả; còn lại → Người. OGS-315: trang Việc của tôi luôn Người (ẩn việc
+ * Dev/Agent) — kể cả Admin.
+ */
+export function defaultAssigneeKind(flags: { isAdmin: boolean; isDevSpace: boolean }, page?: AssigneeKindPage): AssigneeKind {
+  if (page === "my-tasks") return "people";
   return flags.isAdmin && flags.isDevSpace ? "all" : "people";
 }
 
@@ -65,6 +74,25 @@ export function resolveAssigneeKind(stored: unknown, fallback: AssigneeKind, swi
 /** Loại của việc theo người làm. Chưa có người làm → "people". */
 export function workKindOf(assigneeId: string | null | undefined, agentIds: ReadonlySet<string>): WorkKind {
   return assigneeId && agentIds.has(assigneeId) ? "agent" : "people";
+}
+
+/** Cùng mã space (không phân biệt hoa thường / khoảng trắng). Thiếu một bên → không khớp. */
+export function sameSpaceKey(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (!a || !b) return false;
+  return a.trim().toUpperCase() === b.trim().toUpperCase();
+}
+
+/**
+ * OGS-315: loại việc ở trang Việc của tôi — "agent" (= Việc Dev/Agent) khi người làm là agent HOẶC việc ở space phát triển (kể cả giao cho
+ * người thật); còn lại "people" (việc vận hành).
+ */
+export function devAgentKindOf(
+  item: { assigneeId: string | null | undefined; spaceKey: string | null | undefined },
+  agentIds: ReadonlySet<string>,
+  devSpaceKey: string | null | undefined,
+): WorkKind {
+  if (workKindOf(item.assigneeId, agentIds) === "agent") return "agent";
+  return sameSpaceKey(item.spaceKey, devSpaceKey) ? "agent" : "people";
 }
 
 export function matchesAssigneeKind(kind: AssigneeKind, workKind: WorkKind): boolean {

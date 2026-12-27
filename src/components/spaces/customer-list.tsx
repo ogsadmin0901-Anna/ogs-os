@@ -23,7 +23,7 @@ import { useSeededSync } from "@/hooks/use-session-sync";
 import { InlineLoadError, ScreenError, ScreenForbidden, StaleDataNotice } from "@/components/screen-state";
 import { CustomerListTable, type CustomerSelection, type CustomerSheetConfig } from "@/components/sales/customer/customer-list-table";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { actionErrorMessage, actionErrorSource } from "@/lib/action-error";
+import { actionErrorMessage, actionErrorSource, localizeActionText } from "@/lib/action-error";
 import type { LeadOptions } from "@/actions/crm-leads";
 import type { CustomerPageCrmLookups } from "@/actions/crm-customer-stages";
 import { exportCustomers, type CustomerExcelMeta } from "@/actions/crm-customer-excel";
@@ -227,7 +227,7 @@ export function CustomerList({ snapshot, members, spaceId, today, leadOptions = 
       const result = await deleteCustomers(spaceId, [...selected]);
       setConfirmBulk(false);
       setSelected(new Set(result.skipped.map((s) => s.id).filter((id) => selected.has(id))));
-      if (result.deleted > 0) toast.success(t("daXoaKhachHang", { deleted: result.deleted }));
+      if (result.deleted.length > 0) toast.success(t("daXoaKhachHang", { deleted: result.deleted.length }));
       if (result.skipped.length > 0) {
         const lines = result.skipped.slice(0, 5).map((s) => `${s.name}: ${s.reason}`);
         if (result.skipped.length > 5) lines.push(t("vaKhachKhac", { value: result.skipped.length - 5 }));
@@ -661,7 +661,12 @@ function CustomerPanelContent({ customer, members, spaceId, leadOptions, can }: 
 
   async function handleDelete() {
     if (!confirm(t("deleteCustomerAllDealsWill", { name: customer.name }))) return;
-    try { await deleteCustomer(customer.id); toast.success(t("deleted")); router.refresh(); }
+    try {
+      // OGS-322: chỉ CEO V6.3; khách có dữ liệu liên quan → máy chủ không xoá, báo số lượng.
+      const result = await deleteCustomer(customer.id);
+      if (result.status === "blocked") toast.error(localizeActionText(result.message), { duration: 10000 });
+      else { toast.success(t("deleted")); router.refresh(); }
+    }
     catch { toast.error(t("failed")); }
   }
 

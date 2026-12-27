@@ -4950,10 +4950,13 @@
         "vaViecKhac": "và {value} việc khác",
         "xemTatCa": "Xem tất cả",
         "thongBaoMoi": "Thông báo mới",
+        "thongBaoTieuDe": "Thông báo",
         "thongBao": "thông báo",
         "banDaDocHetThong": "Bạn đã đọc hết thông báo. Thông báo mới (được giao việc, nhắc tên, chờ duyệt…) sẽ hiện ở đây.",
         "homNayCuaBan": "Hôm nay của bạn",
-        "chuaTaiDuocDanhSach": "Chưa tải được danh sách việc — bấm “Thử lại” ở danh sách."
+        "chuaTaiDuocDanhSach": "Chưa tải được danh sách việc — bấm “Thử lại” ở danh sách.",
+        "xemThem": "Xem thêm ({count})",
+        "thuGon": "Thu gọn"
       },
       "myTasksTable": {
         "chuaCoHan": "Chưa có hạn",
@@ -5068,7 +5071,6 @@
         "boLoc": "Bộ lọc",
         "dangLoc": "Bộ lọc đang bật",
         "boLocChip": "Bỏ lọc {name}",
-        "xoaLoc": "Xoá lọc",
         "xong": "Xong",
         "phamVi": "Phạm vi",
         "nguoiLam": "Người làm",
@@ -5202,7 +5204,6 @@
         "themN": "+{count}",
         "khongTaiDuoc": "Không tải được kế hoạch việc",
         "coRatNhieu": "Khoảng này có rất nhiều việc — chỉ hiện phần đầu. Hãy chọn khoảng ngắn hơn hoặc thêm bộ lọc.",
-        "xoaBoLoc": "Xoá bộ lọc",
         "khongCoViecNgay": "Ngày này chưa có việc nào",
         "khongCoViecTuan": "Tuần này chưa có việc nào",
         "khongCoViecThang": "Tháng này chưa có việc nào",
@@ -5319,7 +5320,31 @@
         "daXongTong": "Đã xong {done} trên {total} việc",
         "quaHan": "{count} quá hạn",
         "thuGon": "Thu gọn {name}",
-        "moRong": "Mở {name}"
+        "moRong": "Mở {name}",
+        "khoi": {
+          "fin": "FIN",
+          "client": "Client",
+          "people": "People",
+          "os": "OS"
+        },
+        "soViec": "{count} việc"
+      },
+      "myWorkFilter": {
+        "loc": "Lọc",
+        "locDangBat": "Lọc — {count} bộ lọc đang bật",
+        "boLoc": "Bộ lọc",
+        "uuTien": "Ưu tiên",
+        "dangCho": "Đang chờ",
+        "devAgent": "Việc Dev/Agent",
+        "devAgentAn": "Ẩn",
+        "devAgentChi": "Chỉ Dev/Agent",
+        "devAgentTatCa": "Tất cả",
+        "datLai": "Đặt lại",
+        "xong": "Xong",
+        "datLaiBoLoc": "Đặt lại bộ lọc",
+        "chipDevAgent": "Việc Dev/Agent: {name}",
+        "chipNhomTheo": "Nhóm theo: {name}",
+        "daXong": "Đã xong ({count})"
       }
     },
     "notifications": {
@@ -12894,7 +12919,16 @@
         "dangXemTatCa": "Đang xem: tất cả khách hàng ({n})",
         "dangXemCuaToi": "Đang xem: khách của {name} ({n})",
         "khongCoNutTaoXoa": ". Không có nút tạo hoặc xóa.",
-        "financeChiXem": "Tài chính xem toàn bộ khách hàng, không tạo hoặc sửa CUS."
+        "financeChiXem": "Tài chính xem toàn bộ khách hàng, không tạo hoặc sửa CUS.",
+        "thaoTac": "Thao tác",
+        "thaoTacVoi": "Thao tác với {name}",
+        "xoaKhachHang": "Xoá khách hàng",
+        "chonTatCaDangHien": "Chọn tất cả khách đang hiện",
+        "chonKhach": "Chọn {name}",
+        "thaoTacDaChon": "Thao tác với khách đã chọn",
+        "daChon": "Đã chọn {n} khách",
+        "boChon": "Bỏ chọn",
+        "xoaDaChon": "Xoá {n} khách"
       },
       "statusBoard": {
         "khachHang": "Khách hàng",
@@ -12941,7 +12975,12 @@
         "ghiChuKhongTien": "Số ngày chạy tính từ ngày bắt đầu đến hôm nay.",
         "chuaDenKy": "Chưa đến kỳ",
         "daKyThang": "Đã ký T{month}",
-        "choKyThang": "Chờ ký T{month}"
+        "choKyThang": "Chờ ký T{month}",
+        "thaoTac": "Thao tác",
+        "thaoTacVoiNhan": "Thao tác với nhãn {name}",
+        "thaoTacVoiKhach": "Thao tác với khách {name}",
+        "xoaNhan": "Xoá nhãn",
+        "xoaKhachHang": "Xoá khách hàng"
       },
       "create": {
         "moTa": "Nhập khách mới. OS tự cấp mã CUS và đặt trạng thái Đang chào dịch vụ.",
@@ -13231,6 +13270,62 @@
         "picCua": "PIC của {name}",
         "dinhDangNgay": "ngày/tháng/năm",
         "boNgay": "Bỏ ngày"
+      },
+      "deleteFlow": {
+        "kind": {
+          "brands": "{count} nhãn",
+          "workItems": "{count} việc",
+          "projects": "{count} dự án",
+          "contracts": "{count} hợp đồng",
+          "quotes": "{count} báo giá",
+          "annexes": "{count} phụ lục",
+          "invoices": "{count} hoá đơn",
+          "expenses": "{count} khoản chi",
+          "workingLinks": "{count} link làm việc",
+          "budgetPlans": "{count} kế hoạch ngân sách",
+          "salesTargets": "{count} mục tiêu / số thực tế doanh số",
+          "salesActuals": "{count} số thực tế doanh số",
+          "brief": "{count} bản đề xuất",
+          "opsToggles": "{count} cài đặt vận hành sàn",
+          "bookings": "{count} lượt đặt nhà sáng tạo / video",
+          "commerce": "{count} hồ sơ vận hành / chiến dịch quảng cáo",
+          "activities": "{count} hoạt động chăm sóc",
+          "comments": "{count} bình luận",
+          "insights": "{count} nhận định khách hàng",
+          "campaigns": "{count} chiến dịch tiếp cận"
+        },
+        "dong": "Đóng",
+        "dangLuu": "Đang lưu…",
+        "xoaKhachHoi": "Xoá khách {name}?",
+        "xoaNhanHoi": "Xoá nhãn {brand} của {customer}?",
+        "moTaXoaKhach": "Chỉ xoá được khi khách chưa có dữ liệu liên quan (nhãn, việc, dự án, báo giá, hoá đơn…). Xoá rồi không lấy lại được.",
+        "moTaXoaNhan": "Chỉ xoá được khi nhãn chưa có dữ liệu liên quan (việc, dự án, báo giá, phụ lục, ngân sách…). Xoá rồi không lấy lại được.",
+        "xoaKhach": "Xoá khách",
+        "xoaNhan": "Xoá nhãn",
+        "khongXoa": "Không xoá",
+        "dangXoa": "Đang xoá…",
+        "daXoaKhach": "Đã xoá khách {name}",
+        "daXoaNhan": "Đã xoá nhãn {name}",
+        "khongXoaDuoc": "Không xoá được, thử lại sau",
+        "khongXoaDuocKhach": "Không xoá được khách {name}",
+        "khongXoaDuocNhan": "Không xoá được nhãn {name}",
+        "khachCoDuLieu": "Khách đang có dữ liệu liên quan nên không xoá được:",
+        "nhanCoDuLieu": "Nhãn đang có dữ liệu liên quan nên không xoá được:",
+        "goiYNgung": "Hãy chuyển khách sang trạng thái Ngưng hoạt động. Dữ liệu cũ giữ nguyên.",
+        "goiYAnNhan": "Hãy Ẩn nhãn: nhãn không còn hiện trong ô chọn Nhãn, dữ liệu cũ giữ nguyên.",
+        "chuyenNgung": "Chuyển sang Ngưng hoạt động",
+        "anNhan": "Ẩn nhãn",
+        "daAnNhan": "Đã ẩn nhãn {name}",
+        "daChuyenNgung": "Đã chuyển khách {name} sang Ngưng hoạt động",
+        "chuaLuuDuoc": "Chưa lưu được, thử lại sau",
+        "xoaNhieuHoi": "Xoá {n} khách đã chọn?",
+        "moTaXoaNhieu": "Khách nào có dữ liệu liên quan sẽ được giữ lại và báo lý do; các khách còn lại bị xoá, không lấy lại được.",
+        "xoaNhieu": "Xoá {n} khách",
+        "daXoaNhieu": "Đã xoá {n} khách",
+        "khongXoaDuocNhieu": "{n} khách không xoá được",
+        "goiYNhieu": "Các khách dưới đây vẫn giữ nguyên. Hãy chuyển khách sang trạng thái Ngưng hoạt động nếu không còn theo dõi.",
+        "khongTimThay": "Không tìm thấy khách (có thể đã bị xoá)",
+        "thaoTacNhan": "Thao tác với nhãn"
       }
     },
     "workingLinks": {
@@ -14338,7 +14433,8 @@
         "ot_submit": "Gửi phiếu OT, sửa và gửi lại phiếu bị trả sửa (nhân viên kinh doanh)",
         "ot_approve": "Duyệt / trả sửa phiếu OT ở cấp của mình (quản lý, Nhân sự, CEO)",
         "ot_report": "Xem báo cáo Chấm công & OT, xuất Excel",
-        "ot_period_lock": "Khoá kỳ chấm công & OT"
+        "ot_period_lock": "Khoá kỳ chấm công & OT",
+        "client_delete": "Xoá Khách hàng / Nhãn hàng chưa có dữ liệu liên quan (chỉ CEO V6.3, quản trị hệ thống không tự có)"
       },
       "module": {
         "goals": "Mục tiêu",
@@ -16175,6 +16271,11 @@
     "waitingChoGiQuaDai": "Chờ gì tối đa 200 ký tự",
     "waitingNgayKhongHopLe": "Ngày follow-up không hợp lệ",
     "waitingKhongThayNguoi": "Không tìm thấy người được chờ — chọn lại",
-    "waitingEpicChuaDung": "Nhóm việc chưa dùng được Đang chờ"
+    "waitingEpicChuaDung": "Nhóm việc chưa dùng được Đang chờ",
+    "clientDeleteChiCeo": "Chỉ CEO V6.3 xoá được Khách hàng / Nhãn hàng",
+    "clientDeleteKhongThayKhach": "Không tìm thấy khách hàng",
+    "clientDeleteKhongThayNhan": "Không tìm thấy nhãn hàng",
+    "clientDeleteNhanCoDuLieu": "Nhãn đang có {summary} — không xoá được. Hãy Ẩn nhãn",
+    "clientDeleteKhachCoDuLieu": "Khách đang có {summary} — không xoá được. Hãy đổi trạng thái sang Ngừng"
   }
 }

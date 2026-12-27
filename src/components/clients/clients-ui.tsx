@@ -102,6 +102,9 @@ export interface ClientsColumn<T> {
   wrapHeader?: boolean;
 }
 
+/** Bấm vào các phần tử này trong 1 dòng thì không mở link dòng (nút, link, ô chọn). */
+const INTERACTIVE = "a,button,input,label";
+
 /** Cột đang sắp xếp của bảng (null = chưa bấm cột nào). */
 export type ClientsSort = { key: string; dir: "asc" | "desc" } | null;
 
@@ -126,6 +129,7 @@ export function ClientsTable<T>({
   sort,
   onSort,
   stickyHeader = false,
+  leading,
 }: {
   columns: readonly ClientsColumn<T>[];
   rows: readonly T[];
@@ -143,6 +147,8 @@ export function ClientsTable<T>({
   sort?: ClientsSort;
   onSort?: (key: string) => void;
   stickyHeader?: boolean;
+  /** OGS-322: ô đầu dòng KHÔNG nằm trong link dòng (vd ô chọn để xoá nhiều) — bảng máy tính + bảng gọn. */
+  leading?: { header: ReactNode; cell: (row: T) => ReactNode };
 }) {
   const router = useRouter();
   return (
@@ -151,6 +157,11 @@ export function ClientsTable<T>({
         <table aria-label={ariaLabel} className={cn("w-full border-collapse text-[13px]", minWidth)}>
           <thead>
             <tr className="border-b border-os-line text-left text-[12px] font-medium text-os-muted">
+              {leading && (
+                <th scope="col" className={cn("w-8 px-3 py-2", stickyHeader && "sticky top-0 z-[1] bg-os-surface shadow-[inset_0_-1px_0_var(--os-line)]")}>
+                  {leading.header}
+                </th>
+              )}
               {columns.map((c) => (
                 <SortableTh
                   key={c.key}
@@ -170,9 +181,10 @@ export function ClientsTable<T>({
               return (
                 <tr
                   key={rowKey(row)}
-                  onClick={href ? (e) => !(e.target as HTMLElement).closest("a,button") && router.push(href) : undefined}
+                  onClick={href ? (e) => !(e.target as HTMLElement).closest(INTERACTIVE) && router.push(href) : undefined}
                   className={cn("border-b border-os-line-soft align-top last:border-b-0", href && "cursor-pointer hover:bg-os-page")}
                 >
+                  {leading && <td className="w-8 px-3 py-2.5 align-top">{leading.cell(row)}</td>}
                   {columns.map((c, i) => (
                     <td key={c.key} className={cn("px-3 py-2.5 text-os-ink", c.numeric && "text-right tabular-nums", c.className)}>
                       {i === 0 && href ? (
@@ -191,6 +203,7 @@ export function ClientsTable<T>({
           {footer && (
             <tfoot>
               <tr className="border-t border-os-line font-semibold text-os-ink">
+                {leading && <td />}
                 {columns.map((c, i) => (
                   <td key={c.key} className={cn("px-3 py-2.5", c.numeric && "text-right tabular-nums")}>
                     {i === 0 ? footer.label : (footer.cells[c.key] ?? null)}
@@ -214,6 +227,7 @@ export function ClientsTable<T>({
           ariaLabel={ariaLabel}
           sort={sort}
           onSort={onSort}
+          leading={leading}
         />
       ) : (
         <ul aria-label={ariaLabel} className="space-y-2 md:hidden">
@@ -308,6 +322,7 @@ function CompactTable<T>({
   ariaLabel,
   sort,
   onSort,
+  leading,
 }: {
   columns: readonly ClientsColumn<T>[];
   compactColumns: readonly ClientsColumn<T>[];
@@ -318,6 +333,7 @@ function CompactTable<T>({
   ariaLabel: string;
   sort?: ClientsSort;
   onSort?: (key: string) => void;
+  leading?: { header: ReactNode; cell: (row: T) => ReactNode };
 }) {
   const t = useTranslations("components.clients.table");
   const router = useRouter();
@@ -329,11 +345,16 @@ function CompactTable<T>({
       if (!next.delete(key)) next.add(key);
       return next;
     });
-  const span = compactColumns.length + (expandable ? 1 : 0);
+  const span = compactColumns.length + (expandable ? 1 : 0) + (leading ? 1 : 0);
   return (
     <table aria-label={ariaLabel} data-clients-compact-table className="w-full border-collapse text-[13px] md:hidden">
       <thead>
         <tr className="text-left text-[12px] font-medium text-os-muted">
+          {leading && (
+            <th scope="col" className="sticky top-0 z-[1] h-9 w-8 bg-os-surface px-2 shadow-[inset_0_-1px_0_var(--os-line)]">
+              {leading.header}
+            </th>
+          )}
           {compactColumns.map((c, i) => (
             <SortableTh
               key={c.key}
@@ -365,12 +386,13 @@ function CompactTable<T>({
             <Fragment key={key}>
               <tr
                 onClick={(e) => {
-                  if ((e.target as HTMLElement).closest("a,button")) return;
+                  if ((e.target as HTMLElement).closest(INTERACTIVE)) return;
                   if (href) router.push(href);
                   else toggle(key);
                 }}
                 className={cn("cursor-pointer border-b border-os-line-soft hover:bg-os-page", isOpen && "border-b-0 bg-os-page")}
               >
+                {leading && <td className="h-[52px] w-8 px-2 py-1.5 align-middle">{leading.cell(row)}</td>}
                 {compactColumns.map((c, i) => (
                   <td
                     key={c.key}
