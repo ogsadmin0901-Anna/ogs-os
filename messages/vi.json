@@ -4917,10 +4917,13 @@
         "vaViecKhac": "và {value} việc khác",
         "xemTatCa": "Xem tất cả",
         "thongBaoMoi": "Thông báo mới",
+        "thongBaoTieuDe": "Thông báo",
         "thongBao": "thông báo",
         "banDaDocHetThong": "Bạn đã đọc hết thông báo. Thông báo mới (được giao việc, nhắc tên, chờ duyệt…) sẽ hiện ở đây.",
         "homNayCuaBan": "Hôm nay của bạn",
-        "chuaTaiDuocDanhSach": "Chưa tải được danh sách việc — bấm “Thử lại” ở danh sách."
+        "chuaTaiDuocDanhSach": "Chưa tải được danh sách việc — bấm “Thử lại” ở danh sách.",
+        "xemThem": "Xem thêm ({count})",
+        "thuGon": "Thu gọn"
       },
       "myTasksTable": {
         "chuaCoHan": "Chưa có hạn",
@@ -5035,7 +5038,6 @@
         "boLoc": "Bộ lọc",
         "dangLoc": "Bộ lọc đang bật",
         "boLocChip": "Bỏ lọc {name}",
-        "xoaLoc": "Xoá lọc",
         "xong": "Xong",
         "phamVi": "Phạm vi",
         "nguoiLam": "Người làm",
@@ -5169,7 +5171,6 @@
         "themN": "+{count}",
         "khongTaiDuoc": "Không tải được kế hoạch việc",
         "coRatNhieu": "Khoảng này có rất nhiều việc — chỉ hiện phần đầu. Hãy chọn khoảng ngắn hơn hoặc thêm bộ lọc.",
-        "xoaBoLoc": "Xoá bộ lọc",
         "khongCoViecNgay": "Ngày này chưa có việc nào",
         "khongCoViecTuan": "Tuần này chưa có việc nào",
         "khongCoViecThang": "Tháng này chưa có việc nào",
@@ -5287,6 +5288,23 @@
         "quaHan": "{count} quá hạn",
         "thuGon": "Thu gọn {name}",
         "moRong": "Mở {name}"
+      },
+      "myWorkFilter": {
+        "loc": "Lọc",
+        "locDangBat": "Lọc — {count} bộ lọc đang bật",
+        "boLoc": "Bộ lọc",
+        "uuTien": "Ưu tiên",
+        "dangCho": "Đang chờ",
+        "devAgent": "Việc Dev/Agent",
+        "devAgentAn": "Ẩn",
+        "devAgentChi": "Chỉ Dev/Agent",
+        "devAgentTatCa": "Tất cả",
+        "datLai": "Đặt lại",
+        "xong": "Xong",
+        "datLaiBoLoc": "Đặt lại bộ lọc",
+        "chipDevAgent": "Việc Dev/Agent: {name}",
+        "chipNhomTheo": "Nhóm theo: {name}",
+        "daXong": "Đã xong ({count})"
       }
     },
     "notifications": {
