@@ -6,6 +6,7 @@ import {
   TASK_AREA_MSG,
   WORK_AREAS,
   allowedAreas,
+  ceoOpensArea,
   displayAreaOf,
   formAreaSpaces,
   homeSpaceIdOf,
@@ -255,4 +256,18 @@ test("OGS-291: form Tạo việc chỉ nhận Không gian có nơi lưu tạo đ
   // Máy chủ lọc trước khi trả cho form.
   const { readFileSync } = await import("node:fs");
   assert.match(readFileSync("src/actions/quick-create.ts", "utf8"), /return \{ areas: creatableAreas\(areas\) \};/);
+});
+
+test("OGS-330: chỉ vai CEO (V6.3) tạo việc ở space Khách hàng / Tài chính / Nhân sự không cần là thành viên; OS và vai khác giữ luật cũ", () => {
+  const ceo = { isAdmin: false, roleKeys: ["v63_ceo"] };
+  assert.equal(ceoOpensArea(ceo, "CLIENTS"), true);
+  assert.equal(ceoOpensArea(ceo, "PEOPLE"), true);
+  assert.equal(ceoOpensArea(ceo, "INTERNAL"), false, "OS: như Admin, vẫn theo thành viên");
+  // OGS-201: CEO không kèm vai Finance không tạo việc Tài chính; có thêm vai Finance → được, không cần thành viên.
+  assert.equal(ceoOpensArea(ceo, "FINANCE"), false);
+  assert.equal(ceoOpensArea({ isAdmin: false, roleKeys: ["v63_ceo", "v63_fin"] }, "FINANCE"), true);
+  // AC5: Finance / Commercial / People / Staff không có thêm quyền.
+  for (const keys of [["v63_fin"], ["v63_mgr"], ["v63_staff"], ["v63_ppl"], ["v63_finppl"], ["ceo"], []]) {
+    for (const area of WORK_AREAS) assert.equal(ceoOpensArea({ isAdmin: false, roleKeys: keys }, area), false, `${keys.join()} ${area}`);
+  }
 });

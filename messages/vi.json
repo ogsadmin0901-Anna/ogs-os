@@ -5269,6 +5269,8 @@
         "ghiChuLink": "Ghi chú / link",
         "ghiChuPlaceholder": "Ghi chú, hoặc dán link duyệt (https://…) để lưu vào Link kết quả",
         "them": "Thêm",
+        "chuaCoKhachHang": "Chưa có khách hàng — tạo khách trước",
+        "khachChonOKhachNhan": "Việc của khách: chọn ở ô Khách · Nhãn.",
         "khongGianKhach": "Đã chọn Khách · Nhãn nên việc lưu vào Không gian Khách hàng.",
         "khongGianKhachNgan": "Khách hàng",
         "daTaoViecMa": "Đã tạo việc {code}.",
@@ -5310,6 +5312,7 @@
         "xong": "Xong",
         "datLaiBoLoc": "Đặt lại bộ lọc",
         "chipDevAgent": "Việc Dev/Agent: {name}",
+        "boLocUuTien": "Bỏ lọc ưu tiên {name}",
         "chipNhomTheo": "Nhóm theo: {name}",
         "daXong": "Đã xong ({count})"
       }

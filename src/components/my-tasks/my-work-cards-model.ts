@@ -126,11 +126,16 @@ export function filterChoices(entries: readonly MyWorkEntry[]) {
   };
 }
 
-/** Việc chưa Hoàn thành có hạn từ hôm nay tới hết `days` ngày tới (cột phải "Hạn 7 ngày tới"), hạn sớm trước. */
-export function upcomingDeadlines(entries: readonly MyWorkEntry[], today: Ymd, days = 7): MyWorkEntry[] {
+/**
+ * Việc chưa Hoàn thành có hạn từ hôm nay tới hết `days` ngày tới (cột phải "Hạn 7 ngày tới"), hạn sớm trước. OGS-330: `keep` = bộ lọc của
+ * danh sách chính (planFacetKeep — ưu tiên / Chờ người khác / Không gian / từ khoá) để thẻ không có việc mà danh sách chính không có; việc
+ * người xem đã lưu trữ không vào thẻ (danh sách mặc định không có).
+ */
+export function upcomingDeadlines(entries: readonly MyWorkEntry[], today: Ymd, days = 7, keep?: (entry: MyWorkEntry) => boolean): MyWorkEntry[] {
   const last = addDays(today, days);
   return uniqueEntries(entries)
-    .filter((e) => !isClosedStatus(e.status) && e.deadline !== null && e.deadline >= today && e.deadline <= last)
+    .filter((e) => !isClosedStatus(e.status) && !e.archived && e.deadline !== null && e.deadline >= today && e.deadline <= last)
+    .filter((e) => !keep || keep(e))
     .sort(compareEntries);
 }
 

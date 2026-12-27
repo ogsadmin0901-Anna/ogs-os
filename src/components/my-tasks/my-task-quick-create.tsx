@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { actionErrorMessage } from "@/lib/action-error";
 import { getTaskCreateSetup, listQuickCreateSpaceOptions } from "@/actions/quick-create";
-import { listQuickClients, quickCreateMyTask, type QuickCreatedTask } from "@/actions/my-task-quick";
+import { listQuickClientsSetup, quickCreateMyTask, type QuickCreatedTask } from "@/actions/my-task-quick";
 import type { Ymd } from "@/lib/calendar-time";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { PLAN_PRIORITIES, PLAN_PRIORITY_VALUE, type PlanPriority } from "@/lib/my-work-plan-model";
@@ -110,8 +110,9 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
       .then(async ({ areas }) => {
         const setupAreas = areas.map((a) => ({ area: a.area, spaces: a.spaces.map((s) => ({ id: s.id, name: s.name, key: s.key })) }));
         const clientsAllowed = quickClientsAllowed(setupAreas);
-        const clients = clientsAllowed ? await listQuickClients() : [];
-        if (alive) setSetup({ status: "ready", spaces: quickSpaceOptions(setupAreas), clientsAllowed: clientsAllowed && clients.length > 0, clients });
+        const { clients, keepWhenEmpty } = clientsAllowed ? await listQuickClientsSetup() : { clients: [], keepWhenEmpty: false };
+        // OGS-330: CEO chưa có khách nào vẫn thấy ô Khách hàng (kèm hướng dẫn tạo khách) — vai khác: không có khách → ẩn ô như cũ.
+        if (alive) setSetup({ status: "ready", spaces: quickSpaceOptions(setupAreas), clientsAllowed: clientsAllowed && (clients.length > 0 || keepWhenEmpty), clients });
       })
       .catch((err: unknown) => alive && setSetup({ status: "error", message: actionErrorMessage(err, t("khongTaiDuocKhongGian")) }));
     return () => {
@@ -311,6 +312,8 @@ function useQuickOptions(q: QuickAdd) {
   const clientOptions: CustomSelectOption[] = [
     { value: "", label: t("khongGanKhach") },
     ...ordered.map((o) => ({ value: o.value, label: `${o.customer} · ${o.brand ?? t("chuaCoNhan")}`, keywords: o.keywords, disabled: o.disabled })),
+    // OGS-330: chưa có khách nào (CEO vẫn thấy ô) → dòng hướng dẫn, không chọn được.
+    ...(q.clients.length === 0 ? [{ value: "__no-client__", label: t("chuaCoKhachHang"), disabled: true }] : []),
   ];
   const clientObj = q.client ? q.clients.find((c) => c.id === q.client?.customerId) : undefined;
   const brandName = clientObj && q.client?.brandId ? (clientObj.brands.find((b) => b.id === q.client?.brandId)?.name ?? null) : null;
@@ -318,6 +321,19 @@ function useQuickOptions(q: QuickAdd) {
   const picText = q.assignee ? (q.assigneeName ?? "…") : t("minh");
   const clientErrorText = q.clientProblem ? t(q.clientProblem === "brandRequired" ? "loiChonNhan" : q.clientProblem === "noBrand" ? "loiKhachChuaCoNhan" : "loiKhachKhongCon") : null;
   return { spaceOptions, picOptions, priorityOptions, clientOptions, clientText, picText, clientErrorText, spaceLabel };
+}
+
+/**
+ * OGS-330: ô Không gian (mục "Thêm") không có Khách hàng — việc của khách chọn ở ô Khách · Nhãn. Ghi rõ dưới ô cho người có Không gian Khách
+ * hàng; chưa có khách nào → hướng dẫn tạo khách trước.
+ */
+function ClientSpaceHint({ q }: { q: QuickAdd }) {
+  if (!q.ready?.clientsAllowed) return null;
+  return (
+    <p className="mt-1 text-[12px] text-slate-500" data-quick-add-client-hint>
+      {q.clients.length === 0 ? q.t("chuaCoKhachHang") : q.t("khachChonOKhachNhan")}
+    </p>
+  );
 }
 
 // ---------- Bản 1 dòng (máy tính) ----------
@@ -459,7 +475,10 @@ export function QuickAddBar(props: QuickAddProps & { className?: string }) {
                   {t("khongGianKhach")}
                 </p>
               ) : (
-                <CustomSelect value={q.spaceValue} onChange={(v) => q.set({ spaceValue: v })} options={o.spaceOptions} disabled={busy} size="sm" aria-label={t("khongGian")} />
+                <>
+                  <CustomSelect value={q.spaceValue} onChange={(v) => q.set({ spaceValue: v })} options={o.spaceOptions} disabled={busy} size="sm" aria-label={t("khongGian")} />
+                  <ClientSpaceHint q={q} />
+                </>
               )}
             </div>
           )}
@@ -581,6 +600,11 @@ export function QuickAddSheet({ mobile, onClose, ...props }: QuickAddProps & { m
                   {o.clientErrorText}
                 </p>
               )}
+              {q.clients.length === 0 && (
+                <p className="mt-1 text-[12px] text-slate-500" data-quick-add-no-client>
+                  {t("chuaCoKhachHang")}
+                </p>
+              )}
             </div>
           )}
           <div className="grid grid-cols-2 gap-2">
@@ -606,7 +630,10 @@ export function QuickAddSheet({ mobile, onClose, ...props }: QuickAddProps & { m
                 {t("khongGianKhach")}
               </p>
             ) : (
-              <CustomSelect value={q.spaceValue} onChange={(v) => q.set({ spaceValue: v })} options={o.spaceOptions} disabled={busy} aria-label={t("khongGian")} />
+              <div>
+                <CustomSelect value={q.spaceValue} onChange={(v) => q.set({ spaceValue: v })} options={o.spaceOptions} disabled={busy} aria-label={t("khongGian")} />
+                <ClientSpaceHint q={q} />
+              </div>
             ))}
           <textarea
             id={ids.note}
