@@ -25,7 +25,7 @@ export function BrandTaskTable({ rows, title, note }: { rows: readonly BrandTask
   const { now, today } = useTaskRowClock();
   const [showArchived, setShowArchived] = useState(false);
   const onOpen = useCallback((r: TaskRowItem) => router.push(openHref(r)), [router]);
-  const actions = useTaskRowActions({ data: rows, onOpen });
+  const actions = useTaskRowActions({ data: rows, onOpen, watchIds: rows.map((r) => r.id) });
   const items = useMemo(() => rows.map((r): TaskRowItem => ({ ...r, subtitle: r.pic ?? tRow("chuaGiao") })), [rows, tRow]);
   const shown = items.filter((r) => actions.shown(r, showArchived)).map(actions.view);
   return (

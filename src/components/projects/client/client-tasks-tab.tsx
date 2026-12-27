@@ -99,8 +99,8 @@ export function ClientTasksTab({ data }: { data: ClientTasksData }) {
     },
     [openItem, router],
   );
-  const actions = useTaskRowActions({ data: data.rows, onOpen });
   const items = useMemo(() => data.rows.map((r) => itemOf(r, tRow("chuaGiao"))), [data.rows, tRow]);
+  const actions = useTaskRowActions({ data: data.rows, onOpen, watchIds: items.map((r) => r.id) });
   // Việc cha đang ẩn (đã lưu trữ / vừa xoá) → ẩn luôn việc con của nó (như Danh mục việc).
   const hiddenParents = new Set(items.filter((r) => r.kind === "item" && !actions.shown(r, showArchived)).map((r) => r.id));
   const shown = items.filter((r) => actions.shown(r, showArchived) && !(r.kind === "subtask" && hiddenParents.has(r.workItemId))).map(actions.view);

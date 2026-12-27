@@ -4,6 +4,7 @@ import { ActionError, actionErrorMessage } from "@/lib/action-error";
 import { assertSpaceAccess, assertWorkItemAccess } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
 import { AgentApiError } from "@/lib/agent/api";
+import { doneReopenBlock, isOpenWorkStatus } from "@/lib/agent/done-guard-model";
 import { markdownToHtml } from "@/lib/agent/markdown";
 import { AI_LABEL_PREFIX } from "@/lib/agent/pipeline";
 import { vnToday } from "@/lib/agent/sprint-scope";
@@ -283,6 +284,20 @@ export async function createTaskForAgent(session: AuthSession, body: unknown, op
 
 // ---------- Sửa ----------
 
+/**
+ * OGS-314: API cho agent / MCP đổi việc (hoặc việc con) đang Xong sang trạng thái mở → 409 DONE_REOPEN_MESSAGE. Chỉ người mở lại bằng tay
+ * (bỏ tick, Hoàn tác, sửa trạng thái trên Ogs OS, "Yêu cầu sửa tiếp"). Dùng chung PATCH /tasks/<mã> và công cụ MCP update_task.
+ */
+export async function assertNotDoneReopen(ref: { kind: "workItem" | "subtask"; id: string }, next: string | null | undefined): Promise<void> {
+  if (!isOpenWorkStatus(next)) return;
+  const row =
+    ref.kind === "subtask"
+      ? await db.subtask.findUnique({ where: { id: ref.id }, select: { status: true } })
+      : await db.workItem.findUnique({ where: { id: ref.id }, select: { status: true } });
+  const block = doneReopenBlock(row?.status, next);
+  if (block) throw new AgentApiError(409, block);
+}
+
 export async function updateTaskForAgent(session: AuthSession, code: string, body: unknown, opts: { canPlan: boolean }) {
   const writer = writerOf(session, opts.canPlan);
   // Mã subtask (subtask giao thẳng cho bot = 1 việc như task): chỉ đổi người làm / repo / trạng thái — đường riêng bên dưới.
@@ -311,6 +326,8 @@ export async function updateTaskForAgent(session: AuthSession, code: string, bod
   }
   if (adoptFor !== undefined) return adoptUpdate(session, writer, code, input);
   const id = await resolveTaskId(session, code);
+  // OGS-314: việc đã Xong → bot không đổi về trạng thái mở (chỉ người mở lại bằng tay) — kiểm TRƯỚC khi ghi.
+  if (input.status !== undefined) await assertNotDoneReopen({ kind: "workItem", id }, input.status);
   const item = await planItemOf(id);
   if (!item.spaceId) throw new AgentApiError(400, "Task không thuộc space nào");
   const spaceId = item.spaceId;
@@ -487,8 +504,9 @@ async function updateSubtaskForAgent(session: AuthSession, writer: PlanWriter, r
     if (handed) return handed;
   }
   assertWriter(writer);
-  // Kiểm hết TRƯỚC khi ghi: quyền sửa subtask (repo không đi qua updateSubItem), repo đang dùng, người làm có thật.
+  // Kiểm hết TRƯỚC khi ghi: quyền sửa subtask (repo không đi qua updateSubItem), repo đang dùng, người làm có thật, không mở lại việc Xong.
   await editableRef(session, ref);
+  if (input.status !== undefined) await assertNotDoneReopen({ kind: "subtask", id: ref.id }, input.status);
   await assertUsableRepos(input.repos);
   const assigneeId = input.assignee === undefined ? undefined : input.assignee === null ? null : await userIdByUsername(input.assignee);
   const managerId = input.manager === undefined ? undefined : input.manager === null ? null : await userIdByUsername(input.manager);
