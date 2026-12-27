@@ -6909,6 +6909,9 @@
         "denNgay": "Đến ngày",
         "soLanLap": "Số lần",
         "ghiChu": "Mỗi kỳ sinh một việc mới cùng nội dung, không sinh trùng khi tạo tay cùng kỳ. Người phụ trách nghỉ thì dừng kỳ sau.",
+        "xong": "Xong",
+        "hanLap": "Hạn 17:00 ngày đã chọn — chưa chọn ngày thì bắt đầu từ hôm nay. Mỗi lần lặp hiện đúng ngày của nó trên Lịch và Việc của tôi.",
+        "chuaDu": "Lặp lại: còn ô chưa nhập (thứ trong tuần, số lần hoặc ngày kết thúc)",
         "kind": {
           "none": "Không lặp lại",
           "daily": "Hằng ngày",

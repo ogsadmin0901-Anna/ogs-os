@@ -34,6 +34,8 @@ import {
   type QuickSpaceOption,
 } from "@/lib/my-task-quick-model";
 import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
+import { EMPTY_RECURRENCE, recurrenceDraftBlocked, recurrenceInputOf, type RecurrenceDraft } from "@/components/quick-create/quick-create-recurrence-fields";
+import { QuickRecurrenceChip, QuickRecurrenceSection } from "@/components/quick-create/quick-recurrence-picker";
 import { QUICK_INPUT, QUICK_PRIMARY, QUICK_SECONDARY, QuickSheetShell } from "./my-task-quick-sheet";
 import { SpaceDot } from "./my-work-spaces";
 
@@ -45,6 +47,7 @@ import { SpaceDot } from "./my-work-spaces";
 //    Không gian, Không gian chọn sẵn).
 // Lưu qua quickCreateMyTask → hàm tạo lõi (quyền Không gian, Khách → Nhãn, PIC là thành viên nơi lưu, luồng duyệt, khoá chống trùng của
 // lần gửi). Luật thuần: src/lib/my-task-quick-model.ts.
+// OGS-335: ô Lặp lại — bản 1 dòng: nút nhỏ cạnh ô Ngày mở hộp nổi; form gọn: khối thu gọn. Có lặp mà chưa chọn ngày → hạn hôm nay 17:00.
 
 const PRIORITY_KEY: Record<PlanPriority, string> = { P0: "uuTienP0", P1: "uuTienP1", P2: "uuTienP2" };
 
@@ -84,6 +87,8 @@ interface Draft {
   assignee?: string;
   date?: string;
   priority?: PlanPriority;
+  /** OGS-335 — ô Lặp lại (khối của form "+ Tạo nhanh"). */
+  recurrence?: RecurrenceDraft;
 }
 
 const EMPTY_DRAFT: Draft = { title: "", note: "" };
@@ -91,6 +96,7 @@ const EMPTY_DRAFT: Draft = { title: "", note: "" };
 /** Trạng thái + thao tác của 1 Quick Add (dùng chung bản 1 dòng / form gọn). */
 function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: () => void) {
   const t = useTranslations("components.myTasks.myTaskQuick");
+  const tRec = useTranslations("components.quickCreate.recurrence");
   const [setup, setSetup] = useState<Setup>({ status: "loading" });
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [members, setMembers] = useState<Members>({ spaceId: null, viewerId: null, list: null });
@@ -140,6 +146,7 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
   const client = draft.client !== undefined ? draft.client : defaults.client;
   const date = draft.date ?? defaultDate ?? "";
   const priority = draft.priority ?? "P1";
+  const recurrence = draft.recurrence ?? EMPTY_RECURRENCE;
   const target = quickTarget({ clients, client, space });
   const targetSpaceId = quickTargetSpaceId(target);
   const memberList = members.spaceId === targetSpaceId ? members.list : null;
@@ -206,6 +213,11 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
       setError(t("chuaCoKhongGian"));
       return false;
     }
+    if (recurrenceDraftBlocked(recurrence)) {
+      setError(tRec("chuaDu"));
+      return false;
+    }
+    const recurrenceInput = recurrenceInputOf(recurrence);
     savingRef.current = true;
     setSaving(true);
     setError(null);
@@ -219,6 +231,8 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
         note: draft.note.trim() || undefined,
         priority: PLAN_PRIORITY_VALUE[priority],
         deadline: date || undefined,
+        // OGS-335: có lặp mà chưa chọn ngày → máy chủ đặt hạn hôm nay 17:00.
+        ...(recurrenceInput ? { recurrence: recurrenceInput, remindBefore: recurrence.remindBefore } : {}),
         idempotencyKey: keyRef.current,
       });
       const notice = quickCreatedNotice({ viewerId, assigneeId: created.mine ? null : (created.assignee?.id ?? null), assigneeName: created.assignee?.name ?? null });
@@ -257,6 +271,7 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
     clientProblem: clientTouched ? clientProblem : null,
     date,
     priority,
+    recurrence,
     target,
     assignee,
     assigneeName,
@@ -395,6 +410,14 @@ export function QuickAddBar(props: QuickAddProps & { className?: string }) {
                 className="os-date-input w-[112px] min-w-0 cursor-pointer border-0 bg-transparent p-0 text-[12px] focus:outline-none"
               />
             </label>
+            <QuickRecurrenceChip
+              value={q.recurrence}
+              onChange={(r) => q.set({ recurrence: r })}
+              disabled={busy}
+              className={CHIP}
+              idleClassName={CHIP_IDLE}
+              activeClassName={CHIP_SET}
+            />
             <CustomSelect
               value={q.priority}
               onChange={(v) => q.set({ priority: v as PlanPriority })}
@@ -608,6 +631,7 @@ export function QuickAddSheet({ mobile, onClose, ...props }: QuickAddProps & { m
             ) : (
               <CustomSelect value={q.spaceValue} onChange={(v) => q.set({ spaceValue: v })} options={o.spaceOptions} disabled={busy} aria-label={t("khongGian")} />
             ))}
+          <QuickRecurrenceSection value={q.recurrence} onChange={(r) => q.set({ recurrence: r })} disabled={busy} triggerClassName={FIELD_TRIGGER} />
           <textarea
             id={ids.note}
             value={q.draft.note}

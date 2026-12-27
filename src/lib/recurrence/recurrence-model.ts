@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { addDays, isYmd, vnMinuteOfDay, vnYmd, type Ymd } from "@/lib/calendar-time";
 import {
+  DEFAULT_DUE_TIME,
   daysInMonth,
   diffDays,
   dueInstant,
@@ -379,14 +380,61 @@ export interface CopyDates {
 
 /**
  * Ngày của việc sinh ra cho kỳ có ngày gốc `day`: Ngày làm = `day`; hạn giữ khoảng cách hạn − ngày bắt đầu của việc gốc (việc gốc hạn
- * cùng ngày → hạn = ngày của kỳ); hạn có giờ → cùng giờ (giờ VN). Việc gốc không có hạn → không có hạn.
+ * cùng ngày → hạn = ngày của kỳ). OGS-335: bản sao LUÔN có hạn có giờ — giờ hạn của việc gốc (giờ VN), việc gốc không có giờ → 17:00
+ * (giờ hạn mặc định OGS-215); việc gốc không có hạn → hạn = ngày của kỳ 17:00 (để hiện đúng ô ngày trên Lịch tuần / Việc của tôi).
  */
 export function copyDates(origin: OriginDates, day: Ymd): CopyDates {
   const originDeadline = origin.deadline ?? (origin.deadlineAt ? vnYmd(origin.deadlineAt) : null);
-  if (!originDeadline) return { startDate: day, deadline: null, deadlineAt: null };
-  const deadline = addDays(day, Math.max(0, diffDays(origin.anchor, originDeadline)));
-  const deadlineAt = origin.deadlineAt ? new Date(dueInstant(deadline, "00:00").getTime() + vnMinuteOfDay(origin.deadlineAt) * MINUTE) : null;
+  const deadline = originDeadline ? addDays(day, Math.max(0, diffDays(origin.anchor, originDeadline))) : day;
+  const deadlineAt = origin.deadlineAt
+    ? new Date(dueInstant(deadline, "00:00").getTime() + vnMinuteOfDay(origin.deadlineAt) * MINUTE)
+    : dueInstant(deadline, DEFAULT_DUE_TIME);
   return { startDate: day, deadline, deadlineAt };
+}
+
+/**
+ * OGS-335 — hạn của việc lặp tạo từ Quick Add / ô thêm việc trong dự án: ngày đã chọn (trống / sai dạng → hôm nay) lúc 17:00. Việc gốc có
+ * hạn ngay từ lần tạo nên hiện ở ô ngày đó trên Lịch tuần, không rơi vào "Chưa có hạn".
+ */
+export function recurringStartDue(date: string | null | undefined, today: Ymd): { deadline: Ymd; deadlineAt: Date } {
+  const day = isYmd(date) ? date : today;
+  return { deadline: day, deadlineAt: dueInstant(day, DEFAULT_DUE_TIME) };
+}
+
+/** Trạng thái quy tắc đang lưu (kỳ gần nhất đã sinh + số việc đã có). */
+export interface RecurrenceState {
+  lastPeriodKey: string | null;
+  generatedCount: number;
+}
+
+export interface RecurringCopyPlan {
+  periodKey: string;
+  /** Khoá chống trùng "Nhãn|-|R:<id gốc>|Kỳ" — UNIQUE trong DB: 2 lần quét cùng kỳ ra cùng khoá → chỉ 1 việc. */
+  dedupeKey: string;
+  dates: CopyDates;
+}
+
+/**
+ * Lần quét hôm nay có sinh bản sao cho việc gốc không (THUẦN — hàm sinh kỳ generateRecurringTasks gọi): null = không sinh (hôm nay không
+ * phải 1 lần sinh / kỳ này đã sinh / đã hết lặp). Chạy lại cùng ngày sau khi đã ghi kỳ → null; 2 lần quét song song → cùng dedupeKey.
+ */
+export function planRecurringCopy(input: {
+  rule: RecurrenceRule;
+  today: Ymd;
+  holidays: HolidaySet;
+  origin: { id: string; brandId: string | null; startDate: Ymd | null; deadline: Ymd | null; deadlineAt: Date | null; createdAt: Date };
+  state: RecurrenceState;
+}): RecurringCopyPlan | null {
+  const { rule, origin, state } = input;
+  const anchor = anchorOf({ startDate: origin.startDate, deadline: origin.deadline, createdAt: origin.createdAt });
+  const occ = occurrenceOn(rule, input.today, anchor, input.holidays);
+  if (!occ || occ.periodKey === state.lastPeriodKey) return null;
+  if (recurrenceEnded(rule, { day: occ.day, generatedCount: state.generatedCount })) return null;
+  return {
+    periodKey: occ.periodKey,
+    dedupeKey: dedupeKey({ brandId: origin.brandId, platform: null, code: recurrenceCode(origin.id), period: occ.periodKey }),
+    dates: copyDates({ anchor, deadline: origin.deadline, deadlineAt: origin.deadlineAt }, occ.day),
+  };
 }
 
 /** Ngày neo của việc gốc: Ngày làm → ngày hạn → ngày tạo (giờ VN). */
