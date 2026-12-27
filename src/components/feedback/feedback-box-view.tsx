@@ -16,11 +16,13 @@ import { useFormat } from "@/components/i18n/use-format";
 import { feedbackDescriptionHtml } from "@/lib/feedback-description";
 import { feedbackBoxCounts, FEEDBACK_BOX_STATUSES, type FeedbackBoxStatus } from "@/lib/feedback-box-model";
 import type { FeedbackBoxItem } from "@/lib/feedback-box";
+import { FeedbackThread } from "./feedback-thread";
 import { cn } from "@/lib/utils";
 
 // Tab "Góp ý của tôi" (mode mine — chỉ góp ý của mình) và "Hộp góp ý" (mode inbox — CEO/Admin) của trang /feedback (OGS-265). Danh sách mới
 // nhất trước + lọc 4 trạng thái hộp; bấm 1 góp ý → chi tiết ngay trong tab (?selected=<id>). Hộp góp ý: mở góp ý chưa xem → đánh dấu đã
 // xem (chung cho mọi CEO/Admin) rồi tải lại số chưa xem. Điện thoại: chọn góp ý thì chi tiết thay danh sách, có nút Quay lại.
+// OGS-326: dưới chi tiết có luồng trả lời (feedback-thread.tsx).
 
 type Filter = FeedbackBoxStatus | "all";
 
@@ -250,6 +252,9 @@ function FeedbackBoxDetail({ item, mode, statusLabel }: { item: FeedbackBoxItem;
           {t("openOnBoard")}
         </Link>
       )}
+
+      {/* OGS-326: luồng trả lời giữa người gửi và CEO/Admin (cả 2 tab), kèm dòng hệ thống khi góp ý đổi trạng thái. */}
+      <FeedbackThread key={item.id} feedbackId={item.id} senderId={item.sender.id} title={item.title} mode={mode} />
     </article>
   );
 }

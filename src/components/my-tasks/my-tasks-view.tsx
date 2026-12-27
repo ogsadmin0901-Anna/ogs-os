@@ -23,6 +23,7 @@ import {
   mergePlanState,
   parsePlanPrefs,
   planLoadOf,
+  planPrefsToSave,
   planRange,
   planStateFromParams,
   shiftAnchor,
@@ -228,7 +229,8 @@ function readPrefs(scopes: readonly MyWorkScope[]): MyPlanPrefs {
 
 function writePrefs(prefs: MyPlanPrefs) {
   try {
-    window.localStorage.setItem(MY_PLAN_PREFS_KEY, JSON.stringify(prefs));
+    // OGS-330: lọc ưu tiên không lưu — mở lại trang luôn bật đủ P0 / P1 / P2.
+    window.localStorage.setItem(MY_PLAN_PREFS_KEY, JSON.stringify(planPrefsToSave(prefs)));
   } catch {
     // Chặn lưu (chế độ riêng tư…) → chỉ nhớ trên URL.
   }

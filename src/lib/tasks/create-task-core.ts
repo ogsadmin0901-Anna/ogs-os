@@ -13,6 +13,8 @@ import type { AuthSession } from "@/lib/require-auth";
 import { parseInput } from "@/lib/validations/goal";
 import { hrFinHiddenSpaceWhere } from "@/lib/hr-fin/hr-fin-access";
 import { isFinCreatorSpace, isFinCreatorViewer } from "@/lib/tasks/fin-creator-server";
+import { ceoOpenSpaceOf, ceoOpensAreaFor } from "@/lib/tasks/ceo-creator-server";
+import { invalidateCache } from "@/lib/cache";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { resolveClientsTaskTarget } from "@/lib/crm/clients-task-target-server";
 import { PROJECT_NOT_IN_CLIENTS, TYPE_NOT_TASK } from "@/lib/crm/customer-task-target-model";
@@ -46,6 +48,7 @@ import {
   AREA_SPACE_KEY,
   allowedAreas,
   homeSpaceIdOf,
+  isAreaHomeSpace,
   hrFinGroupOf,
   isFinanceCreator,
   isFreshIdempotency,
@@ -159,14 +162,17 @@ export interface AreaSpace {
  * OGS-235: Finance + người có nhóm Tài chính (Finance / Tài chính & Nhân sự, không CEO / Admin, không phải agent) → mọi space HR & FIN, không
  * cần là thành viên (chỉ mở quyền TẠO — xem / sửa chỉ việc mình tạo: fin-creator-model.ts). People giữ luật thành viên. Space Finance (FIN,
  * loại CRM — OGS-243) không thuộc ngoại lệ này: phải có quyền tạo theo thành viên như mọi space, để hộp Tạo việc không đưa space sẽ bị chặn lúc Lưu.
+ * OGS-330: vai CEO (V6.3) — Khách hàng / Tài chính / Nhân sự: thêm space riêng của Không gian (CRM / FIN / PEP) dù không là thành viên, như
+ * Admin (ceoOpensAreaFor); space khác vẫn theo thành viên. `actor` = vai trò đã nạp (thiếu → tự nạp).
  */
-export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue): Promise<AreaSpace[]> {
+export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue, actor?: AreaActor): Promise<AreaSpace[]> {
   const userId = session.user.id;
   const isAdmin = isSystemAdmin(session);
   const type = spaceTypeForArea(area);
   const finCreator = area === "FINANCE" && isFinCreatorViewer(session);
-  const memberOnly = area === "INTERNAL" || (!isAdmin && !finCreator);
   const homeKey = AREA_SPACE_KEY[area];
+  const ceoOpen = !isAdmin && !finCreator && !!homeKey && ceoOpensAreaFor(session, actor ?? (await loadAreaActor(session)), area);
+  const memberOnly = area === "INTERNAL" || (!isAdmin && !finCreator && !ceoOpen);
   const spaces = await db.space.findMany({
     where: {
       AND: [
@@ -176,10 +182,13 @@ export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue):
           : // finCreator chỉ bỏ kiểm thành viên ở space HR & FIN; space khác (vd Finance — FIN, loại CRM) vẫn phải là thành viên.
             finCreator
             ? { OR: [{ type: "HR_FIN" }, { members: { some: { userId } } }] }
-            : {},
+            : // OGS-330: CEO chỉ bỏ kiểm thành viên ở space riêng của Không gian.
+              ceoOpen
+              ? { OR: [{ key: { equals: homeKey, mode: "insensitive" as const } }, { members: { some: { userId } } }] }
+              : {},
         allowedSpaceWhere(session),
-        // finCreator đã loại agent / MCP (isFinCreatorViewer) — lớp ẩn HR & FIN chỉ còn chặn người không là thành viên.
-        finCreator ? {} : hrFinHiddenSpaceWhere(session),
+        // finCreator / CEO đã loại agent / MCP — lớp ẩn HR & FIN chỉ còn chặn người không là thành viên.
+        finCreator || ceoOpen ? {} : hrFinHiddenSpaceWhere(session),
       ],
     },
     select: {
@@ -198,7 +207,11 @@ export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue):
       const member = s.members[0];
       const role = member ? (member.spaceRole ?? s.spaceRoles.find((r) => r.key === fallbackRoleKey(member.role)) ?? null) : null;
       const membership = member ? buildSpaceMembership(member.role, s.type, role) : null;
-      return (finCreator && s.type === "HR_FIN") || decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create");
+      return (
+        (finCreator && s.type === "HR_FIN") ||
+        (ceoOpen && isAreaHomeSpace(area, s.key)) ||
+        decideSpaceAccess({ userId, spaceId: s.id, isAdmin, membership }, "create")
+      );
     })
     .map((s) => ({ id: s.id, name: s.name, key: s.key, type: s.type, types: s.workItemTypes }));
 }
@@ -287,6 +300,8 @@ export interface TaskCorePlan {
   /** OGS-215 — quy tắc lặp của việc gốc (null = không lặp) + Nhắc trước (lưu cùng quy tắc để việc sinh ra cũng được nhắc). */
   readonly recurrence?: RecurrenceRule | null;
   readonly remindBefore?: RemindBefore;
+  /** OGS-330: CEO tạo việc ở space riêng của Không gian mình chưa là thành viên → thêm làm Thành viên space (cùng giao dịch). */
+  readonly joinSpaceId?: string | null;
 }
 
 export interface TaskCorePlanOptions {
@@ -318,6 +333,7 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
   let types: { id: string; name: string }[];
   let spaceKey: string;
   let spaceType = "CRM";
+  let ceoSpace: Awaited<ReturnType<typeof ceoOpenSpaceOf>> = null;
   if (area === "CLIENTS") {
     const customer =
       opts.customer ??
@@ -326,8 +342,10 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
         ? await db.crmCustomer.findFirst({ where: { AND: [{ id: customerId }, customerViewWhere(session.user.workScope)] }, select: { id: true, spaceId: true } })
         : null);
     if (!customer) throw new ActionError(TASK_AREA_MSG.customerNotFound);
+    // OGS-330: CEO — space Clients riêng (CRM) không cần quyền tạo theo thành viên.
+    ceoSpace = ceoOpensAreaFor(session, actor, area) ? await ceoOpenSpaceOf(session, customer.spaceId) : null;
     // Space Clients của khách: là CRM, có loại Task, người gọi có quyền tạo việc (OGS-150).
-    await resolveClientsTaskTarget(session, customer);
+    await resolveClientsTaskTarget(session, customer, ceoSpace ? { canCreate: true } : undefined);
     if (input.spaceId && input.spaceId !== customer.spaceId) throw new ActionError(TASK_AREA_MSG.spaceNotInArea);
     const space = await db.space.findUnique({
       where: { id: customer.spaceId },
@@ -336,11 +354,13 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     if (!space) throw new ActionError(TASK_AREA_MSG.customerNotFound);
     ({ id: spaceId, workItemTypes: types, key: spaceKey } = space);
   } else {
-    const spaces = await listAreaSpaces(session, area);
+    const spaces = await listAreaSpaces(session, area, actor);
     const pick = pickAreaSpace(area, spaces.map((s) => s.id), input.spaceId, homeSpaceIdOf(area, spaces));
     if ("error" in pick) throw new ActionError(pick.error);
     const space = spaces.find((s) => s.id === pick.spaceId)!;
     ({ id: spaceId, types, key: spaceKey, type: spaceType } = space);
+    // OGS-330: CEO tạo ở space riêng của Không gian (CRM / FIN / PEP).
+    if (ceoOpensAreaFor(session, actor, area) && isAreaHomeSpace(area, spaceKey)) ceoSpace = await ceoOpenSpaceOf(session, spaceId);
   }
 
   // Loại việc.
@@ -429,7 +449,7 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     // OGS-175 / OGS-181: Riêng tư = cột is_private (chỉ người tạo thấy), không phải Mức bảo mật — planWorkItemCreate kiểm luật ghi.
     isPrivate: input.isPrivate,
     ...(opsGroup ? { opsGroup } : {}),
-  }, { finCreator });
+  }, { finCreator, ceoOpen: ceoSpace !== null });
 
   const workspace: WorkWorkspaceValue = workspaceFor(area, { spaceKey, financeCreator: isFinanceCreator(actor) });
   return {
@@ -454,6 +474,7 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     userId: session.user.id,
     recurrence: normalized.rule,
     remindBefore,
+    joinSpaceId: ceoSpace && !ceoSpace.member ? spaceId : null,
   };
 }
 
@@ -525,6 +546,7 @@ export function planAutoTaskCore(session: AuthSession, input: AutoTaskInput): Ta
 export type TaskCoreWritten = WorkItem & { readonly newProjectEpic?: WorkItem | null };
 
 export async function writeTaskCore(tx: Tx, plan: TaskCorePlan): Promise<TaskCoreWritten> {
+  if (plan.joinSpaceId) await joinSpaceAsMember(tx, plan.joinSpaceId, plan.userId);
   const epic = plan.group ? await writeProjectDefaultEpic(tx, plan.group) : null;
   const work = epic && !plan.group?.epicId ? withProjectEpic(plan.work, epic.epicId) : plan.work;
   const item = await writeWorkItem(tx, work);
@@ -535,6 +557,16 @@ export async function writeTaskCore(tx: Tx, plan: TaskCorePlan): Promise<TaskCor
   }
   if (plan.dealId) await tx.workItemLink.create({ data: { sourceId: item.id, linkType: "RELATES_TO", targetWorkItemId: plan.dealId } });
   return Object.assign(item, { newProjectEpic: epic?.created ?? null });
+}
+
+/** OGS-330: thêm người tạo (CEO) làm Thành viên space (vai trò dựng sẵn "Thành viên"); đã là thành viên → giữ nguyên vai trò. */
+async function joinSpaceAsMember(tx: Tx, spaceId: string, userId: string): Promise<void> {
+  const role = await tx.spaceRole.findUnique({ where: { spaceId_key: { spaceId, key: MEMBER_ROLE_KEY } }, select: { id: true } });
+  await tx.spaceMember.upsert({
+    where: { spaceId_userId: { spaceId, userId } },
+    update: {},
+    create: { spaceId, userId, role: "MEMBER", spaceRoleId: role?.id ?? null },
+  });
 }
 
 // ---------- Bước 3: sau giao dịch ----------
@@ -550,6 +582,7 @@ export interface CreatedTask {
 }
 
 export async function finishTaskCore(plan: TaskCorePlan, item: TaskCoreWritten): Promise<CreatedTask> {
+  if (plan.joinSpaceId) await invalidateCache(`spaceMembers:${plan.joinSpaceId}`);
   if (plan.group) await finishProjectDefaultEpic(plan.group, item.newProjectEpic ?? null);
   await finishWorkItemCreate(plan.work, item);
   const space = await db.space.findUnique({ where: { id: plan.work.spaceId }, select: { key: true } });

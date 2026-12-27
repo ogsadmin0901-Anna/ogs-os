@@ -30,6 +30,7 @@ import { isPrivacyAgentCaller } from "@/lib/private-work";
 import { schedulePush } from "@/lib/google/os-push";
 import { isSelf, withoutSelf } from "@/lib/tasks/fin-creator-model";
 import { isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
+import { ceoOpenSpaceOf } from "@/lib/tasks/ceo-creator-server";
 
 // Tạo work item tách 3 bước (OGS-65) để nơi gọi ghi thêm dữ liệu CÙNG MỘT GIAO DỊCH với task (vd tạo task follow up + dòng nối khách
 // ↔ task + tương tác khách — lỗi bước nào thì không lưu gì):
@@ -239,14 +240,17 @@ export interface WorkItemCreatePlan {
 export async function planWorkItemCreate(
   session: AuthSession,
   raw: CreateWorkItemData,
-  opts: { finCreator?: boolean } = {},
+  /** OGS-330: `ceoOpen` (chỉ hàm tạo lõi gửi) — CEO tạo ở space riêng CRM / FIN / PEP không cần quyền tạo theo thành viên (kiểm lại ở đây). */
+  opts: { finCreator?: boolean; ceoOpen?: boolean } = {},
 ): Promise<WorkItemCreatePlan> {
   // goalId KHÔNG nhận ở đây: goal chỉ gắn với Epic qua setEpicGoal (kiểm quyền + ghi activity). reporter = người gọi.
   // Luôn tạo thẳng vào Backlog (intake ACCEPTED); đề xuất ở Discovery đi qua proposeWorkItem.
   const input = parseInput(createWorkItemSchema, withoutIntakeFields(raw));
   const finCreator = opts.finCreator === true && input.opsGroup === "FIN" && (await isFinCreatorSpace(session, input.spaceId));
-  const spaceId = finCreator ? assertId(input.spaceId, "spaceId") : await assertSpaceAccess(session, input.spaceId, "create");
-  const selfId = finCreator ? session.user.id : null;
+  // OGS-330: CEO chưa là thành viên được tự giao cho mình (hàm tạo lõi thêm CEO vào space cùng giao dịch); người khác vẫn phải là thành viên.
+  const ceoOpen = !finCreator && opts.ceoOpen === true && (await ceoOpenSpaceOf(session, input.spaceId)) !== null;
+  const spaceId = finCreator || ceoOpen ? assertId(input.spaceId, "spaceId") : await assertSpaceAccess(session, input.spaceId, "create");
+  const selfId = finCreator || ceoOpen ? session.user.id : null;
   const title = normalizeWorkItemTitle(input.title);
   const [typeId, parentId, sprintId, stageId, customerId, productId, assigneeId] = await Promise.all([
     assertOptionalSameSpaceFk(spaceId, "workItemType", input.typeId),
