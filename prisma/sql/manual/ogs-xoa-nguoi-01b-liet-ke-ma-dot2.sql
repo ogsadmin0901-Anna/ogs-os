@@ -9,28 +9,47 @@
 -- VÌ SAO CHẮC CHỈ ĐỌC: file tạo vài bảng tạm / hàm tạm (TEMP — chỉ sống trong phiên psql này, tự mất khi xong), rồi chuyển
 --   transaction sang READ ONLY: từ đó mọi lệnh ghi vào bảng thật đều bị Postgres chặn. Cuối file ROLLBACK.
 --
--- LUẬT CHỌN MÃ (Anna duyệt 25/12/2026, spec OGS-268 mục 4). Nhóm XOÁ / CHƯA CHẮC / GIỮ tính đúng như file 01
---   (ogs-xoa-nguoi-01-liet-ke.sql — phần CTE acc … nhom chép nguyên văn bên dưới).
+-- MỐC THỜI GIAN (Anna chốt 27/12 14:50, spec OGS-268 v3): CHỈ xoá dòng có ngày tạo TRƯỚC 25/12/2026 16:17 giờ VN
+--   (= 2026-12-25 09:17:00 UTC). Dòng tạo từ mốc trở đi GIỮ, của ai cũng vậy. Mốc ghi 1 chỗ duy nhất: hàm pg_temp.ogs268_moc()
+--   ngay sau BEGIN bên dưới. "Ngày tạo" = cột createdAt / created_at của bảng. Bảng con không có cột đó → lấy theo dòng cha gần
+--   nhất trong dây chuyền. Bảng gốc không có cột đó (brand_sales_actual, brand_sales_target_upload, import_batch, ot_approvals)
+--   → lấy cột thời gian file 01 dùng (updated_at / uploaded_at / startedAt / decided_at).
+--
+-- LUẬT CHỌN MÃ (Anna duyệt 25/12/2026, spec OGS-268 mục 4) — mọi luật chỉ lấy dòng tạo TRƯỚC mốc.
+--   Nhóm XOÁ / CHƯA CHẮC / GIỮ tính đúng như file 01 (ogs-xoa-nguoi-01-liet-ke.sql — phần CTE acc … nhom chép nguyên văn bên dưới).
 --   Luật 1. trang.thu (37), sang.nhat (8), binh.lt (6): mọi dòng nhóm XOÁ.
 --   Luật 2. an.thien: chỉ dòng nhóm XOÁ của chat_message (40), attendance_logs (2), fin_invoice (2), fin_contract (1),
 --           fin_expense (1), fin_bank_txn (1), notification (12).
 --   Luật 3. Khách CUS001 ở space FIN ("Abc") + nhãn hàng của khách + việc space FIN có khách CUS001 (cột khách hoặc bảng nối
 --           khách – việc) hoặc gắn nhãn hàng của CUS001, kèm việc con (mọi tầng) + thông báo của các việc đó.
 --           Bình luận / file / việc nhỏ của các việc này bị xoá theo (kéo theo).
+--   (số trong ngoặc = số đếm ngày 25/12 15:48, khi chưa có mốc)
 --   CHƯA CHẮC: giữ hết. Dữ liệu khác của an.thien: giữ hết.
 --
 -- ĐỌC KẾT QUẢ:
---   PHẦN 0  Khách CUS001 ở space FIN — phải đúng 1 dòng.
---   PHẦN 1  Mã sẽ xoá (gốc): 1a so với số Anna duyệt (cột khop phải toàn "khớp"), 1b đếm theo luật × bảng, 1c từng mã, 1d mã gọn.
---   PHẦN 2  Dòng con: dò theo MỌI khoá ngoại thật trong DB, nhiều tầng. 2a tổng theo bảng, 2b từng dòng.
+--   MỐC    In lại mốc (UTC và giờ VN) để soát.
+--   PHẦN 0  Khách CUS001 ở space FIN — phải đúng 1 dòng, truoc_moc = có.
+--   PHẦN 1  Mã sẽ xoá (gốc, CHỈ dòng tạo trước mốc):
+--           1a mỗi nhóm 3 số: so_truoc_moc (sẽ xoá) · so_tu_moc_bi_loai (tạo từ mốc → GIỮ) · so_ngay_25_12 (đối chiếu).
+--              so_truoc_moc phải ≤ so_ngay_25_12 (nhỏ hơn là bình thường: có dòng đã bị xoá / đổi sau 25/12).
+--           1b đếm theo luật × bảng, 1c từng mã (kèm giờ tạo), 1d mã gọn.
+--   PHẦN 2  Dòng con: dò theo MỌI khoá ngoại thật trong DB, nhiều tầng. 2a tổng theo bảng, 2b từng dòng (kèm giờ tạo).
 --           Kiểu: kéo theo = Postgres tự xoá theo · chặn xoá = phải xoá dòng này trước mới xoá được dòng cha ·
 --                 mất liên kết = dòng còn nhưng cột trỏ bị đặt trống (02 sẽ lưu giá trị cũ để 04 nối lại).
 --   PHẦN 3  CHẠM DỮ LIỆU GIỮ — PHẢI RỖNG "(0 rows)". Có dòng → dừng, báo CẦN NGƯỜI (chưa viết 02–04).
+--           Gồm cả: dòng con tạo từ mốc trở đi bị xoá theo / bị đặt trống cột trỏ khi xoá dòng gốc.
 --   PHẦN 4  Đếm dữ liệu GIỮ hiện tại (khách CRM, đầu mối, dự án, Company Hub của an.thien, tài khoản, bot, backlog OGS) để 03 so lại.
+--           4b đếm dòng tạo từ mốc trở đi theo bảng (GIỮ hết, 03 so lại).
 --
 -- NGÀY GIỜ hiện theo giờ Việt Nam. Mô tả đã che email, SĐT, số tiền như file 01; không xuất cột tiền / lương / liên hệ.
 
 BEGIN;
+
+-- ══ MỐC THỜI GIAN — hằng số duy nhất của file. Chỉ dòng tạo TRƯỚC mốc mới vào danh sách xoá. ══
+CREATE FUNCTION pg_temp.ogs268_moc() RETURNS timestamptz LANGUAGE sql IMMUTABLE AS $f$
+  SELECT '2026-12-25 09:17:00+00'::timestamptz
+$f$;
+
 SET LOCAL TIME ZONE 'UTC';
 SET LOCAL search_path TO public;
 
@@ -44,19 +63,26 @@ END $$;
 -- Bảng tạm (TEMP, tự mất khi hết transaction)
 CREATE TEMP TABLE ogs268_acc (id text PRIMARY KEY, username text, loai text) ON COMMIT DROP;
 CREATE TEMP TABLE ogs268_phan_loai (
-  bang text, khoa text, nguoi_tao text, loai text, nhom text, ly_do text, space_key text, dac_biet text, mo_ta text, ngay_vn text
+  bang text, khoa text, nguoi_tao text, loai text, nhom text, ly_do text, space_key text, dac_biet text, mo_ta text, ngay_vn text,
+  ngay_tao timestamptz
 ) ON COMMIT DROP;
 CREATE INDEX ON ogs268_phan_loai (bang, khoa);
-CREATE TEMP TABLE ogs268_goc (bang text, khoa text, luat int, nguoi text, nguon text) ON COMMIT DROP;
+-- ogs268_goc: MỌI dòng khớp luật (cả dòng tạo từ mốc); truoc_moc = true mới là mã sẽ xoá.
+CREATE TEMP TABLE ogs268_goc (
+  bang text, khoa text, luat int, nguoi text, nguon text, ngay_tao timestamptz, nguon_ngay text, truoc_moc boolean
+) ON COMMIT DROP;
 CREATE TEMP TABLE ogs268_cay (
-  bang text, khoa text, kieu text, cha_bang text, cha_khoa text, rang_buoc text, cot text, tang int, nhanh text
+  bang text, khoa text, kieu text, cha_bang text, cha_khoa text, rang_buoc text, cot text, tang int, nhanh text,
+  ngay_tao timestamptz, nguon_ngay text
 ) ON COMMIT DROP;
 CREATE INDEX ON ogs268_cay (bang, khoa);
 CREATE INDEX ON ogs268_cay (tang, bang);
-CREATE TEMP TABLE ogs268_xoa (bang text, khoa text, kieu text, tang int, cha_bang text, cha_khoa text, rang_buoc text, nhanh text)
+CREATE TEMP TABLE ogs268_xoa (bang text, khoa text, kieu text, tang int, cha_bang text, cha_khoa text, rang_buoc text, nhanh text,
+                              ngay_tao timestamptz, nguon_ngay text)
   ON COMMIT DROP;
 CREATE INDEX ON ogs268_xoa (bang, khoa);
-CREATE TEMP TABLE ogs268_mlk (bang text, khoa text, cot text, cha_bang text, cha_khoa text, rang_buoc text) ON COMMIT DROP;
+CREATE TEMP TABLE ogs268_mlk (bang text, khoa text, cot text, cha_bang text, cha_khoa text, rang_buoc text,
+                              ngay_tao timestamptz, nguon_ngay text) ON COMMIT DROP;
 CREATE TEMP TABLE ogs268_tao (bang text, khoa text, cot text, nguoi_tao text, loai text) ON COMMIT DROP;
 CREATE TEMP TABLE ogs268_noi (bang text, khoa text, cot text, toi_bang text, toi_khoa text) ON COMMIT DROP;
 
@@ -71,6 +97,22 @@ CREATE FUNCTION pg_temp.ogs268_khoa(p_bang text, p_bi_danh text) RETURNS text LA
   CROSS JOIN LATERAL unnest(i.indkey::int2[]) WITH ORDINALITY k(attnum, ord)
   JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = k.attnum
   WHERE c.relname = p_bang AND i.indisprimary
+$f$;
+
+-- Cột ngày tạo của 1 bảng: createdAt, không có thì created_at, không có cả hai → NULL (lấy theo dòng cha).
+CREATE FUNCTION pg_temp.ogs268_cot_tao(p_bang text) RETURNS text LANGUAGE sql STABLE AS $f$
+  SELECT a.attname::text
+  FROM pg_attribute a
+  JOIN pg_class c ON c.oid = a.attrelid
+  JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = 'public'
+  WHERE c.relname = p_bang AND a.attnum > 0 AND NOT a.attisdropped AND a.attname IN ('createdAt', 'created_at')
+  ORDER BY (a.attname = 'createdAt') DESC
+  LIMIT 1
+$f$;
+
+-- Giờ VN để in ra
+CREATE FUNCTION pg_temp.ogs268_vn(p timestamptz) RETURNS text LANGUAGE sql STABLE AS $f$
+  SELECT COALESCE(to_char(p AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI:SS'), '?')
 $f$;
 
 -- Từ đây chỉ đọc: Postgres chặn mọi lệnh ghi vào bảng thật (bảng tạm vẫn ghi được).
@@ -567,7 +609,7 @@ nhom AS (
   FROM k
   LEFT JOIN cap_dong cd ON cd.bang = k.bang AND cd.id = k.id
 )
-INSERT INTO ogs268_phan_loai (bang, khoa, nguoi_tao, loai, nhom, ly_do, space_key, dac_biet, mo_ta, ngay_vn)
+INSERT INTO ogs268_phan_loai (bang, khoa, nguoi_tao, loai, nhom, ly_do, space_key, dac_biet, mo_ta, ngay_vn, ngay_tao)
 SELECT n.bang, n.id, n.nguoi_tao, n.loai, n.nhom, n.ly_do, n.space_key,
        CASE WHEN n.kenh_demo THEN 'DEMO' ELSE n.dac_biet END,
        left(regexp_replace(regexp_replace(regexp_replace(regexp_replace(
@@ -575,7 +617,8 @@ SELECT n.bang, n.id, n.nguoi_tao, n.loai, n.nhom, n.ly_do, n.space_key,
          '[[:alnum:]._%+-]+@[[:alnum:]-]+(\.[[:alnum:]-]+)+', '[email]', 'g'),
          '\d+([.,]\d+)*\s*(k|tr|triệu|trieu|tỷ|ty|đ|vnđ|vnd)(?![[:alpha:]])', '[tiền]', 'gi'),
          '\+?\d[\d .,]{4,}\d', '[số]', 'g'), 80),
-       COALESCE(to_char(n.ngay_tao AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD'), '?')
+       COALESCE(to_char(n.ngay_tao AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD'), '?'),
+       n.ngay_tao
 FROM nhom n;
 
 -- ── Mã gốc theo luật Anna duyệt (1 dòng có thể khớp nhiều luật — giữ cả, để thấy chồng chéo) ─────────
@@ -618,6 +661,30 @@ ds AS (
 )
 SELECT DISTINCT ds.bang, ds.khoa, 3, 'CUS001', ds.nguon FROM ds;
 
+-- ── Mốc thời gian cho dòng gốc (mọi luật, kể cả CUS001): chỉ dòng tạo TRƯỚC mốc mới là mã sẽ xoá ─────────
+--    Dòng tạo từ mốc trở đi: truoc_moc = false → GIỮ (chỉ đếm ở PHẦN 1a / 1b, không dò dây chuyền).
+DO $$
+DECLARE
+  b record;
+  v_cot text;
+BEGIN
+  FOR b IN SELECT DISTINCT g.bang FROM ogs268_goc g LOOP
+    v_cot := pg_temp.ogs268_cot_tao(b.bang);
+    IF v_cot IS NOT NULL THEN
+      EXECUTE format(
+        'UPDATE ogs268_goc g SET ngay_tao = c.%1$I::timestamptz, nguon_ngay = %1$L
+         FROM public.%2$I c WHERE g.bang = %2$L AND g.khoa = %3$s',
+        v_cot, b.bang, pg_temp.ogs268_khoa(b.bang, 'c'));
+    END IF;
+  END LOOP;
+  -- Bảng gốc không có cột ngày tạo: lấy cột thời gian file 01 dùng cho bảng đó
+  UPDATE ogs268_goc g SET ngay_tao = p.ngay_tao, nguon_ngay = 'thời gian file 01 (bảng không có cột ngày tạo)'
+  FROM ogs268_phan_loai p
+  WHERE g.ngay_tao IS NULL AND g.nguon_ngay IS NULL AND p.bang = g.bang AND p.khoa = g.khoa;
+  -- Không rõ ngày tạo → không xoá (GIỮ), đếm vào cột "từ mốc bị loại"
+  UPDATE ogs268_goc g SET truoc_moc = COALESCE(g.ngay_tao < pg_temp.ogs268_moc(), false);
+END $$;
+
 -- ── Dò dây chuyền theo khoá ngoại thật trong DB (mọi tầng) ─────────────────────────────────────────────
 -- Mỗi tầng: với mọi khoá ngoại trỏ VÀO bảng có dòng bị xoá ở tầng trước, tìm dòng con:
 --   ON DELETE CASCADE → "kéo theo" (xoá theo, dò tiếp) · RESTRICT / NO ACTION → "chặn xoá" (phải xoá trước, dò tiếp) ·
@@ -629,10 +696,12 @@ DECLARE
   fk record;
   v_noi text;
   v_kieu text;
+  v_bang text;
+  v_cot text;
 BEGIN
-  INSERT INTO ogs268_cay (bang, khoa, kieu, tang, nhanh)
-  SELECT g.bang, g.khoa, 'gốc', 0, CASE WHEN bool_or(g.luat = 3) THEN 'CUS001' ELSE 'luật 1/2' END
-  FROM ogs268_goc g GROUP BY g.bang, g.khoa;
+  INSERT INTO ogs268_cay (bang, khoa, kieu, tang, nhanh, ngay_tao, nguon_ngay)
+  SELECT g.bang, g.khoa, 'gốc', 0, CASE WHEN bool_or(g.luat = 3) THEN 'CUS001' ELSE 'luật 1/2' END, min(g.ngay_tao), min(g.nguon_ngay)
+  FROM ogs268_goc g WHERE g.truoc_moc GROUP BY g.bang, g.khoa;
 
   LOOP
     FOR fk IN
@@ -669,14 +738,34 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- Ngày tạo của dòng con: cột ngày tạo của chính bảng; bảng không có cột đó → theo dòng cha gần nhất (dò từ tầng trên xuống)
+  FOR v_bang IN SELECT DISTINCT t.bang FROM ogs268_cay t WHERE t.tang > 0 LOOP
+    v_cot := pg_temp.ogs268_cot_tao(v_bang);
+    IF v_cot IS NOT NULL THEN
+      EXECUTE format(
+        'UPDATE ogs268_cay t SET ngay_tao = c.%1$I::timestamptz, nguon_ngay = %1$L
+         FROM public.%2$I c WHERE t.tang > 0 AND t.bang = %2$L AND t.khoa = %3$s',
+        v_cot, v_bang, pg_temp.ogs268_khoa(v_bang, 'c'));
+    END IF;
+  END LOOP;
+  FOR i IN 1 .. (SELECT COALESCE(max(t.tang), 0) FROM ogs268_cay t) LOOP
+    UPDATE ogs268_cay t
+    SET ngay_tao = p.ngay_tao,
+        nguon_ngay = 'theo dòng cha ' || p.bang || CASE WHEN p.nguon_ngay LIKE 'theo dòng cha %' THEN ' (' || p.nguon_ngay || ')' ELSE '' END
+    FROM ogs268_cay p
+    WHERE t.tang = i AND t.ngay_tao IS NULL AND t.nguon_ngay IS NULL
+      AND p.tang = i - 1 AND p.bang = t.cha_bang AND p.khoa = t.cha_khoa AND p.kieu <> 'mất liên kết';
+  END LOOP;
+
   -- Dòng sẽ bị xoá (mỗi dòng 1 lần, lấy lần gặp đầu) và dòng chỉ bị đặt trống cột trỏ (không tính dòng đã bị xoá)
-  INSERT INTO ogs268_xoa (bang, khoa, kieu, tang, cha_bang, cha_khoa, rang_buoc, nhanh)
-  SELECT DISTINCT ON (t.bang, t.khoa) t.bang, t.khoa, t.kieu, t.tang, t.cha_bang, t.cha_khoa, t.rang_buoc, t.nhanh
+  INSERT INTO ogs268_xoa (bang, khoa, kieu, tang, cha_bang, cha_khoa, rang_buoc, nhanh, ngay_tao, nguon_ngay)
+  SELECT DISTINCT ON (t.bang, t.khoa) t.bang, t.khoa, t.kieu, t.tang, t.cha_bang, t.cha_khoa, t.rang_buoc, t.nhanh,
+         t.ngay_tao, t.nguon_ngay
   FROM ogs268_cay t WHERE t.kieu <> 'mất liên kết'
   ORDER BY t.bang, t.khoa, t.tang, (t.nhanh = 'CUS001') DESC;
 
-  INSERT INTO ogs268_mlk (bang, khoa, cot, cha_bang, cha_khoa, rang_buoc)
-  SELECT t.bang, t.khoa, t.cot, t.cha_bang, t.cha_khoa, t.rang_buoc
+  INSERT INTO ogs268_mlk (bang, khoa, cot, cha_bang, cha_khoa, rang_buoc, ngay_tao, nguon_ngay)
+  SELECT t.bang, t.khoa, t.cot, t.cha_bang, t.cha_khoa, t.rang_buoc, t.ngay_tao, t.nguon_ngay
   FROM ogs268_cay t
   WHERE t.kieu = 'mất liên kết'
     AND NOT EXISTS (SELECT 1 FROM ogs268_xoa x WHERE x.bang = t.bang AND x.khoa = t.khoa);
@@ -722,68 +811,88 @@ BEGIN
   END LOOP;
 END $$;
 
--- ══ PHẦN 0 — Khách CUS001 ở space FIN (phải đúng 1 dòng) ═════════════════════════════════════════════
+-- ══ MỐC — in lại mốc thời gian để soát ════════════════════════════════════════════════════════════
+SELECT 'MỐC — chỉ xoá dòng tạo TRƯỚC' AS phan, to_char(pg_temp.ogs268_moc(), 'YYYY-MM-DD HH24:MI:SS') || ' UTC' AS moc_utc,
+       pg_temp.ogs268_vn(pg_temp.ogs268_moc()) || ' giờ VN' AS moc_vn;
+
+-- ══ PHẦN 0 — Khách CUS001 ở space FIN (phải đúng 1 dòng, truoc_moc = có) ═════════════════════════════
 SELECT 'PHẦN 0 — khách CUS001 space FIN' AS phan, c."id", c."code", c."name", s."key" AS space, u."username" AS nguoi_tao,
-       to_char(c."createdAt"::timestamptz AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD HH24:MI') AS ngay_tao_vn,
+       pg_temp.ogs268_vn(c."createdAt"::timestamptz) AS ngay_tao_vn,
+       CASE WHEN c."createdAt"::timestamptz < pg_temp.ogs268_moc() THEN 'có' ELSE 'KHÔNG (tạo từ mốc → giữ)' END AS truoc_moc,
        (SELECT count(*) FROM "customer_brand" b WHERE b."customer_id" = c."id") AS so_nhan_hang,
-       (SELECT count(*) FROM ogs268_goc g WHERE g.luat = 3 AND g.bang = 'work_item') AS so_viec_gan_khach_nhan
+       (SELECT count(*) FROM ogs268_goc g WHERE g.luat = 3 AND g.bang = 'work_item' AND g.truoc_moc) AS so_viec_truoc_moc,
+       (SELECT count(*) FROM ogs268_goc g WHERE g.luat = 3 AND g.bang = 'work_item' AND NOT g.truoc_moc) AS so_viec_tu_moc_bi_loai
 FROM "crm_customer" c JOIN "space" s ON s."id" = c."spaceId" LEFT JOIN "user" u ON u."id" = c."createdById"
 WHERE upper(s."key") = 'FIN' AND c."code" = 'CUS001';
 
--- ══ PHẦN 1 — MÃ SẼ XOÁ (gốc) ══════════════════════════════════════════════════════════════════════
--- 1a. So với số Anna duyệt (cột khop phải toàn "khớp"; lệch = dữ liệu đã đổi sau 25/12 15:48 → báo người)
+-- ══ PHẦN 1 — MÃ SẼ XOÁ (gốc, CHỈ dòng tạo trước mốc) ═══════════════════════════════════════════════
+-- 1a. Mỗi nhóm 3 số: trước mốc (sẽ xoá) · từ mốc bị loại (GIỮ) · số đếm ngày 25/12 (đối chiếu).
+--     so_truoc_moc phải ≤ so_ngay_25_12; nhỏ hơn là bình thường (dòng đã bị xoá / đổi sau 25/12).
 WITH mong_doi (thu_tu, luat, nguoi, bang, so_duyet) AS (VALUES
   (1, 1, 'trang.thu', '(mọi bảng)', 37), (2, 1, 'sang.nhat', '(mọi bảng)', 8), (3, 1, 'binh.lt', '(mọi bảng)', 6),
   (4, 2, 'an.thien', 'chat_message', 40), (5, 2, 'an.thien', 'attendance_logs', 2), (6, 2, 'an.thien', 'fin_invoice', 2),
   (7, 2, 'an.thien', 'fin_contract', 1), (8, 2, 'an.thien', 'fin_expense', 1), (9, 2, 'an.thien', 'fin_bank_txn', 1),
   (10, 2, 'an.thien', 'notification', 12), (11, 3, 'CUS001', 'crm_customer', 1)
 )
-SELECT 'PHẦN 1a — so với số Anna duyệt' AS phan, m.nguoi, m.bang, m.so_duyet,
-       (SELECT count(*) FROM ogs268_goc g WHERE g.luat = m.luat AND g.nguoi = m.nguoi AND (m.bang = '(mọi bảng)' OR g.bang = m.bang)) AS so_thuc,
-       CASE WHEN m.so_duyet = (SELECT count(*) FROM ogs268_goc g
-                               WHERE g.luat = m.luat AND g.nguoi = m.nguoi AND (m.bang = '(mọi bảng)' OR g.bang = m.bang))
-            THEN 'khớp' ELSE 'LỆCH' END AS khop
-FROM mong_doi m ORDER BY m.thu_tu;
+SELECT 'PHẦN 1a — số theo mốc' AS phan, d.nguoi, d.bang, d.so_truoc_moc, d.so_tu_moc_bi_loai, d.so_ngay_25_12,
+       CASE WHEN d.so_truoc_moc <= d.so_ngay_25_12 THEN 'đúng (≤ số 25/12)' ELSE 'LỚN HƠN số 25/12 — báo Dev' END AS kiem
+FROM (
+  SELECT m.thu_tu, m.nguoi, m.bang, m.so_duyet AS so_ngay_25_12,
+         count(*) FILTER (WHERE g.truoc_moc) AS so_truoc_moc,
+         count(*) FILTER (WHERE g.khoa IS NOT NULL AND NOT g.truoc_moc) AS so_tu_moc_bi_loai
+  FROM mong_doi m
+  LEFT JOIN ogs268_goc g ON g.luat = m.luat AND g.nguoi = m.nguoi AND (m.bang = '(mọi bảng)' OR g.bang = m.bang)
+  GROUP BY m.thu_tu, m.nguoi, m.bang, m.so_duyet
+) d
+ORDER BY d.thu_tu;
 
 -- 1b. Đếm theo luật × bảng (luật 3 không có số duyệt sẵn — xem để biết CUS001 kéo theo bao nhiêu)
-SELECT 'PHẦN 1b — đếm theo luật × bảng' AS phan, g.nguon, g.bang, count(*) AS so_dong
+SELECT 'PHẦN 1b — đếm theo luật × bảng' AS phan, g.nguon, g.bang,
+       count(*) FILTER (WHERE g.truoc_moc) AS so_truoc_moc, count(*) FILTER (WHERE NOT g.truoc_moc) AS so_tu_moc_bi_loai
 FROM ogs268_goc g GROUP BY g.luat, g.nguon, g.bang ORDER BY g.luat, g.nguon, g.bang;
 
 -- 1c. Từng mã gốc (1 mã khớp nhiều luật thì cột luat ghi đủ)
 SELECT 'PHẦN 1c — mã gốc' AS phan, g.bang, g.khoa AS ma, string_agg(g.nguon, ' + ' ORDER BY g.luat) AS luat,
-       min(p.nguoi_tao) AS nguoi_tao, min(p.nhom) AS nhom_file01, min(p.space_key) AS space, min(p.ngay_vn) AS ngay_tao_vn,
-       min(p.mo_ta) AS mo_ta_da_che
+       min(p.nguoi_tao) AS nguoi_tao, min(p.nhom) AS nhom_file01, min(p.space_key) AS space,
+       pg_temp.ogs268_vn(min(g.ngay_tao)) AS ngay_tao_vn, min(p.mo_ta) AS mo_ta_da_che
 FROM ogs268_goc g LEFT JOIN ogs268_phan_loai p ON p.bang = g.bang AND p.khoa = g.khoa
+WHERE g.truoc_moc
 GROUP BY g.bang, g.khoa
-ORDER BY min(g.luat), min(g.nguoi), g.bang, min(p.ngay_vn), g.khoa;
+ORDER BY min(g.luat), min(g.nguoi), g.bang, min(g.ngay_tao), g.khoa;
 
 -- 1d. Mã gọn theo bảng (Dev chép vào 02 / 03)
 SELECT 'PHẦN 1d — mã gọn' AS phan, d.bang, count(*) AS so_dong, string_agg(quote_literal(d.khoa), ',' ORDER BY d.khoa) AS ma
-FROM (SELECT DISTINCT g.bang, g.khoa FROM ogs268_goc g) d
+FROM (SELECT DISTINCT g.bang, g.khoa FROM ogs268_goc g WHERE g.truoc_moc) d
 GROUP BY d.bang ORDER BY d.bang;
 
 -- ══ PHẦN 2 — DÒNG CON BỊ KÉO THEO / MẤT LIÊN KẾT ══════════════════════════════════════════════════
 -- 2a. Tổng theo bảng (số 03 sẽ so: tong_bi_xoa = gốc + kéo theo + chặn xoá)
 SELECT 'PHẦN 2a — tổng theo bảng' AS phan, t.bang,
        sum(t.goc) AS goc, sum(t.keo_theo) AS keo_theo, sum(t.chan_xoa) AS chan_xoa,
-       sum(t.goc + t.keo_theo + t.chan_xoa) AS tong_bi_xoa, sum(t.mat_lien_ket) AS mat_lien_ket
+       sum(t.goc + t.keo_theo + t.chan_xoa) AS tong_bi_xoa, sum(t.mat_lien_ket) AS mat_lien_ket,
+       sum(t.tu_moc) AS dong_con_tu_moc
 FROM (
   SELECT x.bang, (x.kieu = 'gốc')::int AS goc, (x.kieu = 'kéo theo')::int AS keo_theo, (x.kieu = 'chặn xoá')::int AS chan_xoa,
-         0 AS mat_lien_ket
+         0 AS mat_lien_ket, (x.kieu <> 'gốc' AND (x.ngay_tao IS NULL OR x.ngay_tao >= pg_temp.ogs268_moc()))::int AS tu_moc
   FROM ogs268_xoa x
   UNION ALL
-  SELECT m.bang, 0, 0, 0, 1 FROM ogs268_mlk m
+  SELECT m.bang, 0, 0, 0, 1, (m.ngay_tao IS NULL OR m.ngay_tao >= pg_temp.ogs268_moc())::int FROM ogs268_mlk m
 ) t
 GROUP BY t.bang ORDER BY t.bang;
 
 -- 2b. Từng dòng con (không gồm dòng gốc ở PHẦN 1c)
 SELECT 'PHẦN 2b — dòng con' AS phan, d.bang, d.ma, d.kieu, d.tang, d.cha_bang, d.cha_ma, d.rang_buoc, d.cot, d.nhanh,
-       COALESCE(p.nguoi_tao, tc.nguoi_tao) AS nguoi_tao, p.nhom AS nhom_file01, p.space_key AS space, p.mo_ta AS mo_ta_da_che
+       COALESCE(p.nguoi_tao, tc.nguoi_tao) AS nguoi_tao, p.nhom AS nhom_file01, p.space_key AS space,
+       pg_temp.ogs268_vn(d.ngay_tao) AS ngay_tao_vn, d.nguon_ngay,
+       CASE WHEN d.ngay_tao < pg_temp.ogs268_moc() THEN 'trước mốc' ELSE 'TỪ MỐC (chạm GIỮ)' END AS so_voi_moc,
+       p.mo_ta AS mo_ta_da_che
 FROM (
-  SELECT x.bang, x.khoa AS ma, x.kieu, x.tang, x.cha_bang, x.cha_khoa AS cha_ma, x.rang_buoc, NULL::text AS cot, x.nhanh
+  SELECT x.bang, x.khoa AS ma, x.kieu, x.tang, x.cha_bang, x.cha_khoa AS cha_ma, x.rang_buoc, NULL::text AS cot, x.nhanh,
+         x.ngay_tao, x.nguon_ngay
   FROM ogs268_xoa x WHERE x.kieu <> 'gốc'
   UNION ALL
-  SELECT m.bang, m.khoa, 'mất liên kết', NULL, m.cha_bang, m.cha_khoa, m.rang_buoc, m.cot, NULL FROM ogs268_mlk m
+  SELECT m.bang, m.khoa, 'mất liên kết', NULL, m.cha_bang, m.cha_khoa, m.rang_buoc, m.cot, NULL, m.ngay_tao, m.nguon_ngay
+  FROM ogs268_mlk m
 ) d
 LEFT JOIN ogs268_phan_loai p ON p.bang = d.bang AND p.khoa = d.ma
 LEFT JOIN LATERAL (SELECT min(t.nguoi_tao) AS nguoi_tao FROM ogs268_tao t WHERE t.bang = d.bang AND t.khoa = d.ma) tc ON true
@@ -805,30 +914,34 @@ loai_dong AS (  -- người tạo của mọi dòng bị xoá / mất liên kế
   ) tc ON true
 ),
 kh_xoa AS (SELECT x.khoa FROM ogs268_xoa x WHERE x.bang = 'crm_customer'),
-cham (ly_do_cham, bang, ma, kieu, cha_bang, cha_ma, nguoi_tao, nhom_file01, space) AS (
+cham (ly_do_cham, bang, ma, kieu, cha_bang, cha_ma, nguoi_tao, nhom_file01, space, ngay_tao) AS (
   -- (1) Dòng do bot / tài khoản duyệt app tạo bị xoá
-  SELECT 'Dòng do bot / tài khoản duyệt app tạo bị xoá', x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, l.nguoi_tao, l.nhom, l.space_key
+  SELECT 'Dòng do bot / tài khoản duyệt app tạo bị xoá', x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, l.nguoi_tao, l.nhom, l.space_key,
+         x.ngay_tao
   FROM ogs268_xoa x JOIN loai_dong l ON l.bang = x.bang AND l.khoa = x.khoa
   WHERE l.loai IN ('bot', 'duyet_app')
   UNION ALL
   -- (2) Dòng backlog OGS / space DEMO bị xoá
   SELECT 'Dòng ' || l.dac_biet || ' bị xoá (' || CASE l.dac_biet WHEN 'OGS' THEN 'backlog OGS' ELSE 'dữ liệu duyệt app' END || ')',
-         x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, l.nguoi_tao, l.nhom, l.space_key
+         x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, l.nguoi_tao, l.nhom, l.space_key, x.ngay_tao
   FROM ogs268_xoa x JOIN loai_dong l ON l.bang = x.bang AND l.khoa = x.khoa
   WHERE l.dac_biet IN ('OGS', 'DEMO')
   UNION ALL
   -- (3) Khách / đầu mối / dự án được giữ bị xoá (khách CUS001 và đầu mối của CUS001 được phép)
-  SELECT 'Khách / đầu mối / dự án được giữ bị xoá', x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, l.nguoi_tao, l.nhom, l.space_key
+  SELECT 'Khách / đầu mối / dự án được giữ bị xoá', x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, l.nguoi_tao, l.nhom, l.space_key,
+         x.ngay_tao
   FROM ogs268_xoa x JOIN loai_dong l ON l.bang = x.bang AND l.khoa = x.khoa
   WHERE x.bang = 'space_project'
-     OR (x.bang = 'crm_customer' AND NOT EXISTS (SELECT 1 FROM ogs268_goc g WHERE g.luat = 3 AND g.bang = 'crm_customer' AND g.khoa = x.khoa))
+     OR (x.bang = 'crm_customer'
+         AND NOT EXISTS (SELECT 1 FROM ogs268_goc g WHERE g.luat = 3 AND g.truoc_moc AND g.bang = 'crm_customer' AND g.khoa = x.khoa))
      OR (x.bang = 'crm_customer_contact'
-         AND NOT EXISTS (SELECT 1 FROM "crm_customer_contact" cc JOIN ogs268_goc g ON g.luat = 3 AND g.bang = 'crm_customer' AND g.khoa = cc."customerId"
+         AND NOT EXISTS (SELECT 1 FROM "crm_customer_contact" cc
+                         JOIN ogs268_goc g ON g.luat = 3 AND g.truoc_moc AND g.bang = 'crm_customer' AND g.khoa = cc."customerId"
                          WHERE cc."id"::text = x.khoa))
   UNION ALL
   -- (4) Dòng "chặn xoá" ngoài danh sách gốc: muốn xoá dòng cha thì phải xoá dòng này — Anna chưa duyệt
   SELECT 'Dòng chặn xoá chưa được duyệt (phải xoá nó thì mới xoá được dòng cha)', x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa,
-         l.nguoi_tao, l.nhom, l.space_key
+         l.nguoi_tao, l.nhom, l.space_key, x.ngay_tao
   FROM ogs268_xoa x JOIN loai_dong l ON l.bang = x.bang AND l.khoa = x.khoa
   WHERE x.kieu = 'chặn xoá'
   UNION ALL
@@ -836,31 +949,50 @@ cham (ly_do_cham, bang, ma, kieu, cha_bang, cha_ma, nguoi_tao, nhom_file01, spac
   --     dữ liệu GIỮ / CHƯA CHẮC / của người khác (vd tin trả lời của người khác hoặc bot, bình luận an.thien trên việc của trang.thu)
   SELECT CASE WHEN x.bang = 'chat_message' THEN 'Tin trả lời ngoài danh sách bị xoá theo tin gốc'
               ELSE 'Dòng ngoài danh sách bị kéo theo (nhóm ' || COALESCE(l.nhom, 'không phân loại') || ')' END,
-         x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, l.nguoi_tao, l.nhom, l.space_key
+         x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, l.nguoi_tao, l.nhom, l.space_key, x.ngay_tao
   FROM ogs268_xoa x JOIN loai_dong l ON l.bang = x.bang AND l.khoa = x.khoa
   WHERE x.kieu = 'kéo theo' AND l.bang_file01 AND x.nhanh <> 'CUS001'
   UNION ALL
   -- (6) Dòng nối (bảng phụ) bị xoá theo mà trỏ tới khách / đầu mối / dự án vẫn giữ
   SELECT 'Dòng nối tới ' || n.toi_bang || ' ' || n.toi_khoa || ' (được giữ) bị xoá theo — cột ' || n.cot,
-         x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, NULL, NULL, NULL
+         x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, NULL, NULL, NULL, x.ngay_tao
   FROM ogs268_noi n JOIN ogs268_xoa x ON x.bang = n.bang AND x.khoa = n.khoa
   WHERE x.kieu <> 'gốc'
     AND NOT EXISTS (SELECT 1 FROM ogs268_xoa y WHERE y.bang = n.toi_bang AND y.khoa = n.toi_khoa)
   UNION ALL
   -- (7) Dòng được giữ bị đặt trống cột trỏ: khách / đầu mối / dự án, dòng bot / duyệt app tạo, dòng OGS / DEMO
   SELECT 'Dòng được giữ bị đặt trống cột ' || m.cot || ' (mất liên kết)', m.bang, m.khoa, 'mất liên kết', m.cha_bang, m.cha_khoa,
-         l.nguoi_tao, l.nhom, l.space_key
+         l.nguoi_tao, l.nhom, l.space_key, m.ngay_tao
   FROM ogs268_mlk m JOIN loai_dong l ON l.bang = m.bang AND l.khoa = m.khoa
   WHERE m.bang IN ('crm_customer', 'crm_customer_contact', 'space_project')
      OR l.loai IN ('bot', 'duyet_app') OR l.dac_biet IN ('OGS', 'DEMO')
   UNION ALL
   -- (8) Khách CUS001 ở space FIN không đúng 1 dòng
   SELECT 'Khách CUS001 ở space FIN có ' || count(*) || ' dòng (phải đúng 1)', 'crm_customer', string_agg(g.khoa, ','), 'gốc',
-         NULL, NULL, NULL, NULL, 'FIN'
+         NULL, NULL, NULL, NULL, 'FIN', min(g.ngay_tao)
   FROM ogs268_goc g WHERE g.luat = 3 AND g.bang = 'crm_customer'
   HAVING count(*) <> 1
+  UNION ALL
+  -- (9) Dòng con tạo TỪ MỐC trở đi bị xoá theo / chặn xoá khi xoá dòng gốc (mốc áp cho cả dây chuyền; ngày tạo không rõ cũng tính)
+  SELECT 'Dòng con tạo từ mốc 25/12 16:17 bị ' || CASE x.kieu WHEN 'kéo theo' THEN 'xoá theo' ELSE 'chặn xoá (phải xoá nó trước)' END
+           || ' — ngày tạo ' || COALESCE(x.nguon_ngay, 'không rõ'),
+         x.bang, x.khoa, x.kieu, x.cha_bang, x.cha_khoa, l.nguoi_tao, l.nhom, l.space_key, x.ngay_tao
+  FROM ogs268_xoa x JOIN loai_dong l ON l.bang = x.bang AND l.khoa = x.khoa
+  WHERE x.kieu <> 'gốc' AND (x.ngay_tao IS NULL OR x.ngay_tao >= pg_temp.ogs268_moc())
+  UNION ALL
+  SELECT 'Dòng tạo từ mốc 25/12 16:17 bị đặt trống cột ' || m.cot || ' (mất liên kết) — ngày tạo ' || COALESCE(m.nguon_ngay, 'không rõ'),
+         m.bang, m.khoa, 'mất liên kết', m.cha_bang, m.cha_khoa, l.nguoi_tao, l.nhom, l.space_key, m.ngay_tao
+  FROM ogs268_mlk m JOIN loai_dong l ON l.bang = m.bang AND l.khoa = m.khoa
+  WHERE m.ngay_tao IS NULL OR m.ngay_tao >= pg_temp.ogs268_moc()
+  UNION ALL
+  -- (10) Phòng hờ: dòng gốc tạo từ mốc lọt vào danh sách xoá (không được xảy ra)
+  SELECT 'Dòng gốc tạo từ mốc lọt vào danh sách xoá — báo Dev', x.bang, x.khoa, x.kieu, NULL, NULL, l.nguoi_tao, l.nhom, l.space_key,
+         x.ngay_tao
+  FROM ogs268_xoa x JOIN loai_dong l ON l.bang = x.bang AND l.khoa = x.khoa
+  WHERE x.kieu = 'gốc' AND (x.ngay_tao IS NULL OR x.ngay_tao >= pg_temp.ogs268_moc())
 )
-SELECT 'PHẦN 3 — CHẠM DỮ LIỆU GIỮ' AS phan, c.ly_do_cham, c.bang, c.ma, c.kieu, c.cha_bang, c.cha_ma, c.nguoi_tao, c.nhom_file01, c.space
+SELECT 'PHẦN 3 — CHẠM DỮ LIỆU GIỮ' AS phan, c.ly_do_cham, c.bang, c.ma, c.kieu, c.cha_bang, c.cha_ma, c.nguoi_tao, c.nhom_file01, c.space,
+       pg_temp.ogs268_vn(c.ngay_tao) AS ngay_tao_vn
 FROM cham c
 ORDER BY c.ly_do_cham, c.bang, c.ma;
 
@@ -871,13 +1003,13 @@ SELECT 'PHẦN 4 — dữ liệu GIỮ hiện tại' AS phan, x.muc, x.so_anna_n
                     WHERE upper(s."key") = 'CRM' AND lower(u."username") = 'an.thien') AS so_hien_tai
   UNION ALL SELECT 2, 'Khách space CRM (mọi người tạo)', '', (SELECT count(*) FROM "crm_customer" c JOIN "space" s ON s."id" = c."spaceId" WHERE upper(s."key") = 'CRM')
   UNION ALL SELECT 3, 'Khách (mọi space, trừ CUS001 FIN)', '',
-                   (SELECT count(*) FROM "crm_customer" c WHERE NOT EXISTS (SELECT 1 FROM ogs268_goc g WHERE g.luat = 3 AND g.bang = 'crm_customer' AND g.khoa = c."id"))
+                   (SELECT count(*) FROM "crm_customer" c WHERE NOT EXISTS (SELECT 1 FROM ogs268_goc g WHERE g.luat = 3 AND g.truoc_moc AND g.bang = 'crm_customer' AND g.khoa = c."id"))
   UNION ALL SELECT 4, 'Đầu mối khách (crm_customer_contact) của khách do an.thien tạo', '16',
                    (SELECT count(*) FROM "crm_customer_contact" x JOIN "crm_customer" c ON c."id" = x."customerId" JOIN "user" u ON u."id" = c."createdById"
                     WHERE lower(u."username") = 'an.thien'
-                      AND NOT EXISTS (SELECT 1 FROM ogs268_goc g WHERE g.luat = 3 AND g.bang = 'crm_customer' AND g.khoa = c."id"))
+                      AND NOT EXISTS (SELECT 1 FROM ogs268_goc g WHERE g.luat = 3 AND g.truoc_moc AND g.bang = 'crm_customer' AND g.khoa = c."id"))
   UNION ALL SELECT 5, 'Đầu mối khách (mọi khách, trừ của CUS001 FIN)', '',
-                   (SELECT count(*) FROM "crm_customer_contact" x WHERE NOT EXISTS (SELECT 1 FROM ogs268_goc g WHERE g.luat = 3 AND g.bang = 'crm_customer' AND g.khoa = x."customerId"))
+                   (SELECT count(*) FROM "crm_customer_contact" x WHERE NOT EXISTS (SELECT 1 FROM ogs268_goc g WHERE g.luat = 3 AND g.truoc_moc AND g.bang = 'crm_customer' AND g.khoa = x."customerId"))
   UNION ALL SELECT 6, 'Dự án (space_project) do an.thien tạo', '19',
                    (SELECT count(*) FROM "space_project" p JOIN "user" u ON u."id" = p."createdById" WHERE lower(u."username") = 'an.thien')
   UNION ALL SELECT 7, 'Dự án (mọi người tạo)', '', (SELECT count(*) FROM "space_project")
@@ -906,5 +1038,11 @@ SELECT 'PHẦN 4 — dữ liệu GIỮ hiện tại' AS phan, x.muc, x.so_anna_n
   UNION ALL SELECT 21, 'Backlog OGS: dự án', '', (SELECT count(*) FROM "space_project" p JOIN "space" s ON s."id" = p."spaceId" WHERE upper(s."key") = 'OGS')
 ) x
 ORDER BY x.thu_tu;
+
+-- 4b. Dòng tạo TỪ MỐC trở đi theo bảng (bảng nghiệp vụ của file 01) — GIỮ hết; 03 đếm lại sau khi xoá, phải bằng.
+SELECT 'PHẦN 4b — dòng tạo từ mốc (GIỮ)' AS phan, p.bang, count(*) AS so_dong
+FROM ogs268_phan_loai p
+WHERE p.ngay_tao >= pg_temp.ogs268_moc()
+GROUP BY p.bang ORDER BY p.bang;
 
 ROLLBACK;
