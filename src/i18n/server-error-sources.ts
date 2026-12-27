@@ -6,6 +6,12 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-322 — Xoá Khách hàng / Nhãn hàng chỉ CEO V6.3 (lib/crm/client-delete-model.ts CLIENT_DELETE_MSG).
+  clientDeleteChiCeo: "Chỉ CEO V6.3 xoá được Khách hàng / Nhãn hàng",
+  clientDeleteKhongThayKhach: "Không tìm thấy khách hàng",
+  clientDeleteKhongThayNhan: "Không tìm thấy nhãn hàng",
+  clientDeleteNhanCoDuLieu: "Nhãn đang có {summary} — không xoá được. Hãy Ẩn nhãn",
+  clientDeleteKhachCoDuLieu: "Khách đang có {summary} — không xoá được. Hãy đổi trạng thái sang Ngừng",
   // OGS-311 — "Đang chờ" của việc (lib/work-waiting-model.ts WAITING_MSG, actions/work-item-waiting.ts, actions/quick-create.ts).
   waitingTenQuaDai: "Tên người được chờ tối đa 100 ký tự",
   waitingChoGiQuaDai: "Chờ gì tối đa 200 ký tự",
