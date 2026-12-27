@@ -25,6 +25,7 @@ import type { EditMessageEvent, NewMessageEvent, RealtimeEvent } from "@/lib/rea
 import { CHAT_ATTACHMENT_ORDER, CHAT_ATTACHMENT_SELECT } from "@/lib/chat-attachments";
 import { channelChangedAudience } from "@/lib/chat-channel-rename-model";
 import { isReviewUser } from "@/lib/review-accounts-server";
+import { parseTaskStatusEvent } from "@/lib/task-sync/task-status-sync-model";
 
 /** Files ride along with new/edit events (same shape as the actions return; no R2 key / URL). */
 const attachmentsSelect = { select: CHAT_ATTACHMENT_SELECT, orderBy: CHAT_ATTACHMENT_ORDER } as const;
@@ -138,6 +139,8 @@ function hydrateEdit(event: Extract<ChatEvent, { type: "edit_message" }>) {
 
 /** The wire event this user should receive for a raw chat event, or null. */
 export async function chatEventToWire(userId: string, event: ChatEvent): Promise<RealtimeEvent | null> {
+  // OGS-314: chỉ mã việc — luồng SSE lọc space bị chặn trước (src/app/api/chat/sse/route.ts); máy nhận tải lại theo quyền mình.
+  if (event.type === "work_item_status") return parseTaskStatusEvent(event);
   if (event.type === "membership_changed") {
     // Only the affected user's channel list changes (cache already invalidated by pub-sub).
     return event.userId === userId ? { type: "channels_changed" } : null;

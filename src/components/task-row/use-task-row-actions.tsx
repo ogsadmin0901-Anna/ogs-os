@@ -21,6 +21,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { useOnParentClosed } from "@/components/parent-close/parent-close-store";
+import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { MyTaskQuickSheet } from "@/components/my-tasks/my-task-quick-sheet";
 import type { TaskRowControls } from "./task-list-row";
@@ -54,9 +55,18 @@ export interface TaskRowActions {
 
 /**
  * `data` = dữ liệu máy chủ của danh sách (đổi khi tải lại) — thay đổi tại chỗ chỉ giữ tới khi dữ liệu mới về. `onOpen` = mở chi tiết việc
- * (khi tick gặp việc bắt buộc minh chứng).
+ * (khi tick gặp việc bắt buộc minh chứng). `watchIds` = id việc / việc con đang hiện (OGS-314): việc nào đổi trạng thái ở máy khác, hoặc người
+ * dùng quay lại tab → tải lại dữ liệu máy chủ (router.refresh, các danh sách cùng trang gộp 1 lần).
  */
-export function useTaskRowActions({ data, onOpen }: { data: unknown; onOpen: (row: TaskRowItem) => void }): TaskRowActions {
+export function useTaskRowActions({
+  data,
+  onOpen,
+  watchIds = [],
+}: {
+  data: unknown;
+  onOpen: (row: TaskRowItem) => void;
+  watchIds?: Iterable<string>;
+}): TaskRowActions {
   const t = useTranslations("components.myTasks.myTasksView");
   const router = useRouter();
   const mobile = useMediaQuery(MY_WORK_MOBILE_QUERY, false);
@@ -78,6 +88,8 @@ export function useTaskRowActions({ data, onOpen }: { data: unknown; onOpen: (ro
   const refresh = useCallback(() => router.refresh(), [router]);
   // OGS-239: người vừa bấm Có ở hộp "Đóng luôn việc cha?" → tải lại.
   useOnParentClosed(refresh);
+  // OGS-314: đồng bộ trạng thái giữa các máy — mọi danh sách dòng việc trên trang cùng router.refresh → gom chung 1 lần tải.
+  useTaskStatusSync({ itemIds: watchIds, reload: refresh, shareKey: "router-refresh" });
 
   const archiveRef = useRef<(row: TaskRowItem, archived: boolean) => void>(() => {});
   const archive = useCallback(

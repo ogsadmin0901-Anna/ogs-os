@@ -225,6 +225,13 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   });
   const inDelivery = intakeCtl.intake === "ACCEPTED";
   const [status, setStatus] = useState(item.status);
+  // OGS-314: máy chủ trả trạng thái mới (router.refresh khi việc đổi ở máy khác / quay lại tab) → ô Trạng thái theo (mẫu "adjust state on
+  // prop change" — chỉ khi trạng thái của máy chủ đổi, không đè lựa chọn đang lưu).
+  const [serverStatus, setServerStatus] = useState(item.status);
+  if (serverStatus !== item.status) {
+    setServerStatus(item.status);
+    setStatus(item.status);
+  }
   const [reporterId, setReporterId] = useState(item.reporter?.id ?? "");
   const [releaseId, setReleaseId] = useState(item.release?.id ?? "");
 
