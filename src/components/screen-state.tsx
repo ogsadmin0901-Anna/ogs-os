@@ -139,11 +139,14 @@ export function ScreenNoResults({
   title: titleProp,
   hint,
   onClear,
+  clearLabel,
   className,
 }: {
   title?: string;
   hint?: ReactNode;
   onClear?: () => void;
+  /** Chữ nút xoá lọc (thiếu = "Xoá bộ lọc"). */
+  clearLabel?: string;
   className?: string;
 }) {
   const t = useTranslations("components.screenState");
@@ -157,7 +160,7 @@ export function ScreenNoResults({
       {hint && <p className="mx-auto mt-1.5 max-w-[480px] text-[13px] text-slate-600">{hint}</p>}
       {onClear && (
         <button type="button" data-screen-clear-filters onClick={onClear} className={cn(GHOST, "mt-3")}>
-          {t("xoaBoLoc")}
+          {clearLabel ?? t("xoaBoLoc")}
         </button>
       )}
     </section>
