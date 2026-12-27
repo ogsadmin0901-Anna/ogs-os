@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Hourglass } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { useAppLocale } from "@/components/i18n/use-format";
@@ -248,6 +248,7 @@ export function PlanFacets({
   compact = false,
   spaces,
   extra,
+  waitingToggle = false,
 }: {
   filters: PlanFilters;
   onChange: (filters: PlanFilters) => void;
@@ -256,8 +257,11 @@ export function PlanFacets({
   spaces?: readonly MyWorkSpaceRow[];
   /** Phần thêm cuối hàng (ô Tìm việc — OGS-187). */
   extra?: ReactNode;
+  /** OGS-311: nút lọc "Chờ người khác" (Việc của tôi — máy tính + tấm Lọc điện thoại). */
+  waitingToggle?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myWorkPlan");
+  const tWaiting = useTranslations("components.workWaiting");
   const tWs = useTranslations("common.workWorkspace");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const spaceLabel = useSpaceLabel();
@@ -307,6 +311,21 @@ export function PlanFacets({
           fullWidth={compact}
         />
       </div>
+      {waitingToggle && (
+        <button
+          type="button"
+          aria-pressed={filters.waiting === true}
+          title={tWaiting("locChoNguoiKhacHint")}
+          onClick={() => onChange({ ...filters, waiting: !filters.waiting })}
+          className={`inline-flex ${compact ? "h-10" : "h-8"} items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
+            filters.waiting ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+          }`}
+          data-plan-waiting
+        >
+          <Hourglass size={13} aria-hidden />
+          {tWaiting("locChoNguoiKhac")}
+        </button>
+      )}
       {extra}
     </div>
   );

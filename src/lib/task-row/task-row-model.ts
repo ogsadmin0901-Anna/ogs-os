@@ -1,5 +1,6 @@
 import type { Priority, WorkItemStatus } from "@prisma/client";
 import type { Ymd } from "@/lib/calendar-time";
+import type { WorkWaiting } from "@/lib/work-waiting-model";
 
 // OGS-306 — dòng việc dùng chung (kiểu Việc của tôi trên điện thoại — OGS-278) cho Việc của tôi và các danh sách việc nhỏ của trang Khách hàng
 // (Danh mục việc, Vận hành thương mại), trang Nhãn (Việc trước hợp đồng, Việc triển khai trước ký), tab Việc của dự án khách. THUẦN (client +
@@ -35,6 +36,8 @@ export interface TaskRowItem {
   archived: boolean;
   /** Hiện thao tác Xoá. */
   canDelete: boolean;
+  /** OGS-311: "Đang chờ" (nhãn "Chờ: tên · dd/mm", "Follow-up"). Thiếu = danh sách không tải trạng thái chờ (không hiện nhãn, không sửa). */
+  waiting?: WorkWaiting | null;
 }
 
 /** Khoá ổn định của 1 dòng (việc và việc con có thể trùng id ở 2 bảng khác nhau). */

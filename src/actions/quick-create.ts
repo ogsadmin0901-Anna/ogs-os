@@ -8,6 +8,8 @@
 import { z } from "zod";
 import { REMIND_BEFORE, recurrenceInputSchema } from "@/lib/recurrence/recurrence-model";
 import { quickCreateExtraShape } from "@/lib/quick-create-extra";
+import { hasWaiting, waitingInputSchema } from "@/lib/work-waiting-model";
+import { resolveWaitingUser, writeWorkItemWaiting } from "@/lib/work-waiting-server";
 import { db } from "@/lib/db";
 import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { requireAuth } from "@/lib/require-auth";
@@ -200,6 +202,8 @@ const createSchema = z.strictObject({
   /** OGS-215: khối "Lặp lại & nhắc việc" — hàm lõi kiểm + lưu quy tắc (recurrence-model.ts). */
   recurrence: recurrenceInputSchema.optional(),
   remindBefore: z.enum(REMIND_BEFORE).optional(),
+  /** OGS-311: khối "Đang chờ" (đang chờ ai, chờ gì, ngày follow-up) — đều tuỳ chọn; kiểm TRƯỚC khi tạo (sai → không tạo việc). */
+  waiting: waitingInputSchema.optional(),
 });
 
 /**
@@ -208,7 +212,10 @@ const createSchema = z.strictObject({
  */
 export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateResult> {
   const session = await requireAuth();
-  const { idempotencyKey, area: pickedArea, ...data } = parseInput(createSchema, input);
+  const { idempotencyKey, area: pickedArea, waiting, ...data } = parseInput(createSchema, input);
+  // OGS-311: người được chờ không còn trong OS → báo lỗi trước khi tạo (không tạo việc thiếu ô Đang chờ).
+  const waitingValue = waiting && hasWaiting(waiting) ? waiting : null;
+  const waitingUser = waitingValue ? await resolveWaitingUser(waitingValue.userId) : null;
   let area = pickedArea;
   if (!area) {
     // API cũ (chưa gửi Không gian): suy từ loại space đã chọn.
@@ -216,6 +223,7 @@ export async function quickCreateWorkItem(input: unknown): Promise<QuickCreateRe
     area = areaOfSpace({ spaceType: space?.type });
   }
   const created = await createTaskCore(session, { ...data, area }, { idempotencyKey });
+  if (waitingValue) await writeWorkItemWaiting(session.user.id, created.id, waitingValue, waitingUser);
   return { id: created.id, spaceId: created.spaceId, code: created.code };
 }
 

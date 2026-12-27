@@ -17,6 +17,8 @@ import { CommentsSection } from "@/components/comments-section";
 import { SubtasksSection, type SubtaskRow } from "@/components/spaces/subtasks-section";
 import { PrivateWorkBadge } from "@/components/spaces/private-work-toggle";
 import { WorkItemRiskFlag } from "@/components/spaces/work-item-risk-flag";
+import { WaitingSection } from "@/components/work-waiting/waiting-section";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { LinksField } from "@/components/spaces/task-fields/links-field";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
@@ -47,6 +49,7 @@ import type { WorkItemStatus } from "@prisma/client";
 //   khi việc cần duyệt. Không có thanh tab / breadcrumb của không gian, không có "Mã cũ".
 // Luật quyền giữ như panel chi tiết việc (work-item-detail-panel.tsx): sửa được khi "Sửa việc của người khác", hoặc "Sửa việc của mình" với
 // việc mình tạo / được giao / sở hữu, hoặc việc thuộc dự án mình tham gia; không sửa được → các ô khoá (máy chủ vẫn kiểm).
+// OGS-311: thẻ "Đang chờ" (ai / chờ gì / ngày follow-up + Đã nhận) dưới Mô tả.
 
 type Props = Omit<MyWorkItemData, "permissions">;
 
@@ -271,6 +274,11 @@ export function MyWorkItemDetail({ item, spaceId, spaceKey, spaceType, members, 
           <Card>
             <DescriptionBlock workItemId={item.id} initial={item.description ?? ""} canEdit={canEdit} hrFin={isHrFin}
               atRisk={extra.atRisk ?? false} riskNote={extra.riskNote ?? null} onSaved={() => router.refresh()} />
+          </Card>
+
+          {/* OGS-311: Đang chờ (ai / chờ gì / ngày follow-up) + nút Đã nhận. */}
+          <Card>
+            <WaitingSection workItemId={item.id} status={status as WorkItemStatus} waiting={waitingOfRow(item)} canEdit={canEdit} onChanged={() => router.refresh()} />
           </Card>
 
           <Card title={t("ketQuaNop")}>

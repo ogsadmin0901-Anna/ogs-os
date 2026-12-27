@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, CalendarArrowUp, ExternalLink, LoaderCircle, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarArrowUp, CheckCheck, ExternalLink, LoaderCircle, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { WorkItemStatus } from "@prisma/client";
@@ -26,6 +26,9 @@ import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 import { reviewStatusOptions } from "@/lib/task-review-model";
 import { useCompleteMode } from "@/components/complete-task/complete-eligibility";
 import { SpaceDot, useSpaceLabel } from "./my-work-spaces";
+import { clearWorkItemWaiting, setWorkItemWaiting } from "@/actions/work-item-waiting";
+import { hasWaiting } from "@/lib/work-waiting-model";
+import { WaitingFields, sameWaitingForm, waitingFormInvalid, waitingFormOf, waitingPayload, type WaitingFormValue } from "@/components/work-waiting/waiting-fields";
 import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 
 // OGS-189 — tấm ⋯ trên dòng việc (máy tính: hộp nổi giữa màn; điện thoại: tấm từ dưới lên): tên việc + Không gian, Trạng thái (6 giá trị),
@@ -33,6 +36,7 @@ import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 // Mở chi tiết · Đóng · OGS-270: Lưu trữ / Bỏ lưu trữ + Xoá (theo quyền — cờ canDelete; màn cha hỏi xác nhận rồi xoá). Lưu qua updateWorkItem / updateSubItem (quyền sửa việc, khoá Chờ duyệt → Hoàn thành của OGS-172, luật minh chứng,
 // Tạm hoãn cần lý do — đều ở máy chủ). QuickSheetShell dùng chung cho form gọn Quick Add (OGS-313).
 // OGS-306: là hộp "Sửa" của dòng việc dùng chung (src/components/task-row) — trang Khách / Nhãn / Dự án dùng lại nguyên hộp này.
+// OGS-311: + khối "Đang chờ" (đặt / sửa — lưu cùng nút Lưu; "Đã nhận" xoá ngay) cho việc có tải trạng thái chờ.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 export const QUICK_LABEL = "mb-1 block text-[12px] font-semibold text-slate-600";
@@ -169,7 +173,7 @@ export interface QuickSheetSaved {
 /** Đủ để sửa nhanh 1 việc / việc con (OGS-306: dùng chung cho Việc của tôi và các danh sách việc của trang Khách / Nhãn / Dự án). */
 export type QuickSheetEntry = Pick<
   MyWorkEntry,
-  "kind" | "id" | "title" | "status" | "priority" | "deadline" | "deadlineTime" | "deadlineFromParent" | "workItemId" | "archived" | "canDelete"
+  "kind" | "id" | "title" | "status" | "priority" | "deadline" | "deadlineTime" | "deadlineFromParent" | "workItemId" | "archived" | "canDelete" | "waiting"
 >;
 
 /** Dòng Không gian (chấm màu + tên) dưới tên việc ở tấm ⋯ của Việc của tôi. */
@@ -224,6 +228,7 @@ export function MyTaskQuickSheet<E extends QuickSheetEntry>({
 }) {
   const t = useTranslations("components.myTasks.myTaskQuick");
   const tSwipe = useTranslations("components.myTasks.myTaskSwipe");
+  const tWaiting = useTranslations("components.workWaiting");
   const router = useRouter();
   const ids = { status: useId(), priority: useId(), date: useId(), time: useId(), reason: useId() };
   const isSubtask = entry.kind === "subtask";
@@ -237,7 +242,12 @@ export function MyTaskQuickSheet<E extends QuickSheetEntry>({
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"save" | "postpone" | null>(null);
+  const [busy, setBusy] = useState<"save" | "postpone" | "received" | null>(null);
+  // OGS-311: "Đang chờ" — chỉ việc (không việc con) của danh sách có tải trạng thái chờ (`waiting` khác undefined).
+  const showWaiting = entry.kind === "item" && entry.waiting !== undefined;
+  const initialWaiting = waitingFormOf(entry.waiting);
+  const [waitingForm, setWaitingForm] = useState<WaitingFormValue>(initialWaiting);
+  const waitingChanged = showWaiting && !sameWaitingForm(waitingForm, initialWaiting);
 
   // Việc theo luồng Trình (có Người duyệt / HR & FIN — nút Hoàn thành ở chế độ "submit"): bỏ "Chờ duyệt" như ô trạng thái ở chi tiết việc
   // (Trình phải qua hộp có kết quả — OGS-153 / OGS-172). Chờ duyệt → Hoàn thành: máy chủ khoá (chỉ CEO / Admin).
@@ -275,21 +285,41 @@ export function MyTaskQuickSheet<E extends QuickSheetEntry>({
         Object.assign(patch, duePatch);
       }
     }
-    if (Object.keys(patch).length === 0) {
+    if (waitingChanged && waitingFormInvalid(waitingForm)) return;
+    if (Object.keys(patch).length === 0 && !waitingChanged) {
       onClose();
       return;
     }
     setBusy("save");
     try {
       let parentReadyToClose: ParentCloseOffer | null = null;
-      if (isSubtask) parentReadyToClose = (await updateSubItem(entry.id, patch)).parentReadyToClose;
-      else await updateWorkItem(entry.id, patch);
+      if (Object.keys(patch).length > 0) {
+        if (isSubtask) parentReadyToClose = (await updateSubItem(entry.id, patch)).parentReadyToClose;
+        else await updateWorkItem(entry.id, patch);
+      }
+      if (waitingChanged) await setWorkItemWaiting(entry.id, waitingPayload(waitingForm));
       toast.success(t("daLuu"));
       onSaved(entry, { status: patch.status as WorkItemStatus | undefined });
       onClose();
       offerParentClose(parentReadyToClose); // OGS-239: việc con cuối cùng vừa xong → hỏi "Đóng luôn việc cha?".
     } catch (err) {
       setError(actionErrorMessage(err, t("chuaLuuDuoc")));
+      setBusy(null);
+    }
+  };
+
+  /** OGS-311: "Đã nhận" — xoá cả 3 ô "Đang chờ" ngay (lịch sử vẫn giữ). */
+  const received = async () => {
+    if (busy) return;
+    setError(null);
+    setBusy("received");
+    try {
+      await clearWorkItemWaiting(entry.id);
+      toast.success(tWaiting("daNhanXong"));
+      onSaved(entry, {});
+      onClose();
+    } catch (err) {
+      setError(actionErrorMessage(err, tWaiting("chuaLuuDuoc")));
       setBusy(null);
     }
   };
@@ -453,6 +483,26 @@ export function MyTaskQuickSheet<E extends QuickSheetEntry>({
           {entry.deadlineFromParent && !due.date && <p className="mt-1 text-[12px] text-slate-500">{t("dangTheoHanViecCha")}</p>}
         </div>
       </div>
+      {showWaiting && (
+        <div className="space-y-2 rounded-lg border border-slate-200 p-3" data-quick-waiting>
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] font-semibold text-slate-700">{tWaiting("tieuDe")}</span>
+            {hasWaiting(entry.waiting) && (
+              <button
+                type="button"
+                onClick={() => void received()}
+                disabled={busy !== null}
+                className={cn(QUICK_SECONDARY, "ml-auto h-9 border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 min-[901px]:h-8")}
+                data-quick-waiting-received
+              >
+                {busy === "received" ? <LoaderCircle size={14} aria-hidden className="animate-spin" /> : <CheckCheck size={14} aria-hidden />}
+                {tWaiting("daNhan")}
+              </button>
+            )}
+          </div>
+          <WaitingFields value={waitingForm} onChange={setWaitingForm} disabled={busy !== null} compact />
+        </div>
+      )}
       <p className="text-[12px] text-slate-500" data-quick-note>
         {t("chuThich")}
       </p>

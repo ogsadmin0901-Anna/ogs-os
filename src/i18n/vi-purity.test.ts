@@ -70,6 +70,10 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   { prefix: "common.financeTab.files", words: ["working"] },
   { prefix: "components.hr.hrUi.tab.files", words: ["working"] },
   { prefix: "serverErrors.workingFile", words: ["working"] },
+  // OGS-311: "Đang chờ" — nhãn "Follow-up" và ô "Ngày follow-up" giữ đúng nguyên văn spec (PO v2, Anna giao 27/12).
+  { prefix: "components.workWaiting.", words: ["follow", "up"] },
+  { prefix: "components.spaces.workItemHistory.field.waitingFollowUpDate", words: ["follow", "up"] },
+  { prefix: "serverErrors.waitingNgayKhongHopLe", words: ["follow", "up"] },
   // OGS-303: CEO Radar — tên khối / nhãn giữ đúng tiếng Anh như mockup Anna duyệt (spec v3 mục 7: Performance, Target Revenue, Target /
   // Actual Client, Tier, Unclassified, Private, Cashflow, Estimated Profit, tên vai và tên 5 mục 01–05). Chữ tiếng Anh khác vẫn bị bắt.
   {

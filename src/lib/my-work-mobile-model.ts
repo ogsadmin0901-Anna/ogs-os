@@ -3,10 +3,11 @@ import { vnYmd, type Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { matchesPlanFacets, type PlanFilters } from "@/lib/my-work-plan-model";
 import { matchesSearch, normalizeSearch } from "@/lib/my-work-space-model";
+import { waitingGroupOf } from "@/lib/work-waiting-model";
 
 // OGS-278 — "Việc của tôi" trên điện thoại (≤ 900px, /calendar?view=tasks). THUẦN (test: my-work-mobile-model.test.ts). Luật (spec mục 6):
 //  - Hàng chip (mỗi lần 1 chip): Hôm nay · Trễ hạn · Chờ tôi duyệt (CEO / Quản trị / Manager) · Tất cả (mặc định) · AI cần tôi (CEO / Admin).
-//    Hôm nay = hạn hôm nay (giờ VN) · Trễ hạn = hạn trước hôm nay, chưa xong · Tất cả = mọi việc đã tải khớp bộ lọc.
+//    Hôm nay = hạn hôm nay (giờ VN) + việc đang chờ tới ngày follow-up (OGS-311) · Trễ hạn = hạn trước hôm nay, chưa xong · Tất cả = mọi việc đã tải khớp bộ lọc.
 //    Chờ tôi duyệt / AI cần tôi = danh sách riêng (nút Chờ tôi duyệt OGS-179 / tab AI OGS-151) — không tính ở đây.
 //  - Trạng thái trong bảng Lọc (1 lựa chọn): Chưa xong (mặc định — ẩn Xong / Huỷ / Lưu trữ) · Hoàn thành · Đã huỷ · Đã lưu trữ. Việc người
 //    xem đã lưu trữ CHỈ ở "Đã lưu trữ" (như OGS-270).
@@ -50,9 +51,10 @@ export function dueBucket(entry: Pick<MyWorkEntry, "deadline">, today: Ymd): 0 |
 }
 
 /** Việc thuộc chip (chỉ 3 chip tính từ danh sách việc). */
-export function matchesMobileChip(entry: Pick<MyWorkEntry, "status" | "deadline">, chip: MobileChip, today: Ymd): boolean {
+export function matchesMobileChip(entry: Pick<MyWorkEntry, "status" | "deadline" | "waiting">, chip: MobileChip, today: Ymd): boolean {
   if (chip === "all") return true;
-  if (chip === "today") return entry.deadline === today;
+  // OGS-311: Hôm nay gồm cả việc đang chờ đã tới ngày follow-up (nhãn "Follow-up").
+  if (chip === "today") return entry.deadline === today || waitingGroupOf(entry, today) === "followUp";
   if (chip === "overdue") return !!entry.deadline && entry.deadline < today && !isClosedStatus(entry.status);
   return false;
 }
@@ -101,7 +103,7 @@ export interface MobileListResult<E> {
 /** Áp bộ lọc (bảng Lọc + ô tìm) → đếm 3 chip → danh sách của chip đang chọn, đã xếp. */
 export function buildMobileList<E extends MobileEntry>(
   entries: readonly E[],
-  opts: { chip: MobileChip; filters: MobileFilters; facets: Pick<PlanFilters, "priorities" | "workspace">; search?: string; now: Date },
+  opts: { chip: MobileChip; filters: MobileFilters; facets: Pick<PlanFilters, "priorities" | "workspace" | "waiting">; search?: string; now: Date },
 ): MobileListResult<E> {
   const today = vnYmd(opts.now);
   const query = normalizeSearch(opts.search);
