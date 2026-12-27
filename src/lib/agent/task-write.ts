@@ -397,7 +397,8 @@ export async function guardSpecWrite(session: AuthSession, workItemId: string): 
 
 /**
  * PATCH /tasks/<code> { status: "IN_PROGRESS" } của bot đang là người làm (bắt tay làm việc giao thẳng): việc TO DO → IN PROGRESS qua
- * updateWorkItem như người (quyền sửa việc trong space, lịch sử, thông báo). Đã IN PROGRESS / DONE → giữ nguyên. Không là người làm → null
+ * updateWorkItem như người (quyền sửa việc trong space, lịch sử, thông báo). Đã IN PROGRESS → giữ nguyên. Đã DONE → 409 DONE_REOPEN_MESSAGE
+ * (OGS-314: máy không mở lại việc Xong, báo lỗi rõ ràng thay vì trả 200). Không là người làm → null
  * (đường sửa thường kiểm quyền như cũ). Việc PO đề xuất chưa duyệt / cần sửa / đã bỏ (hoặc Epic cha như vậy) còn TO DO → 409 kèm lý do
  * (directWorkHoldReason — cùng luật giữ như đường Agent Dev; việc đã Đang làm thì không giữ lại).
  */
@@ -405,6 +406,8 @@ async function startWork(session: AuthSession, code: string) {
   const id = await resolveTaskId(session, code);
   const row = await db.workItem.findUnique({ where: { id }, select: { assigneeId: true, status: true } });
   if (!row || row.assigneeId !== session.user.id) return null;
+  const reopen = doneReopenBlock(row.status, "IN_PROGRESS");
+  if (reopen) throw new AgentApiError(409, reopen);
   if (row.status === "TODO") {
     const held = await directHoldReasonFor(id);
     if (held) throw new AgentApiError(409, held);
@@ -523,11 +526,13 @@ async function updateSubtaskForAgent(session: AuthSession, writer: PlanWriter, r
 
 /**
  * startWork của subtask: bot đang là người làm → TO DO thành IN PROGRESS (updateSubItem, ghi lịch sử). Không là người làm → null. Việc
- * cha bị plan giữ (cả cha lẫn subtask còn TO DO) → 409 như startWork.
+ * cha bị plan giữ (cả cha lẫn subtask còn TO DO) → 409 như startWork. Subtask đã DONE → 409 DONE_REOPEN_MESSAGE (OGS-314).
  */
 async function startSubtask(session: AuthSession, ref: SubtaskRef, code: string) {
   const row = await db.subtask.findUnique({ where: { id: ref.id }, select: { assigneeId: true, status: true } });
   if (!row || row.assigneeId !== session.user.id) return null;
+  const reopen = doneReopenBlock(row.status, "IN_PROGRESS");
+  if (reopen) throw new AgentApiError(409, reopen);
   if (row.status === "TODO") {
     const held = await directHoldReasonFor(ref.parentId, row.status);
     if (held) throw new AgentApiError(409, held);
