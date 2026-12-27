@@ -95,6 +95,39 @@ export function useWorkItemDeleteDialog(onDeleted: (info: WorkItemDeleteInfo) =>
   return { request: setTarget, dialog };
 }
 
+/**
+ * Sao chép liên kết việc (/spaces/{space}/work-items/{id}) + toast thành công / lỗi (trình duyệt chặn clipboard).
+ * Dùng chung cho mục "Sao chép liên kết" trong menu "•••" và nút sao chép cạnh mã việc (OGS-324).
+ * `t` = useTranslations("components.spaces.workItemActionsMenu").
+ */
+export async function copyWorkItemLink(t: Translate, spaceId: string, workItemId: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(`${window.location.origin}/spaces/${spaceId}/work-items/${workItemId}`);
+    toast.success(t("daSaoChepLienKet"));
+    return true;
+  } catch {
+    toast.error(t("khongSaoChepDuocLien"));
+    return false;
+  }
+}
+
+/** Nút biểu tượng "Sao chép liên kết" cạnh chip mã việc ở đầu màn chi tiết việc (OGS-324). Không co lại trong hàng chip cuộn ngang. */
+export function WorkItemCopyLinkButton({ workItemId, spaceId, className }: { workItemId: string; spaceId: string; className?: string }) {
+  const t = useTranslations("components.spaces.workItemActionsMenu");
+  const label = t("saoChepLienKet");
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={(e) => { e.stopPropagation(); void copyWorkItemLink(t, spaceId, workItemId); }}
+      className={className ?? "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 max-md:h-8 max-md:w-8"}
+    >
+      <Link2 size={15} strokeWidth={2} />
+    </button>
+  );
+}
+
 const ITEM_CLASS = "flex w-full items-center gap-2 px-3 py-1.5 text-left outline-none transition-colors";
 
 /** Mục "Xoá" (đỏ, cuối menu, có vạch ngăn). Tự hỏi server quyền + số subtask/item con khi mount. */
@@ -241,12 +274,7 @@ export function WorkItemActionsMenu({
 
   async function copyLink() {
     close(false);
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}/spaces/${spaceId}/work-items/${workItemId}`);
-      toast.success(t("daSaoChepLienKet"));
-    } catch {
-      toast.error(t("khongSaoChepDuocLien"));
-    }
+    await copyWorkItemLink(t, spaceId, workItemId);
   }
 
   return (
