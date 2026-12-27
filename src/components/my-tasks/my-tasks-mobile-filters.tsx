@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { Plus, SlidersHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { MobileSheet } from "@/components/mobile/mobile-ui";
@@ -114,11 +114,14 @@ export function MobileSearchBar({
   onSearch,
   chips,
   onOpenFilters,
+  onCreate,
 }: {
   search: string;
   onSearch: (value: string) => void;
   chips: readonly MobileFilterChip[];
   onOpenFilters: () => void;
+  /** OGS-313: nút + → form gọn Quick Add. */
+  onCreate?: () => void;
 }) {
   const t = useTranslations("components.myTasks.myTasksMobile");
   return (
@@ -140,6 +143,19 @@ export function MobileSearchBar({
             </span>
           )}
         </button>
+        {onCreate && (
+          <button
+            type="button"
+            onClick={onCreate}
+            aria-haspopup="dialog"
+            aria-label={t("taoViecNhanh")}
+            title={t("taoViecNhanh")}
+            className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-os-primary text-white shadow-sm hover:opacity-90", FOCUS)}
+            data-my-tasks-quick-add
+          >
+            <Plus size={18} aria-hidden />
+          </button>
+        )}
       </div>
       {chips.length > 0 && (
         <ul aria-label={t("dangLoc")} className="flex flex-wrap gap-1.5" data-my-tasks-active-filters>

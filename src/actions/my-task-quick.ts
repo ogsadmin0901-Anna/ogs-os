@@ -8,11 +8,21 @@ import { readableWorkItemWhere, WORK_ITEM_NOT_FOUND } from "@/lib/authz";
 import { parseInput } from "@/lib/validations/goal";
 import { vnToday, type Ymd } from "@/lib/calendar-time";
 import { dueValueOf } from "@/lib/work-item-deadline-model";
-import { createTaskCore } from "@/lib/tasks/create-task-core";
+import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/create-task-core";
+import { WORK_AREAS, allowedAreas, formAreaSpaces } from "@/lib/tasks/task-area-model";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { updateSubItem, updateWorkItem } from "@/actions/work-items";
-import { MY_TASK_QUICK_MSG, QUICK_NOTE_MAX, postponeDue, postponePatch, quickNoteHtml } from "@/lib/my-task-quick-model";
+import {
+  MY_TASK_QUICK_MSG,
+  QUICK_NOTE_MAX,
+  postponeDue,
+  postponePatch,
+  quickNoteHtml,
+  splitQuickNote,
+  type QuickClient,
+} from "@/lib/my-task-quick-model";
 
-// OGS-189 — thao tác nhanh trên màn Việc của tôi (luật thuần: src/lib/my-task-quick-model.ts). KHÔNG có luật mới: đổi hạn qua
+// OGS-189 / OGS-313 — thao tác nhanh trên màn Việc của tôi (luật thuần: src/lib/my-task-quick-model.ts). KHÔNG có luật mới: đổi hạn qua
 // updateWorkItem / updateSubItem (quyền sửa việc của space, lịch sử, thông báo); tạo việc qua hàm tạo lõi createTaskCore (Không gian theo
 // vai trò, khoá chống trùng — OGS-171). Ô tick dùng nút Hoàn thành 1 chạm (src/actions/complete-task.ts). Lưu ở tấm ⋯ gọi thẳng
 // updateWorkItem / updateSubItem từ client.
@@ -48,35 +58,87 @@ export async function postponeMyTask(input: { kind: "item" | "subtask"; id: stri
 }
 
 const quickCreateSchema = z.strictObject({
-  /** Clients không có ở form nhanh (cần Khách + Nhãn → form đầy đủ). */
-  area: z.enum(["INTERNAL", "FINANCE", "PEOPLE"], { error: MY_TASK_QUICK_MSG.clientsNeedFullForm }),
+  /** OGS-313: mọi Không gian của vai trò, kể cả Khách hàng (cần Khách + Nhãn — hàm lõi kiểm chuỗi Khách → Nhãn và quyền space Clients). */
+  area: z.enum(WORK_AREAS),
   spaceId: idSchema.optional(),
+  customerId: idSchema.optional(),
+  brandId: idSchema.optional(),
+  /** PIC — bỏ trống = người tạo. Hàm lõi kiểm PIC là thành viên space của nơi lưu. */
+  assigneeId: idSchema.optional(),
   title: z.string().trim().min(1, MY_TASK_QUICK_MSG.titleRequired).max(500),
+  /** Ghi chú / link review: bắt đầu bằng http(s):// → "Link kết quả", còn lại → mô tả (splitQuickNote). */
   note: z.string().max(QUICK_NOTE_MAX).optional(),
   priority: z.enum(["CRITICAL", "HIGH", "MEDIUM"]),
   deadline: z.string().max(10).optional(),
   idempotencyKey: z.string().max(100),
 });
 
+export interface QuickCreatedTask {
+  id: string;
+  spaceId: string;
+  code: string;
+  /** PIC của việc (để báo "Đã tạo, giao cho X"). */
+  assignee: { id: string; name: string } | null;
+  /** true = PIC là người tạo. */
+  mine: boolean;
+}
+
 /**
- * Form "Việc mới" của màn Việc của tôi (nút "+ Việc mới" + nút + của nhóm Không gian). Người làm = người tạo. Lưu qua hàm tạo lõi
- * (Không gian theo vai trò, space thật, chống trùng theo khoá của 1 lần mở form — bấm Lưu 2 lần chỉ ra 1 việc).
+ * Quick Add của Việc của tôi (OGS-313 — ô 1 dòng trên máy tính, form gọn trên điện thoại; trang mới OGS-318 dùng lại). Lưu qua hàm tạo
+ * lõi: Không gian theo vai trò, Khách → Nhãn + quyền Không gian Khách hàng (người không thuộc bị chặn ở đây dù gọi thẳng), PIC là thành
+ * viên nơi lưu, việc cần duyệt đi theo luồng duyệt hiện có, chống trùng theo khoá của lần gửi (bấm 2 lần / mạng chậm chỉ ra 1 việc).
  */
-export async function quickCreateMyTask(input: unknown): Promise<{ id: string; spaceId: string; code: string }> {
+export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTask> {
   const session = await requireAuth();
-  const { idempotencyKey, note, ...data } = parseInput(quickCreateSchema, input);
+  const { idempotencyKey, note, assigneeId, customerId, brandId, ...data } = parseInput(quickCreateSchema, input);
+  const split = splitQuickNote(note);
+  const picId = assigneeId || session.user.id;
   const created = await createTaskCore(
     session,
     {
       area: data.area,
       spaceId: data.spaceId,
       title: data.title,
-      description: quickNoteHtml(note),
+      description: quickNoteHtml(split.text),
+      ...(split.links.length ? { resultLinks: split.links } : {}),
+      ...(customerId ? { customerId } : {}),
+      ...(brandId ? { brandId } : {}),
       priority: data.priority,
       deadline: data.deadline || undefined,
-      assigneeId: session.user.id,
+      assigneeId: picId,
     },
     { idempotencyKey },
   );
-  return { id: created.id, spaceId: created.spaceId, code: created.code };
+  // Việc trả lại theo khoá chống trùng → đọc PIC thật của việc (lần gửi đầu có thể đã chọn người khác).
+  const row = await db.workItem.findUnique({ where: { id: created.id }, select: { assignee: { select: { id: true, name: true } } } });
+  const assignee = row?.assignee ?? null;
+  return { id: created.id, spaceId: created.spaceId, code: created.code, assignee, mine: !assignee || assignee.id === session.user.id };
 }
+
+/**
+ * Ô Khách · Nhãn của Quick Add: khách người tạo xem được (OGS-174) ở space Khách hàng người tạo tạo được việc + nhãn chưa ẩn. Người không có
+ * Không gian Khách hàng (vai trò) / không có space Clients tạo được việc → danh sách trống (không hiện ô). Máy chủ vẫn kiểm lại khi lưu.
+ */
+export async function listQuickClients(): Promise<QuickClient[]> {
+  const session = await requireAuth();
+  if (!allowedAreas(await loadAreaActor(session)).includes("CLIENTS")) return [];
+  const spaces = formAreaSpaces("CLIENTS", await listAreaSpaces(session, "CLIENTS"));
+  if (spaces.length === 0) return [];
+  const rows = await db.crmCustomer.findMany({
+    where: { AND: [{ spaceId: { in: spaces.map((s) => s.id) } }, customerViewWhere(session.user.workScope)] },
+    select: {
+      id: true,
+      name: true,
+      code: true,
+      spaceId: true,
+      brands: { where: { archivedAt: null }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }], take: CLIENT_BRAND_LIMIT },
+    },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    take: CLIENT_LIST_LIMIT,
+  });
+  return rows;
+}
+
+/** Đủ cho ô Khách · Nhãn (có tìm kiếm) — như ô Khách hàng của form Tạo việc. */
+const CLIENT_LIST_LIMIT = 2000;
+const CLIENT_BRAND_LIMIT = 200;
