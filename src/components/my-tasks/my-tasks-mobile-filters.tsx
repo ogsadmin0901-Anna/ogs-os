@@ -24,6 +24,7 @@ const CHIP_LABEL_KEY: Record<MobileChip, string> = {
   overdue: "chipTreHan",
   approvals: "chipChoDuyet",
   all: "chipTatCa",
+  focus: "chipFocus",
   ai: "chipAi",
 };
 

@@ -14,6 +14,7 @@ import {
   planApiDto,
   planCounts,
   planDayOf,
+  planLoadOf,
   planRange,
   planProgress,
   planStateFromParams,
@@ -484,4 +485,26 @@ test("OGS-270: URL / API / lựa chọn đã lưu nhận ô cancelled + archived
   const dto = planApiDto(archivedQuery.query, plan, now, false) as { tasks: { archived: boolean }[]; counts: { archived: number } };
   assert.deepEqual(dto.tasks.map((t) => t.archived), [true]);
   assert.equal(dto.counts.archived, 1);
+});
+
+test("OGS-310: chế độ Focus — nhớ trên URL ?plan=focus + trình duyệt, tải Ngày của hôm nay ở phạm vi Của tôi", () => {
+  const written = writePlanParams(new URLSearchParams("view=tasks"), {
+    view: "focus",
+    date: "2026-12-10",
+    today: "2026-12-27",
+    filters: DEFAULT_PLAN_FILTERS,
+    scope: "team",
+  });
+  assert.equal(written.toString(), "view=tasks&plan=focus&scope=team", "Focus không ghi ngày");
+  assert.deepEqual(planStateFromParams((n) => written.get(n)), { view: "focus", scope: "team" });
+  assert.equal(parsePlanPrefs({ view: "focus" }, ["mine"]).view, "focus");
+  assert.equal(parsePlanPrefs({ view: "focuz" }, ["mine"]).view, "day");
+  assert.equal(mergePlanState({ view: "focus" }, parsePlanPrefs({ view: "week" }, ["mine"]), ["mine"]).view, "focus");
+  // Focus không phải chế độ của GET /api/v1/tasks.
+  assert.deepEqual(parsePlanApiQuery({ view: "focus" }, "2026-12-27"), { error: "Tham số view không hợp lệ (day | week | month)" });
+  const base = { date: "2026-12-10", today: "2026-12-27", scope: "team" as const };
+  assert.deepEqual(planLoadOf({ ...base, view: "focus", mobile: false }), { scope: "mine", view: "day", from: "2026-12-27" });
+  assert.deepEqual(planLoadOf({ ...base, view: "focus", mobile: true }), { scope: "mine", view: "day", from: "2026-12-27" });
+  assert.deepEqual(planLoadOf({ ...base, view: "week", mobile: true }), { scope: "team", view: "day", from: "2026-12-27" });
+  assert.deepEqual(planLoadOf({ ...base, view: "week", mobile: false }), { scope: "team", view: "week", from: "2026-12-10" });
 });

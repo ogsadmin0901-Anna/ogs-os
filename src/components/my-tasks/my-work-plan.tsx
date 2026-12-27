@@ -14,7 +14,7 @@ import {
   PLAN_PRIORITIES,
   PLAN_PRIORITY_VALUE,
   PLAN_STATUSES,
-  PLAN_VIEWS,
+  MY_WORK_VIEWS,
   PLAN_FILTER_WORKSPACES,
   PLAN_WORKSPACES,
   cellPreview,
@@ -27,6 +27,7 @@ import {
   type PlanFilters,
   type PlanPriority,
   type PlanStatus,
+  type MyWorkView,
   type PlanView,
 } from "@/lib/my-work-plan-model";
 import type { Translate } from "@/i18n/translate";
@@ -44,7 +45,8 @@ const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visibl
 
 export type PlanLoad = "ready" | "loading" | "error";
 
-const VIEW_LABEL = (t: Translate): Record<PlanView, string> => ({ day: t("ngay"), week: t("tuan"), month: t("thang") });
+// OGS-310: + nút "Focus" (Daily Focus — my-work-focus.tsx) sau Tháng.
+const VIEW_LABEL = (t: Translate): Record<MyWorkView, string> => ({ day: t("ngay"), week: t("tuan"), month: t("thang"), focus: t("focus") });
 
 const STEP_LABEL = (t: Translate): Record<PlanView, { prev: string; next: string }> => ({
   day: { prev: t("ngayTruoc"), next: t("ngaySau") },
@@ -80,21 +82,17 @@ export function PlanToolbar({
   onToday,
   compact = false,
 }: {
-  view: PlanView;
+  view: MyWorkView;
   anchor: Ymd;
   today: Ymd;
   disabled: boolean;
-  onView: (view: PlanView) => void;
+  onView: (view: MyWorkView) => void;
   onStep: (step: -1 | 1) => void;
   onToday: () => void;
   compact?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myWorkPlan");
-  const locale = useAppLocale();
   const labels = VIEW_LABEL(t);
-  const steps = STEP_LABEL(t)[view];
-  const isCurrent = planRange(view, anchor).start === planRange(view, today).start;
-  const stepButton = `inline-flex ${compact ? "h-11 w-11" : "h-8 w-8"} items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 ${FOCUS_RING}`;
   return (
     <div className="flex flex-wrap items-center gap-2" data-plan-toolbar>
       <div
@@ -102,7 +100,7 @@ export function PlanToolbar({
         aria-label={t("cheDoXem")}
         className={`inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 ${compact ? "w-full" : ""}`}
       >
-        {PLAN_VIEWS.map((option) => {
+        {MY_WORK_VIEWS.map((option) => {
           const selected = option === view;
           return (
             <button
@@ -121,27 +119,56 @@ export function PlanToolbar({
           );
         })}
       </div>
-      <div className={`flex min-w-0 items-center gap-1.5 ${compact ? "w-full" : ""}`}>
-        <button type="button" aria-label={steps.prev} title={steps.prev} disabled={disabled} onClick={() => onStep(-1)} className={stepButton} data-plan-prev>
-          <ChevronLeft size={16} aria-hidden />
+      {/* Focus luôn là hôm nay — không có khoảng trước / sau. */}
+      {view !== "focus" && <PlanStepper view={view} anchor={anchor} today={today} disabled={disabled} onStep={onStep} onToday={onToday} compact={compact} />}
+    </div>
+  );
+}
+
+/** Khoảng trước / sau + tiêu đề khoảng + nút về hôm nay (chế độ Ngày / Tuần / Tháng). */
+function PlanStepper({
+  view,
+  anchor,
+  today,
+  disabled,
+  onStep,
+  onToday,
+  compact,
+}: {
+  view: PlanView;
+  anchor: Ymd;
+  today: Ymd;
+  disabled: boolean;
+  onStep: (step: -1 | 1) => void;
+  onToday: () => void;
+  compact: boolean;
+}) {
+  const t = useTranslations("components.myTasks.myWorkPlan");
+  const locale = useAppLocale();
+  const steps = STEP_LABEL(t)[view];
+  const isCurrent = planRange(view, anchor).start === planRange(view, today).start;
+  const stepButton = `inline-flex ${compact ? "h-11 w-11" : "h-8 w-8"} items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 ${FOCUS_RING}`;
+  return (
+    <div className={`flex min-w-0 items-center gap-1.5 ${compact ? "w-full" : ""}`}>
+      <button type="button" aria-label={steps.prev} title={steps.prev} disabled={disabled} onClick={() => onStep(-1)} className={stepButton} data-plan-prev>
+        <ChevronLeft size={16} aria-hidden />
+      </button>
+      <button type="button" aria-label={steps.next} title={steps.next} disabled={disabled} onClick={() => onStep(1)} className={stepButton} data-plan-next>
+        <ChevronRight size={16} aria-hidden />
+      </button>
+      <p className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${compact ? "flex-1" : ""}`} aria-live="polite" data-plan-title>
+        {planRangeTitle(view, anchor, locale)}
+      </p>
+      {!isCurrent && (
+        <button
+          type="button"
+          onClick={onToday}
+          disabled={disabled}
+          className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 ${FOCUS_RING}`}
+        >
+          {view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}
         </button>
-        <button type="button" aria-label={steps.next} title={steps.next} disabled={disabled} onClick={() => onStep(1)} className={stepButton} data-plan-next>
-          <ChevronRight size={16} aria-hidden />
-        </button>
-        <p className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${compact ? "flex-1" : ""}`} aria-live="polite" data-plan-title>
-          {planRangeTitle(view, anchor, locale)}
-        </p>
-        {!isCurrent && (
-          <button
-            type="button"
-            onClick={onToday}
-            disabled={disabled}
-            className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 ${FOCUS_RING}`}
-          >
-            {view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}
-          </button>
-        )}
-      </div>
+      )}
     </div>
   );
 }

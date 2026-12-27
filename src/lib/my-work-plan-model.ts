@@ -30,6 +30,25 @@ export type PlanView = "day" | "week" | "month";
 export const PLAN_VIEWS: readonly PlanView[] = ["day", "week", "month"];
 export const isPlanView = (v: unknown): v is PlanView => typeof v === "string" && (PLAN_VIEWS as readonly string[]).includes(v);
 
+/**
+ * OGS-310: chế độ xem của màn Việc của tôi = 3 chế độ kế hoạch + "focus" (Daily Focus — luật nhóm: my-work-focus-model.ts). Focus chỉ là
+ * chế độ của MÀN (URL ?plan=focus + trình duyệt), không phải `view` của GET /api/v1/tasks: dữ liệu tải như Ngày của hôm nay, phạm vi Của tôi
+ * (planLoadOf).
+ */
+export type MyWorkView = PlanView | "focus";
+export const MY_WORK_VIEWS: readonly MyWorkView[] = [...PLAN_VIEWS, "focus"];
+export const isMyWorkView = (v: unknown): v is MyWorkView => typeof v === "string" && (MY_WORK_VIEWS as readonly string[]).includes(v);
+
+/**
+ * Tham số tải dữ liệu của màn theo chế độ đang chọn: Focus → Ngày của hôm nay, phạm vi Của tôi (mỗi người chỉ thấy việc của mình) · điện
+ * thoại (OGS-278) → Ngày của hôm nay, giữ phạm vi · còn lại → đúng chế độ / ngày / phạm vi.
+ */
+export function planLoadOf(state: { view: MyWorkView; date: Ymd; scope: MyWorkScope; today: Ymd; mobile: boolean }): { scope: MyWorkScope; view: PlanView; from: Ymd } {
+  if (state.view === "focus") return { scope: "mine", view: "day", from: state.today };
+  if (state.mobile) return { scope: state.scope, view: "day", from: state.today };
+  return { scope: state.scope, view: state.view, from: state.date };
+}
+
 export type PlanStatus = "all" | "open" | "done" | "overdue" | "cancelled" | "archived";
 export const PLAN_STATUSES: readonly PlanStatus[] = ["all", "open", "done", "overdue", "cancelled", "archived"];
 export const isPlanStatus = (v: unknown): v is PlanStatus => typeof v === "string" && (PLAN_STATUSES as readonly string[]).includes(v);
@@ -392,7 +411,8 @@ export function parsePlanApiQuery(params: RawParams, today: Ymd): { query: PlanQ
 
 /** Trạng thái màn lưu trên URL (?plan=&date=&status=&priority=&ws=&scope=) — giá trị lạ → bỏ (dùng mặc định / đã lưu). */
 export interface PlanUrlState {
-  view?: PlanView;
+  /** OGS-310: + "focus". */
+  view?: MyWorkView;
   date?: Ymd;
   status?: PlanStatus;
   priorities?: PlanPriority[];
@@ -409,7 +429,7 @@ const first = (v: string | readonly string[] | null | undefined): string | undef
 export function planStateFromParams(get: (name: string) => string | readonly string[] | null | undefined): PlanUrlState {
   const state: PlanUrlState = {};
   const view = first(get("plan"));
-  if (isPlanView(view)) state.view = view;
+  if (isMyWorkView(view)) state.view = view;
   const date = first(get("date"));
   if (isYmd(date)) state.date = date;
   const status = first(get("status"));
@@ -434,11 +454,11 @@ export function planStateFromParams(get: (name: string) => string | readonly str
 /** Ghi trạng thái màn vào URL (giữ các tham số khác như ?view=tasks). Mặc định thì bỏ khoá cho URL gọn. */
 export function writePlanParams(
   params: URLSearchParams,
-  state: { view: PlanView; date: Ymd; today: Ymd; filters: PlanFilters; scope: MyWorkScope; groupBy?: MyWorkGroupBy },
+  state: { view: MyWorkView; date: Ymd; today: Ymd; filters: PlanFilters; scope: MyWorkScope; groupBy?: MyWorkGroupBy },
 ): URLSearchParams {
   const next = new URLSearchParams(params);
   next.set("plan", state.view);
-  if (state.date === state.today) next.delete("date");
+  if (state.date === state.today || state.view === "focus") next.delete("date");
   else next.set("date", state.date);
   if (state.filters.status === "all") next.delete("status");
   else next.set("status", state.filters.status);
@@ -459,7 +479,8 @@ export const MY_PLAN_PREFS_KEY = "ogs.myTasks.plan.v1";
 
 export interface MyPlanPrefs {
   scope: MyWorkScope;
-  view: PlanView;
+  /** OGS-310: + "focus". */
+  view: MyWorkView;
   filters: PlanFilters;
   /** OGS-309: "Nhóm theo" (nhớ cả khi đang ở Của tôi — quay lại Team / Toàn công ty vẫn giữ). */
   groupBy: MyWorkGroupBy;
@@ -472,7 +493,7 @@ export function parsePlanPrefs(raw: unknown, allowed: readonly MyWorkScope[]): M
   const priorities = Array.isArray(f.priorities) ? PLAN_PRIORITIES.filter((p) => (f.priorities as unknown[]).includes(p)) : [];
   return {
     scope: isMyWorkScope(obj.scope) && allowed.includes(obj.scope) ? obj.scope : "mine",
-    view: isPlanView(obj.view) ? obj.view : "day",
+    view: isMyWorkView(obj.view) ? obj.view : "day",
     filters: {
       status: isPlanStatus(f.status) ? f.status : "all",
       priorities,
