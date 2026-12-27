@@ -4,10 +4,13 @@ import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
 import { RADAR_MONEY_MAX } from "@/lib/ceo/radar-model";
+import { rangeChange } from "@/components/ceo/radar/radar-settings-model";
 
 // Thông số số của CEO Radar (OGS-303, Anna 27/12): thanh kéo ngang + ô nhập NẰM CẠNH NHAU (cả trên iPhone). Kéo hay gõ đều đổi cùng 1 giá
 // trị. Ô nhập nhận số lớn hơn đầu thanh kéo (thanh kéo chỉ là khoảng hay dùng). Tiền: số nguyên, dấu chấm hàng nghìn. `nullable`: xoá trắng
 // ô = chưa đặt (hiện N/A), không coi là 0.
+// OGS-308: chỉ đổi giá trị khi người dùng thật sự kéo / gõ — sự kiện thanh kéo báo đúng số đang hiện, hay rời ô nhập mà chưa gõ gì, thì bỏ
+// qua (không bật "Có thay đổi chưa lưu"). Ô tiền rộng theo số chữ số (≥ 9,5rem, ≤ 60% hàng) để số 12 chữ số hiện đủ ở màn 390px.
 
 type Kind = "money" | "percent" | "number";
 
@@ -48,6 +51,7 @@ export function SliderField({ label, value, onChange, min, max, step, kind, inpu
   const shown = value === null ? "" : kind === "money" ? f.number(value, 0) : f.number(value, 2);
 
   const commit = (raw: string) => {
+    if (text === null) return; // chưa gõ gì → giữ nguyên
     setText(null);
     const n = parseFieldInput(raw, kind, f.locale);
     if (n === null) {
@@ -72,13 +76,17 @@ export function SliderField({ label, value, onChange, min, max, step, kind, inpu
           value={Math.min(Math.max(value ?? min, min), max)}
           disabled={disabled}
           aria-label={t("settings.sliderAria", { label })}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={(e) => {
+            const next = rangeChange(e.target.value, value, min, max);
+            if (next !== null) onChange(next);
+          }}
           className="h-11 min-w-0 flex-1 cursor-pointer accent-[#c5f27a] disabled:cursor-not-allowed"
         />
         <input
           id={`${id}-input`}
           type="text"
           inputMode={kind === "money" ? "numeric" : "decimal"}
+          autoComplete="off"
           value={text ?? shown}
           placeholder={nullable ? t("na") : undefined}
           disabled={disabled}
@@ -88,7 +96,8 @@ export function SliderField({ label, value, onChange, min, max, step, kind, inpu
           onKeyDown={(e) => {
             if (e.key === "Enter") commit((e.target as HTMLInputElement).value);
           }}
-          className={`h-10 shrink-0 rounded-lg border border-[#3d5a44] bg-[#152218] px-2 text-right text-[14px] tabular-nums text-[#e6f2df] placeholder:text-[#6f8a73] focus:border-[#c5f27a] focus:outline-none ${kind === "money" ? "w-[9.5rem]" : "w-[5.5rem]"}`}
+          style={kind === "money" ? { width: `max(9.5rem, calc(${(text ?? shown).length}ch + 1.25rem))` } : undefined}
+          className={`h-10 shrink-0 rounded-lg border border-[#3d5a44] bg-[#152218] px-2 text-right text-[14px] tabular-nums text-[#e6f2df] placeholder:text-[#6f8a73] focus:border-[#c5f27a] focus:outline-none ${kind === "money" ? "max-w-[60%]" : "w-[5.5rem]"}`}
         />
       </div>
     </div>
