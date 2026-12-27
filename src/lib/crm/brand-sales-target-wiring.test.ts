@@ -84,8 +84,17 @@ test("AC8: bảng NMV của Nhãn chỉ dùng ở module của việc này — k
     "src/lib/crm/brand-sales-target-server.ts",
     "src/lib/home/manager-staff-home.ts",
   ]);
+  // OGS-322 — xoá Khách / Nhãn (chỉ CEO) chỉ ĐẾM dòng NMV để chặn xoá khi còn dữ liệu; không đọc số tiền, không ghi.
+  const countOnly = new Set(["src/lib/crm/client-delete-server.ts"]);
   const users = files.filter((f) => /\bdb\.brandSales(Target|TargetUpload|Actual)\b|\btx\.brandSales/.test(read(f)));
-  for (const f of users) assert.ok(allowed.has(f), `bảng NMV của Nhãn bị đọc ở ${f}`);
+  for (const f of users) {
+    if (countOnly.has(f)) {
+      const calls = [...read(f).matchAll(/\b(?:db|tx)\.brandSales(?:Target|TargetUpload|Actual)\.(\w+)/g)].map((m) => m[1]);
+      assert.ok(calls.length > 0 && calls.every((c) => c === "count"), `${f} chỉ được đếm bảng NMV của Nhãn`);
+      continue;
+    }
+    assert.ok(allowed.has(f), `bảng NMV của Nhãn bị đọc ở ${f}`);
+  }
   // Module mới không đọc / ghi bảng doanh thu, KPI, Deal / dự án (ô NMV target cũ).
   const server = read("src/lib/crm/brand-sales-target-server.ts");
   assert.doesNotMatch(server, /db\.(finContract|finInvoice|finPnl\w*|kpi\w*|crmDeal|spaceProject|goal\w*)\b/);
