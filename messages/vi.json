@@ -10004,7 +10004,10 @@
           "planState": "Duyệt việc",
           "repoKeys": "Kho mã",
           "release": "Phát hành",
-          "viaClaude": "Thao tác qua Claude"
+          "viaClaude": "Thao tác qua Claude",
+          "waitingFor": "Đang chờ ai",
+          "waitingWhat": "Chờ gì",
+          "waitingFollowUpDate": "Ngày follow-up"
         }
       },
       "workItemHumanStep": {
@@ -13322,6 +13325,38 @@
       "daLuuTru": "Đã lưu trữ",
       "hienDaLuuTru": "Hiện việc đã lưu trữ",
       "chuaGiao": "Chưa giao"
+    },
+    "workWaiting": {
+      "tieuDe": "Đang chờ",
+      "dangChoAi": "Đang chờ ai",
+      "dangChoAiGoiY": "Chọn người trong OS hoặc gõ tên (khách, PMAX…)",
+      "nguoiTrongOs": "Người trong OS",
+      "tenGoTay": "Tên gõ tay — người ngoài OS",
+      "boNguoi": "Bỏ người được chờ",
+      "choGi": "Chờ gì",
+      "choGiGoiY": "Vd: gửi báo giá, duyệt hợp đồng",
+      "ngayFollowUp": "Ngày follow-up",
+      "chonNgay": "ngày/tháng/năm",
+      "xoaNgay": "Bỏ ngày follow-up",
+      "tenQuaDai": "Tên tối đa {max} ký tự",
+      "choGiQuaDai": "Chờ gì tối đa {max} ký tự",
+      "demKyTu": "{count}/{max}",
+      "choTen": "Chờ: {name}",
+      "dangCho": "Đang chờ",
+      "followUp": "Follow-up",
+      "choGiHint": "Chờ gì: {what}",
+      "ngayFollowUpHint": "Ngày follow-up: {date}",
+      "quaNgayFollowUp": "Quá ngày follow-up {date}",
+      "daNhan": "Đã nhận",
+      "luu": "Lưu",
+      "huy": "Huỷ",
+      "daLuuCho": "Đã lưu trạng thái chờ",
+      "daXoaCho": "Đã xoá trạng thái chờ",
+      "daNhanXong": "Đã nhận — đã xoá trạng thái chờ",
+      "chuaLuuDuoc": "Chưa lưu được, thử lại",
+      "locChoNguoiKhac": "Chờ người khác",
+      "locChoNguoiKhacHint": "Chỉ hiện việc đang chờ người khác",
+      "chipChoNguoiKhac": "Chờ người khác"
     }
   },
   "hooks": {
@@ -16073,6 +16108,11 @@
     "workingLinkCotThuTuSai": "Thứ tự cột không khớp — tải lại trang",
     "workingFileKhongCoQuyen": "Chỉ CEO và vai Tài chính & Nhân sự xem được Working File",
     "workingFileKhongTimThay": "Không tìm thấy file này — tải lại trang",
-    "workingFileKhongDuocXoa": "Chỉ CEO hoặc người thêm xoá được file này"
+    "workingFileKhongDuocXoa": "Chỉ CEO hoặc người thêm xoá được file này",
+    "waitingTenQuaDai": "Tên người được chờ tối đa 100 ký tự",
+    "waitingChoGiQuaDai": "Chờ gì tối đa 200 ký tự",
+    "waitingNgayKhongHopLe": "Ngày follow-up không hợp lệ",
+    "waitingKhongThayNguoi": "Không tìm thấy người được chờ — chọn lại",
+    "waitingEpicChuaDung": "Nhóm việc chưa dùng được Đang chờ"
   }
 }

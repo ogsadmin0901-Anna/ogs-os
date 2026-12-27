@@ -306,6 +306,7 @@ function taskItem(row: WorkListRow, spaceId: string): TaskRowItem {
     typeName: task.typeName ?? null,
     archived: task.archived === true,
     canDelete: task.canDelete === true,
+    waiting: task.waiting ?? null,
   };
 }
 

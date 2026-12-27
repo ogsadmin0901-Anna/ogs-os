@@ -150,3 +150,22 @@ test("mobileProjectOptions / knownProjectFilter", () => {
   assert.equal(knownProjectFilter("x", options), null);
   assert.equal(knownProjectFilter(null, options), null);
 });
+
+test("OGS-311 AC2: chip Hôm nay gồm việc đang chờ tới ngày follow-up; lọc Chờ người khác chỉ còn việc đang chờ", () => {
+  const waiting = (followUpDate: string | null) => ({ userId: null, name: "PMAX", what: null, followUpDate });
+  const followUp = entry({ deadline: "2027-01-20", waiting: waiting(TODAY) });
+  const later = entry({ deadline: "2027-01-20", waiting: waiting("2026-12-30") });
+  const plain = entry({ deadline: TODAY });
+  assert.equal(matchesMobileChip(followUp, "today", TODAY), true);
+  assert.equal(matchesMobileChip(later, "today", TODAY), false);
+  const list = build([followUp, later, plain], { chip: "today" });
+  assert.deepEqual(list.entries.map((e) => e.id).sort(), [followUp.id, plain.id].sort());
+  assert.equal(list.counts.today, 2);
+  const onlyWaiting = buildMobileList([followUp, later, plain], {
+    chip: "all",
+    filters: DEFAULT_MOBILE_FILTERS,
+    facets: { ...NO_FACETS, waiting: true },
+    now: NOW,
+  });
+  assert.deepEqual(onlyWaiting.entries.map((e) => e.id).sort(), [followUp.id, later.id].sort());
+});

@@ -3,6 +3,7 @@ import type { Ymd } from "@/lib/calendar-time";
 import type { CalendarChecklistCount, CalendarPerson, CalendarWorkItemType } from "@/lib/time-block-types";
 import type { WorkStageView } from "@/lib/work-stage-model";
 import type { MyWorkSpaceRow } from "@/lib/my-work-space-model";
+import type { WorkWaiting } from "@/lib/work-waiting-model";
 
 // Kiểu dữ liệu trang "Việc của tôi" (/my-tasks) — server loader (src/lib/my-work.ts) ↔ UI (src/components/my-tasks).
 // Module THUẦN (chỉ kiểu): client import được. Thời gian theo phút, tính từ khối thời gian trên Calendar của space
@@ -110,6 +111,11 @@ interface MyWorkBase {
    * người khác"; Epic không. Chỉ là cờ giao diện: máy chủ vẫn kiểm theo luật xoá hiện tại (work-item-delete.ts / deleteSubItem).
    */
   canDelete?: boolean;
+  /**
+   * OGS-311: "Đang chờ" — đang chờ ai, chờ gì, ngày follow-up (luật: src/lib/work-waiting-model.ts). null / thiếu = không chờ. Chỉ work
+   * item (subtask chưa có).
+   */
+  waiting?: WorkWaiting | null;
 }
 
 export interface MyWorkItemEntry extends MyWorkBase {

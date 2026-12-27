@@ -4,6 +4,7 @@ import { addDays, calendarWeekStart, isYmd, vnInstant, vnYmd, type Ymd } from "@
 import { addMonths, daysInMonth, monthGridDays, monthStart } from "@/lib/calendar-month";
 import { WORK_WORKSPACES, type WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 import { isMyWorkScope, type MyWorkEntry, type MyWorkScope } from "@/lib/my-work-types";
+import { isWaitingEntry, waitingGroupOf } from "@/lib/work-waiting-model";
 import { isFinClientEntry, isPlanSpaceKey, matchesSearch, normalizeSearch, spaceKeyMatches, spaceKeyOf, type PlanSpaceKey } from "@/lib/my-work-space-model";
 
 // OGS-173 — kế hoạch Ngày / Tuần / Tháng của tab "Việc của tôi" (Calendar ?view=tasks) + GET /api/v1/tasks. THUẦN (client + server
@@ -23,6 +24,9 @@ import { isFinClientEntry, isPlanSpaceKey, matchesSearch, normalizeSearch, space
 //  - Không gian (OGS-187): ô lọc nhận thêm "client:<id khách>" (luật khoá: my-work-space-model.ts — việc FIN gắn khách thuộc dòng khách).
 //  - P0 / P1 / P2 = Priority Cao nhất / Cao / Trung bình; bỏ trống = mọi mức.
 //  - "Chưa có hạn" (chỉ ở Ngày): việc chưa đóng không có hạn — nhóm riêng, không vào số đếm / tiến độ.
+//  - OGS-311: Ngày của hôm nay thêm việc đang chờ đã tới ngày follow-up (≤ hôm nay — waitingGroupOf "followUp"), kể cả hạn xa / chưa có hạn.
+//    Bộ lọc "Chờ người khác" (`waiting`) chỉ giữ việc chưa đóng đang chờ; bật lọc ở Ngày của hôm nay thì mọi việc đang chờ (cả việc hạn xa)
+//    đều hiện ở hôm nay — việc chưa có hạn vẫn ở nhóm "Chưa có hạn".
 //  - OGS-309: "Nhóm theo" (Khối · PIC · Brand/Client — luật nhóm: my-work-group-model.ts) lưu cùng chỗ với bộ lọc: URL ?groupBy=pic|client
 //    (Khối = mặc định, không ghi) + trình duyệt. Giá trị lạ → Khối. Khoá `group` đã dùng cho tab Team của cùng trang nên dùng `groupBy`.
 
@@ -107,7 +111,7 @@ export function rangeInstants(range: PlanRange): { from: Date; to: Date } {
 // ---------- Quá hạn / hoàn thành ----------
 
 type DueEntry = Pick<MyWorkEntry, "deadline" | "deadlineTime">;
-type PlanEntry = Pick<MyWorkEntry, "status" | "deadline" | "deadlineTime" | "priority" | "workspace" | "closedAt" | "customer" | "area" | "title" | "note" | "archived">;
+type PlanEntry = Pick<MyWorkEntry, "status" | "deadline" | "deadlineTime" | "priority" | "workspace" | "closedAt" | "customer" | "area" | "title" | "note" | "archived" | "waiting">;
 
 const HM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -141,9 +145,10 @@ const inside = (day: Ymd | null | undefined, range: PlanRange): boolean => !!day
  * Ngày việc được xếp vào trong khoảng (cột Tuần / ô Tháng), null = không thuộc khoảng:
  *  - hạn trong khoảng → ngày hạn;
  *  - đã đóng, ngày hoàn thành trong khoảng → ngày hoàn thành;
- *  - chế độ Ngày của hôm nay: việc chưa đóng hạn trước hôm nay (quá hạn) → hôm nay.
+ *  - chế độ Ngày của hôm nay: việc chưa đóng hạn trước hôm nay (quá hạn) → hôm nay;
+ *  - OGS-311 — chế độ Ngày của hôm nay: việc đang chờ đã tới ngày follow-up → hôm nay (nhãn "Follow-up").
  */
-export function planDayOf(entry: Pick<MyWorkEntry, "status" | "deadline" | "closedAt">, range: PlanRange, view: PlanView, today: Ymd): Ymd | null {
+export function planDayOf(entry: Pick<MyWorkEntry, "status" | "deadline" | "closedAt" | "waiting">, range: PlanRange, view: PlanView, today: Ymd): Ymd | null {
   const deadline = entry.deadline;
   if (deadline && inside(deadline, range)) return deadline;
   if (isClosedStatus(entry.status)) {
@@ -151,6 +156,7 @@ export function planDayOf(entry: Pick<MyWorkEntry, "status" | "deadline" | "clos
     return closed && inside(closed, range) ? closed : null;
   }
   if (view === "day" && range.start === today && deadline && deadline < today) return today;
+  if (view === "day" && range.start === today && waitingGroupOf(entry, today) === "followUp") return today;
   return null;
 }
 
@@ -165,12 +171,15 @@ export interface PlanFilters {
   priorities: readonly PlanPriority[];
   /** null = mọi Không gian · "client" = mọi khách · "client:<id>" = 1 khách (OGS-187). */
   workspace: PlanSpaceKey | null;
+  /** OGS-311: lọc "Chờ người khác" — chỉ việc chưa đóng đang chờ. Thiếu / false = không lọc. */
+  waiting?: boolean;
 }
 
 export const DEFAULT_PLAN_FILTERS: PlanFilters = { status: "all", priorities: [], workspace: null };
 
 /** Khớp lọc ưu tiên + Không gian (không xét ô trạng thái). */
-export function matchesPlanFacets(entry: PlanEntry, filters: Pick<PlanFilters, "priorities" | "workspace">): boolean {
+export function matchesPlanFacets(entry: PlanEntry, filters: Pick<PlanFilters, "priorities" | "workspace" | "waiting">): boolean {
+  if (filters.waiting && !isWaitingEntry(entry)) return false;
   if (filters.priorities.length > 0) {
     const level = planPriorityOf(entry.priority);
     if (level === null || !filters.priorities.includes(level)) return false;
@@ -261,7 +270,9 @@ export function buildPlan<E extends PlanEntry>(
   const inRangeEntries: E[] = [];
   for (const entry of entries) {
     if (!keep(entry)) continue;
-    const day = planDayOf(entry, range, opts.view, today);
+    let day = planDayOf(entry, range, opts.view, today);
+    // OGS-311: lọc "Chờ người khác" ở Ngày của hôm nay → mọi việc đang chờ có hạn (kể cả hạn xa) hiện ở hôm nay.
+    if (day === null && opts.filters.waiting && opts.view === "day" && range.start === today && entry.deadline) day = today;
     if (day === null) continue;
     days.set(entry, day);
     inRangeEntries.push(entry);
@@ -274,7 +285,8 @@ export function buildPlan<E extends PlanEntry>(
   const status = opts.filters.status;
   const noDeadline =
     opts.view === "day" && (status === "all" || status === "open" || status === "archived")
-      ? entries.filter((e) => isNoDeadlineEntry(e) && keep(e) && matchesPlanStatus(e, status, opts.now))
+      ? // OGS-311: việc chưa có hạn đã vào hôm nay (tới ngày follow-up) không lặp lại ở "Chưa có hạn".
+        entries.filter((e) => isNoDeadlineEntry(e) && !days.has(e) && keep(e) && matchesPlanStatus(e, status, opts.now))
       : [];
   return { range, entries: list, days: listed, counts, progress: planProgress(counts), noDeadline };
 }
@@ -398,6 +410,8 @@ export interface PlanUrlState {
   priorities?: PlanPriority[];
   workspace?: PlanSpaceKey | null;
   scope?: MyWorkScope;
+  /** OGS-311: ?wait=1 — lọc "Chờ người khác". */
+  waiting?: boolean;
   /** OGS-309: ?groupBy= */
   groupBy?: MyWorkGroupBy;
 }
@@ -426,6 +440,9 @@ export function planStateFromParams(get: (name: string) => string | readonly str
   }
   const scope = first(get("scope"));
   if (isMyWorkScope(scope)) state.scope = scope;
+  const wait = first(get("wait"));
+  if (wait === "1") state.waiting = true;
+  else if (wait === "0") state.waiting = false;
   const groupBy = first(get("groupBy"));
   if (isMyWorkGroupBy(groupBy)) state.groupBy = groupBy;
   return state;
@@ -448,6 +465,8 @@ export function writePlanParams(
   else next.set("ws", state.filters.workspace);
   if (state.scope === "mine") next.delete("scope");
   else next.set("scope", state.scope);
+  if (state.filters.waiting) next.set("wait", "1");
+  else next.delete("wait");
   if (!state.groupBy || state.groupBy === DEFAULT_GROUP_BY) next.delete("groupBy");
   else next.set("groupBy", state.groupBy);
   return next;
@@ -477,6 +496,7 @@ export function parsePlanPrefs(raw: unknown, allowed: readonly MyWorkScope[]): M
       status: isPlanStatus(f.status) ? f.status : "all",
       priorities,
       workspace: isPlanWorkspace(f.workspace) ? f.workspace : null,
+      ...(f.waiting === true ? { waiting: true } : {}),
     },
     groupBy: isMyWorkGroupBy(obj.groupBy) ? obj.groupBy : DEFAULT_GROUP_BY,
   };
@@ -491,6 +511,7 @@ export function mergePlanState(url: PlanUrlState, saved: MyPlanPrefs, allowed: r
       status: url.status ?? saved.filters.status,
       priorities: url.priorities ?? saved.filters.priorities,
       workspace: url.workspace !== undefined ? url.workspace : saved.filters.workspace,
+      ...((url.waiting ?? saved.filters.waiting) ? { waiting: true } : {}),
     },
     groupBy: url.groupBy ?? saved.groupBy,
   };

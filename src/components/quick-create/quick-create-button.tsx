@@ -78,6 +78,14 @@ import {
   type RecurrenceDraft,
 } from "@/components/quick-create/quick-create-recurrence-fields";
 import { PrivateWorkToggle } from "@/components/spaces/private-work-toggle";
+import {
+  EMPTY_WAITING_FORM,
+  WaitingFields,
+  waitingFormFilled,
+  waitingFormInvalid,
+  waitingPayload,
+  type WaitingFormValue,
+} from "@/components/work-waiting/waiting-fields";
 import { privateAssigneeBlocked } from "@/lib/private-work-model";
 import {
   QuickCreateCustomerFields,
@@ -315,6 +323,7 @@ export function QuickCreateDialog({
   initial?: { title?: string; description?: string; assigneeId?: string | null } | null;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateButton");
+  const tWaiting = useTranslations("components.workWaiting");
   const tlArea = useTranslations("common.workArea");
   const router = useRouter();
   const pathname = usePathname();
@@ -340,6 +349,9 @@ export function QuickCreateDialog({
   const [isPrivate, setIsPrivate] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [showExtra, setShowExtra] = useState(false);
+  // OGS-311: khối "Đang chờ" (đang chờ ai / chờ gì / ngày follow-up) — tuỳ chọn, thu gọn mặc định.
+  const [showWaiting, setShowWaiting] = useState(false);
+  const [waiting, setWaiting] = useState<WaitingFormValue>(EMPTY_WAITING_FORM);
   const [extra, setExtra] = useState<QuickCreateExtra>(EMPTY_QUICK_CREATE_EXTRA);
   // OGS-215: khối "Lặp lại & nhắc việc".
   const [recurrence, setRecurrence] = useState<RecurrenceDraft>(EMPTY_RECURRENCE);
@@ -491,7 +503,8 @@ export function QuickCreateDialog({
   // Thiếu Không gian / khách / nhãn KHÔNG khoá nút: bấm Tạo → báo ngay dưới ô (AC1). Chỉ khoá khi thiếu tên / đang gửi.
   const needsType = (space?.types.length ?? 0) > 1;
   const canSubmit =
-    !!title.trim() && !saving && (!needsType || !!typeId) && !quickCreateExtraBlocked(extra) && !privateBlocked && !recurrenceDraftBlocked(recurrence);
+    !!title.trim() && !saving && (!needsType || !!typeId) && !quickCreateExtraBlocked(extra) && !privateBlocked && !recurrenceDraftBlocked(recurrence) &&
+    !waitingFormInvalid(waiting);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -533,6 +546,7 @@ export function QuickCreateDialog({
         isPrivate: isPrivate || undefined,
         recurrence: recurrenceInputOf(recurrence),
         remindBefore: recurrence.remindBefore !== "none" ? recurrence.remindBefore : undefined,
+        waiting: waitingFormFilled(waiting) ? waitingPayload(waiting) : undefined,
       });
       onCreated(created);
       // Đang xem chính space đó (vd Backlog, hồ sơ khách) → làm mới để thấy việc vừa tạo.
@@ -814,6 +828,23 @@ export function QuickCreateDialog({
                     disabled={saving || !spaceId}
                     hideEstimate={compact}
                   />
+                </div>
+              )}
+            </div>
+            {/* OGS-311: Đang chờ ai / chờ gì / ngày follow-up (tuỳ chọn). */}
+            <div className="rounded-lg border border-slate-200" data-quick-create-waiting>
+              <button
+                type="button"
+                onClick={() => setShowWaiting((v) => !v || waitingFormInvalid(waiting))}
+                aria-expanded={showWaiting}
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <span>{tWaiting("tieuDe")}</span>
+                <span aria-hidden className="text-slate-400">{showWaiting ? "−" : "+"}</span>
+              </button>
+              {showWaiting && (
+                <div className="border-t border-slate-100 px-3 py-3">
+                  <WaitingFields value={waiting} onChange={setWaiting} disabled={saving} />
                 </div>
               )}
             </div>
