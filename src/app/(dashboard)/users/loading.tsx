@@ -1,11 +1,8 @@
 export default function Loading() {
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="space-y-2">
-        <div className="h-7 w-52 animate-pulse rounded bg-slate-200" />
-        <div className="h-4 w-56 animate-pulse rounded bg-slate-100" />
-      </div>
+      {/* Dòng mô tả (tiêu đề do khung chung in — OGS-321) */}
+      <div className="h-4 w-56 animate-pulse rounded bg-slate-100" />
 
       {/* Users table */}
       <div className="space-y-1.5 rounded-xl border border-slate-200/60 bg-white p-4">

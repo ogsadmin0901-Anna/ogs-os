@@ -14,12 +14,8 @@ export default async function RolesPage() {
 
   return (
     <div className="max-w-6xl space-y-4">
-      <div>
-        <h1 className="text-[20px] font-bold text-slate-900">{t("rolesPhanQuyen")}</h1>
-        <p className="mt-1 text-[13px] text-slate-500">
-          {t("quyenToanAppTheoMenu")}
-        </p>
-      </div>
+      {/* OGS-321: tiêu đề do khung chung in — trang chỉ giữ dòng mô tả. */}
+      <p data-page-subtitle className="text-[13px] text-slate-500">{t("quyenToanAppTheoMenu")}</p>
       <aside
         aria-label={t("quyenTrongSpace")}
         className="flex flex-col gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-4 py-3 text-[13px] text-slate-700 sm:flex-row sm:items-center"

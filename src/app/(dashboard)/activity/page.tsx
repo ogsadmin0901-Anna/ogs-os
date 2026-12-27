@@ -14,10 +14,8 @@ export default async function ActivityPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Activity</h1>
-        <p className="mt-1 text-[14px] text-slate-500">Recent activity across the system</p>
-      </div>
+      {/* OGS-321: tiêu đề do khung chung in — trang chỉ giữ dòng mô tả. */}
+      <p data-page-subtitle className="text-[14px] text-slate-500">Recent activity across the system</p>
       <ActivityTimeline activities={activities} />
     </div>
   );

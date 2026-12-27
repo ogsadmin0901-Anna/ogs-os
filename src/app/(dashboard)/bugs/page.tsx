@@ -10,11 +10,9 @@ export default async function BugsPage() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Bugs</h1>
-          <p className="mt-1 text-[14px] text-slate-500">Track and manage bugs across environments</p>
-        </div>
+      {/* OGS-321: tiêu đề do khung chung in — trang chỉ giữ dòng mô tả + nút. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p data-page-subtitle className="text-[14px] text-slate-500">Track and manage bugs across environments</p>
         {userRole !== "DEV" && (
           <Link
             href="/bugs/new"

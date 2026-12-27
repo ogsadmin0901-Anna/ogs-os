@@ -17,10 +17,8 @@ export default async function AgentReposPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Agent AI</h1>
-          <p className="text-gray-500">Các repo agent được mở để code, kiểm và chạy thử.</p>
-        </div>
+        {/* OGS-321: tiêu đề "Agent AI" do khung chung in — trang chỉ giữ dòng mô tả + tab. */}
+        <p data-page-subtitle className="text-gray-500">Các repo agent được mở để code, kiểm và chạy thử.</p>
         <AgentsTabs isAdmin />
       </div>
       <RepoBoard repos={repos} />

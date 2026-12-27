@@ -35,10 +35,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-[20px] font-bold text-slate-900">{t("caiDat")}</h1>
-        <p className="mt-1 text-[13px] text-slate-500">{t("cacCaiDatDungChung")}</p>
-      </div>
+      {/* OGS-321: tiêu đề do khung chung in — trang chỉ giữ dòng mô tả + tab. */}
+      <p data-page-subtitle className="text-[13px] text-slate-500">{t("cacCaiDatDungChung")}</p>
       <SettingsTabBar tabs={allowedSettingsTabs(access).map(({ key }) => key)} active={tab} />
       <div id={SETTINGS_TABPANEL_ID} role="tabpanel" aria-labelledby={settingsTabId(tab)}>
         <TabBody tab={tab} />

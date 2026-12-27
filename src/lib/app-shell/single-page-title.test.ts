@@ -132,6 +132,51 @@ test("trang trong menu V6.3 không tự in thêm tiêu đề trang (chỉ giữ 
   assert.deepEqual(bad, []);
 });
 
+/** OGS-321: trang ngoài menu V6.3 mà khung in cùng tên (cùng chữ / khác ngôn ngữ / chỉ thêm đuôi) — trang không tự in lại tiêu đề.
+ *  Không gồm trang có tiêu đề khác tên khung (Tạo space, Bug mới, Test case mới…). */
+const OTHER_TITLED_PAGES: Readonly<Record<string, readonly string[]>> = {
+  "/spaces": [`${APP}/spaces/page.tsx`],
+  "/users/agents": staticPages(`${APP}/users/agents`),
+  "/activity": [`${APP}/activity/page.tsx`, `${APP}/activity/loading.tsx`],
+  "/bugs": [`${APP}/bugs/page.tsx`],
+  "/test-cases": [`${APP}/test-cases/page.tsx`],
+  "/users": [`${APP}/users/page.tsx`, `${APP}/users/loading.tsx`],
+  "/settings": [`${APP}/settings/page.tsx`],
+  "/roles": [`${APP}/roles/page.tsx`],
+};
+
+test("OGS-321: Không gian, Agent AI, Hoạt động, Bugs, Test Cases, Người dùng, Cài đặt, Roles chỉ có 1 tiêu đề (của khung)", () => {
+  assert.ok(OTHER_TITLED_PAGES["/users/agents"].length >= 8, "thiếu trang Agent AI — staticPages hỏng?");
+  const bad: string[] = [];
+  for (const [path, files] of Object.entries(OTHER_TITLED_PAGES)) {
+    const { title } = bannerFor(path, "", [], APP_NAME);
+    assert.notEqual(title, APP_NAME, `${path}: khung chưa biết tên trang`);
+    for (const file of files) {
+      assert.ok(existsSync(join(root, file)), `thiếu file ${file}`);
+      const src = readFileSync(join(root, file), "utf8");
+      for (const [re, what] of OWN_TITLE) if (re.test(src)) bad.push(`${file}: ${what}`);
+      // Dòng mô tả vẫn còn ngay dưới tiêu đề khung (trang chuyển hướng không có giao diện thì bỏ qua).
+      if (file.endsWith("page.tsx") && /return \(/.test(src)) assert.match(src, /data-page-subtitle/, `${file}: mất dòng mô tả`);
+      // Khung tải không còn ô giả tiêu đề lớn (h-7) — tránh nhảy bố cục khi trang tải xong.
+      if (file.endsWith("loading.tsx")) assert.doesNotMatch(src, /\bh-7 w-(32|52)\b/, `${file}: còn ô giả tiêu đề`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("OGS-321: trang Không gian giữ dòng \"Không gian làm việc bạn tham gia.\" + nút Tạo space; thẻ space trống mô tả thì ẩn hẳn dòng mô tả", () => {
+  const page = readFileSync(join(root, `${APP}/spaces/page.tsx`), "utf8");
+  assert.match(page, /t\("khongGianLamViecBan"\)/);
+  assert.match(page, /t\("taoSpace"\)/);
+  const card = readFileSync(join(root, "src/components/spaces/space-card.tsx"), "utf8");
+  assert.doesNotMatch(card, /chuaCoMoTa/);
+  assert.match(card, /const description = space\.description\?\.trim\(\) \|\| null/);
+  assert.match(card, /\{description && \(/);
+  // Thẻ cùng hàng cao bằng nhau, chân thẻ dính đáy.
+  assert.match(card, /flex h-full flex-col/);
+  assert.match(card, /mt-auto/);
+});
+
 test("khung chung in tiêu đề đúng 1 lần; Chat trên điện thoại ẩn tiêu đề khung (AC4)", () => {
   const src = readFileSync(join(root, "src/components/main-content.tsx"), "utf8");
   // 2 nhánh: Chat (bọc hidden md:block) và mọi trang khác — mỗi nhánh 1 lần.

@@ -1,11 +1,8 @@
 export default function Loading() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Header */}
-      <div className="space-y-2">
-        <div className="h-7 w-32 animate-pulse rounded bg-slate-200" />
-        <div className="h-4 w-64 animate-pulse rounded bg-slate-100" />
-      </div>
+      {/* Dòng mô tả (tiêu đề do khung chung in — OGS-321) */}
+      <div className="h-4 w-64 animate-pulse rounded bg-slate-100" />
 
       {/* Timeline rows */}
       <div className="space-y-4">
