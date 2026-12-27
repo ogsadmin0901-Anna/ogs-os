@@ -91,6 +91,7 @@ import { PULL_REFRESH_EVENT } from "@/lib/app-shell/shell-ux-model";
 import { isClosedStatus } from "@/lib/work-item-status";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { useOnParentClosed } from "@/components/parent-close/parent-close-store";
+import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 
 // Tab "My Tasks" của Calendar (?view=tasks, client — OGS-56): 3 thẻ đếm (bấm = lọc, bấm lại = bỏ lọc) · phạm vi xem (Của tôi / Team /
 // Toàn công ty — theo tài khoản, server kiểm quyền) · bộ lọc Hạn / Dự án / Khách hàng / Trạng thái · bảng việc xếp theo hạn · cột phải
@@ -553,6 +554,17 @@ export function MyTasksView({
   }, [reload]);
   // OGS-239: người vừa bấm Có ở hộp "Đóng luôn việc cha?" → tải lại (việc cha đổi trạng thái, số đếm đổi).
   useOnParentClosed(() => reload(true));
+  // OGS-314: việc đang hiện đổi trạng thái ở máy khác (PC / iPhone) / quay lại tab → tải lại ngầm (gom ~1 giây). Yêu cầu sau thắng
+  // (requestRef) → bản tải cũ về muộn không đè.
+  useTaskStatusSync({
+    itemIds: [
+      ...data.entries.flatMap((e) => [e.id, e.workItemId]),
+      ...data.recentlyDone.map((e) => e.id),
+      opened?.id,
+    ],
+    reload: () => reload(true),
+    enabled: load.status === "ready",
+  });
 
   const onChanged = useCallback(
     (entry: MyWorkEntry, change: TaskStatusChange) => {

@@ -44,7 +44,9 @@ export type ChatEvent =
   | { type: "membership_changed"; userId: string; channelId: string }
   | { type: "channel_changed"; channelId: string; channelType: string; op: "INSERT" | "UPDATE" | "DELETE" }
   /** Chỉ báo "đang soạn…" (src/lib/chat-typing.ts phát bằng pg_notify, không có trigger). label null = tắt. */
-  | { type: "typing"; channelId: string; userId: string; name: string; label: string | null; ttlMs: number };
+  | { type: "typing"; channelId: string; userId: string; name: string; label: string | null; ttlMs: number }
+  /** OGS-314: việc / việc con đổi trạng thái (trigger prisma/sql/2026-12-27-ogs314-task-status-notify.sql) — payload thô, chưa kiểm dạng. */
+  | { type: "work_item_status"; kind: string; id: string; workItemId: string; spaceId: string | null; status: string };
 
 export type NotificationEvent =
   | { type: "notification_new"; userId: string; notificationId: string }

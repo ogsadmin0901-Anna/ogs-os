@@ -46,8 +46,15 @@ export function useCompleteTask() {
   );
 
   const run = useCallback(
-    async (task: CompleteTaskRef, mode: CompleteMode, handlers: CompleteTaskHandlers = {}, opts: { doneText?: string } = {}) => {
-      if (busyRef.current) return;
+    // Trả thay đổi đã lưu (Xong / Chờ duyệt); null = không lưu (đang bận, bỏ ở hộp hỏi việc con, thiếu minh chứng, lỗi) — ô tick bỏ trạng
+    // thái vừa bấm (OGS-314).
+    async (
+      task: CompleteTaskRef,
+      mode: CompleteMode,
+      handlers: CompleteTaskHandlers = {},
+      opts: { doneText?: string } = {},
+    ): Promise<CompleteTaskChange | null> => {
+      if (busyRef.current) return null;
       busyRef.current = true;
       setPending(true);
       // Chữ dùng sau khi nút có thể đã gỡ (Hoàn tác trên toast).
@@ -62,16 +69,16 @@ export function useCompleteTask() {
         if (res.result === "confirm") {
           setPending(false);
           const ok = await confirmChildren(res.openChildren, mode);
-          if (!ok) return;
+          if (!ok) return null;
           setPending(true);
           res = await completeTaskFromButton({ task, force: true });
         }
         if (res.result === "evidence") {
           toast.error(t("canLinkKetQua"));
           handlers.onEvidence?.();
-          return;
+          return null;
         }
-        if (res.result !== "done") return;
+        if (res.result !== "done") return null;
         const change: CompleteTaskChange = { task, from: res.from, to: res.to };
         const blockedReason = res.blockedReason;
         handlers.onCompleted?.(change);
@@ -94,8 +101,10 @@ export function useCompleteTask() {
             },
           },
         });
+        return change;
       } catch (err) {
         toast.error(actionErrorMessage(err, t("khongHoanThanhDuoc")));
+        return null;
       } finally {
         busyRef.current = false;
         setPending(false);
@@ -120,5 +129,6 @@ export function useCompleteTask() {
     />
   );
 
-  return { run, pending, dialog };
+  /** Đang hỏi "Còn n việc con chưa xong…" — ô tick tạm hiện trạng thái cũ. */
+  return { run, pending, asking: ask !== null, dialog };
 }
