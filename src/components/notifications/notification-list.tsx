@@ -158,7 +158,7 @@ export function NotificationList({
                       </svg>
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className={`text-[13px] leading-snug ${!notif.read ? "font-semibold text-slate-900" : "text-slate-700"}`}>
+                      <p className={`text-[13px] leading-snug break-words ${!notif.read ? "font-semibold text-slate-900" : "text-slate-700"}`}>
                         {notif.title}
                       </p>
                       <p className="mt-0.5 text-[12px] text-slate-500">{notif.message}</p>

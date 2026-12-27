@@ -176,7 +176,8 @@ interface ProjectContext {
 }
 
 const ymdOf = (date: Date | null): Ymd | null => (date ? date.toISOString().slice(0, 10) : null);
-const keyOf = (spaceKey: string, taskNumber: number | null): string => (taskNumber ? `${spaceKey}-${taskNumber}` : "");
+/** OGS-331: mã người dùng thấy — TASK-####; subtask / chưa có → "" (giao diện hiện tên, không khoá KEY-n). */
+const keyOf = (row: { taskCode?: string | null }): string => row.taskCode ?? "";
 
 function changed(spaceId: string, workItems = false): void {
   revalidatePath(`/spaces/${spaceId}/projects`, "layout");
@@ -539,7 +540,7 @@ export async function getProjectDetail(input: { spaceId: string; id: string }): 
   const planStatus = toPlanStatus(row.planStatus);
   const [groups, availableEpics, canChangeOwnerNow, assignees, business, serviceCategories] = await Promise.all([
     loadGroups(session, ctx, row.epics, space.key, { repoOptions, reviewer: canReview }),
-    canEdit ? loadAvailableEpics(session, ctx, space.key) : Promise.resolve([]),
+    canEdit ? loadAvailableEpics(session, ctx) : Promise.resolve([]),
     canEdit ? canChangeOwner(session, ctx.project) : Promise.resolve(false),
     taskAssignees(session, members),
     loadProjectBusiness(ctx.project.id),
@@ -646,7 +647,7 @@ export async function getProjectGroups(input: { projectId: string }): Promise<Pr
   ]);
   const [groups, availableEpics] = await Promise.all([
     loadGroups(session, ctx, links, space.key, { repoOptions, reviewer }),
-    canEdit ? loadAvailableEpics(session, ctx, space.key) : Promise.resolve([]),
+    canEdit ? loadAvailableEpics(session, ctx) : Promise.resolve([]),
   ]);
   return { groups, canEdit, taskTypes, availableEpics, repoOptions };
 }
@@ -667,7 +668,7 @@ async function loadGroups(
   const [epics, items] = await Promise.all([
     db.workItem.findMany({
       where: { AND: [readableWorkItemWhere(session), { id: { in: epicIds }, workItemType: { name: EPIC_TYPE_NAME } }] },
-      select: { id: true, title: true, status: true, taskNumber: true, planState: true, planNote: true },
+      select: { id: true, title: true, status: true, taskNumber: true, taskCode: true, planState: true, planNote: true },
     }),
     db.workItem.findMany({
       where: { AND: [readableWorkItemWhere(session), IN_DELIVERY, { parentId: { in: epicIds } }] },
@@ -717,7 +718,7 @@ async function loadGroups(
         const aiLabels = i.labels.map((l) => l.name);
         return {
           id: i.id,
-          key: keyOf(spaceKey, i.taskNumber),
+          key: keyOf(i),
           taskCode: i.taskCode,
           title: i.title,
           status: i.status,
@@ -732,7 +733,7 @@ async function loadGroups(
           type: i.workItemType,
           subtasks: i.subtasks.map((st) => ({
             id: st.id,
-            key: keyOf(spaceKey, st.taskNumber),
+            key: "", // OGS-331: subtask không có mã TASK riêng — dòng hiện tên dưới việc cha
             title: st.title,
             status: st.status,
             deadline: ymdOf(st.deadline),
@@ -752,7 +753,7 @@ async function loadGroups(
     return [
       {
         id: epic.id,
-        key: keyOf(spaceKey, epic.taskNumber),
+        key: keyOf(epic),
         title: epic.title,
         label: groupLabel(epic.title, ctx.project.name),
         status: epic.status,
@@ -772,7 +773,7 @@ async function loadGroups(
  * Epic trong space, chưa thuộc dự án nào, người xem thấy được VÀ sửa được (gắn epic cần quyền sửa nó — linkProjectEpic) —
  * "Thêm epic → chọn epic có sẵn". Mới nhất trước.
  */
-async function loadAvailableEpics(session: AuthzSession, ctx: ProjectContext, spaceKey: string): Promise<AvailableEpic[]> {
+async function loadAvailableEpics(session: AuthzSession, ctx: ProjectContext): Promise<AvailableEpic[]> {
   const mine = [{ reporterId: ctx.me }, { assigneeId: ctx.me }, { ownerId: ctx.me }];
   if (!ctx.access.canEdit && !ctx.access.canEditOwn) return [];
   const rows = await db.workItem.findMany({
@@ -784,11 +785,11 @@ async function loadAvailableEpics(session: AuthzSession, ctx: ProjectContext, sp
         ctx.access.canEdit ? {} : { OR: mine },
       ],
     },
-    select: { id: true, title: true, taskNumber: true },
+    select: { id: true, title: true, taskCode: true },
     orderBy: { createdAt: "desc" },
     take: AVAILABLE_EPICS_MAX,
   });
-  return rows.map((r) => ({ id: r.id, key: keyOf(spaceKey, r.taskNumber), title: r.title }));
+  return rows.map((r) => ({ id: r.id, key: keyOf(r), title: r.title }));
 }
 
 // ---------- Dự án ----------

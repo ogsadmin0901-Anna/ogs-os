@@ -23,6 +23,8 @@ const STAGE_TONE: Record<string, StatusTone> = { gray: "gray", blue: "blue", pur
 const DASH = "—";
 
 function CodeCell({ row }: { row: CeoTaskRowView }) {
+  // OGS-331: chưa có mã TASK → gạch ngang (không hiện khoá KEY-n).
+  if (!row.code) return <span className="text-[12px] text-os-muted">{DASH}</span>;
   if (!row.href) return <span className="whitespace-nowrap font-mono text-[12px] text-os-ink">{row.code}</span>;
   return (
     <Link href={row.href} className="whitespace-nowrap font-mono text-[12px] font-semibold text-os-accent-ink hover:underline">

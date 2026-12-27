@@ -206,7 +206,6 @@ interface LinkDialogProps {
 }
 
 export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkDialogProps) {
-  const tlLibText = useTranslations("common.libText");
   const tWorkStatus = useTranslations("common.workStatus");
   const tr = useTranslations("components.sales.customer.customerLinkedWorkDialogs");
   const [query, setQuery] = useState("");
@@ -241,10 +240,7 @@ export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkD
           render={(t) => (
             <>
               <p className="truncate text-[13px] text-slate-800">
-                <span
-                  className="font-semibold text-blue-700"
-                  title={t.legacyCode && t.legacyCode !== t.code ? `${tlLibText("LEGACY_CODE_LABEL")}: ${t.legacyCode}` : undefined}
-                >
+                <span className="font-semibold text-blue-700">
                   {t.code}
                 </span>{" "}
                 {t.title}

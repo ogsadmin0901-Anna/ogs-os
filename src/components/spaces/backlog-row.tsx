@@ -23,7 +23,6 @@ import { AssigneeWithManager, useAssigneePairTitle } from "@/components/spaces/a
 import { AiChip } from "@/components/work-kind/assignee-kind-switch";
 import { STATUS_OPTIONS, SUBTASK_STATUS_OPTIONS, isClosedStatus, statusBadge, statusDot, } from "@/lib/work-item-status";
 import { mobileDue } from "@/lib/backlog-mobile-model";
-import { legacyCode } from "@/lib/work-item-task-code";
 import { TaskCode } from "@/components/spaces/task-fields/task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { useTranslations } from "next-intl";
@@ -100,7 +99,7 @@ interface BacklogRowProps {
   onDragOverRow?: (e: React.DragEvent, id: string) => void;
   onDropRow?: (e: React.DragEvent, id: string) => void;
   onOpenPanel: (id: string) => void;
-  onOpenSubtask: (sub: SubtaskData, parentStoryId: string, parentTitle: string, parentTaskNumber: number | null, parentOwners: ItemOwners) => void;
+  onOpenSubtask: (sub: SubtaskData, parentStoryId: string, parentTitle: string, parentTaskNumber: number | null, parentOwners: ItemOwners & { taskCode?: string | null }) => void;
   expanded: boolean;
   onToggleExpand: (id: string) => void;
   /** OGS-118: người làm là agent → chip "AI" cạnh người làm. */
@@ -119,7 +118,7 @@ interface BacklogRowProps {
 }
 
 export const BacklogRow = memo(function BacklogRow({
-  story, spaceKey, spaceId, epics, members, workItemTypes,
+  story, spaceId, epics, members, workItemTypes,
   selected, dragging, dropPosition, onSelect, onDragStart, onDragEnd, onDragOverRow, onDropRow, onOpenPanel,
   onOpenSubtask, expanded, onToggleExpand, isAgentWork = false, compact = false, hideEpic = false, mobileLine = null,
 }: BacklogRowProps) {
@@ -164,7 +163,8 @@ export const BacklogRow = memo(function BacklogRow({
   const isEpic = (story.workItemType?.name ?? "").toLowerCase() === "epic";
   // Gợi ý ở dropdown trạng thái; server kiểm lại (space Scrum, quyền sửa, lịch Calendar, Bug liên kết).
   const canOfferSendBack = story.status === "TODO" && !story.sprintId && !story.release && isProposableTypeName(story.workItemType?.name);
-  const key = legacyCode(spaceKey, story.taskNumber);
+  // OGS-331: mã người dùng thấy — TASK-####, chưa có → tên việc (không khoá KEY-n).
+  const key = story.taskCode || null;
   // Chọn "Bị chặn" (OGS-35) → hỏi lý do trước khi lưu.
   const [blockedOpen, setBlockedOpen] = useState(false);
 
@@ -282,7 +282,7 @@ export const BacklogRow = memo(function BacklogRow({
 
         {!compact && (
           <button onClick={() => onOpenPanel(story.id)} className="shrink-0">
-            <TaskCode taskCode={story.taskCode} legacy={key} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-medium text-blue-600 hover:text-blue-700" />
+            <TaskCode taskCode={story.taskCode} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono font-medium text-blue-600 hover:text-blue-700" />
           </button>
         )}
 
@@ -534,7 +534,6 @@ export const BacklogRow = memo(function BacklogRow({
                 <svg width="12" height="12" viewBox="0 0 16 16" className="shrink-0">
                   <rect x="2" y="2" width="12" height="12" rx="2" transform="rotate(45 8 8)" fill={sub.status === "DONE" ? "#22c55e" : "#60a5fa"} />
                 </svg>
-                {sub.taskNumber && spaceKey && <span className="shrink-0 rounded bg-slate-100 px-1 py-0.5 text-[9px] font-mono font-semibold text-blue-600">{spaceKey}-{sub.taskNumber}</span>}
                 <button onClick={() => onOpenSubtask(sub, story.id, story.title, story.taskNumber, story)} className={`flex-1 min-w-0 truncate hover:text-blue-600 text-left ${sub.status === "DONE" ? "text-slate-400 line-through" : "text-slate-700 font-medium"}`}>{sub.title}</button>
 
                 {/* Subtask status */}

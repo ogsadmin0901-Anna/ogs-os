@@ -101,7 +101,7 @@ export async function getSprints(spaceId: string) {
           // Việc PO đề xuất chưa duyệt không tính vào sprint (lib/projects/plan-visibility.ts) — duyệt xong tự hiện đúng sprint PO đặt.
           where: visibleWorkWhere(),
           select: {
-            id: true, title: true, status: true, priority: true, points: true, taskNumber: true, securityLevelId: true,
+            id: true, title: true, status: true, priority: true, points: true, taskNumber: true, taskCode: true, securityLevelId: true,
             // OGS-118: lọc việc agent cho nhân viên sau khi đọc cache (Người phụ trách / người duyệt vẫn thấy).
             assigneeId: true, managerId: true, reviewerId: true, planReviewedById: true,
             assignee: { select: { id: true, name: true, avatarUrl: true } },
@@ -186,7 +186,7 @@ export async function getSprintDetail(sprintId: string): Promise<SprintDetail | 
         ],
       },
       select: {
-        id: true, title: true, status: true, priority: true, points: true, taskNumber: true, atRisk: true, riskNote: true,
+        id: true, title: true, status: true, priority: true, points: true, taskNumber: true, taskCode: true, atRisk: true, riskNote: true,
         workItemType: { select: { name: true, icon: true, color: true } },
         assignee: { select: { id: true, name: true, avatarUrl: true } },
         sprint: { select: { id: true, name: true } },
@@ -220,7 +220,7 @@ export async function getSprintDetail(sprintId: string): Promise<SprintDetail | 
     productGoals: sprint.productGoals.map((g) => ({ productId: g.productId, productName: g.product.name, goal: g.goal })),
     items: rows.map((row) => ({
       id: row.id,
-      key: row.taskNumber ? `${sprint.space.key}-${row.taskNumber}` : null,
+      key: row.taskCode ?? null,
       taskNumber: row.taskNumber,
       title: row.title,
       status: row.status,

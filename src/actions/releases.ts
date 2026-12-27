@@ -49,7 +49,7 @@ const updateReleaseSchema = z
 
 const RELEASE_ITEM_SELECT = {
   id: true, title: true, status: true, priority: true, points: true,
-  taskNumber: true, assignee: { select: { id: true, name: true } },
+  taskNumber: true, taskCode: true, assignee: { select: { id: true, name: true } },
   workItemType: { select: { id: true, name: true, icon: true, color: true } },
   // Người tạo / phụ trách / owner → client biết việc có phải "của mình" (gỡ khỏi release cần quyền sửa việc đó).
   reporterId: true, assigneeId: true, ownerId: true,

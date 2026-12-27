@@ -214,9 +214,12 @@ export function resultInputError(input: { text?: string | null; links?: readonly
 
 // ---------- Thông báo ----------
 
+/** "TASK-0042 <tên>"; chưa có mã TASK → chỉ tên (OGS-331: không hiện khoá KEY-n, không để khoảng trắng thừa). */
+const codeTitle = (code: string, title: string) => (code ? `${code} ${title}` : title);
+
 // i18n-ignore — nội dung thông báo lưu DB
 export const APPROVAL_NOTICE = {
-  ceoTitle: (code: string, title: string) => `Chờ CEO duyệt: ${code} ${title}`.slice(0, 255),
+  ceoTitle: (code: string, title: string) => `Chờ CEO duyệt: ${codeTitle(code, title)}`.slice(0, 255),
   ceoMessage: (actor: string) => `${actor} đã duyệt cấp 1. Mở việc để bấm “Duyệt” hoặc “Trả sửa”.`,
   submitCeoMessage: (actor: string) => `${actor} đã trình việc (trình thẳng CEO). Mở việc để bấm “Duyệt” hoặc “Trả sửa”.`,
 } as const;

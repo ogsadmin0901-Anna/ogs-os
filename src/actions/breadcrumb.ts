@@ -135,13 +135,13 @@ async function spaceSettingsLabel(id: string): Found {
 
 /**
  * Work item: như getWorkItem — loadVisibleWorkItem (thành viên space + security level; ném ActionError → null), và phải
- * thuộc đúng space của URL. "KEY-12 · Tiêu đề ngắn".
+ * thuộc đúng space của URL. "TASK-0012 · Tiêu đề ngắn" (OGS-331: chưa có mã TASK → chỉ tiêu đề, không KEY-n).
  */
 async function workItemLabel(session: AuthSession, id: string, spaceId: string): Found {
   const item = await loadVisibleWorkItem(session, id);
   if (item.spaceId !== spaceId) return null;
-  const space = await db.space.findUnique({ where: { id: spaceId }, select: { key: true } });
-  return item.taskNumber && space ? withCode(`${space.key}-${item.taskNumber}`, item.title) : shortTitle(item.title);
+  const row = await db.workItem.findUnique({ where: { id }, select: { taskCode: true } });
+  return row?.taskCode ? withCode(row.taskCode, item.title) : shortTitle(item.title);
 }
 
 function withCode(code: string, title: string): string {

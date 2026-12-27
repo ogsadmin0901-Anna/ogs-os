@@ -8,6 +8,7 @@
 import { canApproveCode } from "@/lib/agent/code-review-rule";
 import type { PersonFact } from "@/lib/agent/needs-human-model";
 import { vnParts } from "@/lib/vn-time";
+import { userTaskLabel, type UserTaskParts } from "@/lib/work-item-task-code";
 
 /** Người trong luật: bot (có token agent) / admin hệ thống (User.role ADMIN). */
 export interface WaitingPerson extends PersonFact {
@@ -61,13 +62,21 @@ export function canSeePlanProposals(viewer: { id: string; isAdmin: boolean }, ow
 
 const TITLE_MAX = 255;
 
-export function codeReviewNoticeTitle(code: string, title: string): string {
-  return `Chờ bạn duyệt code: ${code} ${title}`.slice(0, TITLE_MAX);
+// OGS-331: tiêu đề thông báo chỉ dùng mã người dùng thấy (TASK-####; việc con "TASK-<cha> › <tên>"; không có mã → tên) — không KEY-số.
+
+/** "Chờ bạn duyệt code: TASK-0360 <tên>" · việc con "… TASK-0360 › <tên việc con>" · không có mã "… <tên>". */
+export function codeReviewNoticeTitle(task: UserTaskParts): string {
+  return `Chờ bạn duyệt code: ${userTaskLabel(task)}`.slice(0, TITLE_MAX);
 }
 
-/** "KEY-12 chờ bạn: Người test tay — <tên việc>". */
-export function humanStepNoticeTitle(code: string, stepTitle: string, itemTitle: string): string {
-  return `${code} chờ bạn: ${stepTitle} — ${itemTitle}`.slice(0, TITLE_MAX);
+/** "TASK-0360 chờ bạn: Người test tay — <tên việc>" (việc con: mã việc cha + tên việc con); không có mã → "Chờ bạn: … — <tên>". */
+export function humanStepNoticeTitle(task: UserTaskParts, stepTitle: string): string {
+  return `${task.code ? `${task.code} chờ bạn` : "Chờ bạn"}: ${stepTitle} — ${task.name}`.slice(0, TITLE_MAX);
+}
+
+/** "Cần người xử lý: TASK-0360 <tên>" · việc con "… TASK-0360 › <tên việc con>" · không có mã "… <tên>". */
+export function needsHumanNoticeTitle(task: UserTaskParts): string {
+  return `Cần người xử lý: ${userTaskLabel(task)}`.slice(0, TITLE_MAX);
 }
 
 /** Nội dung thông báo bước người: 2 dòng đầu (có chữ) của hướng dẫn bước; không có hướng dẫn → câu mặc định. */

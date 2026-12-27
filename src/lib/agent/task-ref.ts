@@ -6,6 +6,7 @@ import { AgentApiError } from "@/lib/agent/api";
 import { botScopeWhere } from "@/lib/agent/asker";
 import { AI_LABEL_PREFIX, AI_STATE_META, currentAiState, isAiState, parseTaskCode, type AiState } from "@/lib/agent/pipeline";
 import type { TaskRef } from "@/lib/agent/task-ref-model";
+import { userTaskParts, type UserTaskParts } from "@/lib/work-item-task-code";
 
 // Đọc / ghi "việc tham chiếu" (work_item | subtask) cho API agent: tìm theo mã, trạng thái AI (nhãn ai:* với work_item, cột aiState
 // với subtask), lịch sử (task_activity | subtask_activity), khoá dòng, quyền sửa. Luật thuần ở task-ref-model.ts.
@@ -81,7 +82,10 @@ export async function writeAiState(tx: Tx, ref: TaskRef, to: AiState): Promise<v
   });
 }
 
-/** Mã việc "KEY-12" (subtask: mã của subtask — cùng dãy số với work item của space) cho thông báo; không rõ → "Việc". */
+/**
+ * Khoá "KEY-12" (subtask: khoá của subtask — cùng dãy số với work item của space); không rõ → "Việc". CHỈ cho bot / API / log / nhánh
+ * git — chữ người dùng đọc (thông báo, tin chat) dùng userTaskPartsOf (OGS-331).
+ */
 export async function taskCodeOf(ref: TaskRef): Promise<string> {
   if (ref.kind === "subtask") {
     const sub = await db.subtask.findUnique({ where: { id: ref.id }, select: { taskNumber: true, workItem: { select: { space: { select: { key: true } } } } } });
@@ -90,6 +94,16 @@ export async function taskCodeOf(ref: TaskRef): Promise<string> {
   }
   const row = await db.workItem.findUnique({ where: { id: ref.id }, select: { taskNumber: true, space: { select: { key: true } } } });
   return row?.space && row.taskNumber != null ? `${row.space.key}-${row.taskNumber}` : "Việc";
+}
+
+/** Mã + tên người dùng thấy (OGS-331): TASK-#### của việc; subtask → TASK của việc cha + tên subtask; không có mã → chỉ tên. null = không còn. */
+export async function userTaskPartsOf(ref: TaskRef): Promise<UserTaskParts | null> {
+  if (ref.kind === "subtask") {
+    const sub = await db.subtask.findUnique({ where: { id: ref.id }, select: { title: true, workItem: { select: { taskCode: true, title: true } } } });
+    return sub && userTaskParts(sub.workItem, sub);
+  }
+  const row = await db.workItem.findUnique({ where: { id: ref.id }, select: { taskCode: true, title: true } });
+  return row && userTaskParts(row);
 }
 
 /** Con trỏ bước tự thêm (cột ai_step — lib/agent/workflow-flow-model.ts). Chỉ có nghĩa khi việc ở ai:cho-buoc-agent / ai:cho-nguoi. */

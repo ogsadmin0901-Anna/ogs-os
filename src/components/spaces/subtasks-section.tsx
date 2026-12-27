@@ -11,7 +11,7 @@ import { SubtaskDetailPanel } from "@/components/spaces/subtask-detail-panel";
 import { SubtaskAssigneeSelect, SubtaskStatusSelect } from "@/components/spaces/subtask-cell-selects";
 import { useSpaceCanOn, useSpaceViewerId, type ItemOwners } from "@/components/spaces/space-permissions-context";
 import { managerIdForCreate, NewItemManagerPicker } from "@/components/spaces/work-item-manager-field";
-import { SubtaskActionsMenu, subtaskKey, useSubtaskDeleteDialog, type SubtaskDeleteTarget } from "@/components/spaces/subtask-actions-menu";
+import { SubtaskActionsMenu, useSubtaskDeleteDialog, type SubtaskDeleteTarget } from "@/components/spaces/subtask-actions-menu";
 import { isSubmitEnter } from "@/lib/submit-enter";
 import { AiStateChip } from "@/components/spaces/ai-state-chip";
 import { useTranslations } from "next-intl";
@@ -42,6 +42,8 @@ export interface SubtaskParent extends ItemOwners {
   id: string;
   title: string;
   taskNumber: number | null;
+  /** Mã TASK của việc cha (OGS-331: breadcrumb panel subtask lồng — không hiện khoá KEY-n). */
+  taskCode?: string | null;
   /** Người phụ trách của việc cha (subtask chưa chọn thì theo người này). */
   manager?: { id: string; name: string } | null;
 }
@@ -183,7 +185,6 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
             </thead>
             <tbody>
               {rows.map((sub) => {
-                const key = subtaskKey(spaceKey, sub.taskNumber);
                 const ctxPoint = ctxMenu?.id === sub.id ? ctxMenu.point : null;
                 const editable = canEditSubtask(sub);
                 return (
@@ -201,9 +202,6 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
                         <svg width="12" height="12" viewBox="0 0 16 16" className="shrink-0">
                           <rect x="2" y="2" width="12" height="12" rx="2" transform="rotate(45 8 8)" fill={sub.status === "DONE" ? "#22c55e" : "#60a5fa"} />
                         </svg>
-                        {key && (
-                          <span className="shrink-0 rounded bg-slate-100 px-1 py-0.5 text-[10px] font-mono font-semibold text-blue-600">{key}</span>
-                        )}
                         <span className={`text-[12px] truncate hover:text-blue-600 ${sub.status === "DONE" ? "text-slate-500 line-through" : "text-slate-700 font-medium"}`}>{sub.title}</span>
                         <AiStateChip state={sub.aiState} compact />
                       </div>
@@ -234,9 +232,9 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
                     {/* More actions (•••) */}
                     <td className="py-2 pr-1.5">
                       <div className={ctxPoint ? "opacity-100" : ROW_MENU_CELL_CLASS}>
-                        <SubtaskActionsMenu variant="row" label={t("thaoTacCho", { value: key ?? sub.title })}
+                        <SubtaskActionsMenu variant="row" label={t("thaoTacCho", { value: sub.title })}
                           contextPoint={ctxPoint} onContextClose={closeCtxMenu}
-                          onDelete={editable ? () => requestDelete({ id: sub.id, key, title: sub.title }) : undefined} />
+                          onDelete={editable ? () => requestDelete({ id: sub.id, key: null, title: sub.title }) : undefined} />
                       </div>
                     </td>
                   </tr>
@@ -277,7 +275,7 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
   );
 }
 
-/** Panel subtask lồng (khi host không tự mở qua onOpenSubtask): breadcrumb KEY cha / KEY subtask. */
+/** Panel subtask lồng (khi host không tự mở qua onOpenSubtask): breadcrumb TASK cha / tên subtask (OGS-331). */
 function NestedSubtaskPanel({ sub, parent, members, spaceId, spaceKey, onClose, onDeleted }: {
   sub: SubtaskRow | null;
   parent: SubtasksSectionProps["parent"];
@@ -287,8 +285,7 @@ function NestedSubtaskPanel({ sub, parent, members, spaceId, spaceKey, onClose, 
   onClose: () => void;
   onDeleted: (subtaskId: string) => void;
 }) {
-  const parentKey = subtaskKey(spaceKey, parent.taskNumber);
-  const subKey = sub ? subtaskKey(spaceKey, sub.taskNumber) : null;
+  const parentKey = parent.taskCode || null;
   return (
     <SidePanel open={!!sub} onClose={onClose}
       title={sub ? (
@@ -302,7 +299,7 @@ function NestedSubtaskPanel({ sub, parent, members, spaceId, spaceKey, onClose, 
             <svg width="13" height="13" viewBox="0 0 16 16" className="shrink-0">
               <rect x="2" y="2" width="12" height="12" rx="2" transform="rotate(45 8 8)" fill={sub.status === "DONE" ? "#22c55e" : "#60a5fa"} />
             </svg>
-            {subKey && <span className="font-mono font-semibold text-blue-600">{subKey}</span>}
+            <span className="max-w-[180px] truncate font-semibold text-blue-600">{sub.title}</span>
           </div>
         </div>
       ) : null}>
@@ -314,6 +311,7 @@ function NestedSubtaskPanel({ sub, parent, members, spaceId, spaceKey, onClose, 
             parentStoryId: parent.id,
             parentTitle: parent.title,
             parentTaskNumber: parent.taskNumber,
+            parentTaskCode: parent.taskCode ?? null,
             parentOwners: { reporterId: parent.reporterId, assigneeId: parent.assigneeId, ownerId: parent.ownerId },
             parentManager: parent.manager ?? null,
             spaceKey,

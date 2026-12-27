@@ -10,8 +10,9 @@ import { useTranslations } from "next-intl";
 interface BreadcrumbItem {
   id: string;
   taskNumber: number | null;
+  taskCode?: string | null;
   workItemType: { id: string; name: string; color: string; icon: string } | null;
-  parent: { id: string; title: string; taskNumber: number | null } | null;
+  parent: { id: string; title: string; taskNumber: number | null; taskCode?: string | null } | null;
 }
 
 interface ItemPanelBreadcrumbProps {
@@ -23,23 +24,22 @@ interface ItemPanelBreadcrumbProps {
   onOpenItem: (id: string) => void;
 }
 
-/** Mã hiển thị: SPACE-123 nếu có spaceKey, không thì #123. */
-function keyOf(spaceKey: string | null | undefined, taskNumber: number | null): string | null {
-  if (taskNumber == null) return null;
-  return spaceKey ? `${spaceKey}-${taskNumber}` : `#${taskNumber}`;
+/** Mã hiển thị: TASK-#### (OGS-331: không hiện khoá SPACE-123 / #123); chưa có → null (hiện tên). */
+function keyOf(item: { taskCode?: string | null } | null | undefined): string | null {
+  return item?.taskCode || null;
 }
 
 /**
  * Breadcrumb đầu side-panel work item: [epic cha | + Add parent] / [mã item].
  * Dùng chung cho backlog / pipeline / sheet để header panel đồng nhất (kể cả CRM deal).
  */
-export function ItemPanelBreadcrumb({ item, epics, spaceId, spaceKey, onOpenItem }: ItemPanelBreadcrumbProps) {
+export function ItemPanelBreadcrumb({ item, epics, spaceId, onOpenItem }: ItemPanelBreadcrumbProps) {
   const t = useTranslations("components.spaces.itemPanelBreadcrumb");
   const router = useRouter();
   const [epicPickerOpen, setEpicPickerOpen] = useState(false);
   const parent = item.parent;
-  const epicKey = keyOf(spaceKey, parent?.taskNumber ?? null);
-  const itemKey = keyOf(spaceKey, item.taskNumber);
+  const epicKey = keyOf(parent);
+  const itemKey = keyOf(item);
 
   return (
     <div className="flex items-center gap-1.5 text-[12px]">

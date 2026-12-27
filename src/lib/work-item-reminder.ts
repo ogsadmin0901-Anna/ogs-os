@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { createNotification, prepareNotification } from "@/lib/notify";
 import { queueNotificationWebPush } from "@/lib/push/web-push";
 import { isClosedStatus } from "@/lib/work-item-status";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 import { REMINDER_BATCH, reminderNotification, reminderRecipients, sweepDue, TASK_REMINDER_TYPE } from "@/lib/work-item-reminder-model";
 import { vnToday } from "@/lib/calendar-time";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
@@ -94,7 +94,7 @@ async function sendDueManualReminders(now: Date): Promise<number> {
       if (claimed === 0 || isClosedStatus(row.status) || row.remindUserIds.length === 0) continue;
       const active = await db.user.findMany({ where: { id: { in: row.remindUserIds }, locked: false }, select: { id: true } });
       const recipients = reminderRecipients(row.remindUserIds, new Set(active.map((u) => u.id)));
-      const code = displayCode(row, legacyCode(row.space?.key, row.taskNumber)) || row.title;
+      const code = displayCode(row) || row.title;
       const { title, message } = reminderNotification({ code, title: row.title });
       const link = (await workerItemLink(row.spaceId, row.id)) ?? undefined;
       for (const userId of recipients) {
@@ -161,7 +161,7 @@ async function sendDueDeadlineReminders(now: Date): Promise<number> {
         await syncWorkReminders(db, item.id, now);
         continue;
       }
-      const code = displayCode(item, legacyCode(item.space?.key, item.taskNumber)) || item.title;
+      const code = displayCode(item) || item.title;
       const { title, message } = deadlineReminderNotification({ isEpic: facts.isEpic, code, title: item.title, dueDay: dueDayOf(facts) as string });
       const link = await workerItemLink(item.spaceId, item.id);
       // OGS-180: nhóm "due" — người nhận tắt Nhắc hạn ở Hồ sơ, hoặc không còn xem được việc (dự án Riêng tư, HR & FIN) → hủy nhắc, không gửi.
@@ -231,7 +231,7 @@ async function sendDueFollowUps(now: Date): Promise<number> {
       if (ids.length === 0) continue;
       const active = await db.user.findMany({ where: { id: { in: ids }, locked: false }, select: { id: true } });
       const recipients = reminderRecipients(ids, new Set(active.map((u) => u.id)));
-      const code = displayCode(row, legacyCode(row.space?.key, row.taskNumber)) || row.title;
+      const code = displayCode(row) || row.title;
       const { title, message } = followUpNotification({
         code,
         title: row.title,

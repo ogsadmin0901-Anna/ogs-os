@@ -20,7 +20,6 @@ export default async function ReleaseDetailPage({ params }: { params: Promise<{ 
   const release = await getRelease(releaseId);
   if (!release) return notFound();
 
-  const spaceKey = release.space?.key ?? "";
   const done = release.workItems.filter((s) => s.status === "DONE").length;
   const inProgress = release.workItems.filter((s) => s.status === "IN_PROGRESS").length;
   const todo = release.workItems.filter((s) => s.status === "TODO").length;
@@ -119,7 +118,7 @@ export default async function ReleaseDetailPage({ params }: { params: Promise<{ 
               </thead>
               <tbody>
                 {release.workItems.map((story) => {
-                  const key = story.taskNumber ? `${spaceKey}-${story.taskNumber}` : null;
+                  const key = story.taskCode ?? null;
                   return (
                     <tr key={story.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/50 transition-colors">
                       <td className="px-4 py-2.5">

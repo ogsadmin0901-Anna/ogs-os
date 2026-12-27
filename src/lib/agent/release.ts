@@ -88,14 +88,15 @@ async function settleReleasedItem(workItemId: string, spaceId: string | null, re
 /** Việc tự Done vì phát hành → 1 thông báo cho người phụ trách (người phụ trách, không thì người tạo) — người thật, không phải bot. */
 async function notifyReleased(workItemId: string, code: string | null, req: ReleaseRequest): Promise<void> {
   try {
-    const item = await db.workItem.findUnique({ where: { id: workItemId }, select: { title: true, spaceId: true, managerId: true, reporterId: true } });
+    const item = await db.workItem.findUnique({ where: { id: workItemId }, select: { title: true, taskCode: true, spaceId: true, managerId: true, reporterId: true } });
     if (!item) return;
     const userId = (await activePerson(item.managerId)) ?? (await activePerson(item.reporterId));
     if (!userId || userId === req.createdById) return;
     await createNotification({
       userId,
       type: "work_released",
-      title: `${code ?? "Việc"} đã lên production — Done: ${item.title}`.slice(0, 255),
+      // OGS-331: tiêu đề người đọc → mã TASK (`code` khoá KEY-n chỉ để ghi log).
+      title: `${item.taskCode ? `${item.taskCode} đã` : "Đã"} lên production — Done: ${item.title}`.slice(0, 255),
       message: `${releasedHistoryText([{ repoKey: req.repoKey, ref: req.ref }])}. Việc tự chuyển Done.`,
       link: item.spaceId ? `/spaces/${item.spaceId}/work-items/${workItemId}` : null,
     });

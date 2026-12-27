@@ -104,7 +104,7 @@ const DECISION_ROW_SELECT = {
   priority: true,
   sprintId: true,
   releaseId: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   typeId: true,
   reporterId: true,
   assigneeId: true,
@@ -186,7 +186,7 @@ export function toSendBackCheck(row: IntakeDecisionRow, timeBlockCount: number, 
 }
 
 export function decisionRowKey(row: IntakeDecisionRow): string | null {
-  return intakeItemKey(row.space?.key, row.taskNumber);
+  return intakeItemKey(row);
 }
 
 // ---------- Tác dụng phụ sau khi quyết định (best-effort, SAU commit) ----------

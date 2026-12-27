@@ -7454,7 +7454,7 @@
           "chuaGiao": "Chưa giao",
           "goLienKet": "Gỡ liên kết",
           "chuaDoiDuocTrangThai": "Chưa đổi được trạng thái — thử lại",
-          "moBanGoc": "Mở bản gốc · {LEGACY_CODE_LABEL}: {legacyCode}",
+          "moBanGoc": "Mở bản gốc",
           "moBanGoc2": "Mở bản gốc",
           "mo": "Mở",
           "trangThai2": "Trạng thái {value}",

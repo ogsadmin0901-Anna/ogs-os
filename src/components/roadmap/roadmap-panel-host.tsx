@@ -28,7 +28,8 @@ type ItemPanelProps = Parameters<typeof import("@/components/spaces/work-item-de
 
 function PanelTitle({ data }: { data: PanelData }) {
   if (data.kind === "epic") {
-    const key = data.epic.taskNumber && data.spaceKey ? `${data.spaceKey}-${data.epic.taskNumber}` : null;
+    // OGS-331: chỉ TASK-#### (không khoá KEY-n); chưa có → tên.
+    const key = (data.epic as { taskCode?: string | null }).taskCode ?? null;
     return (
       <div className="flex items-center gap-1.5 text-[12px]">
         <WorkItemTypeIcon type={{ id: "", name: "Epic", icon: "", color: "#8b5cf6" }} size={13} />
@@ -36,8 +37,8 @@ function PanelTitle({ data }: { data: PanelData }) {
       </div>
     );
   }
-  const item = data.item as unknown as { taskNumber: number | null; title: string; workItemType: { id: string; name: string; icon: string; color: string } | null };
-  const key = item.taskNumber ? `${data.spaceKey}-${item.taskNumber}` : null;
+  const item = data.item as unknown as { taskNumber: number | null; taskCode?: string | null; title: string; workItemType: { id: string; name: string; icon: string; color: string } | null };
+  const key = item.taskCode ?? null;
   return (
     <div className="flex items-center gap-1.5 text-[12px]">
       <WorkItemTypeIcon type={item.workItemType} size={13} />

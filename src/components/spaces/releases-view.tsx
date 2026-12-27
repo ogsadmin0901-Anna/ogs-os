@@ -33,7 +33,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 interface Story {
-  id: string; title: string; status: string; priority: string; points: number; taskNumber: number | null;
+  id: string; title: string; status: string; priority: string; points: number; taskNumber: number | null; taskCode?: string | null;
   assignee: { id: string; name: string } | null;
   // Người tạo / phụ trách / owner — việc "của mình" (quyền "Sửa việc của mình").
   reporterId?: string | null; assigneeId?: string | null; ownerId?: string | null;
@@ -104,7 +104,7 @@ export function ReleasesView({ releases, allStories, spaceId, spaceKey }: {
   const totalCount = releases.length;
   const unreleasedCount = releases.filter((r) => r.status !== "RELEASED").length;
 
-  function taskKey(s: Story) { return s.taskNumber ? `${spaceKey}-${s.taskNumber}` : null; }
+  function taskKey(s: Story) { return s.taskCode ?? null; }
 
   function getProgress(r: Release) {
     if (r.workItems.length === 0) return { done: 0, inProgress: 0, todo: 0, pct: 0, totalPts: 0, donePts: 0 };

@@ -30,7 +30,6 @@ import { effectiveDeadline, parseVnDateTimeInput, toVnDateTimeInput } from "@/li
 import { dailyEmptyState, dailyPointValues, isDailyOverdue, matchesDailyManagers, parseEstimateInput, DAILY_ESTIMATE_MAX } from "@/lib/daily-view-model";
 import { humansOnly } from "@/lib/people-options";
 import { withCurrentPerson } from "@/lib/system-users";
-import { legacyCode } from "@/lib/work-item-task-code";
 import { statusBadge, statusDot, WORK_ITEM_STATUSES } from "@/lib/work-item-status";
 
 interface Person { id: string; name: string; avatarUrl?: string | null }
@@ -169,7 +168,7 @@ export function SpaceDaily({ items, members, spaceId, spaceKey, currentUserId, i
   );
 }
 
-function DailyRow({ item, spaceId, spaceKey, humans, now, onSave, onDelete }: {
+function DailyRow({ item, spaceId, humans, now, onSave, onDelete }: {
   item: DailyItem;
   spaceId: string;
   spaceKey: string;
@@ -235,7 +234,7 @@ function DailyRow({ item, spaceId, spaceKey, humans, now, onSave, onDelete }: {
       <td className="px-3 py-1.5">
         <Link href={`/spaces/${spaceId}/work-items/${item.id}`} className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-slate-800 hover:text-blue-600">
           <WorkItemTypeIcon type={item.workItemType} size={14} />
-          <TaskCode taskCode={item.taskCode} legacy={legacyCode(spaceKey, item.taskNumber)} className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-600" />
+          <TaskCode taskCode={item.taskCode} className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-blue-600" />
           <span className="min-w-0 truncate" title={item.title}>{item.title}</span>
         </Link>
       </td>

@@ -145,7 +145,7 @@ export async function getCampaign(spaceId: string, campaignId: string): Promise<
           id: true, status: true, note: true, lastContactAt: true, dealId: true, assigneeId: true,
           assignee: { select: { id: true, name: true, avatarUrl: true } },
           reason: { select: { id: true, name: true } },
-          deal: { select: { id: true, title: true, taskNumber: true, stage: { select: { name: true } }, space: { select: { key: true } } } },
+          deal: { select: { id: true, title: true, taskNumber: true, taskCode: true, stage: { select: { name: true } }, space: { select: { key: true } } } },
           customer: { select: { id: true, code: true, name: true, phone: true, province: true, owner: { select: { name: true } } } },
         },
         orderBy: [{ createdAt: "asc" }],
@@ -182,7 +182,7 @@ export async function getCampaign(spaceId: string, campaignId: string): Promise<
       assignee: x.assignee,
       reason: x.reason,
       deal: x.deal && visibleDeals.has(x.deal.id)
-        ? { id: x.deal.id, key: `${x.deal.space?.key ?? ""}-${x.deal.taskNumber ?? ""}`, title: x.deal.title, stage: x.deal.stage?.name ?? null }
+        ? { id: x.deal.id, key: x.deal.taskCode ?? "", title: x.deal.title, stage: x.deal.stage?.name ?? null }
         : null,
       customer: { id: x.customer.id, code: x.customer.code, name: x.customer.name, phone: x.customer.phone, province: x.customer.province, ownerName: x.customer.owner?.name ?? null },
       canEdit: editAll || x.assigneeId === access.userId,
@@ -403,10 +403,10 @@ export async function linkCampaignContactDeal(contactId: string, dealId: string 
   if (id) {
     const deal = await db.workItem.findFirst({
       where: { id, spaceId: contact.campaign.spaceId, customerId: contact.customerId, ...access.itemWhere },
-      select: { title: true, taskNumber: true, space: { select: { key: true } } },
+      select: { title: true, taskNumber: true, taskCode: true, space: { select: { key: true } } },
     });
     if (!deal) throw new ActionError("Deal không thuộc khách này");
-    dealLabel = `${deal.space?.key ?? ""}-${deal.taskNumber ?? ""} ${deal.title}`.trim();
+    dealLabel = `${deal.taskCode ?? ""} ${deal.title}`.trim();
   }
   const now = new Date();
   await db.$transaction(async (tx) => {
@@ -429,11 +429,11 @@ export async function getCustomerDealOptions(contactId: string) {
   const { access, contact } = await loadContact(contactId);
   const deals = await db.workItem.findMany({
     where: { spaceId: contact.campaign.spaceId, customerId: contact.customerId, workItemType: { name: "Deal" }, ...access.itemWhere },
-    select: { id: true, title: true, taskNumber: true, space: { select: { key: true } }, stage: { select: { name: true } } },
+    select: { id: true, title: true, taskNumber: true, taskCode: true, space: { select: { key: true } }, stage: { select: { name: true } } },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-  return deals.map((d) => ({ id: d.id, label: `${d.space?.key ?? ""}-${d.taskNumber ?? ""} ${d.title}${d.stage ? ` · ${d.stage.name}` : ""}` }));
+  return deals.map((d) => ({ id: d.id, label: `${d.taskCode ? `${d.taskCode} ` : ""}${d.title}${d.stage ? ` · ${d.stage.name}` : ""}` }));
 }
 
 // ========== Lý do thất bại ==========

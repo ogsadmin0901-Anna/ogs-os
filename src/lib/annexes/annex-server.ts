@@ -209,7 +209,7 @@ async function openSourceTasks(): Promise<SourceTaskOption[]> {
   return confirmations.flatMap((c) => {
     const t = byId.get(c.appendixTaskId as string);
     if (!t || usedIds.has(t.id)) return [];
-    const code = t.taskCode ?? (t.space && t.taskNumber != null ? `${t.space.key}-${t.taskNumber}` : null);
+    const code = t.taskCode ?? null;
     return [{ id: t.id, code, title: t.title, customerId: c.quote.clientId, brandId: c.quote.brandId, quoteId: c.quote.id }];
   });
 }

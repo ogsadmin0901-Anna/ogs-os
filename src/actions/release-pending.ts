@@ -58,7 +58,7 @@ async function loadPending() {
           title: true,
           status: true,
           spaceId: true,
-          taskNumber: true,
+          taskNumber: true, taskCode: true,
           space: { select: { key: true } },
           labels: { where: { name: { startsWith: AI_LABEL_PREFIX } }, select: { name: true } },
         },
@@ -78,7 +78,7 @@ async function loadPending() {
   const items: (PendingMergeItem & { repoKey: string })[] = rows.map((r) => ({
     repoKey: r.repoKey,
     workItemId: r.workItem.id,
-    code: r.workItem.space && r.workItem.taskNumber != null ? `${r.workItem.space.key}-${r.workItem.taskNumber}` : null,
+    code: r.workItem.taskCode ?? null,
     title: r.workItem.title,
     spaceId: r.workItem.spaceId,
     mergedAt: r.mergedAt,

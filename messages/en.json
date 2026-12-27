@@ -7454,7 +7454,7 @@
           "chuaGiao": "Unassigned",
           "goLienKet": "Unlink",
           "chuaDoiDuocTrangThai": "Couldn't change the status — try again",
-          "moBanGoc": "Open original · {LEGACY_CODE_LABEL}: {legacyCode}",
+          "moBanGoc": "Open original",
           "moBanGoc2": "Open original",
           "mo": "Expand",
           "trangThai2": "Status {value}",
