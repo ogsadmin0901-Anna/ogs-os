@@ -254,6 +254,8 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
     date,
     scope,
     fromUrl: hasPlanState(url),
+    // OGS-309: "Nhóm theo" trên URL (?groupBy=) — thiếu thì client lấy lựa chọn đã lưu.
+    groupBy: url.groupBy,
     filters: {
       status: url.status ?? DEFAULT_PLAN_FILTERS.status,
       priorities: url.priorities ?? [],
