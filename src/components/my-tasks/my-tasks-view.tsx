@@ -37,7 +37,8 @@ import {
 } from "@/lib/my-work-plan-model";
 import { CLIENT_KEY, groupBySpace, knownSpaceFilter, spaceKeyMatches, type PlanSpaceKey, type SpaceGroup } from "@/lib/my-work-space-model";
 import { buildBlocks, canGroupBy, effectiveGroupBy, spaceBlocks, type WorkBlock } from "@/lib/my-work-group-model";
-import { GroupByControl, GroupByToggle, WorkBlockList } from "./my-work-blocks";
+import { GroupByControl, GroupByToggle, WorkBlockList, type WorkloadOption } from "./my-work-blocks";
+import { MyWorkWorkload, clearWorkloadUrl } from "./my-work-workload";
 import type { WorkItemStatus } from "@prisma/client";
 import { addMonths, monthStart } from "@/lib/calendar-month";
 import { NoDeadlineGroup, PlanFacets, PlanMonthGrid, PlanProgress, PlanStatusCells, PlanToolbar, PlanWeekGrid, WORKSPACE_LABEL, workspaceOptions } from "./my-work-plan";
@@ -132,8 +133,14 @@ import { useOnParentClosed } from "@/components/parent-close/parent-close-store"
 // my-work-blocks.tsx). Máy tính: nút cạnh phạm vi, chỉ chế độ Ngày — Khối giữ nguyên SpaceGroupCard + "Chưa có hạn"; PIC / Brand-Client vẽ
 // khối thu gọn được (việc chưa có hạn nằm cuối khối). Điện thoại: mục "Nhóm theo" trong tấm Lọc, danh sách chia khối (cả Khối). Lựa chọn
 // lưu cùng bộ lọc (URL ?groupBy= + trình duyệt); đổi kiểu không đụng bộ lọc / kỳ / phạm vi. Của tôi: không có nút, giữ như cũ.
+// OGS-316: chế độ "Workload" — ô thứ 4 cạnh Khối · PIC · Brand/Client (chỉ phạm vi Team / Toàn công ty): thay danh sách bằng bảng (máy tính) /
+// thẻ (điện thoại) 4 số theo PIC + kỳ Tuần / Tháng riêng (my-work-workload.tsx). Lưu trên URL ?mode=workload (+ ?wlp=&wld=&wlu=&wlm=).
+// Bấm 1 kiểu Nhóm theo / về Của tôi → tắt Workload.
 
 const MOBILE_QUERY = MY_WORK_MOBILE_QUERY;
+/** OGS-316: ?mode=workload — đang ở chế độ Workload. */
+const WORKLOAD_MODE_PARAM = "mode";
+const WORKLOAD_MODE = "workload";
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 const PRIMARY_BUTTON = `inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 ${FOCUS_RING}`;
@@ -248,6 +255,8 @@ export function MyTasksView({
   /** OGS-309: "Nhóm theo" (chỉ áp ở phạm vi khác Của tôi) · khối đang thu gọn (khoá khối — không lưu). */
   const [groupBy, setGroupBy] = useState<MyWorkGroupBy>(initialPlan?.groupBy ?? DEFAULT_GROUP_BY);
   const [collapsedBlocks, setCollapsedBlocks] = useState<ReadonlySet<string>>(new Set());
+  /** OGS-316: chế độ Workload (chỉ có hiệu lực ở phạm vi Team / Toàn công ty — workloadScope). */
+  const [workload, setWorkload] = useState(false);
   const [load, setLoad] = useState<LoadState>({ status: "ready" });
   const [opened, setOpened] = useState<MyWorkEntry | null>(null);
   /** Mở từ thao tác vuốt trái (điện thoại) → panel cuộn tới phần đổi trạng thái. */
@@ -325,6 +334,7 @@ export function MyTasksView({
     setScope(merged.scope);
     setView(merged.view);
     setGroupBy(merged.groupBy);
+    setWorkload(new URLSearchParams(window.location.search).get(WORKLOAD_MODE_PARAM) === WORKLOAD_MODE);
     setAnchor(date);
     setCalMonth(monthStart(date));
     // Bộ lọc khách đã lưu của tài khoản khác cùng máy (ngoài quyền người đang xem) → về Mọi không gian.
@@ -370,7 +380,14 @@ export function MyTasksView({
     },
     [view, anchor, scope, fetchPlan, isMobile, today],
   );
-  const changeScope = useCallback((next: MyWorkScope) => goTo({ scope: next }), [goTo]);
+  const changeScope = useCallback(
+    (next: MyWorkScope) => {
+      // OGS-316: về Của tôi → tắt Workload (quay lại Team / Toàn công ty không tự bật lại).
+      if (next === "mine") setWorkload(false);
+      goTo({ scope: next });
+    },
+    [goTo],
+  );
   const changeView = useCallback((next: PlanView) => goTo({ view: next }), [goTo]);
   const step = useCallback((dir: -1 | 1) => goTo({ date: shiftAnchor(view, anchor, dir) }), [goTo, view, anchor]);
   const goToday = useCallback(() => goTo({ date: today }), [goTo, today]);
@@ -383,8 +400,32 @@ export function MyTasksView({
   /** Bấm 1 dòng / chip Không gian: đồng bộ ô lọc Không gian, ô lọc 4 ô về Tất cả. */
   const selectSpace = useCallback((key: PlanSpaceKey | null) => setFilters((f) => ({ ...f, workspace: key, status: "all" })), []);
   const stepCalMonth = useCallback((dir: -1 | 1) => setCalMonth((m) => addMonths(m, dir)), []);
-  /** OGS-309: đổi "Nhóm theo" — chỉ đổi cách chia khối, giữ nguyên bộ lọc / kỳ / phạm vi (không tải lại). */
-  const changeGroupBy = useCallback((next: MyWorkGroupBy) => setGroupBy(next), []);
+  /** OGS-309: đổi "Nhóm theo" — chỉ đổi cách chia khối, giữ nguyên bộ lọc / kỳ / phạm vi (không tải lại). OGS-316: tắt Workload. */
+  const changeGroupBy = useCallback((next: MyWorkGroupBy) => {
+    setGroupBy(next);
+    setWorkload(false);
+  }, []);
+  // OGS-316: Workload chỉ ở phạm vi Team / Toàn công ty (người chỉ có Của tôi không thấy nút).
+  const workloadScope = scope === "team" || scope === "company" ? scope : null;
+  const workloadActive = workload && workloadScope !== null && canGroupBy(scope);
+  const workloadOption = useMemo<WorkloadOption | null>(
+    () => (workloadScope ? { active: workloadActive, onSelect: () => setWorkload(true) } : null),
+    [workloadScope, workloadActive],
+  );
+  // Lưu chế độ Workload trên URL (?mode=workload); tắt thì bỏ cả khoá kỳ / số đang mở của Workload.
+  const workloadUrlRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!prefsLoadedRef.current) return;
+    if (workloadUrlRef.current === workloadActive) return;
+    const first = workloadUrlRef.current === null;
+    workloadUrlRef.current = workloadActive;
+    if (first && !workloadActive) return;
+    const url = new URL(window.location.href);
+    if (workloadActive) url.searchParams.set(WORKLOAD_MODE_PARAM, WORKLOAD_MODE);
+    else url.searchParams.delete(WORKLOAD_MODE_PARAM);
+    if (url.href !== window.location.href) window.history.replaceState(null, "", url);
+    if (!workloadActive) clearWorkloadUrl();
+  }, [workloadActive]);
   const toggleBlock = useCallback((key: string) => {
     setCollapsedBlocks((current) => {
       const next = new Set(current);
@@ -780,6 +821,9 @@ export function MyTasksView({
   if (scopes.length > 1 && scope !== "mine") {
     activeFilterChips.push({ key: "scope", label: tMobile("chipPhamVi", { name: tScope(scope) }), onRemove: () => changeScope("mine") });
   }
+  if (workloadActive) {
+    activeFilterChips.push({ key: "workload", label: tBlocks("chipWorkload"), onRemove: () => setWorkload(false) });
+  }
   if (wk.enabled && wk.switchVisible && wk.kind !== defaultKind) {
     activeFilterChips.push({ key: "kind", label: tMobile("chipNguoiLam", { name: kindLabel[wk.kind] }), onRemove: () => wk.setKind(defaultKind) });
   }
@@ -816,10 +860,14 @@ export function MyTasksView({
     setSearch("");
     if (wk.enabled && wk.switchVisible && wk.kind !== defaultKind) wk.setKind(defaultKind);
     if (scope !== "mine") changeScope("mine");
+    setWorkload(false);
   };
 
   let mobileBody: ReactNode;
-  if (activeChip === "approvals") mobileBody = <MyApprovalsBody approvals={approvals} />;
+  if (workloadActive && workloadScope) {
+    // OGS-316: Workload — mỗi PIC 1 thẻ (chỉ dựng ở khung điện thoại để không tải 2 lần).
+    mobileBody = isMobile ? <MyWorkWorkload scope={workloadScope} today={today} viewerId={data.viewerId} mobile /> : null;
+  } else if (activeChip === "approvals") mobileBody = <MyApprovalsBody approvals={approvals} />;
   else if (activeChip === "ai") mobileBody = <MyAiList entries={data.ai ?? []} load={load.status} errorMessage={listError} onRetry={() => reload()} />;
   else if (load.status === "loading") mobileBody = <ScreenLoading variant="list" rows={6} label={tMobile("dangTai")} />;
   else if (load.status === "error") mobileBody = <ScreenError title={tMobile("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />;
@@ -863,16 +911,23 @@ export function MyTasksView({
   } else {
     mobileBody = <MyTasksMobileList entries={mobileList.entries} today={today} now={now} onOpen={openEntry} complete={completeHandlers} swipe={swipe} />;
   }
-  const taskChip = activeChip !== "approvals" && activeChip !== "ai";
+  const taskChip = workloadActive || (activeChip !== "approvals" && activeChip !== "ai");
 
   const mobileTasks = (
     <div className="space-y-3">
-      <MobileChipBar chips={mobileChips} value={activeChip} counts={chipCounts} onChange={changeChip} />
+      {!workloadActive && <MobileChipBar chips={mobileChips} value={activeChip} counts={chipCounts} onChange={changeChip} />}
       {taskChip && (
-        <MobileSearchBar search={search} onSearch={setSearch} chips={activeFilterChips} onOpenFilters={() => setFilterSheetOpen(true)} onCreate={() => openCreate()} />
+        <MobileSearchBar
+          search={search}
+          onSearch={setSearch}
+          chips={activeFilterChips}
+          onOpenFilters={() => setFilterSheetOpen(true)}
+          onCreate={() => openCreate()}
+          hideSearch={workloadActive}
+        />
       )}
       {mobileBody}
-      {taskChip && cappedNote}
+      {taskChip && !workloadActive && cappedNote}
       <MyTasksTodayCollapsible events={sideData.events} today={today} />
       {filterSheetOpen && (
         <MobileFilterSheet
@@ -900,7 +955,7 @@ export function MyTasksView({
           {/* OGS-309: Nhóm theo — ngay sau Phạm vi, chỉ khi phạm vi khác Của tôi. */}
           {canGroupBy(scope) && (
             <MobileFilterSection label={tBlocks("nhomTheo")}>
-              <GroupByToggle value={groupBy} onChange={changeGroupBy} variant="grid" />
+              <GroupByToggle value={groupBy} onChange={changeGroupBy} variant="grid" workload={workloadOption} />
             </MobileFilterSection>
           )}
         </MobileFilterSheet>
@@ -958,13 +1013,24 @@ export function MyTasksView({
             load={load.status}
             canApprove={canApprove && !isMobile}
             quickAdd={<QuickAddBar hint={barHint} defaultDate={shownAnchor} onCreated={onCreated} />}
-            groupBy={canGroupBy(scope) && view === "day" ? <GroupByControl value={groupBy} onChange={changeGroupBy} disabled={load.status === "loading"} /> : null}
+            groupBy={
+              canGroupBy(scope) && (view === "day" || workloadActive) ? (
+                <GroupByControl value={groupBy} onChange={changeGroupBy} disabled={load.status === "loading"} workload={workloadOption} />
+              ) : null
+            }
           >
-            <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} />
+            {/* OGS-316: Workload có thanh kỳ Tuần / Tháng riêng. */}
+            {!workloadActive && (
+              <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} />
+            )}
           </MyTasksHeader>
         )}
 
-        {activeSection === "tasks" ? (
+        {activeSection === "tasks" && workloadActive && workloadScope ? (
+          <div className="min-w-0" data-my-tasks-workload>
+            {!isMobile && <MyWorkWorkload scope={workloadScope} today={today} viewerId={data.viewerId} mobile={false} />}
+          </div>
+        ) : activeSection === "tasks" ? (
           <div className={`grid grid-cols-[240px_minmax(0,1fr)] gap-5 ${docked ? "" : "xl:grid-cols-[220px_minmax(0,1fr)_260px] xl:gap-4 2xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:gap-5"}`} data-my-tasks-columns>
             <div className="min-w-0 space-y-3" data-my-tasks-left>
               <MiniMonthCalendar

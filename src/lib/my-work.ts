@@ -344,6 +344,14 @@ function planSubtaskBaseWhere(session: AuthzSession, query: MyWorkQuery): Prisma
   ];
 }
 
+/**
+ * OGS-316 (Workload theo PIC): việc chính theo phạm vi — CÙNG quyền xem với danh sách Việc của tôi ở phạm vi đó (scopeItemWhere), không
+ * Epic / Deal, ẩn việc FIN gắn khách như màn này. Người gọi (src/lib/workload-server.ts) thêm điều kiện PIC + trạng thái.
+ */
+export function workloadItemBaseWhere(session: AuthzSession, companyWide: boolean): Prisma.WorkItemWhereInput[] {
+  return [scopeItemWhere(session, companyWide), NOT_EPIC, NOT_DEAL, finClientHiddenWhere(session)];
+}
+
 function findPlanItems(session: AuthzSession, query: MyWorkQuery, w: PlanWindows) {
   return db.workItem.findMany({
     where: { AND: [...planItemBaseWhere(session, query), itemWindowWhere(w)] },

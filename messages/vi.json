@@ -5252,7 +5252,8 @@
         "kieu": {
           "space": "Khối",
           "pic": "PIC",
-          "client": "Brand/Client"
+          "client": "Brand/Client",
+          "workload": "Workload"
         },
         "chuaGiao": "Chưa giao",
         "chuaGanKhach": "Chưa gắn khách",
@@ -5260,7 +5261,51 @@
         "daXongTong": "Đã xong {done} trên {total} việc",
         "quaHan": "{count} quá hạn",
         "thuGon": "Thu gọn {name}",
-        "moRong": "Mở {name}"
+        "moRong": "Mở {name}",
+        "chipWorkload": "Chế độ: Workload"
+      },
+      "myWorkWorkload": {
+        "nhanThang": "Tháng {month}/{year}",
+        "chonKy": "Chọn kỳ",
+        "ky": {
+          "week": "Tuần",
+          "month": "Tháng"
+        },
+        "kyTruoc": "Kỳ trước",
+        "kySau": "Kỳ sau",
+        "ghiChu": "Đang mở, Quá hạn, Chờ duyệt là số hiện tại. % đúng hạn tính trên việc đã xong có Deadline gốc trong kỳ.",
+        "cot": {
+          "pic": "PIC"
+        },
+        "so": {
+          "open": "Đang mở",
+          "overdue": "Quá hạn",
+          "review": "Chờ duyệt",
+          "onTime": "% đúng hạn"
+        },
+        "soNgan": {
+          "open": "Đang mở",
+          "overdue": "Quá hạn",
+          "review": "Chờ duyệt",
+          "onTime": "Đúng hạn"
+        },
+        "moDanhSach": "Xem {count} việc «{metric}» của {name}",
+        "tenBan": "{name} (bạn)",
+        "dangTai": "Đang tải Workload…",
+        "khongTaiDuoc": "Không tải được Workload",
+        "trong": "Chưa có thành viên trong phạm vi",
+        "coRatNhieu": "Có quá nhiều việc — số có thể chưa đủ.",
+        "quayLai": "Quay lại",
+        "tieuDeDanhSach": "{metric} · {name}",
+        "soViec": "{count} việc",
+        "moTaDanhSachPhanTram": "{count} việc đã xong có Deadline gốc trong kỳ {period} · {late} việc trễ",
+        "khongTaiDuocDanhSach": "Không tải được danh sách việc",
+        "khongCoViec": "Không có việc nào",
+        "han": "Hạn {date}",
+        "chuaCoHan": "Chưa có hạn",
+        "deadlineGoc": "Deadline gốc {date}",
+        "tre": "Trễ",
+        "dungHan": "Đúng hạn"
       }
     },
     "notifications": {
@@ -16113,6 +16158,7 @@
     "waitingChoGiQuaDai": "Chờ gì tối đa 200 ký tự",
     "waitingNgayKhongHopLe": "Ngày follow-up không hợp lệ",
     "waitingKhongThayNguoi": "Không tìm thấy người được chờ — chọn lại",
-    "waitingEpicChuaDung": "Nhóm việc chưa dùng được Đang chờ"
+    "waitingEpicChuaDung": "Nhóm việc chưa dùng được Đang chờ",
+    "workloadNguoiNgoaiPhamVi": "Người này không thuộc phạm vi bạn đang xem"
   }
 }

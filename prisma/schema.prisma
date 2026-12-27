@@ -1196,6 +1196,11 @@ model WorkItem {
   /// Hạn có giờ (OGS-61) — thời điểm thật (timestamptz), nhập / hiện theo GMT+7. Không bắt buộc. Lưu ô này thì ô `deadline` (ngày) ghi
   /// theo ngày GMT+7 của nó; việc chỉ có `deadline` thì hạn tính là 23:59 GMT+7 ngày đó. Luật: src/lib/crm/customer-work-model.ts.
   deadlineAt        DateTime?           @map("deadline_at") @db.Timestamptz(3)
+  /// Deadline gốc (OGS-316) — Hạn đầu tiên khác rỗng của việc (ngày, giờ VN). Ghi 1 lần rồi không tự đổi (sửa Hạn / tự dời Ngày làm
+  /// OGS-312 không đụng). Ghi bằng trigger "work_item_original_due_date" (BEFORE INSERT / UPDATE OF deadline — mọi đường tạo / sửa Hạn:
+  /// form, Quick Add, API agent, MCP, việc lặp). Việc cũ điền bù từ lịch sử sửa Hạn. SQL 2026-12-27-ogs316-original-due-date.sql.
+  /// Dùng cho % đúng hạn của Workload (src/lib/workload-model.ts).
+  originalDueDate   DateTime?           @map("original_due_date") @db.Date
   taskNumber        Int? // sequential per space: PROJ-123
   /// Mã hiển thị chính TASK-#### (OGS-35) — 1 dãy toàn hệ thống: sequence work_item_task_code_seq + trigger BEFORE INSERT trong
   /// prisma/sql/bootstrap.sql (mọi đường tạo việc đều nhận mã, không trùng). Việc cũ được đánh bù theo createdAt. Khoá KEY-n (taskNumber)
@@ -1498,6 +1503,8 @@ model WorkItem {
   /// OGS-311: lần quét nhắc tìm việc có ngày follow-up hôm nay.
   @@index([waitingFollowUpDate])
   @@index([waitingForUserId])
+  /// OGS-316: % đúng hạn của Workload lọc việc xong theo Deadline gốc trong kỳ.
+  @@index([originalDueDate])
   @@map("work_item")
 }
 

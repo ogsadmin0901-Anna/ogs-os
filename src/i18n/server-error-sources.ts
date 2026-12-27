@@ -6,6 +6,8 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-316 — Workload theo PIC (lib/workload-server.ts).
+  workloadNguoiNgoaiPhamVi: "Người này không thuộc phạm vi bạn đang xem",
   // OGS-311 — "Đang chờ" của việc (lib/work-waiting-model.ts WAITING_MSG, actions/work-item-waiting.ts, actions/quick-create.ts).
   waitingTenQuaDai: "Tên người được chờ tối đa 100 ký tự",
   waitingChoGiQuaDai: "Chờ gì tối đa 200 ký tự",
