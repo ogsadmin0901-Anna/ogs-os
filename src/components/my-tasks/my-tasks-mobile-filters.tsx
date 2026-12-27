@@ -24,6 +24,7 @@ const CHIP_LABEL_KEY: Record<MobileChip, string> = {
   overdue: "chipTreHan",
   approvals: "chipChoDuyet",
   all: "chipTatCa",
+  focus: "chipFocus",
   ai: "chipAi",
 };
 
@@ -53,6 +54,18 @@ export function MobileChipBar({
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [measure, chips, counts]);
+  // OGS-310: chip đang chọn nằm ngoài khung (vd mở lại ở chip Tập trung — ngoài màn 375px) → cuộn ngang hàng chip cho thấy chip đó
+  // (chỉ cuộn hàng chip, không cuộn trang).
+  useEffect(() => {
+    const el = scrollRef.current;
+    const btn = el?.querySelector<HTMLElement>(`[data-my-tasks-chip="${value}"]`);
+    if (!el || !btn) return;
+    const left = btn.offsetLeft - el.offsetLeft;
+    const right = left + btn.offsetWidth;
+    const fade = 40;
+    if (left < el.scrollLeft) el.scrollTo({ left: Math.max(0, left - 8) });
+    else if (right > el.scrollLeft + el.clientWidth - fade) el.scrollTo({ left: right - el.clientWidth + fade });
+  }, [value, chips]);
   return (
     <div className="relative">
     <div ref={scrollRef} onScroll={measure} role="group" aria-label={t("nhomChip")} className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-my-tasks-chips>

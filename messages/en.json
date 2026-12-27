@@ -5019,6 +5019,7 @@
         "chipTreHan": "Overdue",
         "chipChoDuyet": "Awaiting my approval",
         "chipTatCa": "All",
+        "chipFocus": "Focus",
         "chipAi": "AI needs me",
         "chipAria": "{label}: {count}",
         "loc": "Filter",
@@ -5106,6 +5107,21 @@
         "choTu": "Waiting since {time}",
         "viecCon": "Subtask"
       },
+      "myWorkFocus": {
+        "nhomToday": "Today",
+        "nhomOverdue": "Overdue",
+        "nhomWaiting": "Waiting on others",
+        "nhomUpcoming": "Due soon",
+        "nhomBacklog": "Backlog",
+        "tieuDeNhom": "{name} ({count})",
+        "goiYHomNay": "Nothing due today · Overdue: {overdue} · Backlog: {backlog}",
+        "hetViecMo": "You have no open tasks",
+        "hetViecMoGoiY": "New tasks assigned to you will show up here.",
+        "daXongHomNay": "Done today ({count})",
+        "thuGon": "Collapse {name}",
+        "moRong": "Expand {name}",
+        "nhomViec": "Today's task groups"
+      },
       "myWorkPlan": {
         "statusCancelled": "Cancelled",
         "statusArchived": "Archived",
@@ -5114,6 +5130,7 @@
         "ngay": "Day",
         "tuan": "Week",
         "thang": "Month",
+        "focus": "Focus",
         "ngayTruoc": "Previous day",
         "ngaySau": "Next day",
         "tuanTruoc": "Previous week",
