@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Download, Plus, Search } from "lucide-react";
+import { Download, Plus, Search, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
@@ -10,6 +11,8 @@ import { CustomSelect } from "@/components/custom-select";
 import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
 import { ClientTag, ClientsCard, ClientsTable, type ClientsColumn } from "@/components/clients/clients-ui";
 import { ClientsExportDialog } from "@/components/clients/clients-export-dialog";
+import { OverflowMenu } from "@/components/os/overflow-menu";
+import { BulkCustomerDeleteFlow, ClientDeleteFlow, type ClientDeleteTarget } from "@/components/clients/client-delete-flow";
 import { CLIENT_STATUSES } from "@/lib/crm/client-status-model";
 import {
   DEFAULT_CLIENT_LIST_STATUS,
@@ -40,6 +43,8 @@ import { cn } from "@/lib/utils";
 // hủy); chưa bấm cột nào thì Ngưng hoạt động / Đã hủy xếp cuối.
 // OGS-299 (Anna chốt 26/12 18:56): Xuất Excel mở hộp chọn cột + trạng thái khách (clients-export-dialog.tsx), không còn xuất thẳng theo
 // ô Trạng thái của bảng.
+// OGS-322: CEO V6.3 (canDelete — máy chủ kiểm lại) có thêm ô chọn đầu dòng (chọn nhiều → thanh "Xoá n khách") và nút ⋯ cuối dòng (Xoá khách
+// hàng). Người khác không thấy ô chọn / nút.
 
 const GHOST =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink transition-colors hover:bg-os-page disabled:cursor-not-allowed disabled:opacity-60";
@@ -52,6 +57,7 @@ export function ClientsListTab({
   meName,
   canCreate,
   canExport,
+  canDelete = false,
 }: {
   spaceId: string;
   spaceKey: string;
@@ -60,8 +66,14 @@ export function ClientsListTab({
   meName: string;
   canCreate: boolean;
   canExport: boolean;
+  /** OGS-322: CEO V6.3 — ô chọn + nút Xoá khách. */
+  canDelete?: boolean;
 }) {
   const t = useTranslations("components.clients.list");
+  const router = useRouter();
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [deleting, setDeleting] = useState<ClientDeleteTarget | null>(null);
   const tStatus = useTranslations("common.clientStatus");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<ClientListFilter["status"]>(DEFAULT_CLIENT_LIST_STATUS);
@@ -144,12 +156,70 @@ export function ClientsListTab({
       cell: (r) => r.runningProjectCount,
     },
   ];
+  // OGS-322: nút ⋯ cuối dòng (chỉ CEO V6.3). Bọc ngăn bấm lan lên dòng (menu portal vẫn nổi bọt theo cây React).
+  const actionsColumn: ClientsColumn<ClientListRow> = {
+    key: "actions",
+    header: t("thaoTac"),
+    className: "w-10 whitespace-nowrap text-right",
+    cell: (r) => (
+      <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
+        <OverflowMenu
+          label={t("thaoTacVoi", { name: r.name })}
+          triggerClassName="md:h-7 md:w-7 h-9 w-9"
+          items={[
+            {
+              key: "delete",
+              label: t("xoaKhachHang"),
+              icon: <Trash2 size={15} />,
+              danger: true,
+              onSelect: () => setDeleting({ kind: "customer", id: r.id, name: r.name, code: r.code }),
+            },
+          ]}
+        />
+      </span>
+    ),
+  };
+  if (canDelete) columns.push(actionsColumn);
   // Điện thoại: 3 cột vừa khít 390px — Khách chiếm phần còn lại (cắt "…"), PIC tối đa ~80px.
   const compactColumns: ClientsColumn<ClientListRow>[] = [
     nameColumn(),
     statusColumn,
     { key: "pic", header: t("pic"), sortable: true, cell: (r) => picCell(r, "max-w-[80px]") },
+    ...(canDelete ? [actionsColumn] : []),
   ];
+
+  // Chọn nhiều (CEO V6.3): chỉ trong các khách đang hiện; khách không còn trong danh sách tự rơi khỏi lựa chọn.
+  const shownIds = shown.map((r) => r.id);
+  const picked = rows.filter((r) => selected.has(r.id));
+  const allShownPicked = shownIds.length > 0 && shownIds.every((id) => selected.has(id));
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const leading = canDelete
+    ? {
+        header: (
+          <input
+            type="checkbox"
+            className="h-4 w-4 cursor-pointer accent-[var(--os-accent)]"
+            checked={allShownPicked}
+            onChange={() => setSelected(allShownPicked ? new Set() : new Set(shownIds))}
+            aria-label={t("chonTatCaDangHien")}
+          />
+        ),
+        cell: (r: ClientListRow) => (
+          <input
+            type="checkbox"
+            className="h-4 w-4 cursor-pointer accent-[var(--os-accent)]"
+            checked={selected.has(r.id)}
+            onChange={() => toggle(r.id)}
+            aria-label={t("chonKhach", { name: r.name })}
+          />
+        ),
+      }
+    : undefined;
 
   const createLink = (className?: string) => (
     <Link href={clientsCreateHref(spaceId)} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]", className)}>
@@ -202,6 +272,29 @@ export function ClientsListTab({
         )}
       </div>
 
+      {canDelete && picked.length > 0 && (
+        <div
+          role="region"
+          aria-label={t("thaoTacDaChon")}
+          className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-os-line bg-os-page px-3 py-2"
+          data-clients-bulk-bar
+        >
+          <span className="text-[13px] font-semibold text-os-ink">{t("daChon", { n: picked.length })}</span>
+          <button type="button" onClick={() => setSelected(new Set())} className="text-[13px] font-medium text-os-accent hover:underline">
+            {t("boChon")}
+          </button>
+          <div className="flex-1" />
+          <button
+            type="button"
+            onClick={() => setBulkOpen(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-[13px] font-semibold text-white hover:bg-red-700"
+          >
+            <Trash2 size={14} aria-hidden />
+            {t("xoaDaChon", { n: picked.length })}
+          </button>
+        </div>
+      )}
+
       {rows.length === 0 ? (
         <ScreenEmpty title={t("chuaCoKhach")} hint={canCreate ? t("chuaCoKhachGoiYTao") : t("chuaCoKhachGoiY")} action={createButton} />
       ) : shown.length === 0 ? (
@@ -220,6 +313,7 @@ export function ClientsListTab({
             sort={sort}
             onSort={onSort}
             stickyHeader
+            leading={leading}
           />
         </ClientsCard>
       )}
@@ -232,6 +326,35 @@ export function ClientsListTab({
         </p>
         {viewerKind === "finance" && <p>{t("financeChiXem")}</p>}
       </div>
+
+      {canDelete && (
+        <>
+          <ClientDeleteFlow
+            target={deleting}
+            onClose={() => setDeleting(null)}
+            onDeleted={(x) => {
+              setDeleting(null);
+              setSelected((prev) => {
+                const next = new Set(prev);
+                next.delete(x.id);
+                return next;
+              });
+              router.refresh();
+            }}
+            onChanged={() => router.refresh()}
+          />
+          <BulkCustomerDeleteFlow
+            open={bulkOpen}
+            spaceId={spaceId}
+            customers={picked.map((r) => ({ id: r.id, name: r.name, code: r.code }))}
+            onClose={() => setBulkOpen(false)}
+            onDone={(result) => {
+              setSelected(new Set(result.skipped.map((x) => x.id)));
+              router.refresh();
+            }}
+          />
+        </>
+      )}
 
       {exportOpen && <ClientsExportDialog spaceId={spaceId} spaceKey={spaceKey} rows={rows} query={query} onClose={() => setExportOpen(false)} />}
     </div>

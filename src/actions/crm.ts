@@ -15,7 +15,7 @@ import {
   loadCustomerAccess,
   loadCustomerPolicy,
 } from "@/lib/crm/customer-access";
-import { customerDeniedMessage, defaultCustomerOwner } from "@/lib/crm/customer-permissions";
+import { defaultCustomerOwner } from "@/lib/crm/customer-permissions";
 import { nextCustomerCode } from "@/lib/crm/codes";
 import { changeCustomerCodeWith } from "@/lib/crm/customer-code-change";
 import { prismaCustomerCodeStore } from "@/lib/crm/customer-code-db";
@@ -38,7 +38,8 @@ import {
 import { planCustomerStatus, setCustomerStatus } from "@/lib/crm/customer-status-db";
 import { canonicalDealStage, stagePhaseError } from "@/lib/crm/deal-model";
 import { parseInput } from "@/lib/validations/goal";
-import { QUOTE_MSG } from "@/lib/quotes/quote-model";
+import { BULK_CLIENT_DELETE_MAX } from "@/lib/crm/client-delete-model";
+import { deleteCustomerAsCeo, deleteCustomersAsCeo, type BulkClientDeleteResult, type ClientDeleteResult } from "@/lib/crm/client-delete-server";
 import { asLogValue, CUSTOMER_FIELDS, customerCreateSchema, customerExtrasSchema, customerPatchSchema, toCustomerPatch } from "@/lib/crm/customer-patch";
 import {
   CUSTOMER_GROUP_FIELD,
@@ -51,8 +52,8 @@ import {
 } from "@/lib/crm/customer-group-model";
 
 // Quyền (docs/AUTHZ.md, docs/SPACE-ROLES.md): pipeline stage = "pipeline.manage" (mặc định Owner / Quản lý). Khách hàng: phải là thành viên
-// space; tạo = "customer.create"; sửa / xoá THEO TỪNG KHÁCH (2026-10-23, src/lib/crm/customer-permissions.ts): quyền "của
-// người khác" ("customer.edit" / "customer.delete") hoặc quyền "của mình" khi mình phụ trách khách; đổi người phụ trách
+// space; tạo = "customer.create"; sửa THEO TỪNG KHÁCH (2026-10-23, src/lib/crm/customer-permissions.ts): quyền "của
+// người khác" ("customer.edit") hoặc quyền "của mình" khi mình phụ trách khách; XOÁ chỉ CEO V6.3 (OGS-322 — deleteCustomer); đổi người phụ trách
 // cần "customer.edit". Input client được zod whitelist — KHÔNG spread object client vào Prisma (nested write
 // `space.members.create` → tự cấp OWNER).
 // Số deal (theo stage, theo khách) chỉ đếm deal người xem thấy (security level, không bypass ADMIN).
@@ -545,93 +546,41 @@ async function resolveProductLineChange(
   return { ids, oldNames: current.map((c) => c.product.name), newNames: found.map((p) => p.name) };
 }
 
-// Xoá khách — theo schema: deal (WorkItem.customerId) → SET NULL (deal giữ lại, bỏ liên kết khách — pipeline không đổi);
-// hoạt động, bình luận, lịch sử thay đổi, insight, giá trị trường tuỳ chỉnh, Product line, khách trong chiến dịch → CASCADE.
-// (Bản arena còn chặn khách đã có đơn hàng / phiếu thu chi — phần Bán hàng đã bỏ.)
 /** Prisma: vi phạm khoá ngoại (P2003) / quan hệ bắt buộc (P2014). */
 const FK_ERROR_CODES = ["P2003", "P2014"];
 
 const isForeignKeyError = (err: unknown): boolean =>
   typeof err === "object" && err !== null && FK_ERROR_CODES.includes(String((err as { code?: unknown }).code));
 
-export async function deleteCustomer(id: string) {
+// Xoá khách (OGS-322 — Anna 27/12 "Chỉ CEO có quyền này"): CHỈ CEO V6.3 (khoá client.delete + là CEO V6.3, người thật — Admin, người phụ trách,
+// vai khác, bot / MCP → "Chỉ CEO V6.3 xoá được…"). Máy chủ đếm lại dữ liệu liên quan trong cùng transaction ngay trước khi xoá: có nhãn,
+// việc, dự án, hợp đồng, báo giá, phụ lục, hoá đơn, khoản chi, working link, NMV, booking… → KHÔNG xoá, trả số lượng từng loại + gợi ý đổi
+// trạng thái sang Ngừng. Không còn xoá kéo theo báo giá / phụ lục. Ghi audit_log. Luật: src/lib/crm/client-delete-server.ts.
+
+export type DeleteCustomerResult = ClientDeleteResult;
+
+export async function deleteCustomer(id: string): Promise<DeleteCustomerResult> {
   const session = await requireAuth();
-  // Xoá: khách mình phụ trách ("customer.delete_own" — Thành viên mặc định có) hoặc "customer.delete" (Owner / Quản lý).
-  const access = await loadCustomerAccess(session, id);
-  assertCustomerCan(access, "delete");
-  const { id: customerId, spaceId } = access.customer;
-  // OGS-176: báo giá đã được khách xác nhận giữ lại (quote_confirmations onDelete Restrict) → báo rõ thay vì lỗi khoá ngoại.
-  if (await hasConfirmedQuote(customerId)) throw new ActionError(QUOTE_MSG.customerHasConfirmed);
-  try {
-    await db.crmCustomer.delete({ where: { id: customerId } });
-  } catch (err) {
-    if (isForeignKeyError(err) && (await hasConfirmedQuote(customerId))) throw new ActionError(QUOTE_MSG.customerHasConfirmed);
-    throw err;
-  }
-  revalidatePath(`/spaces/${spaceId}`);
+  const { spaceId, ...result } = await deleteCustomerAsCeo(session, id);
+  if (result.status === "deleted") revalidatePath(`/spaces/${spaceId}`, "layout");
+  return result;
 }
 
-const hasConfirmedQuote = async (customerId: string): Promise<boolean> =>
-  (await db.quoteConfirmation.count({ where: { quote: { clientId: customerId } } })) > 0;
-
-/** Số khách tối đa của 1 lần xoá hàng loạt. */
-const BULK_DELETE_MAX = 500;
 const bulkDeleteSchema = z
   .array(z.string().min(1).max(40), "Danh sách khách không hợp lệ")
   .min(1, "Chưa chọn khách hàng nào")
-  .max(BULK_DELETE_MAX, `Mỗi lần xoá tối đa ${BULK_DELETE_MAX} khách`);
+  .max(BULK_CLIENT_DELETE_MAX, `Mỗi lần xoá tối đa ${BULK_CLIENT_DELETE_MAX} khách`);
 
-export interface BulkDeleteCustomersResult {
-  deleted: number;
-  /** Khách không xoá được (thiếu quyền / không còn) — kèm lý do. */
-  skipped: { id: string; name: string; reason: string }[];
-}
+export type BulkDeleteCustomersResult = BulkClientDeleteResult;
 
 /**
- * Xoá nhiều khách đã chọn trong 1 space (danh sách khách CRM). Cùng luật với deleteCustomer cho TỪNG khách: quyền "của
- * mình / của người khác". Khách không xoá được → bỏ qua, trả lý do (không huỷ cả lô).
+ * Xoá nhiều khách đã chọn trong 1 space (CEO V6.3 — OGS-322). Xử lý TỪNG khách: khách có dữ liệu liên quan / không tìm thấy → bỏ qua, trả lý
+ * do (không huỷ cả lô); khách còn lại xoá.
  */
 export async function deleteCustomers(spaceId: string, ids: string[]): Promise<BulkDeleteCustomersResult> {
   const session = await requireAuth();
   const wanted = [...new Set(parseInput(bulkDeleteSchema, ids))];
-  const policy = await loadCustomerPolicy(session, spaceId);
-  if (!policy) throw new ActionError(CUSTOMER_NOT_FOUND);
-  const sid = policy.spaceId;
-
-  // OGS-174: khách ngoài phạm vi mở hồ sơ (team khác / People) coi như không có — báo CUSTOMER_NOT_FOUND, không lộ tên.
-  const customers = await db.crmCustomer.findMany({
-    where: { AND: [{ id: { in: wanted }, spaceId: sid }, customerViewWhere(session.user.workScope)] },
-    select: { id: true, name: true, ownerId: true },
-  });
-  const found = new Set(customers.map((c) => c.id));
-
-  const result: BulkDeleteCustomersResult = {
-    deleted: 0,
-    skipped: wanted.filter((id) => !found.has(id)).map((id) => ({ id, name: "—", reason: CUSTOMER_NOT_FOUND })),
-  };
-  for (const customer of customers) {
-    if (!policy.can(customer.ownerId).delete) {
-      result.skipped.push({ id: customer.id, name: customer.name, reason: customerDeniedMessage(policy.has, "delete") });
-      continue;
-    }
-    if (await hasConfirmedQuote(customer.id)) {
-      result.skipped.push({ id: customer.id, name: customer.name, reason: QUOTE_MSG.customerHasConfirmed });
-      continue;
-    }
-    try {
-      await db.crmCustomer.delete({ where: { id: customer.id } });
-      result.deleted++;
-    } catch (err) {
-      // Vừa có xác nhận báo giá (OGS-176 — khoá ngoại Restrict) → bỏ qua kèm lý do.
-      if (isForeignKeyError(err) && (await hasConfirmedQuote(customer.id))) {
-        result.skipped.push({ id: customer.id, name: customer.name, reason: QUOTE_MSG.customerHasConfirmed });
-        continue;
-      }
-      // Khách vừa bị người khác xoá (P2025).
-      if ((err as { code?: unknown }).code !== "P2025") throw err;
-      result.skipped.push({ id: customer.id, name: customer.name, reason: CUSTOMER_NOT_FOUND });
-    }
-  }
-  if (result.deleted > 0) revalidatePath(`/spaces/${sid}`);
+  const { spaceIds, ...result } = await deleteCustomersAsCeo(session, wanted, assertId(spaceId, "Space"));
+  for (const sid of spaceIds) revalidatePath(`/spaces/${sid}`, "layout");
   return result;
 }
