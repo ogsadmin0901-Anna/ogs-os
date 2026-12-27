@@ -254,6 +254,7 @@ export function MobileFilterSheet({
   onStatus: (status: MobileStatus) => void;
 }) {
   const t = useTranslations("components.myTasks.myTasksMobile");
+  const tFilter = useTranslations("components.myTasks.myWorkFilter");
   const projectId = useId();
   const statusId = useId();
   return (
@@ -303,7 +304,7 @@ export function MobileFilterSheet({
       </div>
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={onClear} disabled={!canClear} className={cn(BAR_BTN, "h-11 flex-1 justify-center border-os-line bg-os-surface text-os-ink disabled:opacity-50")} data-my-tasks-clear-filters>
-          {t("xoaLoc")}
+          {tFilter("datLaiBoLoc")}
         </button>
         <button
           type="button"

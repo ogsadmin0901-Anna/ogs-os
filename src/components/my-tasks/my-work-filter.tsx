@@ -68,17 +68,18 @@ export function DevAgentToggle({
             data-dev-agent={option}
             onClick={() => !selected && onChange(option)}
             className={cn(
-              "inline-flex items-center justify-center gap-1 whitespace-nowrap font-semibold transition-colors",
+              "inline-flex items-center justify-center font-semibold transition-colors",
               FOCUS_RING,
               grid
                 ? cn(
-                    "h-10 min-w-0 rounded-lg border px-2 text-[13px]",
+                    // Điện thoại 375px: mỗi ô ~1/3 chiều ngang — cho chữ xuống dòng thay vì cắt "Chỉ Dev/…" (UI/UX OGS-315).
+                    "min-h-10 min-w-0 flex-wrap gap-x-1 rounded-lg border px-1.5 py-1 text-center text-[13px] leading-tight",
                     selected ? "border-os-primary bg-os-soft text-os-primary" : "border-os-line bg-os-surface text-os-ink hover:bg-os-page",
                   )
-                : cn("h-8 rounded-md px-3 text-[12px]", selected ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"),
+                : cn("h-8 gap-1 whitespace-nowrap rounded-md px-3 text-[12px]", selected ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"),
             )}
           >
-            <span className="min-w-0 truncate">{t(DEV_AGENT_LABEL_KEY[option])}</span>
+            <span className={grid ? "min-w-0 break-words" : "min-w-0 truncate"}>{t(DEV_AGENT_LABEL_KEY[option])}</span>
             {option === "agent" && agentCount !== undefined && <span className="shrink-0 tabular-nums opacity-80">({agentCount})</span>}
           </button>
         );

@@ -170,17 +170,17 @@ function Notices({ notices, today }: { notices: MyWorkSide["notices"]; today: Ym
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-controls={bodyId}
-            className="flex w-full min-w-0 items-center gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+            className="flex w-full min-w-0 items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
             data-my-tasks-notices-toggle
           >
             <Bell size={14} aria-hidden className="shrink-0 text-violet-500" />
-            <span className="min-w-0 truncate text-[13px] font-semibold text-slate-800">{title}</span>
+            <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-slate-800">{t("thongBaoTieuDe")}</span>
             {notices !== null && (
               <span className="shrink-0 rounded-full bg-slate-100 px-1.5 text-[11px] font-semibold tabular-nums text-slate-600" data-my-tasks-notices-count>
                 {notices.length}
               </span>
             )}
-            <ChevronDown size={14} aria-hidden className={`ml-auto shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
+            <ChevronDown size={14} aria-hidden className={`shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
           </button>
         </h2>
         <Link href="/notifications" className={`shrink-0 text-[12px] ${LINK_CLASS}`}>

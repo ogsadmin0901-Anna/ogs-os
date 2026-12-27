@@ -1006,7 +1006,7 @@ export function MyTasksView({
         action={
           mobileFiltered ? (
             <button type="button" onClick={clearMobileFilters} className={PRIMARY_BUTTON} data-my-tasks-empty-clear>
-              {tMobile("xoaLoc")}
+              {tFilter("datLaiBoLoc")}
             </button>
           ) : undefined
         }
@@ -1121,7 +1121,7 @@ export function MyTasksView({
         </div>
         {filtered && load.status === "ready" && (
           <button type="button" onClick={clearFilters} className="text-[12px] font-semibold text-blue-700 hover:underline">
-            {tPlan("xoaBoLoc")}
+            {tFilter("datLaiBoLoc")}
           </button>
         )}
       </div>
