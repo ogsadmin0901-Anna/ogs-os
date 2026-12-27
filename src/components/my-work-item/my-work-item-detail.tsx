@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 import { toast } from "sonner";
 import { ExternalLink, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -17,6 +18,8 @@ import { CommentsSection } from "@/components/comments-section";
 import { SubtasksSection, type SubtaskRow } from "@/components/spaces/subtasks-section";
 import { PrivateWorkBadge } from "@/components/spaces/private-work-toggle";
 import { WorkItemRiskFlag } from "@/components/spaces/work-item-risk-flag";
+import { WaitingSection } from "@/components/work-waiting/waiting-section";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { LinksField } from "@/components/spaces/task-fields/links-field";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
@@ -47,6 +50,7 @@ import type { WorkItemStatus } from "@prisma/client";
 //   khi việc cần duyệt. Không có thanh tab / breadcrumb của không gian, không có "Mã cũ".
 // Luật quyền giữ như panel chi tiết việc (work-item-detail-panel.tsx): sửa được khi "Sửa việc của người khác", hoặc "Sửa việc của mình" với
 // việc mình tạo / được giao / sở hữu, hoặc việc thuộc dự án mình tham gia; không sửa được → các ô khoá (máy chủ vẫn kiểm).
+// OGS-311: thẻ "Đang chờ" (ai / chờ gì / ngày follow-up + Đã nhận) dưới Mô tả.
 
 type Props = Omit<MyWorkItemData, "permissions">;
 
@@ -61,6 +65,8 @@ type ItemExtra = {
   atRisk?: boolean;
   riskNote?: string | null;
   startDate?: Date | string | null;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm. */
+  rolloverCount?: number;
   isPrivate?: boolean;
   viewerIsCreator?: boolean;
   collaborators?: { id: string; name: string }[];
@@ -86,6 +92,8 @@ export function MyWorkItemDetail({ item, spaceId, spaceKey, spaceType, members, 
   const [addSubtaskSignal, setAddSubtaskSignal] = useState(0);
   const subtasksRef = useRef<HTMLDivElement>(null);
 
+  // OGS-314: việc (hoặc việc con của nó) đổi trạng thái ở máy khác / quay lại tab → tải lại ngầm.
+  useTaskStatusSync({ itemIds: [item.id], reload: router.refresh, shareKey: "router-refresh" });
   // Máy chủ trả bản mới (router.refresh) → ô theo giá trị mới (mẫu "adjust state on prop change").
   const [synced, setSynced] = useState(item);
   if (synced !== item) {
@@ -273,6 +281,11 @@ export function MyWorkItemDetail({ item, spaceId, spaceKey, spaceType, members, 
               atRisk={extra.atRisk ?? false} riskNote={extra.riskNote ?? null} onSaved={() => router.refresh()} />
           </Card>
 
+          {/* OGS-311: Đang chờ (ai / chờ gì / ngày follow-up) + nút Đã nhận. */}
+          <Card>
+            <WaitingSection workItemId={item.id} status={status as WorkItemStatus} waiting={waitingOfRow(item)} canEdit={canEdit} onChanged={() => router.refresh()} />
+          </Card>
+
           <Card title={t("ketQuaNop")}>
             <fieldset disabled={!canEdit} className="min-w-0 space-y-2">
               <LinksField label={t("linkKetQua")} value={resultLinks} disabled={!canEdit}
@@ -318,6 +331,7 @@ export function MyWorkItemDetail({ item, spaceId, spaceKey, spaceType, members, 
             progress={extra.progress ?? null}
             subtasks={item.subtasks}
             startDate={extra.startDate ?? null}
+            rolloverCount={extra.rolloverCount ?? 0}
             reminderKey={`${due.date}|${due.time}|${assigneeId}|${status}`}
             collaborators={extra.collaborators ?? []}
             isPrivate={!!extra.isPrivate}

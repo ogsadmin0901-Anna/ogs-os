@@ -104,6 +104,13 @@ export const PERMISSIONS = [
 
   // Tổng quan CEO (OGS-36) — admin hệ thống luôn có (bypass); người khác gán qua Vai trò. Số chỉ đếm dữ liệu người xem được xem.
   { key: "ceo.view", module: "ceo", label: "Xem Tổng quan CEO (thấy menu, mở trang, danh sách chung, Xuất CSV)" },
+  // OGS-303: CEO Radar (tab Mục tiêu kinh doanh) — doanh thu, khách theo hạng, dòng tiền, kịch bản, cài đặt. Quyền "chỉ gán"
+  // (EXPLICIT_ONLY_PERMISSIONS): chỉ vai CEO V6.3, Admin không tự có; máy chủ kiểm thêm "là CEO V6.3". DB: prisma/sql/2026-12-27-ogs303-ceo-radar.sql.
+  {
+    key: "ceo.radar",
+    module: "ceo",
+    label: "Xem / sửa CEO Radar: doanh thu, khách theo hạng, dòng tiền, kịch bản và cài đặt (chỉ CEO V6.3, Admin không tự có)",
+  },
 
   // Finance (OGS-69) — hợp đồng, hóa đơn, khoản chi, giao dịch NH, nhà cung cấp, công nợ. Admin hệ thống có qua bypass.
   // Không mở cho API / MCP của agent, không vào tìm kiếm toàn cục.
@@ -201,6 +208,8 @@ export const EXPLICIT_ONLY_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<Per
   "datahub.ceo.manage",
   // OGS-252: Xoá tài liệu Company Hub — chỉ CEO và People, Admin không tự có.
   "companyHub.delete",
+  // OGS-303: CEO Radar — chỉ CEO V6.3, Admin không tự có.
+  "ceo.radar",
 ]);
 
 /** Thứ tự + nhãn module (= tên menu) để nhóm trong UI ma trận. */
@@ -393,6 +402,12 @@ export const V63_OT_GRANTS: Record<"v63_ceo" | "v63_mgr" | "v63_staff" | "v63_pp
 export const V63_DATAHUB_CEO_GRANTS: Record<"v63_ceo", PermissionKey[]> = { v63_ceo: ["datahub.ceo.manage"] };
 
 /**
+ * OGS-303: CEO Radar (tab Mục tiêu kinh doanh của Tổng quan CEO) — chỉ vai CEO V6.3 (Anna 27/12: Admin cũng không xem).
+ * DB đang chạy: prisma/sql/2026-12-27-ogs303-ceo-radar.sql.
+ */
+export const V63_CEO_RADAR_GRANTS: Record<"v63_ceo", PermissionKey[]> = { v63_ceo: ["ceo.radar"] };
+
+/**
  * OGS-202: xem Bank Reconciliation + AR & AP Tracker ở /finance — CEO (cũ + V6.3), Finance V6.3, Kế toán. HR cũ và vai khác không có.
  * DB đang chạy: prisma/sql/2026-12-23-ogs202-expense-due-date-recon-perm.sql.
  */
@@ -515,6 +530,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   // OGS-206: + datahub.ceo.manage (V63_DATAHUB_CEO_GRANTS).
   // OGS-202: + finance.recon.view (FINANCE_RECON_GRANTS) cho CEO / Finance V6.3.
   // OGS-252: + companyHub.delete (HUB_DELETE_GRANTS) cho CEO / People V6.3.
+  // OGS-303: + ceo.radar (V63_CEO_RADAR_GRANTS) cho CEO V6.3.
   v63_ceo: [
     ...V63_ROLE_GRANTS.v63_ceo,
     ...V63_ACCOUNT_GRANTS.v63_ceo,
@@ -522,6 +538,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     ...V63_DATAHUB_CEO_GRANTS.v63_ceo,
     ...FINANCE_RECON_GRANTS.v63_ceo,
     ...HUB_DELETE_GRANTS.v63_ceo,
+    ...V63_CEO_RADAR_GRANTS.v63_ceo,
   ],
   // OGS-272: + Vận hành thương mại (V63_MGR_EXTRA_GRANTS). Không Gửi OT.
   v63_mgr: [...V63_ROLE_GRANTS.v63_mgr, ...V63_OT_GRANTS.v63_mgr, ...V63_MGR_EXTRA_GRANTS],

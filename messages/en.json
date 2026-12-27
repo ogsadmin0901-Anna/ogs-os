@@ -1649,6 +1649,186 @@
           "defaults": "Using default values",
           "cirNote": "CIR has no data source yet; the threshold is stored for later."
         }
+      },
+      "radar": {
+        "na": "N/A",
+        "retry": "Try again",
+        "loadError": "Couldn't load CEO Radar data.",
+        "loading": "Loading data…",
+        "gross": "incl. VAT, PIT",
+        "header": {
+          "kicker": "BUSINESS PLAN {year}",
+          "title": "CEO Radar",
+          "subtitle": "Revenue, profit and cash flow",
+          "pause": "Pause radar",
+          "resume": "Resume radar"
+        },
+        "sync": {
+          "aria": "Save status",
+          "synced": "Synced",
+          "private": "Private",
+          "updatedAt": "Updated {time}",
+          "neverSaved": "Never saved — using default numbers",
+          "scenarioClients": "Scenario clients",
+          "cashflowClients": "Cashflow clients",
+          "totalIn": "Total inflow"
+        },
+        "period": {
+          "label": "Period",
+          "year": "Year",
+          "quarter": "Quarter",
+          "month": "Month",
+          "range": "2026–2027",
+          "yearAria": "Choose year",
+          "subAria": "Choose quarter / month",
+          "quarterOption": "Q{quarter}",
+          "monthOption": "Month {month}",
+          "labelYear": "{year}",
+          "labelQuarter": "Q{quarter} {year}",
+          "labelMonth": "{month}/{year}",
+          "labelRange": "2026 + 2027"
+        },
+        "performance": {
+          "title": "Performance {label}",
+          "targetRevenue": "Target Revenue",
+          "targetOf": "Target {label}",
+          "noTarget": "No target for this period — set it in Radar settings",
+          "totalIn": "Total inflow {label}",
+          "ofTarget": "{pct} of target",
+          "received": "Received",
+          "expected": "Expected",
+          "expectedService": "Expected services",
+          "deposit": "Deposit",
+          "depositHint": "Invoiced deposit, not yet received",
+          "targetMark": "Target mark",
+          "barAria": "Received {received}, expected {expected}, target {target}",
+          "actualYear": "Actual {year}",
+          "totalYear": "Total inflow {year}",
+          "shortfall": "{amount} short of Target Revenue",
+          "reached": "Target Revenue reached",
+          "agingTitle": "Expected by payment due date",
+          "aging": {
+            "NOT_DUE": "Not due",
+            "OVERDUE_1_30": "1–30 days overdue",
+            "OVERDUE_31_60": "31–60 days overdue",
+            "OVERDUE_60_PLUS": "Over 60 days overdue",
+            "NO_DUE": "No due date"
+          },
+          "undated": "{count} invoices have no recognition or issue date — not counted in any period",
+          "cashNote": "Total inflow is cash-based, includes deposits, and is not accounting revenue."
+        },
+        "targetClient": {
+          "title": "Target Client",
+          "ringAria": "{pct} of target clients reached",
+          "achieved": "reached",
+          "target": "Target Client",
+          "actual": "Actual Client",
+          "missing": "{count} clients short",
+          "enough": "Target clients reached",
+          "mix": "Target: {a} A + {b} B + {c} C"
+        },
+        "tier": {
+          "targetTitle": "Target Client · Tier mix",
+          "actualTitle": "Actual Client · Tier mix",
+          "donutTitle": "Tier A / B / C",
+          "donutEmpty": "No clients with service income in this period",
+          "name": "Tier {tier}",
+          "clients": "{count} clients",
+          "ofTarget": "{actual} / {target} clients",
+          "shareOfActual": "{pct} of Actual",
+          "barAria": "Tier mix: A {a}, B {b}, C {c}",
+          "unclassified": "Unclassified: {count} clients — deposit only, no service income",
+          "thresholds": "Tier thresholds: A from {a}/month · B from {b}/month · C below {b}/month",
+          "avgNote": "Monthly average = service inflow in the period ÷ months with inflow, all items of a client combined, deposits excluded."
+        },
+        "clientsList": {
+          "title": "Clients and average revenue",
+          "row": "{amount}/month ({months} months)",
+          "empty": "No clients with service income in this period.",
+          "note": "Actual Client = clients with service income in the period, each counted once, deposits / collections on behalf excluded."
+        },
+        "charts": {
+          "title": "Monthly charts",
+          "income": "Inflow by month",
+          "clients": "Clients by month",
+          "clientsSeries": "Clients with service income",
+          "targetLine": "Target {count} clients/month",
+          "noDue": "No due date",
+          "monthShort": "M{month}",
+          "monthYearShort": "{month}/{yy}",
+          "total": "Total"
+        },
+        "summary": {
+          "aria": "Scenario summary",
+          "fromBase": "From Base scenario {year}",
+          "scenarioYear": "Simulated scenario/year",
+          "pctTarget": "{pct} of target",
+          "revenueMonth": "Estimated revenue/month",
+          "revenueMonthHint": "{months} months with revenue",
+          "profit": "Estimated profit before tax",
+          "margin": "Margin {pct} · target {target}",
+          "hrCost": "Headcount cost/year",
+          "hrPct": "{pct} of revenue · {count} people · budget {budget}",
+          "overBudget": "Over headcount budget"
+        },
+        "modules": {
+          "inProgress": "In progress",
+          "m01": "01 · Revenue & Clients",
+          "m02": "02 · Headcount & Salary",
+          "m03": "03 · Commission",
+          "m04": "04 · P&L Summary",
+          "m05": "05 · Client Cashflow",
+          "note": "This part comes in a later release."
+        },
+        "settings": {
+          "title": "Radar settings",
+          "desc": "CEO only. Saved on the server — still there after reload or on another device.",
+          "targets": "Target Revenue by year",
+          "targetYear": "Target Revenue {year}",
+          "goals": "Targets and thresholds",
+          "profitMargin": "Target profit margin (%)",
+          "hcBudget": "Headcount budget (% of revenue)",
+          "tierA": "Tier A threshold (VND/month)",
+          "tierB": "Tier B threshold (VND/month)",
+          "insuranceTitle": "Insurance, union and 13th month",
+          "bhxh": "Employer social + health + accident insurance (%)",
+          "capBhxh": "Social / health insurance salary cap (VND/month)",
+          "bhtn": "Employer unemployment insurance (%)",
+          "capBhtn": "Unemployment insurance salary cap (VND/month)",
+          "union": "Union / other costs (%)",
+          "month13": "13th-month salary (months)",
+          "source": "Source",
+          "effectiveFrom": "Effective from",
+          "insuranceNote": "HR has no insurance parameter table yet, so defaults follow the latest state rules. Finance confirms before release.",
+          "mappingTitle": "Map roles to HR level / job title",
+          "level": "Level",
+          "jobTitle": "Job title",
+          "none": "Not mapped",
+          "role": {
+            "manager1": "Manager 1",
+            "manager2": "Manager 2 / Senior",
+            "managerExtra": "Additional manager",
+            "seniorExec": "Senior Executive",
+            "juniorExec": "Junior Executive",
+            "intern": "Intern",
+            "finance": "Finance",
+            "ceo": "CEO"
+          },
+          "save": "Save settings",
+          "saving": "Saving…",
+          "saved": "Settings saved",
+          "discard": "Discard changes",
+          "dirty": "Unsaved changes",
+          "conflict": "Someone else changed this — reload",
+          "reload": "Reload",
+          "invalid": "Invalid numbers — check the fields (Tier A threshold must be at least Tier B)",
+          "forbidden": "No permission",
+          "error": "Couldn't save, try again",
+          "sliderAria": "{label} — slider",
+          "inputAria": "{label} — input",
+          "datePlaceholder": "dd/mm/yyyy",
+          "clearDate": "Clear date"
+        }
       }
     },
     "chat": {
@@ -4839,6 +5019,7 @@
         "chipTreHan": "Overdue",
         "chipChoDuyet": "Awaiting my approval",
         "chipTatCa": "All",
+        "chipFocus": "Focus",
         "chipAi": "AI needs me",
         "chipAria": "{label}: {count}",
         "loc": "Filter",
@@ -4865,7 +5046,8 @@
         "chipUuTien": "Priority: {name}",
         "chipKhongGian": "Workspace: {name}",
         "chipTrangThai": "Status: {name}",
-        "khongCoViecNao": "No tasks"
+        "khongCoViecNao": "No tasks",
+        "taoViecNhanh": "Quick add task"
       },
       "myTaskMobileDetail": {
         "doiTrangThai": "Change status",
@@ -4925,6 +5107,21 @@
         "choTu": "Waiting since {time}",
         "viecCon": "Subtask"
       },
+      "myWorkFocus": {
+        "nhomToday": "Today",
+        "nhomOverdue": "Overdue",
+        "nhomWaiting": "Waiting on others",
+        "nhomUpcoming": "Due soon",
+        "nhomBacklog": "Backlog",
+        "tieuDeNhom": "{name} ({count})",
+        "goiYHomNay": "Nothing due today · Overdue: {overdue} · Backlog: {backlog}",
+        "hetViecMo": "You have no open tasks",
+        "hetViecMoGoiY": "New tasks assigned to you will show up here.",
+        "daXongHomNay": "Done today ({count})",
+        "thuGon": "Collapse {name}",
+        "moRong": "Expand {name}",
+        "nhomViec": "Today's task groups"
+      },
       "myWorkPlan": {
         "statusCancelled": "Cancelled",
         "statusArchived": "Archived",
@@ -4933,6 +5130,7 @@
         "ngay": "Day",
         "tuan": "Week",
         "thang": "Month",
+        "focus": "Focus",
         "ngayTruoc": "Previous day",
         "ngaySau": "Next day",
         "tuanTruoc": "Previous week",
@@ -4988,12 +5186,14 @@
         "daXongTong": "{done}/{total} tasks done",
         "taoViecO": "New task in {name}",
         "chuaCoViecTrongKy": "No tasks in this period.",
-        "chuaCoHan": "No due date"
+        "chuaCoHan": "No due date",
+        "nhanHang": "Brand: {name}"
       },
       "myTaskSwipe": {
         "luuTru": "Archive",
         "boLuuTru": "Unarchive",
-        "xoa": "Delete"
+        "xoa": "Delete",
+        "sua": "Edit"
       },
       "myTaskQuick": {
         "dangChoDuyet": "Task is waiting for approval",
@@ -5037,16 +5237,47 @@
         "nhapTenViec": "Enter the task name.",
         "chuaTaoDuoc": "Couldn't create the task, try again",
         "viecMoi": "New task",
-        "viecMoiNut": "New task",
         "dangTaiKhongGian": "Loading workspaces…",
         "chuaCoKhongGian": "You can't create tasks in any workspace yet — ask an admin for access.",
         "tenViec": "Task name",
         "khongGian": "Workspace",
-        "khachCanFormDayDu": "Client tasks need a Client and a Brand. Click “Open full form” to create it.",
-        "moFormDayDu": "Open full form",
         "ghiChu": "Note",
         "thaoTacNhanh": "Quick edit: {title}",
-        "thaoTacNhanhNgan": "Quick edit"
+        "thaoTacNhanhNgan": "Quick edit",
+        "quickAddPlaceholder": "Quick add: type a name and press Enter",
+        "tenViecPlaceholder": "Task name",
+        "tao": "Create",
+        "minh": "Me",
+        "picLabel": "Assignee (PIC): {name}",
+        "khachNhan": "Client · Brand",
+        "khongGanKhach": "No client",
+        "chuaCoNhan": "no brand yet",
+        "chonNhan": "pick a brand",
+        "loiChonNhan": "This client has several brands, pick a Brand before creating.",
+        "loiKhachChuaCoNhan": "This client has no brand yet. Add a brand on the client profile, then create the task.",
+        "loiKhachKhongCon": "This client can’t be picked, choose another client.",
+        "ghiChuLink": "Note / link",
+        "ghiChuPlaceholder": "Note, or paste a review link (https://…) to save it under Result links",
+        "them": "More",
+        "khongGianKhach": "A Client · Brand is picked, so the task goes to the Clients space.",
+        "khongGianKhachNgan": "Clients",
+        "daTaoViecMa": "Created task {code}.",
+        "daTaoGiaoCho": "Created, assigned to {name}."
+      },
+      "myWorkBlocks": {
+        "nhomTheo": "Group by",
+        "kieu": {
+          "space": "Area",
+          "pic": "PIC",
+          "client": "Brand/Client"
+        },
+        "chuaGiao": "Unassigned",
+        "chuaGanKhach": "No client",
+        "tenBan": "{name} (you)",
+        "daXongTong": "{done} of {total} tasks done",
+        "quaHan": "{count} overdue",
+        "thuGon": "Collapse {name}",
+        "moRong": "Expand {name}"
       }
     },
     "notifications": {
@@ -9790,7 +10021,10 @@
           "planState": "Task approval",
           "repoKeys": "Repo",
           "release": "Release",
-          "viaClaude": "Acted via Claude"
+          "viaClaude": "Acted via Claude",
+          "waitingFor": "Waiting for",
+          "waitingWhat": "Waiting for what",
+          "waitingFollowUpDate": "Follow-up date"
         }
       },
       "workItemHumanStep": {
@@ -13100,6 +13334,48 @@
         "finance": "Changes apply only to the Finance Working File table.",
         "hr": "Changes apply only to the People Working File table."
       }
+    },
+    "taskRow": {
+      "danhSachViec": "Task list",
+      "thaoTac": "Actions: {title}",
+      "sua": "Edit",
+      "daLuuTru": "Archived",
+      "hienDaLuuTru": "Show archived tasks",
+      "chuaGiao": "Unassigned",
+      "doiNLan": "moved {count}×",
+      "doiNLanGoiY": "Not done yet, so the work date has moved to a new day {count} times (deadline unchanged)"
+    },
+    "workWaiting": {
+      "tieuDe": "Waiting for",
+      "dangChoAi": "Waiting for whom",
+      "dangChoAiGoiY": "Pick someone in OS or type a name (client, PMAX…)",
+      "nguoiTrongOs": "People in OS",
+      "tenGoTay": "Typed name — someone outside OS",
+      "boNguoi": "Clear person",
+      "choGi": "Waiting for what",
+      "choGiGoiY": "E.g. send the quote, approve the contract",
+      "ngayFollowUp": "Follow-up date",
+      "chonNgay": "dd/mm/yyyy",
+      "xoaNgay": "Clear follow-up date",
+      "tenQuaDai": "Name can be at most {max} characters",
+      "choGiQuaDai": "\"Waiting for what\" can be at most {max} characters",
+      "demKyTu": "{count}/{max}",
+      "choTen": "Waiting: {name}",
+      "dangCho": "Waiting",
+      "followUp": "Follow-up",
+      "choGiHint": "Waiting for: {what}",
+      "ngayFollowUpHint": "Follow-up date: {date}",
+      "quaNgayFollowUp": "Follow-up overdue {date}",
+      "daNhan": "Received",
+      "luu": "Save",
+      "huy": "Cancel",
+      "daLuuCho": "Waiting status saved",
+      "daXoaCho": "Waiting status cleared",
+      "daNhanXong": "Received — waiting status cleared",
+      "chuaLuuDuoc": "Couldn't save, try again",
+      "locChoNguoiKhac": "Waiting on others",
+      "locChoNguoiKhacHint": "Show only tasks waiting on someone else",
+      "chipChoNguoiKhac": "Waiting on others"
     }
   },
   "hooks": {
@@ -13987,6 +14263,7 @@
         "hr_manage": "Manage HR: add / edit employee profiles, view personal info & contracts, offboarding, Excel export, catalogs",
         "hr_salary": "View / edit salary, allowances, tax & insurance, Excel export with salary (Admins don't get it automatically — assign a role)",
         "ceo_view": "View CEO overview (menu visible, open page, shared list, CSV export)",
+        "ceo_radar": "View / edit CEO Radar (Business goals tab): revenue, clients by tier, cash flow, scenarios and settings (V6.3 CEO only, Admin does not get it automatically)",
         "finance_view": "View Finance: see item 05, open Finance, view amounts, receivables, details",
         "finance_manage": "Manage Finance: create / edit / delete contracts, invoices, collection milestones, expenses, bank transactions, suppliers; close / reopen periods (includes View)",
         "finance_recon_view": "View Bank Reconciliation and AR & AP Tracker: see these 2 tabs on Finance, call their APIs",
@@ -15850,6 +16127,11 @@
     "workingLinkCotThuTuSai": "Column order does not match — reload the page",
     "workingFileKhongCoQuyen": "Only the CEO and the Finance & People role can view Working Files",
     "workingFileKhongTimThay": "File not found — reload the page",
-    "workingFileKhongDuocXoa": "Only the CEO or the person who added this file can delete it"
+    "workingFileKhongDuocXoa": "Only the CEO or the person who added this file can delete it",
+    "waitingTenQuaDai": "The waited-for name can be at most 100 characters",
+    "waitingChoGiQuaDai": "\"Waiting for what\" can be at most 200 characters",
+    "waitingNgayKhongHopLe": "Invalid follow-up date",
+    "waitingKhongThayNguoi": "Couldn't find the waited-for person — pick again",
+    "waitingEpicChuaDung": "Epics can't use Waiting for yet"
   }
 }

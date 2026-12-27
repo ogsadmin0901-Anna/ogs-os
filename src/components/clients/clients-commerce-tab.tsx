@@ -177,7 +177,7 @@ export function ClientsCommerceTab({
       ) : rows.length === 0 ? (
         <ScreenNoResults title={tTree("khongCoViecPhuHop")} hint={isTreeFiltered(filter, defaults) ? undefined : t("ngoaiKhoangNgay")} onClear={() => setFilter({ ...defaults, from: "", to: "" })} />
       ) : (
-        <WorkList spaceId={spaceId} rows={rows} today={today} showSource={source === null} sourceLinks />
+        <WorkList spaceId={spaceId} rows={rows} showSource={source === null} sourceLinks data={data} showArchived={filter.showArchived} />
       )}
       {data.truncated && <p className="text-[12px] text-os-muted">{tTree("quaNhieuViec")}</p>}
       <div className="space-y-1 text-[12px] text-os-muted">

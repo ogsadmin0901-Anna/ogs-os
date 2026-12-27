@@ -1,4 +1,5 @@
 import "server-only";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { readableWorkItemWhere } from "@/lib/authz";
@@ -11,6 +12,8 @@ import { vnYmd } from "@/lib/calendar-time";
 import { growthSourceOf } from "@/lib/crm/growth-source-model";
 import type { ClientRow } from "@/lib/crm/clients-screen-model";
 import type { TreeBrand, TreeProject, TreeTask, WorkTreeData } from "@/lib/crm/clients-work-tree-model";
+import { loadTaskRowFlags } from "@/lib/task-row/task-row-server";
+import { dueTimeOf } from "@/lib/work-item-deadline-model";
 
 // OGS-247 — dữ liệu cây việc của tab "Danh mục việc" và "Vận hành thương mại" (màn Khách hàng V6.3) cho 1 hay nhiều khách. Server-only, KHÔNG
 // "use server". Mở rộng cách đọc của tab Danh mục việc OGS-210 (src/actions/crm-customer-work-catalog.ts) cho nhiều khách:
@@ -33,18 +36,29 @@ const TASK_SELECT = {
   taskNumber: true,
   taskCode: true,
   status: true,
+  priority: true,
   deadline: true,
   deadlineAt: true,
+  rolloverCount: true,
   spaceId: true,
+  reporterId: true,
+  area: true,
+  workItemType: { select: { name: true } },
   space: { select: { key: true } },
   assignee: PERSON,
   brandId: true,
   sourceOfGrowth: true,
+  // OGS-311: "Đang chờ" (nhãn trên dòng việc dùng chung).
+  waitingForUserId: true,
+  waitingForName: true,
+  waitingWhat: true,
+  waitingFollowUpDate: true,
+  waitingForUser: { select: { name: true } },
   crmCustomerLinks: { select: { customerId: true } },
   parent: { select: { projectGroup: { select: { projectId: true } } } },
   subtasks: {
     orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-    select: { id: true, title: true, status: true, deadline: true, assignee: PERSON },
+    select: { id: true, title: true, status: true, priority: true, deadline: true, rolloverCount: true, reporterId: true, assignee: PERSON },
   },
 } satisfies Prisma.WorkItemSelect;
 
@@ -138,6 +152,21 @@ export async function loadClientsWorkTree(
   const kept = truncated ? taskRows.slice(0, TASK_MAX) : taskRows;
   const knownProjects = new Set(projectIds);
   const brandSet = new Set(brandIds);
+  // OGS-306: cờ Lưu trữ (riêng người xem) + Xoá cho mọi việc / việc con của danh sách trong 1 lượt (dòng việc dùng chung).
+  const flags = await loadTaskRowFlags(
+    session,
+    kept.map((r) => ({
+      id: r.id,
+      spaceId: r.spaceId ?? "",
+      reporterId: r.reporterId,
+      assigneeId: r.assignee?.id ?? null,
+      typeName: r.workItemType?.name ?? null,
+      area: r.area,
+    })),
+    kept.flatMap((r) =>
+      r.subtasks.map((s) => ({ id: s.id, spaceId: r.spaceId ?? "", reporterId: s.reporterId, assigneeId: s.assignee?.id ?? null, area: r.area })),
+    ),
+  );
 
   const tasks: TreeTask[] = kept.map((r) => {
     const code = displayCode(r, legacyCode(r.space?.key, r.taskNumber));
@@ -157,6 +186,13 @@ export async function loadClientsWorkTree(
       projectId,
       brandId,
       source: growthSourceOf(r.sourceOfGrowth),
+      priority: r.priority,
+      deadlineTime: r.deadlineAt ? dueTimeOf(r.deadlineAt) : null,
+      typeName: r.workItemType?.name ?? null,
+      archived: flags.archived.items.has(r.id),
+      canDelete: flags.deletable.items.has(r.id),
+      rolloverCount: r.rolloverCount,
+      waiting: waitingOfRow(r),
       subtasks: r.subtasks.map((s, i) => ({
         id: s.id,
         code: code ? `${code}.${i + 1}` : "",
@@ -164,6 +200,10 @@ export async function loadClientsWorkTree(
         status: s.status,
         assignee: s.assignee,
         due: dateOnly(s.deadline),
+        priority: s.priority,
+        archived: flags.archived.subtasks.has(s.id),
+        canDelete: flags.deletable.subtasks.has(s.id),
+        rolloverCount: s.rolloverCount,
       })),
     };
   });

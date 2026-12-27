@@ -57,6 +57,7 @@ const RAW_SQL_REVIEWED: Record<string, string> = {
   "src/lib/projects/plan-approve.ts": "khoá dòng FOR UPDATE theo id đã đọc qua `db`",
   "src/lib/work-item-reminder.ts": "đánh dấu đã nhắc (UPDATE) theo id đã đọc qua `db`",
   "src/lib/work-item-create.ts": "khoá số KEY-n (advisory lock)",
+  "src/lib/work-rollover.ts": "hệ thống tự dời Ngày làm (UPDATE, OGS-312) — cả việc Riêng tư cũng dời cho chủ việc, không đọc / trả nội dung việc",
   "src/lib/intake-access.ts": "khoá / số thứ tự — không trả nội dung việc",
 };
 

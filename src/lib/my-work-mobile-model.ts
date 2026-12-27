@@ -3,10 +3,11 @@ import { vnYmd, type Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { matchesPlanFacets, type PlanFilters } from "@/lib/my-work-plan-model";
 import { matchesSearch, normalizeSearch } from "@/lib/my-work-space-model";
+import { waitingGroupOf } from "@/lib/work-waiting-model";
 
 // OGS-278 — "Việc của tôi" trên điện thoại (≤ 900px, /calendar?view=tasks). THUẦN (test: my-work-mobile-model.test.ts). Luật (spec mục 6):
 //  - Hàng chip (mỗi lần 1 chip): Hôm nay · Trễ hạn · Chờ tôi duyệt (CEO / Quản trị / Manager) · Tất cả (mặc định) · AI cần tôi (CEO / Admin).
-//    Hôm nay = hạn hôm nay (giờ VN) · Trễ hạn = hạn trước hôm nay, chưa xong · Tất cả = mọi việc đã tải khớp bộ lọc.
+//    Hôm nay = hạn hôm nay (giờ VN) + việc đang chờ tới ngày follow-up (OGS-311) · Trễ hạn = hạn trước hôm nay, chưa xong · Tất cả = mọi việc đã tải khớp bộ lọc.
 //    Chờ tôi duyệt / AI cần tôi = danh sách riêng (nút Chờ tôi duyệt OGS-179 / tab AI OGS-151) — không tính ở đây.
 //  - Trạng thái trong bảng Lọc (1 lựa chọn): Chưa xong (mặc định — ẩn Xong / Huỷ / Lưu trữ) · Hoàn thành · Đã huỷ · Đã lưu trữ. Việc người
 //    xem đã lưu trữ CHỈ ở "Đã lưu trữ" (như OGS-270).
@@ -16,7 +17,9 @@ import { matchesSearch, normalizeSearch } from "@/lib/my-work-space-model";
 /** Ngưỡng "điện thoại" của danh sách việc 1 dòng — Việc của tôi (OGS-278) và Lịch > Việc (OGS-280) dùng chung. */
 export const MY_WORK_MOBILE_QUERY = "(max-width: 900px)";
 
-export type MobileChip = "today" | "overdue" | "approvals" | "all" | "ai";
+//  - OGS-310: chip "Focus" (sau Tất cả) = chế độ Daily Focus (luật nhóm: my-work-focus-model.ts — không tính ở đây); số trên chip = số việc mở
+//    của người xem. Chọn chip này = chọn chế độ "focus" của màn (nhớ trên URL + trình duyệt như máy tính).
+export type MobileChip = "today" | "overdue" | "approvals" | "all" | "focus" | "ai";
 export const DEFAULT_MOBILE_CHIP: MobileChip = "all";
 
 export type MobileStatus = "open" | "done" | "cancelled" | "archived";
@@ -25,7 +28,7 @@ export const DEFAULT_MOBILE_STATUS: MobileStatus = "open";
 
 /** Chip người xem thấy, đúng thứ tự spec. */
 export function visibleMobileChips(opts: { canApprove: boolean; hasAi: boolean }): MobileChip[] {
-  return ["today", "overdue", ...(opts.canApprove ? (["approvals"] as const) : []), "all", ...(opts.hasAi ? (["ai"] as const) : [])];
+  return ["today", "overdue", ...(opts.canApprove ? (["approvals"] as const) : []), "all", "focus", ...(opts.hasAi ? (["ai"] as const) : [])];
 }
 
 /** Chip đang chọn không còn (mất quyền / chưa tải tab AI) → Tất cả. */
@@ -49,10 +52,11 @@ export function dueBucket(entry: Pick<MyWorkEntry, "deadline">, today: Ymd): 0 |
   return entry.deadline === today ? 1 : 2;
 }
 
-/** Việc thuộc chip (chỉ 3 chip tính từ danh sách việc). */
-export function matchesMobileChip(entry: Pick<MyWorkEntry, "status" | "deadline">, chip: MobileChip, today: Ymd): boolean {
+/** Việc thuộc chip (chỉ 3 chip tính từ danh sách việc — Focus / Chờ tôi duyệt / AI có danh sách riêng). */
+export function matchesMobileChip(entry: Pick<MyWorkEntry, "status" | "deadline" | "waiting">, chip: MobileChip, today: Ymd): boolean {
   if (chip === "all") return true;
-  if (chip === "today") return entry.deadline === today;
+  // OGS-311: Hôm nay gồm cả việc đang chờ đã tới ngày follow-up (nhãn "Follow-up").
+  if (chip === "today") return entry.deadline === today || waitingGroupOf(entry, today) === "followUp";
   if (chip === "overdue") return !!entry.deadline && entry.deadline < today && !isClosedStatus(entry.status);
   return false;
 }
@@ -101,7 +105,7 @@ export interface MobileListResult<E> {
 /** Áp bộ lọc (bảng Lọc + ô tìm) → đếm 3 chip → danh sách của chip đang chọn, đã xếp. */
 export function buildMobileList<E extends MobileEntry>(
   entries: readonly E[],
-  opts: { chip: MobileChip; filters: MobileFilters; facets: Pick<PlanFilters, "priorities" | "workspace">; search?: string; now: Date },
+  opts: { chip: MobileChip; filters: MobileFilters; facets: Pick<PlanFilters, "priorities" | "workspace" | "waiting">; search?: string; now: Date },
 ): MobileListResult<E> {
   const today = vnYmd(opts.now);
   const query = normalizeSearch(opts.search);

@@ -11,11 +11,13 @@ import { AI_STATES, type AiState } from "@/lib/agent/pipeline";
 import { directRoleOf, isDevRole } from "@/lib/agent/direct-work-model";
 import type { AgentRole } from "@/lib/agent/pending";
 import { approverIdsOf, parseSendBackBody, sendBackBlock, sendBackCallerBlock } from "@/lib/agent/send-back-model";
+import { DONE_REOPEN_MESSAGE } from "@/lib/agent/done-guard-model";
 import { workflowForRef } from "@/lib/agent/workflow";
 import { advanceRoleOf, stepBotOf } from "@/lib/agent/workflow-flow-model";
 import { aiStateEnteredAt, editableRef, lockRef, logActivity, readAiState, readAiStep, resolveTaskRef, writeAiState, writeAiStep } from "@/lib/agent/task-ref";
 import { commentScope, type TaskRef } from "@/lib/agent/task-ref-model";
 
+// OGS-314: việc đã Xong (status DONE) → KHÔNG mở lại, trả 409 DONE_REOPEN_MESSAGE (chỉ người mở lại bằng tay: "Yêu cầu sửa tiếp", bỏ tick).
 // POST /api/agent/v1/tasks/KEY-12/send-back { commentId } — Agent PO trả Dev sửa tiếp theo bình luận THƯỜNG của người ở "Chờ duyệt code" /
 // "Xong" (kể cả việc người đã đóng tay), hoặc agent kiểm cuối lượt kiểm (Review / UI-UX / Tester / bước agent tự thêm) thấy người yêu cầu
 // sửa: cùng kết quả nút Góp ý / Yêu cầu sửa tiếp (src/actions/code-review.ts) — về ai:dang-code, việc
@@ -28,7 +30,7 @@ import { commentScope, type TaskRef } from "@/lib/agent/task-ref-model";
 const AI_STATE_FIELD = "aiState";
 
 /**
- * Việc DONE mở lại Đang làm (Yêu cầu sửa tiếp, PO trả Dev theo bình luận, PO cho làm tiếp việc người đã đóng) + lịch sử "status" như người
+ * Việc DONE mở lại Đang làm (nút "Yêu cầu sửa tiếp" của NGƯỜI — OGS-314: agent không gọi hàm này nữa, máy không mở lại việc Xong) + lịch sử "status" như người
  * kéo thẻ. Work item + 1 lần mở lại (reopenCount); subtask (không có reopenCount) → % về null (tính lại theo trạng thái). Không DONE →
  * không đổi. Trả true khi đã mở lại.
  */
@@ -41,6 +43,15 @@ export async function reopenDoneItem(tx: Prisma.TransactionClient, ref: TaskRef,
   if (count === 0) return false;
   await logActivity(tx, ref, userId, "status", "DONE", "IN_PROGRESS");
   return true;
+}
+
+/** Trạng thái việc / subtask (đọc trong giao dịch đã khoá dòng). */
+export async function readWorkStatus(tx: Prisma.TransactionClient, ref: TaskRef): Promise<string> {
+  const row =
+    ref.kind === "subtask"
+      ? await tx.subtask.findUniqueOrThrow({ where: { id: ref.id }, select: { status: true } })
+      : await tx.workItem.findUniqueOrThrow({ where: { id: ref.id }, select: { status: true } });
+  return row.status;
 }
 
 interface Person {
@@ -130,18 +141,17 @@ export async function sendBackFromComment(
       );
       if (denied) throw new AgentApiError(403, denied);
     }
+    // OGS-314: việc đã Xong → agent không mở lại (kể cả người duyệt viết góp ý): không đổi gì, 409 — PO trả lời trên việc, nhờ người bấm
+    // "Yêu cầu sửa tiếp" hoặc bỏ tick. Việc đang Chờ duyệt code (chưa Xong) vẫn trả Dev như cũ.
+    const before = await readWorkStatus(tx, ref);
+    if (before === "DONE") throw new AgentApiError(409, DONE_REOPEN_MESSAGE);
     if (!allowed || !comment || !current) return null;
     const actorId = comment.author.id;
-    // Như nút: bỏ con trỏ bước tự thêm, về Đang code, lịch sử ghi tên người viết bình luận; việc DONE (Xong / người đóng tay) mở lại.
+    // Như nút: bỏ con trỏ bước tự thêm, về Đang code, lịch sử ghi tên người viết bình luận. Việc Xong đã chặn ở trên → không mở lại.
     await writeAiStep(tx, ref, actorId, pointer, null);
     await writeAiState(tx, ref, AI_STATES.CODING);
     await logActivity(tx, ref, actorId, AI_STATE_FIELD, current, AI_STATES.CODING);
-    const reopened = await reopenDoneItem(tx, ref, actorId);
-    const row =
-      ref.kind === "subtask"
-        ? await tx.subtask.findUniqueOrThrow({ where: { id: ref.id }, select: { status: true } })
-        : await tx.workItem.findUniqueOrThrow({ where: { id: ref.id }, select: { status: true } });
-    return { from: current, status: row.status, reopened };
+    return { from: current, status: before, reopened: false };
   });
   if (!author) throw new AgentApiError(400, "Không thấy bình luận này trên việc");
   if (!result) return { code, sent: false, reason: "not-approver", author, approvers: await peopleOf(approverIdsOf(owners)) };

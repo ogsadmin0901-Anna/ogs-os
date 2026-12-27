@@ -31,7 +31,6 @@ export function ClientsCatalogTab({
   data,
   today,
   canCreateTask,
-  sourceLinks,
 }: {
   spaceId: string;
   customers: readonly { id: string; name: string; code: string | null }[];
@@ -41,8 +40,6 @@ export function ClientsCatalogTab({
   today: Ymd;
   /** "+ Tạo việc": CEO, Manager, Staff (Finance chỉ xem). */
   canCreateTask: boolean;
-  /** Chip nguồn mở tab Vận hành thương mại (Finance không có tab đó). */
-  sourceLinks: boolean;
 }) {
   const t = useTranslations("components.clients.tree");
   const router = useRouter();
@@ -72,7 +69,7 @@ export function ClientsCatalogTab({
             selected: selected ? selected.name : null,
             onClear: () => startNav(() => router.push(clientsTabHref(spaceId, "catalog", null))),
           },
-          source: true,
+          // OGS-304: bỏ ô lọc Nguồn tăng trưởng (trùng Dịch vụ) — nguồn chỉ còn dùng ở tab Vận hành thương mại.
         }}
       />
       {data.tasks.length === 0 ? (
@@ -94,7 +91,7 @@ export function ClientsCatalogTab({
           }
         />
       ) : (
-        <WorkList spaceId={spaceId} rows={rows} today={today} showSource sourceLinks={sourceLinks} />
+        <WorkList spaceId={spaceId} rows={rows} showSource={false} sourceLinks={false} data={data} showArchived={filter.showArchived} />
       )}
       {data.truncated && <p className="text-[12px] text-os-muted">{t("quaNhieuViec")}</p>}
     </div>

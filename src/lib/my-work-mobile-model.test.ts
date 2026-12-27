@@ -64,8 +64,8 @@ const build = (entries: MyWorkItemEntry[], opts: { chip?: Parameters<typeof buil
   });
 
 test("visibleMobileChips: đúng thứ tự, Chờ tôi duyệt / AI theo quyền", () => {
-  assert.deepEqual(visibleMobileChips({ canApprove: false, hasAi: false }), ["today", "overdue", "all"]);
-  assert.deepEqual(visibleMobileChips({ canApprove: true, hasAi: true }), ["today", "overdue", "approvals", "all", "ai"]);
+  assert.deepEqual(visibleMobileChips({ canApprove: false, hasAi: false }), ["today", "overdue", "all", "focus"]);
+  assert.deepEqual(visibleMobileChips({ canApprove: true, hasAi: true }), ["today", "overdue", "approvals", "all", "focus", "ai"]);
   assert.equal(mobileChipOrDefault("ai", ["today", "overdue", "all"]), "all");
   assert.equal(mobileChipOrDefault("today", ["today", "overdue", "all"]), "today");
 });
@@ -149,4 +149,23 @@ test("mobileProjectOptions / knownProjectFilter", () => {
   assert.equal(knownProjectFilter("a", options), "a");
   assert.equal(knownProjectFilter("x", options), null);
   assert.equal(knownProjectFilter(null, options), null);
+});
+
+test("OGS-311 AC2: chip Hôm nay gồm việc đang chờ tới ngày follow-up; lọc Chờ người khác chỉ còn việc đang chờ", () => {
+  const waiting = (followUpDate: string | null) => ({ userId: null, name: "PMAX", what: null, followUpDate });
+  const followUp = entry({ deadline: "2027-01-20", waiting: waiting(TODAY) });
+  const later = entry({ deadline: "2027-01-20", waiting: waiting("2026-12-30") });
+  const plain = entry({ deadline: TODAY });
+  assert.equal(matchesMobileChip(followUp, "today", TODAY), true);
+  assert.equal(matchesMobileChip(later, "today", TODAY), false);
+  const list = build([followUp, later, plain], { chip: "today" });
+  assert.deepEqual(list.entries.map((e) => e.id).sort(), [followUp.id, plain.id].sort());
+  assert.equal(list.counts.today, 2);
+  const onlyWaiting = buildMobileList([followUp, later, plain], {
+    chip: "all",
+    filters: DEFAULT_MOBILE_FILTERS,
+    facets: { ...NO_FACETS, waiting: true },
+    now: NOW,
+  });
+  assert.deepEqual(onlyWaiting.entries.map((e) => e.id).sort(), [followUp.id, later.id].sort());
 });

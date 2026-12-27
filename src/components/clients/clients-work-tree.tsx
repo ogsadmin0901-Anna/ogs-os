@@ -1,23 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { WorkItemStatus } from "@prisma/client";
 import { CustomSelect } from "@/components/custom-select";
 import { DmyDatePicker } from "@/components/ui/dmy-date-picker";
 import { Switch } from "@/components/ui/switch";
-import { UserAvatar } from "@/components/ui/user-avatar";
 import { MobileSheet } from "@/components/mobile/mobile-ui";
-import { personColor } from "@/components/spaces/calendar/calendar-colors";
 import { OS_INPUT_CLASS } from "@/components/os/os-ui";
+import { TaskListRow, TaskRowList } from "@/components/task-row/task-list-row";
+import { useTaskRowActions, useTaskRowClock, type TaskRowActions } from "@/components/task-row/use-task-row-actions";
 import { workItemHref } from "@/lib/search/global-search-model";
 import { commerceTabHref } from "@/lib/crm/clients-screen-model";
 import { GROWTH_SOURCES, GROWTH_SOURCE_LABEL, type GrowthSource } from "@/lib/crm/growth-source-model";
-import { statusDot } from "@/lib/work-item-status";
+import type { TaskRowItem } from "@/lib/task-row/task-row-model";
 import {
   TREE_STATUS_OPTIONS,
-  isOverdue,
   type TreePerson,
   type TreeSubtask,
   type WorkListRow,
@@ -28,10 +29,10 @@ import { cn } from "@/lib/utils";
 
 // Thanh lọc + danh sách việc dùng chung của tab "Danh mục việc" và "Vận hành thương mại" (OGS-247 → thiết kế lại gọn ở OGS-277).
 //  - Thanh lọc: 1 ô tìm + nút "Lọc" (mở tấm lọc: Khách hàng / Nhãn hàng / Từ–Đến ngày tuỳ tab, PIC, Trạng thái, Nguồn tăng trưởng, công tắc
-//    "Hiện việc đã xong / đã huỷ", Xoá lọc). Bộ lọc đang bật hiện thành chip, × trên chip bỏ đúng bộ lọc đó. Cùng kiểu ở mọi cỡ màn.
-//  - Danh sách phẳng (đã xếp ở buildWorkList): mỗi việc 1 dòng (tên dài tối đa 2 dòng) — chấm màu trạng thái · tên · hạn bên phải (trễ: chữ đỏ)
-//    · avatar PIC; dưới tên chữ nhỏ mờ "Nhãn · Dự án · Mã". Bấm cả dòng mở việc (lớp phủ after:inset-0 của link tên; nút "n việc con" và chip
-//    nguồn nằm trên lớp phủ bằng relative z-[1]). Máy tính: chip Nguồn tăng trưởng ở cuối dòng; Finance → chip không bấm được.
+//    "Hiện việc đã xong / đã huỷ", OGS-306: "Hiện việc đã lưu trữ", Xoá lọc). Bộ lọc đang bật hiện thành chip, × trên chip bỏ đúng bộ lọc đó.
+//  - Danh sách phẳng (đã xếp ở buildWorkList): OGS-306 — dòng việc dùng chung với Việc của tôi (src/components/task-row): ô tick · tên 1 dòng ·
+//    "Nhãn · Dự án" + mã chữ nhỏ · hạn + chấm ưu tiên; trượt trái / ⋯ → Sửa / Lưu trữ / Xoá. Chip nguồn + nút "n việc con" ở cuối dòng phụ (nằm
+//    trên lớp phủ mở việc). Chip Nguồn tăng trưởng chỉ ở tab Tất cả của Vận hành thương mại (OGS-304); Finance → chip không bấm được.
 
 /** "YYYY-MM-DD" → "dd/mm". */
 const ddmm = (ymd: string | null) => (ymd ? `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}` : "");
@@ -51,7 +52,7 @@ export interface FilterFields {
   brands?: readonly { id: string; label: string }[];
   /** Từ ngày / Đến ngày (tab Vận hành thương mại). */
   dates?: boolean;
-  /** Ô Nguồn tăng trưởng (Danh mục việc; Vận hành thương mại chỉ ở tab Tất cả). */
+  /** Ô Nguồn tăng trưởng — chỉ tab Tất cả của Vận hành thương mại (OGS-304: Danh mục việc đã bỏ ô lọc + chip nguồn). */
   source?: boolean;
 }
 
@@ -81,6 +82,7 @@ export function WorkFilterBar({
   action?: ReactNode;
 }) {
   const t = useTranslations("components.clients.tree");
+  const tRow = useTranslations("components.taskRow");
   const [open, setOpen] = useState(false);
   const set = (patch: Partial<WorkTreeFilter>) => onChange({ ...value, ...patch });
   const searchId = useId();
@@ -107,6 +109,7 @@ export function WorkFilterBar({
   if (value.status) chips.push({ key: "status", label: t("chipTrangThai", { name: t(`status.${value.status}`) }), onRemove: () => set({ status: "" }) });
   if (fields.source && value.source) chips.push({ key: "source", label: t("chipNguon", { name: GROWTH_SOURCE_LABEL[value.source] }), onRemove: () => set({ source: "" }) });
   if (value.showClosed) chips.push({ key: "closed", label: t("chipDaXong"), onRemove: () => set({ showClosed: false }) });
+  if (value.showArchived) chips.push({ key: "archived", label: tRow("hienDaLuuTru"), onRemove: () => set({ showArchived: false }) });
 
   return (
     <div className="space-y-2">
@@ -197,6 +200,8 @@ function FilterFieldsForm({
   const fromId = useId();
   const toId = useId();
   const closedId = useId();
+  const archivedId = useId();
+  const tRow = useTranslations("components.taskRow");
   const label = (id: string, text: string) => (
     <label htmlFor={id} className="mb-1 block text-[12px] font-medium text-os-muted">
       {text}
@@ -269,149 +274,191 @@ function FilterFieldsForm({
         </span>
         <Switch checked={value.showClosed} onChange={(v) => set({ showClosed: v })} aria-labelledby={closedId} />
       </div>
+      {/* OGS-306: việc người xem đã lưu trữ (riêng từng người) — mặc định ẩn. */}
+      <div className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-os-line-soft px-3 py-2">
+        <span id={archivedId} className="text-[13px] text-os-ink">
+          {tRow("hienDaLuuTru")}
+        </span>
+        <Switch checked={value.showArchived} onChange={(v) => set({ showArchived: v })} aria-labelledby={archivedId} />
+      </div>
     </div>
   );
 }
 
 // ---------- Danh sách việc ----------
 
+/** Dòng việc dùng chung (OGS-306) của 1 việc chính — dòng phụ: Nhãn · Dự án (+ mã việc chữ nhỏ). */
+function taskItem(row: WorkListRow, spaceId: string): TaskRowItem {
+  const { task } = row;
+  return {
+    kind: "item",
+    id: task.id,
+    workItemId: task.id,
+    spaceId: task.spaceId || spaceId,
+    key: task.code || null,
+    title: task.title,
+    status: task.status as WorkItemStatus,
+    priority: task.priority ?? "MEDIUM",
+    deadline: task.due,
+    deadlineTime: task.deadlineTime ?? null,
+    deadlineFromParent: false,
+    subtitle: [row.brand?.name, row.project?.name].filter(Boolean).join(" · ") || null,
+    typeName: task.typeName ?? null,
+    archived: task.archived === true,
+    canDelete: task.canDelete === true,
+    rolloverCount: task.rolloverCount ?? 0,
+    waiting: task.waiting ?? null,
+  };
+}
+
+function subtaskItem(sub: TreeSubtask, parent: TaskRowItem): TaskRowItem {
+  return {
+    kind: "subtask",
+    id: sub.id,
+    workItemId: parent.id,
+    spaceId: parent.spaceId,
+    key: sub.code || null,
+    title: sub.title,
+    status: sub.status as WorkItemStatus,
+    priority: sub.priority ?? "MEDIUM",
+    deadline: sub.due,
+    deadlineTime: null,
+    deadlineFromParent: false,
+    subtitle: sub.assignee?.name ?? null,
+    typeName: null,
+    archived: sub.archived === true,
+    canDelete: sub.canDelete === true,
+    rolloverCount: sub.rolloverCount ?? 0,
+  };
+}
+
+/**
+ * OGS-306: mỗi việc 1 dòng dùng chung với Việc của tôi (src/components/task-row) — ô tick · tên · Nhãn · Dự án + mã · hạn + chấm ưu tiên; trượt
+ * trái (điện thoại) / ⋯ (máy tính) → Sửa / Lưu trữ / Xoá. Việc con thụt lề dưới việc chính (mở / thu bằng nút "n việc con"), cũng tick / trượt
+ * được. `data` = dữ liệu máy chủ (đổi khi tải lại) · `showArchived` = công tắc "Hiện việc đã lưu trữ" của bộ lọc.
+ */
 export function WorkList({
   spaceId,
   rows,
-  today,
   showSource,
   sourceLinks,
+  data,
+  showArchived,
 }: {
   spaceId: string;
   rows: readonly WorkListRow[];
-  today: Ymd;
   /** Hiện chip Nguồn tăng trưởng. */
   showSource: boolean;
   /** Chip nguồn bấm được (mở tab Vận hành thương mại) — CEO, Manager, Staff; Finance không. */
   sourceLinks: boolean;
+  data: unknown;
+  showArchived: boolean;
 }) {
+  const router = useRouter();
+  const { now, today } = useTaskRowClock();
+  const onOpen = useCallback((r: TaskRowItem) => router.push(workItemHref(r.spaceId, r.workItemId)), [router]);
+  const watchIds = useMemo(() => rows.flatMap((r) => [r.task.id, ...r.task.subtasks.map((sub) => sub.id)]), [rows]);
+  const actions = useTaskRowActions({ data, onOpen, watchIds });
   return (
-    <ul className="divide-y divide-os-line-soft overflow-hidden rounded-xl border border-os-line bg-os-surface" data-work-list>
-      {rows.map((row) => (
-        <WorkRow key={row.task.id} row={row} spaceId={spaceId} today={today} showSource={showSource} sourceLinks={sourceLinks} />
-      ))}
-    </ul>
+    <>
+      <TaskRowList>
+        {rows.map((row) => {
+          const item = taskItem(row, spaceId);
+          if (!actions.shown(item, showArchived)) return null;
+          return (
+            <WorkRow
+              key={row.task.id}
+              row={row}
+              item={actions.view(item)}
+              actions={actions}
+              showArchived={showArchived}
+              spaceId={spaceId}
+              today={today}
+              now={now}
+              showSource={showSource}
+              sourceLinks={sourceLinks}
+            />
+          );
+        })}
+      </TaskRowList>
+      {actions.dialogs}
+    </>
   );
 }
 
-function WorkRow({ row, spaceId, today, showSource, sourceLinks }: { row: WorkListRow; spaceId: string; today: Ymd; showSource: boolean; sourceLinks: boolean }) {
+function WorkRow({
+  row,
+  item,
+  actions,
+  showArchived,
+  spaceId,
+  today,
+  now,
+  showSource,
+  sourceLinks,
+}: {
+  row: WorkListRow;
+  item: TaskRowItem;
+  actions: TaskRowActions;
+  showArchived: boolean;
+  spaceId: string;
+  today: Ymd;
+  now: Date;
+  showSource: boolean;
+  sourceLinks: boolean;
+}) {
   const t = useTranslations("components.clients.tree");
   const { task, dimmed } = row;
   // Việc chính chỉ hiện vì có việc con khớp → mở sẵn việc con.
   const [expanded, setExpanded] = useState(dimmed);
-  const subsId = useId();
-  const href = workItemHref(task.spaceId || spaceId, task.id);
+  const href = workItemHref(item.spaceId, task.id);
   const source = showSource ? task.source : null;
-  const meta = [row.brand?.name, row.project?.name, task.code].filter(Boolean).join(" · ");
-  return (
-    <li>
-      <div className={cn("relative flex items-start gap-2.5 px-3 py-2.5 hover:bg-os-page", dimmed && "opacity-55")}>
-        <StatusDot status={task.status} className="mt-[7px]" />
-        <div className="min-w-0 flex-1">
-          <Link href={href} className={cn("line-clamp-2 break-words text-[14px] font-medium leading-5 text-os-ink after:absolute after:inset-0 after:content-['']", FOCUS)}>
-            {task.title}
-          </Link>
-          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12px] leading-4 text-os-muted">
-            {meta && <span className="min-w-0 truncate">{meta}</span>}
-            {source && <span className="md:hidden">· {GROWTH_SOURCE_LABEL[source]}</span>}
-            {task.subtasks.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setExpanded((v) => !v)}
-                aria-expanded={expanded}
-                aria-controls={subsId}
-                className={cn("relative z-[1] inline-flex items-center gap-0.5 rounded font-medium text-os-accent-ink hover:underline", FOCUS)}
-              >
-                <ChevronRight size={12} aria-hidden className={cn("transition-transform", expanded && "rotate-90")} />
-                {t("soViecCon", { n: task.subtasks.length })}
-              </button>
-            )}
-          </div>
-        </div>
-        <Due due={task.due} overdue={row.overdue} />
-        <Pic person={task.assignee} />
-        {showSource && (
-          <span className="hidden w-[132px] shrink-0 justify-end md:flex">{source && <SourceChip spaceId={spaceId} source={source} link={sourceLinks} />}</span>
-        )}
-      </div>
-      {expanded && task.subtasks.length > 0 && (
-        <ul id={subsId} className="border-t border-os-line-soft bg-os-page/50">
-          {task.subtasks.map((sub) => (
-            <SubtaskRow key={sub.id} sub={sub} href={href} today={today} showSource={showSource} />
-          ))}
-        </ul>
+  const subs = task.subtasks.map((s) => subtaskItem(s, item)).filter((s) => actions.shown(s, showArchived));
+  const meta = (
+    <>
+      {source && <SourceChip spaceId={spaceId} source={source} link={sourceLinks} />}
+      {subs.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className={cn("relative z-[1] inline-flex shrink-0 items-center gap-0.5 rounded font-medium text-os-accent-ink hover:underline", FOCUS)}
+        >
+          <ChevronRight size={12} aria-hidden className={cn("transition-transform", expanded && "rotate-90")} />
+          {t("soViecCon", { n: subs.length })}
+        </button>
       )}
-    </li>
+    </>
   );
-}
-
-/** Việc con: thụt lề, chữ nhỏ hơn; bấm mở việc chính (việc con nằm trong chi tiết việc chính). */
-function SubtaskRow({ sub, href, today, showSource }: { sub: TreeSubtask; href: string; today: Ymd; showSource: boolean }) {
   return (
-    <li className="relative flex items-start gap-2.5 py-2 pl-8 pr-3 hover:bg-os-page">
-      <StatusDot status={sub.status} className="mt-[6px]" />
-      <div className="min-w-0 flex-1">
-        <Link href={href} className={cn("line-clamp-2 break-words text-[13px] leading-5 text-os-ink after:absolute after:inset-0 after:content-['']", FOCUS)}>
-          {sub.title}
-        </Link>
-        {sub.code && <p className="text-[11px] leading-4 text-os-muted">{sub.code}</p>}
-      </div>
-      <Due due={sub.due} overdue={isOverdue(sub, today)} />
-      <Pic person={sub.assignee} />
-      {showSource && <span aria-hidden className="hidden w-[132px] shrink-0 md:block" />}
-    </li>
-  );
-}
-
-function StatusDot({ status, className }: { status: string; className?: string }) {
-  const t = useTranslations("components.clients.tree");
-  const label = t.has(`status.${status}`) ? t(`status.${status}`) : status;
-  return (
-    <span title={label} className={cn("inline-flex shrink-0", className)}>
-      <span aria-hidden className={cn("size-2 rounded-full", statusDot(status))} />
-      <span className="sr-only">{label}</span>
-    </span>
-  );
-}
-
-function Due({ due, overdue }: { due: string | null; overdue: boolean }) {
-  const t = useTranslations("components.clients.tree");
-  return (
-    <span className={cn("w-11 shrink-0 pt-0.5 text-right text-[12px] tabular-nums", overdue ? "font-semibold text-os-danger" : "text-os-muted")}>
-      {due ? (
-        <>
-          <span className="sr-only">{overdue ? t("hanTre") : t("han")} </span>
-          {ddmm(due)}
-        </>
-      ) : (
-        <span aria-hidden>—</span>
-      )}
-    </span>
-  );
-}
-
-function Pic({ person }: { person: TreePerson | null }) {
-  const t = useTranslations("components.clients.tree");
-  if (!person) {
-    return (
-      <span title={t("chuaGiao")} className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-dashed border-os-line">
-        <span className="sr-only">{t("chuaGiao")}</span>
-      </span>
-    );
-  }
-  return (
-    <UserAvatar
-      name={person.name}
-      title={person.name}
-      className={cn("size-6 rounded-full text-[10px] font-semibold", personColor(person.id).fill)}
-    >
-      <span className="sr-only">{t("picLa", { name: person.name })}</span>
-    </UserAvatar>
+    <>
+      <TaskListRow
+        row={item}
+        today={today}
+        now={now}
+        href={href}
+        complete={actions.complete(item)}
+        controls={actions.controls}
+        meta={meta}
+        dimmed={dimmed}
+      />
+      {expanded &&
+        subs.map((sub) => {
+          const shown = actions.view(sub);
+          return (
+            <TaskListRow
+              key={sub.id}
+              row={shown}
+              today={today}
+              now={now}
+              href={href}
+              complete={actions.complete(shown)}
+              controls={actions.controls}
+              nested
+            />
+          );
+        })}
+    </>
   );
 }
 

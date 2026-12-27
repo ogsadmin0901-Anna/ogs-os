@@ -186,3 +186,25 @@ test("Xóa lọc / mặc định; tháng hiện tại; người ở ô PIC gồm
   assert.deepEqual(cleanTreeFilter({ status: "XX", source: "abc", from: "2026-13-40", q: 5, showClosed: "1" }), EMPTY_TREE_FILTER);
   assert.equal(cleanTreeFilter({ showClosed: true }).showClosed, true);
 });
+
+test("OGS-306: mặc định ẩn việc / việc con người xem đã lưu trữ; bật \"Hiện việc đã lưu trữ\" thì hiện lại", () => {
+  const d: WorkTreeData = {
+    ...data,
+    tasks: [
+      task("1", { archived: true }),
+      task("2", {
+        subtasks: [
+          { id: "s1", code: "OGS-2.1", title: "Con 1", status: "TODO", assignee: an, due: null, archived: true },
+          { id: "s2", code: "OGS-2.2", title: "Con 2", status: "TODO", assignee: an, due: null },
+        ],
+      }),
+    ],
+  };
+  const def = filterTreeTasks(d, EMPTY_TREE_FILTER);
+  assert.deepEqual(def.map((s) => [s.task.id, s.task.subtasks.map((x) => x.id)]), [["2", ["s2"]]]);
+  const all = filterTreeTasks(d, { ...EMPTY_TREE_FILTER, showArchived: true });
+  assert.deepEqual(all.map((s) => [s.task.id, s.task.subtasks.map((x) => x.id)]), [["1", []], ["2", ["s1", "s2"]]]);
+  assert.equal(isTreeFiltered({ ...EMPTY_TREE_FILTER, showArchived: true }), true);
+  assert.equal(cleanTreeFilter({ showArchived: true }).showArchived, true);
+  assert.equal(cleanTreeFilter({ showArchived: "1" }).showArchived, false);
+});

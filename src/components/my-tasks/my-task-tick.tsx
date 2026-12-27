@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Check, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -8,7 +8,9 @@ import type { WorkItemStatus } from "@prisma/client";
 import { cn } from "@/lib/utils";
 import { actionErrorMessage } from "@/lib/action-error";
 import { reopenTaskFromButton } from "@/actions/complete-task";
-import { tickClickable, tickStateOf } from "@/lib/my-task-quick-model";
+import { REOPEN_STATUS, tickClickable, tickStateOf } from "@/lib/my-task-quick-model";
+import { isReviewMode } from "@/lib/complete-task-model";
+import { TICK_STALE_GRACE_MS, pendingHold, settledHold, tickShownStatus, type TickHold } from "@/lib/task-sync/tick-hold-model";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { useCompleteMode } from "@/components/complete-task/complete-eligibility";
 import { useCompleteTask, type CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
@@ -19,17 +21,31 @@ import { SubmitReviewDialog } from "@/components/task-review/submit-review-dialo
 //  - Bỏ tick việc Hoàn thành → Cần làm (reopenTaskFromButton), báo "Đã mở lại việc.".
 //  - Chờ duyệt: khoá với mọi người (rê chuột "Việc đang chờ duyệt"); Đã hủy / không có quyền: khoá.
 // Màn cha nhận onCompleted (cả khi mở lại) để đổi trạng thái tại chỗ → 4 ô số, tiến độ, số Không gian đổi ngay, rồi tải lại.
+// OGS-314: bấm là ô đổi NGAY (giữ trạng thái vừa bấm tới khi máy chủ trả lời); máy chủ lưu xong, bản tải gửi đi trước lúc tick về muộn (còn
+// trạng thái cũ — trạng thái đang hiện lúc bấm hoặc trạng thái "từ" máy chủ trả) không bật ô lại trong TICK_STALE_GRACE_MS — luật: src/lib/task-sync/tick-hold-model.ts. Hết khoảng giữ → theo màn cha
+// (máy khác bỏ tick vẫn thấy đúng).
 
-export function TaskTick({ entry, handlers, size = "md" }: { entry: MyWorkEntry; handlers?: CompleteTaskHandlers; size?: "md" | "lg" }) {
+/** Đủ để tick: việc / việc con + trạng thái + tên (OGS-306: dòng việc dùng chung của mọi danh sách, không chỉ Việc của tôi). */
+export type TickEntry = Pick<MyWorkEntry, "kind" | "id" | "status" | "title">;
+
+export function TaskTick({ entry, handlers, size = "md" }: { entry: TickEntry; handlers?: CompleteTaskHandlers; size?: "md" | "lg" }) {
   const t = useTranslations("components.myTasks.myTaskQuick");
   const task = { kind: entry.kind, id: entry.id };
   const mode = useCompleteMode(task);
-  const { run, pending, dialog } = useCompleteTask();
+  const { run, pending, asking, dialog } = useCompleteTask();
   const [reopening, setReopening] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  // Trạng thái vừa đổi tại chỗ (màn cha chưa kịp tải lại) — màn cha gửi trạng thái mới thì dùng của màn cha.
-  const [local, setLocal] = useState<{ base: WorkItemStatus; status: WorkItemStatus } | null>(null);
-  const status = local && local.base === entry.status ? local.status : entry.status;
+  // Đang mở hộp Trình: trạng thái đang hiện lúc bấm (dữ liệu cũ khi trình xong); null = đóng.
+  const [submitBase, setSubmitBase] = useState<WorkItemStatus | null>(null);
+  // Trạng thái vừa bấm / vừa lưu (màn cha chưa kịp tải lại, hoặc bản tải cũ về muộn) — tick-hold-model.ts.
+  const [hold, setHold] = useState<TickHold<WorkItemStatus> | null>(null);
+  // Đang hỏi "Còn n việc con…" → hiện trạng thái cũ tới khi người chọn.
+  const status = tickShownStatus(asking ? null : hold, entry.status);
+  // Máy chủ đã trả lời → giữ thêm TICK_STALE_GRACE_MS rồi theo màn cha.
+  useEffect(() => {
+    if (!hold?.settled) return;
+    const timer = setTimeout(() => setHold((cur) => (cur === hold ? null : cur)), TICK_STALE_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, [hold]);
   const state = tickStateOf(status, mode === undefined ? undefined : mode !== null);
   const busy = pending || reopening;
   const checked = status === "DONE";
@@ -45,40 +61,49 @@ export function TaskTick({ entry, handlers, size = "md" }: { entry: MyWorkEntry;
     e.stopPropagation();
     e.preventDefault();
     if (busy || !tickClickable(state) || !mode) return;
-    const base = entry.status;
+    const base = status;
     if (state === "reopen") {
       setReopening(true);
+      setHold(pendingHold(base, REOPEN_STATUS));
       reopenTaskFromButton({ task })
         .then((res) => {
-          setLocal({ base, status: res.to });
+          setHold(settledHold([base, res.from], res.to));
           toast.success(t("daMoLaiViec"));
           handlers?.onCompleted?.({ task, from: res.from, to: res.to });
         })
-        .catch((err: unknown) => toast.error(actionErrorMessage(err, t("khongMoLaiDuoc"))))
+        .catch((err: unknown) => {
+          setHold(null);
+          toast.error(actionErrorMessage(err, t("khongMoLaiDuoc")));
+        })
         .finally(() => setReopening(false));
       return;
     }
-    // Có Người duyệt / HR & FIN → hộp Trình (bắt buộc kết quả) như nút cũ.
+    // Có Người duyệt / HR & FIN → hộp Trình (bắt buộc kết quả) như nút cũ — ô chưa đổi tới khi trình xong.
     if (mode === "submit") {
-      setSubmitting(true);
+      setSubmitBase(base);
       return;
     }
+    setHold(pendingHold(base, isReviewMode(mode) ? "IN_REVIEW" : "DONE"));
     void run(
       task,
       mode,
       {
         onEvidence: handlers?.onEvidence,
         onCompleted: (change) => {
-          setLocal({ base, status: change.to });
+          setHold(settledHold([base, change.from], change.to));
           handlers?.onCompleted?.(change);
         },
         onUndone: (change) => {
-          setLocal({ base, status: change.to });
+          // Hoàn tác: giữ trạng thái cũ trước bản tải còn Xong.
+          setHold(settledHold([base, change.from], change.to));
           handlers?.onUndone?.(change);
         },
       },
       { doneText: t("daHoanThanh") },
-    );
+    ).then((change) => {
+      // Không lưu (bỏ ở hộp hỏi, thiếu minh chứng, lỗi) → ô về trạng thái của màn cha.
+      if (!change) setHold((cur) => (cur && !cur.settled ? null : cur));
+    });
   };
 
   const box = size === "lg" ? "h-6 w-6" : "h-[18px] w-[18px]";
@@ -118,14 +143,14 @@ export function TaskTick({ entry, handlers, size = "md" }: { entry: MyWorkEntry;
       </button>
       {dialog}
       <SubmitReviewDialog
-        open={submitting}
+        open={submitBase !== null}
         workItemId={entry.id}
         title={entry.title}
-        onCancel={() => setSubmitting(false)}
+        onCancel={() => setSubmitBase(null)}
         onSubmitted={(result) => {
-          const base = entry.status;
-          setSubmitting(false);
-          setLocal({ base, status: result.to });
+          const from = result.from as WorkItemStatus;
+          setHold(settledHold(submitBase ? [submitBase, from] : [from], result.to));
+          setSubmitBase(null);
           toast.success(t("daTrinhDuyet"));
           handlers?.onCompleted?.({ task, from: result.from as WorkItemStatus, to: result.to });
         }}

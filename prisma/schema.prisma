@@ -1139,8 +1139,12 @@ model WorkItem {
   weeklyPlanItems ProjectWeeklyPlanItem[]
 
   // Epic-specific date range fields (used when workItemType is Epic)
-  startDate DateTime? @db.Date
-  endDate   DateTime? @db.Date
+  /// Epic: ngày bắt đầu. Story / Task: "Ngày làm" (ngày định làm, tách khỏi Deadline — OGS-312: việc chưa xong tự dời sang ngày mới).
+  startDate     DateTime? @db.Date
+  endDate       DateTime? @db.Date
+  /// OGS-312: số lần hệ thống TỰ DỜI Ngày làm (mỗi ngày mới +1, chỉ tăng, người sửa tay không tính). Nhãn "dời N lần" khi ≥ 1.
+  /// Luật: src/lib/work-rollover-model.ts · câu dời: src/lib/work-rollover.ts. SQL: prisma/sql/2026-12-27-ogs312-ngay-lam-tu-doi.sql.
+  rolloverCount Int       @default(0) @map("rollover_count")
   goalId    String?   @db.VarChar(30)
   goal      Goal?     @relation(fields: [goalId], references: [id], onDelete: SetNull)
 
@@ -1221,6 +1225,18 @@ model WorkItem {
   remindUserIds     String[]            @default([]) @map("remind_user_ids") @db.VarChar(30)
   remindAt          DateTime?           @map("remind_at") @db.Timestamptz(3)
   remindSentAt      DateTime?           @map("remind_sent_at") @db.Timestamptz(3)
+  /// ── OGS-311 "Đang chờ": việc đang chờ ai (người trong OS và / hoặc tên gõ tay), chờ gì, ngày follow-up. Đều tuỳ chọn; chỉ Task / Story /
+  ///    việc thường (không Epic, không subtask). Luật: src/lib/work-waiting-model.ts · ghi: src/actions/work-item-waiting.ts.
+  ///    waitingForName = tên hiển thị (chọn người trong OS → chép tên lúc chọn, để người bị xoá khỏi OS vẫn hiện tên); 1 việc chỉ 1 người.
+  ///    waitingNotifiedAt = đã gửi thông báo follow-up cho waitingFollowUpDate hiện tại (đổi / xoá ngày → null → báo lại vào ngày mới).
+  ///    SQL 2026-12-27-ogs311-waiting-for.sql.
+  waitingForUserId   String?            @map("waiting_for_user_id") @db.VarChar(30)
+  waitingForUser     User?              @relation("WorkItemWaitingFor", fields: [waitingForUserId], references: [id], onDelete: SetNull)
+  waitingForName     String?            @map("waiting_for_name") @db.VarChar(100)
+  waitingWhat        String?            @map("waiting_what") @db.VarChar(200)
+  /// Ngày follow-up (chỉ ngày, giờ VN). Không dùng cột followUpDate có sẵn — đó là trường riêng của Deal (OGS-60).
+  waitingFollowUpDate DateTime?         @map("waiting_follow_up_date") @db.Date
+  waitingNotifiedAt  DateTime?          @map("waiting_notified_at") @db.Timestamptz(3)
   /// Epic (OGS-35): đầu ra + mốc bàn giao. PIC của Epic = assigneeId.
   epicOutput        String?             @map("epic_output")
   deliveryDate      DateTime?           @map("delivery_date") @db.Date
@@ -1483,6 +1499,9 @@ model WorkItem {
   @@index([serviceId])
   @@index([teamId])
   @@index([leadSourceId])
+  /// OGS-311: lần quét nhắc tìm việc có ngày follow-up hôm nay.
+  @@index([waitingFollowUpDate])
+  @@index([waitingForUserId])
   @@map("work_item")
 }
 
@@ -1534,7 +1553,10 @@ model Subtask {
   progress      Int?
   points        Int            @default(0)
   taskNumber    Int? // sequential per space, shared with WorkItem
+  /// "Ngày làm" — OGS-312: việc con chưa xong tự dời sang ngày mới (rolloverCount +1).
   startDate     DateTime?      @db.Date
+  /// OGS-312: số lần hệ thống tự dời Ngày làm (như work_item.rolloverCount).
+  rolloverCount Int            @default(0) @map("rollover_count")
   deadline      DateTime?      @db.Date
   order         Int            @default(0)
   createdAt     DateTime       @default(now()) @db.Timestamptz()
@@ -2098,6 +2120,7 @@ model User {
   reportedWorkItems  WorkItem[]        @relation("WorkItemReporter")
   managedWorkItems   WorkItem[]        @relation("WorkItemManager") // việc mình là Người phụ trách
   reviewingWorkItems WorkItem[]        @relation("WorkItemReviewer") // việc mình là Người duyệt (OGS-35)
+  waitingOnWorkItems WorkItem[]        @relation("WorkItemWaitingFor") // việc đang chờ mình (OGS-311)
   resolvedWorkItems  WorkItem[]        @relation("WorkItemResolver")
   intakeDecisions    WorkItem[]        @relation("WorkItemIntakeDecider") // Discovery: item mình đã quyết định làm / không làm
   planReviews        WorkItem[]        @relation("WorkItemPlanReviewer") // việc PO đề xuất mình đã duyệt / góp ý / bỏ
@@ -7549,6 +7572,43 @@ model CeoAlertView {
 
   @@index([alertType, sourceId])
   @@map("ceo_alert_views")
+}
+
+/// Cài đặt CEO Radar (OGS-303 — tab Mục tiêu kinh doanh của Tổng quan CEO). 1 dòng chung cả công ty (id = "company"); chưa có dòng → code
+/// dùng số mặc định (DEFAULT_RADAR_SETTINGS — src/lib/ceo/radar-model.ts). Chỉ CEO V6.3 (khoá ceo.radar) đọc / sửa. JSON kiểm bằng zod.
+///  targets: { "2027": 17000000000 } · tier_thresholds: { A, B } (₫/tháng) · insurance: tỷ lệ / trần BH, công đoàn, tháng 13, nguồn, ngày
+///  hiệu lực · role_mapping: vai Radar → { levelId, jobTitleId } của HR. version tăng mỗi lần lưu (chặn 2 máy cùng sửa).
+/// updated_by_id không khoá ngoại (giữ lịch sử khi tài khoản bị xoá). DB: prisma/sql/2026-12-27-ogs303-ceo-radar.sql.
+model CeoRadarSetting {
+  id                 String   @id @default("company") @db.VarChar(30)
+  targets            Json     @db.JsonB
+  profitMarginTarget Decimal  @default(30) @map("profit_margin_target") @db.Decimal(5, 2)
+  headcountBudgetPct Decimal  @default(30) @map("headcount_budget_pct") @db.Decimal(5, 2)
+  tierThresholds     Json     @map("tier_thresholds") @db.JsonB
+  insurance          Json     @db.JsonB
+  roleMapping        Json     @map("role_mapping") @db.JsonB
+  version            Int      @default(1)
+  updatedById        String?  @map("updated_by_id") @db.VarChar(30)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("ceo_radar_settings")
+}
+
+/// Kịch bản mô phỏng của CEO Radar (OGS-303): mỗi năm tối đa 1 dòng / loại BASE | CONSERVATIVE | GROWTH. inputs = biến số mô phỏng (kiểm
+/// bằng zod — radarScenarioInputsSchema). US1 tự tạo Base bằng số giả mặc định nếu chưa có. client_request_id = mã lần bấm Lưu gần nhất
+/// (bấm 2 lần không ghi 2 lần). Chỉ CEO V6.3 đọc / sửa.
+model CeoRadarScenario {
+  id              String   @id @default(cuid(2)) @db.VarChar(30)
+  year            Int
+  kind            String   @db.VarChar(20)
+  inputs          Json     @db.JsonB
+  version         Int      @default(1)
+  clientRequestId String?  @unique @map("client_request_id") @db.VarChar(64)
+  updatedById     String?  @map("updated_by_id") @db.VarChar(30)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([year, kind])
+  @@map("ceo_radar_scenarios")
 }
 
 /// Danh mục Dịch vụ (OGS-199) — No., nhóm, tên, đơn vị, cờ External. KHÔNG có cột giá. Dữ liệu giả nạp ở

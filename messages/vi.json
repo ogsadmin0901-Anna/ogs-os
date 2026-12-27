@@ -1649,6 +1649,186 @@
           "defaults": "Đang dùng số mặc định",
           "cirNote": "CIR chưa có nguồn số; ngưỡng lưu sẵn để dùng khi có."
         }
+      },
+      "radar": {
+        "na": "N/A",
+        "retry": "Thử lại",
+        "loadError": "Không tải được số liệu CEO Radar.",
+        "loading": "Đang tải số liệu…",
+        "gross": "gồm VAT, PIT",
+        "header": {
+          "kicker": "KẾ HOẠCH KINH DOANH {year}",
+          "title": "CEO Radar",
+          "subtitle": "Doanh thu, lợi nhuận và dòng tiền",
+          "pause": "Tạm dừng radar",
+          "resume": "Chạy lại radar"
+        },
+        "sync": {
+          "aria": "Trạng thái lưu",
+          "synced": "Đã đồng bộ",
+          "private": "Private",
+          "updatedAt": "Cập nhật lúc {time}",
+          "neverSaved": "Chưa lưu lần nào — đang dùng số mặc định",
+          "scenarioClients": "Khách kịch bản",
+          "cashflowClients": "Khách Cashflow",
+          "totalIn": "Tổng thu"
+        },
+        "period": {
+          "label": "Kỳ",
+          "year": "Năm",
+          "quarter": "Quý",
+          "month": "Tháng",
+          "range": "2026–2027",
+          "yearAria": "Chọn năm",
+          "subAria": "Chọn quý / tháng",
+          "quarterOption": "Quý {quarter}",
+          "monthOption": "Tháng {month}",
+          "labelYear": "năm {year}",
+          "labelQuarter": "quý {quarter}/{year}",
+          "labelMonth": "tháng {month}/{year}",
+          "labelRange": "2026 + 2027"
+        },
+        "performance": {
+          "title": "Performance {label}",
+          "targetRevenue": "Target Revenue",
+          "targetOf": "Target {label}",
+          "noTarget": "Chưa đặt target cho kỳ này — đặt ở mục Cài đặt Radar",
+          "totalIn": "Tổng thu {label}",
+          "ofTarget": "{pct} so với target",
+          "received": "Đã thu",
+          "expected": "Dự thu tiếp",
+          "expectedService": "Dự thu dịch vụ",
+          "deposit": "Cọc",
+          "depositHint": "Cọc đã xuất hoá đơn, chưa thu",
+          "targetMark": "Mốc target",
+          "barAria": "Đã thu {received}, dự thu {expected}, target {target}",
+          "actualYear": "Actual {year}",
+          "totalYear": "Tổng thu {year}",
+          "shortfall": "Còn thiếu {amount} so với Target Revenue",
+          "reached": "Đã đạt Target Revenue",
+          "agingTitle": "Dự thu theo hạn thanh toán",
+          "aging": {
+            "NOT_DUE": "Chưa đến hạn",
+            "OVERDUE_1_30": "Quá hạn 1–30 ngày",
+            "OVERDUE_31_60": "Quá hạn 31–60 ngày",
+            "OVERDUE_60_PLUS": "Quá hạn trên 60 ngày",
+            "NO_DUE": "Chưa có hạn"
+          },
+          "undated": "{count} hoá đơn chưa có ngày ghi nhận lẫn ngày xuất — chưa tính vào kỳ nào",
+          "cashNote": "Tổng thu theo dòng tiền, gồm cọc, chưa phải doanh thu kế toán."
+        },
+        "targetClient": {
+          "title": "Target Client",
+          "ringAria": "Đạt {pct} số khách target",
+          "achieved": "đạt",
+          "target": "Target Client",
+          "actual": "Actual Client",
+          "missing": "Còn thiếu {count} khách",
+          "enough": "Đã đủ số khách target",
+          "mix": "Target: {a} A + {b} B + {c} C"
+        },
+        "tier": {
+          "targetTitle": "Target Client · Cơ cấu Tier",
+          "actualTitle": "Actual Client · Cơ cấu Tier",
+          "donutTitle": "Tier A / B / C",
+          "donutEmpty": "Chưa có khách có thu dịch vụ trong kỳ",
+          "name": "Tier {tier}",
+          "clients": "{count} khách",
+          "ofTarget": "{actual} / {target} khách",
+          "shareOfActual": "{pct} tổng Actual",
+          "barAria": "Cơ cấu Tier: A {a}, B {b}, C {c}",
+          "unclassified": "Chưa phân loại (Unclassified): {count} khách — chỉ có cọc, không có thu dịch vụ",
+          "thresholds": "Ngưỡng Tier: A từ {a}/tháng · B từ {b}/tháng · C dưới {b}/tháng",
+          "avgNote": "Bình quân tháng = tổng thu dịch vụ trong kỳ ÷ số tháng có thu, gộp mọi khoản cùng khách, không tính cọc."
+        },
+        "clientsList": {
+          "title": "Xem khách và doanh thu bình quân",
+          "row": "{amount}/tháng ({months} tháng)",
+          "empty": "Chưa có khách có thu dịch vụ trong kỳ.",
+          "note": "Actual Client = khách có thu dịch vụ trong kỳ, mỗi khách tính 1 lần, không tính cọc / thu hộ."
+        },
+        "charts": {
+          "title": "Biểu đồ theo tháng",
+          "income": "Thu theo tháng",
+          "clients": "Khách theo tháng",
+          "clientsSeries": "Khách có thu dịch vụ",
+          "targetLine": "Target {count} khách/tháng",
+          "noDue": "Chưa có hạn",
+          "monthShort": "T{month}",
+          "monthYearShort": "T{month}/{yy}",
+          "total": "Tổng"
+        },
+        "summary": {
+          "aria": "4 ô tóm tắt kịch bản",
+          "fromBase": "Theo kịch bản Base {year}",
+          "scenarioYear": "Kịch bản mô phỏng/năm",
+          "pctTarget": "{pct} target",
+          "revenueMonth": "DT ước tính/tháng",
+          "revenueMonthHint": "{months} tháng có doanh thu",
+          "profit": "Estimated Profit trước thuế",
+          "margin": "Biên LN {pct} · mục tiêu {target}",
+          "hrCost": "Chi phí nhân sự/năm",
+          "hrPct": "{pct} DT · {count} người · budget {budget}",
+          "overBudget": "Vượt budget nhân sự"
+        },
+        "modules": {
+          "inProgress": "Đang làm",
+          "m01": "01 · Revenue & Clients",
+          "m02": "02 · Headcount & Salary",
+          "m03": "03 · Commission",
+          "m04": "04 · P&L Summary",
+          "m05": "05 · Client Cashflow",
+          "note": "Phần này làm ở đợt sau."
+        },
+        "settings": {
+          "title": "Cài đặt Radar",
+          "desc": "Chỉ CEO xem và sửa. Lưu trên máy chủ — tải lại hay mở máy khác vẫn còn.",
+          "targets": "Target Revenue theo năm",
+          "targetYear": "Target Revenue {year}",
+          "goals": "Mục tiêu và ngưỡng",
+          "profitMargin": "Biên LN mục tiêu (%)",
+          "hcBudget": "Budget nhân sự (% DT)",
+          "tierA": "Ngưỡng Tier A (₫/tháng)",
+          "tierB": "Ngưỡng Tier B (₫/tháng)",
+          "insuranceTitle": "Bảo hiểm, công đoàn và tháng 13",
+          "bhxh": "BHXH + BHYT + TNLĐ-BNN công ty đóng (%)",
+          "capBhxh": "Trần lương đóng BHXH / BHYT (₫/tháng)",
+          "bhtn": "BHTN công ty đóng (%)",
+          "capBhtn": "Trần lương đóng BHTN (₫/tháng)",
+          "union": "Công đoàn / chi khác (%)",
+          "month13": "Số tháng lương 13",
+          "source": "Nguồn",
+          "effectiveFrom": "Ngày hiệu lực",
+          "insuranceNote": "HR chưa có bảng tham số bảo hiểm nên mặc định theo quy định nhà nước mới nhất. FIN xác nhận trước khi phát hành.",
+          "mappingTitle": "Ghép vai với Cấp bậc / Chức danh HR",
+          "level": "Cấp bậc",
+          "jobTitle": "Chức danh",
+          "none": "Chưa ghép",
+          "role": {
+            "manager1": "Manager 1",
+            "manager2": "Manager 2 / Senior",
+            "managerExtra": "Manager bổ sung",
+            "seniorExec": "Senior Executive",
+            "juniorExec": "Junior Executive",
+            "intern": "Intern",
+            "finance": "Finance",
+            "ceo": "CEO"
+          },
+          "save": "Lưu cài đặt",
+          "saving": "Đang lưu…",
+          "saved": "Đã lưu cài đặt",
+          "discard": "Bỏ thay đổi",
+          "dirty": "Có thay đổi chưa lưu",
+          "conflict": "Đã có người sửa, tải lại",
+          "reload": "Tải lại",
+          "invalid": "Số chưa hợp lệ — kiểm lại các ô (ngưỡng Tier A phải từ ngưỡng B trở lên)",
+          "forbidden": "Không có quyền",
+          "error": "Không lưu được, thử lại",
+          "sliderAria": "{label} — thanh kéo",
+          "inputAria": "{label} — ô nhập",
+          "datePlaceholder": "ngày/tháng/năm",
+          "clearDate": "Bỏ ngày"
+        }
       }
     },
     "chat": {
@@ -4839,6 +5019,7 @@
         "chipTreHan": "Trễ hạn",
         "chipChoDuyet": "Chờ tôi duyệt",
         "chipTatCa": "Tất cả",
+        "chipFocus": "Tập trung",
         "chipAi": "AI cần tôi",
         "chipAria": "{label}: {count}",
         "loc": "Lọc",
@@ -4865,7 +5046,8 @@
         "chipUuTien": "Ưu tiên: {name}",
         "chipKhongGian": "Không gian: {name}",
         "chipTrangThai": "Trạng thái: {name}",
-        "khongCoViecNao": "Không có việc nào"
+        "khongCoViecNao": "Không có việc nào",
+        "taoViecNhanh": "Tạo việc nhanh"
       },
       "myTaskMobileDetail": {
         "doiTrangThai": "Đổi trạng thái",
@@ -4925,6 +5107,21 @@
         "choTu": "Chờ từ {time}",
         "viecCon": "Việc con"
       },
+      "myWorkFocus": {
+        "nhomToday": "Hôm nay",
+        "nhomOverdue": "Quá hạn",
+        "nhomWaiting": "Chờ người khác",
+        "nhomUpcoming": "Sắp đến hạn",
+        "nhomBacklog": "Để sau",
+        "tieuDeNhom": "{name} ({count})",
+        "goiYHomNay": "Hôm nay chưa có việc đến hạn · Quá hạn: {overdue} · Để sau: {backlog}",
+        "hetViecMo": "Bạn không còn việc mở",
+        "hetViecMoGoiY": "Việc mới được giao cho bạn sẽ hiện ở đây.",
+        "daXongHomNay": "Đã xong hôm nay ({count})",
+        "thuGon": "Thu gọn nhóm {name}",
+        "moRong": "Mở nhóm {name}",
+        "nhomViec": "Các nhóm việc hôm nay"
+      },
       "myWorkPlan": {
         "statusCancelled": "Đã hủy",
         "statusArchived": "Đã lưu trữ",
@@ -4933,6 +5130,7 @@
         "ngay": "Ngày",
         "tuan": "Tuần",
         "thang": "Tháng",
+        "focus": "Tập trung",
         "ngayTruoc": "Ngày trước",
         "ngaySau": "Ngày sau",
         "tuanTruoc": "Tuần trước",
@@ -4988,12 +5186,14 @@
         "daXongTong": "{done}/{total} việc đã xong",
         "taoViecO": "Tạo việc ở {name}",
         "chuaCoViecTrongKy": "Chưa có việc trong kỳ này.",
-        "chuaCoHan": "Chưa có hạn"
+        "chuaCoHan": "Chưa có hạn",
+        "nhanHang": "Nhãn: {name}"
       },
       "myTaskSwipe": {
         "luuTru": "Lưu trữ",
         "boLuuTru": "Bỏ lưu trữ",
-        "xoa": "Xoá"
+        "xoa": "Xoá",
+        "sua": "Sửa"
       },
       "myTaskQuick": {
         "dangChoDuyet": "Việc đang chờ duyệt",
@@ -5037,16 +5237,47 @@
         "nhapTenViec": "Nhập tên việc.",
         "chuaTaoDuoc": "Chưa tạo được việc, thử lại",
         "viecMoi": "Việc mới",
-        "viecMoiNut": "Việc mới",
         "dangTaiKhongGian": "Đang tải Không gian…",
         "chuaCoKhongGian": "Bạn chưa được tạo việc ở Không gian nào — nhờ Quản trị cấp quyền.",
         "tenViec": "Tên việc",
         "khongGian": "Không gian",
-        "khachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn. Bấm “Mở biểu mẫu đầy đủ” để tạo.",
-        "moFormDayDu": "Mở biểu mẫu đầy đủ",
         "ghiChu": "Ghi chú",
         "thaoTacNhanh": "Sửa nhanh: {title}",
-        "thaoTacNhanhNgan": "Sửa nhanh"
+        "thaoTacNhanhNgan": "Sửa nhanh",
+        "quickAddPlaceholder": "Thêm việc nhanh: gõ tên rồi bấm Enter",
+        "tenViecPlaceholder": "Tên việc",
+        "tao": "Tạo",
+        "minh": "Mình",
+        "picLabel": "Người làm (PIC): {name}",
+        "khachNhan": "Khách · Nhãn",
+        "khongGanKhach": "Không gắn khách",
+        "chuaCoNhan": "chưa có nhãn",
+        "chonNhan": "chọn nhãn",
+        "loiChonNhan": "Khách có nhiều nhãn, chọn Nhãn trước khi tạo.",
+        "loiKhachChuaCoNhan": "Khách này chưa có nhãn. Thêm nhãn ở hồ sơ khách rồi tạo việc.",
+        "loiKhachKhongCon": "Không chọn được khách này, chọn khách khác.",
+        "ghiChuLink": "Ghi chú / link",
+        "ghiChuPlaceholder": "Ghi chú, hoặc dán link duyệt (https://…) để lưu vào Link kết quả",
+        "them": "Thêm",
+        "khongGianKhach": "Đã chọn Khách · Nhãn nên việc lưu vào Không gian Khách hàng.",
+        "khongGianKhachNgan": "Khách hàng",
+        "daTaoViecMa": "Đã tạo việc {code}.",
+        "daTaoGiaoCho": "Đã tạo, giao cho {name}."
+      },
+      "myWorkBlocks": {
+        "nhomTheo": "Nhóm theo",
+        "kieu": {
+          "space": "Khối",
+          "pic": "PIC",
+          "client": "Brand/Client"
+        },
+        "chuaGiao": "Chưa giao",
+        "chuaGanKhach": "Chưa gắn khách",
+        "tenBan": "{name} (bạn)",
+        "daXongTong": "Đã xong {done} trên {total} việc",
+        "quaHan": "{count} quá hạn",
+        "thuGon": "Thu gọn {name}",
+        "moRong": "Mở {name}"
       }
     },
     "notifications": {
@@ -9790,7 +10021,10 @@
           "planState": "Duyệt việc",
           "repoKeys": "Kho mã",
           "release": "Phát hành",
-          "viaClaude": "Thao tác qua Claude"
+          "viaClaude": "Thao tác qua Claude",
+          "waitingFor": "Đang chờ ai",
+          "waitingWhat": "Chờ gì",
+          "waitingFollowUpDate": "Ngày follow-up"
         }
       },
       "workItemHumanStep": {
@@ -13100,6 +13334,48 @@
         "finance": "Thay đổi chỉ áp dụng cho bảng Working File của Tài chính.",
         "hr": "Thay đổi chỉ áp dụng cho bảng Working File của Nhân sự."
       }
+    },
+    "taskRow": {
+      "danhSachViec": "Danh sách việc",
+      "thaoTac": "Thao tác: {title}",
+      "sua": "Sửa",
+      "daLuuTru": "Đã lưu trữ",
+      "hienDaLuuTru": "Hiện việc đã lưu trữ",
+      "chuaGiao": "Chưa giao",
+      "doiNLan": "dời {count} lần",
+      "doiNLanGoiY": "Việc chưa xong nên Ngày làm đã tự dời sang ngày mới {count} lần (Hạn chót không đổi)"
+    },
+    "workWaiting": {
+      "tieuDe": "Đang chờ",
+      "dangChoAi": "Đang chờ ai",
+      "dangChoAiGoiY": "Chọn người trong OS hoặc gõ tên (khách, PMAX…)",
+      "nguoiTrongOs": "Người trong OS",
+      "tenGoTay": "Tên gõ tay — người ngoài OS",
+      "boNguoi": "Bỏ người được chờ",
+      "choGi": "Chờ gì",
+      "choGiGoiY": "Vd: gửi báo giá, duyệt hợp đồng",
+      "ngayFollowUp": "Ngày follow-up",
+      "chonNgay": "ngày/tháng/năm",
+      "xoaNgay": "Bỏ ngày follow-up",
+      "tenQuaDai": "Tên tối đa {max} ký tự",
+      "choGiQuaDai": "Chờ gì tối đa {max} ký tự",
+      "demKyTu": "{count}/{max}",
+      "choTen": "Chờ: {name}",
+      "dangCho": "Đang chờ",
+      "followUp": "Follow-up",
+      "choGiHint": "Chờ gì: {what}",
+      "ngayFollowUpHint": "Ngày follow-up: {date}",
+      "quaNgayFollowUp": "Quá ngày follow-up {date}",
+      "daNhan": "Đã nhận",
+      "luu": "Lưu",
+      "huy": "Huỷ",
+      "daLuuCho": "Đã lưu trạng thái chờ",
+      "daXoaCho": "Đã xoá trạng thái chờ",
+      "daNhanXong": "Đã nhận — đã xoá trạng thái chờ",
+      "chuaLuuDuoc": "Chưa lưu được, thử lại",
+      "locChoNguoiKhac": "Chờ người khác",
+      "locChoNguoiKhacHint": "Chỉ hiện việc đang chờ người khác",
+      "chipChoNguoiKhac": "Chờ người khác"
     }
   },
   "hooks": {
@@ -13987,6 +14263,7 @@
         "hr_manage": "Quản lý nhân sự: thêm / sửa hồ sơ NV, xem thông tin cá nhân & hợp đồng, NV nghỉ việc, xuất Excel, danh mục",
         "hr_salary": "Xem / sửa lương, phụ cấp, thuế & bảo hiểm của NV, xuất Excel kèm lương (Quản trị không tự có — phải gán vai trò)",
         "ceo_view": "Xem Tổng quan CEO (thấy menu, mở trang, danh sách chung, xuất CSV)",
+        "ceo_radar": "Xem / sửa tab Mục tiêu kinh doanh của Tổng quan CEO: doanh thu, khách theo hạng, dòng tiền, kịch bản và cài đặt (chỉ CEO V6.3, quản trị hệ thống không tự có)",
         "finance_view": "Xem Tài chính: thấy mục 05, mở trang Tài chính, xem số tiền, công nợ, chi tiết",
         "finance_manage": "Quản lý Tài chính: tạo / sửa / xoá hợp đồng, hóa đơn, chặng thu, khoản chi, giao dịch NH, nhà cung cấp; chốt / mở kỳ (có luôn quyền Xem)",
         "finance_recon_view": "Xem Đối soát ngân hàng và Công nợ AR / AP: thấy 2 tab này ở trang Tài chính, gọi API của 2 tab",
@@ -15850,6 +16127,11 @@
     "workingLinkCotThuTuSai": "Thứ tự cột không khớp — tải lại trang",
     "workingFileKhongCoQuyen": "Chỉ CEO và vai Tài chính & Nhân sự xem được Working File",
     "workingFileKhongTimThay": "Không tìm thấy file này — tải lại trang",
-    "workingFileKhongDuocXoa": "Chỉ CEO hoặc người thêm xoá được file này"
+    "workingFileKhongDuocXoa": "Chỉ CEO hoặc người thêm xoá được file này",
+    "waitingTenQuaDai": "Tên người được chờ tối đa 100 ký tự",
+    "waitingChoGiQuaDai": "Chờ gì tối đa 200 ký tự",
+    "waitingNgayKhongHopLe": "Ngày follow-up không hợp lệ",
+    "waitingKhongThayNguoi": "Không tìm thấy người được chờ — chọn lại",
+    "waitingEpicChuaDung": "Nhóm việc chưa dùng được Đang chờ"
   }
 }

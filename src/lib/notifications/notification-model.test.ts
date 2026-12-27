@@ -279,3 +279,8 @@ test("OGS-291: chuông, trang, API, cột Việc của tôi vẫn đọc qua 1 h
   assert.match(read("src/app/(dashboard)/notifications/error.tsx"), /onRetry/);
   assert.match(read("src/app/(dashboard)/notifications/loading.tsx"), /onRetry/);
 });
+
+test("OGS-311: follow-up việc đang chờ thuộc nhóm due (ngoài bảng file SQL OGS-180)", () => {
+  assert.equal(notificationGroupOf("waiting_follow_up"), "due");
+  assert.equal(DUE_TYPES.includes("waiting_follow_up"), false);
+});

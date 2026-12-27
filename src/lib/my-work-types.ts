@@ -3,6 +3,7 @@ import type { Ymd } from "@/lib/calendar-time";
 import type { CalendarChecklistCount, CalendarPerson, CalendarWorkItemType } from "@/lib/time-block-types";
 import type { WorkStageView } from "@/lib/work-stage-model";
 import type { MyWorkSpaceRow } from "@/lib/my-work-space-model";
+import type { WorkWaiting } from "@/lib/work-waiting-model";
 
 // Kiểu dữ liệu trang "Việc của tôi" (/my-tasks) — server loader (src/lib/my-work.ts) ↔ UI (src/components/my-tasks).
 // Module THUẦN (chỉ kiểu): client import được. Thời gian theo phút, tính từ khối thời gian trên Calendar của space
@@ -72,6 +73,13 @@ interface MyWorkBase {
   deadlineTime?: string | null;
   /** `deadline` là hạn của việc cha (subtask chưa đặt hạn riêng). */
   deadlineFromParent: boolean;
+  /**
+   * OGS-312: "Ngày làm" "YYYY-MM-DD" của chính việc / việc con (không mượn việc cha) — null / thiếu = chưa đặt. Việc chưa xong có Ngày làm cũ
+   * được tự dời sang hôm nay (lib/work-rollover-model.ts — effectiveWorkDate / workDayGroup).
+   */
+  startDate?: Ymd | null;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm — nhãn "dời N lần" khi ≥ 1. Thiếu = 0. */
+  rolloverCount?: number;
   /** Ước lượng (giờ) — null = chưa ước lượng. */
   estimate: number | null;
   /** Phút đã làm (work item: gồm khối gắn subtask của nó, như chi tiết việc trên Calendar). */
@@ -91,6 +99,8 @@ interface MyWorkBase {
   project: MyWorkNamed | null;
   /** Khách hàng (WorkItem.customer; subtask: của việc cha). */
   customer: MyWorkCustomer | null;
+  /** OGS-309: Nhãn hàng (WorkItem.brand; subtask: của việc cha). null / thiếu = chưa gắn nhãn. */
+  brand?: MyWorkNamed | null;
   /** Người được giao. */
   assignee: MyWorkNamed | null;
   /** Không gian (workspace — OGS-171) của việc; subtask theo việc cha. null / thiếu = chưa gán. */
@@ -108,6 +118,11 @@ interface MyWorkBase {
    * người khác"; Epic không. Chỉ là cờ giao diện: máy chủ vẫn kiểm theo luật xoá hiện tại (work-item-delete.ts / deleteSubItem).
    */
   canDelete?: boolean;
+  /**
+   * OGS-311: "Đang chờ" — đang chờ ai, chờ gì, ngày follow-up (luật: src/lib/work-waiting-model.ts). null / thiếu = không chờ. Chỉ work
+   * item (subtask chưa có).
+   */
+  waiting?: WorkWaiting | null;
 }
 
 export interface MyWorkItemEntry extends MyWorkBase {
@@ -172,6 +187,8 @@ export interface MyWorkAiEntry {
 export interface MyWorkData {
   /** Phạm vi đã tải. */
   scope: MyWorkScope;
+  /** OGS-309: id người xem — Nhóm theo PIC xếp khối của người xem đầu tiên. Thiếu (dữ liệu cũ) = không ưu tiên ai. */
+  viewerId?: string;
   /** Hôm nay theo giờ VN. */
   today: Ymd;
   /** Thứ Hai đầu tuần này (giờ VN). */

@@ -34,6 +34,8 @@ import { WorkItemCodeReview } from "@/components/spaces/work-item-code-review";
 import { WorkItemHumanStep } from "@/components/spaces/work-item-human-step";
 import { AiPipelineChip } from "@/components/spaces/ai-pipeline-chip";
 import { WorkItemRiskFlag } from "@/components/spaces/work-item-risk-flag";
+import { WaitingSection } from "@/components/work-waiting/waiting-section";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import { usesRiskFlag, type RiskFlagChange } from "@/lib/work-item-risk-model";
 import { historyDisplayValue, historyFieldKey } from "@/lib/work-item-history-model";
 
@@ -91,6 +93,7 @@ import type { WorkItemCompactContext } from "@/actions/work-items";
 import { HrFinFieldsSection } from "@/components/hr-fin/hr-fin-fields-section";
 import { SensitiveNumberWarning } from "@/components/hr-fin/sensitive-number-warning";
 import { isHrFinSpaceType, workStatusNamespace } from "@/lib/hr-fin/hr-fin-model";
+import { RolloverBadge } from "@/components/task-row/rollover-badge";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
 interface WorkItemType { id: string; name: string; icon: string; color: string }
@@ -109,6 +112,14 @@ interface Story extends TaskExtraValues {
   /** Mô tả rủi ro (EXC-1786) — null = chưa ghi (việc cũ gắn cờ từ bản 1). */
   riskNote?: string | null;
   deadline: Date | string | null;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm (startDate) — nhãn "dời N lần" cạnh ô Ngày làm khi ≥ 1. */
+  rolloverCount?: number;
+  /** OGS-311: "Đang chờ" (getWorkItem) — thiếu = không chờ. */
+  waitingForUserId?: string | null;
+  waitingForName?: string | null;
+  waitingWhat?: string | null;
+  waitingFollowUpDate?: Date | string | null;
+  waitingForUser?: { id: string; name: string } | null;
   /** Hạn có giờ (OGS-61) — có thì ô Hạn hiện cả giờ (OGS-152). */
   deadlineAt?: Date | string | null;
   parent: { id: string; title: string; product?: { id: string; name: string } | null } | null;
@@ -217,6 +228,13 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   });
   const inDelivery = intakeCtl.intake === "ACCEPTED";
   const [status, setStatus] = useState(item.status);
+  // OGS-314: máy chủ trả trạng thái mới (router.refresh khi việc đổi ở máy khác / quay lại tab) → ô Trạng thái theo (mẫu "adjust state on
+  // prop change" — chỉ khi trạng thái của máy chủ đổi, không đè lựa chọn đang lưu).
+  const [serverStatus, setServerStatus] = useState(item.status);
+  if (serverStatus !== item.status) {
+    setServerStatus(item.status);
+    setStatus(item.status);
+  }
   const [reporterId, setReporterId] = useState(item.reporter?.id ?? "");
   const [releaseId, setReleaseId] = useState(item.release?.id ?? "");
 
@@ -701,6 +719,13 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       {/* === OGS-66: mốc (Epic thuộc dự án) — Bàn giao + Khách nghiệm thu + nút Tạo việc cho Finance === */}
       {isEpicItem && <MilestoneSections key={`milestone:${item.id}`} epicId={item.id} />}
 
+      {/* === OGS-311: Đang chờ (ai / chờ gì / ngày follow-up) + nút Đã nhận — Task / Story / việc thường (không Epic, không Deal) === */}
+      {showPlan && (
+        <Section>
+          <WaitingSection workItemId={item.id} status={status as WorkItemStatus} waiting={waitingOfRow(item)} canEdit={canEditItem} onChanged={() => router.refresh()} />
+        </Section>
+      )}
+
       {/* === OGS-35: người phối hợp / người duyệt / link đầu vào – kết quả / nhắc việc / lý do bị chặn (Story / Task / Bug) === */}
       {showPlan && !compact && taskExtra}
       <BlockedReasonDialog open={blockedDialog} initialReason={item.blockedReason ?? ""} onCancel={() => setBlockedDialog(false)} onConfirm={saveBlocked} />
@@ -1021,8 +1046,12 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
     "sys:startDate": {
       label: tr("startDate"),
       render: () => (
-        <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-          className="h-9 text-[13px]" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+            className="h-9 text-[13px]" />
+          {/* OGS-312: việc chưa xong đã tự dời Ngày làm N lần. */}
+          <RolloverBadge count={item.rolloverCount} />
+        </div>
       ),
       hasValue: () => !!startDate,
     },

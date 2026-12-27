@@ -1,35 +1,50 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import { ExternalLink, Info, LoaderCircle } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Building2, CalendarDays, ChevronDown, Flag, LoaderCircle, MoreHorizontal, NotebookPen, Plus, UserRound } from "lucide-react";
+import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { CustomSelect } from "@/components/custom-select";
+import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { actionErrorMessage } from "@/lib/action-error";
-import { getTaskCreateSetup } from "@/actions/quick-create";
-import { quickCreateMyTask } from "@/actions/my-task-quick";
+import { getTaskCreateSetup, listQuickCreateSpaceOptions } from "@/actions/quick-create";
+import { listQuickClients, quickCreateMyTask, type QuickCreatedTask } from "@/actions/my-task-quick";
 import type { Ymd } from "@/lib/calendar-time";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { PLAN_PRIORITIES, PLAN_PRIORITY_VALUE, type PlanPriority } from "@/lib/my-work-plan-model";
 import { spaceColor } from "@/lib/my-work-space-model";
 import {
   QUICK_NOTE_MAX,
+  defaultQuickClient,
   defaultQuickSpaceValue,
+  parseQuickClientValue,
+  quickAssigneeValue,
+  quickClientError,
+  quickClientOptions,
+  quickClientValue,
+  quickClientsAllowed,
+  quickCreatedNotice,
   quickSpaceOptions,
+  quickTarget,
+  quickTargetSpaceId,
+  type QuickClient,
+  type QuickClientPick,
+  type QuickClientProblem,
   type QuickSpaceHint,
   type QuickSpaceOption,
 } from "@/lib/my-task-quick-model";
 import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
-import { QUICK_INPUT, QUICK_LABEL, QUICK_PRIMARY, QUICK_SECONDARY, QuickSheetShell } from "./my-task-quick-sheet";
+import { QUICK_INPUT, QUICK_PRIMARY, QUICK_SECONDARY, QuickSheetShell } from "./my-task-quick-sheet";
 import { SpaceDot } from "./my-work-spaces";
 
-// OGS-189 — form "Việc mới" của màn Việc của tôi (nút "+ Việc mới" ở đầu màn và nút + của nhóm Không gian). Gồm Tên (bắt buộc), Không gian
-// (chỉ Không gian vai trò được tạo — getTaskCreateSetup, OGS-171; mặc định Không gian của nhóm → Không gian đang lọc), Ngày (mặc định
-// ngày đang xem → hạn), Ưu tiên (mặc định P1), Ghi chú. Người làm = người tạo (máy chủ đặt). Lưu qua hàm tạo lõi + khoá chống trùng
-// của 1 lần mở form (bấm Lưu 2 lần chỉ ra 1 việc). Không gian khách (cần Khách + Nhãn) → ghi chú + "Mở form đầy đủ" (form Tạo việc
-// OGS-171, điền sẵn khách) — kiểm theo lựa chọn hiện tại nên đổi ô Không gian cũng áp dụng.
-
-type Setup = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; options: QuickSpaceOption[] };
+// OGS-313 — Quick Add của Việc của tôi (thay form "Việc mới" của OGS-189). Component TỰ ĐỨNG: chỉ nhận props (gợi ý nơi lưu, ngày mặc
+// định, onCreated), không đọc state của màn — trang mới OGS-318 đặt thẳng vào là dùng được.
+//  - QuickAddBar: máy tính, 1 dòng ở đầu màn. Gõ tên → Enter là tạo; PIC / Khách · Nhãn / Ngày / Ưu tiên / Ghi chú là nút nhỏ có biểu
+//    tượng, "Thêm" có ô Không gian.
+//  - QuickAddSheet: form gọn 1 màn (điện thoại: tấm từ dưới lên, vừa vùng nhìn thấy khi bàn phím mở; máy tính: hộp nổi — nút + của nhóm
+//    Không gian, Không gian chọn sẵn).
+// Lưu qua quickCreateMyTask → hàm tạo lõi (quyền Không gian, Khách → Nhãn, PIC là thành viên nơi lưu, luồng duyệt, khoá chống trùng của
+// lần gửi). Luật thuần: src/lib/my-task-quick-model.ts.
 
 const PRIORITY_KEY: Record<PlanPriority, string> = { P0: "uuTienP0", P1: "uuTienP1", P2: "uuTienP2" };
 
@@ -37,116 +52,445 @@ function newIdempotencyKey(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `mt-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export interface QuickCreateHint extends QuickSpaceHint {
-  /** Khách có lựa chọn riêng trong ô Không gian (nhóm khách bấm +, ô lọc đang chọn 1 khách). */
-  customers: readonly { id: string; name: string; code?: string | null }[];
+/** Props dùng chung của Quick Add (bản 1 dòng + bản form gọn). */
+export interface QuickAddProps {
+  /** Gợi ý nơi lưu: Không gian của nhóm bấm + / đang lọc (khoá khách "client:<id>" → chọn sẵn khách). */
+  hint?: QuickSpaceHint;
+  /** Ngày mặc định (lưu thành hạn) — thường là ngày đang xem. null = không đặt hạn. */
+  defaultDate: Ymd | null;
+  /** Tạo xong (đã báo "Đã tạo…") — màn cha nạp lại danh sách. */
+  onCreated?: (task: QuickCreatedTask) => void;
 }
 
-export function MyTaskQuickCreate({
-  mobile,
-  hint,
-  defaultDate,
-  onClose,
-  onCreated,
-  onOpenFull,
-}: {
-  mobile: boolean;
-  hint: QuickCreateHint;
-  defaultDate: Ymd;
-  onClose: () => void;
-  onCreated: () => void;
-  /** Không gian khách → form Tạo việc đầy đủ (OGS-171), điền sẵn khách. */
-  onOpenFull: (prefill: { area: "CLIENTS"; customerId?: string }) => void;
-}) {
+type Setup =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; spaces: QuickSpaceOption[]; clientsAllowed: boolean; clients: QuickClient[] };
+
+interface Member {
+  id: string;
+  name: string;
+}
+
+/** Thành viên nơi lưu (PIC) theo space — nạp 1 lần / space trong 1 lần mở. */
+type Members = { spaceId: string | null; viewerId: string | null; list: Member[] | null };
+
+/** Lựa chọn người dùng đã đổi (chưa đổi → lấy mặc định theo props). */
+interface Draft {
+  title: string;
+  note: string;
+  spaceValue?: string;
+  client?: QuickClientPick | null;
+  assignee?: string;
+  date?: string;
+  priority?: PlanPriority;
+}
+
+const EMPTY_DRAFT: Draft = { title: "", note: "" };
+
+/** Trạng thái + thao tác của 1 Quick Add (dùng chung bản 1 dòng / form gọn). */
+function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: () => void) {
   const t = useTranslations("components.myTasks.myTaskQuick");
-  const tWs = useTranslations("common.workWorkspace");
-  const tArea = useTranslations("common.workArea");
-  const ids = { title: useId(), space: useId(), date: useId(), priority: useId(), note: useId() };
-  const titleRef = useRef<HTMLInputElement>(null);
-  const savingRef = useRef(false);
   const [setup, setSetup] = useState<Setup>({ status: "loading" });
-  const [spaceValue, setSpaceValue] = useState("");
-  const [title, setTitle] = useState("");
-  const [titleError, setTitleError] = useState<string | null>(null);
-  const [date, setDate] = useState<string>(defaultDate);
-  const [priority, setPriority] = useState<PlanPriority>("P1");
-  const [note, setNote] = useState("");
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const [members, setMembers] = useState<Members>({ spaceId: null, viewerId: null, list: null });
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [clientTouched, setClientTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [idempotencyKey] = useState(newIdempotencyKey);
+  // Khoá chống trùng của bản nháp đang gửi: lỗi → gửi lại cùng khoá; tạo xong → khoá mới.
+  const keyRef = useRef<string>("");
+  if (!keyRef.current) keyRef.current = newIdempotencyKey();
+  const membersCache = useRef(new Map<string, { viewerId: string; list: Member[] }>());
 
   useEffect(() => {
     let alive = true;
     getTaskCreateSetup()
-      .then(({ areas }) => {
-        if (!alive) return;
-        const options = quickSpaceOptions(
-          areas.map((a) => ({ area: a.area, spaces: a.spaces.map((s) => ({ id: s.id, name: s.name, key: s.key })) })),
-          hint.customers,
-        );
-        setSetup({ status: "ready", options });
-        setSpaceValue(defaultQuickSpaceValue(options, hint));
+      .then(async ({ areas }) => {
+        const setupAreas = areas.map((a) => ({ area: a.area, spaces: a.spaces.map((s) => ({ id: s.id, name: s.name, key: s.key })) }));
+        const clientsAllowed = quickClientsAllowed(setupAreas);
+        const clients = clientsAllowed ? await listQuickClients() : [];
+        if (alive) setSetup({ status: "ready", spaces: quickSpaceOptions(setupAreas), clientsAllowed: clientsAllowed && clients.length > 0, clients });
       })
       .catch((err: unknown) => alive && setSetup({ status: "error", message: actionErrorMessage(err, t("khongTaiDuocKhongGian")) }));
     return () => {
       alive = false;
     };
-    // Nạp 1 lần khi mở form.
+    // Nạp 1 lần khi gắn vào màn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const options = useMemo(() => (setup.status === "ready" ? setup.options : []), [setup]);
-  const selected = options.find((o) => o.value === spaceValue) ?? null;
-  const labelOf = (o: QuickSpaceOption): string => {
-    if (o.customer) return `${tWs("client")} · ${o.customer.name}`;
-    if (o.area === "CLIENTS") return tWs("client");
-    if (!o.spaceId) return tArea(o.area);
-    const base = tWs(o.spaceKey as WorkWorkspaceValue);
-    return o.spaceName ? `${base} · ${o.spaceName}` : base;
-  };
-  const selectOptions = options.map((o) => ({
-    value: o.value,
-    label: labelOf(o),
-    leading: <SpaceDot color={spaceColor(o.spaceKey, o.customer ? (hint.customers.find((c) => c.id === o.customer?.id) ?? o.customer) : null)} />,
-  }));
-  const needsFull = selected?.needsFullForm === true;
-  const busy = saving;
+  const ready = setup.status === "ready" ? setup : null;
+  const spaces = useMemo(() => ready?.spaces ?? [], [ready]);
+  const clients = useMemo(() => ready?.clients ?? [], [ready]);
+  const hintKey = `${hint?.groupKey ?? ""}|${hint?.spaceId ?? ""}|${hint?.selectedKey ?? ""}`;
+  // Mặc định theo props (đổi bộ lọc / ngày đang xem → mặc định đổi theo, trừ ô người dùng đã tự chọn).
+  const defaults = useMemo(
+    () => ({
+      spaceValue: defaultQuickSpaceValue(spaces, hint),
+      client: defaultQuickClient(clients, hint),
+    }),
+    // hint là object mới mỗi lần vẽ — so theo nội dung.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [spaces, clients, hintKey],
+  );
+  const spaceValue = draft.spaceValue ?? defaults.spaceValue;
+  const space = spaces.find((o) => o.value === spaceValue) ?? null;
+  const client = draft.client !== undefined ? draft.client : defaults.client;
+  const date = draft.date ?? defaultDate ?? "";
+  const priority = draft.priority ?? "P1";
+  const target = quickTarget({ clients, client, space });
+  const targetSpaceId = quickTargetSpaceId(target);
+  const memberList = members.spaceId === targetSpaceId ? members.list : null;
+  const assignee = quickAssigneeValue(draft.assignee ?? "", targetSpaceId ? memberList : []);
+  const clientProblem: QuickClientProblem | null = quickClientError(clients, client);
 
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (savingRef.current || !selected || needsFull) return;
-    if (!title.trim()) {
-      setTitleError(t("nhapTenViec"));
-      titleRef.current?.focus();
+  // PIC = thành viên nơi lưu: nạp khi nơi lưu đổi (space chưa có → chỉ chọn được mình).
+  useEffect(() => {
+    if (!targetSpaceId) return;
+    const cached = membersCache.current.get(targetSpaceId);
+    if (cached) {
+      setMembers({ spaceId: targetSpaceId, ...cached });
       return;
+    }
+    let alive = true;
+    listQuickCreateSpaceOptions(targetSpaceId)
+      .then((res) => {
+        const list = res.members.filter((m) => !m.isAgent).map((m) => ({ id: m.id, name: m.name }));
+        const entry = { viewerId: res.viewerId ?? "", list };
+        membersCache.current.set(targetSpaceId, entry);
+        if (alive) setMembers({ spaceId: targetSpaceId, ...entry });
+      })
+      .catch(() => {
+        // Không nạp được thành viên → chỉ chọn được mình (máy chủ vẫn kiểm khi lưu).
+        if (alive) setMembers({ spaceId: targetSpaceId, viewerId: null, list: [] });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [targetSpaceId]);
+
+  const viewerId = members.spaceId === targetSpaceId ? members.viewerId : null;
+  const others = (memberList ?? []).filter((m) => m.id !== viewerId);
+  const assigneeName = assignee ? (others.find((m) => m.id === assignee)?.name ?? null) : null;
+
+  const set = useCallback((patch: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...patch }));
+    setError(null);
+  }, []);
+  const setTitle = useCallback((title: string) => {
+    setDraft((d) => ({ ...d, title }));
+    setTitleError(null);
+    setError(null);
+  }, []);
+  const setClient = useCallback((pick: QuickClientPick | null) => {
+    setDraft((d) => ({ ...d, client: pick }));
+    setClientTouched(true);
+    setError(null);
+  }, []);
+
+  /** Gửi. Trả true khi tạo xong (bản 1 dòng giữ tiêu điểm ở ô tên). */
+  const submit = async (e?: FormEvent): Promise<boolean> => {
+    e?.preventDefault();
+    if (savingRef.current || !ready) return false;
+    if (!draft.title.trim()) {
+      setTitleError(t("nhapTenViec"));
+      return false;
+    }
+    if (clientProblem) {
+      setClientTouched(true);
+      return false;
+    }
+    if (!target) {
+      setError(t("chuaCoKhongGian"));
+      return false;
     }
     savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
-      await quickCreateMyTask({
-        area: selected.area,
-        spaceId: selected.spaceId ?? undefined,
-        title: title.trim(),
-        note: note.trim() || undefined,
+      const created = await quickCreateMyTask({
+        area: target.area,
+        ...(target.spaceId ? { spaceId: target.spaceId } : {}),
+        ...(target.area === "CLIENTS" ? { customerId: target.customerId, ...(target.brandId ? { brandId: target.brandId } : {}) } : {}),
+        ...(assignee ? { assigneeId: assignee } : {}),
+        title: draft.title.trim(),
+        note: draft.note.trim() || undefined,
         priority: PLAN_PRIORITY_VALUE[priority],
         deadline: date || undefined,
-        idempotencyKey,
+        idempotencyKey: keyRef.current,
       });
-      onCreated();
-      onClose();
+      const notice = quickCreatedNotice({ viewerId, assigneeId: created.mine ? null : (created.assignee?.id ?? null), assigneeName: created.assignee?.name ?? null });
+      toast.success(notice.kind === "mine" ? t("daTaoViecMa", { code: created.code }) : t("daTaoGiaoCho", { name: notice.name }));
+      // Xoá trống để nhập việc tiếp + khoá chống trùng mới.
+      keyRef.current = newIdempotencyKey();
+      setDraft(EMPTY_DRAFT);
+      setClientTouched(false);
+      setTitleError(null);
+      onCreated?.(created);
+      onDone?.();
+      return true;
     } catch (err) {
-      // Giữ dữ liệu đã nhập; bấm lại dùng cùng khoá chống trùng.
+      // Giữ chữ đã nhập; gửi lại dùng cùng khoá chống trùng.
       setError(actionErrorMessage(err, t("chuaTaoDuoc")));
-      setSaving(false);
+      return false;
+    } finally {
       savingRef.current = false;
+      setSaving(false);
     }
   };
 
-  const formId = `${ids.title}-form`;
+  return {
+    t,
+    setup,
+    ready,
+    spaces,
+    clients,
+    draft,
+    set,
+    setTitle,
+    setClient,
+    spaceValue,
+    space,
+    client,
+    clientProblem: clientTouched ? clientProblem : null,
+    date,
+    priority,
+    target,
+    assignee,
+    assigneeName,
+    others,
+    membersLoading: !!targetSpaceId && memberList === null,
+    saving,
+    titleError,
+    error,
+    submit,
+  };
+}
+
+type QuickAdd = ReturnType<typeof useQuickAdd>;
+
+// ---------- Ô chọn dùng chung ----------
+
+const CHIP =
+  "inline-flex h-8 max-w-[180px] shrink-0 items-center gap-1 rounded-md border px-2 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60";
+const CHIP_IDLE = "border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900";
+const CHIP_SET = "border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100";
+const CHIP_ERROR = "border-red-300 bg-red-50 text-red-700";
+const FIELD_TRIGGER = cn(QUICK_INPUT, "flex items-center gap-1.5 text-left");
+
+function ChipText({ icon, text, chevron }: { icon: ReactNode; text: ReactNode; chevron?: boolean }) {
+  return (
+    <>
+      <span aria-hidden className="shrink-0">
+        {icon}
+      </span>
+      <span className="min-w-0 truncate">{text}</span>
+      {chevron && <ChevronDown size={14} aria-hidden className="ml-auto shrink-0 text-slate-400" />}
+    </>
+  );
+}
+
+function useQuickOptions(q: QuickAdd) {
+  const tWs = useTranslations("common.workWorkspace");
+  const tArea = useTranslations("common.workArea");
+  const { t } = q;
+  const spaceLabel = (o: QuickSpaceOption): string => {
+    if (!o.spaceId) return tArea(o.area);
+    const base = tWs(o.spaceKey as WorkWorkspaceValue);
+    return o.spaceName ? `${base} · ${o.spaceName}` : base;
+  };
+  const spaceOptions: CustomSelectOption[] = q.spaces.map((o) => ({ value: o.value, label: spaceLabel(o), leading: <SpaceDot color={spaceColor(o.spaceKey, null)} /> }));
+  const picOptions: CustomSelectOption[] = [{ value: "", label: t("minh") }, ...q.others.map((m) => ({ value: m.id, label: m.name }))];
+  const priorityOptions: CustomSelectOption[] = PLAN_PRIORITIES.map((p) => ({ value: p, label: t(PRIORITY_KEY[p]) }));
+  const rawClient = quickClientOptions(q.clients);
+  // Khách đã chọn mà chưa có nhãn → nhãn của khách đó lên đầu danh sách.
+  const pickedId = q.client && !q.client.brandId ? q.client.customerId : null;
+  const ordered = pickedId ? [...rawClient.filter((o) => o.value.startsWith(`${pickedId}|`)), ...rawClient.filter((o) => !o.value.startsWith(`${pickedId}|`))] : rawClient;
+  const clientOptions: CustomSelectOption[] = [
+    { value: "", label: t("khongGanKhach") },
+    ...ordered.map((o) => ({ value: o.value, label: `${o.customer} · ${o.brand ?? t("chuaCoNhan")}`, keywords: o.keywords, disabled: o.disabled })),
+  ];
+  const clientObj = q.client ? q.clients.find((c) => c.id === q.client?.customerId) : undefined;
+  const brandName = clientObj && q.client?.brandId ? (clientObj.brands.find((b) => b.id === q.client?.brandId)?.name ?? null) : null;
+  const clientText = clientObj ? `${clientObj.name} · ${brandName ?? t("chonNhan")}` : t("khachNhan");
+  const picText = q.assignee ? (q.assigneeName ?? "…") : t("minh");
+  const clientErrorText = q.clientProblem ? t(q.clientProblem === "brandRequired" ? "loiChonNhan" : q.clientProblem === "noBrand" ? "loiKhachChuaCoNhan" : "loiKhachKhongCon") : null;
+  return { spaceOptions, picOptions, priorityOptions, clientOptions, clientText, picText, clientErrorText, spaceLabel };
+}
+
+// ---------- Bản 1 dòng (máy tính) ----------
+
+/** Ô Quick Add 1 dòng ở đầu màn (máy tính). Gõ tên → Enter là tạo; các ô khác lấy mặc định. */
+export function QuickAddBar(props: QuickAddProps & { className?: string }) {
+  const q = useQuickAdd(props);
+  const { t } = q;
+  const o = useQuickOptions(q);
+  const titleRef = useRef<HTMLInputElement>(null);
+  const ids = { title: useId(), note: useId(), error: useId() };
+  const [extra, setExtra] = useState<{ note: boolean; more: boolean }>({ note: false, more: false });
+  const busy = q.saving;
+  const ready = q.ready !== null;
+
+  const onSubmit = async (e: FormEvent) => {
+    const ok = await q.submit(e);
+    if (ok) setExtra({ note: false, more: false });
+    titleRef.current?.focus();
+  };
+
+  const fieldError = q.titleError ?? o.clientErrorText;
+  return (
+    <form onSubmit={(e) => void onSubmit(e)} noValidate className={cn("rounded-xl border border-slate-200 bg-white shadow-sm", props.className)} data-quick-add="bar" aria-busy={busy}>
+      <div className="flex min-w-0 items-center gap-1 px-2 py-1.5">
+        <Plus size={16} aria-hidden className="ml-1 shrink-0 text-slate-400" />
+        <input
+          id={ids.title}
+          ref={titleRef}
+          value={q.draft.title}
+          maxLength={WORK_ITEM_TITLE_MAX}
+          onChange={(e) => q.setTitle(e.target.value)}
+          readOnly={busy}
+          placeholder={t("quickAddPlaceholder")}
+          aria-label={t("tenViec")}
+          aria-invalid={q.titleError ? true : undefined}
+          aria-describedby={fieldError || q.error ? ids.error : undefined}
+          className="h-9 min-w-[160px] flex-1 border-0 bg-transparent px-1.5 text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none"
+          data-quick-add-title
+        />
+        {ready && (
+          <div className="flex min-w-0 shrink items-center gap-0.5 overflow-x-auto">
+            <CustomSelect
+              value={q.assignee}
+              onChange={(v) => q.set({ assignee: v })}
+              options={q.membersLoading ? [{ value: "", label: t("minh") }] : o.picOptions}
+              disabled={busy}
+              alwaysSearchable
+              aria-label={t("picLabel", { name: o.picText })}
+              triggerContent={<ChipText icon={<UserRound size={14} />} text={o.picText} />}
+              triggerClassName={cn(CHIP, q.assignee ? CHIP_SET : CHIP_IDLE)}
+              menuMinWidth={240}
+            />
+            {q.ready?.clientsAllowed && (
+              <CustomSelect
+                value={quickClientValue(q.client)}
+                onChange={(v) => q.setClient(parseQuickClientValue(v))}
+                options={o.clientOptions}
+                disabled={busy}
+                alwaysSearchable
+                aria-label={o.clientText}
+                triggerContent={<ChipText icon={<Building2 size={14} />} text={o.clientText} />}
+                triggerClassName={cn(CHIP, o.clientErrorText ? CHIP_ERROR : q.client ? CHIP_SET : CHIP_IDLE)}
+                menuMinWidth={300}
+              />
+            )}
+            <label className={cn(CHIP, "relative cursor-pointer", q.date ? CHIP_SET : CHIP_IDLE)} title={t("ngay")}>
+              <CalendarDays size={14} aria-hidden className="shrink-0" />
+              <input
+                type="date"
+                value={q.date}
+                onChange={(e) => q.set({ date: e.target.value })}
+                disabled={busy}
+                aria-label={t("ngay")}
+                className="os-date-input w-[112px] min-w-0 cursor-pointer border-0 bg-transparent p-0 text-[12px] focus:outline-none"
+              />
+            </label>
+            <CustomSelect
+              value={q.priority}
+              onChange={(v) => q.set({ priority: v as PlanPriority })}
+              options={o.priorityOptions}
+              disabled={busy}
+              aria-label={`${t("uuTien")}: ${q.priority}`}
+              triggerContent={<ChipText icon={<Flag size={14} />} text={q.priority} />}
+              triggerClassName={cn(CHIP, q.priority !== "P1" ? CHIP_SET : CHIP_IDLE)}
+              menuMinWidth={180}
+            />
+            <button
+              type="button"
+              onClick={() => setExtra((x) => ({ ...x, note: !x.note }))}
+              aria-expanded={extra.note}
+              aria-controls={ids.note}
+              disabled={busy}
+              className={cn(CHIP, q.draft.note.trim() ? CHIP_SET : CHIP_IDLE)}
+              data-quick-add-note-toggle
+            >
+              <ChipText icon={<NotebookPen size={14} />} text={t("ghiChuLink")} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setExtra((x) => ({ ...x, more: !x.more }))}
+              aria-expanded={extra.more}
+              disabled={busy}
+              className={cn(CHIP, CHIP_IDLE)}
+              data-quick-add-more
+            >
+              <ChipText icon={<MoreHorizontal size={14} />} text={t("them")} />
+            </button>
+          </div>
+        )}
+        <button type="submit" disabled={busy || !ready} className={cn(QUICK_PRIMARY, "ml-1 shrink-0 px-3")} data-quick-add-submit>
+          {busy || q.setup.status === "loading" ? <LoaderCircle size={14} aria-hidden className="animate-spin" /> : null}
+          {t("tao")}
+        </button>
+      </div>
+      {(extra.note || extra.more) && ready && (
+        <div className="flex flex-wrap items-start gap-3 border-t border-slate-100 px-3 py-2">
+          {extra.note && (
+            <textarea
+              id={ids.note}
+              value={q.draft.note}
+              rows={2}
+              maxLength={QUICK_NOTE_MAX}
+              onChange={(e) => q.set({ note: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void onSubmit(e as unknown as FormEvent);
+              }}
+              readOnly={busy}
+              placeholder={t("ghiChuPlaceholder")}
+              aria-label={t("ghiChuLink")}
+              className={cn(QUICK_INPUT, "h-auto min-w-[260px] flex-1 py-2")}
+            />
+          )}
+          {extra.more && (
+            <div className="w-[260px] shrink-0">
+              <span className="mb-1 block text-[12px] font-semibold text-slate-600">{t("khongGian")}</span>
+              {q.target?.area === "CLIENTS" ? (
+                <p className="text-[12px] text-slate-600" data-quick-add-client-space>
+                  {t("khongGianKhach")}
+                </p>
+              ) : (
+                <CustomSelect value={q.spaceValue} onChange={(v) => q.set({ spaceValue: v })} options={o.spaceOptions} disabled={busy} size="sm" aria-label={t("khongGian")} />
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {(fieldError || q.error || q.setup.status === "error") && (
+        <p id={ids.error} role="alert" className="border-t border-slate-100 px-3 py-1.5 text-[12px] text-red-600" data-quick-add-error>
+          {fieldError ?? q.error ?? (q.setup.status === "error" ? q.setup.message : null)}
+        </p>
+      )}
+    </form>
+  );
+}
+
+// ---------- Bản form gọn (điện thoại + nút + của nhóm) ----------
+
+/** Form gọn 1 màn: điện thoại = tấm từ dưới lên (vừa vùng nhìn thấy khi bàn phím mở), máy tính = hộp nổi. */
+export function QuickAddSheet({ mobile, onClose, ...props }: QuickAddProps & { mobile: boolean; onClose: () => void }) {
+  const q = useQuickAdd(props, onClose);
+  const { t } = q;
+  const o = useQuickOptions(q);
+  const ids = { form: useId(), title: useId(), client: useId(), note: useId() };
+  const [more, setMore] = useState(false);
+  const busy = q.saving;
+  const ready = q.ready;
+  const spaceText = q.target?.area === "CLIENTS" ? t("khongGianKhachNgan") : q.space ? o.spaceLabel(q.space) : t("khongGian");
+
   return (
     <QuickSheetShell
       mobile={mobile}
+      fitKeyboard
       busy={busy}
       onClose={onClose}
       dataAttr="data-task-quick-create"
@@ -156,113 +500,128 @@ export function MyTaskQuickCreate({
           <button type="button" onClick={onClose} disabled={busy} className={QUICK_SECONDARY}>
             {t("dong")}
           </button>
-          <button type="submit" form={formId} disabled={busy || setup.status !== "ready" || !selected || needsFull} className={QUICK_PRIMARY} data-quick-create-save>
-            {saving && <LoaderCircle size={14} aria-hidden className="animate-spin" />}
-            {t("luu")}
+          <button type="submit" form={ids.form} disabled={busy || !ready} className={QUICK_PRIMARY} data-quick-create-save>
+            {busy && <LoaderCircle size={14} aria-hidden className="animate-spin" />}
+            {t("tao")}
           </button>
         </div>
       }
     >
-      {setup.status === "loading" ? (
+      {q.setup.status === "loading" ? (
         <p className="flex items-center gap-2 py-6 text-[13px] text-slate-500">
           <LoaderCircle size={14} aria-hidden className="animate-spin" /> {t("dangTaiKhongGian")}
         </p>
-      ) : setup.status === "error" ? (
+      ) : q.setup.status === "error" ? (
         <p role="alert" className="py-6 text-[13px] text-red-700">
-          {setup.message}
+          {q.setup.message}
         </p>
-      ) : options.length === 0 ? (
+      ) : q.spaces.length === 0 && !ready?.clientsAllowed ? (
         <p className="py-6 text-[13px] text-slate-600">{t("chuaCoKhongGian")}</p>
       ) : (
-        <form id={formId} onSubmit={(e) => void submit(e)} className="space-y-3.5" noValidate>
+        <form id={ids.form} onSubmit={(e) => void q.submit(e)} className="space-y-2.5" noValidate data-quick-add="form">
           <div>
-            <label htmlFor={ids.title} className={QUICK_LABEL}>
-              {t("tenViec")} <span className="text-red-600">*</span>
-            </label>
             <input
               id={ids.title}
-              ref={titleRef}
-              value={title}
+              value={q.draft.title}
               autoFocus={!mobile}
               maxLength={WORK_ITEM_TITLE_MAX}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                setTitleError(null);
-              }}
-              aria-invalid={titleError ? true : undefined}
-              aria-describedby={titleError ? `${ids.title}-err` : undefined}
-              disabled={busy}
+              onChange={(e) => q.setTitle(e.target.value)}
+              readOnly={busy}
+              placeholder={t("tenViecPlaceholder")}
+              aria-label={t("tenViec")}
+              aria-invalid={q.titleError ? true : undefined}
+              aria-describedby={q.titleError ? `${ids.title}-err` : undefined}
               className={QUICK_INPUT}
+              data-quick-add-title
             />
-            {titleError && (
+            {q.titleError && (
               <p id={`${ids.title}-err`} role="alert" className="mt-1 text-[12px] text-red-600">
-                {titleError}
+                {q.titleError}
               </p>
             )}
           </div>
-          <div>
-            <span id={ids.space} className={QUICK_LABEL}>
-              {t("khongGian")}
-            </span>
-            <CustomSelect aria-labelledby={ids.space} value={spaceValue} onChange={setSpaceValue} options={selectOptions} disabled={busy} />
+          <div className="grid grid-cols-2 gap-2">
+            <CustomSelect
+              value={q.assignee}
+              onChange={(v) => q.set({ assignee: v })}
+              options={q.membersLoading ? [{ value: "", label: t("minh") }] : o.picOptions}
+              disabled={busy}
+              alwaysSearchable
+              aria-label={t("picLabel", { name: o.picText })}
+              triggerContent={<ChipText icon={<UserRound size={15} className="text-slate-400" />} text={o.picText} chevron />}
+              triggerClassName={FIELD_TRIGGER}
+              menuMinWidth={240}
+            />
+            <CustomSelect
+              value={q.priority}
+              onChange={(v) => q.set({ priority: v as PlanPriority })}
+              options={o.priorityOptions}
+              disabled={busy}
+              aria-label={`${t("uuTien")}: ${q.priority}`}
+              triggerContent={<ChipText icon={<Flag size={15} className="text-slate-400" />} text={t(PRIORITY_KEY[q.priority])} chevron />}
+              triggerClassName={FIELD_TRIGGER}
+              menuMinWidth={180}
+            />
           </div>
-          {needsFull ? (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900" data-quick-full-form-note>
-              <p className="flex items-start gap-1.5">
-                <Info size={14} aria-hidden className="mt-0.5 shrink-0" />
-                <span>{t("khachCanFormDayDu")}</span>
-              </p>
-              <button
-                type="button"
-                onClick={() => onOpenFull({ area: "CLIENTS", ...(selected?.customer ? { customerId: selected.customer.id } : {}) })}
-                className={cn(QUICK_SECONDARY, "mt-2 w-full border-amber-300 min-[901px]:w-auto")}
-                data-quick-open-full
-              >
-                <ExternalLink size={14} aria-hidden />
-                {t("moFormDayDu")}
-              </button>
+          {ready?.clientsAllowed && (
+            <div>
+              <CustomSelect
+                value={quickClientValue(q.client)}
+                onChange={(v) => q.setClient(parseQuickClientValue(v))}
+                options={o.clientOptions}
+                disabled={busy}
+                alwaysSearchable
+                aria-label={o.clientText}
+                triggerContent={<ChipText icon={<Building2 size={15} className={o.clientErrorText ? "text-red-500" : "text-slate-400"} />} text={o.clientText} chevron />}
+                triggerClassName={cn(FIELD_TRIGGER, o.clientErrorText && "border-red-300", !q.client && "text-slate-500")}
+                menuMinWidth={280}
+              />
+              {o.clientErrorText && (
+                <p id={ids.client} role="alert" className="mt-1 text-[12px] text-red-600" data-quick-add-client-error>
+                  {o.clientErrorText}
+                </p>
+              )}
             </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-                <div className="min-w-0">
-                  <label htmlFor={ids.date} className={QUICK_LABEL}>
-                    {t("ngay")}
-                  </label>
-                  <input id={ids.date} type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={busy} className={cn(QUICK_INPUT, "os-date-input px-2")} />
-                </div>
-                <div className="min-w-0">
-                  <span id={ids.priority} className={QUICK_LABEL}>
-                    {t("uuTien")}
-                  </span>
-                  <CustomSelect
-                    aria-labelledby={ids.priority}
-                    value={priority}
-                    onChange={(v) => setPriority(v as PlanPriority)}
-                    options={PLAN_PRIORITIES.map((p) => ({ value: p, label: t(PRIORITY_KEY[p]) }))}
-                    disabled={busy}
-                  />
-                </div>
-              </div>
-              <div>
-                <label htmlFor={ids.note} className={QUICK_LABEL}>
-                  {t("ghiChu")}
-                </label>
-                <textarea
-                  id={ids.note}
-                  value={note}
-                  rows={3}
-                  maxLength={QUICK_NOTE_MAX}
-                  onChange={(e) => setNote(e.target.value)}
-                  disabled={busy}
-                  className={cn(QUICK_INPUT, "h-auto py-2")}
-                />
-              </div>
-            </>
           )}
-          {error && (
+          <div className="grid grid-cols-2 gap-2">
+            <label className={cn(FIELD_TRIGGER, "relative cursor-pointer")}>
+              <CalendarDays size={15} aria-hidden className="shrink-0 text-slate-400" />
+              <input
+                type="date"
+                value={q.date}
+                onChange={(e) => q.set({ date: e.target.value })}
+                disabled={busy}
+                aria-label={t("ngay")}
+                className="os-date-input min-w-0 flex-1 border-0 bg-transparent p-0 text-inherit focus:outline-none"
+              />
+            </label>
+            <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} disabled={busy} className={cn(FIELD_TRIGGER, "justify-between")} data-quick-add-more>
+              <ChipText icon={<MoreHorizontal size={15} className="text-slate-400" />} text={more ? t("them") : spaceText} />
+              <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-slate-400 transition-transform", more && "rotate-180")} />
+            </button>
+          </div>
+          {more &&
+            (q.target?.area === "CLIENTS" ? (
+              <p className="text-[12px] text-slate-600" data-quick-add-client-space>
+                {t("khongGianKhach")}
+              </p>
+            ) : (
+              <CustomSelect value={q.spaceValue} onChange={(v) => q.set({ spaceValue: v })} options={o.spaceOptions} disabled={busy} aria-label={t("khongGian")} />
+            ))}
+          <textarea
+            id={ids.note}
+            value={q.draft.note}
+            rows={2}
+            maxLength={QUICK_NOTE_MAX}
+            onChange={(e) => q.set({ note: e.target.value })}
+            readOnly={busy}
+            placeholder={t("ghiChuPlaceholder")}
+            aria-label={t("ghiChuLink")}
+            className={cn(QUICK_INPUT, "h-auto py-2")}
+          />
+          {q.error && (
             <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">
-              {error}
+              {q.error}
             </p>
           )}
         </form>

@@ -1,62 +1,50 @@
 "use client";
 
+import { useCallback, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { OsTable, SectionCard, StatusChip, type OsColumn, type StatusTone } from "@/components/os/os-ui";
+import { SectionCard } from "@/components/os/os-ui";
 import { ScreenEmpty } from "@/components/screen-state";
+import { TaskListRow, TaskRowList } from "@/components/task-row/task-list-row";
+import { ShowArchivedSwitch } from "@/components/task-row/show-archived-switch";
+import { useTaskRowActions, useTaskRowClock } from "@/components/task-row/use-task-row-actions";
+import type { TaskRowItem } from "@/lib/task-row/task-row-model";
 import type { BrandTaskRow } from "@/lib/crm/brand-page-server";
 
-// Tab Việc trước hợp đồng (Việc · Loại · Trạng thái) và Việc triển khai trước ký (Việc · PIC · Trạng thái) của trang Nhãn (OGS-211).
-// Dữ liệu đã lọc ở máy chủ (brand-page-server.ts loadBrandTasks — việc người xem được xem). Bấm dòng mở chi tiết việc.
-// Điện thoại: bảng tự chuyển thành thẻ (OsTable) — không tràn ngang.
+// Tab Việc trước hợp đồng và Việc triển khai trước ký của trang Nhãn (OGS-211). Dữ liệu đã lọc ở máy chủ (brand-page-server.ts loadBrandTasks —
+// việc người xem được xem). OGS-306: bỏ bảng / thẻ to "Loại: Task" — mỗi việc 1 dòng dùng chung với Việc của tôi (src/components/task-row):
+// ô tick · tên · dòng phụ PIC + mã việc · hạn + chấm ưu tiên; trượt trái (điện thoại) / ⋯ (máy tính) → Sửa / Lưu trữ / Xoá. Bấm dòng mở chi
+// tiết việc. Mặc định ẩn việc người xem đã lưu trữ — công tắc "Hiện việc đã lưu trữ".
 
-const STATUS_TONE: Record<string, StatusTone> = {
-  TODO: "gray",
-  IN_PROGRESS: "blue",
-  IN_REVIEW: "yellow",
-  BLOCKED: "red",
-  DONE: "green",
-  CANCELLED: "gray",
-};
+const openHref = (r: Pick<TaskRowItem, "spaceId" | "id">) => `/spaces/${r.spaceId}/work-items/${r.id}`;
 
-export function BrandTaskTable({ rows, variant, title, note }: { rows: readonly BrandTaskRow[]; variant: "pre-contract" | "pre-sign"; title: string; note?: string }) {
+export function BrandTaskTable({ rows, title, note }: { rows: readonly BrandTaskRow[]; title: string; note?: string }) {
   const t = useTranslations("components.sales.brandPage.tasks");
-  const tStatus = useTranslations("common.workStatus");
-  const columns: OsColumn<BrandTaskRow>[] = [
-    {
-      key: "title",
-      header: t("viec"),
-      mobile: "title",
-      cell: (r) => (
-        <span className="line-clamp-2 min-w-0 break-words">
-          {r.code && <span className="mr-1.5 font-semibold text-os-muted">{r.code}</span>}
-          {r.title}
-        </span>
-      ),
-    },
-    variant === "pre-contract"
-      ? { key: "type", header: t("loai"), cell: (r) => r.type ?? "—" }
-      : { key: "pic", header: t("pic"), cell: (r) => r.pic ?? "—" },
-    {
-      key: "status",
-      header: t("trangThai"),
-      mobile: "status",
-      cell: (r) => <StatusChip label={tStatus(r.status as never)} tone={STATUS_TONE[r.status] ?? "gray"} />,
-    },
-  ];
+  const tRow = useTranslations("components.taskRow");
+  const router = useRouter();
+  const { now, today } = useTaskRowClock();
+  const [showArchived, setShowArchived] = useState(false);
+  const onOpen = useCallback((r: TaskRowItem) => router.push(openHref(r)), [router]);
+  const actions = useTaskRowActions({ data: rows, onOpen, watchIds: rows.map((r) => r.id) });
+  const items = useMemo(() => rows.map((r): TaskRowItem => ({ ...r, subtitle: r.pic ?? tRow("chuaGiao") })), [rows, tRow]);
+  const shown = items.filter((r) => actions.shown(r, showArchived)).map(actions.view);
   return (
     <SectionCard title={title} subtitle={note}>
-      {rows.length === 0 ? (
+      {rows.length > 0 && (
+        <div className="mb-2 flex justify-end">
+          <ShowArchivedSwitch checked={showArchived} onChange={setShowArchived} />
+        </div>
+      )}
+      {shown.length === 0 ? (
         <ScreenEmpty title={t("chuaCoViec")} />
       ) : (
-        <OsTable
-          columns={columns}
-          rows={rows}
-          rowKey={(r) => r.id}
-          openHref={(r) => `/spaces/${r.spaceId}/work-items/${r.id}`}
-          openLabel={t("moViec")}
-          mobileOpenLabel={t("moViec")}
-        />
+        <TaskRowList label={title}>
+          {shown.map((r) => (
+            <TaskListRow key={r.id} row={r} today={today} now={now} href={openHref(r)} complete={actions.complete(r)} controls={actions.controls} />
+          ))}
+        </TaskRowList>
       )}
+      {actions.dialogs}
     </SectionCard>
   );
 }

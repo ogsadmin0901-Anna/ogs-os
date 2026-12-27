@@ -1,7 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Ellipsis, Lock, Plus, Search, X } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Lock, Plus, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { useAppLocale } from "@/components/i18n/use-format";
@@ -26,6 +26,11 @@ import { CalendarItemIcon } from "@/components/spaces/calendar/calendar-type-ico
 import { useIsAgentAssignee } from "@/components/work-kind/agent-ids-context";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { TaskTick } from "./my-task-tick";
+import { myEntryRow } from "./my-tasks-mobile";
+import { TaskRowMenu } from "@/components/task-row/task-list-row";
+import { RolloverBadge } from "@/components/task-row/rollover-badge";
+import { WaitingTags } from "@/components/work-waiting/waiting-tags";
+import type { TaskRowItem } from "@/lib/task-row/task-row-model";
 import { STATUS_LABEL, deadlineHint, deadlineText } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
 
@@ -391,30 +396,24 @@ export function SpaceGroupCard({
 
 // ---------- Dòng việc gọn (chế độ Ngày, máy tính) ----------
 
-/** Nút ⋯ của 1 việc (OGS-189) — mở tấm sửa nhanh. `size="lg"`: thẻ điện thoại (44px). */
-export function MoreButton({ entry, onMore, size = "md" }: { entry: MyWorkEntry; onMore: (entry: MyWorkEntry) => void; size?: "md" | "lg" }) {
-  const t = useTranslations("components.myTasks.myTaskQuick");
-  const label = t("thaoTacNhanh", { title: entry.title });
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        onMore(entry);
-      }}
-      aria-label={label}
-      title={t("thaoTacNhanhNgan")}
-      aria-haspopup="dialog"
-      data-task-more
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800",
-        FOCUS_RING,
-        size === "lg" ? "h-11 w-11 border border-slate-200 bg-white" : "-my-1 h-7 w-7",
-      )}
-    >
-      <Ellipsis size={size === "lg" ? 18 : 16} aria-hidden />
-    </button>
+/** Thao tác menu ⋯ của dòng việc (OGS-189 → OGS-306: Sửa = tấm sửa nhanh · Lưu trữ / Bỏ lưu trữ · Xoá theo quyền). */
+export interface PlanRowActions {
+  onEdit: (entry: MyWorkEntry) => void;
+  onArchive: (entry: MyWorkEntry, archived: boolean) => void;
+  onDelete: (entry: MyWorkEntry) => void;
+}
+
+/** Menu ⋯ của 1 việc — cùng menu với dòng việc dùng chung (TaskRowMenu). */
+function PlanRowMenu({ entry, actions }: { entry: MyWorkEntry; actions: PlanRowActions }) {
+  const controls = useMemo(
+    () => ({
+      onEdit: () => actions.onEdit(entry),
+      onArchive: (_row: TaskRowItem, archived: boolean) => actions.onArchive(entry, archived),
+      onDelete: () => actions.onDelete(entry),
+    }),
+    [actions, entry],
   );
+  return <TaskRowMenu row={myEntryRow(entry)} controls={controls} className="-my-1" />;
 }
 
 function PlanTaskRow({
@@ -423,10 +422,11 @@ function PlanTaskRow({
   now,
   shownDay,
   showAssignee,
+  showBrand = false,
   active,
   onOpen,
   complete,
-  onMore,
+  actions,
   formatDay,
 }: {
   entry: MyWorkEntry;
@@ -434,10 +434,11 @@ function PlanTaskRow({
   now: Date;
   shownDay: Ymd;
   showAssignee: boolean;
+  showBrand?: boolean;
   active: boolean;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
-  onMore?: (entry: MyWorkEntry) => void;
+  actions?: PlanRowActions;
   formatDay?: (day: Ymd) => string;
 }) {
   const t = useTranslations("components.myTasks.myWorkSpaces");
@@ -449,6 +450,8 @@ function PlanTaskRow({
   const context: string[] = [];
   if (entry.kind === "subtask") context.push(tTable("subtaskThuoc", { title: entry.parent.title }));
   if (showAssignee) context.push(entry.assignee ? tTable("giaoCho", { name: entry.assignee.name }) : tTable("chuaGiao"));
+  // OGS-309: nhóm theo Brand/Client — khách là tên khối, dòng việc ghi Nhãn hàng.
+  if (showBrand && entry.brand) context.push(t("nhanHang", { name: entry.brand.name }));
   if (entry.project) context.push(entry.project.name);
   const carried = carriedFrom(entry, shownDay, today);
   return (
@@ -472,6 +475,10 @@ function PlanTaskRow({
             </span>
           </button>
           <EntryTagList entry={entry} now={now} />
+          {/* OGS-312: Ngày làm đã tự dời N lần. */}
+          <RolloverBadge count={entry.rolloverCount} />
+          {/* OGS-311: "Follow-up" + "Chờ: tên · dd/mm" (quá ngày follow-up → màu cảnh báo). */}
+          <WaitingTags waiting={entry.waiting} status={entry.status} today={today} />
         </div>
         {(carried || context.length > 0) && (
           <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-slate-500">
@@ -491,7 +498,7 @@ function PlanTaskRow({
             : deadlineText(tFormat, entry.deadline, today, locale, entry.deadlineTime)
           : t("chuaCoHan")}
       </span>
-      {onMore && <MoreButton entry={entry} onMore={onMore} />}
+      {actions && <PlanRowMenu entry={entry} actions={actions} />}
     </li>
   );
 }
@@ -502,10 +509,11 @@ export function PlanTaskList({
   now,
   shownDay,
   showAssignee,
+  showBrand,
   activeKey,
   onOpen,
   complete,
-  onMore,
+  actions,
   formatDay,
 }: {
   entries: readonly MyWorkEntry[];
@@ -513,11 +521,13 @@ export function PlanTaskList({
   now: Date;
   shownDay: Ymd;
   showAssignee: boolean;
+  /** OGS-309: ghi tên Nhãn hàng trên dòng (nhóm theo Brand/Client). */
+  showBrand?: boolean;
   activeKey: string | null;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
-  /** OGS-189: nút ⋯ → tấm sửa nhanh. */
-  onMore?: (entry: MyWorkEntry) => void;
+  /** OGS-189 → OGS-306: nút ⋯ → menu Sửa (tấm sửa nhanh) / Lưu trữ / Xoá. */
+  actions?: PlanRowActions;
   /** OGS-229: hạn ghi theo ngày tuyệt đối của màn gọi (vd Lịch "1/12/2026") thay "Hôm nay" / "14/10". */
   formatDay?: (day: Ymd) => string;
 }) {
@@ -532,10 +542,11 @@ export function PlanTaskList({
           now={now}
           shownDay={shownDay}
           showAssignee={showAssignee}
+          showBrand={showBrand}
           active={activeKey === entryKey(entry)}
           onOpen={onOpen}
           complete={complete}
-          onMore={onMore}
+          actions={actions}
           formatDay={formatDay}
         />
       ))}
