@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from "react";
+import { useState, useCallback, useEffect, useMemo, useTransition, lazy, Suspense } from "react";
 import { collectWorkStages, type WorkStageView } from "@/lib/work-stage-model";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -46,6 +46,8 @@ import { countByWorkKind, defaultAssigneeKind, splitByWorkKind, WORK_KIND_GROUPS
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { Switch } from "@/components/ui/switch";
 import { BACKLOG_MOBILE_QUERY, foldEmptySection, visibleOnMobile } from "@/lib/backlog-mobile-model";
+import { backlogMoveOrder, visibleNeighbors, type MoveDirection } from "@/lib/backlog-move-model";
+import { BACKLOG_IDS_MAX } from "@/lib/backlog-limits";
 
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface Story extends ItemOwners {
@@ -444,6 +446,23 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     } catch (err) { toastActionError(err); }
   }, [draggingId, dropTarget, workItems, selectedIds, router, projectMode, tr]);
 
+  // OGS-347: nút Lên / Xuống — đổi chỗ với việc liền kề đang hiện trong nhóm, lưu bằng reorderBacklog (như kéo thả), rồi tải lại.
+  // Khoá mọi nút Lên / Xuống từ lúc lưu tới khi tải lại xong (bấm liên tục không tính trên dữ liệu cũ).
+  const [moveSaving, setMoveSaving] = useState(false);
+  const [moveRefreshing, startMoveRefresh] = useTransition();
+  const moveBusy = moveSaving || moveRefreshing;
+  const onMoveRow = useCallback(async (id: string, neighborId: string, dir: MoveDirection) => {
+    if (moveBusy) return;
+    const order = backlogMoveOrder(workItems, id, neighborId, dir, BACKLOG_IDS_MAX);
+    if (!order) return;
+    setMoveSaving(true);
+    try {
+      await reorderBacklog(order);
+      startMoveRefresh(() => router.refresh());
+    } catch (err) { toastActionError(err); }
+    finally { setMoveSaving(false); }
+  }, [moveBusy, workItems, router]);
+
   async function handleCreate(sectionId: string | null) {
     if (!createTitle.trim() || quickCreateExtraBlocked(createExtra)) return;
     setCreating(true);
@@ -553,7 +572,9 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
   // Stable key extractor for the virtualizer (story id).
 
-  function renderRow(story: Story) {
+  // Array.map truyền (việc, vị trí, nhóm) → nhóm đang hiện của dòng (tìm việc liền trên / liền dưới cho nút Lên / Xuống).
+  function renderRow(story: Story, index: number, group: readonly Story[]) {
+    const { prevId, nextId } = visibleNeighbors(group, index);
     return (
       <BacklogRow key={story.id} story={story} spaceKey={spaceKey} spaceId={spaceId} epics={epics} members={members}
         workItemTypes={workItemTypes} selected={selectedIds.has(story.id)} dragging={draggingId === story.id}
@@ -562,7 +583,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         onDragOverRow={onDragOverRow} onDropRow={onDropRow}
         onOpenPanel={openItemPanel} onOpenSubtask={openSubtaskPanel}
         expanded={expandedRows.has(story.id)} onToggleExpand={toggleExpand}
-        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} mobileLine={mobileLine} />
+        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} mobileLine={mobileLine}
+        movePrevId={prevId} moveNextId={nextId} moveBusy={moveBusy} onMove={onMoveRow} />
     );
   }
 
@@ -710,7 +732,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   // Nhóm theo Nhóm việc / đang lọc 1 nhóm việc → nhãn nhóm việc trên dòng trùng tiêu đề nhóm, ẩn đi.
   const hideRowEpic = groupMode === "epic" || filters.epicId !== ALL;
 
-  function renderListRow(story: Story) {
+  function renderListRow(story: Story, index: number, group: readonly Story[]) {
+    const { prevId, nextId } = visibleNeighbors(group, index);
     return (
       <BacklogRow key={story.id} story={story} spaceKey={spaceKey} spaceId={spaceId} epics={epics} members={members}
         workItemTypes={workItemTypes} selected={selectedIds.has(story.id)} dragging={draggingId === story.id}
@@ -719,7 +742,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         onDragOverRow={onDragOverRow} onDropRow={onDropRow}
         onOpenPanel={openItemPanel} onOpenSubtask={openSubtaskPanel}
         expanded={expandedRows.has(story.id)} onToggleExpand={toggleExpand}
-        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} compact hideEpic={hideRowEpic} />
+        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} compact hideEpic={hideRowEpic}
+        movePrevId={prevId} moveNextId={nextId} moveBusy={moveBusy} onMove={onMoveRow} />
     );
   }
 

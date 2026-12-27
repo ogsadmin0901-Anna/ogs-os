@@ -115,12 +115,21 @@ interface BacklogRowProps {
    * người làm · hạn; bấm cả dòng mở việc. Máy tính giữ dòng đầy đủ. `today` = hôm nay giờ VN (tô đỏ hạn trễ).
    */
   mobileLine?: { today: string } | null;
+  /**
+   * OGS-347: nút Lên / Xuống (chỉ hiện khi sửa được việc này — cùng điều kiện kéo thả). prev / next = việc liền trên / liền dưới
+   * đang hiện trong nhóm (null = đầu / cuối nhóm → mờ nút). `moveBusy` = đang lưu / tải lại → khoá nút. Không truyền onMove = không có nút.
+   */
+  movePrevId?: string | null;
+  moveNextId?: string | null;
+  moveBusy?: boolean;
+  onMove?: (id: string, neighborId: string, dir: "up" | "down") => void;
 }
 
 export const BacklogRow = memo(function BacklogRow({
   story, spaceId, epics, members, workItemTypes,
   selected, dragging, dropPosition, onSelect, onDragStart, onDragEnd, onDragOverRow, onDropRow, onOpenPanel,
   onOpenSubtask, expanded, onToggleExpand, isAgentWork = false, compact = false, hideEpic = false, mobileLine = null,
+  movePrevId = null, moveNextId = null, moveBusy = false, onMove,
 }: BacklogRowProps) {
   const tlIntakeDecision = useTranslations("common.intake.decision");
   const tlWorkStatus = useTranslations("common.workStatus");
@@ -167,6 +176,11 @@ export const BacklogRow = memo(function BacklogRow({
   const key = story.taskCode || null;
   // Chọn "Bị chặn" (OGS-35) → hỏi lý do trước khi lưu.
   const [blockedOpen, setBlockedOpen] = useState(false);
+  // OGS-347: nút Lên / Xuống — chỉ người kéo thả được việc này (canEdit).
+  const moveButtons = (size: "row" | "mobile") => onMove && canEdit ? (
+    <MoveButtons id={story.id} prevId={movePrevId} nextId={moveNextId} busy={moveBusy} onMove={onMove} size={size}
+      labels={{ up: tr("moveUp", { name: key ?? story.title }), down: tr("moveDown", { name: key ?? story.title }), upShort: tr("moveUpShort"), downShort: tr("moveDownShort") }} />
+  ) : null;
 
   async function handleSendBack() {
     setEditField(null);
@@ -244,7 +258,7 @@ export const BacklogRow = memo(function BacklogRow({
       {dropPosition === "above" && <div className="pointer-events-none absolute inset-x-2 -top-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
       {dropPosition === "below" && <div className="pointer-events-none absolute inset-x-2 -bottom-[1px] h-[3px] bg-blue-500 rounded-full z-10 shadow-[0_0_6px_color-mix(in_oklab,var(--brand-500)_50%,transparent)]" />}
       {mobileLine && <MobileLine story={story} today={mobileLine.today} onOpen={onOpenPanel} statusLabel={tlWorkStatus(story.status)}
-        labels={{ due: tr("han"), overdue: tr("treHan"), unassigned: tr("chuaGiao") }} />}
+        labels={{ due: tr("han"), overdue: tr("treHan"), unassigned: tr("chuaGiao") }} trailing={moveButtons("mobile")} />}
       <div draggable={canEdit} onDragStart={(e) => onDragStart(e, story.id)} onDragEnd={onDragEnd}
         onDragOver={(e) => onDragOverRow?.(e, story.id)}
         onDrop={(e) => onDropRow?.(e, story.id)}
@@ -502,6 +516,8 @@ export const BacklogRow = memo(function BacklogRow({
           )}
         </div>
 
+        {moveButtons("row")}
+
         {/* More actions (•••) — hiện khi hover/focus; luôn hiện trên màn cảm ứng */}
         <div className={`shrink-0 transition-opacity ${ctxMenu ? "opacity-100" : "opacity-0 group-hover/row:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100"}`}>
           <WorkItemActionsMenu workItemId={story.id} spaceId={spaceId} onDeleted={onRowDeleted} onIntakeChanged={onIntakeChanged}
@@ -614,41 +630,82 @@ export const BacklogRow = memo(function BacklogRow({
   );
 });
 
-/** OGS-290: dòng gọn trên điện thoại — chấm trạng thái · tên (xuống dòng) · người làm · hạn; cả dòng là 1 nút mở việc. */
-function MobileLine({ story, today, onOpen, statusLabel, labels }: {
+/**
+ * OGS-290: dòng gọn trên điện thoại — chấm trạng thái · tên (xuống dòng) · người làm · hạn; cả dòng là 1 nút mở việc.
+ * OGS-347: `trailing` (nút Lên / Xuống) nằm cạnh nút mở việc, không lồng trong nó.
+ */
+function MobileLine({ story, today, onOpen, statusLabel, labels, trailing = null }: {
   story: Pick<Story, "id" | "title" | "status" | "deadline" | "assignee">;
   today: string;
   onOpen: (id: string) => void;
   statusLabel: string;
   labels: { due: string; overdue: string; unassigned: string };
+  trailing?: React.ReactNode;
 }) {
   const closed = isClosedStatus(story.status);
   const due = mobileDue(story, today);
   return (
-    <button type="button" onClick={() => onOpen(story.id)} data-backlog-mobile-row
-      className="flex min-h-11 w-full items-start gap-2.5 border-b border-slate-100 px-3 py-2.5 text-left hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 min-[901px]:hidden">
-      <span title={statusLabel} className="mt-[7px] inline-flex shrink-0">
-        <span aria-hidden className={`size-2 rounded-full ${statusDot(story.status)}`} />
-        <span className="sr-only">{statusLabel}</span>
-      </span>
-      <span className={`min-w-0 flex-1 break-words text-[14px] font-medium leading-5 ${closed ? "text-slate-400 line-through" : "text-slate-800"}`}>
-        {story.title}
-      </span>
-      <span className="flex shrink-0 items-center gap-2">
-        {story.assignee ? (
-          <UserAvatar name={story.assignee.name} avatarUrl={story.assignee.avatarUrl} title={story.assignee.name}
-            className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 text-[8px] font-bold text-white" />
-        ) : (
-          <span title={labels.unassigned} className="h-6 w-6 rounded-full border border-dashed border-slate-300">
-            <span className="sr-only">{labels.unassigned}</span>
-          </span>
-        )}
-        <span className={`w-11 text-right text-[12px] tabular-nums ${due.overdue ? "font-semibold text-red-600" : "text-slate-500"}`}>
-          {due.label ? (
-            <><span className="sr-only">{due.overdue ? labels.overdue : labels.due} </span>{due.label}</>
-          ) : <span aria-hidden>—</span>}
+    <div className="flex items-start border-b border-slate-100 min-[901px]:hidden">
+      <button type="button" onClick={() => onOpen(story.id)} data-backlog-mobile-row
+        className={`flex min-h-11 min-w-0 flex-1 items-start gap-2.5 py-2.5 pl-3 text-left hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${trailing ? "pr-1" : "pr-3"}`}>
+        <span title={statusLabel} className="mt-[7px] inline-flex shrink-0">
+          <span aria-hidden className={`size-2 rounded-full ${statusDot(story.status)}`} />
+          <span className="sr-only">{statusLabel}</span>
         </span>
-      </span>
-    </button>
+        <span className={`min-w-0 flex-1 break-words text-[14px] font-medium leading-5 ${closed ? "text-slate-400 line-through" : "text-slate-800"}`}>
+          {story.title}
+        </span>
+        <span className="flex shrink-0 items-center gap-2">
+          {story.assignee ? (
+            <UserAvatar name={story.assignee.name} avatarUrl={story.assignee.avatarUrl} title={story.assignee.name}
+              className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-500 text-[8px] font-bold text-white" />
+          ) : (
+            <span title={labels.unassigned} className="h-6 w-6 rounded-full border border-dashed border-slate-300">
+              <span className="sr-only">{labels.unassigned}</span>
+            </span>
+          )}
+          <span className={`w-11 text-right text-[12px] tabular-nums ${due.overdue ? "font-semibold text-red-600" : "text-slate-500"}`}>
+            {due.label ? (
+              <><span className="sr-only">{due.overdue ? labels.overdue : labels.due} </span>{due.label}</>
+            ) : <span aria-hidden>—</span>}
+          </span>
+        </span>
+      </button>
+      {trailing && <div className="flex shrink-0 items-center self-center pr-1">{trailing}</div>}
+    </div>
+  );
+}
+
+/**
+ * OGS-347: cặp nút Lên / Xuống của 1 dòng việc. Đầu / cuối nhóm (không có việc liền kề) → mờ nút tương ứng; đang lưu → khoá cả hai.
+ * `row` = dòng đầy đủ (nhỏ, to hơn trên màn cảm ứng); `mobile` = dòng gọn trên điện thoại (vùng bấm 40px).
+ */
+function MoveButtons({ id, prevId, nextId, busy, onMove, size, labels }: {
+  id: string;
+  prevId: string | null;
+  nextId: string | null;
+  busy: boolean;
+  onMove: (id: string, neighborId: string, dir: "up" | "down") => void;
+  size: "row" | "mobile";
+  labels: { up: string; down: string; upShort: string; downShort: string };
+}) {
+  const btn = size === "mobile"
+    ? "h-10 w-9"
+    : "h-6 w-6 pointer-coarse:h-8 pointer-coarse:w-8";
+  const cls = `flex ${btn} items-center justify-center rounded text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400`;
+  const items = [
+    { dir: "up" as const, neighbor: prevId, label: labels.up, title: labels.upShort, path: "M4 10l4-4 4 4" },
+    { dir: "down" as const, neighbor: nextId, label: labels.down, title: labels.downShort, path: "M4 6l4 4 4-4" },
+  ];
+  return (
+    <div className="flex shrink-0 items-center" data-backlog-move aria-busy={busy || undefined}>
+      {items.map(({ dir, neighbor, label, title, path }) => (
+        <button key={dir} type="button" disabled={busy || !neighbor} aria-label={label} title={title} data-move={dir}
+          onClick={(e) => { e.stopPropagation(); if (neighbor && !busy) onMove(id, neighbor, dir); }}
+          onDragStart={(e) => e.preventDefault()} draggable={false} className={cls}>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={path} /></svg>
+        </button>
+      ))}
+    </div>
   );
 }
