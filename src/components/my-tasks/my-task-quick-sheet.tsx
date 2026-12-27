@@ -31,7 +31,7 @@ import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 // OGS-189 — tấm ⋯ trên dòng việc (máy tính: hộp nổi giữa màn; điện thoại: tấm từ dưới lên): tên việc + Không gian, Trạng thái (6 giá trị),
 // Ưu tiên P0 / P1 / P2, Ngày (hạn, giữ giờ). Nút: Lưu ("Đã lưu.") · Dời sang ngày mai (máy chủ tính — src/lib/my-task-quick-model.ts) ·
 // Mở chi tiết · Đóng · OGS-270: Lưu trữ / Bỏ lưu trữ + Xoá (theo quyền — cờ canDelete; màn cha hỏi xác nhận rồi xoá). Lưu qua updateWorkItem / updateSubItem (quyền sửa việc, khoá Chờ duyệt → Hoàn thành của OGS-172, luật minh chứng,
-// Tạm hoãn cần lý do — đều ở máy chủ). QuickSheetShell dùng chung cho form Việc mới.
+// Tạm hoãn cần lý do — đều ở máy chủ). QuickSheetShell dùng chung cho form gọn Quick Add (OGS-313).
 // OGS-306: là hộp "Sửa" của dòng việc dùng chung (src/components/task-row) — trang Khách / Nhãn / Dự án dùng lại nguyên hộp này.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
@@ -40,6 +40,27 @@ export const QUICK_INPUT =
   "h-11 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 text-[14px] text-slate-800 focus:border-blue-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 min-[901px]:h-10 min-[901px]:text-[13px]";
 export const QUICK_PRIMARY = `inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[14px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 min-[901px]:h-9 min-[901px]:text-[13px] ${FOCUS_RING}`;
 export const QUICK_SECONDARY = `inline-flex h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 min-[901px]:h-9 min-[901px]:text-[13px] ${FOCUS_RING}`;
+
+/**
+ * OGS-313: vùng nhìn thấy của trình duyệt (visualViewport) — iPhone mở bàn phím thì vùng này thấp lại còn khung cố định không đổi. Tấm bám
+ * theo vùng này để form gọn vẫn nằm trọn trên bàn phím. Trình duyệt không có visualViewport → null (giữ kiểu cũ).
+ */
+function useVisibleViewport(active: boolean): { top: number; height: number } | null {
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = active && typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv) return;
+    const update = () => setBox({ top: vv.offsetTop, height: vv.height });
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, [active]);
+  return active ? box : null;
+}
 
 /** Khung tấm: điện thoại = tấm từ dưới lên (rộng hết màn), máy tính = hộp nổi giữa màn. Esc / bấm nền = đóng (trừ khi đang lưu). */
 export function QuickSheetShell({
@@ -51,6 +72,7 @@ export function QuickSheetShell({
   children,
   footer,
   dataAttr,
+  fitKeyboard = false,
 }: {
   mobile: boolean;
   title: ReactNode;
@@ -60,10 +82,13 @@ export function QuickSheetShell({
   children: ReactNode;
   footer: ReactNode;
   dataAttr: string;
+  /** OGS-313: điện thoại — tấm bám vùng nhìn thấy (nằm trên bàn phím khi bàn phím mở). */
+  fitKeyboard?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myTaskQuick");
   const titleId = useId();
   const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
+  const visible = useVisibleViewport(mobile && fitKeyboard);
 
   useEffect(() => {
     // Esc của ô chọn đang mở (CustomSelect gọi preventDefault) chỉ đóng ô chọn.
@@ -80,6 +105,7 @@ export function QuickSheetShell({
   return createPortal(
     <div
       className={cn("fixed inset-0 z-[9999] flex bg-black/30", mobile ? "items-end" : "items-center justify-center px-4 py-6")}
+      style={visible ? { top: visible.top, height: visible.height, bottom: "auto" } : undefined}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !busy) onClose();
       }}
@@ -95,6 +121,7 @@ export function QuickSheetShell({
           "flex w-full min-w-0 flex-col bg-white shadow-2xl",
           mobile ? "max-h-[88dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]" : "max-h-full max-w-md rounded-xl border border-slate-200",
         )}
+        style={visible ? { maxHeight: `min(88dvh, ${Math.max(0, visible.height - 8)}px)` } : undefined}
       >
         {mobile && <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300" />}
         <div className="flex items-start gap-3 border-b border-slate-100 px-4 py-3">
