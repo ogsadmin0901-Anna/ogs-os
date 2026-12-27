@@ -260,7 +260,7 @@ test("AC4: 3 nút Mở trong Công việc mở /calendar?view=tasks với đúng
   assert.deepEqual(parse(openInTasksHref("agent")), { path: "/calendar", view: "tasks", scope: "company", kind: "agent" });
 });
 
-test("AC7: ?tab=tasks mở đúng tab (khung 6 tab OGS-188, không còn Đang xây dựng); goals (mặc định), ops và link cũ giữ như cũ", () => {
+test("AC7: ?tab=tasks mở đúng tab (khung 7 tab OGS-337, không phải Đang làm); goals (mặc định); ops / link cũ chỉ có tháng → cash", () => {
   assert.equal(parseCeoTab("tasks"), "tasks");
   assert.equal(resolveCeoTab({ tab: "tasks", month: "2026-12", customer: "internal" }), "tasks");
   assert.equal(CEO_TABS_UNDER_CONSTRUCTION.has("tasks"), false);
@@ -268,8 +268,8 @@ test("AC7: ?tab=tasks mở đúng tab (khung 6 tab OGS-188, không còn Đang x�
   assert.equal(parseCeoTab("goals"), "goals");
   assert.equal(parseCeoTab(undefined), "goals");
   assert.equal(parseCeoTab("abc"), "goals");
-  assert.equal(resolveCeoTab({ tab: "ops" }), "ops");
-  assert.equal(resolveCeoTab({ month: "2026-12" }), "ops");
+  assert.equal(resolveCeoTab({ tab: "ops" }), "cash");
+  assert.equal(resolveCeoTab({ month: "2026-12" }), "cash");
   assert.equal(ceoTabHref("goals"), "/ceo");
-  assert.equal(ceoTabHref("ops"), "/ceo?tab=ops");
+  assert.equal(ceoTabHref("cash"), "/ceo?tab=cash");
 });

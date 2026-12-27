@@ -61,6 +61,8 @@ export interface V63NavDef {
   goalsViewer?: true;
   /** OGS-267 bổ sung: chỉ người được xem Products (CEO có products.view — products-ceo-model.ts), thay cho anyOf. */
   productsViewer?: true;
+  /** OGS-337: chỉ người được vào CEO Command Center (CEO V6.3 có khoá ceo.radar — ceo-access-server.ts), thay cho anyOf. */
+  ceoRadarViewer?: true;
 }
 
 /** Đường dẫn trang tổng quan / trang tạm. */
@@ -86,8 +88,8 @@ export const V63_HREF = {
 } as const;
 
 export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
-  // OGS-188: cùng quyền với trang /ceo (ceo.overview hoặc ceo.view — CEO_PAGE_PERMISSIONS).
-  "ceo-overview": { key: "ceo-overview", href: V63_HREF.ceoOverview, anyOf: ["ceo.overview", "ceo.view"] },
+  // OGS-337: cùng luật với trang /ceo — chỉ CEO V6.3 có khoá ceo.radar (cờ ceoRadarViewer — người gọi tính bằng canUseCeoRadarUser).
+  "ceo-overview": { key: "ceo-overview", href: V63_HREF.ceoOverview, anyOf: [], ceoRadarViewer: true },
   // OGS-196: trang thật (W02), không còn trang tạm — chặn vai ở chính trang (canOpenHome) + GET /api/v1/home.
   home: { key: "home", href: V63_HREF.home, anyOf: [] },
   // OGS-197: trang thật (W34) — chặn vai ở chính trang (canOpenFinanceHomeFor) + GET /api/v1/finance-home; luật đường dẫn vẫn cần Xem Finance.
@@ -162,16 +164,19 @@ export interface V63MenuContext {
   goalsViewer?: boolean;
   /** OGS-267 bổ sung: người xem được xem Products (canViewProductsUser). Không truyền = không. */
   productsViewer?: boolean;
+  /** OGS-337: người xem được vào CEO Command Center (canUseCeoRadarUser). Không truyền = không. */
+  ceoRadarViewer?: boolean;
 }
 
 /** Có quyền xem mục không (has = hàm kiểm quyền thực tế đã gộp role cũ + role v63 + quyền riêng; Admin có mọi khoá). */
 export function v63ItemAllowed(
-  def: Pick<V63NavDef, "anyOf" | "goalsViewer" | "productsViewer">,
+  def: Pick<V63NavDef, "anyOf" | "goalsViewer" | "productsViewer" | "ceoRadarViewer">,
   has: (perm: PermissionKey) => boolean,
   ctx: V63MenuContext = {},
 ): boolean {
   if (def.goalsViewer && ctx.goalsViewer !== true) return false;
   if (def.productsViewer && ctx.productsViewer !== true) return false;
+  if (def.ceoRadarViewer && ctx.ceoRadarViewer !== true) return false;
   return def.anyOf.length === 0 || def.anyOf.some(has);
 }
 
@@ -363,7 +368,8 @@ export const V63_ROUTE_RULES: readonly (readonly [prefix: string, anyOf: readonl
   ["/finance", ["finance.view", "finance.manage"], "all"],
   ["/hr", ["people.view"], "v63"],
   ["/crm", ["clients.view"], "v63"],
-  // OGS-188: trang /ceo tự trả 403 với MỌI người thiếu quyền (requirePermissionOrForbidden); luật này chặn sớm khi chuyển trang trong app.
+  // OGS-188: chặn sớm người có vai V6.3 thiếu quyền khu /ceo khi chuyển trang trong app. OGS-337: trang /ceo (7 tab) tự trả 403 với MỌI
+  // người không phải CEO V6.3 có khoá ceo.radar (canUseCeoRadar); luật này giữ nguyên cho trang con ngoài 7 tab (/ceo/process-templates).
   ["/ceo", ["ceo.overview", "ceo.view"], "v63"],
   ["/commerce", ["commerce.view", "commerce.manage"], "v63"],
   ["/all-work", ["work_items.view_all"], "v63"],

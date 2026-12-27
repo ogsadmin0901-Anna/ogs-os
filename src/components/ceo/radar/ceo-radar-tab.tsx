@@ -1,21 +1,19 @@
 import type { AuthSession } from "@/lib/require-auth";
-import { vnToday } from "@/lib/calendar-time";
-import { parseRadarPeriod } from "@/lib/ceo/radar-model";
+import { ceoPeriodParam, type CeoPeriod } from "@/lib/ceo/ceo-period-model";
 import { canUseCeoRadar, loadRadarView } from "@/lib/ceo/radar-server";
 import { NoAccessScreen } from "@/components/os/no-access-screen";
 import { RadarScreen } from "@/components/ceo/radar/radar-view";
 
-// Tab "Mục tiêu kinh doanh" của Tổng quan CEO = màn CEO Radar (OGS-303, thay 4 thẻ năm của OGS-188). Server component: kiểm quyền CEO
-// Radar (CHỈ CEO V6.3 có khoá ceo.radar — Admin cũng bị chặn) TRƯỚC khi nạp số; không có quyền → màn "Không có quyền" (thanh tab vẫn còn
-// để sang tab khác). Kỳ lấy từ URL (?mode=&year=&quarter=&month=), mặc định 2026–2027. Đang tải: CeoRadarSkeleton trong Suspense ·
-// Lỗi: ceo/error.tsx.
+// Tab "CEO Radar" của CEO Command Center (OGS-303; OGS-337 tách khỏi tab Mục tiêu kinh doanh). Server component: trang /ceo đã chặn
+// người không phải CEO V6.3; ở đây kiểm lại quyền CEO Radar TRƯỚC khi nạp số (phòng khi tab được gắn ở chỗ khác) — không có quyền → màn
+// "Không có quyền". Kỳ = bộ chọn kỳ chung trên đầu trang (Năm / Quý / Tháng / YTD). Đang tải: CeoRadarSkeleton trong Suspense · Lỗi:
+// ceo/error.tsx.
 
-type RawParams = Record<string, string | string[] | undefined>;
-
-export async function CeoRadarTab({ session, params }: { session: AuthSession; params: RawParams }) {
+export async function CeoRadarTab({ session, period }: { session: AuthSession; period: CeoPeriod }) {
   if (!(await canUseCeoRadar(session))) return <NoAccessScreen />;
-  const view = await loadRadarView(session, parseRadarPeriod(params, vnToday()));
-  return <RadarScreen initial={view} />;
+  const view = await loadRadarView(session, period);
+  // key theo kỳ: đổi kỳ ở bộ chọn chung → màn Radar dựng lại với số mới (không giữ số kỳ cũ trong state).
+  return <RadarScreen key={ceoPeriodParam(period)} initial={view} />;
 }
 
 /** Đang tải tab (Suspense): khung màn Radar, không có số. */

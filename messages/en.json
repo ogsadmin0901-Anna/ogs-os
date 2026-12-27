@@ -1529,14 +1529,6 @@
           "ngayDuyet": "Approved on",
           "soTienChi": "Amount"
         },
-        "approvals": {
-          "tieuDe": "Waiting for CEO approval",
-          "phuDe": "{count} items — same list as the Awaiting my approval button",
-          "trong": "Nothing is waiting for approval",
-          "viec": "Item",
-          "tu": "From",
-          "loai": "Type"
-        },
         "debt": {
           "tieuDe": "Receivables & overdue",
           "tongQuaHan": "Total overdue:",
@@ -1698,19 +1690,10 @@
           "totalIn": "Total inflow"
         },
         "period": {
-          "label": "Period",
-          "year": "Year",
-          "quarter": "Quarter",
-          "month": "Month",
-          "range": "2026–2027",
-          "yearAria": "Choose year",
-          "subAria": "Choose quarter / month",
-          "quarterOption": "Q{quarter}",
-          "monthOption": "Month {month}",
           "labelYear": "{year}",
           "labelQuarter": "Q{quarter} {year}",
           "labelMonth": "{month}/{year}",
-          "labelRange": "2026 + 2027"
+          "labelYtd": "{year} year to date"
         },
         "performance": {
           "title": "Performance {label}",
@@ -1852,6 +1835,39 @@
           "inputAria": "{label} — input",
           "datePlaceholder": "dd/mm/yyyy",
           "clearDate": "Clear date"
+        }
+      },
+      "shell": {
+        "period": {
+          "label": "Period",
+          "modeAria": "Choose period type",
+          "yearAria": "Choose year",
+          "subAria": "Choose quarter / month",
+          "modes": {
+            "year": "Year",
+            "quarter": "Quarter",
+            "month": "Month",
+            "ytd": "YTD"
+          },
+          "quarterOption": "Q{quarter}",
+          "monthOption": "Month {month}",
+          "range": "{from} – {to}",
+          "ytdEmpty": "{year} has not started yet — no data",
+          "notLinked": "Numbers on this tab do not follow the shared period yet — use the tab's own filter.",
+          "dangDoi": "Changing period…"
+        },
+        "approvals": {
+          "tieuDe": "Awaiting CEO approval",
+          "badgeAria": "{count} items awaiting approval",
+          "phuDe": "Same list as the Awaiting my approval button",
+          "trong": "Nothing is awaiting approval",
+          "chuaCo": "Not available",
+          "viec": "Item",
+          "tu": "From",
+          "loai": "Type"
+        },
+        "soon": {
+          "message": "This tab is being built."
         }
       }
     },
@@ -10505,7 +10521,11 @@
         "blockedReason": "Blocked reason: {reason}",
         "dealValueHint": "Expected deal value",
         "unassigned": "Unassigned",
-        "moreActionsFor": "More actions for {name}"
+        "moreActionsFor": "More actions for {name}",
+        "moveUp": "Move {name} up",
+        "moveDown": "Move {name} down",
+        "moveUpShort": "Move up",
+        "moveDownShort": "Move down"
       },
       "sprintEditDialog": {
         "saved": "Sprint saved",

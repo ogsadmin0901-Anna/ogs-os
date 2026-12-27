@@ -152,16 +152,18 @@ test("AC2 / spec Q3 — hợp đồng / hóa đơn / phụ lục mở thẳng �
   assert.deepEqual(backFallbacks("/company-hub/info/x1"), ["/company-hub", "/"]);
 });
 
-test("AC1 — danh sách thẻ CEO mở thẳng → tab Điều hành (giữ tháng + trạng thái HĐ) → Tổng quan CEO", () => {
-  const [first, ...rest] = backFallbacks("/ceo", "tab=ops&month=2026-12&card=value");
-  assert.match(first, /^\/ceo\?tab=ops/);
+test("AC1 — danh sách thẻ CEO mở thẳng → tab Dòng tiền & Công nợ (giữ tháng + trạng thái HĐ) → Tổng quan CEO", () => {
+  const [first, ...rest] = backFallbacks("/ceo", "tab=cash&month=2026-12&card=value");
+  assert.match(first, /^\/ceo\?tab=cash/);
   assert.match(first, /month=2026-12/);
   assert.doesNotMatch(first, /card=/);
   assert.deepEqual(rest, ["/ceo", "/"]);
+  // OGS-337: link cũ ?tab=ops cũng về tab mới.
+  assert.match(backFallbacks("/ceo", "tab=ops&month=2026-12&card=value")[0], /^\/ceo\?tab=cash&month=2026-12/);
 });
 
 test("AC1 / AC2 / AC3 — có trang trước trong phiên → quay lại đúng trang đó (trình duyệt giữ bộ lọc, tab, thẻ trên URL)", () => {
-  let trail = visitUrl(EMPTY_TRAIL, "/ceo?tab=ops&month=2026-12&card=value").trail;
+  let trail = visitUrl(EMPTY_TRAIL, "/ceo?tab=cash&month=2026-12&card=value").trail;
   trail = visitUrl(trail, "/finance/contracts/c1").trail;
   assert.equal(backAction(trail, "/").kind, "back");
   // Mở thẳng link (trang đầu tiên của phiên) → về trang cha.

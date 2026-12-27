@@ -11,20 +11,22 @@ export function toBizLocale(value: unknown): BizLocale {
 }
 
 const vi = {
+  // OGS-337: 7 tab của CEO Command Center, đúng thứ tự + tên trong spec.
   tabs: {
     goals: "Mục tiêu kinh doanh",
-    ops: "Điều hành",
-    clients: "Tổng quan khách hàng",
+    radar: "CEO Radar",
+    cash: "Dòng tiền & Công nợ",
+    clients: "Danh mục khách hàng",
     tasks: "Hiệu suất công việc",
+    people: "Nhân sự & Năng lực",
     ai: "Quản trị bằng AI",
-    attendance: "Chấm công & OT",
     aria: "Tổng quan CEO",
   },
   header: {
     title: "Tổng quan CEO",
     goalsSubtitle: "Mục tiêu năm {year} so với ước tính năm {prior}.",
-    radarSubtitle: "Doanh thu, khách theo hạng và dòng tiền 2026–2027. Chỉ CEO xem.",
-    soonSubtitle: "Tab này đang được xây dựng.",
+    radarSubtitle: "Doanh thu, khách theo hạng và dòng tiền theo kỳ đang chọn. Chỉ CEO xem.",
+    soonSubtitle: "Nội dung tab này sẽ có ở bản cập nhật sau.",
     attendanceSubtitle: "Chấm công và giờ OT theo kỳ, theo bộ phận. Không hiện tiền OT hay lương.",
     language: "Ngôn ngữ",
   },
@@ -77,7 +79,6 @@ const vi = {
     computedAt: "tính lúc {time}",
   },
   update: "Cập nhật mục tiêu",
-  soon: { title: "Đang xây dựng", message: "Nội dung tab này sẽ có ở các bản cập nhật sau." },
   yearCards: {
     aria: "Mục tiêu năm {year}",
     revenue: "Doanh thu",
@@ -199,18 +200,19 @@ export type BizMessages = typeof vi;
 const en: BizMessages = {
   tabs: {
     goals: "Business goals",
-    ops: "Operations",
-    clients: "Client Overview",
-    tasks: "Tasks Performance",
-    ai: "AI-Powered Management",
-    attendance: "Attendance & OT",
+    radar: "CEO Radar",
+    cash: "Cash flow & Receivables",
+    clients: "Client portfolio",
+    tasks: "Task performance",
+    people: "People & Capability",
+    ai: "AI-powered management",
     aria: "CEO overview",
   },
   header: {
     title: "CEO overview",
     goalsSubtitle: "{year} targets against the {prior} estimate.",
-    radarSubtitle: "Revenue, clients by tier and cash flow for 2026–2027. CEO only.",
-    soonSubtitle: "This tab is under construction.",
+    radarSubtitle: "Revenue, clients by tier and cash flow for the selected period. CEO only.",
+    soonSubtitle: "This tab's content will arrive in a later update.",
     attendanceSubtitle: "Attendance and OT hours by period and department. No OT pay or salary shown.",
     language: "Language",
   },
@@ -263,7 +265,6 @@ const en: BizMessages = {
     computedAt: "computed at {time}",
   },
   update: "Update goals",
-  soon: { title: "Under construction", message: "This tab's content will arrive in a later update." },
   yearCards: {
     aria: "{year} targets",
     revenue: "Revenue",

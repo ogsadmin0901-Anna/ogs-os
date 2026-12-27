@@ -7,8 +7,8 @@ import { listMyApprovals } from "@/lib/approvals/approval-server";
 import type { Ymd } from "@/lib/calendar-time";
 import { isYear, periodBounds, type OpsBudgetFact, type OpsContractFact, type OpsFacts, type OpsInvoiceFact, type OpsQuery } from "@/lib/ceo/ceo-ops-model";
 
-// Đọc dữ liệu tab "Điều hành" (OGS-190). Server-only, KHÔNG "use server" — trang /ceo đã kiểm quyền khung (ceo.overview | ceo.view) và
-// finance.view TRƯỚC khi gọi loadOpsFacts (người thiếu finance.view không đọc số tiền nào). DB chỉ thu hẹp theo tháng + trạng thái HĐ
+// Đọc dữ liệu tab "Dòng tiền & Công nợ" (trước là "Điều hành" — OGS-190) + hộp "Chờ CEO duyệt" dùng chung (OGS-337). Server-only, KHÔNG
+// "use server" — trang /ceo đã kiểm quyền khung (OGS-337: CEO V6.3 có khoá ceo.radar) và finance.view TRƯỚC khi gọi loadOpsFacts (người thiếu finance.view không đọc số tiền nào). DB chỉ thu hẹp theo tháng + trạng thái HĐ
 // (cả năm — OGS-240: 01/01 → 31/12); quyết định cuối (dòng nào vào thẻ) nằm ở ceo-ops-model.ts.
 
 /** @db.Date ↔ "YYYY-MM-DD". */

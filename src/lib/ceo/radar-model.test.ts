@@ -39,6 +39,7 @@ const P = (mode: RadarPeriod["mode"], year: 2026 | 2027 = 2026, extra: Partial<R
   year,
   quarter: 1,
   month: 1,
+  asOf: TODAY,
   ...extra,
 });
 const item = (over: Partial<RadarCashItem>): RadarCashItem => ({
@@ -55,33 +56,35 @@ const targets = { "2027": 17_000_000_000 };
 
 // ---------- Kỳ / target ----------
 
-test("parseRadarPeriod: mặc định 2026–2027; tham số lạ → mặc định; năm kẹp 2026–2027", () => {
-  assert.deepEqual(parseRadarPeriod({}, TODAY), { mode: "range", year: 2026, quarter: 4, month: 12 });
-  assert.equal(parseRadarPeriod({ mode: "x" }, TODAY).mode, "range");
-  assert.equal(parseRadarPeriod({ mode: "year", year: "2030" }, TODAY).year, 2027);
-  assert.equal(parseRadarPeriod({ mode: "year", year: "2020" }, TODAY).year, 2026);
-  assert.deepEqual(parseRadarPeriod({ mode: "quarter", year: "2027", quarter: "2" }, TODAY), { mode: "quarter", year: 2027, quarter: 2, month: 1 });
-  assert.equal(parseRadarPeriod({ mode: "month", year: "2026", month: "13" }, TODAY).month, 12);
+test("OGS-337 parseRadarPeriod: đọc ?ky= của bộ chọn kỳ chung; thiếu / lạ / năm ngoài 2026–2027 → Năm của hôm nay", () => {
+  assert.deepEqual(parseRadarPeriod({}, TODAY), { mode: "year", year: 2026, quarter: 4, month: 12, asOf: TODAY });
+  assert.equal(parseRadarPeriod({ ky: "x" }, TODAY).mode, "year");
+  assert.equal(parseRadarPeriod({ ky: "2030" }, TODAY).year, 2026);
+  // Tham số cũ của bộ chọn riêng (?mode=range) không còn tác dụng.
+  assert.equal(parseRadarPeriod({ mode: "range" }, TODAY).mode, "year");
+  assert.deepEqual(parseRadarPeriod({ ky: "2027-q2" }, TODAY), { mode: "quarter", year: 2027, quarter: 2, month: 4, asOf: TODAY });
+  assert.equal(parseRadarPeriod({ ky: "2026-13" }, TODAY).mode, "year");
+  assert.equal(parseRadarPeriod({ ky: "2026-ytd" }, TODAY).mode, "ytd");
 });
 
-test("periodRange: năm / quý / tháng / 2026–2027", () => {
+test("periodRange: năm / quý / tháng / YTD (01/01 → hôm nay; năm chưa tới → rỗng)", () => {
   assert.deepEqual(periodRange(P("year", 2027)).from, "2027-01-01");
   assert.equal(periodRange(P("year", 2027)).to, "2027-12-31");
   const q = periodRange(P("quarter", 2026, { quarter: 1 }));
   assert.deepEqual([q.from, q.to, q.months], ["2026-01-01", "2026-03-31", ["2026-01", "2026-02", "2026-03"]]);
   assert.equal(periodRange(P("month", 2026, { month: 2 })).to, "2026-02-28");
-  const r = periodRange(P("range"));
-  assert.deepEqual([r.from, r.to, r.months.length], ["2026-01-01", "2027-12-31", 24]);
+  const ytd = periodRange(P("ytd", 2026));
+  assert.deepEqual([ytd.from, ytd.to, ytd.months.length], ["2026-01-01", TODAY, 12]);
+  assert.deepEqual(periodRange(P("ytd", 2027)).months, []);
 });
 
-test("periodTarget: 2026–2027 = cộng target đã đặt (mặc định chỉ 2027 = 17 tỷ); quý ÷ 4; tháng ÷ 12; chưa đặt → null", () => {
-  assert.equal(periodTarget(P("range"), targets), 17_000_000_000);
-  assert.equal(periodTarget(P("range"), { "2026": 5_000_000_000, "2027": 17_000_000_000 }), 22_000_000_000);
+test("periodTarget: quý ÷ 4; tháng ÷ 12; YTD = target × số tháng đã qua ÷ 12, năm chưa tới → null; chưa đặt → null", () => {
   assert.equal(periodTarget(P("year", 2027), targets), 17_000_000_000);
   assert.equal(periodTarget(P("quarter", 2027), targets), 4_250_000_000);
   assert.equal(periodTarget(P("month", 2027), { "2027": 12_000_000 }), 1_000_000);
   assert.equal(periodTarget(P("year", 2026), targets), null);
-  assert.equal(periodTarget(P("range"), {}), null);
+  assert.equal(periodTarget(P("ytd", 2026, { asOf: "2026-03-15" }), { "2026": 12_000_000 }), 3_000_000);
+  assert.equal(periodTarget(P("ytd", 2027), targets), null);
 });
 
 // ---------- Tiền ----------
@@ -114,26 +117,33 @@ const ITEMS: RadarCashItem[] = [
 ];
 
 test("AC2: Đã thu, Dự thu Dịch vụ, dòng Cọc riêng, Tổng thu = Đã thu + Dự thu; % so target; còn thiếu", () => {
-  const p = buildPerformance(ITEMS, P("range"), targets, TODAY);
+  const p = buildPerformance(ITEMS, P("year", 2026), { "2026": 17_000_000_000 }, TODAY);
   assert.equal(p.received, 150_000_000);
-  assert.equal(p.expectedService, 60_000_000);
+  assert.equal(p.expectedService, 30_000_000);
   assert.equal(p.expectedDeposit, 5_000_000);
-  assert.equal(p.total, 215_000_000);
+  assert.equal(p.total, 185_000_000);
   assert.equal(p.target, 17_000_000_000);
-  assert.ok(Math.abs(p.totalPct! - (215 / 17000) * 100) < 1e-9);
-  assert.equal(p.shortfall, 17_000_000_000 - 215_000_000);
+  assert.ok(Math.abs(p.totalPct! - (185 / 17000) * 100) < 1e-9);
+  assert.equal(p.shortfall, 17_000_000_000 - 185_000_000);
 });
 
-test("AC2: chế độ 2026–2027 = cộng 2 năm, số từng năm không đổi", () => {
-  const range = buildPerformance(ITEMS, P("range"), targets, TODAY);
+test("OGS-337 AC4: Radar đổi số theo kỳ chung (kể cả YTD); số từng năm không đổi", () => {
   const y26 = buildPerformance(ITEMS, P("year", 2026), targets, TODAY);
   const y27 = buildPerformance(ITEMS, P("year", 2027), targets, TODAY);
-  assert.equal(range.total, y26.total + y27.total);
-  assert.equal(range.received, y26.received + y27.received);
+  const ytd26 = buildPerformance(ITEMS, P("ytd", 2026, { asOf: "2026-06-30" }), targets, TODAY);
+  const ytd27 = buildPerformance(ITEMS, P("ytd", 2027), targets, TODAY);
+  const q1 = buildPerformance(ITEMS, P("quarter", 2026, { quarter: 1 }), targets, TODAY);
   assert.equal(y26.total, 185_000_000);
   assert.equal(y27.total, 30_000_000);
+  // YTD tới 30/06/2026: chỉ khoản tháng 3 (100 tr) — khoản tháng 11 / hôm nay chưa tới.
+  assert.equal(ytd26.total, 100_000_000);
+  // Năm chưa tới → không có dữ liệu, % N/A.
+  assert.equal(ytd27.total, 0);
+  assert.equal(ytd27.target, null);
+  assert.equal(ytd27.totalPct, null);
+  assert.equal(q1.total, 100_000_000);
   // Cột Actual 2026 / 2027 giữ nguyên dù đang chọn kỳ nào.
-  for (const p of [range, y26, y27]) assert.deepEqual(p.years.map((y) => y.total), [185_000_000, 30_000_000]);
+  for (const p of [y26, y27, ytd26, ytd27, q1]) assert.deepEqual(p.years.map((y) => y.total), [185_000_000, 30_000_000]);
 });
 
 test("AC2 / mục 9: khoản không có hạn vào nhóm 'Chưa có hạn', vẫn cộng vào Dự thu; chưa có target → % N/A", () => {
@@ -378,17 +388,21 @@ test("AC1: 3 API Radar gọi cổng quyền CEO Radar trước mọi lần đọ
     }
   }
   const server = read("src/lib/ceo/radar-server.ts");
-  assert.match(server, /isSystemCeoUser\(session\.user\.id\)/);
-  assert.match(server, /can\(session\.user\.id, "ceo\.radar"\)/);
+  // OGS-337: luật quyền nằm ở ceo-access-server.ts (dùng chung cả 7 tab của /ceo).
+  const access = read("src/lib/ceo/ceo-access-server.ts");
+  assert.match(server, /import \{ canUseCeoRadar \} from "@\/lib\/ceo\/ceo-access-server";/);
+  assert.match(access, /isSystemCeoUser\(userId\)/);
+  assert.match(access, /can\(userId, "ceo\.radar"\)/);
+  assert.match(access, /if \(session\.user\.role === "SYSTEM"\) return false;/);
   assert.match(server, /new RadarError\(RADAR_MSG\.denied, 403\)/);
   // Radar không gọi loadArApAging (cần quyền đối soát) — chỉ dùng lại hàm lọc / tính.
   assert.doesNotMatch(server.replace(/\/\/[^\n]*/g, ""), /loadArApAging|requireFinanceRecon/);
   for (const fn of ["receivableInvoiceWhere(", "receivedLegWhere("]) assert.ok(server.includes(fn), fn);
 });
 
-test("AC1: tab Mục tiêu kinh doanh kiểm quyền CEO Radar trước khi nạp số; không phải CEO → màn Không có quyền", () => {
+test("AC1 / OGS-337: tab CEO Radar kiểm quyền CEO Radar trước khi nạp số; không phải CEO → màn Không có quyền", () => {
   const page = read("src/app/(dashboard)/ceo/page.tsx");
-  assert.match(page, /<CeoRadarTab session=\{session\} params=\{params\} \/>/);
+  assert.match(page, /<CeoRadarTab session=\{session\} period=\{period\} \/>/);
   assert.doesNotMatch(page, /<CeoGoalsTab /);
   const tab = read("src/components/ceo/radar/ceo-radar-tab.tsx");
   const gate = tab.indexOf("await canUseCeoRadar(session)");
