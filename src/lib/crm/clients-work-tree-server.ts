@@ -1,4 +1,5 @@
 import "server-only";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { readableWorkItemWhere } from "@/lib/authz";
@@ -47,6 +48,12 @@ const TASK_SELECT = {
   assignee: PERSON,
   brandId: true,
   sourceOfGrowth: true,
+  // OGS-311: "Đang chờ" (nhãn trên dòng việc dùng chung).
+  waitingForUserId: true,
+  waitingForName: true,
+  waitingWhat: true,
+  waitingFollowUpDate: true,
+  waitingForUser: { select: { name: true } },
   crmCustomerLinks: { select: { customerId: true } },
   parent: { select: { projectGroup: { select: { projectId: true } } } },
   subtasks: {
@@ -185,6 +192,7 @@ export async function loadClientsWorkTree(
       archived: flags.archived.items.has(r.id),
       canDelete: flags.deletable.items.has(r.id),
       rolloverCount: r.rolloverCount,
+      waiting: waitingOfRow(r),
       subtasks: r.subtasks.map((s, i) => ({
         id: s.id,
         code: code ? `${code}.${i + 1}` : "",

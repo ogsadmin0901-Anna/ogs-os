@@ -52,15 +52,19 @@ export const APPROVE_TYPES: readonly string[] = [
   "intake_accepted",
   "intake_declined",
 ];
-/** Nhắc hạn (09:00 ngày đến hạn) và nhắc việc tự chọn giờ. */
+/** Nhắc hạn (09:00 ngày đến hạn) và nhắc việc tự chọn giờ — đúng bảng của file SQL OGS-180 (đổi dữ liệu cũ, đã chạy). */
 export const DUE_TYPES: readonly string[] = ["deadline_reminder", "task_reminder"];
+/** OGS-311: follow-up việc đang chờ (09:00 ngày follow-up) — nhóm "due"; loại mới, không có dòng cũ nên không cần trong file SQL OGS-180. */
+export const WAITING_FOLLOW_UP_TYPE = "waiting_follow_up";
+/** Mọi loại thuộc nhóm "due" (gồm loại thêm sau OGS-180). */
+export const ALL_DUE_TYPES: readonly string[] = [...DUE_TYPES, WAITING_FOLLOW_UP_TYPE];
 
 /** Nhóm của 1 loại chi tiết. Loại lạ → system. */
 export function notificationGroupOf(type: string): NotificationGroup {
   if (CHAT_TYPES.includes(type)) return "chat";
   if (ASSIGN_TYPES.includes(type)) return "assign";
   if (APPROVE_TYPES.includes(type)) return "approve";
-  if (DUE_TYPES.includes(type)) return "due";
+  if (ALL_DUE_TYPES.includes(type)) return "due";
   return "system";
 }
 

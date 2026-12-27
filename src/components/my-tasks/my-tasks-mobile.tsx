@@ -46,6 +46,7 @@ export function myEntryRow(entry: MyWorkEntry, subtitle?: string | null): TaskRo
     archived: entry.archived === true,
     canDelete: entry.canDelete === true,
     rolloverCount: entry.rolloverCount ?? 0,
+    waiting: entry.waiting ?? null,
   };
 }
 

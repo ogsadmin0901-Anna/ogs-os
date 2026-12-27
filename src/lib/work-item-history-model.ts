@@ -50,6 +50,10 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
   repoKeys: "repoKeys",
   release: "release",
   viaClaude: "viaClaude",
+  // OGS-311 — "Đang chờ" (lib/work-waiting-model.ts WAITING_HISTORY_FIELDS): giá trị đã là chữ dễ đọc (tên người, dd/MM/yyyy).
+  waitingFor: "waitingFor",
+  waitingWhat: "waitingWhat",
+  waitingFollowUpDate: "waitingFollowUpDate",
 };
 
 /** Khoá chữ (tương đối trong namespace workItemHistory) của tên trường; null = trường lạ → hiện nguyên tên đã lưu. */

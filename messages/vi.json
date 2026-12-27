@@ -5045,7 +5045,8 @@
         "chipUuTien": "Ưu tiên: {name}",
         "chipKhongGian": "Không gian: {name}",
         "chipTrangThai": "Trạng thái: {name}",
-        "khongCoViecNao": "Không có việc nào"
+        "khongCoViecNao": "Không có việc nào",
+        "taoViecNhanh": "Tạo việc nhanh"
       },
       "myTaskMobileDetail": {
         "doiTrangThai": "Đổi trạng thái",
@@ -5219,16 +5220,32 @@
         "nhapTenViec": "Nhập tên việc.",
         "chuaTaoDuoc": "Chưa tạo được việc, thử lại",
         "viecMoi": "Việc mới",
-        "viecMoiNut": "Việc mới",
         "dangTaiKhongGian": "Đang tải Không gian…",
         "chuaCoKhongGian": "Bạn chưa được tạo việc ở Không gian nào — nhờ Quản trị cấp quyền.",
         "tenViec": "Tên việc",
         "khongGian": "Không gian",
-        "khachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn. Bấm “Mở biểu mẫu đầy đủ” để tạo.",
-        "moFormDayDu": "Mở biểu mẫu đầy đủ",
         "ghiChu": "Ghi chú",
         "thaoTacNhanh": "Sửa nhanh: {title}",
-        "thaoTacNhanhNgan": "Sửa nhanh"
+        "thaoTacNhanhNgan": "Sửa nhanh",
+        "quickAddPlaceholder": "Thêm việc nhanh: gõ tên rồi bấm Enter",
+        "tenViecPlaceholder": "Tên việc",
+        "tao": "Tạo",
+        "minh": "Mình",
+        "picLabel": "Người làm (PIC): {name}",
+        "khachNhan": "Khách · Nhãn",
+        "khongGanKhach": "Không gắn khách",
+        "chuaCoNhan": "chưa có nhãn",
+        "chonNhan": "chọn nhãn",
+        "loiChonNhan": "Khách có nhiều nhãn, chọn Nhãn trước khi tạo.",
+        "loiKhachChuaCoNhan": "Khách này chưa có nhãn. Thêm nhãn ở hồ sơ khách rồi tạo việc.",
+        "loiKhachKhongCon": "Không chọn được khách này, chọn khách khác.",
+        "ghiChuLink": "Ghi chú / link",
+        "ghiChuPlaceholder": "Ghi chú, hoặc dán link duyệt (https://…) để lưu vào Link kết quả",
+        "them": "Thêm",
+        "khongGianKhach": "Đã chọn Khách · Nhãn nên việc lưu vào Không gian Khách hàng.",
+        "khongGianKhachNgan": "Khách hàng",
+        "daTaoViecMa": "Đã tạo việc {code}.",
+        "daTaoGiaoCho": "Đã tạo, giao cho {name}."
       },
       "myWorkBlocks": {
         "nhomTheo": "Nhóm theo",
@@ -9987,7 +10004,10 @@
           "planState": "Duyệt việc",
           "repoKeys": "Kho mã",
           "release": "Phát hành",
-          "viaClaude": "Thao tác qua Claude"
+          "viaClaude": "Thao tác qua Claude",
+          "waitingFor": "Đang chờ ai",
+          "waitingWhat": "Chờ gì",
+          "waitingFollowUpDate": "Ngày follow-up"
         }
       },
       "workItemHumanStep": {
@@ -13307,6 +13327,38 @@
       "chuaGiao": "Chưa giao",
       "doiNLan": "dời {count} lần",
       "doiNLanGoiY": "Việc chưa xong nên Ngày làm đã tự dời sang ngày mới {count} lần (Hạn chót không đổi)"
+    },
+    "workWaiting": {
+      "tieuDe": "Đang chờ",
+      "dangChoAi": "Đang chờ ai",
+      "dangChoAiGoiY": "Chọn người trong OS hoặc gõ tên (khách, PMAX…)",
+      "nguoiTrongOs": "Người trong OS",
+      "tenGoTay": "Tên gõ tay — người ngoài OS",
+      "boNguoi": "Bỏ người được chờ",
+      "choGi": "Chờ gì",
+      "choGiGoiY": "Vd: gửi báo giá, duyệt hợp đồng",
+      "ngayFollowUp": "Ngày follow-up",
+      "chonNgay": "ngày/tháng/năm",
+      "xoaNgay": "Bỏ ngày follow-up",
+      "tenQuaDai": "Tên tối đa {max} ký tự",
+      "choGiQuaDai": "Chờ gì tối đa {max} ký tự",
+      "demKyTu": "{count}/{max}",
+      "choTen": "Chờ: {name}",
+      "dangCho": "Đang chờ",
+      "followUp": "Follow-up",
+      "choGiHint": "Chờ gì: {what}",
+      "ngayFollowUpHint": "Ngày follow-up: {date}",
+      "quaNgayFollowUp": "Quá ngày follow-up {date}",
+      "daNhan": "Đã nhận",
+      "luu": "Lưu",
+      "huy": "Huỷ",
+      "daLuuCho": "Đã lưu trạng thái chờ",
+      "daXoaCho": "Đã xoá trạng thái chờ",
+      "daNhanXong": "Đã nhận — đã xoá trạng thái chờ",
+      "chuaLuuDuoc": "Chưa lưu được, thử lại",
+      "locChoNguoiKhac": "Chờ người khác",
+      "locChoNguoiKhacHint": "Chỉ hiện việc đang chờ người khác",
+      "chipChoNguoiKhac": "Chờ người khác"
     }
   },
   "hooks": {
@@ -16058,6 +16110,11 @@
     "workingLinkCotThuTuSai": "Thứ tự cột không khớp — tải lại trang",
     "workingFileKhongCoQuyen": "Chỉ CEO và vai Tài chính & Nhân sự xem được Working File",
     "workingFileKhongTimThay": "Không tìm thấy file này — tải lại trang",
-    "workingFileKhongDuocXoa": "Chỉ CEO hoặc người thêm xoá được file này"
+    "workingFileKhongDuocXoa": "Chỉ CEO hoặc người thêm xoá được file này",
+    "waitingTenQuaDai": "Tên người được chờ tối đa 100 ký tự",
+    "waitingChoGiQuaDai": "Chờ gì tối đa 200 ký tự",
+    "waitingNgayKhongHopLe": "Ngày follow-up không hợp lệ",
+    "waitingKhongThayNguoi": "Không tìm thấy người được chờ — chọn lại",
+    "waitingEpicChuaDung": "Nhóm việc chưa dùng được Đang chờ"
   }
 }

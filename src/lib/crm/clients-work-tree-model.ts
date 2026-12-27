@@ -8,6 +8,7 @@
 //    cả việc (việc con theo nguồn của việc chính).
 //  - Đếm "<n> việc" của tab nguồn = việc chính + việc con (không tính lọc).
 
+import type { WorkWaiting } from "@/lib/work-waiting-model";
 import { isClosedStatus, isWorkStatus, type WorkStatus } from "@/lib/work-item-status";
 import { isGrowthSource, type GrowthSource, GROWTH_SOURCES } from "@/lib/crm/growth-source-model";
 import { isYmd, type Ymd } from "@/lib/calendar-time";
@@ -30,6 +31,8 @@ export interface TreeRowExtras {
   canDelete?: boolean;
   /** OGS-312: số lần hệ thống tự dời Ngày làm — nhãn "dời N lần" khi ≥ 1. */
   rolloverCount?: number;
+  /** OGS-311: "Đang chờ" (chỉ việc chính). Thiếu = không chờ. */
+  waiting?: WorkWaiting | null;
 }
 
 export interface TreeSubtask extends TreeRowExtras {

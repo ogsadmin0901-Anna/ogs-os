@@ -45,6 +45,7 @@ const itemOf = (r: Row, unassigned: string): TaskRowItem => ({
   archived: r.archived,
   canDelete: r.canDelete,
   rolloverCount: r.rolloverCount,
+  waiting: r.waiting,
 });
 
 function SubtaskParentDialog({ rows, onClose, onPick }: { rows: Row[]; onClose: () => void; onPick: (taskId: string) => void }) {

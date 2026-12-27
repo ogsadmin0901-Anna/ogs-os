@@ -1,15 +1,17 @@
 import { addDays, type Ymd } from "@/lib/calendar-time";
 import { duePatchOf, type DuePatch } from "@/lib/work-item-deadline-model";
 import { workspaceFor, type WorkAreaValue } from "@/lib/tasks/task-area-model";
-import { CLIENT_KEY, OS_SPACE_KEY, canonicalSpaceKey, customerIdOfKey, clientSpaceKey, type PlanSpaceKey } from "@/lib/my-work-space-model";
+import { OS_SPACE_KEY, canonicalSpaceKey, customerIdOfKey, type PlanSpaceKey } from "@/lib/my-work-space-model";
 
 // OGS-189 — thao tác nhanh trên màn Việc của tôi: ô tick, tấm ⋯ (sửa nhanh + "Dời sang ngày mai"), form "Việc mới". Luật THUẦN dùng
 // chung server (src/actions/my-task-quick.ts) và client (src/components/my-tasks/my-task-quick-*.tsx). Test: my-task-quick-model.test.ts.
 //  - Ô tick: chưa xong → Hoàn thành (luồng nút Hoàn thành 1 chạm OGS-136); Hoàn thành → bỏ tick = Cần làm. Chờ duyệt khoá với mọi người
 //    (OGS-172: CEO / Admin chốt ở chi tiết việc); Đã hủy khoá. Quyền = quyền nút Hoàn thành (người làm / người phụ trách / Admin).
 //  - Dời sang ngày mai: hạn mới = ngày muộn hơn giữa hạn cũ và hôm nay (giờ VN) + 1 ngày; hạn có giờ giữ giờ.
-//  - Form Việc mới: Không gian chỉ của vai trò (getTaskCreateSetup — OGS-171); Clients không lưu ở form nhanh (cần Khách + Nhãn) → mở
-//    form đầy đủ. Mặc định: Không gian của nhóm (spaceKeyOf) → Không gian đang lọc → Nội bộ đầu tiên.
+//  - Quick Add (OGS-313, thay form Việc mới): Tên · PIC · Khách · Nhãn · Ngày · Ưu tiên · Ghi chú / link; mục "Thêm" có Không gian (chỉ
+//    Không gian của vai trò — getTaskCreateSetup, OGS-171). Mặc định: PIC = mình, Ngày = ngày đang xem (hạn), P1, Không gian của nhóm →
+//    đang lọc → Nội bộ; có Khách · Nhãn → Không gian Khách hàng (khách 1 nhãn tự chọn nhãn, nhiều nhãn phải chọn). Ghi chú bắt đầu bằng
+//    link → "Link kết quả".
 
 // ---------- Ô tick ----------
 
@@ -55,7 +57,7 @@ export function postponePatch(due: DueParts, today: Ymd): DuePatch {
   return duePatchOf({ date: next.deadline, time: next.time ?? "" }) ?? { deadline: next.deadline, deadlineAt: null };
 }
 
-// ---------- Form Việc mới ----------
+// ---------- Quick Add (OGS-313 — thay form Việc mới của OGS-189) ----------
 
 /** Không gian người tạo được chọn (getTaskCreateSetup rút gọn). */
 export interface QuickSetupArea {
@@ -64,46 +66,30 @@ export interface QuickSetupArea {
 }
 
 /**
- * 1 lựa chọn ô Không gian của form nhanh. `value`: "space:<id>" (Nội bộ / Finance / People có space) · "area:<AREA>" (Không gian được
- * phép nhưng chưa có space — lưu để máy chủ báo "Chưa có nơi lưu…") · "client" / "client:<id khách>" (cần form đầy đủ).
+ * 1 lựa chọn ô Không gian (mục "Thêm") của Quick Add. `value`: "space:<id>" (Nội bộ / Finance / People có space) · "area:<AREA>" (Không
+ * gian được phép nhưng chưa có space — lưu để máy chủ báo "Chưa có nơi lưu…"). Không gian Khách hàng không có ở ô này: chọn Khách · Nhãn
+ * là việc vào Không gian Khách hàng.
  */
 export interface QuickSpaceOption {
   value: string;
-  area: WorkAreaValue;
+  area: Exclude<WorkAreaValue, "CLIENTS">;
   spaceId: string | null;
-  /** Khoá Không gian của màn (business / ai_os / finance_legal / people / client / client:<id>). */
+  /** Khoá Không gian của màn (ai_os / business / finance_legal / people). */
   spaceKey: PlanSpaceKey;
   /** Tên space thật (hiện kèm khi 1 Không gian có nhiều space). */
   spaceName: string | null;
-  /** Khách (lựa chọn khách cụ thể). */
-  customer: { id: string; name: string } | null;
-  /** Không gian khách: không lưu ở form nhanh (cần Khách + Nhãn). */
-  needsFullForm: boolean;
 }
 
-/**
- * Lựa chọn ô Không gian theo thứ tự Nội bộ → Finance → People → Clients. `customers`: khách nên có sẵn lựa chọn riêng (nhóm khách bấm +,
- * ô lọc đang chọn 1 khách) — chỉ khi vai trò được tạo việc Clients.
- */
-export function quickSpaceOptions(areas: readonly QuickSetupArea[], customers: readonly { id: string; name: string }[] = []): QuickSpaceOption[] {
-  const order: WorkAreaValue[] = ["INTERNAL", "FINANCE", "PEOPLE", "CLIENTS"];
+/** Lựa chọn ô Không gian theo thứ tự Nội bộ → Finance → People (không có Khách hàng). */
+export function quickSpaceOptions(areas: readonly QuickSetupArea[]): QuickSpaceOption[] {
+  const order = ["INTERNAL", "FINANCE", "PEOPLE"] as const;
   const options: QuickSpaceOption[] = [];
   for (const area of order) {
     const row = areas.find((a) => a.area === area);
     if (!row) continue;
-    if (area === "CLIENTS") {
-      const seen = new Set<string>();
-      for (const c of customers) {
-        if (seen.has(c.id)) continue;
-        seen.add(c.id);
-        options.push({ value: clientSpaceKey(c.id), area, spaceId: null, spaceKey: clientSpaceKey(c.id), spaceName: null, customer: { id: c.id, name: c.name }, needsFullForm: true });
-      }
-      options.push({ value: CLIENT_KEY, area, spaceId: null, spaceKey: CLIENT_KEY, spaceName: null, customer: null, needsFullForm: true });
-      continue;
-    }
     if (row.spaces.length === 0) {
       const spaceKey = area === "FINANCE" ? "finance_legal" : area === "PEOPLE" ? "people" : OS_SPACE_KEY;
-      options.push({ value: `area:${area}`, area, spaceId: null, spaceKey, spaceName: null, customer: null, needsFullForm: false });
+      options.push({ value: `area:${area}`, area, spaceId: null, spaceKey, spaceName: null });
       continue;
     }
     const many = row.spaces.length > 1;
@@ -112,15 +98,7 @@ export function quickSpaceOptions(areas: readonly QuickSetupArea[], customers: r
     for (const s of spaces) {
       const spaceKey = area === "INTERNAL" ? workspaceFor("INTERNAL", { spaceKey: s.key }) : area === "FINANCE" ? "finance_legal" : "people";
       const sameKey = spaces.filter((x) => (area === "INTERNAL" ? workspaceFor("INTERNAL", { spaceKey: x.key }) : spaceKey) === spaceKey).length;
-      options.push({
-        value: `space:${s.id}`,
-        area,
-        spaceId: s.id,
-        spaceKey,
-        spaceName: many && sameKey > 1 ? s.name : null,
-        customer: null,
-        needsFullForm: false,
-      });
+      options.push({ value: `space:${s.id}`, area, spaceId: s.id, spaceKey, spaceName: many && sameKey > 1 ? s.name : null });
     }
   }
   return options;
@@ -128,7 +106,13 @@ export function quickSpaceOptions(areas: readonly QuickSetupArea[], customers: r
 
 const rankInternal = (key: string) => (workspaceFor("INTERNAL", { spaceKey: key }) === "ai_os" ? 0 : 1);
 
-/** Gợi ý mặc định: Không gian của nhóm (+ space của việc trong nhóm) → Không gian đang lọc. */
+/** Người tạo có Không gian Khách hàng (vai trò + có space Clients tạo được việc) → mới hiện ô Khách · Nhãn. */
+export const quickClientsAllowed = (areas: readonly QuickSetupArea[]): boolean => areas.some((a) => a.area === "CLIENTS" && a.spaces.length > 0);
+
+/**
+ * Gợi ý nơi lưu (props của Quick Add — màn cha / trang mới OGS-318 truyền vào): Không gian của nhóm bấm + (+ space của việc trong nhóm)
+ * → Không gian đang lọc. Khoá khách ("client:<id>") → chọn sẵn khách đó ở ô Khách · Nhãn.
+ */
 export interface QuickSpaceHint {
   /** Khoá Không gian của nhóm bấm + (spaceKeyOf). */
   groupKey?: PlanSpaceKey | null;
@@ -141,20 +125,150 @@ export interface QuickSpaceHint {
 function matchKey(options: readonly QuickSpaceOption[], key: PlanSpaceKey | null | undefined, spaceId?: string | null): QuickSpaceOption | null {
   if (!key) return null;
   key = canonicalSpaceKey(key);
-  if (customerIdOfKey(key)) return options.find((o) => o.value === key) ?? options.find((o) => o.value === CLIENT_KEY) ?? null;
   const same = options.filter((o) => canonicalSpaceKey(o.spaceKey) === key);
   return (spaceId ? same.find((o) => o.spaceId === spaceId) : undefined) ?? same[0] ?? null;
 }
 
-/** Lựa chọn mặc định của ô Không gian ("" khi không có lựa chọn nào). */
+/** Lựa chọn mặc định của ô Không gian: của nhóm → đang lọc → Nội bộ (OS) → lựa chọn đầu ("" khi không có lựa chọn nào). */
 export function defaultQuickSpaceValue(options: readonly QuickSpaceOption[], hint: QuickSpaceHint = {}): string {
   const picked =
     matchKey(options, hint.groupKey, hint.spaceId) ??
     matchKey(options, hint.selectedKey) ??
-    options.find((o) => o.spaceKey === OS_SPACE_KEY && !o.needsFullForm) ??
-    options.find((o) => !o.needsFullForm) ??
+    options.find((o) => o.spaceKey === OS_SPACE_KEY) ??
+    options.find((o) => o.area === "INTERNAL") ??
     options[0];
   return picked?.value ?? "";
+}
+
+/** 1 khách chọn được ở ô Khách · Nhãn (khách người tạo xem được, ở space Clients tạo được việc) + nhãn chưa ẩn. */
+export interface QuickClient {
+  id: string;
+  name: string;
+  code: string | null;
+  spaceId: string;
+  brands: readonly { id: string; name: string }[];
+}
+
+/** Lựa chọn ô Khách · Nhãn. brandId null = chưa chọn nhãn (khách nhiều nhãn chọn từ nhóm + / ô lọc). */
+export interface QuickClientPick {
+  customerId: string;
+  brandId: string | null;
+}
+
+/** Khách mặc định theo gợi ý: khách của nhóm bấm + → khách đang lọc (chỉ khi khách có trong danh sách chọn được). */
+export function defaultQuickClient(clients: readonly QuickClient[], hint: QuickSpaceHint = {}): QuickClientPick | null {
+  for (const key of [hint.groupKey, hint.selectedKey]) {
+    const id = customerIdOfKey(key);
+    const client = id ? clients.find((c) => c.id === id) : undefined;
+    if (client) return pickQuickClient(clients, client.id);
+  }
+  return null;
+}
+
+/** Chọn khách: khách chỉ có 1 nhãn → tự chọn nhãn đó; nhãn gửi kèm phải thuộc khách. Khách không có → null. */
+export function pickQuickClient(clients: readonly QuickClient[], customerId: string, brandId?: string | null): QuickClientPick | null {
+  const client = clients.find((c) => c.id === customerId);
+  if (!client) return null;
+  if (brandId && client.brands.some((b) => b.id === brandId)) return { customerId, brandId };
+  return { customerId, brandId: client.brands.length === 1 ? client.brands[0].id : null };
+}
+
+/** Lỗi tại ô Khách · Nhãn (null = được lưu): khách không còn chọn được / chưa có nhãn / nhiều nhãn mà chưa chọn nhãn → chặn. */
+export type QuickClientProblem = "notFound" | "noBrand" | "brandRequired";
+
+export function quickClientError(clients: readonly QuickClient[], pick: QuickClientPick | null): QuickClientProblem | null {
+  if (!pick) return null;
+  const client = clients.find((c) => c.id === pick.customerId);
+  if (!client) return "notFound";
+  if (client.brands.length === 0) return "noBrand";
+  if (!pick.brandId || !client.brands.some((b) => b.id === pick.brandId)) return "brandRequired";
+  return null;
+}
+
+/** Giá trị 1 lựa chọn ô Khách · Nhãn: "<id khách>" (khách chưa có nhãn) · "<id khách>|<id nhãn>". */
+export const quickClientValue = (pick: QuickClientPick | null): string => (pick ? (pick.brandId ? `${pick.customerId}|${pick.brandId}` : pick.customerId) : "");
+
+export function parseQuickClientValue(value: string): QuickClientPick | null {
+  if (!value) return null;
+  const [customerId, brandId] = value.split("|");
+  return customerId ? { customerId, brandId: brandId || null } : null;
+}
+
+/**
+ * Lựa chọn của ô Khách · Nhãn (1 ô tìm): mỗi cặp "Khách · Nhãn" 1 dòng (khách 1 nhãn = 1 dòng, chọn là đủ); khách chưa có nhãn hiện mờ
+ * (không chọn được). Tìm theo tên khách, mã khách, tên nhãn.
+ */
+export function quickClientOptions(clients: readonly QuickClient[]): { value: string; customer: string; brand: string | null; keywords: string; disabled: boolean }[] {
+  const out: { value: string; customer: string; brand: string | null; keywords: string; disabled: boolean }[] = [];
+  for (const c of clients) {
+    const keywords = [c.name, c.code ?? ""].join(" ").trim();
+    if (c.brands.length === 0) {
+      out.push({ value: c.id, customer: c.name, brand: null, keywords, disabled: true });
+      continue;
+    }
+    for (const b of c.brands) out.push({ value: `${c.id}|${b.id}`, customer: c.name, brand: b.name, keywords: `${keywords} ${b.name}`, disabled: false });
+  }
+  return out;
+}
+
+/** Nơi lưu gửi lên máy chủ: có Khách · Nhãn → Không gian Khách hàng (space theo khách); không → lựa chọn ô Không gian. */
+export type QuickTarget =
+  | { area: "CLIENTS"; customerId: string; brandId: string | null; spaceId: string }
+  | { area: Exclude<WorkAreaValue, "CLIENTS">; spaceId: string | null };
+
+export function quickTarget(input: {
+  clients: readonly QuickClient[];
+  client: QuickClientPick | null;
+  space: QuickSpaceOption | null;
+}): QuickTarget | null {
+  const client = input.client ? input.clients.find((c) => c.id === input.client?.customerId) : undefined;
+  if (input.client && client) return { area: "CLIENTS", customerId: client.id, brandId: input.client.brandId, spaceId: client.spaceId };
+  if (!input.space) return null;
+  return { area: input.space.area, spaceId: input.space.spaceId };
+}
+
+/** Space thật của nơi lưu (để nạp danh sách PIC = thành viên). null = chưa có space (chỉ chọn được mình). */
+export const quickTargetSpaceId = (target: QuickTarget | null): string | null => target?.spaceId ?? null;
+
+/** PIC đang chọn còn trong danh sách thành viên của nơi lưu không; không còn (đổi nơi lưu) → về mình (""). */
+export function quickAssigneeValue(current: string, members: readonly { id: string }[] | null): string {
+  // Chưa nạp xong danh sách → giữ lựa chọn.
+  if (!current || members === null) return current;
+  return members.some((m) => m.id === current) ? current : "";
+}
+
+/**
+ * Ô "Ghi chú / link review": cả ô bắt đầu bằng http:// hoặc https:// → các link (tách theo khoảng trắng / xuống dòng) vào "Link kết quả";
+ * chữ không phải link còn lại (nếu có) vào mô tả. Không bắt đầu bằng link → cả ô vào mô tả.
+ */
+export function splitQuickNote(note: string | null | undefined): { text: string; links: string[] } {
+  const raw = (note ?? "").trim();
+  if (!raw) return { text: "", links: [] };
+  if (!HTTP_START.test(raw)) return { text: raw, links: [] };
+  const links: string[] = [];
+  const rest: string[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const words: string[] = [];
+    for (const token of line.split(/\s+/).filter(Boolean)) {
+      if (HTTP_TOKEN.test(token) && links.length < QUICK_LINKS_MAX && token.length <= QUICK_LINK_MAX) {
+        if (!links.includes(token)) links.push(token);
+      } else words.push(token);
+    }
+    if (words.length) rest.push(words.join(" "));
+  }
+  return { text: rest.join("\n"), links };
+}
+
+const HTTP_START = /^https?:\/\//i;
+const HTTP_TOKEN = /^https?:\/\/[^\s]+$/i;
+/** Như giới hạn resultLinks của hàm tạo lõi (40 link, 2000 ký tự / link). */
+export const QUICK_LINKS_MAX = 40;
+const QUICK_LINK_MAX = 2000;
+
+/** Câu báo sau khi tạo: PIC là mình → "Đã tạo việc"; người khác → "Đã tạo, giao cho X". */
+export function quickCreatedNotice(input: { viewerId: string | null; assigneeId: string | null; assigneeName: string | null }): { kind: "mine" } | { kind: "other"; name: string } {
+  if (!input.assigneeId || input.assigneeId === input.viewerId) return { kind: "mine" };
+  return { kind: "other", name: input.assigneeName?.trim() || "…" };
 }
 
 /** Ghi chú chữ thường → mô tả HTML (thoát ký tự, mỗi dòng 1 đoạn). Trống → undefined. */
@@ -174,6 +288,5 @@ export const QUICK_NOTE_MAX = 5000;
 // i18n-ignore — câu gốc server ném (bảng dịch: src/i18n/server-error-sources.ts)
 export const MY_TASK_QUICK_MSG = {
   titleRequired: "Nhập tên việc.",
-  clientsNeedFullForm: "Việc của khách cần chọn Khách và Nhãn — bấm “Mở form đầy đủ” để tạo",
   reopenOnlyDone: "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang",
 } as const;

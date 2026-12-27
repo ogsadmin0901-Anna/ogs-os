@@ -29,6 +29,7 @@ import { TaskTick } from "./my-task-tick";
 import { myEntryRow } from "./my-tasks-mobile";
 import { TaskRowMenu } from "@/components/task-row/task-list-row";
 import { RolloverBadge } from "@/components/task-row/rollover-badge";
+import { WaitingTags } from "@/components/work-waiting/waiting-tags";
 import type { TaskRowItem } from "@/lib/task-row/task-row-model";
 import { STATUS_LABEL, deadlineHint, deadlineText } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
@@ -476,6 +477,8 @@ function PlanTaskRow({
           <EntryTagList entry={entry} now={now} />
           {/* OGS-312: Ngày làm đã tự dời N lần. */}
           <RolloverBadge count={entry.rolloverCount} />
+          {/* OGS-311: "Follow-up" + "Chờ: tên · dd/mm" (quá ngày follow-up → màu cảnh báo). */}
+          <WaitingTags waiting={entry.waiting} status={entry.status} today={today} />
         </div>
         {(carried || context.length > 0) && (
           <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-slate-500">
