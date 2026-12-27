@@ -5287,7 +5287,14 @@
         "daXongTong": "Đã xong {done} trên {total} việc",
         "quaHan": "{count} quá hạn",
         "thuGon": "Thu gọn {name}",
-        "moRong": "Mở {name}"
+        "moRong": "Mở {name}",
+        "khoi": {
+          "fin": "FIN",
+          "client": "Client",
+          "people": "People",
+          "os": "OS"
+        },
+        "soViec": "{count} việc"
       },
       "myWorkFilter": {
         "loc": "Lọc",

@@ -20,6 +20,7 @@ import {
   DEFAULT_PLAN_FILTERS,
   MY_PLAN_PREFS_KEY,
   buildPlan,
+  planCellCounts,
   groupByDay,
   mergePlanState,
   parsePlanPrefs,
@@ -42,7 +43,17 @@ import { buildBlocks, canGroupBy, effectiveGroupBy, spaceBlocks, type WorkBlock 
 import { GroupByToggle, WorkBlockList } from "./my-work-blocks";
 import { DevAgentToggle, DoneFold, MyWorkFilterButton, useDevAgentLabel } from "./my-work-filter";
 import { countFilterPanel, countMobileFilters, DEFAULT_DEV_AGENT_KIND, isPlanFiltered, resetFilterPanelFilters, type FilterPanelState } from "@/lib/my-work-filter-model";
-import { splitOpenDone } from "@/lib/my-work-blocks-model";
+import {
+  MY_WORK_BLOCKS_STORAGE_KEY,
+  areaBlockKey,
+  areaBlockOfKey,
+  areaWorkBlocks,
+  parseCollapsedBlocks,
+  serializeCollapsedBlocks,
+  splitOpenDone,
+  toggleCollapsedBlock,
+  type MyWorkBlock,
+} from "@/lib/my-work-blocks-model";
 import type { WorkItemStatus } from "@prisma/client";
 import { addMonths, monthStart } from "@/lib/calendar-month";
 import { NoDeadlineGroup, PlanFacets, PlanMonthGrid, PlanProgress, PlanStatusCells, PlanToolbar, PlanWeekGrid, WORKSPACE_LABEL, workspaceOptions } from "./my-work-plan";
@@ -152,6 +163,12 @@ import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 // với mọi người (lựa chọn đã lưu / ?kind= vẫn thắng), bật lên thì nằm ở khối OS như cũ. Ô "Tất cả": việc mở trên, việc xong gom vào dòng
 // "Đã xong (N)" gập sẵn cuối khối (my-work-blocks-model.ts). Điện thoại: tấm Lọc giữ đủ mục (cả Không gian), nút Lọc có số
 // (my-work-filter-model.ts — chung luật đếm với máy tính). Cột phải: thông báo tối đa 3 dòng + "Xem thêm", 0 chưa đọc → gập.
+
+// OGS-307: "Tất cả" chia 4 khối FIN → Client → People → OS (luật Không gian OGS-243, xếp quá hạn → hạn gần → xa → không hạn; khối trống ẩn —
+// my-work-blocks-model.ts), vẽ bằng danh sách khối chung (WorkBlockList). Điện thoại: chip "Tất cả". Máy tính: chế độ Ngày + ô "Tất cả", thay
+// các nhóm theo Không gian + nhóm "Chưa có hạn" (việc chưa có hạn nằm cuối khối); khối Client ghi tên khách trên dòng; việc xong vẫn gom vào
+// "Đã xong (N)" cuối khối (OGS-315). Chỉ khi đang nhóm theo Khối (phạm vi Của tôi, hoặc Nhóm / Toàn công ty chọn Khối) — PIC / Brand-Client
+// giữ khối riêng. Gập / mở chung cho 2 bản, lưu trong trình duyệt. Chip / ô khác, Tuần / Tháng / Focus, tab Lịch > Việc không đổi.
 
 const MOBILE_QUERY = MY_WORK_MOBILE_QUERY;
 /** Focus chỉ có phạm vi Của tôi — ẩn nút phạm vi. */
@@ -283,6 +300,8 @@ export function MyTasksView({
   /** OGS-309: "Nhóm theo" (chỉ áp ở phạm vi khác Của tôi) · khối đang thu gọn (khoá khối — không lưu). */
   const [groupBy, setGroupBy] = useState<MyWorkGroupBy>(initialPlan?.groupBy ?? DEFAULT_GROUP_BY);
   const [collapsedBlocks, setCollapsedBlocks] = useState<ReadonlySet<string>>(new Set());
+  /** OGS-307: khối FIN / Client / People / OS đang gập (lưu trong trình duyệt — đọc sau khi gắn vào trang). */
+  const [collapsedAreas, setCollapsedAreas] = useState<readonly MyWorkBlock[]>([]);
   const [load, setLoad] = useState<LoadState>({ status: "ready" });
   const [opened, setOpened] = useState<MyWorkEntry | null>(null);
   /** Mở từ thao tác vuốt trái (điện thoại) → panel cuộn tới phần đổi trạng thái. */
@@ -432,6 +451,31 @@ export function MyTasksView({
       return next;
     });
   }, []);
+  // OGS-307: gập / mở 4 khối — đọc lựa chọn đã lưu 1 lần sau khi gắn vào trang (server không có localStorage), lưu mỗi lần bấm.
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(MY_WORK_BLOCKS_STORAGE_KEY);
+    } catch {
+      // Chặn đọc (chế độ riêng tư…) → mọi khối mở.
+    }
+    const parsed = parseCollapsedBlocks(saved);
+    if (parsed.length > 0) setCollapsedAreas(parsed);
+  }, []);
+  const collapsedAreaKeys = useMemo<ReadonlySet<string>>(() => new Set(collapsedAreas.map(areaBlockKey)), [collapsedAreas]);
+  const toggleArea = useCallback((key: string) => {
+    const block = areaBlockOfKey(key);
+    if (!block) return;
+    setCollapsedAreas((current) => {
+      const next = toggleCollapsedBlock(current, block);
+      try {
+        window.localStorage.setItem(MY_WORK_BLOCKS_STORAGE_KEY, serializeCollapsedBlocks(next));
+      } catch {
+        // Chặn lưu → chỉ nhớ tới khi tải lại trang.
+      }
+      return next;
+    });
+  }, []);
   const reload = useCallback(
     (quiet = false) => fetchPlan(planLoadOf({ view, date: anchor, scope, today, mobile: isMobile }), quiet),
     [fetchPlan, scope, view, anchor, isMobile, today],
@@ -491,6 +535,11 @@ export function MyTasksView({
   const shownAnchor = data.plan?.from ?? anchor;
   const plan = useMemo(
     () => buildPlan(entries, { view: shownView, anchor: shownAnchor, filters, now, search }),
+    [entries, shownView, shownAnchor, filters, now, search],
+  );
+  // OGS-307: số trên ô trạng thái — chế độ Ngày, ô "Tất cả" gồm cả việc chưa có hạn (= tổng 4 khối FIN / Client / People / OS).
+  const cellCounts = useMemo(
+    () => planCellCounts(entries, { view: shownView, anchor: shownAnchor, filters, now, search }),
     [entries, shownView, shownAnchor, filters, now, search],
   );
   const basePlan = useMemo(
@@ -765,8 +814,16 @@ export function MyTasksView({
         : null,
     [shownView, activeGroupBy, plan.entries, plan.noDeadline, data.viewerId, now],
   );
+  // OGS-307: chế độ Ngày + ô "Tất cả" + nhóm theo Khối → 4 khối FIN / Client / People / OS (việc chưa có hạn ở cuối khối).
+  const desktopAreas = useMemo<WorkBlock<MyWorkEntry>[] | null>(
+    () =>
+      shownView === "day" && activeGroupBy === "space" && filters.status === "all"
+        ? areaWorkBlocks([...plan.entries, ...plan.noDeadline], { today, now })
+        : null,
+    [shownView, activeGroupBy, filters.status, plan.entries, plan.noDeadline, today, now],
+  );
   // Chế độ Ngày + chọn đúng 1 Không gian: vẽ nhóm (trống thì ghi "Chưa có việc trong kỳ này.") thay cho màn trống / không khớp chung.
-  const dayGroupsOwnEmpty = shownView === "day" && desktopBlocks === null && oneSpace && groups.length > 0;
+  const dayGroupsOwnEmpty = shownView === "day" && desktopBlocks === null && desktopAreas === null && oneSpace && groups.length > 0;
   if (load.status === "loading") stateBlock = <ScreenLoading variant="list" rows={6} label={tPlan("dangTai")} />;
   else if (load.status === "error") stateBlock = <ScreenError title={tPlan("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />;
   else if (dayGroupsOwnEmpty) stateBlock = null;
@@ -782,7 +839,8 @@ export function MyTasksView({
     if (shownView === "week") desktopBody = <PlanWeekGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onOpen={openEntry} />;
     else if (shownView === "month") desktopBody = <PlanMonthGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onPickDay={pickDay} />;
     else {
-      const list = (items: readonly MyWorkEntry[], opts?: { showAssignee?: boolean; showBrand?: boolean }) => (
+      type ListOpts = { showAssignee?: boolean; showBrand?: boolean; showCustomer?: boolean; showSpace?: boolean };
+      const list = (items: readonly MyWorkEntry[], opts?: ListOpts) => (
         <PlanTaskList
           entries={items}
           today={today}
@@ -790,6 +848,8 @@ export function MyTasksView({
           shownDay={shownAnchor}
           showAssignee={opts?.showAssignee ?? showAssignee}
           showBrand={opts?.showBrand}
+          showCustomer={opts?.showCustomer}
+          showSpace={opts?.showSpace}
           activeKey={activeKey}
           onOpen={openEntry}
           complete={completeHandlers}
@@ -797,7 +857,7 @@ export function MyTasksView({
         />
       );
       // OGS-315: ô "Tất cả" — việc mở trên, việc xong gom vào dòng "Đã xong (N)" gập sẵn cuối khối.
-      const folded = (items: readonly MyWorkEntry[], opts?: { showAssignee?: boolean; showBrand?: boolean }) => {
+      const folded = (items: readonly MyWorkEntry[], opts?: ListOpts) => {
         const { open, done } = splitOpenDone(items, filters.status);
         return (
           <>
@@ -811,6 +871,12 @@ export function MyTasksView({
         desktopBody = (
           <WorkBlockList blocks={desktopBlocks} collapsed={collapsedBlocks} onToggle={toggleBlock}>
             {(block) => folded(block.entries, { showAssignee: activeGroupBy !== "pic" && showAssignee, showBrand: activeGroupBy === "client" })}
+          </WorkBlockList>
+        );
+      } else if (desktopAreas) {
+        desktopBody = (
+          <WorkBlockList blocks={desktopAreas} collapsed={collapsedAreaKeys} onToggle={toggleArea}>
+            {(block) => folded(block.entries, block.area === "client" ? { showCustomer: true } : { showSpace: true })}
           </WorkBlockList>
         );
       } else desktopBody = (
@@ -1012,6 +1078,23 @@ export function MyTasksView({
         }
       />
     );
+  } else if (activeChip === "all" && activeGroupBy === "space") {
+    // OGS-307: chip "Tất cả" → 4 khối FIN / Client / People / OS (danh sách đã lọc của chip — tổng 4 khối = số trên chip).
+    mobileBody = (
+      <WorkBlockList blocks={areaWorkBlocks(mobileList.entries, { today, now })} collapsed={collapsedAreaKeys} onToggle={toggleArea} compact>
+        {(block) => (
+          <MyTasksMobileList
+            entries={block.entries}
+            today={today}
+            now={now}
+            onOpen={openEntry}
+            complete={completeHandlers}
+            swipe={swipe}
+            className="rounded-none border-0"
+          />
+        )}
+      </WorkBlockList>
+    );
   } else if (data.scope !== "mine") {
     // OGS-309: Nhóm / Toàn công ty → chia khối thu gọn được theo "Nhóm theo" (Khối = luật Không gian sẵn có).
     const blocks =
@@ -1105,7 +1188,7 @@ export function MyTasksView({
           <AllWorkLink className="inline-flex items-center gap-1 font-semibold text-blue-700 underline hover:text-blue-800" />
         </p>
       )}
-      <PlanStatusCells counts={plan.counts} value={filters.status} load={planLoad} onChange={changeStatus} />
+      <PlanStatusCells counts={cellCounts} value={filters.status} load={planLoad} onChange={changeStatus} />
       {/* OGS-315: hàng lọc = ô tìm + nút Lọc (Ưu tiên · Chờ người khác · Việc Dev/Agent · Nhóm theo). Không gian: cột trái. */}
       <div className="flex flex-wrap items-center justify-between gap-2" data-plan-filter-row>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
