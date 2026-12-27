@@ -23,7 +23,7 @@ function dmy(ymd: string | null): string {
  * Danh sách việc Chờ duyệt (OGS-148). OGS-172: việc HR & FIN trình thẳng CEO — chỉ CEO / Quản trị thấy nút. Duyệt → Hoàn thành; Trả lại →
  * hộp nhập lý do (bắt buộc) → Đang làm (decideHrFinApproval — cùng luật duyệt 2 cấp với chi tiết việc).
  */
-export function HrFinApprovalsView({ rows, spaceId, spaceKey }: { rows: HrFinApprovalRow[]; spaceId: string; spaceKey: string }) {
+export function HrFinApprovalsView({ rows, spaceId }: { rows: HrFinApprovalRow[]; spaceId: string; spaceKey: string }) {
   const t = useTranslations("components.hrFin.hrFinApprovalsView");
   const router = useRouter();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -74,7 +74,7 @@ export function HrFinApprovalsView({ rows, spaceId, spaceKey }: { rows: HrFinApp
               {rows.map((r) => (
                 <tr key={r.id} className="border-b border-slate-100 hover:bg-slate-50">
                   <td className="py-2 pr-3">
-                    <span className="mr-2 font-mono text-[12px] text-slate-500">{r.taskCode ?? (r.taskNumber ? `${spaceKey}-${r.taskNumber}` : "")}</span>
+                    <span className="mr-2 font-mono text-[12px] text-slate-500">{r.taskCode ?? ""}</span>
                     <Link href={`/spaces/${spaceId}/work-items/${r.id}`} className="font-medium text-slate-900 hover:text-blue-600 hover:underline">{r.title}</Link>
                   </td>
                   <td className="py-2 pr-3 text-slate-600">{r.assignee?.name ?? t("chuaGan")}</td>

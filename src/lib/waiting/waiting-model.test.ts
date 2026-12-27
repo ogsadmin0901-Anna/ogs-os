@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   canSeePlanProposals,
   codeReviewNoticeTitle,
+  needsHumanNoticeTitle,
   codeReviewResponsible,
   planProposalNoticeTitle,
   planProposalReviewer,
@@ -63,8 +64,14 @@ test("việc PO đề xuất: PIC và admin thấy trong danh sách, người kh
 });
 
 test("câu thông báo", () => {
-  assert.equal(codeReviewNoticeTitle("EXC-12", "Sửa nút lưu"), "Chờ bạn duyệt code: EXC-12 Sửa nút lưu");
-  assert.equal(codeReviewNoticeTitle("EXC-12", "x".repeat(400)).length, 255);
+  // OGS-331 AC1 / AC4: tiêu đề chỉ mang mã TASK.
+  assert.equal(codeReviewNoticeTitle({ code: "TASK-0360", name: "Sửa nút lưu", sub: false }), "Chờ bạn duyệt code: TASK-0360 Sửa nút lưu");
+  assert.equal(codeReviewNoticeTitle({ code: "TASK-0360", name: "Nút lưu trên điện thoại", sub: true }), "Chờ bạn duyệt code: TASK-0360 › Nút lưu trên điện thoại");
+  assert.equal(codeReviewNoticeTitle({ code: null, name: "Sửa nút lưu", sub: false }), "Chờ bạn duyệt code: Sửa nút lưu");
+  assert.equal(codeReviewNoticeTitle({ code: "TASK-0360", name: "x".repeat(400), sub: false }).length, 255);
+  assert.equal(needsHumanNoticeTitle({ code: "TASK-0360", name: "Sửa nút lưu", sub: false }), "Cần người xử lý: TASK-0360 Sửa nút lưu");
+  assert.equal(needsHumanNoticeTitle({ code: "TASK-0360", name: "Việc con", sub: true }), "Cần người xử lý: TASK-0360 › Việc con");
+  assert.equal(needsHumanNoticeTitle({ code: null, name: "Sửa nút lưu", sub: false }), "Cần người xử lý: Sửa nút lưu");
   assert.equal(planProposalNoticeTitle(3, "Ra mắt app"), "Agent PO đề xuất 3 việc chờ bạn duyệt — Ra mắt app");
 });
 

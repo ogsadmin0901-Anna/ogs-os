@@ -44,7 +44,7 @@ import {
 } from "@/lib/crm/customer-work-model";
 import { OPEN_STATUS, WORK_ITEM_STATUSES } from "@/lib/work-item-status";
 import { BLOCKED_REASON_MAX } from "@/lib/work-item-status-model";
-import { displayCode, legacyCode, normalizeTaskCode } from "@/lib/work-item-task-code";
+import { displayCode, normalizeTaskCode } from "@/lib/work-item-task-code";
 import { dateOnlyPatch } from "@/lib/date-only";
 import { hasProjectsSpaceType } from "@/lib/space-types";
 import { assertSpaceMemberUser } from "@/lib/work-item-access";
@@ -60,10 +60,8 @@ export interface CustomerWorkPerson {
 
 export interface CustomerWorkTask {
   id: string;
-  /** Mã chính TASK-#### (OGS-35); DB chưa đánh số → mã cũ "OGS-55" ("" khi thiếu cả hai). */
+  /** Mã TASK-#### (OGS-35); chưa đánh số → "" (OGS-331: không hiện khoá KEY-n, kể cả khi rê chuột). */
   code: string;
-  /** Mã cũ theo space "OGS-55" — hiện khi rê chuột (null khi thiếu). */
-  legacyCode: string | null;
   title: string;
   spaceId: string;
   spaceName: string;
@@ -196,11 +194,9 @@ async function editableTaskIds(session: AuthSession, rows: readonly TaskRow[]): 
 
 function toTask(row: TaskRow, readableProjects: Set<string>, editable: Set<string>): CustomerWorkTask {
   const project = row.parent?.projectGroup?.project ?? null;
-  const legacy = legacyCode(row.space?.key, row.taskNumber);
   return {
     id: row.id,
-    code: displayCode(row, legacy),
-    legacyCode: legacy,
+    code: displayCode(row),
     title: row.title,
     spaceId: row.spaceId ?? "",
     spaceName: row.space?.name ?? "",
@@ -298,9 +294,8 @@ export async function getCustomerWork(spaceId: string, customerId: string): Prom
 
 export interface LinkableTask {
   id: string;
-  /** TASK-#### (hoặc mã cũ khi chưa đánh số). */
+  /** TASK-#### ("" khi chưa đánh số — OGS-331: không hiện khoá KEY-n). */
   code: string;
-  legacyCode: string | null;
   title: string;
   spaceName: string;
   status: CustomerWorkStatus;
@@ -345,11 +340,9 @@ export async function searchCustomerLinkableTasks(spaceId: string, customerId: s
   return rows
     .sort((a, b) => exact(a) - exact(b))
     .map((r) => {
-      const legacy = legacyCode(r.space?.key, r.taskNumber);
       return {
         id: r.id,
-        code: displayCode(r, legacy),
-        legacyCode: legacy,
+        code: displayCode(r),
         title: r.title,
       spaceName: r.space?.name ?? "",
         status: r.status,
@@ -507,7 +500,7 @@ export async function listCustomerProjectEpics(spaceId: string, customerId: stri
     orderBy: { sortOrder: "asc" },
     select: { workItem: { select: { id: true, title: true, taskNumber: true, taskCode: true, space: { select: { key: true } } } } },
   });
-  return rows.map(({ workItem: w }) => ({ id: w.id, code: displayCode(w, legacyCode(w.space?.key, w.taskNumber)), title: w.title }));
+  return rows.map(({ workItem: w }) => ({ id: w.id, code: displayCode(w), title: w.title }));
 }
 
 /**

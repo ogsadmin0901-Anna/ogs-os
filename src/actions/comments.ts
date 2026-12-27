@@ -97,17 +97,17 @@ function revalidateScope(scope: ParentScope | null): void {
   if (scope.link) revalidatePath(scope.link);
   if (scope.spaceId && scope.workItemId) revalidatePath(`/spaces/${scope.spaceId}/work-items/${scope.workItemId}`);
 }
-const codeOf = (key: string | null | undefined, n: number | null | undefined) => (key && n != null ? `${key}-${n}` : null);
+// OGS-331: mã trong thông báo bình luận = mã người dùng thấy — TASK-#### (việc con: "TASK-<cha> ›" đứng trước tên việc con), không KEY-số.
 
 async function resolveWorkItemParent(session: AuthSession, ref: ParentRef): Promise<ParentScope | null> {
   const item = await db.workItem.findFirst({
     where: { AND: [{ id: ref.id }, readableWorkItemWhere(session)] },
-    select: { id: true, spaceId: true, title: true, assigneeId: true, reporterId: true, managerId: true, taskNumber: true, space: { select: { key: true } } },
+    select: { id: true, spaceId: true, title: true, assigneeId: true, reporterId: true, managerId: true, taskCode: true },
   });
   if (!item) return null;
   return {
     ref, spaceId: item.spaceId, workItemId: item.id, link: await workItemLink(item.spaceId, item.id), title: item.title,
-    code: codeOf(item.space?.key, item.taskNumber),
+    code: item.taskCode,
     watcherIds: [item.assigneeId, item.reporterId, item.managerId], notice: { type: "workitem_comment", label: "Bình luận mới" },
   };
 }
@@ -116,15 +116,15 @@ async function resolveSubtaskParent(session: AuthSession, ref: ParentRef): Promi
   const sub = await db.subtask.findFirst({
     where: { id: ref.id, workItem: readableWorkItemWhere(session) },
     select: {
-      title: true, assigneeId: true, reporterId: true, managerId: true, workItemId: true, taskNumber: true,
-      workItem: { select: { spaceId: true, managerId: true, space: { select: { key: true } } } },
+      title: true, assigneeId: true, reporterId: true, managerId: true, workItemId: true,
+      workItem: { select: { spaceId: true, managerId: true, taskCode: true } },
     },
   });
   if (!sub) return null;
   const spaceId = sub.workItem.spaceId;
   return {
     ref, spaceId, workItemId: sub.workItemId, link: await workItemLink(spaceId, sub.workItemId), title: sub.title,
-    code: codeOf(sub.workItem.space?.key, sub.taskNumber),
+    code: sub.workItem.taskCode ? `${sub.workItem.taskCode} ›` : null,
     // Người phụ trách: của subtask, trống thì của việc cha (effectiveManager).
     watcherIds: [sub.assigneeId, sub.reporterId, sub.managerId ?? sub.workItem.managerId],
     notice: { type: "subtask_comment", label: "Bình luận mới (subtask)" },

@@ -10,7 +10,7 @@ import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { parseDateOnly, DATE_ONLY_ERROR } from "@/lib/date-only";
 import { loadProjectAccess } from "@/lib/projects/project-access";
 import { humanUserWhere } from "@/lib/system-users";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 import { finishWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
 import { APP_SETTING_ID } from "@/lib/branding";
 import {
@@ -144,7 +144,7 @@ export async function getMilestone(epicId: string): Promise<MilestoneInfo> {
     approverOptions: options,
     finance: {
       task: task
-        ? { id: task.id, spaceId: task.spaceId, title: task.title, code: displayCode(task, legacyCode(task.space?.key, task.taskNumber)) }
+        ? { id: task.id, spaceId: task.spaceId, title: task.title, code: displayCode(task) }
         : null,
       blocker: financeTaskBlocker({ ...fields, inProject: project !== null, financeSpaceId: financeSpace, hasFinanceTask: task !== null }),
     },

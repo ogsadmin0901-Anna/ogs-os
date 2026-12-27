@@ -22,7 +22,6 @@ import type { DailyAutoSummary } from "@/lib/work-week/types";
 
 const DAY_BLOCK_CAP = 200;
 const CHECKLIST_DONE_CAP = 100;
-const KEY_SPACE = { select: { key: true } } as const;
 
 export function dayRange(date: Ymd): { from: Date; to: Date } {
   return { from: vnInstant(date, 0), to: vnInstant(addDays(date, 1), 0) };
@@ -38,8 +37,8 @@ async function dayBlocks(personId: string, date: Ymd): Promise<DayBlock[]> {
       startAt: true,
       endAt: true,
       workItemId: true,
-      workItem: { select: { taskNumber: true, space: KEY_SPACE } },
-      subtask: { select: { taskNumber: true, workItemId: true, workItem: { select: { space: KEY_SPACE } } } },
+      workItem: { select: { taskCode: true } },
+      subtask: { select: { workItemId: true, workItem: { select: { taskCode: true } } } },
     },
     orderBy: [{ startAt: "asc" }, { id: "asc" }],
     take: DAY_BLOCK_CAP,
@@ -67,13 +66,13 @@ async function dayProgressed(personId: string, date: Ymd): Promise<StoredAutoSum
     itemIds.length
       ? db.workItem.findMany({
           where: { id: { in: itemIds }, assigneeId: personId },
-          select: { id: true, title: true, taskNumber: true, createdAt: true, space: KEY_SPACE },
+          select: { id: true, title: true, taskCode: true, createdAt: true },
         })
       : [],
     subtaskIds.length
       ? db.subtask.findMany({
           where: { id: { in: subtaskIds }, assigneeId: personId },
-          select: { id: true, title: true, taskNumber: true, createdAt: true, workItemId: true, workItem: { select: { space: KEY_SPACE } } },
+          select: { id: true, title: true, createdAt: true, workItemId: true, workItem: { select: { taskCode: true } } },
         })
       : [],
   ]);
@@ -108,7 +107,7 @@ async function dayChecklistDone(personId: string, date: Ymd): Promise<StoredAuto
       // Checklist của việc PO đề xuất chưa duyệt không phải việc thật (lib/projects/plan-visibility.ts).
       AND: [visibleSubtaskWhere()],
     },
-    select: { title: true, taskNumber: true, workItemId: true, workItem: { select: { space: KEY_SPACE } } },
+    select: { title: true, workItemId: true, workItem: { select: { taskCode: true } } },
     orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
     take: CHECKLIST_DONE_CAP,
   });

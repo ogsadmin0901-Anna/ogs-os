@@ -1060,7 +1060,8 @@ export async function sendTaskMessage(session: AuthzSession, code: string, toUse
 
   let content: string;
   try {
-    content = buildTaskMessage(text, { code: taskCode(row) ?? code, title: row.title, url: taskUrl(process.env.NEXTAUTH_URL, row.spaceId, row.pageId) });
+    // OGS-331: tin chat người đọc → mã TASK (việc con: TASK của việc cha), không khoá KEY-n.
+    content = buildTaskMessage(text, { code: row.taskCode, sub: row.sub, title: row.title, url: taskUrl(process.env.NEXTAUTH_URL, row.spaceId, row.pageId) });
   } catch (err) {
     throw new AgentApiError(400, err instanceof Error ? err.message : "Tin nhắn không hợp lệ");
   }
@@ -1072,12 +1073,12 @@ export async function sendTaskMessage(session: AuthzSession, code: string, toUse
 /** Việc ghi trong tin nhắn: mã + tiêu đề của chính việc (task / subtask); `pageId` = việc có trang (subtask → việc cha). */
 async function messageTaskOf(ref: TaskRef) {
   if (ref.kind === "workItem") {
-    const row = await db.workItem.findUnique({ where: { id: ref.id }, select: { id: true, title: true, spaceId: true, taskNumber: true, space: { select: { key: true } } } });
-    return row && { ...row, pageId: row.id };
+    const row = await db.workItem.findUnique({ where: { id: ref.id }, select: { id: true, title: true, spaceId: true, taskCode: true } });
+    return row && { ...row, sub: false, pageId: row.id };
   }
   const sub = await db.subtask.findUnique({
     where: { id: ref.id },
-    select: { title: true, taskNumber: true, workItem: { select: { id: true, spaceId: true, space: { select: { key: true } } } } },
+    select: { title: true, workItem: { select: { id: true, spaceId: true, taskCode: true } } },
   });
-  return sub && { title: sub.title, taskNumber: sub.taskNumber, spaceId: sub.workItem.spaceId, space: sub.workItem.space, pageId: sub.workItem.id };
+  return sub && { title: sub.title, taskCode: sub.workItem.taskCode, sub: true, spaceId: sub.workItem.spaceId, pageId: sub.workItem.id };
 }

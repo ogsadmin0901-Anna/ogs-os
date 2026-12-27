@@ -17,7 +17,7 @@ import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
 import { isClientsSpace, MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 
 /**
@@ -75,9 +75,8 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
   const stageList = stages.map((s: { id: string; name: string; color: string }) => ({ id: s.id, name: s.name, color: s.color }));
   const customerList = customers.map((c: { id: string; name: string; company: string | null }) => ({ id: c.id, name: c.name, company: c.company }));
   const specHtml = (item as unknown as { specHtml: string | null }).specHtml ?? null;
-  const taskNumber = (item as unknown as { taskNumber: number | null }).taskNumber;
-  // OGS-262: breadcrumb ghi mã chính TASK-#### (cùng mã với chip đầu panel); mã cũ theo space chỉ còn ở chip phụ. Chưa đánh số TASK → mã cũ.
-  const itemKey = displayCode({ taskCode: (item as unknown as { taskCode?: string | null }).taskCode }, legacyCode(spaceKey, taskNumber || null)) || null;
+  // OGS-262: breadcrumb ghi mã chính TASK-#### (cùng mã với chip đầu panel). OGS-331: chưa đánh số TASK → không ghi mã (không KEY-n).
+  const itemKey = displayCode({ taskCode: (item as unknown as { taskCode?: string | null }).taskCode }) || null;
   // OGS-262: space Clients (mã CRM — G2) thuộc mục "Khách hàng" (thanh trên, tiêu đề trang) → breadcrumb ghi tên mục, không ghi tên space
   // "Clients". Space loại CRM khác giữ tên riêng. Link vẫn về trang đầu của space như cũ (không đổi quyền / đích đến).
   const crumbLabel = isClientsSpace(space) ? tNav("label.crm") : (space?.name ?? t("space"));

@@ -65,7 +65,7 @@ export function WorkItemIntakePanel({
   }, [itemId, onClose]);
 
   const item = loaded && loaded.id === itemId ? loaded.item : null;
-  const key = item ? intakeItemKey(spaceKey, item.taskNumber) : null;
+  const key = item ? intakeItemKey(item) : null;
 
   return (
     <SidePanel open={itemId !== null} onClose={onClose} width="w-full sm:w-[45vw] sm:min-w-[480px]"
@@ -75,7 +75,7 @@ export function WorkItemIntakePanel({
             <>
               <button type="button" onClick={() => onOpenItem(item.parent!.id)} title={`Mở ${item.parent.title}`}
                 className="max-w-[180px] truncate font-semibold text-blue-600 hover:underline">
-                {intakeItemKey(spaceKey, item.parent.taskNumber) ?? item.parent.title}
+                {intakeItemKey(item.parent) ?? item.parent.title}
               </button>
               <span className="text-slate-300" aria-hidden>/</span>
             </>

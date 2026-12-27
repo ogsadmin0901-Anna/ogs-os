@@ -38,6 +38,7 @@ const SHIFT_SELECT = {
       id: true,
       title: true,
       taskNumber: true,
+      taskCode: true,
       spaceId: true,
       securityLevelId: true,
       space: SPACE_KEY,
@@ -82,7 +83,7 @@ function toItem(
           ? {
               kind: "subtask",
               id: row.subtask.id,
-              key: itemKey({ taskNumber: row.subtask.taskNumber, space: item.space }),
+              key: itemKey(item),
               title: row.subtask.title,
               workItemId: item.id,
               spaceId: item.spaceId,

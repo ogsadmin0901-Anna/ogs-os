@@ -92,7 +92,7 @@ async function loadDeleteTarget(session: AuthzSession, id: unknown) {
   const childCount = extra?._count.children ?? 0;
   return {
     item,
-    key: keyOf(item, extra?.space?.key ?? null),
+    key: keyOf(item),
     typeName,
     isEpic: typeName === EPIC_TYPE_NAME,
     subtaskCount: extra?._count.subtasks ?? 0,
@@ -102,8 +102,9 @@ async function loadDeleteTarget(session: AuthzSession, id: unknown) {
   };
 }
 
-function keyOf(item: AccessibleWorkItem, spaceKey: string | null): string | null {
-  return item.taskNumber != null && spaceKey ? `${spaceKey}-${item.taskNumber}` : null;
+/** OGS-331: mã người dùng thấy (hộp xoá) — TASK-####, chưa có → null (hiện tên, không khoá KEY-n). */
+function keyOf(item: AccessibleWorkItem): string | null {
+  return item.taskCode ?? null;
 }
 
 /** Thông tin cho menu "Xoá" + hộp xác nhận: quyền, số subtask bị xoá theo, số item con bị gỡ liên kết. */

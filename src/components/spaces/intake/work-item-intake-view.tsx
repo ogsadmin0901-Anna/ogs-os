@@ -94,10 +94,10 @@ export function WorkItemIntakeView({
   const people = useMemo(() => collectAssignees(members, allItems, currentUser.id), [members, allItems, currentUser.id]);
   const visibleBySection = useMemo(() => {
     const pick = (key: DiscoverySection) => (isFiltering
-      ? lists[key].filter((item) => matchIntake(item, filters, intakeItemKey(spaceKey, item.taskNumber)))
+      ? lists[key].filter((item) => matchIntake(item, filters, intakeItemKey(item)))
       : lists[key]);
     return Object.fromEntries(DISCOVERY_SECTIONS.map((key) => [key, pick(key)])) as DiscoveryLists;
-  }, [lists, filters, isFiltering, spaceKey]);
+  }, [lists, filters, isFiltering]);
 
   const visible = visibleBySection[section];
   const selectable = section !== "acceptedRecent" && data.canEdit;
@@ -124,7 +124,7 @@ export function WorkItemIntakeView({
     onRank: (ids) => void rank(section, ids),
   });
 
-  const keyOf = (item: IntakeItem) => intakeItemKey(spaceKey, item.taskNumber) ?? item.title;
+  const keyOf = (item: IntakeItem) => intakeItemKey(item) ?? item.title;
   const filterEpic = filters.epicId !== ALL && filters.epicId !== DISCOVERY_FILTER_NONE
     ? epics.find((e) => e.id === filters.epicId) ?? null : null;
   const filterProductId = filters.products.length === 1 && filters.products[0] !== NO_PRODUCT ? filters.products[0] : null;

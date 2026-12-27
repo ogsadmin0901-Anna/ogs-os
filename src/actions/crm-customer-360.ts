@@ -212,7 +212,7 @@ export async function getCustomerDeals(spaceId: string, customerId: string): Pro
     select: {
       id: true,
       title: true,
-      taskNumber: true,
+      taskNumber: true, taskCode: true,
       space: { select: { key: true } },
       status: true,
       dealValue: true,
@@ -227,7 +227,7 @@ export async function getCustomerDeals(spaceId: string, customerId: string): Pro
   });
   return deals.map((d) => ({
     id: d.id,
-    key: d.taskNumber && d.space ? `${d.space.key}-${d.taskNumber}` : null,
+    key: d.taskCode ?? null,
     title: d.title,
     stage: d.stage ? { name: d.stage.name, color: d.stage.color } : null,
     status: d.status,

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hasEvidence, nextBlockedReason, patchTouchesStatusGate, STATUS_GATE_MSG, statusGateError, type StatusGateInput } from "./work-item-status-model";
 import { CLOSED_STATUSES, isClosedStatus, statusLabel, WORK_ITEM_STATUSES } from "./work-item-status";
-import { displayCode, formatTaskCode, legacyCode, legacyCodeTitle, matchesWorkItemQuery, normalizeTaskCode } from "./work-item-task-code";
+import { displayCode, formatTaskCode, legacyCode, matchesWorkItemQuery, normalizeTaskCode, userTaskCode, userTaskLabel, userTaskParts } from "./work-item-task-code";
 
 const base: StatusGateInput = { status: "TODO", assigneeId: null, blockedReason: null, requireEvidence: false, hasEvidence: false, statusChanged: true };
 
@@ -71,13 +71,25 @@ test("Mã TASK: đệm 4 chữ số, vượt 9999 thì dài thêm", () => {
   assert.equal(normalizeTaskCode("TASK-0"), null);
 });
 
-test("Hiển thị mã: TASK chính, mã cũ ở chữ rê chuột; chưa có TASK thì hiện mã cũ", () => {
+test("Hiển thị mã (OGS-331): chỉ TASK; chưa có TASK → rỗng, không bao giờ quay về khoá KEY-n", () => {
   assert.equal(legacyCode("OGS", 35), "OGS-35");
   assert.equal(legacyCode(null, 35), null);
-  assert.equal(displayCode({ taskCode: "TASK-0042" }, "OGS-35"), "TASK-0042");
-  assert.equal(displayCode({ taskCode: null }, "OGS-35"), "OGS-35");
-  assert.equal(legacyCodeTitle({ taskCode: "TASK-0042" }, "OGS-35"), "Mã cũ: OGS-35");
-  assert.equal(legacyCodeTitle({ taskCode: null }, "OGS-35"), undefined);
+  assert.equal(displayCode({ taskCode: "TASK-0042" }), "TASK-0042");
+  assert.equal(displayCode({ taskCode: null }), "");
+});
+
+test("Mã + tên người dùng thấy (OGS-331 AC4): TASK / TASK cha › việc con / chỉ tên", () => {
+  const item = { taskCode: "TASK-0360", title: "Việc của tôi: Daily Focus" };
+  assert.deepEqual(userTaskParts(item), { code: "TASK-0360", name: "Việc của tôi: Daily Focus", sub: false });
+  assert.equal(userTaskLabel(userTaskParts(item)), "TASK-0360 Việc của tôi: Daily Focus");
+  assert.equal(userTaskCode(userTaskParts(item)), "TASK-0360");
+  const sub = userTaskParts(item, { title: " Nút Tick Done " });
+  assert.equal(userTaskLabel(sub), "TASK-0360 › Nút Tick Done");
+  assert.equal(userTaskCode(sub), "TASK-0360 › Nút Tick Done");
+  const bare = userTaskParts({ taskCode: null, title: "Việc chưa cấp số" });
+  assert.equal(userTaskLabel(bare), "Việc chưa cấp số");
+  assert.equal(userTaskCode(bare), "Việc chưa cấp số");
+  assert.equal(userTaskLabel(userTaskParts({ taskCode: null, title: "Cha" }, { title: "Con" })), "Con");
 });
 
 test("Tìm kiếm khớp cả mã TASK và mã cũ", () => {

@@ -13,7 +13,7 @@ import {
   DEMO_PENDING_EXPIRED_REASON,
   DEMO_PENDING_FILE_GONE_REASON,
   buildDemoMessage,
-  demoMessagePrefix,
+  previousDemoMatchers,
   demoPostedComment,
   demoReplacedComment,
   demoReplacedLine,
@@ -57,7 +57,12 @@ export interface DemoPosted {
 
 interface DemoTask {
   id: string;
+  /** Khoá KEY-n (hoặc mã bot gửi lên) — chỉ để ghi log. */
   code: string;
+  /** Khoá KEY-n của việc — chỉ để nhận ra tin demo cũ gửi trước OGS-331. */
+  legacyKey: string | null;
+  /** Mã người dùng thấy trong tin Chat (TASK-####), null = chưa có mã. */
+  displayCode: string | null;
   title: string;
   spaceId: string | null;
   productIds: (string | null | undefined)[];
@@ -76,6 +81,7 @@ async function loadDemoTask(session: AuthzSession, code: string): Promise<DemoTa
       id: true,
       title: true,
       taskNumber: true,
+      taskCode: true,
       spaceId: true,
       productId: true,
       repoKeys: true,
@@ -88,6 +94,8 @@ async function loadDemoTask(session: AuthzSession, code: string): Promise<DemoTa
   return {
     id: item.id,
     code: item.space?.key && item.taskNumber ? `${item.space.key}-${item.taskNumber}` : code.trim().toUpperCase(),
+    legacyKey: item.space?.key && item.taskNumber ? `${item.space.key}-${item.taskNumber}` : null,
+    displayCode: item.taskCode || null,
     title: item.title,
     spaceId: item.spaceId,
     // Sản phẩm của việc → của Epic cha → dự án của Epic cha → dự án của chính việc (việc là Epic).
@@ -172,9 +180,16 @@ interface PreviousDemo {
 }
 
 /** Tin demo gốc mới nhất của việc trong kênh đích (do bot gửi — người gõ cùng đầu câu không tính). Gọi khi đang giữ khoá của việc. */
-async function findPreviousDemo(route: DemoRouteChoice, code: string): Promise<PreviousDemo | null> {
+async function findPreviousDemo(route: DemoRouteChoice, task: DemoTask, url: string): Promise<PreviousDemo | null> {
+  const matchers = previousDemoMatchers(task.displayCode, task.legacyKey, url);
+  if (matchers.length === 0) return null;
   const last = await db.chatMessage.findFirst({
-    where: { channelId: route.channelId, parentId: null, content: { startsWith: demoMessagePrefix(code) }, author: { agentTokens: { some: {} } } },
+    where: {
+      channelId: route.channelId,
+      parentId: null,
+      OR: matchers.map((m) => ({ AND: [{ content: { startsWith: m.prefix } }, ...(m.contains ? [{ content: { contains: m.contains } }] : [])] })),
+      author: { agentTokens: { some: {} } },
+    },
     orderBy: { createdAt: "desc" },
     select: { id: true, attachments: { select: { fileKey: true } } },
   });
@@ -259,7 +274,7 @@ interface DemoSend {
 async function postDemo(send: DemoSend): Promise<DemoPosted> {
   const { botId, task, video, route, pending } = send;
   const url = task.spaceId ? taskUrl(process.env.NEXTAUTH_URL, task.spaceId, task.id) : "";
-  const content = buildDemoMessage({ code: task.code, title: task.title, summary: send.summary, url });
+  const content = buildDemoMessage({ code: task.displayCode, title: task.title, summary: send.summary, url });
 
   // Khoá theo việc: 2 lượt gửi chồng nhau (bộ chạy thử lại khi quá giờ chờ; Review + Dev cùng gọi send-pending) — lượt sau thấy kết quả
   // của lượt trước rồi mới quyết.
@@ -267,7 +282,7 @@ async function postDemo(send: DemoSend): Promise<DemoPosted> {
     async (tx) => {
       await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`agent-demo:${task.id}`}))`;
       if (pending) await assertStillPending(task.id, pending);
-      const previous = await findPreviousDemo(route, task.code);
+      const previous = await findPreviousDemo(route, task, url);
       const id = previous
         ? await replaceDemoVideo(previous, route.channelId, botId, video, `${content}\n${demoReplacedLine(new Date())}`)
         : await sendAsTemporaryMember(route.channelId, botId, video, content);

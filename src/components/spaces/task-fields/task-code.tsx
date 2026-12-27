@@ -1,13 +1,12 @@
 "use client";
 
-import { displayCode, legacyCodeTitle } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 
 /**
- * Mã việc trên màn hình (OGS-35): TASK-#### là mã chính, mã cũ theo space (OGS-35) hiện khi rê chuột.
- * Chưa có TASK (DB chưa đánh số) → hiện mã cũ.
+ * Mã việc trên màn hình: TASK-#### (OGS-35). OGS-331: không hiện khoá KEY-n theo space (kể cả khi rê chuột); chưa có TASK → không hiện gì.
  */
-export function TaskCode({ taskCode, legacy, className }: { taskCode?: string | null; legacy: string | null | undefined; className?: string }) {
-  const code = displayCode({ taskCode }, legacy);
+export function TaskCode({ taskCode, className }: { taskCode?: string | null; className?: string }) {
+  const code = displayCode({ taskCode });
   if (!code) return null;
-  return <span className={className} title={legacyCodeTitle({ taskCode }, legacy)}>{code}</span>;
+  return <span className={className}>{code}</span>;
 }

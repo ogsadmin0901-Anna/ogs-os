@@ -525,7 +525,7 @@ async function findRecentlyDone(session: AuthzSession): Promise<MyWorkDoneEntry[
       return [{
         kind: "subtask",
         id: row.id,
-        key: itemKey({ taskNumber: row.taskNumber, space: parent.space }),
+        key: itemKey(parent),
         title: row.title,
         space: parent.space,
         parent: { id: parent.id, key: itemKey(parent), title: parent.title },
@@ -615,7 +615,7 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
   return {
     kind: "subtask",
     id: row.id,
-    key: itemKey({ taskNumber: row.taskNumber, space: parent.space }),
+    key: itemKey(parent),
     title: row.title,
     status: row.status,
     priority: row.priority,

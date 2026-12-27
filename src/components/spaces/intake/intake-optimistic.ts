@@ -113,6 +113,7 @@ export function draftIntakeItem(input: DraftIntakeInput): IntakeItem {
     estimate: null,
     deadline: null,
     taskNumber: input.taskNumber,
+    taskCode: null,
     backlogOrder: Number.MIN_SAFE_INTEGER,
     createdAt: now,
     updatedAt: now,
@@ -135,7 +136,7 @@ export function draftIntakeItem(input: DraftIntakeInput): IntakeItem {
     ownerId: null,
     workItemType: input.type,
     parent: input.epic
-      ? { id: input.epic.id, title: input.epic.title, taskNumber: null, product: input.epic.product ?? null, goal: input.epic.goal ?? null, projectGroup: null }
+      ? { id: input.epic.id, title: input.epic.title, taskNumber: null, taskCode: null, product: input.epic.product ?? null, goal: input.epic.goal ?? null, projectGroup: null }
       : null,
     product: input.product,
     assignee: null,
