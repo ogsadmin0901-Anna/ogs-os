@@ -218,7 +218,6 @@ export function ReleasesView({ releases, allStories, spaceId, spaceKey }: {
           <ReleasePanelContent
             release={panelRelease}
             spaceId={spaceId}
-            spaceKey={spaceKey}
             allStories={allStories}
             assignedIds={assignedIds}
             onUnassign={handleUnassign}
@@ -608,8 +607,8 @@ function ReleaseTableRow({ release, progress: p, menuOpen, spaceId, onRowClick, 
 }
 
 // ========== Release Side Panel Content ==========
-function ReleasePanelContent({ release, spaceId, spaceKey, allStories, assignedIds, onUnassign, onAssign, addingStoryTo, setAddingStoryTo, selectedStory, setSelectedStory, taskKey, onOpenWorkItem }: {
-  release: Release; spaceId: string; spaceKey: string;
+function ReleasePanelContent({ release, spaceId, allStories, assignedIds, onUnassign, onAssign, addingStoryTo, setAddingStoryTo, selectedStory, setSelectedStory, taskKey, onOpenWorkItem }: {
+  release: Release; spaceId: string;
   allStories: Story[]; assignedIds: Set<string>;
   onUnassign: (id: string) => void; onAssign: (releaseId: string) => void;
   addingStoryTo: string | null; setAddingStoryTo: (v: string | null) => void;
@@ -734,7 +733,7 @@ function ReleasePanelContent({ release, spaceId, spaceKey, allStories, assignedI
           <div className="flex items-center gap-2 mt-2">
             <div className="flex-1">
               <CustomSelect value={selectedStory} onChange={setSelectedStory} placeholder="Select work item..."
-                options={unassignedWorkItems.map((s) => ({ value: s.id, label: `${s.taskNumber ? spaceKey + "-" + s.taskNumber + " " : ""}${s.title}` }))} />
+                options={unassignedWorkItems.map((s) => ({ value: s.id, label: s.taskCode ? `${s.taskCode} ${s.title}` : s.title }))} />
             </div>
             <button onClick={() => onAssign(release.id)} disabled={!selectedStory}
               className="rounded-md bg-blue-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50">Add</button>

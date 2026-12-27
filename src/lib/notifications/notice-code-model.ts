@@ -54,6 +54,15 @@ function replacementFor(p: UserTaskParts, rest: string): { text: string; eatSpac
   return nameFollows ? { text: "", eatSpace: true } : { text: p.name, eatSpace: false };
 }
 
+/**
+ * Phần được chèn cho 1 người nhận (review OGS-331): người nhận xem được việc → đủ mã + tên. Không xem được → không lộ tên việc: có mã
+ * TASK thì chỉ mã (việc con: chỉ mã việc cha), không có mã TASK → null (để nguyên chữ như mã không tìm ra).
+ */
+export function partsForRecipient(p: UserTaskParts, visible: boolean): UserTaskParts | null {
+  if (visible) return p;
+  return p.code ? { code: p.code, name: "", sub: false } : null;
+}
+
 /** Đổi mọi mã KEY-số đã tìm ra (`found`: "KEY-n" → phần hiện cho người dùng); mã không có trong `found` để nguyên. */
 export function rewriteSpaceCodes(text: string, found: ReadonlyMap<string, UserTaskParts>): string {
   const hits = findSpaceCodes(text).filter((h) => found.has(h.code));

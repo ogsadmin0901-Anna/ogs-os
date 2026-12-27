@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { findSpaceCodes, rewriteSpaceCodes } from "./notice-code-model";
+import { findSpaceCodes, partsForRecipient, rewriteSpaceCodes } from "./notice-code-model";
 import { userTaskParts, type UserTaskParts } from "@/lib/work-item-task-code";
 import { codeReviewNoticeTitle, humanStepNoticeTitle, needsHumanNoticeTitle } from "@/lib/waiting/waiting-model";
 import { REVIEW_NOTICE } from "@/lib/task-review-model";
@@ -47,6 +47,18 @@ test("rewriteSpaceCodes (AC4): việc con → TASK cha › tên; không có mã 
   assert.equal(rewriteSpaceCodes("Chờ bạn duyệt code: OGS-400 Việc chưa cấp số", found), "Chờ bạn duyệt code: Việc chưa cấp số");
   assert.equal(rewriteSpaceCodes("Đến hạn: OGS-400", found), "Đến hạn: Việc chưa cấp số");
   for (const text of ["Cần người xử lý: OGS-314 Tick Done", "Đến hạn: OGS-400"]) assert.equal(hasSpaceKey(rewriteSpaceCodes(text, found)), false);
+});
+
+test("partsForRecipient: người nhận không xem được việc (HR & FIN, Riêng tư) → không lộ tên việc", () => {
+  assert.deepEqual(partsForRecipient(sub, true), sub, "xem được → đủ mã cha › tên việc con");
+  const hiddenSub = partsForRecipient(sub, false);
+  assert.ok(hiddenSub);
+  assert.equal(rewriteSpaceCodes("Bình luận nhắc HRF-12 cần xem", new Map([["HRF-12", hiddenSub]])), "Bình luận nhắc TASK-0360 cần xem");
+  assert.equal(partsForRecipient(bare, false), null, "không có mã TASK → để nguyên (không chèn tên)");
+  const hiddenItem = partsForRecipient(item, false);
+  assert.ok(hiddenItem);
+  assert.equal(rewriteSpaceCodes("HRF-310 xong", new Map([["HRF-310", hiddenItem]])), "TASK-0360 xong");
+  for (const p of [hiddenSub, hiddenItem]) assert.equal(p.name, "");
 });
 
 test("Mẫu tiêu đề thông báo (AC1, AC2, AC4): chỉ TASK-####, không khoá KEY-số", () => {
@@ -108,9 +120,33 @@ test("Bài rà: mọi nơi gửi thông báo không ghép khoá KEY-số vào ch
   assert.deepEqual(bad, []);
 });
 
+/**
+ * Ghép khoá KEY-số cho màn hình: JSX `{key}-{taskNumber}`, chuỗi mẫu `${spaceKey}-${row.taskNumber}`, nối chuỗi `spaceKey + "-" +
+ * s.taskNumber` (review OGS-331 — ô chọn việc ở Bản phát hành).
+ */
+const UI_KEY_BUILD =
+  /\{\w*[kK]ey\}-\{\w*\.?[tT]askNumber\}|[kK]ey\}-\$\{[\w.?]*[tT]askNumber\}|[kK]ey\s*\+\s*["'`]-["'`]\s*\+\s*[\w.?]*[tT]askNumber/;
+
+test("UI_KEY_BUILD bắt đủ các kiểu ghép", () => {
+  for (const code of ["{spaceKey}-{item.taskNumber}", "`${spaceKey}-${row.taskNumber}`", 'spaceKey + "-" + s.taskNumber', "key + '-' + taskNumber"]) {
+    assert.match(code, UI_KEY_BUILD, code);
+  }
+  assert.doesNotMatch("s.taskCode ? `${s.taskCode} ${s.title}` : s.title", UI_KEY_BUILD);
+});
+
+/** File nạp dữ liệu cho màn vận hành agent — cố ý giữ khoá KEY-số (màn của bot, xem ghi chú OGS-331). */
+const QUERIES_ALLOW: Record<string, string> = {
+  "lib/data-hub/agent-control-queries.ts": "màn điều khiển agent (vận hành bot)",
+};
+
+test("Bài rà: file nạp dữ liệu cho màn hình (lib/**/*queries*.ts) không ghép khoá KEY-số", () => {
+  const queries = files.filter((f) => f.rel.startsWith("lib/") && /queries[^/]*\.ts$/.test(f.rel) && !QUERIES_ALLOW[f.rel]);
+  assert.ok(queries.length >= 5, `tìm thấy ${queries.length} file queries`);
+  assert.deepEqual(queries.filter((f) => UI_KEY_BUILD.test(f.text) || /legacyCode\(/.test(f.text)).map((f) => f.rel), []);
+});
+
 test("Bài rà: màn hình (components / app) không ghép khoá KEY-số, không còn dòng 'Mã cũ'", () => {
   const ui = files.filter((f) => f.rel.startsWith("components/") || f.rel.startsWith("app/(dashboard)/"));
-  const jsxKey = /\{\w*[kK]ey\}-\{\w*\.?[tT]askNumber\}|[kK]ey\}-\$\{[\w.?]*[tT]askNumber\}/;
-  assert.deepEqual(ui.filter((f) => jsxKey.test(f.text)).map((f) => f.rel), []);
+  assert.deepEqual(ui.filter((f) => UI_KEY_BUILD.test(f.text)).map((f) => f.rel), []);
   assert.deepEqual(ui.filter((f) => /LEGACY_CODE_LABEL|legacyCodeTitle|hit\.oldCode/.test(f.text)).map((f) => f.rel), []);
 });

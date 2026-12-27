@@ -69,8 +69,12 @@ export function codeReviewNoticeTitle(task: UserTaskParts): string {
   return `Chờ bạn duyệt code: ${userTaskLabel(task)}`.slice(0, TITLE_MAX);
 }
 
-/** "TASK-0360 chờ bạn: Người test tay — <tên việc>" (việc con: mã việc cha + tên việc con); không có mã → "Chờ bạn: … — <tên>". */
+/**
+ * "TASK-0360 chờ bạn: Người test tay — <tên việc>" · việc con (AC4) "TASK-0360 › <tên việc con> chờ bạn: Người test tay" · không có mã
+ * → "Chờ bạn: … — <tên>".
+ */
 export function humanStepNoticeTitle(task: UserTaskParts, stepTitle: string): string {
+  if (task.code && task.sub) return `${userTaskLabel(task)} chờ bạn: ${stepTitle}`.slice(0, TITLE_MAX);
   return `${task.code ? `${task.code} chờ bạn` : "Chờ bạn"}: ${stepTitle} — ${task.name}`.slice(0, TITLE_MAX);
 }
 
