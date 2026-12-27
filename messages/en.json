@@ -5168,7 +5168,8 @@
         "daXongTong": "{done}/{total} tasks done",
         "taoViecO": "New task in {name}",
         "chuaCoViecTrongKy": "No tasks in this period.",
-        "chuaCoHan": "No due date"
+        "chuaCoHan": "No due date",
+        "nhanHang": "Brand: {name}"
       },
       "myTaskSwipe": {
         "luuTru": "Archive",
@@ -5228,6 +5229,21 @@
         "ghiChu": "Note",
         "thaoTacNhanh": "Quick edit: {title}",
         "thaoTacNhanhNgan": "Quick edit"
+      },
+      "myWorkBlocks": {
+        "nhomTheo": "Group by",
+        "kieu": {
+          "space": "Area",
+          "pic": "PIC",
+          "client": "Brand/Client"
+        },
+        "chuaGiao": "Unassigned",
+        "chuaGanKhach": "No client",
+        "tenBan": "{name} (you)",
+        "daXongTong": "{done} of {total} tasks done",
+        "quaHan": "{count} overdue",
+        "thuGon": "Collapse {name}",
+        "moRong": "Expand {name}"
       }
     },
     "notifications": {
