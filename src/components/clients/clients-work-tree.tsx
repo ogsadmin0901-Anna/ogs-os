@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils";
 //    "Hiện việc đã xong / đã huỷ", Xoá lọc). Bộ lọc đang bật hiện thành chip, × trên chip bỏ đúng bộ lọc đó. Cùng kiểu ở mọi cỡ màn.
 //  - Danh sách phẳng (đã xếp ở buildWorkList): mỗi việc 1 dòng (tên dài tối đa 2 dòng) — chấm màu trạng thái · tên · hạn bên phải (trễ: chữ đỏ)
 //    · avatar PIC; dưới tên chữ nhỏ mờ "Nhãn · Dự án · Mã". Bấm cả dòng mở việc (lớp phủ after:inset-0 của link tên; nút "n việc con" và chip
-//    nguồn nằm trên lớp phủ bằng relative z-[1]). Máy tính: chip Nguồn tăng trưởng ở cuối dòng; Finance → chip không bấm được.
+//    nguồn nằm trên lớp phủ bằng relative z-[1]). Máy tính: chip Nguồn tăng trưởng ở cuối dòng (chỉ tab Tất cả của Vận hành thương mại — OGS-304).
 
 /** "YYYY-MM-DD" → "dd/mm". */
 const ddmm = (ymd: string | null) => (ymd ? `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}` : "");
@@ -51,7 +51,7 @@ export interface FilterFields {
   brands?: readonly { id: string; label: string }[];
   /** Từ ngày / Đến ngày (tab Vận hành thương mại). */
   dates?: boolean;
-  /** Ô Nguồn tăng trưởng (Danh mục việc; Vận hành thương mại chỉ ở tab Tất cả). */
+  /** Ô Nguồn tăng trưởng — chỉ tab Tất cả của Vận hành thương mại (OGS-304: Danh mục việc đã bỏ ô lọc + chip nguồn). */
   source?: boolean;
 }
 
