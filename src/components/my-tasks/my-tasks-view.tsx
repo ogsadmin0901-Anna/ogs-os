@@ -20,6 +20,7 @@ import {
   DEFAULT_PLAN_FILTERS,
   MY_PLAN_PREFS_KEY,
   buildPlan,
+  planCellCounts,
   groupByDay,
   mergePlanState,
   parsePlanPrefs,
@@ -536,6 +537,11 @@ export function MyTasksView({
     () => buildPlan(entries, { view: shownView, anchor: shownAnchor, filters, now, search }),
     [entries, shownView, shownAnchor, filters, now, search],
   );
+  // OGS-307: số trên ô trạng thái — chế độ Ngày, ô "Tất cả" gồm cả việc chưa có hạn (= tổng 4 khối FIN / Client / People / OS).
+  const cellCounts = useMemo(
+    () => planCellCounts(entries, { view: shownView, anchor: shownAnchor, filters, now, search }),
+    [entries, shownView, shownAnchor, filters, now, search],
+  );
   const basePlan = useMemo(
     () => buildPlan(entries, { view: shownView, anchor: shownAnchor, filters: DEFAULT_PLAN_FILTERS, now }),
     [entries, shownView, shownAnchor, now],
@@ -833,7 +839,7 @@ export function MyTasksView({
     if (shownView === "week") desktopBody = <PlanWeekGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onOpen={openEntry} />;
     else if (shownView === "month") desktopBody = <PlanMonthGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onPickDay={pickDay} />;
     else {
-      type ListOpts = { showAssignee?: boolean; showBrand?: boolean; showCustomer?: boolean };
+      type ListOpts = { showAssignee?: boolean; showBrand?: boolean; showCustomer?: boolean; showSpace?: boolean };
       const list = (items: readonly MyWorkEntry[], opts?: ListOpts) => (
         <PlanTaskList
           entries={items}
@@ -843,6 +849,7 @@ export function MyTasksView({
           showAssignee={opts?.showAssignee ?? showAssignee}
           showBrand={opts?.showBrand}
           showCustomer={opts?.showCustomer}
+          showSpace={opts?.showSpace}
           activeKey={activeKey}
           onOpen={openEntry}
           complete={completeHandlers}
@@ -869,7 +876,7 @@ export function MyTasksView({
       } else if (desktopAreas) {
         desktopBody = (
           <WorkBlockList blocks={desktopAreas} collapsed={collapsedAreaKeys} onToggle={toggleArea}>
-            {(block) => folded(block.entries, { showCustomer: block.area === "client" })}
+            {(block) => folded(block.entries, block.area === "client" ? { showCustomer: true } : { showSpace: true })}
           </WorkBlockList>
         );
       } else desktopBody = (
@@ -1181,7 +1188,7 @@ export function MyTasksView({
           <AllWorkLink className="inline-flex items-center gap-1 font-semibold text-blue-700 underline hover:text-blue-800" />
         </p>
       )}
-      <PlanStatusCells counts={plan.counts} value={filters.status} load={planLoad} onChange={changeStatus} />
+      <PlanStatusCells counts={cellCounts} value={filters.status} load={planLoad} onChange={changeStatus} />
       {/* OGS-315: hàng lọc = ô tìm + nút Lọc (Ưu tiên · Chờ người khác · Việc Dev/Agent · Nhóm theo). Không gian: cột trái. */}
       <div className="flex flex-wrap items-center justify-between gap-2" data-plan-filter-row>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
