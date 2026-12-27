@@ -9,6 +9,8 @@ import { waitingGroupOf } from "@/lib/work-waiting-model";
 //  - Hàng chip (mỗi lần 1 chip): Hôm nay · Trễ hạn · Chờ tôi duyệt (CEO / Quản trị / Manager) · Tất cả (mặc định) · AI cần tôi (CEO / Admin).
 //    Hôm nay = hạn hôm nay (giờ VN) + việc đang chờ tới ngày follow-up (OGS-311) · Trễ hạn = hạn trước hôm nay, chưa xong · Tất cả = mọi việc đã tải khớp bộ lọc.
 //    Chờ tôi duyệt / AI cần tôi = danh sách riêng (nút Chờ tôi duyệt OGS-179 / tab AI OGS-151) — không tính ở đây.
+//    OGS-323: chip Chờ tôi duyệt dùng CÙNG nguồn với nút máy tính (GET /api/v1/approvals/mine — có dòng Duyệt mã) → cùng số, cùng dòng; chip
+//    hiện theo approvalsEntryVisible (approval-model.ts): CEO / Quản trị / Manager, hoặc người có ít nhất 1 dòng (truyền vào `canApprove`).
 //  - Trạng thái trong bảng Lọc (1 lựa chọn): Chưa xong (mặc định — ẩn Xong / Huỷ / Lưu trữ) · Hoàn thành · Đã huỷ · Đã lưu trữ. Việc người
 //    xem đã lưu trữ CHỈ ở "Đã lưu trữ" (như OGS-270).
 //  - Số trên chip = số việc khớp bộ lọc của bảng Lọc (ưu tiên · Không gian · dự án · trạng thái) + ô tìm, theo luật của từng chip.
