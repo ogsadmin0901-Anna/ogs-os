@@ -8,20 +8,26 @@ import {
   approvalItemId,
   approvalList,
   approvalViewerOf,
+  approvalsEntryVisible,
   budgetWaitsFor,
   canRequestChangesAt,
+  codeReviewItemId,
+  codeReviewItemsFor,
   groupApprovalItems,
   isFinOrPeopleTask,
   parseApprovalItemId,
   parseChangeReason,
   quoteWaitsFor,
+  reviewKindOf,
   taskWaitsFor,
   withoutItem,
   type ApprovalItem,
   type ApprovalKind,
   type ApprovalViewer,
+  type CodeReviewSource,
   type TaskWaitFacts,
 } from "./approval-model";
+import { codeReviewResponsible, type CodeReviewFacts, type WaitingPerson } from "@/lib/waiting/waiting-model";
 
 // OGS-179 — luật gộp "Chờ tôi duyệt": ai thấy nút, mỗi vai thấy mục nào, đúng cấp đang chờ, số đếm = số dòng, Trả sửa bắt buộc lý do.
 
@@ -149,6 +155,9 @@ test("isFinOrPeopleTask: space HR & FIN, Không gian Finance / People, workspace
 const item = (kind: ApprovalKind, id: string, submittedAt: string | null, title = id): ApprovalItem => ({
   id: approvalItemId(kind, id),
   kind,
+  reviewKind: reviewKindOf(kind),
+  prUrl: null,
+  prLinks: [],
   title,
   code: null,
   context: null,
@@ -217,5 +226,112 @@ test("Trả sửa: kế hoạch / ngân sách ở bước Duyệt để trình (
   assert.equal(canRequestChangesAt(MGR_A, "budget"), false);
   assert.equal(canRequestChangesAt(MGR_A, "quote"), true);
   assert.equal(canRequestChangesAt(MGR_A, "task"), true);
-  for (const kind of APPROVAL_KINDS) assert.equal(canRequestChangesAt(CEO, kind), true, kind);
+  for (const kind of APPROVAL_KINDS) assert.equal(canRequestChangesAt(CEO, kind), kind !== "code", kind);
+  assert.equal(canRequestChangesAt(MGR_A, "code"), false, "Duyệt code: không Trả sửa trên danh sách");
+});
+
+// ---------- OGS-323: Duyệt code ----------
+
+const person = (id: string, over: Partial<WaitingPerson> = {}): WaitingPerson => ({ id, isAgent: false, isAdmin: false, ...over });
+const AGENT_DEV = person("bot-dev", { isAgent: true });
+const AN_THIEN = "u-an-thien";
+
+/** Việc do Agent Dev làm, an.thien là người phụ trách — người chịu trách nhiệm duyệt theo luật cũ (codeReviewResponsible). */
+const devTaskFacts = (over: Partial<CodeReviewFacts> = {}): CodeReviewFacts => ({
+  managers: [person(AN_THIEN)],
+  projectOwner: person("u-pic"),
+  reporter: person("u-reporter"),
+  assignee: AGENT_DEV,
+  actorId: null,
+  ...over,
+});
+
+const source = (key: string, facts: CodeReviewFacts, over: Partial<CodeReviewSource> = {}): CodeReviewSource => ({
+  key,
+  code: `OGS-${key.slice(2)}`,
+  title: `Việc ${key}`,
+  spaceName: "Ogs OS",
+  href: `/spaces/s1/work-items/${key.slice(2)}`,
+  since: new Date("2026-12-27T03:00:00Z"),
+  responsibleId: codeReviewResponsible(facts),
+  prs: [{ repo: "org/ogs-os", url: `https://github.com/org/ogs-os/pull/${key.slice(2)}` }],
+  ...over,
+});
+
+test("Duyệt code: id dạng code:w-<id> / code:s-<id>, tách lại được; khoá sai → null", () => {
+  assert.equal(codeReviewItemId("w:abc123"), "code:w-abc123");
+  assert.equal(codeReviewItemId("s:xyz_9"), "code:s-xyz_9");
+  assert.deepEqual(parseApprovalItemId(codeReviewItemId("w:abc123")), { kind: "code", sourceId: "w-abc123" });
+  for (const bad of ["", "w:", "x:abc", "w:a b", "abc"]) assert.equal(codeReviewItemId(bad), null, bad);
+  assert.equal(reviewKindOf("code"), "code_review");
+  for (const kind of APPROVAL_KINDS.filter((k) => k !== "code")) assert.equal(reviewKindOf(kind), "result_review", kind);
+});
+
+test("AC1: việc do Agent AI làm, an.thien chịu trách nhiệm duyệt → 2 dòng Duyệt code có link PR + Mở việc; số = số dòng", () => {
+  const sources = [source("w:0361", devTaskFacts()), source("w:0363", devTaskFacts())];
+  const items = codeReviewItemsFor(AN_THIEN, sources);
+  assert.equal(items.length, 2);
+  for (const it of items) {
+    assert.equal(it.kind, "code");
+    assert.equal(it.reviewKind, "code_review");
+    assert.match(it.prUrl ?? "", /^https:\/\/github\.com\/org\/ogs-os\/pull\/\d+$/);
+    assert.ok(it.href, "có link Mở việc");
+    assert.equal(it.canRequestChanges, false);
+    assert.equal(it.level, null);
+  }
+  // Cộng thêm dòng Duyệt kết quả: số = tổng số dòng.
+  const list = approvalList([...items, item("task", "t1", null)]);
+  assert.equal(list.count, 3);
+  assert.equal(list.count, list.items.length);
+  assert.deepEqual(groupApprovalItems(list.items).map((g) => g.kind), ["task", "code"]);
+});
+
+test("AC2: người không chịu trách nhiệm duyệt (kể cả admin, PIC dự án, người tạo) không thấy dòng Duyệt code", () => {
+  const sources = [source("w:0361", devTaskFacts()), source("w:0363", devTaskFacts())];
+  for (const other of ["u-pic", "u-reporter", "u-admin", "bot-dev"]) assert.deepEqual(codeReviewItemsFor(other, sources), [], other);
+  // Quy trình chỉ định Người duyệt code → chỉ người đó, an.thien (người phụ trách) không thấy nữa.
+  const designated = [source("w:0361", { ...devTaskFacts(), designatedId: "u-reviewer" })];
+  assert.equal(codeReviewItemsFor("u-reviewer", designated).length, 1);
+  assert.deepEqual(codeReviewItemsFor(AN_THIEN, designated), []);
+  // Không có ai chịu trách nhiệm → không hiện cho ai.
+  assert.deepEqual(codeReviewItemsFor(AN_THIEN, [source("w:9", devTaskFacts(), { responsibleId: null })]), []);
+});
+
+test("Chuỗi dự phòng khi chưa gán: người phụ trách → PIC dự án → người tạo (không thêm luật CEO riêng)", () => {
+  assert.equal(codeReviewItemsFor("u-pic", [source("w:1", devTaskFacts({ managers: [null] }))]).length, 1);
+  assert.equal(codeReviewItemsFor("u-reporter", [source("w:2", devTaskFacts({ managers: [null], projectOwner: null }))]).length, 1);
+});
+
+test("Ngoại lệ: chưa có link PR → vẫn hiện, prUrl null; việc vừa Duyệt kết quả vừa Duyệt code → 2 dòng khác loại", () => {
+  const [noPr] = codeReviewItemsFor(AN_THIEN, [source("w:0361", devTaskFacts(), { prs: [] })]);
+  assert.equal(noPr.prUrl, null);
+  assert.deepEqual(noPr.prLinks, []);
+  const both = approvalList([item("task", "0361", null), ...codeReviewItemsFor(AN_THIEN, [source("w:0361", devTaskFacts())])]);
+  assert.equal(both.count, 2);
+  assert.deepEqual(both.items.map((i) => i.reviewKind).sort(), ["code_review", "result_review"]);
+  // Việc nhiều repo: mọi PR, prUrl = PR đầu.
+  const prs = [
+    { repo: "org/a", url: "https://github.com/org/a/pull/1" },
+    { repo: "org/b", url: "https://github.com/org/b/pull/2" },
+  ];
+  const [multi] = codeReviewItemsFor(AN_THIEN, [source("s:sub1", devTaskFacts(), { prs })]);
+  assert.equal(multi.id, "code:s-sub1");
+  assert.equal(multi.prUrl, prs[0].url);
+  assert.deepEqual(multi.prLinks, prs);
+});
+
+test("AC4: Duyệt code xong (hết nhãn chờ) → tải lại không còn dòng, số giảm 1", () => {
+  const before = approvalList(codeReviewItemsFor(AN_THIEN, [source("w:0361", devTaskFacts()), source("w:0363", devTaskFacts())]));
+  const after = approvalList(codeReviewItemsFor(AN_THIEN, [source("w:0363", devTaskFacts())]));
+  assert.equal(after.count, before.count - 1);
+  assert.deepEqual(after.items.map((i) => i.id), ["code:w-0363"]);
+});
+
+test("AC3: nút / chip hiện cho CEO / Quản trị / Manager (cả khi 0) và cho người có ít nhất 1 dòng", () => {
+  assert.equal(approvalsEntryVisible({ canApprove: true, count: 0, active: false }), true);
+  assert.equal(approvalsEntryVisible({ canApprove: true, count: null, active: false }), true);
+  assert.equal(approvalsEntryVisible({ canApprove: false, count: 1, active: false }), true, "nhân viên có 1 PR chờ duyệt");
+  assert.equal(approvalsEntryVisible({ canApprove: false, count: 0, active: false }), false);
+  assert.equal(approvalsEntryVisible({ canApprove: false, count: null, active: false }), false, "chưa tải xong");
+  assert.equal(approvalsEntryVisible({ canApprove: false, count: 0, active: true }), true, "đang mở — duyệt xong dòng cuối không biến mất ngay");
 });
