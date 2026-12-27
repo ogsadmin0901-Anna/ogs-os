@@ -245,7 +245,8 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
     return null;
   });
   const [workKind, viewAll] = await Promise.all([getWorkKindContext(session), canViewAllWorkItems(session)]);
-  // OGS-179: nút "Chờ tôi duyệt" — CEO / Quản trị / Manager (cùng luật với GET /api/v1/approvals/mine).
+  // OGS-179: nút "Chờ tôi duyệt" luôn hiện cho CEO / Quản trị / Manager. OGS-323: người khác thấy nút / chip khi GET /api/v1/approvals/mine
+  // có ít nhất 1 dòng (Duyệt mã của mình) — client quyết, không chờ ở server.
   const canApprove = approvalViewerOfSession(session) !== null;
   if (!data) return <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />;
   // OGS-141: Admin / CEO — link "Mở Tất cả việc" ở Toàn công ty; người không phải Admin hệ thống mở việc bằng trang chỉ xem.

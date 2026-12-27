@@ -57,6 +57,7 @@ import { QuickAddBar, QuickAddSheet } from "./my-task-quick-create";
 import type { QuickSpaceHint } from "@/lib/my-task-quick-model";
 import { MyTasksSide, MyTasksTodayCollapsible } from "./my-tasks-side";
 import { MyApprovalsBody, useMyApprovals } from "@/components/approvals/my-approvals-button";
+import { approvalsEntryVisible } from "@/lib/approvals/approval-model";
 import {
   DEFAULT_MOBILE_CHIP,
   DEFAULT_MOBILE_FILTERS,
@@ -116,7 +117,7 @@ import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 // chấm lịch). Bấm dòng Không gian = ô lọc Không gian + ô lọc 4 ô về Tất cả. Bỏ tab Deal. Điện thoại: rộng ≤ 900px (gồm máy tính bảng
 // 768–900px) — 1 cột, ẩn lịch nhỏ, Không gian thành chip cuộn ngang, 4 ô số 2×2, ô tìm rộng hết màn, cột phải sau danh sách.
 // OGS-179: nút "Chờ tôi duyệt" (CEO / Quản trị / Manager — `canApprove`) ở đầu tab Việc của tôi, máy tính lẫn điện thoại; việc chờ tôi
-// duyệt không còn trộn vào kế hoạch (src/lib/my-work.ts).
+// duyệt không còn trộn vào kế hoạch (src/lib/my-work.ts). OGS-323: thêm dòng Duyệt mã — người khác thấy nút / chip khi có ít nhất 1 dòng.
 // OGS-189: ô tick trên dòng / thẻ việc (thay nút Hoàn thành 1 chạm) · nút ⋯ → tấm sửa nhanh (Trạng thái, Ưu tiên, Ngày, Dời sang ngày mai,
 // Mở chi tiết) · OGS-313: ô Quick Add 1 dòng ở đầu màn (máy tính), nút + của nhóm Không gian / nút + điện thoại → form gọn Quick Add
 // (my-task-quick-create.tsx — tự đứng, lưu cả việc Khách · Nhãn). Đổi trạng thái → đổi tại chỗ (statusOverride) để 4 ô số / tiến độ / số Không gian đổi ngay, rồi tải lại.
@@ -879,8 +880,12 @@ export function MyTasksView({
   const tWaiting = useTranslations("components.workWaiting");
   const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
   const spaceLabel = useSpaceLabel();
-  const approvals = useMyApprovals(tApprovals("khongTaiDuoc"), canApprove && isMobile);
-  const mobileChips = useMemo(() => visibleMobileChips({ canApprove, hasAi: data.ai !== null }), [canApprove, data.ai]);
+  // OGS-323: mọi người trên điện thoại đều tải danh sách chờ duyệt (có dòng Duyệt mã của mình) — chip hiện cho CEO / Quản trị / Manager, hoặc
+  // khi có ít nhất 1 dòng / đang xem chip (approvalsEntryVisible — cùng luật với nút máy tính).
+  const approvals = useMyApprovals(tApprovals("khongTaiDuoc"), isMobile);
+  const approvalsCount = approvals.state.status === "ready" ? approvals.state.count : null;
+  const showApprovalsChip = approvalsEntryVisible({ canApprove, count: approvalsCount, active: chip === "approvals" });
+  const mobileChips = useMemo(() => visibleMobileChips({ canApprove: showApprovalsChip, hasAi: data.ai !== null }), [showApprovalsChip, data.ai]);
   const activeChip = mobileChipOrDefault(chip, mobileChips);
   const projectOptions = useMemo(() => mobileProjectOptions(entries), [entries]);
   // Dự án đang lọc không còn trong dữ liệu (đổi phạm vi) → bỏ lọc dự án (chỉ khi dữ liệu đã tải xong).
@@ -1144,7 +1149,8 @@ export function MyTasksView({
             scope={focusMode ? "mine" : scope}
             onScopeChange={changeScope}
             load={load.status}
-            canApprove={canApprove && !isMobile}
+            canApprove={canApprove}
+            showApprovals={!isMobile}
             quickAdd={<QuickAddBar hint={barHint} defaultDate={shownAnchor} onCreated={onCreated} />}
           >
             <PlanToolbar view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onView={changeView} onStep={step} onToday={goToday} />

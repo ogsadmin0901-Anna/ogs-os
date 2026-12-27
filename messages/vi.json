@@ -585,7 +585,8 @@
           "annex": "Phụ lục",
           "plan": "Kế hoạch",
           "budget": "Ngân sách",
-          "task": "Việc"
+          "task": "Việc",
+          "code": "Duyệt mã"
         },
         "capMot": "Cấp 1",
         "capCeo": "Cấp CEO",
@@ -606,7 +607,15 @@
         "canLyDo": "Nhập lý do trả sửa",
         "huy": "Huỷ",
         "guiTraSua": "Gửi trả sửa",
-        "dangGui": "Đang gửi…"
+        "dangGui": "Đang gửi…",
+        "loaiDuyetCode": "Duyệt mã",
+        "loaiDuyetKetQua": "Duyệt kết quả",
+        "moViec": "Mở việc",
+        "moViecAria": "Mở việc: {title}",
+        "xemPr": "Xem PR",
+        "xemPrRepo": "PR {repo}",
+        "xemPrAria": "Xem PR (mở tab mới): {title}",
+        "goiYDuyetCode": "Mở việc để xem thay đổi rồi bấm Duyệt mã"
       }
     },
     "branding": {
@@ -15981,6 +15990,7 @@
     "maMucChoDuyetKhongHopLe": "Mã mục chờ duyệt không hợp lệ",
     "mucDaDuocNguoiKhacXuLy": "Mục này đã được người khác xử lý hoặc đã đổi trạng thái — tải lại danh sách",
     "buocDuyetDeTrinhKhongCoTraSua": "Bước Duyệt để trình không có Trả sửa — mở chi tiết để sửa thẳng bản Nháp",
+    "duyetCodePhaiMoViec": "Duyệt mã phải mở việc để xem thay đổi rồi bấm Duyệt mã trong việc",
     "nhapTenViecQuick": "Nhập tên việc.",
     "viecCuaKhachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn — bấm “Mở biểu mẫu đầy đủ” để tạo",
     "chiBoTickDuocViecHoanThanh": "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang",

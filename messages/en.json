@@ -585,7 +585,8 @@
           "annex": "Annexes",
           "plan": "Plans",
           "budget": "Budgets",
-          "task": "Tasks"
+          "task": "Tasks",
+          "code": "Code review"
         },
         "capMot": "Level 1",
         "capCeo": "CEO level",
@@ -606,7 +607,15 @@
         "canLyDo": "Enter a reason for the changes",
         "huy": "Cancel",
         "guiTraSua": "Send request",
-        "dangGui": "Sending…"
+        "dangGui": "Sending…",
+        "loaiDuyetCode": "Code review",
+        "loaiDuyetKetQua": "Result review",
+        "moViec": "Open task",
+        "moViecAria": "Open task: {title}",
+        "xemPr": "View PR",
+        "xemPrRepo": "PR {repo}",
+        "xemPrAria": "View PR (opens a new tab): {title}",
+        "goiYDuyetCode": "Open the task to see the changes, then press Approve code"
       }
     },
     "branding": {
@@ -15981,6 +15990,7 @@
     "maMucChoDuyetKhongHopLe": "Invalid approval item ID",
     "mucDaDuocNguoiKhacXuLy": "This item was already handled by someone else or its status changed — reload the list",
     "buocDuyetDeTrinhKhongCoTraSua": "The Approve-to-submit step has no Request changes — open details to edit the draft directly",
+    "duyetCodePhaiMoViec": "Code review must be done in the task — open it to see the changes, then press Approve code",
     "nhapTenViecQuick": "Enter the task name.",
     "viecCuaKhachCanFormDayDu": "Client tasks need a Client and a Brand — click “Open full form” to create it",
     "chiBoTickDuocViecHoanThanh": "Only Done tasks can be unticked — reload the page",
