@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
 //    "Hiện việc đã xong / đã huỷ", OGS-306: "Hiện việc đã lưu trữ", Xoá lọc). Bộ lọc đang bật hiện thành chip, × trên chip bỏ đúng bộ lọc đó.
 //  - Danh sách phẳng (đã xếp ở buildWorkList): OGS-306 — dòng việc dùng chung với Việc của tôi (src/components/task-row): ô tick · tên 1 dòng ·
 //    "Nhãn · Dự án" + mã chữ nhỏ · hạn + chấm ưu tiên; trượt trái / ⋯ → Sửa / Lưu trữ / Xoá. Chip nguồn + nút "n việc con" ở cuối dòng phụ (nằm
-//    trên lớp phủ mở việc). Finance → chip không bấm được.
+//    trên lớp phủ mở việc). Chip Nguồn tăng trưởng chỉ ở tab Tất cả của Vận hành thương mại (OGS-304); Finance → chip không bấm được.
 
 /** "YYYY-MM-DD" → "dd/mm". */
 const ddmm = (ymd: string | null) => (ymd ? `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}` : "");
@@ -52,7 +52,7 @@ export interface FilterFields {
   brands?: readonly { id: string; label: string }[];
   /** Từ ngày / Đến ngày (tab Vận hành thương mại). */
   dates?: boolean;
-  /** Ô Nguồn tăng trưởng (Danh mục việc; Vận hành thương mại chỉ ở tab Tất cả). */
+  /** Ô Nguồn tăng trưởng — chỉ tab Tất cả của Vận hành thương mại (OGS-304: Danh mục việc đã bỏ ô lọc + chip nguồn). */
   source?: boolean;
 }
 

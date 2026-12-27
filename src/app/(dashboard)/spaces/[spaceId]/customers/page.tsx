@@ -134,7 +134,6 @@ async function TabBody({
           data={data}
           today={vnToday()}
           canCreateTask={viewer.kind !== "finance"}
-          sourceLinks={viewer.canSeeCommerce}
         />
       );
     }

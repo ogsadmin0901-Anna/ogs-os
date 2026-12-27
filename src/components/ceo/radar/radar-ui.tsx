@@ -1,0 +1,116 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useFormat } from "@/components/i18n/use-format";
+import type { RadarTier } from "@/lib/ceo/radar-model";
+import { cn } from "@/lib/utils";
+
+// Khối dùng chung của màn CEO Radar (OGS-303): màu (nền xanh rêu đậm, chữ nhấn xanh lá nhạt — mockup Anna), thẻ, dòng số tiền canh
+// phải, mục gập, thanh Tier 3 màu. Số chưa có → "N/A" (không ghi 0).
+
+export const RADAR_COLOR = {
+  received: "#4ade80",
+  expected: "#fb923c",
+  accent: "#c5f27a",
+  muted: "#9fb8a3",
+  grid: "#2f4434",
+  tier: { A: "#a3e635", B: "#2dd4bf", C: "#f472b6" } satisfies Record<RadarTier, string>,
+} as const;
+
+export const RADAR_CARD = "rounded-xl border border-[#2f4434] bg-[#1f3024] p-4";
+
+/** Tiền đủ chữ số, dấu chấm hàng nghìn, ₫; null → N/A. */
+export function useRadarFormat() {
+  const t = useTranslations("components.ceo.radar");
+  const f = useFormat();
+  const na = t("na");
+  return {
+    locale: f.locale,
+    na,
+    money: (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? na : f.money(v)),
+    pct: (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? na : f.percent(v, 1)),
+    num: (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? na : f.number(v, 0)),
+    /** Trục biểu đồ: "1,3 tỷ" / "164 tr". */
+    compact: (v: number) => f.moneyCompact(v),
+    dateTime: (iso: string) => f.dateTime(iso),
+  };
+}
+
+export function RadarCard({ title, badge, className, children }: { title?: ReactNode; badge?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section className={cn(RADAR_CARD, "min-w-0", className)}>
+      {(title || badge) && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          {title && <h3 className="text-[14px] font-semibold text-[#e6f2df]">{title}</h3>}
+          {badge}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/** Nhãn "gồm VAT, PIT" ở các ô tiền. */
+export function GrossTag() {
+  const t = useTranslations("components.ceo.radar");
+  return <span className="rounded-full border border-[#3d5a44] px-2 py-0.5 text-[11px] text-[#9fb8a3]">{t("gross")}</span>;
+}
+
+/** Dòng nhãn — số (số canh phải, không xuống dòng giữa số). */
+export function MoneyRow({ label, value, sub, dot, strong }: { label: ReactNode; value: string; sub?: string; dot?: string; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-1">
+      <span className="flex min-w-0 items-center gap-2 text-[13px] text-[#b9cdb9]">
+        {dot && <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: dot }} />}
+        <span className="min-w-0">{label}</span>
+      </span>
+      <span className="shrink-0 text-right tabular-nums">
+        <span className={cn("whitespace-nowrap text-[13px]", strong ? "font-semibold text-[#e6f2df]" : "text-[#dbe9d6]")}>{value}</span>
+        {sub && <span className="ml-2 whitespace-nowrap text-[12px] text-[#9fb8a3]">{sub}</span>}
+      </span>
+    </div>
+  );
+}
+
+/** Mục gập (details) — tiêu đề + nhãn phụ bên phải. */
+export function RadarCollapsible({
+  title,
+  aside,
+  open,
+  onToggle,
+  children,
+}: {
+  title: ReactNode;
+  aside?: ReactNode;
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <details className={cn(RADAR_CARD, "group p-0")} open={open} onToggle={(e) => onToggle?.((e.currentTarget as HTMLDetailsElement).open)}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-[14px] font-semibold text-[#e6f2df] [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">{title}</span>
+        <span className="flex shrink-0 items-center gap-2">
+          {aside}
+          <ChevronDown size={18} aria-hidden className="text-[#9fb8a3] transition-transform group-open:rotate-180" />
+        </span>
+      </summary>
+      <div className="border-t border-[#2f4434] px-4 py-3">{children}</div>
+    </details>
+  );
+}
+
+/** Thanh Tier 3 màu (A xanh lá, B xanh ngọc, C hồng) theo số khách. */
+export function TierBar({ counts, ariaLabel }: { counts: Record<RadarTier, number>; ariaLabel: string }) {
+  const total = counts.A + counts.B + counts.C;
+  return (
+    <div role="img" aria-label={ariaLabel} className="flex h-3 w-full overflow-hidden rounded-full bg-[#2a3d2e]">
+      {total > 0 &&
+        (["A", "B", "C"] as const).map((tier) =>
+          counts[tier] > 0 ? <span key={tier} style={{ width: `${(counts[tier] / total) * 100}%`, background: RADAR_COLOR.tier[tier] }} /> : null,
+        )}
+    </div>
+  );
+}

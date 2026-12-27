@@ -68,6 +68,16 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   { prefix: "common.financeTab.files", words: ["working"] },
   { prefix: "components.hr.hrUi.tab.files", words: ["working"] },
   { prefix: "serverErrors.workingFile", words: ["working"] },
+  // OGS-303: CEO Radar — tên khối / nhãn giữ đúng tiếng Anh như mockup Anna duyệt (spec v3 mục 7: Performance, Target Revenue, Target /
+  // Actual Client, Tier, Unclassified, Private, Cashflow, Estimated Profit, tên vai và tên 5 mục 01–05). Chữ tiếng Anh khác vẫn bị bắt.
+  {
+    prefix: "components.ceo.radar.",
+    words: [
+      "radar", "private", "cashflow", "performance", "target", "revenue", "actual", "client", "clients", "tier", "unclassified", "estimated",
+      "profit", "base", "budget", "manager", "senior", "junior", "executive", "intern", "finance", "headcount", "salary", "commission",
+      "summary",
+    ],
+  },
 ];
 
 function excelWord(key: string, word: string): boolean {
