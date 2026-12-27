@@ -615,7 +615,22 @@
         "xemPr": "Xem PR",
         "xemPrRepo": "PR {repo}",
         "xemPrAria": "Xem PR (mở tab mới): {title}",
-        "goiYDuyetCode": "Mở việc để xem thay đổi rồi bấm Duyệt mã"
+        "duyetMa": "Duyệt mã",
+        "duyetMaAria": "Duyệt mã: {title}",
+        "traSuaAria": "Trả sửa: {title}",
+        "duyetMaHoi": "Duyệt mã?",
+        "duyetMaMoTa": "Gộp mã của “{title}” vào nhánh phát triển theo luồng duyệt mã. Nên xem PR trước khi duyệt.",
+        "daDuyetMa": "Đã duyệt mã — đang gộp: {title}",
+        "dangGop": "Đã duyệt — đang gộp mã vào nhánh phát triển…",
+        "daGop": "Đã gộp mã vào nhánh phát triển: {title}",
+        "daSangBuocKe": "Đã duyệt mã — việc sang bước kế: {title}",
+        "gopLau": "Mã đang được gộp — xem kết quả trong việc: {title}",
+        "xungDotTieuDe": "PR bị xung đột — chưa gộp được vào nhánh phát triển",
+        "xungDotMoTa": "Agent Dev đang cập nhật nhánh. Việc sẽ quay lại Chờ duyệt để bạn duyệt lại.",
+        "xungDotToast": "PR bị xung đột, chưa gộp được: {title}",
+        "daHieu": "Đã hiểu",
+        "daTraSuaMa": "Đã gửi trả sửa cho Agent Dev: {title}",
+        "lyDoGoiYMa": "Ghi rõ Agent Dev cần sửa gì"
       }
     },
     "branding": {
@@ -5149,7 +5164,17 @@
         "buoc": "Bước: {step}",
         "viecChoDuyet": "{count} việc chờ duyệt",
         "choTu": "Chờ từ {time}",
-        "viecCon": "Việc con"
+        "viecCon": "Việc con",
+        "duyet": "Duyệt",
+        "traSua": "Trả sửa",
+        "duyetAria": "Duyệt bước {step}: {title}",
+        "traSuaAria": "Trả sửa bước {step}: {title}",
+        "duyetTieuDe": "Duyệt {step} — {title}",
+        "traSuaTieuDe": "Trả sửa {step} — {title}",
+        "daDuyetBuoc": "Đã duyệt {step} — việc sang bước kế",
+        "daTraSuaBuoc": "Đã trả sửa — {value}",
+        "buocDaDoi": "Việc không còn ở bước này — danh sách đã tải lại",
+        "khongMoDuocBuoc": "Không mở được bước này — thử lại sau ít phút"
       },
       "myWorkFocus": {
         "nhomToday": "Hôm nay",
@@ -16185,7 +16210,6 @@
     "maMucChoDuyetKhongHopLe": "Mã mục chờ duyệt không hợp lệ",
     "mucDaDuocNguoiKhacXuLy": "Mục này đã được người khác xử lý hoặc đã đổi trạng thái — tải lại danh sách",
     "buocDuyetDeTrinhKhongCoTraSua": "Bước Duyệt để trình không có Trả sửa — mở chi tiết để sửa thẳng bản Nháp",
-    "duyetCodePhaiMoViec": "Duyệt mã phải mở việc để xem thay đổi rồi bấm Duyệt mã trong việc",
     "nhapTenViecQuick": "Nhập tên việc.",
     "viecCuaKhachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn — bấm “Mở biểu mẫu đầy đủ” để tạo",
     "chiBoTickDuocViecHoanThanh": "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang",

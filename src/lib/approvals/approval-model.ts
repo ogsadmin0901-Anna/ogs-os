@@ -21,6 +21,9 @@ import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 // tự thấy mọi PR). Nguồn chung: listMyPendingReviews(session, { includeCodeReview }) (approval-server.ts) — nút / chip "Chờ tôi duyệt" gọi
 // có Duyệt code, khối "Chờ CEO duyệt" + cảnh báo CEO gọi như cũ (listMyApprovals — không có Duyệt code). Dòng Duyệt code không có Duyệt /
 // Trả sửa trên danh sách (phải mở việc xem thay đổi): chỉ link PR + Mở việc. Ai có ít nhất 1 dòng thì thấy nút (approvalsEntryVisible).
+// OGS-318 (Anna 28/12): thẻ Duyệt mã trong Hộp xử lý có nút Duyệt mã + Trả sửa ngay trên thẻ (cạnh Xem PR) — gọi ĐÚNG luồng duyệt code
+// sẵn có (actions/code-review.ts approveCode / requestCodeChanges: ai bấm được, bước kế, gộp vào develop do đó quyết). Trả sửa = góp ý
+// cho Agent Dev, lý do bắt buộc. Sau Duyệt mã, màn theo dõi kết quả gộp (codeMergeOutcome) để báo lỗi khi PR xung đột.
 
 // ---------- Loại mục ----------
 
@@ -143,7 +146,7 @@ export function taskWaitsFor(viewer: ApprovalViewer, task: TaskWaitFacts): boole
  * Manager sửa thẳng ở Nháp. Các bước khác: có.
  */
 export function canRequestChangesAt(viewer: Pick<ApprovalViewer, "kind">, kind: ApprovalKind): boolean {
-  if (kind === "code") return false;
+  if (kind === "code") return true;
   return !(viewer.kind === "manager" && (kind === "plan" || kind === "budget"));
 }
 
@@ -191,13 +194,46 @@ export function codeReviewItemsFor(viewerId: string, sources: readonly CodeRevie
       submittedBy: null,
       submittedAt: s.since.toISOString(),
       href: s.href,
-      canRequestChanges: false,
+      canRequestChanges: true,
       prUrl: s.prs[0]?.url ?? null,
       prLinks: s.prs.map((p) => ({ repo: p.repo, url: p.url })),
     });
   }
   return out;
 }
+
+/** Việc / việc con của id gốc dòng Duyệt code ("w-<id>" / "s-<id>") — đầu vào của approveCode / requestCodeChanges. Sai dạng → null. */
+export function codeReviewTargetOf(sourceId: string): { workItemId: string } | { subtaskId: string } | null {
+  const m = /^([ws])-([A-Za-z0-9_-]+)$/.exec(sourceId);
+  if (!m) return null;
+  return m[1] === "w" ? { workItemId: m[2] } : { subtaskId: m[2] };
+}
+
+/** Khoá dòng tab "AI cần tôi xử lý" (nhóm chờ duyệt mã) của 1 dòng Duyệt code: "code:w-<id>" → "codeReview:w:<id>". Không phải → null. */
+export function codeReviewAiKeyOf(itemId: string): string | null {
+  const parsed = parseApprovalItemId(itemId);
+  if (!parsed || parsed.kind !== "code") return null;
+  const m = /^([ws])-(.+)$/.exec(parsed.sourceId);
+  return m ? `codeReview:${m[1]}:${m[2]}` : null;
+}
+
+/** Kết quả gộp sau khi bấm Duyệt mã: còn đang gộp · đã gộp (Xong) · PR xung đột (bộ chạy trả về Dev) · đã sang bước khác. */
+export type CodeMergeOutcome = "merging" | "merged" | "conflict" | "moved";
+
+/**
+ * Từ khối Duyệt code mới nhất của việc (getCodeReview — null = không còn ở bước có khối): gộp hỏng → conflict; ai:dang-gop → merging;
+ * ai:xong → merged; còn chờ duyệt (vừa duyệt mà chưa đổi — hiếm) → merging; null → moved (quy trình sang bước người / agent sau duyệt).
+ */
+export function codeMergeOutcome(view: { state: string; mergeConflict: unknown } | null): CodeMergeOutcome {
+  if (!view) return "moved";
+  if (view.mergeConflict) return "conflict";
+  if (view.state === "ai:xong") return "merged";
+  return "merging";
+}
+
+/** Theo dõi kết quả gộp tối đa bao lâu sau Duyệt mã (bộ chạy gộp theo lượt) — quá hạn thì báo "xem kết quả trong việc". */
+export const MERGE_TRACK_MAX_MS = 4 * 60_000;
+export const MERGE_TRACK_POLL_MS = 6_000;
 
 /**
  * Nút / chip "Chờ tôi duyệt" có hiện không (spec mục 8): CEO / Quản trị / Manager luôn thấy (0 vẫn hiện); người khác thấy khi có ít nhất 1
@@ -232,7 +268,7 @@ export interface ApprovalItem {
   submittedAt: string | null;
   /** Link mở chi tiết ở màn gốc. */
   href: string | null;
-  /** Bước này có Trả sửa không (canRequestChangesAt). */
+  /** Bước này có Trả sửa không (canRequestChangesAt). Duyệt code: có (góp ý cho Agent Dev). */
   canRequestChanges: boolean;
   /** Link PR đầu tiên — chỉ dòng Duyệt code, null = chưa có link PR (ẩn link). */
   prUrl: string | null;
@@ -301,7 +337,6 @@ export const APPROVAL_MSG = {
   idInvalid: "Mã mục chờ duyệt không hợp lệ",
   stale: "Mục này đã được người khác xử lý hoặc đã đổi trạng thái — tải lại danh sách",
   noReturnStep: "Bước Duyệt để trình không có Trả sửa — mở chi tiết để sửa thẳng bản Nháp",
-  codeReviewInTask: "Duyệt mã phải mở việc để xem thay đổi rồi bấm Duyệt mã trong việc",
 } as const;
 
 /** Hành động audit_log khi trả sửa phụ lục / kế hoạch / ngân sách (báo giá ghi vào lịch sử khách, việc ghi bình luận "Yêu cầu sửa"). */
@@ -314,7 +349,6 @@ export const approvalIdInvalid = () => new ApprovalError(APPROVAL_MSG.idInvalid,
 export const approvalStale = () => new ApprovalError(APPROVAL_MSG.stale, 409);
 export const approvalNoReturnStep = () => new ApprovalError(APPROVAL_MSG.noReturnStep, 422);
 export const approvalBadRequest = (message: string) => new ApprovalError(message, 400);
-export const approvalCodeReviewInTask = () => new ApprovalError(APPROVAL_MSG.codeReviewInTask, 422);
 
 // ---------- Thông báo khi trả sửa ----------
 

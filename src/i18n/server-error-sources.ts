@@ -1384,8 +1384,6 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   maMucChoDuyetKhongHopLe: "Mã mục chờ duyệt không hợp lệ",
   mucDaDuocNguoiKhacXuLy: "Mục này đã được người khác xử lý hoặc đã đổi trạng thái — tải lại danh sách",
   buocDuyetDeTrinhKhongCoTraSua: "Bước Duyệt để trình không có Trả sửa — mở chi tiết để sửa thẳng bản Nháp",
-  // OGS-323 — dòng Duyệt code không duyệt trên danh sách (APPROVAL_MSG.codeReviewInTask)
-  duyetCodePhaiMoViec: "Duyệt mã phải mở việc để xem thay đổi rồi bấm Duyệt mã trong việc",
   // OGS-172 — duyệt 2 cấp (src/lib/task-approval-model.ts TASK_APPROVAL_MSG, HR_FIN_MSG.ceoOnly)
   nguoiDuyetKhongDuocLa: "Người duyệt không được là chính người làm",
   chiNguoiDuyetDaChonCeo: "Chỉ Người duyệt đã chọn, CEO hoặc Quản trị được duyệt cấp 1",

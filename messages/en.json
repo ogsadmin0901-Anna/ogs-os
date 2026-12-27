@@ -615,7 +615,22 @@
         "xemPr": "View PR",
         "xemPrRepo": "PR {repo}",
         "xemPrAria": "View PR (opens a new tab): {title}",
-        "goiYDuyetCode": "Open the task to see the changes, then press Approve code"
+        "duyetMa": "Approve code",
+        "duyetMaAria": "Approve code: {title}",
+        "traSuaAria": "Request changes: {title}",
+        "duyetMaHoi": "Approve code?",
+        "duyetMaMoTa": "Merge the code of “{title}” into the development branch through the code review flow. Check the PR before approving.",
+        "daDuyetMa": "Code approved — merging: {title}",
+        "dangGop": "Approved — merging code into the development branch…",
+        "daGop": "Code merged into the development branch: {title}",
+        "daSangBuocKe": "Code approved — task moved to the next step: {title}",
+        "gopLau": "Code is still being merged — see the result in the task: {title}",
+        "xungDotTieuDe": "PR has conflicts — not merged into the development branch",
+        "xungDotMoTa": "Agent Dev is updating the branch. The task will come back to Pending approval for you to approve again.",
+        "xungDotToast": "PR has conflicts, not merged: {title}",
+        "daHieu": "Got it",
+        "daTraSuaMa": "Changes requested from Agent Dev: {title}",
+        "lyDoGoiYMa": "Describe what Agent Dev needs to fix"
       }
     },
     "branding": {
@@ -5149,7 +5164,17 @@
         "buoc": "Step: {step}",
         "viecChoDuyet": "{count} items waiting for review",
         "choTu": "Waiting since {time}",
-        "viecCon": "Subtask"
+        "viecCon": "Subtask",
+        "duyet": "Approve",
+        "traSua": "Request changes",
+        "duyetAria": "Approve step {step}: {title}",
+        "traSuaAria": "Request changes on step {step}: {title}",
+        "duyetTieuDe": "Approve {step} — {title}",
+        "traSuaTieuDe": "Request changes on {step} — {title}",
+        "daDuyetBuoc": "{step} approved — task moved to the next step",
+        "daTraSuaBuoc": "Changes requested — {value}",
+        "buocDaDoi": "The task is no longer at this step — list reloaded",
+        "khongMoDuocBuoc": "Could not open this step — try again in a few minutes"
       },
       "myWorkFocus": {
         "nhomToday": "Today",
@@ -16185,7 +16210,6 @@
     "maMucChoDuyetKhongHopLe": "Invalid approval item ID",
     "mucDaDuocNguoiKhacXuLy": "This item was already handled by someone else or its status changed — reload the list",
     "buocDuyetDeTrinhKhongCoTraSua": "The Approve-to-submit step has no Request changes — open details to edit the draft directly",
-    "duyetCodePhaiMoViec": "Code review must be done in the task — open it to see the changes, then press Approve code",
     "nhapTenViecQuick": "Enter the task name.",
     "viecCuaKhachCanFormDayDu": "Client tasks need a Client and a Brand — click “Open full form” to create it",
     "chiBoTickDuocViecHoanThanh": "Only Done tasks can be unticked — reload the page",

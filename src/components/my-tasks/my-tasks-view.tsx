@@ -91,7 +91,7 @@ import { MyEntrySpaceLine, MyTaskQuickSheet, myEntryDetailHref, type QuickSheetS
 import { QuickAddSheet } from "./my-task-quick-create";
 import type { QuickSpaceHint } from "@/lib/my-task-quick-model";
 import { MyTasksTodayCollapsible } from "./my-tasks-side";
-import { MyApprovalsBody, useMyApprovals } from "@/components/approvals/my-approvals-button";
+import { MyApprovalsBody, codeAiKeysOf, useMyApprovals } from "@/components/approvals/my-approvals-button";
 import { approvalsEntryVisible } from "@/lib/approvals/approval-model";
 import {
   DEFAULT_MOBILE_CHIP,
@@ -109,7 +109,7 @@ import {
 import { MyWorkFocus } from "./my-work-focus";
 import { buildFocus } from "@/lib/my-work-focus-model";
 import { MyAiList, MyWorkSectionTabs } from "./my-work-sections";
-import { availableSections, type MyWorkSection } from "@/lib/my-work-sections-model";
+import { availableSections, withoutApprovalDuplicates, type MyWorkSection } from "@/lib/my-work-sections-model";
 import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
 import { useTranslations } from "next-intl";
 import { AgentIdsProvider } from "@/components/work-kind/agent-ids-context";
@@ -881,6 +881,9 @@ export function MyTasksView({
   // OGS-318: máy tính cũng tải (số trên tab Hộp xử lý).
   const approvals = useMyApprovals(tApprovals("khongTaiDuoc"), true);
   const approvalsCount = approvals.state.status === "ready" ? approvals.state.count : null;
+  // OGS-318: việc chờ duyệt mã đã có thẻ Duyệt mã (nút Duyệt mã trên thẻ) → bỏ dòng trùng ở AI cần tôi xử lý (không đếm 2 lần).
+  const codeAiKeys = useMemo(() => codeAiKeysOf({ state: approvals.state, tracks: approvals.tracks }), [approvals.state, approvals.tracks]);
+  const aiEntries = useMemo(() => withoutApprovalDuplicates(data.ai ?? [], codeAiKeys), [data.ai, codeAiKeys]);
   const showApprovalsChip = approvalsEntryVisible({ canApprove, count: approvalsCount, active: chip === "approvals" });
   const mobileChips = useMemo(() => visibleMobileChips({ canApprove: showApprovalsChip, hasAi: data.ai !== null }), [showApprovalsChip, data.ai]);
   const activeChip = mobileChipOrDefault(chip, mobileChips);
@@ -898,9 +901,9 @@ export function MyTasksView({
       all: load.status === "ready" ? mobileList.counts.all : null,
       focus: load.status === "ready" ? focus.openTotal : null,
       approvals: approvals.state.status === "ready" ? approvals.state.count : approvals.state.status === "error" ? 0 : null,
-      ai: data.ai?.length ?? 0,
+      ai: aiEntries.length,
     }),
-    [load.status, mobileList.counts, focus.openTotal, approvals.state, data.ai],
+    [load.status, mobileList.counts, focus.openTotal, approvals.state, aiEntries],
   );
   const changeChip = useCallback(
     (next: MobileChip) => {
@@ -982,7 +985,8 @@ export function MyTasksView({
 
   let mobileBody: ReactNode;
   if (activeChip === "approvals") mobileBody = <MyApprovalsBody approvals={approvals} />;
-  else if (activeChip === "ai") mobileBody = <MyAiList entries={data.ai ?? []} load={load.status} errorMessage={listError} onRetry={() => reload()} />;
+  else if (activeChip === "ai")
+    mobileBody = <MyAiList entries={aiEntries} load={load.status} errorMessage={listError} onRetry={() => reload()} onChanged={() => reload(true)} />;
   else if (load.status === "loading") mobileBody = <ScreenLoading variant="list" rows={6} label={tMobile("dangTai")} />;
   else if (load.status === "error") mobileBody = <ScreenError title={tMobile("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />;
   else if (activeChip === "focus") {
@@ -1110,7 +1114,9 @@ export function MyTasksView({
   // ---------- OGS-318: máy tính — trang Công việc V3 ----------
   const desktopView: PlanView = view === "focus" ? "day" : view;
   const tV3 = useTranslations("components.myTasks.workV3");
-  const aiCount = data.ai?.length ?? 0;
+  const aiCount = aiEntries.length;
+  // Thẻ Duyệt mã vừa duyệt (đang gộp / PR xung đột) vẫn hiện ở phần Chờ duyệt tới khi biết kết quả.
+  const mergeTracks = approvals.tracks.length;
   // Danh sách chờ duyệt lỗi → đếm 0 (phần Chờ duyệt vẫn hiện câu lỗi + Thử lại), đang tải → "…".
   const approvalsError = approvals.state.status === "error";
   const inboxApprovals = approvalsError ? 0 : approvalsCount;
@@ -1128,16 +1134,16 @@ export function MyTasksView({
     },
     [approvals],
   );
-  const aiList = <MyAiList entries={data.ai ?? []} load={load.status} errorMessage={listError} onRetry={() => reload()} />;
+  const aiList = <MyAiList entries={aiEntries} load={load.status} errorMessage={listError} onRetry={() => reload()} onChanged={() => reload(true)} />;
   let inboxBody: ReactNode;
   if (inboxFilter === "approvals") inboxBody = <MyApprovalsBody approvals={approvals} />;
   else if (inboxFilter === "ai") inboxBody = aiList;
-  else if (inboxCounts.all === 0 && !approvalsError && load.status === "ready")
+  else if (inboxCounts.all === 0 && mergeTracks === 0 && !approvalsError && load.status === "ready")
     inboxBody = <ScreenEmpty icon={<CheckCircle2 size={22} className="text-emerald-600" />} title={tV3("inbox.trongTieuDe")} hint={tV3("inbox.trongGoiY")} />;
   else
     inboxBody = (
       <div className="space-y-5">
-        {(approvalsCount !== 0 || approvalsError) && (
+        {(approvalsCount !== 0 || approvalsError || mergeTracks > 0) && (
           <InboxSection title={tV3("inbox.approvals")}>
             <MyApprovalsBody approvals={approvals} />
           </InboxSection>
