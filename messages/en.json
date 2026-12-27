@@ -9971,7 +9971,10 @@
           "planState": "Task approval",
           "repoKeys": "Repo",
           "release": "Release",
-          "viaClaude": "Acted via Claude"
+          "viaClaude": "Acted via Claude",
+          "waitingFor": "Waiting for",
+          "waitingWhat": "Waiting for what",
+          "waitingFollowUpDate": "Follow-up date"
         }
       },
       "workItemHumanStep": {
@@ -13289,6 +13292,38 @@
       "daLuuTru": "Archived",
       "hienDaLuuTru": "Show archived tasks",
       "chuaGiao": "Unassigned"
+    },
+    "workWaiting": {
+      "tieuDe": "Waiting for",
+      "dangChoAi": "Waiting for whom",
+      "dangChoAiGoiY": "Pick someone in OS or type a name (client, PMAX…)",
+      "nguoiTrongOs": "People in OS",
+      "tenGoTay": "Typed name — someone outside OS",
+      "boNguoi": "Clear person",
+      "choGi": "Waiting for what",
+      "choGiGoiY": "E.g. send the quote, approve the contract",
+      "ngayFollowUp": "Follow-up date",
+      "chonNgay": "dd/mm/yyyy",
+      "xoaNgay": "Clear follow-up date",
+      "tenQuaDai": "Name can be at most {max} characters",
+      "choGiQuaDai": "\"Waiting for what\" can be at most {max} characters",
+      "demKyTu": "{count}/{max}",
+      "choTen": "Waiting: {name}",
+      "dangCho": "Waiting",
+      "followUp": "Follow-up",
+      "choGiHint": "Waiting for: {what}",
+      "ngayFollowUpHint": "Follow-up date: {date}",
+      "quaNgayFollowUp": "Follow-up overdue {date}",
+      "daNhan": "Received",
+      "luu": "Save",
+      "huy": "Cancel",
+      "daLuuCho": "Waiting status saved",
+      "daXoaCho": "Waiting status cleared",
+      "daNhanXong": "Received — waiting status cleared",
+      "chuaLuuDuoc": "Couldn't save, try again",
+      "locChoNguoiKhac": "Waiting on others",
+      "locChoNguoiKhacHint": "Show only tasks waiting on someone else",
+      "chipChoNguoiKhac": "Waiting on others"
     }
   },
   "hooks": {
@@ -16040,6 +16075,11 @@
     "workingLinkCotThuTuSai": "Column order does not match — reload the page",
     "workingFileKhongCoQuyen": "Only the CEO and the Finance & People role can view Working Files",
     "workingFileKhongTimThay": "File not found — reload the page",
-    "workingFileKhongDuocXoa": "Only the CEO or the person who added this file can delete it"
+    "workingFileKhongDuocXoa": "Only the CEO or the person who added this file can delete it",
+    "waitingTenQuaDai": "The waited-for name can be at most 100 characters",
+    "waitingChoGiQuaDai": "\"Waiting for what\" can be at most 200 characters",
+    "waitingNgayKhongHopLe": "Invalid follow-up date",
+    "waitingKhongThayNguoi": "Couldn't find the waited-for person — pick again",
+    "waitingEpicChuaDung": "Epics can't use Waiting for yet"
   }
 }

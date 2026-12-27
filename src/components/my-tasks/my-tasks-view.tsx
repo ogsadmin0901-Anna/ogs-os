@@ -123,6 +123,8 @@ import { useOnParentClosed } from "@/components/parent-close/parent-close-store"
 // trượt trái (điện thoại) và menu ⋯ (dòng máy tính) cùng có Sửa (tấm sửa nhanh) / Lưu trữ / Xoá.
 // OGS-294: thanh tab luôn hiện (cả người chỉ có Việc của tôi) vì có thêm tab "Lịch" (link sang /calendar — màn W14); điện thoại (≤ 900px)
 // thanh chỉ có Việc của tôi · Lịch, nằm trên hàng chip. ?section=ai mở thẳng tab AI (link từ tab Lịch).
+// OGS-311: "Đang chờ" — việc tới ngày follow-up vào Hôm nay (Ngày của hôm nay / chip Hôm nay) kèm nhãn "Follow-up"; nút lọc "Chờ người khác"
+// (máy tính: hàng lọc; điện thoại: tấm Lọc + chip đang lọc) — lưu như bộ lọc khác (?wait=1). Luật: src/lib/work-waiting-model.ts.
 
 const MOBILE_QUERY = MY_WORK_MOBILE_QUERY;
 
@@ -429,7 +431,7 @@ export function MyTasksView({
   const byDay = useMemo(() => groupByDay(plan.entries, plan.days), [plan]);
   const upcoming = useMemo(() => upcomingDeadlines(entries, today), [entries, today]);
   const kindSwitch = wk.enabled && wk.switchVisible ? <AssigneeKindSwitch value={wk.kind} onChange={wk.setKind} counts={kindCounts} /> : null;
-  const filtered = filters.status !== "all" || filters.priorities.length > 0 || filters.workspace !== null || search.trim() !== "";
+  const filtered = filters.status !== "all" || filters.priorities.length > 0 || filters.workspace !== null || filters.waiting === true || search.trim() !== "";
 
   // OGS-187: Không gian người xem thấy + số việc trong kỳ (không theo từ khoá tìm / ô Không gian / ô trạng thái).
   const spaceRows = useMemo(() => data.spaces ?? [], [data.spaces]);
@@ -645,7 +647,7 @@ export function MyTasksView({
   const hiddenCell = filters.status === "cancelled" || filters.status === "archived";
   const isEmpty = basePlan.counts.all === 0 && basePlan.noDeadline.length === 0 && !hiddenCell;
   const noResults = plan.entries.length === 0 && plan.noDeadline.length === 0;
-  const onlyCellFilter = filters.priorities.length === 0 && filters.workspace === null && search.trim() === "";
+  const onlyCellFilter = filters.priorities.length === 0 && filters.workspace === null && !filters.waiting && search.trim() === "";
 
   /** Trạng thái chung (tải / lỗi / trống / không khớp) — null = có dữ liệu để vẽ. */
   let stateBlock: ReactNode = null;
@@ -719,6 +721,7 @@ export function MyTasksView({
   const tScope = useTranslations("common.myWorkScope");
   const tKind = useTranslations("components.workKind");
   const tWs = useTranslations("common.workWorkspace");
+  const tWaiting = useTranslations("components.workWaiting");
   const spaceLabel = useSpaceLabel();
   const approvals = useMyApprovals(tApprovals("khongTaiDuoc"), canApprove && isMobile);
   const mobileChips = useMemo(() => visibleMobileChips({ canApprove, hasAi: data.ai !== null }), [canApprove, data.ai]);
@@ -774,6 +777,9 @@ export function MyTasksView({
     const name = wsOptions.find((o) => o.value === filters.workspace)?.label ?? filters.workspace;
     activeFilterChips.push({ key: "workspace", label: tMobile("chipKhongGian", { name }), onRemove: () => setFilters((f) => ({ ...f, workspace: null })) });
   }
+  if (filters.waiting) {
+    activeFilterChips.push({ key: "waiting", label: tWaiting("chipChoNguoiKhac"), onRemove: () => setFilters((f) => ({ ...f, waiting: false })) });
+  }
   if (mobileFilters.status !== DEFAULT_MOBILE_STATUS) {
     activeFilterChips.push({
       key: "status",
@@ -785,7 +791,7 @@ export function MyTasksView({
   /** Xoá lọc (tấm Lọc + màn trống): mọi bộ lọc của tấm Lọc + ô tìm về mặc định. */
   const clearMobileFilters = () => {
     setMobileFilters(DEFAULT_MOBILE_FILTERS);
-    setFilters((f) => ({ ...f, priorities: [], workspace: null }));
+    setFilters((f) => ({ ...f, priorities: [], workspace: null, waiting: false }));
     setSearch("");
     if (wk.enabled && wk.switchVisible && wk.kind !== defaultKind) wk.setKind(defaultKind);
     if (scope !== "mine") changeScope("mine");
@@ -838,7 +844,7 @@ export function MyTasksView({
             ) : null
           }
           kind={wk.enabled && wk.switchVisible ? <AssigneeKindSwitch value={wk.kind} onChange={wk.setKind} counts={kindCounts} /> : null}
-          facets={<PlanFacets filters={filters} onChange={setFilters} spaces={data.spaces} compact />}
+          facets={<PlanFacets filters={filters} onChange={setFilters} spaces={data.spaces} compact waitingToggle />}
           projects={projectOptions}
           project={projectFilter}
           onProject={(project) => setMobileFilters((f) => ({ ...f, project }))}
@@ -864,6 +870,7 @@ export function MyTasksView({
           filters={filters}
           onChange={setFilters}
           spaces={data.spaces}
+          waitingToggle
           extra={<PlanSearch value={search} onChange={setSearch} className="w-[220px]" />}
         />
         {filtered && load.status === "ready" && (

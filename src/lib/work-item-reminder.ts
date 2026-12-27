@@ -19,12 +19,21 @@ import {
 } from "@/lib/work-reminder-model";
 import { canReceiveReminder, CLOSED_PRISMA_STATUSES, REMINDER_ITEM_SELECT, reminderFacts, syncWorkReminders } from "@/lib/work-reminder";
 import { workerItemLink } from "@/lib/my-work-item/my-work-item-link-server";
+import {
+  FOLLOW_UP_BATCH,
+  FOLLOW_UP_NOTIFICATION_TYPE,
+  followUpNotification,
+  followUpRecipients,
+  followUpSendFrom,
+} from "@/lib/work-waiting-model";
 
 // Gửi nhắc việc (OGS-35) — luật ở lib/work-item-reminder-model.ts. Gọi trong after() của layout dashboard (cùng chỗ nhắc "Chờ tôi").
 // Mỗi việc gửi 1 lần cho remindAt hiện tại: giữ chỗ bằng UPDATE … WHERE remind_sent_at IS NULL (2 tiến trình / 2 tab không gửi trùng);
 // đổi giờ nhắc / người nhắc ở updateWorkItem → remind_sent_at = null → nhắc lại theo giờ mới. Việc đã đóng (Xong / Hủy) không nhắc.
 // OGS-66: cùng lần quét này gửi luôn NHẮC HẠN (bảng work_reminder — 09:00 giờ VN ngày đến hạn, PIC của việc / mốc): không có luồng
 // thứ hai, không khoá trong bộ nhớ — mỗi dòng Chờ gửi chỉ tiến trình giành được (UPDATE … WHERE status = 'PENDING') mới tạo Chuông.
+// OGS-311: cùng lần quét gửi FOLLOW-UP việc đang chờ — từ 09:00 VN đúng ngày follow-up, 1 lần (giữ chỗ bằng UPDATE … WHERE
+// waiting_notified_at IS NULL), cho người tạo + người làm. Quá ngày không báo lại; dời ngày → cờ về trống → báo vào ngày mới.
 
 let lastSweepMs = 0;
 
@@ -43,7 +52,8 @@ export async function sendDueTaskReminders(now: Date = new Date()): Promise<numb
     // có "Nhắc trước" tới giờ thì được nhắc ngay lượt này. Thấy cả việc gốc Riêng tư (chủ việc vẫn có kỳ mới).
     if (claimPeriodGeneration(now.getTime())) await runPeriodGeneration(now);
     const deadline = await sendDueDeadlineReminders(now);
-    return deadline + (await sendDueManualReminders(now));
+    const followUps = await sendDueFollowUps(now);
+    return deadline + followUps + (await sendDueManualReminders(now));
   });
 }
 
@@ -157,6 +167,66 @@ async function sendDueDeadlineReminders(now: Date): Promise<number> {
     return sent;
   } catch (err) {
     console.error("[deadline-reminder]", err);
+    return 0;
+  }
+}
+
+// ---------- Follow-up việc đang chờ (OGS-311) ----------
+
+/** Gửi thông báo follow-up cho việc đang chờ có ngày follow-up hôm nay (sau 09:00 VN), chưa báo. Lỗi chỉ ghi log. */
+async function sendDueFollowUps(now: Date): Promise<number> {
+  try {
+    const today = vnToday(now);
+    if (now.getTime() < followUpSendFrom(today).getTime()) return 0;
+    const due = await db.workItem.findMany({
+      where: {
+        waitingFollowUpDate: new Date(`${today}T00:00:00.000Z`),
+        waitingNotifiedAt: null,
+        status: { notIn: CLOSED_PRISMA_STATUSES },
+        OR: [{ typeId: null }, { workItemType: { name: { not: EPIC_TYPE_NAME } } }],
+      },
+      orderBy: { id: "asc" },
+      take: FOLLOW_UP_BATCH,
+      select: {
+        id: true,
+        title: true,
+        taskCode: true,
+        taskNumber: true,
+        spaceId: true,
+        reporterId: true,
+        assigneeId: true,
+        waitingForName: true,
+        waitingWhat: true,
+        waitingForUser: { select: { name: true } },
+        space: { select: { key: true } },
+      },
+    });
+    let sent = 0;
+    for (const row of due) {
+      // Giữ chỗ (2 tiến trình / 2 tab không gửi trùng), không đụng updatedAt. Ngày vừa bị dời trong lúc quét → không khớp → bỏ.
+      const claimed = await db.$executeRaw`UPDATE "work_item" SET "waiting_notified_at" = ${now} WHERE "id" = ${row.id} AND "waiting_notified_at" IS NULL AND "waiting_follow_up_date" = ${today}::date`;
+      if (claimed === 0) continue;
+      const ids = followUpRecipients(row.reporterId, row.assigneeId);
+      if (ids.length === 0) continue;
+      const active = await db.user.findMany({ where: { id: { in: ids }, locked: false }, select: { id: true } });
+      const recipients = reminderRecipients(ids, new Set(active.map((u) => u.id)));
+      const code = displayCode(row, legacyCode(row.space?.key, row.taskNumber)) || row.title;
+      const { title, message } = followUpNotification({
+        code,
+        title: row.title,
+        waitingName: row.waitingForUser?.name ?? row.waitingForName,
+        what: row.waitingWhat,
+      });
+      const link = (await workerItemLink(row.spaceId, row.id)) ?? undefined;
+      for (const userId of recipients) {
+        // Nhóm "due" (tắt được ở Hồ sơ như nhắc hạn); người không còn xem được việc → createNotification bỏ qua.
+        const created = await createNotification({ userId, type: FOLLOW_UP_NOTIFICATION_TYPE, group: "due", title, message, link, workItemId: row.id });
+        if (created) sent++;
+      }
+    }
+    return sent;
+  } catch (err) {
+    console.error("[follow-up-reminder]", err);
     return 0;
   }
 }

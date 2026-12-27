@@ -30,6 +30,7 @@ import { dueTimeOf } from "@/lib/work-item-deadline-model";
 import { DEAL_TYPE_NAME, aiEntriesOf, hasAiSection } from "@/lib/my-work-sections-model";
 import { isCreatedForOthers, scopePeopleWhere } from "@/lib/my-work-created-model";
 import { findArchivedIds, findDeleteFlags } from "@/lib/my-work-archive";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import {
   type MyTaskDayMarks,
   type MyWorkAiEntry,
@@ -65,6 +66,8 @@ import {
 // OGS-278: Ngày của hôm nay (mặc định — cũng là dữ liệu của bản điện thoại) tải thêm MỌI việc chưa xong (kể cả hạn xa hơn 7 ngày — chip
 // "Tất cả") + việc đã đóng trong LIST_CLOSED_DAYS ngày gần nhất (trạng thái Hoàn thành / Đã huỷ / Đã lưu trữ của bảng Lọc). Vẫn giữ trần
 // PLAN_SAFETY_CAP. Bản máy tính không đổi: buildPlan chỉ giữ việc thuộc ngày đang xem.
+// OGS-311: mỗi việc kèm trạng thái "Đang chờ" (`waiting` — chỉ work item, subtask không có). Ngày của hôm nay đã tải mọi việc chưa xong nên
+// việc tới ngày follow-up (hạn xa / chưa có hạn) vẫn có để đưa vào "Hôm nay" (my-work-plan-model.ts planDayOf).
 
 /** Trần việc / subtask đọc để tính chấm lịch nhỏ của 1 tháng. */
 const DAY_MARK_CAP = 5000;
@@ -119,6 +122,12 @@ const ITEM_SELECT = {
   crmCustomerLinks: LINKED_CUSTOMER,
   projectGroup: PROJECT_OF,
   isPrivate: true,
+  // OGS-311: "Đang chờ" (nhãn "Chờ: tên", nhóm Follow-up, lọc Chờ người khác).
+  waitingForUserId: true,
+  waitingForName: true,
+  waitingWhat: true,
+  waitingFollowUpDate: true,
+  waitingForUser: { select: { name: true } },
   // Giai đoạn việc agent làm (Chờ duyệt / Chờ phát hành… — lib/work-stage-model.ts).
   ...STAGE_SELECT,
 } satisfies Prisma.WorkItemSelect;
@@ -578,6 +587,7 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     workStage: stageOfRow(row),
     isPrivate: row.isPrivate,
     createdByMe: extras.createdForOthers(row),
+    waiting: waitingOfRow(row),
     archived: extras.archived.items.has(row.id),
     canDelete: extras.deletable.items.has(row.id),
   };

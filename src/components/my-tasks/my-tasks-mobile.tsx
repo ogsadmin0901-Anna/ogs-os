@@ -43,6 +43,7 @@ export function myEntryRow(entry: MyWorkEntry): TaskRowItem {
     typeName: entry.kind === "item" ? (entry.type?.name ?? null) : null,
     archived: entry.archived === true,
     canDelete: entry.canDelete === true,
+    waiting: entry.waiting ?? null,
   };
 }
 

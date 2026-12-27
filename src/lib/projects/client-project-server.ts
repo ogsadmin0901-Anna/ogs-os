@@ -1,4 +1,5 @@
 import "server-only";
+import { waitingOfRow } from "@/lib/work-waiting-model";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { isId } from "@/lib/ids";
@@ -192,6 +193,12 @@ async function projectTasks(session: AuthSession, projectId: string) {
       service: { select: { name: true } },
       assignee: PERSON,
       space: { select: { key: true } },
+      // OGS-311: "Đang chờ" (nhãn trên dòng việc dùng chung).
+      waitingForUserId: true,
+      waitingForName: true,
+      waitingWhat: true,
+      waitingFollowUpDate: true,
+      waitingForUser: { select: { name: true } },
       subtasks: {
         select: { id: true, title: true, status: true, priority: true, deadline: true, reporterId: true, assignee: PERSON },
         orderBy: [{ order: "asc" }, { createdAt: "asc" }],
@@ -225,7 +232,7 @@ export async function loadClientServices(session: AuthSession, projectId: string
 
 /** OGS-306: dòng bảng Việc + phần của dòng việc dùng chung (ưu tiên, hạn, loại việc, đã lưu trữ — riêng người xem, hiện Xoá). */
 export type ClientTaskItem = ClientTaskRow<ClientPerson> &
-  Pick<TaskRowItem, "kind" | "priority" | "deadline" | "deadlineTime" | "deadlineFromParent" | "typeName" | "archived" | "canDelete">;
+  Pick<TaskRowItem, "kind" | "priority" | "deadline" | "deadlineTime" | "deadlineFromParent" | "typeName" | "archived" | "canDelete" | "waiting">;
 
 export interface ClientTasksData {
   rows: ClientTaskItem[];
@@ -259,6 +266,7 @@ export async function loadClientTasks(session: AuthSession, projectId: string, h
       typeName: t.workItemType?.name ?? null,
       archived: flags.archived.items.has(t.id),
       canDelete: flags.deletable.items.has(t.id),
+      waiting: waitingOfRow(t),
     });
     for (const s of t.subtasks) {
       // Việc con chưa đặt hạn riêng → theo hạn việc cha (như màn Việc của tôi).
