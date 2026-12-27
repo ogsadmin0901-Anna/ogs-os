@@ -6818,7 +6818,12 @@
         "khongCoNoiLuu": "Chưa có nơi lưu nào bạn tạo được việc ở Không gian này — nhờ Quản trị cấp quyền",
         "chonNhan": "Chọn nhãn của khách",
         "nguonTangTruong": "Nguồn tăng trưởng",
-        "chuaGanNguon": "Chưa gắn nguồn"
+        "chuaGanNguon": "Chưa gắn nguồn",
+        "chonHoacLuuNhan": "Chọn hoặc Lưu nhãn trước khi tạo việc",
+        "nhapTenViec": "Nhập tên việc",
+        "chonLoaiViec": "Chọn loại việc",
+        "suaLapLai": "Phần Lặp lại chưa đủ — chọn thứ trong tuần, số ngày lặp, ngày kết thúc hoặc số lần",
+        "nhapLyDoBiChan": "Nhập lý do bị chặn"
       },
       "quickCreateExtraFields": {
         "khanCap": "Khẩn cấp",
@@ -7632,7 +7637,8 @@
           "chonNhan": "Chọn nhãn của khách",
           "khongGian": "Không gian",
           "dichVu": "Dịch vụ",
-          "khongChonDichVu": "Không chọn dịch vụ"
+          "khongChonDichVu": "Không chọn dịch vụ",
+          "chonHoacLuuNhan": "Chọn hoặc Lưu nhãn trước khi tạo việc"
         },
         "customerTimelinePanel": {
           "chuaCoTuongTacNao": "Chưa có tương tác nào với khách này.",
