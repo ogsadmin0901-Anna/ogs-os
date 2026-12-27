@@ -63,6 +63,9 @@ import {
 } from "@/lib/projects/project-visibility";
 import { createEpic } from "@/actions/epics";
 import { createWorkItem } from "@/actions/work-items";
+import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem } from "@/lib/work-item-create";
+import { REMIND_BEFORE, normalizeRecurrence, recurrenceInputSchema, recurringStartDue, type RemindBefore } from "@/lib/recurrence/recurrence-model";
+import { remindAtOf, saveTaskRecurrence } from "@/lib/recurrence/recurrence-server";
 import {
   canEditOwned,
   compareProjects,
@@ -1311,6 +1314,9 @@ const taskSchema = z.strictObject({
   deadline: ymdSchema.nullish(),
   // OGS-84 — mục "Thêm thông tin" như hộp Tạo nhanh; createWorkItem kiểm giá trị (trạng thái + PIC / lý do, link, thành viên).
   ...quickCreateExtraShape,
+  // OGS-335 — ô Lặp lại (khối của form "+ Tạo nhanh"); luật: normalizeRecurrence, lưu cùng giao dịch tạo việc (saveTaskRecurrence).
+  recurrence: recurrenceInputSchema.optional(),
+  remindBefore: z.enum(REMIND_BEFORE).optional(),
 });
 
 /** Thêm 1 việc (con trực tiếp của Epic nhóm, sản phẩm của dự án) qua createWorkItem — kiểm quyền tạo / người được giao ở đó. */
@@ -1329,13 +1335,21 @@ export async function addProjectTask(input: AddProjectTaskInput): Promise<{ id: 
     if (!picked || picked.name === EPIC_TYPE_NAME || NON_TASK_TYPE_NAMES.includes(picked.name)) throw new ActionError("Loại việc không hợp lệ");
     typeId = picked.id;
   }
-  const item = await createWorkItem({
+  // OGS-335: có lặp → việc gốc luôn có hạn (ngày đã chọn / hôm nay, 17:00) để hiện ở ô ngày trên Lịch tuần ngay từ lần tạo.
+  const repeating = !!data.recurrence && data.recurrence.kind !== "none";
+  const due = repeating ? recurringStartDue(data.deadline, vnToday()) : null;
+  const normalized = due ? normalizeRecurrence(data.recurrence, due.deadline) : null;
+  if (normalized && !normalized.ok) throw new ActionError(normalized.error);
+  const rule = normalized?.ok ? normalized.rule : null;
+  const remindBefore: RemindBefore = data.remindBefore ?? "none";
+  const remindAuto = rule && !data.remindAt && remindBefore !== "none" && due ? remindAtOf(remindBefore, { deadlineAt: due.deadlineAt, deadline: due.deadline }) : null;
+  const fields = {
     title: data.title,
     spaceId: project.spaceId,
     parentId: data.epicId,
     typeId: typeId ?? undefined,
     assigneeId: data.assigneeId ?? undefined,
-    deadline: data.deadline ?? undefined,
+    ...(due ? { deadline: due.deadline, deadlineAt: due.deadlineAt } : { deadline: data.deadline ?? undefined }),
     productId: project.productId ?? undefined,
     status: data.status,
     priority: data.priority,
@@ -1346,9 +1360,22 @@ export async function addProjectTask(input: AddProjectTaskInput): Promise<{ id: 
     inputLinks: data.inputLinks,
     resultLinks: data.resultLinks,
     blockedReason: data.blockedReason,
-    remindUserIds: data.remindUserIds,
-    remindAt: data.remindAt || undefined,
+    remindUserIds: remindAuto && !data.remindUserIds?.length ? [data.assigneeId || session.user.id] : data.remindUserIds,
+    remindAt: data.remindAt || remindAuto?.toISOString() || undefined,
+  };
+  if (!rule) {
+    const item = await createWorkItem(fields);
+    changed(project.spaceId, true);
+    return { id: item.id };
+  }
+  // Như createWorkItem (kiểm quyền → ghi → thông báo) + lưu quy tắc lặp trong cùng giao dịch ghi việc.
+  const plan = await planWorkItemCreate(session, fields);
+  const item = await db.$transaction(async (tx) => {
+    const written = await writeWorkItem(tx, plan);
+    await saveTaskRecurrence(tx, written, rule, remindBefore);
+    return written;
   });
+  await finishWorkItemCreate(plan, item);
   changed(project.spaceId, true);
   return { id: item.id };
 }
