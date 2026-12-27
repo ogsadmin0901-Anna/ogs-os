@@ -10,11 +10,11 @@ import { Icon, type IconName } from "@/components/sales/customer/customer-icons"
 import { CustomerEditDialog } from "@/components/sales/customer/customer-edit-dialog";
 import { requestCompose } from "@/components/sales/customer/composer-bus";
 import type { ComposerMode } from "@/components/sales/customer/customer-tabs";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, localizeActionText } from "@/lib/action-error";
 import { useTranslations } from "next-intl";
 
 // Menu "•••" ở đầu thẻ khách: ghi hoạt động / việc cần làm / bình luận (mở khung soạn), sửa thông tin (popup),
-// sao chép liên kết, xoá khách (theo quyền trên KHÁCH NÀY — của mình / của người khác).
+// sao chép liên kết, xoá khách (OGS-322: chỉ CEO V6.3 — customerPermissions.delete).
 
 interface MenuItem {
   key: string;
@@ -123,7 +123,14 @@ export function CustomerActionsMenu({ spaceId, data, members }: { spaceId: strin
   async function remove() {
     setDeleting(true);
     try {
-      await deleteCustomer(c.id);
+      // OGS-322: chỉ CEO V6.3; khách có dữ liệu liên quan → máy chủ không xoá, báo số lượng.
+      const result = await deleteCustomer(c.id);
+      if (result.status === "blocked") {
+        toast.error(localizeActionText(result.message), { duration: 10000 });
+        setDeleting(false);
+        setConfirmDelete(false);
+        return;
+      }
       toast.success(t("daXoaKhach", { name: c.name }));
       router.push(`/spaces/${spaceId}/customers`);
       router.refresh();

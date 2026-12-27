@@ -3,6 +3,7 @@ import { forbidden, redirect, unstable_rethrow } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
+import { canDeleteClients } from "@/lib/crm/client-delete-server";
 import { loadClientListRows, loadClientRows, loadClientsFormLookups, loadClientsOverview, loadClientsStatusBoard, loadClientsViewer } from "@/lib/crm/clients-screen-server";
 import {
   clientsTabHref,
@@ -37,7 +38,7 @@ import { ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components
 // thương mại; OGS-271 thêm Working link cạnh Thông tin & Đầu mối. Khách đang chọn ?customer= dùng chung cho Tổng quan · Thông tin & Đầu mối ·
 // Working link · Danh mục việc. Quyền theo vai (máy chủ, mỗi lượt):
 // clients-screen-model.ts — Finance mở thẳng tab Vận hành thương mại → Tổng quan, HTML không có nội dung tab đó; People → Không có quyền.
-// Tab Vận hành thương mại có tab con theo nguồn tăng trưởng (?source=). Link cũ hồ sơ khách /customers/<id> chuyển về đây ([customerId]/page.tsx).
+// Tab Vận hành thương mại có tab con theo nguồn tăng trưởng (?source=). OGS-322: nút Xoá khách / nhãn chỉ CEO V6.3 (canDeleteClients). Link cũ hồ sơ khách /customers/<id> chuyển về đây ([customerId]/page.tsx).
 
 type Params = Promise<{ spaceId: string }>;
 type SearchParams = Promise<{ tab?: string | string[]; customer?: string | string[]; source?: string | string[] }>;
@@ -84,10 +85,11 @@ async function TabBody({
     if (tab === "status") return <ClientsStatusTab spaceId={spaceId} board={await loadClientsStatusBoard(session, spaceId)} />;
     const rows = await loadClientRows(session, spaceId);
     if (tab === "list") {
-      const [space, policy, listRows] = await Promise.all([
+      const [space, policy, listRows, canDelete] = await Promise.all([
         db.space.findUnique({ where: { id: spaceId }, select: { key: true } }),
         loadCustomerPolicy(session, spaceId),
         loadClientListRows(session, rows),
+        canDeleteClients(session),
       ]);
       return (
         <ClientsListTab
@@ -98,13 +100,23 @@ async function TabBody({
           meName={session.user.name ?? ""}
           canCreate={viewer.canCreate}
           canExport={policy?.has("customer.export") ?? false}
+          canDelete={canDelete}
         />
       );
     }
     if (tab === "overview") {
-      const result = await loadClientsOverview(session, rows, customerId, viewer.canSeeMoney);
+      const [result, canDelete] = await Promise.all([loadClientsOverview(session, rows, customerId, viewer.canSeeMoney), canDeleteClients(session)]);
       if (result.kind === "forbidden") return <ScreenForbidden />;
-      return <ClientsOverviewTab spaceId={spaceId} customers={rows} selected={result.selected} overview={result.overview} canCreate={viewer.canCreate} />;
+      return (
+        <ClientsOverviewTab
+          spaceId={spaceId}
+          customers={rows}
+          selected={result.selected}
+          overview={result.overview}
+          canCreate={viewer.canCreate}
+          canDelete={canDelete}
+        />
+      );
     }
     if (tab === "info") {
       // Không có "Tất cả": đang chọn Tất cả → khách đầu tiên trong phạm vi; khách ngoài phạm vi → Không có quyền.

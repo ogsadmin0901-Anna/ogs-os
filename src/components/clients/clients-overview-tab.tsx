@@ -1,19 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { ScreenEmpty } from "@/components/screen-state";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { CustomerPicker } from "@/components/clients/customer-picker";
+import { OverflowMenu } from "@/components/os/overflow-menu";
+import { ClientDeleteFlow, type ClientDeleteTarget } from "@/components/clients/client-delete-flow";
 import { ClientTag, ClientsCard, ClientsTable, Money, type ClientsColumn } from "@/components/clients/clients-ui";
 import { formatYmd } from "@/lib/finance/finance-format";
 import { projectContractStatusCode } from "@/lib/projects/client-project-model";
 import {
   brandCreateHref,
   brandPagePath,
+  clientsTabHref,
   clientStatusTone,
   contractStatusTone,
   type ClientRow,
@@ -26,6 +30,8 @@ import { cn } from "@/lib/utils";
 // từng khách), thẻ khách đang chọn, 4 thẻ số, bảng Nhãn hàng, bảng Dự án (+ dòng Tổng cộng). Đã thu / Còn phải thu chỉ hiện khi máy chủ gửi
 // (người có quyền money.collected.view) — không có quyền thì dữ liệu không có khoá đó, cột / thẻ không dựng.
 // OGS-287: bảng Dự án chỉ gồm dự án đang chạy (model); điện thoại (< 768px) thay thẻ 7 dòng bằng danh sách 1 dòng (ProjectRows), máy tính giữ bảng.
+// OGS-322: CEO V6.3 (canDelete — máy chủ kiểm lại) có nút ⋯ ở thẻ khách đang chọn (Xoá khách hàng → về "Tất cả") và ở cuối mỗi dòng bảng Nhãn
+// hàng (Xoá nhãn → tải lại). Người khác không thấy nút.
 
 type ProjectRow = ClientsOverview["projects"][number];
 type BrandRow = ClientsOverview["brands"][number];
@@ -36,13 +42,18 @@ export function ClientsOverviewTab({
   selected,
   overview,
   canCreate,
+  canDelete = false,
 }: {
   spaceId: string;
   customers: readonly ClientRow[];
   selected: SelectedClient | null;
   overview: ClientsOverview;
   canCreate: boolean;
+  /** OGS-322: CEO V6.3 — nút Xoá khách / Xoá nhãn. */
+  canDelete?: boolean;
 }) {
+  const router = useRouter();
+  const [deleting, setDeleting] = useState<ClientDeleteTarget | null>(null);
   const t = useTranslations("components.clients.overview");
   const tStatus = useTranslations("common.clientStatus");
   const tContract = useTranslations("common.finContractStatus");
@@ -54,6 +65,32 @@ export function ClientsOverviewTab({
   if (customers.length === 0) {
     return <ScreenEmpty title={t("khongCoKhach")} />;
   }
+
+  const codeOf = (customerId: string) => customers.find((c) => c.id === customerId)?.code ?? null;
+  // Nút ⋯ (chỉ CEO V6.3). Bọc ngăn bấm lan lên dòng bảng (menu portal vẫn nổi bọt theo cây React).
+  const deleteMenu = (label: string, itemLabel: string, target: ClientDeleteTarget) => (
+    <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
+      <OverflowMenu
+        label={label}
+        triggerClassName="md:h-7 md:w-7 h-9 w-9"
+        items={[{ key: "delete", label: itemLabel, icon: <Trash2 size={15} />, danger: true, onSelect: () => setDeleting(target) }]}
+      />
+    </span>
+  );
+  const brandActions: ClientsColumn<BrandRow> = {
+    key: "actions",
+    header: t("thaoTac"),
+    className: "w-10 whitespace-nowrap text-right",
+    cell: (b) =>
+      deleteMenu(t("thaoTacVoiNhan", { name: b.name }), t("xoaNhan"), {
+        kind: "brand",
+        id: b.id,
+        name: b.name,
+        customerId: b.customerId,
+        customerName: b.customerName,
+        customerCode: codeOf(b.customerId),
+      }),
+  };
 
   const contractLabel = (status: string | null) => {
     const code = projectContractStatusCode(status);
@@ -116,6 +153,10 @@ export function ClientsOverviewTab({
     },
     { key: "projects", header: t("duAn"), numeric: true, cell: (b) => b.projects.length + b.hiddenProjectCount },
   ];
+  if (canDelete) {
+    brandColumns.push(brandActions);
+    brandCompactColumns.push(brandActions);
+  }
 
   const projectColumns: ClientsColumn<ProjectRow>[] = [
     {
@@ -175,10 +216,19 @@ export function ClientsOverviewTab({
               <span className="min-w-0 break-words">{selected.name}</span>
               {selected.code && <ClientTag>{selected.code}</ClientTag>}
             </h2>
-            <p className="flex flex-wrap items-center gap-1.5 text-[13px] text-os-muted">
-              <ClientTag tone={clientStatusTone(selected.status)}>{tStatus(selected.status)}</ClientTag>
-              {selected.picName && <span>· {t("pic", { name: selected.picName })}</span>}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="flex flex-wrap items-center gap-1.5 text-[13px] text-os-muted">
+                <ClientTag tone={clientStatusTone(selected.status)}>{tStatus(selected.status)}</ClientTag>
+                {selected.picName && <span>· {t("pic", { name: selected.picName })}</span>}
+              </p>
+              {canDelete &&
+                deleteMenu(t("thaoTacVoiKhach", { name: selected.name }), t("xoaKhachHang"), {
+                  kind: "customer",
+                  id: selected.id,
+                  name: selected.name,
+                  code: selected.code,
+                })}
+            </div>
           </div>
         </ClientsCard>
       )}
@@ -234,6 +284,20 @@ export function ClientsOverviewTab({
         )}
         <p className="mt-3 text-[12px] text-os-muted">{money ? t("ghiChuCoTien") : t("ghiChuKhongTien")}</p>
       </ClientsCard>
+
+      {canDelete && (
+        <ClientDeleteFlow
+          target={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={(x) => {
+            setDeleting(null);
+            // Xoá khách đang chọn → về "Tất cả"; xoá nhãn → tải lại bảng.
+            if (x.kind === "customer") router.push(clientsTabHref(spaceId, "overview", null));
+            router.refresh();
+          }}
+          onChanged={() => router.refresh()}
+        />
+      )}
     </div>
   );
 }
