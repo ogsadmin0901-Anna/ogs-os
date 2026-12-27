@@ -10,6 +10,7 @@ import { WORKFLOW_CHOICE_SELECT, pickWorkflowChoice, type NamedWorkflow } from "
 import { droppedCustomSteps, stepTitleOf, type WorkflowSteps } from "@/lib/agent/workflow-model";
 import { POINTER_STATES, isPointerState, relocateTarget } from "@/lib/agent/workflow-flow-model";
 import { plainTextToHtml } from "@/lib/plain-html";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 
 // Quy trình bị sửa khi có việc đang đứng ở bước tự thêm (docs/superpowers/specs/2026-11-20-workflow-flexible-steps-design.md mục 3.4):
 // xoá / tắt bước tự thêm → CÙNG transaction lưu quy trình, đẩy các việc đó sang bước kế tính theo thứ tự BẢN CŨ (bước đầu tiên còn bật
@@ -108,6 +109,8 @@ const targetOf = (ref: TaskRef) => (ref.kind === "subtask" ? { workItemId: ref.p
 
 /** Sau khi lưu: báo bước chờ người mà việc vừa bị đẩy vào + báo lại người làm mới của bước người đổi người làm. Lỗi chỉ ghi log. */
 export async function notifyMovedItems(moved: readonly MovedItem[], renotify: readonly TaskRef[], actorId: string): Promise<void> {
+  // OGS-326: việc tạo từ góp ý bị đẩy sang Xong → luồng trả lời góp ý + báo người gửi.
+  await syncFeedbackThreadForWorkItems(moved.filter((m) => m.ref.kind === "workItem" && m.to === AI_STATES.DONE).map((m) => m.ref.id), actorId);
   for (const m of moved) {
     if (isAiState(m.to)) await notifyAfterTransition(m.ref, actorId, await taskCodeOf(m.ref), m.from, m.to);
   }

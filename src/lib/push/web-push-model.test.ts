@@ -163,7 +163,7 @@ test("giờ yên lặng không đặt / bằng nhau / sai dạng → không ch�
 // ---------- Loại được đẩy ----------
 
 test("loại đẩy: giao việc, hạn việc, gửi duyệt, yêu cầu sửa, góp ý; còn lại không", () => {
-  for (const t of ["task_assigned", "bug_assigned", "goal_action_assigned", "deadline_reminder", "task_reminder", "task_review_request", "task_review_changes", "feedback_submitted"]) {
+  for (const t of ["task_assigned", "bug_assigned", "goal_action_assigned", "deadline_reminder", "task_reminder", "task_review_request", "task_review_changes", "feedback_submitted", "feedback_reply", "feedback_status"]) {
     assert.equal(isWebPushNotificationType(t), true, t);
   }
   for (const t of ["workitem_comment", "mention", "task_review_approved", "admin_message", "intake_accepted", "xyz"]) {

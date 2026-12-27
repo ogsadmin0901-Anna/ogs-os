@@ -24,6 +24,7 @@ import { approveCommentFor, isPointerState, nextTarget, type NextTarget } from "
 import type { PointerStepInfo } from "@/lib/agent/human-step-model";
 import { activePerson, userNames } from "@/lib/agent/step-doers";
 import { ITEM_MANAGER_DOER } from "@/lib/agent/workflow-model";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 
 // "Duyệt code" / "Góp ý" khi US ở ai:cho-duyet-code (docs/superpowers/specs/2026-11-10-project-file-pic-discovery-design.md mục 4.3).
 // ĐƯỜNG DUY NHẤT rời bước chờ duyệt code (đường bot /state luôn 403 — HUMAN_ONLY_EDGES). Ai bấm được: canApproveCode (PIC dự án chứa
@@ -107,6 +108,8 @@ async function leaveCodeReview(
         : await tx.workItem.findUniqueOrThrow({ where: { id: ref.id }, select: { status: true } });
     return row.status;
   });
+  // OGS-326: việc tạo từ góp ý vừa Xong / mở lại → luồng trả lời góp ý (+ báo người gửi khi Xong).
+  if (ref.kind === "workItem" && (settleDone || reopen)) await syncFeedbackThreadForWorkItems([ref.id], session.user.id);
   // Sang bước NGƯỜI tự thêm → báo người làm bước (lỗi chỉ ghi log).
   if (to === AI_STATES.HUMAN_STEP) {
     const target = ref.kind === "subtask" ? { workItemId: ref.parentId, subtaskId: ref.id } : { workItemId: ref.id };

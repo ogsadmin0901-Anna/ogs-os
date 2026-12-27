@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Clock, Lock } from "lucide-react";
+import { ArrowUpRight, Clock, Lock } from "lucide-react";
 import { ScreenEmpty } from "@/components/screen-state";
 import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { cn } from "@/lib/utils";
@@ -449,7 +449,7 @@ export function OsTable<T>({
   columns: readonly OsColumn<T>[];
   rows: readonly T[];
   rowKey: (row: T) => string;
-  /** Link mở dòng (bấm dòng / nút "Mở →"); không truyền → dòng không bấm được. */
+  /** Link mở dòng (bấm dòng / mũi tên ↗ cuối dòng); không truyền → dòng không bấm được. */
   openHref?: (row: T) => string | null;
   openLabel?: string;
   /** Chữ đọc cho người dùng trình đọc màn hình trên thẻ điện thoại. */
@@ -465,17 +465,25 @@ export function OsTable<T>({
   if (rows.length === 0) return <>{empty ?? <p className="py-6 text-center text-[13px] text-slate-600">{tr("chuaCoDuLieu")}</p>}</>;
   const cols: DataColumn<T>[] = columns.map((c) => ({ ...c }));
   if (openHref) {
+    // OGS-320: cột cuối chỉ là mũi tên ↗ xám nhỏ, không nền — hiện khi rê chuột / con trỏ bàn phím (↑ ↓) đứng ở dòng / Tab tới link.
+    // Chữ "Mở …" chỉ còn cho trình đọc màn hình (bỏ mũi tên chữ ở cuối nhãn cũ kiểu "Mở →").
+    const srLabel = openLabel.replace(/\s*[→↗]\s*$/u, "");
     cols.push({
       key: "__open",
       header: "",
       mobile: "hide",
       hideable: false,
-      className: "w-16 text-right",
+      className: "w-9 whitespace-nowrap px-1 text-right",
       cell: (row) => {
         const href = openHref(row);
         return href ? (
-          <Link href={href} className="inline-flex h-7 items-center rounded-lg bg-os-primary px-2 text-[11px] font-semibold text-white hover:bg-os-primary-hover">
-            {openLabel}
+          <Link
+            href={href}
+            aria-label={srLabel}
+            title={srLabel}
+            className="inline-flex h-5 w-5 items-center justify-center rounded text-slate-400 opacity-0 transition-opacity hover:text-slate-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent)] group-hover:opacity-100 group-aria-selected:opacity-100 pointer-coarse:opacity-100"
+          >
+            <ArrowUpRight size={14} aria-hidden />
           </Link>
         ) : null;
       },

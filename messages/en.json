@@ -3317,7 +3317,13 @@
         "ascending": "Ascending",
         "descending": "Descending",
         "showAll": "Show all",
-        "viecChuaCoMa": "Work item"
+        "viecChuaCoMa": "Work item",
+        "khongLamTieuDe": "Won't do this feedback?",
+        "khongLamMoTa": "The reason is added to the reply thread and sent to the person who sent the feedback.",
+        "khongLamXacNhan": "Won't do",
+        "khongLamLyDo": "Reason",
+        "khongLamLyDoGoiY": "E.g. A similar feature already exists on the Reports page",
+        "khongLamThieuLyDo": "Enter a reason"
       },
       "feedbackPoScore": {
         "agentPOCham": "Scored by Agent PO · {value}",
@@ -3491,6 +3497,33 @@
         "noDescription": "No description",
         "openOnBoard": "Open on Discovery board",
         "markSeenFailed": "Couldn't mark as read, try again"
+      },
+      "feedbackThread": {
+        "heading": "Conversation with sender",
+        "headingMine": "Conversation with feedback admins",
+        "loading": "Loading replies…",
+        "loadFailed": "Couldn't load replies",
+        "empty": "No replies yet",
+        "systemLabel": "System",
+        "system": {
+          "rejected": "Feedback “{title}” won't be done: {reason}",
+          "approved": "Received, in progress — {code}",
+          "approvedNoCode": "Received, in progress",
+          "done": "Done — {code}",
+          "doneNoCode": "Done",
+          "reopened": "Work item reopened, feedback back to In progress"
+        },
+        "unknownAuthor": "User",
+        "roleSender": "Sender",
+        "roleAdmin": "Admin",
+        "composerLabel": "Write a reply",
+        "placeholder": "Write a reply… (paste or drop images here)",
+        "waitUpload": "Wait for images to finish uploading",
+        "emptyHint": "Enter text or attach an image",
+        "sending": "Sending…",
+        "uploading": "Uploading image…",
+        "send": "Send",
+        "sendFailed": "Couldn't send, try again"
       }
     },
     "filters": {
