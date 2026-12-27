@@ -38,6 +38,9 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.myTasks.workV3.col.ma",
   "components.myTasks.workV3.cardHint.overdue",
   "components.myTasks.workV3.nguyenTacNoiDung",
+  // OGS-307: tên 4 khối tab Tất cả đúng nguyên văn người giao + spec PO (Anna 27/12) — "FIN", "Client", "People", "OS".
+  "components.myTasks.myWorkBlocks.khoi.client",
+  "components.myTasks.myWorkBlocks.khoi.people",
 ]);
 
 /**

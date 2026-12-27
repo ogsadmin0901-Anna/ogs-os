@@ -38,10 +38,8 @@ import {
 } from "@/lib/quick-create/quick-create-model";
 import {
   EMPTY_TASK_TARGET,
-  TASK_AREA_MSG,
   autoSpaceId,
   initialTaskTarget,
-  targetDraftProblem,
   withArea,
   withCustomer,
   withSpace,
@@ -91,6 +89,14 @@ import {
   QuickCreateCustomerFields,
   type QuickCreateCustomerValue,
 } from "@/components/quick-create/quick-create-customer-fields";
+import type { BrandPickerHandle } from "@/components/quick-create/brand-picker";
+import { revealField } from "@/components/quick-create/reveal-field";
+import {
+  quickCreateBlockingField,
+  quickCreateProblems,
+  shouldAutoSaveBrand,
+  type QuickCreateField,
+} from "@/lib/quick-create/quick-create-submit-model";
 import { useTranslations } from "next-intl";
 import { compactAssignee, compactFormActive, compactToggleKind, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import type { Translate } from "@/i18n/translate";
@@ -108,6 +114,12 @@ const BUTTON_CLASS = cn(
 const INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100";
 const LABEL = "mb-1.5 block text-[13px] font-semibold text-slate-900";
+const FIELD_ERROR = "mt-1 text-[12px] font-medium text-red-700";
+/** Viền đỏ quanh ô chọn / nhóm nút đang sai (OGS-327). */
+const INVALID_RING = "rounded-lg ring-2 ring-red-400 ring-offset-2";
+/** Chỗ cuộn tới khi bấm Tạo thất bại (OGS-327): ô sai đầu tiên hoặc thông báo lỗi từ máy chủ. */
+const REVEAL_SELECTOR = (target: QuickCreateField | "error") =>
+  target === "brand" ? "[data-brand-picker] [data-brand-field]" : `[data-quick-create-field="${target}"]`;
 const EMPTY_SPACES = (tr: Translate) => (tr("banChuaOSpaceNao"));
 const NO_PROJECT = "";
 /** Khoá chữ (i18n) của nút nhanh dưới ô Ngày làm (OGS-300). */
@@ -304,6 +316,8 @@ function newIdempotencyKey(): string {
  * OS: space OGS OS. Không gian chỉ có 1 space → không hiện bước "Nơi lưu", chọn xong là ô Người làm mở ngay; ô Người làm còn khoá → dòng
  * nhắc chọn Không gian / Nơi lưu trước. Đổi Không gian → xoá các ô phía dưới; đổi khách → xoá Nhãn, Dự án, Dịch vụ. Lưu gửi kèm khoá chống
  * trùng; nút Lưu khoá trong lúc gửi. Ô Ngày làm hiện dd/mm/yyyy.
+ * OGS-327: nút Tạo bấm được cả khi form chưa đủ → báo đỏ dưới từng ô sai, cuộn tới ô sai đầu tiên; ô Nhãn còn tên gõ dở chưa Lưu → tự
+ * lưu nhãn rồi tạo việc; lỗi máy chủ → thông báo đỏ và cuộn tới cho thấy.
  * `project` (OGS-62, đang ở trang dự án) → điền sẵn dự án (việc vào Epic chung — OGS-163). `prefill` (hồ sơ khách) → Clients + khách.
  * `initial` (OGS-192, Tạo việc từ cảnh báo CEO) → điền sẵn Tên + Mô tả (HTML) + Người làm gợi ý (OGS-243 — chỉ khi người đó có trong danh
  * sách người làm của space). Chỉ tạo việc khi bấm Lưu.
@@ -358,11 +372,16 @@ export function QuickCreateDialog({
   const [optionsState, setOptionsState] = useState<OptionsState | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [areaError, setAreaError] = useState<string | null>(null);
   const [projectId, setProjectId] = useState(project?.id ?? NO_PROJECT);
-  const [customerError, setCustomerError] = useState<string | null>(null);
-  const [brandError, setBrandError] = useState<string | null>(null);
   const [idempotencyKey] = useState(newIdempotencyKey);
+  // OGS-327: đã bấm Tạo mà chưa tạo được → báo đỏ dưới mọi ô đang sai (tự hết khi sửa xong ô đó).
+  const [submitted, setSubmitted] = useState(false);
+  // Ô cần cuộn tới sau khi vẽ xong câu lỗi (seq đổi mỗi lần bấm → bấm lại vẫn cuộn).
+  const [reveal, setReveal] = useState<{ target: QuickCreateField | "error"; seq: number } | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const brandRef = useRef<BrandPickerHandle>(null);
+  // Khoá đồng bộ chống bấm Tạo nhiều lần (state `saving` chỉ khoá nút sau lần vẽ kế tiếp).
+  const submittingRef = useRef(false);
   // OGS-304: bỏ ô Nguồn tăng trưởng khỏi form (trùng Dịch vụ). Mở từ tab nguồn của Vận hành thương mại → vẫn gắn ngầm nguồn
   // của tab đó (tab con + số đếm + lịch Livestream chia việc theo nguồn); mở từ chỗ khác → không gắn nguồn.
   const sourceOfGrowth = prefill?.sourceOfGrowth ?? null;
@@ -387,8 +406,6 @@ export function QuickCreateDialog({
       // Đổi khách luôn xoá Nhãn, Dự án, Dịch vụ (AC2).
       return v.customerId !== t.customerId ? withCustomer(t, v.customerId) : { ...t, ...v };
     });
-    setCustomerError(null);
-    setBrandError(null);
   }, []);
 
   useEffect(() => {
@@ -451,9 +468,9 @@ export function QuickCreateDialog({
     setTypeId(initialQuickCreateTypeId(nextSpace));
     setAssigneeId("");
     setExtra((x) => ({ ...x, collaboratorIds: [], reviewerId: "", remindUserIds: [] }));
-    setCustomerError(null);
-    setBrandError(null);
     setError(null);
+    // Các ô phía dưới vừa bị xoá → chưa báo đỏ lại cho tới lần bấm Tạo kế tiếp.
+    setSubmitted(false);
   };
 
   const onAreaChange = (next: WorkAreaValue) => {
@@ -462,7 +479,6 @@ export function QuickCreateDialog({
     const nextSpaceId = autoSpaceId(spaces);
     // Đổi Không gian → xoá mọi ô phía dưới.
     setTarget({ ...withArea(target, next), spaceId: nextSpaceId });
-    setAreaError(null);
     resetBelowSpace(spaces.find((s) => s.id === nextSpaceId) ?? null);
   };
 
@@ -500,22 +516,65 @@ export function QuickCreateDialog({
   // OGS-243: ô Người làm còn khoá vì chưa có nơi lưu → dòng nhắc (không để mờ mà không lời giải thích).
   const assigneeLockedHint = !spaceId ? (!target.area ? tr("chonSpaceTruoc") : areaSpaces.length > 1 ? tr("chonNoiLuuTruoc") : null) : null;
   const privateBlocked = privateAssigneeBlocked({ isPrivate, assigneeId, ownerId: options?.viewerId });
-  // Thiếu Không gian / khách / nhãn KHÔNG khoá nút: bấm Tạo → báo ngay dưới ô (AC1). Chỉ khoá khi thiếu tên / đang gửi.
+  // OGS-327: nút Tạo chỉ khoá lúc đang gửi. Form chưa đủ → bấm Tạo báo đỏ dưới từng ô sai và cuộn tới ô sai đầu tiên.
   const needsType = (space?.types.length ?? 0) > 1;
-  const canSubmit =
-    !!title.trim() && !saving && (!needsType || !!typeId) && !quickCreateExtraBlocked(extra) && !privateBlocked && !recurrenceDraftBlocked(recurrence) &&
-    !waitingFormInvalid(waiting);
+  const problems = quickCreateProblems({
+    target,
+    needsType,
+    typeId,
+    title,
+    privateBlocked,
+    recurrenceBlocked: recurrenceDraftBlocked(recurrence),
+    extraBlocked: quickCreateExtraBlocked(extra),
+    waitingInvalid: waitingFormInvalid(waiting),
+  });
+  const invalid = (field: QuickCreateField) => submitted && problems.includes(field);
+  const FIELD_MESSAGE: Partial<Record<QuickCreateField, string>> = {
+    area: tr("chonKhongGian"),
+    space: tr("chonNoiLuu"),
+    type: tr("chonLoaiViec"),
+    customer: tr("chonKhachHang"),
+    brand: tr("chonHoacLuuNhan"),
+    title: tr("nhapTenViec"),
+    recurrence: tr("suaLapLai"),
+    extra: tr("nhapLyDoBiChan"),
+  };
+  const fieldError = (field: QuickCreateField) => (invalid(field) ? (FIELD_MESSAGE[field] ?? null) : null);
+
+  useEffect(() => {
+    if (reveal) revealField(formRef.current, REVEAL_SELECTOR(reveal.target), reveal.target !== "error");
+  }, [reveal]);
+  const revealAt = (target: QuickCreateField | "error") => setReveal((r) => ({ target, seq: (r?.seq ?? 0) + 1 }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canSubmit) return;
-    const problem = targetDraftProblem(target);
-    if (problem === TASK_AREA_MSG.areaRequired) return setAreaError(tr("chonKhongGian"));
-    if (problem === TASK_AREA_MSG.spaceRequired) return setError(tr("chonNoiLuu"));
-    if (problem === TASK_AREA_MSG.customerRequired) return setCustomerError(tr("chonKhachHang"));
-    if (problem === TASK_AREA_MSG.brandRequired) return setBrandError(tr("chonNhan"));
+    if (submittingRef.current) return;
+    setSubmitted(true);
+    const pendingBrand = clients ? (brandRef.current?.pendingName() ?? "") : "";
+    const blocking = quickCreateBlockingField(problems, pendingBrand);
+    if (blocking) {
+      // Khối đang thu gọn → mở ra để thấy ô sai.
+      if (blocking === "extra") setShowExtra(true);
+      if (blocking === "waiting") setShowWaiting(true);
+      // Không gian không có nơi lưu nào → câu báo nằm dưới ô Không gian.
+      revealAt(blocking === "space" && areaSpaces.length <= 1 ? "area" : blocking);
+      return;
+    }
+    submittingRef.current = true;
     setSaving(true);
     setError(null);
+    let brandId = target.brandId;
+    // Ô Nhãn còn tên gõ dở chưa Lưu → tự lưu nhãn rồi tạo việc luôn (1 lần bấm). Lưu lỗi (vd trùng tên) → dừng, lỗi đỏ dưới ô Nhãn.
+    if (shouldAutoSaveBrand(target, pendingBrand)) {
+      const saved = (await brandRef.current?.savePending()) ?? null;
+      if (!saved) {
+        submittingRef.current = false;
+        setSaving(false);
+        revealAt("brand");
+        return;
+      }
+      brandId = saved;
+    }
     try {
       const created = await quickCreateWorkItem({
         area: target.area || undefined,
@@ -527,7 +586,7 @@ export function QuickCreateDialog({
         startDate: startDate || undefined,
         projectId: inProject ? project?.id : clients ? target.projectId || undefined : undefined,
         customerId: clients ? target.customerId : undefined,
-        brandId: clients ? target.brandId : undefined,
+        brandId: clients ? brandId : undefined,
         serviceId: clients ? target.serviceId || undefined : undefined,
         sourceOfGrowth: clients && sourceOfGrowth ? GROWTH_SOURCE_LABEL[sourceOfGrowth] : undefined,
         status: extra.status,
@@ -553,9 +612,11 @@ export function QuickCreateDialog({
       if (spaceIdFromPath(pathname) === created.spaceId) router.refresh();
       onClose();
     } catch (err) {
-      // Giữ nguyên dữ liệu đã nhập để sửa rồi bấm lại (cùng khoá chống trùng).
+      // Giữ nguyên dữ liệu đã nhập để sửa rồi bấm lại (cùng khoá chống trùng). Cuộn tới thông báo đỏ để luôn thấy lý do.
       setError(actionErrorMessage(err, tr("chuaTaoDuocViecThu")));
       setSaving(false);
+      submittingRef.current = false;
+      revealAt("error");
     }
   };
 
@@ -597,13 +658,19 @@ export function QuickCreateDialog({
         ) : areas.length === 0 ? (
           <p className="px-5 py-8 text-[13px] text-slate-600">{EMPTY_SPACES(tr)}</p>
         ) : (
-          <form id={`${titleId}-form`} onSubmit={submit} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <form
+            ref={formRef}
+            id={`${titleId}-form`}
+            onSubmit={submit}
+            noValidate
+            className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4"
+          >
             {/* OGS-171: Không gian đặt đầu tiên — chỉ Không gian vai trò được phép. */}
-            <div data-quick-create-area>
+            <div data-quick-create-area data-quick-create-field="area">
               <span id={areaLabelId} className={LABEL}>
                 {tr("khongGian")} <span className="text-red-600">*</span>
               </span>
-              <div role="radiogroup" aria-labelledby={areaLabelId} className="flex flex-wrap gap-2">
+              <div role="radiogroup" aria-labelledby={areaLabelId} className={cn("flex flex-wrap gap-2", invalid("area") && INVALID_RING)}>
                 {areas.map((a) => (
                   <button
                     key={a.area}
@@ -622,9 +689,9 @@ export function QuickCreateDialog({
                   </button>
                 ))}
               </div>
-              {areaError && (
-                <p role="alert" className="mt-1 text-[12px] font-medium text-red-700">
-                  {areaError}
+              {fieldError("area") && (
+                <p role="alert" className={FIELD_ERROR}>
+                  {fieldError("area")}
                 </p>
               )}
               {target.area && areaSpaces.length === 0 && (
@@ -658,28 +725,35 @@ export function QuickCreateDialog({
             {target.area && (areaSpaces.length > 1 || needsType) && (
               <div className="grid gap-4 sm:grid-cols-2">
                 {areaSpaces.length > 1 && (
-                  <div className="min-w-0" data-quick-create-space>
+                  <div className="min-w-0" data-quick-create-space data-quick-create-field="space">
                     <span id={spaceLabelId} className={LABEL}>
                       {tr("noiLuu")} <span className="text-red-600">*</span>
                     </span>
-                    <CustomSelect
-                      value={spaceId}
-                      onChange={onSpaceChange}
-                      options={areaSpaces.map((s) => ({ value: s.id, label: s.name }))}
-                      placeholder={tr("chonNoiLuu")}
-                      aria-labelledby={spaceLabelId}
-                      emptyText={tr("khongCoSpaceNaoKhop")}
-                      // Đang gắn dự án → space theo dự án (bỏ gắn để chọn space khác).
-                      disabled={saving || inProject}
-                    />
+                    <div className={cn("rounded-lg", invalid("space") && "ring-2 ring-red-400")}>
+                      <CustomSelect
+                        value={spaceId}
+                        onChange={onSpaceChange}
+                        options={areaSpaces.map((s) => ({ value: s.id, label: s.name }))}
+                        placeholder={tr("chonNoiLuu")}
+                        aria-labelledby={spaceLabelId}
+                        emptyText={tr("khongCoSpaceNaoKhop")}
+                        // Đang gắn dự án → space theo dự án (bỏ gắn để chọn space khác).
+                        disabled={saving || inProject}
+                      />
+                    </div>
+                    {fieldError("space") && (
+                      <p role="alert" className={FIELD_ERROR}>
+                        {fieldError("space")}
+                      </p>
+                    )}
                   </div>
                 )}
                 {needsType && (
-                  <div className="min-w-0">
+                  <div className="min-w-0" data-quick-create-field="type">
                     <span id={typeLabelId} className={LABEL}>
                       {tr("loai")} <span className="text-red-600">*</span>
                     </span>
-                    <div role="radiogroup" aria-labelledby={typeLabelId} className="flex h-10 gap-2">
+                    <div role="radiogroup" aria-labelledby={typeLabelId} className={cn("flex h-10 gap-2", invalid("type") && INVALID_RING)}>
                       {(space?.types ?? []).map((t) => (
                         <button
                           key={t.id}
@@ -697,6 +771,11 @@ export function QuickCreateDialog({
                         </button>
                       ))}
                     </div>
+                    {fieldError("type") && (
+                      <p role="alert" className={FIELD_ERROR}>
+                        {fieldError("type")}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -709,12 +788,13 @@ export function QuickCreateDialog({
                 value={customerValue}
                 onChange={onCustomerChange}
                 disabled={saving}
-                customerError={customerError}
-                brandError={brandError}
+                customerError={fieldError("customer")}
+                brandError={fieldError("brand")}
+                brandRef={brandRef}
               />
             )}
 
-            <div>
+            <div data-quick-create-field="title">
               <label htmlFor={nameId} className={LABEL}>
                 {tr("ten")} <span className="text-red-600">*</span>
               </label>
@@ -726,9 +806,15 @@ export function QuickCreateDialog({
                 required
                 autoFocus
                 placeholder={tr("tenViecCanLam")}
-                className={INPUT}
+                className={cn(INPUT, invalid("title") && "border-red-400 focus:border-red-500 focus:ring-red-100")}
                 autoComplete="off"
+                aria-invalid={invalid("title") || undefined}
               />
+              {fieldError("title") && (
+                <p role="alert" className={FIELD_ERROR}>
+                  {fieldError("title")}
+                </p>
+              )}
             </div>
 
             <div>
@@ -804,12 +890,21 @@ export function QuickCreateDialog({
             <DevSpaceStaffWarning guard={options?.devGuard} assigneeId={assigneeId} className="-mt-2" />
 
             {/* OGS-175: ô "Riêng tư" — chỉ người tạo thấy việc; agent / AI không đọc được. */}
-            <PrivateWorkToggle checked={isPrivate} onChange={setIsPrivate} disabled={saving} assigneeBlocked={privateBlocked} />
+            <div data-quick-create-field="private">
+              <PrivateWorkToggle checked={isPrivate} onChange={setIsPrivate} disabled={saving} assigneeBlocked={privateBlocked} />
+            </div>
 
             {/* OGS-215 (W04): Lặp lại & nhắc việc — mỗi kỳ sinh 1 việc mới cùng nội dung, không trùng kỳ. */}
-            <QuickCreateRecurrenceFields value={recurrence} onChange={setRecurrence} disabled={saving} />
+            <div data-quick-create-field="recurrence">
+              <QuickCreateRecurrenceFields value={recurrence} onChange={setRecurrence} disabled={saving} />
+              {fieldError("recurrence") && (
+                <p role="alert" className={FIELD_ERROR}>
+                  {fieldError("recurrence")}
+                </p>
+              )}
+            </div>
 
-            <div className="rounded-lg border border-slate-200">
+            <div className={cn("rounded-lg border", invalid("extra") ? "border-red-400" : "border-slate-200")} data-quick-create-field="extra">
               <button
                 type="button"
                 onClick={() => setShowExtra((v) => !v)}
@@ -830,9 +925,18 @@ export function QuickCreateDialog({
                   />
                 </div>
               )}
+              {fieldError("extra") && (
+                <p role="alert" className="border-t border-red-100 px-3 py-1.5 text-[12px] font-medium text-red-700">
+                  {fieldError("extra")}
+                </p>
+              )}
             </div>
             {/* OGS-311: Đang chờ ai / chờ gì / ngày follow-up (tuỳ chọn). */}
-            <div className="rounded-lg border border-slate-200" data-quick-create-waiting>
+            <div
+              className={cn("rounded-lg border", invalid("waiting") ? "border-red-400" : "border-slate-200")}
+              data-quick-create-waiting
+              data-quick-create-field="waiting"
+            >
               <button
                 type="button"
                 onClick={() => setShowWaiting((v) => !v || waitingFormInvalid(waiting))}
@@ -859,7 +963,11 @@ export function QuickCreateDialog({
             )}
 
             {error && (
-              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
+              <p
+                role="alert"
+                data-quick-create-field="error"
+                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700"
+              >
                 {error}
               </p>
             )}
@@ -879,7 +987,7 @@ export function QuickCreateDialog({
             <button
               type="submit"
               form={`${titleId}-form`}
-              disabled={!canSubmit}
+              disabled={saving}
               className="inline-flex h-9 min-w-[88px] items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[14px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving && <LoaderCircle size={14} className="animate-spin" aria-hidden />}

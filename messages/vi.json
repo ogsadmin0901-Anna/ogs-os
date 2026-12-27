@@ -708,7 +708,7 @@
       "danhSach": {
         "crm-customers": "Khách hàng",
         "projects": "Dự án",
-        "my-work": "Việc của tôi",
+        "my-work": "Công việc",
         "ceo-list": "Tổng quan CEO"
       },
       "nhapDuAn": "Nhập dự án",
@@ -4961,7 +4961,7 @@
         "huy": "Huỷ",
         "dangXoa": "Đang xoá…",
         "chuaCoViecNao": "Chưa có việc nào",
-        "viecDuocGiaoChoBan": "Việc được giao cho bạn sẽ hiện ở đây, xếp theo hạn. Việc chờ bạn duyệt nằm ở nút “Chờ tôi duyệt”. Tạo việc mới để bắt đầu.",
+        "viecDuocGiaoChoBan": "Việc được giao cho bạn sẽ hiện ở đây, xếp theo hạn. Việc chờ bạn duyệt nằm ở tab Hộp xử lý. Tạo việc mới để bắt đầu.",
         "taoViec": "Tạo việc",
         "daCoLoiKhiTai": "Đã có lỗi khi tải danh sách việc. Hãy thử lại sau ít phút.",
         "daTaoViec": "Đã tạo việc",
@@ -5293,7 +5293,14 @@
         "moRong": "Mở {name}",
         "chuaGanNhan": "Chưa gắn nhãn",
         "khongThuocDuAn": "Không thuộc dự án",
-        "tatCaViec": "Tất cả việc"
+        "tatCaViec": "Tất cả việc",
+        "khoi": {
+          "fin": "FIN",
+          "client": "Client",
+          "people": "People",
+          "os": "OS"
+        },
+        "soViec": "{count} việc"
       },
       "myWorkFilter": {
         "loc": "Lọc",
@@ -6884,7 +6891,12 @@
         "khongCoNoiLuu": "Chưa có nơi lưu nào bạn tạo được việc ở Không gian này — nhờ Quản trị cấp quyền",
         "chonNhan": "Chọn nhãn của khách",
         "nguonTangTruong": "Nguồn tăng trưởng",
-        "chuaGanNguon": "Chưa gắn nguồn"
+        "chuaGanNguon": "Chưa gắn nguồn",
+        "chonHoacLuuNhan": "Chọn hoặc Lưu nhãn trước khi tạo việc",
+        "nhapTenViec": "Nhập tên việc",
+        "chonLoaiViec": "Chọn loại việc",
+        "suaLapLai": "Phần Lặp lại chưa đủ — chọn thứ trong tuần, số ngày lặp, ngày kết thúc hoặc số lần",
+        "nhapLyDoBiChan": "Nhập lý do bị chặn"
       },
       "quickCreateExtraFields": {
         "khanCap": "Khẩn cấp",
@@ -7698,7 +7710,8 @@
           "chonNhan": "Chọn nhãn của khách",
           "khongGian": "Không gian",
           "dichVu": "Dịch vụ",
-          "khongChonDichVu": "Không chọn dịch vụ"
+          "khongChonDichVu": "Không chọn dịch vụ",
+          "chonHoacLuuNhan": "Chọn hoặc Lưu nhãn trước khi tạo việc"
         },
         "customerTimelinePanel": {
           "chuaCoTuongTacNao": "Chưa có tương tác nào với khách này.",
@@ -13841,7 +13854,7 @@
     },
     "nav": {
       "label": {
-        "my-work": "Việc của tôi",
+        "my-work": "Công việc",
         "crm": "Khách hàng",
         "projects": "Dự án & Công việc",
         "ceo": "Tổng quan CEO",

@@ -12,6 +12,7 @@ import {
   parsePlanApiQuery,
   parsePlanPrefs,
   planApiDto,
+  planCellCounts,
   planCounts,
   planDayOf,
   planLoadOf,
@@ -563,4 +564,40 @@ test("OGS-311: lọc Chờ người khác lưu trên URL (?wait=1) và trong tr�
   const saved = parsePlanPrefs({ filters: { waiting: true } }, ["mine"]);
   assert.equal(mergePlanState({ waiting: false }, saved, ["mine"]).filters.waiting, undefined);
   assert.equal(mergePlanState({}, saved, ["mine"]).filters.waiting, true);
+});
+
+// ---------- OGS-307: số trên ô Tất cả = tổng 4 khối ----------
+
+test("OGS-307 AC2: Ngày — ô Tất cả cộng việc chưa có hạn (trừ Đã hủy / đã lưu trữ), tính cả khi đang ở ô khác", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const today = entry({ deadline: "2026-12-19" });
+  const done = entry({ deadline: "2026-12-19", status: "DONE", closedAt: "2026-12-19T02:00:00Z" });
+  const noDeadline = entry({ deadline: null, workspace: "finance_legal" });
+  const noDeadlineOs = entry({ deadline: null, workspace: null });
+  const cancelledNoDeadline = entry({ deadline: null, status: "CANCELLED", closedAt: "2026-12-18T02:00:00Z" });
+  const archivedNoDeadline = entry({ deadline: null, archived: true });
+  const list = [today, done, noDeadline, noDeadlineOs, cancelledNoDeadline, archivedNoDeadline];
+  const opts = (status: PlanFilters["status"]) => ({ view: "day" as const, anchor: "2026-12-19", filters: { ...DEFAULT_PLAN_FILTERS, status }, now });
+  const counts = planCellCounts(list, opts("all"));
+  const plan = buildPlan(list, opts("all"));
+  // 4 khối = việc trong kỳ + việc chưa có hạn của ô Tất cả.
+  assert.equal(counts.all, plan.entries.length + plan.noDeadline.length);
+  assert.equal(counts.all, 4);
+  // Các ô khác + tiến độ giữ nguyên planCounts.
+  assert.deepEqual({ ...counts, all: plan.counts.all }, plan.counts);
+  assert.deepEqual(plan.progress, { done: 1, total: 2, percent: 50 });
+  // Đang ở ô khác (Hoàn thành / Đã hủy — nhóm Chưa có hạn rỗng) vẫn ra cùng số.
+  for (const status of ["open", "done", "overdue", "cancelled", "archived"] as const) assert.equal(planCellCounts(list, opts(status)).all, 4, status);
+  // Theo lọc Không gian / tìm như danh sách.
+  assert.equal(planCellCounts(list, { ...opts("all"), filters: { ...DEFAULT_PLAN_FILTERS, workspace: "finance_legal" } }).all, 1);
+  assert.equal(planCellCounts(list, { ...opts("all"), search: noDeadlineOs.title }).all, 1);
+});
+
+test("OGS-307: Tuần / Tháng — ô Tất cả giữ planCounts (không có nhóm Chưa có hạn)", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const list = [entry({ deadline: "2026-12-19" }), entry({ deadline: null })];
+  for (const view of ["week", "month"] as const) {
+    const opts = { view, anchor: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, now };
+    assert.deepEqual(planCellCounts(list, opts), buildPlan(list, opts).counts, view);
+  }
 });

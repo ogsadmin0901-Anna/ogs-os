@@ -52,7 +52,7 @@ export interface AppNavItem {
 }
 
 export const APP_NAV_ITEMS: readonly AppNavItem[] = [
-  { key: "my-work", num: null, label: "Việc của tôi", href: MY_WORK_HREF, group: "Cá nhân" },
+  { key: "my-work", num: null, label: "Công việc", href: MY_WORK_HREF, group: "Cá nhân" },
   // OGS-141: mọi việc của công ty (chỉ xem) — ngay dưới Việc của tôi, chỉ người có quyền "Xem tất cả việc" thấy.
   { key: "all-work", num: null, label: "Tất cả việc", href: "/all-work", group: "Điều hành", gate: "allWork" },
   { key: "crm", num: "01", label: "Khách hàng", href: "/crm", group: "Khách hàng" },

@@ -5,7 +5,8 @@ import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { MY_WORK_GROUP_BYS, type MyWorkGroupBy } from "@/lib/my-work-plan-model";
-import { clientColor, spaceColor } from "@/lib/my-work-space-model";
+import { CLIENT_KEY, clientColor, spaceColor } from "@/lib/my-work-space-model";
+import type { MyWorkBlock } from "@/lib/my-work-blocks-model";
 import type { WorkBlock } from "@/lib/my-work-group-model";
 import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 import { SpaceDot, useSpaceLabel } from "./my-work-spaces";
@@ -13,9 +14,13 @@ import { SpaceDot, useSpaceLabel } from "./my-work-spaces";
 // OGS-309 — "Nhóm theo" (Khối · PIC · Brand/Client) của màn Việc của tôi ở phạm vi Nhóm / Toàn công ty: nút chọn kiểu (máy tính: cạnh phạm
 // vi, chỉ chế độ Ngày; điện thoại: mục trong tấm Lọc) + khối thu gọn / mở được. Đầu khối: tên · xong/tổng · "N quá hạn" (ẩn khi 0) · mũi tên.
 // Điện thoại: đầu khối 1 dòng, tên dài cắt "…", không tràn ngang. Luật chia khối / đếm / xếp: src/lib/my-work-group-model.ts.
+// OGS-307: cùng danh sách khối vẽ 4 khối FIN / Client / People / OS của tab Tất cả (kind "area" — my-work-blocks-model.ts); đầu khối ghi
+// số việc của khối (không ghi xong/tổng) + "N quá hạn". Màu viền = màu Không gian tương ứng của cột Không gian.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 const NEUTRAL_DOT = "#94A3B8";
+/** OGS-307: màu 4 khối = màu Không gian tương ứng (Tài chính · Khách hàng · Nhân sự · OS). */
+const AREA_SPACE_KEY: Readonly<Record<MyWorkBlock, string>> = { fin: "finance_legal", client: CLIENT_KEY, people: "people", os: "ai_os" };
 
 /** Nút chọn "Nhóm theo" (radiogroup): ←/→ đổi lựa chọn, chỉ nút đang chọn nhận Tab. `grid` = 3 ô bằng nhau (tấm Lọc điện thoại). */
 export function GroupByToggle({
@@ -123,6 +128,10 @@ function useBlockLabel(): (block: WorkBlock<unknown>) => { name: string; color: 
         return { name: t("khongThuocDuAn"), color: NEUTRAL_DOT };
       case "all":
         return { name: t("tatCaViec"), color: NEUTRAL_DOT };
+      case "area": {
+        const area = block.area ?? "os";
+        return { name: t(`khoi.${area}`), color: spaceColor(AREA_SPACE_KEY[area]) };
+      }
     }
   };
 }
@@ -181,13 +190,19 @@ export function WorkBlockList<E>({
                 <ChevronDown size={15} aria-hidden className={cn("shrink-0 text-slate-500 transition-transform", open ? "" : "-rotate-90")} />
                 <SpaceDot color={color} />
                 <span className={cn("min-w-0 flex-1 truncate font-semibold text-slate-800", compact ? "text-[14px]" : "text-[13px]")}>{name}</span>
-                <span
-                  className="shrink-0 text-[12px] tabular-nums text-slate-500"
-                  aria-label={t("daXongTong", { done: block.done, total: block.total })}
-                  data-work-block-progress
-                >
-                  {block.done}/{block.total}
-                </span>
+                {block.kind === "area" ? (
+                  <span className="shrink-0 text-[12px] tabular-nums text-slate-500" aria-label={t("soViec", { count: block.total })} data-work-block-count>
+                    {block.total}
+                  </span>
+                ) : (
+                  <span
+                    className="shrink-0 text-[12px] tabular-nums text-slate-500"
+                    aria-label={t("daXongTong", { done: block.done, total: block.total })}
+                    data-work-block-progress
+                  >
+                    {block.done}/{block.total}
+                  </span>
+                )}
                 {block.overdue > 0 && (
                   <span
                     className="inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full bg-red-50 px-1.5 text-[11px] font-semibold tabular-nums text-red-600"

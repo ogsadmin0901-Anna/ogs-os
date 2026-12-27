@@ -176,6 +176,7 @@ export function PlanStepper({
   onStep,
   onToday,
   compact = false,
+  alwaysToday = false,
 }: {
   view: PlanView;
   anchor: Ymd;
@@ -184,6 +185,8 @@ export function PlanStepper({
   onStep: (step: -1 | 1) => void;
   onToday: () => void;
   compact?: boolean;
+  /** OGS-318 (Mockup V3): nút luôn hiện, chữ "Hôm nay" ở mọi kỳ (đang ở kỳ chứa hôm nay → nút mờ, không bấm được). */
+  alwaysToday?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myWorkPlan");
   const locale = useAppLocale();
@@ -201,14 +204,15 @@ export function PlanStepper({
       <p className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${compact ? "flex-1" : ""}`} aria-live="polite" data-plan-title>
         {planRangeTitle(view, anchor, locale)}
       </p>
-      {!isCurrent && (
+      {(alwaysToday || !isCurrent) && (
         <button
           type="button"
           onClick={onToday}
-          disabled={disabled}
-          className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 ${FOCUS_RING}`}
+          disabled={disabled || (alwaysToday && isCurrent)}
+          className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-white ${FOCUS_RING}`}
+          data-plan-today
         >
-          {view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}
+          {alwaysToday || view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}
         </button>
       )}
     </div>

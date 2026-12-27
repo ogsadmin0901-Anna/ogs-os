@@ -23,7 +23,7 @@ test("matchListRoute / listCrumbLabel: CRM, Dự án, Việc của tôi", () => 
   assert.equal(listCrumbLabel(crm!, "/spaces/s1/customers?f=open"), "Khách hàng · Có deal mở");
   assert.equal(matchListRoute("/spaces/s1/projects")?.id, "projects");
   assert.equal(matchListRoute("/calendar?view=tasks&group=space")?.id, "my-work");
-  assert.equal(listCrumbLabel(matchListRoute("/calendar?view=tasks&group=space")!, "/calendar?view=tasks&group=space"), "Việc của tôi · Theo space");
+  assert.equal(listCrumbLabel(matchListRoute("/calendar?view=tasks&group=space")!, "/calendar?view=tasks&group=space"), "Công việc · Theo space");
   assert.equal(matchListRoute("/calendar"), null);
   assert.equal(matchListRoute("/spaces/s1/customers/c1"), null);
 });
@@ -49,7 +49,7 @@ test("AC1 — Việc của tôi (đã lọc) → task: task nhớ danh sách đ�
   let trail = walk("/calendar?view=tasks", "/calendar?view=tasks&group=space", "/spaces/s2/work-items/w1");
   assert.deepEqual(originList(trail, "/spaces/s2/work-items/w1"), {
     href: "/calendar?view=tasks&group=space",
-    label: "Việc của tôi · Theo space",
+    label: "Công việc · Theo space",
     routeId: "my-work",
     filter: "Theo space",
     path: "/calendar",

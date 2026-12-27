@@ -353,6 +353,9 @@ function useBlockHead(): (block: V3Block<MyWorkEntry>) => { name: string; avatar
         return { name: t("chuaCoNgay"), avatar: getInitials(t("chuaCoNgay")), color: NEUTRAL };
       case "all":
         return { name: t("tatCaViec"), avatar: null, color: NEUTRAL };
+      case "area":
+        // OGS-307: khối FIN / Client / People / OS chỉ dùng ở điện thoại — bảng V3 nhóm theo Không gian bằng kind "space".
+        return { name: tBlocks(`khoi.${block.area ?? "os"}`), avatar: null, color: NEUTRAL };
     }
   };
 }
@@ -591,8 +594,19 @@ const INBOX_FILTERS: readonly InboxFilter[] = ["all", "approvals", "ai"];
 
 export function InboxFilterChips({ value, onChange, counts }: { value: InboxFilter; onChange: (value: InboxFilter) => void; counts: Record<InboxFilter, number | null> }) {
   const t = useTranslations("components.myTasks.workV3");
+  // ←/→ (↑/↓) đổi lựa chọn, chỉ ô đang chọn nhận Tab — đúng mẫu radiogroup như nút Danh sách / Lịch.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const dir = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+    if (dir === 0) return;
+    e.preventDefault();
+    const i = INBOX_FILTERS.indexOf(value);
+    const next = INBOX_FILTERS[(i + dir + INBOX_FILTERS.length) % INBOX_FILTERS.length];
+    onChange(next);
+    const group = e.currentTarget;
+    requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-inbox-filter-option="${next}"]`)?.focus());
+  };
   return (
-    <div role="radiogroup" aria-label={t("inbox.locAria")} className="flex flex-wrap gap-2" data-inbox-filter={value}>
+    <div role="radiogroup" aria-label={t("inbox.locAria")} onKeyDown={onKeyDown} className="flex flex-wrap gap-2" data-inbox-filter={value}>
       {INBOX_FILTERS.map((f) => {
         const selected = f === value;
         return (
@@ -601,6 +615,7 @@ export function InboxFilterChips({ value, onChange, counts }: { value: InboxFilt
             type="button"
             role="radio"
             aria-checked={selected}
+            tabIndex={selected ? 0 : -1}
             onClick={() => !selected && onChange(f)}
             data-inbox-filter-option={f}
             className={cn(

@@ -1,6 +1,7 @@
 import type { Priority, WorkItemStatus } from "@prisma/client";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkScope } from "@/lib/my-work-types";
+import type { MyWorkBlock } from "@/lib/my-work-blocks-model";
 import { isOverdueEntry, type MyWorkGroupBy } from "@/lib/my-work-plan-model";
 import {
   CLIENT_KEY,
@@ -29,6 +30,7 @@ import {
 
 export const BLOCK_NONE = "none";
 
+/** OGS-307: + "area" = 1 trong 4 khối FIN / Client / People / OS của tab Tất cả (my-work-blocks-model.ts) — điện thoại. */
 export type WorkBlockKind =
   | "space"
   | "person"
@@ -39,12 +41,18 @@ export type WorkBlockKind =
   | "noBrand"
   | "project"
   | "noProject"
-  | "all";
+  | "all"
+  | "area";
 
 export interface WorkBlock<E> {
-  /** Khoá ổn định (React key + nhớ thu gọn): "space:<khoá Không gian>" · "pic:<id>" · "pic:none" · "customer:<id>" · "customer:none". */
+  /**
+   * Khoá ổn định (React key + nhớ thu gọn): "space:<khoá Không gian>" · "pic:<id>" · "pic:none" · "customer:<id>" · "customer:none" ·
+   * "area:<fin|client|people|os>".
+   */
   key: string;
   kind: WorkBlockKind;
+  /** OGS-307: khối FIN / Client / People / OS (kind area). */
+  area?: MyWorkBlock;
   /** Tên người / khách (kind person / customer). Khối khác: null — UI tự ghi ("Chưa giao", "Chưa gắn khách", tên Không gian). */
   name: string | null;
   /** Khối của chính người xem (PIC). */

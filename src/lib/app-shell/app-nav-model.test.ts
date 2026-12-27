@@ -141,7 +141,7 @@ test("OGS-262: chỉ space mã CRM (Clients) là space Khách hàng — space lo
 
 test("tên mục hiện cho người dùng chỉ có chữ, không có số 01–09 (OGS-88)", () => {
   assert.deepEqual(APP_NAV_ITEMS.map(appNavTitle), [
-    "Việc của tôi",
+    "Công việc",
     "Tất cả việc",
     "Khách hàng",
     "Dự án & Công việc",
@@ -163,12 +163,12 @@ test("banner: mục 01–09 chỉ hiện tên, không số; trang cũ lấy tên
     title: "Khách hàng",
   });
   assert.equal(bannerFor("/data-hub", "", SPACES, "OGS OS").title, "Hệ thống");
-  assert.equal(bannerFor("/calendar", "view=tasks", SPACES, "OGS OS").title, "Việc của tôi");
+  assert.equal(bannerFor("/calendar", "view=tasks", SPACES, "OGS OS").title, "Công việc");
   assert.equal(bannerFor("/users/agents/x", "", SPACES, "OGS OS").title, "Agent AI");
   assert.equal(bannerFor("/users", "", SPACES, "OGS OS").title, "Users");
   // OGS-294: tab Lịch nằm trong trang Việc của tôi → cùng tiêu đề.
-  assert.equal(bannerFor("/calendar", "", SPACES, "OGS OS").title, "Việc của tôi");
-  assert.equal(bannerFor("/calendar", "view=week", SPACES, "OGS OS").title, "Việc của tôi");
+  assert.equal(bannerFor("/calendar", "", SPACES, "OGS OS").title, "Công việc");
+  assert.equal(bannerFor("/calendar", "view=week", SPACES, "OGS OS").title, "Công việc");
   assert.equal(bannerFor("/la-hoac", "", SPACES, "OGS OS").title, "OGS OS");
 });
 

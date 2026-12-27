@@ -314,6 +314,21 @@ export function buildPlan<E extends PlanEntry>(
 }
 
 /**
+ * OGS-307: số trên các ô trạng thái của máy tính. Chế độ Ngày: ô "Tất cả" cộng thêm việc chưa có hạn của ô Tất cả (không Đã hủy, chưa lưu
+ * trữ) — 4 khối FIN / Client / People / OS để việc chưa có hạn ở cuối khối, nên tổng 4 khối phải bằng số trên ô. Tính theo cùng lọc ưu tiên /
+ * Không gian / tìm như `buildPlan`, KHÔNG theo ô đang chọn (đang ở ô khác vẫn ra đúng số). Các ô khác và Tuần / Tháng giữ `planCounts`;
+ * tiến độ (`planProgress`) không đổi.
+ */
+export function planCellCounts<E extends PlanEntry>(
+  entries: readonly E[],
+  opts: { view: PlanView; anchor: Ymd; filters: PlanFilters; now: Date; search?: string },
+): PlanCounts {
+  const base = buildPlan(entries, { ...opts, filters: { ...opts.filters, status: "all" } });
+  if (opts.view !== "day") return base.counts;
+  return { ...base.counts, all: base.counts.all + base.noDeadline.length };
+}
+
+/**
  * Số việc trong kỳ của từng Không gian (cột trái — OGS-187): theo lọc ưu tiên, KHÔNG theo từ khoá tìm / ô Không gian / ô trạng thái —
  * bấm 1 dòng thì ô Tất cả bằng đúng số của dòng (OGS-270: nên cũng bỏ việc Đã hủy + việc đã lưu trữ). "Tất cả dự án" (`total`) cộng thêm
  * nhóm "Chưa có hạn" (chỉ chế độ Ngày).

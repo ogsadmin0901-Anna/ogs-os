@@ -38,6 +38,16 @@ import { buildBlocks, canGroupBy, effectiveGroupBy, spaceBlocks } from "@/lib/my
 import { GroupByToggle, WorkBlockList } from "./my-work-blocks";
 import { DevAgentToggle, MyWorkFilterButton, PanelSection, useDevAgentLabel } from "./my-work-filter";
 import { countFilterPanel, countMobileFilters, DEFAULT_DEV_AGENT_KIND } from "@/lib/my-work-filter-model";
+import {
+  MY_WORK_BLOCKS_STORAGE_KEY,
+  areaBlockKey,
+  areaBlockOfKey,
+  areaWorkBlocks,
+  parseCollapsedBlocks,
+  serializeCollapsedBlocks,
+  toggleCollapsedBlock,
+  type MyWorkBlock,
+} from "@/lib/my-work-blocks-model";
 import type { WorkItemStatus } from "@prisma/client";
 import { addMonths, monthStart } from "@/lib/calendar-month";
 import { PlanFacets, PlanMonthGrid, PlanStepper, PlanWeekGrid, PeriodToggle, WORKSPACE_LABEL, workspaceOptions } from "./my-work-plan";
@@ -182,6 +192,11 @@ import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 // Đặt lại · Danh sách / Lịch; tiến độ kỳ; bảng 1 dòng / việc đúng 7 cột (work-v3.tsx), khối cuối "Chưa có ngày". Bỏ ở máy tính: cột phải,
 // cột Không gian, 6 ô trạng thái, Focus, ô Quick Add 1 dòng, "Hoàn thành gần đây", menu ⋯ trên dòng (sửa / lưu trữ / xoá trong chi tiết việc
 // và trên điện thoại). Thẻ + chế độ lưu trên URL (?card=&mode=) + trình duyệt. Điện thoại giữ màn cũ tới PR 4. Luật: my-work-v3-model.ts.
+// OGS-307: "Tất cả" chia 4 khối FIN → Client → People → OS (luật Không gian OGS-243, xếp quá hạn → hạn gần → xa → không hạn; khối trống ẩn —
+// my-work-blocks-model.ts), vẽ bằng danh sách khối chung (WorkBlockList). Điện thoại: chip "Tất cả". Máy tính: chế độ Ngày + ô "Tất cả", thay
+// các nhóm theo Không gian + nhóm "Chưa có hạn" (việc chưa có hạn nằm cuối khối); khối Client ghi tên khách trên dòng; việc xong vẫn gom vào
+// "Đã xong (N)" cuối khối (OGS-315). Chỉ khi đang nhóm theo Khối (phạm vi Của tôi, hoặc Nhóm / Toàn công ty chọn Khối) — PIC / Brand-Client
+// giữ khối riêng. Gập / mở chung cho 2 bản, lưu trong trình duyệt. Chip / ô khác, Tuần / Tháng / Focus, tab Lịch > Việc không đổi.
 
 const MOBILE_QUERY = MY_WORK_MOBILE_QUERY;
 
@@ -329,6 +344,8 @@ export function MyTasksView({
   /** OGS-309: "Nhóm theo" (chỉ áp ở phạm vi khác Của tôi) · khối đang thu gọn (khoá khối — không lưu). */
   const [groupBy, setGroupBy] = useState<MyWorkGroupBy>(initialPlan?.groupBy ?? DEFAULT_GROUP_BY);
   const [collapsedBlocks, setCollapsedBlocks] = useState<ReadonlySet<string>>(new Set());
+  /** OGS-307: khối FIN / Client / People / OS đang gập (lưu trong trình duyệt — đọc sau khi gắn vào trang). */
+  const [collapsedAreas, setCollapsedAreas] = useState<readonly MyWorkBlock[]>([]);
   const [load, setLoad] = useState<LoadState>({ status: "ready" });
   const [opened, setOpened] = useState<MyWorkEntry | null>(null);
   /** Mở từ thao tác vuốt trái (điện thoại) → panel cuộn tới phần đổi trạng thái. */
@@ -496,6 +513,31 @@ export function MyTasksView({
       const next = new Set(current);
       if (next.has(key)) next.delete(key);
       else next.add(key);
+      return next;
+    });
+  }, []);
+  // OGS-307: gập / mở 4 khối — đọc lựa chọn đã lưu 1 lần sau khi gắn vào trang (server không có localStorage), lưu mỗi lần bấm.
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(MY_WORK_BLOCKS_STORAGE_KEY);
+    } catch {
+      // Chặn đọc (chế độ riêng tư…) → mọi khối mở.
+    }
+    const parsed = parseCollapsedBlocks(saved);
+    if (parsed.length > 0) setCollapsedAreas(parsed);
+  }, []);
+  const collapsedAreaKeys = useMemo<ReadonlySet<string>>(() => new Set(collapsedAreas.map(areaBlockKey)), [collapsedAreas]);
+  const toggleArea = useCallback((key: string) => {
+    const block = areaBlockOfKey(key);
+    if (!block) return;
+    setCollapsedAreas((current) => {
+      const next = toggleCollapsedBlock(current, block);
+      try {
+        window.localStorage.setItem(MY_WORK_BLOCKS_STORAGE_KEY, serializeCollapsedBlocks(next));
+      } catch {
+        // Chặn lưu → chỉ nhớ tới khi tải lại trang.
+      }
       return next;
     });
   }, []);
@@ -965,6 +1007,23 @@ export function MyTasksView({
         }
       />
     );
+  } else if (activeChip === "all" && effectiveGroupBy(groupBy, data.scope) === "space") {
+    // OGS-307: chip "Tất cả" → 4 khối FIN / Client / People / OS (danh sách đã lọc của chip — tổng 4 khối = số trên chip).
+    mobileBody = (
+      <WorkBlockList blocks={areaWorkBlocks(mobileList.entries, { today, now })} collapsed={collapsedAreaKeys} onToggle={toggleArea} compact>
+        {(block) => (
+          <MyTasksMobileList
+            entries={block.entries}
+            today={today}
+            now={now}
+            onOpen={openEntry}
+            complete={completeHandlers}
+            swipe={swipe}
+            className="rounded-none border-0"
+          />
+        )}
+      </WorkBlockList>
+    );
   } else if (data.scope !== "mine") {
     // OGS-309: Nhóm / Toàn công ty → chia khối thu gọn được theo "Nhóm theo" (Khối = luật Không gian sẵn có).
     const activeGroupBy = effectiveGroupBy(groupBy, data.scope);
@@ -1091,7 +1150,7 @@ export function MyTasksView({
       {/* Thanh trên: ‹ › khoảng + Hôm nay · Ngày / Tuần / Tháng · Của tôi / Nhóm / Toàn công ty (chỉ phạm vi được phép — máy chủ chặn). */}
       <div className="flex flex-wrap items-center justify-between gap-3" data-work-period-bar>
         <div className="min-w-0 flex-1">
-          <PlanStepper view={desktopView} anchor={anchor} today={today} disabled={load.status === "loading"} onStep={step} onToday={goToday} />
+          <PlanStepper view={desktopView} anchor={anchor} today={today} disabled={load.status === "loading"} onStep={step} onToday={goToday} alwaysToday />
         </div>
         <PeriodToggle value={desktopView} onChange={changeView} disabled={load.status === "loading"} />
         {scopes.length > 1 && <ScopeToggle scopes={scopes} value={scope} disabled={load.status === "loading"} onChange={changeScope} />}
@@ -1141,7 +1200,10 @@ export function MyTasksView({
   return (
     <AgentIdsProvider ids={workKind?.agentIds}>
       {/* Điện thoại (đợt 4 sẽ làm lại): thanh tab cũ + màn điện thoại hiện có. */}
-      <MyWorkSectionTabs sections={sections} value="tasks" onChange={changeSection} className="mb-3 min-[901px]:hidden" />
+      {/* Bọc div ẩn ở máy tính: class ẩn truyền thẳng vào thanh tab bị md:inline-flex của thanh đè (UI/UX 27/12 — hiện 2 thanh tab). */}
+      <div className="mb-3 min-[901px]:hidden" data-my-tasks-mobile-tabs>
+        <MyWorkSectionTabs sections={sections} value="tasks" onChange={changeSection} />
+      </div>
       <div className="min-[901px]:hidden" data-my-tasks-mobile-layout>
         {mobileTasks}
       </div>

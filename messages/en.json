@@ -708,7 +708,7 @@
       "danhSach": {
         "crm-customers": "Customers",
         "projects": "Projects",
-        "my-work": "My work",
+        "my-work": "Tasks",
         "ceo-list": "CEO overview"
       },
       "nhapDuAn": "Import projects",
@@ -4961,7 +4961,7 @@
         "huy": "Cancel",
         "dangXoa": "Deleting…",
         "chuaCoViecNao": "No tasks yet",
-        "viecDuocGiaoChoBan": "Tasks assigned to you will show here, sorted by deadline. Items awaiting your approval are under the “Awaiting my approval” button. Create a new task to get started.",
+        "viecDuocGiaoChoBan": "Tasks assigned to you will show here, sorted by deadline. Items awaiting your approval are in the Action inbox tab. Create a new task to get started.",
         "taoViec": "Create task",
         "daCoLoiKhiTai": "Something went wrong while loading the task list. Please try again in a few minutes.",
         "daTaoViec": "Task created",
@@ -5293,7 +5293,14 @@
         "moRong": "Expand {name}",
         "chuaGanNhan": "No brand",
         "khongThuocDuAn": "No project",
-        "tatCaViec": "All tasks"
+        "tatCaViec": "All tasks",
+        "khoi": {
+          "fin": "FIN",
+          "client": "Client",
+          "people": "People",
+          "os": "OS"
+        },
+        "soViec": "{count, plural, one {# task} other {# tasks}}"
       },
       "myWorkFilter": {
         "loc": "Filter",
@@ -6884,7 +6891,12 @@
         "khongCoNoiLuu": "No space in this area where you can create tasks — ask an administrator for access",
         "chonNhan": "Choose the client's brand",
         "nguonTangTruong": "Growth source",
-        "chuaGanNguon": "No source"
+        "chuaGanNguon": "No source",
+        "chonHoacLuuNhan": "Choose or save a brand before creating the task",
+        "nhapTenViec": "Enter a task name",
+        "chonLoaiViec": "Choose a task type",
+        "suaLapLai": "Repeat settings are incomplete — pick weekdays, the interval, an end date or a count",
+        "nhapLyDoBiChan": "Enter the reason blocked"
       },
       "quickCreateExtraFields": {
         "khanCap": "Urgent",
@@ -7698,7 +7710,8 @@
           "chonNhan": "Choose the client's brand",
           "khongGian": "Area",
           "dichVu": "Service",
-          "khongChonDichVu": "No service"
+          "khongChonDichVu": "No service",
+          "chonHoacLuuNhan": "Choose or save a brand before creating the task"
         },
         "customerTimelinePanel": {
           "chuaCoTuongTacNao": "No interactions with this customer yet.",
@@ -13841,7 +13854,7 @@
     },
     "nav": {
       "label": {
-        "my-work": "My work",
+        "my-work": "Tasks",
         "crm": "Customers",
         "projects": "Projects & Tasks",
         "ceo": "CEO overview",
