@@ -2,6 +2,7 @@
 
 import { customerViewWhere, withMinimalCustomerContext } from "@/lib/tasks/work-view-model";
 import { closePipelineOnDone, closePipelinesOnDone } from "@/lib/agent/close-on-done";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import { revalidatePath } from "next/cache";
 import type { Prisma, WorkItemIntake, WorkItemStatus } from "@prisma/client";
@@ -888,6 +889,8 @@ async function applyWorkItemUpdate(
   // Người chuyển sang Done → đóng dây chuyền agent (nhãn ai:* → ai:xong), agent không nhận lại việc.
   // Hủy cũng là đã đóng (OGS-35) → đóng dây chuyền như Xong.
   if (patch.status && isClosedStatus(patch.status) && !isClosedStatus(current.status)) await closePipelineOnDone({ kind: "workItem", id: target.id, spaceId: item.spaceId }, session.user.id);
+  // OGS-326: việc tạo từ góp ý Hoàn thành / mở lại → luồng trả lời góp ý + báo người gửi (web, mobile, Việc của tôi, API v1, MCP, duyệt…).
+  if (item.status !== current.status) await syncFeedbackThreadForWorkItems([target.id], session.user.id);
 
   // Đổi stage qua form sửa → mốc Qualified / Won / Lost như khi kéo thẻ.
   if (updateData.stageId !== undefined && current.stageId !== item.stageId) await syncLeadMilestones(target.id, item.stageId);
@@ -1388,6 +1391,8 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
     await closePipelinesOnDone(done, session.user.id);
   }
   await afterBulkStatusApproval(session, before, nextStatus);
+  // OGS-326: góp ý của việc vừa Hoàn thành / mở lại → luồng trả lời + báo người gửi.
+  await syncFeedbackThreadForWorkItems(before.filter((row) => row.status !== nextStatus).map((row) => row.id), session.user.id);
   // OGS-217: Xong / Huỷ → xoá sự kiện Google; mở lại còn hạn → tạo lại (chạy nền).
   schedulePush(itemIds.map((id) => ({ kind: "work_item" as const, id })));
   for (const row of reviewBefore) {

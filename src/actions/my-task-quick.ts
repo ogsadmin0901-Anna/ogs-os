@@ -12,6 +12,7 @@ import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/creat
 import { WORK_AREAS, allowedAreas, formAreaSpaces, type AreaActor } from "@/lib/tasks/task-area-model";
 import { ceoOpensAreaFor } from "@/lib/tasks/ceo-creator-server";
 import { customerViewWhere } from "@/lib/tasks/work-view-model";
+import { REMIND_BEFORE, recurrenceInputSchema, recurringStartDue } from "@/lib/recurrence/recurrence-model";
 import { updateSubItem, updateWorkItem } from "@/actions/work-items";
 import {
   MY_TASK_QUICK_MSG,
@@ -71,6 +72,9 @@ const quickCreateSchema = z.strictObject({
   note: z.string().max(QUICK_NOTE_MAX).optional(),
   priority: z.enum(["CRITICAL", "HIGH", "MEDIUM"]),
   deadline: z.string().max(10).optional(),
+  /** OGS-335 — ô Lặp lại (cùng khối của form "+ Tạo nhanh" đầy đủ). Có lặp mà chưa chọn ngày → hạn hôm nay 17:00. */
+  recurrence: recurrenceInputSchema.optional(),
+  remindBefore: z.enum(REMIND_BEFORE).optional(),
   idempotencyKey: z.string().max(100),
 });
 
@@ -91,9 +95,12 @@ export interface QuickCreatedTask {
  */
 export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTask> {
   const session = await requireAuth();
-  const { idempotencyKey, note, assigneeId, customerId, brandId, ...data } = parseInput(quickCreateSchema, input);
+  const { idempotencyKey, note, assigneeId, customerId, brandId, recurrence, remindBefore, ...data } = parseInput(quickCreateSchema, input);
   const split = splitQuickNote(note);
   const picId = assigneeId || session.user.id;
+  // OGS-335: việc lặp luôn có hạn (ngày đã chọn / hôm nay, 17:00) để hiện ở ô ngày trên Lịch tuần ngay từ lần tạo.
+  const repeating = !!recurrence && recurrence.kind !== "none";
+  const due = repeating ? recurringStartDue(data.deadline, vnToday()) : null;
   const created = await createTaskCore(
     session,
     {
@@ -105,7 +112,7 @@ export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTas
       ...(customerId ? { customerId } : {}),
       ...(brandId ? { brandId } : {}),
       priority: data.priority,
-      deadline: data.deadline || undefined,
+      ...(due ? { deadline: due.deadline, deadlineAt: due.deadlineAt.toISOString(), recurrence, ...(remindBefore ? { remindBefore } : {}) } : { deadline: data.deadline || undefined }),
       assigneeId: picId,
     },
     { idempotencyKey },

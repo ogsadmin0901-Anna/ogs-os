@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { addDays } from "@/lib/calendar-time";
 import {
@@ -11,6 +11,8 @@ import {
   normalizeRecurrence,
   occurrenceOn,
   periodKeyFor,
+  planRecurringCopy,
+  recurringStartDue,
   recurrenceCode,
   recurrenceEnded,
   remindAtFor,
@@ -124,16 +126,83 @@ test("Nhắc trước: hạn − khoảng; chỉ có ngày hạn → tính từ 
   assert.equal(remindAtFor(null, "15m"), null);
 });
 
-test("chép ngày: giữ khoảng hạn − ngày bắt đầu và giờ hạn", () => {
-  assert.deepEqual(copyDates({ anchor: "2027-03-01", deadline: "2027-03-03", deadlineAt: null }, "2027-03-08"), {
-    startDate: "2027-03-08",
-    deadline: "2027-03-10",
-    deadlineAt: null,
-  });
+test("chép ngày: giữ khoảng hạn − ngày bắt đầu và giờ hạn; gốc không có giờ → 17:00 (OGS-335)", () => {
+  const a = copyDates({ anchor: "2027-03-01", deadline: "2027-03-03", deadlineAt: null }, "2027-03-08");
+  assert.equal(a.startDate, "2027-03-08");
+  assert.equal(a.deadline, "2027-03-10");
+  assert.equal(a.deadlineAt?.toISOString(), "2027-03-10T10:00:00.000Z");
   const c = copyDates({ anchor: "2027-03-01", deadline: "2027-03-01", deadlineAt: new Date("2027-03-01T08:30:00Z") }, "2027-03-05");
   assert.equal(c.deadline, "2027-03-05");
   assert.equal(c.deadlineAt?.toISOString(), "2027-03-05T08:30:00.000Z");
-  assert.deepEqual(copyDates({ anchor: "2027-03-01", deadline: null, deadlineAt: null }, "2027-03-05"), { startDate: "2027-03-05", deadline: null, deadlineAt: null });
+});
+
+test("OGS-335 AC4: việc lặp cũ không có hạn → bản sao có hạn = ngày lần lặp 17:00 (giờ VN)", () => {
+  const c = copyDates({ anchor: "2027-03-01", deadline: null, deadlineAt: null }, "2027-03-05");
+  assert.equal(c.startDate, "2027-03-05");
+  assert.equal(c.deadline, "2027-03-05");
+  assert.equal(c.deadlineAt?.toISOString(), "2027-03-05T10:00:00.000Z");
+});
+
+test("OGS-335 AC1: bật lặp mà chưa chọn ngày → hạn hôm nay 17:00; có ngày → ngày đó 17:00", () => {
+  const today = recurringStartDue(undefined, "2027-03-03");
+  assert.equal(today.deadline, "2027-03-03");
+  assert.equal(today.deadlineAt.toISOString(), "2027-03-03T10:00:00.000Z");
+  assert.equal(recurringStartDue("", "2027-03-03").deadline, "2027-03-03");
+  assert.equal(recurringStartDue("abc", "2027-03-03").deadline, "2027-03-03");
+  const picked = recurringStartDue("2027-03-10", "2027-03-03");
+  assert.equal(picked.deadline, "2027-03-10");
+  assert.equal(picked.deadlineAt.toISOString(), "2027-03-10T10:00:00.000Z");
+});
+
+describe("OGS-335 — bộ sinh kỳ (planRecurringCopy)", () => {
+  const daily = rule({ kind: "daily" });
+  const origin = { id: "w1", brandId: null, startDate: null, deadline: "2027-03-01", deadlineAt: new Date("2027-03-01T10:00:00Z"), createdAt: new Date("2027-03-01T02:00:00Z") };
+  // Việc gốc tạo 2027-03-01 (T2) → đã tính kỳ đó.
+  const start = { lastPeriodKey: "2027-03-01", generatedCount: 1 };
+
+  test("AC3: sang ngày mới → 1 bản sao hạn đúng ngày đó (giờ của việc gốc)", () => {
+    const p = planRecurringCopy({ rule: daily, today: "2027-03-02", holidays: NO_HOL, origin, state: start });
+    assert.ok(p);
+    assert.equal(p.periodKey, "2027-03-02");
+    assert.equal(p.dates.startDate, "2027-03-02");
+    assert.equal(p.dates.deadline, "2027-03-02");
+    assert.equal(p.dates.deadlineAt?.toISOString(), "2027-03-02T10:00:00.000Z");
+    assert.equal(p.dedupeKey, "-|-|R:w1|2027-03-02");
+  });
+
+  test("AC5: chạy 2 lần cùng ngày → chỉ 1 bản sao; 2 lần song song → cùng khoá chống trùng", () => {
+    let state = { ...start };
+    const made: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const p = planRecurringCopy({ rule: daily, today: "2027-03-02", holidays: NO_HOL, origin, state });
+      if (!p) continue;
+      made.push(p.dedupeKey);
+      state = { lastPeriodKey: p.periodKey, generatedCount: state.generatedCount + 1 };
+    }
+    assert.deepEqual(made, ["-|-|R:w1|2027-03-02"]);
+    const x = planRecurringCopy({ rule: daily, today: "2027-03-02", holidays: NO_HOL, origin, state: start });
+    const y = planRecurringCopy({ rule: daily, today: "2027-03-02", holidays: NO_HOL, origin, state: start });
+    assert.equal(x?.dedupeKey, y?.dedupeKey);
+    // Kỳ của chính việc gốc không sinh thêm.
+    assert.equal(planRecurringCopy({ rule: daily, today: "2027-03-01", holidays: NO_HOL, origin, state: start }), null);
+  });
+
+  test("AC4: việc lặp cũ không có hạn (neo theo ngày tạo) → bản sao kỳ sau có hạn = ngày lần lặp 17:00", () => {
+    const old = { ...origin, deadline: null, deadlineAt: null };
+    const p = planRecurringCopy({ rule: daily, today: "2027-03-03", holidays: NO_HOL, origin: old, state: { lastPeriodKey: "2027-03-02", generatedCount: 2 } });
+    assert.ok(p);
+    assert.equal(p.dates.deadline, "2027-03-03");
+    assert.equal(p.dates.deadlineAt?.toISOString(), "2027-03-03T10:00:00.000Z");
+  });
+
+  test("ngày nghỉ không sinh; hết số lần không sinh; luật tuần T7 / CN giữ nguyên", () => {
+    assert.equal(planRecurringCopy({ rule: daily, today: "2027-03-06", holidays: NO_HOL, origin, state: start }), null);
+    const twice = rule({ kind: "daily", endKind: "count", endCount: 2 });
+    assert.equal(planRecurringCopy({ rule: twice, today: "2027-03-03", holidays: NO_HOL, origin, state: { lastPeriodKey: "2027-03-02", generatedCount: 2 } }), null);
+    const weekend = rule({ kind: "weekly", weekdays: [6, 7] });
+    const sat = planRecurringCopy({ rule: weekend, today: "2027-03-06", holidays: NO_HOL, origin, state: { lastPeriodKey: null, generatedCount: 0 } });
+    assert.equal(sat?.dates.deadline, "2027-03-06");
+  });
 });
 
 test("việc gốc chỉ tính 1 lần khi trùng 1 lần sinh (AC7: T2 + T6, sau 3 lần, tạo thứ Tư → đủ 3 việc vào T2 / T6)", () => {

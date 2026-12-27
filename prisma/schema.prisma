@@ -1038,6 +1038,8 @@ model Idea {
   votes     IdeaVote[]
   /// Bảng Feedback (tab Discovery của dự án): chỉ tiêu của dự án mà feedback đóng góp (EXC-2088).
   targets   IdeaTarget[]
+  /// Luồng trả lời góp ý (OGS-326) — chỉ người gửi + CEO/Admin xem được (khác bình luận: mọi thành viên space xem được).
+  threadEntries FeedbackThreadEntry[]
 
   @@index([goalId])
   @@index([status])
@@ -1048,6 +1050,28 @@ model Idea {
   @@index([projectId], map: "idea_project_id_idx")
   @@index([scoredById])
   @@map("idea")
+}
+
+/// Luồng trả lời góp ý (OGS-326): mỗi dòng là 1 trả lời (REPLY — người gửi hoặc CEO/Admin, chữ + ảnh) hoặc 1 dòng hệ thống (SYSTEM —
+/// authorId rỗng) ghi khi góp ý đổi trạng thái: event = rejected (body = lý do Không làm) | approved (body = mã việc) | done (body = mã
+/// việc) | reopened. Chỉ người gửi + CEO/Admin xem được (src/lib/feedback-thread.ts). SQL prisma/sql/2026-12-27-ogs326-feedback-thread.sql.
+model FeedbackThreadEntry {
+  id         String   @id @default(cuid(2)) @db.VarChar(30)
+  feedbackId String   @db.VarChar(30)
+  feedback   Idea     @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  authorId   String?  @db.VarChar(30)
+  author     User?    @relation("FeedbackThreadAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  kind       String   @db.VarChar(10) // "REPLY" | "SYSTEM"
+  event      String?  @db.VarChar(20)
+  /// REPLY: HTML của trình soạn thảo (có thể chứa ảnh). SYSTEM: lý do / mã việc (chữ thuần).
+  body       String?  @db.Text
+  /// Ảnh đính trong trả lời (URL R2 — lấy từ body lúc gửi).
+  images     String[] @default([])
+  createdAt  DateTime @default(now()) @db.Timestamptz()
+
+  @@index([feedbackId, createdAt])
+  @@index([authorId])
+  @@map("feedback_thread_entry")
 }
 
 // Danh sách Theme của bảng Feedback (idea.category lưu tên theme) — thêm / đổi tên / xoá ở Field settings.
@@ -2127,6 +2151,7 @@ model User {
   taskActivities     TaskActivity[]    @relation("TaskActivityUser")
   subtaskActivities  SubtaskActivity[] @relation("SubtaskActivityUser")
   ideaInsights       IdeaInsight[]     @relation("InsightAuthor")
+  feedbackThreadEntries FeedbackThreadEntry[] @relation("FeedbackThreadAuthor")
 
   // CRM
   leadDealItems WorkItem[] @relation("WorkItemLeadBy") // deal mình mang lead về

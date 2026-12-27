@@ -3317,7 +3317,13 @@
         "ascending": "Tăng dần",
         "descending": "Giảm dần",
         "showAll": "Hiện tất cả",
-        "viecChuaCoMa": "Việc chưa có mã"
+        "viecChuaCoMa": "Việc chưa có mã",
+        "khongLamTieuDe": "Không làm góp ý này?",
+        "khongLamMoTa": "Lý do sẽ được ghi vào luồng trả lời và gửi tới người gửi góp ý.",
+        "khongLamXacNhan": "Không làm",
+        "khongLamLyDo": "Lý do không làm",
+        "khongLamLyDoGoiY": "Vd: Đã có tính năng tương tự ở trang Báo cáo",
+        "khongLamThieuLyDo": "Nhập lý do không làm"
       },
       "feedbackPoScore": {
         "agentPOCham": "Agent PO chấm · {value}",
@@ -3491,6 +3497,33 @@
         "noDescription": "Không có mô tả",
         "openOnBoard": "Mở trên bảng Khám phá",
         "markSeenFailed": "Chưa đánh dấu đã xem được, thử lại"
+      },
+      "feedbackThread": {
+        "heading": "Trao đổi với người gửi",
+        "headingMine": "Trao đổi với Quản trị góp ý",
+        "loading": "Đang tải trả lời…",
+        "loadFailed": "Chưa tải được trả lời",
+        "empty": "Chưa có trả lời",
+        "systemLabel": "Hệ thống",
+        "system": {
+          "rejected": "Góp ý “{title}” không làm: {reason}",
+          "approved": "Đã nhận, đang làm — {code}",
+          "approvedNoCode": "Đã nhận, đang làm",
+          "done": "Đã xong — {code}",
+          "doneNoCode": "Đã xong",
+          "reopened": "Việc mở lại, góp ý quay về Đang xử lý"
+        },
+        "unknownAuthor": "Người dùng",
+        "roleSender": "Người gửi",
+        "roleAdmin": "Quản trị",
+        "composerLabel": "Viết trả lời",
+        "placeholder": "Viết trả lời… (dán hoặc kéo thả ảnh vào đây)",
+        "waitUpload": "Chờ ảnh tải lên xong",
+        "emptyHint": "Nhập nội dung hoặc đính ảnh",
+        "sending": "Đang gửi…",
+        "uploading": "Đang tải ảnh…",
+        "send": "Gửi",
+        "sendFailed": "Gửi chưa được, thử lại"
       }
     },
     "filters": {
@@ -6912,6 +6945,9 @@
         "denNgay": "Đến ngày",
         "soLanLap": "Số lần",
         "ghiChu": "Mỗi kỳ sinh một việc mới cùng nội dung, không sinh trùng khi tạo tay cùng kỳ. Người phụ trách nghỉ thì dừng kỳ sau.",
+        "xong": "Xong",
+        "hanLap": "Hạn 17:00 ngày đã chọn — chưa chọn ngày thì bắt đầu từ hôm nay. Mỗi lần lặp hiện đúng ngày của nó trên Lịch và Việc của tôi.",
+        "chuaDu": "Lặp lại: còn ô chưa nhập (thứ trong tuần, số lần hoặc ngày kết thúc)",
         "kind": {
           "none": "Không lặp lại",
           "daily": "Hằng ngày",
