@@ -20,6 +20,7 @@ import {
   skipComment,
   sourceStepId,
 } from "@/lib/agent/workflow-flow-model";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 
 // POST /api/agent/v1/tasks/KEY-12/advance { from, step? } — bot báo "xong bước", OS tự tính bước kế theo quy trình hiệu lực của việc
 // (docs/superpowers/specs/2026-11-20-workflow-flexible-steps-design.md mục 5). Dùng cho: Dev giao code (từ ai:dang-code), bot kiểm Đạt
@@ -94,6 +95,8 @@ export async function advanceTask(session: AuthzSession, code: string, body: Rec
     const done = await applyBotTransition(tx, ref, botId, { from: current, to: target.state, pointer, nextPointer, skipText });
     return { from: current, to: target.state, step: target.step ? stepRef(target.step) : null, ...done };
   });
+  // OGS-326: việc tạo từ góp ý vừa Xong → luồng trả lời góp ý + báo người gửi (sau khi lưu; gọi lặp an toàn).
+  if (ref.kind === "workItem" && result.to === AI_STATES.DONE) await syncFeedbackThreadForWorkItems([ref.id], botId);
   await notifyAfterTransition(ref, botId, code, result.from, result.to);
   return { code, ...result };
 }

@@ -7,12 +7,10 @@ import { syncWorkReminders } from "@/lib/work-reminder";
 import { holidaySetOf, type HolidaySet } from "@/lib/recurrence/work-calendar-model";
 import {
   anchorOf,
-  copyDates,
   dedupeKey,
-  occurrenceOn,
   originPeriodKey,
+  planRecurringCopy,
   recurrenceCode,
-  recurrenceEnded,
   remindAtFor,
   remindReference,
   type CustomUnit,
@@ -352,11 +350,23 @@ export async function generateRecurringTasks(now: Date = new Date(), opts: { ori
     const origin = row.workItem;
     if (!rule || !origin?.spaceId || origin.status === "CANCELLED") continue;
     if (origin.assignee && (origin.assignee.locked || origin.assignee.accountStatus === "LOCKED")) continue;
-    const anchor = anchorOf({ startDate: ymdOfDate(origin.startDate), deadline: ymdOfDate(origin.deadline), createdAt: origin.createdAt });
-    const occ = occurrenceOn(rule, today, anchor, holidays);
-    if (!occ || occ.periodKey === row.lastPeriodKey) continue;
-    if (recurrenceEnded(rule, { day: occ.day, generatedCount: row.generatedCount })) continue;
-    const dates = copyDates({ anchor, deadline: ymdOfDate(origin.deadline), deadlineAt: origin.deadlineAt }, occ.day);
+    // OGS-335: luật thuần planRecurringCopy — bản sao luôn có hạn (ngày của kỳ, giờ của việc gốc / 17:00), kỳ đã sinh → không sinh lại.
+    const plan = planRecurringCopy({
+      rule,
+      today,
+      holidays,
+      origin: {
+        id: origin.id,
+        brandId: origin.brandId,
+        startDate: ymdOfDate(origin.startDate),
+        deadline: ymdOfDate(origin.deadline),
+        deadlineAt: origin.deadlineAt,
+        createdAt: origin.createdAt,
+      },
+      state: { lastPeriodKey: row.lastPeriodKey, generatedCount: row.generatedCount },
+    });
+    if (!plan) continue;
+    const { dates, periodKey } = plan;
     const remindAt = remindAtOf(row.remindBefore, dates);
     const remindTo = origin.assigneeId ?? origin.reporterId;
     try {
@@ -391,20 +401,20 @@ export async function generateRecurringTasks(now: Date = new Date(), opts: { ori
             deadlineAt: dates.deadlineAt,
             remindAt,
             remindUserIds: remindTo ? [remindTo] : [],
-            dedupeKey: dedupeKey({ brandId: origin.brandId, platform: null, code: recurrenceCode(origin.id), period: occ.periodKey }),
+            dedupeKey: plan.dedupeKey,
           },
           {
             customerIds: origin.crmCustomerLinks.map((l) => l.customerId),
             subtasks: origin.subtasks.map((s) => ({ title: s.title, assigneeId: s.assigneeId, managerId: s.managerId, deadline: dates.deadline })),
           },
         );
-        await tx.taskRecurrence.update({ where: { id: row.id }, data: { lastPeriodKey: occ.periodKey, generatedCount: { increment: 1 } } });
+        await tx.taskRecurrence.update({ where: { id: row.id }, data: { lastPeriodKey: periodKey, generatedCount: { increment: 1 } } });
       });
       result.created++;
     } catch (err) {
       if (!isUniqueViolation(err)) throw err;
       // Kỳ này đã có việc (lần quét khác vừa sinh / tạo tay cùng kỳ) → ghi nhận kỳ, không báo lỗi.
-      await db.taskRecurrence.updateMany({ where: { id: row.id, generatedCount: row.generatedCount }, data: { lastPeriodKey: occ.periodKey } });
+      await db.taskRecurrence.updateMany({ where: { id: row.id, generatedCount: row.generatedCount }, data: { lastPeriodKey: periodKey } });
       result.skipped++;
     }
   }

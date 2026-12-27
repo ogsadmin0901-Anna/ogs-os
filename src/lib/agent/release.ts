@@ -8,6 +8,7 @@ import { lockRef, logActivity, readAiState } from "@/lib/agent/task-ref";
 import { assigneeBotOf, finishAiDone } from "@/lib/agent/tasks";
 import { RELEASE_FIELD, doneAfterRelease, releasedHistoryText, type ReleaseSource } from "@/lib/agent/release-model";
 import { isClosedStatus } from "@/lib/work-item-status";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 
 // Phát hành 1 repo lên production (docs/superpowers/specs/2026-11-20-work-stage-release-design.md mục 4.2): ghi repo_release, đánh dấu
 // mọi lần gộp repo đó có mergedAt ≤ mốc là đã phát hành, rồi việc nào đã ở ai:xong + phát hành hết → DONE + lịch sử + 1 thông báo cho người
@@ -136,6 +137,8 @@ export async function releaseRepo(req: ReleaseRequest): Promise<ReleaseOutcome> 
       if (result === "done") {
         done.push(code ?? item.id);
         await notifyReleased(item.id, code, req);
+        // OGS-326: việc tạo từ góp ý phát hành → Done → góp ý Đã xong, luồng trả lời + báo người gửi.
+        await syncFeedbackThreadForWorkItems([item.id], actorId);
       } else if (result === "waiting") {
         waiting.push(code ?? item.id);
       }

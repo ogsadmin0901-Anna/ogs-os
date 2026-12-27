@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { QuickCreateExtraSection } from "@/components/quick-create/quick-create-extra-fields";
 import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInput, type QuickCreateExtra } from "@/lib/quick-create-extra";
+import { EMPTY_RECURRENCE, recurrenceDraftBlocked, recurrenceInputOf, type RecurrenceDraft } from "@/components/quick-create/quick-create-recurrence-fields";
+import { QuickRecurrenceChip } from "@/components/quick-create/quick-recurrence-picker";
 import { NO_VALUE, PersonSelect } from "../project-fields";
 import { FOCUS, INPUT, SECONDARY_BUTTON, SUBMIT_BUTTON } from "../project-ui";
 import { useProjectAction } from "../use-project-action";
@@ -19,6 +21,7 @@ import { useTranslations } from "next-intl";
 
 // Dòng "Thêm việc" cuối mỗi epic: tên, loại, người làm, hạn (+ mục "Thêm thông tin" như hộp Tạo nhanh — OGS-84) → việc mới là con của epic này, gắn sản phẩm của dự án. Dùng ở trang
 // dự án và ở dòng dự án đang mở trên danh sách Projects (TaskEditedContext → nạp lại việc của dòng).
+// OGS-335: nút "Lặp lại" cạnh ô Hạn (cùng nút của Quick Add) — có lặp mà chưa chọn hạn → máy chủ đặt hạn hôm nay 17:00.
 
 /** Đủ để thêm việc: id dự án, loại việc chọn được, người giao được. */
 export type QuickAddSource = Pick<ProjectDetail, "id" | "taskTypes" | "members">;
@@ -36,7 +39,8 @@ export function TaskQuickAdd({ detail, group, defaultOpen = false }: { detail: Q
   const [assigneeId, setAssigneeId] = useState(NO_VALUE);
   const [deadline, setDeadline] = useState("");
   const [extra, setExtra] = useState<QuickCreateExtra>(EMPTY_QUICK_CREATE_EXTRA);
-  const blocked = quickCreateExtraBlocked(extra);
+  const [recurrence, setRecurrence] = useState<RecurrenceDraft>(EMPTY_RECURRENCE);
+  const blocked = quickCreateExtraBlocked(extra) || recurrenceDraftBlocked(recurrence);
 
   if (!open) {
     return (
@@ -59,6 +63,7 @@ export function TaskQuickAdd({ detail, group, defaultOpen = false }: { detail: Q
   const add = async () => {
     const name = title.trim();
     if (!name || busy || blocked) return;
+    const recurrenceInput = recurrenceInputOf(recurrence);
     const ok = await run(
       () =>
         addProjectTask({
@@ -70,6 +75,7 @@ export function TaskQuickAdd({ detail, group, defaultOpen = false }: { detail: Q
           deadline: deadline || null,
           // Dòng đã có ô Hạn riêng → mục Thêm thông tin ẩn ô Hạn.
           ...quickCreateExtraInput(extra, { withDeadline: false }),
+          ...(recurrenceInput ? { recurrence: recurrenceInput, remindBefore: recurrence.remindBefore } : {}),
         }),
       { ok: tr("daThemViec"), fail: tr("khongThemDuocViec") },
     );
@@ -78,6 +84,7 @@ export function TaskQuickAdd({ detail, group, defaultOpen = false }: { detail: Q
       // Giữ loại / người làm / hạn để thêm liền nhiều việc giống nhau; thông tin thêm (link, người duyệt…) là của từng việc → xoá.
       setTitle("");
       setExtra(EMPTY_QUICK_CREATE_EXTRA);
+      setRecurrence(EMPTY_RECURRENCE);
       titleRef.current?.focus();
     }
   };
@@ -128,6 +135,14 @@ export function TaskQuickAdd({ detail, group, defaultOpen = false }: { detail: Q
         value={deadline}
         onChange={(e) => setDeadline(e.target.value)}
         className={cn(INPUT, "w-[calc(50%-4px)] tabular-nums sm:w-36")}
+      />
+      <QuickRecurrenceChip
+        value={recurrence}
+        onChange={setRecurrence}
+        disabled={busy}
+        className="inline-flex h-9 max-w-[200px] shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60"
+        idleClassName="border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+        activeClassName="border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100"
       />
       <div className="ml-auto flex gap-2">
         <button type="button" onClick={() => setOpen(false)} disabled={busy} className={cn(SECONDARY_BUTTON, "h-8 px-3")}>

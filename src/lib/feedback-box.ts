@@ -37,7 +37,7 @@ export async function isFeedbackAdmin(session: AuthzSession): Promise<boolean> {
 }
 
 /** Mọi CEO/Admin là người thật, chưa khoá (bot / tài khoản hệ thống không nhận thông báo). */
-async function feedbackAdminIds(): Promise<string[]> {
+export async function feedbackAdminIds(): Promise<string[]> {
   const rows = await db.user.findMany({
     where: {
       locked: false,

@@ -77,6 +77,7 @@ import { claimBlockReason } from "@/lib/agent/dev-takeover-model";
 import { checklistSync, isWorkingState, stateMismatch, workStatusAfter } from "@/lib/agent/subtask-transition-model";
 import { OPEN_STATUS, isClosedStatus } from "@/lib/work-item-status";
 import { normalizeTaskCode } from "@/lib/work-item-task-code";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 
 // Đọc / đổi trạng thái task cho agent. Mọi truy vấn đi qua readableWorkItemWhere + assertWorkItemAccess (quyền như người thật).
 
@@ -671,6 +672,8 @@ export async function transitionTask(session: AuthzSession, code: string, input:
     const done = await applyBotTransition(tx, ref, botId, { from: current, to, pointer, nextPointer, skipText });
     return { from: current, to, step: step && stepRef(step), ...done };
   });
+  // OGS-326: việc tạo từ góp ý vừa Xong → luồng trả lời góp ý + báo người gửi (sau khi lưu; gọi lặp an toàn).
+  if (ref.kind === "workItem" && result.to === AI_STATES.DONE) await syncFeedbackThreadForWorkItems([ref.id], botId);
   await notifyAfterTransition(ref, botId, code, result.from, result.to);
   return { code, ...result };
 }
