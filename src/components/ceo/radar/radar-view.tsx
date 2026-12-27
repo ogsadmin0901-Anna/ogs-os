@@ -75,18 +75,18 @@ function SyncCard({ view }: { view: RadarView }) {
         </span>
         <span className="text-[12px] text-[#9fb8a3]">{view.updatedAt ? t("updatedAt", { time: f.dateTime(view.updatedAt) }) : t("neverSaved")}</span>
       </div>
-      <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 min-[420px]:grid-cols-3">
-        <div className="flex items-baseline justify-between gap-2 min-[420px]:block">
+      <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-3">
+        <div className="flex items-baseline justify-between gap-2 sm:block">
           <dt className="text-[12px] text-[#9fb8a3]">{t("scenarioClients")}</dt>
-          <dd className="text-right text-[15px] font-semibold tabular-nums text-[#e6f2df] min-[420px]:text-left">{f.num(view.summary.targetClientTotal)}</dd>
+          <dd className="text-right text-[15px] font-semibold tabular-nums text-[#e6f2df] sm:text-left">{f.num(view.summary.targetClientTotal)}</dd>
         </div>
-        <div className="flex items-baseline justify-between gap-2 min-[420px]:block">
+        <div className="flex items-baseline justify-between gap-2 sm:block">
           <dt className="text-[12px] text-[#9fb8a3]">{t("cashflowClients")}</dt>
-          <dd className="text-right text-[15px] font-semibold tabular-nums text-[#e6f2df] min-[420px]:text-left">{f.num(view.clients.cashflowClients)}</dd>
+          <dd className="text-right text-[15px] font-semibold tabular-nums text-[#e6f2df] sm:text-left">{f.num(view.clients.cashflowClients)}</dd>
         </div>
-        <div className="flex items-baseline justify-between gap-2 min-[420px]:block">
+        <div className="flex items-baseline justify-between gap-2 sm:block">
           <dt className="text-[12px] text-[#9fb8a3]">{t("totalIn")}</dt>
-          <dd className="whitespace-nowrap text-right text-[15px] font-semibold tabular-nums text-[#c5f27a] min-[420px]:text-left">{f.money(view.performance.total)}</dd>
+          <dd className="whitespace-nowrap text-right text-[15px] font-semibold tabular-nums text-[#c5f27a] sm:text-left">{f.money(view.performance.total)}</dd>
         </div>
       </dl>
     </section>
@@ -107,7 +107,7 @@ export function RadarBodySkeleton({ label }: { label: string }) {
           <div key={i} className="h-44 animate-pulse rounded-xl bg-[#1f3024]" />
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[431px]:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="h-28 animate-pulse rounded-xl bg-[#1f3024]" />
         ))}

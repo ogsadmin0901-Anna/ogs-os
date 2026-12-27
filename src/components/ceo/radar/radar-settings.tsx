@@ -9,7 +9,6 @@ import {
   RADAR_ROLE_KEYS,
   RADAR_YEARS,
   settingsInputOf,
-  stableJson,
   type RadarInsurance,
   type RadarRoleKey,
   type RadarSettingsInput,
@@ -17,6 +16,7 @@ import {
 } from "@/lib/ceo/radar-model";
 import { RADAR_CARD, RadarCollapsible } from "@/components/ceo/radar/radar-ui";
 import { SliderField } from "@/components/ceo/radar/radar-slider-field";
+import { nextEffectiveFrom, radarSettingsDirty, withInsurance, withMapping, withPatch, withTarget } from "@/components/ceo/radar/radar-settings-model";
 
 // Mục "Cài đặt Radar" ngay trên màn (OGS-303): target từng năm, biên LN mục tiêu, budget nhân sự %, ngưỡng Tier, tham số BH / trần /
 // công đoàn / tháng 13 (+ nguồn, ngày hiệu lực), ghép vai Radar với Cấp bậc / Chức danh HR. Mọi thông số số có thanh kéo + ô nhập.
@@ -34,23 +34,19 @@ const BILLION = 1_000_000_000;
 
 export function RadarSettingsPanel({ view, onSaved, onReload }: { view: RadarView; onSaved: () => void; onReload: () => void }) {
   const t = useTranslations("components.ceo.radar.settings");
-  const initial = settingsInputOf(view.settings);
+  // Bản đã lưu: lấy từ màn; Lưu xong thì là bản vừa gửi (cờ "chưa lưu" tắt ngay, không đợi tải lại màn).
+  const [justSaved, setJustSaved] = useState<RadarSettingsInput | null>(null);
+  const initial = justSaved ?? settingsInputOf(view.settings);
   const [draft, setDraft] = useState<RadarSettingsInput>(initial);
   const [state, setState] = useState<SaveState>({ kind: "idle" });
-  const dirty = stableJson(draft) !== stableJson(initial);
+  // OGS-308: so sau chuẩn hoá, chỉ thông số sửa được (radar-settings-model.ts) — mở màn chưa chạm gì thì không "chưa lưu".
+  const dirty = radarSettingsDirty(initial, draft);
   const saving = state.kind === "saving";
 
-  const patch = (p: Partial<RadarSettingsInput>) => setDraft((d) => ({ ...d, ...p }));
-  const patchIns = (p: Partial<RadarInsurance>) => setDraft((d) => ({ ...d, insurance: { ...d.insurance, ...p } }));
-  const setTarget = (year: number, v: number | null) =>
-    setDraft((d) => {
-      const targets = { ...d.targets };
-      if (v === null || v <= 0) delete targets[String(year)];
-      else targets[String(year)] = v;
-      return { ...d, targets };
-    });
-  const setMapping = (role: RadarRoleKey, field: "levelId" | "jobTitleId", v: string) =>
-    setDraft((d) => ({ ...d, roleMapping: { ...d.roleMapping, [role]: { ...d.roleMapping[role], [field]: v || null } } }));
+  const patch = (p: Partial<RadarSettingsInput>) => setDraft((d) => withPatch(d, p));
+  const patchIns = (p: Partial<RadarInsurance>) => setDraft((d) => withInsurance(d, p));
+  const setTarget = (year: number, v: number | null) => setDraft((d) => withTarget(d, year, v));
+  const setMapping = (role: RadarRoleKey, field: "levelId" | "jobTitleId", v: string) => setDraft((d) => withMapping(d, role, field, v));
 
   async function save() {
     if (saving || !dirty) return;
@@ -66,6 +62,7 @@ export function RadarSettingsPanel({ view, onSaved, onReload }: { view: RadarVie
         body: JSON.stringify({ ...draft, version: view.settings.version }),
       });
       if (res.ok) {
+        setJustSaved(draft);
         setState({ kind: "idle" });
         toast.success(t("saved"));
         onSaved();
@@ -117,7 +114,7 @@ export function RadarSettingsPanel({ view, onSaved, onReload }: { view: RadarVie
               max={BILLION}
               step={5_000_000}
               value={draft.tierThresholds.A}
-              onChange={(v) => patch({ tierThresholds: { ...draft.tierThresholds, A: v ?? 0 } })}
+              onChange={(v) => setDraft((d) => withPatch(d, { tierThresholds: { ...d.tierThresholds, A: v ?? 0 } }))}
             />
             <SliderField
               label={t("tierB")}
@@ -126,7 +123,7 @@ export function RadarSettingsPanel({ view, onSaved, onReload }: { view: RadarVie
               max={BILLION}
               step={5_000_000}
               value={draft.tierThresholds.B}
-              onChange={(v) => patch({ tierThresholds: { ...draft.tierThresholds, B: v ?? 0 } })}
+              onChange={(v) => setDraft((d) => withPatch(d, { tierThresholds: { ...d.tierThresholds, B: v ?? 0 } }))}
             />
           </div>
         </div>
@@ -145,6 +142,7 @@ export function RadarSettingsPanel({ view, onSaved, onReload }: { view: RadarVie
               <span className="mb-1 block text-[12px] font-medium text-[#b9cdb9]">{t("source")}</span>
               <input
                 type="text"
+                autoComplete="off"
                 value={ins.source}
                 maxLength={300}
                 onChange={(e) => patchIns({ source: e.target.value })}
@@ -155,7 +153,7 @@ export function RadarSettingsPanel({ view, onSaved, onReload }: { view: RadarVie
               <span className="mb-1 block text-[12px] font-medium text-[#b9cdb9]">{t("effectiveFrom")}</span>
               <DmyDatePicker
                 value={ins.effectiveFrom}
-                onChange={(v) => patchIns({ effectiveFrom: v || ins.effectiveFrom })}
+                onChange={(v) => patchIns({ effectiveFrom: nextEffectiveFrom(ins.effectiveFrom, v) })}
                 placeholder={t("datePlaceholder")}
                 clearLabel={t("clearDate")}
               />

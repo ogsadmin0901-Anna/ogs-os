@@ -3,7 +3,7 @@
 import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { RadarClientStats, RadarPerformance, RadarScenarioResult } from "@/lib/ceo/radar-model";
-import { GrossTag, MoneyRow, RADAR_COLOR, RadarCard, useRadarFormat } from "@/components/ceo/radar/radar-ui";
+import { FitMoney, GrossTag, MoneyRow, RADAR_COLOR, RadarCard, useRadarFormat } from "@/components/ceo/radar/radar-ui";
 
 // Khối Performance + Target Client của CEO Radar (OGS-303 — mockup Anna). Tiền gồm VAT, PIT; Dự thu tách dòng Cọc; % so target N/A khi
 // chưa có target.
@@ -19,12 +19,12 @@ export function RadarPerformanceCard({ p, label, undatedInvoices }: { p: RadarPe
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="min-w-0">
           <p className="text-[12px] text-[#9fb8a3]">{t("targetRevenue")}</p>
-          <p className="mt-0.5 whitespace-nowrap text-[22px] font-bold tabular-nums text-[#f1f8ec] sm:text-[26px]">{f.money(p.target)}</p>
+          <FitMoney value={f.money(p.target)} className="mt-0.5 text-[#f1f8ec] [--fit-max:22px] sm:[--fit-max:26px]" />
           <p className="text-[12px] text-[#9fb8a3]">{p.target === null ? t("noTarget") : t("targetOf", { label })}</p>
         </div>
         <div className="min-w-0 sm:text-right">
           <p className="text-[12px] text-[#9fb8a3]">{t("totalIn", { label })}</p>
-          <p className="mt-0.5 whitespace-nowrap text-[22px] font-bold tabular-nums text-[#c5f27a] sm:text-[26px]">{f.money(p.total)}</p>
+          <FitMoney value={f.money(p.total)} className="mt-0.5 text-[#c5f27a] [--fit-max:22px] sm:[--fit-max:26px]" />
           <p className="text-[12px] text-[#9fb8a3]">{t("ofTarget", { pct: f.pct(p.totalPct) })}</p>
         </div>
       </div>
@@ -56,7 +56,7 @@ export function RadarPerformanceCard({ p, label, undatedInvoices }: { p: RadarPe
 
       <div className="mt-3">
         <p className="mb-1 text-[12px] font-medium text-[#9fb8a3]">{t("agingTitle")}</p>
-        <ul className="grid grid-cols-1 gap-x-4 min-[420px]:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-x-4 min-[431px]:grid-cols-2">
           {p.aging.map((a) => (
             <li key={a.key}>
               <MoneyRow label={t(`aging.${a.key}`)} value={f.money(a.total)} />
@@ -65,7 +65,7 @@ export function RadarPerformanceCard({ p, label, undatedInvoices }: { p: RadarPe
         </ul>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-3 min-[431px]:grid-cols-2">
         {p.years.map((y) => (
           <div key={y.year} className="rounded-lg bg-[#182a1d] p-3">
             <p className="text-[12px] font-semibold text-[#c5f27a]">{t("actualYear", { year: y.year })}</p>
