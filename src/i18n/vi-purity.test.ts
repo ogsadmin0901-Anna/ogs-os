@@ -50,6 +50,12 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.myTasks.workV3.kanban.canDuyet",
   "components.myTasks.workV3.kanban.canDuyetGoiY",
   "serverErrors.kanbanViecCanDuyet",
+  // OGS-339: tên thẻ KPI / biểu đồ tab CEO Radar đúng nguyên văn người giao + spec PO (28/12) — "Profit Margin", "Staff Cost/Revenue",
+  // "Revenue Target vs Actual theo tháng", "Client Mix theo Tier".
+  "components.ceo.radar.dash.margin.title",
+  "components.ceo.radar.dash.staff.title",
+  "components.ceo.radar.dash.charts.revenue",
+  "components.ceo.radar.dash.charts.tierMix",
   // OGS-307: tên 4 khối tab Tất cả đúng nguyên văn người giao + spec PO (Anna 27/12) — "FIN", "Client", "People", "OS".
   "components.myTasks.myWorkBlocks.khoi.client",
   "components.myTasks.myWorkBlocks.khoi.people",

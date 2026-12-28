@@ -2,15 +2,18 @@ import { canHaveCeoGroup, countsAsRevenue, type CeoGroup } from "@/lib/finance/f
 import { pnlLineOfExpense } from "@/lib/finance/pnl-model";
 import {
   RADAR_SCENARIO_KINDS,
+  computeScenario,
   grossAmount,
   periodRange,
   ratioPct,
   stableJson,
   type RadarCashItem,
+  type RadarMonthly,
   type RadarPeriod,
   type RadarScenarioInputs,
   type RadarScenarioKind,
   type RadarScenarioResult,
+  type RadarSettings,
   type RadarTier,
   type RadarView,
 } from "@/lib/ceo/radar-model";
@@ -57,6 +60,28 @@ export interface PlanScenario {
 
 /** Mô phỏng 01 = Base, 02 = Conservative, 03 = Growth. */
 export const PLAN_SCENARIO_NO: Record<RadarScenarioKind, string> = { BASE: "01", CONSERVATIVE: "02", GROWTH: "03" };
+
+/**
+ * Kịch bản đang áp dụng khi mở tab 1 (chưa bấm / kéo gì) — OGS-339: tab 2 «CEO Radar» lấy đúng kịch bản này, bản ĐÃ LƯU, để số khớp tab 1.
+ * Đổi kịch bản mặc định của tab 1 → tab 2 đổi theo (cùng hằng số).
+ */
+export const PLAN_DEFAULT_SCENARIO: RadarScenarioKind = "BASE";
+
+/** Target năm (Cài đặt Radar) của năm kịch bản; chưa đặt → null. */
+export const planYearTarget = (targets: Readonly<Record<string, number>>, year: number): number | null =>
+  typeof targets[String(year)] === "number" ? targets[String(year)] : null;
+
+/**
+ * Kết quả 1 kịch bản trên tab 1 / tab 2 (OGS-339 — 1 hàm cho cả 2 tab): computeScenario với BH + target năm của Cài đặt Radar.
+ * Tab 1 truyền bản đang kéo; tab 2 truyền bản đã lưu của PLAN_DEFAULT_SCENARIO.
+ */
+export function planScenarioResult(
+  inputs: RadarScenarioInputs,
+  settings: { insurance: RadarSettings["insurance"]; targets: Readonly<Record<string, number>> },
+  year: number,
+): RadarScenarioResult {
+  return computeScenario(inputs, settings.insurance, planYearTarget(settings.targets, year));
+}
 
 /**
  * 3 kịch bản của năm từ các dòng đã lưu. Kịch bản chưa lưu → lấy thông số Base (version 0) để CEO chỉnh rồi lưu thành kịch bản riêng.
@@ -106,10 +131,14 @@ export interface PlanActualFacts {
   expenses: readonly PlanExpenseFact[];
   /** Nhóm CEO đã có ít nhất 1 Sub-category Payroll được gán. */
   assignedGroups: readonly CeoGroup[];
+  /** Doanh thu theo tháng "YYYY-MM" (cộng lại = revenue — revenueOfDays). Thiếu → {}. */
+  revenueByMonth?: Readonly<Record<string, number>>;
 }
 
 export interface PlanActuals {
   revenue: number;
+  /** Doanh thu Dịch vụ gồm VAT theo tháng "YYYY-MM" (tháng không có → không có khoá). OGS-339: biểu đồ tab 2. */
+  revenueByMonth: Record<string, number>;
   /** null = chưa có Sub-category nào gán Lương → "Chưa có dữ liệu". */
   salary: number | null;
   insurance: number | null;
@@ -132,6 +161,41 @@ export function revenueGrossOf(groups: readonly { amountExVat: number; vatRate: 
   return groups.reduce((sum, g) => sum + grossAmount(g.amountExVat, g.vatRate), 0);
 }
 
+/** Gộp tiền trước VAT theo mức VAT% (để quy gồm VAT 1 lần mỗi mức — như revenueGrossOf). */
+function sumByVat(rows: readonly { amountExVat: number; vatRate: number }[]): { amountExVat: number; vatRate: number }[] {
+  const m = new Map<number, number>();
+  for (const r of rows) m.set(r.vatRate, (m.get(r.vatRate) ?? 0) + r.amountExVat);
+  return [...m.entries()].map(([vatRate, amountExVat]) => ({ amountExVat, vatRate }));
+}
+
+/**
+ * Doanh thu Dịch vụ gồm VAT của kỳ + từng tháng (OGS-339 — biểu đồ Revenue Target vs Actual của tab 2) từ các nhóm (ngày hoá đơn, VAT%)
+ * máy chủ đọc. Tổng = ĐÚNG cách tính khối D trước đây (gộp theo VAT% rồi quy gồm VAT — revenueGrossOf). Từng tháng quy gồm VAT riêng nên
+ * có thể lệch vài đồng do làm tròn → phần lệch dồn vào tháng cuối có doanh thu để cộng các tháng = đúng tổng.
+ */
+export function revenueOfDays(rows: readonly { date: string | null; amountExVat: number; vatRate: number }[]): {
+  total: number;
+  byMonth: Record<string, number>;
+} {
+  const total = revenueGrossOf(sumByVat(rows));
+  const perMonth = new Map<string, { amountExVat: number; vatRate: number }[]>();
+  for (const r of rows) {
+    if (!r.date) continue;
+    const ym = r.date.slice(0, 7);
+    const list = perMonth.get(ym) ?? [];
+    list.push(r);
+    perMonth.set(ym, list);
+  }
+  const byMonth: Record<string, number> = {};
+  for (const [ym, list] of [...perMonth.entries()].sort(([a], [b]) => a.localeCompare(b))) byMonth[ym] = revenueGrossOf(sumByVat(list));
+  const months = Object.keys(byMonth);
+  if (months.length) {
+    const residual = total - months.reduce((s, ym) => s + byMonth[ym], 0);
+    byMonth[months[months.length - 1]] += residual;
+  }
+  return { total, byMonth };
+}
+
 /** Actual gồm VAT (cùng cơ sở với Budget). Lương / Bảo hiểm luôn trước VAT. */
 export function planActualsOf(f: PlanActualFacts): PlanActuals {
   const assigned = new Set(f.assignedGroups);
@@ -149,6 +213,7 @@ export function planActualsOf(f: PlanActualFacts): PlanActuals {
   const expenseTotal = salary + insurance + direct + other;
   return {
     revenue: f.revenue,
+    revenueByMonth: { ...(f.revenueByMonth ?? {}) },
     salary: assigned.has("SALARY") ? salary : null,
     insurance: assigned.has("INSURANCE") ? insurance : null,
     direct,
@@ -369,4 +434,9 @@ export interface PlanView {
   actuals: PlanActuals | null;
   /** null = không đọc được Finance (khối E báo lỗi). */
   cashflow: ClientCashflow | null;
+  /**
+   * OGS-339 (biểu đồ Tiến độ thu tiền của tab 2): Đã thu / Dự thu tiếp theo tháng — CÙNG khoản thu Dịch vụ của khối E (buildMonthly chỉ
+   * khoản Dịch vụ) nên cộng lại = Đã thu / Dự thu tiếp của E. null khi E báo lỗi.
+   */
+  cashMonthly: RadarMonthly | null;
 }

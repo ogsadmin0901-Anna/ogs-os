@@ -408,12 +408,13 @@ test("AC1: 4 API Radar gọi cổng quyền CEO Radar trước mọi lần đọ
 
 test("AC1 / OGS-337: tab CEO Radar kiểm quyền CEO Radar trước khi nạp số; không phải CEO → màn Không có quyền", () => {
   const page = read("src/app/(dashboard)/ceo/page.tsx");
-  assert.match(page, /<CeoRadarTab session=\{session\} period=\{period\} \/>/);
+  assert.match(page, /<CeoRadarTab session=\{session\} period=\{period\} approvals=\{approvals\} \/>/);
   assert.doesNotMatch(page, /<CeoGoalsTab /);
   const tab = read("src/components/ceo/radar/ceo-radar-tab.tsx");
   const gate = tab.indexOf("await canUseCeoRadar(session)");
   assert.ok(gate > 0);
-  assert.ok(tab.indexOf("loadRadarView(") > gate, "nạp số sau cổng quyền");
+  // OGS-339: tab 2 nạp số bằng loadRadarDashboard (đúng dữ liệu tab 1).
+  assert.ok(tab.indexOf("loadRadarDashboard(") > gate, "nạp số sau cổng quyền");
   assert.match(tab, /<NoAccessScreen \/>/);
 });
 

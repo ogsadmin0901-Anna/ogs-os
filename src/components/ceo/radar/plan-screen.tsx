@@ -3,21 +3,23 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { RADAR_SCENARIO_KINDS, radarPeriodQuery, type RadarScenarioInputs, type RadarScenarioKind, type RadarScenarioResult } from "@/lib/ceo/radar-model";
 import {
-  RADAR_SCENARIO_KINDS,
-  computeScenario,
-  radarPeriodQuery,
-  type RadarScenarioInputs,
-  type RadarScenarioKind,
-  type RadarScenarioResult,
-} from "@/lib/ceo/radar-model";
-import { PLAN_SCENARIO_NO, buildPlanPnl, scenarioDirty, type PlanScenario, type PlanView } from "@/lib/ceo/radar-plan-model";
+  PLAN_DEFAULT_SCENARIO,
+  PLAN_SCENARIO_NO,
+  buildPlanPnl,
+  planScenarioResult,
+  scenarioDirty,
+  type PlanScenario,
+  type PlanView,
+} from "@/lib/ceo/radar-plan-model";
 import { newRequestId } from "@/lib/finance/request-id";
 import { RADAR_CARD, RadarCollapsible, useRadarFormat } from "@/components/ceo/radar/radar-ui";
 import { usePeriodLabel } from "@/components/ceo/radar/radar-view";
 import { PlanCommissionBlock, PlanHeadcountBlock, PlanRevenueBlock } from "@/components/ceo/radar/plan-blocks";
 import { PlanPnlTable } from "@/components/ceo/radar/plan-pnl";
 import { PlanCashflowTable } from "@/components/ceo/radar/plan-cashflow";
+import { RadarSettingsPanel } from "@/components/ceo/radar/radar-settings";
 import { cn } from "@/lib/utils";
 
 // Tab 1 «Mục tiêu kinh doanh» của CEO Command Center (OGS-338). Số lần đầu do máy chủ nạp (ceo-plan-tab.tsx) theo kỳ của bộ chọn kỳ chung;
@@ -27,12 +29,22 @@ import { cn } from "@/lib/utils";
 //    409 = "Đã có người sửa, tải lại"; bấm 2 lần không ghi 2 lần).
 //  - 5 khối gập A Revenue & Clients · B Headcount & Salary · C Commission & Direct Expenses · D P&L Summary · E Client Cashflow.
 //  - Actual (D, E, phần Radar ở A) chỉ đọc Finance — không có ô nhập tay, không đổi khi kéo thông số.
+//  - OGS-339: kết quả kịch bản tính bằng planScenarioResult — CÙNG hàm tab 2 «CEO Radar» dùng (tab 2 lấy kịch bản PLAN_DEFAULT_SCENARIO, bản
+//    đã lưu = số tab 1 hiện khi mở trang). Khung «Cài đặt Radar» (chuyển từ tab 2) ở cuối trang, gập sẵn; lưu xong nạp lại số nhưng GIỮ
+//    thông số kịch bản đang kéo dở (chưa lưu).
 
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "conflict" } | { kind: "error"; code: "invalid" | "forbidden" | "error" };
 type BlockKey = "A" | "B" | "C" | "D" | "E";
 
-const draftsOf = (s: Record<RadarScenarioKind, PlanScenario>) =>
-  Object.fromEntries(RADAR_SCENARIO_KINDS.map((k) => [k, s[k].inputs])) as Record<RadarScenarioKind, RadarScenarioInputs>;
+type Drafts = Record<RadarScenarioKind, RadarScenarioInputs>;
+
+const draftsOf = (s: Record<RadarScenarioKind, PlanScenario>) => Object.fromEntries(RADAR_SCENARIO_KINDS.map((k) => [k, s[k].inputs])) as Drafts;
+
+/** Nạp lại số: kịch bản đang kéo dở (khác bản đã lưu cũ) giữ nguyên bản nháp; kịch bản không sửa lấy bản mới của máy chủ. */
+const mergeDrafts = (oldSaved: Record<RadarScenarioKind, PlanScenario>, drafts: Drafts, next: Record<RadarScenarioKind, PlanScenario>) =>
+  Object.fromEntries(
+    RADAR_SCENARIO_KINDS.map((k) => [k, scenarioDirty(oldSaved[k].inputs, drafts[k]) ? drafts[k] : next[k].inputs]),
+  ) as Drafts;
 
 export function PlanScreen({ initial }: { initial: PlanView }) {
   const t = useTranslations("components.ceo.plan");
@@ -41,7 +53,7 @@ export function PlanScreen({ initial }: { initial: PlanView }) {
   const [view, setView] = useState(initial);
   const [saved, setSaved] = useState(initial.scenarios);
   const [drafts, setDrafts] = useState(() => draftsOf(initial.scenarios));
-  const [active, setActive] = useState<RadarScenarioKind>("BASE");
+  const [active, setActive] = useState<RadarScenarioKind>(PLAN_DEFAULT_SCENARIO);
   const [save, setSave] = useState<SaveState>({ kind: "idle" });
   const [reloading, setReloading] = useState(false);
   const [open, setOpen] = useState<Record<BlockKey, boolean>>({ A: true, B: false, C: false, D: true, E: false });
@@ -49,14 +61,13 @@ export function PlanScreen({ initial }: { initial: PlanView }) {
 
   const radar = view.radar;
   const year = radar.scenario.year;
-  const yearTarget = typeof radar.settings.targets[String(year)] === "number" ? radar.settings.targets[String(year)] : null;
   const results = useMemo(
     () =>
-      Object.fromEntries(RADAR_SCENARIO_KINDS.map((k) => [k, computeScenario(drafts[k], radar.settings.insurance, yearTarget)])) as Record<
+      Object.fromEntries(RADAR_SCENARIO_KINDS.map((k) => [k, planScenarioResult(drafts[k], radar.settings, year)])) as Record<
         RadarScenarioKind,
         RadarScenarioResult
       >,
-    [drafts, radar.settings.insurance, yearTarget],
+    [drafts, radar.settings, year],
   );
   const summary = results[active];
   const pnlRows = useMemo(() => buildPlanPnl({ result: summary, months: view.months, actuals: view.actuals }), [summary, view.months, view.actuals]);
@@ -70,7 +81,7 @@ export function PlanScreen({ initial }: { initial: PlanView }) {
     [active],
   );
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (opts: { keepDrafts?: boolean } = {}) => {
     const id = ++reqId.current;
     setReloading(true);
     try {
@@ -79,15 +90,15 @@ export function PlanScreen({ initial }: { initial: PlanView }) {
       const body = (await res.json()) as { data: PlanView };
       if (id !== reqId.current) return;
       setView(body.data);
+      setDrafts((d) => (opts.keepDrafts ? mergeDrafts(saved, d, body.data.scenarios) : draftsOf(body.data.scenarios)));
       setSaved(body.data.scenarios);
-      setDrafts(draftsOf(body.data.scenarios));
-      setSave({ kind: "idle" });
+      if (!opts.keepDrafts) setSave({ kind: "idle" });
     } catch {
       if (id === reqId.current) toast.error(t("reloadError"));
     } finally {
       if (id === reqId.current) setReloading(false);
     }
-  }, [view.radar.period, t]);
+  }, [view.radar.period, t, saved]);
 
   async function saveActive() {
     const kind = active;
@@ -270,6 +281,14 @@ export function PlanScreen({ initial }: { initial: PlanView }) {
           ),
         )}
       </div>
+
+      {/* OGS-339: Cài đặt Radar (target năm, biên LN mục tiêu, budget nhân sự %, ngưỡng Tier, BH, ghép vai) — gập sẵn, ở cuối tab 1. */}
+      <RadarSettingsPanel
+        key={`${radar.settings.version}-${radar.settings.updatedAt ?? ""}`}
+        view={radar}
+        onSaved={() => void reload({ keepDrafts: true })}
+        onReload={() => void reload({ keepDrafts: true })}
+      />
     </section>
   );
 }

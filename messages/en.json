@@ -1676,18 +1676,8 @@
           "kicker": "BUSINESS PLAN {year}",
           "title": "CEO Radar",
           "subtitle": "Revenue, profit and cash flow",
-          "pause": "Pause radar",
-          "resume": "Resume radar"
-        },
-        "sync": {
-          "aria": "Save status",
-          "synced": "Synced",
-          "private": "Private",
-          "updatedAt": "Updated {time}",
-          "neverSaved": "Never saved — using default numbers",
-          "scenarioClients": "Scenario clients",
-          "cashflowClients": "Cashflow clients",
-          "totalIn": "Total inflow"
+          "fxOff": "Turn off radar effect",
+          "fxOn": "Turn on radar effect"
         },
         "period": {
           "labelYear": "{year}",
@@ -1766,16 +1756,6 @@
           "total": "Total"
         },
         "summary": {
-          "aria": "Scenario summary",
-          "fromBase": "From Base scenario {year}",
-          "scenarioYear": "Simulated scenario/year",
-          "pctTarget": "{pct} of target",
-          "revenueMonth": "Estimated revenue/month",
-          "revenueMonthHint": "{months} months with revenue",
-          "profit": "Estimated profit before tax",
-          "margin": "Margin {pct} · target {target}",
-          "hrCost": "Headcount cost/year",
-          "hrPct": "{pct} of revenue · {count} people · budget {budget}",
           "overBudget": "Over headcount budget"
         },
         "settings": {
@@ -1827,9 +1807,80 @@
           "datePlaceholder": "dd/mm/yyyy",
           "clearDate": "Clear date"
         },
-        "planLink": {
-          "title": "Detailed plan for {label} in the Business goals tab",
-          "hint": "Revenue & Clients, Headcount, Commission, P&L Summary, Client Cashflow and Simulations 01–03."
+        "dash": {
+          "scenario": "Scenario: {scenario}",
+          "scenarioDefault": "scenario never saved, using default figures",
+          "period": "Period: {label}",
+          "planLink": "Edit the plan in Tab 1",
+          "kpiAria": "Key figures of the period",
+          "noData": "No data yet",
+          "dash": "—",
+          "blockError": "Could not read figures from Finance.",
+          "retry": "Retry",
+          "revenue": {
+            "title": "Revenue",
+            "actual": "Actual",
+            "target": "Target",
+            "pct": "% achieved",
+            "gap": "Gap",
+            "note": "Target = scenario period budget (annual budget × months in period ÷ 12). Actual = service invoices in the period, incl. VAT — same as block D of Tab 1."
+          },
+          "clients": {
+            "title": "Clients by tier",
+            "tierCol": "Tier",
+            "target": "Target",
+            "actual": "Actual",
+            "total": "Total"
+          },
+          "margin": {
+            "title": "Profit Margin",
+            "threshold": "Threshold",
+            "profit": "Actual profit",
+            "ok": "On target",
+            "below": "Below threshold",
+            "missing": "Finance has not assigned CEO group {groups}: these costs sit in Other costs."
+          },
+          "staff": {
+            "title": "Staff Cost/Revenue",
+            "threshold": "Threshold",
+            "cost": "Staff cost (salary + insurance)",
+            "budget": "Period budget (salary + insurance)",
+            "ok": "Within threshold",
+            "over": "Over threshold",
+            "missing": "Finance has not assigned CEO group {groups}, so staff cost cannot be calculated yet."
+          },
+          "cash": {
+            "title": "Collected and expected",
+            "received": "Collected",
+            "expected": "Expected",
+            "total": "Total expected inflow",
+            "note": "Service collections in the period, incl. VAT, excluding deposits — same as block E of Tab 1."
+          },
+          "charts": {
+            "revenue": "Revenue target vs actual by month",
+            "tierMix": "Client mix by tier",
+            "cash": "Collection progress",
+            "target": "Target",
+            "actual": "Actual",
+            "empty": "This period has no months to chart yet.",
+            "collected": "Collected {pct} of total expected inflow",
+            "collectedAria": "Collected {pct} of total expected inflow"
+          },
+          "todo": {
+            "title": "Items for the CEO",
+            "approvals": "Waiting for CEO approval ({count})",
+            "alerts": "Unread alerts ({count})",
+            "viewAll": "View all ({count})",
+            "none": "None",
+            "noQueue": "No approval queue yet",
+            "alertsError": "Could not load alerts. Reload the page to retry.",
+            "empty": "Nothing needs your attention",
+            "severity": {
+              "LOW": "Low",
+              "MEDIUM": "Medium",
+              "HIGH": "High"
+            }
+          }
         }
       },
       "shell": {

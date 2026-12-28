@@ -10,6 +10,7 @@ import { vnToday } from "@/lib/calendar-time";
 import {
   DEFAULT_SCENARIO_INPUTS,
   RADAR_YEARS,
+  buildMonthly,
   buildRadarView,
   decideSave,
   grossAmount,
@@ -28,11 +29,12 @@ import {
   type RadarSettings,
   type RadarView,
 } from "@/lib/ceo/radar-model";
+import { buildRadarDashboard, type RadarDashboard } from "@/lib/ceo/radar-dashboard-model";
 import {
   buildClientCashflow,
   planActualsOf,
   planScenariosOf,
-  revenueGrossOf,
+  revenueOfDays,
   tiersOf,
   type CashflowExpenseFact,
   type CashflowInvoiceFact,
@@ -49,6 +51,8 @@ import {
 //  - Chỉ đọc Tài chính / HR; chỉ ghi 2 bảng ceo_radar_settings, ceo_radar_scenarios + audit_log (AC7). US1 không đọc lương.
 //  - OGS-338 (tab 1 Mục tiêu kinh doanh — loadPlanView): khối D đọc khoản chi theo đúng luật báo cáo P&L Finance (PNL_EXPENSE_WHERE) +
 //    Nhóm CEO của Sub-category; khối E đọc hoá đơn / khoản chi gắn hợp đồng theo khách. Vẫn chỉ đọc, cùng cổng CEO Radar.
+//  - OGS-339 (tab 2 CEO Radar — loadRadarDashboard): CHỈ XEM, không đọc nguồn nào mới — gọi đúng loadPlanView của tab 1 rồi dựng số bằng
+//    buildRadarDashboard (radar-dashboard-model.ts) để số 2 tab luôn khớp.
 
 const SETTINGS_ID = "company";
 /** Trần an toàn số dòng đọc mỗi nguồn. */
@@ -402,10 +406,13 @@ async function buildRadarFor(
   return { view, items: cash.items, today, cashError: loaded === null };
 }
 
-/** GET /api/v1/ceo/radar và tab CEO Radar: toàn bộ số của màn Radar cho kỳ đang chọn. */
-export async function loadRadarView(session: AuthSession, period: RadarPeriod): Promise<RadarView> {
+/**
+ * GET /api/v1/ceo/radar và tab 2 «CEO Radar» (OGS-339): thẻ KPI + biểu đồ — dựng từ ĐÚNG dữ liệu tab 1 (loadPlanView, kịch bản tab 1 áp
+ * dụng khi mở trang, bản đã lưu). Lỗi đọc Finance ở 1 khối → khối đó báo lỗi, các khối khác vẫn hiện (như tab 1).
+ */
+export async function loadRadarDashboard(session: AuthSession, period: RadarPeriod): Promise<RadarDashboard> {
   await assertCeoRadar(session);
-  return (await buildRadarFor(period)).view;
+  return buildRadarDashboard(await loadPlanView(session, period));
 }
 
 // ---------- Tab 1 «Mục tiêu kinh doanh» (OGS-338) ----------
@@ -418,7 +425,8 @@ export async function loadRadarView(session: AuthSession, period: RadarPeriod): 
 async function loadPlanActuals(range: { from: string; to: string }): Promise<PlanActuals> {
   const dates = { gte: dbDay(range.from), lte: dbDay(range.to) };
   const [revenue, expenses, groups] = await Promise.all([
-    db.finInvoice.groupBy({ by: ["vatRate"], where: { issueDate: dates, revenueType: "REVENUE" }, _sum: { amountExVat: true } }),
+    // OGS-339: nhóm thêm theo ngày hoá đơn để có doanh thu từng tháng (biểu đồ tab 2); tổng vẫn gộp theo VAT% như cũ (revenueOfDays).
+    db.finInvoice.groupBy({ by: ["vatRate", "issueDate"], where: { issueDate: dates, revenueType: "REVENUE" }, _sum: { amountExVat: true } }),
     db.finExpense.findMany({
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: dates }, PNL_EXPENSE_WHERE),
       select: {
@@ -438,8 +446,10 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
     }),
   ]);
   if (expenses.length >= ROW_CAP) console.warn(`[ceo-plan] chạm trần ${ROW_CAP} khoản chi — số có thể thiếu`);
+  const rev = revenueOfDays(revenue.map((g) => ({ date: ymd(g.issueDate), amountExVat: num(g._sum.amountExVat), vatRate: num(g.vatRate) })));
   return planActualsOf({
-    revenue: revenueGrossOf(revenue.map((g) => ({ amountExVat: num(g._sum.amountExVat), vatRate: num(g.vatRate) }))),
+    revenue: rev.total,
+    revenueByMonth: rev.byMonth,
     expenses: expenses.map((e) => ({
       amountExVat: num(e.amountExVat),
       vatRate: num(e.vatRate),
@@ -544,5 +554,7 @@ export async function loadPlanView(session: AuthSession, period: RadarPeriod): P
     months: periodRange(period).months.length,
     actuals,
     cashflow,
+    // Cùng khoản thu Dịch vụ của khối E → cộng các tháng = Đã thu / Dự thu tiếp của E.
+    cashMonthly: cashflow ? buildMonthly(items.filter((i) => i.kind === "SERVICE"), period) : null,
   };
 }

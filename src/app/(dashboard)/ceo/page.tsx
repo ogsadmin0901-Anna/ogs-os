@@ -29,8 +29,8 @@ import { canLockOtPeriod } from "@/lib/attendance/ot-model";
 import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 
 // CEO Command Center (/ceo — OGS-337, đợt 2 của TASK-0382) = mục menu "Tổng quan CEO". 7 tab đúng thứ tự spec:
-//   Mục tiêu kinh doanh (mặc định, /ceo hoặc ?tab=goals — OGS-338: 5 khối gập A–E + Mô phỏng 01–03) · CEO Radar (?tab=radar — màn
-//   OGS-303, chỉ còn chỉ số tổng quát + cài đặt) ·
+//   Mục tiêu kinh doanh (mặc định, /ceo hoặc ?tab=goals — OGS-338: 5 khối gập A–E + Mô phỏng 01–03; OGS-339: + Cài đặt Radar ở cuối) ·
+//   CEO Radar (?tab=radar — OGS-339: chỉ xem — thẻ KPI, 3 biểu đồ, Việc cần CEO xử lý; số = số tab 1 cùng kỳ) ·
 //   Dòng tiền & Công nợ (?tab=cash — nội dung tab Điều hành cũ OGS-190: 5 thẻ tiền, ô Tháng riêng) · Danh mục khách hàng (?tab=clients —
 //   OGS-190) · Hiệu suất công việc (?tab=tasks — OGS-191, ô Tháng riêng) · Nhân sự & Năng lực (?tab=people — báo cáo Chấm công & OT
 //   OGS-193, dùng chung OtReportPanel của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192).
@@ -86,13 +86,13 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     );
   }
 
-  // Tab "CEO Radar" (OGS-303): thanh tab hiện ngay, phần số tải trong Suspense theo kỳ của bộ chọn chung.
+  // Tab "CEO Radar" (OGS-303 / OGS-339): thanh tab hiện ngay, phần số tải trong Suspense theo kỳ của bộ chọn chung.
   if (tab === "radar") {
     return (
       <div className="space-y-5 animate-fade-in">
         <CeoHeader subtitle={bt.header.radarSubtitle} active="radar" locale={locale} shell={shell} />
         <Suspense key={shell.period} fallback={<CeoRadarSkeleton label={bt.radarLoading} />}>
-          <CeoRadarTab session={session} period={period} />
+          <CeoRadarTab session={session} period={period} approvals={approvals} />
         </Suspense>
       </div>
     );
