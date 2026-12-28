@@ -1676,18 +1676,8 @@
           "kicker": "KẾ HOẠCH KINH DOANH {year}",
           "title": "CEO Radar",
           "subtitle": "Doanh thu, lợi nhuận và dòng tiền",
-          "pause": "Tạm dừng radar",
-          "resume": "Chạy lại radar"
-        },
-        "sync": {
-          "aria": "Trạng thái lưu",
-          "synced": "Đã đồng bộ",
-          "private": "Private",
-          "updatedAt": "Cập nhật lúc {time}",
-          "neverSaved": "Chưa lưu lần nào — đang dùng số mặc định",
-          "scenarioClients": "Khách kịch bản",
-          "cashflowClients": "Khách Cashflow",
-          "totalIn": "Tổng thu"
+          "fxOff": "Tắt hiệu ứng radar",
+          "fxOn": "Bật hiệu ứng radar"
         },
         "period": {
           "labelYear": "năm {year}",
@@ -1766,16 +1756,6 @@
           "total": "Tổng"
         },
         "summary": {
-          "aria": "4 ô tóm tắt kịch bản",
-          "fromBase": "Theo kịch bản Base {year}",
-          "scenarioYear": "Kịch bản mô phỏng/năm",
-          "pctTarget": "{pct} target",
-          "revenueMonth": "DT ước tính/tháng",
-          "revenueMonthHint": "{months} tháng có doanh thu",
-          "profit": "Estimated Profit trước thuế",
-          "margin": "Biên LN {pct} · mục tiêu {target}",
-          "hrCost": "Chi phí nhân sự/năm",
-          "hrPct": "{pct} DT · {count} người · budget {budget}",
           "overBudget": "Vượt budget nhân sự"
         },
         "settings": {
@@ -1827,9 +1807,80 @@
           "datePlaceholder": "ngày/tháng/năm",
           "clearDate": "Bỏ ngày"
         },
-        "planLink": {
-          "title": "Kế hoạch chi tiết {label} ở tab Mục tiêu kinh doanh",
-          "hint": "Revenue & Clients, Headcount, Commission, P&L Summary, Client Cashflow và Mô phỏng 01–03."
+        "dash": {
+          "scenario": "Theo kịch bản: {scenario}",
+          "scenarioDefault": "kịch bản chưa lưu lần nào, đang dùng số mặc định",
+          "period": "Kỳ: {label}",
+          "planLink": "Chỉnh kế hoạch ở Tab 1",
+          "kpiAria": "Chỉ số chính của kỳ",
+          "noData": "Chưa có dữ liệu",
+          "dash": "—",
+          "blockError": "Không đọc được số từ Tài chính.",
+          "retry": "Thử lại",
+          "revenue": {
+            "title": "Revenue",
+            "actual": "Actual",
+            "target": "Target",
+            "pct": "% đạt",
+            "gap": "Gap",
+            "note": "Target = Budget kỳ của kịch bản (Budget năm × số tháng của kỳ ÷ 12). Actual = hoá đơn dịch vụ trong kỳ, gồm VAT — như khối D tab 1."
+          },
+          "clients": {
+            "title": "Client theo Tier",
+            "tierCol": "Tier",
+            "target": "Target",
+            "actual": "Actual",
+            "total": "Tổng"
+          },
+          "margin": {
+            "title": "Profit Margin",
+            "threshold": "Ngưỡng",
+            "profit": "Lợi nhuận Actual",
+            "ok": "Đạt ngưỡng",
+            "below": "Dưới ngưỡng",
+            "missing": "Tài chính chưa gán Nhóm CEO {groups}: chi phí này đang nằm trong Chi phí khác."
+          },
+          "staff": {
+            "title": "Staff Cost/Revenue",
+            "threshold": "Ngưỡng",
+            "cost": "Chi phí nhân sự (Lương + Bảo hiểm)",
+            "budget": "Budget kỳ (Lương + Bảo hiểm)",
+            "ok": "Trong ngưỡng",
+            "over": "Vượt ngưỡng",
+            "missing": "Tài chính chưa gán Nhóm CEO {groups} nên chưa tính được chi phí nhân sự."
+          },
+          "cash": {
+            "title": "Đã thu và Dự thu",
+            "received": "Đã thu",
+            "expected": "Dự thu tiếp",
+            "total": "Tổng thu dự kiến",
+            "note": "Thu dịch vụ trong kỳ, gồm VAT, không gồm cọc — như khối E tab 1."
+          },
+          "charts": {
+            "revenue": "Revenue Target vs Actual theo tháng",
+            "tierMix": "Client Mix theo Tier",
+            "cash": "Tiến độ thu tiền",
+            "target": "Target",
+            "actual": "Actual",
+            "empty": "Kỳ này chưa có tháng nào để vẽ.",
+            "collected": "Đã thu {pct} tổng thu dự kiến",
+            "collectedAria": "Đã thu {pct} tổng thu dự kiến"
+          },
+          "todo": {
+            "title": "Việc cần CEO xử lý",
+            "approvals": "Chờ CEO duyệt ({count})",
+            "alerts": "Cảnh báo chưa xem ({count})",
+            "viewAll": "Xem tất cả ({count})",
+            "none": "Không có",
+            "noQueue": "Chưa có hàng chờ duyệt",
+            "alertsError": "Không tải được cảnh báo. Tải lại trang để thử lại.",
+            "empty": "Không có việc cần xử lý",
+            "severity": {
+              "LOW": "Thấp",
+              "MEDIUM": "Trung bình",
+              "HIGH": "Cao"
+            }
+          }
         }
       },
       "shell": {
