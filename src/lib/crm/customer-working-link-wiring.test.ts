@@ -60,12 +60,13 @@ test("AC2 / AC4 / AC5: thêm / sửa / đổi trạng thái / xoá kiểm quyề
 
 test("màn chính: tab Working link — khách ngoài phạm vi / đã xoá → Không có quyền; chưa chọn khách → không nạp dữ liệu", () => {
   const src = read("src/app/(dashboard)/spaces/[spaceId]/customers/page.tsx");
-  const i = src.indexOf('if (tab === "links")');
+  // OGS-356: khách trên URL ngoài phạm vi → Không có quyền cho mọi tab cần 1 khách (TabBody), trước khi nạp gì.
+  assert.match(src, /if \(tab !== "list" && requested && !selected\) return <ScreenForbidden \/>;/);
+  const i = src.indexOf("async function LinksBody(");
   assert.ok(i > 0);
-  const b = src.slice(i, src.indexOf('if (tab === "catalog")'));
-  assert.match(b, /if \(customerId && !rows\.some\(\(r\) => r\.id === customerId\)\) return <ScreenForbidden \/>;/);
-  assert.match(b, /const data = customerId \? await loadCustomerWorkingLinks\(session, spaceId, rows, customerId\) : null;/);
-  assert.match(b, /if \(customerId && !data\) return <ScreenForbidden \/>;/);
+  const b = src.slice(i, src.indexOf("async function WorkBody("));
+  assert.match(b, /const data = selected \? await loadCustomerWorkingLinks\(session, spaceId, rows, selected\.id\) : null;/);
+  assert.match(b, /if \(selected && !data\) return <ScreenForbidden \/>;/);
 });
 
 test("sửa cột (dùng chung mọi khách): chỉ CEO / Manager — kiểm quyền trước khi ghi DB; cột hệ thống không xoá", () => {

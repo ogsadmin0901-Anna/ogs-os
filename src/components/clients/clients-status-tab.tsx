@@ -12,13 +12,13 @@ import { cn } from "@/lib/utils";
 
 // Tab "Tình trạng" của màn Khách hàng (OGS-292): bảng KHÁCH theo Trạng thái hồ sơ, thay bảng thương vụ cũ (trang /pipeline vẫn là bảng
 // thương vụ). Chỉ xem: không nút Tạo, không kéo thả. Hàng số chỉ còn ô "Khách hàng" (= tổng số ở đầu các cột). Bấm thẻ khách → hồ sơ khách
-// (tab Tổng quan với khách đó đang chọn — như link cũ /customers/<id>). Điện thoại: hàng chip trạng thái cuộn ngang như OGS-256.
+// (OGS-356: Client 360 với khách đó đang chọn). Nay là chế độ Kanban của tab Danh sách (?tab=list&view=kanban). Điện thoại: hàng chip trạng thái cuộn ngang như OGS-256.
 
 function CustomerCard({ spaceId, customer, compact }: { spaceId: string; customer: StatusBoardCustomer; compact?: boolean }) {
   const t = useTranslations("components.clients.statusBoard");
   return (
     <Link
-      href={clientsTabHref(spaceId, "overview", customer.id)}
+      href={clientsTabHref(spaceId, "client", customer.id)}
       data-status-customer={customer.id}
       title={t("moHoSo", { name: customer.name })}
       className={cn(

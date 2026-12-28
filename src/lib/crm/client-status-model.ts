@@ -11,7 +11,9 @@
 import { profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 
-export const CLIENT_STATUSES = ["PITCHING", "ACTIVE", "PAUSED", "INACTIVE", "CANCELLED"] as const;
+// OGS-356: thêm NEGOTIATING (Đang đàm phán HĐ) giữa Đang chào dịch vụ và Đang hoạt động — không luật bắt buộc riêng, không chuyển khách cũ
+// (khách "Dealing contract" cũ vẫn là PITCHING). Thứ tự mảng = thứ tự hiển thị / sắp xếp.
+export const CLIENT_STATUSES = ["PITCHING", "NEGOTIATING", "ACTIVE", "PAUSED", "INACTIVE", "CANCELLED"] as const;
 export type ClientStatusValue = (typeof CLIENT_STATUSES)[number];
 
 export const DEFAULT_CLIENT_STATUS: ClientStatusValue = "PITCHING";
@@ -22,6 +24,7 @@ export const isClientStatus = (v: unknown): v is ClientStatusValue =>
 /** Nhãn tiếng Việt (câu gốc) — giao diện đọc bản dịch ở messages common.clientStatus.<mã>. */
 export const CLIENT_STATUS_LABELS: Readonly<Record<ClientStatusValue, string>> = {
   PITCHING: "Đang chào dịch vụ",
+  NEGOTIATING: "Đang đàm phán HĐ",
   ACTIVE: "Đang hoạt động",
   PAUSED: "Tạm hoãn",
   INACTIVE: "Ngưng hoạt động",
@@ -44,6 +47,7 @@ const LEGACY_KEY_TO_STATUS: Readonly<Record<string, ClientStatusValue>> = {
 /** Trạng thái mới → khoá trạng thái cũ hiển thị ở màn cũ (chiều ngược). */
 export const STATUS_TO_LEGACY_KEY: Readonly<Record<ClientStatusValue, string>> = {
   PITCHING: "pitching",
+  NEGOTIATING: "dealingContract",
   ACTIVE: "active",
   PAUSED: "pending",
   INACTIVE: "inactiveClosed",
@@ -53,6 +57,7 @@ export const STATUS_TO_LEGACY_KEY: Readonly<Record<ClientStatusValue, string>> =
 /** Tên trạng thái cũ (đúng tên nạp sẵn) của trạng thái mới — để tìm trong danh mục của space. */
 export const STATUS_TO_LEGACY_NAME: Readonly<Record<ClientStatusValue, string>> = {
   PITCHING: "Pitching",
+  NEGOTIATING: "Dealing contract",
   ACTIVE: "Active",
   PAUSED: "Pending",
   INACTIVE: "Inactive/ Closed",
@@ -69,6 +74,17 @@ export function isKnownLegacyStatus(name: string | null | undefined): boolean {
 export function statusFromLegacyName(name: string | null | undefined): ClientStatusValue {
   const key = name ? profileStatusLabelKey(name) : null;
   return (key && LEGACY_KEY_TO_STATUS[key]) || DEFAULT_CLIENT_STATUS;
+}
+
+/**
+ * Trạng thái mới khi người dùng chọn mục cũ `name` (form màn cũ / API gửi profileStatusId). Mục đó chính là ánh xạ ngược của `prefer`
+ * (trạng thái gửi kèm, không có thì trạng thái hiện tại) → giữ `prefer`: khách NEGOTIATING chọn lại "Dealing contract" không bị hạ về
+ * PITCHING (OGS-356). Còn lại như statusFromLegacyName ("Dealing contract" cũ vẫn là PITCHING).
+ */
+export function statusFromLegacyChoice(name: string | null | undefined, prefer: ClientStatusValue | null | undefined): ClientStatusValue {
+  const key = name ? profileStatusLabelKey(name) : null;
+  if (prefer && key && STATUS_TO_LEGACY_KEY[prefer] === key) return prefer;
+  return statusFromLegacyName(name);
 }
 
 /**
@@ -95,7 +111,7 @@ export const LEGACY_CANCEL_REASON = "Chưa ghi lý do (dữ liệu cũ)";
 
 /** Câu lỗi (đã đăng ký ở src/i18n/server-error-sources.ts). */
 export const CLIENT_STATUS_MSG = {
-  statusInvalid: "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+  statusInvalid: "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
   cancelReasonRequired: "Nhập lý do hủy khi chuyển khách sang Đã hủy",
   cancelReasonTooLong: "Lý do hủy tối đa 500 ký tự",
   cancelReasonNotCancelled: "Chỉ ghi lý do hủy khi khách ở trạng thái Đã hủy",

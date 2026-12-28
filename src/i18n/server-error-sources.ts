@@ -108,7 +108,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chiCeoHoacAdminGanNhom: "Chỉ CEO hoặc Admin được gắn nhóm phụ trách cho khách",
   nhomPhuTrachKhongTonTai: "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
   // OGS-169 — Clients: 5 trạng thái khách, lý do hủy, API /api/v1/clients.
-  trangThaiKhachKhongHopLe: "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+  trangThaiKhachKhongHopLe: "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
   nhapLyDoHuyKhiChuyenKhach: "Nhập lý do hủy khi chuyển khách sang Đã hủy",
   lyDoHuyToiDa: "Lý do hủy tối đa 500 ký tự",
   lyDoHuyKhongHopLe: "Lý do hủy không hợp lệ",

@@ -198,6 +198,30 @@ export function buildClientsOverview(input: {
   };
 }
 
+/**
+ * OGS-358 — khối "Tài chính khách hàng" của Client 360 (chỉ CEO / Tài chính — người gọi chỉ gọi khi có quyền tiền). MỘT chỗ duy nhất tính 3 ô +
+ * thanh %, để khi Anna chốt Q2 (tách cọc / thu hộ TK 3388) chỉ sửa ở đây.
+ * Tạm giữ cách tính hiện nay (G1): Giá trị HĐ = tổng Doanh thu theo HĐ các dự án đang chạy người xem mở được; Đã thu = tổng đã thu của các dự
+ * án đó (gồm cả Đặt cọc và Thu hộ). Còn phải thu = Giá trị HĐ − Đã thu. % đã thu = Đã thu ÷ Giá trị HĐ, làm tròn; Giá trị HĐ = 0 → 0%.
+ */
+export interface ClientFinance {
+  contractValue: number;
+  received: number;
+  outstanding: number;
+  percent: number;
+}
+
+export function clientFinance(totals: { contractValue: number; received?: number }): ClientFinance {
+  const contractValue = totals.contractValue;
+  const received = totals.received ?? 0;
+  return {
+    contractValue,
+    received,
+    outstanding: contractValue - received,
+    percent: contractValue > 0 ? Math.round((received / contractValue) * 100) : 0,
+  };
+}
+
 /** "38% đã thu": làm tròn tới phần trăm (tối đa 100 hiển thị theo số thật — thu thừa vẫn ghi đúng). */
 export function receivedPercent(ratio: number | null | undefined): number | null {
   return ratio == null ? null : Math.round(ratio * 100);

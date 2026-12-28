@@ -146,6 +146,8 @@ test("Khối theo PIC: người xem đầu, lọc theo thẻ, khối không còn
   assert.equal(blocks[0].rows.length, 1);
   assert.equal(blocks[0].done, 1);
   assert.equal(blocks[0].total, 2);
+  // OGS-376: đầu khối đếm việc xong theo dòng đang hiện — thẻ "Chưa xong" ẩn việc xong → 0.
+  assert.equal(blocks[0].shownDone, 0);
   assert.equal(v3RowCount(blocks), 3);
   // Thẻ Hoàn thành: khối Chưa có ngày không có dòng → bỏ.
   const done = buildV3Blocks({ ...r, card: "done" }, "pic", { viewerId: "uAnna", now: NOW });
@@ -154,6 +156,20 @@ test("Khối theo PIC: người xem đầu, lọc theo thẻ, khối không còn
   const all = buildV3Blocks({ ...r, card: "all" }, "pic", { viewerId: null, now: NOW });
   const binh = all.find((b) => b.key === "pic:uBinh");
   assert.equal(binh?.rows.at(-1)?.status, "DONE");
+  assert.equal(binh?.shownDone, 1);
+});
+
+test("OGS-376: đầu khối đếm theo dòng đang hiện — thẻ Chưa xong: 4 việc chưa xong, 4 việc xong bị ẩn → 4 dòng, 0 xong", () => {
+  const closed = { status: "DONE" as const, closedAt: "2026-12-19T02:00:00.000Z" };
+  const entries = [
+    ...Array.from({ length: 4 }, () => e({ assignee: ANNA, deadline: null })),
+    ...Array.from({ length: 4 }, () => e({ assignee: ANNA, deadline: null, ...closed })),
+  ];
+  const r = buildV3(entries, { view: "day", anchor: TODAY, now: NOW, filters: NO_FILTERS, card: "open" });
+  const [noDate] = buildV3Blocks(r, "pic", { viewerId: "uAnna", now: NOW });
+  assert.deepEqual([noDate.kind, noDate.rows.length, noDate.shownDone], ["noDate", 4, 0]);
+  const [all] = buildV3Blocks({ ...r, card: "all" }, "pic", { viewerId: "uAnna", now: NOW });
+  assert.deepEqual([all.rows.length, all.shownDone], [8, 4]);
 });
 
 test("Không nhóm: 1 khối 'all' + khối Chưa có ngày", () => {

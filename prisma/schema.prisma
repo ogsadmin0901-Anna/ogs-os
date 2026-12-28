@@ -4732,10 +4732,12 @@ enum BrandChannel {
   OTHERS
 }
 
-/// Trạng thái khách (OGS-169, V6.3) — 5 giá trị cố định, thay 7 "Trạng thái hồ sơ" cũ. Luật: src/lib/crm/client-status-model.ts.
-/// Mọi đường ghi đi qua setCustomerStatus (src/lib/crm/customer-status-db.ts).
+/// Trạng thái khách (OGS-169, V6.3) — giá trị cố định, thay 7 "Trạng thái hồ sơ" cũ. Luật: src/lib/crm/client-status-model.ts.
+/// Mọi đường ghi đi qua setCustomerStatus (src/lib/crm/customer-status-db.ts). OGS-356: thêm NEGOTIATING (Đang đàm phán HĐ) — db push
+/// thêm giá trị enum, không chuyển khách nào.
 enum ClientStatus {
   PITCHING
+  NEGOTIATING
   ACTIVE
   PAUSED
   INACTIVE
