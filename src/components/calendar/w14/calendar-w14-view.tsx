@@ -9,7 +9,6 @@ import { disconnectGoogleCalendar, getCalendarW14, getGoogleCalendarEvents } fro
 import { actionErrorMessage } from "@/lib/action-error";
 import { allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { REMOVED_CALENDAR_VIEWS, parseCalendarView } from "@/lib/app-shell/v63-frame-model";
-import { GOOGLE_CONNECT_MESSAGE } from "@/lib/google/connect-page";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
 import { MY_WORK_MOBILE_QUERY } from "@/lib/my-work-mobile-model";
@@ -32,10 +31,12 @@ import {
 import { ScreenError, ScreenLoading } from "@/components/screen-state";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
+import { QuickAddSheet } from "@/components/my-tasks/my-task-quick-create";
 import { MyTaskDrawer } from "@/components/my-tasks/my-task-drawer";
 import { MyTaskMobileDetail } from "@/components/my-tasks/my-task-mobile-detail";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { BTN_OUTLINE, BTN_PRIMARY } from "@/components/spaces/calendar/calendar-modal";
+import { useGoogleConnect } from "@/components/calendar/use-google-connect";
 import { GoogleCard, type GoogleCardState } from "./google-card";
 import { CalendarFilterBar, CalendarLegend } from "./calendar-filter-bar";
 import { PersonColorsProvider } from "./calendar-entry";
@@ -62,8 +63,6 @@ import { useOnParentClosed } from "@/components/parent-close/parent-close-store"
 // Việc của tôi), chiếm hết chiều ngang (không có cột bên). Link cũ ?view=board|items mở Tháng và tự bỏ ?view khỏi URL (giữ ?date).
 
 const MOBILE_DETAIL_QUERY = MY_WORK_MOBILE_QUERY;
-const POPUP_FEATURES = "popup,width=520,height=680";
-const POPUP_POLL_MS = 600;
 const NOW_TICK_MS = 60_000;
 
 type Tab = "calendar" | "week";
@@ -184,7 +183,6 @@ export function CalendarW14View({
 
   // ---------- Google ----------
   const [google, setGoogle] = useState<GoogleCardState>(() => initialGoogle(initialGoogleStatus));
-  const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const googleRequest = useRef(0);
   const googleEmail = google.status === "ok" || google.status === "loading" || google.status === "error" ? google.email : null;
@@ -206,63 +204,23 @@ export function CalendarW14View({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- đọc lại khi khoảng hợp lệ / tài khoản đổi
   }, [validRange?.from, validRange?.to, googleEmail]);
 
-  const pollRef = useRef<number | null>(null);
-  const stopPolling = useCallback(() => {
-    if (pollRef.current !== null) window.clearInterval(pollRef.current);
-    pollRef.current = null;
-  }, []);
-  const afterConnect = useCallback(
-    (email: string | null) => {
-      setConnecting(false);
-      if (email) {
-        toast.success(t("daKetNoiGoogle", { email }));
-        if (validRange) void loadGoogle(validRange, email);
-        else setGoogle({ status: "loading", email });
-      }
+  // Kết nối Google (cửa sổ nhỏ — use-google-connect.ts, dùng chung với trang Công việc V3).
+  const { connecting, connect } = useGoogleConnect({
+    failText: t("chuaKetNoiDuoc"),
+    onConnected: (email) => {
+      toast.success(t("daKetNoiGoogle", { email }));
+      if (validRange) void loadGoogle(validRange, email);
+      else setGoogle({ status: "loading", email });
     },
-    [loadGoogle, t, validRange],
-  );
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      const msg = event.data as { type?: unknown; ok?: unknown; email?: unknown; error?: unknown } | null;
-      if (msg?.type !== GOOGLE_CONNECT_MESSAGE) return;
-      stopPolling();
-      if (msg.ok === true && typeof msg.email === "string") afterConnect(msg.email);
-      else {
-        setConnecting(false);
-        toast.error(typeof msg.error === "string" ? msg.error : t("chuaKetNoiDuoc"));
-      }
-    };
-    window.addEventListener("message", onMessage);
-    return () => {
-      window.removeEventListener("message", onMessage);
-      stopPolling();
-    };
-  }, [afterConnect, stopPolling, t]);
-  const connect = () => {
-    const returnTo = `${window.location.pathname}${window.location.search}`;
-    const url = `/api/google/connect?returnTo=${encodeURIComponent(returnTo)}`;
-    const popup = window.open(url, "arena-google-connect", POPUP_FEATURES);
-    if (!popup) {
-      // Popup bị chặn → mở cả trang; xong quay lại trang Lịch.
-      window.location.assign(url);
-      return;
-    }
-    setConnecting(true);
-    stopPolling();
-    pollRef.current = window.setInterval(() => {
-      if (!popup.closed) return;
-      stopPolling();
-      // Đóng popup mà không có postMessage → hỏi lại máy chủ qua lần đọc sự kiện (chưa kết nối → disconnected).
-      setConnecting(false);
+    // Đóng cửa sổ mà không có tin báo → hỏi lại máy chủ qua lần đọc sự kiện (chưa kết nối → disconnected).
+    onPopupClosed: () => {
       if (validRange) {
         void getGoogleCalendarEvents(validRange)
           .then((next) => setGoogle(next))
           .catch(() => undefined);
       }
-    }, POPUP_POLL_MS);
-  };
+    },
+  });
   const disconnect = async () => {
     setDisconnecting(true);
     try {
@@ -316,6 +274,8 @@ export function CalendarW14View({
   const [opened, setOpened] = useState<MyWorkEntry | null>(null);
   const [eventForm, setEventForm] = useState<{ eventId: string | null } | null>(null);
   const [creatingTask, setCreatingTask] = useState(false);
+  /** OGS-350: form Tạo việc mở từ ô ngày (tab Tháng) — Ngày làm = ngày này. */
+  const [createDay, setCreateDay] = useState<Ymd | null>(null);
   const openTask = useCallback(
     (task: MyWorkEntry) => {
       if (data?.readOnlyOpen) {
@@ -365,7 +325,7 @@ export function CalendarW14View({
             <NoResults />
           </div>
         )}
-        <MonthTab range={filter.range} today={today} entries={calendarShown} onOpen={openEntry} />
+        <MonthTab range={filter.range} today={today} entries={calendarShown} onOpen={openEntry} onCreateDay={setCreateDay} />
       </>
     );
   } else {
@@ -455,6 +415,9 @@ export function CalendarW14View({
             onClose={() => setEventForm(null)}
             onSaved={reloadCurrent}
           />
+        )}
+        {createDay && (
+          <QuickAddSheet mobile={isMobileDetail} hint={{ groupKey: null, spaceId: null, selectedKey: null }} defaultDate={null} workDate={createDay} onClose={() => setCreateDay(null)} onCreated={reloadCurrent} />
         )}
         {creatingTask && (
           <QuickCreateDialog

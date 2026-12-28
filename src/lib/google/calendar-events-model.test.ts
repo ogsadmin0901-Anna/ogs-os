@@ -53,3 +53,21 @@ test("OGS-217: sự kiện OS tự đẩy sang Google không hiện lại ở th
   const own = { id: "o", summary: "Sinh nhật", start: { date: "2026-12-25" }, extendedProperties: { private: { other: "1" } } };
   assert.deepEqual(parseGoogleEvents({ items: [pushed, own] }, "-").map((e) => e.id), ["o"]);
 });
+
+test("OGS-350: họp có giờ kéo nhiều ngày → endDay + endClock; 1 ngày thì không có 2 khoá này", () => {
+  const multi = parseGoogleEvent({ id: "m", summary: "Offsite", start: { dateTime: "2026-12-29T14:00:00+07:00" }, end: { dateTime: "2026-12-31T11:30:00+07:00" } }, "-")!;
+  assert.equal(multi.day, "2026-12-29");
+  assert.equal(multi.endTime, null);
+  assert.equal(multi.endDay, "2026-12-31");
+  assert.equal(multi.endClock, "11:30");
+  // Kết thúc đúng 00:00 hôm sau → vẫn là họp 1 ngày.
+  const midnight = parseGoogleEvent({ id: "n", start: { dateTime: "2026-12-29T22:00:00+07:00" }, end: { dateTime: "2026-12-30T00:00:00+07:00" } }, "-")!;
+  assert.equal("endDay" in midnight, false);
+});
+
+test("OGS-350: họp cả ngày kéo nhiều ngày → endDay = ngày trước end.date của Google", () => {
+  const multi = parseGoogleEvent({ id: "a", start: { date: "2026-12-29" }, end: { date: "2027-01-02" } }, "-")!;
+  assert.equal(multi.endDay, "2027-01-01");
+  const single = parseGoogleEvent({ id: "b", start: { date: "2026-12-29" }, end: { date: "2026-12-30" } }, "-")!;
+  assert.equal("endDay" in single, false);
+});

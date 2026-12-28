@@ -48,6 +48,8 @@ import { SpaceDot } from "./my-work-spaces";
 // Lưu qua quickCreateMyTask → hàm tạo lõi (quyền Không gian, Khách → Nhãn, PIC là thành viên nơi lưu, luồng duyệt, khoá chống trùng của
 // lần gửi). Luật thuần: src/lib/my-task-quick-model.ts.
 // OGS-335: ô Lặp lại — bản 1 dòng: nút nhỏ cạnh ô Ngày mở hộp nổi; form gọn: khối thu gọn. Có lặp mà chưa chọn ngày → hạn hôm nay 17:00.
+// OGS-350: form gọn mở từ ô ngày của Lịch (`workDate`) → 2 ô "Ngày làm" (điền sẵn ngày đó, lưu thành Ngày làm) + "Hạn" (trống) thay ô Ngày.
+// Chặn lưu 2 lần: cờ đang lưu (savingRef) + nút Tạo khoá khi đang lưu + khoá chống trùng của lần gửi (máy chủ trả lại việc đã tạo).
 
 const PRIORITY_KEY: Record<PlanPriority, string> = { P0: "uuTienP0", P1: "uuTienP1", P2: "uuTienP2" };
 
@@ -61,6 +63,8 @@ export interface QuickAddProps {
   hint?: QuickSpaceHint;
   /** Ngày mặc định (lưu thành hạn) — thường là ngày đang xem. null = không đặt hạn. */
   defaultDate: Ymd | null;
+  /** OGS-350: mở từ ô ngày của Lịch — ô "Ngày làm" điền sẵn ngày này (lưu thành Ngày làm, không đụng Hạn). */
+  workDate?: Ymd | null;
   /** Tạo xong (đã báo "Đã tạo…") — màn cha nạp lại danh sách. */
   onCreated?: (task: QuickCreatedTask) => void;
 }
@@ -86,6 +90,8 @@ interface Draft {
   client?: QuickClientPick | null;
   assignee?: string;
   date?: string;
+  /** OGS-350 — ô Ngày làm (chỉ khi mở từ ô ngày của Lịch). */
+  workDate?: string;
   priority?: PlanPriority;
   /** OGS-335 — ô Lặp lại (khối của form "+ Tạo nhanh"). */
   recurrence?: RecurrenceDraft;
@@ -94,7 +100,7 @@ interface Draft {
 const EMPTY_DRAFT: Draft = { title: "", note: "" };
 
 /** Trạng thái + thao tác của 1 Quick Add (dùng chung bản 1 dòng / form gọn). */
-function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: () => void) {
+function useQuickAdd({ hint, defaultDate, workDate: defaultWorkDate, onCreated }: QuickAddProps, onDone?: () => void) {
   const t = useTranslations("components.myTasks.myTaskQuick");
   const tRec = useTranslations("components.quickCreate.recurrence");
   const [setup, setSetup] = useState<Setup>({ status: "loading" });
@@ -146,6 +152,8 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
   const space = spaces.find((o) => o.value === spaceValue) ?? null;
   const client = draft.client !== undefined ? draft.client : defaults.client;
   const date = draft.date ?? defaultDate ?? "";
+  const withWorkDate = defaultWorkDate !== undefined && defaultWorkDate !== null;
+  const workDate = draft.workDate ?? defaultWorkDate ?? "";
   const priority = draft.priority ?? "P1";
   const recurrence = draft.recurrence ?? EMPTY_RECURRENCE;
   const target = quickTarget({ clients, client, space });
@@ -232,6 +240,7 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
         note: draft.note.trim() || undefined,
         priority: PLAN_PRIORITY_VALUE[priority],
         deadline: date || undefined,
+        ...(withWorkDate && workDate ? { startDate: workDate } : {}),
         // OGS-335: có lặp mà chưa chọn ngày → máy chủ đặt hạn hôm nay 17:00.
         ...(recurrenceInput ? { recurrence: recurrenceInput, remindBefore: recurrence.remindBefore } : {}),
         idempotencyKey: keyRef.current,
@@ -271,6 +280,8 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
     client,
     clientProblem: clientTouched ? clientProblem : null,
     date,
+    withWorkDate,
+    workDate,
     priority,
     recurrence,
     target,
@@ -630,19 +641,63 @@ export function QuickAddSheet({ mobile, onClose, ...props }: QuickAddProps & { m
               )}
             </div>
           )}
+          {q.withWorkDate && (
+            // OGS-350: mở từ ô ngày của Lịch — Ngày làm điền sẵn, Hạn để trống (đổi Ngày làm không đụng Deadline gốc).
+            <div className="grid grid-cols-2 gap-2" data-quick-add-dates>
+              <label className="min-w-0">
+                <span className="mb-1 block text-[12px] font-semibold text-slate-600">{t("ngayLam")}</span>
+                <span className={cn(FIELD_TRIGGER, "relative cursor-pointer")}>
+                  <CalendarDays size={15} aria-hidden className="shrink-0 text-slate-400" />
+                  <input
+                    type="date"
+                    value={q.workDate}
+                    onChange={(e) => q.set({ workDate: e.target.value })}
+                    disabled={busy}
+                    aria-label={t("ngayLam")}
+                    className="os-date-input min-w-0 flex-1 border-0 bg-transparent p-0 text-inherit focus:outline-none"
+                    data-quick-add-work-date
+                  />
+                </span>
+              </label>
+              <label className="min-w-0">
+                <span className="mb-1 block text-[12px] font-semibold text-slate-600">{t("han")}</span>
+                <span className={cn(FIELD_TRIGGER, "relative cursor-pointer")}>
+                  <CalendarDays size={15} aria-hidden className="shrink-0 text-slate-400" />
+                  <input
+                    type="date"
+                    value={q.date}
+                    onChange={(e) => q.set({ date: e.target.value })}
+                    disabled={busy}
+                    aria-label={t("han")}
+                    className="os-date-input min-w-0 flex-1 border-0 bg-transparent p-0 text-inherit focus:outline-none"
+                    data-quick-add-deadline
+                  />
+                </span>
+              </label>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
-            <label className={cn(FIELD_TRIGGER, "relative cursor-pointer")}>
-              <CalendarDays size={15} aria-hidden className="shrink-0 text-slate-400" />
-              <input
-                type="date"
-                value={q.date}
-                onChange={(e) => q.set({ date: e.target.value })}
-                disabled={busy}
-                aria-label={t("ngay")}
-                className="os-date-input min-w-0 flex-1 border-0 bg-transparent p-0 text-inherit focus:outline-none"
-              />
-            </label>
-            <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} disabled={busy} className={cn(FIELD_TRIGGER, "justify-between")} data-quick-add-more>
+            {!q.withWorkDate && (
+              <label className={cn(FIELD_TRIGGER, "relative cursor-pointer")}>
+                <CalendarDays size={15} aria-hidden className="shrink-0 text-slate-400" />
+                <input
+                  type="date"
+                  value={q.date}
+                  onChange={(e) => q.set({ date: e.target.value })}
+                  disabled={busy}
+                  aria-label={t("ngay")}
+                  className="os-date-input min-w-0 flex-1 border-0 bg-transparent p-0 text-inherit focus:outline-none"
+                />
+              </label>
+            )}
+            <button
+              type="button"
+              onClick={() => setMore((m) => !m)}
+              aria-expanded={more}
+              disabled={busy}
+              className={cn(FIELD_TRIGGER, "justify-between", q.withWorkDate && "col-span-2")}
+              data-quick-add-more
+            >
               <ChipText icon={<MoreHorizontal size={15} className="text-slate-400" />} text={more ? t("them") : spaceText} />
               <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-slate-400 transition-transform", more && "rotate-180")} />
             </button>

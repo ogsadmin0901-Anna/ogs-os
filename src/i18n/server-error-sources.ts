@@ -1236,6 +1236,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   nhapTenViecQuick: "Nhập tên việc.",
   viecCuaKhachCanFormDayDu: "Việc của khách cần chọn Khách và Nhãn — bấm “Mở form đầy đủ” để tạo",
   chiBoTickDuocViecHoanThanh: "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang",
+  ngayLamKhongHopLeQuick: "Ngày làm không hợp lệ",
   // OGS-150 — task của khách luôn lưu vào space Clients
   khongTimThaySpaceClients: "Không tìm thấy space Clients của khách — nhờ quản trị kiểm tra lại",
   spaceClientsChuaCoLoaiTask: "Space Clients chưa có loại Task — nhờ quản trị bổ sung rồi tạo lại",

@@ -6,7 +6,7 @@ import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { readableWorkItemWhere, WORK_ITEM_NOT_FOUND } from "@/lib/authz";
 import { parseInput } from "@/lib/validations/goal";
-import { vnToday, type Ymd } from "@/lib/calendar-time";
+import { isYmd, vnToday, type Ymd } from "@/lib/calendar-time";
 import { dueValueOf } from "@/lib/work-item-deadline-model";
 import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/create-task-core";
 import { WORK_AREAS, allowedAreas, formAreaSpaces, type AreaActor } from "@/lib/tasks/task-area-model";
@@ -72,6 +72,8 @@ const quickCreateSchema = z.strictObject({
   note: z.string().max(QUICK_NOTE_MAX).optional(),
   priority: z.enum(["CRITICAL", "HIGH", "MEDIUM"]),
   deadline: z.string().max(10).optional(),
+  /** OGS-350: "Ngày làm" "YYYY-MM-DD" (form mở từ ô ngày của Lịch). Không đụng Hạn / Deadline gốc. */
+  startDate: z.string().refine(isYmd, MY_TASK_QUICK_MSG.startDateInvalid).optional(),
   /** OGS-335 — ô Lặp lại (cùng khối của form "+ Tạo nhanh" đầy đủ). Có lặp mà chưa chọn ngày → hạn hôm nay 17:00. */
   recurrence: recurrenceInputSchema.optional(),
   remindBefore: z.enum(REMIND_BEFORE).optional(),
@@ -100,7 +102,7 @@ export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTas
   const picId = assigneeId || session.user.id;
   // OGS-335: việc lặp luôn có hạn (ngày đã chọn / hôm nay, 17:00) để hiện ở ô ngày trên Lịch tuần ngay từ lần tạo.
   const repeating = !!recurrence && recurrence.kind !== "none";
-  const due = repeating ? recurringStartDue(data.deadline, vnToday()) : null;
+  const due = repeating ? recurringStartDue(data.deadline || data.startDate, vnToday()) : null;
   const created = await createTaskCore(
     session,
     {
@@ -112,6 +114,7 @@ export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTas
       ...(customerId ? { customerId } : {}),
       ...(brandId ? { brandId } : {}),
       priority: data.priority,
+      ...(data.startDate ? { startDate: data.startDate } : {}),
       ...(due ? { deadline: due.deadline, deadlineAt: due.deadlineAt.toISOString(), recurrence, ...(remindBefore ? { remindBefore } : {}) } : { deadline: data.deadline || undefined }),
       assigneeId: picId,
     },

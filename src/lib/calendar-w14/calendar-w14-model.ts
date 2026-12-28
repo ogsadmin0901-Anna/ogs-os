@@ -61,6 +61,10 @@ export interface GoogleCalendarEvent {
   endTime: string | null;
   /** Link mở sự kiện trên Google (htmlLink). */
   link: string | null;
+  /** OGS-350: ngày cuối (tính cả ngày đó) khi sự kiện kéo nhiều ngày — thiếu = 1 ngày. */
+  endDay?: Ymd;
+  /** OGS-350: "HH:mm" giờ kết thúc ở ngày cuối (sự kiện có giờ kéo nhiều ngày). */
+  endClock?: string;
 }
 
 /** Kết quả đọc Google Calendar của người xem. */
