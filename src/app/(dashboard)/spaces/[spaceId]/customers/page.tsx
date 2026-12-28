@@ -179,6 +179,7 @@ async function ListBody({ spaceId, session, viewer, rows, selected, listView }: 
         rows={listRows}
         viewerKind={viewer.kind}
         meName={session.user.name ?? ""}
+        scopeName={selected?.name ?? null}
         canCreate={viewer.can.createClient}
         canExport={policy?.has("customer.export") ?? false}
         canDelete={canDelete}

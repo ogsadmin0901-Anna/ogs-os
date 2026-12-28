@@ -14019,6 +14019,7 @@
         "bangKhachHang": "Clients table",
         "dangXemTatCa": "Viewing: all clients ({n})",
         "dangXemCuaToi": "Viewing: clients of {name} ({n})",
+        "dangXemKhach": "Viewing: {name}",
         "khongCoNutTaoXoa": ". No create or delete buttons.",
         "financeChiXem": "Finance views all clients and cannot create or edit CUS.",
         "thaoTac": "Actions",

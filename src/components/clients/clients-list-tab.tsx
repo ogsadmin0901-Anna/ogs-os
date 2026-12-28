@@ -58,12 +58,15 @@ export function ClientsListTab({
   canCreate,
   canExport,
   canDelete = false,
+  scopeName = null,
 }: {
   spaceId: string;
   spaceKey: string;
   rows: readonly ClientListRow[];
   viewerKind: ClientsViewerKind;
   meName: string;
+  /** OGS-356: tên khách đang chọn ở ô Phạm vi khách hàng (null = Tất cả) — dòng "Đang xem" khớp với ô phạm vi. */
+  scopeName?: string | null;
   canCreate: boolean;
   canExport: boolean;
   /** OGS-322: CEO V6.3 — ô chọn + nút Xoá khách. */
@@ -316,7 +319,9 @@ export function ClientsListTab({
 
       <div data-clients-scope-note className="space-y-1 rounded-lg bg-os-page px-3 py-2 text-[13px] text-os-ink-soft">
         <p>
-          {allScope ? t("dangXemTatCa", { n: rows.length }) : t("dangXemCuaToi", { name: meName, n: rows.length })}
+          {scopeName
+            ? t("dangXemKhach", { name: scopeName })
+            : allScope ? t("dangXemTatCa", { n: rows.length }) : t("dangXemCuaToi", { name: meName, n: rows.length })}
           {filtered && t("dangHien", { n: shown.length })}
           {viewerKind === "staff" && t("khongCoNutTaoXoa")}
         </p>

@@ -88,6 +88,8 @@ test("OGS-356 khung: thanh dưới cố định chỉ ≤ 600px, thanh tab ngang
   const nav = read("src/components/clients/clients-nav.tsx");
   assert.match(nav, /data-clients-bottom-bar\n\s+className="no-print fixed inset-x-0 [^"]*hidden [^"]*max-\[600px\]:flex"/);
   assert.match(nav, /data-clients-tabs/);
+  // UI/UX: khung cha có transform (animate-fade-in) → thanh dưới phải portal ra document.body mới cố định theo màn hình.
+  assert.match(nav, /createPortal\(\s*<nav[^>]*data-clients-bottom-bar[\s\S]*?<\/nav>,\s*document\.body,?\s*\)/);
   // Đổi tab cuộn lên đầu trang.
   assert.equal((nav.match(/onClick=\{scrollToTop\}/g) ?? []).length, 2);
   // Không có ô DEMO / chọn vai mô phỏng của mockup.

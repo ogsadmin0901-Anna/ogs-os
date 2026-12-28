@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useId, useState, useTransition, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
@@ -235,9 +236,21 @@ export interface ClientsStudioTab {
   href: string;
 }
 
-/** Thanh tab ngang (mọi cỡ màn) + thanh dưới cố định cùng 4 nút (≤ 600px). */
+const noopSubscribe = () => () => {};
+
+/** true khi đã chạy ở trình duyệt (có document.body để portal). */
+function useIsClient(): boolean {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
+
+/**
+ * Thanh tab ngang (mọi cỡ màn) + thanh dưới cố định cùng 4 nút (≤ 600px).
+ * Thanh dưới portal ra document.body: khung nội dung có hiệu ứng animate-fade-in (transform) làm `position: fixed` bám theo khối cha
+ * thay vì màn hình → thanh trôi theo trang (UI/UX OGS-356). Đáy trang chừa chỗ qua --os-subbar-h (globals.css).
+ */
 export function ClientsStudioTabs({ tabs, active }: { tabs: readonly ClientsStudioTab[]; active: ClientsTab }) {
   const t = useTranslations("components.clients.studio");
+  const isClient = useIsClient();
   const label = (key: ClientsTab) => t(`tab.${key}`);
   return (
     <>
@@ -268,33 +281,37 @@ export function ClientsStudioTabs({ tabs, active }: { tabs: readonly ClientsStud
           );
         })}
       </nav>
-      <nav
-        aria-label={t("cacTabDuoi")}
-        data-clients-bottom-bar
-        className="no-print fixed inset-x-0 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom))] z-[6] hidden border-t border-os-line bg-os-surface px-1.5 pt-[5px] pb-[7px] shadow-[0_-3px_15px_#11111108] max-[600px]:flex"
-      >
-        {tabs.map((tab) => {
-          const on = tab.key === active;
-          return (
-            <Link
-              key={tab.key}
-              href={tab.href}
-              scroll={false}
-              onClick={scrollToTop}
-              aria-current={on ? "page" : undefined}
-              className={cn(
-                "flex min-h-11 flex-1 flex-col items-center justify-center rounded-lg py-[5px] text-[11px] font-[650]",
-                on ? "bg-os-accent-soft text-os-accent" : "text-os-muted",
-              )}
-            >
-              <span aria-hidden className="block text-[19px] leading-[1.2]">
-                {CLIENTS_TAB_ICON[tab.key]}
-              </span>
-              {label(tab.key)}
-            </Link>
-          );
-        })}
-      </nav>
+      {isClient &&
+        createPortal(
+          <nav
+            aria-label={t("cacTabDuoi")}
+            data-clients-bottom-bar
+            className="no-print fixed inset-x-0 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom))] z-[6] hidden border-t border-os-line bg-os-surface px-1.5 pt-[5px] pb-[7px] shadow-[0_-3px_15px_#11111108] max-[600px]:flex"
+          >
+            {tabs.map((tab) => {
+              const on = tab.key === active;
+              return (
+                <Link
+                  key={tab.key}
+                  href={tab.href}
+                  scroll={false}
+                  onClick={scrollToTop}
+                  aria-current={on ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-11 flex-1 flex-col items-center justify-center rounded-lg py-[5px] text-[11px] font-[650]",
+                    on ? "bg-os-accent-soft text-os-accent" : "text-os-muted",
+                  )}
+                >
+                  <span aria-hidden className="block text-[19px] leading-[1.2]">
+                    {CLIENTS_TAB_ICON[tab.key]}
+                  </span>
+                  {label(tab.key)}
+                </Link>
+              );
+            })}
+          </nav>,
+          document.body,
+        )}
     </>
   );
 }

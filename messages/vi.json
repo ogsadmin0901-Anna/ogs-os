@@ -14019,6 +14019,7 @@
         "bangKhachHang": "Bảng khách hàng",
         "dangXemTatCa": "Đang xem: tất cả khách hàng ({n})",
         "dangXemCuaToi": "Đang xem: khách của {name} ({n})",
+        "dangXemKhach": "Đang xem: {name}",
         "khongCoNutTaoXoa": ". Không có nút tạo hoặc xóa.",
         "financeChiXem": "Tài chính xem toàn bộ khách hàng, không tạo hoặc sửa CUS.",
         "thaoTac": "Thao tác",
