@@ -14481,7 +14481,7 @@
         "chuaGiao": "Chưa giao",
         "chuaCoNhan": "Chưa có nhãn",
         "tatCaViec": "Tất cả việc",
-        "chuaCoNgay": "Chưa có ngày · không tính vào số",
+        "chuaCoNgay": "{n} việc chưa có ngày · không tính vào số, không hiện ở List / Kanban / Lịch",
         "bangAria": "Danh sách việc",
         "col": {
           "tick": "✓",
@@ -14512,7 +14512,6 @@
           "6": "T7",
           "7": "CN"
         },
-        "lichChuaCoNgay": "{n} việc chưa có ngày không hiện trên Lịch — xem ở List.",
         "trong": "Chưa có việc trong bộ lọc. Thử xóa lọc thay vì tạo trùng.",
         "xoaLoc": "Xóa lọc",
         "dangHienDau": "Đang hiện {n, number} việc đầu",
@@ -17405,7 +17404,7 @@
     "logoPhaiLaAnhDaTaiLen": "Logo phải là ảnh đã tải lên cho khách này",
     "chiCeoVaQuanLySuaThongTinKhach": "Chỉ CEO và Quản lý kinh doanh sửa được thông tin khách",
     "canNhapHoTenDauMoi": "Cần nhập Họ tên.",
-    "chiCeoVaQuanLyApMauViec": "Chỉ CEO và Quản lý kinh doanh áp được mẫu việc",
+    "taiChinhKhongApMauViec": "Tài chính chỉ xem, không áp được mẫu việc",
     "mauNayDaApChoDuAn": "Mẫu này đã áp cho dự án này, không tạo trùng.",
     "mauViecKhongThuocNguon": "Mẫu việc không thuộc nguồn tăng trưởng này",
     "giaoDichDangCoDongDoiSoat": "Giao dịch đang có dòng đối soát, xóa dòng khớp trước",

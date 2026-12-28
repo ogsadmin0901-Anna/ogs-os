@@ -3,7 +3,8 @@
 // Luật (spec OGS-360 v2 mục 6 / 7 / 12):
 //  - Kỳ như Công việc V3 (Ngày / Tuần / Tháng): việc được đếm khi có Deadline hoặc Ngày làm trong kỳ (Ngày làm cũ của việc chưa xong coi như
 //    hôm nay — effectiveWorkDate, như V3). Việc không có cả 2 ngày → khối "Chưa có ngày" như V3 (việc đang mở hiện mọi kỳ; đã đóng chỉ kỳ chứa
-//    ngày đóng) — KHÔNG vào số thẻ / chip. Bỏ việc Đã hủy.
+//    ngày đóng) — KHÔNG vào số thẻ / chip, nên List / Kanban / Lịch KHÔNG hiện các việc này (số dòng = số thẻ, AC2); tab chỉ báo 1 dòng
+//    "N việc chưa có ngày · không tính vào số" (review OGS-360 lượt 1). Bỏ việc Đã hủy.
 //  - 4 thẻ: Tổng việc = mọi việc trong kỳ · Cần làm = chưa Xong và không Đang chờ · Đang chờ = luật thẻ Đang chờ của V3 (isV3WaitingEntry) ·
 //    Xong = Hoàn thành. Cần làm + Đang chờ + Xong = Tổng việc (giả định PO — đổi thì chỉ sửa clientWorkBucket).
 //  - 9 chip theo thứ tự: Tất cả · 7 nguồn (growthSourceOf(work_item.source_of_growth)) · Khác (nguồn trống / lạ). Mỗi việc đúng 1 chip;
@@ -146,7 +147,7 @@ export interface ClientWorkData {
   today: Ymd;
   /** Lúc tải (ISO) — mốc tính quá hạn. */
   loadedAt: string;
-  /** Việc trong kỳ + khối "Chưa có ngày", đã cắt CLIENT_WORK_LIST_MAX. */
+  /** Việc trong kỳ + việc "Chưa có ngày" (chỉ để báo số, không hiện dòng), đã cắt CLIENT_WORK_LIST_MAX. */
   entries: ClientWorkEntry[];
   matrix: ClientWorkMatrix;
   /** Có hơn CLIENT_WORK_LIST_MAX việc → chỉ hiện phần đầu (số trên thẻ / chip vẫn đủ). */
@@ -188,7 +189,7 @@ export interface ClientWorkFilter {
 export interface ClientWorkView<E> {
   /** Việc trong kỳ khớp lọc + ngày xếp. */
   dated: { entry: E; day: Ymd }[];
-  /** Khối "Chưa có ngày" khớp lọc. */
+  /** Việc "Chưa có ngày" khớp lọc — không hiện ở List / Kanban / Lịch (không nằm trong số), chỉ dùng để báo "N việc chưa có ngày". */
   noDate: E[];
 }
 
@@ -216,8 +217,8 @@ export const isClientWorkGroupBy = (v: unknown): v is ClientWorkGroupBy => typeo
 
 export interface ClientWorkGroup<E> {
   key: string;
-  kind: ClientWorkGroupBy | "noDate";
-  /** Tên PIC / Nhãn; null = Chưa giao / Chưa có nhãn / Không nhóm / Chưa có ngày (giao diện ghi chữ). */
+  kind: ClientWorkGroupBy;
+  /** Tên PIC / Nhãn; null = Chưa giao / Chưa có nhãn / Không nhóm (giao diện ghi chữ). */
   name: string | null;
   rows: E[];
   /** "x/y xong" của các dòng đang hiện. */
@@ -227,7 +228,8 @@ export interface ClientWorkGroup<E> {
 
 type Groupable = BlockEntry & { assignee: { id: string; name: string } | null; brand?: { id: string; name: string } | null };
 
-/** Nhóm dòng theo PIC / Nhãn (tên A–Z, nhóm không tên cuối) hoặc 1 nhóm; khối "Chưa có ngày" luôn cuối. Trong nhóm: quá hạn trước, hạn gần, ưu tiên. */
+/** Nhóm dòng (chỉ việc có ngày trong kỳ — đúng số trên thẻ) theo PIC / Nhãn (tên A–Z, nhóm không tên cuối) hoặc 1 nhóm. Trong nhóm: quá hạn
+ *  trước, hạn gần, ưu tiên. Việc "Chưa có ngày" không vào nhóm nào. */
 export function groupClientWork<E extends Groupable>(view: ClientWorkView<E>, groupBy: ClientWorkGroupBy, now: Date): ClientWorkGroup<E>[] {
   const order = compareInBlock(now);
   const make = (key: string, kind: ClientWorkGroup<E>["kind"], name: string | null, rows: E[]): ClientWorkGroup<E> => {
@@ -255,7 +257,6 @@ export function groupClientWork<E extends Groupable>(view: ClientWorkView<E>, gr
     });
     for (const key of keys) groups.push(make(key, groupBy, byKey.get(key)!.name, byKey.get(key)!.rows));
   }
-  if (view.noDate.length > 0) groups.push(make("noDate", "noDate", null, view.noDate));
   return groups;
 }
 

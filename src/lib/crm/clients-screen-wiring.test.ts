@@ -17,12 +17,12 @@ function body(src: string, name: string): string {
   return src.slice(start, next < 0 ? undefined : next);
 }
 
-test("thêm đầu mối / sửa thông tin khách / áp mẫu việc: kiểm vai (canCreateClient) TRƯỚC khi đọc khách hay ghi", () => {
+test("thêm đầu mối / sửa thông tin khách / áp mẫu việc: kiểm vai (canCreateClient / isClientsWorkWriter) TRƯỚC khi đọc khách hay ghi", () => {
   const src = read("src/actions/clients-screen.ts");
   for (const [fn, guard] of [
     ["addClientContactFromScreen", "assertCanManage(session)"],
     ["updateClientInfoFromScreen", "assertCanManage(session)"],
-    ["applyTemplateFromClients", "canCreateClient(session.user.workScope"],
+    ["applyTemplateFromClients", "isClientsWorkWriter(session.user.workScope"],
   ] as const) {
     const b = body(src, fn);
     const at = b.indexOf(guard);

@@ -45,6 +45,8 @@ interface MyTaskDrawerProps {
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
   /** Đã đổi hạn (ngày + giờ — OGS-152) → tải lại danh sách. */
   onDueChanged?: () => void;
+  /** OGS-360: màn chỉ xem (Tài chính ở tab Công việc Client Studio) — khoá đổi trạng thái / checklist / hạn, ẩn nút Hoàn thành; câu này hiện thay lý do. */
+  readOnlyReason?: string | null;
 }
 
 /** Thanh tiêu đề kiểu Jira: icon + mã + loại (tên đầy đủ nằm ở thân drawer; trình đọc màn hình vẫn nghe tên). */
@@ -206,13 +208,14 @@ function DetailPlaceholder({ error, onRetry }: { error: string | null; onRetry: 
   );
 }
 
-function DrawerBody({ entry, today, onChanged, onDueChanged, focusStatus = false, complete }: Omit<MyTaskDrawerProps, "entry" | "onClose"> & { entry: MyWorkEntry }) {
+function DrawerBody({ entry, today, onChanged, onDueChanged, focusStatus = false, complete, readOnlyReason }: Omit<MyTaskDrawerProps, "entry" | "onClose"> & { entry: MyWorkEntry }) {
   const t = useTranslations("components.myTasks.myTaskDrawer");
   // Chi tiết việc dùng chung với Calendar cá nhân (không còn theo space — quyền theo space của chính việc).
-  const { detail, error, retry, pendingId, changeStatus } = useTaskDetail(
+  const { detail: loadedDetail, error, retry, pendingId, changeStatus } = useTaskDetail(
     { kind: entry.kind, id: entry.id },
     (change) => onChanged(entry, change),
   );
+  const detail = loadedDetail && readOnlyReason ? { ...loadedDetail, canEdit: false, readOnlyReason } : loadedDetail;
   // Vuốt thẻ sang trái (điện thoại — OGS-74): mở thẳng tới phần đổi trạng thái.
   const bodyRef = useRef<HTMLDivElement>(null);
   const loaded = detail !== null;
@@ -244,12 +247,14 @@ function DrawerBody({ entry, today, onChanged, onDueChanged, focusStatus = false
         </p>
       )}
       <h2 className="break-words text-[17px] font-semibold leading-snug text-slate-900">{entry.title}</h2>
-      <CompleteTaskButton
-        task={{ kind: entry.kind, id: entry.id, title: entry.title, status: detail?.status ?? entry.status }}
-        variant="primary"
-        className="mt-3 w-full sm:w-auto"
-        {...handlers}
-      />
+      {!readOnlyReason && (
+        <CompleteTaskButton
+          task={{ kind: entry.kind, id: entry.id, title: entry.title, status: detail?.status ?? entry.status }}
+          variant="primary"
+          className="mt-3 w-full sm:w-auto"
+          {...handlers}
+        />
+      )}
       <div className="mt-3 flex flex-wrap gap-2 pb-4">
         <Link href={openHrefOf(entry)} className={LINK_BUTTON}>
           <ExternalLink size={13} aria-hidden />
@@ -270,7 +275,7 @@ function DrawerBody({ entry, today, onChanged, onDueChanged, focusStatus = false
   );
 }
 
-export function MyTaskDrawer({ entry, today, onClose, onChanged, onDueChanged, focusStatus = false, complete }: MyTaskDrawerProps) {
+export function MyTaskDrawer({ entry, today, onClose, onChanged, onDueChanged, focusStatus = false, complete, readOnlyReason }: MyTaskDrawerProps) {
   return (
     <SidePanel
       open={entry !== null}
@@ -280,7 +285,7 @@ export function MyTaskDrawer({ entry, today, onClose, onChanged, onDueChanged, f
       // Máy tính: panel 2 cột bên phải danh sách (OGS-74).
       dockKey="my-tasks"
     >
-      {entry && <DrawerBody key={`${entry.kind}-${entry.id}`} entry={entry} today={today} onChanged={onChanged} onDueChanged={onDueChanged} focusStatus={focusStatus} complete={complete} />}
+      {entry && <DrawerBody key={`${entry.kind}-${entry.id}`} entry={entry} today={today} onChanged={onChanged} onDueChanged={onDueChanged} focusStatus={focusStatus} complete={complete} readOnlyReason={readOnlyReason} />}
     </SidePanel>
   );
 }

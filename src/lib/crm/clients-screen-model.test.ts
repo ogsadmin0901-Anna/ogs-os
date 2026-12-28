@@ -67,7 +67,7 @@ test("Quản lý kinh doanh: khách team mình, tạo / sửa / kéo Kanban / li
   assert.equal(manager.canSeeMoney, false);
 });
 
-test("Staff: không tạo / sửa khách, không đầu mối, Kanban chỉ xem, không áp mẫu; thêm link, tạo việc, tick / kéo việc; chỉ khối Client", () => {
+test("Staff: không tạo / sửa khách, không đầu mối, Kanban chỉ xem; thêm link, tạo việc, áp mẫu (OGS-360 mục 8), tick / kéo việc; chỉ khối Client", () => {
   assert.equal(staff.kind, "staff");
   assert.deepEqual(staff.can, {
     createClient: false,
@@ -76,7 +76,7 @@ test("Staff: không tạo / sửa khách, không đầu mối, Kanban chỉ xem,
     dragKanban: false,
     addLink: true,
     createTask: true,
-    applyTemplate: false,
+    applyTemplate: true,
     editWork: true,
   });
   assert.deepEqual(staff.workAreas, ["CLIENTS"]);

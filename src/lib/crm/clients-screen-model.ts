@@ -94,11 +94,17 @@ export function clientsWorkAreas(kind: ClientsViewerKind): readonly WorkAreaValu
   return [];
 }
 
+/** Tạo việc / Áp mẫu / đổi trạng thái ở Client Studio: CEO, Quản lý, Staff (người thật) — Tài chính chỉ xem (spec OGS-360 mục 8). */
+export function isClientsWorkWriter(scope: WorkViewScope, isBot: boolean): boolean {
+  const kind = clientsViewerKind(scope);
+  return !isBot && (kind === "ceo" || kind === "manager" || kind === "staff");
+}
+
 /** Hàm quyền chung của Client Studio: vào được không, phạm vi khách, thao tác được làm, khối việc được thấy. */
 export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; canSeeMoney: boolean; v63Role: V63Role | null }): ClientsViewer {
   const kind = clientsViewerKind(input.scope);
   const manage = kind !== "none" && canCreateClient(input.scope, input.isBot);
-  const writer = !input.isBot && (kind === "ceo" || kind === "manager" || kind === "staff");
+  const writer = isClientsWorkWriter(input.scope, input.isBot);
   const can: ClientsActions =
     kind === "none"
       ? NO_ACTIONS
@@ -109,7 +115,8 @@ export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; c
           dragKanban: manage,
           addLink: writer,
           createTask: writer,
-          applyTemplate: manage,
+          // OGS-360 mục 8: Áp mẫu như Tạo việc — mọi vai được vào tab trừ Tài chính (trước đây chỉ CEO + Quản lý).
+          applyTemplate: writer,
           editWork: writer,
         };
   return {
@@ -499,7 +506,7 @@ export const contractStatusTone = (code: string | null): ClientTagTone => (code 
 // ---------- Màn Áp mẫu việc (W08) ----------
 
 export const CLIENT_APPLY_MSG = {
-  manageDenied: "Chỉ CEO và Quản lý kinh doanh áp được mẫu việc",
+  manageDenied: "Tài chính chỉ xem, không áp được mẫu việc",
   alreadyApplied: "Mẫu này đã áp cho dự án này, không tạo trùng.",
   wrongSource: "Mẫu việc không thuộc nguồn tăng trưởng này",
 } as const;

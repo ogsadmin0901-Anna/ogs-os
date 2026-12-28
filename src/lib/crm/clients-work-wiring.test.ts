@@ -55,6 +55,24 @@ test("AC5: giao diện Tài chính — không ô tick, không Tạo việc / Áp
   assert.match(kanban, /\{!readOnly && <StatusSelect/);
 });
 
+test("AC5: Tài chính mở chi tiết việc — drawer / màn điện thoại chỉ xem (khoá trạng thái, hạn, checklist; ẩn nút Hoàn thành)", () => {
+  const ui = read("src/components/clients/clients-work-tab.tsx");
+  assert.equal(ui.match(/readOnlyReason=\{can\.editWork \? null : t\("chiXem"\)\}/g)?.length, 2);
+  const drawer = read("src/components/my-tasks/my-task-drawer.tsx");
+  assert.match(drawer, /loadedDetail && readOnlyReason \? \{ \.\.\.loadedDetail, canEdit: false, readOnlyReason \}/);
+  assert.match(drawer, /\{!readOnlyReason && \(\s*<CompleteTaskButton/);
+  const mobile = read("src/components/my-tasks/my-task-mobile-detail.tsx");
+  assert.match(mobile, /const canEdit = !readOnlyReason && detail\?\.canEdit === true;/);
+  assert.match(mobile, /sheet === "status" && detail && canEdit/);
+});
+
+test("AC2: List / Kanban chỉ hiện việc có ngày (đúng số thẻ); việc chưa có ngày chỉ báo 1 dòng", () => {
+  const ui = read("src/components/clients/clients-work-tab.tsx");
+  assert.match(ui, /const rowCount = shown\.dated\.length;/);
+  assert.match(ui, /buildV3Kanban\(\{ dated: shown\.dated\.map\(\(d\) => d\.entry\), noDate: \[\], card: "all" \}/);
+  assert.match(ui, /t\("chuaCoNgay", \{ n: shown\.noDate\.length \}\)/);
+});
+
 test("CSS mockup Tab 4: mọi selector trong .cswork; có đủ lớp riêng Tab 4 + @media 600px", () => {
   const css = read("src/components/clients/clients-work.css").replace(/\/\*[\s\S]*?\*\//g, "");
   const selectors = css

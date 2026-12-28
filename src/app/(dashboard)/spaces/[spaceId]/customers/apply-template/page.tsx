@@ -11,7 +11,7 @@ import { ClientsCard } from "@/components/clients/clients-ui";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
 
 // Màn "Áp mẫu việc" (W08 — OGS-247, Mockup Phần 5): mở từ nút "Áp mẫu việc" ở tab Vận hành thương mại, cho nguồn đang xem (?source=).
-// Chỉ CEO và Commercial Manager (vai khác thấy khung cảnh báo; máy chủ chặn lại ở applyTemplateFromClients). OGS-356: Tài chính chỉ xem → về
+// CEO, Quản lý, Staff (OGS-360 mục 8 — vai khác thấy khung cảnh báo; máy chủ chặn lại ở applyTemplateFromClients). OGS-356: Tài chính chỉ xem → về
 // tab Công việc · Vận hành thương mại của nguồn đó. Nguồn chưa có mẫu → thẻ tên nguồn + câu "Chưa có mẫu việc cho nguồn tăng trưởng này…".
 
 type Params = Promise<{ spaceId: string }>;

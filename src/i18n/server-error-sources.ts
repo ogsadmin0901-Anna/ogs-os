@@ -520,7 +520,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // OGS-247 — tab Thông tin & Đầu mối, màn Áp mẫu việc (clients-info-model.ts, clients-screen-model.ts).
   chiCeoVaQuanLySuaThongTinKhach: "Chỉ CEO và Quản lý kinh doanh sửa được thông tin khách",
   canNhapHoTenDauMoi: "Cần nhập Họ tên.",
-  chiCeoVaQuanLyApMauViec: "Chỉ CEO và Quản lý kinh doanh áp được mẫu việc",
+  taiChinhKhongApMauViec: "Tài chính chỉ xem, không áp được mẫu việc",
   mauNayDaApChoDuAn: "Mẫu này đã áp cho dự án này, không tạo trùng.",
   mauViecKhongThuocNguon: "Mẫu việc không thuộc nguồn tăng trưởng này",
   kenhKhongTonTai: "Kênh không tồn tại",

@@ -67,10 +67,13 @@ import { cn } from "@/lib/utils";
 //    · hàng 9 chip dịch vụ · ô tìm + Trạng thái + Nhóm + "＋ Tạo việc" + "Áp mẫu" · List nhóm theo PIC / Brand (đầu nhóm "x/y xong", bấm để
 //    thu / mở), bảng 7 cột, thẻ .mobilecard ở điện thoại · Kanban của V3 · Lịch lưới .month · thẻ "Lịch Livestream" ở chip Livestream.
 //  - Số trên thẻ / chip = bảng 4×9 máy chủ đếm (clients-work-model.ts); thẻ hiện số theo chip đang chọn, chip theo thẻ đang chọn. Ô tìm / Trạng
-//    thái / Nhóm chỉ lọc dòng, không đổi số. Tick / kéo / tạo việc → đổi tại chỗ rồi tải lại số từ máy chủ.
+//    thái / Nhóm chỉ lọc dòng, không đổi số. Tick / kéo / tạo việc → đổi tại chỗ rồi tải lại số từ máy chủ. List / Kanban / Lịch chỉ hiện việc
+//    có ngày trong kỳ (đúng số trên thẻ — AC2); việc chưa có ngày chỉ báo 1 dòng "N việc chưa có ngày · không tính vào số".
 //  - Lựa chọn (thẻ, chip, chế độ, nhóm, kỳ) lưu ở cookie riêng của tab (CLIENT_WORK_PREFS_COOKIE) — không đụng lựa chọn của /calendar. Link cũ
 //    ?service=S mở chip S (máy chủ đã đọc), rồi bỏ khỏi URL để lần sau theo lựa chọn đã lưu.
-//  - Tài chính (can.editWork / createTask = false): chỉ xem — không ô tick, không "＋ Tạo việc" / "Áp mẫu", Kanban không kéo.
+//  - Tài chính (can.editWork / createTask = false): chỉ xem — không ô tick, không "＋ Tạo việc" / "Áp mẫu", Kanban không kéo, chi tiết việc
+//    (drawer / màn điện thoại) khoá đổi trạng thái / hạn và ẩn nút Hoàn thành.
+//  - Thẻ "Lịch Livestream" giữ như tab Vận hành cũ: chỉ hiện ở chip Livestream, dưới panel.
 
 const PRIORITY_CODE: Record<Priority, string> = { CRITICAL: "P0", HIGH: "P1", MEDIUM: "P2", LOW: "P3" };
 const ONE_YEAR = 60 * 60 * 24 * 365;
@@ -201,7 +204,8 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
     [entries, prefs.card, prefs.chip, search, statusFilter, range, data.today],
   );
   const groups = useMemo(() => groupClientWork(shown, prefs.groupBy, now), [shown, prefs.groupBy, now]);
-  const rowCount = shown.dated.length + shown.noDate.length;
+  // Chỉ việc có ngày trong kỳ (đúng số thẻ × chip); việc chưa có ngày chỉ báo số ở dòng dưới.
+  const rowCount = shown.dated.length;
   const narrowed = isClientWorkNarrowed(filter);
 
   // ---------- Đổi trạng thái ----------
@@ -303,7 +307,7 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
   };
   const tick = (e: MyWorkEntry) => (can.editWork ? <TaskTick entry={e} handlers={tickHandlers(e)} /> : null);
   const groupTitle = (name: string | null, kind: string) =>
-    name ?? (kind === "pic" ? t("chuaGiao") : kind === "brand" ? t("chuaCoNhan") : kind === "noDate" ? t("chuaCoNgay") : t("tatCaViec"));
+    name ?? (kind === "pic" ? t("chuaGiao") : kind === "brand" ? t("chuaCoNhan") : t("tatCaViec"));
 
   const rowsOf = (rows: readonly ClientWorkEntry[]) =>
     rows.map((e) => (
@@ -451,13 +455,12 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
           </div>
         ))}
       </div>
-      {shown.noDate.length > 0 && <p className="note">{t("lichChuaCoNgay", { n: shown.noDate.length })}</p>}
     </div>
   );
 
   const kanbanColumns = useMemo(
-    () => buildV3Kanban({ dated: shown.dated.map((d) => d.entry), noDate: shown.noDate, card: "all" }, now),
-    [shown, now],
+    () => buildV3Kanban({ dated: shown.dated.map((d) => d.entry), noDate: [], card: "all" }, now),
+    [shown.dated, now],
   );
 
   let body;
@@ -592,6 +595,11 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
         </div>
 
         {body}
+        {load.status === "ready" && shown.noDate.length > 0 && (
+          <p className="note" data-work-nodate>
+            {t("chuaCoNgay", { n: shown.noDate.length })}
+          </p>
+        )}
         {data.truncated && load.status === "ready" && <p className="note">{t("dangHienDau", { n: data.entries.length })}</p>}
         {!can.editWork && load.status === "ready" && <p className="note">{t("chiXem")}</p>}
       </div>
@@ -629,6 +637,7 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
           onChanged={onDetailChanged}
           onDueChanged={() => reload(true)}
           complete={can.editWork ? tickHandlers : undefined}
+          readOnlyReason={can.editWork ? null : t("chiXem")}
         />
       ) : (
         <MyTaskDrawer
@@ -638,6 +647,7 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
           onChanged={onDetailChanged}
           onDueChanged={() => reload(true)}
           complete={can.editWork ? tickHandlers : undefined}
+          readOnlyReason={can.editWork ? null : t("chiXem")}
         />
       )}
     </div>

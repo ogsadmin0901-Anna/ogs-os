@@ -111,14 +111,24 @@ test("AC2: bấm chip → 4 thẻ đổi theo chip; bấm thẻ → chip đổi 
   assert.equal(m.done.media, 1);
   assert.equal(clientWorkDonePercent(m, "livestream"), 33);
   assert.equal(clientWorkDonePercent(m, "video"), 0);
-  // Dòng List (không lọc tìm / trạng thái) = số thẻ × chip.
-  const entries = rows.map((r, i) => entry({ ...r, id: `w${i}` }));
+  // Dòng List (không lọc tìm / trạng thái) = số thẻ × chip — kể cả khi khách có việc chưa có ngày (không đếm → không hiện dòng).
+  const entries = [
+    ...rows.map((r, i) => entry({ ...r, id: `w${i}` })),
+    entry({ id: "nd1", service: "livestream", status: "TODO", deadline: null }),
+    entry({ id: "nd2", service: "media", status: "BLOCKED", deadline: null }),
+  ];
   for (const card of CLIENT_WORK_CARDS) {
     for (const chip of CLIENT_WORK_CHIPS) {
       const v = viewClientWork(entries, { card, chip, search: "", status: "all" }, WEEK, TODAY);
       assert.equal(v.dated.length, m[card][chip], `${card} × ${chip}`);
+      for (const by of ["pic", "brand", "none"] as const) {
+        const rowsShown = groupClientWork(v, by, NOW).reduce((n, g) => n + g.rows.length, 0);
+        assert.equal(rowsShown, m[card][chip], `List ${by}: ${card} × ${chip}`);
+      }
     }
   }
+  // Việc chưa có ngày chỉ để báo "N việc chưa có ngày".
+  assert.equal(viewClientWork(entries, filterAll(), WEEK, TODAY).noDate.length, 2);
 });
 
 test("AC3: việc con không làm tăng số (bảng số chỉ đếm việc chính); việc con hiện dưới việc cha", () => {
@@ -165,7 +175,7 @@ test("ô Trạng thái + ô tìm: chỉ lọc dòng; Đang chờ theo luật th�
   assert.ok(!matchesClientWorkSearch(e, "khac"));
 });
 
-test("nhóm: PIC A–Z, chưa giao cuối; x/y xong theo dòng đang hiện; khối Chưa có ngày luôn cuối", () => {
+test("nhóm: PIC A–Z, chưa giao cuối; x/y xong theo dòng đang hiện; việc chưa có ngày không vào nhóm nào", () => {
   const list = [
     entry({ id: "1", assignee: { id: "u2", name: "Thu Trang" }, status: "DONE" }),
     entry({ id: "2", assignee: { id: "u1", name: "An" } }),
@@ -180,16 +190,12 @@ test("nhóm: PIC A–Z, chưa giao cuối; x/y xong theo dòng đang hiện; kh�
       ["pic", "An", "0/1"],
       ["pic", "Thu Trang", "1/2"],
       ["pic", null, "0/1"],
-      ["noDate", null, "0/1"],
     ],
   );
   const none = groupClientWork(viewClientWork(list, filterAll(), WEEK, TODAY), "none", NOW);
   assert.deepEqual(
     none.map((g) => [g.kind, g.total]),
-    [
-      ["none", 4],
-      ["noDate", 1],
-    ],
+    [["none", 4]],
   );
 });
 

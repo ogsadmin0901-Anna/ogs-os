@@ -14481,7 +14481,7 @@
         "chuaGiao": "Unassigned",
         "chuaCoNhan": "No brand",
         "tatCaViec": "All tasks",
-        "chuaCoNgay": "No date · not counted",
+        "chuaCoNgay": "{n} undated tasks · not counted, not shown in List / Kanban / Calendar",
         "bangAria": "Task list",
         "col": {
           "tick": "✓",
@@ -14512,7 +14512,6 @@
           "6": "Sat",
           "7": "Sun"
         },
-        "lichChuaCoNgay": "{n} undated tasks are not on the calendar — see List.",
         "trong": "No tasks match the filters. Try clearing filters instead of creating duplicates.",
         "xoaLoc": "Clear filters",
         "dangHienDau": "Showing the first {n, number} tasks",
@@ -17405,7 +17404,7 @@
     "logoPhaiLaAnhDaTaiLen": "The logo must be an image uploaded for this client",
     "chiCeoVaQuanLySuaThongTinKhach": "Only the CEO and commercial managers can edit client details",
     "canNhapHoTenDauMoi": "Full name is required.",
-    "chiCeoVaQuanLyApMauViec": "Only the CEO and commercial managers can apply task templates",
+    "taiChinhKhongApMauViec": "Finance is view-only and cannot apply task templates",
     "mauNayDaApChoDuAn": "This template is already applied to this project — no duplicates created.",
     "mauViecKhongThuocNguon": "This task template doesn't belong to this growth source",
     "giaoDichDangCoDongDoiSoat": "This transaction has reconciliation matches — delete the matches first",
