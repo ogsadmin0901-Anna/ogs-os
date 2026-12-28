@@ -10,7 +10,9 @@ import { DRAG_THRESHOLD, dropIndexAt, indicatorTop, moveItem, type RowBox } from
 //    touch-action: none (chạm vào tay nắm không cuộn trang), phần còn lại của dòng vẫn cuộn dọc / ngang và trượt như cũ.
 //  - Kéo quá DRAG_THRESHOLD px mới tính là kéo (nhấn giữ yên trên tay nắm rồi kéo cũng được). Dòng đang kéo nhấc lên theo tay, vạch báo chỗ
 //    thả. Ra ngoài khung → không có vạch, thả ra thì dòng về chỗ cũ. Esc / hệ thống huỷ cử chỉ → về chỗ cũ.
-//  - Gần mép trên / dưới khung cuộn → tự cuộn. Bàn phím: tay nắm đang focus + ↑ / ↓ chuyển 1 bậc.
+//  - OGS-376 (iPhone): tay nắm còn chặn `touchmove` (listener không passive) — Safari iOS có lúc vẫn cuộn khung / bảng cuộn ngang dù có
+//    touch-action: none. Chỉ gắn trên tay nắm, thân dòng không bị ảnh hưởng.
+//  - Gần mép trên / dưới khung cuộn → tự cuộn (mép trên tính từ dưới thanh dính `[data-sortable-sticky]` trong khung cuộn, nếu có). Bàn phím: tay nắm đang focus + ↑ / ↓ chuyển 1 bậc.
 //  - Thả ở chỗ mới → onReorder(thứ tự id mới, id vừa kéo). Người dùng tự lưu và tự trả dòng về khi lưu lỗi (khối này không giữ thứ tự riêng).
 // Phép tính: src/lib/sortable-rows-model.ts.
 
@@ -29,6 +31,8 @@ export interface SortableRowsOptions {
 
 export interface SortableHandleProps {
   "data-sortable-handle": string;
+  /** Gắn listener `touchmove` không passive (React chỉ gắn passive) để chặn cuộn của Safari iOS khi kéo tay nắm. */
+  ref: (el: HTMLElement | null) => (() => void) | void;
   onPointerDown: (e: PointerEvent<HTMLElement>) => void;
   onPointerMove: (e: PointerEvent<HTMLElement>) => void;
   onPointerUp: (e: PointerEvent<HTMLElement>) => void;
@@ -68,6 +72,27 @@ interface DragState {
 }
 
 const escapeAttr = (v: string) => (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(v) : v.replace(/["\\]/g, "\\$&"));
+
+/** OGS-376: chặn cuộn khi ngón tay di trên tay nắm (Safari iOS) — dùng chung 1 hàm cho mọi tay nắm. */
+const blockTouchScroll = (e: TouchEvent) => {
+  if (e.cancelable) e.preventDefault();
+};
+
+/** Gắn chặn cuộn cảm ứng vào tay nắm; trả hàm gỡ (ref callback của React 19). */
+function touchGuard(el: HTMLElement | null): (() => void) | void {
+  if (!el) return;
+  el.addEventListener("touchmove", blockTouchScroll, { passive: false });
+  return () => el.removeEventListener("touchmove", blockTouchScroll);
+}
+
+/** Mép trên vùng tự cuộn: dưới thanh dính (`[data-sortable-sticky]`, đang dính) trong khung cuộn, nếu có. */
+function scrollTopEdge(scroller: HTMLElement, top: number): number {
+  const sticky = scroller.querySelector<HTMLElement>("[data-sortable-sticky]");
+  if (!sticky || getComputedStyle(sticky).position !== "sticky") return top;
+  const box = sticky.getBoundingClientRect();
+  // Chỉ khi đang dính ở mép trên khung (chưa dính = nằm trong dòng chảy trang, không che dòng nào).
+  return box.top <= top + 1 ? Math.max(top, box.bottom) : top;
+}
 
 /** Khung cuộn dọc gần nhất (không có → trang). */
 function scrollParentOf(el: HTMLElement): HTMLElement | null {
@@ -128,7 +153,7 @@ export function useSortableRows({ ids, onReorder, disabled = false, movedMessage
     if (!d?.active || !d.scroller) return;
     const scroller = d.scroller;
     const isPage = scroller === document.scrollingElement;
-    const top = isPage ? 0 : scroller.getBoundingClientRect().top;
+    const top = scrollTopEdge(scroller, isPage ? 0 : scroller.getBoundingClientRect().top);
     const bottom = isPage ? window.innerHeight : scroller.getBoundingClientRect().bottom;
     let step = 0;
     if (d.lastClientY < top + AUTO_SCROLL_EDGE) step = -Math.ceil(((top + AUTO_SCROLL_EDGE - d.lastClientY) / AUTO_SCROLL_EDGE) * AUTO_SCROLL_MAX);
@@ -168,6 +193,7 @@ export function useSortableRows({ ids, onReorder, disabled = false, movedMessage
 
   const handleProps = (id: string): SortableHandleProps => ({
     "data-sortable-handle": id,
+    ref: touchGuard,
     style: { touchAction: "none" },
     onPointerDown: (e) => {
       if (disabled || drag.current) return;
