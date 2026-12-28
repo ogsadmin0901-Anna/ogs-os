@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
@@ -24,11 +24,22 @@ export const RADAR_COLOR = {
 
 export const RADAR_CARD = "rounded-xl border border-[#2f4434] bg-[#1f3024] p-4";
 
-/** Tiền đủ chữ số, dấu chấm hàng nghìn, ₫; null → N/A. */
-export function useRadarFormat() {
+/**
+ * OGS-362: chữ của ô trống. Mặc định (không bọc Provider — Tab 2 «CEO Radar») = "N/A" như cũ; Tab 1 «Mục tiêu kinh doanh» bọc Provider với
+ * «Chưa có dữ liệu» để mọi mảnh dùng chung nằm trong Tab 1 ghi đúng chữ của Tab 1.
+ */
+export const RadarEmptyTextContext = createContext<string | null>(null);
+
+/** Chữ ô trống của màn đang xem (xem RadarEmptyTextContext). */
+export function useRadarEmptyText(): string {
   const t = useTranslations("components.ceo.radar");
+  return useContext(RadarEmptyTextContext) ?? t("na");
+}
+
+/** Tiền đủ chữ số, dấu chấm hàng nghìn, ₫; null → N/A (Tab 1: «Chưa có dữ liệu»). */
+export function useRadarFormat() {
   const f = useFormat();
-  const na = t("na");
+  const na = useRadarEmptyText();
   return {
     locale: f.locale,
     na,
