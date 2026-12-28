@@ -10,7 +10,7 @@ import { isClosedStatus } from "@/lib/work-item-status";
 import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { MY_WORK_GROUP_BYS, isOverdueEntry, type MyWorkGroupBy, type PlanView } from "@/lib/my-work-plan-model";
-import { V3_CARDS, V3_MODES, type V3Block, type V3Card, type V3CardFilter, type V3Counts, type V3Mode } from "@/lib/my-work-v3-model";
+import { V3_CARDS, V3_MODES, v3BrandCell, type V3Block, type V3Card, type V3CardFilter, type V3Counts, type V3Mode } from "@/lib/my-work-v3-model";
 import { clientColor, ddmm, spaceColor } from "@/lib/my-work-space-model";
 import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 import { CustomSelect } from "@/components/custom-select";
@@ -26,6 +26,7 @@ import { useSpaceLabel } from "./my-work-spaces";
 // (ô tìm, Nhóm theo, nút Bộ lọc, Danh sách / Lịch) · tiến độ kỳ · bảng 1 dòng / việc đúng 7 cột (thêm cột PIC khi nhóm khác PIC) · thẻ
 // "Nguyên tắc mới" của cột trái. Dòng việc KHÔNG gắn nhãn nào (Mình tạo, FIN, Agent AI, Riêng tư, Quá hạn, Đang chờ…) — xem trong chi tiết
 // việc. Luật dữ liệu: src/lib/my-work-v3-model.ts.
+// OGS-345: ô Brand = "Nhãn · Khách" (khối mang tên khách: chỉ Nhãn) · khối Khách hàng: việc con lẻ có chữ nhỏ "thuộc <việc cha>" cạnh tên.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
 
@@ -393,6 +394,8 @@ function HeaderRow({ withPic, grid }: { withPic: boolean; grid: string }) {
 function TaskRow({
   entry,
   withPic,
+  hideCustomer,
+  parentNote,
   grid,
   today,
   now,
@@ -402,6 +405,10 @@ function TaskRow({
 }: {
   entry: MyWorkEntry;
   withPic: boolean;
+  /** Khối đã mang tên khách → ô Brand không lặp tên khách. */
+  hideCustomer: boolean;
+  /** Khối Khách hàng: việc con hiện "thuộc <việc cha>". */
+  parentNote: boolean;
   grid: string;
   today: Ymd;
   now: Date;
@@ -414,8 +421,8 @@ function TaskRow({
   const locale = useAppLocale();
   const closed = isClosedStatus(entry.status);
   const overdue = isOverdueEntry(entry, now);
-  const brand = entry.brand?.name ?? null;
-  const fallbackClient = brand ? null : (entry.customer?.name ?? null);
+  const brandCell = v3BrandCell(entry, hideCustomer);
+  const parentTitle = parentNote && entry.kind === "subtask" ? entry.parent.title : null;
   const priority = PRIORITY_META[entry.priority];
   const dash = <span className="text-slate-300">—</span>;
   const open = () => onOpen(entry);
@@ -429,20 +436,37 @@ function TaskRow({
       <span role="cell" className="flex items-center">
         <TaskTick entry={entry} handlers={complete?.(entry)} />
       </span>
-      <span role="cell" className="min-w-0">
+      <span role="cell" className="flex min-w-0 items-baseline gap-1.5">
         <button
           type="button"
           onClick={open}
           aria-haspopup="dialog"
           title={entry.title}
-          className={cn("block max-w-full truncate rounded text-left font-medium", FOCUS_RING, closed ? "text-slate-400 line-through decoration-slate-300" : "text-slate-800 hover:text-os-primary")}
+          className={cn("block min-w-0 max-w-full truncate rounded text-left font-medium", FOCUS_RING, closed ? "text-slate-400 line-through decoration-slate-300" : "text-slate-800 hover:text-os-primary")}
           data-work-row-title
         >
           {entry.title}
         </button>
+        {parentTitle && (
+          <span className="min-w-0 max-w-[50%] shrink-0 truncate text-[11px] text-slate-400" title={t("thuocViecCha", { title: parentTitle })} data-work-row-parent>
+            {t("thuocViecCha", { title: parentTitle })}
+          </span>
+        )}
       </span>
-      <span role="cell" className="min-w-0 truncate text-slate-700" title={brand ?? fallbackClient ?? undefined} data-work-row-brand>
-        {brand ?? (fallbackClient ? <span className="text-slate-500">{fallbackClient}</span> : dash)}
+      <span role="cell" className="min-w-0 truncate text-slate-700" title={brandCell.label ?? undefined} data-work-row-brand>
+        {brandCell.label ? (
+          <>
+            {brandCell.brand}
+            {brandCell.brand && brandCell.customer && <span className="text-slate-400"> · </span>}
+            {brandCell.customer && (
+              <span className="text-slate-500" data-work-row-customer>
+                {brandCell.customer}
+              </span>
+            )}
+          </>
+        ) : (
+          dash
+        )}
       </span>
       {withPic && (
         <span role="cell" className="min-w-0 truncate text-slate-700" title={entry.assignee?.name} data-work-row-pic>
@@ -540,6 +564,8 @@ export function WorkTable({
                   key={entryKey(entry)}
                   entry={entry}
                   withPic={withPic}
+                  hideCustomer={block.hideCustomer}
+                  parentNote={block.parentNote}
                   grid={grid}
                   today={today}
                   now={now}

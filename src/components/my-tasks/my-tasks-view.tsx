@@ -35,7 +35,7 @@ import {
   type PlanView,
 } from "@/lib/my-work-plan-model";
 import { isPlanSpaceKey, knownSpaceFilter, spaceKeyMatches } from "@/lib/my-work-space-model";
-import { buildBlocks, canGroupBy, effectiveGroupBy, spaceBlocks } from "@/lib/my-work-group-model";
+import { blockNamesCustomer, buildBlocks, canGroupBy, effectiveGroupBy, spaceBlocks } from "@/lib/my-work-group-model";
 import { GroupByToggle, WorkBlockList } from "./my-work-blocks";
 import { DevAgentToggle, MyWorkFilterButton, PanelSection, useDevAgentLabel } from "./my-work-filter";
 import { countFilterPanel, countMobileFilters, DEFAULT_DEV_AGENT_KIND } from "@/lib/my-work-filter-model";
@@ -1037,7 +1037,8 @@ export function MyTasksView({
       activeGroupBy === "space"
         ? spaceBlocks(mobileList.entries, { rows: spaceRows, selected: filters.workspace, now })
         : buildBlocks(mobileList.entries, activeGroupBy, { viewerId: data.viewerId, now });
-    const brandSubtitle = activeGroupBy === "client" ? (e: MyWorkEntry) => e.brand?.name ?? null : undefined;
+    // OGS-345: khối mang tên khách (Brand/Client, hoặc Khối của 1 khách) → dòng phụ là Nhãn hàng, không lặp tên khách.
+    const brandSubtitle = (e: MyWorkEntry) => e.brand?.name ?? null;
     mobileBody = (
       <WorkBlockList blocks={blocks} collapsed={collapsedBlocks} onToggle={toggleBlock} compact>
         {(block) => (
@@ -1048,7 +1049,7 @@ export function MyTasksView({
             onOpen={openEntry}
             complete={completeHandlers}
             swipe={swipe}
-            subtitleOf={brandSubtitle}
+            subtitleOf={activeGroupBy === "client" || blockNamesCustomer(block) ? brandSubtitle : undefined}
             className="rounded-none border-0"
           />
         )}

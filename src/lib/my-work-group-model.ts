@@ -86,6 +86,14 @@ export interface BlockEntry {
   project?: Named | null;
 }
 
+/**
+ * OGS-345: tên khối đã là tên 1 khách (khối Khách hàng của "Nhóm theo Brand/Client", hoặc khối Không gian của 1 khách ở điện thoại) → dòng
+ * việc trong khối không lặp lại tên khách.
+ */
+export function blockNamesCustomer(block: { kind: WorkBlockKind | "noDate"; customer: { id: string } | null }): boolean {
+  return block.kind === "customer" || (block.kind === "space" && block.customer !== null);
+}
+
 /** "Nhóm theo" đang áp ở điện thoại: phạm vi Của tôi → luôn Khối (không có nút). Máy tính V3 (OGS-318) áp cho mọi phạm vi — không qua đây. */
 export function effectiveGroupBy(groupBy: MyWorkGroupBy, scope: MyWorkScope): MyWorkGroupBy {
   return scope === "mine" ? "space" : groupBy;
