@@ -13,7 +13,8 @@ import { nextPageToken, parseGoogleEvents } from "./calendar-events-model";
 
 const CACHE_TTL_SECONDS = 5 * 60;
 // v2 (OGS-217): bỏ sự kiện OS tự đẩy sang — cache v1 còn chứa chúng nên đổi khoá.
-const CACHE_PREFIX = "gcal:w14:v2:";
+// v3 (OGS-350): sự kiện kéo nhiều ngày có thêm endDay / endClock — cache v2 thiếu nên đổi khoá.
+const CACHE_PREFIX = "gcal:w14:v3:";
 const PAGE_SIZE = 250;
 /** Tối đa 4 trang (1000 sự kiện) cho 1 khoảng ngày. */
 const MAX_PAGES = 4;

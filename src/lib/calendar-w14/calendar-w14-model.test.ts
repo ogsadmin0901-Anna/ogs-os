@@ -27,6 +27,7 @@ import {
   osEventEntry,
   rangeError,
   taskEntry,
+  w14QuickCreateDates,
   weekOverlaps,
   type CalendarOsEvent,
   type GoogleCalendarEvent,
@@ -269,4 +270,14 @@ test("minutesSince: số phút từ lần máy chủ lấy, không âm", () => {
   const at = "2026-12-23T01:00:00.000Z";
   assert.equal(minutesSince(at, Date.parse(at) + 4 * 60_000 + 30_000), 4);
   assert.equal(minutesSince(at, Date.parse(at) - 60_000), 0);
+});
+
+test("w14QuickCreateDates: tạo từ ô ngày W14 → Ngày làm + Hạn = ngày đó, việc mới lên đúng ô (W14 xếp theo Hạn)", () => {
+  const dates = w14QuickCreateDates("2026-12-29");
+  assert.deepEqual(dates, { defaultDate: "2026-12-29", workDate: "2026-12-29" });
+  // Việc lưu với Hạn = defaultDate → mục lịch nằm ở ô 29/12.
+  const created = taskEntry(task({ deadline: dates.defaultDate, deadlineTime: null }))!;
+  assert.equal(created.day, "2026-12-29");
+  // Chỉ có Ngày làm (không Hạn) thì W14 không xếp được vào ô — lý do phải điền sẵn Hạn.
+  assert.equal(taskEntry(task({ deadline: null })), null);
 });

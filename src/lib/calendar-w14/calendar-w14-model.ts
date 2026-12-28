@@ -61,6 +61,10 @@ export interface GoogleCalendarEvent {
   endTime: string | null;
   /** Link mở sự kiện trên Google (htmlLink). */
   link: string | null;
+  /** OGS-350: ngày cuối (tính cả ngày đó) khi sự kiện kéo nhiều ngày — thiếu = 1 ngày. */
+  endDay?: Ymd;
+  /** OGS-350: "HH:mm" giờ kết thúc ở ngày cuối (sự kiện có giờ kéo nhiều ngày). */
+  endClock?: string;
 }
 
 /** Kết quả đọc Google Calendar của người xem. */
@@ -303,6 +307,15 @@ export function taskEntry(entry: MyWorkEntry): CalendarW14Entry | null {
     status: entry.status,
     link: null,
   };
+}
+
+/**
+ * OGS-350 — bấm chỗ trống trong ô ngày (chế độ Tháng của Lịch W14) → form Tạo việc điền sẵn Ngày làm = ngày đó VÀ Hạn = ngày đó. Lịch W14
+ * chỉ tải việc theo Hạn (loadCalendarW14 → loadMyWorkByDeadline) và xếp việc vào ô theo Hạn (taskEntry) — chỉ điền Ngày làm thì lưu xong
+ * việc không hiện trong ô. Người dùng vẫn xoá / đổi Hạn được trong form (xoá Hạn → việc không lên Lịch W14, vẫn ở Công việc).
+ */
+export function w14QuickCreateDates(day: Ymd): { defaultDate: Ymd; workDate: Ymd } {
+  return { defaultDate: day, workDate: day };
 }
 
 /** Sự kiện OS / Live → mục lịch (ngày + giờ bắt đầu / kết thúc theo giờ VN). */

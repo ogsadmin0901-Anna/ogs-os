@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { CalendarX2 } from "lucide-react";
 import { auth } from "@/lib/auth";
@@ -23,7 +24,7 @@ import { approvalViewerOfSession } from "@/lib/approvals/approval-server";
 import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
 import { isSystemAdmin } from "@/lib/authz";
-import { ScreenErrorRefresh } from "@/components/screen-state";
+import { ScreenErrorRefresh, ScreenLoading } from "@/components/screen-state";
 import { getProductWeek } from "@/actions/product-week";
 import { ProductWeekBoard } from "@/components/calendar/product-week/product-week-board";
 import { getTeamWeek } from "@/actions/team-week";
@@ -45,6 +46,8 @@ import { CalendarW14View } from "@/components/calendar/w14/calendar-w14-view";
 import { availableSections, hasAiSection, parseMyWorkSection } from "@/lib/my-work-sections-model";
 import { MyWorkSectionTabs } from "@/components/my-tasks/my-work-sections";
 import { v3StateFromParams } from "@/lib/my-work-v3-model";
+import { workCalendarHref } from "@/lib/my-work-google-model";
+import { DesktopCalendarRedirect } from "@/components/calendar/desktop-calendar-redirect";
 
 // Calendar cá nhân (menu trái, QMSDEV-1/7) — 1 lịch cho mọi space, mỗi người thấy lịch của chính mình:
 // sự kiện của mình + được mời (QMSDEV-13) + hạn chót việc giao cho mình. ?date=YYYY-MM-DD = tuần đang xem,
@@ -77,6 +80,8 @@ import { v3StateFromParams } from "@/lib/my-work-v3-model";
 // thanh tab. Bỏ Board (?view=board) và Việc (?view=items): link cũ mở Tháng (giữ ?date). /spaces/:id/calendar chuyển về /calendar
 // (next.config.ts). Màn cũ chỉ mở bằng link (lưới giờ, Công việc tuần, Toàn đội, Theo sản phẩm, Chờ tôi, Ca live) để nguyên, thanh tab
 // không sáng tab nào. Mọi trang /calendar sáng mục Công việc (v63-nav-model.ts / app-nav-model.ts).
+// OGS-350: máy tính (> 900px) bỏ tab Lịch riêng — tab Lịch (Tháng · Tuần, gồm link cũ ?date= / ?view=week / ?view=board|items) chuyển sang
+// trang Công việc chế độ Lịch, giữ ngày + Tháng / Tuần (DesktopCalendarRedirect, đổi ở trình duyệt). Điện thoại giữ tab Lịch W14.
 
 /** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
 type PageView = CalendarPageView;
@@ -365,7 +370,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const session = await requireAuth();
   const sections = availableSections(hasAiSection(session.user));
   const calendarTab = isWorkCalendarView(view);
-  return (
+  const content = (
     <div className="min-w-0 space-y-3">
       {description}
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-2" data-work-calendar-tabs>
@@ -376,7 +381,18 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           </div>
         )}
       </div>
-      <CalendarTabContent view={view} params={params} today={today} />
+      {calendarTab ? (
+        // OGS-350: máy chủ không biết cỡ màn → tab Lịch W14 vẫn được dựng, nhưng phần tải dữ liệu (việc + Google) nằm sau Suspense: khung
+        // trang + DesktopCalendarRedirect gửi về ngay, máy tính chuyển sang Công việc chế độ Lịch mà không chờ dữ liệu W14.
+        <Suspense fallback={<ScreenLoading variant="page" />}>
+          <CalendarTabContent view={view} params={params} today={today} />
+        </Suspense>
+      ) : (
+        <CalendarTabContent view={view} params={params} today={today} />
+      )}
     </div>
   );
+  if (!calendarTab) return content;
+  const href = workCalendarHref({ view: view === "week" ? "week" : "calendar", date: parseCalendarParams(params, today).date, today });
+  return <DesktopCalendarRedirect href={href}>{content}</DesktopCalendarRedirect>;
 }
