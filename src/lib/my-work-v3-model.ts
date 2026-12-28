@@ -209,6 +209,16 @@ export interface V3Block<E> extends Omit<WorkBlock<E>, "kind"> {
   hideCustomer: boolean;
   /** OGS-345: khối Khách hàng (Nhóm theo Không gian) — dòng việc con (lẻ) hiện "thuộc <việc cha>". */
   parentNote: boolean;
+  /**
+   * OGS-376: số việc Hoàn thành trong `rows` (dòng đang hiện) — đầu khối ghi "N việc hiển thị · M xong" theo số này, không theo `done`
+   * (`done` đếm cả việc xong đang bị thẻ "Chưa xong" ẩn).
+   */
+  shownDone: number;
+}
+
+/** OGS-376: số việc Hoàn thành trong các dòng đang hiện. */
+export function v3ShownDone(rows: readonly { status: string }[]): number {
+  return rows.filter((e) => e.status === "DONE").length;
 }
 
 /** Việc / việc con — đủ để biết việc con thuộc việc cha nào (việc con: `parent`). */
@@ -277,11 +287,12 @@ export function buildV3Blocks<E extends BlockableEntry>(
       // Gom theo dòng đang hiện: việc cha bị thẻ lọc ẩn thì việc con vẫn hiện (lẻ, kèm "thuộc <việc cha>").
       const rows = collapseSubtasks(keep(block.entries));
       const entries = collapseSubtasks(block.entries);
-      if (rows.length > 0) blocks.push({ ...block, entries, ...blockCounts(entries, opts.now), rows, hideCustomer, parentNote: true });
+      if (rows.length > 0)
+        blocks.push({ ...block, entries, ...blockCounts(entries, opts.now), rows, shownDone: v3ShownDone(rows), hideCustomer, parentNote: true });
       continue;
     }
     const rows = keep(block.entries);
-    if (rows.length > 0) blocks.push({ ...block, rows, hideCustomer, parentNote: false });
+    if (rows.length > 0) blocks.push({ ...block, rows, shownDone: v3ShownDone(rows), hideCustomer, parentNote: false });
   }
   const noDateRows = keep([...result.noDate].sort(compareNoDate(opts.now)));
   if (noDateRows.length > 0) {
@@ -295,6 +306,7 @@ export function buildV3Blocks<E extends BlockableEntry>(
       space: null,
       entries: result.noDate,
       rows: noDateRows,
+      shownDone: v3ShownDone(noDateRows),
       hideCustomer: false,
       parentNote: false,
       done,
