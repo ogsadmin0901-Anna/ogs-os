@@ -97,6 +97,17 @@ test("Kỳ: thêm việc chưa xong có Ngày làm trong kỳ; Deadline gốc gi
   assert.equal(v3DayOf(e({ status: "DONE", deadline: "2027-01-20", startDate: TODAY, closedAt: "2026-11-01T03:00:00.000Z" }), week, "week", TODAY), null);
 });
 
+test("OGS-350: chấm lịch nhỏ (tháng) cùng luật với lưới — việc tạo từ ô ngày (Hạn trống) có chấm ở Ngày làm", () => {
+  const month = planRange("month", TODAY);
+  const fromCell = { status: "TODO" as const, deadline: null, startDate: "2026-12-29", closedAt: null };
+  assert.equal(v3DayOf(fromCell, month, "month", TODAY), "2026-12-29");
+  // Ngày làm cũ → hôm nay (chỉ khi tháng có hôm nay).
+  assert.equal(v3DayOf({ ...fromCell, startDate: "2026-11-02" }, month, "month", TODAY), TODAY);
+  assert.equal(v3DayOf({ ...fromCell, startDate: "2026-11-02" }, planRange("month", "2027-02-01"), "month", TODAY), null);
+  // Có Hạn trong tháng → ngày Hạn (như cũ).
+  assert.equal(v3DayOf({ ...fromCell, deadline: "2026-12-30" }, month, "month", TODAY), "2026-12-30");
+});
+
 test("4 thẻ: Chưa xong / Quá hạn / Đang chờ / Hoàn thành không cộng thành tổng; bỏ Hủy + lưu trữ; tiến độ", () => {
   const entries = [
     e({ status: "TODO", deadline: "2026-12-18" }), // quá hạn (ngày hôm nay vẫn kéo về)

@@ -217,7 +217,7 @@ import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 
 // OGS-350 (máy tính): chế độ Lịch Ngày / Tuần / Tháng mới (work-v3-calendar.tsx) — chip họp Google Calendar của CHÍNH người xem (mọi phạm
 // vi) xếp trước chip việc; bấm chỗ trống trong ô ngày → form Tạo việc (Ngày làm = ngày đó). Cột trái: chấm lịch nhỏ gồm cả ngày có họp
-// Google + khối "Lịch ngày đã chọn" (họp Google của ngày đang chọn = ngày mốc, nút "Xem lịch" → Lịch · Ngày). Họp Google đọc theo tháng
+// Google + khối "Lịch ngày đã chọn" (họp Google của ngày đang chọn — chế độ Lịch: ngày bấm trên lịch nhỏ, còn lại ngày mốc; nút "Xem lịch" → Lịch · Ngày). Họp Google đọc theo tháng
 // (use-google-months.ts — dùng lại getGoogleCalendarEvents của Lịch W14, đã bỏ sự kiện OS tự đẩy sang), ghép với việc ở client
 // (my-work-google-model.ts). Chưa kết nối / hết hạn → nhắc + nút Kết nối ở khối "Lịch ngày đã chọn"; việc OS vẫn hiện như cũ.
 
@@ -514,6 +514,11 @@ export function MyTasksView({
     if (url.href !== window.location.href) replaceUrl(url);
   }, [card, mode]);
 
+  /**
+   * OGS-350: ngày của khối "Lịch ngày đã chọn" do bấm lịch nhỏ ở chế độ Lịch (null = theo ngày mốc). Đổi kỳ / chế độ
+   * (goTo) thì về ngày mốc.
+   */
+  const [agendaPick, setAgendaPick] = useState<Ymd | null>(null);
   const goTo = useCallback(
     (next: { view?: MyWorkView; date?: Ymd; scope?: MyWorkScope }) => {
       const nv = next.view ?? view;
@@ -524,6 +529,7 @@ export function MyTasksView({
       setCalMonth(monthStart(nd));
       setScope(ns);
       setOpened(null);
+      setAgendaPick(null);
       // OGS-310: chip Focus của điện thoại đi cùng chế độ Focus (đổi ở máy tính cũng khớp khi thu cửa sổ).
       if (nv === "focus") setChip("focus");
       else setChip((c) => (c === "focus" ? DEFAULT_MOBILE_CHIP : c));
@@ -728,7 +734,8 @@ export function MyTasksView({
   // ---------- OGS-350: họp Google Calendar của người xem ----------
   const tCal = useTranslations("components.myTasks.workV3.calendar");
   const googleViewRange = useMemo(() => planRange(shownView, shownAnchor), [shownView, shownAnchor]);
-  const googleMonths = useMemo(() => monthsToLoad(googleViewRange, [calMonth, anchor]), [googleViewRange, calMonth, anchor]);
+  const agendaDay = agendaPick && mode === "calendar" && agendaPick >= googleViewRange.start && agendaPick <= googleViewRange.end ? agendaPick : anchor;
+  const googleMonths = useMemo(() => monthsToLoad(googleViewRange, [calMonth, anchor, agendaDay]), [googleViewRange, calMonth, anchor, agendaDay]);
   const google = useGoogleMonths(googleMonths, {
     // Chỉ máy tính, tab Công việc (điện thoại: tab Lịch W14 đã có Google).
     enabled: !isMobile && desktopSection === "tasks",
@@ -743,7 +750,7 @@ export function MyTasksView({
   );
   // Lưới Lịch: trạng thái của các tháng thuộc kỳ đang xem · khối "Lịch ngày đã chọn": của tháng chứa ngày đang chọn.
   const googleGridView = useMemo(() => combineGoogleMonths(monthsToLoad(googleViewRange), google.states).view, [googleViewRange, google.states]);
-  const googleAgendaView = useMemo(() => combineGoogleMonths([monthStart(anchor)], google.states).view, [anchor, google.states]);
+  const googleAgendaView = useMemo(() => combineGoogleMonths([monthStart(agendaDay)], google.states).view, [agendaDay, google.states]);
   const markedAll = useMemo(() => {
     const out = new Set(marked);
     for (const day of googleMarkedDays(googleDays, monthSpan(calMonth))) out.add(day);
@@ -999,8 +1006,25 @@ export function MyTasksView({
   /** OGS-350: nút "Xem lịch" của khối "Lịch ngày đã chọn" → chế độ Lịch · Ngày của ngày đang chọn. */
   const openDayCalendar = useCallback(() => {
     setMode("calendar");
-    goTo({ view: "day", date: anchor });
-  }, [goTo, anchor]);
+    goTo({ view: "day", date: agendaDay });
+  }, [goTo, agendaDay]);
+  /**
+   * OGS-350: bấm ngày trên lịch nhỏ. Chế độ Lịch → chỉ chọn ngày cho khối "Lịch ngày đã chọn" (ngày ngoài kỳ đang xem → chuyển kỳ, giữ
+   * Ngày / Tuần / Tháng); "Xem lịch" mới mở Lịch · Ngày. Danh sách / Kanban giữ như cũ (chuyển sang Ngày của ngày đó).
+   */
+  const pickMiniDay = useCallback(
+    (day: Ymd) => {
+      if (mode !== "calendar") {
+        setAgendaPick(null);
+        pickDay(day);
+        return;
+      }
+      // goTo đặt lại ngày đã chọn → gọi trước, rồi mới chọn ngày.
+      if (day < googleViewRange.start || day > googleViewRange.end) goTo({ date: day });
+      setAgendaPick(day);
+    },
+    [mode, pickDay, goTo, googleViewRange],
+  );
 
   const listError = load.status === "error" ? load.message : null;
   const activeKey = opened ? entryKey(opened) : null;
@@ -1380,7 +1404,8 @@ export function MyTasksView({
     <>
       {/* Thanh trên: ‹ › khoảng + Hôm nay · Ngày / Tuần / Tháng · Của tôi / Nhóm / Toàn công ty (chỉ phạm vi được phép — máy chủ chặn). */}
       <div className="flex flex-wrap items-center justify-between gap-3" data-work-period-bar>
-        <div className="min-w-0 flex-1">
+        {/* OGS-350: flex-auto — thiếu chỗ thì xuống dòng thay vì cắt khoảng ngày (tuần qua năm "28/12/2026 – 03/01/2027"). */}
+        <div className="min-w-0 flex-auto">
           <PlanStepper view={desktopView} anchor={anchor} today={today} disabled={load.status === "loading"} onStep={step} onToday={goToday} alwaysToday />
         </div>
         <PeriodToggle value={desktopView} onChange={changeView} disabled={load.status === "loading"} />
@@ -1449,17 +1474,17 @@ export function MyTasksView({
               <MiniMonthCalendar
                 month={calMonth}
                 today={today}
-                selected={anchor}
+                selected={agendaDay}
                 range={planRange(desktopView, anchor)}
                 marked={markedAll}
                 load={marksLoad}
                 onMonth={stepCalMonth}
-                onPick={pickDay}
+                onPick={pickMiniDay}
               />
               <SelectedDayAgenda
-                day={anchor}
+                day={agendaDay}
                 view={googleAgendaView}
-                events={googleDays.get(anchor) ?? []}
+                events={googleDays.get(agendaDay) ?? []}
                 connecting={googleConnect.connecting}
                 onConnect={googleConnect.connect}
                 onRetry={google.retry}

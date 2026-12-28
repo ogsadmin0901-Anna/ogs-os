@@ -18,7 +18,8 @@ import { entryKey } from "./my-work-cards-model";
 //    Bấm chip Google → mở sự kiện trên Google (tab mới); bấm chip việc → chi tiết việc.
 //  - Bấm chỗ trống trong ô ngày (Ngày / Tuần / Tháng) → form Tạo việc điền sẵn Ngày làm = ngày đó. Bàn phím: nút "+" ở đầu ô.
 //  - Ngày: 1 ô lớn · Tuần: 7 cột T2 → CN · Tháng: lưới 7 cột, mỗi ô tối đa MONTH_MAX chip, còn lại "+N" (bấm → chế độ Ngày của ngày đó).
-//  - Khối "Lịch ngày đã chọn" của cột trái (SelectedDayAgenda): giờ + tên từng họp Google của ngày đang chọn + "Xem lịch".
+//  - Khối "Lịch ngày đã chọn" của cột trái (SelectedDayAgenda): giờ + tên từng họp Google của ngày đang chọn + "Xem lịch". Ở chế độ Lịch,
+//    bấm ngày trên lịch nhỏ chỉ đổi ngày của khối này (không chuyển sang Ngày); "Xem lịch" mới mở Lịch · Ngày.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
 const GOOGLE_CHIP = "bg-[#e4eef8] text-[#245784]";
@@ -63,11 +64,17 @@ export function GoogleEventChip({ event, className }: { event: GoogleDayEvent; c
   );
 }
 
-function TaskChip({ entry, now, onOpen }: { entry: MyWorkEntry; now: Date; onOpen: (entry: MyWorkEntry) => void }) {
+/**
+ * Chip việc — tên việc được ưu tiên chỗ (UI/UX OGS-350): Tuần / Tháng (`compact`) tên tối đa 2 dòng, PIC 1 dòng nhỏ bên dưới (dài thì
+ * cắt "…"); Ngày 1 dòng, PIC tối đa 40% bề ngang. Tên + PIC đầy đủ ở tooltip.
+ */
+function TaskChip({ entry, now, onOpen, compact = false }: { entry: MyWorkEntry; now: Date; onOpen: (entry: MyWorkEntry) => void; compact?: boolean }) {
   const t = useTranslations("components.myTasks.workV3");
   const closed = isClosedStatus(entry.status);
   const overdue = isOverdueEntry(entry, now);
   const pic = entry.assignee?.name ?? t("chuaGiao");
+  const titleCls = cn("min-w-0 font-medium", closed ? "text-slate-400 line-through" : overdue ? "text-red-700" : "text-slate-800");
+  const dot = <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", compact && "mt-[5px]", STATUS_DOT[entry.status])} />;
   return (
     <button
       type="button"
@@ -75,7 +82,8 @@ function TaskChip({ entry, now, onOpen }: { entry: MyWorkEntry; now: Date; onOpe
       aria-haspopup="dialog"
       title={`${entry.title} · ${pic}`}
       className={cn(
-        "flex w-full min-w-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[11px] leading-4 hover:brightness-95",
+        "w-full min-w-0 rounded-md px-1.5 py-0.5 text-left text-[11px] leading-4 hover:brightness-95",
+        compact ? "block" : "flex items-center gap-1",
         TASK_CHIP,
         overdue && "ring-1 ring-inset ring-red-300",
         FOCUS_RING,
@@ -83,9 +91,25 @@ function TaskChip({ entry, now, onOpen }: { entry: MyWorkEntry; now: Date; onOpe
       data-task-chip={entry.kind}
       data-task-id={entry.id}
     >
-      <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", STATUS_DOT[entry.status])} />
-      <span className={cn("min-w-0 truncate font-medium", closed ? "text-slate-400 line-through" : overdue ? "text-red-700" : "text-slate-800")}>{entry.title}</span>
-      <span className="shrink-0 text-slate-500">· {pic}</span>
+      {compact ? (
+        <>
+          <span className="flex min-w-0 items-start gap-1">
+            {dot}
+            <span className={cn(titleCls, "line-clamp-2 break-words")}>{entry.title}</span>
+          </span>
+          <span className="block truncate pl-2.5 text-[10px] leading-[14px] text-slate-500" data-task-chip-pic>
+            {pic}
+          </span>
+        </>
+      ) : (
+        <>
+          {dot}
+          <span className={cn(titleCls, "flex-1 truncate")}>{entry.title}</span>
+          <span className="max-w-[40%] shrink-0 truncate text-slate-500" data-task-chip-pic>
+            · {pic}
+          </span>
+        </>
+      )}
     </button>
   );
 }
@@ -202,14 +226,16 @@ function WeekGrid({ anchor, today, now, tasks, google, onOpen, onCreate }: GridP
               data-work-daycard={day}
             >
               <header className="mb-1 flex items-center justify-between gap-1 px-0.5">
-                <span className={cn("text-[12px] font-semibold", isToday ? "text-blue-700" : "text-slate-700")}>{label}</span>
+                <span className={cn("min-w-0 truncate whitespace-nowrap text-[12px] font-semibold tabular-nums", isToday ? "text-blue-700" : "text-slate-700")} title={label}>
+                  {label}
+                </span>
                 <CreateButton day={day} onCreate={onCreate} />
               </header>
               {events.map((e) => (
                 <GoogleEventChip key={e.key} event={e} />
               ))}
               {items.map((entry) => (
-                <TaskChip key={entryKey(entry)} entry={entry} now={now} onOpen={onOpen} />
+                <TaskChip key={entryKey(entry)} entry={entry} now={now} onOpen={onOpen} compact />
               ))}
             </section>
           );
@@ -265,7 +291,7 @@ function MonthGrid({ anchor, today, now, tasks, google, onOpen, onCreate, onPick
                   <GoogleEventChip key={e.key} event={e} />
                 ))}
                 {shownItems.map((entry) => (
-                  <TaskChip key={entryKey(entry)} entry={entry} now={now} onOpen={onOpen} />
+                  <TaskChip key={entryKey(entry)} entry={entry} now={now} onOpen={onOpen} compact />
                 ))}
                 {more > 0 && (
                   <button
@@ -360,6 +386,13 @@ export function SelectedDayAgenda({
           {view.status === "reconnect" ? t("ketNoiLai") : t("ketNoi")}
         </button>
       </div>
+    );
+  } else if (view.status === "not-configured") {
+    // Máy chủ chưa bật Google — nói rõ để không hiểu nhầm là "không có họp" (như W14).
+    body = (
+      <p className="text-[12px] leading-relaxed text-slate-500" data-agenda="not-configured">
+        {t("chuaBatGoogle")}
+      </p>
     );
   } else if (view.status === "error") {
     body = (

@@ -5868,6 +5868,7 @@
           "nhacKetNoiLai": "Your Google Calendar connection expired — reconnect to see your meetings.",
           "ketNoi": "Connect Google Calendar",
           "ketNoiLai": "Reconnect Google Calendar",
+          "chuaBatGoogle": "Google Calendar connection isn't enabled on this server — ask an admin to set it up. OS tasks still show as usual.",
           "khongCoSuKien": "No events",
           "lichNgayChon": "Selected day",
           "loiMotPhan": "Part of your Google calendar couldn't be read",
