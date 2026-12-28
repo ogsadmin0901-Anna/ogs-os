@@ -18,10 +18,8 @@ export default async function AgentDemoGroupsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Agent AI</h1>
-          <p className="text-gray-500">Chọn group chat nhận video demo khi Agent Tester kiểm đạt một việc.</p>
-        </div>
+        {/* OGS-321: tiêu đề "Agent AI" do khung chung in — trang chỉ giữ dòng mô tả + tab. */}
+        <p data-page-subtitle className="text-gray-500">Chọn group chat nhận video demo khi Agent Tester kiểm đạt một việc.</p>
         <AgentsTabs isAdmin />
       </div>
       <DemoRoutesBoard view={view} />

@@ -2,10 +2,8 @@ export default function Loading() {
   return (
     <div className="space-y-5" aria-busy="true" aria-label="Đang tải">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-2">
-          <div className="h-7 w-32 animate-pulse rounded bg-slate-200" />
-          <div className="h-4 w-96 max-w-full animate-pulse rounded bg-slate-100" />
-        </div>
+        {/* Dòng mô tả (tiêu đề do khung chung in — OGS-321) */}
+        <div className="h-4 w-96 max-w-full animate-pulse rounded bg-slate-100" />
         <div className="h-9 w-44 animate-pulse rounded-lg bg-slate-100" />
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">

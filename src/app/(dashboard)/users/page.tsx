@@ -18,11 +18,9 @@ export default async function UsersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">{t("title")}</h1>
-          <p className="text-gray-500">{t("subtitle")}</p>
-        </div>
+      {/* OGS-321: tiêu đề do khung chung in — trang chỉ giữ dòng mô tả + nút. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p data-page-subtitle className="text-gray-500">{t("subtitle")}</p>
         {isAdmin && (
           <Link href="/users/agents" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[13px] font-medium text-slate-700 hover:bg-slate-50">
             <Bot className="size-4" aria-hidden /> {t("agentAi")}

@@ -183,6 +183,10 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
 - `ogs246-holiday-unconfirmed` (OGS-246, **chỉ xem trước**, `data-fix-ogs246.ts`): liệt kê đúng 2 dòng ngày lễ 2027 (Giỗ Tổ 16/04, Nghỉ bù
   1/5 03/05) mà `prisma/sql/2026-12-24-ogs246-attendance-rules.sql` sẽ đổi sang Chưa xác nhận và để trống ngày (Giá trị mới trống). Chọn
   bằng `--only OGS-246`. Hoàn tác: `prisma/sql/manual/2026-12-24-ogs246-attendance-rules-rollback.sql`.
+- `ogs316-original-due-date` (OGS-316, **chỉ xem trước**, `data-fix-ogs316.ts`): liệt kê đúng các việc cũ mà
+  `prisma/sql/2026-12-27-ogs316-original-due-date.sql` sẽ điền Deadline gốc (`work_item.original_due_date`): Hạn đầu tiên khác rỗng trong
+  lịch sử sửa Hạn, không có lịch sử thì Hạn hiện tại (Ghi chú ghi rõ lấy từ đâu + Hạn hiện tại). Việc không có Hạn không đổi. Chọn bằng
+  `--only OGS-316`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -203,6 +207,7 @@ Thêm lần chuyển mới:
 | `data-fix-ogs201.ts` | Mục chỉ xem trước của OGS-201 — thu quyền Finance của HR cũ (thuần) |
 | `data-fix-ogs250.ts` | Mục chỉ xem trước của OGS-250 — chuyển liên kết cũ sang bảng Đối soát (thuần) |
 | `data-fix-ogs246.ts` | Mục chỉ xem trước của OGS-246 — lịch lễ 2027 Chưa xác nhận (thuần) |
+| `data-fix-ogs316.ts` | Mục chỉ xem trước của OGS-316 — Deadline gốc của việc cũ (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

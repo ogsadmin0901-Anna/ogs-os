@@ -21,10 +21,8 @@ export default async function AgentUsagePage({ searchParams }: { searchParams: S
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Agent AI</h1>
-          <p className="text-gray-500">Mỗi agent đã dùng bao nhiêu token Claude và gọi OS bao nhiêu lần.</p>
-        </div>
+        {/* OGS-321: tiêu đề "Agent AI" do khung chung in — trang chỉ giữ dòng mô tả + tab. */}
+        <p data-page-subtitle className="text-gray-500">Mỗi agent đã dùng bao nhiêu token Claude và gọi OS bao nhiêu lần.</p>
         <AgentsTabs isAdmin />
       </div>
       <UsageBoard overview={overview} />
