@@ -1,57 +1,91 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
-import { ScreenEmpty } from "@/components/screen-state";
-import { CustomerPicker } from "@/components/clients/customer-picker";
-import { ClientTag, ClientsCard, ClientsTable, FillerTag, type ClientsColumn } from "@/components/clients/clients-ui";
 import { Field, FORM_INPUT, ReadOnlyField } from "@/components/clients/clients-form-ui";
 import { addClientContactFromScreen, updateClientInfoFromScreen } from "@/actions/clients-screen";
 import { actionErrorMessage } from "@/lib/action-error";
-import { brandPagePath } from "@/lib/crm/clients-screen-model";
 import { CONTACT_ROLE_CHOICES, PAYMENT_TERM_CHOICES, emptyContact, paymentTermChoice, type ContactDraft } from "@/lib/crm/clients-create-model";
-import { isInfoEmpty, type ClientInfo, type ClientInfoBrand, type ClientInfoContact, type ClientInfoDraft } from "@/lib/crm/clients-info-model";
+import type { ClientInfo, ClientInfoDraft } from "@/lib/crm/clients-info-model";
 import { cn } from "@/lib/utils";
 
 // Tab "Thông tin & Đầu mối" (OGS-247, Mockup Phần 3 + Anna chốt 24/12): ô chọn Khách hàng (không có "Tất cả"), thẻ Thông tin pháp lý & thanh
 // toán (7 dòng), thẻ Nhãn hàng của khách, thẻ Đầu mối liên hệ. Nút "+ Thêm đầu mối" và "Sửa thông tin" chỉ CEO và Commercial Manager (máy chủ
 // kiểm lại). Form chỉ gồm các ô đang hiện ở tab; Mã CUS chỉ đọc. Không có tiền ở tab này.
+// OGS-356: nay là khối "Thông tin & pháp lý" + Đầu mối của Client 360 (1 khách đã chọn ở ô Phạm vi khách hàng của khung). Nút "+ Thêm đầu mối"
+// chuyển lên nút chính đầu màn ("＋ Đầu mối" — mở hộp qua useClientsMainAction); ?section=info (link cũ ?tab=info) cuộn tới khối này.
+// OGS-358: dựng lại theo mockup Tab 2 — file này còn 2 khối cột phải của Client 360 (Đầu mối, Thông tin & pháp lý thu gọn bằng <details>) và
+// 2 form giữ nguyên (Thêm đầu mối, Sửa thông tin khách — máy chủ kiểm quyền ở src/actions/clients-screen.ts). Bảng Nhãn hàng chuyển sang
+// khối "Nhãn hàng & dự án" (clients-overview-tab.tsx).
 
 const BUTTON_GHOST =
   "inline-flex h-9 items-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page";
 
-export function ClientsInfoTab({
-  spaceId,
-  customers,
-  info,
-  canManage,
-  people,
-}: {
-  spaceId: string;
-  customers: readonly { id: string; name: string; code: string | null }[];
-  info: ClientInfo | null;
-  canManage: boolean;
-  /** Người chọn được ở ô PIC phía OGS (form Sửa thông tin) — chỉ gửi khi canManage. */
-  people: readonly { id: string; name: string }[];
-}) {
+/** Khối "Đầu mối" (cột phải Client 360): mỗi đầu mối — tên (+ Chính), Vai trò · Email, Điện thoại. Nút "＋ Thêm" chỉ khi có quyền. */
+export function ClientContactsPanel({ info, onAdd }: { info: ClientInfo; onAdd: (() => void) | null }) {
   const t = useTranslations("components.clients.info");
   const tCreate = useTranslations("components.clients.create");
-  const tChannel = useTranslations("common.brandChannel");
-  const [dialog, setDialog] = useState<"contact" | "edit" | null>(null);
+  const t360 = useTranslations("components.clients.c360");
+  return (
+    <section className="panel" aria-labelledby="c360-contacts">
+      <div className="panelhead">
+        <h2 id="c360-contacts">{t360("dauMoi")}</h2>
+        {onAdd && (
+          <button type="button" className="mini" onClick={onAdd}>
+            {t360("themDauMoi")}
+          </button>
+        )}
+      </div>
+      {info.contacts.length === 0 ? (
+        <p data-screen-state="empty" className="empty">
+          {t("chuaCoDauMoi")}
+        </p>
+      ) : (
+        <ul className="sectionbody c360contacts">
+          {info.contacts.map((c) => {
+            const role = c.role ? tCreate(`vaiTro.${c.role}`) : c.title;
+            const line = [role, c.email].filter(Boolean).join(" · ");
+            return (
+              <li key={c.id}>
+                <b>{c.fullName}</b>
+                {c.isPrimary && <span className="chip">{t("chinh")}</span>}
+                {line && <p className="sub">{line}</p>}
+                {c.phone && (
+                  <p className="sub">
+                    <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`}>{c.phone}</a>
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
 
-  if (customers.length === 0 || !info) return <ScreenEmpty title={t("khongCoKhach")} />;
-
-  const label = info.code ? `${info.name} · ${info.code}` : info.name;
-  const dash = <span className="text-os-muted">—</span>;
-  // OGS-293: ô khoá theo quyền ghi ngắn "Ẩn"; câu giải thích nằm ở chữ gợi ý khi rê chuột / trình đọc màn hình.
+/**
+ * Khối "Thông tin & pháp lý" (thu gọn bằng <details>): Pháp nhân, Mã số thuế, Địa chỉ, Email nhận hóa đơn, Điều khoản thanh toán, PIC phía
+ * OGS. Mã số thuế / Địa chỉ chỉ người có quyền xem thông tin hoá đơn (máy chủ không gửi giá trị khi không có quyền). `focus` (?section=info) →
+ * mở sẵn và cuộn tới.
+ */
+export function ClientLegalPanel({ info, focus = false }: { info: ClientInfo; focus?: boolean }) {
+  const t = useTranslations("components.clients.info");
+  const tCreate = useTranslations("components.clients.create");
+  const t360 = useTranslations("components.clients.c360");
+  const [open, setOpen] = useState(focus);
+  const rootRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (focus) rootRef.current?.scrollIntoView({ block: "start" });
+  }, [focus]);
+  const dash = <span className="meta">—</span>;
   const billingHidden = (
-    <span className="text-os-muted" title={t("anTheoQuyenGiaiThich")}>
+    <span className="meta" title={t("anTheoQuyenGiaiThich")}>
       {t("anTheoQuyen")}
       <span className="sr-only">{` (${t("anTheoQuyenGiaiThich")})`}</span>
     </span>
@@ -61,204 +95,38 @@ export function ClientsInfoTab({
     if (days !== null && choice === "") return t("soNgay", { n: days });
     return days === null ? dash : tCreate(`dieuKhoan.${choice === "" ? "sau" : `d${choice}`}`);
   };
-
-  const legalRows: { key: string; field: string; value: ReactNode }[] = [
-    { key: "customer", field: t("khachHang"), value: label },
-    { key: "legal", field: t("phapNhan"), value: info.legalEntity || dash },
-    { key: "tax", field: t("maSoThue"), value: info.billingVisible ? info.taxCode || dash : billingHidden },
-    { key: "address", field: t("diaChi"), value: info.billingVisible ? info.address || dash : billingHidden },
-    { key: "email", field: t("emailHoaDon"), value: info.billingEmail || dash },
-    { key: "term", field: t("dieuKhoanThanhToan"), value: termLabel(info.paymentTerm) },
-    { key: "pic", field: t("picPhiaOgs"), value: info.pic?.name ?? dash },
+  const fields: { key: string; label: string; value: ReactNode }[] = [
+    { key: "legal", label: t("phapNhan"), value: info.legalEntity || dash },
+    { key: "tax", label: t("maSoThue"), value: info.billingVisible ? info.taxCode || dash : billingHidden },
+    { key: "address", label: t("diaChi"), value: info.billingVisible ? info.address || dash : billingHidden },
+    { key: "email", label: t("emailHoaDon"), value: info.billingEmail || dash },
+    { key: "term", label: t("dieuKhoanThanhToan"), value: termLabel(info.paymentTerm) },
+    { key: "pic", label: t("picPhiaOgs"), value: info.pic?.name ?? dash },
   ];
-
-  const brandColumns: ClientsColumn<ClientInfoBrand>[] = [
-    { key: "name", header: t("nhanHang"), cell: (b) => <span className="font-medium">{b.name}</span> },
-    { key: "industry", header: t("nganh"), cell: (b) => b.industry ?? dash },
-    { key: "channels", header: t("kenh"), cell: (b) => (b.channels.length > 0 ? b.channels.map((c) => (tChannel.has(c) ? tChannel(c) : c)).join(", ") : dash) },
-    { key: "pic", header: t("picOgs"), cell: (b) => b.picName ?? dash },
-    { key: "projects", header: t("soDuAn"), numeric: true, cell: (b) => b.projectCount },
-    { key: "state", header: t("trangThai"), cell: (b) => <ClientTag>{t(`trangThaiNhan.${b.state}`)}</ClientTag> },
-  ];
-
-  const contactColumns: ClientsColumn<ClientInfoContact>[] = [
-    {
-      key: "name",
-      header: t("hoTen"),
-      cell: (c) => (
-        <span className="inline-flex flex-wrap items-center gap-1.5">
-          <span className="font-medium">{c.fullName}</span>
-          {c.isPrimary && <ClientTag>{t("chinh")}</ClientTag>}
-        </span>
-      ),
-    },
-    { key: "title", header: t("chucDanh"), cell: (c) => c.title || dash },
-    // Đầu mối gắn với cả khách (bảng đầu mối chưa có trường nhãn) → phụ trách mọi nhãn của khách.
-    { key: "brand", header: t("phuTrachNhan"), cell: () => t("tatCaNhan") },
-    { key: "phone", header: t("dienThoai"), cell: (c) => c.phone || dash },
-    { key: "email", header: t("email"), cell: (c) => c.email || dash },
-    { key: "zalo", header: t("zalo"), cell: (c) => (c.zalo ? t("co") : t("khong")) },
-    { key: "role", header: t("vaiTro"), cell: (c) => (c.role ? tCreate(`vaiTro.${c.role}`) : dash) },
-  ];
-
-  // OGS-299 — điện thoại: bảng gọn 3 cột. Nhãn hàng: Nhãn hàng (ngành nhỏ xám dưới) · PIC OGS · Trạng thái, bấm dòng mở trang Nhãn hàng.
-  // Đầu mối: Họ tên · Chức danh · Điện thoại, bấm dòng mở phần xem đủ ngay dưới.
-  const brandCompactColumns: ClientsColumn<ClientInfoBrand>[] = [
-    {
-      key: "name",
-      header: t("nhanHang"),
-      cell: (b) => (
-        <span className="block min-w-0 leading-tight">
-          <span className="block truncate text-[14px] font-semibold text-os-ink" title={b.name}>
-            {b.name}
-          </span>
-          <span className="mt-0.5 block truncate text-[12px] text-os-muted">{b.industry ?? "—"}</span>
-        </span>
-      ),
-    },
-    {
-      key: "pic",
-      header: t("picOgs"),
-      cell: (b) =>
-        b.picName ? (
-          <span className="block max-w-[88px] truncate" title={b.picName}>
-            {b.picName}
-          </span>
-        ) : (
-          dash
-        ),
-    },
-    { key: "state", header: t("trangThai"), cell: (b) => <ClientTag>{t(`trangThaiNhan.${b.state}`)}</ClientTag> },
-  ];
-  const contactCompactColumns: ClientsColumn<ClientInfoContact>[] = [
-    {
-      key: "name",
-      header: t("hoTen"),
-      cell: (c) => (
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate text-[14px] font-semibold text-os-ink" title={c.fullName}>
-            {c.fullName}
-          </span>
-          {c.isPrimary && <ClientTag className="shrink-0">{t("chinh")}</ClientTag>}
-        </span>
-      ),
-    },
-    {
-      key: "title",
-      header: t("chucDanh"),
-      cell: (c) =>
-        c.title ? (
-          <span className="block max-w-[88px] truncate" title={c.title}>
-            {c.title}
-          </span>
-        ) : (
-          dash
-        ),
-    },
-    {
-      key: "phone",
-      header: t("dienThoai"),
-      cell: (c) =>
-        c.phone ? (
-          <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="tabular-nums text-os-ink underline-offset-2 hover:underline">
-            {c.phone}
-          </a>
-        ) : (
-          dash
-        ),
-    },
-  ];
-
   return (
-    <div className="space-y-[var(--os-block-gap)]">
-      {canManage && (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setDialog("contact")} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}>
-            <Plus size={14} aria-hidden />
-            {t("themDauMoi")}
-          </button>
-          <button type="button" onClick={() => setDialog("edit")} className={BUTTON_GHOST}>
-            <Pencil size={14} aria-hidden />
-            {t("suaThongTin")}
-          </button>
-        </div>
-      )}
-
-      <CustomerPicker spaceId={spaceId} tab="info" customers={customers} value={info.id} allowAll={false} />
-
-      {isInfoEmpty(info) && (
-        <p data-screen-state="empty" className="rounded-lg bg-os-page px-3 py-2 text-[13px] text-os-muted">
-          {t("chuaCoThongTin", { name: info.name })}
-        </p>
-      )}
-
-      <ClientsCard title={t("thePhapLy")} tag={<FillerTag>{t("thePhapLyTag")}</FillerTag>}>
-        <ClientsTable
-          ariaLabel={t("thePhapLy")}
-          columns={[
-            { key: "field", header: t("truong"), cell: (r) => <span className="text-os-muted">{r.field}</span>, className: "w-[40%]" },
-            { key: "value", header: t("giaTri"), cell: (r) => r.value },
-          ]}
-          rows={legalRows}
-          rowKey={(r) => r.key}
-          minWidth="min-w-0"
-          mobileList={
-            // OGS-293: điện thoại — mỗi ô 1 dòng, tên trường trái, giá trị phải (không lặp chữ "Trường / Giá trị").
-            <dl aria-label={t("thePhapLy")} className="divide-y divide-os-line-soft text-[13px]">
-              {legalRows.map((r) => (
-                <div key={r.key} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
-                  <dt className="shrink-0 text-os-muted">{r.field}</dt>
-                  <dd className="min-w-0 break-words text-right text-os-ink">{r.value}</dd>
-                </div>
-              ))}
-            </dl>
-          }
-        />
-      </ClientsCard>
-
-      <ClientsCard title={t("theNhanHang")} tag={<FillerTag>{t("theNhanHangTag")}</FillerTag>}>
-        {info.brands.length === 0 ? (
-          <p data-screen-state="empty" className="py-3 text-[13px] text-os-muted">
-            {t("chuaCoNhan")}
-          </p>
-        ) : (
-          <ClientsTable
-            ariaLabel={t("theNhanHang")}
-            columns={brandColumns}
-            compact={{ columns: brandCompactColumns }}
-            rows={info.brands}
-            rowKey={(b) => b.id}
-            rowHref={(b) => brandPagePath(spaceId, info.id, b.id)}
-            rowLabel={(b) => t("moNhan", { name: b.name })}
-          />
-        )}
-      </ClientsCard>
-
-      <ClientsCard title={t("theDauMoi")} tag={<FillerTag>{t("theDauMoiTag")}</FillerTag>}>
-        {info.contacts.length === 0 ? (
-          <p data-screen-state="empty" className="py-3 text-[13px] text-os-muted">
-            {t("chuaCoDauMoi")}
-          </p>
-        ) : (
-          <ClientsTable
-            ariaLabel={t("theDauMoi")}
-            columns={contactColumns}
-            compact={{ columns: contactCompactColumns }}
-            rows={info.contacts}
-            rowKey={(c) => c.id}
-            minWidth="min-w-[760px]"
-          />
-        )}
-        <p className="mt-3 text-[12px] text-os-muted">{canManage ? t("ghiChuSua") : t("ghiChuChiXem")}</p>
-      </ClientsCard>
-
-      {dialog === "contact" && <AddContactDialog spaceId={spaceId} customerId={info.id} hasPrimary={info.contacts.some((c) => c.isPrimary)} onClose={() => setDialog(null)} />}
-      {dialog === "edit" && <EditInfoDialog spaceId={spaceId} info={info} people={people} onClose={() => setDialog(null)} />}
-    </div>
+    <section ref={rootRef} id="client-info" className="panel scroll-mt-4" data-c360-legal>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>
+          {t360("thongTinPhapLy")} <span className="meta">{open ? t360("thuGon") : t360("moDeXem")}</span>
+        </summary>
+        <dl className="sectionbody detailsgrid">
+          {fields.map((f) => (
+            <div key={f.key} className="field">
+              <dt>
+                <small>{f.label}</small>
+              </dt>
+              <dd>
+                <b>{f.value}</b>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </section>
   );
 }
 
-function AddContactDialog({ spaceId, customerId, hasPrimary, onClose }: { spaceId: string; customerId: string; hasPrimary: boolean; onClose: () => void }) {
+export function AddContactDialog({ spaceId, customerId, hasPrimary, onClose }: { spaceId: string; customerId: string; hasPrimary: boolean; onClose: () => void }) {
   const t = useTranslations("components.clients.info");
   const tCreate = useTranslations("components.clients.create");
   const router = useRouter();
@@ -331,7 +199,7 @@ function AddContactDialog({ spaceId, customerId, hasPrimary, onClose }: { spaceI
   );
 }
 
-function EditInfoDialog({ spaceId, info, people, onClose }: { spaceId: string; info: ClientInfo; people: readonly { id: string; name: string }[]; onClose: () => void }) {
+export function EditInfoDialog({ spaceId, info, people, onClose }: { spaceId: string; info: ClientInfo; people: readonly { id: string; name: string }[]; onClose: () => void }) {
   const t = useTranslations("components.clients.info");
   const tCreate = useTranslations("components.clients.create");
   const router = useRouter();

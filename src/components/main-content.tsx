@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { InstallAppCard } from "@/components/pwa/pwa-client";
 import { cn } from "@/lib/utils";
 import { isWideContentPath } from "@/lib/app-shell/shell-ux-model";
+import { isClientsStudioPath } from "@/lib/crm/clients-screen-model";
 
 /** Breadcrumb đọc useSearchParams (?from=, bộ lọc danh sách — OGS-63) → bọc Suspense để trang tĩnh không bị kéo sang render ở client. */
 function Breadcrumb() {
@@ -76,10 +77,13 @@ export function MainContent({ children, spaces }: { children: React.ReactNode; s
     <div className={cn(PAD, !isWideContentPath(pathname) && "mx-auto max-w-[var(--os-content-max)]")}>
       <InstallAppCard />
       <Breadcrumb />
-      {/* OGS-262: trang chi tiết việc trên điện thoại chỉ giữ thanh trên + breadcrumb của trang — ẩn tiêu đề lớn (lặp tên trang). */}
-      <div className={cn(isWorkItemDetailPath(pathname) && "hidden md:block")}>
-        <Banner spaces={spaces} />
-      </div>
+      {/* OGS-262: trang chi tiết việc trên điện thoại chỉ giữ thanh trên + breadcrumb của trang — ẩn tiêu đề lớn (lặp tên trang).
+          OGS-356: màn Client Studio tự in phần đầu theo mockup (CLIENT MANAGEMENT · Khách hàng Studio · dòng phụ · nút chính) → khung không in. */}
+      {!isClientsStudioPath(pathname) && (
+        <div className={cn(isWorkItemDetailPath(pathname) && "hidden md:block")}>
+          <Banner spaces={spaces} />
+        </div>
+      )}
       {children}
       <PageFooter appName={appName} />
     </div>

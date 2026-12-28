@@ -7,6 +7,7 @@
 //    khớp nhưng có việc con khớp → vẫn hiện việc chính (làm mờ) và chỉ các việc con khớp. Lọc theo phạm vi (Nguồn tăng trưởng, Nhãn hàng): bỏ
 //    cả việc (việc con theo nguồn của việc chính).
 //  - Đếm "<n> việc" của tab nguồn = việc chính + việc con (không tính lọc).
+//  - OGS-358: lọc Trạng thái (chọn ở tấm lọc hoặc ?status= từ Client 360) áp cả lên việc con của việc chính khớp.
 
 import type { WorkWaiting } from "@/lib/work-waiting-model";
 import { isClosedStatus, isWorkStatus, type WorkStatus } from "@/lib/work-item-status";
@@ -182,7 +183,10 @@ export function filterTreeTasks(data: Pick<WorkTreeData, "brands" | "projects" |
         ? task.subtasks.filter((s) => (!hideClosed || !isClosedStatus(s.status)) && (f.showArchived || !s.archived))
         : task.subtasks;
     if ((!hideClosed || !isClosedStatus(task.status)) && (!byRow || rowMatches(task, f))) {
-      out.push({ task: open === task.subtasks ? task : { ...task, subtasks: open }, dimmed: false });
+      // OGS-358: lọc Trạng thái thì việc con của việc chính khớp cũng chỉ giữ đúng trạng thái đó (danh sách "chỉ còn việc Đang làm", số khớp
+      // Tiến độ công việc của Client 360). Lọc khác (tìm, PIC, hạn) vẫn giữ đủ việc con như cũ.
+      const kept = f.status ? open.filter((s) => s.status === f.status) : open;
+      out.push({ task: kept === task.subtasks ? task : { ...task, subtasks: kept }, dimmed: false });
       continue;
     }
     const subtasks = byRow ? open.filter((s) => rowMatches(s, f)) : open;
@@ -190,6 +194,12 @@ export function filterTreeTasks(data: Pick<WorkTreeData, "brands" | "projects" |
   }
   return out;
 }
+
+/**
+ * OGS-358 — số việc khớp bộ lọc: việc chính khớp (không tính việc chính hiện mờ) + việc con đang hiện. Lọc Trạng thái → đúng số việc / việc
+ * con ở trạng thái đó (cùng số với dòng trạng thái ở Tiến độ công việc của Client 360).
+ */
+export const countMatched = (shown: readonly ShownTask[]): number => shown.reduce((s, x) => s + (x.dimmed ? 0 : 1) + x.task.subtasks.length, 0);
 
 /** Số việc (việc chính + việc con) của danh sách. */
 export const countWork = (shown: readonly ShownTask[]): number => shown.reduce((s, x) => s + 1 + x.task.subtasks.length, 0);

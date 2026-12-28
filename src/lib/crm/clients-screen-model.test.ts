@@ -2,110 +2,219 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ViewGroup, WorkViewScope } from "@/lib/tasks/work-view-model";
 import {
+  ALL_SERVICES,
+  CLIENTS_TABS,
   brandCreateHref,
+  canonicalClientsSearch,
   clientRowHref,
   clientStatusTone,
+  clientsMainAction,
   clientsTabHref,
+  parseWorkStatusParam,
   applyTemplateHref,
   clientsViewerOf,
   commerceTabHref,
   compareClientRows,
   contractStatusTone,
-  hiddenTabRequested,
   isClientsAreaPath,
   isClientsScreenPath,
+  isClientsStudioPath,
+  isWorkAreaVisible,
   legacyProfileHref,
   matchesClientSearch,
   filterClientRows,
   isClientListFiltered,
   parseClientParam,
+  parseClientSection,
+  parseClientsListView,
+  parseWorkService,
   resolveClientsTab,
-  visibleClientsTabs,
+  selectedInScope,
   DEFAULT_CLIENT_LIST_STATUS,
   nextClientSort,
   parseClientListStatus,
   sortClientRows,
 } from "./clients-screen-model";
 
-// OGS-247 — màn Khách hàng V6.3: vai → tab / quyền, link tab giữ khách đang chọn, tìm / xếp dòng, kiểu tag.
+// OGS-356 — Client Studio V3 (US0): 4 tab, bảng chuyển link cũ, hàm quyền theo vai + khối việc, nút chính theo tab, ô Phạm vi khách hàng.
+// Phần dưới (tìm / lọc / xếp dòng, kiểu tag) giữ từ OGS-247 / OGS-264 / OGS-299.
 
 const limited = (...groups: ViewGroup[]): WorkViewScope => ({ kind: "limited", userId: "u1", groups, clientTeamIds: ["t1"], internalTeamIds: [], ownTeamId: "t1" });
 const viewer = (scope: WorkViewScope, canSeeMoney = false) => clientsViewerOf({ scope, isBot: false, canSeeMoney, v63Role: null });
 
-test("CEO: mọi khách, 7 tab (OGS-271 thêm Working link), tạo được", () => {
-  const v = viewer({ kind: "all" }, true);
-  assert.equal(v.kind, "ceo");
-  assert.equal(v.roleKey, "ceo");
-  assert.ok(v.seesAllClients && v.canCreate && v.canManage && v.canSeeMoney);
-  assert.deepEqual(visibleClientsTabs(v), ["list", "status", "overview", "info", "links", "catalog", "commerce"]);
+const ceo = viewer({ kind: "all" }, true);
+const finance = viewer(limited("finance", "manager"), true);
+const manager = viewer(limited("manager"));
+const staff = viewer(limited("staff"));
+const people = viewer(limited("people"));
+
+test("4 tab đúng thứ tự: Danh sách · Client 360 · Working link · Công việc", () => {
+  assert.deepEqual(CLIENTS_TABS, ["list", "client", "links", "work"]);
 });
 
-test("Finance: mọi khách, chỉ xem, 6 tab — mở thẳng Vận hành thương mại → Tổng quan", () => {
-  const v = viewer(limited("finance", "manager"), true);
-  assert.equal(v.kind, "finance");
-  assert.equal(v.roleKey, "fin");
-  assert.ok(v.seesAllClients);
-  assert.equal(v.canCreate, false);
-  assert.equal(v.canManage, false);
-  const tabs = visibleClientsTabs(v);
-  assert.deepEqual(tabs, ["list", "status", "overview", "info", "links", "catalog"]);
-  assert.equal(resolveClientsTab("commerce", tabs), "overview");
+test("CEO / Admin: mọi khách, đủ tiền, mọi thao tác, mọi khối việc", () => {
+  assert.equal(ceo.kind, "ceo");
+  assert.ok(ceo.canEnter && ceo.seesAllClients && ceo.canSeeMoney);
+  assert.deepEqual(Object.values(ceo.can), [true, true, true, true, true, true, true]);
+  assert.equal(ceo.workAreas, null);
 });
 
-test("Commercial Manager / Staff: khách đội mình, 7 tab; chỉ Manager tạo được", () => {
-  const m = viewer(limited("manager"));
-  const s = viewer(limited("staff"));
-  assert.equal(m.kind, "manager");
-  assert.equal(s.kind, "staff");
-  assert.equal(m.seesAllClients || s.seesAllClients, false);
-  assert.ok(m.canCreate && m.canManage);
-  assert.equal(s.canCreate, false);
-  assert.equal(s.canManage, false);
-  assert.equal(visibleClientsTabs(m).length, 7);
-  assert.equal(visibleClientsTabs(s).length, 7);
+test("Quản lý kinh doanh: khách team mình, tạo / sửa / kéo Kanban / link / việc / áp mẫu; chỉ khối Client", () => {
+  assert.equal(manager.kind, "manager");
+  assert.equal(manager.seesAllClients, false);
+  assert.ok(manager.can.createClient && manager.can.editClient && manager.can.addContact && manager.can.dragKanban);
+  assert.ok(manager.can.addLink && manager.can.createTask && manager.can.applyTemplate);
+  assert.deepEqual(manager.workAreas, ["CLIENTS"]);
+  assert.equal(manager.canSeeMoney, false);
 });
 
-test("People / bot không tạo; People không có tab nào", () => {
-  const p = viewer(limited("people"));
-  assert.equal(p.kind, "none");
-  assert.deepEqual(visibleClientsTabs(p), []);
-  assert.equal(clientsViewerOf({ scope: { kind: "all" }, isBot: true, canSeeMoney: false, v63Role: null }).canCreate, false);
+test("Staff: không tạo / sửa khách, không đầu mối, Kanban chỉ xem, không áp mẫu; thêm link, tạo việc; chỉ khối Client", () => {
+  assert.equal(staff.kind, "staff");
+  assert.deepEqual(staff.can, {
+    createClient: false,
+    editClient: false,
+    addContact: false,
+    dragKanban: false,
+    addLink: true,
+    createTask: true,
+    applyTemplate: false,
+  });
+  assert.deepEqual(staff.workAreas, ["CLIENTS"]);
 });
 
-test("?tab= lạ / thiếu → Danh sách; ?customer= chỉ nhận dạng id", () => {
-  const all = visibleClientsTabs(viewer({ kind: "all" }));
-  assert.equal(resolveClientsTab(undefined, all), "list");
-  assert.equal(resolveClientsTab("abc", all), "list");
-  assert.equal(resolveClientsTab(["overview", "list"], all), "overview");
+test("Tài chính (kể cả kiêm Quản lý): mọi khách, đủ tiền, chỉ xem; tab Công việc chỉ khối FIN", () => {
+  assert.equal(finance.kind, "finance");
+  assert.ok(finance.canEnter && finance.seesAllClients && finance.canSeeMoney);
+  assert.ok(Object.values(finance.can).every((v) => v === false));
+  assert.deepEqual(finance.workAreas, ["FINANCE"]);
+});
+
+test("Nhân sự / không nhóm: không vào được (403), không thao tác, không khối việc", () => {
+  assert.equal(people.kind, "none");
+  assert.equal(people.canEnter, false);
+  assert.ok(Object.values(people.can).every((v) => v === false));
+  assert.deepEqual(people.workAreas, []);
+  assert.equal(viewer(limited()).canEnter, false);
+  // Bot chỉ xem.
+  const bot = clientsViewerOf({ scope: { kind: "all" }, isBot: true, canSeeMoney: false, v63Role: null });
+  assert.ok(Object.values(bot.can).every((v) => v === false));
+});
+
+test("lọc việc theo khối: CEO mọi khối (kể cả chưa có khối); vai khác chỉ khối của mình", () => {
+  assert.equal(isWorkAreaVisible(null, "PEOPLE"), true);
+  assert.equal(isWorkAreaVisible(null, null), true);
+  assert.equal(isWorkAreaVisible(["CLIENTS"], "CLIENTS"), true);
+  assert.equal(isWorkAreaVisible(["CLIENTS"], "FINANCE"), false);
+  assert.equal(isWorkAreaVisible(["FINANCE"], "FINANCE"), true);
+  assert.equal(isWorkAreaVisible(["FINANCE"], null), false);
+});
+
+test("nút chính theo tab + vai (spec mục 7)", () => {
+  // Danh sách: Tạo khách chỉ CEO / Quản lý.
+  assert.equal(clientsMainAction("list", ceo, false), "createClient");
+  assert.equal(clientsMainAction("list", manager, false), "createClient");
+  assert.equal(clientsMainAction("list", staff, false), null);
+  assert.equal(clientsMainAction("list", finance, false), null);
+  // Client 360: Đầu mối — ẩn với Staff, Tài chính, hoặc chưa chọn khách.
+  assert.equal(clientsMainAction("client", ceo, true), "addContact");
+  assert.equal(clientsMainAction("client", ceo, false), null);
+  assert.equal(clientsMainAction("client", staff, true), null);
+  assert.equal(clientsMainAction("client", finance, true), null);
+  // Working link / Công việc: ẩn với Tài chính.
+  assert.equal(clientsMainAction("links", staff, false), "addLink");
+  assert.equal(clientsMainAction("links", finance, true), null);
+  assert.equal(clientsMainAction("work", staff, false), "createTask");
+  assert.equal(clientsMainAction("work", finance, true), null);
+});
+
+test("ô Phạm vi khách hàng: khách ngoài phạm vi / không tồn tại → Tất cả (null); không tự chọn khách đầu tiên", () => {
+  const rows = [{ id: "c1" }, { id: "c2" }];
+  assert.deepEqual(selectedInScope(rows, "c2"), { id: "c2" });
+  assert.equal(selectedInScope(rows, "c9"), null);
+  assert.equal(selectedInScope(rows, null), null);
+});
+
+test("?tab= lạ / thiếu → Danh sách; ?customer= chỉ nhận dạng id; view / section / service", () => {
+  assert.equal(resolveClientsTab(undefined), "list");
+  assert.equal(resolveClientsTab("abc"), "list");
+  assert.equal(resolveClientsTab(["client", "list"]), "client");
   assert.equal(parseClientParam("cus_123"), "cus_123");
   assert.equal(parseClientParam("../x"), null);
   assert.equal(parseClientParam(undefined), null);
+  assert.equal(parseClientsListView("kanban"), "kanban");
+  assert.equal(parseClientsListView("x"), "table");
+  assert.equal(parseClientSection("info"), "info");
+  assert.equal(parseClientSection(undefined), "overview");
+  assert.deepEqual(parseWorkService(undefined), { kind: "catalog" });
+  assert.deepEqual(parseWorkService("all"), { kind: "commerce", source: null });
+  assert.deepEqual(parseWorkService("livestream"), { kind: "commerce", source: "livestream" });
+  assert.deepEqual(parseWorkService("xyz"), { kind: "catalog" });
 });
 
-test("link tab: Danh sách không ?tab; khách đang chọn chỉ đi kèm Tổng quan / Thông tin / Danh mục việc", () => {
-  assert.equal(clientsTabHref("s1", "list", "c1"), "/spaces/s1/customers");
-  assert.equal(clientsTabHref("s1", "overview", "c1"), "/spaces/s1/customers?tab=overview&customer=c1");
-  assert.equal(clientsTabHref("s1", "info", "c1"), "/spaces/s1/customers?tab=info&customer=c1");
-  assert.equal(clientsTabHref("s1", "catalog", "c1"), "/spaces/s1/customers?tab=catalog&customer=c1");
-  // OGS-271: tab Working link cũng giữ khách đang chọn.
-  assert.equal(clientsTabHref("s1", "links", "c1"), "/spaces/s1/customers?tab=links&customer=c1");
-  assert.equal(clientsTabHref("s1", "status", "c1"), "/spaces/s1/customers?tab=status");
-  assert.equal(clientsTabHref("s1", "commerce", "c1"), "/spaces/s1/customers?tab=commerce");
+test("AC2: link tab luôn có ?tab= và giữ khách đang chọn ở cả 4 tab", () => {
+  for (const tab of CLIENTS_TABS) assert.equal(clientsTabHref("s1", tab, "c1"), `/spaces/s1/customers?tab=${tab}&customer=c1`);
+  assert.equal(clientsTabHref("s1", "list", null), "/spaces/s1/customers?tab=list");
+  assert.equal(clientsTabHref("s1", "list", "c1", { view: "kanban" }), "/spaces/s1/customers?tab=list&view=kanban&customer=c1");
+  assert.equal(clientsTabHref("s1", "client", "c1", { section: "info" }), "/spaces/s1/customers?tab=client&section=info&customer=c1");
+  assert.equal(clientsTabHref("s1", "work", null, { service: ALL_SERVICES }), "/spaces/s1/customers?tab=work&service=all");
+  // Tham số của tab khác không đi kèm.
+  assert.equal(clientsTabHref("s1", "links", "c1", { view: "kanban", section: "info", service: "media" }), "/spaces/s1/customers?tab=links&customer=c1");
   assert.equal(brandCreateHref("s1", "c1"), "/spaces/s1/customers/brands/new?customer=c1");
   assert.equal(brandCreateHref("s1"), "/spaces/s1/customers/brands/new");
 });
 
-test("bấm dòng khách: trang Nhãn hàng đầu tiên, chưa có nhãn → Tổng quan của khách", () => {
-  assert.equal(clientRowHref("s1", { id: "c1", firstBrandId: "b1" }), "/spaces/s1/customers/c1/brands/b1");
-  assert.equal(clientRowHref("s1", { id: "c1", firstBrandId: null }), "/spaces/s1/customers?tab=overview&customer=c1");
+test("bấm 1 khách ở Danh sách → Client 360 của khách đó (không mở trang Nhãn hàng)", () => {
+  assert.equal(clientRowHref("s1", { id: "c1" }), "/spaces/s1/customers?tab=client&customer=c1");
 });
 
-test("đường dẫn ẩn breadcrumb / thanh tab cũ", () => {
+test("AC1: bảng chuyển link cũ (spec mục 9) — giữ khách và các tham số khác", () => {
+  const go = (sp: Record<string, string | string[]>) => canonicalClientsSearch(sp);
+  assert.equal(go({ tab: "list", customer: "c1" }), null);
+  assert.equal(go({ tab: "status", customer: "c1" }), "?tab=list&customer=c1&view=kanban");
+  assert.equal(go({ tab: "overview", customer: "c1" }), "?tab=client&customer=c1");
+  assert.equal(go({ tab: "info", customer: "c1" }), "?tab=client&customer=c1&section=info");
+  assert.equal(go({ tab: "links", customer: "c1" }), null);
+  assert.equal(go({ tab: "catalog", customer: "c1", due: "soon" }), "?tab=work&customer=c1&due=soon");
+  assert.equal(go({ tab: "commerce", source: "livestream" }), "?tab=work&service=livestream");
+  assert.equal(go({ tab: "commerce" }), "?tab=work&service=all");
+  assert.equal(go({ tab: "commerce", source: "abc" }), "?tab=work&service=all");
+  // Tab lạ → Danh sách; thiếu tab → giữ nguyên (= Danh sách); tab mới → giữ nguyên.
+  assert.equal(go({ tab: "abc", customer: "c1" }), "?tab=list&customer=c1");
+  assert.equal(go({}), null);
+  assert.equal(go({ customer: "c1" }), null);
+  for (const tab of CLIENTS_TABS) assert.equal(go({ tab }), null, tab);
+  // Nhiều ?tab= → giữ 1.
+  assert.equal(go({ tab: ["client", "list"] }), "?tab=client");
+});
+
+test("AC1: link cũ /customers/<id>(?tab=…) → như bảng trên kèm customer=<id>; không có tab → Client 360", () => {
+  assert.equal(legacyProfileHref("s1", "c1"), "/spaces/s1/customers?customer=c1&tab=client");
+  assert.equal(legacyProfileHref("s1", "c1", { tab: "overview" }), "/spaces/s1/customers?tab=client&customer=c1");
+  assert.equal(legacyProfileHref("s1", "c1", { tab: "info" }), "/spaces/s1/customers?tab=client&customer=c1&section=info");
+  assert.equal(legacyProfileHref("s1", "c1", { tab: ["catalog"] }), "/spaces/s1/customers?tab=work&customer=c1");
+  assert.equal(legacyProfileHref("s1", "c1", { tab: "commerce", source: "media" }), "/spaces/s1/customers?tab=work&customer=c1&service=media");
+  assert.equal(legacyProfileHref("s1", "c1", { tab: "status" }), "/spaces/s1/customers?tab=list&customer=c1&view=kanban");
+  assert.equal(legacyProfileHref("s1", "c1", { tab: "links" }), "/spaces/s1/customers?tab=links&customer=c1");
+  // Tab của hồ sơ 5 tab cũ (deals, finance…) → Client 360 của khách đó.
+  assert.equal(legacyProfileHref("s1", "c1", { tab: "deals", deal: "d1" }), "/spaces/s1/customers?tab=client&deal=d1&customer=c1");
+  // Khách trên đường dẫn thắng ?customer= lạ.
+  assert.equal(legacyProfileHref("s1", "c1", { customer: "c9" }), "/spaces/s1/customers?customer=c1&tab=client");
+});
+
+test("tab Công việc · Vận hành thương mại theo nguồn; Áp mẫu việc theo nguồn", () => {
+  assert.equal(commerceTabHref("s1", null), "/spaces/s1/customers?tab=work&service=all");
+  assert.equal(commerceTabHref("s1", "livestream", "c1"), "/spaces/s1/customers?tab=work&service=livestream&customer=c1");
+  assert.equal(applyTemplateHref("s1", "ecommerce"), "/spaces/s1/customers/apply-template?source=ecommerce");
+});
+
+test("đường dẫn ẩn breadcrumb / thanh tab cũ / tiêu đề khung", () => {
   assert.ok(isClientsScreenPath("/spaces/s1/customers"));
   assert.ok(isClientsScreenPath("/spaces/s1/customers/new"));
   assert.ok(isClientsScreenPath("/spaces/s1/customers/brands/new"));
   assert.ok(isClientsScreenPath("/spaces/s1/customers/apply-template"));
   assert.equal(isClientsScreenPath("/spaces/s1/customers/c1"), false);
+  assert.ok(isClientsStudioPath("/spaces/s1/customers"));
+  assert.equal(isClientsStudioPath("/spaces/s1/customers/new"), false);
   assert.ok(isClientsAreaPath("/spaces/s1/customers/c1/brands/b1"));
   assert.equal(isClientsAreaPath("/spaces/s1/customers-x"), false);
   assert.equal(isClientsAreaPath("/spaces/s1/pipeline"), false);
@@ -129,9 +238,10 @@ test("tìm không dấu theo tên, mã, PIC; xếp theo mã CUS tăng dần, ch�
   );
 });
 
-test("tag: Tạm hoãn chấm cam, Đã hủy chấm đỏ, đang ký / review HĐ chấm xám, còn lại nền xám", () => {
+test("tag: Tạm hoãn chấm cam, Đã hủy chấm đỏ, Đang đàm phán HĐ / đang ký / review HĐ chấm xám, còn lại nền xám", () => {
   assert.equal(clientStatusTone("PAUSED"), "orange");
   assert.equal(clientStatusTone("CANCELLED"), "red");
+  assert.equal(clientStatusTone("NEGOTIATING"), "gray");
   assert.equal(clientStatusTone("ACTIVE"), "plain");
   assert.equal(contractStatusTone("AWAITING_SIGNATURE"), "gray");
   assert.equal(contractStatusTone("REVIEW"), "gray");
@@ -141,29 +251,16 @@ test("tag: Tạm hoãn chấm cam, Đã hủy chấm đỏ, đang ký / review H
   assert.equal(contractStatusTone(null), "plain");
 });
 
-test("AC7 / G6: link cũ hồ sơ khách → tab Tổng quan chọn sẵn khách; ?tab=info / catalog / commerce cũ → đúng tab mới", () => {
-  assert.equal(legacyProfileHref("s1", "c1"), "/spaces/s1/customers?tab=overview&customer=c1");
-  assert.equal(legacyProfileHref("s1", "c1", "overview"), "/spaces/s1/customers?tab=overview&customer=c1");
-  assert.equal(legacyProfileHref("s1", "c1", "deals"), "/spaces/s1/customers?tab=overview&customer=c1");
-  assert.equal(legacyProfileHref("s1", "c1", "info"), "/spaces/s1/customers?tab=info&customer=c1");
-  assert.equal(legacyProfileHref("s1", "c1", ["catalog"]), "/spaces/s1/customers?tab=catalog&customer=c1");
-  assert.equal(legacyProfileHref("s1", "c1", "commerce"), "/spaces/s1/customers?tab=commerce");
-});
-
-test("AC4: Finance mở thẳng ?tab=commerce → phải đổi URL về Tổng quan; tab lạ / tab được thấy thì không", () => {
-  const fin = visibleClientsTabs(viewer(limited("finance"), true));
-  const ceo = visibleClientsTabs(viewer({ kind: "all" }, true));
-  assert.equal(hiddenTabRequested("commerce", fin), true);
-  assert.equal(hiddenTabRequested("commerce", ceo), false);
-  assert.equal(hiddenTabRequested("abc", fin), false);
-  assert.equal(hiddenTabRequested(undefined, fin), false);
-});
-
-test("tab Vận hành thương mại: tab con theo nguồn trên URL; Áp mẫu việc theo nguồn", () => {
-  assert.equal(commerceTabHref("s1", null), "/spaces/s1/customers?tab=commerce");
-  assert.equal(commerceTabHref("s1", "livestream"), "/spaces/s1/customers?tab=commerce&source=livestream");
-  assert.equal(clientsTabHref("s1", "overview", "c1", "livestream"), "/spaces/s1/customers?tab=overview&customer=c1");
-  assert.equal(applyTemplateHref("s1", "ecommerce"), "/spaces/s1/customers/apply-template?source=ecommerce");
+test("AC9: Đang đàm phán HĐ tính vào Đang theo dõi; cột Trạng thái xếp giữa Đang chào dịch vụ và Đang hoạt động", () => {
+  const rows = [
+    { name: "A", code: "CUS001", status: "ACTIVE" as const, pic: null },
+    { name: "B", code: "CUS002", status: "NEGOTIATING" as const, pic: null },
+    { name: "C", code: "CUS003", status: "PITCHING" as const, pic: null },
+  ];
+  assert.equal(filterClientRows(rows, { query: "", status: DEFAULT_CLIENT_LIST_STATUS }).length, 3);
+  assert.deepEqual(filterClientRows(rows, { query: "", status: "NEGOTIATING" }).map((r) => r.code), ["CUS002"]);
+  assert.equal(parseClientListStatus("NEGOTIATING"), "NEGOTIATING");
+  assert.deepEqual(sortClientRows(rows, { key: "status", dir: "asc" }).map((r) => r.status), ["PITCHING", "NEGOTIATING", "ACTIVE"]);
 });
 
 test("OGS-264: lọc Trạng thái dùng chung với ô Tìm; đang lọc khi có tìm hoặc có trạng thái", () => {
@@ -227,4 +324,15 @@ test("OGS-299: bấm tiêu đề cột — lần 1 tăng, lần 2 giảm; ô tr�
   assert.deepEqual(codes({ key: "projects", dir: "asc" }), ["CUS001", "CUS003", "CUS002"]);
   // Không đổi mảng gốc.
   assert.deepEqual(rows.map((r) => r.code), ["CUS001", "CUS002", "CUS003"]);
+});
+
+test("OGS-358: link tab Công việc lọc sẵn trạng thái (?status=) — chỉ Danh mục việc; giá trị lạ bỏ qua", () => {
+  assert.equal(clientsTabHref("sp", "work", "c1", { status: "IN_PROGRESS" }), "/spaces/sp/customers?tab=work&status=IN_PROGRESS&customer=c1");
+  // Vận hành thương mại không nhận lọc trạng thái; tab khác bỏ qua.
+  assert.equal(clientsTabHref("sp", "work", "c1", { service: "all", status: "DONE" }), "/spaces/sp/customers?tab=work&service=all&customer=c1");
+  assert.equal(clientsTabHref("sp", "client", "c1", { status: "DONE" }), "/spaces/sp/customers?tab=client&customer=c1");
+  assert.equal(parseWorkStatusParam("BLOCKED"), "BLOCKED");
+  assert.equal(parseWorkStatusParam(["DONE", "TODO"]), "DONE");
+  assert.equal(parseWorkStatusParam("xx"), null);
+  assert.equal(parseWorkStatusParam(undefined), null);
 });
