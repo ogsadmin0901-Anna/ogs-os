@@ -31,7 +31,8 @@ export const WORKING_LINK_MSG = {
 } as const;
 
 /** Lỗi 1 ô của form → câu lỗi máy chủ (có tên cột — bảng serverErrors dịch theo mẫu "{column}: …"). */
-export type WorkingLinkCellError = "required" | "select" | "multi" | "url" | "number" | "date";
+// "duplicate" (OGS-359): chỉ form gắn vào ô URL khi máy chủ báo WORKING_LINK_MSG.duplicate — máy chủ không trả mã này.
+export type WorkingLinkCellError = "required" | "select" | "multi" | "url" | "number" | "date" | "duplicate";
 export const workingLinkCellMessage = (code: WorkingLinkCellError, column: string): string => {
   switch (code) {
     case "required":
@@ -46,6 +47,8 @@ export const workingLinkCellMessage = (code: WorkingLinkCellError, column: strin
       return `${column}: phải là số`;
     case "date":
       return `${column}: ngày không hợp lệ`;
+    case "duplicate":
+      return `${column}: ${WORKING_LINK_MSG.duplicate.toLowerCase()}`;
   }
 };
 

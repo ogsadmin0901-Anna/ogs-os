@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Archive, Columns3, Copy, ExternalLink, Eye, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-import { CustomSelect } from "@/components/custom-select";
+import { CUSTOM_SELECT_MENU_SELECTOR, CustomSelect } from "@/components/custom-select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
@@ -21,7 +21,7 @@ import {
   type WorkingLinkColumnApi,
   type WorkingLinkColumnCopy,
 } from "@/components/working-links/working-link-columns";
-import { actionErrorMessage } from "@/lib/action-error";
+import { actionErrorMessage, actionErrorSource } from "@/lib/action-error";
 import { columnByKey, optionByKey, type WorkingLinkColumn } from "@/lib/crm/customer-working-link-column-model";
 import {
   defaultWorkingLinkFilter,
@@ -38,6 +38,7 @@ import {
   nextWorkingLinkStatus,
   rowCell,
   workingLinkErrors,
+  WORKING_LINK_MSG,
   type WorkingLinkBoardData,
   type WorkingLinkCellError,
   type WorkingLinkDraft,
@@ -512,6 +513,15 @@ export function LinkDetailDialog({
   );
 }
 
+/** Phím Esc bấm khi danh sách chọn của CustomSelect đang mở (focus ở menu / ô tìm của menu / nút đang mở menu). */
+function escapeFromSelectMenu(event: Event): boolean {
+  const target = event.target;
+  if (target instanceof Element && (target.closest(CUSTOM_SELECT_MENU_SELECTOR) || target.closest('[role="combobox"][aria-expanded="true"]'))) {
+    return true;
+  }
+  return typeof document !== "undefined" && !!document.querySelector(CUSTOM_SELECT_MENU_SELECTOR);
+}
+
 /**
  * Hộp Thêm / Sửa link. OGS-359 (Client Studio, tuỳ chọn — Working File không truyền): `customers` = ô "Khách hàng" bắt buộc của hộp Thêm ở
  * chế độ Tất cả khách (chỉ khách được thêm link); `onSaved` = nạp lại bảng thay cho router.refresh.
@@ -566,12 +576,26 @@ export function LinkFormDialog({
       } catch (err) {
         // Giữ nguyên hộp thoại + dữ liệu đã nhập để sửa rồi lưu lại.
         toast.error(actionErrorMessage(err, t("khongLuuDuoc")));
+        // OGS-359: URL trùng trong khách → báo thêm ngay dưới ô URL (toast tự tắt, dễ lỡ).
+        const urlCol = columnByKey(columns, "url");
+        if (urlCol && actionErrorSource(err) === WORKING_LINK_MSG.duplicate) setErrors((e) => ({ ...e, [urlCol.id]: "duplicate" }));
       }
     });
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !pending && onClose()}>
+    <Dialog
+      open
+      onOpenChange={(open, details) => {
+        if (open || pending) return;
+        // Esc khi danh sách chọn (CustomSelect) đang mở → chỉ đóng danh sách, giữ hộp + phần đã nhập.
+        if (details.reason === "escape-key" && escapeFromSelectMenu(details.event)) {
+          details.cancel();
+          return;
+        }
+        onClose();
+      }}
+    >
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>{row ? copy.editTitle : copy.addTitle}</DialogTitle>

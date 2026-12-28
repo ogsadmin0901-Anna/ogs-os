@@ -14252,7 +14252,7 @@
         "suaLink": "Edit working link",
         "bang": "Working links table",
         "chuaCoLink": "No links yet",
-        "chuaCoLinkGoiYThem": "Click Add to save the first working file of this client.",
+        "chuaCoLinkGoiYThem": "Press ＋ Add link to save the first working file link of this client.",
         "chuaCoLinkGoiY": "This client has no working links you can see yet.",
         "gioiHan": "Only the 500 newest links of this client are shown.",
         "ghiChuInternal": "Links with Source = Internal are visible only to the CEO, the client's PIC and the person who added them.",
@@ -14510,7 +14510,8 @@
         "multi": "Pick at least 1 option.",
         "url": "Link must start with http:// or https://",
         "number": "Enter a number, e.g. 1500000.",
-        "date": "Invalid date."
+        "date": "Invalid date.",
+        "duplicate": "This link already exists for this client."
       },
       "huy": "Cancel",
       "luu": "Save",

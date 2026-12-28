@@ -14252,7 +14252,7 @@
         "suaLink": "Sửa Working link",
         "bang": "Bảng Working link",
         "chuaCoLink": "Chưa có link nào",
-        "chuaCoLinkGoiYThem": "Bấm Thêm để lưu link file làm việc đầu tiên của khách này.",
+        "chuaCoLinkGoiYThem": "Bấm ＋ Thêm link để lưu link file làm việc đầu tiên của khách này.",
         "chuaCoLinkGoiY": "Khách này chưa có link file làm việc nào bạn được xem.",
         "gioiHan": "Chỉ hiện 500 link mới nhất của khách này.",
         "ghiChuInternal": "Link Source = Internal chỉ CEO, PIC của khách và người thêm link xem được.",
@@ -14510,7 +14510,8 @@
         "multi": "Chọn ít nhất 1 lựa chọn.",
         "url": "Link phải bắt đầu bằng http:// hoặc https://",
         "number": "Nhập số, vd 1500000.",
-        "date": "Ngày không hợp lệ."
+        "date": "Ngày không hợp lệ.",
+        "duplicate": "Link này đã có ở khách này."
       },
       "huy": "Huỷ",
       "luu": "Lưu",

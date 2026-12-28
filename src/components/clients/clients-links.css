@@ -348,11 +348,14 @@
     padding: 9px 10px;
   }
 
+  /* CustomSelect (padding + mũi tên) rộng hơn <select> mockup → 3 ô / 1 hàng bị cắt chữ ở 375px (UI/UX trả về OGS-359).
+     Chia 2 cột: Type + Source 1 hàng, Status xuống hàng (giãn đủ hàng) — đọc đủ "Mọi source" / "Mọi status" / "External". */
   .cslinks .filters .fsel {
-    flex: 1;
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
     max-width: 100%;
-    font-size: 12px;
-    width: 0;
+    width: auto;
+    font-size: 13px;
   }
 
   .cslinks .tablewrap {

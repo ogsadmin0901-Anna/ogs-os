@@ -97,3 +97,19 @@ test("AC7: Working File của Tài chính / Nhân sự giữ bảng chung — kh
   assert.match(board, /const pickCustomer = !row && !!customers;/);
   assert.match(board, /if \(onSaved\) onSaved\(\);\n        else router\.refresh\(\);/);
 });
+
+test("UI/UX trả về: 375px hàng lọc chia 2 cột (không cắt chữ ô Source / Status); báo trùng dưới ô URL; Esc trong danh sách chọn giữ hộp", () => {
+  const css = read("src/components/clients/clients-links.css");
+  const mobile = css.slice(css.indexOf("@media (max-width: 600px)"));
+  const fsel = mobile.slice(mobile.indexOf(".cslinks .filters .fsel {"), mobile.indexOf("}", mobile.indexOf(".cslinks .filters .fsel {")));
+  assert.match(fsel, /flex: 1 1 calc\(50% - 4px\);/);
+  assert.doesNotMatch(fsel, /(^|[^-])width: 0;/);
+  const board = read("src/components/working-links/working-link-board.tsx");
+  const form = board.slice(board.indexOf("export function LinkFormDialog("));
+  assert.match(form, /actionErrorSource\(err\) === WORKING_LINK_MSG\.duplicate\) setErrors\(\(e\) => \(\{ \.\.\.e, \[urlCol\.id\]: "duplicate" \}\)\)/);
+  assert.match(form, /details\.reason === "escape-key" && escapeFromSelectMenu\(details\.event\)/);
+  for (const lang of ["vi", "en"]) {
+    const msg = JSON.parse(read(`messages/${lang}.json`)) as { components: { workingLinks: { loi: Record<string, string> } } };
+    assert.ok(msg.components.workingLinks.loi.duplicate, `${lang}: thiếu components.workingLinks.loi.duplicate`);
+  }
+});
