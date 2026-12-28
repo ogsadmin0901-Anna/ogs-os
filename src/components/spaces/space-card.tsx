@@ -6,7 +6,7 @@ import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger"
 import { useTranslations } from "next-intl";
 
 // Thẻ 1 space ở trang /spaces. Khung cố định để các thẻ trong lưới cao bằng nhau: đầu thẻ (icon loại · tên 1 dòng — OGS-116 bỏ
-// chip mã / loại space) · mô tả đúng 2 dòng (trống thì chữ mờ "Chưa có mô tả") · chân thẻ dính đáy (avatar thành viên · số thành viên /
+// chip mã / loại space) · mô tả 2 dòng (trống thì ẩn hẳn — OGS-321) · chân thẻ dính đáy (avatar thành viên · số thành viên /
 // số việc). Màu theo loại: Scrum xanh dương, CRM xanh lá. Link phủ cả thẻ (after:inset-0) thay vì bọc thẻ trong <a> — để
 // avatar thành viên là nút riêng (z-10, mở thẻ hồ sơ) mà không lồng nút trong link.
 
@@ -32,10 +32,11 @@ export function SpaceCard({ space }: { space: SpaceCardData }) {
   const tone = space.type === "CRM" ? TONE.CRM : TONE.SCRUM;
   const shown = space.members.slice(0, MAX_AVATARS);
   const extra = space.members.length - shown.length;
+  const description = space.description?.trim() || null;
 
   return (
     <div className="group relative flex h-full flex-col rounded-xl border border-slate-200/80 bg-white p-4 shadow-none transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_8px_24px_-12px_rgba(15,23,42,0.25)] has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-blue-500/50 has-[a:focus-visible]:ring-offset-2">
-      <div className="flex items-center gap-3">
+      <div className={`flex items-center gap-3 ${description ? "" : "mb-3"}`}>
         <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset ${tone.tile}`}>
           <tone.Icon size={18} strokeWidth={2.2} />
         </span>
@@ -48,12 +49,13 @@ export function SpaceCard({ space }: { space: SpaceCardData }) {
         </div>
       </div>
 
-      {/* OGS-290: điện thoại (≤ 900px) — chưa có mô tả thì ẩn dòng "Chưa có mô tả", thẻ co theo nội dung. Máy tính giữ khung 2 dòng. */}
-      <p className={`mt-3 line-clamp-2 min-h-10 text-[13px] leading-5 ${space.description ? "text-slate-600 max-[900px]:min-h-0" : "text-slate-400 max-[900px]:hidden"}`}>
-        {space.description || t("chuaCoMoTa")}
-      </p>
+      {/* OGS-321: chưa có mô tả thì ẩn hẳn dòng mô tả (mọi cỡ màn) — không hiện chữ "Chưa có mô tả". Thẻ cùng hàng vẫn cao bằng nhau
+          (lưới kéo giãn, h-full) và chân thẻ dính đáy (mt-auto). Điện thoại: mô tả co theo nội dung (OGS-290). */}
+      {description && (
+        <p className="mt-3 line-clamp-2 min-h-10 text-[13px] leading-5 text-slate-600 max-[900px]:min-h-0">{description}</p>
+      )}
 
-      <div className="mt-auto flex items-center max-[900px]:mt-3 justify-between gap-3 border-t border-slate-100 pt-3">
+      <div className={`mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-3 ${description ? "max-[900px]:mt-3" : ""}`}>
         {shown.length > 0 ? (
           <div className="flex h-7 min-w-0 items-center">
             <div className="flex -space-x-1.5">
