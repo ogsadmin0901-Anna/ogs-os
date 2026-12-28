@@ -52,6 +52,16 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "serverErrors.kanbanViecCanDuyet",
   // OGS-364: dòng gợi ý trên Kanban đúng nguyên văn mockup My Task Studio (.kanbanHint) — "card", tên cột "Done".
   "components.myTasks.workV3.kanban.goiY",
+  // OGS-367: chữ drawer Tạo khách hàng (Create Studio V3) đúng nguyên văn mockup Anna duyệt (bình luận 2/4 OGS-367, spec mục 6–7) —
+  // "Client Studio", "Thêm Client vào CRM…", "Pitching", "Tags & ghi chú", "Website", "VD: VIP, enterprise", câu ghi chú "…pitching…".
+  "components.createStudio.client.crumb",
+  "components.createStudio.client.dongPhu",
+  "components.createStudio.client.trangThaiBanDau",
+  "components.createStudio.client.khoiTags",
+  "components.createStudio.client.tags",
+  "components.createStudio.client.tagsGoiY",
+  "components.createStudio.client.website",
+  "components.createStudio.client.ghiChuForm",
   // OGS-339: tên thẻ KPI / biểu đồ tab CEO Radar đúng nguyên văn người giao + spec PO (28/12) — "Profit Margin", "Staff Cost/Revenue",
   // "Revenue Target vs Actual theo tháng", "Client Mix theo Tier".
   "components.ceo.radar.dash.margin.title",
