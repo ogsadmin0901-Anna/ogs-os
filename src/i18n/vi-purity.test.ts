@@ -157,6 +157,16 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // OGS-361: tab Dòng tiền & Công nợ — nhãn mockup Anna đặt sẵn (spec mục 11): "Cash control", "Cash balance", "AR Aging", "Cashflow theo
   // tháng". Chữ tiếng Anh khác vẫn bị bắt.
   { prefix: "components.ceo.cash.", words: ["cash", "control", "balance", "aging", "cashflow"] },
+  // OGS-343: tab Nhân sự & Năng lực — chữ nguyên văn mockup Tab 6 Anna 28/12 («People & Capacity», «Headcount thực tế», «Capacity sử
+  // dụng», «Workload theo role», «Attendance & OT», cột Role · Actual · Budget, «so với plan», Freelancer), tên vai như Cài đặt Radar,
+  // «kịch bản Base», «Cài đặt Radar». Chữ tiếng Anh khác vẫn bị bắt.
+  {
+    prefix: "components.ceo.people.",
+    words: [
+      "people", "capacity", "headcount", "workload", "role", "attendance", "actual", "budget", "plan", "freelancer", "base", "radar",
+      "manager", "senior", "junior", "executive", "intern", "finance",
+    ],
+  },
   // OGS-337: tên tab "CEO Radar" của CEO Command Center giữ đúng nguyên văn spec (tên khối OGS-303).
   { prefix: "ceoGoals:tabs.radar", words: ["radar"] },
 ];

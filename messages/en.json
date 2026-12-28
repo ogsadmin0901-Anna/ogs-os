@@ -2436,6 +2436,87 @@
             "SPEND": "Spend request"
           }
         }
+      },
+      "people": {
+        "noData": "No data yet",
+        "noRoles": "No roles mapped in Radar settings",
+        "hero": {
+          "eyebrow": "CEO overview · People & Capacity",
+          "title": "People & Capacity",
+          "desc": "See capacity, workload and people cost at management level.",
+          "period": "Reporting period",
+          "refresh": "Refresh"
+        },
+        "banner": {
+          "eyebrow": "People & Capacity",
+          "withShortage": "{actual} people · {shortage} positions short of plan",
+          "noBudget": "{actual} people",
+          "desc": "Track capacity by role and contract. Individual salaries are never shown in the CEO overview."
+        },
+        "kpi": {
+          "aria": "People metrics",
+          "headcount": "Actual headcount",
+          "headcountValue": "{actual} / {budget}",
+          "headcountNoBudgetValue": "{actual} / —",
+          "headcountSub": "Against approved positions",
+          "headcountNoBudget": "No budget headcount yet",
+          "capacity": "Capacity used",
+          "capacitySub": "By allocated hours",
+          "ot": "Approved OT",
+          "hoursValue": "{hours} h",
+          "otSub": "Pending: {hours} h",
+          "attendance": "Attendance",
+          "attendanceSub": "Leave: No data yet"
+        },
+        "workload": {
+          "title": "Workload by role",
+          "sub": "Allocated hours / available capacity"
+        },
+        "attendance": {
+          "title": "Attendance & OT",
+          "sub": "By reporting period · details in HR",
+          "present": "Present as scheduled",
+          "leave": "Leave",
+          "late": "Late / unverified absence",
+          "note": "Freelancers are not measured against full-time standard working days."
+        },
+        "table": {
+          "title": "Capacity by role",
+          "sub": "Individual salary information is not shown",
+          "sources": "Data sources",
+          "role": "Role",
+          "actual": "Actual",
+          "budget": "Budget",
+          "fte": "FTE",
+          "workload": "Workload",
+          "status": "Status",
+          "short": "Short {n}",
+          "ok": "OK",
+          "noData": "Not enough data"
+        },
+        "roles": {
+          "manager": "Manager",
+          "seniorExec": "Senior Executive",
+          "juniorExec": "Junior Executive",
+          "intern": "Intern",
+          "finance": "Finance",
+          "ceo": "CEO"
+        },
+        "sources": {
+          "role": "<b>Role</b>: role mapping (level / job title) in Radar settings on the Business goals tab. The 3 Manager roles share one row.",
+          "actual": "<b>Actual</b>: active employees (probation, active) matching the role, each counted in one role only. Headcount only. The Actual headcount card counts every active employee.",
+          "budget": "<b>Budget</b>: headcount by role in the {year} Base scenario.",
+          "budgetMissing": "<b>Budget</b>: no Base scenario for {year} yet, so it shows No data yet.",
+          "missing": "<b>FTE</b>, <b>Workload</b>, Capacity, Leave: no data source yet.",
+          "ot": "<b>OT</b>: Attendance & OT report (all departments), summed over the {months} months of the period. Approved = approved request hours (locked months: snapshot). Pending: {count} requests.",
+          "attendance": "<b>Attendance</b>: worked days ÷ standard days under the working-day rules, for months of the period up to now (this month up to today). Freelancers and profiles without an account are excluded.",
+          "unassigned": "{count} employees are not mapped to any role.",
+          "unmapped": "Roles not mapped in Radar settings: {roles}."
+        },
+        "otBlock": {
+          "title": "OT report",
+          "sub": "Figures from the Attendance & OT page; pick the month inside this block."
+        }
       }
     },
     "chat": {

@@ -365,6 +365,16 @@ export function pendingCountByUser(rows: readonly { userId: string; status: stri
   return out;
 }
 
+/**
+ * Tổng giờ phiếu ĐANG CHỜ (Chờ Manager / HR / CEO) của những người trong `userIds` (OGS-343 — thẻ «Chờ duyệt: Y giờ» Tab 6 CEO). Cùng tập
+ * người với pendingCountByUser của báo cáo (dòng báo cáo chỉ đếm phiếu chờ của nhân viên có trong báo cáo). Cộng theo phần trăm giờ.
+ */
+export function pendingHoursOf(rows: readonly { userId: string; hours: number; status: string }[], userIds: ReadonlySet<string>): number {
+  let cents = 0;
+  for (const r of rows) if (levelOfStatus(r.status) && userIds.has(r.userId)) cents += toCents(r.hours);
+  return cents / 100;
+}
+
 export function totalHours(s: OtHourSums): number {
   return (toCents(s.weekday) + toCents(s.weekend) + toCents(s.holiday)) / 100;
 }

@@ -34,6 +34,7 @@ import {
   parseDecideInput,
   parsePeriod,
   pendingCountByUser,
+  pendingHoursOf,
   pendingStatusOf,
   periodBounds,
   periodOfDate,
@@ -393,7 +394,11 @@ async function computeDays(client: Client, period: string, userIds: readonly str
  * tính công (computeDays). Phiếu đang chờ luôn đếm trực tiếp. Lọc Bộ phận theo bộ phận HIỆN TẠI của nhân viên (gồm bộ phận con).
  * Không bao giờ có tài khoản hệ thống / bot (humanEmployeeWhere — cả kỳ đã khoá).
  */
-async function computeReport(client: Client, period: string, department: string): Promise<{ report: OtReportData; userIds: string[] }> {
+async function computeReport(
+  client: Client,
+  period: string,
+  department: string,
+): Promise<{ report: OtReportData; userIds: string[]; pendingHours: number }> {
   const bounds = periodBounds(period);
   const [snapshot, requests, departments] = await Promise.all([
     client.attendancePeriod.findMany({
@@ -451,6 +456,8 @@ async function computeReport(client: Client, period: string, department: string)
       holiday_unconfirmed: open ? open.unconfirmed : false,
     },
     userIds,
+    // OGS-343: giờ phiếu đang chờ của đúng những người có dòng trong báo cáo (cùng tập với pending_total).
+    pendingHours: pendingHoursOf(reqs, new Set(list.flatMap((e) => (e.userId ? [e.userId] : [])))),
   };
 }
 
@@ -473,6 +480,29 @@ async function reportOf(actor: OtActor, rawPeriod: string | null, rawDepartment:
   const period = rawPeriod?.trim() ? parsePeriod(rawPeriod) : monthKey(currentVnMonth(now));
   if (!period) throw bad(OT_MSG.periodInvalid);
   return computeReport(db, period, await parseDepartment(db, rawDepartment));
+}
+
+/** Số 1 tháng của báo cáo «Tất cả bộ phận» + tổng giờ phiếu đang chờ (OGS-343). */
+export interface OtMonthReport {
+  report: OtReportData;
+  pendingHours: number;
+}
+
+/**
+ * OGS-343 — Tab 6 «Nhân sự & Năng lực» của CEO Command Center: báo cáo Chấm công & OT «Tất cả bộ phận» của từng tháng trong kỳ — ĐÚNG
+ * computeReport của trang /attendance (giờ OT đã duyệt / bản chốt kỳ đã khoá, phiếu đang chờ, Công chuẩn / Công thực tế theo Quy tắc tính
+ * công) để số 2 trang luôn khớp. KHÔNG kiểm quyền OT: nơi gọi phải qua cổng CEO Radar trước (people-server.ts). Chỉ đọc, không có cột tiền.
+ * Đọc lần lượt từng tháng (kỳ Năm = 12 tháng) để không chiếm hết kết nối DB.
+ */
+export async function otMonthReports(periods: readonly string[]): Promise<OtMonthReport[]> {
+  const out: OtMonthReport[] = [];
+  for (const raw of periods) {
+    const period = parsePeriod(raw);
+    if (!period) throw bad(OT_MSG.periodInvalid);
+    const { report, pendingHours } = await computeReport(db, period, "all");
+    out.push({ report, pendingHours });
+  }
+  return out;
 }
 
 /** Báo cáo Chấm công & OT (AC7, AC9): chỉ People / CEO. period trống → tháng hiện tại (giờ VN). Kèm số lần vào trễ (OGS-193). */

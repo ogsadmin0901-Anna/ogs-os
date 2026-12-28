@@ -2436,6 +2436,87 @@
             "SPEND": "Yêu cầu chi"
           }
         }
+      },
+      "people": {
+        "noData": "Chưa có dữ liệu",
+        "noRoles": "Chưa gán vai trong Cài đặt Radar",
+        "hero": {
+          "eyebrow": "Tổng quan CEO · People & Capacity",
+          "title": "Nhân sự & Năng lực",
+          "desc": "Nhìn năng lực, tải công việc và chi phí nhân sự ở cấp quản trị.",
+          "period": "Kỳ báo cáo",
+          "refresh": "Làm mới"
+        },
+        "banner": {
+          "eyebrow": "People & Capacity",
+          "withShortage": "{actual} nhân sự · {shortage} vị trí còn thiếu so với plan",
+          "noBudget": "{actual} nhân sự",
+          "desc": "Theo dõi capacity theo role và hợp đồng. Không hiển thị lương từng người trong Tổng quan CEO."
+        },
+        "kpi": {
+          "aria": "Chỉ số nhân sự",
+          "headcount": "Headcount thực tế",
+          "headcountValue": "{actual} / {budget}",
+          "headcountNoBudgetValue": "{actual} / —",
+          "headcountSub": "Theo vị trí đã duyệt",
+          "headcountNoBudget": "Chưa có Budget HC",
+          "capacity": "Capacity sử dụng",
+          "capacitySub": "Theo giờ được phân bổ",
+          "ot": "OT đã duyệt",
+          "hoursValue": "{hours} giờ",
+          "otSub": "Chờ duyệt: {hours} giờ",
+          "attendance": "Chuyên cần",
+          "attendanceSub": "Nghỉ phép: Chưa có dữ liệu"
+        },
+        "workload": {
+          "title": "Workload theo role",
+          "sub": "Tỷ lệ giờ đã phân bổ / năng lực sẵn có"
+        },
+        "attendance": {
+          "title": "Attendance & OT",
+          "sub": "Theo kỳ báo cáo · chi tiết nằm trong HR",
+          "present": "Có mặt theo lịch",
+          "leave": "Nghỉ phép",
+          "late": "Đi muộn / vắng chưa xác minh",
+          "note": "Freelancer không bị tính ngày công chuẩn của nhân viên toàn thời gian."
+        },
+        "table": {
+          "title": "Capacity theo vai trò",
+          "sub": "Không hiển thị thông tin lương cá nhân",
+          "sources": "Nguồn dữ liệu",
+          "role": "Role",
+          "actual": "Actual",
+          "budget": "Budget",
+          "fte": "FTE",
+          "workload": "Workload",
+          "status": "Trạng thái",
+          "short": "Thiếu {n}",
+          "ok": "Ổn",
+          "noData": "Chưa đủ dữ liệu"
+        },
+        "roles": {
+          "manager": "Manager",
+          "seniorExec": "Senior Executive",
+          "juniorExec": "Junior Executive",
+          "intern": "Intern",
+          "finance": "Finance",
+          "ceo": "CEO"
+        },
+        "sources": {
+          "role": "<b>Role</b>: bảng gán vai (Cấp bậc / Chức danh) trong Cài đặt Radar ở tab Mục tiêu kinh doanh. 3 vai Manager gộp 1 dòng.",
+          "actual": "<b>Actual</b>: nhân viên đang làm (Thử việc, Đang làm) khớp vai, mỗi người chỉ tính 1 vai. Chỉ đếm người. Thẻ Headcount thực tế đếm mọi nhân viên đang làm.",
+          "budget": "<b>Budget</b>: số người theo vai của kịch bản Base năm {year}.",
+          "budgetMissing": "<b>Budget</b>: năm {year} chưa có kịch bản Base nên ghi Chưa có dữ liệu.",
+          "missing": "<b>FTE</b>, <b>Workload</b>, Capacity, Nghỉ phép: chưa có nguồn dữ liệu.",
+          "ot": "<b>OT</b>: báo cáo Chấm công & OT (tất cả bộ phận), cộng {months} tháng của kỳ. Đã duyệt = giờ phiếu đã duyệt (tháng đã khoá: bản chốt). Chờ duyệt: {count} phiếu.",
+          "attendance": "<b>Chuyên cần</b>: công thực tế ÷ công chuẩn theo Quy tắc tính công, các tháng đã tới trong kỳ (tháng này tính tới hôm nay). Không tính Freelancer và hồ sơ chưa có tài khoản.",
+          "unassigned": "Có {count} nhân viên chưa gán vai.",
+          "unmapped": "Vai chưa gán trong Cài đặt Radar: {roles}."
+        },
+        "otBlock": {
+          "title": "Báo cáo OT",
+          "sub": "Số liệu của trang Chấm công & OT, chọn tháng riêng trong khối này."
+        }
       }
     },
     "chat": {

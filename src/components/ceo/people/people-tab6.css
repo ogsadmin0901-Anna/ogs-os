@@ -1,0 +1,171 @@
+/*
+ * CSS RIÊNG Tab 6 «Nhân sự & Năng lực» (OGS-343). Khung trang: `.ceo-mock .ceo-people` — CSS chung (.hero, .banner, .signal, .kpis, .kpi,
+ * .progress, .pill, .warning, .card-head, .btn) ở radar/ceo-mockup.css. Ở đây: .grid, .card, .barrow, .track, .source, .table-wrap, .table,
+ * .pill.orange của mockup Tab 6. Tên lớp thêm tiền tố `cp-`, biến màu dùng `--cp-` của CSS chung.
+ * TẠM: giá trị lấy theo CSS mockup Anna đã có trong repo (Tab 2 radar-tab2.css: .grid / .card / .barrow / .track; Tab 1 plan-tab1.css:
+ * .table-wrap / .table / .source / .pill-gold) vì Agent Dev chưa đọc được «CSS chung 1/2, 2/2» của OGS-342 — có bản đó thì thay đúng giá trị.
+ */
+
+.ceo-people .cp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.ceo-people .cp-card {
+  background: var(--cp-paper);
+  border: 1px solid var(--cp-line);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--cp-shadow);
+  min-width: 0;
+}
+.ceo-people .cp-card + .cp-card {
+  margin-top: 14px;
+}
+.ceo-people .cp-grid .cp-card + .cp-card {
+  margin-top: 0;
+}
+.ceo-people .cp-card h3 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  margin: 0 0 2px;
+}
+.ceo-people .cp-card-head .cp-sub {
+  margin-bottom: 0;
+}
+
+.ceo-people .cp-barrow {
+  margin: 14px 0;
+}
+.ceo-people .cp-barhead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.ceo-people .cp-barhead b {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ceo-people .cp-barhead b.cp-empty {
+  font-weight: 500;
+  color: var(--cp-muted);
+}
+.ceo-people .cp-track {
+  height: 10px;
+  background: #e7eee4;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ceo-people .cp-track i {
+  display: block;
+  height: 100%;
+  background: var(--color, var(--cp-green));
+  border-radius: 6px;
+}
+
+.ceo-people .cp-source {
+  font-size: 12px;
+  color: var(--cp-muted);
+  margin: 16px 0 0;
+  line-height: 1.5;
+}
+
+.ceo-people .cp-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--cp-line);
+  border-radius: 12px;
+  max-width: 100%;
+}
+.ceo-people .cp-table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+}
+.ceo-people .cp-table th {
+  white-space: nowrap;
+  background: #f6f8f5;
+  padding: 11px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: #697c71;
+}
+.ceo-people .cp-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e8eee6;
+  vertical-align: middle;
+}
+.ceo-people .cp-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.ceo-people .cp-table tbody tr:hover > * {
+  background: #f7faf5;
+}
+.ceo-people .cp-table .cp-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ceo-people .cp-table .cp-muted {
+  color: var(--cp-muted);
+  white-space: nowrap;
+}
+.ceo-people .cp-table .cp-empty-row {
+  text-align: center;
+  color: var(--cp-muted);
+  padding: 22px 12px;
+}
+.ceo-people .cp-pill.cp-pill-orange {
+  background: #fff0d9;
+  color: #94601b;
+}
+.ceo-people .cp-pill.cp-pill-muted {
+  background: #eef1ed;
+  color: var(--cp-muted);
+}
+
+/* Đoạn «Nguồn dữ liệu» mở / đóng dưới tiêu đề bảng. */
+.ceo-people .cp-sources {
+  background: #f6f8f5;
+  border: 1px solid var(--cp-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--cp-muted);
+  line-height: 1.55;
+}
+.ceo-people .cp-sources ul {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+.ceo-people .cp-sources b {
+  color: var(--cp-ink);
+  font-weight: 650;
+}
+
+@media (max-width: 1100px) {
+  .ceo-people .cp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .ceo-people .cp-card {
+    padding: 15px;
+  }
+  .ceo-people .cp-card h3 {
+    font-size: 16px;
+  }
+  .ceo-people .cp-grid {
+    gap: 12px;
+  }
+}
