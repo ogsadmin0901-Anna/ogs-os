@@ -31,6 +31,7 @@ export function ClientsCreateTaskButton({ spaceId, customerId, source }: { space
             toast.success(t("daTaoViec", { code: created.code }));
             router.refresh();
           }}
+          onCreatedBatch={() => router.refresh()}
           prefill={{ area: "CLIENTS", spaceId, customerId: customerId ?? undefined, sourceOfGrowth: source ?? undefined }}
         />
       )}

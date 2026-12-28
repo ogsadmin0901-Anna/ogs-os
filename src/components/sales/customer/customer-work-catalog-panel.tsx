@@ -241,12 +241,19 @@ export function CustomerWorkCatalogPanel({
           customerName={customerName}
           projects={data.projects}
           onClose={() => setDialog(null)}
-          onCreated={(created) => {
-            setDialog(null);
-            toast.success(tr("daTao", { code: created.code }), {
-              duration: 10_000,
-              action: { label: tr("moViec"), onClick: () => router.push(workItemHref(created.spaceId, created.id)) },
-            });
+          onCreated={(list, done) => {
+            if (done) setDialog(null);
+            const [created] = list;
+            if (list.length === 1 && done) {
+              toast.success(tr("daTao", { code: created.code }), {
+                duration: 10_000,
+                action: { label: tr("moViec"), onClick: () => router.push(workItemHref(created.spaceId, created.id)) },
+              });
+            } else {
+              // OGS-332: nhiều nhãn → "Đã tạo N việc" kèm mã (và nhãn) từng việc.
+              const codes = list.map((c) => (c.brandName ? `${c.code} (${c.brandName})` : c.code)).join(", ");
+              toast.success(tr("daTaoNhieuViec", { count: list.length, codes }), { duration: 10_000 });
+            }
             router.refresh();
           }}
         />

@@ -434,6 +434,7 @@ export function CalendarW14View({
               setCreatingTask(false);
               reloadCurrent();
             }}
+            onCreatedBatch={reloadCurrent}
           />
         )}
       </div>

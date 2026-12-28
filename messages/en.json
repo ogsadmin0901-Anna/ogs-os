@@ -7699,7 +7699,10 @@
         "nhapTenViec": "Enter a task name",
         "chonLoaiViec": "Choose a task type",
         "suaLapLai": "Repeat settings are incomplete — pick weekdays, the interval, an end date or a count",
-        "nhapLyDoBiChan": "Enter the reason blocked"
+        "nhapLyDoBiChan": "Enter the reason blocked",
+        "daTaoNhieuViec": "Created {count, plural, one {# task} other {# tasks}}: {codes}",
+        "chuaTaoDuocChoNhan": "Couldn't create the task for {count, plural, one {# brand} other {# brands}} — fix it and press Create again; only the brands still ticked are created:",
+        "khongTenNhan": "(unnamed brand)"
       },
       "quickCreateExtraFields": {
         "khanCap": "Urgent",
@@ -7772,7 +7775,8 @@
         "khachChuaCoNhan": "No brands yet (optional)",
         "chuaThemDuocNhan": "Couldn't add the brand — try again",
         "dichVu": "Service",
-        "khongChonDichVu": "No service"
+        "khongChonDichVu": "No service",
+        "soNhan": "{count} brands"
       },
       "recurrence": {
         "tieuDe": "Repeat & reminders",
@@ -8298,7 +8302,9 @@
           "taoTask": "Create task",
           "huy": "Cancel",
           "dangTao": "Creating…",
-          "tao": "Create"
+          "tao": "Create",
+          "chuaTaoDuocChoNhan": "Couldn't create the task for {count, plural, one {# brand} other {# brands}} — fix it and press Create again; only the brands still ticked are created:",
+          "khongTenNhan": "(unnamed brand)"
         },
         "customerLinkedWorkPanel": {
           "khongTaiLaiDuocDanh": "Couldn't reload the list — try reloading the page",
@@ -8854,7 +8860,8 @@
           "daTao": "Created {code}",
           "moViec": "Open task",
           "moTrangNhan": "Open brand page",
-          "moTrangNhanTen": "Open brand page {name}"
+          "moTrangNhanTen": "Open brand page {name}",
+          "daTaoNhieuViec": "Created {count, plural, one {# task} other {# tasks}}: {codes}"
         },
         "customerCommerceTab": {
           "title": "Commerce operations",
