@@ -135,3 +135,24 @@ test("OGS-299: bảng máy tính tab Danh sách (tiêu đề dính, không cuộ
   assert.equal((list.match(/wrapHeader: true/g) ?? []).length, 2);
   assert.doesNotMatch(list, /max-w-\[320px\]/);
 });
+
+test("OGS-356 API: PATCH /clients/:id và POST /clients/:id/contacts kiểm vai CEO / Quản lý kinh doanh TRƯỚC khi đọc / ghi (Staff là PIC vẫn bị 403)", () => {
+  const src = read("src/lib/crm/clients-server.ts");
+  assert.match(src, /function assertCanManage\(session: AuthSession\): void \{\n\s+if \(!canCreateClient\(session\.user\.workScope, isBot\(session\)\)\) throw new ActionError\(CLIENT_INFO_MSG\.manageDenied\);/);
+  for (const fn of ["patchClient", "createClientContact"]) {
+    const b = body(src, fn);
+    const at = b.indexOf("assertCanManage(session)");
+    assert.ok(at > 0, `${fn}: thiếu kiểm vai`);
+    for (const later of ["updateCustomer(", "loadCustomerAccess(", "db.$transaction("]) {
+      const i = b.indexOf(later);
+      if (i >= 0) assert.ok(i > at, `${fn}: ${later} chạy trước khi kiểm vai`);
+    }
+  }
+  // Câu lỗi đó → 403 ở khung route.
+  const route = read("src/lib/crm/clients-route.ts");
+  assert.match(route, /message === CLIENT_INFO_MSG\.manageDenied \? 403 : clientApiErrorStatus\(message\)/);
+  assert.match(route, /throw new ApiV1Error\(clientsErrorStatus\(err\.message\), err\.message\)/);
+  // Tạo khách / nhãn vẫn chỉ CEO / Quản lý.
+  assert.match(body(src, "createClient"), /^[^]*?assertCanCreate\(session\)/);
+  assert.match(body(src, "createClientBrand"), /assertCanCreate\(session\)/);
+});

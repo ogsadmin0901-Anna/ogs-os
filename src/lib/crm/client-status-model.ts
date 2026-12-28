@@ -77,6 +77,17 @@ export function statusFromLegacyName(name: string | null | undefined): ClientSta
 }
 
 /**
+ * Trạng thái mới khi người dùng chọn mục cũ `name` (form màn cũ / API gửi profileStatusId). Mục đó chính là ánh xạ ngược của `prefer`
+ * (trạng thái gửi kèm, không có thì trạng thái hiện tại) → giữ `prefer`: khách NEGOTIATING chọn lại "Dealing contract" không bị hạ về
+ * PITCHING (OGS-356). Còn lại như statusFromLegacyName ("Dealing contract" cũ vẫn là PITCHING).
+ */
+export function statusFromLegacyChoice(name: string | null | undefined, prefer: ClientStatusValue | null | undefined): ClientStatusValue {
+  const key = name ? profileStatusLabelKey(name) : null;
+  if (prefer && key && STATUS_TO_LEGACY_KEY[prefer] === key) return prefer;
+  return statusFromLegacyName(name);
+}
+
+/**
  * Mục danh mục cũ để ghi cùng trạng thái mới (ánh xạ ngược): mục hiện tại đã khớp trạng thái mới → giữ (vd "Dealing contract" vẫn là
  * PITCHING); không thì mục chuẩn của trạng thái mới (ưu tiên mục đang dùng); danh mục không có → null (màn cũ hiện "—").
  */

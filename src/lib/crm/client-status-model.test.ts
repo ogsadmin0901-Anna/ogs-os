@@ -17,6 +17,7 @@ import {
   legacyFormCancelReason,
   legacyStatusIdFor,
   needsActiveRule,
+  statusFromLegacyChoice,
   statusFromLegacyName,
 } from "@/lib/crm/client-status-model";
 import { DEFAULT_PROFILE_STATUSES } from "@/lib/crm/customer-catalog-model";
@@ -163,4 +164,19 @@ test("createCustomer / updateCustomer ghi trạng thái qua planCustomerStatus /
     assert.doesNotMatch(text, /crmCustomer\.update(Many)?\(\{[^}]*profileStatusId/, `${f} ghi thẳng trạng thái hồ sơ`);
     assert.doesNotMatch(text, /\bstatus: "(ACTIVE|PAUSED|INACTIVE|CANCELLED)"/, `${f} ghi thẳng status`);
   }
+});
+
+test("OGS-356: chọn lại mục cũ là ánh xạ ngược của trạng thái hiện tại → giữ trạng thái (NEGOTIATING không bị hạ về PITCHING)", () => {
+  assert.equal(statusFromLegacyChoice("Dealing contract", "NEGOTIATING"), "NEGOTIATING");
+  // Khách khác chọn "Dealing contract" → vẫn PITCHING như dữ liệu cũ (không tự lên NEGOTIATING).
+  assert.equal(statusFromLegacyChoice("Dealing contract", "PITCHING"), "PITCHING");
+  assert.equal(statusFromLegacyChoice("Dealing contract", "ACTIVE"), "PITCHING");
+  assert.equal(statusFromLegacyChoice("Dealing contract", null), "PITCHING");
+  // Khách NEGOTIATING chọn mục khác → đổi theo mục đó.
+  assert.equal(statusFromLegacyChoice("Active", "NEGOTIATING"), "ACTIVE");
+  assert.equal(statusFromLegacyChoice("Pitching", "NEGOTIATING"), "PITCHING");
+  assert.equal(statusFromLegacyChoice("Cancel", "NEGOTIATING"), "CANCELLED");
+  // Tên lạ → PITCHING như statusFromLegacyName.
+  assert.equal(statusFromLegacyChoice("Tự đặt", "NEGOTIATING"), "PITCHING");
+  for (const s of CLIENT_STATUSES) assert.equal(statusFromLegacyChoice(STATUS_TO_LEGACY_NAME[s], s), s);
 });

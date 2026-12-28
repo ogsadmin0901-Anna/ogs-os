@@ -2,6 +2,7 @@ import "server-only";
 import { ActionError } from "@/lib/action-error";
 import { ApiV1Error, apiV1Route, type ApiV1Context } from "@/lib/tasks/api-v1";
 import { clientApiErrorStatus } from "@/lib/crm/clients-api-model";
+import { CLIENT_INFO_MSG } from "@/lib/crm/clients-info-model";
 import { clientsViewerKind } from "@/lib/crm/clients-screen-model";
 import { FORBIDDEN_BODY } from "@/lib/rbac/forbidden";
 
@@ -15,10 +16,18 @@ export function clientsRoute<P = Record<string, never>>(handler: (ctx: ApiV1Cont
     try {
       return await handler(ctx);
     } catch (err) {
-      if (err instanceof ActionError) throw new ApiV1Error(clientApiErrorStatus(err.message), err.message);
+      if (err instanceof ActionError) throw new ApiV1Error(clientsErrorStatus(err.message), err.message);
       throw err;
     }
   });
+}
+
+/**
+ * Mã HTTP của lỗi nghiệp vụ: như clientApiErrorStatus, thêm câu "chỉ CEO và Quản lý kinh doanh sửa được" (sửa khách / thêm đầu mối — OGS-356)
+ * → 403. Đặt ở đây (không ở clients-api-model) vì clients-info-model nạp vòng qua clients-create-model → clients-api-model.
+ */
+export function clientsErrorStatus(message: string): number {
+  return message === CLIENT_INFO_MSG.manageDenied ? 403 : clientApiErrorStatus(message);
 }
 
 /** Kết quả ánh xạ thân yêu cầu có mã lỗi riêng (400 trường lạ / 422 giá trị sai). */
