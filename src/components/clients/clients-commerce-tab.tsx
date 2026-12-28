@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { personColor } from "@/components/spaces/calendar/calendar-colors";
 import { ClientsTabsBar } from "@/components/clients/clients-nav";
-import { ClientsCreateTaskButton } from "@/components/clients/clients-create-task";
 import { ClientsCard, ClientsTable, type ClientsColumn } from "@/components/clients/clients-ui";
 import { WorkFilterBar, WorkList } from "@/components/clients/clients-work-tree";
 import { applyTemplateHref, commerceTabHref } from "@/lib/crm/clients-screen-model";
@@ -32,11 +31,14 @@ import { cn } from "@/lib/utils";
 //  - Bộ lọc: Nhãn hàng · Từ ngày / Đến ngày (mặc định tháng hiện tại, theo hạn việc) · Tìm việc · PIC · Trạng thái · Nguồn (chỉ tab Tất cả).
 //    Không có ô chọn Khách hàng. OGS-277: thanh lọc gọn (ô tìm + nút Lọc mở tấm lọc, chip) và danh sách phẳng xếp theo hạn như Danh mục
 //    việc; mặc định ẩn việc Hoàn thành / Đã hủy. Tab Tất cả chỉ việc đã gắn nguồn, tab nguồn ẩn chip Nguồn tăng trưởng.
+// OGS-356: nay là chế độ "Vận hành thương mại" của tab Công việc (?tab=work&service=all|<nguồn>), theo khách đang chọn ở khung chung và khối việc
+// của vai (Tài chính xem được — chỉ khối FIN, không Áp mẫu). "+ Tạo việc" là nút chính đầu màn (chọn sẵn nguồn đang xem).
 
 const ddmmyyyy = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}`;
 
 export function ClientsCommerceTab({
   spaceId,
+  customerId,
   source,
   data,
   liveShifts,
@@ -46,6 +48,8 @@ export function ClientsCommerceTab({
   hasCustomers,
 }: {
   spaceId: string;
+  /** Khách đang chọn ở khung chung (giữ khi đổi nguồn); null = Tất cả. */
+  customerId: string | null;
   /** Tab con đang xem (null = Tất cả). */
   source: GrowthSource | null;
   data: WorkTreeData;
@@ -77,8 +81,8 @@ export function ClientsCommerceTab({
   );
   const target = defaultGrowthSource(source);
   const subTabs = [
-    { key: "all" as const, href: commerceTabHref(spaceId, null), label: t("tabTatCa", { n: counts.all }) },
-    ...GROWTH_SOURCES.map((s) => ({ key: s, href: commerceTabHref(spaceId, s), label: `${GROWTH_SOURCE_LABEL[s]} · ${counts[s]}` })),
+    { key: "all" as const, href: commerceTabHref(spaceId, null, customerId), label: t("tabTatCa", { n: counts.all }) },
+    ...GROWTH_SOURCES.map((s) => ({ key: s, href: commerceTabHref(spaceId, s, customerId), label: `${GROWTH_SOURCE_LABEL[s]} · ${counts[s]}` })),
   ];
   const picCell = (l: LiveShiftRow, max?: string) =>
     l.pic ? (
@@ -130,17 +134,16 @@ export function ClientsCommerceTab({
     <div className="space-y-[var(--os-block-gap)]">
       <ClientsTabsBar ariaLabel={t("cacNguon")} active={source ?? "all"} tabs={subTabs} small />
 
-      <div className="flex flex-wrap gap-2">
-        <ClientsCreateTaskButton spaceId={spaceId} source={target} />
-        {canManage && (
+      {canManage && (
+        <div className="flex flex-wrap gap-2">
           <Link
             href={applyTemplateHref(spaceId, target)}
             className="inline-flex h-9 items-center rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page"
           >
             {t("apMauViec")}
           </Link>
-        )}
-      </div>
+        </div>
+      )}
 
       {source === "livestream" && (
         <ClientsCard title={t("lichLivestream")}>

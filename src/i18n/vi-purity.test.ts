@@ -84,7 +84,12 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // OGS-271: tab Working link — tên cột, giá trị Type / Source / Status và tên kiểu cột (Text, Number, Select, Multi-select, Date, URL,
   // Checkbox, Person, Created time) giữ đúng tiếng Anh như bảng "Working link" ở Notion OGS | Clients (spec mục 7, Anna chốt 26/12).
   // Drive / Sheet / Slides = tên sản phẩm Google.
-  { prefix: "components.clients.screen.tab.links", words: ["working"] },
+  // OGS-356: Client Studio V3 — tên tab / chế độ xem đúng nguyên văn mockup Anna gửi 28/12 ("Khách hàng Studio", "Client 360",
+  // "Working link", "List / Kanban").
+  { prefix: "components.clients.studio.", words: ["studio", "client", "working", "list", "kanban"] },
+  // OGS-358: tab Client 360 — chữ nguyên văn mockup Tab 2 Anna gửi 28/12 ("CLIENT 360", "Working link", "5 Active · 1 Closed", "CEO /
+  // Finance", "theo deadline").
+  { prefix: "components.clients.c360.", words: ["client", "working", "active", "closed", "finance", "deadline"] },
   {
     prefix: "components.clients.links.",
     words: [
