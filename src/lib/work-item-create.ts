@@ -31,6 +31,10 @@ import { schedulePush } from "@/lib/google/os-push";
 import { isSelf, withoutSelf } from "@/lib/tasks/fin-creator-model";
 import { isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 import { ceoOpenSpaceOf } from "@/lib/tasks/ceo-creator-server";
+import { canAssignAnyone, resolveOpenAssignee, type OpenAssignee } from "@/lib/tasks/open-assignee-server";
+import { SPACE_JOIN_HISTORY_FIELD } from "@/lib/tasks/open-assignee-model";
+import { invalidateCache } from "@/lib/cache";
+import { MEMBER_ROLE_KEY } from "@/lib/space-permissions";
 
 // Tạo work item tách 3 bước (OGS-65) để nơi gọi ghi thêm dữ liệu CÙNG MỘT GIAO DỊCH với task (vd tạo task follow up + dòng nối khách
 // ↔ task + tương tác khách — lỗi bước nào thì không lưu gì):
@@ -197,8 +201,12 @@ async function taskExtraFieldsForCreate(
   selfId: string | null = null,
   /** Người tạo — OGS-297: chỉ CEO / Admin chọn Agent mới. */
   viewer?: AuthSession,
+  /** OGS-375: người được giao sắp được thêm vào space (CEO / mgr giao) — được nằm trong "Người được nhắc" (nhắc mặc định = người làm). */
+  joinId: string | null = null,
 ) {
-  const remind = selfId ? withoutSelf(selfId, input.remindUserIds) : { others: input.remindUserIds, hadSelf: false };
+  const self = selfId ? withoutSelf(selfId, input.remindUserIds) : { others: input.remindUserIds, hadSelf: false };
+  const joined = joinId ? withoutSelf(joinId, self.others) : { others: self.others, hadSelf: false };
+  const remind = { others: joined.others, hadSelf: self.hadSelf };
   const [collaboratorIds, remindOthers, reviewerId, freelancerIds] = await Promise.all([
     assertSpaceMemberIds(spaceId, input.collaboratorIds, "Người phối hợp"),
     assertSpaceMemberIds(spaceId, remind.others, "Người được nhắc"),
@@ -206,7 +214,8 @@ async function taskExtraFieldsForCreate(
     assertFreelancerIds(input.freelancerIds),
     assertNoNewAgents(spaceId, input.collaboratorIds ?? [], [], viewer),
   ]);
-  const remindUserIds = remind.hadSelf && selfId ? [selfId, ...(remindOthers ?? [])] : remindOthers;
+  const withSelf = remind.hadSelf && selfId ? [selfId, ...(remindOthers ?? [])] : remindOthers;
+  const remindUserIds = joined.hadSelf && joinId ? [joinId, ...(withSelf ?? [])] : withSelf;
   return {
     collaboratorIds: collaboratorIds ?? [],
     freelancerIds: freelancerIds ?? [],
@@ -230,6 +239,8 @@ export interface WorkItemCreatePlan {
   readonly description: string | null;
   readonly data: Omit<Prisma.WorkItemUncheckedCreateInput, "taskNumber" | "backlogOrder" | "dealCode">;
   readonly isDeal: boolean;
+  /** OGS-375: người được giao chưa ở space (CEO / mgr giao) → writeWorkItem thêm làm Thành viên space + ghi lịch sử việc. */
+  readonly joinAssignee?: { readonly id: string; readonly name: string } | null;
 }
 
 /**
@@ -241,7 +252,11 @@ export async function planWorkItemCreate(
   session: AuthSession,
   raw: CreateWorkItemData,
   /** OGS-330: `ceoOpen` (chỉ hàm tạo lõi gửi) — CEO tạo ở space riêng CRM / FIN / PEP không cần quyền tạo theo thành viên (kiểm lại ở đây). */
-  opts: { finCreator?: boolean; ceoOpen?: boolean } = {},
+  /**
+   * OGS-375: `openAssignee` (chỉ hàm tạo lõi gửi) — người tạo là CEO / mgr V6.3: người được giao chưa ở space vẫn nhận (space thường: thêm vào
+   * space khi ghi; HR & FIN: chặn). Kiểm lại vai ở đây (canAssignAnyone).
+   */
+  opts: { finCreator?: boolean; ceoOpen?: boolean; openAssignee?: boolean } = {},
 ): Promise<WorkItemCreatePlan> {
   // goalId KHÔNG nhận ở đây: goal chỉ gắn với Epic qua setEpicGoal (kiểm quyền + ghi activity). reporter = người gọi.
   // Luôn tạo thẳng vào Backlog (intake ACCEPTED); đề xuất ở Discovery đi qua proposeWorkItem.
@@ -252,15 +267,24 @@ export async function planWorkItemCreate(
   const spaceId = finCreator || ceoOpen ? assertId(input.spaceId, "spaceId") : await assertSpaceAccess(session, input.spaceId, "create");
   const selfId = finCreator || ceoOpen ? session.user.id : null;
   const title = normalizeWorkItemTitle(input.title);
-  const [typeId, parentId, sprintId, stageId, customerId, productId, assigneeId] = await Promise.all([
+  const openAssignee = opts.openAssignee === true && (await canAssignAnyone(session));
+  const assigneeCheck: Promise<OpenAssignee | null | undefined> =
+    selfId && isSelf(selfId, input.assigneeId)
+      ? Promise.resolve({ id: selfId, join: null })
+      : openAssignee
+        ? resolveOpenAssignee(spaceId, input.assigneeId)
+        : assertOptionalSpaceMemberUser(spaceId, input.assigneeId, "Người được giao").then((id) => (id ? { id, join: null } : id === undefined ? undefined : null));
+  const [typeId, parentId, sprintId, stageId, customerId, productId, assignee] = await Promise.all([
     assertOptionalSameSpaceFk(spaceId, "workItemType", input.typeId),
     assertOptionalSameSpaceFk(spaceId, "workItem", input.parentId, { visibleTo: session.user.id, label: "Item cha" }),
     assertOptionalSameSpaceFk(spaceId, "sprint", input.sprintId),
     assertOptionalSameSpaceFk(spaceId, "crmPipelineStage", input.stageId),
     assertOptionalSameSpaceFk(spaceId, "crmCustomer", input.customerId),
     assertProductId(input.productId),
-    selfId && isSelf(selfId, input.assigneeId) ? selfId : assertOptionalSpaceMemberUser(spaceId, input.assigneeId, "Người được giao"),
+    assigneeCheck,
   ]);
+  const assigneeId = assignee ? assignee.id : assignee;
+  const joinAssignee = assignee?.join ?? null;
   // OGS-145: Agent chỉ làm Người làm ở space OGS.
   await assertNoNewAgents(spaceId, [assigneeId], [], session);
   // OGS-175: việc Riêng tư — người làm là người tạo hoặc trống; agent không tạo được việc Riêng tư.
@@ -273,7 +297,7 @@ export async function planWorkItemCreate(
   });
   if (privateError) throw new ActionError(privateError);
   const typeName = await typeNameOf(typeId);
-  const extra = await taskExtraFieldsForCreate(spaceId, input, selfId, session);
+  const extra = await taskExtraFieldsForCreate(spaceId, input, selfId, session, joinAssignee?.id ?? null);
   // OGS-148: việc HR & FIN không giao cho bot AI; Kỳ / Nhóm / Link tài liệu chỉ ở space HR & FIN.
   await assertNoAgentOnHrFin(spaceId, [assigneeId, extra.reviewerId]);
   const spaceInfo = await db.space.findUnique({ where: { id: spaceId }, select: { type: true, key: true } });
@@ -317,6 +341,7 @@ export async function planWorkItemCreate(
     typeName,
     description: input.description ?? null,
     isDeal: !!deal,
+    joinAssignee,
     data: {
       title,
       spaceId,
@@ -357,6 +382,7 @@ export async function planWorkItemCreate(
 
 /** Bước 2: ghi task trong transaction `tx` của nơi gọi (số KEY-n, thứ tự Backlog, mã DEAL, custom field mặc định, bản ghi Bug). */
 export async function writeWorkItem(tx: Tx, plan: WorkItemCreatePlan): Promise<WorkItem> {
+  if (plan.joinAssignee) await joinSpaceAsMember(tx, plan.spaceId, plan.joinAssignee.id);
   const taskNumber = await nextTaskNumber(tx, plan.spaceId);
   // backlogOrder không có unique → đọc 1 lần là đủ.
   const maxOrder = await tx.workItem.aggregate({ _max: { backlogOrder: true } });
@@ -369,9 +395,26 @@ export async function writeWorkItem(tx: Tx, plan: WorkItemCreatePlan): Promise<W
     },
   });
   if (item.typeId) await applyTypeDefaults(tx, plan, item);
+  // OGS-375: lịch sử việc — "Thêm làm thành viên space: <tên người được giao>".
+  if (plan.joinAssignee) {
+    await tx.taskActivity.create({ data: { workItemId: item.id, userId: plan.session.user.id, field: SPACE_JOIN_HISTORY_FIELD, oldValue: null, newValue: plan.joinAssignee.name.slice(0, 500) } });
+  }
   // Nhắc hạn trong app (OGS-66): việc tạo sẵn hạn / mốc bàn giao + PIC → có nhắc 09:00 ngày đến hạn (cùng giao dịch).
   if (item.assigneeId && (item.deadline || item.deadlineAt || item.deliveryDate)) await syncWorkReminders(tx, item.id);
   return item;
+}
+
+/**
+ * Thêm người làm Thành viên space (vai trò dựng sẵn "Thành viên") trong giao dịch của nơi gọi; đã là thành viên → giữ nguyên vai trò.
+ * Dùng cho OGS-330 (CEO tạo việc ở space riêng chưa vào) và OGS-375 (người được giao chưa ở space). Nơi gọi xoá cache thành viên sau giao dịch.
+ */
+export async function joinSpaceAsMember(tx: Tx, spaceId: string, userId: string): Promise<void> {
+  const role = await tx.spaceRole.findUnique({ where: { spaceId_key: { spaceId, key: MEMBER_ROLE_KEY } }, select: { id: true } });
+  await tx.spaceMember.upsert({
+    where: { spaceId_userId: { spaceId, userId } },
+    update: {},
+    create: { spaceId, userId, role: "MEMBER", spaceRoleId: role?.id ?? null },
+  });
 }
 
 /** Giá trị mặc định của custom field theo loại + bản ghi Bug cho item loại Bug. */
@@ -415,6 +458,10 @@ async function applyTypeDefaults(tx: Tx, plan: WorkItemCreatePlan, item: WorkIte
 /** Bước 3 (sau khi giao dịch đã ghi xong): mốc lead (Deal), automation, SLA, thông báo trong OS theo luật space, làm mới trang. */
 export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkItem): Promise<void> {
   const { session, spaceId } = plan;
+  if (plan.joinAssignee) {
+    await invalidateCache(`spaceMembers:${spaceId}`);
+    revalidatePath(`/spaces/${spaceId}/settings`);
+  }
   if (item.leadDate && item.stageId) await syncLeadMilestones(item.id, item.stageId);
   if (isBugWorkItemTypeName(plan.typeName)) revalidatePath(`/spaces/${spaceId}/bugs`);
 

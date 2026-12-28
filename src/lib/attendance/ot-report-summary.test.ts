@@ -76,18 +76,28 @@ test("AC7: tab CEO (OGS-337: Nhân sự & Năng lực) dùng ĐÚNG component B�
   const ceo = read("src/app/(dashboard)/ceo/page.tsx");
   const att = read("src/app/(dashboard)/attendance/page.tsx");
   const importLine = 'import { OtReportPanel } from "@/components/attendance/ot-report-panel";';
-  assert.ok(ceo.includes(importLine) && att.includes(importLine));
+  // OGS-343: tab Nhân sự & Năng lực dựng lại theo mockup Tab 6 — Báo cáo OT đặt NGUYÊN thành 1 khối dưới bảng (ceo-people-tab.tsx), giữ ô
+  // Tháng riêng, tab CEO chỉ xem nên không có nút Khoá kỳ.
+  const tab = read("src/components/ceo/people/ceo-people-tab.tsx");
+  assert.ok(tab.includes(importLine) && att.includes(importLine));
   assert.match(ceo, /if \(tab === "people"\) \{/);
-  assert.match(ceo, /<OtReportPanel currentPeriod=\{monthKey\(currentVnMonth\(now\)\)\} departments=\{departments\} canLock=\{canLockOtPeriod\(actor\)\} \/>/);
-  assert.match(ceo, /loadOtDepartmentOptions\(\)/);
-  assert.equal((ceo.match(/<OtReportPanel/g) ?? []).length, 1);
+  assert.match(ceo, /<CeoPeopleTab session=\{session\} period=\{period\} \/>/);
+  assert.match(tab, /<OtReportPanel currentPeriod=\{monthKey\(currentVnMonth\(new Date\(\)\)\)\} departments=\{departments\} canLock=\{false\} \/>/);
+  assert.match(tab, /loadOtDepartmentOptions\(\)/);
+  assert.equal((tab.match(/<OtReportPanel/g) ?? []).length, 1);
+  assert.doesNotMatch(ceo, /<OtReportPanel/);
 });
 
 test("AC4: /ceo?tab=people nằm sau cổng 403 của trang CEO (OGS-337: luật CEO Radar); API báo cáo dùng chung giữ quyền OGS-195", () => {
   const ceo = read("src/app/(dashboard)/ceo/page.tsx");
   const gate = ceo.indexOf("if (!(await canUseCeoRadar(session))) forbidden();");
   assert.ok(gate > 0);
-  for (const load of ["loadOtDepartmentOptions(", "otActorOf(", "<OtReportPanel"]) assert.ok(ceo.indexOf(load) > gate, load);
+  assert.ok(ceo.indexOf("<CeoPeopleTab ") > gate);
+  // OGS-343: component tab kiểm lại cổng CEO Radar trước khi nạp số / vẽ khối Báo cáo OT.
+  const tab = read("src/components/ceo/people/ceo-people-tab.tsx");
+  const tabGate = tab.indexOf("if (!(await canUseCeoRadar(session))) return <NoAccessScreen />;");
+  assert.ok(tabGate > 0);
+  for (const load of ["loadPeopleView(", "loadOtDepartmentOptions(", "<OtReportPanel"]) assert.ok(tab.indexOf(load) > tabGate, load);
   const server = read("src/lib/attendance/ot-server.ts");
   const reportOf = server.slice(server.indexOf("async function reportOf"));
   assert.match(reportOf.split("\n")[1], /if \(!canViewOtReport\(actor\)\) throw forbidden\(\);/);
