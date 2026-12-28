@@ -10963,6 +10963,27 @@
         "huy": "Huỷ",
         "dangLuu": "Đang lưu…"
       },
+      "workItemLabels": {
+        "chuaCoNhan": "Chưa có nhãn",
+        "themNhan": "Thêm nhãn",
+        "goNhan": "Gỡ nhãn {name}",
+        "ganNhan": "Gắn nhãn {name}",
+        "nhanAiKhoa": "Nhãn trạng thái của AI — không gỡ tay được",
+        "timHoacTao": "Tìm nhãn hoặc gõ tên nhãn mới",
+        "timNhan": "Tìm nhãn",
+        "dangTai": "Đang tải nhãn…",
+        "khongTaiDuoc": "Chưa tải được danh sách nhãn — đóng rồi mở lại",
+        "khongCoNhanKhop": "Không có nhãn nào khớp",
+        "khongConNhanDeGan": "Không còn nhãn nào khác để gắn — gõ tên để tạo nhãn mới",
+        "khongCoQuyenTao": "Bạn chưa có quyền tạo nhãn mới",
+        "mauNhan": "Màu nhãn",
+        "mauSo": "Màu {n}",
+        "taoNhan": "Tạo nhãn «{name}»",
+        "dangLuu": "Đang lưu…",
+        "dong": "Đóng",
+        "khongLuuDuoc": "Chưa lưu được nhãn — thử lại",
+        "khongTaoDuoc": "Chưa tạo được nhãn — thử lại"
+      },
       "workItemManagerField": {
         "chuaChon": "Chưa chọn",
         "chuaChon2": "{MANAGER_LABEL}: chưa chọn"
