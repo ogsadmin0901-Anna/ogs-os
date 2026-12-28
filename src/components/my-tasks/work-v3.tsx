@@ -27,6 +27,7 @@ import { useSpaceLabel } from "./my-work-spaces";
 // "Nguyên tắc mới" của cột trái. Dòng việc KHÔNG gắn nhãn nào (Mình tạo, FIN, Agent AI, Riêng tư, Quá hạn, Đang chờ…) — xem trong chi tiết
 // việc. Luật dữ liệu: src/lib/my-work-v3-model.ts.
 // OGS-345: ô Brand = "Nhãn · Khách" (khối mang tên khách: chỉ Nhãn) · khối Khách hàng: việc con lẻ có chữ nhỏ "thuộc <việc cha>" cạnh tên.
+// OGS-349: nút chế độ có thêm Kanban (bảng 5 cột: work-v3-kanban.tsx).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
 

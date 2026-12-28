@@ -31,6 +31,9 @@ import { DEAL_TYPE_NAME, aiEntriesOf, hasAiSection } from "@/lib/my-work-section
 import { isCreatedForOthers, scopePeopleWhere } from "@/lib/my-work-created-model";
 import { findArchivedIds, findDeleteFlags } from "@/lib/my-work-archive";
 import { waitingOfRow } from "@/lib/work-waiting-model";
+import { getAgentUserIds } from "@/lib/system-users-server";
+import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
+import { kanbanNeedsApproval } from "@/lib/my-work-v3-model";
 import {
   type MyTaskDayMarks,
   type MyWorkAiEntry,
@@ -70,6 +73,10 @@ import {
 // việc tới ngày follow-up (hạn xa / chưa có hạn) vẫn có để đưa vào "Hôm nay" (my-work-plan-model.ts planDayOf).
 // OGS-309: mỗi việc kèm Nhãn hàng (WorkItem.brand; việc con theo việc cha) trong cùng truy vấn + `viewerId` (Nhóm theo PIC xếp người xem
 // đầu). Quyền xem không đổi.
+// OGS-349: (1) kỳ Tuần / Tháng có hôm nay tải thêm việc đang mở có Ngày làm cũ (trước kỳ — V3 coi Ngày làm cũ là hôm nay); (2) ngày đóng
+// (`closedAt`) = lúc đổi sang trạng thái đóng hiện tại theo lịch sử việc (task_activity / subtask_activity, field "status"); không có lịch
+// sử → lần sửa cuối. Việc đóng trong kỳ theo lịch sử cũng được tải (dù sửa lại sau đó); (3) cờ `needsApproval` (Kanban không kéo thẳng
+// sang Done — luật kanbanNeedsApproval, máy chủ kiểm lại ở actions/work-items.ts moveKanbanTask).
 
 /** Trần việc / subtask đọc để tính chấm lịch nhỏ của 1 tháng. */
 const DAY_MARK_CAP = 5000;
@@ -100,6 +107,9 @@ const PARENT_SELECT = {
   select: { id: true, title: true, taskNumber: true, taskCode: true, space: { select: { key: true } }, projectGroup: PROJECT_OF },
 } as const;
 
+/** Space của việc + loại space (cờ cần duyệt: space HR & FIN trình thẳng CEO). */
+const ITEM_SPACE_SELECT = { select: { id: true, key: true, name: true, type: true } } as const;
+
 const ITEM_SELECT = {
   id: true,
   title: true,
@@ -116,13 +126,16 @@ const ITEM_SELECT = {
   area: true,
   description: true,
   updatedAt: true,
-  space: SPACE_SELECT,
+  space: ITEM_SPACE_SELECT,
   sprint: SPRINT_SELECT,
   workItemType: ITEM_TYPE,
   parent: PARENT_SELECT,
   assignee: PERSON,
   // Nhãn "Mình tạo" (việc mình tạo đang giao người khác — OGS-235 / OGS-239).
   reporterId: true,
+  // OGS-349: cờ cần duyệt (Người duyệt / Người duyệt mốc).
+  reviewerId: true,
+  approverId: true,
   customer: CUSTOMER_SELECT,
   crmCustomerLinks: LINKED_CUSTOMER,
   // OGS-309: Nhãn hàng (hiện trên dòng việc khi Nhóm theo Brand/Client) — cùng truy vấn, không truy vấn riêng từng việc.
@@ -262,6 +275,8 @@ const dbDay = (ymd: Ymd): Date => new Date(`${ymd}T00:00:00.000Z`);
  */
 interface PlanWindows {
   range: { start: Ymd; end: Ymd };
+  /** OGS-349: kỳ có hôm nay → tải thêm việc đang mở có Ngày làm trước kỳ (V3 coi Ngày làm cũ là hôm nay). */
+  oldWorkDate: boolean;
   closedFrom: Date;
   closedTo: Date;
   today: Ymd;
@@ -277,6 +292,7 @@ function planWindows(plan: NonNullable<MyWorkQuery["plan"]>, today: Ymd): PlanWi
   const { from, to } = rangeInstants(range);
   return {
     range,
+    oldWorkDate: range.start <= today && today <= range.end,
     closedFrom: from,
     closedTo: to,
     today,
@@ -301,15 +317,26 @@ function openWindows(w: PlanWindows): Prisma.DateTimeNullableFilter[] {
 
 const CLOSED_IN = { in: [...CLOSED_STATUSES] };
 
+/** Ngày làm trong khoảng; OGS-349: kỳ có hôm nay → mọi Ngày làm tới hết kỳ (gồm Ngày làm cũ). */
+function workDateWindow(w: PlanWindows): Prisma.DateTimeNullableFilter {
+  return w.oldWorkDate ? { lte: dbDay(w.range.end) } : { gte: dbDay(w.range.start), lte: dbDay(w.range.end) };
+}
+
+/** OGS-349: có dòng lịch sử đổi sang trạng thái đóng trong khoảng (ngày đóng thật — sửa việc sau khi đóng không làm mất việc khỏi kỳ). */
+function closedActivityIn(w: PlanWindows) {
+  return { some: { field: STATUS_FIELD, newValue: { in: [...CLOSED_STATUSES] as string[] }, createdAt: { gte: w.closedFrom, lt: w.closedTo } } };
+}
+
 function itemWindowWhere(w: PlanWindows): Prisma.WorkItemWhereInput {
   const or: Prisma.WorkItemWhereInput[] = [
     ...deadlineWindows(w).map((deadline) => ({ deadline })),
     ...openWindows(w).map((deadline) => ({ status: OPEN, deadline })),
     { status: CLOSED_IN, updatedAt: { gte: w.closedFrom, lt: w.closedTo } },
+    { status: CLOSED_IN, activities: closedActivityIn(w) },
   ];
   if (w.noDeadline) or.push({ status: OPEN, deadline: null });
-  // OGS-318: việc chưa xong có Ngày làm trong khoảng (hạn ở ngoài khoảng).
-  or.push({ status: OPEN, startDate: { gte: dbDay(w.range.start), lte: dbDay(w.range.end) } });
+  // OGS-318: việc chưa xong có Ngày làm trong khoảng (hạn ở ngoài khoảng). OGS-349: kỳ có hôm nay → cả Ngày làm cũ.
+  or.push({ status: OPEN, startDate: workDateWindow(w) });
   if (w.list) or.push({ status: OPEN }, { status: CLOSED_IN, updatedAt: { gte: w.listClosedFrom } });
   return { OR: or };
 }
@@ -323,9 +350,10 @@ function subtaskWindowWhere(w: PlanWindows): Prisma.SubtaskWhereInput {
     ...deadlineWindows(w).map(byDeadline),
     ...openWindows(w).map((deadline) => ({ AND: [{ status: OPEN }, byDeadline(deadline)] })),
     { status: CLOSED_IN, updatedAt: { gte: w.closedFrom, lt: w.closedTo } },
+    { status: CLOSED_IN, activities: closedActivityIn(w) },
   ];
   if (w.noDeadline) or.push({ status: OPEN, deadline: null, workItem: { deadline: null } });
-  or.push({ status: OPEN, startDate: { gte: dbDay(w.range.start), lte: dbDay(w.range.end) } });
+  or.push({ status: OPEN, startDate: workDateWindow(w) });
   if (w.list) or.push({ status: OPEN }, { status: CLOSED_IN, updatedAt: { gte: w.listClosedFrom } });
   return { OR: or };
 }
@@ -560,6 +588,10 @@ function timeFields(estimate: number | null, minutes: CalendarMinutes | undefine
 }
 
 interface Extras {
+  /** OGS-349: lúc đổi sang trạng thái đóng hiện tại (lịch sử việc) — thiếu → lần sửa cuối. */
+  closedAt: ClosedAtMaps;
+  /** OGS-349: id bot AI (việc của Agent không theo luồng Trình). */
+  agentIds: ReadonlySet<string>;
   minutes: Awaited<ReturnType<typeof findTaskMinutesAcrossSpaces>>;
   checklists: Map<string, CalendarChecklistCount>;
   next: NextBlocks;
@@ -583,7 +615,7 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     status: row.status,
     priority: row.priority,
     type: row.workItemType,
-    space: row.space,
+    space: { id: row.space.id, key: row.space.key, name: row.space.name },
     sprint: row.sprint,
     epic: row.parent ? { id: row.parent.id, key: itemKey(row.parent), title: row.parent.title } : null,
     // Dự án qua Epic cha; việc là Epic gắn dự án thì lấy thẳng.
@@ -594,7 +626,7 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     workspace: row.workspace,
     area: row.area,
     note: noteForSearch(row.description),
-    closedAt: isClosedStatus(row.status) ? row.updatedAt.toISOString() : null,
+    closedAt: closedAtOf(row, extras.closedAt.items),
     deadline: row.deadline ? dateOnly(row.deadline) : null,
     deadlineTime: dueTimeOf(row.deadlineAt),
     deadlineFromParent: false,
@@ -610,6 +642,13 @@ function toItemEntry(row: ItemRow, extras: Extras): MyWorkItemEntry | null {
     waiting: waitingOfRow(row),
     archived: extras.archived.items.has(row.id),
     canDelete: extras.deletable.items.has(row.id),
+    needsApproval: kanbanNeedsApproval({
+      status: row.status,
+      reviewerId: row.reviewerId,
+      approverId: row.approverId,
+      hrFin: isHrFinSpaceType(row.space.type),
+      assigneeIsAgent: !!row.assignee && extras.agentIds.has(row.assignee.id),
+    }),
   };
 }
 
@@ -634,7 +673,7 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
     workspace: parent.workspace,
     area: parent.area,
     note: noteForSearch(row.description),
-    closedAt: isClosedStatus(row.status) ? row.updatedAt.toISOString() : null,
+    closedAt: closedAtOf(row, extras.closedAt.subtasks),
     deadline: deadline ? dateOnly(deadline) : null,
     // Subtask chỉ có ngày; mượn hạn việc cha thì mượn cả giờ (OGS-152).
     deadlineTime: row.deadline === null ? dueTimeOf(parent.deadlineAt) : null,
@@ -649,6 +688,56 @@ function toSubtaskEntry(row: SubtaskRow, extras: Extras): MyWorkSubtaskEntry | n
   };
 }
 
+// ---------- OGS-349: ngày đóng theo lịch sử việc ----------
+
+/** Trường lịch sử ghi đổi trạng thái (task_activity / subtask_activity). */
+const STATUS_FIELD = "status";
+
+interface ClosedAtMaps {
+  /** id → (trạng thái đóng → lần gần nhất đổi sang trạng thái đó). */
+  items: Map<string, Map<string, Date>>;
+  subtasks: Map<string, Map<string, Date>>;
+}
+
+/** Lần gần nhất mỗi việc / việc con đã đóng được đổi sang Hoàn thành / Đã hủy (1 truy vấn mỗi loại, chỉ việc đang đóng). */
+async function findClosedAt(itemIds: string[], subtaskIds: string[]): Promise<ClosedAtMaps> {
+  const closed = [...CLOSED_STATUSES] as string[];
+  const [items, subtasks] = await Promise.all([
+    itemIds.length > 0
+      ? db.taskActivity.findMany({
+          where: { workItemId: { in: itemIds }, field: STATUS_FIELD, newValue: { in: closed } },
+          select: { workItemId: true, newValue: true, createdAt: true },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          distinct: ["workItemId", "newValue"],
+        })
+      : [],
+    subtaskIds.length > 0
+      ? db.subtaskActivity.findMany({
+          where: { subtaskId: { in: subtaskIds }, field: STATUS_FIELD, newValue: { in: closed } },
+          select: { subtaskId: true, newValue: true, createdAt: true },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          distinct: ["subtaskId", "newValue"],
+        })
+      : [],
+  ]);
+  const put = (map: Map<string, Map<string, Date>>, id: string, status: string | null, at: Date) => {
+    if (!status) return;
+    const byStatus = map.get(id) ?? new Map<string, Date>();
+    if (!byStatus.has(status)) byStatus.set(status, at);
+    map.set(id, byStatus);
+  };
+  const out: ClosedAtMaps = { items: new Map(), subtasks: new Map() };
+  for (const row of items) put(out.items, row.workItemId, row.newValue, row.createdAt);
+  for (const row of subtasks) put(out.subtasks, row.subtaskId, row.newValue, row.createdAt);
+  return out;
+}
+
+/** Ngày đóng (ISO): lúc đổi sang trạng thái đóng hiện tại; không có lịch sử → lần sửa cuối. Việc đang mở → null. */
+function closedAtOf(row: { id: string; status: string; updatedAt: Date }, map: Map<string, Map<string, Date>>): string | null {
+  if (!isClosedStatus(row.status)) return null;
+  return (map.get(row.id)?.get(row.status) ?? row.updatedAt).toISOString();
+}
+
 /** Dòng việc / subtask → MyWorkEntry kèm phút đã làm / sắp tới, checklist, khối kế tiếp (số truy vấn cố định). */
 async function shapeEntries(
   session: AuthzSession,
@@ -659,7 +748,9 @@ async function shapeEntries(
 ): Promise<MyWorkEntry[]> {
   const itemIds = itemRows.map((row) => row.id);
   const subtaskIds = subtaskRows.map((row) => row.id);
-  const [minutes, checklists, next, archived, deletable] = await Promise.all([
+  const closedItemIds = itemRows.filter((row) => isClosedStatus(row.status)).map((row) => row.id);
+  const closedSubtaskIds = subtaskRows.filter((row) => isClosedStatus(row.status)).map((row) => row.id);
+  const [minutes, checklists, next, archived, deletable, closedAt, agentIds] = await Promise.all([
     findTaskMinutesAcrossSpaces(session.user.id, { itemIds, subtaskIds }, now),
     findChecklistCounts(itemIds),
     findNextBlocks(session.user.id, itemIds, subtaskIds, now),
@@ -677,10 +768,12 @@ async function shapeEntries(
           : [],
       ),
     ),
+    findClosedAt(closedItemIds, closedSubtaskIds),
+    getAgentUserIds(),
   ]);
   const createdForOthers = (row: ItemRow) =>
     isCreatedForOthers(scope, session.user.id, { reporterId: row.reporterId, assigneeId: row.assignee?.id ?? null });
-  const extras: Extras = { minutes, checklists, next, createdForOthers, archived, deletable };
+  const extras: Extras = { closedAt, agentIds, minutes, checklists, next, createdForOthers, archived, deletable };
   return [
     ...itemRows.flatMap((row) => toItemEntry(row, extras) ?? []),
     ...subtaskRows.flatMap((row) => toSubtaskEntry(row, extras) ?? []),

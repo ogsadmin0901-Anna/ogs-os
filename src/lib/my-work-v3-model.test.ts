@@ -4,8 +4,13 @@ import type { MyWorkEntry, MyWorkItemEntry, MyWorkSubtaskEntry } from "./my-work
 import { blockNamesCustomer } from "./my-work-group-model";
 import {
   DEFAULT_V3_PREFS,
+  KANBAN_COLUMNS,
   buildV3,
   buildV3Blocks,
+  buildV3Kanban,
+  kanbanMenuTargets,
+  kanbanMoveCheck,
+  kanbanNeedsApproval,
   collapseSubtasks,
   isNoDateEntry,
   isV3WaitingEntry,
@@ -70,11 +75,14 @@ test("Đang chờ = chưa đóng và (Bị chặn HOẶC có Đang chờ) — AC
   assert.equal(isV3WaitingEntry(e({ status: "IN_PROGRESS" })), false);
 });
 
-test("Chưa có ngày = chưa đóng, không Ngày làm, không Deadline (Q3)", () => {
+test("Chưa có ngày = không Ngày làm, không Deadline; việc đã đóng chỉ ở kỳ chứa ngày đóng (OGS-349)", () => {
+  const week = planRange("week", TODAY);
   assert.equal(isNoDateEntry(e({ deadline: null })), true);
   assert.equal(isNoDateEntry(e({ deadline: null, startDate: "2026-12-30" })), false);
   assert.equal(isNoDateEntry(e({ deadline: "2026-12-30" })), false);
   assert.equal(isNoDateEntry(e({ deadline: null, status: "DONE" })), false);
+  assert.equal(isNoDateEntry(e({ deadline: null, status: "DONE", closedAt: "2026-12-18T03:00:00.000Z" }), week), true);
+  assert.equal(isNoDateEntry(e({ deadline: null, status: "DONE", closedAt: "2026-11-18T03:00:00.000Z" }), week), false);
 });
 
 test("Kỳ: thêm việc chưa xong có Ngày làm trong kỳ; Deadline gốc giữ nguyên — AC4", () => {
@@ -100,10 +108,11 @@ test("4 thẻ: Chưa xong / Quá hạn / Đang chờ / Hoàn thành không cộn
     e({ status: "TODO", deadline: null }), // Chưa có ngày
   ];
   const r = buildV3(entries, { view: "day", anchor: TODAY, now: NOW, filters: NO_FILTERS, card: "open" });
-  assert.deepEqual(r.counts, { open: 4, overdue: 1, waiting: 2, done: 1 });
+  // OGS-349: khối Chưa có ngày không cộng vào 4 thẻ / tiến độ.
+  assert.deepEqual(r.counts, { open: 3, overdue: 1, waiting: 2, done: 1 });
   assert.equal(r.dated.length, 4);
   assert.equal(r.noDate.length, 1);
-  assert.deepEqual(r.progress, { done: 1, total: 5, percent: 20 });
+  assert.deepEqual(r.progress, { done: 1, total: 4, percent: 25 });
 });
 
 test("Tìm không dấu theo tên, mã, Nhãn hàng, Khách, Dự án", () => {
@@ -236,4 +245,124 @@ test("OGS-345: việc cha bị thẻ lọc ẩn → việc con hiện lẻ", () 
   assert.deepEqual(buildV3Blocks(r, "space", { viewerId: null, now: NOW })[0].rows, [child]);
   assert.deepEqual(buildV3Blocks({ ...r, card: "all" }, "space", { viewerId: null, now: NOW })[0].rows, [parent]);
   assert.deepEqual(collapseSubtasks([child, parent]), [parent]);
+});
+
+// ---------- OGS-349 ----------
+
+const MONTH = "2026-12-01";
+
+test("OGS-349 AC5: tiến độ = Xong ÷ việc có Ngày làm hoặc Deadline trong kỳ; 4 thẻ không cộng việc chưa có ngày (ca 19/50)", () => {
+  const dated = [
+    ...Array.from({ length: 4 }, () => e({ status: "DONE", deadline: "2026-12-10", closedAt: "2026-12-10T03:00:00.000Z" })),
+    ...Array.from({ length: 6 }, () => e({ deadline: "2026-12-22" })),
+  ];
+  const noDate = [
+    ...Array.from({ length: 15 }, () => e({ deadline: null })),
+    // Đã xong, không ngày (Q3 = B): ở khối Chưa có ngày, không vào thẻ Hoàn thành / tiến độ.
+    ...Array.from({ length: 5 }, () => e({ deadline: null, status: "DONE", closedAt: "2026-12-12T03:00:00.000Z" })),
+  ];
+  const r = buildV3([...dated, ...noDate], { view: "month", anchor: MONTH, now: NOW, filters: NO_FILTERS, card: "open" });
+  assert.equal(r.dated.length, 10);
+  assert.equal(r.noDate.length, 20);
+  assert.deepEqual(r.progress, { done: 4, total: 10, percent: 40 });
+  assert.deepEqual(r.counts, { open: 6, overdue: 0, waiting: 0, done: 4 });
+  // Khối Chưa có ngày vẫn hiện (cuối), đếm "xong" riêng của khối.
+  const blocks = buildV3Blocks({ ...r, card: "all" }, "pic", { viewerId: null, now: NOW });
+  const last = blocks.at(-1);
+  assert.equal(last?.kind, "noDate");
+  assert.equal(last?.done, 5);
+});
+
+test("OGS-349 AC7: việc mở có Ngày làm cũ hiện ở Tuần / Tháng có hôm nay; thẻ Hoàn thành xếp theo ngày đóng", () => {
+  const old = e({ deadline: null, startDate: "2026-11-02" });
+  const r = buildV3([old], { view: "month", anchor: MONTH, now: NOW, filters: NO_FILTERS, card: "open" });
+  assert.deepEqual(r.dated, [old]);
+  assert.equal(r.days.get(old), TODAY);
+  const w = buildV3([old], { view: "week", anchor: TODAY, now: NOW, filters: NO_FILTERS, card: "open" });
+  assert.deepEqual(w.dated, [old]);
+  // Tháng khác (không có hôm nay) → không hiện.
+  assert.equal(buildV3([old], { view: "month", anchor: "2027-01-01", now: NOW, filters: NO_FILTERS, card: "open" }).dated.length, 0);
+  const a = e({ status: "DONE", deadline: "2026-12-05", closedAt: "2026-12-06T03:00:00.000Z", assignee: ANNA });
+  const b = e({ status: "DONE", deadline: "2026-12-20", closedAt: "2026-12-18T03:00:00.000Z", assignee: ANNA });
+  const c = e({ status: "DONE", deadline: "2026-12-01", closedAt: "2026-12-12T03:00:00.000Z", assignee: ANNA });
+  const done = buildV3([a, b, c], { view: "month", anchor: MONTH, now: NOW, filters: NO_FILTERS, card: "done" });
+  assert.deepEqual(buildV3Blocks(done, "pic", { viewerId: "uAnna", now: NOW })[0].rows, [b, c, a]);
+});
+
+test("OGS-349 AC4: Của tôi có việc nhiều PIC → mỗi PIC 1 khối (người xem đầu), Chưa có ngày cuối — kể cả việc chỉ có Ngày làm cũ", () => {
+  const CHI = { id: "uChi", name: "Chi" };
+  const entries = [
+    e({ assignee: CHI, deadline: null, startDate: "2026-12-02" }),
+    e({ assignee: BINH, deadline: "2026-12-28" }),
+    e({ assignee: ANNA, deadline: null, startDate: "2026-11-20" }),
+    e({ assignee: ANNA, deadline: null }),
+    e({ assignee: BINH, deadline: null }),
+  ];
+  const r = buildV3(entries, { view: "month", anchor: MONTH, now: NOW, filters: NO_FILTERS, card: "open" });
+  const blocks = buildV3Blocks(r, "pic", { viewerId: "uAnna", now: NOW });
+  assert.deepEqual(blocks.map((x) => x.key), ["pic:uAnna", "pic:uBinh", "pic:uChi", "noDate"]);
+  assert.deepEqual(blocks.map((x) => x.rows.length), [1, 1, 1, 2]);
+});
+
+test("OGS-349 AC1: Kanban 5 cột đúng thứ tự, không có việc Hủy; cùng tập việc với Danh sách (gồm Chưa có ngày)", () => {
+  assert.deepEqual([...KANBAN_COLUMNS], ["TODO", "IN_PROGRESS", "BLOCKED", "IN_REVIEW", "DONE"]);
+  const entries = [
+    e({ status: "TODO" }),
+    e({ status: "IN_PROGRESS", waiting: { userId: null, name: "Khách", what: null, followUpDate: null } }),
+    e({ status: "BLOCKED" }),
+    e({ status: "IN_REVIEW" }),
+    e({ status: "DONE", closedAt: "2026-12-19T02:00:00.000Z" }),
+    e({ status: "CANCELLED" }),
+    e({ status: "TODO", deadline: null }),
+  ];
+  const r = buildV3(entries, { view: "day", anchor: TODAY, now: NOW, filters: NO_FILTERS, card: "all" });
+  const cols = buildV3Kanban(r, NOW);
+  assert.deepEqual(cols.map((c) => c.status), [...KANBAN_COLUMNS]);
+  assert.deepEqual(cols.map((c) => c.entries.length), [2, 1, 1, 1, 1]);
+  // Việc "Đang chờ" ở cột trạng thái thật (Đang làm), không ở Waiting.
+  assert.equal(cols[1].entries[0].waiting?.name, "Khách");
+  // AC3: việc Bị chặn ở cột Waiting và được đếm vào thẻ Đang chờ.
+  assert.equal(cols[2].entries[0].status, "BLOCKED");
+  assert.equal(r.counts.waiting, 2);
+  // Thẻ Chưa xong (mặc định): cột Done trống — đúng như Danh sách.
+  const open = buildV3Kanban({ ...r, card: "open" }, NOW);
+  assert.equal(open[4].entries.length, 0);
+  assert.equal(open.reduce((n, c) => n + c.entries.length, 0), v3RowCount(buildV3Blocks({ ...r, card: "open" }, "pic", { viewerId: null, now: NOW })));
+});
+
+test("OGS-349 AC2 / AC3: luật kéo thả", () => {
+  const item = { kind: "item" as const, status: "IN_PROGRESS" as const };
+  assert.deepEqual(kanbanMoveCheck(item, "IN_PROGRESS"), { kind: "same" });
+  assert.deepEqual(kanbanMoveCheck(item, "DONE"), { kind: "ok" });
+  assert.deepEqual(kanbanMoveCheck(item, "BLOCKED"), { kind: "reason" });
+  assert.deepEqual(kanbanMoveCheck({ ...item, needsApproval: true }, "DONE"), { kind: "denied", reason: "needsApproval" });
+  assert.deepEqual(kanbanMoveCheck({ ...item, needsApproval: true }, "IN_REVIEW"), { kind: "ok" });
+  assert.deepEqual(kanbanMoveCheck({ kind: "item", status: "IN_REVIEW" }, "DONE"), { kind: "denied", reason: "needsApproval" });
+  assert.deepEqual(kanbanMoveCheck({ kind: "subtask", status: "TODO" }, "BLOCKED"), { kind: "denied", reason: "subtaskStatus" });
+  assert.deepEqual(kanbanMoveCheck({ kind: "subtask", status: "TODO" }, "DONE"), { kind: "ok" });
+  assert.deepEqual(kanbanMenuTargets({ kind: "item", status: "TODO", needsApproval: true }), ["IN_PROGRESS", "BLOCKED", "IN_REVIEW"]);
+  assert.deepEqual(kanbanMenuTargets({ kind: "subtask", status: "IN_PROGRESS" }), ["TODO", "DONE"]);
+});
+
+test("OGS-349: việc cần duyệt = có Người duyệt / HR & FIN / Người duyệt mốc hoặc đang Chờ duyệt; việc của Agent không", () => {
+  assert.equal(kanbanNeedsApproval({ status: "TODO" }), false);
+  assert.equal(kanbanNeedsApproval({ status: "TODO", reviewerId: "u1" }), true);
+  assert.equal(kanbanNeedsApproval({ status: "TODO", hrFin: true }), true);
+  assert.equal(kanbanNeedsApproval({ status: "TODO", approverId: "u1" }), true);
+  assert.equal(kanbanNeedsApproval({ status: "TODO", reviewerId: "u1", assigneeIsAgent: true }), false);
+  assert.equal(kanbanNeedsApproval({ status: "IN_REVIEW", assigneeIsAgent: true }), true);
+});
+
+test("OGS-349 AC6: tick Done → thẻ, tiến độ, Danh sách, Kanban cùng đổi; Deadline gốc giữ nguyên", () => {
+  const x = e({ deadline: "2026-12-22", startDate: "2026-12-10" });
+  const y = e({ deadline: "2026-12-23" });
+  const before = buildV3([x, y], { view: "month", anchor: MONTH, now: NOW, filters: NO_FILTERS, card: "all" });
+  assert.deepEqual(before.progress, { done: 0, total: 2, percent: 0 });
+  const ticked = { ...x, status: "DONE" as const, closedAt: NOW.toISOString() };
+  const after = buildV3([ticked, y], { view: "month", anchor: MONTH, now: NOW, filters: NO_FILTERS, card: "all" });
+  assert.deepEqual(after.progress, { done: 1, total: 2, percent: 50 });
+  assert.deepEqual(after.counts, { open: 1, overdue: 0, waiting: 0, done: 1 });
+  assert.equal(after.days.get(ticked), "2026-12-22");
+  assert.equal(ticked.deadline, "2026-12-22");
+  assert.deepEqual(buildV3Kanban(after, NOW)[4].entries, [ticked]);
 });

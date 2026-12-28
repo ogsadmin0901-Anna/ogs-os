@@ -1222,6 +1222,9 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   agentDevChuaLaThanhVien: "Agent Dev chưa là thành viên space này — Admin thêm Agent Dev vào space rồi duyệt lại",
   chiCeoAdminGiaoAgentDev: "Chỉ CEO hoặc Admin giao việc cho Agent Dev",
   chiCeoAdminGiaoAgent: "Chỉ CEO hoặc Admin giao việc cho Agent",
+  // OGS-349 — Kanban trang Công việc V3 (src/lib/my-work-v3-model.ts KANBAN_MSG, actions/work-items.ts moveKanbanTask).
+  kanbanViecCanDuyet: "Việc cần duyệt — chuyển sang Review",
+  kanbanViecConTrangThai: "Việc con chỉ có Cần làm, Đang làm, Hoàn thành",
   // Nút Hoàn thành 1 chạm (OGS-136 — src/lib/complete-task-model.ts COMPLETE_TASK_MSG).
   chiNguoiLamNguoiPhuTrach: "Chỉ người làm, người phụ trách hoặc quản trị viên được hoàn thành việc này",
   viecCuaAgentDiTheoDayChuyen: "Việc của Agent đi theo dây chuyền agent — không hoàn thành từ nút này",

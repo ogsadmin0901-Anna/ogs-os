@@ -5606,6 +5606,7 @@
         "cheDoXem": "View",
         "mode": {
           "list": "List",
+          "kanban": "Kanban",
           "calendar": "Calendar"
         },
         "tienDo": {
@@ -5643,6 +5644,38 @@
           "ai": "AI needs action",
           "trongTieuDe": "Nothing waiting for you",
           "trongGoiY": "Items waiting for your approval and AI work that needs you will show up here."
+        },
+        "kanban": {
+          "aria": "Kanban board",
+          "cotAria": "{column} column ({hint}) — {count} tasks",
+          "col": {
+            "TODO": "To-do",
+            "IN_PROGRESS": "In progress",
+            "BLOCKED": "Waiting",
+            "IN_REVIEW": "Review",
+            "DONE": "Done"
+          },
+          "colHint": {
+            "TODO": "To do",
+            "IN_PROGRESS": "In progress",
+            "BLOCKED": "Blocked",
+            "IN_REVIEW": "In review",
+            "DONE": "Done"
+          },
+          "trong": "No tasks",
+          "anXong": "The selected card hides done tasks",
+          "xemMoiViec": "Show all tasks",
+          "doiTrangThai": "Change status",
+          "doiTrangThaiViec": "Change status: {title}",
+          "choTen": "Waiting for {name}",
+          "dangCho": "Waiting",
+          "chuaCoNgay": "No date",
+          "chuaCoHan": "No deadline",
+          "canDuyetGoiY": "Needs approval — move to Review when done",
+          "canDuyet": "This task needs approval — move it to Review",
+          "viecConTrangThai": "Subtasks only have To do, In progress, Done",
+          "daChuyen": "{title}: {status}",
+          "chuaDoiDuoc": "Couldn't change the status"
         }
       }
     },
@@ -16588,6 +16621,8 @@
     "clientDeleteKhongThayKhach": "Client not found",
     "clientDeleteKhongThayNhan": "Brand not found",
     "clientDeleteNhanCoDuLieu": "The brand still has {summary} — can't delete. Hide the brand instead",
-    "clientDeleteKhachCoDuLieu": "The client still has {summary} — can't delete. Set the status to Inactive instead"
+    "clientDeleteKhachCoDuLieu": "The client still has {summary} — can't delete. Set the status to Inactive instead",
+    "kanbanViecCanDuyet": "This task needs approval — move it to Review",
+    "kanbanViecConTrangThai": "Subtasks only have To do, In progress, Done"
   }
 }
