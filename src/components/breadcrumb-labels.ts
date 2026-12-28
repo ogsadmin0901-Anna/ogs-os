@@ -129,6 +129,8 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   brands: "nhanHang",
   // OGS-247: màn Áp mẫu việc (/spaces/…/customers/apply-template) — mở từ tab Vận hành thương mại.
   "apply-template": "apMauViec",
+  // OGS-374: trang Đã xoá (CEO — menu Account → Cài đặt công ty).
+  deleted: "daXoa",
 };
 
 /** Nhãn theo đường dẫn (thắng nhãn theo segment): tab "Phân quyền" của 06 Nhân sự là /hr/roles. */

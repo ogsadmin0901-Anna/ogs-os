@@ -344,6 +344,7 @@ export function WorkList({
   sourceLinks,
   data,
   showArchived,
+  expandSubtasks = false,
 }: {
   spaceId: string;
   rows: readonly WorkListRow[];
@@ -353,6 +354,8 @@ export function WorkList({
   sourceLinks: boolean;
   data: unknown;
   showArchived: boolean;
+  /** OGS-358: mở sẵn việc con (đang lọc Trạng thái — việc con khớp hiện ngay). */
+  expandSubtasks?: boolean;
 }) {
   const router = useRouter();
   const { now, today } = useTaskRowClock();
@@ -377,6 +380,7 @@ export function WorkList({
               now={now}
               showSource={showSource}
               sourceLinks={sourceLinks}
+              expand={expandSubtasks}
             />
           );
         })}
@@ -396,6 +400,7 @@ function WorkRow({
   now,
   showSource,
   sourceLinks,
+  expand = false,
 }: {
   row: WorkListRow;
   item: TaskRowItem;
@@ -406,11 +411,12 @@ function WorkRow({
   now: Date;
   showSource: boolean;
   sourceLinks: boolean;
+  expand?: boolean;
 }) {
   const t = useTranslations("components.clients.tree");
   const { task, dimmed } = row;
-  // Việc chính chỉ hiện vì có việc con khớp → mở sẵn việc con.
-  const [expanded, setExpanded] = useState(dimmed);
+  // Việc chính chỉ hiện vì có việc con khớp (hoặc đang lọc Trạng thái — OGS-358) → mở sẵn việc con.
+  const [expanded, setExpanded] = useState(dimmed || expand);
   const href = workItemHref(item.spaceId, task.id);
   const source = showSource ? task.source : null;
   const subs = task.subtasks.map((s) => subtaskItem(s, item)).filter((s) => actions.shown(s, showArchived));
