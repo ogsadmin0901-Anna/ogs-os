@@ -6101,10 +6101,13 @@
         "moViec": "Mở việc {code}",
         "soViecKhoi": "{shown} việc hiển thị · {done} xong",
         "thuocViecCha": "thuộc {title}",
-        "chuaCoNgay": "Chưa có ngày",
+        "chuaCoHan": "Chưa có hạn",
         "chuaGanNhan": "Chưa gắn nhãn",
         "khongThuocDuAn": "Không thuộc dự án",
         "tatCaViec": "Tất cả việc",
+        "trangThaiCho": "Đang chờ",
+        "chuyenSangDangCho": "Chuyển sang “Đang chờ”",
+        "lyDoDangCho": "Lý do đang chờ",
         "inbox": {
           "locAria": "Lọc Hộp xử lý",
           "all": "Tất cả",
@@ -6117,22 +6120,24 @@
         },
         "kanban": {
           "aria": "Bảng Kanban",
+          "goiY": "Kéo thả card hoặc chọn trạng thái trên card. Việc cần duyệt không được chuyển thẳng sang Done.",
+          "han": "Hạn {date}",
           "cotAria": "Cột {column} ({hint}) — {count} việc",
           "col": {
             "TODO": "To-do",
             "IN_PROGRESS": "In progress",
-            "BLOCKED": "Waiting",
+            "BLOCKED": "Đang chờ",
             "IN_REVIEW": "Review",
             "DONE": "Done"
           },
           "colHint": {
             "TODO": "Cần làm",
             "IN_PROGRESS": "Đang làm",
-            "BLOCKED": "Bị chặn",
+            "BLOCKED": "Chờ bên khác",
             "IN_REVIEW": "Chờ duyệt",
             "DONE": "Hoàn thành"
           },
-          "trong": "Không có việc",
+          "trong": "Chưa có việc",
           "anXong": "Thẻ đang chọn đang ẩn việc đã xong",
           "xemMoiViec": "Xem mọi việc",
           "doiTrangThai": "Đổi trạng thái",

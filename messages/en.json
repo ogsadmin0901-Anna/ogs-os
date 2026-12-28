@@ -6101,10 +6101,13 @@
         "moViec": "Open task {code}",
         "soViecKhoi": "{shown} shown · {done} done",
         "thuocViecCha": "in {title}",
-        "chuaCoNgay": "No date",
+        "chuaCoHan": "No deadline",
         "chuaGanNhan": "No brand",
         "khongThuocDuAn": "No project",
         "tatCaViec": "All tasks",
+        "trangThaiCho": "Waiting",
+        "chuyenSangDangCho": "Move to “Waiting”",
+        "lyDoDangCho": "Reason for waiting",
         "inbox": {
           "locAria": "Filter action inbox",
           "all": "All",
@@ -6117,6 +6120,8 @@
         },
         "kanban": {
           "aria": "Kanban board",
+          "goiY": "Drag a card or pick a status on the card. Tasks that need approval cannot move straight to Done.",
+          "han": "Due {date}",
           "cotAria": "{column} column ({hint}) — {count} tasks",
           "col": {
             "TODO": "To-do",
@@ -6128,11 +6133,11 @@
           "colHint": {
             "TODO": "To do",
             "IN_PROGRESS": "In progress",
-            "BLOCKED": "Blocked",
+            "BLOCKED": "Waiting on others",
             "IN_REVIEW": "In review",
             "DONE": "Done"
           },
-          "trong": "No tasks",
+          "trong": "No tasks yet",
           "anXong": "The selected card hides done tasks",
           "xemMoiViec": "Show all tasks",
           "doiTrangThai": "Change status",

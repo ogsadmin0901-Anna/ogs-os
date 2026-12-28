@@ -5,10 +5,12 @@ import { Plus, SlidersHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { PlanSearch } from "./my-work-spaces";
+import { MT_BUTTON, MT_BUTTON_ACTIVE, MT_BUTTON_PRIMARY } from "./work-v3-style";
 
 // Bộ lọc của trang Công việc trên điện thoại.
 // OGS-351 (mockup My Task Studio): bỏ hàng chip nhanh + tấm Lọc kéo lên của OGS-278. Điện thoại (≤ 900px) dùng chung trang V3 với máy tính;
 // bộ lọc là khối `.filters` nằm ngay dưới hàng công cụ, chỉ hiện khi bấm "☷ Bộ lọc" (bấm lại / Xong → ẩn), 2 cột. Chọn là lọc ngay.
+// OGS-364: máy tính dùng chung dải này (4 cột, theo mockup) thay khung Bộ lọc nổi.
 // MobileSearchBar (ô tìm + nút Lọc + chip đang lọc) còn dùng ở Board của space trên điện thoại (space-board-mobile.tsx).
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40";
@@ -106,7 +108,10 @@ export function MobileSearchBar({
   );
 }
 
-/** Nút "☷ Bộ lọc" (điện thoại): mở / đóng khối lọc. `count` = số mục đang khác mặc định (0 → không hiện số). */
+/**
+ * Nút "☷ Bộ lọc": mở / đóng dải lọc. `count` = số mục đang khác mặc định (0 → không hiện số). OGS-364: máy tính cũng dùng (kiểu button
+ * của mockup My Task Studio; đang mở / đang lọc = button.active). Điện thoại cao 44px.
+ */
 export function WorkFilterToggle({ open, count, controls, onToggle }: { open: boolean; count: number; controls: string; onToggle: () => void }) {
   const t = useTranslations("components.myTasks.workV3");
   const active = count > 0;
@@ -117,17 +122,13 @@ export function WorkFilterToggle({ open, count, controls, onToggle }: { open: bo
       aria-controls={controls}
       aria-label={active ? `${t("boLoc")} (${count})` : t("boLoc")}
       onClick={onToggle}
-      className={cn(
-        "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold transition-colors",
-        FOCUS,
-        open || active ? "border-os-primary bg-os-soft text-os-primary" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
-      )}
+      className={cn(MT_BUTTON, "max-[900px]:h-11", (open || active) && MT_BUTTON_ACTIVE)}
       data-work-filter-toggle={open ? "open" : "closed"}
     >
       <span aria-hidden>☷</span>
       {t("boLoc")}
       {active && (
-        <span aria-hidden className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-os-primary px-1.5 text-[11px] font-semibold tabular-nums text-white" data-work-filter-count>
+        <span aria-hidden className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#23623d] px-1.5 text-[11px] font-bold tabular-nums text-white" data-work-filter-count>
           {count}
         </span>
       )}
@@ -135,17 +136,33 @@ export function WorkFilterToggle({ open, count, controls, onToggle }: { open: bo
   );
 }
 
-/** 1 ô của khối lọc (nhãn nhỏ + điều khiển). `wide` = chiếm cả 2 cột (nút chọn nhiều lựa chọn). */
-export function WorkFilterCell({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
+/**
+ * 1 ô của dải lọc (.filters label của mockup: chữ 12px / 650, màu --muted; điều khiển cách nhãn 5px). `wide` = chiếm 2 cột ở điện thoại
+ * (nút chọn nhiều lựa chọn); máy tính mỗi ô 1 cột. `desktopHidden` = chỉ hiện ở điện thoại (vd Nhóm theo — máy tính nằm ở hàng công cụ).
+ */
+export function WorkFilterCell({
+  label,
+  wide = false,
+  desktopHidden = false,
+  children,
+}: {
+  label: string;
+  wide?: boolean;
+  desktopHidden?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className={cn("min-w-0 space-y-1.5", wide && "col-span-2")}>
-      <h3 className="text-[12px] font-medium text-slate-500">{label}</h3>
+    <section className={cn("min-w-0", wide && "max-[900px]:col-span-2", desktopHidden && "min-[901px]:hidden")}>
+      <h3 className="mb-[5px] text-[12px] font-[650] text-[#657168]">{label}</h3>
       {children}
     </section>
   );
 }
 
-/** Khối lọc ẩn / hiện (2 cột) + Đặt lại / Xong. Các ô do màn cha dựng (dùng lại điều khiển sẵn có). */
+/**
+ * OGS-364 — dải .filters của mockup: nằm trong khung chính, ngay dưới hàng công cụ (trên Tiến độ); nền #f7f9f6, viền dưới --line,
+ * 12px 16px, lưới 4 cột (≤ 900px: 2 cột), khoảng cách 9px; cuối dải nút nhỏ Đặt lại bộ lọc (+ Xong ở điện thoại). Các ô do màn cha dựng.
+ */
 export function WorkFilterBlock({
   id,
   onClose,
@@ -161,25 +178,15 @@ export function WorkFilterBlock({
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tFilter = useTranslations("components.myTasks.myWorkFilter");
+  const small = "px-[10px] py-[6px] text-[13px] max-[900px]:h-11 max-[900px]:flex-1 max-[900px]:justify-center";
   return (
-    <div id={id} role="group" aria-label={t("boLoc")} className="rounded-xl border border-slate-200 bg-white p-3" data-work-filters>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3">{children}</div>
-      <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={!canReset}
-          className={cn(BAR_BTN, "h-11 flex-1 justify-center border-slate-200 bg-white text-slate-700 disabled:opacity-50")}
-          data-work-filters-reset
-        >
+    <div id={id} role="group" aria-label={t("boLoc")} className="border-b border-[#e3e9e1] bg-[#f7f9f6] px-4 py-3" data-work-filters>
+      <div className="grid grid-cols-4 gap-[9px] max-[900px]:grid-cols-2">{children}</div>
+      <div className="mt-[9px] flex justify-end gap-2">
+        <button type="button" onClick={onReset} disabled={!canReset} className={cn(MT_BUTTON, small)} data-work-filters-reset>
           {tFilter("datLaiBoLoc")}
         </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className={cn("inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-os-primary px-3 text-[14px] font-semibold text-white hover:bg-os-primary-hover", FOCUS)}
-          data-work-filters-close
-        >
+        <button type="button" onClick={onClose} className={cn(MT_BUTTON_PRIMARY, small, "min-[901px]:hidden")} data-work-filters-close>
           {tFilter("xong")}
         </button>
       </div>

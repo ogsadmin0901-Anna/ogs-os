@@ -9,20 +9,30 @@ import { useTranslations } from "next-intl";
 
 /**
  * Chọn "Bị chặn" (OGS-35) → hỏi lý do (bắt buộc) trước khi lưu. Lý do trống → nút Lưu khoá; máy chủ vẫn kiểm.
- * Dùng chung: panel chi tiết, Backlog, Board, Calendar, Tạo nhanh.
+ * Dùng chung: panel chi tiết, Backlog, Board, Calendar, Tạo nhanh. `title` / `reasonLabel` đổi chữ riêng cho từng màn (Công việc V3 ghi
+ * «Đang chờ» — OGS-364); bỏ trống = chữ mặc định.
  */
-export function BlockedReasonDialog({ open, initialReason = "", busy = false, onConfirm, onCancel }: {
+export function BlockedReasonDialog({ open, initialReason = "", busy = false, title, reasonLabel, onConfirm, onCancel }: {
   open: boolean;
   initialReason?: string;
   busy?: boolean;
+  title?: string;
+  reasonLabel?: string;
   onConfirm: (reason: string) => void;
   onCancel: () => void;
 }) {
   if (!open || typeof document === "undefined") return null;
-  return createPortal(<DialogBody initialReason={initialReason} busy={busy} onConfirm={onConfirm} onCancel={onCancel} />, document.body);
+  return createPortal(<DialogBody initialReason={initialReason} busy={busy} title={title} reasonLabel={reasonLabel} onConfirm={onConfirm} onCancel={onCancel} />, document.body);
 }
 
-function DialogBody({ initialReason, busy, onConfirm, onCancel }: { initialReason: string; busy: boolean; onConfirm: (reason: string) => void; onCancel: () => void }) {
+function DialogBody({ initialReason, busy, title, reasonLabel, onConfirm, onCancel }: {
+  initialReason: string;
+  busy: boolean;
+  title?: string;
+  reasonLabel?: string;
+  onConfirm: (reason: string) => void;
+  onCancel: () => void;
+}) {
   const t = useTranslations("components.spaces.taskFields.blockedReasonDialog");
   const [reason, setReason] = useState(initialReason);
   const titleId = useId();
@@ -46,9 +56,9 @@ function DialogBody({ initialReason, busy, onConfirm, onCancel }: { initialReaso
       <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px]" onClick={busy ? undefined : onCancel} />
       <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId}
         className="relative w-[min(92vw,420px)] rounded-xl border border-slate-200 bg-white p-5 shadow-2xl">
-        <h3 id={titleId} className="text-[15px] font-semibold text-slate-900">{t("chuyenSangBiChan")}</h3>
+        <h3 id={titleId} className="text-[15px] font-semibold text-slate-900">{title ?? t("chuyenSangBiChan")}</h3>
         <label htmlFor={inputId} className="mt-3 block text-[12px] font-medium text-slate-600">
-          {t("lyDoBiChan")} <span className="text-red-500">*</span>
+          {reasonLabel ?? t("lyDoBiChan")} <span className="text-red-500">*</span>
         </label>
         <textarea id={inputId} ref={inputRef} value={reason} maxLength={BLOCKED_REASON_MAX} rows={3}
           onChange={(e) => setReason(e.target.value)}

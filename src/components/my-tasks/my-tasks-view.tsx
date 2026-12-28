@@ -14,7 +14,6 @@ import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-rea
 import { actionErrorMessage } from "@/lib/action-error";
 import type { MyTaskDayMarks, MyWorkData, MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
 import type { TaskStatusChange } from "@/components/spaces/calendar/use-task-detail";
-import { STATUS_LABEL } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
 import {
   DEFAULT_GROUP_BY,
@@ -41,7 +40,7 @@ import { isPlanSpaceKey, knownSpaceFilter, spaceKeyMatches } from "@/lib/my-work
 import { canGroupBy } from "@/lib/my-work-group-model";
 import type { WorkloadOption } from "./my-work-blocks";
 import { MyWorkWorkload, clearWorkloadUrl } from "./my-work-workload";
-import { DevAgentToggle, MyWorkFilterButton, PanelSection } from "./my-work-filter";
+import { DevAgentSelect, DevAgentToggle } from "./my-work-filter";
 import { countFilterPanel, DEFAULT_DEV_AGENT_KIND } from "@/lib/my-work-filter-model";
 import type { WorkItemStatus } from "@prisma/client";
 import { addMonths, monthStart } from "@/lib/calendar-month";
@@ -76,6 +75,7 @@ import {
   InboxSection,
   PrincipleCard,
   WorkCards,
+  WorkHero,
   WorkModeSwitch,
   WorkPageTabs,
   WorkProgress,
@@ -83,8 +83,11 @@ import {
   WorkTable,
   type InboxFilter,
   type WorkPageSection,
+  V3_STATUS_LABEL,
 } from "./work-v3";
 import { WorkKanban } from "./work-v3-kanban";
+import { MT_FOCUS, MT_PANEL, MT_TEXT } from "./work-v3-style";
+import { cn } from "@/lib/utils";
 import { MyTaskDrawer } from "./my-task-drawer";
 import { MyTaskMobileDetail } from "./my-task-mobile-detail";
 import { WorkFilterBlock, WorkFilterCell, WorkFilterToggle } from "./my-tasks-mobile-filters";
@@ -179,7 +182,7 @@ import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 // lý, ai cũng thấy, có số) + nút "Việc mới" (form gọn Quick Add). Tab Công việc: thanh trên ‹ › khoảng + Hôm nay · Ngày / Tuần / Tháng · phạm vi;
 // 4 thẻ Chưa xong / Quá hạn / Đang chờ / Hoàn thành (bấm = lọc bảng, bấm lại = bỏ lọc; mặc định Chưa xong); hàng công cụ ô tìm không dấu ·
 // Nhóm theo (PIC mặc định · Brand · Khách · Dự án · Không gian · Không nhóm) · Bộ lọc (Không gian · Ưu tiên · Đang chờ · Việc Dev/Agent) +
-// Đặt lại · Danh sách / Lịch; tiến độ kỳ; bảng 1 dòng / việc đúng 7 cột (work-v3.tsx), khối cuối "Chưa có ngày". Bỏ ở máy tính: cột phải,
+// Đặt lại · Danh sách / Lịch; tiến độ kỳ; bảng 1 dòng / việc đúng 7 cột (work-v3.tsx), khối cuối "Chưa có hạn". Bỏ ở máy tính: cột phải,
 // cột Không gian, 6 ô trạng thái, Focus, ô Quick Add 1 dòng, "Hoàn thành gần đây", menu ⋯ trên dòng (sửa / lưu trữ / xoá trong chi tiết việc
 // và trên điện thoại). Thẻ + chế độ lưu trên URL (?card=&mode=) + trình duyệt. Điện thoại giữ màn cũ tới PR 4. Luật: my-work-v3-model.ts.
 // OGS-307: "Tất cả" chia 4 khối FIN → Client → People → OS (luật Không gian OGS-243, xếp quá hạn → hạn gần → xa → không hạn; khối trống ẩn —
@@ -202,6 +205,11 @@ import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 // theo · Không gian · Ưu tiên · Đang chờ · Việc Dev/Agent — thay nút Nhóm theo + khung Bộ lọc của máy tính) · Danh sách / Lịch / Kanban ·
 // bảng 7 cột cuộn ngang trong khung (ô tick to, ô tick + Tên việc đứng yên). Điện thoại tải đúng kỳ đang chọn như máy tính (planLoadOf).
 // Bấm việc → Chi tiết việc toàn khung (MyTaskMobileDetail) như cũ; Workload → thẻ theo PIC. Hộp xử lý giống máy tính, thẻ xếp dọc.
+
+// OGS-364: thứ tự + kiểu khối theo mockup My Task Studio — đầu trang (mô tả · Việc mới; điện thoại: Việc mới dưới tab) → tab → khung thanh kỳ
+// (datebar · Ngày / Tuần / Tháng · phạm vi) → 4 thẻ số → khung chính (ô tìm · Nhóm theo · ☷ Bộ lọc · Danh sách / Lịch / Kanban → dải Bộ lọc
+// ẩn / hiện → Tiến độ → bảng / Kanban / Lịch → chân khung). Bộ lọc máy tính và điện thoại cùng là dải .filters (4 cột / 2 cột), không còn
+// khung nổi. Số đo: work-v3-style.ts. Khối không hạn tên «Chưa có hạn».
 
 const MOBILE_QUERY = MY_WORK_MOBILE_QUERY;
 /** OGS-316: ?mode=workload — đang ở chế độ Workload. */
@@ -296,6 +304,8 @@ interface MyTasksViewProps {
   initialSection?: MyWorkSection;
   /** OGS-318: thẻ đang lọc + chế độ xem đọc từ URL (?card=&mode=) trên server. */
   initialV3?: Partial<V3Prefs>;
+  /** OGS-364: dòng mô tả trang — máy tính đặt trong hàng đầu trang (.hero của mockup) cạnh nút Việc mới. */
+  intro?: ReactNode;
 }
 
 function readV3Prefs(): V3Prefs {
@@ -338,8 +348,10 @@ export function MyTasksView({
   initialPlan,
   initialSection = "tasks",
   initialV3,
+  intro,
 }: MyTasksViewProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
+  const tWorkV3 = useTranslations("components.myTasks.workV3");
   const t = useTranslations("components.myTasks.myTasksView");
   const tPlan = useTranslations("components.myTasks.myWorkPlan");
   const tFilter = useTranslations("components.myTasks.myWorkFilter");
@@ -700,10 +712,10 @@ export function MyTasksView({
 
   const onChanged = useCallback(
     (entry: MyWorkEntry, change: TaskStatusChange) => {
-      if (change.task.kind === entry.kind && change.task.id === entry.id) toast.success(`${entry.title}: ${STATUS_LABEL(tMyWorkFormat)[change.status]}`);
+      if (change.task.kind === entry.kind && change.task.id === entry.id) toast.success(`${entry.title}: ${V3_STATUS_LABEL(tMyWorkFormat, tWorkV3)[change.status]}`);
       reload(true);
     },
-    [reload, tMyWorkFormat],
+    [reload, tMyWorkFormat, tWorkV3],
   );
 
   // OGS-152: đổi hạn (ngày + giờ) trong chi tiết → tải lại (việc có thể sang ngày khác).
@@ -745,7 +757,7 @@ export function MyTasksView({
 
   // ---------- OGS-349: Kanban — kéo card / menu đổi trạng thái ----------
   const tKanban = useTranslations("components.myTasks.workV3.kanban");
-  /** Card đang lưu đổi trạng thái · việc đang chờ nhập lý do Bị chặn (kéo vào Waiting). */
+  /** Card đang lưu đổi trạng thái · việc đang chờ nhập lý do (kéo vào cột Đang chờ). */
   const [kanbanBusy, setKanbanBusy] = useState<ReadonlySet<string>>(new Set());
   const [blockedAsk, setBlockedAsk] = useState<MyWorkEntry | null>(null);
   const forgetStatus = useCallback((key: string) => {
@@ -763,7 +775,7 @@ export function MyTasksView({
       overrideStatus(key, to);
       try {
         const result = await moveKanbanTask({ kind: entry.kind, id: entry.id, status: to, blockedReason: reason ?? null });
-        toast.success(tKanban("daChuyen", { title: entry.title, status: STATUS_LABEL(tMyWorkFormat)[to] }));
+        toast.success(tKanban("daChuyen", { title: entry.title, status: V3_STATUS_LABEL(tMyWorkFormat, tWorkV3)[to] }));
         offerParentClose(result.parentReadyToClose); // OGS-239: việc con cuối cùng vừa xong → hỏi "Đóng luôn việc cha?".
         reload(true);
       } catch (err) {
@@ -777,7 +789,7 @@ export function MyTasksView({
         });
       }
     },
-    [overrideStatus, forgetStatus, reload, tKanban, tMyWorkFormat],
+    [overrideStatus, forgetStatus, reload, tKanban, tMyWorkFormat, tWorkV3],
   );
   const moveKanban = useCallback(
     (entry: MyWorkEntry, to: KanbanColumn) => {
@@ -857,12 +869,14 @@ export function MyTasksView({
   const v3Shown =
     mode === "list" ? v3RowCount(v3Blocks) : mode === "kanban" ? v3Kanban.reduce((n, c) => n + c.entries.length, 0) : v3Rows.length;
   const kindFiltered = kindVisible && wk.kind !== DEFAULT_DEV_AGENT_KIND;
+  // OGS-364: thân nằm trong khung chính (.panel) — trạng thái tải / lỗi / trống và Lịch có lề 14px; bảng / Kanban tự canh lề theo mockup.
+  const padded = (node: ReactNode) => <div className="p-[14px]">{node}</div>;
   let tasksBody: ReactNode;
-  if (load.status === "loading") tasksBody = <ScreenLoading variant="list" rows={6} label={tPlan("dangTai")} />;
-  else if (load.status === "error") tasksBody = <ScreenError title={tPlan("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />;
+  if (load.status === "loading") tasksBody = padded(<ScreenLoading variant="list" rows={6} label={tPlan("dangTai")} />);
+  else if (load.status === "error") tasksBody = padded(<ScreenError title={tPlan("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />);
   else if (mode === "calendar") {
     // OGS-350: Lịch luôn vẽ lưới (kể cả kỳ không có việc) — ô trống bấm để tạo việc, họp Google vẫn hiện.
-    tasksBody = (
+    tasksBody = padded(
       <WorkCalendar
         view={shownView}
         anchor={shownAnchor}
@@ -874,11 +888,12 @@ export function MyTasksView({
         onOpen={openEntry}
         onCreate={openCreateOn}
         onPickDay={pickDay}
-      />
+      />,
     );
-  } else if (v3Total === 0 && !filtered && !kindFiltered) tasksBody = <EmptyState onCreate={openCreate} view={shownView} />;
-  else if (v3Total === 0) tasksBody = <ScreenNoResults hint={tPlan("khongCoViecKhopKy")} onClear={() => resetFilters(true)} clearLabel={tFilter("datLaiBoLoc")} />;
-  else if (v3Shown === 0) tasksBody = <ScreenEmpty icon={<CheckCircle2 size={22} className="text-emerald-600" />} title={tPlan("khongCoViecNao")} />;
+  } else if (v3Total === 0 && !filtered && !kindFiltered) tasksBody = padded(<EmptyState onCreate={openCreate} view={shownView} />);
+  else if (v3Total === 0)
+    tasksBody = padded(<ScreenNoResults hint={tPlan("khongCoViecKhopKy")} onClear={() => resetFilters(true)} clearLabel={tFilter("datLaiBoLoc")} />);
+  else if (v3Shown === 0) tasksBody = padded(<ScreenEmpty icon={<CheckCircle2 size={22} className="text-emerald-600" />} title={tPlan("khongCoViecNao")} />);
   else if (mode === "kanban") {
     tasksBody = (
       <WorkKanban
@@ -897,7 +912,6 @@ export function MyTasksView({
     tasksBody = (
       <WorkTable
         blocks={v3Blocks}
-        withPic={groupBy !== "pic"}
         collapsed={collapsedBlocks}
         onToggle={toggleBlock}
         today={today}
@@ -910,8 +924,9 @@ export function MyTasksView({
     );
   }
 
+  // OGS-364: câu "có rất nhiều việc" là chân khung chính (.footer của mockup).
   const cappedNote = load.status === "ready" && data.capped && (
-    <p role="note" className="text-[12px] text-slate-500">
+    <p role="note" className="px-4 py-3 text-right text-[12px] text-[#657168]" data-work-footer>
       {tPlan("coRatNhieu")}
     </p>
   );
@@ -980,116 +995,109 @@ export function MyTasksView({
     />
   );
   const scopeToggle = scopes.length > 1 && (
-    // OGS-351: điện thoại — cả hàng, cuộn ngang nếu chật.
+    // OGS-351: điện thoại — cả hàng, cuộn ngang nếu chật. OGS-364: nút kiểu .seg của mockup.
     <div className="flex max-w-full flex-wrap items-center gap-2 max-[900px]:w-full max-[900px]:overflow-x-auto" data-work-scope>
-      <ScopeToggle scopes={scopes} value={scope} disabled={load.status === "loading"} onChange={changeScope} />
+      <ScopeToggle scopes={scopes} value={scope} disabled={load.status === "loading"} onChange={changeScope} variant="v3" />
       {scope === "company" && allWork && <AllWorkLink className="inline-flex min-h-9 items-center gap-1 text-[13px] font-semibold text-os-primary underline min-[901px]:hidden" />}
     </div>
   );
-  // OGS-351 (điện thoại): khối Bộ lọc 2 cột — thay ô "Nhóm theo" + khung Bộ lọc nổi của máy tính.
-  const mobileFilters = filtersOpen && (
-    <div className="min-[901px]:hidden">
-      <WorkFilterBlock id={filtersId} onClose={() => setFiltersOpen(false)} onReset={() => resetFilters(false)} canReset={filterCount > 0}>
-        <WorkFilterCell label={tBlocks("nhomTheo")}>
-          <GroupBySelect value={groupBy} onChange={changeGroupBy} workload={workloadOption} fullWidth />
-        </WorkFilterCell>
-        <WorkFilterCell label={tPlan("khongGian")}>{workspaceSelect}</WorkFilterCell>
-        <WorkFilterCell label={tFilter("uuTien")}>
-          <PriorityToggles filters={filters} onChange={setFilters} compact />
-        </WorkFilterCell>
-        <WorkFilterCell label={tFilter("dangCho")}>
-          <WaitingToggle filters={filters} onChange={setFilters} compact />
-        </WorkFilterCell>
-        {kindVisible && (
-          <WorkFilterCell label={tFilter("devAgent")} wide>
+  // OGS-364: dải Bộ lọc (.filters của mockup) — máy tính 4 cột, điện thoại 2 cột (OGS-351: thêm ô Nhóm theo, máy tính nằm ở hàng công cụ).
+  // Cùng các ô lọc trước đây của khung Bộ lọc nổi (Không gian · Ưu tiên · Đang chờ · Việc Dev/Agent), chọn là lọc ngay.
+  const filterStrip = filtersOpen && (
+    <WorkFilterBlock id={filtersId} onClose={() => setFiltersOpen(false)} onReset={() => resetFilters(false)} canReset={filterCount > 0}>
+      <WorkFilterCell label={tBlocks("nhomTheo")} desktopHidden>
+        <GroupBySelect value={groupBy} onChange={changeGroupBy} workload={workloadOption} fullWidth />
+      </WorkFilterCell>
+      <WorkFilterCell label={tPlan("khongGian")}>{workspaceSelect}</WorkFilterCell>
+      <WorkFilterCell label={tFilter("uuTien")}>
+        <PriorityToggles filters={filters} onChange={setFilters} compact={isMobile} />
+      </WorkFilterCell>
+      <WorkFilterCell label={tFilter("dangCho")}>
+        <WaitingToggle filters={filters} onChange={setFilters} compact={isMobile} />
+      </WorkFilterCell>
+      {kindVisible && (
+        <WorkFilterCell label={tFilter("devAgent")} wide>
+          {/* OGS-364: máy tính — 1 ô chọn rộng hết cột (như Không gian, theo mockup); điện thoại giữ 3 nút cả hàng. */}
+          {isMobile ? (
             <DevAgentToggle value={wk.kind} onChange={wk.setKind} agentCount={kindCounts.agent} variant="grid" />
-          </WorkFilterCell>
-        )}
-      </WorkFilterBlock>
-    </div>
+          ) : (
+            <DevAgentSelect value={wk.kind} onChange={wk.setKind} agentCount={kindCounts.agent} />
+          )}
+        </WorkFilterCell>
+      )}
+    </WorkFilterBlock>
   );
-  const filterToggle = (
-    <div className="min-[901px]:hidden">
-      <WorkFilterToggle open={filtersOpen} count={filterCount} controls={filtersId} onToggle={() => setFiltersOpen((v) => !v)} />
-    </div>
-  );
+  const filterToggle = <WorkFilterToggle open={filtersOpen} count={filterCount} controls={filtersId} onToggle={() => setFiltersOpen((v) => !v)} />;
+  // OGS-364: khung thanh kỳ = .panel.toolbar của mockup (15px 16px, gap 10px, xuống dòng khi thiếu chỗ; điện thoại 12px).
+  const toolbarPanel = cn(MT_PANEL, "flex flex-wrap items-center justify-between gap-[10px] px-4 py-[15px] max-[900px]:p-3");
 
   // OGS-316: chế độ Workload — thanh trên chỉ còn Nhóm theo + Phạm vi (Workload có kỳ Tuần / Tháng riêng); bảng (máy tính) / thẻ (điện thoại)
   // 4 số theo PIC thay 4 thẻ + bảng việc.
   const tasksView = workloadActive && workloadScope ? (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3" data-work-period-bar>
+      <div className={cn(toolbarPanel, "mb-[13px]")} data-work-period-bar>
         <div className="max-[900px]:hidden">
           <GroupBySelect value={groupBy} onChange={changeGroupBy} workload={workloadOption} />
         </div>
-        {filterToggle}
+        <div className="min-[901px]:hidden">{filterToggle}</div>
         {scopeToggle}
       </div>
-      {mobileFilters}
+      {filterStrip && <div className={cn(MT_PANEL, "mb-[13px] overflow-hidden min-[901px]:hidden")}>{filterStrip}</div>}
       <div className="min-w-0" data-my-tasks-workload>
         <MyWorkWorkload scope={workloadScope} today={today} viewerId={data.viewerId} mobile={isMobile} />
       </div>
     </>
   ) : (
     <>
-      {/* Thanh trên: ‹ › khoảng + Hôm nay · Ngày / Tuần / Tháng · Của tôi / Nhóm / Toàn công ty (chỉ phạm vi được phép — máy chủ chặn). */}
-      <div className="flex flex-wrap items-center justify-between gap-3" data-work-period-bar>
-        {/* OGS-350: flex-auto — thiếu chỗ thì xuống dòng thay vì cắt khoảng ngày (tuần qua năm "28/12/2026 – 03/01/2027"). */}
-        <div className="min-w-0 flex-auto max-[900px]:w-full">
+      {/* Thanh trên (.panel.toolbar): ‹ khoảng › + Hôm nay · Ngày / Tuần / Tháng · Của tôi / Nhóm / Toàn công ty (chỉ phạm vi được phép). */}
+      <div className={toolbarPanel} data-work-period-bar>
+        {/* OGS-350: thiếu chỗ thì xuống dòng thay vì cắt khoảng ngày (tuần qua năm "28/12/2026 – 03/01/2027"). */}
+        <div className="min-w-0 max-w-full max-[900px]:w-full">
           <PlanStepper view={view} anchor={anchor} today={today} disabled={load.status === "loading"} onStep={step} onToday={goToday} alwaysToday mobileSpread />
         </div>
         <PeriodToggle value={view} onChange={changeView} disabled={load.status === "loading"} />
         {scopeToggle}
       </div>
       <WorkCards counts={v3.counts} value={card} load={load.status} onChange={setCard} />
-      {/* Hàng công cụ: ô tìm · Nhóm theo · Bộ lọc (+ Đặt lại) · Danh sách / Lịch / Kanban. Điện thoại: ô tìm cả hàng · ☷ Bộ lọc. */}
-      <div className="flex flex-wrap items-center justify-between gap-2" data-work-toolbar>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 max-[900px]:w-full">
+      {/* Khung chính (.panel): hàng công cụ → dải Bộ lọc → Tiến độ → bảng / Kanban / Lịch → chân khung. */}
+      <section className={cn(MT_PANEL, "min-w-0")} data-work-main>
+        {/* .listtop: ô tìm (điện thoại cả hàng) · Nhóm theo (điện thoại: trong dải Bộ lọc) · ☷ Bộ lọc (+ Đặt lại) · Danh sách / Lịch / Kanban. */}
+        <div className="flex flex-wrap items-center gap-[9px] border-b border-[#e3e9e1] px-4 py-[14px] max-[900px]:p-3" data-work-toolbar>
           <WorkSearch value={search} onChange={setSearch} />
           <div className="max-[900px]:hidden">
             <GroupBySelect value={groupBy} onChange={changeGroupBy} workload={workloadOption} />
-          </div>
-          <div className="max-[900px]:hidden">
-            <MyWorkFilterButton
-              label={tV3("boLoc")}
-              count={filterCount}
-              filters={filters}
-              onFilters={setFilters}
-              kind={kindVisible ? { value: wk.kind, onChange: wk.setKind, agentCount: kindCounts.agent } : null}
-              groupBy={null}
-              onReset={() => resetFilters(false)}
-              before={<PanelSection label={tPlan("khongGian")}>{workspaceSelect}</PanelSection>}
-            />
           </div>
           {filterToggle}
           {filtered && load.status === "ready" && (
             <button
               type="button"
               onClick={() => resetFilters(true)}
-              className="min-h-9 text-[12px] font-semibold text-os-primary hover:underline max-[900px]:min-h-11"
+              className={cn("shrink-0 rounded text-[13px] font-bold text-[#23623d] hover:underline max-[900px]:min-h-11", MT_FOCUS)}
               data-work-reset
             >
               {tFilter("datLaiBoLoc")}
             </button>
           )}
+          <WorkModeSwitch value={mode} onChange={setMode} />
         </div>
-        <WorkModeSwitch value={mode} onChange={setMode} />
-      </div>
-      {mobileFilters}
-      <WorkProgress view={shownView} progress={v3.progress} load={load.status} />
-      {tasksBody}
-      {cappedNote}
+        {filterStrip}
+        <WorkProgress view={shownView} progress={v3.progress} load={load.status} />
+        {tasksBody}
+        {cappedNote}
+      </section>
     </>
   );
 
   return (
     <AgentIdsProvider ids={workKind?.agentIds}>
       {/* OGS-318: 2 tab Công việc · Hộp xử lý; cột trái lịch tháng nhỏ + Lịch ngày đã chọn + Nguyên tắc. OGS-351: điện thoại dùng chung (ẩn
-          cột trái, các khối tự xếp theo khung ≤ 900px). */}
-      <div className="space-y-4 animate-fade-in" data-work-v3>
+          cột trái, các khối tự xếp theo khung ≤ 900px). OGS-364: đầu trang (.hero) trước tab; khoảng cách giữa các khối theo mockup (đầu trang
+          23px · tab 18px · thẻ số 13px trên / dưới) — không dùng space-y. */}
+      <div className="animate-fade-in" data-work-v3>
+        <WorkHero intro={intro} onCreate={openCreate} />
         <WorkPageTabs value={section} onChange={changeSection} inboxCount={inboxCounts.all} onCreate={openCreate} />
         {section === "tasks" && workloadActive ? (
-          <div className="min-w-0 space-y-3">{tasksView}</div>
+          <div className={cn("min-w-0", MT_TEXT)}>{tasksView}</div>
         ) : section === "tasks" ? (
           <div
             className={
@@ -1121,7 +1129,7 @@ export function MyTasksView({
               />
               <PrincipleCard />
             </div>
-            <div className="min-w-0 space-y-3">{tasksView}</div>
+            <div className={cn("min-w-0", MT_TEXT)}>{tasksView}</div>
           </div>
         ) : (
           <div className="min-w-0 max-w-4xl space-y-3" data-work-inbox>
@@ -1141,8 +1149,14 @@ export function MyTasksView({
           onCreated={onCreated}
         />
       )}
-      {/* OGS-349: kéo card vào Waiting → bắt buộc lý do; Huỷ → card ở nguyên cột cũ. */}
-      <BlockedReasonDialog open={blockedAsk !== null} onCancel={cancelBlocked} onConfirm={confirmBlocked} />
+      {/* OGS-349: kéo card vào cột Đang chờ → bắt buộc lý do; Huỷ → card ở nguyên cột cũ. OGS-364: chữ «Đang chờ» thay «Tạm hoãn». */}
+      <BlockedReasonDialog
+        open={blockedAsk !== null}
+        title={tWorkV3("chuyenSangDangCho")}
+        reasonLabel={tWorkV3("lyDoDangCho")}
+        onCancel={cancelBlocked}
+        onConfirm={confirmBlocked}
+      />
       {isMobile && opened ? (
         <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} complete={completeHandlers} />
       ) : (
