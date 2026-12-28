@@ -27,7 +27,7 @@ const INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:opacity-60";
 const LABEL = "mb-1.5 block text-[13px] font-semibold text-slate-900";
 
-export function QuickCreateExtraFields({ value, onChange, members, disabled, hideDeadline = false, hideEstimate = false }: {
+export function QuickCreateExtraFields({ value, onChange, members, disabled, hideDeadline = false, hideEstimate = false, withDeadlineTime = false }: {
   value: QuickCreateExtra;
   onChange: (next: QuickCreateExtra) => void;
   members: readonly { id: string; name: string; avatarUrl?: string | null }[];
@@ -36,10 +36,12 @@ export function QuickCreateExtraFields({ value, onChange, members, disabled, hid
   hideDeadline?: boolean;
   /** OGS-132: form gọn (Task của staff / space CRM) → ẩn ô "Giờ công dự kiến". */
   hideEstimate?: boolean;
+  /** OGS-354 (hộp Tạo việc): ô Giờ (tuỳ chọn) cạnh ô Hạn — chỉ dùng được khi đã chọn ngày; có giờ → giờ hạn (lên Google 30 phút). */
+  withDeadlineTime?: boolean;
 }) {
   const tlWorkStatus = useTranslations("common.workStatus");
   const t = useTranslations("components.quickCreate.quickCreateExtraFields");
-  const ids = { status: useId(), priority: useId(), deadline: useId(), estimate: useId(), reviewer: useId(), reason: useId(), remindAt: useId() };
+  const ids = { status: useId(), priority: useId(), deadline: useId(), deadlineTime: useId(), estimate: useId(), reviewer: useId(), reason: useId(), remindAt: useId() };
   const set = <K extends keyof QuickCreateExtra>(key: K, v: QuickCreateExtra[K]) => onChange({ ...value, [key]: v });
   const needsPic = value.status === "IN_PROGRESS" || value.status === "IN_REVIEW" || value.status === "DONE";
 
@@ -71,7 +73,20 @@ export function QuickCreateExtraFields({ value, onChange, members, disabled, hid
         {!hideDeadline && (
           <div className="min-w-0">
             <label htmlFor={ids.deadline} className={LABEL}>{t("han")}</label>
-            <input id={ids.deadline} type="date" value={value.deadline} onChange={(e) => set("deadline", e.target.value)} disabled={disabled} className={cn(INPUT, "os-date-input")} />
+            {withDeadlineTime ? (
+              <div className="flex gap-2" data-quick-create-deadline>
+                <input id={ids.deadline} type="date" value={value.deadline} disabled={disabled} className={cn(INPUT, "os-date-input min-w-0 flex-1")}
+                  // Xoá ngày → xoá luôn giờ (giờ chỉ có nghĩa khi có ngày).
+                  onChange={(e) => onChange({ ...value, deadline: e.target.value, deadlineTime: e.target.value ? value.deadlineTime : "" })} />
+                <label htmlFor={ids.deadlineTime} className="sr-only">{t("gioHan")}</label>
+                <input id={ids.deadlineTime} type="time" value={value.deadlineTime} onChange={(e) => set("deadlineTime", e.target.value)}
+                  disabled={disabled || !value.deadline} title={value.deadline ? t("gioHan") : t("chonNgayHanTruoc")}
+                  className={cn(INPUT, "os-date-input w-[116px] shrink-0")} data-quick-create-deadline-time />
+              </div>
+            ) : (
+              <input id={ids.deadline} type="date" value={value.deadline} onChange={(e) => set("deadline", e.target.value)} disabled={disabled} className={cn(INPUT, "os-date-input")} />
+            )}
+            {withDeadlineTime && <p className="mt-1 text-[11px] text-slate-500">{value.deadline ? t("gioHanGoiY") : t("chonNgayHanTruoc")}</p>}
           </div>
         )}
         {!hideEstimate && (

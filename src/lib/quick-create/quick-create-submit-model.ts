@@ -23,8 +23,8 @@ export interface QuickCreateSubmitCheck {
 }
 
 /**
- * Các ô đang sai (thứ tự trên màn). Khớp luật máy chủ (targetDraftProblem): Không gian → Nơi lưu → (Clients) Khách → Nhãn. Chưa chọn
- * khách thì chỉ báo ô Khách (ô Nhãn còn khoá). Dự án KHÔNG bắt buộc.
+ * Các ô đang sai (thứ tự trên màn). Khớp luật máy chủ (targetDraftProblem): Không gian → Nơi lưu → (Clients) Khách. OGS-354: Nhãn và Dự
+ * án KHÔNG bắt buộc (việc Clients chỉ cần Khách hàng). Ô "brand" chỉ còn dùng để báo lỗi lưu nhãn gõ dở.
  */
 export function quickCreateProblems(c: QuickCreateSubmitCheck): QuickCreateField[] {
   const out: QuickCreateField[] = [];
@@ -32,10 +32,7 @@ export function quickCreateProblems(c: QuickCreateSubmitCheck): QuickCreateField
   if (!t.area) out.push("area");
   else if (!t.spaceId) out.push("space");
   if (c.needsType && !c.typeId) out.push("type");
-  if (t.area === "CLIENTS" && t.spaceId) {
-    if (!t.customerId) out.push("customer");
-    else if (!t.brandId) out.push("brand");
-  }
+  if (t.area === "CLIENTS" && t.spaceId && !t.customerId) out.push("customer");
   if (!c.title.trim()) out.push("title");
   if (c.privateBlocked) out.push("private");
   if (c.recurrenceBlocked) out.push("recurrence");

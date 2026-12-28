@@ -1,4 +1,6 @@
-import { addDays, type Ymd } from "@/lib/calendar-time";
+import { addDays, isYmd, type Ymd } from "@/lib/calendar-time";
+import { recurringStartDue } from "@/lib/recurrence/recurrence-model";
+import { dueInstant } from "@/lib/recurrence/work-calendar-model";
 import { duePatchOf, type DuePatch } from "@/lib/work-item-deadline-model";
 import { workspaceFor, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { OS_SPACE_KEY, canonicalSpaceKey, customerIdOfKey, type PlanSpaceKey } from "@/lib/my-work-space-model";
@@ -173,16 +175,15 @@ export function pickQuickClient(clients: readonly QuickClient[], customerId: str
   return { customerId, brandId: client.brands.length === 1 ? client.brands[0].id : null };
 }
 
-/** Lỗi tại ô Khách · Nhãn (null = được lưu): khách không còn chọn được / chưa có nhãn / nhiều nhãn mà chưa chọn nhãn → chặn. */
-export type QuickClientProblem = "notFound" | "noBrand" | "brandRequired";
+/**
+ * Lỗi tại ô Khách · Nhãn (null = được lưu): chỉ chặn khi khách không còn chọn được. OGS-354: Nhãn không bắt buộc — khách chưa có nhãn /
+ * chưa chọn nhãn vẫn lưu được (việc chỉ gắn Khách hàng).
+ */
+export type QuickClientProblem = "notFound";
 
 export function quickClientError(clients: readonly QuickClient[], pick: QuickClientPick | null): QuickClientProblem | null {
   if (!pick) return null;
-  const client = clients.find((c) => c.id === pick.customerId);
-  if (!client) return "notFound";
-  if (client.brands.length === 0) return "noBrand";
-  if (!pick.brandId || !client.brands.some((b) => b.id === pick.brandId)) return "brandRequired";
-  return null;
+  return clients.some((c) => c.id === pick.customerId) ? null : "notFound";
 }
 
 /** Giá trị 1 lựa chọn ô Khách · Nhãn: "<id khách>" (khách chưa có nhãn) · "<id khách>|<id nhãn>". */
@@ -195,17 +196,14 @@ export function parseQuickClientValue(value: string): QuickClientPick | null {
 }
 
 /**
- * Lựa chọn của ô Khách · Nhãn (1 ô tìm): mỗi cặp "Khách · Nhãn" 1 dòng (khách 1 nhãn = 1 dòng, chọn là đủ); khách chưa có nhãn hiện mờ
- * (không chọn được). Tìm theo tên khách, mã khách, tên nhãn.
+ * Lựa chọn của ô Khách · Nhãn (1 ô tìm): mỗi khách 1 dòng "chỉ Khách" (không nhãn — OGS-354) rồi mỗi cặp "Khách · Nhãn" 1 dòng. Tìm theo
+ * tên khách, mã khách, tên nhãn.
  */
 export function quickClientOptions(clients: readonly QuickClient[]): { value: string; customer: string; brand: string | null; keywords: string; disabled: boolean }[] {
   const out: { value: string; customer: string; brand: string | null; keywords: string; disabled: boolean }[] = [];
   for (const c of clients) {
     const keywords = [c.name, c.code ?? ""].join(" ").trim();
-    if (c.brands.length === 0) {
-      out.push({ value: c.id, customer: c.name, brand: null, keywords, disabled: true });
-      continue;
-    }
+    out.push({ value: c.id, customer: c.name, brand: null, keywords, disabled: false });
     for (const b of c.brands) out.push({ value: `${c.id}|${b.id}`, customer: c.name, brand: b.name, keywords: `${keywords} ${b.name}`, disabled: false });
   }
   return out;
@@ -225,6 +223,25 @@ export function quickTarget(input: {
   if (input.client && client) return { area: "CLIENTS", customerId: client.id, brandId: input.client.brandId, spaceId: client.spaceId };
   if (!input.space) return null;
   return { area: input.space.area, spaceId: input.space.spaceId };
+}
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Hạn gửi lên của Quick Add (OGS-354): ô Ngày + ô Giờ (tuỳ chọn). Không lặp: chưa có ngày → không hạn; có ngày, giờ trống → chỉ ngày (như
+ * cũ); có giờ → giờ hạn GMT+7. Lặp lại (OGS-335): luôn có hạn — ngày đã chọn / hôm nay, giờ đã chọn hoặc 17:00 khi để trống.
+ */
+export function quickDueInput(input: { date?: string | null; time?: string | null; repeating: boolean; today: Ymd }): { deadline?: string; deadlineAt?: string } {
+  const date = (input.date ?? "").trim();
+  const rawTime = (input.time ?? "").trim();
+  const time = HHMM.test(rawTime) ? rawTime : "";
+  if (input.repeating) {
+    const start = recurringStartDue(date, input.today);
+    return { deadline: start.deadline, deadlineAt: (time ? dueInstant(start.deadline, time) : start.deadlineAt).toISOString() };
+  }
+  if (!date) return {};
+  if (!time || !isYmd(date)) return { deadline: date };
+  return { deadline: date, deadlineAt: dueInstant(date, time).toISOString() };
 }
 
 /** Space thật của nơi lưu (để nạp danh sách PIC = thành viên). null = chưa có space (chỉ chọn được mình). */

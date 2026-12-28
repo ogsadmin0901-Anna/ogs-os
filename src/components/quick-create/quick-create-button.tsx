@@ -59,6 +59,7 @@ import { OPEN_QUICK_CREATE_EVENT } from "@/components/os/shell-events";
 import { GROWTH_SOURCE_LABEL, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { fromVnLocalInput } from "@/lib/vn-datetime-input";
+import { quickCreateDeadlineInput } from "@/lib/quick-create-extra";
 import {
   EMPTY_QUICK_CREATE_EXTRA,
   QuickCreateExtraFields,
@@ -534,7 +535,6 @@ export function QuickCreateDialog({
     space: tr("chonNoiLuu"),
     type: tr("chonLoaiViec"),
     customer: tr("chonKhachHang"),
-    brand: tr("chonHoacLuuNhan"),
     title: tr("nhapTenViec"),
     recurrence: tr("suaLapLai"),
     extra: tr("nhapLyDoBiChan"),
@@ -591,7 +591,8 @@ export function QuickCreateDialog({
         sourceOfGrowth: clients && sourceOfGrowth ? GROWTH_SOURCE_LABEL[sourceOfGrowth] : undefined,
         status: extra.status,
         priority: extra.priority,
-        deadline: extra.deadline || undefined,
+        // OGS-354: ô Giờ cạnh ô Hạn — có giờ → giờ hạn (deadlineAt, GMT+7); để trống → chỉ ngày như cũ.
+        ...quickCreateDeadlineInput(extra.deadline, extra.deadlineTime),
         estimate: !compact && extra.estimate.trim() ? Number(extra.estimate) : undefined,
         collaboratorIds: extra.collaboratorIds.length ? extra.collaboratorIds : undefined,
         freelancerIds: extra.freelancerIds.length ? extra.freelancerIds : undefined,
@@ -922,6 +923,7 @@ export function QuickCreateDialog({
                     members={options?.members ?? []}
                     disabled={saving || !spaceId}
                     hideEstimate={compact}
+                    withDeadlineTime
                   />
                 </div>
               )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Building2, CalendarDays, ChevronDown, Flag, LoaderCircle, MoreHorizontal, NotebookPen, Plus, UserRound } from "lucide-react";
+import { Building2, CalendarDays, ChevronDown, Clock3, Flag, LoaderCircle, MoreHorizontal, NotebookPen, Plus, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
@@ -48,6 +48,8 @@ import { SpaceDot } from "./my-work-spaces";
 // Lưu qua quickCreateMyTask → hàm tạo lõi (quyền Không gian, Khách → Nhãn, PIC là thành viên nơi lưu, luồng duyệt, khoá chống trùng của
 // lần gửi). Luật thuần: src/lib/my-task-quick-model.ts.
 // OGS-335: ô Lặp lại — bản 1 dòng: nút nhỏ cạnh ô Ngày mở hộp nổi; form gọn: khối thu gọn. Có lặp mà chưa chọn ngày → hạn hôm nay 17:00.
+// OGS-354: ô Giờ (tuỳ chọn) cạnh ô Ngày — chỉ dùng được khi đã có ngày; có giờ → giờ hạn (Lặp lại: giờ đã chọn, trống = 17:00). Khách
+// không bắt buộc Nhãn (dòng "Khách · Không nhãn").
 
 const PRIORITY_KEY: Record<PlanPriority, string> = { P0: "uuTienP0", P1: "uuTienP1", P2: "uuTienP2" };
 
@@ -86,6 +88,8 @@ interface Draft {
   client?: QuickClientPick | null;
   assignee?: string;
   date?: string;
+  /** OGS-354 — giờ hạn "HH:mm" (trống = chỉ ngày). */
+  time?: string;
   priority?: PlanPriority;
   /** OGS-335 — ô Lặp lại (khối của form "+ Tạo nhanh"). */
   recurrence?: RecurrenceDraft;
@@ -146,6 +150,8 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
   const space = spaces.find((o) => o.value === spaceValue) ?? null;
   const client = draft.client !== undefined ? draft.client : defaults.client;
   const date = draft.date ?? defaultDate ?? "";
+  // Giờ chỉ có nghĩa khi có ngày (ô Giờ khoá khi chưa chọn ngày).
+  const time = date ? (draft.time ?? "") : "";
   const priority = draft.priority ?? "P1";
   const recurrence = draft.recurrence ?? EMPTY_RECURRENCE;
   const target = quickTarget({ clients, client, space });
@@ -232,6 +238,7 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
         note: draft.note.trim() || undefined,
         priority: PLAN_PRIORITY_VALUE[priority],
         deadline: date || undefined,
+        ...(time ? { time } : {}),
         // OGS-335: có lặp mà chưa chọn ngày → máy chủ đặt hạn hôm nay 17:00.
         ...(recurrenceInput ? { recurrence: recurrenceInput, remindBefore: recurrence.remindBefore } : {}),
         idempotencyKey: keyRef.current,
@@ -271,6 +278,7 @@ function useQuickAdd({ hint, defaultDate, onCreated }: QuickAddProps, onDone?: (
     client,
     clientProblem: clientTouched ? clientProblem : null,
     date,
+    time,
     priority,
     recurrence,
     target,
@@ -321,20 +329,21 @@ function useQuickOptions(q: QuickAdd) {
   const picOptions: CustomSelectOption[] = [{ value: "", label: t("minh") }, ...q.others.map((m) => ({ value: m.id, label: m.name }))];
   const priorityOptions: CustomSelectOption[] = PLAN_PRIORITIES.map((p) => ({ value: p, label: t(PRIORITY_KEY[p]) }));
   const rawClient = quickClientOptions(q.clients);
-  // Khách đã chọn mà chưa có nhãn → nhãn của khách đó lên đầu danh sách.
+  // Khách đã chọn mà chưa có nhãn → dòng của khách đó (không nhãn + các nhãn) lên đầu danh sách.
   const pickedId = q.client && !q.client.brandId ? q.client.customerId : null;
-  const ordered = pickedId ? [...rawClient.filter((o) => o.value.startsWith(`${pickedId}|`)), ...rawClient.filter((o) => !o.value.startsWith(`${pickedId}|`))] : rawClient;
+  const ofPicked = (value: string) => value === pickedId || value.startsWith(`${pickedId}|`);
+  const ordered = pickedId ? [...rawClient.filter((o) => ofPicked(o.value)), ...rawClient.filter((o) => !ofPicked(o.value))] : rawClient;
   const clientOptions: CustomSelectOption[] = [
     { value: "", label: t("khongGanKhach") },
-    ...ordered.map((o) => ({ value: o.value, label: `${o.customer} · ${o.brand ?? t("chuaCoNhan")}`, keywords: o.keywords, disabled: o.disabled })),
+    ...ordered.map((o) => ({ value: o.value, label: `${o.customer} · ${o.brand ?? t("khongNhan")}`, keywords: o.keywords, disabled: o.disabled })),
     // OGS-330: chưa có khách nào (CEO vẫn thấy ô) → dòng hướng dẫn, không chọn được.
     ...(q.clients.length === 0 ? [{ value: "__no-client__", label: t("chuaCoKhachHang"), disabled: true }] : []),
   ];
   const clientObj = q.client ? q.clients.find((c) => c.id === q.client?.customerId) : undefined;
   const brandName = clientObj && q.client?.brandId ? (clientObj.brands.find((b) => b.id === q.client?.brandId)?.name ?? null) : null;
-  const clientText = clientObj ? `${clientObj.name} · ${brandName ?? t("chonNhan")}` : t("khachNhan");
+  const clientText = clientObj ? `${clientObj.name} · ${brandName ?? t("khongNhan")}` : t("khachNhan");
   const picText = q.assignee ? (q.assigneeName ?? "…") : t("minh");
-  const clientErrorText = q.clientProblem ? t(q.clientProblem === "brandRequired" ? "loiChonNhan" : q.clientProblem === "noBrand" ? "loiKhachChuaCoNhan" : "loiKhachKhongCon") : null;
+  const clientErrorText = q.clientProblem ? t("loiKhachKhongCon") : null;
   return { spaceOptions, picOptions, priorityOptions, clientOptions, clientText, picText, clientErrorText, spaceLabel };
 }
 
@@ -420,10 +429,25 @@ export function QuickAddBar(props: QuickAddProps & { className?: string }) {
               <input
                 type="date"
                 value={q.date}
-                onChange={(e) => q.set({ date: e.target.value })}
+                onChange={(e) => q.set({ date: e.target.value, ...(e.target.value ? {} : { time: "" }) })}
                 disabled={busy}
                 aria-label={t("ngay")}
                 className="os-date-input w-[112px] min-w-0 cursor-pointer border-0 bg-transparent p-0 text-[12px] focus:outline-none"
+              />
+            </label>
+            <label
+              className={cn(CHIP, "relative", q.date ? "cursor-pointer" : "cursor-not-allowed opacity-60", q.time ? CHIP_SET : CHIP_IDLE)}
+              title={q.date ? t("gio") : t("chonNgayTruoc")}
+              data-quick-add-time
+            >
+              <Clock3 size={14} aria-hidden className="shrink-0" />
+              <input
+                type="time"
+                value={q.time}
+                onChange={(e) => q.set({ time: e.target.value })}
+                disabled={busy || !q.date}
+                aria-label={q.date ? t("gio") : t("chonNgayTruoc")}
+                className="os-date-input w-[68px] min-w-0 cursor-pointer border-0 bg-transparent p-0 text-[12px] focus:outline-none disabled:cursor-not-allowed"
               />
             </label>
             <QuickRecurrenceChip
@@ -636,13 +660,24 @@ export function QuickAddSheet({ mobile, onClose, ...props }: QuickAddProps & { m
               <input
                 type="date"
                 value={q.date}
-                onChange={(e) => q.set({ date: e.target.value })}
+                onChange={(e) => q.set({ date: e.target.value, ...(e.target.value ? {} : { time: "" }) })}
                 disabled={busy}
                 aria-label={t("ngay")}
                 className="os-date-input min-w-0 flex-1 border-0 bg-transparent p-0 text-inherit focus:outline-none"
               />
             </label>
-            <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} disabled={busy} className={cn(FIELD_TRIGGER, "justify-between")} data-quick-add-more>
+            <label className={cn(FIELD_TRIGGER, "relative", q.date ? "cursor-pointer" : "cursor-not-allowed opacity-60")} title={q.date ? t("gio") : t("chonNgayTruoc")} data-quick-add-time>
+              <Clock3 size={15} aria-hidden className="shrink-0 text-slate-400" />
+              <input
+                type="time"
+                value={q.time}
+                onChange={(e) => q.set({ time: e.target.value })}
+                disabled={busy || !q.date}
+                aria-label={q.date ? t("gio") : t("chonNgayTruoc")}
+                className="os-date-input min-w-0 flex-1 border-0 bg-transparent p-0 text-inherit focus:outline-none disabled:cursor-not-allowed"
+              />
+            </label>
+            <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} disabled={busy} className={cn(FIELD_TRIGGER, "col-span-2 justify-between")} data-quick-add-more>
               <ChipText icon={<MoreHorizontal size={15} className="text-slate-400" />} text={more ? t("them") : spaceText} />
               <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-slate-400 transition-transform", more && "rotate-180")} />
             </button>

@@ -21,8 +21,8 @@ test("đủ thông tin → không ô nào sai; Dự án không bắt buộc (kh�
   assert.equal(quickCreateBlockingField([], ""), null);
 });
 
-test("thiếu Nhãn → báo ô Nhãn; tên trống chỉ là dấu cách → báo ô Tên", () => {
-  assert.deepEqual(quickCreateProblems({ ...OK, target: { ...CLIENT, brandId: "" } }), ["brand"]);
+test("OGS-354: chỉ chọn Khách, để trống Nhãn → không chặn; tên trống chỉ là dấu cách → báo ô Tên", () => {
+  assert.deepEqual(quickCreateProblems({ ...OK, target: { ...CLIENT, brandId: "" } }), []);
   assert.deepEqual(quickCreateProblems({ ...OK, title: "   " }), ["title"]);
 });
 
@@ -37,7 +37,7 @@ test("liệt kê đúng thứ tự trên màn để cuộn tới ô sai đầu t
     extraBlocked: true,
     waitingInvalid: true,
   });
-  assert.deepEqual(all, ["type", "brand", "title", "private", "recurrence", "extra", "waiting"]);
+  assert.deepEqual(all, ["type", "title", "private", "recurrence", "extra", "waiting"]);
 });
 
 test("chưa chọn khách → chỉ báo ô Khách (ô Nhãn còn khoá); chưa chọn Không gian / Nơi lưu → báo đúng ô", () => {

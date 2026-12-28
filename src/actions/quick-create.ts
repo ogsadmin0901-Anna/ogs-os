@@ -183,7 +183,7 @@ const createSchema = z.strictObject({
   epicId: z.string().min(1).max(64).optional(),
   /**
    * OGS-131: space CRM (Clients) — khách (bắt buộc ở form), deal của khách (tuỳ chọn). Space khác → không nhận. OGS-163: form bỏ ô Deal;
-   * `dealId` chỉ còn cho API cũ. OGS-171: Nhãn của khách bắt buộc, Dịch vụ tuỳ chọn.
+   * `dealId` chỉ còn cho API cũ. OGS-171: Dịch vụ tuỳ chọn. OGS-354: Nhãn của khách cũng tuỳ chọn.
    */
   customerId: z.string().min(1).max(64).optional(),
   brandId: z.string().min(1).max(64).optional(),
@@ -194,6 +194,8 @@ const createSchema = z.strictObject({
   // OGS-35 — mục "Thêm thông tin": createWorkItem kiểm giá trị (trạng thái + điều kiện PIC / lý do, link http(s), người là thành viên).
   ...quickCreateExtraShape,
   deadline: z.string().max(10).optional(),
+  /** OGS-354: giờ hạn (ô Giờ cạnh ô Hạn) — "YYYY-MM-DDTHH:mm:00+07:00"; hàm lõi kiểm thời điểm hợp lệ. */
+  deadlineAt: z.string().max(40).optional(),
   /** OGS-171: khoá chống trùng — form tạo 1 khoá mỗi lần mở hộp, bấm Lưu nhiều lần chỉ ra 1 việc. */
   idempotencyKey: z.string().max(200).optional(),
   /** OGS-175: việc Riêng tư — chỉ người tạo thấy; planWorkItemCreate chặn người làm khác người tạo. */
