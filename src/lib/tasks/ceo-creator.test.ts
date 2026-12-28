@@ -18,12 +18,12 @@ test("OGS-330: listAreaSpaces — CEO chỉ bỏ kiểm thành viên ở space r
 test("OGS-330: tạo việc — máy chủ kiểm lại ngoại lệ CEO, tự giao cho mình, thêm CEO làm Thành viên space trong cùng giao dịch", () => {
   const core = read("create-task-core.ts");
   assert.match(core, /resolveClientsTaskTarget\(session, customer, ceoSpace \? \{ canCreate: true \} : undefined\)/);
-  assert.match(core, /\{ finCreator, ceoOpen: ceoSpace !== null \}/);
+  assert.match(core, /finCreator,\s+ceoOpen: ceoSpace !== null,/);
   assert.match(core, /joinSpaceId: ceoSpace && !ceoSpace\.member \? spaceId : null/);
   assert.match(core, /if \(plan\.joinSpaceId\) await joinSpaceAsMember\(tx, plan\.joinSpaceId, plan\.userId\)/);
-  // Đã là thành viên → không đổi vai trò.
-  assert.match(core, /update: \{\},/);
   const create = read("..", "work-item-create.ts");
+  // Đã là thành viên → không đổi vai trò (OGS-375: hàm thêm thành viên chuyển sang work-item-create.ts, dùng chung).
+  assert.match(create, /export async function joinSpaceAsMember[\s\S]*?update: \{\},/);
   assert.match(create, /opts\.ceoOpen === true && \(await ceoOpenSpaceOf\(session, input\.spaceId\)\) !== null/);
   assert.match(create, /const selfId = finCreator \|\| ceoOpen \? session\.user\.id : null/);
   // OGS-201 vẫn áp (CEO không kèm vai Finance không tạo việc Tài chính).

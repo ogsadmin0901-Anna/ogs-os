@@ -11059,7 +11059,8 @@
           "viaClaude": "Acted via Claude",
           "waitingFor": "Waiting for",
           "waitingWhat": "Waiting for what",
-          "waitingFollowUpDate": "Follow-up date"
+          "waitingFollowUpDate": "Follow-up date",
+          "spaceJoin": "Added as space member"
         }
       },
       "workItemHumanStep": {
@@ -17275,6 +17276,7 @@
     "kanbanViecCanDuyet": "This task needs approval — move it to Review",
     "kanbanViecConTrangThai": "Subtasks only have To do, In progress, Done",
     "myWorkOrderSapXepSai": "Invalid sort option",
-    "myWorkOrderDanhSachSai": "Invalid task list"
+    "myWorkOrderDanhSachSai": "Invalid task list",
+    "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first"
   }
 }

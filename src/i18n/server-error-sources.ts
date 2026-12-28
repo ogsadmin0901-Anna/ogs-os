@@ -6,6 +6,8 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-375 — CEO / Quản lý giao việc cho người chưa ở space HR & FIN (lib/tasks/open-assignee-model.ts OPEN_ASSIGNEE_MSG).
+  openAssigneeChuaOSpace: "{name} chưa ở space này — thêm vào space trước",
   // OGS-334 — Sắp xếp Theo hạn / Tự xếp của bảng Công việc V3 (actions/my-work-order.ts).
   myWorkOrderSapXepSai: "Cách sắp xếp không hợp lệ",
   myWorkOrderDanhSachSai: "Danh sách việc không hợp lệ",

@@ -182,7 +182,8 @@ function useQuickAdd({ hint, defaultDate, workDate: defaultWorkDate, onCreated }
     let alive = true;
     listQuickCreateSpaceOptions(targetSpaceId)
       .then((res) => {
-        const list = res.members.filter((m) => !m.isAgent).map((m) => ({ id: m.id, name: m.name }));
+        // OGS-375: ô PIC = người nhận — CEO / Quản lý thấy người cả công ty.
+        const list = (res.assignees ?? res.members).filter((m) => !m.isAgent).map((m) => ({ id: m.id, name: m.name }));
         const entry = { viewerId: res.viewerId ?? "", list };
         membersCache.current.set(targetSpaceId, entry);
         if (alive) setMembers({ spaceId: targetSpaceId, ...entry });
