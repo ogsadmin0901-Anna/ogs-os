@@ -1,0 +1,580 @@
+/*
+ * Tab 6 «Nhân sự & Năng lực» (OGS-343) — CSS CHUNG theo mockup Anna 28/12, chép NGUYÊN GIÁ TRỊ 2 bình luận Thiên An dán ở OGS-343
+ * («CSS chung 1/2», «CSS chung 2/2» — cùng bản OGS-342). CHỈ áp trong khung `.ceo-people` (trang /ceo đặt khung này quanh Tab 6):
+ *  - :root → `.ceo-people`, * → `.ceo-people *`, .wrap gộp vào khung `.ceo-people`, @media(prefers-reduced-motion) cũng khoá trong khung.
+ *  - Giữ tên lớp mockup (.kpi, .barrow, .track, .pill, .pill.orange, .warning, .source…). Biến màu thêm tiền tố `--pc-` vì `--muted`,
+ *    `--shadow` trùng biến chung của OS / Tailwind (bg-muted, shadow) — đè trong khung sẽ đổi màu khối Báo cáo OT. `--color`, `--c` giữ tên.
+ *  - `.grid` → `.ceo-people > .grid` (chỉ hàng 2 thẻ của mockup): lớp Tailwind `grid` có trong khối Báo cáo OT (thẻ số, chọn tháng) và
+ *    khung chờ — khoá con trực tiếp để không đổi cột của các khối đó.
+ *  - Trang có sẵn h1 (thanh tab CEO) nên tiêu đề hero là h2: `.hero h1` → `.ceo-people .hero h2`.
+ *  - @keyframes sweep → `pc-sweep` (không đè Tab khác). Giữ 2 mốc 1100px / 700px của mockup.
+ *  - Phần riêng Tab 6 (không có trong mockup: nút có icon, ô «Chưa có dữ liệu», đoạn «Nguồn dữ liệu», khoảng cách thẻ…) ở CUỐI file, không
+ *    đổi giá trị nào của mockup.
+ * Test khoá selector + giá trị nguyên văn: src/lib/ceo/people-css.test.ts.
+ */
+
+/* ---------- CSS chung 1/2 ---------- */
+
+.ceo-people {
+  --pc-bg: #f2f5f0;
+  --pc-paper: #fff;
+  --pc-ink: #172b25;
+  --pc-muted: #667a70;
+  --pc-forest: #173d31;
+  --pc-green: #3b795e;
+  --pc-lime: #b6d78b;
+  --pc-line: #dce5dc;
+  --pc-gold: #c88c40;
+  --pc-red: #a84839;
+  --pc-shadow: 0 4px 18px #203e3010;
+  color: var(--pc-ink);
+  background: var(--pc-bg);
+  /* .wrap */
+  max-width: 1560px;
+  margin: auto;
+  padding: 28px 32px 42px;
+  border-radius: 18px;
+  min-width: 0;
+}
+
+.ceo-people button:focus-visible,
+.ceo-people select:focus-visible,
+.ceo-people input:focus-visible {
+  outline: 3px solid #82b98c;
+  outline-offset: 2px;
+}
+
+.ceo-people .main {
+  min-width: 0;
+}
+
+.ceo-people .badge {
+  font-size: 12px;
+  white-space: nowrap;
+  border-radius: 99px;
+  padding: 5px 9px;
+  background: #e6eddf;
+  color: #426247;
+  font-weight: 700;
+}
+
+.ceo-people .btn {
+  border: 1px solid var(--pc-line);
+  border-radius: 9px;
+  background: #fff;
+  padding: 8px 13px;
+  font-weight: 650;
+  font-size: 14px;
+}
+
+.ceo-people .btn:hover {
+  border-color: var(--pc-green);
+  background: #f2f8ee;
+}
+
+.ceo-people .hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.ceo-people .eyebrow {
+  color: var(--pc-green);
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.ceo-people .hero h2 {
+  font-size: clamp(26px,3vw,39px);
+  letter-spacing: -1.4px;
+  line-height: 1.12;
+  margin: 7px 0;
+}
+
+.ceo-people .hero p {
+  margin: 6px 0;
+  color: var(--pc-muted);
+  font-size: 15px;
+}
+
+.ceo-people .period {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ceo-people .period select {
+  background: white;
+  border: 1px solid var(--pc-line);
+  border-radius: 9px;
+  padding: 9px 11px;
+  color: var(--pc-ink);
+  font-size: 14px;
+}
+
+.ceo-people .banner {
+  background: linear-gradient(120deg,#1d4638,#315f45 60%,#6b8c54);
+  border-radius: 18px;
+  color: #f5ffec;
+  position: relative;
+  overflow: hidden;
+  padding: 22px 24px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 18px;
+  box-shadow: var(--pc-shadow);
+}
+
+.ceo-people .banner h2 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -.4px;
+  margin: 5px 0 8px;
+}
+
+.ceo-people .banner p {
+  font-size: 14px;
+  max-width: 730px;
+  color: #dceaca;
+  margin: 0;
+}
+
+.ceo-people .banner .eyebrow {
+  color: #cee8a7;
+}
+
+.ceo-people .signal {
+  width: 104px;
+  height: 104px;
+  border: 1px solid #cce8ae55;
+  border-radius: 50%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.ceo-people .signal:before,
+.ceo-people .signal:after {
+  content: "";
+  border: 1px solid #cce8ae44;
+  border-radius: 50%;
+  position: absolute;
+  inset: 22%;
+}
+
+.ceo-people .signal:after {
+  inset: 40%;
+}
+
+.ceo-people .sweep {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from 0deg,transparent 0 78%,#c5f3a244 100%);
+  animation: pc-sweep 6s linear infinite;
+}
+
+.ceo-people .signal strong {
+  font-size: 22px;
+  z-index: 2;
+}
+
+.ceo-people .signal i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e0f5b8;
+  box-shadow: 0 0 10px #d4faaa;
+  top: 31%;
+  left: 66%;
+}
+
+.ceo-people .signal i:nth-child(2) {
+  top: 69%;
+  left: 38%;
+}
+
+@keyframes pc-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ceo-people * {
+    animation: none!important;
+  }
+}
+
+.ceo-people .kpis {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.ceo-people .kpi {
+  background: var(--pc-paper);
+  border: 1px solid var(--pc-line);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: var(--pc-shadow);
+  min-width: 0;
+  text-align: left;
+}
+
+.ceo-people .kpi .label {
+  font-size: 13px;
+  color: var(--pc-muted);
+  font-weight: 650;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ceo-people .kpi .value {
+  font-size: clamp(23px,2.1vw,31px);
+  font-weight: 760;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  margin: 9px 0 3px;
+  overflow-wrap: anywhere;
+}
+
+.ceo-people .kpi small {
+  color: var(--pc-muted);
+  font-size: 12px;
+  display: block;
+}
+
+.ceo-people .kpi .progress {
+  height: 5px;
+  margin-top: 11px;
+  background: #e7ede4;
+  border-radius: 50px;
+  overflow: hidden;
+}
+
+.ceo-people .kpi .progress b {
+  display: block;
+  height: 100%;
+  background: var(--pc-green);
+  border-radius: 50px;
+}
+
+.ceo-people .bad {
+  color: var(--pc-red)!important;
+}
+
+.ceo-people .warning {
+  color: #a96d25!important;
+}
+
+/* ---------- CSS chung 2/2 ---------- */
+
+.ceo-people > .grid {
+  display: grid;
+  grid-template-columns: minmax(0,1.7fr) minmax(280px,1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.ceo-people .card {
+  background: #fff;
+  border: 1px solid var(--pc-line);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--pc-shadow);
+  min-width: 0;
+}
+
+.ceo-people .card h3 {
+  font-size: 17px;
+  letter-spacing: -.3px;
+  margin: 0 0 2px;
+}
+
+.ceo-people .sub {
+  font-size: 13px;
+  color: var(--pc-muted);
+  margin: 2px 0 17px;
+}
+
+.ceo-people .card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.ceo-people .chart {
+  width: 100%;
+  height: auto;
+  display: block;
+  min-height: 168px;
+}
+
+.ceo-people .legend {
+  display: flex;
+  gap: 17px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--pc-muted);
+  margin-top: 8px;
+}
+
+.ceo-people .legend span:before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  background: var(--c);
+  border-radius: 3px;
+  margin-right: 6px;
+}
+
+.ceo-people .barrow {
+  margin: 14px 0;
+}
+
+.ceo-people .barhead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.ceo-people .track {
+  height: 10px;
+  background: #e7eee4;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.ceo-people .track i {
+  display: block;
+  height: 100%;
+  background: var(--color,var(--pc-green));
+  border-radius: 6px;
+}
+
+.ceo-people .table-wrap {
+  overflow: auto;
+}
+
+.ceo-people .table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.ceo-people .table th {
+  color: #697c71;
+  background: #f6f8f5;
+  font-weight: 650;
+  font-size: 12px;
+  padding: 11px 12px;
+  text-transform: uppercase;
+  letter-spacing: .3px;
+}
+
+.ceo-people .table td {
+  padding: 12px;
+  border-bottom: 1px solid #e8eee6;
+  font-variant-numeric: tabular-nums;
+}
+
+.ceo-people .table td:first-child {
+  font-weight: 670;
+}
+
+.ceo-people .table tbody tr:hover {
+  background: #f7faf5;
+}
+
+.ceo-people .table tr:last-child td {
+  border: 0;
+}
+
+.ceo-people .source {
+  font-size: 12px;
+  color: var(--pc-muted);
+  margin: 14px 2px 0;
+}
+
+.ceo-people .pill {
+  display: inline-block;
+  font-size: 12px;
+  white-space: nowrap;
+  font-weight: 650;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #e8f0e4;
+  color: #456c49;
+}
+
+.ceo-people .pill.orange {
+  background: #fff0d9;
+  color: #94601b;
+}
+
+@media (max-width: 1100px) {
+  .ceo-people {
+    padding: 22px;
+  }
+  .ceo-people .kpis {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .ceo-people > .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .ceo-people {
+    padding: 15px 12px 25px;
+  }
+  .ceo-people .hero {
+    display: block;
+  }
+  .ceo-people .hero h2 {
+    font-size: 29px;
+  }
+  .ceo-people .period {
+    margin-top: 14px;
+  }
+  .ceo-people .banner {
+    padding: 17px;
+    grid-template-columns: 1fr;
+  }
+  .ceo-people .banner h2 {
+    font-size: 20px;
+  }
+  .ceo-people .signal {
+    display: none;
+  }
+  .ceo-people .kpis {
+    gap: 9px;
+    margin-bottom: 12px;
+  }
+  .ceo-people .kpi {
+    padding: 13px;
+  }
+  .ceo-people .kpi .value {
+    font-size: 23px;
+  }
+  .ceo-people .card {
+    padding: 15px;
+  }
+  .ceo-people .card h3 {
+    font-size: 16px;
+  }
+  .ceo-people > .grid {
+    gap: 12px;
+  }
+  .ceo-people .table td {
+    padding: 10px;
+  }
+}
+
+/* ---------- Phần riêng Tab 6 (không có trong mockup) ---------- */
+
+/* Tailwind preflight đưa h2 / h3 về chữ thường — trả lại đậm mặc định của trình duyệt như mockup. */
+.ceo-people .hero h2,
+.ceo-people .card h3 {
+  font-weight: 700;
+}
+
+/* Nút «Làm mới» có icon; preflight bỏ con trỏ tay của nút. */
+.ceo-people .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--pc-ink);
+  cursor: pointer;
+}
+
+.ceo-people .btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Người xem đã tắt hiệu ứng radar (radar-fx-model.ts): vòng quét đứng yên. */
+.ceo-people .signal[data-radar-fx="off"] .sweep {
+  animation: none;
+}
+
+/* Thẻ dưới bảng (khối Báo cáo OT) cách bảng như hàng 2 thẻ. */
+.ceo-people > .card + .card {
+  margin-top: 14px;
+}
+
+/* Ô chưa có nguồn — «Chưa có dữ liệu» (không phải số). */
+.ceo-people .kpi .value.no-data {
+  color: var(--pc-muted);
+  font-size: clamp(18px,1.6vw,22px);
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.ceo-people .barhead b.no-data,
+.ceo-people .table td.no-data {
+  color: var(--pc-muted);
+  font-weight: 500;
+}
+
+.ceo-people .table td.empty-row {
+  text-align: center;
+  color: var(--pc-muted);
+  font-weight: 500;
+  padding: 22px 12px;
+  white-space: normal;
+}
+
+/* Trạng thái «Chưa đủ dữ liệu» (chưa có Budget HC). */
+.ceo-people .pill.muted {
+  background: #eef1ed;
+  color: var(--pc-muted);
+}
+
+/* Đoạn «Nguồn dữ liệu» mở / đóng dưới tiêu đề bảng. */
+.ceo-people .sources {
+  background: #f6f8f5;
+  border: 1px solid var(--pc-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--pc-muted);
+  line-height: 1.55;
+}
+
+.ceo-people .sources ul {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.ceo-people .sources b {
+  color: var(--pc-ink);
+  font-weight: 650;
+}
+
+@media (max-width: 700px) {
+  .ceo-people .kpi .value.no-data {
+    font-size: 18px;
+  }
+}

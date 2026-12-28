@@ -27,10 +27,8 @@ import { CeoApprovalsBox } from "@/components/ceo/ceo-approvals-box";
 import { RadarHero } from "@/components/ceo/radar/radar-header";
 import { CeoClientsSkeleton } from "@/components/ceo/ceo-clients-view";
 import { CeoClientsTab } from "@/components/ceo/ceo-clients-tab";
-import { OtReportPanel } from "@/components/attendance/ot-report-panel";
-import { currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
-import { canLockOtPeriod } from "@/lib/attendance/ot-model";
-import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
+import { PeopleHero } from "@/components/ceo/people/people-hero";
+import { CeoPeopleSkeleton, CeoPeopleTab } from "@/components/ceo/people/ceo-people-tab";
 
 // CEO Command Center (/ceo — OGS-337, đợt 2 của TASK-0382) = mục menu "Tổng quan CEO". 7 tab đúng thứ tự spec:
 //   Mục tiêu kinh doanh (mặc định, /ceo hoặc ?tab=goals — OGS-338: 5 khối gập A–E + Mô phỏng 01–03; OGS-339: + Cài đặt Radar ở cuối) ·
@@ -40,7 +38,8 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 //   Danh mục khách hàng (?tab=clients — OGS-190 / OGS-341: KPI, biểu đồ đóng góp doanh thu + Pipeline, bảng 5 trạng thái, bảng khách có
 //   lọc; theo kỳ chung, doanh thu = Tab 1) · Hiệu suất công việc (?tab=tasks — OGS-191 → OGS-342 theo mockup: KPI, Delivery, Điểm nghẽn,
 //   bảng theo PIC, khối Agent; theo kỳ chung, mỗi số mở trang Công việc đúng danh sách) · Nhân sự & Năng lực (?tab=people —
-//   báo cáo Chấm công & OT OGS-193, dùng chung OtReportPanel của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192).
+//   OGS-343: theo kỳ chung — số người theo vai so với kịch bản Base, chuyên cần, giờ OT; dưới cùng khối Báo cáo OT dùng chung OtReportPanel
+//   của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192).
 // Link cũ: ?tab=ops → cash, ?tab=attendance → people, link chỉ có bộ lọc tháng (không có tab) → cash (đổi URL — ceoLegacyRedirect);
 // /ceo/list → ?tab=cash. ?tab= lạ → Mục tiêu kinh doanh.
 // Quyền (Anna chốt 28/12): máy chủ kiểm TRƯỚC khi đọc tab / nạp gì — CHỈ CEO V6.3 có khoá ceo.radar (luật CEO Radar, canUseCeoRadar);
@@ -77,7 +76,13 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     period: ceoPeriodParam(period),
     today,
     periodLinked:
-      tab === "radar" || tab === "goals" || tab === "cash" || tab === "clients" || tab === "tasks" || CEO_TABS_UNDER_CONSTRUCTION.has(tab),
+      tab === "radar" ||
+      tab === "goals" ||
+      tab === "cash" ||
+      tab === "clients" ||
+      tab === "tasks" ||
+      tab === "people" ||
+      CEO_TABS_UNDER_CONSTRUCTION.has(tab),
     approvals,
     approvalsOpen: params.approvals === "open",
   };
@@ -129,15 +134,20 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   // Tab "Quản trị bằng AI" (OGS-192): cảnh báo Project / Finance / Commerce tính mới mỗi lần mở tab — nội dung trong component riêng.
   if (tab === "ai") return <CeoAiTab session={session} locale={locale} shell={shell} />;
 
-  // Tab "Nhân sự & Năng lực" (tạm = báo cáo Chấm công & OT — OGS-193): đúng màn Báo cáo của trang Chấm công & OT (không làm màn thứ hai).
-  // Số liệu tải qua /api/v1/attendance/ot/report (quyền OGS-195: vai People / CEO + khoá ot.report — dùng chung, giữ quyền cũ).
+  // Tab "Nhân sự & Năng lực" (OGS-343 theo mockup Tab 6, nền sáng, chỉ xem): thanh tab + đầu trang (Kỳ báo cáo + Làm mới) hiện ngay; banner →
+  // 4 thẻ số → Workload theo role / Attendance & OT → bảng Capacity theo vai trò → khối Báo cáo OT (OtReportPanel dùng chung trang Chấm
+  // công & OT, ô Tháng riêng) tải trong Suspense theo kỳ của bộ chọn chung. Không có số lương / tiền nào, không có nút sửa dữ liệu nhân sự.
   if (tab === "people") {
-    const now = new Date();
-    const [departments, actor] = await Promise.all([loadOtDepartmentOptions(), otActorOf(session.user.id)]);
     return (
       <div className="space-y-5 animate-fade-in">
-        <CeoHeader subtitle={bt.header.attendanceSubtitle} active="people" locale={locale} shell={shell} />
-        <OtReportPanel currentPeriod={monthKey(currentVnMonth(now))} departments={departments} canLock={canLockOtPeriod(actor)} />
+        <CeoHeader subtitle={bt.header.attendanceSubtitle} active="people" locale={locale} toolbar={false} shell={shell} />
+        <div className="ceo-people" data-ceo-people>
+          <PeopleHero period={shell.period} today={today} />
+          <Suspense key={shell.period} fallback={<CeoPeopleSkeleton label={bt.peopleLoading} />}>
+            <CeoPeopleTab session={session} period={period} />
+          </Suspense>
+        </div>
+        <CeoApprovalsBox data={approvals} defaultOpen={shell.approvalsOpen} />
       </div>
     );
   }

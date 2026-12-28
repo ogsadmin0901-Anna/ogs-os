@@ -28,7 +28,7 @@ const vi = {
     radarSubtitle: "Chỉ số tổng quát của kịch bản cơ sở và phần cài đặt. Chỉ CEO xem.",
     planSubtitle: "Kế hoạch cạnh số thực tế từ Tài chính theo kỳ đang chọn. Chỉ CEO xem.",
     soonSubtitle: "Nội dung tab này sẽ có ở bản cập nhật sau.",
-    attendanceSubtitle: "Chấm công và giờ OT theo kỳ, theo bộ phận. Không hiện tiền OT hay lương.",
+    attendanceSubtitle: "Số người theo vai so với kế hoạch, chuyên cần và giờ OT theo kỳ. Chỉ xem, không hiện tiền OT hay lương.",
     language: "Ngôn ngữ",
   },
   unit: { VND: "VND", PERCENT: "%", NUMBER: "Số" },
@@ -118,6 +118,7 @@ const vi = {
   empty: { title: "Chưa có mục tiêu kinh doanh", hint: "Bật cờ \"Mục tiêu kinh doanh\" khi tạo hoặc sửa mục tiêu ở trang Mục tiêu." },
   loading: "Đang tải mục tiêu kinh doanh…",
   radarLoading: "Đang tải số liệu kế hoạch kinh doanh…",
+  peopleLoading: "Đang tải số liệu nhân sự…",
   decisions: {
     title: "Việc cần quyết",
     subtitle: "Quyết định đang chờ của các mục tiêu kinh doanh, sắp theo hạn. Bấm để mở mục tiêu.",
@@ -215,7 +216,7 @@ const en: BizMessages = {
     radarSubtitle: "Headline numbers of the Base scenario and Radar settings. CEO only.",
     planSubtitle: "Plan (Forecast / Budget) next to Actual from Finance for the selected period. CEO only.",
     soonSubtitle: "This tab's content will arrive in a later update.",
-    attendanceSubtitle: "Attendance and OT hours by period and department. No OT pay or salary shown.",
+    attendanceSubtitle: "Headcount by role against plan, attendance and OT hours by period. View only, no OT pay or salary shown.",
     language: "Language",
   },
   unit: { VND: "VND", PERCENT: "%", NUMBER: "Number" },
@@ -305,6 +306,7 @@ const en: BizMessages = {
   empty: { title: "No business goals yet", hint: "Turn on \"Business goal\" when creating or editing a goal on the Goals page." },
   loading: "Loading business goals…",
   radarLoading: "Loading CEO Radar…",
+  peopleLoading: "Loading people figures…",
   decisions: {
     title: "Decisions needed",
     subtitle: "Pending decisions of business goals, sorted by due date. Click to open the goal.",

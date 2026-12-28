@@ -111,7 +111,7 @@ test("OGS-190 AC6: số tiền của tab Dòng tiền & Công nợ / Danh mục 
   assert.match(src, /<CeoClientsTab session=\{session\} period=\{period\} today=\{today\} canViewMoney=\{finance\.canView\}/);
   // Kiểm quyền khung (403) đứng trước mọi lần nạp dữ liệu.
   const gate = src.indexOf("if (!(await canUseCeoRadar(session))) forbidden();");
-  for (const load of ["<CeoCashTab ", "loadCeoApprovals(", "<CeoClientsTab ", "financeViewerOf(", "loadOtDepartmentOptions("]) {
+  for (const load of ["<CeoCashTab ", "loadCeoApprovals(", "<CeoClientsTab ", "financeViewerOf(", "<CeoPeopleTab "]) {
     assert.ok(src.indexOf(load) > gate && gate > 0, `${load} phải sau cổng quyền`);
   }
 });
