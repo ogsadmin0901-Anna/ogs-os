@@ -11140,7 +11140,8 @@
           "viaClaude": "Thao tác qua Claude",
           "waitingFor": "Đang chờ ai",
           "waitingWhat": "Chờ gì",
-          "waitingFollowUpDate": "Ngày follow-up"
+          "waitingFollowUpDate": "Ngày follow-up",
+          "spaceJoin": "Thêm làm thành viên space"
         }
       },
       "workItemHumanStep": {
@@ -17356,6 +17357,7 @@
     "kanbanViecCanDuyet": "Việc cần duyệt — chuyển sang Review",
     "kanbanViecConTrangThai": "Việc con chỉ có Cần làm, Đang làm, Hoàn thành",
     "myWorkOrderSapXepSai": "Cách sắp xếp không hợp lệ",
-    "myWorkOrderDanhSachSai": "Danh sách việc không hợp lệ"
+    "myWorkOrderDanhSachSai": "Danh sách việc không hợp lệ",
+    "openAssigneeChuaOSpace": "{name} chưa ở space này — thêm vào space trước"
   }
 }

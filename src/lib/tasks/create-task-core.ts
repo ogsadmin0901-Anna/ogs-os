@@ -11,7 +11,7 @@ import { isSystemAdmin } from "@/lib/permissions";
 import { isId } from "@/lib/ids";
 import type { AuthSession } from "@/lib/require-auth";
 import { parseInput } from "@/lib/validations/goal";
-import { hrFinHiddenSpaceWhere } from "@/lib/hr-fin/hr-fin-access";
+import { hrFinHiddenSpaceWhere, isAiCaller } from "@/lib/hr-fin/hr-fin-access";
 import { isFinCreatorSpace, isFinCreatorViewer } from "@/lib/tasks/fin-creator-server";
 import { ceoOpenSpaceOf, ceoOpensAreaFor } from "@/lib/tasks/ceo-creator-server";
 import { invalidateCache } from "@/lib/cache";
@@ -20,7 +20,8 @@ import { resolveClientsTaskTarget } from "@/lib/crm/clients-task-target-server";
 import { PROJECT_NOT_IN_CLIENTS, TYPE_NOT_TASK } from "@/lib/crm/customer-task-target-model";
 import { taskCode } from "@/lib/crm/customer-work-model";
 import { quickCreateDescription, quickCreateTypes } from "@/lib/quick-create/quick-create-model";
-import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
+import { finishWorkItemCreate, joinSpaceAsMember, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
+import { assignsAnyone } from "@/lib/tasks/open-assignee-model";
 import { vnToday } from "@/lib/calendar-time";
 import {
   REMIND_BEFORE,
@@ -450,7 +451,12 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     // OGS-175 / OGS-181: Riêng tư = cột is_private (chỉ người tạo thấy), không phải Mức bảo mật — planWorkItemCreate kiểm luật ghi.
     isPrivate: input.isPrivate,
     ...(opsGroup ? { opsGroup } : {}),
-  }, { finCreator, ceoOpen: ceoSpace !== null });
+  }, {
+    finCreator,
+    ceoOpen: ceoSpace !== null,
+    // OGS-375: CEO / Quản lý (mgr) giao được cho người chưa ở space (planWorkItemCreate kiểm lại vai).
+    openAssignee: !isAiCaller() && assignsAnyone(actor),
+  });
 
   const workspace: WorkWorkspaceValue = workspaceFor(area, { spaceKey, financeCreator: isFinanceCreator(actor) });
   return {
@@ -558,16 +564,6 @@ export async function writeTaskCore(tx: Tx, plan: TaskCorePlan): Promise<TaskCor
   }
   if (plan.dealId) await tx.workItemLink.create({ data: { sourceId: item.id, linkType: "RELATES_TO", targetWorkItemId: plan.dealId } });
   return Object.assign(item, { newProjectEpic: epic?.created ?? null });
-}
-
-/** OGS-330: thêm người tạo (CEO) làm Thành viên space (vai trò dựng sẵn "Thành viên"); đã là thành viên → giữ nguyên vai trò. */
-async function joinSpaceAsMember(tx: Tx, spaceId: string, userId: string): Promise<void> {
-  const role = await tx.spaceRole.findUnique({ where: { spaceId_key: { spaceId, key: MEMBER_ROLE_KEY } }, select: { id: true } });
-  await tx.spaceMember.upsert({
-    where: { spaceId_userId: { spaceId, userId } },
-    update: {},
-    create: { spaceId, userId, role: "MEMBER", spaceRoleId: role?.id ?? null },
-  });
 }
 
 // ---------- Bước 3: sau giao dịch ----------

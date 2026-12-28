@@ -261,19 +261,24 @@ export function CustomerTaskFields({
 
   const memberState = targetSpaceId && options?.spaceId === targetSpaceId ? options.state : null;
   const members = useMemo(() => (memberState?.status === "ready" ? memberState.value.members : []), [memberState]);
+  // OGS-375: ô Người làm — CEO / Quản lý thấy người cả công ty; ô phối hợp / duyệt / nhắc vẫn là thành viên Clients.
+  const assignees = useMemo(
+    () => (memberState?.status === "ready" ? (memberState.value.assignees ?? memberState.value.members) : []),
+    [memberState],
+  );
   // OGS-132: Task của staff (space CRM / người làm là người thật) → form gọn: ẩn "Giờ công dự kiến" và bỏ giá trị đã nhập.
   const compact = isCompactWorkItem(
     { typeName: "Task" },
     { type: target.status === "ready" ? target.value.spaceType : undefined },
-    compactAssignee(draft.assigneeId, members),
+    compactAssignee(draft.assigneeId, assignees),
   );
   const hasEstimate = !!draft.extra.estimate;
   useEffect(() => {
     if (compact && hasEstimate) setDraft((d) => ({ ...d, extra: { ...d.extra, estimate: "" } }));
   }, [compact, hasEstimate, setDraft]);
   const assigneeOptions = useMemo(
-    () => [...(required.assignee ? [] : [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }]), ...personOptions(members)],
-    [members, required.assignee, tr],
+    () => [...(required.assignee ? [] : [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }]), ...personOptions(assignees)],
+    [assignees, required.assignee, tr],
   );
   const deadlineInvalid = parseVnDateTimeInput(draft.deadline) === undefined;
   const star = <span className="text-red-600">*</span>;
