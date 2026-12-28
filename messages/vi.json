@@ -1979,6 +1979,87 @@
               "HIGH": "Cao"
             }
           }
+        },
+        "tab2": {
+          "hero": {
+            "eyebrow": "Tổng quan CEO · CEO Radar",
+            "title": "CEO Radar",
+            "desc": "Mục tiêu, doanh thu và cấu trúc lợi nhuận.",
+            "period": "Kỳ báo cáo",
+            "refresh": "Làm mới"
+          },
+          "noData": "Chưa có dữ liệu",
+          "readError": "Không đọc được số từ Tài chính.",
+          "banner": {
+            "eyebrow": "Business pulse",
+            "need": "Cần tăng trưởng <m>{amount}</m> để đạt kế hoạch kỳ này",
+            "reached": "Đã đạt kế hoạch kỳ này",
+            "noData": "Chưa có dữ liệu",
+            "error": "Chưa đọc được doanh thu kỳ này",
+            "desc": "Radar dùng doanh thu ghi nhận là hoá đơn dịch vụ trong kỳ, gồm VAT (như khối D tab Mục tiêu kinh doanh). Đã thu và dự thu được theo dõi riêng ở khối Tiến độ thu tiền; không cộng tiền cọc vào doanh thu dịch vụ."
+          },
+          "kpi": {
+            "aria": "Chỉ số chính của kỳ",
+            "revenue": "Doanh thu ghi nhận",
+            "revenueSub": "{pct} target · Target kỳ {target}",
+            "revenueNoTarget": "Target kỳ: Chưa có dữ liệu",
+            "clients": "Khách hàng hoạt động",
+            "clientsSub": "Có doanh thu trong kỳ · {pct} target {target} khách",
+            "clientsNoTarget": "Có doanh thu trong kỳ · Target khách: Chưa có dữ liệu",
+            "margin": "Biên lợi nhuận",
+            "marginSub": "Ngưỡng {threshold} · Lợi nhuận {profit}",
+            "marginSubNoProfit": "Ngưỡng {threshold}",
+            "staff": "Quỹ lương / Revenue",
+            "staffSub": "Trần {threshold} · Lương + Bảo hiểm {cost}",
+            "staffSubNoCost": "Trần {threshold}"
+          },
+          "revenueChart": {
+            "title": "Doanh thu so với mục tiêu",
+            "sub": "Theo tháng · Target tháng = Budget năm của kịch bản ÷ 12",
+            "target": "Target",
+            "actual": "Actual",
+            "month": "Tháng",
+            "colTitle": "{month} · Target: {target} · Actual: {actual}",
+            "noActual": "chưa có số",
+            "empty": "Kỳ này chưa có tháng nào để vẽ."
+          },
+          "tiers": {
+            "title": "Client mix theo Tier",
+            "sub": "Khách có doanh thu trong kỳ, xếp Tier theo bình quân tháng",
+            "row": "{count} khách · Target {target}",
+            "total": "Tổng {actual} khách · Target {target} khách"
+          },
+          "collection": {
+            "title": "Tiến độ thu tiền",
+            "sub": "Thu dịch vụ trong kỳ, gồm VAT, không gồm cọc (như khối E tab Mục tiêu kinh doanh)",
+            "received": "Đã thu",
+            "expected": "Dự thu tiếp",
+            "total": "Tổng thu dự kiến {total} · đã thu {pct}"
+          },
+          "risk": {
+            "title": "Việc cần CEO xử lý",
+            "sub": "Chấm đỏ: nguy cơ · chấm vàng: cần theo dõi",
+            "view": "Xem",
+            "approval": "Chờ CEO duyệt · {kind}",
+            "alert": "Cảnh báo · mức {severity}",
+            "allApprovals": "Tất cả chờ duyệt ({count})",
+            "allAlerts": "Tất cả cảnh báo ({count})"
+          },
+          "goto": {
+            "title": "Mục tiêu kinh doanh",
+            "text": "Target trên tab này lấy từ {scenario} của tab Mục tiêu kinh doanh.",
+            "button": "Mở Mục tiêu kinh doanh"
+          },
+          "details": {
+            "title": "Chi tiết số liệu",
+            "sub": "Target, Gap, lợi nhuận, chi phí nhân sự và thu theo tháng — số OS giữ nguyên",
+            "revenue": "Doanh thu",
+            "margin": "Lợi nhuận",
+            "staff": "Chi phí nhân sự",
+            "monthly": "Thu theo tháng",
+            "month": "Tháng"
+          },
+          "skeleton": "Đang tải số liệu…"
         }
       },
       "shell": {
