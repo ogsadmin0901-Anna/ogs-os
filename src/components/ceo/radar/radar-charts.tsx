@@ -38,19 +38,22 @@ export function IncomeChart({
   expectedLabel,
   formatMoney,
   formatAxis,
+  axisWidth = 56,
 }: {
   data: IncomePoint[];
   receivedLabel: string;
   expectedLabel: string;
   formatMoney: (v: number) => string;
   formatAxis: (v: number) => string;
+  /** Bề rộng trục tiền (px). Mặc định 56 cho số rút gọn; trục đủ chữ số cần rộng hơn. */
+  axisWidth?: number;
 }) {
   return (
     <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_SIZE}>
       <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="22%">
         <CartesianGrid vertical={false} stroke={RADAR_COLOR.grid} />
         <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: RADAR_COLOR.grid }} interval="preserveStartEnd" minTickGap={6} />
-        <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => formatAxis(v)} />
+        <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={axisWidth} tickFormatter={(v: number) => formatAxis(v)} />
         <Tooltip
           cursor={{ fill: "rgba(197,242,122,0.06)" }}
           contentStyle={TOOLTIP_STYLE}

@@ -415,7 +415,8 @@ test("AC2: tab 2 không có ô nhập; khung Cài đặt Radar nằm cuối tab 
   }
   const plan = read("src/components/ceo/radar/plan-screen.tsx");
   const settingsAt = plan.indexOf("<RadarSettingsPanel");
-  assert.ok(settingsAt > plan.indexOf('block(\n          "E"'), "Cài đặt Radar sau khối E");
+  const blockE = plan.indexOf('block(\n            "E"');
+  assert.ok(blockE > 0 && settingsAt > blockE, "Cài đặt Radar sau khối E");
   // Gập sẵn: không truyền open (RadarCollapsible mặc định đóng).
   const settings = read("src/components/ceo/radar/radar-settings.tsx");
   assert.match(settings, /<RadarCollapsible title=\{t\("title"\)\} aside=/);
