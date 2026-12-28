@@ -1524,9 +1524,8 @@
         "truocVat": "Trước VAT"
       },
       "clientsTab": {
-        "phuDeTab": "Danh mục khách theo kỳ: số khách, đóng góp doanh thu theo khách / PIC / Tier, mức tập trung, pipeline và khách có rủi ro.",
+        "phuDeTab": "Tiền gồm VAT · tổng doanh thu = Revenue Actual của tab Mục tiêu kinh doanh cùng kỳ · chỉ xem.",
         "dangTai": "Đang tải số liệu khách hàng…",
-        "gomVat": "Tiền gồm VAT · tổng doanh thu = Revenue Actual của tab Mục tiêu kinh doanh cùng kỳ",
         "kyLabel": "Kỳ {from} – {to}",
         "kyChuaToi": "Kỳ này chưa bắt đầu — các số đều bằng 0.",
         "chuaCoDuLieu": "Chưa có dữ liệu",
@@ -1535,24 +1534,21 @@
         "ghiChuLoiTien": "Không đọc được số tiền Tài chính lúc này — các ô tiền hiện «Chưa có dữ liệu».",
         "kpi": {
           "aria": "Chỉ số danh mục khách hàng",
-          "active": "Active",
-          "activeHint": "Khách đang ở trạng thái «Đang hoạt động» (tới hôm nay)",
+          "active": "Active clients",
+          "activeHint": "Khách «Đang hoạt động» / tổng khách",
           "khachMoi": "Khách mới",
           "khachMoiHint": "Hồ sơ khách tạo trong kỳ",
           "pipeline": "Pipeline",
-          "pipelineHint": "{count} Deal chưa Thắng / Thua · tới hôm nay · chưa tính trọng số",
+          "pipelineHint": "{count} cơ hội chưa Thắng / Thua · {lead} Lead · {qualified} Qualified · chưa tính trọng số",
           "top5": "Tập trung Top 5",
-          "top5Hint": "Doanh thu 5 khách lớn nhất ÷ tổng doanh thu kỳ",
+          "top5Hint": "Theo doanh thu ghi nhận · không tính «Chưa gắn khách»",
           "renewal": "Renewal",
           "churn": "Churn",
-          "chuaCoLuat": "Chưa có luật tính"
+          "chuaCoLuat": "Chưa có luật tính",
+          "activeValue": "{active} / {total}"
         },
         "charts": {
-          "tieuDe": "Đóng góp doanh thu",
-          "theoKhach": "Theo khách",
-          "theoPic": "Theo PIC",
-          "theoTier": "Theo Tier",
-          "phuDeTop": "Top 5 kèm %, phần còn lại gộp «Khác»",
+          "phuDeTop": "Top 5 / tổng portfolio · phần còn lại gộp «Khác»",
           "phuDeTier": "Tier theo luật của tab Mục tiêu kinh doanh",
           "khac": "Khác",
           "chuaGanKhach": "Chưa gắn khách",
@@ -1561,17 +1557,24 @@
           "tier": "Tier {tier}",
           "trong": "Kỳ này chưa có doanh thu.",
           "dongAria": "{label}: {pct}, {amount}",
-          "pipelineTieuDe": "Pipeline theo bước",
-          "pipelinePhuDe": "Gộp 4 pha của mọi space CRM · tới hôm nay · chưa tính trọng số",
-          "pipelineTrong": "Chưa có Deal nào.",
-          "soDeal": "{count} Deal",
+          "pipelineTieuDe": "Pipeline",
+          "pipelinePhuDe": "Số cơ hội theo giai đoạn · gộp 4 pha của mọi space CRM · chưa gán xác suất",
+          "pipelineTrong": "Chưa có cơ hội nào.",
           "pipelineAria": "{phase}: {count} Deal, {amount}",
           "phase": {
             "LEAD": "Lead",
             "QUALIFIED": "Qualified",
             "WON": "Won",
             "LOST": "Lost"
-          }
+          },
+          "tieuDe_client": "Doanh thu theo khách",
+          "tieuDe_pic": "Doanh thu theo PIC",
+          "tieuDe_tier": "Doanh thu theo Tier",
+          "chonNhom": "Xem doanh thu theo",
+          "nutKhach": "Khách",
+          "nutPic": "PIC",
+          "nutTier": "Tier",
+          "pipelineNguon": "Chưa tính dự báo có trọng số (weighted forecast) khi chưa duyệt xác suất."
         },
         "bangTieuDe": "Khách theo trạng thái",
         "moClients": "Mở trang Khách hàng",
@@ -1584,8 +1587,8 @@
         "chuaGanKhach": "Chưa gắn khách",
         "ghiChuDoanhThu": "Doanh thu gồm VAT theo kỳ, cùng nguồn Revenue Actual của tab Mục tiêu kinh doanh. Hóa đơn không gắn được khách nằm ở dòng «Chưa gắn khách».",
         "table": {
-          "tieuDe": "Danh sách khách",
-          "phuDe": "Bấm 1 dòng để mở hồ sơ CRM của khách",
+          "tieuDe": "Client portfolio",
+          "phuDe": "Tóm tắt khách hàng · nguồn CRM + Finance · bấm 1 dòng để mở hồ sơ CRM",
           "client": "Client",
           "brand": "Brand",
           "pic": "PIC",
@@ -1612,7 +1615,29 @@
             "overdue": "Nợ quá hạn",
             "expiring": "HĐ hết hạn trong 30 ngày",
             "paused": "Tạm hoãn"
+          },
+          "timKiem": "Tìm client, brand, PIC",
+          "riskLevel": {
+            "low": "Thấp",
+            "medium": "Vừa",
+            "high": "Cao"
           }
+        },
+        "hero": {
+          "eyebrow": "Tổng quan CEO · Client portfolio",
+          "tieuDe": "Danh mục khách hàng",
+          "moTa": "Tăng trưởng khách hàng, chất lượng doanh thu và rủi ro tập trung.",
+          "kyBaoCao": "Kỳ báo cáo",
+          "lamMoi": "Làm mới"
+        },
+        "banner": {
+          "eyebrow": "Portfolio health",
+          "top5": "Top 5 đóng góp {pct} doanh thu",
+          "kyChuaCoDoanhThu": "Kỳ này chưa có doanh thu",
+          "chuaCoDoanhThu": "Chưa có dữ liệu doanh thu",
+          "soKhach": "{count} khách trong danh mục",
+          "moTa": "Ưu tiên khách sắp hết hạn hợp đồng hoặc có biên lợi nhuận thấp. Tạo / sửa khách, Deal, hợp đồng làm trong CRM.",
+          "soRisk": "{count} khách đang có cờ Risk."
         }
       },
       "aiAlerts": {

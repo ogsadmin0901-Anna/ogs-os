@@ -143,6 +143,8 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     words: [
       "active", "pipeline", "top", "renewal", "churn", "deal", "lead", "qualified", "won", "lost", "client", "brand", "pic", "status", "tier",
       "revenue", "actual", "margin", "risk", "space", "crm",
+      // Chữ nguyên văn mockup Anna 28/12: "Client portfolio", "Portfolio health", "Active clients", "CEO", "Finance", "weighted forecast".
+      "portfolio", "health", "clients", "ceo", "finance", "weighted", "forecast",
     ],
   },
   // OGS-337: tên tab "CEO Radar" của CEO Command Center giữ đúng nguyên văn spec (tên khối OGS-303).

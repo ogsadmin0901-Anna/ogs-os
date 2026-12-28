@@ -20,7 +20,12 @@ import {
   filterClientRows,
   firstSpaceId,
   moneySourceOf,
+  barRatios,
+  marginRatioOf,
+  riskLevelOf,
   risksOf,
+  searchClientRows,
+  type ClientTableRow,
   type LegacyStatusItem,
   type PortfolioContractFact,
   type PortfolioCustomerFact,
@@ -363,6 +368,37 @@ test("Bảng 5 trạng thái giữ nguyên: đủ 5 dòng, «Chưa có trạng t
   const codec = customerListCodec({ showSales: false, picIds: new Set(), sourceIds: new Set(), statusIds: new Set(CATALOG.map((c) => c.id)) });
   assert.deepEqual(codec.parse(new URLSearchParams("st=st-active,st-sign")).status, ["st-active", "st-sign"]);
   assert.equal(clientStatusHref("CANCELLED", "s2", CATALOG), null);
+});
+
+// ---------- Giao diện theo mockup (Anna 28/12) ----------
+
+test("Mockup: pill Risk Thấp / Vừa / Cao theo lý do; Margin %; thanh ngang theo mục lớn nhất", () => {
+  assert.equal(riskLevelOf([]), "low");
+  assert.equal(riskLevelOf(["expiring"]), "medium");
+  assert.equal(riskLevelOf(["paused"]), "medium");
+  assert.equal(riskLevelOf(["overdue"]), "high");
+  assert.equal(riskLevelOf(["expiring", "paused"]), "high");
+  assert.equal(marginRatioOf(200, 50), 0.25);
+  assert.equal(marginRatioOf(200, -50), -0.25);
+  assert.equal(marginRatioOf(0, 0), null);
+  assert.equal(marginRatioOf(null, null), null);
+  assert.deepEqual(barRatios([500, 250, 0]), [1, 0.5, 0]);
+  assert.deepEqual(barRatios([]), []);
+  assert.deepEqual(barRatios([0, 0]), [0, 0]);
+});
+
+test("Mockup: ô «Tìm client, brand, PIC» khớp tên / mã / nhãn / PIC, bỏ dấu, không phân biệt hoa thường", () => {
+  const base = { spaceId: "s1", href: "", picId: null, status: "ACTIVE" as const, tier: null, revenue: null, margin: null, contractEnd: null, risks: [] };
+  const rows: ClientTableRow[] = [
+    { ...base, id: "a", name: "Công ty Đông Á", code: "DA01", brands: ["Sữa Tươi"], picName: "Lan" },
+    { ...base, id: "b", name: "Beta", code: null, brands: [], picName: "Đức Minh" },
+  ];
+  assert.deepEqual(searchClientRows(rows, "dong a").map((r) => r.id), ["a"]);
+  assert.deepEqual(searchClientRows(rows, "da01").map((r) => r.id), ["a"]);
+  assert.deepEqual(searchClientRows(rows, "sua").map((r) => r.id), ["a"]);
+  assert.deepEqual(searchClientRows(rows, "duc").map((r) => r.id), ["b"]);
+  assert.deepEqual(searchClientRows(rows, "  ").map((r) => r.id), ["a", "b"]);
+  assert.deepEqual(searchClientRows(rows, "zzz"), []);
 });
 
 // ---------- Nối dây ----------

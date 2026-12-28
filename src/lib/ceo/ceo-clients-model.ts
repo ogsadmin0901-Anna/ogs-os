@@ -266,6 +266,38 @@ export function risksOf(input: { status: string; contractEnd: Ymd | null; overdu
   return out;
 }
 
+export type RiskLevel = "low" | "medium" | "high";
+
+/**
+ * Mức Risk cho pill của bảng khách (mockup Anna 28/12: Thấp / Vừa / Cao). Không cờ → Thấp; 1 lý do không phải nợ quá hạn → Vừa; nợ quá hạn
+ * hoặc từ 2 lý do → Cao. Lý do cụ thể vẫn ghi dưới pill.
+ */
+export function riskLevelOf(risks: readonly ClientRisk[]): RiskLevel {
+  if (risks.length === 0) return "low";
+  if (risks.includes("overdue") || risks.length >= 2) return "high";
+  return "medium";
+}
+
+/** Margin % = margin ÷ doanh thu (doanh thu 0 / thiếu → null). */
+export function marginRatioOf(revenue: number | null, margin: number | null): number | null {
+  if (revenue === null || margin === null || revenue === 0) return null;
+  return margin / revenue;
+}
+
+/** Độ dài thanh ngang (0–1) theo mục lớn nhất — "Doanh thu theo khách" của mockup (mục đầu = 100%). */
+export function barRatios(values: readonly number[]): number[] {
+  const max = Math.max(0, ...values.map((v) => Math.abs(v)));
+  return values.map((v) => (max > 0 ? Math.abs(v) / max : 0));
+}
+
+/** Tìm nhanh trong bảng khách (ô "Tìm client, brand, PIC"): khớp tên / mã khách, nhãn, tên PIC — không phân biệt hoa thường / dấu. */
+export function searchClientRows(rows: readonly ClientTableRow[], q: string): ClientTableRow[] {
+  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
+  const needle = norm(q);
+  if (!needle) return [...rows];
+  return rows.filter((r) => [r.name, r.code ?? "", r.picName ?? "", ...r.brands].some((s) => norm(s).includes(needle)));
+}
+
 /**
  * Biểu đồ đóng góp: Top 5 mục (doanh thu lớn nhất) + «Khác» (phần còn lại, khi ≠ 0) + «Chưa gắn khách» (khi ≠ 0). Mục doanh thu 0 bỏ qua.
  * `fixedOrder` = giữ thứ tự đưa vào, không cắt Top 5 (biểu đồ Tier). Cộng các phần = `total`.

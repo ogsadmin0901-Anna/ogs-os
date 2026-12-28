@@ -1524,9 +1524,8 @@
         "truocVat": "Excl. VAT"
       },
       "clientsTab": {
-        "phuDeTab": "Client portfolio for the period: client counts, revenue contribution by client / PIC / Tier, concentration, pipeline and at-risk clients.",
+        "phuDeTab": "Amounts include VAT · total revenue = Revenue Actual on the Business goals tab for the same period · view only.",
         "dangTai": "Loading client figures…",
-        "gomVat": "Amounts include VAT · total revenue = Revenue Actual of the Business goals tab for the same period",
         "kyLabel": "Period {from} – {to}",
         "kyChuaToi": "This period has not started — all figures are 0.",
         "chuaCoDuLieu": "No data yet",
@@ -1535,24 +1534,21 @@
         "ghiChuLoiTien": "Finance amounts could not be read right now — amount cells show «No data yet».",
         "kpi": {
           "aria": "Client portfolio indicators",
-          "active": "Active",
-          "activeHint": "Clients currently in «Active» status (as of today)",
+          "active": "Active clients",
+          "activeHint": "Clients «Active» / all clients",
           "khachMoi": "New clients",
           "khachMoiHint": "Client profiles created in the period",
           "pipeline": "Pipeline",
-          "pipelineHint": "{count} deals not yet Won / Lost · as of today · not weighted",
+          "pipelineHint": "{count} open opportunities · {lead} Lead · {qualified} Qualified · unweighted",
           "top5": "Top 5 concentration",
-          "top5Hint": "Revenue of the 5 largest clients ÷ total revenue of the period",
+          "top5Hint": "By recognised revenue · excludes «Unassigned»",
           "renewal": "Renewal",
           "churn": "Churn",
-          "chuaCoLuat": "No calculation rule yet"
+          "chuaCoLuat": "No calculation rule yet",
+          "activeValue": "{active} / {total}"
         },
         "charts": {
-          "tieuDe": "Revenue contribution",
-          "theoKhach": "By client",
-          "theoPic": "By PIC",
-          "theoTier": "By Tier",
-          "phuDeTop": "Top 5 with %, the rest grouped as «Other»",
+          "phuDeTop": "Top 5 / whole portfolio · the rest grouped as «Other»",
           "phuDeTier": "Tier uses the Business goals tab rule",
           "khac": "Other",
           "chuaGanKhach": "Unassigned",
@@ -1561,17 +1557,24 @@
           "tier": "Tier {tier}",
           "trong": "No revenue in this period.",
           "dongAria": "{label}: {pct}, {amount}",
-          "pipelineTieuDe": "Pipeline by stage",
-          "pipelinePhuDe": "4 phases across all CRM spaces · as of today · not weighted",
-          "pipelineTrong": "No deals yet.",
-          "soDeal": "{count} deals",
+          "pipelineTieuDe": "Pipeline",
+          "pipelinePhuDe": "Opportunities by stage · 4 phases across all CRM spaces · no probabilities",
+          "pipelineTrong": "No opportunities yet.",
           "pipelineAria": "{phase}: {count} deals, {amount}",
           "phase": {
             "LEAD": "Lead",
             "QUALIFIED": "Qualified",
             "WON": "Won",
             "LOST": "Lost"
-          }
+          },
+          "tieuDe_client": "Revenue by client",
+          "tieuDe_pic": "Revenue by PIC",
+          "tieuDe_tier": "Revenue by Tier",
+          "chonNhom": "View revenue by",
+          "nutKhach": "Client",
+          "nutPic": "PIC",
+          "nutTier": "Tier",
+          "pipelineNguon": "Weighted forecast is not calculated until probabilities are approved."
         },
         "bangTieuDe": "Clients by status",
         "moClients": "Open Clients page",
@@ -1584,8 +1587,8 @@
         "chuaGanKhach": "Unassigned",
         "ghiChuDoanhThu": "Revenue includes VAT for the period, same source as Revenue Actual of the Business goals tab. Invoices not linked to a client are in the «Unassigned» row.",
         "table": {
-          "tieuDe": "Client list",
-          "phuDe": "Click a row to open the client's CRM profile",
+          "tieuDe": "Client portfolio",
+          "phuDe": "Client summary · from CRM + Finance · click a row to open the CRM profile",
           "client": "Client",
           "brand": "Brand",
           "pic": "PIC",
@@ -1612,7 +1615,29 @@
             "overdue": "Overdue debt",
             "expiring": "Contract ends within 30 days",
             "paused": "On hold"
+          },
+          "timKiem": "Search client, brand, PIC",
+          "riskLevel": {
+            "low": "Low",
+            "medium": "Medium",
+            "high": "High"
           }
+        },
+        "hero": {
+          "eyebrow": "CEO overview · Client portfolio",
+          "tieuDe": "Client portfolio",
+          "moTa": "Client growth, revenue quality and concentration risk.",
+          "kyBaoCao": "Reporting period",
+          "lamMoi": "Refresh"
+        },
+        "banner": {
+          "eyebrow": "Portfolio health",
+          "top5": "Top 5 contribute {pct} of revenue",
+          "kyChuaCoDoanhThu": "No revenue in this period yet",
+          "chuaCoDoanhThu": "No revenue data",
+          "soKhach": "{count} clients in the portfolio",
+          "moTa": "Prioritise clients with contracts about to expire or low margins. Create / edit clients, deals and contracts in CRM.",
+          "soRisk": "{count} clients flagged at risk."
         }
       },
       "aiAlerts": {
