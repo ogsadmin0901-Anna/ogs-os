@@ -1,5 +1,6 @@
 import "server-only";
 import { getTranslations } from "next-intl/server";
+import { normalizeLocale } from "@/i18n/locale";
 import { db } from "@/lib/db";
 import { getSpaces } from "@/actions/spaces";
 import { isHiddenSpaceType } from "@/lib/space-types";
@@ -61,12 +62,14 @@ export async function loadMe(userId: string): Promise<MePayload | null> {
     },
   });
   if (!user) return null;
+  // OGS-373: cùng ngôn ngữ đã lưu trong hồ sơ như giao diện web (giá trị lạ → VI).
+  const locale = normalizeLocale(user.locale);
   const spaces = (await getSpaces().catch(() => []))
     .filter((s) => !isHiddenSpaceType(s.type))
     .map((s) => ({ id: s.id, name: s.name, type: s.type, key: s.key }));
   const [nav, tTabs] = await Promise.all([
-    loadShellNav(user.id, spaces, user.locale),
-    getTranslations({ locale: user.locale, namespace: "components.os.mobileTabBar.tabs" }),
+    loadShellNav(user.id, spaces, locale),
+    getTranslations({ locale, namespace: "components.os.mobileTabBar.tabs" }),
   ]);
   return {
     user: {
@@ -79,7 +82,7 @@ export async function loadMe(userId: string): Promise<MePayload | null> {
       title: user.jobTitle,
       employmentStatus: user.employee?.status ?? null,
       accountStatus: user.locked ? "locked" : "active",
-      lang: user.locale,
+      lang: locale,
     },
     role: nav.v63Role,
     permissions: nav.permissions,
