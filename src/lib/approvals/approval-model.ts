@@ -15,12 +15,25 @@ import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 // ngân sách Đã trình, việc FIN / People chờ cấp CEO (+ việc chờ cấp CEO mà mình là Người duyệt đã chọn). Manager (nhóm vai trò manager
 // của OGS-174) — trong team mình: báo giá Chờ quản lý rà, kế hoạch / ngân sách Nháp (chờ Duyệt để trình), việc chờ cấp 1 mà mình là
 // Người duyệt. Vai khác → 403.
+//
+// OGS-323 — thêm loại dòng "Duyệt code" (kind "code"): việc đang chờ duyệt code (nhãn ai:cho-duyet-code) mà người xem là NGƯỜI CHỊU
+// TRÁCH NHIỆM duyệt (codeReviewResponsible — đúng 1 người / việc, người đang nhận chuông "Chờ bạn duyệt code"; KHÔNG luật mới, admin không
+// tự thấy mọi PR). Nguồn chung: listMyPendingReviews(session, { includeCodeReview }) (approval-server.ts) — nút / chip "Chờ tôi duyệt" gọi
+// có Duyệt code, khối "Chờ CEO duyệt" + cảnh báo CEO gọi như cũ (listMyApprovals — không có Duyệt code). Dòng Duyệt code không có Duyệt /
+// Trả sửa trên danh sách (phải mở việc xem thay đổi): chỉ link PR + Mở việc. Ai có ít nhất 1 dòng thì thấy nút (approvalsEntryVisible).
+// OGS-318 (Anna 28/12): thẻ Duyệt mã trong Hộp xử lý có nút Duyệt mã + Trả sửa ngay trên thẻ (cạnh Xem PR) — gọi ĐÚNG luồng duyệt code
+// sẵn có (actions/code-review.ts approveCode / requestCodeChanges: ai bấm được, bước kế, gộp vào develop do đó quyết). Trả sửa = góp ý
+// cho Agent Dev, lý do bắt buộc. Sau Duyệt mã, màn theo dõi kết quả gộp (codeMergeOutcome) để báo lỗi khi PR xung đột.
 
 // ---------- Loại mục ----------
 
-/** Thứ tự nhóm trong danh sách: Báo giá · Phụ lục · Kế hoạch · Ngân sách · Việc. */
-export const APPROVAL_KINDS = ["quote", "annex", "plan", "budget", "task"] as const;
+/** Thứ tự nhóm trong danh sách: Báo giá · Phụ lục · Kế hoạch · Ngân sách · Việc · Duyệt code (OGS-323). */
+export const APPROVAL_KINDS = ["quote", "annex", "plan", "budget", "task", "code"] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
+
+/** Loại duyệt của 1 dòng (OGS-323 spec mục 6): Duyệt code (PR của Agent AI) / Duyệt kết quả (mọi nguồn còn lại). */
+export type ReviewKind = "code_review" | "result_review";
+export const reviewKindOf = (kind: ApprovalKind): ReviewKind => (kind === "code" ? "code_review" : "result_review");
 
 export const isApprovalKind = (v: unknown): v is ApprovalKind => typeof v === "string" && (APPROVAL_KINDS as readonly string[]).includes(v);
 
@@ -133,7 +146,101 @@ export function taskWaitsFor(viewer: ApprovalViewer, task: TaskWaitFacts): boole
  * Manager sửa thẳng ở Nháp. Các bước khác: có.
  */
 export function canRequestChangesAt(viewer: Pick<ApprovalViewer, "kind">, kind: ApprovalKind): boolean {
+  if (kind === "code") return true;
   return !(viewer.kind === "manager" && (kind === "plan" || kind === "budget"));
+}
+
+// ---------- Duyệt code (OGS-323) ----------
+
+/** 1 việc đang chờ duyệt code (nguồn: tab AI cần tôi — waiting-load.ts) + người chịu trách nhiệm duyệt + PR (bình luận Dev gửi PR cuối). */
+export interface CodeReviewSource {
+  /** Khoá dòng của tab AI cần tôi: "w:<id việc>" / "s:<id subtask>". */
+  key: string;
+  code: string;
+  title: string;
+  spaceName: string;
+  href: string;
+  /** Vào bước chờ duyệt code lúc nào. */
+  since: Date;
+  /** codeReviewResponsible của việc — null = không có ai (không hiện cho ai). */
+  responsibleId: string | null;
+  prs: readonly { repo: string; url: string }[];
+}
+
+/** id dòng Duyệt code: "code:w-<id>" / "code:s-<id>" (id gốc chỉ nhận chữ, số, "_", "-"). Khoá sai dạng → null. */
+export function codeReviewItemId(key: string): string | null {
+  const m = /^([ws]):([A-Za-z0-9_-]+)$/.exec(key);
+  return m ? approvalItemId("code", `${m[1]}-${m[2]}`) : null;
+}
+
+/**
+ * Dòng "Duyệt code" của người xem: chỉ việc mà người xem là người chịu trách nhiệm duyệt (đúng 1 người / việc — người khác, kể cả admin,
+ * không thấy). Việc do Agent AI làm vẫn vào (khác Duyệt kết quả). Chưa có link PR → vẫn hiện, prUrl null.
+ */
+export function codeReviewItemsFor(viewerId: string, sources: readonly CodeReviewSource[]): ApprovalItem[] {
+  const out: ApprovalItem[] = [];
+  for (const s of sources) {
+    if (!s.responsibleId || s.responsibleId !== viewerId) continue;
+    const id = codeReviewItemId(s.key);
+    if (!id) continue;
+    out.push({
+      id,
+      kind: "code",
+      reviewKind: "code_review",
+      title: s.title,
+      code: s.code,
+      context: s.spaceName,
+      level: null,
+      submittedBy: null,
+      submittedAt: s.since.toISOString(),
+      href: s.href,
+      canRequestChanges: true,
+      prUrl: s.prs[0]?.url ?? null,
+      prLinks: s.prs.map((p) => ({ repo: p.repo, url: p.url })),
+    });
+  }
+  return out;
+}
+
+/** Việc / việc con của id gốc dòng Duyệt code ("w-<id>" / "s-<id>") — đầu vào của approveCode / requestCodeChanges. Sai dạng → null. */
+export function codeReviewTargetOf(sourceId: string): { workItemId: string } | { subtaskId: string } | null {
+  const m = /^([ws])-([A-Za-z0-9_-]+)$/.exec(sourceId);
+  if (!m) return null;
+  return m[1] === "w" ? { workItemId: m[2] } : { subtaskId: m[2] };
+}
+
+/** Khoá dòng tab "AI cần tôi xử lý" (nhóm chờ duyệt mã) của 1 dòng Duyệt code: "code:w-<id>" → "codeReview:w:<id>". Không phải → null. */
+export function codeReviewAiKeyOf(itemId: string): string | null {
+  const parsed = parseApprovalItemId(itemId);
+  if (!parsed || parsed.kind !== "code") return null;
+  const m = /^([ws])-(.+)$/.exec(parsed.sourceId);
+  return m ? `codeReview:${m[1]}:${m[2]}` : null;
+}
+
+/** Kết quả gộp sau khi bấm Duyệt mã: còn đang gộp · đã gộp (Xong) · PR xung đột (bộ chạy trả về Dev) · đã sang bước khác. */
+export type CodeMergeOutcome = "merging" | "merged" | "conflict" | "moved";
+
+/**
+ * Từ khối Duyệt code mới nhất của việc (getCodeReview — null = không còn ở bước có khối): gộp hỏng → conflict; ai:dang-gop → merging;
+ * ai:xong → merged; còn chờ duyệt (vừa duyệt mà chưa đổi — hiếm) → merging; null → moved (quy trình sang bước người / agent sau duyệt).
+ */
+export function codeMergeOutcome(view: { state: string; mergeConflict: unknown } | null): CodeMergeOutcome {
+  if (!view) return "moved";
+  if (view.mergeConflict) return "conflict";
+  if (view.state === "ai:xong") return "merged";
+  return "merging";
+}
+
+/** Theo dõi kết quả gộp tối đa bao lâu sau Duyệt mã (bộ chạy gộp theo lượt) — quá hạn thì báo "xem kết quả trong việc". */
+export const MERGE_TRACK_MAX_MS = 4 * 60_000;
+export const MERGE_TRACK_POLL_MS = 6_000;
+
+/**
+ * Nút / chip "Chờ tôi duyệt" có hiện không (spec mục 8): CEO / Quản trị / Manager luôn thấy (0 vẫn hiện); người khác thấy khi có ít nhất 1
+ * dòng — hoặc đang mở danh sách (duyệt xong dòng cuối không làm bảng / chip đang xem biến mất ngay).
+ */
+export function approvalsEntryVisible(f: { canApprove: boolean; count: number | null; active: boolean }): boolean {
+  return f.canApprove || f.active || (f.count ?? 0) > 0;
 }
 
 // ---------- Dòng trả về + nhóm + đếm ----------
@@ -147,20 +254,26 @@ export interface ApprovalItem {
   /** "<loại>:<id gốc>". */
   id: string;
   kind: ApprovalKind;
+  /** Duyệt code / Duyệt kết quả (= reviewKindOf(kind)). */
+  reviewKind: ReviewKind;
   title: string;
   /** Mã ngắn (việc: mã việc; báo giá: "v<n>"; phụ lục: số phụ lục; kế hoạch / ngân sách: kỳ). */
   code: string | null;
   /** Ngữ cảnh 1 dòng (khách · nhãn, space…). */
   context: string | null;
-  /** 1 = bước Manager (việc: cấp 1), 2 = bước CEO (việc: cấp CEO). */
-  level: ApprovalLevel;
+  /** 1 = bước Manager (việc: cấp 1), 2 = bước CEO (việc: cấp CEO). Duyệt code: null (không theo cấp). */
+  level: ApprovalLevel | null;
   submittedBy: ApprovalPerson | null;
   /** ISO, null = không rõ. */
   submittedAt: string | null;
   /** Link mở chi tiết ở màn gốc. */
   href: string | null;
-  /** Bước này có Trả sửa không (canRequestChangesAt). */
+  /** Bước này có Trả sửa không (canRequestChangesAt). Duyệt code: có (góp ý cho Agent Dev). */
   canRequestChanges: boolean;
+  /** Link PR đầu tiên — chỉ dòng Duyệt code, null = chưa có link PR (ẩn link). */
+  prUrl: string | null;
+  /** Mọi PR của lần Dev gửi cuối (việc nhiều repo); dòng Duyệt kết quả: []. */
+  prLinks: { repo: string; url: string }[];
 }
 
 const kindOrder = (k: ApprovalKind) => APPROVAL_KINDS.indexOf(k);

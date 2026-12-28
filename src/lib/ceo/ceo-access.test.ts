@@ -1,65 +1,135 @@
 // node:test — chạy: npx tsx --test src/lib/ceo/ceo-access.test.ts
-// Kiểm quyền Tổng quan CEO (OGS-36): quyền mới có trong catalog, menu ẩn khi không có quyền, /ceo trả 403 (OGS-188) TRƯỚC khi đọc dữ liệu,
-// /ceo/list chỉ chuyển hướng (OGS-190), số tiền cần thêm finance.view (OGS-190).
+// Quyền CEO Command Center (OGS-36 → OGS-188 → OGS-337, Anna chốt 28/12): cả 7 tab của /ceo CHỈ CEO V6.3 có khoá ceo.radar (luật CEO Radar)
+// — trang trả 403 TRƯỚC khi đọc dữ liệu, API / action riêng của trang chặn, mục menu "Tổng quan CEO" ẩn với người khác (kể cả Admin).
+// API dùng chung với trang khác (báo cáo OT) và /ceo/process-templates giữ quyền cũ. Số tiền vẫn cần thêm finance.view (OGS-190).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { PERMISSIONS, PERMISSION_MODULES, DEFAULT_ROLE_GRANTS, V63_ROLE_GRANTS } from "@/lib/rbac/catalog";
-import { BUILTIN_MENU, defaultLayout, resolveMenu } from "@/lib/menu/menu-layout";
-import { CEO_PAGE_PERMISSIONS, CEO_PERMISSION, CEO_PATH } from "@/lib/ceo/ceo-overview-model";
+import { PERMISSIONS, PERMISSION_MODULES, DEFAULT_ROLE_GRANTS, EXPLICIT_ONLY_PERMISSIONS } from "@/lib/rbac/catalog";
+import { BUILTIN_MENU, CEO_RADAR_VIEWER_PERM, defaultLayout, resolveMenu } from "@/lib/menu/menu-layout";
+import { CEO_LEGACY_PERMISSIONS, CEO_PERMISSION, CEO_PATH } from "@/lib/ceo/ceo-overview-model";
+import { V63_NAV, v63Menu } from "@/lib/app-shell/v63-nav-model";
+import { visibleAppNav, type AppNavAccess } from "@/lib/app-shell/app-nav-model";
 
 const root = process.cwd();
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
+const noComments = (src: string) => src.replace(/\/\/[^\n]*/g, "");
 
-test("quyền 'Xem Tổng quan CEO' có trong catalog, mặc định CHỈ vai trò CEO có (OGS-87; admin bypass), vai trò thường không có", () => {
+test("quyền 'Xem Tổng quan CEO' vẫn có trong catalog (dùng chung Goals / Dự án), mặc định chỉ vai trò CEO; khoá ceo.radar là quyền chỉ gán", () => {
   const perm = PERMISSIONS.find((p) => p.key === CEO_PERMISSION);
   assert.ok(perm);
   assert.ok(PERMISSION_MODULES.some((m) => m.key === perm.module));
   const holders = Object.entries(DEFAULT_ROLE_GRANTS)
     .filter(([, grants]) => (grants as readonly string[]).includes(CEO_PERMISSION))
     .map(([role]) => role);
-  // OGS-166: vai trò CEO của V6.3 (v63_ceo) cũng có — cùng người CEO, gán theo cột Vai trò V6.3.
   assert.deepEqual(holders, ["ceo", "v63_ceo"]);
+  // Khoá của CEO Command Center: chỉ vai V6.3 CEO có sẵn; Admin không tự có (quyền chỉ gán).
+  assert.ok(EXPLICIT_ONLY_PERMISSIONS.has("ceo.radar"));
+  const radarHolders = Object.entries(DEFAULT_ROLE_GRANTS)
+    .filter(([, grants]) => (grants as readonly string[]).includes("ceo.radar"))
+    .map(([role]) => role);
+  assert.deepEqual(radarHolders, ["v63_ceo"]);
 });
 
-test("menu Tổng quan CEO: có quyền mới thấy, không có quyền thì ẩn", () => {
+test("OGS-337 AC3: menu cũ — mục Tổng quan CEO theo cổng riêng CEO_RADAR_VIEWER_PERM (không theo ceo.view); layout tính bằng luật CEO Radar", () => {
   const item = BUILTIN_MENU.find((b) => b.key === "ceo");
   assert.equal(item?.href, CEO_PATH);
-  assert.equal(item?.perm, CEO_PERMISSION);
+  assert.equal(item?.perm, CEO_RADAR_VIEWER_PERM);
   const hrefs = (canSee: (p: string) => boolean) => resolveMenu(defaultLayout(), canSee).flatMap((s) => s.items.map((i) => i.href));
-  assert.ok(hrefs((p) => p === CEO_PERMISSION).includes(CEO_PATH));
-  assert.equal(hrefs(() => false).includes(CEO_PATH), false);
+  assert.ok(hrefs((p) => p === CEO_RADAR_VIEWER_PERM).includes(CEO_PATH));
+  // Có ceo.view / ceo.overview mà không phải CEO V6.3 → không thấy.
+  assert.equal(hrefs((p) => p === CEO_PERMISSION || p === "ceo.overview").includes(CEO_PATH), false);
+  const layout = read("src/app/(dashboard)/layout.tsx");
+  assert.match(layout, /perm === CEO_RADAR_VIEWER_PERM\s*\?\s*shellNav\.ceoRadarViewer/);
+  const shell = read("src/lib/app-shell/shell-nav-server.ts");
+  assert.match(shell, /canUseCeoRadarUser\(userId\)/);
+  assert.match(shell, /ceoView: ceoRadarViewer,/);
 });
 
-test("OGS-190: /ceo/list chỉ chuyển về tab Điều hành (không nạp dữ liệu); /ceo tự kiểm quyền", () => {
-  const src = read("src/app/(dashboard)/ceo/list/page.tsx");
-  assert.match(src, /redirect\(CEO_OPS_PATH\)/);
-  assert.doesNotMatch(src, /db\.|load[A-Z]/);
+test("OGS-337 AC3: menu V6.3 — mục Tổng quan CEO chỉ hiện khi là CEO V6.3 có khoá ceo.radar (Admin / quyền cấp tay không thấy)", () => {
+  assert.equal(V63_NAV["ceo-overview"].ceoRadarViewer, true);
+  assert.deepEqual(V63_NAV["ceo-overview"].anyOf, []);
+  const all = () => true;
+  const keys = (ctx: { ceoRadarViewer?: boolean }) => v63Menu("ceo", all, {}, ctx).map((i) => i.key);
+  assert.ok(keys({ ceoRadarViewer: true }).includes("ceo-overview"));
+  assert.equal(keys({}).includes("ceo-overview"), false);
+  // Menu cũ (người không có vai V6.3): mục 03 theo cờ ceoView = luật CEO Radar.
+  const access: AppNavAccess = { ceoView: false, financeView: true, commerceView: true, companyHubView: true, projectsView: true, dataHubView: false, hrView: true };
+  assert.equal(visibleAppNav(access).some((i) => i.key === "ceo"), false);
+  assert.ok(visibleAppNav({ ...access, ceoView: true }).some((i) => i.key === "ceo"));
 });
 
-test("OGS-188 AC6: /ceo (mọi tab) — dòng đầu trả 403 thật khi thiếu ceo.overview lẫn ceo.view, trước khi đọc tab / nạp dữ liệu", () => {
-  assert.deepEqual([...CEO_PAGE_PERMISSIONS], ["ceo.overview", "ceo.view"]);
+test("OGS-337 AC3: /ceo (mọi tab) — dòng đầu chặn 403 khi không phải CEO V6.3 có khoá ceo.radar, trước khi đọc tab / nạp dữ liệu", () => {
   const src = read("src/app/(dashboard)/ceo/page.tsx");
   const body = src.slice(src.indexOf("export default async function"));
-  const firstStmt = body.split("\n")[1].trim();
-  assert.equal(firstStmt, "const session = await requirePermissionOrForbidden(...CEO_PAGE_PERMISSIONS);");
-  assert.doesNotMatch(src, /CeoNoAccess|ceoPageAccess/);
-  // 4 vai trò V6.3 không phải CEO không có quyền nào trong 2 quyền → 403.
-  for (const role of ["v63_mgr", "v63_staff", "v63_fin", "v63_ppl"] as const) {
-    assert.equal(V63_ROLE_GRANTS[role].some((p) => (CEO_PAGE_PERMISSIONS as readonly string[]).includes(p)), false, role);
-  }
-  assert.ok(V63_ROLE_GRANTS.v63_ceo.includes("ceo.overview"));
+  const lines = body.split("\n").map((l) => l.trim());
+  assert.equal(lines[1], "const session = await requireAuth();");
+  assert.equal(lines[2], "if (!(await canUseCeoRadar(session))) forbidden();");
+  assert.doesNotMatch(noComments(src), /requirePermissionOrForbidden|CEO_PAGE_PERMISSIONS|ceo\.overview|"ceo\.view"/);
+  // Luật dùng chung = luật CEO Radar (CEO V6.3 + khoá ceo.radar; bot không qua).
+  const access = read("src/lib/ceo/ceo-access-server.ts");
+  assert.match(access, /radarAccessAllowed\(\{ systemCeo, hasRadarKey \}\)/);
+  assert.match(access, /session\.user\.role === "SYSTEM"/);
 });
 
-test("OGS-190 AC6: số tiền của tab Điều hành / Client Overview chỉ đọc khi có finance.view", () => {
+test("OGS-337 AC3: API / action riêng của trang /ceo cùng luật CEO Radar (tab AI, tab Hiệu suất, Radar, nút Quay lại)", () => {
+  const alerts = read("src/lib/ceo/ceo-alerts-server.ts");
+  assert.match(alerts, /export async function canUseCeoAlerts\(session: AuthSession\): Promise<boolean> \{\n  return canUseCeoRadar\(session\);\n\}/);
+  for (const route of ["src/app/api/v1/ceo-alerts/route.ts", "src/app/api/v1/ceo-alerts/thresholds/route.ts", "src/app/api/v1/ceo-alerts/seen/route.ts"]) {
+    assert.match(read(route), /if \(!\(await canUseCeoAlerts\(session\)\)\) throw new ApiV1Error\(403/, route);
+  }
+  assert.match(read("src/actions/ceo-alerts.ts"), /requireCeoAlertsUser\(\)/);
+  const tasks = read("src/lib/ceo/ceo-tasks-server.ts");
+  assert.match(tasks, /if \(!\(await canUseCeoRadar\(session\)\)\) throw new ActionError\(CEO_DENIED\);/);
+  assert.match(read("src/actions/ceo-tasks.ts"), /await requireCeoTasksViewer\(\)/);
+  // Không chỗ nào của trang / API riêng còn mở bằng quyền cũ.
+  for (const file of ["src/lib/ceo/ceo-alerts-server.ts", "src/lib/ceo/ceo-tasks-server.ts", "src/app/(dashboard)/ceo/page.tsx"]) {
+    assert.doesNotMatch(noComments(read(file)), /hasAnyPermission|CEO_LEGACY_PERMISSIONS/, file);
+  }
+  // Nút Quay lại: /ceo, /ceo/list theo luật CEO Radar; trang con khác giữ quyền cũ.
+  const back = read("src/actions/back-nav.ts");
+  assert.match(back, /if \(!\(await canUseCeoRadarUser\(userId\)\)\) continue;/);
+  assert.deepEqual([...CEO_LEGACY_PERMISSIONS], ["ceo.overview", "ceo.view"]);
+});
+
+test("OGS-337: /ceo/process-templates giữ quyền cũ; API báo cáo OT dùng chung giữ quyền cũ (vai People vẫn xem ở Chấm công & OT — AC6)", () => {
+  const tpl = read("src/app/(dashboard)/ceo/process-templates/page.tsx");
+  assert.match(tpl, /if \(!canViewOpsTemplate\(await opsActorOf\(session\)\)\) forbidden\(\);/);
+  assert.doesNotMatch(tpl, /canUseCeoRadar/);
+  for (const route of ["src/app/api/v1/attendance/ot/report/route.ts", "src/app/api/v1/attendance/ot/report/export/route.ts"]) {
+    assert.doesNotMatch(read(route), /canUseCeoRadar|ceo-access-server/, route);
+  }
+});
+
+test("OGS-190 AC6: số tiền của tab Dòng tiền & Công nợ / Danh mục khách hàng chỉ đọc khi có finance.view", () => {
   const src = read("src/app/(dashboard)/ceo/page.tsx");
   assert.match(src, /const finance = await financeViewerOf\(session\.user\.id\);/);
-  assert.match(src, /finance\.canView \? loadOpsFacts\(q\) : Promise\.resolve\(null\)/);
+  assert.match(src, /finance\.canView \? await loadOpsFacts\(q\) : null/);
   assert.match(src, /loadClientOverview\(session, today, finance\.canView\)/);
   // Kiểm quyền khung (403) đứng trước mọi lần nạp dữ liệu.
-  const gate = src.indexOf("await requirePermissionOrForbidden(...CEO_PAGE_PERMISSIONS)");
-  for (const load of ["loadOpsFacts(", "loadCeoApprovals(", "loadClientOverview(", "financeViewerOf("]) {
+  const gate = src.indexOf("if (!(await canUseCeoRadar(session))) forbidden();");
+  for (const load of ["loadOpsFacts(", "loadCeoApprovals(", "loadClientOverview(", "financeViewerOf(", "loadOtDepartmentOptions("]) {
     assert.ok(src.indexOf(load) > gate && gate > 0, `${load} phải sau cổng quyền`);
   }
+});
+
+test("OGS-337 AC5: hộp Chờ CEO duyệt dùng chung — nạp 1 lần ở trang, hiện ở khung đầu của mọi tab, badge = số mục trong hộp", () => {
+  const page = read("src/app/(dashboard)/ceo/page.tsx");
+  assert.match(page, /loadCeoApprovals\(session\)/);
+  // Mọi nhánh tab đều vẽ khung chung (CeoHeader có shell) — tab AI / Hiệu suất truyền shell vào component riêng.
+  const headers = page.match(/<CeoHeader [^>]*shell=\{shell\} \/>/g) ?? [];
+  // OGS-338: thêm nhánh tab Mục tiêu kinh doanh (5 khối A–E).
+  assert.equal(headers.length, 6);
+  assert.match(page, /<CeoAiTab session=\{session\} locale=\{locale\} shell=\{shell\} \/>/);
+  assert.match(page, /<CeoTasksTab [^>]*shell=\{shell\} \/>/);
+  assert.match(read("src/components/ceo/ceo-ai-tab.tsx"), /<CeoHeader [^>]*shell=\{shell\} \/>/);
+  assert.match(read("src/components/ceo/ceo-tasks-tab.tsx"), /<CeoHeader [^>]*shell=\{shell\} \/>/);
+  const ui = read("src/components/ceo/ceo-ui.tsx");
+  assert.match(ui, /<CeoApprovalsBox data=\{shell\.approvals\}/);
+  const box = read("src/components/ceo/ceo-approvals-box.tsx");
+  assert.match(box, /const count = data\?\.count \?\? 0;/);
+  assert.match(box, /data\.items\.map/);
+  // Khối cũ trong tab Dòng tiền đã bỏ (không hiện 2 lần).
+  assert.doesNotMatch(read("src/components/ceo/ceo-ops-view.tsx"), /function Approvals|data\.approvals|approvals:/);
 });

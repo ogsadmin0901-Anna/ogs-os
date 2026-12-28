@@ -53,7 +53,7 @@ import { privateAssigneeBlocked } from "@/lib/private-work-model";
 import { EpicGoalPicker } from "@/components/goals/link-epic-dialog";
 import { DealCampaignsLine } from "@/components/crm/campaign/deal-campaigns-line";
 import { DEAL_LEAD_FIELD_KEYS, useDealLeadFields } from "@/components/crm/deal-lead-fields";
-import { WorkItemActionsMenu } from "@/components/spaces/work-item-actions-menu";
+import { WorkItemActionsMenu, WorkItemCopyLinkButton } from "@/components/spaces/work-item-actions-menu";
 import { useSpaceCanOn } from "@/components/spaces/space-permissions-context";
 import { IntakeLozenge, useWorkItemIntakeDecision, WorkItemIntakeBar, type WorkItemIntakeController } from "@/components/spaces/intake/work-item-intake-bar";
 import { isIntakeDecision, isWorkItemIntake, type WorkItemIntake } from "@/lib/intake";
@@ -76,7 +76,6 @@ import { TaskSubmitButton } from "@/components/task-review/task-submit-button";
 import { TaskResultForm } from "@/components/task-review/task-result-form";
 import { reviewStatusOptions, usesTaskReview } from "@/lib/task-review-model";
 import type { WorkItemStatus } from "@prisma/client";
-import { legacyCode } from "@/lib/work-item-task-code";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { TaskExtraSection, type TaskExtraValues } from "@/components/spaces/task-fields/task-extra-section";
 import { WorkReminderRow } from "@/components/spaces/task-fields/work-reminder-row";
@@ -93,6 +92,7 @@ import type { WorkItemCompactContext } from "@/actions/work-items";
 import { HrFinFieldsSection } from "@/components/hr-fin/hr-fin-fields-section";
 import { SensitiveNumberWarning } from "@/components/hr-fin/sensitive-number-warning";
 import { isHrFinSpaceType, workStatusNamespace } from "@/lib/hr-fin/hr-fin-model";
+import { RolloverBadge } from "@/components/task-row/rollover-badge";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
 interface WorkItemType { id: string; name: string; icon: string; color: string }
@@ -111,6 +111,8 @@ interface Story extends TaskExtraValues {
   /** Mô tả rủi ro (EXC-1786) — null = chưa ghi (việc cũ gắn cờ từ bản 1). */
   riskNote?: string | null;
   deadline: Date | string | null;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm (startDate) — nhãn "dời N lần" cạnh ô Ngày làm khi ≥ 1. */
+  rolloverCount?: number;
   /** OGS-311: "Đang chờ" (getWorkItem) — thiếu = không chờ. */
   waitingForUserId?: string | null;
   waitingForName?: string | null;
@@ -154,6 +156,7 @@ interface Story extends TaskExtraValues {
   children?: {
     id: string; title: string; status: string; priority: string; points: number;
     taskNumber: number | null;
+    taskCode?: string | null;
     assignee: { id: string; name: string; avatarUrl?: string | null } | null;
     workItemType: { id: string; name: string; icon: string; color: string } | null;
   }[];
@@ -197,7 +200,6 @@ interface Props {
 }
 
 export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprints = [], releases = [], stages = [], customers = [], spaceId, spaceKey = "", fieldLayout: fieldLayoutProp, projectEditor = false, onOpenItem, onOpenSubtask, onDeleted, onRiskFlagChange, onCompactChange }: Props) {
-  const tlLibText = useTranslations("common.libText");
   const locale = useAppLocale();
   // OGS-148: space HR & FIN đổi tên hiển thị trạng thái (Hoàn thành, Tạm hoãn) — enum giữ nguyên.
   const tlWorkStatus = useTranslations(workStatusNamespace(item.compactContext?.spaceType));
@@ -225,6 +227,13 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   });
   const inDelivery = intakeCtl.intake === "ACCEPTED";
   const [status, setStatus] = useState(item.status);
+  // OGS-314: máy chủ trả trạng thái mới (router.refresh khi việc đổi ở máy khác / quay lại tab) → ô Trạng thái theo (mẫu "adjust state on
+  // prop change" — chỉ khi trạng thái của máy chủ đổi, không đè lựa chọn đang lưu).
+  const [serverStatus, setServerStatus] = useState(item.status);
+  if (serverStatus !== item.status) {
+    setServerStatus(item.status);
+    setStatus(item.status);
+  }
   const [reporterId, setReporterId] = useState(item.reporter?.id ?? "");
   const [releaseId, setReleaseId] = useState(item.release?.id ?? "");
 
@@ -544,19 +553,18 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
 
       {/* === Hero (flat, no card) === */}
       <div className="space-y-2.5 pb-1">
-        {/* OGS-262: điện thoại — chip (mã, mã cũ, trạng thái, giai đoạn AI, độ ưu tiên) 1 hàng cuộn ngang, không xuống dòng; "Mở trang" và "…"
+        {/* OGS-262: điện thoại — chip (mã, trạng thái, giai đoạn AI, độ ưu tiên) 1 hàng cuộn ngang, không xuống dòng; "Mở trang" và "…"
             đứng riêng ở góc phải trên. Máy tính: chip vẫn xuống dòng khi hẹp (khung bên cạnh), nút ở góc phải như cũ. */}
         <div className="flex items-start gap-2">
           <div data-wi-chips
             className="os-no-scrollbar flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-2 max-md:flex-nowrap max-md:overflow-x-auto max-md:overflow-y-hidden max-md:overscroll-x-contain max-md:touch-pan-x max-md:whitespace-nowrap max-md:[&>*]:shrink-0">
           <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-50 px-2 py-1 ring-1 ring-inset ring-slate-200">
             <WorkItemTypeIcon type={item.workItemType} size={14} />
-            <TaskCode taskCode={item.taskCode} legacy={legacyCode(spaceKey, item.taskNumber)} className="font-mono text-[12px] font-bold tracking-tight text-slate-600" />
-            {!item.taskCode && !item.taskNumber && <span className="font-mono text-[12px] text-slate-400">—</span>}
+            <TaskCode taskCode={item.taskCode} className="font-mono text-[12px] font-bold tracking-tight text-slate-600" />
+            {!item.taskCode && <span className="font-mono text-[12px] text-slate-400">—</span>}
           </span>
-          {item.taskCode && item.taskNumber != null && spaceKey && (
-            <span className="text-[12px] text-slate-400">{tlLibText("LEGACY_CODE_LABEL")}: <span className="font-mono">{legacyCode(spaceKey, item.taskNumber)}</span></span>
-          )}
+          {/* OGS-324: sao chép liên kết việc 1 lần bấm (cùng hàm với mục trong menu "•••"). */}
+          <WorkItemCopyLinkButton workItemId={item.id} spaceId={spaceId} />
           {inDelivery ? (
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[12px] font-semibold ${statusBadge(status)}`}>
               <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70" />
@@ -770,7 +778,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
                 <ChildItemLink spaceId={spaceId} itemId={c.id} onOpen={onOpenItem} title={tr("mo", { title: c.title })}
                   className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg py-2 pl-3 text-left ${c.assignee ? "pr-2" : "pr-3"}`}>
                   <WorkItemTypeIcon type={c.workItemType} size={14} />
-                  {c.taskNumber != null && <span className="shrink-0 font-mono text-[10px] text-slate-400">{spaceKey}-{c.taskNumber}</span>}
+                  <TaskCode taskCode={c.taskCode} className="shrink-0 font-mono text-[10px] text-slate-400" />
                   <span className={`flex-1 truncate text-[12px] ${c.status === "DONE" ? "text-slate-400 line-through" : "text-slate-700"}`}>{c.title}</span>
                   <span className={`inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${WORK_ITEM_STATUS_BADGE[c.status] ?? ""}`}>{tlWorkStatus.has(c.status) ? tlWorkStatus(c.status) : c.status.replace(/_/g, " ")}</span>
                 </ChildItemLink>
@@ -788,7 +796,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
       {/* === Card 4: Subtasks (ẩn với Epic không có subtask — epic dùng "Child work items") === */}
       {((item.workItemType?.name ?? "").toLowerCase() !== "epic" || item.subtasks.length > 0) && (
         <Section>
-          <SubtasksSection subtasks={item.subtasks} parent={{ id: item.id, title: item.title, taskNumber: item.taskNumber, manager: item.manager ?? null, ...owners }}
+          <SubtasksSection subtasks={item.subtasks} parent={{ id: item.id, title: item.title, taskNumber: item.taskNumber, taskCode: item.taskCode, manager: item.manager ?? null, ...owners }}
             parentEditable={byProject} members={members} spaceId={spaceId} spaceKey={spaceKey} onOpenSubtask={onOpenSubtask} />
         </Section>
       )}
@@ -1036,8 +1044,12 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
     "sys:startDate": {
       label: tr("startDate"),
       render: () => (
-        <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-          className="h-9 text-[13px]" />
+        <div className="flex min-w-0 flex-col gap-1">
+          <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+            className="h-9 text-[13px]" />
+          {/* OGS-312: việc chưa xong đã tự dời Ngày làm N lần. */}
+          <RolloverBadge count={item.rolloverCount} />
+        </div>
       ),
       hasValue: () => !!startDate,
     },
@@ -1497,7 +1509,7 @@ function LinkedItemsSection({ item, spaceId, router }: {
                 <button key={s.id} onClick={() => handleLink("story", s.id)}
                   className="flex w-full items-center gap-2 border-b border-slate-50 px-3 py-2 text-left hover:bg-blue-50 transition-colors">
                   <WorkItemTypeIcon type={s.workItemType ? { id: "", ...s.workItemType, icon: "" } : null} size={14} />
-                  <span className="text-[11px] text-slate-500 shrink-0">{s.space?.key}-{s.taskNumber}</span>
+                  {s.taskCode && <span className="text-[11px] text-slate-500 shrink-0">{s.taskCode}</span>}
                   <span className="flex-1 text-[12px] text-slate-700 truncate">{s.title}</span>
                   <span className="text-[11px] text-slate-500 shrink-0">{s.space?.name}</span>
                 </button>

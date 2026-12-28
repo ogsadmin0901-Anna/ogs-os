@@ -1038,6 +1038,8 @@ model Idea {
   votes     IdeaVote[]
   /// Bảng Feedback (tab Discovery của dự án): chỉ tiêu của dự án mà feedback đóng góp (EXC-2088).
   targets   IdeaTarget[]
+  /// Luồng trả lời góp ý (OGS-326) — chỉ người gửi + CEO/Admin xem được (khác bình luận: mọi thành viên space xem được).
+  threadEntries FeedbackThreadEntry[]
 
   @@index([goalId])
   @@index([status])
@@ -1048,6 +1050,28 @@ model Idea {
   @@index([projectId], map: "idea_project_id_idx")
   @@index([scoredById])
   @@map("idea")
+}
+
+/// Luồng trả lời góp ý (OGS-326): mỗi dòng là 1 trả lời (REPLY — người gửi hoặc CEO/Admin, chữ + ảnh) hoặc 1 dòng hệ thống (SYSTEM —
+/// authorId rỗng) ghi khi góp ý đổi trạng thái: event = rejected (body = lý do Không làm) | approved (body = mã việc) | done (body = mã
+/// việc) | reopened. Chỉ người gửi + CEO/Admin xem được (src/lib/feedback-thread.ts). SQL prisma/sql/2026-12-27-ogs326-feedback-thread.sql.
+model FeedbackThreadEntry {
+  id         String   @id @default(cuid(2)) @db.VarChar(30)
+  feedbackId String   @db.VarChar(30)
+  feedback   Idea     @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+  authorId   String?  @db.VarChar(30)
+  author     User?    @relation("FeedbackThreadAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  kind       String   @db.VarChar(10) // "REPLY" | "SYSTEM"
+  event      String?  @db.VarChar(20)
+  /// REPLY: HTML của trình soạn thảo (có thể chứa ảnh). SYSTEM: lý do / mã việc (chữ thuần).
+  body       String?  @db.Text
+  /// Ảnh đính trong trả lời (URL R2 — lấy từ body lúc gửi).
+  images     String[] @default([])
+  createdAt  DateTime @default(now()) @db.Timestamptz()
+
+  @@index([feedbackId, createdAt])
+  @@index([authorId])
+  @@map("feedback_thread_entry")
 }
 
 // Danh sách Theme của bảng Feedback (idea.category lưu tên theme) — thêm / đổi tên / xoá ở Field settings.
@@ -1139,8 +1163,12 @@ model WorkItem {
   weeklyPlanItems ProjectWeeklyPlanItem[]
 
   // Epic-specific date range fields (used when workItemType is Epic)
-  startDate DateTime? @db.Date
-  endDate   DateTime? @db.Date
+  /// Epic: ngày bắt đầu. Story / Task: "Ngày làm" (ngày định làm, tách khỏi Deadline — OGS-312: việc chưa xong tự dời sang ngày mới).
+  startDate     DateTime? @db.Date
+  endDate       DateTime? @db.Date
+  /// OGS-312: số lần hệ thống TỰ DỜI Ngày làm (mỗi ngày mới +1, chỉ tăng, người sửa tay không tính). Nhãn "dời N lần" khi ≥ 1.
+  /// Luật: src/lib/work-rollover-model.ts · câu dời: src/lib/work-rollover.ts. SQL: prisma/sql/2026-12-27-ogs312-ngay-lam-tu-doi.sql.
+  rolloverCount Int       @default(0) @map("rollover_count")
   goalId    String?   @db.VarChar(30)
   goal      Goal?     @relation(fields: [goalId], references: [id], onDelete: SetNull)
 
@@ -1556,7 +1584,10 @@ model Subtask {
   progress      Int?
   points        Int            @default(0)
   taskNumber    Int? // sequential per space, shared with WorkItem
+  /// "Ngày làm" — OGS-312: việc con chưa xong tự dời sang ngày mới (rolloverCount +1).
   startDate     DateTime?      @db.Date
+  /// OGS-312: số lần hệ thống tự dời Ngày làm (như work_item.rolloverCount).
+  rolloverCount Int            @default(0) @map("rollover_count")
   deadline      DateTime?      @db.Date
   order         Int            @default(0)
   createdAt     DateTime       @default(now()) @db.Timestamptz()
@@ -2127,6 +2158,7 @@ model User {
   taskActivities     TaskActivity[]    @relation("TaskActivityUser")
   subtaskActivities  SubtaskActivity[] @relation("SubtaskActivityUser")
   ideaInsights       IdeaInsight[]     @relation("InsightAuthor")
+  feedbackThreadEntries FeedbackThreadEntry[] @relation("FeedbackThreadAuthor")
 
   // CRM
   leadDealItems WorkItem[] @relation("WorkItemLeadBy") // deal mình mang lead về
@@ -6477,6 +6509,10 @@ model FinExpenseSubCategory {
   inPnl       Boolean            @default(true) @map("in_pnl")
   active      Boolean            @default(true)
   sortOrder   Int                @default(1000) @map("sort_order")
+  /// OGS-338: "Nhóm CEO" — SALARY (Lương) | INSURANCE (Bảo hiểm) | NULL (Không). Chỉ có nghĩa với Sub-category của Category Payroll; khối
+  /// D (P&L Summary) của tab Mục tiêu kinh doanh /ceo đọc Actual Lương / Bảo hiểm theo cột này. Chỉ finance.manage sửa (màn Expense →
+  /// Sub-category). CHECK giá trị: prisma/sql/2026-12-28-ogs338-fin-sub-category-ceo-group.sql.
+  ceoGroup    String?            @map("ceo_group") @db.VarChar(20)
   createdById String?            @map("created_by_id") @db.VarChar(30)
   createdBy   User?              @relation("FinExpenseSubCategoryCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz()

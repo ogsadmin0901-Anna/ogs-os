@@ -47,7 +47,7 @@
           "lichCuaBanSuKien": "Your calendar: events, invitations and task deadlines across all spaces",
           "capNhatTienDoCong": "Update task progress and daily reports in one place",
           "tienDoTuanCuaCa": "The whole team's weekly progress: who is on pace, who is at risk, who is behind",
-          "viecHanHomNayViec": "Tasks due today, overdue tasks and tasks awaiting your review in the spaces you belong to",
+          "viecHanHomNayViec": "One place to plan, execute and handle decisions.",
           "tongQuan1SanPham": "One product's week at a glance: what tasks, who is on them, how far along",
           "viecAgentDaLamXong": "Tasks the Agent has finished its part of and are waiting for you — longest waiting first",
           "khongTaiDuocTuanLam": "Couldn't load the work week",
@@ -585,7 +585,8 @@
           "annex": "Annexes",
           "plan": "Plans",
           "budget": "Budgets",
-          "task": "Tasks"
+          "task": "Tasks",
+          "code": "Code review"
         },
         "capMot": "Level 1",
         "capCeo": "CEO level",
@@ -606,7 +607,30 @@
         "canLyDo": "Enter a reason for the changes",
         "huy": "Cancel",
         "guiTraSua": "Send request",
-        "dangGui": "Sending…"
+        "dangGui": "Sending…",
+        "loaiDuyetCode": "Code review",
+        "loaiDuyetKetQua": "Result review",
+        "moViec": "Open task",
+        "moViecAria": "Open task: {title}",
+        "xemPr": "View PR",
+        "xemPrRepo": "PR {repo}",
+        "xemPrAria": "View PR (opens a new tab): {title}",
+        "duyetMa": "Approve code",
+        "duyetMaAria": "Approve code: {title}",
+        "traSuaAria": "Request changes: {title}",
+        "duyetMaHoi": "Approve code?",
+        "duyetMaMoTa": "Merge the code of “{title}” into the development branch through the code review flow. Check the PR before approving.",
+        "daDuyetMa": "Code approved — merging: {title}",
+        "dangGop": "Approved — merging code into the development branch…",
+        "daGop": "Code merged into the development branch: {title}",
+        "daSangBuocKe": "Code approved — task moved to the next step: {title}",
+        "gopLau": "Code is still being merged — see the result in the task: {title}",
+        "xungDotTieuDe": "PR has conflicts — not merged into the development branch",
+        "xungDotMoTa": "Agent Dev is updating the branch. The task will come back to Pending approval for you to approve again.",
+        "xungDotToast": "PR has conflicts, not merged: {title}",
+        "daHieu": "Got it",
+        "daTraSuaMa": "Changes requested from Agent Dev: {title}",
+        "lyDoGoiYMa": "Describe what Agent Dev needs to fix"
       }
     },
     "branding": {
@@ -646,7 +670,7 @@
       "baoCaoTaiChinh": "Reports & Finance",
       "chiTiet": "Details",
       "spaces": "Spaces",
-      "viecCuaToi": "My work",
+      "viecCuaToi": "Tasks",
       "breadcrumb": "Breadcrumb",
       "quayLai": "Back",
       "dangTai": "Loading…",
@@ -699,7 +723,7 @@
       "danhSach": {
         "crm-customers": "Customers",
         "projects": "Projects",
-        "my-work": "My work",
+        "my-work": "Tasks",
         "ceo-list": "CEO overview"
       },
       "nhapDuAn": "Import projects",
@@ -1505,14 +1529,6 @@
           "ngayDuyet": "Approved on",
           "soTienChi": "Amount"
         },
-        "approvals": {
-          "tieuDe": "Waiting for CEO approval",
-          "phuDe": "{count} items — same list as the Awaiting my approval button",
-          "trong": "Nothing is waiting for approval",
-          "viec": "Item",
-          "tu": "From",
-          "loai": "Type"
-        },
         "debt": {
           "tieuDe": "Receivables & overdue",
           "tongQuaHan": "Total overdue:",
@@ -1660,33 +1676,14 @@
           "kicker": "BUSINESS PLAN {year}",
           "title": "CEO Radar",
           "subtitle": "Revenue, profit and cash flow",
-          "pause": "Pause radar",
-          "resume": "Resume radar"
-        },
-        "sync": {
-          "aria": "Save status",
-          "synced": "Synced",
-          "private": "Private",
-          "updatedAt": "Updated {time}",
-          "neverSaved": "Never saved — using default numbers",
-          "scenarioClients": "Scenario clients",
-          "cashflowClients": "Cashflow clients",
-          "totalIn": "Total inflow"
+          "fxOff": "Turn off radar effect",
+          "fxOn": "Turn on radar effect"
         },
         "period": {
-          "label": "Period",
-          "year": "Year",
-          "quarter": "Quarter",
-          "month": "Month",
-          "range": "2026–2027",
-          "yearAria": "Choose year",
-          "subAria": "Choose quarter / month",
-          "quarterOption": "Q{quarter}",
-          "monthOption": "Month {month}",
           "labelYear": "{year}",
           "labelQuarter": "Q{quarter} {year}",
           "labelMonth": "{month}/{year}",
-          "labelRange": "2026 + 2027"
+          "labelYtd": "{year} year to date"
         },
         "performance": {
           "title": "Performance {label}",
@@ -1759,26 +1756,7 @@
           "total": "Total"
         },
         "summary": {
-          "aria": "Scenario summary",
-          "fromBase": "From Base scenario {year}",
-          "scenarioYear": "Simulated scenario/year",
-          "pctTarget": "{pct} of target",
-          "revenueMonth": "Estimated revenue/month",
-          "revenueMonthHint": "{months} months with revenue",
-          "profit": "Estimated profit before tax",
-          "margin": "Margin {pct} · target {target}",
-          "hrCost": "Headcount cost/year",
-          "hrPct": "{pct} of revenue · {count} people · budget {budget}",
           "overBudget": "Over headcount budget"
-        },
-        "modules": {
-          "inProgress": "In progress",
-          "m01": "01 · Revenue & Clients",
-          "m02": "02 · Headcount & Salary",
-          "m03": "03 · Commission",
-          "m04": "04 · P&L Summary",
-          "m05": "05 · Client Cashflow",
-          "note": "This part comes in a later release."
         },
         "settings": {
           "title": "Radar settings",
@@ -1828,6 +1806,267 @@
           "inputAria": "{label} — input",
           "datePlaceholder": "dd/mm/yyyy",
           "clearDate": "Clear date"
+        },
+        "dash": {
+          "scenario": "Scenario: {scenario}",
+          "scenarioDefault": "scenario never saved, using default figures",
+          "period": "Period: {label}",
+          "planLink": "Edit the plan in Tab 1",
+          "kpiAria": "Key figures of the period",
+          "noData": "No data yet",
+          "dash": "—",
+          "blockError": "Could not read figures from Finance.",
+          "retry": "Retry",
+          "revenue": {
+            "title": "Revenue",
+            "actual": "Actual",
+            "target": "Target",
+            "pct": "% achieved",
+            "gap": "Gap",
+            "note": "Target = scenario period budget (annual budget × months in period ÷ 12). Actual = service invoices in the period, incl. VAT — same as block D of Tab 1."
+          },
+          "clients": {
+            "title": "Clients by tier",
+            "tierCol": "Tier",
+            "target": "Target",
+            "actual": "Actual",
+            "total": "Total"
+          },
+          "margin": {
+            "title": "Profit Margin",
+            "threshold": "Threshold",
+            "profit": "Actual profit",
+            "ok": "On target",
+            "below": "Below threshold",
+            "missing": "Finance has not assigned CEO group {groups}: these costs sit in Other costs."
+          },
+          "staff": {
+            "title": "Staff Cost/Revenue",
+            "threshold": "Threshold",
+            "cost": "Staff cost (salary + insurance)",
+            "budget": "Period budget (salary + insurance)",
+            "ok": "Within threshold",
+            "over": "Over threshold",
+            "missing": "Finance has not assigned CEO group {groups}, so staff cost cannot be calculated yet."
+          },
+          "cash": {
+            "title": "Collected and expected",
+            "received": "Collected",
+            "expected": "Expected",
+            "total": "Total expected inflow",
+            "note": "Service collections in the period, incl. VAT, excluding deposits — same as block E of Tab 1."
+          },
+          "charts": {
+            "revenue": "Revenue target vs actual by month",
+            "tierMix": "Client mix by tier",
+            "cash": "Collection progress",
+            "target": "Target",
+            "actual": "Actual",
+            "empty": "This period has no months to chart yet.",
+            "collected": "Collected {pct} of total expected inflow",
+            "collectedAria": "Collected {pct} of total expected inflow"
+          },
+          "todo": {
+            "title": "Items for the CEO",
+            "approvals": "Waiting for CEO approval ({count})",
+            "alerts": "Unread alerts ({count})",
+            "viewAll": "View all ({count})",
+            "none": "None",
+            "noQueue": "No approval queue yet",
+            "alertsError": "Could not load alerts. Reload the page to retry.",
+            "empty": "Nothing needs your attention",
+            "severity": {
+              "LOW": "Low",
+              "MEDIUM": "Medium",
+              "HIGH": "High"
+            }
+          }
+        }
+      },
+      "shell": {
+        "period": {
+          "label": "Period",
+          "modeAria": "Choose period type",
+          "yearAria": "Choose year",
+          "subAria": "Choose quarter / month",
+          "modes": {
+            "year": "Year",
+            "quarter": "Quarter",
+            "month": "Month",
+            "ytd": "YTD"
+          },
+          "quarterOption": "Q{quarter}",
+          "monthOption": "Month {month}",
+          "range": "{from} – {to}",
+          "ytdEmpty": "{year} has not started yet — no data",
+          "notLinked": "Numbers on this tab do not follow the shared period yet — use the tab's own filter.",
+          "dangDoi": "Changing period…"
+        },
+        "approvals": {
+          "tieuDe": "Awaiting CEO approval",
+          "badgeAria": "{count} items awaiting approval",
+          "phuDe": "Same list as the Awaiting my approval button",
+          "trong": "Nothing is awaiting approval",
+          "chuaCo": "Not available",
+          "viec": "Item",
+          "tu": "From",
+          "loai": "Type"
+        },
+        "soon": {
+          "message": "This tab is being built."
+        }
+      },
+      "plan": {
+        "header": {
+          "kicker": "BUSINESS PLAN {year}",
+          "title": "Business goals",
+          "subtitle": "Drag the plan inputs to see the P&L impact at once. Actual is read-only from Finance."
+        },
+        "blocks": {
+          "A": "A · Revenue & Clients",
+          "B": "B · Headcount & Salary",
+          "C": "C · Commission & Direct Expenses",
+          "D": "D · P&L Summary",
+          "E": "E · Client Cashflow"
+        },
+        "blockError": "Finance read error",
+        "revenueLoadError": "Could not read receipts from Finance — block A actuals (Performance, Tier, client list, charts) are not shown for now. Inputs and Forecast still work.",
+        "clientCount": "{count} clients",
+        "reloadError": "Could not reload the numbers. Try again later.",
+        "scenario": {
+          "aria": "Scenario simulation",
+          "title": "Simulation 01–03 · {year}",
+          "hint": "Pick a scenario to apply to A–D. Sliders in A–C edit the selected scenario.",
+          "label": "Simulation {no} · {name}",
+          "kind": {
+            "BASE": "Base",
+            "CONSERVATIVE": "Conservative",
+            "GROWTH": "Growth"
+          },
+          "active": "Applied",
+          "dirty": "Unsaved",
+          "notSaved": "Never saved",
+          "revenue": "Revenue/year",
+          "profit": "Profit",
+          "margin": "Margin",
+          "save": "Save {scenario}",
+          "saving": "Saving…",
+          "saved": "{scenario} saved",
+          "discard": "Discard changes",
+          "conflict": "Someone else changed this scenario. Reload to see the latest.",
+          "reload": "Reload",
+          "errors": {
+            "invalid": "Invalid inputs — check the fields.",
+            "forbidden": "You are not allowed to save scenarios.",
+            "error": "Could not save. Try again."
+          }
+        },
+        "inputs": {
+          "title": "Plan inputs",
+          "hint": "Editing {scenario} — drag or type a number.",
+          "months": "Months with revenue",
+          "clients": "Clients",
+          "revenuePerClient": "Revenue / client / month",
+          "count": "Headcount",
+          "gross": "Gross salary / person / month",
+          "commissionBase": "Commission based on",
+          "base": {
+            "REVENUE": "Revenue",
+            "PROFIT": "Profit before commission"
+          },
+          "commissionPct": "Commission %",
+          "managerPool": "Manager pool %",
+          "directExpense": "Direct expenses (% of revenue)",
+          "weights": "Commission weights",
+          "noCeoCommission": "The CEO gets no commission."
+        },
+        "forecast": {
+          "title": "Forecast",
+          "hint": "Per {scenario}, amounts incl. VAT, PIT.",
+          "revenueYear": "Revenue per year",
+          "revenueMonth": "Average revenue / month",
+          "tierRevenue": "Tier {tier} revenue",
+          "target": "Annual target",
+          "targetClients": "Target clients",
+          "headcount": "Headcount",
+          "grossMonth": "Gross salary / month",
+          "month13Month": "13th month accrual / month",
+          "insuranceMonth": "Employer insurance / month",
+          "unionMonth": "Union fee / other / month",
+          "commissionYear": "Commission paid / year",
+          "hrCostYear": "People cost / year",
+          "hrPct": "% of revenue",
+          "budgetPct": "budget {pct}",
+          "roleCost": "Cost by role",
+          "perMonth": "/month",
+          "poolYear": "Commission pool / year",
+          "managerPool": "Manager pool",
+          "staffPool": "Staff pool",
+          "directYear": "Direct expenses / year",
+          "commissionPerPerson": "Commission / person"
+        },
+        "pnl": {
+          "intro": "Budget per {scenario} (updates as you drag). Actual for {period} is read from Finance, no manual entry.",
+          "basis": "Amounts in ₫ INCLUDING VAT and PIT — Budget and Actual on the same basis. Salary and insurance carry no VAT.",
+          "caption": "P&L Summary — Budget and Actual by line",
+          "cols": {
+            "item": "Line",
+            "budgetYear": "Annual budget",
+            "pctRevenue": "% Revenue",
+            "budgetPeriod": "Period budget",
+            "actualPeriod": "Period actual",
+            "diff": "Variance"
+          },
+          "rows": {
+            "REVENUE": "Revenue",
+            "SALARY": "Salary",
+            "INSURANCE": "Insurance",
+            "COMMISSION": "Commission",
+            "DIRECT": "Direct expenses",
+            "OTHER": "Other expenses",
+            "PROFIT": "Profit"
+          },
+          "groups": {
+            "SALARY": "Salary",
+            "INSURANCE": "Insurance"
+          },
+          "noData": "No data yet",
+          "missingNote": "missing {groups}",
+          "loadError": "Could not read Actual from Finance. Budget is still shown.",
+          "retry": "Retry",
+          "noteBudget": "Period budget = annual budget × months in the period ÷ 12. Variance = Actual − period budget.",
+          "noteActual": "Actual is filtered by the Finance P&L report rules (excluding sub-categories with “In P&L = No” — 334, 3383…), then each document’s VAT is added so it matches the Budget basis. Salary and insurance equal the P&L report figures (no VAT added).",
+          "noteMissing": "Salary / Insurance come from Payroll sub-categories that Finance tagged with a “CEO group” (Finance → Expense & Payment → Sub-category). Untagged Payroll costs sit in Other expenses.",
+          "noteCommission": "Commission has no separate actual source yet — commission expenses (if any) sit in Other expenses.",
+          "profitDiffNote": "includes {amount} planned Commission (no actual source yet)"
+        },
+        "cashflow": {
+          "intro": "Numbers for {period}, one row per client (all contracts and brands combined). Unit: ₫.",
+          "caption": "Client Cashflow — in, out, deposits and collections by client",
+          "cols": {
+            "client": "Client",
+            "brand": "Brand",
+            "tier": "Tier",
+            "recognized": "Recognized revenue",
+            "received": "Received",
+            "expected": "Expected in",
+            "totalIn": "Total expected in",
+            "spent": "Paid out",
+            "toSpend": "Expected out",
+            "totalOut": "Total expected out",
+            "deposit": "Deposit",
+            "collection": "Collected on behalf"
+          },
+          "noCustomer": "No client linked",
+          "noTierHint": "Unclassified — no service income in the period",
+          "total": "Total ({count} clients)",
+          "empty": "No client income or expenses in this period.",
+          "loadError": "Could not read Client Cashflow from Finance.",
+          "retry": "Retry",
+          "noteMoney": "Amounts include VAT, PIT.",
+          "noteIn": "Recognized revenue = service invoices dated in the period. Received / Expected in = same as block A (expected = invoices not fully collected, by due date).",
+          "noteOut": "Paid out / Expected out = expenses linked to the client's contracts, dated in the period: matched to a bank transaction = paid, otherwise expected. Expenses without a contract are not in this table (still in the P&L).",
+          "noteDeposit": "Deposit and Collected on behalf are separate columns (deposit / collection invoices in the period), not added to recognized revenue or received."
         }
       }
     },
@@ -3308,7 +3547,13 @@
         "ascending": "Ascending",
         "descending": "Descending",
         "showAll": "Show all",
-        "viecChuaCoMa": "Work item"
+        "viecChuaCoMa": "Work item",
+        "khongLamTieuDe": "Won't do this feedback?",
+        "khongLamMoTa": "The reason is added to the reply thread and sent to the person who sent the feedback.",
+        "khongLamXacNhan": "Won't do",
+        "khongLamLyDo": "Reason",
+        "khongLamLyDoGoiY": "E.g. A similar feature already exists on the Reports page",
+        "khongLamThieuLyDo": "Enter a reason"
       },
       "feedbackPoScore": {
         "agentPOCham": "Scored by Agent PO · {value}",
@@ -3482,6 +3727,33 @@
         "noDescription": "No description",
         "openOnBoard": "Open on Discovery board",
         "markSeenFailed": "Couldn't mark as read, try again"
+      },
+      "feedbackThread": {
+        "heading": "Conversation with sender",
+        "headingMine": "Conversation with feedback admins",
+        "loading": "Loading replies…",
+        "loadFailed": "Couldn't load replies",
+        "empty": "No replies yet",
+        "systemLabel": "System",
+        "system": {
+          "rejected": "Feedback “{title}” won't be done: {reason}",
+          "approved": "Received, in progress — {code}",
+          "approvedNoCode": "Received, in progress",
+          "done": "Done — {code}",
+          "doneNoCode": "Done",
+          "reopened": "Work item reopened, feedback back to In progress"
+        },
+        "unknownAuthor": "User",
+        "roleSender": "Sender",
+        "roleAdmin": "Admin",
+        "composerLabel": "Write a reply",
+        "placeholder": "Write a reply… (paste or drop images here)",
+        "waitUpload": "Wait for images to finish uploading",
+        "emptyHint": "Enter text or attach an image",
+        "sending": "Sending…",
+        "uploading": "Uploading image…",
+        "send": "Send",
+        "sendFailed": "Couldn't send, try again"
       }
     },
     "filters": {
@@ -4234,6 +4506,39 @@
           "duplicateIdInFile": "Bank_Txn_ID {value} appears more than once in the file",
           "duplicateKeyInFile": "Same as another row in the file (date, reference, amount)"
         }
+      },
+      "subCategories": {
+        "title": "Expense sub-categories",
+        "count": "{shown} / {total} rows",
+        "hintManage": "Tag Payroll sub-categories with a “CEO group”: Salary or Insurance. The CEO Overview P&L Summary reads actual Salary / Insurance from this column.",
+        "hintView": "“CEO group” shows which Payroll sub-categories count as Salary / Insurance in the CEO Overview. Only Finance managers can change it.",
+        "missing": "No “In P&L = Yes” sub-category is tagged {groups} yet — the CEO Overview shows “No data yet” for that line.",
+        "search": "Search name, account code, category",
+        "filter": "Show",
+        "filterPayroll": "Payroll only",
+        "filterAssigned": "Tagged with a CEO group",
+        "category": "Category",
+        "name": "Sub-category",
+        "accountCode": "Account code",
+        "inPnl": "In P&L",
+        "yes": "Yes",
+        "no": "No",
+        "status": "Status",
+        "active": "Active",
+        "inactive": "Inactive",
+        "expenses": "Expenses",
+        "ceoGroup": "CEO group",
+        "ceoGroupAria": "CEO group of {name}",
+        "group": {
+          "none": "None",
+          "SALARY": "Salary",
+          "INSURANCE": "Insurance"
+        },
+        "saved": "CEO group saved",
+        "empty": "No sub-categories yet",
+        "emptyHint": "Add sub-categories in the New expense form (+ Add).",
+        "notInPnlWarn": "“In P&L = No” — these expenses are not in the P&L, so Actual {group} on the CEO Overview does not count this row.",
+        "note": "Only Payroll sub-categories can have a CEO group. Sub-categories with “In P&L = No” (334, 3383…) are not counted in the P&L even when tagged. Add new sub-categories in the New expense form."
       }
     },
     "goals": {
@@ -4908,10 +5213,13 @@
         "vaViecKhac": "and {value} more tasks",
         "xemTatCa": "View all",
         "thongBaoMoi": "New notifications",
+        "thongBaoTieuDe": "Notifications",
         "thongBao": "notifications",
         "banDaDocHetThong": "You've read all notifications. New ones (task assigned, mentions, awaiting review…) will show here.",
         "homNayCuaBan": "Your today",
-        "chuaTaiDuocDanhSach": "Couldn't load the task list — click “Try again” in the list."
+        "chuaTaiDuocDanhSach": "Couldn't load the task list — click “Try again” in the list.",
+        "xemThem": "Show more ({count})",
+        "thuGon": "Show less"
       },
       "myTasksTable": {
         "chuaCoHan": "No deadline",
@@ -4949,7 +5257,7 @@
         "huy": "Cancel",
         "dangXoa": "Deleting…",
         "chuaCoViecNao": "No tasks yet",
-        "viecDuocGiaoChoBan": "Tasks assigned to you will show here, sorted by deadline. Items awaiting your approval are under the “Awaiting my approval” button. Create a new task to get started.",
+        "viecDuocGiaoChoBan": "Tasks assigned to you will show here, sorted by deadline. Items awaiting your approval are in the Action inbox tab. Create a new task to get started.",
         "taoViec": "Create task",
         "daCoLoiKhiTai": "Something went wrong while loading the task list. Please try again in a few minutes.",
         "daTaoViec": "Task created",
@@ -5019,13 +5327,13 @@
         "chipTreHan": "Overdue",
         "chipChoDuyet": "Awaiting my approval",
         "chipTatCa": "All",
+        "chipFocus": "Focus",
         "chipAi": "AI needs me",
         "chipAria": "{label}: {count}",
         "loc": "Filter",
         "boLoc": "Filters",
         "dangLoc": "Active filters",
         "boLocChip": "Remove filter {name}",
-        "xoaLoc": "Clear filters",
         "xong": "Done",
         "phamVi": "Scope",
         "nguoiLam": "Assignee",
@@ -5087,7 +5395,7 @@
       },
       "myWorkSections": {
         "nhomViec": "Work type",
-        "tasks": "My tasks",
+        "tasks": "Tasks",
         "ai": "AI needs me",
         "calendar": "Calendar",
         "kindTask": "Task",
@@ -5104,7 +5412,32 @@
         "buoc": "Step: {step}",
         "viecChoDuyet": "{count} items waiting for review",
         "choTu": "Waiting since {time}",
-        "viecCon": "Subtask"
+        "viecCon": "Subtask",
+        "duyet": "Approve",
+        "traSua": "Request changes",
+        "duyetAria": "Approve step {step}: {title}",
+        "traSuaAria": "Request changes on step {step}: {title}",
+        "duyetTieuDe": "Approve {step} — {title}",
+        "traSuaTieuDe": "Request changes on {step} — {title}",
+        "daDuyetBuoc": "{step} approved — task moved to the next step",
+        "daTraSuaBuoc": "Changes requested — {value}",
+        "buocDaDoi": "The task is no longer at this step — list reloaded",
+        "khongMoDuocBuoc": "Could not open this step — try again in a few minutes"
+      },
+      "myWorkFocus": {
+        "nhomToday": "Today",
+        "nhomOverdue": "Overdue",
+        "nhomWaiting": "Waiting on others",
+        "nhomUpcoming": "Due soon",
+        "nhomBacklog": "Backlog",
+        "tieuDeNhom": "{name} ({count})",
+        "goiYHomNay": "Nothing due today · Overdue: {overdue} · Backlog: {backlog}",
+        "hetViecMo": "You have no open tasks",
+        "hetViecMoGoiY": "New tasks assigned to you will show up here.",
+        "daXongHomNay": "Done today ({count})",
+        "thuGon": "Collapse {name}",
+        "moRong": "Expand {name}",
+        "nhomViec": "Today's task groups"
       },
       "myWorkPlan": {
         "statusCancelled": "Cancelled",
@@ -5114,6 +5447,7 @@
         "ngay": "Day",
         "tuan": "Week",
         "thang": "Month",
+        "focus": "Focus",
         "ngayTruoc": "Previous day",
         "ngaySau": "Next day",
         "tuanTruoc": "Previous week",
@@ -5143,7 +5477,6 @@
         "themN": "+{count}",
         "khongTaiDuoc": "Couldn't load the task plan",
         "coRatNhieu": "This range has a lot of tasks — only the first part is shown. Pick a shorter range or add filters.",
-        "xoaBoLoc": "Clear filters",
         "khongCoViecNgay": "No tasks on this day yet",
         "khongCoViecTuan": "No tasks this week yet",
         "khongCoViecThang": "No tasks this month yet",
@@ -5242,6 +5575,8 @@
         "ghiChuLink": "Note / link",
         "ghiChuPlaceholder": "Note, or paste a review link (https://…) to save it under Result links",
         "them": "More",
+        "chuaCoKhachHang": "No clients yet — create a client first",
+        "khachChonOKhachNhan": "Client tasks: pick a Client · Brand.",
         "khongGianKhach": "A Client · Brand is picked, so the task goes to the Clients space.",
         "khongGianKhachNgan": "Clients",
         "daTaoViecMa": "Created task {code}.",
@@ -5250,9 +5585,12 @@
       "myWorkBlocks": {
         "nhomTheo": "Group by",
         "kieu": {
-          "space": "Area",
           "pic": "PIC",
-          "client": "Brand/Client",
+          "brand": "Brand",
+          "client": "Client",
+          "project": "Project",
+          "space": "Space",
+          "none": "No grouping",
           "workload": "Workload"
         },
         "chuaGiao": "Unassigned",
@@ -5262,6 +5600,16 @@
         "quaHan": "{count} overdue",
         "thuGon": "Collapse {name}",
         "moRong": "Expand {name}",
+        "chuaGanNhan": "No brand",
+        "khongThuocDuAn": "No project",
+        "tatCaViec": "All tasks",
+        "khoi": {
+          "fin": "FIN",
+          "client": "Client",
+          "people": "People",
+          "os": "OS"
+        },
+        "soViec": "{count, plural, one {# task} other {# tasks}}",
         "chipWorkload": "View: Workload"
       },
       "myWorkWorkload": {
@@ -5306,6 +5654,125 @@
         "deadlineGoc": "Original deadline {date}",
         "tre": "Late",
         "dungHan": "On time"
+      },
+      "myWorkFilter": {
+        "loc": "Filter",
+        "locDangBat": "Filter — {count} active",
+        "boLoc": "Filters",
+        "uuTien": "Priority",
+        "dangCho": "Waiting",
+        "devAgent": "Dev/Agent work",
+        "devAgentAn": "Hide",
+        "devAgentChi": "Dev/Agent only",
+        "devAgentTatCa": "All",
+        "datLai": "Reset",
+        "xong": "Done",
+        "datLaiBoLoc": "Reset filters",
+        "chipDevAgent": "Dev/Agent work: {name}",
+        "boLocUuTien": "Remove priority filter {name}",
+        "chipNhomTheo": "Group by: {name}",
+        "daXong": "Done ({count})"
+      },
+      "workV3": {
+        "tabsAria": "Tasks page",
+        "tabCongViec": "Tasks",
+        "tabHopXuLy": "Action inbox",
+        "viecMoi": "New task",
+        "cardsAria": "Numbers — click to filter the table",
+        "boLocThe": "Click again to clear the filter",
+        "card": {
+          "open": "Not done",
+          "overdue": "Overdue",
+          "waiting": "Waiting",
+          "done": "Done"
+        },
+        "cardHint": {
+          "open": "Includes waiting tasks",
+          "overdue": "By original deadline",
+          "waiting": "Waiting on others",
+          "done": "In the selected period"
+        },
+        "dangTai": "Loading…",
+        "chuaTaiDuoc": "Not loaded",
+        "timViec": "Search name, code, brand…",
+        "timViecAria": "Search tasks by name, code, brand, client, project (accents optional)",
+        "xoaTuKhoa": "Clear search",
+        "nhomTheoValue": "Group by {name}",
+        "boLoc": "Filters",
+        "cheDoXem": "View",
+        "mode": {
+          "list": "List",
+          "kanban": "Kanban",
+          "calendar": "Calendar"
+        },
+        "tienDo": {
+          "day": "Daily progress",
+          "week": "Weekly progress",
+          "month": "Monthly progress"
+        },
+        "tienDoValue": "{done}/{total} · {percent}%",
+        "nguyenTacTieuDe": "New principle",
+        "nguyenTacNoiDung": "The inbox is for decisions. The task list is for work to do. The calendar is another view of the same data.",
+        "bangViec": "Task table",
+        "col": {
+          "tick": "Done",
+          "ten": "Task",
+          "brand": "Brand",
+          "pic": "PIC",
+          "status": "Status",
+          "uuTien": "Priority",
+          "deadline": "Deadline",
+          "ma": "Task code"
+        },
+        "chuaGiao": "Unassigned",
+        "quaHan": "Overdue",
+        "moViec": "Open task {code}",
+        "soViecKhoi": "{shown} shown · {done} done",
+        "thuocViecCha": "in {title}",
+        "chuaCoNgay": "No date",
+        "chuaGanNhan": "No brand",
+        "khongThuocDuAn": "No project",
+        "tatCaViec": "All tasks",
+        "inbox": {
+          "locAria": "Filter action inbox",
+          "all": "All",
+          "approvals": "Awaiting approval",
+          "ai": "AI needs action",
+          "trongTieuDe": "Nothing waiting for you",
+          "trongGoiY": "Items waiting for your approval and AI work that needs you will show up here."
+        },
+        "kanban": {
+          "aria": "Kanban board",
+          "cotAria": "{column} column ({hint}) — {count} tasks",
+          "col": {
+            "TODO": "To-do",
+            "IN_PROGRESS": "In progress",
+            "BLOCKED": "Waiting",
+            "IN_REVIEW": "Review",
+            "DONE": "Done"
+          },
+          "colHint": {
+            "TODO": "To do",
+            "IN_PROGRESS": "In progress",
+            "BLOCKED": "Blocked",
+            "IN_REVIEW": "In review",
+            "DONE": "Done"
+          },
+          "trong": "No tasks",
+          "anXong": "The selected card hides done tasks",
+          "xemMoiViec": "Show all tasks",
+          "doiTrangThai": "Change status",
+          "doiTrangThaiViec": "Change status: {title}",
+          "choTen": "Waiting for {name}",
+          "dangCho": "Waiting",
+          "chuaCoNgay": "No date",
+          "chuaCoHan": "No deadline",
+          "canDuyetGoiY": "Needs approval — move to Review when done",
+          "canDuyet": "This task needs approval — move it to Review",
+          "viecConTrangThai": "Subtasks only have To do, In progress, Done",
+          "daChuyen": "{title}: {status}",
+          "chuaDoiDuoc": "Couldn't change the status"
+        }
       }
     },
     "notifications": {
@@ -6812,7 +7279,12 @@
         "khongCoNoiLuu": "No space in this area where you can create tasks — ask an administrator for access",
         "chonNhan": "Choose the client's brand",
         "nguonTangTruong": "Growth source",
-        "chuaGanNguon": "No source"
+        "chuaGanNguon": "No source",
+        "chonHoacLuuNhan": "Choose or save a brand before creating the task",
+        "nhapTenViec": "Enter a task name",
+        "chonLoaiViec": "Choose a task type",
+        "suaLapLai": "Repeat settings are incomplete — pick weekdays, the interval, an end date or a count",
+        "nhapLyDoBiChan": "Enter the reason blocked"
       },
       "quickCreateExtraFields": {
         "khanCap": "Urgent",
@@ -6898,6 +7370,9 @@
         "denNgay": "End date",
         "soLanLap": "Occurrences",
         "ghiChu": "Each period creates a new task with the same content, never a duplicate of a task created manually in the same period. Stops from the next period if the owner leaves.",
+        "xong": "Done",
+        "hanLap": "Due 17:00 on the chosen date — no date means it starts today. Each occurrence shows on its own day in Calendar and My work.",
+        "chuaDu": "Repeat: some fields are still empty (weekday, count or end date)",
         "kind": {
           "none": "Does not repeat",
           "daily": "Daily",
@@ -7443,7 +7918,7 @@
           "chuaGiao": "Unassigned",
           "goLienKet": "Unlink",
           "chuaDoiDuocTrangThai": "Couldn't change the status — try again",
-          "moBanGoc": "Open original · {LEGACY_CODE_LABEL}: {legacyCode}",
+          "moBanGoc": "Open original",
           "moBanGoc2": "Open original",
           "mo": "Expand",
           "trangThai2": "Status {value}",
@@ -7626,7 +8101,8 @@
           "chonNhan": "Choose the client's brand",
           "khongGian": "Area",
           "dichVu": "Service",
-          "khongChonDichVu": "No service"
+          "khongChonDichVu": "No service",
+          "chonHoacLuuNhan": "Choose or save a brand before creating the task"
         },
         "customerTimelinePanel": {
           "chuaCoTuongTacNao": "No interactions with this customer yet.",
@@ -10356,7 +10832,11 @@
         "blockedReason": "Blocked reason: {reason}",
         "dealValueHint": "Expected deal value",
         "unassigned": "Unassigned",
-        "moreActionsFor": "More actions for {name}"
+        "moreActionsFor": "More actions for {name}",
+        "moveUp": "Move {name} up",
+        "moveDown": "Move {name} down",
+        "moveUpShort": "Move up",
+        "moveDownShort": "Move down"
       },
       "sprintEditDialog": {
         "saved": "Sprint saved",
@@ -12880,7 +13360,16 @@
         "dangXemTatCa": "Viewing: all clients ({n})",
         "dangXemCuaToi": "Viewing: clients of {name} ({n})",
         "khongCoNutTaoXoa": ". No create or delete buttons.",
-        "financeChiXem": "Finance views all clients and cannot create or edit CUS."
+        "financeChiXem": "Finance views all clients and cannot create or edit CUS.",
+        "thaoTac": "Actions",
+        "thaoTacVoi": "Actions for {name}",
+        "xoaKhachHang": "Delete client",
+        "chonTatCaDangHien": "Select all shown clients",
+        "chonKhach": "Select {name}",
+        "thaoTacDaChon": "Actions for selected clients",
+        "daChon": "{n} clients selected",
+        "boChon": "Clear selection",
+        "xoaDaChon": "Delete {n} clients"
       },
       "statusBoard": {
         "khachHang": "Customers",
@@ -12927,7 +13416,12 @@
         "ghiChuKhongTien": "Days running count from the start date to today.",
         "chuaDenKy": "Not due yet",
         "daKyThang": "Signed M{month}",
-        "choKyThang": "Awaiting signature M{month}"
+        "choKyThang": "Awaiting signature M{month}",
+        "thaoTac": "Actions",
+        "thaoTacVoiNhan": "Actions for brand {name}",
+        "thaoTacVoiKhach": "Actions for client {name}",
+        "xoaNhan": "Delete brand",
+        "xoaKhachHang": "Delete client"
       },
       "create": {
         "moTa": "Enter a new client. OS assigns the CUS code and sets the status to Pitching.",
@@ -13217,6 +13711,62 @@
         "picCua": "PIC for {name}",
         "dinhDangNgay": "dd/mm/yyyy",
         "boNgay": "Clear date"
+      },
+      "deleteFlow": {
+        "kind": {
+          "brands": "{count, plural, one {# brand} other {# brands}}",
+          "workItems": "{count, plural, one {# task} other {# tasks}}",
+          "projects": "{count, plural, one {# project} other {# projects}}",
+          "contracts": "{count, plural, one {# contract} other {# contracts}}",
+          "quotes": "{count, plural, one {# quote} other {# quotes}}",
+          "annexes": "{count, plural, one {# annex} other {# annexes}}",
+          "invoices": "{count, plural, one {# invoice} other {# invoices}}",
+          "expenses": "{count, plural, one {# expense} other {# expenses}}",
+          "workingLinks": "{count, plural, one {# working link} other {# working links}}",
+          "budgetPlans": "{count, plural, one {# budget plan} other {# budget plans}}",
+          "salesTargets": "{count, plural, one {# sales target / actual} other {# sales targets / actuals}}",
+          "salesActuals": "{count, plural, one {# sales actual} other {# sales actuals}}",
+          "brief": "{count, plural, one {# brief} other {# briefs}}",
+          "opsToggles": "{count, plural, one {# marketplace ops setting} other {# marketplace ops settings}}",
+          "bookings": "{count, plural, one {# creator / video booking} other {# creator / video bookings}}",
+          "commerce": "{count, plural, one {# ops record / ad campaign} other {# ops records / ad campaigns}}",
+          "activities": "{count, plural, one {# care activity} other {# care activities}}",
+          "comments": "{count, plural, one {# comment} other {# comments}}",
+          "insights": "{count, plural, one {# customer insight} other {# customer insights}}",
+          "campaigns": "{count, plural, one {# outreach campaign} other {# outreach campaigns}}"
+        },
+        "dong": "Close",
+        "dangLuu": "Saving…",
+        "xoaKhachHoi": "Delete client {name}?",
+        "xoaNhanHoi": "Delete brand {brand} of {customer}?",
+        "moTaXoaKhach": "Only clients without related data (brands, tasks, projects, quotes, invoices…) can be deleted. This cannot be undone.",
+        "moTaXoaNhan": "Only brands without related data (tasks, projects, quotes, annexes, budgets…) can be deleted. This cannot be undone.",
+        "xoaKhach": "Delete client",
+        "xoaNhan": "Delete brand",
+        "khongXoa": "Cancel",
+        "dangXoa": "Deleting…",
+        "daXoaKhach": "Deleted client {name}",
+        "daXoaNhan": "Deleted brand {name}",
+        "khongXoaDuoc": "Couldn't delete, try again later",
+        "khongXoaDuocKhach": "Can't delete client {name}",
+        "khongXoaDuocNhan": "Can't delete brand {name}",
+        "khachCoDuLieu": "This client has related data, so it can't be deleted:",
+        "nhanCoDuLieu": "This brand has related data, so it can't be deleted:",
+        "goiYNgung": "Set the client to Inactive instead. Existing data is kept.",
+        "goiYAnNhan": "Hide the brand instead: it no longer shows in the Brand picker, existing data is kept.",
+        "chuyenNgung": "Set to Inactive",
+        "anNhan": "Hide brand",
+        "daAnNhan": "Hid brand {name}",
+        "daChuyenNgung": "Set client {name} to Inactive",
+        "chuaLuuDuoc": "Couldn't save, try again later",
+        "xoaNhieuHoi": "Delete {n} selected clients?",
+        "moTaXoaNhieu": "Clients with related data are kept and the reason is shown; the others are deleted and cannot be restored.",
+        "xoaNhieu": "Delete {n} clients",
+        "daXoaNhieu": "Deleted {n} clients",
+        "khongXoaDuocNhieu": "{n} clients couldn't be deleted",
+        "goiYNhieu": "The clients below are unchanged. Set them to Inactive if you no longer follow them.",
+        "khongTimThay": "Client not found (it may have been deleted)",
+        "thaoTacNhan": "Brand actions"
       }
     },
     "workingLinks": {
@@ -13369,7 +13919,9 @@
       "sua": "Edit",
       "daLuuTru": "Archived",
       "hienDaLuuTru": "Show archived tasks",
-      "chuaGiao": "Unassigned"
+      "chuaGiao": "Unassigned",
+      "doiNLan": "moved {count}×",
+      "doiNLanGoiY": "Not done yet, so the work date has moved to a new day {count} times (deadline unchanged)"
     },
     "workWaiting": {
       "tieuDe": "Waiting for",
@@ -13697,7 +14249,7 @@
     },
     "nav": {
       "label": {
-        "my-work": "My work",
+        "my-work": "Tasks",
         "crm": "Customers",
         "projects": "Projects & Tasks",
         "ceo": "CEO overview",
@@ -14322,7 +14874,8 @@
         "ot_submit": "Submit OT requests, edit and resubmit returned ones (Commercial Staff)",
         "ot_approve": "Approve / return OT requests at own level (Manager, People, CEO)",
         "ot_report": "View Attendance & OT report, export Excel",
-        "ot_period_lock": "Lock attendance & OT period"
+        "ot_period_lock": "Lock attendance & OT period",
+        "client_delete": "Delete clients / brands that have no related data (V6.3 CEO only, Admin does not get it automatically)"
       },
       "module": {
         "goals": "Goals",
@@ -14671,7 +15224,8 @@
       "expenses": "Expenses",
       "vendors": "Vendors",
       "report": "Report",
-      "locks": "Period locks"
+      "locks": "Period locks",
+      "subcategories": "Sub-categories"
     },
     "finPaymentMethod": {
       "TRANSFER": "Bank transfer",
@@ -16159,6 +16713,13 @@
     "waitingNgayKhongHopLe": "Invalid follow-up date",
     "waitingKhongThayNguoi": "Couldn't find the waited-for person — pick again",
     "waitingEpicChuaDung": "Epics can't use Waiting for yet",
-    "workloadNguoiNgoaiPhamVi": "This person isn't in the scope you're viewing"
+    "workloadNguoiNgoaiPhamVi": "This person isn't in the scope you're viewing",
+    "clientDeleteChiCeo": "Only the CEO (V6.3) can delete clients / brands",
+    "clientDeleteKhongThayKhach": "Client not found",
+    "clientDeleteKhongThayNhan": "Brand not found",
+    "clientDeleteNhanCoDuLieu": "The brand still has {summary} — can't delete. Hide the brand instead",
+    "clientDeleteKhachCoDuLieu": "The client still has {summary} — can't delete. Set the status to Inactive instead",
+    "kanbanViecCanDuyet": "This task needs approval — move it to Review",
+    "kanbanViecConTrangThai": "Subtasks only have To do, In progress, Done"
   }
 }

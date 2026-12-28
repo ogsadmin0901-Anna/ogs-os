@@ -92,6 +92,7 @@ const WORK_SELECT = {
   title: true,
   description: true,
   taskNumber: true,
+  taskCode: true,
   spaceId: true,
   securityLevelId: true,
   space: SPACE_KEY,
@@ -126,7 +127,7 @@ export async function loadDiscussionWork(
     work: {
       kind: "subtask",
       id: subtask.id,
-      key: itemKey({ taskNumber: subtask.taskNumber, space: parent.space }),
+      key: itemKey(parent),
       title: subtask.title,
       description: subtask.description,
     },

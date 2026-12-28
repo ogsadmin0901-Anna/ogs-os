@@ -321,11 +321,7 @@ function SearchPanel({
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-0.5 pt-0.5">
                   {hit.code && <span className="font-mono text-[11px] font-semibold text-slate-700">{hit.code}</span>}
-                  {hit.oldCode && (
-                    <span className="text-[10px] text-slate-500">
-                      {tr("maCu")} <span className="font-mono">{hit.oldCode}</span>
-                    </span>
-                  )}
+                  {/* OGS-331: không hiện "Mã cũ" (khoá KEY-n) — gõ mã cũ vẫn tìm ra việc. */}
                 </div>
               </div>
             );

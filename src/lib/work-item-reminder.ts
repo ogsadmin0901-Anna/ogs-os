@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { createNotification, prepareNotification } from "@/lib/notify";
 import { queueNotificationWebPush } from "@/lib/push/web-push";
 import { isClosedStatus } from "@/lib/work-item-status";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 import { REMINDER_BATCH, reminderNotification, reminderRecipients, sweepDue, TASK_REMINDER_TYPE } from "@/lib/work-item-reminder-model";
 import { vnToday } from "@/lib/calendar-time";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
@@ -19,6 +19,7 @@ import {
 } from "@/lib/work-reminder-model";
 import { canReceiveReminder, CLOSED_PRISMA_STATUSES, REMINDER_ITEM_SELECT, reminderFacts, syncWorkReminders } from "@/lib/work-reminder";
 import { workerItemLink } from "@/lib/my-work-item/my-work-item-link-server";
+import { rollOverWorkDates } from "@/lib/work-rollover";
 import {
   FOLLOW_UP_BATCH,
   FOLLOW_UP_NOTIFICATION_TYPE,
@@ -32,6 +33,7 @@ import {
 // đổi giờ nhắc / người nhắc ở updateWorkItem → remind_sent_at = null → nhắc lại theo giờ mới. Việc đã đóng (Xong / Hủy) không nhắc.
 // OGS-66: cùng lần quét này gửi luôn NHẮC HẠN (bảng work_reminder — 09:00 giờ VN ngày đến hạn, PIC của việc / mốc): không có luồng
 // thứ hai, không khoá trong bộ nhớ — mỗi dòng Chờ gửi chỉ tiến trình giành được (UPDATE … WHERE status = 'PENDING') mới tạo Chuông.
+// OGS-312: đầu lần quét — tự dời Ngày làm của việc chưa xong sang ngày mới (rollOverWorkDatesOnce).
 // OGS-311: cùng lần quét gửi FOLLOW-UP việc đang chờ — từ 09:00 VN đúng ngày follow-up, 1 lần (giữ chỗ bằng UPDATE … WHERE
 // waiting_notified_at IS NULL), cho người tạo + người làm. Quá ngày không báo lại; dời ngày → cờ về trống → báo vào ngày mới.
 
@@ -44,10 +46,29 @@ export function claimReminderSweep(nowMs: number = Date.now()): boolean {
   return true;
 }
 
+let lastRolloverDay: string | null = null;
+
+/**
+ * OGS-312: tự dời Ngày làm của việc chưa xong sang hôm nay — mỗi tiến trình chạy 1 lần / ngày VN (lần quét đầu tiên sau 00:00). Câu UPDATE
+ * tự chặn cộng 2 lần (work-rollover.ts) nên nhiều tiến trình cùng chạy vẫn đúng. Lỗi → ghi log, lần quét sau thử lại.
+ */
+async function rollOverWorkDatesOnce(now: Date): Promise<void> {
+  const today = vnToday(now);
+  if (lastRolloverDay === today) return;
+  lastRolloverDay = today;
+  try {
+    await rollOverWorkDates(db, today);
+  } catch (err) {
+    lastRolloverDay = null;
+    console.error("[work-date-rollover]", err);
+  }
+}
+
 /** Quét + gửi các nhắc việc đã tới giờ. Lỗi chỉ ghi log. */
 export async function sendDueTaskReminders(now: Date = new Date()): Promise<number> {
   // OGS-175: chạy nền (không người xem) → thấy cả việc Riêng tư để chủ việc vẫn được nhắc; người khác bị chặn ở createNotification.
   return runAsReminderSweep(async () => {
+    await rollOverWorkDatesOnce(now);
     // OGS-215: sinh kỳ hiện tại của việc lặp + mẫu E-com cùng nhịp quét (giãn tối đa 1 lần / 10 phút) — TRƯỚC nhắc việc để việc vừa sinh
     // có "Nhắc trước" tới giờ thì được nhắc ngay lượt này. Thấy cả việc gốc Riêng tư (chủ việc vẫn có kỳ mới).
     if (claimPeriodGeneration(now.getTime())) await runPeriodGeneration(now);
@@ -73,7 +94,7 @@ async function sendDueManualReminders(now: Date): Promise<number> {
       if (claimed === 0 || isClosedStatus(row.status) || row.remindUserIds.length === 0) continue;
       const active = await db.user.findMany({ where: { id: { in: row.remindUserIds }, locked: false }, select: { id: true } });
       const recipients = reminderRecipients(row.remindUserIds, new Set(active.map((u) => u.id)));
-      const code = displayCode(row, legacyCode(row.space?.key, row.taskNumber)) || row.title;
+      const code = displayCode(row) || row.title;
       const { title, message } = reminderNotification({ code, title: row.title });
       const link = (await workerItemLink(row.spaceId, row.id)) ?? undefined;
       for (const userId of recipients) {
@@ -140,7 +161,7 @@ async function sendDueDeadlineReminders(now: Date): Promise<number> {
         await syncWorkReminders(db, item.id, now);
         continue;
       }
-      const code = displayCode(item, legacyCode(item.space?.key, item.taskNumber)) || item.title;
+      const code = displayCode(item) || item.title;
       const { title, message } = deadlineReminderNotification({ isEpic: facts.isEpic, code, title: item.title, dueDay: dueDayOf(facts) as string });
       const link = await workerItemLink(item.spaceId, item.id);
       // OGS-180: nhóm "due" — người nhận tắt Nhắc hạn ở Hồ sơ, hoặc không còn xem được việc (dự án Riêng tư, HR & FIN) → hủy nhắc, không gửi.
@@ -210,7 +231,7 @@ async function sendDueFollowUps(now: Date): Promise<number> {
       if (ids.length === 0) continue;
       const active = await db.user.findMany({ where: { id: { in: ids }, locked: false }, select: { id: true } });
       const recipients = reminderRecipients(ids, new Set(active.map((u) => u.id)));
-      const code = displayCode(row, legacyCode(row.space?.key, row.taskNumber)) || row.title;
+      const code = displayCode(row) || row.title;
       const { title, message } = followUpNotification({
         code,
         title: row.title,

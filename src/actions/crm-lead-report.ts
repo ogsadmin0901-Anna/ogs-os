@@ -83,7 +83,7 @@ const DEAL_SELECT = {
   wonAt: true,
   lostAt: true,
   title: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   space: { select: { key: true } },
   customer: { select: { name: true } },
   leadSource: { select: { name: true } },
@@ -260,7 +260,7 @@ export async function getLeadSegmentDeals(
   return picked
     .map(({ deal: d, row }) => ({
       id: d.id,
-      key: d.taskNumber && d.space ? `${d.space.key}-${d.taskNumber}` : null,
+      key: d.taskCode ?? null,
       title: d.title,
       customer: d.customer?.name ?? null,
       source: d.leadSource?.name ?? null,

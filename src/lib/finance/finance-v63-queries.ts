@@ -168,7 +168,7 @@ export async function loadFinTasks(session: AuthSession, f: FinanceFilters): Pro
     total,
     rows: items.map((w) => ({
       id: w.id,
-      code: w.taskCode ?? (w.space && w.taskNumber ? `${w.space.key}-${w.taskNumber}` : null),
+      code: w.taskCode ?? null,
       title: w.title,
       assigneeName: w.assignee?.name ?? null,
       deadline: ymd(w.deadline),

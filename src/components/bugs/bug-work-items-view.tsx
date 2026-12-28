@@ -21,7 +21,7 @@ interface BugStory {
   environment: string | null; severity: string | null;
   rootCause: string | null; solution: string | null;
   expectedSolveDate: Date | null; resolvedAt: Date | null;
-  createdAt: Date; taskNumber: number | null;
+  createdAt: Date; taskNumber: number | null; taskCode?: string | null;
   product: { id: string; name: string } | null;
   reporter: { id: string; name: string } | null;
   assignee: { id: string; name: string } | null;
@@ -30,7 +30,7 @@ interface BugStory {
   _count: { comments: number; subtasks: number };
 }
 
-export function BugWorkItemsView({ bugs, userRole, users, products, spaceId, spaceKey = "", bugTypeId }: {
+export function BugWorkItemsView({ bugs, userRole, users, products, spaceId, bugTypeId }: {
   bugs: BugStory[];
   userRole: string;
   users: { id: string; name: string; avatarUrl?: string | null }[];
@@ -126,7 +126,7 @@ export function BugWorkItemsView({ bugs, userRole, users, products, spaceId, spa
             ) : paginated.map((bug) => (
               <tr key={bug.id} className="border-t border-slate-100 hover:bg-slate-50/80 cursor-pointer transition-colors" onClick={() => openItemPanel(bug.id)}>
                 <td className="px-3 py-2.5">
-                  <span className="inline-flex rounded bg-red-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-red-600">{bug.taskNumber != null ? `${spaceKey}-${bug.taskNumber}` : "—"}</span>
+                  <span className="inline-flex rounded bg-red-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-red-600">{bug.taskCode ?? "—"}</span>
                 </td>
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-2">

@@ -150,10 +150,12 @@ interface StepDialogProps {
   busy: boolean;
   onCancel: () => void;
   onSubmit: (note: string, to: HumanStepReturnTo) => void | Promise<void>;
+  /** OGS-318 (thẻ Hộp xử lý): chữ riêng cho tiêu đề + nút (vd "Duyệt" / "Trả sửa") — không có thì như panel việc (Xong / Trả lại). */
+  labels?: { heading?: string; submit?: string };
 }
 
-/** Hộp Xong (ghi chú tuỳ chọn) / Trả lại (chọn Dev / PO + ghi chú bắt buộc). */
-function StepDialog({ open, mode, title, canReturnToDev, busy, onCancel, onSubmit }: StepDialogProps) {
+/** Hộp Xong (ghi chú tuỳ chọn) / Trả lại (chọn Dev / PO + ghi chú bắt buộc). Dùng cả ở thẻ Bước chờ bạn của Hộp xử lý (OGS-318). */
+export function StepDialog({ open, mode, title, canReturnToDev, busy, onCancel, onSubmit, labels }: StepDialogProps) {
   const tlHumanStepReturn = useTranslations("common.humanStepReturn");
   const t = useTranslations("components.spaces.workItemHumanStep");
   const titleId = useId();
@@ -179,7 +181,8 @@ function StepDialog({ open, mode, title, canReturnToDev, busy, onCancel, onSubmi
   if (!open) return null;
   const returning = mode === "return";
   const blocked = returning && note.trim().length === 0;
-  const heading = returning ? t("traLai2", { title }) : t("xongBuoc", { title });
+  const heading = labels?.heading ?? (returning ? t("traLai2", { title }) : t("xongBuoc", { title }));
+  const submitLabel = labels?.submit ?? (returning ? t("traLai") : t("xong"));
 
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center">
@@ -233,7 +236,7 @@ function StepDialog({ open, mode, title, canReturnToDev, busy, onCancel, onSubmi
         <div className="mt-4 flex items-center justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={busy}>{t("huy")}</Button>
           <Button type="submit" size="sm" disabled={blocked || busy} aria-busy={busy || undefined}>
-            {busy ? t("dangLuu") : returning ? t("traLai") : t("xong")}
+            {busy ? t("dangLuu") : submitLabel}
           </Button>
         </div>
       </form>

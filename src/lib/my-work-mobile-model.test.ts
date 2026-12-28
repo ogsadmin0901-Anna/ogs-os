@@ -64,8 +64,8 @@ const build = (entries: MyWorkItemEntry[], opts: { chip?: Parameters<typeof buil
   });
 
 test("visibleMobileChips: đúng thứ tự, Chờ tôi duyệt / AI theo quyền", () => {
-  assert.deepEqual(visibleMobileChips({ canApprove: false, hasAi: false }), ["today", "overdue", "all"]);
-  assert.deepEqual(visibleMobileChips({ canApprove: true, hasAi: true }), ["today", "overdue", "approvals", "all", "ai"]);
+  assert.deepEqual(visibleMobileChips({ canApprove: false, hasAi: false }), ["today", "overdue", "all", "focus"]);
+  assert.deepEqual(visibleMobileChips({ canApprove: true, hasAi: true }), ["today", "overdue", "approvals", "all", "focus", "ai"]);
   assert.equal(mobileChipOrDefault("ai", ["today", "overdue", "all"]), "all");
   assert.equal(mobileChipOrDefault("today", ["today", "overdue", "all"]), "today");
 });

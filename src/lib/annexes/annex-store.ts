@@ -47,7 +47,7 @@ export const ANNEX_INCLUDE = {
 type AnnexRow = Prisma.AnnexGetPayload<{ include: typeof ANNEX_INCLUDE }>;
 
 const taskCodeOf = (t: { taskCode: string | null; taskNumber: number | null; space: { key: string } | null }): string | null =>
-  t.taskCode ?? (t.space && t.taskNumber != null ? `${t.space.key}-${t.taskNumber}` : null);
+  t.taskCode ?? null;
 
 const toSource = (a: AnnexRow): AnnexRowSource => ({
   ...a,

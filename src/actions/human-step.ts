@@ -21,6 +21,7 @@ import { workflowForRef } from "@/lib/agent/workflow";
 import { ITEM_MANAGER_DOER, effectiveBuiltin } from "@/lib/agent/workflow-model";
 import { nextTarget } from "@/lib/agent/workflow-flow-model";
 import { HUMAN_STEP_NOTE_MAX, humanStepDoneComment, humanStepReturnComment, type HumanStepReturnTo, type HumanStepView } from "@/lib/agent/human-step-model";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 
 // Bước NGƯỜI tự thêm của quy trình (docs/superpowers/specs/2026-11-20-workflow-flexible-steps-design.md mục 8) — khung trên panel việc /
 // subtask (components/spaces/work-item-human-step.tsx). Việc ở ai:cho-nguoi + con trỏ ai_step = id bước. CHỈ người bấm: người được chỉ
@@ -148,6 +149,8 @@ async function moveFromHumanStep(
     if (move.to === AI_STATES.DONE) await settleAiDone(tx, ref, session.user.id);
     return move.to;
   });
+  // OGS-326: việc tạo từ góp ý vừa Xong → luồng trả lời góp ý + báo người gửi.
+  if (ref.kind === "workItem" && to === AI_STATES.DONE) await syncFeedbackThreadForWorkItems([ref.id], session.user.id);
   await notifyAfterTransition(ref, session.user.id, await taskCodeOf(ref), AI_STATES.HUMAN_STEP, to);
   if (ref.spaceId) revalidatePath(`/spaces/${ref.spaceId}`, "layout");
   return to;

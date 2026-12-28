@@ -154,7 +154,7 @@ export async function searchLinkableItems(query: string, excludeStoryId?: string
         ],
       },
       select: {
-        id: true, title: true, status: true, taskNumber: true,
+        id: true, title: true, status: true, taskNumber: true, taskCode: true,
         workItemType: { select: { name: true, color: true } },
         space: { select: { id: true, name: true, key: true } },
       },

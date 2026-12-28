@@ -161,7 +161,7 @@ export function HrFinWorkView({ items, members, spaceId, spaceKey, workTypes }: 
             <tbody>
               {filtered.map((i) => (
                 <tr key={i.id} className="border-b border-slate-100 hover:bg-slate-50">
-                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[12px] text-slate-500">{i.taskCode ?? (i.taskNumber ? `${spaceKey}-${i.taskNumber}` : "")}</td>
+                  <td className="whitespace-nowrap py-2 pr-3 font-mono text-[12px] text-slate-500">{i.taskCode ?? ""}</td>
                   <td className="py-2 pr-3">
                     <Link href={`/spaces/${spaceId}/work-items/${i.id}`} className="font-medium text-slate-900 hover:text-blue-600 hover:underline">{i.title}</Link>
                     {i.workItemType && <span className="ml-2 text-[11px] text-slate-400">{typeLabel(i.workItemType.name)}</span>}

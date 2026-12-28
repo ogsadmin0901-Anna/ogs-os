@@ -115,7 +115,7 @@ export async function getCustomerTimeline(
   };
   const plan = timelineQueryPlan(parseInteractionFilter(filter));
   const none = Promise.resolve([] as never[]);
-  const dealSel = { id: true, title: true, taskNumber: true, space: { select: { key: true } } } as const;
+  const dealSel = { id: true, title: true, taskCode: true } as const;
 
   const [deals, dealActs, dealComments, custComments, activities, changes] =
     await Promise.all([
@@ -191,8 +191,7 @@ export async function getCustomerTimeline(
   const label = (v: string | null) => (v ? (nameOf.get(v) ?? v) : null);
 
   const dealHref = (dealId: string) => `${base}/work-items/${dealId}`;
-  const dealName = (d: { id: string; title: string; taskNumber: number | null; space: { key: string } | null }) =>
-    d.taskNumber && d.space ? `${d.space.key}-${d.taskNumber} ${d.title}` : d.title;
+  const dealName = (d: { id: string; title: string; taskCode: string | null }) => (d.taskCode ? `${d.taskCode} ${d.title}` : d.title);
   const events: CustomerEvent[] = [];
   const push = (e: Omit<CustomerEvent, "detail" | "amount" | "href" | "struck" | "source"> & Partial<CustomerEvent>) =>
     events.push({ detail: null, amount: null, href: null, struck: false, source: timelineSource(e.kind), ...e });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo, lazy, Suspense } from "react";
+import { useState, useCallback, useEffect, useMemo, useTransition, lazy, Suspense } from "react";
 import { collectWorkStages, type WorkStageView } from "@/lib/work-stage-model";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -46,6 +46,8 @@ import { countByWorkKind, defaultAssigneeKind, splitByWorkKind, WORK_KIND_GROUPS
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { Switch } from "@/components/ui/switch";
 import { BACKLOG_MOBILE_QUERY, foldEmptySection, visibleOnMobile } from "@/lib/backlog-mobile-model";
+import { backlogMoveOrder, visibleNeighbors, type MoveDirection } from "@/lib/backlog-move-model";
+import { BACKLOG_IDS_MAX } from "@/lib/backlog-limits";
 
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface Story extends ItemOwners {
@@ -247,7 +249,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
   // Side panel
   const [panelItem, setPanelItem] = useState<Awaited<ReturnType<typeof getWorkItem>> | null>(null);
-  const [panelSubtask, setPanelSubtask] = useState<{ id: string; title: string; description?: string | null; status: string; priority?: string; estimate: number | null; points?: number; taskNumber?: number | null; aiState?: string | null; deadline?: Date | string | null; createdAt?: Date; assignee: { id: string; name: string } | null; reporter?: { id: string; name: string } | null; manager?: { id: string; name: string; avatarUrl?: string | null } | null; parentStoryId: string; parentTitle: string; parentTaskNumber?: number | null; parentOwners?: ItemOwners; parentManager?: { id: string; name: string } | null; spaceKey?: string } | null>(null);
+  const [panelSubtask, setPanelSubtask] = useState<{ id: string; title: string; description?: string | null; status: string; priority?: string; estimate: number | null; points?: number; taskNumber?: number | null; aiState?: string | null; deadline?: Date | string | null; createdAt?: Date; assignee: { id: string; name: string } | null; reporter?: { id: string; name: string } | null; manager?: { id: string; name: string; avatarUrl?: string | null } | null; parentStoryId: string; parentTitle: string; parentTaskNumber?: number | null; parentTaskCode?: string | null; parentOwners?: ItemOwners; parentManager?: { id: string; name: string } | null; spaceKey?: string } | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelLoading, setPanelLoading] = useState(false);
   const [epicPickerOpen, setEpicPickerOpen] = useState(false);
@@ -260,10 +262,10 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     finally { setPanelLoading(false); }
   }, []);
 
-  const openSubtaskPanel = useCallback((subtask: { id: string; title: string; description?: string | null; status: string; priority?: string; estimate: number | null; points?: number; taskNumber?: number | null; aiState?: string | null; deadline?: Date | string | null; createdAt?: Date; assignee: { id: string; name: string } | null; reporter?: { id: string; name: string } | null; manager?: { id: string; name: string; avatarUrl?: string | null } | null }, parentStoryId: string, parentTitle: string, parentTaskNumber?: number | null, parent?: ItemOwners & { manager?: { id: string; name: string } | null }) => {
+  const openSubtaskPanel = useCallback((subtask: { id: string; title: string; description?: string | null; status: string; priority?: string; estimate: number | null; points?: number; taskNumber?: number | null; aiState?: string | null; deadline?: Date | string | null; createdAt?: Date; assignee: { id: string; name: string } | null; reporter?: { id: string; name: string } | null; manager?: { id: string; name: string; avatarUrl?: string | null } | null }, parentStoryId: string, parentTitle: string, parentTaskNumber?: number | null, parent?: ItemOwners & { manager?: { id: string; name: string } | null; taskCode?: string | null }) => {
     // Chủ của việc cha → panel subtask biết "việc cha của mình" (sửa / xoá được subtask).
     const parentOwners = { reporterId: parent?.reporterId ?? null, assigneeId: parent?.assigneeId ?? null, ownerId: parent?.ownerId ?? null };
-    setPanelSubtask({ ...subtask, parentStoryId, parentTitle, parentTaskNumber, parentOwners, parentManager: parent?.manager ?? null, spaceKey: spaceKey });
+    setPanelSubtask({ ...subtask, parentStoryId, parentTitle, parentTaskNumber, parentTaskCode: parent?.taskCode ?? null, parentOwners, parentManager: parent?.manager ?? null, spaceKey: spaceKey });
     setPanelItem(null);
     setPanelOpen(true);
   }, [spaceKey]);
@@ -369,7 +371,6 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     setSelectedIds((prev) => ([...prev].every((id) => visibleIds.has(id)) ? prev : new Set([...prev].filter((id) => visibleIds.has(id)))));
   }, [visibleStories]);
 
-  function taskKey(s: Story) { return s.taskNumber ? `${spaceKey}-${s.taskNumber}` : null; }
 
   // Drag
   const onDragStart = useCallback((e: React.DragEvent, id: string) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); setDraggingId(id); }, []);
@@ -444,6 +445,23 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       router.refresh();
     } catch (err) { toastActionError(err); }
   }, [draggingId, dropTarget, workItems, selectedIds, router, projectMode, tr]);
+
+  // OGS-347: nút Lên / Xuống — đổi chỗ với việc liền kề đang hiện trong nhóm, lưu bằng reorderBacklog (như kéo thả), rồi tải lại.
+  // Khoá mọi nút Lên / Xuống từ lúc lưu tới khi tải lại xong (bấm liên tục không tính trên dữ liệu cũ).
+  const [moveSaving, setMoveSaving] = useState(false);
+  const [moveRefreshing, startMoveRefresh] = useTransition();
+  const moveBusy = moveSaving || moveRefreshing;
+  const onMoveRow = useCallback(async (id: string, neighborId: string, dir: MoveDirection) => {
+    if (moveBusy) return;
+    const order = backlogMoveOrder(workItems, id, neighborId, dir, BACKLOG_IDS_MAX);
+    if (!order) return;
+    setMoveSaving(true);
+    try {
+      await reorderBacklog(order);
+      startMoveRefresh(() => router.refresh());
+    } catch (err) { toastActionError(err); }
+    finally { setMoveSaving(false); }
+  }, [moveBusy, workItems, router]);
 
   async function handleCreate(sectionId: string | null) {
     if (!createTitle.trim() || quickCreateExtraBlocked(createExtra)) return;
@@ -554,7 +572,9 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
   // Stable key extractor for the virtualizer (story id).
 
-  function renderRow(story: Story) {
+  // Array.map truyền (việc, vị trí, nhóm) → nhóm đang hiện của dòng (tìm việc liền trên / liền dưới cho nút Lên / Xuống).
+  function renderRow(story: Story, index: number, group: readonly Story[]) {
+    const { prevId, nextId } = visibleNeighbors(group, index);
     return (
       <BacklogRow key={story.id} story={story} spaceKey={spaceKey} spaceId={spaceId} epics={epics} members={members}
         workItemTypes={workItemTypes} selected={selectedIds.has(story.id)} dragging={draggingId === story.id}
@@ -563,7 +583,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         onDragOverRow={onDragOverRow} onDropRow={onDropRow}
         onOpenPanel={openItemPanel} onOpenSubtask={openSubtaskPanel}
         expanded={expandedRows.has(story.id)} onToggleExpand={toggleExpand}
-        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} mobileLine={mobileLine} />
+        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} mobileLine={mobileLine}
+        movePrevId={prevId} moveNextId={nextId} moveBusy={moveBusy} onMove={onMoveRow} />
     );
   }
 
@@ -711,7 +732,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   // Nhóm theo Nhóm việc / đang lọc 1 nhóm việc → nhãn nhóm việc trên dòng trùng tiêu đề nhóm, ẩn đi.
   const hideRowEpic = groupMode === "epic" || filters.epicId !== ALL;
 
-  function renderListRow(story: Story) {
+  function renderListRow(story: Story, index: number, group: readonly Story[]) {
+    const { prevId, nextId } = visibleNeighbors(group, index);
     return (
       <BacklogRow key={story.id} story={story} spaceKey={spaceKey} spaceId={spaceId} epics={epics} members={members}
         workItemTypes={workItemTypes} selected={selectedIds.has(story.id)} dragging={draggingId === story.id}
@@ -720,7 +742,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         onDragOverRow={onDragOverRow} onDropRow={onDropRow}
         onOpenPanel={openItemPanel} onOpenSubtask={openSubtaskPanel}
         expanded={expandedRows.has(story.id)} onToggleExpand={toggleExpand}
-        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} compact hideEpic={hideRowEpic} />
+        isAgentWork={wk.enabled && kindOfStory(story) === "agent"} compact hideEpic={hideRowEpic}
+        movePrevId={prevId} moveNextId={nextId} moveBusy={moveBusy} onMove={onMoveRow} />
     );
   }
 
@@ -974,8 +997,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
       {/* Side panel */}
       <SidePanel open={panelOpen} onClose={() => { setPanelOpen(false); setPanelItem(null); setPanelSubtask(null); }} width="w-full sm:w-[45vw] sm:min-w-[480px]"
         title={panelSubtask ? (() => {
-          const parentKey = panelSubtask.parentTaskNumber && panelSubtask.spaceKey ? `${panelSubtask.spaceKey}-${panelSubtask.parentTaskNumber}` : null;
-          const subKey = panelSubtask.taskNumber && panelSubtask.spaceKey ? `${panelSubtask.spaceKey}-${panelSubtask.taskNumber}` : null;
+          // OGS-331: TASK của việc cha / tên subtask — không hiện khoá KEY-n.
+          const parentKey = panelSubtask.parentTaskCode || null;
           return (
             <div className="flex items-center gap-1.5 text-[12px]">
               <button onClick={() => { setPanelSubtask(null); openItemPanel(panelSubtask.parentStoryId); }} className="flex items-center gap-1 text-blue-600 hover:underline" title={panelSubtask.parentTitle}>
@@ -987,7 +1010,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                 <svg width="13" height="13" viewBox="0 0 16 16" className="shrink-0">
                   <rect x="2" y="2" width="12" height="12" rx="2" transform="rotate(45 8 8)" fill={panelSubtask.status === "DONE" ? "#22c55e" : "#60a5fa"} />
                 </svg>
-                {subKey && <span className="font-mono font-semibold text-blue-600">{subKey}</span>}
+                <span className="max-w-[180px] truncate font-semibold text-blue-600">{panelSubtask.title}</span>
               </div>
             </div>
           );
@@ -995,8 +1018,9 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
           const item = panelItem as unknown as { id: string; taskNumber: number | null; taskCode?: string | null; workItemType: { id: string; name: string; color: string; icon: string } | null; parent: { id: string; title: string; taskNumber: number | null; taskCode?: string | null } | null };
           const parent = item.parent;
           // OGS-284: space Dự án không hiện mã cũ (KEY-n) — chỉ mã TASK, nhỏ, trong chi tiết việc.
-          const epicKey = projectMode ? (parent?.taskCode ?? null) : parent?.taskNumber && spaceKey ? `${spaceKey}-${parent.taskNumber}` : null;
-          const itemKey = projectMode ? (item.taskCode ?? null) : item.taskNumber && spaceKey ? `${spaceKey}-${item.taskNumber}` : null;
+          // OGS-331: mọi chế độ chỉ hiện TASK-#### (không khoá KEY-n).
+          const epicKey = parent?.taskCode ?? null;
+          const itemKey = item.taskCode ?? null;
           return (
             <div className="flex items-center gap-1.5 text-[12px]">
               {parent ? (

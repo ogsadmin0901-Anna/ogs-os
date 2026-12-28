@@ -5,6 +5,7 @@ import {
   BILLING_FREQUENCIES,
   COLLECTION_ROUTES,
   ACCEPTED_CONTRACT_STATUSES,
+  CEO_GROUPS,
   CONTRACT_KINDS,
   LEGACY_CONTRACT_STATUSES,
   DEFAULT_REVENUE_TYPE,
@@ -14,6 +15,7 @@ import {
   REVENUE_RECOGNITIONS,
   REVENUE_TYPES,
   legReachesOgs,
+  type CeoGroup,
   type PaymentMethod,
   type RevenueType,
 } from "@/lib/finance/finance-catalog";
@@ -64,6 +66,8 @@ export const FIN_MSG = {
   subCategoryMismatch: "Sub-category không thuộc Category đã chọn",
   subCategoryInactive: "Sub-category này đã ngừng dùng — chọn dòng khác",
   subCategoryDuplicate: "Đã có Sub-category này trong Category đã chọn",
+  // OGS-338 — Nhóm CEO của Sub-category.
+  ceoGroupPayrollOnly: "Chỉ Sub-category thuộc Category Payroll mới gán được Nhóm CEO",
   alreadyLocked: "Kỳ này đã chốt",
   notLocked: "Kỳ này đang mở",
   // OGS-250 — Giao dịch ngân hàng (sheet 05) + Đối soát (sheet 06).
@@ -539,6 +543,27 @@ export const subCategorySchema = z.object({
   inPnl: z.boolean().default(true),
 });
 export type SubCategoryInput = z.infer<typeof subCategorySchema>;
+
+/** OGS-338: đổi "Nhóm CEO" của 1 Sub-category — null = Không. */
+export const subCategoryCeoGroupSchema = z.strictObject({
+  id: requiredId("Sub-category"),
+  ceoGroup: z.enum(CEO_GROUPS).nullable(),
+});
+
+/** Dòng màn Expense → Sub-category (OGS-338). */
+export interface SubCategoryRow {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  name: string;
+  accountCode: string;
+  inPnl: boolean;
+  active: boolean;
+  ceoGroup: CeoGroup | null;
+  /** Gán được Nhóm CEO (Category Payroll). */
+  payroll: boolean;
+  expenseCount: number;
+}
 
 /** Tiền VND tuỳ chọn ≥ 0 (null = trống). */
 const optionalMoney = (label: string) => money(label).nullish().transform((v) => (v === undefined ? null : v));

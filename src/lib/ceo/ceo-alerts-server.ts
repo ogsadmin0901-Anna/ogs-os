@@ -3,8 +3,7 @@ import { db } from "@/lib/db";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import type { AppLocale } from "@/i18n/locale";
 import type { Translate } from "@/i18n/translate";
-import { hasAnyPermission } from "@/lib/rbac/forbidden";
-import { CEO_PAGE_PERMISSIONS } from "@/lib/ceo/ceo-overview-model";
+import { canUseCeoRadar } from "@/lib/ceo/ceo-access-server";
 import { financeViewerOf } from "@/lib/finance/finance-access";
 import { loadReceivableInvoices } from "@/lib/finance/finance-home";
 import { outstandingOf } from "@/lib/finance/finance-dashboard-model";
@@ -42,7 +41,7 @@ import {
 } from "@/lib/ceo/ceo-alerts-model";
 
 // Tab "AI-Powered Management" của Tổng quan CEO (OGS-192) — đọc DB rồi gọi luật thuần ceo-alerts-model.ts. Server-only, KHÔNG "use server".
-//  - Quyền: người có "Xem CEO Overview" / "Xem Tổng quan CEO" (CEO_PAGE_PERMISSIONS — cùng cổng của trang /ceo), không phải bot. Xem tab,
+//  - Quyền: OGS-337 — cùng cổng của trang /ceo: CHỈ CEO V6.3 có khoá ceo.radar (canUseCeoRadar; Admin, bot không qua). Xem tab,
 //    bấm Đã xem, sửa ngưỡng đều theo cổng này; thiếu → CeoAlertError 403. Số tiền trong mô tả Finance cần thêm finance.view.
 //  - Nguồn số DÙNG LẠI hàm sẵn có, không viết luật thứ hai:
 //      Chờ CEO duyệt → listMyApprovals (nút "Chờ tôi duyệt" — OGS-179: việc, báo giá, phụ lục, kế hoạch / ngân sách), chỉ bước CEO.
@@ -60,10 +59,9 @@ const VIEW_CAP = 20000;
 
 const denied = () => new CeoAlertError(CEO_ALERT_MSG.denied, 403);
 
-/** Người gọi được dùng tab AI-Powered Management không (cùng cổng trang /ceo; bot không bao giờ). */
+/** Người gọi được dùng tab Quản trị bằng AI không (cùng cổng trang /ceo — luật CEO Radar; Admin, bot không bao giờ). */
 export async function canUseCeoAlerts(session: AuthSession): Promise<boolean> {
-  if (session.user.role === "SYSTEM") return false;
-  return hasAnyPermission(session.user.id, CEO_PAGE_PERMISSIONS);
+  return canUseCeoRadar(session);
 }
 
 /** Cổng quyền của server action: chưa đăng nhập → lỗi requireAuth; không có quyền → CeoAlertError 403. */
@@ -124,7 +122,8 @@ async function loadApprovalFacts(session: AuthSession): Promise<ApprovalWaitFact
   for (const item of list.items) {
     if (item.level !== APPROVAL_LEVEL_CEO) continue;
     const parsed = parseApprovalItemId(item.id);
-    if (!parsed) continue;
+    // OGS-323: listMyApprovals không gồm Duyệt code — chặn thêm cho chắc (cảnh báo CEO giữ nguồn như trước).
+    if (!parsed || parsed.kind === "code") continue;
     out.push({
       kind: parsed.kind,
       id: parsed.sourceId,

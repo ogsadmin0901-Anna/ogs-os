@@ -211,6 +211,7 @@ export async function loadBrandTasks(
       priority: true,
       deadline: true,
       deadlineAt: true,
+      rolloverCount: true,
       reporterId: true,
       area: true,
       createdAt: true,
@@ -247,7 +248,7 @@ export async function loadBrandTasks(
     id: r.id,
     workItemId: r.id,
     spaceId: r.spaceId as string,
-    key: r.taskCode ?? (r.space && r.taskNumber != null ? `${r.space.key}-${r.taskNumber}` : null),
+    key: r.taskCode ?? null,
     title: r.title,
     typeName: r.workItemType?.name ?? null,
     status: r.status,
@@ -257,6 +258,7 @@ export async function loadBrandTasks(
     pic: r.assignee?.name ?? null,
     archived: flags.archived.items.has(r.id),
     canDelete: flags.deletable.items.has(r.id),
+    rolloverCount: r.rolloverCount,
     waiting: waitingOfRow(r),
   });
   return { preContract: split.preContract.map(view), preSign: split.preSign.map(view) };

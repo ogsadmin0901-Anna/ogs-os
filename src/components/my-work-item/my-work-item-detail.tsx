@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 import { toast } from "sonner";
 import { ExternalLink, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -64,6 +65,8 @@ type ItemExtra = {
   atRisk?: boolean;
   riskNote?: string | null;
   startDate?: Date | string | null;
+  /** OGS-312: số lần hệ thống tự dời Ngày làm. */
+  rolloverCount?: number;
   isPrivate?: boolean;
   viewerIsCreator?: boolean;
   collaborators?: { id: string; name: string }[];
@@ -89,6 +92,8 @@ export function MyWorkItemDetail({ item, spaceId, spaceKey, spaceType, members, 
   const [addSubtaskSignal, setAddSubtaskSignal] = useState(0);
   const subtasksRef = useRef<HTMLDivElement>(null);
 
+  // OGS-314: việc (hoặc việc con của nó) đổi trạng thái ở máy khác / quay lại tab → tải lại ngầm.
+  useTaskStatusSync({ itemIds: [item.id], reload: router.refresh, shareKey: "router-refresh" });
   // Máy chủ trả bản mới (router.refresh) → ô theo giá trị mới (mẫu "adjust state on prop change").
   const [synced, setSynced] = useState(item);
   if (synced !== item) {
@@ -326,6 +331,7 @@ export function MyWorkItemDetail({ item, spaceId, spaceKey, spaceType, members, 
             progress={extra.progress ?? null}
             subtasks={item.subtasks}
             startDate={extra.startDate ?? null}
+            rolloverCount={extra.rolloverCount ?? 0}
             reminderKey={`${due.date}|${due.time}|${assigneeId}|${status}`}
             collaborators={extra.collaborators ?? []}
             isPrivate={!!extra.isPrivate}

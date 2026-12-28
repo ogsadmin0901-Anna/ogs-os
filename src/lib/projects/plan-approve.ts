@@ -86,7 +86,7 @@ async function markSpecReady(
 export const PLAN_ITEM_SELECT = {
   id: true,
   title: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   planState: true,
   parentId: true,
   space: { select: { key: true } },
@@ -100,7 +100,8 @@ export const PLAN_ITEM_SELECT = {
 export type PlanItemRow = Prisma.WorkItemGetPayload<{ select: typeof PLAN_ITEM_SELECT }>;
 
 /** Mã việc (KEY-12) hoặc tên. */
-export const planItemLabel = (r: PlanItemRow): string => (r.space && r.taskNumber != null ? `${r.space.key}-${r.taskNumber}` : r.title);
+/** OGS-331: nhãn người dùng thấy — TASK-####, chưa có → tên việc (không KEY-n). */
+export const planItemLabel = (r: PlanItemRow): string => r.taskCode ?? r.title;
 
 const aiStateOf = (r: PlanItemRow) => currentAiState(r.labels.map((l) => l.name));
 

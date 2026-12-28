@@ -25,6 +25,7 @@ const WAITING_STATES: AiState[] = [AI_STATES.CODE_REVIEW, AI_STATES.HUMAN_STEP, 
 
 export interface WaitingRow {
   key: string;
+  /** Mã người dùng thấy (OGS-331): TASK-#### của việc; việc con → mã TASK của việc cha (đứng cạnh tên việc con); không có → "". */
   code: string;
   title: string;
   spaceName: string;
@@ -61,6 +62,7 @@ const workItemSelect = {
   id: true,
   title: true,
   taskNumber: true,
+  taskCode: true,
   updatedAt: true,
   space: SPACE,
   labels: { where: { name: { startsWith: AI_LABEL_PREFIX } }, select: { name: true } },
@@ -82,7 +84,7 @@ const subtaskSelect = {
   ...WORKFLOW_CHOICE_SELECT,
   updatedAt: true,
   activities: latestAiActivity,
-  workItem: { select: { id: true, space: SPACE, ...ITEM_FACTS_SELECT } },
+  workItem: { select: { id: true, taskCode: true, space: SPACE, ...ITEM_FACTS_SELECT } },
   ...SUB_FACTS_SELECT,
 } satisfies Prisma.SubtaskSelect;
 
@@ -107,7 +109,7 @@ function stuckFromOf(activities: readonly Activity[]): AiState | null {
 }
 
 function candidate(
-  base: { id: string; key: string; title: string; taskNumber: number | null; updatedAt: Date; activities: Activity[]; isSubtask: boolean },
+  base: { id: string; key: string; title: string; taskNumber: number | null; taskCode: string | null; updatedAt: Date; activities: Activity[]; isSubtask: boolean },
   space: { id: string; key: string; name: string } | null,
   workItemId: string,
   state: AiState | null,
@@ -119,7 +121,7 @@ function candidate(
   return {
     row: {
       key: base.key,
-      code: `${space.key}-${base.taskNumber}`,
+      code: base.taskCode ?? "",
       title: base.title,
       spaceName: space.name,
       href: taskUrl(null, space.id, workItemId),
@@ -135,17 +137,17 @@ function candidate(
   };
 }
 
-async function loadPipelineCandidates(session: AuthzSession): Promise<Candidate[]> {
+async function loadPipelineCandidates(session: AuthzSession, states: readonly AiState[] = WAITING_STATES): Promise<Candidate[]> {
   const readable = readableWorkItemWhere(session);
   const [items, subs] = await Promise.all([
     db.workItem.findMany({
-      where: { AND: [readable, { labels: { some: { name: { in: WAITING_STATES } } } }] },
+      where: { AND: [readable, { labels: { some: { name: { in: [...states] } } } }] },
       orderBy: { updatedAt: "asc" },
       take: ITEM_LIMIT,
       select: workItemSelect,
     }),
     db.subtask.findMany({
-      where: { workItem: readable, aiState: { in: WAITING_STATES } },
+      where: { workItem: readable, aiState: { in: [...states] } },
       orderBy: { updatedAt: "asc" },
       take: ITEM_LIMIT,
       select: subtaskSelect,
@@ -163,7 +165,7 @@ async function loadPipelineCandidates(session: AuthzSession): Promise<Candidate[
   });
   const fromSubs = subs.map((r) =>
     candidate(
-      { ...r, key: `s:${r.id}`, isSubtask: true },
+      { ...r, taskCode: r.workItem.taskCode, key: `s:${r.id}`, isSubtask: true },
       r.workItem.space,
       r.workItem.id,
       r.aiState && isAiState(r.aiState) ? r.aiState : null,
@@ -172,7 +174,8 @@ async function loadPipelineCandidates(session: AuthzSession): Promise<Candidate[
       { typeName: null, isSubtask: true, choice: pickWorkflowChoice(r), pointer: r.aiStep },
     ),
   );
-  return designate([...fromItems, ...fromSubs].filter((c): c is Candidate => c !== null), await loadWorkflows());
+  const found = [...fromItems, ...fromSubs].filter((c): c is Candidate => c !== null && states.includes(c.state));
+  return designate(found, await loadWorkflows());
 }
 
 /**
@@ -225,6 +228,19 @@ async function loadPlanProposals(session: AuthzSession): Promise<ProposalGroup[]
 async function loadMyPipelineCandidates(session: AuthzSession): Promise<Candidate[]> {
   const candidates = await loadPipelineCandidates(session);
   return candidates.filter((c) => responsibleOf(c) === session.user.id);
+}
+
+/**
+ * OGS-323 — việc chờ duyệt code mà người xem là người chịu trách nhiệm duyệt (đúng nhóm "Việc agent chờ bạn duyệt mã" của tab AI cần tôi,
+ * cùng luật với chuông "Chờ bạn duyệt code"). Nguồn Duyệt code của nút "Chờ tôi duyệt" (approval-server.ts listMyPendingReviews) — kèm id
+ * người chịu trách nhiệm để luật thuần (approval-model.ts codeReviewItemsFor) lọc lại.
+ */
+export async function loadMyCodeReviewWaiting(session: AuthzSession): Promise<{ row: WaitingRow; responsibleId: string }[]> {
+  const candidates = await loadPipelineCandidates(session, [AI_STATES.CODE_REVIEW]);
+  return candidates.flatMap((c) => {
+    const responsibleId = responsibleOf(c);
+    return responsibleId && responsibleId === session.user.id ? [{ row: c.row, responsibleId }] : [];
+  });
 }
 
 const oldestFirst = (a: WaitingRow, b: WaitingRow) => a.since.getTime() - b.since.getTime();

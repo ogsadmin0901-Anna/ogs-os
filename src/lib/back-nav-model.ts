@@ -84,7 +84,7 @@ export function isSubPage(pathname: string, search = ""): boolean {
 
 /**
  * Trang về khi chưa có trang trước (gần nhất trước, cuối cùng Trang chủ). Trang gốc menu / tab → chỉ Trang chủ. Trang con → trang cha
- * theo breadcrumb; danh sách thẻ CEO → tab Điều hành (giữ tháng + trạng thái HĐ trên URL) → Tổng quan CEO.
+ * theo breadcrumb; danh sách thẻ CEO → tab Dòng tiền & Công nợ (giữ tháng + trạng thái HĐ trên URL) → Tổng quan CEO.
  * `contextParents`: cấp cha breadcrumb đang hiện khác URL (dự án / task mở với ?from=<khách> → Dự án, Khách — gần nhất trước) → ưu
  * tiên trước các cấp theo URL.
  */

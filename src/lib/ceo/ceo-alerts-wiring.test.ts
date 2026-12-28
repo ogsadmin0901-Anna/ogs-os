@@ -36,9 +36,10 @@ test("AC7: không gửi thông báo / tin nhắn, không gọi AI, không cached
   }
 });
 
-test("tab AI-Powered Management đã gắn vào /ceo (không còn 'Đang xây dựng')", () => {
+test("tab Quản trị bằng AI đã gắn vào /ceo (không phải 'Đang làm'), sau cổng quyền CEO (OGS-337)", () => {
   assert.equal(CEO_TABS_UNDER_CONSTRUCTION.has("ai"), false);
   const page = read("src/app/(dashboard)/ceo/page.tsx");
-  assert.match(page, /if \(tab === "ai"\) return <CeoAiTab session=\{session\} locale=\{locale\} \/>;/);
-  assert.ok(page.indexOf("requirePermissionOrForbidden(...CEO_PAGE_PERMISSIONS)") < page.indexOf("<CeoAiTab"));
+  assert.match(page, /if \(tab === "ai"\) return <CeoAiTab session=\{session\} locale=\{locale\} shell=\{shell\} \/>;/);
+  const gate = page.indexOf("if (!(await canUseCeoRadar(session))) forbidden();");
+  assert.ok(gate > 0 && gate < page.indexOf("<CeoAiTab"));
 });

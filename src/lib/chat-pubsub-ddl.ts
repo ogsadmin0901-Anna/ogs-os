@@ -16,6 +16,11 @@
  * Bump PUBSUB_TRIGGER_VERSION whenever a trigger definition below changes
  * (a function body change alone needs no bump). PostgreSQL 13: no
  * CREATE OR REPLACE TRIGGER.
+ *
+ * OGS-314: `chat_event` also carries `work_item_status` (a work item / subtask
+ * status changed — ids only). Those triggers sit on the big work tables, so
+ * they are NOT (re)created here on every connect: they ship once with the
+ * release in prisma/sql/2026-12-27-ogs314-task-status-notify.sql.
  */
 
 export const PUBSUB_FUNCTIONS_DDL = `

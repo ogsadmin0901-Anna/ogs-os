@@ -124,13 +124,36 @@ export function isDemoPendingExpired(createdAt: Date, now: Date): boolean {
   return now.getTime() - createdAt.getTime() >= DEMO_PENDING_MAX_AGE_DAYS * DAY_MS;
 }
 
-/** Đầu tin demo của 1 việc — cũng là dấu để nhận ra demo đã gửi (chống gửi trùng). THUẦN. */
-export function demoMessagePrefix(code: string): string {
-  return `🎬 Demo ${code} · `;
+/**
+ * Đầu tin demo của 1 việc — cũng là dấu để nhận ra demo đã gửi (chống gửi trùng). `code` = mã người dùng thấy (TASK-####; OGS-331 —
+ * không dùng khoá KEY-n trong chữ hệ thống ở Chat); chưa có mã TASK → "🎬 Demo · ". THUẦN.
+ */
+export function demoMessagePrefix(code: string | null): string {
+  return code ? `🎬 Demo ${code} · ` : "🎬 Demo · ";
+}
+
+/** 1 điều kiện nhận ra tin demo cũ: chữ bắt đầu bằng `prefix` (và chứa `contains` nếu có). */
+export interface DemoMessageMatcher {
+  prefix: string;
+  contains?: string;
+}
+
+/**
+ * Cách nhận ra tin demo đã gửi của 1 việc (chống gửi trùng): đầu câu mới theo mã TASK + đầu câu cũ theo khoá KEY-n (tin gửi trước
+ * OGS-331). Chưa có mã TASK → đầu câu chung "🎬 Demo · " phải kèm link việc (link chứa id việc — không nhận nhầm tin của việc khác);
+ * không có link thì chỉ còn đầu câu cũ. THUẦN.
+ */
+export function previousDemoMatchers(code: string | null, legacyKey: string | null, url: string): DemoMessageMatcher[] {
+  const out: DemoMessageMatcher[] = [];
+  if (code) out.push({ prefix: demoMessagePrefix(code) });
+  else if (url) out.push({ prefix: demoMessagePrefix(null), contains: url });
+  if (legacyKey) out.push({ prefix: `🎬 Demo ${legacyKey} · ` });
+  return out;
 }
 
 export interface DemoMessageInput {
-  code: string;
+  /** Mã người dùng thấy (TASK-####), null = chưa có mã. */
+  code: string | null;
   title: string;
   summary: string;
   url: string;
@@ -138,7 +161,7 @@ export interface DemoMessageInput {
 
 /**
  * Chữ tin trong group (chữ thường, không Markdown — khung chat tự nhận link):
- *   🎬 Demo KEY-12 · Tên việc — đã qua kiểm thử, chưa lên production.
+ *   🎬 Demo TASK-0012 · Tên việc — đã qua kiểm thử, chưa lên production.
  *   <1–3 câu làm được gì>            (bỏ dòng này nếu bot không gửi)
  *   Góp ý: trả lời ngay ở đây hoặc trong việc: <link>
  * THUẦN.

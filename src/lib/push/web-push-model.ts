@@ -8,7 +8,7 @@
 import { z } from "zod";
 import { messagePreview, previewText, type AttachmentLike, type ChatNotifyReason } from "@/lib/desktop-notify-rules";
 import { ALL_DUE_TYPES, ASSIGN_TYPES, TASK_REVIEW_REQUEST_TYPE } from "@/lib/notifications/notification-model";
-import { FEEDBACK_SUBMITTED_TYPE } from "@/lib/feedback-box-model";
+import { FEEDBACK_REPLY_TYPE, FEEDBACK_STATUS_TYPE, FEEDBACK_SUBMITTED_TYPE } from "@/lib/feedback-box-model";
 import { chatPushReason, type ChatPushCandidate, type ChatPushMessage } from "@/lib/push/chat-push-model";
 
 // ---------- Cấu hình VAPID (biến môi trường máy chủ) ----------
@@ -155,6 +155,8 @@ export function inQuietHours(start: string | null | undefined, end: string | nul
 export const TASK_REVIEW_CHANGES_TYPE = "task_review_changes";
 /** Loại chi tiết "góp ý mới cho CEO/Admin" — OGS-265 tạo qua createNotifications (lib/feedback-box.ts); push tự đi theo, không có code gửi riêng. */
 export { FEEDBACK_SUBMITTED_TYPE };
+/** OGS-326: trả lời trong luồng góp ý + góp ý đổi trạng thái (Không làm / Đã duyệt / Đã xong) — tạo qua createNotifications (lib/feedback-thread.ts). */
+export { FEEDBACK_REPLY_TYPE, FEEDBACK_STATUS_TYPE };
 
 /**
  * Loại thông báo trong app có đẩy lên điện thoại: được giao việc, sắp tới hạn / nhắc việc / follow-up việc đang chờ (OGS-311), gửi mình
@@ -167,6 +169,8 @@ export const WEB_PUSH_NOTIFICATION_TYPES: readonly string[] = [
   TASK_REVIEW_REQUEST_TYPE,
   TASK_REVIEW_CHANGES_TYPE,
   FEEDBACK_SUBMITTED_TYPE,
+  FEEDBACK_REPLY_TYPE,
+  FEEDBACK_STATUS_TYPE,
 ];
 
 export const isWebPushNotificationType = (type: string): boolean => WEB_PUSH_NOTIFICATION_TYPES.includes(type);

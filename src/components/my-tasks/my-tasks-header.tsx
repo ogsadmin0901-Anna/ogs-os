@@ -73,8 +73,10 @@ interface HeaderProps {
   load: MyTasksLoad;
   /** Nội dung bên phải ngày (thanh chế độ Ngày / Tuần / Tháng — OGS-173). */
   children?: ReactNode;
-  /** OGS-179: CEO / Quản trị / Manager — hiện nút "Chờ tôi duyệt" (server quyết). */
+  /** OGS-179: CEO / Quản trị / Manager — nút "Chờ tôi duyệt" luôn hiện (server quyết). */
   canApprove?: boolean;
+  /** OGS-323: có đặt nút "Chờ tôi duyệt" không (máy tính). Người không có `canApprove` chỉ thấy nút khi có ít nhất 1 dòng chờ duyệt. */
+  showApprovals?: boolean;
   /** OGS-313: ô Quick Add 1 dòng (thay nút "+ Việc mới" của OGS-189) — hàng riêng, rộng hết đầu màn. */
   quickAdd?: ReactNode;
   /** OGS-309: nút "Nhóm theo" — cạnh nút phạm vi (màn cha quyết khi nào hiện). */
@@ -83,9 +85,10 @@ interface HeaderProps {
 
 /**
  * Đầu tab: ngày hôm nay + (OGS-173) thanh chế độ kế hoạch + chọn phạm vi xem. 4 ô lọc nằm ở my-work-plan.tsx. OGS-179: nút "Chờ tôi
- * duyệt" (có số đếm, bấm xổ danh sách) ở góc phải, cạnh ngày — chỉ CEO / Quản trị / Manager.
+ * duyệt" (có số đếm, bấm xổ danh sách) ở góc phải, cạnh ngày — CEO / Quản trị / Manager luôn thấy; người khác thấy khi có dòng chờ duyệt
+ * (OGS-323 — vd PR được giao duyệt).
  */
-export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, children, canApprove = false, quickAdd, groupBy }: HeaderProps) {
+export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, children, canApprove = false, showApprovals = false, quickAdd, groupBy }: HeaderProps) {
   const locale = useAppLocale();
   return (
     <header className="space-y-3">
@@ -93,9 +96,9 @@ export function MyTasksHeader({ today, scopes, scope, onScopeChange, load, child
         <p className="min-w-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
           {weekdayLong(dayOfWeek(today), locale)}, {formatDayMonth(today, locale)}
         </p>
-        {canApprove && (
+        {showApprovals && (
           <div className="flex flex-wrap items-center gap-2">
-            <MyApprovalsButton variant="desktop" />
+            <MyApprovalsButton variant="desktop" alwaysShow={canApprove} />
           </div>
         )}
       </div>

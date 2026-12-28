@@ -8,6 +8,12 @@
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // OGS-316 — Workload theo PIC (lib/workload-server.ts).
   workloadNguoiNgoaiPhamVi: "Người này không thuộc phạm vi bạn đang xem",
+  // OGS-322 — Xoá Khách hàng / Nhãn hàng chỉ CEO V6.3 (lib/crm/client-delete-model.ts CLIENT_DELETE_MSG).
+  clientDeleteChiCeo: "Chỉ CEO V6.3 xoá được Khách hàng / Nhãn hàng",
+  clientDeleteKhongThayKhach: "Không tìm thấy khách hàng",
+  clientDeleteKhongThayNhan: "Không tìm thấy nhãn hàng",
+  clientDeleteNhanCoDuLieu: "Nhãn đang có {summary} — không xoá được. Hãy Ẩn nhãn",
+  clientDeleteKhachCoDuLieu: "Khách đang có {summary} — không xoá được. Hãy đổi trạng thái sang Ngừng",
   // OGS-311 — "Đang chờ" của việc (lib/work-waiting-model.ts WAITING_MSG, actions/work-item-waiting.ts, actions/quick-create.ts).
   waitingTenQuaDai: "Tên người được chờ tối đa 100 ký tự",
   waitingChoGiQuaDai: "Chờ gì tối đa 200 ký tự",
@@ -1218,6 +1224,9 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   agentDevChuaLaThanhVien: "Agent Dev chưa là thành viên space này — Admin thêm Agent Dev vào space rồi duyệt lại",
   chiCeoAdminGiaoAgentDev: "Chỉ CEO hoặc Admin giao việc cho Agent Dev",
   chiCeoAdminGiaoAgent: "Chỉ CEO hoặc Admin giao việc cho Agent",
+  // OGS-349 — Kanban trang Công việc V3 (src/lib/my-work-v3-model.ts KANBAN_MSG, actions/work-items.ts moveKanbanTask).
+  kanbanViecCanDuyet: "Việc cần duyệt — chuyển sang Review",
+  kanbanViecConTrangThai: "Việc con chỉ có Cần làm, Đang làm, Hoàn thành",
   // Nút Hoàn thành 1 chạm (OGS-136 — src/lib/complete-task-model.ts COMPLETE_TASK_MSG).
   chiNguoiLamNguoiPhuTrach: "Chỉ người làm, người phụ trách hoặc quản trị viên được hoàn thành việc này",
   viecCuaAgentDiTheoDayChuyen: "Việc của Agent đi theo dây chuyền agent — không hoàn thành từ nút này",

@@ -79,6 +79,24 @@ export function isFinanceCreator(actor: AreaActor): boolean {
   return hasFinanceRole(actor) && !isCeoOrAdmin(actor);
 }
 
+/**
+ * OGS-330: Không gian vai CEO (V6.3) tạo việc được ở space riêng của Không gian (Khách hàng = CRM, Tài chính = FIN, Nhân sự = PEP) mà KHÔNG cần
+ * là thành viên space — như Admin hệ thống. OS giữ luật thành viên (Admin cũng vậy). Vai khác không đổi.
+ */
+export const CEO_OPEN_AREAS: readonly WorkAreaValue[] = ["CLIENTS", "FINANCE", "PEOPLE"];
+
+/** Có vai CEO V6.3 (OGS-226: vai CEO cũ "ceo" không tính). */
+export const hasCeoRole = (actor: AreaActor): boolean => actor.roleKeys.some((k) => CEO_ROLE_KEYS.includes(k));
+
+/**
+ * OGS-330: người có vai CEO tạo việc ở space riêng của Không gian `area` không cần là thành viên. Chỉ trong Không gian vai trò được chọn
+ * (allowedAreas — OGS-201: CEO không kèm vai Finance vẫn không tạo việc Tài chính). Nơi gọi (máy chủ) loại thêm Admin hệ thống (đã có
+ * quyền) và agent / MCP.
+ */
+export function ceoOpensArea(actor: AreaActor, area: WorkAreaValue): boolean {
+  return hasCeoRole(actor) && CEO_OPEN_AREAS.includes(area) && allowedAreas(actor).includes(area);
+}
+
 // ---------- Suy ra workspace / Không gian / loại space ----------
 
 /** Mã space nội bộ xây OS — việc Nội bộ ở đây là ai_os (cùng mã với AGENT_SPACE_KEY). */

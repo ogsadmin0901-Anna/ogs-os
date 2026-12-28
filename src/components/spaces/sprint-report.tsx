@@ -7,7 +7,7 @@ import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger"
 
 interface Story {
   id: string; title: string; status: string; priority: string; points: number;
-  taskNumber: number | null;
+  taskNumber: number | null; taskCode?: string | null;
   assignee: { id: string; name: string; avatarUrl?: string | null } | null;
 }
 
@@ -34,7 +34,7 @@ function initialsColor(name: string) {
   return colors[Math.abs(hash) % colors.length];
 }
 
-export function SprintReport({ sprint, spaceKey }: { sprint: SprintData; spaceKey: string }) {
+export function SprintReport({ sprint }: { sprint: SprintData; spaceKey: string }) {
   const stories = sprint.workItems;
   const totalStories = stories.length;
   const doneStories = stories.filter((s) => s.status === "DONE");
@@ -242,7 +242,7 @@ export function SprintReport({ sprint, spaceKey }: { sprint: SprintData; spaceKe
               {[...inProgressStories, ...todoStories].map((s) => (
                 <div key={s.id}
                   className={`flex items-center gap-1.5 sm:gap-2 rounded-lg border border-slate-100 border-l-[3px] ${PRIORITY_LEFT_BORDER[s.priority] ?? "border-l-slate-200"} bg-white px-2 sm:px-3 py-2 hover:bg-slate-50/50 transition-colors`}>
-                  {s.taskNumber && <span className="text-[10px] font-mono text-slate-400 bg-slate-100 rounded px-1.5 py-0.5">{spaceKey}-{s.taskNumber}</span>}
+                  {s.taskCode && <span className="text-[10px] font-mono text-slate-400 bg-slate-100 rounded px-1.5 py-0.5">{s.taskCode}</span>}
                   <span className="flex-1 truncate text-[12px] font-medium text-slate-700">{s.title}</span>
                   <span className={`shrink-0 inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${WORK_ITEM_STATUS_BADGE[s.status] ?? ""}`}>{s.status.replace(/_/g, " ")}</span>
                   <span className={`shrink-0 hidden sm:inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${PRIORITY_BADGE[s.priority] ?? ""}`}>{s.priority}</span>

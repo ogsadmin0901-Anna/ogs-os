@@ -22,8 +22,9 @@ export interface LookupQuery {
 }
 
 export async function loadTaskLookups(session: AuthSession, query: LookupQuery) {
-  const areas = allowedAreas(await loadAreaActor(session));
-  const areaSpaces = await Promise.all(areas.map(async (area) => ({ area, spaces: await listAreaSpaces(session, area) })));
+  const actor = await loadAreaActor(session);
+  const areas = allowedAreas(actor);
+  const areaSpaces = await Promise.all(areas.map(async (area) => ({ area, spaces: await listAreaSpaces(session, area, actor) })));
   const clientsSpaceIds = areaSpaces.find((a) => a.area === "CLIENTS")?.spaces.map((s) => s.id) ?? [];
   const allSpaceIds = new Set(areaSpaces.flatMap((a) => a.spaces.map((s) => s.id)));
 

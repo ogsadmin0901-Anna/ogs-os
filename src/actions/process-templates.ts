@@ -22,8 +22,7 @@ import { parseInput } from "@/lib/validations/goal";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { serviceCategoryOptions } from "@/lib/projects/project-business";
 import { loadCustomerAccess, loadCustomerPolicy } from "@/lib/crm/customer-access";
-import { taskCode } from "@/lib/crm/customer-work-model";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 import { quickCreateTypes } from "@/lib/quick-create/quick-create-model";
 import { finishWorkItemCreate, nextTaskNumber, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
 import {
@@ -316,7 +315,7 @@ async function existingApplications(projectId: string, stepIds: string[]) {
     where: { projectId, stepId: { in: stepIds } },
     select: { stepId: true, workItem: { select: { id: true, taskCode: true, taskNumber: true, space: { select: { key: true } } } } },
   });
-  return new Map(rows.map((r) => [r.stepId, { workItemId: r.workItem.id, code: displayCode(r.workItem, legacyCode(r.workItem.space?.key, r.workItem.taskNumber)) }]));
+  return new Map(rows.map((r) => [r.stepId, { workItemId: r.workItem.id, code: displayCode(r.workItem) }]));
 }
 
 /**
@@ -399,7 +398,7 @@ async function existingByKey(keys: string[]) {
     where: { dedupeKey: { in: keys } },
     select: { id: true, dedupeKey: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
   });
-  return new Map(rows.map((r) => [r.dedupeKey as string, { workItemId: r.id, code: displayCode(r, legacyCode(r.space?.key, r.taskNumber)), inPeriod: true as const }]));
+  return new Map(rows.map((r) => [r.dedupeKey as string, { workItemId: r.id, code: displayCode(r), inPeriod: true as const }]));
 }
 
 const applySchema = z.strictObject({
@@ -609,10 +608,9 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
   revalidatePath(`/spaces/${project.spaceId}/projects`);
   revalidatePath(`/spaces/${access.customer.spaceId}/customers/${customerId}`);
   revalidatePath(`/spaces/${project.spaceId}/projects/${project.id}`);
-  const key = (await db.space.findUnique({ where: { id: project.spaceId }, select: { key: true } }))?.key;
   return {
     created: items.length,
-    codes: items.map((item) => item.taskCode || taskCode(key, item.taskNumber)),
+    codes: items.map((item) => item.taskCode || item.title), // OGS-331: không khoá KEY-n
     projectId: project.id,
     spaceId: project.spaceId,
   };

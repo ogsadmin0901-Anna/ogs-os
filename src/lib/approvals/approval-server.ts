@@ -8,9 +8,13 @@ import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { getAgentUserIds } from "@/lib/system-users-server";
 import { createNotification } from "@/lib/notify";
 import { decideTaskReview } from "@/actions/work-items";
+import { approveCode, getAiPipeline, requestCodeChanges } from "@/actions/code-review";
 import { ceoFlagsOf } from "@/lib/task-approval-server";
 import { currentRoundRecords, pendingApprovalLevel } from "@/lib/task-approval-model";
 import { reviewItemCode, reviewItemHref } from "@/lib/task-review-server";
+import { loadMyCodeReviewWaiting, type WaitingRow } from "@/lib/waiting/waiting-load";
+import { parseCodeReview, type ReviewComment } from "@/lib/agent/code-review-view";
+import { htmlToText } from "@/lib/agent/markdown";
 import { QUOTE_STATUS_LABEL, quoteLogText, quoteProfileHref, CUSTOMER_QUOTE_FIELD } from "@/lib/quotes/quote-model";
 import { returnQuoteFor, stepQuoteFor } from "@/lib/quotes/quote-server";
 import { returnAnnexFor, stepAnnexFor } from "@/lib/annexes/annex-server";
@@ -31,6 +35,8 @@ import {
   budgetWaitStatus,
   budgetWaitsFor,
   canRequestChangesAt,
+  codeReviewItemsFor,
+  codeReviewTargetOf,
   parseApprovalItemId,
   parseChangeReason,
   quoteApproveAction,
@@ -58,6 +64,8 @@ const CUSTOMER = { select: { id: true, name: true, spaceId: true, ownerId: true,
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 const person = (p: { id: string; name: string } | null | undefined): ApprovalPerson | null => (p ? { id: p.id, name: p.name } : null);
 const customerHref = (c: { id: string; spaceId: string }) => `/spaces/${c.spaceId}/customers/${c.id}`;
+/** Phần chung của dòng Duyệt kết quả (OGS-323): không có PR. */
+const RESULT_REVIEW = { reviewKind: "result_review", prUrl: null, prLinks: [] } as const satisfies Pick<ApprovalItem, "reviewKind" | "prUrl" | "prLinks">;
 
 /** Người xem có hàng chờ duyệt (nút "Chờ tôi duyệt") — null = không thấy nút. */
 export function approvalViewerOfSession(session: AuthSession): ApprovalViewer | null {
@@ -138,6 +146,7 @@ async function readQuotes(session: AuthSession, viewer: ApprovalViewer): Promise
       submittedAt: iso(submittedAt),
       href: quoteProfileHref(r.client.spaceId, r.client.id, r.id),
       canRequestChanges: canRequestChangesAt(viewer, "quote"),
+      ...RESULT_REVIEW,
     } satisfies ApprovalItem;
   });
 }
@@ -164,6 +173,7 @@ async function readAnnexes(viewer: ApprovalViewer): Promise<ApprovalItem[]> {
       submittedAt: iso(r.updatedAt),
       href: `/finance/annexes/${r.id}`,
       canRequestChanges: canRequestChangesAt(viewer, "annex"),
+      ...RESULT_REVIEW,
     }));
 }
 
@@ -191,6 +201,7 @@ async function readPlans(session: AuthSession, viewer: ApprovalViewer): Promise<
       submittedAt: iso(r.submittedAt ?? r.createdAt),
       href: customerHref(r.brand.customer),
       canRequestChanges: canRequestChangesAt(viewer, "plan"),
+      ...RESULT_REVIEW,
     }));
 }
 
@@ -225,6 +236,7 @@ async function readBudgets(session: AuthSession, viewer: ApprovalViewer): Promis
       submittedAt: iso(r.submittedAt ?? r.createdAt),
       href: customerHref(r.plan.brand.customer),
       canRequestChanges: canRequestChangesAt(viewer, "budget"),
+      ...RESULT_REVIEW,
     }));
 }
 
@@ -321,16 +333,60 @@ async function readTasks(session: AuthSession, viewer: ApprovalViewer): Promise<
       submittedAt: iso(submission?.createdAt),
       href: reviewItemHref(r),
       canRequestChanges: canRequestChangesAt(viewer, "task"),
+      ...RESULT_REVIEW,
     });
   }
   return out;
 }
 
+/** Số bình luận Dev (bot) tối đa đọc để tìm PR — mỗi việc chỉ vài lần gửi. */
+const PR_COMMENT_CAP = 1000;
+
+/** PR của lần Dev gửi cuối cho từng dòng chờ duyệt code (cùng cách đọc với khối Duyệt code của trang việc — parseCodeReview). */
+async function prsOfRows(rows: readonly WaitingRow[]): Promise<Map<string, { repo: string; url: string }[]>> {
+  const itemIds = rows.filter((r) => r.key.startsWith("w:")).map((r) => r.key.slice(2));
+  const subIds = rows.filter((r) => r.key.startsWith("s:")).map((r) => r.key.slice(2));
+  const out = new Map<string, { repo: string; url: string }[]>();
+  if (itemIds.length + subIds.length === 0) return out;
+  const comments = await db.comment.findMany({
+    where: {
+      OR: [...(itemIds.length ? [{ workItemId: { in: itemIds }, subtaskId: null }] : []), ...(subIds.length ? [{ subtaskId: { in: subIds } }] : [])],
+      content: { contains: "DEV-AI" },
+      author: { agentTokens: { some: {} } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: PR_COMMENT_CAP,
+    select: { content: true, createdAt: true, workItemId: true, subtaskId: true },
+  });
+  const byKey = new Map<string, ReviewComment[]>();
+  for (const c of comments) {
+    const key = c.subtaskId ? `s:${c.subtaskId}` : `w:${c.workItemId}`;
+    const list = byKey.get(key) ?? [];
+    list.push({ text: htmlToText(c.content), authorIsBot: true, createdAt: c.createdAt });
+    byKey.set(key, list);
+  }
+  for (const [key, list] of byKey) out.set(key, parseCodeReview(list, []).prs);
+  return out;
+}
+
+/**
+ * OGS-323 — dòng "Duyệt code": việc chờ duyệt code mà người xem là người chịu trách nhiệm duyệt (waiting-load.ts — cùng nguồn tab AI cần
+ * tôi + chuông), kèm link PR.
+ */
+async function readCodeReviews(session: AuthSession): Promise<ApprovalItem[]> {
+  const mine = await loadMyCodeReviewWaiting(session);
+  if (mine.length === 0) return [];
+  const prs = await prsOfRows(mine.map((m) => m.row));
+  return codeReviewItemsFor(
+    session.user.id,
+    mine.map(({ row, responsibleId }) => ({ ...row, responsibleId, prs: prs.get(row.key) ?? [] })),
+  );
+}
+
 // ---------- GET /approvals/mine ----------
 
-/** Mọi mục đang chờ người xem duyệt (đã lọc quyền xem) — số đếm = số dòng. Vai khác → 403. */
-export async function listMyApprovals(session: AuthSession): Promise<{ count: number; items: ApprovalItem[] }> {
-  const viewer = viewerOrThrow(session);
+/** Dòng Duyệt kết quả (5 nguồn của OGS-179) của người xem có hàng chờ duyệt. */
+async function readResultReviews(session: AuthSession, viewer: ApprovalViewer): Promise<ApprovalItem[]> {
   const groups = await Promise.all([
     readQuotes(session, viewer),
     readAnnexes(viewer),
@@ -338,7 +394,27 @@ export async function listMyApprovals(session: AuthSession): Promise<{ count: nu
     readBudgets(session, viewer),
     readTasks(session, viewer),
   ]);
+  return groups.flat();
+}
+
+/**
+ * Nguồn chung "đang chờ tôi duyệt" (OGS-323 — nút / chip "Chờ tôi duyệt", sau này Hộp xử lý TASK-0368): dòng Duyệt kết quả (CEO / Quản trị
+ * / Manager — luật OGS-179) + (includeCodeReview) dòng Duyệt code của người chịu trách nhiệm duyệt. Số đếm = số dòng. Không có hàng chờ
+ * Duyệt kết quả: không gồm Duyệt code → 403 (như cũ); gồm Duyệt code → chỉ dòng Duyệt code (bot → 403).
+ */
+export async function listMyPendingReviews(
+  session: AuthSession,
+  opts: { includeCodeReview: boolean },
+): Promise<{ count: number; items: ApprovalItem[] }> {
+  const viewer = approvalViewerOfSession(session);
+  if (!viewer && (!opts.includeCodeReview || session.user.role === "SYSTEM")) throw approvalForbidden();
+  const groups = await Promise.all([viewer ? readResultReviews(session, viewer) : [], opts.includeCodeReview ? readCodeReviews(session) : []]);
   return approvalList(groups.flat());
+}
+
+/** Mục chờ duyệt kết quả của người xem (KHÔNG gồm Duyệt code) — khối "Chờ CEO duyệt" + cảnh báo CEO giữ số như trước. Vai khác → 403. */
+export async function listMyApprovals(session: AuthSession): Promise<{ count: number; items: ApprovalItem[] }> {
+  return listMyPendingReviews(session, { includeCodeReview: false });
 }
 
 // ---------- POST /approvals/:id/approve ----------
@@ -359,6 +435,18 @@ async function assertBudgetStatus(kind: "plan" | "budget", id: string, viewer: A
   if (row.status !== budgetWaitStatus(viewer)) throw approvalStale();
 }
 
+/** Việc / việc con của dòng Duyệt code — id gốc sai dạng → 404 như id sai. */
+function codeTargetOrThrow(sourceId: string): { workItemId: string } | { subtaskId: string } {
+  const target = codeReviewTargetOf(sourceId);
+  if (!target) throw approvalIdInvalid();
+  return target;
+}
+
+/** Bước dây chuyền AI sau khi duyệt / trả sửa (vd ai:dang-gop, ai:dang-code) — "" nếu không còn. */
+async function aiStateAfter(target: { workItemId: string } | { subtaskId: string }): Promise<string> {
+  return (await getAiPipeline(target)).state ?? "";
+}
+
 export interface ApprovalDecisionResult {
   id: string;
   kind: ApprovalKind;
@@ -371,8 +459,15 @@ export interface ApprovalDecisionResult {
  * / ngân sách approve (Manager → Đã trình, CEO → Đã duyệt), việc decideTaskReview với cấp đang thấy (khác cấp → 409).
  */
 export async function approveApprovalFor(session: AuthSession, rawId: unknown): Promise<ApprovalDecisionResult> {
-  const viewer = viewerOrThrow(session);
   const { kind, sourceId } = parseIdOrThrow(rawId);
+  // OGS-318: Duyệt mã ngay trên thẻ Hộp xử lý — đúng luồng Duyệt code của việc (approveCode tự kiểm ai bấm được + việc còn chờ duyệt;
+  // bước kế theo quy trình, thường Đang gộp → bộ chạy gộp vào develop). Không cần vai CEO / Manager (người duyệt code có thể là Staff).
+  if (kind === "code") {
+    const target = codeTargetOrThrow(sourceId);
+    await approveCode(target);
+    return { id: approvalItemId(kind, sourceId), kind, status: await aiStateAfter(target) };
+  }
+  const viewer = viewerOrThrow(session);
   const id = approvalItemId(kind, sourceId);
   switch (kind) {
     case "quote": {
@@ -424,11 +519,17 @@ async function notifyReturned(userId: string | null | undefined, session: AuthSe
  * chỗ ghi chú sẵn có (bình luận việc / lịch sử khách / audit_log) và báo người đã trình.
  */
 export async function requestChangesFor(session: AuthSession, rawId: unknown, body: Record<string, unknown>): Promise<ApprovalDecisionResult> {
-  const viewer = viewerOrThrow(session);
   const { kind, sourceId } = parseIdOrThrow(rawId);
   const parsed = parseChangeReason(body.reason);
   if ("error" in parsed) throw approvalBadRequest(parsed.error);
   const reason = parsed.value;
+  // OGS-318: Trả sửa thẻ Duyệt mã = Góp ý của khối Duyệt code (requestCodeChanges: về Agent Dev sửa tiếp, lý do là góp ý).
+  if (kind === "code") {
+    const target = codeTargetOrThrow(sourceId);
+    await requestCodeChanges({ ...target, note: reason });
+    return { id: approvalItemId(kind, sourceId), kind, status: await aiStateAfter(target) };
+  }
+  const viewer = viewerOrThrow(session);
   if (!canRequestChangesAt(viewer, kind)) throw approvalNoReturnStep();
   const id = approvalItemId(kind, sourceId);
   switch (kind) {

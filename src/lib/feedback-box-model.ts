@@ -106,3 +106,99 @@ export function feedbackNotifyContent(args: { senderName: string | null | undefi
 export function legacyFeedbackSpaceKeys(feedbackSpaceKey: string): string[] {
   return [...new Set([feedbackSpaceKey.toUpperCase(), "QMSDEV"])];
 }
+
+// ---------- Luồng trả lời góp ý (OGS-326) ----------
+// Mỗi góp ý có 1 luồng riêng giữa người gửi và CEO/Admin: trả lời (REPLY — chữ + ảnh) và dòng hệ thống (SYSTEM) ghi khi góp ý
+//  - sang Không làm (bắt buộc lý do) → "Góp ý <tiêu đề> không làm: <lý do>", báo người gửi;
+//  - sang Đã duyệt (đã tạo việc) → "Đã nhận, đang làm — <mã việc>", báo người gửi;
+//  - việc liên kết sang Hoàn thành (góp ý thành Đã xong) → "Đã xong — <mã việc>", báo người gửi đúng 1 lần;
+//  - việc liên kết mở lại sau Hoàn thành → "Việc mở lại, góp ý quay về Đang xử lý", KHÔNG báo.
+// Đang xem xét / Đang tìm hiểu: không ghi, không báo. Người gửi trả lời → báo mọi CEO/Admin; CEO/Admin trả lời → báo người gửi.
+
+export const FEEDBACK_THREAD_EVENTS = ["rejected", "approved", "done", "reopened"] as const;
+export type FeedbackThreadEvent = (typeof FEEDBACK_THREAD_EVENTS)[number];
+
+export function isFeedbackThreadEvent(value: unknown): value is FeedbackThreadEvent {
+  return typeof value === "string" && (FEEDBACK_THREAD_EVENTS as readonly string[]).includes(value);
+}
+
+/** Loại thông báo: có trả lời mới trong luồng / góp ý đổi trạng thái (cả hai có đẩy lên điện thoại — lib/push/web-push-model.ts). */
+export const FEEDBACK_REPLY_TYPE = "feedback_reply";
+export const FEEDBACK_STATUS_TYPE = "feedback_status";
+
+export const FEEDBACK_REJECT_REASON_MAX = 1000;
+export const FEEDBACK_REJECT_REASON_REQUIRED = "Nhập lý do Không làm — người gửi góp ý sẽ nhận lý do này";
+export const FEEDBACK_REJECT_REASON_TOO_LONG = `Lý do Không làm tối đa ${FEEDBACK_REJECT_REASON_MAX} ký tự`;
+
+/** Lý do Không làm gửi lên → chuỗi lưu (gọn khoảng trắng hai đầu). Trống / không phải chữ → Error(REQUIRED); quá dài → Error(TOO_LONG). */
+export function feedbackRejectReason(raw: unknown): string {
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (!text) throw new Error(FEEDBACK_REJECT_REASON_REQUIRED);
+  if (text.length > FEEDBACK_REJECT_REASON_MAX) throw new Error(FEEDBACK_REJECT_REASON_TOO_LONG);
+  return text;
+}
+
+/** Lần đổi trạng thái này có phải "chuyển sang Không làm" không (đang Không làm rồi thì không đòi lý do lại). */
+export function needsRejectReason(currentStatus: string, nextStatus: string | undefined): boolean {
+  return nextStatus === "REJECTED" && currentStatus !== "REJECTED";
+}
+
+export const FEEDBACK_REPLY_MAX = 20_000;
+export const FEEDBACK_REPLY_EMPTY = "Nhập nội dung hoặc đính ảnh trước khi gửi";
+export const FEEDBACK_REPLY_TOO_LONG = "Trả lời quá dài, vui lòng rút gọn";
+export const FEEDBACK_THREAD_IMAGES_MAX = 20;
+
+/** Ảnh trong HTML trả lời (src của <img>, không trùng, tối đa FEEDBACK_THREAD_IMAGES_MAX) — cột images của dòng trả lời. */
+export function feedbackThreadImages(html: string): string[] {
+  const out: string[] = [];
+  for (const m of html.matchAll(/<img\b[^>]*?\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const src = (m[1] ?? m[2] ?? "").trim();
+    if (src && !out.includes(src)) out.push(src);
+    if (out.length >= FEEDBACK_THREAD_IMAGES_MAX) break;
+  }
+  return out;
+}
+
+/** Dòng hệ thống cần ghi khi việc liên kết đổi trạng thái: thành Đã xong mà dòng trạng thái gần nhất chưa phải "done" → done; quay về Đang
+ * xử lý sau "done" → reopened; còn lại (đã ghi rồi, gọi lặp, góp ý cũ chưa có dòng nào mà chưa xong) → null. Chống báo trùng khi cùng 1
+ * lần Hoàn thành được gọi nhiều lần. */
+export function feedbackThreadSyncEvent(box: FeedbackBoxStatus, lastEvent: string | null | undefined): "done" | "reopened" | null {
+  if (box === "done") return lastEvent === "done" ? null : "done";
+  if (box === "in_progress" && lastEvent === "done") return "reopened";
+  return null;
+}
+
+/** Người nhận thông báo khi có trả lời: người gửi góp ý trả lời → mọi CEO/Admin; người khác (CEO/Admin) trả lời → người gửi. Không báo
+ * chính người viết, không trùng. */
+export function feedbackReplyRecipients(args: { authorId: string; senderId: string; adminIds: readonly string[] }): string[] {
+  const ids = args.authorId === args.senderId ? args.adminIds : [args.senderId];
+  return [...new Set(ids)].filter((id) => id && id !== args.authorId);
+}
+
+/** Thông báo trả lời: "<Tên> trả lời góp ý: <tiêu đề>", câu phụ = đoạn đầu trả lời (chỉ có ảnh → "Đã gửi ảnh"). */
+export function feedbackReplyNotifyContent(args: { authorName: string | null | undefined; title: string; bodyText: string; hasImages: boolean }): { title: string; message: string } {
+  const name = args.authorName?.trim() || "Người dùng";
+  const text = clipText(args.bodyText, NOTIFY_MESSAGE_MAX);
+  return {
+    title: clipText(`${name} trả lời góp ý: ${args.title}`, NOTIFY_TITLE_MAX),
+    message: text || (args.hasImages ? "Đã gửi ảnh" : ""),
+  };
+}
+
+/** Thông báo đổi trạng thái cho người gửi (spec mục 5). Mở lại không báo → không có mẫu. */
+export function feedbackStatusNotifyContent(
+  args: { event: Exclude<FeedbackThreadEvent, "reopened">; title: string; reason?: string | null; taskCode?: string | null },
+): { title: string; message: string } {
+  const code = args.taskCode?.trim() || "";
+  switch (args.event) {
+    case "rejected":
+      return {
+        title: clipText(`Góp ý “${args.title}” không làm: ${args.reason ?? ""}`, NOTIFY_TITLE_MAX),
+        message: clipText(args.reason ?? "", NOTIFY_MESSAGE_MAX),
+      };
+    case "approved":
+      return { title: clipText(`Góp ý “${args.title}”: Đã nhận, đang làm${code ? ` — ${code}` : ""}`, NOTIFY_TITLE_MAX), message: "" };
+    case "done":
+      return { title: clipText(`Góp ý “${args.title}”: Đã xong${code ? ` — ${code}` : ""}`, NOTIFY_TITLE_MAX), message: "" };
+  }
+}

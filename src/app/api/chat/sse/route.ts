@@ -15,6 +15,7 @@ import { blockedProjectChannelIds } from "@/lib/chat-access";
 import { blockedSpaceIds } from "@/lib/notification-visibility";
 import { notificationItemWhereFor } from "@/lib/notifications/notification-access";
 import { isNotificationInSpaces, notificationOutsideSpacesWhere } from "@/lib/rbac/project-gate-model";
+import { parseTaskStatusEvent, taskEventVisible } from "@/lib/task-sync/task-status-sync-model";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -92,6 +93,14 @@ async function openRealtimeStream(
     queue = queue
       .then(async () => {
         if (sink.closed) return;
+        // OGS-314: việc đổi trạng thái — chỉ mã đi qua (máy nhận tự tải lại theo quyền mình); space bị chặn với người này → không gửi.
+        if (event.type === "work_item_status") {
+          const wire = parseTaskStatusEvent(event);
+          if (!wire) return;
+          if (blocked.length > 0 && !taskEventVisible(wire, await hiddenSpaceIds())) return;
+          if (!sink.closed) send(wire);
+          return;
+        }
         if (blocked.length > 0) {
           if (event.type === "channel_changed") refreshHidden();
           if ((await hiddenChannelSet()).has(event.channelId)) return;

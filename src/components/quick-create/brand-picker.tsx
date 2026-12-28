@@ -2,19 +2,32 @@
 
 // Ô "Nhãn" (brand) của khách — OGS-171. Dùng chung cho hộp Tạo việc (Không gian Clients) và form Tạo task ở hồ sơ khách. Chỉ hiện nhãn
 // chưa ẩn của khách đã chọn; nút "Thêm nhãn" mở ô nhập tên, lưu ngay (createQuickBrand) rồi chọn luôn nhãn vừa thêm.
+// OGS-327: lỗi của ô luôn hiện (kể cả lúc đang gõ nhãn mới) + viền đỏ. `ref` cho form cha biết tên đang gõ dở chưa Lưu và tự lưu nhãn
+// đó khi người dùng bấm Tạo (pendingName / savePending).
 
-import { useId, useState } from "react";
+import { useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useTranslations } from "next-intl";
 import { LoaderCircle, Plus } from "lucide-react";
 import { CustomSelect } from "@/components/custom-select";
 import { createQuickBrand, type QuickCreateBrandOption } from "@/actions/quick-create";
 import { actionErrorMessage } from "@/lib/action-error";
 import { BRAND_NAME_MAX } from "@/lib/tasks/task-area-model";
+import { cn } from "@/lib/utils";
 
 const INPUT =
   "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-100";
+const INPUT_INVALID = "border-red-400 focus:border-red-500 focus:ring-red-100";
+
+/** Thao tác form cha gọi khi bấm Tạo (OGS-327). */
+export interface BrandPickerHandle {
+  /** Tên nhãn đang gõ dở trong ô "Thêm nhãn" mà chưa bấm Lưu ("" = không có). */
+  pendingName(): string;
+  /** Lưu nhãn đang gõ dở rồi chọn luôn. Trả id nhãn; lỗi (vd trùng tên) → null, câu lỗi hiện đỏ dưới ô. */
+  savePending(): Promise<string | null>;
+}
 
 export function BrandPicker({
+  ref,
   spaceId,
   customerId,
   brands,
@@ -25,6 +38,7 @@ export function BrandPicker({
   error,
   placeholder,
 }: {
+  ref?: Ref<BrandPickerHandle>;
   /** Space Clients của khách. */
   spaceId: string;
   customerId: string;
@@ -34,7 +48,7 @@ export function BrandPicker({
   onChange: (brandId: string) => void;
   onBrandAdded: (brand: QuickCreateBrandOption) => void;
   disabled: boolean;
-  /** Câu lỗi dưới ô (vd bấm Tạo mà chưa chọn nhãn). */
+  /** Câu lỗi dưới ô (vd bấm Tạo mà chưa chọn nhãn) — hiện cả lúc đang gõ nhãn mới. */
   error?: string | null;
   /** Chữ gợi ý khi chưa nạp xong / chưa chọn khách. */
   placeholder?: string;
@@ -42,21 +56,38 @@ export function BrandPicker({
   const tr = useTranslations("components.quickCreate.quickCreateCustomerFields");
   const labelId = useId();
   const inputId = useId();
+  const errorId = useId();
   const [adding, setAdding] = useState<{ name: string; saving: boolean; error: string | null } | null>(null);
+  // Chặn lưu 2 lần cùng lúc (bấm Lưu rồi bấm Tạo ngay).
+  const savingRef = useRef(false);
   const options = (brands ?? []).map((b) => ({ value: b.id, label: b.name }));
 
-  const save = async () => {
-    if (!adding || adding.saving || !customerId) return;
-    setAdding({ ...adding, saving: true, error: null });
+  const saveName = async (name: string): Promise<string | null> => {
+    if (savingRef.current || !customerId || !name.trim()) return null;
+    savingRef.current = true;
+    setAdding((a) => (a ? { ...a, saving: true, error: null } : a));
     try {
-      const brand = await createQuickBrand(spaceId, customerId, adding.name);
+      const brand = await createQuickBrand(spaceId, customerId, name);
       onBrandAdded(brand);
       onChange(brand.id);
       setAdding(null);
+      return brand.id;
     } catch (err) {
       setAdding((a) => (a ? { ...a, saving: false, error: actionErrorMessage(err, tr("chuaThemDuocNhan")) } : a));
+      return null;
+    } finally {
+      savingRef.current = false;
     }
   };
+  const save = () => (adding && !adding.saving ? saveName(adding.name) : Promise.resolve(null));
+
+  useImperativeHandle(ref, () => ({
+    pendingName: () => (adding ? adding.name.trim() : ""),
+    savePending: () => (adding ? saveName(adding.name) : Promise.resolve(null)),
+  }));
+
+  // Lỗi lưu nhãn (vd trùng tên) ưu tiên hơn lỗi của form ("Chọn hoặc Lưu nhãn…").
+  const shownError = adding?.error ?? error ?? null;
 
   return (
     <div className="min-w-0" data-brand-picker>
@@ -76,7 +107,7 @@ export function BrandPicker({
         )}
       </div>
       {adding ? (
-        <div className="flex gap-2">
+        <div className="flex gap-2" data-brand-field>
           <label htmlFor={inputId} className="sr-only">
             {tr("tenNhanMoi")}
           </label>
@@ -94,9 +125,11 @@ export function BrandPicker({
             maxLength={BRAND_NAME_MAX}
             autoFocus
             placeholder={tr("tenNhanMoi")}
-            className={INPUT}
+            className={cn(INPUT, shownError && INPUT_INVALID)}
             disabled={adding.saving}
             autoComplete="off"
+            aria-invalid={shownError ? true : undefined}
+            aria-describedby={shownError ? errorId : undefined}
           />
           <button
             type="button"
@@ -117,21 +150,23 @@ export function BrandPicker({
           </button>
         </div>
       ) : (
-        <CustomSelect
-          value={value}
-          onChange={onChange}
-          options={options}
-          placeholder={placeholder ?? (options.length ? tr("chonNhan") : tr("khachChuaCoNhan"))}
-          aria-labelledby={labelId}
-          alwaysSearchable
-          emptyText={tr("khongCoMucNaoKhop")}
-          disabled={disabled || !brands || options.length === 0}
-        />
+        // Viền đỏ quanh ô chọn khi có lỗi (CustomSelect không có kiểu "sai").
+        <div data-brand-field className={cn("rounded-lg", shownError && "ring-2 ring-red-400")}>
+          <CustomSelect
+            value={value}
+            onChange={onChange}
+            options={options}
+            placeholder={placeholder ?? (options.length ? tr("chonNhan") : tr("khachChuaCoNhan"))}
+            aria-labelledby={labelId}
+            alwaysSearchable
+            emptyText={tr("khongCoMucNaoKhop")}
+            disabled={disabled || !brands || options.length === 0}
+          />
+        </div>
       )}
-      {adding?.error && <p className="mt-1 text-[12px] text-red-700">{adding.error}</p>}
-      {error && !adding && (
-        <p role="alert" data-brand-error className="mt-1 text-[12px] font-medium text-red-700">
-          {error}
+      {shownError && (
+        <p id={errorId} role="alert" data-brand-error className="mt-1 text-[12px] font-medium text-red-700">
+          {shownError}
         </p>
       )}
     </div>

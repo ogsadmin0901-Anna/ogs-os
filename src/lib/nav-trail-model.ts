@@ -38,7 +38,7 @@ export const LIST_ROUTES: readonly ListRoute[] = [
   {
     // Việc của tôi = tab ?view=tasks của Calendar (trang /my-tasks cũ chuyển hướng tới đây).
     id: "my-work",
-    label: "Việc của tôi",
+    label: "Công việc",
     match: (pathname, params) => pathname === "/calendar" && params.get("view") === "tasks",
     filterLabel: (params) => (params.get("group") === "space" ? "Theo space" : null),
     keys: MY_WORK_KEYS,

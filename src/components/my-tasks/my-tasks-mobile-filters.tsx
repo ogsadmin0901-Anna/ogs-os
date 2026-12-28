@@ -24,6 +24,7 @@ const CHIP_LABEL_KEY: Record<MobileChip, string> = {
   overdue: "chipTreHan",
   approvals: "chipChoDuyet",
   all: "chipTatCa",
+  focus: "chipFocus",
   ai: "chipAi",
 };
 
@@ -53,6 +54,18 @@ export function MobileChipBar({
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [measure, chips, counts]);
+  // OGS-310: chip đang chọn nằm ngoài khung (vd mở lại ở chip Tập trung — ngoài màn 375px) → cuộn ngang hàng chip cho thấy chip đó
+  // (chỉ cuộn hàng chip, không cuộn trang).
+  useEffect(() => {
+    const el = scrollRef.current;
+    const btn = el?.querySelector<HTMLElement>(`[data-my-tasks-chip="${value}"]`);
+    if (!el || !btn) return;
+    const left = btn.offsetLeft - el.offsetLeft;
+    const right = left + btn.offsetWidth;
+    const fade = 40;
+    if (left < el.scrollLeft) el.scrollTo({ left: Math.max(0, left - 8) });
+    else if (right > el.scrollLeft + el.clientWidth - fade) el.scrollTo({ left: right - el.clientWidth + fade });
+  }, [value, chips]);
   return (
     <div className="relative">
     <div ref={scrollRef} onScroll={measure} role="group" aria-label={t("nhomChip")} className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-my-tasks-chips>
@@ -113,6 +126,7 @@ export function MobileSearchBar({
   search,
   onSearch,
   chips,
+  count,
   onOpenFilters,
   onCreate,
   hideSearch = false,
@@ -120,6 +134,8 @@ export function MobileSearchBar({
   search: string;
   onSearch: (value: string) => void;
   chips: readonly MobileFilterChip[];
+  /** OGS-315: số trên nút Lọc (countMobileFilters). Thiếu = số chip đang lọc. */
+  count?: number;
   onOpenFilters: () => void;
   /** OGS-313: nút + → form gọn Quick Add. */
   onCreate?: () => void;
@@ -127,6 +143,7 @@ export function MobileSearchBar({
   hideSearch?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myTasksMobile");
+  const active = count ?? chips.length;
   return (
     <div className="space-y-2">
       <div role="search" className="flex items-center gap-2">
@@ -135,14 +152,17 @@ export function MobileSearchBar({
           type="button"
           onClick={onOpenFilters}
           aria-haspopup="dialog"
-          className={cn(BAR_BTN, chips.length > 0 ? "border-os-primary bg-os-soft text-os-primary" : "border-os-line bg-os-surface text-os-ink")}
+          className={cn(BAR_BTN, active > 0 ? "border-os-primary bg-os-soft text-os-primary" : "border-os-line bg-os-surface text-os-ink")}
           data-my-tasks-filter-open
         >
           <SlidersHorizontal size={15} aria-hidden />
           {t("loc")}
-          {chips.length > 0 && (
-            <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-os-primary px-1.5 text-[11px] font-semibold tabular-nums text-white">
-              {chips.length}
+          {active > 0 && (
+            <span
+              className="inline-flex min-w-5 items-center justify-center rounded-full bg-os-primary px-1.5 text-[11px] font-semibold tabular-nums text-white"
+              data-my-tasks-filter-count
+            >
+              {active}
             </span>
           )}
         </button>
@@ -208,6 +228,7 @@ export function MobileFilterSheet({
   scope,
   children,
   kind,
+  kindLabel,
   facets,
   projects,
   project = null,
@@ -224,6 +245,8 @@ export function MobileFilterSheet({
   children?: ReactNode;
   /** Người / Agent AI / Tất cả (null / bỏ trống = không hiện bộ chuyển). */
   kind?: ReactNode;
+  /** OGS-315: tên khối của `kind` (Việc của tôi: "Việc Dev/Agent"). Thiếu = "Người làm". */
+  kindLabel?: string;
   /** Ưu tiên P0–P2 + Không gian (bỏ trống = không hiện). */
   facets?: ReactNode;
   /** Ô Dự án (bỏ trống = không hiện). */
@@ -234,6 +257,7 @@ export function MobileFilterSheet({
   onStatus: (status: MobileStatus) => void;
 }) {
   const t = useTranslations("components.myTasks.myTasksMobile");
+  const tFilter = useTranslations("components.myTasks.myWorkFilter");
   const projectId = useId();
   const statusId = useId();
   return (
@@ -241,7 +265,7 @@ export function MobileFilterSheet({
       <div className="divide-y divide-os-line-soft" data-my-tasks-filter-sheet>
         {scope && <MobileFilterSection label={t("phamVi")}>{scope}</MobileFilterSection>}
         {children}
-        {kind && <MobileFilterSection label={t("nguoiLam")}>{kind}</MobileFilterSection>}
+        {kind && <MobileFilterSection label={kindLabel ?? t("nguoiLam")}>{kind}</MobileFilterSection>}
         {projects && onProject && (
           <MobileFilterSection label={t("duAn")}>
             <CustomSelect
@@ -283,7 +307,7 @@ export function MobileFilterSheet({
       </div>
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={onClear} disabled={!canClear} className={cn(BAR_BTN, "h-11 flex-1 justify-center border-os-line bg-os-surface text-os-ink disabled:opacity-50")} data-my-tasks-clear-filters>
-          {t("xoaLoc")}
+          {tFilter("datLaiBoLoc")}
         </button>
         <button
           type="button"

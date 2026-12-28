@@ -12,7 +12,8 @@ import type { RealtimeEvent } from "@/lib/realtime-events";
 export const RealtimeUserContext = createContext<string | null>(null);
 
 /**
- * Listen to the browser-wide realtime stream (chat + notifications). Every
+ * Listen to the browser-wide realtime stream (chat + notifications + work item
+ * status changes — OGS-314, consume those through useTaskStatusSync). Every
  * component shares the same connection — never open an EventSource directly.
  * The handler may change between renders without re-subscribing.
  *

@@ -10,7 +10,7 @@ import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { OPEN_STATUS } from "@/lib/work-item-status";
 import { loadProjectAccess } from "@/lib/projects/project-access";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 import { buildProgress, taskDueIso, type ProjectProgress } from "@/lib/projects/project-progress-model";
 
 // Tab "Tiến độ" của trang dự án (OGS-66): việc còn mở của các Epic trong dự án chia Quá hạn / Hôm nay / Tuần này (giờ VN), khối Bị chặn
@@ -50,7 +50,7 @@ export async function getProjectProgress(projectId: string): Promise<ProjectProg
     tasks.map((t) => ({
       id: t.id,
       spaceId: t.spaceId,
-      code: displayCode(t, legacyCode(t.space?.key, t.taskNumber)),
+      code: displayCode(t),
       title: t.title,
       status: t.status,
       assignee: t.assignee,
@@ -61,7 +61,7 @@ export async function getProjectProgress(projectId: string): Promise<ProjectProg
     epics.map((e) => ({
       id: e.id,
       spaceId: e.spaceId,
-      code: displayCode(e, legacyCode(e.space?.key, e.taskNumber)),
+      code: displayCode(e),
       title: e.title,
       status: e.status,
       assigneeId: e.assigneeId,

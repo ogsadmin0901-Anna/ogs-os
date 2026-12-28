@@ -25,6 +25,40 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "commerce:tab.kol",
   // OGS-309: tên kiểu "Nhóm theo" đúng nguyên văn người giao + spec PO chốt (Anna 27/12) — "Brand/Client".
   "components.myTasks.myWorkBlocks.kieu.client",
+  // OGS-315: tên nhóm "Việc Dev/Agent" và lựa chọn "Chỉ Dev/Agent" đúng nguyên văn người giao + spec PO (Anna 27/12).
+  "components.myTasks.myWorkFilter.devAgent",
+  "components.myTasks.myWorkFilter.devAgentChi",
+  "components.myTasks.myWorkFilter.chipDevAgent",
+  // OGS-318: tên cột bảng + kiểu "Nhóm theo" + chữ thẻ / thẻ Nguyên tắc đúng nguyên văn Mockup V3 / Master Prompt V3 Anna duyệt (27/12) —
+  // "Brand", "Status", "Deadline", "Mã task", "Theo deadline gốc", "Inbox dành cho việc cần quyết định…".
+  "components.myTasks.myWorkBlocks.kieu.brand",
+  "components.myTasks.workV3.col.brand",
+  "components.myTasks.workV3.col.status",
+  "components.myTasks.workV3.col.deadline",
+  "components.myTasks.workV3.col.ma",
+  "components.myTasks.workV3.cardHint.overdue",
+  "components.myTasks.workV3.nguyenTacNoiDung",
+  // OGS-349: chế độ Kanban + tên 5 cột + câu chặn việc cần duyệt đúng nguyên văn người giao + spec PO (Anna 28/12) — "Kanban", "To-do",
+  // "In progress", "Waiting", "Review", "Done", "Việc cần duyệt — chuyển sang Review".
+  "components.myTasks.workV3.mode.kanban",
+  "components.myTasks.workV3.kanban.aria",
+  "components.myTasks.workV3.kanban.col.TODO",
+  "components.myTasks.workV3.kanban.col.IN_PROGRESS",
+  "components.myTasks.workV3.kanban.col.BLOCKED",
+  "components.myTasks.workV3.kanban.col.IN_REVIEW",
+  "components.myTasks.workV3.kanban.col.DONE",
+  "components.myTasks.workV3.kanban.canDuyet",
+  "components.myTasks.workV3.kanban.canDuyetGoiY",
+  "serverErrors.kanbanViecCanDuyet",
+  // OGS-339: tên thẻ KPI / biểu đồ tab CEO Radar đúng nguyên văn người giao + spec PO (28/12) — "Profit Margin", "Staff Cost/Revenue",
+  // "Revenue Target vs Actual theo tháng", "Client Mix theo Tier".
+  "components.ceo.radar.dash.margin.title",
+  "components.ceo.radar.dash.staff.title",
+  "components.ceo.radar.dash.charts.revenue",
+  "components.ceo.radar.dash.charts.tierMix",
+  // OGS-307: tên 4 khối tab Tất cả đúng nguyên văn người giao + spec PO (Anna 27/12) — "FIN", "Client", "People", "OS".
+  "components.myTasks.myWorkBlocks.khoi.client",
+  "components.myTasks.myWorkBlocks.khoi.people",
 ]);
 
 /**
@@ -88,6 +122,21 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
       "summary",
     ],
   },
+  // OGS-338: tab 1 Mục tiêu kinh doanh — tên 5 khối A–E (Revenue & Clients, Headcount & Salary, Commission & Direct Expenses, P&L Summary,
+  // Client Cashflow), cột Forecast / Budget / Actual / Client / Brand / Tier, kịch bản Base / Conservative / Growth giữ đúng nguyên văn spec
+  // (như Radar OGS-303). Chữ tiếng Anh khác vẫn bị bắt.
+  {
+    prefix: "components.ceo.plan.",
+    words: [
+      "cashflow", "target", "revenue", "actual", "client", "clients", "tier", "base", "conservative", "growth", "budget", "forecast", "manager",
+      "staff", "headcount", "salary", "commission", "direct", "expenses", "summary", "brand", "gross", "payroll",
+    ],
+  },
+  { prefix: "components.ceo.radar.planLink.", words: ["revenue", "clients", "headcount", "commission", "summary", "client", "cashflow"] },
+  // OGS-338: màn Sub-category — "Category" (cột file FO như form Nhập Chi), "Payroll" (tên Category cố định của file FO).
+  { prefix: "components.finance.subCategories.", words: ["category", "payroll"] },
+  // OGS-337: tên tab "CEO Radar" của CEO Command Center giữ đúng nguyên văn spec (tên khối OGS-303).
+  { prefix: "ceoGoals:tabs.radar", words: ["radar"] },
 ];
 
 function excelWord(key: string, word: string): boolean {
@@ -124,7 +173,8 @@ test("OGS-234 AC4: thêm 1 chữ tiếng Anh vào bất kỳ bộ từ điển r
 test("OGS-234 AC3: tab Tổng quan CEO bản VI đã Việt hoá, chữ Goals → Mục tiêu", () => {
   const ceo = DICTIONARIES.find((d) => d.name === "ceoGoals")!.vi;
   const tabs = ceo.tabs as MessageTree;
-  assert.equal(tabs.clients, "Tổng quan khách hàng");
+  // OGS-337: tên 7 tab theo spec CEO Command Center.
+  assert.equal(tabs.clients, "Danh mục khách hàng");
   assert.equal(tabs.tasks, "Hiệu suất công việc");
   assert.equal(tabs.ai, "Quản trị bằng AI");
   const year = ceo.yearCards as MessageTree;

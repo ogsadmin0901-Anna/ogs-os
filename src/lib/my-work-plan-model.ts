@@ -27,21 +27,47 @@ import { isFinClientEntry, isPlanSpaceKey, matchesSearch, normalizeSearch, space
 //  - OGS-311: Ngày của hôm nay thêm việc đang chờ đã tới ngày follow-up (≤ hôm nay — waitingGroupOf "followUp"), kể cả hạn xa / chưa có hạn.
 //    Bộ lọc "Chờ người khác" (`waiting`) chỉ giữ việc chưa đóng đang chờ; bật lọc ở Ngày của hôm nay thì mọi việc đang chờ (cả việc hạn xa)
 //    đều hiện ở hôm nay — việc chưa có hạn vẫn ở nhóm "Chưa có hạn".
-//  - OGS-309: "Nhóm theo" (Khối · PIC · Brand/Client — luật nhóm: my-work-group-model.ts) lưu cùng chỗ với bộ lọc: URL ?groupBy=pic|client
-//    (Khối = mặc định, không ghi) + trình duyệt. Giá trị lạ → Khối. Khoá `group` đã dùng cho tab Team của cùng trang nên dùng `groupBy`.
+//  - OGS-309: "Nhóm theo" (luật nhóm: my-work-group-model.ts) lưu cùng chỗ với bộ lọc: URL ?groupBy= + trình duyệt. OGS-318: 6 kiểu PIC ·
+//    Brand · Khách · Dự án · Không gian · Không nhóm, PIC = mặc định (không ghi), giá trị lạ → PIC. Khoá `group` đã dùng cho tab Team nên dùng `groupBy`.
+//  - OGS-330: lọc ưu tiên KHÔNG nhớ qua lần mở trang (trình duyệt không lưu / không đọc lại — chỉ giữ trong lúc xem; link có ?priority= vẫn
+//    theo link). Nút P0 / P1 / P2: không lọc = bật đủ 3 (togglePlanPriority). Thẻ "Hạn trong 7 ngày tới", 4 ô số, tiến độ, cột Không gian
+//    tính trên CÙNG tập việc với danh sách chính (planFacetKeep — ưu tiên + Chờ người khác + Không gian + từ khoá; bộ chuyển Người / Agent
+//    lọc trước ở màn). Ngày: việc chưa có hạn vào ô Tất cả + Chưa xong + dòng Không gian của nó (khớp danh sách 4 khối / nhóm Chưa có hạn).
 
 export type PlanView = "day" | "week" | "month";
 export const PLAN_VIEWS: readonly PlanView[] = ["day", "week", "month"];
 export const isPlanView = (v: unknown): v is PlanView => typeof v === "string" && (PLAN_VIEWS as readonly string[]).includes(v);
 
+/**
+ * OGS-310: chế độ xem của màn Việc của tôi = 3 chế độ kế hoạch + "focus" (Daily Focus — luật nhóm: my-work-focus-model.ts). Focus chỉ là
+ * chế độ của MÀN (URL ?plan=focus + trình duyệt), không phải `view` của GET /api/v1/tasks: dữ liệu tải như Ngày của hôm nay, phạm vi Của tôi
+ * (planLoadOf).
+ */
+export type MyWorkView = PlanView | "focus";
+export const MY_WORK_VIEWS: readonly MyWorkView[] = [...PLAN_VIEWS, "focus"];
+export const isMyWorkView = (v: unknown): v is MyWorkView => typeof v === "string" && (MY_WORK_VIEWS as readonly string[]).includes(v);
+
+/**
+ * Tham số tải dữ liệu của màn theo chế độ đang chọn: Focus → Ngày của hôm nay, phạm vi Của tôi (mỗi người chỉ thấy việc của mình) · điện
+ * thoại (OGS-278) → Ngày của hôm nay, giữ phạm vi · còn lại → đúng chế độ / ngày / phạm vi.
+ */
+export function planLoadOf(state: { view: MyWorkView; date: Ymd; scope: MyWorkScope; today: Ymd; mobile: boolean }): { scope: MyWorkScope; view: PlanView; from: Ymd } {
+  if (state.view === "focus") return { scope: "mine", view: "day", from: state.today };
+  if (state.mobile) return { scope: state.scope, view: "day", from: state.today };
+  return { scope: state.scope, view: state.view, from: state.date };
+}
+
 export type PlanStatus = "all" | "open" | "done" | "overdue" | "cancelled" | "archived";
 export const PLAN_STATUSES: readonly PlanStatus[] = ["all", "open", "done", "overdue", "cancelled", "archived"];
 export const isPlanStatus = (v: unknown): v is PlanStatus => typeof v === "string" && (PLAN_STATUSES as readonly string[]).includes(v);
 
-/** OGS-309: "Nhóm theo" — space = Khối (nhóm Không gian sẵn có) · pic = người được giao · client = Khách hàng (nhãn hiện trên dòng việc). */
-export type MyWorkGroupBy = "space" | "pic" | "client";
-export const MY_WORK_GROUP_BYS: readonly MyWorkGroupBy[] = ["space", "pic", "client"];
-export const DEFAULT_GROUP_BY: MyWorkGroupBy = "space";
+/**
+ * OGS-309: "Nhóm theo" — pic = người được giao · client = Khách hàng · space = Không gian. OGS-318 (V3): + brand = Nhãn hàng · project = Dự án ·
+ * none = Không nhóm; mặc định PIC (mọi phạm vi). Thứ tự = thứ tự trong ô chọn.
+ */
+export type MyWorkGroupBy = "pic" | "brand" | "client" | "project" | "space" | "none";
+export const MY_WORK_GROUP_BYS: readonly MyWorkGroupBy[] = ["pic", "brand", "client", "project", "space", "none"];
+export const DEFAULT_GROUP_BY: MyWorkGroupBy = "pic";
 export const isMyWorkGroupBy = (v: unknown): v is MyWorkGroupBy => typeof v === "string" && (MY_WORK_GROUP_BYS as readonly string[]).includes(v);
 
 export type PlanPriority = "P0" | "P1" | "P2";
@@ -52,6 +78,19 @@ export const isPlanPriority = (v: unknown): v is PlanPriority => typeof v === "s
 /** Mức P của 1 Priority (Thấp → null: không có ô riêng). */
 export function planPriorityOf(priority: Priority): PlanPriority | null {
   return PLAN_PRIORITIES.find((p) => PLAN_PRIORITY_VALUE[p] === priority) ?? null;
+}
+
+/** OGS-330: nút P0 / P1 / P2 đang bật — không lọc (rỗng) = bật đủ 3. */
+export const isPlanPriorityOn = (priorities: readonly PlanPriority[], p: PlanPriority): boolean => priorities.length === 0 || priorities.includes(p);
+
+/**
+ * OGS-330: bấm 1 nút ưu tiên. Đang không lọc (bật đủ) → tắt nút đó (lọc 2 mức còn lại). Bật lại đủ 3 / tắt hết → về không lọc (rỗng — gồm
+ * cả việc Thấp), để không bao giờ lọc mất hết việc.
+ */
+export function togglePlanPriority(priorities: readonly PlanPriority[], p: PlanPriority): PlanPriority[] {
+  const on = PLAN_PRIORITIES.filter((x) => isPlanPriorityOn(priorities, x));
+  const next = on.includes(p) ? on.filter((x) => x !== p) : PLAN_PRIORITIES.filter((x) => x === p || on.includes(x));
+  return next.length === 0 || next.length === PLAN_PRIORITIES.length ? [] : next;
 }
 
 export const PLAN_WORKSPACES: readonly WorkWorkspaceValue[] = WORK_WORKSPACES;
@@ -79,6 +118,19 @@ export function planRange(view: PlanView, anchor: Ymd): PlanRange {
   const start = monthStart(anchor);
   const [y, m] = start.split("-").map(Number);
   return { start, end: addDays(start, daysInMonth(y, m) - 1) };
+}
+
+/**
+ * OGS-318 (Mockup V3): tiêu đề kỳ ngắn dạng số — Ngày "27/12/2026", Tuần / Tháng "01/12 – 31/12 / 2026"
+ * (khác năm: "28/12/2026 – 03/01/2027"). Không phụ thuộc ngôn ngữ, đủ ngắn để không bị cắt ở màn 1280px.
+ */
+export function planRangeShortTitle(view: PlanView, anchor: Ymd): string {
+  const { start, end } = planRange(view, anchor);
+  const dm = (d: Ymd) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  const year = (d: Ymd) => d.slice(0, 4);
+  if (start === end) return `${dm(start)}/${year(start)}`;
+  if (year(start) !== year(end)) return `${dm(start)}/${year(start)} – ${dm(end)}/${year(end)}`;
+  return `${dm(start)} – ${dm(end)} / ${year(start)}`;
 }
 
 /** Khoảng trước / sau (step = -1 / 1). Tháng: về ngày 1 của tháng kia. */
@@ -187,6 +239,15 @@ export function matchesPlanFacets(entry: PlanEntry, filters: Pick<PlanFilters, "
   return filters.workspace === null || spaceKeyMatches(spaceKeyOf(entry), filters.workspace);
 }
 
+/**
+ * OGS-330: bộ lọc chung của danh sách chính, 4 ô số, tiến độ, cột Không gian (trừ ô Không gian — cột cần số của mọi dòng) và thẻ "Hạn trong 7
+ * ngày tới": ưu tiên + Chờ người khác + Không gian + từ khoá tìm. `workspace: null` = không xét Không gian.
+ */
+export function planFacetKeep(filters: Pick<PlanFilters, "priorities" | "workspace" | "waiting">, search?: string): (entry: PlanEntry) => boolean {
+  const query = normalizeSearch(search);
+  return (entry) => matchesPlanFacets(entry, filters) && matchesSearch(entry, query);
+}
+
 /** OGS-270: việc thuộc danh sách mặc định (ô Tất cả) — không Đã hủy, người xem chưa lưu trữ. */
 export const isDefaultListEntry = (entry: Pick<PlanEntry, "status" | "archived">): boolean => !entry.archived && entry.status !== "CANCELLED";
 
@@ -264,8 +325,7 @@ export function buildPlan<E extends PlanEntry>(
 ): PlanResult<E> {
   const range = planRange(opts.view, opts.anchor);
   const today = vnYmd(opts.now);
-  const query = normalizeSearch(opts.search);
-  const keep = (entry: E) => matchesPlanFacets(entry, opts.filters) && matchesSearch(entry, query);
+  const keep = planFacetKeep(opts.filters, opts.search);
   const days = new Map<E, Ymd>();
   const inRangeEntries: E[] = [];
   for (const entry of entries) {
@@ -292,25 +352,41 @@ export function buildPlan<E extends PlanEntry>(
 }
 
 /**
- * Số việc trong kỳ của từng Không gian (cột trái — OGS-187): theo lọc ưu tiên, KHÔNG theo từ khoá tìm / ô Không gian / ô trạng thái —
- * bấm 1 dòng thì ô Tất cả bằng đúng số của dòng (OGS-270: nên cũng bỏ việc Đã hủy + việc đã lưu trữ). "Tất cả dự án" (`total`) cộng thêm
- * nhóm "Chưa có hạn" (chỉ chế độ Ngày).
+ * OGS-307: số trên các ô trạng thái của máy tính. Chế độ Ngày: ô "Tất cả" cộng thêm việc chưa có hạn của ô Tất cả (không Đã hủy, chưa lưu
+ * trữ) — 4 khối FIN / Client / People / OS để việc chưa có hạn ở cuối khối, nên tổng 4 khối phải bằng số trên ô. Tính theo cùng lọc ưu tiên /
+ * Không gian / tìm như `buildPlan`, KHÔNG theo ô đang chọn (đang ở ô khác vẫn ra đúng số). Tuần / Tháng giữ `planCounts`.
+ * OGS-330: Ngày — ô "Chưa xong" cũng cộng việc chưa có hạn (bấm ô này danh sách có nhóm "Chưa có hạn") → Tất cả = Chưa xong + Hoàn thành.
+ * Màn máy tính tính tiến độ bằng planProgress(số này) để khớp ô Tất cả.
+ */
+export function planCellCounts<E extends PlanEntry>(
+  entries: readonly E[],
+  opts: { view: PlanView; anchor: Ymd; filters: PlanFilters; now: Date; search?: string },
+): PlanCounts {
+  const base = buildPlan(entries, { ...opts, filters: { ...opts.filters, status: "all" } });
+  if (opts.view !== "day") return base.counts;
+  return { ...base.counts, all: base.counts.all + base.noDeadline.length, open: base.counts.open + base.noDeadline.length };
+}
+
+/**
+ * Số việc trong kỳ của từng Không gian (cột trái — OGS-187): KHÔNG theo ô Không gian / ô trạng thái — bấm 1 dòng thì ô Tất cả bằng đúng số
+ * của dòng (OGS-270: nên cũng bỏ việc Đã hủy + việc đã lưu trữ). OGS-330: cùng tập việc với danh sách chính — theo ưu tiên + Chờ người khác +
+ * từ khoá tìm; chế độ Ngày: việc chưa có hạn tính vào dòng Không gian của nó (khớp ô Tất cả). `total` = "Tất cả dự án".
  */
 export function spaceCounts(
   entries: readonly PlanEntry[],
-  opts: { view: PlanView; anchor: Ymd; now: Date; priorities: readonly PlanPriority[] },
+  opts: { view: PlanView; anchor: Ymd; now: Date; priorities: readonly PlanPriority[]; waiting?: boolean; search?: string },
 ): { total: number; byKey: Map<PlanSpaceKey, number> } {
   const range = planRange(opts.view, opts.anchor);
   const today = vnYmd(opts.now);
-  const facets = { priorities: opts.priorities, workspace: null };
+  const keep = planFacetKeep({ priorities: opts.priorities, workspace: null, waiting: opts.waiting }, opts.search);
   const byKey = new Map<PlanSpaceKey, number>();
   let total = 0;
   for (const entry of entries) {
-    if (!matchesPlanFacets(entry, facets) || !isDefaultListEntry(entry)) continue;
-    if (planDayOf(entry, range, opts.view, today) === null) {
-      if (opts.view === "day" && isNoDeadlineEntry(entry)) total += 1;
-      continue;
-    }
+    if (!keep(entry) || !isDefaultListEntry(entry)) continue;
+    let inRange = planDayOf(entry, range, opts.view, today) !== null;
+    // Như buildPlan: lọc "Chờ người khác" ở Ngày của hôm nay kéo việc đang chờ có hạn xa vào hôm nay.
+    if (!inRange && opts.waiting && opts.view === "day" && range.start === today && entry.deadline) inRange = true;
+    if (!inRange && !(opts.view === "day" && isNoDeadlineEntry(entry))) continue;
     total += 1;
     const key = spaceKeyOf(entry);
     byKey.set(key, (byKey.get(key) ?? 0) + 1);
@@ -404,7 +480,8 @@ export function parsePlanApiQuery(params: RawParams, today: Ymd): { query: PlanQ
 
 /** Trạng thái màn lưu trên URL (?plan=&date=&status=&priority=&ws=&scope=) — giá trị lạ → bỏ (dùng mặc định / đã lưu). */
 export interface PlanUrlState {
-  view?: PlanView;
+  /** OGS-310: + "focus". */
+  view?: MyWorkView;
   date?: Ymd;
   status?: PlanStatus;
   priorities?: PlanPriority[];
@@ -423,7 +500,7 @@ const first = (v: string | readonly string[] | null | undefined): string | undef
 export function planStateFromParams(get: (name: string) => string | readonly string[] | null | undefined): PlanUrlState {
   const state: PlanUrlState = {};
   const view = first(get("plan"));
-  if (isPlanView(view)) state.view = view;
+  if (isMyWorkView(view)) state.view = view;
   const date = first(get("date"));
   if (isYmd(date)) state.date = date;
   const status = first(get("status"));
@@ -451,11 +528,11 @@ export function planStateFromParams(get: (name: string) => string | readonly str
 /** Ghi trạng thái màn vào URL (giữ các tham số khác như ?view=tasks). Mặc định thì bỏ khoá cho URL gọn. */
 export function writePlanParams(
   params: URLSearchParams,
-  state: { view: PlanView; date: Ymd; today: Ymd; filters: PlanFilters; scope: MyWorkScope; groupBy?: MyWorkGroupBy },
+  state: { view: MyWorkView; date: Ymd; today: Ymd; filters: PlanFilters; scope: MyWorkScope; groupBy?: MyWorkGroupBy },
 ): URLSearchParams {
   const next = new URLSearchParams(params);
   next.set("plan", state.view);
-  if (state.date === state.today) next.delete("date");
+  if (state.date === state.today || state.view === "focus") next.delete("date");
   else next.set("date", state.date);
   if (state.filters.status === "all") next.delete("status");
   else next.set("status", state.filters.status);
@@ -474,32 +551,41 @@ export function writePlanParams(
 
 // ---------- Lưu trong trình duyệt ----------
 
-export const MY_PLAN_PREFS_KEY = "ogs.myTasks.plan.v1";
+/** OGS-318: đổi khoá (v1 → v3) — mọi người mở lại trang Công việc V3 với mặc định mới (Hôm nay · Của tôi · Nhóm theo PIC). */
+export const MY_PLAN_PREFS_KEY = "ogs.myTasks.plan.v3";
 
 export interface MyPlanPrefs {
   scope: MyWorkScope;
-  view: PlanView;
+  /** OGS-310: + "focus". */
+  view: MyWorkView;
   filters: PlanFilters;
   /** OGS-309: "Nhóm theo" (nhớ cả khi đang ở Của tôi — quay lại Team / Toàn công ty vẫn giữ). */
   groupBy: MyWorkGroupBy;
 }
 
-/** Đọc lựa chọn đã lưu (JSON bất kỳ). Phạm vi không còn được phép → "Của tôi"; giá trị lạ → mặc định. */
+/**
+ * Đọc lựa chọn đã lưu (JSON bất kỳ). Phạm vi không còn được phép → "Của tôi"; giá trị lạ → mặc định. OGS-330: lọc ưu tiên đã lưu (bản cũ)
+ * bỏ qua — mở trang luôn bật đủ P0 / P1 / P2.
+ */
 export function parsePlanPrefs(raw: unknown, allowed: readonly MyWorkScope[]): MyPlanPrefs {
   const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const f = obj.filters && typeof obj.filters === "object" ? (obj.filters as Record<string, unknown>) : {};
-  const priorities = Array.isArray(f.priorities) ? PLAN_PRIORITIES.filter((p) => (f.priorities as unknown[]).includes(p)) : [];
   return {
     scope: isMyWorkScope(obj.scope) && allowed.includes(obj.scope) ? obj.scope : "mine",
-    view: isPlanView(obj.view) ? obj.view : "day",
+    view: isMyWorkView(obj.view) ? obj.view : "day",
     filters: {
       status: isPlanStatus(f.status) ? f.status : "all",
-      priorities,
+      priorities: [],
       workspace: isPlanWorkspace(f.workspace) ? f.workspace : null,
       ...(f.waiting === true ? { waiting: true } : {}),
     },
     groupBy: isMyWorkGroupBy(obj.groupBy) ? obj.groupBy : DEFAULT_GROUP_BY,
   };
+}
+
+/** OGS-330: lựa chọn ghi vào trình duyệt — bỏ lọc ưu tiên (chỉ giữ trong lúc xem + trên URL). */
+export function planPrefsToSave(prefs: MyPlanPrefs): MyPlanPrefs {
+  return { ...prefs, filters: { ...prefs.filters, priorities: [] } };
 }
 
 /** Ghép: URL thắng, thiếu thì lấy đã lưu. Phạm vi trên URL không được phép → đã lưu. */

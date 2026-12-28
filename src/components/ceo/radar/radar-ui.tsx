@@ -78,7 +78,22 @@ export function FitMoney({ value, maxPx, className }: { value: string; maxPx?: n
 }
 
 /** Dòng nhãn — số (số canh phải, không xuống dòng giữa số; hẹp quá thì số xuống hàng dưới, vẫn canh phải). */
-export function MoneyRow({ label, value, sub, dot, strong }: { label: ReactNode; value: string; sub?: string; dot?: string; strong?: boolean }) {
+export function MoneyRow({
+  label,
+  value,
+  sub,
+  dot,
+  strong,
+  valueClassName,
+}: {
+  label: ReactNode;
+  value: string;
+  sub?: string;
+  dot?: string;
+  strong?: boolean;
+  /** Màu riêng của số (vd Gap âm đỏ). */
+  valueClassName?: string;
+}) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-1">
       <span className="flex min-w-0 items-center gap-2 text-[13px] text-[#b9cdb9]">
@@ -86,7 +101,7 @@ export function MoneyRow({ label, value, sub, dot, strong }: { label: ReactNode;
         <span className="min-w-0">{label}</span>
       </span>
       <span className="ml-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-2 text-right tabular-nums">
-        <span className={cn("whitespace-nowrap text-[13px]", strong ? "font-semibold text-[#e6f2df]" : "text-[#dbe9d6]")}>{value}</span>
+        <span className={cn("whitespace-nowrap text-[13px]", strong ? "font-semibold text-[#e6f2df]" : "text-[#dbe9d6]", valueClassName)}>{value}</span>
         {sub && <span className="whitespace-nowrap text-[12px] text-[#9fb8a3]">{sub}</span>}
       </span>
     </div>

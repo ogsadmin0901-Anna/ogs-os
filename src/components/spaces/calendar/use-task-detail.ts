@@ -6,6 +6,7 @@ import type { WorkItemStatus } from "@prisma/client";
 import { getCalendarTaskDetail, setCalendarTaskStatus } from "@/actions/calendar-tasks";
 import { setTaskProgress } from "@/actions/work-week";
 import { offerParentClose, useOnParentClosed } from "@/components/parent-close/parent-close-store";
+import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 import { checklistPercent, taskPercent } from "@/lib/work-week/progress";
 import type { CalendarTaskDetail, CalendarTaskRef, TimeBlockItem } from "@/lib/time-block-types";
 import { errorMessage } from "./calendar-constants";
@@ -71,14 +72,17 @@ export function useTaskDetail(
   /** Id việc / subtask đang gửi thay đổi. */
   const [pendingId, setPendingId] = useState<string | null>(null);
   const pendingRef = useRef(false);
+  /** Đếm lần đổi (trạng thái / %) — bản tải gửi đi TRƯỚC một lần đổi về muộn thì bỏ, không đè thay đổi vừa lưu (OGS-314). */
+  const changeSeqRef = useRef(0);
   const { kind, id } = ref;
 
   useEffect(() => {
     let cancelled = false;
+    const seq = changeSeqRef.current;
     setLoading(true);
     getCalendarTaskDetail({ task: { kind, id } })
       .then((next) => {
-        if (cancelled) return;
+        if (cancelled || seq !== changeSeqRef.current) return;
         setDetail(next);
         setError(null);
       })
@@ -96,12 +100,21 @@ export function useTaskDetail(
   const retry = useCallback(() => setRetryKey((key) => key + 1), []);
   // OGS-239: người vừa bấm Có ở hộp "Đóng luôn việc cha?" → đọc lại chi tiết đang mở (trạng thái việc cha / checklist).
   useOnParentClosed(retry);
+  // OGS-314: việc đang mở (việc cha, việc trong checklist) đổi trạng thái ở máy khác / quay lại tab → đọc lại ngầm (không đọc khi đang gửi
+  // thay đổi — kết quả lưu sẽ thay chi tiết).
+  useTaskStatusSync({
+    itemIds: [id, detail?.parent?.id, ...(detail?.checklist.map((c) => c.id) ?? [])],
+    reload: () => {
+      if (!pendingRef.current) retry();
+    },
+  });
 
   const changeStatus = useCallback(
     async (change: TaskStatusChange): Promise<void> => {
       if (!detail || pendingRef.current) return;
       const before = detail;
       pendingRef.current = true;
+      changeSeqRef.current += 1;
       setPendingId(change.task.id);
       setDetail(withStatus(before, change));
       try {
@@ -140,6 +153,7 @@ export function useTaskDetail(
         checklist: ref.kind === "subtask" ? d.checklist.map((c) => (c.id === ref.id ? { ...c, progress: value } : c)) : d.checklist,
       });
       pendingRef.current = true;
+      changeSeqRef.current += 1;
       setPendingId(ref.id);
       setDetail(patch(before, percent));
       try {

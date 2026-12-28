@@ -132,3 +132,29 @@ export function aiEntriesOf(source: AiSource): MyWorkAiEntry[] {
   ];
   return entries.sort((a, b) => (a.since === b.since ? 0 : a.since < b.since ? -1 : 1));
 }
+
+// ---------- OGS-318: thẻ trong Hộp xử lý ----------
+
+/**
+ * Việc / việc con của 1 dòng tab AI (khoá "<nhóm>:w:<id>" / "<nhóm>:s:<id>") — để Duyệt / Trả sửa bước người ngay trên thẻ
+ * (actions/human-step.ts). Nhóm PO đề xuất (khoá theo dự án) / khoá lạ → null.
+ */
+export function aiEntryTarget(entry: Pick<MyWorkAiEntry, "key" | "group">): { workItemId: string } | { subtaskId: string } | null {
+  if (entry.group === "planProposal") return null;
+  const m = /^[A-Za-z]+:([ws]):([A-Za-z0-9_-]+)$/.exec(entry.key);
+  if (!m) return null;
+  return m[1] === "w" ? { workItemId: m[2] } : { subtaskId: m[2] };
+}
+
+/** Thẻ có nút Duyệt / Trả sửa trên Hộp xử lý: bước người tự thêm của quy trình (Duyệt kế hoạch, Duyệt DB…). */
+export const aiEntryHasStepActions = (entry: Pick<MyWorkAiEntry, "key" | "group">): boolean =>
+  entry.group === "humanStep" && aiEntryTarget(entry) !== null;
+
+/**
+ * Bỏ dòng "chờ duyệt mã" của tab AI đã có thẻ Duyệt mã ở phần Chờ duyệt (cùng việc — `codeAiKeys` = khoá tab AI của các thẻ Duyệt mã):
+ * Hộp xử lý không hiện / đếm 1 việc 2 lần. Danh sách chờ duyệt chưa tải được → truyền null, giữ nguyên.
+ */
+export function withoutApprovalDuplicates(entries: readonly MyWorkAiEntry[], codeAiKeys: ReadonlySet<string> | null): MyWorkAiEntry[] {
+  if (!codeAiKeys || codeAiKeys.size === 0) return [...entries];
+  return entries.filter((e) => !(e.group === "codeReview" && codeAiKeys.has(e.key)));
+}

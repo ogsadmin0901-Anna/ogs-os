@@ -96,7 +96,7 @@ test("chờ CEO duyệt: gom 1 thẻ gồm việc / báo giá / phụ lục / ng
     ],
   );
   assert.equal(a.severity, "HIGH");
-  assert.equal(a.href, "/ceo?tab=ops#ceo-ops-approvals", "nhiều mục → danh sách Chờ CEO duyệt");
+  assert.equal(a.href, "/ceo?tab=ai&approvals=open#ceo-approvals", "nhiều mục → danh sách Chờ CEO duyệt");
   const text = alertText(a, { t, locale: "vi", showMoney: true });
   assert.equal(text.title, "3 mục chờ CEO duyệt quá 24 giờ");
   assert.deepEqual(text.lines, [
@@ -196,7 +196,7 @@ test("ngân sách: % đã dùng > % thời gian đã qua của kỳ; mức = t�
   const early = new Date("2026-12-05T03:00:00.000Z");
   const both = buildCeoAlerts({ ...EMPTY, budgets }, TH, early);
   assert.equal(both[0].severity, "HIGH");
-  assert.equal(both[0].href, "/ceo?tab=ops&card=budget");
+  assert.equal(both[0].href, "/ceo?tab=cash&card=budget");
 });
 
 test("AC3: Đã xem ẩn thẻ; mức tăng hoặc có bản ghi mới thì hiện lại", () => {

@@ -149,15 +149,14 @@ export const NOT_EPIC: Prisma.WorkItemWhereInput = {
   OR: [{ typeId: null }, { workItemType: { name: { not: EPIC_TYPE_NAME } } }],
 };
 
-/** Mã hiện trên Calendar / Việc của tôi: TASK-#### (OGS-35) khi có, không thì mã cũ KEY-n. Subtask không có TASK → luôn KEY-n. */
-export function itemKey(item: { taskNumber: number | null; taskCode?: string | null; space: { key: string } | null }): string | null {
-  if (item.taskCode) return item.taskCode;
-  return item.space && item.taskNumber ? `${item.space.key}-${item.taskNumber}` : null;
+/** Mã hiện trên Calendar / Việc của tôi: TASK-#### (OGS-35); chưa có → null (OGS-331: không hiện khoá KEY-n — giao diện hiện tên việc). */
+export function itemKey(item: { taskCode: string | null }): string | null {
+  return item.taskCode || null;
 }
 
-/** Subtask dùng chung dãy số của work item trong space → mã theo space của việc cha. */
-export function subtaskKey(subtask: { taskNumber: number | null; workItem: { space: { key: string } | null } }): string | null {
-  return itemKey({ taskNumber: subtask.taskNumber, space: subtask.workItem.space });
+/** Subtask không có TASK riêng → mã TASK của việc cha (OGS-331: đứng cạnh tên subtask = "TASK-<cha> › <tên>"); không có → null. */
+export function subtaskKey(subtask: { workItem: { taskCode: string | null } }): string | null {
+  return subtask.workItem.taskCode || null;
 }
 
 export const toParent = (item: ParentRow) => ({
@@ -433,7 +432,7 @@ export async function findRangeDeadlines(
           estimate: row.estimate,
           subtasks: row.subtasks.map((sub) => ({
             id: sub.id,
-            key: itemKey({ taskNumber: sub.taskNumber, space: row.space }),
+            key: itemKey(row),
             title: sub.title,
             status: sub.status,
             estimate: sub.estimate,

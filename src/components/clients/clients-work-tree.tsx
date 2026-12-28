@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useId, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -306,6 +306,7 @@ function taskItem(row: WorkListRow, spaceId: string): TaskRowItem {
     typeName: task.typeName ?? null,
     archived: task.archived === true,
     canDelete: task.canDelete === true,
+    rolloverCount: task.rolloverCount ?? 0,
     waiting: task.waiting ?? null,
   };
 }
@@ -327,6 +328,7 @@ function subtaskItem(sub: TreeSubtask, parent: TaskRowItem): TaskRowItem {
     typeName: null,
     archived: sub.archived === true,
     canDelete: sub.canDelete === true,
+    rolloverCount: sub.rolloverCount ?? 0,
   };
 }
 
@@ -355,7 +357,8 @@ export function WorkList({
   const router = useRouter();
   const { now, today } = useTaskRowClock();
   const onOpen = useCallback((r: TaskRowItem) => router.push(workItemHref(r.spaceId, r.workItemId)), [router]);
-  const actions = useTaskRowActions({ data, onOpen });
+  const watchIds = useMemo(() => rows.flatMap((r) => [r.task.id, ...r.task.subtasks.map((sub) => sub.id)]), [rows]);
+  const actions = useTaskRowActions({ data, onOpen, watchIds });
   return (
     <>
       <TaskRowList>

@@ -5,7 +5,7 @@ import { requireAuth } from "@/lib/require-auth";
 import { myWorkScopes } from "@/lib/my-work-scope";
 import { loadTaskPlanData } from "@/lib/tasks/task-plan";
 import type { MyWorkScope } from "@/lib/my-work-types";
-import { DEFAULT_PLAN_FILTERS, hasPlanState, planStateFromParams } from "@/lib/my-work-plan-model";
+import { DEFAULT_PLAN_FILTERS, hasPlanState, planLoadOf, planStateFromParams } from "@/lib/my-work-plan-model";
 import { loadMyWorkSide } from "@/lib/my-work-side";
 import { getCalendarContext, getCalendarRange } from "@/actions/time-blocks";
 import { getWorkWeek } from "@/actions/work-week";
@@ -44,6 +44,7 @@ import { googleAccountEmail } from "@/lib/google/account";
 import { CalendarW14View } from "@/components/calendar/w14/calendar-w14-view";
 import { availableSections, hasAiSection, parseMyWorkSection } from "@/lib/my-work-sections-model";
 import { MyWorkSectionTabs } from "@/components/my-tasks/my-work-sections";
+import { v3StateFromParams } from "@/lib/my-work-v3-model";
 
 // Calendar cá nhân (menu trái, QMSDEV-1/7) — 1 lịch cho mọi space, mỗi người thấy lịch của chính mình:
 // sự kiện của mình + được mời (QMSDEV-13) + hạn chót việc giao cho mình. ?date=YYYY-MM-DD = tuần đang xem,
@@ -69,6 +70,8 @@ import { MyWorkSectionTabs } from "@/components/my-tasks/my-work-sections";
 // "máy chủ chưa bật Google" chỉ CEO / Admin (cùng nhóm tab AI của Việc của tôi — hasAiSection).
 // OGS-278: Việc của tôi (?view=tasks) trên điện thoại (≤ 900px — ngưỡng của màn đó) cũng ẩn mô tả, thanh tab 1 hàng; điện thoại bỏ qua ?plan=.
 // OGS-280: tab Việc (?view=items) trên điện thoại (≤ 900px) — chip Chờ tôi duyệt theo cùng luật OGS-179 (approvalViewerOfSession).
+// OGS-318 (Master Prompt V3): ?view=tasks trên máy tính = trang Công việc V3 — 2 tab Công việc · Hộp xử lý, 4 thẻ số, bảng 1 dòng / việc,
+// Nhóm theo PIC (src/components/my-tasks/work-v3.tsx; luật src/lib/my-work-v3-model.ts). ?card= / ?mode= = thẻ đang lọc / Danh sách · Lịch.
 // OGS-294 (Anna 26/12): Lịch gộp vào Công việc. Trang này là trang Công việc với thanh tab Việc của tôi · AI cần tôi xử lý · Lịch
 // (MyWorkSectionTabs). Tab "Lịch" = /calendar (Tháng) · ?view=week (Tuần) — màn W14 chiếm hết chiều ngang, thanh Tháng · Tuần bên phải
 // thanh tab. Bỏ Board (?view=board) và Việc (?view=items): link cũ mở Tháng (giữ ?date). /spaces/:id/calendar chuyển về /calendar
@@ -90,6 +93,9 @@ type CalendarPageParams = CalendarSearchParams & {
   scope?: string | string[];
   /** OGS-294: tab mở đầu của Việc của tôi (ai — bấm "AI cần tôi xử lý" từ tab Lịch). */
   section?: string | string[];
+  /** OGS-318: thẻ số đang lọc + Danh sách / Lịch của trang Công việc V3. */
+  card?: string | string[];
+  mode?: string | string[];
 };
 
 const UNAVAILABLE_COPY = (t: Translate) => ({
@@ -239,12 +245,14 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
   const scope = url.scope && scopes.includes(url.scope) ? url.scope : "mine";
   const view = url.view ?? "day";
   const date = url.date ?? today;
-  const data = await loadTaskPlanData(session, { scope, view, from: date }).catch((err: unknown) => {
+  // OGS-310: ?plan=focus → tải Ngày của hôm nay, phạm vi Của tôi (máy tính / điện thoại như nhau).
+  const data = await loadTaskPlanData(session, planLoadOf({ view, date, scope, today, mobile: false })).catch((err: unknown) => {
     console.error("[calendar] tải My Tasks thất bại:", err);
     return null;
   });
   const [workKind, viewAll] = await Promise.all([getWorkKindContext(session), canViewAllWorkItems(session)]);
-  // OGS-179: nút "Chờ tôi duyệt" — CEO / Quản trị / Manager (cùng luật với GET /api/v1/approvals/mine).
+  // OGS-179: nút "Chờ tôi duyệt" luôn hiện cho CEO / Quản trị / Manager. OGS-323: người khác thấy nút / chip khi GET /api/v1/approvals/mine
+  // có ít nhất 1 dòng (Duyệt mã của mình) — client quyết, không chờ ở server.
   const canApprove = approvalViewerOfSession(session) !== null;
   if (!data) return <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />;
   // OGS-141: Admin / CEO — link "Mở Tất cả việc" ở Toàn công ty; người không phải Admin hệ thống mở việc bằng trang chỉ xem.
@@ -272,6 +280,10 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
       initialPlan={initialPlan}
       canApprove={canApprove}
       initialSection={parseMyWorkSection(params.section)}
+      initialV3={v3StateFromParams((name) => {
+        const v = params[name as "card" | "mode"];
+        return Array.isArray(v) ? v[0] : v;
+      })}
     />
   );
 }

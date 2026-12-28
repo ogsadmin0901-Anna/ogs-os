@@ -2,15 +2,17 @@
 
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireAuth } from "@/lib/require-auth";
+import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { readableWorkItemWhere, WORK_ITEM_NOT_FOUND } from "@/lib/authz";
 import { parseInput } from "@/lib/validations/goal";
 import { vnToday, type Ymd } from "@/lib/calendar-time";
 import { dueValueOf } from "@/lib/work-item-deadline-model";
 import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/create-task-core";
-import { WORK_AREAS, allowedAreas, formAreaSpaces } from "@/lib/tasks/task-area-model";
+import { WORK_AREAS, allowedAreas, formAreaSpaces, type AreaActor } from "@/lib/tasks/task-area-model";
+import { ceoOpensAreaFor } from "@/lib/tasks/ceo-creator-server";
 import { customerViewWhere } from "@/lib/tasks/work-view-model";
+import { REMIND_BEFORE, recurrenceInputSchema, recurringStartDue } from "@/lib/recurrence/recurrence-model";
 import { updateSubItem, updateWorkItem } from "@/actions/work-items";
 import {
   MY_TASK_QUICK_MSG,
@@ -70,6 +72,9 @@ const quickCreateSchema = z.strictObject({
   note: z.string().max(QUICK_NOTE_MAX).optional(),
   priority: z.enum(["CRITICAL", "HIGH", "MEDIUM"]),
   deadline: z.string().max(10).optional(),
+  /** OGS-335 — ô Lặp lại (cùng khối của form "+ Tạo nhanh" đầy đủ). Có lặp mà chưa chọn ngày → hạn hôm nay 17:00. */
+  recurrence: recurrenceInputSchema.optional(),
+  remindBefore: z.enum(REMIND_BEFORE).optional(),
   idempotencyKey: z.string().max(100),
 });
 
@@ -90,9 +95,12 @@ export interface QuickCreatedTask {
  */
 export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTask> {
   const session = await requireAuth();
-  const { idempotencyKey, note, assigneeId, customerId, brandId, ...data } = parseInput(quickCreateSchema, input);
+  const { idempotencyKey, note, assigneeId, customerId, brandId, recurrence, remindBefore, ...data } = parseInput(quickCreateSchema, input);
   const split = splitQuickNote(note);
   const picId = assigneeId || session.user.id;
+  // OGS-335: việc lặp luôn có hạn (ngày đã chọn / hôm nay, 17:00) để hiện ở ô ngày trên Lịch tuần ngay từ lần tạo.
+  const repeating = !!recurrence && recurrence.kind !== "none";
+  const due = repeating ? recurringStartDue(data.deadline, vnToday()) : null;
   const created = await createTaskCore(
     session,
     {
@@ -104,7 +112,7 @@ export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTas
       ...(customerId ? { customerId } : {}),
       ...(brandId ? { brandId } : {}),
       priority: data.priority,
-      deadline: data.deadline || undefined,
+      ...(due ? { deadline: due.deadline, deadlineAt: due.deadlineAt.toISOString(), recurrence, ...(remindBefore ? { remindBefore } : {}) } : { deadline: data.deadline || undefined }),
       assigneeId: picId,
     },
     { idempotencyKey },
@@ -118,11 +126,29 @@ export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTas
 /**
  * Ô Khách · Nhãn của Quick Add: khách người tạo xem được (OGS-174) ở space Khách hàng người tạo tạo được việc + nhãn chưa ẩn. Người không có
  * Không gian Khách hàng (vai trò) / không có space Clients tạo được việc → danh sách trống (không hiện ô). Máy chủ vẫn kiểm lại khi lưu.
+ * OGS-330: vai CEO có space Clients (CRM) dù không là thành viên (listAreaSpaces).
  */
 export async function listQuickClients(): Promise<QuickClient[]> {
   const session = await requireAuth();
-  if (!allowedAreas(await loadAreaActor(session)).includes("CLIENTS")) return [];
-  const spaces = formAreaSpaces("CLIENTS", await listAreaSpaces(session, "CLIENTS"));
+  return quickClientsOf(session, await loadAreaActor(session));
+}
+
+export interface QuickClientsSetup {
+  clients: QuickClient[];
+  /** OGS-330: vai CEO — chưa có khách nào vẫn hiện ô Khách hàng (kèm "Chưa có khách hàng — tạo khách trước"). Vai khác giữ luật cũ (ẩn ô). */
+  keepWhenEmpty: boolean;
+}
+
+/** OGS-330: như listQuickClients + cờ giữ ô Khách hàng khi chưa có khách (Quick Add của Việc của tôi). */
+export async function listQuickClientsSetup(): Promise<QuickClientsSetup> {
+  const session = await requireAuth();
+  const actor = await loadAreaActor(session);
+  return { clients: await quickClientsOf(session, actor), keepWhenEmpty: ceoOpensAreaFor(session, actor, "CLIENTS") };
+}
+
+async function quickClientsOf(session: AuthSession, actor: AreaActor): Promise<QuickClient[]> {
+  if (!allowedAreas(actor).includes("CLIENTS")) return [];
+  const spaces = formAreaSpaces("CLIENTS", await listAreaSpaces(session, "CLIENTS", actor));
   if (spaces.length === 0) return [];
   const rows = await db.crmCustomer.findMany({
     where: { AND: [{ spaceId: { in: spaces.map((s) => s.id) } }, customerViewWhere(session.user.workScope)] },

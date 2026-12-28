@@ -1,6 +1,6 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { RadarTier } from "@/lib/ceo/radar-model";
 import { RADAR_COLOR } from "@/components/ceo/radar/radar-ui";
 
@@ -90,6 +90,78 @@ export function ClientsChart({
             label={{ value: targetLabel, position: "insideTopRight", fill: RADAR_COLOR.accent, fontSize: 11 }}
           />
         )}
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+// ---------- OGS-339: biểu đồ tab 2 «CEO Radar» ----------
+
+export interface RevenueTargetPoint {
+  label: string;
+  /** null = không có số (vẽ trống). */
+  actual: number | null;
+  target: number | null;
+}
+
+/** Revenue Target vs Actual theo tháng: cột = Actual, đường đứt = Target tháng. Trục rút gọn, tooltip đủ chữ số. */
+export function RevenueTargetChart({
+  data,
+  actualLabel,
+  targetLabel,
+  formatMoney,
+  formatAxis,
+}: {
+  data: RevenueTargetPoint[];
+  actualLabel: string;
+  targetLabel: string;
+  formatMoney: (v: number | null) => string;
+  formatAxis: (v: number) => string;
+}) {
+  return (
+    <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_SIZE}>
+      <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="22%">
+        <CartesianGrid vertical={false} stroke={RADAR_COLOR.grid} />
+        <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: RADAR_COLOR.grid }} interval="preserveStartEnd" minTickGap={6} />
+        <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => formatAxis(v)} />
+        <Tooltip
+          cursor={{ fill: "rgba(197,242,122,0.06)" }}
+          contentStyle={TOOLTIP_STYLE}
+          formatter={(v, name) => [formatMoney(v === null || v === undefined ? null : Number(v)), name === "actual" ? actualLabel : targetLabel]}
+        />
+        <Bar dataKey="actual" fill={RADAR_COLOR.received} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        <Line dataKey="target" stroke={RADAR_COLOR.accent} strokeDasharray="4 4" strokeWidth={2} dot={false} isAnimationActive={false} />
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+}
+
+export interface TierMixPoint {
+  tier: RadarTier;
+  label: string;
+  target: number;
+  actual: number | null;
+}
+
+/** Client Mix theo Tier: mỗi Tier 2 cột Target (nhạt) / Actual (màu Tier). */
+export function TierMixChart({ data, targetLabel, actualLabel }: { data: TierMixPoint[]; targetLabel: string; actualLabel: string }) {
+  return (
+    <ResponsiveContainer width="100%" height="100%" initialDimension={INITIAL_SIZE}>
+      <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} barCategoryGap="28%" barGap={4}>
+        <CartesianGrid vertical={false} stroke={RADAR_COLOR.grid} />
+        <XAxis dataKey="label" tick={AXIS_TICK} tickLine={false} axisLine={{ stroke: RADAR_COLOR.grid }} />
+        <YAxis tick={AXIS_TICK} tickLine={false} axisLine={false} width={32} allowDecimals={false} />
+        <Tooltip
+          cursor={{ fill: "rgba(197,242,122,0.06)" }}
+          contentStyle={TOOLTIP_STYLE}
+          formatter={(v, name) => [v === null || v === undefined ? "—" : String(v), name === "actual" ? actualLabel : targetLabel]}
+        />
+        <Bar dataKey="target" fill="#3d5a44" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+        <Bar dataKey="actual" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+          {data.map((d) => (
+            <Cell key={d.tier} fill={RADAR_COLOR.tier[d.tier]} />
+          ))}
+        </Bar>
       </BarChart>
     </ResponsiveContainer>
   );

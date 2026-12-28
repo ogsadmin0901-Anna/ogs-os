@@ -98,7 +98,7 @@ const LOCKED_COLUMNS = ["type", "key", "summary"];
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface Item {
   id: string; title: string; description: string | null; status: string; priority: string;
-  points: number; estimate: number | null; timeSpent: number; timeRemaining: number | null; taskNumber: number | null;
+  points: number; estimate: number | null; timeSpent: number; timeRemaining: number | null; taskNumber: number | null; taskCode?: string | null;
   deadline: Date | string | null; updatedAt: Date; createdAt: Date;
   environment: string | null; severity: string | null;
   dealValue: number | null; currency: string | null; probability: number | null;
@@ -482,7 +482,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     const rows = displayItems.map((item) => activeCols.map((col) => {
       switch (col.key) {
         case "type": return item.workItemType?.name ?? "";
-        case "key": return item.taskNumber ? `${spaceKey}-${item.taskNumber}` : "";
+        case "key": return item.taskCode ?? "";
         case "summary": return item.title ?? "";
         case "dealValue": return item.dealValue != null ? String(item.dealValue) : "";
         case "stage": return item.stage?.name ?? "";
@@ -553,7 +553,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
   function getCellValue(item: Item, colKey: string): string {
     switch (colKey) {
       case "type": return item.workItemType?.name ?? "";
-      case "key": return item.taskNumber ? `${spaceKey}-${item.taskNumber}` : "";
+      case "key": return item.taskCode ?? "";
       case "summary": return item.title ?? "";
       case "dealValue": return item.dealValue != null ? String(item.dealValue) : "";
       case "stage": return item.stage?.name ?? "";
@@ -788,7 +788,7 @@ export function SheetView({ sheet, userView, sheets, items, total = items.length
     const dealCell = renderDealCell(tSheetDealCells, item, colKey, { editingCell, setEditingCell, onEdit: handleDealEdit, options: dealOptions, cell, editableCell, readOnly: !editable });
     if (dealCell) return dealCell as React.ReactElement<{ className?: string; onClick?: () => void; children?: React.ReactNode }>;
     const pi = PRIORITY_ICON[item.priority];
-    const key = item.taskNumber ? `${spaceKey}-${item.taskNumber}` : null;
+    const key = item.taskCode ?? null;
     switch (colKey) {
       case "type": return <td key={colKey} className={`${cell} bg-slate-50 text-center`}><WorkItemTypeIcon type={item.workItemType} size={16} /></td>;
       case "key": return <td key={colKey} className={`${cell} bg-slate-50`}><button onClick={() => openItemPanel(item.id)} title={t("moSidePanel")} className="text-[11px] font-mono font-medium text-blue-600 hover:underline">{key}</button></td>;

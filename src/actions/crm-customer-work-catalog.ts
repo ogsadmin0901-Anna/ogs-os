@@ -95,11 +95,11 @@ function toProject(p: ProjectRow, customerId: string, linkedIds: ReadonlySet<str
 
 function toTask(row: TaskRow, opts: { readableProjects: ReadonlySet<string>; brandIds: ReadonlySet<string>; linkedIds: ReadonlySet<string> }): CatalogTask {
   const projectId = row.parent?.projectGroup?.projectId ?? null;
-  const legacy = legacyCode(row.space?.key, row.taskNumber);
   return {
     id: row.id,
-    code: displayCode(row, legacy),
-    legacyCode: legacy,
+    code: displayCode(row),
+    // Chỉ để ô tìm của danh mục khớp mã cũ — không hiện ra màn hình (OGS-331).
+    legacyCode: legacyCode(row.space?.key, row.taskNumber),
     title: row.title,
     spaceId: row.spaceId ?? "",
     spaceName: row.space?.name ?? "",

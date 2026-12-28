@@ -4,6 +4,8 @@ import { isId } from "@/lib/ids";
 import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
 import { getAgentUserIds } from "@/lib/system-users-server";
 import { createNotifications } from "@/lib/notify";
+import { isOpenWorkStatus } from "@/lib/agent/done-guard-model";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 
 // Engine automation / SLA / notification rule của space, chạy SAU khi work item đổi (createWorkItem / updateWorkItem).
 // Chuyển từ src/actions/enterprise.ts ("use server") sang đây: các hàm nhận workItemId / spaceId / actorId tuỳ ý và
@@ -37,9 +39,17 @@ function hrFinBlockedAction(action: RuleAction, agentIds: ReadonlySet<string>): 
 
 async function executeAction(action: RuleAction, workItemId: string) {
   switch (action.type) {
-    case "set_status":
-      await db.workItem.update({ where: { id: workItemId }, data: { status: action.params.status as never } });
+    case "set_status": {
+      // OGS-314: automation (máy) không mở lại việc đã Xong — đặt trạng thái mở thì bỏ qua việc đang DONE (chỉ người mở lại bằng tay).
+      const status = String(action.params.status ?? "");
+      await db.workItem.updateMany({
+        where: { id: workItemId, ...(isOpenWorkStatus(status) ? { status: { not: "DONE" } } : {}) },
+        data: { status: status as never },
+      });
+      // OGS-326: việc tạo từ góp ý Hoàn thành / mở lại do automation → luồng trả lời góp ý (+ báo người gửi khi Xong).
+      await syncFeedbackThreadForWorkItems([workItemId], null);
       break;
+    }
     case "set_priority":
       await db.workItem.update({ where: { id: workItemId }, data: { priority: action.params.priority as never } });
       break;

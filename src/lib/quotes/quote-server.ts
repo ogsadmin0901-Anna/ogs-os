@@ -293,7 +293,7 @@ async function taskCodeOf(id: string | null): Promise<{ id: string; code: string
   if (!id) return null;
   const row = await db.workItem.findUnique({ where: { id }, select: { id: true, taskCode: true, taskNumber: true, space: { select: { key: true } } } });
   if (!row) return { id, code: null };
-  return { id: row.id, code: row.taskCode ?? (row.space && row.taskNumber != null ? `${row.space.key}-${row.taskNumber}` : null) };
+  return { id: row.id, code: row.taskCode ?? null };
 }
 
 /** POST /quotes/<id>/confirm — lưu xác nhận của khách (xem confirmQuote ở quote-store.ts). */

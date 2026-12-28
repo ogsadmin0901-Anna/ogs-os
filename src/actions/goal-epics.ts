@@ -34,7 +34,7 @@ const EPIC_SELECT = {
   id: true,
   title: true,
   status: true,
-  taskNumber: true,
+  taskNumber: true, taskCode: true,
   startDate: true,
   endDate: true,
   securityLevelId: true,
@@ -53,7 +53,7 @@ type EpicRow = Prisma.WorkItemGetPayload<{ select: typeof EPIC_SELECT }>;
 function toEpicItem(e: EpicRow, canEdit: boolean): GoalEpicItem {
   return {
     id: e.id,
-    key: e.space && e.taskNumber ? `${e.space.key}-${e.taskNumber}` : null,
+    key: e.taskCode ?? null,
     title: e.title,
     status: e.status,
     space: e.space,

@@ -28,7 +28,7 @@ import {
 } from "@/lib/finance/bank-sheet06-model";
 import { andWhere, expenseScope, invoiceScope, type ScopeFilter } from "@/lib/finance/finance-scope";
 import { bankMatchedOf, collectedDateOf } from "@/lib/finance/invoice-sheet03-model";
-import { DEFAULT_COST_CENTER_CODE, type RevenueType } from "@/lib/finance/finance-catalog";
+import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, type RevenueType } from "@/lib/finance/finance-catalog";
 import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
 import { recentMonths } from "@/lib/finance/period-lock";
 import {
@@ -43,6 +43,7 @@ import {
   type InvoiceRow,
   type LegRow,
   type PeriodRow,
+  type SubCategoryRow,
   type VendorRow,
 } from "@/lib/finance/finance-model";
 
@@ -600,6 +601,40 @@ export async function loadVendorRows(): Promise<VendorRow[]> {
     note: v.note,
     active: v.active,
     expenseCount: v._count.expenses,
+  }));
+}
+
+/**
+ * OGS-338: màn Expense → Sub-category — mọi Sub-category chi (theo thứ tự Category, rồi thứ tự / tên) kèm cột "Nhóm CEO" và số khoản chi
+ * đang dùng. Người xem cần finance.view; sửa Nhóm CEO cần finance.manage (action setFinSubCategoryCeoGroup).
+ */
+export async function loadSubCategoryRows(): Promise<SubCategoryRow[]> {
+  await requireFinanceView();
+  const rows = await db.finExpenseSubCategory.findMany({
+    select: {
+      id: true,
+      categoryId: true,
+      name: true,
+      accountCode: true,
+      inPnl: true,
+      active: true,
+      ceoGroup: true,
+      category: { select: { name: true, sortOrder: true } },
+      _count: { select: { expenses: true } },
+    },
+    orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }, { name: "asc" }],
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    categoryId: r.categoryId,
+    categoryName: r.category.name,
+    name: r.name,
+    accountCode: r.accountCode,
+    inPnl: r.inPnl,
+    active: r.active,
+    ceoGroup: ceoGroupOf(r.ceoGroup),
+    payroll: canHaveCeoGroup(r.categoryId),
+    expenseCount: r._count.expenses,
   }));
 }
 

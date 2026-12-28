@@ -25,7 +25,6 @@ import { isId } from "@/lib/ids";
 import { IN_DELIVERY } from "@/lib/intake";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
-import { taskCode } from "@/lib/crm/customer-work-model";
 import { getSpaceMembers } from "@/actions/spaces";
 import { getLeadOptions, type LeadOptions } from "@/actions/crm-leads";
 import { getCustomerDealTab, type DealTabData } from "@/actions/crm-deals";
@@ -244,10 +243,11 @@ export interface TaskCreateArea {
  */
 export async function getTaskCreateSetup(): Promise<{ areas: TaskCreateArea[] }> {
   const session = await requireAuth();
-  const allowed = allowedAreas(await loadAreaActor(session));
+  const actor = await loadAreaActor(session);
+  const allowed = allowedAreas(actor);
   const areas = await Promise.all(
     allowed.map(async (area) => {
-      const spaces = formAreaSpaces(area, await listAreaSpaces(session, area));
+      const spaces = formAreaSpaces(area, await listAreaSpaces(session, area, actor));
       return {
         area,
         spaces: spaces.map((s) => ({
@@ -448,10 +448,10 @@ export async function listQuickCreateProjectEpics(projectId: string): Promise<Qu
   const rows = await db.spaceProjectEpic.findMany({
     where: { projectId: project.id, workItem: { AND: [readableWorkItemWhere(session), IN_DELIVERY] } },
     orderBy: { sortOrder: "asc" },
-    select: { workItem: { select: { id: true, title: true, taskNumber: true, space: { select: { key: true } } } } },
+    select: { workItem: { select: { id: true, title: true, taskCode: true } } },
   });
   return rows.map(({ workItem: w }) => {
-    const code = taskCode(w.space?.key, w.taskNumber);
+    const code = w.taskCode; // OGS-331: TASK-####, không khoá KEY-n
     return { id: w.id, label: code ? `${code} ${w.title}` : w.title };
   });
 }

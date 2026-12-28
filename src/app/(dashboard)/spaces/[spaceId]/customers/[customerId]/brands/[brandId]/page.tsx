@@ -26,6 +26,8 @@ import { loadBrandOpsView } from "@/lib/ecom-ops/ecom-ops-server";
 import { proposalDraftFor } from "@/lib/crm/proposal-draft-server";
 import { BrandSalesTargetPanel } from "@/components/sales/brand/brand-sales-target-panel";
 import { brandSalesViewFor } from "@/lib/crm/brand-sales-target-server";
+import { canDeleteClients } from "@/lib/crm/client-delete-server";
+import { BrandDeleteMenu } from "@/components/sales/brand/brand-delete-menu";
 
 // Trang Nhãn hàng (W25 — OGS-216, Mockup V6.3): mở từ khối Nhãn ở Tổng quan hồ sơ khách và từ cây Danh mục việc. 9 tab (?tab=):
 // Tổng quan · Brief đề xuất · Việc trước hợp đồng · Báo giá & xác nhận (khối Báo giá OGS-176, lọc theo Nhãn) · Việc triển khai trước ký ·
@@ -36,6 +38,7 @@ import { brandSalesViewFor } from "@/lib/crm/brand-sales-target-server";
 // OGS-215: tab thứ 11 "Vận hành sàn" (bật tắt sàn × nhóm của mẫu E-com, PRJ, Sinh kỳ này).
 // Quyền (máy chủ, mỗi lượt): xem được khách theo OGS-174 + Nhãn thuộc khách + khách thuộc space → không thì 404. Quyền từng tab:
 // src/lib/crm/brand-page-model.ts — tab khoá / ẩn / ?tab= sai → Tổng quan, HTML không có nội dung tab đó. Action Báo giá / Phụ lục kiểm lại.
+// OGS-322: nút ⋯ (Xoá nhãn) cạnh dòng "Khách → Nhãn" — chỉ CEO V6.3 (canDeleteClients); máy chủ kiểm lại khi xoá.
 
 type Params = Promise<{ spaceId: string; customerId: string; brandId: string }>;
 type SearchParams = Promise<{ tab?: string | string[] }>;
@@ -47,7 +50,7 @@ export default async function BrandPage({ params, searchParams }: { params: Para
     requireAuth(),
     getTranslations("app.dashboard.spaces.spaceId.customers.customerId.brands.brandId.page"),
   ]);
-  const data = await loadBrandPage(session, spaceId, customerId, brandId);
+  const [data, canDelete] = await Promise.all([loadBrandPage(session, spaceId, customerId, brandId), canDeleteClients(session)]);
   if (!data) notFound();
   const { customer, brand } = data;
   const tab = resolveBrandTab(sp.tab, data.tabs);
@@ -61,13 +64,24 @@ export default async function BrandPage({ params, searchParams }: { params: Para
   return (
     <div data-page="brand" data-brand-tab={tab} className="min-w-0">
       <PageBanner title={brand.name} className="mb-1" />
-      <p className="mb-[var(--os-block-gap)] min-w-0 break-words text-[13px] text-os-muted" data-brand-subtitle>
-        <Link href={`/spaces/${spaceId}/customers/${customer.id}`} className="font-medium text-os-ink hover:underline">
-          {customer.code ? t("khachCoMa", { name: customer.name, code: customer.code }) : customer.name}
-        </Link>
-        {" → "}
-        {brand.name}
-      </p>
+      <div className="mb-[var(--os-block-gap)] flex items-start justify-between gap-2">
+        <p className="min-w-0 break-words text-[13px] text-os-muted" data-brand-subtitle>
+          <Link href={`/spaces/${spaceId}/customers/${customer.id}`} className="font-medium text-os-ink hover:underline">
+            {customer.code ? t("khachCoMa", { name: customer.name, code: customer.code }) : customer.name}
+          </Link>
+          {" → "}
+          {brand.name}
+        </p>
+        {canDelete && (
+          <div className="shrink-0" data-brand-actions>
+            <BrandDeleteMenu
+              spaceId={spaceId}
+              brand={{ id: brand.id, name: brand.name }}
+              customer={{ id: customer.id, name: customer.name, code: customer.code ?? null }}
+            />
+          </div>
+        )}
+      </div>
       {brand.archived && (
         <p className="-mt-2 mb-3">
           <BannerChip>{t("nhanDaAn")}</BannerChip>

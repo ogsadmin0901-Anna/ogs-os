@@ -45,6 +45,15 @@ import {
 } from "@/lib/feedback-targets";
 import { FEEDBACK_BULK_DELETE_MAX, type FeedbackBulkDeleteResult } from "@/lib/feedback-bulk-delete-model";
 import { feedbackBoxWhere, isFeedbackAdmin, loadFeedbackBox, notifyFeedbackAdmins, FEEDBACK_INBOX_DENIED, type FeedbackBoxItem } from "@/lib/feedback-box";
+import { feedbackRejectReason, needsRejectReason } from "@/lib/feedback-box-model";
+import {
+  addFeedbackReply,
+  loadFeedbackThread,
+  recordFeedbackApproved,
+  recordFeedbackRejected,
+  threadFeedbackFor,
+  type FeedbackThreadEntryView,
+} from "@/lib/feedback-thread";
 import { htmlToText } from "@/lib/agent/markdown";
 import { spaceAllowsAgents } from "@/lib/people-options";
 import { AGENT_NOT_ALLOWED_IN_SPACE, assertNoNewAgents, findSpaceAgentDev, viewerSeesAgents } from "@/lib/system-users-server";
@@ -102,7 +111,7 @@ export interface FeedbackItem {
   sprint: { id: string; name: string; status: string } | null;
   createdBy: { id: string; name: string | null; avatarUrl?: string | null };
   assignee: { id: string; name: string | null; avatarUrl?: string | null } | null;
-  workItems: { id: string; taskNumber: number | null; spaceId: string | null; space: { key: string; name: string } | null }[];
+  workItems: { id: string; taskNumber: number | null; taskCode: string | null; spaceId: string | null; space: { key: string; name: string } | null }[];
   _count: { comments: number; insights: number };
   /** Lần chấm Reach / Impact / Effort gần nhất (Agent PO hoặc người chỉnh tay); null = chưa ai chấm. */
   scoredAt: Date | null;
@@ -280,6 +289,30 @@ export async function markFeedbackSeen(id: string): Promise<{ seen: boolean }> {
   return { seen: count > 0 };
 }
 
+// ── Luồng trả lời góp ý (OGS-326) ────────────────────────────────────────────────────
+// Chỉ người gửi góp ý + CEO/Admin (người khác, kể cả thành viên space → "không tồn tại"). Luật + thông báo: lib/feedback-thread.ts.
+
+/** Luồng trả lời của 1 góp ý trong hộp (cũ trên, mới dưới). */
+export async function getFeedbackThread(id: string): Promise<FeedbackThreadEntryView[]> {
+  const feedbackId = assertId(id, "Mã góp ý");
+  const session = await requireAuth();
+  await threadFeedbackFor(session, feedbackId);
+  return loadFeedbackThread(feedbackId);
+}
+
+/**
+ * Gửi 1 trả lời (HTML của trình soạn thảo: chữ và / hoặc ảnh tải qua /api/upload-feedback). Người gửi góp ý trả lời → báo mọi CEO/Admin;
+ * CEO/Admin trả lời → báo người gửi. Trống / quá dài → ActionError.
+ */
+export async function replyFeedback(id: string, body: string): Promise<FeedbackThreadEntryView> {
+  const feedbackId = assertId(id, "Mã góp ý");
+  const session = await requireAuth();
+  const fb = await threadFeedbackFor(session, feedbackId);
+  const entry = await addFeedbackReply(session, fb, body);
+  revalidatePath("/feedback");
+  return entry;
+}
+
 /** projectId: chỉ feedback gắn dự án đó (tab Discovery của trang dự án — EXC-1563); không có → cả bảng của space. */
 export async function getFeedbacks(spaceId?: string, projectId?: string): Promise<FeedbackItem[]> {
   const { session, space } = await requireFeedbackAccess("view", spaceId);
@@ -306,7 +339,7 @@ export async function getFeedbacks(spaceId?: string, projectId?: string): Promis
       assignee: { select: { id: true, name: true, avatarUrl: true } },
       workItems: {
         select: {
-          id: true, taskNumber: true, spaceId: true,
+          id: true, taskNumber: true, taskCode: true, spaceId: true,
           space: { select: { key: true, name: true } },
           assignee: { select: { id: true, name: true, avatarUrl: true } },
         },
@@ -361,6 +394,11 @@ export type FeedbackPatch = Partial<{
   sprintId: string | null;
   category: string | null;
   targetMonth: string | null;
+  /**
+   * OGS-326: lý do Không làm — BẮT BUỘC khi chuyển sang REJECTED (máy chủ chặn nếu trống, mọi đường gọi). Không lưu vào góp ý: thành dòng
+   * hệ thống trong luồng trả lời + gửi người gửi. Bỏ qua khi không chuyển sang Không làm.
+   */
+  rejectReason: string;
 }>;
 
 /** Điểm 1–5 (số lạ / không phải số → lỗi thay vì ghi NaN). */
@@ -397,7 +435,8 @@ async function createBacklogItem(
   });
   // createWorkItem chỉ nhận field client được phép gửi (docs/AUTHZ.md) → gắn idea + người báo ở server sau khi đã kiểm quyền.
   await db.workItem.update({ where: { id: item.id }, data: { ideaId: feedback.id, reporterId: feedback.createdById } });
-  return item.taskNumber ? `${space.key}-${item.taskNumber}` : space.key;
+  // OGS-331: mã người dùng thấy (toast "Đã chuyển vào backlog") — TASK-####, chưa có thì tên việc.
+  return item.taskCode ?? item.title;
 }
 
 /**
@@ -417,7 +456,8 @@ function patchPermissions(data: FeedbackPatch, currentStatus: string): SpacePerm
   const statusChanges = data.status !== undefined && data.status !== currentStatus;
   if (statusChanges && (DECISION_STATUSES.has(data.status!) || DECISION_STATUSES.has(currentStatus))) needed.add("issue.decide");
   else if (data.status !== undefined) needed.add("issue.edit");
-  if (Object.keys(data).some((key) => key !== "status")) needed.add("issue.edit");
+  // Lý do Không làm đi kèm trạng thái (không phải field sửa riêng).
+  if (Object.keys(data).some((key) => key !== "status" && key !== "rejectReason")) needed.add("issue.edit");
   return [...needed];
 }
 
@@ -481,6 +521,15 @@ export async function updateFeedback(id: string, data: FeedbackPatch, options?: 
   });
   if (!feedback) throw new ActionError(FEEDBACK_NOT_FOUND);
   if (data.status !== undefined && !FEEDBACK_STATUSES.includes(data.status)) throw new ActionError("Invalid status");
+  // OGS-326: chuyển sang Không làm phải có lý do — kiểm trước mọi lần ghi (gọi thẳng API cũng bị chặn).
+  let rejectReason: string | null = null;
+  if (needsRejectReason(feedback.status, data.status)) {
+    try {
+      rejectReason = feedbackRejectReason(data.rejectReason);
+    } catch (err) {
+      throw new ActionError(err instanceof Error ? err.message : "Lý do Không làm không hợp lệ");
+    }
+  }
   // "issue.edit": feedback của mình cần "Sửa việc của mình"; "issue.decide" không phân biệt của ai.
   const owners = feedbackOwners(feedback);
   for (const level of patchPermissions(data, feedback.status)) await assertOwnedSpaceAccess(session, space.id, level, owners);
@@ -609,6 +658,12 @@ export async function updateFeedback(id: string, data: FeedbackPatch, options?: 
     }
   }
 
+  // OGS-326: dòng hệ thống trong luồng trả lời + báo người gửi (sau khi đã lưu; lỗi chỉ ghi log).
+  if (rejectReason) await recordFeedbackRejected(feedback.id, rejectReason, session.user.id);
+  const approvedNow = data.status === "APPROVED" && feedback.status !== "APPROVED" && (approveToBacklog ? workItemKey !== null : true);
+  if (approvedNow) await recordFeedbackApproved(feedback.id, session.user.id);
+  if (rejectReason || approvedNow) revalidatePath("/feedback");
+
   revalidateFeedback(space.id);
   for (const sid of new Set(linked.map((w) => w.spaceId))) if (sid) revalidatePath(`/spaces/${sid}`);
   return { workItemKey };
@@ -630,10 +685,10 @@ export async function getFeedbackEpics(spaceId?: string) {
   const { session, space } = await requireFeedbackAccess("view", spaceId);
   const epics = await db.workItem.findMany({
     where: { AND: [readableWorkItemWhere(session), { spaceId: space.id, workItemType: { name: "Epic" } }] },
-    select: { id: true, title: true, taskNumber: true },
+    select: { id: true, title: true, taskNumber: true, taskCode: true },
     orderBy: { taskNumber: "desc" },
   });
-  return epics.map((e) => ({ ...e, key: e.taskNumber ? `${space.key}-${e.taskNumber}` : null }));
+  return epics.map((e) => ({ ...e, key: e.taskCode }));
 }
 
 // ── Dự án ────────────────────────────────────────────────────────────────────────────

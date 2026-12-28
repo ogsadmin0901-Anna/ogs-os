@@ -21,6 +21,7 @@ import { FeedbackFormPanel } from "@/components/feedback-widget";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { feedbackDescriptionHtml } from "@/lib/feedback-description";
 import { FEEDBACK_UPLOAD_TARGET, hasRichContent } from "@/lib/rich-media";
+import { FEEDBACK_REJECT_REASON_MAX } from "@/lib/feedback-box-model";
 import type { FeedbackPermissions } from "@/lib/feedback-space";
 import { AssigneePicker } from "./assignee-picker";
 import { CommentsTab, InsightsTab } from "./feedback-activity";
@@ -142,7 +143,7 @@ function ScorePill({ f }: { f: FeedbackItem }) {
 function workItemKey(f: FeedbackItem, fallback: string) {
   const wi = f.workItems[0];
   if (!wi) return null;
-  return wi.space && wi.taskNumber ? `${wi.space.key}-${wi.taskNumber}` : fallback;
+  return wi.taskCode ?? fallback;
 }
 
 function KindBadge({ type }: { type: string }) {
@@ -454,13 +455,34 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
   /** Đang hỏi trước khi duyệt (góp ý chưa có việc, có Agent Dev): id góp ý + công tắc "Giao Agent Dev". */
   const [approving, setApproving] = useState<{ id: string; assignAgentDev: boolean } | null>(null);
 
-  /** Đổi trạng thái từ ô Trạng thái: "Đã duyệt" lần đầu + có Agent Dev → hỏi giao Agent Dev; còn lại lưu ngay. */
+  /** OGS-326: đang hỏi lý do trước khi chuyển "Không làm" (bắt buộc — máy chủ cũng chặn lý do trống). */
+  const [rejecting, setRejecting] = useState<{ id: string; reason: string; error: boolean } | null>(null);
+
+  /**
+   * Đổi trạng thái từ ô Trạng thái: "Đã duyệt" lần đầu + có Agent Dev → hỏi giao Agent Dev; "Không làm" → hỏi lý do (gửi người gửi góp
+   * ý); còn lại lưu ngay.
+   */
   function changeStatus(f: FeedbackItem, status: FeedbackStatus) {
+    if (status === "REJECTED" && f.status !== "REJECTED") {
+      setRejecting({ id: f.id, reason: "", error: false });
+      return;
+    }
     if (status === "APPROVED" && agentDev && f.workItems.length === 0) {
       setApproving({ id: f.id, assignAgentDev: true });
       return;
     }
     handleUpdate(f.id, { status });
+  }
+
+  function confirmReject() {
+    if (!rejecting) return;
+    const reason = rejecting.reason.trim();
+    if (!reason) {
+      setRejecting({ ...rejecting, error: true });
+      return;
+    }
+    handleUpdate(rejecting.id, { status: "REJECTED", rejectReason: reason });
+    setRejecting(null);
   }
 
   function confirmApprove() {
@@ -1177,6 +1199,44 @@ export function FeedbackBoard({ feedbacks: initial, space, users, products, askP
               aria-labelledby="feedback-approve-agent-dev"
               className="mt-0.5"
             />
+          </div>
+        )}
+      </ConfirmDialog>
+
+      {/* OGS-326: chọn "Không làm" → bắt buộc nhập lý do; lý do vào luồng trả lời góp ý và gửi người gửi. */}
+      <ConfirmDialog
+        open={rejecting !== null}
+        title={tr("khongLamTieuDe")}
+        description={tr("khongLamMoTa")}
+        confirmLabel={tr("khongLamXacNhan")}
+        onConfirm={confirmReject}
+        onCancel={() => setRejecting(null)}
+      >
+        {rejecting && (
+          <div data-reject-reason className="mt-4">
+            <label htmlFor="feedback-reject-reason" className="text-[13px] font-medium text-slate-900">
+              {tr("khongLamLyDo")} <span className="text-red-600">*</span>
+            </label>
+            <textarea
+              id="feedback-reject-reason"
+              autoFocus
+              rows={3}
+              maxLength={FEEDBACK_REJECT_REASON_MAX}
+              value={rejecting.reason}
+              onChange={(e) => setRejecting((cur) => (cur ? { ...cur, reason: e.target.value, error: cur.error && !e.target.value.trim() } : cur))}
+              placeholder={tr("khongLamLyDoGoiY")}
+              aria-invalid={rejecting.error}
+              aria-required
+              aria-describedby={rejecting.error ? "feedback-reject-reason-error" : undefined}
+              className={`mt-1.5 block w-full resize-y rounded-lg border px-3 py-2 text-[14px] leading-relaxed outline-none placeholder:text-slate-400 focus:ring-2 ${
+                rejecting.error ? "border-red-400 focus:border-red-400 focus:ring-red-100" : "border-slate-300 focus:border-blue-500 focus:ring-blue-500/20"
+              }`}
+            />
+            {rejecting.error && (
+              <p id="feedback-reject-reason-error" role="alert" className="mt-1 text-[12px] text-red-600">
+                {tr("khongLamThieuLyDo")}
+              </p>
+            )}
           </div>
         )}
       </ConfirmDialog>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Hourglass } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
@@ -13,8 +13,10 @@ import type { MyWorkEntry } from "@/lib/my-work-types";
 import {
   PLAN_PRIORITIES,
   PLAN_PRIORITY_VALUE,
+  isPlanPriorityOn,
+  togglePlanPriority,
   PLAN_STATUSES,
-  PLAN_VIEWS,
+  MY_WORK_VIEWS,
   PLAN_FILTER_WORKSPACES,
   PLAN_WORKSPACES,
   cellPreview,
@@ -22,11 +24,13 @@ import {
   isPlanWorkspace,
   monthGrid,
   planRange,
+  planRangeShortTitle,
   rangeDays,
   type PlanCounts,
   type PlanFilters,
   type PlanPriority,
   type PlanStatus,
+  type MyWorkView,
   type PlanView,
 } from "@/lib/my-work-plan-model";
 import type { Translate } from "@/i18n/translate";
@@ -44,7 +48,8 @@ const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visibl
 
 export type PlanLoad = "ready" | "loading" | "error";
 
-const VIEW_LABEL = (t: Translate): Record<PlanView, string> => ({ day: t("ngay"), week: t("tuan"), month: t("thang") });
+// OGS-310: + nút "Focus" (Daily Focus — my-work-focus.tsx) sau Tháng.
+const VIEW_LABEL = (t: Translate): Record<MyWorkView, string> => ({ day: t("ngay"), week: t("tuan"), month: t("thang"), focus: t("focus") });
 
 const STEP_LABEL = (t: Translate): Record<PlanView, { prev: string; next: string }> => ({
   day: { prev: t("ngayTruoc"), next: t("ngaySau") },
@@ -80,21 +85,17 @@ export function PlanToolbar({
   onToday,
   compact = false,
 }: {
-  view: PlanView;
+  view: MyWorkView;
   anchor: Ymd;
   today: Ymd;
   disabled: boolean;
-  onView: (view: PlanView) => void;
+  onView: (view: MyWorkView) => void;
   onStep: (step: -1 | 1) => void;
   onToday: () => void;
   compact?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myWorkPlan");
-  const locale = useAppLocale();
   const labels = VIEW_LABEL(t);
-  const steps = STEP_LABEL(t)[view];
-  const isCurrent = planRange(view, anchor).start === planRange(view, today).start;
-  const stepButton = `inline-flex ${compact ? "h-11 w-11" : "h-8 w-8"} items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 ${FOCUS_RING}`;
   return (
     <div className="flex flex-wrap items-center gap-2" data-plan-toolbar>
       <div
@@ -102,7 +103,7 @@ export function PlanToolbar({
         aria-label={t("cheDoXem")}
         className={`inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 ${compact ? "w-full" : ""}`}
       >
-        {PLAN_VIEWS.map((option) => {
+        {MY_WORK_VIEWS.map((option) => {
           const selected = option === view;
           return (
             <button
@@ -121,27 +122,108 @@ export function PlanToolbar({
           );
         })}
       </div>
-      <div className={`flex min-w-0 items-center gap-1.5 ${compact ? "w-full" : ""}`}>
-        <button type="button" aria-label={steps.prev} title={steps.prev} disabled={disabled} onClick={() => onStep(-1)} className={stepButton} data-plan-prev>
-          <ChevronLeft size={16} aria-hidden />
-        </button>
-        <button type="button" aria-label={steps.next} title={steps.next} disabled={disabled} onClick={() => onStep(1)} className={stepButton} data-plan-next>
-          <ChevronRight size={16} aria-hidden />
-        </button>
-        <p className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${compact ? "flex-1" : ""}`} aria-live="polite" data-plan-title>
-          {planRangeTitle(view, anchor, locale)}
-        </p>
-        {!isCurrent && (
+      {/* Focus luôn là hôm nay — không có khoảng trước / sau. */}
+      {view !== "focus" && <PlanStepper view={view} anchor={anchor} today={today} disabled={disabled} onStep={onStep} onToday={onToday} compact={compact} />}
+    </div>
+  );
+}
+
+/**
+ * OGS-318 (trang Công việc V3, máy tính): chỉ Ngày / Tuần / Tháng (không Focus) — đặt giữa thanh trên, khoảng trước / sau ở bên trái.
+ * ←/→ đổi lựa chọn, chỉ nút đang chọn nhận Tab.
+ */
+export function PeriodToggle({ value, onChange, disabled = false }: { value: PlanView; onChange: (view: PlanView) => void; disabled?: boolean }) {
+  const t = useTranslations("components.myTasks.myWorkPlan");
+  const labels = VIEW_LABEL(t);
+  const views: readonly PlanView[] = ["day", "week", "month"];
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (disabled || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    const next = views[(views.indexOf(value) + (e.key === "ArrowRight" ? 1 : -1) + views.length) % views.length];
+    onChange(next);
+    const group = e.currentTarget;
+    requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-plan-view="${next}"]`)?.focus());
+  };
+  return (
+    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5" data-period-toggle>
+      {views.map((option) => {
+        const selected = option === value;
+        return (
           <button
+            key={option}
             type="button"
-            onClick={onToday}
-            disabled={disabled}
-            className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 ${FOCUS_RING}`}
+            role="radio"
+            aria-checked={selected}
+            tabIndex={selected ? 0 : -1}
+            data-plan-view={option}
+            disabled={disabled && !selected}
+            onClick={() => !selected && onChange(option)}
+            className={`inline-flex h-8 items-center justify-center rounded-md px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-60 ${FOCUS_RING} ${
+              selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
+            }`}
           >
-            {view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}
+            {labels[option]}
           </button>
-        )}
-      </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Khoảng trước / sau + tiêu đề khoảng + nút về hôm nay (chế độ Ngày / Tuần / Tháng). */
+export function PlanStepper({
+  view,
+  anchor,
+  today,
+  disabled,
+  onStep,
+  onToday,
+  compact = false,
+  alwaysToday = false,
+}: {
+  view: PlanView;
+  anchor: Ymd;
+  today: Ymd;
+  disabled: boolean;
+  onStep: (step: -1 | 1) => void;
+  onToday: () => void;
+  compact?: boolean;
+  /** OGS-318 (Mockup V3): nút luôn hiện, chữ "Hôm nay" ở mọi kỳ (đang ở kỳ chứa hôm nay → nút mờ, không bấm được). */
+  alwaysToday?: boolean;
+}) {
+  const t = useTranslations("components.myTasks.myWorkPlan");
+  const locale = useAppLocale();
+  const steps = STEP_LABEL(t)[view];
+  const isCurrent = planRange(view, anchor).start === planRange(view, today).start;
+  const stepButton = `inline-flex ${compact ? "h-11 w-11" : "h-8 w-8"} items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 ${FOCUS_RING}`;
+  return (
+    <div className={`flex min-w-0 items-center gap-1.5 ${compact ? "w-full" : ""}`}>
+      <button type="button" aria-label={steps.prev} title={steps.prev} disabled={disabled} onClick={() => onStep(-1)} className={stepButton} data-plan-prev>
+        <ChevronLeft size={16} aria-hidden />
+      </button>
+      <button type="button" aria-label={steps.next} title={steps.next} disabled={disabled} onClick={() => onStep(1)} className={stepButton} data-plan-next>
+        <ChevronRight size={16} aria-hidden />
+      </button>
+      <p
+        className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${alwaysToday ? "tabular-nums" : ""} ${compact ? "flex-1" : ""}`}
+        aria-live="polite"
+        title={planRangeTitle(view, anchor, locale)}
+        data-plan-title
+      >
+        {/* V3: tiêu đề số ngắn (mockup "01/12 – 31/12 / 2026"), tên đầy đủ ở tooltip. */}
+        {alwaysToday ? planRangeShortTitle(view, anchor) : planRangeTitle(view, anchor, locale)}
+      </p>
+      {(alwaysToday || !isCurrent) && (
+        <button
+          type="button"
+          onClick={onToday}
+          disabled={disabled || (alwaysToday && isCurrent)}
+          className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-white ${FOCUS_RING}`}
+          data-plan-today
+        >
+          {alwaysToday || view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}
+        </button>
+      )}
     </div>
   );
 }
@@ -261,42 +343,13 @@ export function PlanFacets({
   waitingToggle?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myWorkPlan");
-  const tWaiting = useTranslations("components.workWaiting");
   const tWs = useTranslations("common.workWorkspace");
-  const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const spaceLabel = useSpaceLabel();
-  const priorityLabel = PRIORITY_LABEL(tFormat);
   const wsLabel = WORKSPACE_LABEL(tWs);
   const options = workspaceOptions(spaces, t("moiKhongGian"), wsLabel, spaceLabel);
-  const togglePriority = (p: PlanPriority) => {
-    const has = filters.priorities.includes(p);
-    const next = PLAN_PRIORITIES.filter((x) => (x === p ? !has : filters.priorities.includes(x)));
-    onChange({ ...filters, priorities: next });
-  };
   return (
     <div className="flex flex-wrap items-center gap-2" data-plan-facets>
-      <div role="group" aria-label={t("uuTien")} className="flex items-center gap-1">
-        <span className="mr-0.5 text-[12px] font-medium text-slate-500">{t("uuTien")}</span>
-        {PLAN_PRIORITIES.map((p) => {
-          const on = filters.priorities.includes(p);
-          return (
-            <button
-              key={p}
-              type="button"
-              aria-pressed={on}
-              data-plan-priority={p}
-              title={priorityLabel[PLAN_PRIORITY_VALUE[p]]}
-              onClick={() => togglePriority(p)}
-              className={`inline-flex ${compact ? "h-10 min-w-11" : "h-8"} items-center gap-1 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
-                on ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              <PriorityGlyph priority={PLAN_PRIORITY_VALUE[p]} />
-              {p}
-            </button>
-          );
-        })}
-      </div>
+      <PriorityToggles filters={filters} onChange={onChange} compact={compact} withLabel />
       {/* Điện thoại: ô Không gian 1 hàng riêng, rộng hết màn — tên khách dài cắt "…" trong nút, không tràn khỏi màn (OGS-187 AC9). */}
       <div className={compact ? "w-full min-w-0" : "w-[220px] min-w-0"} data-plan-workspace>
         <CustomSelect
@@ -311,23 +364,73 @@ export function PlanFacets({
           fullWidth={compact}
         />
       </div>
-      {waitingToggle && (
-        <button
-          type="button"
-          aria-pressed={filters.waiting === true}
-          title={tWaiting("locChoNguoiKhacHint")}
-          onClick={() => onChange({ ...filters, waiting: !filters.waiting })}
-          className={`inline-flex ${compact ? "h-10" : "h-8"} items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
-            filters.waiting ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          }`}
-          data-plan-waiting
-        >
-          <Hourglass size={13} aria-hidden />
-          {tWaiting("locChoNguoiKhac")}
-        </button>
-      )}
+      {waitingToggle && <WaitingToggle filters={filters} onChange={onChange} compact={compact} />}
       {extra}
     </div>
+  );
+}
+
+/** Nút lọc ưu tiên P0–P2 (chọn nhiều) — tấm Lọc điện thoại (trong PlanFacets) + khung Lọc máy tính (OGS-315). */
+export function PriorityToggles({
+  filters,
+  onChange,
+  compact = false,
+  withLabel = false,
+}: {
+  filters: PlanFilters;
+  onChange: (filters: PlanFilters) => void;
+  compact?: boolean;
+  /** Ghi chữ "Ưu tiên" đầu hàng (khung Lọc máy tính đã có tiêu đề mục → không ghi). */
+  withLabel?: boolean;
+}) {
+  const t = useTranslations("components.myTasks.myWorkPlan");
+  const tFormat = useTranslations("components.myTasks.myWorkFormat");
+  const priorityLabel = PRIORITY_LABEL(tFormat);
+  // OGS-330: không lọc = bật đủ P0 / P1 / P2; bấm 1 nút = tắt / bật mức đó (bật lại đủ / tắt hết → không lọc).
+  const togglePriority = (p: PlanPriority) => onChange({ ...filters, priorities: togglePlanPriority(filters.priorities, p) });
+  return (
+    <div role="group" aria-label={t("uuTien")} className="flex items-center gap-1">
+      {withLabel && <span className="mr-0.5 text-[12px] font-medium text-slate-500">{t("uuTien")}</span>}
+      {PLAN_PRIORITIES.map((p) => {
+        const on = isPlanPriorityOn(filters.priorities, p);
+        return (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={on}
+            data-plan-priority={p}
+            title={priorityLabel[PLAN_PRIORITY_VALUE[p]]}
+            onClick={() => togglePriority(p)}
+            className={`inline-flex ${compact ? "h-10 min-w-11" : "h-8"} items-center gap-1 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
+              on ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <PriorityGlyph priority={PLAN_PRIORITY_VALUE[p]} />
+            {p}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** OGS-311: nút lọc "Chờ người khác" (bật / tắt) — tấm Lọc điện thoại + khung Lọc máy tính (OGS-315). */
+export function WaitingToggle({ filters, onChange, compact = false }: { filters: PlanFilters; onChange: (filters: PlanFilters) => void; compact?: boolean }) {
+  const tWaiting = useTranslations("components.workWaiting");
+  return (
+    <button
+      type="button"
+      aria-pressed={filters.waiting === true}
+      title={tWaiting("locChoNguoiKhacHint")}
+      onClick={() => onChange({ ...filters, waiting: !filters.waiting })}
+      className={`inline-flex ${compact ? "h-10" : "h-8"} items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
+        filters.waiting ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+      }`}
+      data-plan-waiting
+    >
+      <Hourglass size={13} aria-hidden />
+      {tWaiting("locChoNguoiKhac")}
+    </button>
   );
 }
 

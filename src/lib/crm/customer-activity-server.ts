@@ -3,7 +3,6 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { readableWorkItemWhere } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
-import { taskCode } from "@/lib/crm/customer-work-model";
 import {
   canSeeRestrictedDocuments,
   maskDocuments,
@@ -110,7 +109,7 @@ export async function loadActivityExtras(viewer: ActivityViewer, rows: readonly 
     taskIds.length
       ? db.workItem.findMany({
           where: { AND: [readableWorkItemWhere(viewer.session), { id: { in: taskIds } }] },
-          select: { id: true, title: true, status: true, taskNumber: true, spaceId: true, space: { select: { key: true } }, assignee: { select: { name: true } } },
+          select: { id: true, title: true, status: true, taskCode: true, spaceId: true, assignee: { select: { name: true } } },
         })
       : [],
   ]);
@@ -133,7 +132,7 @@ export async function loadActivityExtras(viewer: ActivityViewer, rows: readonly 
         task = {
           state: "ok",
           id: t.id,
-          code: taskCode(t.space?.key, t.taskNumber),
+          code: t.taskCode ?? "",
           title: t.title,
           status: t.status,
           assignee: t.assignee?.name ?? null,
