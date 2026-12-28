@@ -13,6 +13,7 @@ import { CeoRadarSkeleton, CeoRadarTab } from "@/components/ceo/radar/ceo-radar-
 import { CeoPlanTab } from "@/components/ceo/radar/ceo-plan-tab";
 import { PlanHero, PlanSkeleton } from "@/components/ceo/radar/plan-ui";
 import { CeoTasksTab } from "@/components/ceo/ceo-tasks-tab";
+import { legacyTasksKy } from "@/lib/ceo/ceo-tasks-model";
 import { CeoAiTab } from "@/components/ceo/ceo-ai-tab";
 import { ceoLegacyRedirect, resolveCeoTab, type RawParams } from "@/lib/ceo/ceo-overview-model";
 import { contractStatusFromCode, isOpsCard, legacyOpsKy, opsHref, parseOpsQuery } from "@/lib/ceo/ceo-ops-model";
@@ -37,7 +38,8 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 //   Dòng tiền & Công nợ (?tab=cash — OGS-340 số + OGS-361 giao diện theo mockup: đầu tab có Kỳ báo cáo, banner, 4 thẻ số, Cashflow / AR Aging,
 //   Ngân sách & dự báo / Chờ xử lý, Công nợ theo khách; dưới: lọc Trạng thái HĐ, 5 thẻ, Chờ CEO duyệt, Top 5 cần chi) ·
 //   Danh mục khách hàng (?tab=clients — OGS-190 / OGS-341: KPI, biểu đồ đóng góp doanh thu + Pipeline, bảng 5 trạng thái, bảng khách có
-//   lọc; theo kỳ chung, doanh thu = Tab 1) · Hiệu suất công việc (?tab=tasks — OGS-191, ô Tháng riêng) · Nhân sự & Năng lực (?tab=people —
+//   lọc; theo kỳ chung, doanh thu = Tab 1) · Hiệu suất công việc (?tab=tasks — OGS-191 → OGS-342 theo mockup: KPI, Delivery, Điểm nghẽn,
+//   bảng theo PIC, khối Agent; theo kỳ chung, mỗi số mở trang Công việc đúng danh sách) · Nhân sự & Năng lực (?tab=people —
 //   báo cáo Chấm công & OT OGS-193, dùng chung OtReportPanel của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192).
 // Link cũ: ?tab=ops → cash, ?tab=attendance → people, link chỉ có bộ lọc tháng (không có tab) → cash (đổi URL — ceoLegacyRedirect);
 // /ceo/list → ?tab=cash. ?tab= lạ → Mục tiêu kinh doanh.
@@ -64,6 +66,9 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     const status = Array.isArray(params.status) ? params.status[0] : params.status;
     redirect(opsHref({ ky: legacyKy, status: contractStatusFromCode(status ?? ""), card: isOpsCard(card) ? card : null }));
   }
+  // OGS-342: link cũ của tab Hiệu suất công việc (?month=YYYY-MM / ?year=YYYY, ô Tháng riêng đã bỏ) → kỳ chung cùng tháng / năm (?ky=).
+  const legacyTasks = tab === "tasks" && !params[CEO_PERIOD_PARAM] ? legacyTasksKy(params) : null;
+  if (legacyTasks) redirect(`/ceo?tab=tasks&${CEO_PERIOD_PARAM}=${legacyTasks}`);
   const today = vnToday();
   const period = resolveCeoPeriod(params[CEO_PERIOD_PARAM], (await cookies()).get(CEO_PERIOD_COOKIE)?.value, today);
   const [locale, approvals] = await Promise.all([getBizLocale(), loadCeoApprovals(session)]);
@@ -71,7 +76,8 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   const shell: CeoShellData = {
     period: ceoPeriodParam(period),
     today,
-    periodLinked: tab === "radar" || tab === "goals" || tab === "cash" || tab === "clients" || CEO_TABS_UNDER_CONSTRUCTION.has(tab),
+    periodLinked:
+      tab === "radar" || tab === "goals" || tab === "cash" || tab === "clients" || tab === "tasks" || CEO_TABS_UNDER_CONSTRUCTION.has(tab),
     approvals,
     approvalsOpen: params.approvals === "open",
   };
@@ -136,8 +142,9 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     );
   }
 
-  // Tab "Hiệu suất công việc" (OGS-191) — toàn bộ nội dung trong component riêng (ô Tháng riêng).
-  if (tab === "tasks") return <CeoTasksTab session={session} params={params} today={today} locale={locale} shell={shell} />;
+  // Tab "Hiệu suất công việc" (OGS-191 → OGS-342 theo mockup, nền sáng): thanh tab (toolbar={false}) + đầu tab (Kỳ báo cáo + Làm mới) hiện
+  // ngay, phần số tải trong Suspense theo kỳ chung — toàn bộ nội dung trong component riêng.
+  if (tab === "tasks") return <CeoTasksTab session={session} period={period} today={today} locale={locale} shell={shell} />;
 
   const finance = await financeViewerOf(session.user.id);
 

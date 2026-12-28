@@ -46,6 +46,8 @@ import { MyWorkSectionTabs } from "@/components/my-tasks/my-work-sections";
 import { v3StateFromParams } from "@/lib/my-work-v3-model";
 import { workCalendarHref } from "@/lib/my-work-google-model";
 import { DesktopCalendarRedirect } from "@/components/calendar/desktop-calendar-redirect";
+import { parseCeoLink, type CeoLinkView } from "@/lib/ceo/ceo-tasks-model";
+import { loadCeoLinkedWork } from "@/lib/tasks/ceo-link-work";
 
 // Calendar cá nhân (menu trái, QMSDEV-1/7) — 1 lịch cho mọi space, mỗi người thấy lịch của chính mình:
 // sự kiện của mình + được mời (QMSDEV-13) + hạn chót việc giao cho mình. ?date=YYYY-MM-DD = tuần đang xem,
@@ -80,6 +82,8 @@ import { DesktopCalendarRedirect } from "@/components/calendar/desktop-calendar-
 // không sáng tab nào. Mọi trang /calendar sáng mục Công việc (v63-nav-model.ts / app-nav-model.ts).
 // OGS-350: máy tính (> 900px) bỏ tab Lịch riêng — tab Lịch (Tháng · Tuần, gồm link cũ ?date= / ?view=week / ?view=board|items) chuyển sang
 // trang Công việc chế độ Lịch, giữ ngày + Tháng / Tuần (DesktopCalendarRedirect, đổi ở trình duyệt). Điện thoại giữ tab Lịch W14.
+// OGS-342: ?view=tasks kèm tham số CEO (?from=&to=&pic=&client=&project=&done=&overdue=&next7=&state= — link từ Tab 5 Hiệu suất công việc
+// của /ceo) → đúng danh sách tạo nên số trên tab (cùng hàm lọc chung — src/lib/tasks/ceo-link-work.ts) + chip «Lọc từ CEO · Xoá lọc».
 
 /** Tab của trang (KPI tuần đã bỏ cùng module KPI). */
 type PageView = CalendarPageView;
@@ -244,14 +248,26 @@ async function MyTasksTab({ today, params, intro }: { today: string; params: Cal
     console.error("[calendar] tải phạm vi My Tasks thất bại:", err);
     return ["mine"];
   });
-  const scope = url.scope && scopes.includes(url.scope) ? url.scope : "mine";
   const view = url.view ?? "day";
   const date = url.date ?? today;
+  // OGS-342: link "Lọc từ CEO" (tham số sai → trang thường).
+  const ceoFilter = parseCeoLink((name) => (params as Record<string, string | string[] | undefined>)[name]);
+  const linked = ceoFilter
+    ? await loadCeoLinkedWork(session, ceoFilter).catch((err: unknown) => {
+        console.error("[calendar] tải Công việc lọc từ CEO thất bại:", err);
+        return null;
+      })
+    : null;
+  const ceoLink: CeoLinkView | null = linked ? { filter: linked.filter, names: linked.names, total: linked.total, capped: linked.capped } : null;
   // OGS-351: ?plan=focus cũ đã đọc thành Ngày (planStateFromParams); máy tính / điện thoại tải như nhau.
-  const data = await loadTaskPlanData(session, planLoadOf({ view, date, scope })).catch((err: unknown) => {
-    console.error("[calendar] tải My Tasks thất bại:", err);
-    return null;
-  });
+  const data = ceoFilter
+    ? (linked?.data ?? null)
+    : await loadTaskPlanData(session, planLoadOf({ view, date, scope: url.scope && scopes.includes(url.scope) ? url.scope : "mine" })).catch(
+        (err: unknown) => {
+          console.error("[calendar] tải My Tasks thất bại:", err);
+          return null;
+        },
+      );
   const [workKind, viewAll] = await Promise.all([getWorkKindContext(session), canViewAllWorkItems(session)]);
   if (!data)
     return (
@@ -265,7 +281,7 @@ async function MyTasksTab({ today, params, intro }: { today: string; params: Cal
   const initialPlan = {
     view,
     date,
-    scope,
+    scope: data.scope,
     fromUrl: hasPlanState(url),
     // OGS-309: "Nhóm theo" trên URL (?groupBy=) — thiếu thì client lấy lựa chọn đã lưu.
     groupBy: url.groupBy,
@@ -288,6 +304,7 @@ async function MyTasksTab({ today, params, intro }: { today: string; params: Cal
         return Array.isArray(v) ? v[0] : v;
       })}
       intro={intro}
+      ceoLink={ceoLink}
     />
   );
 }

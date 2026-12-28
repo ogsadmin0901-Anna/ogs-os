@@ -7,6 +7,8 @@ import { isYmd, vnToday } from "@/lib/calendar-time";
 import { loadTaskPlanData } from "@/lib/tasks/task-plan";
 import { loadDayMarksForScope } from "@/lib/my-work-scope";
 import type { MyTaskDayMarks, MyWorkData } from "@/lib/my-work-types";
+import { parseCeoLink } from "@/lib/ceo/ceo-tasks-model";
+import { loadCeoLinkedWork, type CeoLinkedWork } from "@/lib/tasks/ceo-link-work";
 
 // Tab My Tasks (Calendar ?view=tasks, OGS-56): tải lại danh sách theo phạm vi xem (Của tôi / Team / Toàn công ty). Quyền phạm vi kiểm
 // ở server (src/lib/my-work-scope.ts) — phạm vi không được phép → ActionError.
@@ -34,4 +36,16 @@ export async function getMyTaskDayMarks(input: { scope: string; month: string })
   const session = await requireAuth();
   const { scope, month } = parseInput(dayMarksSchema, input);
   return loadDayMarksForScope(session, scope, month);
+}
+
+/**
+ * OGS-342: tải lại danh sách "Lọc từ CEO" (sau khi đổi trạng thái / tạo việc trong lúc đang lọc). `query` = chuỗi tham số của trang
+ * (?view=tasks&from=&to=&pic=…). Không còn tham số CEO hợp lệ → null (màn về bộ lọc thường).
+ */
+export async function getCeoLinkedTasks(input: { query: string }): Promise<CeoLinkedWork | null> {
+  const session = await requireAuth();
+  const raw = input && typeof input.query === "string" ? input.query.slice(0, 2000) : "";
+  const params = new URLSearchParams(raw);
+  const filter = parseCeoLink((name) => params.get(name));
+  return filter ? loadCeoLinkedWork(session, filter) : null;
 }
