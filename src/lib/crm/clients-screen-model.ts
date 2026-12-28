@@ -1,48 +1,83 @@
-// OGS-247 — màn "Khách hàng" theo Mockup V6.3 (W06): 6 tab ở CẤP TRANG của không gian Clients (/spaces/<id>/customers?tab=&customer=).
-// THUẦN (server + client + test) — test: clients-screen-model.test.ts.
-//  - Thứ tự tab: Danh sách · Tình trạng · Tổng quan · Thông tin & Đầu mối · Working link (OGS-271) · Danh mục việc · Vận hành thương mại.
-//    Không ?tab → Danh sách.
-//  - Vai (spec mục 8): CEO mọi khách, 6 tab, tạo được; Finance mọi khách, chỉ xem, 5 tab (không Vận hành thương mại — mở link thẳng tab đó
-//    → Tổng quan); Commercial Manager khách đội mình, 6 tab, tạo được; Commercial Staff khách đội mình, 6 tab, không tạo; People không vào.
-//    Vai lấy theo nhóm vai của OGS-174 (WorkViewScope) — cùng luật phạm vi khách customerViewWhere. Máy chủ kiểm lại mọi thao tác ghi.
-//  - Khách đang chọn (?customer=) dùng chung cho 4 tab Tổng quan · Thông tin & Đầu mối · Working link · Danh mục việc: link đổi giữa các tab
-//    này giữ ?customer=.
+// OGS-356 — Client Studio V3 (khung US0): màn "Khách hàng" (/spaces/<id>/customers) còn 4 tab ở cấp trang — Danh sách · Client 360 ·
+// Working link · Công việc (?tab=list|client|links|work). THUẦN (server + client + test) — test: clients-screen-model.test.ts.
+//  - Một ô chọn khách dùng chung cho cả 4 tab (?customer=): đổi tab giữ khách, không tự chọn khách đầu tiên.
+//  - Link cũ (7 tab OGS-247 / hồ sơ /customers/<id>) chuyển hướng ở máy chủ sang tab mới (canonicalClientsSearch / legacyProfileHref).
+//  - Quyền theo vai (bảng phần 3, Anna chốt 28/12): CEO / Admin mọi khách, mọi thao tác; Quản lý kinh doanh khách team mình + khách mình phụ
+//    trách, tạo / sửa / áp mẫu; Staff như Quản lý nhưng không tạo / sửa khách, không áp mẫu; Tài chính mọi khách, chỉ xem; Nhân sự 403.
+//    Tab Công việc lọc theo khối việc (work_item.area): CEO mọi khối, Quản lý / Staff khối Client, Tài chính khối FIN.
+//    Vai lấy theo nhóm vai OGS-174 (WorkViewScope) — cùng luật phạm vi khách customerViewWhere. Máy chủ kiểm lại mọi lượt gọi.
 
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
-import { canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
+import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
+import { CLIENT_STATUSES, canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
 import type { V63Role } from "@/lib/rbac/v63-model";
-import type { GrowthSource } from "@/lib/crm/growth-source-model";
+import { parseGrowthSourceParam, type GrowthSource } from "@/lib/crm/growth-source-model";
+import { parseClientWorkServiceParam, type ClientWorkChip } from "@/lib/crm/clients-work-model";
 
-export const CLIENTS_TABS = ["list", "status", "overview", "info", "links", "catalog", "commerce"] as const;
+export const CLIENTS_TABS = ["list", "client", "links", "work"] as const;
 export type ClientsTab = (typeof CLIENTS_TABS)[number];
 
-/** Tab có ô chọn "Khách hàng" dùng chung (giữ ?customer= khi đổi qua lại). */
-export const CUSTOMER_SCOPED_TABS: readonly ClientsTab[] = ["overview", "info", "links", "catalog"];
+/** Biểu tượng chữ của từng tab (mockup 2/4). */
+export const CLIENTS_TAB_ICON: Readonly<Record<ClientsTab, string>> = { list: "▤", client: "◉", links: "▣", work: "☑" };
 
 export const isClientsTab = (v: unknown): v is ClientsTab => typeof v === "string" && (CLIENTS_TABS as readonly string[]).includes(v);
 
-/** Nhóm vai của người xem trên màn Khách hàng. "none" = không vào được (People, người không thuộc nhóm nào). */
+/** Nhóm vai của người xem trên màn Khách hàng. "none" = không vào được (Nhân sự, người không thuộc nhóm nào) → 403. */
 export type ClientsViewerKind = "ceo" | "finance" | "manager" | "staff" | "none";
+
+/** Thao tác được làm trên màn (giao diện ẩn nút theo đây; máy chủ kiểm lại ở từng action / API). */
+export interface ClientsActions {
+  /** Tạo khách, tạo Nhãn hàng: CEO, Quản lý kinh doanh. */
+  createClient: boolean;
+  /** Sửa thông tin khách: CEO, Quản lý kinh doanh. */
+  editClient: boolean;
+  /** Thêm đầu mối: CEO, Quản lý kinh doanh (Staff, Tài chính không). */
+  addContact: boolean;
+  /** Kéo thẻ Kanban: CEO, Quản lý kinh doanh (Staff chỉ xem). */
+  dragKanban: boolean;
+  /** Thêm Working link: mọi vai vào được, trừ Tài chính. */
+  addLink: boolean;
+  /** Tạo việc: mọi vai vào được, trừ Tài chính. */
+  createTask: boolean;
+  /** Áp mẫu việc: CEO, Quản lý kinh doanh. */
+  applyTemplate: boolean;
+  /** OGS-360: tab Công việc — tick Done, kéo Kanban: mọi vai vào được, trừ Tài chính (chỉ xem). */
+  editWork: boolean;
+}
 
 export interface ClientsViewer {
   kind: ClientsViewerKind;
-  /** Khoá vai hiển thị ở dòng nhỏ đầu trang (common.v63Nav.role.<khoá>). */
+  /** Vào được màn không (Nhân sự / không nhóm → false: trang 403, API 403). */
+  canEnter: boolean;
+  /** Khoá vai hiển thị (common.v63Nav.role.<khoá>). */
   roleKey: V63Role;
-  /** Mọi khách (CEO, Finance) hay khách đội mình (Manager, Staff). */
+  /** Mọi khách (CEO, Tài chính) hay khách team mình + khách mình phụ trách (Quản lý, Staff). */
   seesAllClients: boolean;
-  /** Tạo khách, tạo Nhãn hàng (CEO, Commercial Manager — canCreateClient). */
+  /** = can.createClient (giữ tên cũ cho chỗ gọi cũ). */
   canCreate: boolean;
-  /** Sửa thông tin khách, thêm đầu mối, áp mẫu việc: chỉ CEO và Commercial Manager. */
+  /** = can.editClient (giữ tên cũ cho chỗ gọi cũ). */
   canManage: boolean;
-  /** Thấy Đã thu / Còn phải thu (quyền money.collected.view — CEO, Finance). */
+  /** Thấy Đã thu / Còn phải thu (quyền money.collected.view — CEO, Tài chính). */
   canSeeMoney: boolean;
-  /** Thấy tab Vận hành thương mại (CEO, Manager, Staff — không Finance). */
-  canSeeCommerce: boolean;
+  can: ClientsActions;
+  /** Khối việc thấy ở tab Công việc; null = mọi khối (CEO). */
+  workAreas: readonly WorkAreaValue[] | null;
 }
 
 const KIND_ROLE: Record<Exclude<ClientsViewerKind, "none">, V63Role> = { ceo: "ceo", finance: "fin", manager: "mgr", staff: "staff" };
 
-/** Nhóm vai theo phạm vi xem (OGS-174). Finance kiêm vai khác vẫn tính là Finance (chỉ đọc hồ sơ khách — isCustomerReadOnly). */
+const NO_ACTIONS: ClientsActions = {
+  createClient: false,
+  editClient: false,
+  addContact: false,
+  dragKanban: false,
+  addLink: false,
+  createTask: false,
+  applyTemplate: false,
+  editWork: false,
+};
+
+/** Nhóm vai theo phạm vi xem (OGS-174). Tài chính kiêm vai khác vẫn tính là Tài chính (chỉ đọc hồ sơ khách — isCustomerReadOnly). */
 export function clientsViewerKind(scope: WorkViewScope): ClientsViewerKind {
   if (scope.kind === "all") return "ceo";
   if (scope.groups.includes("finance")) return "finance";
@@ -51,38 +86,60 @@ export function clientsViewerKind(scope: WorkViewScope): ClientsViewerKind {
   return "none";
 }
 
+/** Khối việc của tab Công việc theo vai (Anna chốt 28/12: "của team nào team đó tự xem, CEO mới được xem hết"). */
+export function clientsWorkAreas(kind: ClientsViewerKind): readonly WorkAreaValue[] | null {
+  if (kind === "ceo") return null;
+  if (kind === "finance") return ["FINANCE"];
+  if (kind === "manager" || kind === "staff") return ["CLIENTS"];
+  return [];
+}
+
+/** Hàm quyền chung của Client Studio: vào được không, phạm vi khách, thao tác được làm, khối việc được thấy. */
 export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; canSeeMoney: boolean; v63Role: V63Role | null }): ClientsViewer {
   const kind = clientsViewerKind(input.scope);
-  const canCreate = kind !== "none" && canCreateClient(input.scope, input.isBot);
+  const manage = kind !== "none" && canCreateClient(input.scope, input.isBot);
+  const writer = !input.isBot && (kind === "ceo" || kind === "manager" || kind === "staff");
+  const can: ClientsActions =
+    kind === "none"
+      ? NO_ACTIONS
+      : {
+          createClient: manage,
+          editClient: manage,
+          addContact: manage,
+          dragKanban: manage,
+          addLink: writer,
+          createTask: writer,
+          applyTemplate: manage,
+          editWork: writer,
+        };
   return {
     kind,
+    canEnter: kind !== "none",
     roleKey: input.v63Role ?? (kind === "none" ? "ppl" : KIND_ROLE[kind]),
     seesAllClients: kind === "ceo" || kind === "finance",
-    canCreate,
-    canManage: canCreate,
-    canSeeMoney: input.canSeeMoney,
-    canSeeCommerce: kind === "ceo" || kind === "manager" || kind === "staff",
+    canCreate: can.createClient,
+    canManage: can.editClient,
+    canSeeMoney: kind !== "none" && input.canSeeMoney,
+    can,
+    workAreas: clientsWorkAreas(kind),
   };
 }
 
-/** Tab người xem thấy, đúng thứ tự Mockup (Finance không có Vận hành thương mại; People không có tab nào). */
-export function visibleClientsTabs(viewer: Pick<ClientsViewer, "kind" | "canSeeCommerce">): ClientsTab[] {
-  if (viewer.kind === "none") return [];
-  return CLIENTS_TABS.filter((t) => t !== "commerce" || viewer.canSeeCommerce);
+/** Việc thuộc khối được thấy không (null = mọi khối). Việc chưa có khối chỉ CEO thấy. */
+export function isWorkAreaVisible(areas: readonly WorkAreaValue[] | null, area: string | null | undefined): boolean {
+  if (areas === null) return true;
+  return !!area && (areas as readonly string[]).includes(area);
 }
+
+// ---------- URL ----------
 
 type Raw = string | string[] | undefined | null;
 const first = (raw: Raw): string | undefined => (Array.isArray(raw) ? raw[0] : (raw ?? undefined));
 
-/**
- * ?tab= → tab đang mở. Không có / lạ → Danh sách. Tab người xem không được thấy (Finance mở thẳng Vận hành thương mại) → Tổng quan (spec
- * mục 9), máy chủ không dựng nội dung tab đó.
- */
-export function resolveClientsTab(raw: Raw, visible: readonly ClientsTab[]): ClientsTab {
+/** ?tab= → tab đang mở. Không có / lạ → Danh sách (URL lạ đã được canonicalClientsSearch đổi trước). */
+export function resolveClientsTab(raw: Raw): ClientsTab {
   const v = first(raw);
-  if (!isClientsTab(v)) return "list";
-  if (visible.includes(v)) return v;
-  return "overview";
+  return isClientsTab(v) ? v : "list";
 }
 
 /** ?customer= hợp lệ (dạng id) → id; không thì null (= Tất cả khách hàng). */
@@ -91,49 +148,130 @@ export function parseClientParam(raw: Raw): string | null {
   return typeof v === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v : null;
 }
 
+/** Danh sách: ?view=kanban → bảng Kanban theo trạng thái; còn lại → bảng danh sách. */
+export type ClientsListView = "table" | "kanban";
+export const parseClientsListView = (raw: Raw): ClientsListView => (first(raw) === "kanban" ? "kanban" : "table");
+
+/** Client 360: ?section=info → khối Thông tin & pháp lý (kèm Đầu mối); còn lại → Tổng quan. */
+export type ClientSection = "overview" | "info";
+export const parseClientSection = (raw: Raw): ClientSection => (first(raw) === "info" ? "info" : "overview");
+
+/** Giá trị ?service= của tab Công việc cho chip "Tất cả". */
+export const ALL_SERVICES = "all";
+
+/**
+ * OGS-360: tab Công việc — ?service= (link cũ "Vận hành thương mại" / link sau Áp mẫu) mở đúng chip: "all" → Tất cả · mã nguồn → chip đó ·
+ * "other" → Khác. Thiếu / lạ → null (tab dùng lựa chọn đã lưu).
+ */
+export const parseWorkChip = (raw: Raw): ClientWorkChip | null => parseClientWorkServiceParam(first(raw));
+
 /** Đường dẫn gốc của màn Khách hàng trong 1 space. */
 export const clientsBase = (spaceId: string) => `/spaces/${spaceId}/customers`;
 
-/**
- * Link 1 tab. Danh sách = đường dẫn gốc (không ?tab). Khách đang chọn chỉ đi kèm 3 tab dùng chung ô chọn Khách hàng; tab con theo nguồn
- * tăng trưởng (?source=) chỉ đi kèm tab Vận hành thương mại.
- */
-export function clientsTabHref(spaceId: string, tab: ClientsTab, customerId?: string | null, source?: GrowthSource | null): string {
-  const q = new URLSearchParams();
-  if (tab !== "list") q.set("tab", tab);
-  if (customerId && CUSTOMER_SCOPED_TABS.includes(tab)) q.set("customer", customerId);
-  if (source && tab === "commerce") q.set("source", source);
-  const s = q.toString();
-  return s ? `${clientsBase(spaceId)}?${s}` : clientsBase(spaceId);
+/** Tham số thêm của 1 tab (giữ ?customer= riêng). */
+export interface ClientsTabExtra {
+  view?: ClientsListView | null;
+  section?: ClientSection | null;
+  /** Tab Công việc: chip dịch vụ mở sẵn ("all" / nguồn / "other"); null / bỏ qua = lựa chọn đã lưu. */
+  service?: ClientWorkChip | null;
 }
 
-/** Tab Vận hành thương mại, đúng tab con của nguồn (null = Tất cả). */
-export const commerceTabHref = (spaceId: string, source: GrowthSource | null) => clientsTabHref(spaceId, "commerce", null, source);
+/** Link 1 tab (luôn có ?tab=), giữ khách đang chọn ở MỌI tab. */
+export function clientsTabHref(spaceId: string, tab: ClientsTab, customerId?: string | null, extra: ClientsTabExtra = {}): string {
+  const q = new URLSearchParams();
+  q.set("tab", tab);
+  if (tab === "list" && extra.view === "kanban") q.set("view", "kanban");
+  if (tab === "client" && extra.section === "info") q.set("section", "info");
+  if (tab === "work" && extra.service) q.set("service", extra.service);
+  if (customerId) q.set("customer", customerId);
+  return `${clientsBase(spaceId)}?${q.toString()}`;
+}
+
+/** Tab Công việc, mở đúng chip nguồn (null = Tất cả). */
+export const commerceTabHref = (spaceId: string, source: GrowthSource | null, customerId?: string | null) =>
+  clientsTabHref(spaceId, "work", customerId, { service: source ?? ALL_SERVICES });
 
 /** Màn Áp mẫu việc (W08) cho 1 nguồn tăng trưởng. */
 export const applyTemplateHref = (spaceId: string, source: GrowthSource) => `${clientsBase(spaceId)}/apply-template?source=${source}`;
 
+/** Bộ tham số URL (searchParams của trang). */
+export type ClientsSearch = Readonly<Record<string, string | string[] | undefined>>;
+
+const toParams = (sp: ClientsSearch): URLSearchParams => {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) {
+    if (v === undefined) continue;
+    for (const one of Array.isArray(v) ? v : [v]) q.append(k, one);
+  }
+  return q;
+};
+
 /**
- * Link cũ hồ sơ khách /customers/<id>?tab= (OGS-210, đã bỏ — G6): về màn Khách hàng, chọn sẵn khách đó. ?tab=info / catalog → đúng tab đó;
- * ?tab=commerce → tab Vận hành thương mại (không có ô chọn khách); còn lại (overview, finance, deals… hay không có) → tab Tổng quan.
+ * Chuyển link cũ sang dạng 4 tab (spec mục 9), giữ các tham số khác. Trả "?…" mới khi phải chuyển hướng, null khi URL đã đúng.
+ *  list → list · status → list&view=kanban · overview → client · info → client&section=info · links → links · catalog → work ·
+ *  commerce&source=S → work&service=S (không có nguồn → service=all) · tab lạ → list · thiếu tab → giữ nguyên (= Danh sách).
+ * `pathCustomerId` = id trong đường dẫn cũ /customers/<id>: luôn chuyển, kèm customer=<id>; thiếu tab / tab lạ → Client 360.
  */
-export function legacyProfileHref(spaceId: string, customerId: string, rawTab?: string | string[] | null): string {
-  const tab = first(rawTab);
-  if (tab === "info" || tab === "catalog") return clientsTabHref(spaceId, tab, customerId);
-  if (tab === "commerce") return clientsTabHref(spaceId, "commerce");
-  return clientsTabHref(spaceId, "overview", customerId);
+export function canonicalClientsSearch(sp: ClientsSearch, pathCustomerId?: string | null): string | null {
+  const q = toParams(sp);
+  const raw = q.get("tab");
+  let changed = q.getAll("tab").length > 1;
+  const setTab = (tab: ClientsTab) => {
+    if (raw !== tab || changed) changed = true;
+    q.set("tab", tab);
+  };
+  if (pathCustomerId) {
+    q.set("customer", pathCustomerId);
+    changed = true;
+  }
+  switch (raw) {
+    case null:
+      if (pathCustomerId) setTab("client");
+      break;
+    case "list":
+    case "client":
+    case "links":
+    case "work":
+      setTab(raw);
+      break;
+    case "status":
+      setTab("list");
+      q.set("view", "kanban");
+      break;
+    case "overview":
+      setTab("client");
+      break;
+    case "info":
+      setTab("client");
+      q.set("section", "info");
+      break;
+    case "catalog":
+      setTab("work");
+      break;
+    case "commerce": {
+      setTab("work");
+      q.set("service", parseGrowthSourceParam(q.get("source")) ?? ALL_SERVICES);
+      q.delete("source");
+      break;
+    }
+    default:
+      // Tab lạ: màn chính → Danh sách; hồ sơ cũ (finance, deals… của hồ sơ 5 tab) → Client 360 của khách đó.
+      setTab(pathCustomerId ? "client" : "list");
+  }
+  if (!changed) return null;
+  const s = q.toString();
+  return s ? `?${s}` : "";
 }
 
-/** Tab có trên URL nhưng người xem không được thấy (Finance mở thẳng Vận hành thương mại) → phải đổi URL về tab Tổng quan. */
-export function hiddenTabRequested(raw: Raw, visible: readonly ClientsTab[]): boolean {
-  const v = first(raw);
-  return isClientsTab(v) && !visible.includes(v);
+/** Link cũ hồ sơ khách /customers/<id>?tab= → màn Khách hàng 4 tab, chọn sẵn khách đó (spec mục 9). */
+export function legacyProfileHref(spaceId: string, customerId: string, sp: ClientsSearch = {}): string {
+  return `${clientsBase(spaceId)}${canonicalClientsSearch(sp, customerId) ?? ""}`;
 }
 
 /** Màn Tạo khách hàng (W24). */
 export const clientsCreateHref = (spaceId: string) => `${clientsBase(spaceId)}/new`;
 
-/** Màn Tạo Nhãn hàng (W19) — mở từ tab Tổng quan; có khách đang chọn thì ô Khách hàng cha chỉ đọc. */
+/** Màn Tạo Nhãn hàng (W19) — có khách đang chọn thì ô Khách hàng cha chỉ đọc. */
 export function brandCreateHref(spaceId: string, customerId?: string | null): string {
   return customerId ? `${clientsBase(spaceId)}/brands/new?customer=${encodeURIComponent(customerId)}` : `${clientsBase(spaceId)}/brands/new`;
 }
@@ -141,23 +279,53 @@ export function brandCreateHref(spaceId: string, customerId?: string | null): st
 /** Trang Nhãn hàng (W25) của 1 nhãn. */
 export const brandPagePath = (spaceId: string, customerId: string, brandId: string) => `${clientsBase(spaceId)}/${customerId}/brands/${brandId}`;
 
-/**
- * Bấm 1 dòng khách ở tab Danh sách (Anna chốt 24/12): mở trang Nhãn hàng của khách đó (nhãn đang dùng đầu tiên theo tên). Khách chưa có nhãn
- * nào → tab Tổng quan với khách đó đang chọn (ở đó có nút "+ Tạo Nhãn hàng").
- */
-export function clientRowHref(spaceId: string, row: { id: string; firstBrandId: string | null }): string {
-  return row.firstBrandId ? brandPagePath(spaceId, row.id, row.firstBrandId) : clientsTabHref(spaceId, "overview", row.id);
+/** Bấm 1 dòng / thẻ khách ở tab Danh sách (OGS-356, spec mục 9): mở Client 360 của khách đó (không mở trang Nhãn hàng). */
+export function clientRowHref(spaceId: string, row: { id: string }): string {
+  return clientsTabHref(spaceId, "client", row.id);
 }
 
-/** Đường dẫn thuộc màn Khách hàng V6.3 (màn chính + 2 màn tạo + Áp mẫu việc) — không có chuỗi breadcrumb, không thanh tab cũ của space. */
+/** Đường dẫn thuộc màn Khách hàng (màn chính + 2 màn tạo + Áp mẫu việc) — không có chuỗi breadcrumb, không thanh tab cũ của space. */
 export function isClientsScreenPath(pathname: string): boolean {
   return /^\/spaces\/[^/]+\/customers(\/new|\/brands\/new|\/apply-template)?\/?$/.test(pathname);
+}
+
+/** Đúng màn chính Client Studio — trang tự in phần đầu (CLIENT MANAGEMENT · Khách hàng Studio) nên khung không in tiêu đề trang. */
+export function isClientsStudioPath(pathname: string): boolean {
+  return /^\/spaces\/[^/]+\/customers\/?$/.test(pathname);
 }
 
 /** Cả khu khách của space (màn Khách hàng, hồ sơ cũ, trang Nhãn hàng) — không hiện thanh tab cũ của space (Việc chưa xếp, Việc…). */
 export function isClientsAreaPath(pathname: string): boolean {
   return /^\/spaces\/[^/]+\/customers(\/|$)/.test(pathname);
 }
+
+// ---------- Khung: ô Phạm vi khách hàng + nút chính ----------
+
+/** Khách đang chọn có trong phạm vi người xem không: ngoài phạm vi / không tồn tại → null (ô chọn về "Tất cả khách hàng"). */
+export function selectedInScope<T extends { id: string }>(rows: readonly T[], customerId: string | null): T | null {
+  return customerId ? (rows.find((r) => r.id === customerId) ?? null) : null;
+}
+
+/** Nút chính góc phải theo tab + vai (spec mục 7). null = ẩn. */
+export type ClientsMainAction = "createClient" | "addContact" | "addLink" | "createTask";
+
+export function clientsMainAction(tab: ClientsTab, viewer: Pick<ClientsViewer, "can">, hasCustomer: boolean): ClientsMainAction | null {
+  switch (tab) {
+    case "list":
+      return viewer.can.createClient ? "createClient" : null;
+    case "client":
+      return viewer.can.addContact && hasCustomer ? "addContact" : null;
+    case "links":
+      return viewer.can.addLink ? "addLink" : null;
+    case "work":
+      return viewer.can.createTask ? "createTask" : null;
+  }
+}
+
+/** Sự kiện trình duyệt: nút chính ở đầu màn nhờ thân tab mở hộp Thêm đầu mối / Thêm link (detail = ClientsMainAction). */
+export const CLIENTS_MAIN_ACTION_EVENT = "ogs:clients-main-action";
+/** Sự kiện trình duyệt: nút "Bỏ lọc" — thân tab dựng lại (xoá ô tìm / bộ lọc đang gõ). */
+export const CLIENTS_RESET_EVENT = "ogs:clients-reset";
 
 // ---------- Tab Danh sách ----------
 
@@ -250,7 +418,8 @@ export function nextClientSort(current: ClientListSort, key: ClientSortKey): Cli
   return { key, dir: "asc" };
 }
 
-const STATUS_RANK: Readonly<Record<string, number>> = { PITCHING: 0, ACTIVE: 1, PAUSED: 2, INACTIVE: 3, CANCELLED: 4 };
+/** Thứ tự cột Trạng thái = thứ tự CLIENT_STATUSES (OGS-356: Đang đàm phán HĐ giữa Đang chào dịch vụ và Đang hoạt động). */
+const STATUS_RANK: Readonly<Record<string, number>> = Object.fromEntries(CLIENT_STATUSES.map((s, i) => [s, i]));
 const viCompare = (a: string, b: string) => a.localeCompare(b, "vi", { sensitivity: "base" });
 
 type SortableClient = Pick<ClientRow, "name" | "code" | "status" | "pic"> & Partial<Pick<ClientListRow, "industries" | "brandCount" | "runningProjectCount">>;
@@ -320,7 +489,7 @@ export function compareClientRows(a: { code: string | null; name: string }, b: {
  */
 export type ClientTagTone = "plain" | "orange" | "red" | "gray";
 
-const CLIENT_STATUS_TONE: Readonly<Record<string, ClientTagTone>> = { PAUSED: "orange", CANCELLED: "red" };
+const CLIENT_STATUS_TONE: Readonly<Record<string, ClientTagTone>> = { NEGOTIATING: "gray", PAUSED: "orange", CANCELLED: "red" };
 export const clientStatusTone = (status: string): ClientTagTone => CLIENT_STATUS_TONE[status] ?? "plain";
 
 /** Tone của Status HĐ (theo mã CONTRACT_STATUS_CODE). */

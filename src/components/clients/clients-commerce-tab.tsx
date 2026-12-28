@@ -6,7 +6,6 @@ import { useTranslations } from "next-intl";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { personColor } from "@/components/spaces/calendar/calendar-colors";
 import { ClientsTabsBar } from "@/components/clients/clients-nav";
-import { ClientsCreateTaskButton } from "@/components/clients/clients-create-task";
 import { ClientsCard, ClientsTable, type ClientsColumn } from "@/components/clients/clients-ui";
 import { WorkFilterBar, WorkList } from "@/components/clients/clients-work-tree";
 import { applyTemplateHref, commerceTabHref } from "@/lib/crm/clients-screen-model";
@@ -32,11 +31,14 @@ import { cn } from "@/lib/utils";
 //  - Bộ lọc: Nhãn hàng · Từ ngày / Đến ngày (mặc định tháng hiện tại, theo hạn việc) · Tìm việc · PIC · Trạng thái · Nguồn (chỉ tab Tất cả).
 //    Không có ô chọn Khách hàng. OGS-277: thanh lọc gọn (ô tìm + nút Lọc mở tấm lọc, chip) và danh sách phẳng xếp theo hạn như Danh mục
 //    việc; mặc định ẩn việc Hoàn thành / Đã hủy. Tab Tất cả chỉ việc đã gắn nguồn, tab nguồn ẩn chip Nguồn tăng trưởng.
+// OGS-356: nay là chế độ "Vận hành thương mại" của tab Công việc (?tab=work&service=all|<nguồn>), theo khách đang chọn ở khung chung và khối việc
+// của vai (Tài chính xem được — chỉ khối FIN, không Áp mẫu). "+ Tạo việc" là nút chính đầu màn (chọn sẵn nguồn đang xem).
 
 const ddmmyyyy = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}`;
 
 export function ClientsCommerceTab({
   spaceId,
+  customerId,
   source,
   data,
   liveShifts,
@@ -46,6 +48,8 @@ export function ClientsCommerceTab({
   hasCustomers,
 }: {
   spaceId: string;
+  /** Khách đang chọn ở khung chung (giữ khi đổi nguồn); null = Tất cả. */
+  customerId: string | null;
   /** Tab con đang xem (null = Tất cả). */
   source: GrowthSource | null;
   data: WorkTreeData;
@@ -77,9 +81,61 @@ export function ClientsCommerceTab({
   );
   const target = defaultGrowthSource(source);
   const subTabs = [
-    { key: "all" as const, href: commerceTabHref(spaceId, null), label: t("tabTatCa", { n: counts.all }) },
-    ...GROWTH_SOURCES.map((s) => ({ key: s, href: commerceTabHref(spaceId, s), label: `${GROWTH_SOURCE_LABEL[s]} · ${counts[s]}` })),
+    { key: "all" as const, href: commerceTabHref(spaceId, null, customerId), label: t("tabTatCa", { n: counts.all }) },
+    ...GROWTH_SOURCES.map((s) => ({ key: s, href: commerceTabHref(spaceId, s, customerId), label: `${GROWTH_SOURCE_LABEL[s]} · ${counts[s]}` })),
   ];
+  const live = source === "livestream" ? liveShifts.filter((l) => (!filter.from || l.day >= filter.from) && (!filter.to || l.day <= filter.to)) : [];
+
+  return (
+    <div className="space-y-[var(--os-block-gap)]">
+      <ClientsTabsBar ariaLabel={t("cacNguon")} active={source ?? "all"} tabs={subTabs} small />
+
+      {canManage && (
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={applyTemplateHref(spaceId, target)}
+            className="inline-flex h-9 items-center rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page"
+          >
+            {t("apMauViec")}
+          </Link>
+        </div>
+      )}
+
+      {source === "livestream" && <LiveScheduleCard shifts={live} />}
+
+      <WorkFilterBar
+        value={filter}
+        onChange={setFilter}
+        onReset={() => setFilter(defaults)}
+        people={people}
+        resultCount={rows.length}
+        fields={{ brands: brandOptions, dates: true, source: source === null }}
+      />
+
+      {!hasCustomers ? (
+        <ScreenEmpty title={tTree("khongCoKhach")} />
+      ) : scoped.length === 0 ? (
+        <ScreenEmpty title={t("chuaCoViecNguon")} />
+      ) : rows.length === 0 ? (
+        <ScreenNoResults title={tTree("khongCoViecPhuHop")} hint={isTreeFiltered(filter, defaults) ? undefined : t("ngoaiKhoangNgay")} onClear={() => setFilter({ ...defaults, from: "", to: "" })} />
+      ) : (
+        <WorkList spaceId={spaceId} rows={rows} showSource={source === null} sourceLinks data={data} showArchived={filter.showArchived} />
+      )}
+      {data.truncated && <p className="text-[12px] text-os-muted">{tTree("quaNhieuViec")}</p>}
+      <div className="space-y-1 text-[12px] text-os-muted">
+        <p>{t("ghiChu1")}</p>
+        <p>{t("ghiChu2")}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Thẻ "Lịch Livestream" (OGS-247): ca live gắn việc nguồn Livestream — bảng Ngày · Giờ · Kênh · Nhãn hàng · PIC · Loại; điện thoại (OGS-299)
+ * bảng gọn 3 cột. OGS-360: dùng lại ở Tab 4 Công việc (chip Livestream), nơi gọi đã lọc ca theo kỳ.
+ */
+export function LiveScheduleCard({ shifts }: { shifts: readonly LiveShiftRow[] }) {
+  const t = useTranslations("components.clients.commerce");
   const picCell = (l: LiveShiftRow, max?: string) =>
     l.pic ? (
       <span className={cn("inline-flex max-w-full items-center gap-1.5", max)}>
@@ -124,66 +180,22 @@ export function ClientsCommerceTab({
     },
     { key: "pic", header: t("pic"), cell: (l) => picCell(l, "max-w-[96px]") },
   ];
-  const live = source === "livestream" ? liveShifts.filter((l) => (!filter.from || l.day >= filter.from) && (!filter.to || l.day <= filter.to)) : [];
-
   return (
-    <div className="space-y-[var(--os-block-gap)]">
-      <ClientsTabsBar ariaLabel={t("cacNguon")} active={source ?? "all"} tabs={subTabs} small />
-
-      <div className="flex flex-wrap gap-2">
-        <ClientsCreateTaskButton spaceId={spaceId} source={target} />
-        {canManage && (
-          <Link
-            href={applyTemplateHref(spaceId, target)}
-            className="inline-flex h-9 items-center rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page"
-          >
-            {t("apMauViec")}
-          </Link>
-        )}
-      </div>
-
-      {source === "livestream" && (
-        <ClientsCard title={t("lichLivestream")}>
-          {live.length === 0 ? (
-            <p data-screen-state="empty" className="py-3 text-[13px] text-os-muted">
-              {t("chuaCoCaLive")}
-            </p>
-          ) : (
-            <ClientsTable
-              ariaLabel={t("lichLivestream")}
-              rows={live}
-              rowKey={(l) => l.id}
-              columns={liveColumns}
-              compact={{ columns: liveCompactColumns }}
-            />
-          )}
-          <p className="mt-3 text-[12px] text-os-muted">{t("ghiChuLive")}</p>
-        </ClientsCard>
-      )}
-
-      <WorkFilterBar
-        value={filter}
-        onChange={setFilter}
-        onReset={() => setFilter(defaults)}
-        people={people}
-        resultCount={rows.length}
-        fields={{ brands: brandOptions, dates: true, source: source === null }}
-      />
-
-      {!hasCustomers ? (
-        <ScreenEmpty title={tTree("khongCoKhach")} />
-      ) : scoped.length === 0 ? (
-        <ScreenEmpty title={t("chuaCoViecNguon")} />
-      ) : rows.length === 0 ? (
-        <ScreenNoResults title={tTree("khongCoViecPhuHop")} hint={isTreeFiltered(filter, defaults) ? undefined : t("ngoaiKhoangNgay")} onClear={() => setFilter({ ...defaults, from: "", to: "" })} />
+    <ClientsCard title={t("lichLivestream")}>
+      {shifts.length === 0 ? (
+        <p data-screen-state="empty" className="py-3 text-[13px] text-os-muted">
+          {t("chuaCoCaLive")}
+        </p>
       ) : (
-        <WorkList spaceId={spaceId} rows={rows} showSource={source === null} sourceLinks data={data} showArchived={filter.showArchived} />
+        <ClientsTable
+          ariaLabel={t("lichLivestream")}
+          rows={[...shifts]}
+          rowKey={(l) => l.id}
+          columns={liveColumns}
+          compact={{ columns: liveCompactColumns }}
+        />
       )}
-      {data.truncated && <p className="text-[12px] text-os-muted">{tTree("quaNhieuViec")}</p>}
-      <div className="space-y-1 text-[12px] text-os-muted">
-        <p>{t("ghiChu1")}</p>
-        <p>{t("ghiChu2")}</p>
-      </div>
-    </div>
+      <p className="mt-3 text-[12px] text-os-muted">{t("ghiChuLive")}</p>
+    </ClientsCard>
   );
 }

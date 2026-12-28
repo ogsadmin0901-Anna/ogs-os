@@ -8303,6 +8303,7 @@
           "hanThanhToan": "Payment term (days)",
           "clientStatus": {
             "PITCHING": "Pitching",
+            "NEGOTIATING": "Negotiating contract",
             "ACTIVE": "Active",
             "PAUSED": "Paused",
             "INACTIVE": "Inactive",
@@ -13930,16 +13931,42 @@
       }
     },
     "clients": {
-      "screen": {
+      "studio": {
+        "eyebrow": "CLIENT MANAGEMENT",
+        "tieuDe": "Clients",
+        "tieuDeNhan": "Studio",
+        "moTa": "The whole client lifecycle · One single source of data",
+        "phamVi": "CLIENT SCOPE",
+        "tatCaKhachHang": "All clients",
+        "toanBoKhachHang": "All clients",
+        "apDungMoiTab": "Applies to every tab",
+        "giuKhachKhiDoiTab": "The selected client stays when you switch tabs",
+        "boLoc": "Clear filter",
         "cacTab": "Clients tabs",
-        "tatCaKhachHang": "All clients ({n})",
-        "khachHang": "Client",
+        "cacTabDuoi": "Clients tabs (bottom bar)",
+        "cheDoXem": "View",
         "tab": {
           "list": "List",
-          "status": "Status",
-          "overview": "Overview",
-          "info": "Info & Contacts",
+          "client": "Client 360",
           "links": "Working link",
+          "work": "Work"
+        },
+        "action": {
+          "createClient": "＋ New client",
+          "addContact": "＋ Contact",
+          "addLink": "＋ Add link",
+          "createTask": "＋ New task"
+        },
+        "chonKhachTruoc": "Pick a specific client first",
+        "chonKhach": "Pick a client",
+        "chonKhachGoiY": "Pick a client in the Client scope box above to see Client 360.",
+        "veDanhSach": "Back to list",
+        "khongCoKhach": "There are no clients in your scope yet.",
+        "listView": {
+          "table": "List",
+          "kanban": "Kanban"
+        },
+        "workView": {
           "catalog": "Work catalog",
           "commerce": "Commercial operations"
         }
@@ -13990,9 +14017,9 @@
         "huy": "Cancel",
         "xuatFile": "Export file",
         "bangKhachHang": "Clients table",
-        "moNhanHangCua": "Open brand of {name}",
         "dangXemTatCa": "Viewing: all clients ({n})",
         "dangXemCuaToi": "Viewing: clients of {name} ({n})",
+        "dangXemKhach": "Viewing: {name}",
         "khongCoNutTaoXoa": ". No create or delete buttons.",
         "financeChiXem": "Finance views all clients and cannot create or edit CUS.",
         "thaoTac": "Actions",
@@ -14003,7 +14030,8 @@
         "thaoTacDaChon": "Actions for selected clients",
         "daChon": "{n} clients selected",
         "boChon": "Clear selection",
-        "xoaDaChon": "Delete {n} clients"
+        "xoaDaChon": "Delete {n} clients",
+        "moHoSoKhach": "Open client profile of {name}"
       },
       "statusBoard": {
         "khachHang": "Customers",
@@ -14401,6 +14429,95 @@
         "goiYNhieu": "The clients below are unchanged. Set them to Inactive if you no longer follow them.",
         "khongTimThay": "Client not found (it may have been deleted)",
         "thaoTacNhan": "Brand actions"
+      },
+      "work": {
+        "aria": "Client work",
+        "kyAria": "Period",
+        "cardsAria": "Work counters — click to filter",
+        "card": {
+          "total": "All tasks",
+          "todo": "To do",
+          "waiting": "Waiting",
+          "done": "Done"
+        },
+        "bamDeLoc": "Click to filter",
+        "phanTramXong": "{percent}% complete",
+        "tieuDe": "Client work",
+        "moTa": "Work catalog and Commerce operations are views of the same tasks.",
+        "cheDoXem": "View mode",
+        "mode": {
+          "list": "List",
+          "kanban": "Kanban",
+          "calendar": "Calendar"
+        },
+        "chipsAria": "Services",
+        "chip": {
+          "all": "All",
+          "other": "Other"
+        },
+        "soViec": "· {n}",
+        "timViec": "Task name, task code, PIC...",
+        "timViecAria": "Search tasks by name, code, PIC",
+        "trangThaiAria": "Filter by status",
+        "trangThai": {
+          "all": "All statuses",
+          "TODO": "To do",
+          "IN_PROGRESS": "In progress",
+          "waiting": "Waiting",
+          "IN_REVIEW": "In review",
+          "DONE": "Done"
+        },
+        "nhomAria": "Group by",
+        "nhom": {
+          "pic": "PIC",
+          "brand": "Brand",
+          "none": "No grouping"
+        },
+        "taoViec": "＋ New task",
+        "apMau": "Apply template",
+        "daTaoViec": "Created task {code}",
+        "nhomXong": "{done}/{total} done",
+        "thuNhom": "Collapse / expand group {name}",
+        "chuaGiao": "Unassigned",
+        "chuaCoNhan": "No brand",
+        "tatCaViec": "All tasks",
+        "chuaCoNgay": "No date · not counted",
+        "bangAria": "Task list",
+        "col": {
+          "tick": "✓",
+          "ten": "Task",
+          "brand": "Brand",
+          "status": "Status",
+          "uuTien": "Priority",
+          "deadline": "Deadline",
+          "ma": "Task code"
+        },
+        "moChiTiet": "Open details: {title}",
+        "viecCon": "Subtask of {title}",
+        "nguonTao": {
+          "person": "Created by {name}",
+          "chatgpt": "Created by ChatGPT",
+          "claude": "Created by Claude",
+          "agent": "Created by Agent"
+        },
+        "lichTieuDe": "{month} / {year}",
+        "lichGoiY": "Click a task to see details",
+        "lichAria": "Task calendar",
+        "thu": {
+          "1": "Mon",
+          "2": "Tue",
+          "3": "Wed",
+          "4": "Thu",
+          "5": "Fri",
+          "6": "Sat",
+          "7": "Sun"
+        },
+        "lichChuaCoNgay": "{n} undated tasks are not on the calendar — see List.",
+        "trong": "No tasks match the filters. Try clearing filters instead of creating duplicates.",
+        "xoaLoc": "Clear filters",
+        "dangHienDau": "Showing the first {n, number} tasks",
+        "khongTaiDuoc": "Couldn't load this client's tasks",
+        "chiXem": "Finance can only view FIN tasks — no creating tasks or changing status in this tab."
       }
     },
     "workingLinks": {
@@ -15141,6 +15258,7 @@
     },
     "clientStatus": {
       "PITCHING": "Pitching",
+      "NEGOTIATING": "Negotiating contract",
       "ACTIVE": "Active",
       "PAUSED": "Paused",
       "INACTIVE": "Inactive",
@@ -17053,7 +17171,7 @@
     "thoiDiemKhongHopLe": "Invalid date and time",
     "chiCeoHoacAdminGanNhom": "Only the CEO or an Admin can assign a team to a customer",
     "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team",
-    "trangThaiKhachKhongHopLe": "Invalid customer status — only PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED are accepted",
+    "trangThaiKhachKhongHopLe": "Invalid customer status — only PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED are accepted",
     "nhapLyDoHuyKhiChuyenKhach": "Enter a reason when moving the customer to Cancelled",
     "lyDoHuyToiDa": "Cancellation reason can be at most 500 characters",
     "lyDoHuyKhongHopLe": "Invalid cancellation reason",
@@ -17358,6 +17476,9 @@
     "kanbanViecConTrangThai": "Subtasks only have To do, In progress, Done",
     "myWorkOrderSapXepSai": "Invalid sort option",
     "myWorkOrderDanhSachSai": "Invalid task list",
-    "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first"
+    "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first",
+    "clientWorkKhongCoQuyen": "You don't have access to the Work tab",
+    "clientWorkTaiChinhChiXem": "Finance can only view tasks in this tab, not change their status",
+    "clientWorkNgoaiPhamVi": "Task or client not found in your scope"
   }
 }

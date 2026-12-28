@@ -8303,6 +8303,7 @@
           "hanThanhToan": "Hạn thanh toán (ngày)",
           "clientStatus": {
             "PITCHING": "Đang chào dịch vụ",
+            "NEGOTIATING": "Đang đàm phán HĐ",
             "ACTIVE": "Đang hoạt động",
             "PAUSED": "Tạm hoãn",
             "INACTIVE": "Ngưng hoạt động",
@@ -13930,16 +13931,42 @@
       }
     },
     "clients": {
-      "screen": {
+      "studio": {
+        "eyebrow": "CLIENT MANAGEMENT",
+        "tieuDe": "Khách hàng",
+        "tieuDeNhan": "Studio",
+        "moTa": "Toàn bộ vòng đời khách hàng · Một nguồn dữ liệu duy nhất",
+        "phamVi": "PHẠM VI KHÁCH HÀNG",
+        "tatCaKhachHang": "Tất cả khách hàng",
+        "toanBoKhachHang": "Toàn bộ khách hàng",
+        "apDungMoiTab": "Áp dụng cho tất cả các tab",
+        "giuKhachKhiDoiTab": "Giữ nguyên khách đang chọn khi chuyển tab",
+        "boLoc": "Bỏ lọc",
         "cacTab": "Các tab Khách hàng",
-        "tatCaKhachHang": "Tất cả khách hàng ({n})",
-        "khachHang": "Khách hàng",
+        "cacTabDuoi": "Các tab Khách hàng (thanh dưới)",
+        "cheDoXem": "Chế độ xem",
         "tab": {
           "list": "Danh sách",
-          "status": "Tình trạng",
-          "overview": "Tổng quan",
-          "info": "Thông tin & Đầu mối",
+          "client": "Client 360",
           "links": "Working link",
+          "work": "Công việc"
+        },
+        "action": {
+          "createClient": "＋ Tạo khách",
+          "addContact": "＋ Đầu mối",
+          "addLink": "＋ Thêm link",
+          "createTask": "＋ Tạo việc"
+        },
+        "chonKhachTruoc": "Chọn khách hàng cụ thể trước",
+        "chonKhach": "Chọn khách hàng",
+        "chonKhachGoiY": "Chọn 1 khách ở ô Phạm vi khách hàng phía trên để xem Client 360.",
+        "veDanhSach": "Về danh sách",
+        "khongCoKhach": "Chưa có khách hàng nào trong phạm vi của bạn.",
+        "listView": {
+          "table": "List",
+          "kanban": "Kanban"
+        },
+        "workView": {
           "catalog": "Danh mục việc",
           "commerce": "Vận hành thương mại"
         }
@@ -13990,9 +14017,9 @@
         "huy": "Hủy",
         "xuatFile": "Xuất file",
         "bangKhachHang": "Bảng khách hàng",
-        "moNhanHangCua": "Mở nhãn hàng của {name}",
         "dangXemTatCa": "Đang xem: tất cả khách hàng ({n})",
         "dangXemCuaToi": "Đang xem: khách của {name} ({n})",
+        "dangXemKhach": "Đang xem: {name}",
         "khongCoNutTaoXoa": ". Không có nút tạo hoặc xóa.",
         "financeChiXem": "Tài chính xem toàn bộ khách hàng, không tạo hoặc sửa CUS.",
         "thaoTac": "Thao tác",
@@ -14003,7 +14030,8 @@
         "thaoTacDaChon": "Thao tác với khách đã chọn",
         "daChon": "Đã chọn {n} khách",
         "boChon": "Bỏ chọn",
-        "xoaDaChon": "Xoá {n} khách"
+        "xoaDaChon": "Xoá {n} khách",
+        "moHoSoKhach": "Mở hồ sơ khách {name}"
       },
       "statusBoard": {
         "khachHang": "Khách hàng",
@@ -14401,6 +14429,95 @@
         "goiYNhieu": "Các khách dưới đây vẫn giữ nguyên. Hãy chuyển khách sang trạng thái Ngưng hoạt động nếu không còn theo dõi.",
         "khongTimThay": "Không tìm thấy khách (có thể đã bị xoá)",
         "thaoTacNhan": "Thao tác với nhãn"
+      },
+      "work": {
+        "aria": "Công việc của khách hàng",
+        "kyAria": "Kỳ đang xem",
+        "cardsAria": "Bộ đếm việc — bấm để lọc",
+        "card": {
+          "total": "Tổng việc",
+          "todo": "Cần làm",
+          "waiting": "Đang chờ",
+          "done": "Xong"
+        },
+        "bamDeLoc": "Bấm để lọc",
+        "phanTramXong": "{percent}% hoàn thành",
+        "tieuDe": "Công việc khách hàng",
+        "moTa": "Danh mục việc và Vận hành thương mại là view của cùng task.",
+        "cheDoXem": "Chế độ xem",
+        "mode": {
+          "list": "List",
+          "kanban": "Kanban",
+          "calendar": "Lịch"
+        },
+        "chipsAria": "Dịch vụ",
+        "chip": {
+          "all": "Tất cả",
+          "other": "Khác"
+        },
+        "soViec": "· {n}",
+        "timViec": "Tên việc, mã task, PIC...",
+        "timViecAria": "Tìm việc theo tên, mã task, PIC",
+        "trangThaiAria": "Lọc theo trạng thái",
+        "trangThai": {
+          "all": "Mọi trạng thái",
+          "TODO": "Cần làm",
+          "IN_PROGRESS": "Đang làm",
+          "waiting": "Đang chờ",
+          "IN_REVIEW": "Chờ duyệt",
+          "DONE": "Xong"
+        },
+        "nhomAria": "Nhóm theo",
+        "nhom": {
+          "pic": "PIC",
+          "brand": "Brand",
+          "none": "Không nhóm"
+        },
+        "taoViec": "＋ Tạo việc",
+        "apMau": "Áp mẫu",
+        "daTaoViec": "Đã tạo việc {code}",
+        "nhomXong": "{done}/{total} xong",
+        "thuNhom": "Thu / mở nhóm {name}",
+        "chuaGiao": "Chưa giao",
+        "chuaCoNhan": "Chưa có nhãn",
+        "tatCaViec": "Tất cả việc",
+        "chuaCoNgay": "Chưa có ngày · không tính vào số",
+        "bangAria": "Danh sách việc",
+        "col": {
+          "tick": "✓",
+          "ten": "Tên việc",
+          "brand": "Brand",
+          "status": "Status",
+          "uuTien": "Ưu tiên",
+          "deadline": "Deadline",
+          "ma": "Mã task"
+        },
+        "moChiTiet": "Mở chi tiết: {title}",
+        "viecCon": "Việc con của {title}",
+        "nguonTao": {
+          "person": "{name} tạo",
+          "chatgpt": "ChatGPT tạo",
+          "claude": "Claude tạo",
+          "agent": "Agent tạo"
+        },
+        "lichTieuDe": "Tháng {month} / {year}",
+        "lichGoiY": "Bấm task để xem chi tiết",
+        "lichAria": "Lịch việc",
+        "thu": {
+          "1": "T2",
+          "2": "T3",
+          "3": "T4",
+          "4": "T5",
+          "5": "T6",
+          "6": "T7",
+          "7": "CN"
+        },
+        "lichChuaCoNgay": "{n} việc chưa có ngày không hiện trên Lịch — xem ở List.",
+        "trong": "Chưa có việc trong bộ lọc. Thử xóa lọc thay vì tạo trùng.",
+        "xoaLoc": "Xóa lọc",
+        "dangHienDau": "Đang hiện {n, number} việc đầu",
+        "khongTaiDuoc": "Không tải được việc của khách",
+        "chiXem": "Tài chính chỉ xem việc khối FIN — không tạo việc, không đổi trạng thái ở tab này."
       }
     },
     "workingLinks": {
@@ -15141,6 +15258,7 @@
     },
     "clientStatus": {
       "PITCHING": "Đang chào dịch vụ",
+      "NEGOTIATING": "Đang đàm phán HĐ",
       "ACTIVE": "Đang hoạt động",
       "PAUSED": "Tạm hoãn",
       "INACTIVE": "Ngưng hoạt động",
@@ -17053,7 +17171,7 @@
     "thoiDiemKhongHopLe": "Thời điểm không hợp lệ",
     "chiCeoHoacAdminGanNhom": "Chỉ CEO hoặc Quản trị viên được gắn nhóm phụ trách cho khách",
     "nhomPhuTrachKhongTonTai": "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
-    "trangThaiKhachKhongHopLe": "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+    "trangThaiKhachKhongHopLe": "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
     "nhapLyDoHuyKhiChuyenKhach": "Nhập lý do hủy khi chuyển khách sang Đã hủy",
     "lyDoHuyToiDa": "Lý do hủy tối đa 500 ký tự",
     "lyDoHuyKhongHopLe": "Lý do hủy không hợp lệ",
@@ -17358,6 +17476,9 @@
     "kanbanViecConTrangThai": "Việc con chỉ có Cần làm, Đang làm, Hoàn thành",
     "myWorkOrderSapXepSai": "Cách sắp xếp không hợp lệ",
     "myWorkOrderDanhSachSai": "Danh sách việc không hợp lệ",
-    "openAssigneeChuaOSpace": "{name} chưa ở space này — thêm vào space trước"
+    "openAssigneeChuaOSpace": "{name} chưa ở space này — thêm vào space trước",
+    "clientWorkKhongCoQuyen": "Bạn không có quyền xem tab Công việc",
+    "clientWorkTaiChinhChiXem": "Tài chính chỉ xem việc ở tab này, không đổi trạng thái được",
+    "clientWorkNgoaiPhamVi": "Không tìm thấy việc hoặc khách trong phạm vi của bạn"
   }
 }

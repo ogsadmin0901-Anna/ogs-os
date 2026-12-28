@@ -11,7 +11,7 @@ import {
   isClientStatus,
   legacyStatusIdFor,
   needsActiveRule,
-  statusFromLegacyName,
+  statusFromLegacyChoice,
   type ClientStatusValue,
 } from "@/lib/crm/client-status-model";
 
@@ -75,7 +75,8 @@ export interface PlanCustomerStatusInput {
 /** Trạng thái đích của yêu cầu; null = yêu cầu không đụng tới trạng thái / lý do hủy. */
 function targetStatus(current: CustomerStatusCurrent | null, request: CustomerStatusRequest, reason: string | null): ClientStatusValue | null {
   if (request.status !== undefined && !isClientStatus(request.status)) throw new ActionError(CLIENT_STATUS_MSG.statusInvalid);
-  const fromLegacy = request.legacy ? statusFromLegacyName(request.legacy.name) : null;
+  const prefer = request.status !== undefined ? (request.status as ClientStatusValue) : (current?.status ?? null);
+  const fromLegacy = request.legacy ? statusFromLegacyChoice(request.legacy.name, prefer) : null;
   if (request.status !== undefined && fromLegacy && fromLegacy !== request.status) throw new ActionError(CLIENT_STATUS_MSG.statusConflict);
   const explicit = (request.status as ClientStatusValue | undefined) ?? fromLegacy;
   if (explicit) return explicit;

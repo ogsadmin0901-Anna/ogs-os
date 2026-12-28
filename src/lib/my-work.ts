@@ -923,6 +923,35 @@ export async function loadMyWorkForItemIds(
   };
 }
 
+/**
+ * OGS-360 — Client Studio · tab Công việc: dòng việc V3 (cùng kiểu MyWorkEntry — Kanban, chi tiết, ô tick dùng chung) của đúng các việc chính
+ * `itemIds` (nơi gọi đã chọn theo khách + khối việc + kỳ — src/lib/crm/clients-work-server.ts), giữ thứ tự `itemIds`, kèm việc con của chúng.
+ * Vẫn AND readableWorkItemWhere (quyền xem chung). Không trộn vào màn Công việc V3.
+ */
+export async function loadWorkEntriesForItemIds(
+  session: AuthzSession,
+  itemIds: readonly string[],
+  now: Date = new Date(),
+): Promise<{ items: MyWorkItemEntry[]; subtasks: MyWorkSubtaskEntry[] }> {
+  if (itemIds.length === 0) return { items: [], subtasks: [] };
+  const ids = [...itemIds];
+  const [rows, subRows] = await Promise.all([
+    db.workItem.findMany({ where: { AND: [readableWorkItemWhere(session), { id: { in: ids } }] }, select: ITEM_SELECT }),
+    db.subtask.findMany({
+      where: { workItemId: { in: ids }, workItem: readableWorkItemWhere(session) },
+      select: SUBTASK_SELECT,
+      orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+    }),
+  ]);
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  const ordered = [...rows].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  const entries = await shapeEntries(session, "company", ordered, subRows, now);
+  return {
+    items: entries.filter((e): e is MyWorkItemEntry => e.kind === "item"),
+    subtasks: entries.filter((e): e is MyWorkSubtaskEntry => e.kind === "subtask"),
+  };
+}
+
 // ---------- Chấm lịch nhỏ (OGS-187) ----------
 
 const MARK_CUSTOMER = { select: { id: true } } as const;

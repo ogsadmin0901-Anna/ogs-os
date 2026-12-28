@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ScreenEmpty } from "@/components/screen-state";
-import { CustomerPicker } from "@/components/clients/customer-picker";
+import { useClientsMainAction } from "@/components/clients/clients-nav";
 import { WorkingLinkBoard, type WorkingLinkBoardCopy, type WorkingLinkRowApi } from "@/components/working-links/working-link-board";
 import type { WorkingLinkColumnApi } from "@/components/working-links/working-link-columns";
 import {
@@ -26,30 +26,29 @@ import type { CustomerWorkingLinks } from "@/lib/crm/customer-working-link-model
 // 26/12): mặc định Name · URL · Type · Source · Status · Created time; CEO / Manager sửa cột — áp dụng mọi khách. Mặc định ẩn dòng Closed.
 // OGS-302: phần bảng / ô / hộp Sửa cột tách ra src/components/working-links/ (dùng chung với Working File của Tài chính / Nhân sự) —
 // tab này chỉ gắn action của khách + chữ riêng; hành vi giữ nguyên.
+// OGS-356: ô chọn khách nằm ở khung chung (Phạm vi khách hàng); nút Thêm link là nút chính đầu màn ("＋ Thêm link" — useClientsMainAction).
 
 export function ClientsLinksTab({
   spaceId,
-  customers,
+  hasCustomers,
   data,
 }: {
   spaceId: string;
-  customers: readonly { id: string; name: string; code: string | null }[];
+  hasCustomers: boolean;
   /** null = chưa chọn khách. */
   data: CustomerWorkingLinks | null;
 }) {
   const t = useTranslations("components.clients.links");
-  if (customers.length === 0) return <ScreenEmpty title={t("khongCoKhach")} />;
-  return (
-    <div className="space-y-[var(--os-block-gap)]">
-      <CustomerPicker spaceId={spaceId} tab="links" customers={customers} value={data?.customer.id ?? null} allowAll={false} />
-      {data ? <LinksBody key={data.customer.id} spaceId={spaceId} data={data} /> : <ScreenEmpty title={t("chonKhach")} hint={t("chonKhachGoiY")} />}
-    </div>
-  );
+  if (!hasCustomers) return <ScreenEmpty title={t("khongCoKhach")} />;
+  return data ? <LinksBody key={data.customer.id} spaceId={spaceId} data={data} /> : <ScreenEmpty title={t("chonKhach")} hint={t("chonKhachGoiY")} />;
 }
 
 function LinksBody({ spaceId, data }: { spaceId: string; data: CustomerWorkingLinks }) {
   const t = useTranslations("components.clients.links");
   const customerId = data.customer.id;
+  const [addRequest, setAddRequest] = useState(0);
+  const requestAdd = useCallback(() => setAddRequest((n) => n + 1), []);
+  useClientsMainAction("addLink", requestAdd);
   const api = useMemo<WorkingLinkRowApi>(
     () => ({
       create: (draft) => createCustomerWorkingLink(spaceId, customerId, draft),
@@ -83,5 +82,5 @@ function LinksBody({ spaceId, data }: { spaceId: string; data: CustomerWorkingLi
     deleteDescription: (name) => t("xoaMoTa", { name }),
     columns: { title: t("cotTieuDe"), description: t("cotMoTa"), deleteDescription: t("xoaCotMoTa"), appliesTo: t("apDungMoiKhach") },
   };
-  return <WorkingLinkBoard data={data} api={api} columnApi={columnApi} copy={copy} />;
+  return <WorkingLinkBoard data={data} api={api} columnApi={columnApi} copy={copy} addRequest={addRequest} showAddButton={false} />;
 }

@@ -8,7 +8,6 @@ import { useTranslations } from "next-intl";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { ScreenEmpty } from "@/components/screen-state";
 import { useAppLocale } from "@/components/i18n/use-format";
-import { CustomerPicker } from "@/components/clients/customer-picker";
 import { OverflowMenu } from "@/components/os/overflow-menu";
 import { ClientDeleteFlow, type ClientDeleteTarget } from "@/components/clients/client-delete-flow";
 import { ClientTag, ClientsCard, ClientsTable, Money, type ClientsColumn } from "@/components/clients/clients-ui";
@@ -26,6 +25,7 @@ import {
 import { acceptanceTags, receivedPercent, type ClientsOverview } from "@/lib/crm/clients-overview-model";
 import { cn } from "@/lib/utils";
 
+// OGS-356: nay là khối đầu của Client 360 (1 khách — ô chọn khách nằm ở khung chung, clients-nav.tsx).
 // Tab Tổng quan (OGS-247, Mockup Phần 2 + bản "Sửa Phần 2"): nút "+ Tạo Nhãn hàng" (CEO, Commercial Manager), ô chọn Khách hàng (Tất cả /
 // từng khách), thẻ khách đang chọn, 4 thẻ số, bảng Nhãn hàng, bảng Dự án (+ dòng Tổng cộng). Đã thu / Còn phải thu chỉ hiện khi máy chủ gửi
 // (người có quyền money.collected.view) — không có quyền thì dữ liệu không có khoá đó, cột / thẻ không dựng.
@@ -207,8 +207,6 @@ export function ClientsOverviewTab({
         </div>
       )}
 
-      <CustomerPicker spaceId={spaceId} tab="overview" customers={customers} value={selected?.id ?? null} />
-
       {selected && (
         <ClientsCard>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -292,7 +290,7 @@ export function ClientsOverviewTab({
           onDeleted={(x) => {
             setDeleting(null);
             // Xoá khách đang chọn → về "Tất cả"; xoá nhãn → tải lại bảng.
-            if (x.kind === "customer") router.push(clientsTabHref(spaceId, "overview", null));
+            if (x.kind === "customer") router.push(clientsTabHref(spaceId, "list", null));
             router.refresh();
           }}
           onChanged={() => router.refresh()}

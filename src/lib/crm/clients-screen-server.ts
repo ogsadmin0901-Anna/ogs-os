@@ -116,11 +116,11 @@ export async function loadClientListRows(session: AuthSession, rows: readonly Cl
  * Bảng khách theo Trạng thái hồ sơ: cùng phạm vi khách với tab Danh sách (thành viên space + customerViewWhere) — người xem thấy đúng những
  * khách đang thấy ở Danh sách. Chỉ đọc. Không đụng thương vụ (trang /pipeline vẫn dùng PipelineSection).
  */
-export async function loadClientsStatusBoard(session: AuthSession, spaceId: string): Promise<StatusBoard> {
+export async function loadClientsStatusBoard(session: AuthSession, spaceId: string, customerId: string | null = null): Promise<StatusBoard> {
   await assertClientsSpace(session, spaceId);
   const [customers, statuses] = await Promise.all([
     db.crmCustomer.findMany({
-      where: { AND: [{ spaceId }, customerViewWhere(session.user.workScope)] },
+      where: { AND: [{ spaceId }, customerViewWhere(session.user.workScope), customerId ? { id: customerId } : {}] },
       select: { id: true, name: true, code: true, profileStatusId: true, owner: { select: { name: true } } },
     }),
     db.crmProfileStatus.findMany({ where: { spaceId }, select: { id: true, name: true, color: true, order: true, active: true } }),

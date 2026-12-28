@@ -6,6 +6,10 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-360 — tab Công việc của Client Studio V3 (lib/crm/clients-work-model.ts CLIENT_WORK_MSG).
+  clientWorkKhongCoQuyen: "Bạn không có quyền xem tab Công việc",
+  clientWorkTaiChinhChiXem: "Tài chính chỉ xem việc ở tab này, không đổi trạng thái được",
+  clientWorkNgoaiPhamVi: "Không tìm thấy việc hoặc khách trong phạm vi của bạn",
   // OGS-375 — CEO / Quản lý giao việc cho người chưa ở space HR & FIN (lib/tasks/open-assignee-model.ts OPEN_ASSIGNEE_MSG).
   openAssigneeChuaOSpace: "{name} chưa ở space này — thêm vào space trước",
   // OGS-334 — Sắp xếp Theo hạn / Tự xếp của bảng Công việc V3 (actions/my-work-order.ts).
@@ -104,7 +108,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chiCeoHoacAdminGanNhom: "Chỉ CEO hoặc Admin được gắn nhóm phụ trách cho khách",
   nhomPhuTrachKhongTonTai: "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
   // OGS-169 — Clients: 5 trạng thái khách, lý do hủy, API /api/v1/clients.
-  trangThaiKhachKhongHopLe: "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+  trangThaiKhachKhongHopLe: "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
   nhapLyDoHuyKhiChuyenKhach: "Nhập lý do hủy khi chuyển khách sang Đã hủy",
   lyDoHuyToiDa: "Lý do hủy tối đa 500 ký tự",
   lyDoHuyKhongHopLe: "Lý do hủy không hợp lệ",
