@@ -77,7 +77,13 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     period: ceoPeriodParam(period),
     today,
     periodLinked:
-      tab === "radar" || tab === "goals" || tab === "cash" || tab === "clients" || tab === "tasks" || CEO_TABS_UNDER_CONSTRUCTION.has(tab),
+      tab === "radar" ||
+      tab === "goals" ||
+      tab === "cash" ||
+      tab === "clients" ||
+      tab === "tasks" ||
+      tab === "ai" ||
+      CEO_TABS_UNDER_CONSTRUCTION.has(tab),
     approvals,
     approvalsOpen: params.approvals === "open",
   };
@@ -126,7 +132,8 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     );
   }
 
-  // Tab "Quản trị bằng AI" (OGS-192): cảnh báo Project / Finance / Commerce tính mới mỗi lần mở tab — nội dung trong component riêng.
+  // Tab "Quản trị bằng AI" (OGS-192 → OGS-344 theo mockup): đầu tab (Kỳ báo cáo + Làm mới) → số Agent theo kỳ chung + Risk alerts → khối
+  // cảnh báo cũ (Tất cả cảnh báo) → hộp Chờ CEO duyệt — nội dung trong component riêng.
   if (tab === "ai") return <CeoAiTab session={session} locale={locale} shell={shell} />;
 
   // Tab "Nhân sự & Năng lực" (tạm = báo cáo Chấm công & OT — OGS-193): đúng màn Báo cáo của trang Chấm công & OT (không làm màn thứ hai).
