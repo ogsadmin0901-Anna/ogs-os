@@ -1,10 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { toast } from "sonner";
-import { AlertTriangle, ClipboardCheck, ChevronDown, ExternalLink, GitPullRequest, Loader2, X } from "lucide-react";
+import { AlertTriangle, Clock, ClipboardCheck, ChevronDown, GitPullRequest, Loader2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { getCodeReview } from "@/actions/code-review";
 import { Button } from "@/components/ui/button";
@@ -13,6 +12,7 @@ import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-sta
 import { useFormat } from "@/components/i18n/use-format";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { isActionError } from "@/lib/action-error";
+import { INBOX_LIST_CLASS, InboxCard } from "./inbox-card";
 import {
   MERGE_TRACK_MAX_MS,
   MERGE_TRACK_POLL_MS,
@@ -40,6 +40,9 @@ import {
 // tính lẫn điện thoại (Hộp xử lý + chip "Chờ tôi duyệt"). Đi đúng luồng Duyệt code của việc (POST /approvals/code:…/approve → approveCode).
 // Duyệt xong thẻ ở lại "Đang gộp…" và hook theo dõi kết quả gộp (getCodeReview mỗi 6 giây, tối đa 4 phút): gộp xong → thẻ rời danh sách;
 // PR xung đột (bộ chạy trả về Dev) → thẻ báo lỗi đỏ + lý do tới khi người xem bấm Đã hiểu.
+// OGS-351 (mockup My Task Studio): mỗi dòng là thẻ Hộp xử lý (inbox-card.tsx) — nhãn "Chờ duyệt", tiêu đề (bấm = mở chi tiết / mở việc),
+// dòng phụ (loại duyệt · cấp · ngữ cảnh · người trình), bên phải Trả sửa + nút chính (Duyệt / Duyệt mã, kèm Xem PR); khung hẹp → xếp dọc.
+// PR xung đột: khối lỗi có link PR. Quá 4 phút chưa gộp xong → thẻ ở lại báo "Đang chờ gộp, xem PR" kèm link PR (không còn tự biến mất).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 /** Hộp Trả sửa / hộp xác nhận Duyệt mã (portal ra body) — bảng nổi của nút không đóng khi bấm trong hộp. */
@@ -49,10 +52,10 @@ const BTN_TOUCH = "min-h-11 sm:min-h-8";
 
 type ListState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; count: number; items: ApprovalItem[] };
 
-/** Thẻ Duyệt mã vừa duyệt: đang chờ bộ chạy gộp / PR xung đột (lý do ngắn). */
+/** Thẻ Duyệt mã vừa duyệt: đang chờ bộ chạy gộp / PR xung đột (lý do ngắn) / quá 4 phút chưa gộp xong (slow). */
 export interface MergeTrack {
   item: ApprovalItem;
-  status: "merging" | "conflict";
+  status: "merging" | "conflict" | "slow";
   details: string[];
   startedAt: number;
 }
@@ -155,7 +158,8 @@ export function useMyApprovals(fallbackError: string, enabled = true) {
           dismiss(tr.item.id);
           toast.success(outcome === "merged" ? tRef.current("daGop", { title: tr.item.title }) : tRef.current("daSangBuocKe", { title: tr.item.title }));
         } else if (Date.now() - tr.startedAt > MERGE_TRACK_MAX_MS) {
-          dismiss(tr.item.id);
+          // OGS-351: hết 4 phút → thôi hỏi, thẻ ở lại báo "Đang chờ gộp, xem PR" kèm link PR tới khi người xem bấm Đã hiểu.
+          setTracks((list) => list.map((x) => (x.item.id === tr.item.id ? { ...x, status: "slow" } : x)));
           toast.info(tRef.current("gopLau", { title: tr.item.title }));
         }
       }
@@ -278,7 +282,30 @@ function RequestChangesDialog({
   );
 }
 
-// ---------- 1 dòng ----------
+// ---------- 1 thẻ ----------
+
+/** Link "Xem PR" (tab mới) — 1 PR: "Xem PR"; nhiều repo: "PR <repo>". */
+function PrLinks({ item }: { item: ApprovalItem }) {
+  const t = useTranslations("components.approvals.myApprovals");
+  return (
+    <>
+      {item.prLinks.map((pr) => (
+        <a
+          key={pr.url}
+          href={pr.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-[12px] font-semibold text-slate-800 hover:bg-slate-50 sm:min-h-8 ${FOCUS_RING}`}
+          aria-label={t("xemPrAria", { title: item.prLinks.length > 1 ? `${item.title} · ${pr.repo}` : item.title })}
+          data-approval-pr
+        >
+          <GitPullRequest size={13} aria-hidden className="text-violet-700" />
+          {item.prLinks.length > 1 ? t("xemPrRepo", { repo: pr.repo.split("/").pop() || pr.repo }) : t("xemPr")}
+        </a>
+      ))}
+    </>
+  );
+}
 
 function ApprovalRow({
   item,
@@ -300,166 +327,140 @@ function ApprovalRow({
   const meta = who && submitted ? t("nguoiTrinhNgay", { name: who, date: submitted }) : who ? t("nguoiTrinh", { name: who }) : submitted ? t("ngayTrinh", { date: submitted }) : null;
   const isCode = item.reviewKind === "code_review";
   return (
-    <li className="px-3 py-2.5" data-approval-item={item.id} data-review-kind={item.reviewKind}>
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="break-words text-[13px] font-semibold leading-snug text-slate-900">
-            {item.code && <span className="mr-1.5 font-mono text-[12px] font-semibold text-slate-500">{item.code}</span>}
-            {item.title}
-          </p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] text-slate-500">
-            <span
-              className={`rounded px-1 text-[11px] font-semibold ${isCode ? "bg-violet-50 text-violet-700" : "bg-blue-50 text-blue-700"}`}
-              data-review-kind-label
-            >
-              {isCode ? t("loaiDuyetCode") : t("loaiDuyetKetQua")}
-            </span>
-            {item.kind === "task" && (
-              <span className="rounded bg-slate-100 px-1 text-[11px] font-semibold text-slate-600">{item.level === 1 ? t("capMot") : t("capCeo")}</span>
-            )}
-            {item.context && <span className="min-w-0 truncate">{item.context}</span>}
-            {meta && <span>{meta}</span>}
-          </p>
-        </div>
-        {item.href && (
-          <Link
-            href={item.href}
-            className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-blue-700 hover:bg-blue-50 ${FOCUS_RING}`}
-            aria-label={isCode ? t("moViecAria", { title: item.title }) : t("moChiTietAria", { title: item.title })}
-            data-approval-open
-          >
-            {isCode ? t("moViec") : t("moChiTiet")}
-            <ExternalLink size={13} aria-hidden />
-          </Link>
-        )}
-      </div>
-      {isCode ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            onClick={onApprove}
-            disabled={busy !== null}
-            aria-busy={busy === "approve" || undefined}
-            aria-label={t("duyetMaAria", { title: item.title })}
-            className={BTN_TOUCH}
-            data-approval-approve
-          >
-            {busy === "approve" ? t("dangDuyet") : t("duyetMa")}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={onRequestChanges}
-            disabled={busy !== null}
-            aria-label={t("traSuaAria", { title: item.title })}
-            className={BTN_TOUCH}
-            data-approval-request-changes
-          >
-            {t("traSua")}
-          </Button>
-          {item.prLinks.map((pr) => (
-            <a
-              key={pr.url}
-              href={pr.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex min-h-11 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 text-[12px] font-semibold text-slate-800 hover:bg-slate-50 sm:min-h-8 ${FOCUS_RING}`}
-              aria-label={t("xemPrAria", { title: item.prLinks.length > 1 ? `${item.title} · ${pr.repo}` : item.title })}
-              data-approval-pr
-            >
-              <GitPullRequest size={13} aria-hidden className="text-violet-700" />
-              {item.prLinks.length > 1 ? t("xemPrRepo", { repo: pr.repo.split("/").pop() || pr.repo }) : t("xemPr")}
-            </a>
-          ))}
-        </div>
-      ) : (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            onClick={onApprove}
-            disabled={busy !== null}
-            aria-busy={busy === "approve" || undefined}
-            className={BTN_TOUCH}
-            data-approval-approve
-          >
-            {busy === "approve" ? t("dangDuyet") : t("duyet")}
-          </Button>
-          {item.canRequestChanges ? (
+    <InboxCard
+      badge="wait"
+      badgeLabel={t("choDuyet")}
+      code={item.code}
+      title={item.title}
+      href={item.href}
+      openLabel={isCode ? t("moViecAria", { title: item.title }) : t("moChiTietAria", { title: item.title })}
+      data={{ "data-approval-item": item.id, "data-review-kind": item.reviewKind }}
+      meta={[
+        <span
+          key="kind"
+          className={`rounded px-1 text-[11px] font-semibold ${isCode ? "bg-violet-50 text-violet-700" : "bg-blue-50 text-blue-700"}`}
+          data-review-kind-label
+        >
+          {isCode ? t("loaiDuyetCode") : t("loaiDuyetKetQua")}
+        </span>,
+        item.kind === "task" ? (
+          <span key="level" className="rounded bg-slate-100 px-1 text-[11px] font-semibold text-slate-600">
+            {item.level === 1 ? t("capMot") : t("capCeo")}
+          </span>
+        ) : null,
+        item.context ? <span key="ctx" className="min-w-0 truncate">{item.context}</span> : null,
+        meta,
+      ]}
+      footer={
+        <>
+          {!isCode && !item.canRequestChanges && <p className="mt-1 text-[12px] text-slate-500">{t("khongCoTraSua")}</p>}
+          {error && (
+            <p role="alert" className="mt-1.5 rounded-md bg-red-50 px-2 py-1 text-[12px] text-red-700">
+              {error}
+            </p>
+          )}
+        </>
+      }
+      actions={
+        <>
+          {isCode && <PrLinks item={item} />}
+          {(isCode || item.canRequestChanges) && (
             <Button
               size="sm"
               variant="outline"
               onClick={onRequestChanges}
               disabled={busy !== null}
+              aria-label={t("traSuaAria", { title: item.title })}
               className={BTN_TOUCH}
               data-approval-request-changes
             >
               {t("traSua")}
             </Button>
-          ) : (
-            <span className="text-[12px] text-slate-500">{t("khongCoTraSua")}</span>
           )}
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="mt-1.5 rounded-md bg-red-50 px-2 py-1 text-[12px] text-red-700">
-          {error}
-        </p>
-      )}
-    </li>
+          <Button
+            size="sm"
+            onClick={onApprove}
+            disabled={busy !== null}
+            aria-busy={busy === "approve" || undefined}
+            aria-label={isCode ? t("duyetMaAria", { title: item.title }) : undefined}
+            className={BTN_TOUCH}
+            data-approval-approve
+          >
+            {busy === "approve" ? t("dangDuyet") : isCode ? t("duyetMa") : t("duyet")}
+          </Button>
+        </>
+      }
+    />
   );
 }
 
-// ---------- Thẻ Duyệt mã vừa duyệt (đang gộp / PR xung đột) ----------
+// ---------- Thẻ Duyệt mã vừa duyệt (đang gộp / PR xung đột / quá 4 phút) ----------
 
 function MergeTrackRow({ track, onDismiss }: { track: MergeTrack; onDismiss: () => void }) {
   const t = useTranslations("components.approvals.myApprovals");
   const { item } = track;
-  const conflict = track.status === "conflict";
-  return (
-    <li className="px-3 py-2.5" data-approval-item={item.id} data-review-kind={item.reviewKind} data-merge-track={track.status}>
-      <div className="flex items-start gap-2">
-        <p className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-slate-900">
-          {item.code && <span className="mr-1.5 font-mono text-[12px] font-semibold text-slate-500">{item.code}</span>}
-          {item.title}
+  let footer: ReactNode;
+  if (track.status === "conflict") {
+    footer = (
+      <div role="alert" className="mt-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-[12px] text-red-700">
+        <p className="flex items-center gap-1.5 font-semibold">
+          <AlertTriangle size={14} aria-hidden />
+          {t("xungDotTieuDe")}
         </p>
-        {item.href && (
-          <Link
-            href={item.href}
-            className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-blue-700 hover:bg-blue-50 ${FOCUS_RING}`}
-            aria-label={t("moViecAria", { title: item.title })}
-          >
-            {t("moViec")}
-            <ExternalLink size={13} aria-hidden />
-          </Link>
+        <p className="mt-0.5">{t("xungDotMoTa")}</p>
+        {track.details.length > 0 && (
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {track.details.map((d) => (
+              <li key={d} className="break-words">
+                {d}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
-      {conflict ? (
-        <div role="alert" className="mt-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-[12px] text-red-700">
-          <p className="flex items-center gap-1.5 font-semibold">
-            <AlertTriangle size={14} aria-hidden />
-            {t("xungDotTieuDe")}
-          </p>
-          <p className="mt-0.5">{t("xungDotMoTa")}</p>
-          {track.details.length > 0 && (
-            <ul className="mt-1 list-disc space-y-0.5 pl-4">
-              {track.details.map((d) => (
-                <li key={d} className="break-words">
-                  {d}
-                </li>
-              ))}
-            </ul>
-          )}
-          <Button size="sm" variant="outline" onClick={onDismiss} className={`mt-2 ${BTN_TOUCH}`} data-merge-dismiss>
-            {t("daHieu")}
-          </Button>
-        </div>
-      ) : (
-        <p className="mt-2 flex items-center gap-1.5 text-[12px] text-slate-600" aria-live="polite">
-          <Loader2 size={14} aria-hidden className="animate-spin text-violet-700" />
-          {t("dangGop")}
+    );
+  } else if (track.status === "slow") {
+    footer = (
+      <div role="status" className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-[12px] text-amber-800">
+        <p className="flex items-center gap-1.5 font-semibold">
+          <Clock size={14} aria-hidden />
+          {t("gopLauTieuDe")}
         </p>
-      )}
-    </li>
+        <p className="mt-0.5">{t("gopLauMoTa")}</p>
+      </div>
+    );
+  } else {
+    footer = (
+      <p className="mt-2 flex items-center gap-1.5 text-[12px] text-slate-600" aria-live="polite">
+        <Loader2 size={14} aria-hidden className="animate-spin text-violet-700" />
+        {t("dangGop")}
+      </p>
+    );
+  }
+  return (
+    <InboxCard
+      badge="wait"
+      badgeLabel={t("loaiDuyetCode")}
+      code={item.code}
+      title={item.title}
+      href={item.href}
+      openLabel={t("moViecAria", { title: item.title })}
+      data={{ "data-approval-item": item.id, "data-review-kind": item.reviewKind, "data-merge-track": track.status }}
+      meta={[]}
+      footer={footer}
+      actions={
+        track.status === "merging" ? (
+          item.prLinks.length > 0 ? <PrLinks item={item} /> : undefined
+        ) : (
+          <>
+            <PrLinks item={item} />
+            <Button size="sm" variant="outline" onClick={onDismiss} className={BTN_TOUCH} data-merge-dismiss>
+              {t("daHieu")}
+            </Button>
+          </>
+        )
+      }
+    />
   );
 }
 
@@ -551,7 +552,7 @@ export function MyApprovalsBody({ approvals }: { approvals: MyApprovalsState }) 
               {t(`nhom.${g.kind}`)}
               <span className="rounded-full bg-slate-100 px-1.5 text-[11px] font-semibold text-slate-600">{g.items.length}</span>
             </h4>
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+            <ul className={INBOX_LIST_CLASS}>
               {g.items.map((item) => (
                 <ApprovalRow
                   key={item.id}

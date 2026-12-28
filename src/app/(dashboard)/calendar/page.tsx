@@ -250,8 +250,8 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
   const scope = url.scope && scopes.includes(url.scope) ? url.scope : "mine";
   const view = url.view ?? "day";
   const date = url.date ?? today;
-  // OGS-310: ?plan=focus → tải Ngày của hôm nay, phạm vi Của tôi (máy tính / điện thoại như nhau).
-  const data = await loadTaskPlanData(session, planLoadOf({ view, date, scope, today, mobile: false })).catch((err: unknown) => {
+  // OGS-351: ?plan=focus cũ đã đọc thành Ngày (planStateFromParams); máy tính / điện thoại tải như nhau.
+  const data = await loadTaskPlanData(session, planLoadOf({ view, date, scope })).catch((err: unknown) => {
     console.error("[calendar] tải My Tasks thất bại:", err);
     return null;
   });

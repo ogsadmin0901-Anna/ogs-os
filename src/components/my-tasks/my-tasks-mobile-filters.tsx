@@ -1,119 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Plus, SlidersHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { CustomSelect } from "@/components/custom-select";
-import { MobileSheet } from "@/components/mobile/mobile-ui";
 import { cn } from "@/lib/utils";
-import { MOBILE_STATUSES, type MobileChip, type MobileStatus } from "@/lib/my-work-mobile-model";
 import { PlanSearch } from "./my-work-spaces";
 
-// OGS-278 — đầu trang "Việc của tôi" trên điện thoại (≤ 900px): 1 hàng chip nhanh có số (mỗi lần 1 chip) · ô tìm + nút "Lọc" (số bộ lọc
-// đang bật) · chip bộ lọc đang bật (× gỡ đúng bộ lọc đó) · tấm Lọc kéo lên (kiểu Company Hub OGS-273 / Danh mục việc OGS-277): Phạm vi ·
-// Người / AI · Dự án · Ưu tiên + Không gian · Trạng thái — chọn là lọc ngay; nút Xoá lọc / Xong. Luật: src/lib/my-work-mobile-model.ts.
+// Bộ lọc của trang Công việc trên điện thoại.
+// OGS-351 (mockup My Task Studio): bỏ hàng chip nhanh + tấm Lọc kéo lên của OGS-278. Điện thoại (≤ 900px) dùng chung trang V3 với máy tính;
+// bộ lọc là khối `.filters` nằm ngay dưới hàng công cụ, chỉ hiện khi bấm "☷ Bộ lọc" (bấm lại / Xong → ẩn), 2 cột. Chọn là lọc ngay.
+// MobileSearchBar (ô tìm + nút Lọc + chip đang lọc) còn dùng ở Board của space trên điện thoại (space-board-mobile.tsx).
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40";
 const BAR_BTN = cn(
   "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium hover:bg-os-page",
   FOCUS,
 );
-
-const CHIP_LABEL_KEY: Record<MobileChip, string> = {
-  today: "chipHomNay",
-  overdue: "chipTreHan",
-  approvals: "chipChoDuyet",
-  all: "chipTatCa",
-  focus: "chipFocus",
-  ai: "chipAi",
-};
-
-/** Hàng chip nhanh (cuộn ngang khi chật). `counts[chip]` null = đang tải. */
-export function MobileChipBar({
-  chips,
-  value,
-  counts,
-  onChange,
-}: {
-  chips: readonly MobileChip[];
-  value: MobileChip;
-  counts: Readonly<Record<MobileChip, number | null>>;
-  onChange: (chip: MobileChip) => void;
-}) {
-  const t = useTranslations("components.myTasks.myTasksMobile");
-  // OGS-290: hàng chip tràn → bóng mờ ở lề phải báo còn chip phía sau (ẩn khi đã vuốt tới cuối / không tràn); cuối hàng chừa 1 khoảng
-  // rộng hơn bóng mờ để chip cuối ("Tất cả") hiện trọn khi vuốt tới. Lịch > tab Việc dùng chung hàng chip này.
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState(false);
-  const measure = useCallback(() => {
-    const el = scrollRef.current;
-    if (el) setMore(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
-  }, []);
-  useEffect(() => {
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [measure, chips, counts]);
-  // OGS-310: chip đang chọn nằm ngoài khung (vd mở lại ở chip Tập trung — ngoài màn 375px) → cuộn ngang hàng chip cho thấy chip đó
-  // (chỉ cuộn hàng chip, không cuộn trang).
-  useEffect(() => {
-    const el = scrollRef.current;
-    const btn = el?.querySelector<HTMLElement>(`[data-my-tasks-chip="${value}"]`);
-    if (!el || !btn) return;
-    const left = btn.offsetLeft - el.offsetLeft;
-    const right = left + btn.offsetWidth;
-    const fade = 40;
-    if (left < el.scrollLeft) el.scrollTo({ left: Math.max(0, left - 8) });
-    else if (right > el.scrollLeft + el.clientWidth - fade) el.scrollTo({ left: right - el.clientWidth + fade });
-  }, [value, chips]);
-  return (
-    <div className="relative">
-    <div ref={scrollRef} onScroll={measure} role="group" aria-label={t("nhomChip")} className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-my-tasks-chips>
-      {chips.map((chip) => {
-        const on = chip === value;
-        const count = counts[chip];
-        const label = t(CHIP_LABEL_KEY[chip]);
-        const alert = chip === "overdue" && !!count && !on;
-        return (
-          <button
-            key={chip}
-            type="button"
-            aria-pressed={on}
-            aria-label={count === null ? label : t("chipAria", { label, count })}
-            onClick={() => onChange(chip)}
-            data-my-tasks-chip={chip}
-            className={cn(
-              "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border pl-3 pr-1.5 text-[13px] font-medium transition-colors",
-              FOCUS,
-              on ? "border-os-primary bg-os-primary text-white" : "border-os-line bg-os-surface text-os-ink hover:bg-os-page",
-            )}
-          >
-            {label}
-            <span
-              aria-hidden
-              className={cn(
-                "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[12px] font-semibold tabular-nums",
-                on ? "bg-white/20 text-white" : alert ? "bg-red-50 text-red-600" : "bg-os-page text-os-muted",
-              )}
-            >
-              {count ?? "…"}
-            </span>
-          </button>
-        );
-      })}
-      <span aria-hidden className="w-10 shrink-0" data-my-tasks-chips-end />
-    </div>
-    <span
-      aria-hidden
-      className={cn(
-        "pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-os-page to-transparent transition-opacity",
-        more ? "opacity-100" : "opacity-0",
-      )}
-      data-my-tasks-chips-fade={more ? "" : undefined}
-    />
-    </div>
-  );
-}
 
 export interface MobileFilterChip {
   key: string;
@@ -204,119 +106,83 @@ export function MobileSearchBar({
   );
 }
 
-/** 1 khối của tấm Lọc (nhãn nhỏ + nội dung) — màn khác dùng để thêm khối riêng (vd Lịch > Việc: Năm · Tháng, PIC). */
-export function MobileFilterSection({ label, labelId, children }: { label: string; labelId?: string; children: ReactNode }) {
+/** Nút "☷ Bộ lọc" (điện thoại): mở / đóng khối lọc. `count` = số mục đang khác mặc định (0 → không hiện số). */
+export function WorkFilterToggle({ open, count, controls, onToggle }: { open: boolean; count: number; controls: string; onToggle: () => void }) {
+  const t = useTranslations("components.myTasks.workV3");
+  const active = count > 0;
   return (
-    <section className="space-y-1.5 py-3 first:pt-1">
-      <h3 id={labelId} className="text-[12px] font-medium text-os-muted">
-        {label}
-      </h3>
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={controls}
+      aria-label={active ? `${t("boLoc")} (${count})` : t("boLoc")}
+      onClick={onToggle}
+      className={cn(
+        "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold transition-colors",
+        FOCUS,
+        open || active ? "border-os-primary bg-os-soft text-os-primary" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+      )}
+      data-work-filter-toggle={open ? "open" : "closed"}
+    >
+      <span aria-hidden>☷</span>
+      {t("boLoc")}
+      {active && (
+        <span aria-hidden className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-os-primary px-1.5 text-[11px] font-semibold tabular-nums text-white" data-work-filter-count>
+          {count}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** 1 ô của khối lọc (nhãn nhỏ + điều khiển). `wide` = chiếm cả 2 cột (nút chọn nhiều lựa chọn). */
+export function WorkFilterCell({ label, wide = false, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <section className={cn("min-w-0 space-y-1.5", wide && "col-span-2")}>
+      <h3 className="text-[12px] font-medium text-slate-500">{label}</h3>
       {children}
     </section>
   );
 }
 
-/**
- * Tấm Lọc kéo lên. Các khối Phạm vi / Người – AI / Ưu tiên + Không gian do màn cha dựng (dùng lại control đang có). OGS-280: Lịch > Việc
- * dùng chung tấm này — khối riêng của màn cha đưa vào `children` (nằm ngay sau Phạm vi); Người – AI / Dự án / Ưu tiên + Không gian bỏ trống
- * thì không hiện.
- */
-export function MobileFilterSheet({
+/** Khối lọc ẩn / hiện (2 cột) + Đặt lại / Xong. Các ô do màn cha dựng (dùng lại điều khiển sẵn có). */
+export function WorkFilterBlock({
+  id,
   onClose,
-  onClear,
-  canClear,
-  scope,
+  onReset,
+  canReset,
   children,
-  kind,
-  kindLabel,
-  facets,
-  projects,
-  project = null,
-  onProject,
-  status,
-  onStatus,
 }: {
+  id: string;
   onClose: () => void;
-  onClear: () => void;
-  canClear: boolean;
-  /** Mine / Team / Công ty (null = tài khoản chỉ có "Của tôi"). */
-  scope: ReactNode;
-  /** Khối riêng của màn cha (MobileFilterSection), sau Phạm vi. */
-  children?: ReactNode;
-  /** Người / Agent AI / Tất cả (null / bỏ trống = không hiện bộ chuyển). */
-  kind?: ReactNode;
-  /** OGS-315: tên khối của `kind` (Việc của tôi: "Việc Dev/Agent"). Thiếu = "Người làm". */
-  kindLabel?: string;
-  /** Ưu tiên P0–P2 + Không gian (bỏ trống = không hiện). */
-  facets?: ReactNode;
-  /** Ô Dự án (bỏ trống = không hiện). */
-  projects?: readonly { id: string; name: string }[];
-  project?: string | null;
-  onProject?: (project: string | null) => void;
-  status: MobileStatus;
-  onStatus: (status: MobileStatus) => void;
+  onReset: () => void;
+  canReset: boolean;
+  children: ReactNode;
 }) {
-  const t = useTranslations("components.myTasks.myTasksMobile");
+  const t = useTranslations("components.myTasks.workV3");
   const tFilter = useTranslations("components.myTasks.myWorkFilter");
-  const projectId = useId();
-  const statusId = useId();
   return (
-    <MobileSheet title={t("boLoc")} onClose={onClose}>
-      <div className="divide-y divide-os-line-soft" data-my-tasks-filter-sheet>
-        {scope && <MobileFilterSection label={t("phamVi")}>{scope}</MobileFilterSection>}
-        {children}
-        {kind && <MobileFilterSection label={kindLabel ?? t("nguoiLam")}>{kind}</MobileFilterSection>}
-        {projects && onProject && (
-          <MobileFilterSection label={t("duAn")}>
-            <CustomSelect
-              id={projectId}
-              size="md"
-              value={project ?? ""}
-              onChange={(v) => onProject(v || null)}
-              options={[{ value: "", label: t("moiDuAn") }, ...projects.map((p) => ({ value: p.id, label: p.name }))]}
-              aria-label={t("duAn")}
-              fullWidth
-            />
-          </MobileFilterSection>
-        )}
-        {facets && <MobileFilterSection label={t("uuTienKhongGian")}>{facets}</MobileFilterSection>}
-        <MobileFilterSection label={t("trangThai")} labelId={statusId}>
-          <div role="radiogroup" aria-labelledby={statusId} className="grid grid-cols-2 gap-1.5" data-my-tasks-status>
-            {MOBILE_STATUSES.map((s) => {
-              const on = s === status;
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => onStatus(s)}
-                  data-value={s}
-                  className={cn(
-                    "inline-flex h-10 items-center justify-center rounded-lg border px-2 text-[13px] font-medium transition-colors",
-                    FOCUS,
-                    on ? "border-os-primary bg-os-soft text-os-primary" : "border-os-line bg-os-surface text-os-ink hover:bg-os-page",
-                  )}
-                >
-                  {t(`status.${s}`)}
-                </button>
-              );
-            })}
-          </div>
-        </MobileFilterSection>
-      </div>
-      <div className="mt-3 flex gap-2">
-        <button type="button" onClick={onClear} disabled={!canClear} className={cn(BAR_BTN, "h-11 flex-1 justify-center border-os-line bg-os-surface text-os-ink disabled:opacity-50")} data-my-tasks-clear-filters>
+    <div id={id} role="group" aria-label={t("boLoc")} className="rounded-xl border border-slate-200 bg-white p-3" data-work-filters>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-3">{children}</div>
+      <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
+        <button
+          type="button"
+          onClick={onReset}
+          disabled={!canReset}
+          className={cn(BAR_BTN, "h-11 flex-1 justify-center border-slate-200 bg-white text-slate-700 disabled:opacity-50")}
+          data-work-filters-reset
+        >
           {tFilter("datLaiBoLoc")}
         </button>
         <button
           type="button"
           onClick={onClose}
           className={cn("inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-os-primary px-3 text-[14px] font-semibold text-white hover:bg-os-primary-hover", FOCUS)}
+          data-work-filters-close
         >
-          {t("xong")}
+          {tFilter("xong")}
         </button>
       </div>
-    </MobileSheet>
+    </div>
   );
 }

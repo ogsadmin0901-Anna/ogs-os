@@ -20,6 +20,8 @@ import {
   isPlanPriorityOn,
   togglePlanPriority,
   planLoadOf,
+  hasLegacyFocusPrefs,
+  isMyWorkView,
   planRange,
   planRangeShortTitle,
   planProgress,
@@ -501,26 +503,16 @@ test("OGS-270: URL / API / lựa chọn đã lưu nhận ô cancelled + archived
   assert.equal(dto.counts.archived, 1);
 });
 
-test("OGS-310: chế độ Focus — nhớ trên URL ?plan=focus + trình duyệt, tải Ngày của hôm nay ở phạm vi Của tôi", () => {
-  const written = writePlanParams(new URLSearchParams("view=tasks"), {
-    view: "focus",
-    date: "2026-12-10",
-    today: "2026-12-27",
-    filters: DEFAULT_PLAN_FILTERS,
-    scope: "team",
-  });
-  assert.equal(written.toString(), "view=tasks&plan=focus&scope=team", "Focus không ghi ngày");
-  assert.deepEqual(planStateFromParams((n) => written.get(n)), { view: "focus", scope: "team" });
-  assert.equal(parsePlanPrefs({ view: "focus" }, ["mine"]).view, "focus");
+test("OGS-351: bỏ chế độ Focus — link cũ ?plan=focus / lựa chọn Focus đã lưu về Ngày; điện thoại tải đúng chế độ như máy tính", () => {
+  assert.deepEqual(planStateFromParams((n) => new URLSearchParams("view=tasks&plan=focus&scope=team").get(n)), { view: "day", scope: "team" });
+  assert.equal(parsePlanPrefs({ view: "focus" }, ["mine"]).view, "day");
   assert.equal(parsePlanPrefs({ view: "focuz" }, ["mine"]).view, "day");
-  assert.equal(mergePlanState({ view: "focus" }, parsePlanPrefs({ view: "week" }, ["mine"]), ["mine"]).view, "focus");
-  // Focus không phải chế độ của GET /api/v1/tasks.
+  assert.equal(hasLegacyFocusPrefs({ view: "focus" }), true);
+  assert.equal(hasLegacyFocusPrefs({ view: "week" }), false);
+  assert.equal(hasLegacyFocusPrefs(null), false);
+  assert.equal(isMyWorkView("focus"), false);
   assert.deepEqual(parsePlanApiQuery({ view: "focus" }, "2026-12-27"), { error: "Tham số view không hợp lệ (day | week | month)" });
-  const base = { date: "2026-12-10", today: "2026-12-27", scope: "team" as const };
-  assert.deepEqual(planLoadOf({ ...base, view: "focus", mobile: false }), { scope: "mine", view: "day", from: "2026-12-27" });
-  assert.deepEqual(planLoadOf({ ...base, view: "focus", mobile: true }), { scope: "mine", view: "day", from: "2026-12-27" });
-  assert.deepEqual(planLoadOf({ ...base, view: "week", mobile: true }), { scope: "team", view: "day", from: "2026-12-27" });
-  assert.deepEqual(planLoadOf({ ...base, view: "week", mobile: false }), { scope: "team", view: "week", from: "2026-12-10" });
+  assert.deepEqual(planLoadOf({ date: "2026-12-10", scope: "team", view: "week" }), { scope: "team", view: "week", from: "2026-12-10" });
 });
 
 // ---------- OGS-311: Đang chờ ----------
