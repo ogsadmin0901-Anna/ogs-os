@@ -43,6 +43,8 @@ import { withAgentsForSpace } from "@/lib/system-users-server";
 import { getTranslations } from "next-intl/server";
 import { SpaceUnavailable } from "@/components/spaces/space-unavailable";
 import { findMovedProjectHref } from "@/lib/spaces/space-link-server";
+import { loadDeletedProjectNotice } from "@/lib/trash/trash-server";
+import { DeletedNoticeView } from "@/components/trash/deleted-notice";
 
 // Trang 1 dự án: đầu trang + tab (?tab= — EXC-1401): Tổng quan (What / Why — EXC-1827, Mục tiêu, Kế hoạch — Timeline (mặc định: Timeline
 // của space chỉ gồm epic của dự án + việc con) hoặc Danh sách (?view=list)) · Check-in · Learnings · Discovery. Quyền: action (layout
@@ -152,6 +154,11 @@ export default async function SpaceProjectPage({
 
   /** Không xem được dự án → câu báo / chuyển space (không phải 404); lỗi khác ném tiếp. */
   const unavailable = async (err: unknown) => {
+    // OGS-374: dự án đã xoá mềm — CEO V6.3 thấy dải "Đã xoá" + nút Khôi phục; người khác: trang báo chung như cũ.
+    if (err instanceof ActionError) {
+      const deleted = await loadDeletedProjectNotice(session, projectId);
+      if (deleted) return <DeletedNoticeView notice={deleted} />;
+    }
     // Dự án Riêng tư mà người xem không có tên (EXC-1788) → câu báo, không lộ tên / số liệu.
     if (err instanceof ActionError && err.message === PROJECT_PRIVATE_MESSAGE) {
       return <ProjectsNotice title={t("banChuaXemDuocDu")} message={await localizeServerError(PROJECT_PRIVATE_MESSAGE)} />;

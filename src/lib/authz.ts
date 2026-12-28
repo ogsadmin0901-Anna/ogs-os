@@ -26,6 +26,7 @@ import { SPACE_CONFIG_ADMIN_PERMISSION } from "@/lib/spaces/space-config-model";
 import { OWN_PERMISSION, resolveSpacePermission } from "@/lib/space-permissions";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { isCustomerReadOnly } from "@/lib/tasks/work-view-model";
+import { isCeoCallerOf } from "@/lib/ceo-power-model";
 import {
   assertCanEditWorkItem,
   loadVisibleWorkItem,
@@ -94,8 +95,19 @@ interface SpaceAccess {
   spaceId: string;
   spaceType: string;
   isAdmin: boolean;
-  /** Vai trò trong space; null = ADMIN không phải thành viên. */
+  /** Vai trò trong space; null = ADMIN / CEO V6.3 không phải thành viên. */
   membership: SpaceMembership | null;
+  /** OGS-374: người gọi là CEO V6.3 (người thật) — xem space + sửa / xoá Task, Project ở mọi space (ceo-power-model.ts). */
+  ceo?: boolean;
+}
+
+/**
+ * OGS-374: người gọi là CEO V6.3 bấm trên Web / app (vai CEO V6.3 — Admin không tự có; bot / agent / MCP không tính). Có quyền xem space +
+ * sửa / xoá Task, Project ở MỌI space (src/lib/ceo-power-model.ts). Đồng bộ (đọc từ session.user.workScope) — khôi phục / trang Đã xoá
+ * kiểm thêm cột v63_role ở src/lib/trash/trash-server.ts.
+ */
+export function isCeoCaller(session: AuthzSession): boolean {
+  return isCeoCallerOf({ aiCaller: isAiCaller(), role: session.user.role, scope: session.user.workScope });
 }
 
 /**
@@ -109,6 +121,15 @@ async function readableSpace(session: AuthzSession, spaceId: string): Promise<Sp
 }
 
 async function readableSpaceOf(session: AuthzSession, spaceId: string): Promise<SpaceAccess | null> {
+  const access = await readableSpaceByRole(session, spaceId);
+  if (!isCeoCaller(session)) return access;
+  if (access) return { ...access, ceo: true };
+  // OGS-374: CEO V6.3 vào được mọi space có thật (kể cả HR & FIN, không là thành viên) — chỉ với quyền CEO_SPACE_POWER_KEYS.
+  const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
+  return space ? { spaceId, spaceType: space.type, isAdmin: false, membership: null, ceo: true } : null;
+}
+
+async function readableSpaceByRole(session: AuthzSession, spaceId: string): Promise<SpaceAccess | null> {
   if (isSystemAdmin(session)) {
     const [space, membership] = await Promise.all([
       db.space.findUnique({ where: { id: spaceId }, select: { type: true } }),
@@ -142,6 +163,7 @@ function actorOf(session: AuthzSession, access: SpaceAccess): SpaceActor {
     membership: access.membership,
     // OGS-174: Finance chỉ đọc hồ sơ khách — mọi assertSpaceAccess(…, "customer.create" / edit / delete / import…) đều chặn.
     customerReadOnly: isCustomerReadOnly(session.user.workScope),
+    ceoPower: access.ceo === true,
   };
 }
 

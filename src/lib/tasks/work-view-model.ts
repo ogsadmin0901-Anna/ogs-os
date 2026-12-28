@@ -59,6 +59,11 @@ export type WorkViewScope =
       ownTeamId?: string | null;
       /** OGS-201: CEO không kèm vai Finance, không phải Admin → việc Không gian Finance chỉ xem / duyệt (isFinanceTaskReadOnly). */
       finTaskReadOnly?: boolean;
+      /**
+       * OGS-374: có vai CEO V6.3 (Admin không tự có) → xem / sửa / xoá Task, Project ở mọi space (src/lib/ceo-power-model.ts). Bot / agent /
+       * MCP bị loại ở nơi dùng (isCeoCaller).
+       */
+      ceo?: boolean;
     }
   | {
       kind: "limited";
@@ -99,7 +104,8 @@ export function workViewScopeOf(facts: ViewerFacts): WorkViewScope {
   const ownTeamId = facts.teamId ?? (isManager && facts.managedTeamIds.length === 1 ? facts.managedTeamIds[0] : null);
   if (groups.includes("ceo")) {
     const finTaskReadOnly = isFinanceTaskReadOnly({ isAdmin: facts.isAdmin, roleKeys: facts.roleKeys });
-    return finTaskReadOnly ? { kind: "all", ownTeamId, finTaskReadOnly } : { kind: "all", ownTeamId };
+    const scope: WorkViewScope = finTaskReadOnly ? { kind: "all", ownTeamId, finTaskReadOnly } : { kind: "all", ownTeamId };
+    return facts.roleKeys.some((k) => CEO_ROLE_KEYS.includes(k)) ? { ...scope, ceo: true } : scope;
   }
   const own = facts.teamId ? [facts.teamId] : [];
   const managed = isManager ? [...new Set([...facts.managedTeamIds, ...own])].sort() : [];

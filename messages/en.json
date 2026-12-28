@@ -790,7 +790,8 @@
       "hubMauQuyTrinh": "Templates & SOP",
       "hubDaoTaoThamKhao": "Training & Reference",
       "hubBanTinThiTruong": "Market Update",
-      "apMauViec": "Apply task template"
+      "apMauViec": "Apply task template",
+      "daXoa": "Deleted items"
     },
     "backButton": {
       "quayLai": "Back",
@@ -5777,7 +5778,7 @@
         "daXoaViec": "Deleted {title}",
         "chuaXoaDuoc": "Couldn't delete the task, please try again",
         "xoaViecHoi": "Delete {title}?",
-        "xoaViecMoTa": "The task will be deleted permanently and can't be restored. Its checklist is deleted too; child Stories / Tasks are kept and unlinked from it.",
+        "xoaViecMoTa": "The task will be hidden; the CEO can restore it. Its checklist items are hidden too; separate child tasks stay visible.",
         "xoaViecConMoTa": "The subtask will be deleted permanently and can't be restored.",
         "xoa": "Delete",
         "huy": "Cancel",
@@ -7362,9 +7363,9 @@
         "viecXong": "/{taskTotal} tasks done",
         "theoTask": "· {pct}% by task",
         "daXongViecCuaDu": "{pct}% of the project's tasks done",
-        "xoaDuAn": "Delete project “{name}”?",
-        "chiTieuVaMucTieu": "The project's targets and goal will be deleted. Epics and tasks stay unchanged in Backlog and Timeline.{value}",
-        "xoaDuAn2": "Delete project",
+        "xoaDuAn": "Delete {name}?",
+        "chiTieuVaMucTieu": "The project will be hidden; the CEO can restore it. Its epics and tasks stay visible.",
+        "xoaDuAn2": "Delete",
         "huy": "Cancel",
         "dangXoa": "Deleting…",
         "goNguoiThamGia": "Remove participant",
@@ -10913,12 +10914,6 @@
       "workItemActionsMenu": {
         "xoa": "Delete {value}?",
         "mucNay": "This item",
-        "cacWorkItemConNeu": "Child work items (if any)",
-        "epicSeBiXoaVinh": "Epic {name} will be deleted permanently along with its comments, attachments and history. {children} are NOT deleted — only removed from the epic.{po} This cannot be undone.",
-        "subtaskCuaNoCungBi": "Its {subtaskCount} subtasks are also deleted.",
-        "subtaskCuaNoNeuCo": "Its subtasks (if any) are also deleted.",
-        "workItemConKhongBi": " {childCount} child work items are not deleted — only unlinked.",
-        "seBiXoaVinhVien": "{name} will be deleted permanently along with its comments, attachments and history. {subtasks}{children} This cannot be undone.",
         "daXoa": "Deleted {value}",
         "khongXoaDuocVuiLong": "Couldn't delete, please try again",
         "xoa2": "Delete",
@@ -10932,7 +10927,9 @@
         "khongSaoChepDuocLien": "Couldn't copy the link",
         "saoChepLienKet": "Copy link",
         "thaoTacKhac": "More actions",
-        "leaveProjectNote": "Unapproved (or discarded) PO-suggested tasks become regular tasks and no longer await review. Tasks assigned to the Agent that haven't started will have their assignee cleared so the Agent doesn't run them — reassign them if you want them done."
+        "softDeleteNote": "The item will be hidden; the CEO can restore it.",
+        "subtasksHidden": " Its {subtaskCount} subtasks will be hidden too.",
+        "childrenStay": " {childCount} items under it stay visible and keep their link."
       },
       "workItemAgentGuide": {
         "vietChoAgentCachLam": "Tell the agent how to do this task: which repo to which repo, where to change things, where the data flows, what's easy to get wrong, how to check…",
@@ -13792,7 +13789,8 @@
       "congTy": {
         "system": "System",
         "roles": "Permissions by role",
-        "agents": "Agent Control"
+        "agents": "Agent Control",
+        "deleted": "Deleted items"
       }
     },
     "peopleHome": {
@@ -14685,6 +14683,37 @@
       "locChoNguoiKhac": "Waiting on others",
       "locChoNguoiKhacHint": "Show only tasks waiting on someone else",
       "chipChoNguoiKhac": "Waiting on others"
+    },
+    "trash": {
+      "daXoa": "Deleted",
+      "moTaTrang": "Deleted tasks and projects are hidden from every list and report. Restore one to bring back its code, history, comments and files.",
+      "tab": {
+        "task": "Task",
+        "project": "Project"
+      },
+      "cot": {
+        "ma": "Code",
+        "ten": "Name",
+        "space": "Space",
+        "nguoiXoa": "Deleted by",
+        "lucXoa": "Deleted at"
+      },
+      "trong": "Nothing has been deleted yet",
+      "khongRo": "Unknown",
+      "chiHienMoiNhat": "Showing the 500 most recently deleted items only.",
+      "khoiPhuc": "Restore",
+      "khoiPhucTitle": "Restore {value}?",
+      "khoiPhucTaskMoTa": "The task comes back with its code, history, comments, files and subtasks as before.",
+      "khoiPhucProjectMoTa": "The project comes back; its epics and tasks belong to it again as before.",
+      "huy": "Cancel",
+      "dangKhoiPhuc": "Restoring…",
+      "daKhoiPhuc": "Restored {value}",
+      "khongKhoiPhucDuoc": "Couldn't restore, please try again",
+      "daXoaBoi": "Deleted by {name} at {at}",
+      "space": "Space: {name}",
+      "taskAnMoTa": "This task is hidden from every list and report. Its code, history, comments and files are kept.",
+      "projectAnMoTa": "This project is hidden. Its epics and tasks still show as usual.",
+      "veTrangDaXoa": "Open the Deleted page"
     }
   },
   "hooks": {
@@ -15033,7 +15062,8 @@
         "myTeam": "My team",
         "createClient": "Create client",
         "createBrand": "Create brand",
-        "applyTemplate": "Apply task template"
+        "applyTemplate": "Apply task template",
+        "deleted": "Deleted items"
       }
     },
     "menu": {
@@ -15213,7 +15243,7 @@
       "GOAL_LOAD_ERROR": "Couldn't load the weekly goal, try again",
       "NO_DIRECTION": "No weekly direction yet",
       "UPLOAD_FAILED_MESSAGE": "Couldn't upload the file",
-      "BULK_DELETE_CONFIRM_DESCRIPTION": "Child tasks in the checklist will also be deleted. This cannot be undone.",
+      "BULK_DELETE_CONFIRM_DESCRIPTION": "The tasks will be hidden; the CEO can restore them. Child tasks in the checklist are hidden too.",
       "RISK_FLAG_FIELD_LABEL": "Risk flag",
       "RISK_FLAG_OFF_LABEL": "Flag as at risk",
       "RISK_FLAG_ON_LABEL": "At risk",
@@ -17456,6 +17486,9 @@
     "kanbanViecConTrangThai": "Subtasks only have To do, In progress, Done",
     "myWorkOrderSapXepSai": "Invalid sort option",
     "myWorkOrderDanhSachSai": "Invalid task list",
-    "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first"
+    "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first",
+    "trashChiCeo": "Only the V6.3 CEO can view Deleted items and restore them",
+    "trashKhongCo": "This item is not in Deleted items",
+    "trashKhoiPhucChaTruoc": "Restore the parent task first"
   }
 }
