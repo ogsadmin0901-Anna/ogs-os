@@ -2,7 +2,6 @@ import "server-only";
 import type { Prisma, WorkItemStatus } from "@prisma/client";
 import { ActionError } from "@/lib/action-error";
 import { db } from "@/lib/db";
-import { isSystemAdmin } from "@/lib/permissions";
 import { readableWorkItemWhere } from "@/lib/work-item-access";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { canUseCeoRadar } from "@/lib/ceo/ceo-access-server";
@@ -10,38 +9,43 @@ import { IN_DELIVERY } from "@/lib/intake";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { getAgentAssigneeIds } from "@/lib/work-kind/work-kind-server";
-import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import { currentAiState } from "@/lib/agent/pipeline";
 import { periodBounds } from "@/lib/ceo/ceo-ops-model";
+import { addDays, vnInstant } from "@/lib/calendar-time";
 import {
   CEO_TASKS_CAP,
+  CEO_DIMS,
+  CEO_NONE,
   CEO_TASKS_INTERNAL,
+  ceoClockOf,
+  ceoPeopleFacts,
   completionMark,
   currentWeekRange,
   dueInstant,
-  formatDueVn,
+  matchesCeoLink,
   performanceByPerson,
   periodInstantRange,
   splitPeriodSet,
   summarizeAgentCards,
-  summarizeCards,
-  tableSlice,
+  summarizeDelivery,
   taskCustomerId,
   type AgentTaskFact,
-  type CeoCustomerOption,
-  type CeoTaskFact,
-  type CeoTaskRowView,
+  type CeoDeliveryFact,
+  type CeoDim,
+  type CeoDueRange,
+  type CeoLinkFilter,
   type CeoTasksData,
   type CeoTasksQuery,
-  type CeoTasksTableView,
   type PersonPerformance,
   type StatusChange,
 } from "@/lib/ceo/ceo-tasks-model";
 
-export type { CeoCustomerOption, CeoTaskRowView, CeoTasksData, CeoTasksTableView };
+export type { CeoTasksData };
 
-// Tab "Tasks Performance" của Tổng quan CEO (OGS-191) — đọc DB rồi gọi luật thuần ceo-tasks-model.ts. Server-only, KHÔNG "use server".
+// Tab "Hiệu suất công việc" của Tổng quan CEO (OGS-191 → OGS-342) — đọc DB rồi gọi luật thuần ceo-tasks-model.ts. Server-only, KHÔNG
+// "use server". OGS-342: tab (loadCeoTasksData) và trang Công việc (loadCeoLinkIds — link "Lọc từ CEO") đọc CÙNG tập việc
+// (loadDeliveryFacts) rồi lọc bằng CÙNG hàm thuần (matchesCeoMetric / matchesCeoLink) → số trên tab = số việc mở ra.
 // Mọi truy vấn đi qua `db` (đã có lớp lọc Riêng tư của db.ts) + readableWorkItemWhere (quyền xem việc của người gọi). Không dùng
 // cached() hay client gốc không lọc, không thêm luật Riêng tư riêng (OGS-175 hoãn tới sau go live — bật lên thì số tự theo `db`).
 // Người gọi (trang / action) phải qua cổng quyền trước: trang /ceo và action (requireCeoTasksViewer) cùng dùng luật CEO Command Center
@@ -57,8 +61,8 @@ export async function requireCeoTasksViewer(): Promise<AuthSession> {
   return session;
 }
 
-const CUSTOMER_OPTION_CAP = 500;
 const ID_CHUNK = 1000;
+const OPEN_STATUSES: WorkItemStatus[] = ["TODO", "IN_PROGRESS", "IN_REVIEW", "BLOCKED"];
 
 const dbDate = (ymd: string): Date => new Date(`${ymd}T00:00:00.000Z`);
 
@@ -91,37 +95,20 @@ const NAMED = { select: { id: true, name: true } } as const;
 const PROJECT_OF = { select: { project: NAMED } } as const;
 const LINKED_CUSTOMER = { select: { customer: NAMED }, orderBy: { createdAt: "asc" }, take: 1 } as const;
 
+/** Việc của kỳ cho cảnh báo trễ hạn của tab AI (OGS-192 — loadMonthPeopleLateFacts). */
 const PERIOD_SELECT = {
   id: true,
-  title: true,
   status: true,
   deadline: true,
   deadlineAt: true,
   updatedAt: true,
-  taskCode: true,
-  taskNumber: true,
-  spaceId: true,
-  space: { select: { key: true } },
   assigneeId: true,
   assignee: NAMED,
-  reviewer: NAMED,
   customerId: true,
-  customer: NAMED,
   crmCustomerLinks: LINKED_CUSTOMER,
-  projectGroup: PROJECT_OF,
-  parent: { select: { projectGroup: PROJECT_OF } },
-  ...STAGE_SELECT,
 } satisfies Prisma.WorkItemSelect;
 
 type PeriodRow = Prisma.WorkItemGetPayload<{ select: typeof PERIOD_SELECT }>;
-
-/** Khách người xem được chọn ở ô Khách (Admin: mọi khách; người khác: khách ở space mình là thành viên, theo bảng quyền V6.3). */
-export async function loadCeoTasksCustomers(session: AuthSession): Promise<CeoCustomerOption[]> {
-  const where: Prisma.CrmCustomerWhereInput = isSystemAdmin(session)
-    ? {}
-    : { AND: [{ space: { members: { some: { userId: session.user.id } } } }, customerViewWhere(session.user.workScope)] };
-  return db.crmCustomer.findMany({ where, select: { id: true, name: true, code: true }, orderBy: { name: "asc" }, take: CUSTOMER_OPTION_CAP });
-}
 
 function chunks<T>(items: readonly T[], size = ID_CHUNK): T[][] {
   const out: T[][] = [];
@@ -149,37 +136,6 @@ async function statusChanges(ids: readonly string[]): Promise<Map<string, Status
 
 function warnCapped(kind: string, n: number) {
   if (n > CEO_TASKS_CAP) console.warn(`[ceo-tasks] ${kind} vượt trần ${CEO_TASKS_CAP} việc — chỉ dùng ${CEO_TASKS_CAP} dòng đầu`);
-}
-
-/** OGS-331: chỉ mã TASK-#### — chưa có thì "" (giao diện hiện tên việc), không KEY-n / id. */
-const codeOf = (r: PeriodRow): string => r.taskCode ?? "";
-const hrefOf = (r: PeriodRow): string | null => (r.spaceId ? `/spaces/${r.spaceId}/work-items/${r.id}` : null);
-
-function contextOf(r: PeriodRow): string | null {
-  const project = r.projectGroup?.project ?? r.parent?.projectGroup?.project ?? null;
-  const customer = r.customer ?? r.crmCustomerLinks[0]?.customer ?? null;
-  const parts = [project?.name, customer?.name].filter((s): s is string => !!s);
-  return parts.length > 0 ? parts.join(" · ") : null;
-}
-
-function rowView(r: PeriodRow & { due: Date | null }): CeoTaskRowView {
-  return {
-    id: r.id,
-    code: codeOf(r),
-    title: r.title,
-    href: hrefOf(r),
-    assigneeName: r.assignee?.name ?? null,
-    context: contextOf(r),
-    due: r.due ? formatDueVn(r.due, !!r.deadlineAt) : "",
-    status: r.status,
-    reviewerName: r.reviewer?.name ?? null,
-    stage: stageOfRow(r)?.key ?? null,
-  };
-}
-
-function tableView(rows: readonly (PeriodRow & CeoTaskFact)[]): CeoTasksTableView {
-  const slice = tableSlice(rows);
-  return { rows: slice.rows.map(rowView), total: slice.total };
 }
 
 /** Việc của kỳ (có hạn trong tháng, hoặc trong năm khi xem cả năm — OGS-240) người xem đọc được, đã thu hẹp theo Khách. */
@@ -250,26 +206,6 @@ async function loadAgentCardFacts(session: AuthSession, customer: string, agentI
   });
 }
 
-/**
- * Toàn bộ số liệu của tab theo bộ lọc. `now` = giờ tính Trễ hạn (chưa có mốc mà hiện tại > hạn) và tuần của "Đã phát hành tuần này".
- */
-export async function loadCeoTasksData(session: AuthSession, query: CeoTasksQuery, now: Date): Promise<CeoTasksData> {
-  const agentIdSet = await getAgentAssigneeIds();
-  const agentIds = [...agentIdSet];
-  const [rows, agentFacts] = await Promise.all([loadPeriodRows(session, query), loadAgentCardFacts(session, query.customer, agentIds, now)]);
-  const { people, agent } = await periodFacts(rows, query, agentIdSet);
-  const names = namesOf(people);
-
-  return {
-    cards: summarizeCards(people, now),
-    people: performanceByPerson(people, names, now),
-    mine: tableView(people.filter((r) => r.assigneeId === session.user.id)),
-    team: tableView(people),
-    agent: tableView(agent),
-    agentCards: summarizeAgentCards(agentFacts, query.customer, now),
-  };
-}
-
 /** Gắn hạn thật, khách, mốc hoàn thành cho việc của kỳ rồi tách việc Người / Agent (splitPeriodSet). */
 async function periodFacts(rows: readonly PeriodRow[], query: CeoTasksQuery, agentIdSet: ReadonlySet<string>) {
   const needMark = rows.filter((r) => r.status === "DONE" || r.status === "IN_REVIEW").map((r) => r.id);
@@ -289,7 +225,6 @@ function namesOf(people: readonly PeriodRow[]): Map<string, string> {
   return names;
 }
 
-const OPEN_STATUSES: WorkItemStatus[] = ["TODO", "IN_PROGRESS", "IN_REVIEW", "BLOCKED"];
 
 /**
  * OGS-192 (cảnh báo trễ hạn của tab AI-Powered Management): hiệu suất theo người của tháng — ĐÚNG tập việc + luật Trễ hạn của tab Tasks
@@ -312,4 +247,113 @@ export async function loadMonthPeopleLateFacts(
   });
   const openOf = new Map(open.map((o) => [o.assigneeId, o._count._all]));
   return perf.map((p) => ({ ...p, openCount: openOf.get(p.userId) ?? 0 }));
+}
+
+// ---------- OGS-342: Tab 5 theo mockup + link "Lọc từ CEO" của trang Công việc ----------
+
+const DELIVERY_SELECT = {
+  id: true,
+  status: true,
+  deadline: true,
+  deadlineAt: true,
+  updatedAt: true,
+  assigneeId: true,
+  assignee: NAMED,
+  customerId: true,
+  customer: NAMED,
+  crmCustomerLinks: LINKED_CUSTOMER,
+  projectGroup: PROJECT_OF,
+  parent: { select: { projectGroup: PROJECT_OF } },
+} satisfies Prisma.WorkItemSelect;
+
+/** Kỳ rỗng (không ngày nào lọt vào) — cho link không theo kỳ (Quá hạn / Blocked / Chờ duyệt / 7 ngày). */
+const NO_RANGE: CeoDueRange = { from: "9999-12-31", to: "0000-01-01" };
+
+/** Hạn trong kỳ ở DB (rộng — model quyết định theo hạn thật dueInstant). Kỳ rỗng → không điều kiện nào. */
+function dueInRangeWhere(range: CeoDueRange): Prisma.WorkItemWhereInput[] {
+  if (range.from > range.to) return [];
+  return [
+    { deadline: { gte: dbDate(range.from), lte: dbDate(range.to) } },
+    { deadlineAt: { gte: vnInstant(range.from, 0), lt: vnInstant(addDays(range.to, 1), 0) } },
+  ];
+}
+
+export interface CeoDeliveryLoad {
+  /** Phần Người (không Huỷ / Deal / Epic / Agent), đã gắn hạn thật, mốc xong, khách, dự án. */
+  people: CeoDeliveryFact[];
+  names: Record<CeoDim, Map<string, string>>;
+  capped: boolean;
+}
+
+/**
+ * Tập việc của Tab 5 (cũng là tập lọc của link sang trang Công việc): việc người xem đọc được (baseWhere) có hạn trong kỳ, HOẶC đang mở
+ * (Quá hạn / Blocked / Chờ duyệt / 7 ngày tính mọi hạn). Xếp theo hạn tăng dần, trần CEO_TASKS_CAP.
+ */
+export async function loadDeliveryFacts(session: AuthSession, range: CeoDueRange): Promise<CeoDeliveryLoad> {
+  const [agentIdSet, rows] = await Promise.all([
+    getAgentAssigneeIds(),
+    db.workItem.findMany({
+      where: { AND: [baseWhere(session), { OR: [...dueInRangeWhere(range), { status: { in: OPEN_STATUSES } }] }] },
+      select: DELIVERY_SELECT,
+      orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { id: "asc" }],
+      take: CEO_TASKS_CAP + 1,
+    }),
+  ]);
+  warnCapped("việc của Hiệu suất công việc", rows.length);
+  const used = rows.slice(0, CEO_TASKS_CAP);
+  // Mốc xong chỉ cần cho việc Hoàn thành (Đúng hạn / Trễ).
+  const doneIds = used.filter((r) => r.status === "DONE").map((r) => r.id);
+  const changes = doneIds.length > 0 ? await statusChanges(doneIds) : new Map<string, StatusChange[]>();
+  const names: CeoDeliveryLoad["names"] = { pic: new Map(), client: new Map(), project: new Map() };
+  const facts: CeoDeliveryFact[] = used.map((r) => {
+    const customer = r.customer ?? r.crmCustomerLinks[0]?.customer ?? null;
+    const project = r.projectGroup?.project ?? r.parent?.projectGroup?.project ?? null;
+    if (r.assignee) names.pic.set(r.assignee.id, r.assignee.name);
+    if (customer) names.client.set(customer.id, customer.name);
+    if (project) names.project.set(project.id, project.name);
+    return {
+      id: r.id,
+      status: r.status,
+      assigneeId: r.assigneeId,
+      due: dueInstant(r),
+      mark: completionMark(r.status, changes.get(r.id) ?? [], r.updatedAt),
+      customerId: taskCustomerId({ customerId: r.customerId, linkedCustomerIds: r.crmCustomerLinks.map((l) => l.customer.id) }),
+      projectId: project?.id ?? null,
+    };
+  });
+  return { people: ceoPeopleFacts(facts, agentIdSet), names, capped: rows.length > CEO_TASKS_CAP };
+}
+
+/**
+ * Số liệu Tab 5 của kỳ `range`: KPI, Delivery / bảng theo PIC · Khách · Dự án, Điểm nghẽn (phần Người) + 4 thẻ Agent (số hiện tại).
+ * `now` = giờ tính Quá hạn / 7 ngày tới và tuần của "Đã phát hành tuần này".
+ */
+export async function loadCeoTasksData(session: AuthSession, range: CeoDueRange, now: Date): Promise<CeoTasksData> {
+  const agentIds = [...(await getAgentAssigneeIds())];
+  const [load, agentFacts] = await Promise.all([loadDeliveryFacts(session, range), loadAgentCardFacts(session, "", agentIds, now)]);
+  return {
+    range,
+    summary: summarizeDelivery(load.people, range, ceoClockOf(now), load.names),
+    agentCards: summarizeAgentCards(agentFacts, "", now),
+    capped: load.capped,
+  };
+}
+
+/**
+ * Link "Lọc từ CEO" của trang Công việc: id các việc (phần Người) khớp bộ lọc — CÙNG tập việc + CÙNG hàm lọc với số trên tab. Xếp hạn
+ * tăng dần; kèm tên PIC / Khách / Dự án đang lọc (cho chip). Người gọi là trang Công việc (trang đó áp tiếp quyền xem của chính nó).
+ */
+export async function loadCeoLinkIds(
+  session: AuthSession,
+  filter: CeoLinkFilter,
+  now: Date,
+): Promise<{ ids: string[]; names: Partial<Record<CeoDim, string | null>>; capped: boolean }> {
+  const load = await loadDeliveryFacts(session, filter.range ?? NO_RANGE);
+  const clock = ceoClockOf(now);
+  const names: Partial<Record<CeoDim, string | null>> = {};
+  for (const dim of CEO_DIMS) {
+    const key = filter[dim];
+    if (key !== null) names[dim] = key === CEO_NONE ? null : (load.names[dim].get(key) ?? null);
+  }
+  return { ids: load.people.filter((f) => matchesCeoLink(f, filter, clock)).map((f) => f.id), names, capped: load.capped };
 }

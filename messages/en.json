@@ -1400,71 +1400,148 @@
         "breadcrumb": "Breadcrumb"
       },
       "ceoTasks": {
-        "subtitle": "Completion and overdue rates by person and by client; your tasks, your team's and the Agents'.",
-        "dangTai": "Loading task numbers…",
-        "empty": "No tasks in this period",
-        "filter": {
-          "thangNay": "This month",
-          "khach": "Client",
-          "tatCa": "All",
-          "noiBo": "Internal",
-          "khongTimThayKhach": "No client found",
-          "dangTai": "Loading…"
+        "subtitle": "On-time, completed, overdue and bottlenecks for people's tasks; Agent tasks counted separately.",
+        "dangTai": "Loading task figures…",
+        "empty": "No tasks due in this period",
+        "pct": "{pct}%",
+        "capped": "Too many tasks — only the first 5,000 are counted, figures may be incomplete.",
+        "openDetail": "Open details in Tasks",
+        "hero": {
+          "eyebrow": "CEO overview · Delivery Performance",
+          "title": "Task performance",
+          "desc": "Delivery progress by PIC, quality and workload.",
+          "period": "Reporting period",
+          "refresh": "Refresh"
         },
-        "cards": {
-          "tongSoViec": "Total tasks",
-          "tongHint": "Tasks due in this period, excluding Agent tasks",
-          "daHoanThanh": "Completed",
-          "treHan": "Overdue",
-          "dungHan": "On time",
-          "pctHoanThanh": "{pct}% completed",
-          "pctTreHan": "{pct}% overdue",
-          "pctDungHan": "{pct}% of completed tasks",
-          "chuaCo": "Not available"
+        "banner": {
+          "eyebrow": "Delivery pulse",
+          "title": "{pct}% on time among completed tasks",
+          "none": "No completed tasks in this period",
+          "desc": "People and Agent tasks are separated. Only real tasks due in the period; cancelled tasks excluded."
         },
-        "people": {
-          "title": "Performance by person",
-          "subtitle": "Sorted by total tasks, highest first",
-          "legendDone": "Completed",
-          "legendLate": "Overdue",
-          "tong": "Total {count}",
-          "barLabel": "{name} — {label}: {count}"
+        "kpi": {
+          "due": "Tasks due",
+          "dueHint": "By task due date",
+          "done": "Completed",
+          "doneHint": "{pct}% of tasks due",
+          "doneHintNone": "No tasks due yet",
+          "onTime": "On time",
+          "onTimeHint": "{done} / {total} tasks done",
+          "overdue": "Overdue open",
+          "overdueHint": "Handle in Tasks",
+          "none": "—",
+          "openAria": "{label}: {value} — open the list in Tasks"
         },
-        "tables": {
-          "mine": "My tasks",
-          "team": "Team tasks",
-          "agent": "Agent tasks",
-          "moTrongCongViec": "Open in Tasks",
-          "shown": "Showing {shown}/{total} tasks — see all in Tasks"
+        "delivery": {
+          "title": {
+            "pic": "Delivery by PIC",
+            "client": "Delivery by Client",
+            "project": "Delivery by Project"
+          },
+          "sub": "On-time / late / overdue open",
+          "dims": {
+            "pic": "PIC",
+            "client": "Client",
+            "project": "Project"
+          },
+          "dimsAria": "Show Delivery by",
+          "legend": {
+            "ontime": "Done on-time",
+            "late": "Done late",
+            "overdue": "Overdue open"
+          },
+          "more": "and {count} more",
+          "chartAria": "Stacked bar chart of Delivery by {dim}",
+          "hint": "Click a bar segment to open the list in Tasks."
         },
-        "cols": {
-          "ma": "Code",
-          "viec": "Task",
-          "nguoiPhuTrach": "Owner",
-          "nguCanh": "Context",
-          "hanVn": "Due (VN time)",
-          "trangThai": "Status",
-          "nguoiDuyet": "Reviewer",
-          "agent": "Agent",
-          "giaiDoan": "Stage"
+        "names": {
+          "pic": "Unassigned",
+          "client": "No client",
+          "project": "No project",
+          "unknown": "(unknown name)"
         },
-        "agentCards": {
-          "subtitle": "The 4 cards show current numbers and ignore the Month filter; the table follows Month and Client",
+        "bottleneck": {
+          "title": "Bottlenecks",
+          "sub": "Awaiting review, blockers and 7-day load",
+          "review": "Awaiting approval",
+          "blocked": "Blocked",
+          "next7": "Due in 7 days",
+          "source": "Central inbox, without copying the whole task list."
+        },
+        "table": {
+          "title": "Performance by PIC",
+          "sub": "One row / PIC · source Tasks",
+          "source": "Data source",
+          "cols": {
+            "pic": "PIC",
+            "due": "Due",
+            "ontime": "Done on-time",
+            "late": "Done late",
+            "overdue": "Overdue open",
+            "next7": "7-day load",
+            "onTimePct": "On-time %"
+          },
+          "cellAria": "{name} — {col}: {count}, open the list in Tasks"
+        },
+        "sourceDefs": {
+          "due": {
+            "term": "Tasks due",
+            "def": "Tasks with a due date in the reporting period (Vietnam time)."
+          },
+          "done": {
+            "term": "Completed",
+            "def": "Among tasks due, those marked Done."
+          },
+          "ontime": {
+            "term": "Done on-time",
+            "def": "Done tasks whose completion mark (submitted for review, otherwise done) is not later than the due date."
+          },
+          "late": {
+            "term": "Done late",
+            "def": "Done tasks whose completion mark is later than the due date."
+          },
+          "onTime": {
+            "term": "On time",
+            "def": "Done on-time / Completed; shows «—» when nothing is completed."
+          },
+          "overdue": {
+            "term": "Overdue open",
+            "def": "Unfinished tasks past their due date — any due date, not only in the period."
+          },
+          "blocked": {
+            "term": "Blocked",
+            "def": "Tasks currently in Blocked status."
+          },
+          "review": {
+            "term": "Awaiting review",
+            "def": "Tasks currently in Review status."
+          },
+          "next7": {
+            "term": "7-day load",
+            "def": "Open tasks due from today to the 7th day; overdue tasks excluded."
+          },
+          "pic": {
+            "term": "PIC",
+            "def": "The task's main assignee; unassigned tasks are grouped as «Unassigned»."
+          },
+          "scope": {
+            "term": "Scope",
+            "def": "Only people's tasks in delivery; Cancelled, Deal and Epic excluded; Agent tasks counted in the Agent block."
+          }
+        },
+        "agent": {
+          "title": "Agent tasks",
+          "sub": "Current figures, not by reporting period",
           "dangLam": "In progress",
-          "choKiem": "Being checked",
+          "choKiem": "Awaiting checks",
           "choDuyetCode": "Awaiting CEO code review",
-          "phatHanhTuanNay": "Released this week"
+          "phatHanhTuanNay": "Released this week",
+          "open": "Open in Tasks"
         },
         "error": {
-          "title": "Couldn't load task numbers",
-          "message": "Something went wrong while reading data. Click Retry to reload."
+          "title": "Could not load task figures",
+          "message": "Something went wrong reading data. Click Retry to reload."
         }
-      },
-      "period": {
-        "namLabel": "Year",
-        "thangLabel": "Month",
-        "thang": "{month}/{year}",
-        "caNam": "Whole year"
       },
       "ops": {
         "phuDeTab": "Actual cash from bank statements, receivables, budgets and items waiting for CEO approval for the selected period. View only.",
@@ -6189,6 +6266,35 @@
         "daChuyenViTri": "Moved to position {position}/{total}",
         "khongLuuThuTu": "Couldn't save the order, try again.",
         "khongLuuSapXep": "Couldn't save the sort option, try again."
+      },
+      "ceoLink": {
+        "loc": "Filtered from CEO",
+        "xoaLoc": "Clear filter",
+        "soViec": "{count} tasks",
+        "anBot": "({count} tasks you cannot open on this page)",
+        "vuotTran": "Too many tasks — figures may be incomplete.",
+        "khongRoTen": "(unknown name)",
+        "han": "Due {from} – {to}",
+        "metric": {
+          "due": "Tasks due",
+          "done": "Completed",
+          "ontime": "Done on-time",
+          "late": "Done late",
+          "overdue": "Overdue open",
+          "blocked": "Blocked",
+          "review": "Awaiting review",
+          "next7": "Due in 7 days"
+        },
+        "dim": {
+          "pic": "PIC: {name}",
+          "client": "Client: {name}",
+          "project": "Project: {name}"
+        },
+        "none": {
+          "pic": "Unassigned",
+          "client": "No client",
+          "project": "No project"
+        }
       }
     },
     "notifications": {

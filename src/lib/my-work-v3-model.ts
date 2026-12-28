@@ -153,7 +153,19 @@ export interface V3Result<E> {
 /** Áp kỳ + bộ lọc + ô tìm lên việc đã tải. */
 export function buildV3<E extends V3Entry>(
   entries: readonly E[],
-  opts: { view: PlanView; anchor: Ymd; now: Date; filters: Pick<PlanFilters, "priorities" | "workspace" | "waiting">; search?: string; card: V3CardFilter },
+  opts: {
+    view: PlanView;
+    anchor: Ymd;
+    now: Date;
+    filters: Pick<PlanFilters, "priorities" | "workspace" | "waiting">;
+    search?: string;
+    card: V3CardFilter;
+    /**
+     * OGS-342: danh sách đặt sẵn (link "Lọc từ CEO" — máy chủ đã chọn đúng việc bằng hàm lọc chung của Tab 5): KHÔNG theo kỳ đang xem,
+     * không bỏ việc đã lưu trữ — việc có hạn xếp vào ngày hạn, việc không có hạn vào khối "Chưa có ngày". Bộ lọc + ô tìm vẫn áp.
+     */
+    pinned?: boolean;
+  },
 ): V3Result<E> {
   const range = planRange(opts.view, opts.anchor);
   const today = vnYmd(opts.now);
@@ -162,6 +174,14 @@ export function buildV3<E extends V3Entry>(
   const noDate: E[] = [];
   const days = new Map<E, Ymd>();
   for (const e of entries) {
+    if (opts.pinned) {
+      if (!matchesPlanFacets(e, opts.filters) || !matchesV3Search(e, query)) continue;
+      if (e.deadline) {
+        days.set(e, e.deadline);
+        dated.push(e);
+      } else noDate.push(e);
+      continue;
+    }
     if (!isV3ListEntry(e) || !matchesPlanFacets(e, opts.filters) || !matchesV3Search(e, query)) continue;
     // OGS-349: việc không ngày (kể cả đã xong) chỉ ở khối "Chưa có ngày" — không xếp vào kỳ theo ngày đóng.
     if (hasNoDate(e)) {
