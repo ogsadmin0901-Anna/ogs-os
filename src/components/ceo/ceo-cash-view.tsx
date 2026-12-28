@@ -1,89 +1,140 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { KpiCard, MoneyText, SectionCard } from "@/components/os/os-ui";
+import { MoneyText } from "@/components/os/os-ui";
 import { cn } from "@/lib/utils";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
 import { fmtYmd } from "@/lib/ceo/ceo-ops-model";
-import type { CashTopRow } from "@/lib/ceo/ceo-cash-model";
+import { arapHref, type CashBalance, type CashPendingRow, type CashTopRow } from "@/lib/ceo/ceo-cash-model";
 import type { CashView } from "@/lib/ceo/ceo-cash-server";
+import { CeoPeriodBar } from "@/components/ceo/ceo-period-bar";
+import { CeoCashRefresh } from "@/components/ceo/ceo-cash-refresh";
+import { CASH_MOCK, FitMoney, MockBlockError, MockCard, MockEmpty, MockMissing, MockPill, MockStat, mockButton, mockRow, mockTable } from "@/components/ceo/ceo-cash-ui";
 
-// Phần mới của tab Dòng tiền & Công nợ (OGS-340) — HIỂN THỊ thuần (trang /ceo nạp dữ liệu): 6 KPI (gồm VAT) + dòng so với khối E Tab 1,
-// bảng Top 5 khoản cần thu / cần chi (bấm dòng → bản ghi gốc). 4 biểu đồ: ceo-cash-charts-panel.tsx. Mỗi khối: lỗi (nguồn null) → câu báo
-// lỗi; trống → "Chưa có dữ liệu". Không có nút sửa nào.
+// Tab Dòng tiền & Công nợ (OGS-340 → OGS-361 dựng lại theo mockup Anna 28/12) — phần HIỂN THỊ thuần (trang /ceo nạp dữ liệu). Thứ tự:
+// đầu tab (eyebrow + tiêu đề + dòng phụ; phải: Kỳ báo cáo + Làm mới) → banner Cash control (Dòng tiền thuần) → 4 thẻ số → [Cashflow theo
+// tháng | AR Aging] → [Ngân sách & dự báo | Chờ xử lý] → Công nợ theo khách → phần giữ của OS (lọc Trạng thái HĐ, 5 thẻ, Chờ CEO duyệt,
+// Top 5 cần chi). Tiền luôn đủ chữ số (số dài thì giảm cỡ chữ, không cắt, không rút gọn). Ô không có nguồn → «Chưa có dữ liệu», không ghi 0.
 
 type Tr = ReturnType<typeof useTranslations>;
 
 const money = (v: number, locale: BizLocale) => formatBizValue("VND", v, locale);
-const monthText = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`;
 
-function Missing({ text }: { text: string }) {
-  return <span className="text-[18px] font-medium text-os-muted">{text}</span>;
-}
+// ---------- Đầu tab ----------
 
-function BlockError({ t }: { t: Tr }) {
+/** Đầu tab (vẽ ngay, ngoài Suspense): eyebrow 13px #3b795e, tiêu đề 26–39px, dòng phụ 15px; bên phải chọn Kỳ báo cáo + Làm mới. */
+export function CeoCashHero({ period, today }: { period: string; today: string }) {
+  const t = useTranslations("components.ceo.cash.hero");
   return (
-    <p role="alert" data-screen-state="error" className="rounded-xl border border-os-line bg-os-surface px-4 py-6 text-center text-[13px] text-os-danger">
-      {t("loiKhoi")}
-    </p>
+    <section className="flex flex-wrap items-end justify-between gap-4 text-[#172b25]" data-ceo-cash-hero>
+      <div className="min-w-0">
+        <span className="text-[13px] font-[750] uppercase tracking-[1.2px] text-[#3b795e]">{t("eyebrow")}</span>
+        <h2 className="mt-1 text-[clamp(26px,4vw,39px)] font-semibold leading-[1.1] tracking-[-1.4px]">{t("tieuDe")}</h2>
+        <p className="mt-1.5 text-[15px] text-[#667a70]">{t("moTa")}</p>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <CeoPeriodBar value={period} today={today} linked label={t("kyBaoCao")} />
+        <CeoCashRefresh />
+      </div>
+    </section>
   );
 }
 
-/** 6 KPI: Tiền thực thu · Tiền thực chi · Dòng tiền thuần · Số dư tiền · Công nợ phải thu · Quá hạn. */
+// ---------- Banner ----------
+
+export function CeoCashBanner({ view, locale }: { view: CashView; locale: BizLocale }) {
+  const t = useTranslations("components.ceo.cash.banner");
+  const tc = useTranslations("components.ceo.cash");
+  const k = view.cash?.kpis ?? null;
+  return (
+    <section
+      className="@container flex items-center justify-between gap-6 rounded-[18px] bg-[linear-gradient(120deg,#1d4638,#315f45_60%,#6b8c54)] px-6 py-[22px] text-[#f5ffec] max-[700px]:flex-col max-[700px]:items-start max-[700px]:px-[18px]"
+      data-ceo-cash-banner
+    >
+      <div className="min-w-0">
+        <div className="text-[12px] font-semibold uppercase tracking-[1.2px] text-[#cee8a7]">{t("eyebrow")}</div>
+        <h2 className="mt-1 text-[24px] font-[650] leading-tight">
+          <span className="mr-2">{t("tieuDe")}</span>
+          {k ? (
+            <span className="inline-block max-w-full align-baseline" data-ceo-cash-net={k.net}>
+              <FitMoney value={money(k.net, locale)} max={24} min={16} />
+            </span>
+          ) : (
+            <span className="text-[18px] font-medium text-[#dceaca]">{tc("loiNgan")}</span>
+          )}
+        </h2>
+        <p className="mt-1.5 text-[14px] text-[#dceaca]">{t("moTa")}</p>
+      </div>
+      {/* Vòng tròn OGS trang trí của mockup — ẩn trên điện thoại. */}
+      <div className="relative flex h-[104px] w-[104px] shrink-0 items-center justify-center rounded-full border border-white/25 max-[700px]:hidden" aria-hidden>
+        <i className="absolute inset-3 rounded-full border border-white/20" />
+        <i className="absolute inset-7 rounded-full border border-white/15" />
+        <strong className="relative text-[15px] font-bold tracking-[0.14em]">OGS</strong>
+      </div>
+    </section>
+  );
+}
+
+// ---------- 4 thẻ số ----------
+
+function balanceSmall(b: CashBalance, t: Tr, tc: Tr, locale: BizLocale): ReactNode {
+  return b.kind === "value" ? (
+    <>
+      {t("kpi.soDuDauKy")} <MoneyText value={money(b.amount, locale)} />
+    </>
+  ) : (
+    <>
+      {t("kpi.soDuDauKy")} <span data-ceo-cash-opening-missing>{tc("chuaCoDuLieu")}</span>
+    </>
+  );
+}
+
+/** 4 thẻ số (lưới 4 cột, ≤1100px 2 cột) + 1 dòng chữ nhỏ: gồm VAT · Đã thu / Dự thu dịch vụ khớp khối E. */
 export function CeoCashKpis({ view, locale }: { view: CashView; locale: BizLocale }) {
   const t = useTranslations("components.ceo.cash");
   const k = view.cash?.kpis ?? null;
   const d = view.debt;
-  const err = <Missing text={t("loiNgan")} />;
+  const err = <MockMissing big>{t("loiNgan")}</MockMissing>;
   const balance = k?.balance;
   return (
     <section aria-label={t("kpi.aria")} className="space-y-2" data-ceo-cash-kpis>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[16px] font-semibold text-os-ink">{t("kpi.tieuDe")}</h2>
-        <span className="text-[12px] text-os-muted">{t("gomVat")}</span>
-      </div>
-      <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[900px]:grid-cols-3 min-[1280px]:grid-cols-6">
-        <KpiCard
+      <div className="grid grid-cols-2 gap-3 min-[1101px]:grid-cols-4">
+        <MockStat
           label={t("kpi.thucThu")}
           value={k ? money(k.inflow, locale) : err}
-          hint={k ? t("kpi.trongDoCoc", { amount: money(k.depositCollection, locale) }) : t("loiKhoi")}
+          small={k ? t("kpi.trongDoCoc", { amount: money(k.depositCollection, locale) }) : t("loiKhoi")}
+          attrs={{ "data-kpi": "inflow" }}
         />
-        <KpiCard label={t("kpi.thucChi")} value={k ? money(k.outflow, locale) : err} hint={k ? t("kpi.thucChiHint") : t("loiKhoi")} />
-        <KpiCard
-          label={t("kpi.thuan")}
-          value={k ? money(k.net, locale) : err}
-          danger={!!k && k.net < 0}
-          hint={k ? t("kpi.thuanHint") : t("loiKhoi")}
+        <MockStat
+          label={t("kpi.thucChi")}
+          value={k ? money(k.outflow, locale) : err}
+          small={k ? t("kpi.thucChiHint") : t("loiKhoi")}
+          attrs={{ "data-kpi": "outflow" }}
         />
-        <KpiCard
-          label={t("kpi.soDu")}
-          value={!balance ? err : balance.kind === "value" ? money(balance.amount, locale) : <Missing text={t("chuaCoDuLieu")} />}
-          hint={
-            !balance
-              ? t("loiKhoi")
-              : balance.month
-                ? t(balance.kind === "value" ? "kpi.soDuHint" : "kpi.soDuChuaNhap", { month: monthText(balance.month) })
-                : t("kpi.soDuKyChuaToi")
-          }
-        />
-        <KpiCard
+        <MockStat
           label={t("kpi.phaiThu")}
           value={d ? money(d.receivable, locale) : err}
-          hint={d ? t("kpi.denHomNay", { date: fmtYmd(d.asOf) }) : t("loiKhoi")}
+          color={d ? CASH_MOCK.receivable : undefined}
+          small={d ? t("kpi.quaHanNho", { amount: money(d.overdue, locale), count: d.overdueCount }) : t("loiKhoi")}
+          attrs={{ "data-kpi": "receivable" }}
         />
-        <KpiCard
-          label={t("kpi.quaHan")}
-          value={d ? money(d.overdue, locale) : err}
-          danger={!!d && d.overdue > 0}
-          hint={d ? t("kpi.quaHanHint", { count: d.overdueCount }) : t("loiKhoi")}
+        <MockStat
+          label={t("kpi.soDu")}
+          value={!balance ? err : balance.kind === "value" ? money(balance.amount, locale) : <MockMissing big>{t("chuaCoDuLieu")}</MockMissing>}
+          color={balance?.kind === "value" ? CASH_MOCK.balance : undefined}
+          small={k ? balanceSmall(k.opening, t, t, locale) : t("loiKhoi")}
+          attrs={{ "data-kpi": "balance" }}
         />
       </div>
-      <p className="text-[12px] text-os-muted" data-ceo-cash-service>
+      <p className="text-[12px] text-[#667a70]" data-ceo-cash-service>
+        {t("gomVat")}
+        {d ? ` · ${t("kpi.denHomNay", { date: fmtYmd(d.asOf) })}` : ""}
+        {" · "}
         {view.service ? (
           <>
-            {t("dichVu.nhan")} <MoneyText value={money(view.service.received, locale)} className="font-medium text-os-ink" /> · {t("dichVu.duThu")}{" "}
-            <MoneyText value={money(view.service.expected, locale)} className="font-medium text-os-ink" />. {t("dichVu.giaiThich")}
+            {t("dichVu.nhan")} <MoneyText value={money(view.service.received, locale)} className="font-medium text-[#172b25]" /> · {t("dichVu.duThu")}{" "}
+            <MoneyText value={money(view.service.expected, locale)} className="font-medium text-[#172b25]" />
           </>
         ) : (
           t("dichVu.loi")
@@ -93,27 +144,146 @@ export function CeoCashKpis({ view, locale }: { view: CashView; locale: BizLocal
   );
 }
 
-// ---------- Top 5 ----------
+// ---------- Chờ xử lý ----------
 
-function TopTable({ rows, empty, locale, t }: { rows: readonly CashTopRow[]; empty: string; locale: BizLocale; t: Tr }) {
-  if (rows.length === 0)
-    return (
-      <p data-screen-state="empty" className="py-6 text-center text-[13px] text-os-muted">
-        {empty}
-      </p>
+function pendingWhen(r: CashPendingRow, t: Tr): string {
+  if (r.tone === "overdue") return t("cho.quaHan", { days: r.days });
+  if (r.days === 0) return t("cho.homNay");
+  return t("cho.conNgay", { days: r.days, date: r.dueYmd ? fmtYmd(r.dueYmd) : "" });
+}
+
+export function CeoCashPending({ view, locale }: { view: CashView; locale: BizLocale }) {
+  const t = useTranslations("components.ceo.cash");
+  const d = view.debt;
+  let body: ReactNode;
+  if (!d) body = <MockBlockError text={t("loiKhoi")} />;
+  else if (d.pending.length === 0) body = <MockEmpty text={t("cho.trong")} />;
+  else
+    body = (
+      <ul className="divide-y divide-[#e8eee6]" data-ceo-cash-pending-list>
+        {d.pending.map((r) => (
+          <li key={`${r.kind}-${r.id}`} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0" data-pending={r.tone}>
+            <i
+              className="mt-[5px] h-[10px] w-[10px] shrink-0 rounded-full"
+              style={{ background: r.tone === "overdue" ? CASH_MOCK.red : CASH_MOCK.orange }}
+              aria-label={r.tone === "overdue" ? t("cho.chamDo") : t("cho.chamVang")}
+              role="img"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-[14px] font-semibold text-[#172b25]">
+                {t(`cho.loai.${r.kind}`)} {r.code}
+              </div>
+              <div className="text-[13px] text-[#667a70]">
+                <MoneyText value={money(r.amount, locale)} className="whitespace-nowrap font-medium text-[#172b25]" />
+                {" · "}
+                <span className={r.tone === "overdue" ? "text-[#a84839]" : undefined}>{pendingWhen(r, t)}</span>
+                {r.label ? <span className="break-words"> · {r.label}</span> : null}
+              </div>
+            </div>
+            <Link href={r.href} className={cn(mockButton, "h-7 px-2.5 text-[12px]")} aria-label={t("cho.xemAria", { code: r.code })}>
+              {t("cho.xem")}
+            </Link>
+          </li>
+        ))}
+      </ul>
     );
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[520px] border-collapse text-[13px]">
+    <MockCard id="ceo-cash-pending" title={t("cho.tieuDe")} sub={t("cho.phuDe")} attrs={{ "data-ceo-cash-pending": "" }}>
+      {body}
+    </MockCard>
+  );
+}
+
+// ---------- Công nợ theo khách ----------
+
+export function CeoCashClients({ view, locale }: { view: CashView; locale: BizLocale }) {
+  const t = useTranslations("components.ceo.cash");
+  const d = view.debt;
+  const c = d?.clients;
+  const cell = (href: string, children: ReactNode, className?: string, first?: boolean) => (
+    <td className={cn(mockTable.td, "p-0", className)}>
+      <Link href={href} className="block p-3" tabIndex={first ? undefined : -1} aria-hidden={first ? undefined : true}>
+        {children}
+      </Link>
+    </td>
+  );
+  let body: ReactNode;
+  if (!d || !c) body = <MockBlockError text={t("loiKhoi")} />;
+  else if (c.rows.length === 0) body = <MockEmpty text={t("chuaCoDuLieu")} />;
+  else
+    body = (
+      <div className="overflow-x-auto rounded-[10px] border border-[#e8eee6]">
+        <table className={cn(mockTable.table, "min-w-[640px]")} data-ceo-cash-clients-table={c.rows.length}>
+          <thead>
+            <tr>
+              <th scope="col" className={mockTable.th}>
+                {t("khach.cotKhach")}
+              </th>
+              <th scope="col" className={cn(mockTable.th, "text-right")}>
+                {t("khach.cotDaThu")}
+              </th>
+              <th scope="col" className={cn(mockTable.th, "text-right")}>
+                {t("khach.cotConPhaiThu")}
+              </th>
+              <th scope="col" className={cn(mockTable.th, "text-right")}>
+                {t("khach.cotQuaHan")}
+              </th>
+              <th scope="col" className={mockTable.th}>
+                {t("khach.cotTrangThai")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {c.rows.map((r) => (
+              <tr key={r.customerId} className={cn(mockTable.tr, "cursor-pointer")} data-client-debt={r.status}>
+                {cell(r.href, <span className="font-semibold">{r.name}</span>, "min-w-[180px]", true)}
+                {cell(r.href, r.received === null ? <MockMissing>{t("chuaCoDuLieu")}</MockMissing> : <MoneyText value={money(r.received, locale)} />, mockTable.num)}
+                {cell(r.href, <MoneyText value={money(r.receivable, locale)} className="font-semibold" />, mockTable.num)}
+                {cell(r.href, <MoneyText value={money(r.overdue, locale)} className={r.overdue > 0 ? "text-[#a84839]" : undefined} />, mockTable.num)}
+                {cell(r.href, <MockPill tone={r.status === "REVIEW" ? "review" : "watch"}>{t(`khach.trangThai.${r.status}`)}</MockPill>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  return (
+    <MockCard
+      id="ceo-cash-clients"
+      title={t("khach.tieuDe")}
+      sub={t("khach.phuDe")}
+      action={
+        <Link href={arapHref()} className={mockButton}>
+          {t("khach.nguon")}
+        </Link>
+      }
+      attrs={{ "data-ceo-cash-clients": "" }}
+    >
+      {body}
+      <p className="mt-3 text-[12px] text-[#667a70]">
+        {t("khach.ghiChu")}
+        {c && c.unassigned > 0 ? ` · ${t("khach.chuaGanKhach", { amount: money(c.unassigned, locale) })}` : ""}
+      </p>
+    </MockCard>
+  );
+}
+
+// ---------- Top 5 khoản cần chi (phần giữ của OS) ----------
+
+function TopTable({ rows, empty, locale, t }: { rows: readonly CashTopRow[]; empty: string; locale: BizLocale; t: Tr }) {
+  if (rows.length === 0) return <MockEmpty text={empty} />;
+  return (
+    <div className="overflow-x-auto rounded-[10px] border border-[#e8eee6]">
+      <table className={cn(mockTable.table, "min-w-[520px]")}>
         <thead>
-          <tr className="border-b border-os-line bg-os-soft text-left text-[12px] font-medium text-os-muted">
-            <th scope="col" className="px-3 py-2 font-medium">
+          <tr>
+            <th scope="col" className={mockTable.th}>
               {t("top.chungTu")}
             </th>
-            <th scope="col" className="px-3 py-2 font-medium">
+            <th scope="col" className={mockTable.th}>
               {t("top.han")}
             </th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">
+            <th scope="col" className={cn(mockTable.th, "text-right")}>
               {t("top.soTien")}
             </th>
           </tr>
@@ -122,16 +292,16 @@ function TopTable({ rows, empty, locale, t }: { rows: readonly CashTopRow[]; emp
           {rows.map((r) => {
             const main: ReactNode = (
               <>
-                <span className="block font-medium text-os-ink">
-                  <span className="mr-1.5 rounded border border-os-line px-1 py-px text-[10px] font-medium text-os-muted">{t(`top.loai.${r.kind}`)}</span>
+                <span className="block font-semibold">
+                  <span className="mr-1.5 rounded border border-[#dce5dc] px-1 py-px text-[10px] font-medium text-[#667a70]">{t(`top.loai.${r.kind}`)}</span>
                   {r.code}
                 </span>
-                {r.label && <span className="block truncate text-[12px] text-os-muted">{r.label}</span>}
+                {r.label && <span className="block break-words text-[12px] text-[#667a70]">{r.label}</span>}
               </>
             );
             return (
-              <tr key={`${r.kind}-${r.id}`} className="border-b border-os-line last:border-b-0 hover:bg-os-soft" data-ceo-cash-top-row={r.kind}>
-                <td className="max-w-[320px] px-3 py-2 align-top">
+              <tr key={`${r.kind}-${r.id}`} className={mockTable.tr} data-ceo-cash-top-row={r.kind}>
+                <td className={cn(mockTable.td, "max-w-[320px] align-top")}>
                   {r.href ? (
                     <Link href={r.href} className="block hover:underline" title={t("top.moGoc")}>
                       {main}
@@ -140,11 +310,11 @@ function TopTable({ rows, empty, locale, t }: { rows: readonly CashTopRow[]; emp
                     main
                   )}
                 </td>
-                <td className={cn("px-3 py-2 align-top whitespace-nowrap", r.overdue ? "font-medium text-os-danger" : "text-os-ink")}>
+                <td className={cn(mockTable.td, "whitespace-nowrap align-top", r.overdue ? "font-medium text-[#a84839]" : undefined)}>
                   {r.dueYmd ? fmtYmd(r.dueYmd) : t("top.chuaCoHan")}
                   {r.overdue ? ` · ${t("top.quaHanNgay", { days: r.daysOverdue })}` : ""}
                 </td>
-                <td className="px-3 py-2 text-right align-top font-medium text-os-ink">
+                <td className={cn(mockTable.td, mockTable.num, "align-top font-semibold")}>
                   <MoneyText value={money(r.amount, locale)} />
                 </td>
               </tr>
@@ -156,46 +326,42 @@ function TopTable({ rows, empty, locale, t }: { rows: readonly CashTopRow[]; emp
   );
 }
 
-/** Bảng Top 5 khoản cần thu + Top 5 khoản cần chi (có ít hơn 5 khoản → hiện đúng số đang có). */
-export function CeoCashTop({ view, locale }: { view: CashView; locale: BizLocale }) {
+/** Top 5 khoản cần chi (có ít hơn 5 khoản → hiện đúng số đang có). */
+export function CeoCashTopPay({ view, locale }: { view: CashView; locale: BizLocale }) {
   const t = useTranslations("components.ceo.cash");
   const d = view.debt;
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-ceo-cash-top>
-      <SectionCard id="ceo-cash-top-in" title={t("top.canThu")} subtitle={t("top.canThuPhuDe")} className="mb-0">
-        {d ? <TopTable rows={d.topCollect} empty={t("chuaCoDuLieu")} locale={locale} t={t} /> : <BlockError t={t} />}
-      </SectionCard>
-      <SectionCard id="ceo-cash-top-out" title={t("top.canChi")} subtitle={t("top.canChiPhuDe")} className="mb-0">
-        {d ? <TopTable rows={d.topPay} empty={t("chuaCoDuLieu")} locale={locale} t={t} /> : <BlockError t={t} />}
-      </SectionCard>
-    </div>
+    <MockCard id="ceo-cash-top-out" title={t("top.canChi")} sub={t("top.canChiPhuDe")} attrs={{ "data-ceo-cash-top": "" }}>
+      {d ? <TopTable rows={d.topPay} empty={t("chuaCoDuLieu")} locale={locale} t={t} /> : <MockBlockError text={t("loiKhoi")} />}
+    </MockCard>
   );
 }
 
-/** Đang tải (Suspense): khung 5 thẻ, 6 KPI, 4 biểu đồ, 2 bảng — không có số. */
+/** Đang tải (Suspense): khung đúng bố cục mới — banner, 4 thẻ, 2 hàng thẻ đôi, bảng theo khách, phần giữ của OS. Không có số. */
 export function CeoCashSkeleton({ label }: { label: string }) {
-  const box = "animate-pulse rounded-xl border border-os-line bg-os-soft";
+  const box = "animate-pulse rounded-[16px] border border-[#dce5dc] bg-[#f6f8f5]";
   return (
-    <div role="status" aria-busy="true" aria-label={label} className="space-y-5" data-screen-state="loading">
+    <div role="status" aria-busy="true" aria-label={label} className="space-y-[14px]" data-screen-state="loading">
       <span className="sr-only">{label}</span>
-      <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-5">
-        {Array.from({ length: 5 }, (_, i) => (
-          <div key={i} className={cn(box, "h-28")} />
-        ))}
-      </div>
-      <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[900px]:grid-cols-3 min-[1280px]:grid-cols-6">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className={cn(box, "h-28")} />
-        ))}
-      </div>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div className={cn(box, "h-[130px] rounded-[18px]")} />
+      <div className="grid grid-cols-2 gap-3 min-[1101px]:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className={cn(box, "h-80")} />
+          <div key={i} className={cn(box, "h-[110px] rounded-[14px]")} />
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {Array.from({ length: 2 }, (_, i) => (
-          <div key={i} className={cn(box, "h-56")} />
+      <div className={mockRow}>
+        <div className={cn(box, "h-80")} />
+        <div className={cn(box, "h-80")} />
+      </div>
+      <div className={mockRow}>
+        <div className={cn(box, "h-80")} />
+        <div className={cn(box, "h-80")} />
+      </div>
+      <div className={cn(box, "h-72")} />
+      <div className={cn(box, "h-16")} />
+      <div className="grid grid-cols-2 gap-3 min-[1180px]:grid-cols-5">
+        {Array.from({ length: 5 }, (_, i) => (
+          <div key={i} className={cn(box, "h-[110px] rounded-[14px]")} />
         ))}
       </div>
     </div>

@@ -16,6 +16,10 @@
 //  - Top 5 cần thu = hóa đơn chưa thu (dòng AR); cần chi = khoản chi chưa trả (dòng AP) + yêu cầu chi "Được chi" của các ngân sách trong kỳ.
 //    Quá hạn lên trước, rồi số tiền giảm dần.
 //  - Ngân sách duyệt so với Đã chi theo tháng: đúng các ngân sách của 2 thẻ Ngân sách / Đã chi (budgetsInScope), chia theo tháng của ngân sách.
+// OGS-361 (dựng lại giao diện theo mockup — chỉ GHÉP số từ cùng nguồn, không thêm cách tính tiền):
+//  - Số dư đầu kỳ = Closing sao kê của tháng liền trước tháng đầu kỳ (cùng luật Số dư tiền); chưa nhập → "Chưa có dữ liệu".
+//  - Công nợ theo khách = gom dòng AR theo khách của hóa đơn (luật khách khối E); Đã thu = Đã thu trong kỳ của khách ở khối E.
+//  - Chờ xử lý = dòng AR / AP quá hạn hoặc đến hạn trong 7 ngày tới, tối đa 6 dòng.
 
 import type { Ymd } from "@/lib/calendar-time";
 import { AGING_BUCKETS, type AgingBucket, type AgingRow, type AgingView } from "@/lib/finance/finance-formulas";
@@ -66,11 +70,31 @@ export interface CashKpis {
   outflow: number;
   net: number;
   balance: CashBalance;
+  /** OGS-361: Số dư đầu kỳ = số dư cuối tháng liền trước tháng đầu kỳ (cùng luật Số dư tiền). */
+  opening: CashBalance;
 }
+
+/** Tháng liền trước "YYYY-MM" ("2026-01" → "2025-12"). */
+export function prevMonth(month: string): string {
+  const y = Number(month.slice(0, 4));
+  const m = Number(month.slice(5, 7));
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+}
+
+/** Tháng của Số dư đầu kỳ (tháng liền trước tháng đầu kỳ); kỳ chưa có tháng nào → null. */
+export const openingMonthOf = (period: CashPeriodLike): string | null => (period.months.length ? prevMonth(period.months[0]) : null);
 
 /** Số dư cuối tháng cuối của kỳ; kỳ chưa có tháng nào (YTD năm chưa tới) hoặc tháng đó chưa nhập → missing. */
 export function cashBalanceOf(statements: readonly CashStatementFact[], period: CashPeriodLike): CashBalance {
   const month = period.months.length ? period.months[period.months.length - 1] : null;
+  if (!month) return { kind: "missing", month: null };
+  const row = statements.find((s) => s.month === month);
+  return row && row.closing !== null ? { kind: "value", month, amount: row.closing } : { kind: "missing", month };
+}
+
+/** OGS-361: Số dư đầu kỳ = Closing tháng liền trước tháng đầu kỳ; kỳ chưa bắt đầu hoặc tháng đó chưa nhập → missing (không phải 0). */
+export function openingBalanceOf(statements: readonly CashStatementFact[], period: CashPeriodLike): CashBalance {
+  const month = openingMonthOf(period);
   if (!month) return { kind: "missing", month: null };
   const row = statements.find((s) => s.month === month);
   return row && row.closing !== null ? { kind: "value", month, amount: row.closing } : { kind: "missing", month };
@@ -86,7 +110,14 @@ export function buildCashKpis(txns: readonly CashBankTxnFact[], statements: read
     outflow += txnOutflow(t);
     depositCollection += txnDepositCollection(t);
   }
-  return { inflow, depositCollection, outflow, net: inflow - outflow, balance: cashBalanceOf(statements, period) };
+  return {
+    inflow,
+    depositCollection,
+    outflow,
+    net: inflow - outflow,
+    balance: cashBalanceOf(statements, period),
+    opening: openingBalanceOf(statements, period),
+  };
 }
 
 export interface CashMonthPoint {
@@ -303,3 +334,153 @@ export function buildBudgetMonthly(budgets: readonly OpsBudgetFact[], months: re
 /** Khối có số để vẽ không (mọi điểm = 0 → "Chưa có dữ liệu"). */
 export const hasAnyValue = (points: readonly object[]): boolean =>
   points.some((p) => Object.values(p).some((v) => typeof v === "number" && v !== 0));
+
+// ---------- OGS-361: Công nợ theo khách · Chờ xử lý (ghép từ cùng dòng AR & AP — không thêm cách tính tiền) ----------
+
+/** Khách của 1 hóa đơn (đúng luật khách của khối E Tab 1). */
+export interface CashCustomerRef {
+  id: string;
+  name: string;
+}
+
+/** Trang AR & AP của Finance; `clientId` = dùng đúng tham số lọc Client sẵn có của Finance (?client=). */
+export function arapHref(clientId: string | null = null): string {
+  const q = new URLSearchParams({ tab: "arap" });
+  if (clientId) q.set("client", clientId);
+  return `/finance?${q.toString()}`;
+}
+
+export type CashClientStatus = "REVIEW" | "WATCH";
+
+export interface CashClientDebtRow {
+  customerId: string;
+  name: string;
+  /** Đã thu trong kỳ của khách ở khối E (khách không có dòng ở E → 0); null = khối E lỗi. */
+  received: number | null;
+  /** Tổng còn nợ của các hóa đơn của khách (tới hôm nay). */
+  receivable: number;
+  /** Phần quá hạn (mọi khoảng trừ "Chưa đến hạn"). */
+  overdue: number;
+  /** Có quá hạn → Cần rà; còn lại → Theo dõi. */
+  status: CashClientStatus;
+  href: string;
+}
+
+export interface CashClientDebt {
+  rows: CashClientDebtRow[];
+  /** Số khách đang còn nợ (trước khi lấy Top). */
+  customerCount: number;
+  /** Còn phải thu của hóa đơn chưa gắn khách (không vào bảng, ghi chú riêng). */
+  unassigned: number;
+}
+
+export const CLIENT_DEBT_LIMIT = 5;
+
+/**
+ * Gom dòng phải thu (AR Finance) theo khách: Còn phải thu = tổng còn nợ, Quá hạn = phần còn nợ của hóa đơn đã quá hạn. Lấy `limit` khách:
+ * khách có quá hạn trước, rồi Còn phải thu giảm dần (rồi theo tên). `received` = Đã thu trong kỳ theo khách của khối E (null = E lỗi).
+ */
+export function buildClientDebt(
+  ar: readonly AgingRow[],
+  customerOf: Readonly<Record<string, CashCustomerRef | null>>,
+  received: Readonly<Record<string, number>> | null,
+  limit = CLIENT_DEBT_LIMIT,
+): CashClientDebt {
+  const by = new Map<string, { name: string; receivable: number; overdue: number }>();
+  let unassigned = 0;
+  for (const r of ar) {
+    if (r.outstanding <= 0) continue;
+    const c = customerOf[r.id] ?? null;
+    if (!c) {
+      unassigned += r.outstanding;
+      continue;
+    }
+    const row = by.get(c.id) ?? { name: c.name, receivable: 0, overdue: 0 };
+    row.receivable += r.outstanding;
+    if (r.daysOverdue > 0) row.overdue += r.outstanding;
+    by.set(c.id, row);
+  }
+  const rows: CashClientDebtRow[] = [...by.entries()].map(([customerId, r]) => ({
+    customerId,
+    name: r.name,
+    received: received ? (received[customerId] ?? 0) : null,
+    receivable: r.receivable,
+    overdue: r.overdue,
+    status: r.overdue > 0 ? "REVIEW" : "WATCH",
+    href: arapHref(customerId),
+  }));
+  rows.sort(
+    (a, b) =>
+      Number(b.overdue > 0) - Number(a.overdue > 0) ||
+      b.receivable - a.receivable ||
+      a.name.localeCompare(b.name, "vi") ||
+      a.customerId.localeCompare(b.customerId),
+  );
+  return { rows: rows.slice(0, limit), customerCount: rows.length, unassigned };
+}
+
+export type CashPendingKind = "COLLECT" | "PAY";
+
+export interface CashPendingRow {
+  id: string;
+  kind: CashPendingKind;
+  code: string;
+  label: string | null;
+  amount: number;
+  dueYmd: Ymd | null;
+  /** overdue = đã quá hạn (chấm đỏ); soon = đến hạn trong `soonDays` ngày tới, kể cả hôm nay (chấm vàng). */
+  tone: "overdue" | "soon";
+  /** overdue → số ngày quá hạn; soon → số ngày còn tới hạn (0 = hôm nay). */
+  days: number;
+  href: string;
+}
+
+export const PENDING_LIMIT = 6;
+export const PENDING_SOON_DAYS = 7;
+
+/**
+ * Chờ xử lý: hóa đơn phải thu (AR) và khoản chi chưa trả (AP) đã quá hạn hoặc đến hạn trong `soonDays` ngày tới. Quá hạn lên trước (quá hạn
+ * lâu trước), rồi sắp hạn (hạn gần trước); cùng mức → số tiền lớn trước. Tối đa `limit` dòng. Link = bản ghi gốc như Top 5.
+ */
+export function buildPending(
+  ar: readonly AgingRow[],
+  ap: readonly AgingRow[],
+  contractOf: Readonly<Record<string, string | null>>,
+  limit = PENDING_LIMIT,
+  soonDays = PENDING_SOON_DAYS,
+): CashPendingRow[] {
+  const rows: CashPendingRow[] = [];
+  const add = (r: AgingRow, kind: CashPendingKind) => {
+    if (r.outstanding <= 0) return;
+    const overdue = r.daysOverdue > 0;
+    const soon = !overdue && r.daysLeft !== null && r.daysLeft >= 0 && r.daysLeft <= soonDays;
+    if (!overdue && !soon) return;
+    rows.push({
+      id: r.id,
+      kind,
+      code: r.code,
+      label: r.label,
+      amount: r.outstanding,
+      dueYmd: r.dueDate,
+      tone: overdue ? "overdue" : "soon",
+      days: overdue ? r.daysOverdue : (r.daysLeft ?? 0),
+      href: kind === "COLLECT" ? `/finance/invoices/${r.id}` : expenseHref(r.id, contractOf[r.id] ?? null),
+    });
+  };
+  for (const r of ar) add(r, "COLLECT");
+  for (const r of ap) add(r, "PAY");
+  rows.sort(
+    (a, b) =>
+      Number(b.tone === "overdue") - Number(a.tone === "overdue") ||
+      (a.tone === "overdue" ? b.days - a.days : a.days - b.days) ||
+      b.amount - a.amount ||
+      a.code.localeCompare(b.code) ||
+      a.id.localeCompare(b.id),
+  );
+  return rows.slice(0, limit);
+}
+
+/** Độ dài thanh ngang (0–1) theo mục lớn nhất; mọi mục = 0 → 0. */
+export function barRatio(value: number, max: number): number {
+  return max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+}

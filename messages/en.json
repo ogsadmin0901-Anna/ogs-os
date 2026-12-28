@@ -1457,7 +1457,7 @@
           "moiTrangThai": "All statuses",
           "xoaLoc": "Clear filter",
           "dangTai": "Loading…",
-          "phamVi": "Filters only the 5 cards and the budget chart"
+          "phamVi": "Filters only the 5 cards and the Approved spend / Spent bars in Budget & forecast"
         },
         "chuaCo": "Not available",
         "cardsAria": "5 money cards for the selected period — click a card to open its list",
@@ -2056,76 +2056,115 @@
         }
       },
       "cash": {
-        "gomVat": "Amounts include VAT",
+        "gomVat": "Amounts incl. VAT",
         "chuaCoDuLieu": "No data yet",
         "loiKhoi": "Could not load this block. Reload the page to try again.",
         "loiNgan": "Load error",
-        "kpi": {
-          "aria": "6 cash flow and receivable indicators",
+        "hero": {
+          "eyebrow": "CEO overview · Cash flow & receivables",
           "tieuDe": "Cash flow & receivables",
+          "moTa": "Money in, money out, receivables and items that need a decision.",
+          "kyBaoCao": "Reporting period",
+          "lamMoi": "Refresh"
+        },
+        "banner": {
+          "eyebrow": "Cash control",
+          "tieuDe": "Net cash flow this period",
+          "moTa": "Separates invoiced receivables, expected not-yet-invoiced income and deposits."
+        },
+        "kpi": {
+          "aria": "4 cash flow and receivable indicators",
           "thucThu": "Cash in",
           "trongDoCoc": "Of which deposits / collections on behalf: {amount}",
           "thucChi": "Cash out",
           "thucChiHint": "Outgoing bank transactions, incl. bank fees",
-          "thuan": "Net cash flow",
-          "thuanHint": "Cash in minus cash out",
-          "soDu": "Cash balance",
-          "soDuHint": "Month-end balance for {month} entered by Finance",
-          "soDuChuaNhap": "Finance has not entered the month-end balance for {month}",
-          "soDuKyChuaToi": "Period has not started",
           "phaiThu": "Accounts receivable",
-          "denHomNay": "From Finance AR & AP, as of {date}",
-          "quaHan": "Overdue",
-          "quaHanHint": "{count} invoices past due"
+          "quaHanNho": "{amount} overdue · {count} invoices",
+          "soDu": "Cash balance at period end",
+          "soDuDauKy": "Opening balance",
+          "denHomNay": "Receivables as of {date} from Finance AR & AP"
         },
         "dichVu": {
-          "nhan": "Service collected (block E, Business goals tab):",
-          "duThu": "Expected:",
-          "giaiThich": "These count service money only, so they differ from Cash in (all incoming money per bank statement, incl. deposits / collections on behalf).",
+          "nhan": "Service collected (matches block E):",
+          "duThu": "Service expected:",
           "loi": "Could not load service collected / expected from block E."
         },
         "charts": {
-          "thucThu": "Cash in",
-          "thucChi": "Cash out",
-          "thuan": "Net cash flow",
-          "phaiThu": "Receivable",
-          "phaiTra": "Payable",
-          "duThu": "Expected in",
-          "duChi": "Expected out",
-          "nganSachDuyet": "Approved budget",
+          "thang": "Month",
+          "thangNgan": "M{month}",
+          "cotTitle": "{month} · Collected {inflow} · Spent {outflow}",
+          "daThu": "Collected",
           "daChi": "Spent",
           "dongTien": {
-            "tieuDe": "Monthly cash flow",
-            "phuDe": "Money in / out per bank statement, incl. VAT"
+            "tieuDe": "Monthly cashflow",
+            "phuDe": "Collected and spent per bank statement in the period"
           },
           "tuoiNo": {
-            "tieuDe": "Receivable / payable aging",
-            "phuDe": "From Finance AR & AP, as of today",
+            "tieuDe": "AR Aging",
+            "phuDe": "Invoiced receivables · by age",
+            "tong": "Total receivable",
+            "tinhToi": "as of {date}",
             "khoang": {
               "NOT_DUE": "Not due",
-              "OVERDUE_1_30": "1–30 days overdue",
-              "OVERDUE_31_60": "31–60 days overdue",
-              "OVERDUE_60_PLUS": "Over 60 days overdue"
+              "OVERDUE_1_30": "1–30 days",
+              "OVERDUE_31_60": "31–60 days",
+              "OVERDUE_60_PLUS": "Over 60 days"
             }
           },
           "duBao": {
-            "tieuDe": "30 / 60 / 90-day forecast",
-            "phuDe": "Only unpaid invoices and unpaid expenses by due date; overdue or no due date counts in 30 days",
+            "tieuDe": "Budget & forecast",
+            "phuDe": "Forecast 30 / 60 / 90 days",
+            "ky": "Forecast window",
+            "duThu": "Expected in",
+            "duChi": "Expected out",
             "moc": {
               "D30": "Within 30 days",
               "D60": "31–60 days",
               "D90": "61–90 days"
             },
-            "sau90": "{count} items due after 90 days (in {inflow}, out {outflow}) are not in the chart."
+            "sau90": "{count} more items due after 90 days (in {inflow}, out {outflow}) are not in the table.",
+            "ghiChu": "Expected in / out: unpaid invoices and unpaid expenses by due date, from today; overdue or undated items count in 30 days."
           },
           "nganSach": {
-            "tieuDe": "Approved budget vs Spent",
-            "phuDe": "By month, same source as the Budget / Spent cards"
+            "aria": "Approved spend and spent",
+            "chiDaDuyet": "Approved spend",
+            "daChi": "Spent",
+            "ghiChu": "Same numbers as the Budget / Spent cards below, following the Contract status filter."
           }
         },
+        "cho": {
+          "tieuDe": "Pending",
+          "phuDe": "Debts overdue or due within the next 7 days",
+          "trong": "Nothing to handle",
+          "loai": {
+            "COLLECT": "To collect",
+            "PAY": "To pay"
+          },
+          "quaHan": "Overdue {days} days",
+          "homNay": "Due today",
+          "conNgay": "Due in {days} days ({date})",
+          "xem": "View",
+          "xemAria": "View {code} in Finance",
+          "chamDo": "Overdue",
+          "chamVang": "Due soon"
+        },
+        "khach": {
+          "tieuDe": "Receivables by client",
+          "phuDe": "Top 5 · click a row to check the debt in Finance",
+          "nguon": "Data source",
+          "cotKhach": "Client",
+          "cotDaThu": "Collected",
+          "cotConPhaiThu": "Receivable",
+          "cotQuaHan": "Overdue",
+          "cotTrangThai": "Status",
+          "trangThai": {
+            "REVIEW": "Needs review",
+            "WATCH": "Watch"
+          },
+          "ghiChu": "Collected for the selected period · Receivable and Overdue as of today",
+          "chuaGanKhach": "{amount} receivable not linked to a client (not in the table)"
+        },
         "top": {
-          "canThu": "Top 5 to collect",
-          "canThuPhuDe": "Unpaid invoices — overdue first, then largest amount",
           "canChi": "Top 5 to pay",
           "canChiPhuDe": "Unpaid expenses and approved spend requests — overdue first, then largest amount",
           "chungTu": "Document",

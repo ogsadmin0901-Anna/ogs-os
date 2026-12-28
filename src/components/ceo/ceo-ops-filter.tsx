@@ -20,11 +20,16 @@ export function CeoOpsFilter({ ky, status, card }: { ky: string | null; status: 
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  const go = (next: ContractStatus | null) => startTransition(() => router.push(opsHref({ ky, status: next, card })));
+  // OGS-361: bộ lọc nằm ở phần dưới của tab → đổi lọc không cuộn về đầu trang.
+  const go = (next: ContractStatus | null) => startTransition(() => router.push(opsHref({ ky, status: next, card }), { scroll: false }));
   const statuses = [{ value: ALL, label: t("moiTrangThai") }, ...CONTRACT_STATUSES.map((s) => ({ value: s, label: tStatus(CONTRACT_STATUS_CODE[s]) }))];
 
   return (
-    <div className="flex flex-wrap items-end gap-3 rounded-xl border border-os-line bg-os-surface p-3" aria-busy={pending} data-ceo-ops-filter>
+    <div
+      className="flex flex-wrap items-end gap-3 rounded-[16px] border border-[#dce5dc] bg-white p-4 shadow-[0_4px_18px_#203e3010] max-[700px]:p-[13px]"
+      aria-busy={pending}
+      data-ceo-ops-filter
+    >
       <div className="flex w-full min-w-0 flex-col gap-1 text-[12px] font-medium text-os-muted sm:w-[260px]">
         <span>{t("trangThaiHd")}</span>
         <CustomSelect
