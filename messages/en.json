@@ -5982,7 +5982,7 @@
             "IN_REVIEW": "In review",
             "DONE": "Done"
           },
-          "trong": "No tasks",
+          "trong": "No tasks yet",
           "anXong": "The selected card hides done tasks",
           "xemMoiViec": "Show all tasks",
           "doiTrangThai": "Change status",

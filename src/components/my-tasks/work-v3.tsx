@@ -23,7 +23,7 @@ import { TaskTick } from "./my-task-tick";
 import { useSpaceLabel } from "./my-work-spaces";
 
 // OGS-318 — các khối của trang Công việc V3 (máy tính): 2 tab Công việc · Hộp xử lý (+ nút Việc mới) · 4 thẻ số bấm để lọc · hàng công cụ
-// (ô tìm, Nhóm theo, nút Bộ lọc, Danh sách / Lịch) · tiến độ kỳ · bảng 1 dòng / việc đúng 7 cột (thêm cột PIC khi nhóm khác PIC) · thẻ
+// (ô tìm, Nhóm theo, nút Bộ lọc, Danh sách / Lịch) · tiến độ kỳ · bảng 1 dòng / việc đúng 7 cột (OGS-364: mọi phạm vi, mọi kiểu nhóm) · thẻ
 // "Nguyên tắc mới" của cột trái. Dòng việc KHÔNG gắn nhãn nào (Mình tạo, FIN, Agent AI, Riêng tư, Quá hạn, Đang chờ…) — xem trong chi tiết
 // việc. Luật dữ liệu: src/lib/my-work-v3-model.ts.
 // OGS-345: ô Brand = "Nhãn · Khách" (khối mang tên khách: chỉ Nhãn) · khối Khách hàng: việc con lẻ có chữ nhỏ "thuộc <việc cha>" cạnh tên.
@@ -325,14 +325,16 @@ export function PrincipleCard() {
 
 // ---------- Bảng 1 dòng / việc ----------
 
-/** 7 cột cố định: ô tick · Tên việc · Brand · Status · Ưu tiên · Deadline · Mã task. Có PIC: thêm cột PIC sau Brand (Mã task vẫn cuối). */
-const GRID_7 = "grid grid-cols-[28px_minmax(160px,1fr)_110px_104px_56px_84px_88px] items-center gap-x-2";
-const GRID_8 = "grid grid-cols-[28px_minmax(160px,1fr)_110px_120px_104px_56px_84px_88px] items-center gap-x-2";
 /**
- * Bề rộng tối thiểu = tổng cột + khoảng cách + lề (px-3) — hẹp hơn thì cuộn ngang (không mất cột).
- * 7 cột: 630 + 6×8 + 24 = 702px → vừa khung nội dung ở màn 1280px (≈728px).
+ * 7 cột cố định ở mọi phạm vi / kiểu nhóm (OGS-364 — mockup My Task Studio, bỏ cột PIC thêm): ô tick · Tên việc · Brand · Status ·
+ * Ưu tiên · Deadline · Mã task (cuối).
  */
-const TABLE_MIN = { 7: "min-w-[702px]", 8: "min-w-[830px]" } as const;
+const GRID_7 = "grid grid-cols-[28px_minmax(160px,1fr)_110px_104px_56px_84px_88px] items-center gap-x-2";
+/**
+ * Bề rộng tối thiểu = tổng cột + khoảng cách + lề (px-3) — hẹp hơn thì cuộn ngang trong khung bảng (không mất cột).
+ * 630 + 6×8 + 24 = 702px → vừa khung nội dung ở màn 1280px (≈728px).
+ */
+const TABLE_MIN = "min-w-[702px]";
 
 const STATUS_TONE: Record<WorkItemStatus, string> = {
   TODO: "bg-slate-100 text-slate-700",
@@ -390,17 +392,16 @@ function useBlockHead(): (block: V3Block<MyWorkEntry>) => { name: string; avatar
   };
 }
 
-function HeaderRow({ withPic, grid }: { withPic: boolean; grid: string }) {
+function HeaderRow() {
   const t = useTranslations("components.myTasks.workV3");
   return (
-    <div role="row" className={cn(grid, "h-9 border-b border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500")}>
+    <div role="row" className={cn(GRID_7, "h-9 border-b border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500")}>
       {/* Ô tiêu đề phải nằm trong lưới (không sr-only chính ô) — chỉ ẩn chữ, nếu không các tiêu đề sau dồn lệch 1 cột. */}
       <span role="columnheader">
         <span className="sr-only">{t("col.tick")}</span>
       </span>
       <span role="columnheader">{t("col.ten")}</span>
       <span role="columnheader">{t("col.brand")}</span>
-      {withPic && <span role="columnheader">{t("col.pic")}</span>}
       <span role="columnheader">{t("col.status")}</span>
       <span role="columnheader">{t("col.uuTien")}</span>
       <span role="columnheader">{t("col.deadline")}</span>
@@ -413,10 +414,8 @@ function HeaderRow({ withPic, grid }: { withPic: boolean; grid: string }) {
 
 function TaskRow({
   entry,
-  withPic,
   hideCustomer,
   parentNote,
-  grid,
   today,
   now,
   active,
@@ -424,12 +423,10 @@ function TaskRow({
   complete,
 }: {
   entry: MyWorkEntry;
-  withPic: boolean;
   /** Khối đã mang tên khách → ô Brand không lặp tên khách. */
   hideCustomer: boolean;
   /** Khối Khách hàng: việc con hiện "thuộc <việc cha>". */
   parentNote: boolean;
-  grid: string;
   today: Ymd;
   now: Date;
   active: boolean;
@@ -451,7 +448,7 @@ function TaskRow({
       role="row"
       data-work-row={entry.kind}
       data-task-id={entry.id}
-      className={cn(grid, "h-11 border-b border-slate-100 px-3 text-[13px] transition-colors last:border-b-0 hover:bg-slate-50", active && "bg-os-soft")}
+      className={cn(GRID_7, "h-11 border-b border-slate-100 px-3 text-[13px] transition-colors last:border-b-0 hover:bg-slate-50", active && "bg-os-soft")}
     >
       <span role="cell" className="flex items-center">
         <TaskTick entry={entry} handlers={complete?.(entry)} />
@@ -488,11 +485,6 @@ function TaskRow({
           dash
         )}
       </span>
-      {withPic && (
-        <span role="cell" className="min-w-0 truncate text-slate-700" title={entry.assignee?.name} data-work-row-pic>
-          {entry.assignee?.name ?? <span className="text-slate-400">{t("chuaGiao")}</span>}
-        </span>
-      )}
       <span role="cell" className="min-w-0">
         <span className={cn("inline-flex h-6 max-w-full items-center truncate rounded-md px-2 text-[12px] font-medium", STATUS_TONE[entry.status])} data-work-row-status={entry.status}>
           {STATUS_LABEL(tFormat)[entry.status]}
@@ -546,7 +538,6 @@ function TaskRow({
  */
 export function WorkTable({
   blocks,
-  withPic,
   collapsed,
   onToggle,
   today,
@@ -556,7 +547,6 @@ export function WorkTable({
   complete,
 }: {
   blocks: readonly V3Block<MyWorkEntry>[];
-  withPic: boolean;
   collapsed: ReadonlySet<string>;
   onToggle: (key: string) => void;
   today: Ymd;
@@ -569,12 +559,11 @@ export function WorkTable({
   const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
   const headOf = useBlockHead();
   const idPrefix = useId();
-  const grid = withPic ? GRID_8 : GRID_7;
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" data-work-table>
-      <div role="table" aria-label={t("bangViec")} className={withPic ? TABLE_MIN[8] : TABLE_MIN[7]}>
+      <div role="table" aria-label={t("bangViec")} className={TABLE_MIN}>
         <div role="rowgroup">
-          <HeaderRow withPic={withPic} grid={grid} />
+          <HeaderRow />
         </div>
         {blocks.map((block) => {
           const rows = (
@@ -583,10 +572,8 @@ export function WorkTable({
                 <TaskRow
                   key={entryKey(entry)}
                   entry={entry}
-                  withPic={withPic}
                   hideCustomer={block.hideCustomer}
                   parentNote={block.parentNote}
-                  grid={grid}
                   today={today}
                   now={now}
                   active={activeKey === entryKey(entry)}

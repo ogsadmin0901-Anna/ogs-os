@@ -1076,7 +1076,6 @@ export function MyTasksView({
     desktopBody = (
       <WorkTable
         blocks={v3Blocks}
-        withPic={groupBy !== "pic"}
         collapsed={collapsedBlocks}
         onToggle={toggleBlock}
         today={today}
