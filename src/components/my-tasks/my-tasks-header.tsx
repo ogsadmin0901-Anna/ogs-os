@@ -6,6 +6,7 @@ import { type MyWorkScope } from "@/lib/my-work-types";
 import { useTranslations } from "next-intl";
 import { useAppLocale } from "@/components/i18n/use-format";
 import { MyApprovalsButton } from "@/components/approvals/my-approvals-button";
+import { MT_SEG, mtSegButton } from "./work-v3-style";
 
 // Đầu tab "My Tasks" (Calendar ?view=tasks, OGS-56): ngày hôm nay (giờ VN) + chọn phạm vi xem (chỉ hiện khi tài khoản có hơn 1 phạm
 // vi — Trưởng phòng: Team, admin: Toàn công ty). OGS-173: 3 thẻ Hôm nay / Quá hạn / Chờ tôi duyệt thay bằng 4 ô lọc của kế hoạch
@@ -16,10 +17,12 @@ interface ScopeToggleProps {
   value: MyWorkScope;
   disabled: boolean;
   onChange: (value: MyWorkScope) => void;
+  /** OGS-364: "v3" = kiểu .seg của mockup My Task Studio (trang Công việc V3, máy tính). */
+  variant?: "default" | "v3";
 }
 
 /** Nhóm nút chọn 1 (radiogroup): ←/→ đổi lựa chọn, chỉ nút đang chọn nhận Tab. */
-export function ScopeToggle({ scopes, value, disabled, onChange }: ScopeToggleProps) {
+export function ScopeToggle({ scopes, value, disabled, onChange, variant = "default" }: ScopeToggleProps) {
   const tlMyWorkScope = useTranslations("common.myWorkScope");
   const t = useTranslations("components.myTasks.myTasksHeader");
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -31,12 +34,13 @@ export function ScopeToggle({ scopes, value, disabled, onChange }: ScopeTogglePr
     onChange(next);
     requestAnimationFrame(() => group.querySelector<HTMLButtonElement>(`[data-value="${next}"]`)?.focus());
   };
+  const v3 = variant === "v3";
   return (
     <div
       role="radiogroup"
       aria-label={t("phamViXem")}
       onKeyDown={onKeyDown}
-      className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5 shadow-none"
+      className={v3 ? MT_SEG : "inline-flex shrink-0 rounded-lg border border-slate-200 bg-white p-0.5 shadow-none"}
     >
       {scopes.map((option) => {
         const selected = option === value;
@@ -50,9 +54,13 @@ export function ScopeToggle({ scopes, value, disabled, onChange }: ScopeTogglePr
             data-value={option}
             disabled={disabled && !selected}
             onClick={() => !selected && onChange(option)}
-            className={`inline-flex h-8 items-center rounded-md px-3 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60 ${
-              selected ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            }`}
+            className={
+              v3
+                ? mtSegButton(selected)
+                : `inline-flex h-8 items-center rounded-md px-3 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-60 ${
+                    selected ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  }`
+            }
           >
             {tlMyWorkScope(option)}
           </button>
