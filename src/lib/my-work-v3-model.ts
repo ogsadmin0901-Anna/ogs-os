@@ -1,4 +1,5 @@
-import { isClosedStatus } from "@/lib/work-item-status";
+import type { WorkItemStatus } from "@prisma/client";
+import { SUBTASK_STATUSES, isClosedStatus } from "@/lib/work-item-status";
 import { vnYmd, type Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { isWaitingEntry } from "@/lib/work-waiting-model";
@@ -6,6 +7,7 @@ import { effectiveWorkDate } from "@/lib/work-rollover-model";
 import { CLIENT_KEY, normalizeSearch, type SpaceEntry } from "@/lib/my-work-space-model";
 import { blockCounts, blockNamesCustomer, buildBlocks, compareInBlock, type BlockEntry, type WorkBlock } from "@/lib/my-work-group-model";
 import {
+  closedDayOf,
   isOverdueEntry,
   matchesPlanFacets,
   planDayOf,
@@ -36,6 +38,14 @@ import {
 //    hiện, kèm "thuộc <việc cha>" (cờ parentNote). Số "N việc hiển thị" = số dòng sau khi gom; "xong" / tổng cũng tính sau khi gom. 4 thẻ số
 //    và các khối khác không đổi.
 //  - OGS-345: ô Brand = "Nhãn · Khách" (v3BrandCell); khối có tên là tên khách (hideCustomer) không lặp tên khách.
+//  - OGS-349 (PR 2) — thay một số luật ở trên:
+//    · Việc KHÔNG có cả Ngày làm lẫn Deadline (kể cả đã xong) luôn ở khối "Chưa có ngày": việc đang mở hiện ở mọi kỳ; việc đã đóng chỉ
+//      hiện ở kỳ chứa ngày đóng. Khối này KHÔNG vào 4 thẻ và tiến độ.
+//    · 4 thẻ + tiến độ chỉ tính việc trong kỳ (`dated`): tiến độ = Hoàn thành ÷ số việc trong kỳ (hết lỗi 19/50 do cộng backlog).
+//    · Thẻ Hoàn thành đang chọn: dòng xếp theo ngày đóng (mới nhất trước). Ngày đóng = lúc đổi sang Hoàn thành (src/lib/my-work.ts).
+//    · Chế độ Kanban: 5 cột To-do · In progress · Waiting (Bị chặn) · Review (Chờ duyệt) · Done — cùng tập việc với Danh sách (đã lọc thẻ,
+//      gồm khối Chưa có ngày). Việc "Đang chờ" (OGS-311) ở cột trạng thái thật. Luật kéo thả: kanbanMoveCheck (máy chủ kiểm lại ở
+//      actions/work-items.ts moveKanbanTask).
 
 export type V3Card = "open" | "overdue" | "waiting" | "done";
 export const V3_CARDS: readonly V3Card[] = ["open", "overdue", "waiting", "done"];
@@ -44,9 +54,9 @@ export type V3CardFilter = V3Card | "all";
 export const DEFAULT_V3_CARD: V3CardFilter = "open";
 export const isV3CardFilter = (v: unknown): v is V3CardFilter => v === "all" || (V3_CARDS as readonly unknown[]).includes(v);
 
-/** Chế độ xem: Danh sách / Lịch (Kanban — PR đợt 2). */
-export type V3Mode = "list" | "calendar";
-export const V3_MODES: readonly V3Mode[] = ["list", "calendar"];
+/** Chế độ xem: Danh sách / Kanban (OGS-349) / Lịch. */
+export type V3Mode = "list" | "kanban" | "calendar";
+export const V3_MODES: readonly V3Mode[] = ["list", "kanban", "calendar"];
 export const DEFAULT_V3_MODE: V3Mode = "list";
 export const isV3Mode = (v: unknown): v is V3Mode => typeof v === "string" && (V3_MODES as readonly string[]).includes(v);
 
@@ -64,9 +74,18 @@ export function isV3WaitingEntry(e: Pick<MyWorkEntry, "status" | "waiting">): bo
   return e.status === "BLOCKED" || isWaitingEntry(e);
 }
 
-/** Khối "Chưa có ngày": chưa đóng, không Ngày làm, không Deadline. */
-export function isNoDateEntry(e: Pick<MyWorkEntry, "status" | "deadline" | "startDate">): boolean {
-  return !isClosedStatus(e.status) && !e.deadline && !e.startDate;
+/** OGS-349: việc không có cả Ngày làm lẫn Deadline (mọi trạng thái) — thuộc khối "Chưa có ngày", không vào tiến độ / 4 thẻ. */
+export function hasNoDate(e: Pick<MyWorkEntry, "deadline" | "startDate">): boolean {
+  return !e.deadline && !e.startDate;
+}
+
+/** Việc của khối "Chưa có ngày" ở kỳ đang xem: không ngày; đang mở → mọi kỳ, đã đóng → chỉ kỳ chứa ngày đóng. */
+export function isNoDateEntry(e: Pick<MyWorkEntry, "status" | "deadline" | "startDate" | "closedAt">, range?: PlanRange): boolean {
+  if (!hasNoDate(e)) return false;
+  if (!isClosedStatus(e.status)) return true;
+  if (!range) return false;
+  const closed = closedDayOf(e);
+  return !!closed && closed >= range.start && closed <= range.end;
 }
 
 /** Ngày xếp việc trong kỳ (null = ngoài kỳ): luật kế hoạch cũ, thêm việc chưa xong có Ngày làm trong kỳ. */
@@ -119,7 +138,7 @@ export interface V3Result<E> {
   range: PlanRange;
   /** Việc trong kỳ (có ngày) đã qua bộ lọc + ô tìm — CHƯA lọc theo thẻ (đầu khối tính "xong / tổng" trên tập này). */
   dated: E[];
-  /** Việc khối "Chưa có ngày" đã qua bộ lọc + ô tìm — chưa lọc theo thẻ. */
+  /** Việc khối "Chưa có ngày" đã qua bộ lọc + ô tìm — chưa lọc theo thẻ. Không tính vào `counts` / `progress` (OGS-349). */
   noDate: E[];
   /** Ngày xếp của từng việc trong `dated`. */
   days: Map<E, Ymd>;
@@ -141,15 +160,20 @@ export function buildV3<E extends V3Entry>(
   const days = new Map<E, Ymd>();
   for (const e of entries) {
     if (!isV3ListEntry(e) || !matchesPlanFacets(e, opts.filters) || !matchesV3Search(e, query)) continue;
+    // OGS-349: việc không ngày (kể cả đã xong) chỉ ở khối "Chưa có ngày" — không xếp vào kỳ theo ngày đóng.
+    if (hasNoDate(e)) {
+      if (isNoDateEntry(e, range)) noDate.push(e);
+      continue;
+    }
     const day = v3DayOf(e, range, opts.view, today);
     if (day) {
       days.set(e, day);
       dated.push(e);
-    } else if (isNoDateEntry(e)) noDate.push(e);
+    }
   }
-  const counts = v3Counts([...dated, ...noDate], opts.now);
-  const total = dated.length + noDate.length;
-  const progress = planProgress({ all: total, done: counts.done, open: 0, overdue: 0, cancelled: 0, archived: 0 });
+  // OGS-349: 4 thẻ + tiến độ chỉ tính việc trong kỳ — không cộng khối "Chưa có ngày".
+  const counts = v3Counts(dated, opts.now);
+  const progress = planProgress({ all: dated.length, done: counts.done, open: 0, overdue: 0, cancelled: 0, archived: 0 });
   return { range, dated, noDate, days, counts, progress, card: opts.card };
 }
 
@@ -198,16 +222,31 @@ function closedLast<E extends { status: string }>(rows: readonly E[]): E[] {
   return [...rows.filter((e) => !isClosedStatus(e.status)), ...rows.filter((e) => isClosedStatus(e.status))];
 }
 
+/** OGS-349: ngày đóng mới nhất trước (thiếu ngày đóng → cuối); cùng lúc giữ thứ tự cũ. */
+function byClosedDesc<E extends { closedAt?: string | null }>(a: E, b: E): number {
+  const ca = a.closedAt ?? "";
+  const cb = b.closedAt ?? "";
+  return ca === cb ? 0 : ca < cb ? 1 : -1;
+}
+
+/**
+ * Dòng đang hiện theo thẻ: chỉ giữ dòng khớp thẻ · "Mọi việc": việc đã đóng xuống cuối · OGS-349: thẻ Hoàn thành → xếp theo ngày đóng
+ * (mới nhất trước).
+ */
+export function v3CardRows<E extends V3Entry>(rows: readonly E[], card: V3CardFilter, now: Date): E[] {
+  const kept = rows.filter((e) => matchesV3Card(e, card, now));
+  if (card === "all") return closedLast(kept);
+  if (card === "done") return kept.sort(byClosedDesc);
+  return kept;
+}
+
 /** Khối của bảng (theo "Nhóm theo") + khối cuối "Chưa có ngày". */
 export function buildV3Blocks<E extends BlockableEntry>(
   result: V3Result<E>,
   groupBy: MyWorkGroupBy,
   opts: { viewerId: string | null | undefined; now: Date },
 ): V3Block<E>[] {
-  const keep = (rows: readonly E[]) => {
-    const kept = rows.filter((e) => matchesV3Card(e, result.card, opts.now));
-    return result.card === "all" ? closedLast(kept) : kept;
-  };
+  const keep = (rows: readonly E[]) => v3CardRows(rows, result.card, opts.now);
   const blocks: V3Block<E>[] = [];
   for (const block of buildBlocks(result.dated, groupBy, opts)) {
     const hideCustomer = blockNamesCustomer(block);
@@ -261,6 +300,80 @@ function compareNoDate(now: Date): (a: BlockableEntry, b: BlockableEntry) => num
 
 /** Số dòng đang hiện của cả bảng. */
 export const v3RowCount = (blocks: readonly V3Block<unknown>[]): number => blocks.reduce((n, b) => n + b.rows.length, 0);
+
+// ---------- OGS-349: Kanban ----------
+
+/** 5 cột theo thứ tự: To-do = Cần làm · In progress = Đang làm · Waiting = Bị chặn · Review = Chờ duyệt · Done = Hoàn thành. Hủy không có cột. */
+export const KANBAN_COLUMNS = ["TODO", "IN_PROGRESS", "BLOCKED", "IN_REVIEW", "DONE"] as const satisfies readonly WorkItemStatus[];
+export type KanbanColumn = (typeof KANBAN_COLUMNS)[number];
+export const isKanbanColumn = (v: unknown): v is KanbanColumn => typeof v === "string" && (KANBAN_COLUMNS as readonly string[]).includes(v);
+
+export interface KanbanColumnData<E> {
+  status: KanbanColumn;
+  entries: E[];
+}
+
+/**
+ * Chia việc vào 5 cột: cùng tập việc với Danh sách (việc trong kỳ + khối "Chưa có ngày", đã qua bộ lọc + ô tìm + thẻ đang chọn). Trong cột:
+ * quá hạn trước, rồi hạn gần → xa, ưu tiên; cột Done (và thẻ Hoàn thành) theo ngày đóng mới nhất. Việc Hủy không vào cột nào.
+ */
+export function buildV3Kanban<E extends V3Entry & BlockEntry>(result: Pick<V3Result<E>, "dated" | "noDate" | "card">, now: Date): KanbanColumnData<E>[] {
+  const rows = v3CardRows([...result.dated, ...result.noDate], result.card, now);
+  const inBlock = compareInBlock(now);
+  return KANBAN_COLUMNS.map((status) => {
+    const entries = rows.filter((e) => e.status === status);
+    return { status, entries: status === "DONE" ? entries.sort(byClosedDesc) : entries.sort(inBlock) };
+  });
+}
+
+/** Việc cần duyệt (không kéo thẳng sang Done): theo luồng Trình (có Người duyệt / space HR & FIN / Người duyệt mốc) hoặc đang Chờ duyệt. */
+export function kanbanNeedsApproval(input: {
+  status: string;
+  reviewerId?: string | null;
+  approverId?: string | null;
+  hrFin?: boolean;
+  /** Người làm là Agent AI — việc đi dây chuyền agent, không theo luồng Trình. */
+  assigneeIsAgent?: boolean;
+}): boolean {
+  if (input.status === "IN_REVIEW") return true;
+  if (input.assigneeIsAgent) return false;
+  return !!input.hrFin || !!input.reviewerId || !!input.approverId;
+}
+
+export type KanbanMoveCheck =
+  /** Thả lại đúng cột cũ — không làm gì. */
+  | { kind: "same" }
+  /** Vào Waiting: mở hộp lý do (bắt buộc), lưu thì Bị chặn + lý do. */
+  | { kind: "reason" }
+  /** Bị chặn: card quay về. needsApproval = việc cần duyệt kéo vào Done · subtaskStatus = việc con không có trạng thái này. */
+  | { kind: "denied"; reason: "needsApproval" | "subtaskStatus" }
+  | { kind: "ok" };
+
+/** Luật kéo thả / menu đổi trạng thái của card (máy chủ kiểm lại ở moveKanbanTask). */
+export function kanbanMoveCheck(
+  entry: { kind: "item" | "subtask"; status: WorkItemStatus; needsApproval?: boolean },
+  to: KanbanColumn,
+): KanbanMoveCheck {
+  if (entry.status === to) return { kind: "same" };
+  if (entry.kind === "subtask" && !(SUBTASK_STATUSES as readonly string[]).includes(to)) return { kind: "denied", reason: "subtaskStatus" };
+  if (to === "DONE" && (entry.needsApproval || entry.status === "IN_REVIEW")) return { kind: "denied", reason: "needsApproval" };
+  if (to === "BLOCKED") return { kind: "reason" };
+  return { kind: "ok" };
+}
+
+/** Cột card có thể chuyển sang ở menu (bỏ cột hiện tại + cột bị chặn theo luật). */
+export function kanbanMenuTargets(entry: { kind: "item" | "subtask"; status: WorkItemStatus; needsApproval?: boolean }): KanbanColumn[] {
+  return KANBAN_COLUMNS.filter((to) => {
+    const check = kanbanMoveCheck(entry, to);
+    return check.kind === "ok" || check.kind === "reason";
+  });
+}
+
+// i18n-ignore — câu gốc server ném (bảng dịch: src/i18n/server-error-sources.ts)
+export const KANBAN_MSG = {
+  needsApproval: "Việc cần duyệt — chuyển sang Review",
+  subtaskStatus: "Việc con chỉ có Cần làm, Đang làm, Hoàn thành",
+} as const;
 
 // ---------- Lưu lựa chọn (URL ?card=&mode= + trình duyệt) ----------
 

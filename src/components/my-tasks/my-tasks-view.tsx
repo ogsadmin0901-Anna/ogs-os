@@ -9,6 +9,9 @@ import { ArrowRight, CheckCircle2, Plus } from "lucide-react";
 import { ALL_WORK_PATH, allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { getMyTaskDayMarks, getMyTasks } from "@/actions/my-tasks";
 import { deleteMyTask, setMyTaskArchived } from "@/actions/my-task-archive";
+import { moveKanbanTask } from "@/actions/work-items";
+import { offerParentClose } from "@/components/parent-close/parent-close-store";
+import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { MyTaskDayMarks, MyWorkData, MyWorkEntry, MyWorkScope, MyWorkSide } from "@/lib/my-work-types";
@@ -59,11 +62,14 @@ import {
   V3_PREFS_KEY,
   buildV3,
   buildV3Blocks,
+  buildV3Kanban,
+  kanbanMoveCheck,
   matchesV3Card,
   parseV3Prefs,
   v3RowCount,
   v3StateFromParams,
   writeV3Params,
+  type KanbanColumn,
   type V3CardFilter,
   type V3Mode,
   type V3Prefs,
@@ -82,6 +88,7 @@ import {
   type InboxFilter,
   type WorkPageSection,
 } from "./work-v3";
+import { WorkKanban } from "./work-v3-kanban";
 import { MyTaskDrawer } from "./my-task-drawer";
 import { MyTaskMobileDetail } from "./my-task-mobile-detail";
 import { MyTasksMobileList, type MyTaskSwipeControls } from "./my-tasks-mobile";
@@ -625,6 +632,8 @@ export function MyTasksView({
   );
   const v3Blocks = useMemo(() => buildV3Blocks(v3, groupBy, { viewerId: data.viewerId, now }), [v3, groupBy, data.viewerId, now]);
   const v3Rows = useMemo(() => v3.dated.filter((e) => matchesV3Card(e, card, now)), [v3, card, now]);
+  // OGS-349: Kanban — cùng tập việc với Danh sách (việc trong kỳ + Chưa có ngày, đã lọc thẻ).
+  const v3Kanban = useMemo(() => buildV3Kanban(v3, now), [v3, now]);
   const byDay = useMemo(() => groupByDay(v3Rows, v3.days), [v3Rows, v3.days]);
   const desktopFilterCount =
     countFilterPanel({ priorities: filters.priorities, waiting: filters.waiting, kind: kindVisible ? wk.kind : null, groupBy: null }) +
@@ -753,6 +762,68 @@ export function MyTasksView({
   );
   const closeQuickSheet = useCallback(() => setQuickEntry(null), []);
 
+  // ---------- OGS-349: Kanban — kéo card / menu đổi trạng thái ----------
+  const tKanban = useTranslations("components.myTasks.workV3.kanban");
+  /** Card đang lưu đổi trạng thái · việc đang chờ nhập lý do Bị chặn (kéo vào Waiting). */
+  const [kanbanBusy, setKanbanBusy] = useState<ReadonlySet<string>>(new Set());
+  const [blockedAsk, setBlockedAsk] = useState<MyWorkEntry | null>(null);
+  const forgetStatus = useCallback((key: string) => {
+    setStatusOverride((current) => {
+      const next = new Map(current);
+      next.delete(key);
+      return next;
+    });
+  }, []);
+  /** Đổi tại chỗ (4 thẻ, tiến độ, Danh sách, Lịch, Kanban đổi ngay) rồi lưu; lỗi → card về cột cũ + báo lỗi. */
+  const saveKanbanMove = useCallback(
+    async (entry: MyWorkEntry, to: KanbanColumn, reason?: string) => {
+      const key = entryKey(entry);
+      setKanbanBusy((current) => new Set(current).add(key));
+      overrideStatus(key, to);
+      try {
+        const result = await moveKanbanTask({ kind: entry.kind, id: entry.id, status: to, blockedReason: reason ?? null });
+        toast.success(tKanban("daChuyen", { title: entry.title, status: STATUS_LABEL(tMyWorkFormat)[to] }));
+        offerParentClose(result.parentReadyToClose); // OGS-239: việc con cuối cùng vừa xong → hỏi "Đóng luôn việc cha?".
+        reload(true);
+      } catch (err) {
+        forgetStatus(key);
+        toast.error(actionErrorMessage(err, tKanban("chuaDoiDuoc")));
+      } finally {
+        setKanbanBusy((current) => {
+          const next = new Set(current);
+          next.delete(key);
+          return next;
+        });
+      }
+    },
+    [overrideStatus, forgetStatus, reload, tKanban, tMyWorkFormat],
+  );
+  const moveKanban = useCallback(
+    (entry: MyWorkEntry, to: KanbanColumn) => {
+      const check = kanbanMoveCheck({ kind: entry.kind, status: entry.status, needsApproval: entry.kind === "item" ? entry.needsApproval : false }, to);
+      if (check.kind === "same") return;
+      if (check.kind === "denied") {
+        toast.error(check.reason === "needsApproval" ? tKanban("canDuyet") : tKanban("viecConTrangThai"));
+        return;
+      }
+      if (check.kind === "reason") {
+        setBlockedAsk(entry);
+        return;
+      }
+      void saveKanbanMove(entry, to);
+    },
+    [saveKanbanMove, tKanban],
+  );
+  const cancelBlocked = useCallback(() => setBlockedAsk(null), []);
+  const confirmBlocked = useCallback(
+    (reason: string) => {
+      const entry = blockedAsk;
+      setBlockedAsk(null);
+      if (entry) void saveKanbanMove(entry, "BLOCKED", reason);
+    },
+    [blockedAsk, saveKanbanMove],
+  );
+
   // ---------- OGS-270: Lưu trữ / Xoá ----------
   const forgetArchive = useCallback((key: string) => {
     setArchiveOverride((current) => {
@@ -831,7 +902,8 @@ export function MyTasksView({
   // OGS-318: thân tab Công việc (máy tính) — tải / lỗi / trống (chưa có việc nào → Tạo việc) / không khớp (đang lọc → Đặt lại bộ lọc) /
   // thẻ đang chọn không có việc → câu ngắn; còn lại: bảng (Danh sách) hoặc lưới Tuần / Tháng (Lịch).
   const v3Total = v3.dated.length + v3.noDate.length;
-  const v3Shown = mode === "list" ? v3RowCount(v3Blocks) : v3Rows.length;
+  const v3Shown =
+    mode === "list" ? v3RowCount(v3Blocks) : mode === "kanban" ? v3Kanban.reduce((n, c) => n + c.entries.length, 0) : v3Rows.length;
   const kindFiltered = kindVisible && wk.kind !== DEFAULT_DEV_AGENT_KIND;
   let desktopBody: ReactNode;
   if (load.status === "loading") desktopBody = <ScreenLoading variant="list" rows={6} label={tPlan("dangTai")} />;
@@ -839,7 +911,21 @@ export function MyTasksView({
   else if (v3Total === 0 && !desktopFiltered && !kindFiltered) desktopBody = <EmptyState onCreate={openCreate} view={shownView} />;
   else if (v3Total === 0) desktopBody = <ScreenNoResults hint={tPlan("khongCoViecKhopKy")} onClear={() => resetDesktopFilters(true)} clearLabel={tFilter("datLaiBoLoc")} />;
   else if (v3Shown === 0) desktopBody = <ScreenEmpty icon={<CheckCircle2 size={22} className="text-emerald-600" />} title={tPlan("khongCoViecNao")} />;
-  else if (mode === "calendar") {
+  else if (mode === "kanban") {
+    desktopBody = (
+      <WorkKanban
+        columns={v3Kanban}
+        today={today}
+        now={now}
+        activeKey={activeKey}
+        busyKeys={kanbanBusy}
+        doneHidden={card === "open" || card === "overdue" || card === "waiting"}
+        onShowAll={() => setCard("all")}
+        onOpen={openEntry}
+        onMove={moveKanban}
+      />
+    );
+  } else if (mode === "calendar") {
     desktopBody =
       shownView === "month" ? (
         <PlanMonthGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onPickDay={pickDay} />
@@ -1257,6 +1343,8 @@ export function MyTasksView({
           onDelete={setDeleting}
         />
       )}
+      {/* OGS-349: kéo card vào Waiting → bắt buộc lý do; Huỷ → card ở nguyên cột cũ. */}
+      <BlockedReasonDialog open={blockedAsk !== null} onCancel={cancelBlocked} onConfirm={confirmBlocked} />
       <ConfirmDialog
         open={deleting !== null}
         title={deleting ? t("xoaViecHoi", { title: deleting.key ?? deleting.title }) : ""}

@@ -40,6 +40,7 @@ import {
   bulkStatusSchema,
   hrFinDecisionSchema,
   createSubtaskSchema,
+  kanbanMoveSchema,
   moveLossReasonSchema,
   specHtmlSchema,
   updateSubtaskSchema,
@@ -92,7 +93,7 @@ import {
 // Số id tối đa của 1 thao tác backlog (bulk / kéo thả / sắp xếp) — dùng chung với xoá nhiều việc.
 import { BACKLOG_IDS_MAX } from "@/lib/backlog-limits";
 import { assertSpaceMemberIds, assertStatusGate, statusGateErrorOf } from "@/lib/work-item-status-gate";
-import { isClosedStatus } from "@/lib/work-item-status";
+import { SUBTASK_STATUSES, isClosedStatus } from "@/lib/work-item-status";
 import { nextBlockedReason, patchTouchesStatusGate } from "@/lib/work-item-status-model";
 import { inTransaction, patchTouchesReminder, syncWorkReminders, syncWorkRemindersMany } from "@/lib/work-reminder";
 import { staffVisibleWorkWhereFor } from "@/lib/work-kind/work-kind-server";
@@ -104,7 +105,8 @@ import {
   spaceTypeOf,
   type HrFinFieldsData,
 } from "@/lib/hr-fin/hr-fin-server";
-import { HR_FIN_MSG, type HrFinDecision } from "@/lib/hr-fin/hr-fin-model";
+import { HR_FIN_MSG, isHrFinSpaceType, type HrFinDecision } from "@/lib/hr-fin/hr-fin-model";
+import { KANBAN_MSG, kanbanMoveCheck, kanbanNeedsApproval } from "@/lib/my-work-v3-model";
 import { isDirectApprovalMove, taskReviewLockErrorOf } from "@/lib/task-review-gate";
 import { finishTaskDecision, prepareTaskDecision, recordDirectCeoApproval, undoTaskDecision, type TaskDecisionInput } from "@/lib/task-approval-server";
 
@@ -643,6 +645,43 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
   // Xem được (security level + thành viên space; item không thuộc space → chỉ ADMIN) + quyền sửa trong space.
   const target = await assertWorkItemAccess(session, id, "edit");
   return applyWorkItemUpdate(session, target, data);
+}
+
+/**
+ * OGS-349 — Kanban của trang Công việc V3: kéo card / menu đổi trạng thái. Luật (lib/my-work-v3-model.ts kanbanMoveCheck — cùng luật với
+ * giao diện, kiểm lại ở máy chủ để gọi thẳng cũng bị từ chối): việc cần duyệt (Người duyệt / HR & FIN / Người duyệt mốc, hoặc đang Chờ
+ * duyệt) KHÔNG sang Hoàn thành từ đây — đi luồng Trình / Duyệt · vào Bị chặn bắt buộc lý do (luật trạng thái chung) · việc con chỉ 3 trạng
+ * thái. Quyền + mọi luật khác: như sửa việc hiện nay (updateWorkItem / updateSubItem). Không đổi luồng duyệt.
+ */
+export async function moveKanbanTask(input: { kind: "item" | "subtask"; id: string; status: string; blockedReason?: string | null }) {
+  const move = parseInput(kanbanMoveSchema, input);
+  if (move.kind === "subtask") {
+    if (!(SUBTASK_STATUSES as readonly string[]).includes(move.status)) throw new ActionError(KANBAN_MSG.subtaskStatus);
+    const row = await updateSubItem(move.id, { status: move.status });
+    return { status: row.status, parentReadyToClose: row.parentReadyToClose };
+  }
+  const session = await requireAuth();
+  const target = await assertWorkItemAccess(session, move.id, "edit");
+  const row = await db.workItem.findUnique({
+    where: { id: target.id },
+    select: { status: true, reviewerId: true, approverId: true, assigneeId: true, space: { select: { type: true } } },
+  });
+  if (!row) throw new ActionError(WORK_ITEM_NOT_FOUND);
+  const agentIds = await getAgentUserIds();
+  const needsApproval = kanbanNeedsApproval({
+    status: row.status,
+    reviewerId: row.reviewerId,
+    approverId: row.approverId,
+    hrFin: isHrFinSpaceType(row.space?.type),
+    assigneeIsAgent: !!row.assigneeId && agentIds.has(row.assigneeId),
+  });
+  const check = kanbanMoveCheck({ kind: "item", status: row.status, needsApproval }, move.status);
+  if (check.kind === "same") return { status: row.status, parentReadyToClose: null };
+  if (check.kind === "denied") throw new ActionError(KANBAN_MSG.needsApproval);
+  const patch: Record<string, unknown> = { status: move.status };
+  if (move.status === "BLOCKED") patch.blockedReason = move.blockedReason?.trim() || null;
+  const item = await applyWorkItemUpdate(session, target, patch);
+  return { status: item.status, parentReadyToClose: null };
 }
 
 /**
