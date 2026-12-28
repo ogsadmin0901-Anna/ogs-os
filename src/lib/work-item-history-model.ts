@@ -54,6 +54,8 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
   waitingFor: "waitingFor",
   waitingWhat: "waitingWhat",
   waitingFollowUpDate: "waitingFollowUpDate",
+  // OGS-375 — người được giao chưa ở space được tự thêm làm Thành viên space khi tạo việc (giá trị = tên người).
+  spaceJoin: "spaceJoin",
 };
 
 /** Khoá chữ (tương đối trong namespace workItemHistory) của tên trường; null = trường lạ → hiện nguyên tên đã lưu. */

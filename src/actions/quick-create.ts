@@ -33,6 +33,9 @@ import { quickCreateKinds, type QuickCreateMenu } from "@/lib/quick-create/quick
 import { isCurrentSprint } from "@/lib/agent/sprint-scope";
 import { getDevSpaceCreateGuard, type DevSpaceCreateGuard } from "@/lib/work-kind/work-kind-server";
 import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/create-task-core";
+import { canAssignAnyone, listCompanyPeople } from "@/lib/tasks/open-assignee-server";
+import { mergeAssignees } from "@/lib/tasks/open-assignee-model";
+import { ceoOpenSpaceOf } from "@/lib/tasks/ceo-creator-server";
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
 import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
@@ -53,7 +56,13 @@ export interface QuickCreateMember {
 }
 
 export interface QuickCreateSpaceOptions {
+  /** Thành viên space — ô Người phối hợp / Người duyệt / Người được nhắc (máy chủ vẫn bắt là thành viên). */
   members: QuickCreateMember[];
+  /**
+   * OGS-375: ô Người làm (người nhận). CEO / Quản lý (mgr): mọi người dùng chưa khoá, không phải tài khoản hệ thống (+ bot như cũ); chọn người
+   * chưa ở space → lưu sẽ thêm họ vào space (HR & FIN: chặn). Vai khác: = members. Thiếu (API cũ) → dùng members.
+   */
+  assignees?: QuickCreateMember[];
   sprints: QuickCreateSprint[];
   /** OGS-118: space phát triển → dữ liệu cảnh báo khi giao việc cho nhân viên (null / không có = không cảnh báo). */
   devGuard?: DevSpaceCreateGuard | null;
@@ -137,8 +146,10 @@ export async function listQuickCreateSpaceOptions(spaceId: string): Promise<Quic
       viewerId: session.user.id,
     };
   }
-  const id = await assertSpaceAccess(session, spaceId, "create");
-  const [rows, sprints, space] = await Promise.all([
+  // OGS-375: CEO / mgr thấy người cả công ty. OGS-330: CEO mở được space riêng của Không gian (CRM / FIN / PEP) dù chưa là thành viên.
+  const open = await canAssignAnyone(session);
+  const id = open && (await ceoOpenSpaceOf(session, spaceId)) ? (spaceId as string) : await assertSpaceAccess(session, spaceId, "create");
+  const [rows, sprints, space, company] = await Promise.all([
     db.spaceMember.findMany({
       where: { spaceId: id, user: { locked: false } },
       select: { user: { select: { id: true, name: true, avatarUrl: true } } },
@@ -151,10 +162,14 @@ export async function listQuickCreateSpaceOptions(spaceId: string): Promise<Quic
       select: { id: true, name: true, status: true, startDate: true, endDate: true },
     }),
     db.space.findUnique({ where: { id }, select: { key: true } }),
+    open ? listCompanyPeople() : null,
   ]);
+  // OGS-145: Agent chỉ chọn được khi space đang chọn là space OGS.
+  const members = await withAgentsForSpace(id, rows.map((r) => r.user));
   return {
-    // OGS-145: Agent chỉ chọn được khi space đang chọn là space OGS.
-    members: await withAgentsForSpace(id, rows.map((r) => r.user)),
+    members,
+    // OGS-375: bot vẫn chỉ lấy từ thành viên space (withAgentsForSpace lọc / đánh dấu như cũ).
+    assignees: open ? await withAgentsForSpace(id, mergeAssignees(company ?? [], rows.map((r) => r.user))) : members,
     sprints: quickCreateSprints(sprints.map((sp) => ({ ...sp, current: isCurrentSprint(sp) }))),
     devGuard: await getDevSpaceCreateGuard(space?.key),
     viewerIsAdmin: isSystemAdmin(session),

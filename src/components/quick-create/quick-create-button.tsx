@@ -470,7 +470,7 @@ export function QuickCreateDialog({
         setOptionsState({ spaceId, status: "ready", ...options });
         // OGS-235: Người làm mặc định = người tạo (có trong danh sách chọn của space) — người dùng vẫn đổi / bỏ giao được.
         // OGS-243: mở từ cảnh báo → gợi ý người của cảnh báo (nếu là người làm được của space).
-        setAssigneeId((current) => current || defaultQuickAssignee(options.viewerId, options.members, assigneeSuggestion));
+        setAssigneeId((current) => current || defaultQuickAssignee(options.viewerId, options.assignees ?? options.members, assigneeSuggestion));
       })
       .catch(() => alive && setOptionsState({ spaceId, status: "error", ...NO_OPTIONS }));
     return () => {
@@ -525,20 +525,22 @@ export function QuickCreateDialog({
 
   const options = optionsState?.spaceId === spaceId ? optionsState : null;
   const optionsReady = options?.status === "ready";
+  // OGS-375: ô Người làm — CEO / Quản lý thấy người cả công ty (assignees); ô phối hợp / duyệt / nhắc vẫn là thành viên space (members).
+  const assigneeList = options?.assignees ?? options?.members;
   // OGS-132: Task của staff (space CRM / người làm là người thật) → form gọn: ẩn Giờ công dự kiến (không gửi lên).
   // Admin hệ thống bấm "Hiện trường nâng cao" để hiện lại (không lưu). OGS-228: ô Sprint bỏ hẳn khỏi form.
   const typeKind = space?.types.find((t) => t.id === typeId)?.kind;
   const compactRule = isCompactWorkItem(
     { typeName: typeKind === "task" || !space?.types.length ? "Task" : (typeKind ?? null) },
     { type: space?.type, key: space?.key },
-    compactAssignee(assigneeId, options?.members ?? []),
+    compactAssignee(assigneeId, assigneeList ?? []),
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
   const compact = compactFormActive(compactRule, showAdvanced);
   const toggleKind = compactToggleKind(compactRule, { isSystemAdmin: !!options?.viewerIsAdmin, canEdit: true });
   const assigneeOptions = useMemo(
-    () => [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }, ...personOptions(options?.members ?? [])],
-    [options?.members, tr],
+    () => [{ value: "", label: tr("chuaGiao"), leading: <EmptyOptionAvatar /> }, ...personOptions(assigneeList ?? [])],
+    [assigneeList, tr],
   );
   const pendingPlaceholder = (ready: string) => (!spaceId ? tr("chonSpaceTruoc") : options?.status === "loading" ? tr("dangTai") : ready);
   // OGS-243: ô Người làm còn khoá vì chưa có nơi lưu → dòng nhắc (không để mờ mà không lời giải thích).
