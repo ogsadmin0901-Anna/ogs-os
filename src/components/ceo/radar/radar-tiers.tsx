@@ -136,7 +136,16 @@ export function RadarClientList({ clients }: { clients: RadarClientStats }) {
   );
 }
 
-export function RadarMonthlyCharts({ monthly, targetClients }: { monthly: RadarMonthly; targetClients: number }) {
+export function RadarMonthlyCharts({
+  monthly,
+  targetClients,
+  fullMoneyAxis = false,
+}: {
+  monthly: RadarMonthly;
+  targetClients: number;
+  /** OGS-362: Tab 1 cấm «tr» / «tỷ» → trục tiền đủ chữ số kèm ₫. Mặc định (Tab 2) giữ trục rút gọn như cũ. */
+  fullMoneyAxis?: boolean;
+}) {
   const t = useTranslations("components.ceo.radar");
   const f = useRadarFormat();
   const [open, setOpen] = useState(false);
@@ -169,7 +178,8 @@ export function RadarMonthlyCharts({ monthly, targetClients }: { monthly: RadarM
                 receivedLabel={t("performance.received")}
                 expectedLabel={t("performance.expected")}
                 formatMoney={(v) => f.money(v)}
-                formatAxis={f.compact}
+                formatAxis={fullMoneyAxis ? (v) => f.money(v) : f.compact}
+                axisWidth={fullMoneyAxis ? 100 : undefined}
               />
             </div>
           </div>

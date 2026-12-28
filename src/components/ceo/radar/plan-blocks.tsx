@@ -168,7 +168,7 @@ export function PlanRevenueBlock({
           </div>
           <RadarTierCards clients={view.clients} summary={summary} thresholds={view.settings.tierThresholds} />
           <RadarClientList clients={view.clients} />
-          <RadarMonthlyCharts monthly={view.monthly} targetClients={summary.targetClientTotal} />
+          <RadarMonthlyCharts monthly={view.monthly} targetClients={summary.targetClientTotal} fullMoneyAxis />
         </div>
       )}
     </div>

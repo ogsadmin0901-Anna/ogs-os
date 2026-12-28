@@ -387,6 +387,31 @@ test("OGS-362 AC3 / AC5: tiền Tab 1 đủ chữ số (không rút gọn); ki�
   for (const file of ["plan-screen.tsx", "plan-blocks.tsx", "plan-pnl.tsx", "plan-cashflow.tsx", "plan-ui.tsx"]) {
     assert.doesNotMatch(read(`src/components/ceo/radar/${file}`), /moneyCompact|\.compact\(/, file);
   }
+  // Mảnh radar-*.tsx dùng chung được nhúng vào Tab 1: chỗ nào dùng số rút gọn phải có nhánh đủ chữ số cho Tab 1 (fullMoneyAxis).
+  const planFiles = ["plan-screen.tsx", "plan-blocks.tsx", "plan-pnl.tsx", "plan-cashflow.tsx", "plan-ui.tsx"];
+  const shared = new Set<string>();
+  for (const file of planFiles) {
+    for (const m of read(`src/components/ceo/radar/${file}`).matchAll(/from "@\/components\/ceo\/radar\/(radar-[\w-]+)"/g)) {
+      if (!m[1].endsWith("-model")) shared.add(m[1]); // *-model.ts là logic thuần, không vẽ số
+    }
+  }
+  // radar-view.tsx là màn Tab 2: Tab 1 chỉ mượn hook usePeriodLabel (không vẽ biểu đồ của Tab 2).
+  for (const file of planFiles) {
+    for (const m of read(`src/components/ceo/radar/${file}`).matchAll(/import \{([^}]*)\} from "@\/components\/ceo\/radar\/radar-view"/g)) {
+      assert.equal(m[1].trim(), "usePeriodLabel", file);
+    }
+  }
+  shared.delete("radar-view");
+  for (const name of shared) {
+    for (const line of read(`src/components/ceo/radar/${name}.tsx`).split("\n")) {
+      if (/moneyCompact|\.compact\b/.test(line) && !line.includes("export") && !line.trim().startsWith("compact:")) {
+        assert.match(line, /fullMoneyAxis \? /, `${name}.tsx: số rút gọn lọt vào Tab 1 — ${line.trim()}`);
+      }
+    }
+  }
+  assert.ok(read("src/components/ceo/radar/plan-blocks.tsx").includes("targetClients={summary.targetClientTotal} fullMoneyAxis />"));
+  // Tab 2 giữ trục rút gọn như cũ.
+  assert.ok(read("src/components/ceo/radar/radar-view.tsx").includes("formatAxis={f.compact}"));
   for (const file of ["radar-view.tsx", "radar-header.tsx", "ceo-radar-tab.tsx", "radar-charts.tsx"]) {
     assert.doesNotMatch(read(`src/components/ceo/radar/${file}`), /ceo-plan|plan-ui|plan-tab1\.css|\bcp-/, file);
   }

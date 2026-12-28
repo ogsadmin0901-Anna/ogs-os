@@ -19,6 +19,10 @@
   --cp-red: #a84839;
   --cp-shadow: 0 4px 18px #203e3010;
   color: var(--cp-ink);
+  /* Nền trang của mockup (body background: var(--bg)) — khung Tab 1 nền xanh nhạt, đệm như .wrap. */
+  background: var(--cp-bg);
+  border-radius: 18px;
+  padding: 28px 32px 42px;
   max-width: 1560px;
   margin-inline: auto;
   min-width: 0;
@@ -613,6 +617,10 @@
   }
 }
 @media (max-width: 700px) {
+  .ceo-plan {
+    padding: 16px 12px 24px;
+    border-radius: 14px;
+  }
   .ceo-plan .cp-hero {
     flex-direction: column;
     align-items: flex-start;
