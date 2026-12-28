@@ -1,0 +1,280 @@
+// node:test — chạy: npx tsx --test src/lib/ceo/radar-plan-model.test.ts
+// Tab 1 «Mục tiêu kinh doanh» (OGS-338): khối D P&L Summary (Budget từ kịch bản, Actual theo luật P&L Finance + Nhóm CEO), khối E Client
+// Cashflow (1 dòng / khách, cọc / thu hộ riêng), Mô phỏng 01–03, nối dây quyền (trang / API / action). Toàn bộ số là SỐ GIẢ.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DEFAULT_RADAR_INSURANCE, DEFAULT_SCENARIO_INPUTS, computeScenario, type RadarCashItem, type RadarPeriod } from "./radar-model";
+import {
+  PLAN_PNL_KEYS,
+  buildClientCashflow,
+  buildPlanPnl,
+  periodBudget,
+  planActualsOf,
+  planBudgetYear,
+  planScenariosOf,
+  scenarioDirty,
+  type PlanExpenseFact,
+} from "./radar-plan-model";
+
+const P = (mode: RadarPeriod["mode"], extra: Partial<RadarPeriod> = {}): RadarPeriod => ({
+  mode,
+  year: 2026,
+  quarter: 1,
+  month: 1,
+  asOf: "2026-12-28",
+  ...extra,
+});
+
+const exp = (amountExVat: number, o: Partial<PlanExpenseFact> = {}): PlanExpenseFact => ({
+  amountExVat,
+  categoryId: "fincat_ga",
+  hasContract: false,
+  ceoGroup: null,
+  subCategoryCategoryId: null,
+  ...o,
+});
+const payroll = (amountExVat: number, ceoGroup: PlanExpenseFact["ceoGroup"]) =>
+  exp(amountExVat, { categoryId: "fincat_payroll", ceoGroup, subCategoryCategoryId: "fincat_payroll" });
+
+// ---------- Khối D ----------
+
+test("AC3: chưa gán Sub-category nào → Lương / Bảo hiểm 'Chưa có dữ liệu' (null, không phải 0); Lợi nhuận vẫn tính + ghi chú thiếu", () => {
+  const a = planActualsOf({ revenue: 1_000, expenses: [payroll(300, null), exp(100, { categoryId: "fincat_cogs" })], assignedGroups: [] });
+  assert.equal(a.salary, null);
+  assert.equal(a.insurance, null);
+  assert.equal(a.other, 300); // Payroll chưa gán nhóm → Chi phí khác
+  assert.equal(a.direct, 100);
+  assert.equal(a.profit, 600);
+  assert.deepEqual(a.missingGroups, ["SALARY", "INSURANCE"]);
+  const rows = buildPlanPnl({ result: computeScenario(DEFAULT_SCENARIO_INPUTS, DEFAULT_RADAR_INSURANCE, null), months: 12, actuals: a });
+  const ins = rows.find((r) => r.key === "INSURANCE")!;
+  assert.deepEqual(ins.actual, { kind: "missing" });
+  assert.equal(ins.diff, null);
+  assert.equal(ins.actualPct, null);
+  const profit = rows.find((r) => r.key === "PROFIT")!;
+  assert.deepEqual(profit.actual, { kind: "value", value: 600 });
+  assert.deepEqual(profit.missingGroups, ["SALARY", "INSURANCE"]);
+});
+
+test("AC4: FIN gán Sub-category X = Lương → Actual Lương = tổng chi của X; nhóm trên Sub-category ngoài Payroll bị bỏ qua", () => {
+  const a = planActualsOf({
+    revenue: 2_000,
+    expenses: [
+      payroll(500, "SALARY"),
+      payroll(200, "SALARY"),
+      payroll(80, null),
+      // Sub-category không thuộc Payroll mà có nhóm (dữ liệu lạ) → theo dòng P&L.
+      exp(40, { ceoGroup: "SALARY", subCategoryCategoryId: "fincat_ga" }),
+    ],
+    assignedGroups: ["SALARY"],
+  });
+  assert.equal(a.salary, 700);
+  assert.equal(a.insurance, null);
+  assert.equal(a.other, 120);
+  assert.equal(a.expenseTotal, 820);
+  assert.equal(a.profit, 1_180);
+  assert.deepEqual(a.missingGroups, ["INSURANCE"]);
+  // Nhóm đã gán nhưng kỳ không có khoản chi → 0 thật (khác "Chưa có dữ liệu").
+  assert.equal(planActualsOf({ revenue: 0, expenses: [], assignedGroups: ["SALARY", "INSURANCE"] }).insurance, 0);
+});
+
+test("Actual chia dòng theo luật P&L Finance: Chi phí trực tiếp (COGS / khoản chi cũ gắn hợp đồng), còn lại Chi phí khác", () => {
+  const a = planActualsOf({
+    revenue: 0,
+    expenses: [
+      exp(10, { categoryId: "fincat_cogs" }),
+      exp(20, { categoryId: null, hasContract: true }),
+      exp(30, { categoryId: null, hasContract: false }),
+      exp(40, { categoryId: "fincat_sales" }),
+      payroll(50, "INSURANCE"),
+    ],
+    assignedGroups: ["INSURANCE"],
+  });
+  assert.equal(a.direct, 30);
+  assert.equal(a.other, 70);
+  assert.equal(a.insurance, 50);
+  assert.equal(a.profit, -150);
+});
+
+test("Budget năm từ kịch bản: các dòng cộng / trừ ra đúng Profit; Budget kỳ = năm × tháng ÷ 12; kỳ không có tháng → '—'", () => {
+  const r = computeScenario(DEFAULT_SCENARIO_INPUTS, DEFAULT_RADAR_INSURANCE, 17_000_000_000);
+  const b = planBudgetYear(r);
+  const costs = b.SALARY! + b.INSURANCE! + b.COMMISSION! + b.DIRECT! + b.OTHER!;
+  assert.ok(Math.abs(b.REVENUE! - costs - b.PROFIT!) < 1e-6);
+  assert.equal(b.REVENUE, r.revenueYear);
+  assert.equal(periodBudget(1_200, 3), 300);
+  assert.equal(periodBudget(1_200, 1), 100);
+  assert.equal(periodBudget(1_200, 0), null);
+  assert.equal(periodBudget(null, 12), null);
+});
+
+test("AC1: kéo số khách / lương / commission → Budget D đổi ngay, Actual giữ nguyên", () => {
+  const actuals = planActualsOf({ revenue: 5_000, expenses: [payroll(1_000, "SALARY")], assignedGroups: ["SALARY"] });
+  const before = buildPlanPnl({ result: computeScenario(DEFAULT_SCENARIO_INPUTS, DEFAULT_RADAR_INSURANCE, null), months: 3, actuals });
+  const more = {
+    ...DEFAULT_SCENARIO_INPUTS,
+    tiers: { ...DEFAULT_SCENARIO_INPUTS.tiers, A: { ...DEFAULT_SCENARIO_INPUTS.tiers.A, clients: 10 } },
+    roles: { ...DEFAULT_SCENARIO_INPUTS.roles, seniorExec: { ...DEFAULT_SCENARIO_INPUTS.roles.seniorExec, gross: 30_000_000 } },
+    commission: { ...DEFAULT_SCENARIO_INPUTS.commission, pct: 5 },
+  };
+  const after = buildPlanPnl({ result: computeScenario(more, DEFAULT_RADAR_INSURANCE, null), months: 3, actuals });
+  for (const key of ["REVENUE", "SALARY", "COMMISSION"] as const) {
+    const b = before.find((r) => r.key === key)!;
+    const a = after.find((r) => r.key === key)!;
+    assert.notEqual(a.budgetYear, b.budgetYear, key);
+    assert.notEqual(a.budgetPeriod, b.budgetPeriod, key);
+    assert.deepEqual(a.actual, b.actual, key);
+  }
+  assert.deepEqual(
+    before.map((r) => r.key),
+    [...PLAN_PNL_KEYS],
+  );
+});
+
+test("% Revenue theo cột; Doanh thu = 0 → '—'; Chênh lệch = Actual − Budget kỳ; lỗi đọc Finance → Actual 'error', Budget vẫn có", () => {
+  const result = computeScenario(DEFAULT_SCENARIO_INPUTS, DEFAULT_RADAR_INSURANCE, null);
+  const zero = buildPlanPnl({ result, months: 12, actuals: planActualsOf({ revenue: 0, expenses: [exp(10)], assignedGroups: [] }) });
+  assert.equal(zero.find((r) => r.key === "OTHER")!.actualPct, null);
+  assert.equal(zero.find((r) => r.key === "REVENUE")!.actualPct, null);
+  const rows = buildPlanPnl({ result, months: 12, actuals: planActualsOf({ revenue: 1_000, expenses: [exp(250)], assignedGroups: [] }) });
+  const other = rows.find((r) => r.key === "OTHER")!;
+  assert.equal(other.actualPct, 25);
+  assert.equal(other.diff, 250 - other.budgetPeriod!);
+  assert.equal(rows.find((r) => r.key === "REVENUE")!.budgetYearPct, 100);
+  // Commission chưa có nguồn Actual.
+  assert.deepEqual(rows.find((r) => r.key === "COMMISSION")!.actual, { kind: "missing" });
+  const failed = buildPlanPnl({ result, months: 12, actuals: null });
+  for (const r of failed) {
+    assert.deepEqual(r.actual, { kind: "error" });
+    assert.equal(r.diff, null);
+  }
+  assert.equal(failed[0].budgetYear, result.revenueYear);
+});
+
+// ---------- Khối E ----------
+
+const cash = (o: Partial<RadarCashItem>): RadarCashItem => ({
+  customerId: "c1",
+  customerName: "Khách 1",
+  kind: "SERVICE",
+  status: "RECEIVED",
+  amount: 0,
+  date: "2026-03-10",
+  dueDate: null,
+  ...o,
+});
+
+test("AC2 / AC7: mỗi khách 1 dòng (nhiều hợp đồng / brand không đếm trùng); cọc, thu hộ cột riêng; chưa gắn khách xếp cuối; tổng khớp", () => {
+  const cf = buildClientCashflow({
+    period: P("quarter", { quarter: 1 }),
+    invoices: [
+      { customerId: "c1", customerName: "Khách 1", revenueType: "REVENUE", issueDate: "2026-01-05", gross: 110 },
+      { customerId: "c1", customerName: "Khách 1", revenueType: "REVENUE", issueDate: "2026-02-05", gross: 220 },
+      { customerId: "c1", customerName: "Khách 1", revenueType: "DEPOSIT", issueDate: "2026-02-06", gross: 50 },
+      { customerId: "c1", customerName: "Khách 1", revenueType: "COLLECTION_3388", issueDate: "2026-03-01", gross: 30 },
+      { customerId: "c1", customerName: "Khách 1", revenueType: "FINANCIAL_INCOME", issueDate: "2026-03-01", gross: 999 },
+      // Ngoài kỳ / không ngày → bỏ.
+      { customerId: "c1", customerName: "Khách 1", revenueType: "REVENUE", issueDate: "2026-04-01", gross: 1_000 },
+      { customerId: "c1", customerName: "Khách 1", revenueType: "REVENUE", issueDate: null, gross: 1_000 },
+      { customerId: "c2", customerName: "Khách 2", revenueType: "REVENUE", issueDate: "2026-03-20", gross: 500 },
+      { customerId: null, customerName: null, revenueType: "REVENUE", issueDate: "2026-03-20", gross: 70 },
+    ],
+    expenses: [
+      { customerId: "c1", customerName: "Khách 1", date: "2026-01-10", gross: 40, paid: true },
+      { customerId: "c1", customerName: "Khách 1", date: "2026-03-10", gross: 15, paid: false },
+      { customerId: "c2", customerName: "Khách 2", date: "2026-05-10", gross: 99, paid: true },
+    ],
+    cashItems: [
+      cash({ amount: 100 }),
+      cash({ amount: 60, status: "EXPECTED", date: "2026-03-28", dueDate: "2026-03-28" }),
+      cash({ amount: 25, kind: "DEPOSIT" }), // cọc không vào Đã thu
+      cash({ customerId: "c2", customerName: "Khách 2", amount: 500, date: "2026-03-25" }),
+    ],
+    brands: { c1: ["Brand A", "Brand B"] },
+    tiers: { c1: "A" },
+  });
+  assert.deepEqual(
+    cf.rows.map((r) => r.customerId),
+    ["c2", "c1", null],
+  );
+  const c1 = cf.rows.find((r) => r.customerId === "c1")!;
+  assert.equal(c1.recognized, 330);
+  assert.equal(c1.deposit, 50);
+  assert.equal(c1.collection, 30);
+  assert.equal(c1.received, 100);
+  assert.equal(c1.expected, 60);
+  assert.equal(c1.totalIn, 160);
+  assert.equal(c1.spent, 40);
+  assert.equal(c1.toSpend, 15);
+  assert.equal(c1.totalOut, 55);
+  assert.deepEqual(c1.brands, ["Brand A", "Brand B"]);
+  assert.equal(c1.tier, "A");
+  const c2 = cf.rows.find((r) => r.customerId === "c2")!;
+  assert.equal(c2.tier, null);
+  assert.equal(c2.spent, 0); // khoản chi ngoài kỳ
+  assert.equal(cf.rows.at(-1)!.recognized, 70);
+  assert.equal(cf.total.recognized, 900);
+  assert.equal(cf.total.received, 600);
+  assert.equal(cf.total.deposit, 50);
+});
+
+test("Client Cashflow: kỳ không có gì → không có dòng, tổng 0", () => {
+  const cf = buildClientCashflow({ period: P("month", { month: 7 }), invoices: [], expenses: [], cashItems: [cash({ amount: 10 })], brands: {}, tiers: {} });
+  assert.equal(cf.rows.length, 0);
+  assert.equal(cf.total.totalIn, 0);
+});
+
+// ---------- Mô phỏng 01–03 ----------
+
+test("Mô phỏng 01–03: kịch bản chưa lưu lấy thông số Base (phiên bản 0); có thay đổi chưa lưu khi khác bản đã lưu", () => {
+  const growth = { ...DEFAULT_SCENARIO_INPUTS, monthsWithRevenue: 10 };
+  const s = planScenariosOf([{ kind: "GROWTH", version: 3, updatedAt: "2026-12-01T00:00:00.000Z", inputs: growth }], DEFAULT_SCENARIO_INPUTS);
+  assert.equal(s.BASE.version, 0);
+  assert.equal(s.CONSERVATIVE.inputs, DEFAULT_SCENARIO_INPUTS);
+  assert.equal(s.GROWTH.version, 3);
+  assert.equal(s.GROWTH.inputs.monthsWithRevenue, 10);
+  assert.equal(scenarioDirty(growth, { ...growth }), false);
+  assert.equal(scenarioDirty(growth, { ...growth, directExpensePct: 30 }), true);
+});
+
+// ---------- Nối dây quyền ----------
+
+const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
+
+test("AC5: API tab 1 kiểm quyền CEO Radar ở dòng đầu; tab 1 kiểm quyền trước khi nạp số; loader gọi cổng quyền", () => {
+  const route = read("src/app/api/v1/ceo/radar/plan/route.ts");
+  const body = route.slice(route.indexOf("export const GET = "));
+  assert.match(body.slice(body.indexOf("=>") + 2).trim().split("\n")[1].trim(), /^await assertCeoRadar\(session\);$/);
+  assert.doesNotMatch(route, /export const (POST|PUT|PATCH|DELETE)/);
+  const tab = read("src/components/ceo/radar/ceo-plan-tab.tsx");
+  const gate = tab.indexOf("await canUseCeoRadar(session)");
+  assert.ok(gate > 0 && tab.indexOf("loadPlanView(") > gate);
+  const server = read("src/lib/ceo/radar-server.ts");
+  const fn = server.slice(server.indexOf("export async function loadPlanView"));
+  assert.match(fn.split("\n")[1].trim(), /^await assertCeoRadar\(session\);$/);
+  // Actual P&L dùng đúng luật lọc của báo cáo P&L Finance.
+  assert.ok(server.includes("PNL_EXPENSE_WHERE"));
+  const page = read("src/app/(dashboard)/ceo/page.tsx");
+  assert.match(page, /<CeoPlanTab session=\{session\} period=\{period\} \/>/);
+});
+
+test("AC5: chỉ finance.manage đổi được Nhóm CEO; chỉ Sub-category Payroll", () => {
+  const src = read("src/actions/finance-expenses.ts");
+  const fn = src.slice(src.indexOf("export async function setFinSubCategoryCeoGroup"));
+  assert.match(fn.split("\n")[1].trim(), /^const \{ session \} = await requireFinanceManage\(\);$/);
+  assert.ok(fn.includes("canHaveCeoGroup(row.categoryId)"));
+  const tab = read("src/components/finance/sub-categories-tab.tsx");
+  assert.match(tab, /if \(!canManage\) return groupLabel\(r\.ceoGroup\);/);
+});
+
+test("AC5 / AC6: tab 1 không có ô nhập Actual; tab Radar không còn hiện khối A–C", () => {
+  for (const file of ["plan-pnl.tsx", "plan-cashflow.tsx"]) assert.doesNotMatch(read(`src/components/ceo/radar/${file}`), /<input|SliderField/, file);
+  const radar = read("src/components/ceo/radar/radar-view.tsx");
+  for (const c of ["<RadarPerformanceCard", "<RadarTargetClientCard", "<RadarTierCards", "<RadarClientList", "<RadarMonthlyCharts", "RadarModulesSoon"]) {
+    assert.ok(!radar.includes(c), c);
+  }
+  const blocks = read("src/components/ceo/radar/plan-blocks.tsx");
+  for (const c of ["<RadarPerformanceCard", "<RadarTargetClientCard", "<RadarTierCards", "<RadarClientList", "<RadarMonthlyCharts"]) assert.ok(blocks.includes(c), c);
+});

@@ -1778,15 +1778,6 @@
           "hrPct": "{pct} DT · {count} người · budget {budget}",
           "overBudget": "Vượt budget nhân sự"
         },
-        "modules": {
-          "inProgress": "Đang làm",
-          "m01": "01 · Revenue & Clients",
-          "m02": "02 · Headcount & Salary",
-          "m03": "03 · Commission",
-          "m04": "04 · P&L Summary",
-          "m05": "05 · Client Cashflow",
-          "note": "Phần này làm ở đợt sau."
-        },
         "settings": {
           "title": "Cài đặt Radar",
           "desc": "Chỉ CEO xem và sửa. Lưu trên máy chủ — tải lại hay mở máy khác vẫn còn.",
@@ -1835,6 +1826,10 @@
           "inputAria": "{label} — ô nhập",
           "datePlaceholder": "ngày/tháng/năm",
           "clearDate": "Bỏ ngày"
+        },
+        "planLink": {
+          "title": "Kế hoạch chi tiết {label} ở tab Mục tiêu kinh doanh",
+          "hint": "Revenue & Clients, Headcount, Commission, P&L Summary, Client Cashflow và Mô phỏng 01–03."
         }
       },
       "shell": {
@@ -1868,6 +1863,156 @@
         },
         "soon": {
           "message": "Tab này đang được làm."
+        }
+      },
+      "plan": {
+        "header": {
+          "kicker": "KẾ HOẠCH KINH DOANH {year}",
+          "title": "Mục tiêu kinh doanh",
+          "subtitle": "Kéo thông số kế hoạch để thấy ngay ảnh hưởng tới P&L. Số thực tế (Actual) chỉ đọc từ Tài chính."
+        },
+        "blocks": {
+          "A": "A · Revenue & Clients",
+          "B": "B · Headcount & Salary",
+          "C": "C · Commission & Direct Expenses",
+          "D": "D · P&L Summary",
+          "E": "E · Client Cashflow"
+        },
+        "blockError": "Lỗi đọc số Tài chính",
+        "clientCount": "{count} khách",
+        "reloadError": "Không tải lại được số liệu. Thử lại sau.",
+        "scenario": {
+          "aria": "Mô phỏng kịch bản",
+          "title": "Mô phỏng 01–03 · năm {year}",
+          "hint": "Chọn kịch bản để áp dụng cho A–D. Thanh kéo ở A–C chỉnh kịch bản đang chọn.",
+          "label": "Mô phỏng {no} · {name}",
+          "kind": {
+            "BASE": "Base",
+            "CONSERVATIVE": "Conservative",
+            "GROWTH": "Growth"
+          },
+          "active": "Đang áp dụng",
+          "dirty": "Chưa lưu",
+          "notSaved": "Chưa lưu lần nào",
+          "revenue": "Revenue/năm",
+          "profit": "Lợi nhuận",
+          "margin": "Biên LN",
+          "save": "Lưu {scenario}",
+          "saving": "Đang lưu…",
+          "saved": "Đã lưu {scenario}",
+          "discard": "Huỷ thay đổi",
+          "conflict": "Đã có người sửa kịch bản này, tải lại để xem bản mới.",
+          "reload": "Tải lại",
+          "errors": {
+            "invalid": "Thông số không hợp lệ — kiểm tra lại các ô.",
+            "forbidden": "Bạn không có quyền lưu kịch bản.",
+            "error": "Không lưu được. Thử lại."
+          }
+        },
+        "inputs": {
+          "title": "Thông số kế hoạch",
+          "hint": "Đang chỉnh {scenario} — kéo thanh hoặc gõ số.",
+          "months": "Số tháng có doanh thu",
+          "clients": "Số khách",
+          "revenuePerClient": "Doanh thu / khách / tháng",
+          "count": "Số người",
+          "gross": "Lương gross / người / tháng",
+          "commissionBase": "Commission tính trên",
+          "base": {
+            "REVENUE": "Doanh thu",
+            "PROFIT": "Lợi nhuận trước commission"
+          },
+          "commissionPct": "% commission",
+          "managerPool": "% quỹ Manager",
+          "directExpense": "Chi phí trực tiếp (% doanh thu)",
+          "weights": "Trọng số chia commission",
+          "noCeoCommission": "CEO không nhận commission."
+        },
+        "forecast": {
+          "title": "Forecast",
+          "hint": "Theo {scenario}, tiền gồm VAT, PIT.",
+          "revenueYear": "Revenue năm",
+          "revenueMonth": "Doanh thu bình quân / tháng",
+          "tierRevenue": "Revenue Tier {tier}",
+          "target": "Target năm",
+          "targetClients": "Target Client",
+          "headcount": "Số người",
+          "grossMonth": "Lương gross / tháng",
+          "month13Month": "Tháng 13 phân bổ / tháng",
+          "insuranceMonth": "Bảo hiểm công ty đóng / tháng",
+          "unionMonth": "Công đoàn / chi khác / tháng",
+          "commissionYear": "Commission đã chia / năm",
+          "hrCostYear": "Chi phí nhân sự / năm",
+          "hrPct": "% doanh thu",
+          "budgetPct": "budget {pct}",
+          "roleCost": "Chi phí theo vai",
+          "perMonth": "/tháng",
+          "poolYear": "Quỹ commission / năm",
+          "managerPool": "Quỹ Manager",
+          "staffPool": "Quỹ Staff",
+          "directYear": "Chi phí trực tiếp / năm",
+          "commissionPerPerson": "Commission / người"
+        },
+        "pnl": {
+          "intro": "Budget theo {scenario} (đổi ngay khi kéo thông số). Actual {period} đọc từ Tài chính, không nhập tay.",
+          "caption": "P&L Summary — Budget và Actual theo hạng mục",
+          "cols": {
+            "item": "Hạng mục",
+            "budgetYear": "Budget năm",
+            "pctRevenue": "% Revenue",
+            "budgetPeriod": "Budget kỳ chọn",
+            "actualPeriod": "Actual kỳ chọn",
+            "diff": "Chênh lệch"
+          },
+          "rows": {
+            "REVENUE": "Doanh thu",
+            "SALARY": "Lương",
+            "INSURANCE": "Bảo hiểm",
+            "COMMISSION": "Commission",
+            "DIRECT": "Chi phí trực tiếp",
+            "OTHER": "Chi phí khác",
+            "PROFIT": "Lợi nhuận"
+          },
+          "groups": {
+            "SALARY": "Lương",
+            "INSURANCE": "Bảo hiểm"
+          },
+          "noData": "Chưa có dữ liệu",
+          "missingNote": "thiếu {groups}",
+          "loadError": "Không đọc được số Actual từ Tài chính. Budget vẫn hiện bình thường.",
+          "retry": "Thử lại",
+          "noteBudget": "Budget kỳ = Budget năm × số tháng của kỳ ÷ 12. Chênh lệch = Actual − Budget kỳ.",
+          "noteActual": "Actual theo đúng luật báo cáo P&L của Tài chính: tiền trước VAT, không tính Sub-category «Ghi P&L = Không» (334, 3383…).",
+          "noteMissing": "Lương / Bảo hiểm lấy theo Sub-category Payroll được Tài chính gán «Nhóm CEO» (Tài chính → Chi phí & Thanh toán → Sub-category). Chi phí Payroll chưa gán nhóm đang nằm trong Chi phí khác.",
+          "noteCommission": "Commission chưa có nguồn số thực tế riêng — khoản chi commission (nếu có) nằm trong Chi phí khác."
+        },
+        "cashflow": {
+          "intro": "Số {period}, mỗi khách 1 dòng (gộp mọi hợp đồng, Brand). Đơn vị: ₫.",
+          "caption": "Client Cashflow — thu, chi, cọc, thu hộ theo khách",
+          "cols": {
+            "client": "Client",
+            "brand": "Brand",
+            "tier": "Tier",
+            "recognized": "Doanh thu ghi nhận",
+            "received": "Đã thu",
+            "expected": "Dự thu tiếp",
+            "totalIn": "Tổng thu dự kiến",
+            "spent": "Đã chi",
+            "toSpend": "Dự chi tiếp",
+            "totalOut": "Tổng chi dự kiến",
+            "deposit": "Cọc",
+            "collection": "Thu hộ"
+          },
+          "noCustomer": "Chưa gắn khách",
+          "noTierHint": "Chưa phân loại — không có thu dịch vụ trong kỳ",
+          "total": "Tổng ({count} khách)",
+          "empty": "Chưa có thu / chi theo khách trong kỳ này.",
+          "loadError": "Không đọc được số Client Cashflow từ Tài chính.",
+          "retry": "Thử lại",
+          "noteMoney": "Tiền gồm VAT, PIT.",
+          "noteIn": "Doanh thu ghi nhận = hoá đơn dịch vụ có ngày hoá đơn trong kỳ. Đã thu / Dự thu tiếp = như khối A (dự thu = hoá đơn chưa thu đủ, theo hạn thanh toán).",
+          "noteOut": "Đã chi / Dự chi tiếp = khoản chi gắn hợp đồng của khách, ngày chi trong kỳ: đã nối giao dịch ngân hàng là Đã chi, chưa nối là Dự chi tiếp. Khoản chi không gắn hợp đồng không vào bảng này (vẫn vào P&L).",
+          "noteDeposit": "Cọc và Thu hộ là cột riêng (hoá đơn đặt cọc / thu hộ trong kỳ), không cộng vào Doanh thu ghi nhận hay Đã thu."
         }
       }
     },
@@ -4307,6 +4452,38 @@
           "duplicateIdInFile": "Bank_Txn_ID {value} lặp lại trong file",
           "duplicateKeyInFile": "Trùng một dòng khác trong file (cùng ngày, số tham chiếu, số tiền)"
         }
+      },
+      "subCategories": {
+        "title": "Sub-category chi",
+        "count": "{shown} / {total} dòng",
+        "hintManage": "Gán «Nhóm CEO» cho Sub-category Payroll: Lương hoặc Bảo hiểm. Bảng P&L của Tổng quan CEO đọc số thực tế Lương / Bảo hiểm theo cột này.",
+        "hintView": "«Nhóm CEO» cho biết Sub-category Payroll nào tính vào Lương / Bảo hiểm ở Tổng quan CEO. Chỉ người có quyền quản lý Tài chính sửa được.",
+        "missing": "Chưa có Sub-category nào gán {groups} — Tổng quan CEO đang hiện «Chưa có dữ liệu» ở dòng đó.",
+        "search": "Tìm tên, Account_Code, Category",
+        "filter": "Hiện",
+        "filterPayroll": "Chỉ Payroll",
+        "filterAssigned": "Đã gán Nhóm CEO",
+        "category": "Category",
+        "name": "Sub-category",
+        "accountCode": "Account_Code",
+        "inPnl": "Ghi P&L",
+        "yes": "Có",
+        "no": "Không",
+        "status": "Trạng thái",
+        "active": "Đang dùng",
+        "inactive": "Ngừng dùng",
+        "expenses": "Khoản chi",
+        "ceoGroup": "Nhóm CEO",
+        "ceoGroupAria": "Nhóm CEO của {name}",
+        "group": {
+          "none": "Không",
+          "SALARY": "Lương",
+          "INSURANCE": "Bảo hiểm"
+        },
+        "saved": "Đã lưu Nhóm CEO",
+        "empty": "Chưa có Sub-category nào",
+        "emptyHint": "Thêm Sub-category ở màn Nhập Chi (+ Thêm mới).",
+        "note": "Chỉ Sub-category thuộc Payroll gán được Nhóm CEO. Sub-category «Ghi P&L = Không» (334, 3383…) không được tính vào P&L, kể cả khi đã gán nhóm. Thêm Sub-category mới ở màn Nhập Chi."
       }
     },
     "goals": {
@@ -14913,7 +15090,8 @@
       "expenses": "Khoản chi",
       "vendors": "Nhà cung cấp",
       "report": "Báo cáo",
-      "locks": "Khóa kỳ"
+      "locks": "Khóa kỳ",
+      "subcategories": "Sub-category"
     },
     "finPaymentMethod": {
       "TRANSFER": "Chuyển khoản",

@@ -6502,6 +6502,10 @@ model FinExpenseSubCategory {
   inPnl       Boolean            @default(true) @map("in_pnl")
   active      Boolean            @default(true)
   sortOrder   Int                @default(1000) @map("sort_order")
+  /// OGS-338: "Nhóm CEO" — SALARY (Lương) | INSURANCE (Bảo hiểm) | NULL (Không). Chỉ có nghĩa với Sub-category của Category Payroll; khối
+  /// D (P&L Summary) của tab Mục tiêu kinh doanh /ceo đọc Actual Lương / Bảo hiểm theo cột này. Chỉ finance.manage sửa (màn Expense →
+  /// Sub-category). CHECK giá trị: prisma/sql/2026-12-28-ogs338-fin-sub-category-ceo-group.sql.
+  ceoGroup    String?            @map("ceo_group") @db.VarChar(20)
   createdById String?            @map("created_by_id") @db.VarChar(30)
   createdBy   User?              @relation("FinExpenseSubCategoryCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz()

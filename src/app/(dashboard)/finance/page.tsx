@@ -27,7 +27,8 @@ import {
 } from "@/lib/finance/finance-catalog";
 import { currentMonthRange, filterFieldsOf, financeHref, parseFinanceFilters, scopeValueMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
-import { loadArApAging, loadFinanceOptions, loadPeriodRows, loadReconciliation, loadVendorRows } from "@/lib/finance/finance-queries";
+import { loadArApAging, loadFinanceOptions, loadPeriodRows, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
+import { SubCategoriesTab } from "@/components/finance/sub-categories-tab";
 import {
   loadBankRowsFor,
   loadContractRowsFor,
@@ -165,6 +166,8 @@ async function renderTab(
     }
     case "expense": {
       if (loc.sub === "vendors") return <VendorsTab rows={await loadVendorRows()} canManage={canManage} />;
+      // OGS-338: danh mục Sub-category + cột "Nhóm CEO" (chỉ finance.manage sửa, chỉ Category Payroll).
+      if (loc.sub === "subcategories") return <SubCategoriesTab rows={await loadSubCategoryRows()} canManage={canManage} />;
       const editId = params.edit ?? null;
       const [rows, opts] = await Promise.all([loadExpenseRowsFor(filters, editId), options()]);
       return <ExpensesTab key={params.new ?? "list"} rows={rows} options={opts} canManage={canManage} editId={editId} openNew={params.new === "1"} inFrame />;

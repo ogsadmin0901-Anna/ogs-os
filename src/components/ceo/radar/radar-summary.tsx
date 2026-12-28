@@ -3,11 +3,11 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { RadarScenarioResult, RadarScenarioInputs } from "@/lib/ceo/radar-model";
-import { FitMoney, GrossTag, RADAR_CARD, RadarCollapsible, useRadarFormat } from "@/components/ceo/radar/radar-ui";
+import { FitMoney, GrossTag, RADAR_CARD, useRadarFormat } from "@/components/ceo/radar/radar-ui";
 import { cn } from "@/lib/utils";
 
-// 4 ô tóm tắt của CEO Radar (OGS-303 — mockup Anna) tính từ kịch bản Base (computeScenario — radar-model.ts) + 5 mục 01–05 chỉ hiện tiêu
-// đề kèm "Đang làm" (US2–US4 làm sau).
+// 4 ô tóm tắt của CEO Radar (OGS-303 — mockup Anna) tính từ kịch bản Base (computeScenario — radar-model.ts). OGS-338: 5 mục 01–05 "Đang
+// làm" đã thành 5 khối A–E của tab 1 «Mục tiêu kinh doanh» (plan-screen.tsx) — bỏ khỏi tab Radar.
 // OGS-308: màn ≤ 430px 4 ô xếp 1 cột (rộng hơn giữ 2 cột / 4 cột như cũ); số co cỡ theo bề rộng ô (FitMoney) nên không tràn, không cắt ₫.
 // Ô Profit không gắn nhãn "gồm VAT, PIT" (chỉ ô doanh thu / chi phí).
 
@@ -71,24 +71,5 @@ export function RadarSummaryTiles({
       </div>
       <p className="text-[12px] text-[#9fb8a3]">{t("performance.cashNote")}</p>
     </section>
-  );
-}
-
-const MODULES = ["m01", "m02", "m03", "m04", "m05"] as const;
-
-export function RadarModulesSoon() {
-  const t = useTranslations("components.ceo.radar.modules");
-  return (
-    <div className="space-y-2">
-      {MODULES.map((m) => (
-        <RadarCollapsible
-          key={m}
-          title={t(m)}
-          aside={<span className="rounded-full bg-[#2a3d2e] px-2 py-0.5 text-[11px] font-medium text-[#c5f27a]">{t("inProgress")}</span>}
-        >
-          <p className="text-[13px] text-[#9fb8a3]">{t("note")}</p>
-        </RadarCollapsible>
-      ))}
-    </div>
   );
 }

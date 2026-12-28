@@ -39,8 +39,8 @@ export const CEO_TABS = ["goals", "radar", "cash", "clients", "tasks", "people",
 export type CeoTab = (typeof CEO_TABS)[number];
 /** Key tab cũ (6 tab của OGS-188) → tab mới: Điều hành → Dòng tiền & Công nợ; Chấm công & OT → Nhân sự & Năng lực. */
 export const CEO_TAB_ALIASES: Readonly<Record<string, CeoTab>> = { ops: "cash", attendance: "people" };
-/** Tab chưa có nội dung (hiện "Đang làm" — chờ US riêng của tab): Mục tiêu kinh doanh. */
-export const CEO_TABS_UNDER_CONSTRUCTION: ReadonlySet<CeoTab> = new Set<CeoTab>(["goals"]);
+/** Tab chưa có nội dung (hiện "Đang làm" — chờ US riêng của tab). OGS-338: Mục tiêu kinh doanh đã có nội dung → hiện không còn tab nào. */
+export const CEO_TABS_UNDER_CONSTRUCTION: ReadonlySet<CeoTab> = new Set<CeoTab>([]);
 export const parseCeoTab = (value: unknown): CeoTab => {
   const v = Array.isArray(value) ? value[0] : value;
   if ((CEO_TABS as readonly unknown[]).includes(v)) return v as CeoTab;

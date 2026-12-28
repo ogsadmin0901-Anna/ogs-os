@@ -100,6 +100,19 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
       "summary",
     ],
   },
+  // OGS-338: tab 1 Mục tiêu kinh doanh — tên 5 khối A–E (Revenue & Clients, Headcount & Salary, Commission & Direct Expenses, P&L Summary,
+  // Client Cashflow), cột Forecast / Budget / Actual / Client / Brand / Tier, kịch bản Base / Conservative / Growth giữ đúng nguyên văn spec
+  // (như Radar OGS-303). Chữ tiếng Anh khác vẫn bị bắt.
+  {
+    prefix: "components.ceo.plan.",
+    words: [
+      "cashflow", "target", "revenue", "actual", "client", "clients", "tier", "base", "conservative", "growth", "budget", "forecast", "manager",
+      "staff", "headcount", "salary", "commission", "direct", "expenses", "summary", "brand", "gross", "payroll",
+    ],
+  },
+  { prefix: "components.ceo.radar.planLink.", words: ["revenue", "clients", "headcount", "commission", "summary", "client", "cashflow"] },
+  // OGS-338: màn Sub-category — "Category" (cột file FO như form Nhập Chi), "Payroll" (tên Category cố định của file FO).
+  { prefix: "components.finance.subCategories.", words: ["category", "payroll"] },
   // OGS-337: tên tab "CEO Radar" của CEO Command Center giữ đúng nguyên văn spec (tên khối OGS-303).
   { prefix: "ceoGoals:tabs.radar", words: ["radar"] },
 ];

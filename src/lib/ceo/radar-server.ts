@@ -4,14 +4,17 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import type { AuthSession } from "@/lib/require-auth";
 import { canUseCeoRadar } from "@/lib/ceo/ceo-access-server";
-import { andWhere, dbDay, receivableInvoiceWhere, receivedLegWhere } from "@/lib/finance/finance-scope";
+import { andWhere, dbDay, PNL_EXPENSE_WHERE, receivableInvoiceWhere, receivedLegWhere } from "@/lib/finance/finance-scope";
+import { CEO_GROUPS, PAYROLL_CATEGORY_ID, ceoGroupOf, type CeoGroup } from "@/lib/finance/finance-catalog";
 import { vnToday } from "@/lib/calendar-time";
 import {
   DEFAULT_SCENARIO_INPUTS,
   RADAR_YEARS,
   buildRadarView,
   decideSave,
+  grossAmount,
   outstandingOf,
+  periodRange,
   periodScenarioYear,
   placeExpectedDate,
   radarScenarioSaveSchema,
@@ -25,6 +28,17 @@ import {
   type RadarSettings,
   type RadarView,
 } from "@/lib/ceo/radar-model";
+import {
+  buildClientCashflow,
+  planActualsOf,
+  planScenariosOf,
+  tiersOf,
+  type CashflowExpenseFact,
+  type CashflowInvoiceFact,
+  type ClientCashflow,
+  type PlanActuals,
+  type PlanView,
+} from "@/lib/ceo/radar-plan-model";
 
 // CEO Radar (OGS-303) — đọc DB rồi gọi luật thuần radar-model.ts. Server-only, KHÔNG "use server".
 //  - Quyền: CHỈ CEO V6.3 — isSystemCeoUser (vai V6.3 = CEO, người thật, không phải bot / MCP; Admin không qua) VÀ khoá ceo.radar (quyền
@@ -32,6 +46,8 @@ import {
 //  - CEO không cần quyền Tài chính / Lương: Radar tự đọc Tài chính qua các hàm lọc dùng chung (receivableInvoiceWhere, receivedLegWhere —
 //    finance-scope.ts; tuổi nợ buildAging trong radar-model.ts), đặt sau cổng CEO Radar. KHÔNG gọi loadArApAging (cần quyền đối soát).
 //  - Chỉ đọc Tài chính / HR; chỉ ghi 2 bảng ceo_radar_settings, ceo_radar_scenarios + audit_log (AC7). US1 không đọc lương.
+//  - OGS-338 (tab 1 Mục tiêu kinh doanh — loadPlanView): khối D đọc khoản chi theo đúng luật báo cáo P&L Finance (PNL_EXPENSE_WHERE) +
+//    Nhóm CEO của Sub-category; khối E đọc hoá đơn / khoản chi gắn hợp đồng theo khách. Vẫn chỉ đọc, cùng cổng CEO Radar.
 
 const SETTINGS_ID = "company";
 /** Trần an toàn số dòng đọc mỗi nguồn. */
@@ -342,9 +358,8 @@ async function loadLookups(): Promise<RadarView["lookups"]> {
   return { levels, jobTitles };
 }
 
-/** GET /api/v1/ceo/radar và tab Mục tiêu kinh doanh: toàn bộ số của màn Radar cho kỳ đang chọn. */
-export async function loadRadarView(session: AuthSession, period: RadarPeriod): Promise<RadarView> {
-  await assertCeoRadar(session);
+/** Số của màn Radar + khoản thu (khối E dùng lại khoản thu Dịch vụ của khối A). Gọi sau cổng quyền. */
+async function buildRadarFor(period: RadarPeriod): Promise<{ view: RadarView; items: RadarCashItem[]; today: string }> {
   const today = vnToday();
   const year = periodScenarioYear(period);
   await ensureBaseScenario(year);
@@ -354,7 +369,7 @@ export async function loadRadarView(session: AuthSession, period: RadarPeriod): 
     db.ceoRadarScenario.findUnique({ where: { year_kind: { year, kind: "BASE" } } }),
     loadLookups(),
   ]);
-  return buildRadarView({
+  const view = buildRadarView({
     period,
     today,
     items: cash.items,
@@ -369,4 +384,140 @@ export async function loadRadarView(session: AuthSession, period: RadarPeriod): 
     undatedInvoices: cash.undatedInvoices,
     lookups,
   });
+  return { view, items: cash.items, today };
+}
+
+/** GET /api/v1/ceo/radar và tab CEO Radar: toàn bộ số của màn Radar cho kỳ đang chọn. */
+export async function loadRadarView(session: AuthSession, period: RadarPeriod): Promise<RadarView> {
+  await assertCeoRadar(session);
+  return (await buildRadarFor(period)).view;
+}
+
+// ---------- Tab 1 «Mục tiêu kinh doanh» (OGS-338) ----------
+
+/**
+ * Actual của khối D — ĐÚNG luật báo cáo P&L Finance (pnl-queries.ts loadPnlView): Doanh thu = hoá đơn loại Dịch vụ, ngày hoá đơn trong kỳ,
+ * trước VAT; khoản chi ngày trong kỳ, bỏ Sub-category "Ghi P&L = Không" (PNL_EXPENSE_WHERE — 334, 3383…). Nhóm Lương / Bảo hiểm theo cột
+ * Nhóm CEO của Sub-category Payroll. Chỉ đọc.
+ */
+async function loadPlanActuals(range: { from: string; to: string }): Promise<PlanActuals> {
+  const dates = { gte: dbDay(range.from), lte: dbDay(range.to) };
+  const [revenue, expenses, groups] = await Promise.all([
+    db.finInvoice.aggregate({ where: { issueDate: dates, revenueType: "REVENUE" }, _sum: { amountExVat: true } }),
+    db.finExpense.findMany({
+      where: andWhere<Prisma.FinExpenseWhereInput>({ date: dates }, PNL_EXPENSE_WHERE),
+      select: { amountExVat: true, contractId: true, categoryId: true, subCategory: { select: { ceoGroup: true, categoryId: true } } },
+      take: ROW_CAP,
+    }),
+    db.finExpenseSubCategory.findMany({
+      where: { categoryId: PAYROLL_CATEGORY_ID, ceoGroup: { in: [...CEO_GROUPS] } },
+      select: { ceoGroup: true },
+      distinct: ["ceoGroup"],
+    }),
+  ]);
+  if (expenses.length >= ROW_CAP) console.warn(`[ceo-plan] chạm trần ${ROW_CAP} khoản chi — số có thể thiếu`);
+  return planActualsOf({
+    revenue: num(revenue._sum.amountExVat),
+    expenses: expenses.map((e) => ({
+      amountExVat: num(e.amountExVat),
+      categoryId: e.categoryId,
+      hasContract: !!e.contractId,
+      ceoGroup: ceoGroupOf(e.subCategory?.ceoGroup),
+      subCategoryCategoryId: e.subCategory?.categoryId ?? null,
+    })),
+    assignedGroups: groups.map((g) => ceoGroupOf(g.ceoGroup)).filter((g): g is CeoGroup => g !== null),
+  });
+}
+
+/** Loại hoá đơn khối E đọc: Dịch vụ (doanh thu ghi nhận), Đặt cọc, Thu hộ (2 cột riêng). */
+const CASHFLOW_REVENUE_TYPES: FinRevenueType[] = ["REVENUE", "DEPOSIT", "COLLECTION_3388"];
+
+/**
+ * Khối E: hoá đơn (Dịch vụ / Cọc / Thu hộ) có ngày hoá đơn trong kỳ + khoản chi GẮN HỢP ĐỒNG ngày trong kỳ (khách = khách của dự án của hợp
+ * đồng; đã chi = đã nối giao dịch NH chiều Ra tới hôm nay — như unpaidExpenseWhere) + khoản thu Dịch vụ của khối A + brand của khách. Chỉ đọc.
+ */
+async function loadClientCashflow(view: RadarView, items: readonly RadarCashItem[], today: string): Promise<ClientCashflow> {
+  const dates = { gte: dbDay(view.range.from), lte: dbDay(view.range.to) };
+  const [invoices, expenses] = await Promise.all([
+    db.finInvoice.findMany({
+      where: { issueDate: dates, revenueType: { in: CASHFLOW_REVENUE_TYPES } },
+      select: { amountExVat: true, vatRate: true, issueDate: true, ...invoiceCustomerSelect },
+      take: ROW_CAP,
+    }),
+    db.finExpense.findMany({
+      where: { date: dates, contractId: { not: null } },
+      select: {
+        amountExVat: true,
+        vatRate: true,
+        date: true,
+        bankTransaction: { select: { direction: true, date: true } },
+        contract: { select: { project: { select: projectCustomerSelect } } },
+      },
+      take: ROW_CAP,
+    }),
+  ]);
+  if (invoices.length >= ROW_CAP || expenses.length >= ROW_CAP) console.warn(`[ceo-plan] chạm trần ${ROW_CAP} dòng — số có thể thiếu`);
+  const invoiceFacts: CashflowInvoiceFact[] = invoices.map((i) => {
+    const c = customerOf(i);
+    return {
+      customerId: c?.id ?? null,
+      customerName: c?.name ?? null,
+      revenueType: i.revenueType,
+      issueDate: ymd(i.issueDate),
+      gross: grossAmount(num(i.amountExVat), num(i.vatRate)),
+    };
+  });
+  const expenseFacts: CashflowExpenseFact[] = expenses.map((e) => {
+    const c = customerOfProject(e.contract?.project);
+    const bank = e.bankTransaction;
+    return {
+      customerId: c?.id ?? null,
+      customerName: c?.name ?? null,
+      date: ymd(e.date)!,
+      gross: grossAmount(num(e.amountExVat), num(e.vatRate)),
+      paid: !!bank && bank.direction === "OUT" && ymd(bank.date)! <= today,
+    };
+  });
+  const customerIds = [
+    ...new Set([...invoiceFacts, ...expenseFacts, ...items].map((x) => x.customerId).filter((id): id is string => !!id)),
+  ];
+  const brandRows = customerIds.length
+    ? await db.customerBrand.findMany({
+        where: { customerId: { in: customerIds }, archivedAt: null },
+        select: { customerId: true, name: true },
+        orderBy: { name: "asc" },
+      })
+    : [];
+  const brands: Record<string, string[]> = {};
+  for (const b of brandRows) (brands[b.customerId] ??= []).push(b.name);
+  return buildClientCashflow({ period: view.period, invoices: invoiceFacts, expenses: expenseFacts, cashItems: items, brands, tiers: tiersOf(view.clients) });
+}
+
+/**
+ * GET /api/v1/ceo/radar/plan và tab Mục tiêu kinh doanh: khối A–C (số Radar + 3 kịch bản Mô phỏng 01–03), khối D (Actual P&L), khối E
+ * (Client Cashflow). Lỗi đọc Finance ở D / E → khối đó null (báo lỗi trong khối), các khối khác vẫn hiện.
+ */
+export async function loadPlanView(session: AuthSession, period: RadarPeriod): Promise<PlanView> {
+  await assertCeoRadar(session);
+  const { view, items, today } = await buildRadarFor(period);
+  const soft = <T>(label: string, p: Promise<T>): Promise<T | null> =>
+    p.catch((err: unknown) => {
+      console.error(`[ceo-plan] không đọc được ${label}`, err);
+      return null;
+    });
+  const [rows, actuals, cashflow] = await Promise.all([
+    db.ceoRadarScenario.findMany({ where: { year: view.scenario.year } }),
+    soft("P&L", loadPlanActuals(view.range)),
+    soft("Client Cashflow", loadClientCashflow(view, items, today)),
+  ]);
+  return {
+    radar: view,
+    scenarios: planScenariosOf(
+      rows.map((r) => ({ kind: r.kind, version: r.version, updatedAt: r.updatedAt.toISOString(), inputs: scenarioInputsOf(r.inputs) })),
+      view.scenario.inputs,
+    ),
+    months: periodRange(period).months.length,
+    actuals,
+    cashflow,
+  };
 }

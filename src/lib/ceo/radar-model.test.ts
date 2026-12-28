@@ -377,8 +377,14 @@ test("AC1: Admin hệ thống, vai CEO cũ, Finance / People / Manager, bot đ�
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
-test("AC1: 3 API Radar gọi cổng quyền CEO Radar trước mọi lần đọc / ghi (403 khi không phải CEO)", () => {
-  for (const file of ["src/app/api/v1/ceo/radar/route.ts", "src/app/api/v1/ceo/radar/settings/route.ts", "src/app/api/v1/ceo/radar/scenarios/route.ts"]) {
+test("AC1: 4 API Radar gọi cổng quyền CEO Radar trước mọi lần đọc / ghi (403 khi không phải CEO)", () => {
+  for (const file of [
+    "src/app/api/v1/ceo/radar/route.ts",
+    "src/app/api/v1/ceo/radar/settings/route.ts",
+    "src/app/api/v1/ceo/radar/scenarios/route.ts",
+    // OGS-338: tab 1 Mục tiêu kinh doanh.
+    "src/app/api/v1/ceo/radar/plan/route.ts",
+  ]) {
     const src = read(file);
     const handlers = src.split(/export const (?:GET|PUT) = /).slice(1);
     assert.ok(handlers.length >= 1, file);

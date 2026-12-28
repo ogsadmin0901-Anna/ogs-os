@@ -27,6 +27,8 @@ export interface SliderFieldProps {
   inputMax?: number;
   nullable?: boolean;
   disabled?: boolean;
+  /** OGS-338: chỉ nhận số nguyên (số khách, số người) — gõ 2,5 → 3. */
+  integer?: boolean;
 }
 
 /** Chữ người gõ → số (tiền bỏ mọi dấu; %/số nhận dấu phẩy hoặc chấm thập phân). "" → null. */
@@ -42,13 +44,13 @@ export function parseFieldInput(text: string, kind: Kind, locale: string): numbe
   return Number.isFinite(n) ? n : null;
 }
 
-export function SliderField({ label, value, onChange, min, max, step, kind, inputMax, nullable = false, disabled = false }: SliderFieldProps) {
+export function SliderField({ label, value, onChange, min, max, step, kind, inputMax, nullable = false, disabled = false, integer = false }: SliderFieldProps) {
   const t = useTranslations("components.ceo.radar");
   const f = useFormat();
   const id = useId();
   const [text, setText] = useState<string | null>(null);
   const upper = inputMax ?? (kind === "money" ? RADAR_MONEY_MAX : max);
-  const shown = value === null ? "" : kind === "money" ? f.number(value, 0) : f.number(value, 2);
+  const shown = value === null ? "" : kind === "money" || integer ? f.number(value, 0) : f.number(value, 2);
 
   const commit = (raw: string) => {
     if (text === null) return; // chưa gõ gì → giữ nguyên
@@ -59,7 +61,7 @@ export function SliderField({ label, value, onChange, min, max, step, kind, inpu
       return;
     }
     const clamped = Math.min(Math.max(n, min), upper);
-    onChange(kind === "money" ? Math.round(clamped) : Math.round(clamped * 100) / 100);
+    onChange(kind === "money" || integer ? Math.round(clamped) : Math.round(clamped * 100) / 100);
   };
 
   return (

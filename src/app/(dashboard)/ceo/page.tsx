@@ -10,6 +10,7 @@ import { bizMessages } from "@/lib/ceo/goal-business-i18n";
 import { getBizLocale } from "@/lib/ceo/goal-business-server";
 import { CEO_PERIOD_COOKIE, CEO_PERIOD_PARAM, ceoPeriodParam, resolveCeoPeriod } from "@/lib/ceo/ceo-period-model";
 import { CeoRadarSkeleton, CeoRadarTab } from "@/components/ceo/radar/ceo-radar-tab";
+import { CeoPlanTab } from "@/components/ceo/radar/ceo-plan-tab";
 import { CeoTasksTab } from "@/components/ceo/ceo-tasks-tab";
 import { CeoAiTab } from "@/components/ceo/ceo-ai-tab";
 import { ceoLegacyRedirect, resolveCeoTab, type RawParams } from "@/lib/ceo/ceo-overview-model";
@@ -28,7 +29,8 @@ import { canLockOtPeriod } from "@/lib/attendance/ot-model";
 import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 
 // CEO Command Center (/ceo — OGS-337, đợt 2 của TASK-0382) = mục menu "Tổng quan CEO". 7 tab đúng thứ tự spec:
-//   Mục tiêu kinh doanh (mặc định, /ceo hoặc ?tab=goals — "Đang làm", chờ US riêng) · CEO Radar (?tab=radar — màn OGS-303) ·
+//   Mục tiêu kinh doanh (mặc định, /ceo hoặc ?tab=goals — OGS-338: 5 khối gập A–E + Mô phỏng 01–03) · CEO Radar (?tab=radar — màn
+//   OGS-303, chỉ còn chỉ số tổng quát + cài đặt) ·
 //   Dòng tiền & Công nợ (?tab=cash — nội dung tab Điều hành cũ OGS-190: 5 thẻ tiền, ô Tháng riêng) · Danh mục khách hàng (?tab=clients —
 //   OGS-190) · Hiệu suất công việc (?tab=tasks — OGS-191, ô Tháng riêng) · Nhân sự & Năng lực (?tab=people — báo cáo Chấm công & OT
 //   OGS-193, dùng chung OtReportPanel của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192).
@@ -37,7 +39,8 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 // Quyền (Anna chốt 28/12): máy chủ kiểm TRƯỚC khi đọc tab / nạp gì — CHỈ CEO V6.3 có khoá ceo.radar (luật CEO Radar, canUseCeoRadar);
 // Admin, vai khác, người được cấp tay ceo.view / ceo.overview → HTTP 403 thật. Số tiền của tab Dòng tiền / Danh mục khách hàng vẫn cần
 // thêm finance.view như cũ. API báo cáo OT (/api/v1/attendance/ot/report) dùng chung với trang Chấm công & OT → giữ quyền cũ.
-// Dùng chung mọi tab: bộ chọn kỳ (?ky= + cookie — ceo-period-model.ts; hiện chỉ Radar theo kỳ chung) + hộp "Chờ CEO duyệt".
+// Dùng chung mọi tab: bộ chọn kỳ (?ky= + cookie — ceo-period-model.ts; hiện Mục tiêu kinh doanh + Radar theo kỳ chung) + hộp "Chờ CEO
+// duyệt".
 // Đang tải: loading.tsx · Lỗi + Thử lại: error.tsx.
 
 export default async function CeoOverviewPage({ searchParams }: { searchParams: Promise<RawParams> }) {
@@ -56,17 +59,29 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   const shell: CeoShellData = {
     period: ceoPeriodParam(period),
     today,
-    periodLinked: tab === "radar" || CEO_TABS_UNDER_CONSTRUCTION.has(tab),
+    periodLinked: tab === "radar" || tab === "goals" || CEO_TABS_UNDER_CONSTRUCTION.has(tab),
     approvals,
     approvalsOpen: params.approvals === "open",
   };
 
-  // Tab chưa có nội dung (Mục tiêu kinh doanh): tên tab + "Tab này đang được làm".
+  // Tab chưa có nội dung (hiện không còn tab nào — OGS-338 làm xong Mục tiêu kinh doanh): tên tab + "Tab này đang được làm".
   if (CEO_TABS_UNDER_CONSTRUCTION.has(tab)) {
     return (
       <div className="space-y-5 animate-fade-in">
         <CeoHeader subtitle={bt.header.soonSubtitle} active={tab} locale={locale} shell={shell} />
         <CeoTabSoon tab={tab} locale={locale} />
+      </div>
+    );
+  }
+
+  // Tab "Mục tiêu kinh doanh" (OGS-338): thanh tab hiện ngay, 5 khối gập A–E tải trong Suspense theo kỳ của bộ chọn chung.
+  if (tab === "goals") {
+    return (
+      <div className="space-y-5 animate-fade-in">
+        <CeoHeader subtitle={bt.header.planSubtitle} active="goals" locale={locale} shell={shell} />
+        <Suspense key={shell.period} fallback={<CeoRadarSkeleton label={bt.radarLoading} />}>
+          <CeoPlanTab session={session} period={period} />
+        </Suspense>
       </div>
     );
   }

@@ -7,8 +7,16 @@ import { ActionError } from "@/lib/action-error";
 import { requireFinanceManage } from "@/lib/finance/finance-access";
 import { nextFinanceCode } from "@/lib/finance/finance-codes";
 import { assertExpenseBank } from "@/lib/finance/finance-guards";
-import { expenseSchema, FIN_MSG, idSchema, parseFinanceInput, subCategorySchema, type ExpenseInput } from "@/lib/finance/finance-model";
-import { pitAmountOf } from "@/lib/finance/finance-catalog";
+import {
+  expenseSchema,
+  FIN_MSG,
+  idSchema,
+  parseFinanceInput,
+  subCategoryCeoGroupSchema,
+  subCategorySchema,
+  type ExpenseInput,
+} from "@/lib/finance/finance-model";
+import { canHaveCeoGroup, pitAmountOf } from "@/lib/finance/finance-catalog";
 import { createOnce, isUniqueViolationError } from "@/lib/finance/finance-idempotency";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 import { assertDocHasNoMatches, expenseLegacyRef, removeLegacyMatch, syncExpenseMatch } from "@/lib/finance/bank-match-sync";
@@ -120,6 +128,34 @@ export async function createFinExpenseSubCategory(input: unknown): Promise<{ id:
     if (isUniqueViolationError(err)) throw new ActionError(FIN_MSG.subCategoryDuplicate);
     throw err;
   }
+}
+
+/**
+ * OGS-338: đổi "Nhóm CEO" (Lương / Bảo hiểm / Không) của 1 Sub-category — chỉ finance.manage; chỉ Sub-category thuộc Category Payroll (đặt
+ * về "Không" thì luôn được). Ghi AuditLog. Khối D (P&L Summary) của /ceo đọc lại khi CEO tải lại tab.
+ */
+export async function setFinSubCategoryCeoGroup(input: unknown): Promise<void> {
+  const { session } = await requireFinanceManage();
+  const data = parseFinanceInput(subCategoryCeoGroupSchema, input);
+  const row = await db.finExpenseSubCategory.findUnique({ where: { id: data.id }, select: { id: true, categoryId: true, ceoGroup: true } });
+  if (!row) throw new ActionError(FIN_MSG.subCategoryNotFound);
+  if (data.ceoGroup !== null && !canHaveCeoGroup(row.categoryId)) throw new ActionError(FIN_MSG.ceoGroupPayrollOnly);
+  if ((row.ceoGroup ?? null) === data.ceoGroup) return;
+  await db.$transaction([
+    db.finExpenseSubCategory.update({ where: { id: row.id }, data: { ceoGroup: data.ceoGroup } }),
+    db.auditLog.create({
+      data: {
+        actorId: session.user.id,
+        action: "finance.sub_category.ceo_group",
+        entityType: "fin_expense_sub_category",
+        entityId: row.id,
+        before: { ceoGroup: row.ceoGroup },
+        after: { ceoGroup: data.ceoGroup },
+      },
+    }),
+  ]);
+  revalidatePath("/finance", "layout");
+  revalidatePath("/ceo");
 }
 
 export async function deleteFinExpense(id: unknown): Promise<void> {
