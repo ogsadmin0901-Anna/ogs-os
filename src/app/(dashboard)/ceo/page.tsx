@@ -19,9 +19,9 @@ import { loadCeoApprovals } from "@/lib/ceo/ceo-ops-server";
 import { financeViewerOf } from "@/lib/finance/finance-access";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
 import { CeoHeader, CeoTabSoon, type CeoShellData } from "@/components/ceo/ceo-ui";
-import { CeoOpsFilter } from "@/components/ceo/ceo-ops-filter";
 import { CeoCashTab } from "@/components/ceo/ceo-cash-tab";
-import { CeoCashSkeleton } from "@/components/ceo/ceo-cash-view";
+import { CeoCashHero, CeoCashSkeleton } from "@/components/ceo/ceo-cash-view";
+import { CeoApprovalsBox } from "@/components/ceo/ceo-approvals-box";
 import { CeoClientsSkeleton } from "@/components/ceo/ceo-clients-view";
 import { CeoClientsTab } from "@/components/ceo/ceo-clients-tab";
 import { OtReportPanel } from "@/components/attendance/ot-report-panel";
@@ -32,7 +32,8 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 // CEO Command Center (/ceo — OGS-337, đợt 2 của TASK-0382) = mục menu "Tổng quan CEO". 7 tab đúng thứ tự spec:
 //   Mục tiêu kinh doanh (mặc định, /ceo hoặc ?tab=goals — OGS-338: 5 khối gập A–E + Mô phỏng 01–03; OGS-339: + Cài đặt Radar ở cuối) ·
 //   CEO Radar (?tab=radar — OGS-339: chỉ xem — thẻ KPI, 3 biểu đồ, Việc cần CEO xử lý; số = số tab 1 cùng kỳ) ·
-//   Dòng tiền & Công nợ (?tab=cash — OGS-340: 5 thẻ tiền cũ của tab Điều hành + 6 KPI, 4 biểu đồ, Top 5; theo kỳ chung) ·
+//   Dòng tiền & Công nợ (?tab=cash — OGS-340 số + OGS-361 giao diện theo mockup: đầu tab có Kỳ báo cáo, banner, 4 thẻ số, Cashflow / AR Aging,
+//   Ngân sách & dự báo / Chờ xử lý, Công nợ theo khách; dưới: lọc Trạng thái HĐ, 5 thẻ, Chờ CEO duyệt, Top 5 cần chi) ·
 //   Danh mục khách hàng (?tab=clients — OGS-190 / OGS-341: KPI, biểu đồ đóng góp doanh thu + Pipeline, bảng 5 trạng thái, bảng khách có
 //   lọc; theo kỳ chung, doanh thu = Tab 1) · Hiệu suất công việc (?tab=tasks — OGS-191, ô Tháng riêng) · Nhân sự & Năng lực (?tab=people —
 //   báo cáo Chấm công & OT OGS-193, dùng chung OtReportPanel của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192).
@@ -42,8 +43,7 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 // Admin, vai khác, người được cấp tay ceo.view / ceo.overview → HTTP 403 thật. Số tiền của tab Dòng tiền / Danh mục khách hàng vẫn cần
 // thêm finance.view như cũ. API báo cáo OT (/api/v1/attendance/ot/report) dùng chung với trang Chấm công & OT → giữ quyền cũ.
 // Dùng chung mọi tab: bộ chọn kỳ (?ky= + cookie — ceo-period-model.ts; Mục tiêu kinh doanh, Radar, Dòng tiền & Công nợ, Danh mục khách hàng theo
-// kỳ chung) + hộp
-// "Chờ CEO duyệt".
+// kỳ chung) + hộp "Chờ CEO duyệt" (tab Dòng tiền & Công nợ — OGS-361: bộ chọn kỳ ở đầu tab, hộp Chờ CEO duyệt ở phần dưới).
 // Đang tải: loading.tsx · Lỗi + Thử lại: error.tsx.
 
 export default async function CeoOverviewPage({ searchParams }: { searchParams: Promise<RawParams> }) {
@@ -143,26 +143,28 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     );
   }
 
-  // Tab "Dòng tiền & Công nợ" (OGS-340): kỳ chung + Trạng thái HĐ (5 thẻ) trên URL. Bộ lọc hiện ngay; phần số (5 thẻ trước VAT → 6 KPI →
-  // 4 biểu đồ → Top 5) tải trong Suspense theo kỳ. Không có finance.view → câu báo, không đọc / hiện số tiền nào.
+  // Tab "Dòng tiền & Công nợ" (OGS-340 → OGS-361 theo mockup): kỳ chung + Trạng thái HĐ (5 thẻ) trên URL. Đầu tab (Kỳ báo cáo + Làm mới) hiện
+  // ngay; phần số (banner → 4 thẻ → biểu đồ → Chờ xử lý → Công nợ theo khách → phần giữ của OS) tải trong Suspense theo kỳ. Không có
+  // finance.view → câu báo, không đọc / hiện số tiền nào.
   const t = await getTranslations("components.ceo.ops");
   const range = ceoPeriodRange(period);
   const q = parseOpsQuery(params, { from: range.from, to: range.to, months: range.months }, shell.period);
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <CeoHeader subtitle={t("phuDeTab")} active="cash" locale={locale} shell={shell} />
+      <CeoHeader subtitle={t("phuDeTab")} active="cash" locale={locale} toolbar={false} shell={shell} />
+      <CeoCashHero period={shell.period} today={today} />
       {finance.canView ? (
-        <>
-          <CeoOpsFilter ky={q.ky} status={q.status} card={q.card} />
-          <Suspense key={`${shell.period}|${q.status ?? ""}`} fallback={<CeoCashSkeleton label={t("dangTaiSo")} />}>
-            <CeoCashTab session={session} period={period} q={q} today={today} locale={locale} />
-          </Suspense>
-        </>
+        <Suspense key={`${shell.period}|${q.status ?? ""}`} fallback={<CeoCashSkeleton label={t("dangTaiSo")} />}>
+          <CeoCashTab session={session} period={period} q={q} today={today} locale={locale} approvals={approvals} approvalsOpen={shell.approvalsOpen} />
+        </Suspense>
       ) : (
-        <p role="note" className="rounded-xl border border-os-line bg-os-surface px-4 py-6 text-center text-[13px] text-os-muted" data-ceo-cash-no-money>
-          {t("canQuyenFinance")}
-        </p>
+        <>
+          <p role="note" className="rounded-xl border border-os-line bg-os-surface px-4 py-6 text-center text-[13px] text-os-muted" data-ceo-cash-no-money>
+            {t("canQuyenFinance")}
+          </p>
+          <CeoApprovalsBox data={approvals} defaultOpen={shell.approvalsOpen} />
+        </>
       )}
     </div>
   );

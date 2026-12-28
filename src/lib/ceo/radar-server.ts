@@ -583,3 +583,13 @@ async function planWithCash(period: RadarPeriod): Promise<{ plan: PlanView; item
   };
   return { plan, items, today };
 }
+
+/**
+ * OGS-361 (bảng «Công nợ theo khách» của tab Dòng tiền & Công nợ): khách của các hóa đơn theo ĐÚNG luật khách của khối E (customerOf) —
+ * để Đã thu (khối E) và Còn phải thu (AR Finance) cùng một khách. Chỉ đọc; nơi gọi đã kiểm cổng CEO + finance.view.
+ */
+export async function customersOfInvoices(ids: readonly string[]): Promise<Record<string, { id: string; name: string } | null>> {
+  if (ids.length === 0) return {};
+  const rows = await db.finInvoice.findMany({ where: { id: { in: [...ids] } }, select: { id: true, ...invoiceCustomerSelect } });
+  return Object.fromEntries(rows.map((r) => [r.id, customerOf(r)]));
+}

@@ -8,16 +8,22 @@ import { buildOpsSummary, opsPeriodOf, type OpsBudgetFact, type OpsQuery } from 
 import { buildClientCashflow } from "@/lib/ceo/radar-plan-model";
 import { ceoPeriodRange, parseCeoPeriodValue } from "@/lib/ceo/ceo-period-model";
 import {
+  arapHref,
+  barRatio,
   buildAgingChart,
   buildBudgetMonthly,
   buildCashKpis,
   buildCashMonthly,
+  buildClientDebt,
   buildForecast,
+  buildPending,
   cashBalanceOf,
   debtKpisOf,
   expenseHref,
   forecastWindowOf,
   hasAnyValue,
+  openingBalanceOf,
+  prevMonth,
   topCollect,
   topPay,
   type CashBankTxnFact,
@@ -267,4 +273,132 @@ test("AC1 / AC2 / AC6: máy chủ dùng đúng nguồn của Finance và Tab 1, 
   assert.match(queries, /export async function loadArApAging[\s\S]*?requireFinanceRecon\(\);\s*return buildArApAging\(scope\);/, "màn Finance dùng cùng hàm tính");
   const page = readFileSync(join(root, "src/app/(dashboard)/ceo/page.tsx"), "utf8");
   assert.match(page, /finance\.canView \?[\s\S]*<CeoCashTab/, "phần số chỉ vẽ khi có finance.view");
+});
+
+// ---------- OGS-361: ghép số cho giao diện mockup ----------
+
+test("OGS-361 AC5: Số dư đầu kỳ = Closing tháng liền trước tháng đầu kỳ; chưa nhập → Chưa có dữ liệu (không phải 0)", () => {
+  assert.equal(prevMonth("2026-01"), "2025-12");
+  assert.equal(prevMonth("2026-10"), "2026-09");
+  const st = [
+    { month: "2026-11", closing: 5_000 },
+    { month: "2026-03", closing: 0 },
+    { month: "2026-06", closing: null },
+  ];
+  assert.deepEqual(openingBalanceOf(st, rangeOf("2026-12")), { kind: "value", month: "2026-11", amount: 5_000 });
+  assert.deepEqual(openingBalanceOf(st, rangeOf("2026-q2")), { kind: "value", month: "2026-03", amount: 0 }, "quý → tháng trước tháng đầu quý; đã nhập 0 → 0");
+  assert.deepEqual(openingBalanceOf(st, rangeOf("2026-07")), { kind: "missing", month: "2026-06" }, "dòng có nhưng chưa nhập Closing");
+  assert.deepEqual(openingBalanceOf(st, rangeOf("2026")), { kind: "missing", month: "2025-12" }, "năm → tháng 12 năm trước, chưa nhập");
+  assert.deepEqual(openingBalanceOf(st, rangeOf("2027-ytd")), { kind: "missing", month: null }, "kỳ chưa bắt đầu");
+  const k = buildCashKpis([], st, rangeOf("2026-12"));
+  assert.deepEqual(k.opening, { kind: "value", month: "2026-11", amount: 5_000 });
+  assert.deepEqual(k.balance, { kind: "missing", month: "2026-12" }, "Số dư cuối kỳ giữ luật OGS-340");
+});
+
+test("OGS-361: Công nợ theo khách — gom AR theo khách, quá hạn trước rồi Còn phải thu giảm dần, tối đa 5, Đã thu từ khối E", () => {
+  const ar = aging([
+    { id: "i1", outstanding: 100, dueDate: day("2026-12-30") }, // K1 chưa hạn
+    { id: "i2", outstanding: 50, dueDate: day("2026-12-01") }, // K1 quá hạn
+    { id: "i3", outstanding: 900, dueDate: day("2027-01-15") }, // K2 chưa hạn, nợ nhiều nhất
+    { id: "i4", outstanding: 10, dueDate: day("2026-11-01") }, // K3 quá hạn, nợ ít
+    { id: "i5", outstanding: 70 }, // chưa gắn khách
+    { id: "i6", outstanding: 300 }, // K4
+    { id: "i7", outstanding: 200 }, // K5
+    { id: "i8", outstanding: 5 }, // K6 — ngoài Top 5
+  ]).rows;
+  const K = (id: string) => ({ id, name: `Khách ${id}` });
+  const customerOf = { i1: K("K1"), i2: K("K1"), i3: K("K2"), i4: K("K3"), i5: null, i6: K("K4"), i7: K("K5"), i8: K("K6") };
+  const c = buildClientDebt(ar, customerOf, { K1: 1_000, K2: 0 });
+  assert.deepEqual(
+    c.rows.map((r) => [r.customerId, r.receivable, r.overdue, r.status, r.received]),
+    [
+      ["K1", 150, 50, "REVIEW", 1_000],
+      ["K3", 10, 10, "REVIEW", 0],
+      ["K2", 900, 0, "WATCH", 0],
+      ["K4", 300, 0, "WATCH", 0],
+      ["K5", 200, 0, "WATCH", 0],
+    ],
+  );
+  assert.equal(c.customerCount, 6);
+  assert.equal(c.unassigned, 70);
+  assert.equal(c.rows[0].href, "/finance?tab=arap&client=K1", "mở AR & AP Finance, lọc Client sẵn có");
+  // Tổng Còn phải thu theo khách + chưa gắn khách = Phải thu của Finance.
+  const all = buildClientDebt(ar, customerOf, null, 99);
+  assert.equal(all.rows.reduce((s, r) => s + r.receivable, 0) + all.unassigned, debtKpisOf(aging([{ outstanding: 1635 }])).receivable);
+  assert.ok(all.rows.every((r) => r.received === null), "khối E lỗi → Đã thu = Chưa có dữ liệu");
+  // Ít hơn 5 khách → đúng số đang có; không có khách → bảng trống.
+  assert.equal(buildClientDebt(ar.filter((r) => r.id === "i1" || r.id === "i2"), customerOf, {}).rows.length, 1);
+  assert.deepEqual(buildClientDebt([], {}, {}).rows, []);
+  assert.equal(arapHref(), "/finance?tab=arap");
+});
+
+test("OGS-361: Chờ xử lý — AR / AP quá hạn (đỏ) hoặc đến hạn trong 7 ngày (vàng), quá hạn trước, tối đa 6, mở đúng bản ghi", () => {
+  const ar = aging([
+    { id: "a1", code: "HD1", outstanding: 100, dueDate: day("2026-12-10") }, // quá hạn 12 ngày
+    { id: "a2", code: "HD2", outstanding: 100, dueDate: day("2026-12-22") }, // hôm nay
+    { id: "a3", code: "HD3", outstanding: 100, dueDate: day("2026-12-29") }, // còn 7 ngày
+    { id: "a4", code: "HD4", outstanding: 100, dueDate: day("2026-12-30") }, // còn 8 ngày → không
+    { id: "a5", code: "HD5", outstanding: 100 }, // chưa có hạn → không
+  ]).rows;
+  const ap = aging([
+    { id: "e1", code: "CP1", outstanding: 300, dueDate: day("2026-12-20") }, // quá hạn 2 ngày
+    { id: "e2", code: "CP2", outstanding: 50, dueDate: day("2026-12-25") }, // còn 3 ngày
+  ]).rows;
+  const rows = buildPending(ar, ap, { e1: "ct1", e2: null });
+  assert.deepEqual(
+    rows.map((r) => [r.code, r.tone, r.days]),
+    [
+      ["HD1", "overdue", 12],
+      ["CP1", "overdue", 2],
+      ["HD2", "soon", 0],
+      ["CP2", "soon", 3],
+      ["HD3", "soon", 7],
+    ],
+  );
+  assert.equal(rows[0].href, "/finance/invoices/a1");
+  assert.equal(rows[1].href, "/finance/contracts/ct1");
+  assert.equal(rows[3].href, "/finance?tab=expense&sub=expenses&edit=e2");
+  assert.equal(buildPending(ar, ap, {}, 2).length, 2, "giới hạn số dòng");
+  assert.equal(
+    buildPending(aging(Array.from({ length: 9 }, (_, n) => ({ id: `z${n}`, outstanding: 1, dueDate: day("2026-12-01") }))).rows, [], {}).length,
+    6,
+    "tối đa 6 dòng",
+  );
+  assert.deepEqual(buildPending([], [], {}), [], "rỗng → Không có khoản cần xử lý");
+});
+
+test("OGS-361: thanh ngang theo mục lớn nhất, không quá 1, mọi mục 0 → 0", () => {
+  assert.equal(barRatio(50, 200), 0.25);
+  assert.equal(barRatio(300, 200), 1);
+  assert.equal(barRatio(0, 0), 0);
+  assert.equal(barRatio(-5, 10), 0);
+});
+
+test("OGS-361: giao diện theo mockup — thứ tự khối, tiền đủ chữ số (không rút gọn), không còn biểu đồ recharts", () => {
+  const root = process.cwd();
+  const read = (rel: string) => readFileSync(join(root, rel), "utf8");
+  const tab = read("src/components/ceo/ceo-cash-tab.tsx");
+  const order = [
+    "<CeoCashBanner",
+    "<CeoCashKpis",
+    "<CashflowCard",
+    "<AgingCard",
+    "<BudgetForecastCard",
+    "<CeoCashPending",
+    "<CeoCashClients",
+    "<CeoOpsFilter",
+    "<CeoOpsView",
+    "<CeoApprovalsBox",
+    "<CeoCashTopPay",
+  ].map((tag) => tab.indexOf(tag));
+  assert.ok(order.every((i) => i > 0), "đủ 7 khối mockup + phần giữ của OS");
+  assert.deepEqual([...order].sort((a, b) => a - b), order, "đúng thứ tự từ trên xuống");
+  const files = ["src/components/ceo/ceo-cash-view.tsx", "src/components/ceo/ceo-cash-charts-panel.tsx", "src/components/ceo/ceo-ops-view.tsx"].map(read);
+  for (const src of files) assert.doesNotMatch(src, /moneyCompact|from "recharts"/, "không rút gọn tiền, không dùng biểu đồ recharts");
+  const page = read("src/app/(dashboard)/ceo/page.tsx");
+  assert.match(page, /<CeoHeader [^>]*active="cash"[^>]*toolbar=\{false\}[^>]*shell=\{shell\} \/>\s*<CeoCashHero /, "đầu tab có Kỳ báo cáo ngay dưới thanh tab");
+  const vi = JSON.parse(read("messages/vi.json")).components.ceo.cash;
+  assert.equal(vi.cho.trong, "Không có khoản cần xử lý");
+  assert.equal(vi.khach.ghiChu, "Đã thu theo kỳ đã chọn · Còn phải thu, Quá hạn tính tới hôm nay");
+  assert.deepEqual(vi.khach.trangThai, { REVIEW: "Cần rà", WATCH: "Theo dõi" });
 });

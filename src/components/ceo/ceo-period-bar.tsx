@@ -26,7 +26,8 @@ import {
 
 const fmt = (ymd: string) => ymd.split("-").reverse().join("/");
 
-export function CeoPeriodBar({ value, today, linked }: { value: string; today: string; linked: boolean }) {
+/** `label` = chữ đứng trước ô chọn (mặc định «Kỳ»; tab Dòng tiền & Công nợ ghi «Kỳ báo cáo» như mockup — OGS-361). */
+export function CeoPeriodBar({ value, today, linked, label }: { value: string; today: string; linked: boolean; label?: string }) {
   const t = useTranslations("components.ceo.shell.period");
   const router = useRouter();
   const pathname = usePathname();
@@ -51,13 +52,13 @@ export function CeoPeriodBar({ value, today, linked }: { value: string; today: s
   return (
     <div
       role="group"
-      aria-label={t("label")}
+      aria-label={label ?? t("label")}
       aria-busy={pending || undefined}
       data-ceo-period={value}
       className="flex min-w-0 flex-col gap-1.5"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[12px] font-medium text-os-muted">{t("label")}</span>
+        <span className="text-[12px] font-medium text-os-muted">{label ?? t("label")}</span>
         <CustomSelect size="sm" aria-label={t("modeAria")} value={period.mode} options={modeOptions} disabled={pending} onChange={(v) => apply({ mode: v as CeoPeriodMode })} />
         <CustomSelect size="sm" aria-label={t("yearAria")} value={String(period.year)} options={yearOptions} disabled={pending} onChange={(v) => apply({ year: Number(v) })} />
         {period.mode === "quarter" && (

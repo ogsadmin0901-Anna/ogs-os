@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
 import type { ApprovalItem } from "@/lib/approvals/approval-model";
 
 // Hộp "Chờ CEO duyệt" DÙNG CHUNG cho cả 7 tab của CEO Command Center (OGS-337). Nguồn = loadCeoApprovals (cùng danh sách nút "Chờ tôi
@@ -13,7 +14,8 @@ export type CeoApprovalsData = { count: number; items: ApprovalItem[] } | null;
 /** Id neo của hộp (link "#ceo-approvals"). */
 export const CEO_APPROVALS_ANCHOR = "ceo-approvals";
 
-export function CeoApprovalsBox({ data, defaultOpen = false }: { data: CeoApprovalsData; defaultOpen?: boolean }) {
+/** `className` = đổi kiểu khung (tab Dòng tiền & Công nợ dùng kiểu thẻ mockup — OGS-361). */
+export function CeoApprovalsBox({ data, defaultOpen = false, className }: { data: CeoApprovalsData; defaultOpen?: boolean; className?: string }) {
   const t = useTranslations("components.ceo.shell.approvals");
   const tKind = useTranslations("components.approvals.myApprovals");
   const count = data?.count ?? 0;
@@ -22,7 +24,7 @@ export function CeoApprovalsBox({ data, defaultOpen = false }: { data: CeoApprov
       id={CEO_APPROVALS_ANCHOR}
       open={defaultOpen || undefined}
       data-ceo-approvals-box={count}
-      className="group rounded-xl border border-os-line bg-os-surface"
+      className={cn("group rounded-xl border border-os-line bg-os-surface", className)}
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-os-accent [&::-webkit-details-marker]:hidden">
         <span className="text-[14px] font-semibold text-os-ink">{t("tieuDe")}</span>

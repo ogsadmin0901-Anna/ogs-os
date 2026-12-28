@@ -1457,7 +1457,7 @@
           "moiTrangThai": "Tất cả trạng thái",
           "xoaLoc": "Xoá lọc",
           "dangTai": "Đang tải…",
-          "phamVi": "Chỉ lọc 5 thẻ và biểu đồ ngân sách"
+          "phamVi": "Chỉ lọc 5 thẻ và 2 thanh Chi đã duyệt / Đã chi ở khối Ngân sách & dự báo"
         },
         "chuaCo": "Chưa có",
         "cardsAria": "5 thẻ tiền của kỳ đang chọn — bấm thẻ để mở danh sách",
@@ -2169,72 +2169,111 @@
         "chuaCoDuLieu": "Chưa có dữ liệu",
         "loiKhoi": "Không tải được số liệu khối này. Tải lại trang để thử lại.",
         "loiNgan": "Lỗi tải",
+        "hero": {
+          "eyebrow": "Tổng quan CEO · Dòng tiền & Công nợ",
+          "tieuDe": "Dòng tiền & Công nợ",
+          "moTa": "Tiền vào, tiền ra, công nợ và các khoản cần quyết định.",
+          "kyBaoCao": "Kỳ báo cáo",
+          "lamMoi": "Làm mới"
+        },
+        "banner": {
+          "eyebrow": "Cash control",
+          "tieuDe": "Dòng tiền thuần kỳ này",
+          "moTa": "Tách công nợ đã xuất hóa đơn, dự thu chưa xuất hóa đơn và tiền cọc."
+        },
         "kpi": {
-          "aria": "6 chỉ số dòng tiền và công nợ",
-          "tieuDe": "Dòng tiền & công nợ",
+          "aria": "4 chỉ số dòng tiền và công nợ",
           "thucThu": "Tiền thực thu",
           "trongDoCoc": "Trong đó cọc / thu hộ: {amount}",
           "thucChi": "Tiền thực chi",
           "thucChiHint": "Giao dịch ra theo sao kê, gồm phí ngân hàng",
-          "thuan": "Dòng tiền thuần",
-          "thuanHint": "Thực thu trừ thực chi",
-          "soDu": "Số dư tiền",
-          "soDuHint": "Số dư cuối tháng {month} Tài chính nhập",
-          "soDuChuaNhap": "Tài chính chưa nhập số dư cuối tháng {month}",
-          "soDuKyChuaToi": "Kỳ chưa bắt đầu",
           "phaiThu": "Công nợ phải thu",
-          "denHomNay": "Theo AR & AP Tài chính, tính đến {date}",
-          "quaHan": "Quá hạn",
-          "quaHanHint": "{count} hóa đơn đã qua hạn thanh toán"
+          "quaHanNho": "{amount} quá hạn · {count} hóa đơn",
+          "soDu": "Cash balance cuối kỳ",
+          "soDuDauKy": "Số dư đầu kỳ",
+          "denHomNay": "Công nợ tính tới {date} theo AR & AP Tài chính"
         },
         "dichVu": {
-          "nhan": "Đã thu dịch vụ (khối E, tab Mục tiêu kinh doanh):",
-          "duThu": "Dự thu tiếp:",
-          "giaiThich": "Hai số này chỉ tính tiền dịch vụ nên khác Tiền thực thu (mọi tiền vào theo sao kê, gồm cọc / thu hộ).",
+          "nhan": "Đã thu dịch vụ (khớp khối E):",
+          "duThu": "Dự thu dịch vụ:",
           "loi": "Không tải được số Đã thu / Dự thu dịch vụ của khối E."
         },
         "charts": {
-          "thucThu": "Thực thu",
-          "thucChi": "Thực chi",
-          "thuan": "Dòng tiền thuần",
-          "phaiThu": "Phải thu",
-          "phaiTra": "Phải trả",
-          "duThu": "Dự thu",
-          "duChi": "Dự chi",
-          "nganSachDuyet": "Ngân sách duyệt",
+          "thang": "Tháng",
+          "thangNgan": "T{month}",
+          "cotTitle": "{month} · Đã thu {inflow} · Đã chi {outflow}",
+          "daThu": "Đã thu",
           "daChi": "Đã chi",
           "dongTien": {
-            "tieuDe": "Dòng tiền theo tháng",
-            "phuDe": "Tiền vào / ra theo sao kê ngân hàng, gồm VAT"
+            "tieuDe": "Cashflow theo tháng",
+            "phuDe": "Đã thu, đã chi theo sao kê ngân hàng trong kỳ"
           },
           "tuoiNo": {
-            "tieuDe": "Tuổi nợ phải thu / phải trả",
-            "phuDe": "Theo AR & AP Tài chính, tính đến hôm nay",
+            "tieuDe": "AR Aging",
+            "phuDe": "Công nợ đã xuất hóa đơn · chia theo tuổi nợ",
+            "tong": "Tổng phải thu",
+            "tinhToi": "tính tới {date}",
             "khoang": {
               "NOT_DUE": "Chưa đến hạn",
-              "OVERDUE_1_30": "Quá hạn 1–30 ngày",
-              "OVERDUE_31_60": "Quá hạn 31–60 ngày",
-              "OVERDUE_60_PLUS": "Quá hạn trên 60 ngày"
+              "OVERDUE_1_30": "1–30 ngày",
+              "OVERDUE_31_60": "31–60 ngày",
+              "OVERDUE_60_PLUS": "Trên 60 ngày"
             }
           },
           "duBao": {
-            "tieuDe": "Dự báo 30 / 60 / 90 ngày",
-            "phuDe": "Chỉ tính hóa đơn chưa thu và khoản chi chưa trả theo hạn; quá hạn hoặc chưa có hạn tính vào 30 ngày",
+            "tieuDe": "Ngân sách & dự báo",
+            "phuDe": "Dự báo 30 / 60 / 90 ngày",
+            "ky": "Kỳ dự báo",
+            "duThu": "Dự thu",
+            "duChi": "Dự chi",
             "moc": {
               "D30": "Trong 30 ngày",
               "D60": "31–60 ngày",
               "D90": "61–90 ngày"
             },
-            "sau90": "Còn {count} khoản có hạn sau 90 ngày (thu {inflow}, chi {outflow}) chưa tính vào biểu đồ."
+            "sau90": "Còn {count} khoản có hạn sau 90 ngày (thu {inflow}, chi {outflow}) chưa tính vào bảng.",
+            "ghiChu": "Dự thu / dự chi: hóa đơn chưa thu và khoản chi chưa trả theo hạn, tính từ hôm nay; quá hạn hoặc chưa có hạn tính vào 30 ngày."
           },
           "nganSach": {
-            "tieuDe": "Ngân sách duyệt so với Đã chi",
-            "phuDe": "Theo tháng, cùng nguồn 2 thẻ Ngân sách / Đã chi"
+            "aria": "Chi đã duyệt và đã chi",
+            "chiDaDuyet": "Chi đã duyệt",
+            "daChi": "Đã chi",
+            "ghiChu": "Cùng số 2 thẻ Ngân sách / Đã chi ở dưới, theo bộ lọc Trạng thái HĐ."
           }
         },
+        "cho": {
+          "tieuDe": "Chờ xử lý",
+          "phuDe": "Nợ quá hạn hoặc đến hạn trong 7 ngày tới",
+          "trong": "Không có khoản cần xử lý",
+          "loai": {
+            "COLLECT": "Cần thu",
+            "PAY": "Cần chi"
+          },
+          "quaHan": "Quá hạn {days} ngày",
+          "homNay": "Đến hạn hôm nay",
+          "conNgay": "Đến hạn sau {days} ngày ({date})",
+          "xem": "Xem",
+          "xemAria": "Xem {code} ở Tài chính",
+          "chamDo": "Quá hạn",
+          "chamVang": "Sắp đến hạn"
+        },
+        "khach": {
+          "tieuDe": "Công nợ theo khách",
+          "phuDe": "Top 5 · nhấn vào dòng để kiểm chứng nợ ở Tài chính",
+          "nguon": "Nguồn dữ liệu",
+          "cotKhach": "Khách hàng",
+          "cotDaThu": "Đã thu",
+          "cotConPhaiThu": "Còn phải thu",
+          "cotQuaHan": "Quá hạn",
+          "cotTrangThai": "Trạng thái",
+          "trangThai": {
+            "REVIEW": "Cần rà",
+            "WATCH": "Theo dõi"
+          },
+          "ghiChu": "Đã thu theo kỳ đã chọn · Còn phải thu, Quá hạn tính tới hôm nay",
+          "chuaGanKhach": "Còn {amount} phải thu chưa gắn khách (không vào bảng)"
+        },
         "top": {
-          "canThu": "5 khoản cần thu",
-          "canThuPhuDe": "Hóa đơn chưa thu — quá hạn lên trước, rồi số tiền lớn nhất",
           "canChi": "5 khoản cần chi",
           "canChiPhuDe": "Khoản chi chưa trả và yêu cầu chi được chi — quá hạn lên trước, rồi số tiền lớn nhất",
           "chungTu": "Chứng từ",

@@ -129,6 +129,12 @@ test("OGS-337 AC5: hộp Chờ CEO duyệt dùng chung — nạp 1 lần ở tra
   assert.match(read("src/components/ceo/ceo-tasks-tab.tsx"), /<CeoHeader [^>]*shell=\{shell\} \/>/);
   const ui = read("src/components/ceo/ceo-ui.tsx");
   assert.match(ui, /<CeoApprovalsBox data=\{shell\.approvals\}/);
+  // OGS-361: tab Dòng tiền & Công nợ theo mockup — khung đầu không vẽ kỳ / hộp duyệt (toolbar={false}); hộp Chờ CEO duyệt nằm ở phần dưới
+  // của tab (cùng dữ liệu trang đã nạp), người không có finance.view vẫn thấy hộp dưới câu báo.
+  assert.match(page, /toolbar=\{false\}/);
+  assert.match(read("src/components/ceo/ceo-cash-tab.tsx"), /<CeoApprovalsBox data=\{approvals\} defaultOpen=\{approvalsOpen\}/);
+  assert.match(page, /approvals=\{approvals\} approvalsOpen=\{shell\.approvalsOpen\}/);
+  assert.match(page, /data-ceo-cash-no-money[\s\S]*<CeoApprovalsBox data=\{approvals\}/);
   const box = read("src/components/ceo/ceo-approvals-box.tsx");
   assert.match(box, /const count = data\?\.count \?\? 0;/);
   assert.match(box, /data\.items\.map/);
