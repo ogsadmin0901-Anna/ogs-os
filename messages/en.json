@@ -2018,17 +2018,12 @@
         }
       },
       "plan": {
-        "header": {
-          "kicker": "BUSINESS PLAN {year}",
-          "title": "Business goals",
-          "subtitle": "Drag the plan inputs to see the P&L impact at once. Actual is read-only from Finance."
-        },
         "blocks": {
-          "A": "A · Revenue & Clients",
-          "B": "B · Headcount & Salary",
-          "C": "C · Commission & Direct Expenses",
-          "D": "D · P&L Summary",
-          "E": "E · Client Cashflow"
+          "A": "Revenue & Clients",
+          "B": "Headcount & Salary",
+          "C": "Commission & Direct Expenses",
+          "D": "P&L Summary",
+          "E": "Client Cashflow"
         },
         "blockError": "Finance read error",
         "revenueLoadError": "Could not read receipts from Finance — block A actuals (Performance, Tier, client list, charts) are not shown for now. Inputs and Forecast still work.",
@@ -2060,7 +2055,8 @@
             "invalid": "Invalid inputs — check the fields.",
             "forbidden": "You are not allowed to save scenarios.",
             "error": "Could not save. Try again."
-          }
+          },
+          "editLabel": "Scenario {no} · {name}"
         },
         "inputs": {
           "title": "Plan inputs",
@@ -2168,7 +2164,62 @@
           "noteIn": "Recognized revenue = service invoices dated in the period. Received / Expected in = same as block A (expected = invoices not fully collected, by due date).",
           "noteOut": "Paid out / Expected out = expenses linked to the client's contracts, dated in the period: matched to a bank transaction = paid, otherwise expected. Expenses without a contract are not in this table (still in the P&L).",
           "noteDeposit": "Deposit and Collected on behalf are separate columns (deposit / collection invoices in the period), not added to recognized revenue or received."
-        }
+        },
+        "hero": {
+          "eyebrow": "CEO overview · Business goals",
+          "title": "Business goals & Plan",
+          "desc": "Set the annual target and simulate the P&L. Actual is read-only from Finance.",
+          "period": "Reporting period",
+          "refresh": "Refresh"
+        },
+        "banner": {
+          "eyebrow": "Annual plan · {year}",
+          "title": "Plan once. Actual syncs automatically.",
+          "desc": "Keep the existing Radar formulas and adjust the revenue target, client count, expected costs, headcount and commission. Never type in cash received, recognised revenue or actual costs."
+        },
+        "kpi": {
+          "aria": "Key plan figures",
+          "targetYear": "Annual Target Revenue",
+          "targetYearSub": "Plan / year · {month}/month",
+          "noTarget": "No annual target set in Radar settings",
+          "forecastYear": "Annual Forecast Revenue",
+          "forecastSub": "{pct} of target · {clients} clients",
+          "forecastSubNoTarget": "{clients} clients · no target",
+          "actual": "Actual Revenue · period",
+          "actualSub": "{pct} of period target · automatic",
+          "actualSubTarget": "Period target {target} · automatic",
+          "actualSubNoTarget": "No period target · automatic",
+          "payroll": "Planned annual payroll",
+          "payrollSub": "{cost} · cap {cap}"
+        },
+        "critical": {
+          "label": "Clear split:",
+          "text": "the inputs below are planning assumptions. Tables labelled Automatic · Finance are read-only, with figures from Finance for the selected period."
+        },
+        "blockSub": {
+          "A": "Target and planning variables by Tier A/B/C",
+          "B": "Headcount, salary, insurance and 13th-month pay (assumptions)",
+          "C": "Commission rate, Manager / Staff pools and direct expenses (assumptions)",
+          "D": "Budget of the scenario being edited, next to Actual from Finance",
+          "E": "Cash in, cash out, deposits and pass-through by client — read-only"
+        },
+        "editing": "Editing:",
+        "pill": {
+          "plan": "PLAN · editable",
+          "auto": "Automatic · Finance"
+        },
+        "revenue": {
+          "target": "Target Revenue {year}",
+          "targetHint": "Change it in Radar settings at the bottom",
+          "targetMonth": "Target / month",
+          "forecastMonth": "Forecast / month",
+          "forecastYear": "Forecast / year",
+          "targetPct": "Target reached",
+          "targetClients": "Target clients",
+          "gap": "Shortfall"
+        },
+        "source": "Source: plan = {scenario} and Radar settings saved in Ogs OS · Actual = Finance, read-only, {period} · amounts include VAT, PIT, in full digits.",
+        "empty": "No data yet"
       },
       "cash": {
         "gomVat": "Amounts incl. VAT",

@@ -130,6 +130,9 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     words: [
       "cashflow", "target", "revenue", "actual", "client", "clients", "tier", "base", "conservative", "growth", "budget", "forecast", "manager",
       "staff", "headcount", "salary", "commission", "direct", "expenses", "summary", "brand", "gross", "payroll",
+      // OGS-362: chữ nguyên văn mockup Tab 1 Anna gửi (banner «Annual plan», «Actual chỉ đọc từ Finance», «các input bên dưới…», «Tự động ·
+      // Finance», «Cài đặt Radar»).
+      "finance", "radar", "annual", "plan", "input",
     ],
   },
   { prefix: "components.ceo.radar.planLink.", words: ["revenue", "clients", "headcount", "commission", "summary", "client", "cashflow"] },
