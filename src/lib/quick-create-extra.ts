@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { fromVnLocalInput } from "@/lib/vn-datetime-input";
+import { duePatchOf } from "@/lib/work-item-deadline-model";
 
 // Mục "Thêm thông tin" khi tạo việc (OGS-35, OGS-84) — phần THUẦN dùng chung cho hộp Tạo nhanh, ô tạo nhanh ở Backlog và ở dự án.
 // Test: quick-create-extra.test.ts. Giao diện: components/quick-create/quick-create-extra-fields.tsx.
@@ -8,6 +9,8 @@ export interface QuickCreateExtra {
   status: string;
   priority: string;
   deadline: string;
+  /** OGS-354 — giờ hạn "HH:mm" (GMT+7, tuỳ chọn; chỉ dùng khi có ngày hạn). Trống = hạn chỉ có ngày. */
+  deadlineTime: string;
   estimate: string;
   collaboratorIds: string[];
   /** Freelancer làm Người phối hợp (OGS-145) — id trong danh bạ. */
@@ -22,13 +25,24 @@ export interface QuickCreateExtra {
 }
 
 export const EMPTY_QUICK_CREATE_EXTRA: QuickCreateExtra = {
-  status: "TODO", priority: "MEDIUM", deadline: "", estimate: "", collaboratorIds: [], freelancerIds: [], reviewerId: "",
+  status: "TODO", priority: "MEDIUM", deadline: "", deadlineTime: "", estimate: "", collaboratorIds: [], freelancerIds: [], reviewerId: "",
   inputLinks: [], resultLinks: [], blockedReason: "", remindUserIds: [], remindAt: "",
 };
 
 /** Bị chặn mà chưa nhập lý do → chưa cho bấm Tạo. */
 export function quickCreateExtraBlocked(extra: QuickCreateExtra): boolean {
   return extra.status === "BLOCKED" && !extra.blockedReason.trim();
+}
+
+/**
+ * OGS-354 — ô Hạn + ô Giờ → trường gửi lên: có giờ → `deadline` + `deadlineAt` ("…T14:00:00+07:00", duePatchOf); giờ trống → chỉ
+ * `deadline` (như trước); chưa có ngày → không gửi gì (giờ bỏ qua).
+ */
+export function quickCreateDeadlineInput(date: string, time: string): { deadline?: string; deadlineAt?: string } {
+  if (!date.trim()) return {};
+  const patch = duePatchOf({ date, time });
+  if (!patch) return { deadline: date.trim() };
+  return { ...(patch.deadline ? { deadline: patch.deadline } : {}), ...(patch.deadlineAt ? { deadlineAt: patch.deadlineAt } : {}) };
 }
 
 /** Trường gửi lên createWorkItem (bỏ ô trống). `withDeadline = false` khi form đã có ô Hạn riêng. */

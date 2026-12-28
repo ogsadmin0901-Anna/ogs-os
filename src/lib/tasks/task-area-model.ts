@@ -265,20 +265,25 @@ export interface TargetCheckInput {
   brandId?: string | null;
   /** Khách của nhãn đã gửi (null = không tìm thấy nhãn). Chỉ cần khi có brandId. */
   brand?: { customerId: string; archived: boolean } | null;
-  /** Đang sửa việc cũ (không phải tạo): Nhãn chỉ bắt buộc khi đổi khách. */
+  /** Đang sửa việc cũ (không phải tạo): Nhãn đã ẩn chỉ bị chặn khi đổi khách. */
   editing?: { customerChanged: boolean };
+  /** OGS-354: việc tạo từ mẫu (Mã mẫu) vẫn bắt Nhãn — việc tạo tay thì Nhãn không bắt buộc. */
+  requireBrand?: boolean;
 }
 
-/** Lỗi chuỗi Khách → Nhãn (null = hợp lệ). Spec AC1 + mục 9. */
+/**
+ * Lỗi chuỗi Khách → Nhãn (null = hợp lệ). Spec AC1 + mục 9. OGS-354: việc Clients chỉ bắt Khách hàng — Nhãn để trống được (cả khi
+ * tạo lẫn khi sửa), trừ việc tạo từ mẫu (`requireBrand`). Có chọn Nhãn thì Nhãn phải thuộc khách và (khi tạo / đổi khách) chưa ẩn.
+ */
 export function targetProblem(input: TargetCheckInput): string | null {
   if (input.area !== "CLIENTS") {
     return input.customerId || input.brandId ? TASK_AREA_MSG.customerOnlyClients : null;
   }
   if (!input.customerId) return TASK_AREA_MSG.customerRequired;
-  const brandRequired = !input.editing || input.editing.customerChanged;
-  if (!input.brandId) return brandRequired ? TASK_AREA_MSG.brandRequired : null;
+  if (!input.brandId) return input.requireBrand ? TASK_AREA_MSG.brandRequired : null;
   if (!input.brand || input.brand.customerId !== input.customerId) return TASK_AREA_MSG.brandNotOfCustomer;
-  if (input.brand.archived && brandRequired) return TASK_AREA_MSG.brandArchived;
+  const strict = !input.editing || input.editing.customerChanged;
+  if (input.brand.archived && strict) return TASK_AREA_MSG.brandArchived;
   return null;
 }
 
@@ -313,13 +318,12 @@ export function withCustomer(draft: TaskTargetDraft, customerId: string): TaskTa
   return { ...draft, customerId, brandId: "", projectId: "", serviceId: "" };
 }
 
-/** Lỗi thiếu của form trước khi gửi (null = đủ). */
+/** Lỗi thiếu của form trước khi gửi (null = đủ). OGS-354: việc Clients chỉ bắt Khách hàng, Nhãn để trống được. */
 export function targetDraftProblem(draft: TaskTargetDraft): string | null {
   if (!draft.area) return TASK_AREA_MSG.areaRequired;
   if (!draft.spaceId) return TASK_AREA_MSG.spaceRequired;
   if (draft.area !== "CLIENTS") return null;
   if (!draft.customerId) return TASK_AREA_MSG.customerRequired;
-  if (!draft.brandId) return TASK_AREA_MSG.brandRequired;
   return null;
 }
 

@@ -54,7 +54,7 @@ export interface CustomerTaskProject {
 
 export interface CustomerTaskDraft {
   projectId: string;
-  /** OGS-171: Nhãn của khách (bắt buộc) + Dịch vụ (tuỳ chọn). */
+  /** OGS-171: Nhãn của khách + Dịch vụ — đều tuỳ chọn (OGS-354: việc của khách tạo được khi khách chưa có / không chọn Nhãn). */
   brandId: string;
   serviceId: string;
   /** Loại Task của space Clients — form tự điền khi xác định được nơi lưu ("" = chưa xác định). */
@@ -102,7 +102,6 @@ export interface CustomerTaskIssue {
 export function customerTaskDraftIssue(tr: Translate, d: CustomerTaskDraft, req: TaskRequirements = {}): CustomerTaskIssue | null {
   if (d.targetError) return { field: "target", message: d.targetError };
   if (!d.typeId) return { field: "target", message: tr("dangXacDinhNoiLuu") };
-  if (!d.brandId) return { field: "brand", message: tr("chonHoacLuuNhan") };
   if (!d.title.trim()) return { field: "title", message: tr("nhapTenTask") };
   if (req.assignee && !d.assigneeId) return { field: "assignee", message: tr("chonPICNguoiLam") };
   const due = parseVnDateTimeInput(d.deadline);
