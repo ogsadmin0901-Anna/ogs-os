@@ -5,11 +5,11 @@ import type { AuthSession } from "@/lib/require-auth";
 import { ApprovalError, type ApprovalItem } from "@/lib/approvals/approval-model";
 import { listMyApprovals } from "@/lib/approvals/approval-server";
 import type { Ymd } from "@/lib/calendar-time";
-import { isYear, periodBounds, type OpsBudgetFact, type OpsContractFact, type OpsFacts, type OpsInvoiceFact, type OpsQuery } from "@/lib/ceo/ceo-ops-model";
+import { type OpsBudgetFact, type OpsContractFact, type OpsFacts, type OpsInvoiceFact, type OpsQuery } from "@/lib/ceo/ceo-ops-model";
 
 // Đọc dữ liệu tab "Dòng tiền & Công nợ" (trước là "Điều hành" — OGS-190) + hộp "Chờ CEO duyệt" dùng chung (OGS-337). Server-only, KHÔNG
-// "use server" — trang /ceo đã kiểm quyền khung (OGS-337: CEO V6.3 có khoá ceo.radar) và finance.view TRƯỚC khi gọi loadOpsFacts (người thiếu finance.view không đọc số tiền nào). DB chỉ thu hẹp theo tháng + trạng thái HĐ
-// (cả năm — OGS-240: 01/01 → 31/12); quyết định cuối (dòng nào vào thẻ) nằm ở ceo-ops-model.ts.
+// "use server" — trang /ceo đã kiểm quyền khung (OGS-337: CEO V6.3 có khoá ceo.radar) và finance.view TRƯỚC khi gọi loadOpsFacts (người thiếu finance.view không đọc số tiền nào). DB chỉ thu hẹp theo kỳ chung + trạng thái HĐ
+// (OGS-340: kỳ = khoảng ngày + các tháng của bộ chọn kỳ chung); quyết định cuối (dòng nào vào thẻ) nằm ở ceo-ops-model.ts.
 
 /** @db.Date ↔ "YYYY-MM-DD". */
 const dbDate = (ymd: Ymd): Date => new Date(`${ymd}T00:00:00.000Z`);
@@ -23,7 +23,7 @@ function warnCap(kind: string, n: number) {
 }
 
 async function loadContracts(q: OpsQuery): Promise<OpsContractFact[]> {
-  const { from, to } = periodBounds(q.month);
+  const { from, to } = q.period;
   const rows = await db.finContract.findMany({
     where: { signedDate: { gte: dbDate(from), lte: dbDate(to) }, ...(q.status ? { status: q.status } : {}) },
     select: { id: true, code: true, title: true, kind: true, status: true, signedDate: true, valueExVat: true },
@@ -44,7 +44,7 @@ async function loadContracts(q: OpsQuery): Promise<OpsContractFact[]> {
 
 /** Hóa đơn xuất đến hết kỳ (Còn phải thu) + hóa đơn có chặng nối giao dịch ngân hàng trong kỳ (Đã thu), kèm mọi chặng thu. */
 async function loadInvoices(q: OpsQuery): Promise<OpsInvoiceFact[]> {
-  const { from, to } = periodBounds(q.month);
+  const { from, to } = q.period;
   const and: Prisma.FinInvoiceWhereInput[] = [
     {
       OR: [
@@ -91,10 +91,10 @@ async function loadInvoices(q: OpsQuery): Promise<OpsInvoiceFact[]> {
   }));
 }
 
-/** Ngân sách đã duyệt của kỳ = tháng (OGS-178; cả năm: mọi tháng của năm — OGS-240) + yêu cầu chi của từng ngân sách. */
-async function loadBudgets(q: OpsQuery): Promise<OpsBudgetFact[]> {
+/** Ngân sách đã duyệt của mọi tháng trong kỳ chung (OGS-178 / OGS-340) + yêu cầu chi của từng ngân sách. */
+export async function loadBudgets(q: Pick<OpsQuery, "period" | "status">): Promise<OpsBudgetFact[]> {
   const and: Prisma.BudgetWhereInput[] = [{ status: "APPROVED" }];
-  and.push(isYear(q.month) ? { period: { startsWith: `${q.month}-` } } : { period: q.month });
+  and.push({ period: { in: [...q.period.months] } });
   if (q.status) and.push({ project: { OR: [{ finContracts: { some: { status: q.status } } }, { contract: { is: { status: q.status } } }] } });
   const rows = await db.budget.findMany({
     where: { AND: and },
@@ -104,7 +104,7 @@ async function loadBudgets(q: OpsQuery): Promise<OpsBudgetFact[]> {
       status: true,
       amountLimit: true,
       project: { select: { name: true, finContracts: { select: { status: true } }, contract: { select: { status: true } } } },
-      plan: { select: { brand: { select: { name: true, customer: { select: { id: true, name: true, spaceId: true } } } } } },
+      plan: { select: { brand: { select: { id: true, name: true, customer: { select: { id: true, name: true, spaceId: true } } } } } },
       spendRequests: {
         select: { id: true, item: true, amount: true, result: true, decidedAt: true, requestedBy: { select: { name: true } } },
         orderBy: { decidedAt: "asc" },
@@ -124,7 +124,8 @@ async function loadBudgets(q: OpsQuery): Promise<OpsBudgetFact[]> {
       projectName: r.project.name,
       brandName: r.plan.brand.name,
       customerName: customer?.name ?? null,
-      href: customer ? `/spaces/${customer.spaceId}/customers/${customer.id}` : null,
+      // OGS-340: mở thẳng tab "Kế hoạch & ngân sách" của trang Nhãn (nơi có ngân sách + yêu cầu chi gốc).
+      href: customer ? `/spaces/${customer.spaceId}/customers/${customer.id}/brands/${r.plan.brand.id}?tab=plan-budget` : null,
       contractStatuses: [...r.project.finContracts.map((c) => c.status), ...(r.project.contract ? [r.project.contract.status] : [])],
       spends: r.spendRequests.map((s) => ({
         id: s.id,

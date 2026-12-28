@@ -1451,16 +1451,16 @@
         "caNam": "Whole year"
       },
       "ops": {
-        "phuDeTab": "Contract value, cash collected, monthly budget and items waiting for CEO approval. All amounts exclude VAT.",
+        "phuDeTab": "Actual cash from bank statements, receivables, budgets and items waiting for CEO approval for the selected period. View only.",
         "filter": {
           "trangThaiHd": "Contract status",
           "moiTrangThai": "All statuses",
           "xoaLoc": "Clear filter",
-          "dangTai": "Loading…"
+          "dangTai": "Loading…",
+          "phamVi": "Filters only the 5 cards and the budget chart"
         },
         "chuaCo": "Not available",
-        "cardsAria": "5 money cards for the selected month — click a card to open its list",
-        "cardsAriaYear": "5 money cards for the selected year — click a card to open its list",
+        "cardsAria": "5 money cards for the selected period — click a card to open its list",
         "cards": {
           "value": "Contract value",
           "collected": "Collected",
@@ -1469,36 +1469,23 @@
           "spent": "Spent"
         },
         "hint": {
-          "value": "Contracts and annexes signed this month",
+          "value": "Contracts and annexes signed in the period",
           "collected": "{pct} of contract value collected",
-          "receivable": "Invoices issued by month end, not fully collected",
-          "budget": "Approved budgets for the period",
+          "receivable": "Invoices issued by period end, not fully collected",
+          "budget": "Approved budgets of the months in the period",
           "budgetMissing": "No approved budget for this period yet",
           "spent": "{pct} of budget spent"
-        },
-        "hintYear": {
-          "value": "Contracts and annexes signed in the year",
-          "receivable": "Invoices issued by year end, not fully collected",
-          "budget": "Approved budgets of the months in the year",
-          "budgetMissing": "No approved budget for this year yet"
         },
         "soHopDong": "{contracts} contracts · {annexes} annexes match the filter",
         "list": {
           "tieuDe": "List · {card}",
           "phuDe": "{count} rows · Source: {source}",
           "nguon": {
-            "value": "contracts and annexes signed this month",
-            "collected": "collection legs matched to a bank transaction this month",
-            "receivable": "invoices issued by month end, not fully collected",
-            "budget": "approved budgets for the period",
-            "spent": "approved spend requests on this period's budgets"
-          },
-          "nguonYear": {
-            "value": "contracts and annexes signed in the year",
-            "collected": "collection legs matched to a bank transaction in the year",
-            "receivable": "invoices issued by year end, not fully collected",
-            "budget": "approved budgets of the months in the year",
-            "spent": "approved spend requests on the year's budgets"
+            "value": "contracts and annexes signed in the period",
+            "collected": "collection legs matched to a bank transaction in the period",
+            "receivable": "invoices issued by period end, not fully collected",
+            "budget": "approved budgets of the months in the period",
+            "spent": "approved spend requests on the period's budgets"
           },
           "dong": "Close list",
           "tong": "Total",
@@ -1529,13 +1516,12 @@
           "ngayDuyet": "Approved on",
           "soTienChi": "Amount"
         },
-        "debt": {
-          "tieuDe": "Receivables & overdue",
-          "tongQuaHan": "Total overdue:",
-          "soHoaDon": "({count} invoices past due and not fully collected)"
-        },
         "debtNote": "Receivables are invoiced amounts not yet collected. Amounts not yet invoiced are not counted as debt.",
-        "canQuyenFinance": "You need the View finance permission to see amounts."
+        "canQuyenFinance": "You need the View finance permission to see amounts.",
+        "dangTaiSo": "Loading cash figures…",
+        "cardsTitle": "Contracts & budgets",
+        "cardsVatNote": "Contract value, Collected and Receivable exclude VAT",
+        "truocVat": "Excl. VAT"
       },
       "clientsTab": {
         "phuDeTab": "Clients by status, client count and revenue year to date.",
@@ -2067,6 +2053,92 @@
           "noteIn": "Recognized revenue = service invoices dated in the period. Received / Expected in = same as block A (expected = invoices not fully collected, by due date).",
           "noteOut": "Paid out / Expected out = expenses linked to the client's contracts, dated in the period: matched to a bank transaction = paid, otherwise expected. Expenses without a contract are not in this table (still in the P&L).",
           "noteDeposit": "Deposit and Collected on behalf are separate columns (deposit / collection invoices in the period), not added to recognized revenue or received."
+        }
+      },
+      "cash": {
+        "gomVat": "Amounts include VAT",
+        "chuaCoDuLieu": "No data yet",
+        "loiKhoi": "Could not load this block. Reload the page to try again.",
+        "loiNgan": "Load error",
+        "kpi": {
+          "aria": "6 cash flow and receivable indicators",
+          "tieuDe": "Cash flow & receivables",
+          "thucThu": "Cash in",
+          "trongDoCoc": "Of which deposits / collections on behalf: {amount}",
+          "thucChi": "Cash out",
+          "thucChiHint": "Outgoing bank transactions, incl. bank fees",
+          "thuan": "Net cash flow",
+          "thuanHint": "Cash in minus cash out",
+          "soDu": "Cash balance",
+          "soDuHint": "Month-end balance for {month} entered by Finance",
+          "soDuChuaNhap": "Finance has not entered the month-end balance for {month}",
+          "soDuKyChuaToi": "Period has not started",
+          "phaiThu": "Accounts receivable",
+          "denHomNay": "From Finance AR & AP, as of {date}",
+          "quaHan": "Overdue",
+          "quaHanHint": "{count} invoices past due"
+        },
+        "dichVu": {
+          "nhan": "Service collected (block E, Business goals tab):",
+          "duThu": "Expected:",
+          "giaiThich": "These count service money only, so they differ from Cash in (all incoming money per bank statement, incl. deposits / collections on behalf).",
+          "loi": "Could not load service collected / expected from block E."
+        },
+        "charts": {
+          "thucThu": "Cash in",
+          "thucChi": "Cash out",
+          "thuan": "Net cash flow",
+          "phaiThu": "Receivable",
+          "phaiTra": "Payable",
+          "duThu": "Expected in",
+          "duChi": "Expected out",
+          "nganSachDuyet": "Approved budget",
+          "daChi": "Spent",
+          "dongTien": {
+            "tieuDe": "Monthly cash flow",
+            "phuDe": "Money in / out per bank statement, incl. VAT"
+          },
+          "tuoiNo": {
+            "tieuDe": "Receivable / payable aging",
+            "phuDe": "From Finance AR & AP, as of today",
+            "khoang": {
+              "NOT_DUE": "Not due",
+              "OVERDUE_1_30": "1–30 days overdue",
+              "OVERDUE_31_60": "31–60 days overdue",
+              "OVERDUE_60_PLUS": "Over 60 days overdue"
+            }
+          },
+          "duBao": {
+            "tieuDe": "30 / 60 / 90-day forecast",
+            "phuDe": "Only unpaid invoices and unpaid expenses by due date; overdue or no due date counts in 30 days",
+            "moc": {
+              "D30": "Within 30 days",
+              "D60": "31–60 days",
+              "D90": "61–90 days"
+            },
+            "sau90": "{count} items due after 90 days (in {inflow}, out {outflow}) are not in the chart."
+          },
+          "nganSach": {
+            "tieuDe": "Approved budget vs Spent",
+            "phuDe": "By month, same source as the Budget / Spent cards"
+          }
+        },
+        "top": {
+          "canThu": "Top 5 to collect",
+          "canThuPhuDe": "Unpaid invoices — overdue first, then largest amount",
+          "canChi": "Top 5 to pay",
+          "canChiPhuDe": "Unpaid expenses and approved spend requests — overdue first, then largest amount",
+          "chungTu": "Document",
+          "han": "Due date",
+          "soTien": "Amount (incl. VAT)",
+          "chuaCoHan": "No due date",
+          "quaHanNgay": "{days} days overdue",
+          "moGoc": "Open the original record",
+          "loai": {
+            "INVOICE": "Invoice",
+            "EXPENSE": "Expense",
+            "SPEND": "Spend request"
+          }
         }
       }
     },

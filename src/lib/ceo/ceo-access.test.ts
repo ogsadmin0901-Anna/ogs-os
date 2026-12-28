@@ -105,11 +105,12 @@ test("OGS-337: /ceo/process-templates giữ quyền cũ; API báo cáo OT dùng 
 test("OGS-190 AC6: số tiền của tab Dòng tiền & Công nợ / Danh mục khách hàng chỉ đọc khi có finance.view", () => {
   const src = read("src/app/(dashboard)/ceo/page.tsx");
   assert.match(src, /const finance = await financeViewerOf\(session\.user\.id\);/);
-  assert.match(src, /finance\.canView \? await loadOpsFacts\(q\) : null/);
+  // OGS-340: phần số của tab Dòng tiền (5 thẻ + 6 KPI + biểu đồ + Top 5) chỉ vẽ — và chỉ đọc DB — khi có finance.view.
+  assert.match(src, /finance\.canView \?[\s\S]*<CeoCashTab /);
   assert.match(src, /loadClientOverview\(session, today, finance\.canView\)/);
   // Kiểm quyền khung (403) đứng trước mọi lần nạp dữ liệu.
   const gate = src.indexOf("if (!(await canUseCeoRadar(session))) forbidden();");
-  for (const load of ["loadOpsFacts(", "loadCeoApprovals(", "loadClientOverview(", "financeViewerOf(", "loadOtDepartmentOptions("]) {
+  for (const load of ["<CeoCashTab ", "loadCeoApprovals(", "loadClientOverview(", "financeViewerOf(", "loadOtDepartmentOptions("]) {
     assert.ok(src.indexOf(load) > gate && gate > 0, `${load} phải sau cổng quyền`);
   }
 });

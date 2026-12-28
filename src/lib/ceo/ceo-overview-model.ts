@@ -5,8 +5,7 @@
 // Test: ceo-overview-model.test.ts.
 
 import { CEO_TABS, CEO_TAB_ALIASES, ceoTabHref, parseCeoTab, type CeoTab } from "@/lib/ceo/goal-business-model";
-import { CONTRACT_STATUS_CODE } from "@/lib/finance/finance-catalog";
-import { OPS_CARD_LABEL, OPS_URL_KEYS, isOpsCard, opsHref, parseOpsQuery, type OpsCard } from "@/lib/ceo/ceo-ops-model";
+import { OPS_CARD_LABEL, OPS_URL_KEYS, contractStatusFromCode, isOpsCard, legacyOpsKy, opsHref, type OpsCard } from "@/lib/ceo/ceo-ops-model";
 
 /**
  * Quyền "Xem Tổng quan CEO" (catalog RBAC). OGS-337: KHÔNG còn mở trang /ceo (cả 7 tab theo luật CEO Radar — ceo-access-server.ts);
@@ -77,17 +76,15 @@ export type CeoCrumbStep = { kind: "tab"; tab: CeoTab; href: string } | { kind: 
 
 /**
  * OGS-231: breadcrumb của /ceo do khung vẽ (khung là nơi duy nhất in tiêu đề trang — breadcrumb riêng của trang CEO nằm giữa tiêu đề
- * và dòng mô tả nên đã bỏ). Giữ đúng các cấp cũ: Tổng quan CEO › <tab> (› <thẻ> ở tab Dòng tiền & Công nợ). Link tab đó giữ tháng +
- * trạng thái HĐ trên URL (URL không có tháng → để máy chủ lấy tháng hiện tại, không đoán ngày ở trình duyệt).
+ * và dòng mô tả nên đã bỏ). Giữ đúng các cấp cũ: Tổng quan CEO › <tab> (› <thẻ> ở tab Dòng tiền & Công nợ). Link tab đó giữ kỳ chung (?ky=;
+ * link cũ ?month= / ?year= → ?ky= tương ứng — OGS-340) + trạng thái HĐ trên URL (URL không có kỳ → để máy chủ lấy cookie / mặc định).
  */
 export function ceoCrumbSteps(params: RawParams): CeoCrumbStep[] {
   const tab = resolveCeoTab(params);
   if (tab !== "cash") return [{ kind: "tab", tab, href: ceoTabHref(tab) }];
-  const q = parseOpsQuery(params, "");
-  let href = CEO_CASH_PATH;
-  if (q.month) href = opsHref({ month: q.month, status: q.status });
-  else if (q.status) href = `${CEO_CASH_PATH}&status=${CONTRACT_STATUS_CODE[q.status]}`;
-  const steps: CeoCrumbStep[] = [{ kind: "tab", tab, href }];
-  if (q.card) steps.push({ kind: "card", card: q.card });
+  const ky = firstOf(params.ky)?.trim() || legacyOpsKy(params);
+  const card = firstOf(params.card);
+  const steps: CeoCrumbStep[] = [{ kind: "tab", tab, href: opsHref({ ky, status: contractStatusFromCode(firstOf(params.status)?.trim() ?? "") }) }];
+  if (isOpsCard(card)) steps.push({ kind: "card", card });
   return steps;
 }

@@ -61,9 +61,10 @@ test("AC1 — Việc của tôi (đã lọc) → task: task nhớ danh sách đ�
   assert.equal(trail.stack.length, 1);
 });
 
-test("OGS-190 — danh sách của thẻ Còn phải thu (tháng + trạng thái HĐ) → hóa đơn: breadcrumb về đúng danh sách đã lọc", () => {
-  const list = "/ceo?tab=ops&month=2026-11&status=SIGNED&card=receivable";
-  const trail = walk("/ceo?tab=ops&month=2026-11&status=SIGNED", list, "/finance/invoices/i1");
+test("OGS-190 — danh sách của thẻ Còn phải thu (kỳ + trạng thái HĐ) → hóa đơn: breadcrumb về đúng danh sách đã lọc", () => {
+  // OGS-340: kỳ của tab là kỳ chung ?ky= (thay ?month= riêng).
+  const list = "/ceo?tab=ops&ky=2026-11&status=SIGNED&card=receivable";
+  const trail = walk("/ceo?tab=ops&ky=2026-11&status=SIGNED", list, "/finance/invoices/i1");
   assert.deepEqual(originList(trail, "/finance/invoices/i1"), {
     href: list,
     label: "Tổng quan CEO · Còn phải thu",
