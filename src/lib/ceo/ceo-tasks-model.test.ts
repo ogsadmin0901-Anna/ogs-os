@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CEO_TASKS_INTERNAL,
-  ceoTasksHref,
   completionMark,
   dueInstant,
   formatDueVn,
@@ -12,15 +11,12 @@ import {
   monthBounds,
   monthInstantRange,
   openInTasksHref,
-  parseCeoTasksQuery,
   periodInstantRange,
   pctOf,
   performanceByPerson,
   shiftMonth,
   splitPeriodSet,
   summarizeAgentCards,
-  summarizeCards,
-  tableSlice,
   taskCustomerId,
   type AgentTaskFact,
   type CeoTaskFact,
@@ -41,15 +37,6 @@ const fact = (over: Partial<CeoTaskFact> & { id: string }): CeoTaskFact => ({
   customerId: null,
   mark: null,
   ...over,
-});
-
-test("bộ lọc URL: mặc định tháng hiện tại (giờ VN) + Khách = Tất cả; giá trị lạ → mặc định", () => {
-  assert.deepEqual(parseCeoTasksQuery({}, "2026-12-22"), { month: "2026-12", customer: "" });
-  assert.deepEqual(parseCeoTasksQuery({ month: "2026-11", customer: "internal" }, "2026-12-22"), { month: "2026-11", customer: "internal" });
-  assert.deepEqual(parseCeoTasksQuery({ month: "2026-13", customer: "x y" }, "2026-12-22"), { month: "2026-12", customer: "" });
-  assert.deepEqual(parseCeoTasksQuery({ month: ["2026-10"], customer: "cus123" }, "2026-12-22"), { month: "2026-10", customer: "cus123" });
-  assert.equal(ceoTasksHref({ month: "2026-12", customer: "" }, "2026-12-22"), "/ceo?tab=tasks");
-  assert.equal(ceoTasksHref({ month: "2026-11", customer: "internal" }, "2026-12-22"), "/ceo?tab=tasks&month=2026-11&customer=internal");
 });
 
 test("tháng: ngày đầu / cuối, lùi / tiến qua năm, khoảng giờ VN", () => {
@@ -95,7 +82,6 @@ test("AC1: 4 thẻ khớp tập việc có hạn trong kỳ; đổi Tháng / Kh�
   const dec = splitPeriodSet(rows, { month: "2026-12", customer: "" }, agents);
   assert.deepEqual(dec.people.map((r) => r.id), ["a", "b", "g"]);
   assert.deepEqual(dec.agent.map((r) => r.id), ["f"]);
-  assert.equal(summarizeCards(dec.people, at("2026-12-22T00:00:00Z")).total, 3);
 
   const nov = splitPeriodSet(rows, { month: "2026-11", customer: "" }, agents);
   assert.deepEqual(nov.people.map((r) => r.id), ["c"]);
@@ -112,16 +98,7 @@ test("hạn có giờ lúc 00:30 ngày 1 giờ VN (17:30 UTC hôm trước) thu�
   assert.equal(splitPeriodSet([r], { month: "2026-11", customer: "" }, new Set()).people.length, 0);
 });
 
-test("OGS-240: lọc Năm — ?year=YYYY là cả năm (tháng hợp lệ thắng năm); link giữ ?year=; mặc định vẫn là tháng hiện tại", () => {
-  assert.deepEqual(parseCeoTasksQuery({ year: "2027" }, "2026-12-22"), { month: "2027", customer: "" });
-  assert.deepEqual(parseCeoTasksQuery({ year: "2027", month: "2027-03" }, "2026-12-22"), { month: "2027-03", customer: "" });
-  // OGS-286: link cũ trỏ kỳ trước 2026 → kỳ đầu tiên hợp lệ.
-  assert.deepEqual(parseCeoTasksQuery({ year: "2025" }, "2026-12-22"), { month: "2026", customer: "" });
-  assert.deepEqual(parseCeoTasksQuery({ year: "2025", month: "2025-03" }, "2026-12-22"), { month: "2026-01", customer: "" });
-  assert.deepEqual(parseCeoTasksQuery({ year: "abc" }, "2026-12-22"), { month: "2026-12", customer: "" });
-  assert.deepEqual(parseCeoTasksQuery({ year: "1999" }, "2026-12-22"), { month: "2026-12", customer: "" });
-  assert.equal(ceoTasksHref({ month: "2026", customer: "" }, "2026-12-22"), "/ceo?tab=tasks&year=2026");
-  assert.equal(ceoTasksHref({ month: "2025", customer: "internal" }, "2026-12-22"), "/ceo?tab=tasks&year=2025&customer=internal");
+test("OGS-240: khoảng giờ VN của cả năm / 1 tháng", () => {
   const r = periodInstantRange("2026");
   assert.equal(r.start.toISOString(), "2025-12-31T17:00:00.000Z");
   assert.equal(r.end.toISOString(), "2026-12-31T17:00:00.000Z");
@@ -156,8 +133,6 @@ test("AC2: 3 việc xong (1 xong trễ) + 1 việc quá hạn chưa xong → Đ�
   ];
   const [p] = performanceByPerson(people, new Map([["u1", "An"]]), now);
   assert.deepEqual(p, { userId: "u1", name: "An", total: 4, completed: 3, late: 2 });
-  const cards = summarizeCards(people, now);
-  assert.deepEqual(cards, { total: 4, completed: 3, completedPct: 75, late: 2, latePct: 50, onTime: 2, onTimePct: 67 });
 });
 
 test("AC2b: việc cần duyệt nộp trước hạn, duyệt sau hạn → mốc = lúc nộp, không tính trễ", () => {
@@ -199,11 +174,6 @@ test("mốc hoàn thành: bị trả sửa rồi nộp lại → lần nộp đ�
 test("AC6: mẫu số = 0 → null (hiện Chưa có), không phải 0%", () => {
   assert.equal(pctOf(0, 0), null);
   assert.equal(pctOf(0, 4), 0);
-  const empty = summarizeCards([], at("2026-12-22T00:00:00Z"));
-  assert.deepEqual(empty, { total: 0, completed: 0, completedPct: null, late: 0, latePct: null, onTime: 0, onTimePct: null });
-  const noneDone = summarizeCards([fact({ id: "x", due: day("2026-12-30") })], at("2026-12-22T00:00:00Z"));
-  assert.equal(noneDone.onTimePct, null);
-  assert.equal(noneDone.completedPct, 0);
 });
 
 test("theo người: bỏ việc chưa có người làm, xếp Tổng giảm dần, tài khoản không còn tên vẫn hiện", () => {
@@ -216,14 +186,6 @@ test("theo người: bỏ việc chưa có người làm, xếp Tổng giảm d�
   ];
   const out = performanceByPerson(people, new Map([["u1", "Bình"]]), now);
   assert.deepEqual(out.map((p) => [p.userId, p.total, p.name]), [["u2", 2, "?"], ["u1", 1, "Bình"]]);
-});
-
-test("bảng: xếp Hạn tăng dần, tối đa 50 dòng, kèm tổng", () => {
-  const rows = Array.from({ length: 60 }, (_, i) => fact({ id: `t${String(i).padStart(2, "0")}`, due: at(`2026-12-${String((i % 28) + 1).padStart(2, "0")}T00:00:00Z`) }));
-  const s = tableSlice(rows);
-  assert.equal(s.rows.length, 50);
-  assert.equal(s.total, 60);
-  for (let i = 1; i < s.rows.length; i++) assert.ok((s.rows[i - 1].due as Date) <= (s.rows[i].due as Date));
 });
 
 test("4 thẻ Agent: theo Khách, không theo Tháng; Đã phát hành tuần này = Hoàn thành trong tuần T2–CN giờ VN", () => {

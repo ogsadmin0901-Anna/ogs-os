@@ -7,7 +7,9 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowRight, CheckCircle2, Plus } from "lucide-react";
 import { ALL_WORK_PATH, allWorkItemHref } from "@/lib/all-work/all-work-model";
-import { getMyTaskDayMarks, getMyTasks } from "@/actions/my-tasks";
+import { getCeoLinkedTasks, getMyTaskDayMarks, getMyTasks } from "@/actions/my-tasks";
+import { withoutCeoLink, type CeoLinkView } from "@/lib/ceo/ceo-tasks-model";
+import { CeoLinkChip } from "./ceo-link-chip";
 import { moveKanbanTask } from "@/actions/work-items";
 import { saveMyWorkOrder, setMyWorkSort } from "@/actions/my-work-order";
 import { DEFAULT_MY_WORK_SORT, applyManualOrder, maxRank, planRanks, rankPrefix, type MyWorkSort } from "@/lib/my-work-order-model";
@@ -314,6 +316,11 @@ interface MyTasksViewProps {
   initialV3?: Partial<V3Prefs>;
   /** OGS-364: dòng mô tả trang — máy tính đặt trong hàng đầu trang (.hero của mockup) cạnh nút Việc mới. */
   intro?: ReactNode;
+  /**
+   * OGS-342: mở từ Tab 5 Hiệu suất công việc (link có tham số CEO) — `initialData` đã là đúng danh sách tạo nên số trên tab. Màn hiện chip
+   * «Lọc từ CEO · Xoá lọc», không theo kỳ / lựa chọn đã lưu, không lọc Người / Agent (máy chủ đã chỉ lấy việc Người).
+   */
+  ceoLink?: CeoLinkView | null;
 }
 
 function readV3Prefs(): V3Prefs {
@@ -357,6 +364,7 @@ export function MyTasksView({
   initialSection = "tasks",
   initialV3,
   intro,
+  ceoLink = null,
 }: MyTasksViewProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
   const tWorkV3 = useTranslations("components.myTasks.workV3");
@@ -391,7 +399,14 @@ export function MyTasksView({
   /** OGS-318: tab Công việc · Hộp xử lý · lọc Hộp xử lý · thẻ đang lọc bảng · Danh sách / Lịch / Kanban. */
   const [section, setSection] = useState<WorkPageSection>(initialSection === "ai" ? "inbox" : "tasks");
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>(initialSection === "ai" ? "ai" : "all");
-  const [card, setCard] = useState<V3CardFilter>(initialV3?.card ?? DEFAULT_V3_PREFS.card);
+  /** OGS-342: bộ lọc "Lọc từ CEO" đang áp (null = trang thường). Đang lọc thì mở thẻ "Mọi việc" để đủ danh sách. */
+  const [ceo, setCeo] = useState<CeoLinkView | null>(ceoLink);
+  const ceoRef = useRef(ceo);
+  useEffect(() => {
+    ceoRef.current = ceo;
+  });
+  const openedFromCeoRef = useRef(ceoLink !== null);
+  const [card, setCard] = useState<V3CardFilter>(ceoLink ? "all" : (initialV3?.card ?? DEFAULT_V3_PREFS.card));
   const [mode, setMode] = useState<V3Mode>(initialV3?.mode ?? DEFAULT_V3_PREFS.mode);
   /** OGS-334: Sắp xếp Theo hạn / Tự xếp (lưu theo người — data.sort) · số thứ tự vừa kéo / vừa lưu, chưa có trong dữ liệu đã tải. */
   const [sort, setSort] = useState<MyWorkSort>(initialData.sort ?? DEFAULT_MY_WORK_SORT);
@@ -431,6 +446,38 @@ export function MyTasksView({
       });
   }, [t]);
 
+  /** OGS-342: tải lại danh sách "Lọc từ CEO" theo tham số đang có trên URL. Hết tham số hợp lệ → bỏ chip (giữ danh sách đang hiện). */
+  const fetchCeo = useCallback((quiet = false) => {
+    const request = ++requestRef.current;
+    if (!quiet) setLoad({ status: "loading" });
+    getCeoLinkedTasks({ query: window.location.search })
+      .then((loaded) => {
+        if (request !== requestRef.current) return;
+        if (loaded) {
+          const { data: next, ...view } = loaded;
+          setData(next);
+          setCeo(view);
+        } else setCeo(null);
+        setCompletedKeys(new Set());
+        setStatusOverride(new Map());
+        setLoad({ status: "ready" });
+      })
+      .catch((err: unknown) => {
+        if (request !== requestRef.current) return;
+        const message = actionErrorMessage(err, t("daCoLoiKhiTai"));
+        if (quiet) toast.error(message);
+        else setLoad({ status: "error", message });
+      });
+  }, [t]);
+
+  /** OGS-342: bỏ bộ lọc CEO — xoá mọi tham số CEO khỏi URL (không tải lại trang). */
+  const exitCeo = useCallback(() => {
+    setCeo(null);
+    const url = new URL(window.location.href);
+    url.search = withoutCeoLink(url.searchParams).toString();
+    if (url.href !== window.location.href) replaceUrl(url);
+  }, []);
+
   // Đọc lựa chọn sau khi gắn vào trang (server không có localStorage → tránh lệch HTML lúc hydrate): URL thắng; URL chưa ghi gì →
   // lấy lựa chọn đã lưu. Khác dữ liệu server đã tải (chế độ / phạm vi) → tải lại. CHỈ 1 lần: đổi VI | EN (router.refresh) đổi `t` /
   // `scopes` / initialData — chạy lại sẽ đè bộ lọc + chế độ đang chọn và tải lại cả kế hoạch (OGS-167).
@@ -438,6 +485,8 @@ export function MyTasksView({
   useEffect(() => {
     if (prefsLoadedRef.current) return;
     prefsLoadedRef.current = true;
+    // OGS-342: mở bằng link "Lọc từ CEO" → giữ đúng danh sách máy chủ đã chọn (không lấy lựa chọn đã lưu / kỳ đè lên).
+    if (openedFromCeoRef.current) return;
     const saved = readPrefs(scopes);
     const params = new URLSearchParams(window.location.search);
     const url = planStateFromParams((name) => params.get(name));
@@ -511,6 +560,8 @@ export function MyTasksView({
       const nv = next.view ?? view;
       const nd = next.date ?? anchor;
       const ns = next.scope ?? scope;
+      // OGS-342: đổi kỳ / chế độ / phạm vi khi đang "Lọc từ CEO" = rời bộ lọc CEO, về trang thường.
+      if (ceoRef.current) exitCeo();
       setView(nv);
       setAnchor(nd);
       setCalMonth(monthStart(nd));
@@ -519,8 +570,14 @@ export function MyTasksView({
       setAgendaPick(null);
       fetchPlan(planLoadOf({ view: nv, date: nd, scope: ns }));
     },
-    [view, anchor, scope, fetchPlan],
+    [view, anchor, scope, fetchPlan, exitCeo],
   );
+  /** OGS-342: nút Xoá lọc của chip «Lọc từ CEO» — về bộ lọc thường của kỳ / phạm vi đang chọn. */
+  const clearCeo = useCallback(() => {
+    exitCeo();
+    setCard(readV3Prefs().card);
+    fetchPlan(planLoadOf({ view, date: anchor, scope }));
+  }, [exitCeo, fetchPlan, view, anchor, scope]);
   const changeScope = useCallback(
     (next: MyWorkScope) => {
       // OGS-316: về Của tôi → tắt Workload (quay lại Team / Toàn công ty không tự bật lại).
@@ -568,7 +625,10 @@ export function MyTasksView({
       return next;
     });
   }, []);
-  const reload = useCallback((quiet = false) => fetchPlan(planLoadOf({ view, date: anchor, scope }), quiet), [fetchPlan, scope, view, anchor]);
+  const reload = useCallback(
+    (quiet = false) => (ceoRef.current ? fetchCeo(quiet) : fetchPlan(planLoadOf({ view, date: anchor, scope }), quiet)),
+    [fetchCeo, fetchPlan, scope, view, anchor],
+  );
 
   // OGS-118: bộ chuyển lọc trước mọi ô đếm / bộ lọc. OGS-315: "agent" ở trang này = Việc Dev/Agent (space phát triển hoặc người làm agent).
   const wk = useWorkKind(workKind, "my-tasks", null, data.entries, entryAssigneeId, entrySpaceKey);
@@ -600,9 +660,11 @@ export function MyTasksView({
       }),
     [data.entries, statusOverride],
   );
+  // OGS-342: "Lọc từ CEO" — máy chủ đã chỉ lấy việc Người theo hàm lọc chung của Tab 5 → không lọc thêm Người / Agent (số phải khớp tab).
+  const ceoOn = ceo !== null;
   const entries = useMemo(
-    () => filterByAssigneeKind(liveEntries, wk.kind, wk.kindOf).filter((e) => !completedKeys.has(entryKey(e))),
-    [liveEntries, wk.kind, wk.kindOf, completedKeys],
+    () => (ceoOn ? liveEntries : filterByAssigneeKind(liveEntries, wk.kind, wk.kindOf)).filter((e) => !completedKeys.has(entryKey(e))),
+    [ceoOn, liveEntries, wk.kind, wk.kindOf, completedKeys],
   );
   const now = useMemo(() => new Date(data.loadedAt), [data.loadedAt]);
   // Dữ liệu đang hiện là của chế độ / ngày nào (trong lúc tải chế độ mới vẫn giữ dữ liệu cũ).
@@ -615,8 +677,8 @@ export function MyTasksView({
   // 4 thẻ + tiến độ + bảng: cùng 1 kết quả (my-work-v3-model.ts). Nhóm theo áp cho mọi phạm vi; Bộ lọc gồm Không gian · Ưu tiên · Đang chờ ·
   // Việc Dev/Agent (số trên nút = số mục khác mặc định).
   const v3 = useMemo(
-    () => buildV3(entries, { view: shownView, anchor: shownAnchor, now, filters, search, card }),
-    [entries, shownView, shownAnchor, now, filters, search, card],
+    () => buildV3(entries, { view: shownView, anchor: shownAnchor, now, filters, search, card, pinned: ceoOn }),
+    [entries, shownView, shownAnchor, now, filters, search, card, ceoOn],
   );
   // OGS-334: Tự xếp — trong mỗi khối việc đã kéo đứng trước theo thứ tự riêng của người xem, việc chưa kéo đứng sau (giữ thứ tự Theo hạn).
   const manualSort = sort === "manual";
@@ -1126,6 +1188,7 @@ export function MyTasksView({
         <PeriodToggle value={view} onChange={changeView} disabled={load.status === "loading"} />
         {scopeToggle}
       </div>
+      {ceo && <CeoLinkChip view={ceo} loaded={data.entries.length} onClear={clearCeo} disabled={load.status === "loading"} />}
       <WorkCards counts={v3.counts} value={card} load={load.status} onChange={setCard} />
       {/* Khung chính (.panel): hàng công cụ → dải Bộ lọc → Tiến độ → bảng / Kanban / Lịch → chân khung. */}
       <section className={cn(MT_PANEL, "min-w-0")} data-work-main>

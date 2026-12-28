@@ -377,3 +377,21 @@ test("OGS-349 AC6: tick Done → thẻ, tiến độ, Danh sách, Kanban cùng �
   assert.equal(ticked.deadline, "2026-12-22");
   assert.deepEqual(buildV3Kanban(after, NOW)[4].entries, [ticked]);
 });
+
+test("OGS-342: danh sách đặt sẵn (link Lọc từ CEO) — không theo kỳ, việc không hạn vào Chưa có ngày, bộ lọc vẫn áp", () => {
+  const far = e({ deadline: "2026-03-01", status: "DONE" });
+  const old = e({ deadline: "2026-01-05", status: "IN_PROGRESS" });
+  const none = e({ deadline: null, status: "BLOCKED" });
+  const archived = e({ deadline: "2026-12-30", archived: true });
+  const all = [far, old, none, archived];
+  const pinned = buildV3(all, { view: "day", anchor: TODAY, now: NOW, filters: NO_FILTERS, card: "all", pinned: true });
+  assert.deepEqual(pinned.dated.map((x) => x.id), [far.id, old.id, archived.id]);
+  assert.deepEqual(pinned.noDate.map((x) => x.id), [none.id]);
+  assert.equal(pinned.days.get(far), "2026-03-01");
+  // Trang thường (không đặt sẵn): việc hạn tháng 3 không thuộc Ngày hôm nay.
+  const normal = buildV3(all, { view: "day", anchor: TODAY, now: NOW, filters: NO_FILTERS, card: "all" });
+  assert.ok(!normal.dated.includes(far));
+  // Bộ lọc của trang vẫn áp lên danh sách đặt sẵn.
+  const p0 = buildV3(all, { view: "day", anchor: TODAY, now: NOW, filters: { priorities: ["P0"], workspace: null }, card: "all", pinned: true });
+  assert.equal(p0.dated.length + p0.noDate.length, 0);
+});

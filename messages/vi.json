@@ -1400,71 +1400,148 @@
         "breadcrumb": "Đường dẫn trang"
       },
       "ceoTasks": {
-        "subtitle": "Tỷ lệ hoàn thành, trễ hạn theo người và theo khách; việc của bạn, của nhóm và của Agent.",
+        "subtitle": "Đúng hạn, hoàn thành, quá hạn và điểm nghẽn của việc người; việc Agent tính riêng.",
         "dangTai": "Đang tải số liệu công việc…",
-        "empty": "Chưa có việc trong kỳ này",
-        "filter": {
-          "thangNay": "Tháng này",
-          "khach": "Khách hàng",
-          "tatCa": "Tất cả",
-          "noiBo": "Nội bộ",
-          "khongTimThayKhach": "Không tìm thấy khách",
-          "dangTai": "Đang tải…"
+        "empty": "Chưa có việc đến hạn trong kỳ",
+        "pct": "{pct}%",
+        "capped": "Có rất nhiều việc — chỉ tính 5.000 việc đầu, số có thể chưa đủ.",
+        "openDetail": "Mở chi tiết tại Công việc",
+        "hero": {
+          "eyebrow": "Tổng quan CEO · Delivery Performance",
+          "title": "Hiệu suất công việc",
+          "desc": "Tiến độ bàn giao theo PIC, chất lượng và tải công việc.",
+          "period": "Kỳ báo cáo",
+          "refresh": "Làm mới"
         },
-        "cards": {
-          "tongSoViec": "Tổng số việc",
-          "tongHint": "Việc có hạn trong kỳ, không gồm việc Agent",
-          "daHoanThanh": "Đã hoàn thành",
-          "treHan": "Trễ hạn",
-          "dungHan": "Đúng hạn",
-          "pctHoanThanh": "{pct}% hoàn thành",
-          "pctTreHan": "{pct}% trễ hạn",
-          "pctDungHan": "{pct}% trên việc đã xong",
-          "chuaCo": "Chưa có"
+        "banner": {
+          "eyebrow": "Delivery pulse",
+          "title": "Đúng hạn {pct}% trong số việc đã hoàn thành",
+          "none": "Chưa có việc hoàn thành trong kỳ",
+          "desc": "Tách việc con người và Agent. Chỉ tính việc thật đến hạn trong kỳ; loại việc đã huỷ."
         },
-        "people": {
-          "title": "Hiệu suất theo người",
-          "subtitle": "Xếp theo tổng số việc giảm dần",
-          "legendDone": "Đã hoàn thành",
-          "legendLate": "Trễ hạn",
-          "tong": "Tổng {count}",
-          "barLabel": "{name} — {label}: {count}"
+        "kpi": {
+          "due": "Việc đến hạn",
+          "dueHint": "Theo hạn của việc",
+          "done": "Hoàn thành",
+          "doneHint": "{pct}% việc đến hạn",
+          "doneHintNone": "Chưa có việc đến hạn",
+          "onTime": "Đúng hạn",
+          "onTimeHint": "{done} / {total} việc đã xong",
+          "overdue": "Quá hạn còn mở",
+          "overdueHint": "Cần xử lý trong Công việc",
+          "none": "—",
+          "openAria": "{label}: {value} — mở danh sách ở Công việc"
         },
-        "tables": {
-          "mine": "Việc của tôi",
-          "team": "Việc nhóm",
-          "agent": "Việc Agent",
-          "moTrongCongViec": "Mở trong Công việc",
-          "shown": "Đang hiện {shown}/{total} việc — xem đủ ở Công việc"
+        "delivery": {
+          "title": {
+            "pic": "Delivery theo PIC",
+            "client": "Delivery theo Khách",
+            "project": "Delivery theo Dự án"
+          },
+          "sub": "Việc đúng hạn / xong trễ / quá hạn mở",
+          "dims": {
+            "pic": "PIC",
+            "client": "Khách",
+            "project": "Dự án"
+          },
+          "dimsAria": "Xem Delivery theo",
+          "legend": {
+            "ontime": "Done đúng hạn",
+            "late": "Done trễ",
+            "overdue": "Quá hạn mở"
+          },
+          "more": "và {count} mục khác",
+          "chartAria": "Biểu đồ cột chồng Delivery theo {dim}",
+          "hint": "Bấm 1 đoạn cột để mở danh sách ở Công việc."
         },
-        "cols": {
-          "ma": "Mã",
-          "viec": "Việc",
-          "nguoiPhuTrach": "Người phụ trách",
-          "nguCanh": "Ngữ cảnh",
-          "hanVn": "Hạn (giờ VN)",
-          "trangThai": "Trạng thái",
-          "nguoiDuyet": "Người duyệt",
-          "agent": "Agent",
-          "giaiDoan": "Giai đoạn"
+        "names": {
+          "pic": "Chưa giao",
+          "client": "Chưa gắn khách",
+          "project": "Chưa gắn dự án",
+          "unknown": "(không rõ tên)"
         },
-        "agentCards": {
-          "subtitle": "4 thẻ là số hiện tại, không theo bộ lọc Tháng; bảng theo Tháng và Khách",
+        "bottleneck": {
+          "title": "Điểm nghẽn",
+          "sub": "Chờ duyệt, blocker và tải 7 ngày",
+          "review": "Đang chờ phê duyệt",
+          "blocked": "Blocked",
+          "next7": "Cần bàn giao 7 ngày",
+          "source": "Hộp xử lý tập trung, không sao chép toàn bộ danh sách task."
+        },
+        "table": {
+          "title": "Hiệu suất theo PIC",
+          "sub": "Một hàng / PIC · nguồn Công việc",
+          "source": "Nguồn dữ liệu",
+          "cols": {
+            "pic": "PIC",
+            "due": "Đến hạn",
+            "ontime": "Done đúng hạn",
+            "late": "Done trễ",
+            "overdue": "Quá hạn mở",
+            "next7": "Tải 7 ngày",
+            "onTimePct": "On-time %"
+          },
+          "cellAria": "{name} — {col}: {count}, mở danh sách ở Công việc"
+        },
+        "sourceDefs": {
+          "due": {
+            "term": "Việc đến hạn",
+            "def": "Việc có hạn nằm trong kỳ báo cáo (giờ Việt Nam)."
+          },
+          "done": {
+            "term": "Hoàn thành",
+            "def": "Trong số việc đến hạn, việc đã Hoàn thành."
+          },
+          "ontime": {
+            "term": "Done đúng hạn",
+            "def": "Việc hoàn thành có mốc xong (lúc gửi duyệt, không qua duyệt thì lúc xong) không muộn hơn hạn."
+          },
+          "late": {
+            "term": "Done trễ",
+            "def": "Việc hoàn thành có mốc xong muộn hơn hạn."
+          },
+          "onTime": {
+            "term": "Đúng hạn",
+            "def": "Done đúng hạn / Hoàn thành; chưa có việc hoàn thành thì ghi «—»."
+          },
+          "overdue": {
+            "term": "Quá hạn mở",
+            "def": "Việc chưa xong mà hạn đã qua — tính mọi hạn, không chỉ hạn trong kỳ."
+          },
+          "blocked": {
+            "term": "Blocked",
+            "def": "Việc đang ở trạng thái Bị chặn lúc xem."
+          },
+          "review": {
+            "term": "Chờ duyệt",
+            "def": "Việc đang ở trạng thái Chờ duyệt lúc xem."
+          },
+          "next7": {
+            "term": "Tải 7 ngày",
+            "def": "Việc còn mở có hạn từ hôm nay đến hết ngày thứ 7; không gồm việc đã quá hạn."
+          },
+          "pic": {
+            "term": "PIC",
+            "def": "Người làm chính của việc; việc chưa có người làm gom vào «Chưa giao»."
+          },
+          "scope": {
+            "term": "Phạm vi",
+            "def": "Chỉ việc người đã vào làm; không tính việc Huỷ, cơ hội bán hàng và nhóm việc lớn; việc Agent tính riêng ở khối Việc của Agent."
+          }
+        },
+        "agent": {
+          "title": "Việc của Agent",
+          "sub": "Số hiện tại, không theo kỳ báo cáo",
           "dangLam": "Đang làm",
           "choKiem": "Chờ kiểm",
           "choDuyetCode": "Chờ CEO duyệt mã",
-          "phatHanhTuanNay": "Đã phát hành tuần này"
+          "phatHanhTuanNay": "Đã phát hành tuần này",
+          "open": "Mở trong Công việc"
         },
         "error": {
           "title": "Không tải được số liệu công việc",
           "message": "Có lỗi khi đọc dữ liệu. Bấm Thử lại để tải lại."
         }
-      },
-      "period": {
-        "namLabel": "Năm",
-        "thangLabel": "Tháng",
-        "thang": "Tháng {month}/{year}",
-        "caNam": "Cả năm"
       },
       "ops": {
         "phuDeTab": "Dòng tiền thật theo sao kê, công nợ, ngân sách và việc đang chờ CEO duyệt, theo kỳ đang chọn. Chỉ xem.",
@@ -6189,6 +6266,35 @@
         "daChuyenViTri": "Đã chuyển tới vị trí {position}/{total}",
         "khongLuuThuTu": "Không lưu được thứ tự, thử lại.",
         "khongLuuSapXep": "Không lưu được cách sắp xếp, thử lại."
+      },
+      "ceoLink": {
+        "loc": "Lọc từ CEO",
+        "xoaLoc": "Xoá lọc",
+        "soViec": "{count} việc",
+        "anBot": "({count} việc bạn không mở được ở trang này)",
+        "vuotTran": "Có rất nhiều việc — số có thể chưa đủ.",
+        "khongRoTen": "(không rõ tên)",
+        "han": "Hạn {from} – {to}",
+        "metric": {
+          "due": "Việc đến hạn",
+          "done": "Hoàn thành",
+          "ontime": "Done đúng hạn",
+          "late": "Done trễ",
+          "overdue": "Quá hạn còn mở",
+          "blocked": "Blocked",
+          "review": "Chờ duyệt",
+          "next7": "Cần bàn giao 7 ngày"
+        },
+        "dim": {
+          "pic": "PIC: {name}",
+          "client": "Khách: {name}",
+          "project": "Dự án: {name}"
+        },
+        "none": {
+          "pic": "Chưa giao",
+          "client": "Chưa gắn khách",
+          "project": "Chưa gắn dự án"
+        }
       }
     },
     "notifications": {

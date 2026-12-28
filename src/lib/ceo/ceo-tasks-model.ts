@@ -1,5 +1,6 @@
-// Tab "Tasks Performance" của Tổng quan CEO (OGS-191) — luật THUẦN (không db): bộ lọc trên URL, tập việc của kỳ, mốc hoàn thành,
-// Trễ hạn / Đúng hạn, 4 thẻ, hiệu suất theo người, 3 bảng, 4 thẻ Agent, link "Mở trong Công việc". Test: ceo-tasks-model.test.ts.
+// Tab "Hiệu suất công việc" của Tổng quan CEO (OGS-191 → OGS-342 theo mockup) — luật THUẦN (không db): tập việc, mốc hoàn thành,
+// Trễ hạn / Đúng hạn, hiệu suất theo người (cảnh báo tab AI — OGS-192), 4 thẻ Agent, và (OGS-342) HÀM LỌC CHUNG của tab ↔ trang Công việc
+// (matchesCeoLink + tham số link). Test: ceo-tasks-model.test.ts.
 //  - Tập việc của kỳ: việc chính (WorkItem — việc con là bảng Subtask riêng nên không vào), có hạn nằm trong tháng chọn (giờ VN), không
 //    Huỷ; lọc Khách nếu có chọn ("Nội bộ" = việc không gắn khách). Khách của việc = khách trực tiếp, không có thì khách gắn sớm nhất qua
 //    bảng nối (đúng cách màn Công việc đang hiện — src/lib/my-work.ts).
@@ -7,20 +8,18 @@
 //  - Mốc hoàn thành: việc đi qua Chờ duyệt → lúc nộp duyệt (lần nộp dẫn tới Hoàn thành); không qua duyệt → lúc chuyển Hoàn thành.
 //  - Hạn chỉ có ngày = hết 23:59:59 ngày đó, giờ VN.
 //  - Mẫu số = 0 → null (giao diện hiện "Chưa có", không hiện 0%).
-//  - OGS-240 (Anna bổ sung 24/12): kỳ = 1 tháng ("YYYY-MM", ?month=) hoặc cả năm ("YYYY", ?year= — mọi tháng của năm), cùng kiểu lọc
-//    Năm + Tháng với tab Điều hành. Cả năm: việc có hạn trong năm. Mở tab lần đầu vẫn là tháng hiện tại.
+//  - OGS-240: kỳ "YYYY-MM" / "YYYY" (CeoTasksQuery, splitPeriodSet) — nay chỉ còn cảnh báo trễ hạn của tab AI dùng. OGS-342: tab dùng bộ
+//    chọn kỳ chung (?ky=); link cũ ?month= / ?year= của tab chuyển sang ?ky= (legacyTasksKy).
 
-import { addDays, calendarWeekStart, vnToday, weekRange, VN_OFFSET_MS, type Ymd } from "@/lib/calendar-time";
+import { addDays, calendarWeekStart, isYmd, vnToday, weekRange, VN_OFFSET_MS, type Ymd } from "@/lib/calendar-time";
 import { AI_STATES } from "@/lib/agent/pipeline";
 import type { WorkStageKey } from "@/lib/work-stage-model";
-import { clampPeriod, isYear, periodBounds } from "@/lib/ceo/ceo-ops-model";
+import { isYear, periodBounds } from "@/lib/ceo/ceo-ops-model";
 
 // ---------- Bộ lọc trên URL ----------
 
 /** Giá trị ô Khách = "Nội bộ" (việc không gắn khách). */
 export const CEO_TASKS_INTERNAL = "internal";
-/** Số dòng tối đa mỗi bảng. */
-export const CEO_TASKS_TABLE_MAX = 50;
 /** Trần số việc đọc 1 lần (an toàn bộ nhớ) — vượt thì ghi cảnh báo ở máy chủ. */
 export const CEO_TASKS_CAP = 5000;
 
@@ -33,9 +32,6 @@ export interface CeoTasksQuery {
   customer: string;
 }
 
-type RawValue = string | string[] | undefined;
-const first = (v: RawValue): string | undefined => (Array.isArray(v) ? v[0] : v);
-
 export const isYearMonth = (value: unknown): value is YearMonth =>
   typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 
@@ -43,30 +39,6 @@ export const isYearMonth = (value: unknown): value is YearMonth =>
 export const monthOf = (ymd: Ymd): YearMonth => ymd.slice(0, 7);
 
 const ID_RE = /^[a-z0-9]{1,30}$/i;
-
-/**
- * Đọc bộ lọc từ URL (?month=YYYY-MM | ?year=YYYY &customer=). Có tháng hợp lệ → tháng đó; không có mà có năm → cả năm. Giá trị lạ →
- * mặc định (tháng hiện tại giờ VN, Khách = Tất cả).
- */
-export function parseCeoTasksQuery(params: Record<string, RawValue>, today: Ymd): CeoTasksQuery {
-  const month = first(params.month);
-  const year = (first(params.year) ?? "").trim();
-  const customer = (first(params.customer) ?? "").trim();
-  return {
-    // OGS-286: kỳ trước 2026 (link cũ) → kỳ đầu tiên hợp lệ.
-    month: clampPeriod(isYearMonth(month) ? month : isYear(year) ? year : monthOf(today)),
-    customer: customer === CEO_TASKS_INTERNAL || ID_RE.test(customer) ? customer : "",
-  };
-}
-
-/** Link của tab với bộ lọc (mặc định thì bỏ khoá cho URL gọn). */
-export function ceoTasksHref(query: CeoTasksQuery, today: Ymd): string {
-  const sp = new URLSearchParams({ tab: "tasks" });
-  if (isYear(query.month)) sp.set("year", query.month);
-  else if (query.month !== monthOf(today)) sp.set("month", query.month);
-  if (query.customer) sp.set("customer", query.customer);
-  return `/ceo?${sp.toString()}`;
-}
 
 /** Ngày đầu / cuối tháng. */
 export function monthBounds(month: YearMonth): { from: Ymd; to: Ymd } {
@@ -245,39 +217,6 @@ export function pctOf(part: number, whole: number): number | null {
   return whole > 0 ? Math.round((part / whole) * 100) : null;
 }
 
-export interface CeoTasksCards {
-  total: number;
-  completed: number;
-  completedPct: number | null;
-  late: number;
-  latePct: number | null;
-  onTime: number;
-  /** % trên việc đã hoàn thành. */
-  onTimePct: number | null;
-}
-
-/** 4 thẻ (chỉ việc của Người). */
-export function summarizeCards(people: readonly CeoTaskFact[], now: Date): CeoTasksCards {
-  const total = people.length;
-  let completed = 0;
-  let late = 0;
-  let onTime = 0;
-  for (const f of people) {
-    if (f.status === "DONE") completed += 1;
-    if (isLate(f, now)) late += 1;
-    if (isOnTime(f)) onTime += 1;
-  }
-  return {
-    total,
-    completed,
-    completedPct: pctOf(completed, total),
-    late,
-    latePct: pctOf(late, total),
-    onTime,
-    onTimePct: pctOf(onTime, completed),
-  };
-}
-
 export interface PersonPerformance {
   userId: string;
   name: string;
@@ -301,12 +240,6 @@ export function performanceByPerson(people: readonly CeoTaskFact[], names: Reado
     map.set(f.assigneeId, p);
   }
   return [...map.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "vi") || a.userId.localeCompare(b.userId));
-}
-
-/** Xếp theo Hạn tăng dần (rồi id), cắt tối đa `max` dòng; trả kèm tổng số dòng. */
-export function tableSlice<T extends Pick<CeoTaskFact, "id" | "due">>(rows: readonly T[], max = CEO_TASKS_TABLE_MAX): { rows: T[]; total: number } {
-  const sorted = [...rows].sort((a, b) => (a.due?.getTime() ?? Infinity) - (b.due?.getTime() ?? Infinity) || a.id.localeCompare(b.id));
-  return { rows: sorted.slice(0, max), total: rows.length };
 }
 
 // ---------- 4 thẻ Agent ----------
@@ -374,44 +307,328 @@ export function openInTasksHref(table: CeoTasksTable): string {
   return `/calendar?${sp.toString()}`;
 }
 
-// ---------- Dữ liệu gửi xuống giao diện ----------
+// ---------- OGS-342: Tab 5 theo mockup — HÀM LỌC CHUNG của tab và trang Công việc ----------
+//  Tab đếm số bằng matchesCeoMetric; link của mỗi số mở /calendar?view=tasks kèm tham số (ceoLinkHref); trang Công việc đọc lại tham số
+//  (parseCeoLink) và lọc bằng CHÍNH matchesCeoLink trên cùng tập việc (ceo-tasks-server.ts loadCeoLinkIds) → số trên tab = số dòng mở ra.
+//  Tập việc phần Người: việc đã vào làm, không Deal / Epic / Huỷ (truy vấn), người làm không phải Agent (việc chưa giao vẫn là Người).
+//  Định nghĩa (spec OGS-342 mục 6; ngày theo giờ VN; "kỳ" = khoảng hạn from → to):
+//   - due      Việc đến hạn      = hạn nằm trong kỳ.
+//   - done     Hoàn thành        = hạn trong kỳ và đã Hoàn thành (DONE).
+//   - ontime   Done đúng hạn     = Hoàn thành, mốc xong (completionMark: lúc nộp duyệt / lúc xong) ≤ hạn.
+//   - late     Done trễ          = Hoàn thành, không đúng hạn (ontime + late = done).
+//   - overdue  Quá hạn còn mở    = chưa đóng (không Hoàn thành / Huỷ) và hạn < bây giờ — MỌI hạn, không chỉ trong kỳ (khớp cờ Quá hạn của
+//                                  trang Công việc: hạn chỉ có ngày → quá hạn từ 00:00 hôm sau).
+//   - blocked  Blocked           = trạng thái Bị chặn (BLOCKED) lúc xem — mọi hạn, kể cả không có hạn.
+//   - review   Chờ duyệt         = trạng thái Chờ duyệt (IN_REVIEW) lúc xem — mọi hạn, kể cả không có hạn.
+//   - next7    Cần bàn giao 7 ngày = chưa đóng, chưa quá hạn, hạn từ hôm nay đến hết hôm nay + 6.
+//  Gom: PIC = người làm chính (chưa giao → "none"); Khách = khách của việc (trực tiếp, không có thì khách gắn sớm nhất — như trang Công
+//  việc; dự án không có ô khách); Dự án = dự án của epic chứa việc. Không gắn → "none".
 
-/** 1 dòng bảng gửi xuống giao diện (đã định dạng — không gửi gì ngoài cột của bảng). */
-export interface CeoTaskRowView {
+export type CeoMetric = "due" | "done" | "ontime" | "late" | "overdue" | "blocked" | "review" | "next7";
+export const CEO_METRICS: readonly CeoMetric[] = ["due", "done", "ontime", "late", "overdue", "blocked", "review", "next7"];
+/** Số tính theo kỳ (cần khoảng hạn from → to). */
+export const CEO_PERIOD_METRICS: ReadonlySet<CeoMetric> = new Set<CeoMetric>(["due", "done", "ontime", "late"]);
+
+export type CeoDim = "pic" | "client" | "project";
+export const CEO_DIMS: readonly CeoDim[] = ["pic", "client", "project"];
+/** Khoá nhóm "Chưa giao" / "Chưa gắn khách" / "Chưa gắn dự án". */
+export const CEO_NONE = "none";
+
+/** Khoảng hạn của kỳ (ngày VN, gồm 2 đầu). from > to = kỳ rỗng (YTD năm chưa tới). */
+export interface CeoDueRange {
+  from: Ymd;
+  to: Ymd;
+}
+
+/** 1 việc đã tính hạn thật + mốc xong + khách + dự án. */
+export interface CeoDeliveryFact {
   id: string;
-  code: string;
-  title: string;
-  href: string | null;
-  /** Người làm (Người phụ trách ở bảng nhóm / Agent ở bảng Agent); null = chưa có. */
-  assigneeName: string | null;
-  /** Dự án / khách của việc; null = "—". */
-  context: string | null;
-  /** Hạn giờ VN đã định dạng. */
-  due: string;
   status: string;
-  /** Người duyệt cấp 1 (OGS-172); null = "—". */
-  reviewerName: string | null;
-  /** Giai đoạn (bảng Agent); null = "—". */
-  stage: WorkStageKey | null;
+  assigneeId: string | null;
+  /** Hạn thật (dueInstant). */
+  due: Date | null;
+  /** Mốc hoàn thành (completionMark). */
+  mark: Date | null;
+  customerId: string | null;
+  projectId: string | null;
 }
 
-export interface CeoTasksTableView {
-  rows: CeoTaskRowView[];
-  /** Tổng số dòng trước khi cắt 50. */
+/** "Bây giờ" + "hôm nay" giờ VN. */
+export interface CeoClock {
+  now: Date;
+  today: Ymd;
+}
+
+export const ceoClockOf = (now: Date): CeoClock => ({ now, today: vnYmdOfInstant(now) });
+
+/** Chưa đóng (không Hoàn thành / Huỷ) — như trang Công việc (Chờ duyệt, Bị chặn vẫn là đang mở). */
+export const isOpenStatus = (status: string): boolean => status !== "DONE" && status !== "CANCELLED";
+
+/** Hạn có nằm trong kỳ (ngày VN) không. */
+export function dueInRange(due: Date | null, range: CeoDueRange | null): boolean {
+  if (!due || !range) return false;
+  const day = vnYmdOfInstant(due);
+  return day >= range.from && day <= range.to;
+}
+
+/** Việc có thuộc số `metric` không (kỳ chỉ dùng cho due / done / ontime / late). */
+export function matchesCeoMetric(f: CeoDeliveryFact, metric: CeoMetric, range: CeoDueRange | null, clock: CeoClock): boolean {
+  switch (metric) {
+    case "due":
+      return dueInRange(f.due, range);
+    case "done":
+      return dueInRange(f.due, range) && f.status === "DONE";
+    case "ontime":
+      return dueInRange(f.due, range) && isOnTime(f);
+    case "late":
+      return dueInRange(f.due, range) && f.status === "DONE" && !isOnTime(f);
+    case "overdue":
+      return isOpenStatus(f.status) && !!f.due && f.due.getTime() < clock.now.getTime();
+    case "blocked":
+      return f.status === "BLOCKED";
+    case "review":
+      return f.status === "IN_REVIEW";
+    case "next7":
+      return isOpenStatus(f.status) && !!f.due && f.due.getTime() >= clock.now.getTime() && vnYmdOfInstant(f.due) <= addDays(clock.today, 6);
+  }
+}
+
+/** Khoá nhóm của việc theo PIC / Khách / Dự án ("none" = chưa có). */
+export function ceoDimKey(f: CeoDeliveryFact, dim: CeoDim): string {
+  const value = dim === "pic" ? f.assigneeId : dim === "client" ? f.customerId : f.projectId;
+  return value ?? CEO_NONE;
+}
+
+/** Bộ lọc của 1 số trên tab — nằm trên link sang trang Công việc. */
+export interface CeoLinkFilter {
+  metric: CeoMetric;
+  /** Khoảng hạn — chỉ số theo kỳ (CEO_PERIOD_METRICS); số khác = null. */
+  range: CeoDueRange | null;
+  pic: string | null;
+  client: string | null;
+  project: string | null;
+}
+
+/** Phần Người của tập việc: bỏ Huỷ và việc của Agent (việc chưa giao vẫn là Người). Giữ thứ tự. */
+export function ceoPeopleFacts<T extends Pick<CeoDeliveryFact, "status" | "assigneeId">>(rows: readonly T[], agentIds: ReadonlySet<string>): T[] {
+  return rows.filter((r) => !EXCLUDED_STATUSES.has(r.status) && !(r.assigneeId && agentIds.has(r.assigneeId)));
+}
+
+/** HÀM LỌC CHUNG: việc (phần Người) có thuộc bộ lọc link không — tab đếm và trang Công việc lọc cùng hàm này. */
+export function matchesCeoLink(f: CeoDeliveryFact, filter: CeoLinkFilter, clock: CeoClock): boolean {
+  for (const dim of CEO_DIMS) {
+    const want = filter[dim];
+    if (want !== null && ceoDimKey(f, dim) !== want) return false;
+  }
+  return matchesCeoMetric(f, filter.metric, CEO_PERIOD_METRICS.has(filter.metric) ? filter.range : null, clock);
+}
+
+// ----- Tham số link (trang Công việc /calendar?view=tasks) -----
+//  ?from=&to= (khoảng hạn) · ?pic= · ?client= · ?project= (id hoặc "none") · số: không ghi = Việc đến hạn · done=all|ontime|late ·
+//  overdue=1 · next7=1 · state=blocked|review. Link luôn kèm scope=company (phạm vi Toàn công ty).
+
+/** Các tham số của bộ lọc CEO — Xoá lọc bỏ hết. */
+export const CEO_LINK_KEYS = ["from", "to", "pic", "client", "project", "done", "overdue", "next7", "state"] as const;
+
+const DONE_PARAM: Partial<Record<CeoMetric, string>> = { done: "all", ontime: "ontime", late: "late" };
+
+/** Tham số của bộ lọc (chỉ các khoá CEO). */
+export function ceoLinkParams(filter: CeoLinkFilter): URLSearchParams {
+  const sp = new URLSearchParams();
+  if (CEO_PERIOD_METRICS.has(filter.metric) && filter.range) {
+    sp.set("from", filter.range.from);
+    sp.set("to", filter.range.to);
+  }
+  for (const dim of CEO_DIMS) {
+    const v = filter[dim];
+    if (v !== null) sp.set(dim, v);
+  }
+  const done = DONE_PARAM[filter.metric];
+  if (done) sp.set("done", done);
+  if (filter.metric === "overdue") sp.set("overdue", "1");
+  if (filter.metric === "next7") sp.set("next7", "1");
+  if (filter.metric === "blocked" || filter.metric === "review") sp.set("state", filter.metric);
+  return sp;
+}
+
+/** Link mở trang Công việc (phạm vi Toàn công ty) đúng danh sách tạo nên số. */
+export function ceoLinkHref(filter: CeoLinkFilter): string {
+  const sp = new URLSearchParams({ view: "tasks", scope: "company" });
+  for (const [k, v] of ceoLinkParams(filter)) sp.set(k, v);
+  return `/calendar?${sp.toString()}`;
+}
+
+type ParamGetter = (name: string) => string | readonly string[] | null | undefined;
+const one = (v: string | readonly string[] | null | undefined): string | null =>
+  (Array.isArray(v) ? (v[0] as string | undefined) : (v as string | null | undefined))?.trim() || null;
+
+/** Link có mang tham số CEO nào không (có thì trang Công việc hiện chip Lọc từ CEO — kể cả khi tham số sai). */
+export function hasCeoLinkParams(get: ParamGetter): boolean {
+  return CEO_LINK_KEYS.some((k) => one(get(k)) !== null);
+}
+
+const dimValue = (raw: string | null): string | null | false => (raw === null ? null : raw === CEO_NONE || ID_RE.test(raw) ? raw : false);
+
+/**
+ * Đọc bộ lọc CEO từ link. Không có tham số CEO → null. Tham số sai (ngày / id lạ, 2 số cùng lúc, số theo kỳ thiếu from / to) → null
+ * (trang Công việc hiện như thường, không đoán).
+ */
+export function parseCeoLink(get: ParamGetter): CeoLinkFilter | null {
+  if (!hasCeoLinkParams(get)) return null;
+  const done = one(get("done"));
+  const state = one(get("state"));
+  const marks: CeoMetric[] = [];
+  if (done !== null) {
+    const m = done === "all" ? "done" : done === "ontime" ? "ontime" : done === "late" ? "late" : null;
+    if (!m) return null;
+    marks.push(m);
+  }
+  if (one(get("overdue")) !== null) {
+    if (one(get("overdue")) !== "1") return null;
+    marks.push("overdue");
+  }
+  if (one(get("next7")) !== null) {
+    if (one(get("next7")) !== "1") return null;
+    marks.push("next7");
+  }
+  if (state !== null) {
+    if (state !== "blocked" && state !== "review") return null;
+    marks.push(state);
+  }
+  if (marks.length > 1) return null;
+  const metric: CeoMetric = marks[0] ?? "due";
+  const from = one(get("from"));
+  const to = one(get("to"));
+  let range: CeoDueRange | null = null;
+  if (CEO_PERIOD_METRICS.has(metric)) {
+    if (!isYmd(from) || !isYmd(to)) return null;
+    range = { from, to };
+  }
+  const pic = dimValue(one(get("pic")));
+  const client = dimValue(one(get("client")));
+  const project = dimValue(one(get("project")));
+  if (pic === false || client === false || project === false) return null;
+  return { metric, range, pic, client, project };
+}
+
+/** Bộ lọc CEO đang áp trên trang Công việc (chip «Lọc từ CEO · Xoá lọc»). */
+export interface CeoLinkView {
+  filter: CeoLinkFilter;
+  /** Tên PIC / Khách / Dự án đang lọc (null = nhóm "Chưa giao / Chưa gắn…" hoặc không còn tên). */
+  names: Partial<Record<CeoDim, string | null>>;
+  /** Số việc theo hàm lọc chung (= số trên tab). Màn hiện ít hơn khi có việc trang Công việc không cho người xem mở. */
   total: number;
+  capped: boolean;
 }
 
+/** Bỏ mọi tham số CEO khỏi link (nút Xoá lọc) — giữ phần còn lại (view, scope…). */
+export function withoutCeoLink(params: URLSearchParams): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const k of CEO_LINK_KEYS) next.delete(k);
+  return next;
+}
+
+// ----- Số của tab -----
+
+export type CeoDeliveryCounts = Record<CeoMetric, number>;
+
+const zeroCounts = (): CeoDeliveryCounts => ({ due: 0, done: 0, ontime: 0, late: 0, overdue: 0, blocked: 0, review: 0, next7: 0 });
+
+/** % 1 chữ số thập phân; mẫu 0 → null (hiện «—»). */
+export function pct1Of(part: number, whole: number): number | null {
+  return whole > 0 ? Math.round((part / whole) * 1000) / 10 : null;
+}
+
+export interface CeoDeliveryKpis extends CeoDeliveryCounts {
+  /** Hoàn thành / Việc đến hạn. */
+  donePct: number | null;
+  /** Done đúng hạn / Hoàn thành. */
+  onTimePct: number | null;
+}
+
+export interface CeoDeliveryRow extends CeoDeliveryCounts {
+  /** id người / khách / dự án, hoặc "none". */
+  key: string;
+  /** Tên (null = nhóm "none" hoặc không còn tên — giao diện điền chữ). */
+  name: string | null;
+  onTimePct: number | null;
+}
+
+export interface CeoDeliverySummary {
+  kpis: CeoDeliveryKpis;
+  rows: Record<CeoDim, CeoDeliveryRow[]>;
+}
+
+/** Cột của bảng / biểu đồ — hàng có ít nhất 1 số > 0 ở đây mới hiện. */
+const ROW_METRICS: readonly CeoMetric[] = ["due", "ontime", "late", "overdue", "next7"];
+
+/**
+ * Số của tab từ phần Người (ceoPeopleFacts): KPI + hàng theo PIC / Khách / Dự án. Mỗi số đếm bằng matchesCeoMetric (cùng hàm với link).
+ * Hàng xếp Đến hạn giảm dần, rồi tên. Mỗi việc thuộc đúng 1 hàng mỗi kiểu gom → tổng mỗi cột không đổi khi đổi PIC / Khách / Dự án.
+ */
+export function summarizeDelivery(
+  facts: readonly CeoDeliveryFact[],
+  range: CeoDueRange,
+  clock: CeoClock,
+  names: Readonly<Record<CeoDim, ReadonlyMap<string, string>>>,
+): CeoDeliverySummary {
+  const kpi = zeroCounts();
+  const maps: Record<CeoDim, Map<string, CeoDeliveryCounts>> = { pic: new Map(), client: new Map(), project: new Map() };
+  for (const f of facts) {
+    const hits = CEO_METRICS.filter((m) => matchesCeoMetric(f, m, CEO_PERIOD_METRICS.has(m) ? range : null, clock));
+    if (hits.length === 0) continue;
+    for (const m of hits) kpi[m] += 1;
+    for (const dim of CEO_DIMS) {
+      const key = ceoDimKey(f, dim);
+      const c = maps[dim].get(key) ?? zeroCounts();
+      for (const m of hits) c[m] += 1;
+      maps[dim].set(key, c);
+    }
+  }
+  const rowsOf = (dim: CeoDim): CeoDeliveryRow[] =>
+    [...maps[dim]]
+      .filter(([, c]) => ROW_METRICS.some((m) => c[m] > 0))
+      .map(([key, c]) => ({ key, name: key === CEO_NONE ? null : (names[dim].get(key) ?? null), ...c, onTimePct: pct1Of(c.ontime, c.done) }))
+      .sort((a, b) => b.due - a.due || (a.name ?? "\uffff").localeCompare(b.name ?? "\uffff", "vi") || a.key.localeCompare(b.key));
+  return {
+    kpis: { ...kpi, donePct: pct1Of(kpi.done, kpi.due), onTimePct: pct1Of(kpi.ontime, kpi.done) },
+    rows: { pic: rowsOf("pic"), client: rowsOf("client"), project: rowsOf("project") },
+  };
+}
+
+/** Màu 3 đoạn cột Delivery + chú thích — đúng mockup (Done đúng hạn / Done trễ / Quá hạn mở). */
+export const CEO_DELIVERY_COLORS = { ontime: "#3b795e", late: "#cbb375", overdue: "#ba6755" } as const;
+
+/** Số mục tối đa trên biểu đồ Delivery. */
+export const CEO_CHART_MAX = 10;
+
+/** Biểu đồ Delivery: mục có tổng 3 cột (đúng hạn + trễ + quá hạn mở) lớn nhất, tối đa `max`; `more` = số mục còn lại (có tổng > 0). */
+export function deliveryChartRows(rows: readonly CeoDeliveryRow[], max = CEO_CHART_MAX): { rows: CeoDeliveryRow[]; more: number } {
+  const total = (r: CeoDeliveryRow) => r.ontime + r.late + r.overdue;
+  const ranked = rows.filter((r) => total(r) > 0).sort((a, b) => total(b) - total(a));
+  return { rows: ranked.slice(0, max), more: Math.max(0, ranked.length - max) };
+}
+
+/** Độ dài thanh Điểm nghẽn (%), theo số lớn nhất trong 3 số; tất cả 0 → 0. */
+export function bottleneckWidths(values: readonly number[]): number[] {
+  const max = Math.max(0, ...values);
+  return values.map((v) => (max > 0 ? Math.round((v / max) * 1000) / 10 : 0));
+}
+
+/** Link cũ của tab (?month=YYYY-MM / ?year=YYYY, ô Tháng riêng OGS-191 / OGS-240 đã bỏ) → giá trị ?ky= cùng kỳ; không có → null. */
+export function legacyTasksKy(params: Readonly<Record<string, string | string[] | undefined>>): string | null {
+  const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const month = pick(params.month);
+  if (isYearMonth(month)) return month;
+  const year = pick(params.year);
+  return year !== undefined && isYear(year) ? year : null;
+}
+
+/** Dữ liệu tab gửi xuống giao diện. */
 export interface CeoTasksData {
-  cards: CeoTasksCards;
-  people: PersonPerformance[];
-  mine: CeoTasksTableView;
-  team: CeoTasksTableView;
-  agent: CeoTasksTableView;
+  range: CeoDueRange;
+  summary: CeoDeliverySummary;
   agentCards: AgentCards;
-}
-
-export interface CeoCustomerOption {
-  id: string;
-  name: string;
-  code: string | null;
+  /** Vượt trần số việc đọc 1 lần (số có thể thiếu). */
+  capped: boolean;
 }

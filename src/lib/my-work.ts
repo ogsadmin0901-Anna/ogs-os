@@ -872,6 +872,57 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
   };
 }
 
+/**
+ * OGS-342 — link "Lọc từ CEO" (Tab 5 Hiệu suất công việc → trang Công việc): đúng các việc chính `itemIds` (tab đã chọn bằng hàm lọc chung),
+ * giữ thứ tự `itemIds`. Trang Công việc vẫn áp quyền của chính nó: việc người xem thấy ở màn này (myWorkSeenItemWhere — Của tôi / Team;
+ * có quyền "Xem tất cả việc" → cả Toàn công ty), không Epic / Deal, ẩn việc FIN gắn khách như màn này. Không kèm việc con.
+ */
+export async function loadMyWorkForItemIds(
+  session: AuthzSession,
+  query: MyWorkQuery,
+  itemIds: readonly string[],
+  now: Date = new Date(),
+): Promise<MyWorkData> {
+  const today = vnToday(now);
+  const weekStart = calendarWeekStart(today);
+  const ids = itemIds.slice(0, PLAN_SAFETY_CAP);
+  const [rows, weekSpentMinutes, recentlyDone, spaces, ai, sort] = await Promise.all([
+    ids.length === 0
+      ? Promise.resolve([] as ItemRow[])
+      : db.workItem.findMany({
+          where: { AND: [myWorkSeenItemWhere(session, query.companyWide === true), NOT_EPIC, NOT_DEAL, finClientHiddenWhere(session), { id: { in: ids } }] },
+          select: ITEM_SELECT,
+        }),
+    findWeekSpentMinutes(session, vnInstant(weekStart, 0), now),
+    findRecentlyDone(session),
+    findMySpaces(session),
+    hasAiSection(session.user) ? findMyAiWork(session) : Promise.resolve(null),
+    findMyWorkSort(session.user.id),
+  ]);
+  const rank = new Map(ids.map((id, i) => [id, i]));
+  const ordered = [...rows].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  const [entries, myOrder] = await Promise.all([
+    shapeEntries(session, query.scope, ordered, [], now),
+    findMyOrder(session.user.id, ordered.map((row) => row.id), []),
+  ]);
+  return {
+    scope: query.scope,
+    viewerId: session.user.id,
+    today,
+    weekStart,
+    loadedAt: now.toISOString(),
+    entries,
+    weekSpentMinutes,
+    recentlyDone,
+    capped: itemIds.length > PLAN_SAFETY_CAP,
+    ai,
+    spaces,
+    plan: query.plan ?? { view: "day", from: today },
+    sort,
+    myOrder,
+  };
+}
+
 // ---------- Chấm lịch nhỏ (OGS-187) ----------
 
 const MARK_CUSTOMER = { select: { id: true } } as const;
