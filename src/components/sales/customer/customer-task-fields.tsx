@@ -56,6 +56,8 @@ export interface CustomerTaskDraft {
   projectId: string;
   /** OGS-171: Nhãn của khách + Dịch vụ — đều tuỳ chọn (OGS-354: việc của khách tạo được khi khách chưa có / không chọn Nhãn). */
   brandId: string;
+  /** OGS-332: form Tạo task của hồ sơ khách (`multiBrand`) — các nhãn đã tick, mỗi nhãn 1 task; [] = task không gắn nhãn. */
+  brandIds: string[];
   serviceId: string;
   /** Loại Task của space Clients — form tự điền khi xác định được nơi lưu ("" = chưa xác định). */
   typeId: string;
@@ -74,6 +76,7 @@ export function emptyCustomerTaskDraft(): CustomerTaskDraft {
   return {
     projectId: NO_PROJECT,
     brandId: "",
+    brandIds: [],
     serviceId: "",
     typeId: "",
     targetError: "",
@@ -155,6 +158,7 @@ export function CustomerTaskFields({
   autoFocusTitle = false,
   issue = null,
   brandRef,
+  multiBrand = false,
 }: {
   /** Space CRM của khách ("Clients") — nơi lưu task. */
   spaceId: string;
@@ -172,6 +176,8 @@ export function CustomerTaskFields({
   issue?: CustomerTaskIssue | null;
   /** OGS-327: nơi gọi đọc tên nhãn gõ dở chưa Lưu và tự lưu khi bấm Tạo. */
   brandRef?: Ref<BrandPickerHandle>;
+  /** OGS-332: ô Nhãn tick nhiều nhãn (draft.brandIds) — chỉ form Tạo task của hồ sơ khách; task follow up của tương tác vẫn chọn 1. */
+  multiBrand?: boolean;
 }) {
   const tr = useTranslations("components.sales.customer.customerTaskFields");
   const nameId = useId();
@@ -334,8 +340,9 @@ export function CustomerTaskFields({
           spaceId={targetSpaceId ?? spaceId}
           customerId={customerId}
           brands={catalogReady ? catalogReady.brands : null}
-          value={draft.brandId}
-          onChange={(brandId) => set({ brandId })}
+          {...(multiBrand
+            ? { multiple: true as const, values: draft.brandIds, onChangeMany: (brandIds: string[]) => set({ brandIds }) }
+            : { value: draft.brandId, onChange: (brandId: string) => set({ brandId }) })}
           onBrandAdded={(brand) =>
             setCatalog((c) => (c ? { ...c, brands: [...c.brands.filter((b) => b.id !== brand.id), brand].sort((a, b) => a.name.localeCompare(b.name, "vi")) } : c))
           }

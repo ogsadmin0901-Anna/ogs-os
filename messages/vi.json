@@ -7687,7 +7687,10 @@
         "nhapTenViec": "Nhập tên việc",
         "chonLoaiViec": "Chọn loại việc",
         "suaLapLai": "Phần Lặp lại chưa đủ — chọn thứ trong tuần, số ngày lặp, ngày kết thúc hoặc số lần",
-        "nhapLyDoBiChan": "Nhập lý do bị chặn"
+        "nhapLyDoBiChan": "Nhập lý do bị chặn",
+        "daTaoNhieuViec": "Đã tạo {count} việc: {codes}",
+        "chuaTaoDuocChoNhan": "Chưa tạo được việc cho {count} nhãn — sửa rồi bấm Tạo lại, chỉ tạo cho nhãn còn chọn:",
+        "khongTenNhan": "(nhãn không rõ tên)"
       },
       "quickCreateExtraFields": {
         "khanCap": "Khẩn cấp",
@@ -7760,7 +7763,8 @@
         "khachChuaCoNhan": "Chưa có nhãn (không bắt buộc)",
         "chuaThemDuocNhan": "Chưa thêm được nhãn — thử lại",
         "dichVu": "Dịch vụ",
-        "khongChonDichVu": "Không chọn dịch vụ"
+        "khongChonDichVu": "Không chọn dịch vụ",
+        "soNhan": "{count} nhãn"
       },
       "recurrence": {
         "tieuDe": "Lặp lại & nhắc việc",
@@ -8286,7 +8290,9 @@
           "taoTask": "Tạo việc",
           "huy": "Huỷ",
           "dangTao": "Đang tạo…",
-          "tao": "Tạo"
+          "tao": "Tạo",
+          "chuaTaoDuocChoNhan": "Chưa tạo được việc cho {count} nhãn — sửa rồi bấm Tạo lại, chỉ tạo cho nhãn còn chọn:",
+          "khongTenNhan": "(nhãn không rõ tên)"
         },
         "customerLinkedWorkPanel": {
           "khongTaiLaiDuocDanh": "Không tải lại được danh sách — thử tải lại trang",
@@ -8842,7 +8848,8 @@
           "daTao": "Đã tạo {code}",
           "moViec": "Mở việc",
           "moTrangNhan": "Mở trang Nhãn",
-          "moTrangNhanTen": "Mở trang Nhãn {name}"
+          "moTrangNhanTen": "Mở trang Nhãn {name}",
+          "daTaoNhieuViec": "Đã tạo {count} việc: {codes}"
         },
         "customerCommerceTab": {
           "title": "Vận hành thương mại",

@@ -33,6 +33,7 @@ import {
   type LinkableTask,
 } from "@/actions/crm-customer-work";
 import { actionErrorMessage } from "@/lib/action-error";
+import { brandRuns, createPerBrand, summarizeBrandOutcomes, withBrandId, type BrandRun } from "@/lib/quick-create/multi-brand-model";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
@@ -309,6 +310,19 @@ export function LinkProjectDialog({ spaceId, customerId, onClose, onLinked }: Li
 const ERROR_SELECTOR = "[data-customer-task-error]";
 const BRAND_SELECTOR = "[data-brand-picker] [data-brand-field]";
 
+export interface CreatedCustomerTask {
+  id: string;
+  code: string;
+  spaceId: string;
+  /** OGS-332: tên nhãn của task ("" = không gắn nhãn) — để báo "Đã tạo N việc" kèm nhãn. */
+  brandName: string;
+}
+
+/**
+ * OGS-332: ô Nhãn tick nhiều nhãn — bấm Tạo → mỗi nhãn 1 task (createCustomerTask, các ô khác sao y). Nút Tạo khoá khi đang gửi. Có nhãn
+ * lỗi → form không đóng, nêu tên nhãn lỗi và tự bỏ tick các nhãn đã tạo xong (bấm Tạo lại chỉ tạo cho nhãn lỗi). `onCreated(list, done)`:
+ * done = false khi còn nhãn lỗi (form vẫn mở — nơi gọi chỉ báo + làm mới, không đóng).
+ */
 export function CreateCustomerTaskDialog({
   spaceId,
   customerId,
@@ -323,7 +337,7 @@ export function CreateCustomerTaskDialog({
   /** Dự án của khách — form chỉ hiện dự án trong Clients (đúng 1 dự án thì chọn sẵn). */
   projects: readonly CustomerTaskProject[];
   onClose: () => void;
-  onCreated: (created: { id: string; code: string; spaceId: string }) => void;
+  onCreated: (created: CreatedCustomerTask[], done: boolean) => void;
 }) {
   const tCustomerTaskFields = useTranslations("components.sales.customer.customerTaskFields");
   const tr = useTranslations("components.sales.customer.customerLinkedWorkDialogs");
@@ -367,7 +381,7 @@ export function CreateCustomerTaskDialog({
     submittingRef.current = true;
     setSaving(true);
     setError(null);
-    let brandId = draft.brandId;
+    let brandIds = draft.brandIds;
     if (pendingBrand) {
       const saved = (await brandRef.current?.savePending()) ?? null;
       if (!saved) {
@@ -378,16 +392,32 @@ export function CreateCustomerTaskDialog({
         revealAt(BRAND_SELECTOR);
         return;
       }
-      brandId = saved;
+      // Nhãn vừa lưu được tick luôn → tạo cho cả nhóm.
+      brandIds = withBrandId(brandIds, saved);
     }
-    try {
-      onCreated(await createCustomerTask(spaceId, customerId, customerTaskDraftToInput({ ...draft, brandId })));
-    } catch (err) {
-      setError(actionErrorMessage(err, tr("chuaTaoDuocTaskThu")));
-      setSaving(false);
-      submittingRef.current = false;
-      revealAt(ERROR_SELECTOR);
+    const runs = brandRuns(brandIds);
+    const nameOf = (brandId: BrandRun) => (brandId ? brandRef.current?.nameOf(brandId) || "" : "");
+    const outcomes = await createPerBrand(runs, (brandId) =>
+      createCustomerTask(spaceId, customerId, customerTaskDraftToInput({ ...draft, brandId: brandId ?? "" })),
+    );
+    const { created, failed, remainingBrandIds } = summarizeBrandOutcomes(outcomes);
+    const list = created.map((c) => ({ ...c.value, brandName: nameOf(c.brandId) }));
+    if (failed.length === 0) {
+      onCreated(list, true);
+      return;
     }
+    if (list.length) onCreated(list, false);
+    if (runs.length === 1) {
+      setError(actionErrorMessage(failed[0].error, tr("chuaTaoDuocTaskThu")));
+    } else {
+      // Bỏ tick nhãn đã tạo xong → bấm Tạo lại chỉ tạo cho nhãn lỗi (không sinh trùng).
+      setDraft((d) => ({ ...d, brandIds: remainingBrandIds }));
+      const lines = failed.map((f) => `• ${nameOf(f.brandId) || tr("khongTenNhan")}: ${actionErrorMessage(f.error, tr("chuaTaoDuocTaskThu"))}`);
+      setError([tr("chuaTaoDuocChoNhan", { count: failed.length }), ...lines].join("\n"));
+    }
+    setSaving(false);
+    submittingRef.current = false;
+    revealAt(ERROR_SELECTOR);
   };
 
   return (
@@ -420,9 +450,10 @@ export function CreateCustomerTaskDialog({
           autoFocusTitle
           issue={issue}
           brandRef={brandRef}
+          multiBrand
         />
         {error && (
-          <p role="alert" data-customer-task-error className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700">
+          <p role="alert" data-customer-task-error className="whitespace-pre-line rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700">
             {error}
           </p>
         )}
