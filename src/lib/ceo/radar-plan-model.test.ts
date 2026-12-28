@@ -410,11 +410,27 @@ test("OGS-362 AC3 / AC5: tiền Tab 1 đủ chữ số (không rút gọn); ki�
     }
   }
   assert.ok(read("src/components/ceo/radar/plan-blocks.tsx").includes("targetClients={summary.targetClientTotal} fullMoneyAxis />"));
-  // Tab 2 giữ trục rút gọn như cũ.
-  assert.ok(read("src/components/ceo/radar/radar-view.tsx").includes("formatAxis={f.compact}"));
-  for (const file of ["radar-view.tsx", "radar-header.tsx", "ceo-radar-tab.tsx", "radar-charts.tsx"]) {
-    assert.doesNotMatch(read(`src/components/ceo/radar/${file}`), /ceo-plan|plan-ui|plan-tab1\.css|\bcp-/, file);
+  // OGS-363: Tab 2 cũng viết tiền đủ chữ số (không còn trục rút gọn) — chi tiết ở radar-tab2-model.test.ts.
+  assert.doesNotMatch(read("src/components/ceo/radar/radar-view.tsx"), /formatAxis=\{f\.compact\}/);
+  // Kiểu Tab 1 không lọt sang Tab 2: file Tab 2 không nạp / không gắn khung của Tab 1. Tab 2 dùng lớp `cp-*` trong khung riêng `.ceo-mock`
+  // (ceo-mockup.css + radar-tab2.css, OGS-363) — không phải `.ceo-plan`.
+  for (const file of ["radar-view.tsx", "radar-blocks.tsx", "radar-header.tsx", "ceo-radar-tab.tsx", "radar-charts.tsx"]) {
+    assert.doesNotMatch(read(`src/components/ceo/radar/${file}`), /ceo-plan|plan-ui|plan-tab1\.css/, file);
   }
+  // Ngược lại: kiểu Tab 2 không lọt sang Tab 1 — file Tab 1 không nạp CSS của Tab 2, mọi lớp CSS Tab 2 chỉ có hiệu lực trong khung Tab 2
+  // (`.ceo-mock` cho CSS chung, `.ceo-radar` cho phần riêng; khung Tab 1 chỉ có `.ceo-plan`).
+  for (const file of planFiles) {
+    assert.doesNotMatch(read(`src/components/ceo/radar/${file}`), /ceo-mockup\.css|radar-tab2\.css/, file);
+  }
+  for (const file of ["ceo-mockup.css", "radar-tab2.css"]) {
+    const tab2Selectors = read(`src/components/ceo/radar/${file}`)
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .split("}")
+      .map((b) => b.split("{")[0].trim())
+      .filter((sel) => sel && !sel.startsWith("@") && !/^(to|from|\d+%)$/.test(sel));
+    for (const sel of tab2Selectors) for (const part of sel.split(",")) assert.match(part.trim(), /^\.ceo-(mock|radar)\b/, `${file}: ${part.trim()}`);
+  }
+  assert.ok(read("src/app/(dashboard)/ceo/page.tsx").includes('<div className="ceo-plan">'), "khung Tab 1 không gắn .ceo-mock / .ceo-radar");
   // Mọi lớp mockup chỉ có hiệu lực trong khung .ceo-plan.
   const css = read("src/components/ceo/radar/plan-tab1.css");
   const selectors = css

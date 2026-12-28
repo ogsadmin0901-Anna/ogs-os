@@ -1,0 +1,335 @@
+/*
+ * Phần CSS RIÊNG Tab 2 «CEO Radar» theo mockup Anna (OGS-363 — CSS Tab 2 Thiên An dán 28/12): .up, .grid, .card, .chart, .legend, .barrow,
+ * .track, .tier, .risk + @media 1100px / 700px. Áp trong khung `.ceo-radar` (khung đó cũng có `.ceo-mock` — CSS chung ở ceo-mockup.css).
+ * Tên lớp thêm tiền tố `cp-`, biến màu dùng biến `--cp-` của CSS chung.
+ */
+
+.ceo-radar .cp-up {
+  color: #35754f !important;
+}
+.ceo-radar .cp-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.ceo-radar .cp-card {
+  background: #fff;
+  border: 1px solid var(--cp-line);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--cp-shadow);
+  min-width: 0;
+}
+.ceo-radar .cp-card h3 {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  margin: 0 0 2px;
+}
+.ceo-radar .cp-card-head .cp-sub {
+  margin-bottom: 0;
+}
+
+/* Biểu đồ cột đôi theo tháng (HTML, không trục số — rê chuột hiện số đủ như Tab 3). */
+.ceo-radar .cp-chart {
+  width: 100%;
+  display: block;
+  min-height: 168px;
+  height: 200px;
+  position: relative;
+}
+.ceo-radar .cp-chart-grid {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 1px solid #e7eee4;
+}
+.ceo-radar .cp-chart-cols {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  gap: clamp(3px, 1.5%, 14px);
+  padding-inline: 4px;
+}
+.ceo-radar .cp-chart-col {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+}
+.ceo-radar .cp-chart-col:hover {
+  background: #f7faf5;
+  border-radius: 4px;
+}
+.ceo-radar .cp-chart-col i {
+  display: block;
+  width: 100%;
+  max-width: 18px;
+  border-radius: 4px 4px 0 0;
+}
+.ceo-radar .cp-chart-ticks {
+  display: flex;
+  gap: clamp(3px, 1.5%, 14px);
+  padding-inline: 4px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--cp-muted);
+}
+.ceo-radar .cp-chart-ticks span {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ceo-radar .cp-legend {
+  display: flex;
+  gap: 17px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--cp-muted);
+  margin-top: 8px;
+}
+.ceo-radar .cp-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  background: var(--c);
+  border-radius: 3px;
+  margin-right: 6px;
+}
+
+.ceo-radar .cp-barrow {
+  margin: 14px 0;
+}
+.ceo-radar .cp-barhead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.ceo-radar .cp-barhead b {
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ceo-radar .cp-track {
+  height: 10px;
+  background: #e7eee4;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ceo-radar .cp-track i {
+  display: block;
+  height: 100%;
+  background: var(--color, var(--cp-green));
+  border-radius: 6px;
+}
+
+.ceo-radar .cp-tier {
+  display: grid;
+  grid-template-columns: 49px minmax(0, 1fr) 78px;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--cp-line);
+}
+.ceo-radar .cp-tier:last-child {
+  border: 0;
+}
+.ceo-radar .cp-tiermark {
+  background: #e8f0df;
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  border-radius: 10px;
+  font-weight: 800;
+  color: #36583b;
+}
+.ceo-radar .cp-tier small {
+  display: block;
+  font-size: 12px;
+  color: var(--cp-muted);
+}
+.ceo-radar .cp-tier b {
+  font-size: 15px;
+}
+.ceo-radar .cp-tier .cp-ratio {
+  text-align: right;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ceo-radar .cp-risk {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--cp-line);
+}
+.ceo-radar .cp-risk:last-child {
+  border: 0;
+}
+.ceo-radar .cp-risk .cp-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cp-gold);
+  flex: none;
+  margin-top: 6px;
+}
+.ceo-radar .cp-risk .cp-dot.cp-danger {
+  background: var(--cp-red);
+}
+.ceo-radar .cp-risk b {
+  display: block;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.ceo-radar .cp-risk small {
+  display: block;
+  color: var(--cp-muted);
+  font-size: 13px;
+  margin-top: 3px;
+}
+.ceo-radar .cp-risk .cp-btn {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+  padding: 6px 10px;
+}
+
+/* Các dòng phụ dùng trong thẻ (chữ nhỏ xám, link, báo lỗi). */
+.ceo-radar .cp-note {
+  font-size: 12px;
+  color: var(--cp-muted);
+}
+.ceo-radar .cp-link {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--cp-green);
+}
+.ceo-radar .cp-link:hover {
+  text-decoration: underline;
+}
+.ceo-radar .cp-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  background: #f8e5e1;
+  color: var(--cp-red);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+/* Bảng số chi tiết (khối OS giữ, cuối tab): số canh phải, tabular-nums. */
+.ceo-radar .cp-rows {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.ceo-radar .cp-rows th,
+.ceo-radar .cp-rows td {
+  padding: 9px 0;
+  border-bottom: 1px solid #e8eee6;
+  text-align: left;
+  font-weight: 500;
+  vertical-align: top;
+}
+.ceo-radar .cp-rows thead th {
+  font-size: 12px;
+  color: #697c71;
+  font-weight: 650;
+}
+.ceo-radar .cp-rows .cp-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-left: 12px;
+}
+.ceo-radar .cp-rows tr:last-child > * {
+  border-bottom: 0;
+}
+.ceo-radar .cp-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 28px;
+}
+.ceo-radar .cp-detail-grid h4 {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 0 0 4px;
+}
+
+/* Ô dẫn sang tab Mục tiêu kinh doanh. */
+.ceo-radar .cp-goto {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+/* Nút tắt / bật hiệu ứng radar cạnh vòng .signal của banner. */
+.ceo-radar .cp-signal-wrap {
+  position: relative;
+  flex: none;
+}
+.ceo-radar .cp-fx {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #cce8ae66;
+  background: #1d4638;
+  color: #e0f5b8;
+}
+.ceo-radar .cp-fx:hover {
+  background: #315f45;
+}
+.ceo-radar .cp-fx:focus-visible {
+  outline: 2px solid #e0f5b8;
+  outline-offset: 2px;
+}
+
+@media (max-width: 1100px) {
+  .ceo-radar .cp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .ceo-radar .cp-card {
+    padding: 15px;
+  }
+  .ceo-radar .cp-card h3 {
+    font-size: 16px;
+  }
+  .ceo-radar .cp-grid {
+    gap: 12px;
+  }
+  .ceo-radar .cp-signal-wrap {
+    display: none;
+  }
+  .ceo-radar .cp-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

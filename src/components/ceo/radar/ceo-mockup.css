@@ -1,0 +1,358 @@
+/*
+ * CSS CHUNG của CEO Command Center theo mockup Anna («Mockup CEO Command Center · 0 CSS chung» — bản Thiên An dán ở OGS-362 / TASK-0458):
+ * :root, .wrap, .hero, .eyebrow, .period, .btn, .banner, .signal, .kpis, .kpi, .sub, .card-head, .details.
+ * CHỈ áp trong khung `.ceo-mock`. Tên lớp mockup thêm tiền tố `cp-` (tránh trùng lớp Tailwind), biến màu thêm `--cp-` (tránh đè biến chung
+ * của OS như `--muted`) — đúng tên lớp / giá trị Tab 1 (OGS-362, plan-tab1.css) đang dùng, để Tab 1 chỉ cần thêm lớp `ceo-mock` vào khung
+ * là dùng chung file này (OGS-363: Tab 2 «CEO Radar» dùng trước; phần riêng Tab 2 ở radar-tab2.css).
+ */
+
+.ceo-mock {
+  --cp-bg: #f2f5f0;
+  --cp-paper: #fff;
+  --cp-ink: #172b25;
+  --cp-muted: #667a70;
+  --cp-forest: #173d31;
+  --cp-green: #3b795e;
+  --cp-lime: #b6d78b;
+  --cp-line: #dce5dc;
+  --cp-gold: #c88c40;
+  --cp-red: #a84839;
+  --cp-shadow: 0 4px 18px #203e3010;
+  color: var(--cp-ink);
+  /* .wrap + nền trang (body background: var(--bg)) của mockup. */
+  background: var(--cp-bg);
+  border-radius: 18px;
+  padding: 28px 32px 42px;
+  max-width: 1560px;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+.ceo-mock .cp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--cp-line);
+  border-radius: 9px;
+  background: #fff;
+  padding: 8px 13px;
+  font-weight: 650;
+  font-size: 14px;
+  color: var(--cp-ink);
+  white-space: nowrap;
+}
+.ceo-mock .cp-btn:hover:not(:disabled) {
+  border-color: var(--cp-green);
+  background: #f2f8ee;
+}
+.ceo-mock .cp-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ceo-mock .cp-btn-primary {
+  background: var(--cp-green);
+  border-color: var(--cp-green);
+  color: #fff;
+}
+.ceo-mock .cp-btn-primary:hover:not(:disabled) {
+  background: #2f6a50;
+  border-color: #2f6a50;
+}
+
+.ceo-mock .cp-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.ceo-mock .cp-eyebrow {
+  color: var(--cp-green);
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+.ceo-mock .cp-hero .cp-title {
+  font-size: clamp(26px, 3vw, 39px);
+  letter-spacing: -1.4px;
+  line-height: 1.12;
+  margin: 7px 0;
+  font-weight: 700;
+}
+.ceo-mock .cp-hero p {
+  margin: 6px 0;
+  color: var(--cp-muted);
+  font-size: 15px;
+}
+.ceo-mock .cp-period {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ceo-mock .cp-banner {
+  background: linear-gradient(120deg, #1d4638, #315f45 60%, #6b8c54);
+  border-radius: 18px;
+  color: #f5ffec;
+  position: relative;
+  overflow: hidden;
+  padding: 22px 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 18px;
+  box-shadow: var(--cp-shadow);
+}
+.ceo-mock .cp-banner h2 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
+  margin: 5px 0 8px;
+  line-height: 1.25;
+}
+.ceo-mock .cp-banner p {
+  font-size: 14px;
+  max-width: 730px;
+  color: #dceaca;
+  margin: 0;
+}
+.ceo-mock .cp-banner .cp-eyebrow {
+  color: #cee8a7;
+}
+.ceo-mock .cp-signal {
+  width: 104px;
+  height: 104px;
+  border: 1px solid #cce8ae55;
+  border-radius: 50%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ceo-mock .cp-signal::before,
+.ceo-mock .cp-signal::after {
+  content: "";
+  border: 1px solid #cce8ae44;
+  border-radius: 50%;
+  position: absolute;
+  inset: 22%;
+}
+.ceo-mock .cp-signal::after {
+  inset: 40%;
+}
+.ceo-mock .cp-sweep {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(from 0deg, transparent 0 78%, #c5f3a244 100%);
+  animation: cp-mock-sweep 6s linear infinite;
+}
+/* Người xem đã tắt hiệu ứng radar (nhớ theo người xem — radar-fx-model.ts): vòng quét đứng yên. */
+.ceo-mock .cp-signal[data-radar-fx="off"] .cp-sweep {
+  animation: none;
+}
+.ceo-mock .cp-signal strong {
+  font-size: 22px;
+  z-index: 2;
+}
+.ceo-mock .cp-signal i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e0f5b8;
+  box-shadow: 0 0 10px #d4faaa;
+  top: 31%;
+  left: 66%;
+}
+.ceo-mock .cp-signal i:nth-of-type(2) {
+  top: 69%;
+  left: 38%;
+}
+@keyframes cp-mock-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ceo-mock .cp-sweep {
+    animation: none;
+  }
+}
+
+.ceo-mock .cp-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.ceo-mock .cp-kpi {
+  background: var(--cp-paper);
+  border: 1px solid var(--cp-line);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: var(--cp-shadow);
+  min-width: 0;
+  text-align: left;
+}
+.ceo-mock .cp-kpi .cp-label {
+  font-size: 13px;
+  color: var(--cp-muted);
+  font-weight: 650;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ceo-mock .cp-kpi .cp-value {
+  font-size: clamp(18px, 1.75vw, 27px);
+  font-weight: 760;
+  letter-spacing: -0.65px;
+  font-variant-numeric: tabular-nums;
+  margin: 9px 0 3px;
+  line-height: 1.2;
+  min-width: 0;
+}
+.ceo-mock .cp-kpi .cp-value.cp-empty {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--cp-muted);
+}
+.ceo-mock .cp-kpi small {
+  color: var(--cp-muted);
+  font-size: 12px;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ceo-mock .cp-kpi .cp-progress {
+  height: 5px;
+  margin-top: 11px;
+  background: #e7ede4;
+  border-radius: 50px;
+  overflow: hidden;
+}
+.ceo-mock .cp-kpi .cp-progress b {
+  display: block;
+  height: 100%;
+  background: var(--cp-green);
+  border-radius: 50px;
+}
+.ceo-mock .cp-warning {
+  color: #a96d25 !important;
+}
+.ceo-mock .cp-progress.cp-warning b {
+  background: #a96d25;
+}
+
+.ceo-mock .cp-sub {
+  font-size: 13px;
+  color: var(--cp-muted);
+  margin: 2px 0 17px;
+}
+.ceo-mock .cp-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ceo-mock .cp-pill {
+  display: inline-block;
+  font-size: 12px;
+  white-space: nowrap;
+  font-weight: 650;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #e8f0e4;
+  color: #456c49;
+}
+
+.ceo-mock .cp-details {
+  background: var(--cp-paper);
+  border: 1px solid var(--cp-line);
+  border-radius: 16px;
+  padding: 16px 20px;
+  box-shadow: var(--cp-shadow);
+  margin-bottom: 12px;
+  min-width: 0;
+}
+.ceo-mock .cp-details > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+  min-height: 28px;
+}
+.ceo-mock .cp-details > summary::-webkit-details-marker {
+  display: none;
+}
+.ceo-mock .cp-details > summary .cp-summary-sub {
+  display: block;
+  color: var(--cp-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  margin-top: 3px;
+}
+.ceo-mock .cp-details > summary .cp-chevron {
+  color: var(--cp-muted);
+  transition: transform 0.15s;
+  flex: none;
+}
+.ceo-mock .cp-details[open] > summary .cp-chevron {
+  transform: rotate(180deg);
+}
+.ceo-mock .cp-details-body {
+  margin-top: 14px;
+  min-width: 0;
+}
+
+/* Khung chờ tải (nền sáng). */
+.ceo-mock .cp-skel {
+  background: #e7ede4;
+  border-radius: 12px;
+}
+
+@media (max-width: 1100px) {
+  .ceo-mock .cp-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .ceo-mock {
+    padding: 16px 12px 24px;
+    border-radius: 14px;
+  }
+  .ceo-mock .cp-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .ceo-mock .cp-banner {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 18px;
+  }
+  .ceo-mock .cp-banner h2 {
+    font-size: 20px;
+  }
+  .ceo-mock .cp-signal {
+    display: none;
+  }
+  .ceo-mock .cp-details {
+    padding: 13px;
+  }
+}
+/* Màn hẹp (390px): thẻ số 2 cột vẫn tràn với tiền dài → 1 cột. */
+@media (max-width: 560px) {
+  .ceo-mock .cp-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

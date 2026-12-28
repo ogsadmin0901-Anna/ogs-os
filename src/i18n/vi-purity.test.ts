@@ -120,6 +120,8 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
       "radar", "private", "cashflow", "performance", "target", "revenue", "actual", "client", "clients", "tier", "unclassified", "estimated",
       "profit", "base", "budget", "manager", "senior", "junior", "executive", "intern", "finance", "headcount", "salary", "commission",
       "summary",
+      // OGS-363: nhãn mockup Tab 2 «Business pulse», «Client mix theo Tier».
+      "business", "pulse", "mix",
     ],
   },
   // OGS-338: tab 1 Mục tiêu kinh doanh — tên 5 khối A–E (Revenue & Clients, Headcount & Salary, Commission & Direct Expenses, P&L Summary,

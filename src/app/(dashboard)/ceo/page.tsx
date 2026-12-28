@@ -23,6 +23,7 @@ import { CeoHeader, CeoTabSoon, type CeoShellData } from "@/components/ceo/ceo-u
 import { CeoCashTab } from "@/components/ceo/ceo-cash-tab";
 import { CeoCashHero, CeoCashSkeleton } from "@/components/ceo/ceo-cash-view";
 import { CeoApprovalsBox } from "@/components/ceo/ceo-approvals-box";
+import { RadarHero } from "@/components/ceo/radar/radar-header";
 import { CeoClientsSkeleton } from "@/components/ceo/ceo-clients-view";
 import { CeoClientsTab } from "@/components/ceo/ceo-clients-tab";
 import { OtReportPanel } from "@/components/attendance/ot-report-panel";
@@ -102,14 +103,19 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     );
   }
 
-  // Tab "CEO Radar" (OGS-303 / OGS-339): thanh tab hiện ngay, phần số tải trong Suspense theo kỳ của bộ chọn chung.
+  // Tab "CEO Radar" (OGS-303 / OGS-339 → OGS-363 theo mockup, nền sáng): thanh tab + đầu trang (Kỳ báo cáo + Làm mới) hiện ngay; banner →
+  // 4 thẻ số → 2 hàng thẻ → ô dẫn Tab 1 → khối OS giữ tải trong Suspense theo kỳ của bộ chọn chung. Hộp "Chờ CEO duyệt" xếp dưới cùng.
   if (tab === "radar") {
     return (
       <div className="space-y-5 animate-fade-in">
-        <CeoHeader subtitle={bt.header.radarSubtitle} active="radar" locale={locale} shell={shell} />
-        <Suspense key={shell.period} fallback={<CeoRadarSkeleton label={bt.radarLoading} />}>
-          <CeoRadarTab session={session} period={period} approvals={approvals} />
-        </Suspense>
+        <CeoHeader subtitle={bt.header.radarSubtitle} active="radar" locale={locale} toolbar={false} shell={shell} />
+        <div className="ceo-mock ceo-radar">
+          <RadarHero period={shell.period} today={today} />
+          <Suspense key={shell.period} fallback={<CeoRadarSkeleton label={bt.radarLoading} />}>
+            <CeoRadarTab session={session} period={period} approvals={approvals} />
+          </Suspense>
+        </div>
+        <CeoApprovalsBox data={approvals} defaultOpen={shell.approvalsOpen} />
       </div>
     );
   }
