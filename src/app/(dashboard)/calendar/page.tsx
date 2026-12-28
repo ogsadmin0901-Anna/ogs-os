@@ -7,7 +7,6 @@ import { myWorkScopes } from "@/lib/my-work-scope";
 import { loadTaskPlanData } from "@/lib/tasks/task-plan";
 import type { MyWorkScope } from "@/lib/my-work-types";
 import { DEFAULT_PLAN_FILTERS, hasPlanState, planLoadOf, planStateFromParams } from "@/lib/my-work-plan-model";
-import { loadMyWorkSide } from "@/lib/my-work-side";
 import { getCalendarContext, getCalendarRange } from "@/actions/time-blocks";
 import { getWorkWeek } from "@/actions/work-week";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -20,7 +19,6 @@ import { loadWaiting } from "@/lib/waiting/waiting-load";
 import { WaitingSections } from "@/components/waiting/waiting-sections";
 import { WorkWeekBoard } from "@/components/calendar/work-week/work-week-board";
 import { MyTasksView } from "@/components/my-tasks/my-tasks-view";
-import { approvalViewerOfSession } from "@/lib/approvals/approval-server";
 import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
 import { isSystemAdmin } from "@/lib/authz";
@@ -240,25 +238,21 @@ async function MyTasksTab({ today, params, intro }: { today: string; params: Cal
   if (!(await auth())?.user) redirect("/login");
   const session = await requireAuth();
   const url = planStateFromParams((name) => params[name as keyof CalendarPageParams]);
-  const [scopes, side] = await Promise.all([
-    myWorkScopes(session).catch((err: unknown): MyWorkScope[] => {
-      console.error("[calendar] tải phạm vi My Tasks thất bại:", err);
-      return ["mine"];
-    }),
-    loadMyWorkSide(session, today),
-  ]);
+  // OGS-351: màn này không còn cột phải / "Lịch hôm nay" và tab Hộp xử lý ai cũng thấy (server lọc danh sách chờ duyệt) — không tải
+  // loadMyWorkSide / approvalViewerOfSession nữa.
+  const scopes = await myWorkScopes(session).catch((err: unknown): MyWorkScope[] => {
+    console.error("[calendar] tải phạm vi My Tasks thất bại:", err);
+    return ["mine"];
+  });
   const scope = url.scope && scopes.includes(url.scope) ? url.scope : "mine";
   const view = url.view ?? "day";
   const date = url.date ?? today;
-  // OGS-310: ?plan=focus → tải Ngày của hôm nay, phạm vi Của tôi (máy tính / điện thoại như nhau).
-  const data = await loadTaskPlanData(session, planLoadOf({ view, date, scope, today, mobile: false })).catch((err: unknown) => {
+  // OGS-351: ?plan=focus cũ đã đọc thành Ngày (planStateFromParams); máy tính / điện thoại tải như nhau.
+  const data = await loadTaskPlanData(session, planLoadOf({ view, date, scope })).catch((err: unknown) => {
     console.error("[calendar] tải My Tasks thất bại:", err);
     return null;
   });
   const [workKind, viewAll] = await Promise.all([getWorkKindContext(session), canViewAllWorkItems(session)]);
-  // OGS-179: nút "Chờ tôi duyệt" luôn hiện cho CEO / Quản trị / Manager. OGS-323: người khác thấy nút / chip khi GET /api/v1/approvals/mine
-  // có ít nhất 1 dòng (Duyệt mã của mình) — client quyết, không chờ ở server.
-  const canApprove = approvalViewerOfSession(session) !== null;
   if (!data)
     return (
       <div className="space-y-3">
@@ -285,11 +279,9 @@ async function MyTasksTab({ today, params, intro }: { today: string; params: Cal
     <MyTasksView
       initialData={data}
       scopes={scopes}
-      side={side}
       workKind={workKind}
       allWork={allWork}
       initialPlan={initialPlan}
-      canApprove={canApprove}
       initialSection={parseMyWorkSection(params.section)}
       initialV3={v3StateFromParams((name) => {
         const v = params[name as "card" | "mode"];

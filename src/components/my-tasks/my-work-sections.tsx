@@ -3,10 +3,11 @@
 import { useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Bot, CalendarDays, ChevronRight, ListChecks } from "lucide-react";
+import { Bot, CalendarDays, ListChecks } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { completeHumanStep, getHumanStep, returnHumanStep } from "@/actions/human-step";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { INBOX_LIST_CLASS, InboxCard } from "@/components/approvals/inbox-card";
 import { StepDialog } from "@/components/spaces/work-item-human-step";
 import { cn } from "@/lib/utils";
 import { vnParts } from "@/lib/vn-time";
@@ -29,6 +30,9 @@ import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 // OGS-318 (Anna 28/12): thẻ "Bước chờ bạn" (bước người tự thêm của quy trình — Duyệt kế hoạch, Duyệt DB…) có nút Duyệt / Trả sửa ngay
 // trên thẻ (máy tính + điện thoại) — gọi đúng completeHumanStep / returnHumanStep của panel việc; Duyệt hỏi xác nhận 1 bước (ghi chú tuỳ
 // chọn), Trả sửa bắt buộc ghi lý do. Bấm nút → đọc lại bước hiện tại của việc (getHumanStep) để duyệt đúng bước đang chờ.
+// OGS-351 (mockup My Task Studio): mỗi dòng AI là thẻ Hộp xử lý (inbox-card.tsx) — nhãn "AI cần xử lý", tiêu đề (bấm = mở việc), dòng phụ
+// (nhóm · mã · không gian · bước · chờ từ). Nút: Bước chờ bạn → Trả sửa + Duyệt (như trên); thẻ khác → nút chính "Xử lý" mở việc (chỗ AI
+// đang chờ người trả lời). Thẻ khác không có Trả sửa: chưa có luồng trả sửa riêng cho Cần người / PO đề xuất (không thêm luồng mới).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
@@ -152,11 +156,6 @@ function LoadState({ load, errorMessage, onRetry }: { load: Load; errorMessage: 
   return null;
 }
 
-const ROW_LINK = cn(
-  "flex min-h-[56px] items-start gap-3 px-3.5 py-3 transition-colors hover:bg-slate-50 active:bg-slate-100 sm:px-4",
-  FOCUS_RING,
-);
-const LIST = "divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-none";
 
 // ---------- AI cần tôi xử lý ----------
 
@@ -230,19 +229,9 @@ function AiStepActions({ entry, onDone }: { entry: MyWorkAiEntry; onDone: () => 
   };
 
   const step = entry.stepTitle ?? "";
+  // Mockup: Trả sửa trước, nút chính (Duyệt) cuối.
   return (
-    <div className="flex flex-wrap items-center gap-2 px-3.5 pb-3 pl-[50px] sm:px-4 sm:pl-[52px]" data-my-ai-actions>
-      <Button
-        size="sm"
-        disabled={busy}
-        aria-busy={busy || undefined}
-        aria-label={t("duyetAria", { step, title: entry.title })}
-        className="min-h-11 sm:min-h-8"
-        onClick={() => void open("done")}
-        data-my-ai-approve
-      >
-        {t("duyet")}
-      </Button>
+    <>
       <Button
         size="sm"
         variant="outline"
@@ -253,6 +242,17 @@ function AiStepActions({ entry, onDone }: { entry: MyWorkAiEntry; onDone: () => 
         data-my-ai-return
       >
         {t("traSua")}
+      </Button>
+      <Button
+        size="sm"
+        disabled={busy}
+        aria-busy={busy || undefined}
+        aria-label={t("duyetAria", { step, title: entry.title })}
+        className="min-h-11 sm:min-h-8"
+        onClick={() => void open("done")}
+        data-my-ai-approve
+      >
+        {t("duyet")}
       </Button>
       {dialog && (
         <StepDialog
@@ -270,36 +270,58 @@ function AiStepActions({ entry, onDone }: { entry: MyWorkAiEntry; onDone: () => 
           }
         />
       )}
-    </div>
+    </>
   );
 }
 
 function AiRow({ entry, onDone }: { entry: MyWorkAiEntry; onDone?: () => void }) {
   const t = useTranslations("components.myTasks.myWorkSections");
+  const stepActions = onDone && aiEntryHasStepActions(entry);
   return (
-    <li>
-      <Link href={entry.href} className={ROW_LINK} data-my-ai={entry.group}>
-        <MyWorkKindIcon kind="ai" className="mt-0.5" />
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className={cn("rounded-full border px-1.5 text-[11px] font-semibold", GROUP_TONE[entry.group])}>{GROUP_LABEL(t)[entry.group]}</span>
-            {entry.code && <span className="font-mono text-[12px] font-semibold text-slate-500">{entry.code}</span>}
-            {entry.isSubtask && (
-              <span className="rounded-full border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-600">{t("viecCon")}</span>
-            )}
-          </p>
-          <p className="mt-0.5 break-words text-[14px] font-semibold leading-snug text-slate-900">{entry.title}</p>
-          <p className="mt-0.5 flex flex-wrap gap-x-2 text-[12px] text-slate-500">
-            <span>{entry.spaceName}</span>
-            {entry.stepTitle && <span className="text-amber-800">{t("buoc", { step: entry.stepTitle })}</span>}
-            {entry.count !== null && <span className="font-medium text-slate-700">{t("viecChoDuyet", { count: entry.count })}</span>}
-            <span>{t("choTu", { time: vnDateTime(entry.since) })}</span>
-          </p>
-        </div>
-        <ChevronRight size={16} aria-hidden className="mt-1 shrink-0 text-slate-400" />
-      </Link>
-      {onDone && aiEntryHasStepActions(entry) && <AiStepActions entry={entry} onDone={onDone} />}
-    </li>
+    <InboxCard
+      badge="ai"
+      badgeLabel={t("badgeAi")}
+      code={entry.code}
+      title={entry.title}
+      href={entry.href}
+      data={{ "data-my-ai": entry.group }}
+      meta={[
+        <span key="group" className={cn("rounded-full border px-1.5 text-[11px] font-semibold", GROUP_TONE[entry.group])}>
+          {GROUP_LABEL(t)[entry.group]}
+        </span>,
+        entry.isSubtask ? (
+          <span key="sub" className="rounded-full border border-slate-200 bg-slate-50 px-1.5 text-[10px] font-semibold text-slate-600">
+            {t("viecCon")}
+          </span>
+        ) : null,
+        entry.spaceName,
+        entry.stepTitle ? (
+          <span key="step" className="text-amber-800">
+            {t("buoc", { step: entry.stepTitle })}
+          </span>
+        ) : null,
+        entry.count !== null ? (
+          <span key="count" className="font-medium text-slate-700">
+            {t("viecChoDuyet", { count: entry.count })}
+          </span>
+        ) : null,
+        t("choTu", { time: vnDateTime(entry.since) }),
+      ]}
+      actions={
+        stepActions ? (
+          <AiStepActions entry={entry} onDone={onDone} />
+        ) : (
+          <Link
+            href={entry.href}
+            aria-label={t("xuLyAria", { title: entry.title })}
+            className={cn(buttonVariants({ size: "sm" }), "min-h-11 sm:min-h-8", FOCUS_RING)}
+            data-my-ai-handle
+          >
+            {t("xuLy")}
+          </Link>
+        )
+      }
+    />
   );
 }
 
@@ -335,7 +357,7 @@ export function MyAiList({
   return (
     <div className="space-y-2" data-my-ai-list>
       <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">{t("soViecAi", { count: shown.length })}</p>
-      <ul className={LIST} aria-label={t("ai")}>
+      <ul className={INBOX_LIST_CLASS} aria-label={t("ai")}>
         {shown.map((entry) => (
           <AiRow key={entry.key} entry={entry} onDone={doneOf(entry.key)} />
         ))}

@@ -113,12 +113,10 @@ export interface MyWorkFilterButtonProps {
   before?: ReactNode;
   /** OGS-318: chữ trên nút (mặc định "Lọc"). */
   label?: string;
-  /** OGS-364: kiểu nút riêng (trang Công việc V3 — button của mockup My Task Studio); `active` = đang có lọc. */
-  buttonClassName?: (active: boolean) => string;
 }
 
 /** Nút "Lọc (n)" + khung mở ra (máy tính). */
-export function MyWorkFilterButton({ count, filters, onFilters, kind, groupBy, onReset, disabled = false, before, label, buttonClassName }: MyWorkFilterButtonProps) {
+export function MyWorkFilterButton({ count, filters, onFilters, kind, groupBy, onReset, disabled = false, before, label }: MyWorkFilterButtonProps) {
   const t = useTranslations("components.myTasks.myWorkFilter");
   const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
   const [open, setOpen] = useState(false);
@@ -158,15 +156,11 @@ export function MyWorkFilterButton({ count, filters, onFilters, kind, groupBy, o
         aria-label={label ? (active ? `${label} (${count})` : label) : active ? t("locDangBat", { count }) : t("loc")}
         disabled={disabled}
         onClick={() => setOpen((v) => !v)}
-        className={
-          buttonClassName
-            ? buttonClassName(active)
-            : cn(
-                "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold transition-colors disabled:opacity-60",
-                FOCUS_RING,
-                active ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
-              )
-        }
+        className={cn(
+          "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold transition-colors disabled:opacity-60",
+          FOCUS_RING,
+          active ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+        )}
         data-my-work-filter-open
       >
         <SlidersHorizontal size={15} aria-hidden />

@@ -15,7 +15,6 @@ import {
   isPlanPriorityOn,
   togglePlanPriority,
   PLAN_STATUSES,
-  MY_WORK_VIEWS,
   PLAN_FILTER_WORKSPACES,
   PLAN_WORKSPACES,
   isPlanWorkspace,
@@ -25,7 +24,6 @@ import {
   type PlanFilters,
   type PlanPriority,
   type PlanStatus,
-  type MyWorkView,
   type PlanView,
 } from "@/lib/my-work-plan-model";
 import type { Translate } from "@/i18n/translate";
@@ -44,8 +42,8 @@ const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visibl
 
 export type PlanLoad = "ready" | "loading" | "error";
 
-// OGS-310: + nút "Focus" (Daily Focus — my-work-focus.tsx) sau Tháng.
-const VIEW_LABEL = (t: Translate): Record<MyWorkView, string> => ({ day: t("ngay"), week: t("tuan"), month: t("thang"), focus: t("focus") });
+// OGS-351: bỏ nút "Focus" (OGS-310).
+const VIEW_LABEL = (t: Translate): Record<PlanView, string> => ({ day: t("ngay"), week: t("tuan"), month: t("thang") });
 
 const STEP_LABEL = (t: Translate): Record<PlanView, { prev: string; next: string }> => ({
   day: { prev: t("ngayTruoc"), next: t("ngaySau") },
@@ -71,59 +69,6 @@ export function planRangeTitle(view: PlanView, anchor: Ymd, locale: "vi" | "en")
 
 // ---------- Thanh chế độ ----------
 
-export function PlanToolbar({
-  view,
-  anchor,
-  today,
-  disabled,
-  onView,
-  onStep,
-  onToday,
-  compact = false,
-}: {
-  view: MyWorkView;
-  anchor: Ymd;
-  today: Ymd;
-  disabled: boolean;
-  onView: (view: MyWorkView) => void;
-  onStep: (step: -1 | 1) => void;
-  onToday: () => void;
-  compact?: boolean;
-}) {
-  const t = useTranslations("components.myTasks.myWorkPlan");
-  const labels = VIEW_LABEL(t);
-  return (
-    <div className="flex flex-wrap items-center gap-2" data-plan-toolbar>
-      <div
-        role="radiogroup"
-        aria-label={t("cheDoXem")}
-        className={`inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 ${compact ? "w-full" : ""}`}
-      >
-        {MY_WORK_VIEWS.map((option) => {
-          const selected = option === view;
-          return (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              data-plan-view={option}
-              onClick={() => !selected && onView(option)}
-              className={`inline-flex ${compact ? "h-10 flex-1" : "h-8"} items-center justify-center rounded-md px-3.5 text-[13px] font-semibold transition-colors ${FOCUS_RING} ${
-                selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              {labels[option]}
-            </button>
-          );
-        })}
-      </div>
-      {/* Focus luôn là hôm nay — không có khoảng trước / sau. */}
-      {view !== "focus" && <PlanStepper view={view} anchor={anchor} today={today} disabled={disabled} onStep={onStep} onToday={onToday} compact={compact} />}
-    </div>
-  );
-}
-
 /**
  * OGS-318 (trang Công việc V3, máy tính): chỉ Ngày / Tuần / Tháng (không Focus) — đặt giữa thanh trên, khoảng trước / sau ở bên trái.
  * ←/→ đổi lựa chọn, chỉ nút đang chọn nhận Tab.
@@ -141,8 +86,8 @@ export function PeriodToggle({ value, onChange, disabled = false }: { value: Pla
     requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-plan-view="${next}"]`)?.focus());
   };
   return (
-    // OGS-364: kiểu .seg của mockup My Task Studio.
-    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className={MT_SEG} data-period-toggle>
+    // OGS-364: kiểu .seg của mockup My Task Studio. OGS-351: điện thoại (≤ 900px) — giãn hết hàng, nút cao 40px (bấm một tay).
+    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className={`${MT_SEG} max-[900px]:w-full`} data-period-toggle>
       {views.map((option) => {
         const selected = option === value;
         return (
@@ -155,7 +100,7 @@ export function PeriodToggle({ value, onChange, disabled = false }: { value: Pla
             data-plan-view={option}
             disabled={disabled && !selected}
             onClick={() => !selected && onChange(option)}
-            className={mtSegButton(selected)}
+            className={`${mtSegButton(selected)} justify-center max-[900px]:h-10 max-[900px]:flex-1`}
           >
             {labels[option]}
           </button>
@@ -175,6 +120,7 @@ export function PlanStepper({
   onToday,
   compact = false,
   alwaysToday = false,
+  mobileSpread = false,
 }: {
   view: PlanView;
   anchor: Ymd;
@@ -185,22 +131,28 @@ export function PlanStepper({
   compact?: boolean;
   /** OGS-318 (Mockup V3): nút luôn hiện, chữ "Hôm nay" ở mọi kỳ (đang ở kỳ chứa hôm nay → nút mờ, không bấm được). */
   alwaysToday?: boolean;
+  /** OGS-351: điện thoại (≤ 900px) — thanh ngày giãn hết hàng, ‹ và › ở 2 đầu, tiêu đề giữa, nút cao 44px. */
+  mobileSpread?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myWorkPlan");
   const locale = useAppLocale();
   const steps = STEP_LABEL(t)[view];
   const isCurrent = planRange(view, anchor).start === planRange(view, today).start;
-  const stepButton = `inline-flex ${compact ? "h-11 w-11" : "h-8 w-8"} items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 ${FOCUS_RING}`;
+  // OGS-351 (mobileSpread): thứ tự trên điện thoại ‹ · tiêu đề · Hôm nay · › (CSS order — máy tính giữ ‹ › · tiêu đề · Hôm nay).
+  const spread = mobileSpread ? "max-[900px]:h-11 max-[900px]:w-11" : "";
+  const stepButton = `inline-flex ${compact ? "h-11 w-11" : "h-8 w-8"} shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 ${spread} ${FOCUS_RING}`;
   if (alwaysToday) {
     // OGS-364 — .datebar của mockup My Task Studio: ‹ · khoảng ngày (đậm 14px) · › · Hôm nay; nút 6px 9px.
-    const dateButton = `${MT_BUTTON} px-[9px] py-[6px]`;
+    // OGS-351 (mobileSpread, ≤ 900px): giãn hết hàng, thứ tự ‹ · khoảng ngày · Hôm nay · ›, nút cao 44px.
+    const dateButton = `${MT_BUTTON} justify-center px-[9px] py-[6px]`;
+    const touch = mobileSpread ? "max-[900px]:h-11 max-[900px]:min-w-11" : "";
     return (
-      <div className="flex min-w-0 items-center gap-1.5" data-plan-datebar>
-        <button type="button" aria-label={steps.prev} title={steps.prev} disabled={disabled} onClick={() => onStep(-1)} className={dateButton} data-plan-prev>
+      <div className={`flex min-w-0 items-center gap-1.5 ${mobileSpread ? "max-[900px]:w-full" : ""}`} data-plan-datebar data-plan-stepper>
+        <button type="button" aria-label={steps.prev} title={steps.prev} disabled={disabled} onClick={() => onStep(-1)} className={`${dateButton} ${touch}`} data-plan-prev>
           <ChevronLeft size={16} aria-hidden />
         </button>
         <strong
-          className="mx-[5px] min-w-0 truncate text-[14px] font-bold tabular-nums text-[#17241c]"
+          className={`mx-[5px] min-w-0 truncate text-[14px] font-bold tabular-nums text-[#17241c] ${mobileSpread ? "max-[900px]:order-1 max-[900px]:flex-1 max-[900px]:text-center" : ""}`}
           aria-live="polite"
           title={planRangeTitle(view, anchor, locale)}
           data-plan-title
@@ -208,26 +160,50 @@ export function PlanStepper({
           {/* V3: tiêu đề số ngắn (mockup "01/12 – 31/12 / 2026"), tên đầy đủ ở tooltip. */}
           {planRangeShortTitle(view, anchor)}
         </strong>
-        <button type="button" aria-label={steps.next} title={steps.next} disabled={disabled} onClick={() => onStep(1)} className={dateButton} data-plan-next>
+        <button
+          type="button"
+          aria-label={steps.next}
+          title={steps.next}
+          disabled={disabled}
+          onClick={() => onStep(1)}
+          className={`${dateButton} ${touch} ${mobileSpread ? "max-[900px]:order-3" : ""}`}
+          data-plan-next
+        >
           <ChevronRight size={16} aria-hidden />
         </button>
         {/* Đang ở kỳ chứa hôm nay → nút mờ, không bấm được. */}
-        <button type="button" onClick={onToday} disabled={disabled || isCurrent} className={dateButton} data-plan-today>
+        <button
+          type="button"
+          onClick={onToday}
+          disabled={disabled || isCurrent}
+          className={`${dateButton} ${touch} ${mobileSpread ? "max-[900px]:order-2" : ""}`}
+          data-plan-today
+        >
           {t("homNay")}
         </button>
       </div>
     );
   }
   return (
-    <div className={`flex min-w-0 items-center gap-1.5 ${compact ? "w-full" : ""}`}>
+    <div className={`flex min-w-0 items-center gap-1.5 ${compact ? "w-full" : ""} ${mobileSpread ? "max-[900px]:w-full" : ""}`} data-plan-stepper>
       <button type="button" aria-label={steps.prev} title={steps.prev} disabled={disabled} onClick={() => onStep(-1)} className={stepButton} data-plan-prev>
         <ChevronLeft size={16} aria-hidden />
       </button>
-      <button type="button" aria-label={steps.next} title={steps.next} disabled={disabled} onClick={() => onStep(1)} className={stepButton} data-plan-next>
+      <button
+        type="button"
+        aria-label={steps.next}
+        title={steps.next}
+        disabled={disabled}
+        onClick={() => onStep(1)}
+        className={`${stepButton} ${mobileSpread ? "max-[900px]:order-3" : ""}`}
+        data-plan-next
+      >
         <ChevronRight size={16} aria-hidden />
       </button>
       <p
-        className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${compact ? "flex-1" : ""}`}
+        className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${compact ? "flex-1" : ""} ${
+          mobileSpread ? "max-[900px]:order-1 max-[900px]:flex-1 max-[900px]:text-center" : ""
+        }`}
         aria-live="polite"
         title={planRangeTitle(view, anchor, locale)}
         data-plan-title
@@ -239,7 +215,9 @@ export function PlanStepper({
           type="button"
           onClick={onToday}
           disabled={disabled}
-          className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-white ${FOCUS_RING}`}
+          className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-white ${
+            mobileSpread ? "max-[900px]:order-2 max-[900px]:h-11" : ""
+          } ${FOCUS_RING}`}
           data-plan-today
         >
           {view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}

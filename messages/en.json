@@ -619,19 +619,32 @@
         "duyetMa": "Approve code",
         "duyetMaAria": "Approve code: {title}",
         "traSuaAria": "Request changes: {title}",
+        "duyetHoi": "Approve?",
+        "duyetMoTa": "Approve the {kind} “{title}” through the existing approval flow. This can't be undone.",
+        "loaiXacNhan": {
+          "quote": "quote",
+          "annex": "annex",
+          "plan": "plan",
+          "budget": "budget",
+          "task": "task",
+          "code": "code"
+        },
         "duyetMaHoi": "Approve code?",
         "duyetMaMoTa": "Merge the code of “{title}” into the development branch through the code review flow. Check the PR before approving.",
         "daDuyetMa": "Code approved — merging: {title}",
         "dangGop": "Approved — merging code into the development branch…",
         "daGop": "Code merged into the development branch: {title}",
         "daSangBuocKe": "Code approved — task moved to the next step: {title}",
-        "gopLau": "Code is still being merged — see the result in the task: {title}",
+        "gopLau": "Still waiting to merge — check the PR: {title}",
         "xungDotTieuDe": "PR has conflicts — not merged into the development branch",
         "xungDotMoTa": "Agent Dev is updating the branch. The task will come back to Pending approval for you to approve again.",
         "xungDotToast": "PR has conflicts, not merged: {title}",
         "daHieu": "Got it",
         "daTraSuaMa": "Changes requested from Agent Dev: {title}",
-        "lyDoGoiYMa": "Describe what Agent Dev needs to fix"
+        "lyDoGoiYMa": "Describe what Agent Dev needs to fix",
+        "choDuyet": "Awaiting approval",
+        "gopLauTieuDe": "Still waiting to merge — check the PR",
+        "gopLauMoTa": "The code hasn't merged after more than 4 minutes. Open the PR to see its status."
       }
     },
     "branding": {
@@ -5696,7 +5709,10 @@
         "daDuyetBuoc": "{step} approved — task moved to the next step",
         "daTraSuaBuoc": "Changes requested — {value}",
         "buocDaDoi": "The task is no longer at this step — list reloaded",
-        "khongMoDuocBuoc": "Could not open this step — try again in a few minutes"
+        "khongMoDuocBuoc": "Could not open this step — try again in a few minutes",
+        "badgeAi": "AI needs action",
+        "xuLy": "Handle",
+        "xuLyAria": "Handle: {title}"
       },
       "myWorkFocus": {
         "nhomToday": "Today",
@@ -6013,8 +6029,10 @@
           "all": "All",
           "approvals": "Awaiting approval",
           "ai": "AI needs action",
-          "trongTieuDe": "Nothing waiting for you",
-          "trongGoiY": "Items waiting for your approval and AI work that needs you will show up here."
+          "trongTieuDe": "Nothing needs your action",
+          "trongGoiY": "Items waiting for your approval and AI work that needs you will show up here.",
+          "tieuDe": "Action inbox",
+          "moTa": "Everything that needs your decision, kept apart from work in progress."
         },
         "kanban": {
           "aria": "Kanban board",
@@ -6219,7 +6237,7 @@
         "chuaDoc": ", {count} unread",
         "tabs": {
           "home": "Home",
-          "my-work": "My work",
+          "my-work": "Tasks",
           "crm": "Customers",
           "projects": "Projects",
           "calendar": "Calendar",

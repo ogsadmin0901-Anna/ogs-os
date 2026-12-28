@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// OGS-364 — số đo của mockup My Task Studio (CSS dán trong 4 bình luận của OGS-364), chỉ dùng ở màn Công việc V3 (máy tính). Viết thành
+// OGS-364 — số đo của mockup My Task Studio (CSS dán trong 4 bình luận của OGS-364), chỉ dùng ở màn Công việc V3 (máy tính + điện thoại — OGS-351). Viết thành
 // class Tailwind có phạm vi từng phần tử — KHÔNG đưa vào CSS toàn cục (selector button / h1 / p / body của mockup sẽ đè màn khác).
 // Biến mockup: --bg #f4f6f1 · --ink #17241c · --muted #657168 · --line #e3e9e1 · --green #23623d · --dark #163524 · --soft #e8f1e8 ·
 // --red #b94643 · --amber #a46b16 · --purple #7652b5 · --r 15px · --shadow 0 3px 14px #1b39200b. Chữ gốc 15px / 1.45.

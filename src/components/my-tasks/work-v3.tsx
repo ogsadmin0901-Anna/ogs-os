@@ -30,6 +30,9 @@ import { MT_BUTTON_PRIMARY, MT_FOCUS, MT_GAVATAR, MT_SEG, mtSegButton } from "./
 // OGS-349: nút chế độ có thêm Kanban (bảng 5 cột: work-v3-kanban.tsx).
 // OGS-364: màu, bo góc, cỡ chữ, khoảng cách theo CSS mockup My Task Studio (số đo: work-v3-style.ts) — đầu trang (.hero), tab (.tabs),
 // thẻ số (.stat), thanh tìm (.listtop), tiến độ (.progress), bảng (.listScroll / .compactTable / .compactRow / .group-head).
+// OGS-351 (mockup My Task Studio — điện thoại ≤ 900px dùng chung các khối này): tab "▤ Công việc" · "▣ Hộp xử lý" + bộ đếm, nút "＋ Việc
+// mới" xếp dọc dưới tab; ô tìm chiếm cả hàng; bảng cuộn ngang trong khung (rộng tối thiểu 760px), ô tick + cột Tên việc đứng yên khi cuộn,
+// ô tick to 44px; ≤ 420px chữ tab 13px, thẻ số padding 10px. Hộp xử lý: tiêu đề + dòng phụ, nhóm nút lọc kiểu segmented (.seg).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
 
@@ -44,7 +47,8 @@ export type WorkPageSection = "tasks" | "inbox";
 export function WorkHero({ intro, onCreate }: { intro?: ReactNode; onCreate: () => void }) {
   const t = useTranslations("components.myTasks.workV3");
   return (
-    <div className="mb-[23px] flex min-w-0 items-end justify-between gap-[18px]" data-work-hero>
+    // OGS-351: điện thoại ẩn hàng này (mô tả ẩn, nút Việc mới nằm dưới tab — WorkPageTabs).
+    <div className="mb-[23px] flex min-w-0 items-end justify-between gap-[18px] max-[900px]:hidden" data-work-hero>
       <div className="min-w-0 text-[15px] text-[#657168]">{intro}</div>
       <button type="button" onClick={onCreate} aria-haspopup="dialog" className={MT_BUTTON_PRIMARY} data-work-create>
         <Plus size={16} strokeWidth={2.5} aria-hidden />
@@ -59,11 +63,14 @@ export function WorkPageTabs({
   value,
   onChange,
   inboxCount,
+  onCreate,
 }: {
   value: WorkPageSection;
   onChange: (value: WorkPageSection) => void;
   /** null = đang tải. */
   inboxCount: number | null;
+  /** OGS-351: nút "＋ Việc mới" dưới tab — chỉ hiện ở điện thoại (≤ 900px). */
+  onCreate?: () => void;
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tabs: WorkPageSection[] = ["tasks", "inbox"];
@@ -76,49 +83,66 @@ export function WorkPageTabs({
     requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-work-tab="${next}"]`)?.focus());
   };
   return (
-    <div
-      role="tablist"
-      aria-label={t("tabsAria")}
-      onKeyDown={onKeyDown}
-      className="mb-[18px] flex min-w-0 gap-[9px] border-b border-[#e3e9e1] pb-[13px]"
-      data-work-tabs-row
-    >
-      {tabs.map((tab) => {
-        const active = tab === value;
-        return (
-          <button
-            key={tab}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            tabIndex={active ? 0 : -1}
-            data-work-tab={tab}
-            onClick={() => !active && onChange(tab)}
-            className={cn(
-              "inline-flex shrink-0 items-center whitespace-nowrap rounded-[9px] border-0 px-4 py-3 text-[15px] leading-[1.45] transition-colors",
-              MT_FOCUS,
-              active ? "bg-[#163524] font-bold text-white" : "bg-transparent font-[640] text-[#657168] hover:text-[#17241c]",
-            )}
-          >
-            <span aria-hidden className="mr-1">
-              {tab === "tasks" ? "▤" : "▣"}
-            </span>
-            {tab === "tasks" ? t("tabCongViec") : t("tabHopXuLy")}
-            {tab === "inbox" && (
-              <span
-                className={cn(
-                  "ml-[7px] inline-block min-w-6 rounded-[20px] px-1.5 py-px text-center text-[12px] tabular-nums",
-                  active ? "bg-[#ffffff30] text-white" : "bg-[#dbe8da] text-[#23623d]",
-                )}
-                data-work-inbox-count
-              >
-                {inboxCount ?? "…"}
+    <>
+      <div
+        role="tablist"
+        aria-label={t("tabsAria")}
+        onKeyDown={onKeyDown}
+        // .tabs; ≤ 900px (OGS-351 + @media mockup): tab chia đều hàng, padding 10px, cao 44px, cách dưới 12px; ≤ 420px chữ 13px.
+        className="mb-[18px] flex min-w-0 gap-[9px] border-b border-[#e3e9e1] pb-[13px] max-[900px]:mb-3"
+        data-work-tabs-row
+      >
+        {tabs.map((tab) => {
+          const active = tab === value;
+          return (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              data-work-tab={tab}
+              onClick={() => !active && onChange(tab)}
+              className={cn(
+                "inline-flex shrink-0 items-center whitespace-nowrap rounded-[9px] border-0 px-4 py-3 text-[15px] leading-[1.45] transition-colors",
+                "max-[900px]:min-h-11 max-[900px]:flex-1 max-[900px]:justify-center max-[900px]:p-[10px] max-[420px]:text-[13px]",
+                MT_FOCUS,
+                active ? "bg-[#163524] font-bold text-white" : "bg-transparent font-[640] text-[#657168] hover:text-[#17241c]",
+              )}
+            >
+              <span aria-hidden className="mr-1">
+                {tab === "tasks" ? "▤" : "▣"}
               </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
+              {tab === "tasks" ? t("tabCongViec") : t("tabHopXuLy")}
+              {tab === "inbox" && (
+                <span
+                  className={cn(
+                    "ml-[7px] inline-block min-w-6 rounded-[20px] px-1.5 py-px text-center text-[12px] tabular-nums",
+                    active ? "bg-[#ffffff30] text-white" : "bg-[#dbe8da] text-[#23623d]",
+                  )}
+                  data-work-inbox-count
+                >
+                  {inboxCount ?? "…"}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {/* OGS-351: điện thoại — "＋ Việc mới" cả hàng dưới tab (máy tính: nút nằm ở đầu trang — WorkHero). */}
+      {onCreate && (
+        <button
+          type="button"
+          onClick={onCreate}
+          aria-haspopup="dialog"
+          className={cn(MT_BUTTON_PRIMARY, "mb-3 h-11 w-full justify-center min-[901px]:hidden max-[420px]:text-[13px]")}
+          data-work-create-mobile
+        >
+          <Plus size={16} strokeWidth={2.5} aria-hidden />
+          {t("viecMoi")}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -158,7 +182,7 @@ export function WorkCards({
             data-work-card={card}
             // .stat (+ .active = button.active + .stat.active của mockup: viền #a7c1ad, viền trong #4a805a, nền #f7fbf6, chữ đậm).
             className={cn(
-              "relative flex min-w-0 flex-col overflow-hidden whitespace-normal rounded-[12px] border bg-white p-[14px] text-left leading-[1.45] text-[#17241c] transition-colors",
+              "relative flex min-w-0 flex-col overflow-hidden whitespace-normal rounded-[12px] border bg-white p-[14px] text-left leading-[1.45] text-[#17241c] transition-colors max-[420px]:p-[10px]",
               MT_FOCUS,
               active ? "border-[#a7c1ad] bg-[#f7fbf6] font-bold shadow-[inset_0_0_0_1px_#4a805a]" : "border-[#e3e9e1] hover:border-[#a6b9a7]",
             )}
@@ -189,8 +213,8 @@ export function WorkCards({
 export function WorkSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const t = useTranslations("components.myTasks.workV3");
   return (
-    // .listtop .search: giãn hết phần còn lại, tối thiểu 160px; ô nhập nền #f8faf7, viền --line, bo 9px.
-    <div className="relative min-w-[160px] flex-1" data-work-search>
+    // .listtop .search: giãn hết phần còn lại, tối thiểu 160px (≤ 900px: cả hàng); ô nhập nền #f8faf7, viền --line, bo 9px.
+    <div className="relative min-w-[160px] flex-1 max-[900px]:basis-full" data-work-search>
       <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#657168]" />
       <input
         type="search"
@@ -200,7 +224,7 @@ export function WorkSearch({ value, onChange }: { value: string; onChange: (valu
         aria-label={t("timViecAria")}
         maxLength={100}
         className={cn(
-          "w-full appearance-none rounded-[9px] border border-[#e3e9e1] bg-[#f8faf7] py-[9px] pl-[34px] pr-9 text-[15px] leading-[1.45] text-[#17241c] placeholder:text-[#8a958c] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
+          "w-full appearance-none rounded-[9px] border border-[#e3e9e1] bg-[#f8faf7] py-[9px] pl-[34px] pr-9 text-[15px] leading-[1.45] text-[#17241c] placeholder:text-[#8a958c] max-[900px]:h-11 max-[900px]:text-[16px] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
           MT_FOCUS,
         )}
       />
@@ -227,10 +251,13 @@ export function GroupBySelect({
   value,
   onChange,
   workload,
+  fullWidth = false,
 }: {
   value: MyWorkGroupBy;
   onChange: (value: MyWorkGroupBy) => void;
   workload?: { active: boolean; onSelect: () => void } | null;
+  /** OGS-351: khối Bộ lọc điện thoại — giãn hết ô. */
+  fullWidth?: boolean;
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
@@ -238,7 +265,7 @@ export function GroupBySelect({
   const current: MyWorkGroupBy | "workload" = workload?.active ? "workload" : value;
   const options = keys.map((g) => ({ value: g, label: tBlocks(`kieu.${g}`) }));
   return (
-    <div className="min-w-0 shrink-0" data-work-group-by={current}>
+    <div className={cn("min-w-0", fullWidth ? "w-full" : "shrink-0")} data-work-group-by={current}>
       <CustomSelect
         value={current}
         onChange={(v) => {
@@ -259,9 +286,10 @@ export function GroupBySelect({
             <ChevronDown size={14} aria-hidden className="shrink-0 text-[#657168]" />
           </>
         }
-        // .listtop select: 8px 11px, viền --line, bo 9px, nền trắng, chữ --ink.
+        // .listtop select: 8px 11px, viền --line, bo 9px, nền trắng, chữ --ink. OGS-351: khối Bộ lọc điện thoại — giãn hết ô, cao 44px.
         triggerClassName={cn(
-          "inline-flex max-w-[240px] items-center gap-1.5 rounded-[9px] border border-[#e3e9e1] bg-white px-[11px] py-2 text-[15px] leading-[1.45] text-[#17241c] transition-colors hover:border-[#a6b9a7]",
+          "inline-flex items-center gap-1.5 rounded-[9px] border border-[#e3e9e1] bg-white px-[11px] py-2 text-[15px] leading-[1.45] text-[#17241c] transition-colors hover:border-[#a6b9a7] max-[900px]:min-h-11",
+          fullWidth ? "w-full justify-between" : "max-w-[240px]",
           MT_FOCUS,
         )}
       />
@@ -269,20 +297,24 @@ export function GroupBySelect({
   );
 }
 
+/** OGS-364: thứ tự nút theo mockup — Danh sách · Lịch · Kanban (chỉ thứ tự hiển thị; V3_MODES trong model giữ nguyên). */
+const MODE_ORDER: readonly V3Mode[] = (["list", "calendar", "kanban"] as const satisfies readonly V3Mode[]).filter((m) => V3_MODES.includes(m));
+const MODES_SHOWN: readonly V3Mode[] = [...MODE_ORDER, ...V3_MODES.filter((m) => !MODE_ORDER.includes(m))];
+
 export function WorkModeSwitch({ value, onChange }: { value: V3Mode; onChange: (value: V3Mode) => void }) {
   const t = useTranslations("components.myTasks.workV3");
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
-    const i = V3_MODES.indexOf(value);
-    const next = V3_MODES[(i + (e.key === "ArrowRight" ? 1 : -1) + V3_MODES.length) % V3_MODES.length];
+    const i = MODES_SHOWN.indexOf(value);
+    const next = MODES_SHOWN[(i + (e.key === "ArrowRight" ? 1 : -1) + MODES_SHOWN.length) % MODES_SHOWN.length];
     onChange(next);
     const group = e.currentTarget;
     requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-work-mode="${next}"]`)?.focus());
   };
   return (
-    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className={MT_SEG}>
-      {V3_MODES.map((mode) => {
+    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className={cn(MT_SEG, "max-[900px]:w-full")}>
+      {MODES_SHOWN.map((mode) => {
         const selected = mode === value;
         return (
           <button
@@ -293,7 +325,7 @@ export function WorkModeSwitch({ value, onChange }: { value: V3Mode; onChange: (
             tabIndex={selected ? 0 : -1}
             data-work-mode={mode}
             onClick={() => !selected && onChange(mode)}
-            className={mtSegButton(selected)}
+            className={cn(mtSegButton(selected), "justify-center max-[900px]:h-10 max-[900px]:flex-1")}
           >
             {t(`mode.${mode}`)}
           </button>
@@ -349,10 +381,17 @@ export function PrincipleCard() {
  * 7 cột cố định ở mọi phạm vi / kiểu nhóm (OGS-364 — mockup My Task Studio, bỏ cột PIC thêm): ô tick · Tên việc · Brand · Status ·
  * Ưu tiên · Deadline · Mã task (cuối).
  */
-// .compactTable --columns + .tableHead / .compactRow (gap 9px) của mockup.
-const GRID_7 = "grid grid-cols-[30px_minmax(190px,1.8fr)_minmax(90px,.8fr)_105px_83px_77px_108px] items-center gap-[9px]";
+// .compactTable --columns + .tableHead / .compactRow (gap 9px; ≤ 900px 7px) của mockup.
+const GRID_7 = "grid grid-cols-[30px_minmax(190px,1.8fr)_minmax(90px,.8fr)_105px_83px_77px_108px] items-center gap-[9px] max-[900px]:gap-[7px]";
 /** .compactTable min-width — hẹp hơn thì cuộn ngang trong khung .listScroll (không mất cột). */
 const TABLE_MIN = "min-w-[760px]";
+/**
+ * OGS-351: ô tick + cột Tên việc đứng yên khi cuộn ngang. Ô tick phủ cả lề trái của dòng (-ml-[9px] pl-[9px] → 0–39px), ô Tên việc phủ
+ * khoảng cách cột (từ 39px). Nền theo dòng (bg-inherit: trắng / hover / đang mở) để chữ cột khác trượt bên dưới không lộ ra.
+ */
+const STICKY_TICK = "sticky left-0 z-[1] -ml-[9px] self-stretch bg-inherit pl-[9px]";
+const STICKY_NAME =
+  "sticky left-[39px] z-[1] -ml-[9px] self-stretch bg-inherit pl-[9px] max-[900px]:-ml-[7px] max-[900px]:pl-[7px] shadow-[1px_0_0_0_#edf0ec]";
 
 /** .badge (+ .wait vàng, .ai tím của mockup; Hoàn thành nền --soft chữ --green). */
 const STATUS_TONE: Record<WorkItemStatus, string> = {
@@ -373,6 +412,15 @@ const PRIORITY_META: Record<Priority, { code: string; text: string; dot: string 
 };
 
 const NEUTRAL = "#94A3B8";
+
+/** Chữ tắt từ chữ đầu của từ đầu + từ cuối (mockup: «Chưa có hạn» → «CH»). */
+function wordInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  const first = words[0].charAt(0);
+  const last = words.length > 1 ? words[words.length - 1].charAt(0) : "";
+  return (first + last).toLocaleUpperCase();
+}
 
 /** Tên + biểu tượng đầu khối (PIC: avatar chữ tắt; khác: chấm màu). */
 function useBlockHead(): (block: V3Block<MyWorkEntry>) => { name: string; avatar: string | null; color: string } {
@@ -403,7 +451,7 @@ function useBlockHead(): (block: V3Block<MyWorkEntry>) => { name: string; avatar
       }
       case "noDate":
         // OGS-364: nhóm việc không hạn tên «Chưa có hạn» (cách gom giữ nguyên — my-work-v3-model.ts).
-        return { name: t("chuaCoHan"), avatar: getInitials(t("chuaCoHan")), color: NEUTRAL };
+        return { name: t("chuaCoHan"), avatar: wordInitials(t("chuaCoHan")), color: NEUTRAL };
       case "all":
         return { name: t("tatCaViec"), avatar: null, color: NEUTRAL };
       case "area":
@@ -418,10 +466,12 @@ function HeaderRow() {
   return (
     <div role="row" className={cn(GRID_7, "border-b border-[#e3e9e1] bg-white px-[9px] pb-2 pt-3 text-[12px] font-[720] leading-[1.2] text-[#58665a]")}>
       {/* Ô tiêu đề phải nằm trong lưới (không sr-only chính ô) — chỉ ẩn chữ, nếu không các tiêu đề sau dồn lệch 1 cột. */}
-      <span role="columnheader">
+      <span role="columnheader" className={cn(STICKY_TICK, "flex items-center")}>
         <span className="sr-only">{t("col.tick")}</span>
       </span>
-      <span role="columnheader">{t("col.ten")}</span>
+      <span role="columnheader" className={cn(STICKY_NAME, "flex items-center")}>
+        {t("col.ten")}
+      </span>
       <span role="columnheader">{t("col.brand")}</span>
       <span role="columnheader">{t("col.status")}</span>
       <span role="columnheader">{t("col.uuTien")}</span>
@@ -442,6 +492,7 @@ function TaskRow({
   active,
   onOpen,
   complete,
+  touch,
 }: {
   entry: MyWorkEntry;
   /** Khối đã mang tên khách → ô Brand không lặp tên khách. */
@@ -453,6 +504,8 @@ function TaskRow({
   active: boolean;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  /** OGS-351: điện thoại — ô tick to (vùng chạm 44px). */
+  touch: boolean;
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
@@ -470,12 +523,16 @@ function TaskRow({
       role="row"
       data-work-row={entry.kind}
       data-task-id={entry.id}
-      className={cn(GRID_7, "min-h-10 border-b border-[#edf0ec] px-[9px] py-[7px] text-[13px] transition-colors hover:bg-[#f7faf6]", active && "bg-[#e8f1e8] hover:bg-[#e8f1e8]")}
+      className={cn(
+        GRID_7,
+        "min-h-10 border-b border-[#edf0ec] px-[9px] py-[7px] text-[13px] transition-colors max-[900px]:min-h-[43px]",
+        active ? "bg-[#e8f1e8]" : "bg-white hover:bg-[#f7faf6]",
+      )}
     >
-      <span role="cell" className="flex items-center">
-        <TaskTick entry={entry} handlers={complete?.(entry)} />
+      <span role="cell" className={cn(STICKY_TICK, "flex items-center")}>
+        <TaskTick entry={entry} handlers={complete?.(entry)} size={touch ? "lg" : "md"} />
       </span>
-      <span role="cell" className="flex min-w-0 items-baseline gap-1.5">
+      <span role="cell" className={cn(STICKY_NAME, "flex min-w-0 items-center gap-1.5")}>
         <button
           type="button"
           onClick={open}
@@ -577,6 +634,7 @@ export function WorkTable({
   activeKey,
   onOpen,
   complete,
+  touch = false,
 }: {
   blocks: readonly V3Block<MyWorkEntry>[];
   collapsed: ReadonlySet<string>;
@@ -586,6 +644,8 @@ export function WorkTable({
   activeKey: string | null;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  /** OGS-351: điện thoại — ô tick to (vùng chạm 44px). */
+  touch?: boolean;
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
@@ -612,6 +672,7 @@ export function WorkTable({
                   active={activeKey === entryKey(entry)}
                   onOpen={onOpen}
                   complete={complete}
+                  touch={touch}
                 />
               ))}
             </>
@@ -637,8 +698,10 @@ export function WorkTable({
                     aria-controls={bodyId}
                     onClick={() => onToggle(block.key)}
                     title={open ? tBlocks("thuGon", { name: head.name }) : tBlocks("moRong", { name: head.name })}
+                    // OGS-351: điện thoại — đầu khối đứng yên khi cuộn ngang (rộng bằng khung nhìn, không theo bảng 760px).
                     className={cn(
                       "flex w-full min-w-0 items-center gap-[10px] rounded-[9px] border-0 bg-[#f9faf7] px-[9px] py-1.5 text-left text-[15px] leading-[1.45] transition-colors hover:bg-[#f2f5f0]",
+                      "max-[900px]:sticky max-[900px]:left-0 max-[900px]:min-h-11 max-[900px]:w-[calc(100vw-2.5rem)]",
                       MT_FOCUS,
                     )}
                     data-work-block-toggle
@@ -676,6 +739,18 @@ export function WorkTable({
 export type InboxFilter = "all" | "approvals" | "ai";
 const INBOX_FILTERS: readonly InboxFilter[] = ["all", "approvals", "ai"];
 
+/** OGS-351: đầu Hộp xử lý (mockup) — tiêu đề + dòng phụ. */
+export function InboxHeader() {
+  const t = useTranslations("components.myTasks.workV3");
+  return (
+    <div data-inbox-header>
+      <h2 className="text-[18px] font-semibold text-slate-900">{t("inbox.tieuDe")}</h2>
+      <p className="mt-0.5 text-[13px] text-slate-500">{t("inbox.moTa")}</p>
+    </div>
+  );
+}
+
+/** Nhóm nút lọc Hộp xử lý (mockup `.seg`): Tất cả · Chờ duyệt · AI cần xử lý, mỗi nút có số. Điện thoại: giãn hết hàng, nút cao 44px. */
 export function InboxFilterChips({ value, onChange, counts }: { value: InboxFilter; onChange: (value: InboxFilter) => void; counts: Record<InboxFilter, number | null> }) {
   const t = useTranslations("components.myTasks.workV3");
   // ←/→ (↑/↓) đổi lựa chọn, chỉ ô đang chọn nhận Tab — đúng mẫu radiogroup như nút Danh sách / Lịch.
@@ -690,7 +765,13 @@ export function InboxFilterChips({ value, onChange, counts }: { value: InboxFilt
     requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-inbox-filter-option="${next}"]`)?.focus());
   };
   return (
-    <div role="radiogroup" aria-label={t("inbox.locAria")} onKeyDown={onKeyDown} className="flex flex-wrap gap-2" data-inbox-filter={value}>
+    <div
+      role="radiogroup"
+      aria-label={t("inbox.locAria")}
+      onKeyDown={onKeyDown}
+      className="inline-flex max-w-full rounded-lg border border-slate-200 bg-slate-100 p-0.5 max-[900px]:flex max-[900px]:w-full"
+      data-inbox-filter={value}
+    >
       {INBOX_FILTERS.map((f) => {
         const selected = f === value;
         return (
@@ -703,13 +784,13 @@ export function InboxFilterChips({ value, onChange, counts }: { value: InboxFilt
             onClick={() => !selected && onChange(f)}
             data-inbox-filter-option={f}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors",
+              "inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors max-[900px]:h-11 max-[900px]:flex-1 max-[900px]:px-1.5",
               FOCUS_RING,
-              selected ? "border-os-primary bg-os-soft text-os-primary" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+              selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
             )}
           >
-            {t(`inbox.${f}`)}
-            <span className="tabular-nums text-[12px] opacity-80">{counts[f] ?? "…"}</span>
+            <span className="min-w-0 truncate">{t(`inbox.${f}`)}</span>
+            <span className="shrink-0 tabular-nums text-[12px] opacity-80">{counts[f] ?? "…"}</span>
           </button>
         );
       })}
