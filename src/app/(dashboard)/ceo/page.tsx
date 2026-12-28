@@ -16,14 +16,14 @@ import { CeoAiTab } from "@/components/ceo/ceo-ai-tab";
 import { ceoLegacyRedirect, resolveCeoTab, type RawParams } from "@/lib/ceo/ceo-overview-model";
 import { contractStatusFromCode, isOpsCard, legacyOpsKy, opsHref, parseOpsQuery } from "@/lib/ceo/ceo-ops-model";
 import { loadCeoApprovals } from "@/lib/ceo/ceo-ops-server";
-import { loadClientOverview } from "@/lib/ceo/ceo-clients-server";
 import { financeViewerOf } from "@/lib/finance/finance-access";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
 import { CeoHeader, CeoTabSoon, type CeoShellData } from "@/components/ceo/ceo-ui";
 import { CeoCashTab } from "@/components/ceo/ceo-cash-tab";
 import { CeoCashHero, CeoCashSkeleton } from "@/components/ceo/ceo-cash-view";
 import { CeoApprovalsBox } from "@/components/ceo/ceo-approvals-box";
-import { CeoClientsView } from "@/components/ceo/ceo-clients-view";
+import { CeoClientsSkeleton } from "@/components/ceo/ceo-clients-view";
+import { CeoClientsTab } from "@/components/ceo/ceo-clients-tab";
 import { OtReportPanel } from "@/components/attendance/ot-report-panel";
 import { currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
 import { canLockOtPeriod } from "@/lib/attendance/ot-model";
@@ -33,16 +33,17 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 //   Mục tiêu kinh doanh (mặc định, /ceo hoặc ?tab=goals — OGS-338: 5 khối gập A–E + Mô phỏng 01–03; OGS-339: + Cài đặt Radar ở cuối) ·
 //   CEO Radar (?tab=radar — OGS-339: chỉ xem — thẻ KPI, 3 biểu đồ, Việc cần CEO xử lý; số = số tab 1 cùng kỳ) ·
 //   Dòng tiền & Công nợ (?tab=cash — OGS-340 số + OGS-361 giao diện theo mockup: đầu tab có Kỳ báo cáo, banner, 4 thẻ số, Cashflow / AR Aging,
-//   Ngân sách & dự báo / Chờ xử lý, Công nợ theo khách; dưới: lọc Trạng thái HĐ, 5 thẻ, Chờ CEO duyệt, Top 5 cần chi) · Danh mục khách hàng (?tab=clients —
-//   OGS-190) · Hiệu suất công việc (?tab=tasks — OGS-191, ô Tháng riêng) · Nhân sự & Năng lực (?tab=people — báo cáo Chấm công & OT
-//   OGS-193, dùng chung OtReportPanel của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192).
+//   Ngân sách & dự báo / Chờ xử lý, Công nợ theo khách; dưới: lọc Trạng thái HĐ, 5 thẻ, Chờ CEO duyệt, Top 5 cần chi) ·
+//   Danh mục khách hàng (?tab=clients — OGS-190 / OGS-341: KPI, biểu đồ đóng góp doanh thu + Pipeline, bảng 5 trạng thái, bảng khách có
+//   lọc; theo kỳ chung, doanh thu = Tab 1) · Hiệu suất công việc (?tab=tasks — OGS-191, ô Tháng riêng) · Nhân sự & Năng lực (?tab=people —
+//   báo cáo Chấm công & OT OGS-193, dùng chung OtReportPanel của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192).
 // Link cũ: ?tab=ops → cash, ?tab=attendance → people, link chỉ có bộ lọc tháng (không có tab) → cash (đổi URL — ceoLegacyRedirect);
 // /ceo/list → ?tab=cash. ?tab= lạ → Mục tiêu kinh doanh.
 // Quyền (Anna chốt 28/12): máy chủ kiểm TRƯỚC khi đọc tab / nạp gì — CHỈ CEO V6.3 có khoá ceo.radar (luật CEO Radar, canUseCeoRadar);
 // Admin, vai khác, người được cấp tay ceo.view / ceo.overview → HTTP 403 thật. Số tiền của tab Dòng tiền / Danh mục khách hàng vẫn cần
 // thêm finance.view như cũ. API báo cáo OT (/api/v1/attendance/ot/report) dùng chung với trang Chấm công & OT → giữ quyền cũ.
-// Dùng chung mọi tab: bộ chọn kỳ (?ky= + cookie — ceo-period-model.ts; Mục tiêu kinh doanh, Radar, Dòng tiền & Công nợ theo kỳ chung) + hộp
-// "Chờ CEO duyệt" (tab Dòng tiền & Công nợ — OGS-361: bộ chọn kỳ ở đầu tab, hộp Chờ CEO duyệt ở phần dưới).
+// Dùng chung mọi tab: bộ chọn kỳ (?ky= + cookie — ceo-period-model.ts; Mục tiêu kinh doanh, Radar, Dòng tiền & Công nợ, Danh mục khách hàng theo
+// kỳ chung) + hộp "Chờ CEO duyệt" (tab Dòng tiền & Công nợ — OGS-361: bộ chọn kỳ ở đầu tab, hộp Chờ CEO duyệt ở phần dưới).
 // Đang tải: loading.tsx · Lỗi + Thử lại: error.tsx.
 
 export default async function CeoOverviewPage({ searchParams }: { searchParams: Promise<RawParams> }) {
@@ -68,7 +69,7 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   const shell: CeoShellData = {
     period: ceoPeriodParam(period),
     today,
-    periodLinked: tab === "radar" || tab === "goals" || tab === "cash" || CEO_TABS_UNDER_CONSTRUCTION.has(tab),
+    periodLinked: tab === "radar" || tab === "goals" || tab === "cash" || tab === "clients" || CEO_TABS_UNDER_CONSTRUCTION.has(tab),
     approvals,
     approvalsOpen: params.approvals === "open",
   };
@@ -128,14 +129,16 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
 
   const finance = await financeViewerOf(session.user.id);
 
-  // Tab "Danh mục khách hàng" (OGS-190): khách theo 5 trạng thái + doanh thu từ đầu năm đến nay.
+  // Tab "Danh mục khách hàng" (OGS-190 → OGS-341): thanh tab hiện ngay, phần số tải trong Suspense theo kỳ chung. Số tiền (doanh thu = đúng
+  // nguồn Tab 1) chỉ đọc khi có finance.view; không có → chỉ số khách.
   if (tab === "clients") {
     const t = await getTranslations("components.ceo.clientsTab");
-    const data = await loadClientOverview(session, today, finance.canView);
     return (
       <div className="space-y-5 animate-fade-in">
         <CeoHeader subtitle={t("phuDeTab")} active="clients" locale={locale} shell={shell} />
-        <CeoClientsView data={data} locale={locale} clientsHref={V63_HREF.clients} />
+        <Suspense key={shell.period} fallback={<CeoClientsSkeleton label={t("dangTai")} />}>
+          <CeoClientsTab session={session} period={period} today={today} canViewMoney={finance.canView} locale={locale} clientsHref={V63_HREF.clients} />
+        </Suspense>
       </div>
     );
   }
