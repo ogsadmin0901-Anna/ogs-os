@@ -32,6 +32,7 @@ import {
   buildClientCashflow,
   planActualsOf,
   planScenariosOf,
+  revenueGrossOf,
   tiersOf,
   type CashflowExpenseFact,
   type CashflowInvoiceFact,
@@ -358,17 +359,31 @@ async function loadLookups(): Promise<RadarView["lookups"]> {
   return { levels, jobTitles };
 }
 
-/** Số của màn Radar + khoản thu (khối E dùng lại khoản thu Dịch vụ của khối A). Gọi sau cổng quyền. */
-async function buildRadarFor(period: RadarPeriod): Promise<{ view: RadarView; items: RadarCashItem[]; today: string }> {
+/**
+ * Số của màn Radar + khoản thu (khối E dùng lại khoản thu Dịch vụ của khối A). Gọi sau cổng quyền.
+ * `softCash` (tab 1): đọc khoản thu Finance lỗi → không ném lỗi, trả `cashError` = true với danh sách khoản thu rỗng (thông số / Budget vẫn
+ * chạy; khối A, E báo lỗi trong khối). Tab Radar giữ như cũ (ném lỗi → error.tsx).
+ */
+async function buildRadarFor(
+  period: RadarPeriod,
+  opts: { softCash?: boolean } = {},
+): Promise<{ view: RadarView; items: RadarCashItem[]; today: string; cashError: boolean }> {
   const today = vnToday();
   const year = periodScenarioYear(period);
   await ensureBaseScenario(year);
-  const [cash, settings, scenarioRow, lookups] = await Promise.all([
-    loadCashItems(today),
+  const cashP = opts.softCash
+    ? loadCashItems(today).catch((err: unknown) => {
+        console.error("[ceo-plan] không đọc được khoản thu Finance", err);
+        return null;
+      })
+    : loadCashItems(today);
+  const [loaded, settings, scenarioRow, lookups] = await Promise.all([
+    cashP,
     loadSettings(),
     db.ceoRadarScenario.findUnique({ where: { year_kind: { year, kind: "BASE" } } }),
     loadLookups(),
   ]);
+  const cash = loaded ?? { items: [], undatedInvoices: 0 };
   const view = buildRadarView({
     period,
     today,
@@ -384,7 +399,7 @@ async function buildRadarFor(period: RadarPeriod): Promise<{ view: RadarView; it
     undatedInvoices: cash.undatedInvoices,
     lookups,
   });
-  return { view, items: cash.items, today };
+  return { view, items: cash.items, today, cashError: loaded === null };
 }
 
 /** GET /api/v1/ceo/radar và tab CEO Radar: toàn bộ số của màn Radar cho kỳ đang chọn. */
@@ -396,17 +411,23 @@ export async function loadRadarView(session: AuthSession, period: RadarPeriod): 
 // ---------- Tab 1 «Mục tiêu kinh doanh» (OGS-338) ----------
 
 /**
- * Actual của khối D — ĐÚNG luật báo cáo P&L Finance (pnl-queries.ts loadPnlView): Doanh thu = hoá đơn loại Dịch vụ, ngày hoá đơn trong kỳ,
- * trước VAT; khoản chi ngày trong kỳ, bỏ Sub-category "Ghi P&L = Không" (PNL_EXPENSE_WHERE — 334, 3383…). Nhóm Lương / Bảo hiểm theo cột
- * Nhóm CEO của Sub-category Payroll. Chỉ đọc.
+ * Actual của khối D — ĐÚNG luật lọc báo cáo P&L Finance (pnl-queries.ts loadPnlView): Doanh thu = hoá đơn loại Dịch vụ, ngày hoá đơn trong kỳ;
+ * khoản chi ngày trong kỳ, bỏ Sub-category "Ghi P&L = Không" (PNL_EXPENSE_WHERE — 334, 3383…). Nhóm Lương / Bảo hiểm theo cột Nhóm CEO của
+ * Sub-category Payroll. Tiền quy về GỒM VAT như Budget (Lương / Bảo hiểm không chịu VAT — xem planActualsOf). Chỉ đọc.
  */
 async function loadPlanActuals(range: { from: string; to: string }): Promise<PlanActuals> {
   const dates = { gte: dbDay(range.from), lte: dbDay(range.to) };
   const [revenue, expenses, groups] = await Promise.all([
-    db.finInvoice.aggregate({ where: { issueDate: dates, revenueType: "REVENUE" }, _sum: { amountExVat: true } }),
+    db.finInvoice.groupBy({ by: ["vatRate"], where: { issueDate: dates, revenueType: "REVENUE" }, _sum: { amountExVat: true } }),
     db.finExpense.findMany({
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: dates }, PNL_EXPENSE_WHERE),
-      select: { amountExVat: true, contractId: true, categoryId: true, subCategory: { select: { ceoGroup: true, categoryId: true } } },
+      select: {
+        amountExVat: true,
+        vatRate: true,
+        contractId: true,
+        categoryId: true,
+        subCategory: { select: { ceoGroup: true, categoryId: true } },
+      },
       take: ROW_CAP,
     }),
     db.finExpenseSubCategory.findMany({
@@ -417,9 +438,10 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
   ]);
   if (expenses.length >= ROW_CAP) console.warn(`[ceo-plan] chạm trần ${ROW_CAP} khoản chi — số có thể thiếu`);
   return planActualsOf({
-    revenue: num(revenue._sum.amountExVat),
+    revenue: revenueGrossOf(revenue.map((g) => ({ amountExVat: num(g._sum.amountExVat), vatRate: num(g.vatRate) }))),
     expenses: expenses.map((e) => ({
       amountExVat: num(e.amountExVat),
+      vatRate: num(e.vatRate),
       categoryId: e.categoryId,
       hasContract: !!e.contractId,
       ceoGroup: ceoGroupOf(e.subCategory?.ceoGroup),
@@ -499,7 +521,7 @@ async function loadClientCashflow(view: RadarView, items: readonly RadarCashItem
  */
 export async function loadPlanView(session: AuthSession, period: RadarPeriod): Promise<PlanView> {
   await assertCeoRadar(session);
-  const { view, items, today } = await buildRadarFor(period);
+  const { view, items, today, cashError } = await buildRadarFor(period, { softCash: true });
   const soft = <T>(label: string, p: Promise<T>): Promise<T | null> =>
     p.catch((err: unknown) => {
       console.error(`[ceo-plan] không đọc được ${label}`, err);
@@ -508,10 +530,12 @@ export async function loadPlanView(session: AuthSession, period: RadarPeriod): P
   const [rows, actuals, cashflow] = await Promise.all([
     db.ceoRadarScenario.findMany({ where: { year: view.scenario.year } }),
     soft("P&L", loadPlanActuals(view.range)),
-    soft("Client Cashflow", loadClientCashflow(view, items, today)),
+    // Khoản thu Finance lỗi → E (Đã thu / Dự thu dùng chung khoản thu đó) cũng báo lỗi, không hiện số thiếu.
+    cashError ? Promise.resolve(null) : soft("Client Cashflow", loadClientCashflow(view, items, today)),
   ]);
   return {
     radar: view,
+    cashError,
     scenarios: planScenariosOf(
       rows.map((r) => ({ kind: r.kind, version: r.version, updatedAt: r.updatedAt.toISOString(), inputs: scenarioInputsOf(r.inputs) })),
       view.scenario.inputs,

@@ -231,7 +231,18 @@ export function PlanScreen({ initial }: { initial: PlanView }) {
       <div className="space-y-2">
         {block(
           "A",
-          <PlanRevenueBlock inputs={drafts[active]} patch={patch} summary={summary} view={radar} periodLabel={label} scenarioLabel={scenarioLabel(active)} />,
+          <PlanRevenueBlock
+            inputs={drafts[active]}
+            patch={patch}
+            summary={summary}
+            view={radar}
+            periodLabel={label}
+            scenarioLabel={scenarioLabel(active)}
+            cashError={view.cashError}
+            onRetry={() => void reload()}
+            retrying={reloading}
+          />,
+          view.cashError ? <span className="text-[11px] font-medium text-rose-300">{t("blockError")}</span> : undefined,
         )}
         {block(
           "B",

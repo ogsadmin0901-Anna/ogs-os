@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import {
@@ -54,6 +55,9 @@ export function PlanRevenueBlock({
   view,
   periodLabel,
   scenarioLabel,
+  cashError,
+  onRetry,
+  retrying,
 }: {
   inputs: RadarScenarioInputs;
   patch: Patch;
@@ -61,6 +65,10 @@ export function PlanRevenueBlock({
   view: RadarView;
   periodLabel: string;
   scenarioLabel: string;
+  /** Không đọc được khoản thu Finance → phần số thực tế báo lỗi trong khối (thông số / Forecast vẫn chạy). */
+  cashError: boolean;
+  onRetry: () => void;
+  retrying: boolean;
 }) {
   const t = useTranslations("components.ceo.plan");
   const tr = useTranslations("components.ceo.radar");
@@ -136,13 +144,31 @@ export function PlanRevenueBlock({
         </Panel>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <RadarPerformanceCard p={view.performance} label={periodLabel} undatedInvoices={view.undatedInvoices} />
-        <RadarTargetClientCard clients={view.clients} summary={summary} />
-      </div>
-      <RadarTierCards clients={view.clients} summary={summary} thresholds={view.settings.tierThresholds} />
-      <RadarClientList clients={view.clients} />
-      <RadarMonthlyCharts monthly={view.monthly} targetClients={summary.targetClientTotal} />
+      {cashError ? (
+        <div role="alert" data-screen-state="error" className="flex flex-wrap items-center gap-3 rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200">
+          <AlertTriangle size={15} aria-hidden className="shrink-0" />
+          <span className="min-w-0 flex-1">{t("revenueLoadError")}</span>
+          <button
+            type="button"
+            onClick={onRetry}
+            disabled={retrying}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-300/50 px-3 text-[13px] font-medium hover:bg-rose-300/10 disabled:opacity-50"
+          >
+            <RefreshCw size={14} aria-hidden />
+            {t("pnl.retry")}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <RadarPerformanceCard p={view.performance} label={periodLabel} undatedInvoices={view.undatedInvoices} />
+            <RadarTargetClientCard clients={view.clients} summary={summary} />
+          </div>
+          <RadarTierCards clients={view.clients} summary={summary} thresholds={view.settings.tierThresholds} />
+          <RadarClientList clients={view.clients} />
+          <RadarMonthlyCharts monthly={view.monthly} targetClients={summary.targetClientTotal} />
+        </>
+      )}
     </div>
   );
 }

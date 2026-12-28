@@ -2,6 +2,7 @@ import { canHaveCeoGroup, countsAsRevenue, type CeoGroup } from "@/lib/finance/f
 import { pnlLineOfExpense } from "@/lib/finance/pnl-model";
 import {
   RADAR_SCENARIO_KINDS,
+  grossAmount,
   periodRange,
   ratioPct,
   stableJson,
@@ -24,7 +25,10 @@ import {
 //      các dòng trên ra đúng số này). Không dùng Kế hoạch Finance (FinPlanLine).
 //  - Budget kỳ = Budget năm × số tháng của kỳ ÷ 12 (model tính theo tháng đều nhau, không có số riêng từng tháng). Kỳ chưa có tháng nào
 //    (YTD năm chưa tới) → "—".
-//  - Actual kỳ = ĐÚNG luật báo cáo P&L Finance (pnl-model.ts, tiền trước VAT): Doanh thu = hoá đơn loại Dịch vụ có ngày hoá đơn trong kỳ;
+//  - CƠ SỞ TIỀN: Budget (computeScenario) là tiền GỒM VAT, PIT → Actual cũng quy về GỒM VAT (= tiền trước VAT của P&L Finance + VAT
+//    của từng chứng từ, grossAmount) để Chênh lệch so cùng cơ sở. Lương / Bảo hiểm không chịu VAT → lấy đúng tiền trước VAT (VAT% nhập
+//    trên khoản chi lương bị bỏ qua) nên vẫn khớp từng đồng báo cáo P&L Finance (AC4).
+//  - Actual kỳ = ĐÚNG luật lọc của báo cáo P&L Finance (pnl-model.ts): Doanh thu = hoá đơn loại Dịch vụ có ngày hoá đơn trong kỳ;
 //    khoản chi trong kỳ, bỏ Sub-category "Ghi P&L = Không" (334, 3383…). Khoản chi chia dòng: Sub-category Payroll gán Nhóm CEO
 //    Lương / Bảo hiểm → Lương / Bảo hiểm; còn lại theo dòng P&L (pnlLineOfExpense): Chi phí trực tiếp → Chi phí trực tiếp; nhân sự chưa
 //    gán nhóm, bán hàng, G&A → Chi phí khác. Lợi nhuận = Doanh thu − mọi khoản chi (= PBT của báo cáo P&L).
@@ -84,6 +88,8 @@ export const PLAN_COST_KEYS: ReadonlySet<PlanPnlKey> = new Set<PlanPnlKey>(["SAL
 export interface PlanExpenseFact {
   /** Tiền trước VAT (như báo cáo P&L Finance). */
   amountExVat: number;
+  /** VAT% của khoản chi (bỏ qua với Lương / Bảo hiểm — không chịu VAT). */
+  vatRate: number;
   /** Category của khoản chi (fincat_*); null = khoản chi cũ. */
   categoryId: string | null;
   hasContract: boolean;
@@ -94,7 +100,7 @@ export interface PlanExpenseFact {
 }
 
 export interface PlanActualFacts {
-  /** Doanh thu Dịch vụ trước VAT trong kỳ (đã lọc ở máy chủ như báo cáo P&L). */
+  /** Doanh thu Dịch vụ GỒM VAT trong kỳ (đã lọc ở máy chủ như báo cáo P&L — xem revenueGrossOf). */
   revenue: number;
   /** Khoản chi trong kỳ đã bỏ Sub-category "Ghi P&L = Không". */
   expenses: readonly PlanExpenseFact[];
@@ -121,6 +127,12 @@ function groupOfExpense(e: PlanExpenseFact, assigned: ReadonlySet<CeoGroup>): Ce
   return assigned.has(e.ceoGroup) ? e.ceoGroup : null;
 }
 
+/** Tổng gồm VAT từ tổng tiền trước VAT theo từng mức VAT% (máy chủ groupBy vatRate). */
+export function revenueGrossOf(groups: readonly { amountExVat: number; vatRate: number }[]): number {
+  return groups.reduce((sum, g) => sum + grossAmount(g.amountExVat, g.vatRate), 0);
+}
+
+/** Actual gồm VAT (cùng cơ sở với Budget). Lương / Bảo hiểm luôn trước VAT. */
 export function planActualsOf(f: PlanActualFacts): PlanActuals {
   const assigned = new Set(f.assignedGroups);
   let salary = 0;
@@ -131,8 +143,8 @@ export function planActualsOf(f: PlanActualFacts): PlanActuals {
     const g = groupOfExpense(e, assigned);
     if (g === "SALARY") salary += e.amountExVat;
     else if (g === "INSURANCE") insurance += e.amountExVat;
-    else if (pnlLineOfExpense(e) === "COGS") direct += e.amountExVat;
-    else other += e.amountExVat;
+    else if (pnlLineOfExpense(e) === "COGS") direct += grossAmount(e.amountExVat, e.vatRate);
+    else other += grossAmount(e.amountExVat, e.vatRate);
   }
   const expenseTotal = salary + insurance + direct + other;
   return {
@@ -347,6 +359,8 @@ export const tiersOf = (clients: RadarView["clients"]): Record<string, RadarTier
 
 export interface PlanView {
   radar: RadarView;
+  /** true = không đọc được khoản thu Finance của Radar: số thực tế ở A trống + báo lỗi trong khối A, E báo lỗi; thông số / Budget vẫn chạy. */
+  cashError: boolean;
   /** 3 kịch bản của năm đang chọn (Mô phỏng 01–03). */
   scenarios: Record<RadarScenarioKind, PlanScenario>;
   /** Số tháng của kỳ đang chọn (Budget kỳ = Budget năm × số tháng ÷ 12). */

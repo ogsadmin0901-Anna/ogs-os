@@ -7,7 +7,7 @@ import type { PlanPnlRow } from "@/lib/ceo/radar-plan-model";
 import { cn } from "@/lib/utils";
 
 // Khối D · P&L Summary của tab 1 (OGS-338). Bảng 7 cột: Hạng mục · Budget năm · % Revenue · Budget kỳ chọn · Actual kỳ chọn · % Revenue ·
-// Chênh lệch. Budget theo kịch bản đang áp dụng (đổi ngay khi kéo thông số); Actual chỉ đọc Finance (không có ô nhập). Tiền đủ chữ số, dấu
+// Chênh lệch. Cơ sở tiền ghi ở đầu bảng: GỒM VAT, PIT cho cả Budget và Actual (Lương / Bảo hiểm không chịu VAT). Budget theo kịch bản đang áp dụng (đổi ngay khi kéo thông số); Actual chỉ đọc Finance (không có ô nhập). Tiền đủ chữ số, dấu
 // phân cách, canh phải. Ô trống: Actual chưa có nguồn → "Chưa có dữ liệu"; Budget không có trong model / % khi Doanh thu = 0 → "—".
 // Không đọc được Finance → báo lỗi trong khối + Thử lại (Budget vẫn hiện).
 
@@ -37,7 +37,12 @@ export function PlanPnlTable({
 
   return (
     <div className="space-y-3">
-      <p className="text-[12px] text-[#9fb8a3]">{t("intro", { scenario: scenarioLabel, period: periodLabel })}</p>
+      <div className="space-y-1">
+        <p className="text-[12px] text-[#9fb8a3]">{t("intro", { scenario: scenarioLabel, period: periodLabel })}</p>
+        <p data-pnl-basis className="text-[12px] font-medium text-[#dbe9d6]">
+          {t("basis")}
+        </p>
+      </div>
       {error && (
         <div role="alert" data-screen-state="error" className="flex flex-wrap items-center gap-3 rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200">
           <AlertTriangle size={15} aria-hidden className="shrink-0" />

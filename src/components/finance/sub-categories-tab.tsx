@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
@@ -34,6 +35,19 @@ export function SubCategoriesTab({ rows, canManage }: { rows: SubCategoryRow[]; 
   const groupLabel = (g: CeoGroup | null) => t(`group.${g ?? NONE}`);
   const groupOptions = [{ value: NONE, label: groupLabel(null) }, ...CEO_GROUPS.map((g) => ({ value: g, label: groupLabel(g) }))];
   const assigned = (g: CeoGroup) => rows.some((r) => r.ceoGroup === g);
+  /** Gán nhóm nhưng "Ghi P&L = Không" (334, 3383…) → khoản chi không vào P&L nên Actual nhóm đó ở /ceo luôn 0: cảnh báo ngay trên dòng. */
+  const withWarn = (r: SubCategoryRow, content: ReactNode) =>
+    r.ceoGroup !== null && !r.inPnl ? (
+      <div className="min-w-[9rem] space-y-1">
+        {content}
+        <p data-ceo-group-warn className="flex items-start gap-1 text-[12px] leading-snug text-amber-700">
+          <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
+          {t("notInPnlWarn", { group: groupLabel(r.ceoGroup) })}
+        </p>
+      </div>
+    ) : (
+      content
+    );
 
   const change = (row: SubCategoryRow, value: string) => {
     const next = ceoGroupOf(value);
@@ -58,8 +72,9 @@ export function SubCategoriesTab({ rows, canManage }: { rows: SubCategoryRow[]; 
       header: t("ceoGroup"),
       cell: (r) => {
         if (!r.payroll) return <span className="text-os-muted">—</span>;
-        if (!canManage) return groupLabel(r.ceoGroup);
-        return (
+        if (!canManage) return withWarn(r, groupLabel(r.ceoGroup));
+        return withWarn(
+          r,
           <div className="min-w-[9rem]">
             <CustomSelect
               size="sm"
@@ -69,7 +84,7 @@ export function SubCategoriesTab({ rows, canManage }: { rows: SubCategoryRow[]; 
               disabled={busy}
               onChange={(v) => change(r, v)}
             />
-          </div>
+          </div>,
         );
       },
     },

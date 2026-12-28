@@ -1879,6 +1879,7 @@
           "E": "E · Client Cashflow"
         },
         "blockError": "Finance read error",
+        "revenueLoadError": "Could not read receipts from Finance — block A actuals (Performance, Tier, client list, charts) are not shown for now. Inputs and Forecast still work.",
         "clientCount": "{count} clients",
         "reloadError": "Could not reload the numbers. Try again later.",
         "scenario": {
@@ -1955,6 +1956,7 @@
         },
         "pnl": {
           "intro": "Budget per {scenario} (updates as you drag). Actual for {period} is read from Finance, no manual entry.",
+          "basis": "Amounts in ₫ INCLUDING VAT and PIT — Budget and Actual on the same basis. Salary and insurance carry no VAT.",
           "caption": "P&L Summary — Budget and Actual by line",
           "cols": {
             "item": "Line",
@@ -1982,7 +1984,7 @@
           "loadError": "Could not read Actual from Finance. Budget is still shown.",
           "retry": "Retry",
           "noteBudget": "Period budget = annual budget × months in the period ÷ 12. Variance = Actual − period budget.",
-          "noteActual": "Actual follows the Finance P&L report rules: amounts before VAT, excluding sub-categories with “In P&L = No” (334, 3383…).",
+          "noteActual": "Actual is filtered by the Finance P&L report rules (excluding sub-categories with “In P&L = No” — 334, 3383…), then each document’s VAT is added so it matches the Budget basis. Salary and insurance equal the P&L report figures (no VAT added).",
           "noteMissing": "Salary / Insurance come from Payroll sub-categories that Finance tagged with a “CEO group” (Finance → Expense & Payment → Sub-category). Untagged Payroll costs sit in Other expenses.",
           "noteCommission": "Commission has no separate actual source yet — commission expenses (if any) sit in Other expenses."
         },
@@ -4483,6 +4485,7 @@
         "saved": "CEO group saved",
         "empty": "No sub-categories yet",
         "emptyHint": "Add sub-categories in the New expense form (+ Add).",
+        "notInPnlWarn": "“In P&L = No” — these expenses are not in the P&L, so Actual {group} on the CEO Overview does not count this row.",
         "note": "Only Payroll sub-categories can have a CEO group. Sub-categories with “In P&L = No” (334, 3383…) are not counted in the P&L even when tagged. Add new sub-categories in the New expense form."
       }
     },

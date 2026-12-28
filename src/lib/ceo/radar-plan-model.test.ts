@@ -14,6 +14,7 @@ import {
   planActualsOf,
   planBudgetYear,
   planScenariosOf,
+  revenueGrossOf,
   scenarioDirty,
   type PlanExpenseFact,
 } from "./radar-plan-model";
@@ -29,6 +30,7 @@ const P = (mode: RadarPeriod["mode"], extra: Partial<RadarPeriod> = {}): RadarPe
 
 const exp = (amountExVat: number, o: Partial<PlanExpenseFact> = {}): PlanExpenseFact => ({
   amountExVat,
+  vatRate: 0,
   categoryId: "fincat_ga",
   hasContract: false,
   ceoGroup: null,
@@ -153,6 +155,52 @@ test("% Revenue theo cột; Doanh thu = 0 → '—'; Chênh lệch = Actual − 
   assert.equal(failed[0].budgetYear, result.revenueYear);
 });
 
+test("Cơ sở tiền D: Actual GỒM VAT như Budget; Lương / Bảo hiểm không cộng VAT (khớp P&L Finance — AC4)", () => {
+  assert.equal(revenueGrossOf([{ amountExVat: 1_000, vatRate: 10 }, { amountExVat: 500, vatRate: 8 }, { amountExVat: 200, vatRate: 0 }]), 1_100 + 540 + 200);
+  assert.equal(revenueGrossOf([]), 0);
+  const a = planActualsOf({
+    revenue: 2_200,
+    expenses: [
+      exp(1_000, { categoryId: "fincat_cogs", vatRate: 10 }),
+      exp(100, { vatRate: 8 }),
+      { ...payroll(700, "SALARY"), vatRate: 10 }, // VAT% nhập nhầm trên khoản lương → bỏ qua
+      { ...payroll(90, "INSURANCE"), vatRate: 10 },
+    ],
+    assignedGroups: ["SALARY", "INSURANCE"],
+  });
+  assert.equal(a.direct, 1_100);
+  assert.equal(a.other, 108);
+  assert.equal(a.salary, 700);
+  assert.equal(a.insurance, 90);
+  assert.equal(a.profit, 2_200 - 1_100 - 108 - 700 - 90);
+});
+
+test("Đúng kế hoạch (số Tài chính khớp Budget, có VAT) → Chênh lệch ≈ 0 ở Doanh thu, Lương, Bảo hiểm, Chi phí trực tiếp, Chi phí khác", () => {
+  const result = computeScenario(DEFAULT_SCENARIO_INPUTS, DEFAULT_RADAR_INSURANCE, null);
+  const months = 3;
+  const y = planBudgetYear(result);
+  const per = (k: keyof typeof y) => periodBudget(y[k], months)!;
+  const actuals = planActualsOf({
+    // Hoá đơn dịch vụ VAT 8%: tiền trước VAT = Budget ÷ 1,08.
+    revenue: revenueGrossOf([{ amountExVat: per("REVENUE") / 1.08, vatRate: 8 }]),
+    expenses: [
+      { ...payroll(per("SALARY"), "SALARY"), vatRate: 10 },
+      payroll(per("INSURANCE"), "INSURANCE"),
+      exp(per("DIRECT") / 1.1, { categoryId: "fincat_cogs", vatRate: 10 }),
+      exp(per("OTHER"), { vatRate: 0 }),
+    ],
+    assignedGroups: ["SALARY", "INSURANCE"],
+  });
+  const rows = buildPlanPnl({ result, months, actuals });
+  for (const key of ["REVENUE", "SALARY", "INSURANCE", "DIRECT", "OTHER"] as const) {
+    const r = rows.find((x) => x.key === key)!;
+    assert.ok(r.diff !== null && Math.abs(r.diff) <= 1, `${key}: ${r.diff}`);
+  }
+  // Commission chưa có nguồn Actual → Lợi nhuận Actual chỉ lệch đúng phần Commission kế hoạch.
+  const profit = rows.find((x) => x.key === "PROFIT")!;
+  assert.ok(Math.abs(profit.diff! - per("COMMISSION")) <= 5, String(profit.diff));
+});
+
 // ---------- Khối E ----------
 
 const cash = (o: Partial<RadarCashItem>): RadarCashItem => ({
@@ -256,6 +304,9 @@ test("AC5: API tab 1 kiểm quyền CEO Radar ở dòng đầu; tab 1 kiểm quy
   assert.match(fn.split("\n")[1].trim(), /^await assertCeoRadar\(session\);$/);
   // Actual P&L dùng đúng luật lọc của báo cáo P&L Finance.
   assert.ok(server.includes("PNL_EXPENSE_WHERE"));
+  // Lỗi đọc khoản thu Finance không làm sập cả tab: tab 1 đọc mềm, E báo lỗi theo.
+  assert.ok(fn.includes("buildRadarFor(period, { softCash: true })"));
+  assert.match(fn, /cashError \? Promise\.resolve\(null\)/);
   const page = read("src/app/(dashboard)/ceo/page.tsx");
   assert.match(page, /<CeoPlanTab session=\{session\} period=\{period\} \/>/);
 });
@@ -266,7 +317,9 @@ test("AC5: chỉ finance.manage đổi được Nhóm CEO; chỉ Sub-category Pa
   assert.match(fn.split("\n")[1].trim(), /^const \{ session \} = await requireFinanceManage\(\);$/);
   assert.ok(fn.includes("canHaveCeoGroup(row.categoryId)"));
   const tab = read("src/components/finance/sub-categories-tab.tsx");
-  assert.match(tab, /if \(!canManage\) return groupLabel\(r\.ceoGroup\);/);
+  assert.match(tab, /if \(!canManage\) return withWarn\(r, groupLabel\(r\.ceoGroup\)\);/);
+  // Gán nhóm mà "Ghi P&L = Không" → cảnh báo ngay trên dòng.
+  assert.match(tab, /r\.ceoGroup !== null && !r\.inPnl/);
 });
 
 test("AC5 / AC6: tab 1 không có ô nhập Actual; tab Radar không còn hiện khối A–C", () => {
