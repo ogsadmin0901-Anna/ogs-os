@@ -1084,7 +1084,9 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
       label: tr("labels"),
       render: () => <WorkItemLabels key={item.id} workItemId={item.id} spaceId={spaceId} assigned={item.labels ?? []}
         readOnly={!canEdit} canCreate={canCreateLabel} />,
-      hasValue: () => (item.labels?.length ?? 0) > 0,
+      // Bố cục mặc định để sys:labels ở phần "hidden" (chỉ hiện khi hasValue) → người có quyền sửa luôn thấy ô để gắn nhãn
+      // đầu tiên (đây là nơi duy nhất gắn nhãn trên giao diện); người chỉ xem thấy ô khi việc đã có nhãn.
+      hasValue: () => canEdit || (item.labels?.length ?? 0) > 0,
       plain: true,
     },
     // Story / Task / Bug (không phải Epic): sản phẩm riêng của việc — chưa gắn thì theo Epic cha (owner 2026-10-30:

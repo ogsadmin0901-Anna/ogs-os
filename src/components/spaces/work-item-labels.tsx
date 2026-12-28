@@ -104,15 +104,25 @@ export function WorkItemLabels({ workItemId, spaceId, assigned: assignedProp, re
   async function create(name: string) {
     setPending(true);
     try {
-      const created = await createLabel({ name, color, spaceId });
-      const label = { id: created.id, name: created.name, color: created.color };
+      // Bước 1: tạo nhãn trong space. Lỗi ở đây → "Chưa tạo được nhãn".
+      let label: LabelItem;
+      try {
+        const created = await createLabel({ name, color, spaceId });
+        label = { id: created.id, name: created.name, color: created.color };
+      } catch (err) {
+        toastActionError(err, t("khongTaoDuoc"));
+        return;
+      }
       setAvailable((prev) => (prev ? withLabel(prev, label) : [label]));
-      await addLabelToStory(workItemId, label.id);
-      setAssigned((prev) => withLabel(prev, label));
       setQuery("");
-      router.refresh();
-    } catch (err) {
-      toastActionError(err, t("khongTaoDuoc"));
+      // Bước 2: gắn vào việc. Nhãn đã được tạo rồi (vẫn nằm trong danh sách để chọn lại) → lỗi thì báo "chưa lưu được".
+      try {
+        await addLabelToStory(workItemId, label.id);
+        setAssigned((prev) => withLabel(prev, label));
+        router.refresh();
+      } catch (err) {
+        toastActionError(err, t("khongLuuDuoc"));
+      }
     } finally {
       setPending(false);
     }
