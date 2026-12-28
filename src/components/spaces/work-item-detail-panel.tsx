@@ -54,7 +54,7 @@ import { EpicGoalPicker } from "@/components/goals/link-epic-dialog";
 import { DealCampaignsLine } from "@/components/crm/campaign/deal-campaigns-line";
 import { DEAL_LEAD_FIELD_KEYS, useDealLeadFields } from "@/components/crm/deal-lead-fields";
 import { WorkItemActionsMenu, WorkItemCopyLinkButton } from "@/components/spaces/work-item-actions-menu";
-import { useSpaceCanOn } from "@/components/spaces/space-permissions-context";
+import { useSpaceCan, useSpaceCanOn } from "@/components/spaces/space-permissions-context";
 import { IntakeLozenge, useWorkItemIntakeDecision, WorkItemIntakeBar, type WorkItemIntakeController } from "@/components/spaces/intake/work-item-intake-bar";
 import { isIntakeDecision, isWorkItemIntake, type WorkItemIntake } from "@/lib/intake";
 import { withCurrentPerson } from "@/lib/system-users";
@@ -93,6 +93,8 @@ import { HrFinFieldsSection } from "@/components/hr-fin/hr-fin-fields-section";
 import { SensitiveNumberWarning } from "@/components/hr-fin/sensitive-number-warning";
 import { isHrFinSpaceType, workStatusNamespace } from "@/lib/hr-fin/hr-fin-model";
 import { RolloverBadge } from "@/components/task-row/rollover-badge";
+import { WorkItemLabels } from "@/components/spaces/work-item-labels";
+import type { LabelItem } from "@/lib/work-item-labels-model";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
 interface WorkItemType { id: string; name: string; icon: string; color: string }
@@ -148,6 +150,8 @@ interface Story extends TaskExtraValues {
   release: { id: string; name: string } | null;
   workItemType: WorkItemType | null;
   linkedBug: LinkedBug | null;
+  /** OGS-333: nhãn đang gắn (getWorkItem) — ô Nhãn của khung chi tiết. Thiếu = chưa có nhãn. */
+  labels?: LabelItem[];
   /** Discovery: khác ACCEPTED = chưa vào Backlog (Cần quyết định / Tiếp theo / Để sau / Không làm; thiếu → ACCEPTED). */
   intake?: WorkItemIntake;
   subtasks: SubtaskRow[];
@@ -209,6 +213,7 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
   const router = useRouter();
   const pathname = usePathname();
   const canOn = useSpaceCanOn(spaceId);
+  const can = useSpaceCan(spaceId);
   const [deletedKey, setDeletedKey] = useState<string | null>(null);
   function handleDeleted(info: { key: string | null; title: string }) {
     if (onDeleted) { onDeleted(); router.refresh(); return; }
@@ -483,6 +488,8 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
     customerId, onCustomerChange,
     affectsVersionId, onAffectsVersionChange,
     members, epics: projectFields.filterEpics(epics), releases, stages, customers, item, intakeCtl, spaceId,
+    // OGS-333: ô Nhãn — gắn / gỡ = quyền sửa việc; tạo nhãn mới = quyền tạo của space (server kiểm lại).
+    canEdit: canEditItem, canCreateLabel: can("issue.create"),
     projectFieldKind: projectFields.enabled ? projectFields.kind : null,
     // Form gọn: ô Khách hàng chỉ khi space CRM (khách thuộc space đó) hoặc việc đã gắn khách.
     compact: compact ? { showCustomer: ctx?.spaceType === "CRM" || !!customerId } : null,
@@ -907,8 +914,12 @@ const DEFAULT_CONTEXT_FIELDS = ["sys:status", "sys:priority", "sys:assignee", "s
  */
 const MOBILE_STACKED_FIELD_KEYS: ReadonlySet<string> = new Set(["sys:deadline"]);
 
-function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, due, onDueSave, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind, compact = null, reviewFlow = false }: {
+function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys, status, setStatus, priority, setPriority, assigneeId, setAssigneeId, epicId, setEpicId, estimate, setEstimate, points, setPoints, description, setDescription, due, onDueSave, startDate, setStartDate, reporterId, setReporterId, releaseId, setReleaseId, timeSpent, setTimeSpent, timeRemaining, setTimeRemaining, productId, onProductChange, productOptions, dealValue, setDealValue, onDealValueChange, probability, setProbability, onProbabilityChange, installDate, onInstallDateChange, stageId, onStageChange, customerId, onCustomerChange, affectsVersionId, onAffectsVersionChange, members, epics, releases, stages, customers, item, intakeCtl, spaceId, projectFieldKind, compact = null, reviewFlow = false, canEdit = false, canCreateLabel = false }: {
   layout?: FieldLayoutItem[];
+  /** OGS-333: người xem sửa được việc → ô Nhãn có nút thêm / gỡ. */
+  canEdit?: boolean;
+  /** OGS-333: người xem tạo được nhãn trong space → ô Nhãn có "Tạo nhãn". */
+  canCreateLabel?: boolean;
   /** OGS-153: việc theo luồng Gửi duyệt → dropdown trạng thái không có "Chờ duyệt" (vào bằng nút Gửi duyệt). */
   reviewFlow?: boolean;
   /** OGS-132: form gọn → chỉ các ô giữ, đúng thứ tự (lib/work-item-compact-form-model.ts); null = đầy đủ. */
@@ -1068,10 +1079,15 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
         : <span className="block px-2 py-1.5 text-[13px] text-slate-500 max-md:text-[16px]">{NOT_IN_DELIVERY_HINT(tr)}</span>,
       hasValue: () => !!releaseId,
     },
+    // OGS-333: nhãn đã gắn + gắn / gỡ / tạo nhãn ngay tại ô (không đổi tên / màu / xoá nhãn của space).
     "sys:labels": {
       label: tr("labels"),
-      render: () => <div className="py-1.5 text-[13px] text-slate-500 max-md:text-[16px]">—</div>,
-      hasValue: () => false,
+      render: () => <WorkItemLabels key={item.id} workItemId={item.id} spaceId={spaceId} assigned={item.labels ?? []}
+        readOnly={!canEdit} canCreate={canCreateLabel} />,
+      // Bố cục mặc định để sys:labels ở phần "hidden" (chỉ hiện khi hasValue) → người có quyền sửa luôn thấy ô để gắn nhãn
+      // đầu tiên (đây là nơi duy nhất gắn nhãn trên giao diện); người chỉ xem thấy ô khi việc đã có nhãn.
+      hasValue: () => canEdit || (item.labels?.length ?? 0) > 0,
+      plain: true,
     },
     // Story / Task / Bug (không phải Epic): sản phẩm riêng của việc — chưa gắn thì theo Epic cha (owner 2026-10-30:
     // việc không thuộc epic nào vẫn phải hiện ở Calendar → Theo sản phẩm).
@@ -1319,7 +1335,7 @@ function LayoutFields({ layout, extraRenderers, excludeKeys, onlyKeys, forceKeys
           <div key={f.fieldKey} data-field-row
             className={`flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors duration-150 hover:bg-slate-50/70 ${stacked ? "max-md:flex-col max-md:items-stretch max-md:gap-1 max-md:py-2" : "max-md:min-h-12 max-md:py-1"}`}>
             <Label className={`${FIELD_LABEL_WIDTH_CLASS} shrink-0 ${FIELD_LABEL_CLASS} ${stacked ? "max-md:w-auto" : ""}`}>{fr.label}</Label>
-            <div className={`min-w-0 flex-1 ${cellClass} ${mobileValueClass}`}>{fr.render()}</div>
+            <div className={fr.plain ? "min-w-0 flex-1" : `min-w-0 flex-1 ${cellClass} ${mobileValueClass}`}>{fr.render()}</div>
           </div>
         );
       })}
