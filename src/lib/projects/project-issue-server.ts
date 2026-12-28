@@ -44,8 +44,9 @@ export async function assertProjectPic(spaceId: string, userId: string): Promise
   if (!member) throw projectIssueError(PROJECT_ISSUE_MSG.picNotFound, 422, "owner_id");
 }
 
-export async function assertServiceExists(serviceId: string): Promise<void> {
-  const service = await db.crmServiceCategory.findFirst({ where: { id: serviceId, active: true }, select: { id: true } });
+/** Dịch vụ đang dùng, thuộc danh mục dịch vụ của space nơi PRJ nằm (space của Client). */
+export async function assertServiceExists(spaceId: string, serviceId: string): Promise<void> {
+  const service = await db.crmServiceCategory.findFirst({ where: { id: serviceId, spaceId, active: true }, select: { id: true } });
   if (!service) throw projectIssueError(PROJECT_ISSUE_MSG.serviceNotFound, 422, "service_category_id");
 }
 
@@ -105,7 +106,7 @@ export async function createClientProjectFor(session: AuthSession, body: Record<
   if ("error" in parsed) throw projectIssueError(parsed.error, parsed.error === PROJECT_ISSUE_MSG.bodyInvalid ? 400 : 422, parsed.field);
   const input = parsed.value;
   const { customer, brand } = await loadClientBrand(input.clientId, input.brandId);
-  await assertServiceExists(input.serviceId);
+  await assertServiceExists(customer.spaceId, input.serviceId);
   const ownerId = input.ownerId ?? session.user.id;
   await assertProjectPic(customer.spaceId, ownerId);
   const now = new Date();

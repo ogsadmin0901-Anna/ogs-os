@@ -5,8 +5,10 @@ import {
   emptyProjectStudioDraft,
   firstProjectStudioError,
   isProjectStudioDirty,
+  projectStudioEmailLinkError,
   projectStudioErrors,
   projectStudioGateOk,
+  projectStudioGateReason,
   studioFieldOfApi,
   type ProjectStudioDraft,
   type ProjectStudioQuote,
@@ -114,4 +116,25 @@ test("Lỗi máy chủ hiện dưới đúng ô của form", () => {
   assert.equal(studioFieldOfApi("email_url"), "emailLink");
   assert.equal(studioFieldOfApi("working_link"), "workingLink");
   assert.equal(studioFieldOfApi(null), null);
+});
+
+test("Khung #gate nói đúng chỗ còn thiếu (chưa nhãn / chưa báo giá / chưa email / link trống / link sai)", () => {
+  assert.equal(projectStudioGateReason(filled({ brandId: "" }), null), "chuaChonNhan");
+  assert.equal(projectStudioGateReason(filled(), null), "nhanChuaCoBaoGia");
+  assert.equal(projectStudioGateReason(filled(), null, false), "chuaChonBaoGia", "đang nạp báo giá");
+  assert.equal(projectStudioGateReason(filled({ quoteId: "" }), QUOTE), "chuaChonBaoGia");
+  assert.equal(projectStudioGateReason(filled({ consent: "none" }), QUOTE), "chuaCoEmail");
+  assert.equal(projectStudioGateReason(filled({ consent: "recorded" }), QUOTE), "xacNhanChuaCoLink");
+  assert.equal(projectStudioGateReason(filled({ emailLink: "  " }), QUOTE), "chuaDanLink");
+  assert.equal(projectStudioGateReason(filled({ emailLink: "mail.google.com/abc" }), QUOTE), "linkSai");
+  assert.equal(projectStudioGateReason(filled(), QUOTE), null);
+  assert.equal(projectStudioGateReason({ ...filled(), internal: true, brandId: "" }, null), null, "nội bộ");
+});
+
+test("Ô Link email: dán thiếu https:// → báo lỗi dưới ô (kiểm khi rời ô / đang gõ, không cần bấm Tạo)", () => {
+  assert.equal(projectStudioEmailLinkError(filled({ emailLink: "mail.google.com/abc" })), "linkEmailSai");
+  assert.equal(projectStudioEmailLinkError(filled({ emailLink: "javascript:alert(1)" })), "linkEmailSai");
+  assert.equal(projectStudioEmailLinkError(filled()), null);
+  assert.equal(projectStudioEmailLinkError(filled({ emailLink: "" })), null, "trống: khung #gate nhắc, không báo lỗi ô");
+  assert.equal(projectStudioEmailLinkError(filled({ consent: "recorded", emailLink: "abc" })), null, "không ở chế độ dán link");
 });

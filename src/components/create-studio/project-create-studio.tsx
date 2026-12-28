@@ -26,8 +26,9 @@ import {
   emptyProjectStudioDraft,
   firstProjectStudioError,
   isProjectStudioDirty,
+  projectStudioEmailLinkError,
   projectStudioErrors,
-  projectStudioGateOk,
+  projectStudioGateReason,
   studioFieldOfApi,
   type ProjectStudioConsent,
   type ProjectStudioDraft,
@@ -133,10 +134,14 @@ function ProjectStudioForm({
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const fieldRefs = useRef<Partial<Record<ProjectStudioField, HTMLElement | null>>>({});
+  const consentRef = useRef<HTMLDivElement | null>(null);
+  // Ô Link email đã rời lần đầu → kiểm ngay khi gõ (trước đó chỉ kiểm lúc rời ô, tránh báo lỗi khi đang gõ dở).
+  const [emailTouched, setEmailTouched] = useState(false);
 
   const dirty = isProjectStudioDirty(draft, initial.current);
   const readyQuote = quote.status === "ready" ? quote.quote : null;
-  const gateOk = projectStudioGateOk(draft, readyQuote);
+  const gateReason = projectStudioGateReason(draft, readyQuote, quote.status === "ready");
+  const gateOk = gateReason === null;
   const brands = data.brands.filter((b) => b.customerId === draft.customerId);
 
   // Nhãn đổi → nạp báo giá CEO đã duyệt đang dùng của Nhãn; có thì chọn sẵn (và «xác nhận đã ghi» nếu xác nhận đã có link email).
@@ -173,7 +178,10 @@ function ProjectStudioForm({
     });
     if (field !== "internal" && field !== "consent") clearError(field as ProjectStudioField);
     if (field === "customerId") clearError("brandId");
-    if (field === "consent") clearError("emailLink");
+    if (field === "consent") {
+      clearError("emailLink");
+      setEmailTouched(false);
+    }
     setFormError(null);
   };
 
@@ -182,7 +190,22 @@ function ProjectStudioForm({
       setMode("full");
       setDetailsOpen(true);
     }
-    requestAnimationFrame(() => fieldRefs.current[field]?.focus());
+    // Lỗi link email khi không ở chế độ «Dán link» (vd «xác nhận đã ghi») hiện dưới ô Email xác nhận → focus ô đó.
+    const target = () => (field === "emailLink" && draft.consent !== "paste" ? consentRef.current : fieldRefs.current[field]);
+    requestAnimationFrame(() => target()?.focus());
+  };
+
+  const emailLinkMessage = (value: string) => {
+    const code = projectStudioEmailLinkError({ ...draft, emailLink: value });
+    return code ? t(`loi.${code}`) : undefined;
+  };
+  const changeEmailLink = (value: string) => {
+    set("emailLink", value);
+    if (emailTouched) setErrors((e) => ({ ...e, emailLink: emailLinkMessage(value) }));
+  };
+  const blurEmailLink = () => {
+    setEmailTouched(true);
+    setErrors((e) => ({ ...e, emailLink: emailLinkMessage(draft.emailLink) ?? e.emailLink }));
   };
 
   function reset() {
@@ -191,6 +214,7 @@ function ProjectStudioForm({
     setErrors({});
     setFormError(null);
     setQuote({ status: "idle" });
+    setEmailTouched(false);
   }
 
   async function submit(next: boolean) {
@@ -304,7 +328,7 @@ function ProjectStudioForm({
   return (
     <StudioDrawer
       open
-      header={header}
+      header={draft.internal ? { ...header, subtitle: t("dongPhuNoiBo") } : header}
       mode={mode}
       onModeChange={setMode}
       dirty={dirty}
@@ -365,7 +389,21 @@ function ProjectStudioForm({
               />
             )}
           </StudioField>
-          <StudioField label={t("dichVu")} required error={errors.serviceId}>
+          <StudioField
+            label={t("dichVu")}
+            required
+            error={errors.serviceId}
+            hint={
+              data.services.length === 0 ? (
+                <>
+                  {t("chuaCoDichVu")}{" "}
+                  <Link href={`/spaces/${data.spaceId}/settings/service-categories`} onClick={onClose} className="font-semibold text-os-accent underline">
+                    {t("themDichVu")}
+                  </Link>
+                </>
+              ) : undefined
+            }
+          >
             {(id, describedBy) => (
               <div ref={ref("serviceId")} tabIndex={-1} aria-describedby={describedBy} className="outline-none">
                 <CustomSelect id={id} value={draft.serviceId} onChange={(v) => set("serviceId", v)} options={serviceOptions} disabled={saving} />
@@ -421,9 +459,9 @@ function ProjectStudioForm({
                 </div>
               )}
             </StudioField>
-            <StudioField full label={t("emailXacNhan")} required>
+            <StudioField full label={t("emailXacNhan")} required error={draft.consent !== "paste" ? errors.emailLink : undefined}>
               {(id, describedBy) => (
-                <div aria-describedby={describedBy}>
+                <div ref={consentRef} tabIndex={-1} aria-describedby={describedBy} className="outline-none">
                   <CustomSelect id={id} value={draft.consent} onChange={(v) => set("consent", v as ProjectStudioConsent)} options={consentOptions} disabled={saving} />
                 </div>
               )}
@@ -443,7 +481,8 @@ function ProjectStudioForm({
                     maxLength={PROJECT_STUDIO_MAX.link}
                     placeholder={t("linkEmailGoiY")}
                     disabled={saving}
-                    onChange={(e) => set("emailLink", e.target.value)}
+                    onChange={(e) => changeEmailLink(e.target.value)}
+                    onBlur={blurEmailLink}
                     className={cn(STUDIO_INPUT, errors.emailLink && "border-os-danger")}
                   />
                 )}
@@ -451,7 +490,8 @@ function ProjectStudioForm({
             )}
             {!gateOk && (
               <div id="gate" role="status" className={cn(STUDIO_FULL, "rounded-[9px] border border-[#efdcbf] bg-[#fff5e7] px-3.5 py-[11px] text-[13px] leading-normal text-[#89612a]")}>
-                {t("chuaDuDieuKien")}
+                <p className="font-semibold">{t("chuaDuDieuKien")}</p>
+                {gateReason && <p className="mt-0.5">{t(`gate.${gateReason}`)}</p>}
               </div>
             )}
             {statusRow(t.rich("phuLucBanDau", bold), t("themLinkSauKhiTao"))}

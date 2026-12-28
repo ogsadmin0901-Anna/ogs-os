@@ -119,7 +119,8 @@ export function projectStudioErrors(draft: ProjectStudioDraft): Partial<Record<P
   if (!draft.startDate) out.startDate = "chonNgayBatDau";
   if (!draft.endDate) out.endDate = "chonNgayKetThuc";
   else if (draft.startDate && draft.endDate < draft.startDate) out.endDate = "ketThucTruocBatDau";
-  if (!draft.internal && draft.consent === "paste" && draft.emailLink.trim() && !httpUrlOf(draft.emailLink, 2000)) out.emailLink = "linkEmailSai";
+  const emailLink = projectStudioEmailLinkError(draft);
+  if (emailLink) out.emailLink = emailLink;
   if (draft.workingLink.trim() && !httpUrlOf(draft.workingLink, WORKING_LINK_MAX)) out.workingLink = "workingLinkSai";
   if (draft.note.trim().length > PROJECT_NOTE_MAX) out.note = "ghiChuDai";
   return out;
@@ -140,15 +141,50 @@ export interface ProjectStudioQuote {
 }
 
 /**
+ * Lý do khung #gate (chữ `components.createStudio.project.gate.<mã>`) — nói đúng chỗ còn thiếu:
+ *  - chuaChonNhan: chưa chọn Nhãn (chưa có báo giá để chọn)
+ *  - nhanChuaCoBaoGia: Nhãn chưa có báo giá CEO đã duyệt
+ *  - chuaChonBaoGia: chưa chọn báo giá (hoặc chọn bản khác bản đang dùng)
+ *  - chuaCoEmail: «Chưa có xác nhận email»
+ *  - xacNhanChuaCoLink: «(xác nhận đã ghi)» nhưng xác nhận chưa có link email
+ *  - chuaDanLink: chọn «Dán link» mà ô Link email còn trống
+ *  - linkSai: link đã dán không phải http(s)
+ */
+export type ProjectStudioGateReason =
+  | "chuaChonNhan"
+  | "nhanChuaCoBaoGia"
+  | "chuaChonBaoGia"
+  | "chuaCoEmail"
+  | "xacNhanChuaCoLink"
+  | "chuaDanLink"
+  | "linkSai";
+
+/** null = đủ điều kiện cấp PRJ (dự án nội bộ, hoặc đúng báo giá CEO đã duyệt của Nhãn + email khách đồng ý). `quoteLoaded` = đã nạp xong báo giá của Nhãn. */
+export function projectStudioGateReason(draft: ProjectStudioDraft, quote: ProjectStudioQuote | null, quoteLoaded = true): ProjectStudioGateReason | null {
+  if (draft.internal) return null;
+  if (!draft.brandId) return "chuaChonNhan";
+  if (!quote) return quoteLoaded ? "nhanChuaCoBaoGia" : "chuaChonBaoGia";
+  if (draft.quoteId !== quote.id) return "chuaChonBaoGia";
+  if (draft.consent === "recorded") return quote.recordedEmail ? null : "xacNhanChuaCoLink";
+  if (draft.consent === "paste") {
+    if (!draft.emailLink.trim()) return "chuaDanLink";
+    return httpUrlOf(draft.emailLink, 2000) ? null : "linkSai";
+  }
+  return "chuaCoEmail";
+}
+
+/**
  * Đủ điều kiện cấp PRJ trên form (khung #gate ẩn, nút Tạo mở): dự án nội bộ, hoặc đã chọn đúng báo giá CEO đã duyệt của Nhãn + email khách
  * đồng ý (xác nhận đã ghi có link, hoặc link http(s) vừa dán).
  */
 export function projectStudioGateOk(draft: ProjectStudioDraft, quote: ProjectStudioQuote | null): boolean {
-  if (draft.internal) return true;
-  if (!quote || draft.quoteId !== quote.id) return false;
-  if (draft.consent === "recorded") return quote.recordedEmail;
-  if (draft.consent === "paste") return !!httpUrlOf(draft.emailLink, 2000);
-  return false;
+  return projectStudioGateReason(draft, quote) === null;
+}
+
+/** Lỗi ô Link email khi rời ô / đang gõ (sau lần rời ô đầu): đã dán mà không phải http(s) → «Link email phải bắt đầu bằng http:// hoặc https://». */
+export function projectStudioEmailLinkError(draft: ProjectStudioDraft): "linkEmailSai" | null {
+  if (draft.internal || draft.consent !== "paste" || !draft.emailLink.trim()) return null;
+  return httpUrlOf(draft.emailLink, 2000) ? null : "linkEmailSai";
 }
 
 /** Ô của form ứng với ô API máy chủ báo lỗi (lỗi máy chủ hiện ngay dưới ô sai). */
