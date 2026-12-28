@@ -17,21 +17,33 @@ import {
 import { loadCeoTasksCustomers, loadCeoTasksData, type CeoCustomerOption } from "@/lib/ceo/ceo-tasks-server";
 import { KpiCard, KpiGrid, OS_ACTION_CLASS, SectionCard } from "@/components/os/os-ui";
 import { ScreenErrorRefresh, ScreenLoading } from "@/components/screen-state";
-import { CeoHeader } from "@/components/ceo/ceo-ui";
+import { CeoHeader, type CeoShellData } from "@/components/ceo/ceo-ui";
 import { CeoTasksFilter } from "@/components/ceo/ceo-tasks-filter";
 import { CeoTasksTableView } from "@/components/ceo/ceo-tasks-tables";
 
 // Tab "Tasks Performance" của Tổng quan CEO (OGS-191, /ceo?tab=tasks). Toàn bộ nội dung tab nằm ở đây — trang /ceo chỉ gắn 1 nhánh
-// render (gộp với khung 6 tab OGS-188 chỉ đụng vài dòng). Server component — trang đã qua cổng quyền "Xem Tổng quan CEO" trước.
+// render (gộp với khung 7 tab OGS-337 chỉ đụng vài dòng). Server component — trang đã qua cổng quyền CEO (luật CEO Radar) trước.
 // Trạng thái: Đang tải → khung xương (Suspense) · Không có việc → "Chưa có việc trong kỳ này" ở từng khối · Lỗi → thông báo + Thử lại.
 
 type RawParams = Record<string, string | string[] | undefined>;
 
-export function CeoTasksTab({ session, params, today, locale }: { session: AuthSession; params: RawParams; today: Ymd; locale: BizLocale }) {
+export function CeoTasksTab({
+  session,
+  params,
+  today,
+  locale,
+  shell,
+}: {
+  session: AuthSession;
+  params: RawParams;
+  today: Ymd;
+  locale: BizLocale;
+  shell: CeoShellData;
+}) {
   const query = parseCeoTasksQuery(params, today);
   return (
     <div className="space-y-5 animate-fade-in">
-      <CeoTasksHeader locale={locale} />
+      <CeoTasksHeader locale={locale} shell={shell} />
       <Suspense fallback={<div className="h-[62px] rounded-xl border border-os-line bg-os-surface" aria-hidden />}>
         <FilterLoader session={session} query={query} today={today} />
       </Suspense>
@@ -42,9 +54,9 @@ export function CeoTasksTab({ session, params, today, locale }: { session: AuthS
   );
 }
 
-async function CeoTasksHeader({ locale }: { locale: BizLocale }) {
+async function CeoTasksHeader({ locale, shell }: { locale: BizLocale; shell: CeoShellData }) {
   const t = await getTranslations("components.ceo.ceoTasks");
-  return <CeoHeader subtitle={t("subtitle")} active="tasks" locale={locale} />;
+  return <CeoHeader subtitle={t("subtitle")} active="tasks" locale={locale} shell={shell} />;
 }
 
 async function FilterLoader({ session, query, today }: { session: AuthSession; query: CeoTasksQuery; today: Ymd }) {

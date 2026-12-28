@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { createNotifications, type NotificationInput } from "@/lib/notify";
 import type { AuthSession } from "@/lib/require-auth";
 import { AI_STATES } from "@/lib/agent/pipeline";
-import { lockRef, readAiState, readAiStep, resolveTaskRef } from "@/lib/agent/task-ref";
+import { lockRef, readAiState, readAiStep, resolveTaskRef, userTaskPartsOf } from "@/lib/agent/task-ref";
+import { userTaskLabel } from "@/lib/work-item-task-code";
 import { applyBotTransition } from "@/lib/agent/tasks";
 import { humanUserWhere } from "@/lib/system-users";
 import {
@@ -138,11 +139,13 @@ async function blockTask(
   if (!moved) return false;
   if (facts.ownerId) {
     const workItemId = ref.kind === "subtask" ? ref.parentId : ref.id;
+    // OGS-331: tiêu đề người đọc → mã TASK (việc con: TASK cha › tên), không khoá KEY-n bot gửi lên.
+    const task = await userTaskPartsOf(ref);
     await notifySafe([
       {
         userId: facts.ownerId,
         type: "agent_cost_cap_task",
-        title: `Chạm Trần mỗi việc: ${code} (${facts.agentName})`.slice(0, 255),
+        title: `Chạm Trần mỗi việc: ${task ? userTaskLabel(task) : "việc"} (${facts.agentName})`.slice(0, 255),
         message: `Chi phí ${vnd(facts.costVnd)} / trần ${vnd(facts.capVnd)}. Việc đã chuyển "Cần người" — agent không làm tiếp việc này từ lượt sau.`,
         link: `/spaces/${ref.spaceId}/work-items/${workItemId}`,
       },

@@ -5,7 +5,7 @@
 // mục "Thêm thông tin" giống hộp Tạo nhanh — trạng thái, ưu tiên, phối hợp, người duyệt, link, nhắc việc — OGS-35).
 // Hộp thoại createPortal ra document.body, Esc / nút X đóng (không đóng khi đang lưu).
 
-import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LoaderCircle, Search, X } from "lucide-react";
 import { toast } from "sonner";
@@ -13,7 +13,7 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { BTN_OUTLINE, BTN_SOLID, FOCUS_RING } from "@/components/sales/customer/customer-styles";
 import {
   CustomerTaskFields,
-  customerTaskDraftProblem,
+  customerTaskDraftIssue,
   customerTaskDraftToInput,
   emptyCustomerTaskDraft,
   TASK_INPUT as INPUT,
@@ -21,6 +21,8 @@ import {
   type CustomerTaskProject,
 } from "@/components/sales/customer/customer-task-fields";
 import { taskStatusLabel, taskStatusTone } from "@/components/projects/project-ui";
+import type { BrandPickerHandle } from "@/components/quick-create/brand-picker";
+import { revealField } from "@/components/quick-create/reveal-field";
 import {
   createCustomerTask,
   linkCustomerProject,
@@ -204,7 +206,6 @@ interface LinkDialogProps {
 }
 
 export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkDialogProps) {
-  const tlLibText = useTranslations("common.libText");
   const tWorkStatus = useTranslations("common.workStatus");
   const tr = useTranslations("components.sales.customer.customerLinkedWorkDialogs");
   const [query, setQuery] = useState("");
@@ -239,10 +240,7 @@ export function LinkTaskDialog({ spaceId, customerId, onClose, onLinked }: LinkD
           render={(t) => (
             <>
               <p className="truncate text-[13px] text-slate-800">
-                <span
-                  className="font-semibold text-blue-700"
-                  title={t.legacyCode && t.legacyCode !== t.code ? `${tlLibText("LEGACY_CODE_LABEL")}: ${t.legacyCode}` : undefined}
-                >
+                <span className="font-semibold text-blue-700">
                   {t.code}
                 </span>{" "}
                 {t.title}
@@ -307,6 +305,10 @@ export function LinkProjectDialog({ spaceId, customerId, onClose, onLinked }: Li
 
 // ---------- Tạo task ----------
 
+/** Chỗ cuộn tới khi bấm Tạo thất bại (OGS-327). */
+const ERROR_SELECTOR = "[data-customer-task-error]";
+const BRAND_SELECTOR = "[data-brand-picker] [data-brand-field]";
+
 export function CreateCustomerTaskDialog({
   spaceId,
   customerId,
@@ -329,18 +331,62 @@ export function CreateCustomerTaskDialog({
   const [draft, setDraft] = useState<CustomerTaskDraft>(() => emptyCustomerTaskDraft());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canSubmit = !saving && customerTaskDraftProblem(tCustomerTaskFields, draft) === null;
+  // OGS-327: nút Tạo chỉ khoá lúc đang gửi. Bấm Tạo khi form chưa đủ → báo đỏ dưới ô sai + cuộn tới; ô Nhãn còn tên gõ dở chưa Lưu →
+  // tự lưu nhãn rồi tạo task; lỗi máy chủ → thông báo đỏ, cuộn tới cho thấy.
+  const [submitted, setSubmitted] = useState<{ brandPending: boolean } | null>(null);
+  const [reveal, setReveal] = useState<{ selector: string; seq: number } | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const brandRef = useRef<BrandPickerHandle>(null);
+  const submittingRef = useRef(false);
+  // Nhãn gõ dở chưa Lưu coi như đã có (bấm Tạo sẽ tự lưu) → báo ô sai kế tiếp.
+  const issueOf = (brandPending: boolean) =>
+    customerTaskDraftIssue(tCustomerTaskFields, brandPending && !draft.brandId ? { ...draft, brandId: "pending" } : draft);
+  const issue = submitted ? issueOf(submitted.brandPending) : null;
+
+  useEffect(() => {
+    if (reveal) revealField(formRef.current, reveal.selector, !reveal.selector.includes("error"));
+  }, [reveal]);
+  const revealAt = (selector: string) => setReveal((r) => ({ selector, seq: (r?.seq ?? 0) + 1 }));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canSubmit) return;
+    if (submittingRef.current) return;
+    const pendingBrand = brandRef.current?.pendingName() ?? "";
+    setSubmitted({ brandPending: !!pendingBrand });
+    const blocking = issueOf(!!pendingBrand);
+    if (blocking) {
+      // Nơi lưu chưa dùng được → câu lỗi ở ô thông báo đỏ; ô khác → báo dưới ô đó.
+      if (blocking.field === "target") {
+        setError(blocking.message);
+        revealAt(ERROR_SELECTOR);
+      } else {
+        revealAt(blocking.field === "brand" ? BRAND_SELECTOR : `[data-customer-task-field="${blocking.field}"]`);
+      }
+      return;
+    }
+    submittingRef.current = true;
     setSaving(true);
     setError(null);
+    let brandId = draft.brandId;
+    if (pendingBrand) {
+      const saved = (await brandRef.current?.savePending()) ?? null;
+      if (!saved) {
+        // Lưu nhãn lỗi (vd trùng tên) → không tạo task, lỗi đỏ dưới ô Nhãn.
+        submittingRef.current = false;
+        setSaving(false);
+        setSubmitted({ brandPending: false });
+        revealAt(BRAND_SELECTOR);
+        return;
+      }
+      brandId = saved;
+    }
     try {
-      onCreated(await createCustomerTask(spaceId, customerId, customerTaskDraftToInput(draft)));
+      onCreated(await createCustomerTask(spaceId, customerId, customerTaskDraftToInput({ ...draft, brandId })));
     } catch (err) {
       setError(actionErrorMessage(err, tr("chuaTaoDuocTaskThu")));
       setSaving(false);
+      submittingRef.current = false;
+      revealAt(ERROR_SELECTOR);
     }
   };
 
@@ -355,14 +401,14 @@ export function CreateCustomerTaskDialog({
           <button type="button" onClick={onClose} disabled={saving} className={BTN_OUTLINE}>
             {tr("huy")}
           </button>
-          <button type="submit" form={formId} disabled={!canSubmit} className={cn(BTN_SOLID, "min-w-[88px]")}>
+          <button type="submit" form={formId} disabled={saving} className={cn(BTN_SOLID, "min-w-[88px]")}>
             {saving && <LoaderCircle size={14} className="animate-spin" aria-hidden />}
             {saving ? tr("dangTao") : tr("tao")}
           </button>
         </>
       }
     >
-      <form id={formId} onSubmit={submit} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+      <form ref={formRef} id={formId} onSubmit={submit} noValidate className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
         <CustomerTaskFields
           spaceId={spaceId}
           customerId={customerId}
@@ -372,9 +418,11 @@ export function CreateCustomerTaskDialog({
           setDraft={setDraft}
           disabled={saving}
           autoFocusTitle
+          issue={issue}
+          brandRef={brandRef}
         />
         {error && (
-          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-red-700">
+          <p role="alert" data-customer-task-error className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700">
             {error}
           </p>
         )}

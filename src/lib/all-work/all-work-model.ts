@@ -308,10 +308,9 @@ export interface AllWorkPage {
   counts: AllWorkCounts | null;
 }
 
-/** Mã việc: mã riêng (taskCode) hoặc "<mã space>-<số>". */
-export function workKey(item: { taskNumber: number | null; taskCode?: string | null; space: { key: string } | null }): string | null {
-  if (item.taskCode) return item.taskCode;
-  return item.space && item.taskNumber ? `${item.space.key}-${item.taskNumber}` : null;
+/** Mã việc: TASK-#### (taskCode); chưa có → null (OGS-331: không hiện khoá "<mã space>-<số>"). */
+export function workKey(item: { taskCode?: string | null }): string | null {
+  return item.taskCode || null;
 }
 
 /** Khoá nhóm của 1 dòng (null = Chưa gán / Không có khách); group "none" → luôn "". */

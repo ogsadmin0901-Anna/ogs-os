@@ -2,6 +2,7 @@
 
 import { customerViewWhere, withMinimalCustomerContext } from "@/lib/tasks/work-view-model";
 import { closePipelineOnDone, closePipelinesOnDone } from "@/lib/agent/close-on-done";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 import { STAGE_SELECT, stageOfRow } from "@/lib/work-stage-select";
 import { revalidatePath } from "next/cache";
 import type { Prisma, WorkItemIntake, WorkItemStatus } from "@prisma/client";
@@ -39,6 +40,7 @@ import {
   bulkStatusSchema,
   hrFinDecisionSchema,
   createSubtaskSchema,
+  kanbanMoveSchema,
   moveLossReasonSchema,
   specHtmlSchema,
   updateSubtaskSchema,
@@ -91,7 +93,7 @@ import {
 // Số id tối đa của 1 thao tác backlog (bulk / kéo thả / sắp xếp) — dùng chung với xoá nhiều việc.
 import { BACKLOG_IDS_MAX } from "@/lib/backlog-limits";
 import { assertSpaceMemberIds, assertStatusGate, statusGateErrorOf } from "@/lib/work-item-status-gate";
-import { isClosedStatus } from "@/lib/work-item-status";
+import { SUBTASK_STATUSES, isClosedStatus } from "@/lib/work-item-status";
 import { nextBlockedReason, patchTouchesStatusGate } from "@/lib/work-item-status-model";
 import { inTransaction, patchTouchesReminder, syncWorkReminders, syncWorkRemindersMany } from "@/lib/work-reminder";
 import { staffVisibleWorkWhereFor } from "@/lib/work-kind/work-kind-server";
@@ -103,7 +105,8 @@ import {
   spaceTypeOf,
   type HrFinFieldsData,
 } from "@/lib/hr-fin/hr-fin-server";
-import { HR_FIN_MSG, type HrFinDecision } from "@/lib/hr-fin/hr-fin-model";
+import { HR_FIN_MSG, isHrFinSpaceType, type HrFinDecision } from "@/lib/hr-fin/hr-fin-model";
+import { KANBAN_MSG, kanbanMoveCheck, kanbanNeedsApproval } from "@/lib/my-work-v3-model";
 import { isDirectApprovalMove, taskReviewLockErrorOf } from "@/lib/task-review-gate";
 import { finishTaskDecision, prepareTaskDecision, recordDirectCeoApproval, undoTaskDecision, type TaskDecisionInput } from "@/lib/task-approval-server";
 
@@ -305,12 +308,12 @@ export async function getWorkItem(id: string) {
   const item = await db.workItem.findFirst({
     where: { AND: [{ id }, readable] },
     include: {
-      parent: { select: { id: true, title: true, taskNumber: true, workItemType: { select: { name: true, color: true } }, product: { select: { id: true, name: true } } } },
+      parent: { select: { id: true, title: true, taskNumber: true, taskCode: true, workItemType: { select: { name: true, color: true } }, product: { select: { id: true, name: true } } } },
       // Item con / link: chỉ những item người xem cũng xem được (security level + thành viên space).
       // Item con (tiến độ epic): chỉ việc đã quyết định làm — đề xuất đếm riêng ở tab Discovery.
       children: {
         where: { AND: [readable, IN_DELIVERY] },
-        select: { id: true, title: true, status: true, priority: true, points: true, taskNumber: true,
+        select: { id: true, title: true, status: true, priority: true, points: true, taskNumber: true, taskCode: true,
           assignee: { select: { id: true, name: true, avatarUrl: true } },
           workItemType: { select: { id: true, name: true, icon: true, color: true } } },
         orderBy: { backlogOrder: "asc" },
@@ -356,7 +359,7 @@ export async function getWorkItem(id: string) {
           ],
         },
         include: {
-          targetWorkItem: { select: { id: true, title: true, status: true, taskNumber: true, workItemType: { select: { name: true, color: true } }, space: { select: { id: true, name: true, key: true } } } },
+          targetWorkItem: { select: { id: true, title: true, status: true, taskNumber: true, taskCode: true, workItemType: { select: { name: true, color: true } }, space: { select: { id: true, name: true, key: true } } } },
           targetBug: { select: { id: true, title: true, status: true, severity: true, space: { select: { id: true, name: true } } } },
           targetTestCase: { select: { id: true, title: true, status: true, space: { select: { id: true, name: true } } } },
         },
@@ -364,7 +367,7 @@ export async function getWorkItem(id: string) {
       linksTo: {
         where: { source: readable },
         include: {
-          source: { select: { id: true, title: true, status: true, taskNumber: true, workItemType: { select: { name: true, color: true } }, space: { select: { id: true, name: true, key: true } } } },
+          source: { select: { id: true, title: true, status: true, taskNumber: true, taskCode: true, workItemType: { select: { name: true, color: true } }, space: { select: { id: true, name: true, key: true } } } },
         },
       },
       customFieldValues: {
@@ -645,6 +648,43 @@ export async function updateWorkItem(id: string, data: Record<string, unknown>) 
 }
 
 /**
+ * OGS-349 — Kanban của trang Công việc V3: kéo card / menu đổi trạng thái. Luật (lib/my-work-v3-model.ts kanbanMoveCheck — cùng luật với
+ * giao diện, kiểm lại ở máy chủ để gọi thẳng cũng bị từ chối): việc cần duyệt (Người duyệt / HR & FIN / Người duyệt mốc, hoặc đang Chờ
+ * duyệt) KHÔNG sang Hoàn thành từ đây — đi luồng Trình / Duyệt · vào Bị chặn bắt buộc lý do (luật trạng thái chung) · việc con chỉ 3 trạng
+ * thái. Quyền + mọi luật khác: như sửa việc hiện nay (updateWorkItem / updateSubItem). Không đổi luồng duyệt.
+ */
+export async function moveKanbanTask(input: { kind: "item" | "subtask"; id: string; status: string; blockedReason?: string | null }) {
+  const move = parseInput(kanbanMoveSchema, input);
+  if (move.kind === "subtask") {
+    if (!(SUBTASK_STATUSES as readonly string[]).includes(move.status)) throw new ActionError(KANBAN_MSG.subtaskStatus);
+    const row = await updateSubItem(move.id, { status: move.status });
+    return { status: row.status, parentReadyToClose: row.parentReadyToClose };
+  }
+  const session = await requireAuth();
+  const target = await assertWorkItemAccess(session, move.id, "edit");
+  const row = await db.workItem.findUnique({
+    where: { id: target.id },
+    select: { status: true, reviewerId: true, approverId: true, assigneeId: true, space: { select: { type: true } } },
+  });
+  if (!row) throw new ActionError(WORK_ITEM_NOT_FOUND);
+  const agentIds = await getAgentUserIds();
+  const needsApproval = kanbanNeedsApproval({
+    status: row.status,
+    reviewerId: row.reviewerId,
+    approverId: row.approverId,
+    hrFin: isHrFinSpaceType(row.space?.type),
+    assigneeIsAgent: !!row.assigneeId && agentIds.has(row.assigneeId),
+  });
+  const check = kanbanMoveCheck({ kind: "item", status: row.status, needsApproval }, move.status);
+  if (check.kind === "same") return { status: row.status, parentReadyToClose: null };
+  if (check.kind === "denied") throw new ActionError(KANBAN_MSG.needsApproval);
+  const patch: Record<string, unknown> = { status: move.status };
+  if (move.status === "BLOCKED") patch.blockedReason = move.blockedReason?.trim() || null;
+  const item = await applyWorkItemUpdate(session, target, patch);
+  return { status: item.status, parentReadyToClose: null };
+}
+
+/**
  * Duyệt / Trả sửa của duyệt 2 cấp (OGS-153 → OGS-172, lib/task-approval-model.ts). Không đòi quyền sửa việc của space — người duyệt chỉ cần
  * xem được việc + được quyết ở cấp đang chờ (Người duyệt cấp 1 / CEO / Quản trị). prepareTaskDecision ghi dòng task_approvals trong khoá
  * của việc (người bấm sau cùng lúc → "Việc đã thay đổi, tải lại"). Manager duyệt cấp 1 → việc vẫn Chờ duyệt (chờ CEO); CEO duyệt → Hoàn
@@ -888,6 +928,8 @@ async function applyWorkItemUpdate(
   // Người chuyển sang Done → đóng dây chuyền agent (nhãn ai:* → ai:xong), agent không nhận lại việc.
   // Hủy cũng là đã đóng (OGS-35) → đóng dây chuyền như Xong.
   if (patch.status && isClosedStatus(patch.status) && !isClosedStatus(current.status)) await closePipelineOnDone({ kind: "workItem", id: target.id, spaceId: item.spaceId }, session.user.id);
+  // OGS-326: việc tạo từ góp ý Hoàn thành / mở lại → luồng trả lời góp ý + báo người gửi (web, mobile, Việc của tôi, API v1, MCP, duyệt…).
+  if (item.status !== current.status) await syncFeedbackThreadForWorkItems([target.id], session.user.id);
 
   // Đổi stage qua form sửa → mốc Qualified / Won / Lost như khi kéo thẻ.
   if (updateData.stageId !== undefined && current.stageId !== item.stageId) await syncLeadMilestones(target.id, item.stageId);
@@ -1004,7 +1046,7 @@ export async function getWorkItemSpec(id: string) {
   if (!isId(id)) return null;
   return db.workItem.findFirst({
     where: { AND: [{ id }, readableWorkItemWhere(session)] },
-    select: { id: true, title: true, specHtml: true, taskNumber: true, space: { select: { key: true } } },
+    select: { id: true, title: true, specHtml: true, taskNumber: true, taskCode: true, space: { select: { key: true } } },
   });
 }
 
@@ -1332,7 +1374,7 @@ export async function bulkMoveToSprintAction(ids: string[], sprintId: string | n
 async function assertBulkStatusGate(session: AuthSession, itemIds: string[], nextStatus: string): Promise<void> {
   const rows = await db.workItem.findMany({
     where: { id: { in: itemIds } },
-    select: { id: true, spaceId: true, status: true, assigneeId: true, reviewerId: true, blockedReason: true, typeId: true, resultLinks: true, taskCode: true, taskNumber: true, space: { select: { key: true } } },
+    select: { id: true, spaceId: true, status: true, assigneeId: true, reviewerId: true, blockedReason: true, typeId: true, resultLinks: true, taskCode: true, title: true },
   });
   for (const row of rows) {
     if (row.status === nextStatus) continue;
@@ -1344,7 +1386,8 @@ async function assertBulkStatusGate(session: AuthSession, itemIds: string[], nex
         approval: { spaceId: row.spaceId, fromStatus: row.status, assigneeId: row.assigneeId, reviewerId: row.reviewerId, actor: session },
       }));
     if (error) {
-      const code = row.taskCode ?? (row.space && row.taskNumber != null ? `${row.space.key}-${row.taskNumber}` : row.id);
+      // OGS-331: câu lỗi người dùng đọc → mã TASK, chưa có thì tên việc (không KEY-n / id).
+      const code = row.taskCode ?? `“${row.title}”`;
       throw new ActionError(`${code}: ${error}`);
     }
   }
@@ -1388,6 +1431,8 @@ export async function bulkUpdateStatusAction(ids: string[], status: string) {
     await closePipelinesOnDone(done, session.user.id);
   }
   await afterBulkStatusApproval(session, before, nextStatus);
+  // OGS-326: góp ý của việc vừa Hoàn thành / mở lại → luồng trả lời + báo người gửi.
+  await syncFeedbackThreadForWorkItems(before.filter((row) => row.status !== nextStatus).map((row) => row.id), session.user.id);
   // OGS-217: Xong / Huỷ → xoá sự kiện Google; mở lại còn hạn → tạo lại (chạy nền).
   schedulePush(itemIds.map((id) => ({ kind: "work_item" as const, id })));
   for (const row of reviewBefore) {

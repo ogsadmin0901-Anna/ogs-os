@@ -71,21 +71,21 @@ test("AC2 / AC3: Excel giữ đúng 12 cột, không có số vào trễ hay c�
   for (const k of Object.keys(reportSummaryOf({ rows: [row], late_count: 0, pending_total: 0 }))) assert.doesNotMatch(k, money, k);
 });
 
-test("AC7: tab CEO dùng ĐÚNG component Báo cáo của /attendance (không có màn thứ hai)", () => {
-  assert.equal(CEO_TABS_UNDER_CONSTRUCTION.has("attendance"), false);
+test("AC7: tab CEO (OGS-337: Nhân sự & Năng lực) dùng ĐÚNG component Báo cáo của /attendance (không có màn thứ hai)", () => {
+  assert.equal(CEO_TABS_UNDER_CONSTRUCTION.has("people"), false);
   const ceo = read("src/app/(dashboard)/ceo/page.tsx");
   const att = read("src/app/(dashboard)/attendance/page.tsx");
   const importLine = 'import { OtReportPanel } from "@/components/attendance/ot-report-panel";';
   assert.ok(ceo.includes(importLine) && att.includes(importLine));
-  assert.match(ceo, /if \(tab === "attendance"\) \{/);
+  assert.match(ceo, /if \(tab === "people"\) \{/);
   assert.match(ceo, /<OtReportPanel currentPeriod=\{monthKey\(currentVnMonth\(now\)\)\} departments=\{departments\} canLock=\{canLockOtPeriod\(actor\)\} \/>/);
   assert.match(ceo, /loadOtDepartmentOptions\(\)/);
   assert.equal((ceo.match(/<OtReportPanel/g) ?? []).length, 1);
 });
 
-test("AC4: /ceo?tab=attendance nằm sau cổng 403 của trang CEO; API báo cáo giữ quyền OGS-195", () => {
+test("AC4: /ceo?tab=people nằm sau cổng 403 của trang CEO (OGS-337: luật CEO Radar); API báo cáo dùng chung giữ quyền OGS-195", () => {
   const ceo = read("src/app/(dashboard)/ceo/page.tsx");
-  const gate = ceo.indexOf("await requirePermissionOrForbidden(...CEO_PAGE_PERMISSIONS)");
+  const gate = ceo.indexOf("if (!(await canUseCeoRadar(session))) forbidden();");
   assert.ok(gate > 0);
   for (const load of ["loadOtDepartmentOptions(", "otActorOf(", "<OtReportPanel"]) assert.ok(ceo.indexOf(load) > gate, load);
   const server = read("src/lib/attendance/ot-server.ts");

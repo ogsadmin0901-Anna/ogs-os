@@ -170,9 +170,10 @@ test("số ô lọc, xoá bộ lọc giữ Người | Agent AI và Nhóm theo, m
   const q: AllWorkQuery = { ...DEFAULT_ALL_WORK_QUERY, assignee: [NONE], due: "today", kind: "all", group: "assignee" };
   assert.equal(allWorkFilterCount(q), 2);
   assert.deepEqual(clearAllWorkFilters(q), { ...DEFAULT_ALL_WORK_QUERY, kind: "all", group: "assignee" });
-  assert.equal(workKey({ taskNumber: 138, space: { key: "OGS" } }), "OGS-138");
-  assert.equal(workKey({ taskNumber: 1, taskCode: "PRJ-9", space: { key: "OGS" } }), "PRJ-9");
-  assert.equal(workKey({ taskNumber: null, space: { key: "OGS" } }), null);
+  // OGS-331: chỉ mã TASK, không quay về khoá "<mã space>-<số>".
+  assert.equal(workKey({ taskCode: "TASK-0138" }), "TASK-0138");
+  assert.equal(workKey({ taskCode: null }), null);
+  assert.equal(workKey({}), null);
   assert.equal(ALL_WORK_PAGE_SIZE, 100);
   assert.equal(parseOffset(0), 0);
   assert.equal(parseOffset(200), 200);

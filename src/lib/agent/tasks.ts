@@ -77,6 +77,7 @@ import { claimBlockReason } from "@/lib/agent/dev-takeover-model";
 import { checklistSync, isWorkingState, stateMismatch, workStatusAfter } from "@/lib/agent/subtask-transition-model";
 import { OPEN_STATUS, isClosedStatus } from "@/lib/work-item-status";
 import { normalizeTaskCode } from "@/lib/work-item-task-code";
+import { syncFeedbackThreadForWorkItems } from "@/lib/feedback-thread";
 
 // Đọc / đổi trạng thái task cho agent. Mọi truy vấn đi qua readableWorkItemWhere + assertWorkItemAccess (quyền như người thật).
 
@@ -671,6 +672,8 @@ export async function transitionTask(session: AuthzSession, code: string, input:
     const done = await applyBotTransition(tx, ref, botId, { from: current, to, pointer, nextPointer, skipText });
     return { from: current, to, step: step && stepRef(step), ...done };
   });
+  // OGS-326: việc tạo từ góp ý vừa Xong → luồng trả lời góp ý + báo người gửi (sau khi lưu; gọi lặp an toàn).
+  if (ref.kind === "workItem" && result.to === AI_STATES.DONE) await syncFeedbackThreadForWorkItems([ref.id], botId);
   await notifyAfterTransition(ref, botId, code, result.from, result.to);
   return { code, ...result };
 }
@@ -1057,7 +1060,8 @@ export async function sendTaskMessage(session: AuthzSession, code: string, toUse
 
   let content: string;
   try {
-    content = buildTaskMessage(text, { code: taskCode(row) ?? code, title: row.title, url: taskUrl(process.env.NEXTAUTH_URL, row.spaceId, row.pageId) });
+    // OGS-331: tin chat người đọc → mã TASK (việc con: TASK của việc cha), không khoá KEY-n.
+    content = buildTaskMessage(text, { code: row.taskCode, sub: row.sub, title: row.title, url: taskUrl(process.env.NEXTAUTH_URL, row.spaceId, row.pageId) });
   } catch (err) {
     throw new AgentApiError(400, err instanceof Error ? err.message : "Tin nhắn không hợp lệ");
   }
@@ -1069,12 +1073,12 @@ export async function sendTaskMessage(session: AuthzSession, code: string, toUse
 /** Việc ghi trong tin nhắn: mã + tiêu đề của chính việc (task / subtask); `pageId` = việc có trang (subtask → việc cha). */
 async function messageTaskOf(ref: TaskRef) {
   if (ref.kind === "workItem") {
-    const row = await db.workItem.findUnique({ where: { id: ref.id }, select: { id: true, title: true, spaceId: true, taskNumber: true, space: { select: { key: true } } } });
-    return row && { ...row, pageId: row.id };
+    const row = await db.workItem.findUnique({ where: { id: ref.id }, select: { id: true, title: true, spaceId: true, taskCode: true } });
+    return row && { ...row, sub: false, pageId: row.id };
   }
   const sub = await db.subtask.findUnique({
     where: { id: ref.id },
-    select: { title: true, taskNumber: true, workItem: { select: { id: true, spaceId: true, space: { select: { key: true } } } } },
+    select: { title: true, workItem: { select: { id: true, spaceId: true, taskCode: true } } },
   });
-  return sub && { title: sub.title, taskNumber: sub.taskNumber, spaceId: sub.workItem.spaceId, space: sub.workItem.space, pageId: sub.workItem.id };
+  return sub && { title: sub.title, taskCode: sub.workItem.taskCode, sub: true, spaceId: sub.workItem.spaceId, pageId: sub.workItem.id };
 }

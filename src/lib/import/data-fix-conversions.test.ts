@@ -98,3 +98,34 @@ test("OGS-250: mục xem trước dòng khớp OS (cũ) dùng ĐÚNG nguồn + t
   const rollback = readFileSync(path.join(process.cwd(), "prisma/sql/manual/2026-12-24-ogs250-bank-match-rollback.sql"), "utf8");
   assert.match(rollback, /DELETE FROM "fin_bank_match" WHERE "source" = 'OS \(cũ\)' AND "legacy_ref" IS NOT NULL;/);
 });
+
+test("OGS-316: mục xem trước Deadline gốc dùng ĐÚNG nguồn lịch sử + câu dự phòng của 2 câu UPDATE trong file SQL, chỉ đọc, không áp bằng lệnh", async () => {
+  const { OGS316_CONVERSIONS, OGS316_SQL_FILE, OGS316_HISTORY_SQL, OGS316_FALLBACK_UPDATE } = await import("./data-fix-ogs316");
+  const file = readFileSync(path.join(process.cwd(), OGS316_SQL_FILE), "utf8");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  const code = file.replace(/^--.*$/gm, "");
+  assert.ok(norm(code).includes(norm(OGS316_HISTORY_SQL)), "nguồn lịch sử sửa Hạn của câu UPDATE khác mục xem trước");
+  assert.ok(norm(code).includes(norm(OGS316_FALLBACK_UPDATE)), "câu dự phòng (Hạn hiện tại) khác mục xem trước");
+  assert.ok(norm(code).includes(norm(`WHERE w."id" = h."work_item_id" AND w."original_due_date" IS NULL;`)), "câu UPDATE lịch sử chỉ đụng việc còn trống");
+  // File còn đúng 2 câu UPDATE mà mục xem trước mô phỏng (đổi file → phải đổi mục).
+  assert.equal([...code.matchAll(/^UPDATE "work_item"/gm)].length, 2);
+  // Chạy lại an toàn, không tự mở / đóng transaction (bước phát hành chạy trong 1 transaction).
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.doesNotMatch(code, /^\s*\\/m);
+  assert.match(code, /ADD COLUMN IF NOT EXISTS "original_due_date" DATE/);
+  assert.match(code, /DROP TRIGGER IF EXISTS work_item_original_due_date/);
+  assert.match(code, /BEFORE INSERT OR UPDATE OF "deadline" ON "work_item"/);
+  assert.equal(OGS316_CONVERSIONS.length, 1);
+  for (const c of OGS316_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === OGS316_SQL_FILE && c.proposalSqlBeforePush);
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    for (const q of [c.proposalSql, c.proposalSqlBeforePush!]) {
+      assert.doesNotMatch(q, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+      assert.ok(norm(q).includes(norm(OGS316_HISTORY_SQL)));
+    }
+    // Khi cột đã có: chỉ dòng còn trống (file đã chạy → 0 dòng). Trước db push: cột chưa có nên không lọc theo cột.
+    assert.match(c.proposalSql, /w\."original_due_date" IS NULL/);
+    assert.doesNotMatch(c.proposalSqlBeforePush!, /original_due_date/);
+  }
+});

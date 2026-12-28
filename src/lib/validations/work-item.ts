@@ -325,6 +325,14 @@ export const updateSubtaskSchema = z
 
 export const bulkStatusSchema = statusEnum;
 
+/** OGS-349: kéo card / menu đổi trạng thái của Kanban (trang Công việc V3) — 5 cột, không có Hủy. */
+export const kanbanMoveSchema = z.strictObject({
+  kind: z.enum(["item", "subtask"]),
+  id: requiredId,
+  status: z.enum(["TODO", "IN_PROGRESS", "BLOCKED", "IN_REVIEW", "DONE"]),
+  blockedReason: blockedReasonText.optional(),
+});
+
 /** Nút ở tab Phê duyệt của space HR & FIN (OGS-148). */
 export const hrFinDecisionSchema = z.enum(["approve", "return"]);
 

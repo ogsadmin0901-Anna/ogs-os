@@ -63,6 +63,9 @@ import {
 } from "@/lib/projects/project-visibility";
 import { createEpic } from "@/actions/epics";
 import { createWorkItem } from "@/actions/work-items";
+import { finishWorkItemCreate, planWorkItemCreate, writeWorkItem } from "@/lib/work-item-create";
+import { REMIND_BEFORE, normalizeRecurrence, recurrenceInputSchema, recurringStartDue, type RemindBefore } from "@/lib/recurrence/recurrence-model";
+import { remindAtOf, saveTaskRecurrence } from "@/lib/recurrence/recurrence-server";
 import {
   canEditOwned,
   compareProjects,
@@ -176,7 +179,8 @@ interface ProjectContext {
 }
 
 const ymdOf = (date: Date | null): Ymd | null => (date ? date.toISOString().slice(0, 10) : null);
-const keyOf = (spaceKey: string, taskNumber: number | null): string => (taskNumber ? `${spaceKey}-${taskNumber}` : "");
+/** OGS-331: mã người dùng thấy — TASK-####; subtask / chưa có → "" (giao diện hiện tên, không khoá KEY-n). */
+const keyOf = (row: { taskCode?: string | null }): string => row.taskCode ?? "";
 
 function changed(spaceId: string, workItems = false): void {
   revalidatePath(`/spaces/${spaceId}/projects`, "layout");
@@ -539,7 +543,7 @@ export async function getProjectDetail(input: { spaceId: string; id: string }): 
   const planStatus = toPlanStatus(row.planStatus);
   const [groups, availableEpics, canChangeOwnerNow, assignees, business, serviceCategories] = await Promise.all([
     loadGroups(session, ctx, row.epics, space.key, { repoOptions, reviewer: canReview }),
-    canEdit ? loadAvailableEpics(session, ctx, space.key) : Promise.resolve([]),
+    canEdit ? loadAvailableEpics(session, ctx) : Promise.resolve([]),
     canEdit ? canChangeOwner(session, ctx.project) : Promise.resolve(false),
     taskAssignees(session, members),
     loadProjectBusiness(ctx.project.id),
@@ -646,7 +650,7 @@ export async function getProjectGroups(input: { projectId: string }): Promise<Pr
   ]);
   const [groups, availableEpics] = await Promise.all([
     loadGroups(session, ctx, links, space.key, { repoOptions, reviewer }),
-    canEdit ? loadAvailableEpics(session, ctx, space.key) : Promise.resolve([]),
+    canEdit ? loadAvailableEpics(session, ctx) : Promise.resolve([]),
   ]);
   return { groups, canEdit, taskTypes, availableEpics, repoOptions };
 }
@@ -667,7 +671,7 @@ async function loadGroups(
   const [epics, items] = await Promise.all([
     db.workItem.findMany({
       where: { AND: [readableWorkItemWhere(session), { id: { in: epicIds }, workItemType: { name: EPIC_TYPE_NAME } }] },
-      select: { id: true, title: true, status: true, taskNumber: true, planState: true, planNote: true },
+      select: { id: true, title: true, status: true, taskNumber: true, taskCode: true, planState: true, planNote: true },
     }),
     db.workItem.findMany({
       where: { AND: [readableWorkItemWhere(session), IN_DELIVERY, { parentId: { in: epicIds } }] },
@@ -717,7 +721,7 @@ async function loadGroups(
         const aiLabels = i.labels.map((l) => l.name);
         return {
           id: i.id,
-          key: keyOf(spaceKey, i.taskNumber),
+          key: keyOf(i),
           taskCode: i.taskCode,
           title: i.title,
           status: i.status,
@@ -732,7 +736,7 @@ async function loadGroups(
           type: i.workItemType,
           subtasks: i.subtasks.map((st) => ({
             id: st.id,
-            key: keyOf(spaceKey, st.taskNumber),
+            key: "", // OGS-331: subtask không có mã TASK riêng — dòng hiện tên dưới việc cha
             title: st.title,
             status: st.status,
             deadline: ymdOf(st.deadline),
@@ -752,7 +756,7 @@ async function loadGroups(
     return [
       {
         id: epic.id,
-        key: keyOf(spaceKey, epic.taskNumber),
+        key: keyOf(epic),
         title: epic.title,
         label: groupLabel(epic.title, ctx.project.name),
         status: epic.status,
@@ -772,7 +776,7 @@ async function loadGroups(
  * Epic trong space, chưa thuộc dự án nào, người xem thấy được VÀ sửa được (gắn epic cần quyền sửa nó — linkProjectEpic) —
  * "Thêm epic → chọn epic có sẵn". Mới nhất trước.
  */
-async function loadAvailableEpics(session: AuthzSession, ctx: ProjectContext, spaceKey: string): Promise<AvailableEpic[]> {
+async function loadAvailableEpics(session: AuthzSession, ctx: ProjectContext): Promise<AvailableEpic[]> {
   const mine = [{ reporterId: ctx.me }, { assigneeId: ctx.me }, { ownerId: ctx.me }];
   if (!ctx.access.canEdit && !ctx.access.canEditOwn) return [];
   const rows = await db.workItem.findMany({
@@ -784,11 +788,11 @@ async function loadAvailableEpics(session: AuthzSession, ctx: ProjectContext, sp
         ctx.access.canEdit ? {} : { OR: mine },
       ],
     },
-    select: { id: true, title: true, taskNumber: true },
+    select: { id: true, title: true, taskCode: true },
     orderBy: { createdAt: "desc" },
     take: AVAILABLE_EPICS_MAX,
   });
-  return rows.map((r) => ({ id: r.id, key: keyOf(spaceKey, r.taskNumber), title: r.title }));
+  return rows.map((r) => ({ id: r.id, key: keyOf(r), title: r.title }));
 }
 
 // ---------- Dự án ----------
@@ -1311,6 +1315,9 @@ const taskSchema = z.strictObject({
   deadline: ymdSchema.nullish(),
   // OGS-84 — mục "Thêm thông tin" như hộp Tạo nhanh; createWorkItem kiểm giá trị (trạng thái + PIC / lý do, link, thành viên).
   ...quickCreateExtraShape,
+  // OGS-335 — ô Lặp lại (khối của form "+ Tạo nhanh"); luật: normalizeRecurrence, lưu cùng giao dịch tạo việc (saveTaskRecurrence).
+  recurrence: recurrenceInputSchema.optional(),
+  remindBefore: z.enum(REMIND_BEFORE).optional(),
 });
 
 /** Thêm 1 việc (con trực tiếp của Epic nhóm, sản phẩm của dự án) qua createWorkItem — kiểm quyền tạo / người được giao ở đó. */
@@ -1329,13 +1336,21 @@ export async function addProjectTask(input: AddProjectTaskInput): Promise<{ id: 
     if (!picked || picked.name === EPIC_TYPE_NAME || NON_TASK_TYPE_NAMES.includes(picked.name)) throw new ActionError("Loại việc không hợp lệ");
     typeId = picked.id;
   }
-  const item = await createWorkItem({
+  // OGS-335: có lặp → việc gốc luôn có hạn (ngày đã chọn / hôm nay, 17:00) để hiện ở ô ngày trên Lịch tuần ngay từ lần tạo.
+  const repeating = !!data.recurrence && data.recurrence.kind !== "none";
+  const due = repeating ? recurringStartDue(data.deadline, vnToday()) : null;
+  const normalized = due ? normalizeRecurrence(data.recurrence, due.deadline) : null;
+  if (normalized && !normalized.ok) throw new ActionError(normalized.error);
+  const rule = normalized?.ok ? normalized.rule : null;
+  const remindBefore: RemindBefore = data.remindBefore ?? "none";
+  const remindAuto = rule && !data.remindAt && remindBefore !== "none" && due ? remindAtOf(remindBefore, { deadlineAt: due.deadlineAt, deadline: due.deadline }) : null;
+  const fields = {
     title: data.title,
     spaceId: project.spaceId,
     parentId: data.epicId,
     typeId: typeId ?? undefined,
     assigneeId: data.assigneeId ?? undefined,
-    deadline: data.deadline ?? undefined,
+    ...(due ? { deadline: due.deadline, deadlineAt: due.deadlineAt } : { deadline: data.deadline ?? undefined }),
     productId: project.productId ?? undefined,
     status: data.status,
     priority: data.priority,
@@ -1346,9 +1361,22 @@ export async function addProjectTask(input: AddProjectTaskInput): Promise<{ id: 
     inputLinks: data.inputLinks,
     resultLinks: data.resultLinks,
     blockedReason: data.blockedReason,
-    remindUserIds: data.remindUserIds,
-    remindAt: data.remindAt || undefined,
+    remindUserIds: remindAuto && !data.remindUserIds?.length ? [data.assigneeId || session.user.id] : data.remindUserIds,
+    remindAt: data.remindAt || remindAuto?.toISOString() || undefined,
+  };
+  if (!rule) {
+    const item = await createWorkItem(fields);
+    changed(project.spaceId, true);
+    return { id: item.id };
+  }
+  // Như createWorkItem (kiểm quyền → ghi → thông báo) + lưu quy tắc lặp trong cùng giao dịch ghi việc.
+  const plan = await planWorkItemCreate(session, fields);
+  const item = await db.$transaction(async (tx) => {
+    const written = await writeWorkItem(tx, plan);
+    await saveTaskRecurrence(tx, written, rule, remindBefore);
+    return written;
   });
+  await finishWorkItemCreate(plan, item);
   changed(project.spaceId, true);
   return { id: item.id };
 }

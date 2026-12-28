@@ -1,13 +1,19 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { Bot, CalendarDays, ChevronRight, ListChecks } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { completeHumanStep, getHumanStep, returnHumanStep } from "@/actions/human-step";
+import { Button } from "@/components/ui/button";
+import { StepDialog } from "@/components/spaces/work-item-human-step";
 import { cn } from "@/lib/utils";
 import { vnParts } from "@/lib/vn-time";
+import { toastActionError } from "@/lib/toast-helpers";
+import type { HumanStepView } from "@/lib/agent/human-step-model";
 import type { MyWorkAiEntry, MyWorkAiGroup } from "@/lib/my-work-types";
-import { workPageTabHref, workPageTabs, type MyWorkSection, type WorkPageTab } from "@/lib/my-work-sections-model";
+import { aiEntryHasStepActions, aiEntryTarget, workPageTabHref, workPageTabs, type MyWorkSection, type WorkPageTab } from "@/lib/my-work-sections-model";
 import type { Translate } from "@/i18n/translate";
 import { ScreenEmpty, ScreenError, ScreenLoading } from "@/components/screen-state";
 import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
@@ -19,6 +25,9 @@ import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 // OGS-294: thêm tab "Lịch" cuối thanh (Lịch gộp vào Công việc) — là link sang /calendar (màn W14). Thanh dùng ở cả trang Việc của tôi
 // (Việc ↔ AI đổi tại chỗ qua onChange) lẫn tab Lịch (không có onChange → mọi tab là link). Điện thoại (≤ 900px): ẩn tab AI — đã có chip
 // "AI cần tôi" ở Việc của tôi (OGS-278) — còn Việc của tôi · Lịch.
+// OGS-318 (Anna 28/12): thẻ "Bước chờ bạn" (bước người tự thêm của quy trình — Duyệt kế hoạch, Duyệt DB…) có nút Duyệt / Trả sửa ngay
+// trên thẻ (máy tính + điện thoại) — gọi đúng completeHumanStep / returnHumanStep của panel việc; Duyệt hỏi xác nhận 1 bước (ghi chú tuỳ
+// chọn), Trả sửa bắt buộc ghi lý do. Bấm nút → đọc lại bước hiện tại của việc (getHumanStep) để duyệt đúng bước đang chờ.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
@@ -170,7 +179,100 @@ function vnDateTime(iso: string): string {
   return `${pad(p.day)}/${pad(p.month)} ${pad(p.hour)}:${pad(p.minute)}`;
 }
 
-function AiRow({ entry }: { entry: MyWorkAiEntry }) {
+/** Nút Duyệt / Trả sửa của thẻ Bước chờ bạn (OGS-318). `onDone` = bước đã đổi (ẩn thẻ + tải lại lặng lẽ). */
+function AiStepActions({ entry, onDone }: { entry: MyWorkAiEntry; onDone: () => void }) {
+  const t = useTranslations("components.myTasks.myWorkSections");
+  const tStep = useTranslations("components.spaces.workItemHumanStep");
+  const tReturn = useTranslations("common.humanStepReturn");
+  const target = aiEntryTarget(entry);
+  const [busy, setBusy] = useState(false);
+  const [dialog, setDialog] = useState<{ mode: "done" | "return"; view: HumanStepView } | null>(null);
+  if (!target) return null;
+
+  const open = async (mode: "done" | "return") => {
+    setBusy(true);
+    try {
+      const view = await getHumanStep(target);
+      if (!view) {
+        toast.error(t("buocDaDoi"));
+        onDone();
+        return;
+      }
+      if (!view.canAct) {
+        toast.error(tStep("chiHoacAdminBamDuoc", { value: view.designatedUnavailable ? tStep("nguoiPhuTrachViec") : view.doerName }));
+        return;
+      }
+      setDialog({ mode, view });
+    } catch (err) {
+      toastActionError(err, t("khongMoDuocBuoc"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = async (note: string, to: "dev" | "po") => {
+    if (!dialog) return;
+    const { mode, view } = dialog;
+    setBusy(true);
+    try {
+      if (mode === "return") await returnHumanStep({ ...target, step: view.stepId, to, note });
+      else await completeHumanStep({ ...target, step: view.stepId, note: note || null });
+      toast.success(mode === "return" ? t("daTraSuaBuoc", { value: tReturn(to) }) : t("daDuyetBuoc", { step: view.title }));
+      setDialog(null);
+      onDone();
+    } catch (err) {
+      toastActionError(err, mode === "return" ? tStep("khongTraLaiDuoc") : tStep("khongLuuDuoc"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const step = entry.stepTitle ?? "";
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-3.5 pb-3 pl-[50px] sm:px-4 sm:pl-[52px]" data-my-ai-actions>
+      <Button
+        size="sm"
+        disabled={busy}
+        aria-busy={busy || undefined}
+        aria-label={t("duyetAria", { step, title: entry.title })}
+        className="min-h-11 sm:min-h-8"
+        onClick={() => void open("done")}
+        data-my-ai-approve
+      >
+        {t("duyet")}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={busy}
+        aria-label={t("traSuaAria", { step, title: entry.title })}
+        className="min-h-11 sm:min-h-8"
+        onClick={() => void open("return")}
+        data-my-ai-return
+      >
+        {t("traSua")}
+      </Button>
+      {dialog && (
+        <StepDialog
+          open
+          mode={dialog.mode}
+          title={dialog.view.title}
+          canReturnToDev={dialog.view.canReturnToDev}
+          busy={busy}
+          onCancel={() => setDialog(null)}
+          onSubmit={submit}
+          labels={
+            dialog.mode === "return"
+              ? { heading: t("traSuaTieuDe", { step: dialog.view.title, title: entry.title }), submit: t("traSua") }
+              : { heading: t("duyetTieuDe", { step: dialog.view.title, title: entry.title }), submit: t("duyet") }
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+function AiRow({ entry, onDone }: { entry: MyWorkAiEntry; onDone?: () => void }) {
   const t = useTranslations("components.myTasks.myWorkSections");
   return (
     <li>
@@ -194,20 +296,46 @@ function AiRow({ entry }: { entry: MyWorkAiEntry }) {
         </div>
         <ChevronRight size={16} aria-hidden className="mt-1 shrink-0 text-slate-400" />
       </Link>
+      {onDone && aiEntryHasStepActions(entry) && <AiStepActions entry={entry} onDone={onDone} />}
     </li>
   );
 }
 
-export function MyAiList({ entries, load, errorMessage, onRetry }: { entries: readonly MyWorkAiEntry[]; load: Load; errorMessage: string | null; onRetry: () => void }) {
+/**
+ * Danh sách AI cần tôi xử lý. `onChanged` (OGS-318 — Hộp xử lý / chip AI): có → thẻ Bước chờ bạn có nút Duyệt / Trả sửa; bấm xong thẻ ẩn
+ * ngay rồi gọi `onChanged` (màn cha tải lại lặng lẽ).
+ */
+export function MyAiList({
+  entries,
+  load,
+  errorMessage,
+  onRetry,
+  onChanged,
+}: {
+  entries: readonly MyWorkAiEntry[];
+  load: Load;
+  errorMessage: string | null;
+  onRetry: () => void;
+  onChanged?: () => void;
+}) {
   const t = useTranslations("components.myTasks.myWorkSections");
+  const [handled, setHandled] = useState<ReadonlySet<string>>(() => new Set());
+  const shown = handled.size === 0 ? entries : entries.filter((e) => !handled.has(e.key));
   if (load !== "ready") return <LoadState load={load} errorMessage={errorMessage} onRetry={onRetry} />;
-  if (entries.length === 0) return <ScreenEmpty icon={<Bot size={22} aria-hidden />} title={t("aiEmptyTitle")} hint={t("aiEmptyHint")} />;
+  if (shown.length === 0) return <ScreenEmpty icon={<Bot size={22} aria-hidden />} title={t("aiEmptyTitle")} hint={t("aiEmptyHint")} />;
+  const doneOf = (key: string) =>
+    onChanged
+      ? () => {
+          setHandled((prev) => new Set(prev).add(key));
+          onChanged();
+        }
+      : undefined;
   return (
     <div className="space-y-2" data-my-ai-list>
-      <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">{t("soViecAi", { count: entries.length })}</p>
+      <p className="text-[12px] tabular-nums text-slate-500" aria-live="polite">{t("soViecAi", { count: shown.length })}</p>
       <ul className={LIST} aria-label={t("ai")}>
-        {entries.map((entry) => (
-          <AiRow key={entry.key} entry={entry} />
+        {shown.map((entry) => (
+          <AiRow key={entry.key} entry={entry} onDone={doneOf(entry.key)} />
         ))}
       </ul>
     </div>

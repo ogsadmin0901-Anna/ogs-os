@@ -142,6 +142,36 @@ export function pitAmountOf(amountExVat: number, pitRate: number): number {
  */
 export const EXPENSE_CATEGORY_IDS = ["fincat_cogs", "fincat_ga", "fincat_payroll", "fincat_sales"] as const;
 export const NON_PNL_ACCOUNT_CODES = ["334", "3383", "3335", "3331", "242"] as const;
+/** Category Payroll (lương, bảo hiểm…). */
+export const PAYROLL_CATEGORY_ID = "fincat_payroll";
+
+/**
+ * OGS-338: "Nhóm CEO" của Sub-category chi (cột fin_expense_sub_category.ceo_group) — SALARY (Lương) | INSURANCE (Bảo hiểm) | null (Không).
+ * Chỉ gán được cho Sub-category thuộc Category Payroll. Khối D (P&L Summary) của tab Mục tiêu kinh doanh /ceo đọc Actual Lương / Bảo hiểm
+ * theo nhóm này. Chữ hiển thị: messages components.finance.subCategories.group.<giá trị>.
+ */
+export const CEO_GROUPS = ["SALARY", "INSURANCE"] as const;
+export type CeoGroup = (typeof CEO_GROUPS)[number];
+
+/** Giá trị DB → nhóm CEO; lạ / trống → null. */
+export const ceoGroupOf = (v: unknown): CeoGroup | null => ((CEO_GROUPS as readonly unknown[]).includes(v) ? (v as CeoGroup) : null);
+
+/**
+ * Nhóm CEO đã có nguồn số thực tế: chỉ đếm Sub-category Payroll vừa gán nhóm vừa "Ghi P&L = Có". Gán cho Sub-category "Ghi P&L = Không"
+ * (334, 3383…) không tính — khoản chi đó bị loại khỏi P&L, nên dòng nhóm ở khối D phải hiện «Chưa có dữ liệu», không phải 0 (OGS-338).
+ * Cùng luật với truy vấn nhóm ở radar-server.ts loadPlanActuals.
+ */
+export function assignedCeoGroups(rows: readonly { ceoGroup: unknown; inPnl: boolean; categoryId?: string | null }[]): CeoGroup[] {
+  const set = new Set<CeoGroup>();
+  for (const r of rows) {
+    const g = ceoGroupOf(r.ceoGroup);
+    if (g && r.inPnl && (r.categoryId === undefined || canHaveCeoGroup(r.categoryId))) set.add(g);
+  }
+  return CEO_GROUPS.filter((g) => set.has(g));
+}
+
+/** Sub-category này có được gán Nhóm CEO không (chỉ Category Payroll). */
+export const canHaveCeoGroup = (categoryId: string | null | undefined): boolean => categoryId === PAYROLL_CATEGORY_ID;
 
 /** Hóa đơn này có được cộng vào Doanh thu ghi nhận / KPI doanh thu không (chỉ loại "Dịch vụ" — REVENUE). */
 export function countsAsRevenue(type: string): boolean {
@@ -206,7 +236,8 @@ export const FINANCE_WORKING_FILE_TABS: readonly FinanceTab[] = ["files"];
 /** Mục con của tab (?sub=), mục đầu = mặc định. Chữ hiển thị: messages common.financeSub.<key>. */
 export const FINANCE_SUBTABS = {
   revenue: ["invoices", "contracts", "annexes"],
-  expense: ["expenses", "vendors"],
+  // OGS-338: Sub-category (danh mục chi + cột "Nhóm CEO" Lương / Bảo hiểm cho khối P&L của /ceo).
+  expense: ["expenses", "vendors", "subcategories"],
   pnl: ["report", "locks"],
 } as const satisfies Partial<Record<FinanceTab, readonly string[]>>;
 export type FinanceSubtab = (typeof FINANCE_SUBTABS)[keyof typeof FINANCE_SUBTABS][number];

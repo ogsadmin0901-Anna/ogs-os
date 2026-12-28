@@ -1,5 +1,5 @@
 // Tab "Mục tiêu kinh doanh" của Tổng quan CEO (OGS-78, spec 03.2) — luật THUẦN (không db): kết quả theo nguồn, chênh lệch, % đạt,
-// Đạt / Chưa đạt, 6 tab của /ceo, sắp Việc cần quyết, kiểm dữ liệu nhập ở form Goals, định dạng số.
+// Đạt / Chưa đạt, 7 tab của /ceo, sắp Việc cần quyết, kiểm dữ liệu nhập ở form Goals, định dạng số.
 // Dùng chung loader máy chủ (goal-business-queries.ts), server action (actions/goal-business.ts, actions/goals.ts), giao diện và test.
 // Test: goal-business-model.test.ts.
 
@@ -9,6 +9,7 @@ import { countsAsRevenue } from "@/lib/finance/finance-catalog";
 import { formatVnd } from "@/lib/finance/finance-format";
 import { vnTimeString } from "@/lib/vn-time";
 import type { BizLocale, BizMessages } from "@/lib/ceo/goal-business-i18n";
+import { CEO_PERIOD_PARAM } from "@/lib/ceo/ceo-period-model";
 
 // ---------- Danh mục ----------
 
@@ -31,22 +32,32 @@ export const DECISION_STATUSES = ["OPEN", "DECIDED", "CANCELLED"] as const;
 export type DecisionStatus = (typeof DECISION_STATUSES)[number];
 
 /**
- * 6 tab của trang /ceo theo Mockup V6.3 (OGS-188), đúng thứ tự: Mục tiêu kinh doanh (mặc định) · Điều hành · Client Overview ·
- * Tasks Performance · AI-Powered Management · Chấm công & OT. ?tab= lạ / thiếu → goals.
+ * 7 tab của CEO Command Center (/ceo — OGS-337, đúng thứ tự spec): Mục tiêu kinh doanh (mặc định) · CEO Radar · Dòng tiền & Công nợ ·
+ * Danh mục khách hàng · Hiệu suất công việc · Nhân sự & Năng lực · Quản trị bằng AI. ?tab= lạ / thiếu → goals.
  */
-export const CEO_TABS = ["goals", "ops", "clients", "tasks", "ai", "attendance"] as const;
+export const CEO_TABS = ["goals", "radar", "cash", "clients", "tasks", "people", "ai"] as const;
 export type CeoTab = (typeof CEO_TABS)[number];
-/**
- * Tab chưa làm (hiện "Đang xây dựng"). Hiện không còn tab nào: Điều hành + Client Overview: OGS-190 · Tasks Performance: OGS-191 ·
- * AI-Powered Management: OGS-192 · Chấm công & OT: OGS-193.
- */
-export const CEO_TABS_UNDER_CONSTRUCTION: ReadonlySet<CeoTab> = new Set<CeoTab>();
+/** Key tab cũ (6 tab của OGS-188) → tab mới: Điều hành → Dòng tiền & Công nợ; Chấm công & OT → Nhân sự & Năng lực. */
+export const CEO_TAB_ALIASES: Readonly<Record<string, CeoTab>> = { ops: "cash", attendance: "people" };
+/** Tab chưa có nội dung (hiện "Đang làm" — chờ US riêng của tab). OGS-338: Mục tiêu kinh doanh đã có nội dung → hiện không còn tab nào. */
+export const CEO_TABS_UNDER_CONSTRUCTION: ReadonlySet<CeoTab> = new Set<CeoTab>([]);
 export const parseCeoTab = (value: unknown): CeoTab => {
   const v = Array.isArray(value) ? value[0] : value;
-  return (CEO_TABS as readonly unknown[]).includes(v) ? (v as CeoTab) : "goals";
+  if ((CEO_TABS as readonly unknown[]).includes(v)) return v as CeoTab;
+  if (typeof v === "string" && Object.hasOwn(CEO_TAB_ALIASES, v)) return CEO_TAB_ALIASES[v];
+  return "goals";
 };
-/** Link tab: goals = "/ceo" (mặc định — /ceo?tab=goals cũ vẫn chạy), còn lại "/ceo?tab=<key>". */
-export const ceoTabHref = (tab: CeoTab): string => (tab === "goals" ? "/ceo" : `/ceo?tab=${tab}`);
+/**
+ * Link tab: goals = "/ceo" (mặc định — /ceo?tab=goals vẫn chạy), còn lại "/ceo?tab=<key>". `period` = giá trị ?ky= của bộ chọn kỳ
+ * chung (giữ kỳ khi đổi tab — OGS-337); không truyền → link không mang kỳ (trang lấy kỳ đã nhớ).
+ */
+export const ceoTabHref = (tab: CeoTab, period?: string | null): string => {
+  const sp = new URLSearchParams();
+  if (tab !== "goals") sp.set("tab", tab);
+  if (period) sp.set(CEO_PERIOD_PARAM, period);
+  const q = sp.toString();
+  return q ? `/ceo?${q}` : "/ceo";
+};
 
 /** Mức cần đạt tối đa (|x| ≤ 10^15, khớp Finance MAX_MONEY). */
 export const BIZ_TARGET_MAX = 1_000_000_000_000_000;

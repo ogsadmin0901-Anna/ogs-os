@@ -2,14 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   aiEntriesOf,
+  aiEntryHasStepActions,
+  aiEntryTarget,
   availableSections,
   hasAiSection,
   parseMyWorkSection,
   sectionOrDefault,
   workPageTabHref,
   workPageTabs,
+  withoutApprovalDuplicates,
   type AiSourceRow,
 } from "./my-work-sections-model";
+import { codeReviewAiKeyOf } from "@/lib/approvals/approval-model";
 import { activeAppNavKey } from "@/lib/app-shell/app-nav-model";
 import { activeV63NavKey } from "@/lib/app-shell/v63-nav-model";
 
@@ -82,4 +86,37 @@ test("AC4: tab AI lấy đúng 4 nhóm của trang Chờ tôi; PO đề xuất c
 
 test("Tab AI trống khi trang Chờ tôi không có việc của tôi", () => {
   assert.deepEqual(aiEntriesOf({ codeReview: [], humanSteps: [], needsHuman: [], proposals: [] }), []);
+});
+
+// ---------- OGS-318: thẻ trong Hộp xử lý ----------
+
+test("OGS-318: thẻ Bước chờ bạn (Duyệt kế hoạch, Duyệt DB…) có Duyệt / Trả sửa trên thẻ — biết việc / việc con từ khoá", () => {
+  const [step, sub, code, proposal] = aiEntriesOf({
+    codeReview: [row("w:c1", "2026-12-10T05:00:00Z")],
+    humanSteps: [
+      row("w:i1", "2026-12-10T01:00:00Z", { stepTitle: "Duyệt kế hoạch" }),
+      row("s:x9", "2026-12-10T02:00:00Z", { stepTitle: "Duyệt DB", isSubtask: true }),
+    ],
+    needsHuman: [],
+    proposals: [{ projectId: "p1", projectName: "Dự án A", spaceName: "Ogs OS", count: 1, since: new Date("2026-12-11T00:00:00Z"), mine: true, href: "/p1" }],
+  });
+  assert.deepEqual(aiEntryTarget(step), { workItemId: "i1" });
+  assert.deepEqual(aiEntryTarget(sub), { subtaskId: "x9" });
+  assert.equal(aiEntryHasStepActions(step), true);
+  assert.equal(aiEntryHasStepActions(sub), true);
+  assert.equal(aiEntryHasStepActions(code), false, "chờ duyệt mã: nút ở thẻ Duyệt mã (phần Chờ duyệt)");
+  assert.equal(aiEntryTarget(proposal), null);
+  assert.equal(aiEntryHasStepActions(proposal), false);
+});
+
+test("OGS-318: Hộp xử lý không đếm 2 lần việc chờ duyệt mã đã có thẻ Duyệt mã", () => {
+  const entries = aiEntriesOf({
+    codeReview: [row("w:c1", "2026-12-10T01:00:00Z"), row("w:c2", "2026-12-10T02:00:00Z")],
+    humanSteps: [row("w:i1", "2026-12-10T03:00:00Z", { stepTitle: "Duyệt DB" })],
+    needsHuman: [],
+    proposals: [],
+  });
+  const keys = new Set(["code:w-c1"].map((id) => codeReviewAiKeyOf(id)).filter((k): k is string => k !== null));
+  assert.deepEqual(withoutApprovalDuplicates(entries, keys).map((e) => e.key).sort(), ["codeReview:w:c2", "humanStep:w:i1"]);
+  assert.equal(withoutApprovalDuplicates(entries, null).length, 3, "chưa tải được danh sách chờ duyệt → giữ nguyên");
 });

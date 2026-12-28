@@ -187,7 +187,7 @@ export async function proposeWorkItem(input: ProposeWorkItemInput): Promise<Prop
         intake: "PROPOSED",
         discoveryProjectId: project?.id ?? null,
       },
-      select: { id: true, taskNumber: true },
+      select: { id: true, taskNumber: true, taskCode: true },
     });
     await applyCustomFieldDefaults(tx, created.id, spaceId, typeId);
     await tx.taskActivity.createMany({
@@ -200,7 +200,7 @@ export async function proposeWorkItem(input: ProposeWorkItemInput): Promise<Prop
   });
 
   revalidateSpace(spaceId);
-  return { id: item.id, key: intakeItemKey(space.key, item.taskNumber), spaceId };
+  return { id: item.id, key: intakeItemKey(item), spaceId };
 }
 
 /**
@@ -395,7 +395,7 @@ export async function getIntakeDecisionInfo(workItemId: string): Promise<IntakeD
   const discovery = await loadDiscoveryInfo(session, item, eligible);
   return {
     id: item.id,
-    key: intakeItemKey(row.space?.key, item.taskNumber),
+    key: intakeItemKey(item),
     intake: row.intake,
     note: row.intakeNote,
     decidedAt: row.intakeDecidedAt,

@@ -429,11 +429,9 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
   const draggingStory = stories.find((s) => s.id === draggingId);
   const draggingCol = COLUMNS.find((c) => c.status === dragSourceCol.current);
 
-  function taskKey(s: Story) { return legacyCode(spaceKey, s.taskNumber); }
 
   function renderCard(story: Story, col: (typeof COLUMNS)[number]) {
     const isDraggedCard = draggingId === story.id;
-    const key = taskKey(story);
     const doneSub = story.subtasks.filter((st) => st.status === "DONE").length;
     const totalSub = story._count.subtasks;
     return (
@@ -449,7 +447,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
             {/* role=link chỉ bọc phần tiêu đề — avatar (nút mở hồ sơ) không được lồng trong link */}
             <div role="link" tabIndex={0}>
               <div className="mb-1.5 flex items-center gap-1.5">
-                {!projectMode && <TaskCode taskCode={story.taskCode} legacy={key} className="text-[10px] font-semibold text-slate-400" />}
+                {!projectMode && <TaskCode taskCode={story.taskCode} className="text-[10px] font-semibold text-slate-400" />}
                 <RiskFlagBadge item={story} />
                 <span className={`ml-auto inline-flex rounded-full border px-2 py-[2px] text-[10px] font-semibold ${PRIORITY_BADGE[story.priority] ?? "bg-slate-100 text-slate-500"}`}>{priorityLabel(story.priority)}</span>
               </div>
@@ -578,7 +576,6 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                       <div key={col.status} className="bg-white p-2 min-h-[60px] space-y-1.5" ref={(el) => { colRefs.current[`${lane.id}-${col.status}`] = el; }}>
                         {colStories.map((story) => {
                           const isDraggedCard = draggingId === story.id;
-                          const key = taskKey(story);
                           return (
                             <div key={story.id} onPointerDown={(e) => handlePointerDown(e, story)} className="group touch-none"
                               style={{ opacity: isDraggedCard ? 0.25 : 1, transition: "opacity 0.15s" }}>
@@ -587,7 +584,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                                 onClick={() => { if (!didDrag.current && !draggingId) router.push(`/spaces/${spaceId}/work-items/${story.id}`); }}>
                                 <div className="flex items-center gap-1 mb-0.5">
                                   {completeButton(story)}
-                                  {!projectMode && <TaskCode taskCode={story.taskCode} legacy={key} className="text-[9px] text-slate-400 font-mono" />}
+                                  {!projectMode && <TaskCode taskCode={story.taskCode} className="text-[9px] text-slate-400 font-mono" />}
                                   <RiskFlagBadge item={story} />
                                   {wk.enabled && kindOf(story) === "agent" && <AiChip />}
                                   <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[story.priority] ?? ""}`}>{priorityLabel(story.priority)[0]}</span>
@@ -693,7 +690,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
             <div className="absolute left-0 top-0 h-full w-[3px] rounded-l-lg" style={{ background: draggingCol.accent }} />
             <div className="px-3 py-2.5 pl-4">
               <div className="mb-1.5 flex items-center gap-1.5">
-                {!projectMode && <TaskCode taskCode={draggingStory.taskCode} legacy={taskKey(draggingStory)} className="text-[10px] font-semibold text-slate-400" />}
+                {!projectMode && <TaskCode taskCode={draggingStory.taskCode} className="text-[10px] font-semibold text-slate-400" />}
                 <span className={`ml-auto inline-flex rounded-full border px-1.5 py-[1px] text-[9px] font-semibold ${PRIORITY_BADGE[draggingStory.priority] ?? ""}`}>{priorityLabel(draggingStory.priority)}</span>
               </div>
               <p className="line-clamp-2 text-[12px] font-medium leading-[1.4] text-slate-800">{draggingStory.title}</p>

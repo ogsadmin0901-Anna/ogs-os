@@ -248,7 +248,7 @@ export async function loadBrandTasks(
     id: r.id,
     workItemId: r.id,
     spaceId: r.spaceId as string,
-    key: r.taskCode ?? (r.space && r.taskNumber != null ? `${r.space.key}-${r.taskNumber}` : null),
+    key: r.taskCode ?? null,
     title: r.title,
     typeName: r.workItemType?.name ?? null,
     status: r.status,

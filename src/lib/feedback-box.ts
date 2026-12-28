@@ -7,7 +7,7 @@ import { v63HasRole, v63RolesWith } from "@/lib/rbac/v63-model";
 import { findFeedbackInbox, FEEDBACK_SPACE_KEY } from "@/lib/feedback-space";
 import { createNotifications } from "@/lib/notify";
 import { htmlToText } from "@/lib/agent/markdown";
-import { displayCode, legacyCode } from "@/lib/work-item-task-code";
+import { displayCode } from "@/lib/work-item-task-code";
 import {
   feedbackBoxStatus,
   feedbackInboxHref,
@@ -37,7 +37,7 @@ export async function isFeedbackAdmin(session: AuthzSession): Promise<boolean> {
 }
 
 /** Mọi CEO/Admin là người thật, chưa khoá (bot / tài khoản hệ thống không nhận thông báo). */
-async function feedbackAdminIds(): Promise<string[]> {
+export async function feedbackAdminIds(): Promise<string[]> {
   const rows = await db.user.findMany({
     where: {
       locked: false,
@@ -155,7 +155,7 @@ export async function loadFeedbackBox(session: AuthzSession, extra: Prisma.IdeaW
       sender: { id: r.createdBy.id, name: r.createdBy.name, avatarUrl: r.createdBy.avatarUrl ?? null },
       space: r.space,
       workItem: item
-        ? { code: displayCode(item, legacyCode(item.space?.key, item.taskNumber)), href: `/spaces/${item.spaceId}/work-items/${item.id}` }
+        ? { code: displayCode(item), href: `/spaces/${item.spaceId}/work-items/${item.id}` }
         : null,
       boardHref: r.spaceId && openSpaces.has(r.spaceId) ? `/spaces/${r.spaceId}/feedback?selected=${encodeURIComponent(r.id)}` : null,
     };

@@ -44,7 +44,7 @@ const AN_PHAT = { id: "cA", name: "An Phát", code: "CUS001" };
 const BIBO = { id: "cB", name: "Bibo", code: "CUS002" };
 const ZEN = { id: "cZ", name: "Zen Mart", code: null };
 
-test("Chỉ phạm vi Nhóm / Toàn công ty có Nhóm theo; Của tôi luôn là Khối", () => {
+test("Điện thoại: chỉ phạm vi Nhóm / Toàn công ty có Nhóm theo; Của tôi luôn là Khối", () => {
   assert.equal(canGroupBy("mine"), false);
   assert.equal(canGroupBy("team"), true);
   assert.equal(canGroupBy("company"), true);
@@ -162,4 +162,42 @@ test("Khối (điện thoại): chia đúng như groupBySpace, xếp trong khố
   assert.deepEqual(blocks[0].space, { key: "client:cA", workspace: "client" });
   // Lọc đúng 1 Không gian không có việc → không có khối (màn trống chung lo).
   assert.deepEqual(spaceBlocks([people], { rows, selected: "finance_legal", now: NOW }), []);
+});
+
+test("OGS-318: Brand / Dự án — tên A–Z, khối chưa gắn cuối", () => {
+  const B1 = { id: "b1", name: "Zeta" };
+  const B2 = { id: "b2", name: "Alpha" };
+  const entries = [e({ brand: B1 }), e({ brand: null }), e({ brand: B2 }), e({ brand: B1, status: "DONE" as WorkItemStatus })];
+  const blocks = buildBlocks(entries, "brand", { viewerId: null, now: NOW });
+  assert.deepEqual(blocks.map((b) => b.key), ["brand:b2", "brand:b1", "brand:none"]);
+  assert.deepEqual(blocks.map((b) => b.kind), ["brand", "brand", "noBrand"]);
+  assert.equal(blocks[1].done, 1);
+  assert.equal(blocks[1].total, 2);
+  const P = { id: "p1", name: "Dự án A" };
+  const projects = buildBlocks([e({ project: null }), e({ project: P })], "project", { viewerId: null, now: NOW });
+  assert.deepEqual(projects.map((b) => b.key), ["project:p1", "project:none"]);
+  assert.deepEqual(projects.map((b) => b.kind), ["project", "noProject"]);
+});
+
+test("OGS-318: Không gian — đúng 4 khối, mọi khách chung khối Khách hàng, thứ tự Khách · Tài chính · Nhân sự · OS", () => {
+  const entries = [
+    e({ workspace: "ai_os" }),
+    e({ workspace: "client", customer: AN_PHAT }),
+    e({ workspace: "client", customer: BIBO }),
+    e({ workspace: "people" }),
+    e({ workspace: "business" }),
+    e({ workspace: "finance_legal", area: "CLIENTS", customer: ZEN }),
+  ];
+  const blocks = buildBlocks(entries, "space", { viewerId: null, now: NOW });
+  assert.deepEqual(blocks.map((b) => b.key), ["space:client", "space:people", "space:ai_os"]);
+  assert.equal(blocks[0].entries.length, 3);
+  assert.equal(blocks[2].entries.length, 2);
+});
+
+test("OGS-318: Không nhóm — 1 khối, không có việc → không khối", () => {
+  assert.deepEqual(buildBlocks([], "none", { viewerId: null, now: NOW }), []);
+  const blocks = buildBlocks([e(), e()], "none", { viewerId: null, now: NOW });
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].kind, "all");
+  assert.equal(blocks[0].total, 2);
 });

@@ -62,6 +62,17 @@ export async function viewerSeesItem(viewer: NotificationViewer, workItemId: str
   return count > 0;
 }
 
+/** Các việc trong `workItemIds` người nhận còn xem được (cùng luật viewerSeesItem, 1 lần truy vấn). */
+export async function viewerSeesItems(viewer: NotificationViewer, workItemIds: readonly string[]): Promise<Set<string>> {
+  if (workItemIds.length === 0) return new Set();
+  const scope = await loadWorkViewScope(viewer.userId);
+  const rows = await db.workItem.findMany({
+    where: { AND: [{ id: { in: [...workItemIds] } }, itemVisibleWhere(viewer), workViewWhere(scope)] },
+    select: { id: true },
+  });
+  return new Set(rows.map((r) => r.id));
+}
+
 // ---------- Cài đặt theo người ----------
 
 const SETTINGS_SELECT = { assign: true, due: true, chat: true, updatedAt: true } satisfies Prisma.NotificationSettingSelect;

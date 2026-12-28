@@ -5,8 +5,7 @@ import { db } from "@/lib/db";
 import { isSystemAdmin } from "@/lib/permissions";
 import { readableWorkItemWhere } from "@/lib/work-item-access";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
-import { hasAnyPermission } from "@/lib/rbac/forbidden";
-import { CEO_PAGE_PERMISSIONS } from "@/lib/ceo/ceo-overview-model";
+import { canUseCeoRadar } from "@/lib/ceo/ceo-access-server";
 import { IN_DELIVERY } from "@/lib/intake";
 import { visibleWorkWhere } from "@/lib/projects/plan-visibility";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
@@ -45,16 +44,16 @@ export type { CeoCustomerOption, CeoTaskRowView, CeoTasksData, CeoTasksTableView
 // Tab "Tasks Performance" của Tổng quan CEO (OGS-191) — đọc DB rồi gọi luật thuần ceo-tasks-model.ts. Server-only, KHÔNG "use server".
 // Mọi truy vấn đi qua `db` (đã có lớp lọc Riêng tư của db.ts) + readableWorkItemWhere (quyền xem việc của người gọi). Không dùng
 // cached() hay client gốc không lọc, không thêm luật Riêng tư riêng (OGS-175 hoãn tới sau go live — bật lên thì số tự theo `db`).
-// Người gọi (trang / action) phải qua cổng quyền trước: trang /ceo dùng requirePermissionOrForbidden(...CEO_PAGE_PERMISSIONS),
-// action dùng requireCeoTasksViewer (cùng bộ quyền).
+// Người gọi (trang / action) phải qua cổng quyền trước: trang /ceo và action (requireCeoTasksViewer) cùng dùng luật CEO Command Center
+// (OGS-337: canUseCeoRadar — chỉ CEO V6.3 có khoá ceo.radar).
 
 /** Lỗi thiếu quyền (đã có bản dịch trong server-error-sources.ts). */
 export const CEO_DENIED = "Bạn không có quyền xem Tổng quan CEO";
 
-/** Cổng quyền của action: chưa đăng nhập / khoá → lỗi requireAuth; thiếu cả ceo.overview lẫn ceo.view (như trang /ceo) → ActionError(CEO_DENIED). */
+/** Cổng quyền của action: chưa đăng nhập / khoá → lỗi requireAuth; không phải CEO V6.3 có khoá ceo.radar (như trang /ceo) → ActionError(CEO_DENIED). */
 export async function requireCeoTasksViewer(): Promise<AuthSession> {
   const session = await requireAuth();
-  if (!(await hasAnyPermission(session.user.id, CEO_PAGE_PERMISSIONS))) throw new ActionError(CEO_DENIED);
+  if (!(await canUseCeoRadar(session))) throw new ActionError(CEO_DENIED);
   return session;
 }
 
@@ -152,7 +151,8 @@ function warnCapped(kind: string, n: number) {
   if (n > CEO_TASKS_CAP) console.warn(`[ceo-tasks] ${kind} vượt trần ${CEO_TASKS_CAP} việc — chỉ dùng ${CEO_TASKS_CAP} dòng đầu`);
 }
 
-const codeOf = (r: PeriodRow): string => r.taskCode ?? (r.space && r.taskNumber != null ? `${r.space.key}-${r.taskNumber}` : r.id);
+/** OGS-331: chỉ mã TASK-#### — chưa có thì "" (giao diện hiện tên việc), không KEY-n / id. */
+const codeOf = (r: PeriodRow): string => r.taskCode ?? "";
 const hrefOf = (r: PeriodRow): string | null => (r.spaceId ? `/spaces/${r.spaceId}/work-items/${r.id}` : null);
 
 function contextOf(r: PeriodRow): string | null {

@@ -110,14 +110,14 @@ const asPriority = (p: string): DiscussionPriority => (p === "HIGH" || p === "LO
 const asStatus = (s: string): DiscussionStoryStatus => (s === "ADDED" || s === "DROPPED" ? s : "PENDING");
 const asKind = (k: string | null): DiscoveryKind | null => (k === "feedback" || k === "work_item" ? k : null);
 
-/** Nhãn mục Discovery đã tạo: mã việc (EXC-12) / Feedback "…" (mục đã xoá → nhãn theo tiêu đề US). */
+/** Nhãn mục Discovery đã tạo: mã việc (TASK-0012 — OGS-331, không KEY-n) / Feedback "…" (mục đã xoá → nhãn theo tiêu đề US). */
 async function discoveryLabels(stories: readonly StoryRow[]): Promise<Map<string, string>> {
   const added = stories.filter((s) => s.status === "ADDED" && s.discoveryRef);
   const itemIds = added.filter((s) => s.discoveryKind === "work_item").map((s) => s.discoveryRef as string);
   const items = itemIds.length
-    ? await db.workItem.findMany({ where: { id: { in: itemIds } }, select: { id: true, taskNumber: true, space: { select: { key: true } } } })
+    ? await db.workItem.findMany({ where: { id: { in: itemIds } }, select: { id: true, taskCode: true } })
     : [];
-  const keyOf = new Map(items.map((i) => [i.id, i.space && i.taskNumber != null ? `${i.space.key}-${i.taskNumber}` : null]));
+  const keyOf = new Map(items.map((i) => [i.id, i.taskCode]));
   return new Map(
     added.map((s) => [
       s.id,

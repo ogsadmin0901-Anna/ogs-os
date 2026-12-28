@@ -12,10 +12,16 @@ import {
   parsePlanApiQuery,
   parsePlanPrefs,
   planApiDto,
+  planCellCounts,
   planCounts,
   planDayOf,
+  planFacetKeep,
+  planPrefsToSave,
+  isPlanPriorityOn,
+  togglePlanPriority,
   planLoadOf,
   planRange,
+  planRangeShortTitle,
   planProgress,
   planStateFromParams,
   rangeInstants,
@@ -25,6 +31,7 @@ import {
   writePlanParams,
   type PlanFilters,
 } from "./my-work-plan-model";
+import { upcomingDeadlines } from "@/components/my-tasks/my-work-cards-model";
 
 /** Thời điểm theo giờ VN. */
 const vn = (local: string) => new Date(`${local}+07:00`);
@@ -296,32 +303,35 @@ test("URL: đọc / ghi trạng thái màn, giữ ?view=tasks, bỏ khoá mặc 
 });
 
 test("localStorage: đọc lựa chọn đã lưu, phạm vi không còn quyền → Của tôi; URL thắng đã lưu", () => {
-  assert.deepEqual(parsePlanPrefs("rác", ["mine"]), { scope: "mine", view: "day", filters: DEFAULT_PLAN_FILTERS, groupBy: "space" });
+  assert.deepEqual(parsePlanPrefs("rác", ["mine"]), { scope: "mine", view: "day", filters: DEFAULT_PLAN_FILTERS, groupBy: "pic" });
   const saved = parsePlanPrefs({ scope: "team", view: "month", filters: { status: "done", priorities: ["P2", "P9"], workspace: "people" } }, ["mine", "team"]);
-  assert.deepEqual(saved, { scope: "team", view: "month", filters: { status: "done", priorities: ["P2"], workspace: "people" }, groupBy: "space" });
+  // OGS-330: lọc ưu tiên đã lưu bỏ qua (mở trang bật đủ P0 / P1 / P2).
+  assert.deepEqual(saved, { scope: "team", view: "month", filters: { status: "done", priorities: [], workspace: "people" }, groupBy: "pic" });
   assert.equal(parsePlanPrefs({ scope: "team" }, ["mine"]).scope, "mine");
   const merged = mergePlanState({ view: "week", workspace: null }, saved, ["mine", "team"]);
-  assert.deepEqual(merged, { scope: "team", view: "week", filters: { status: "done", priorities: ["P2"], workspace: null }, groupBy: "space" });
+  assert.deepEqual(merged, { scope: "team", view: "week", filters: { status: "done", priorities: [], workspace: null }, groupBy: "pic" });
   assert.equal(mergePlanState({ scope: "company" }, saved, ["mine", "team"]).scope, "team");
 });
 
 test("OGS-309: Nhóm theo — URL ?groupBy= + trình duyệt; Khối mặc định không ghi; giá trị lạ → Khối; đổi kiểu giữ bộ lọc", () => {
   const filters = { status: "overdue" as const, priorities: ["P1" as const], workspace: "people" };
-  const written = writePlanParams(new URLSearchParams("view=tasks&group=project"), { view: "day", date: "2026-12-19", today: "2026-12-19", filters, scope: "team", groupBy: "pic" });
-  assert.equal(written.get("groupBy"), "pic");
+  const written = writePlanParams(new URLSearchParams("view=tasks&group=project"), { view: "day", date: "2026-12-19", today: "2026-12-19", filters, scope: "team", groupBy: "brand" });
+  assert.equal(written.get("groupBy"), "brand");
   // Khoá `group` của tab Team giữ nguyên.
   assert.equal(written.get("group"), "project");
-  assert.deepEqual(planStateFromParams((n) => written.get(n)), { view: "day", status: "overdue", priorities: ["P1"], workspace: "people", scope: "team", groupBy: "pic" });
-  const back = writePlanParams(written, { view: "day", date: "2026-12-19", today: "2026-12-19", filters, scope: "team", groupBy: "space" });
+  assert.deepEqual(planStateFromParams((n) => written.get(n)), { view: "day", status: "overdue", priorities: ["P1"], workspace: "people", scope: "team", groupBy: "brand" });
+  const back = writePlanParams(written, { view: "day", date: "2026-12-19", today: "2026-12-19", filters, scope: "team", groupBy: "pic" });
   assert.equal(back.has("groupBy"), false);
-  assert.deepEqual(planStateFromParams((n) => ({ groupBy: "brand" })[n as "groupBy"]), {});
+  assert.deepEqual(planStateFromParams((n) => ({ groupBy: "brandx" })[n as "groupBy"]), {});
+  assert.deepEqual(planStateFromParams((n) => ({ groupBy: "project" })[n as "groupBy"]), { groupBy: "project" });
   assert.equal(parsePlanPrefs({ groupBy: "client" }, ["mine"]).groupBy, "client");
-  assert.equal(parsePlanPrefs({ groupBy: "xyz" }, ["mine"]).groupBy, "space");
+  assert.equal(parsePlanPrefs({ groupBy: "xyz" }, ["mine"]).groupBy, "pic");
   const saved = parsePlanPrefs({ scope: "team", groupBy: "client", filters }, ["mine", "team"]);
   assert.equal(mergePlanState({ groupBy: "pic" }, saved, ["mine", "team"]).groupBy, "pic");
   const kept = mergePlanState({}, saved, ["mine", "team"]);
   assert.equal(kept.groupBy, "client");
-  assert.deepEqual(kept.filters, { status: "overdue", priorities: ["P1"], workspace: "people" });
+  // OGS-330: ưu tiên không nhớ qua lần mở trang.
+  assert.deepEqual(kept.filters, { status: "overdue", priorities: [], workspace: "people" });
 });
 
 // ---------- OGS-187: luật đếm mới · tìm việc · lọc theo khách ----------
@@ -417,7 +427,7 @@ test("OGS-187: lọc theo từng khách; việc FIN gắn khách thuộc dòng k
   ]);
 });
 
-test("OGS-187 AC1: số ở cột Không gian = việc trong kỳ (OGS-270: trừ Đã hủy / đã lưu trữ — khớp ô Tất cả), theo ưu tiên, không theo từ khoá; Tất cả dự án + Chưa có hạn", () => {
+test("OGS-187 AC1 / OGS-330: số ở cột Không gian = việc trong kỳ (trừ Đã hủy / đã lưu trữ — khớp ô Tất cả), theo ưu tiên + từ khoá; Ngày gồm việc chưa có hạn", () => {
   const now = vn("2026-12-19T10:00:00");
   const a = { id: "cA", name: "Khách A", code: "CUS001" };
   const list = [
@@ -425,19 +435,23 @@ test("OGS-187 AC1: số ở cột Không gian = việc trong kỳ (OGS-270: tr�
     entry({ deadline: "2026-12-19", workspace: "client", customer: a, status: "CANCELLED", closedAt: "2026-12-19T02:00:00Z" }),
     entry({ deadline: "2026-12-19", workspace: "people", priority: "LOW" }),
     entry({ deadline: "2026-12-25", workspace: "people" }), // ngoài kỳ
-    entry({ deadline: null, workspace: "business" }), // Chưa có hạn
+    entry({ deadline: null, workspace: "business", title: "Chuẩn bị họp" }), // Chưa có hạn
   ];
   const day = spaceCounts(list, { view: "day", anchor: "2026-12-19", now, priorities: [] });
   assert.equal(spaceCountOf(day.byKey, "client:cA"), 1, "việc Đã hủy không tính");
   assert.equal(spaceCountOf(day.byKey, "client"), 1);
   assert.equal(spaceCountOf(day.byKey, "people"), 1);
-  assert.equal(spaceCountOf(day.byKey, "business"), 0);
+  assert.equal(spaceCountOf(day.byKey, "business"), 1, "OGS-330: việc chưa có hạn vào dòng Không gian của nó");
   assert.equal(day.total, 3, "2 việc trong kỳ + 1 việc chưa có hạn");
   // Khớp ô Tất cả khi chọn đúng dòng đó.
-  const chosen = buildPlan(list, { view: "day", anchor: "2026-12-19", filters: { ...DEFAULT_PLAN_FILTERS, workspace: "client:cA" }, now });
-  assert.equal(chosen.counts.all, spaceCountOf(day.byKey, "client:cA"));
+  for (const key of ["client:cA", "people", "business"] as const) {
+    const opts = { view: "day" as const, anchor: "2026-12-19", filters: { ...DEFAULT_PLAN_FILTERS, workspace: key }, now };
+    assert.equal(planCellCounts(list, opts).all, spaceCountOf(day.byKey, key), key);
+  }
   // Lọc ưu tiên P2 → bỏ việc Thấp.
   assert.equal(spaceCountOf(spaceCounts(list, { view: "day", anchor: "2026-12-19", now, priorities: ["P2"] }).byKey, "people"), 0);
+  // OGS-330: theo từ khoá như danh sách.
+  assert.equal(spaceCounts(list, { view: "day", anchor: "2026-12-19", now, priorities: [], search: "chuan bi" }).total, 1);
   // Tuần 14–20/12: không có nhóm Chưa có hạn, việc hạn 25/12 ngoài kỳ.
   assert.equal(spaceCounts(list, { view: "week", anchor: "2026-12-19", now, priorities: [] }).total, 2);
 });
@@ -562,4 +576,168 @@ test("OGS-311: lọc Chờ người khác lưu trên URL (?wait=1) và trong tr�
   const saved = parsePlanPrefs({ filters: { waiting: true } }, ["mine"]);
   assert.equal(mergePlanState({ waiting: false }, saved, ["mine"]).filters.waiting, undefined);
   assert.equal(mergePlanState({}, saved, ["mine"]).filters.waiting, true);
+});
+
+// ---------- OGS-307: số trên ô Tất cả = tổng 4 khối ----------
+
+test("OGS-307 AC2: Ngày — ô Tất cả cộng việc chưa có hạn (trừ Đã hủy / đã lưu trữ), tính cả khi đang ở ô khác", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const today = entry({ deadline: "2026-12-19" });
+  const done = entry({ deadline: "2026-12-19", status: "DONE", closedAt: "2026-12-19T02:00:00Z" });
+  const noDeadline = entry({ deadline: null, workspace: "finance_legal" });
+  const noDeadlineOs = entry({ deadline: null, workspace: null });
+  const cancelledNoDeadline = entry({ deadline: null, status: "CANCELLED", closedAt: "2026-12-18T02:00:00Z" });
+  const archivedNoDeadline = entry({ deadline: null, archived: true });
+  const list = [today, done, noDeadline, noDeadlineOs, cancelledNoDeadline, archivedNoDeadline];
+  const opts = (status: PlanFilters["status"]) => ({ view: "day" as const, anchor: "2026-12-19", filters: { ...DEFAULT_PLAN_FILTERS, status }, now });
+  const counts = planCellCounts(list, opts("all"));
+  const plan = buildPlan(list, opts("all"));
+  // 4 khối = việc trong kỳ + việc chưa có hạn của ô Tất cả.
+  assert.equal(counts.all, plan.entries.length + plan.noDeadline.length);
+  assert.equal(counts.all, 4);
+  // OGS-330: ô Chưa xong cũng gồm việc chưa có hạn (Tất cả = Chưa xong + Hoàn thành); ô khác giữ planCounts.
+  assert.deepEqual({ ...counts, all: plan.counts.all, open: plan.counts.open }, plan.counts);
+  assert.equal(counts.open, plan.counts.open + plan.noDeadline.length);
+  assert.equal(counts.all, counts.open + counts.done);
+  assert.deepEqual(plan.progress, { done: 1, total: 2, percent: 50 });
+  assert.deepEqual(planProgress(counts), { done: 1, total: 4, percent: 25 });
+  // Đang ở ô khác (Hoàn thành / Đã hủy — nhóm Chưa có hạn rỗng) vẫn ra cùng số.
+  for (const status of ["open", "done", "overdue", "cancelled", "archived"] as const) assert.equal(planCellCounts(list, opts(status)).all, 4, status);
+  // Theo lọc Không gian / tìm như danh sách.
+  assert.equal(planCellCounts(list, { ...opts("all"), filters: { ...DEFAULT_PLAN_FILTERS, workspace: "finance_legal" } }).all, 1);
+  assert.equal(planCellCounts(list, { ...opts("all"), search: noDeadlineOs.title }).all, 1);
+});
+
+test("OGS-307: Tuần / Tháng — ô Tất cả giữ planCounts (không có nhóm Chưa có hạn)", () => {
+  const now = vn("2026-12-19T10:00:00");
+  const list = [entry({ deadline: "2026-12-19" }), entry({ deadline: null })];
+  for (const view of ["week", "month"] as const) {
+    const opts = { view, anchor: "2026-12-19", filters: DEFAULT_PLAN_FILTERS, now };
+    assert.deepEqual(planCellCounts(list, opts), buildPlan(list, opts).counts, view);
+  }
+});
+
+test("OGS-318: planRangeShortTitle — tiêu đề kỳ ngắn dạng số theo mockup V3", () => {
+  assert.equal(planRangeShortTitle("day", "2026-12-27"), "27/12/2026");
+  assert.equal(planRangeShortTitle("month", "2026-12-19"), "01/12 – 31/12 / 2026");
+  const week = planRange("week", "2026-12-23");
+  assert.equal(planRangeShortTitle("week", "2026-12-23"), `${week.start.slice(8, 10)}/12 – ${week.end.slice(8, 10)}/12 / 2026`);
+  // Tuần vắt qua năm: ghi đủ năm 2 đầu.
+  const cross = planRange("week", "2026-12-31");
+  if (cross.start.slice(0, 4) !== cross.end.slice(0, 4)) {
+    assert.match(planRangeShortTitle("week", "2026-12-31"), /^\d\d\/12\/2026 – \d\d\/01\/2027$/);
+  }
+});
+
+// ---------- OGS-330: lọc ưu tiên mặc định · thẻ Hạn 7 ngày ⊆ danh sách · số khớp danh sách ----------
+
+test("OGS-330: nút ưu tiên — không lọc = bật đủ P0/P1/P2; tắt 1 mức → lọc 2 mức còn lại; bật lại đủ / tắt hết → không lọc", () => {
+  for (const p of ["P0", "P1", "P2"] as const) assert.equal(isPlanPriorityOn([], p), true, p);
+  assert.deepEqual(togglePlanPriority([], "P1"), ["P0", "P2"]);
+  assert.equal(isPlanPriorityOn(["P0", "P2"], "P1"), false);
+  assert.deepEqual(togglePlanPriority(["P0", "P2"], "P1"), []);
+  assert.deepEqual(togglePlanPriority(["P0"], "P0"), []);
+  assert.deepEqual(togglePlanPriority(["P2"], "P0"), ["P0", "P2"]);
+  assert.deepEqual(planPrefsToSave({ scope: "mine", view: "day", filters: { status: "all", priorities: ["P0", "P2"], workspace: null }, groupBy: "space" }).filters.priorities, []);
+});
+
+/** Bản dựng lại báo lỗi 27/12 (an.thien): 5 việc P1 hạn hôm nay + 1 việc P1 hạn 30/12 + 4 việc chưa có hạn P0 / P2. */
+function ceoFixture() {
+  const today = (title: string, workspace: string) => entry({ title, deadline: "2026-12-27", priority: "HIGH", workspace });
+  return [
+    today("Revise quotation", "client"),
+    today("Revise Sale Plan & proposal", "client"),
+    today("Review bài Huy gửi", "ai_os"),
+    today("Review bài cho Toàn", "ai_os"),
+    today("Review bài cho Toàn", "people"),
+    entry({ title: "Chốt hợp đồng", deadline: "2026-12-30", priority: "HIGH", workspace: "client" }),
+    entry({ deadline: null, priority: "CRITICAL", workspace: "ai_os" }),
+    entry({ deadline: null, priority: "MEDIUM", workspace: "ai_os" }),
+    entry({ deadline: null, priority: "MEDIUM", workspace: "people" }),
+    entry({ deadline: null, priority: "CRITICAL", workspace: "finance_legal" }),
+  ];
+}
+
+test("OGS-330 AC1: lọc P0+P2 đã lưu ở trình duyệt không áp lại → mở trang thấy đủ 5 việc hạn hôm nay ở danh sách chính", () => {
+  const now = vn("2026-12-27T12:12:00");
+  const list = ceoFixture();
+  // Trình duyệt còn lưu lọc cũ P0 + P2; URL không có ?priority=.
+  const saved = parsePlanPrefs({ scope: "mine", view: "day", filters: { status: "all", priorities: ["P0", "P2"], workspace: null } }, ["mine"]);
+  const opened = mergePlanState({}, saved, ["mine"]);
+  assert.deepEqual(opened.filters.priorities, []);
+  const plan = buildPlan(list, { view: "day", anchor: "2026-12-27", filters: opened.filters, now });
+  assert.equal(plan.entries.length, 5, "5 việc hạn hôm nay");
+  assert.equal(plan.noDeadline.length, 4);
+  // Nguyên nhân lỗi cũ: lọc P0 + P2 loại hết việc P1 (Quick Add tạo mặc định P1) → chỉ còn "Chưa có hạn (4)", 4 ô số = 0.
+  const old = buildPlan(list, { view: "day", anchor: "2026-12-27", filters: { ...DEFAULT_PLAN_FILTERS, priorities: ["P0", "P2"] }, now });
+  assert.equal(old.entries.length, 0);
+  assert.equal(old.noDeadline.length, 4, "đúng như màn báo lỗi: chỉ \"Chưa có hạn (4)\"");
+  // Link có ?priority=P0 vẫn theo link.
+  const url = planStateFromParams((n) => ({ priority: "P0" })[n as "priority"]);
+  assert.deepEqual(mergePlanState(url, saved, ["mine"]).filters.priorities, ["P0"]);
+});
+
+test("OGS-330 AC2: đang lọc bất kỳ — mọi việc ở thẻ Hạn 7 ngày qua cùng bộ lọc với danh sách chính; việc hạn hôm nay đều có ở danh sách Ngày", () => {
+  const now = vn("2026-12-27T12:12:00");
+  const list = ceoFixture();
+  const archived = entry({ deadline: "2026-12-28", archived: true });
+  const all: MyWorkEntry[] = [...list, archived];
+  const cases: { filters: PlanFilters; search?: string }[] = [
+    { filters: DEFAULT_PLAN_FILTERS },
+    { filters: { ...DEFAULT_PLAN_FILTERS, priorities: ["P0", "P2"] } },
+    { filters: { ...DEFAULT_PLAN_FILTERS, priorities: ["P1"] } },
+    { filters: { ...DEFAULT_PLAN_FILTERS, workspace: "client" } },
+    { filters: { ...DEFAULT_PLAN_FILTERS, workspace: "ai_os", priorities: ["P1"] } },
+    { filters: DEFAULT_PLAN_FILTERS, search: "review" },
+  ];
+  for (const c of cases) {
+    const keep = planFacetKeep(c.filters, c.search);
+    const upcoming = upcomingDeadlines(all, "2026-12-27", 7, keep);
+    const day = buildPlan(all, { view: "day", anchor: "2026-12-27", filters: c.filters, now, search: c.search });
+    const week = buildPlan(all, { view: "week", anchor: "2026-12-27", filters: c.filters, now, search: c.search });
+    const next = buildPlan(all, { view: "week", anchor: "2026-12-28", filters: c.filters, now, search: c.search });
+    const label = JSON.stringify(c);
+    assert.ok(!upcoming.includes(archived), `${label}: việc đã lưu trữ không vào thẻ`);
+    for (const e of upcoming) {
+      assert.ok(keep(e), label);
+      // Hạn hôm nay → có ở danh sách Ngày của hôm nay; hạn các ngày sau → có ở danh sách Tuần chứa ngày đó.
+      if (e.deadline === "2026-12-27") assert.ok(day.entries.includes(e), `${label}: ${e.title}`);
+      else assert.ok(week.entries.includes(e) || next.entries.includes(e), `${label}: ${e.title}`);
+    }
+  }
+  // Không lọc: thẻ có đủ 5 việc hôm nay + 1 việc 30/12; lọc P0+P2 → thẻ trống (như danh sách).
+  assert.equal(upcomingDeadlines(all, "2026-12-27", 7, planFacetKeep(DEFAULT_PLAN_FILTERS)).length, 6);
+  assert.equal(upcomingDeadlines(all, "2026-12-27", 7, planFacetKeep({ ...DEFAULT_PLAN_FILTERS, priorities: ["P0", "P2"] })).length, 0);
+});
+
+test("OGS-330 AC3: 4 ô số, Tiến độ và tổng cột Không gian khớp danh sách chính (Ngày, mọi lọc ưu tiên / tìm)", () => {
+  const now = vn("2026-12-27T12:12:00");
+  const list = [
+    ...ceoFixture(),
+    entry({ deadline: "2026-12-27", priority: "HIGH", workspace: "client", status: "DONE", closedAt: "2026-12-27T02:00:00Z" }),
+    entry({ deadline: "2026-12-20", priority: "MEDIUM", workspace: "people" }), // quá hạn
+  ];
+  const cases: { filters: PlanFilters; search?: string }[] = [
+    { filters: DEFAULT_PLAN_FILTERS },
+    { filters: { ...DEFAULT_PLAN_FILTERS, priorities: ["P0", "P2"] } },
+    { filters: { ...DEFAULT_PLAN_FILTERS, priorities: ["P1"] } },
+    { filters: DEFAULT_PLAN_FILTERS, search: "review" },
+  ];
+  for (const c of cases) {
+    const opts = { view: "day" as const, anchor: "2026-12-27", filters: c.filters, now, search: c.search };
+    const cells = planCellCounts(list, opts);
+    const listed = (status: PlanFilters["status"]) => {
+      const p = buildPlan(list, { ...opts, filters: { ...c.filters, status } });
+      return p.entries.length + p.noDeadline.length;
+    };
+    const label = JSON.stringify(c);
+    assert.equal(cells.all, listed("all"), `${label}: Tất cả`);
+    assert.equal(cells.open, listed("open"), `${label}: Chưa xong`);
+    assert.equal(cells.done, listed("done"), `${label}: Hoàn thành`);
+    assert.equal(cells.overdue, listed("overdue"), `${label}: Quá hạn`);
+    assert.equal(planProgress(cells).total, cells.all, `${label}: Tiến độ`);
+    const spaces = spaceCounts(list, { view: "day", anchor: "2026-12-27", now, priorities: c.filters.priorities, search: c.search });
+    assert.equal(spaces.total, cells.all, `${label}: Tất cả dự án`);
+    assert.equal([...spaces.byKey.values()].reduce((a, b) => a + b, 0), cells.all, `${label}: tổng các dòng Không gian`);
+  }
 });

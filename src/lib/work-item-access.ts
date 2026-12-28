@@ -45,6 +45,7 @@ const WORK_ITEM_ACCESS_SELECT = {
   ownerId: true,
   status: true,
   taskNumber: true,
+  taskCode: true,
   goalId: true,
   area: true,
 } satisfies Prisma.WorkItemSelect;

@@ -116,8 +116,8 @@ test("khung chung có tiêu đề cho mọi đường dẫn trong menu (nguồn 
     assert.notEqual(title, APP_NAME, `${href}: khung chưa biết tên trang`);
   }
   // OGS-294: Lịch là tab của Công việc — cùng 1 tên trang.
-  assert.equal(bannerFor("/calendar", "", [], APP_NAME).title, "Việc của tôi");
-  assert.equal(bannerFor("/calendar", "view=tasks", [], APP_NAME).title, "Việc của tôi");
+  assert.equal(bannerFor("/calendar", "", [], APP_NAME).title, "Công việc");
+  assert.equal(bannerFor("/calendar", "view=tasks", [], APP_NAME).title, "Công việc");
 });
 
 test("trang trong menu V6.3 không tự in thêm tiêu đề trang (chỉ giữ mô tả + tab)", () => {

@@ -28,7 +28,7 @@ export type AppNavKey =
   | "chat";
 
 /**
- * Điều kiện hiện mục: ceo = quyền "ceo.view"; finance = quyền hệ thống "finance.view" (hoặc "finance.manage") — OGS-69;
+ * Điều kiện hiện mục: ceo = được vào CEO Command Center (OGS-337: CEO V6.3 có khoá ceo.radar — trước là quyền "ceo.view"); finance = quyền hệ thống "finance.view" (hoặc "finance.manage") — OGS-69;
  * commerce = "commerce.view" (hoặc "commerce.manage") — OGS-80 / OGS-81;
  * companyHub = "companyHub.view" (hoặc manage), không mở cho tài khoản hệ thống — OGS-34;
  * allWork = Admin hệ thống hoặc quyền "work_items.view_all" (Tất cả việc — OGS-141);
@@ -52,7 +52,7 @@ export interface AppNavItem {
 }
 
 export const APP_NAV_ITEMS: readonly AppNavItem[] = [
-  { key: "my-work", num: null, label: "Việc của tôi", href: MY_WORK_HREF, group: "Cá nhân" },
+  { key: "my-work", num: null, label: "Công việc", href: MY_WORK_HREF, group: "Cá nhân" },
   // OGS-141: mọi việc của công ty (chỉ xem) — ngay dưới Việc của tôi, chỉ người có quyền "Xem tất cả việc" thấy.
   { key: "all-work", num: null, label: "Tất cả việc", href: "/all-work", group: "Điều hành", gate: "allWork" },
   { key: "crm", num: "01", label: "Khách hàng", href: "/crm", group: "Khách hàng" },
@@ -103,7 +103,7 @@ export interface AppNavAccess {
 }
 
 /**
- * Mục người xem được thấy (ẩn 03 khi thiếu ceo.view, 04 khi thiếu commerce.view, 05 khi không phải Finance,
+ * Mục người xem được thấy (ẩn 03 khi không được vào CEO Command Center — OGS-337, 04 khi thiếu commerce.view, 05 khi không phải Finance,
  * 08 khi không có quyền Xem Company Hub, Tất cả việc khi không có quyền "Xem tất cả việc", 02 / 07 khi không có quyền Xem Dự án &
  * Công việc / Xem Data Hub, 06 khi không có quyền Xem Nhân sự — OGS-146).
  */

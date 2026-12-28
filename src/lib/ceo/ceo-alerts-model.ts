@@ -272,10 +272,10 @@ export interface CeoAlert {
 /** Người đầu tiên (theo thứ tự trong thẻ) có id. */
 const firstOwner = (owners: readonly (string | null | undefined)[]): string | null => owners.find((o): o is string => !!o) ?? null;
 
-/** Khối "Chờ CEO duyệt" của tab Điều hành — danh sách đủ các mục chờ (OGS-190). */
-export const CEO_APPROVALS_LIST_HREF = "/ceo?tab=ops#ceo-ops-approvals";
-/** Thẻ Ngân sách của tab Điều hành (danh sách ngân sách của tháng — OGS-190). */
-export const CEO_BUDGETS_LIST_HREF = "/ceo?tab=ops&card=budget";
+/** Hộp "Chờ CEO duyệt" dùng chung mọi tab (OGS-337) — mở sẵn hộp, ở lại tab Quản trị bằng AI. */
+export const CEO_APPROVALS_LIST_HREF = "/ceo?tab=ai&approvals=open#ceo-approvals";
+/** Thẻ Ngân sách của tab Dòng tiền & Công nợ (danh sách ngân sách của tháng — OGS-190). */
+export const CEO_BUDGETS_LIST_HREF = "/ceo?tab=cash&card=budget";
 /** Mở 1 hóa đơn. */
 export const invoiceAlertHref = (id: string): string => `/finance/invoices/${encodeURIComponent(id)}`;
 /** Danh sách hóa đơn Quá hạn (tab Hóa đơn của /finance, From mở rộng để gồm hóa đơn cũ). */

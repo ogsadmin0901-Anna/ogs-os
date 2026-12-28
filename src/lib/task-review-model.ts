@@ -181,12 +181,15 @@ export function reviewHeadNotice(input: {
 
 // ---------- Thông báo ----------
 
+/** "TASK-0042 <tên>"; chưa có mã TASK → chỉ tên (OGS-331: không hiện khoá KEY-n, không để khoảng trắng thừa). */
+const codeTitle = (code: string, title: string) => (code ? `${code} ${title}` : title);
+
 // i18n-ignore — nội dung thông báo lưu DB
 export const REVIEW_NOTICE = {
-  requestTitle: (code: string, title: string) => `Chờ bạn duyệt: ${code} ${title}`.slice(0, 255),
+  requestTitle: (code: string, title: string) => `Chờ bạn duyệt: ${codeTitle(code, title)}`.slice(0, 255),
   requestMessage: (actor: string) => `${actor} đã gửi kết quả. Mở việc để bấm “Duyệt” hoặc “Yêu cầu sửa”.`,
-  approvedTitle: (code: string, title: string) => `Đã duyệt: ${code} ${title}`.slice(0, 255),
+  approvedTitle: (code: string, title: string) => `Đã duyệt: ${codeTitle(code, title)}`.slice(0, 255),
   approvedMessage: (actor: string) => `${actor} đã duyệt — việc chuyển sang Xong.`,
-  changesTitle: (code: string, title: string) => `Yêu cầu sửa: ${code} ${title}`.slice(0, 255),
+  changesTitle: (code: string, title: string) => `Yêu cầu sửa: ${codeTitle(code, title)}`.slice(0, 255),
   changesMessage: (actor: string, reason: string) => `${actor} yêu cầu sửa: ${reason}`.slice(0, 5000),
 } as const;

@@ -3,6 +3,7 @@
 // Calendar). Thiết kế: docs/superpowers/specs/2026-11-05-space-projects-design.md. Hợp đồng chung server ↔ giao diện.
 
 import type { Ymd } from "@/lib/calendar-time";
+import type { RecurrenceInput, RemindBefore } from "@/lib/recurrence/recurrence-model";
 import type { QuickCreateExtraInput } from "@/lib/quick-create-extra";
 import type { ProjectStatus } from "@/lib/projects/check-in";
 import type { PlanStatus } from "@/lib/projects/plan";
@@ -646,4 +647,7 @@ export interface AddProjectTaskInput extends Partial<Omit<QuickCreateExtraInput,
   typeId?: string | null;
   assigneeId?: string | null;
   deadline?: Ymd | null;
+  /** OGS-335 — ô Lặp lại (cùng khối form "+ Tạo nhanh"). Có lặp mà chưa chọn hạn → hạn hôm nay 17:00. */
+  recurrence?: RecurrenceInput;
+  remindBefore?: RemindBefore;
 }
