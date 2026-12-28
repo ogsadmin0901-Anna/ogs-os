@@ -90,6 +90,9 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // OGS-360: tab Công việc của Client Studio — chữ đúng nguyên văn mockup Tab 4 Anna gửi 28/12 ("List / Kanban", cột "Brand", "Status",
   // "Deadline", "Mã task", "view của cùng task", nhãn nguồn tạo "ChatGPT tạo" / "Claude tạo" / "Agent tạo").
   { prefix: "components.clients.work.", words: ["list", "kanban", "brand", "status", "deadline", "task", "view", "chatgpt", "claude", "agent"] },
+  // OGS-358: tab Client 360 — chữ nguyên văn mockup Tab 2 Anna gửi 28/12 ("CLIENT 360", "Working link", "5 Active · 1 Closed", "CEO /
+  // Finance", "theo deadline").
+  { prefix: "components.clients.c360.", words: ["client", "working", "active", "closed", "finance", "deadline"] },
   {
     prefix: "components.clients.links.",
     words: [

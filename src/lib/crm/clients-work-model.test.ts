@@ -15,6 +15,7 @@ import {
   clientWorkCalendarDays,
   clientWorkDonePercent,
   clientWorkPlace,
+  clientWorkStatusFilterOf,
   createSourceOf,
   groupClientWork,
   matchesClientWorkSearch,
@@ -160,6 +161,17 @@ test("kỳ: Deadline hoặc Ngày làm trong kỳ (Ngày làm cũ của việc c
   assert.equal(clientWorkPlace({ status: "CANCELLED", deadline: TODAY }, WEEK, TODAY), null);
   const m = buildClientWorkMatrix([row({ deadline: null }), row({ deadline: "2027-03-01" as Ymd })], WEEK, TODAY);
   assert.equal(m.total.all, 0);
+});
+
+test("link ?status= từ Client 360 (OGS-358) chọn sẵn ô Trạng thái: BLOCKED → Đang chờ, lạ / Huỷ → Mọi trạng thái", () => {
+  assert.equal(clientWorkStatusFilterOf("BLOCKED"), "waiting");
+  assert.equal(clientWorkStatusFilterOf("TODO"), "TODO");
+  assert.equal(clientWorkStatusFilterOf("IN_PROGRESS"), "IN_PROGRESS");
+  assert.equal(clientWorkStatusFilterOf("IN_REVIEW"), "IN_REVIEW");
+  assert.equal(clientWorkStatusFilterOf("DONE"), "DONE");
+  assert.equal(clientWorkStatusFilterOf("CANCELLED"), "all");
+  assert.equal(clientWorkStatusFilterOf("waiting"), "all");
+  assert.equal(clientWorkStatusFilterOf(null), "all");
 });
 
 test("ô Trạng thái + ô tìm: chỉ lọc dòng; Đang chờ theo luật thẻ, các mục khác không gồm việc Đang chờ", () => {

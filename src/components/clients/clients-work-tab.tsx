@@ -89,6 +89,8 @@ export interface ClientsWorkTabProps {
   prefs: ClientWorkPrefs;
   /** ?service= có trên URL (đã áp vào prefs.chip) → bỏ khỏi URL sau khi mở. */
   fromServiceLink: boolean;
+  /** Ô Trạng thái chọn sẵn (OGS-358: link ?status= từ Tiến độ công việc của Client 360); mặc định Mọi trạng thái. */
+  initialStatus?: ClientWorkStatusFilter;
   can: Pick<ClientsActions, "createTask" | "applyTemplate" | "editWork">;
 }
 
@@ -96,7 +98,7 @@ function writePrefsCookie(p: ClientWorkPrefs) {
   document.cookie = `${CLIENT_WORK_PREFS_COOKIE}=${serializeClientWorkPrefs(p)}; path=/; max-age=${ONE_YEAR}; samesite=lax`;
 }
 
-export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, prefs: initialPrefs, fromServiceLink, can }: ClientsWorkTabProps) {
+export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, prefs: initialPrefs, fromServiceLink, initialStatus = "all", can }: ClientsWorkTabProps) {
   const t = useTranslations("components.clients.work");
   const tStudio = useTranslations("components.clients.studio");
   const tKanban = useTranslations("components.myTasks.workV3.kanban");
@@ -110,7 +112,7 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
   const [data, setData] = useState(initial);
   const [load, setLoad] = useState<Load>({ status: "ready" });
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<ClientWorkStatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<ClientWorkStatusFilter>(initialStatus);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [overrides, setOverrides] = useState<ReadonlyMap<string, WorkItemStatus>>(new Map());
   const [opened, setOpened] = useState<MyWorkEntry | null>(null);

@@ -54,11 +54,15 @@ export const ACCOUNT_HREF = {
   staffAccounts: "/hr/accounts",
 } as const;
 
-/** 3 link của "Cài đặt công ty" (CEO): Hệ thống · Quyền theo vai trò · Agent Control — đều là trang / tab của /data-hub. */
+/**
+ * Link của "Cài đặt công ty" (CEO): Hệ thống · Quyền theo vai trò · Agent Control (trang / tab của /data-hub) · Đã xoá (OGS-374 — Task /
+ * Project đã xoá mềm, khôi phục; chỉ CEO V6.3).
+ */
 export const COMPANY_SETTINGS_LINKS = [
   { key: "system", href: "/data-hub" },
   { key: "roles", href: "/data-hub?tab=roles" },
   { key: "agents", href: "/data-hub?tab=agents" },
+  { key: "deleted", href: "/deleted" },
 ] as const;
 
 /** Thứ tự dòng "Cài đặt thông báo" trong menu Account. approve luôn nhận (khoá); chat = Bình luận và nhắc tên. */

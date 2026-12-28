@@ -90,7 +90,8 @@ export async function findDailySpent(
 
 /**
  * Phút đã qua (tới `now`) của khối trên lịch của từng người trong ngày [from, to) — tổng cho danh sách báo cáo ngày. Không tính khối gắn
- * việc Riêng tư (hoặc subtask của việc Riêng tư) mà `viewerId` không phải người tạo (OGS-175 — SQL thô không qua bộ lọc của `db`).
+ * việc Riêng tư (hoặc subtask của việc Riêng tư) mà `viewerId` không phải người tạo (OGS-175 — SQL thô không qua bộ lọc của `db`), khối gắn
+ * việc đã xoá mềm (OGS-374).
  */
 export async function findDayMinutesByUser(
   userIds: readonly string[],
@@ -111,6 +112,7 @@ export async function findDayMinutesByUser(
       AND tb."startAt" >= ${range.from}::timestamptz AND tb."startAt" < ${range.to}::timestamptz
       AND NOT (COALESCE(w."is_private", false) AND w."reporterId" IS DISTINCT FROM ${viewerId})
       AND NOT (COALESCE(sw."is_private", false) AND sw."reporterId" IS DISTINCT FROM ${viewerId})
+      AND w."deleted_at" IS NULL AND sw."deleted_at" IS NULL
     GROUP BY tb."userId"`;
   return new Map(rows.map((row) => [row.userId, Math.round(Number(row.seconds) / 60)]));
 }

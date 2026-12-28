@@ -217,15 +217,15 @@ test("câu lỗi theo i18n (VI + EN đủ khoá): sai dạng, trùng mã, không
 const ROOT = join(__dirname, "..", "..", "..");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
-test("AC4: action changeProjectCode kiểm Admin hệ thống ở dòng đầu, ghi trong 1 transaction; nút chỉ hiện cho Admin hệ thống", () => {
+test("AC4 (+ OGS-374 thêm CEO V6.3): action changeProjectCode kiểm Admin hệ thống / CEO ở dòng đầu, ghi trong 1 transaction; nút chỉ hiện cho Admin / CEO", () => {
   const actions = src("src/actions/projects.ts");
   const body = actions.slice(actions.indexOf("export async function changeProjectCode("));
   assert.ok(body.length > 0, "có action changeProjectCode");
   const lines = body.split("\n").slice(1, 3).map((l) => l.trim());
   assert.equal(lines[0], "const session = await requireAuth();");
-  assert.equal(lines[1], 'if (!isSystemAdmin(session)) throw new ActionError(await projectCodeErrorText({ reason: "forbidden" }));');
+  assert.equal(lines[1], 'if (!isSystemAdmin(session) && !isCeoCaller(session)) throw new ActionError(await projectCodeErrorText({ reason: "forbidden" }));');
   assert.match(body.slice(0, body.indexOf("\n}\n")), /db\.\$transaction\(\(tx\) => changeProjectCodeWith\(prismaProjectCodeStore\(tx\)/);
-  assert.match(actions, /canChangeCode: isSystemAdmin\(session\)/);
+  assert.match(actions, /canChangeCode: isSystemAdmin\(session\) \|\| isCeoCaller\(session\)/);
   const header = src("src/components/projects/project-header.tsx");
   assert.match(header, /\{detail\.canChangeCode && \(/);
   assert.match(header, /<ProjectCodeDialog project=\{detail\}/);

@@ -172,6 +172,15 @@ export function matchesClientWorkStatus(e: { status: WorkItemStatus; waiting?: W
   return !waiting && e.status === f;
 }
 
+/**
+ * OGS-358 → OGS-360: ?status=<trạng thái việc> (bấm dòng trạng thái ở Tiến độ công việc của Client 360) → ô Trạng thái chọn sẵn.
+ * BLOCKED → Đang chờ; Cần làm / Đang làm / Chờ duyệt / Xong giữ nguyên; trống / Huỷ / lạ → Mọi trạng thái.
+ */
+export function clientWorkStatusFilterOf(status: string | null | undefined): ClientWorkStatusFilter {
+  if (status === "BLOCKED") return "waiting";
+  return status && status !== "all" && status !== "waiting" && isClientWorkStatusFilter(status) ? status : "all";
+}
+
 /** Ô tìm "Tên việc, mã task, PIC..." — không dấu. */
 export function matchesClientWorkSearch(e: { title: string; key: string | null; assignee: { name: string } | null }, query: string): boolean {
   const q = normalizeSearch(query);

@@ -8,7 +8,7 @@ import { ActionError } from "@/lib/action-error";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { canDeleteClients } from "@/lib/crm/client-delete-server";
-import { loadClientListRows, loadClientRows, loadClientsFormLookups, loadClientsOverview, loadClientsStatusBoard, loadClientsViewer } from "@/lib/crm/clients-screen-server";
+import { loadClientListRows, loadClientRows, loadClientsFormLookups, loadClientsStatusBoard, loadClientsViewer } from "@/lib/crm/clients-screen-server";
 import {
   CLIENTS_TABS,
   canonicalClientsSearch,
@@ -19,6 +19,7 @@ import {
   parseClientSection,
   parseClientsListView,
   parseWorkChip,
+  parseWorkStatusParam,
   resolveClientsTab,
   selectedInScope,
   type ClientRow,
@@ -28,14 +29,15 @@ import {
   type ClientsViewer,
 } from "@/lib/crm/clients-screen-model";
 import { loadClientInfo } from "@/lib/crm/clients-info-server";
+import { loadClient360 } from "@/lib/crm/client-360-server";
+import type { WorkStatus } from "@/lib/work-item-status";
 import { loadCustomerWorkingLinks } from "@/lib/crm/customer-working-link-server";
 import { loadClientWork } from "@/lib/crm/clients-work-server";
-import { CLIENT_WORK_PREFS_COOKIE, createSourceOf, parseClientWorkPrefs, type ClientWorkChip } from "@/lib/crm/clients-work-model";
+import { CLIENT_WORK_PREFS_COOKIE, clientWorkStatusFilterOf, createSourceOf, parseClientWorkPrefs, type ClientWorkChip } from "@/lib/crm/clients-work-model";
 import { vnToday } from "@/lib/calendar-time";
 import { ClientsScopeBar, ClientsStudioHeader, ClientsStudioTabs, ClientsTabBody, ClientsTabsBar } from "@/components/clients/clients-nav";
 import { ClientsListTab } from "@/components/clients/clients-list-tab";
-import { ClientsOverviewTab } from "@/components/clients/clients-overview-tab";
-import { ClientsInfoTab } from "@/components/clients/clients-info-tab";
+import { Client360Tab } from "@/components/clients/clients-overview-tab";
 import { ClientsLinksTab } from "@/components/clients/clients-links-tab";
 import { ClientsWorkTab } from "@/components/clients/clients-work-tab";
 import { ClientsStatusTab } from "@/components/clients/clients-status-tab";
@@ -52,6 +54,8 @@ import { ScreenEmpty, ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from 
 //  4. Nút chính theo tab + vai (clientsMainAction); tab Công việc chỉ đọc việc thuộc khối việc của vai (viewer.workAreas).
 // Không breadcrumb, không thanh tab cũ của space (isClientsScreenPath); khung không in tiêu đề trang (isClientsStudioPath — trang tự in theo mockup).
 // OGS-322: nút Xoá khách / nhãn chỉ CEO V6.3 (canDeleteClients). Link cũ hồ sơ khách /customers/<id> chuyển về đây ([customerId]/page.tsx).
+// OGS-358: Client 360 dựng theo mockup Tab 2 (loadClient360 — số tiền chỉ nạp khi có quyền tiền); tab Công việc nhận ?status= (lọc sẵn
+// Trạng thái) từ dòng trạng thái ở Tiến độ công việc.
 
 type Params = Promise<{ spaceId: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -79,8 +83,10 @@ export default async function CustomersPage({ params, searchParams }: { params: 
   const listView = parseClientsListView(sp.view);
   const section = parseClientSection(sp.section);
   const workChip = tab === "work" ? parseWorkChip(sp.service) : null;
+  // OGS-358: ?status= từ dòng trạng thái ở Tiến độ công việc (Client 360) → ô Trạng thái chọn sẵn (link có ?service= thì bỏ qua, như clientsTabHref).
+  const workStatus = tab === "work" && !workChip ? parseWorkStatusParam(sp.status) : null;
   const tabs = CLIENTS_TABS.map((key) => ({ key, href: clientsTabHref(spaceId, key, selectedId) }));
-  const bodyKey = [tab, requested ?? "", listView, section, workChip ?? ""].join(":");
+  const bodyKey = [tab, requested ?? "", listView, section, workChip ?? "", workStatus ?? ""].join(":");
 
   return (
     <div className="min-w-0 max-[600px]:pb-4">
@@ -105,6 +111,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
             listView={listView}
             section={section}
             workChip={workChip}
+            workStatus={workStatus}
           />
         </Suspense>
       </ClientsTabBody>
@@ -127,6 +134,8 @@ interface BodyProps {
   section: ClientSection;
   /** ?service= của tab Công việc (link cũ) → chip mở sẵn; null = lựa chọn đã lưu. */
   workChip: ClientWorkChip | null;
+  /** Tab Công việc: ?status= (từ Client 360) → ô Trạng thái chọn sẵn, thẻ Tổng việc + chip Tất cả. */
+  workStatus: WorkStatus | null;
 }
 
 async function TabBody(props: BodyProps) {
@@ -207,28 +216,29 @@ async function PickCustomer({ spaceId, hasCustomers }: { spaceId: string; hasCus
   );
 }
 
-/** Client 360: khối Tổng quan + khối Thông tin & pháp lý / Đầu mối của 1 khách (?section=info cuộn tới khối Thông tin). */
+/**
+ * Client 360 (mockup Tab 2): phần đầu + 4 ô số + hàng trạng thái CRM, Tài chính (chỉ người có quyền tiền), cột trái Tiến độ / Việc cần chú ý /
+ * Working link, cột phải Nhãn hàng & dự án / Đầu mối / Thông tin & pháp lý (?section=info mở sẵn và cuộn tới khối này).
+ */
 async function ClientBody({ spaceId, session, viewer, rows, selected, section }: BodyProps) {
   if (!selected) return <PickCustomer spaceId={spaceId} hasCustomers={rows.length > 0} />;
-  const [result, canDelete, info, lookups] = await Promise.all([
-    loadClientsOverview(session, rows, selected.id, viewer.canSeeMoney),
-    canDeleteClients(session),
+  const [data, info, lookups] = await Promise.all([
+    loadClient360(session, spaceId, viewer, rows, selected.id),
     loadClientInfo(session, spaceId, rows, selected.id),
     viewer.can.editClient ? loadClientsFormLookups(session, spaceId) : Promise.resolve(null),
   ]);
-  if (result.kind === "forbidden" || !info) return <ScreenForbidden />;
+  if (!data || !info) return <ScreenForbidden />;
   return (
-    <div className="space-y-[var(--os-block-gap)]">
-      <ClientsOverviewTab
-        spaceId={spaceId}
-        customers={rows}
-        selected={result.selected}
-        overview={result.overview}
-        canCreate={viewer.can.createClient}
-        canDelete={canDelete}
-      />
-      <ClientsInfoTab spaceId={spaceId} info={info} canManage={viewer.can.editClient} people={lookups?.people ?? []} focus={section === "info"} />
-    </div>
+    <Client360Tab
+      spaceId={spaceId}
+      data={data}
+      info={info}
+      canEdit={viewer.can.editClient}
+      canAddContact={viewer.can.addContact}
+      canCreateBrand={viewer.can.createClient}
+      people={lookups?.people ?? []}
+      focus={section === "info"}
+    />
   );
 }
 
@@ -241,12 +251,13 @@ async function LinksBody({ spaceId, session, rows, selected }: BodyProps) {
 
 /**
  * Công việc (OGS-360): việc của khách đang chọn (Tất cả = mọi khách trong phạm vi) theo kỳ + bảng số 4 thẻ × 9 chip do máy chủ đếm, chỉ khối việc
- * của vai. Kỳ (Ngày / Tuần / Tháng) + thẻ / chip / chế độ / nhóm đọc từ cookie riêng của tab; ?service= (link cũ) thắng chip đã lưu.
+ * của vai. Kỳ (Ngày / Tuần / Tháng) + thẻ / chip / chế độ / nhóm đọc từ cookie riêng của tab; ?service= (link cũ) thắng chip đã lưu;
+ * ?status= (OGS-358, từ Client 360) chọn sẵn ô Trạng thái và mở thẻ Tổng việc + chip Tất cả (không lưu đè lựa chọn).
  */
-async function WorkBody({ spaceId, session, viewer, rows, selected, workChip }: BodyProps) {
+async function WorkBody({ spaceId, session, viewer, rows, selected, workChip, workStatus }: BodyProps) {
   const customerId = selected?.id ?? null;
   const saved = parseClientWorkPrefs((await cookies()).get(CLIENT_WORK_PREFS_COOKIE)?.value);
-  const prefs = workChip ? { ...saved, chip: workChip } : saved;
+  const prefs = workChip ? { ...saved, chip: workChip } : workStatus ? { ...saved, card: "total" as const, chip: "all" as const } : saved;
   const data = await loadClientWork(session, rows, customerId ? [customerId] : rows.map((r) => r.id), {
     areas: viewer.workAreas,
     view: prefs.view,
@@ -260,6 +271,7 @@ async function WorkBody({ spaceId, session, viewer, rows, selected, workChip }: 
       initial={data}
       prefs={prefs}
       fromServiceLink={workChip !== null}
+      initialStatus={clientWorkStatusFilterOf(workStatus)}
       can={{ createTask: viewer.can.createTask, applyTemplate: viewer.can.applyTemplate, editWork: viewer.can.editWork }}
     />
   );

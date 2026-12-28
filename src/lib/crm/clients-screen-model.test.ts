@@ -10,6 +10,7 @@ import {
   clientStatusTone,
   clientsMainAction,
   clientsTabHref,
+  parseWorkStatusParam,
   applyTemplateHref,
   clientsViewerOf,
   commerceTabHref,
@@ -327,4 +328,15 @@ test("OGS-299: bấm tiêu đề cột — lần 1 tăng, lần 2 giảm; ô tr�
   assert.deepEqual(codes({ key: "projects", dir: "asc" }), ["CUS001", "CUS003", "CUS002"]);
   // Không đổi mảng gốc.
   assert.deepEqual(rows.map((r) => r.code), ["CUS001", "CUS002", "CUS003"]);
+});
+
+test("OGS-358: link tab Công việc lọc sẵn trạng thái (?status=) — chỉ Danh mục việc; giá trị lạ bỏ qua", () => {
+  assert.equal(clientsTabHref("sp", "work", "c1", { status: "IN_PROGRESS" }), "/spaces/sp/customers?tab=work&status=IN_PROGRESS&customer=c1");
+  // Vận hành thương mại không nhận lọc trạng thái; tab khác bỏ qua.
+  assert.equal(clientsTabHref("sp", "work", "c1", { service: "all", status: "DONE" }), "/spaces/sp/customers?tab=work&service=all&customer=c1");
+  assert.equal(clientsTabHref("sp", "client", "c1", { status: "DONE" }), "/spaces/sp/customers?tab=client&customer=c1");
+  assert.equal(parseWorkStatusParam("BLOCKED"), "BLOCKED");
+  assert.equal(parseWorkStatusParam(["DONE", "TODO"]), "DONE");
+  assert.equal(parseWorkStatusParam("xx"), null);
+  assert.equal(parseWorkStatusParam(undefined), null);
 });
