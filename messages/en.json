@@ -10958,6 +10958,27 @@
         "huy": "Cancel",
         "dangLuu": "Saving…"
       },
+      "workItemLabels": {
+        "chuaCoNhan": "No labels",
+        "themNhan": "Add label",
+        "goNhan": "Remove label {name}",
+        "ganNhan": "Add label {name}",
+        "nhanAiKhoa": "AI status label — can't be removed manually",
+        "timHoacTao": "Search labels or type a new label name",
+        "timNhan": "Search labels",
+        "dangTai": "Loading labels…",
+        "khongTaiDuoc": "Couldn't load labels — close and open again",
+        "khongCoNhanKhop": "No matching labels",
+        "khongConNhanDeGan": "No other labels to add — type a name to create one",
+        "khongCoQuyenTao": "You don't have permission to create labels",
+        "mauNhan": "Label color",
+        "mauSo": "Color {n}",
+        "taoNhan": "Create label “{name}”",
+        "dangLuu": "Saving…",
+        "dong": "Close",
+        "khongLuuDuoc": "Couldn't save the label — try again",
+        "khongTaoDuoc": "Couldn't create the label — try again"
+      },
       "workItemManagerField": {
         "chuaChon": "Not selected",
         "chuaChon2": "{MANAGER_LABEL}: not selected"
