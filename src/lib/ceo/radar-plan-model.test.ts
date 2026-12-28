@@ -356,3 +356,74 @@ test("AC5 / AC6: tab 1 không có ô nhập Actual; tab Radar không còn hiện
   const blocks = read("src/components/ceo/radar/plan-blocks.tsx");
   for (const c of ["<RadarPerformanceCard", "<RadarTargetClientCard", "<RadarTierCards", "<RadarClientList", "<RadarMonthlyCharts"]) assert.ok(blocks.includes(c), c);
 });
+
+// ---------- OGS-362: giao diện Tab 1 theo mockup ----------
+
+test("OGS-362 AC1: Tab 1 đúng thứ tự đầu trang → banner → 4 thẻ số → Phân tách rõ → 5 khối gập → dòng nguồn → Mô phỏng → Cài đặt Radar", () => {
+  const page = read("src/app/(dashboard)/ceo/page.tsx");
+  const goals = page.slice(page.indexOf('if (tab === "goals")'));
+  assert.ok(goals.indexOf("<PlanHero") > 0 && goals.indexOf("<PlanHero") < goals.indexOf("<CeoPlanTab"), "đầu trang (chọn kỳ) trước phần số");
+  assert.match(goals.slice(0, goals.indexOf("<PlanHero")), /toolbar=\{false\}/);
+  const plan = read("src/components/ceo/radar/plan-screen.tsx");
+  const marks = [
+    "<PlanBanner",
+    'className="cp-kpis"',
+    'className="cp-critical"',
+    ...["A", "B", "C", "D", "E"].map((k) => (k === "C" ? 'block("C"' : `block(\n            "${k}"`)),
+    'className="cp-source"',
+    "data-plan-scenarios",
+    "<RadarSettingsPanel",
+  ];
+  const at = marks.map((m) => plan.indexOf(m));
+  at.forEach((i, n) => assert.ok(i > 0, marks[n]));
+  for (let n = 1; n < at.length; n++) assert.ok(at[n] > at[n - 1], `${marks[n - 1]} trước ${marks[n]}`);
+  assert.equal((plan.match(/<PlanKpi\b/g) ?? []).length, 4, "đúng 4 thẻ số");
+  // Đầu khối A–C có dòng «Đang chỉnh: Kịch bản 0x · Tên» theo kịch bản đang chọn.
+  assert.ok(plan.includes('editing={key === "A" || key === "B" || key === "C" ? editing : undefined}'));
+  assert.ok(plan.includes("<PlanEditing scenario={editLabel(active)} />"));
+});
+
+test("OGS-362 AC3 / AC5: tiền Tab 1 đủ chữ số (không rút gọn); kiểu Tab 1 không lọt sang Tab 2", () => {
+  for (const file of ["plan-screen.tsx", "plan-blocks.tsx", "plan-pnl.tsx", "plan-cashflow.tsx", "plan-ui.tsx"]) {
+    assert.doesNotMatch(read(`src/components/ceo/radar/${file}`), /moneyCompact|\.compact\(/, file);
+  }
+  // Mảnh radar-*.tsx dùng chung được nhúng vào Tab 1: chỗ nào dùng số rút gọn phải có nhánh đủ chữ số cho Tab 1 (fullMoneyAxis).
+  const planFiles = ["plan-screen.tsx", "plan-blocks.tsx", "plan-pnl.tsx", "plan-cashflow.tsx", "plan-ui.tsx"];
+  const shared = new Set<string>();
+  for (const file of planFiles) {
+    for (const m of read(`src/components/ceo/radar/${file}`).matchAll(/from "@\/components\/ceo\/radar\/(radar-[\w-]+)"/g)) {
+      if (!m[1].endsWith("-model")) shared.add(m[1]); // *-model.ts là logic thuần, không vẽ số
+    }
+  }
+  // radar-view.tsx là màn Tab 2: Tab 1 chỉ mượn hook usePeriodLabel (không vẽ biểu đồ của Tab 2).
+  for (const file of planFiles) {
+    for (const m of read(`src/components/ceo/radar/${file}`).matchAll(/import \{([^}]*)\} from "@\/components\/ceo\/radar\/radar-view"/g)) {
+      assert.equal(m[1].trim(), "usePeriodLabel", file);
+    }
+  }
+  shared.delete("radar-view");
+  for (const name of shared) {
+    for (const line of read(`src/components/ceo/radar/${name}.tsx`).split("\n")) {
+      if (/moneyCompact|\.compact\b/.test(line) && !line.includes("export") && !line.trim().startsWith("compact:")) {
+        assert.match(line, /fullMoneyAxis \? /, `${name}.tsx: số rút gọn lọt vào Tab 1 — ${line.trim()}`);
+      }
+    }
+  }
+  assert.ok(read("src/components/ceo/radar/plan-blocks.tsx").includes("targetClients={summary.targetClientTotal} fullMoneyAxis />"));
+  // Tab 2 giữ trục rút gọn như cũ.
+  assert.ok(read("src/components/ceo/radar/radar-view.tsx").includes("formatAxis={f.compact}"));
+  for (const file of ["radar-view.tsx", "radar-header.tsx", "ceo-radar-tab.tsx", "radar-charts.tsx"]) {
+    assert.doesNotMatch(read(`src/components/ceo/radar/${file}`), /ceo-plan|plan-ui|plan-tab1\.css|\bcp-/, file);
+  }
+  // Mọi lớp mockup chỉ có hiệu lực trong khung .ceo-plan.
+  const css = read("src/components/ceo/radar/plan-tab1.css");
+  const selectors = css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split("}")
+    .map((b) => b.split("{")[0].trim())
+    .filter((sel) => sel && !sel.startsWith("@") && !/^(to|from|\d+%)$/.test(sel));
+  for (const sel of selectors) for (const part of sel.split(",")) assert.match(part.trim(), /^\.ceo-plan\b/, part.trim());
+  // Ô trống: mặc định vẫn "N/A" (Tab 2); Tab 1 bọc «Chưa có dữ liệu».
+  assert.ok(read("src/components/ceo/radar/radar-ui.tsx").includes('useContext(RadarEmptyTextContext) ?? t("na")'));
+  assert.ok(read("src/components/ceo/radar/plan-screen.tsx").includes("<RadarEmptyTextContext.Provider value={empty}>"));
+});

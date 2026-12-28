@@ -11,6 +11,7 @@ import { getBizLocale } from "@/lib/ceo/goal-business-server";
 import { CEO_PERIOD_COOKIE, CEO_PERIOD_PARAM, ceoPeriodParam, ceoPeriodRange, resolveCeoPeriod } from "@/lib/ceo/ceo-period-model";
 import { CeoRadarSkeleton, CeoRadarTab } from "@/components/ceo/radar/ceo-radar-tab";
 import { CeoPlanTab } from "@/components/ceo/radar/ceo-plan-tab";
+import { PlanHero, PlanSkeleton } from "@/components/ceo/radar/plan-ui";
 import { CeoTasksTab } from "@/components/ceo/ceo-tasks-tab";
 import { CeoAiTab } from "@/components/ceo/ceo-ai-tab";
 import { ceoLegacyRedirect, resolveCeoTab, type RawParams } from "@/lib/ceo/ceo-overview-model";
@@ -84,14 +85,19 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     );
   }
 
-  // Tab "Mục tiêu kinh doanh" (OGS-338): thanh tab hiện ngay, 5 khối gập A–E tải trong Suspense theo kỳ của bộ chọn chung.
+  // Tab "Mục tiêu kinh doanh" (OGS-338 → OGS-362 theo mockup, nền sáng): thanh tab + đầu trang (Kỳ báo cáo + Làm mới) hiện ngay; banner → 4
+  // thẻ số → … → Cài đặt Radar tải trong Suspense theo kỳ của bộ chọn chung. Hộp "Chờ CEO duyệt" (khối OS chung) xếp dưới cùng.
   if (tab === "goals") {
     return (
       <div className="space-y-5 animate-fade-in">
-        <CeoHeader subtitle={bt.header.planSubtitle} active="goals" locale={locale} shell={shell} />
-        <Suspense key={shell.period} fallback={<CeoRadarSkeleton label={bt.radarLoading} />}>
-          <CeoPlanTab session={session} period={period} />
-        </Suspense>
+        <CeoHeader subtitle={bt.header.planSubtitle} active="goals" locale={locale} toolbar={false} shell={shell} />
+        <div className="ceo-plan">
+          <PlanHero period={shell.period} today={today} />
+          <Suspense key={shell.period} fallback={<PlanSkeleton label={bt.radarLoading} />}>
+            <CeoPlanTab session={session} period={period} />
+          </Suspense>
+        </div>
+        <CeoApprovalsBox data={approvals} defaultOpen={shell.approvalsOpen} />
       </div>
     );
   }

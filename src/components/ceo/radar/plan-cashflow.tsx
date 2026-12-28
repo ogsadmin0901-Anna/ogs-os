@@ -1,21 +1,19 @@
 "use client";
 
-import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
 import type { CashflowAmounts, ClientCashflow } from "@/lib/ceo/radar-plan-model";
 import { RADAR_COLOR } from "@/components/ceo/radar/radar-ui";
+import { PlanAlert } from "@/components/ceo/radar/plan-ui";
 import { cn } from "@/lib/utils";
 
 // Khối E · Client Cashflow của tab 1 (OGS-338) — chỉ đọc. Mỗi khách đúng 1 dòng: Client · Brand · Tier · Doanh thu ghi nhận · Đã thu · Dự
 // thu tiếp · Tổng thu dự kiến · Đã chi · Dự chi tiếp · Tổng chi dự kiến · Cọc · Thu hộ (cọc / thu hộ cột riêng, không cộng vào doanh thu /
 // đã thu). Tiền gồm VAT, PIT, đủ chữ số, dấu phân cách, canh phải. Dòng tổng cuối bảng. Không đọc được Finance → báo lỗi trong khối.
+// OGS-362: kiểu bảng theo mockup (.table-wrap cuộn ngang trong khung, cột Client dính trái), tiền kèm ₫.
 
 const AMOUNT_COLS = ["recognized", "received", "expected", "totalIn", "spent", "toSpend", "totalOut", "deposit", "collection"] as const satisfies readonly (keyof CashflowAmounts)[];
 const STRONG_COLS: ReadonlySet<keyof CashflowAmounts> = new Set<keyof CashflowAmounts>(["totalIn", "totalOut"]);
-
-const TH = "whitespace-nowrap px-3 py-2 text-[12px] font-medium text-[#9fb8a3]";
-const TD = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
 
 export function PlanCashflowTable({
   data,
@@ -30,65 +28,46 @@ export function PlanCashflowTable({
 }) {
   const t = useTranslations("components.ceo.plan.cashflow");
   const f = useFormat();
-  const money = (v: number) => f.number(Math.round(v), 0);
+  // OGS-362: tiền đủ chữ số kèm ₫ (không «tr», «tỷ»).
+  const money = (v: number) => f.money(Math.round(v));
 
-  if (!data) {
-    return (
-      <div role="alert" data-screen-state="error" className="flex flex-wrap items-center gap-3 rounded-lg bg-rose-500/10 px-3 py-2 text-[13px] text-rose-200">
-        <AlertTriangle size={15} aria-hidden className="shrink-0" />
-        <span className="min-w-0 flex-1">{t("loadError")}</span>
-        <button
-          type="button"
-          onClick={onRetry}
-          disabled={retrying}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-300/50 px-3 text-[13px] font-medium hover:bg-rose-300/10 disabled:opacity-50"
-        >
-          <RefreshCw size={14} aria-hidden />
-          {t("retry")}
-        </button>
-      </div>
-    );
-  }
+  if (!data) return <PlanAlert message={t("loadError")} retryLabel={t("retry")} onRetry={onRetry} retrying={retrying} />;
 
   return (
     <div className="space-y-3">
-      <p className="text-[12px] text-[#9fb8a3]">{t("intro", { period: periodLabel })}</p>
+      <p className="cp-note">{t("intro", { period: periodLabel })}</p>
       {data.rows.length === 0 ? (
-        <p data-screen-state="empty" className="rounded-lg bg-[#182a1d] px-3 py-6 text-center text-[13px] text-[#9fb8a3]">
+        <p data-screen-state="empty" className="cp-empty-box">
           {t("empty")}
         </p>
       ) : (
-        <div className="max-h-[70vh] overflow-auto rounded-lg border border-[#2f4434]">
-          <table className="w-full min-w-[1280px] border-collapse text-[13px]">
+        <div className="cp-table-wrap max-h-[70vh]">
+          <table className="cp-table min-w-[1480px]">
             <caption className="sr-only">{t("caption")}</caption>
-            <thead className="sticky top-0 z-10 bg-[#182a1d]">
+            <thead className="sticky top-0 z-10">
               <tr>
-                <th scope="col" className={cn(TH, "sticky left-0 z-20 bg-[#182a1d] text-left")}>
+                <th scope="col" className="cp-sticky z-20">
                   {t("cols.client")}
                 </th>
-                <th scope="col" className={cn(TH, "text-left")}>
-                  {t("cols.brand")}
-                </th>
-                <th scope="col" className={cn(TH, "text-left")}>
-                  {t("cols.tier")}
-                </th>
+                <th scope="col">{t("cols.brand")}</th>
+                <th scope="col">{t("cols.tier")}</th>
                 {AMOUNT_COLS.map((c) => (
-                  <th key={c} scope="col" className={cn(TH, "text-right")}>
+                  <th key={c} scope="col" className="cp-num">
                     {t(`cols.${c}`)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#2f4434]">
+            <tbody>
               {data.rows.map((r) => (
                 <tr key={r.customerId ?? "none"} data-cashflow-row={r.customerId ?? "none"}>
-                  <th scope="row" className="sticky left-0 max-w-[16rem] bg-[#1f3024] px-3 py-2 text-left font-medium text-[#e6f2df]">
+                  <th scope="row" className="cp-sticky max-w-[16rem]">
                     <span className="line-clamp-2 break-words">{r.customerId ? (r.name ?? "—") : t("noCustomer")}</span>
                   </th>
-                  <td className="max-w-[14rem] px-3 py-2 text-left text-[#dbe9d6]">
+                  <td className="max-w-[14rem]">
                     <span className="line-clamp-2 break-words">{r.brands.length ? r.brands.join(", ") : "—"}</span>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-left text-[#dbe9d6]">
+                  <td className="whitespace-nowrap">
                     {r.tier ? (
                       <span className="inline-flex items-center gap-1.5">
                         <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: RADAR_COLOR.tier[r.tier] }} />
@@ -99,20 +78,20 @@ export function PlanCashflowTable({
                     )}
                   </td>
                   {AMOUNT_COLS.map((c) => (
-                    <td key={c} className={cn(TD, STRONG_COLS.has(c) ? "font-semibold text-[#f1f8ec]" : "text-[#dbe9d6]")}>
+                    <td key={c} className={cn("cp-num", STRONG_COLS.has(c) && "font-semibold")}>
                       {money(r[c])}
                     </td>
                   ))}
                 </tr>
               ))}
             </tbody>
-            <tfoot className="bg-[#182a1d]">
+            <tfoot>
               <tr>
-                <th scope="row" colSpan={3} className="sticky left-0 bg-[#182a1d] px-3 py-2 text-left font-semibold text-[#f1f8ec]">
+                <th scope="row" colSpan={3} className="cp-sticky">
                   {t("total", { count: data.rows.filter((r) => r.customerId).length })}
                 </th>
                 {AMOUNT_COLS.map((c) => (
-                  <td key={c} className={cn(TD, "font-semibold text-[#c5f27a]")}>
+                  <td key={c} className="cp-num">
                     {money(data.total[c])}
                   </td>
                 ))}
@@ -121,7 +100,7 @@ export function PlanCashflowTable({
           </table>
         </div>
       )}
-      <ul className="list-disc space-y-0.5 pl-5 text-[12px] text-[#9fb8a3]">
+      <ul className="cp-notes">
         <li>{t("noteMoney")}</li>
         <li>{t("noteIn")}</li>
         <li>{t("noteOut")}</li>

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
 import { RADAR_MONEY_MAX } from "@/lib/ceo/radar-model";
 import { rangeChange } from "@/components/ceo/radar/radar-settings-model";
+import { useRadarEmptyText } from "@/components/ceo/radar/radar-ui";
 
 // Thông số số của CEO Radar (OGS-303, Anna 27/12): thanh kéo ngang + ô nhập NẰM CẠNH NHAU (cả trên iPhone). Kéo hay gõ đều đổi cùng 1 giá
 // trị. Ô nhập nhận số lớn hơn đầu thanh kéo (thanh kéo chỉ là khoảng hay dùng). Tiền: số nguyên, dấu chấm hàng nghìn. `nullable`: xoá trắng
@@ -47,6 +48,7 @@ export function parseFieldInput(text: string, kind: Kind, locale: string): numbe
 export function SliderField({ label, value, onChange, min, max, step, kind, inputMax, nullable = false, disabled = false, integer = false }: SliderFieldProps) {
   const t = useTranslations("components.ceo.radar");
   const f = useFormat();
+  const na = useRadarEmptyText();
   const id = useId();
   const [text, setText] = useState<string | null>(null);
   const upper = inputMax ?? (kind === "money" ? RADAR_MONEY_MAX : max);
@@ -90,7 +92,7 @@ export function SliderField({ label, value, onChange, min, max, step, kind, inpu
           inputMode={kind === "money" ? "numeric" : "decimal"}
           autoComplete="off"
           value={text ?? shown}
-          placeholder={nullable ? t("na") : undefined}
+          placeholder={nullable ? na : undefined}
           disabled={disabled}
           aria-label={t("settings.inputAria", { label })}
           onChange={(e) => setText(e.target.value)}
