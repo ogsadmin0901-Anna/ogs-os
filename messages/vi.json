@@ -6794,6 +6794,7 @@
         "khongTaiDuocDanhSach2": "Không tải được danh sách dự án",
         "khongTaiDuocXemTruoc": "Không tải được xem trước",
         "daTaoViec": "Đã tạo {created} việc",
+        "daApTruocDo": "Mẫu này vừa được áp — không tạo thêm việc trùng.",
         "khongTaoDuocViec": "Không tạo được việc",
         "moDuAn": "Mở dự án {name}",
         "dangTai": "Đang tải…",
@@ -14745,6 +14746,11 @@
         "maTask": "TASK · tự cấp khi lưu",
         "riengTu": "Riêng tư",
         "riengTuGoiY": "Chỉ người tạo thấy. Không đồng nghĩa với Others; không giao PIC khác khi bật.",
+        "luuVaoSpace": "Lưu vào space {name} (theo trang đang mở).",
+        "viTri": "Vị trí: {label}",
+        "anKhoiKhongLuu": "Đang ở Tạo nhanh: phần đã nhập ở Phối hợp & phê duyệt, Lặp lại & nhắc việc, Đang chờ sẽ không được lưu. Chọn Đầy đủ để lưu cả phần này.",
+        "riengTuKhongDuyet": "Việc Riêng tư không có người duyệt.",
+        "riengTuNhacToi": "Việc Riêng tư chỉ nhắc chính bạn.",
         "khoiPhoiHop": "Phối hợp & phê duyệt",
         "nguoiPhoiHop": "Người phối hợp",
         "chuaChon": "Chưa chọn",
@@ -14792,6 +14798,7 @@
           "linkInvalid": "Link phải bắt đầu bằng http:// hoặc https://",
           "reviewerRequired": "Chọn Người duyệt cho luồng Manager → CEO",
           "reviewerIsPic": "Người duyệt không được là PIC chính",
+          "privateNoReviewer": "Việc Riêng tư không có người duyệt — tắt Riêng tư hoặc chọn \"Theo quy tắc OS\"",
           "remindAtInvalid": "Thời điểm nhắc không hợp lệ",
           "waitingTooLong": "Ô Đang chờ quá dài — rút gọn lại"
         }
@@ -16078,6 +16085,7 @@
   },
   "serverErrors": {
     "taskStudioRiengTuChiNguoiTao": "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
+    "taskStudioRiengTuKhongDuyet": "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo",
     "agentKhongTaoBatDuocViecRiengTu": "Agent không tạo / bật được việc Riêng tư",
     "chiNguoiTaoViecMoiBatTatRiengTu": "Chỉ người tạo việc mới bật / tắt được Riêng tư",
     "tatRiengTuTruocKhiDoiNguoiTaoViec": "Tắt Riêng tư trước khi đổi người tạo việc",

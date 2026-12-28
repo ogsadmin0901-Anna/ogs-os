@@ -90,6 +90,13 @@ export const taskCoreSchema = z.strictObject({
   projectId: id.optional(),
   /** Chỉ cho API cũ (OGS-163) — phải là nhóm của dự án. */
   epicId: id.optional(),
+  /**
+   * OGS-369: việc cha (Epic) cùng space khi KHÔNG gắn dự án — form chung mở từ Lộ trình (thêm việc dưới 1 Epic), áp mẫu (Epic chung đã
+   * có). Có dự án thì nhóm của dự án thắng. planWorkItemCreate kiểm cùng space + xem được.
+   */
+  parentId: id.optional(),
+  /** OGS-369: sản phẩm (áp mẫu: sản phẩm của dự án) — khi không gắn dự án qua projectId. */
+  productId: id.optional(),
   /** Deal của khách (API cũ của Tạo nhanh) → liên kết "liên quan". */
   dealId: id.optional(),
   serviceId: id.optional(),
@@ -456,8 +463,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     assigneeId: input.assigneeId,
     sprintId: input.sprintId,
     startDate: input.startDate || undefined,
-    parentId: group?.epicId ?? undefined,
-    productId: project?.productId ?? undefined,
+    parentId: group?.epicId ?? (group ? undefined : input.parentId),
+    productId: project?.productId ?? input.productId ?? undefined,
     status: input.status,
     priority: input.priority,
     deadline: input.deadline || undefined,
@@ -620,8 +627,8 @@ export async function finishTaskCore(plan: TaskCorePlan, item: TaskCoreWritten):
 
 // ---------- Khoá chống trùng ----------
 
-/** Việc đã tạo bằng (người, khoá) trong 24 giờ; không có → null. */
-async function findIdempotentTask(userId: string, key: string): Promise<CreatedTask | null> {
+/** Việc đã tạo bằng (người, khoá) trong 24 giờ; không có → null. OGS-369: áp mẫu dùng chung (khoá chống trùng của mọi điểm tạo việc). */
+export async function findIdempotentTask(userId: string, key: string): Promise<CreatedTask | null> {
   const row = await db.idempotencyKey.findUnique({
     where: { userId_key: { userId, key } },
     select: {
@@ -645,13 +652,13 @@ async function findIdempotentTask(userId: string, key: string): Promise<CreatedT
  * Giữ khoá trong giao dịch tạo việc: bỏ khoá cũ quá 24 giờ / khoá có việc đã bị xoá của người này, rồi chèn khoá. Lần bấm thứ 2 cùng lúc
  * chờ giao dịch đầu xong rồi lỗi trùng khoá (P2002) → nơi gọi đọc lại việc đã tạo.
  */
-async function claimIdempotencyKey(tx: Tx, userId: string, key: string): Promise<void> {
+export async function claimIdempotencyKey(tx: Tx, userId: string, key: string): Promise<void> {
   const cutoff = new Date(Date.now() - IDEMPOTENCY_TTL_MS);
   await tx.idempotencyKey.deleteMany({ where: { userId, OR: [{ createdAt: { lt: cutoff } }, { key, workItemId: null }] } });
   await tx.idempotencyKey.create({ data: { userId, key } });
 }
 
-const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
+export const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 
 /** Lỗi trùng do khoá chống trùng theo kỳ (work_item.dedupe_key) — không phải khoá khác (mã việc, Idempotency-Key). */
 function isDedupeConflict(err: unknown): boolean {

@@ -37,6 +37,7 @@ import { normalizeSearch } from "@/lib/my-work-space-model";
 import { GROWTH_SOURCE_LABEL, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { workItemHref } from "@/lib/search/global-search-model";
+import { isAreaHomeSpace, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import {
   APPROVAL_FLOWS,
   BULK_ASSIGN_READY,
@@ -46,6 +47,7 @@ import {
   STUDIO_REMINDS,
   STUDIO_REPEATS,
   firstStudioError,
+  hasStudioAdvanced,
   initialStudioDraft,
   isStudioDirty,
   newTaskStudioKey,
@@ -88,8 +90,30 @@ export interface TaskCreateStudioProps {
   sourceOfGrowth?: GrowthSource | null;
   /** Mở từ trang Project → máy chủ điền Không gian / khách / nhãn / dự án / dịch vụ theo dự án. */
   projectId?: string | null;
-  /** Cờ createStudio.task tắt → form cũ của nơi mở. */
+  /** Cờ createStudio.task tắt → form cũ của nơi mở (dòng nhập ngay tại chỗ: dùng StudioLegacySwitch). */
   legacy?: () => ReactNode;
+  /**
+   * Mở từ trang của 1 space (Bảng / Danh sách / Lộ trình / HR & FIN): `context.spaceId` thành nơi lưu của Không gian chứa nó (thay space
+   * mặc định) nếu người dùng tạo được việc ở đó.
+   */
+  spaceFromContext?: boolean;
+}
+
+/**
+ * Cờ createStudio.task tắt → nơi mở quay về form cũ ngay tại chỗ (vd dòng nhập tên ở cột Bảng): gọi `run` đúng 1 lần rồi không vẽ gì.
+ */
+export function StudioLegacySwitch({ run }: { run: () => void }) {
+  const ran = useRef(false);
+  const runRef = useRef(run);
+  useEffect(() => {
+    runRef.current = run;
+  });
+  useEffect(() => {
+    if (ran.current) return;
+    ran.current = true;
+    runRef.current();
+  }, []);
+  return null;
 }
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; setup: TaskStudioSetup };
@@ -99,17 +123,18 @@ export function TaskCreateStudio(props: TaskCreateStudioProps) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const projectId = props.projectId ?? null;
+  const pageSpaceId = props.spaceFromContext ? (props.context.spaceId ?? null) : null;
 
   useEffect(() => {
     let alive = true;
     setLoad({ status: "loading" });
-    getTaskStudioSetup({ projectId })
+    getTaskStudioSetup({ projectId, spaceId: pageSpaceId })
       .then((setup) => alive && setLoad({ status: "ready", setup }))
       .catch((err: unknown) => alive && setLoad({ status: "error", message: actionErrorMessage(err, t("khongMoDuocForm")) }));
     return () => {
       alive = false;
     };
-  }, [projectId, attempt, t]);
+  }, [projectId, pageSpaceId, attempt, t]);
 
   const header = { crumb: t(`crumb.${props.context.source}`), title: t("tieuDe"), subtitle: t("dongPhu") };
   if (load.status === "ready" && !load.setup.on) return <>{props.legacy?.() ?? null}</>;
@@ -198,6 +223,9 @@ function TaskStudioForm({
   const fieldRefs = useRef<Partial<Record<FieldKey, HTMLElement | null>>>({});
 
   const areaSpaces = chips.find((a) => a.area === draft.area)?.spaces ?? [];
+  // Nơi lưu khác space mặc định của Không gian (mở từ space dự án / HR & FIN…) → ghi rõ dưới chip.
+  const pickedSpace = areaSpaces.find((s) => s.id === draft.spaceId) ?? null;
+  const customPlace = !!pickedSpace && draft.area !== OTHERS_AREA && !!draft.area && !isAreaHomeSpace(draft.area as WorkAreaValue, pickedSpace.key);
   const clients = draft.area === "CLIENTS";
   const spaceId = draft.spaceId;
   const dirty = isStudioDirty(draft, initial.current);
@@ -316,7 +344,7 @@ function TaskStudioForm({
 
   async function submit(next: boolean) {
     if (savingRef.current) return;
-    const found = studioErrors(draft, { viewerId, hasSpace: areaSpaces.length > 0 });
+    const found = studioErrors(draft, { viewerId, hasSpace: areaSpaces.length > 0, mode });
     setErrors(found);
     setServerField(null);
     setFormError(null);
@@ -328,7 +356,12 @@ function TaskStudioForm({
     savingRef.current = true;
     setSaving(true);
     try {
-      const payload = studioPayload(draft, { idempotencyKey: keyRef.current, sourceOfGrowth: sourceOfGrowth ? GROWTH_SOURCE_LABEL[sourceOfGrowth] : null });
+      const payload = studioPayload(draft, {
+        idempotencyKey: keyRef.current,
+        sourceOfGrowth: sourceOfGrowth ? GROWTH_SOURCE_LABEL[sourceOfGrowth] : null,
+        mode,
+        context,
+      });
       const created = await createTaskFromStudio(payload);
       if (notify) {
         const message = created.reused ? t("daCo", { code: created.code }) : next ? t("daTaoTiep", { code: created.code }) : t("daTao", { code: created.code });
@@ -432,6 +465,12 @@ function TaskStudioForm({
             )}
           </StudioField>
         </div>
+
+        {customPlace && pickedSpace && (
+          <p className="mt-2 text-[12px] text-os-muted" data-task-studio-place>
+            {t("luuVaoSpace", { name: pickedSpace.name })}
+          </p>
+        )}
 
         {draft.area === OTHERS_AREA && (
           <p className="mt-3 rounded-[9px] border border-os-line bg-os-accent-soft px-3.5 py-[11px] text-[13px] leading-normal text-os-accent-ink" data-task-studio-others>
@@ -698,6 +737,11 @@ function TaskStudioForm({
               {t.rich(draft.status === "IN_PROGRESS" ? "trangThaiCot" : "trangThaiMacDinh", { b: (chunks) => <b className="text-os-accent">{chunks}</b> })}
             </span>
             <span className="text-os-muted">{t("maTask")}</span>
+            {context.placeLabel && (
+              <span className="basis-full text-os-muted" data-task-studio-placement>
+                {t("viTri", { label: context.placeLabel })}
+              </span>
+            )}
           </div>
 
           <label className={cn(STUDIO_FULL, "flex cursor-pointer items-start gap-2.5 text-[14px]")} data-task-studio-private>
@@ -713,6 +757,11 @@ function TaskStudioForm({
               <small className="mt-0.5 block text-[12px] leading-snug text-os-muted">{t("riengTuGoiY")}</small>
             </span>
           </label>
+          {mode === "quick" && hasStudioAdvanced(draft) && (
+            <p className={cn(STUDIO_FULL, "rounded-[9px] border border-os-line bg-os-page px-3.5 py-2.5 text-[13px] text-os-muted")} role="note" data-task-studio-hidden-note>
+              {t("anKhoiKhongLuu")}
+            </p>
+          )}
         </div>
       </StudioSection>
 
@@ -731,14 +780,14 @@ function TaskStudioForm({
                 />
               )}
             </StudioField>
-            <StudioField label={t("luongDuyet")}>
+            <StudioField label={t("luongDuyet")} hint={draft.isPrivate ? t("riengTuKhongDuyet") : undefined}>
               {(id) => (
                 <CustomSelect
                   id={id}
                   value={draft.approvalFlow}
                   onChange={(v) => update((d) => ({ ...d, approvalFlow: v as TaskStudioDraft["approvalFlow"], reviewerId: v === "os" ? "" : d.reviewerId }), ["reviewer"])}
                   options={APPROVAL_FLOWS.map((f) => ({ value: f, label: t(`flow.${f}`) }))}
-                  disabled={saving}
+                  disabled={saving || draft.isPrivate}
                 />
               )}
             </StudioField>
@@ -805,14 +854,14 @@ function TaskStudioForm({
                 />
               )}
             </StudioField>
-            <StudioField label={t("nhacAi")}>
+            <StudioField label={t("nhacAi")} hint={draft.isPrivate ? t("riengTuNhacToi") : undefined}>
               {(id) => (
                 <CustomSelect
                   id={id}
                   value={draft.remindUserId}
                   onChange={(v) => update((d) => ({ ...d, remindUserId: v }))}
                   options={[{ value: "", label: t("nhacPic") }, ...memberOptions]}
-                  disabled={saving || !peopleReady}
+                  disabled={saving || !peopleReady || draft.isPrivate}
                 />
               )}
             </StudioField>

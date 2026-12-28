@@ -564,6 +564,8 @@ export function ApplyTemplateDialog({
   const [submitting, setSubmitting] = useState(false);
   // Khoá đồng bộ: bấm "Tạo việc" 2 lần liền (trước khi state kịp đổi) chỉ gọi áp mẫu 1 lần (OGS-369 AC8).
   const submittingRef = useRef(false);
+  // Khoá chống trùng dùng chung với hàm tạo việc lõi (OGS-369): 1 lần mở hộp = 1 khoá → gửi lại (mạng chập chờn) không sinh việc trùng.
+  const applyKeyRef = useRef(`apply:${typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ApplyTemplateResult | null>(null);
   /** Số lần đổi khách — để bỏ danh sách dự án về muộn của lần chọn cũ. */
@@ -744,9 +746,11 @@ export function ApplyTemplateDialog({
         stepIds: submitIds,
         assignees: Object.fromEntries(mainSelectedIds.map((id) => [id, assignees[id] || null])),
         commerceRecordId: preset?.commerceRecordId ?? null,
+        idempotencyKey: applyKeyRef.current,
       });
       setResult(res);
-      toast.success(tr("daTaoViec", { created: res.created }));
+      if (res.reused) toast.info(tr("daApTruocDo"));
+      else toast.success(tr("daTaoViec", { created: res.created }));
       router.refresh();
     } catch (err) {
       setError(actionErrorMessage(err, tr("khongTaoDuocViec")));
@@ -776,7 +780,7 @@ export function ApplyTemplateDialog({
     body = (
       <div data-apply-template-done className="flex flex-col items-center gap-2 py-6 text-center">
         <CheckCircle2 size={28} className="text-emerald-600" aria-hidden />
-        <p className="text-[15px] font-semibold text-slate-900">{tr("daTaoViec", { created: result.created })}</p>
+        <p className="text-[15px] font-semibold text-slate-900">{result.reused ? tr("daApTruocDo") : tr("daTaoViec", { created: result.created })}</p>
         <p className={MUTED}>{result.codes.filter(Boolean).join(", ")}</p>
         <Link href={projectHref(result.spaceId, result.projectId)} onClick={onClose} className={cn(SUBMIT_BUTTON, "mt-2")}>
           {tr("moDuAn", { name: preview.project.name })}

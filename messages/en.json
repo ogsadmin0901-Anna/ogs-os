@@ -6794,6 +6794,7 @@
         "khongTaiDuocDanhSach2": "Couldn't load the project list",
         "khongTaiDuocXemTruoc": "Couldn't load the preview",
         "daTaoViec": "Created {created} tasks",
+        "daApTruocDo": "This template was just applied — no duplicate tasks were created.",
         "khongTaoDuocViec": "Couldn't create tasks",
         "moDuAn": "Open project {name}",
         "dangTai": "Loading…",
@@ -14745,6 +14746,11 @@
         "maTask": "TASK · assigned on save",
         "riengTu": "Private",
         "riengTuGoiY": "Only the creator can see it. Not the same as Others; no other PIC while on.",
+        "luuVaoSpace": "Saved in space {name} (from the page you opened).",
+        "viTri": "Placement: {label}",
+        "anKhoiKhongLuu": "Quick mode: what you entered under Collaboration & approval, Repeat & reminders and Waiting will not be saved. Switch to Full to keep it.",
+        "riengTuKhongDuyet": "Private tasks have no reviewer.",
+        "riengTuNhacToi": "Private tasks only remind you.",
         "khoiPhoiHop": "Collaboration & approval",
         "nguoiPhoiHop": "Collaborators",
         "chuaChon": "None",
@@ -14792,6 +14798,7 @@
           "linkInvalid": "Links must start with http:// or https://",
           "reviewerRequired": "Choose a reviewer for the Manager → CEO flow",
           "reviewerIsPic": "The reviewer cannot be the main PIC",
+          "privateNoReviewer": "Private tasks have no reviewer — turn off Private or choose \"OS rules\"",
           "remindAtInvalid": "Invalid reminder time",
           "waitingTooLong": "Waiting fields are too long — shorten them"
         }
@@ -16078,6 +16085,7 @@
   },
   "serverErrors": {
     "taskStudioRiengTuChiNguoiTao": "Private tasks can only be assigned to their creator, with no collaborators",
+    "taskStudioRiengTuKhongDuyet": "Private tasks have no reviewer and only remind their creator",
     "agentKhongTaoBatDuocViecRiengTu": "Agents can't create or turn on Private tasks",
     "chiNguoiTaoViecMoiBatTatRiengTu": "Only the task's creator can turn Private on / off",
     "tatRiengTuTruocKhiDoiNguoiTaoViec": "Turn off Private before changing the task's creator",

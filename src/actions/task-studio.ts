@@ -35,14 +35,20 @@ export interface TaskStudioSetup {
   projectHint: Partial<TaskStudioContext> | null;
 }
 
-/** Dữ liệu mở form. `projectId` (trang Project) → điền sẵn theo dự án. */
-export async function getTaskStudioSetup(input?: { projectId?: string | null }): Promise<TaskStudioSetup> {
+/**
+ * Dữ liệu mở form. `projectId` (trang Project) → điền sẵn theo dự án. `spaceId` (Bảng / Danh sách / Lộ trình / HR & FIN của 1 space) →
+ * space đó thành nơi lưu của Không gian chứa nó (thay space mặc định CRM / FIN / PEP / OGS) nếu người gọi tạo được việc ở đó — việc tạo
+ * từ Bảng của space dự án nằm đúng space dự án như form cũ. Dự án ở space khác space mặc định cũng vậy.
+ */
+export async function getTaskStudioSetup(input?: { projectId?: string | null; spaceId?: string | null }): Promise<TaskStudioSetup> {
   const session = await requireAuth();
   const viewer = { id: session.user.id, name: session.user.name ?? "" };
   const on = isCreateStudioOn("task", process.env);
   if (!on) return { on, othersOn: false, viewer, areas: [], projectHint: null };
   const projectId = input?.projectId && isId(input.projectId) ? input.projectId : null;
-  const [{ areas }, projectHint] = await Promise.all([getTaskCreateSetup(), projectId ? projectContext(session, projectId) : null]);
+  const projectHint = projectId ? await projectContext(session, projectId) : null;
+  const pageSpaceId = input?.spaceId && isId(input.spaceId) ? input.spaceId : (projectHint?.spaceId ?? null);
+  const { areas } = await getTaskCreateSetup({ pageSpaceId });
   return { on, othersOn: isTaskOthersOn(process.env), viewer, areas, projectHint };
 }
 
@@ -108,6 +114,10 @@ const studioSchema = z.strictObject({
   waiting: waitingInputSchema.optional(),
   /** Mở từ tab nguồn của Vận hành thương mại (OGS-247): gắn ngầm Nguồn tăng trưởng của tab. */
   sourceOfGrowth: z.enum(Object.values(GROWTH_SOURCE_LABEL) as [string, ...string[]]).optional(),
+  /** Nơi mở: sprint (Danh sách), Epic cha (Lộ trình), nhóm việc của dự án (Kế hoạch dự án). Máy chủ kiểm cùng space / thuộc dự án. */
+  sprintId: id.optional(),
+  parentId: id.optional(),
+  epicId: id.optional(),
   idempotencyKey: z.string().min(1).max(100),
 });
 
@@ -129,6 +139,10 @@ export async function createTaskFromStudio(input: unknown): Promise<TaskStudioCr
   const { idempotencyKey, waiting, ...data } = parseInput(studioSchema, input);
   if (data.isPrivate && (data.assigneeId !== session.user.id || (data.collaboratorIds?.length ?? 0) > 0)) {
     throw new ActionError(TASK_STUDIO_MSG.privateOnlyMe);
+  }
+  // Riêng tư: không người duyệt, chỉ nhắc chính người tạo (người khác không nhận duyệt / nhắc của việc họ không thấy).
+  if (data.isPrivate && (data.reviewerId || (data.remindUserIds ?? []).some((u) => u !== session.user.id))) {
+    throw new ActionError(TASK_STUDIO_MSG.privateNoReviewer);
   }
   const waitingValue = waiting && hasWaiting(waiting) ? waiting : null;
   const waitingUser = waitingValue ? await resolveWaitingUser(waitingValue.userId) : null;

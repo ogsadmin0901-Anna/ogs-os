@@ -151,6 +151,14 @@ export interface TaskStudioContext {
   deadline?: string | null;
   /** Kanban: trạng thái của cột. */
   status?: string | null;
+  /** Danh sách (Backlog): sprint của mục đang bấm "+ Tạo việc" — chỉ gửi khi việc vẫn lưu đúng space nơi mở. */
+  sprintId?: string | null;
+  /** Lộ trình: Epic cha (việc thêm dưới 1 Epic) — chỉ gửi khi việc vẫn lưu đúng space nơi mở. */
+  parentId?: string | null;
+  /** Kế hoạch dự án: nhóm việc (Epic) của dự án — chỉ gửi khi Project trên form vẫn là dự án nơi mở. */
+  epicId?: string | null;
+  /** Tên chỗ việc sẽ vào (sprint / Epic / nhóm việc) — hiện 1 dòng "Vị trí: …" trên form. */
+  placeLabel?: string | null;
   title?: string | null;
   /** Mô tả HTML (Giao việc từ tin chat, cảnh báo CEO). */
   description?: string | null;
@@ -280,7 +288,19 @@ export function withStudioCustomer(draft: TaskStudioDraft, customerId: string): 
  */
 export function withStudioPrivate(draft: TaskStudioDraft, on: boolean, viewerId: string): TaskStudioDraft {
   if (!on) return { ...draft, isPrivate: false };
-  return { ...draft, isPrivate: true, recipientIds: [viewerId], picId: viewerId, collaboratorIds: [], assignMode: "single" };
+  // OGS-369 (review): bỏ luôn Người duyệt (luồng duyệt về "Theo quy tắc OS") và Nhắc ai về PIC — người khác không nhận duyệt / nhắc của
+  // việc chỉ người tạo thấy.
+  return {
+    ...draft,
+    isPrivate: true,
+    recipientIds: [viewerId],
+    picId: viewerId,
+    collaboratorIds: [],
+    assignMode: "single",
+    approvalFlow: "os",
+    reviewerId: "",
+    remindUserId: "",
+  };
 }
 
 /** Đổi Người nhận: PIC phải nằm trong người nhận — PIC bị bỏ thì lấy người nhận đầu tiên. Riêng tư → không đổi. */
@@ -330,6 +350,11 @@ export function pruneStudioPeople(draft: TaskStudioDraft, allowed: ReadonlySet<s
   return same ? draft : { ...draft, recipientIds, picId, collaboratorIds, reviewerId, remindUserId };
 }
 
+// ---------- Chế độ form ----------
+
+/** Tạo nhanh = chỉ khối "Thông tin công việc"; Đầy đủ = thêm 3 khối thu gọn. */
+export type StudioFormMode = "quick" | "full";
+
 // ---------- Lỗi từng ô ----------
 
 export type StudioField =
@@ -359,6 +384,7 @@ export type StudioErrorCode =
   | "linkInvalid"
   | "reviewerRequired"
   | "reviewerIsPic"
+  | "privateNoReviewer"
   | "remindAtInvalid"
   | "waitingTooLong";
 
@@ -401,7 +427,10 @@ const linkBad = (v: string) => !!v.trim() && !HTTP_LINK.test(v.trim());
  * Lỗi từng ô trước khi gửi (AC3 — báo ngay tại ô thiếu). `hasSpace` = Không gian đã chọn có nơi lưu. Khách hàng: bắt Client + Brand,
  * Project / Dịch vụ tuỳ chọn. Riêng tư: chỉ người tạo.
  */
-export function studioErrors(draft: TaskStudioDraft, opts: { viewerId: string; hasSpace: boolean }): Partial<Record<StudioField, StudioErrorCode>> {
+export function studioErrors(
+  draft: TaskStudioDraft,
+  opts: { viewerId: string; hasSpace: boolean; mode?: StudioFormMode },
+): Partial<Record<StudioField, StudioErrorCode>> {
   const e: Partial<Record<StudioField, StudioErrorCode>> = {};
   if (!draft.title.trim()) e.title = "titleRequired";
   if (!draft.area) e.area = "areaRequired";
@@ -415,8 +444,11 @@ export function studioErrors(draft: TaskStudioDraft, opts: { viewerId: string; h
   else if (draft.isPrivate && (draft.picId !== opts.viewerId || draft.recipientIds.some((id) => id !== opts.viewerId))) e.pic = "privateOnlyMe";
   if (draft.deadlineTime && !draft.deadline) e.deadlineTime = "deadlineTimeNeedsDate";
   if (linkBad(draft.inputLink)) e.inputLink = "linkInvalid";
+  // Tạo nhanh: 3 khối thu gọn không gửi (studioPayload) → không bắt lỗi ở đó.
+  if (opts.mode === "quick") return e;
   if (draft.approvalFlow === "managerCeo") {
-    if (!draft.reviewerId) e.reviewer = "reviewerRequired";
+    if (draft.isPrivate) e.reviewer = "privateNoReviewer";
+    else if (!draft.reviewerId) e.reviewer = "reviewerRequired";
     else if (draft.reviewerId === draft.picId) e.reviewer = "reviewerIsPic";
   }
   if (linkBad(draft.resultLink)) e.resultLink = "linkInvalid";
@@ -439,6 +471,7 @@ export function isStudioDirty(draft: TaskStudioDraft, initial: TaskStudioDraft):
 // i18n-ignore — câu gốc server ném (bảng dịch: src/i18n/server-error-sources.ts)
 export const TASK_STUDIO_MSG = {
   privateOnlyMe: "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
+  privateNoReviewer: "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo",
 } as const;
 
 /** Câu lỗi máy chủ (nguyên văn) thuộc ô nào → hiện ngay dưới ô đó; không thuộc ô nào → vùng lỗi chung (null). */
@@ -461,6 +494,7 @@ export function studioServerErrorField(source: string): StudioField | null {
     case TASK_STUDIO_MSG.privateOnlyMe:
       return "pic";
     case TASK_APPROVAL_MSG.selfReviewer:
+    case TASK_STUDIO_MSG.privateNoReviewer:
       return "reviewer";
     default:
       return null;
@@ -501,7 +535,45 @@ export interface TaskStudioPayload {
   remindAt?: string;
   waiting?: WaitingInput;
   sourceOfGrowth?: string;
+  sprintId?: string;
+  parentId?: string;
+  epicId?: string;
   idempotencyKey: string;
+}
+
+/** Giá trị trống của 3 khối thu gọn — Tạo nhanh gửi như chưa nhập. */
+const QUICK_HIDDEN_RESET: Pick<
+  TaskStudioDraft,
+  "collaboratorIds" | "approvalFlow" | "reviewerId" | "resultLink" | "repeat" | "remindBefore" | "remindUserId" | "remindAt" | "waiting"
+> = {
+  collaboratorIds: [],
+  approvalFlow: "os",
+  reviewerId: "",
+  resultLink: "",
+  repeat: "none",
+  remindBefore: "none",
+  remindUserId: "",
+  remindAt: "",
+  waiting: EMPTY_STUDIO_WAITING,
+};
+
+/** Đã nhập gì ở 3 khối thu gọn chưa (đang Tạo nhanh mà có → báo "phần này không được lưu"). */
+export function hasStudioAdvanced(draft: TaskStudioDraft): boolean {
+  const w = draft.waiting;
+  return (
+    draft.collaboratorIds.length > 0 ||
+    draft.approvalFlow !== "os" ||
+    !!draft.reviewerId ||
+    !!draft.resultLink.trim() ||
+    draft.repeat !== "none" ||
+    draft.remindBefore !== "none" ||
+    !!draft.remindUserId ||
+    !!draft.remindAt ||
+    !!w.userId ||
+    !!w.name.trim() ||
+    !!w.what.trim() ||
+    !!w.followUpDate
+  );
 }
 
 /**
@@ -510,10 +582,26 @@ export interface TaskStudioPayload {
  * Nhắc ai mặc định PIC. Lặp hằng tuần lấy thứ của Ngày làm (không có → Deadline gốc → hôm nay).
  */
 export function studioPayload(
-  draft: TaskStudioDraft,
-  opts: { idempotencyKey: string; sourceOfGrowth?: string | null; now?: Date },
+  input: TaskStudioDraft,
+  opts: {
+    idempotencyKey: string;
+    sourceOfGrowth?: string | null;
+    now?: Date;
+    /** Tạo nhanh → KHÔNG gửi 3 khối thu gọn (người phối hợp chọn thêm, duyệt, link kết quả, lặp, nhắc, đang chờ) dù đã nhập rồi chuyển chế độ. */
+    mode?: StudioFormMode;
+    /** Nơi mở (sprint / Epic cha / nhóm dự án) — chỉ gửi khi việc vẫn lưu đúng chỗ đó. */
+    context?: Pick<TaskStudioContext, "spaceId" | "projectId" | "sprintId" | "parentId" | "epicId"> | null;
+  },
 ): TaskStudioPayload {
+  const draft = opts.mode === "quick" ? { ...input, ...QUICK_HIDDEN_RESET } : input;
   const clients = draft.area === "CLIENTS";
+  const ctx = opts.context ?? null;
+  const samePlace = !!ctx?.spaceId && ctx.spaceId === draft.spaceId;
+  const placement = {
+    ...(samePlace && ctx?.sprintId ? { sprintId: ctx.sprintId } : {}),
+    ...(samePlace && ctx?.parentId && !draft.projectId ? { parentId: ctx.parentId } : {}),
+    ...(ctx?.epicId && ctx.projectId && ctx.projectId === draft.projectId ? { epicId: ctx.epicId } : {}),
+  };
   const others = draft.isPrivate ? [] : [...draft.recipientIds, ...draft.collaboratorIds].filter((id) => id && id !== draft.picId);
   const collaboratorIds = [...new Set(others)];
   const remindAt = draft.remindAt ? fromVnLocalInput(draft.remindAt) : null;
@@ -539,7 +627,8 @@ export function studioPayload(
     ...((clients && draft.customerId) || draft.area === "INTERNAL" ? (draft.projectId ? { projectId: draft.projectId } : {}) : {}),
     ...(draft.picId ? { assigneeId: draft.picId } : {}),
     ...(collaboratorIds.length ? { collaboratorIds } : {}),
-    ...(draft.approvalFlow === "managerCeo" && draft.reviewerId ? { reviewerId: draft.reviewerId } : {}),
+    ...placement,
+    ...(draft.approvalFlow === "managerCeo" && draft.reviewerId && !draft.isPrivate ? { reviewerId: draft.reviewerId } : {}),
     priority: PRIORITY_OF[draft.priority],
     status: draft.status,
     ...(draft.startDate ? { startDate: draft.startDate } : {}),
@@ -549,7 +638,7 @@ export function studioPayload(
     ...(draft.isPrivate ? { isPrivate: true } : {}),
     ...(recurrence ? { recurrence } : {}),
     ...(draft.remindBefore !== "none" ? { remindBefore: draft.remindBefore } : {}),
-    ...(reminding ? { remindUserIds: [draft.remindUserId || draft.picId].filter(Boolean) } : {}),
+    ...(reminding ? { remindUserIds: [(!draft.isPrivate && draft.remindUserId) || draft.picId].filter(Boolean) } : {}),
     ...(remindAt ? { remindAt } : {}),
     ...(draft.waiting.userId || draft.waiting.name.trim() || draft.waiting.what.trim() || draft.waiting.followUpDate
       ? { waiting: waitingInputOf(draft.waiting) }

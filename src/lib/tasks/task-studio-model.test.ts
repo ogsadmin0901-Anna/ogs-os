@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   OTHERS_AREA,
   firstStudioError,
+  hasStudioAdvanced,
   initialStudioDraft,
   initialStudioStatus,
   isStudioDirty,
@@ -311,4 +312,83 @@ test("+ Tạo nhanh: trang đang mở → nơi mở + Không gian / nơi lưu t�
   assert.deepEqual(studioContextOfPath("/spaces/s1/board"), { source: "kanban", spaceId: "s1" });
   assert.deepEqual(studioContextOfPath("/spaces/s1"), { source: "os", spaceId: "s1" });
   assert.deepEqual(studioContextOfPath("/chat"), { source: "quickCreate" });
+});
+
+// ---------- Rework sau review lượt 1 ----------
+
+test("Kanban: mở từ cột Đang làm của space dự án → nơi lưu = space đó, trạng thái = cột", () => {
+  // Máy chủ đã thay nơi lưu của OS bằng space của trang (getTaskCreateSetup pageSpaceId).
+  const areas: StudioAreaChoice[] = [
+    { area: "CLIENTS", spaces: [{ id: "crm" }] },
+    { area: "INTERNAL", spaces: [{ id: "prj-space" }] },
+  ];
+  const d = initialStudioDraft(areas, { source: "kanban", spaceId: "prj-space", status: "IN_PROGRESS" }, ME);
+  assert.equal(d.area, "INTERNAL");
+  assert.equal(d.spaceId, "prj-space");
+  assert.equal(d.status, "IN_PROGRESS");
+  assert.equal(studioPayload(d, { idempotencyKey: "task:k" }).status, "IN_PROGRESS");
+});
+
+test("nơi mở: sprint / Epic cha chỉ gửi khi còn lưu đúng space; nhóm dự án chỉ khi Project vẫn là dự án nơi mở", () => {
+  const ctx = { source: "kanban" as const, spaceId: "ogs", sprintId: "sp1", parentId: "ep1" };
+  const d = { ...initialStudioDraft(AREAS, ctx, ME), title: "Việc" };
+  assert.equal(d.area, "INTERNAL");
+  const p = studioPayload(d, { idempotencyKey: "task:k", context: ctx });
+  assert.equal(p.sprintId, "sp1");
+  assert.equal(p.parentId, "ep1");
+  // Đổi Không gian → nơi lưu khác → bỏ sprint / Epic cha.
+  const moved = studioPayload(withStudioArea(d, "FINANCE", AREAS), { idempotencyKey: "task:k", context: ctx });
+  assert.equal(moved.sprintId, undefined);
+  assert.equal(moved.parentId, undefined);
+
+  const pctx = { source: "project" as const, area: "CLIENTS" as const, spaceId: "crm", customerId: "c1", brandId: "b1", projectId: "p1", epicId: "g1" };
+  const pd = { ...initialStudioDraft(AREAS, pctx, ME), title: "Việc" };
+  assert.equal(studioPayload(pd, { idempotencyKey: "task:k", context: pctx }).epicId, "g1");
+  assert.equal(studioPayload({ ...pd, projectId: "" }, { idempotencyKey: "task:k", context: pctx }).epicId, undefined);
+});
+
+test("Tạo nhanh: không gửi 3 khối thu gọn dù đã nhập; Đầy đủ thì gửi", () => {
+  const d: TaskStudioDraft = {
+    ...clientDraft(),
+    title: "Việc",
+    recipientIds: [ME, "u2"],
+    collaboratorIds: ["u3"],
+    approvalFlow: "managerCeo",
+    reviewerId: "u4",
+    resultLink: "https://kq",
+    repeat: "daily",
+    remindBefore: "1d",
+    waiting: { userId: null, name: "Khách", what: "", followUpDate: "" },
+  };
+  assert.equal(hasStudioAdvanced(d), true);
+  const quick = studioPayload(d, { idempotencyKey: "task:k", mode: "quick" });
+  assert.deepEqual(quick.collaboratorIds, ["u2"]);
+  assert.equal(quick.reviewerId, undefined);
+  assert.equal(quick.resultLinks, undefined);
+  assert.equal(quick.recurrence, undefined);
+  assert.equal(quick.remindBefore, undefined);
+  assert.equal(quick.waiting, undefined);
+  const full = studioPayload(d, { idempotencyKey: "task:k", mode: "full" });
+  assert.deepEqual(full.collaboratorIds, ["u2", "u3"]);
+  assert.equal(full.reviewerId, "u4");
+  assert.deepEqual(full.recurrence, { kind: "daily" });
+  // Lỗi ở khối ẩn không chặn Tạo nhanh.
+  const bad = { ...d, reviewerId: "" };
+  assert.equal(studioErrors(bad, { viewerId: ME, hasSpace: true, mode: "quick" }).reviewer, undefined);
+  assert.equal(studioErrors(bad, { viewerId: ME, hasSpace: true, mode: "full" }).reviewer, "reviewerRequired");
+  assert.equal(hasStudioAdvanced(clientDraft()), false);
+});
+
+test("Riêng tư: bỏ Người duyệt + Nhắc ai về PIC; dữ liệu gửi không có người khác", () => {
+  const d: TaskStudioDraft = { ...clientDraft(), title: "Việc", approvalFlow: "managerCeo", reviewerId: "u4", remindUserId: "u5", remindBefore: "1d" };
+  const p = withStudioPrivate(d, true, ME);
+  assert.equal(p.approvalFlow, "os");
+  assert.equal(p.reviewerId, "");
+  assert.equal(p.remindUserId, "");
+  const payload = studioPayload(p, { idempotencyKey: "task:k", mode: "full" });
+  assert.equal(payload.reviewerId, undefined);
+  assert.deepEqual(payload.remindUserIds, [ME]);
+  // Gửi thẳng bản nháp sai (Riêng tư + Manager → CEO) → báo ở ô Người duyệt.
+  assert.equal(studioErrors({ ...p, approvalFlow: "managerCeo", reviewerId: "u4" }, { viewerId: ME, hasSpace: true, mode: "full" }).reviewer, "privateNoReviewer");
+  assert.equal(studioServerErrorField(TASK_STUDIO_MSG.privateNoReviewer), "reviewer");
 });
