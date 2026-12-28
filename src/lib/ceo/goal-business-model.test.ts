@@ -155,8 +155,8 @@ test("OGS-337 AC1: 7 tab đúng thứ tự spec, mặc định goals, ?tab= lạ
   assert.equal(ceoTabHref("goals"), "/ceo");
   assert.equal(ceoTabHref("cash"), "/ceo?tab=cash");
   assert.equal(ceoTabHref("people"), "/ceo?tab=people");
-  // Chỉ Mục tiêu kinh doanh còn "Đang làm".
-  assert.deepEqual([...CEO_TABS_UNDER_CONSTRUCTION], ["goals"]);
+  // OGS-338: Mục tiêu kinh doanh đã có nội dung — không còn tab "Đang làm".
+  assert.deepEqual([...CEO_TABS_UNDER_CONSTRUCTION], []);
   // Tên tab đúng spec (vi) + có bản en.
   assert.deepEqual(CEO_TABS.map((k) => vi.tabs[k]), [
     "Mục tiêu kinh doanh",

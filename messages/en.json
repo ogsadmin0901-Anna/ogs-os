@@ -1778,15 +1778,6 @@
           "hrPct": "{pct} of revenue · {count} people · budget {budget}",
           "overBudget": "Over headcount budget"
         },
-        "modules": {
-          "inProgress": "In progress",
-          "m01": "01 · Revenue & Clients",
-          "m02": "02 · Headcount & Salary",
-          "m03": "03 · Commission",
-          "m04": "04 · P&L Summary",
-          "m05": "05 · Client Cashflow",
-          "note": "This part comes in a later release."
-        },
         "settings": {
           "title": "Radar settings",
           "desc": "CEO only. Saved on the server — still there after reload or on another device.",
@@ -1835,6 +1826,10 @@
           "inputAria": "{label} — input",
           "datePlaceholder": "dd/mm/yyyy",
           "clearDate": "Clear date"
+        },
+        "planLink": {
+          "title": "Detailed plan for {label} in the Business goals tab",
+          "hint": "Revenue & Clients, Headcount, Commission, P&L Summary, Client Cashflow and Simulations 01–03."
         }
       },
       "shell": {
@@ -1868,6 +1863,159 @@
         },
         "soon": {
           "message": "This tab is being built."
+        }
+      },
+      "plan": {
+        "header": {
+          "kicker": "BUSINESS PLAN {year}",
+          "title": "Business goals",
+          "subtitle": "Drag the plan inputs to see the P&L impact at once. Actual is read-only from Finance."
+        },
+        "blocks": {
+          "A": "A · Revenue & Clients",
+          "B": "B · Headcount & Salary",
+          "C": "C · Commission & Direct Expenses",
+          "D": "D · P&L Summary",
+          "E": "E · Client Cashflow"
+        },
+        "blockError": "Finance read error",
+        "revenueLoadError": "Could not read receipts from Finance — block A actuals (Performance, Tier, client list, charts) are not shown for now. Inputs and Forecast still work.",
+        "clientCount": "{count} clients",
+        "reloadError": "Could not reload the numbers. Try again later.",
+        "scenario": {
+          "aria": "Scenario simulation",
+          "title": "Simulation 01–03 · {year}",
+          "hint": "Pick a scenario to apply to A–D. Sliders in A–C edit the selected scenario.",
+          "label": "Simulation {no} · {name}",
+          "kind": {
+            "BASE": "Base",
+            "CONSERVATIVE": "Conservative",
+            "GROWTH": "Growth"
+          },
+          "active": "Applied",
+          "dirty": "Unsaved",
+          "notSaved": "Never saved",
+          "revenue": "Revenue/year",
+          "profit": "Profit",
+          "margin": "Margin",
+          "save": "Save {scenario}",
+          "saving": "Saving…",
+          "saved": "{scenario} saved",
+          "discard": "Discard changes",
+          "conflict": "Someone else changed this scenario. Reload to see the latest.",
+          "reload": "Reload",
+          "errors": {
+            "invalid": "Invalid inputs — check the fields.",
+            "forbidden": "You are not allowed to save scenarios.",
+            "error": "Could not save. Try again."
+          }
+        },
+        "inputs": {
+          "title": "Plan inputs",
+          "hint": "Editing {scenario} — drag or type a number.",
+          "months": "Months with revenue",
+          "clients": "Clients",
+          "revenuePerClient": "Revenue / client / month",
+          "count": "Headcount",
+          "gross": "Gross salary / person / month",
+          "commissionBase": "Commission based on",
+          "base": {
+            "REVENUE": "Revenue",
+            "PROFIT": "Profit before commission"
+          },
+          "commissionPct": "Commission %",
+          "managerPool": "Manager pool %",
+          "directExpense": "Direct expenses (% of revenue)",
+          "weights": "Commission weights",
+          "noCeoCommission": "The CEO gets no commission."
+        },
+        "forecast": {
+          "title": "Forecast",
+          "hint": "Per {scenario}, amounts incl. VAT, PIT.",
+          "revenueYear": "Revenue per year",
+          "revenueMonth": "Average revenue / month",
+          "tierRevenue": "Tier {tier} revenue",
+          "target": "Annual target",
+          "targetClients": "Target clients",
+          "headcount": "Headcount",
+          "grossMonth": "Gross salary / month",
+          "month13Month": "13th month accrual / month",
+          "insuranceMonth": "Employer insurance / month",
+          "unionMonth": "Union fee / other / month",
+          "commissionYear": "Commission paid / year",
+          "hrCostYear": "People cost / year",
+          "hrPct": "% of revenue",
+          "budgetPct": "budget {pct}",
+          "roleCost": "Cost by role",
+          "perMonth": "/month",
+          "poolYear": "Commission pool / year",
+          "managerPool": "Manager pool",
+          "staffPool": "Staff pool",
+          "directYear": "Direct expenses / year",
+          "commissionPerPerson": "Commission / person"
+        },
+        "pnl": {
+          "intro": "Budget per {scenario} (updates as you drag). Actual for {period} is read from Finance, no manual entry.",
+          "basis": "Amounts in ₫ INCLUDING VAT and PIT — Budget and Actual on the same basis. Salary and insurance carry no VAT.",
+          "caption": "P&L Summary — Budget and Actual by line",
+          "cols": {
+            "item": "Line",
+            "budgetYear": "Annual budget",
+            "pctRevenue": "% Revenue",
+            "budgetPeriod": "Period budget",
+            "actualPeriod": "Period actual",
+            "diff": "Variance"
+          },
+          "rows": {
+            "REVENUE": "Revenue",
+            "SALARY": "Salary",
+            "INSURANCE": "Insurance",
+            "COMMISSION": "Commission",
+            "DIRECT": "Direct expenses",
+            "OTHER": "Other expenses",
+            "PROFIT": "Profit"
+          },
+          "groups": {
+            "SALARY": "Salary",
+            "INSURANCE": "Insurance"
+          },
+          "noData": "No data yet",
+          "missingNote": "missing {groups}",
+          "loadError": "Could not read Actual from Finance. Budget is still shown.",
+          "retry": "Retry",
+          "noteBudget": "Period budget = annual budget × months in the period ÷ 12. Variance = Actual − period budget.",
+          "noteActual": "Actual is filtered by the Finance P&L report rules (excluding sub-categories with “In P&L = No” — 334, 3383…), then each document’s VAT is added so it matches the Budget basis. Salary and insurance equal the P&L report figures (no VAT added).",
+          "noteMissing": "Salary / Insurance come from Payroll sub-categories that Finance tagged with a “CEO group” (Finance → Expense & Payment → Sub-category). Untagged Payroll costs sit in Other expenses.",
+          "noteCommission": "Commission has no separate actual source yet — commission expenses (if any) sit in Other expenses.",
+          "profitDiffNote": "includes {amount} planned Commission (no actual source yet)"
+        },
+        "cashflow": {
+          "intro": "Numbers for {period}, one row per client (all contracts and brands combined). Unit: ₫.",
+          "caption": "Client Cashflow — in, out, deposits and collections by client",
+          "cols": {
+            "client": "Client",
+            "brand": "Brand",
+            "tier": "Tier",
+            "recognized": "Recognized revenue",
+            "received": "Received",
+            "expected": "Expected in",
+            "totalIn": "Total expected in",
+            "spent": "Paid out",
+            "toSpend": "Expected out",
+            "totalOut": "Total expected out",
+            "deposit": "Deposit",
+            "collection": "Collected on behalf"
+          },
+          "noCustomer": "No client linked",
+          "noTierHint": "Unclassified — no service income in the period",
+          "total": "Total ({count} clients)",
+          "empty": "No client income or expenses in this period.",
+          "loadError": "Could not read Client Cashflow from Finance.",
+          "retry": "Retry",
+          "noteMoney": "Amounts include VAT, PIT.",
+          "noteIn": "Recognized revenue = service invoices dated in the period. Received / Expected in = same as block A (expected = invoices not fully collected, by due date).",
+          "noteOut": "Paid out / Expected out = expenses linked to the client's contracts, dated in the period: matched to a bank transaction = paid, otherwise expected. Expenses without a contract are not in this table (still in the P&L).",
+          "noteDeposit": "Deposit and Collected on behalf are separate columns (deposit / collection invoices in the period), not added to recognized revenue or received."
         }
       }
     },
@@ -4307,6 +4455,39 @@
           "duplicateIdInFile": "Bank_Txn_ID {value} appears more than once in the file",
           "duplicateKeyInFile": "Same as another row in the file (date, reference, amount)"
         }
+      },
+      "subCategories": {
+        "title": "Expense sub-categories",
+        "count": "{shown} / {total} rows",
+        "hintManage": "Tag Payroll sub-categories with a “CEO group”: Salary or Insurance. The CEO Overview P&L Summary reads actual Salary / Insurance from this column.",
+        "hintView": "“CEO group” shows which Payroll sub-categories count as Salary / Insurance in the CEO Overview. Only Finance managers can change it.",
+        "missing": "No “In P&L = Yes” sub-category is tagged {groups} yet — the CEO Overview shows “No data yet” for that line.",
+        "search": "Search name, account code, category",
+        "filter": "Show",
+        "filterPayroll": "Payroll only",
+        "filterAssigned": "Tagged with a CEO group",
+        "category": "Category",
+        "name": "Sub-category",
+        "accountCode": "Account code",
+        "inPnl": "In P&L",
+        "yes": "Yes",
+        "no": "No",
+        "status": "Status",
+        "active": "Active",
+        "inactive": "Inactive",
+        "expenses": "Expenses",
+        "ceoGroup": "CEO group",
+        "ceoGroupAria": "CEO group of {name}",
+        "group": {
+          "none": "None",
+          "SALARY": "Salary",
+          "INSURANCE": "Insurance"
+        },
+        "saved": "CEO group saved",
+        "empty": "No sub-categories yet",
+        "emptyHint": "Add sub-categories in the New expense form (+ Add).",
+        "notInPnlWarn": "“In P&L = No” — these expenses are not in the P&L, so Actual {group} on the CEO Overview does not count this row.",
+        "note": "Only Payroll sub-categories can have a CEO group. Sub-categories with “In P&L = No” (334, 3383…) are not counted in the P&L even when tagged. Add new sub-categories in the New expense form."
       }
     },
     "goals": {
@@ -14947,7 +15128,8 @@
       "expenses": "Expenses",
       "vendors": "Vendors",
       "report": "Report",
-      "locks": "Period locks"
+      "locks": "Period locks",
+      "subcategories": "Sub-categories"
     },
     "finPaymentMethod": {
       "TRANSFER": "Bank transfer",

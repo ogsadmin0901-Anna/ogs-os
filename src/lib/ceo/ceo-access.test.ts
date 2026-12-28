@@ -119,7 +119,8 @@ test("OGS-337 AC5: hộp Chờ CEO duyệt dùng chung — nạp 1 lần ở tra
   assert.match(page, /loadCeoApprovals\(session\)/);
   // Mọi nhánh tab đều vẽ khung chung (CeoHeader có shell) — tab AI / Hiệu suất truyền shell vào component riêng.
   const headers = page.match(/<CeoHeader [^>]*shell=\{shell\} \/>/g) ?? [];
-  assert.equal(headers.length, 5);
+  // OGS-338: thêm nhánh tab Mục tiêu kinh doanh (5 khối A–E).
+  assert.equal(headers.length, 6);
   assert.match(page, /<CeoAiTab session=\{session\} locale=\{locale\} shell=\{shell\} \/>/);
   assert.match(page, /<CeoTasksTab [^>]*shell=\{shell\} \/>/);
   assert.match(read("src/components/ceo/ceo-ai-tab.tsx"), /<CeoHeader [^>]*shell=\{shell\} \/>/);

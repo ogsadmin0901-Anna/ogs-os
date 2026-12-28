@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { Check, Lock, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check, Lock, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { ceoPeriodParam } from "@/lib/ceo/ceo-period-model";
+import { ceoTabHref } from "@/lib/ceo/goal-business-model";
 import { radarPeriodQuery, type RadarPeriod, type RadarView } from "@/lib/ceo/radar-model";
 import { RadarHeader } from "@/components/ceo/radar/radar-header";
-import { RadarPerformanceCard, RadarTargetClientCard } from "@/components/ceo/radar/radar-performance";
-import { RadarClientList, RadarMonthlyCharts, RadarTierCards } from "@/components/ceo/radar/radar-tiers";
-import { RadarModulesSoon, RadarSummaryTiles } from "@/components/ceo/radar/radar-summary";
+import { RadarSummaryTiles } from "@/components/ceo/radar/radar-summary";
 import { RadarSettingsPanel } from "@/components/ceo/radar/radar-settings";
 import { RADAR_CARD, useRadarFormat } from "@/components/ceo/radar/radar-ui";
 
@@ -15,10 +16,14 @@ import { RADAR_CARD, useRadarFormat } from "@/components/ceo/radar/radar-ui";
 // chọn kỳ CHUNG trên đầu trang (đổi kỳ → máy chủ vẽ lại tab, trang gắn key theo kỳ nên màn này nạp lại từ đầu); lưu cài đặt / Thử lại →
 // gọi lại GET /api/v1/ceo/radar?ky=… (chỉ CEO V6.3). Không còn bộ chọn kỳ riêng / chế độ "2026–2027".
 // Đang tải: khung chờ không có số. Lỗi: câu báo + nút Thử lại.
+// OGS-338: phần kế hoạch chi tiết (Performance, Target Client, Tier, danh sách khách, biểu đồ tháng — khối A; Headcount — B; Commission — C;
+// P&L — D; Client Cashflow — E) chuyển sang tab 1 «Mục tiêu kinh doanh» (plan-screen.tsx) để 2 tab không hiện trùng. Tab Radar giữ chỉ số
+// tổng quát (thẻ đồng bộ, 4 ô tóm tắt kịch bản Base, cảnh báo vượt budget nhân sự) + Cài đặt Radar + link sang tab 1.
 
 type LoadState = "idle" | "loading" | "error";
 
-function usePeriodLabel() {
+/** Nhãn kỳ ("năm 2026", "quý 2/2026"…) — dùng chung tab Radar và tab 1 (plan-screen.tsx). */
+export function usePeriodLabel() {
   const t = useTranslations("components.ceo.radar.period");
   return (p: RadarPeriod) => {
     if (p.mode === "ytd") return t("labelYtd", { year: p.year });
@@ -130,13 +135,6 @@ export function RadarScreen({ initial }: { initial: RadarView }) {
       )}
       {state === "idle" && (
         <>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <RadarPerformanceCard p={view.performance} label={label} undatedInvoices={view.undatedInvoices} />
-            <RadarTargetClientCard clients={view.clients} summary={view.summary} />
-          </div>
-          <RadarTierCards clients={view.clients} summary={view.summary} thresholds={view.settings.tierThresholds} />
-          <RadarClientList clients={view.clients} />
-          <RadarMonthlyCharts monthly={view.monthly} targetClients={view.summary.targetClientTotal} />
           <RadarSummaryTiles
             summary={view.summary}
             inputs={view.scenario.inputs}
@@ -144,7 +142,17 @@ export function RadarScreen({ initial }: { initial: RadarView }) {
             profitMarginTarget={view.settings.profitMarginTarget}
             headcountBudgetPct={view.settings.headcountBudgetPct}
           />
-          <RadarModulesSoon />
+          <Link
+            href={ceoTabHref("goals", ceoPeriodParam(view.period))}
+            data-radar-plan-link
+            className={`${RADAR_CARD} flex min-h-11 items-center justify-between gap-3 text-[13px] text-[#dbe9d6] hover:border-[#c5f27a]/60`}
+          >
+            <span className="min-w-0">
+              <span className="block font-semibold text-[#e6f2df]">{t("planLink.title", { label })}</span>
+              <span className="block text-[12px] text-[#9fb8a3]">{t("planLink.hint")}</span>
+            </span>
+            <ArrowRight size={18} aria-hidden className="shrink-0 text-[#c5f27a]" />
+          </Link>
         </>
       )}
       <RadarSettingsPanel

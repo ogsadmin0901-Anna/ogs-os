@@ -25,7 +25,8 @@ const vi = {
   header: {
     title: "Tổng quan CEO",
     goalsSubtitle: "Mục tiêu năm {year} so với ước tính năm {prior}.",
-    radarSubtitle: "Doanh thu, khách theo hạng và dòng tiền theo kỳ đang chọn. Chỉ CEO xem.",
+    radarSubtitle: "Chỉ số tổng quát của kịch bản cơ sở và phần cài đặt. Chỉ CEO xem.",
+    planSubtitle: "Kế hoạch cạnh số thực tế từ Tài chính theo kỳ đang chọn. Chỉ CEO xem.",
     soonSubtitle: "Nội dung tab này sẽ có ở bản cập nhật sau.",
     attendanceSubtitle: "Chấm công và giờ OT theo kỳ, theo bộ phận. Không hiện tiền OT hay lương.",
     language: "Ngôn ngữ",
@@ -211,7 +212,8 @@ const en: BizMessages = {
   header: {
     title: "CEO overview",
     goalsSubtitle: "{year} targets against the {prior} estimate.",
-    radarSubtitle: "Revenue, clients by tier and cash flow for the selected period. CEO only.",
+    radarSubtitle: "Headline numbers of the Base scenario and Radar settings. CEO only.",
+    planSubtitle: "Plan (Forecast / Budget) next to Actual from Finance for the selected period. CEO only.",
     soonSubtitle: "This tab's content will arrive in a later update.",
     attendanceSubtitle: "Attendance and OT hours by period and department. No OT pay or salary shown.",
     language: "Language",
