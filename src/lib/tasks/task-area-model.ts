@@ -287,6 +287,20 @@ export function targetProblem(input: TargetCheckInput): string | null {
   return null;
 }
 
+/**
+ * OGS-369 (AC2): Không gian khác Khách hàng → máy chủ BỎ liên kết khách gửi kèm (Khách, Nhãn, Dịch vụ, Deal) thay vì báo lỗi — form đổi
+ * Không gian đã xoá các ô này, gửi thẳng lên máy chủ cũng không giữ. Dự án của khách bỏ ở hàm tạo lõi (cần đọc loại space của dự án).
+ */
+export function withoutClientTargets<T extends { area: WorkAreaValue; customerId?: string; brandId?: string; serviceId?: string; dealId?: string }>(input: T): T {
+  if (input.area === "CLIENTS") return input;
+  const { customerId: _c, brandId: _b, serviceId: _s, dealId: _d, ...rest } = input;
+  void _c;
+  void _b;
+  void _s;
+  void _d;
+  return rest as T;
+}
+
 // ---------- Form: đổi lựa chọn phía trên → xoá phía dưới (AC2) ----------
 
 export interface TaskTargetDraft {

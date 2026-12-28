@@ -38,6 +38,8 @@ import { mergeAssignees } from "@/lib/tasks/open-assignee-model";
 import { ceoOpenSpaceOf } from "@/lib/tasks/ceo-creator-server";
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
+import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
+import { canCreateClient } from "@/lib/crm/client-status-model";
 import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
 import { WORK_AREAS, allowedAreas, areaOfSpace, creatableAreas, formAreaSpaces, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import {
@@ -312,7 +314,8 @@ const ctxId = (v: unknown): string | null => (isId(v) ? v : null);
 
 /**
  * Menu "+ Tạo nhanh" của người gọi (spec OGS-62 mục 7, 8, 9) — quyền tính ở server:
- *  - Khách: space CRM có "customer.create" (như nút Thêm khách của tab CRM).
+ *  - Khách: space CRM có "customer.create" (như nút Thêm khách của tab CRM). OGS-367: cờ createStudio.client bật → thêm điều kiện
+ *    canCreateClient (CEO / Manager), "Khách" mở drawer Create Studio.
  *  - Deal: space CRM có loại Deal + "issue.create" (như nút Thêm deal của tab Deal). Đang ở hồ sơ khách → theo space của khách.
  *  - Task: space tạo được User Story / Task (listQuickCreateSpaces — như hộp tạo nhanh).
  * `input` (tuỳ chọn) = ngữ cảnh trang: { spaceId, customerId } (hồ sơ khách) / { spaceId, projectId } (dự án) → điền sẵn.
@@ -323,6 +326,9 @@ export async function getQuickCreateMenu(input?: unknown): Promise<QuickCreateMe
   const ctx = { spaceId: ctxId(raw.spaceId), customerId: ctxId(raw.customerId), projectId: ctxId(raw.projectId) };
   const userId = session.user.id;
   const isAdmin = isSystemAdmin(session);
+  // OGS-367: cờ createStudio.client bật → "Khách" mở drawer Create Studio, chỉ người tạo được Client (CEO / Manager — canCreateClient).
+  const customerStudio = isCreateStudioOn("client", process.env);
+  const canClient = !customerStudio || canCreateClient(session.user.workScope, session.user.role === "SYSTEM");
   const [taskSpaces, crmSpaces] = await Promise.all([
     listQuickCreateSpaces(),
     db.space.findMany({
@@ -334,7 +340,7 @@ export async function getQuickCreateMenu(input?: unknown): Promise<QuickCreateMe
   const flags = await Promise.all(
     crmSpaces.map(async (s) => ({
       space: { id: s.id, name: s.name },
-      customer: await canAccessSpace(session, s.id, "customer.create"),
+      customer: canClient && (await canAccessSpace(session, s.id, "customer.create")),
       deal: s.workItemTypes.length > 0 && (await canAccessSpace(session, s.id, "issue.create")),
     })),
   );
@@ -371,6 +377,7 @@ export async function getQuickCreateMenu(input?: unknown): Promise<QuickCreateMe
   return {
     kinds: quickCreateKinds({ customerSpaces: customerSpaces.length, dealSpaces: dealSpaces.length, canTask: taskSpaces.length > 0, customer }),
     customerSpaces,
+    customerStudio,
     dealSpaces,
     customer,
     project,

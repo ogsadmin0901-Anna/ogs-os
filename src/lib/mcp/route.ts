@@ -124,7 +124,8 @@ export async function handleMcpPost(request: NextRequest): Promise<Response> {
     }
     if (responses.length === 0) return new Response(null, { status: 202, headers: mcpCorsHeaders(request) });
     return json(request, batch ? responses : responses[0]);
-  });
+    // OGS-369: tên ứng dụng đã kết nối → Nguồn tạo việc (ChatGPT → chatgpt).
+  }, verified.clientName);
 }
 
 /** GET (mở luồng SSE) / DELETE (đóng phiên): không hỗ trợ — máy chủ không phiên, chỉ POST. */

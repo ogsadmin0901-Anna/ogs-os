@@ -7,15 +7,21 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // (lib/mobile/context.ts) để ghi được "qua Claude". Chỉ route MCP đặt được.
 
 const KEY = Symbol.for("arena-qms.mcp-context");
-type Store = { userId: string };
+// OGS-369: + tên ứng dụng đã kết nối (McpClient.name) để ghi Nguồn tạo việc (ChatGPT → chatgpt — created-via-model.ts).
+type Store = { userId: string; clientName?: string | null };
 const g = globalThis as unknown as Record<symbol, AsyncLocalStorage<Store> | undefined>;
 const storage = (g[KEY] ??= new AsyncLocalStorage<Store>());
 
-export function runAsMcpUser<T>(userId: string, fn: () => Promise<T>): Promise<T> {
-  return storage.run({ userId }, fn);
+export function runAsMcpUser<T>(userId: string, fn: () => Promise<T>, clientName?: string | null): Promise<T> {
+  return storage.run({ userId, clientName: clientName ?? null }, fn);
 }
 
 /** Id người dùng nếu đang chạy trong route MCP, ngược lại undefined. */
 export function currentMcpUserId(): string | undefined {
   return storage.getStore()?.userId;
+}
+
+/** Tên ứng dụng MCP đang gọi (OGS-369), null khi không rõ / không chạy trong route MCP. */
+export function currentMcpClientName(): string | null {
+  return storage.getStore()?.clientName ?? null;
 }

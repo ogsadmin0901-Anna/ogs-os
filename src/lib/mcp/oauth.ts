@@ -182,18 +182,18 @@ export function exchangeToken(req: TokenRequest): Promise<IssuedTokens> {
 const TOUCH_EVERY_MS = 5 * 60_000;
 
 /** Token truy cập → userId (kết nối chưa ngắt, token chưa hết hạn, người chưa khoá — requireAuth đọc lại người lần nữa). */
-export async function verifyAccessToken(token: string): Promise<{ userId: string; grantId: string } | null> {
+export async function verifyAccessToken(token: string): Promise<{ userId: string; grantId: string; clientName: string | null } | null> {
   if (!/^qmso_[A-Za-z0-9_-]{20,100}$/.test(token)) return null;
   const row = await db.mcpToken.findUnique({
     where: { tokenHash: hashSecret(token) },
-    select: { kind: true, expiresAt: true, grant: { select: { id: true, userId: true, revokedAt: true, lastUsedAt: true } } },
+    select: { kind: true, expiresAt: true, grant: { select: { id: true, userId: true, revokedAt: true, lastUsedAt: true, client: { select: { name: true } } } } },
   });
   if (!row || row.kind !== "access" || row.expiresAt.getTime() < Date.now() || row.grant.revokedAt) return null;
   const last = row.grant.lastUsedAt?.getTime() ?? 0;
   if (Date.now() - last > TOUCH_EVERY_MS) {
     void db.mcpGrant.update({ where: { id: row.grant.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
   }
-  return { userId: row.grant.userId, grantId: row.grant.id };
+  return { userId: row.grant.userId, grantId: row.grant.id, clientName: row.grant.client?.name ?? null };
 }
 
 async function revokeGrantById(grantId: string) {

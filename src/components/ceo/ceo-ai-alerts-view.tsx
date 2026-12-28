@@ -154,6 +154,7 @@ export function CeoAiAlertsView({ data }: { data: CeoAlertsView }) {
 
       {taskFor && (
         <QuickCreateDialog
+          source="ceoAlert"
           initial={taskFor.task}
           prefill={{ area: taskFor.task.area }}
           onClose={() => setTaskFor(null)}

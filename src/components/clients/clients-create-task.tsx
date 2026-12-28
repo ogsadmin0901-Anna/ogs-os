@@ -26,6 +26,7 @@ export function ClientsCreateTaskButton({ spaceId, customerId, source }: { space
       </button>
       {open && (
         <QuickCreateDialog
+          source="clientStudio"
           onClose={() => setOpen(false)}
           onCreated={(created) => {
             toast.success(t("daTaoViec", { code: created.code }));

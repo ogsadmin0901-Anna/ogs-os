@@ -1,0 +1,569 @@
+import { addDays, dayOfWeek, vnToday, type Ymd } from "@/lib/calendar-time";
+import { quickCreateDeadlineInput } from "@/lib/quick-create-extra";
+import { quickCreateDescription } from "@/lib/quick-create/quick-create-model";
+import { fromVnLocalInput } from "@/lib/vn-datetime-input";
+import { CLIENT_KEY, canonicalSpaceKey, customerIdOfKey } from "@/lib/my-work-space-model";
+import { WAITING_NAME_MAX, WAITING_WHAT_MAX, waitingInputOf, type WaitingInput } from "@/lib/work-waiting-model";
+import { TASK_AREA_MSG, type WorkAreaValue } from "@/lib/tasks/task-area-model";
+import { PRIVATE_ASSIGNEE_MSG } from "@/lib/private-work-model";
+import { TASK_APPROVAL_MSG } from "@/lib/task-approval-model";
+
+// OGS-369 — form "Tạo việc" dùng chung mọi nơi (Create Studio V3 · US3, mapping OGS-366 6.3 Anna chốt 28/12). Luật THUẦN của form: 5 chip
+// Không gian, tự điền theo nơi mở, đổi Không gian xoá liên kết khách, Riêng tư khoá người nhận, mặc định (PIC = tôi, P2, To-do), lỗi từng
+// ô, dữ liệu gửi máy chủ. Máy chủ kiểm lại hết (src/actions/task-studio.ts → create-task-core.ts). Test: task-studio-model.test.ts.
+
+// ---------- Không gian ----------
+
+/** Chip "Others" (OGS-355). Máy chủ chưa có Không gian này → chip nằm sau cờ CREATE_STUDIO_TASK_OTHERS, chỉ hiện khi máy chủ cho. */
+export const OTHERS_AREA = "OTHERS" as const;
+export type StudioArea = WorkAreaValue | typeof OTHERS_AREA;
+/** Thứ tự 5 chip theo mockup: Khách hàng / Tài chính / Nhân sự / OS / Others. */
+export const STUDIO_AREA_ORDER: readonly StudioArea[] = ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", OTHERS_AREA];
+
+export interface StudioAreaChoice {
+  area: StudioArea;
+  spaces: readonly { id: string }[];
+}
+
+/**
+ * Chip Không gian hiện trên form: chỉ Không gian người dùng được tạo việc (máy chủ đã lọc theo vai trò + nơi lưu — areasForActor), xếp
+ * theo thứ tự mockup; Others chỉ khi cờ bật.
+ */
+export function studioAreaChips<T extends { area: string }>(areas: readonly T[], othersOn: boolean): T[] {
+  const rank = (a: string) => {
+    const i = (STUDIO_AREA_ORDER as readonly string[]).indexOf(a);
+    return i < 0 ? STUDIO_AREA_ORDER.length : i;
+  };
+  return areas.filter((a) => a.area !== OTHERS_AREA || othersOn).sort((a, b) => rank(a.area) - rank(b.area));
+}
+
+// ---------- Giá trị chọn ----------
+
+export const STUDIO_PRIORITIES = ["P1", "P2", "P3"] as const;
+export type StudioPriority = (typeof STUDIO_PRIORITIES)[number];
+/** P1 = Cao, P2 = Trung bình (mặc định), P3 = Thấp. */
+export const PRIORITY_OF: Readonly<Record<StudioPriority, "HIGH" | "MEDIUM" | "LOW">> = { P1: "HIGH", P2: "MEDIUM", P3: "LOW" };
+
+/** Trạng thái tạo được từ form: To-do (mặc định) / Đang làm (Kanban mở từ cột Đang làm — PIC luôn có). */
+export const STUDIO_STATUSES = ["TODO", "IN_PROGRESS"] as const;
+export type StudioStatus = (typeof STUDIO_STATUSES)[number];
+
+/** Kanban: mở form từ cột nào → trạng thái của cột đó nếu hợp lệ khi tạo; cột khác (Chờ duyệt, Đang chờ, Xong…) → To-do. */
+export function initialStudioStatus(status: string | null | undefined): StudioStatus {
+  return (STUDIO_STATUSES as readonly string[]).includes(status ?? "") ? (status as StudioStatus) : "TODO";
+}
+
+/** Kiểu giao: Việc chung (1 TASK, 1 PIC) · Giao đồng loạt (US4 OGS-370 — khoá, "Sắp có"). */
+export const ASSIGN_MODES = ["single", "bulk"] as const;
+export type AssignMode = (typeof ASSIGN_MODES)[number];
+/** US4 chưa làm → chip Giao đồng loạt khoá. */
+export const BULK_ASSIGN_READY = false;
+
+/** Luồng duyệt: theo quy tắc OS (không chọn Người duyệt) / Manager → CEO (chọn Người duyệt — duyệt 2 cấp OGS-172). */
+export const APPROVAL_FLOWS = ["os", "managerCeo"] as const;
+export type ApprovalFlow = (typeof APPROVAL_FLOWS)[number];
+
+export const STUDIO_REPEATS = ["none", "daily", "weekly", "monthly"] as const;
+export type StudioRepeat = (typeof STUDIO_REPEATS)[number];
+
+/** Nhắc trước so với Deadline gốc (có giờ hạn thì theo giờ hạn): Không nhắc / 30 phút / 1 ngày. */
+export const STUDIO_REMINDS = ["none", "30m", "1d"] as const;
+export type StudioRemind = (typeof STUDIO_REMINDS)[number];
+
+// ---------- Bản nháp ----------
+
+export interface StudioWaiting {
+  userId: string | null;
+  name: string;
+  what: string;
+  followUpDate: string;
+}
+
+export const EMPTY_STUDIO_WAITING: StudioWaiting = { userId: null, name: "", what: "", followUpDate: "" };
+
+export interface TaskStudioDraft {
+  title: string;
+  area: StudioArea | "";
+  spaceId: string;
+  customerId: string;
+  brandId: string;
+  projectId: string;
+  serviceId: string;
+  assignMode: AssignMode;
+  /** Người nhận (chọn nhiều) — PIC chính nằm trong đây; người còn lại thành Người phối hợp. */
+  recipientIds: string[];
+  picId: string;
+  priority: StudioPriority;
+  /** Ngày làm "YYYY-MM-DD" (trống = backlog). */
+  startDate: string;
+  /** Deadline gốc "YYYY-MM-DD" + giờ hạn "HH:mm" (OGS-354). KHÔNG đổi theo Ngày làm. */
+  deadline: string;
+  deadlineTime: string;
+  description: string;
+  inputLink: string;
+  status: StudioStatus;
+  isPrivate: boolean;
+  // Phối hợp & phê duyệt
+  collaboratorIds: string[];
+  approvalFlow: ApprovalFlow;
+  reviewerId: string;
+  resultLink: string;
+  // Lặp lại & nhắc việc
+  repeat: StudioRepeat;
+  remindBefore: StudioRemind;
+  /** Nhắc ai: "" = PIC. */
+  remindUserId: string;
+  /** Nhắc lúc (GMT+7) "YYYY-MM-DDTHH:mm" — chọn tay thì thắng Nhắc trước. */
+  remindAt: string;
+  // Đang chờ & follow-up
+  waiting: StudioWaiting;
+}
+
+/** Nơi mở form — quyết crumb + phần tự điền (spec mục 5.4 OGS-366). */
+export const TASK_STUDIO_SOURCES = [
+  "myWork",
+  "quickCreate",
+  "clientStudio",
+  "project",
+  "calendar",
+  "kanban",
+  "dashboard",
+  "finance",
+  "people",
+  "os",
+  "chat",
+  "ceoAlert",
+] as const;
+export type TaskStudioSource = (typeof TASK_STUDIO_SOURCES)[number];
+
+/** Phần tự điền theo nơi mở. Mọi ô đều tuỳ chọn; máy chủ kiểm lại. */
+export interface TaskStudioContext {
+  source: TaskStudioSource;
+  area?: StudioArea | null;
+  spaceId?: string | null;
+  customerId?: string | null;
+  brandId?: string | null;
+  projectId?: string | null;
+  serviceId?: string | null;
+  /** Lịch: ngày đang chọn → Ngày làm. */
+  startDate?: string | null;
+  /** Lịch tuần W14 xếp việc theo hạn → điền cả Deadline gốc để việc hiện ngay trong ô (OGS-350). */
+  deadline?: string | null;
+  /** Kanban: trạng thái của cột. */
+  status?: string | null;
+  title?: string | null;
+  /** Mô tả HTML (Giao việc từ tin chat, cảnh báo CEO). */
+  description?: string | null;
+  /** PIC gợi ý (cảnh báo CEO) — chỉ dùng khi người đó có trong danh sách người nhận của nơi lưu. */
+  assigneeId?: string | null;
+}
+
+/** Không gian chọn sẵn: theo nơi mở → Không gian chứa space nơi mở → chip đầu tiên. Không gian không có nơi lưu không được chọn sẵn. */
+function initialArea(areas: readonly StudioAreaChoice[], ctx: TaskStudioContext): StudioArea | "" {
+  const usable = areas.filter((a) => a.spaces.length > 0);
+  if (ctx.area && usable.some((a) => a.area === ctx.area)) return ctx.area;
+  if (ctx.spaceId) {
+    const bySpace = usable.find((a) => a.spaces.some((s) => s.id === ctx.spaceId));
+    if (bySpace) return bySpace.area;
+  }
+  return usable[0]?.area ?? "";
+}
+
+const autoSpace = (spaces: readonly { id: string }[] | undefined, wanted?: string | null) =>
+  spaces?.some((s) => s.id === wanted) ? (wanted as string) : spaces?.length === 1 ? spaces[0].id : "";
+
+/**
+ * Bản nháp khi mở form (AC4): PIC = tôi (hoặc PIC gợi ý), P2, To-do (Kanban = cột nếu hợp lệ), Riêng tư tắt, Việc chung, các khối nâng cao
+ * trống. Khách / Nhãn / Dự án / Dịch vụ chỉ điền khi Không gian = Khách hàng; dự án nội bộ (trang Project ở OS) giữ ở OS.
+ */
+export function initialStudioDraft(areas: readonly StudioAreaChoice[], ctx: TaskStudioContext, viewerId: string): TaskStudioDraft {
+  const area = initialArea(areas, ctx);
+  const spaces = areas.find((a) => a.area === area)?.spaces;
+  const spaceId = autoSpace(spaces, ctx.spaceId);
+  const clients = area === "CLIENTS" && !!spaceId;
+  const customerId = clients ? (ctx.customerId ?? "") : "";
+  const pic = ctx.assigneeId || viewerId;
+  return {
+    title: ctx.title ?? "",
+    area,
+    spaceId,
+    customerId,
+    brandId: customerId ? (ctx.brandId ?? "") : "",
+    // Dự án nội bộ chỉ giữ khi nơi lưu đúng space của dự án (hộp chỉ có space OGS OS — dự án space khác tạo ở trang dự án).
+    projectId: customerId || (area === "INTERNAL" && spaceId && (!ctx.spaceId || ctx.spaceId === spaceId)) ? (ctx.projectId ?? "") : "",
+    serviceId: customerId ? (ctx.serviceId ?? "") : "",
+    assignMode: "single",
+    recipientIds: pic ? [pic] : [],
+    picId: pic,
+    priority: "P2",
+    startDate: ctx.startDate ?? "",
+    deadline: ctx.deadline ?? "",
+    deadlineTime: "",
+    description: ctx.description ?? "",
+    inputLink: "",
+    status: initialStudioStatus(ctx.status),
+    isPrivate: false,
+    collaboratorIds: [],
+    approvalFlow: "os",
+    reviewerId: "",
+    resultLink: "",
+    repeat: "none",
+    remindBefore: "none",
+    remindUserId: "",
+    remindAt: "",
+    waiting: { ...EMPTY_STUDIO_WAITING },
+  };
+}
+
+/**
+ * My Work: ô lọc Không gian đang chọn → Không gian tự điền (khách đang lọc → Khách hàng + khách). Chưa lọc → OS (như form Việc mới cũ).
+ */
+export function studioContextOfPlanKey(key: string | null | undefined): Pick<TaskStudioContext, "area" | "customerId"> {
+  if (!key) return { area: "INTERNAL" };
+  const customerId = customerIdOfKey(key);
+  if (customerId) return { area: "CLIENTS", customerId };
+  switch (canonicalSpaceKey(key)) {
+    case CLIENT_KEY:
+      return { area: "CLIENTS" };
+    case "finance_legal":
+      return { area: "FINANCE" };
+    case "people":
+      return { area: "PEOPLE" };
+    default:
+      return { area: "INTERNAL" };
+  }
+}
+
+/**
+ * Nút "+ Tạo nhanh" trên thanh trên: trang đang mở → nơi mở (crumb) + Không gian / nơi lưu tự điền. Tài chính → Tài chính, Nhân sự → Nhân sự,
+ * trang của 1 space → space đó (Không gian suy theo space), trang khác → không điền.
+ */
+export function studioContextOfPath(pathname: string | null | undefined): Pick<TaskStudioContext, "source" | "area" | "spaceId"> {
+  const path = (pathname ?? "").split(/[?#]/)[0];
+  const space = /^\/spaces\/([^/]+)(?:\/([^/]+))?/.exec(path);
+  if (space) {
+    const spaceId = decodeURIComponent(space[1]);
+    const tab = space[2] ?? "";
+    if (tab === "customers" || tab === "clients") return { source: "clientStudio", spaceId };
+    if (tab === "projects") return { source: "project", spaceId };
+    if (tab === "board" || tab === "backlog" || tab === "timeline") return { source: "kanban", spaceId };
+    return { source: "os", spaceId };
+  }
+  const top = path.split("/")[1] ?? "";
+  if (top === "finance") return { source: "finance", area: "FINANCE" };
+  if (top === "hr") return { source: "people", area: "PEOPLE" };
+  if (top === "my-work") return { source: "myWork" };
+  if (top === "calendar") return { source: "calendar" };
+  if (top === "projects") return { source: "project" };
+  if (top === "" || top === "ceo" || top === "overview") return { source: "dashboard" };
+  return { source: "quickCreate" };
+}
+
+// ---------- Đổi lựa chọn ----------
+
+/** Đổi Không gian (AC2): xoá Khách, Nhãn, Dự án, Dịch vụ; nơi lưu tự chọn khi Không gian chỉ có 1. Các ô khác giữ nguyên. */
+export function withStudioArea(draft: TaskStudioDraft, area: StudioArea, areas: readonly StudioAreaChoice[]): TaskStudioDraft {
+  if (area === draft.area) return draft;
+  const spaces = areas.find((a) => a.area === area)?.spaces;
+  return { ...draft, area, spaceId: autoSpace(spaces), customerId: "", brandId: "", projectId: "", serviceId: "" };
+}
+
+/** Đổi Khách: xoá Nhãn, Dự án, Dịch vụ. */
+export function withStudioCustomer(draft: TaskStudioDraft, customerId: string): TaskStudioDraft {
+  if (customerId === draft.customerId) return draft;
+  return { ...draft, customerId, brandId: "", projectId: "", serviceId: "" };
+}
+
+/**
+ * Riêng tư (AC6): bật → chỉ còn người tạo (Người nhận = PIC = tôi), bỏ Người phối hợp, về Việc chung (tắt Giao đồng loạt). Tắt → mở lại
+ * bộ chọn người (giữ người tạo).
+ */
+export function withStudioPrivate(draft: TaskStudioDraft, on: boolean, viewerId: string): TaskStudioDraft {
+  if (!on) return { ...draft, isPrivate: false };
+  return { ...draft, isPrivate: true, recipientIds: [viewerId], picId: viewerId, collaboratorIds: [], assignMode: "single" };
+}
+
+/** Đổi Người nhận: PIC phải nằm trong người nhận — PIC bị bỏ thì lấy người nhận đầu tiên. Riêng tư → không đổi. */
+export function withStudioRecipients(draft: TaskStudioDraft, ids: readonly string[]): TaskStudioDraft {
+  if (draft.isPrivate) return draft;
+  const recipientIds = [...new Set(ids)];
+  const picId = recipientIds.includes(draft.picId) ? draft.picId : (recipientIds[0] ?? "");
+  return { ...draft, recipientIds, picId };
+}
+
+/** Chọn PIC chính: PIC luôn là 1 người nhận (chưa có thì thêm vào). */
+export function withStudioPic(draft: TaskStudioDraft, picId: string): TaskStudioDraft {
+  if (draft.isPrivate) return draft;
+  const recipientIds = picId && !draft.recipientIds.includes(picId) ? [...draft.recipientIds, picId] : draft.recipientIds;
+  return { ...draft, picId, recipientIds };
+}
+
+/** Dời Ngày làm (AC5, kể cả chip Hôm nay / Mai): chỉ đổi Ngày làm — Deadline gốc giữ nguyên. */
+export function withStudioStartDate(draft: TaskStudioDraft, startDate: string): TaskStudioDraft {
+  return { ...draft, startDate };
+}
+
+export type StudioQuickDay = "today" | "tomorrow";
+/** Chip Hôm nay / Mai dưới ô Ngày làm (giờ Việt Nam). */
+export function studioQuickDay(key: StudioQuickDay, now: Date = new Date()): Ymd {
+  const today = vnToday(now);
+  return key === "tomorrow" ? addDays(today, 1) : today;
+}
+
+/**
+ * Danh sách người của nơi lưu vừa nạp: bỏ người nhận / người phối hợp / người duyệt / người được nhắc không còn trong danh sách; PIC bị bỏ →
+ * người nhận đầu tiên, không còn ai → tôi (nếu có trong danh sách).
+ */
+export function pruneStudioPeople(draft: TaskStudioDraft, allowed: ReadonlySet<string>, viewerId: string): TaskStudioDraft {
+  const recipientIds = draft.recipientIds.filter((id) => allowed.has(id));
+  if (recipientIds.length === 0 && allowed.has(viewerId)) recipientIds.push(viewerId);
+  const picId = recipientIds.includes(draft.picId) ? draft.picId : (recipientIds[0] ?? "");
+  const collaboratorIds = draft.collaboratorIds.filter((id) => allowed.has(id));
+  const reviewerId = allowed.has(draft.reviewerId) ? draft.reviewerId : "";
+  const remindUserId = allowed.has(draft.remindUserId) ? draft.remindUserId : "";
+  const same =
+    picId === draft.picId &&
+    reviewerId === draft.reviewerId &&
+    remindUserId === draft.remindUserId &&
+    recipientIds.length === draft.recipientIds.length &&
+    collaboratorIds.length === draft.collaboratorIds.length;
+  return same ? draft : { ...draft, recipientIds, picId, collaboratorIds, reviewerId, remindUserId };
+}
+
+// ---------- Lỗi từng ô ----------
+
+export type StudioField =
+  | "title"
+  | "area"
+  | "customer"
+  | "brand"
+  | "recipients"
+  | "pic"
+  | "deadlineTime"
+  | "inputLink"
+  | "reviewer"
+  | "resultLink"
+  | "remindAt"
+  | "waiting";
+
+export type StudioErrorCode =
+  | "titleRequired"
+  | "areaRequired"
+  | "noSpace"
+  | "customerRequired"
+  | "brandRequired"
+  | "recipientsRequired"
+  | "picRequired"
+  | "privateOnlyMe"
+  | "deadlineTimeNeedsDate"
+  | "linkInvalid"
+  | "reviewerRequired"
+  | "reviewerIsPic"
+  | "remindAtInvalid"
+  | "waitingTooLong";
+
+/** Thứ tự ô trên form — focus ô lỗi đầu tiên. */
+export const STUDIO_FIELD_ORDER: readonly StudioField[] = [
+  "title",
+  "area",
+  "customer",
+  "brand",
+  "recipients",
+  "pic",
+  "deadlineTime",
+  "inputLink",
+  "reviewer",
+  "resultLink",
+  "remindAt",
+  "waiting",
+];
+
+/** Khối chứa ô (lỗi ở khối thu gọn → chuyển Đầy đủ + mở khối). */
+export const STUDIO_FIELD_SECTION: Readonly<Record<StudioField, "main" | "collab" | "repeat" | "waiting">> = {
+  title: "main",
+  area: "main",
+  customer: "main",
+  brand: "main",
+  recipients: "main",
+  pic: "main",
+  deadlineTime: "main",
+  inputLink: "main",
+  reviewer: "collab",
+  resultLink: "collab",
+  remindAt: "repeat",
+  waiting: "waiting",
+};
+
+const HTTP_LINK = /^https?:\/\/\S+$/i;
+const linkBad = (v: string) => !!v.trim() && !HTTP_LINK.test(v.trim());
+
+/**
+ * Lỗi từng ô trước khi gửi (AC3 — báo ngay tại ô thiếu). `hasSpace` = Không gian đã chọn có nơi lưu. Khách hàng: bắt Client + Brand,
+ * Project / Dịch vụ tuỳ chọn. Riêng tư: chỉ người tạo.
+ */
+export function studioErrors(draft: TaskStudioDraft, opts: { viewerId: string; hasSpace: boolean }): Partial<Record<StudioField, StudioErrorCode>> {
+  const e: Partial<Record<StudioField, StudioErrorCode>> = {};
+  if (!draft.title.trim()) e.title = "titleRequired";
+  if (!draft.area) e.area = "areaRequired";
+  else if (!opts.hasSpace || !draft.spaceId) e.area = "noSpace";
+  if (draft.area === "CLIENTS") {
+    if (!draft.customerId) e.customer = "customerRequired";
+    else if (!draft.brandId) e.brand = "brandRequired";
+  }
+  if (draft.recipientIds.length === 0) e.recipients = "recipientsRequired";
+  if (!draft.picId || !draft.recipientIds.includes(draft.picId)) e.pic = "picRequired";
+  else if (draft.isPrivate && (draft.picId !== opts.viewerId || draft.recipientIds.some((id) => id !== opts.viewerId))) e.pic = "privateOnlyMe";
+  if (draft.deadlineTime && !draft.deadline) e.deadlineTime = "deadlineTimeNeedsDate";
+  if (linkBad(draft.inputLink)) e.inputLink = "linkInvalid";
+  if (draft.approvalFlow === "managerCeo") {
+    if (!draft.reviewerId) e.reviewer = "reviewerRequired";
+    else if (draft.reviewerId === draft.picId) e.reviewer = "reviewerIsPic";
+  }
+  if (linkBad(draft.resultLink)) e.resultLink = "linkInvalid";
+  if (draft.remindAt && !fromVnLocalInput(draft.remindAt)) e.remindAt = "remindAtInvalid";
+  if (draft.waiting.name.trim().length > WAITING_NAME_MAX || draft.waiting.what.trim().length > WAITING_WHAT_MAX) e.waiting = "waitingTooLong";
+  return e;
+}
+
+export function firstStudioError(errors: Partial<Record<StudioField, StudioErrorCode>>): StudioField | null {
+  return STUDIO_FIELD_ORDER.find((f) => errors[f]) ?? null;
+}
+
+/** Còn dữ liệu chưa lưu so với lúc mở (đóng thì hỏi xác nhận). */
+export function isStudioDirty(draft: TaskStudioDraft, initial: TaskStudioDraft): boolean {
+  return JSON.stringify(draft) !== JSON.stringify(initial);
+}
+
+// ---------- Lỗi máy chủ → ô ----------
+
+// i18n-ignore — câu gốc server ném (bảng dịch: src/i18n/server-error-sources.ts)
+export const TASK_STUDIO_MSG = {
+  privateOnlyMe: "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
+} as const;
+
+/** Câu lỗi máy chủ (nguyên văn) thuộc ô nào → hiện ngay dưới ô đó; không thuộc ô nào → vùng lỗi chung (null). */
+export function studioServerErrorField(source: string): StudioField | null {
+  switch (source) {
+    case TASK_AREA_MSG.customerRequired:
+    case TASK_AREA_MSG.customerNotFound:
+      return "customer";
+    case TASK_AREA_MSG.brandRequired:
+    case TASK_AREA_MSG.brandNotOfCustomer:
+    case TASK_AREA_MSG.brandArchived:
+      return "brand";
+    case TASK_AREA_MSG.areaDenied:
+    case TASK_AREA_MSG.spaceNotInArea:
+    case TASK_AREA_MSG.noClientsSpace:
+    case TASK_AREA_MSG.noHrFinSpace:
+    case TASK_AREA_MSG.noInternalSpace:
+      return "area";
+    case PRIVATE_ASSIGNEE_MSG:
+    case TASK_STUDIO_MSG.privateOnlyMe:
+      return "pic";
+    case TASK_APPROVAL_MSG.selfReviewer:
+      return "reviewer";
+    default:
+      return null;
+  }
+}
+
+// ---------- Dữ liệu gửi máy chủ ----------
+
+/** Thứ trong tuần 1 = T2 … 7 = CN của 1 ngày. */
+const isoWeekday = (ymd: Ymd) => {
+  const d = dayOfWeek(ymd);
+  return d === 0 ? 7 : d;
+};
+
+export interface TaskStudioPayload {
+  area: StudioArea;
+  spaceId?: string;
+  title: string;
+  description?: string;
+  customerId?: string;
+  brandId?: string;
+  projectId?: string;
+  serviceId?: string;
+  assigneeId?: string;
+  collaboratorIds?: string[];
+  reviewerId?: string;
+  priority: "HIGH" | "MEDIUM" | "LOW";
+  status: StudioStatus;
+  startDate?: string;
+  deadline?: string;
+  deadlineAt?: string;
+  inputLinks?: string[];
+  resultLinks?: string[];
+  isPrivate?: boolean;
+  recurrence?: { kind: "daily" } | { kind: "weekly"; weekdays: number[] } | { kind: "monthly" };
+  remindBefore?: "30m" | "1d";
+  remindUserIds?: string[];
+  remindAt?: string;
+  waiting?: WaitingInput;
+  sourceOfGrowth?: string;
+  idempotencyKey: string;
+}
+
+/**
+ * Bản nháp → dữ liệu gửi `createTaskFromStudio`. Việc chung = 1 việc: assigneeId = PIC chính, người nhận còn lại + Người phối hợp →
+ * collaboratorIds. Không gian khác Khách hàng → không gửi Khách / Nhãn / Dự án của khách / Dịch vụ. Riêng tư → không gửi người phối hợp.
+ * Nhắc ai mặc định PIC. Lặp hằng tuần lấy thứ của Ngày làm (không có → Deadline gốc → hôm nay).
+ */
+export function studioPayload(
+  draft: TaskStudioDraft,
+  opts: { idempotencyKey: string; sourceOfGrowth?: string | null; now?: Date },
+): TaskStudioPayload {
+  const clients = draft.area === "CLIENTS";
+  const others = draft.isPrivate ? [] : [...draft.recipientIds, ...draft.collaboratorIds].filter((id) => id && id !== draft.picId);
+  const collaboratorIds = [...new Set(others)];
+  const remindAt = draft.remindAt ? fromVnLocalInput(draft.remindAt) : null;
+  const reminding = draft.remindBefore !== "none" || !!remindAt;
+  const anchor = draft.startDate || draft.deadline || vnToday(opts.now);
+  const description = quickCreateDescription(draft.description);
+  const recurrence: TaskStudioPayload["recurrence"] =
+    draft.repeat === "daily"
+      ? { kind: "daily" }
+      : draft.repeat === "weekly"
+        ? { kind: "weekly", weekdays: [isoWeekday(anchor)] }
+        : draft.repeat === "monthly"
+          ? { kind: "monthly" }
+          : undefined;
+  return {
+    area: draft.area as StudioArea,
+    ...(draft.spaceId ? { spaceId: draft.spaceId } : {}),
+    title: draft.title.trim(),
+    ...(description ? { description } : {}),
+    ...(clients && draft.customerId ? { customerId: draft.customerId } : {}),
+    ...(clients && draft.brandId ? { brandId: draft.brandId } : {}),
+    ...(clients && draft.serviceId ? { serviceId: draft.serviceId } : {}),
+    ...((clients && draft.customerId) || draft.area === "INTERNAL" ? (draft.projectId ? { projectId: draft.projectId } : {}) : {}),
+    ...(draft.picId ? { assigneeId: draft.picId } : {}),
+    ...(collaboratorIds.length ? { collaboratorIds } : {}),
+    ...(draft.approvalFlow === "managerCeo" && draft.reviewerId ? { reviewerId: draft.reviewerId } : {}),
+    priority: PRIORITY_OF[draft.priority],
+    status: draft.status,
+    ...(draft.startDate ? { startDate: draft.startDate } : {}),
+    ...quickCreateDeadlineInput(draft.deadline, draft.deadlineTime),
+    ...(draft.inputLink.trim() ? { inputLinks: [draft.inputLink.trim()] } : {}),
+    ...(draft.resultLink.trim() ? { resultLinks: [draft.resultLink.trim()] } : {}),
+    ...(draft.isPrivate ? { isPrivate: true } : {}),
+    ...(recurrence ? { recurrence } : {}),
+    ...(draft.remindBefore !== "none" ? { remindBefore: draft.remindBefore } : {}),
+    ...(reminding ? { remindUserIds: [draft.remindUserId || draft.picId].filter(Boolean) } : {}),
+    ...(remindAt ? { remindAt } : {}),
+    ...(draft.waiting.userId || draft.waiting.name.trim() || draft.waiting.what.trim() || draft.waiting.followUpDate
+      ? { waiting: waitingInputOf(draft.waiting) }
+      : {}),
+    ...(clients && opts.sourceOfGrowth ? { sourceOfGrowth: opts.sourceOfGrowth } : {}),
+    idempotencyKey: opts.idempotencyKey,
+  };
+}
+
+/** Khoá chống trùng của 1 lần mở form (bấm Lưu 2 lần / mạng chập chờn → 1 việc). Tiền tố "task:" để không đụng khoá của form Client. */
+export function newTaskStudioKey(random: () => string = defaultRandom): string {
+  return `task:${random()}`;
+}
+
+function defaultRandom(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}

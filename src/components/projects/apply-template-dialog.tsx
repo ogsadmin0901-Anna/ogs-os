@@ -562,6 +562,8 @@ export function ApplyTemplateDialog({
   const [startDate, setStartDate] = useState(() => vnToday());
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [submitting, setSubmitting] = useState(false);
+  // Khoá đồng bộ: bấm "Tạo việc" 2 lần liền (trước khi state kịp đổi) chỉ gọi áp mẫu 1 lần (OGS-369 AC8).
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ApplyTemplateResult | null>(null);
   /** Số lần đổi khách — để bỏ danh sách dự án về muộn của lần chọn cũ. */
@@ -728,7 +730,8 @@ export function ApplyTemplateDialog({
   };
 
   const submit = async () => {
-    if (!preview) return;
+    if (!preview || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
     try {
@@ -748,6 +751,7 @@ export function ApplyTemplateDialog({
     } catch (err) {
       setError(actionErrorMessage(err, tr("khongTaoDuocViec")));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
