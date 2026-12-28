@@ -1,6 +1,6 @@
 // OGS-247 — tab "Thông tin & Đầu mối" của màn Khách hàng V6.3 (Mockup Phần 3) + form Thêm đầu mối / Sửa thông tin khách (Anna chốt 24/12).
 // THUẦN — test: clients-info-model.test.ts. Lớp DB: clients-info-server.ts. Thao tác ghi: src/actions/clients-screen.ts.
-//  - Ô chọn khách KHÔNG có "Tất cả": đang chọn Tất cả (từ tab khác) → khách đầu tiên trong phạm vi (pickInfoCustomer).
+//  - OGS-356: bỏ tự chọn khách đầu tiên (pickInfoCustomer) — nay là khối của Client 360; chưa chọn khách → màn "Chọn khách hàng".
 //  - Trạng thái nhãn tự tính (G4): có dự án Status HĐ "Đang thực hiện" → Đang chạy, còn lại → Chuẩn bị.
 //  - Form Sửa thông tin chỉ gồm các ô đang hiện ở tab (Tên khách, Pháp nhân, Mã số thuế, Địa chỉ, Email nhận hóa đơn, Điều khoản thanh toán,
 //    PIC phía OGS); Mã CUS chỉ đọc. Ghi vào các trường khách đang có (không đổi bảng): Địa chỉ → billingAddress.
@@ -15,12 +15,6 @@ export type BrandRunState = "running" | "preparing";
 /** G4: nhãn có ít nhất 1 dự án Status HĐ "Đang thực hiện" → Đang chạy; không thì Chuẩn bị. */
 export function brandRunState(projectStatuses: readonly (string | null)[]): BrandRunState {
   return projectStatuses.some((s) => s === RUNNING_CONTRACT_STATUS) ? "running" : "preparing";
-}
-
-/** Khách hiện ở tab: id trên URL nếu trong phạm vi; không có / Tất cả → khách đầu tiên; id ngoài phạm vi → "forbidden". */
-export function pickInfoCustomer(rows: readonly { id: string }[], requested: string | null): string | null | "forbidden" {
-  if (requested) return rows.some((r) => r.id === requested) ? requested : "forbidden";
-  return rows[0]?.id ?? null;
 }
 
 export interface ClientInfoContact {

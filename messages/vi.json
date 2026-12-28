@@ -8303,6 +8303,7 @@
           "hanThanhToan": "Hạn thanh toán (ngày)",
           "clientStatus": {
             "PITCHING": "Đang chào dịch vụ",
+            "NEGOTIATING": "Đang đàm phán HĐ",
             "ACTIVE": "Đang hoạt động",
             "PAUSED": "Tạm hoãn",
             "INACTIVE": "Ngưng hoạt động",
@@ -13930,16 +13931,42 @@
       }
     },
     "clients": {
-      "screen": {
+      "studio": {
+        "eyebrow": "CLIENT MANAGEMENT",
+        "tieuDe": "Khách hàng",
+        "tieuDeNhan": "Studio",
+        "moTa": "Toàn bộ vòng đời khách hàng · Một nguồn dữ liệu duy nhất",
+        "phamVi": "PHẠM VI KHÁCH HÀNG",
+        "tatCaKhachHang": "Tất cả khách hàng",
+        "toanBoKhachHang": "Toàn bộ khách hàng",
+        "apDungMoiTab": "Áp dụng cho tất cả các tab",
+        "giuKhachKhiDoiTab": "Giữ nguyên khách đang chọn khi chuyển tab",
+        "boLoc": "Bỏ lọc",
         "cacTab": "Các tab Khách hàng",
-        "tatCaKhachHang": "Tất cả khách hàng ({n})",
-        "khachHang": "Khách hàng",
+        "cacTabDuoi": "Các tab Khách hàng (thanh dưới)",
+        "cheDoXem": "Chế độ xem",
         "tab": {
           "list": "Danh sách",
-          "status": "Tình trạng",
-          "overview": "Tổng quan",
-          "info": "Thông tin & Đầu mối",
+          "client": "Client 360",
           "links": "Working link",
+          "work": "Công việc"
+        },
+        "action": {
+          "createClient": "＋ Tạo khách",
+          "addContact": "＋ Đầu mối",
+          "addLink": "＋ Thêm link",
+          "createTask": "＋ Tạo việc"
+        },
+        "chonKhachTruoc": "Chọn khách hàng cụ thể trước",
+        "chonKhach": "Chọn khách hàng",
+        "chonKhachGoiY": "Chọn 1 khách ở ô Phạm vi khách hàng phía trên để xem Client 360.",
+        "veDanhSach": "Về danh sách",
+        "khongCoKhach": "Chưa có khách hàng nào trong phạm vi của bạn.",
+        "listView": {
+          "table": "List",
+          "kanban": "Kanban"
+        },
+        "workView": {
           "catalog": "Danh mục việc",
           "commerce": "Vận hành thương mại"
         }
@@ -13990,7 +14017,6 @@
         "huy": "Hủy",
         "xuatFile": "Xuất file",
         "bangKhachHang": "Bảng khách hàng",
-        "moNhanHangCua": "Mở nhãn hàng của {name}",
         "dangXemTatCa": "Đang xem: tất cả khách hàng ({n})",
         "dangXemCuaToi": "Đang xem: khách của {name} ({n})",
         "khongCoNutTaoXoa": ". Không có nút tạo hoặc xóa.",
@@ -14003,7 +14029,8 @@
         "thaoTacDaChon": "Thao tác với khách đã chọn",
         "daChon": "Đã chọn {n} khách",
         "boChon": "Bỏ chọn",
-        "xoaDaChon": "Xoá {n} khách"
+        "xoaDaChon": "Xoá {n} khách",
+        "moHoSoKhach": "Mở hồ sơ khách {name}"
       },
       "statusBoard": {
         "khachHang": "Khách hàng",
@@ -15141,6 +15168,7 @@
     },
     "clientStatus": {
       "PITCHING": "Đang chào dịch vụ",
+      "NEGOTIATING": "Đang đàm phán HĐ",
       "ACTIVE": "Đang hoạt động",
       "PAUSED": "Tạm hoãn",
       "INACTIVE": "Ngưng hoạt động",
@@ -17053,7 +17081,7 @@
     "thoiDiemKhongHopLe": "Thời điểm không hợp lệ",
     "chiCeoHoacAdminGanNhom": "Chỉ CEO hoặc Quản trị viên được gắn nhóm phụ trách cho khách",
     "nhomPhuTrachKhongTonTai": "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
-    "trangThaiKhachKhongHopLe": "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+    "trangThaiKhachKhongHopLe": "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
     "nhapLyDoHuyKhiChuyenKhach": "Nhập lý do hủy khi chuyển khách sang Đã hủy",
     "lyDoHuyToiDa": "Lý do hủy tối đa 500 ký tự",
     "lyDoHuyKhongHopLe": "Lý do hủy không hợp lệ",

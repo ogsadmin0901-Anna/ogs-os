@@ -84,7 +84,7 @@ export function CreateBrandForm({
       try {
         const created = await createBrandFromScreen(spaceId, { customerId, name, industryId, channels, picId, logoUrl: logo?.url ?? null });
         toast.success(t("daThem", { name: created.name }));
-        router.push(clientsTabHref(spaceId, "overview", created.customerId));
+        router.push(clientsTabHref(spaceId, "client", created.customerId));
         router.refresh();
       } catch (err) {
         toast.error(actionErrorMessage(err, t("khongLuuDuoc")));

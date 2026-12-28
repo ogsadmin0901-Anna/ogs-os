@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { ScreenEmpty } from "@/components/screen-state";
-import { CustomerPicker } from "@/components/clients/customer-picker";
+import { useClientsMainAction } from "@/components/clients/clients-nav";
 import { ClientTag, ClientsCard, ClientsTable, FillerTag, type ClientsColumn } from "@/components/clients/clients-ui";
 import { Field, FORM_INPUT, ReadOnlyField } from "@/components/clients/clients-form-ui";
 import { addClientContactFromScreen, updateClientInfoFromScreen } from "@/actions/clients-screen";
@@ -22,30 +22,41 @@ import { cn } from "@/lib/utils";
 // Tab "Thông tin & Đầu mối" (OGS-247, Mockup Phần 3 + Anna chốt 24/12): ô chọn Khách hàng (không có "Tất cả"), thẻ Thông tin pháp lý & thanh
 // toán (7 dòng), thẻ Nhãn hàng của khách, thẻ Đầu mối liên hệ. Nút "+ Thêm đầu mối" và "Sửa thông tin" chỉ CEO và Commercial Manager (máy chủ
 // kiểm lại). Form chỉ gồm các ô đang hiện ở tab; Mã CUS chỉ đọc. Không có tiền ở tab này.
+// OGS-356: nay là khối "Thông tin & pháp lý" + Đầu mối của Client 360 (1 khách đã chọn ở ô Phạm vi khách hàng của khung). Nút "+ Thêm đầu mối"
+// chuyển lên nút chính đầu màn ("＋ Đầu mối" — mở hộp qua useClientsMainAction); ?section=info (link cũ ?tab=info) cuộn tới khối này.
+
+const NOOP = () => {};
 
 const BUTTON_GHOST =
   "inline-flex h-9 items-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page";
 
 export function ClientsInfoTab({
   spaceId,
-  customers,
   info,
   canManage,
   people,
+  focus = false,
 }: {
   spaceId: string;
-  customers: readonly { id: string; name: string; code: string | null }[];
   info: ClientInfo | null;
   canManage: boolean;
   /** Người chọn được ở ô PIC phía OGS (form Sửa thông tin) — chỉ gửi khi canManage. */
   people: readonly { id: string; name: string }[];
+  /** ?section=info: cuộn tới khối này khi mở. */
+  focus?: boolean;
 }) {
   const t = useTranslations("components.clients.info");
   const tCreate = useTranslations("components.clients.create");
   const tChannel = useTranslations("common.brandChannel");
   const [dialog, setDialog] = useState<"contact" | "edit" | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const openContact = useCallback(() => setDialog("contact"), []);
+  useClientsMainAction("addContact", canManage && info ? openContact : NOOP);
+  useEffect(() => {
+    if (focus) rootRef.current?.scrollIntoView({ block: "start" });
+  }, [focus]);
 
-  if (customers.length === 0 || !info) return <ScreenEmpty title={t("khongCoKhach")} />;
+  if (!info) return <ScreenEmpty title={t("khongCoKhach")} />;
 
   const label = info.code ? `${info.name} · ${info.code}` : info.name;
   const dash = <span className="text-os-muted">—</span>;
@@ -170,13 +181,9 @@ export function ClientsInfoTab({
   ];
 
   return (
-    <div className="space-y-[var(--os-block-gap)]">
+    <div ref={rootRef} id="client-info" className="scroll-mt-4 space-y-[var(--os-block-gap)]">
       {canManage && (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setDialog("contact")} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}>
-            <Plus size={14} aria-hidden />
-            {t("themDauMoi")}
-          </button>
           <button type="button" onClick={() => setDialog("edit")} className={BUTTON_GHOST}>
             <Pencil size={14} aria-hidden />
             {t("suaThongTin")}
@@ -184,7 +191,6 @@ export function ClientsInfoTab({
         </div>
       )}
 
-      <CustomerPicker spaceId={spaceId} tab="info" customers={customers} value={info.id} allowAll={false} />
 
       {isInfoEmpty(info) && (
         <p data-screen-state="empty" className="rounded-lg bg-os-page px-3 py-2 text-[13px] text-os-muted">
