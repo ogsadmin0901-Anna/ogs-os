@@ -32,6 +32,7 @@ import type { Translate } from "@/i18n/translate";
 import { CLIENT_KEY, spaceColor, type MyWorkSpaceRow } from "@/lib/my-work-space-model";
 import { PRIORITY_LABEL } from "./my-work-format";
 import { SpaceDot, useSpaceLabel } from "./my-work-spaces";
+import { MT_BUTTON, MT_SEG, mtSegButton } from "./work-v3-style";
 
 // OGS-173 — các khối của kế hoạch Ngày / Tuần / Tháng (tab "Việc của tôi"): thanh chế độ + khoảng trước / sau · 4 ô lọc Tất cả / Chưa
 // xong / Hoàn thành / Quá hạn (có số) · lọc ưu tiên P0–P2 + Không gian · thanh tiến độ · lưới Tuần (7 cột T2 → CN) · lịch Tháng (ô:
@@ -140,7 +141,8 @@ export function PeriodToggle({ value, onChange, disabled = false }: { value: Pla
     requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-plan-view="${next}"]`)?.focus());
   };
   return (
-    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5" data-period-toggle>
+    // OGS-364: kiểu .seg của mockup My Task Studio.
+    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className={MT_SEG} data-period-toggle>
       {views.map((option) => {
         const selected = option === value;
         return (
@@ -153,9 +155,7 @@ export function PeriodToggle({ value, onChange, disabled = false }: { value: Pla
             data-plan-view={option}
             disabled={disabled && !selected}
             onClick={() => !selected && onChange(option)}
-            className={`inline-flex h-8 items-center justify-center rounded-md px-3.5 text-[13px] font-semibold transition-colors disabled:opacity-60 ${FOCUS_RING} ${
-              selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
-            }`}
+            className={mtSegButton(selected)}
           >
             {labels[option]}
           </button>
@@ -191,6 +191,33 @@ export function PlanStepper({
   const steps = STEP_LABEL(t)[view];
   const isCurrent = planRange(view, anchor).start === planRange(view, today).start;
   const stepButton = `inline-flex ${compact ? "h-11 w-11" : "h-8 w-8"} items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 ${FOCUS_RING}`;
+  if (alwaysToday) {
+    // OGS-364 — .datebar của mockup My Task Studio: ‹ · khoảng ngày (đậm 14px) · › · Hôm nay; nút 6px 9px.
+    const dateButton = `${MT_BUTTON} px-[9px] py-[6px]`;
+    return (
+      <div className="flex min-w-0 items-center gap-1.5" data-plan-datebar>
+        <button type="button" aria-label={steps.prev} title={steps.prev} disabled={disabled} onClick={() => onStep(-1)} className={dateButton} data-plan-prev>
+          <ChevronLeft size={16} aria-hidden />
+        </button>
+        <strong
+          className="mx-[5px] min-w-0 truncate text-[14px] font-bold tabular-nums text-[#17241c]"
+          aria-live="polite"
+          title={planRangeTitle(view, anchor, locale)}
+          data-plan-title
+        >
+          {/* V3: tiêu đề số ngắn (mockup "01/12 – 31/12 / 2026"), tên đầy đủ ở tooltip. */}
+          {planRangeShortTitle(view, anchor)}
+        </strong>
+        <button type="button" aria-label={steps.next} title={steps.next} disabled={disabled} onClick={() => onStep(1)} className={dateButton} data-plan-next>
+          <ChevronRight size={16} aria-hidden />
+        </button>
+        {/* Đang ở kỳ chứa hôm nay → nút mờ, không bấm được. */}
+        <button type="button" onClick={onToday} disabled={disabled || isCurrent} className={dateButton} data-plan-today>
+          {t("homNay")}
+        </button>
+      </div>
+    );
+  }
   return (
     <div className={`flex min-w-0 items-center gap-1.5 ${compact ? "w-full" : ""}`}>
       <button type="button" aria-label={steps.prev} title={steps.prev} disabled={disabled} onClick={() => onStep(-1)} className={stepButton} data-plan-prev>
@@ -200,23 +227,22 @@ export function PlanStepper({
         <ChevronRight size={16} aria-hidden />
       </button>
       <p
-        className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${alwaysToday ? "tabular-nums" : ""} ${compact ? "flex-1" : ""}`}
+        className={`min-w-0 truncate px-1 text-[14px] font-semibold text-slate-800 ${compact ? "flex-1" : ""}`}
         aria-live="polite"
         title={planRangeTitle(view, anchor, locale)}
         data-plan-title
       >
-        {/* V3: tiêu đề số ngắn (mockup "01/12 – 31/12 / 2026"), tên đầy đủ ở tooltip. */}
-        {alwaysToday ? planRangeShortTitle(view, anchor) : planRangeTitle(view, anchor, locale)}
+        {planRangeTitle(view, anchor, locale)}
       </p>
-      {(alwaysToday || !isCurrent) && (
+      {!isCurrent && (
         <button
           type="button"
           onClick={onToday}
-          disabled={disabled || (alwaysToday && isCurrent)}
+          disabled={disabled}
           className={`inline-flex ${compact ? "h-11" : "h-8"} shrink-0 items-center rounded-lg border border-slate-200 bg-white px-3 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-white ${FOCUS_RING}`}
           data-plan-today
         >
-          {alwaysToday || view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}
+          {view === "day" ? t("homNay") : view === "week" ? t("tuanNay") : t("thangNay")}
         </button>
       )}
     </div>

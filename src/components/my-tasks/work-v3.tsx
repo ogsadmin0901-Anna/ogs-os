@@ -14,13 +14,13 @@ import { V3_CARDS, V3_MODES, v3BrandCell, type V3Block, type V3Card, type V3Card
 import { clientColor, ddmm, spaceColor } from "@/lib/my-work-space-model";
 import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 import { CustomSelect } from "@/components/custom-select";
-import { OS_TAB_BAR_CLASS, osTabClass } from "@/components/os/os-ui";
 import { useAppLocale } from "@/components/i18n/use-format";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { STATUS_LABEL, PRIORITY_LABEL, deadlineHint } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
 import { TaskTick } from "./my-task-tick";
 import { useSpaceLabel } from "./my-work-spaces";
+import { MT_BUTTON_PRIMARY, MT_FOCUS, MT_GAVATAR, MT_SEG, mtSegButton } from "./work-v3-style";
 
 // OGS-318 — các khối của trang Công việc V3 (máy tính): 2 tab Công việc · Hộp xử lý (+ nút Việc mới) · 4 thẻ số bấm để lọc · hàng công cụ
 // (ô tìm, Nhóm theo, nút Bộ lọc, Danh sách / Lịch) · tiến độ kỳ · bảng 1 dòng / việc đúng 7 cột (OGS-364: mọi phạm vi, mọi kiểu nhóm) · thẻ
@@ -28,6 +28,8 @@ import { useSpaceLabel } from "./my-work-spaces";
 // việc. Luật dữ liệu: src/lib/my-work-v3-model.ts.
 // OGS-345: ô Brand = "Nhãn · Khách" (khối mang tên khách: chỉ Nhãn) · khối Khách hàng: việc con lẻ có chữ nhỏ "thuộc <việc cha>" cạnh tên.
 // OGS-349: nút chế độ có thêm Kanban (bảng 5 cột: work-v3-kanban.tsx).
+// OGS-364: màu, bo góc, cỡ chữ, khoảng cách theo CSS mockup My Task Studio (số đo: work-v3-style.ts) — đầu trang (.hero), tab (.tabs),
+// thẻ số (.stat), thanh tìm (.listtop), tiến độ (.progress), bảng (.listScroll / .compactTable / .compactRow / .group-head).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
 
@@ -35,17 +37,33 @@ export type WorkPageSection = "tasks" | "inbox";
 
 // ---------- Tab + nút Việc mới ----------
 
+/**
+ * OGS-364 — .hero của mockup: trái là dòng mô tả trang (tiêu đề "Công việc" do khung OS in — OGS-231), phải là nút "＋ Việc mới"
+ * (button.primary), canh đáy.
+ */
+export function WorkHero({ intro, onCreate }: { intro?: ReactNode; onCreate: () => void }) {
+  const t = useTranslations("components.myTasks.workV3");
+  return (
+    <div className="mb-[23px] flex min-w-0 items-end justify-between gap-[18px]" data-work-hero>
+      <div className="min-w-0 text-[15px] text-[#657168]">{intro}</div>
+      <button type="button" onClick={onCreate} aria-haspopup="dialog" className={MT_BUTTON_PRIMARY} data-work-create>
+        <Plus size={16} strokeWidth={2.5} aria-hidden />
+        {t("viecMoi")}
+      </button>
+    </div>
+  );
+}
+
+/** OGS-364 — .tabs của mockup: nút nền trong, tab đang chọn nền xanh đậm chữ trắng; số Hộp xử lý trong ô .counter. */
 export function WorkPageTabs({
   value,
   onChange,
   inboxCount,
-  onCreate,
 }: {
   value: WorkPageSection;
   onChange: (value: WorkPageSection) => void;
   /** null = đang tải. */
   inboxCount: number | null;
-  onCreate: () => void;
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tabs: WorkPageSection[] = ["tasks", "inbox"];
@@ -58,61 +76,60 @@ export function WorkPageTabs({
     requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-work-tab="${next}"]`)?.focus());
   };
   return (
-    <div className="flex min-w-0 items-end justify-between gap-3" data-work-tabs-row>
-      <div role="tablist" aria-label={t("tabsAria")} onKeyDown={onKeyDown} className={cn(OS_TAB_BAR_CLASS, "inline-flex")}>
-        {tabs.map((tab) => {
-          const active = tab === value;
-          return (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              tabIndex={active ? 0 : -1}
-              data-work-tab={tab}
-              onClick={() => !active && onChange(tab)}
-              className={cn(osTabClass(active), "min-h-10")}
-            >
-              {tab === "tasks" ? t("tabCongViec") : t("tabHopXuLy")}
-              {tab === "inbox" && (
-                <span
-                  className={cn(
-                    "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums",
-                    inboxCount ? "bg-os-primary text-white" : "bg-slate-100 text-slate-500",
-                  )}
-                  data-work-inbox-count
-                >
-                  {inboxCount ?? "…"}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      <button
-        type="button"
-        onClick={onCreate}
-        aria-haspopup="dialog"
-        className={cn(
-          "mb-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-os-primary px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-os-primary-hover",
-          FOCUS_RING,
-        )}
-        data-work-create
-      >
-        <Plus size={15} aria-hidden />
-        {t("viecMoi")}
-      </button>
+    <div
+      role="tablist"
+      aria-label={t("tabsAria")}
+      onKeyDown={onKeyDown}
+      className="mb-[18px] flex min-w-0 gap-[9px] border-b border-[#e3e9e1] pb-[13px]"
+      data-work-tabs-row
+    >
+      {tabs.map((tab) => {
+        const active = tab === value;
+        return (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            data-work-tab={tab}
+            onClick={() => !active && onChange(tab)}
+            className={cn(
+              "inline-flex shrink-0 items-center whitespace-nowrap rounded-[9px] border-0 px-4 py-3 text-[15px] leading-[1.45] transition-colors",
+              MT_FOCUS,
+              active ? "bg-[#163524] font-bold text-white" : "bg-transparent font-[640] text-[#657168] hover:text-[#17241c]",
+            )}
+          >
+            <span aria-hidden className="mr-1">
+              {tab === "tasks" ? "▤" : "▣"}
+            </span>
+            {tab === "tasks" ? t("tabCongViec") : t("tabHopXuLy")}
+            {tab === "inbox" && (
+              <span
+                className={cn(
+                  "ml-[7px] inline-block min-w-6 rounded-[20px] px-1.5 py-px text-center text-[12px] tabular-nums",
+                  active ? "bg-[#ffffff30] text-white" : "bg-[#dbe8da] text-[#23623d]",
+                )}
+                data-work-inbox-count
+              >
+                {inboxCount ?? "…"}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
 // ---------- 4 thẻ số ----------
 
+/** .stat b + .stat.red / .amber / .green */
 const CARD_TONE: Record<V3Card, string> = {
-  open: "text-slate-900",
-  overdue: "text-red-600",
-  waiting: "text-amber-600",
-  done: "text-emerald-600",
+  open: "text-[#17241c]",
+  overdue: "text-[#b94643]",
+  waiting: "text-[#a46b16]",
+  done: "text-[#23623d]",
 };
 
 export function WorkCards({
@@ -128,7 +145,7 @@ export function WorkCards({
 }) {
   const t = useTranslations("components.myTasks.workV3");
   return (
-    <div role="group" aria-label={t("cardsAria")} className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-work-cards>
+    <div role="group" aria-label={t("cardsAria")} className="my-[13px] grid grid-cols-2 gap-[10px] min-[851px]:grid-cols-4" data-work-cards>
       {V3_CARDS.map((card) => {
         const active = card === value;
         return (
@@ -139,17 +156,18 @@ export function WorkCards({
             title={active ? t("boLocThe") : undefined}
             onClick={() => onChange(active ? "all" : card)}
             data-work-card={card}
+            // .stat (+ .active = button.active + .stat.active của mockup: viền #a7c1ad, viền trong #4a805a, nền #f7fbf6, chữ đậm).
             className={cn(
-              "flex min-w-0 flex-col rounded-xl border bg-white px-4 py-3 text-left transition-colors",
-              FOCUS_RING,
-              active ? "border-os-primary ring-2 ring-os-primary/20" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50",
+              "relative flex min-w-0 flex-col overflow-hidden whitespace-normal rounded-[12px] border bg-white p-[14px] text-left leading-[1.45] text-[#17241c] transition-colors",
+              MT_FOCUS,
+              active ? "border-[#a7c1ad] bg-[#f7fbf6] font-bold shadow-[inset_0_0_0_1px_#4a805a]" : "border-[#e3e9e1] hover:border-[#a6b9a7]",
             )}
           >
-            <span className="text-[12px] font-semibold text-slate-600">{t(`card.${card}`)}</span>
-            <span className={cn("mt-0.5 text-[24px] font-semibold leading-tight tabular-nums", CARD_TONE[card])} data-work-card-count={card}>
+            <span className="block text-[13px] text-[#657168]">{t(`card.${card}`)}</span>
+            <b className={cn("mt-[7px] block text-[27px] font-bold leading-[1.1] tabular-nums", CARD_TONE[card])} data-work-card-count={card}>
               {load === "loading" ? (
                 <>
-                  <span className="inline-block h-6 w-8 animate-pulse rounded bg-slate-100 align-middle" aria-hidden />
+                  <span className="inline-block h-[30px] w-8 animate-pulse rounded bg-[#eef1ed] align-middle" aria-hidden />
                   <span className="sr-only">{t("dangTai")}</span>
                 </>
               ) : load === "error" ? (
@@ -157,8 +175,8 @@ export function WorkCards({
               ) : (
                 counts[card]
               )}
-            </span>
-            <span className="mt-0.5 truncate text-[12px] text-slate-500">{t(`cardHint.${card}`)}</span>
+            </b>
+            <small className="mt-[5px] block text-[11px] text-[#657168]">{t(`cardHint.${card}`)}</small>
           </button>
         );
       })}
@@ -171,8 +189,9 @@ export function WorkCards({
 export function WorkSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const t = useTranslations("components.myTasks.workV3");
   return (
-    <div className="relative w-[280px] min-w-0 max-w-full" data-work-search>
-      <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+    // .listtop .search: giãn hết phần còn lại, tối thiểu 160px; ô nhập nền #f8faf7, viền --line, bo 9px.
+    <div className="relative min-w-[160px] flex-1" data-work-search>
+      <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#657168]" />
       <input
         type="search"
         value={value}
@@ -181,8 +200,8 @@ export function WorkSearch({ value, onChange }: { value: string; onChange: (valu
         aria-label={t("timViecAria")}
         maxLength={100}
         className={cn(
-          "h-9 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-8 pr-9 text-[13px] text-slate-800 placeholder:text-slate-400 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
-          FOCUS_RING,
+          "w-full appearance-none rounded-[9px] border border-[#e3e9e1] bg-[#f8faf7] py-[9px] pl-[34px] pr-9 text-[15px] leading-[1.45] text-[#17241c] placeholder:text-[#8a958c] [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
+          MT_FOCUS,
         )}
       />
       {value && (
@@ -191,7 +210,7 @@ export function WorkSearch({ value, onChange }: { value: string; onChange: (valu
           onClick={() => onChange("")}
           aria-label={t("xoaTuKhoa")}
           title={t("xoaTuKhoa")}
-          className={cn("absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:text-slate-700", FOCUS_RING)}
+          className={cn("absolute right-1 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[#657168] hover:text-[#17241c]", MT_FOCUS)}
         >
           <X size={14} aria-hidden />
         </button>
@@ -219,7 +238,7 @@ export function GroupBySelect({
   const current: MyWorkGroupBy | "workload" = workload?.active ? "workload" : value;
   const options = keys.map((g) => ({ value: g, label: tBlocks(`kieu.${g}`) }));
   return (
-    <div className="w-[190px] min-w-0" data-work-group-by={current}>
+    <div className="min-w-0 shrink-0" data-work-group-by={current}>
       <CustomSelect
         value={current}
         onChange={(v) => {
@@ -236,11 +255,15 @@ export function GroupBySelect({
         aria-label={tBlocks("nhomTheo")}
         triggerContent={
           <>
-            <span className="min-w-0 flex-1 truncate text-left">{t("nhomTheoValue", { name: tBlocks(`kieu.${current}`) })}</span>
-            <ChevronDown size={14} aria-hidden className="shrink-0 text-slate-400" />
+            <span className="min-w-0 truncate text-left">{t("nhomTheoValue", { name: tBlocks(`kieu.${current}`) })}</span>
+            <ChevronDown size={14} aria-hidden className="shrink-0 text-[#657168]" />
           </>
         }
-        triggerClassName="flex h-8 w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40"
+        // .listtop select: 8px 11px, viền --line, bo 9px, nền trắng, chữ --ink.
+        triggerClassName={cn(
+          "inline-flex max-w-[240px] items-center gap-1.5 rounded-[9px] border border-[#e3e9e1] bg-white px-[11px] py-2 text-[15px] leading-[1.45] text-[#17241c] transition-colors hover:border-[#a6b9a7]",
+          MT_FOCUS,
+        )}
       />
     </div>
   );
@@ -258,7 +281,7 @@ export function WorkModeSwitch({ value, onChange }: { value: V3Mode; onChange: (
     requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-work-mode="${next}"]`)?.focus());
   };
   return (
-    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className={MT_SEG}>
       {V3_MODES.map((mode) => {
         const selected = mode === value;
         return (
@@ -270,11 +293,7 @@ export function WorkModeSwitch({ value, onChange }: { value: V3Mode; onChange: (
             tabIndex={selected ? 0 : -1}
             data-work-mode={mode}
             onClick={() => !selected && onChange(mode)}
-            className={cn(
-              "inline-flex h-8 items-center rounded-md px-3 text-[13px] font-semibold transition-colors",
-              FOCUS_RING,
-              selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
-            )}
+            className={mtSegButton(selected)}
           >
             {t(`mode.${mode}`)}
           </button>
@@ -291,19 +310,20 @@ export function WorkProgress({ view, progress, load }: { view: PlanView; progres
   if (load !== "ready") return null;
   const label = t(`tienDo.${view}`);
   return (
-    <div className="flex items-center gap-3" data-work-progress>
-      <span className="shrink-0 text-[12px] font-semibold text-slate-600">{label}</span>
+    // .progress + .bar của mockup.
+    <div className="flex items-center gap-3 border-b border-[#e3e9e1] px-4 py-[13px] text-[13px] text-[#657168]" data-work-progress>
+      <span className="shrink-0">{label}</span>
       <div
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={progress.total}
         aria-valuenow={progress.done}
-        className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-100"
+        className="h-[7px] min-w-0 flex-1 overflow-hidden rounded-[6px] bg-[#e8eee7]"
       >
-        <div className="h-full rounded-full bg-os-primary transition-[width]" style={{ width: `${progress.percent}%` }} />
+        <div className="h-full rounded-[6px] bg-[#50986b] transition-[width] duration-200" style={{ width: `${progress.percent}%` }} />
       </div>
-      <span className="shrink-0 text-[12px] tabular-nums text-slate-600">{t("tienDoValue", { done: progress.done, total: progress.total, percent: progress.percent })}</span>
+      <strong className="shrink-0 font-bold tabular-nums">{t("tienDoValue", { done: progress.done, total: progress.total, percent: progress.percent })}</strong>
     </div>
   );
 }
@@ -329,27 +349,27 @@ export function PrincipleCard() {
  * 7 cột cố định ở mọi phạm vi / kiểu nhóm (OGS-364 — mockup My Task Studio, bỏ cột PIC thêm): ô tick · Tên việc · Brand · Status ·
  * Ưu tiên · Deadline · Mã task (cuối).
  */
-const GRID_7 = "grid grid-cols-[28px_minmax(160px,1fr)_110px_104px_56px_84px_88px] items-center gap-x-2";
-/**
- * Bề rộng tối thiểu = tổng cột + khoảng cách + lề (px-3) — hẹp hơn thì cuộn ngang trong khung bảng (không mất cột).
- * 630 + 6×8 + 24 = 702px → vừa khung nội dung ở màn 1280px (≈728px).
- */
-const TABLE_MIN = "min-w-[702px]";
+// .compactTable --columns + .tableHead / .compactRow (gap 9px) của mockup.
+const GRID_7 = "grid grid-cols-[30px_minmax(190px,1.8fr)_minmax(90px,.8fr)_105px_83px_77px_108px] items-center gap-[9px]";
+/** .compactTable min-width — hẹp hơn thì cuộn ngang trong khung .listScroll (không mất cột). */
+const TABLE_MIN = "min-w-[760px]";
 
+/** .badge (+ .wait vàng, .ai tím của mockup; Hoàn thành nền --soft chữ --green). */
 const STATUS_TONE: Record<WorkItemStatus, string> = {
-  TODO: "bg-slate-100 text-slate-700",
-  IN_PROGRESS: "bg-blue-50 text-blue-700",
-  BLOCKED: "bg-amber-50 text-amber-800",
-  IN_REVIEW: "bg-violet-50 text-violet-700",
-  DONE: "bg-emerald-50 text-emerald-700",
-  CANCELLED: "bg-slate-50 text-slate-500",
+  TODO: "bg-[#eef1ed] text-[#566358]",
+  IN_PROGRESS: "bg-[#eef1ed] text-[#566358]",
+  BLOCKED: "bg-[#fff1d7] text-[#9b680e]",
+  IN_REVIEW: "bg-[#eee8fb] text-[#7652b5]",
+  DONE: "bg-[#e8f1e8] text-[#23623d]",
+  CANCELLED: "bg-[#eef1ed] text-[#566358]",
 };
 
-const PRIORITY_META: Record<Priority, { code: string; dot: string }> = {
-  CRITICAL: { code: "P0", dot: "bg-red-500" },
-  HIGH: { code: "P1", dot: "bg-amber-400" },
-  MEDIUM: { code: "P2", dot: "bg-slate-400" },
-  LOW: { code: "P3", dot: "bg-slate-200" },
+/** .priorityCell P0 / P1 / P2 (chấm 7px). P3 dùng màu mặc định của mockup. */
+const PRIORITY_META: Record<Priority, { code: string; text: string; dot: string }> = {
+  CRITICAL: { code: "P0", text: "text-[#a73337]", dot: "bg-[#bf4145]" },
+  HIGH: { code: "P1", text: "text-[#a46b16]", dot: "bg-[#d1a245]" },
+  MEDIUM: { code: "P2", text: "text-[#576758]", dot: "bg-[#91a294]" },
+  LOW: { code: "P3", text: "text-[#576758]", dot: "bg-[#c6d0c7]" },
 };
 
 const NEUTRAL = "#94A3B8";
@@ -382,7 +402,8 @@ function useBlockHead(): (block: V3Block<MyWorkEntry>) => { name: string; avatar
         return { name: spaceLabel({ key, workspace, customer: null }), avatar: null, color: spaceColor(key) };
       }
       case "noDate":
-        return { name: t("chuaCoNgay"), avatar: getInitials(t("chuaCoNgay")), color: NEUTRAL };
+        // OGS-364: nhóm việc không hạn tên «Chưa có hạn» (cách gom giữ nguyên — my-work-v3-model.ts).
+        return { name: t("chuaCoHan"), avatar: getInitials(t("chuaCoHan")), color: NEUTRAL };
       case "all":
         return { name: t("tatCaViec"), avatar: null, color: NEUTRAL };
       case "area":
@@ -395,7 +416,7 @@ function useBlockHead(): (block: V3Block<MyWorkEntry>) => { name: string; avatar
 function HeaderRow() {
   const t = useTranslations("components.myTasks.workV3");
   return (
-    <div role="row" className={cn(GRID_7, "h-9 border-b border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500")}>
+    <div role="row" className={cn(GRID_7, "border-b border-[#e3e9e1] bg-white px-[9px] pb-2 pt-3 text-[12px] font-[720] leading-[1.2] text-[#58665a]")}>
       {/* Ô tiêu đề phải nằm trong lưới (không sr-only chính ô) — chỉ ẩn chữ, nếu không các tiêu đề sau dồn lệch 1 cột. */}
       <span role="columnheader">
         <span className="sr-only">{t("col.tick")}</span>
@@ -441,14 +462,15 @@ function TaskRow({
   const brandCell = v3BrandCell(entry, hideCustomer);
   const parentTitle = parentNote && entry.kind === "subtask" ? entry.parent.title : null;
   const priority = PRIORITY_META[entry.priority];
-  const dash = <span className="text-slate-300">—</span>;
+  const dash = <span className="text-[#b5beb6]">—</span>;
   const open = () => onOpen(entry);
   return (
+    // .compactRow: cao tối thiểu 40px, 7px 9px, viền dưới #edf0ec, chữ 13px; rê chuột nền #f7faf6.
     <div
       role="row"
       data-work-row={entry.kind}
       data-task-id={entry.id}
-      className={cn(GRID_7, "h-11 border-b border-slate-100 px-3 text-[13px] transition-colors last:border-b-0 hover:bg-slate-50", active && "bg-os-soft")}
+      className={cn(GRID_7, "min-h-10 border-b border-[#edf0ec] px-[9px] py-[7px] text-[13px] transition-colors hover:bg-[#f7faf6]", active && "bg-[#e8f1e8] hover:bg-[#e8f1e8]")}
     >
       <span role="cell" className="flex items-center">
         <TaskTick entry={entry} handlers={complete?.(entry)} />
@@ -459,24 +481,28 @@ function TaskRow({
           onClick={open}
           aria-haspopup="dialog"
           title={entry.title}
-          className={cn("block min-w-0 max-w-full truncate rounded text-left font-medium", FOCUS_RING, closed ? "text-slate-400 line-through decoration-slate-300" : "text-slate-800 hover:text-os-primary")}
+          className={cn(
+            "block min-w-0 max-w-full truncate rounded border-0 bg-transparent p-0 text-left text-[13px] font-[650]",
+            MT_FOCUS,
+            closed ? "text-[#8a958c] line-through decoration-[#b5beb6]" : "text-[#17241c] hover:text-[#23623d]",
+          )}
           data-work-row-title
         >
           {entry.title}
         </button>
         {parentTitle && (
-          <span className="min-w-0 max-w-[50%] shrink-0 truncate text-[11px] text-slate-400" title={t("thuocViecCha", { title: parentTitle })} data-work-row-parent>
+          <span className="min-w-0 max-w-[50%] shrink-0 truncate text-[11px] text-[#849084]" title={t("thuocViecCha", { title: parentTitle })} data-work-row-parent>
             {t("thuocViecCha", { title: parentTitle })}
           </span>
         )}
       </span>
-      <span role="cell" className="min-w-0 truncate text-slate-700" title={brandCell.label ?? undefined} data-work-row-brand>
+      <span role="cell" className="min-w-0 truncate font-semibold text-[#415c47]" title={brandCell.label ?? undefined} data-work-row-brand>
         {brandCell.label ? (
           <>
             {brandCell.brand}
-            {brandCell.brand && brandCell.customer && <span className="text-slate-400"> · </span>}
+            {brandCell.brand && brandCell.customer && <span className="text-[#849084]"> · </span>}
             {brandCell.customer && (
-              <span className="text-slate-500" data-work-row-customer>
+              <span className="font-normal text-[#657168]" data-work-row-customer>
                 {brandCell.customer}
               </span>
             )}
@@ -486,17 +512,20 @@ function TaskRow({
         )}
       </span>
       <span role="cell" className="min-w-0">
-        <span className={cn("inline-flex h-6 max-w-full items-center truncate rounded-md px-2 text-[12px] font-medium", STATUS_TONE[entry.status])} data-work-row-status={entry.status}>
+        <span
+          className={cn("inline-block max-w-full truncate whitespace-nowrap rounded-[6px] px-1.5 py-[3px] text-center text-[12px] leading-[1.45]", STATUS_TONE[entry.status])}
+          data-work-row-status={entry.status}
+        >
           {STATUS_LABEL(tFormat)[entry.status]}
         </span>
       </span>
-      <span role="cell" className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700" title={PRIORITY_LABEL(tFormat)[entry.priority]} data-work-row-priority={priority.code}>
-        <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", priority.dot)} />
+      <span role="cell" className={cn("inline-flex items-center gap-[5px] text-[12px] font-[720]", priority.text)} title={PRIORITY_LABEL(tFormat)[entry.priority]} data-work-row-priority={priority.code}>
+        <span aria-hidden className={cn("h-[7px] w-[7px] shrink-0 rounded-full", priority.dot)} />
         {priority.code}
       </span>
       <span
         role="cell"
-        className={cn("whitespace-nowrap text-[12px] tabular-nums", overdue ? "font-semibold text-red-600" : "text-slate-600")}
+        className={cn("whitespace-nowrap font-[640] tabular-nums", overdue ? "text-[#b94643]" : "text-[#17241c]")}
         title={entry.deadline ? deadlineHint(tFormat, entry, today, locale) : undefined}
         data-work-row-deadline={overdue ? "overdue" : undefined}
       >
@@ -513,13 +542,16 @@ function TaskRow({
           dash
         )}
       </span>
-      <span role="cell" className="min-w-0 text-right">
+      <span role="cell" className="min-w-0 justify-self-end text-right">
         {entry.key ? (
           <button
             type="button"
             onClick={open}
             aria-label={t("moViec", { code: entry.key })}
-            className={cn("max-w-full truncate rounded font-mono text-[12px] font-semibold text-slate-500 hover:text-os-primary hover:underline", FOCUS_RING)}
+            className={cn(
+              "max-w-full truncate rounded border-0 bg-transparent p-0 text-right text-[12px] tracking-[.01em] text-[#5e6f62] hover:text-[#23623d] hover:underline",
+              MT_FOCUS,
+            )}
             data-work-row-code
           >
             {entry.key}
@@ -560,7 +592,8 @@ export function WorkTable({
   const headOf = useBlockHead();
   const idPrefix = useId();
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" data-work-table>
+    // .listScroll (cuộn ngang riêng trong khung) › .compactTable.
+    <div className="overflow-x-auto px-[9px] pb-2" data-work-table>
       <div role="table" aria-label={t("bangViec")} className={TABLE_MIN}>
         <div role="rowgroup">
           <HeaderRow />
@@ -595,7 +628,8 @@ export function WorkTable({
           const bodyId = `${idPrefix}-${block.key.replace(/[^A-Za-z0-9_-]/g, "-")}`;
           return (
             <div role="rowgroup" key={block.key} aria-label={head.name} data-work-block={block.key} data-work-block-kind={block.kind}>
-              <div role="row" className="border-b border-slate-200 bg-slate-50/70">
+              {/* .compactTable .group-head: nền #f9faf7, bo 9px, cách trên 8px, 6px 9px; avatar chữ tắt 23px; "N việc hiển thị · M xong". */}
+              <div role="row" className="mt-2">
                 <span role="cell" className="block">
                   <button
                     type="button"
@@ -603,19 +637,26 @@ export function WorkTable({
                     aria-controls={bodyId}
                     onClick={() => onToggle(block.key)}
                     title={open ? tBlocks("thuGon", { name: head.name }) : tBlocks("moRong", { name: head.name })}
-                    className={cn("flex h-11 w-full min-w-0 items-center gap-2 px-3 text-left hover:bg-slate-100", FOCUS_RING)}
+                    className={cn(
+                      "flex w-full min-w-0 items-center gap-[10px] rounded-[9px] border-0 bg-[#f9faf7] px-[9px] py-1.5 text-left text-[15px] leading-[1.45] transition-colors hover:bg-[#f2f5f0]",
+                      MT_FOCUS,
+                    )}
                     data-work-block-toggle
                   >
-                    <ChevronDown size={15} aria-hidden className={cn("shrink-0 text-slate-500 transition-transform", open ? "" : "-rotate-90")} />
-                    {head.avatar ? (
-                      <span aria-hidden className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-os-soft text-[10px] font-bold text-os-primary">
-                        {head.avatar}
-                      </span>
-                    ) : (
-                      <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: head.color }} />
-                    )}
-                    <span className="min-w-0 truncate text-[13px] font-semibold text-slate-800">{head.name}</span>
-                    <span className="ml-auto shrink-0 text-[12px] tabular-nums text-slate-500" data-work-block-count>
+                    <span className="flex min-w-0 items-center gap-2 font-[740] text-[#17241c]">
+                      <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-[#657168] transition-transform", open ? "" : "-rotate-90")} />
+                      {head.avatar ? (
+                        <span aria-hidden className={cn(MT_GAVATAR, "h-[23px] w-[23px]")}>
+                          {head.avatar}
+                        </span>
+                      ) : (
+                        <span aria-hidden className="grid h-[23px] w-[23px] shrink-0 place-items-center">
+                          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: head.color }} />
+                        </span>
+                      )}
+                      <span className="min-w-0 truncate">{head.name}</span>
+                    </span>
+                    <span className="ml-auto shrink-0 text-[12px] tabular-nums text-[#657168]" data-work-block-count>
                       {t("soViecKhoi", { shown: block.rows.length, done: block.done })}
                     </span>
                   </button>

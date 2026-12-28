@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { CalendarX2 } from "lucide-react";
 import { auth } from "@/lib/auth";
@@ -235,7 +235,7 @@ async function TeamWeekTab({ date, today, group }: { date: string; today: string
  * Tab "My Tasks" — phải đăng nhập (requireAuth đọc lại user từ DB, user khoá → chặn). OGS-173: server tải kế hoạch theo URL (?plan=
  * &date=&scope=; phạm vi không được phép → Của tôi); URL chưa ghi gì thì client lấy lựa chọn đã lưu và tải lại qua getMyTasks.
  */
-async function MyTasksTab({ today, params }: { today: string; params: CalendarPageParams }) {
+async function MyTasksTab({ today, params, intro }: { today: string; params: CalendarPageParams; intro?: ReactNode }) {
   const t = await getTranslations("app.dashboard.calendar.page");
   if (!(await auth())?.user) redirect("/login");
   const session = await requireAuth();
@@ -259,7 +259,13 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
   // OGS-179: nút "Chờ tôi duyệt" luôn hiện cho CEO / Quản trị / Manager. OGS-323: người khác thấy nút / chip khi GET /api/v1/approvals/mine
   // có ít nhất 1 dòng (Duyệt mã của mình) — client quyết, không chờ ở server.
   const canApprove = approvalViewerOfSession(session) !== null;
-  if (!data) return <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />;
+  if (!data)
+    return (
+      <div className="space-y-3">
+        {intro}
+        <ScreenErrorRefresh title={t("khongTaiDuocViecCua")} message={t("daCoLoiKhiTai2")} />
+      </div>
+    );
   // OGS-141: Admin / CEO — link "Mở Tất cả việc" ở Toàn công ty; người không phải Admin hệ thống mở việc bằng trang chỉ xem.
   const allWork = viewAll ? { readOnlyOpen: !isSystemAdmin(session) } : null;
   const initialPlan = {
@@ -289,6 +295,7 @@ async function MyTasksTab({ today, params }: { today: string; params: CalendarPa
         const v = params[name as "card" | "mode"];
         return Array.isArray(v) ? v[0] : v;
       })}
+      intro={intro}
     />
   );
 }
@@ -359,10 +366,10 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   // OGS-231: tiêu đề trang do khung chung in (main-content → RouteBanner) — trang không in lại thẻ h1.
   // Việc của tôi: thanh tab Việc của tôi · AI · Lịch do MyTasksView vẽ (Việc ↔ AI đổi tại chỗ).
   if (tasks) {
+    // OGS-364: máy tính — dòng mô tả nằm trong hàng đầu trang của Công việc V3 (cạnh nút Việc mới, theo mockup); điện thoại vẫn ẩn.
     return (
-      <div className="min-w-0 space-y-3">
-        {description}
-        <CalendarTabContent view={view} params={params} today={today} />
+      <div className="min-w-0">
+        <MyTasksTab today={today} params={params} intro={<p data-page-subtitle className="m-0 text-[15px] text-[#657168] max-[900px]:hidden">{VIEW_DESCRIPTION(t).tasks}</p>} />
       </div>
     );
   }

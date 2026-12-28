@@ -6004,7 +6004,7 @@
         "moViec": "Mở việc {code}",
         "soViecKhoi": "{shown} việc hiển thị · {done} xong",
         "thuocViecCha": "thuộc {title}",
-        "chuaCoNgay": "Chưa có ngày",
+        "chuaCoHan": "Chưa có hạn",
         "chuaGanNhan": "Chưa gắn nhãn",
         "khongThuocDuAn": "Không thuộc dự án",
         "tatCaViec": "Tất cả việc",
@@ -6018,6 +6018,8 @@
         },
         "kanban": {
           "aria": "Bảng Kanban",
+          "goiY": "Kéo thả card hoặc chọn trạng thái trên card. Việc cần duyệt không được chuyển thẳng sang Done.",
+          "han": "Hạn {date}",
           "cotAria": "Cột {column} ({hint}) — {count} việc",
           "col": {
             "TODO": "To-do",

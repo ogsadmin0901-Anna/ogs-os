@@ -6004,7 +6004,7 @@
         "moViec": "Open task {code}",
         "soViecKhoi": "{shown} shown · {done} done",
         "thuocViecCha": "in {title}",
-        "chuaCoNgay": "No date",
+        "chuaCoHan": "No deadline",
         "chuaGanNhan": "No brand",
         "khongThuocDuAn": "No project",
         "tatCaViec": "All tasks",
@@ -6018,6 +6018,8 @@
         },
         "kanban": {
           "aria": "Kanban board",
+          "goiY": "Drag a card or pick a status on the card. Tasks that need approval cannot move straight to Done.",
+          "han": "Due {date}",
           "cotAria": "{column} column ({hint}) — {count} tasks",
           "col": {
             "TODO": "To-do",

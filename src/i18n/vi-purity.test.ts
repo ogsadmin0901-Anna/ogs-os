@@ -50,6 +50,8 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.myTasks.workV3.kanban.canDuyet",
   "components.myTasks.workV3.kanban.canDuyetGoiY",
   "serverErrors.kanbanViecCanDuyet",
+  // OGS-364: dòng gợi ý trên Kanban đúng nguyên văn mockup My Task Studio (.kanbanHint) — "card", tên cột "Done".
+  "components.myTasks.workV3.kanban.goiY",
   // OGS-339: tên thẻ KPI / biểu đồ tab CEO Radar đúng nguyên văn người giao + spec PO (28/12) — "Profit Margin", "Staff Cost/Revenue",
   // "Revenue Target vs Actual theo tháng", "Client Mix theo Tier".
   "components.ceo.radar.dash.margin.title",
