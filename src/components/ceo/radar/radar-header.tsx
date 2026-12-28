@@ -1,12 +1,18 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
-import { Pause, Play } from "lucide-react";
+import "./ceo-mockup.css";
+import "./radar-tab2.css";
+import { useCallback, useSyncExternalStore, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Pause, Play, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { CeoPeriodBar } from "@/components/ceo/ceo-period-bar";
 import { RADAR_FX_OFF, RADAR_FX_ON, radarFxKey, radarFxOn } from "@/components/ceo/radar/radar-fx-model";
+import { cn } from "@/lib/utils";
 
-// Đầu màn CEO Radar (OGS-303 — mockup Anna): nhãn nhỏ "KẾ HOẠCH KINH DOANH <năm>", tiêu đề lớn, phụ đề; góc phải radar tròn quét 360°.
-// OGS-339: hiệu ứng nhẹ (quét chậm, mờ) + nút Tắt / Bật hiệu ứng — lựa chọn nhớ theo người xem (radar-fx-model.ts), tải lại trang vẫn giữ.
+// Đầu trang + vòng radar của Tab 2 «CEO Radar». OGS-363 dựng lại theo mockup Anna: đầu trang (.hero — vẽ ngay ngoài Suspense, trang /ceo
+// đặt trong khung `.ceo-mock .ceo-radar`) và vòng .signal trong banner xanh. CSS chung ceo-mockup.css + riêng Tab 2 radar-tab2.css nạp ở đây.
+// OGS-339: hiệu ứng quét nhẹ + nút Tắt / Bật hiệu ứng — lựa chọn nhớ theo người xem (radar-fx-model.ts), tải lại trang vẫn giữ.
 // Người bật "giảm chuyển động" ở máy → radar đứng yên.
 
 /** Sự kiện báo đổi lựa chọn trong cùng tab ("storage" chỉ bắn ở tab khác). */
@@ -51,44 +57,66 @@ export function useRadarFx(userId: string): [boolean, (on: boolean) => void] {
   return [on, set];
 }
 
-export function RadarHeader({ year, userId }: { year: number; userId: string }) {
+/** Đầu trang Tab 2 (.hero, OGS-363): eyebrow, tiêu đề, mô tả; bên phải (.period) = bộ chọn kỳ chung của OS («Kỳ báo cáo») + nút Làm mới. */
+export function RadarHero({ period, today }: { period: string; today: string }) {
+  const t = useTranslations("components.ceo.radar.tab2.hero");
+  return (
+    <section className="cp-hero" data-ceo-radar-hero>
+      <div className="min-w-0">
+        <span className="cp-eyebrow">{t("eyebrow")}</span>
+        <h2 className="cp-title">{t("title")}</h2>
+        <p>{t("desc")}</p>
+      </div>
+      <div className="cp-period">
+        <CeoPeriodBar value={period} today={today} linked label={t("period")} />
+        <RadarRefresh />
+      </div>
+    </section>
+  );
+}
+
+/** «Làm mới»: máy chủ nạp lại số của kỳ đang chọn (không đổi nguồn). */
+function RadarRefresh() {
+  const t = useTranslations("components.ceo.radar.tab2.hero");
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      className="cp-btn"
+      onClick={() => start(() => router.refresh())}
+      disabled={pending}
+      aria-busy={pending || undefined}
+      data-ceo-radar-refresh
+    >
+      <RefreshCw size={14} aria-hidden className={cn(pending && "animate-spin motion-reduce:animate-none")} />
+      {t("refresh")}
+    </button>
+  );
+}
+
+/** Vòng radar của banner (.signal / .sweep) + nút Tắt / Bật hiệu ứng (nhớ theo người xem). Máy bật «giảm chuyển động» → đứng yên. */
+export function RadarSignal({ userId }: { userId: string }) {
   const t = useTranslations("components.ceo.radar.header");
   const [fxOn, setFx] = useRadarFx(userId);
   return (
-    <div className="flex items-start justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c5f27a]">{t("kicker", { year })}</p>
-        <h2 className="mt-1 text-[26px] font-bold leading-tight text-[#f1f8ec] sm:text-[32px]">{t("title")}</h2>
-        <p className="mt-1 text-[14px] text-[#b9cdb9]">{t("subtitle")}</p>
+    <div className="cp-signal-wrap">
+      <div className="cp-signal" aria-hidden data-radar-fx={fxOn ? RADAR_FX_ON : RADAR_FX_OFF}>
+        <div className="cp-sweep" />
+        <i />
+        <i />
+        <strong>OGS</strong>
       </div>
-      <div className="relative h-20 w-20 shrink-0 sm:h-24 sm:w-24" data-radar-fx={fxOn ? RADAR_FX_ON : RADAR_FX_OFF}>
-        <div aria-hidden className="absolute inset-0 overflow-hidden rounded-full border border-[#c5f27a]/40 bg-[#12200f]">
-          <div className="absolute inset-[18%] rounded-full border border-[#c5f27a]/25" />
-          <div className="absolute inset-[36%] rounded-full border border-[#c5f27a]/20" />
-          <div className="absolute left-1/2 top-0 h-full w-px bg-[#c5f27a]/15" />
-          <div className="absolute left-0 top-1/2 h-px w-full bg-[#c5f27a]/15" />
-          {fxOn && (
-            <div
-              className="absolute inset-0 animate-spin rounded-full motion-reduce:animate-none"
-              style={{
-                animationDuration: "6s",
-                background: "conic-gradient(from 0deg, rgba(197,242,122,0.35), rgba(197,242,122,0.06) 22%, transparent 30%)",
-              }}
-            />
-          )}
-          <div className="absolute left-[62%] top-[30%] h-1.5 w-1.5 rounded-full bg-[#c5f27a] shadow-[0_0_6px_#c5f27a]" />
-        </div>
-        <button
-          type="button"
-          onClick={() => setFx(!fxOn)}
-          aria-pressed={!fxOn}
-          aria-label={fxOn ? t("fxOff") : t("fxOn")}
-          title={fxOn ? t("fxOff") : t("fxOn")}
-          className="absolute -bottom-1 -right-1 flex h-9 w-9 items-center justify-center rounded-full border border-[#3d5a44] bg-[#1f3024] text-[#c5f27a] hover:bg-[#2a4030] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c5f27a]"
-        >
-          {fxOn ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => setFx(!fxOn)}
+        aria-pressed={!fxOn}
+        aria-label={fxOn ? t("fxOff") : t("fxOn")}
+        title={fxOn ? t("fxOff") : t("fxOn")}
+        className="cp-fx"
+      >
+        {fxOn ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
+      </button>
     </div>
   );
 }

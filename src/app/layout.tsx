@@ -9,6 +9,8 @@ import { getBranding } from "@/lib/branding";
 import { getRequestUiTheme } from "@/lib/profile-prefs";
 import { PwaRegister } from "@/components/pwa/pwa-client";
 import { ServerErrorLocalizer } from "@/components/i18n/server-error-localizer";
+import { LocaleCookieSync } from "@/components/i18n/locale-cookie-sync";
+import { getLocaleCookieToSync } from "@/i18n/request";
 import { PWA_THEME_COLOR, iosSplashImages } from "@/lib/pwa/pwa-model";
 import "./globals.css";
 
@@ -64,8 +66,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const branding = await getBranding();
-  // Ngôn ngữ giao diện (OGS-73): OGS-288 khoá tiếng Việt cho mọi người (src/i18n/request.ts).
-  const locale = await getLocale();
+  // Ngôn ngữ giao diện (OGS-73, OGS-373): hồ sơ người dùng → cookie → VI (src/i18n/request.ts); cookie khác hồ sơ → ghi lại cho khớp.
+  const [locale, cookieToSync] = await Promise.all([getLocale(), getLocaleCookieToSync()]);
   // Theme theo tài khoản (OGS-184): gắn ngay khi trả trang → không nháy; màn đăng nhập / chưa đăng nhập luôn Sáng.
   const uiTheme = await getRequestUiTheme();
   return (
@@ -88,6 +90,7 @@ export default async function RootLayout({
           </BrandingProvider>
           <Toaster />
           <ServerErrorLocalizer />
+          <LocaleCookieSync locale={cookieToSync} />
           <PwaRegister />
         </NextIntlClientProvider>
       </body>

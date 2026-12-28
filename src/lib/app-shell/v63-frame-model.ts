@@ -1,7 +1,7 @@
 import { v63HasRole, v63RoleParts, type V63BaseRole, type V63Role } from "@/lib/rbac/v63-model";
 
 // Khung V6.3 · 01 (OGS-214) — THUẦN, dùng chung server / client / test (v63-frame-model.test.ts):
-//  - Menu Account (ô ở đáy menu trái / avatar thanh trên điện thoại): 6 mục chung + mục thêm theo vai trò V6.3.
+//  - Menu Account (ô ở đáy menu trái / avatar thanh trên điện thoại): 7 mục chung + mục thêm theo vai trò V6.3.
 //  - Thanh tab các trang nhỏ: Lịch (/calendar — OGS-294: tab "Lịch" của Công việc, chỉ còn Tháng · Tuần), Chấm công & OT (/attendance), Gửi góp ý (/feedback). Tab ẩn theo vai được trang
 //    kiểm lại ở máy chủ (mở link trực tiếp → màn Không có quyền).
 // Tab của Hệ thống (/data-hub) nằm ở src/lib/data-hub/data-hub-types.ts.
@@ -11,6 +11,7 @@ import { v63HasRole, v63RoleParts, type V63BaseRole, type V63Role } from "@/lib/
 export type AccountItemKey =
   | "profile"
   | "appearance"
+  | "language"
   | "notifications"
   | "shortcuts"
   | "company-settings"
@@ -20,10 +21,10 @@ export type AccountItemKey =
   | "logout";
 
 /**
- * 6 mục chung, đúng thứ tự. Mục thêm theo vai trò chèn sau "Phím tắt", trước "Trợ giúp". OGS-288: bỏ mục Ngôn ngữ (nút VI | EN) —
- * giao diện khoá tiếng Việt cho mọi người.
+ * 7 mục chung, đúng thứ tự. Mục thêm theo vai trò chèn sau "Phím tắt", trước "Trợ giúp". OGS-373: mở lại mục Ngôn ngữ (nút VI | EN)
+ * cạnh Giao diện cho mọi người dùng.
  */
-export const ACCOUNT_COMMON: readonly AccountItemKey[] = ["profile", "appearance", "notifications", "shortcuts", "help", "logout"];
+export const ACCOUNT_COMMON: readonly AccountItemKey[] = ["profile", "appearance", "language", "notifications", "shortcuts", "help", "logout"];
 
 /**
  * Mục thêm theo vai trò: CEO = Cài đặt công ty; Commercial Manager = Team của tôi; People = Quản lý tài khoản nhân viên. Vai gộp (OGS-226)
@@ -37,14 +38,14 @@ export const ACCOUNT_ROLE_EXTRA: Readonly<Record<V63BaseRole, readonly AccountIt
   ppl: ["staff-accounts"],
 };
 
-/** Danh sách mục của menu Account. Người chưa có vai V6.3 (null) chỉ thấy 6 mục chung. */
+/** Danh sách mục của menu Account. Người chưa có vai V6.3 (null) chỉ thấy 7 mục chung. */
 export function accountMenuItems(role: V63Role | null): AccountItemKey[] {
   const extra = [...new Set(v63RoleParts(role).flatMap((r) => ACCOUNT_ROLE_EXTRA[r]))];
   const at = ACCOUNT_COMMON.indexOf("shortcuts") + 1;
   return [...ACCOUNT_COMMON.slice(0, at), ...extra, ...ACCOUNT_COMMON.slice(at)];
 }
 
-/** Đường dẫn trang của mục Account (mục mở rộng tại chỗ — Giao diện, Thông báo… — không có). */
+/** Đường dẫn trang của mục Account (mục mở rộng tại chỗ — Giao diện, Ngôn ngữ, Thông báo… — không có). */
 export const ACCOUNT_HREF = {
   profile: "/profile",
   help: "/feedback",

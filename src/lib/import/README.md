@@ -187,6 +187,8 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   `prisma/sql/2026-12-27-ogs316-original-due-date.sql` sẽ điền Deadline gốc (`work_item.original_due_date`): Hạn đầu tiên khác rỗng trong
   lịch sử sửa Hạn, không có lịch sử thì Hạn hiện tại (Ghi chú ghi rõ lấy từ đâu + Hạn hiện tại). Việc không có Hạn không đổi. Chọn bằng
   `--only OGS-316`.
+- `ogs373-user-locale-vi` (OGS-373, **chỉ xem trước**, `data-fix-ogs373.ts`): liệt kê đúng các tài khoản đang lưu ngôn ngữ "en" mà
+  `prisma/sql/2026-12-28-ogs373-user-locale-reset-vi.sql` sẽ đưa về "vi" (Mã = tên đăng nhập). Chọn bằng `--only OGS-373`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -208,6 +210,7 @@ Thêm lần chuyển mới:
 | `data-fix-ogs250.ts` | Mục chỉ xem trước của OGS-250 — chuyển liên kết cũ sang bảng Đối soát (thuần) |
 | `data-fix-ogs246.ts` | Mục chỉ xem trước của OGS-246 — lịch lễ 2027 Chưa xác nhận (thuần) |
 | `data-fix-ogs316.ts` | Mục chỉ xem trước của OGS-316 — Deadline gốc của việc cũ (thuần) |
+| `data-fix-ogs373.ts` | Mục chỉ xem trước của OGS-373 — đưa ngôn ngữ "en" đã lưu về "vi" (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

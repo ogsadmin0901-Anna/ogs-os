@@ -1992,6 +1992,87 @@
               "HIGH": "High"
             }
           }
+        },
+        "tab2": {
+          "hero": {
+            "eyebrow": "CEO overview · CEO Radar",
+            "title": "CEO Radar",
+            "desc": "Targets, revenue and profit structure.",
+            "period": "Reporting period",
+            "refresh": "Refresh"
+          },
+          "noData": "No data yet",
+          "readError": "Could not read figures from Finance.",
+          "banner": {
+            "eyebrow": "Business pulse",
+            "need": "Need <m>{amount}</m> more growth to hit this period's plan",
+            "reached": "This period's plan is reached",
+            "noData": "No data yet",
+            "error": "Could not read this period's revenue",
+            "desc": "Radar uses recognised revenue: service invoices in the period, VAT included (same as block D of the Business goals tab). Collected and expected cash are tracked separately in Collection progress; deposits are not added to service revenue."
+          },
+          "kpi": {
+            "aria": "Key figures of the period",
+            "revenue": "Recognised revenue",
+            "revenueSub": "{pct} of target · Period target {target}",
+            "revenueNoTarget": "Period target: No data yet",
+            "clients": "Active clients",
+            "clientsSub": "With revenue in the period · {pct} of target {target} clients",
+            "clientsNoTarget": "With revenue in the period · Client target: No data yet",
+            "margin": "Profit margin",
+            "marginSub": "Threshold {threshold} · Profit {profit}",
+            "marginSubNoProfit": "Threshold {threshold}",
+            "staff": "Payroll / Revenue",
+            "staffSub": "Cap {threshold} · Salary + Insurance {cost}",
+            "staffSubNoCost": "Cap {threshold}"
+          },
+          "revenueChart": {
+            "title": "Revenue vs target",
+            "sub": "By month · Monthly target = scenario's annual budget ÷ 12",
+            "target": "Target",
+            "actual": "Actual",
+            "month": "Month",
+            "colTitle": "{month} · Target: {target} · Actual: {actual}",
+            "noActual": "no figure yet",
+            "empty": "This period has no month to chart yet."
+          },
+          "tiers": {
+            "title": "Client mix by Tier",
+            "sub": "Clients with revenue in the period, tiered by monthly average",
+            "row": "{count} clients · Target {target}",
+            "total": "Total {actual} clients · Target {target} clients"
+          },
+          "collection": {
+            "title": "Collection progress",
+            "sub": "Service collections in the period, VAT included, deposits excluded (same as block E of the Business goals tab)",
+            "received": "Collected",
+            "expected": "Still expected",
+            "total": "Total expected {total} · collected {pct}"
+          },
+          "risk": {
+            "title": "Items for the CEO",
+            "sub": "Red dot: at risk · yellow dot: keep an eye on",
+            "view": "View",
+            "approval": "Waiting for CEO approval · {kind}",
+            "alert": "Alert · {severity} level",
+            "allApprovals": "All approvals ({count})",
+            "allAlerts": "All alerts ({count})"
+          },
+          "goto": {
+            "title": "Business goals",
+            "text": "Targets on this tab come from {scenario} on the Business goals tab.",
+            "button": "Open Business goals"
+          },
+          "details": {
+            "title": "Figure details",
+            "sub": "Target, Gap, profit, staff cost and monthly collections — OS figures unchanged",
+            "revenue": "Revenue",
+            "margin": "Profit",
+            "staff": "Staff cost",
+            "monthly": "Collections by month",
+            "month": "Month"
+          },
+          "skeleton": "Loading figures…"
         }
       },
       "shell": {

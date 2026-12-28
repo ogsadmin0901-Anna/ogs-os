@@ -8,9 +8,10 @@ import { loadCeoAlertsView, type CeoAlertCardView } from "@/lib/ceo/ceo-alerts-s
 import { buildRadarTodo } from "@/lib/ceo/radar-todo-model";
 import type { CeoApprovalsData } from "@/components/ceo/ceo-approvals-box";
 import { NoAccessScreen } from "@/components/os/no-access-screen";
-import { RadarScreen } from "@/components/ceo/radar/radar-view";
+import { RadarBodySkeleton, RadarScreen } from "@/components/ceo/radar/radar-view";
 
-// Tab 2 "CEO Radar" của CEO Command Center (OGS-303; OGS-339: màn chỉ xem — thẻ KPI, 3 biểu đồ, «Việc cần CEO xử lý»). Server component:
+// Tab 2 "CEO Radar" của CEO Command Center (OGS-303; OGS-339: màn chỉ xem; OGS-363: giao diện theo mockup — banner, 4 thẻ số, 2 hàng thẻ,
+// ô dẫn Tab 1, khối OS giữ; đầu trang + Chờ CEO duyệt ở page.tsx). Server component:
 // trang /ceo đã chặn người không phải CEO V6.3; ở đây kiểm lại quyền CEO Radar TRƯỚC khi nạp số (phòng khi tab được gắn ở chỗ khác) —
 // không có quyền → màn "Không có quyền". Kỳ = bộ chọn kỳ chung trên đầu trang (Năm / Quý / Tháng / YTD). Đang tải: CeoRadarSkeleton trong
 // Suspense · Lỗi nặng: ceo/error.tsx · Lỗi đọc Finance 1 khối / không tính được cảnh báo: báo trong khối đó, tab vẫn hiện.
@@ -35,23 +36,8 @@ export async function CeoRadarTab({ session, period, approvals }: { session: Aut
   return <RadarScreen key={ceoPeriodParam(period)} initial={dashboard} todo={todo} userId={session.user.id} />;
 }
 
-/** Đang tải tab (Suspense): khung màn Radar, không có số. */
+/** Đang tải tab (Suspense): khung chờ nền sáng theo bố cục mới (banner → 4 thẻ số → 2 hàng thẻ → ô dẫn Tab 1), không có số. Đầu trang (.hero) đã
+ *  vẽ ngoài Suspense (page.tsx). */
 export function CeoRadarSkeleton({ label }: { label: string }) {
-  return (
-    <div role="status" aria-busy="true" aria-label={label} className="space-y-4 rounded-2xl bg-[#16231a] p-4 sm:p-6">
-      <span className="sr-only">{label}</span>
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-2">
-          <div className="h-3 w-40 animate-pulse rounded bg-[#2a3d2e]" />
-          <div className="h-8 w-48 animate-pulse rounded bg-[#2a3d2e]" />
-        </div>
-        <div className="h-20 w-20 animate-pulse rounded-full bg-[#2a3d2e]" />
-      </div>
-      <div className="h-24 animate-pulse rounded-xl bg-[#1f3024]" />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="h-72 animate-pulse rounded-xl bg-[#1f3024] lg:col-span-2" />
-        <div className="h-72 animate-pulse rounded-xl bg-[#1f3024]" />
-      </div>
-    </div>
-  );
+  return <RadarBodySkeleton label={label} />;
 }

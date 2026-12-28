@@ -19,6 +19,7 @@ import { OGS201_CONVERSIONS } from "@/lib/import/data-fix-ogs201";
 import { OGS250_CONVERSIONS } from "@/lib/import/data-fix-ogs250";
 import { OGS246_CONVERSIONS } from "@/lib/import/data-fix-ogs246";
 import { OGS316_CONVERSIONS } from "@/lib/import/data-fix-ogs316";
+import { OGS373_CONVERSIONS } from "@/lib/import/data-fix-ogs373";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -105,6 +106,8 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   ...OGS246_CONVERSIONS,
   // OGS-316: chỉ xem trước — file SQL tự chạy khi phát hành điền bù Deadline gốc của việc cũ (lịch sử sửa Hạn, không có thì Hạn hiện tại).
   ...OGS316_CONVERSIONS,
+  // OGS-373: chỉ xem trước — file SQL tự chạy khi phát hành đưa ngôn ngữ "en" đã lưu của mọi tài khoản về "vi" một lần.
+  ...OGS373_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

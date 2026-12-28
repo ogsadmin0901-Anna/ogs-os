@@ -1,14 +1,16 @@
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
+import { db } from "@/lib/db";
 import { getMyProfilePrefs } from "@/lib/profile-prefs";
-import { APP_TIME_ZONE, LOCALE_COOKIE, isAppLocale, pickLocale, uiLocale, withFallback, type AppLocale, type MessageTree } from "./locale";
+import { APP_TIME_ZONE, LOCALE_COOKIE, isAppLocale, localeCookieToSync, pickLocale, withFallback, type AppLocale, type MessageTree } from "./locale";
 import vi from "../../messages/vi.json";
 import en from "../../messages/en.json";
 
 // Cấu hình next-intl cho mỗi request (OGS-73) — không có /en trên đường dẫn.
-// OGS-288: giao diện web luôn tiếng Việt (uiLocale) — không đọc User.locale / cookie ogs_locale nữa. Chỉ khi chỗ gọi truyền ngôn ngữ
-// rõ ràng (getTranslations({ locale }) — API app di động: GET /me, cảnh báo CEO) mới dùng ngôn ngữ đó (để nguyên, OGS-288 Q3-B).
+// OGS-373: đã đăng nhập → User.locale (hồ sơ, đăng nhập máy khác vẫn đúng); chưa đăng nhập / lỗi đọc → cookie ogs_locale; không có → VI.
+// Web và API app di động (GET /me, cảnh báo CEO) cùng luật này. Chỗ gọi truyền ngôn ngữ rõ ràng (getTranslations({ locale })) thì dùng
+// ngôn ngữ đó.
 
 const MESSAGES: Record<AppLocale, MessageTree> = {
   vi: vi as MessageTree,
@@ -19,17 +21,27 @@ const MESSAGES: Record<AppLocale, MessageTree> = {
 // Đọc chung 1 lần / request với theme (OGS-184) — src/lib/profile-prefs.ts.
 const profileLocale = async (): Promise<string | null> => (await getMyProfilePrefs())?.locale ?? null;
 
-/** Ngôn ngữ giao diện của request hiện tại (server component / server action) — OGS-288: luôn VI. */
-export const getAppLocale = cache(async (): Promise<AppLocale> => uiLocale());
+const cookieLocale = async (): Promise<string | undefined> => (await cookies()).get(LOCALE_COOKIE)?.value;
+
+/** Ngôn ngữ của request hiện tại (server component / server action / API app): hồ sơ → cookie → VI. */
+export const getAppLocale = cache(async (): Promise<AppLocale> => pickLocale(await profileLocale(), await cookieLocale()));
 
 /**
- * Ngôn ngữ đã lưu của người gọi (hồ sơ → cookie → VI) — CHỈ cho API app di động (OGS-288 Q3-B: để nguyên như trước), truyền vào
- * getTranslations({ locale }). Giao diện web không dùng.
+ * Ngôn ngữ đã lưu của 1 người cụ thể (API app di động — phiên có thể là token app, không qua auth() của web): hồ sơ → cookie → VI.
+ * Cùng luật với giao diện web.
  */
-export const getStoredLocale = cache(async (): Promise<AppLocale> => {
-  const cookieLocale = (await cookies()).get(LOCALE_COOKIE)?.value;
-  return pickLocale(await profileLocale(), cookieLocale);
-});
+export async function getUserLocale(userId: string): Promise<AppLocale> {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { locale: true } }).catch(() => null);
+  return pickLocale(user?.locale, await cookieLocale());
+}
+
+/**
+ * Cookie ogs_locale cần ghi lại cho khớp hồ sơ (OGS-373 AC4) — null = đã khớp / chưa đăng nhập. Layout gốc đưa giá trị này cho
+ * LocaleCookieSync ghi trên máy (server component không ghi được cookie). Không bao giờ ghi ngược cookie vào hồ sơ.
+ */
+export const getLocaleCookieToSync = cache(async (): Promise<AppLocale | null> =>
+  localeCookieToSync(await profileLocale(), await cookieLocale()),
+);
 
 export default getRequestConfig(async ({ locale: explicit }) => {
   const locale = isAppLocale(explicit) ? explicit : await getAppLocale();
