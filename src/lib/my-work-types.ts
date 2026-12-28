@@ -105,7 +105,10 @@ interface MyWorkBase {
   assignee: MyWorkNamed | null;
   /** Không gian (workspace — OGS-171) của việc; subtask theo việc cha. null / thiếu = chưa gán. */
   workspace?: string | null;
-  /** Việc đã đóng: lúc hoàn thành ≈ lần cập nhật cuối (ISO). Chưa đóng → null / thiếu (OGS-173). */
+  /**
+   * Việc đã đóng: lúc đổi sang trạng thái đóng hiện tại theo lịch sử việc (OGS-349); không có lịch sử → lần cập nhật cuối (ISO). Chưa đóng →
+   * null / thiếu (OGS-173).
+   */
   closedAt?: string | null;
   /** WorkArea (OGS-171) của việc; subtask theo việc cha — để nhận việc FIN gắn khách (OGS-187). */
   area?: string | null;
@@ -136,6 +139,8 @@ export interface MyWorkItemEntry extends MyWorkBase {
   epic: MyWorkRef | null;
   /** Checklist = subtask của work item: đã xong / tổng. */
   checklist: CalendarChecklistCount;
+  /** OGS-349: việc cần duyệt (Kanban không kéo thẳng sang Done) — chỉ là cờ giao diện, máy chủ kiểm lại. Thiếu = không. */
+  needsApproval?: boolean;
 }
 
 export interface MyWorkSubtaskEntry extends MyWorkBase {

@@ -38,6 +38,18 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.myTasks.workV3.col.ma",
   "components.myTasks.workV3.cardHint.overdue",
   "components.myTasks.workV3.nguyenTacNoiDung",
+  // OGS-349: chế độ Kanban + tên 5 cột + câu chặn việc cần duyệt đúng nguyên văn người giao + spec PO (Anna 28/12) — "Kanban", "To-do",
+  // "In progress", "Waiting", "Review", "Done", "Việc cần duyệt — chuyển sang Review".
+  "components.myTasks.workV3.mode.kanban",
+  "components.myTasks.workV3.kanban.aria",
+  "components.myTasks.workV3.kanban.col.TODO",
+  "components.myTasks.workV3.kanban.col.IN_PROGRESS",
+  "components.myTasks.workV3.kanban.col.BLOCKED",
+  "components.myTasks.workV3.kanban.col.IN_REVIEW",
+  "components.myTasks.workV3.kanban.col.DONE",
+  "components.myTasks.workV3.kanban.canDuyet",
+  "components.myTasks.workV3.kanban.canDuyetGoiY",
+  "serverErrors.kanbanViecCanDuyet",
   // OGS-307: tên 4 khối tab Tất cả đúng nguyên văn người giao + spec PO (Anna 27/12) — "FIN", "Client", "People", "OS".
   "components.myTasks.myWorkBlocks.khoi.client",
   "components.myTasks.myWorkBlocks.khoi.people",

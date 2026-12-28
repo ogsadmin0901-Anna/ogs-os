@@ -5425,6 +5425,7 @@
         "cheDoXem": "Chế độ xem",
         "mode": {
           "list": "Danh sách",
+          "kanban": "Kanban",
           "calendar": "Lịch"
         },
         "tienDo": {
@@ -5462,6 +5463,38 @@
           "ai": "AI cần xử lý",
           "trongTieuDe": "Không có việc nào chờ bạn xử lý",
           "trongGoiY": "Việc chờ bạn duyệt và việc AI cần bạn xử lý sẽ hiện ở đây."
+        },
+        "kanban": {
+          "aria": "Bảng Kanban",
+          "cotAria": "Cột {column} ({hint}) — {count} việc",
+          "col": {
+            "TODO": "To-do",
+            "IN_PROGRESS": "In progress",
+            "BLOCKED": "Waiting",
+            "IN_REVIEW": "Review",
+            "DONE": "Done"
+          },
+          "colHint": {
+            "TODO": "Cần làm",
+            "IN_PROGRESS": "Đang làm",
+            "BLOCKED": "Bị chặn",
+            "IN_REVIEW": "Chờ duyệt",
+            "DONE": "Hoàn thành"
+          },
+          "trong": "Không có việc",
+          "anXong": "Thẻ đang chọn đang ẩn việc đã xong",
+          "xemMoiViec": "Xem mọi việc",
+          "doiTrangThai": "Đổi trạng thái",
+          "doiTrangThaiViec": "Đổi trạng thái: {title}",
+          "choTen": "Chờ {name}",
+          "dangCho": "Đang chờ",
+          "chuaCoNgay": "Chưa có ngày",
+          "chuaCoHan": "Chưa có hạn",
+          "canDuyetGoiY": "Cần duyệt — xong thì chuyển sang Review",
+          "canDuyet": "Việc cần duyệt — chuyển sang Review",
+          "viecConTrangThai": "Việc con chỉ có Cần làm, Đang làm, Hoàn thành",
+          "daChuyen": "{title}: {status}",
+          "chuaDoiDuoc": "Chưa đổi được trạng thái"
         }
       }
     },
@@ -16406,6 +16439,8 @@
     "clientDeleteKhongThayKhach": "Không tìm thấy khách hàng",
     "clientDeleteKhongThayNhan": "Không tìm thấy nhãn hàng",
     "clientDeleteNhanCoDuLieu": "Nhãn đang có {summary} — không xoá được. Hãy Ẩn nhãn",
-    "clientDeleteKhachCoDuLieu": "Khách đang có {summary} — không xoá được. Hãy đổi trạng thái sang Ngừng"
+    "clientDeleteKhachCoDuLieu": "Khách đang có {summary} — không xoá được. Hãy đổi trạng thái sang Ngừng",
+    "kanbanViecCanDuyet": "Việc cần duyệt — chuyển sang Review",
+    "kanbanViecConTrangThai": "Việc con chỉ có Cần làm, Đang làm, Hoàn thành"
   }
 }
