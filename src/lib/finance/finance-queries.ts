@@ -540,6 +540,15 @@ export const UNPAID_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = {
  */
 export async function loadArApAging(scope: ScopeFilter): Promise<ArApView> {
   await requireFinanceRecon();
+  return buildArApAging(scope);
+}
+
+/**
+ * ĐÚNG phần tính của AR & AP Tracker, KHÔNG tự kiểm quyền — chỉ gọi sau khi nơi gọi đã kiểm quyền xem số tiền. OGS-340: tab Dòng tiền &
+ * Công nợ của CEO (trang /ceo đã kiểm cổng CEO + finance.view) dùng hàm này để Phải thu / Quá hạn / tuổi nợ khớp từng đồng với Finance,
+ * không viết luật thứ hai.
+ */
+export async function buildArApAging(scope: ScopeFilter): Promise<ArApView> {
   const today = vnDateOnly();
   const [invoices, expenses] = await Promise.all([
     db.finInvoice.findMany({

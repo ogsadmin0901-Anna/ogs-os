@@ -7,11 +7,12 @@ import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
 import { formatOneDecimal } from "@/lib/ceo/ceo-goal-cards-model";
 import { CONTRACT_STATUS_CODE, isOneOf, ACCEPTED_CONTRACT_STATUSES } from "@/lib/finance/finance-catalog";
-import { OPS_CARDS, fmtYmd, isYear, opsHref, sumAmount, type OpsCard, type OpsQuery, type OpsRows, type OpsSummary } from "@/lib/ceo/ceo-ops-model";
+import { OPS_CARDS, fmtYmd, opsHref, sumAmount, type OpsCard, type OpsQuery, type OpsRows, type OpsSummary } from "@/lib/ceo/ceo-ops-model";
 
-// Tab "Dòng tiền & Công nợ" của CEO Command Center (trước là "Điều hành" — OGS-190, V6.3 CEO · 02): 5 thẻ tiền theo Tháng + Trạng thái HĐ,
-// dòng số hợp đồng khớp bộ lọc, danh sách gốc của thẻ đang mở (dòng Tổng = số trên thẻ) và ghi chú công nợ kèm tổng quá hạn. OGS-337: khối
-// Chờ CEO duyệt chuyển thành hộp DÙNG CHUNG mọi tab (ceo-approvals-box.tsx). Phần HIỂN THỊ thuần (không db) — trang /ceo nạp dữ liệu. Không có finance.view → không có số tiền nào.
+// Tab "Dòng tiền & Công nợ" của CEO Command Center (trước là "Điều hành" — OGS-190, V6.3 CEO · 02): 5 thẻ tiền (TRƯỚC VAT — nhãn ghi rõ)
+// theo kỳ chung (OGS-340) + Trạng thái HĐ, dòng số hợp đồng khớp bộ lọc + ghi chú công nợ, danh sách gốc của thẻ đang mở (dòng Tổng = số
+// trên thẻ). OGS-337: khối Chờ CEO duyệt chuyển thành hộp DÙNG CHUNG mọi tab (ceo-approvals-box.tsx). OGS-340: bỏ khối "Còn phải thu & quá
+// hạn" riêng (Quá hạn gồm VAT nằm ở 6 KPI). Phần HIỂN THỊ thuần (không db) — trang /ceo nạp dữ liệu, chỉ gọi khi người xem có finance.view.
 
 export interface OpsMoney {
   summary: OpsSummary;
@@ -21,8 +22,7 @@ export interface OpsMoney {
 
 export interface OpsViewData {
   q: OpsQuery;
-  /** null = người xem không có finance.view. */
-  money: OpsMoney | null;
+  money: OpsMoney;
 }
 
 type Tr = ReturnType<typeof useTranslations>;
@@ -51,31 +51,41 @@ function CardLink({ q, card, active, children }: { q: OpsQuery; card: OpsCard; a
   );
 }
 
+/** Thẻ tính trước VAT (chip "Trước VAT"); Ngân sách / Đã chi là hạn mức / yêu cầu chi nhập tay. */
+const EX_VAT_CARDS: ReadonlySet<OpsCard> = new Set<OpsCard>(["value", "collected", "receivable"]);
+
 function OpsCards({ q, m, locale, t }: { q: OpsQuery; m: OpsMoney; locale: BizLocale; t: Tr }) {
   const s = m.summary;
   const notAvailable = t("chuaCo");
-  // OGS-240: xem cả năm → câu gợi ý theo năm.
-  const h = isYear(q.month) ? "hintYear" : "hint";
   const cards: Record<OpsCard, { value: ReactNode; hint: ReactNode }> = {
-    value: { value: money(s.value, locale), hint: t(`${h}.value`) },
+    value: { value: money(s.value, locale), hint: t("hint.value") },
     collected: { value: money(s.collected, locale), hint: t("hint.collected", { pct: pct(s.collectedRatio, locale) }) },
-    receivable: { value: money(s.receivable, locale), hint: t(`${h}.receivable`) },
-    budget: { value: s.budget === null ? <Missing text={notAvailable} /> : money(s.budget, locale), hint: s.budget === null ? t(`${h}.budgetMissing`) : t(`${h}.budget`) },
+    receivable: { value: money(s.receivable, locale), hint: t("hint.receivable") },
+    budget: { value: s.budget === null ? <Missing text={notAvailable} /> : money(s.budget, locale), hint: s.budget === null ? t("hint.budgetMissing") : t("hint.budget") },
     spent: { value: s.spent === null ? <Missing text={notAvailable} /> : money(s.spent, locale), hint: t("hint.spent", { pct: pct(s.spentRatio, locale) }) },
   };
   return (
-    <div className="space-y-2">
-      <div role="group" aria-label={t(isYear(q.month) ? "cardsAriaYear" : "cardsAria")} className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-5">
+    <section className="space-y-2" aria-labelledby="ceo-ops-cards-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="ceo-ops-cards-title" className="text-[16px] font-semibold text-os-ink">
+          {t("cardsTitle")}
+        </h2>
+        <span className="text-[12px] text-os-muted">{t("cardsVatNote")}</span>
+      </div>
+      <div role="group" aria-label={t("cardsAria")} className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-5">
         {OPS_CARDS.map((card) => (
           <CardLink key={card} q={q} card={card} active={q.card === card}>
-            <KpiCard label={t(`cards.${card}`)} value={cards[card].value} hint={cards[card].hint} />
+            <KpiCard label={t(`cards.${card}`)} value={cards[card].value} hint={cards[card].hint} chip={EX_VAT_CARDS.has(card) ? t("truocVat") : undefined} />
           </CardLink>
         ))}
       </div>
       <p className="text-[12px] text-os-muted" data-ops-contract-count>
         {t("soHopDong", { contracts: s.contractCount, annexes: s.annexCount })}
       </p>
-    </div>
+      <p className="text-[12px] text-os-muted" data-ops-debt-note>
+        {t("debtNote")}
+      </p>
+    </section>
   );
 }
 
@@ -248,7 +258,7 @@ function OpsList({ q, list, locale, t }: { q: OpsQuery; list: OpsRows; locale: B
     <SectionCard
       id="ceo-ops-list"
       title={t("list.tieuDe", { card: t(`cards.${list.card}`) })}
-      subtitle={t("list.phuDe", { count: list.rows.length, source: t(`list.${isYear(q.month) ? "nguonYear" : "nguon"}.${list.card}`) })}
+      subtitle={t("list.phuDe", { count: list.rows.length, source: t(`list.nguon.${list.card}`) })}
       action={
         <Link href={opsHref({ ...q, card: null })} className="inline-flex h-8 items-center rounded-md px-2.5 text-[12px] font-medium text-os-muted hover:bg-os-soft">
           {t("list.dong")}
@@ -260,45 +270,13 @@ function OpsList({ q, list, locale, t }: { q: OpsQuery; list: OpsRows; locale: B
   );
 }
 
-// ---------- Ghi chú công nợ ----------
-
-function DebtNote({ m, locale, t }: { m: OpsMoney | null; locale: BizLocale; t: Tr }) {
-  return (
-    <SectionCard id="ceo-ops-debt" title={t("debt.tieuDe")}>
-      <p className="text-[13px] text-os-ink" data-ops-debt-note>
-        {t("debtNote")}
-      </p>
-      <p className="mt-2 text-[13px] text-os-muted">
-        {m ? (
-          <>
-            {t("debt.tongQuaHan")}{" "}
-            <MoneyText value={money(m.summary.overdue.amount, locale)} className={cn("font-semibold", m.summary.overdue.amount > 0 ? "text-os-danger" : "text-os-ink")} />{" "}
-            {t("debt.soHoaDon", { count: m.summary.overdue.count })}
-          </>
-        ) : (
-          t("canQuyenFinance")
-        )}
-      </p>
-    </SectionCard>
-  );
-}
-
-/** Toàn bộ tab Dòng tiền & Công nợ (dưới thanh lọc). */
+/** 5 thẻ cũ + danh sách của thẻ đang mở (dưới bộ lọc trạng thái HĐ). */
 export function CeoOpsView({ data, locale }: { data: OpsViewData; locale: BizLocale }) {
   const t = useTranslations("components.ceo.ops");
   return (
     <div className="space-y-5">
-      {data.money ? (
-        <>
-          <OpsCards q={data.q} m={data.money} locale={locale} t={t} />
-          {data.money.list && <OpsList q={data.q} list={data.money.list} locale={locale} t={t} />}
-        </>
-      ) : (
-        <p role="note" className="rounded-xl border border-os-line bg-os-surface px-4 py-6 text-center text-[13px] text-os-muted">
-          {t("canQuyenFinance")}
-        </p>
-      )}
-      <DebtNote m={data.money} locale={locale} t={t} />
+      <OpsCards q={data.q} m={data.money} locale={locale} t={t} />
+      {data.money.list && <OpsList q={data.q} list={data.money.list} locale={locale} t={t} />}
     </div>
   );
 }

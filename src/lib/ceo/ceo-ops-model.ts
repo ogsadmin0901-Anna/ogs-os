@@ -10,13 +10,14 @@
 //    ngân sách nào → "Chưa có" (không hiện 0), % "—".
 // Bộ lọc Trạng thái HĐ = cột status của hợp đồng Finance (8 giá trị finance-catalog.ts). Ngân sách khớp khi dự án của ngân sách có hợp
 // đồng ở trạng thái đó.
-// OGS-240 — lọc theo Năm (Anna sửa 24/12, thay cho "Tất cả tháng"): ô Năm + ô Tháng ("Cả năm" đứng đầu, rồi Tháng 01…12 của năm đó).
-// Kỳ = 1 tháng ("YYYY-MM", ?month=) hoặc cả năm ("YYYY", ?year=); mở trang lần đầu vẫn là tháng hiện tại. Cả năm = mọi tháng trong năm:
-//  - Giá trị HĐ, Đã thu: ngày ký / ngày giao dịch trong năm.
-//  - Còn phải thu: hóa đơn xuất đến hết năm, chặng đã về OGS đến hết năm (như theo tháng, mốc = cuối kỳ); quá hạn như theo tháng.
-//  - Ngân sách: ngân sách đã duyệt của mọi kỳ (tháng) trong năm; Đã chi: yêu cầu "Được chi" của các ngân sách đó.
+// OGS-240 — lọc theo Năm (ô Năm + ô Tháng riêng) đã thay bằng bộ chọn kỳ CHUNG của CEO Command Center (OGS-340): kỳ = Năm / Quý / Tháng /
+// Từ đầu năm đến nay (?ky= + cookie — ceo-period-model.ts). Kỳ nhiều tháng = mọi tháng của kỳ:
+//  - Giá trị HĐ, Đã thu: ngày ký / ngày giao dịch trong kỳ.
+//  - Còn phải thu: hóa đơn xuất đến hết kỳ, chặng đã về OGS đến hết kỳ (mốc = cuối kỳ); quá hạn như theo tháng.
+//  - Ngân sách: ngân sách đã duyệt của mọi tháng trong kỳ; Đã chi: yêu cầu "Được chi" của các ngân sách đó.
+// Link cũ ?month=YYYY-MM / ?year=YYYY của tab → đổi sang ?ky= tương ứng (legacyOpsKy).
 
-import { addDays, isYmd, type Ymd } from "@/lib/calendar-time";
+import { addDays, type Ymd } from "@/lib/calendar-time";
 import { COMPANY_START_YEAR, clampStartMonth, selectableYears } from "@/lib/company-start";
 import { CONTRACT_STATUSES, CONTRACT_STATUS_CODE, type ContractStatus } from "@/lib/finance/finance-catalog";
 import { legCountsAsReceived, withVat } from "@/lib/finance/finance-formulas";
@@ -35,7 +36,7 @@ export const OPS_CARD_LABEL: Readonly<Record<OpsCard, string>> = {
 };
 
 /** Tham số URL của tab Điều hành (breadcrumb OGS-63 chỉ nhớ đúng các tham số này). */
-export const OPS_URL_KEYS = ["tab", "month", "year", "status", "card"] as const;
+export const OPS_URL_KEYS = ["tab", "ky", "status", "card"] as const;
 
 export type RawParams = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined): string => (Array.isArray(v) ? (v[0] ?? "") : (v ?? "")).trim();
@@ -44,9 +45,17 @@ const first = (v: string | string[] | undefined): string => (Array.isArray(v) ? 
 const STATUS_BY_CODE: ReadonlyMap<string, ContractStatus> = new Map(CONTRACT_STATUSES.map((s) => [CONTRACT_STATUS_CODE[s], s]));
 export const contractStatusFromCode = (code: string): ContractStatus | null => STATUS_BY_CODE.get(code) ?? null;
 
+/** Kỳ đang xem: khoảng ngày (gồm 2 đầu) + các tháng "YYYY-MM" của kỳ (ceoPeriodRange). Kỳ chưa bắt đầu: to < from, months rỗng. */
+export interface OpsPeriod {
+  from: Ymd;
+  to: Ymd;
+  months: readonly string[];
+}
+
 export interface OpsQuery {
-  /** Kỳ: "YYYY-MM" (1 tháng) hoặc "YYYY" (cả năm — OGS-240). */
-  month: string;
+  period: OpsPeriod;
+  /** Giá trị ?ky= của kỳ chung (giữ trên link thẻ); null = không ghi (máy chủ lấy cookie / mặc định). */
+  ky: string | null;
   /** Trạng thái HĐ (chữ DB); null = mọi trạng thái. */
   status: ContractStatus | null;
   card: OpsCard | null;
@@ -61,45 +70,6 @@ export const isMonth = (v: string): boolean => {
 const YEAR_RE = /^\d{4}$/;
 /** Kỳ "cả năm" ("YYYY") — OGS-240. */
 export const isYear = (v: string): boolean => YEAR_RE.test(v) && Number(v) >= 2000 && Number(v) <= 2100;
-/** Năm của kỳ ("YYYY-MM" hoặc "YYYY"). */
-export const periodYear = (period: string): string => period.slice(0, 4);
-
-/**
- * Kỳ không trước 2026 (OGS-286 — link cũ): cả năm trước 2026 → cả năm 2026; tháng trước 01/2026 → Tháng 01/2026 (kỳ đầu tiên hợp lệ).
- * Chuỗi khác (vd "" khi breadcrumb không có hôm nay) giữ nguyên.
- */
-export function clampPeriod(period: string): string {
-  if (isYear(period)) return Number(period) < COMPANY_START_YEAR ? String(COMPANY_START_YEAR) : period;
-  return isMonth(period) ? clampStartMonth(period) : period;
-}
-
-/**
- * Đọc URL. ?month=YYYY-MM → tháng đó; không có tháng mà ?year=YYYY → cả năm. Thiếu / sai → tháng chứa `today`; link cũ của OGS-36
- * (?from=YYYY-MM-DD) → tháng của ngày đó. Kỳ trước 2026 → clampPeriod. Trạng thái lạ → mọi trạng thái. Thẻ lạ → không mở danh sách.
- */
-export function parseOpsQuery(params: RawParams, today: Ymd): OpsQuery {
-  const rawMonth = first(params.month);
-  const rawYear = first(params.year);
-  const legacyFrom = first(params.from);
-  const month = isMonth(rawMonth)
-    ? rawMonth
-    : isYear(rawYear)
-      ? rawYear
-      : isYmd(legacyFrom) && isMonth(legacyFrom.slice(0, 7))
-        ? legacyFrom.slice(0, 7)
-        : today.slice(0, 7);
-  const card = first(params.card);
-  return { month: clampPeriod(month), status: contractStatusFromCode(first(params.status)), card: isOpsCard(card) ? card : null };
-}
-
-/** Link tab Dòng tiền & Công nợ (trước là Điều hành — OGS-337: ?tab=cash) giữ kỳ (?month= hoặc ?year= khi cả năm) + trạng thái (+ thẻ). */
-export function opsHref(q: Pick<OpsQuery, "month" | "status"> & { card?: OpsCard | null }): string {
-  const sp = new URLSearchParams({ tab: "cash" });
-  sp.set(isYear(q.month) ? "year" : "month", q.month);
-  if (q.status) sp.set("status", CONTRACT_STATUS_CODE[q.status]);
-  if (q.card) sp.set("card", q.card);
-  return `/ceo?${sp.toString()}`;
-}
 
 /** "2026-12-31" → "31/12/2026". */
 export const fmtYmd = (d: Ymd): string => d.split("-").reverse().join("/");
@@ -116,6 +86,21 @@ export function monthBounds(month: string): { from: Ymd; to: Ymd } {
 export function shiftMonth(month: string, delta: number): string {
   const idx = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + delta;
   return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
+}
+
+// Ô Năm + ô Tháng riêng (OGS-240) — tab Hiệu suất công việc vẫn dùng (ceo-tasks-model.ts, ceo-period-select.tsx); tab Dòng tiền đã chuyển
+// sang bộ chọn kỳ chung (OGS-340).
+
+/** Năm của kỳ ("YYYY-MM" hoặc "YYYY"). */
+export const periodYear = (period: string): string => period.slice(0, 4);
+
+/**
+ * Kỳ không trước 2026 (OGS-286 — link cũ): cả năm trước 2026 → cả năm 2026; tháng trước 01/2026 → Tháng 01/2026 (kỳ đầu tiên hợp lệ).
+ * Chuỗi khác (vd "" khi breadcrumb không có hôm nay) giữ nguyên.
+ */
+export function clampPeriod(period: string): string {
+  if (isYear(period)) return Number(period) < COMPANY_START_YEAR ? String(COMPANY_START_YEAR) : period;
+  return isMonth(period) ? clampStartMonth(period) : period;
 }
 
 /**
@@ -140,14 +125,39 @@ export function withYear(period: string, year: string): string {
   return isYear(period) ? year : `${year}${period.slice(4)}`;
 }
 
-/** Khoảng ngày của kỳ đang xem: tháng → đầu / cuối tháng; cả năm → 01/01 → 31/12. */
+/** Khoảng ngày của kỳ "YYYY-MM" (tháng) hoặc "YYYY" (cả năm) — tab Hiệu suất công việc vẫn dùng ô Tháng riêng (ceo-tasks-server.ts). */
 export function periodBounds(period: string): { from: Ymd; to: Ymd } {
   return isYear(period) ? { from: `${period}-01-01`, to: `${period}-12-31` } : monthBounds(period);
 }
 
-/** Ngân sách (kỳ "YYYY-MM") thuộc kỳ đang xem: theo tháng → đúng tháng; cả năm → mọi tháng của năm. */
-export const budgetInPeriod = (budgetPeriod: string, period: string): boolean =>
-  isYear(period) ? budgetPeriod.startsWith(`${period}-`) : budgetPeriod === period;
+/** Kỳ của 1 tháng "YYYY-MM" hoặc cả năm "YYYY" (dựng kỳ trong test / link cũ). */
+export function opsPeriodOf(period: string): OpsPeriod {
+  const months = isYear(period) ? Array.from({ length: 12 }, (_, i) => `${period}-${String(i + 1).padStart(2, "0")}`) : [period];
+  return { ...periodBounds(period), months };
+}
+
+/** Link cũ của tab (OGS-190 / OGS-240): ?month=YYYY-MM → kỳ Tháng, ?year=YYYY → kỳ Năm (giá trị ?ky= cùng dạng); không có → null. */
+export function legacyOpsKy(params: RawParams): string | null {
+  const month = first(params.month);
+  if (isMonth(month)) return month;
+  const year = first(params.year);
+  return isYear(year) ? year : null;
+}
+
+/** Đọc URL: kỳ do trang truyền vào (bộ chọn kỳ chung); trạng thái lạ → mọi trạng thái; thẻ lạ → không mở danh sách. */
+export function parseOpsQuery(params: RawParams, period: OpsPeriod, ky: string | null): OpsQuery {
+  const card = first(params.card);
+  return { period, ky, status: contractStatusFromCode(first(params.status)), card: isOpsCard(card) ? card : null };
+}
+
+/** Link tab Dòng tiền & Công nợ (?tab=cash) giữ kỳ chung (?ky=) + trạng thái (+ thẻ). */
+export function opsHref(q: { ky: string | null; status: ContractStatus | null; card?: OpsCard | null }): string {
+  const sp = new URLSearchParams({ tab: "cash" });
+  if (q.ky) sp.set("ky", q.ky);
+  if (q.status) sp.set("status", CONTRACT_STATUS_CODE[q.status]);
+  if (q.card) sp.set("card", q.card);
+  return `/ceo?${sp.toString()}`;
+}
 
 // ---------- Dữ liệu đầu vào (đã đọc từ DB) ----------
 
@@ -303,7 +313,7 @@ export function overdueCutoff(monthEnd: Ymd, today: Ymd): Ymd {
 }
 
 function valueRows(facts: OpsFacts, q: OpsQuery): ValueRow[] {
-  const { from, to } = periodBounds(q.month);
+  const { from, to } = q.period;
   return facts.contracts
     .filter((c) => inRange(c.signedYmd, from, to) && matchesStatus(q.status, c.status))
     .map((c) => ({ id: c.id, code: c.code, title: c.title, kind: c.kind, status: c.status, signedYmd: c.signedYmd, amount: c.valueExVat, href: contractHref(c.id) }))
@@ -311,7 +321,7 @@ function valueRows(facts: OpsFacts, q: OpsQuery): ValueRow[] {
 }
 
 function collectedRows(facts: OpsFacts, q: OpsQuery): CollectedRow[] {
-  const { from, to } = periodBounds(q.month);
+  const { from, to } = q.period;
   const out: CollectedRow[] = [];
   for (const inv of facts.invoices) {
     if (!matchesStatus(q.status, inv.contractStatus)) continue;
@@ -333,7 +343,7 @@ function collectedRows(facts: OpsFacts, q: OpsQuery): CollectedRow[] {
 }
 
 function receivableRows(facts: OpsFacts, q: OpsQuery, today: Ymd): ReceivableRow[] {
-  const { to } = periodBounds(q.month);
+  const { to } = q.period;
   const cutoff = overdueCutoff(to, today);
   const out: ReceivableRow[] = [];
   for (const inv of facts.invoices) {
@@ -357,10 +367,10 @@ function receivableRows(facts: OpsFacts, q: OpsQuery, today: Ymd): ReceivableRow
   return out.sort((a, b) => (a.dueYmd ?? "9999").localeCompare(b.dueYmd ?? "9999") || a.code.localeCompare(b.code));
 }
 
-/** Ngân sách đã duyệt của kỳ = tháng (cả năm: mọi tháng của năm), khớp bộ lọc trạng thái HĐ (qua hợp đồng của dự án). */
-function budgetsInScope(facts: OpsFacts, q: OpsQuery): OpsBudgetFact[] {
+/** Ngân sách đã duyệt của mọi tháng trong kỳ, khớp bộ lọc trạng thái HĐ (qua hợp đồng của dự án). Biểu đồ Ngân sách / Đã chi dùng chung. */
+export function budgetsInScope(facts: Pick<OpsFacts, "budgets">, q: Pick<OpsQuery, "period" | "status">): OpsBudgetFact[] {
   return facts.budgets.filter(
-    (b) => budgetInPeriod(b.period, q.month) && b.status === "APPROVED" && (q.status === null || b.contractStatuses.includes(q.status)),
+    (b) => q.period.months.includes(b.period) && b.status === "APPROVED" && (q.status === null || b.contractStatuses.includes(q.status)),
   );
 }
 

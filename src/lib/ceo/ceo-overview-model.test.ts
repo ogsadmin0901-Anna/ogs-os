@@ -79,15 +79,19 @@ test("OGS-231: breadcrumb của khung ở /ceo — Tổng quan CEO › tab (› 
   assert.deepEqual(ceoCrumbSteps({ tab: "radar" }), [{ kind: "tab", tab: "radar", href: "/ceo?tab=radar" }]);
   assert.deepEqual(ceoCrumbSteps({ tab: "cash" }), [{ kind: "tab", tab: "cash", href: "/ceo?tab=cash" }]);
   assert.deepEqual(ceoCrumbSteps({ tab: "cash", month: "2026-12", status: "SIGNED", card: "receivable" }), [
-    { kind: "tab", tab: "cash", href: "/ceo?tab=cash&month=2026-12&status=SIGNED" },
+    { kind: "tab", tab: "cash", href: "/ceo?tab=cash&ky=2026-12&status=SIGNED" },
     { kind: "card", card: "receivable" },
   ]);
   assert.deepEqual(ceoCrumbSteps({ tab: "cash", status: "SIGNED" }), [{ kind: "tab", tab: "cash", href: "/ceo?tab=cash&status=SIGNED" }]);
   // Link cũ (?month= không có ?tab=) là tab Dòng tiền; thẻ lạ bỏ qua.
-  assert.deepEqual(ceoCrumbSteps({ month: "2026-11", card: "overdue" }), [{ kind: "tab", tab: "cash", href: "/ceo?tab=cash&month=2026-11" }]);
-  // OGS-240: xem cả năm (?year=) → link tab giữ year=.
+  // OGS-340: link cũ ?month= / ?year= → link tab mang ?ky= tương ứng (kỳ chung).
+  assert.deepEqual(ceoCrumbSteps({ month: "2026-11", card: "overdue" }), [{ kind: "tab", tab: "cash", href: "/ceo?tab=cash&ky=2026-11" }]);
   assert.deepEqual(ceoCrumbSteps({ tab: "cash", year: "2026", card: "value" }), [
-    { kind: "tab", tab: "cash", href: "/ceo?tab=cash&year=2026" },
+    { kind: "tab", tab: "cash", href: "/ceo?tab=cash&ky=2026" },
     { kind: "card", card: "value" },
+  ]);
+  assert.deepEqual(ceoCrumbSteps({ tab: "cash", ky: "2026-q2", card: "spent" }), [
+    { kind: "tab", tab: "cash", href: "/ceo?tab=cash&ky=2026-q2" },
+    { kind: "card", card: "spent" },
   ]);
 });

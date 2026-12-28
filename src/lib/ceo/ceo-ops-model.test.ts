@@ -8,19 +8,21 @@ import {
   OPS_DEBT_NOTE,
   buildOpsSummary,
   legExVat,
+  clampPeriod,
+  legacyOpsKy,
   monthBounds,
   monthOptions,
+  withYear,
+  yearOptions,
   opsHref,
+  opsPeriodOf,
   periodBounds,
   opsRows,
   overdueCutoff,
   parseOpsQuery,
-  clampPeriod,
   ratioOf,
   shiftMonth,
   sumAmount,
-  withYear,
-  yearOptions,
   type OpsBudgetFact,
   type OpsContractFact,
   type OpsFacts,
@@ -30,7 +32,7 @@ import {
 } from "@/lib/ceo/ceo-ops-model";
 
 const TODAY = "2026-12-22";
-const DEC: OpsQuery = { month: "2026-12", status: null, card: null };
+const DEC: OpsQuery = { period: opsPeriodOf("2026-12"), ky: null, status: null, card: null };
 
 const contract = (p: Partial<OpsContractFact> = {}): OpsContractFact => ({
   id: "c1",
@@ -78,23 +80,33 @@ const budget = (p: Partial<OpsBudgetFact> = {}): OpsBudgetFact => ({
 });
 const facts = (p: Partial<OpsFacts> = {}): OpsFacts => ({ contracts: [], invoices: [], budgets: [], ...p });
 
-test("URL: tháng mặc định = tháng hiện tại; tháng sai → mặc định; link cũ ?from= → tháng của ngày đó; trạng thái theo mã", () => {
-  assert.deepEqual(parseOpsQuery({}, TODAY), { month: "2026-12", status: null, card: null });
-  assert.equal(parseOpsQuery({ month: "2026-13" }, TODAY).month, "2026-12");
-  assert.equal(parseOpsQuery({ month: "1999-01" }, TODAY).month, "2026-12");
-  assert.equal(parseOpsQuery({ from: "2026-10-01", to: "2026-10-31" }, TODAY).month, "2026-10");
-  assert.equal(parseOpsQuery({ month: "2026-11", status: "SIGNED", card: "receivable" }, TODAY).status, "Đã ký");
-  assert.equal(parseOpsQuery({ status: "Đã ký" }, TODAY).status, null, "chỉ nhận mã, không nhận chữ");
-  assert.equal(parseOpsQuery({ card: "deals" }, TODAY).card, null);
+test("OGS-340 URL: kỳ do bộ chọn kỳ chung truyền vào; trạng thái theo mã; thẻ lạ bỏ qua", () => {
+  const p = opsPeriodOf("2026-11");
+  assert.deepEqual(parseOpsQuery({ status: "SIGNED", card: "receivable" }, p, "2026-11"), { period: p, ky: "2026-11", status: "Đã ký", card: "receivable" });
+  assert.equal(parseOpsQuery({ status: "Đã ký" }, p, null).status, null, "chỉ nhận mã, không nhận chữ");
+  assert.equal(parseOpsQuery({ card: "deals" }, p, null).card, null);
+  // OGS-240: "Tạm dừng" bỏ khỏi bộ lọc → link cũ ?status=PAUSED = Tất cả trạng thái.
+  assert.equal(parseOpsQuery({ status: "PAUSED" }, p, null).status, null);
 });
 
-test("AC1: URL giữ tháng + trạng thái HĐ (+ thẻ); đổi tháng ra link mới", () => {
-  assert.equal(opsHref({ month: "2026-11", status: "Đã ký", card: "value" }), "/ceo?tab=cash&month=2026-11&status=SIGNED&card=value");
-  assert.equal(opsHref({ month: "2026-12", status: null }), "/ceo?tab=cash&month=2026-12");
-  const q = parseOpsQuery(Object.fromEntries(new URLSearchParams("tab=ops&month=2026-11&status=ACCEPTING&card=spent")), TODAY);
-  assert.deepEqual(q, { month: "2026-11", status: "Đang nghiệm thu", card: "spent" });
-  // OGS-240: "Tạm dừng" bỏ khỏi bộ lọc → link cũ ?status=PAUSED = Tất cả trạng thái.
-  assert.equal(parseOpsQuery({ month: "2026-11", status: "PAUSED" }, TODAY).status, null);
+test("OGS-340 link: giữ kỳ chung (?ky=) + trạng thái HĐ (+ thẻ); link cũ ?month= / ?year= → ?ky= tương ứng", () => {
+  assert.equal(opsHref({ ky: "2026-q2", status: "Đã ký", card: "value" }), "/ceo?tab=cash&ky=2026-q2&status=SIGNED&card=value");
+  assert.equal(opsHref({ ky: "2026-ytd", status: null }), "/ceo?tab=cash&ky=2026-ytd");
+  assert.equal(opsHref({ ky: null, status: null }), "/ceo?tab=cash");
+  assert.equal(legacyOpsKy({ month: "2026-11" }), "2026-11");
+  assert.equal(legacyOpsKy({ year: "2027" }), "2027");
+  assert.equal(legacyOpsKy({ year: "2027", month: "2027-03" }), "2027-03", "?month= thắng ?year=");
+  assert.equal(legacyOpsKy({ month: "all" }), null);
+  assert.equal(legacyOpsKy({}), null);
+});
+
+test("OGS-340 kỳ: tháng / cả năm → khoảng ngày + các tháng", () => {
+  assert.deepEqual(opsPeriodOf("2026-02"), { from: "2026-02-01", to: "2026-02-28", months: ["2026-02"] });
+  const y = opsPeriodOf("2026");
+  assert.equal(y.from, "2026-01-01");
+  assert.equal(y.to, "2026-12-31");
+  assert.equal(y.months.length, 12);
+  assert.deepEqual(periodBounds("2026"), { from: "2026-01-01", to: "2026-12-31" });
 });
 
 test("tháng: ngày đầu / cuối (tháng 2, tháng 12), cộng trừ tháng", () => {
@@ -169,7 +181,7 @@ test("Còn phải thu: hóa đơn xuất đến hết tháng chưa thu đủ (ch
   // Tháng đã qua: hạn ≤ ngày cuối tháng là quá hạn.
   assert.equal(overdueCutoff("2026-11-30", TODAY), "2026-12-01");
   assert.equal(overdueCutoff("2026-12-31", TODAY), TODAY);
-  const nov = buildOpsSummary(facts({ invoices: [invoice({ issueYmd: "2026-11-01", dueYmd: "2026-11-30" })] }), { ...DEC, month: "2026-11" }, TODAY);
+  const nov = buildOpsSummary(facts({ invoices: [invoice({ issueYmd: "2026-11-01", dueYmd: "2026-11-30" })] }), { ...DEC, period: opsPeriodOf("2026-11") }, TODAY);
   assert.deepEqual(nov.overdue, { amount: 20_000_000, count: 1 });
 });
 
@@ -195,7 +207,7 @@ test("Ngân sách / Đã chi: ngân sách đã duyệt của kỳ, Đã chi = y�
   const accepting = buildOpsSummary(f, { ...DEC, status: "Đang nghiệm thu" }, TODAY);
   assert.equal(accepting.budget, 30_000_000);
   assert.equal(accepting.spent, 0, "có ngân sách mà chưa chi → 0 thật");
-  const none = buildOpsSummary(f, { ...DEC, month: "2026-10" }, TODAY);
+  const none = buildOpsSummary(f, { ...DEC, period: opsPeriodOf("2026-10") }, TODAY);
   assert.equal(none.budget, null);
   assert.equal(none.spent, null);
   assert.equal(none.spentRatio, null);
@@ -214,7 +226,7 @@ test("AC1: tổng danh sách mở từ thẻ = số trên thẻ, với mọi th�
   });
   for (const status of [null, "Đã ký", "Chờ ký", "Hủy"] as const) {
     for (const month of ["2026-11", "2026-12", "2026", "2025"]) {
-      const q: OpsQuery = { month, status, card: null };
+      const q: OpsQuery = { period: opsPeriodOf(month), ky: null, status, card: null };
       const s = buildOpsSummary(f, q, TODAY);
       const card = { value: s.value, collected: s.collected, receivable: s.receivable, budget: s.budget ?? 0, spent: s.spent ?? 0 };
       for (const c of OPS_CARDS) assert.equal(sumAmount(opsRows(c, f, q, TODAY).rows), card[c], `${c} ${month} ${status}`);
@@ -235,42 +247,22 @@ test("AC3: khối Chờ CEO duyệt gọi đúng hàm nguồn của nút Chờ t
   assert.match(page, /loadCeoApprovals\(session\)/);
 });
 
-// ---------- OGS-240: lọc theo Năm (Anna sửa 24/12, thay cho "Tất cả tháng") ----------
+// ---------- Kỳ nhiều tháng (OGS-240 cả năm → OGS-340 kỳ chung: quý, từ đầu năm đến nay) ----------
 
-test("OGS-286: link cũ trỏ kỳ trước 2026 → kỳ đầu tiên hợp lệ (cả năm 2026 / Tháng 01/2026), không lỗi", () => {
-  assert.equal(parseOpsQuery({ year: "2025" }, TODAY).month, "2026");
-  assert.equal(parseOpsQuery({ month: "2025-03" }, TODAY).month, "2026-01");
-  assert.equal(parseOpsQuery({ from: "2024-10-01" }, TODAY).month, "2026-01");
-  assert.equal(parseOpsQuery({ month: "2026-02" }, TODAY).month, "2026-02");
-  assert.equal(clampPeriod("2023"), "2026");
-  assert.equal(clampPeriod("2027"), "2027");
-  assert.equal(clampPeriod(""), "", "chuỗi rỗng (breadcrumb) giữ nguyên");
-});
-
-test("OGS-240 URL: ?year=2026 → cả năm, link giữ year=; ?month= thắng ?year=; mở lần đầu vẫn là tháng hiện tại", () => {
-  assert.equal(parseOpsQuery({ year: "2026" }, TODAY).month, "2026");
-  assert.equal(parseOpsQuery({ year: "2027", month: "2027-03" }, TODAY).month, "2027-03");
-  assert.equal(parseOpsQuery({}, TODAY).month, "2026-12");
-  assert.equal(parseOpsQuery({ year: "1999" }, TODAY).month, "2026-12", "năm ngoài khoảng → tháng hiện tại");
-  assert.equal(parseOpsQuery({ month: "all" }, TODAY).month, "2026-12", "bỏ Tất cả tháng → tháng hiện tại");
-  assert.equal(opsHref({ month: "2026", status: "Đã ký", card: "value" }), "/ceo?tab=cash&year=2026&status=SIGNED&card=value");
-  assert.equal(opsHref({ month: "2026-03", status: null }), "/ceo?tab=cash&month=2026-03");
-});
-
-test("OGS-240 ô Năm / ô Tháng: năm mới nhất trước; Cả năm đứng đầu rồi Tháng 01…12; đổi năm giữ lựa chọn tháng", () => {
-  assert.deepEqual(yearOptions(TODAY, "2026-12"), ["2026"], "OGS-286: không có năm trước 2026");
-  assert.deepEqual(yearOptions("2028-05-01", "2028-05"), ["2028", "2027", "2026"]);
-  assert.deepEqual(yearOptions(TODAY, "2030"), ["2030", "2026"], "năm đang chọn ngoài khoảng vẫn có");
-  assert.deepEqual(yearOptions(TODAY, "2023-05"), ["2026"], "năm đang chọn trước 2026 cũng không hiện");
-  const m = monthOptions("2027");
-  assert.equal(m.length, 13);
-  assert.equal(m[0], "2027", "Cả năm đứng đầu");
-  assert.equal(m[1], "2027-01");
-  assert.equal(m.at(-1), "2027-12");
-  assert.equal(withYear("2026", "2027"), "2027");
-  assert.equal(withYear("2026-03", "2027"), "2027-03");
-  assert.deepEqual(periodBounds("2026"), { from: "2026-01-01", to: "2026-12-31" });
-  assert.deepEqual(periodBounds("2026-02"), { from: "2026-02-01", to: "2026-02-28" });
+test("OGS-340 quý / từ đầu năm đến nay: 5 thẻ tính đúng các tháng của kỳ", () => {
+  const f = facts({
+    contracts: [contract({ signedYmd: "2026-04-10" }), contract({ id: "c2", code: "CON002", signedYmd: "2026-07-01", valueExVat: 9 })],
+    budgets: [budget({ period: "2026-05" }), budget({ id: "b2", period: "2026-07", amountLimit: 9 })],
+  });
+  const q2: OpsQuery = { period: { from: "2026-04-01", to: "2026-06-30", months: ["2026-04", "2026-05", "2026-06"] }, ky: "2026-q2", status: null, card: null };
+  const s = buildOpsSummary(f, q2, TODAY);
+  assert.equal(s.value, 100_000_000);
+  assert.equal(s.budget, 50_000_000);
+  // YTD năm chưa tới: khoảng rỗng → không dòng nào, Ngân sách "Chưa có".
+  const empty: OpsQuery = { period: { from: "2027-01-01", to: "2026-12-31", months: [] }, ky: "2027-ytd", status: null, card: null };
+  const e = buildOpsSummary(f, empty, TODAY);
+  assert.equal(e.value, 0);
+  assert.equal(e.budget, null);
 });
 
 test("OGS-240 cả năm: 5 thẻ = mọi tháng trong năm (Còn phải thu đến hết năm, Ngân sách mọi tháng trong năm)", () => {
@@ -299,7 +291,7 @@ test("OGS-240 cả năm: 5 thẻ = mọi tháng trong năm (Còn phải thu đ�
       budget({ id: "b4", period: "2026-06", status: "DRAFT", amountLimit: 2 }), // chưa duyệt
     ],
   });
-  const y: OpsQuery = { month: "2026", status: null, card: null };
+  const y: OpsQuery = { period: opsPeriodOf("2026"), ky: null, status: null, card: null };
   const s = buildOpsSummary(f, y, TODAY);
   assert.equal(s.value, 140_000_000);
   assert.equal(s.contractCount, 2);
@@ -310,30 +302,37 @@ test("OGS-240 cả năm: 5 thẻ = mọi tháng trong năm (Còn phải thu đ�
   assert.equal(s.budget, 70_000_000);
   assert.equal(s.spent, 10);
   // Năm đã qua: hạn ≤ 31/12 là quá hạn.
-  const y25 = buildOpsSummary(facts({ invoices: [invoice({ issueYmd: "2025-06-01", dueYmd: "2025-12-31" })] }), { ...y, month: "2025" }, TODAY);
+  const y25 = buildOpsSummary(facts({ invoices: [invoice({ issueYmd: "2025-06-01", dueYmd: "2025-12-31" })] }), { ...y, period: opsPeriodOf("2025") }, TODAY);
   assert.deepEqual(y25.overdue, { amount: 20_000_000, count: 1 });
   // Chọn lại 1 tháng → số như trước (chỉ tháng đó).
   const dec = buildOpsSummary(f, DEC, TODAY);
   assert.equal(dec.value, 100_000_000);
   assert.equal(dec.budget, 50_000_000);
   // Năm không có ngân sách đã duyệt → Chưa có.
-  assert.equal(buildOpsSummary(f, { ...y, month: "2024" }, TODAY).budget, null);
+  assert.equal(buildOpsSummary(f, { ...y, period: opsPeriodOf("2024") }, TODAY).budget, null);
 });
 
-test("OGS-240 lọc theo Năm: messages có ô Năm, Cả năm (dùng chung mọi tab CEO), Tất cả trạng thái và câu gợi ý theo năm (vi + en)", () => {
+test("OGS-340: bỏ ô Năm / Tháng riêng — messages của 5 thẻ theo kỳ, nhãn trước VAT (vi + en)", () => {
   for (const lang of ["vi", "en"]) {
-    const ceo = JSON.parse(readFileSync(join(process.cwd(), "messages", `${lang}.json`), "utf8")).components.ceo;
-    const m = ceo.ops;
-    assert.ok(ceo.period.namLabel && ceo.period.thangLabel && ceo.period.caNam && ceo.period.thang, lang);
-    assert.equal(m.filter.tatCaThang, undefined, `${lang}: bỏ Tất cả tháng`);
-    assert.ok(m.cardsAriaYear, lang);
-    for (const k of ["value", "receivable", "budget", "budgetMissing"]) assert.ok(m.hintYear[k], `${lang} hintYear.${k}`);
-    for (const k of OPS_CARDS) assert.ok(m.list.nguonYear[k], `${lang} nguonYear.${k}`);
+    const m = JSON.parse(readFileSync(join(process.cwd(), "messages", `${lang}.json`), "utf8")).components.ceo.ops;
+    assert.equal(m.hintYear, undefined, lang);
+    assert.equal(m.list.nguonYear, undefined, lang);
+    assert.ok(m.truocVat && m.cardsVatNote, lang);
+    for (const k of OPS_CARDS) assert.ok(m.list.nguon[k], `${lang} nguon.${k}`);
   }
-  const vi = JSON.parse(readFileSync(join(process.cwd(), "messages", "vi.json"), "utf8")).components.ceo;
-  assert.equal(vi.period.namLabel, "Năm");
-  assert.equal(vi.period.caNam, "Cả năm");
-  // Anna 24/12: ô tháng bản VI hiện "Tháng 12/2026" (không phải "December 2026").
-  assert.equal(vi.period.thang.replace("{month}", "12").replace("{year}", "2026"), "Tháng 12/2026");
-  assert.equal(vi.ops.filter.moiTrangThai, "Tất cả trạng thái");
+  const vi = JSON.parse(readFileSync(join(process.cwd(), "messages", "vi.json"), "utf8")).components.ceo.ops;
+  assert.equal(vi.truocVat, "Trước VAT");
+  assert.equal(vi.filter.moiTrangThai, "Tất cả trạng thái");
+});
+
+test("OGS-240 ô Năm / ô Tháng (còn dùng ở tab Hiệu suất công việc): năm mới nhất trước; Cả năm đứng đầu; kỳ trước 2026 kẹp về 2026", () => {
+  assert.deepEqual(yearOptions(TODAY, "2026-12"), ["2026"], "OGS-286: không có năm trước 2026");
+  assert.deepEqual(yearOptions("2028-05-01", "2028-05"), ["2028", "2027", "2026"]);
+  const m = monthOptions("2027");
+  assert.equal(m.length, 13);
+  assert.equal(m[0], "2027", "Cả năm đứng đầu");
+  assert.equal(withYear("2026-03", "2027"), "2027-03");
+  assert.equal(clampPeriod("2023"), "2026");
+  assert.equal(clampPeriod("2025-03"), "2026-01");
+  assert.equal(clampPeriod(""), "");
 });

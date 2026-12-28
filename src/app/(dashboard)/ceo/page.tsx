@@ -8,20 +8,21 @@ import { canUseCeoRadar } from "@/lib/ceo/ceo-access-server";
 import { CEO_TABS_UNDER_CONSTRUCTION } from "@/lib/ceo/goal-business-model";
 import { bizMessages } from "@/lib/ceo/goal-business-i18n";
 import { getBizLocale } from "@/lib/ceo/goal-business-server";
-import { CEO_PERIOD_COOKIE, CEO_PERIOD_PARAM, ceoPeriodParam, resolveCeoPeriod } from "@/lib/ceo/ceo-period-model";
+import { CEO_PERIOD_COOKIE, CEO_PERIOD_PARAM, ceoPeriodParam, ceoPeriodRange, resolveCeoPeriod } from "@/lib/ceo/ceo-period-model";
 import { CeoRadarSkeleton, CeoRadarTab } from "@/components/ceo/radar/ceo-radar-tab";
 import { CeoPlanTab } from "@/components/ceo/radar/ceo-plan-tab";
 import { CeoTasksTab } from "@/components/ceo/ceo-tasks-tab";
 import { CeoAiTab } from "@/components/ceo/ceo-ai-tab";
 import { ceoLegacyRedirect, resolveCeoTab, type RawParams } from "@/lib/ceo/ceo-overview-model";
-import { buildOpsSummary, opsRows, parseOpsQuery } from "@/lib/ceo/ceo-ops-model";
-import { loadCeoApprovals, loadOpsFacts } from "@/lib/ceo/ceo-ops-server";
+import { contractStatusFromCode, isOpsCard, legacyOpsKy, opsHref, parseOpsQuery } from "@/lib/ceo/ceo-ops-model";
+import { loadCeoApprovals } from "@/lib/ceo/ceo-ops-server";
 import { loadClientOverview } from "@/lib/ceo/ceo-clients-server";
 import { financeViewerOf } from "@/lib/finance/finance-access";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
 import { CeoHeader, CeoTabSoon, type CeoShellData } from "@/components/ceo/ceo-ui";
 import { CeoOpsFilter } from "@/components/ceo/ceo-ops-filter";
-import { CeoOpsView, type OpsViewData } from "@/components/ceo/ceo-ops-view";
+import { CeoCashTab } from "@/components/ceo/ceo-cash-tab";
+import { CeoCashSkeleton } from "@/components/ceo/ceo-cash-view";
 import { CeoClientsView } from "@/components/ceo/ceo-clients-view";
 import { OtReportPanel } from "@/components/attendance/ot-report-panel";
 import { currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
@@ -31,7 +32,7 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 // CEO Command Center (/ceo — OGS-337, đợt 2 của TASK-0382) = mục menu "Tổng quan CEO". 7 tab đúng thứ tự spec:
 //   Mục tiêu kinh doanh (mặc định, /ceo hoặc ?tab=goals — OGS-338: 5 khối gập A–E + Mô phỏng 01–03; OGS-339: + Cài đặt Radar ở cuối) ·
 //   CEO Radar (?tab=radar — OGS-339: chỉ xem — thẻ KPI, 3 biểu đồ, Việc cần CEO xử lý; số = số tab 1 cùng kỳ) ·
-//   Dòng tiền & Công nợ (?tab=cash — nội dung tab Điều hành cũ OGS-190: 5 thẻ tiền, ô Tháng riêng) · Danh mục khách hàng (?tab=clients —
+//   Dòng tiền & Công nợ (?tab=cash — OGS-340: 5 thẻ tiền cũ của tab Điều hành + 6 KPI, 4 biểu đồ, Top 5; theo kỳ chung) · Danh mục khách hàng (?tab=clients —
 //   OGS-190) · Hiệu suất công việc (?tab=tasks — OGS-191, ô Tháng riêng) · Nhân sự & Năng lực (?tab=people — báo cáo Chấm công & OT
 //   OGS-193, dùng chung OtReportPanel của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192).
 // Link cũ: ?tab=ops → cash, ?tab=attendance → people, link chỉ có bộ lọc tháng (không có tab) → cash (đổi URL — ceoLegacyRedirect);
@@ -39,8 +40,8 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 // Quyền (Anna chốt 28/12): máy chủ kiểm TRƯỚC khi đọc tab / nạp gì — CHỈ CEO V6.3 có khoá ceo.radar (luật CEO Radar, canUseCeoRadar);
 // Admin, vai khác, người được cấp tay ceo.view / ceo.overview → HTTP 403 thật. Số tiền của tab Dòng tiền / Danh mục khách hàng vẫn cần
 // thêm finance.view như cũ. API báo cáo OT (/api/v1/attendance/ot/report) dùng chung với trang Chấm công & OT → giữ quyền cũ.
-// Dùng chung mọi tab: bộ chọn kỳ (?ky= + cookie — ceo-period-model.ts; hiện Mục tiêu kinh doanh + Radar theo kỳ chung) + hộp "Chờ CEO
-// duyệt".
+// Dùng chung mọi tab: bộ chọn kỳ (?ky= + cookie — ceo-period-model.ts; Mục tiêu kinh doanh, Radar, Dòng tiền & Công nợ theo kỳ chung) + hộp
+// "Chờ CEO duyệt".
 // Đang tải: loading.tsx · Lỗi + Thử lại: error.tsx.
 
 export default async function CeoOverviewPage({ searchParams }: { searchParams: Promise<RawParams> }) {
@@ -52,6 +53,13 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   if (legacy) redirect(legacy);
 
   const tab = resolveCeoTab(params);
+  // OGS-340: link cũ của tab Dòng tiền (?month=YYYY-MM / ?year=YYYY, ô Tháng riêng đã bỏ) → kỳ chung tương ứng (?ky=).
+  const legacyKy = tab === "cash" && !params[CEO_PERIOD_PARAM] ? legacyOpsKy(params) : null;
+  if (legacyKy) {
+    const card = Array.isArray(params.card) ? params.card[0] : params.card;
+    const status = Array.isArray(params.status) ? params.status[0] : params.status;
+    redirect(opsHref({ ky: legacyKy, status: contractStatusFromCode(status ?? ""), card: isOpsCard(card) ? card : null }));
+  }
   const today = vnToday();
   const period = resolveCeoPeriod(params[CEO_PERIOD_PARAM], (await cookies()).get(CEO_PERIOD_COOKIE)?.value, today);
   const [locale, approvals] = await Promise.all([getBizLocale(), loadCeoApprovals(session)]);
@@ -59,7 +67,7 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
   const shell: CeoShellData = {
     period: ceoPeriodParam(period),
     today,
-    periodLinked: tab === "radar" || tab === "goals" || CEO_TABS_UNDER_CONSTRUCTION.has(tab),
+    periodLinked: tab === "radar" || tab === "goals" || tab === "cash" || CEO_TABS_UNDER_CONSTRUCTION.has(tab),
     approvals,
     approvalsOpen: params.approvals === "open",
   };
@@ -131,21 +139,27 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     );
   }
 
-  // Tab "Dòng tiền & Công nợ" (nội dung tab Điều hành cũ — OGS-190): Tháng + Trạng thái HĐ trên URL; 5 thẻ tiền + danh sách của thẻ đang
-  // mở + ghi chú công nợ.
+  // Tab "Dòng tiền & Công nợ" (OGS-340): kỳ chung + Trạng thái HĐ (5 thẻ) trên URL. Bộ lọc hiện ngay; phần số (5 thẻ trước VAT → 6 KPI →
+  // 4 biểu đồ → Top 5) tải trong Suspense theo kỳ. Không có finance.view → câu báo, không đọc / hiện số tiền nào.
   const t = await getTranslations("components.ceo.ops");
-  const q = parseOpsQuery(params, today);
-  const facts = finance.canView ? await loadOpsFacts(q) : null;
-  const data: OpsViewData = {
-    q,
-    money: facts ? { summary: buildOpsSummary(facts, q, today), list: q.card ? opsRows(q.card, facts, q, today) : null } : null,
-  };
+  const range = ceoPeriodRange(period);
+  const q = parseOpsQuery(params, { from: range.from, to: range.to, months: range.months }, shell.period);
 
   return (
     <div className="space-y-5 animate-fade-in">
       <CeoHeader subtitle={t("phuDeTab")} active="cash" locale={locale} shell={shell} />
-      <CeoOpsFilter month={q.month} status={q.status} card={q.card} today={today} />
-      <CeoOpsView data={data} locale={locale} />
+      {finance.canView ? (
+        <>
+          <CeoOpsFilter ky={q.ky} status={q.status} card={q.card} />
+          <Suspense key={`${shell.period}|${q.status ?? ""}`} fallback={<CeoCashSkeleton label={t("dangTaiSo")} />}>
+            <CeoCashTab session={session} period={period} q={q} today={today} locale={locale} />
+          </Suspense>
+        </>
+      ) : (
+        <p role="note" className="rounded-xl border border-os-line bg-os-surface px-4 py-6 text-center text-[13px] text-os-muted" data-ceo-cash-no-money>
+          {t("canQuyenFinance")}
+        </p>
+      )}
     </div>
   );
 }

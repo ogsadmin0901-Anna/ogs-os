@@ -1451,16 +1451,16 @@
         "caNam": "Cả năm"
       },
       "ops": {
-        "phuDeTab": "Tiền hợp đồng, tiền đã thu, ngân sách theo tháng và việc đang chờ CEO duyệt. Mọi số tiền tính trước VAT.",
+        "phuDeTab": "Dòng tiền thật theo sao kê, công nợ, ngân sách và việc đang chờ CEO duyệt, theo kỳ đang chọn. Chỉ xem.",
         "filter": {
           "trangThaiHd": "Trạng thái HĐ",
           "moiTrangThai": "Tất cả trạng thái",
           "xoaLoc": "Xoá lọc",
-          "dangTai": "Đang tải…"
+          "dangTai": "Đang tải…",
+          "phamVi": "Chỉ lọc 5 thẻ và biểu đồ ngân sách"
         },
         "chuaCo": "Chưa có",
-        "cardsAria": "5 thẻ tiền của tháng đang chọn — bấm thẻ để mở danh sách",
-        "cardsAriaYear": "5 thẻ tiền của cả năm đang chọn — bấm thẻ để mở danh sách",
+        "cardsAria": "5 thẻ tiền của kỳ đang chọn — bấm thẻ để mở danh sách",
         "cards": {
           "value": "Giá trị HĐ",
           "collected": "Đã thu",
@@ -1469,36 +1469,23 @@
           "spent": "Đã chi"
         },
         "hint": {
-          "value": "Hợp đồng và phụ lục ký trong tháng",
+          "value": "Hợp đồng và phụ lục ký trong kỳ",
           "collected": "{pct} giá trị HĐ đã thu",
-          "receivable": "Hóa đơn xuất đến hết tháng, chưa thu đủ",
-          "budget": "Ngân sách đã duyệt của kỳ",
+          "receivable": "Hóa đơn xuất đến hết kỳ, chưa thu đủ",
+          "budget": "Ngân sách đã duyệt của các tháng trong kỳ",
           "budgetMissing": "Kỳ này chưa có ngân sách đã duyệt",
           "spent": "{pct} ngân sách đã chi"
-        },
-        "hintYear": {
-          "value": "Hợp đồng và phụ lục ký trong năm",
-          "receivable": "Hóa đơn xuất đến hết năm, chưa thu đủ",
-          "budget": "Ngân sách đã duyệt của các tháng trong năm",
-          "budgetMissing": "Năm này chưa có ngân sách đã duyệt"
         },
         "soHopDong": "{contracts} hợp đồng · {annexes} phụ lục khớp bộ lọc",
         "list": {
           "tieuDe": "Danh sách · {card}",
           "phuDe": "{count} dòng · Nguồn: {source}",
           "nguon": {
-            "value": "Hợp đồng và phụ lục ký trong tháng",
-            "collected": "chặng thu đã nối giao dịch ngân hàng trong tháng",
-            "receivable": "hóa đơn xuất đến hết tháng chưa thu đủ",
-            "budget": "ngân sách đã duyệt của kỳ",
+            "value": "hợp đồng và phụ lục ký trong kỳ",
+            "collected": "chặng thu đã nối giao dịch ngân hàng trong kỳ",
+            "receivable": "hóa đơn xuất đến hết kỳ chưa thu đủ",
+            "budget": "ngân sách đã duyệt của các tháng trong kỳ",
             "spent": "yêu cầu chi được chi của các ngân sách trong kỳ"
-          },
-          "nguonYear": {
-            "value": "hợp đồng và phụ lục ký trong năm",
-            "collected": "chặng thu đã nối giao dịch ngân hàng trong năm",
-            "receivable": "hóa đơn xuất đến hết năm chưa thu đủ",
-            "budget": "ngân sách đã duyệt của các tháng trong năm",
-            "spent": "yêu cầu chi được chi của các ngân sách trong năm"
           },
           "dong": "Đóng danh sách",
           "tong": "Tổng",
@@ -1529,13 +1516,12 @@
           "ngayDuyet": "Ngày được chi",
           "soTienChi": "Số tiền chi"
         },
-        "debt": {
-          "tieuDe": "Còn phải thu & quá hạn",
-          "tongQuaHan": "Tổng tiền quá hạn:",
-          "soHoaDon": "({count} hóa đơn đã qua hạn thanh toán mà chưa thu đủ)"
-        },
         "debtNote": "Còn phải thu là phần đã xuất hóa đơn chưa thu. Phần chưa xuất hóa đơn không tính vào công nợ.",
-        "canQuyenFinance": "Cần quyền Xem tài chính để xem số tiền."
+        "canQuyenFinance": "Cần quyền Xem tài chính để xem số tiền.",
+        "dangTaiSo": "Đang tải số liệu dòng tiền…",
+        "cardsTitle": "Hợp đồng & ngân sách",
+        "cardsVatNote": "Giá trị HĐ, Đã thu, Còn phải thu tính trước VAT",
+        "truocVat": "Trước VAT"
       },
       "clientsTab": {
         "phuDeTab": "Khách theo trạng thái, số khách và doanh thu từ đầu năm đến nay.",
@@ -2067,6 +2053,92 @@
           "noteIn": "Doanh thu ghi nhận = hoá đơn dịch vụ có ngày hoá đơn trong kỳ. Đã thu / Dự thu tiếp = như khối A (dự thu = hoá đơn chưa thu đủ, theo hạn thanh toán).",
           "noteOut": "Đã chi / Dự chi tiếp = khoản chi gắn hợp đồng của khách, ngày chi trong kỳ: đã nối giao dịch ngân hàng là Đã chi, chưa nối là Dự chi tiếp. Khoản chi không gắn hợp đồng không vào bảng này (vẫn vào P&L).",
           "noteDeposit": "Cọc và Thu hộ là cột riêng (hoá đơn đặt cọc / thu hộ trong kỳ), không cộng vào Doanh thu ghi nhận hay Đã thu."
+        }
+      },
+      "cash": {
+        "gomVat": "Tiền gồm VAT",
+        "chuaCoDuLieu": "Chưa có dữ liệu",
+        "loiKhoi": "Không tải được số liệu khối này. Tải lại trang để thử lại.",
+        "loiNgan": "Lỗi tải",
+        "kpi": {
+          "aria": "6 chỉ số dòng tiền và công nợ",
+          "tieuDe": "Dòng tiền & công nợ",
+          "thucThu": "Tiền thực thu",
+          "trongDoCoc": "Trong đó cọc / thu hộ: {amount}",
+          "thucChi": "Tiền thực chi",
+          "thucChiHint": "Giao dịch ra theo sao kê, gồm phí ngân hàng",
+          "thuan": "Dòng tiền thuần",
+          "thuanHint": "Thực thu trừ thực chi",
+          "soDu": "Số dư tiền",
+          "soDuHint": "Số dư cuối tháng {month} Tài chính nhập",
+          "soDuChuaNhap": "Tài chính chưa nhập số dư cuối tháng {month}",
+          "soDuKyChuaToi": "Kỳ chưa bắt đầu",
+          "phaiThu": "Công nợ phải thu",
+          "denHomNay": "Theo AR & AP Tài chính, tính đến {date}",
+          "quaHan": "Quá hạn",
+          "quaHanHint": "{count} hóa đơn đã qua hạn thanh toán"
+        },
+        "dichVu": {
+          "nhan": "Đã thu dịch vụ (khối E, tab Mục tiêu kinh doanh):",
+          "duThu": "Dự thu tiếp:",
+          "giaiThich": "Hai số này chỉ tính tiền dịch vụ nên khác Tiền thực thu (mọi tiền vào theo sao kê, gồm cọc / thu hộ).",
+          "loi": "Không tải được số Đã thu / Dự thu dịch vụ của khối E."
+        },
+        "charts": {
+          "thucThu": "Thực thu",
+          "thucChi": "Thực chi",
+          "thuan": "Dòng tiền thuần",
+          "phaiThu": "Phải thu",
+          "phaiTra": "Phải trả",
+          "duThu": "Dự thu",
+          "duChi": "Dự chi",
+          "nganSachDuyet": "Ngân sách duyệt",
+          "daChi": "Đã chi",
+          "dongTien": {
+            "tieuDe": "Dòng tiền theo tháng",
+            "phuDe": "Tiền vào / ra theo sao kê ngân hàng, gồm VAT"
+          },
+          "tuoiNo": {
+            "tieuDe": "Tuổi nợ phải thu / phải trả",
+            "phuDe": "Theo AR & AP Tài chính, tính đến hôm nay",
+            "khoang": {
+              "NOT_DUE": "Chưa đến hạn",
+              "OVERDUE_1_30": "Quá hạn 1–30 ngày",
+              "OVERDUE_31_60": "Quá hạn 31–60 ngày",
+              "OVERDUE_60_PLUS": "Quá hạn trên 60 ngày"
+            }
+          },
+          "duBao": {
+            "tieuDe": "Dự báo 30 / 60 / 90 ngày",
+            "phuDe": "Chỉ tính hóa đơn chưa thu và khoản chi chưa trả theo hạn; quá hạn hoặc chưa có hạn tính vào 30 ngày",
+            "moc": {
+              "D30": "Trong 30 ngày",
+              "D60": "31–60 ngày",
+              "D90": "61–90 ngày"
+            },
+            "sau90": "Còn {count} khoản có hạn sau 90 ngày (thu {inflow}, chi {outflow}) chưa tính vào biểu đồ."
+          },
+          "nganSach": {
+            "tieuDe": "Ngân sách duyệt so với Đã chi",
+            "phuDe": "Theo tháng, cùng nguồn 2 thẻ Ngân sách / Đã chi"
+          }
+        },
+        "top": {
+          "canThu": "5 khoản cần thu",
+          "canThuPhuDe": "Hóa đơn chưa thu — quá hạn lên trước, rồi số tiền lớn nhất",
+          "canChi": "5 khoản cần chi",
+          "canChiPhuDe": "Khoản chi chưa trả và yêu cầu chi được chi — quá hạn lên trước, rồi số tiền lớn nhất",
+          "chungTu": "Chứng từ",
+          "han": "Hạn thanh toán",
+          "soTien": "Số tiền (gồm VAT)",
+          "chuaCoHan": "Chưa có hạn",
+          "quaHanNgay": "quá hạn {days} ngày",
+          "moGoc": "Mở bản ghi gốc",
+          "loai": {
+            "INVOICE": "Hóa đơn",
+            "EXPENSE": "Khoản chi",
+            "SPEND": "Yêu cầu chi"
+          }
         }
       }
     },
