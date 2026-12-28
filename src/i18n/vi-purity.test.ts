@@ -135,6 +135,9 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   { prefix: "components.ceo.radar.planLink.", words: ["revenue", "clients", "headcount", "commission", "summary", "client", "cashflow"] },
   // OGS-338: màn Sub-category — "Category" (cột file FO như form Nhập Chi), "Payroll" (tên Category cố định của file FO).
   { prefix: "components.finance.subCategories.", words: ["category", "payroll"] },
+  // OGS-361: tab Dòng tiền & Công nợ — nhãn mockup Anna đặt sẵn (spec mục 11): "Cash control", "Cash balance", "AR Aging", "Cashflow theo
+  // tháng". Chữ tiếng Anh khác vẫn bị bắt.
+  { prefix: "components.ceo.cash.", words: ["cash", "control", "balance", "aging", "cashflow"] },
   // OGS-337: tên tab "CEO Radar" của CEO Command Center giữ đúng nguyên văn spec (tên khối OGS-303).
   { prefix: "ceoGoals:tabs.radar", words: ["radar"] },
 ];

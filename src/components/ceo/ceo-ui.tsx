@@ -29,7 +29,20 @@ export interface CeoShellData {
  * đang mở giữ trên URL (?tab=), link tab mang kỳ đang chọn (?ky=) để đổi tab vẫn giữ kỳ. Dưới thanh tab: bộ chọn kỳ + hộp Chờ CEO duyệt.
  * Ngôn ngữ theo lựa chọn chung VI | EN của người dùng (OGS-73) — trang truyền `locale`.
  */
-export function CeoHeader({ subtitle, active, locale = "vi", shell }: { subtitle: string; active: CeoTab; locale?: BizLocale; shell: CeoShellData }) {
+export function CeoHeader({
+  subtitle,
+  active,
+  locale = "vi",
+  toolbar = true,
+  shell,
+}: {
+  subtitle: string;
+  active: CeoTab;
+  locale?: BizLocale;
+  /** false = tab tự đặt bộ chọn kỳ + hộp Chờ CEO duyệt (tab Dòng tiền & Công nợ theo mockup — OGS-361: kỳ ở đầu tab, hộp duyệt ở dưới). */
+  toolbar?: boolean;
+  shell: CeoShellData;
+}) {
   const t = bizMessages(locale);
   return (
     <div className="space-y-3">
@@ -40,10 +53,12 @@ export function CeoHeader({ subtitle, active, locale = "vi", shell }: { subtitle
         className="mb-0"
         tabs={CEO_TABS.map((key) => ({ key, label: t.tabs[key], href: ceoTabHref(key, shell.period) }))}
       />
-      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-        <CeoPeriodBar value={shell.period} today={shell.today} linked={shell.periodLinked} />
-        <CeoApprovalsBox data={shell.approvals} defaultOpen={shell.approvalsOpen} />
-      </div>
+      {toolbar && (
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+          <CeoPeriodBar value={shell.period} today={shell.today} linked={shell.periodLinked} />
+          <CeoApprovalsBox data={shell.approvals} defaultOpen={shell.approvalsOpen} />
+        </div>
+      )}
     </div>
   );
 }
