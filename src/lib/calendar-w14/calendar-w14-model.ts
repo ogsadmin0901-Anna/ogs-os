@@ -309,6 +309,15 @@ export function taskEntry(entry: MyWorkEntry): CalendarW14Entry | null {
   };
 }
 
+/**
+ * OGS-350 — bấm chỗ trống trong ô ngày (chế độ Tháng của Lịch W14) → form Tạo việc điền sẵn Ngày làm = ngày đó VÀ Hạn = ngày đó. Lịch W14
+ * chỉ tải việc theo Hạn (loadCalendarW14 → loadMyWorkByDeadline) và xếp việc vào ô theo Hạn (taskEntry) — chỉ điền Ngày làm thì lưu xong
+ * việc không hiện trong ô. Người dùng vẫn xoá / đổi Hạn được trong form (xoá Hạn → việc không lên Lịch W14, vẫn ở Công việc).
+ */
+export function w14QuickCreateDates(day: Ymd): { defaultDate: Ymd; workDate: Ymd } {
+  return { defaultDate: day, workDate: day };
+}
+
 /** Sự kiện OS / Live → mục lịch (ngày + giờ bắt đầu / kết thúc theo giờ VN). */
 export function osEventEntry(event: CalendarOsEvent): CalendarW14Entry {
   const start = new Date(event.startAt);

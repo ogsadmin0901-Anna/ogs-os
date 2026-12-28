@@ -16,6 +16,7 @@ import {
   quickClientValue,
   quickClientsAllowed,
   quickCreatedNotice,
+  quickDueInput,
   quickNoteHtml,
   quickSpaceOptions,
   quickTarget,
@@ -109,7 +110,7 @@ const CLIENTS: QuickClient[] = [
   { id: "c3", name: "Khách C", code: null, spaceId: "crm2", brands: [] },
 ];
 
-test("Khách · Nhãn: khách 1 nhãn tự chọn nhãn, nhiều nhãn phải chọn (AC4, mục 9)", () => {
+test("Khách · Nhãn: khách 1 nhãn tự chọn nhãn; OGS-354: không chọn nhãn / khách chưa có nhãn vẫn lưu được", () => {
   assert.deepEqual(pickQuickClient(CLIENTS, "c1"), { customerId: "c1", brandId: "b1" });
   assert.deepEqual(pickQuickClient(CLIENTS, "c2"), { customerId: "c2", brandId: null });
   assert.deepEqual(pickQuickClient(CLIENTS, "c2", "b3"), { customerId: "c2", brandId: "b3" });
@@ -118,8 +119,8 @@ test("Khách · Nhãn: khách 1 nhãn tự chọn nhãn, nhiều nhãn phải ch
   assert.equal(pickQuickClient(CLIENTS, "zz"), null);
   assert.equal(quickClientError(CLIENTS, null), null);
   assert.equal(quickClientError(CLIENTS, { customerId: "c1", brandId: "b1" }), null);
-  assert.equal(quickClientError(CLIENTS, { customerId: "c2", brandId: null }), "brandRequired");
-  assert.equal(quickClientError(CLIENTS, { customerId: "c3", brandId: null }), "noBrand");
+  assert.equal(quickClientError(CLIENTS, { customerId: "c2", brandId: null }), null);
+  assert.equal(quickClientError(CLIENTS, { customerId: "c3", brandId: null }), null);
   assert.equal(quickClientError(CLIENTS, { customerId: "zz", brandId: null }), "notFound");
 });
 
@@ -132,15 +133,18 @@ test("Khách · Nhãn: khách mặc định theo nhóm bấm + → khách đang 
   assert.equal(defaultQuickClient([], { groupKey: "client:c1" }), null);
 });
 
-test("Khách · Nhãn: 1 dòng mỗi cặp khách · nhãn, khách chưa có nhãn hiện mờ; giá trị đọc lại được", () => {
+test("Khách · Nhãn: mỗi khách 1 dòng không nhãn + 1 dòng mỗi cặp khách · nhãn, đều chọn được (OGS-354); giá trị đọc lại được", () => {
   const options = quickClientOptions(CLIENTS);
   assert.deepEqual(options.map((o) => [o.value, o.brand, o.disabled]), [
+    ["c1", null, false],
     ["c1|b1", "Nhãn A1", false],
+    ["c2", null, false],
     ["c2|b2", "Nhãn B1", false],
     ["c2|b3", "Nhãn B2", false],
-    ["c3", null, true],
+    ["c3", null, false],
   ]);
   assert.match(options[0].keywords, /CUS-1/);
+  assert.match(options[1].keywords, /CUS-1 Nhãn A1/);
   assert.deepEqual(parseQuickClientValue("c2|b3"), { customerId: "c2", brandId: "b3" });
   assert.deepEqual(parseQuickClientValue("c2"), { customerId: "c2", brandId: null });
   assert.equal(parseQuickClientValue(""), null);
@@ -162,6 +166,23 @@ test("nơi lưu: có Khách · Nhãn → Không gian Khách hàng (space theo kh
   assert.deepEqual(quickTarget({ clients: CLIENTS, client: { customerId: "zz", brandId: null }, space }), { area: "INTERNAL", spaceId: "ogs" });
   assert.equal(quickTarget({ clients: CLIENTS, client: null, space: null }), null);
   assert.equal(quickTargetSpaceId({ area: "PEOPLE", spaceId: null }), null);
+});
+
+test("OGS-354: hạn của Quick Add — ô Giờ tuỳ chọn; Lặp lại mà để trống giờ vẫn 17:00", () => {
+  const today = "2027-01-10";
+  // Không lặp: chưa có ngày → không hạn (giờ bỏ qua); có ngày, giờ trống → chỉ ngày như cũ; có giờ → giờ hạn GMT+7.
+  assert.deepEqual(quickDueInput({ date: "", time: "14:00", repeating: false, today }), {});
+  assert.deepEqual(quickDueInput({ date: "2027-01-15", time: "", repeating: false, today }), { deadline: "2027-01-15" });
+  assert.deepEqual(quickDueInput({ date: "2027-01-15", time: "14:00", repeating: false, today }), {
+    deadline: "2027-01-15",
+    deadlineAt: "2027-01-15T07:00:00.000Z",
+  });
+  // Giờ sai dạng → coi như trống.
+  assert.deepEqual(quickDueInput({ date: "2027-01-15", time: "9h", repeating: false, today }), { deadline: "2027-01-15" });
+  // Lặp lại: giờ trống → 17:00 (như OGS-335); có giờ → dùng giờ đã chọn; chưa có ngày → hôm nay.
+  assert.deepEqual(quickDueInput({ date: "2027-01-15", time: "", repeating: true, today }), { deadline: "2027-01-15", deadlineAt: "2027-01-15T10:00:00.000Z" });
+  assert.deepEqual(quickDueInput({ date: "2027-01-15", time: "08:30", repeating: true, today }), { deadline: "2027-01-15", deadlineAt: "2027-01-15T01:30:00.000Z" });
+  assert.deepEqual(quickDueInput({ date: null, time: null, repeating: true, today }), { deadline: today, deadlineAt: "2027-01-10T10:00:00.000Z" });
 });
 
 test("PIC: mặc định mình; đổi nơi lưu mà PIC không là thành viên → về mình", () => {

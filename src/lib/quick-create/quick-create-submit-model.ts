@@ -23,8 +23,8 @@ export interface QuickCreateSubmitCheck {
 }
 
 /**
- * Các ô đang sai (thứ tự trên màn). Khớp luật máy chủ (targetDraftProblem): Không gian → Nơi lưu → (Clients) Khách → Nhãn. Chưa chọn
- * khách thì chỉ báo ô Khách (ô Nhãn còn khoá). Dự án KHÔNG bắt buộc.
+ * Các ô đang sai (thứ tự trên màn). Khớp luật máy chủ (targetDraftProblem): Không gian → Nơi lưu → (Clients) Khách. OGS-354: Nhãn và Dự
+ * án KHÔNG bắt buộc (việc Clients chỉ cần Khách hàng). Ô "brand" chỉ còn dùng để báo lỗi lưu nhãn gõ dở.
  */
 export function quickCreateProblems(c: QuickCreateSubmitCheck): QuickCreateField[] {
   const out: QuickCreateField[] = [];
@@ -32,10 +32,7 @@ export function quickCreateProblems(c: QuickCreateSubmitCheck): QuickCreateField
   if (!t.area) out.push("area");
   else if (!t.spaceId) out.push("space");
   if (c.needsType && !c.typeId) out.push("type");
-  if (t.area === "CLIENTS" && t.spaceId) {
-    if (!t.customerId) out.push("customer");
-    else if (!t.brandId) out.push("brand");
-  }
+  if (t.area === "CLIENTS" && t.spaceId && !t.customerId) out.push("customer");
   if (!c.title.trim()) out.push("title");
   if (c.privateBlocked) out.push("private");
   if (c.recurrenceBlocked) out.push("recurrence");
@@ -56,4 +53,26 @@ export function quickCreateBlockingField(problems: readonly QuickCreateField[], 
 /** Bấm Tạo có phải tự lưu nhãn gõ dở trước không (chỉ việc ở Không gian Khách hàng, đã chọn khách). */
 export function shouldAutoSaveBrand(target: TaskTargetDraft, pendingBrandName: string): boolean {
   return target.area === "CLIENTS" && !!target.customerId && !!pendingBrandName.trim();
+}
+
+/** Các ô Khách hàng gửi lên server action (Khách / Nhãn / Dịch vụ / Dự án của khách). */
+export interface QuickCreateClientsInput {
+  customerId?: string;
+  brandId?: string;
+  serviceId?: string;
+  projectId?: string;
+}
+
+/**
+ * OGS-354: dữ liệu Khách hàng gửi khi bấm Tạo. Chỉ việc ở Không gian Khách hàng mới gửi; ô để trống (vd Nhãn chọn "Không chọn nhãn" = "")
+ * → không gửi (undefined), vì schema của server action chặn chuỗi rỗng. `brandId` = nhãn đã chọn hoặc nhãn vừa tự lưu từ tên gõ dở.
+ */
+export function quickCreateClientsInput(target: TaskTargetDraft, brandId: string): QuickCreateClientsInput {
+  if (target.area !== "CLIENTS") return {};
+  return {
+    customerId: target.customerId || undefined,
+    brandId: brandId || undefined,
+    serviceId: target.serviceId || undefined,
+    projectId: target.projectId || undefined,
+  };
 }

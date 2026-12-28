@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { CalendarX2 } from "lucide-react";
 import { auth } from "@/lib/auth";
@@ -23,7 +24,7 @@ import { approvalViewerOfSession } from "@/lib/approvals/approval-server";
 import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 import { canViewAllWorkItems } from "@/lib/all-work/all-work-access";
 import { isSystemAdmin } from "@/lib/authz";
-import { ScreenErrorRefresh } from "@/components/screen-state";
+import { ScreenErrorRefresh, ScreenLoading } from "@/components/screen-state";
 import { getProductWeek } from "@/actions/product-week";
 import { ProductWeekBoard } from "@/components/calendar/product-week/product-week-board";
 import { getTeamWeek } from "@/actions/team-week";
@@ -380,7 +381,15 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           </div>
         )}
       </div>
-      <CalendarTabContent view={view} params={params} today={today} />
+      {calendarTab ? (
+        // OGS-350: máy chủ không biết cỡ màn → tab Lịch W14 vẫn được dựng, nhưng phần tải dữ liệu (việc + Google) nằm sau Suspense: khung
+        // trang + DesktopCalendarRedirect gửi về ngay, máy tính chuyển sang Công việc chế độ Lịch mà không chờ dữ liệu W14.
+        <Suspense fallback={<ScreenLoading variant="page" />}>
+          <CalendarTabContent view={view} params={params} today={today} />
+        </Suspense>
+      ) : (
+        <CalendarTabContent view={view} params={params} today={today} />
+      )}
     </div>
   );
   if (!calendarTab) return content;

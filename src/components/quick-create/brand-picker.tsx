@@ -60,7 +60,9 @@ export function BrandPicker({
   const [adding, setAdding] = useState<{ name: string; saving: boolean; error: string | null } | null>(null);
   // Chặn lưu 2 lần cùng lúc (bấm Lưu rồi bấm Tạo ngay).
   const savingRef = useRef(false);
-  const options = (brands ?? []).map((b) => ({ value: b.id, label: b.name }));
+  // OGS-354: Nhãn không bắt buộc — có nhãn thì thêm dòng "Không chọn nhãn" để bỏ chọn.
+  const brandOptions = (brands ?? []).map((b) => ({ value: b.id, label: b.name }));
+  const options = brandOptions.length ? [{ value: "", label: tr("khongChonNhan") }, ...brandOptions] : brandOptions;
 
   const saveName = async (name: string): Promise<string | null> => {
     if (savingRef.current || !customerId || !name.trim()) return null;
@@ -93,7 +95,7 @@ export function BrandPicker({
     <div className="min-w-0" data-brand-picker>
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <span id={labelId} className="text-[13px] font-semibold text-slate-900">
-          {tr("nhan")} <span className="text-red-600">*</span>
+          {tr("nhan")}
         </span>
         {brands && !adding && (
           <button

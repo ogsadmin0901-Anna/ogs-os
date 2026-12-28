@@ -24,6 +24,7 @@ import {
   monthKeyOf,
   monthRange,
   rangeError,
+  w14QuickCreateDates,
   type CalendarW14Data,
   type CalendarW14Entry,
   type DayRange,
@@ -417,7 +418,14 @@ export function CalendarW14View({
           />
         )}
         {createDay && (
-          <QuickAddSheet mobile={isMobileDetail} hint={{ groupKey: null, spaceId: null, selectedKey: null }} defaultDate={null} workDate={createDay} onClose={() => setCreateDay(null)} onCreated={reloadCurrent} />
+          // OGS-350: W14 xếp việc theo Hạn → điền sẵn cả Hạn = ngày đó để lưu xong việc hiện ngay trong ô (w14QuickCreateDates).
+          <QuickAddSheet
+            mobile={isMobileDetail}
+            hint={{ groupKey: null, spaceId: null, selectedKey: null }}
+            {...w14QuickCreateDates(createDay)}
+            onClose={() => setCreateDay(null)}
+            onCreated={reloadCurrent}
+          />
         )}
         {creatingTask && (
           <QuickCreateDialog

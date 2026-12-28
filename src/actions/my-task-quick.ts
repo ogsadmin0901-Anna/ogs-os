@@ -12,13 +12,14 @@ import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/creat
 import { WORK_AREAS, allowedAreas, formAreaSpaces, type AreaActor } from "@/lib/tasks/task-area-model";
 import { ceoOpensAreaFor } from "@/lib/tasks/ceo-creator-server";
 import { customerViewWhere } from "@/lib/tasks/work-view-model";
-import { REMIND_BEFORE, recurrenceInputSchema, recurringStartDue } from "@/lib/recurrence/recurrence-model";
+import { REMIND_BEFORE, recurrenceInputSchema } from "@/lib/recurrence/recurrence-model";
 import { updateSubItem, updateWorkItem } from "@/actions/work-items";
 import {
   MY_TASK_QUICK_MSG,
   QUICK_NOTE_MAX,
   postponeDue,
   postponePatch,
+  quickDueInput,
   quickNoteHtml,
   splitQuickNote,
   type QuickClient,
@@ -60,7 +61,7 @@ export async function postponeMyTask(input: { kind: "item" | "subtask"; id: stri
 }
 
 const quickCreateSchema = z.strictObject({
-  /** OGS-313: mọi Không gian của vai trò, kể cả Khách hàng (cần Khách + Nhãn — hàm lõi kiểm chuỗi Khách → Nhãn và quyền space Clients). */
+  /** OGS-313: mọi Không gian của vai trò, kể cả Khách hàng (cần Khách; Nhãn tuỳ chọn — OGS-354; hàm lõi kiểm Khách → Nhãn + quyền space Clients). */
   area: z.enum(WORK_AREAS),
   spaceId: idSchema.optional(),
   customerId: idSchema.optional(),
@@ -72,6 +73,8 @@ const quickCreateSchema = z.strictObject({
   note: z.string().max(QUICK_NOTE_MAX).optional(),
   priority: z.enum(["CRITICAL", "HIGH", "MEDIUM"]),
   deadline: z.string().max(10).optional(),
+  /** OGS-354 — ô Giờ cạnh ô Ngày ("HH:mm", GMT+7, tuỳ chọn): có giờ → giờ hạn. Giờ sai dạng / chưa có ngày (không lặp) → bỏ qua. */
+  time: z.string().max(5).optional(),
   /** OGS-350: "Ngày làm" "YYYY-MM-DD" (form mở từ ô ngày của Lịch). Không đụng Hạn / Deadline gốc. */
   startDate: z.string().refine(isYmd, MY_TASK_QUICK_MSG.startDateInvalid).optional(),
   /** OGS-335 — ô Lặp lại (cùng khối của form "+ Tạo nhanh" đầy đủ). Có lặp mà chưa chọn ngày → hạn hôm nay 17:00. */
@@ -100,9 +103,11 @@ export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTas
   const { idempotencyKey, note, assigneeId, customerId, brandId, recurrence, remindBefore, ...data } = parseInput(quickCreateSchema, input);
   const split = splitQuickNote(note);
   const picId = assigneeId || session.user.id;
-  // OGS-335: việc lặp luôn có hạn (ngày đã chọn / hôm nay, 17:00) để hiện ở ô ngày trên Lịch tuần ngay từ lần tạo.
+  // OGS-335: việc lặp luôn có hạn (ngày đã chọn / hôm nay; giờ đã chọn, để trống = 17:00 — OGS-354) để hiện ở ô ngày trên Lịch tuần ngay
+  // từ lần tạo. Không lặp: có giờ → giờ hạn (lên Google thành sự kiện 30 phút), để trống → chỉ ngày như cũ.
   const repeating = !!recurrence && recurrence.kind !== "none";
-  const due = repeating ? recurringStartDue(data.deadline || data.startDate, vnToday()) : null;
+  // OGS-350: việc lặp chưa chọn hạn mà mở từ ô ngày → bắt đầu lặp từ Ngày làm (thay vì hôm nay).
+  const due = quickDueInput({ date: data.deadline || (repeating ? data.startDate : undefined), time: data.time, repeating, today: vnToday() });
   const created = await createTaskCore(
     session,
     {
@@ -115,7 +120,8 @@ export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTas
       ...(brandId ? { brandId } : {}),
       priority: data.priority,
       ...(data.startDate ? { startDate: data.startDate } : {}),
-      ...(due ? { deadline: due.deadline, deadlineAt: due.deadlineAt.toISOString(), recurrence, ...(remindBefore ? { remindBefore } : {}) } : { deadline: data.deadline || undefined }),
+      ...due,
+      ...(repeating ? { recurrence, ...(remindBefore ? { remindBefore } : {}) } : {}),
       assigneeId: picId,
     },
     { idempotencyKey },

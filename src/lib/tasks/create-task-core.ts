@@ -325,7 +325,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
   // Chuỗi Khách → Nhãn (AC1, mục 9).
   const customerId = opts.customer?.id ?? input.customerId ?? null;
   const brand = await loadBrand(input.brandId);
-  const problem = targetProblem({ area, customerId, brandId: input.brandId, brand: brand ?? null });
+  // OGS-354: Nhãn không bắt buộc khi tạo tay; việc tạo từ mẫu (Mã mẫu) vẫn bắt Nhãn.
+  const problem = targetProblem({ area, customerId, brandId: input.brandId, brand: brand ?? null, requireBrand: !!input.templateCode });
   if (problem) throw new ActionError(problem);
 
   // Space thật theo Không gian.
