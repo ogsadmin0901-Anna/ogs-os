@@ -4853,12 +4853,15 @@ model QuoteConfirmation {
 }
 
 /// Khoá chống trùng khi tạo việc (OGS-171): cùng người + cùng khoá trong 24 giờ → trả lại đúng việc đã tạo.
+/// OGS-367: form Tạo khách (Create Studio) dùng chung bảng — khoá có tiền tố "client:", gắn khách đã tạo ở customer_id.
 model IdempotencyKey {
   userId     String    @map("user_id") @db.VarChar(30)
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   key        String    @db.VarChar(100)
   workItemId String?   @map("work_item_id") @db.VarChar(30)
   workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: SetNull)
+  /// OGS-367: khách tạo bằng khoá này (không khoá ngoại — khách bị xoá thì khoá coi như hết hiệu lực, src/lib/crm/client-studio-server.ts).
+  customerId String?   @map("customer_id") @db.VarChar(30)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@id([userId, key])

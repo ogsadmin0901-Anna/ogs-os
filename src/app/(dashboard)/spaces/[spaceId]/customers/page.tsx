@@ -30,6 +30,7 @@ import { ClientsCatalogTab } from "@/components/clients/clients-catalog-tab";
 import { ClientsCommerceTab } from "@/components/clients/clients-commerce-tab";
 import { ClientsStatusTab } from "@/components/clients/clients-status-tab";
 import { ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
+import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
 
 // Màn "Khách hàng" theo Mockup V6.3 (OGS-247 — thay danh sách khách kiểu CRM cũ): menu Khách hàng mở thẳng đây (space Clients). Không breadcrumb,
 // không thanh tab cũ của space (ẩn ở space-tab-nav / breadcrumb theo isClientsScreenPath). Tiêu đề "Khách hàng" do khung chung in (OGS-231).
@@ -39,9 +40,10 @@ import { ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components
 // Working link · Danh mục việc. Quyền theo vai (máy chủ, mỗi lượt):
 // clients-screen-model.ts — Finance mở thẳng tab Vận hành thương mại → Tổng quan, HTML không có nội dung tab đó; People → Không có quyền.
 // Tab Vận hành thương mại có tab con theo nguồn tăng trưởng (?source=). OGS-322: nút Xoá khách / nhãn chỉ CEO V6.3 (canDeleteClients). Link cũ hồ sơ khách /customers/<id> chuyển về đây ([customerId]/page.tsx).
+// OGS-367: cờ createStudio.client bật → nút "+ Tạo khách hàng" của tab Danh sách mở drawer Create Studio; ?create=1 (từ /customers/new) mở sẵn.
 
 type Params = Promise<{ spaceId: string }>;
-type SearchParams = Promise<{ tab?: string | string[]; customer?: string | string[]; source?: string | string[] }>;
+type SearchParams = Promise<{ tab?: string | string[]; customer?: string | string[]; source?: string | string[]; create?: string | string[] }>;
 
 export default async function CustomersPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const [{ spaceId }, sp, session] = await Promise.all([params, searchParams, requireAuth()]);
@@ -53,6 +55,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
   if (hiddenTabRequested(sp.tab, visible)) redirect(clientsTabHref(spaceId, "overview", customerId));
   const tab = resolveClientsTab(sp.tab, visible);
   const source = tab === "commerce" ? parseGrowthSourceParam(sp.source) : null;
+  const autoCreate = tab === "list" && sp.create === "1";
   const tabs = visible.map((key) => ({ key, href: clientsTabHref(spaceId, key, customerId) }));
 
   return (
@@ -60,7 +63,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
       {/* OGS-256: bỏ dòng tên vai lẻ ("CEO") dưới tiêu đề; OGS-299: bỏ luôn dòng mô tả dưới tiêu đề — mọi khổ màn. */}
       <ClientsMainTabs tabs={tabs} active={tab} />
       <Suspense key={`${tab}:${customerId ?? ""}:${source ?? ""}`} fallback={<ScreenLoading variant="table" rows={6} />}>
-        <TabBody tab={tab} spaceId={spaceId} session={session} viewer={viewer} customerId={customerId} source={source} />
+        <TabBody tab={tab} spaceId={spaceId} session={session} viewer={viewer} customerId={customerId} source={source} autoCreate={autoCreate} />
       </Suspense>
     </div>
   );
@@ -73,6 +76,7 @@ async function TabBody({
   viewer,
   customerId,
   source,
+  autoCreate,
 }: {
   tab: ClientsTab;
   spaceId: string;
@@ -80,6 +84,7 @@ async function TabBody({
   viewer: ClientsViewer;
   customerId: string | null;
   source: GrowthSource | null;
+  autoCreate: boolean;
 }) {
   try {
     if (tab === "status") return <ClientsStatusTab spaceId={spaceId} board={await loadClientsStatusBoard(session, spaceId)} />;
@@ -99,6 +104,8 @@ async function TabBody({
           viewerKind={viewer.kind}
           meName={session.user.name ?? ""}
           canCreate={viewer.canCreate}
+          createStudio={isCreateStudioOn("client", process.env)}
+          autoCreate={autoCreate}
           canExport={policy?.has("customer.export") ?? false}
           canDelete={canDelete}
         />
