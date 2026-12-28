@@ -169,17 +169,8 @@ test("AC2 + AC7: phần nạp số Tab 6 không truy vấn bảng lương / hồ
   assert.match(read("src/components/ceo/people/ceo-people-tab.tsx"), /<OtReportPanel[^>]*canLock=\{false\}/);
 });
 
-test("AC5 + AC6: CSS Tab 6 khoá trong khung .ceo-people (khung có .ceo-mock); tab people vẫn sau cổng quyền CEO của trang", () => {
-  const css = read("src/components/ceo/people/people-tab6.css");
-  const selectors = css
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/@media[^{]*\{/g, "")
-    .split("}")
-    .map((b) => b.split("{")[0].trim())
-    .filter((sel) => sel && !sel.startsWith("@"));
-  assert.ok(selectors.length > 10);
-  for (const sel of selectors) for (const part of sel.split(",")) assert.match(part.trim(), /^\.ceo-people\b/, part.trim());
+test("AC6: tab people vẫn sau cổng quyền CEO của trang (CSS Tab 6: people-css.test.ts)", () => {
   const page = read("src/app/(dashboard)/ceo/page.tsx");
-  assert.ok(page.includes('<div className="ceo-mock ceo-people">'));
+  assert.ok(page.includes('<div className="ceo-people" data-ceo-people>'));
   assert.ok(page.indexOf("if (!(await canUseCeoRadar(session))) forbidden();") < page.indexOf('if (tab === "people")'));
 });

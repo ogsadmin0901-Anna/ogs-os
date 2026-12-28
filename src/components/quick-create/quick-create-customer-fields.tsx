@@ -1,6 +1,6 @@
 "use client";
 
-// OGS-131 / OGS-171: ô Khách hàng → Nhãn (bắt buộc) → Dự án / Dịch vụ (tuỳ chọn) của hộp "Tạo việc" khi Không gian = Clients. Chọn khách → nạp
+// OGS-131 / OGS-171: ô Khách hàng → Nhãn (OGS-354: không bắt buộc; OGS-332: tick được nhiều nhãn) → Dự án / Dịch vụ (tuỳ chọn) của hộp "Tạo việc" khi Không gian = Clients. Chọn khách → nạp
 // nhãn (chưa ẩn), dự án (cùng space, đã gắn khách), dịch vụ. Đổi khách → xoá Nhãn, Dự án, Dịch vụ (AC2 — withCustomer). Khách chưa có
 // nhãn → nút "Thêm nhãn" (nhập tên, lưu ngay rồi chọn luôn). Máy chủ kiểm lại hết (hàm tạo lõi).
 
@@ -21,12 +21,13 @@ import { cn } from "@/lib/utils";
 
 export interface QuickCreateCustomerValue {
   customerId: string;
-  brandId: string;
+  /** OGS-332: các nhãn đã tick — mỗi nhãn ra 1 việc riêng; [] = việc không gắn nhãn. */
+  brandIds: string[];
   projectId: string;
   serviceId: string;
 }
 
-export const EMPTY_QUICK_CREATE_CUSTOMER: QuickCreateCustomerValue = { customerId: "", brandId: "", projectId: "", serviceId: "" };
+export const EMPTY_QUICK_CREATE_CUSTOMER: QuickCreateCustomerValue = { customerId: "", brandIds: [], projectId: "", serviceId: "" };
 
 type Load<T> = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: T };
 type Targets = { brands: QuickCreateBrandOption[]; projects: QuickCreateOption[]; services: QuickCreateOption[] };
@@ -60,7 +61,7 @@ export function QuickCreateCustomerFields({
   const serviceLabelId = useId();
   const [customers, setCustomers] = useState<Load<QuickCreateCustomerOption[]>>({ status: "loading" });
   const [targets, setTargets] = useState<Load<Targets> | null>(null);
-  const { customerId, brandId, projectId, serviceId } = value;
+  const { customerId, brandIds, projectId, serviceId } = value;
 
   useEffect(() => {
     let alive = true;
@@ -98,7 +99,7 @@ export function QuickCreateCustomerFields({
   const targetPlaceholder = !customerId ? tr("chonKhachTruoc") : targets?.status === "loading" ? tr("dangTai") : undefined;
 
   // Đổi khách → xoá Nhãn, Dự án, Dịch vụ (AC2).
-  const pickCustomer = (next: string) => onChange((v) => (next === v.customerId ? v : { customerId: next, brandId: NONE, projectId: NONE, serviceId: NONE }));
+  const pickCustomer = (next: string) => onChange((v) => (next === v.customerId ? v : { customerId: next, brandIds: [], projectId: NONE, serviceId: NONE }));
 
   return (
     <div className="grid gap-4 sm:grid-cols-2" data-quick-create-customer>
@@ -131,8 +132,9 @@ export function QuickCreateCustomerFields({
         spaceId={spaceId}
         customerId={customerId}
         brands={ready?.brands ?? null}
-        value={brandId}
-        onChange={(next) => onChange((v) => ({ ...v, brandId: next }))}
+        multiple
+        values={brandIds}
+        onChangeMany={(next) => onChange((v) => ({ ...v, brandIds: next }))}
         onBrandAdded={(brand) =>
           setTargets((t) =>
             t?.status === "ready"

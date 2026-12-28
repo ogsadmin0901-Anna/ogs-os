@@ -22,8 +22,10 @@ export function PullToRefresh() {
     let startY: number | null = null;
     let current = 0;
     const onStart = (e: TouchEvent) => {
+      // OGS-334: chạm vào tay nắm kéo đổi thứ tự (src/components/sortable) là kéo dòng, không phải kéo làm mới.
+      const onHandle = e.target instanceof Element && e.target.closest("[data-sortable-handle]") !== null;
       // Chỉ khi đã ở đầu trang và không đang mở hộp thoại / menu.
-      startY = main.scrollTop <= 0 && e.touches.length === 1 && !document.querySelector('[aria-modal="true"]') ? e.touches[0].clientY : null;
+      startY = !onHandle && main.scrollTop <= 0 && e.touches.length === 1 && !document.querySelector('[aria-modal="true"]') ? e.touches[0].clientY : null;
     };
     const onMove = (e: TouchEvent) => {
       if (startY === null) return;

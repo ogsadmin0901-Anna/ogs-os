@@ -4,6 +4,7 @@ import type { CalendarChecklistCount, CalendarPerson, CalendarWorkItemType } fro
 import type { WorkStageView } from "@/lib/work-stage-model";
 import type { MyWorkSpaceRow } from "@/lib/my-work-space-model";
 import type { WorkWaiting } from "@/lib/work-waiting-model";
+import type { MyWorkSort } from "@/lib/my-work-order-model";
 
 // Kiểu dữ liệu trang "Việc của tôi" (/my-tasks) — server loader (src/lib/my-work.ts) ↔ UI (src/components/my-tasks).
 // Module THUẦN (chỉ kiểu): client import được. Thời gian theo phút, tính từ khối thời gian trên Calendar của space
@@ -218,6 +219,13 @@ export interface MyWorkData {
    * Không gian / ô trạng thái ở client — my-work-plan-model.ts) + việc chưa xong hạn 7 ngày tới (cột phải) + "Chưa có hạn" (Ngày).
    */
   plan?: { view: "day" | "week" | "month"; from: Ymd } | null;
+  /** OGS-334: lựa chọn "Sắp xếp" đã lưu của người xem — Theo hạn / Tự xếp. Thiếu (dữ liệu cũ) = Theo hạn. */
+  sort?: MyWorkSort;
+  /**
+   * OGS-334: thứ tự "Tự xếp" riêng của người xem — khoá "item:<id>" | "subtask:<id>" (như entryKey) → số thứ tự (nhỏ đứng trước). Chỉ việc
+   * đang tải và đã từng kéo. Thiếu = chưa kéo việc nào.
+   */
+  myOrder?: Record<string, number>;
 }
 
 /**

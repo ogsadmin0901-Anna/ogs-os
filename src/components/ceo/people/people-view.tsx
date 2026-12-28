@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 // Tab 6 «Nhân sự & Năng lực» của CEO Command Center (OGS-343, dựng theo HTML mockup Tab 6 của Anna, bỏ sidebar / header mockup). Màn CHỈ
 // XEM: không có ô nhập / nút sửa dữ liệu nhân sự, không có số tiền / lương nào. Số do máy chủ nạp theo kỳ của bộ chọn chung (people-server.ts).
+// Tên lớp đúng mockup (.banner, .kpi, .barrow, .track, .pill.orange, .table…) — CSS ở ceo-people-tab6.css, khoá trong khung `.ceo-people`.
 // Thứ tự khối (đúng mockup): banner → 4 thẻ số → [Workload theo role | Attendance & OT] → bảng «Capacity theo vai trò» (+ «Nguồn dữ liệu»)
 // → (ceo-people-tab.tsx) khối «Báo cáo OT». Chưa có nguồn → «Chưa có dữ liệu» (Capacity, FTE, Workload, Nghỉ phép — không có số giả).
 
@@ -29,7 +30,8 @@ function useText() {
   };
 }
 
-/** Khung chờ (Suspense) nền sáng, đúng bố cục: banner → 4 thẻ số → 2 thẻ → bảng. Chỉ lớp Tailwind. */
+/** Khung chờ (Suspense) nền sáng, đúng bố cục: banner → 4 thẻ số → 2 thẻ → bảng. Chỉ lớp Tailwind (lớp `grid` nằm trong thẻ bọc nên
+ *  không dính `.ceo-people > .grid` của mockup). */
 export function PeopleBodySkeleton({ label }: { label: string }) {
   const box = "animate-pulse bg-[#e7ede4] motion-reduce:animate-none";
   return (
@@ -57,21 +59,21 @@ function PeopleBanner({ data, userId }: { data: PeopleView; userId: string }) {
   const [fxOn] = useRadarFx(userId);
   const actual = num(data.headcount.actual);
   return (
-    <section className="cp-banner" data-people-banner>
+    <div className="banner" data-screen="ceo-people" data-people-banner>
       <div className="min-w-0">
-        <div className="cp-eyebrow">{t("banner.eyebrow")}</div>
+        <div className="eyebrow">{t("banner.eyebrow")}</div>
         <h2>
           {data.shortage === null ? t("banner.noBudget", { actual }) : t("banner.withShortage", { actual, shortage: num(data.shortage) })}
         </h2>
         <p>{t("banner.desc")}</p>
       </div>
-      <div className="cp-signal" aria-hidden data-radar-fx={fxOn ? RADAR_FX_ON : RADAR_FX_OFF}>
-        <div className="cp-sweep" />
+      <div className="signal" aria-hidden data-radar-fx={fxOn ? RADAR_FX_ON : RADAR_FX_OFF}>
+        <div className="sweep" />
         <i />
         <i />
         <strong>OGS</strong>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -79,12 +81,12 @@ function PeopleBanner({ data, userId }: { data: PeopleView; userId: string }) {
 
 function Kpi({ id, label, value, sub, progress, empty }: { id: string; label: string; value: ReactNode; sub: ReactNode; progress?: number | null; empty?: boolean }) {
   return (
-    <div className="cp-kpi" data-people-kpi={id}>
-      <div className="cp-label">{label}</div>
-      <div className={cn("cp-value", empty && "cp-empty")}>{value}</div>
+    <div className="kpi" data-people-kpi={id}>
+      <div className="label">{label}</div>
+      <div className={cn("value", empty && "no-data")}>{value}</div>
       <small>{sub}</small>
       {progress !== undefined && progress !== null && (
-        <div className="cp-progress">
+        <div className="progress">
           <b style={{ width: `${barWidth(progress)}%` }} />
         </div>
       )}
@@ -96,7 +98,7 @@ function PeopleKpis({ data }: { data: PeopleView }) {
   const { t, noData, num, pct, hours } = useText();
   const hc = data.headcount;
   return (
-    <section className="cp-kpis" aria-label={t("kpi.aria")} data-people-kpis>
+    <section className="kpis" aria-label={t("kpi.aria")} data-people-kpis>
       <Kpi
         id="headcount"
         label={t("kpi.headcount")}
@@ -121,12 +123,12 @@ function PeopleKpis({ data }: { data: PeopleView }) {
 
 function BarRow({ label, value, width, color, empty }: { label: string; value: string; width: number; color: string; empty?: boolean }) {
   return (
-    <div className="cp-barrow">
-      <div className="cp-barhead">
+    <div className="barrow">
+      <div className="barhead">
         <span>{label}</span>
-        <b className={cn(empty && "cp-empty")}>{value}</b>
+        <b className={cn(empty && "no-data")}>{value}</b>
       </div>
-      <div className="cp-track">
+      <div className="track">
         <i style={{ width: `${width}%`, ["--color" as string]: color }} />
       </div>
     </div>
@@ -136,11 +138,11 @@ function BarRow({ label, value, width, color, empty }: { label: string; value: s
 function WorkloadCard({ data }: { data: PeopleView }) {
   const { t, noData, role } = useText();
   return (
-    <section className="cp-card" data-people-workload>
+    <section className="card" data-people-workload>
       <h3>{t("workload.title")}</h3>
-      <p className="cp-sub">{t("workload.sub")}</p>
+      <p className="sub">{t("workload.sub")}</p>
       {data.roles.length === 0 ? (
-        <p className="cp-source" data-screen-state="empty">
+        <p className="source" data-screen-state="empty">
           {t("noRoles")}
         </p>
       ) : (
@@ -154,13 +156,13 @@ function AttendanceCard({ data }: { data: PeopleView }) {
   const { t, noData, pct } = useText();
   const present = data.attendancePct;
   return (
-    <section className="cp-card" data-people-attendance>
+    <section className="card" data-people-attendance>
       <h3>{t("attendance.title")}</h3>
-      <p className="cp-sub">{t("attendance.sub")}</p>
+      <p className="sub">{t("attendance.sub")}</p>
       <BarRow label={t("attendance.present")} value={present === null ? noData : pct(present)} width={barWidth(present)} color={GREEN} empty={present === null} />
       <BarRow label={t("attendance.leave")} value={noData} width={0} color="#a5bc91" empty />
       <BarRow label={t("attendance.late")} value={noData} width={0} color="#c88c40" empty />
-      <p className="cp-source">{t("attendance.note")}</p>
+      <p className="source">{t("attendance.note")}</p>
     </section>
   );
 }
@@ -170,16 +172,16 @@ function AttendanceCard({ data }: { data: PeopleView }) {
 function StatusPill({ row }: { row: PeopleRoleRow }) {
   const { t, num } = useText();
   const s = row.status;
-  if (s.kind === "short") return <span className="cp-pill cp-pill-orange">{t("table.short", { n: num(s.missing) })}</span>;
-  if (s.kind === "ok") return <span className="cp-pill">{t("table.ok")}</span>;
-  return <span className="cp-pill cp-pill-muted">{t("table.noData")}</span>;
+  if (s.kind === "short") return <span className="pill orange">{t("table.short", { n: num(s.missing) })}</span>;
+  if (s.kind === "ok") return <span className="pill">{t("table.ok")}</span>;
+  return <span className="pill muted">{t("table.noData")}</span>;
 }
 
 function SourcesNote({ id, data }: { id: string; data: PeopleView }) {
   const { t, num } = useText();
   const b = (chunks: ReactNode) => <b>{chunks}</b>;
   return (
-    <div id={id} className="cp-sources" data-people-sources>
+    <div id={id} className="sources" data-people-sources>
       <ul>
         <li>{t.rich("sources.role", { b })}</li>
         <li>{t.rich("sources.actual", { b })}</li>
@@ -201,21 +203,21 @@ function CapacityTable({ data }: { data: PeopleView }) {
   const [open, setOpen] = useState(false);
   const sourcesId = useId();
   return (
-    <section className="cp-card" data-people-capacity>
-      <div className="cp-card-head">
+    <section className="card" data-people-capacity>
+      <div className="card-head">
         <div className="min-w-0">
           <h3>{t("table.title")}</h3>
-          <p className="cp-sub" style={{ margin: "2px 0" }}>
+          <p className="sub" style={{ margin: "2px 0" }}>
             {t("table.sub")}
           </p>
         </div>
-        <button type="button" className="cp-btn" aria-expanded={open} aria-controls={sourcesId} onClick={() => setOpen((v) => !v)} data-people-sources-toggle>
+        <button type="button" className="btn" aria-expanded={open} aria-controls={sourcesId} onClick={() => setOpen((v) => !v)} data-people-sources-toggle>
           {t("table.sources")}
         </button>
       </div>
       {open && <SourcesNote id={sourcesId} data={data} />}
-      <div className="cp-table-wrap">
-        <table className="cp-table">
+      <div className="table-wrap">
+        <table className="table">
           <thead>
             <tr>
               <th scope="col">{t("table.role")}</th>
@@ -229,7 +231,7 @@ function CapacityTable({ data }: { data: PeopleView }) {
           <tbody>
             {data.roles.length === 0 ? (
               <tr>
-                <td colSpan={6} className="cp-empty-row" data-screen-state="empty">
+                <td colSpan={6} className="empty-row" data-screen-state="empty">
                   {t("noRoles")}
                 </td>
               </tr>
@@ -237,10 +239,10 @@ function CapacityTable({ data }: { data: PeopleView }) {
               data.roles.map((r) => (
                 <tr key={r.group} data-people-role={r.group}>
                   <td>{role(r)}</td>
-                  <td className="cp-num">{num(r.actual)}</td>
-                  <td className={r.budget === null ? "cp-muted" : "cp-num"}>{r.budget === null ? noData : num(r.budget)}</td>
-                  <td className="cp-muted">{noData}</td>
-                  <td className="cp-muted">{noData}</td>
+                  <td>{num(r.actual)}</td>
+                  <td className={r.budget === null ? "no-data" : undefined}>{r.budget === null ? noData : num(r.budget)}</td>
+                  <td className="no-data">{noData}</td>
+                  <td className="no-data">{noData}</td>
                   <td>
                     <StatusPill row={r} />
                   </td>
@@ -254,16 +256,17 @@ function CapacityTable({ data }: { data: PeopleView }) {
   );
 }
 
+/** Các khối là con TRỰC TIẾP của khung `.ceo-people` (không bọc thêm thẻ): CSS khoá hàng 2 thẻ bằng `.ceo-people > .grid`. */
 export function PeopleScreen({ data, userId }: { data: PeopleView; userId: string }) {
   return (
-    <div data-screen="ceo-people" className="min-w-0">
+    <>
       <PeopleBanner data={data} userId={userId} />
       <PeopleKpis data={data} />
-      <div className="cp-grid">
+      <div className="grid">
         <WorkloadCard data={data} />
         <AttendanceCard data={data} />
       </div>
       <CapacityTable data={data} />
-    </div>
+    </>
   );
 }

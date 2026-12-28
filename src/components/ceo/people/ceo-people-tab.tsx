@@ -24,9 +24,9 @@ export async function CeoPeopleTab({ session, period }: { session: AuthSession; 
   return (
     <>
       <PeopleScreen data={data} userId={session.user.id} />
-      <section className="cp-card" data-people-ot-block>
+      <section className="card" data-people-ot-block>
         <h3>{t("title")}</h3>
-        <p className="cp-sub">{t("sub")}</p>
+        <p className="sub">{t("sub")}</p>
         <OtReportPanel currentPeriod={monthKey(currentVnMonth(new Date()))} departments={departments} canLock={false} />
       </section>
     </>

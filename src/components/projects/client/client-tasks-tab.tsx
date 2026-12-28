@@ -162,6 +162,7 @@ export function ClientTasksTab({ data }: { data: ClientTasksData }) {
             toast.success(t("daTaoViec", { code: created.code }));
             router.refresh();
           }}
+          onCreatedBatch={() => router.refresh()}
         />
       )}
       {pickingParent && (
