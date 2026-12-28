@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { KpiCard, MoneyText, SectionCard } from "@/components/os/os-ui";
+import { MoneyText } from "@/components/os/os-ui";
+import { MockCard, MockMissing, MockStat, mockButton, mockTable } from "@/components/ceo/ceo-cash-ui";
 import { cn } from "@/lib/utils";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
@@ -12,7 +13,8 @@ import { OPS_CARDS, fmtYmd, opsHref, sumAmount, type OpsCard, type OpsQuery, typ
 // Tab "Dòng tiền & Công nợ" của CEO Command Center (trước là "Điều hành" — OGS-190, V6.3 CEO · 02): 5 thẻ tiền (TRƯỚC VAT — nhãn ghi rõ)
 // theo kỳ chung (OGS-340) + Trạng thái HĐ, dòng số hợp đồng khớp bộ lọc + ghi chú công nợ, danh sách gốc của thẻ đang mở (dòng Tổng = số
 // trên thẻ). OGS-337: khối Chờ CEO duyệt chuyển thành hộp DÙNG CHUNG mọi tab (ceo-approvals-box.tsx). OGS-340: bỏ khối "Còn phải thu & quá
-// hạn" riêng (Quá hạn gồm VAT nằm ở 6 KPI). Phần HIỂN THỊ thuần (không db) — trang /ceo nạp dữ liệu, chỉ gọi khi người xem có finance.view.
+// hạn" riêng (Quá hạn gồm VAT nằm ở 6 KPI). OGS-361: nằm ở phần dưới của tab (giữ của OS), chỉ đổi kiểu cho cùng kiểu thẻ mockup. Phần HIỂN
+// THỊ thuần (không db) — trang /ceo nạp dữ liệu, chỉ gọi khi người xem có finance.view.
 
 export interface OpsMoney {
   summary: OpsSummary;
@@ -32,18 +34,19 @@ const pct = (ratio: number | null, locale: BizLocale) => (ratio === null ? "—"
 const ymd = (d: string | null) => (d ? fmtYmd(d) : "—");
 
 function Missing({ text }: { text: string }) {
-  return <span className="text-[18px] font-medium text-os-muted">{text}</span>;
+  return <MockMissing big>{text}</MockMissing>;
 }
 
 function CardLink({ q, card, active, children }: { q: OpsQuery; card: OpsCard; active: boolean; children: ReactNode }) {
   return (
     <Link
       href={opsHref({ ...q, card: active ? null : card })}
+      scroll={false}
       aria-current={active ? "true" : undefined}
       data-ops-card={card}
       className={cn(
-        "block min-w-0 rounded-xl outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-os-accent",
-        active ? "ring-2 ring-os-accent" : "hover:ring-1 hover:ring-os-line",
+        "block min-w-0 rounded-[14px] outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-[#3b795e]",
+        active ? "ring-2 ring-[#3b795e]" : "hover:ring-1 hover:ring-[#b9c9b9]",
       )}
     >
       {children}
@@ -57,7 +60,7 @@ const EX_VAT_CARDS: ReadonlySet<OpsCard> = new Set<OpsCard>(["value", "collected
 function OpsCards({ q, m, locale, t }: { q: OpsQuery; m: OpsMoney; locale: BizLocale; t: Tr }) {
   const s = m.summary;
   const notAvailable = t("chuaCo");
-  const cards: Record<OpsCard, { value: ReactNode; hint: ReactNode }> = {
+  const cards: Record<OpsCard, { value: string | ReactNode; hint: ReactNode }> = {
     value: { value: money(s.value, locale), hint: t("hint.value") },
     collected: { value: money(s.collected, locale), hint: t("hint.collected", { pct: pct(s.collectedRatio, locale) }) },
     receivable: { value: money(s.receivable, locale), hint: t("hint.receivable") },
@@ -67,22 +70,22 @@ function OpsCards({ q, m, locale, t }: { q: OpsQuery; m: OpsMoney; locale: BizLo
   return (
     <section className="space-y-2" aria-labelledby="ceo-ops-cards-title">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="ceo-ops-cards-title" className="text-[16px] font-semibold text-os-ink">
+        <h2 id="ceo-ops-cards-title" className="text-[17px] font-semibold tracking-[-0.3px] text-[#172b25]">
           {t("cardsTitle")}
         </h2>
-        <span className="text-[12px] text-os-muted">{t("cardsVatNote")}</span>
+        <span className="text-[12px] text-[#667a70]">{t("cardsVatNote")}</span>
       </div>
-      <div role="group" aria-label={t("cardsAria")} className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-5">
+      <div role="group" aria-label={t("cardsAria")} className="grid grid-cols-2 gap-3 min-[1180px]:grid-cols-5">
         {OPS_CARDS.map((card) => (
           <CardLink key={card} q={q} card={card} active={q.card === card}>
-            <KpiCard label={t(`cards.${card}`)} value={cards[card].value} hint={cards[card].hint} chip={EX_VAT_CARDS.has(card) ? t("truocVat") : undefined} />
+            <MockStat label={t(`cards.${card}`)} value={cards[card].value} small={cards[card].hint} chip={EX_VAT_CARDS.has(card) ? t("truocVat") : undefined} />
           </CardLink>
         ))}
       </div>
-      <p className="text-[12px] text-os-muted" data-ops-contract-count>
+      <p className="text-[12px] text-[#667a70]" data-ops-contract-count>
         {t("soHopDong", { contracts: s.contractCount, annexes: s.annexCount })}
       </p>
-      <p className="text-[12px] text-os-muted" data-ops-debt-note>
+      <p className="text-[12px] text-[#667a70]" data-ops-debt-note>
         {t("debtNote")}
       </p>
     </section>
@@ -112,27 +115,27 @@ function RowsTable<T extends { id: string; amount: number; href: string | null }
   empty: string;
   amountHeader: string;
 }) {
-  if (rows.length === 0) return <p className="py-6 text-center text-[13px] text-os-muted">{empty}</p>;
+  if (rows.length === 0) return <p className="py-6 text-center text-[13px] text-[#667a70]">{empty}</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] border-collapse text-[13px]">
+    <div className="overflow-x-auto rounded-[10px] border border-[#e8eee6]">
+      <table className={cn(mockTable.table, "min-w-[640px]")}>
         <thead>
-          <tr className="border-b border-os-line bg-os-soft text-left text-[12px] font-medium text-os-muted">
+          <tr>
             {cols.map((c) => (
-              <th key={c.header} scope="col" className={cn("px-3 py-2 font-medium", c.num && "text-right")}>
+              <th key={c.header} scope="col" className={cn(mockTable.th, c.num && "text-right")}>
                 {c.header}
               </th>
             ))}
-            <th scope="col" className="px-3 py-2 text-right font-medium">
+            <th scope="col" className={cn(mockTable.th, "text-right")}>
               {amountHeader}
             </th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} className="border-b border-os-line last:border-b-0 hover:bg-os-soft">
+            <tr key={r.id} className={mockTable.tr}>
               {cols.map((c, i) => (
-                <td key={c.header} className={cn("px-3 py-2 align-top text-os-ink", c.num && "text-right tabular-nums")}>
+                <td key={c.header} className={cn(mockTable.td, "align-top", c.num && mockTable.num)}>
                   {i === 0 && r.href ? (
                     <Link href={r.href} className="font-medium hover:underline">
                       {c.cell(r)}
@@ -142,18 +145,18 @@ function RowsTable<T extends { id: string; amount: number; href: string | null }
                   )}
                 </td>
               ))}
-              <td className="px-3 py-2 text-right align-top font-medium text-os-ink">
+              <td className={cn(mockTable.td, mockTable.num, "align-top font-medium")}>
                 <MoneyText value={money(r.amount, locale)} />
               </td>
             </tr>
           ))}
         </tbody>
         <tfoot>
-          <tr className="border-t-2 border-os-line font-semibold text-os-ink">
-            <th scope="row" colSpan={cols.length} className="px-3 py-2 text-left">
+          <tr className="font-semibold text-[#172b25]">
+            <th scope="row" colSpan={cols.length} className="p-3 text-left">
               {totalLabel}
             </th>
-            <td className="px-3 py-2 text-right" data-ops-list-total>
+            <td className="whitespace-nowrap p-3 text-right tabular-nums" data-ops-list-total>
               <MoneyText value={money(sumAmount(rows), locale)} />
             </td>
           </tr>
@@ -255,18 +258,18 @@ function OpsList({ q, list, locale, t }: { q: OpsQuery; list: OpsRows; locale: B
       break;
   }
   return (
-    <SectionCard
+    <MockCard
       id="ceo-ops-list"
       title={t("list.tieuDe", { card: t(`cards.${list.card}`) })}
-      subtitle={t("list.phuDe", { count: list.rows.length, source: t(`list.nguon.${list.card}`) })}
+      sub={t("list.phuDe", { count: list.rows.length, source: t(`list.nguon.${list.card}`) })}
       action={
-        <Link href={opsHref({ ...q, card: null })} className="inline-flex h-8 items-center rounded-md px-2.5 text-[12px] font-medium text-os-muted hover:bg-os-soft">
+        <Link href={opsHref({ ...q, card: null })} scroll={false} className={mockButton}>
           {t("list.dong")}
         </Link>
       }
     >
       {table}
-    </SectionCard>
+    </MockCard>
   );
 }
 
@@ -274,7 +277,7 @@ function OpsList({ q, list, locale, t }: { q: OpsQuery; list: OpsRows; locale: B
 export function CeoOpsView({ data, locale }: { data: OpsViewData; locale: BizLocale }) {
   const t = useTranslations("components.ceo.ops");
   return (
-    <div className="space-y-5">
+    <div className="space-y-[14px]">
       <OpsCards q={data.q} m={data.money} locale={locale} t={t} />
       {data.money.list && <OpsList q={data.q} list={data.money.list} locale={locale} t={t} />}
     </div>
