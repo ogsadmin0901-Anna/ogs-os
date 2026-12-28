@@ -3,21 +3,12 @@ import assert from "node:assert/strict";
 import { PrismaClient } from "@prisma/client";
 import { dbNameOf, PROD_DB_NAME } from "../../../prisma/db-guard";
 import { AnnexError, ANNEX_MSG, preSignTaskWhere } from "./annex-model";
-import {
-  createAnnex,
-  issueAnnexProject,
-  issueContractProject,
-  setAnnexSignedFile,
-  setContractSignedFile,
-  stepAnnex,
-  updateAnnexDraft,
-  type IssueHooks,
-} from "./annex-store";
+import { approveAnnex, issueAnnexProject, issueContractProject, setContractSignedFile, updateAnnexTrack, type IssueHooks } from "./annex-store";
 
-// OGS-177 trên Postgres THẬT với dữ liệu giả — AC2 (chưa có file ký → 422, không có PRJ), AC3 (cấp 2 lần, kể cả GỬI CÙNG LÚC → đúng
-// 1 PRJ, lần 2 trả đúng PRJ đó), AC4 (hợp đồng không phụ lục), AC5 (việc trước ký vào PRJ, giữ mã việc; Status HĐ = Đang thực hiện),
-// số phụ lục trùng → 409, sai trạng thái → 422.
-// Chỉ chạy khi có DB thử (đã prisma db push + prisma/sql/2026-12-19-ogs177-annexes.sql):
+// OGS-177 / OGS-368 trên Postgres THẬT với dữ liệu giả — nhóm Hợp đồng & Phụ lục (6 trạng thái, chuyển tự do trừ «Đã gửi khách» khi CEO
+// chưa duyệt, mỗi lần đổi 1 dòng lịch sử, số trùng → 409), CEO duyệt (trường riêng, 2 lần → 409), nút Cấp PRJ cũ (chỉ phụ lục cũ «Đã ký»:
+// 2 lần / GỬI CÙNG LÚC → đúng 1 PRJ, việc trước ký vào PRJ giữ mã), hợp đồng không còn cấp PRJ mới.
+// Chỉ chạy khi có DB thử (đã prisma db push + prisma/sql/2026-12-19-ogs177-annexes.sql + 2026-12-29-ogs368-prj-quote-annex.sql):
 //   ANNEX_TEST_DATABASE_URL=postgresql://…/agt_x node --import tsx --test src/lib/annexes/annex-store.db.test.ts
 // Từ chối DB thật (tên bắt đầu bằng "ogs_os"). Dữ liệu thử mang hậu tố riêng, xoá sau khi chạy.
 
@@ -62,22 +53,13 @@ async function makeBrand(label: string) {
   return { customer, brand };
 }
 
-/** Phụ lục đi đúng luồng tới trạng thái mong muốn. */
-async function annexAt(label: string, until: "DRAFT" | "SUBMITTED" | "CEO_APPROVED" | "SIGNED") {
+/** Phụ lục ghi thẳng ở trạng thái mong muốn (dữ liệu cũ: phụ lục không gắn PRJ). */
+async function annexAt(label: string, status: "DRAFTING" | "SIGNED", signedFileUrl: string | null = status === "SIGNED" ? file(`ky-${label}`) : null) {
   const { customer, brand } = await makeBrand(label);
-  const a = await createAnnex(db, {
-    number: `PL-${label}-${TAG}`,
-    clientId: customer.id,
-    brandId: brand.id,
-    quoteId: null,
-    sourceTaskId: null,
-    finalFileUrl: file(`pl-${label}`),
-    userId: financeId,
+  const annex = await db.annex.create({
+    data: { number: `PL-${label}-${TAG}`, clientId: customer.id, brandId: brand.id, status, signedFileUrl, finalFileUrl: file(`pl-${label}`), createdById: financeId },
   });
-  if (until !== "DRAFT") await stepAnnex(db, { annexId: a.id, action: "submit", userId: financeId });
-  if (until === "CEO_APPROVED" || until === "SIGNED") await stepAnnex(db, { annexId: a.id, action: "ceo-approve", userId: ceoId });
-  if (until === "SIGNED") await setAnnexSignedFile(db, { annexId: a.id, signedFileUrl: file(`ky-${label}`) });
-  return { annex: a, customer, brand };
+  return { annex, customer, brand };
 }
 
 async function contract(label: string, projectId: string | null = null) {
@@ -112,38 +94,52 @@ after(async () => {
   await db.$disconnect();
 });
 
-test("Luồng phụ lục: số trùng → 409; duyệt khi chưa trình → 422; chỉ sửa khi Nháp; file ký chỉ sau CEO duyệt", { skip }, async () => {
-  const { annex, customer, brand } = await annexAt("flow", "DRAFT");
+test("AC4: đổi trạng thái tự do + ghi lịch sử; «Đã gửi khách» cần CEO duyệt; số trùng → 409; không đổi gì → không ghi", { skip }, async () => {
+  const { annex } = await annexAt("track", "DRAFTING");
+  const other = await annexAt("track-khac", "DRAFTING");
   await assert.rejects(
-    createAnnex(db, { number: annex.number, clientId: customer.id, brandId: brand.id, quoteId: null, sourceTaskId: null, finalFileUrl: null, userId: financeId }),
+    updateAnnexTrack(db, { annexId: annex.id, patch: { status: "SENT" }, userId: financeId }),
+    (err) => statusOf(err) === 422 && (err as Error).message === ANNEX_MSG.sentNeedsCeo,
+  );
+  await assert.rejects(
+    updateAnnexTrack(db, { annexId: annex.id, patch: { number: other.annex.number }, userId: financeId }),
     (err) => statusOf(err) === 409 && (err as Error).message === ANNEX_MSG.numberTaken,
   );
-  await assert.rejects(stepAnnex(db, { annexId: annex.id, action: "ceo-approve", userId: ceoId }), (err) => statusOf(err) === 422, "duyệt khi chưa trình");
-  await assert.rejects(setAnnexSignedFile(db, { annexId: annex.id, signedFileUrl: file("x") }), (err) => statusOf(err) === 422);
-  assert.equal((await stepAnnex(db, { annexId: annex.id, action: "submit", userId: financeId })).status, "SUBMITTED");
-  await assert.rejects(updateAnnexDraft(db, { annexId: annex.id, patch: { number: "PL-khac" } }), (err) => statusOf(err) === 422, "đã trình → chỉ đọc");
-  // Trigger chỉ đọc chặn cả đường ghi khác.
-  await assert.rejects(db.annex.update({ where: { id: annex.id }, data: { finalFileUrl: file("lach") } }));
-  const approved = await stepAnnex(db, { annexId: annex.id, action: "ceo-approve", userId: ceoId });
-  assert.equal(approved.status, "CEO_APPROVED");
+  const waiting = await updateAnnexTrack(db, { annexId: annex.id, patch: { status: "WAITING_SIGN", draftPicId: financeId, followUpDate: "2027-01-05" }, userId: financeId });
+  assert.equal(waiting.status, "WAITING_SIGN");
+  assert.equal(waiting.draftPic?.id, financeId);
+  const back = await updateAnnexTrack(db, { annexId: annex.id, patch: { status: "NOT_STARTED" }, userId: financeId });
+  assert.equal(back.status, "NOT_STARTED", "lùi bước được");
+  await updateAnnexTrack(db, { annexId: annex.id, patch: { status: "NOT_STARTED" }, userId: financeId });
+  const approved = await approveAnnex(db, { annexId: annex.id, userId: ceoId });
   assert.equal(approved.ceoApprovedBy?.id, ceoId);
-  assert.ok(approved.ceoApprovedAt);
-  const signed = await setAnnexSignedFile(db, { annexId: annex.id, signedFileUrl: file("ky") });
-  assert.equal(signed.status, "SIGNED");
-  assert.ok(signed.signedAt);
+  assert.equal(approved.status, "NOT_STARTED", "CEO duyệt không đổi trạng thái");
+  await assert.rejects(approveAnnex(db, { annexId: annex.id, userId: ceoId }), (err) => statusOf(err) === 409);
+  const sent = await updateAnnexTrack(db, { annexId: annex.id, patch: { status: "SENT", sentDate: "2027-01-06", number: "" }, userId: financeId });
+  assert.equal(sent.status, "SENT");
+  assert.equal(sent.number, null, "số trống = chưa có số");
+  const history = await db.annexHistory.findMany({ where: { annexId: annex.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { field: true, oldValue: true, newValue: true, userId: true } });
+  // Cùng 1 lần lưu ghi cùng giờ → so không theo thứ tự.
+  assert.deepEqual(
+    history.map((h) => h.field).sort(),
+    ["status", "draftPicId", "followUpDate", "status", "ceoApproved", "status", "number", "sentDate"].sort(),
+  );
+  assert.ok(history.some((h) => h.field === "status" && h.oldValue === "DRAFTING" && h.newValue === "WAITING_SIGN" && h.userId === financeId));
+  assert.ok(history.some((h) => h.field === "ceoApproved" && h.userId === ceoId));
+  // Trigger mới: khách / nhãn không đổi được bằng đường ghi khác.
+  await assert.rejects(db.annex.update({ where: { id: annex.id }, data: { brandId: other.brand.id } }));
 });
 
-test("AC2: phụ lục chưa có file ký → issue-project 422, không có PRJ nào được tạo", { skip }, async () => {
-  const { annex } = await annexAt("ac2", "CEO_APPROVED");
+test("Q3: nút Cấp PRJ cũ — phụ lục chưa «Đã ký» → 422, không có PRJ", { skip }, async () => {
+  const { annex } = await annexAt("q3", "DRAFTING");
   await assert.rejects(
     issueAnnexProject(db, { annexId: annex.id, userId: financeId }, hooks),
-    (err) => statusOf(err) === 422 && (err as Error).message === ANNEX_MSG.signedFileRequired,
+    (err) => statusOf(err) === 422 && (err as Error).message === ANNEX_MSG.legacyIssueOnly,
   );
   assert.equal(await db.spaceProject.count({ where: { annexId: annex.id } }), 0);
-  assert.equal((await db.annex.findUniqueOrThrow({ where: { id: annex.id } })).projectId, null);
 });
 
-test("AC3: phụ lục Đã ký — cấp 2 lần nối tiếp → 1 PRJ, lần 2 trả đúng PRJ đó; AC5: Status HĐ = Đang thực hiện, việc trước ký vào PRJ giữ mã", { skip }, async () => {
+test("Phụ lục cũ «Đã ký» — cấp 2 lần nối tiếp → 1 PRJ, lần 2 trả đúng PRJ đó; việc trước ký vào PRJ giữ mã", { skip }, async () => {
   const { annex, customer, brand } = await annexAt("ac3", "SIGNED");
   const task = await db.workItem.create({ data: { title: `Việc trước ký ${TAG}`, spaceId: crmSpaceId, reporterId: financeId, brandId: brand.id, taskNumber: 4242 } });
   await db.crmCustomerWorkItem.create({ data: { customerId: customer.id, workItemId: task.id, createdById: financeId } });
@@ -160,10 +156,9 @@ test("AC3: phụ lục Đã ký — cấp 2 lần nối tiếp → 1 PRJ, lần 
 
   const project = await db.spaceProject.findUniqueOrThrow({ where: { id: first.projectId } });
   assert.equal(project.contractStatus, "Đang thực hiện");
-  assert.equal(project.annexId, annex.id);
-  assert.equal(project.brandId, brand.id, "OGS-218: PRJ lưu Nhãn của phụ lục");
+  assert.equal(project.brandId, brand.id);
   const a = await db.annex.findUniqueOrThrow({ where: { id: annex.id } });
-  assert.equal(a.status, "PROJECT_ISSUED");
+  assert.equal(a.status, "SIGNED", "OGS-368: không còn trạng thái Đã cấp PRJ");
   assert.equal(a.projectId, first.projectId);
   const moved = await db.workItem.findUniqueOrThrow({ where: { id: task.id }, select: { taskNumber: true, parent: { select: { projectGroup: { select: { projectId: true } } } } } });
   assert.equal(moved.parent?.projectGroup?.projectId, first.projectId, "việc trước ký hiện trong PRJ");
@@ -171,7 +166,7 @@ test("AC3: phụ lục Đã ký — cấp 2 lần nối tiếp → 1 PRJ, lần 
   assert.equal((await db.workItem.findUniqueOrThrow({ where: { id: foreign.id } })).parentId, null, "việc của nhãn khác không bị gắn");
 });
 
-test("AC3: hai lần Cấp PRJ GỬI CÙNG LÚC → đúng 1 PRJ, cả hai trả cùng PRJ", { skip }, async () => {
+test("Phụ lục cũ «Đã ký» — hai lần Cấp PRJ GỬI CÙNG LÚC → đúng 1 PRJ", { skip }, async () => {
   const { annex } = await annexAt("song", "SIGNED");
   const [r1, r2] = await Promise.all([
     issueAnnexProject(db, { annexId: annex.id, userId: financeId }, hooks),
@@ -190,44 +185,15 @@ test("Khoá duy nhất là chốt chặn cuối: PRJ thứ hai trỏ cùng phụ
   assert.equal((await db.annex.findUniqueOrThrow({ where: { id: annex.id } })).projectId, r.projectId);
 });
 
-test("AC4: hợp đồng không phụ lục — chưa có file ký → 422; có file → đúng 1 PRJ (kể cả gửi cùng lúc); bấm lại không tạo thêm", { skip }, async () => {
-  const { brand, customer } = await makeBrand("hd");
+test("Q3: hợp đồng không còn cấp PRJ mới (422, không có PRJ); hợp đồng đã gắn dự án cũ → trả dự án đó", { skip }, async () => {
   const c = await contract("A");
+  await setContractSignedFile(db, { contractId: c.id, signedFileUrl: file("hd-ky") });
   await assert.rejects(
-    issueContractProject(db, { contractId: c.id, brandId: brand.id, userId: financeId }, hooks),
-    (err) => statusOf(err) === 422 && (err as Error).message === ANNEX_MSG.signedFileRequired,
+    issueContractProject(db, { contractId: c.id }),
+    (err) => statusOf(err) === 422 && (err as Error).message === ANNEX_MSG.contractIssueRetired,
   );
   assert.equal(await db.spaceProject.count({ where: { contractId: c.id } }), 0);
-  await setContractSignedFile(db, { contractId: c.id, signedFileUrl: file("hd-ky") });
-  await assert.rejects(issueContractProject(db, { contractId: c.id, brandId: null, userId: financeId }, hooks), (err) => statusOf(err) === 422, "chưa chọn Nhãn");
-  const [r1, r2] = await Promise.all([
-    issueContractProject(db, { contractId: c.id, brandId: brand.id, userId: financeId }, hooks),
-    issueContractProject(db, { contractId: c.id, brandId: brand.id, userId: ceoId }, hooks),
-  ]);
-  assert.equal(r1.projectId, r2.projectId);
-  const again = await issueContractProject(db, { contractId: c.id, brandId: null, userId: financeId }, hooks);
-  assert.deepEqual(again, { created: false, projectId: r1.projectId, attachedTasks: 0 });
-  assert.equal(await db.spaceProject.count({ where: { contractId: c.id } }), 1);
-  const after = await db.finContract.findUniqueOrThrow({ where: { id: c.id }, select: { projectId: true } });
-  assert.equal(after.projectId, r1.projectId, "hợp đồng trỏ về PRJ vừa cấp");
-  const p = await db.spaceProject.findUniqueOrThrow({ where: { id: r1.projectId } });
-  assert.equal(p.contractStatus, "Đang thực hiện");
-  assert.equal(p.spaceId, customer.spaceId);
-  assert.equal(p.brandId, brand.id, "OGS-218: PRJ cấp từ hợp đồng lưu Nhãn chọn ở form cấp");
-  // Nhãn bị xoá → cột Nhãn của PRJ về trống, PRJ còn nguyên.
-  await db.customerBrand.delete({ where: { id: brand.id } });
-  const orphan = await db.spaceProject.findUniqueOrThrow({ where: { id: r1.projectId }, select: { brandId: true, contractId: true } });
-  assert.deepEqual(orphan, { brandId: null, contractId: c.id });
-});
-
-test("Hợp đồng đã gắn dự án theo cách cũ → coi như đã cấp, trả dự án đó; Phụ lục cũ → 422", { skip }, async () => {
   const old = await db.spaceProject.create({ data: { spaceId: crmSpaceId, name: `Dự án cũ ${TAG}` } });
-  const c = await contract("B", old.id);
-  const r = await issueContractProject(db, { contractId: c.id, brandId: null, userId: financeId }, hooks);
-  assert.deepEqual(r, { created: false, projectId: old.id, attachedTasks: 0 });
-  const annexContract = await db.finContract.create({
-    data: { code: `ZZ${TAG}C`.slice(0, 20), kind: "ANNEX", parentContractId: c.id, projectId: old.id, title: "PL cũ", status: "Đã ký", billingFrequency: "Chưa nhập", costCenterId: c.costCenterId, signedFileUrl: file("pl-cu") },
-  });
-  await assert.rejects(issueContractProject(db, { contractId: annexContract.id, brandId: null, userId: financeId }, hooks), (err) => statusOf(err) === 422);
-  await db.finContract.delete({ where: { id: annexContract.id } });
+  const linked = await contract("B", old.id);
+  assert.deepEqual(await issueContractProject(db, { contractId: linked.id }), { created: false, projectId: old.id, attachedTasks: 0 });
 });

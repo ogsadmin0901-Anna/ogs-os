@@ -274,6 +274,30 @@ async function planAppendixTask(tx: Tx, session: AuthSession, ctx: AppendixConte
   });
 }
 
+/**
+ * Bộ móc tạo việc Soạn phụ lục trong giao dịch có sẵn (lưu xác nhận báo giá — OGS-176; cấp PRJ theo báo giá + email — OGS-368). Tự động hoá /
+ * SLA / thông báo của việc chạy SAU giao dịch (`finish`) — lỗi ở đó không huỷ phần đã lưu.
+ */
+export function appendixTaskHook(session: AuthSession, now: Date) {
+  let written: { plan: TaskCorePlan; item: TaskCoreWritten } | null = null;
+  return {
+    create: async (tx: Tx, ctx: AppendixContext): Promise<{ id: string }> => {
+      const plan = await planAppendixTask(tx, session, ctx, now);
+      const item = await writeTaskCore(tx, plan);
+      written = { plan, item };
+      return { id: item.id };
+    },
+    finish: async (): Promise<{ id: string; code: string | null } | null> => {
+      const done = written as { plan: TaskCorePlan; item: TaskCoreWritten } | null;
+      if (!done) return null;
+      return finishTaskCore(done.plan, done.item).catch((err) => {
+        console.error("[appendix-task] finish task", err);
+        return null;
+      });
+    },
+  };
+}
+
 export interface ConfirmResult {
   /** true = lần lưu đầu (201); false = trả lại xác nhận đã có (200). */
   created: boolean;
@@ -301,31 +325,13 @@ export async function confirmQuoteFor(session: AuthSession, quoteId: unknown, bo
   const q = await loadQuoteWithCustomer(quoteId);
   await assertCan(session, q.customer, "confirm");
   const parsed = value(parseConfirmBody(body, fileCtx(q.brandId)));
-  const now = new Date();
-  let written: { plan: TaskCorePlan; item: TaskCoreWritten } | null = null;
-  const outcome = await confirmQuote(
-    db,
-    { quoteId: q.id, body: parsed, userId: session.user.id },
-    {
-      createAppendixTask: async (tx, ctx) => {
-        const plan = await planAppendixTask(tx, session, ctx, now);
-        const item = await writeTaskCore(tx, plan);
-        written = { plan, item };
-        return { id: item.id };
-      },
-    },
-  );
+  const hook = appendixTaskHook(session, new Date());
+  const outcome = await confirmQuote(db, { quoteId: q.id, body: parsed, userId: session.user.id }, { createAppendixTask: hook.create });
   let appendixTask: ConfirmResult["appendixTask"] = null;
   if (outcome.kind === "created") {
-    const done = written as { plan: TaskCorePlan; item: TaskCoreWritten } | null;
-    if (done) {
-      // Sau giao dịch: tự động hoá / SLA / thông báo của việc mới. Lỗi ở đây không huỷ xác nhận đã lưu.
-      const created = await finishTaskCore(done.plan, done.item).catch((err) => {
-        console.error("[quote-confirm] finish task", err);
-        return null;
-      });
-      appendixTask = created ? { id: created.id, code: created.code } : await taskCodeOf(outcome.taskId);
-    }
+    // Sau giao dịch: tự động hoá / SLA / thông báo của việc mới. Lỗi ở đây không huỷ xác nhận đã lưu.
+    const created = await hook.finish();
+    appendixTask = created ? { id: created.id, code: created.code } : await taskCodeOf(outcome.taskId);
     refresh(q.customer);
     return { created: true, quote: quoteDto(outcome.quote), appendixTask, ...activeView(outcome.active) };
   }

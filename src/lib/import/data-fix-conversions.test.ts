@@ -148,3 +148,31 @@ test("OGS-373: mục xem trước ngôn ngữ chỉ liệt kê đúng dòng câu
     assert.match(c.proposalSql, /'vi'::text AS "new"/);
   }
 });
+
+test("OGS-368: mục xem trước phụ lục liệt kê đúng dòng các câu UPDATE của file SQL (trạng thái cũ → mới, Ngày ký), chỉ đọc, không áp bằng lệnh", async () => {
+  const { OGS368_CONVERSIONS, OGS368_SQL_FILE, OGS368_STATUS_UPDATES, OGS368_SIGNED_DATE_UPDATE } = await import("./data-fix-ogs368");
+  const code = readFileSync(path.join(process.cwd(), OGS368_SQL_FILE), "utf8").replace(/^--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // Các câu UPDATE dữ liệu của file = đúng các câu mục xem trước mô phỏng; không tự mở / đóng transaction, không xoá dòng.
+  for (const update of [...OGS368_STATUS_UPDATES, OGS368_SIGNED_DATE_UPDATE]) assert.ok(norm(code).includes(norm(update)), update);
+  const updates = norm(code).match(/UPDATE "annexes"[^;]*;/g) ?? [];
+  assert.equal(updates.length, 3);
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT)\b/im);
+  assert.doesNotMatch(code, /\bDELETE\b/i);
+  assert.equal(OGS368_CONVERSIONS.length, 2);
+  const [status, signed] = OGS368_CONVERSIONS;
+  for (const c of OGS368_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === OGS368_SQL_FILE);
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    assert.equal(previewOnlyConversionOf(c.field.table, c.field.column), c);
+    for (const sql of [c.proposalSql, c.proposalSqlBeforePush ?? ""]) assert.doesNotMatch(sql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+  }
+  // Trạng thái: cùng tập giá trị cũ với 2 câu UPDATE; Đã cấp PRJ → Đã ký, còn lại → Đang soạn.
+  assert.match(status.proposalSql, /WHERE a\."status"::text IN \('DRAFT', 'SUBMITTED', 'CEO_APPROVED', 'PROJECT_ISSUED'\)/);
+  assert.match(status.proposalSql, /WHEN a\."status"::text = 'PROJECT_ISSUED' THEN 'Đã ký' ELSE 'Đang soạn'/);
+  // Ngày ký: cùng điều kiện câu UPDATE; trước db push (chưa có cột) giá trị cũ = trống.
+  assert.match(signed.proposalSql, /WHERE a\."signed_date" IS NULL AND a\."signed_at" IS NOT NULL/);
+  assert.match(signed.proposalSqlBeforePush ?? "", /NULL::text AS "old"/);
+  assert.doesNotMatch(signed.proposalSqlBeforePush ?? "", /"signed_date"/);
+});

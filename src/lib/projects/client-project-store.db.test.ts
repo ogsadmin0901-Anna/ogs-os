@@ -2,23 +2,18 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { PrismaClient } from "@prisma/client";
 import { dbNameOf, PROD_DB_NAME } from "../../../prisma/db-guard";
-import {
-  createAnnex,
-  issueAnnexProject,
-  issueContractProject,
-  setAnnexSignedFile,
-  setContractSignedFile,
-  stepAnnex,
-  type IssueHooks,
-} from "@/lib/annexes/annex-store";
+import { issueAnnexProject } from "@/lib/annexes/annex-store";
+import type { QuoteIssueHooks } from "./project-issue-store";
+import { PROJECT_PREPARING_STATUS, ProjectIssueError } from "./project-issue-model";
 import { createPlan } from "@/lib/budgets/budget-store";
 import { BudgetError } from "@/lib/budgets/budget-model";
 import { PROJECT_ENDED_STATUS, PROJECT_LIFECYCLE_MSG, ProjectLifecycleError } from "./client-project-model";
 import { closeClientProject, renewClientProject } from "./client-project-store";
 
-// OGS-212 trên Postgres THẬT với dữ liệu giả — AC3 (gia hạn thiếu file ký / khác Nhãn → không lưu, không có PRJ nháp; đủ → PRJ mới nối PRJ cũ,
-// chỉ có Dịch vụ + PIC, không có việc / hợp đồng của PRJ cũ; gia hạn lần 2 → 409), AC4 (Đóng → Đã kết thúc; đóng lần 2 → 409; thêm ngân sách
-// tháng mới cho PRJ đó → 422). OGS-218 AC2: PRJ cấp từ hợp đồng lưu Nhãn → gia hạn sang Nhãn khác → 422; PRJ cũ trống Nhãn → chỉ kiểm cùng Khách.
+// OGS-212 trên Postgres THẬT với dữ liệu giả — Gia hạn (OGS-368: theo báo giá CEO đã duyệt + link email, KHÔNG cần phụ lục đã ký): báo giá khác
+// Nhãn / chưa CEO duyệt → không lưu, không có PRJ nháp; đủ → PRJ mới nối PRJ cũ («Chuẩn bị», phụ lục «Chưa soạn»), chỉ có Dịch vụ + PIC, không
+// có việc / hợp đồng của PRJ cũ; gia hạn lần 2 → 409. AC4 (Đóng → Đã kết thúc; đóng lần 2 → 409; thêm ngân sách tháng mới cho PRJ đó → 422).
+// PRJ cũ trống Nhãn → chỉ kiểm cùng Khách.
 // Chỉ chạy khi có DB thử (đã prisma db push + các file prisma/sql, gồm 2026-12-23-ogs212-project-close-renew.sql và 2026-12-23-ogs218-project-brand.sql):
 //   CLIENT_PROJECT_TEST_DATABASE_URL=postgresql://…/agt_x node --import tsx --test src/lib/projects/client-project-store.db.test.ts
 // Từ chối DB thật (tên bắt đầu bằng "ogs_os"). Dữ liệu thử mang hậu tố riêng, xoá sau khi chạy.
@@ -36,10 +31,11 @@ let crmSpaceId = "";
 let seq = 0;
 
 const file = (n: string) => `https://drive.example.test/${n}.pdf`;
-const statusOf = (err: unknown) => (err instanceof ProjectLifecycleError || err instanceof BudgetError ? err.httpStatus : null);
+const statusOf = (err: unknown) => (err instanceof ProjectLifecycleError || err instanceof BudgetError || err instanceof ProjectIssueError ? err.httpStatus : null);
+const EMAIL = "https://mail.example.test/thread/ok";
 
-/** Móc máy chủ tối giản: tạo PRJ + nối khách (như createCustomerProject); không gắn việc trước ký. */
-const hooks: IssueHooks = {
+/** Móc máy chủ tối giản: tạo PRJ + nối khách (như createCustomerProject); không gắn việc trước ký; việc Soạn phụ lục tối giản. */
+const hooks: QuoteIssueHooks = {
   createProject: async (tx, ctx) => {
     seq += 1;
     const p = await tx.spaceProject.create({
@@ -50,15 +46,43 @@ const hooks: IssueHooks = {
     return p;
   },
   attachTasks: async () => 0,
+  createAppendixTask: async (tx, ctx) => tx.workItem.create({ data: { title: `Soạn phụ lục v${ctx.quote.version}`, spaceId: ctx.customer.spaceId, reporterId: ctx.recordedById }, select: { id: true } }),
 };
 
-async function signedAnnex(customerId: string, brandId: string, label: string, opts: { signed?: boolean } = {}) {
-  const a = await createAnnex(db, { number: `PL-${label}-${TAG}`, clientId: customerId, brandId, quoteId: null, sourceTaskId: null, finalFileUrl: file(label), userId: financeId });
-  await stepAnnex(db, { annexId: a.id, action: "submit", userId: financeId });
-  await stepAnnex(db, { annexId: a.id, action: "ceo-approve", userId: ceoId });
-  if (opts.signed !== false) await setAnnexSignedFile(db, { annexId: a.id, signedFileUrl: file(`ky-${label}`) });
-  return a;
+/** Phụ lục cũ «Đã ký» (dữ liệu trước OGS-368) — để dựng PRJ cũ bằng nút Cấp PRJ cũ. */
+async function signedAnnex(customerId: string, brandId: string, label: string) {
+  return db.annex.create({
+    data: { number: `PL-${label}-${TAG}`, clientId: customerId, brandId, status: "SIGNED", finalFileUrl: file(label), signedFileUrl: file(`ky-${label}`), createdById: financeId },
+  });
 }
+
+let quoteSeq = 0;
+/** Báo giá của Nhãn ở trạng thái mong muốn (mặc định CEO đã duyệt). */
+async function quoteOf(customerId: string, brandId: string, status: "CEO_APPROVED" | "PENDING_CEO" = "CEO_APPROVED") {
+  quoteSeq += 1;
+  return db.quote.create({
+    data: {
+      clientId: customerId,
+      brandId,
+      version: quoteSeq,
+      fileUrl: file(`bg-${quoteSeq}`),
+      status,
+      createdById: financeId,
+      ...(status === "CEO_APPROVED" ? { ceoApprovedAt: new Date(), ceoApprovedById: ceoId } : {}),
+    },
+  });
+}
+
+const renewOf = (quote: { id: string; version: number }, rest: Partial<{ startDate: string | null; endDate: string | null; services: { serviceId: string; picUserId: string | null }[] }> = {}) => ({
+  quoteId: quote.id,
+  quoteVersion: quote.version,
+  emailUrl: EMAIL,
+  startDate: null,
+  endDate: null,
+  services: [],
+  ...rest,
+});
+const TODAY = "2027-01-02";
 
 /** PRJ cũ cấp từ phụ lục, có 1 dịch vụ (có Giá trị), 1 việc, 1 hợp đồng. */
 async function issuedProject(label: string) {
@@ -120,38 +144,36 @@ test("AC4: Đóng → Đã kết thúc (việc giữ nguyên); đóng lần 2 �
   assert.ok(await db.auditLog.findFirst({ where: { entityId: projectId, action: "project.close" } }));
 });
 
-test("AC3: gia hạn thiếu file ký / khác Nhãn → 422, không có PRJ nháp", { skip }, async () => {
+test("Gia hạn: báo giá chưa CEO duyệt / khác Nhãn → 422, không có PRJ nháp", { skip }, async () => {
   const { customer, brand, projectId } = await issuedProject("bad");
   const before = await db.spaceProject.count({ where: { spaceId: crmSpaceId } });
-  const unsigned = await signedAnnex(customer.id, brand.id, "bad-unsigned", { signed: false });
-  await assert.rejects(
-    renewClientProject(db, { projectId, userId: financeId, renew: { annexId: unsigned.id, startDate: null, endDate: null, services: [] } }, hooks),
-    (err) => statusOf(err) === 422,
-  );
+  const pending = await quoteOf(customer.id, brand.id, "PENDING_CEO");
+  await assert.rejects(renewClientProject(db, { projectId, userId: financeId, renew: renewOf(pending), today: TODAY }, hooks), (err) => statusOf(err) === 422);
   const otherBrand = await db.customerBrand.create({ data: { customerId: customer.id, name: "Nhãn khác" } });
-  const other = await signedAnnex(customer.id, otherBrand.id, "bad-brand");
+  const other = await quoteOf(customer.id, otherBrand.id);
   await assert.rejects(
-    renewClientProject(db, { projectId, userId: financeId, renew: { annexId: other.id, startDate: null, endDate: null, services: [] } }, hooks),
-    (err) => statusOf(err) === 422 && (err as Error).message === PROJECT_LIFECYCLE_MSG.annexOtherBrand,
+    renewClientProject(db, { projectId, userId: financeId, renew: renewOf(other), today: TODAY }, hooks),
+    (err) => statusOf(err) === 422 && (err as Error).message === PROJECT_LIFECYCLE_MSG.quoteOtherBrand,
   );
   assert.equal(await db.spaceProject.count({ where: { spaceId: crmSpaceId } }), before, "không có PRJ nào được tạo");
 });
 
-test("AC3: gia hạn đủ → PRJ mới nối PRJ cũ, chỉ có Dịch vụ + PIC; lần 2 → 409", { skip }, async () => {
+test("Gia hạn đủ (báo giá CEO duyệt + email) → PRJ mới «Chuẩn bị» nối PRJ cũ, phụ lục «Chưa soạn», chỉ Dịch vụ + PIC; lần 2 → 409", { skip }, async () => {
   const { customer, brand, service, projectId } = await issuedProject("ok");
-  const annex = await signedAnnex(customer.id, brand.id, "ok-new");
+  const quote = await quoteOf(customer.id, brand.id);
   const out = await renewClientProject(
     db,
-    { projectId, userId: financeId, renew: { annexId: annex.id, startDate: "2027-01-01", endDate: "2027-12-31", services: [{ serviceId: service.id, picUserId: financeId }] } },
+    { projectId, userId: financeId, renew: renewOf(quote, { startDate: "2027-01-01", endDate: "2027-12-31", services: [{ serviceId: service.id, picUserId: financeId }] }), today: TODAY },
     hooks,
   );
-  assert.ok(out.created);
   const created = await db.spaceProject.findUniqueOrThrow({
     where: { id: out.projectId },
     select: {
       predecessorProjectId: true,
       contractStatus: true,
-      annexId: true,
+      quoteConfirmationId: true,
+      quoteVersion: true,
+      customerEmailUrl: true,
       startDate: true,
       services: { select: { serviceId: true, picUserId: true, value: true } },
       finContracts: { select: { id: true } },
@@ -159,74 +181,48 @@ test("AC3: gia hạn đủ → PRJ mới nối PRJ cũ, chỉ có Dịch vụ + 
     },
   });
   assert.equal(created.predecessorProjectId, projectId);
-  assert.equal(created.contractStatus, "Đang thực hiện");
-  assert.equal(created.annexId, annex.id);
+  assert.equal(created.contractStatus, PROJECT_PREPARING_STATUS);
+  assert.equal(created.quoteVersion, quote.version);
+  assert.equal(created.customerEmailUrl, EMAIL);
+  assert.equal(created.quoteConfirmationId, out.confirmationId);
   assert.equal(created.startDate?.toISOString().slice(0, 10), "2027-01-01");
   assert.deepEqual(created.services.map((s) => [s.serviceId, s.picUserId, s.value]), [[service.id, financeId, null]], "không chép Giá trị");
   assert.equal(created.finContracts.length, 0, "không chép hợp đồng");
   assert.equal(created.epics.length, 0, "không chép việc");
+  const annex = await db.annex.findUniqueOrThrow({ where: { id: out.annexId }, select: { status: true, projectId: true, number: true } });
+  assert.deepEqual(annex, { status: "NOT_STARTED", projectId: out.projectId, number: null });
   const old = await db.spaceProject.findUniqueOrThrow({ where: { id: projectId }, select: { contractStatus: true } });
   assert.equal(old.contractStatus, "Đang thực hiện", "gia hạn không đổi Status PRJ cũ");
 
-  const again = await signedAnnex(customer.id, brand.id, "ok-again");
+  const again = await quoteOf(customer.id, brand.id);
   await assert.rejects(
-    renewClientProject(db, { projectId, userId: financeId, renew: { annexId: again.id, startDate: null, endDate: null, services: [] } }, hooks),
+    renewClientProject(db, { projectId, userId: financeId, renew: renewOf(again), today: TODAY }, hooks),
     (err) => statusOf(err) === 409 && (err as Error).message === PROJECT_LIFECYCLE_MSG.alreadyRenewed,
   );
-  const stillSigned = await db.annex.findUniqueOrThrow({ where: { id: again.id }, select: { status: true, projectId: true } });
-  assert.deepEqual(stillSigned, { status: "SIGNED", projectId: null }, "phụ lục lần 2 không bị cấp");
+  assert.equal(await db.quoteConfirmation.count({ where: { quoteId: again.id } }), 0, "báo giá lần 2 không bị ghi xác nhận");
 });
 
-/** PRJ cấp thẳng từ hợp đồng (không phụ lục) cho Nhãn `brandId` — OGS-218. */
-async function contractProject(brandId: string, label: string) {
+test("PRJ cũ cấp từ hợp đồng, trống Nhãn → gia hạn chỉ kiểm cùng Khách", { skip }, async () => {
+  const customer = await db.crmCustomer.create({ data: { name: `ZZTEST PRJ hd-cu ${TAG}`, spaceId: crmSpaceId } });
+  const otherBrand = await db.customerBrand.create({ data: { customerId: customer.id, name: "Nhãn cũ khác" } });
   const cc = await db.finCostCenter.upsert({ where: { code: "ZZ1" }, create: { code: "ZZ1", name: "Thử" }, update: {}, select: { id: true } });
   const c = await db.finContract.create({
-    data: { code: `ZZ${TAG}${label}`.slice(0, 20), title: `HĐ ${label}`, status: "Đã ký", billingFrequency: "Chưa nhập", costCenterId: cc.id },
+    data: { code: `ZZ${TAG}hd`.slice(0, 20), title: "HĐ cũ", status: "Đã ký", billingFrequency: "Chưa nhập", costCenterId: cc.id },
   });
-  await setContractSignedFile(db, { contractId: c.id, signedFileUrl: file(`hd-${label}`) });
-  const issued = await issueContractProject(db, { contractId: c.id, brandId, userId: financeId }, hooks);
-  return issued.projectId;
-}
-
-test("OGS-218 AC2: PRJ cấp từ hợp đồng có Nhãn → gia hạn sang Nhãn khác bị từ chối (422), cùng Nhãn → được", { skip }, async () => {
-  const customer = await db.crmCustomer.create({ data: { name: `ZZTEST PRJ hd ${TAG}`, spaceId: crmSpaceId } });
-  const brand = await db.customerBrand.create({ data: { customerId: customer.id, name: "Nhãn HĐ" } });
-  const otherBrand = await db.customerBrand.create({ data: { customerId: customer.id, name: "Nhãn HĐ khác" } });
-  const projectId = await contractProject(brand.id, "h1");
-  const row = await db.spaceProject.findUniqueOrThrow({ where: { id: projectId }, select: { brandId: true } });
-  assert.equal(row.brandId, brand.id, "PRJ cấp từ hợp đồng lưu Nhãn");
-
-  const before = await db.spaceProject.count({ where: { spaceId: crmSpaceId } });
-  const other = await signedAnnex(customer.id, otherBrand.id, "hd-other");
-  await assert.rejects(
-    renewClientProject(db, { projectId, userId: financeId, renew: { annexId: other.id, startDate: null, endDate: null, services: [] } }, hooks),
-    (err) => statusOf(err) === 422 && (err as Error).message === PROJECT_LIFECYCLE_MSG.annexOtherBrand,
-  );
-  assert.equal(await db.spaceProject.count({ where: { spaceId: crmSpaceId } }), before, "không có PRJ nháp");
-
-  const same = await signedAnnex(customer.id, brand.id, "hd-same");
-  const out = await renewClientProject(db, { projectId, userId: financeId, renew: { annexId: same.id, startDate: null, endDate: null, services: [] } }, hooks);
-  const created = await db.spaceProject.findUniqueOrThrow({ where: { id: out.projectId }, select: { brandId: true, predecessorProjectId: true } });
-  assert.deepEqual(created, { brandId: brand.id, predecessorProjectId: projectId }, "PRJ gia hạn lưu Nhãn của phụ lục mới");
-});
-
-test("OGS-218: PRJ cũ cấp từ hợp đồng trống Nhãn → gia hạn giữ luật cũ (chỉ kiểm cùng Khách)", { skip }, async () => {
-  const customer = await db.crmCustomer.create({ data: { name: `ZZTEST PRJ hd-cu ${TAG}`, spaceId: crmSpaceId } });
-  const brand = await db.customerBrand.create({ data: { customerId: customer.id, name: "Nhãn cũ" } });
-  const otherBrand = await db.customerBrand.create({ data: { customerId: customer.id, name: "Nhãn cũ khác" } });
-  const projectId = await contractProject(brand.id, "h2");
-  // Như dữ liệu trước OGS-218: cột Nhãn trống.
-  await db.spaceProject.update({ where: { id: projectId }, data: { brandId: null } });
+  // Như dữ liệu trước OGS-218: PRJ cấp từ hợp đồng, cột Nhãn trống.
+  const old = await db.spaceProject.create({ data: { spaceId: crmSpaceId, name: `PRJ HĐ cũ ${TAG}`, contractId: c.id, contractStatus: "Đang thực hiện" } });
+  await db.crmCustomerProject.create({ data: { customerId: customer.id, projectId: old.id } });
 
   const foreignCustomer = await db.crmCustomer.create({ data: { name: `ZZTEST PRJ hd-cu2 ${TAG}`, spaceId: crmSpaceId } });
   const foreignBrand = await db.customerBrand.create({ data: { customerId: foreignCustomer.id, name: "Nhãn khách khác" } });
-  const foreign = await signedAnnex(foreignCustomer.id, foreignBrand.id, "hd-cu-foreign");
+  const foreign = await quoteOf(foreignCustomer.id, foreignBrand.id);
   await assert.rejects(
-    renewClientProject(db, { projectId, userId: financeId, renew: { annexId: foreign.id, startDate: null, endDate: null, services: [] } }, hooks),
-    (err) => statusOf(err) === 422,
+    renewClientProject(db, { projectId: old.id, userId: financeId, renew: renewOf(foreign), today: TODAY }, hooks),
+    (err) => statusOf(err) === 422 && (err as Error).message === PROJECT_LIFECYCLE_MSG.quoteOtherClient,
     "khác Khách vẫn bị chặn",
   );
-  const annex = await signedAnnex(customer.id, otherBrand.id, "hd-cu-ok");
-  const out = await renewClientProject(db, { projectId, userId: financeId, renew: { annexId: annex.id, startDate: null, endDate: null, services: [] } }, hooks);
-  assert.ok(out.created, "trống Nhãn → không kiểm Nhãn");
+  const quote = await quoteOf(customer.id, otherBrand.id);
+  const out = await renewClientProject(db, { projectId: old.id, userId: financeId, renew: renewOf(quote), today: TODAY }, hooks);
+  const created = await db.spaceProject.findUniqueOrThrow({ where: { id: out.projectId }, select: { brandId: true, predecessorProjectId: true } });
+  assert.deepEqual(created, { brandId: otherBrand.id, predecessorProjectId: old.id }, "trống Nhãn → không kiểm Nhãn; PRJ mới lưu Nhãn của báo giá");
 });

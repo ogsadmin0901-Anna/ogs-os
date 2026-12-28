@@ -11,6 +11,7 @@ import { changeLogWhere } from "@/lib/crm/customer-change-log-where";
 import { dealOutcome, type DealOutcome } from "@/lib/crm/deal-outcome";
 import { canSetCustomerTeam } from "@/lib/tasks/work-view-model";
 import { requireAuth } from "@/lib/require-auth";
+import { canIssueProjects } from "@/lib/annexes/annex-server";
 import { canDeleteClients } from "@/lib/crm/client-delete-server";
 
 // Khách hàng là trung tâm (customer 360): thông tin + chỉ số deal / tương tác của 1 khách, danh sách deal của khách.
@@ -79,7 +80,8 @@ export interface Customer360 {
     reassign: boolean;
     deleteOthersActivity: boolean;
     createDeal: boolean;
-    /** OGS-142: nút "Tạo dự án" ở đầu hồ sơ — quyền tạo việc ở space của khách ("issue.create"; createProjectForCustomer kiểm lại). */
+    /** OGS-142: nút "Tạo dự án" ở đầu hồ sơ — quyền tạo việc ở space của khách ("issue.create") + OGS-368 AC7: chỉ CEO / Tài chính
+     *  (createProjectForCustomer kiểm lại). */
     createProject: boolean;
     comment: boolean;
     /** OGS-58: "customer.finance.view" — thấy / mở tab Hợp đồng & Thanh toán (trang kiểm ở server khi render). */
@@ -154,7 +156,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
   });
   if (!customer) return null;
   const today = vnDateOnly();
-  const [deals, lastActivity, lastComment, counts, canDelete] = await Promise.all([
+  const [deals, lastActivity, lastComment, counts, canDelete, canIssue] = await Promise.all([
     db.workItem.findMany({
       where: DEAL_WHERE(access.spaceId, id, access.itemWhere),
       select: { status: true, dealValue: true, stage: { select: { name: true, phase: true } } },
@@ -170,6 +172,8 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
     ]),
     // OGS-322: Xoá khách chỉ CEO V6.3 (không còn theo quyền "của mình / của người khác").
     requireAuth().then(canDeleteClients),
+    // OGS-368 AC7: tạo dự án có Khách chỉ CEO / Tài chính (cùng quyền Cấp PRJ).
+    requireAuth().then(canIssueProjects),
   ]);
   const dealCounts: Record<DealOutcome, number> = { OPEN: 0, WON: 0, LOST: 0 };
   let expectedOpen = 0;
@@ -192,7 +196,7 @@ export async function getCustomer360(spaceId: string, customerId: string): Promi
       deleteOthersActivity: access.hasSpace("customer.activity.delete"),
       // OGS-174: Finance chỉ đọc hồ sơ khách — không tạo Deal từ hồ sơ.
       createDeal: access.hasSpace("issue.create") && !access.customerReadOnly,
-      createProject: access.hasSpace("issue.create"),
+      createProject: access.hasSpace("issue.create") && canIssue,
       comment: access.hasSpace("comment.create"),
       financeView: access.hasSpace("customer.finance.view"),
       billingView: access.hasSpace("customer.billing.view"),

@@ -25,7 +25,7 @@ import {
   visibleClientProjectTabs,
   type ClientProjectTab,
 } from "@/lib/projects/project-tabs";
-import { canViewAnnexes } from "@/lib/annexes/annex-server";
+import { projectAnnexAccessFor, type ProjectAnnexAccess } from "@/lib/annexes/annex-server";
 import { isId } from "@/lib/ids";
 import { projectIssuedFrom } from "@/lib/projects/project-tabs";
 import {
@@ -102,7 +102,7 @@ async function loadTimelineData(spaceId: string, session: Session) {
 }
 
 /**
- * Trang dự án khách (OGS-212): tab được thấy tính ở máy chủ — tab Phụ lục & file (chỉ CEO / Finance) không có trên thanh tab, mở thẳng ?tab= →
+ * Trang dự án khách (OGS-212): tab được thấy tính ở máy chủ — tab Phụ lục & file (CEO / Finance; OGS-368: + người sửa được Project) không có trên thanh tab, mở thẳng ?tab= →
  * Tổng quan, HTML không có nội dung tab đó. Chỉ nạp dữ liệu của tab đang mở (đổi tab = link ?tab=, máy chủ dựng lại).
  */
 async function renderClientProject(input: {
@@ -111,17 +111,18 @@ async function renderClientProject(input: {
   rawTab: string | string[] | undefined;
   detail: Awaited<ReturnType<typeof getProjectDetail>>;
   head: NonNullable<Awaited<ReturnType<typeof loadClientProjectHead>>>;
-  annexView: boolean;
+  annexAccess: ProjectAnnexAccess;
   labels: Record<ClientProjectTab, string>;
 }) {
   const { session, spaceId, detail, head, labels } = input;
-  const visible = visibleClientProjectTabs(input.annexView);
+  // OGS-368: tab Phụ lục & file thấy được khi xem được phụ lục (CEO / Finance) HOẶC sửa được Project (chỉ nhóm Hợp đồng & Phụ lục).
+  const visible = visibleClientProjectTabs(input.annexAccess.annexGroup);
   const active = parseClientProjectTab(input.rawTab, visible);
   const [overview, services, tasks, annexFiles] = await Promise.all([
     active === "overview" ? loadClientOverview(session, detail.id, head) : null,
     active === "services" ? loadClientServices(session, detail.id, head) : null,
     active === "tasks" ? loadClientTasks(session, detail.id, head) : null,
-    active === "annex-files" ? loadClientAnnexFiles(session, detail.id) : null,
+    active === "annex-files" ? loadClientAnnexFiles(session, detail.id, input.annexAccess) : null,
   ]);
   return (
     <ClientProjectView
@@ -180,7 +181,7 @@ export default async function SpaceProjectPage({
     } catch (err) {
       return unavailable(err);
     }
-    const [head, annexView] = await Promise.all([loadClientProjectHead(session, clientDetail.id), canViewAnnexes(session)]);
+    const [head, annexAccess] = await Promise.all([loadClientProjectHead(session, clientDetail.id), projectAnnexAccessFor(session, clientDetail.id)]);
     if (head) {
       const labels = {
         overview: t("clientTab.overview"),
@@ -188,7 +189,7 @@ export default async function SpaceProjectPage({
         tasks: t("clientTab.tasks"),
         "annex-files": t("clientTab.annexFiles"),
       };
-      return renderClientProject({ session, spaceId, rawTab: sp.tab, detail: clientDetail, head, annexView, labels });
+      return renderClientProject({ session, spaceId, rawTab: sp.tab, detail: clientDetail, head, annexAccess, labels });
     }
   }
 

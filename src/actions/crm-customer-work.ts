@@ -50,6 +50,8 @@ import { hasProjectsSpaceType } from "@/lib/space-types";
 import { assertSpaceMemberUser } from "@/lib/work-item-access";
 import { getAgentUserIds } from "@/lib/system-users-server";
 import { createCustomerProject } from "@/lib/crm/customer-project-server";
+import { canIssueProjects } from "@/lib/annexes/annex-server";
+import { PROJECT_ISSUE_MSG } from "@/lib/projects/project-issue-model";
 import { vnDateOnly } from "@/lib/vn-time";
 
 export interface CustomerWorkPerson {
@@ -552,6 +554,8 @@ export async function createProjectForCustomer(
   const access = await getSpaceAccess(scope.session, scope.customer.spaceId);
   if (!hasProjectsSpaceType(access.spaceType)) throw new ActionError("Space này không có mục Dự án");
   if (!access.canCreate) throw new ActionError("Bạn không có quyền tạo dự án trong space này");
+  // OGS-368 AC7: dự án có Khách chỉ CEO / Tài chính tạo (cùng quyền Cấp PRJ — giao diện ẩn nút, máy chủ chặn).
+  if (!(await canIssueProjects(scope.session))) throw new ActionError(PROJECT_ISSUE_MSG.forbidden);
   let ownerId: string | null = null;
   if (data.ownerId) {
     ownerId = await assertSpaceMemberUser(scope.customer.spaceId, data.ownerId, "Người phụ trách");

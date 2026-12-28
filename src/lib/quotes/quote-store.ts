@@ -48,11 +48,13 @@ const toSource = (q: QuoteRow): QuoteRowSource => ({ ...q, status: q.status as Q
 
 export const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 
-async function log(tx: Tx, customerId: string, userId: string, brandName: string, version: number, text: string): Promise<void> {
+/** 1 dòng lịch sử của khách cho báo giá (dùng cả ngoài file — OGS-368: cấp PRJ theo báo giá + email ghi xác nhận). */
+export async function logQuoteChange(tx: Tx, customerId: string, userId: string, brandName: string, version: number, text: string): Promise<void> {
   await tx.customerChangeLog.create({
     data: { customerId, userId, field: CUSTOMER_QUOTE_FIELD, oldValue: null, newValue: quoteLogText(brandName, version, text) },
   });
 }
+const log = logQuoteChange;
 
 async function readQuote(db: QuoteDb | Tx, id: string): Promise<QuoteRowSource | null> {
   const row = await db.quote.findUnique({ where: { id }, include: QUOTE_INCLUDE });
