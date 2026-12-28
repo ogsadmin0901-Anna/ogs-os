@@ -11,6 +11,7 @@ import type { Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { MY_WORK_GROUP_BYS, isOverdueEntry, type MyWorkGroupBy, type PlanView } from "@/lib/my-work-plan-model";
 import { V3_CARDS, V3_MODES, v3BrandCell, type V3Block, type V3Card, type V3CardFilter, type V3Counts, type V3Mode } from "@/lib/my-work-v3-model";
+import { MY_WORK_SORTS, isMyWorkSort, type MyWorkSort } from "@/lib/my-work-order-model";
 import { clientColor, ddmm, spaceColor } from "@/lib/my-work-space-model";
 import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 import { CustomSelect } from "@/components/custom-select";
@@ -21,6 +22,8 @@ import { STATUS_LABEL, PRIORITY_LABEL, deadlineHint } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
 import { TaskTick } from "./my-task-tick";
 import { useSpaceLabel } from "./my-work-spaces";
+import { useSortableRows, type SortableHandleProps, type SortableRowProps } from "@/components/sortable/use-sortable-rows";
+import { SortHandle, SortIndicator } from "@/components/sortable/sort-handle";
 
 // OGS-318 — các khối của trang Công việc V3 (máy tính): 2 tab Công việc · Hộp xử lý (+ nút Việc mới) · 4 thẻ số bấm để lọc · hàng công cụ
 // (ô tìm, Nhóm theo, nút Bộ lọc, Danh sách / Lịch) · tiến độ kỳ · bảng 1 dòng / việc đúng 7 cột (thêm cột PIC khi nhóm khác PIC) · thẻ
@@ -31,6 +34,8 @@ import { useSpaceLabel } from "./my-work-spaces";
 // OGS-351 (mockup My Task Studio — điện thoại ≤ 900px dùng chung các khối này): tab "▤ Công việc" · "▣ Hộp xử lý" + bộ đếm, nút "＋ Việc
 // mới" xếp dọc dưới tab; ô tìm chiếm cả hàng; bảng cuộn ngang trong khung (rộng tối thiểu 760px), ô tick + cột Tên việc đứng yên khi cuộn,
 // ô tick to 44px; ≤ 420px chữ tab 13px, thẻ số padding 10px. Hộp xử lý: tiêu đề + dòng phụ, nhóm nút lọc kiểu segmented (.seg).
+// OGS-334: ô "Sắp xếp: Theo hạn / Tự xếp" (SortSelect). Tự xếp → bảng thêm cột tay nắm đầu dòng (đứng yên khi cuộn ngang); mỗi khối là 1 nhóm
+// kéo riêng (khối kéo dùng chung: src/components/sortable). Kéo không đổi PIC / Ngày làm / trạng thái — màn cha lưu thứ tự.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
 
@@ -255,6 +260,32 @@ export function GroupBySelect({
   );
 }
 
+/** OGS-334: ô chọn "Sắp xếp: Theo hạn / Tự xếp" (lựa chọn lưu theo từng người — màn cha lưu). */
+export function SortSelect({ value, onChange, fullWidth = false }: { value: MyWorkSort; onChange: (value: MyWorkSort) => void; fullWidth?: boolean }) {
+  const t = useTranslations("components.myTasks.workV3");
+  const options = MY_WORK_SORTS.map((s) => ({ value: s, label: t(`sort.${s}`) }));
+  return (
+    <div className={cn("min-w-0", fullWidth ? "w-full" : "w-[170px]")} data-work-sort={value}>
+      <CustomSelect
+        value={value}
+        onChange={(v) => {
+          if (v !== value && isMyWorkSort(v)) onChange(v);
+        }}
+        options={options}
+        size="sm"
+        aria-label={t("sapXep")}
+        triggerContent={
+          <>
+            <span className="min-w-0 flex-1 truncate text-left">{t("sapXepValue", { name: t(`sort.${value}`) })}</span>
+            <ChevronDown size={14} aria-hidden className="shrink-0 text-slate-400" />
+          </>
+        }
+        triggerClassName="flex h-8 w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 max-[900px]:h-11 transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40"
+      />
+    </div>
+  );
+}
+
 export function WorkModeSwitch({ value, onChange }: { value: V3Mode; onChange: (value: V3Mode) => void }) {
   const t = useTranslations("components.myTasks.workV3");
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -347,12 +378,50 @@ const GRID_8 = "grid grid-cols-[28px_minmax(160px,1fr)_110px_120px_104px_56px_84
  * 7 cột: 630 + 6×8 + 24 = 702px → vừa khung nội dung ở màn 1280px (≈728px). OGS-351: điện thoại (≤ 900px) tối thiểu 760px (mockup).
  */
 const TABLE_MIN = { 7: "min-w-[702px] max-[900px]:min-w-[760px]", 8: "min-w-[830px]" } as const;
+
 /**
  * OGS-351: ô tick + cột Tên việc đứng yên khi cuộn ngang. Ô tick phủ cả lề trái của dòng (-ml-3 pl-3 → 0–40px), ô Tên việc phủ khoảng cách
  * cột (-ml-2 pl-2 → từ 40px). Nền theo dòng (bg-inherit: trắng / hover / đang mở) để chữ cột khác trượt bên dưới không lộ ra.
  */
 const STICKY_TICK = "sticky left-0 z-[1] -ml-3 self-stretch bg-inherit pl-3";
 const STICKY_NAME = "sticky left-10 z-[1] -ml-2 self-stretch bg-inherit pl-2 shadow-[1px_0_0_0_var(--color-slate-100)]";
+
+/**
+ * OGS-334 — Tự xếp: thêm cột tay nắm đầu dòng (máy tính 24px; điện thoại 32px → vùng chạm 44 × 44px cùng lề trái). Ô tay nắm phủ lề trái
+ * (-ml-3 pl-3), ô tick + Tên việc dời sang phải đúng bằng cột thêm (+ khoảng cách 8px) và vẫn đứng yên khi cuộn ngang.
+ */
+const SORT_LAYOUT = {
+  desk: {
+    7: { grid: "grid grid-cols-[24px_28px_minmax(160px,1fr)_110px_104px_56px_84px_88px] items-center gap-x-2", min: "min-w-[734px]" },
+    8: { grid: "grid grid-cols-[24px_28px_minmax(160px,1fr)_110px_120px_104px_56px_84px_88px] items-center gap-x-2", min: "min-w-[862px]" },
+    tick: "sticky left-9 z-[1] -ml-2 self-stretch bg-inherit pl-2",
+    name: "sticky left-[72px] z-[1] -ml-2 self-stretch bg-inherit pl-2 shadow-[1px_0_0_0_var(--color-slate-100)]",
+  },
+  touch: {
+    7: { grid: "grid grid-cols-[32px_28px_minmax(160px,1fr)_110px_104px_56px_84px_88px] items-center gap-x-2", min: "min-w-[800px]" },
+    8: { grid: "grid grid-cols-[32px_28px_minmax(160px,1fr)_110px_120px_104px_56px_84px_88px] items-center gap-x-2", min: "min-w-[870px]" },
+    tick: "sticky left-11 z-[1] -ml-2 self-stretch bg-inherit pl-2",
+    name: "sticky left-20 z-[1] -ml-2 self-stretch bg-inherit pl-2 shadow-[1px_0_0_0_var(--color-slate-100)]",
+  },
+} as const;
+const STICKY_HANDLE = "sticky left-0 z-[1] -ml-3 self-stretch bg-inherit pl-3";
+
+/** Bố cục bảng: lưới cột · bề rộng tối thiểu · lớp đứng yên của ô tick / Tên việc (có / không cột tay nắm). */
+interface TableLayout {
+  grid: string;
+  min: string;
+  tick: string;
+  name: string;
+  /** Có cột tay nắm (Tự xếp). */
+  sortable: boolean;
+}
+
+function tableLayout(withPic: boolean, sortable: boolean, touch: boolean): TableLayout {
+  if (!sortable) return { grid: withPic ? GRID_8 : GRID_7, min: withPic ? TABLE_MIN[8] : TABLE_MIN[7], tick: STICKY_TICK, name: STICKY_NAME, sortable };
+  const l = touch ? SORT_LAYOUT.touch : SORT_LAYOUT.desk;
+  const cols = withPic ? l[8] : l[7];
+  return { grid: cols.grid, min: cols.min, tick: l.tick, name: l.name, sortable };
+}
 
 const STATUS_TONE: Record<WorkItemStatus, string> = {
   TODO: "bg-slate-100 text-slate-700",
@@ -410,15 +479,20 @@ function useBlockHead(): (block: V3Block<MyWorkEntry>) => { name: string; avatar
   };
 }
 
-function HeaderRow({ withPic, grid }: { withPic: boolean; grid: string }) {
+function HeaderRow({ withPic, layout }: { withPic: boolean; layout: TableLayout }) {
   const t = useTranslations("components.myTasks.workV3");
   return (
-    <div role="row" className={cn(grid, "h-9 border-b border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500")}>
+    <div role="row" className={cn(layout.grid, "h-9 border-b border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500")}>
       {/* Ô tiêu đề phải nằm trong lưới (không sr-only chính ô) — chỉ ẩn chữ, nếu không các tiêu đề sau dồn lệch 1 cột. */}
-      <span role="columnheader" className={cn(STICKY_TICK, "flex items-center")}>
+      {layout.sortable && (
+        <span role="columnheader" className={cn(STICKY_HANDLE, "flex items-center")}>
+          <span className="sr-only">{t("col.keo")}</span>
+        </span>
+      )}
+      <span role="columnheader" className={cn(layout.tick, "flex items-center")}>
         <span className="sr-only">{t("col.tick")}</span>
       </span>
-      <span role="columnheader" className={cn(STICKY_NAME, "flex items-center")}>
+      <span role="columnheader" className={cn(layout.name, "flex items-center")}>
         {t("col.ten")}
       </span>
       <span role="columnheader">{t("col.brand")}</span>
@@ -438,13 +512,14 @@ function TaskRow({
   withPic,
   hideCustomer,
   parentNote,
-  grid,
+  layout,
   today,
   now,
   active,
   onOpen,
   complete,
   touch,
+  sort,
 }: {
   entry: MyWorkEntry;
   withPic: boolean;
@@ -452,7 +527,7 @@ function TaskRow({
   hideCustomer: boolean;
   /** Khối Khách hàng: việc con hiện "thuộc <việc cha>". */
   parentNote: boolean;
-  grid: string;
+  layout: TableLayout;
   today: Ymd;
   now: Date;
   active: boolean;
@@ -460,6 +535,8 @@ function TaskRow({
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
   /** OGS-351: điện thoại — ô tick to (vùng chạm 44px). */
   touch: boolean;
+  /** OGS-334: Tự xếp — tay nắm + thuộc tính dòng của khối kéo. */
+  sort?: { row: SortableRowProps; handle: SortableHandleProps; lifted: boolean } | null;
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
@@ -476,12 +553,24 @@ function TaskRow({
       role="row"
       data-work-row={entry.kind}
       data-task-id={entry.id}
-      className={cn(grid, "h-11 border-b border-slate-100 px-3 text-[13px] transition-colors last:border-b-0", active ? "bg-os-soft" : "bg-white hover:bg-slate-50")}
+      {...sort?.row}
+      data-work-row-lifted={sort?.lifted ? "" : undefined}
+      className={cn(
+        layout.grid,
+        "h-11 border-b border-slate-100 px-3 text-[13px] last:border-b-0",
+        sort?.lifted ? "rounded-md bg-white shadow-lg ring-1 ring-os-primary/30" : "transition-colors",
+        !sort?.lifted && (active ? "bg-os-soft" : "bg-white hover:bg-slate-50"),
+      )}
     >
-      <span role="cell" className={cn(STICKY_TICK, "flex items-center")}>
+      {layout.sortable && sort && (
+        <span role="cell" className={cn(STICKY_HANDLE, "flex items-center")}>
+          <SortHandle handle={sort.handle} label={t("keoDoiThuTu", { title: entry.title })} hint={t("keoGoiY")} className="-ml-3 w-[calc(100%+0.75rem)]" />
+        </span>
+      )}
+      <span role="cell" className={cn(layout.tick, "flex items-center")}>
         <TaskTick entry={entry} handlers={complete?.(entry)} size={touch ? "lg" : "md"} />
       </span>
-      <span role="cell" className={cn(STICKY_NAME, "flex min-w-0 items-center gap-1.5")}>
+      <span role="cell" className={cn(layout.name, "flex min-w-0 items-center gap-1.5")}>
         <button
           type="button"
           onClick={open}
@@ -565,6 +654,38 @@ function TaskRow({
   );
 }
 
+/** OGS-334: Tự xếp — màn cha nhận thứ tự mới của 1 khối (khoá dòng = entryKey) và tự lưu / trả về khi lỗi. */
+export interface WorkTableSort {
+  onReorder: (blockKey: string, nextKeys: string[], movedKey: string) => void;
+}
+
+type RowRender = (entry: MyWorkEntry, sort: { row: SortableRowProps; handle: SortableHandleProps; lifted: boolean } | null) => ReactNode;
+
+/** Thân 1 khối = 1 nhóm kéo (OGS-334): chỉ kéo trong khối này; ra ngoài khối thì thả không được, dòng về chỗ cũ. */
+function BlockRows({ block, id, sort, renderRow }: { block: V3Block<MyWorkEntry>; id?: string; sort: WorkTableSort | null; renderRow: RowRender }) {
+  const t = useTranslations("components.myTasks.workV3");
+  const keys = block.rows.map(entryKey);
+  const sortable = useSortableRows({
+    ids: keys,
+    disabled: !sort,
+    onReorder: (next, moved) => sort?.onReorder(block.key, next, moved),
+    movedMessage: (position, total) => t("daChuyenViTri", { position, total }),
+  });
+  if (!sort) return <div id={id}>{block.rows.map((entry) => renderRow(entry, null))}</div>;
+  return (
+    <div id={id} ref={sortable.containerRef} className="relative">
+      {block.rows.map((entry) => {
+        const key = entryKey(entry);
+        return renderRow(entry, { row: sortable.rowProps(key), handle: sortable.handleProps(key), lifted: sortable.liftedId === key });
+      })}
+      <SortIndicator top={sortable.indicator} />
+      <span className="sr-only" aria-live="polite">
+        {sortable.liveMessage}
+      </span>
+    </div>
+  );
+}
+
 /**
  * Bảng việc: 1 hàng tiêu đề cột + các khối (đầu khối: mũi tên thu gọn · avatar / chấm · tên · "N việc hiển thị · M xong"). Khối "all"
  * (Không nhóm) không có đầu khối. Rộng hẹp → cuộn ngang, không mất cột.
@@ -580,6 +701,7 @@ export function WorkTable({
   onOpen,
   complete,
   touch = false,
+  sort = null,
 }: {
   blocks: readonly V3Block<MyWorkEntry>[];
   withPic: boolean;
@@ -592,43 +714,42 @@ export function WorkTable({
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
   /** OGS-351: điện thoại — ô tick to (vùng chạm 44px). */
   touch?: boolean;
+  /** OGS-334: Tự xếp — có cột tay nắm, kéo đổi thứ tự trong từng khối. null = Theo hạn (không tay nắm). */
+  sort?: WorkTableSort | null;
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
   const headOf = useBlockHead();
   const idPrefix = useId();
-  const grid = withPic ? GRID_8 : GRID_7;
+  const layout = tableLayout(withPic, sort !== null, touch);
   return (
-    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" data-work-table>
-      <div role="table" aria-label={t("bangViec")} className={withPic ? TABLE_MIN[8] : TABLE_MIN[7]}>
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" data-work-table data-work-table-sort={sort ? "manual" : "due"}>
+      <div role="table" aria-label={t("bangViec")} className={layout.min}>
         <div role="rowgroup">
-          <HeaderRow withPic={withPic} grid={grid} />
+          <HeaderRow withPic={withPic} layout={layout} />
         </div>
         {blocks.map((block) => {
-          const rows = (
-            <>
-              {block.rows.map((entry) => (
-                <TaskRow
-                  key={entryKey(entry)}
-                  entry={entry}
-                  withPic={withPic}
-                  hideCustomer={block.hideCustomer}
-                  parentNote={block.parentNote}
-                  grid={grid}
-                  today={today}
-                  now={now}
-                  active={activeKey === entryKey(entry)}
-                  onOpen={onOpen}
-                  complete={complete}
-                  touch={touch}
-                />
-              ))}
-            </>
+          const renderRow: RowRender = (entry, rowSort) => (
+            <TaskRow
+              key={entryKey(entry)}
+              entry={entry}
+              withPic={withPic}
+              hideCustomer={block.hideCustomer}
+              parentNote={block.parentNote}
+              layout={layout}
+              today={today}
+              now={now}
+              active={activeKey === entryKey(entry)}
+              onOpen={onOpen}
+              complete={complete}
+              touch={touch}
+              sort={rowSort}
+            />
           );
           if (block.kind === "all") {
             return (
               <div role="rowgroup" key={block.key} data-work-block="all">
-                {rows}
+                <BlockRows block={block} sort={sort} renderRow={renderRow} />
               </div>
             );
           }
@@ -667,7 +788,7 @@ export function WorkTable({
                   </button>
                 </span>
               </div>
-              {open && <div id={bodyId}>{rows}</div>}
+              {open && <BlockRows block={block} id={bodyId} sort={sort} renderRow={renderRow} />}
             </div>
           );
         })}

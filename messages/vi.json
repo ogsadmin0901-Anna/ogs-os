@@ -6094,7 +6094,8 @@
           "status": "Status",
           "uuTien": "Ưu tiên",
           "deadline": "Deadline",
-          "ma": "Mã task"
+          "ma": "Mã task",
+          "keo": "Kéo"
         },
         "chuaGiao": "Chưa giao",
         "quaHan": "Quá hạn",
@@ -6171,7 +6172,18 @@
           "lichNgayChon": "Lịch ngày đã chọn",
           "loiMotPhan": "Một phần lịch Google chưa đọc được",
           "xemLich": "Xem lịch"
-        }
+        },
+        "sapXep": "Sắp xếp",
+        "sapXepValue": "Sắp xếp: {name}",
+        "sort": {
+          "due": "Theo hạn",
+          "manual": "Tự xếp"
+        },
+        "keoDoiThuTu": "Kéo để đổi thứ tự: {title}",
+        "keoGoiY": "Kéo lên / xuống trong cùng nhóm, hoặc bấm phím ↑ ↓",
+        "daChuyenViTri": "Đã chuyển tới vị trí {position}/{total}",
+        "khongLuuThuTu": "Không lưu được thứ tự, thử lại.",
+        "khongLuuSapXep": "Không lưu được cách sắp xếp, thử lại."
       }
     },
     "notifications": {
@@ -17122,6 +17134,8 @@
     "clientDeleteNhanCoDuLieu": "Nhãn đang có {summary} — không xoá được. Hãy Ẩn nhãn",
     "clientDeleteKhachCoDuLieu": "Khách đang có {summary} — không xoá được. Hãy đổi trạng thái sang Ngừng",
     "kanbanViecCanDuyet": "Việc cần duyệt — chuyển sang Review",
-    "kanbanViecConTrangThai": "Việc con chỉ có Cần làm, Đang làm, Hoàn thành"
+    "kanbanViecConTrangThai": "Việc con chỉ có Cần làm, Đang làm, Hoàn thành",
+    "myWorkOrderSapXepSai": "Cách sắp xếp không hợp lệ",
+    "myWorkOrderDanhSachSai": "Danh sách việc không hợp lệ"
   }
 }
