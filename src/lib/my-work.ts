@@ -30,6 +30,7 @@ import { dueTimeOf } from "@/lib/work-item-deadline-model";
 import { DEAL_TYPE_NAME, aiEntriesOf, hasAiSection } from "@/lib/my-work-sections-model";
 import { isCreatedForOthers, scopePeopleWhere } from "@/lib/my-work-created-model";
 import { findArchivedIds, findDeleteFlags } from "@/lib/my-work-archive";
+import { findMyOrder, findMyWorkSort } from "@/lib/my-work-order";
 import { waitingOfRow } from "@/lib/work-waiting-model";
 import { getAgentUserIds } from "@/lib/system-users-server";
 import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
@@ -191,6 +192,14 @@ const SUBTASK_SELECT = {
 
 type ItemRow = Prisma.WorkItemGetPayload<{ select: typeof ITEM_SELECT }>;
 type SubtaskRow = Prisma.SubtaskGetPayload<{ select: typeof SUBTASK_SELECT }>;
+
+/**
+ * OGS-334: việc người xem đang thấy được ở màn Công việc (phạm vi Của tôi / Team; có quyền "Xem tất cả việc" → cả phạm vi Toàn công ty) —
+ * server action lưu thứ tự chỉ nhận việc thuộc tập này.
+ */
+export function myWorkSeenItemWhere(session: AuthzSession, companyWide: boolean): Prisma.WorkItemWhereInput {
+  return companyWide ? { OR: [scopeItemWhere(session, false), scopeItemWhere(session, true)] } : scopeItemWhere(session, false);
+}
 
 /** Work item tôi xem được (thành viên space + security level), thuộc 1 space, đã quyết định làm, không phải đề xuất PO chưa duyệt. */
 function myReadableItemWhere(session: AuthzSession): Prisma.WorkItemWhereInput {
@@ -831,15 +840,20 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
   const weekStart = calendarWeekStart(today);
   const plan = query.plan ?? { view: "day" as const, from: today };
   const windows = planWindows(plan, today);
-  const [itemResult, subtaskResult, weekSpentMinutes, recentlyDone, spaces, ai] = await Promise.all([
+  const [itemResult, subtaskResult, weekSpentMinutes, recentlyDone, spaces, ai, sort] = await Promise.all([
     findPlanItems(session, query, windows).then((rows) => capRows(rows, PLAN_SAFETY_CAP, "việc trong kế hoạch")),
     findPlanSubtasks(session, query, windows).then((rows) => capRows(rows, PLAN_SAFETY_CAP, "subtask trong kế hoạch")),
     findWeekSpentMinutes(session, vnInstant(weekStart, 0), now),
     findRecentlyDone(session),
     findMySpaces(session),
     hasAiSection(session.user) ? findMyAiWork(session) : Promise.resolve(null),
+    findMyWorkSort(session.user.id),
   ]);
-  const entries = await shapeEntries(session, query.scope, itemResult.rows, subtaskResult.rows, now);
+  // OGS-334: thứ tự "Tự xếp" riêng của người xem cho các việc đang tải (việc đã xoá / mất quyền xem không có trong danh sách → bỏ qua).
+  const [entries, myOrder] = await Promise.all([
+    shapeEntries(session, query.scope, itemResult.rows, subtaskResult.rows, now),
+    findMyOrder(session.user.id, itemResult.rows.map((row) => row.id), subtaskResult.rows.map((row) => row.id)),
+  ]);
   return {
     scope: query.scope,
     viewerId: session.user.id,
@@ -853,6 +867,8 @@ export async function loadMyWork(session: AuthzSession, query: MyWorkQuery, now:
     ai,
     spaces,
     plan,
+    sort,
+    myOrder,
   };
 }
 

@@ -1428,6 +1428,8 @@ model WorkItem {
   activities          TaskActivity[]
   /// OGS-270: người đã lưu trữ việc này khỏi "Việc của tôi" (riêng từng người).
   myTaskArchives      WorkItemArchive[]
+  /// OGS-334: thứ tự "Tự xếp" của từng người trên bảng Công việc V3.
+  myOrders            UserWorkItemOrder[]
   testCases           TestCase[]         @relation("WorkItemTestCases")
   labels              Label[]            @relation("WorkItemLabels")
   /// Repo việc này đụng tới (key trong agent_repo). Rỗng = repo mặc định của space (agent_repo.defaultSpaceIds).
@@ -1622,6 +1624,8 @@ model Subtask {
   comments      Comment[]
   /// OGS-270: người đã lưu trữ việc con này khỏi "Việc của tôi" (riêng từng người).
   myTaskArchives WorkItemArchive[]
+  /// OGS-334: thứ tự "Tự xếp" của từng người trên bảng Công việc V3.
+  myOrders      UserWorkItemOrder[]
   /// Khối thời gian trên Calendar đã xếp cho subtask này.
   timeBlocks    TimeBlock[]
   activities    SubtaskActivity[]
@@ -1653,6 +1657,29 @@ model WorkItemArchive {
   @@index([workItemId])
   @@index([subtaskId])
   @@map("work_item_archive")
+}
+
+/// OGS-334: thứ tự "Tự xếp" RIÊNG TỪNG NGƯỜI trên bảng Công việc V3 — 1 dòng = 1 người đã kéo 1 việc (work_item_id) HOẶC 1 việc con
+/// (subtask_id) tới vị trí `order` (số thực: chèn giữa 2 dòng = lấy số ở giữa, không đánh số lại cả danh sách). Một danh sách / người,
+/// không tách theo kiểu "Nhóm theo"; việc chưa có dòng = chưa kéo lần nào (đứng sau, xếp theo hạn). Xoá người / việc / việc con → dòng xoá
+/// theo. CHECK "đúng 1 trong 2 cột việc": prisma/sql/2026-12-28-ogs334-user-work-item-order.sql. Luật: src/lib/my-work-order-model.ts.
+model UserWorkItemOrder {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  userId     String    @map("user_id") @db.VarChar(30)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workItemId String?   @map("work_item_id") @db.VarChar(30)
+  workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: Cascade)
+  subtaskId  String?   @map("subtask_id") @db.VarChar(30)
+  subtask    Subtask?  @relation(fields: [subtaskId], references: [id], onDelete: Cascade)
+  order      Float     @map("sort_order")
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@unique([userId, workItemId])
+  @@unique([userId, subtaskId])
+  @@index([userId, order])
+  @@index([workItemId])
+  @@index([subtaskId])
+  @@map("user_work_item_order")
 }
 
 /// Lịch sử subtask (đổi người làm / trạng thái / trạng thái AI). Tách khỏi task_activity: báo cáo sprint / tuần / KPI đọc
@@ -2085,6 +2112,10 @@ model User {
   /// sơ cá nhân. Mặc định Sáng; giá trị lạ đọc ra cũng coi là Sáng (src/lib/ui-theme-model.ts). CHECK 3 giá trị:
   /// prisma/sql/2026-12-20-ogs184-user-theme.sql; quay lui: prisma/sql/manual/2026-12-20-ogs184-rollback.sql.
   uiTheme                      String                       @default("light") @db.VarChar(20)
+  /// Cách sắp bảng Công việc V3 của riêng người này (OGS-334): "due" (Theo hạn — mặc định) | "manual" (Tự xếp — kéo tay nắm, thứ tự
+  /// lưu ở user_work_item_order). Giá trị lạ đọc ra coi là Theo hạn (src/lib/my-work-order-model.ts). CHECK 2 giá trị:
+  /// prisma/sql/2026-12-28-ogs334-user-work-item-order.sql.
+  myWorkSort                   String                       @default("due") @map("my_work_sort") @db.VarChar(10)
   /// Năng lực tuần (giờ) cho tab Workload (OGS-79): 1 số áp cho mọi tuần, mọi space. null = chưa nhập ("—"). 0–168, bước 0,5
   /// (CHECK trong SQL 2026-12-10-ogs79-weekly-capacity.sql). Luật: src/lib/projects/workload-model.ts.
   weeklyCapacityHours          Decimal?                     @db.Decimal(4, 1)
@@ -2382,6 +2413,8 @@ model User {
 
   // ── Lưu trữ việc khỏi "Việc của tôi" (OGS-270) ──
   myTaskArchives           WorkItemArchive[]
+  // ── Thứ tự "Tự xếp" của bảng Công việc V3 (OGS-334) ──
+  myWorkOrders             UserWorkItemOrder[]
 
   @@index([menuProfileId])
   @@index([teamId])

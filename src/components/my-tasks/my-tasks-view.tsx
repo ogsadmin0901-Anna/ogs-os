@@ -9,6 +9,8 @@ import { ArrowRight, CheckCircle2, Plus } from "lucide-react";
 import { ALL_WORK_PATH, allWorkItemHref } from "@/lib/all-work/all-work-model";
 import { getMyTaskDayMarks, getMyTasks } from "@/actions/my-tasks";
 import { moveKanbanTask } from "@/actions/work-items";
+import { saveMyWorkOrder, setMyWorkSort } from "@/actions/my-work-order";
+import { DEFAULT_MY_WORK_SORT, applyManualOrder, maxRank, planRanks, rankPrefix, type MyWorkSort } from "@/lib/my-work-order-model";
 import { offerParentClose } from "@/components/parent-close/parent-close-store";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -74,6 +76,7 @@ import {
   InboxHeader,
   InboxSection,
   PrincipleCard,
+  SortSelect,
   WorkCards,
   WorkHero,
   WorkModeSwitch,
@@ -83,6 +86,7 @@ import {
   WorkTable,
   type InboxFilter,
   type WorkPageSection,
+  type WorkTableSort,
   V3_STATUS_LABEL,
 } from "./work-v3";
 import { WorkKanban } from "./work-v3-kanban";
@@ -206,6 +210,10 @@ import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 // bảng 7 cột cuộn ngang trong khung (ô tick to, ô tick + Tên việc đứng yên). Điện thoại tải đúng kỳ đang chọn như máy tính (planLoadOf).
 // Bấm việc → Chi tiết việc toàn khung (MyTaskMobileDetail) như cũ; Workload → thẻ theo PIC. Hộp xử lý giống máy tính, thẻ xếp dọc.
 
+// OGS-334: "Sắp xếp: Theo hạn / Tự xếp" (chế độ Danh sách — máy tính: hàng công cụ cạnh Nhóm theo; điện thoại: khối Bộ lọc). Lựa chọn lưu
+// theo từng người (cột user.my_work_sort — actions/my-work-order.ts setMyWorkSort; tải cùng dữ liệu: data.sort). Tự xếp: bảng có tay nắm,
+// kéo trong từng khối → đổi tại chỗ (orderOverride) rồi lưu (saveMyWorkOrder); lỗi → dòng về chỗ cũ + "Không lưu được thứ tự, thử lại."
+// Thứ tự riêng từng người: data.myOrder. Luật: src/lib/my-work-order-model.ts.
 // OGS-364: thứ tự + kiểu khối theo mockup My Task Studio — đầu trang (mô tả · Việc mới; điện thoại: Việc mới dưới tab) → tab → khung thanh kỳ
 // (datebar · Ngày / Tuần / Tháng · phạm vi) → 4 thẻ số → khung chính (ô tìm · Nhóm theo · ☷ Bộ lọc · Danh sách / Lịch / Kanban → dải Bộ lọc
 // ẩn / hiện → Tiến độ → bảng / Kanban / Lịch → chân khung). Bộ lọc máy tính và điện thoại cùng là dải .filters (4 cột / 2 cột), không còn
@@ -385,6 +393,9 @@ export function MyTasksView({
   const [inboxFilter, setInboxFilter] = useState<InboxFilter>(initialSection === "ai" ? "ai" : "all");
   const [card, setCard] = useState<V3CardFilter>(initialV3?.card ?? DEFAULT_V3_PREFS.card);
   const [mode, setMode] = useState<V3Mode>(initialV3?.mode ?? DEFAULT_V3_PREFS.mode);
+  /** OGS-334: Sắp xếp Theo hạn / Tự xếp (lưu theo người — data.sort) · số thứ tự vừa kéo / vừa lưu, chưa có trong dữ liệu đã tải. */
+  const [sort, setSort] = useState<MyWorkSort>(initialData.sort ?? DEFAULT_MY_WORK_SORT);
+  const [orderOverride, setOrderOverride] = useState<ReadonlyMap<string, number>>(new Map());
   /** Việc vừa bấm Hoàn thành — ẩn ngay trong lúc chờ tải lại (entryKey). */
   const [completedKeys, setCompletedKeys] = useState<ReadonlySet<string>>(new Set());
   /** OGS-351 (điện thoại): khối Bộ lọc đang mở (bấm "☷ Bộ lọc"). Không lưu. */
@@ -402,6 +413,12 @@ export function MyTasksView({
       .then((loaded) => {
         if (request !== requestRef.current) return;
         setData(loaded);
+        // OGS-334: bỏ số thứ tự tại chỗ đã có trong dữ liệu mới (giữ số vừa kéo mà bản tải này chưa kịp có).
+        setOrderOverride((current) => {
+          const loadedOrder = loaded.myOrder ?? {};
+          const next = new Map([...current].filter(([key, value]) => loadedOrder[key] !== value));
+          return next.size === current.size ? current : next;
+        });
         setCompletedKeys(new Set());
         setStatusOverride(new Map());
         setLoad({ status: "ready" });
@@ -601,7 +618,13 @@ export function MyTasksView({
     () => buildV3(entries, { view: shownView, anchor: shownAnchor, now, filters, search, card }),
     [entries, shownView, shownAnchor, now, filters, search, card],
   );
-  const v3Blocks = useMemo(() => buildV3Blocks(v3, groupBy, { viewerId: data.viewerId, now }), [v3, groupBy, data.viewerId, now]);
+  // OGS-334: Tự xếp — trong mỗi khối việc đã kéo đứng trước theo thứ tự riêng của người xem, việc chưa kéo đứng sau (giữ thứ tự Theo hạn).
+  const manualSort = sort === "manual";
+  const orderRanks = useMemo(() => new Map([...Object.entries(data.myOrder ?? {}), ...orderOverride]), [data.myOrder, orderOverride]);
+  const v3Blocks = useMemo(() => {
+    const blocks = buildV3Blocks(v3, groupBy, { viewerId: data.viewerId, now });
+    return manualSort ? blocks.map((b) => ({ ...b, rows: applyManualOrder(b.rows, entryKey, orderRanks) })) : blocks;
+  }, [v3, groupBy, data.viewerId, now, manualSort, orderRanks]);
   const v3Rows = useMemo(() => v3.dated.filter((e) => matchesV3Card(e, card, now)), [v3, card, now]);
   // OGS-349: Kanban — cùng tập việc với Danh sách (việc trong kỳ + Chưa có ngày, đã lọc thẻ).
   const v3Kanban = useMemo(() => buildV3Kanban(v3, now), [v3, now]);
@@ -817,6 +840,45 @@ export function MyTasksView({
     [blockedAsk, saveKanbanMove],
   );
 
+  // ---------- OGS-334: Sắp xếp Theo hạn / Tự xếp ----------
+  const tV3Sort = useTranslations("components.myTasks.workV3");
+  const changeSort = useCallback(
+    (next: MyWorkSort) => {
+      const prev = sort;
+      setSort(next);
+      setMyWorkSort({ sort: next }).catch(() => {
+        setSort(prev);
+        toast.error(tV3Sort("khongLuuSapXep"));
+      });
+    },
+    [sort, tV3Sort],
+  );
+  /** Kéo xong 1 dòng trong 1 khối: đổi tại chỗ ngay, rồi lưu; lỗi → trả các số vừa đổi về như cũ (dòng về chỗ cũ) + báo lỗi. */
+  const reorderRows = useCallback(
+    (_blockKey: string, nextKeys: string[], movedKey: string) => {
+      const keys = rankPrefix(nextKeys, movedKey, (key) => orderRanks.has(key));
+      const updates = planRanks({ keys, moved: movedKey, ranks: orderRanks, globalMax: maxRank(orderRanks) });
+      if (updates.size === 0) return;
+      const before = new Map([...updates.keys()].map((key) => [key, orderOverride.get(key)]));
+      setOrderOverride((current) => new Map([...current, ...updates]));
+      saveMyWorkOrder({ keys, moved: movedKey })
+        .then((res) => setOrderOverride((current) => new Map([...current, ...Object.entries(res.ranks)])))
+        .catch(() => {
+          setOrderOverride((current) => {
+            const next = new Map(current);
+            for (const [key, value] of before) {
+              if (value === undefined) next.delete(key);
+              else next.set(key, value);
+            }
+            return next;
+          });
+          toast.error(tV3Sort("khongLuuThuTu"));
+        });
+    },
+    [orderRanks, orderOverride, tV3Sort],
+  );
+  const tableSort = useMemo<WorkTableSort | null>(() => (manualSort ? { onReorder: reorderRows } : null), [manualSort, reorderRows]);
+
   /** OGS-313: Quick Add tạo xong (đã báo "Đã tạo…") → nạp lại, việc vào đúng nhóm không cần tải lại trang. */
   const onCreated = useCallback(() => reload(true), [reload]);
   /** OGS-313: nút "＋ Việc mới" / màn trống → form gọn Quick Add (gợi ý nơi lưu: Không gian đang lọc → Nội bộ). */
@@ -920,6 +982,7 @@ export function MyTasksView({
         onOpen={openEntry}
         complete={completeHandlers}
         touch={isMobile}
+        sort={tableSort}
       />
     );
   }
@@ -1008,6 +1071,11 @@ export function MyTasksView({
       <WorkFilterCell label={tBlocks("nhomTheo")} desktopHidden>
         <GroupBySelect value={groupBy} onChange={changeGroupBy} workload={workloadOption} fullWidth />
       </WorkFilterCell>
+      {!workloadActive && mode === "list" && (
+        <WorkFilterCell label={tV3("sapXep")} desktopHidden>
+          <SortSelect value={sort} onChange={changeSort} fullWidth />
+        </WorkFilterCell>
+      )}
       <WorkFilterCell label={tPlan("khongGian")}>{workspaceSelect}</WorkFilterCell>
       <WorkFilterCell label={tFilter("uuTien")}>
         <PriorityToggles filters={filters} onChange={setFilters} compact={isMobile} />
@@ -1067,6 +1135,11 @@ export function MyTasksView({
           <div className="max-[900px]:hidden">
             <GroupBySelect value={groupBy} onChange={changeGroupBy} workload={workloadOption} />
           </div>
+          {mode === "list" && (
+            <div className="max-[900px]:hidden">
+              <SortSelect value={sort} onChange={changeSort} />
+            </div>
+          )}
           {filterToggle}
           {filtered && load.status === "ready" && (
             <button
