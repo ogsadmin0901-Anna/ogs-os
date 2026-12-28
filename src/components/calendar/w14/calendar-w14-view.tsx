@@ -45,6 +45,7 @@ import { MonthTab } from "./month-tab";
 import { WeekTab } from "./week-tab";
 import { NoResults } from "./no-results";
 import { EventFormDialog } from "./event-form-dialog";
+import { MeetingDetailDialog } from "@/components/meetings/meeting-detail-dialog";
 import { useOnParentClosed } from "@/components/parent-close/parent-close-store";
 
 // OGS-208 — trang Lịch V6.3 (W14), client: thẻ Google Calendar · thanh lọc (Tháng · Từ · Đến · PIC) · chú thích màu · nội dung 4 tab
@@ -274,6 +275,8 @@ export function CalendarW14View({
   const isMobileDetail = useMediaQuery(MOBILE_DETAIL_QUERY, false);
   const [opened, setOpened] = useState<MyWorkEntry | null>(null);
   const [eventForm, setEventForm] = useState<{ eventId: string | null } | null>(null);
+  /** OGS-371: cuộc họp đang mở chi tiết. */
+  const [meetingId, setMeetingId] = useState<string | null>(null);
   const [creatingTask, setCreatingTask] = useState(false);
   /** OGS-350: form Tạo việc mở từ ô ngày (tab Tháng) — Ngày làm = ngày này. */
   const [createDay, setCreateDay] = useState<Ymd | null>(null);
@@ -295,7 +298,9 @@ export function CalendarW14View({
         if (task) openTask(task);
         return;
       }
-      if (eventById.has(entry.id)) setEventForm({ eventId: entry.id });
+      // OGS-371: cuộc họp → chi tiết cuộc họp (RSVP, sửa / hủy của người chủ trì) thay cho form sự kiện.
+      if (eventById.get(entry.id)?.meeting) setMeetingId(entry.id);
+      else if (eventById.has(entry.id)) setEventForm({ eventId: entry.id });
     },
     [eventById, openTask, taskByEntryKey],
   );
@@ -417,6 +422,7 @@ export function CalendarW14View({
             onSaved={reloadCurrent}
           />
         )}
+        {meetingId && <MeetingDetailDialog key={meetingId} meetingId={meetingId} onClose={() => setMeetingId(null)} onChanged={reloadCurrent} />}
         {createDay && (
           // OGS-350: W14 xếp việc theo Hạn → điền sẵn cả Hạn = ngày đó để lưu xong việc hiện ngay trong ô (w14QuickCreateDates).
           <QuickAddSheet

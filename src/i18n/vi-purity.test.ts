@@ -109,6 +109,10 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // OGS-375: câu chặn "X chưa ở space này — thêm vào space trước" và dòng lịch sử "Thêm làm thành viên space" đúng nguyên văn spec PO v1.
   { prefix: "serverErrors.openAssigneeChuaOSpace", words: ["space"] },
   { prefix: "components.spaces.workItemHistory.field.spaceJoin", words: ["space"] },
+  // OGS-371: form / chi tiết Cuộc họp — "Online / Offline", "Agenda / tài liệu", "Working link" đúng nguyên văn mockup #meeting + spec PO v1
+  // (Anna gửi 28/12).
+  { prefix: "components.meetings.", words: ["online", "offline", "agenda", "working"] },
+  { prefix: "serverErrors.meeting", words: ["agenda", "working"] },
   // OGS-311: "Đang chờ" — nhãn "Follow-up" và ô "Ngày follow-up" giữ đúng nguyên văn spec (PO v2, Anna giao 27/12).
   { prefix: "components.workWaiting.", words: ["follow", "up"] },
   { prefix: "components.spaces.workItemHistory.field.waitingFollowUpDate", words: ["follow", "up"] },

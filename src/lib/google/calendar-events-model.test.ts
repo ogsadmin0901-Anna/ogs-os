@@ -71,3 +71,9 @@ test("OGS-350: họp cả ngày kéo nhiều ngày → endDay = ngày trước e
   const single = parseGoogleEvent({ id: "b", start: { date: "2026-12-29" }, end: { date: "2026-12-30" } }, "-")!;
   assert.equal("endDay" in single, false);
 });
+
+test("OGS-371: bản Google của cuộc họp Ogs OS (shared.ogsMeeting) không hiện thêm — cuộc họp đã có chip Họp", () => {
+  const meeting = { id: "m", summary: "Weekly review", start: { dateTime: "2026-12-29T09:00:00+07:00" }, extendedProperties: { shared: { ogsMeeting: "tb1" } } };
+  assert.equal(parseGoogleEvent(meeting, "-"), null);
+  assert.ok(parseGoogleEvent({ ...meeting, extendedProperties: { shared: { other: "1" } } }, "-"));
+});

@@ -5,7 +5,7 @@ import { addDays, vnInstant, type Ymd } from "@/lib/calendar-time";
 import { isSystemAdmin, userHasOwnedPermission, isOwnedBy, type AuthzSession } from "@/lib/authz";
 import { loadCalendarWorkForScope, myWorkScopes } from "@/lib/my-work-scope";
 import { humanOrSelfWhere, SYSTEM_USERNAMES } from "@/lib/system-users";
-import { viewablePeopleWhere, type CalendarAccess } from "@/lib/time-block-access";
+import { accessibleSpaceIds, viewablePeopleWhere, type CalendarAccess } from "@/lib/time-block-access";
 import { BLOCK_SELECT, shapeBlocks } from "@/lib/time-block-queries";
 import type { MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
 import { taskKeyOf, type CalendarOsEvent, type CalendarW14Data, type CalendarW14Person, type CalendarW14PicPerson } from "./calendar-w14-model";
@@ -84,7 +84,15 @@ async function findEvents(access: CalendarAccess, from: Ymd, to: Ymd, scopePeopl
   });
   const capped = rows.length > EVENT_CAP;
   if (capped) console.warn(`[calendar-w14] sự kiện vượt trần ${EVENT_CAP} — chỉ hiện phần đầu`);
-  const shaped = await shapeBlocks(rows.slice(0, EVENT_CAP), access);
+  // OGS-371: cuộc họp chỉ hiện với người chủ trì / người được mời / thành viên space của cuộc họp (+ Admin) — như quyền xem chi tiết.
+  const spaces = rows.some((r) => r.isMeeting) ? await accessibleSpaceIds(access) : null;
+  const seesMeeting = (r: (typeof rows)[number]) =>
+    !r.isMeeting ||
+    access.isAdmin ||
+    r.userId === access.actorId ||
+    r.attendees.some((a) => a.user.id === access.actorId) ||
+    (r.spaceId !== null && spaces !== null && spaces.has(r.spaceId));
+  const shaped = await shapeBlocks(rows.slice(0, EVENT_CAP).filter(seesMeeting), access);
   const events: CalendarOsEvent[] = shaped.map((block) => ({
     id: block.id,
     title: block.title,
@@ -95,6 +103,7 @@ async function findEvents(access: CalendarAccess, from: Ymd, to: Ymd, scopePeopl
     attendees: block.attendees.map((a) => ({ id: a.id, name: a.name })),
     isLive: block.isLiveShift === true,
     canEdit: block.canEdit,
+    meeting: block.meeting ?? null,
   }));
   return { events, capped };
 }
