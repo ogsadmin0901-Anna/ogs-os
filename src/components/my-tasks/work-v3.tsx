@@ -28,6 +28,9 @@ import { useSpaceLabel } from "./my-work-spaces";
 // việc. Luật dữ liệu: src/lib/my-work-v3-model.ts.
 // OGS-345: ô Brand = "Nhãn · Khách" (khối mang tên khách: chỉ Nhãn) · khối Khách hàng: việc con lẻ có chữ nhỏ "thuộc <việc cha>" cạnh tên.
 // OGS-349: nút chế độ có thêm Kanban (bảng 5 cột: work-v3-kanban.tsx).
+// OGS-351 (mockup My Task Studio — điện thoại ≤ 900px dùng chung các khối này): tab "▤ Công việc" · "▣ Hộp xử lý" + bộ đếm, nút "＋ Việc
+// mới" xếp dọc dưới tab; ô tìm chiếm cả hàng; bảng cuộn ngang trong khung (rộng tối thiểu 760px), ô tick + cột Tên việc đứng yên khi cuộn,
+// ô tick to 44px; ≤ 420px chữ tab 13px, thẻ số padding 10px. Hộp xử lý: tiêu đề + dòng phụ, nhóm nút lọc kiểu segmented (.seg).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
 
@@ -58,8 +61,8 @@ export function WorkPageTabs({
     requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-work-tab="${next}"]`)?.focus());
   };
   return (
-    <div className="flex min-w-0 items-end justify-between gap-3" data-work-tabs-row>
-      <div role="tablist" aria-label={t("tabsAria")} onKeyDown={onKeyDown} className={cn(OS_TAB_BAR_CLASS, "inline-flex")}>
+    <div className="flex min-w-0 items-end justify-between gap-3 max-[900px]:flex-col max-[900px]:items-stretch" data-work-tabs-row>
+      <div role="tablist" aria-label={t("tabsAria")} onKeyDown={onKeyDown} className={cn(OS_TAB_BAR_CLASS, "inline-flex max-[900px]:flex")}>
         {tabs.map((tab) => {
           const active = tab === value;
           return (
@@ -71,8 +74,11 @@ export function WorkPageTabs({
               tabIndex={active ? 0 : -1}
               data-work-tab={tab}
               onClick={() => !active && onChange(tab)}
-              className={cn(osTabClass(active), "min-h-10")}
+              className={cn(osTabClass(active), "min-h-10 max-[900px]:min-h-11 max-[900px]:flex-1 max-[900px]:justify-center max-[900px]:px-2.5 max-[420px]:text-[13px]")}
             >
+              <span aria-hidden className="text-slate-400">
+                {tab === "tasks" ? "▤" : "▣"}
+              </span>
               {tab === "tasks" ? t("tabCongViec") : t("tabHopXuLy")}
               {tab === "inbox" && (
                 <span
@@ -94,7 +100,7 @@ export function WorkPageTabs({
         onClick={onCreate}
         aria-haspopup="dialog"
         className={cn(
-          "mb-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-os-primary px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-os-primary-hover",
+          "mb-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-os-primary px-3.5 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-os-primary-hover max-[900px]:mb-0 max-[900px]:h-11 max-[900px]:justify-center",
           FOCUS_RING,
         )}
         data-work-create
@@ -140,7 +146,7 @@ export function WorkCards({
             onClick={() => onChange(active ? "all" : card)}
             data-work-card={card}
             className={cn(
-              "flex min-w-0 flex-col rounded-xl border bg-white px-4 py-3 text-left transition-colors",
+              "flex min-w-0 flex-col rounded-xl border bg-white px-4 py-3 text-left transition-colors max-[420px]:p-2.5",
               FOCUS_RING,
               active ? "border-os-primary ring-2 ring-os-primary/20" : "border-slate-200 hover:border-slate-300 hover:bg-slate-50",
             )}
@@ -171,7 +177,7 @@ export function WorkCards({
 export function WorkSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const t = useTranslations("components.myTasks.workV3");
   return (
-    <div className="relative w-[280px] min-w-0 max-w-full" data-work-search>
+    <div className="relative w-[280px] min-w-0 max-w-full max-[900px]:w-full" data-work-search>
       <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
       <input
         type="search"
@@ -181,7 +187,7 @@ export function WorkSearch({ value, onChange }: { value: string; onChange: (valu
         aria-label={t("timViecAria")}
         maxLength={100}
         className={cn(
-          "h-9 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-8 pr-9 text-[13px] text-slate-800 placeholder:text-slate-400 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
+          "h-9 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-8 pr-9 text-[13px] text-slate-800 max-[900px]:h-11 max-[900px]:text-[16px] placeholder:text-slate-400 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
           FOCUS_RING,
         )}
       />
@@ -208,10 +214,13 @@ export function GroupBySelect({
   value,
   onChange,
   workload,
+  fullWidth = false,
 }: {
   value: MyWorkGroupBy;
   onChange: (value: MyWorkGroupBy) => void;
   workload?: { active: boolean; onSelect: () => void } | null;
+  /** OGS-351: khối Bộ lọc điện thoại — giãn hết ô. */
+  fullWidth?: boolean;
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
@@ -219,7 +228,7 @@ export function GroupBySelect({
   const current: MyWorkGroupBy | "workload" = workload?.active ? "workload" : value;
   const options = keys.map((g) => ({ value: g, label: tBlocks(`kieu.${g}`) }));
   return (
-    <div className="w-[190px] min-w-0" data-work-group-by={current}>
+    <div className={cn("min-w-0", fullWidth ? "w-full" : "w-[190px]")} data-work-group-by={current}>
       <CustomSelect
         value={current}
         onChange={(v) => {
@@ -240,7 +249,7 @@ export function GroupBySelect({
             <ChevronDown size={14} aria-hidden className="shrink-0 text-slate-400" />
           </>
         }
-        triggerClassName="flex h-8 w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40"
+        triggerClassName="flex h-8 w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-[13px] font-medium text-slate-700 max-[900px]:h-11 transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40"
       />
     </div>
   );
@@ -258,7 +267,12 @@ export function WorkModeSwitch({ value, onChange }: { value: V3Mode; onChange: (
     requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-work-mode="${next}"]`)?.focus());
   };
   return (
-    <div role="radiogroup" aria-label={t("cheDoXem")} onKeyDown={onKeyDown} className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+    <div
+      role="radiogroup"
+      aria-label={t("cheDoXem")}
+      onKeyDown={onKeyDown}
+      className="inline-flex shrink-0 rounded-lg border border-slate-200 bg-slate-100 p-0.5 max-[900px]:flex max-[900px]:w-full"
+    >
       {V3_MODES.map((mode) => {
         const selected = mode === value;
         return (
@@ -271,7 +285,7 @@ export function WorkModeSwitch({ value, onChange }: { value: V3Mode; onChange: (
             data-work-mode={mode}
             onClick={() => !selected && onChange(mode)}
             className={cn(
-              "inline-flex h-8 items-center rounded-md px-3 text-[13px] font-semibold transition-colors",
+              "inline-flex h-8 items-center justify-center rounded-md px-3 text-[13px] font-semibold transition-colors max-[900px]:h-10 max-[900px]:flex-1",
               FOCUS_RING,
               selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
             )}
@@ -330,9 +344,15 @@ const GRID_7 = "grid grid-cols-[28px_minmax(160px,1fr)_110px_104px_56px_84px_88p
 const GRID_8 = "grid grid-cols-[28px_minmax(160px,1fr)_110px_120px_104px_56px_84px_88px] items-center gap-x-2";
 /**
  * Bề rộng tối thiểu = tổng cột + khoảng cách + lề (px-3) — hẹp hơn thì cuộn ngang (không mất cột).
- * 7 cột: 630 + 6×8 + 24 = 702px → vừa khung nội dung ở màn 1280px (≈728px).
+ * 7 cột: 630 + 6×8 + 24 = 702px → vừa khung nội dung ở màn 1280px (≈728px). OGS-351: điện thoại (≤ 900px) tối thiểu 760px (mockup).
  */
-const TABLE_MIN = { 7: "min-w-[702px]", 8: "min-w-[830px]" } as const;
+const TABLE_MIN = { 7: "min-w-[702px] max-[900px]:min-w-[760px]", 8: "min-w-[830px]" } as const;
+/**
+ * OGS-351: ô tick + cột Tên việc đứng yên khi cuộn ngang. Ô tick phủ cả lề trái của dòng (-ml-3 pl-3 → 0–40px), ô Tên việc phủ khoảng cách
+ * cột (-ml-2 pl-2 → từ 40px). Nền theo dòng (bg-inherit: trắng / hover / đang mở) để chữ cột khác trượt bên dưới không lộ ra.
+ */
+const STICKY_TICK = "sticky left-0 z-[1] -ml-3 self-stretch bg-inherit pl-3";
+const STICKY_NAME = "sticky left-10 z-[1] -ml-2 self-stretch bg-inherit pl-2 shadow-[1px_0_0_0_var(--color-slate-100)]";
 
 const STATUS_TONE: Record<WorkItemStatus, string> = {
   TODO: "bg-slate-100 text-slate-700",
@@ -395,10 +415,12 @@ function HeaderRow({ withPic, grid }: { withPic: boolean; grid: string }) {
   return (
     <div role="row" className={cn(grid, "h-9 border-b border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500")}>
       {/* Ô tiêu đề phải nằm trong lưới (không sr-only chính ô) — chỉ ẩn chữ, nếu không các tiêu đề sau dồn lệch 1 cột. */}
-      <span role="columnheader">
+      <span role="columnheader" className={cn(STICKY_TICK, "flex items-center")}>
         <span className="sr-only">{t("col.tick")}</span>
       </span>
-      <span role="columnheader">{t("col.ten")}</span>
+      <span role="columnheader" className={cn(STICKY_NAME, "flex items-center")}>
+        {t("col.ten")}
+      </span>
       <span role="columnheader">{t("col.brand")}</span>
       {withPic && <span role="columnheader">{t("col.pic")}</span>}
       <span role="columnheader">{t("col.status")}</span>
@@ -422,6 +444,7 @@ function TaskRow({
   active,
   onOpen,
   complete,
+  touch,
 }: {
   entry: MyWorkEntry;
   withPic: boolean;
@@ -435,6 +458,8 @@ function TaskRow({
   active: boolean;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  /** OGS-351: điện thoại — ô tick to (vùng chạm 44px). */
+  touch: boolean;
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
@@ -451,12 +476,12 @@ function TaskRow({
       role="row"
       data-work-row={entry.kind}
       data-task-id={entry.id}
-      className={cn(grid, "h-11 border-b border-slate-100 px-3 text-[13px] transition-colors last:border-b-0 hover:bg-slate-50", active && "bg-os-soft")}
+      className={cn(grid, "h-11 border-b border-slate-100 px-3 text-[13px] transition-colors last:border-b-0", active ? "bg-os-soft" : "bg-white hover:bg-slate-50")}
     >
-      <span role="cell" className="flex items-center">
-        <TaskTick entry={entry} handlers={complete?.(entry)} />
+      <span role="cell" className={cn(STICKY_TICK, "flex items-center")}>
+        <TaskTick entry={entry} handlers={complete?.(entry)} size={touch ? "lg" : "md"} />
       </span>
-      <span role="cell" className="flex min-w-0 items-baseline gap-1.5">
+      <span role="cell" className={cn(STICKY_NAME, "flex min-w-0 items-center gap-1.5")}>
         <button
           type="button"
           onClick={open}
@@ -554,6 +579,7 @@ export function WorkTable({
   activeKey,
   onOpen,
   complete,
+  touch = false,
 }: {
   blocks: readonly V3Block<MyWorkEntry>[];
   withPic: boolean;
@@ -564,6 +590,8 @@ export function WorkTable({
   activeKey: string | null;
   onOpen: (entry: MyWorkEntry) => void;
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
+  /** OGS-351: điện thoại — ô tick to (vùng chạm 44px). */
+  touch?: boolean;
 }) {
   const t = useTranslations("components.myTasks.workV3");
   const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
@@ -592,6 +620,7 @@ export function WorkTable({
                   active={activeKey === entryKey(entry)}
                   onOpen={onOpen}
                   complete={complete}
+                  touch={touch}
                 />
               ))}
             </>
@@ -616,7 +645,11 @@ export function WorkTable({
                     aria-controls={bodyId}
                     onClick={() => onToggle(block.key)}
                     title={open ? tBlocks("thuGon", { name: head.name }) : tBlocks("moRong", { name: head.name })}
-                    className={cn("flex h-11 w-full min-w-0 items-center gap-2 px-3 text-left hover:bg-slate-100", FOCUS_RING)}
+                    // OGS-351: điện thoại — đầu khối đứng yên khi cuộn ngang (rộng bằng khung nhìn, không theo bảng 760px).
+                    className={cn(
+                      "flex h-11 w-full min-w-0 items-center gap-2 px-3 text-left hover:bg-slate-100 max-[900px]:sticky max-[900px]:left-0 max-[900px]:w-[calc(100vw-2.5rem)]",
+                      FOCUS_RING,
+                    )}
                     data-work-block-toggle
                   >
                     <ChevronDown size={15} aria-hidden className={cn("shrink-0 text-slate-500 transition-transform", open ? "" : "-rotate-90")} />
@@ -648,6 +681,18 @@ export function WorkTable({
 export type InboxFilter = "all" | "approvals" | "ai";
 const INBOX_FILTERS: readonly InboxFilter[] = ["all", "approvals", "ai"];
 
+/** OGS-351: đầu Hộp xử lý (mockup) — tiêu đề + dòng phụ. */
+export function InboxHeader() {
+  const t = useTranslations("components.myTasks.workV3");
+  return (
+    <div data-inbox-header>
+      <h2 className="text-[18px] font-semibold text-slate-900">{t("inbox.tieuDe")}</h2>
+      <p className="mt-0.5 text-[13px] text-slate-500">{t("inbox.moTa")}</p>
+    </div>
+  );
+}
+
+/** Nhóm nút lọc Hộp xử lý (mockup `.seg`): Tất cả · Chờ duyệt · AI cần xử lý, mỗi nút có số. Điện thoại: giãn hết hàng, nút cao 44px. */
 export function InboxFilterChips({ value, onChange, counts }: { value: InboxFilter; onChange: (value: InboxFilter) => void; counts: Record<InboxFilter, number | null> }) {
   const t = useTranslations("components.myTasks.workV3");
   // ←/→ (↑/↓) đổi lựa chọn, chỉ ô đang chọn nhận Tab — đúng mẫu radiogroup như nút Danh sách / Lịch.
@@ -662,7 +707,13 @@ export function InboxFilterChips({ value, onChange, counts }: { value: InboxFilt
     requestAnimationFrame(() => group.querySelector<HTMLElement>(`[data-inbox-filter-option="${next}"]`)?.focus());
   };
   return (
-    <div role="radiogroup" aria-label={t("inbox.locAria")} onKeyDown={onKeyDown} className="flex flex-wrap gap-2" data-inbox-filter={value}>
+    <div
+      role="radiogroup"
+      aria-label={t("inbox.locAria")}
+      onKeyDown={onKeyDown}
+      className="inline-flex max-w-full rounded-lg border border-slate-200 bg-slate-100 p-0.5 max-[900px]:flex max-[900px]:w-full"
+      data-inbox-filter={value}
+    >
       {INBOX_FILTERS.map((f) => {
         const selected = f === value;
         return (
@@ -675,13 +726,13 @@ export function InboxFilterChips({ value, onChange, counts }: { value: InboxFilt
             onClick={() => !selected && onChange(f)}
             data-inbox-filter-option={f}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors",
+              "inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors max-[900px]:h-11 max-[900px]:flex-1 max-[900px]:px-1.5",
               FOCUS_RING,
-              selected ? "border-os-primary bg-os-soft text-os-primary" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+              selected ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900",
             )}
           >
-            {t(`inbox.${f}`)}
-            <span className="tabular-nums text-[12px] opacity-80">{counts[f] ?? "…"}</span>
+            <span className="min-w-0 truncate">{t(`inbox.${f}`)}</span>
+            <span className="shrink-0 tabular-nums text-[12px] opacity-80">{counts[f] ?? "…"}</span>
           </button>
         );
       })}

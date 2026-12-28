@@ -619,19 +619,32 @@
         "duyetMa": "Duyệt mã",
         "duyetMaAria": "Duyệt mã: {title}",
         "traSuaAria": "Trả sửa: {title}",
+        "duyetHoi": "Duyệt?",
+        "duyetMoTa": "Duyệt {kind} “{title}” theo luồng duyệt hiện có. Đã duyệt thì không hoàn tác được.",
+        "loaiXacNhan": {
+          "quote": "báo giá",
+          "annex": "phụ lục",
+          "plan": "kế hoạch",
+          "budget": "ngân sách",
+          "task": "việc",
+          "code": "mã"
+        },
         "duyetMaHoi": "Duyệt mã?",
         "duyetMaMoTa": "Gộp mã của “{title}” vào nhánh phát triển theo luồng duyệt mã. Nên xem PR trước khi duyệt.",
         "daDuyetMa": "Đã duyệt mã — đang gộp: {title}",
         "dangGop": "Đã duyệt — đang gộp mã vào nhánh phát triển…",
         "daGop": "Đã gộp mã vào nhánh phát triển: {title}",
         "daSangBuocKe": "Đã duyệt mã — việc sang bước kế: {title}",
-        "gopLau": "Mã đang được gộp — xem kết quả trong việc: {title}",
+        "gopLau": "Đang chờ gộp, xem PR: {title}",
         "xungDotTieuDe": "PR bị xung đột — chưa gộp được vào nhánh phát triển",
         "xungDotMoTa": "Agent Dev đang cập nhật nhánh. Việc sẽ quay lại Chờ duyệt để bạn duyệt lại.",
         "xungDotToast": "PR bị xung đột, chưa gộp được: {title}",
         "daHieu": "Đã hiểu",
         "daTraSuaMa": "Đã gửi trả sửa cho Agent Dev: {title}",
-        "lyDoGoiYMa": "Ghi rõ Agent Dev cần sửa gì"
+        "lyDoGoiYMa": "Ghi rõ Agent Dev cần sửa gì",
+        "choDuyet": "Chờ duyệt",
+        "gopLauTieuDe": "Đang chờ gộp, xem PR",
+        "gopLauMoTa": "Đã hơn 4 phút mà mã chưa gộp xong. Mở PR để xem tình trạng."
       }
     },
     "branding": {
@@ -2096,17 +2109,12 @@
         }
       },
       "plan": {
-        "header": {
-          "kicker": "KẾ HOẠCH KINH DOANH {year}",
-          "title": "Mục tiêu kinh doanh",
-          "subtitle": "Kéo thông số kế hoạch để thấy ngay ảnh hưởng tới P&L. Số thực tế (Actual) chỉ đọc từ Tài chính."
-        },
         "blocks": {
-          "A": "A · Revenue & Clients",
-          "B": "B · Headcount & Salary",
-          "C": "C · Commission & Direct Expenses",
-          "D": "D · P&L Summary",
-          "E": "E · Client Cashflow"
+          "A": "Revenue & Clients",
+          "B": "Headcount & Salary",
+          "C": "Commission & Direct Expenses",
+          "D": "P&L Summary",
+          "E": "Client Cashflow"
         },
         "blockError": "Lỗi đọc số Tài chính",
         "revenueLoadError": "Không đọc được khoản thu từ Tài chính — số thực tế của khối A (kết quả kỳ, Tier, danh sách khách, biểu đồ) tạm chưa hiện. Thông số và Forecast vẫn dùng được.",
@@ -2138,7 +2146,8 @@
             "invalid": "Thông số không hợp lệ — kiểm tra lại các ô.",
             "forbidden": "Bạn không có quyền lưu kịch bản.",
             "error": "Không lưu được. Thử lại."
-          }
+          },
+          "editLabel": "Kịch bản {no} · {name}"
         },
         "inputs": {
           "title": "Thông số kế hoạch",
@@ -2246,7 +2255,62 @@
           "noteIn": "Doanh thu ghi nhận = hoá đơn dịch vụ có ngày hoá đơn trong kỳ. Đã thu / Dự thu tiếp = như khối A (dự thu = hoá đơn chưa thu đủ, theo hạn thanh toán).",
           "noteOut": "Đã chi / Dự chi tiếp = khoản chi gắn hợp đồng của khách, ngày chi trong kỳ: đã nối giao dịch ngân hàng là Đã chi, chưa nối là Dự chi tiếp. Khoản chi không gắn hợp đồng không vào bảng này (vẫn vào P&L).",
           "noteDeposit": "Cọc và Thu hộ là cột riêng (hoá đơn đặt cọc / thu hộ trong kỳ), không cộng vào Doanh thu ghi nhận hay Đã thu."
-        }
+        },
+        "hero": {
+          "eyebrow": "Tổng quan CEO · Mục tiêu kinh doanh",
+          "title": "Mục tiêu kinh doanh & Kế hoạch",
+          "desc": "Thiết lập mục tiêu năm và mô phỏng P&L. Actual chỉ đọc từ Finance.",
+          "period": "Kỳ báo cáo",
+          "refresh": "Làm mới"
+        },
+        "banner": {
+          "eyebrow": "Annual plan · {year}",
+          "title": "Lập kế hoạch một lần. Actual tự đồng bộ.",
+          "desc": "Giữ công thức Radar cũ, điều chỉnh target doanh thu, số khách, chi phí dự kiến, headcount và commission. Không điền tay thực thu, doanh thu ghi nhận hoặc chi phí thực tế."
+        },
+        "kpi": {
+          "aria": "Chỉ số chính của kế hoạch",
+          "targetYear": "Target Revenue năm",
+          "targetYearSub": "Kế hoạch / năm · {month}/tháng",
+          "noTarget": "Chưa đặt target năm ở Cài đặt Radar",
+          "forecastYear": "Forecast Revenue năm",
+          "forecastSub": "{pct} target · {clients} khách",
+          "forecastSubNoTarget": "{clients} khách · chưa có target",
+          "actual": "Actual Revenue · kỳ",
+          "actualSub": "{pct} target kỳ · tự động",
+          "actualSubTarget": "Target kỳ {target} · tự động",
+          "actualSubNoTarget": "Chưa có target kỳ · tự động",
+          "payroll": "Quỹ lương dự kiến năm",
+          "payrollSub": "{cost} · trần {cap}"
+        },
+        "critical": {
+          "label": "Phân tách rõ:",
+          "text": "các input bên dưới là giả định kế hoạch. Các bảng có nhãn Tự động · Finance là chỉ đọc, số lấy từ Finance theo kỳ đang chọn."
+        },
+        "blockSub": {
+          "A": "Target và các biến số kế hoạch theo Tier A/B/C",
+          "B": "Số người, lương, bảo hiểm và lương tháng 13 (giả định)",
+          "C": "Tỷ lệ commission, quỹ Manager / Staff và chi phí trực tiếp (giả định)",
+          "D": "Budget theo kịch bản đang chỉnh, cạnh Actual từ Finance",
+          "E": "Thu, chi, cọc, thu hộ theo khách — chỉ đọc"
+        },
+        "editing": "Đang chỉnh:",
+        "pill": {
+          "plan": "KẾ HOẠCH · chỉnh sửa",
+          "auto": "Tự động · Finance"
+        },
+        "revenue": {
+          "target": "Target Revenue năm {year}",
+          "targetHint": "Đổi ở Cài đặt Radar cuối trang",
+          "targetMonth": "Mục tiêu / tháng",
+          "forecastMonth": "Forecast / tháng",
+          "forecastYear": "Forecast / năm",
+          "targetPct": "Đạt target",
+          "targetClients": "Số khách mục tiêu",
+          "gap": "Khoảng thiếu"
+        },
+        "source": "Nguồn: kế hoạch = {scenario} và Cài đặt Radar lưu trên Ogs OS · Actual = Finance, chỉ đọc, {period} · tiền gồm VAT, PIT, viết đủ chữ số.",
+        "empty": "Chưa có dữ liệu"
       },
       "cash": {
         "gomVat": "Tiền gồm VAT",
@@ -5726,7 +5790,10 @@
         "daDuyetBuoc": "Đã duyệt {step} — việc sang bước kế",
         "daTraSuaBuoc": "Đã trả sửa — {value}",
         "buocDaDoi": "Việc không còn ở bước này — danh sách đã tải lại",
-        "khongMoDuocBuoc": "Không mở được bước này — thử lại sau ít phút"
+        "khongMoDuocBuoc": "Không mở được bước này — thử lại sau ít phút",
+        "badgeAi": "AI cần xử lý",
+        "xuLy": "Xử lý",
+        "xuLyAria": "Xử lý: {title}"
       },
       "myWorkFocus": {
         "nhomToday": "Hôm nay",
@@ -6043,8 +6110,10 @@
           "all": "Tất cả",
           "approvals": "Chờ duyệt",
           "ai": "AI cần xử lý",
-          "trongTieuDe": "Không có việc nào chờ bạn xử lý",
-          "trongGoiY": "Việc chờ bạn duyệt và việc AI cần bạn xử lý sẽ hiện ở đây."
+          "trongTieuDe": "Không có việc cần bạn xử lý",
+          "trongGoiY": "Việc chờ bạn duyệt và việc AI cần bạn xử lý sẽ hiện ở đây.",
+          "tieuDe": "Hộp xử lý",
+          "moTa": "Tất cả việc cần cậu ra quyết định, không trộn với các việc đang thực thi."
         },
         "kanban": {
           "aria": "Bảng Kanban",
@@ -6247,7 +6316,7 @@
         "chuaDoc": ", {count} chưa đọc",
         "tabs": {
           "home": "Trang chủ",
-          "my-work": "Việc của tôi",
+          "my-work": "Công việc",
           "crm": "Khách hàng",
           "projects": "Dự án",
           "calendar": "Lịch",

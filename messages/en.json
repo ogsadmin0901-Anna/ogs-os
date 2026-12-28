@@ -619,19 +619,32 @@
         "duyetMa": "Approve code",
         "duyetMaAria": "Approve code: {title}",
         "traSuaAria": "Request changes: {title}",
+        "duyetHoi": "Approve?",
+        "duyetMoTa": "Approve the {kind} “{title}” through the existing approval flow. This can't be undone.",
+        "loaiXacNhan": {
+          "quote": "quote",
+          "annex": "annex",
+          "plan": "plan",
+          "budget": "budget",
+          "task": "task",
+          "code": "code"
+        },
         "duyetMaHoi": "Approve code?",
         "duyetMaMoTa": "Merge the code of “{title}” into the development branch through the code review flow. Check the PR before approving.",
         "daDuyetMa": "Code approved — merging: {title}",
         "dangGop": "Approved — merging code into the development branch…",
         "daGop": "Code merged into the development branch: {title}",
         "daSangBuocKe": "Code approved — task moved to the next step: {title}",
-        "gopLau": "Code is still being merged — see the result in the task: {title}",
+        "gopLau": "Still waiting to merge — check the PR: {title}",
         "xungDotTieuDe": "PR has conflicts — not merged into the development branch",
         "xungDotMoTa": "Agent Dev is updating the branch. The task will come back to Pending approval for you to approve again.",
         "xungDotToast": "PR has conflicts, not merged: {title}",
         "daHieu": "Got it",
         "daTraSuaMa": "Changes requested from Agent Dev: {title}",
-        "lyDoGoiYMa": "Describe what Agent Dev needs to fix"
+        "lyDoGoiYMa": "Describe what Agent Dev needs to fix",
+        "choDuyet": "Awaiting approval",
+        "gopLauTieuDe": "Still waiting to merge — check the PR",
+        "gopLauMoTa": "The code hasn't merged after more than 4 minutes. Open the PR to see its status."
       }
     },
     "branding": {
@@ -2096,17 +2109,12 @@
         }
       },
       "plan": {
-        "header": {
-          "kicker": "BUSINESS PLAN {year}",
-          "title": "Business goals",
-          "subtitle": "Drag the plan inputs to see the P&L impact at once. Actual is read-only from Finance."
-        },
         "blocks": {
-          "A": "A · Revenue & Clients",
-          "B": "B · Headcount & Salary",
-          "C": "C · Commission & Direct Expenses",
-          "D": "D · P&L Summary",
-          "E": "E · Client Cashflow"
+          "A": "Revenue & Clients",
+          "B": "Headcount & Salary",
+          "C": "Commission & Direct Expenses",
+          "D": "P&L Summary",
+          "E": "Client Cashflow"
         },
         "blockError": "Finance read error",
         "revenueLoadError": "Could not read receipts from Finance — block A actuals (Performance, Tier, client list, charts) are not shown for now. Inputs and Forecast still work.",
@@ -2138,7 +2146,8 @@
             "invalid": "Invalid inputs — check the fields.",
             "forbidden": "You are not allowed to save scenarios.",
             "error": "Could not save. Try again."
-          }
+          },
+          "editLabel": "Scenario {no} · {name}"
         },
         "inputs": {
           "title": "Plan inputs",
@@ -2246,7 +2255,62 @@
           "noteIn": "Recognized revenue = service invoices dated in the period. Received / Expected in = same as block A (expected = invoices not fully collected, by due date).",
           "noteOut": "Paid out / Expected out = expenses linked to the client's contracts, dated in the period: matched to a bank transaction = paid, otherwise expected. Expenses without a contract are not in this table (still in the P&L).",
           "noteDeposit": "Deposit and Collected on behalf are separate columns (deposit / collection invoices in the period), not added to recognized revenue or received."
-        }
+        },
+        "hero": {
+          "eyebrow": "CEO overview · Business goals",
+          "title": "Business goals & Plan",
+          "desc": "Set the annual target and simulate the P&L. Actual is read-only from Finance.",
+          "period": "Reporting period",
+          "refresh": "Refresh"
+        },
+        "banner": {
+          "eyebrow": "Annual plan · {year}",
+          "title": "Plan once. Actual syncs automatically.",
+          "desc": "Keep the existing Radar formulas and adjust the revenue target, client count, expected costs, headcount and commission. Never type in cash received, recognised revenue or actual costs."
+        },
+        "kpi": {
+          "aria": "Key plan figures",
+          "targetYear": "Annual Target Revenue",
+          "targetYearSub": "Plan / year · {month}/month",
+          "noTarget": "No annual target set in Radar settings",
+          "forecastYear": "Annual Forecast Revenue",
+          "forecastSub": "{pct} of target · {clients} clients",
+          "forecastSubNoTarget": "{clients} clients · no target",
+          "actual": "Actual Revenue · period",
+          "actualSub": "{pct} of period target · automatic",
+          "actualSubTarget": "Period target {target} · automatic",
+          "actualSubNoTarget": "No period target · automatic",
+          "payroll": "Planned annual payroll",
+          "payrollSub": "{cost} · cap {cap}"
+        },
+        "critical": {
+          "label": "Clear split:",
+          "text": "the inputs below are planning assumptions. Tables labelled Automatic · Finance are read-only, with figures from Finance for the selected period."
+        },
+        "blockSub": {
+          "A": "Target and planning variables by Tier A/B/C",
+          "B": "Headcount, salary, insurance and 13th-month pay (assumptions)",
+          "C": "Commission rate, Manager / Staff pools and direct expenses (assumptions)",
+          "D": "Budget of the scenario being edited, next to Actual from Finance",
+          "E": "Cash in, cash out, deposits and pass-through by client — read-only"
+        },
+        "editing": "Editing:",
+        "pill": {
+          "plan": "PLAN · editable",
+          "auto": "Automatic · Finance"
+        },
+        "revenue": {
+          "target": "Target Revenue {year}",
+          "targetHint": "Change it in Radar settings at the bottom",
+          "targetMonth": "Target / month",
+          "forecastMonth": "Forecast / month",
+          "forecastYear": "Forecast / year",
+          "targetPct": "Target reached",
+          "targetClients": "Target clients",
+          "gap": "Shortfall"
+        },
+        "source": "Source: plan = {scenario} and Radar settings saved in Ogs OS · Actual = Finance, read-only, {period} · amounts include VAT, PIT, in full digits.",
+        "empty": "No data yet"
       },
       "cash": {
         "gomVat": "Amounts incl. VAT",
@@ -5726,7 +5790,10 @@
         "daDuyetBuoc": "{step} approved — task moved to the next step",
         "daTraSuaBuoc": "Changes requested — {value}",
         "buocDaDoi": "The task is no longer at this step — list reloaded",
-        "khongMoDuocBuoc": "Could not open this step — try again in a few minutes"
+        "khongMoDuocBuoc": "Could not open this step — try again in a few minutes",
+        "badgeAi": "AI needs action",
+        "xuLy": "Handle",
+        "xuLyAria": "Handle: {title}"
       },
       "myWorkFocus": {
         "nhomToday": "Today",
@@ -6043,8 +6110,10 @@
           "all": "All",
           "approvals": "Awaiting approval",
           "ai": "AI needs action",
-          "trongTieuDe": "Nothing waiting for you",
-          "trongGoiY": "Items waiting for your approval and AI work that needs you will show up here."
+          "trongTieuDe": "Nothing needs your action",
+          "trongGoiY": "Items waiting for your approval and AI work that needs you will show up here.",
+          "tieuDe": "Action inbox",
+          "moTa": "Everything that needs your decision, kept apart from work in progress."
         },
         "kanban": {
           "aria": "Kanban board",
@@ -6247,7 +6316,7 @@
         "chuaDoc": ", {count} unread",
         "tabs": {
           "home": "Home",
-          "my-work": "My work",
+          "my-work": "Tasks",
           "crm": "Customers",
           "projects": "Projects",
           "calendar": "Calendar",

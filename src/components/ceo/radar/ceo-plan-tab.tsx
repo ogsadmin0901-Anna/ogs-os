@@ -12,5 +12,5 @@ export async function CeoPlanTab({ session, period }: { session: AuthSession; pe
   if (!(await canUseCeoRadar(session))) return <NoAccessScreen />;
   const view = await loadPlanView(session, period);
   // key theo kỳ: đổi kỳ ở bộ chọn chung → màn dựng lại với số mới (không giữ số / bản nháp kỳ cũ trong state).
-  return <PlanScreen key={ceoPeriodParam(period)} initial={view} />;
+  return <PlanScreen key={ceoPeriodParam(period)} initial={view} userId={session.user.id} />;
 }
