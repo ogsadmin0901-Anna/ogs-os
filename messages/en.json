@@ -8303,6 +8303,7 @@
           "hanThanhToan": "Payment term (days)",
           "clientStatus": {
             "PITCHING": "Pitching",
+            "NEGOTIATING": "Negotiating contract",
             "ACTIVE": "Active",
             "PAUSED": "Paused",
             "INACTIVE": "Inactive",
@@ -13930,16 +13931,42 @@
       }
     },
     "clients": {
-      "screen": {
+      "studio": {
+        "eyebrow": "CLIENT MANAGEMENT",
+        "tieuDe": "Clients",
+        "tieuDeNhan": "Studio",
+        "moTa": "The whole client lifecycle · One single source of data",
+        "phamVi": "CLIENT SCOPE",
+        "tatCaKhachHang": "All clients",
+        "toanBoKhachHang": "All clients",
+        "apDungMoiTab": "Applies to every tab",
+        "giuKhachKhiDoiTab": "The selected client stays when you switch tabs",
+        "boLoc": "Clear filter",
         "cacTab": "Clients tabs",
-        "tatCaKhachHang": "All clients ({n})",
-        "khachHang": "Client",
+        "cacTabDuoi": "Clients tabs (bottom bar)",
+        "cheDoXem": "View",
         "tab": {
           "list": "List",
-          "status": "Status",
-          "overview": "Overview",
-          "info": "Info & Contacts",
+          "client": "Client 360",
           "links": "Working link",
+          "work": "Work"
+        },
+        "action": {
+          "createClient": "＋ New client",
+          "addContact": "＋ Contact",
+          "addLink": "＋ Add link",
+          "createTask": "＋ New task"
+        },
+        "chonKhachTruoc": "Pick a specific client first",
+        "chonKhach": "Pick a client",
+        "chonKhachGoiY": "Pick a client in the Client scope box above to see Client 360.",
+        "veDanhSach": "Back to list",
+        "khongCoKhach": "There are no clients in your scope yet.",
+        "listView": {
+          "table": "List",
+          "kanban": "Kanban"
+        },
+        "workView": {
           "catalog": "Work catalog",
           "commerce": "Commercial operations"
         }
@@ -13990,9 +14017,9 @@
         "huy": "Cancel",
         "xuatFile": "Export file",
         "bangKhachHang": "Clients table",
-        "moNhanHangCua": "Open brand of {name}",
         "dangXemTatCa": "Viewing: all clients ({n})",
         "dangXemCuaToi": "Viewing: clients of {name} ({n})",
+        "dangXemKhach": "Viewing: {name}",
         "khongCoNutTaoXoa": ". No create or delete buttons.",
         "financeChiXem": "Finance views all clients and cannot create or edit CUS.",
         "thaoTac": "Actions",
@@ -14003,7 +14030,8 @@
         "thaoTacDaChon": "Actions for selected clients",
         "daChon": "{n} clients selected",
         "boChon": "Clear selection",
-        "xoaDaChon": "Delete {n} clients"
+        "xoaDaChon": "Delete {n} clients",
+        "moHoSoKhach": "Open client profile of {name}"
       },
       "statusBoard": {
         "khachHang": "Customers",
@@ -14286,7 +14314,8 @@
         "picLa": "PIC {name}",
         "khongCoViecPhuHop": "No matching tasks",
         "khongConViecCanLam": "Nothing left to do",
-        "khongConViecCanLamGoiY": "Done and cancelled tasks are hidden."
+        "khongConViecCanLamGoiY": "Done and cancelled tasks are hidden.",
+        "soViecTheoTrangThai": "{n} tasks · {status}"
       },
       "commerce": {
         "cacNguon": "Growth sources",
@@ -14401,6 +14430,73 @@
         "goiYNhieu": "The clients below are unchanged. Set them to Inactive if you no longer follow them.",
         "khongTimThay": "Client not found (it may have been deleted)",
         "thaoTacNhan": "Brand actions"
+      },
+      "c360": {
+        "phanDau": "Client key information",
+        "eyebrow": "CLIENT 360",
+        "pic": "PIC {name}",
+        "chuaCoPic": "No PIC yet",
+        "sua": "Edit",
+        "fact": {
+          "nhanHang": "Brands",
+          "duAn": "Projects",
+          "hopDongDaKy": "Signed contracts",
+          "workingLink": "Working links"
+        },
+        "hangTrangThai": "CRM status (view only)",
+        "stage": {
+          "pitching": "Pitching",
+          "negotiating": "Negotiating contract",
+          "active": "Active",
+          "paused": "On hold",
+          "ended": "Ended"
+        },
+        "taiChinh": "Client finance",
+        "taiChinhSub": "CEO / Finance",
+        "giaTriHd": "Contract value",
+        "tuHopDong": "From contracts",
+        "daThu": "Collected",
+        "phanTramGiaTriHd": "{n}% of contract value",
+        "conPhaiThu": "Outstanding",
+        "conPhaiThuGoiY": "Contract value minus collected",
+        "phanTramDaThu": "{n}% collected",
+        "tienDo": "Work progress",
+        "tienDoSub": "Same data as the Work tab",
+        "xemTatCa": "View all",
+        "phanTram": "{n}%",
+        "hoanThanh": "{done}/{total} tasks done",
+        "viecMo": "Open",
+        "choXuLy": "Pending",
+        "quaHan": "Overdue",
+        "status": {
+          "TODO": "To do",
+          "IN_PROGRESS": "In progress",
+          "BLOCKED": "Waiting",
+          "IN_REVIEW": "In review",
+          "DONE": "Done"
+        },
+        "moTrangThai": "{status}: {n} tasks — open the Work tab filtered by this status",
+        "chuaCoViec": "No tasks yet",
+        "quaNhieuViec": "This client has too many tasks — the numbers may miss older ones.",
+        "canChuY": "Needs attention",
+        "canChuYSub": "Overdue first, then P1, then by deadline",
+        "moCongViec": "Open work",
+        "khongCoViecCanChuY": "No open tasks",
+        "workingLinkDangDung": "Working links in use",
+        "demLink": "{active} Active · {closed} Closed",
+        "tatCaLink": "All links",
+        "chuaCoLink": "No links yet",
+        "active": "Active",
+        "nhanHangDuAn": "Brands & projects",
+        "taoNhan": "＋ New brand",
+        "chuaCoNhan": "No brands yet",
+        "nhanMetaKy": "{n} projects · Contract signed",
+        "nhanMetaChuaKy": "{n} projects · No signed contract",
+        "dauMoi": "Contacts",
+        "themDauMoi": "＋ Add",
+        "thongTinPhapLy": "Info & legal",
+        "moDeXem": "Open to view",
+        "thuGon": "Collapse"
       }
     },
     "workingLinks": {
@@ -15141,6 +15237,7 @@
     },
     "clientStatus": {
       "PITCHING": "Pitching",
+      "NEGOTIATING": "Negotiating contract",
       "ACTIVE": "Active",
       "PAUSED": "Paused",
       "INACTIVE": "Inactive",
@@ -17053,7 +17150,7 @@
     "thoiDiemKhongHopLe": "Invalid date and time",
     "chiCeoHoacAdminGanNhom": "Only the CEO or an Admin can assign a team to a customer",
     "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team",
-    "trangThaiKhachKhongHopLe": "Invalid customer status — only PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED are accepted",
+    "trangThaiKhachKhongHopLe": "Invalid customer status — only PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED are accepted",
     "nhapLyDoHuyKhiChuyenKhach": "Enter a reason when moving the customer to Cancelled",
     "lyDoHuyToiDa": "Cancellation reason can be at most 500 characters",
     "lyDoHuyKhongHopLe": "Invalid cancellation reason",

@@ -214,8 +214,9 @@ test("AC2: khách nhiều nhãn (và id trùng) chỉ 1 dòng, doanh thu tính 1
 
 test("AC3: mỗi dòng mở đúng hồ sơ CRM của khách (space của khách)", () => {
   const p = build({ customers: [cust("k1", "ACTIVE", { spaceId: "s2" }), cust("k 2", "ACTIVE")] });
-  assert.equal(p.table.find((r) => r.id === "k1")!.href, "/spaces/s2/customers/k1");
-  assert.equal(p.table.find((r) => r.id === "k 2")!.href, "/spaces/s1/customers/k%202");
+  // OGS-356: link thẳng Client 360 (không qua chuyển hướng của link cũ /customers/<id>).
+  assert.equal(p.table.find((r) => r.id === "k1")!.href, "/spaces/s2/customers?tab=client&customer=k1");
+  assert.equal(p.table.find((r) => r.id === "k 2")!.href, "/spaces/s1/customers?tab=client&customer=k+2");
 });
 
 // ---------- AC4: lọc ----------
@@ -368,17 +369,19 @@ test("Biểu đồ: Top 5 kèm %, phần còn lại «Khác», «Chưa gắn kh�
 
 // ---------- Bảng 5 trạng thái ----------
 
-test("Bảng 5 trạng thái giữ nguyên: đủ 5 dòng, «Chưa có trạng thái» khi n > 0; link danh sách khách đã lọc", () => {
+test("Bảng trạng thái: đủ 6 dòng (OGS-356 thêm Đang đàm phán HĐ), «Chưa có trạng thái» khi n > 0; link danh sách khách đã lọc", () => {
   const p = build({ customers: [...CUSTOMERS, cust("k9", "LEGACY")], money: money([{ customerId: "k1", recognized: 300, totalOut: 0 }]) });
-  assert.deepEqual(p.status.rows.map((r) => r.key), ["PITCHING", "ACTIVE", "PAUSED", "INACTIVE", "CANCELLED", "none"]);
-  assert.deepEqual(p.status.rows.map((r) => r.count), [1, 2, 1, 0, 0, 1]);
-  assert.equal(p.status.rows[1].revenue, 300);
+  assert.deepEqual(p.status.rows.map((r) => r.key), ["PITCHING", "NEGOTIATING", "ACTIVE", "PAUSED", "INACTIVE", "CANCELLED", "none"]);
+  assert.deepEqual(p.status.rows.map((r) => r.count), [1, 0, 2, 1, 0, 0, 1]);
+  assert.equal(p.status.rows[2].revenue, 300);
   assert.equal(p.status.rows.at(-1)!.href, null);
   assert.equal(firstSpaceId(SPACES), "s1");
   const href = (key: string) => p.status.rows.find((r) => r.key === key)?.href ?? null;
   assert.equal(href("ACTIVE"), "/spaces/s1/customers?st=st-active,st-sign");
   assert.equal(href("PITCHING"), "/spaces/s1/customers?st=st-pitch,st-deal,none");
   assert.equal(href("INACTIVE"), null);
+  // Khách "Dealing contract" cũ vẫn tính Đang chào dịch vụ — không mục cũ nào ánh xạ sang Đang đàm phán HĐ.
+  assert.equal(href("NEGOTIATING"), null);
   const codec = customerListCodec({ showSales: false, picIds: new Set(), sourceIds: new Set(), statusIds: new Set(CATALOG.map((c) => c.id)) });
   assert.deepEqual(codec.parse(new URLSearchParams("st=st-active,st-sign")).status, ["st-active", "st-sign"]);
   assert.equal(clientStatusHref("CANCELLED", "s2", CATALOG), null);

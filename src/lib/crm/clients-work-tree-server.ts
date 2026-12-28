@@ -11,6 +11,7 @@ import { displayCode } from "@/lib/work-item-task-code";
 import { vnYmd } from "@/lib/calendar-time";
 import { growthSourceOf } from "@/lib/crm/growth-source-model";
 import type { ClientRow } from "@/lib/crm/clients-screen-model";
+import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
 import type { TreeBrand, TreeProject, TreeTask, WorkTreeData } from "@/lib/crm/clients-work-tree-model";
 import { loadTaskRowFlags } from "@/lib/task-row/task-row-server";
 import { dueTimeOf } from "@/lib/work-item-deadline-model";
@@ -22,6 +23,8 @@ import { dueTimeOf } from "@/lib/work-item-deadline-model";
 //  - Việc: gắn khách HOẶC có nhãn của khách HOẶC thuộc dự án của khách (đã vào làm); luôn AND readableWorkItemWhere. Việc con đi theo việc cha.
 //  - Nguồn tăng trưởng đọc từ work_item.source_of_growth (growthSourceOf).
 // Không có tiền trong cây — cùng dữ liệu cho mọi vai (CEO / Finance mọi khách, Manager / Staff khách đội mình).
+// OGS-356: tab Công việc chỉ lấy việc thuộc khối việc của vai (opts.areas — clientsWorkAreas: CEO mọi khối, Quản lý / Staff khối Client,
+// Tài chính khối FIN); lọc ngay trong truy vấn, việc khối khác không bao giờ được đọc.
 
 const PROJECT_MAX = 1000;
 const TASK_MAX = 1500;
@@ -87,7 +90,7 @@ export async function loadClientsWorkTree(
   session: AuthSession,
   rows: readonly ClientRow[],
   customerIds: readonly string[],
-  opts: { withLive?: boolean } = {},
+  opts: { withLive?: boolean; areas?: readonly WorkAreaValue[] | null } = {},
 ): Promise<ClientsWorkTree> {
   const inScope = new Map(rows.map((r) => [r.id, r]));
   const ids = customerIds.filter((id) => inScope.has(id));
@@ -142,8 +145,9 @@ export async function loadClientsWorkTree(
   const taskOr: Prisma.WorkItemWhereInput[] = [{ crmCustomerLinks: { some: { customerId: { in: ids } } } }];
   if (brandIds.length > 0) taskOr.push({ brandId: { in: brandIds } });
   if (projectIds.length > 0) taskOr.push({ AND: [IN_DELIVERY, { parent: { projectGroup: { projectId: { in: projectIds } } } }] });
+  const areaWhere: Prisma.WorkItemWhereInput = opts.areas ? { area: { in: [...opts.areas] } } : {};
   const taskRows = await db.workItem.findMany({
-    where: { AND: [readableWorkItemWhere(session), { OR: taskOr }] },
+    where: { AND: [readableWorkItemWhere(session), areaWhere, { OR: taskOr }] },
     select: TASK_SELECT,
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     take: TASK_MAX + 1,
