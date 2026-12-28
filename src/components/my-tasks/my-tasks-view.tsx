@@ -41,7 +41,7 @@ import { isPlanSpaceKey, knownSpaceFilter, spaceKeyMatches } from "@/lib/my-work
 import { canGroupBy } from "@/lib/my-work-group-model";
 import type { WorkloadOption } from "./my-work-blocks";
 import { MyWorkWorkload, clearWorkloadUrl } from "./my-work-workload";
-import { DevAgentToggle } from "./my-work-filter";
+import { DevAgentSelect, DevAgentToggle } from "./my-work-filter";
 import { countFilterPanel, DEFAULT_DEV_AGENT_KIND } from "@/lib/my-work-filter-model";
 import type { WorkItemStatus } from "@prisma/client";
 import { addMonths, monthStart } from "@/lib/calendar-month";
@@ -1016,7 +1016,12 @@ export function MyTasksView({
       </WorkFilterCell>
       {kindVisible && (
         <WorkFilterCell label={tFilter("devAgent")} wide>
-          <DevAgentToggle value={wk.kind} onChange={wk.setKind} agentCount={kindCounts.agent} variant="grid" />
+          {/* OGS-364: máy tính — 1 ô chọn rộng hết cột (như Không gian, theo mockup); điện thoại giữ 3 nút cả hàng. */}
+          {isMobile ? (
+            <DevAgentToggle value={wk.kind} onChange={wk.setKind} agentCount={kindCounts.agent} variant="grid" />
+          ) : (
+            <DevAgentSelect value={wk.kind} onChange={wk.setKind} agentCount={kindCounts.agent} />
+          )}
         </WorkFilterCell>
       )}
     </WorkFilterBlock>

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { CUSTOM_SELECT_MENU_SELECTOR } from "@/components/custom-select";
+import { CUSTOM_SELECT_MENU_SELECTOR, CustomSelect } from "@/components/custom-select";
 import type { MyWorkGroupBy, PlanFilters } from "@/lib/my-work-plan-model";
 import { ASSIGNEE_KINDS, type AssigneeKind } from "@/lib/work-kind/work-kind-model";
 import { GroupByToggle } from "./my-work-blocks";
@@ -85,6 +85,33 @@ export function DevAgentToggle({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * OGS-364 — "Việc Dev/Agent" dạng 1 ô chọn rộng hết cột (dải .filters của mockup, máy tính: mỗi ô lọc là 1 select). Cùng 3 lựa chọn và
+ * cùng giá trị với DevAgentToggle; 3 nút chen trong cột ~170px bẻ chữ "Dev/Ag ent" (UI/UX OGS-364).
+ */
+export function DevAgentSelect({ value, onChange, agentCount }: { value: AssigneeKind; onChange: (kind: AssigneeKind) => void; agentCount?: number }) {
+  const t = useTranslations("components.myTasks.myWorkFilter");
+  const options = ASSIGNEE_KINDS.map((option) => ({
+    value: option,
+    label: option === "agent" && agentCount !== undefined ? `${t(DEV_AGENT_LABEL_KEY[option])} (${agentCount})` : t(DEV_AGENT_LABEL_KEY[option]),
+  }));
+  return (
+    <div data-dev-agent-select={value}>
+      <CustomSelect
+        value={value}
+        onChange={(v) => {
+          const next = ASSIGNEE_KINDS.find((k) => k === v);
+          if (next && next !== value) onChange(next);
+        }}
+        options={options}
+        size="sm"
+        aria-label={t("devAgent")}
+        fullWidth
+      />
     </div>
   );
 }

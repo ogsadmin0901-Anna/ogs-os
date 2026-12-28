@@ -388,7 +388,8 @@ export function PriorityToggles({
   // OGS-330: không lọc = bật đủ P0 / P1 / P2; bấm 1 nút = tắt / bật mức đó (bật lại đủ / tắt hết → không lọc).
   const togglePriority = (p: PlanPriority) => onChange({ ...filters, priorities: togglePlanPriority(filters.priorities, p) });
   return (
-    <div role="group" aria-label={t("uuTien")} className="flex items-center gap-1">
+    // OGS-364: cột hẹp (dải Bộ lọc máy tính) → nút xuống dòng nguyên chiếc, không chen lấn sang cột bên cạnh.
+    <div role="group" aria-label={t("uuTien")} className="flex min-w-0 flex-wrap items-center gap-1">
       {withLabel && <span className="mr-0.5 text-[12px] font-medium text-slate-500">{t("uuTien")}</span>}
       {PLAN_PRIORITIES.map((p) => {
         const on = isPlanPriorityOn(filters.priorities, p);
@@ -400,7 +401,7 @@ export function PriorityToggles({
             data-plan-priority={p}
             title={priorityLabel[PLAN_PRIORITY_VALUE[p]]}
             onClick={() => togglePriority(p)}
-            className={`inline-flex ${compact ? "h-10 min-w-11" : "h-8"} items-center gap-1 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
+            className={`inline-flex ${compact ? "h-10 min-w-11" : "h-8"} shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 text-[12px] font-semibold transition-colors ${FOCUS_RING} ${
               on ? "border-blue-400 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
