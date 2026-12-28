@@ -6105,6 +6105,9 @@
         "chuaGanNhan": "No brand",
         "khongThuocDuAn": "No project",
         "tatCaViec": "All tasks",
+        "trangThaiCho": "Waiting",
+        "chuyenSangDangCho": "Move to “Waiting”",
+        "lyDoDangCho": "Reason for waiting",
         "inbox": {
           "locAria": "Filter action inbox",
           "all": "All",
@@ -6130,7 +6133,7 @@
           "colHint": {
             "TODO": "To do",
             "IN_PROGRESS": "In progress",
-            "BLOCKED": "Blocked",
+            "BLOCKED": "Waiting on others",
             "IN_REVIEW": "In review",
             "DONE": "Done"
           },

@@ -17,9 +17,9 @@ import { PRIORITY_LABEL, deadlineHint } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
 import { MT_FOCUS } from "./work-v3-style";
 
-// OGS-349 — chế độ Kanban của trang Công việc V3 (máy tính): 5 cột To-do · In progress · Waiting · Review · Done (lib/my-work-v3-model.ts
+// OGS-349 — chế độ Kanban của trang Công việc V3 (máy tính): 5 cột To-do · In progress · Đang chờ · Review · Done (lib/my-work-v3-model.ts
 // buildV3Kanban). Kéo card sang cột khác (kéo thả HTML) hoặc chọn trạng thái ở ô cuối card để đổi trạng thái — màn cha (my-tasks-view.tsx)
-// xét luật kanbanMoveCheck: vào Waiting hỏi lý do, việc cần duyệt không vào Done, lưu lỗi → card về chỗ cũ. Card: mã TASK, ưu tiên, tên,
+// xét luật kanbanMoveCheck: vào Đang chờ hỏi lý do, việc cần duyệt không vào Done, lưu lỗi → card về chỗ cũ. Card: mã TASK, ưu tiên, tên,
 // Brand, PIC, hạn (đỏ khi quá hạn) và dòng "Chờ …" nếu việc có Đang chờ (OGS-311).
 // OGS-364 — kiểu theo CSS mockup My Task Studio: .kanbanHint · .kanban (5 cột minmax(205px,1fr), cuộn ngang trong khung) · .lane ·
 // .laneHead (màu chữ riêng từng cột, số việc trong ô tròn trắng) · .laneEmpty «Chưa có việc» · .kcard (header mã · ưu tiên, .title, .meta
@@ -284,7 +284,7 @@ function KanbanCard({
 
 /**
  * Ô đổi trạng thái cuối card (.kcard select của mockup — CustomSelect của repo): 5 trạng thái, cột không được chuyển theo luật (việc cần
- * duyệt → Done, việc con → Waiting / Review) hiện mờ. Chọn = cùng đường với kéo thả (màn cha hỏi lý do Waiting, lưu, lỗi thì về chỗ cũ).
+ * duyệt → Done, việc con → Đang chờ / Review) hiện mờ. Chọn = cùng đường với kéo thả (màn cha hỏi lý do Đang chờ, lưu, lỗi thì về chỗ cũ).
  */
 function StatusSelect({ entry, disabled, onMove }: { entry: MyWorkEntry; disabled: boolean; onMove: (entry: MyWorkEntry, to: KanbanColumn) => void }) {
   const t = useTranslations("components.myTasks.workV3.kanban");

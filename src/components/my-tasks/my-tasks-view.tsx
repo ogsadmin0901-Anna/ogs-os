@@ -14,7 +14,6 @@ import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-rea
 import { actionErrorMessage } from "@/lib/action-error";
 import type { MyTaskDayMarks, MyWorkData, MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
 import type { TaskStatusChange } from "@/components/spaces/calendar/use-task-detail";
-import { STATUS_LABEL } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
 import {
   DEFAULT_GROUP_BY,
@@ -84,6 +83,7 @@ import {
   WorkTable,
   type InboxFilter,
   type WorkPageSection,
+  V3_STATUS_LABEL,
 } from "./work-v3";
 import { WorkKanban } from "./work-v3-kanban";
 import { MT_FOCUS, MT_PANEL, MT_TEXT } from "./work-v3-style";
@@ -351,6 +351,7 @@ export function MyTasksView({
   intro,
 }: MyTasksViewProps) {
   const tMyWorkFormat = useTranslations("components.myTasks.myWorkFormat");
+  const tWorkV3 = useTranslations("components.myTasks.workV3");
   const t = useTranslations("components.myTasks.myTasksView");
   const tPlan = useTranslations("components.myTasks.myWorkPlan");
   const tFilter = useTranslations("components.myTasks.myWorkFilter");
@@ -711,10 +712,10 @@ export function MyTasksView({
 
   const onChanged = useCallback(
     (entry: MyWorkEntry, change: TaskStatusChange) => {
-      if (change.task.kind === entry.kind && change.task.id === entry.id) toast.success(`${entry.title}: ${STATUS_LABEL(tMyWorkFormat)[change.status]}`);
+      if (change.task.kind === entry.kind && change.task.id === entry.id) toast.success(`${entry.title}: ${V3_STATUS_LABEL(tMyWorkFormat, tWorkV3)[change.status]}`);
       reload(true);
     },
-    [reload, tMyWorkFormat],
+    [reload, tMyWorkFormat, tWorkV3],
   );
 
   // OGS-152: đổi hạn (ngày + giờ) trong chi tiết → tải lại (việc có thể sang ngày khác).
@@ -756,7 +757,7 @@ export function MyTasksView({
 
   // ---------- OGS-349: Kanban — kéo card / menu đổi trạng thái ----------
   const tKanban = useTranslations("components.myTasks.workV3.kanban");
-  /** Card đang lưu đổi trạng thái · việc đang chờ nhập lý do Bị chặn (kéo vào Waiting). */
+  /** Card đang lưu đổi trạng thái · việc đang chờ nhập lý do (kéo vào cột Đang chờ). */
   const [kanbanBusy, setKanbanBusy] = useState<ReadonlySet<string>>(new Set());
   const [blockedAsk, setBlockedAsk] = useState<MyWorkEntry | null>(null);
   const forgetStatus = useCallback((key: string) => {
@@ -774,7 +775,7 @@ export function MyTasksView({
       overrideStatus(key, to);
       try {
         const result = await moveKanbanTask({ kind: entry.kind, id: entry.id, status: to, blockedReason: reason ?? null });
-        toast.success(tKanban("daChuyen", { title: entry.title, status: STATUS_LABEL(tMyWorkFormat)[to] }));
+        toast.success(tKanban("daChuyen", { title: entry.title, status: V3_STATUS_LABEL(tMyWorkFormat, tWorkV3)[to] }));
         offerParentClose(result.parentReadyToClose); // OGS-239: việc con cuối cùng vừa xong → hỏi "Đóng luôn việc cha?".
         reload(true);
       } catch (err) {
@@ -788,7 +789,7 @@ export function MyTasksView({
         });
       }
     },
-    [overrideStatus, forgetStatus, reload, tKanban, tMyWorkFormat],
+    [overrideStatus, forgetStatus, reload, tKanban, tMyWorkFormat, tWorkV3],
   );
   const moveKanban = useCallback(
     (entry: MyWorkEntry, to: KanbanColumn) => {
@@ -1148,8 +1149,14 @@ export function MyTasksView({
           onCreated={onCreated}
         />
       )}
-      {/* OGS-349: kéo card vào Waiting → bắt buộc lý do; Huỷ → card ở nguyên cột cũ. */}
-      <BlockedReasonDialog open={blockedAsk !== null} onCancel={cancelBlocked} onConfirm={confirmBlocked} />
+      {/* OGS-349: kéo card vào cột Đang chờ → bắt buộc lý do; Huỷ → card ở nguyên cột cũ. OGS-364: chữ «Đang chờ» thay «Tạm hoãn». */}
+      <BlockedReasonDialog
+        open={blockedAsk !== null}
+        title={tWorkV3("chuyenSangDangCho")}
+        reasonLabel={tWorkV3("lyDoDangCho")}
+        onCancel={cancelBlocked}
+        onConfirm={confirmBlocked}
+      />
       {isMobile && opened ? (
         <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} complete={completeHandlers} />
       ) : (

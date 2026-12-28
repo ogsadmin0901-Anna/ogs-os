@@ -6105,6 +6105,9 @@
         "chuaGanNhan": "Chưa gắn nhãn",
         "khongThuocDuAn": "Không thuộc dự án",
         "tatCaViec": "Tất cả việc",
+        "trangThaiCho": "Đang chờ",
+        "chuyenSangDangCho": "Chuyển sang “Đang chờ”",
+        "lyDoDangCho": "Lý do đang chờ",
         "inbox": {
           "locAria": "Lọc Hộp xử lý",
           "all": "Tất cả",
@@ -6123,14 +6126,14 @@
           "col": {
             "TODO": "To-do",
             "IN_PROGRESS": "In progress",
-            "BLOCKED": "Waiting",
+            "BLOCKED": "Đang chờ",
             "IN_REVIEW": "Review",
             "DONE": "Done"
           },
           "colHint": {
             "TODO": "Cần làm",
             "IN_PROGRESS": "Đang làm",
-            "BLOCKED": "Bị chặn",
+            "BLOCKED": "Chờ bên khác",
             "IN_REVIEW": "Chờ duyệt",
             "DONE": "Hoàn thành"
           },

@@ -16,6 +16,7 @@ import type { WorkWorkspaceValue } from "@/lib/tasks/task-area-model";
 import { CustomSelect } from "@/components/custom-select";
 import { useAppLocale } from "@/components/i18n/use-format";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
+import type { Translate } from "@/i18n/translate";
 import { STATUS_LABEL, PRIORITY_LABEL, deadlineHint } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
 import { TaskTick } from "./my-task-tick";
@@ -37,6 +38,15 @@ import { MT_BUTTON_PRIMARY, MT_FOCUS, MT_GAVATAR, MT_SEG, mtSegButton } from "./
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
 
 export type WorkPageSection = "tasks" | "inbox";
+
+/**
+ * Tên trạng thái trên màn Công việc V3 (bảng, Kanban, thông báo đổi trạng thái): trạng thái chờ ghi «Đang chờ» cho khớp thẻ số «Đang chờ»
+ * (Anna chốt 28/12 — thay «Waiting» / «Tạm hoãn»). Màn khác vẫn dùng STATUS_LABEL chung.
+ */
+export const V3_STATUS_LABEL = (tFormat: Translate, tV3: Translate): Record<WorkItemStatus, string> => ({
+  ...STATUS_LABEL(tFormat),
+  BLOCKED: tV3("trangThaiCho"),
+});
 
 // ---------- Tab + nút Việc mới ----------
 
@@ -573,7 +583,7 @@ function TaskRow({
           className={cn("inline-block max-w-full truncate whitespace-nowrap rounded-[6px] px-1.5 py-[3px] text-center text-[12px] leading-[1.45]", STATUS_TONE[entry.status])}
           data-work-row-status={entry.status}
         >
-          {STATUS_LABEL(tFormat)[entry.status]}
+          {V3_STATUS_LABEL(tFormat, t)[entry.status]}
         </span>
       </span>
       <span role="cell" className={cn("inline-flex items-center gap-[5px] text-[12px] font-[720]", priority.text)} title={PRIORITY_LABEL(tFormat)[entry.priority]} data-work-row-priority={priority.code}>
