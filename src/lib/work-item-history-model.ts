@@ -50,6 +50,8 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
   repoKeys: "repoKeys",
   release: "release",
   viaClaude: "viaClaude",
+  // OGS-348 — "Nguồn tạo" ghi lúc tạo việc qua kết nối AI (lib/mcp/created-via.ts): Claude / ChatGPT / Kết nối AI.
+  createdVia: "createdVia",
   // OGS-311 — "Đang chờ" (lib/work-waiting-model.ts WAITING_HISTORY_FIELDS): giá trị đã là chữ dễ đọc (tên người, dd/MM/yyyy).
   waitingFor: "waitingFor",
   waitingWhat: "waitingWhat",
