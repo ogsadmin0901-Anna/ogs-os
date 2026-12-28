@@ -206,8 +206,9 @@ export function buildPeopleView(input: PeopleViewInput): PeopleView {
     const budget = input.budgetCounts ? (budgetBy.get(group) ?? 0) : null;
     return { group, actual, budget, status: roleStatusOf(actual, budget) };
   });
-  const actual = input.employees.length;
-  const budget = input.budgetCounts ? RADAR_ROLE_KEYS.reduce((s, k) => s + input.budgetCounts![k], 0) : null;
+  // KPI Headcount + banner = tổng cột Actual / tổng cột Budget của bảng (chỉ vai đã gán, chỉ người khớp vai) — spec mục 6, AC8.
+  const actual = roles.reduce((s, r) => s + r.actual, 0);
+  const budget = input.budgetCounts ? roles.reduce((s, r) => s + (r.budget ?? 0), 0) : null;
   const ot = sumOtMonths(input.otMonths);
   return {
     budgetYear: input.year,

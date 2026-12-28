@@ -137,7 +137,10 @@ test("buildPeopleView: Actual / Budget, tổng thiếu, vai đã gán, nhân vi�
       ["juniorExec", 3, 4, "short"],
     ],
   );
-  assert.deepEqual(v.headcount, { actual: 5, budget: 7, pct: (5 / 7) * 100 });
+  // AC8: KPI = tổng cột Actual / Budget của bảng (1+3 / 2+4). Không đếm người chưa gán vai, không cộng Budget của vai chưa gán (ceo: 1).
+  assert.deepEqual(v.headcount, { actual: 4, budget: 6, pct: (4 / 6) * 100 });
+  assert.equal(v.headcount.actual, v.roles.reduce((s, r) => s + r.actual, 0));
+  assert.equal(v.headcount.budget, v.roles.reduce((s, r) => s + (r.budget ?? 0), 0));
   assert.equal(v.shortage, 2);
   assert.equal(v.unassigned, 1);
   assert.deepEqual(v.unmappedGroups, ["seniorExec", "intern", "finance", "ceo"]);
@@ -148,12 +151,33 @@ test("buildPeopleView: Actual / Budget, tổng thiếu, vai đã gán, nhân vi�
 
   const none = buildPeopleView({ year: 2027, mapping: mapping({}), budgetCounts: null, employees, otMonths: [], attendanceCells: [] });
   assert.equal(none.hasBudget, false);
-  assert.deepEqual(none.headcount, { actual: 5, budget: null, pct: null });
+  assert.deepEqual(none.headcount, { actual: 0, budget: null, pct: null });
   assert.equal(none.shortage, null);
   assert.deepEqual(none.roles, []);
   assert.equal(none.attendancePct, null);
   assert.equal(barWidth(140), 100);
   assert.equal(barWidth(null), 0);
+});
+
+test("AC8: vai chưa gán nhưng Base có số không vào mẫu số KPI; người không khớp vai không vào tử số", () => {
+  const m = mapping({ seniorExec: { levelId: "L-sr", jobTitleId: null } });
+  const v = buildPeopleView({
+    year: 2027,
+    mapping: m,
+    budgetCounts: counts({ seniorExec: 2, finance: 3, intern: 5 }),
+    employees: [
+      { levelId: "L-sr", jobTitleId: null },
+      { levelId: "L-sr", jobTitleId: null },
+      { levelId: "L-sr", jobTitleId: null },
+      { levelId: "L-other", jobTitleId: null },
+    ],
+    otMonths: [],
+    attendanceCells: [],
+  });
+  assert.deepEqual(v.roles.map((r) => [r.group, r.actual, r.budget, r.status.kind]), [["seniorExec", 3, 2, "ok"]]);
+  assert.deepEqual(v.headcount, { actual: 3, budget: 2, pct: 150 });
+  assert.equal(v.shortage, 0);
+  assert.equal(v.unassigned, 1);
 });
 
 test("AC2 + AC7: phần nạp số Tab 6 không truy vấn bảng lương / hồ sơ nhạy cảm, không ghi DB; màn không có nút sửa dữ liệu nhân sự", () => {

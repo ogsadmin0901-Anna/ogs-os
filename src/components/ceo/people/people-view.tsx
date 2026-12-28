@@ -102,7 +102,7 @@ function PeopleKpis({ data }: { data: PeopleView }) {
       <Kpi
         id="headcount"
         label={t("kpi.headcount")}
-        value={hc.budget === null ? t("kpi.headcountNoBudgetValue", { actual: num(hc.actual) }) : t("kpi.headcountValue", { actual: num(hc.actual), budget: num(hc.budget) })}
+        value={hc.budget === null ? t("kpi.headcountNoBudgetValue") : t("kpi.headcountValue", { actual: num(hc.actual), budget: num(hc.budget) })}
         sub={hc.budget === null ? t("kpi.headcountNoBudget") : t("kpi.headcountSub")}
         progress={hc.pct}
       />

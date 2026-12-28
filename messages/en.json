@@ -2534,7 +2534,7 @@
           "aria": "People metrics",
           "headcount": "Actual headcount",
           "headcountValue": "{actual} / {budget}",
-          "headcountNoBudgetValue": "{actual} / —",
+          "headcountNoBudgetValue": "—",
           "headcountSub": "Against approved positions",
           "headcountNoBudget": "No budget headcount yet",
           "capacity": "Capacity used",
@@ -2581,7 +2581,7 @@
         },
         "sources": {
           "role": "<b>Role</b>: role mapping (level / job title) in Radar settings on the Business goals tab. The 3 Manager roles share one row.",
-          "actual": "<b>Actual</b>: active employees (probation, active) matching the role, each counted in one role only. Headcount only. The Actual headcount card counts every active employee.",
+          "actual": "<b>Actual</b>: active employees (probation, active) matching the role, each counted in one role only. Headcount only. Headcount KPI = total of the Actual / Budget columns in the table.",
           "budget": "<b>Budget</b>: headcount by role in the {year} Base scenario.",
           "budgetMissing": "<b>Budget</b>: no Base scenario for {year} yet, so it shows No data yet.",
           "missing": "<b>FTE</b>, <b>Workload</b>, Capacity, Leave: no data source yet.",

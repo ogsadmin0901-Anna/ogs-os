@@ -2534,7 +2534,7 @@
           "aria": "Chỉ số nhân sự",
           "headcount": "Headcount thực tế",
           "headcountValue": "{actual} / {budget}",
-          "headcountNoBudgetValue": "{actual} / —",
+          "headcountNoBudgetValue": "—",
           "headcountSub": "Theo vị trí đã duyệt",
           "headcountNoBudget": "Chưa có Budget HC",
           "capacity": "Capacity sử dụng",
@@ -2581,7 +2581,7 @@
         },
         "sources": {
           "role": "<b>Role</b>: bảng gán vai (Cấp bậc / Chức danh) trong Cài đặt Radar ở tab Mục tiêu kinh doanh. 3 vai Manager gộp 1 dòng.",
-          "actual": "<b>Actual</b>: nhân viên đang làm (Thử việc, Đang làm) khớp vai, mỗi người chỉ tính 1 vai. Chỉ đếm người. Thẻ Headcount thực tế đếm mọi nhân viên đang làm.",
+          "actual": "<b>Actual</b>: nhân viên đang làm (Thử việc, Đang làm) khớp vai, mỗi người chỉ tính 1 vai. Chỉ đếm người. KPI Headcount = tổng cột Actual / Budget của bảng.",
           "budget": "<b>Budget</b>: số người theo vai của kịch bản Base năm {year}.",
           "budgetMissing": "<b>Budget</b>: năm {year} chưa có kịch bản Base nên ghi Chưa có dữ liệu.",
           "missing": "<b>FTE</b>, <b>Workload</b>, Capacity, Nghỉ phép: chưa có nguồn dữ liệu.",
