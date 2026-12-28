@@ -193,6 +193,8 @@ export interface ClientPortfolio {
   table: ClientTableRow[];
   /** Hợp đồng không đọc được → cột HĐ hết hạn «Chưa có dữ liệu», Risk thiếu lý do HĐ. */
   contractsError: boolean;
+  /** Điều Risk chưa xét được cho mọi khách: "overdue" (không có tiền / không đọc được nợ quá hạn), "expiring" (hợp đồng lỗi). */
+  riskUnchecked: ClientRisk[];
 }
 
 // ---------- Luật nhỏ ----------
@@ -266,14 +268,16 @@ export function risksOf(input: { status: string; contractEnd: Ymd | null; overdu
   return out;
 }
 
-export type RiskLevel = "low" | "medium" | "high";
+export type RiskLevel = "low" | "medium" | "high" | "unknown";
 
 /**
  * Mức Risk cho pill của bảng khách (mockup Anna 28/12: Thấp / Vừa / Cao). Không cờ → Thấp; 1 lý do không phải nợ quá hạn → Vừa; nợ quá hạn
  * hoặc từ 2 lý do → Cao. Lý do cụ thể vẫn ghi dưới pill.
+ * `unchecked` = điều chưa xét được (thiếu quyền tiền / đọc Finance hay hợp đồng lỗi): không cờ mà còn điều chưa xét → «Chưa đủ dữ liệu»
+ * (unknown), KHÔNG hiện «Thấp» — tránh CEO tin khách an toàn khi chưa xét nợ quá hạn (góp ý UI/UX OGS-341).
  */
-export function riskLevelOf(risks: readonly ClientRisk[]): RiskLevel {
-  if (risks.length === 0) return "low";
+export function riskLevelOf(risks: readonly ClientRisk[], unchecked: readonly ClientRisk[] = []): RiskLevel {
+  if (risks.length === 0) return unchecked.length > 0 ? "unknown" : "low";
   if (risks.includes("overdue") || risks.length >= 2) return "high";
   return "medium";
 }
@@ -476,6 +480,7 @@ export function buildClientPortfolio(input: {
     charts: { ...charts, pipeline },
     table,
     contractsError: input.contracts === null,
+    riskUnchecked: CLIENT_RISKS.filter((k) => (k === "overdue" ? !money || money.overdueCustomerIds === null : k === "expiring" ? input.contracts === null : false)),
   };
 }
 

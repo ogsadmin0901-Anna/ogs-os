@@ -1620,8 +1620,14 @@
           "riskLevel": {
             "low": "Low",
             "medium": "Medium",
-            "high": "High"
-          }
+            "high": "High",
+            "unknown": "Not enough data"
+          },
+          "riskUnchecked": {
+            "overdue": "Overdue debt not checked",
+            "expiring": "Contracts not checked"
+          },
+          "chuaGanKhachLamTron": "Includes clients outside CRM and VAT rounding differences, so it may be off or negative by a few dong."
         },
         "hero": {
           "eyebrow": "CEO overview · Client portfolio",
@@ -1637,7 +1643,12 @@
           "chuaCoDoanhThu": "No revenue data",
           "soKhach": "{count} clients in the portfolio",
           "moTa": "Prioritise clients with contracts about to expire or low margins. Create / edit clients, deals and contracts in CRM.",
-          "soRisk": "{count} clients flagged at risk."
+          "soRisk": "{count} clients flagged at risk.",
+          "chuaXet": "(not checked: {list})",
+          "chuaXetMuc": {
+            "overdue": "overdue debt",
+            "expiring": "contracts"
+          }
         }
       },
       "aiAlerts": {

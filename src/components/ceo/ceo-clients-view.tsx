@@ -91,6 +91,7 @@ function Banner({ p, locale, t }: { p: ClientPortfolio; locale: BizLocale; t: Tr
         </h2>
         <p className="mt-1.5 max-w-2xl text-[13px] text-white/80">
           {t("banner.moTa")} {t("banner.soRisk", { count: num(risky, locale) })}
+          {p.riskUnchecked.length > 0 && <> {t("banner.chuaXet", { list: p.riskUnchecked.map((k) => t(`banner.chuaXetMuc.${k}`)).join(", ") })}</>}
         </p>
       </div>
       {/* Hình tín hiệu trang trí của mockup (radar quét + chữ OGS). */}
@@ -333,6 +334,7 @@ export function CeoClientsView({ data, locale, clientsHref }: { data: ClientPort
         unassignedRevenue={data.unassignedRevenue}
         totalRevenue={data.totalRevenue}
         contractsError={data.contractsError}
+        riskUnchecked={data.riskUnchecked}
         locale={locale}
       />
     </div>

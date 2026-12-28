@@ -23,6 +23,7 @@ import {
   marginRatioOf,
   riskLevelOf,
   searchClientRows,
+  type ClientRisk,
   type ClientRowKey,
   type ClientTableFilter,
   type ClientTableRow,
@@ -55,7 +56,7 @@ const STATUS_TONE: Record<ClientRowKey, keyof typeof PILL_TONE> = {
   CANCELLED: "red",
   [NO_CLIENT_STATUS]: "gray",
 };
-const RISK_TONE: Record<RiskLevel, keyof typeof PILL_TONE> = { low: "green", medium: "orange", high: "red" };
+const RISK_TONE: Record<RiskLevel, keyof typeof PILL_TONE> = { low: "green", medium: "orange", high: "red", unknown: "gray" };
 
 export function CeoClientsTable({
   rows,
@@ -63,6 +64,7 @@ export function CeoClientsTable({
   unassignedRevenue,
   totalRevenue,
   contractsError,
+  riskUnchecked,
   locale,
 }: {
   rows: ClientTableRow[];
@@ -70,6 +72,8 @@ export function CeoClientsTable({
   unassignedRevenue: number | null;
   totalRevenue: number | null;
   contractsError: boolean;
+  /** Điều Risk chưa xét được (xem ClientPortfolio.riskUnchecked). */
+  riskUnchecked: readonly ClientRisk[];
   locale: BizLocale;
 }) {
   const t = useTranslations("components.ceo.clientsTab");
@@ -146,6 +150,8 @@ export function CeoClientsTable({
   const showUnassigned = !filtered && hasMoney && (unassignedRevenue ?? 0) !== 0;
   const th = "px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap";
   const td = "px-3 py-3";
+  // Cột Client cố định khi cuộn ngang (màn hẹp): nền theo dòng để chữ cột khác không lộ qua.
+  const stickyCol = "sticky left-0 z-10 bg-os-surface";
 
   return (
     <section id="ceo-clients-list" className="min-w-0 rounded-xl border border-os-line bg-os-surface p-5">
@@ -164,7 +170,7 @@ export function CeoClientsTable({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("table.timKiem")}
-              className="h-8 w-full rounded-lg border border-os-line bg-os-surface pl-8 pr-2.5 text-[13px] text-os-ink placeholder:text-os-muted focus:border-os-accent focus:outline-none"
+              className="h-8 w-full rounded-lg border border-os-line bg-os-surface pl-8 pr-2.5 text-[13px] text-os-ink placeholder:text-os-muted focus:border-os-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
             />
           </label>
           {selects.map((s) => (
@@ -200,7 +206,7 @@ export function CeoClientsTable({
           <table className="w-full min-w-[1080px] border-collapse text-[13px]" data-client-rows={shown.length}>
             <thead>
               <tr className="border-b border-os-line text-left text-os-muted">
-                <th scope="col" className={th}>
+                <th scope="col" className={cn(th, stickyCol)}>
                   {t("table.client")}
                 </th>
                 <th scope="col" className={th}>
@@ -231,18 +237,18 @@ export function CeoClientsTable({
             </thead>
             <tbody>
               {shown.map((r) => {
-                const level = riskLevelOf(r.risks);
+                const level = riskLevelOf(r.risks, riskUnchecked);
                 return (
                   <tr
                     key={r.id}
-                    className="cursor-pointer border-b border-os-line align-top last:border-b-0 hover:bg-os-soft"
+                    className="group cursor-pointer border-b border-os-line align-top last:border-b-0 hover:bg-os-soft"
                     data-client-row={r.id}
                     onClick={(e) => {
                       if ((e.target as HTMLElement).closest("a")) return;
                       router.push(r.href);
                     }}
                   >
-                    <td className={cn(td, "text-os-ink")}>
+                    <td className={cn(td, stickyCol, "text-os-ink group-hover:bg-os-soft")}>
                       <Link href={r.href} className="font-medium hover:underline" aria-label={t("table.moHoSo", { name: r.name })}>
                         {r.name}
                       </Link>
@@ -259,11 +265,16 @@ export function CeoClientsTable({
                     <td className={cn(td, "whitespace-nowrap text-os-ink")}>{r.contractEnd ? fmtYmd(r.contractEnd) : noData}</td>
                     <td className={td} data-client-risk={r.risks.join(",")} data-client-risk-level={level}>
                       <span className={cn(PILL, PILL_TONE[RISK_TONE[level]])}>{t(`table.riskLevel.${level}`)}</span>
-                      {r.risks.length > 0 && (
+                      {(r.risks.length > 0 || riskUnchecked.length > 0) && (
                         <ul className="mt-1 space-y-0.5">
                           {r.risks.map((k) => (
                             <li key={k} className="whitespace-nowrap text-[11px] text-os-muted">
                               {t(`table.risks.${k}`)}
+                            </li>
+                          ))}
+                          {riskUnchecked.map((k) => (
+                            <li key={`unchecked-${k}`} className="whitespace-nowrap text-[11px] italic text-os-muted" data-client-risk-unchecked={k}>
+                              {t(`table.riskUnchecked.${k}`)}
                             </li>
                           ))}
                         </ul>
@@ -276,6 +287,7 @@ export function CeoClientsTable({
                 <tr className="border-b border-os-line last:border-b-0" data-client-row="unassigned">
                   <td className={cn(td, "italic text-os-muted")} colSpan={5}>
                     {t("chuaGanKhach")} <span className="not-italic">· {t("table.chuaGanKhachGhiChu")}</span>
+                    <span className="block text-[11px] not-italic">{t("table.chuaGanKhachLamTron")}</span>
                   </td>
                   <td className={cn(td, "text-right text-os-ink")}>{moneyCell(unassignedRevenue)}</td>
                   <td colSpan={3} />

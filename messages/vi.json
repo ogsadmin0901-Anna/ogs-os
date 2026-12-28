@@ -1620,8 +1620,14 @@
           "riskLevel": {
             "low": "Thấp",
             "medium": "Vừa",
-            "high": "Cao"
-          }
+            "high": "Cao",
+            "unknown": "Chưa đủ dữ liệu"
+          },
+          "riskUnchecked": {
+            "overdue": "Chưa xét nợ quá hạn",
+            "expiring": "Chưa xét HĐ"
+          },
+          "chuaGanKhachLamTron": "Gồm khách ngoài CRM và chênh lệch làm tròn VAT, nên có thể lẻ hoặc âm vài đồng."
         },
         "hero": {
           "eyebrow": "Tổng quan CEO · Client portfolio",
@@ -1637,7 +1643,12 @@
           "chuaCoDoanhThu": "Chưa có dữ liệu doanh thu",
           "soKhach": "{count} khách trong danh mục",
           "moTa": "Ưu tiên khách sắp hết hạn hợp đồng hoặc có biên lợi nhuận thấp. Tạo / sửa khách, Deal, hợp đồng làm trong CRM.",
-          "soRisk": "{count} khách đang có cờ Risk."
+          "soRisk": "{count} khách đang có cờ Risk.",
+          "chuaXet": "(chưa xét {list})",
+          "chuaXetMuc": {
+            "overdue": "nợ quá hạn",
+            "expiring": "HĐ"
+          }
         }
       },
       "aiAlerts": {

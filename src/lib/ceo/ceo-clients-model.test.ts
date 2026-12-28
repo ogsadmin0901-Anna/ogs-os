@@ -333,6 +333,20 @@ test("HĐ hết hạn = ngày kết thúc gần nhất của HĐ còn hiệu l�
   assert.deepEqual(row("k3").risks, ["overdue"]);
   assert.equal(row("k5").contractEnd, null);
   assert.equal(build({ customers: CUSTOMERS, contracts: null }).contractsError, true);
+  assert.deepEqual(p.riskUnchecked, [], "đủ dữ liệu → xét đủ 3 điều");
+});
+
+test("Risk chưa xét được (không quyền tiền / Finance lỗi / không đọc được nợ / hợp đồng lỗi) → không hiện «Thấp»", () => {
+  const contracts = [{ customerId: "k1", status: "Đã ký", endYmd: "2027-06-30" }];
+  assert.deepEqual(build({ customers: CUSTOMERS, contracts, canViewMoney: false }).riskUnchecked, ["overdue"], "không quyền tiền");
+  assert.deepEqual(build({ customers: CUSTOMERS, contracts, money: null }).riskUnchecked, ["overdue"], "Finance lỗi");
+  assert.deepEqual(build({ customers: CUSTOMERS, contracts, money: money([], { overdueCustomerIds: null }) }).riskUnchecked, ["overdue"], "không đọc được nợ quá hạn");
+  assert.deepEqual(build({ customers: CUSTOMERS, contracts: null, money: money([]) }).riskUnchecked, ["expiring"], "hợp đồng lỗi");
+  assert.deepEqual(build({ customers: CUSTOMERS, contracts: null, money: null }).riskUnchecked, ["overdue", "expiring"]);
+  assert.equal(riskLevelOf([], ["overdue"]), "unknown");
+  assert.equal(riskLevelOf([], ["expiring"]), "unknown");
+  assert.equal(riskLevelOf(["paused"], ["overdue"]), "medium", "có cờ thì vẫn theo cờ, ghi thêm «chưa xét»");
+  assert.equal(riskLevelOf([], []), "low");
 });
 
 // ---------- Biểu đồ ----------
