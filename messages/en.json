@@ -8303,6 +8303,7 @@
           "hanThanhToan": "Payment term (days)",
           "clientStatus": {
             "PITCHING": "Pitching",
+            "NEGOTIATING": "Negotiating contract",
             "ACTIVE": "Active",
             "PAUSED": "Paused",
             "INACTIVE": "Inactive",
@@ -13930,16 +13931,42 @@
       }
     },
     "clients": {
-      "screen": {
+      "studio": {
+        "eyebrow": "CLIENT MANAGEMENT",
+        "tieuDe": "Clients",
+        "tieuDeNhan": "Studio",
+        "moTa": "The whole client lifecycle · One single source of data",
+        "phamVi": "CLIENT SCOPE",
+        "tatCaKhachHang": "All clients",
+        "toanBoKhachHang": "All clients",
+        "apDungMoiTab": "Applies to every tab",
+        "giuKhachKhiDoiTab": "The selected client stays when you switch tabs",
+        "boLoc": "Clear filter",
         "cacTab": "Clients tabs",
-        "tatCaKhachHang": "All clients ({n})",
-        "khachHang": "Client",
+        "cacTabDuoi": "Clients tabs (bottom bar)",
+        "cheDoXem": "View",
         "tab": {
           "list": "List",
-          "status": "Status",
-          "overview": "Overview",
-          "info": "Info & Contacts",
+          "client": "Client 360",
           "links": "Working link",
+          "work": "Work"
+        },
+        "action": {
+          "createClient": "＋ New client",
+          "addContact": "＋ Contact",
+          "addLink": "＋ Add link",
+          "createTask": "＋ New task"
+        },
+        "chonKhachTruoc": "Pick a specific client first",
+        "chonKhach": "Pick a client",
+        "chonKhachGoiY": "Pick a client in the Client scope box above to see Client 360.",
+        "veDanhSach": "Back to list",
+        "khongCoKhach": "There are no clients in your scope yet.",
+        "listView": {
+          "table": "List",
+          "kanban": "Kanban"
+        },
+        "workView": {
           "catalog": "Work catalog",
           "commerce": "Commercial operations"
         }
@@ -13990,9 +14017,9 @@
         "huy": "Cancel",
         "xuatFile": "Export file",
         "bangKhachHang": "Clients table",
-        "moNhanHangCua": "Open brand of {name}",
         "dangXemTatCa": "Viewing: all clients ({n})",
         "dangXemCuaToi": "Viewing: clients of {name} ({n})",
+        "dangXemKhach": "Viewing: {name}",
         "khongCoNutTaoXoa": ". No create or delete buttons.",
         "financeChiXem": "Finance views all clients and cannot create or edit CUS.",
         "thaoTac": "Actions",
@@ -14003,7 +14030,8 @@
         "thaoTacDaChon": "Actions for selected clients",
         "daChon": "{n} clients selected",
         "boChon": "Clear selection",
-        "xoaDaChon": "Delete {n} clients"
+        "xoaDaChon": "Delete {n} clients",
+        "moHoSoKhach": "Open client profile of {name}"
       },
       "statusBoard": {
         "khachHang": "Customers",
@@ -14232,7 +14260,36 @@
         "cotTieuDe": "Working link columns",
         "cotMoTa": "Reorder, hide / show, edit or delete columns. Applies to every client.",
         "xoaCotMoTa": "This column's data will be deleted for every client and cannot be restored. To keep the data, hide the column instead.",
-        "apDungMoiKhach": "Changes apply to the Working link table of every client."
+        "apDungMoiKhach": "Changes apply to the Working link table of every client.",
+        "studioSub": "Showing {x} / {y} links · originals, not copies",
+        "themLinkNut": "＋ Add link",
+        "tim": "Search working links",
+        "timGoiY": "Search file name, type, client...",
+        "moiType": "All types",
+        "moiSource": "All sources",
+        "moiStatus": "All statuses",
+        "locType": "Filter by Type",
+        "locSource": "Filter by Source",
+        "locStatus": "Filter by Status",
+        "sourceInternal": "Internal",
+        "sourceExternal": "External",
+        "statusActive": "Active",
+        "statusClosed": "Closed",
+        "cotTen": "Working link name",
+        "cotKhach": "Client",
+        "cotTrangThai": "Status",
+        "cotThaoTac": "Actions",
+        "chiTiet": "Details",
+        "chiTietTen": "Details of {name}",
+        "taiThem": "Load more",
+        "dangTai": "Loading…",
+        "dangTaiThem": "Loading more…",
+        "khongTaiDuoc": "Couldn't load the links. Try again later.",
+        "khongKhop": "No links match the filters",
+        "khongKhopGoiY": "Change the keyword or filters, or press Clear filters.",
+        "khongKhopGoiYClosed": "{closed} links are hidden — choose All statuses to see {closed} links too.",
+        "chuaCoLinkGoiYThemTatCa": "Press ＋ Add link to save the first working file link.",
+        "chuaCoLinkGoiYTatCa": "There are no working file links you can view yet."
       },
       "tree": {
         "boLoc": "Filters",
@@ -14519,7 +14576,10 @@
         "purple": "Purple",
         "pink": "Pink",
         "red": "Red"
-      }
+      },
+      "khachHang": "Client",
+      "chonKhachHang": "Choose a client",
+      "loiKhachHang": "Choose a client for this link."
     },
     "workingFiles": {
       "tieuDe": "Working File",
@@ -15141,6 +15201,7 @@
     },
     "clientStatus": {
       "PITCHING": "Pitching",
+      "NEGOTIATING": "Negotiating contract",
       "ACTIVE": "Active",
       "PAUSED": "Paused",
       "INACTIVE": "Inactive",
@@ -17053,7 +17114,7 @@
     "thoiDiemKhongHopLe": "Invalid date and time",
     "chiCeoHoacAdminGanNhom": "Only the CEO or an Admin can assign a team to a customer",
     "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team",
-    "trangThaiKhachKhongHopLe": "Invalid customer status — only PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED are accepted",
+    "trangThaiKhachKhongHopLe": "Invalid customer status — only PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED are accepted",
     "nhapLyDoHuyKhiChuyenKhach": "Enter a reason when moving the customer to Cancelled",
     "lyDoHuyToiDa": "Cancellation reason can be at most 500 characters",
     "lyDoHuyKhongHopLe": "Invalid cancellation reason",
@@ -17321,6 +17382,7 @@
     "workingLinkTaiChinhChiXem": "Finance can only view working links, not add them",
     "workingLinkKhongDuocSua": "Only the person who added it, the client's PIC, the CEO or a Commercial Manager can edit this link",
     "workingLinkKhongDuocXoa": "Only the person who added it, the CEO or a system admin can delete this link",
+    "workingLinkDaCo": "This link already exists for this client",
     "workingLinkOCanNhap": "{column}: required",
     "workingLinkOCanChonMot": "{column}: pick an option",
     "workingLinkOCanChonNhieu": "{column}: pick at least 1 option",

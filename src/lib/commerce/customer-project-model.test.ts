@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildCustomerProjectMap,
   isProjectMismatch,
+  mergeCustomerProjects,
   isProjectOfCustomer,
   projectAfterCustomerChange,
   projectOptionsForCustomer,
@@ -52,4 +53,21 @@ test("isProjectMismatch: chỉ khi có cả khách lẫn dự án mà không g�
   assert.equal(isProjectMismatch(map, "adiva", "prj002"), false);
   assert.equal(isProjectMismatch(map, null, "prj000"), false);
   assert.equal(isProjectMismatch(map, "adiva", null), false);
+});
+
+test("OGS-356 mergeCustomerProjects: gộp liên kết khách–dự án + phụ lục, bỏ trùng, bỏ dòng chưa cấp PRJ, giữ thứ tự", () => {
+  const merged = mergeCustomerProjects(
+    [
+      { customerId: "c1", projectId: "p1" },
+      { customerId: "c2", projectId: "p3" },
+    ],
+    [
+      { customerId: "c1", projectId: "p2" },
+      { customerId: "c1", projectId: "p1" },
+      { customerId: "c3", projectId: null },
+    ],
+    [{ customerId: "c1", projectId: "p2" }],
+  );
+  assert.deepEqual(merged, { c1: ["p1", "p2"], c2: ["p3"] });
+  assert.deepEqual(mergeCustomerProjects(), {});
 });

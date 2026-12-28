@@ -148,3 +148,25 @@ test("OGS-373: mục xem trước ngôn ngữ chỉ liệt kê đúng dòng câu
     assert.match(c.proposalSql, /'vi'::text AS "new"/);
   }
 });
+
+test("OGS-359: mục xem trước chỉ liệt kê đúng cột URL / Created time câu UPDATE sẽ ẩn, chỉ đọc, không áp bằng lệnh", async () => {
+  const { OGS359_CONVERSIONS, OGS359_SQL_FILE, OGS359_UPDATE } = await import("./data-fix-ogs359");
+  const code = readFileSync(path.join(process.cwd(), OGS359_SQL_FILE), "utf8").replace(/^--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // File chỉ có đúng 1 câu UPDATE cấu hình cột, không đổi cấu trúc bảng, không tự mở / đóng transaction, không đụng Working File.
+  assert.equal(norm(code), norm(OGS359_UPDATE));
+  assert.doesNotMatch(code, /\b(ALTER|DROP|CREATE|DELETE|BEGIN|COMMIT)\b/i);
+  assert.doesNotMatch(code, /office_working_file/);
+  assert.equal(OGS359_CONVERSIONS.length, 1);
+  for (const c of OGS359_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === OGS359_SQL_FILE);
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    assert.equal(previewOnlyConversionOf("customer_working_link_column", "hidden"), c);
+    assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+    // Cùng điều kiện với câu UPDATE.
+    assert.match(c.proposalSql, /WHERE c\."key" IN \('url', 'created_time'\) AND c\."hidden" = false/);
+    assert.match(OGS359_UPDATE, /WHERE "key" IN \('url', 'created_time'\) AND "hidden" = false;$/);
+    assert.match(c.proposalSql, /'true'::text AS "new"/);
+  }
+});

@@ -82,10 +82,11 @@ test("AC1 / AC2: /hr — tab Working File chỉ khi có quyền; trang /hr/files
   before(page, 'if (!data) redirect(deniedRedirectHref(MY_WORK_HREF, "hr"));', "<WorkingFilesTab", "HrFilesPage");
 });
 
-test("AC5: tab Working link của Khách hàng dùng chung bảng nhưng vẫn gọi đúng action cũ của khách", () => {
+test("AC5: tab Working link của Khách hàng vẫn gọi đúng action cũ của khách; Working File giữ bảng chung", () => {
   const src = read("src/components/clients/clients-links-tab.tsx");
   for (const fn of [
-    "createCustomerWorkingLink(spaceId, customerId, draft)",
+    // OGS-359: Tất cả khách → khách chọn ở ô Khách hàng của hộp Thêm.
+    "createCustomerWorkingLink(spaceId, customerId ?? picked ?? \"\", draft)",
     "updateCustomerWorkingLink(spaceId, linkId, draft)",
     "setCustomerWorkingLinkStatus(spaceId, linkId, status)",
     "deleteCustomerWorkingLink(spaceId, linkId)",
@@ -97,8 +98,9 @@ test("AC5: tab Working link của Khách hàng dùng chung bảng nhưng vẫn g
   ]) {
     assert.ok(src.includes(fn), fn);
   }
-  assert.match(src, /note: t\("ghiChuInternal"\)/);
-  assert.match(src, /<WorkingLinkBoard data=\{data\} api=\{api\} columnApi=\{columnApi\} copy=\{copy\} \/>/);
-  // Working File dùng đúng bảng chung đó, không có bản sao riêng.
+  // OGS-359: Client Studio Tab 3 dựng bảng riêng theo mockup nhưng dùng lại hộp Thêm / Sửa / Chi tiết / Sửa cột của bảng chung.
+  assert.match(src, /import \{ LinkDetailDialog, LinkFormDialog, type WorkingLinkBoardCopy, type WorkingLinkRowApi \} from "@\/components\/working-links\/working-link-board";/);
+  assert.match(src, /listCustomerWorkingLinks\(spaceId, \{ customerId, query: q,/);
+  // Working File vẫn dùng đúng bảng chung (không bật phần mới của Client Studio), không có bản sao riêng.
   assert.match(read("src/components/working-files/working-files-tab.tsx"), /<WorkingLinkBoard data=\{data\} api=\{api\} columnApi=\{columnApi\} copy=\{copy\} \/>/);
 });

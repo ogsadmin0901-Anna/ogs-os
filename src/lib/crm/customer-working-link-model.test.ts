@@ -12,15 +12,19 @@ import {
   emptyWorkingLinkDraft,
   filterColumns,
   filterWorkingLinks,
+  hasDuplicateWorkingLinkUrl,
   isClosedRow,
   isHttpUrl,
   isWorkingLinkFiltered,
   nextWorkingLinkStatus,
+  normalizeWorkingLinkUrl,
   parseWorkingLinkInput,
   readCell,
   rowCell,
   workingLinkErrors,
   workingLinkVisibleWhere,
+  workingLinkVisibleWhereAnyCustomer,
+  WORKING_LINK_MSG,
   type WorkingLinkActor,
   type WorkingLinkFacts,
   type WorkingLinkRow,
@@ -64,12 +68,21 @@ test("thêm dòng: ai xem được khách, trừ Finance", () => {
   assert.equal(canAddWorkingLink(finance), false);
 });
 
-test("sửa / đổi trạng thái: người thêm, PIC, CEO, Manager — và phải xem được dòng", () => {
-  for (const a of [creator, pic, ceo, manager]) assert.equal(canEditWorkingLink(a, OWNER, external), true, a.userId);
-  for (const a of [staff, finance, admin]) assert.equal(canEditWorkingLink(a, OWNER, external), false, a.userId);
+test("sửa / đổi trạng thái: người thêm, CEO, Manager — và phải xem được dòng (OGS-356: Staff / PIC không sửa link người khác)", () => {
+  for (const a of [creator, ceo, manager]) assert.equal(canEditWorkingLink(a, OWNER, external), true, a.userId);
+  for (const a of [pic, staff, finance, admin]) assert.equal(canEditWorkingLink(a, OWNER, external), false, a.userId);
   // Manager không thấy dòng Internal → không sửa được.
   assert.equal(canEditWorkingLink(manager, OWNER, internal), false);
-  for (const a of [creator, pic, ceo]) assert.equal(canEditWorkingLink(a, OWNER, internal), true, a.userId);
+  for (const a of [creator, ceo]) assert.equal(canEditWorkingLink(a, OWNER, internal), true, a.userId);
+  assert.equal(canEditWorkingLink(pic, OWNER, internal), false);
+  // Tài chính chỉ xem: kể cả link mình thêm / mình là PIC.
+  assert.equal(canEditWorkingLink({ ...finance, userId: "u-add" }, OWNER, external), false);
+});
+
+test("OGS-356: Tài chính không thấy dòng Internal kể cả khi là PIC", () => {
+  const finPic = { ...finance, userId: "u-pic" };
+  assert.equal(canSeeWorkingLink(finPic, OWNER, internal), false);
+  assert.deepEqual(workingLinkVisibleWhere(finPic, OWNER), { OR: [{ internal: false }, { createdById: "u-pic" }] });
 });
 
 test("AC5: xoá: người thêm, CEO, Admin — dòng Internal Admin chỉ xoá khi cũng là CEO / PIC / người thêm", () => {
@@ -235,4 +248,49 @@ test("thứ tự: mới thêm trước", () => {
   const a = { createdAt: "2026-12-20T00:00:00.000Z", name: "B" };
   const b = { createdAt: "2026-12-26T00:00:00.000Z", name: "A" };
   assert.deepEqual([a, b].sort(compareWorkingLinks), [b, a]);
+});
+
+// ---------- OGS-359 — chặn trùng URL + chế độ Tất cả khách ----------
+
+test("OGS-359 AC4: so trùng URL — bỏ khoảng trắng 2 đầu, tên miền không phân biệt hoa thường, bỏ / cuối", () => {
+  assert.equal(normalizeWorkingLinkUrl("https://A.com/x"), "https://a.com/x");
+  assert.equal(normalizeWorkingLinkUrl("  https://a.com/x/ "), "https://a.com/x");
+  assert.equal(normalizeWorkingLinkUrl("HTTPS://Docs.Google.com/d/AbC//"), "https://docs.google.com/d/AbC");
+  assert.equal(normalizeWorkingLinkUrl("https://a.com"), "https://a.com");
+  assert.equal(normalizeWorkingLinkUrl("https://a.com/"), "https://a.com");
+  assert.equal(hasDuplicateWorkingLinkUrl("https://a.com/x/", ["https://A.com/x"]), true);
+  assert.equal(hasDuplicateWorkingLinkUrl(" https://A.COM/x ", ["https://other.com", "https://a.com/x/"]), true);
+  // Đường dẫn / tham số giữ hoa thường (link Drive phân biệt hoa thường), http ≠ https.
+  assert.equal(hasDuplicateWorkingLinkUrl("https://a.com/X", ["https://a.com/x"]), false);
+  assert.equal(hasDuplicateWorkingLinkUrl("http://a.com/x", ["https://a.com/x"]), false);
+  assert.equal(hasDuplicateWorkingLinkUrl("https://a.com/x?id=1", ["https://a.com/x?id=2"]), false);
+  assert.equal(hasDuplicateWorkingLinkUrl("https://a.com/x", []), false);
+  // Câu báo không nêu tên dòng đã có (không lộ dòng Internal).
+  assert.equal(WORKING_LINK_MSG.duplicate, "Link này đã có ở khách này");
+});
+
+/** Chạy điều kiện Prisma của workingLinkVisibleWhereAnyCustomer trên 1 dòng (chỉ các dạng hàm đó trả). */
+function evalWhere(where: Record<string, unknown>, link: WorkingLinkFacts & { ownerId: string | null }): boolean {
+  if (Object.keys(where).length === 0) return true;
+  if ("OR" in where) return (where.OR as Record<string, unknown>[]).some((w) => evalWhere(w, link));
+  if ("internal" in where) return link.internal === where.internal;
+  if ("createdById" in where) return link.createdById === where.createdById;
+  if ("customer" in where) return link.ownerId === (where.customer as { ownerId: string }).ownerId;
+  throw new Error(`điều kiện lạ: ${JSON.stringify(where)}`);
+}
+
+test("OGS-359 AC3: Tất cả khách — điều kiện truy vấn cắt dòng Internal đúng như canSeeWorkingLink, theo PIC của TỪNG khách", () => {
+  const actors = [ceo, pic, creator, staff, manager, finance, admin, { ...finance, userId: "u-pic" }, { ...ceo, isFinance: true }];
+  for (const a of actors) {
+    const where = workingLinkVisibleWhereAnyCustomer(a) as Record<string, unknown>;
+    for (const ownerId of [OWNER, "u-other", null, a.userId]) {
+      for (const facts of [internal, external, { internal: true, createdById: a.userId }, { internal: true, createdById: null }]) {
+        assert.equal(evalWhere(where, { ...facts, ownerId }), canSeeWorkingLink(a, ownerId, facts), `${a.userId} · PIC ${ownerId} · ${JSON.stringify(facts)}`);
+      }
+    }
+  }
+  // PIC thấy Internal của khách mình, không thấy Internal của khách khác (trừ dòng mình thêm); Tài chính không thấy Internal.
+  assert.equal(canSeeWorkingLink(pic, "u-other", internal), false);
+  assert.deepEqual(workingLinkVisibleWhereAnyCustomer(finance), { internal: false });
+  assert.deepEqual(workingLinkVisibleWhereAnyCustomer(ceo), {});
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Columns3, Copy, ExternalLink, Eye, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { OverflowMenu, type OverflowMenuItem } from "@/components/os/overflow-me
 import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { ClientsCard, ClientsTable, type ClientsColumn } from "@/components/clients/clients-ui";
+import { Field } from "@/components/clients/clients-form-ui";
 import { CellInput, CellView, LinkKindIcon, OptionChip, StatusDot } from "@/components/working-links/working-link-cells";
 import {
   ColumnEditorDialog,
@@ -64,7 +65,8 @@ const ALL = "all";
 
 /** Action thao tác DÒNG của 1 bảng (đã gắn sẵn khách / khu). */
 export interface WorkingLinkRowApi {
-  create: (draft: WorkingLinkDraft) => Promise<unknown>;
+  /** `customerId`: khách chọn ở ô Khách hàng của hộp Thêm (Client Studio · Tất cả khách — OGS-359); bảng khác bỏ qua. */
+  create: (draft: WorkingLinkDraft, customerId?: string) => Promise<unknown>;
   update: (linkId: string, draft: WorkingLinkDraft) => Promise<void>;
   setStatus: (linkId: string, status: "active" | "closed") => Promise<void>;
   remove: (linkId: string) => Promise<void>;
@@ -106,11 +108,17 @@ export function WorkingLinkBoard({
   api,
   columnApi,
   copy,
+  addRequest = 0,
+  showAddButton = true,
 }: {
   data: WorkingLinkBoardData;
   api: WorkingLinkRowApi;
   columnApi: WorkingLinkColumnApi;
   copy: WorkingLinkBoardCopy;
+  /** OGS-356: số lần nút "Thêm" ở ngoài bảng (nút chính Client Studio) được bấm — mỗi lần tăng mở hộp Thêm (khi người xem thêm được). */
+  addRequest?: number;
+  /** Nút "Thêm" trong bảng (tắt khi đã có nút ở ngoài). */
+  showAddButton?: boolean;
 }) {
   const t = useTranslations("components.workingLinks");
   const router = useRouter();
@@ -126,7 +134,11 @@ export function WorkingLinkBoard({
   const activeOpt = optionByKey(statusCol, "active");
   const closedOpt = optionByKey(statusCol, "closed");
 
-  const addButton = data.canAdd ? (
+  useEffect(() => {
+    if (addRequest > 0 && data.canAdd) setDialog({ kind: "add" });
+  }, [addRequest, data.canAdd]);
+
+  const addButton = data.canAdd && showAddButton ? (
     <button type="button" onClick={() => setDialog({ kind: "add" })} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}>
       <Plus size={14} aria-hidden />
       {t("them")}
@@ -428,13 +440,18 @@ function LinkMenu({
   return <OverflowMenu items={items} label={t("thaoTacLink", { name: row.name })} triggerClassName="border-transparent bg-transparent hover:border-os-line" />;
 }
 
-/** Tấm "Xem chi tiết" chỉ đọc (OGS-285): các cột đang hiện theo tuỳ chỉnh cột (tên cột mới nhất), URL hiện đủ chuỗi. */
-function LinkDetailDialog({
+/**
+ * Tấm "Xem chi tiết" chỉ đọc (OGS-285): các cột đang hiện theo tuỳ chỉnh cột (tên cột mới nhất), URL hiện đủ chuỗi. OGS-359 (Client Studio,
+ * tuỳ chọn — Working File không truyền): `extra` = dòng thêm đầu tấm (Khách), `actions` = nút Sửa / Đóng / Xoá ở chân tấm.
+ */
+export function LinkDetailDialog({
   row,
   columns,
   people,
   onCopy,
   onClose,
+  extra,
+  actions,
 }: {
   row: WorkingLinkRow;
   /** Cột đang hiện, đúng thứ tự. */
@@ -442,6 +459,8 @@ function LinkDetailDialog({
   people: ReadonlyMap<string, string>;
   onCopy: () => void;
   onClose: () => void;
+  extra?: readonly { key: string; label: string; value: ReactNode }[];
+  actions?: ReactNode;
 }) {
   const t = useTranslations("components.workingLinks");
   const fields = columns.filter((c) => c.key !== "name");
@@ -455,10 +474,16 @@ function LinkDetailDialog({
             <span className="min-w-0 break-words">{row.name}</span>
           </DialogTitle>
         </DialogHeader>
-        {fields.length === 0 ? (
+        {fields.length === 0 && !extra?.length ? (
           <p className="text-[13px] text-os-muted">{t("chiTietTrong")}</p>
         ) : (
           <dl className="space-y-2.5 text-[13px]" data-working-link-detail>
+            {extra?.map((f) => (
+              <div key={f.key} className="grid grid-cols-[minmax(88px,32%)_1fr] items-start gap-3">
+                <dt className="break-words text-os-muted">{f.label}</dt>
+                <dd className="min-w-0 break-words text-os-ink">{f.value}</dd>
+              </div>
+            ))}
             {fields.map((c) => (
               <div key={c.id} className="grid grid-cols-[minmax(88px,32%)_1fr] items-start gap-3">
                 <dt className="break-words text-os-muted">{c.name}</dt>
@@ -469,7 +494,8 @@ function LinkDetailDialog({
             ))}
           </dl>
         )}
-        <DialogFooter>
+        <DialogFooter className={actions ? "flex-wrap gap-2" : undefined}>
+          {actions}
           <button type="button" onClick={onCopy} className={BUTTON_GHOST}>
             <Copy size={14} aria-hidden />
             {t("copyLink")}
@@ -486,13 +512,19 @@ function LinkDetailDialog({
   );
 }
 
-function LinkFormDialog({
+/**
+ * Hộp Thêm / Sửa link. OGS-359 (Client Studio, tuỳ chọn — Working File không truyền): `customers` = ô "Khách hàng" bắt buộc của hộp Thêm ở
+ * chế độ Tất cả khách (chỉ khách được thêm link); `onSaved` = nạp lại bảng thay cho router.refresh.
+ */
+export function LinkFormDialog({
   api,
   copy,
   columns,
   people,
   row,
   onClose,
+  customers,
+  onSaved,
 }: {
   api: WorkingLinkRowApi;
   copy: WorkingLinkBoardCopy;
@@ -500,29 +532,37 @@ function LinkFormDialog({
   people: readonly { id: string; name: string }[];
   row: WorkingLinkRow | null;
   onClose: () => void;
+  customers?: readonly { id: string; name: string; code: string | null }[];
+  onSaved?: () => void;
 }) {
   const t = useTranslations("components.workingLinks");
   const router = useRouter();
   const [draft, setDraft] = useState<WorkingLinkDraft>(() => (row ? draftFromRow(columns, row) : emptyWorkingLinkDraft(columns)));
   const [errors, setErrors] = useState<Record<string, WorkingLinkCellError>>({});
+  const [customerId, setCustomerId] = useState("");
+  const [customerError, setCustomerError] = useState(false);
   const [pending, start] = useTransition();
   const fields = editableColumns(columns);
   const nameCol = columnByKey(columns, "name");
   const nameOf = () => (nameCol && typeof draft[nameCol.id] === "string" ? String(draft[nameCol.id]).trim() : "");
+  const pickCustomer = !row && !!customers;
 
   function submit() {
     const found = workingLinkErrors(columns, draft);
-    if (Object.keys(found).length > 0) {
+    const noCustomer = pickCustomer && !customers.some((c) => c.id === customerId);
+    if (Object.keys(found).length > 0 || noCustomer) {
       setErrors(found);
+      setCustomerError(noCustomer);
       return;
     }
     start(async () => {
       try {
         if (row) await api.update(row.id, draft);
-        else await api.create(draft);
+        else await api.create(draft, pickCustomer ? customerId : undefined);
         toast.success(row ? t("daLuu", { name: nameOf() }) : t("daThem", { name: nameOf() }));
         onClose();
-        router.refresh();
+        if (onSaved) onSaved();
+        else router.refresh();
       } catch (err) {
         // Giữ nguyên hộp thoại + dữ liệu đã nhập để sửa rồi lưu lại.
         toast.error(actionErrorMessage(err, t("khongLuuDuoc")));
@@ -545,6 +585,25 @@ function LinkFormDialog({
           className="space-y-4"
         >
           <div className="grid gap-3">
+            {pickCustomer && (
+              <Field label={t("khachHang")} required error={customerError ? t("loiKhachHang") : null}>
+                {(id) => (
+                  <CustomSelect
+                    id={id}
+                    value={customerId}
+                    alwaysSearchable
+                    onChange={(v) => {
+                      setCustomerId(v);
+                      setCustomerError(false);
+                    }}
+                    options={[
+                      { value: "", label: t("chonKhachHang") },
+                      ...customers.map((c) => ({ value: c.id, label: c.code ? `${c.name} · ${c.code}` : c.name, keywords: c.code ?? undefined })),
+                    ]}
+                  />
+                )}
+              </Field>
+            )}
             {fields.map((c) => (
               <CellInput
                 key={c.id}

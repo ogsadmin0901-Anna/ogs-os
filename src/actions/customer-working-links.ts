@@ -8,7 +8,15 @@ import { assertSpaceAccess } from "@/lib/authz";
 import { db } from "@/lib/db";
 import { isId } from "@/lib/ids";
 import { CUSTOMER_NOT_FOUND, loadCustomerAccess } from "@/lib/crm/customer-access";
-import { loadWorkingLinkActor, loadWorkingLinkColumns, readValues } from "@/lib/crm/customer-working-link-server";
+import { loadWorkingLinkActor, loadWorkingLinkColumns, loadWorkingLinkStudio, readValues } from "@/lib/crm/customer-working-link-server";
+import { loadClientRows, loadClientsViewer } from "@/lib/crm/clients-screen-server";
+import { SPACE_FORBIDDEN } from "@/lib/space-decision";
+import {
+  clampStudioTake,
+  parseStudioCursor,
+  parseStudioQuery,
+  type WorkingLinkStudioPage,
+} from "@/lib/crm/customer-working-link-studio-model";
 import { columnByKey, optionByKey, type WorkingLinkColumn } from "@/lib/crm/customer-working-link-column-model";
 import {
   WORKING_LINK_MSG,
@@ -16,7 +24,9 @@ import {
   canDeleteWorkingLink,
   canEditWorkingLink,
   canSeeWorkingLink,
+  hasDuplicateWorkingLinkUrl,
   isStatusKey,
+  normalizeWorkingLinkUrl,
   parseWorkingLinkInput,
   type WorkingLinkDraft,
   type WorkingLinkInput,
@@ -28,6 +38,8 @@ import {
 //  - Dòng người gọi không xem được (Internal của người khác, mà người gọi không phải CEO / PIC) = như không tồn tại: sửa / đổi trạng thái /
 //    xoá đều trả cùng câu "không tìm thấy", không lộ dòng có thật.
 //  - Cờ `internal` tính lại từ ô Source mỗi lần lưu (đổi Source sang Internal → người không còn quyền sẽ không thấy dòng nữa).
+//  - OGS-359: chặn URL trùng trong cùng khách (so theo normalizeWorkingLinkUrl, tính cả dòng Closed / Internal người gọi không thấy) khi Thêm
+//    và khi Sửa đổi URL. Không có ràng buộc trong DB: dữ liệu cũ đang trùng giữ nguyên; 2 người thêm cùng lúc có thể lọt trùng (chấp nhận).
 
 type Session = Awaited<ReturnType<typeof requireAuth>>;
 
@@ -71,6 +83,15 @@ async function keepRealPeople(columns: readonly WorkingLinkColumn[], values: Wor
 
 const revalidate = (sid: string) => revalidatePath(`/spaces/${sid}/customers`);
 
+/** URL đã có ở dòng khác của cùng khách (kể cả Closed, Internal) → chặn, câu báo không nêu tên dòng đã có. */
+async function assertUrlNotDuplicate(customerId: string, url: string, exceptLinkId: string | null): Promise<void> {
+  const others = await db.customerWorkingLink.findMany({
+    where: { customerId, ...(exceptLinkId ? { id: { not: exceptLinkId } } : {}) },
+    select: { url: true },
+  });
+  if (hasDuplicateWorkingLinkUrl(url, others.map((o) => o.url))) throw new ActionError(WORKING_LINK_MSG.duplicate);
+}
+
 /** Thêm 1 dòng: Status Active (nếu form không chọn), ghi người thêm = người gọi, ngày thêm = lúc lưu. */
 export async function createCustomerWorkingLink(spaceId: string, customerId: string, draft: WorkingLinkDraft): Promise<{ id: string }> {
   const session = await requireAuth();
@@ -80,6 +101,7 @@ export async function createCustomerWorkingLink(spaceId: string, customerId: str
   const columns = await loadWorkingLinkColumns();
   const parsed = parseWorkingLinkInput(columns, draft);
   if ("error" in parsed) throw new ActionError(parsed.error);
+  await assertUrlNotDuplicate(customer.id, parsed.value.url, null);
   const values = await keepRealPeople(columns, parsed.value.values);
   const created = await db.customerWorkingLink.create({
     data: {
@@ -104,6 +126,8 @@ export async function updateCustomerWorkingLink(spaceId: string, linkId: string,
   const columns = await loadWorkingLinkColumns();
   const parsed = parseWorkingLinkInput(columns, draft, { name: link.name, url: link.url, values: readValues(link.values) });
   if ("error" in parsed) throw new ActionError(parsed.error);
+  // Chỉ kiểm khi đổi URL: dòng cũ đang trùng vẫn sửa được các ô khác.
+  if (normalizeWorkingLinkUrl(parsed.value.url) !== normalizeWorkingLinkUrl(link.url)) await assertUrlNotDuplicate(link.customerId, parsed.value.url, link.id);
   const values = await keepRealPeople(columns, parsed.value.values);
   await db.customerWorkingLink.update({
     where: { id: link.id },
@@ -134,4 +158,28 @@ export async function deleteCustomerWorkingLink(spaceId: string, linkId: string)
   if (!canDeleteWorkingLink(actor, customer.ownerId, link)) throw new ActionError(WORKING_LINK_MSG.deleteDenied);
   await db.customerWorkingLink.delete({ where: { id: link.id } });
   revalidate(sid);
+}
+
+/**
+ * OGS-359 — đọc 1 trang bảng Working link của Client Studio (đổi ô tìm / lọc, "Tải thêm", nạp lại sau khi sửa). customerId null = Tất cả
+ * khách người xem thấy. Quyền như mở trang: vai vào được màn Khách hàng + thành viên space; khách ngoài phạm vi → "không tồn tại".
+ */
+export async function listCustomerWorkingLinks(
+  spaceId: string,
+  input: { customerId: string | null; query: unknown; cursor?: string | null; take?: number },
+): Promise<WorkingLinkStudioPage> {
+  const session = await requireAuth();
+  if (!(await loadClientsViewer(session)).canEnter) throw new ActionError(SPACE_FORBIDDEN);
+  const customerId = input?.customerId ?? null;
+  if (customerId !== null && (typeof customerId !== "string" || !isId(customerId))) throw new ActionError(CUSTOMER_NOT_FOUND);
+  const rows = await loadClientRows(session, spaceId);
+  const cursor = parseStudioCursor(input?.cursor) ? (input.cursor as string) : null;
+  const page = await loadWorkingLinkStudio(session, spaceId, rows, {
+    customerId,
+    query: parseStudioQuery(input?.query),
+    cursor,
+    take: clampStudioTake(input?.take),
+  });
+  if (!page) throw new ActionError(CUSTOMER_NOT_FOUND);
+  return page;
 }

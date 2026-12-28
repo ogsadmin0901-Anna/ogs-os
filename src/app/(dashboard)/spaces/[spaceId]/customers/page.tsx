@@ -1,27 +1,40 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { forbidden, redirect, unstable_rethrow } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
+import { ActionError } from "@/lib/action-error";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { canDeleteClients } from "@/lib/crm/client-delete-server";
 import { loadClientListRows, loadClientRows, loadClientsFormLookups, loadClientsOverview, loadClientsStatusBoard, loadClientsViewer } from "@/lib/crm/clients-screen-server";
 import {
+  CLIENTS_TABS,
+  ALL_SERVICES,
+  canonicalClientsSearch,
+  clientsBase,
+  clientsMainAction,
   clientsTabHref,
-  hiddenTabRequested,
   parseClientParam,
+  parseClientSection,
+  parseClientsListView,
+  parseWorkService,
   resolveClientsTab,
-  visibleClientsTabs,
+  selectedInScope,
+  type ClientRow,
+  type ClientSection,
+  type ClientsListView,
   type ClientsTab,
   type ClientsViewer,
+  type WorkServiceView,
 } from "@/lib/crm/clients-screen-model";
 import { loadClientInfo } from "@/lib/crm/clients-info-server";
-import { loadCustomerWorkingLinks } from "@/lib/crm/customer-working-link-server";
-import { pickInfoCustomer } from "@/lib/crm/clients-info-model";
+import { loadWorkingLinkStudio } from "@/lib/crm/customer-working-link-server";
+import { DEFAULT_STUDIO_QUERY, STUDIO_PAGE_SIZE, type WorkingLinkStudioData } from "@/lib/crm/customer-working-link-studio-model";
 import { loadClientsWorkTree } from "@/lib/crm/clients-work-tree-server";
 import { monthRange } from "@/lib/crm/clients-work-tree-model";
-import { parseGrowthSourceParam, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { vnToday } from "@/lib/calendar-time";
-import { ClientsMainTabs } from "@/components/clients/clients-nav";
+import { ClientsScopeBar, ClientsStudioHeader, ClientsStudioTabs, ClientsTabBody, ClientsTabsBar } from "@/components/clients/clients-nav";
 import { ClientsListTab } from "@/components/clients/clients-list-tab";
 import { ClientsOverviewTab } from "@/components/clients/clients-overview-tab";
 import { ClientsInfoTab } from "@/components/clients/clients-info-tab";
@@ -29,143 +42,255 @@ import { ClientsLinksTab } from "@/components/clients/clients-links-tab";
 import { ClientsCatalogTab } from "@/components/clients/clients-catalog-tab";
 import { ClientsCommerceTab } from "@/components/clients/clients-commerce-tab";
 import { ClientsStatusTab } from "@/components/clients/clients-status-tab";
-import { ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
+import { ScreenEmpty, ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
 
-// Màn "Khách hàng" theo Mockup V6.3 (OGS-247 — thay danh sách khách kiểu CRM cũ): menu Khách hàng mở thẳng đây (space Clients). Không breadcrumb,
-// không thanh tab cũ của space (ẩn ở space-tab-nav / breadcrumb theo isClientsScreenPath). Tiêu đề "Khách hàng" do khung chung in (OGS-231).
-// 6 tab trên URL (?tab=): Danh sách (mặc định) · Tình trạng (OGS-292: bảng khách theo Trạng thái hồ sơ, chỉ xem — trang /pipeline vẫn là
-// bảng thương vụ) · Tổng quan · Thông tin & Đầu mối · Danh mục việc · Vận hành
-// thương mại; OGS-271 thêm Working link cạnh Thông tin & Đầu mối. Khách đang chọn ?customer= dùng chung cho Tổng quan · Thông tin & Đầu mối ·
-// Working link · Danh mục việc. Quyền theo vai (máy chủ, mỗi lượt):
-// clients-screen-model.ts — Finance mở thẳng tab Vận hành thương mại → Tổng quan, HTML không có nội dung tab đó; People → Không có quyền.
-// Tab Vận hành thương mại có tab con theo nguồn tăng trưởng (?source=). OGS-322: nút Xoá khách / nhãn chỉ CEO V6.3 (canDeleteClients). Link cũ hồ sơ khách /customers/<id> chuyển về đây ([customerId]/page.tsx).
+// OGS-356 — Client Studio V3 (khung US0): màn "Khách hàng" còn 4 tab — Danh sách (?tab=list, Kanban: &view=kanban) · Client 360 (?tab=client,
+// khối Thông tin: &section=info) · Working link (?tab=links) · Công việc (?tab=work; Vận hành thương mại: &service=all|<nguồn>). Phần đầu màn,
+// ô "Phạm vi khách hàng" (?customer= dùng chung 4 tab) và thanh tab: clients-nav.tsx. Thân tab tạm dùng nội dung tab cũ tới US1–US4.
+// Máy chủ, mỗi lượt:
+//  1. Vai không vào được (Nhân sự / không nhóm) → 403 (forbidden). API của màn: clients-route.ts cùng luật.
+//  2. Link cũ (7 tab OGS-247: status / overview / info / catalog / commerce&source=, tab lạ) → chuyển hướng sang tab mới, giữ tham số khác.
+//  3. Ô chọn khách chỉ gồm khách trong phạm vi (loadClientRows — customerViewWhere); ?customer= ngoài phạm vi / không tồn tại → ô về "Tất cả",
+//     Client 360 / Working link / Công việc hiện "Không có quyền" (không lộ tên / số). Không tự chọn khách đầu tiên.
+//  4. Nút chính theo tab + vai (clientsMainAction); tab Công việc chỉ đọc việc thuộc khối việc của vai (viewer.workAreas).
+// Không breadcrumb, không thanh tab cũ của space (isClientsScreenPath); khung không in tiêu đề trang (isClientsStudioPath — trang tự in theo mockup).
+// OGS-322: nút Xoá khách / nhãn chỉ CEO V6.3 (canDeleteClients). Link cũ hồ sơ khách /customers/<id> chuyển về đây ([customerId]/page.tsx).
 
 type Params = Promise<{ spaceId: string }>;
-type SearchParams = Promise<{ tab?: string | string[]; customer?: string | string[]; source?: string | string[] }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function CustomersPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const [{ spaceId }, sp, session] = await Promise.all([params, searchParams, requireAuth()]);
   const viewer = await loadClientsViewer(session);
-  if (viewer.kind === "none") forbidden();
-  const visible = visibleClientsTabs(viewer);
-  const customerId = parseClientParam(sp.customer);
-  // Finance mở thẳng tab Vận hành thương mại → về tab Tổng quan (đổi cả URL; HTML không có nội dung tab đó).
-  if (hiddenTabRequested(sp.tab, visible)) redirect(clientsTabHref(spaceId, "overview", customerId));
-  const tab = resolveClientsTab(sp.tab, visible);
-  const source = tab === "commerce" ? parseGrowthSourceParam(sp.source) : null;
-  const tabs = visible.map((key) => ({ key, href: clientsTabHref(spaceId, key, customerId) }));
+  if (!viewer.canEnter) forbidden();
+  const canonical = canonicalClientsSearch(sp);
+  if (canonical !== null) redirect(`${clientsBase(spaceId)}${canonical}`);
+
+  const tab = resolveClientsTab(sp.tab);
+  const requested = parseClientParam(sp.customer);
+  let rows: ClientRow[];
+  try {
+    rows = await loadClientRows(session, spaceId);
+  } catch (err) {
+    unstable_rethrow(err);
+    // Không phải thành viên space Clients → Không có quyền; lỗi khác → khung lỗi có nút Thử lại.
+    if (err instanceof ActionError) forbidden();
+    return <ScreenErrorRefresh />;
+  }
+  const selected = selectedInScope(rows, requested);
+  const selectedId = selected?.id ?? null;
+  const listView = parseClientsListView(sp.view);
+  const section = parseClientSection(sp.section);
+  const work = parseWorkService(sp.service);
+  const tabs = CLIENTS_TABS.map((key) => ({ key, href: clientsTabHref(spaceId, key, selectedId) }));
+  const bodyKey = [tab, requested ?? "", listView, section, work.kind === "commerce" ? (work.source ?? ALL_SERVICES) : ""].join(":");
 
   return (
-    <div className="min-w-0">
-      {/* OGS-256: bỏ dòng tên vai lẻ ("CEO") dưới tiêu đề; OGS-299: bỏ luôn dòng mô tả dưới tiêu đề — mọi khổ màn. */}
-      <ClientsMainTabs tabs={tabs} active={tab} />
-      <Suspense key={`${tab}:${customerId ?? ""}:${source ?? ""}`} fallback={<ScreenLoading variant="table" rows={6} />}>
-        <TabBody tab={tab} spaceId={spaceId} session={session} viewer={viewer} customerId={customerId} source={source} />
-      </Suspense>
+    <div className="min-w-0 max-[600px]:pb-4">
+      <ClientsStudioHeader
+        spaceId={spaceId}
+        action={clientsMainAction(tab, viewer, selected !== null)}
+        customerId={selectedId}
+        source={tab === "work" && work.kind === "commerce" ? work.source : null}
+      />
+      <ClientsScopeBar spaceId={spaceId} customers={rows} selected={selected ? { id: selected.id, name: selected.name } : null} />
+      <ClientsStudioTabs tabs={tabs} active={tab} />
+      <ClientsTabBody>
+        <Suspense key={bodyKey} fallback={<ScreenLoading variant="table" rows={6} />}>
+          <TabBody
+            tab={tab}
+            spaceId={spaceId}
+            session={session}
+            viewer={viewer}
+            rows={rows}
+            requested={requested}
+            selected={selected}
+            listView={listView}
+            section={section}
+            work={work}
+          />
+        </Suspense>
+      </ClientsTabBody>
     </div>
   );
 }
 
-async function TabBody({
-  tab,
-  spaceId,
-  session,
-  viewer,
-  customerId,
-  source,
-}: {
+interface BodyProps {
   tab: ClientsTab;
   spaceId: string;
   session: AuthSession;
   viewer: ClientsViewer;
-  customerId: string | null;
-  source: GrowthSource | null;
-}) {
+  /** Khách trong phạm vi người xem. */
+  rows: ClientRow[];
+  /** ?customer= trên URL (có thể ngoài phạm vi). */
+  requested: string | null;
+  /** Khách đang chọn đã kiểm trong phạm vi; null = Tất cả. */
+  selected: ClientRow | null;
+  listView: ClientsListView;
+  section: ClientSection;
+  work: WorkServiceView;
+}
+
+async function TabBody(props: BodyProps) {
+  const { tab, requested, selected } = props;
   try {
-    if (tab === "status") return <ClientsStatusTab spaceId={spaceId} board={await loadClientsStatusBoard(session, spaceId)} />;
-    const rows = await loadClientRows(session, spaceId);
-    if (tab === "list") {
-      const [space, policy, listRows, canDelete] = await Promise.all([
-        db.space.findUnique({ where: { id: spaceId }, select: { key: true } }),
-        loadCustomerPolicy(session, spaceId),
-        loadClientListRows(session, rows),
-        canDeleteClients(session),
-      ]);
-      return (
-        <ClientsListTab
-          spaceId={spaceId}
-          spaceKey={space?.key ?? "CRM"}
-          rows={listRows}
-          viewerKind={viewer.kind}
-          meName={session.user.name ?? ""}
-          canCreate={viewer.canCreate}
-          canExport={policy?.has("customer.export") ?? false}
-          canDelete={canDelete}
-        />
-      );
-    }
-    if (tab === "overview") {
-      const [result, canDelete] = await Promise.all([loadClientsOverview(session, rows, customerId, viewer.canSeeMoney), canDeleteClients(session)]);
-      if (result.kind === "forbidden") return <ScreenForbidden />;
-      return (
-        <ClientsOverviewTab
-          spaceId={spaceId}
-          customers={rows}
-          selected={result.selected}
-          overview={result.overview}
-          canCreate={viewer.canCreate}
-          canDelete={canDelete}
-        />
-      );
-    }
-    if (tab === "info") {
-      // Không có "Tất cả": đang chọn Tất cả → khách đầu tiên trong phạm vi; khách ngoài phạm vi → Không có quyền.
-      const picked = pickInfoCustomer(rows, customerId);
-      if (picked === "forbidden") return <ScreenForbidden />;
-      const [info, lookups] = await Promise.all([
-        picked ? loadClientInfo(session, spaceId, rows, picked) : Promise.resolve(null),
-        viewer.canManage ? loadClientsFormLookups(session, spaceId) : Promise.resolve(null),
-      ]);
-      return <ClientsInfoTab spaceId={spaceId} customers={rows} info={info} canManage={viewer.canManage} people={lookups?.people ?? []} />;
-    }
-    if (tab === "links") {
-      // OGS-271: phải chọn 1 khách mới hiện bảng (không có "Tất cả"); khách ngoài phạm vi / đã xoá → Không có quyền. Dòng Internal cắt ở máy chủ.
-      if (customerId && !rows.some((r) => r.id === customerId)) return <ScreenForbidden />;
-      const data = customerId ? await loadCustomerWorkingLinks(session, spaceId, rows, customerId) : null;
-      if (customerId && !data) return <ScreenForbidden />;
-      return <ClientsLinksTab spaceId={spaceId} customers={rows} data={data} />;
-    }
-    if (tab === "catalog") {
-      if (customerId && !rows.some((r) => r.id === customerId)) return <ScreenForbidden />;
-      const data = await loadClientsWorkTree(session, rows, customerId ? [customerId] : rows.map((r) => r.id));
-      return (
-        <ClientsCatalogTab
-          spaceId={spaceId}
-          customers={rows}
-          customerId={customerId}
-          data={data}
-          today={vnToday()}
-          canCreateTask={viewer.kind !== "finance"}
-        />
-      );
-    }
-    // Vận hành thương mại: chỉ CEO / Manager / Staff (resolveClientsTab đã đưa Finance về Tổng quan) — chặn thêm 1 lớp.
-    if (!viewer.canSeeCommerce) return <ScreenForbidden />;
-    const data = await loadClientsWorkTree(session, rows, rows.map((r) => r.id), { withLive: source === "livestream" });
+    // Mở thẳng URL khách ngoài phạm vi / đã xoá ở tab cần 1 khách: Không có quyền, không lộ tên hay số (spec mục 9).
+    if (tab !== "list" && requested && !selected) return <ScreenForbidden />;
+    if (tab === "list") return await ListBody(props);
+    if (tab === "client") return await ClientBody(props);
+    if (tab === "links") return await LinksBody(props);
+    return await WorkBody(props);
+  } catch (err) {
+    unstable_rethrow(err);
+    return <ScreenErrorRefresh />;
+  }
+}
+
+/** Danh sách: bảng (mặc định) hoặc Kanban theo trạng thái (link cũ ?tab=status). Đang chọn 1 khách → chỉ khách đó. */
+async function ListBody({ spaceId, session, viewer, rows, selected, listView }: BodyProps) {
+  const t = await getTranslations("components.clients.studio");
+  const views = (["table", "kanban"] as const).map((key) => ({
+    key,
+    href: clientsTabHref(spaceId, "list", selected?.id ?? null, { view: key }),
+    label: t(`listView.${key}`),
+  }));
+  const bar = <ClientsTabsBar ariaLabel={t("cheDoXem")} active={listView} tabs={views} small />;
+  if (listView === "kanban") {
+    const board = await loadClientsStatusBoard(session, spaceId, selected?.id ?? null);
     return (
+      <>
+        {bar}
+        <ClientsStatusTab spaceId={spaceId} board={board} />
+      </>
+    );
+  }
+  const scoped = selected ? [selected] : rows;
+  const [space, policy, listRows, canDelete] = await Promise.all([
+    db.space.findUnique({ where: { id: spaceId }, select: { key: true } }),
+    loadCustomerPolicy(session, spaceId),
+    loadClientListRows(session, scoped),
+    canDeleteClients(session),
+  ]);
+  return (
+    <>
+      {bar}
+      <ClientsListTab
+        spaceId={spaceId}
+        spaceKey={space?.key ?? "CRM"}
+        rows={listRows}
+        viewerKind={viewer.kind}
+        meName={session.user.name ?? ""}
+        scopeName={selected?.name ?? null}
+        canCreate={viewer.can.createClient}
+        canExport={policy?.has("customer.export") ?? false}
+        canDelete={canDelete}
+      />
+    </>
+  );
+}
+
+/** Màn "Chọn khách hàng" của tab cần 1 khách cụ thể (không tự chọn khách đầu tiên). */
+async function PickCustomer({ spaceId, hasCustomers }: { spaceId: string; hasCustomers: boolean }) {
+  const t = await getTranslations("components.clients.studio");
+  if (!hasCustomers) return <ScreenEmpty title={t("khongCoKhach")} />;
+  return (
+    <ScreenEmpty
+      title={t("chonKhach")}
+      hint={t("chonKhachGoiY")}
+      action={
+        <Link
+          href={clientsTabHref(spaceId, "list")}
+          className="inline-flex h-9 items-center rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page"
+        >
+          {t("veDanhSach")}
+        </Link>
+      }
+    />
+  );
+}
+
+/** Client 360: khối Tổng quan + khối Thông tin & pháp lý / Đầu mối của 1 khách (?section=info cuộn tới khối Thông tin). */
+async function ClientBody({ spaceId, session, viewer, rows, selected, section }: BodyProps) {
+  if (!selected) return <PickCustomer spaceId={spaceId} hasCustomers={rows.length > 0} />;
+  const [result, canDelete, info, lookups] = await Promise.all([
+    loadClientsOverview(session, rows, selected.id, viewer.canSeeMoney),
+    canDeleteClients(session),
+    loadClientInfo(session, spaceId, rows, selected.id),
+    viewer.can.editClient ? loadClientsFormLookups(session, spaceId) : Promise.resolve(null),
+  ]);
+  if (result.kind === "forbidden" || !info) return <ScreenForbidden />;
+  return (
+    <div className="space-y-[var(--os-block-gap)]">
+      <ClientsOverviewTab
+        spaceId={spaceId}
+        customers={rows}
+        selected={result.selected}
+        overview={result.overview}
+        canCreate={viewer.can.createClient}
+        canDelete={canDelete}
+      />
+      <ClientsInfoTab spaceId={spaceId} info={info} canManage={viewer.can.editClient} people={lookups?.people ?? []} focus={section === "info"} />
+    </div>
+  );
+}
+
+/**
+ * OGS-359 — Working link: khách đang chọn, hoặc Tất cả khách người xem thấy (chưa chọn khách). Trang đầu theo bộ lọc mặc định (Status =
+ * Active); tìm / lọc / "Tải thêm" gọi listCustomerWorkingLinks. Dòng Internal cắt ở máy chủ theo PIC của từng khách.
+ */
+async function LinksBody({ spaceId, session, rows, selected }: BodyProps) {
+  const page = await loadWorkingLinkStudio(session, spaceId, rows, {
+    customerId: selected?.id ?? null,
+    query: DEFAULT_STUDIO_QUERY,
+    cursor: null,
+    take: STUDIO_PAGE_SIZE,
+  });
+  if (!page) return <ScreenForbidden />;
+  const data: WorkingLinkStudioData = {
+    ...page,
+    scope: selected ? { id: selected.id, name: selected.name } : null,
+    // Hộp Thêm link ở Tất cả khách: chỉ khách người xem được thêm link — khách trong phạm vi, khi vai được thêm (canAddWorkingLink).
+    customers: page.canAdd ? rows.map((r) => ({ id: r.id, name: r.name, code: r.code })) : [],
+  };
+  return <ClientsLinksTab spaceId={spaceId} hasCustomers={rows.length > 0} data={data} />;
+}
+
+/** Công việc: Danh mục việc (mặc định) hoặc Vận hành thương mại theo nguồn (?service=). Chỉ việc thuộc khối việc của vai. */
+async function WorkBody({ spaceId, session, viewer, rows, selected, work }: BodyProps) {
+  const t = await getTranslations("components.clients.studio");
+  const customerId = selected?.id ?? null;
+  const views = [
+    { key: "catalog" as const, href: clientsTabHref(spaceId, "work", customerId), label: t("workView.catalog") },
+    { key: "commerce" as const, href: clientsTabHref(spaceId, "work", customerId, { service: ALL_SERVICES }), label: t("workView.commerce") },
+  ];
+  const bar = <ClientsTabsBar ariaLabel={t("cheDoXem")} active={work.kind} tabs={views} small />;
+  const source = work.kind === "commerce" ? work.source : null;
+  const data = await loadClientsWorkTree(session, rows, customerId ? [customerId] : rows.map((r) => r.id), {
+    areas: viewer.workAreas,
+    withLive: source === "livestream",
+  });
+  if (work.kind === "catalog") {
+    return (
+      <>
+        {bar}
+        <ClientsCatalogTab spaceId={spaceId} hasCustomers={rows.length > 0} data={data} today={vnToday()} />
+      </>
+    );
+  }
+  return (
+    <>
+      {bar}
       <ClientsCommerceTab
         spaceId={spaceId}
+        customerId={customerId}
         source={source}
         data={{ brands: data.brands, projects: data.projects, tasks: data.tasks, truncated: data.truncated }}
         liveShifts={data.liveShifts}
         monthDefaults={monthRange(vnToday())}
         today={vnToday()}
-        canManage={viewer.canManage}
+        canManage={viewer.can.applyTemplate}
         hasCustomers={rows.length > 0}
       />
-    );
-  } catch (err) {
-    unstable_rethrow(err);
-    return <ScreenErrorRefresh />;
-  }
+    </>
+  );
 }

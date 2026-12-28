@@ -44,8 +44,8 @@ test("cột tick sẵn = cột bảng đang hiện theo bề rộng màn", () =>
   for (const w of [390, 768, 1280]) for (const k of defaultExportColumnKeys(w)) assert.ok(catalog.some((c) => c.key === k), k);
 });
 
-test("trạng thái tick sẵn: bỏ Ngưng hoạt động / Đã hủy", () => {
-  assert.deepEqual([...DEFAULT_EXPORT_STATUSES], ["PITCHING", "ACTIVE", "PAUSED"]);
+test("trạng thái tick sẵn: bỏ Ngưng hoạt động / Đã hủy (OGS-356: Đang đàm phán HĐ tính là đang theo dõi)", () => {
+  assert.deepEqual([...DEFAULT_EXPORT_STATUSES], ["PITCHING", "NEGOTIATING", "ACTIVE", "PAUSED"]);
 });
 
 test("chỉ đọc thêm Ngành / Số nhãn / Dự án khi có tick cột đó", () => {

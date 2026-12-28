@@ -31,6 +31,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   workingLinkTaiChinhChiXem: "Tài chính chỉ xem Working link, không thêm được",
   workingLinkKhongDuocSua: "Chỉ người thêm, PIC của khách, CEO hoặc Quản lý kinh doanh sửa được link này",
   workingLinkKhongDuocXoa: "Chỉ người thêm, CEO hoặc quản trị hệ thống xoá được link này",
+  // OGS-359 — chặn URL trùng trong cùng khách (lib/crm/customer-working-link-model.ts WORKING_LINK_MSG.duplicate).
+  workingLinkDaCo: "Link này đã có ở khách này",
   workingLinkOCanNhap: "{column}: cần nhập",
   workingLinkOCanChonMot: "{column}: cần chọn 1 lựa chọn",
   workingLinkOCanChonNhieu: "{column}: cần chọn ít nhất 1 lựa chọn",
@@ -104,7 +106,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chiCeoHoacAdminGanNhom: "Chỉ CEO hoặc Admin được gắn nhóm phụ trách cho khách",
   nhomPhuTrachKhongTonTai: "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
   // OGS-169 — Clients: 5 trạng thái khách, lý do hủy, API /api/v1/clients.
-  trangThaiKhachKhongHopLe: "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+  trangThaiKhachKhongHopLe: "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
   nhapLyDoHuyKhiChuyenKhach: "Nhập lý do hủy khi chuyển khách sang Đã hủy",
   lyDoHuyToiDa: "Lý do hủy tối đa 500 ký tự",
   lyDoHuyKhongHopLe: "Lý do hủy không hợp lệ",

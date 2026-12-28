@@ -26,6 +26,8 @@ export const WORKING_LINK_MSG = {
   addDenied: "Tài chính chỉ xem Working link, không thêm được",
   editDenied: "Chỉ người thêm, PIC của khách, CEO hoặc Quản lý kinh doanh sửa được link này",
   deleteDenied: "Chỉ người thêm, CEO hoặc quản trị hệ thống xoá được link này",
+  /** OGS-359: URL trùng trong cùng khách — không nêu tên dòng đã có (không lộ dòng Internal người thêm không được xem). */
+  duplicate: "Link này đã có ở khách này",
 } as const;
 
 /** Lỗi 1 ô của form → câu lỗi máy chủ (có tên cột — bảng serverErrors dịch theo mẫu "{column}: …"). */
@@ -75,22 +77,31 @@ export interface WorkingLinkFacts {
 const isCreator = (actor: WorkingLinkActor, link: WorkingLinkFacts) => link.createdById !== null && link.createdById === actor.userId;
 const isPic = (actor: WorkingLinkActor, customerOwnerId: string | null) => customerOwnerId !== null && customerOwnerId === actor.userId;
 
-/** Thấy mọi dòng Internal của khách này (CEO hoặc PIC). Người thêm chỉ thấy dòng Internal của chính mình. */
-export const seesAllInternal = (actor: WorkingLinkActor, customerOwnerId: string | null): boolean => actor.isCeo || isPic(actor, customerOwnerId);
+/**
+ * Thấy mọi dòng Internal của khách này (CEO hoặc PIC). Người thêm chỉ thấy dòng Internal của chính mình. OGS-356 (bảng quyền Client Studio):
+ * Tài chính không thấy dòng Internal, kể cả khi là PIC.
+ */
+export const seesAllInternal = (actor: WorkingLinkActor, customerOwnerId: string | null): boolean =>
+  actor.isCeo || (!actor.isFinance && isPic(actor, customerOwnerId));
 
 /** Xem được 1 dòng (người gọi đã xem được khách). */
 export function canSeeWorkingLink(actor: WorkingLinkActor, customerOwnerId: string | null, link: WorkingLinkFacts): boolean {
   if (!link.internal) return true;
+  if (actor.isFinance && !actor.isCeo) return false;
   return seesAllInternal(actor, customerOwnerId) || isCreator(actor, link);
 }
 
 /** Thêm dòng: ai xem được khách, trừ Finance. */
 export const canAddWorkingLink = (actor: WorkingLinkActor): boolean => !actor.isFinance;
 
-/** Sửa / đổi trạng thái: người thêm, PIC, CEO, Manager — phải xem được dòng. */
+/**
+ * Sửa / đổi trạng thái: người thêm, CEO, Manager — phải xem được dòng. OGS-356 (bảng quyền Client Studio, Anna chốt 28/12): Staff chỉ sửa link
+ * mình thêm (bỏ quyền sửa của PIC — PIC là Manager vẫn sửa được nhờ vai Manager); Tài chính chỉ xem.
+ */
 export function canEditWorkingLink(actor: WorkingLinkActor, customerOwnerId: string | null, link: WorkingLinkFacts): boolean {
+  if (actor.isFinance && !actor.isCeo) return false;
   if (!canSeeWorkingLink(actor, customerOwnerId, link)) return false;
-  return isCreator(actor, link) || isPic(actor, customerOwnerId) || actor.isCeo || actor.isManager;
+  return isCreator(actor, link) || actor.isCeo || actor.isManager;
 }
 
 /** Xoá: người thêm, CEO, Admin — phải xem được dòng (dòng Internal: Admin chỉ xoá khi cũng là CEO / PIC / người thêm). */
@@ -105,6 +116,17 @@ export function canDeleteWorkingLink(actor: WorkingLinkActor, customerOwnerId: s
 export function workingLinkVisibleWhere(actor: WorkingLinkActor, customerOwnerId: string | null): Prisma.CustomerWorkingLinkWhereInput {
   if (seesAllInternal(actor, customerOwnerId)) return {};
   return { OR: [{ internal: false }, { createdById: actor.userId }] };
+}
+
+/**
+ * OGS-359 — điều kiện Prisma cắt dòng Internal khi lấy link của NHIỀU khách (chế độ Tất cả khách): cùng luật canSeeWorkingLink, tính theo
+ * PIC của từng khách (customer.ownerId). CEO thấy hết; Tài chính không thấy dòng Internal; còn lại: dòng External, dòng mình thêm, dòng
+ * của khách mình là PIC. Luôn gộp AND với customerId ∈ khách người xem thấy.
+ */
+export function workingLinkVisibleWhereAnyCustomer(actor: WorkingLinkActor): Prisma.CustomerWorkingLinkWhereInput {
+  if (actor.isCeo) return {};
+  if (actor.isFinance) return { internal: false };
+  return { OR: [{ internal: false }, { createdById: actor.userId }, { customer: { ownerId: actor.userId } }] };
 }
 
 // ---------- Giá trị ô ----------
@@ -124,6 +146,24 @@ export function isHttpUrl(value: string): boolean {
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+/**
+ * OGS-359 — dạng so trùng của URL (chỉ để so, link lưu giữ nguyên): bỏ khoảng trắng 2 đầu, chữ thường ở giao thức + tên miền (phần trước
+ * dấu "/" đầu tiên của đường dẫn), bỏ dấu "/" ở cuối. Phần đường dẫn / tham số giữ nguyên hoa thường.
+ *   "https://A.com/x" và " https://a.com/x/ " → "https://a.com/x".
+ */
+export function normalizeWorkingLinkUrl(url: string): string {
+  const s = url.trim();
+  const m = /^([a-z][a-z0-9+.-]*:\/\/)([^/?#]*)(.*)$/i.exec(s);
+  const out = m ? `${m[1].toLowerCase()}${m[2].toLowerCase()}${m[3]}` : s;
+  return out.replace(/\/+$/, "");
+}
+
+/** URL đã có trong danh sách URL (các dòng khác của cùng khách, tính cả Closed / Internal) theo dạng so trùng. */
+export function hasDuplicateWorkingLinkUrl(url: string, others: readonly string[]): boolean {
+  const key = normalizeWorkingLinkUrl(url);
+  return others.some((o) => normalizeWorkingLinkUrl(o) === key);
+}
 
 /** Giá trị lưu trong JSON → giá trị sạch theo kiểu cột HIỆN TẠI (lựa chọn đã xoá / sai kiểu → trống). */
 export function readCell(column: Pick<WorkingLinkColumn, "type" | "options">, raw: unknown): WorkingLinkCell {

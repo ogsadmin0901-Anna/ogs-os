@@ -8303,6 +8303,7 @@
           "hanThanhToan": "Hạn thanh toán (ngày)",
           "clientStatus": {
             "PITCHING": "Đang chào dịch vụ",
+            "NEGOTIATING": "Đang đàm phán HĐ",
             "ACTIVE": "Đang hoạt động",
             "PAUSED": "Tạm hoãn",
             "INACTIVE": "Ngưng hoạt động",
@@ -13930,16 +13931,42 @@
       }
     },
     "clients": {
-      "screen": {
+      "studio": {
+        "eyebrow": "CLIENT MANAGEMENT",
+        "tieuDe": "Khách hàng",
+        "tieuDeNhan": "Studio",
+        "moTa": "Toàn bộ vòng đời khách hàng · Một nguồn dữ liệu duy nhất",
+        "phamVi": "PHẠM VI KHÁCH HÀNG",
+        "tatCaKhachHang": "Tất cả khách hàng",
+        "toanBoKhachHang": "Toàn bộ khách hàng",
+        "apDungMoiTab": "Áp dụng cho tất cả các tab",
+        "giuKhachKhiDoiTab": "Giữ nguyên khách đang chọn khi chuyển tab",
+        "boLoc": "Bỏ lọc",
         "cacTab": "Các tab Khách hàng",
-        "tatCaKhachHang": "Tất cả khách hàng ({n})",
-        "khachHang": "Khách hàng",
+        "cacTabDuoi": "Các tab Khách hàng (thanh dưới)",
+        "cheDoXem": "Chế độ xem",
         "tab": {
           "list": "Danh sách",
-          "status": "Tình trạng",
-          "overview": "Tổng quan",
-          "info": "Thông tin & Đầu mối",
+          "client": "Client 360",
           "links": "Working link",
+          "work": "Công việc"
+        },
+        "action": {
+          "createClient": "＋ Tạo khách",
+          "addContact": "＋ Đầu mối",
+          "addLink": "＋ Thêm link",
+          "createTask": "＋ Tạo việc"
+        },
+        "chonKhachTruoc": "Chọn khách hàng cụ thể trước",
+        "chonKhach": "Chọn khách hàng",
+        "chonKhachGoiY": "Chọn 1 khách ở ô Phạm vi khách hàng phía trên để xem Client 360.",
+        "veDanhSach": "Về danh sách",
+        "khongCoKhach": "Chưa có khách hàng nào trong phạm vi của bạn.",
+        "listView": {
+          "table": "List",
+          "kanban": "Kanban"
+        },
+        "workView": {
           "catalog": "Danh mục việc",
           "commerce": "Vận hành thương mại"
         }
@@ -13990,9 +14017,9 @@
         "huy": "Hủy",
         "xuatFile": "Xuất file",
         "bangKhachHang": "Bảng khách hàng",
-        "moNhanHangCua": "Mở nhãn hàng của {name}",
         "dangXemTatCa": "Đang xem: tất cả khách hàng ({n})",
         "dangXemCuaToi": "Đang xem: khách của {name} ({n})",
+        "dangXemKhach": "Đang xem: {name}",
         "khongCoNutTaoXoa": ". Không có nút tạo hoặc xóa.",
         "financeChiXem": "Tài chính xem toàn bộ khách hàng, không tạo hoặc sửa CUS.",
         "thaoTac": "Thao tác",
@@ -14003,7 +14030,8 @@
         "thaoTacDaChon": "Thao tác với khách đã chọn",
         "daChon": "Đã chọn {n} khách",
         "boChon": "Bỏ chọn",
-        "xoaDaChon": "Xoá {n} khách"
+        "xoaDaChon": "Xoá {n} khách",
+        "moHoSoKhach": "Mở hồ sơ khách {name}"
       },
       "statusBoard": {
         "khachHang": "Khách hàng",
@@ -14232,7 +14260,36 @@
         "cotTieuDe": "Cột của bảng Working link",
         "cotMoTa": "Đổi thứ tự, ẩn / hiện, sửa hay xoá cột. Áp dụng cho mọi khách.",
         "xoaCotMoTa": "Dữ liệu của cột này ở mọi khách sẽ bị xoá, không khôi phục được. Muốn giữ dữ liệu thì ẩn cột.",
-        "apDungMoiKhach": "Thay đổi áp dụng cho bảng Working link của mọi khách."
+        "apDungMoiKhach": "Thay đổi áp dụng cho bảng Working link của mọi khách.",
+        "studioSub": "Hiển thị {x} / {y} link · bản gốc không sao chép",
+        "themLinkNut": "＋ Thêm link",
+        "tim": "Tìm Working link",
+        "timGoiY": "Tìm tên file, loại, khách...",
+        "moiType": "Mọi type",
+        "moiSource": "Mọi source",
+        "moiStatus": "Mọi status",
+        "locType": "Lọc theo Type",
+        "locSource": "Lọc theo Source",
+        "locStatus": "Lọc theo Status",
+        "sourceInternal": "Internal",
+        "sourceExternal": "External",
+        "statusActive": "Active",
+        "statusClosed": "Closed",
+        "cotTen": "Tên Working link",
+        "cotKhach": "Khách",
+        "cotTrangThai": "Trạng thái",
+        "cotThaoTac": "Thao tác",
+        "chiTiet": "Chi tiết",
+        "chiTietTen": "Chi tiết {name}",
+        "taiThem": "Tải thêm",
+        "dangTai": "Đang tải…",
+        "dangTaiThem": "Đang tải thêm…",
+        "khongTaiDuoc": "Không tải được danh sách link. Thử lại sau.",
+        "khongKhop": "Không có link khớp bộ lọc",
+        "khongKhopGoiY": "Đổi từ khoá hoặc bộ lọc, hoặc bấm Xoá bộ lọc.",
+        "khongKhopGoiYClosed": "Link {closed} đang ẩn — chọn Mọi status để xem cả link {closed}.",
+        "chuaCoLinkGoiYThemTatCa": "Bấm ＋ Thêm link để lưu link file làm việc đầu tiên.",
+        "chuaCoLinkGoiYTatCa": "Chưa có link file làm việc nào bạn được xem."
       },
       "tree": {
         "boLoc": "Bộ lọc",
@@ -14519,7 +14576,10 @@
         "purple": "Tím",
         "pink": "Hồng",
         "red": "Đỏ"
-      }
+      },
+      "khachHang": "Khách hàng",
+      "chonKhachHang": "Chọn khách hàng",
+      "loiKhachHang": "Chọn khách hàng cho link này."
     },
     "workingFiles": {
       "tieuDe": "Working File",
@@ -15141,6 +15201,7 @@
     },
     "clientStatus": {
       "PITCHING": "Đang chào dịch vụ",
+      "NEGOTIATING": "Đang đàm phán HĐ",
       "ACTIVE": "Đang hoạt động",
       "PAUSED": "Tạm hoãn",
       "INACTIVE": "Ngưng hoạt động",
@@ -17053,7 +17114,7 @@
     "thoiDiemKhongHopLe": "Thời điểm không hợp lệ",
     "chiCeoHoacAdminGanNhom": "Chỉ CEO hoặc Quản trị viên được gắn nhóm phụ trách cho khách",
     "nhomPhuTrachKhongTonTai": "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
-    "trangThaiKhachKhongHopLe": "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+    "trangThaiKhachKhongHopLe": "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
     "nhapLyDoHuyKhiChuyenKhach": "Nhập lý do hủy khi chuyển khách sang Đã hủy",
     "lyDoHuyToiDa": "Lý do hủy tối đa 500 ký tự",
     "lyDoHuyKhongHopLe": "Lý do hủy không hợp lệ",
@@ -17321,6 +17382,7 @@
     "workingLinkTaiChinhChiXem": "Tài chính chỉ xem Working link, không thêm được",
     "workingLinkKhongDuocSua": "Chỉ người thêm, PIC của khách, CEO hoặc Quản lý kinh doanh sửa được link này",
     "workingLinkKhongDuocXoa": "Chỉ người thêm, CEO hoặc quản trị hệ thống xoá được link này",
+    "workingLinkDaCo": "Link này đã có ở khách này",
     "workingLinkOCanNhap": "{column}: cần nhập",
     "workingLinkOCanChonMot": "{column}: cần chọn 1 lựa chọn",
     "workingLinkOCanChonNhieu": "{column}: cần chọn ít nhất 1 lựa chọn",
