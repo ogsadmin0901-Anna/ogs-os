@@ -88,8 +88,11 @@ export function isNoDateEntry(e: Pick<MyWorkEntry, "status" | "deadline" | "star
   return !!closed && closed >= range.start && closed <= range.end;
 }
 
-/** Ngày xếp việc trong kỳ (null = ngoài kỳ): luật kế hoạch cũ, thêm việc chưa xong có Ngày làm trong kỳ. */
-export function v3DayOf(e: V3Entry, range: PlanRange, view: PlanView, today: Ymd): Ymd | null {
+/**
+ * Ngày xếp việc trong kỳ (null = ngoài kỳ): luật kế hoạch cũ, thêm việc chưa xong có Ngày làm trong kỳ. Lưới Lịch V3 và chấm lịch nhỏ
+ * (loadMyTaskDayMarks — OGS-350) cùng dùng hàm này.
+ */
+export function v3DayOf(e: Pick<MyWorkEntry, "status" | "deadline" | "startDate" | "closedAt" | "waiting">, range: PlanRange, view: PlanView, today: Ymd): Ymd | null {
   const day = planDayOf(e, range, view, today);
   if (day) return day;
   if (isClosedStatus(e.status)) return null;

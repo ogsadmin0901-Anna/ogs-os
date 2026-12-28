@@ -306,4 +306,6 @@ export const QUICK_NOTE_MAX = 5000;
 export const MY_TASK_QUICK_MSG = {
   titleRequired: "Nhập tên việc.",
   reopenOnlyDone: "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang",
+  /** OGS-350: ô Ngày làm (form mở từ ô ngày của Lịch). */
+  startDateInvalid: "Ngày làm không hợp lệ",
 } as const;

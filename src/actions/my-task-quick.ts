@@ -6,7 +6,7 @@ import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { ActionError } from "@/lib/action-error";
 import { readableWorkItemWhere, WORK_ITEM_NOT_FOUND } from "@/lib/authz";
 import { parseInput } from "@/lib/validations/goal";
-import { vnToday, type Ymd } from "@/lib/calendar-time";
+import { isYmd, vnToday, type Ymd } from "@/lib/calendar-time";
 import { dueValueOf } from "@/lib/work-item-deadline-model";
 import { createTaskCore, listAreaSpaces, loadAreaActor } from "@/lib/tasks/create-task-core";
 import { WORK_AREAS, allowedAreas, formAreaSpaces, type AreaActor } from "@/lib/tasks/task-area-model";
@@ -75,6 +75,8 @@ const quickCreateSchema = z.strictObject({
   deadline: z.string().max(10).optional(),
   /** OGS-354 — ô Giờ cạnh ô Ngày ("HH:mm", GMT+7, tuỳ chọn): có giờ → giờ hạn. Giờ sai dạng / chưa có ngày (không lặp) → bỏ qua. */
   time: z.string().max(5).optional(),
+  /** OGS-350: "Ngày làm" "YYYY-MM-DD" (form mở từ ô ngày của Lịch). Không đụng Hạn / Deadline gốc. */
+  startDate: z.string().refine(isYmd, MY_TASK_QUICK_MSG.startDateInvalid).optional(),
   /** OGS-335 — ô Lặp lại (cùng khối của form "+ Tạo nhanh" đầy đủ). Có lặp mà chưa chọn ngày → hạn hôm nay 17:00. */
   recurrence: recurrenceInputSchema.optional(),
   remindBefore: z.enum(REMIND_BEFORE).optional(),
@@ -104,7 +106,8 @@ export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTas
   // OGS-335: việc lặp luôn có hạn (ngày đã chọn / hôm nay; giờ đã chọn, để trống = 17:00 — OGS-354) để hiện ở ô ngày trên Lịch tuần ngay
   // từ lần tạo. Không lặp: có giờ → giờ hạn (lên Google thành sự kiện 30 phút), để trống → chỉ ngày như cũ.
   const repeating = !!recurrence && recurrence.kind !== "none";
-  const due = quickDueInput({ date: data.deadline, time: data.time, repeating, today: vnToday() });
+  // OGS-350: việc lặp chưa chọn hạn mà mở từ ô ngày → bắt đầu lặp từ Ngày làm (thay vì hôm nay).
+  const due = quickDueInput({ date: data.deadline || (repeating ? data.startDate : undefined), time: data.time, repeating, today: vnToday() });
   const created = await createTaskCore(
     session,
     {
@@ -116,6 +119,7 @@ export async function quickCreateMyTask(input: unknown): Promise<QuickCreatedTas
       ...(customerId ? { customerId } : {}),
       ...(brandId ? { brandId } : {}),
       priority: data.priority,
+      ...(data.startDate ? { startDate: data.startDate } : {}),
       ...due,
       ...(repeating ? { recurrence, ...(remindBefore ? { remindBefore } : {}) } : {}),
       assigneeId: picId,

@@ -8,7 +8,6 @@ import { useAppLocale } from "@/components/i18n/use-format";
 import { PriorityGlyph } from "@/components/spaces/intake/work-item-intake-row-parts";
 import { dayOfWeek, formatDayMonth, formatWeekTitle, weekdayShort, type Ymd } from "@/lib/calendar-time";
 import { formatLongDate, formatMonthTitle } from "@/lib/calendar-month";
-import { STATUS_DOT, isClosedStatus } from "@/lib/work-item-status";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import {
   PLAN_PRIORITIES,
@@ -19,13 +18,9 @@ import {
   MY_WORK_VIEWS,
   PLAN_FILTER_WORKSPACES,
   PLAN_WORKSPACES,
-  cellPreview,
-  isOverdueEntry,
   isPlanWorkspace,
-  monthGrid,
   planRange,
   planRangeShortTitle,
-  rangeDays,
   type PlanCounts,
   type PlanFilters,
   type PlanPriority,
@@ -36,13 +31,13 @@ import {
 import type { Translate } from "@/i18n/translate";
 import { CLIENT_KEY, spaceColor, type MyWorkSpaceRow } from "@/lib/my-work-space-model";
 import { PRIORITY_LABEL } from "./my-work-format";
-import { entryKey } from "./my-work-cards-model";
 import { SpaceDot, useSpaceLabel } from "./my-work-spaces";
 
 // OGS-173 — các khối của kế hoạch Ngày / Tuần / Tháng (tab "Việc của tôi"): thanh chế độ + khoảng trước / sau · 4 ô lọc Tất cả / Chưa
 // xong / Hoàn thành / Quá hạn (có số) · lọc ưu tiên P0–P2 + Không gian · thanh tiến độ · lưới Tuần (7 cột T2 → CN) · lịch Tháng (ô:
 // số việc + tối đa 3 tên + "+N", bấm ô → Ngày của ngày đó) · nhóm "Chưa có hạn" thu gọn. Luật đếm / lọc: src/lib/my-work-plan-model.ts.
 // OGS-187: ô lọc Không gian lấy danh sách Không gian người xem thấy (thêm từng khách, chấm màu) + chỗ cho ô Tìm việc; điện thoại 4 ô số 2×2.
+// OGS-350: lưới Tuần / Tháng cũ bỏ — chế độ Lịch của trang Công việc V3 dùng work-v3-calendar.tsx (có họp Google, bấm ô trống tạo việc).
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 
@@ -479,177 +474,6 @@ export function NoDeadlineGroup({ count, children }: { count: number; children: 
       </button>
       {open && <div className="border-t border-slate-100 p-2">{children}</div>}
     </section>
-  );
-}
-
-// ---------- Dòng việc gọn (Tuần / Tháng) ----------
-
-function PlanChip({ entry, now, onOpen }: { entry: MyWorkEntry; now: Date; onOpen: (entry: MyWorkEntry) => void }) {
-  const t = useTranslations("components.myTasks.myWorkPlan");
-  const overdue = isOverdueEntry(entry, now);
-  const closed = isClosedStatus(entry.status);
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(entry)}
-      aria-haspopup="dialog"
-      data-plan-item={entry.kind}
-      data-task-id={entry.id}
-      data-overdue={overdue ? "true" : undefined}
-      className={`flex w-full min-w-0 flex-col gap-1 rounded-lg border bg-white px-2 py-1.5 text-left shadow-none transition-colors hover:border-blue-300 ${FOCUS_RING} ${
-        overdue ? "border-red-200 border-l-[3px] border-l-red-500" : "border-slate-200"
-      }`}
-    >
-      <span className={`line-clamp-2 break-words text-[12px] font-medium leading-snug ${closed ? "text-slate-500 line-through decoration-slate-300" : "text-slate-800"}`}>
-        {entry.title}
-      </span>
-      <span className="flex items-center gap-1.5 text-[11px] text-slate-500">
-        <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[entry.status]}`} aria-hidden />
-        <PriorityGlyph priority={entry.priority} />
-        {entry.deadlineTime && <span className="tabular-nums">{entry.deadlineTime}</span>}
-        {overdue && <span className="font-semibold text-red-600">{t("statusOverdue")}</span>}
-      </span>
-    </button>
-  );
-}
-
-// ---------- Tuần: 7 cột ----------
-
-export function PlanWeekGrid({
-  anchor,
-  today,
-  now,
-  byDay,
-  onOpen,
-}: {
-  anchor: Ymd;
-  today: Ymd;
-  now: Date;
-  byDay: ReadonlyMap<Ymd, MyWorkEntry[]>;
-  onOpen: (entry: MyWorkEntry) => void;
-}) {
-  const t = useTranslations("components.myTasks.myWorkPlan");
-  const locale = useAppLocale();
-  const days = rangeDays(planRange("week", anchor));
-  return (
-    <div className="overflow-x-auto" data-plan-week>
-      <div role="list" aria-label={t("lichTuan")} className="grid min-w-[700px] grid-cols-7 gap-1.5">
-        {days.map((day) => {
-          const items = byDay.get(day) ?? [];
-          const isToday = day === today;
-          return (
-            <section
-              role="listitem"
-              key={day}
-              data-plan-day={day}
-              aria-label={t("ngayCount", { date: `${weekdayShort(dayOfWeek(day), locale)} ${formatDayMonth(day, locale)}`, count: items.length })}
-              className={`flex min-h-[220px] min-w-0 flex-col rounded-xl border p-2 ${isToday ? "border-blue-300 bg-blue-50/40" : "border-slate-200 bg-slate-50/60"}`}
-            >
-              <header className="mb-2 flex items-baseline justify-between gap-1 px-0.5">
-                <span className={`text-[12px] font-semibold ${isToday ? "text-blue-700" : "text-slate-700"}`}>
-                  {weekdayShort(dayOfWeek(day), locale)} {formatDayMonth(day, locale)}
-                </span>
-                {items.length > 0 && <span className="text-[11px] tabular-nums text-slate-500">{items.length}</span>}
-              </header>
-              <div className="flex min-w-0 flex-col gap-1.5">
-                {items.map((entry) => (
-                  <PlanChip key={entryKey(entry)} entry={entry} now={now} onOpen={onOpen} />
-                ))}
-              </div>
-            </section>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ---------- Tháng: lưới lịch ----------
-
-export function PlanMonthGrid({
-  anchor,
-  today,
-  now,
-  byDay,
-  onPickDay,
-}: {
-  anchor: Ymd;
-  today: Ymd;
-  now: Date;
-  byDay: ReadonlyMap<Ymd, MyWorkEntry[]>;
-  onPickDay: (day: Ymd) => void;
-}) {
-  const t = useTranslations("components.myTasks.myWorkPlan");
-  const locale = useAppLocale();
-  const days = monthGrid(anchor);
-  const month = anchor.slice(0, 7);
-  return (
-    <div className="overflow-x-auto" data-plan-month>
-      <div className="min-w-[680px]">
-        <div className="grid grid-cols-7 gap-1 pb-1" aria-hidden>
-          {days.slice(0, 7).map((day) => (
-            <span key={day} className="px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              {weekdayShort(dayOfWeek(day), locale)}
-            </span>
-          ))}
-        </div>
-        <div role="grid" aria-label={t("lichThang")} className="grid grid-cols-7 gap-1">
-          {days.map((day) => {
-            const inMonth = day.slice(0, 7) === month;
-            const items = inMonth ? (byDay.get(day) ?? []) : [];
-            const { shown, more } = cellPreview(items);
-            const isToday = day === today;
-            const overdue = items.some((e) => isOverdueEntry(e, now));
-            return (
-              <button
-                key={day}
-                type="button"
-                role="gridcell"
-                data-plan-cell={day}
-                disabled={!inMonth}
-                onClick={() => onPickDay(day)}
-                aria-label={t("xemNgay", { date: formatLongDate(day, locale), count: items.length })}
-                className={`flex min-h-[104px] min-w-0 flex-col gap-0.5 rounded-lg border p-1.5 text-left transition-colors ${FOCUS_RING} ${
-                  !inMonth
-                    ? "cursor-default border-transparent bg-transparent"
-                    : isToday
-                      ? "border-blue-300 bg-blue-50/50 hover:bg-blue-50"
-                      : "border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50"
-                }`}
-              >
-                <span className="flex items-center justify-between gap-1">
-                  <span className={`text-[12px] font-semibold tabular-nums ${!inMonth ? "text-slate-300" : isToday ? "text-blue-700" : "text-slate-700"}`}>
-                    {Number(day.slice(8, 10))}
-                  </span>
-                  {items.length > 0 && (
-                    <span
-                      data-plan-cell-count
-                      className={`rounded-full px-1.5 text-[11px] font-semibold tabular-nums ${overdue ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-600"}`}
-                    >
-                      {items.length}
-                    </span>
-                  )}
-                </span>
-                {shown.map((entry) => (
-                  <span
-                    key={entryKey(entry)}
-                    className={`flex min-w-0 items-center gap-1 text-[11px] leading-4 ${isClosedStatus(entry.status) ? "text-slate-400 line-through" : isOverdueEntry(entry, now) ? "text-red-700" : "text-slate-700"}`}
-                  >
-                    <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT[entry.status]}`} aria-hidden />
-                    <span className="truncate">{entry.title}</span>
-                  </span>
-                ))}
-                {more > 0 && (
-                  <span className="text-[11px] font-semibold text-slate-500" data-plan-more>
-                    {t("themN", { count: more })}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </div>
   );
 }
 

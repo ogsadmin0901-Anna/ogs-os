@@ -59,7 +59,8 @@
           "khongTaiDuocCaLive": "Không tải được ca phát trực tiếp. Kiểm tra mạng rồi bấm Thử lại.",
           "caLiveDuocGiaoCho": "Ca phát trực tiếp được giao cho bạn hôm nay và sắp tới — bấm Điểm danh khi tới ca",
           "moTaLichW14": "Một lịch, đọc cùng dữ liệu việc. Không tạo bản sao.",
-          "moTaTabLich": "Việc có hạn, sự kiện, cuộc họp, chiến dịch và ca phát trực tiếp theo tháng hoặc tuần."
+          "moTaTabLich": "Việc có hạn, sự kiện, cuộc họp, chiến dịch và ca phát trực tiếp theo tháng hoặc tuần.",
+          "dangMoLichCongViec": "Đang mở Lịch trong trang Công việc…"
         }
       },
       "ceo": {
@@ -1307,7 +1308,9 @@
           "luoiThang": "Lưới tháng",
           "soMuc": "{count} mục",
           "themMuc": "+{count} mục",
-          "moNgay": "Ngày {day} · {count} mục — mở danh sách"
+          "moNgay": "Ngày {day} · {count} mục — mở danh sách",
+          "taoViecNgay": "Tạo việc ngày {day}",
+          "taoViecNgayNay": "Tạo việc ngày này"
         },
         "week": {
           "tuanTruoc": "Tuần trước",
@@ -5765,6 +5768,9 @@
         "lyDoTamHoan": "Lý do tạm hoãn",
         "uuTien": "Ưu tiên",
         "ngay": "Ngày",
+        "ngayLam": "Ngày làm",
+        "ngayLamDaQua": "Ngày làm đã qua — việc chưa xong sẽ hiện ở ô hôm nay trên lịch.",
+        "han": "Hạn",
         "gio": "Giờ hạn",
         "chonNgayTruoc": "Chọn ngày trước để đặt giờ",
         "deTrongGio": "Để trống giờ = hạn cuối ngày",
@@ -5990,6 +5996,31 @@
           "viecConTrangThai": "Việc con chỉ có Cần làm, Đang làm, Hoàn thành",
           "daChuyen": "{title}: {status}",
           "chuaDoiDuoc": "Chưa đổi được trạng thái"
+        },
+        "calendar": {
+          "caNgay": "Cả ngày",
+          "tuGio": "Từ {time}",
+          "denGio": "Đến {time}",
+          "moSuKien": "Mở sự kiện trên Google: {title}",
+          "taoViecNgay": "Tạo việc ngày {date}",
+          "ngayAria": "{date} — {google} họp Google, {tasks} việc. Bấm chỗ trống để tạo việc",
+          "trongNgay": "Không có việc hay họp — bấm vào đây để tạo việc",
+          "luoiTuan": "Lịch tuần",
+          "luoiThang": "Lịch tháng",
+          "xemCaNgay": "Xem cả ngày {date}",
+          "themN": "+{count}",
+          "dangTaiGoogle": "Đang tải lịch Google…",
+          "loiGoogle": "Chưa đọc được Google Calendar",
+          "thuLai": "Thử lại",
+          "nhacKetNoi": "Kết nối Google Calendar để thấy họp của bạn cùng chỗ với việc.",
+          "nhacKetNoiLai": "Kết nối Google Calendar đã hết hạn — kết nối lại để thấy họp của bạn.",
+          "ketNoi": "Kết nối Google Calendar",
+          "ketNoiLai": "Kết nối lại Google Calendar",
+          "chuaBatGoogle": "Máy chủ chưa bật kết nối Google Calendar — nhờ quản trị cấu hình. Việc OS vẫn hiện bình thường.",
+          "khongCoSuKien": "Không có sự kiện",
+          "lichNgayChon": "Lịch ngày đã chọn",
+          "loiMotPhan": "Một phần lịch Google chưa đọc được",
+          "xemLich": "Xem lịch"
         }
       }
     },
@@ -16765,6 +16796,7 @@
     "nhapTenViecQuick": "Nhập tên việc.",
     "viecCuaKhachCanFormDayDu": "Việc của khách cần chọn Khách và Nhãn — bấm “Mở biểu mẫu đầy đủ” để tạo",
     "chiBoTickDuocViecHoanThanh": "Chỉ bỏ đánh dấu được việc đang Hoàn thành — tải lại trang",
+    "ngayLamKhongHopLeQuick": "Ngày làm không hợp lệ",
     "otDuLieuKhongHopLe": "Dữ liệu gửi lên không hợp lệ",
     "otNgayKhongHopLe": "Ngày OT không hợp lệ",
     "otTuGioKhongHopLe": "Từ giờ không hợp lệ (dạng giờ:phút)",

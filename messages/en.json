@@ -59,7 +59,8 @@
           "khongTaiDuocCaLive": "Couldn't load live shifts. Check your connection, then click Try again.",
           "caLiveDuocGiaoCho": "Live shifts assigned to you today and upcoming — click Check-in when your shift starts",
           "moTaLichW14": "One calendar, reading the same task data. No copies.",
-          "moTaTabLich": "Tasks with due dates, events, meetings, campaigns and live shifts by month or week."
+          "moTaTabLich": "Tasks with due dates, events, meetings, campaigns and live shifts by month or week.",
+          "dangMoLichCongViec": "Opening the calendar in Tasks…"
         }
       },
       "ceo": {
@@ -1307,7 +1308,9 @@
           "luoiThang": "Month grid",
           "soMuc": "{count, plural, one {# item} other {# items}}",
           "themMuc": "+{count} more",
-          "moNgay": "{day} · {count, plural, one {# item} other {# items}} — open list"
+          "moNgay": "{day} · {count, plural, one {# item} other {# items}} — open list",
+          "taoViecNgay": "Create task on {day}",
+          "taoViecNgayNay": "Create a task on this day"
         },
         "week": {
           "tuanTruoc": "Previous week",
@@ -5765,6 +5768,9 @@
         "lyDoTamHoan": "Reason for on hold",
         "uuTien": "Priority",
         "ngay": "Date",
+        "ngayLam": "Work date",
+        "ngayLamDaQua": "The work date has passed — unfinished tasks show on today in the calendar.",
+        "han": "Due date",
         "gio": "Due time",
         "chonNgayTruoc": "Pick a date first to set a time",
         "deTrongGio": "Leave the time empty = end of day",
@@ -5990,6 +5996,31 @@
           "viecConTrangThai": "Subtasks only have To do, In progress, Done",
           "daChuyen": "{title}: {status}",
           "chuaDoiDuoc": "Couldn't change the status"
+        },
+        "calendar": {
+          "caNgay": "All day",
+          "tuGio": "From {time}",
+          "denGio": "Until {time}",
+          "moSuKien": "Open event in Google: {title}",
+          "taoViecNgay": "Create task on {date}",
+          "ngayAria": "{date} — {google} Google events, {tasks} tasks. Click an empty spot to create a task",
+          "trongNgay": "No tasks or meetings — click here to create a task",
+          "luoiTuan": "Week calendar",
+          "luoiThang": "Month calendar",
+          "xemCaNgay": "See all of {date}",
+          "themN": "+{count}",
+          "dangTaiGoogle": "Loading Google calendar…",
+          "loiGoogle": "Couldn't read Google Calendar",
+          "thuLai": "Retry",
+          "nhacKetNoi": "Connect Google Calendar to see your meetings next to your tasks.",
+          "nhacKetNoiLai": "Your Google Calendar connection expired — reconnect to see your meetings.",
+          "ketNoi": "Connect Google Calendar",
+          "ketNoiLai": "Reconnect Google Calendar",
+          "chuaBatGoogle": "Google Calendar connection isn't enabled on this server — ask an admin to set it up. OS tasks still show as usual.",
+          "khongCoSuKien": "No events",
+          "lichNgayChon": "Selected day",
+          "loiMotPhan": "Part of your Google calendar couldn't be read",
+          "xemLich": "Open calendar"
         }
       }
     },
@@ -16765,6 +16796,7 @@
     "nhapTenViecQuick": "Enter the task name.",
     "viecCuaKhachCanFormDayDu": "Client tasks need a Client and a Brand — click “Open full form” to create it",
     "chiBoTickDuocViecHoanThanh": "Only Done tasks can be unticked — reload the page",
+    "ngayLamKhongHopLeQuick": "Invalid work date",
     "otDuLieuKhongHopLe": "The submitted data is invalid",
     "otNgayKhongHopLe": "Invalid OT date",
     "otTuGioKhongHopLe": "Invalid start time (hh:mm)",

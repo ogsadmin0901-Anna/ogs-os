@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { hrFinHiddenWhere } from "@/lib/hr-fin/hr-fin-access";
 import { workViewWhere } from "@/lib/tasks/work-view-model";
 import { addDays, calendarWeekStart, vnInstant, vnToday, type Ymd } from "@/lib/calendar-time";
-import { planDayOf, planRange, rangeInstants, type PlanView } from "@/lib/my-work-plan-model";
+import { planRange, rangeInstants, type PlanView } from "@/lib/my-work-plan-model";
 import { monthStart } from "@/lib/calendar-month";
 import {
   noteForSearch,
@@ -33,7 +33,7 @@ import { findArchivedIds, findDeleteFlags } from "@/lib/my-work-archive";
 import { waitingOfRow } from "@/lib/work-waiting-model";
 import { getAgentUserIds } from "@/lib/system-users-server";
 import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
-import { kanbanNeedsApproval } from "@/lib/my-work-v3-model";
+import { kanbanNeedsApproval, v3DayOf } from "@/lib/my-work-v3-model";
 import {
   type MyTaskDayMarks,
   type MyWorkAiEntry,
@@ -864,9 +864,10 @@ const MARK_SPACE = { select: { key: true } } as const;
 const MARK_LINKED = { select: { customer: MARK_CUSTOMER }, orderBy: { createdAt: "asc" }, take: 1 } as const;
 
 /**
- * Ngày trong tháng chứa `month` có ít nhất 1 việc người xem thấy (mọi trạng thái — cùng luật xếp ngày với lưới Tháng: hạn trong tháng
- * hoặc ngày hoàn thành trong tháng), kèm khoá Không gian của các việc ngày đó để client lọc theo Không gian đang chọn. Cùng phạm vi /
- * quyền với kế hoạch (planItemBaseWhere). Không theo từ khoá tìm.
+ * Ngày trong tháng chứa `month` có ít nhất 1 việc người xem thấy (mọi trạng thái — cùng luật xếp ngày với lưới Lịch V3 `v3DayOf`: hạn
+ * trong tháng → ngày hạn; đã đóng → ngày hoàn thành; chưa xong có Ngày làm trong tháng → Ngày làm, Ngày làm cũ → hôm nay — OGS-350), kèm
+ * khoá Không gian của các việc ngày đó để client lọc theo Không gian đang chọn. Cùng phạm vi / quyền với kế hoạch (planItemBaseWhere).
+ * Không theo từ khoá tìm.
  */
 export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQuery, month: Ymd, now: Date = new Date()): Promise<MyTaskDayMarks> {
   const start = monthStart(month);
@@ -874,12 +875,17 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
   const { from, to } = rangeInstants(range);
   const inMonth = { gte: dbDay(range.start), lte: dbDay(range.end) };
   const closedInMonth = { status: CLOSED_IN, updatedAt: { gte: from, lt: to } };
+  const today = vnToday(now);
+  // OGS-350: việc chưa xong xếp theo Ngày làm (tạo từ ô ngày của Lịch — Hạn trống). Tháng có hôm nay → cả Ngày làm cũ (xếp vào hôm nay).
+  const todayInMonth = today >= range.start && today <= range.end;
+  const workInMonth = { status: OPEN, startDate: todayInMonth ? { lte: dbDay(range.end) } : inMonth };
   const [items, subtasks] = await Promise.all([
     db.workItem.findMany({
-      where: { AND: [...planItemBaseWhere(session, query), { OR: [{ deadline: inMonth }, closedInMonth] }] },
+      where: { AND: [...planItemBaseWhere(session, query), { OR: [{ deadline: inMonth }, closedInMonth, workInMonth] }] },
       select: {
         status: true,
         deadline: true,
+        startDate: true,
         updatedAt: true,
         workspace: true,
         area: true,
@@ -894,12 +900,13 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
       where: {
         AND: [
           ...planSubtaskBaseWhere(session, query),
-          { OR: [{ deadline: inMonth }, { deadline: null, workItem: { deadline: inMonth } }, closedInMonth] },
+          { OR: [{ deadline: inMonth }, { deadline: null, workItem: { deadline: inMonth } }, closedInMonth, workInMonth] },
         ],
       },
       select: {
         status: true,
         deadline: true,
+        startDate: true,
         updatedAt: true,
         workItem: {
           select: { deadline: true, workspace: true, area: true, space: MARK_SPACE, customer: MARK_CUSTOMER, crmCustomerLinks: MARK_LINKED },
@@ -909,11 +916,11 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
       take: DAY_MARK_CAP + 1,
     }),
   ]);
-  const today = vnToday(now);
   const days: Record<Ymd, PlanSpaceKey[]> = {};
   const mark = (row: {
     status: MyWorkEntry["status"];
     deadline: Date | null;
+    startDate: Date | null;
     updatedAt: Date;
     workspace: string | null;
     area: string | null;
@@ -923,9 +930,10 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
     const entry = {
       status: row.status,
       deadline: row.deadline ? dateOnly(row.deadline) : null,
+      startDate: row.startDate ? dateOnly(row.startDate) : null,
       closedAt: isClosedStatus(row.status) ? row.updatedAt.toISOString() : null,
     };
-    const day = planDayOf(entry, range, "month", today);
+    const day = v3DayOf(entry, range, "month", today);
     if (!day) return;
     const key = spaceKeyOf(row);
     const list = (days[day] ??= []);
@@ -939,6 +947,7 @@ export async function loadMyTaskDayMarks(session: AuthzSession, query: MyWorkQue
     mark({
       status: row.status,
       deadline: row.deadline ?? parent.deadline,
+      startDate: row.startDate,
       updatedAt: row.updatedAt,
       workspace: parent.workspace,
       area: parent.area,
