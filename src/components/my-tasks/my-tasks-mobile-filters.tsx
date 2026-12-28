@@ -129,6 +129,7 @@ export function MobileSearchBar({
   count,
   onOpenFilters,
   onCreate,
+  hideSearch = false,
 }: {
   search: string;
   onSearch: (value: string) => void;
@@ -138,13 +139,15 @@ export function MobileSearchBar({
   onOpenFilters: () => void;
   /** OGS-313: nút + → form gọn Quick Add. */
   onCreate?: () => void;
+  /** OGS-316: chế độ Workload không có ô tìm (chỉ còn nút Lọc + chip đang lọc). */
+  hideSearch?: boolean;
 }) {
   const t = useTranslations("components.myTasks.myTasksMobile");
   const active = count ?? chips.length;
   return (
     <div className="space-y-2">
       <div role="search" className="flex items-center gap-2">
-        <PlanSearch value={search} onChange={onSearch} className="min-w-0 flex-1" />
+        {hideSearch ? <div className="min-w-0 flex-1" /> : <PlanSearch value={search} onChange={onSearch} className="min-w-0 flex-1" />}
         <button
           type="button"
           onClick={onOpenFilters}

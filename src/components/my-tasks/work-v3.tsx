@@ -200,15 +200,34 @@ export function WorkSearch({ value, onChange }: { value: string; onChange: (valu
   );
 }
 
-export function GroupBySelect({ value, onChange }: { value: MyWorkGroupBy; onChange: (value: MyWorkGroupBy) => void }) {
+/**
+ * Ô chọn "Nhóm theo". OGS-316: có `workload` (phạm vi Team / Toàn công ty) → thêm mục "Workload" cuối danh sách; đang bật thì ô hiện
+ * "Nhóm theo Workload", chọn 1 kiểu nhóm thì màn cha tắt Workload.
+ */
+export function GroupBySelect({
+  value,
+  onChange,
+  workload,
+}: {
+  value: MyWorkGroupBy;
+  onChange: (value: MyWorkGroupBy) => void;
+  workload?: { active: boolean; onSelect: () => void } | null;
+}) {
   const t = useTranslations("components.myTasks.workV3");
   const tBlocks = useTranslations("components.myTasks.myWorkBlocks");
-  const options = MY_WORK_GROUP_BYS.map((g) => ({ value: g, label: tBlocks(`kieu.${g}`) }));
+  const keys: readonly (MyWorkGroupBy | "workload")[] = workload ? [...MY_WORK_GROUP_BYS, "workload"] : MY_WORK_GROUP_BYS;
+  const current: MyWorkGroupBy | "workload" = workload?.active ? "workload" : value;
+  const options = keys.map((g) => ({ value: g, label: tBlocks(`kieu.${g}`) }));
   return (
-    <div className="w-[190px] min-w-0" data-work-group-by={value}>
+    <div className="w-[190px] min-w-0" data-work-group-by={current}>
       <CustomSelect
-        value={value}
+        value={current}
         onChange={(v) => {
+          if (v === current) return;
+          if (v === "workload") {
+            workload?.onSelect();
+            return;
+          }
           const next = MY_WORK_GROUP_BYS.find((g) => g === v);
           if (next) onChange(next);
         }}
@@ -217,7 +236,7 @@ export function GroupBySelect({ value, onChange }: { value: MyWorkGroupBy; onCha
         aria-label={tBlocks("nhomTheo")}
         triggerContent={
           <>
-            <span className="min-w-0 flex-1 truncate text-left">{t("nhomTheoValue", { name: tBlocks(`kieu.${value}`) })}</span>
+            <span className="min-w-0 flex-1 truncate text-left">{t("nhomTheoValue", { name: tBlocks(`kieu.${current}`) })}</span>
             <ChevronDown size={14} aria-hidden className="shrink-0 text-slate-400" />
           </>
         }

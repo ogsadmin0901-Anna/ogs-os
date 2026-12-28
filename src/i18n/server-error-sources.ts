@@ -6,6 +6,8 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-316 — Workload theo PIC (lib/workload-server.ts).
+  workloadNguoiNgoaiPhamVi: "Người này không thuộc phạm vi bạn đang xem",
   // OGS-322 — Xoá Khách hàng / Nhãn hàng chỉ CEO V6.3 (lib/crm/client-delete-model.ts CLIENT_DELETE_MSG).
   clientDeleteChiCeo: "Chỉ CEO V6.3 xoá được Khách hàng / Nhãn hàng",
   clientDeleteKhongThayKhach: "Không tìm thấy khách hàng",

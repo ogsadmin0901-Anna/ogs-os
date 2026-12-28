@@ -5590,7 +5590,8 @@
           "client": "Client",
           "project": "Project",
           "space": "Space",
-          "none": "No grouping"
+          "none": "No grouping",
+          "workload": "Workload"
         },
         "chuaGiao": "Unassigned",
         "chuaGanKhach": "No client",
@@ -5608,7 +5609,51 @@
           "people": "People",
           "os": "OS"
         },
-        "soViec": "{count, plural, one {# task} other {# tasks}}"
+        "soViec": "{count, plural, one {# task} other {# tasks}}",
+        "chipWorkload": "View: Workload"
+      },
+      "myWorkWorkload": {
+        "nhanThang": "{month}/{year}",
+        "chonKy": "Choose period",
+        "ky": {
+          "week": "Week",
+          "month": "Month"
+        },
+        "kyTruoc": "Previous period",
+        "kySau": "Next period",
+        "ghiChu": "Open, Overdue and Awaiting approval are current counts. % on time counts done tasks whose original deadline falls in the period.",
+        "cot": {
+          "pic": "PIC"
+        },
+        "so": {
+          "open": "Open",
+          "overdue": "Overdue",
+          "review": "Awaiting approval",
+          "onTime": "% on time"
+        },
+        "soNgan": {
+          "open": "Open",
+          "overdue": "Overdue",
+          "review": "Approval",
+          "onTime": "On time"
+        },
+        "moDanhSach": "View {count} “{metric}” tasks of {name}",
+        "tenBan": "{name} (you)",
+        "dangTai": "Loading workload…",
+        "khongTaiDuoc": "Couldn't load workload",
+        "trong": "No members in this scope yet",
+        "coRatNhieu": "Too many tasks — counts may be incomplete.",
+        "quayLai": "Back",
+        "tieuDeDanhSach": "{metric} · {name}",
+        "soViec": "{count} tasks",
+        "moTaDanhSachPhanTram": "{count} done tasks with original deadline in {period} · {late} late",
+        "khongTaiDuocDanhSach": "Couldn't load the task list",
+        "khongCoViec": "No tasks",
+        "han": "Due {date}",
+        "chuaCoHan": "No due date",
+        "deadlineGoc": "Original deadline {date}",
+        "tre": "Late",
+        "dungHan": "On time"
       },
       "myWorkFilter": {
         "loc": "Filter",
@@ -16668,6 +16713,7 @@
     "waitingNgayKhongHopLe": "Invalid follow-up date",
     "waitingKhongThayNguoi": "Couldn't find the waited-for person — pick again",
     "waitingEpicChuaDung": "Epics can't use Waiting for yet",
+    "workloadNguoiNgoaiPhamVi": "This person isn't in the scope you're viewing",
     "clientDeleteChiCeo": "Only the CEO (V6.3) can delete clients / brands",
     "clientDeleteKhongThayKhach": "Client not found",
     "clientDeleteKhongThayNhan": "Brand not found",

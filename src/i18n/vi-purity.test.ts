@@ -108,6 +108,10 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   { prefix: "components.workWaiting.", words: ["follow", "up"] },
   { prefix: "components.spaces.workItemHistory.field.waitingFollowUpDate", words: ["follow", "up"] },
   { prefix: "serverErrors.waitingNgayKhongHopLe", words: ["follow", "up"] },
+  // OGS-316: chế độ "Workload" của Việc của tôi và cột "Deadline gốc" — giữ đúng chữ người giao + spec PO chốt (Anna 27/12).
+  { prefix: "components.myTasks.myWorkWorkload.", words: ["workload", "deadline"] },
+  { prefix: "components.myTasks.myWorkBlocks.kieu.workload", words: ["workload"] },
+  { prefix: "components.myTasks.myWorkBlocks.chipWorkload", words: ["workload"] },
   // OGS-303: CEO Radar — tên khối / nhãn giữ đúng tiếng Anh như mockup Anna duyệt (spec v3 mục 7: Performance, Target Revenue, Target /
   // Actual Client, Tier, Unclassified, Private, Cashflow, Estimated Profit, tên vai và tên 5 mục 01–05). Chữ tiếng Anh khác vẫn bị bắt.
   {
