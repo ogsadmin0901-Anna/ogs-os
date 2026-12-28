@@ -1,9 +1,11 @@
-import { isYmd, vnMinuteOfDay, vnYmd, type Ymd } from "@/lib/calendar-time";
+import { addDays, isYmd, vnMinuteOfDay, vnYmd, type Ymd } from "@/lib/calendar-time";
 import type { GoogleCalendarEvent } from "@/lib/calendar-w14/calendar-w14-model";
 import { isOsPushedEvent } from "./os-push-model";
 
 // OGS-208 — đọc sự kiện Google Calendar (lịch chính của người xem, CHỈ ĐỌC). THUẦN, test: calendar-events-model.test.ts.
-// Đầu vào: JSON trang `events.list` (singleEvents=true). Bỏ sự kiện đã huỷ / thiếu giờ. Sự kiện kéo nhiều ngày hiện ở ngày bắt đầu.
+// Đầu vào: JSON trang `events.list` (singleEvents=true). Bỏ sự kiện đã huỷ / thiếu giờ. Sự kiện kéo nhiều ngày hiện ở ngày bắt đầu (W14).
+// OGS-350: sự kiện kéo nhiều ngày có thêm `endDay` (ngày cuối, tính cả ngày đó) + `endClock` (giờ kết thúc ở ngày cuối, sự kiện có giờ) —
+// Lịch V3 tách ra hiện ở mọi ngày (src/lib/my-work-google-model.ts). Sự kiện 1 ngày không có 2 khoá này.
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const hhmm = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
@@ -45,10 +47,18 @@ export function parseGoogleEvent(raw: unknown, untitled: string): GoogleCalendar
     const end = parseInstant(event.end);
     const day = vnYmd(start);
     const endTime = end && vnYmd(end) === day ? hhmm(vnMinuteOfDay(end)) : null;
-    return { id, title, day, time: hhmm(vnMinuteOfDay(start)), endTime, link: safeLink };
+    // Kết thúc đúng 00:00 → ngày cuối là ngày trước đó (họp 22:00 → 00:00 vẫn là 1 ngày).
+    const lastDay = end && end.getTime() > start.getTime() ? vnYmd(new Date(end.getTime() - 1)) : day;
+    const span = end && lastDay > day ? { endDay: lastDay, endClock: hhmm(vnMinuteOfDay(end)) } : {};
+    return { id, title, day, time: hhmm(vnMinuteOfDay(start)), endTime, link: safeLink, ...span };
   }
   const date = str(event.start?.date);
-  if (date && isYmd(date)) return { id, title, day: date as Ymd, time: null, endTime: null, link: safeLink };
+  if (date && isYmd(date)) {
+    // Cả ngày: end.date của Google là ngày SAU ngày cuối.
+    const endDate = str(event.end?.date);
+    const lastDay = endDate && isYmd(endDate) ? addDays(endDate, -1) : date;
+    return { id, title, day: date as Ymd, time: null, endTime: null, link: safeLink, ...(lastDay > date ? { endDay: lastDay } : {}) };
+  }
   return null;
 }
 

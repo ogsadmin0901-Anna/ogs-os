@@ -55,7 +55,11 @@ import {
 } from "@/lib/my-work-blocks-model";
 import type { WorkItemStatus } from "@prisma/client";
 import { addMonths, monthStart } from "@/lib/calendar-month";
-import { PlanFacets, PlanMonthGrid, PlanStepper, PlanWeekGrid, PeriodToggle, WORKSPACE_LABEL, workspaceOptions } from "./my-work-plan";
+import { PlanFacets, PlanStepper, PeriodToggle, WORKSPACE_LABEL, workspaceOptions } from "./my-work-plan";
+import { GoogleGridNote, SelectedDayAgenda, WorkCalendar } from "./work-v3-calendar";
+import { useGoogleMonths } from "./use-google-months";
+import { useGoogleConnect } from "@/components/calendar/use-google-connect";
+import { combineGoogleMonths, googleByDay, googleMarkedDays, monthSpan, monthsToLoad, type GoogleDayEvent } from "@/lib/my-work-google-model";
 import { MiniMonthCalendar, useSpaceLabel } from "./my-work-spaces";
 import { CustomSelect } from "@/components/custom-select";
 import {
@@ -210,6 +214,12 @@ import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 // các nhóm theo Không gian + nhóm "Chưa có hạn" (việc chưa có hạn nằm cuối khối); khối Client ghi tên khách trên dòng; việc xong vẫn gom vào
 // "Đã xong (N)" cuối khối (OGS-315). Chỉ khi đang nhóm theo Khối (phạm vi Của tôi, hoặc Nhóm / Toàn công ty chọn Khối) — PIC / Brand-Client
 // giữ khối riêng. Gập / mở chung cho 2 bản, lưu trong trình duyệt. Chip / ô khác, Tuần / Tháng / Focus, tab Lịch > Việc không đổi.
+
+// OGS-350 (máy tính): chế độ Lịch Ngày / Tuần / Tháng mới (work-v3-calendar.tsx) — chip họp Google Calendar của CHÍNH người xem (mọi phạm
+// vi) xếp trước chip việc; bấm chỗ trống trong ô ngày → form Tạo việc (Ngày làm = ngày đó). Cột trái: chấm lịch nhỏ gồm cả ngày có họp
+// Google + khối "Lịch ngày đã chọn" (họp Google của ngày đang chọn — chế độ Lịch: ngày bấm trên lịch nhỏ, còn lại ngày mốc; nút "Xem lịch" → Lịch · Ngày). Họp Google đọc theo tháng
+// (use-google-months.ts — dùng lại getGoogleCalendarEvents của Lịch W14, đã bỏ sự kiện OS tự đẩy sang), ghép với việc ở client
+// (my-work-google-model.ts). Chưa kết nối / hết hạn → nhắc + nút Kết nối ở khối "Lịch ngày đã chọn"; việc OS vẫn hiện như cũ.
 
 const MOBILE_QUERY = MY_WORK_MOBILE_QUERY;
 /** OGS-316: ?mode=workload — đang ở chế độ Workload. */
@@ -373,6 +383,8 @@ export function MyTasksView({
   const wide = useMediaQuery("(min-width: 1024px)", false);
   /** OGS-313: form gọn Quick Add (gợi ý nơi lưu) — null = đóng. Máy tính còn có ô Quick Add 1 dòng ở đầu màn. */
   const [quickCreate, setQuickCreate] = useState<QuickSpaceHint | null>(null);
+  /** OGS-350: form Tạo việc mở từ ô ngày của Lịch — Ngày làm điền sẵn ngày này. null = mở từ nút khác. */
+  const [createDay, setCreateDay] = useState<Ymd | null>(null);
   /** OGS-189: việc đang mở tấm ⋯. */
   const [quickEntry, setQuickEntry] = useState<MyWorkEntry | null>(null);
   /**
@@ -502,6 +514,11 @@ export function MyTasksView({
     if (url.href !== window.location.href) replaceUrl(url);
   }, [card, mode]);
 
+  /**
+   * OGS-350: ngày của khối "Lịch ngày đã chọn" do bấm lịch nhỏ ở chế độ Lịch (null = theo ngày mốc). Đổi kỳ / chế độ
+   * (goTo) thì về ngày mốc.
+   */
+  const [agendaPick, setAgendaPick] = useState<Ymd | null>(null);
   const goTo = useCallback(
     (next: { view?: MyWorkView; date?: Ymd; scope?: MyWorkScope }) => {
       const nv = next.view ?? view;
@@ -512,6 +529,7 @@ export function MyTasksView({
       setCalMonth(monthStart(nd));
       setScope(ns);
       setOpened(null);
+      setAgendaPick(null);
       // OGS-310: chip Focus của điện thoại đi cùng chế độ Focus (đổi ở máy tính cũng khớp khi thu cửa sổ).
       if (nv === "focus") setChip("focus");
       else setChip((c) => (c === "focus" ? DEFAULT_MOBILE_CHIP : c));
@@ -712,6 +730,41 @@ export function MyTasksView({
     return set;
   }, [marks, calMonth, filters.workspace]);
   const marksLoad = marks && marks.month === calMonth ? "ready" : "loading";
+
+  // ---------- OGS-350: họp Google Calendar của người xem ----------
+  const tCal = useTranslations("components.myTasks.workV3.calendar");
+  const googleViewRange = useMemo(() => planRange(shownView, shownAnchor), [shownView, shownAnchor]);
+  const agendaDay = agendaPick && mode === "calendar" && agendaPick >= googleViewRange.start && agendaPick <= googleViewRange.end ? agendaPick : anchor;
+  const googleMonths = useMemo(() => monthsToLoad(googleViewRange, [calMonth, anchor, agendaDay]), [googleViewRange, calMonth, anchor, agendaDay]);
+  const google = useGoogleMonths(googleMonths, {
+    // Chỉ máy tính, tab Công việc (điện thoại: tab Lịch W14 đã có Google).
+    enabled: !isMobile && desktopSection === "tasks",
+    skipMedia: MOBILE_QUERY,
+    refreshKey: data.loadedAt,
+    errorText: tCal("loiGoogle"),
+  });
+  const googleAll = useMemo(() => combineGoogleMonths(googleMonths, google.states), [googleMonths, google.states]);
+  const googleDays = useMemo(
+    () => (googleMonths.length > 0 ? googleByDay(googleAll.events, { start: googleMonths[0], end: monthSpan(googleMonths[googleMonths.length - 1]).end }) : new Map<Ymd, GoogleDayEvent[]>()),
+    [googleAll.events, googleMonths],
+  );
+  // Lưới Lịch: trạng thái của các tháng thuộc kỳ đang xem · khối "Lịch ngày đã chọn": của tháng chứa ngày đang chọn.
+  const googleGridView = useMemo(() => combineGoogleMonths(monthsToLoad(googleViewRange), google.states).view, [googleViewRange, google.states]);
+  const googleAgendaView = useMemo(() => combineGoogleMonths([monthStart(agendaDay)], google.states).view, [agendaDay, google.states]);
+  const markedAll = useMemo(() => {
+    const out = new Set(marked);
+    for (const day of googleMarkedDays(googleDays, monthSpan(calMonth))) out.add(day);
+    return out;
+  }, [marked, googleDays, calMonth]);
+  const tGoogle = useTranslations("components.calendar.w14.view");
+  const googleConnect = useGoogleConnect({
+    failText: tGoogle("chuaKetNoiDuoc"),
+    onConnected: (email) => {
+      toast.success(tGoogle("daKetNoiGoogle", { email }));
+      google.retry();
+    },
+    onPopupClosed: google.retry,
+  });
 
   const closeDrawer = useCallback(() => setOpened(null), []);
   const sections = useMemo(() => availableSections(data.ai !== null), [data.ai]);
@@ -934,8 +987,44 @@ export function MyTasksView({
    * OGS-313: nút + của nhóm Không gian / màn trống / nút + điện thoại → form gọn Quick Add. Gợi ý nơi lưu: Không gian của nhóm (spaceKeyOf; +
    * space của việc trong nhóm) → Không gian đang lọc → Nội bộ; nhóm / ô lọc là 1 khách → chọn sẵn khách đó ở ô Khách · Nhãn.
    */
-  const openCreate = useCallback(() => setQuickCreate({ groupKey: null, spaceId: null, selectedKey: filters.workspace }), [filters.workspace]);
-  const closeQuickCreate = useCallback(() => setQuickCreate(null), []);
+  const openCreate = useCallback(() => {
+    setCreateDay(null);
+    setQuickCreate({ groupKey: null, spaceId: null, selectedKey: filters.workspace });
+  }, [filters.workspace]);
+  /** OGS-350: bấm chỗ trống trong ô ngày của Lịch → form Tạo việc, Ngày làm = ngày đó. */
+  const openCreateOn = useCallback(
+    (day: Ymd) => {
+      setCreateDay(day);
+      setQuickCreate({ groupKey: null, spaceId: null, selectedKey: filters.workspace });
+    },
+    [filters.workspace],
+  );
+  const closeQuickCreate = useCallback(() => {
+    setQuickCreate(null);
+    setCreateDay(null);
+  }, []);
+  /** OGS-350: nút "Xem lịch" của khối "Lịch ngày đã chọn" → chế độ Lịch · Ngày của ngày đang chọn. */
+  const openDayCalendar = useCallback(() => {
+    setMode("calendar");
+    goTo({ view: "day", date: agendaDay });
+  }, [goTo, agendaDay]);
+  /**
+   * OGS-350: bấm ngày trên lịch nhỏ. Chế độ Lịch → chỉ chọn ngày cho khối "Lịch ngày đã chọn" (ngày ngoài kỳ đang xem → chuyển kỳ, giữ
+   * Ngày / Tuần / Tháng); "Xem lịch" mới mở Lịch · Ngày. Danh sách / Kanban giữ như cũ (chuyển sang Ngày của ngày đó).
+   */
+  const pickMiniDay = useCallback(
+    (day: Ymd) => {
+      if (mode !== "calendar") {
+        setAgendaPick(null);
+        pickDay(day);
+        return;
+      }
+      // goTo đặt lại ngày đã chọn → gọi trước, rồi mới chọn ngày.
+      if (day < googleViewRange.start || day > googleViewRange.end) goTo({ date: day });
+      setAgendaPick(day);
+    },
+    [mode, pickDay, goTo, googleViewRange],
+  );
 
   const listError = load.status === "error" ? load.message : null;
   const activeKey = opened ? entryKey(opened) : null;
@@ -950,7 +1039,23 @@ export function MyTasksView({
   let desktopBody: ReactNode;
   if (load.status === "loading") desktopBody = <ScreenLoading variant="list" rows={6} label={tPlan("dangTai")} />;
   else if (load.status === "error") desktopBody = <ScreenError title={tPlan("khongTaiDuoc")} message={load.message} onRetry={() => reload()} />;
-  else if (v3Total === 0 && !desktopFiltered && !kindFiltered) desktopBody = <EmptyState onCreate={openCreate} view={shownView} />;
+  else if (mode === "calendar") {
+    // OGS-350: Lịch luôn vẽ lưới (kể cả kỳ không có việc) — ô trống bấm để tạo việc, họp Google vẫn hiện.
+    desktopBody = (
+      <WorkCalendar
+        view={shownView}
+        anchor={shownAnchor}
+        today={today}
+        now={now}
+        tasks={byDay}
+        google={googleDays}
+        note={<GoogleGridNote view={googleGridView} onRetry={google.retry} />}
+        onOpen={openEntry}
+        onCreate={openCreateOn}
+        onPickDay={pickDay}
+      />
+    );
+  } else if (v3Total === 0 && !desktopFiltered && !kindFiltered) desktopBody = <EmptyState onCreate={openCreate} view={shownView} />;
   else if (v3Total === 0) desktopBody = <ScreenNoResults hint={tPlan("khongCoViecKhopKy")} onClear={() => resetDesktopFilters(true)} clearLabel={tFilter("datLaiBoLoc")} />;
   else if (v3Shown === 0) desktopBody = <ScreenEmpty icon={<CheckCircle2 size={22} className="text-emerald-600" />} title={tPlan("khongCoViecNao")} />;
   else if (mode === "kanban") {
@@ -967,13 +1072,6 @@ export function MyTasksView({
         onMove={moveKanban}
       />
     );
-  } else if (mode === "calendar") {
-    desktopBody =
-      shownView === "month" ? (
-        <PlanMonthGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onPickDay={pickDay} />
-      ) : (
-        <PlanWeekGrid anchor={shownAnchor} today={today} now={now} byDay={byDay} onOpen={openEntry} />
-      );
   } else {
     desktopBody = (
       <WorkTable
@@ -1306,7 +1404,8 @@ export function MyTasksView({
     <>
       {/* Thanh trên: ‹ › khoảng + Hôm nay · Ngày / Tuần / Tháng · Của tôi / Nhóm / Toàn công ty (chỉ phạm vi được phép — máy chủ chặn). */}
       <div className="flex flex-wrap items-center justify-between gap-3" data-work-period-bar>
-        <div className="min-w-0 flex-1">
+        {/* OGS-350: flex-auto — thiếu chỗ thì xuống dòng thay vì cắt khoảng ngày (tuần qua năm "28/12/2026 – 03/01/2027"). */}
+        <div className="min-w-0 flex-auto">
           <PlanStepper view={desktopView} anchor={anchor} today={today} disabled={load.status === "loading"} onStep={step} onToday={goToday} alwaysToday />
         </div>
         <PeriodToggle value={desktopView} onChange={changeView} disabled={load.status === "loading"} />
@@ -1375,12 +1474,21 @@ export function MyTasksView({
               <MiniMonthCalendar
                 month={calMonth}
                 today={today}
-                selected={anchor}
+                selected={agendaDay}
                 range={planRange(desktopView, anchor)}
-                marked={marked}
+                marked={markedAll}
                 load={marksLoad}
                 onMonth={stepCalMonth}
-                onPick={pickDay}
+                onPick={pickMiniDay}
+              />
+              <SelectedDayAgenda
+                day={agendaDay}
+                view={googleAgendaView}
+                events={googleDays.get(agendaDay) ?? []}
+                connecting={googleConnect.connecting}
+                onConnect={googleConnect.connect}
+                onRetry={google.retry}
+                onOpenCalendar={openDayCalendar}
               />
               <PrincipleCard />
             </div>
@@ -1393,7 +1501,16 @@ export function MyTasksView({
           </div>
         )}
       </div>
-      {quickCreate && <QuickAddSheet mobile={isMobile} hint={quickCreate} defaultDate={shownAnchor} onClose={closeQuickCreate} onCreated={onCreated} />}
+      {quickCreate && (
+        <QuickAddSheet
+          mobile={isMobile}
+          hint={quickCreate}
+          defaultDate={createDay ? null : shownAnchor}
+          workDate={createDay}
+          onClose={closeQuickCreate}
+          onCreated={onCreated}
+        />
+      )}
       {quickEntry && (
         <MyTaskQuickSheet
           key={entryKey(quickEntry)}

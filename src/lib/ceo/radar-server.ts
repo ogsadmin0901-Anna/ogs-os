@@ -91,7 +91,8 @@ const json = (v: unknown) => v as Prisma.InputJsonValue;
 
 // ---------- Khoản thu từ Tài chính ----------
 
-const projectCustomerSelect = {
+/** Khách của 1 dự án (OGS-341: tab Danh mục khách hàng nối hợp đồng → khách bằng đúng luật này). */
+export const projectCustomerSelect = {
   crmCustomerLinks: { select: { customer: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" }, take: 1 },
   annex: { select: { client: { select: { id: true, name: true } } } },
   issuedAnnex: { select: { client: { select: { id: true, name: true } } } },
@@ -108,7 +109,7 @@ const invoiceCustomerSelect = {
 type InvoiceCustomerSource = Prisma.FinInvoiceGetPayload<{ select: typeof invoiceCustomerSelect }>;
 type ProjectCustomerSource = Prisma.SpaceProjectGetPayload<{ select: typeof projectCustomerSelect }>;
 
-const customerOfProject = (p: ProjectCustomerSource | null | undefined) =>
+export const customerOfProject = (p: ProjectCustomerSource | null | undefined) =>
   p ? (p.crmCustomerLinks[0]?.customer ?? p.annex?.client ?? p.issuedAnnex?.client ?? null) : null;
 
 function customerOf(i: InvoiceCustomerSource): { id: string; name: string } | null {
@@ -532,6 +533,29 @@ async function loadClientCashflow(view: RadarView, items: readonly RadarCashItem
  */
 export async function loadPlanView(session: AuthSession, period: RadarPeriod): Promise<PlanView> {
   await assertCeoRadar(session);
+  return (await planWithCash(period)).plan;
+}
+
+/**
+ * Tab 4 «Danh mục khách hàng» (OGS-341): ĐÚNG PlanView của tab 1 (Revenue Actual khối D, Client Cashflow khối E, Tier khối A) + khách có nợ
+ * quá hạn (khoản Dự thu Dịch vụ của Radar có hạn thanh toán trước hôm nay). Khoản thu Finance lỗi → `overdueCustomerIds` = null.
+ */
+export async function loadPlanViewWithOverdue(
+  session: AuthSession,
+  period: RadarPeriod,
+): Promise<{ plan: PlanView; overdueCustomerIds: string[] | null }> {
+  await assertCeoRadar(session);
+  const { plan, items, today } = await planWithCash(period);
+  if (plan.cashError) return { plan, overdueCustomerIds: null };
+  const overdue = new Set<string>();
+  for (const i of items) {
+    if (i.kind === "SERVICE" && i.status === "EXPECTED" && i.customerId && i.dueDate && i.dueDate < today && i.amount > 0) overdue.add(i.customerId);
+  }
+  return { plan, overdueCustomerIds: [...overdue] };
+}
+
+/** Dựng PlanView (gọi SAU cổng quyền) + khoản thu Radar dùng để dựng nó. */
+async function planWithCash(period: RadarPeriod): Promise<{ plan: PlanView; items: RadarCashItem[]; today: string }> {
   const { view, items, today, cashError } = await buildRadarFor(period, { softCash: true });
   const soft = <T>(label: string, p: Promise<T>): Promise<T | null> =>
     p.catch((err: unknown) => {
@@ -544,7 +568,7 @@ export async function loadPlanView(session: AuthSession, period: RadarPeriod): P
     // Khoản thu Finance lỗi → E (Đã thu / Dự thu dùng chung khoản thu đó) cũng báo lỗi, không hiện số thiếu.
     cashError ? Promise.resolve(null) : soft("Client Cashflow", loadClientCashflow(view, items, today)),
   ]);
-  return {
+  const plan: PlanView = {
     radar: view,
     cashError,
     scenarios: planScenariosOf(
@@ -557,6 +581,7 @@ export async function loadPlanView(session: AuthSession, period: RadarPeriod): P
     // Cùng khoản thu Dịch vụ của khối E → cộng các tháng = Đã thu / Dự thu tiếp của E.
     cashMonthly: cashflow ? buildMonthly(items.filter((i) => i.kind === "SERVICE"), period) : null,
   };
+  return { plan, items, today };
 }
 
 /**

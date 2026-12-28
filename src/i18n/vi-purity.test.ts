@@ -138,6 +138,18 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   { prefix: "components.ceo.radar.planLink.", words: ["revenue", "clients", "headcount", "commission", "summary", "client", "cashflow"] },
   // OGS-338: màn Sub-category — "Category" (cột file FO như form Nhập Chi), "Payroll" (tên Category cố định của file FO).
   { prefix: "components.finance.subCategories.", words: ["category", "payroll"] },
+  // OGS-341: tab Danh mục khách hàng — tên thẻ KPI (Active, Pipeline, Top 5, Renewal, Churn), 4 pha Pipeline (Lead / Qualified / Won / Lost),
+  // cột bảng khách (Client · Brand · PIC · Status · Tier · Revenue · Margin · Risk), "Deal", "Revenue Actual" giữ đúng nguyên văn spec PO
+  // (28/12). Chữ tiếng Anh khác vẫn bị bắt.
+  {
+    prefix: "components.ceo.clientsTab.",
+    words: [
+      "active", "pipeline", "top", "renewal", "churn", "deal", "lead", "qualified", "won", "lost", "client", "brand", "pic", "status", "tier",
+      "revenue", "actual", "margin", "risk", "space", "crm",
+      // Chữ nguyên văn mockup Anna 28/12: "Client portfolio", "Portfolio health", "Active clients", "CEO", "Finance", "weighted forecast".
+      "portfolio", "health", "clients", "ceo", "finance", "weighted", "forecast",
+    ],
+  },
   // OGS-361: tab Dòng tiền & Công nợ — nhãn mockup Anna đặt sẵn (spec mục 11): "Cash control", "Cash balance", "AR Aging", "Cashflow theo
   // tháng". Chữ tiếng Anh khác vẫn bị bắt.
   { prefix: "components.ceo.cash.", words: ["cash", "control", "balance", "aging", "cashflow"] },

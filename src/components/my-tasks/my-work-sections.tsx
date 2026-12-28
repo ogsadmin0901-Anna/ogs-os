@@ -24,7 +24,8 @@ import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 // MyWorkKindIcon). Dữ liệu: src/lib/my-work.ts (ai).
 // OGS-294: thêm tab "Lịch" cuối thanh (Lịch gộp vào Công việc) — là link sang /calendar (màn W14). Thanh dùng ở cả trang Việc của tôi
 // (Việc ↔ AI đổi tại chỗ qua onChange) lẫn tab Lịch (không có onChange → mọi tab là link). Điện thoại (≤ 900px): ẩn tab AI — đã có chip
-// "AI cần tôi" ở Việc của tôi (OGS-278) — còn Việc của tôi · Lịch.
+// "AI cần tôi" ở Việc của tôi (OGS-278) — còn Việc của tôi · Lịch. OGS-350: máy tính (> 900px) ẩn tab Lịch (link /calendar chuyển sang
+// trang Công việc chế độ Lịch).
 // OGS-318 (Anna 28/12): thẻ "Bước chờ bạn" (bước người tự thêm của quy trình — Duyệt kế hoạch, Duyệt DB…) có nút Duyệt / Trả sửa ngay
 // trên thẻ (máy tính + điện thoại) — gọi đúng completeHumanStep / returnHumanStep của panel việc; Duyệt hỏi xác nhận 1 bước (ghi chú tuỳ
 // chọn), Trả sửa bắt buộc ghi lý do. Bấm nút → đọc lại bước hiện tại của việc (getHumanStep) để duyệt đúng bước đang chờ.
@@ -115,7 +116,8 @@ export function MyWorkSectionTabs({
           "aria-selected": active,
           tabIndex: active || (value === null && tab === tabs[0]) ? 0 : -1,
           "data-my-work-section": tab,
-          className: cn(osTabClass(active), "min-h-11 md:min-h-10", tab === "ai" && "max-[900px]:hidden"),
+          // OGS-350: máy tính (> 900px) bỏ tab Lịch riêng — Lịch là chế độ xem của trang Công việc.
+          className: cn(osTabClass(active), "min-h-11 md:min-h-10", tab === "ai" && "max-[900px]:hidden", tab === "calendar" && "min-[901px]:hidden"),
         } as const;
         const label = (
           <>
