@@ -3414,7 +3414,7 @@
           "chuaCoDuAn": "None yet (created automatically when Won)",
           "dealDaCoDuAnSua": "Deal already has a project{value} — editing NMV / budget / measurement period here doesn't change the project's figures.",
           "duAnSeTaoKhiLuu": "Project created on save",
-          "dealThangTuTaoDuAn": "Moving the deal to Won automatically creates a PRJ project linked to the customer, copying the deal's service, NMV, budget and measurement period.",
+          "dealThangTuTaoDuAn": "Moving the deal to Won automatically creates a project (no PRJ code yet — the PRJ code is issued once there is a CEO-approved quote + the customer's approval email) linked to the customer, copying the deal's service, NMV, budget and measurement period.",
           "chonNgayBatDau": "Choose the project's start date"
         },
         "dealKanban": {
@@ -3447,7 +3447,7 @@
           "huy": "Cancel",
           "dangLuu": "Saving…",
           "chuyenVaTaoDuAn": "Move and create project",
-          "heThongTuTaoDuAn": "A Won deal automatically creates a PRJ project in the customer's space, linked to the customer, copying the deal's service, NMV, budget and measurement period.",
+          "heThongTuTaoDuAn": "A Won deal automatically creates a project (no PRJ code yet) in the customer's space, linked to the customer, copying the deal's service, NMV, budget and measurement period.",
           "chonNgayBatDau": "Choose the project's start date",
           "daTaoDuAn": "Project {code} created",
           "chuyenKhachSangDangPhucVu": "Move the customer to an active (serving) status?",

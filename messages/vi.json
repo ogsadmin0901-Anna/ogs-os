@@ -3414,7 +3414,7 @@
           "chuaCoDuAn": "Chưa có (tự tạo khi Thắng)",
           "dealDaCoDuAnSua": "Thương vụ đã có dự án{value} — sửa NMV / ngân sách / kỳ đo ở đây không đổi số của dự án.",
           "duAnSeTaoKhiLuu": "Dự án sẽ tạo khi lưu",
-          "dealThangTuTaoDuAn": "Thương vụ chuyển sang Thắng sẽ tự tạo 1 dự án mã PRJ, gắn với khách, chép dịch vụ, NMV, ngân sách và kỳ đo của thương vụ.",
+          "dealThangTuTaoDuAn": "Thương vụ chuyển sang Thắng sẽ tự tạo 1 dự án (chưa có mã PRJ — mã PRJ cấp khi có báo giá CEO duyệt + email khách đồng ý), gắn với khách, chép dịch vụ, NMV, ngân sách và kỳ đo của thương vụ.",
           "chonNgayBatDau": "Chọn ngày bắt đầu của dự án"
         },
         "dealKanban": {
@@ -3447,7 +3447,7 @@
           "huy": "Huỷ",
           "dangLuu": "Đang lưu…",
           "chuyenVaTaoDuAn": "Chuyển và tạo dự án",
-          "heThongTuTaoDuAn": "Thương vụ Thắng sẽ tự tạo 1 dự án mã PRJ trong không gian của khách, gắn với khách, chép dịch vụ, NMV, ngân sách và kỳ đo của thương vụ.",
+          "heThongTuTaoDuAn": "Thương vụ Thắng sẽ tự tạo 1 dự án (chưa có mã PRJ) trong không gian của khách, gắn với khách, chép dịch vụ, NMV, ngân sách và kỳ đo của thương vụ.",
           "chonNgayBatDau": "Chọn ngày bắt đầu của dự án",
           "daTaoDuAn": "Đã tạo dự án {code}",
           "chuyenKhachSangDangPhucVu": "Chuyển khách sang trạng thái đang phục vụ?",
