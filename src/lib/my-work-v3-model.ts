@@ -3,8 +3,8 @@ import { vnYmd, type Ymd } from "@/lib/calendar-time";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { isWaitingEntry } from "@/lib/work-waiting-model";
 import { effectiveWorkDate } from "@/lib/work-rollover-model";
-import { normalizeSearch, type SpaceEntry } from "@/lib/my-work-space-model";
-import { buildBlocks, compareInBlock, type BlockEntry, type WorkBlock } from "@/lib/my-work-group-model";
+import { CLIENT_KEY, normalizeSearch, type SpaceEntry } from "@/lib/my-work-space-model";
+import { blockCounts, blockNamesCustomer, buildBlocks, compareInBlock, type BlockEntry, type WorkBlock } from "@/lib/my-work-group-model";
 import {
   isOverdueEntry,
   matchesPlanFacets,
@@ -32,6 +32,10 @@ import {
 //  - Tìm không dấu: tên, ghi chú, mã việc, Nhãn hàng, Khách, Dự án.
 //  - Khối: chia trên mọi việc trong kỳ (để đầu khối có "xong / tổng"), rồi chỉ giữ dòng khớp thẻ; khối không còn dòng nào → bỏ.
 //    Lọc "Mọi việc": việc đã đóng xuống cuối khối.
+//  - OGS-345: khối Khách hàng (Nhóm theo Không gian) — việc con không thành dòng riêng khi việc cha cũng là 1 dòng của khối; việc con lẻ vẫn
+//    hiện, kèm "thuộc <việc cha>" (cờ parentNote). Số "N việc hiển thị" = số dòng sau khi gom; "xong" / tổng cũng tính sau khi gom. 4 thẻ số
+//    và các khối khác không đổi.
+//  - OGS-345: ô Brand = "Nhãn · Khách" (v3BrandCell); khối có tên là tên khách (hideCustomer) không lặp tên khách.
 
 export type V3Card = "open" | "overdue" | "waiting" | "done";
 export const V3_CARDS: readonly V3Card[] = ["open", "overdue", "waiting", "done"];
@@ -152,11 +156,42 @@ export function buildV3<E extends V3Entry>(
 /** Khối của bảng V3: khối "Nhóm theo" + số dòng đang hiện. Khối "Chưa có ngày" có kind "noDate". */
 export interface V3Block<E> extends Omit<WorkBlock<E>, "kind"> {
   kind: WorkBlock<E>["kind"] | "noDate";
-  /** Dòng đang hiện (đã lọc theo thẻ). */
+  /** Dòng đang hiện (đã lọc theo thẻ; khối Khách hàng: đã gom việc con). */
   rows: E[];
+  /** OGS-345: tên khối đã là tên khách → ô Brand không lặp tên khách. */
+  hideCustomer: boolean;
+  /** OGS-345: khối Khách hàng (Nhóm theo Không gian) — dòng việc con (lẻ) hiện "thuộc <việc cha>". */
+  parentNote: boolean;
 }
 
-type BlockableEntry = V3Entry & BlockEntry & SpaceEntry;
+/** Việc / việc con — đủ để biết việc con thuộc việc cha nào (việc con: `parent`). */
+export interface NestEntry {
+  kind: "item" | "subtask";
+  id: string;
+  parent?: { id: string; title: string } | null;
+}
+
+type BlockableEntry = V3Entry & BlockEntry & SpaceEntry & NestEntry;
+
+/** Khoá khối Khách hàng của "Nhóm theo Không gian". */
+export const CLIENT_BLOCK_KEY = `space:${CLIENT_KEY}`;
+
+/** OGS-345: bỏ việc con có việc cha cũng nằm trong danh sách (giữ thứ tự). Việc con lẻ giữ nguyên. */
+export function collapseSubtasks<E extends NestEntry>(rows: readonly E[]): E[] {
+  const items = new Set(rows.filter((r) => r.kind === "item").map((r) => r.id));
+  return rows.filter((r) => r.kind !== "subtask" || !r.parent || !items.has(r.parent.id));
+}
+
+/** OGS-345: chữ ô Brand — "Nhãn · Khách"; chỉ 1 trong 2 thì hiện cái đó; `hideCustomer` = khối đã mang tên khách. Không có gì → null. */
+export function v3BrandCell(
+  e: { brand?: { name: string } | null; customer: { name: string } | null },
+  hideCustomer: boolean,
+): { brand: string | null; customer: string | null; label: string | null } {
+  const brand = e.brand?.name?.trim() || null;
+  const customer = hideCustomer ? null : e.customer?.name?.trim() || null;
+  const label = [brand, customer].filter(Boolean).join(" · ") || null;
+  return { brand, customer, label };
+}
 
 /** Đưa việc đã đóng xuống cuối (giữ thứ tự trong mỗi phần). */
 function closedLast<E extends { status: string }>(rows: readonly E[]): E[] {
@@ -175,8 +210,16 @@ export function buildV3Blocks<E extends BlockableEntry>(
   };
   const blocks: V3Block<E>[] = [];
   for (const block of buildBlocks(result.dated, groupBy, opts)) {
+    const hideCustomer = blockNamesCustomer(block);
+    if (groupBy === "space" && block.key === CLIENT_BLOCK_KEY) {
+      // Gom theo dòng đang hiện: việc cha bị thẻ lọc ẩn thì việc con vẫn hiện (lẻ, kèm "thuộc <việc cha>").
+      const rows = collapseSubtasks(keep(block.entries));
+      const entries = collapseSubtasks(block.entries);
+      if (rows.length > 0) blocks.push({ ...block, entries, ...blockCounts(entries, opts.now), rows, hideCustomer, parentNote: true });
+      continue;
+    }
     const rows = keep(block.entries);
-    if (rows.length > 0) blocks.push({ ...block, rows });
+    if (rows.length > 0) blocks.push({ ...block, rows, hideCustomer, parentNote: false });
   }
   const noDateRows = keep([...result.noDate].sort(compareNoDate(opts.now)));
   if (noDateRows.length > 0) {
@@ -190,6 +233,8 @@ export function buildV3Blocks<E extends BlockableEntry>(
       space: null,
       entries: result.noDate,
       rows: noDateRows,
+      hideCustomer: false,
+      parentNote: false,
       done,
       total: result.noDate.length,
       overdue: 0,
