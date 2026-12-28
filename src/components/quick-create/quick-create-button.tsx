@@ -93,6 +93,14 @@ import {
 import type { BrandPickerHandle } from "@/components/quick-create/brand-picker";
 import { revealField } from "@/components/quick-create/reveal-field";
 import {
+  brandIdempotencyKey,
+  brandRuns,
+  createPerBrand,
+  summarizeBrandOutcomes,
+  withBrandId,
+  type BrandRun,
+} from "@/lib/quick-create/multi-brand-model";
+import {
   quickCreateBlockingField,
   quickCreateClientsInput,
   quickCreateProblems,
@@ -323,16 +331,25 @@ function newIdempotencyKey(): string {
  * `project` (OGS-62, đang ở trang dự án) → điền sẵn dự án (việc vào Epic chung — OGS-163). `prefill` (hồ sơ khách) → Clients + khách.
  * `initial` (OGS-192, Tạo việc từ cảnh báo CEO) → điền sẵn Tên + Mô tả (HTML) + Người làm gợi ý (OGS-243 — chỉ khi người đó có trong danh
  * sách người làm của space). Chỉ tạo việc khi bấm Lưu.
+ * OGS-332: Clients — ô Nhãn tick nhiều nhãn; bấm Tạo → mỗi nhãn 1 việc (cùng hàm tạo, các ô khác sao y, khoá chống trùng riêng từng nhãn).
+ * Tạo xong 1 việc → `onCreated` như cũ; từ 2 việc → hộp tự báo "Đã tạo N việc: <mã>…" rồi gọi `onCreatedBatch`. Có nhãn lỗi → hộp không
+ * đóng, nêu tên nhãn lỗi, tự bỏ tick các nhãn đã tạo xong.
  */
 export function QuickCreateDialog({
   onClose,
   onCreated,
+  onCreatedBatch,
   project = null,
   prefill = null,
   initial = null,
 }: {
   onClose: () => void;
   onCreated: (created: QuickCreateResult) => void;
+  /**
+   * OGS-332: tạo nhiều việc 1 lần (nhiều nhãn) — hộp đã tự báo "Đã tạo N việc"; nơi gọi chỉ làm mới dữ liệu. Gọi cả khi vài nhãn lỗi (hộp
+   * vẫn mở) — đừng đóng hộp ở đây.
+   */
+  onCreatedBatch?: (created: QuickCreateResult[]) => void;
   project?: QuickCreateMenu["project"];
   /** OGS-247 / OGS-304: `sourceOfGrowth` — mở từ tab Vận hành thương mại: gắn ngầm Nguồn tăng trưởng của tab (form không hiện ô nguồn). */
   prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string; brandId?: string; projectId?: string; sourceOfGrowth?: GrowthSource } | null;
@@ -357,6 +374,8 @@ export function QuickCreateDialog({
 
   const [setup, setSetup] = useState<SetupState>({ status: "loading" });
   const [target, setTarget] = useState<TaskTargetDraft>(EMPTY_TASK_TARGET);
+  // OGS-332: các nhãn đã tick, theo khách đang chọn (đổi khách → bỏ hết tick). Chưa tick lần nào → nhãn điền sẵn (target.brandId).
+  const [brandPick, setBrandPick] = useState<{ customerId: string; ids: string[] } | null>(null);
   const [typeId, setTypeId] = useState("");
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -397,18 +416,25 @@ export function QuickCreateDialog({
   const projectInternal = !!project && !!areas.find((a) => a.area === "INTERNAL")?.spaces.some((s) => s.id === project.spaceId);
   const inProject = projectInternal && target.area === "INTERNAL" && projectId === project?.id;
 
-  const customerValue: QuickCreateCustomerValue = useMemo(
-    () => ({ customerId: target.customerId, brandId: target.brandId, projectId: target.projectId, serviceId: target.serviceId }),
-    [target.customerId, target.brandId, target.projectId, target.serviceId],
+  const brandIds = useMemo(
+    () => (brandPick && brandPick.customerId === target.customerId ? brandPick.ids : target.brandId ? [target.brandId] : []),
+    [brandPick, target.customerId, target.brandId],
   );
-  const onCustomerChange = useCallback((next: SetStateAction<QuickCreateCustomerValue>) => {
-    setTarget((t) => {
-      const current = { customerId: t.customerId, brandId: t.brandId, projectId: t.projectId, serviceId: t.serviceId };
-      const v = typeof next === "function" ? next(current) : next;
-      // Đổi khách luôn xoá Nhãn, Dự án, Dịch vụ (AC2).
-      return v.customerId !== t.customerId ? withCustomer(t, v.customerId) : { ...t, ...v };
-    });
-  }, []);
+  const customerValue: QuickCreateCustomerValue = useMemo(
+    () => ({ customerId: target.customerId, brandIds, projectId: target.projectId, serviceId: target.serviceId }),
+    [target.customerId, brandIds, target.projectId, target.serviceId],
+  );
+  const onCustomerChange = useCallback(
+    (next: SetStateAction<QuickCreateCustomerValue>) => {
+      const v = typeof next === "function" ? next(customerValue) : next;
+      setBrandPick({ customerId: v.customerId, ids: v.brandIds });
+      setTarget((t) =>
+        // Đổi khách luôn xoá Nhãn, Dự án, Dịch vụ (AC2).
+        v.customerId !== t.customerId ? withCustomer(t, v.customerId) : { ...t, projectId: v.projectId, serviceId: v.serviceId },
+      );
+    },
+    [customerValue],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -564,8 +590,9 @@ export function QuickCreateDialog({
     submittingRef.current = true;
     setSaving(true);
     setError(null);
-    let brandId = target.brandId;
-    // Ô Nhãn còn tên gõ dở chưa Lưu → tự lưu nhãn rồi tạo việc luôn (1 lần bấm). Lưu lỗi (vd trùng tên) → dừng, lỗi đỏ dưới ô Nhãn.
+    let pickedBrandIds = brandIds;
+    // Ô Nhãn còn tên gõ dở chưa Lưu → tự lưu nhãn (tick luôn) rồi tạo việc cho cả nhóm (1 lần bấm). Lưu lỗi (vd trùng tên) → dừng, lỗi đỏ
+    // dưới ô Nhãn.
     if (shouldAutoSaveBrand(target, pendingBrand)) {
       const saved = (await brandRef.current?.savePending()) ?? null;
       if (!saved) {
@@ -574,51 +601,76 @@ export function QuickCreateDialog({
         revealAt("brand");
         return;
       }
-      brandId = saved;
+      pickedBrandIds = withBrandId(pickedBrandIds, saved);
     }
-    try {
-      const created = await quickCreateWorkItem({
-        area: target.area || undefined,
-        spaceId,
-        typeId: typeId || undefined,
-        title: title.trim(),
-        description: quickCreateDescription(description),
-        assigneeId: assigneeId || undefined,
-        startDate: startDate || undefined,
-        // OGS-354: Khách / Nhãn / Dịch vụ / Dự án của khách — ô trống (Nhãn không bắt buộc) không gửi, tránh chuỗi rỗng bị schema chặn.
-        ...quickCreateClientsInput(target, brandId),
-        ...(inProject ? { projectId: project?.id } : {}),
-        sourceOfGrowth: clients && sourceOfGrowth ? GROWTH_SOURCE_LABEL[sourceOfGrowth] : undefined,
-        status: extra.status,
-        priority: extra.priority,
-        // OGS-354: ô Giờ cạnh ô Hạn — có giờ → giờ hạn (deadlineAt, GMT+7); để trống → chỉ ngày như cũ.
-        ...quickCreateDeadlineInput(extra.deadline, extra.deadlineTime),
-        estimate: !compact && extra.estimate.trim() ? Number(extra.estimate) : undefined,
-        collaboratorIds: extra.collaboratorIds.length ? extra.collaboratorIds : undefined,
-        freelancerIds: extra.freelancerIds.length ? extra.freelancerIds : undefined,
-        reviewerId: extra.reviewerId || undefined,
-        inputLinks: extra.inputLinks.length ? extra.inputLinks : undefined,
-        resultLinks: extra.resultLinks.length ? extra.resultLinks : undefined,
-        blockedReason: extra.status === "BLOCKED" ? extra.blockedReason.trim() : undefined,
-        remindUserIds: extra.remindUserIds.length ? extra.remindUserIds : undefined,
-        remindAt: extra.remindAt ? fromVnLocalInput(extra.remindAt) : undefined,
-        idempotencyKey,
-        isPrivate: isPrivate || undefined,
-        recurrence: recurrenceInputOf(recurrence),
-        remindBefore: recurrence.remindBefore !== "none" ? recurrence.remindBefore : undefined,
-        waiting: waitingFormFilled(waiting) ? waitingPayload(waiting) : undefined,
-      });
-      onCreated(created);
-      // Đang xem chính space đó (vd Backlog, hồ sơ khách) → làm mới để thấy việc vừa tạo.
-      if (spaceIdFromPath(pathname) === created.spaceId) router.refresh();
+    const payload = (brandId: BrandRun) => ({
+      area: target.area || undefined,
+      spaceId,
+      typeId: typeId || undefined,
+      title: title.trim(),
+      description: quickCreateDescription(description),
+      assigneeId: assigneeId || undefined,
+      startDate: startDate || undefined,
+      // OGS-354: Khách / Nhãn / Dịch vụ / Dự án của khách — ô trống (Nhãn không bắt buộc) không gửi, tránh chuỗi rỗng bị schema chặn.
+      ...quickCreateClientsInput(target, brandId ?? ""),
+      ...(inProject ? { projectId: project?.id } : {}),
+      sourceOfGrowth: clients && sourceOfGrowth ? GROWTH_SOURCE_LABEL[sourceOfGrowth] : undefined,
+      status: extra.status,
+      priority: extra.priority,
+      // OGS-354: ô Giờ cạnh ô Hạn — có giờ → giờ hạn (deadlineAt, GMT+7); để trống → chỉ ngày như cũ.
+      ...quickCreateDeadlineInput(extra.deadline, extra.deadlineTime),
+      estimate: !compact && extra.estimate.trim() ? Number(extra.estimate) : undefined,
+      collaboratorIds: extra.collaboratorIds.length ? extra.collaboratorIds : undefined,
+      freelancerIds: extra.freelancerIds.length ? extra.freelancerIds : undefined,
+      reviewerId: extra.reviewerId || undefined,
+      inputLinks: extra.inputLinks.length ? extra.inputLinks : undefined,
+      resultLinks: extra.resultLinks.length ? extra.resultLinks : undefined,
+      blockedReason: extra.status === "BLOCKED" ? extra.blockedReason.trim() : undefined,
+      remindUserIds: extra.remindUserIds.length ? extra.remindUserIds : undefined,
+      remindAt: extra.remindAt ? fromVnLocalInput(extra.remindAt) : undefined,
+      // OGS-332: khoá chống trùng riêng từng nhãn (không nhãn → khoá của hộp như cũ).
+      idempotencyKey: brandIdempotencyKey(idempotencyKey, brandId),
+      isPrivate: isPrivate || undefined,
+      // OGS-332: Lặp lại / Đang chờ sao y cho mỗi việc (mỗi việc có quy tắc lặp + mục Đang chờ riêng).
+      recurrence: recurrenceInputOf(recurrence),
+      remindBefore: recurrence.remindBefore !== "none" ? recurrence.remindBefore : undefined,
+      waiting: waitingFormFilled(waiting) ? waitingPayload(waiting) : undefined,
+    });
+    // OGS-332: mỗi nhãn tick ra 1 việc riêng (không tick nhãn nào → 1 việc không gắn nhãn); nhãn lỗi không chặn nhãn khác.
+    const runs = clients ? brandRuns(pickedBrandIds) : [null];
+    const outcomes = await createPerBrand(runs, (brandId) => quickCreateWorkItem(payload(brandId)));
+    const { created, failed, remainingBrandIds } = summarizeBrandOutcomes(outcomes);
+    const nameOf = (brandId: BrandRun) => (brandId ? brandRef.current?.nameOf(brandId) || "" : "");
+    const list = created.map((c) => c.value);
+    // Đang xem chính space đó (vd Backlog, hồ sơ khách) → làm mới để thấy việc vừa tạo.
+    if (list.length && spaceIdFromPath(pathname) === list[0].spaceId) router.refresh();
+    if (runs.length === 1 && list.length === 1) {
+      // 1 việc (1 nhãn / không nhãn / ngoài Clients) — y như trước.
+      onCreated(list[0]);
       onClose();
-    } catch (err) {
-      // Giữ nguyên dữ liệu đã nhập để sửa rồi bấm lại (cùng khoá chống trùng). Cuộn tới thông báo đỏ để luôn thấy lý do.
-      setError(actionErrorMessage(err, tr("chuaTaoDuocViecThu")));
-      setSaving(false);
-      submittingRef.current = false;
-      revealAt("error");
+      return;
     }
+    if (list.length) {
+      const codes = created.map((c) => (nameOf(c.brandId) ? `${c.value.code} (${nameOf(c.brandId)})` : c.value.code)).join(", ");
+      toast.success(tr("daTaoNhieuViec", { count: list.length, codes }), { duration: 10_000 });
+      onCreatedBatch?.(list);
+    }
+    if (failed.length === 0) {
+      onClose();
+      return;
+    }
+    // Giữ nguyên dữ liệu đã nhập để sửa rồi bấm lại. Nhiều nhãn → nêu tên từng nhãn lỗi, bỏ tick nhãn đã tạo xong (bấm Tạo lại chỉ tạo cho
+    // nhãn lỗi; khoá chống trùng từng nhãn chặn thêm lần nữa). Cuộn tới thông báo đỏ để luôn thấy lý do.
+    if (runs.length === 1) {
+      setError(actionErrorMessage(failed[0].error, tr("chuaTaoDuocViecThu")));
+    } else {
+      setBrandPick({ customerId: target.customerId, ids: remainingBrandIds });
+      const lines = failed.map((f) => `• ${nameOf(f.brandId) || tr("khongTenNhan")}: ${actionErrorMessage(f.error, tr("chuaTaoDuocViecThu"))}`);
+      setError([tr("chuaTaoDuocChoNhan", { count: failed.length }), ...lines].join("\n"));
+    }
+    setSaving(false);
+    submittingRef.current = false;
+    revealAt("error");
   };
 
   if (typeof document === "undefined") return null;
@@ -968,7 +1020,7 @@ export function QuickCreateDialog({
               <p
                 role="alert"
                 data-quick-create-field="error"
-                className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700"
+                className="whitespace-pre-line rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700"
               >
                 {error}
               </p>
