@@ -7423,7 +7423,7 @@
         "huy": "Cancel",
         "chonNhan": "Choose a brand",
         "khongChonNhan": "No brand",
-        "khachChuaCoNhan": "No brands yet — click Add brand",
+        "khachChuaCoNhan": "No brands yet (optional)",
         "chuaThemDuocNhan": "Couldn't add the brand — try again",
         "dichVu": "Service",
         "khongChonDichVu": "No service"

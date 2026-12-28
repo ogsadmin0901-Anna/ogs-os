@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EMPTY_TASK_TARGET, targetDraftProblem, type TaskTargetDraft } from "@/lib/tasks/task-area-model";
-import { quickCreateBlockingField, quickCreateProblems, shouldAutoSaveBrand, type QuickCreateSubmitCheck } from "./quick-create-submit-model";
+import {
+  quickCreateBlockingField,
+  quickCreateClientsInput,
+  quickCreateProblems,
+  shouldAutoSaveBrand,
+  type QuickCreateSubmitCheck,
+} from "./quick-create-submit-model";
 
 const CLIENT: TaskTargetDraft = { ...EMPTY_TASK_TARGET, area: "CLIENTS", spaceId: "s1", customerId: "c1", brandId: "b1" };
 const OK: QuickCreateSubmitCheck = {
@@ -78,4 +84,20 @@ test("tự lưu nhãn chỉ khi ở Khách hàng, đã chọn khách và có ch�
   assert.equal(shouldAutoSaveBrand({ ...CLIENT, brandId: "" }, " "), false);
   assert.equal(shouldAutoSaveBrand({ ...CLIENT, customerId: "", brandId: "" }, "Shopee"), false);
   assert.equal(shouldAutoSaveBrand({ ...EMPTY_TASK_TARGET, area: "INTERNAL", spaceId: "s2" }, "Shopee"), false);
+});
+
+test("OGS-354: việc Clients để trống Nhãn → không gửi brandId (không gửi chuỗi rỗng)", () => {
+  const noBrand = { ...CLIENT, brandId: "" };
+  assert.deepEqual(quickCreateClientsInput(noBrand, ""), { customerId: "c1", brandId: undefined, serviceId: undefined, projectId: undefined });
+  assert.notEqual(quickCreateClientsInput(noBrand, "").brandId, "");
+});
+
+test("OGS-354: có Nhãn / Dịch vụ / Dự án → gửi đúng; nhãn vừa tự lưu thay nhãn trong ô", () => {
+  const full = { ...CLIENT, serviceId: "sv1", projectId: "p1" };
+  assert.deepEqual(quickCreateClientsInput(full, "b1"), { customerId: "c1", brandId: "b1", serviceId: "sv1", projectId: "p1" });
+  assert.equal(quickCreateClientsInput({ ...CLIENT, brandId: "" }, "b-moi").brandId, "b-moi");
+});
+
+test("OGS-354: không phải Không gian Khách hàng → không gửi ô nào của khách", () => {
+  assert.deepEqual(quickCreateClientsInput({ ...CLIENT, area: "INTERNAL" }, "b1"), {});
 });

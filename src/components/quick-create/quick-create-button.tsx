@@ -94,6 +94,7 @@ import type { BrandPickerHandle } from "@/components/quick-create/brand-picker";
 import { revealField } from "@/components/quick-create/reveal-field";
 import {
   quickCreateBlockingField,
+  quickCreateClientsInput,
   quickCreateProblems,
   shouldAutoSaveBrand,
   type QuickCreateField,
@@ -584,10 +585,9 @@ export function QuickCreateDialog({
         description: quickCreateDescription(description),
         assigneeId: assigneeId || undefined,
         startDate: startDate || undefined,
-        projectId: inProject ? project?.id : clients ? target.projectId || undefined : undefined,
-        customerId: clients ? target.customerId : undefined,
-        brandId: clients ? brandId : undefined,
-        serviceId: clients ? target.serviceId || undefined : undefined,
+        // OGS-354: Khách / Nhãn / Dịch vụ / Dự án của khách — ô trống (Nhãn không bắt buộc) không gửi, tránh chuỗi rỗng bị schema chặn.
+        ...quickCreateClientsInput(target, brandId),
+        ...(inProject ? { projectId: project?.id } : {}),
         sourceOfGrowth: clients && sourceOfGrowth ? GROWTH_SOURCE_LABEL[sourceOfGrowth] : undefined,
         status: extra.status,
         priority: extra.priority,

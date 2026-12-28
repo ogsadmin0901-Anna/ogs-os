@@ -54,3 +54,25 @@ export function quickCreateBlockingField(problems: readonly QuickCreateField[], 
 export function shouldAutoSaveBrand(target: TaskTargetDraft, pendingBrandName: string): boolean {
   return target.area === "CLIENTS" && !!target.customerId && !!pendingBrandName.trim();
 }
+
+/** Các ô Khách hàng gửi lên server action (Khách / Nhãn / Dịch vụ / Dự án của khách). */
+export interface QuickCreateClientsInput {
+  customerId?: string;
+  brandId?: string;
+  serviceId?: string;
+  projectId?: string;
+}
+
+/**
+ * OGS-354: dữ liệu Khách hàng gửi khi bấm Tạo. Chỉ việc ở Không gian Khách hàng mới gửi; ô để trống (vd Nhãn chọn "Không chọn nhãn" = "")
+ * → không gửi (undefined), vì schema của server action chặn chuỗi rỗng. `brandId` = nhãn đã chọn hoặc nhãn vừa tự lưu từ tên gõ dở.
+ */
+export function quickCreateClientsInput(target: TaskTargetDraft, brandId: string): QuickCreateClientsInput {
+  if (target.area !== "CLIENTS") return {};
+  return {
+    customerId: target.customerId || undefined,
+    brandId: brandId || undefined,
+    serviceId: target.serviceId || undefined,
+    projectId: target.projectId || undefined,
+  };
+}
