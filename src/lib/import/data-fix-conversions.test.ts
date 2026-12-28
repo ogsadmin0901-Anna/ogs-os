@@ -129,3 +129,22 @@ test("OGS-316: mục xem trước Deadline gốc dùng ĐÚNG nguồn lịch s�
     assert.doesNotMatch(c.proposalSqlBeforePush!, /original_due_date/);
   }
 });
+
+test("OGS-373: mục xem trước ngôn ngữ chỉ liệt kê đúng dòng câu UPDATE \"en\" → \"vi\" của file SQL, chỉ đọc, không áp bằng lệnh", async () => {
+  const { OGS373_CONVERSIONS, OGS373_SQL_FILE, OGS373_UPDATE } = await import("./data-fix-ogs373");
+  const code = readFileSync(path.join(process.cwd(), OGS373_SQL_FILE), "utf8").replace(/^--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // File chỉ có đúng 1 câu UPDATE dữ liệu, không đổi cấu trúc bảng, không tự mở / đóng transaction.
+  assert.equal(norm(code), norm(OGS373_UPDATE));
+  assert.doesNotMatch(code, /\b(ALTER|DROP|CREATE|DELETE|BEGIN|COMMIT)\b/i);
+  assert.equal(OGS373_CONVERSIONS.length, 1);
+  for (const c of OGS373_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === OGS373_SQL_FILE);
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    assert.equal(previewOnlyConversionOf("user", "locale"), c);
+    assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+    assert.match(c.proposalSql, /WHERE u\."locale" = 'en'/);
+    assert.match(c.proposalSql, /'vi'::text AS "new"/);
+  }
+});

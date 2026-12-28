@@ -2,6 +2,7 @@ import { getProfile } from "@/actions/profile";
 import { ProfileHeaderCard } from "@/components/profile/profile-header-card";
 import { ProfileInfoForm } from "@/components/profile/profile-info-form";
 import { ChangePasswordCard } from "@/components/profile/change-password-card";
+import { LanguageCard } from "@/components/profile/language-card";
 import { ThemeCard } from "@/components/profile/theme-card";
 import { normalizeUiTheme } from "@/lib/ui-theme-model";
 import { NotificationsCard } from "@/components/profile/notifications-card";
@@ -42,7 +43,9 @@ export default async function ProfilePage() {
         <ProfileInfoForm profile={profile} />
         <ChangePasswordCard />
       </div>
-      {/* Theme theo tài khoản (OGS-184). OGS-288: bỏ thẻ Ngôn ngữ — giao diện khoá tiếng Việt. */}
+      {/* Ngôn ngữ VI | EN (OGS-373: mở lại cho mọi người dùng). */}
+      <LanguageCard />
+      {/* Theme theo tài khoản (OGS-184) — cạnh Ngôn ngữ. */}
       <ThemeCard initial={normalizeUiTheme(profile.uiTheme)} />
       {/* OGS-289: 1 thẻ Thông báo thay 3 thẻ cũ (trên máy, trên điện thoại + giờ yên lặng, cài đặt theo tài khoản). */}
       <NotificationsCard userId={profile.id} initialSettings={notifySettings} initialQuiet={quietHours} isCeo={isCeo} />
