@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   AREA_SPACE_KEY,
   EMPTY_TASK_TARGET,
@@ -169,7 +171,9 @@ test("OGS-243: việc cũ ghi OS (Nội bộ) mà nằm ở space People hiện 
 test("chuỗi Khách → Nhãn (AC1, mục 9)", () => {
   const brand = { customerId: "c1", archived: false };
   assert.equal(targetProblem({ area: "CLIENTS" }), TASK_AREA_MSG.customerRequired);
-  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1" }), TASK_AREA_MSG.brandRequired);
+  // OGS-354: chỉ chọn Khách, để trống Nhãn → lưu được.
+  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1" }), null);
+  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: null }), null);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand }), null);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c2", brandId: "b1", brand }), TASK_AREA_MSG.brandNotOfCustomer);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: null }), TASK_AREA_MSG.brandNotOfCustomer);
@@ -179,9 +183,26 @@ test("chuỗi Khách → Nhãn (AC1, mục 9)", () => {
   assert.equal(targetProblem({ area: "PEOPLE" }), null);
   assert.equal(targetProblem({ area: "INTERNAL" }), null);
   assert.equal(targetProblem({ area: "INTERNAL", customerId: "c1" }), TASK_AREA_MSG.customerOnlyClients);
-  // Việc Clients cũ chưa có Nhãn: sửa không bắt chọn, trừ khi đổi khách.
+  // Sửa việc Clients: không bắt chọn Nhãn, kể cả khi đổi khách (OGS-354 Q4).
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", editing: { customerChanged: false } }), null);
-  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", editing: { customerChanged: true } }), TASK_AREA_MSG.brandRequired);
+  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", editing: { customerChanged: true } }), null);
+  assert.equal(targetProblem({ area: "CLIENTS", editing: { customerChanged: true } }), TASK_AREA_MSG.customerRequired);
+  // Sửa: Nhãn khách khác vẫn bị chặn; Nhãn đã ẩn chỉ chặn khi đổi khách.
+  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c2", brandId: "b1", brand, editing: { customerChanged: true } }), TASK_AREA_MSG.brandNotOfCustomer);
+  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: { ...brand, archived: true }, editing: { customerChanged: true } }), TASK_AREA_MSG.brandArchived);
+  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: { ...brand, archived: true }, editing: { customerChanged: false } }), null);
+});
+
+test("OGS-354 AC7: việc tạo từ mẫu (Mã mẫu) vẫn bắt Nhãn", () => {
+  const brand = { customerId: "c1", archived: false };
+  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", requireBrand: true }), TASK_AREA_MSG.brandRequired);
+  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "", requireBrand: true }), TASK_AREA_MSG.brandRequired);
+  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand, requireBrand: true }), null);
+  assert.equal(targetProblem({ area: "CLIENTS", customerId: "c2", brandId: "b1", brand, requireBrand: true }), TASK_AREA_MSG.brandNotOfCustomer);
+  assert.equal(targetProblem({ area: "CLIENTS", requireBrand: true }), TASK_AREA_MSG.customerRequired);
+  // Hàm tạo lõi (form, /api/v1, MCP): gửi Mã mẫu → bắt Nhãn; tạo tay → không.
+  const core = readFileSync(join(__dirname, "create-task-core.ts"), "utf8");
+  assert.match(core, /targetProblem\(\{[^}]*requireBrand: !!input\.templateCode/);
 });
 
 test("form: đổi Khách xoá Nhãn, Dự án, Dịch vụ; đổi Không gian xoá hết phía dưới (AC2)", () => {
@@ -192,7 +213,7 @@ test("form: đổi Khách xoá Nhãn, Dự án, Dịch vụ; đổi Không gian 
   assert.deepEqual(withArea(full, "INTERNAL"), { ...EMPTY_TASK_TARGET, area: "INTERNAL" });
   assert.equal(targetDraftProblem({ ...EMPTY_TASK_TARGET }), TASK_AREA_MSG.areaRequired);
   assert.equal(targetDraftProblem({ ...EMPTY_TASK_TARGET, area: "CLIENTS", spaceId: "s" }), TASK_AREA_MSG.customerRequired);
-  assert.equal(targetDraftProblem({ ...EMPTY_TASK_TARGET, area: "CLIENTS", spaceId: "s", customerId: "c" }), TASK_AREA_MSG.brandRequired);
+  assert.equal(targetDraftProblem({ ...EMPTY_TASK_TARGET, area: "CLIENTS", spaceId: "s", customerId: "c" }), null);
   assert.equal(targetDraftProblem(full), null);
   assert.equal(targetDraftProblem({ ...EMPTY_TASK_TARGET, area: "PEOPLE", spaceId: "h" }), null);
 });
