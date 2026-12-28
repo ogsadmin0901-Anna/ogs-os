@@ -24,6 +24,7 @@ import { useOnParentClosed } from "@/components/parent-close/parent-close-store"
 import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { MyTaskQuickSheet } from "@/components/my-tasks/my-task-quick-sheet";
+import { codeAndName } from "@/lib/trash/trash-model";
 import type { TaskRowControls } from "./task-list-row";
 
 // OGS-306 — thao tác của dòng việc dùng chung cho các danh sách dữ liệu máy chủ (trang Khách / Nhãn / Dự án): tick, Sửa (hộp sửa nhanh), Lưu trữ
@@ -185,7 +186,7 @@ export function useTaskRowActions({
       )}
       <ConfirmDialog
         open={deleting !== null}
-        title={deleting ? t("xoaViecHoi", { title: deleting.key || deleting.title }) : ""}
+        title={deleting ? t("xoaViecHoi", { title: deleting.kind === "subtask" ? deleting.key || deleting.title : codeAndName(deleting.key || null, deleting.title) }) : ""}
         description={deleting ? (deleting.kind === "subtask" ? t("xoaViecConMoTa") : t("xoaViecMoTa")) : undefined}
         confirmLabel={t("xoa")}
         cancelLabel={t("huy")}

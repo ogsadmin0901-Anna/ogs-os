@@ -8,6 +8,8 @@ import {
   scopePrivateArgs,
   type PrivacyViewer,
 } from "@/lib/private-work-model";
+import { buildSoftDeleteIndex, detachDeletedRows, needsSoftDeleteScope, scopeSoftDeleteArgs } from "@/lib/soft-delete-model";
+import { isIncludingDeleted } from "@/lib/soft-delete";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -40,6 +42,10 @@ export const dbUnscoped =
 
 const privacyIndex = buildPrivacyIndex(Prisma.dmmf.datamodel.models);
 
+// ---------- Xoá mềm (OGS-374): cùng client — việc / dự án đã xoá ẩn khỏi MỌI truy vấn ----------
+// Luật: src/lib/soft-delete-model.ts. Trang Đã xoá / khôi phục / trang báo "Đã xoá" của CEO bỏ lọc qua runIncludingDeleted (src/lib/soft-delete.ts).
+const softDeleteIndex = buildSoftDeleteIndex(Prisma.dmmf.datamodel.models);
+
 type ViewerModule = { currentPrivacyViewer(): Promise<PrivacyViewer> };
 let viewerModule: Promise<ViewerModule | null> | null = null;
 
@@ -65,14 +71,22 @@ function withPrivateWorkScope(client: PrismaClient): PrismaClient {
     query: {
       $allModels: {
         async $allOperations({ model, operation, args, query }) {
-          if (!needsPrivacyScope(privacyIndex, model, operation, args)) return query(args);
-          const viewer = await resolveViewer();
-          let scoped = scopePrivateArgs(privacyIndex, model, operation, args, viewer) as Record<string, unknown>;
-          if (model === "Notification" && PRIVACY_READ_OPS.has(operation)) {
-            const cond = notificationPrivacyWhere(await hiddenPrivateWorkIds(viewer));
-            if (cond) scoped = { ...scoped, where: mergeWhere(scoped.where, cond as Record<string, unknown>) };
+          let scoped = args as unknown;
+          if (needsPrivacyScope(privacyIndex, model, operation, args)) {
+            const viewer = await resolveViewer();
+            let privacyScoped = scopePrivateArgs(privacyIndex, model, operation, args, viewer) as Record<string, unknown>;
+            if (model === "Notification" && PRIVACY_READ_OPS.has(operation)) {
+              const cond = notificationPrivacyWhere(await hiddenPrivateWorkIds(viewer));
+              if (cond) privacyScoped = { ...privacyScoped, where: mergeWhere(privacyScoped.where, cond as Record<string, unknown>) };
+            }
+            scoped = privacyScoped;
           }
-          return query(scoped as typeof args);
+          if (!model || isIncludingDeleted() || !needsSoftDeleteScope(softDeleteIndex, model, operation, scoped)) {
+            return query(scoped as typeof args);
+          }
+          const softScoped = scopeSoftDeleteArgs(softDeleteIndex, model, operation, scoped);
+          const result = await query(softScoped as typeof args);
+          return detachDeletedRows(softDeleteIndex, model, scoped, softScoped, result) as typeof result;
         },
       },
     },
