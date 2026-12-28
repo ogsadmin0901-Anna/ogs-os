@@ -619,19 +619,32 @@
         "duyetMa": "Duyệt mã",
         "duyetMaAria": "Duyệt mã: {title}",
         "traSuaAria": "Trả sửa: {title}",
+        "duyetHoi": "Duyệt?",
+        "duyetMoTa": "Duyệt {kind} “{title}” theo luồng duyệt hiện có. Đã duyệt thì không hoàn tác được.",
+        "loaiXacNhan": {
+          "quote": "báo giá",
+          "annex": "phụ lục",
+          "plan": "kế hoạch",
+          "budget": "ngân sách",
+          "task": "việc",
+          "code": "mã"
+        },
         "duyetMaHoi": "Duyệt mã?",
         "duyetMaMoTa": "Gộp mã của “{title}” vào nhánh phát triển theo luồng duyệt mã. Nên xem PR trước khi duyệt.",
         "daDuyetMa": "Đã duyệt mã — đang gộp: {title}",
         "dangGop": "Đã duyệt — đang gộp mã vào nhánh phát triển…",
         "daGop": "Đã gộp mã vào nhánh phát triển: {title}",
         "daSangBuocKe": "Đã duyệt mã — việc sang bước kế: {title}",
-        "gopLau": "Mã đang được gộp — xem kết quả trong việc: {title}",
+        "gopLau": "Đang chờ gộp, xem PR: {title}",
         "xungDotTieuDe": "PR bị xung đột — chưa gộp được vào nhánh phát triển",
         "xungDotMoTa": "Agent Dev đang cập nhật nhánh. Việc sẽ quay lại Chờ duyệt để bạn duyệt lại.",
         "xungDotToast": "PR bị xung đột, chưa gộp được: {title}",
         "daHieu": "Đã hiểu",
         "daTraSuaMa": "Đã gửi trả sửa cho Agent Dev: {title}",
-        "lyDoGoiYMa": "Ghi rõ Agent Dev cần sửa gì"
+        "lyDoGoiYMa": "Ghi rõ Agent Dev cần sửa gì",
+        "choDuyet": "Chờ duyệt",
+        "gopLauTieuDe": "Đang chờ gộp, xem PR",
+        "gopLauMoTa": "Đã hơn 4 phút mà mã chưa gộp xong. Mở PR để xem tình trạng."
       }
     },
     "branding": {
@@ -5696,7 +5709,10 @@
         "daDuyetBuoc": "Đã duyệt {step} — việc sang bước kế",
         "daTraSuaBuoc": "Đã trả sửa — {value}",
         "buocDaDoi": "Việc không còn ở bước này — danh sách đã tải lại",
-        "khongMoDuocBuoc": "Không mở được bước này — thử lại sau ít phút"
+        "khongMoDuocBuoc": "Không mở được bước này — thử lại sau ít phút",
+        "badgeAi": "AI cần xử lý",
+        "xuLy": "Xử lý",
+        "xuLyAria": "Xử lý: {title}"
       },
       "myWorkFocus": {
         "nhomToday": "Hôm nay",
@@ -6013,8 +6029,10 @@
           "all": "Tất cả",
           "approvals": "Chờ duyệt",
           "ai": "AI cần xử lý",
-          "trongTieuDe": "Không có việc nào chờ bạn xử lý",
-          "trongGoiY": "Việc chờ bạn duyệt và việc AI cần bạn xử lý sẽ hiện ở đây."
+          "trongTieuDe": "Không có việc cần bạn xử lý",
+          "trongGoiY": "Việc chờ bạn duyệt và việc AI cần bạn xử lý sẽ hiện ở đây.",
+          "tieuDe": "Hộp xử lý",
+          "moTa": "Tất cả việc cần cậu ra quyết định, không trộn với các việc đang thực thi."
         },
         "kanban": {
           "aria": "Bảng Kanban",
@@ -6217,7 +6235,7 @@
         "chuaDoc": ", {count} chưa đọc",
         "tabs": {
           "home": "Trang chủ",
-          "my-work": "Việc của tôi",
+          "my-work": "Công việc",
           "crm": "Khách hàng",
           "projects": "Dự án",
           "calendar": "Lịch",

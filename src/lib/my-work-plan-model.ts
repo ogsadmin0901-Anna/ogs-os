@@ -39,21 +39,21 @@ export const PLAN_VIEWS: readonly PlanView[] = ["day", "week", "month"];
 export const isPlanView = (v: unknown): v is PlanView => typeof v === "string" && (PLAN_VIEWS as readonly string[]).includes(v);
 
 /**
- * OGS-310: chế độ xem của màn Việc của tôi = 3 chế độ kế hoạch + "focus" (Daily Focus — luật nhóm: my-work-focus-model.ts). Focus chỉ là
- * chế độ của MÀN (URL ?plan=focus + trình duyệt), không phải `view` của GET /api/v1/tasks: dữ liệu tải như Ngày của hôm nay, phạm vi Của tôi
- * (planLoadOf).
+ * Chế độ xem của màn Công việc = 3 chế độ kế hoạch. OGS-351: bỏ chế độ "focus" (OGS-310) ở cả điện thoại — link cũ ?plan=focus / lựa chọn
+ * Focus đã lưu tự về Ngày, không báo gì (isLegacyFocusView).
  */
-export type MyWorkView = PlanView | "focus";
-export const MY_WORK_VIEWS: readonly MyWorkView[] = [...PLAN_VIEWS, "focus"];
-export const isMyWorkView = (v: unknown): v is MyWorkView => typeof v === "string" && (MY_WORK_VIEWS as readonly string[]).includes(v);
+export type MyWorkView = PlanView;
+export const MY_WORK_VIEWS: readonly MyWorkView[] = PLAN_VIEWS;
+export const isMyWorkView = (v: unknown): v is MyWorkView => isPlanView(v);
+/** OGS-351: giá trị chế độ Focus cũ (URL ?plan=focus, lựa chọn đã lưu) — đọc thành Ngày. */
+export const LEGACY_FOCUS_VIEW = "focus";
+export const isLegacyFocusView = (v: unknown): boolean => v === LEGACY_FOCUS_VIEW;
 
 /**
- * Tham số tải dữ liệu của màn theo chế độ đang chọn: Focus → Ngày của hôm nay, phạm vi Của tôi (mỗi người chỉ thấy việc của mình) · điện
- * thoại (OGS-278) → Ngày của hôm nay, giữ phạm vi · còn lại → đúng chế độ / ngày / phạm vi.
+ * Tham số tải dữ liệu của màn theo chế độ đang chọn: đúng chế độ / ngày / phạm vi. OGS-351: điện thoại dùng chung trang V3 với máy tính
+ * (có ‹ › khoảng + Ngày / Tuần / Tháng) → không còn luật "điện thoại luôn tải Ngày của hôm nay" (OGS-278).
  */
-export function planLoadOf(state: { view: MyWorkView; date: Ymd; scope: MyWorkScope; today: Ymd; mobile: boolean }): { scope: MyWorkScope; view: PlanView; from: Ymd } {
-  if (state.view === "focus") return { scope: "mine", view: "day", from: state.today };
-  if (state.mobile) return { scope: state.scope, view: "day", from: state.today };
+export function planLoadOf(state: { view: MyWorkView; date: Ymd; scope: MyWorkScope }): { scope: MyWorkScope; view: PlanView; from: Ymd } {
   return { scope: state.scope, view: state.view, from: state.date };
 }
 
@@ -480,7 +480,6 @@ export function parsePlanApiQuery(params: RawParams, today: Ymd): { query: PlanQ
 
 /** Trạng thái màn lưu trên URL (?plan=&date=&status=&priority=&ws=&scope=) — giá trị lạ → bỏ (dùng mặc định / đã lưu). */
 export interface PlanUrlState {
-  /** OGS-310: + "focus". */
   view?: MyWorkView;
   date?: Ymd;
   status?: PlanStatus;
@@ -501,6 +500,8 @@ export function planStateFromParams(get: (name: string) => string | readonly str
   const state: PlanUrlState = {};
   const view = first(get("plan"));
   if (isMyWorkView(view)) state.view = view;
+  // OGS-351: link cũ ?plan=focus → Ngày.
+  else if (isLegacyFocusView(view)) state.view = "day";
   const date = first(get("date"));
   if (isYmd(date)) state.date = date;
   const status = first(get("status"));
@@ -532,7 +533,7 @@ export function writePlanParams(
 ): URLSearchParams {
   const next = new URLSearchParams(params);
   next.set("plan", state.view);
-  if (state.date === state.today || state.view === "focus") next.delete("date");
+  if (state.date === state.today) next.delete("date");
   else next.set("date", state.date);
   if (state.filters.status === "all") next.delete("status");
   else next.set("status", state.filters.status);
@@ -556,7 +557,6 @@ export const MY_PLAN_PREFS_KEY = "ogs.myTasks.plan.v3";
 
 export interface MyPlanPrefs {
   scope: MyWorkScope;
-  /** OGS-310: + "focus". */
   view: MyWorkView;
   filters: PlanFilters;
   /** OGS-309: "Nhóm theo" (nhớ cả khi đang ở Của tôi — quay lại Team / Toàn công ty vẫn giữ). */
@@ -572,6 +572,7 @@ export function parsePlanPrefs(raw: unknown, allowed: readonly MyWorkScope[]): M
   const f = obj.filters && typeof obj.filters === "object" ? (obj.filters as Record<string, unknown>) : {};
   return {
     scope: isMyWorkScope(obj.scope) && allowed.includes(obj.scope) ? obj.scope : "mine",
+    // OGS-351: Focus đã lưu (bản cũ) → Ngày (màn ghi đè lựa chọn đã lưu khi đọc thấy — hasLegacyFocusPrefs).
     view: isMyWorkView(obj.view) ? obj.view : "day",
     filters: {
       status: isPlanStatus(f.status) ? f.status : "all",
@@ -581,6 +582,11 @@ export function parsePlanPrefs(raw: unknown, allowed: readonly MyWorkScope[]): M
     },
     groupBy: isMyWorkGroupBy(obj.groupBy) ? obj.groupBy : DEFAULT_GROUP_BY,
   };
+}
+
+/** OGS-351: lựa chọn đã lưu còn chế độ Focus cũ → màn ghi lại bản đã đọc (Focus thành Ngày) để xoá lựa chọn cũ. */
+export function hasLegacyFocusPrefs(raw: unknown): boolean {
+  return !!raw && typeof raw === "object" && isLegacyFocusView((raw as Record<string, unknown>).view);
 }
 
 /** OGS-330: lựa chọn ghi vào trình duyệt — bỏ lọc ưu tiên (chỉ giữ trong lúc xem + trên URL). */
