@@ -34,6 +34,8 @@ export function PlanPnlTable({
   const error = rows.some((r) => r.actual.kind === "error");
   const profit = rows.find((r) => r.key === "PROFIT");
   const missing = profit?.missingGroups ?? [];
+  // Commission chưa có nguồn số thực tế → Lợi nhuận thực tế lệch Budget kỳ đúng bằng Commission kế hoạch: ghi ngay dưới ô Chênh lệch.
+  const commissionBudget = rows.find((r) => r.key === "COMMISSION")?.budgetPeriod ?? 0;
 
   return (
     <div className="space-y-3">
@@ -116,6 +118,11 @@ export function PlanPnlTable({
                   <td className={cn(TD, "text-[#9fb8a3]")}>{pct(r.actualPct)}</td>
                   <td className={cn(TD, good ? "text-emerald-300" : bad ? "text-rose-300" : "text-[#dbe9d6]")}>
                     {r.diff === null ? "—" : `${r.diff > 0 ? "+" : ""}${money(r.diff)}`}
+                    {r.key === "PROFIT" && r.diff !== null && commissionBudget > 0 && (
+                      <span data-pnl-profit-diff-note className="mt-0.5 block whitespace-normal text-[11px] font-normal text-[#9fb8a3]">
+                        {t("profitDiffNote", { amount: money(commissionBudget) })}
+                      </span>
+                    )}
                   </td>
                 </tr>
               );

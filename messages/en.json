@@ -1986,7 +1986,8 @@
           "noteBudget": "Period budget = annual budget × months in the period ÷ 12. Variance = Actual − period budget.",
           "noteActual": "Actual is filtered by the Finance P&L report rules (excluding sub-categories with “In P&L = No” — 334, 3383…), then each document’s VAT is added so it matches the Budget basis. Salary and insurance equal the P&L report figures (no VAT added).",
           "noteMissing": "Salary / Insurance come from Payroll sub-categories that Finance tagged with a “CEO group” (Finance → Expense & Payment → Sub-category). Untagged Payroll costs sit in Other expenses.",
-          "noteCommission": "Commission has no separate actual source yet — commission expenses (if any) sit in Other expenses."
+          "noteCommission": "Commission has no separate actual source yet — commission expenses (if any) sit in Other expenses.",
+          "profitDiffNote": "includes {amount} planned Commission (no actual source yet)"
         },
         "cashflow": {
           "intro": "Numbers for {period}, one row per client (all contracts and brands combined). Unit: ₫.",
@@ -4460,7 +4461,7 @@
         "count": "{shown} / {total} rows",
         "hintManage": "Tag Payroll sub-categories with a “CEO group”: Salary or Insurance. The CEO Overview P&L Summary reads actual Salary / Insurance from this column.",
         "hintView": "“CEO group” shows which Payroll sub-categories count as Salary / Insurance in the CEO Overview. Only Finance managers can change it.",
-        "missing": "No sub-category is tagged {groups} yet — the CEO Overview shows “No data yet” for that line.",
+        "missing": "No “In P&L = Yes” sub-category is tagged {groups} yet — the CEO Overview shows “No data yet” for that line.",
         "search": "Search name, account code, category",
         "filter": "Show",
         "filterPayroll": "Payroll only",

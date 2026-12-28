@@ -156,6 +156,20 @@ export type CeoGroup = (typeof CEO_GROUPS)[number];
 /** Giá trị DB → nhóm CEO; lạ / trống → null. */
 export const ceoGroupOf = (v: unknown): CeoGroup | null => ((CEO_GROUPS as readonly unknown[]).includes(v) ? (v as CeoGroup) : null);
 
+/**
+ * Nhóm CEO đã có nguồn số thực tế: chỉ đếm Sub-category Payroll vừa gán nhóm vừa "Ghi P&L = Có". Gán cho Sub-category "Ghi P&L = Không"
+ * (334, 3383…) không tính — khoản chi đó bị loại khỏi P&L, nên dòng nhóm ở khối D phải hiện «Chưa có dữ liệu», không phải 0 (OGS-338).
+ * Cùng luật với truy vấn nhóm ở radar-server.ts loadPlanActuals.
+ */
+export function assignedCeoGroups(rows: readonly { ceoGroup: unknown; inPnl: boolean; categoryId?: string | null }[]): CeoGroup[] {
+  const set = new Set<CeoGroup>();
+  for (const r of rows) {
+    const g = ceoGroupOf(r.ceoGroup);
+    if (g && r.inPnl && (r.categoryId === undefined || canHaveCeoGroup(r.categoryId))) set.add(g);
+  }
+  return CEO_GROUPS.filter((g) => set.has(g));
+}
+
 /** Sub-category này có được gán Nhóm CEO không (chỉ Category Payroll). */
 export const canHaveCeoGroup = (categoryId: string | null | undefined): boolean => categoryId === PAYROLL_CATEGORY_ID;
 

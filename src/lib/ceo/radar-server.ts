@@ -431,7 +431,8 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
       take: ROW_CAP,
     }),
     db.finExpenseSubCategory.findMany({
-      where: { categoryId: PAYROLL_CATEGORY_ID, ceoGroup: { in: [...CEO_GROUPS] } },
+      // Chỉ Sub-category "Ghi P&L = Có" mới là nguồn số (như assignedCeoGroups): gán cho dòng 334 / 3383 → vẫn «Chưa có dữ liệu», không phải 0.
+      where: { categoryId: PAYROLL_CATEGORY_ID, ceoGroup: { in: [...CEO_GROUPS] }, inPnl: true },
       select: { ceoGroup: true },
       distinct: ["ceoGroup"],
     }),

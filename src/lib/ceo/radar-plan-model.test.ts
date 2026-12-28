@@ -18,6 +18,7 @@ import {
   scenarioDirty,
   type PlanExpenseFact,
 } from "./radar-plan-model";
+import { PAYROLL_CATEGORY_ID, assignedCeoGroups } from "../finance/finance-catalog";
 
 const P = (mode: RadarPeriod["mode"], extra: Partial<RadarPeriod> = {}): RadarPeriod => ({
   mode,
@@ -320,6 +321,30 @@ test("AC5: chỉ finance.manage đổi được Nhóm CEO; chỉ Sub-category Pa
   assert.match(tab, /if \(!canManage\) return withWarn\(r, groupLabel\(r\.ceoGroup\)\);/);
   // Gán nhóm mà "Ghi P&L = Không" → cảnh báo ngay trên dòng.
   assert.match(tab, /r\.ceoGroup !== null && !r\.inPnl/);
+  // Dải báo phía trên chỉ đếm dòng "Ghi P&L = Có".
+  assert.ok(tab.includes("assignedCeoGroups(rows)"));
+});
+
+test("Mục 7 / 9: nhóm chỉ gán cho Sub-category «Ghi P&L = Không» → vẫn «Chưa có dữ liệu», không phải 0", () => {
+  // Salary & Allowance 334 (Ghi P&L = Không) gán Lương → Lương chưa có nguồn.
+  assert.deepEqual(assignedCeoGroups([{ ceoGroup: "SALARY", inPnl: false, categoryId: PAYROLL_CATEGORY_ID }]), []);
+  assert.deepEqual(
+    assignedCeoGroups([
+      { ceoGroup: "SALARY", inPnl: false, categoryId: PAYROLL_CATEGORY_ID },
+      { ceoGroup: "INSURANCE", inPnl: true, categoryId: PAYROLL_CATEGORY_ID },
+      { ceoGroup: "SALARY", inPnl: true, categoryId: "fincat_other" },
+      { ceoGroup: null, inPnl: true, categoryId: PAYROLL_CATEGORY_ID },
+    ]),
+    ["INSURANCE"],
+  );
+  assert.deepEqual(assignedCeoGroups([{ ceoGroup: "INSURANCE", inPnl: true }, { ceoGroup: "SALARY", inPnl: true }]), ["SALARY", "INSURANCE"]);
+  // Khối D: Lương không có nguồn → «Chưa có dữ liệu» + Lợi nhuận ghi «thiếu Lương».
+  const a = planActualsOf({ revenue: 1_000, expenses: [], assignedGroups: assignedCeoGroups([{ ceoGroup: "SALARY", inPnl: false }]) });
+  assert.equal(a.salary, null);
+  // Server đọc nhóm cùng luật (chỉ Sub-category Ghi P&L = Có).
+  const server = read("src/lib/ceo/radar-server.ts");
+  const fn = server.slice(server.indexOf("async function loadPlanActuals"), server.indexOf("const CASHFLOW_REVENUE_TYPES"));
+  assert.match(fn, /db\.finExpenseSubCategory\.findMany\(\{[\s\S]*?ceoGroup: \{ in: \[\.\.\.CEO_GROUPS\] \}, inPnl: true \}/);
 });
 
 test("AC5 / AC6: tab 1 không có ô nhập Actual; tab Radar không còn hiện khối A–C", () => {

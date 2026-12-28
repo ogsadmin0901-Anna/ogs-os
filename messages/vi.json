@@ -1986,7 +1986,8 @@
           "noteBudget": "Budget kỳ = Budget năm × số tháng của kỳ ÷ 12. Chênh lệch = Actual − Budget kỳ.",
           "noteActual": "Actual lọc theo đúng luật báo cáo P&L của Tài chính (không tính Sub-category «Ghi P&L = Không» — 334, 3383…), rồi cộng VAT của từng chứng từ cho cùng cơ sở với Budget. Lương, Bảo hiểm lấy đúng số của báo cáo P&L (không cộng VAT).",
           "noteMissing": "Lương / Bảo hiểm lấy theo Sub-category Payroll được Tài chính gán «Nhóm CEO» (Tài chính → Chi phí & Thanh toán → Sub-category). Chi phí Payroll chưa gán nhóm đang nằm trong Chi phí khác.",
-          "noteCommission": "Commission chưa có nguồn số thực tế riêng — khoản chi commission (nếu có) nằm trong Chi phí khác."
+          "noteCommission": "Commission chưa có nguồn số thực tế riêng — khoản chi commission (nếu có) nằm trong Chi phí khác.",
+          "profitDiffNote": "đã gồm {amount} Commission kế hoạch (chưa có số thực tế)"
         },
         "cashflow": {
           "intro": "Số {period}, mỗi khách 1 dòng (gộp mọi hợp đồng, Brand). Đơn vị: ₫.",
@@ -4460,7 +4461,7 @@
         "count": "{shown} / {total} dòng",
         "hintManage": "Gán «Nhóm CEO» cho Sub-category Payroll: Lương hoặc Bảo hiểm. Bảng P&L của Tổng quan CEO đọc số thực tế Lương / Bảo hiểm theo cột này.",
         "hintView": "«Nhóm CEO» cho biết Sub-category Payroll nào tính vào Lương / Bảo hiểm ở Tổng quan CEO. Chỉ người có quyền quản lý Tài chính sửa được.",
-        "missing": "Chưa có Sub-category nào gán {groups} — Tổng quan CEO đang hiện «Chưa có dữ liệu» ở dòng đó.",
+        "missing": "Chưa có Sub-category «Ghi P&L = Có» nào gán {groups} — Tổng quan CEO đang hiện «Chưa có dữ liệu» ở dòng đó.",
         "search": "Tìm tên, Account_Code, Category",
         "filter": "Hiện",
         "filterPayroll": "Chỉ Payroll",

@@ -8,7 +8,7 @@ import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { ListToolbar, useFinanceAction } from "@/components/finance/finance-ui";
 import { setFinSubCategoryCeoGroup } from "@/actions/finance-expenses";
-import { CEO_GROUPS, ceoGroupOf, type CeoGroup } from "@/lib/finance/finance-catalog";
+import { CEO_GROUPS, assignedCeoGroups, ceoGroupOf, type CeoGroup } from "@/lib/finance/finance-catalog";
 import type { SubCategoryRow } from "@/lib/finance/finance-model";
 
 // Màn Expense & Payment → Sub-category (OGS-338): danh mục Sub-category chi (Category · tên · Account_Code · Ghi P&L · trạng thái · số khoản
@@ -34,8 +34,10 @@ export function SubCategoriesTab({ rows, canManage }: { rows: SubCategoryRow[]; 
   );
   const groupLabel = (g: CeoGroup | null) => t(`group.${g ?? NONE}`);
   const groupOptions = [{ value: NONE, label: groupLabel(null) }, ...CEO_GROUPS.map((g) => ({ value: g, label: groupLabel(g) }))];
-  const assigned = (g: CeoGroup) => rows.some((r) => r.ceoGroup === g);
-  /** Gán nhóm nhưng "Ghi P&L = Không" (334, 3383…) → khoản chi không vào P&L nên Actual nhóm đó ở /ceo luôn 0: cảnh báo ngay trên dòng. */
+  // Dải báo phía trên: nhóm chỉ gán cho Sub-category "Ghi P&L = Không" vẫn coi là chưa có nguồn (khối D hiện «Chưa có dữ liệu»).
+  const assignedGroups = assignedCeoGroups(rows);
+  const assigned = (g: CeoGroup) => assignedGroups.includes(g);
+  /** Gán nhóm nhưng "Ghi P&L = Không" (334, 3383…) → khoản chi không vào P&L nên dòng này không được tính ở /ceo: cảnh báo ngay trên dòng. */
   const withWarn = (r: SubCategoryRow, content: ReactNode) =>
     r.ceoGroup !== null && !r.inPnl ? (
       <div className="min-w-[9rem] space-y-1">
