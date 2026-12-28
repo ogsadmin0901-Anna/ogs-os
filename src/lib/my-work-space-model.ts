@@ -128,8 +128,8 @@ export function spaceAudienceOf(scope: { kind: "all" } | { kind: "limited"; grou
   return { ceo: false, finance: has("finance"), people: has("people"), commercial: has("manager") || has("staff") };
 }
 
-/** Trạng thái khách CEO thấy ở cột trái: Đang chào dịch vụ (PITCHING) · Đang hoạt động (ACTIVE). */
-export const CEO_CLIENT_STATUSES = ["PITCHING", "ACTIVE"] as const;
+/** Trạng thái khách CEO thấy ở cột trái: Đang chào dịch vụ (PITCHING) · Đang đàm phán HĐ (NEGOTIATING — OGS-356) · Đang hoạt động (ACTIVE). */
+export const CEO_CLIENT_STATUSES = ["PITCHING", "NEGOTIATING", "ACTIVE"] as const;
 
 /** Vai trò có dòng khách ở cột trái không. */
 export const hasClientRows = (a: SpaceAudience): boolean => a.ceo || a.finance || a.commercial;

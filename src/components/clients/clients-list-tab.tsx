@@ -1,192 +1,144 @@
 "use client";
 
+import "./clients-list.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Download, Plus, Search, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { CustomSelect } from "@/components/custom-select";
-import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-grid";
-import { ClientTag, ClientsCard, ClientsTable, type ClientsColumn } from "@/components/clients/clients-ui";
+import { useFormat } from "@/components/i18n/use-format";
 import { ClientsExportDialog } from "@/components/clients/clients-export-dialog";
 import { OverflowMenu } from "@/components/os/overflow-menu";
 import { BulkCustomerDeleteFlow, ClientDeleteFlow, type ClientDeleteTarget } from "@/components/clients/client-delete-flow";
-import { CLIENT_STATUSES } from "@/lib/crm/client-status-model";
+import { ClientsKanban, type ChangeClientStatus } from "@/components/clients/clients-status-tab";
+import { changeClientStatusFromScreen } from "@/actions/clients-screen";
+import { actionErrorMessage } from "@/lib/action-error";
+import type { ClientStatusValue } from "@/lib/crm/client-status-model";
+import type { ClientFinance } from "@/lib/crm/clients-overview-model";
+import { clientRowHref, clientsCreateHref, clientsTabHref, type ClientListRow, type ClientsListView } from "@/lib/crm/clients-screen-model";
 import {
-  DEFAULT_CLIENT_LIST_STATUS,
-  TRACKING_STATUS_FILTER,
-  clientRowHref,
-  clientStatusTone,
-  clientsCreateHref,
-  filterClientRows,
-  isClientListFiltered,
-  isClientSortKey,
-  nextClientSort,
-  parseClientListStatus,
-  sortClientRows,
-  type ClientListFilter,
-  type ClientListRow,
-  type ClientListSort,
-  type ClientsViewerKind,
-} from "@/lib/crm/clients-screen-model";
+  CLIENT_STAT_CARDS,
+  EMPTY_CLIENT_LIST_FILTER,
+  LIST_STATUS_OPTIONS,
+  activeStatCard,
+  clientInitial,
+  clientStatCounts,
+  filterListRows,
+  listPicOptions,
+  parseListStatus,
+  type ClientListV3Filter,
+} from "@/lib/crm/clients-list-model";
+import { withStatusOverrides } from "@/lib/crm/clients-status-board-model";
 import { cn } from "@/lib/utils";
 
-// Tab Danh sách (OGS-247, Mockup Phần 1 + Anna chốt 24/12): nút "+ Tạo khách hàng" (CEO, Commercial Manager), ô Tìm, nút Xuất Excel, bảng
-// 4 cột Khách · Mã · Trạng thái · PIC; bấm dòng mở trang Nhãn hàng của khách. Dưới thẻ: dòng "Đang xem: …" theo vai.
-// OGS-264: ô chọn Trạng thái cạnh ô Tìm (lọc chung với ô Tìm). Đang tìm / lọc → dòng đếm thêm "· đang hiện n", Xuất Excel chỉ xuất các
-// khách đang hiện (chưa lọc → toàn bộ khách trong phạm vi như cũ). Điện thoại (OGS-261): ô Tìm 1 hàng, ô Trạng thái hàng dưới, Xuất Excel /
-// Tạo khách hàng ở hàng cuối bên phải.
-// OGS-299: bảng cột gọn — Khách (tên đậm, mã CUS nhỏ xám ngay dưới) · Trạng thái · PIC; máy tính thêm Ngành · Số nhãn · Dự án đang chạy.
-// Tiêu đề cột dính khi cuộn, bấm tiêu đề để sắp xếp (lần 1 tăng, lần 2 giảm). Ô Trạng thái mặc định "Đang theo dõi" (ẩn Ngưng hoạt động / Đã
-// hủy); chưa bấm cột nào thì Ngưng hoạt động / Đã hủy xếp cuối.
-// OGS-299 (Anna chốt 26/12 18:56): Xuất Excel mở hộp chọn cột + trạng thái khách (clients-export-dialog.tsx), không còn xuất thẳng theo
-// ô Trạng thái của bảng.
-// OGS-322: CEO V6.3 (canDelete — máy chủ kiểm lại) có thêm ô chọn đầu dòng (chọn nhiều → thanh "Xoá n khách") và nút ⋯ cuối dòng (Xoá khách
-// hàng). Người khác không thấy ô chọn / nút.
-
-const GHOST =
-  "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink transition-colors hover:bg-os-page disabled:cursor-not-allowed disabled:opacity-60";
+// OGS-357 — tab Danh sách của Client Studio V3 (US1), dựng đúng mockup Tab 1 (CSS: clients-list.css, khoá trong `.cslist`):
+//  - 4 thẻ số Tổng / Đang hoạt động / Đang chào hàng / Đàm phán hợp đồng — đếm mọi khách người xem thấy trong Phạm vi đang chọn, không đổi
+//    theo ô Tìm / ô lọc. Bấm thẻ → đổi ô lọc Trạng thái theo (Tổng = Mọi tình trạng); thẻ đang chọn có class active.
+//  - Panel "Danh mục khách hàng": dòng phụ "X / Y khách" (X = đang hiện sau lọc, Y = tổng), nút gạt List / Kanban gắn &view=kanban (đổi tại
+//    chỗ, giữ bộ lọc, sửa URL bằng history.replaceState). Hàng lọc: ô Tìm (tên, mã CUS, PIC, Nhãn — không dấu), Mọi tình trạng, Mọi PIC,
+//    Xuất Excel (hộp chọn cột như cũ).
+//  - List 6 cột Khách hàng · Trạng thái · PIC · Nhãn · PRJ · Mã CUS; bấm dòng mở Client 360. ≤ 600px: thẻ khách thay bảng (không kéo ngang).
+//  - Kanban: clients-status-tab.tsx. Đổi trạng thái giữ trạng thái tạm ở đây (thẻ sang cột mới ngay); lỗi → bỏ tạm (về cột cũ) + báo lỗi.
+//  - Khối "Tổng quan danh mục" chỉ khi máy chủ gửi `finance` (CEO / Tài chính — canSeePortfolioMoney); tiền đủ chữ số, canh phải.
+//  - Giữ như cũ: nút "＋ Tạo khách" ở đầu màn (trạng thái trống vẫn có nút Tạo); CEO V6.3 (canDelete) có ô chọn đầu dòng + thanh "Xoá n khách"
+//    + nút ⋯ Xoá khách hàng (điện thoại: nút ⋯ trên thẻ).
 
 export function ClientsListTab({
   spaceId,
   spaceKey,
+  customerId = null,
   rows,
-  viewerKind,
-  meName,
+  view: initialView = "table",
   canCreate,
   canExport,
   canDelete = false,
+  canDrag = false,
+  finance = null,
 }: {
   spaceId: string;
   spaceKey: string;
+  /** Khách đang chọn ở ô Phạm vi (null = Tất cả) — giữ ?customer= khi đổi List / Kanban. */
+  customerId?: string | null;
+  /** Mọi khách trong phạm vi người xem + ô Phạm vi. */
   rows: readonly ClientListRow[];
-  viewerKind: ClientsViewerKind;
-  meName: string;
+  view?: ClientsListView;
   canCreate: boolean;
   canExport: boolean;
   /** OGS-322: CEO V6.3 — ô chọn + nút Xoá khách. */
   canDelete?: boolean;
+  /** Kéo thả / đổi trạng thái ở Kanban: CEO, Quản lý kinh doanh (can.dragKanban). */
+  canDrag?: boolean;
+  /** Tổng quan danh mục — chỉ CEO / Tài chính (máy chủ không gửi cho vai khác). */
+  finance?: ClientFinance | null;
 }) {
   const t = useTranslations("components.clients.list");
+  const fmt = useFormat();
   const router = useRouter();
+  const [view, setView] = useState<ClientsListView>(initialView);
+  // URL đổi từ ngoài (link cũ ?tab=status, nút Lùi…) → theo URL; đổi bằng nút gạt thì URL đã khớp sẵn.
+  const [urlView, setUrlView] = useState<ClientsListView>(initialView);
+  if (urlView !== initialView) {
+    setUrlView(initialView);
+    setView(initialView);
+  }
+  const [filter, setFilter] = useState<ClientListV3Filter>(EMPTY_CLIENT_LIST_FILTER);
+  const [overrides, setOverrides] = useState<ReadonlyMap<string, ClientStatusValue>>(() => new Map());
+  const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [deleting, setDeleting] = useState<ClientDeleteTarget | null>(null);
-  const tStatus = useTranslations("common.clientStatus");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<ClientListFilter["status"]>(DEFAULT_CLIENT_LIST_STATUS);
-  const [sort, setSort] = useState<ClientListSort>(null);
   const [exportOpen, setExportOpen] = useState(false);
-  const filter: ClientListFilter = { query, status };
-  const filtered = isClientListFiltered(filter);
-  const shown = useMemo(() => sortClientRows(filterClientRows(rows, { query, status }), sort), [rows, query, status, sort]);
-  const statusOptions = [
-    { value: "", label: t("tatCaTrangThai") },
-    { value: TRACKING_STATUS_FILTER, label: t("dangTheoDoi") },
-    ...CLIENT_STATUSES.map((s) => ({ value: s, label: tStatus(s) })),
-  ];
-  // Xoá bộ lọc (khi không khách nào khớp) → hiện tất cả khách.
-  const clearFilters = () => {
-    setQuery("");
-    setStatus("");
-  };
-  const onSort = (key: string) => {
-    if (isClientSortKey(key)) setSort((cur) => nextClientSort(cur, key));
-  };
 
-  const dash = <span className="text-os-muted">—</span>;
-  const nameColumn = (max?: string): ClientsColumn<ClientListRow> => ({
-    key: "name",
-    header: t("khach"),
-    sortable: true,
-    cell: (r) => (
-      <span className={cn("block min-w-0 leading-tight", max)}>
-        <span className="block truncate text-[14px] font-semibold text-os-ink" title={r.name}>
-          {r.name}
-        </span>
-        <span className="mt-0.5 block truncate text-[12px] text-os-muted">{r.code ?? "—"}</span>
-      </span>
-    ),
-  });
-  const statusColumn: ClientsColumn<ClientListRow> = {
-    key: "status",
-    header: t("trangThai"),
-    sortable: true,
-    cell: (r) => <ClientTag tone={clientStatusTone(r.status)}>{tStatus(r.status)}</ClientTag>,
+  const all = useMemo(() => withStatusOverrides(rows, overrides), [rows, overrides]);
+  const counts = useMemo(() => clientStatCounts(all), [all]);
+  const shown = useMemo(() => filterListRows(all, filter), [all, filter]);
+  const pics = useMemo(() => listPicOptions(rows), [rows]);
+  const activeCard = activeStatCard(filter.status);
+  const statusText = (s: ClientStatusValue) => t(`status.${s}`);
+
+  const switchView = (next: ClientsListView) => {
+    setView(next);
+    const href = clientsTabHref(spaceId, "list", customerId, { view: next });
+    if (`${window.location.pathname}${window.location.search}` !== href) window.history.replaceState(null, "", href);
   };
-  const picCell = (r: ClientListRow, max: string) =>
-    r.pic ? (
-      <span className={cn("block truncate", max)} title={r.pic.name}>
-        {r.pic.name}
-      </span>
-    ) : (
-      dash
-    );
-  // Máy tính: không cuộn ngang (tiêu đề dính) nên bảng phải tự co: ô Khách chiếm phần còn lại và cắt "…" (w-full max-w-0), các cột khác
-  // không xuống dòng và có bề rộng tối đa. 768–1279px (tablet menu icon, laptop menu 248px) chỉ còn ~600–670px → ẩn cột Ngành, PIC hẹp hơn,
-  // tiêu đề cột số xuống dòng; từ 1280px hiện đủ 6 cột.
-  const columns: ClientsColumn<ClientListRow>[] = [
-    { ...nameColumn(), className: "w-full max-w-0" },
-    { ...statusColumn, className: "whitespace-nowrap" },
-    { key: "pic", header: t("pic"), sortable: true, className: "whitespace-nowrap", cell: (r) => picCell(r, "max-w-[120px] xl:max-w-[180px]") },
-    {
-      key: "industry",
-      header: t("nganh"),
-      sortable: true,
-      className: "hidden whitespace-nowrap xl:table-cell",
-      cell: (r) =>
-        r.industries.length > 0 ? (
-          <span className="block max-w-[200px] truncate" title={r.industries.join(", ")}>
-            {r.industries.join(", ")}
-          </span>
-        ) : (
-          dash
-        ),
-    },
-    { key: "brands", header: t("soNhan"), sortable: true, numeric: true, wrapHeader: true, className: "whitespace-nowrap", cell: (r) => r.brandCount },
-    {
-      key: "projects",
-      header: t("soDuAnDangChay"),
-      sortable: true,
-      numeric: true,
-      wrapHeader: true,
-      className: "whitespace-nowrap",
-      cell: (r) => r.runningProjectCount,
-    },
-  ];
-  // OGS-322: nút ⋯ cuối dòng (chỉ CEO V6.3). Bọc ngăn bấm lan lên dòng (menu portal vẫn nổi bọt theo cây React).
-  const actionsColumn: ClientsColumn<ClientListRow> = {
-    key: "actions",
-    header: t("thaoTac"),
-    className: "w-10 whitespace-nowrap text-right",
-    cell: (r) => (
-      <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
-        <OverflowMenu
-          label={t("thaoTacVoi", { name: r.name })}
-          triggerClassName="md:h-7 md:w-7 h-9 w-9"
-          items={[
-            {
-              key: "delete",
-              label: t("xoaKhachHang"),
-              icon: <Trash2 size={15} />,
-              danger: true,
-              onSelect: () => setDeleting({ kind: "customer", id: r.id, name: r.name, code: r.code }),
-            },
-          ]}
-        />
-      </span>
-    ),
+  const clearFilters = () => setFilter(EMPTY_CLIENT_LIST_FILTER);
+
+  const setOverride = (id: string, status: ClientStatusValue | null) =>
+    setOverrides((prev) => {
+      const next = new Map(prev);
+      if (status) next.set(id, status);
+      else next.delete(id);
+      return next;
+    });
+  const setSavingId = (id: string, on: boolean) =>
+    setSaving((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  // Thẻ sang cột mới ngay; máy chủ từ chối (thiếu điều kiện Đang hoạt động, không có quyền…) → bỏ tạm = thẻ về cột cũ, báo đúng câu lỗi.
+  const changeStatus: ChangeClientStatus = async (row, to, cancelReason) => {
+    const before = overrides.get(row.id) ?? null;
+    setOverride(row.id, to);
+    setSavingId(row.id, true);
+    try {
+      await changeClientStatusFromScreen(spaceId, row.id, to, cancelReason ?? null);
+      toast.success(t("kanban.daChuyen", { name: row.name, status: statusText(to) }));
+      router.refresh();
+      return true;
+    } catch (err) {
+      setOverride(row.id, before);
+      toast.error(actionErrorMessage(err, t("kanban.khongLuuDuoc")));
+      return false;
+    } finally {
+      setSavingId(row.id, false);
+    }
   };
-  if (canDelete) columns.push(actionsColumn);
-  // Điện thoại: 3 cột vừa khít 390px — Khách chiếm phần còn lại (cắt "…"), PIC tối đa ~80px.
-  const compactColumns: ClientsColumn<ClientListRow>[] = [
-    nameColumn(),
-    statusColumn,
-    { key: "pic", header: t("pic"), sortable: true, cell: (r) => picCell(r, "max-w-[80px]") },
-    ...(canDelete ? [actionsColumn] : []),
-  ];
 
   // Chọn nhiều (CEO V6.3): chỉ trong các khách đang hiện; khách không còn trong danh sách tự rơi khỏi lựa chọn.
   const shownIds = shown.map((r) => r.id);
@@ -198,134 +150,275 @@ export function ClientsListTab({
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const leading = canDelete
-    ? {
-        header: (
-          <input
-            type="checkbox"
-            className="h-4 w-4 cursor-pointer accent-[var(--os-accent)]"
-            checked={allShownPicked}
-            onChange={() => setSelected(allShownPicked ? new Set() : new Set(shownIds))}
-            aria-label={t("chonTatCaDangHien")}
-          />
-        ),
-        cell: (r: ClientListRow) => (
-          <input
-            type="checkbox"
-            className="h-4 w-4 cursor-pointer accent-[var(--os-accent)]"
-            checked={selected.has(r.id)}
-            onChange={() => toggle(r.id)}
-            aria-label={t("chonKhach", { name: r.name })}
-          />
-        ),
-      }
-    : undefined;
+  const deleteMenu = (r: ClientListRow) => (
+    <span className="inline-flex" onClick={(e) => e.stopPropagation()}>
+      <OverflowMenu
+        label={t("thaoTacVoi", { name: r.name })}
+        triggerClassName="md:h-7 md:w-7 h-9 w-9"
+        items={[
+          {
+            key: "delete",
+            label: t("xoaKhachHang"),
+            icon: <Trash2 size={15} />,
+            danger: true,
+            onSelect: () => setDeleting({ kind: "customer", id: r.id, name: r.name, code: r.code }),
+          },
+        ]}
+      />
+    </span>
+  );
 
-  const createLink = (className?: string) => (
-    <Link href={clientsCreateHref(spaceId)} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]", className)}>
+  const createButton = canCreate ? (
+    <Link href={clientsCreateHref(spaceId)} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}>
       <Plus size={14} aria-hidden />
       {t("taoKhachHang")}
     </Link>
-  );
-  const createButton = canCreate ? createLink() : null;
-  const showExport = canExport && rows.length > 0;
+  ) : null;
+  const chip = (s: ClientStatusValue) => <span className={cn("chip", s === "ACTIVE" && "activechip")}>{statusText(s)}</span>;
+  const dash = <span className="meta">—</span>;
 
-  const allScope = viewerKind === "ceo" || viewerKind === "finance";
+  const statusOptions = [{ value: "", label: t("moiTinhTrang") }, ...LIST_STATUS_OPTIONS.map((s) => ({ value: s, label: statusText(s) }))];
+  const picOptions = [{ value: "", label: t("moiPic") }, ...pics.map((p) => ({ value: p.id, label: p.name }))];
+
+  const body =
+    rows.length === 0 ? (
+      <ScreenEmpty title={t("chuaCoKhach")} hint={canCreate ? t("chuaCoKhachGoiYTao") : t("chuaCoKhachGoiY")} action={createButton} />
+    ) : shown.length === 0 ? (
+      <ScreenNoResults title={t("khongCoKhachPhuHop")} hint={t("khongKhopGoiY")} onClear={clearFilters} />
+    ) : view === "kanban" ? (
+      <ClientsKanban spaceId={spaceId} rows={shown} canDrag={canDrag} savingIds={saving} onChangeStatus={changeStatus} />
+    ) : (
+      <>
+        <div className="tablewrap">
+          <table aria-label={t("bangKhachHang")} data-clients-list-table>
+            <thead>
+              <tr>
+                {canDelete && (
+                  <th className="pick">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 cursor-pointer accent-[var(--os-accent)]"
+                      checked={allShownPicked}
+                      onChange={() => setSelected(allShownPicked ? new Set() : new Set(shownIds))}
+                      aria-label={t("chonTatCaDangHien")}
+                    />
+                  </th>
+                )}
+                <th>{t("cot.khachHang")}</th>
+                <th>{t("cot.trangThai")}</th>
+                <th>{t("cot.pic")}</th>
+                <th>{t("cot.nhan")}</th>
+                <th className="num">{t("cot.prj")}</th>
+                <th>{t("cot.maCus")}</th>
+                {canDelete && (
+                  <th className="act">
+                    <span className="sr-only">{t("thaoTac")}</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => {
+                const href = clientRowHref(spaceId, r);
+                return (
+                  <tr key={r.id} data-client={r.code ?? r.id} onClick={() => router.push(href)}>
+                    {canDelete && (
+                      <td className="pick" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 cursor-pointer accent-[var(--os-accent)]"
+                          checked={selected.has(r.id)}
+                          onChange={() => toggle(r.id)}
+                          aria-label={t("chonKhach", { name: r.name })}
+                        />
+                      </td>
+                    )}
+                    <td>
+                      <div className="namecell">
+                        <span className="initial" aria-hidden>
+                          {clientInitial(r.name)}
+                        </span>
+                        <b>
+                          <Link href={href} onClick={(e) => e.stopPropagation()} title={t("moClient360", { name: r.name })}>
+                            {r.name}
+                          </Link>
+                        </b>
+                      </div>
+                    </td>
+                    <td>{chip(r.status)}</td>
+                    <td>{r.pic?.name ?? dash}</td>
+                    <td>
+                      {r.brandNames.length > 0 ? (
+                        <span className="brands" title={r.brandNames.join(", ")}>
+                          {r.brandNames.join(", ")}
+                        </span>
+                      ) : (
+                        dash
+                      )}
+                    </td>
+                    <td className="num">{fmt.number(r.runningProjectCount, 0)}</td>
+                    <td className="meta">{r.code ?? "—"}</td>
+                    {canDelete && <td className="act">{deleteMenu(r)}</td>}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {/* Điện thoại: thẻ thay bảng (CSS ≤ 600px của mockup). */}
+        <div className="mobilecards" data-clients-mobile-cards>
+          {shown.map((r) => {
+            const href = clientRowHref(spaceId, r);
+            return (
+              <div key={r.id} className="mobilecard" data-client={r.code ?? r.id} onClick={() => router.push(href)}>
+                <span className="initial" aria-hidden>
+                  {clientInitial(r.name)}
+                </span>
+                <div className="grow">
+                  <b>
+                    <Link href={href} onClick={(e) => e.stopPropagation()}>
+                      {r.name}
+                    </Link>
+                  </b>
+                  <div className="line">
+                    {chip(r.status)}
+                    {r.pic && <span className="meta">{r.pic.name}</span>}
+                  </div>
+                </div>
+                <div className="end">
+                  {r.code ?? "—"}
+                  <br />
+                  {t("soPrj", { n: r.runningProjectCount })}
+                </div>
+                {canDelete && deleteMenu(r)}
+              </div>
+            );
+          })}
+        </div>
+      </>
+    );
+
   return (
-    <div className="space-y-3">
-      <div className={cn("flex flex-wrap items-center gap-2", MOBILE_FILTER.grid)} data-clients-list-filters>
-        <label className={cn("relative w-full min-w-0 sm:w-auto sm:flex-1", MOBILE_FILTER.full)}>
-          <span className="sr-only">{t("tim")}</span>
-          <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-os-muted" />
+    <div className="cslist" data-clients-list>
+      <div className="grid stats" role="group" aria-label={t("theSo")} data-clients-stats>
+        {CLIENT_STAT_CARDS.map((card) => (
+          <button
+            key={card.key}
+            type="button"
+            className={cn("stat", activeCard === card.key && "active")}
+            aria-pressed={activeCard === card.key}
+            data-stat={card.key}
+            onClick={() => setFilter((f) => ({ ...f, status: card.status ?? "" }))}
+          >
+            <span>{t(`stats.${card.key}.label`)}</span>
+            <strong>{fmt.number(counts[card.key], 0)}</strong>
+            <small>{t(`stats.${card.key}.hint`)}</small>
+          </button>
+        ))}
+      </div>
+
+      <section className="panel" aria-labelledby="clients-list-title">
+        <div className="panelhead">
+          <div>
+            <h2 id="clients-list-title">{t("danhMuc")}</h2>
+            <p className="sub" data-clients-list-count>
+              {t("danhMucSub", { x: shown.length, y: rows.length })}
+            </p>
+          </div>
+          <div className="seg" role="group" aria-label={t("cheDoXem")}>
+            {(["table", "kanban"] as const).map((v) => (
+              <button key={v} type="button" className={cn(view === v && "on")} aria-pressed={view === v} onClick={() => switchView(v)}>
+                {t(`view.${v}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="filters" data-clients-list-filters>
           <input
             type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            className="search"
+            value={filter.query}
+            onChange={(e) => setFilter((f) => ({ ...f, query: e.target.value }))}
             placeholder={t("timGoiY")}
-            className="h-9 w-full rounded-lg border border-os-line bg-os-surface pl-8 pr-3 text-[13px] text-os-ink placeholder:text-os-muted focus:border-os-accent focus:outline-none focus:ring-2 focus:ring-os-accent/20 sm:max-w-[360px]"
+            aria-label={t("tim")}
           />
-        </label>
-        <MobileFilterCell>
-          <CustomSelect
-            variant="filter"
-            label={t("trangThai")}
-            allValue=""
-            value={status}
-            onChange={(v) => setStatus(parseClientListStatus(v))}
-            options={statusOptions}
-            aria-label={t("locTrangThai")}
-          />
-        </MobileFilterCell>
-        {(showExport || canCreate) && (
-          <div className={MOBILE_FILTER.actions}>
-            <div className={cn(MOBILE_FILTER.end, "sm:contents")}>
-              {showExport && (
-                <button type="button" onClick={() => setExportOpen(true)} className={cn(GHOST, "sm:ml-auto")} aria-haspopup="dialog">
-                  <Download size={14} aria-hidden />
-                  {t("xuatExcel")}
-                </button>
-              )}
-              {/* Máy tính: nút Tạo vẫn đứng đầu thanh như cũ. */}
-              {canCreate && createLink("sm:order-first")}
-            </div>
+          <div className="fsel">
+            <CustomSelect
+              value={filter.status}
+              onChange={(v) => setFilter((f) => ({ ...f, status: parseListStatus(v) }))}
+              options={statusOptions}
+              aria-label={t("locTrangThai")}
+            />
+          </div>
+          <div className="fsel">
+            <CustomSelect
+              value={filter.picId}
+              onChange={(v) => setFilter((f) => ({ ...f, picId: pics.some((p) => p.id === v) ? v : "" }))}
+              options={picOptions}
+              aria-label={t("locPic")}
+            />
+          </div>
+          {canExport && rows.length > 0 && (
+            <button type="button" className="mini" onClick={() => setExportOpen(true)} aria-haspopup="dialog">
+              {t("xuatExcel")}
+            </button>
+          )}
+        </div>
+
+        {canDelete && picked.length > 0 && (
+          <div
+            role="region"
+            aria-label={t("thaoTacDaChon")}
+            className="flex flex-wrap items-center gap-3 border-b border-os-line bg-os-page px-4 py-2"
+            data-clients-bulk-bar
+          >
+            <span className="text-[13px] font-semibold text-os-ink">{t("daChon", { n: picked.length })}</span>
+            <button type="button" onClick={() => setSelected(new Set())} className="text-[13px] font-medium text-os-accent hover:underline">
+              {t("boChon")}
+            </button>
+            <div className="flex-1" />
+            <button
+              type="button"
+              onClick={() => setBulkOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-[13px] font-semibold text-white hover:bg-red-700"
+            >
+              <Trash2 size={14} aria-hidden />
+              {t("xoaDaChon", { n: picked.length })}
+            </button>
           </div>
         )}
-      </div>
 
-      {canDelete && picked.length > 0 && (
-        <div
-          role="region"
-          aria-label={t("thaoTacDaChon")}
-          className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-os-line bg-os-page px-3 py-2"
-          data-clients-bulk-bar
-        >
-          <span className="text-[13px] font-semibold text-os-ink">{t("daChon", { n: picked.length })}</span>
-          <button type="button" onClick={() => setSelected(new Set())} className="text-[13px] font-medium text-os-accent hover:underline">
-            {t("boChon")}
-          </button>
-          <div className="flex-1" />
-          <button
-            type="button"
-            onClick={() => setBulkOpen(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-[13px] font-semibold text-white hover:bg-red-700"
-          >
-            <Trash2 size={14} aria-hidden />
-            {t("xoaDaChon", { n: picked.length })}
-          </button>
-        </div>
+        {body}
+      </section>
+
+      {finance && (
+        <section className="panel" aria-labelledby="clients-portfolio-title" data-clients-portfolio>
+          <div className="panelhead">
+            <div>
+              <h2 id="clients-portfolio-title">{t("tongQuan")}</h2>
+              <p className="sub">{t("tongQuanSub")}</p>
+            </div>
+          </div>
+          <div className="money grid">
+            <div className="stat" data-money="contract">
+              <span>{t("tien.giaTriHd")}</span>
+              <strong>{fmt.money(finance.contractValue)}</strong>
+              <small>{t("tien.giaTriHdGoiY")}</small>
+            </div>
+            <div className="stat" data-money="received">
+              <span>{t("tien.daThu")}</span>
+              <strong>{fmt.money(finance.received)}</strong>
+              <small>{t("tien.daThuGoiY", { p: finance.percent })}</small>
+            </div>
+            <div className="stat" data-money="outstanding">
+              <span>{t("tien.conPhaiThu")}</span>
+              <strong>{fmt.money(finance.outstanding)}</strong>
+              <small>{t("tien.conPhaiThuGoiY")}</small>
+            </div>
+          </div>
+        </section>
       )}
-
-      {rows.length === 0 ? (
-        <ScreenEmpty title={t("chuaCoKhach")} hint={canCreate ? t("chuaCoKhachGoiYTao") : t("chuaCoKhachGoiY")} action={createButton} />
-      ) : shown.length === 0 ? (
-        <ScreenNoResults title={t("khongKhopBoLoc")} hint={t("khongKhopGoiY")} onClear={clearFilters} />
-      ) : (
-        <ClientsCard className="p-1.5 md:p-5">
-          <ClientsTable
-            ariaLabel={t("bangKhachHang")}
-            columns={columns}
-            compact={{ columns: compactColumns }}
-            rows={shown}
-            rowKey={(r) => r.id}
-            rowHref={(r) => clientRowHref(spaceId, r)}
-            rowLabel={(r) => t("moNhanHangCua", { name: r.name })}
-            minWidth="min-w-0"
-            sort={sort}
-            onSort={onSort}
-            stickyHeader
-            leading={leading}
-          />
-        </ClientsCard>
-      )}
-
-      <div data-clients-scope-note className="space-y-1 rounded-lg bg-os-page px-3 py-2 text-[13px] text-os-ink-soft">
-        <p>
-          {allScope ? t("dangXemTatCa", { n: rows.length }) : t("dangXemCuaToi", { name: meName, n: rows.length })}
-          {filtered && t("dangHien", { n: shown.length })}
-          {viewerKind === "staff" && t("khongCoNutTaoXoa")}
-        </p>
-        {viewerKind === "finance" && <p>{t("financeChiXem")}</p>}
-      </div>
 
       {canDelete && (
         <>
@@ -356,7 +449,7 @@ export function ClientsListTab({
         </>
       )}
 
-      {exportOpen && <ClientsExportDialog spaceId={spaceId} spaceKey={spaceKey} rows={rows} query={query} onClose={() => setExportOpen(false)} />}
+      {exportOpen && <ClientsExportDialog spaceId={spaceId} spaceKey={spaceKey} rows={rows} query={filter.query} onClose={() => setExportOpen(false)} />}
     </div>
   );
 }

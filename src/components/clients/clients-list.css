@@ -1,0 +1,601 @@
+/*
+ * OGS-357 — tab Danh sách (Client Studio V3 · US1): CSS mockup Tab 1 Anna gửi 28/12 (Thiên An dán ở OGS-357, bình luận 2/3 và 3/3), chép nguyên
+ * giá trị. CHỈ áp trong khung `.cslist` (clients-list-tab.tsx) để không đè lớp Tailwind / màn khác (.grid, .stat, .chip, table… là tên chung).
+ *  - Biến màu mockup (--g, --line, --muted, --soft, --card, --bright, --shadow) trỏ về token màu OS như khung US0 (OGS-356) và Client 360.
+ *  - Ô chọn dùng CustomSelect (quy ước repo) thay <select> của mockup → bọc trong `.fsel` mang cỡ của `.filters select`.
+ *  - Thêm (mockup không có): trạng thái kéo thả Kanban (.over, .dragging), vùng thả Hủy (.dropcancel), nút đổi trạng thái trên điện thoại
+ *    (.kmove), ô chọn / nút ⋯ của CEO (Xoá — giữ như cũ).
+ *  - Giữ 2 mốc 900px / 600px của mockup.
+ * Test khoá selector: src/lib/crm/clients-list-wiring.test.ts (mọi selector bắt đầu bằng `.cslist`).
+ */
+
+.cslist {
+  --g: var(--os-accent);
+  --line: var(--os-line);
+  --muted: var(--os-muted);
+  --soft: var(--os-accent-soft);
+  --card: var(--os-surface);
+  --bright: var(--os-accent);
+  --shadow: var(--os-shadow-card);
+  min-width: 0;
+  color: var(--os-ink);
+}
+
+/* ---------- Thẻ số ---------- */
+
+.cslist .grid {
+  display: grid;
+  gap: 13px;
+}
+
+.cslist .grid > * {
+  min-width: 0;
+}
+
+.cslist .stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 17px;
+}
+
+.cslist .stat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 14px 16px;
+  text-align: left;
+  white-space: normal;
+  font: inherit;
+  color: inherit;
+}
+
+.cslist button.stat {
+  cursor: pointer;
+  width: 100%;
+}
+
+.cslist .stat:hover {
+  border-color: var(--bright);
+}
+
+.cslist .stat.active {
+  background: var(--soft);
+  border-color: #83b46e;
+}
+
+.cslist .stat span {
+  font-size: 13px;
+  color: var(--muted);
+  display: block;
+}
+
+.cslist .stat strong {
+  font-size: 29px;
+  letter-spacing: -1px;
+  line-height: 1.15;
+  display: block;
+  margin: 9px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cslist .stat small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- Panel ---------- */
+
+.cslist .panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.cslist .panelhead {
+  padding: 17px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.cslist .panelhead h2 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.cslist .sub {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+.cslist .seg {
+  display: inline-flex;
+  gap: 3px;
+  background: #f1f4ef;
+  border: 1px solid var(--line);
+  padding: 3px;
+  border-radius: 9px;
+}
+
+.cslist .seg button {
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  padding: 7px 11px;
+  color: var(--muted);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.cslist .seg button.on {
+  background: white;
+  box-shadow: 0 1px 4px #0e251322;
+  color: var(--g);
+}
+
+/* ---------- Hàng lọc ---------- */
+
+.cslist .filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cslist input.search {
+  flex: 1;
+  min-width: 150px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 14px;
+  background: white;
+  color: var(--os-ink);
+}
+
+.cslist input.search:focus {
+  outline: none;
+  border-color: var(--g);
+  box-shadow: 0 0 0 3px var(--soft);
+}
+
+.cslist .filters .fsel {
+  width: 190px;
+  max-width: 220px;
+  font-size: 14px;
+}
+
+.cslist .mini {
+  font-size: 12px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--os-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cslist .mini:hover {
+  border-color: var(--bright);
+}
+
+/* ---------- Bảng List ---------- */
+
+.cslist .tablewrap {
+  overflow: auto;
+}
+
+.cslist table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+
+.cslist th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  background: #f7f9f6;
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.cslist td {
+  padding: 11px 13px;
+  border-bottom: 1px solid #edf0eb;
+  vertical-align: middle;
+}
+
+.cslist tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cslist tbody tr[data-client] {
+  cursor: pointer;
+}
+
+.cslist tbody tr[data-client]:hover td {
+  background: #fafcf9;
+}
+
+.cslist td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cslist th.num {
+  text-align: right;
+}
+
+.cslist td.pick,
+.cslist th.pick {
+  width: 36px;
+  padding-right: 0;
+}
+
+.cslist td.act {
+  width: 44px;
+  text-align: right;
+}
+
+.cslist .namecell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.cslist .initial {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  background: #e2edda;
+  color: var(--g);
+  border-radius: 8px;
+  font-weight: 800;
+}
+
+.cslist .namecell b {
+  font-size: 14px;
+  display: block;
+}
+
+.cslist .namecell a {
+  color: inherit;
+}
+
+.cslist .namecell a:hover {
+  text-decoration: underline;
+}
+
+.cslist .brands {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cslist .meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cslist .chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 7px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  background: #eff2ef;
+  color: #56655b;
+}
+
+.cslist .activechip {
+  background: #e1efdb;
+  color: #2d642f;
+}
+
+/* ---------- Kanban ---------- */
+
+.cslist .kanban {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 15px;
+  scroll-snap-type: x proximity;
+}
+
+.cslist .lane {
+  background: #edf1eb;
+  border: 1px solid #e2e9df;
+  padding: 10px;
+  min-width: 230px;
+  flex: 1;
+  border-radius: 11px;
+  scroll-snap-align: start;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.cslist .lane.over {
+  border-color: var(--bright);
+  background: var(--soft);
+}
+
+.cslist .lane h3 {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 2px 2px 12px;
+  display: flex;
+  justify-content: space-between;
+  color: #526353;
+}
+
+.cslist .kan-card {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px;
+  margin: 0 0 8px;
+  cursor: pointer;
+}
+
+.cslist .kan-card[draggable="true"] {
+  cursor: grab;
+}
+
+.cslist .kan-card.dragging {
+  opacity: 0.4;
+}
+
+.cslist .kan-card.saving {
+  opacity: 0.6;
+}
+
+.cslist .kan-card b {
+  font-size: 14px;
+  display: block;
+  margin-bottom: 5px;
+}
+
+.cslist .kan-card b a {
+  color: inherit;
+}
+
+.cslist .kan-card .meta {
+  margin-top: 7px;
+}
+
+.cslist .lane .empty {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  padding: 14px 4px;
+  border: 1px dashed #d5ddd1;
+  border-radius: 9px;
+}
+
+.cslist .kmove {
+  display: none;
+  margin-top: 9px;
+}
+
+.cslist .dropcancel {
+  margin: 0 15px 15px;
+  padding: 16px;
+  border: 2px dashed #e2b4ac;
+  border-radius: 11px;
+  background: #fdf3f1;
+  color: #a84839;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cslist .dropcancel.over {
+  background: #f9dcd6;
+  border-color: #a84839;
+}
+
+/* ---------- Tiền ---------- */
+
+.cslist .money {
+  grid-template-columns: repeat(3, 1fr);
+  padding: 15px;
+}
+
+.cslist .money .stat strong {
+  font-size: 22px;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Thẻ khách (điện thoại) ---------- */
+
+.cslist .mobilecards {
+  display: none;
+}
+
+.cslist .mobilecard {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+}
+
+.cslist .mobilecard:last-child {
+  border-bottom: 0;
+}
+
+.cslist .mobilecard .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.cslist .mobilecard b {
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cslist .mobilecard b a {
+  color: inherit;
+}
+
+.cslist .mobilecard .line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.cslist .mobilecard .meta {
+  font-size: 12px;
+}
+
+.cslist .mobilecard .end {
+  text-align: right;
+  min-width: 48px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- ≤ 900px ---------- */
+
+@media (max-width: 900px) {
+  .cslist .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .cslist .money .stat strong {
+    font-size: 18px;
+  }
+}
+
+/* ---------- ≤ 600px (điện thoại) ---------- */
+
+@media (max-width: 600px) {
+  .cslist .stats {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .cslist .stat {
+    padding: 10px 12px;
+    border-radius: 10px;
+  }
+
+  .cslist .stat strong {
+    font-size: 24px;
+    margin: 4px 0;
+  }
+
+  .cslist .stat span {
+    font-size: 12px;
+  }
+
+  .cslist .stat small {
+    font-size: 11px;
+  }
+
+  .cslist .panel {
+    border-radius: 11px;
+    margin-bottom: 12px;
+  }
+
+  .cslist .panelhead {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .cslist .sub {
+    font-size: 12px;
+  }
+
+  .cslist .filters {
+    padding: 10px;
+    gap: 7px;
+  }
+
+  .cslist .filters .search {
+    flex: 1 1 100%;
+    padding: 9px 10px;
+  }
+
+  .cslist .filters .fsel {
+    flex: 1;
+    max-width: 100%;
+    font-size: 12px;
+    width: 0;
+  }
+
+  .cslist .filters .mini {
+    font-size: 12px;
+  }
+
+  .cslist .tablewrap {
+    display: none;
+  }
+
+  .cslist .mobilecards {
+    display: block;
+  }
+
+  .cslist .mobilecard {
+    padding: 10px 12px;
+  }
+
+  .cslist .money {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .cslist .money .stat strong {
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+
+  .cslist .money .stat:last-child {
+    grid-column: 1/-1;
+  }
+
+  .cslist .kanban {
+    padding: 8px;
+  }
+
+  .cslist .lane {
+    min-width: 80vw;
+  }
+
+  .cslist .kmove {
+    display: block;
+  }
+
+  .cslist .chip {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+}
