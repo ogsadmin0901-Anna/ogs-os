@@ -39,7 +39,7 @@ const hooks: QuoteIssueHooks = {
   createProject: async (tx, ctx) => {
     seq += 1;
     const p = await tx.spaceProject.create({
-      data: { spaceId: ctx.customer.spaceId, name: ctx.projectName, projectCode: `T${TAG}${seq}`.slice(0, 20) },
+      data: { spaceId: ctx.customer.spaceId, name: ctx.projectName, projectCode: `T${TAG}${seq}`.slice(0, 20), startDate: ctx.startDate },
       select: { id: true },
     });
     await tx.crmCustomerProject.create({ data: { customerId: ctx.customer.id, projectId: p.id } });
@@ -122,6 +122,8 @@ after(async () => {
   await db.annex.deleteMany({ where: { createdById: { in: ids.users } } });
   await db.workItem.deleteMany({ where: { spaceId: { in: ids.spaces } } });
   await db.spaceProject.deleteMany({ where: { spaceId: { in: ids.spaces } } });
+  // Xác nhận báo giá chặn xoá khách (onDelete Restrict) → xoá trước.
+  await db.quoteConfirmation.deleteMany({ where: { recordedById: { in: ids.users } } });
   await db.crmCustomer.deleteMany({ where: { spaceId: { in: ids.spaces } } });
   await db.space.deleteMany({ where: { id: { in: ids.spaces } } });
   await db.user.deleteMany({ where: { id: { in: ids.users } } });

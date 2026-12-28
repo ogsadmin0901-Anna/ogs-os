@@ -62,6 +62,10 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.createStudio.client.tagsGoiY",
   "components.createStudio.client.website",
   "components.createStudio.client.ghiChuForm",
+  // OGS-368: crumb + ô của form Tạo dự án (Create Studio V3) đúng nguyên văn mockup #project (bình luận 2/2 OGS-368) — "Client Studio",
+  // "Working link".
+  "components.createStudio.project.crumbClientStudio",
+  "components.createStudio.project.workingLink",
   // OGS-339: tên thẻ KPI / biểu đồ tab CEO Radar đúng nguyên văn người giao + spec PO (28/12) — "Profit Margin", "Staff Cost/Revenue",
   // "Revenue Target vs Actual theo tháng", "Client Mix theo Tier".
   "components.ceo.radar.dash.margin.title",

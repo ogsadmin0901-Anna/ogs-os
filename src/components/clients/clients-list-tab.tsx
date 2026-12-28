@@ -34,6 +34,7 @@ import {
 } from "@/lib/crm/clients-screen-model";
 import { cn } from "@/lib/utils";
 import { ClientCreateStudio } from "@/components/create-studio/client-create-studio";
+import { ProjectCreateStudio } from "@/components/create-studio/project-create-studio";
 
 // Tab Danh sách (OGS-247, Mockup Phần 1 + Anna chốt 24/12): nút "+ Tạo khách hàng" (CEO, Commercial Manager), ô Tìm, nút Xuất Excel, bảng
 // 4 cột Khách · Mã · Trạng thái · PIC; bấm dòng mở trang Nhãn hàng của khách. Dưới thẻ: dòng "Đang xem: …" theo vai.
@@ -49,6 +50,8 @@ import { ClientCreateStudio } from "@/components/create-studio/client-create-stu
 // hàng). Người khác không thấy ô chọn / nút.
 // OGS-367: cờ createStudio.client bật (createStudio) → nút "+ Tạo khách hàng" mở drawer Create Studio (ClientCreateStudio) thay vì sang trang
 // /customers/new; autoCreate (?create=1 — từ /customers/new) mở sẵn drawer rồi bỏ tham số khỏi URL. Tắt cờ → link trang cũ như trước.
+// OGS-368: canCreateProject (CEO / Finance + cờ createStudio.project) → nút "+ Tạo dự án" mở drawer Tạo dự án (ProjectCreateStudio, crumb
+// «Client Studio / Tạo dự án») — dự án khách cấp PRJ theo báo giá CEO đã duyệt + email khách đồng ý.
 
 const GHOST =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink transition-colors hover:bg-os-page disabled:cursor-not-allowed disabled:opacity-60";
@@ -64,6 +67,7 @@ export function ClientsListTab({
   autoCreate = false,
   canExport,
   canDelete = false,
+  canCreateProject = false,
 }: {
   spaceId: string;
   spaceKey: string;
@@ -78,6 +82,8 @@ export function ClientsListTab({
   canExport: boolean;
   /** OGS-322: CEO V6.3 — ô chọn + nút Xoá khách. */
   canDelete?: boolean;
+  /** OGS-368: nút Tạo dự án (CEO / Finance, cờ createStudio.project). */
+  canCreateProject?: boolean;
 }) {
   const t = useTranslations("components.clients.list");
   const router = useRouter();
@@ -98,6 +104,7 @@ export function ClientsListTab({
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, [autoCreate]);
   const [exportOpen, setExportOpen] = useState(false);
+  const [projectOpen, setProjectOpen] = useState(false);
   const filter: ClientListFilter = { query, status };
   const filtered = isClientListFiltered(filter);
   const shown = useMemo(() => sortClientRows(filterClientRows(rows, { query, status }), sort), [rows, query, status, sort]);
@@ -281,13 +288,19 @@ export function ClientsListTab({
             aria-label={t("locTrangThai")}
           />
         </MobileFilterCell>
-        {(showExport || canCreate) && (
+        {(showExport || canCreate || canCreateProject) && (
           <div className={MOBILE_FILTER.actions}>
             <div className={cn(MOBILE_FILTER.end, "sm:contents")}>
               {showExport && (
                 <button type="button" onClick={() => setExportOpen(true)} className={cn(GHOST, "sm:ml-auto")} aria-haspopup="dialog">
                   <Download size={14} aria-hidden />
                   {t("xuatExcel")}
+                </button>
+              )}
+              {canCreateProject && (
+                <button type="button" onClick={() => setProjectOpen(true)} className={cn(GHOST, !showExport && "sm:ml-auto")} aria-haspopup="dialog">
+                  <Plus size={14} aria-hidden />
+                  {t("taoDuAn")}
                 </button>
               )}
               {/* Máy tính: nút Tạo vẫn đứng đầu thanh như cũ. */}
@@ -383,6 +396,13 @@ export function ClientsListTab({
 
       {exportOpen && <ClientsExportDialog spaceId={spaceId} spaceKey={spaceKey} rows={rows} query={query} onClose={() => setExportOpen(false)} />}
       {createStudio && canCreate && <ClientCreateStudio spaceId={spaceId} open={createOpen} onClose={() => setCreateOpen(false)} />}
+      {canCreateProject && <ProjectCreateStudioClients spaceId={spaceId} open={projectOpen} onClose={() => setProjectOpen(false)} />}
     </div>
   );
+}
+
+/** Drawer Tạo dự án mở từ Client Studio (crumb theo trang mở). */
+function ProjectCreateStudioClients({ spaceId, open, onClose }: { spaceId: string; open: boolean; onClose: () => void }) {
+  const t = useTranslations("components.createStudio.project");
+  return <ProjectCreateStudio spaceId={spaceId} open={open} onClose={onClose} crumb={t("crumbClientStudio")} />;
 }

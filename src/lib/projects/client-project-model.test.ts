@@ -81,7 +81,7 @@ test("Gia hạn PRJ cấp từ hợp đồng (chưa lưu Nhãn): chỉ kiểm c�
   assert.equal(renewQuoteProblem(fromContract, { ...QUOTE, clientId: "c2" }), PROJECT_LIFECYCLE_MSG.quoteOtherClient);
 });
 
-test("parseRenewBody: báo giá + phiên bản + link email bắt buộc, ngày đúng dạng + thứ tự, dịch vụ không trùng", () => {
+test("parseRenewBody: báo giá + phiên bản bắt buộc, link email http(s) (trống = link đã ghi ở xác nhận báo giá), ngày đúng dạng + thứ tự, dịch vụ không trùng", () => {
   assert.deepEqual(
     parseRenewBody({ ...EVIDENCE, start_date: "2027-01-01", end_date: "2027-12-31", services: [{ service_id: "s1", pic_user_id: "u1" }, { service_id: "s2" }] }),
     {
@@ -97,7 +97,8 @@ test("parseRenewBody: báo giá + phiên bản + link email bắt buộc, ngày 
   );
   assert.deepEqual(parseRenewBody(EVIDENCE), { value: { quoteId: "q1", quoteVersion: 2, emailUrl: "https://mail.example.test/thread/1", startDate: null, endDate: null, services: [] } });
   assert.deepEqual(parseRenewBody({}), { error: PROJECT_ISSUE_MSG.quoteRequired, field: "quote_id" });
-  assert.deepEqual(parseRenewBody({ ...EVIDENCE, email_url: "" }), { error: PROJECT_ISSUE_MSG.emailRequired, field: "email_url" });
+  // Trống link: máy chủ dùng link đã ghi ở xác nhận báo giá — không có thì chặn «Cần link email…» ở bước cấp (quoteIssueDecision).
+  assert.deepEqual(parseRenewBody({ ...EVIDENCE, email_url: "" }), { value: { quoteId: "q1", quoteVersion: 2, emailUrl: null, startDate: null, endDate: null, services: [] } });
   assert.deepEqual(parseRenewBody({ ...EVIDENCE, email_url: "mail.example.test" }), { error: PROJECT_ISSUE_MSG.emailInvalid, field: "email_url" });
   assert.deepEqual(parseRenewBody({ annex_id: "a1", ...EVIDENCE }), { error: PROJECT_LIFECYCLE_MSG.bodyInvalid }, "không còn nhận phụ lục");
   assert.deepEqual(parseRenewBody({ ...EVIDENCE, start_date: "2027-02-30" }), { error: PROJECT_LIFECYCLE_MSG.dateInvalid });

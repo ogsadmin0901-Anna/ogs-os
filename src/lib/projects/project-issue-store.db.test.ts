@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { PrismaClient } from "@prisma/client";
 import { dbNameOf, PROD_DB_NAME } from "../../../prisma/db-guard";
 import { preSignTaskWhere } from "@/lib/annexes/annex-model";
-import { PROJECT_ISSUE_MSG, PROJECT_PREPARING_STATUS, ProjectIssueError } from "./project-issue-model";
+import { PROJECT_ISSUE_MSG, PROJECT_PREPARING_STATUS, ProjectIssueError, issuedBeforeMessage } from "./project-issue-model";
 import { issueQuoteProject, type QuoteIssueHooks, type QuoteIssueInput } from "./project-issue-store";
 
 // OGS-368 trên Postgres THẬT với dữ liệu giả — AC1 (báo giá CEO duyệt + email → PRJ «Chuẩn bị», phụ lục «Chưa soạn», đúng 1 việc Soạn phụ
-// lục — đã có thì dùng lại), AC2 (báo giá chưa CEO duyệt / sai phiên bản → 422 báo phiên bản đúng, không có PRJ), AC3 (1 xác nhận = 1 PRJ:
-// bấm 2 lần / GỬI CÙNG LÚC → đúng 1 PRJ, lượt sau 409 kèm PRJ đã cấp; khoá duy nhất là chốt cuối), AC5 (việc trước ký vào PRJ giữ mã).
+// lục — đã có thì dùng lại), AC2 (báo giá chưa CEO duyệt / sai phiên bản / Đã thay thế / thiếu link email → 422, không có PRJ), AC3 (1 xác
+// nhận = 1 PRJ: bấm 2 lần / GỬI CÙNG LÚC → đúng 1 PRJ, lượt sau trả về PRJ cũ «Xác nhận này đã cấp …»; khoá duy nhất là chốt cuối), AC5 (việc
+// trước ký vào PRJ giữ mã).
 // Chỉ chạy khi có DB thử (đã prisma db push + các file prisma/sql, gồm 2026-12-29-ogs368-prj-quote-annex.sql):
 //   PROJECT_ISSUE_TEST_DATABASE_URL=postgresql://…/agt_x node --import tsx --test src/lib/projects/project-issue-store.db.test.ts
 // Từ chối DB thật (tên bắt đầu bằng "ogs_os"). Dữ liệu thử mang hậu tố riêng, xoá sau khi chạy.
@@ -33,7 +34,7 @@ const hooks: QuoteIssueHooks = {
   createProject: async (tx, ctx) => {
     await new Promise((r) => setTimeout(r, 60));
     seq += 1;
-    const p = await tx.spaceProject.create({ data: { spaceId: ctx.customer.spaceId, name: ctx.projectName, projectCode: `T${TAG}${seq}`.slice(0, 20) }, select: { id: true } });
+    const p = await tx.spaceProject.create({ data: { spaceId: ctx.customer.spaceId, name: ctx.projectName, projectCode: `T${TAG}${seq}`.slice(0, 20), startDate: ctx.startDate }, select: { id: true } });
     await tx.crmCustomerProject.create({ data: { customerId: ctx.customer.id, projectId: p.id } });
     return p;
   },
@@ -106,6 +107,8 @@ after(async () => {
   await db.annex.deleteMany({ where: { createdById: { in: ids.users } } });
   await db.workItem.deleteMany({ where: { spaceId: { in: ids.spaces } } });
   await db.spaceProject.deleteMany({ where: { spaceId: { in: ids.spaces } } });
+  // Xác nhận báo giá chặn xoá khách (onDelete Restrict) → xoá trước.
+  await db.quoteConfirmation.deleteMany({ where: { recordedById: { in: ids.users } } });
   await db.crmCustomer.deleteMany({ where: { spaceId: { in: ids.spaces } } });
   await db.space.deleteMany({ where: { id: { in: ids.spaces } } });
   await db.user.deleteMany({ where: { id: { in: ids.users } } });
@@ -159,20 +162,21 @@ test("AC2: báo giá chưa CEO duyệt / sai phiên bản → 422 báo phiên b�
   assert.equal(await db.quoteConfirmation.count({ where: { quoteId: { in: c.quotes.map((q) => q.id) } } }), 0, "không ghi xác nhận");
 });
 
-test("AC3: bấm Tạo 2 lần nối tiếp → lần 2 bị chặn 409 kèm PRJ đã cấp; GỬI CÙNG LÚC → đúng 1 PRJ", { skip }, async () => {
+test("AC3 (v3): bấm Tạo 2 lần nối tiếp → lần 2 trả về PRJ cũ; GỬI CÙNG LÚC → đúng 1 PRJ, cả 2 lượt ra cùng PRJ", { skip }, async () => {
   const c = await brandWithQuotes("ac3", [{ version: 1, status: "CEO_APPROVED" }]);
   const first = await issueQuoteProject(db, inputOf(c, c.quotes[0], 1), hooks);
+  assert.equal(first.alreadyIssued, false);
   const code = (await db.spaceProject.findUniqueOrThrow({ where: { id: first.projectId }, select: { projectCode: true } })).projectCode;
-  await assert.rejects(
-    issueQuoteProject(db, inputOf(c, c.quotes[0], 1), hooks),
-    (err) => statusOf(err) === 409 && (err as Error).message === PROJECT_ISSUE_MSG.alreadyIssued.replace("{version}", "1").replace("{project}", code ?? ""),
-  );
+  const again = await issueQuoteProject(db, inputOf(c, c.quotes[0], 1), hooks);
+  assert.equal(again.alreadyIssued, true);
+  assert.equal(again.projectId, first.projectId);
+  assert.equal(again.issuedMessage, issuedBeforeMessage(code ?? ""));
+  assert.equal(await db.annex.count({ where: { quoteId: c.quotes[0].id } }), 1);
 
   const d = await brandWithQuotes("song", [{ version: 1, status: "CEO_APPROVED" }]);
-  const results = await Promise.allSettled([issueQuoteProject(db, inputOf(d, d.quotes[0], 1), hooks), issueQuoteProject(db, inputOf(d, d.quotes[0], 1), hooks)]);
-  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
-  const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
-  assert.equal(statusOf(rejected.reason), 409);
+  const results = await Promise.all([issueQuoteProject(db, inputOf(d, d.quotes[0], 1), hooks), issueQuoteProject(db, inputOf(d, d.quotes[0], 1), hooks)]);
+  assert.equal(results.filter((r) => !r.alreadyIssued).length, 1, "đúng 1 lượt tạo");
+  assert.equal(results[0].projectId, results[1].projectId, "lượt sau trả về đúng PRJ của lượt trước");
   const confirmation = await db.quoteConfirmation.findUniqueOrThrow({ where: { quoteId: d.quotes[0].id }, select: { id: true } });
   assert.equal(await db.spaceProject.count({ where: { quoteConfirmationId: confirmation.id } }), 1);
   assert.equal(await db.annex.count({ where: { quoteId: d.quotes[0].id } }), 1, "đúng 1 phụ lục");
@@ -182,4 +186,27 @@ test("AC3: khoá duy nhất là chốt chặn cuối — PRJ thứ hai trỏ cù
   const c = await brandWithQuotes("khoa", [{ version: 1, status: "CEO_APPROVED" }]);
   const out = await issueQuoteProject(db, inputOf(c, c.quotes[0], 1), hooks);
   await assert.rejects(db.spaceProject.create({ data: { spaceId: crmSpaceId, name: "lách", quoteConfirmationId: out.confirmationId } }));
+});
+
+test("AC2 (v3): báo giá Đã thay thế → 422 báo chọn đúng phiên bản; thiếu link email (xác nhận chưa có link) → 422; xác nhận đã ghi link → dùng link đó", { skip }, async () => {
+  const c = await brandWithQuotes("thay", [{ version: 1, status: "SUPERSEDED", approved: true }, { version: 2, status: "CEO_APPROVED" }]);
+  await assert.rejects(
+    issueQuoteProject(db, inputOf(c, c.quotes[0], 1), hooks),
+    (err) => statusOf(err) === 422 && (err as Error).message === "Báo giá v1 đã được thay bằng phiên bản mới — chọn đúng phiên bản v2",
+  );
+  await assert.rejects(
+    issueQuoteProject(db, { ...inputOf(c, c.quotes[1], 2), emailUrl: null }, hooks),
+    (err) => statusOf(err) === 422 && (err as Error).message === PROJECT_ISSUE_MSG.emailRequired,
+  );
+  assert.equal(await db.quoteConfirmation.count({ where: { quoteId: { in: c.quotes.map((q) => q.id) } } }), 0, "không ghi xác nhận");
+
+  const r = await brandWithQuotes("daghi", [{ version: 1, status: "CEO_APPROVED" }]);
+  await db.quoteConfirmation.create({
+    data: { quoteId: r.quotes[0].id, confirmedVersion: 1, confirmedAt: new Date(), confirmerName: "Khách", evidenceUrl: "https://mail.example.test/da-ghi", recordedById: financeId, result: "VALID" },
+  });
+  const out = await issueQuoteProject(db, { ...inputOf(r, r.quotes[0], 1), emailUrl: null, goalNote: "Ghi chú", workingLink: "https://drive.example.test/w" }, hooks);
+  const p = await db.spaceProject.findUniqueOrThrow({ where: { id: out.projectId }, select: { customerEmailUrl: true, goalNote: true, endDate: true } });
+  assert.equal(p.customerEmailUrl, "https://mail.example.test/da-ghi");
+  assert.equal(p.goalNote, "Ghi chú");
+  assert.equal(await db.spaceProjectFile.count({ where: { projectId: out.projectId, url: "https://drive.example.test/w" } }), 1, "Working link vào File dự án");
 });

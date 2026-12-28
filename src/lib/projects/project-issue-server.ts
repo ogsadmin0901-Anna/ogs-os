@@ -3,7 +3,6 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { isId } from "@/lib/ids";
 import type { AuthSession } from "@/lib/require-auth";
-import { vnToday } from "@/lib/calendar-time";
 import { canIssueProjects, issueHooks } from "@/lib/annexes/annex-server";
 import { appendixTaskHook } from "@/lib/quotes/quote-server";
 import { projectHrefOf } from "@/lib/annexes/annex-model";
@@ -55,19 +54,30 @@ export interface ClientProjectCreated {
   annex_id: string;
   appendix_task: { id: string; code: string | null; created: boolean };
   attached_tasks: number;
+  /** v3: true = xác nhận báo giá đã cấp PRJ trước đó → không tạo mới, `project` là PRJ cũ; `message` = «Xác nhận này đã cấp PRJ…». */
+  already_issued: boolean;
+  message: string | null;
 }
 
 /** Sau giao dịch: tự động hoá / thông báo của Epic + việc Soạn phụ lục (lỗi ở đây không huỷ PRJ đã cấp), làm mới các màn. */
 export async function finishQuoteIssue(
   steps: { finishEpic: () => Promise<void>; finishAppendix: () => Promise<{ id: string; code: string | null } | null> },
-  outcome: { projectId: string; annexId: string; appendixTaskId: string; appendixCreated: boolean; attachedTasks: number },
+  outcome: {
+    projectId: string;
+    annexId: string;
+    appendixTaskId: string;
+    appendixCreated: boolean;
+    attachedTasks: number;
+    alreadyIssued?: boolean;
+    issuedMessage?: string | null;
+  },
   customer: { id: string; spaceId: string },
 ): Promise<ClientProjectCreated> {
-  await steps.finishEpic();
+  if (!outcome.alreadyIssued) await steps.finishEpic();
   const finished = outcome.appendixCreated ? await steps.finishAppendix() : null;
   const [project, task] = await Promise.all([
     db.spaceProject.findUnique({ where: { id: outcome.projectId }, select: { id: true, spaceId: true, projectCode: true, name: true, contractStatus: true } }),
-    finished ? Promise.resolve(null) : db.workItem.findUnique({ where: { id: outcome.appendixTaskId }, select: { taskCode: true } }),
+    finished || !outcome.appendixTaskId ? Promise.resolve(null) : db.workItem.findUnique({ where: { id: outcome.appendixTaskId }, select: { taskCode: true } }),
   ]);
   if (!project) throw projectIssueError(PROJECT_ISSUE_MSG.clientNotFound, 404);
   revalidatePath(`/spaces/${project.spaceId}/projects`, "layout");
@@ -79,13 +89,15 @@ export async function finishQuoteIssue(
     annex_id: outcome.annexId,
     appendix_task: { id: outcome.appendixTaskId, code: finished?.code ?? task?.taskCode ?? null, created: outcome.appendixCreated },
     attached_tasks: outcome.attachedTasks,
+    already_issued: !!outcome.alreadyIssued,
+    message: outcome.issuedMessage ?? null,
   };
 }
 
 /**
- * POST /api/v1/projects có client_id — Tạo Project theo luật mới (AC1): PRJ mới, Status HĐ «Chuẩn bị», phụ lục «Chưa soạn», đúng 1 việc
- * «Soạn phụ lục». Thiếu email / sai phiên bản / báo giá chưa duyệt → 422, không có PRJ (AC2). Xác nhận đã cấp PRJ → 409 (AC3). Không phải
- * CEO / Finance → 403 (AC7).
+ * POST /api/v1/projects có client_id + form Tạo dự án (Create Studio) — Tạo Project theo luật mới (AC1): PRJ mới, Status HĐ «Chuẩn bị», phụ
+ * lục «Chưa soạn», đúng 1 việc «Soạn phụ lục». Thiếu email / sai phiên bản / Đã thay thế / báo giá chưa duyệt / thiếu ngày → 422, không có
+ * PRJ (AC2). Xác nhận đã cấp PRJ → trả về PRJ cũ, already_issued (AC3). Không phải CEO / Finance → 403 (AC7). PIC bỏ trống = người tạo.
  */
 export async function createClientProjectFor(session: AuthSession, body: Record<string, unknown>): Promise<ClientProjectCreated> {
   await assertCanIssueClientProject(session);
@@ -94,7 +106,8 @@ export async function createClientProjectFor(session: AuthSession, body: Record<
   const input = parsed.value;
   const { customer, brand } = await loadClientBrand(input.clientId, input.brandId);
   await assertServiceExists(input.serviceId);
-  await assertProjectPic(customer.spaceId, input.ownerId);
+  const ownerId = input.ownerId ?? session.user.id;
+  await assertProjectPic(customer.spaceId, ownerId);
   const now = new Date();
   const { hooks, finish } = issueHooks(session);
   const appendix = appendixTaskHook(session, now);
@@ -104,13 +117,15 @@ export async function createClientProjectFor(session: AuthSession, body: Record<
       customer,
       brand,
       name: input.name,
-      ownerId: input.ownerId,
-      startDate: toDate(input.startDate ?? vnToday()),
-      endDate: input.endDate ? toDate(input.endDate) : null,
+      ownerId,
+      startDate: toDate(input.startDate),
+      endDate: toDate(input.endDate),
       quoteId: input.quoteId,
       quoteVersion: input.quoteVersion,
       emailUrl: input.emailUrl,
-      services: [{ serviceId: input.serviceId, picUserId: input.ownerId }],
+      goalNote: input.note,
+      workingLink: input.workingLink,
+      services: [{ serviceId: input.serviceId, picUserId: ownerId }],
       userId: session.user.id,
       now,
     },
@@ -124,7 +139,9 @@ export interface ApprovedQuoteOption {
   version: number;
   file_url: string;
   ceo_approved_at: string | null;
-  /** PRJ đã cấp theo xác nhận của báo giá này (đã cấp → form khoá nút Tạo, báo PRJ). */
+  /** Xác nhận báo giá đã ghi sẵn link email (OGS-176) → form cho chọn «(xác nhận đã ghi)» thay vì dán link. */
+  recorded_email: boolean;
+  /** PRJ đã cấp theo xác nhận của báo giá này (bấm Tạo → mở PRJ cũ, không tạo mới). */
   issued_project: { id: string; code: string | null; href: string } | null;
 }
 
@@ -140,7 +157,7 @@ export async function approvedQuoteOfBrand(session: AuthSession, brandId: unknow
       status: true,
       fileUrl: true,
       ceoApprovedAt: true,
-      confirmation: { select: { project: { select: { id: true, spaceId: true, projectCode: true } } } },
+      confirmation: { select: { evidenceUrl: true, project: { select: { id: true, spaceId: true, projectCode: true } } } },
     },
   });
   const right = rightQuoteVersion(quotes.map((q) => ({ ...q, status: q.status as string })));
@@ -152,6 +169,7 @@ export async function approvedQuoteOfBrand(session: AuthSession, brandId: unknow
     version: q.version,
     file_url: q.fileUrl,
     ceo_approved_at: q.ceoApprovedAt ? q.ceoApprovedAt.toISOString() : null,
+    recorded_email: !!q.confirmation?.evidenceUrl,
     issued_project: p ? { id: p.id, code: p.projectCode, href: projectHrefOf(p) } : null,
   };
 }

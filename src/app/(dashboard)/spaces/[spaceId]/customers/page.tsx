@@ -31,6 +31,7 @@ import { ClientsCommerceTab } from "@/components/clients/clients-commerce-tab";
 import { ClientsStatusTab } from "@/components/clients/clients-status-tab";
 import { ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
 import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
+import { canIssueProjects } from "@/lib/annexes/annex-server";
 
 // Màn "Khách hàng" theo Mockup V6.3 (OGS-247 — thay danh sách khách kiểu CRM cũ): menu Khách hàng mở thẳng đây (space Clients). Không breadcrumb,
 // không thanh tab cũ của space (ẩn ở space-tab-nav / breadcrumb theo isClientsScreenPath). Tiêu đề "Khách hàng" do khung chung in (OGS-231).
@@ -41,6 +42,7 @@ import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
 // clients-screen-model.ts — Finance mở thẳng tab Vận hành thương mại → Tổng quan, HTML không có nội dung tab đó; People → Không có quyền.
 // Tab Vận hành thương mại có tab con theo nguồn tăng trưởng (?source=). OGS-322: nút Xoá khách / nhãn chỉ CEO V6.3 (canDeleteClients). Link cũ hồ sơ khách /customers/<id> chuyển về đây ([customerId]/page.tsx).
 // OGS-367: cờ createStudio.client bật → nút "+ Tạo khách hàng" của tab Danh sách mở drawer Create Studio; ?create=1 (từ /customers/new) mở sẵn.
+// OGS-368: cờ createStudio.project bật + CEO / Finance (canIssueProjects) → nút "+ Tạo dự án" của tab Danh sách mở drawer Tạo dự án.
 
 type Params = Promise<{ spaceId: string }>;
 type SearchParams = Promise<{ tab?: string | string[]; customer?: string | string[]; source?: string | string[]; create?: string | string[] }>;
@@ -90,11 +92,13 @@ async function TabBody({
     if (tab === "status") return <ClientsStatusTab spaceId={spaceId} board={await loadClientsStatusBoard(session, spaceId)} />;
     const rows = await loadClientRows(session, spaceId);
     if (tab === "list") {
-      const [space, policy, listRows, canDelete] = await Promise.all([
+      const projectStudio = isCreateStudioOn("project", process.env);
+      const [space, policy, listRows, canDelete, canProject] = await Promise.all([
         db.space.findUnique({ where: { id: spaceId }, select: { key: true } }),
         loadCustomerPolicy(session, spaceId),
         loadClientListRows(session, rows),
         canDeleteClients(session),
+        projectStudio ? canIssueProjects(session) : Promise.resolve(false),
       ]);
       return (
         <ClientsListTab
@@ -108,6 +112,7 @@ async function TabBody({
           autoCreate={autoCreate}
           canExport={policy?.has("customer.export") ?? false}
           canDelete={canDelete}
+          canCreateProject={canProject}
         />
       );
     }

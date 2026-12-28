@@ -5,6 +5,8 @@ import {
   PROJECT_PREPARING_STATUS,
   alreadyIssuedMessage,
   cleanEmailUrl,
+  httpUrlOf,
+  issuedBeforeMessage,
   cleanQuoteVersion,
   isQuoteCeoApproved,
   parseClientProjectBody,
@@ -30,6 +32,9 @@ const BODY = {
   email_url: "https://mail.example.test/thread/abc",
 };
 
+const Q = (version: number, status: string, approved = true) => ({ id: `q${version}`, version, status, ceoApprovedAt: approved ? at : null, brandId: "b1", clientId: "c1" });
+const brandQuotes = [Q(1, "SUPERSEDED"), Q(2, "SENT"), Q(3, "PENDING_CEO", false)];
+
 test("Status HĐ «Chuẩn bị» có trong danh mục Status HĐ của dự án (Q2)", () => {
   assert.equal(PROJECT_PREPARING_STATUS, "Chuẩn bị");
   assert.ok(PROJECT_CONTRACT_STATUSES.includes(PROJECT_PREPARING_STATUS));
@@ -49,6 +54,8 @@ test("Form Tạo Project: đủ ô → nhận (tên gọn khoảng trắng); thi
       quoteId: "q2",
       quoteVersion: 2,
       emailUrl: "https://mail.example.test/thread/abc",
+      workingLink: null,
+      note: "",
     },
   });
   const without = (k: keyof typeof BODY) => Object.fromEntries(Object.entries(BODY).filter(([key]) => key !== k));
@@ -56,19 +63,42 @@ test("Form Tạo Project: đủ ô → nhận (tên gọn khoảng trắng); thi
   assert.deepEqual(parseClientProjectBody(without("brand_id")), { error: PROJECT_ISSUE_MSG.brandRequired, field: "brand_id" });
   assert.deepEqual(parseClientProjectBody({ ...BODY, name: "  " }), { error: PROJECT_ISSUE_MSG.nameRequired, field: "name" });
   assert.deepEqual(parseClientProjectBody(without("service_category_id")), { error: PROJECT_ISSUE_MSG.serviceRequired, field: "service_category_id" });
-  assert.deepEqual(parseClientProjectBody(without("owner_id")), { error: PROJECT_ISSUE_MSG.picRequired, field: "owner_id" });
+  const noOwner = parseClientProjectBody(without("owner_id"));
+  assert.ok("value" in noOwner && noOwner.value.ownerId === null, "v3: PIC bỏ trống = người tạo (máy chủ điền)");
+  assert.deepEqual(parseClientProjectBody({ ...BODY, owner_id: "x y" }), { error: PROJECT_ISSUE_MSG.picNotFound, field: "owner_id" });
   assert.deepEqual(parseClientProjectBody({ ...BODY, end_date: "2027-01-01" }), { error: PROJECT_ISSUE_MSG.periodOrder, field: "end_date" });
   assert.deepEqual(parseClientProjectBody({ ...BODY, start_date: "2027-02-30" }), { error: PROJECT_ISSUE_MSG.dateInvalid, field: "start_date" });
   assert.deepEqual(parseClientProjectBody(without("quote_id")), { error: PROJECT_ISSUE_MSG.quoteRequired, field: "quote_id" });
   assert.deepEqual(parseClientProjectBody(without("quote_version")), { error: PROJECT_ISSUE_MSG.quoteVersionRequired, field: "quote_id" });
-  assert.ok("value" in parseClientProjectBody({ ...BODY, start_date: "", end_date: null }), "ngày để trống được");
+  // v3: ngày bắt đầu + ngày kết thúc bắt buộc.
+  assert.deepEqual(parseClientProjectBody({ ...BODY, start_date: "" }), { error: "Chọn ngày bắt đầu", field: "start_date" });
+  assert.deepEqual(parseClientProjectBody(without("end_date")), { error: "Chọn ngày kết thúc", field: "end_date" });
+  // Khối gập: Working link (http/https), Ghi chú triển khai (≤ 5000 ký tự).
+  const full = parseClientProjectBody({ ...BODY, working_link: " https://drive.example.test/x ", note: "  Bắt đầu tuần 2 " });
+  assert.ok("value" in full && full.value.workingLink === "https://drive.example.test/x" && full.value.note === "Bắt đầu tuần 2");
+  assert.deepEqual(parseClientProjectBody({ ...BODY, working_link: "drive/x" }), { error: PROJECT_ISSUE_MSG.workingLinkInvalid, field: "working_link" });
+  assert.deepEqual(parseClientProjectBody({ ...BODY, note: "a".repeat(5001) }), { error: PROJECT_ISSUE_MSG.noteTooLong, field: "note" });
   assert.deepEqual(parseClientProjectBody({ ...BODY, annex_id: "a1" }), { error: PROJECT_ISSUE_MSG.bodyInvalid, field: null }, "không nhận phụ lục");
 });
 
 test("Ngoại lệ: thiếu link email → «Cần link email khách đồng ý báo giá»; link chỉ kiểm http(s), ai gửi cũng được", () => {
+  // Bỏ trống link = dùng link đã ghi ở xác nhận báo giá; không có cả hai → chặn ở bước cấp (quoteIssueDecision).
   const without = Object.fromEntries(Object.entries(BODY).filter(([k]) => k !== "email_url"));
-  assert.deepEqual(parseClientProjectBody(without), { error: "Cần link email khách đồng ý báo giá", field: "email_url" });
-  assert.deepEqual(parseClientProjectBody({ ...BODY, email_url: "   " }), { error: PROJECT_ISSUE_MSG.emailRequired, field: "email_url" });
+  const parsed = parseClientProjectBody(without);
+  assert.ok("value" in parsed && parsed.value.emailUrl === null);
+  assert.ok("value" in parseClientProjectBody({ ...BODY, email_url: "   " }));
+  assert.deepEqual(parseClientProjectBody({ ...BODY, email_url: "mail/abc" }), { error: PROJECT_ISSUE_MSG.emailInvalid, field: "email_url" });
+  const base = { quote: Q(2, "SENT"), brandId: "b1", requestedVersion: 2, brandQuotes, issuedProject: null };
+  assert.deepEqual(quoteIssueDecision({ ...base, emailUrl: null, recordedEmailUrl: null }), {
+    kind: "error",
+    message: "Cần link email khách đồng ý báo giá",
+    status: 422,
+    field: "email_url",
+  });
+  assert.deepEqual(quoteIssueDecision({ ...base, emailUrl: null, recordedEmailUrl: "https://mail.example.test/1" }), { kind: "issue" }, "xác nhận đã ghi link");
+  assert.deepEqual(quoteIssueDecision({ ...base, emailUrl: "https://mail.example.test/2", recordedEmailUrl: null }), { kind: "issue" }, "dán link");
+  assert.equal(httpUrlOf(" https://a.test ", 100), "https://a.test");
+  assert.equal(httpUrlOf("https://a.test/xxxxxxxx", 10), null);
   for (const bad of ["mail.google.com/abc", "javascript:alert(1)", "ftp://x.test/a", 12]) {
     assert.deepEqual(cleanEmailUrl(bad), { error: PROJECT_ISSUE_MSG.emailInvalid }, String(bad));
   }
@@ -97,8 +127,6 @@ test("Báo giá đã duyệt = CEO đã duyệt (CEO đã duyệt / Đã gửi k
   assert.equal(rightQuoteVersion([{ version: 1, status: "DRAFT", ceoApprovedAt: null }]), null);
 });
 
-const Q = (version: number, status: string, approved = true) => ({ id: `q${version}`, version, status, ceoApprovedAt: approved ? at : null, brandId: "b1", clientId: "c1" });
-const brandQuotes = [Q(1, "SUPERSEDED"), Q(2, "SENT"), Q(3, "PENDING_CEO", false)];
 const decide = (quote: ReturnType<typeof Q> | null, requestedVersion: number, issuedProject: { code: string | null; name: string } | null = null) =>
   quoteIssueDecision({ quote, brandId: "b1", requestedVersion, brandQuotes, issuedProject });
 
@@ -114,7 +142,17 @@ test("AC2: báo giá chưa CEO duyệt / sai phiên bản → chặn, báo phiê
     status: 422,
     field: "quote_id",
   });
-  assert.deepEqual(decide(Q(1, "SUPERSEDED"), 1), { kind: "error", message: "Sai phiên bản báo giá — phiên bản CEO đã duyệt đúng là v2", status: 422, field: "quote_id" });
+  // v3: bản Đã thay thế (khách xác nhận rồi mới có phiên bản mới) → chặn, báo chọn đúng phiên bản.
+  assert.deepEqual(decide(Q(1, "SUPERSEDED"), 1), {
+    kind: "error",
+    message: "Báo giá v1 đã được thay bằng phiên bản mới — chọn đúng phiên bản v2",
+    status: 422,
+    field: "quote_id",
+  });
+  assert.deepEqual(
+    quoteIssueDecision({ quote: Q(1, "SUPERSEDED"), brandId: "b1", requestedVersion: 1, brandQuotes: [Q(1, "SUPERSEDED"), Q(2, "PENDING_CEO", false)], issuedProject: null }),
+    { kind: "error", message: PROJECT_ISSUE_MSG.quoteSupersededNone.replace("{version}", "1"), status: 422, field: "quote_id" },
+  );
   assert.deepEqual(decide(Q(2, "SENT"), 3), { kind: "error", message: "Sai phiên bản báo giá — phiên bản CEO đã duyệt đúng là v2", status: 422, field: "quote_id" }, "form thấy bản khác");
   const none = quoteIssueDecision({ quote: Q(1, "DRAFT", false), brandId: "b1", requestedVersion: 1, brandQuotes: [Q(1, "DRAFT", false)], issuedProject: null });
   assert.deepEqual(none, { kind: "error", message: PROJECT_ISSUE_MSG.quoteNotApprovedNone.replace("{version}", "1"), status: 422, field: "quote_id" });
@@ -127,13 +165,11 @@ test("AC2: báo giá chưa CEO duyệt / sai phiên bản → chặn, báo phiê
   });
 });
 
-test("AC3: xác nhận báo giá đã cấp PRJ → chặn 409, báo PRJ đã cấp", () => {
-  assert.deepEqual(decide(Q(2, "CONFIRMED"), 2, { code: "PRJ042", name: "Dự án A" }), {
-    kind: "error",
-    message: "Xác nhận báo giá v2 đã cấp PRJ042 — không tạo PRJ thứ 2",
-    status: 409,
-    field: "quote_id",
-  });
+test("AC3 (v3): xác nhận báo giá đã cấp PRJ → không tạo mới, trả về PRJ cũ kèm «Xác nhận này đã cấp PRJ…»", () => {
+  assert.deepEqual(decide(Q(2, "CONFIRMED"), 2, { code: "PRJ042", name: "Dự án A" }), { kind: "issued", message: "Xác nhận này đã cấp PRJ042" });
+  assert.deepEqual(decide(Q(1, "SUPERSEDED"), 1, { code: null, name: "Dự án B" }), { kind: "issued", message: "Xác nhận này đã cấp Dự án B" }, "PRJ đã cấp vẫn trả về dù sau đó có bản mới");
+  assert.equal(issuedBeforeMessage("PRJ007"), "Xác nhận này đã cấp PRJ007");
+  // Gia hạn vẫn báo 409 bằng câu cũ.
   assert.equal(alreadyIssuedMessage(5, "Dự án chưa mã"), "Xác nhận báo giá v5 đã cấp Dự án chưa mã — không tạo PRJ thứ 2");
 });
 

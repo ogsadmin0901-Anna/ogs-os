@@ -141,7 +141,8 @@ export interface RenewServiceInput {
 export interface RenewInput {
   quoteId: string;
   quoteVersion: number;
-  emailUrl: string;
+  /** null = dùng link email đã ghi ở xác nhận báo giá (không có → 422). */
+  emailUrl: string | null;
   startDate: Ymd | null;
   endDate: Ymd | null;
   services: RenewServiceInput[];

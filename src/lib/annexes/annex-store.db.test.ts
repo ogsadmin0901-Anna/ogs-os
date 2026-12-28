@@ -115,7 +115,7 @@ test("AC4: đổi trạng thái tự do + ghi lịch sử; «Đã gửi khách»
   assert.equal(approved.ceoApprovedBy?.id, ceoId);
   assert.equal(approved.status, "NOT_STARTED", "CEO duyệt không đổi trạng thái");
   await assert.rejects(approveAnnex(db, { annexId: annex.id, userId: ceoId }), (err) => statusOf(err) === 409);
-  const sent = await updateAnnexTrack(db, { annexId: annex.id, patch: { status: "SENT", sentDate: "2027-01-06", number: "" }, userId: financeId });
+  const sent = await updateAnnexTrack(db, { annexId: annex.id, patch: { status: "SENT", sentDate: "2027-01-06", number: null }, userId: financeId });
   assert.equal(sent.status, "SENT");
   assert.equal(sent.number, null, "số trống = chưa có số");
   const history = await db.annexHistory.findMany({ where: { annexId: annex.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { field: true, oldValue: true, newValue: true, userId: true } });
