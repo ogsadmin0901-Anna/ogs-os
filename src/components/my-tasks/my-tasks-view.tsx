@@ -12,7 +12,7 @@ import { moveKanbanTask } from "@/actions/work-items";
 import { offerParentClose } from "@/components/parent-close/parent-close-store";
 import { BlockedReasonDialog } from "@/components/spaces/task-fields/blocked-reason-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
-import type { MyTaskDayMarks, MyWorkData, MyWorkEntry, MyWorkScope, MyWorkSide } from "@/lib/my-work-types";
+import type { MyTaskDayMarks, MyWorkData, MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
 import type { TaskStatusChange } from "@/components/spaces/calendar/use-task-detail";
 import { STATUS_LABEL } from "./my-work-format";
 import { entryKey } from "./my-work-cards-model";
@@ -283,8 +283,6 @@ interface MyTasksViewProps {
   initialData: MyWorkData;
   /** Phạm vi tài khoản được xem (server tính — Nhân viên chỉ "mine"). */
   scopes: readonly MyWorkScope[];
-  /** Lịch hôm nay / hạn 7 ngày / thông báo (cột phải cũ). OGS-351: không còn hiện ở màn này (điện thoại bỏ "Lịch hôm nay" thu gọn). */
-  side?: MyWorkSide;
   /** OGS-118: bộ chuyển Người / Agent AI / Tất cả. */
   workKind?: WorkKindContext | null;
   /**
@@ -294,11 +292,6 @@ interface MyTasksViewProps {
   allWork?: { readOnlyOpen: boolean } | null;
   /** OGS-173: kế hoạch đọc từ URL trên server (chế độ, ngày, bộ lọc, phạm vi). */
   initialPlan?: MyPlanInitial;
-  /**
-   * OGS-179: CEO / Quản trị / Manager. OGS-351: không còn dùng ở màn này — tab Hộp xử lý ai cũng thấy (máy tính lẫn điện thoại); danh sách
-   * chờ duyệt chỉ có mục người xem đúng là cấp duyệt hiện tại (server quyết — GET /api/v1/approvals/mine).
-   */
-  canApprove?: boolean;
   /** OGS-294: tab mở đầu (?section=ai — bấm "AI cần tôi xử lý" từ tab Lịch) → tab Hộp xử lý, lọc AI cần xử lý. Không có → Công việc. */
   initialSection?: MyWorkSection;
   /** OGS-318: thẻ đang lọc + chế độ xem đọc từ URL (?card=&mode=) trên server. */
@@ -969,7 +962,8 @@ export function MyTasksView({
             <MyApprovalsBody approvals={approvals} />
           </InboxSection>
         )}
-        {aiCount > 0 && <InboxSection title={tV3("inbox.ai")}>{aiList}</InboxSection>}
+        {/* Việc đang tải / tải lỗi → vẫn hiện phần AI (khung chờ / câu lỗi + Thử lại), không để Hộp xử lý trắng trơn. */}
+        {(aiCount > 0 || load.status !== "ready") && <InboxSection title={tV3("inbox.ai")}>{aiList}</InboxSection>}
       </div>
     );
 

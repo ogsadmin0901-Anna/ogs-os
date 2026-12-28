@@ -619,6 +619,16 @@
         "duyetMa": "Duyệt mã",
         "duyetMaAria": "Duyệt mã: {title}",
         "traSuaAria": "Trả sửa: {title}",
+        "duyetHoi": "Duyệt?",
+        "duyetMoTa": "Duyệt {kind} “{title}” theo luồng duyệt hiện có. Đã duyệt thì không hoàn tác được.",
+        "loaiXacNhan": {
+          "quote": "báo giá",
+          "annex": "phụ lục",
+          "plan": "kế hoạch",
+          "budget": "ngân sách",
+          "task": "việc",
+          "code": "mã"
+        },
         "duyetMaHoi": "Duyệt mã?",
         "duyetMaMoTa": "Gộp mã của “{title}” vào nhánh phát triển theo luồng duyệt mã. Nên xem PR trước khi duyệt.",
         "daDuyetMa": "Đã duyệt mã — đang gộp: {title}",

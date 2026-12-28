@@ -619,6 +619,16 @@
         "duyetMa": "Approve code",
         "duyetMaAria": "Approve code: {title}",
         "traSuaAria": "Request changes: {title}",
+        "duyetHoi": "Approve?",
+        "duyetMoTa": "Approve the {kind} “{title}” through the existing approval flow. This can't be undone.",
+        "loaiXacNhan": {
+          "quote": "quote",
+          "annex": "annex",
+          "plan": "plan",
+          "budget": "budget",
+          "task": "task",
+          "code": "code"
+        },
         "duyetMaHoi": "Approve code?",
         "duyetMaMoTa": "Merge the code of “{title}” into the development branch through the code review flow. Check the PR before approving.",
         "daDuyetMa": "Code approved — merging: {title}",

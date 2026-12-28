@@ -484,7 +484,7 @@ export function MyApprovalsBody({ approvals }: { approvals: MyApprovalsState }) 
   const [busy, setBusy] = useState<{ id: string; action: "approve" | "changes" } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [returning, setReturning] = useState<ApprovalItem | null>(null);
-  /** Thẻ Duyệt mã đang hỏi xác nhận (1 bước). */
+  /** Thẻ đang hỏi xác nhận trước khi duyệt (1 bước, mọi loại — OGS-351 mục 4). */
   const [confirming, setConfirming] = useState<ApprovalItem | null>(null);
 
   const fail = (item: ApprovalItem, err: unknown) => {
@@ -518,7 +518,7 @@ export function MyApprovalsBody({ approvals }: { approvals: MyApprovalsState }) 
       fail(item, err);
     } finally {
       setBusy(null);
-      if (isCode) setConfirming(null);
+      setConfirming(null);
     }
   };
 
@@ -538,6 +538,8 @@ export function MyApprovalsBody({ approvals }: { approvals: MyApprovalsState }) 
 
   const { groups, extra } =
     state.status === "ready" ? withTracks(groupApprovalItems(state.items), tracks, state.items) : { groups: [] as ApprovalGroup[], extra: [] as MergeTrack[] };
+
+  const confirmingCode = confirming?.reviewKind === "code_review";
 
   let body;
   if (state.status === "loading") body = <ScreenLoading variant="list" rows={3} label={t("dangTai")} />;
@@ -559,7 +561,7 @@ export function MyApprovalsBody({ approvals }: { approvals: MyApprovalsState }) 
                   item={item}
                   busy={busy?.id === item.id ? busy.action : null}
                   error={errors[item.id] ?? null}
-                  onApprove={() => (item.reviewKind === "code_review" ? setConfirming(item) : approve(item))}
+                  onApprove={() => setConfirming(item)}
                   onRequestChanges={() => setReturning(item)}
                 />
               ))}
@@ -583,9 +585,15 @@ export function MyApprovalsBody({ approvals }: { approvals: MyApprovalsState }) 
       )}
       <ConfirmDialog
         open={confirming !== null}
-        title={t("duyetMaHoi")}
-        description={confirming ? t("duyetMaMoTa", { title: confirming.title }) : undefined}
-        confirmLabel={t("duyetMa")}
+        title={confirmingCode ? t("duyetMaHoi") : t("duyetHoi")}
+        description={
+          confirming
+            ? confirmingCode
+              ? t("duyetMaMoTa", { title: confirming.title })
+              : t("duyetMoTa", { kind: t(`loaiXacNhan.${confirming.kind}`), title: confirming.title })
+            : undefined
+        }
+        confirmLabel={confirmingCode ? t("duyetMa") : t("duyet")}
         cancelLabel={t("huy")}
         busy={confirming !== null && busy?.id === confirming.id}
         busyLabel={t("dangDuyet")}
