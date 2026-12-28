@@ -1,15 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { MyWorkEntry, MyWorkItemEntry } from "./my-work-types";
+import type { MyWorkEntry, MyWorkItemEntry, MyWorkSubtaskEntry } from "./my-work-types";
+import { blockNamesCustomer } from "./my-work-group-model";
 import {
   DEFAULT_V3_PREFS,
   buildV3,
   buildV3Blocks,
+  collapseSubtasks,
   isNoDateEntry,
   isV3WaitingEntry,
   matchesV3Search,
   parseV3Prefs,
   v3DayOf,
+  v3BrandCell,
   v3RowCount,
   v3StateFromParams,
   writeV3Params,
@@ -150,4 +153,87 @@ test("Lưu lựa chọn: URL ?card=&mode= (mặc định không ghi) + trình du
   assert.equal(back.has("card"), false);
   assert.equal(back.has("mode"), false);
   assert.equal(back.get("view"), "tasks");
+});
+
+// ---------- OGS-345 ----------
+
+const ACME = { id: "cAcme", name: "Công ty Acme", code: "ACME" };
+const client = (over: Partial<MyWorkItemEntry> = {}) => e({ workspace: "client", customer: ACME, ...over });
+function sub(parent: MyWorkEntry, over: Partial<MyWorkSubtaskEntry> = {}): MyWorkEntry {
+  const base = e() as unknown as Record<string, unknown>;
+  delete base.type;
+  delete base.epic;
+  delete base.checklist;
+  return {
+    ...base,
+    kind: "subtask",
+    workspace: parent.workspace,
+    customer: parent.customer,
+    workItemId: parent.id,
+    parent: { id: parent.id, key: parent.key, title: parent.title },
+    ...over,
+  } as MyWorkEntry;
+}
+
+test("OGS-345 AC1: ô Brand = Nhãn · Khách; chỉ khách / chỉ nhãn / không có gì; khối mang tên khách không lặp khách (AC2)", () => {
+  const brand = { id: "b", name: "Bibo Kids" };
+  assert.deepEqual(v3BrandCell({ brand, customer: ACME }, false), { brand: "Bibo Kids", customer: "Công ty Acme", label: "Bibo Kids · Công ty Acme" });
+  assert.equal(v3BrandCell({ brand: null, customer: ACME }, false).label, "Công ty Acme");
+  assert.equal(v3BrandCell({ brand, customer: null }, false).label, "Bibo Kids");
+  assert.equal(v3BrandCell({ brand: null, customer: null }, false).label, null);
+  assert.equal(v3BrandCell({ brand, customer: ACME }, true).label, "Bibo Kids");
+  assert.equal(v3BrandCell({ brand: null, customer: ACME }, true).label, null);
+});
+
+test("OGS-345 AC2: khối nào đã mang tên khách", () => {
+  assert.equal(blockNamesCustomer({ kind: "customer", customer: ACME }), true);
+  assert.equal(blockNamesCustomer({ kind: "space", customer: ACME }), true); // điện thoại: Khối của 1 khách
+  assert.equal(blockNamesCustomer({ kind: "space", customer: null }), false); // khối Khách hàng chung (V3)
+  assert.equal(blockNamesCustomer({ kind: "noCustomer", customer: null }), false);
+  assert.equal(blockNamesCustomer({ kind: "person", customer: null }), false);
+  const r = buildV3([client(), client({ customer: { id: "cB", name: "Bê" } })], { view: "day", anchor: TODAY, now: NOW, filters: NO_FILTERS, card: "open" });
+  const byClient = buildV3Blocks(r, "client", { viewerId: null, now: NOW });
+  assert.equal(byClient.every((b) => b.hideCustomer), true);
+  assert.equal(buildV3Blocks(r, "space", { viewerId: null, now: NOW }).every((b) => !b.hideCustomer), true);
+});
+
+test("OGS-345 AC3: việc cha + 3 việc con cùng trong khối Khách hàng → 1 dòng, số khối = 1", () => {
+  const parent = client({ title: "Báo giá Acme" });
+  const entries = [parent, sub(parent), sub(parent), sub(parent)];
+  const r = buildV3(entries, { view: "day", anchor: TODAY, now: NOW, filters: NO_FILTERS, card: "open" });
+  const blocks = buildV3Blocks(r, "space", { viewerId: null, now: NOW });
+  const clientBlock = blocks.find((b) => b.key === "space:client");
+  assert.ok(clientBlock);
+  assert.deepEqual(clientBlock.rows, [parent]);
+  assert.equal(clientBlock.total, 1);
+  assert.equal(clientBlock.parentNote, true);
+  assert.equal(v3RowCount(blocks), 1);
+  // 4 thẻ số không đổi (vẫn đếm cả việc con).
+  assert.equal(r.counts.open, 4);
+  // Nhóm khác (PIC) không gom.
+  assert.equal(v3RowCount(buildV3Blocks(r, "pic", { viewerId: null, now: NOW })), 4);
+});
+
+test("OGS-345 AC4: việc con lẻ (việc cha không trong khối) vẫn hiện và được tính", () => {
+  const parentElsewhere = e({ workspace: "ai_os", title: "Việc cha OS" }); // khối OS
+  const parentNoDate = client({ deadline: null, title: "Việc cha chưa có ngày" }); // khối Chưa có ngày
+  const lone1 = sub(parentElsewhere, { workspace: "client", customer: ACME });
+  const lone2 = sub(parentNoDate);
+  const other = client();
+  const r = buildV3([parentElsewhere, parentNoDate, lone1, lone2, other], { view: "day", anchor: TODAY, now: NOW, filters: NO_FILTERS, card: "open" });
+  const blocks = buildV3Blocks(r, "space", { viewerId: null, now: NOW });
+  const clientBlock = blocks.find((b) => b.key === "space:client");
+  assert.equal(clientBlock?.rows.length, 3);
+  assert.equal(clientBlock?.rows.filter((x) => x.kind === "subtask").length, 2);
+  assert.equal(blocks.find((b) => b.key === "space:ai_os")?.parentNote, false);
+  assert.equal(blocks.find((b) => b.key === "noDate")?.parentNote, false);
+});
+
+test("OGS-345: việc cha bị thẻ lọc ẩn → việc con hiện lẻ", () => {
+  const parent = client({ status: "DONE", closedAt: "2026-12-19T02:00:00.000Z" });
+  const child = sub(parent);
+  const r = buildV3([parent, child], { view: "day", anchor: TODAY, now: NOW, filters: NO_FILTERS, card: "open" });
+  assert.deepEqual(buildV3Blocks(r, "space", { viewerId: null, now: NOW })[0].rows, [child]);
+  assert.deepEqual(buildV3Blocks({ ...r, card: "all" }, "space", { viewerId: null, now: NOW })[0].rows, [parent]);
+  assert.deepEqual(collapseSubtasks([child, parent]), [parent]);
 });

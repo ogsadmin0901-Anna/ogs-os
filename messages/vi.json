@@ -5450,6 +5450,7 @@
         "quaHan": "Quá hạn",
         "moViec": "Mở việc {code}",
         "soViecKhoi": "{shown} việc hiển thị · {done} xong",
+        "thuocViecCha": "thuộc {title}",
         "chuaCoNgay": "Chưa có ngày",
         "chuaGanNhan": "Chưa gắn nhãn",
         "khongThuocDuAn": "Không thuộc dự án",

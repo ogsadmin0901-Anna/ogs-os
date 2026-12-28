@@ -5450,6 +5450,7 @@
         "quaHan": "Overdue",
         "moViec": "Open task {code}",
         "soViecKhoi": "{shown} shown · {done} done",
+        "thuocViecCha": "in {title}",
         "chuaCoNgay": "No date",
         "chuaGanNhan": "No brand",
         "khongThuocDuAn": "No project",
