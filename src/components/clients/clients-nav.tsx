@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useId, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
@@ -31,9 +31,9 @@ import { cn } from "@/lib/utils";
 //  - Bỏ lọc: về "Tất cả khách hàng" + thân tab dựng lại (xoá ô tìm / bộ lọc đang gõ).
 //  - Nút chính: Tạo khách (link màn W24) · Đầu mối / Thêm link (nhờ thân tab mở hộp qua CLIENTS_MAIN_ACTION_EVENT) · Tạo việc (form W04).
 // Ẩn / hiện nút theo clientsMainAction (máy chủ tính); máy chủ kiểm lại ở từng action / API.
-// OGS-367: cờ createStudio.client bật (createStudio) → nút "＋ Tạo khách" mở drawer Create Studio (ClientCreateStudio) ngay trên màn thay vì
-// sang trang W24; nút Tạo ở trạng thái trống của tab Danh sách mở cùng drawer qua CLIENTS_MAIN_ACTION_EVENT ("createClient"). autoCreate
-// (?create=1 — /customers/new chuyển về) mở sẵn drawer 1 lần rồi bỏ tham số khỏi URL. Tắt cờ → link trang W24 như trước.
+// OGS-367: cờ createStudio.client bật (createStudio) → nút Tạo khách mở drawer Create Studio (ClientCreateStudio) ngay trên màn, cả dạng bảng
+// lẫn Kanban; nút Tạo ở Danh sách trống mở cùng drawer qua CLIENTS_MAIN_ACTION_EVENT. autoCreate (?create=1 — từ /customers/new) mở sẵn rồi
+// bỏ tham số khỏi URL. Tắt cờ → link màn W24 như trước.
 
 /** Thanh tab chữ gạch chân dùng chung (tab con: nguồn dịch vụ, chế độ xem…) — màn hẹp cuộn ngang, không xuống dòng. */
 export function ClientsTabsBar<K extends string>({
@@ -90,30 +90,12 @@ export function ClientsStudioHeader({
   customerId: string | null;
   /** Tab Công việc · Vận hành thương mại: nguồn đang xem (chọn sẵn ở form Tạo việc). */
   source?: GrowthSource | null;
-  /** OGS-367: cờ createStudio.client bật + người xem được tạo khách → Tạo khách mở drawer. */
+  /** OGS-367: cờ createStudio.client bật và người xem tạo được khách — nút Tạo khách mở drawer. */
   createStudio?: boolean;
-  /** OGS-367: mở sẵn drawer Tạo khách (đến từ /customers/new). */
+  /** OGS-367: mở sẵn drawer (đến từ /customers/new). */
   autoCreate?: boolean;
 }) {
   const t = useTranslations("components.clients.studio");
-  const [createOpen, setCreateOpen] = useState(() => createStudio && autoCreate);
-  // ?create=1 chỉ để mở sẵn 1 lần — bỏ khỏi URL (không tải lại trang) để tải lại / quay lại không mở drawer lần nữa.
-  useEffect(() => {
-    if (!autoCreate) return;
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has(CLIENTS_CREATE_PARAM)) return;
-    url.searchParams.delete(CLIENTS_CREATE_PARAM);
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }, [autoCreate]);
-  // Nút Tạo ở trạng thái trống của tab Danh sách nhờ phần đầu màn mở drawer.
-  useEffect(() => {
-    if (!createStudio) return;
-    const handler = (e: Event) => {
-      if ((e as CustomEvent<ClientsMainAction>).detail === "createClient") setCreateOpen(true);
-    };
-    window.addEventListener(CLIENTS_MAIN_ACTION_EVENT, handler);
-    return () => window.removeEventListener(CLIENTS_MAIN_ACTION_EVENT, handler);
-  }, [createStudio]);
   return (
     <section data-clients-studio-title className="mb-5 flex items-center justify-between gap-[15px] max-[600px]:mb-3.5 max-[600px]:items-start max-[600px]:gap-[5px]">
       <div className="min-w-0">
@@ -123,16 +105,11 @@ export function ClientsStudioHeader({
         </h1>
         <p className="my-1 text-[14px] text-os-muted max-[600px]:text-[12px] max-[600px]:leading-[1.4]">{t("moTa")}</p>
       </div>
-      {action && (
-        <MainActionButton
-          spaceId={spaceId}
-          action={action}
-          customerId={customerId}
-          source={source ?? null}
-          onCreateClient={createStudio ? () => setCreateOpen(true) : null}
-        />
+      {action === "createClient" && createStudio ? (
+        <CreateClientStudioButton spaceId={spaceId} label={t("action.createClient")} autoCreate={autoCreate} />
+      ) : (
+        action && <MainActionButton spaceId={spaceId} action={action} customerId={customerId} source={source ?? null} />
       )}
-      {createStudio && <ClientCreateStudio spaceId={spaceId} open={createOpen} onClose={() => setCreateOpen(false)} />}
     </section>
   );
 }
@@ -142,25 +119,15 @@ function MainActionButton({
   action,
   customerId,
   source,
-  onCreateClient,
 }: {
   spaceId: string;
   action: ClientsMainAction;
   customerId: string | null;
   source: GrowthSource | null;
-  /** OGS-367: có → Tạo khách mở drawer thay vì sang trang W24. */
-  onCreateClient: (() => void) | null;
 }) {
   const t = useTranslations("components.clients.studio");
   const label = t(`action.${action}`);
   if (action === "createClient") {
-    if (onCreateClient) {
-      return (
-        <button type="button" id="clients-main-action" className={PRIMARY} onClick={onCreateClient} aria-haspopup="dialog">
-          {label}
-        </button>
-      );
-    }
     return (
       <Link href={clientsCreateHref(spaceId)} id="clients-main-action" className={PRIMARY}>
         {label}
@@ -186,6 +153,29 @@ function MainActionButton({
     >
       {label}
     </button>
+  );
+}
+
+/** OGS-367: nút chính "Tạo khách" khi cờ createStudio.client bật — mở drawer Create Studio tại chỗ. */
+function CreateClientStudioButton({ spaceId, label, autoCreate }: { spaceId: string; label: string; autoCreate: boolean }) {
+  const [open, setOpen] = useState(autoCreate);
+  // ?create=1 chỉ để mở sẵn 1 lần — bỏ khỏi URL (không tải lại trang) để tải lại / quay lại không mở drawer lần nữa.
+  useEffect(() => {
+    if (!autoCreate) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(CLIENTS_CREATE_PARAM)) return;
+    url.searchParams.delete(CLIENTS_CREATE_PARAM);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [autoCreate]);
+  // Nút Tạo ở Danh sách trống mở cùng drawer.
+  useClientsMainAction("createClient", useCallback(() => setOpen(true), []));
+  return (
+    <>
+      <button type="button" id="clients-main-action" aria-haspopup="dialog" className={PRIMARY} onClick={() => setOpen(true)}>
+        {label}
+      </button>
+      <ClientCreateStudio spaceId={spaceId} open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 

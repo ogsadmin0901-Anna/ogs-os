@@ -1855,134 +1855,6 @@
           "cirNote": "CIR chưa có nguồn số; ngưỡng lưu sẵn để dùng khi có."
         }
       },
-      "aiTab": {
-        "subtitle": "Giám sát Agent AI: trạng thái, chất lượng đầu ra, chi phí, cảnh báo và việc chờ người duyệt.",
-        "dangTai": "Đang tải số Agent…",
-        "error": {
-          "title": "Chưa tải được số Agent",
-          "message": "Có lỗi khi đọc số Agent. Bấm Thử lại sau ít phút."
-        },
-        "none": "Chưa có dữ liệu",
-        "hero": {
-          "eyebrow": "Tổng quan CEO · AI Control Tower",
-          "title": "Quản trị bằng AI",
-          "desc": "Giám sát Agent, chất lượng đầu ra, cảnh báo và việc cần phê duyệt.",
-          "period": "Kỳ báo cáo",
-          "refresh": "Làm mới"
-        },
-        "banner": {
-          "eyebrow": "AI governance",
-          "title": "Cần rà soát {error} agent lỗi và {review} đầu ra",
-          "calm": "Không có agent lỗi, không có đầu ra chờ duyệt",
-          "desc": "Agent chỉ chuẩn bị đầu ra. CEO hoặc người có quyền quyết định cuối cùng. Không tự tạo task hoặc duyệt khi thiếu nguồn."
-        },
-        "kpi": {
-          "agents": "Agents",
-          "agentsHint": "{active} active · {idle} idle · {error} lỗi",
-          "success": "Runs thành công",
-          "rate": "Success Rate {pct}%",
-          "rateNone": "Success Rate: Chưa có dữ liệu",
-          "failed": "Runs lỗi",
-          "failedHint": "Kiểm nguồn và nhật ký chạy",
-          "review": "Chờ người duyệt",
-          "reviewHint": "Không tính là hoàn thành · số tại lúc xem"
-        },
-        "chart": {
-          "title": "Agent throughput",
-          "sub": "Số lượt thành công / lỗi theo agent trong kỳ",
-          "success": "Thành công",
-          "failed": "Lỗi",
-          "empty": "Kỳ này chưa có lượt chạy nào — Chưa có dữ liệu.",
-          "aria": "Biểu đồ cột số lượt thành công và lỗi theo agent"
-        },
-        "risk": {
-          "title": "Risk alerts",
-          "sub": "Theo mức độ và bằng chứng",
-          "error": "Chưa tải được cảnh báo. Bấm Làm mới để thử lại.",
-          "empty": "Không có cảnh báo",
-          "level": "Mức {level}",
-          "severity": {
-            "LOW": "Thấp",
-            "MEDIUM": "Trung bình",
-            "HIGH": "Cao"
-          },
-          "action": "Nên làm: {action}",
-          "open": "Xem",
-          "openAria": "Xem bản ghi gốc: {title}",
-          "all": "Xem tất cả cảnh báo",
-          "agentError": {
-            "title": "Agent {name} đang lỗi",
-            "evidenceError": "{count} bản chạy báo lỗi ở lần báo gần nhất.",
-            "evidenceOffline": "{count} bản chạy quá 5 phút không báo (mất kết nối).",
-            "action": "Mở Agent Control, xem nhật ký chạy và lỗi gần nhất trước khi giao việc tiếp."
-          },
-          "agentReview": {
-            "title": "Agent {name} có {count} đầu ra chờ duyệt",
-            "evidence": "{count} việc agent đã làm xong, đang chờ người duyệt.",
-            "action": "Rà đầu ra rồi duyệt. Chưa duyệt thì không tính là hoàn thành."
-          }
-        },
-        "table": {
-          "title": "Agent registry · hiệu quả",
-          "sub": "ROI chỉ báo cáo khi có dữ liệu chi phí và baseline thời gian",
-          "source": "Nguồn dữ liệu",
-          "empty": "Chưa có tài khoản Agent nào.",
-          "cols": {
-            "agent": "Agent",
-            "status": "Status",
-            "success": "Success",
-            "failed": "Failed",
-            "review": "Review",
-            "roi": "Time saved / ROI",
-            "cost": "Cost (USD)"
-          },
-          "costNote": "Cost: quy theo giá API, gói thuê bao không trả thêm.",
-          "costNoteMissing": "Cost: quy theo giá API, gói thuê bao không trả thêm. {count} lượt chưa có chi phí."
-        },
-        "status": {
-          "active": "Active",
-          "idle": "Idle",
-          "error": "Error"
-        },
-        "sourceDefs": {
-          "agent": {
-            "term": "Agent",
-            "def": "Mỗi dòng là 1 tài khoản bot trong danh sách Agent AI, gộp mọi bản chạy của bot đó."
-          },
-          "status": {
-            "term": "Status",
-            "def": "Active = đang làm. Idle = nghỉ, tạm dừng, chờ máy, chưa báo lần nào hoặc đã bấm Dừng. Error = báo lỗi hoặc quá 5 phút không báo (mất kết nối)."
-          },
-          "runs": {
-            "term": "Success / Failed",
-            "def": "Số lượt chạy thành công / lỗi trong kỳ đã chọn, theo nhật ký lượt chạy."
-          },
-          "rate": {
-            "term": "Success Rate",
-            "def": "Thành công ÷ (thành công + lỗi) trong kỳ. Kỳ không có lượt chạy thì ghi Chưa có dữ liệu."
-          },
-          "review": {
-            "term": "Review",
-            "def": "Số việc và việc con giao agent đang chờ người duyệt hoặc trả lời, tính tại lúc xem, không theo kỳ."
-          },
-          "cost": {
-            "term": "Cost (USD)",
-            "def": "Tổng chi phí các lượt chạy trong kỳ, quy theo giá API; gói thuê bao không trả thêm. Lượt cũ thiếu chi phí không được cộng nên số có thể thấp hơn thực tế."
-          },
-          "roi": {
-            "term": "Time saved / ROI",
-            "def": "Chưa có baseline thời gian nên luôn ghi Chưa có dữ liệu."
-          },
-          "risk": {
-            "term": "Risk alerts",
-            "def": "Tối đa 5 cảnh báo mức cao nhất: cảnh báo Tài chính / OS ở khối Tất cả cảnh báo và cảnh báo agent (đang lỗi: mức cao; có việc chờ duyệt: mức trung bình), tính mỗi lần mở tab."
-          }
-        },
-        "allAlerts": {
-          "title": "Tất cả cảnh báo",
-          "sub": "Lọc theo nhóm, tạo việc từ cảnh báo, đánh dấu đã xem và sửa ngưỡng cảnh báo."
-        }
-      },
       "radar": {
         "na": "N/A",
         "retry": "Thử lại",
@@ -2722,6 +2594,134 @@
         "otBlock": {
           "title": "Báo cáo OT",
           "sub": "Số liệu của trang Chấm công & OT, chọn tháng riêng trong khối này."
+        }
+      },
+      "aiTab": {
+        "subtitle": "Giám sát Agent AI: trạng thái, chất lượng đầu ra, chi phí, cảnh báo và việc chờ người duyệt.",
+        "dangTai": "Đang tải số Agent…",
+        "error": {
+          "title": "Chưa tải được số Agent",
+          "message": "Có lỗi khi đọc số Agent. Bấm Thử lại sau ít phút."
+        },
+        "none": "Chưa có dữ liệu",
+        "hero": {
+          "eyebrow": "Tổng quan CEO · AI Control Tower",
+          "title": "Quản trị bằng AI",
+          "desc": "Giám sát Agent, chất lượng đầu ra, cảnh báo và việc cần phê duyệt.",
+          "period": "Kỳ báo cáo",
+          "refresh": "Làm mới"
+        },
+        "banner": {
+          "eyebrow": "AI governance",
+          "title": "Cần rà soát {error} agent lỗi và {review} đầu ra",
+          "calm": "Không có agent lỗi, không có đầu ra chờ duyệt",
+          "desc": "Agent chỉ chuẩn bị đầu ra. CEO hoặc người có quyền quyết định cuối cùng. Không tự tạo task hoặc duyệt khi thiếu nguồn."
+        },
+        "kpi": {
+          "agents": "Agents",
+          "agentsHint": "{active} active · {idle} idle · {error} lỗi",
+          "success": "Runs thành công",
+          "rate": "Success Rate {pct}%",
+          "rateNone": "Success Rate: Chưa có dữ liệu",
+          "failed": "Runs lỗi",
+          "failedHint": "Kiểm nguồn và nhật ký chạy",
+          "review": "Chờ người duyệt",
+          "reviewHint": "Không tính là hoàn thành · số tại lúc xem"
+        },
+        "chart": {
+          "title": "Agent throughput",
+          "sub": "Số lượt thành công / lỗi theo agent trong kỳ",
+          "success": "Thành công",
+          "failed": "Lỗi",
+          "empty": "Kỳ này chưa có lượt chạy nào — Chưa có dữ liệu.",
+          "aria": "Biểu đồ cột số lượt thành công và lỗi theo agent"
+        },
+        "risk": {
+          "title": "Risk alerts",
+          "sub": "Theo mức độ và bằng chứng",
+          "error": "Chưa tải được cảnh báo. Bấm Làm mới để thử lại.",
+          "empty": "Không có cảnh báo",
+          "level": "Mức {level}",
+          "severity": {
+            "LOW": "Thấp",
+            "MEDIUM": "Trung bình",
+            "HIGH": "Cao"
+          },
+          "action": "Nên làm: {action}",
+          "open": "Xem",
+          "openAria": "Xem bản ghi gốc: {title}",
+          "all": "Xem tất cả cảnh báo",
+          "agentError": {
+            "title": "Agent {name} đang lỗi",
+            "evidenceError": "{count} bản chạy báo lỗi ở lần báo gần nhất.",
+            "evidenceOffline": "{count} bản chạy quá 5 phút không báo (mất kết nối).",
+            "action": "Mở Agent Control, xem nhật ký chạy và lỗi gần nhất trước khi giao việc tiếp."
+          },
+          "agentReview": {
+            "title": "Agent {name} có {count} đầu ra chờ duyệt",
+            "evidence": "{count} việc agent đã làm xong, đang chờ người duyệt.",
+            "action": "Rà đầu ra rồi duyệt. Chưa duyệt thì không tính là hoàn thành."
+          }
+        },
+        "table": {
+          "title": "Agent registry · hiệu quả",
+          "sub": "ROI chỉ báo cáo khi có dữ liệu chi phí và baseline thời gian",
+          "source": "Nguồn dữ liệu",
+          "empty": "Chưa có tài khoản Agent nào.",
+          "cols": {
+            "agent": "Agent",
+            "status": "Status",
+            "success": "Success",
+            "failed": "Failed",
+            "review": "Review",
+            "roi": "Time saved / ROI",
+            "cost": "Cost (USD)"
+          },
+          "costNote": "Cost: quy theo giá API, gói thuê bao không trả thêm.",
+          "costNoteMissing": "Cost: quy theo giá API, gói thuê bao không trả thêm. {count} lượt chưa có chi phí."
+        },
+        "status": {
+          "active": "Active",
+          "idle": "Idle",
+          "error": "Error"
+        },
+        "sourceDefs": {
+          "agent": {
+            "term": "Agent",
+            "def": "Mỗi dòng là 1 tài khoản bot trong danh sách Agent AI, gộp mọi bản chạy của bot đó."
+          },
+          "status": {
+            "term": "Status",
+            "def": "Active = đang làm. Idle = nghỉ, tạm dừng, chờ máy, chưa báo lần nào hoặc đã bấm Dừng. Error = báo lỗi hoặc quá 5 phút không báo (mất kết nối)."
+          },
+          "runs": {
+            "term": "Success / Failed",
+            "def": "Số lượt chạy thành công / lỗi trong kỳ đã chọn, theo nhật ký lượt chạy."
+          },
+          "rate": {
+            "term": "Success Rate",
+            "def": "Thành công ÷ (thành công + lỗi) trong kỳ. Kỳ không có lượt chạy thì ghi Chưa có dữ liệu."
+          },
+          "review": {
+            "term": "Review",
+            "def": "Số việc và việc con giao agent đang chờ người duyệt hoặc trả lời, tính tại lúc xem, không theo kỳ."
+          },
+          "cost": {
+            "term": "Cost (USD)",
+            "def": "Tổng chi phí các lượt chạy trong kỳ, quy theo giá API; gói thuê bao không trả thêm. Lượt cũ thiếu chi phí không được cộng nên số có thể thấp hơn thực tế."
+          },
+          "roi": {
+            "term": "Time saved / ROI",
+            "def": "Chưa có baseline thời gian nên luôn ghi Chưa có dữ liệu."
+          },
+          "risk": {
+            "term": "Risk alerts",
+            "def": "Tối đa 5 cảnh báo mức cao nhất: cảnh báo Tài chính / OS ở khối Tất cả cảnh báo và cảnh báo agent (đang lỗi: mức cao; có việc chờ duyệt: mức trung bình), tính mỗi lần mở tab."
+          }
+        },
+        "allAlerts": {
+          "title": "Tất cả cảnh báo",
+          "sub": "Lọc theo nhóm, tạo việc từ cảnh báo, đánh dấu đã xem và sửa ngưỡng cảnh báo."
         }
       }
     },
@@ -6935,7 +6935,6 @@
         "khongTaiDuocDanhSach2": "Không tải được danh sách dự án",
         "khongTaiDuocXemTruoc": "Không tải được xem trước",
         "daTaoViec": "Đã tạo {created} việc",
-        "daApTruocDo": "Mẫu này vừa được áp — không tạo thêm việc trùng.",
         "khongTaoDuocViec": "Không tạo được việc",
         "moDuAn": "Mở dự án {name}",
         "dangTai": "Đang tải…",
@@ -6994,7 +6993,8 @@
         "cotPic": "PIC",
         "cotHan": "Hạn",
         "cotLapLai": "Lặp lại",
-        "xacNhanApMau": "Xác nhận áp mẫu"
+        "xacNhanApMau": "Xác nhận áp mẫu",
+        "daApTruocDo": "Mẫu này vừa được áp — không tạo thêm việc trùng."
       },
       "collapsible": {
         "moTatCa": "Mở tất cả",
@@ -8142,10 +8142,10 @@
         "remind": {
           "none": "Không nhắc",
           "15m": "15 phút",
-          "30m": "30 phút",
           "1h": "1 giờ",
           "1d": "1 ngày",
-          "3d": "3 ngày"
+          "3d": "3 ngày",
+          "30m": "30 phút"
         },
         "weekday": {
           "1": "T2",
@@ -11124,8 +11124,6 @@
         "activity": "Hoạt động",
         "reporter": "Người báo cáo: ",
         "created": "Tạo lúc:",
-        "createdVia": "Nguồn tạo:",
-        "aiConnection": "Kết nối AI",
         "coSauKhiLamNgay": "Có sau khi Làm ngay",
         "status": "Trạng thái: {value}",
         "status2": "Trạng thái",
@@ -11211,7 +11209,9 @@
         "anBotTruong": "Thu gọn trường",
         "ketQua": "Kết quả",
         "theoEpic": "Theo nhóm việc",
-        "theoEpicTen": "Theo nhóm việc: {name}"
+        "theoEpicTen": "Theo nhóm việc: {name}",
+        "createdVia": "Nguồn tạo:",
+        "aiConnection": "Kết nối AI"
       },
       "workItemHistory": {
         "activity": "Hoạt động",
@@ -11258,11 +11258,11 @@
           "repoKeys": "Kho mã",
           "release": "Phát hành",
           "viaClaude": "Thao tác qua Claude",
-          "createdVia": "Nguồn tạo",
           "waitingFor": "Đang chờ ai",
           "waitingWhat": "Chờ gì",
           "waitingFollowUpDate": "Ngày follow-up",
-          "spaceJoin": "Thêm làm thành viên space"
+          "spaceJoin": "Thêm làm thành viên space",
+          "createdVia": "Nguồn tạo"
         }
       },
       "workItemHumanStep": {
@@ -14036,8 +14036,6 @@
         "truongNangCao": "Trường nâng cao (Quản trị)",
         "uocLuongGio": "Ước lượng (giờ)",
         "nguoiTao": "Người tạo",
-        "nguonTao": "Nguồn tạo",
-        "ketNoiAi": "Kết nối AI",
         "sprint": "Sprint",
         "ngayTao": "Ngày tạo",
         "lichSu": "Lịch sử ({count})",
@@ -14047,11 +14045,13 @@
         "truongUuTien": "Ưu tiên",
         "truongPic": "PIC",
         "truongNguoiTao": "Người tạo",
-        "truongNguonTao": "Nguồn tạo",
         "truongNguoiPhuTrach": "Người phụ trách",
         "truongUocLuong": "Ước lượng",
         "truongHan": "Hạn",
-        "truongTenViec": "Tên việc"
+        "truongTenViec": "Tên việc",
+        "nguonTao": "Nguồn tạo",
+        "ketNoiAi": "Kết nối AI",
+        "truongNguonTao": "Nguồn tạo"
       }
     },
     "clients": {
@@ -16428,8 +16428,6 @@
     }
   },
   "serverErrors": {
-    "taskStudioRiengTuChiNguoiTao": "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
-    "taskStudioRiengTuKhongDuyet": "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo",
     "agentKhongTaoBatDuocViecRiengTu": "Agent không tạo / bật được việc Riêng tư",
     "chiNguoiTaoViecMoiBatTatRiengTu": "Chỉ người tạo việc mới bật / tắt được Riêng tư",
     "tatRiengTuTruocKhiDoiNguoiTaoViec": "Tắt Riêng tư trước khi đổi người tạo việc",
@@ -17706,7 +17704,7 @@
     "nguoiDuyetKhongDuocLa": "Người duyệt không được là chính người làm",
     "chiNguoiDuyetDaChonCeo": "Chỉ Người duyệt đã chọn, CEO hoặc Quản trị được duyệt cấp 1",
     "chiCeoHoacQuanTriDuyetCapCeo": "Chỉ CEO hoặc Quản trị được duyệt cấp CEO",
-    "viecDangChoDuyetChiCeo": "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt)",
+    "viecDangChoDuyetChiCeo": "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt trong khung chi tiết việc)",
     "viecCuaAgentKhongDuyetHaiCap": "Việc của Agent AI không theo luồng duyệt 2 cấp",
     "chiNguoiLamHoacNguoiCoQuyenTrinh": "Chỉ người làm hoặc người có quyền sửa việc được trình",
     "nhapNoiDungBinhLuan": "Nhập nội dung bình luận",
@@ -17945,6 +17943,8 @@
     "baoGiaKhacKhachPrjCu": "Báo giá khác Khách với PRJ cũ — chọn báo giá cùng Khách",
     "trashChiCeo": "Chỉ CEO V6.3 xem được mục Đã xoá và khôi phục",
     "trashKhongCo": "Mục này không có trong danh sách Đã xoá",
-    "trashKhoiPhucChaTruoc": "Khôi phục việc cha trước"
+    "trashKhoiPhucChaTruoc": "Khôi phục việc cha trước",
+    "taskStudioRiengTuChiNguoiTao": "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
+    "taskStudioRiengTuKhongDuyet": "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo"
   }
 }

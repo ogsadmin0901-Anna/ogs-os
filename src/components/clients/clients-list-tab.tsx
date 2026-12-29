@@ -15,11 +15,11 @@ import { OverflowMenu } from "@/components/os/overflow-menu";
 import { BulkCustomerDeleteFlow, ClientDeleteFlow, type ClientDeleteTarget } from "@/components/clients/client-delete-flow";
 import { CLIENT_STATUSES } from "@/lib/crm/client-status-model";
 import {
+  CLIENTS_MAIN_ACTION_EVENT,
   DEFAULT_CLIENT_LIST_STATUS,
   TRACKING_STATUS_FILTER,
   clientRowHref,
   clientStatusTone,
-  CLIENTS_MAIN_ACTION_EVENT,
   clientsCreateHref,
   filterClientRows,
   isClientListFiltered,
@@ -241,8 +241,8 @@ export function ClientsListTab({
   const createButton = !canCreate ? null : createStudio ? (
     <button
       type="button"
-      onClick={() => window.dispatchEvent(new CustomEvent<ClientsMainAction>(CLIENTS_MAIN_ACTION_EVENT, { detail: "createClient" }))}
       aria-haspopup="dialog"
+      onClick={() => window.dispatchEvent(new CustomEvent<ClientsMainAction>(CLIENTS_MAIN_ACTION_EVENT, { detail: "createClient" }))}
       className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}
     >
       <Plus size={14} aria-hidden />
