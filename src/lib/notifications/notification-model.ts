@@ -56,8 +56,16 @@ export const APPROVE_TYPES: readonly string[] = [
 export const DUE_TYPES: readonly string[] = ["deadline_reminder", "task_reminder"];
 /** OGS-311: follow-up việc đang chờ (09:00 ngày follow-up) — nhóm "due"; loại mới, không có dòng cũ nên không cần trong file SQL OGS-180. */
 export const WAITING_FOLLOW_UP_TYPE = "waiting_follow_up";
+/** OGS-377: nhắc Check in (từ 09:00 VN) / Check out (từ 18:00 VN) ngày làm việc — nhóm "due"; loại mới, không có dòng cũ. */
+export const ATTENDANCE_CHECK_IN_REMINDER_TYPE = "attendance_check_in_reminder";
+export const ATTENDANCE_CHECK_OUT_REMINDER_TYPE = "attendance_check_out_reminder";
 /** Mọi loại thuộc nhóm "due" (gồm loại thêm sau OGS-180). */
-export const ALL_DUE_TYPES: readonly string[] = [...DUE_TYPES, WAITING_FOLLOW_UP_TYPE];
+export const ALL_DUE_TYPES: readonly string[] = [
+  ...DUE_TYPES,
+  WAITING_FOLLOW_UP_TYPE,
+  ATTENDANCE_CHECK_IN_REMINDER_TYPE,
+  ATTENDANCE_CHECK_OUT_REMINDER_TYPE,
+];
 
 /** Nhóm của 1 loại chi tiết. Loại lạ → system. */
 export function notificationGroupOf(type: string): NotificationGroup {

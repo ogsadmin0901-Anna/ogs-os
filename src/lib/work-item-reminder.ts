@@ -27,6 +27,7 @@ import {
   followUpRecipients,
   followUpSendFrom,
 } from "@/lib/work-waiting-model";
+import { sendDueAttendanceReminders } from "@/lib/attendance/attendance-reminder";
 
 // Gửi nhắc việc (OGS-35) — luật ở lib/work-item-reminder-model.ts. Gọi trong after() của layout dashboard (cùng chỗ nhắc "Chờ tôi").
 // Mỗi việc gửi 1 lần cho remindAt hiện tại: giữ chỗ bằng UPDATE … WHERE remind_sent_at IS NULL (2 tiến trình / 2 tab không gửi trùng);
@@ -36,6 +37,7 @@ import {
 // OGS-312: đầu lần quét — tự dời Ngày làm của việc chưa xong sang ngày mới (rollOverWorkDatesOnce).
 // OGS-311: cùng lần quét gửi FOLLOW-UP việc đang chờ — từ 09:00 VN đúng ngày follow-up, 1 lần (giữ chỗ bằng UPDATE … WHERE
 // waiting_notified_at IS NULL), cho người tạo + người làm. Quá ngày không báo lại; dời ngày → cờ về trống → báo vào ngày mới.
+// OGS-377: cùng lần quét gửi NHẮC CHẤM CÔNG — Check in từ 09:00, Check out từ 18:00 VN, ngày làm việc (lib/attendance/attendance-reminder.ts).
 
 let lastSweepMs = 0;
 
@@ -74,7 +76,9 @@ export async function sendDueTaskReminders(now: Date = new Date()): Promise<numb
     if (claimPeriodGeneration(now.getTime())) await runPeriodGeneration(now);
     const deadline = await sendDueDeadlineReminders(now);
     const followUps = await sendDueFollowUps(now);
-    return deadline + followUps + (await sendDueManualReminders(now));
+    // OGS-377: nhắc Check in (09:00) / Check out (18:00) ngày làm việc — tự bắt lỗi, không chặn các nhắc khác.
+    const attendance = await sendDueAttendanceReminders(now);
+    return deadline + followUps + attendance + (await sendDueManualReminders(now));
   });
 }
 
