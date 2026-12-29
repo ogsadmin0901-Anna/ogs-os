@@ -38,6 +38,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   workingLinkTaiChinhChiXem: "Tài chính chỉ xem Working link, không thêm được",
   workingLinkKhongDuocSua: "Chỉ người thêm, PIC của khách, CEO hoặc Quản lý kinh doanh sửa được link này",
   workingLinkKhongDuocXoa: "Chỉ người thêm, CEO hoặc quản trị hệ thống xoá được link này",
+  // OGS-359 — chặn URL trùng trong cùng khách (lib/crm/customer-working-link-model.ts WORKING_LINK_MSG.duplicate).
+  workingLinkDaCo: "Link này đã có ở khách này",
   workingLinkOCanNhap: "{column}: cần nhập",
   workingLinkOCanChonMot: "{column}: cần chọn 1 lựa chọn",
   workingLinkOCanChonNhieu: "{column}: cần chọn ít nhất 1 lựa chọn",

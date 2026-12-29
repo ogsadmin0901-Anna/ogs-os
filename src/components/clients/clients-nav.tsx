@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils";
 //  - Đổi tab: giữ ?customer=, thân tab dựng lại (ô tìm trống), cuộn lên đầu trang.
 //  - Bỏ lọc: về "Tất cả khách hàng" + thân tab dựng lại (xoá ô tìm / bộ lọc đang gõ).
 //  - Nút chính: Tạo khách (link màn W24) · Đầu mối / Thêm link (nhờ thân tab mở hộp qua CLIENTS_MAIN_ACTION_EVENT) · Tạo việc (form W04).
+//    OGS-359: Thêm link bấm được cả ở Tất cả khách (hộp Thêm có ô Khách hàng).
 // Ẩn / hiện nút theo clientsMainAction (máy chủ tính); máy chủ kiểm lại ở từng action / API.
 // OGS-367: cờ createStudio.client bật (createStudio) → nút Tạo khách mở drawer Create Studio (ClientCreateStudio) ngay trên màn, cả dạng bảng
 // lẫn Kanban; nút Tạo ở Danh sách trống mở cùng drawer qua CLIENTS_MAIN_ACTION_EVENT. autoCreate (?create=1 — từ /customers/new) mở sẵn rồi
@@ -143,8 +144,8 @@ function MainActionButton({
       id="clients-main-action"
       className={PRIMARY}
       onClick={() => {
-        // Đầu mối / Working link gắn với 1 khách cụ thể.
-        if (!customerId) {
+        // Đầu mối gắn với 1 khách cụ thể. Working link (OGS-359): ở Tất cả khách, hộp Thêm có ô Khách hàng bắt buộc.
+        if (!customerId && action !== "addLink") {
           toast.info(t("chonKhachTruoc"));
           return;
         }

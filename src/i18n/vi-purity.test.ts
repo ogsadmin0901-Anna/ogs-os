@@ -111,11 +111,12 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // OGS-358: tab Client 360 — chữ nguyên văn mockup Tab 2 Anna gửi 28/12 ("CLIENT 360", "Working link", "5 Active · 1 Closed", "CEO /
   // Finance", "theo deadline").
   { prefix: "components.clients.c360.", words: ["client", "working", "active", "closed", "finance", "deadline"] },
+  // OGS-359: ô lọc Source của Client Studio Tab 3 đúng nguyên văn mockup Anna gửi 28/12 — "Mọi source / Internal / External".
   {
     prefix: "components.clients.links.",
     words: [
-      "working", "name", "type", "source", "status", "created", "time", "active", "closed", "internal", "drive", "sheet", "slides",
-      "text", "number", "select", "multi", "date", "url", "checkbox", "person",
+      "working", "name", "type", "source", "status", "created", "time", "active", "closed", "internal", "external", "drive", "sheet",
+      "slides", "text", "number", "select", "multi", "date", "url", "checkbox", "person",
     ],
   },
   { prefix: "serverErrors.workingLink", words: ["working", "name", "type", "source", "status", "internal", "active", "closed"] },
