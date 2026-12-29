@@ -7,6 +7,8 @@ import { loadClientsOverview } from "@/lib/crm/clients-screen-server";
 import { loadClientsWorkTree } from "@/lib/crm/clients-work-tree-server";
 import { loadCustomerWorkingLinks } from "@/lib/crm/customer-working-link-server";
 import { clientFinance } from "@/lib/crm/clients-overview-model";
+import { isStatusCeo } from "@/lib/crm/client-status-model";
+import { loadIsLegacyClient } from "@/lib/crm/customer-status-db";
 import type { ClientRow, ClientsViewer } from "@/lib/crm/clients-screen-model";
 import {
   brandNamesFact,
@@ -25,6 +27,7 @@ import {
 //  - Việc: cùng nguồn với tab Công việc (loadClientsWorkTree — khối việc của vai + readableWorkItemWhere).
 //  - Working link: cùng nguồn với tab Working link (dòng Internal đã cắt theo vai).
 //  - Dự án / HĐ đã ký: dự án gắn khách (crm_customer_project) người xem mở được, kể cả đã kết thúc.
+//  - OGS-394: statusRule cho dải trạng thái (CEO? khách cũ?) — máy chủ kiểm lại khi lưu (setCustomerStatus).
 
 export async function loadClient360(
   session: AuthSession,
@@ -35,11 +38,14 @@ export async function loadClient360(
 ): Promise<Client360Data | null> {
   const row = rows.find((r) => r.id === customerId);
   if (!row) return null;
-  const [overview, work, links, projectLinks] = await Promise.all([
+  const isCeo = isStatusCeo(session.user.workScope, session.user.role === "SYSTEM");
+  const [overview, work, links, projectLinks, legacy] = await Promise.all([
     loadClientsOverview(session, [row], row.id, viewer.canSeeMoney),
     loadClientsWorkTree(session, rows, [row.id], { areas: viewer.workAreas }),
     loadCustomerWorkingLinks(session, spaceId, rows, row.id),
     db.crmCustomerProject.findMany({ where: { customerId: row.id }, select: { projectId: true } }),
+    // CEO chọn mọi ô — không cần đọc "khách cũ".
+    isCeo ? Promise.resolve(false) : loadIsLegacyClient(db, row.id),
   ]);
   if (overview.kind !== "ok" || !links) return null;
   const readable = await readableProjectIds(
@@ -69,5 +75,6 @@ export async function loadClient360(
     links: linkSummary,
     brands: client360Brands(brands, signedProjectIds),
     workTruncated: work.truncated,
+    statusRule: { isCeo, legacy },
   };
 }

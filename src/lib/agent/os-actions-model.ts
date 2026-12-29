@@ -144,7 +144,7 @@ export const OS_SYNONYMS: Readonly<Record<string, readonly string[]>> = {
   "sprint": ["sprint", "sprints"],
   "lich": ["calendar"],
   // Deal = việc (work item) loại "Deal" trong space CRM — tạo bằng createWorkItem (xem OS_DOC_HINTS). OGS-142: chữ cũ "co hoi" của hồ sơ
-  // khách nay là Dự án (mã PRJ — createProjectForCustomer), vẫn nhận cả deal cho người quen gọi deal như cũ.
+  // khách nay là Dự án (mã PRJ — OGS-368: tạo theo báo giá CEO duyệt + email, POST /api/v1/projects), vẫn nhận cả deal như cũ.
   "co hoi": ["project", "projects", "customer", "deal", "deals"],
   "deal": ["deal", "deals", "work", "item", "pipeline"],
   "thu no": ["collection", "activity", "debt"],

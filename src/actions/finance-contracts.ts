@@ -10,7 +10,8 @@ import { contractSchema, FIN_MSG, idSchema, legacyStatusProblem, parseFinanceInp
 import { contractEditProblem } from "@/lib/annexes/annex-model";
 
 // Hợp đồng / Phụ lục CON### (OGS-69). Chỉ finance.manage. Hợp đồng KHÔNG bị khóa kỳ.
-//  - Hợp đồng: dự án để trống được (OGS-177 — ký xong mới Cấp PRJ ở chi tiết hợp đồng); đã Cấp PRJ thì không đổi dự án / loại được.
+//  - Hợp đồng: dự án để trống được; OGS-368: không còn cấp PRJ từ hợp đồng (PRJ cấp theo báo giá CEO duyệt + email); hợp đồng đã gắn PRJ cũ thì
+//    không đổi dự án / loại được.
 //  - Phụ lục: bắt buộc hợp đồng gốc + dự án, gốc phải là Hợp đồng (không có phụ lục của phụ lục) và cùng dự án.
 //  - Xóa bị chặn khi còn hóa đơn, phụ lục hoặc khoản chi gắn vào (khóa ngoại Restrict là chốt chặn cuối).
 

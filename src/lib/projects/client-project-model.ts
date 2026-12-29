@@ -1,39 +1,46 @@
-// OGS-212 — Dự án khách (PRJ cấp từ phụ lục / hợp đồng — OGS-216): nội dung 4 tab (W26) + Đóng / Gia hạn (W21, form W20). Luật THUẦN (không
-// import db) dùng chung máy chủ (client-project-server.ts, API /api/v1/projects/<id>/close|renew), giao diện và test (client-project-model.test.ts).
+// OGS-212 — Dự án khách (PRJ cấp từ phụ lục / hợp đồng — OGS-216; theo báo giá + email — OGS-368): nội dung 4 tab (W26) + Đóng / Gia hạn (W21,
+// form W20). Luật THUẦN (không import db) dùng chung máy chủ (client-project-server.ts, API /api/v1/projects/<id>/close|renew), giao diện và
+// test (client-project-model.test.ts).
 //
 //  - Status HĐ của PRJ thêm "Đã kết thúc" (en "Ended") — chỉ cho dự án, KHÔNG thêm vào danh mục Status của hợp đồng (CONTRACT_STATUSES).
 //  - Đóng: Đang thực hiện / Đang nghiệm thu / Tạm dừng (chữ cũ) / Hoàn thành / Đã thanh lý → Đã kết thúc (CEO, Finance — quyền Cấp PRJ hiện có). Đã kết thúc → không
 //    đổi, báo đã kết thúc (lượt này không mở lại). Việc còn mở giữ nguyên. PRJ Đã kết thúc không thêm được ngân sách tháng mới.
-//  - Gia hạn: chọn phụ lục Đã ký, có link file hai bên ký, chưa cấp PRJ, cùng Nhãn (và Khách) với PRJ cũ → cấp PRJ mới qua luồng
-//    issue-project (annex-store.ts), nối PRJ tiền nhiệm, chép Dịch vụ + PIC (không chép Giá trị, việc, công nợ, thu chi, hợp đồng…). Mỗi PRJ
-//    tối đa 1 PRJ kế nhiệm (khoá duy nhất predecessor_project_id là chốt cuối). Gia hạn không đổi Status của PRJ cũ.
+//  - Gia hạn (OGS-368 — không có luồng riêng, Anna chốt Q2 OGS-366): đi đúng luật Tạo Project — báo giá CEO đã duyệt đúng phiên bản + link
+//    email khách đồng ý, cùng Nhãn (và Khách) với PRJ cũ; KHÔNG cần phụ lục đã ký. Cấp PRJ mới («Chuẩn bị», phụ lục «Chưa soạn», việc «Soạn
+//    phụ lục») qua project-issue-store.ts, nối PRJ tiền nhiệm, chép Dịch vụ + PIC (không chép Giá trị, việc, công nợ, thu chi, hợp đồng…).
+//    Mỗi PRJ tối đa 1 PRJ kế nhiệm (khoá duy nhất predecessor_project_id là chốt cuối). Gia hạn không đổi Status của PRJ cũ.
 //  - Số liệu: Còn phải thu = Giá trị HĐ − Đã thu (không âm). Số ngày chạy = từ ngày bắt đầu tới hôm nay (giờ VN), tính cả ngày bắt đầu.
 
 import { ActionError } from "@/lib/action-error";
 import { CONTRACT_STATUSES, CONTRACT_STATUS_CODE, type AnyContractStatus } from "@/lib/finance/finance-catalog";
 import type { Ymd } from "@/lib/calendar-time";
 import type { ProjectIssuedFrom } from "@/lib/projects/project-tabs";
+import { PROJECT_PREPARING_STATUS, parseQuoteEvidence, type ProjectIssueField } from "@/lib/projects/project-issue-model";
 
 // ---------- Status HĐ ----------
 
 export const PROJECT_ENDED_STATUS = "Đã kết thúc";
-export type ProjectContractStatus = AnyContractStatus | typeof PROJECT_ENDED_STATUS;
+export type ProjectContractStatus = AnyContractStatus | typeof PROJECT_ENDED_STATUS | typeof PROJECT_PREPARING_STATUS;
 
 /**
- * 10 chữ Status HĐ của dự án (CHECK space_project_contract_status_chk — prisma/sql/2026-12-24-ogs240-contract-status-accepting.sql):
- * 8 chữ chọn được của hợp đồng + "Tạm dừng" (chữ cũ, dữ liệu cũ còn) + "Đã kết thúc".
+ * 11 chữ Status HĐ của dự án (CHECK space_project_contract_status_chk — prisma/sql/2026-12-29-ogs368-prj-quote-annex.sql): «Chuẩn bị»
+ * (OGS-368 — PRJ cấp theo báo giá + email) + 8 chữ chọn được của hợp đồng + "Tạm dừng" (chữ cũ, dữ liệu cũ còn) + "Đã kết thúc".
  */
-export const PROJECT_CONTRACT_STATUSES: readonly ProjectContractStatus[] = [...CONTRACT_STATUSES, "Tạm dừng", PROJECT_ENDED_STATUS];
+export const PROJECT_CONTRACT_STATUSES: readonly ProjectContractStatus[] = [PROJECT_PREPARING_STATUS, ...CONTRACT_STATUSES, "Tạm dừng", PROJECT_ENDED_STATUS];
 
 /** Mã dịch của Status HĐ dự án (common.finContractStatus.<mã>) — giá trị lạ → null (hiện nguyên chữ). */
 export function projectContractStatusCode(status: string | null): string | null {
   if (!status) return null;
   if (status === PROJECT_ENDED_STATUS) return "ENDED";
+  if (status === PROJECT_PREPARING_STATUS) return "PREPARING";
   return (CONTRACT_STATUS_CODE as Record<string, string>)[status] ?? null;
 }
 
-/** Status HĐ đóng được (OGS-212 spec mục 5; OGS-240 thêm "Đang nghiệm thu" — cùng nhóm "Đang thực hiện"; "Tạm dừng" = chữ cũ, giữ). */
-export const CLOSABLE_CONTRACT_STATUSES: readonly string[] = ["Đang thực hiện", "Đang nghiệm thu", "Tạm dừng", "Hoàn thành", "Đã thanh lý"];
+/**
+ * Status HĐ đóng được (OGS-212 spec mục 5; OGS-240 thêm "Đang nghiệm thu" — cùng nhóm "Đang thực hiện"; "Tạm dừng" = chữ cũ, giữ; OGS-368
+ * thêm "Chuẩn bị" — PRJ chưa chạy vẫn đóng được).
+ */
+export const CLOSABLE_CONTRACT_STATUSES: readonly string[] = [PROJECT_PREPARING_STATUS, "Đang thực hiện", "Đang nghiệm thu", "Tạm dừng", "Hoàn thành", "Đã thanh lý"];
 
 export const isProjectEnded = (status: string | null | undefined): boolean => status === PROJECT_ENDED_STATUS;
 
@@ -52,17 +59,12 @@ export class ProjectLifecycleError extends ActionError {
 export const PROJECT_LIFECYCLE_MSG = {
   notFound: "Không tìm thấy dự án",
   forbidden: "Bạn không có quyền đóng / gia hạn dự án — chỉ CEO và Finance",
-  notClient: "Chỉ dự án khách (PRJ cấp từ phụ lục / hợp đồng) mới đóng / gia hạn được",
+  notClient: "Chỉ dự án khách (PRJ có Khách) mới đóng / gia hạn được",
   alreadyEnded: "Dự án đã kết thúc",
   cannotClose: "Dự án đang ở Trạng thái HĐ “{status}” — không đóng được",
   endedNoBudget: "Dự án {project} đã kết thúc — không thêm ngân sách tháng mới",
-  annexRequired: "Chọn phụ lục hai bên ký để gia hạn",
-  annexNotFound: "Không tìm thấy phụ lục",
-  annexNotSigned: "Phụ lục chưa ở trạng thái Đã ký — không cấp PRJ",
-  annexNoSignedFile: "Phụ lục chưa có file hai bên ký — không cấp PRJ",
-  annexIssued: "Phụ lục đã cấp PRJ — chọn phụ lục khác",
-  annexOtherBrand: "Phụ lục khác Nhãn với PRJ cũ — chọn phụ lục cùng Nhãn",
-  annexOtherClient: "Phụ lục khác Khách với PRJ cũ — chọn phụ lục cùng Khách",
+  quoteOtherBrand: "Báo giá khác Nhãn với PRJ cũ — chọn báo giá cùng Nhãn",
+  quoteOtherClient: "Báo giá khác Khách với PRJ cũ — chọn báo giá cùng Khách",
   alreadyRenewed: "PRJ này đã được gia hạn sang PRJ khác — không gia hạn lần 2",
   serviceDuplicate: "Mỗi dịch vụ chỉ chọn 1 lần",
   serviceNotFound: "Dịch vụ không tồn tại — chọn lại",
@@ -104,33 +106,27 @@ export interface RenewPredecessorFacts {
   brandId: string | null;
 }
 
-export interface RenewAnnexFacts {
-  status: string;
-  signedFileUrl: string | null;
-  projectId: string | null;
+export interface RenewQuoteFacts {
   clientId: string;
   brandId: string;
 }
 
-/** Phụ lục dùng được để gia hạn PRJ cũ không (null = được). Dùng cả cho danh sách chọn ở form W20 và kiểm ở máy chủ. */
-export function renewAnnexProblem(predecessor: Pick<RenewPredecessorFacts, "customerId" | "brandId">, annex: RenewAnnexFacts): string | null {
-  if (annex.projectId || annex.status === "PROJECT_ISSUED") return PROJECT_LIFECYCLE_MSG.annexIssued;
-  if (annex.status !== "SIGNED") return PROJECT_LIFECYCLE_MSG.annexNotSigned;
-  if (!annex.signedFileUrl?.trim()) return PROJECT_LIFECYCLE_MSG.annexNoSignedFile;
-  if (predecessor.brandId && annex.brandId !== predecessor.brandId) return PROJECT_LIFECYCLE_MSG.annexOtherBrand;
-  if (predecessor.customerId && annex.clientId !== predecessor.customerId) return PROJECT_LIFECYCLE_MSG.annexOtherClient;
+/** Báo giá dùng được để gia hạn PRJ cũ không — chỉ phần cùng Nhãn / Khách (null = được). Báo giá CEO đã duyệt / phiên bản / đã cấp PRJ: project-issue-model.ts. */
+export function renewQuoteProblem(predecessor: Pick<RenewPredecessorFacts, "customerId" | "brandId">, quote: RenewQuoteFacts): string | null {
+  if (predecessor.brandId && quote.brandId !== predecessor.brandId) return PROJECT_LIFECYCLE_MSG.quoteOtherBrand;
+  if (predecessor.customerId && quote.clientId !== predecessor.customerId) return PROJECT_LIFECYCLE_MSG.quoteOtherClient;
   return null;
 }
 
-export type RenewDecision = { kind: "renew" } | { kind: "error"; message: string; status: number };
+export type RenewDecision = { kind: "renew" } | { kind: "error"; message: string; status: number; field?: ProjectIssueField };
 
-/** Gia hạn (spec mục 9): không phải dự án khách → 422; đã có PRJ kế nhiệm → 409; thiếu phụ lục → 422; phụ lục không hợp lệ → 422. */
-export function renewDecision(predecessor: RenewPredecessorFacts, annex: RenewAnnexFacts | null): RenewDecision {
+/** Gia hạn (spec mục 9): không phải dự án khách → 422; đã có PRJ kế nhiệm → 409; báo giá khác Nhãn / Khách → 422. */
+export function renewDecision(predecessor: RenewPredecessorFacts, quote: RenewQuoteFacts | null): RenewDecision {
   if (!predecessor.issuedFrom) return { kind: "error", message: PROJECT_LIFECYCLE_MSG.notClient, status: 422 };
   if (predecessor.successorId) return { kind: "error", message: PROJECT_LIFECYCLE_MSG.alreadyRenewed, status: 409 };
-  if (!annex) return { kind: "error", message: PROJECT_LIFECYCLE_MSG.annexRequired, status: 422 };
-  const problem = renewAnnexProblem(predecessor, annex);
-  return problem ? { kind: "error", message: problem, status: 422 } : { kind: "renew" };
+  if (!quote) return { kind: "renew" };
+  const problem = renewQuoteProblem(predecessor, quote);
+  return problem ? { kind: "error", message: problem, status: 422, field: "quote_id" } : { kind: "renew" };
 }
 
 export const RENEW_SERVICES_MAX = 30;
@@ -143,13 +139,16 @@ export interface RenewServiceInput {
 }
 
 export interface RenewInput {
-  annexId: string;
+  quoteId: string;
+  quoteVersion: number;
+  /** null = dùng link email đã ghi ở xác nhận báo giá (không có → 422). */
+  emailUrl: string | null;
   startDate: Ymd | null;
   endDate: Ymd | null;
   services: RenewServiceInput[];
 }
 
-export type Parsed<T> = { value: T } | { error: string };
+export type Parsed<T> = { value: T } | { error: string; field?: ProjectIssueField | null };
 
 function cleanId(raw: unknown): string | null | undefined {
   if (raw === undefined || raw === null || raw === "") return null;
@@ -164,14 +163,16 @@ function cleanYmd(raw: unknown): Ymd | null | undefined {
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== raw ? undefined : raw;
 }
 
-const RENEW_FIELDS = ["annex_id", "start_date", "end_date", "services"];
+const RENEW_FIELDS = ["quote_id", "quote_version", "email_url", "start_date", "end_date", "services"];
 
-/** POST /projects/<id>/renew { annex_id, start_date?, end_date?, services: [{ service_id, pic_user_id? }] } (snake_case như API khác). */
+/**
+ * POST /projects/<id>/renew { quote_id, quote_version, email_url, start_date?, end_date?, services: [{ service_id, pic_user_id? }] } (snake_case
+ * như API khác). Báo giá + link email kiểm như Tạo Project (parseQuoteEvidence).
+ */
 export function parseRenewBody(body: Record<string, unknown>): Parsed<RenewInput> {
   if (Object.keys(body).some((k) => !RENEW_FIELDS.includes(k))) return { error: PROJECT_LIFECYCLE_MSG.bodyInvalid };
-  const annexId = cleanId(body.annex_id);
-  if (annexId === undefined) return { error: PROJECT_LIFECYCLE_MSG.annexNotFound };
-  if (annexId === null) return { error: PROJECT_LIFECYCLE_MSG.annexRequired };
+  const evidence = parseQuoteEvidence(body);
+  if ("error" in evidence) return evidence;
   const startDate = cleanYmd(body.start_date);
   const endDate = cleanYmd(body.end_date);
   if (startDate === undefined || endDate === undefined) return { error: PROJECT_LIFECYCLE_MSG.dateInvalid };
@@ -194,7 +195,7 @@ export function parseRenewBody(body: Record<string, unknown>): Parsed<RenewInput
     if (picUserId === undefined) return { error: PROJECT_LIFECYCLE_MSG.picNotFound };
     services.push({ serviceId, picUserId });
   }
-  return { value: { annexId, startDate, endDate, services } };
+  return { value: { ...evidence.value, startDate, endDate, services } };
 }
 
 /** Danh mục dịch vụ chép sang PRJ mới: chỉ Dịch vụ + PIC (không chép Giá trị — spec mục 6). */
@@ -372,7 +373,7 @@ export function annexFileRows(src: AnnexFileSources): AnnexFileRow[] {
     const c = a.quote.confirmation;
     if (c?.evidenceUrl) rows.push({ key: "confirmation", kind: "customerConfirmation", name: `v${a.quote.version}`, url: c.evidenceUrl, date: c.confirmedDate });
   }
-  if (a?.signedFileUrl) rows.push({ key: "annex", kind: "signedAnnex", name: a.number, url: a.signedFileUrl, date: a.signedDate });
+  if (a?.signedFileUrl) rows.push({ key: "annex", kind: "signedAnnex", name: a.number || "—", url: a.signedFileUrl, date: a.signedDate });
   for (const c of src.contracts) {
     if (c.fileUrl) rows.push({ key: `contract-${c.id}`, kind: "contract", name: `${c.code} · ${c.title}`, url: c.fileUrl, date: c.date });
   }

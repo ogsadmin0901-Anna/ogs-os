@@ -45,7 +45,9 @@ const CUSTOMER_FIELDS = {
   industry: strOrNull("Ngành, đúng tên trong danh mục Ngành"),
   lead_source: strOrNull("Nguồn lead, đúng tên trong danh mục Nguồn lead"),
   partner: strOrNull("Đối tác giới thiệu, đúng tên trong danh mục Đối tác"),
-  profile_status: str("Trạng thái hồ sơ, đúng tên trong danh mục (vd Pitching, Active). Lên Active cần Pháp nhân ký HĐ + PIC + đầu mối chính (hoặc lý do chưa xác định đầu mối)"),
+  profile_status: str(
+    "Trạng thái hồ sơ, đúng tên trong danh mục (vd Pitching, Dealing contract, Active). Khách mới: chỉ CEO chọn tay được Pitching / Dealing contract / Active (người khác bị chặn kèm bước cần làm); khách cũ và Pending / Inactive ai sửa được khách cũng chọn được",
+  ),
   brand: strOrNull("Thương hiệu"),
   website: strOrNull("Website, bắt đầu bằng http:// hoặc https://"),
   province: strOrNull("Tỉnh / thành"),
@@ -117,9 +119,9 @@ export const CRM_TOOL_DEFS: readonly ToolDef[] = [
     name: "update_customer",
     title: "Sửa khách hàng",
     description:
-      `${WRITE_MARK} Sửa 1 khách theo mã CUS / id — chỉ gửi trường cần đổi (cần quyền sửa khách đó). Đổi profile_status sang Active ` +
-      "khi thiếu Pháp nhân ký HĐ / PIC / đầu mối chính (hoặc lý do chưa xác định đầu mối) → lỗi liệt kê trường thiếu, khách giữ nguyên. " +
-      "Có thể gửi kèm legal_entity / pic trong cùng lần sửa.",
+      `${WRITE_MARK} Sửa 1 khách theo mã CUS / id — chỉ gửi trường cần đổi (cần quyền sửa khách đó). Đổi profile_status theo luật trạng thái ` +
+      "khách: khách mới sang Pitching / Dealing contract / Active chỉ CEO (người khác → lỗi kèm bước cần làm: gửi báo giá CEO đã duyệt / nộp email " +
+      "khách đồng ý), khách giữ nguyên.",
     inputSchema: obj({ customer: CUSTOMER, space: SPACE, name: str("Tên hiển thị mới"), ...CUSTOMER_FIELDS }, ["customer"]),
     annotations: { ...WRITE, idempotentHint: true },
   },

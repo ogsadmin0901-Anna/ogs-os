@@ -3,9 +3,9 @@ import { CLIENT_STATUS_MSG, cancelReasonProblem, cleanCancelReason, type ClientS
 
 // OGS-357 — Kanban của tab Danh sách (?tab=list&view=kanban), thay bảng "Trạng thái hồ sơ" cũ của OGS-292. Cột = trạng thái khách hệ thống
 // (client-status-model.ts), lấy từ MỘT mảng cấu hình KANBAN_LANES — Anna chốt Q2 khác (vd thêm cột Đã hủy) thì chỉ sửa mảng này.
-// Kéo thả (CEO, Quản lý kinh doanh — can.dragKanban) đi theo luật có sẵn, không luật mới: mọi cặp trạng thái đều chuyển được; vào Đã hủy bắt
-// buộc lý do (cancelReasonProblem); vào Đang hoạt động máy chủ kiểm pháp nhân / PIC / đầu mối (setCustomerStatus) → báo đúng điều thiếu, thẻ
-// về cột cũ. THUẦN. Test: clients-status-board-model.test.ts.
+// Kéo thả (CEO, Quản lý kinh doanh — can.dragKanban): vào Đã hủy bắt buộc lý do (cancelReasonProblem); cột khác theo luật đổi trạng thái
+// OGS-394 (máy chủ kiểm ở setCustomerStatus — khách mới sang 3 cột đầu chỉ CEO) → lỗi thì báo đúng câu (kèm bước cần làm), thẻ về cột cũ.
+// THUẦN. Test: clients-status-board-model.test.ts.
 
 /** Cột Kanban theo thứ tự mockup: Đang chào hàng · Đang đàm phán HĐ · Đang hoạt động · Tạm hoãn · Đã kết thúc. Không có cột Đã hủy (Q2). */
 export const KANBAN_LANES: readonly ClientStatusValue[] = ["PITCHING", "NEGOTIATING", "ACTIVE", "PAUSED", "INACTIVE"];

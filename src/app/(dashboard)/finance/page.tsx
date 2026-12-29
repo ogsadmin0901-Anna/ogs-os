@@ -155,10 +155,10 @@ async function renderTab(
         return <ContractsTab rows={rows} options={opts} canManage={canManage} inFrame />;
       }
       if (loc.sub === "annexes") {
-        // OGS-177: ?task=<id việc Soạn phụ lục> mở sẵn hộp Tạo phụ lục, tự điền theo việc. Phụ lục có sẵn Client + Brand.
+        // OGS-368: phụ lục mới sinh cùng Project (không còn Tạo phụ lục riêng). Phụ lục có sẵn Client + Brand.
         const view = await annexListFor(session, filters.status);
         const annexes = view.annexes.filter((a) => scopeValueMatches(filters.client, a.client_id) && scopeValueMatches(filters.brand, a.brand_id));
-        return <AnnexesTab annexes={annexes} canCreate={view.can.create} prefillTaskId={params.task ?? null} inFrame />;
+        return <AnnexesTab annexes={annexes} inFrame />;
       }
       const [rows, opts] = await Promise.all([loadInvoiceRowsFor(filters), options()]);
       // ?new=1 (nút Nhập Thu) → form mở sẵn; key đổi theo ?new để bấm lại khi đang ở tab vẫn mở form.
