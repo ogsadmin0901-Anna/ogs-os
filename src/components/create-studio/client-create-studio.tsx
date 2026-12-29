@@ -19,7 +19,7 @@ import {
 } from "@/components/create-studio/studio-drawer";
 import { createClientFromStudio, getClientStudioForm } from "@/actions/clients-screen";
 import { actionErrorMessage } from "@/lib/action-error";
-import { customerHref } from "@/lib/search/global-search-model";
+import { clientsTabHref } from "@/lib/crm/clients-screen-model";
 import {
   CLIENT_STUDIO_MAX,
   CLIENT_STUDIO_SECTION,
@@ -115,7 +115,8 @@ function ClientStudioForm({ data, onClose }: { data: ClientStudioFormData; onClo
   const nameRef = useRef<HTMLInputElement>(null);
   const fieldRefs = useRef<Partial<Record<ClientStudioField, HTMLElement | null>>>({});
 
-  const hrefOf = (id: string) => customerHref(data.spaceId, id);
+  // Client 360 của khách (OGS-356: tab ?tab=client — không qua link hồ sơ cũ /customers/<id>).
+  const hrefOf = (id: string) => clientsTabHref(data.spaceId, "client", id);
   const dirty = isClientStudioDirty(draft, initial.current);
 
   const set = (field: ClientStudioField, value: string) => {

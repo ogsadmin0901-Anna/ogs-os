@@ -285,9 +285,9 @@ export function legacyProfileHref(spaceId: string, customerId: string, sp: Clien
 /** Màn Tạo khách hàng (W24). */
 export const clientsCreateHref = (spaceId: string) => `${clientsBase(spaceId)}/new`;
 
-/** OGS-367: tham số mở sẵn drawer Tạo khách hàng ở tab Danh sách (/customers/new chuyển về đây khi cờ createStudio.client bật). */
+/** OGS-367: tham số mở sẵn drawer Tạo khách hàng ở màn Khách hàng (/customers/new chuyển về đây khi cờ createStudio.client bật). */
 export const CLIENTS_CREATE_PARAM = "create";
-export const clientsCreateDrawerHref = (spaceId: string) => `${clientsBase(spaceId)}?${CLIENTS_CREATE_PARAM}=1`;
+export const clientsCreateDrawerHref = (spaceId: string) => `${clientsBase(spaceId)}?tab=list&${CLIENTS_CREATE_PARAM}=1`;
 
 /** Màn Tạo Nhãn hàng (W19) — có khách đang chọn thì ô Khách hàng cha chỉ đọc. */
 export function brandCreateHref(spaceId: string, customerId?: string | null): string {
