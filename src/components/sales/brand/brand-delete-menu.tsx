@@ -43,7 +43,7 @@ export function BrandDeleteMenu({
         onClose={() => setTarget(null)}
         onDeleted={() => {
           setTarget(null);
-          router.push(clientsTabHref(spaceId, "overview", customer.id));
+          router.push(clientsTabHref(spaceId, "client", customer.id));
           router.refresh();
         }}
         onChanged={() => router.refresh()}

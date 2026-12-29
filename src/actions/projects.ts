@@ -14,11 +14,13 @@ import {
   assertSpaceMemberUser,
   assertWorkItemAccess,
   getSpaceAccess,
+  isCeoCaller,
   isSystemAdmin,
   readableWorkItemWhere,
   type AuthzSession,
   type SpaceAccessInfo,
 } from "@/lib/authz";
+import { TRASH_HREF, trashAuditEntry } from "@/lib/trash/trash-model";
 import { isYmd, vnToday, type Ymd } from "@/lib/calendar-time";
 import { dateOnlyPatch, isDateOrderValid } from "@/lib/date-only";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
@@ -615,7 +617,7 @@ export async function getProjectDetail(input: { spaceId: string; id: string }): 
     canEdit,
     canChangeOwner: canChangeOwnerNow,
     canDelete: canDeleteProject(ctx),
-    canChangeCode: isSystemAdmin(session),
+    canChangeCode: isSystemAdmin(session) || isCeoCaller(session),
     members,
     assignees,
     planners,
@@ -1066,36 +1068,49 @@ async function epicSyncOps(
 }
 
 /**
- * Xoá dự án (chỉ tiêu + liên kết nhóm mất theo). Epic + việc giữ nguyên ở Backlog; việc PO đề xuất rời dự án theo luật chung
- * (releaseFromProject — không còn trang nào để duyệt / khôi phục, và không bot nào tự chạy việc chưa duyệt). Cùng 1 transaction.
+ * Xoá dự án — OGS-374: XOÁ MỀM cho mọi người đang có quyền xoá (ai được xoá giữ như cũ): ghi deletedAt + deletedById, giữ mã PRJ, chỉ tiêu,
+ * liên kết Epic, người tham gia… CHỈ ẩn dự án (và phần con của chính dự án): Epic + việc vẫn hiện, vẫn tính số liệu; chỗ chọn / nhóm / lọc
+ * theo dự án bỏ dự án đã xoá (src/lib/soft-delete-model.ts). CEO V6.3 khôi phục ở trang Đã xoá → việc thuộc lại dự án như cũ. Ghi 1 dòng
+ * audit_log "project.delete". Nhóm chat của dự án giữ nguyên; chụp lại tên dự án để kênh vẫn nằm trong nhóm mang tên dự án đó (OGS-37).
  */
 export async function deleteProject(input: { id: string }): Promise<void> {
   const session = await requireAuth();
   const { id } = parseInput(z.strictObject({ id: idSchema }), input);
   const ctx = await loadProject(session, id);
   if (!canDeleteProject(ctx)) throw new ActionError(ctx.access.canDeleteOwn ? NO_DELETE : "Bạn không có quyền xoá dự án này");
+  const [row, actor] = await Promise.all([
+    db.spaceProject.findUnique({ where: { id: ctx.project.id }, select: { name: true, projectCode: true } }),
+    db.user.findUnique({ where: { id: session.user.id }, select: { name: true } }),
+  ]);
   await db.$transaction(async (tx) => {
-    const links = await tx.spaceProjectEpic.findMany({ where: { projectId: ctx.project.id }, select: { workItemId: true } });
-    const epicIds = links.map((l) => l.workItemId);
-    if (epicIds.length > 0) await releaseFromProject(tx, { OR: [{ id: { in: epicIds } }, { parentId: { in: epicIds } }] }, session.user.id);
-    // Nhóm chat của dự án (EXC-1561) giữ nguyên cùng tin nhắn — FK ON DELETE SET NULL tự gỡ liên kết. OGS-37: chụp lại tên dự án để
-    // kênh vẫn nằm trong nhóm mang tên dự án đó ở 09 Chat (kind vẫn "project").
-    const doomed = await tx.spaceProject.findUnique({ where: { id: ctx.project.id }, select: { name: true } });
-    if (doomed) await tx.chatChannel.updateMany({ where: { projectId: ctx.project.id }, data: { projectName: doomed.name.slice(0, 160) } });
-    await tx.spaceProject.delete({ where: { id: ctx.project.id } });
+    const res = await tx.spaceProject.updateMany({ where: { id: ctx.project.id, deletedAt: null }, data: { deletedAt: new Date(), deletedById: session.user.id } });
+    if (res.count === 0) throw new ActionError(PROJECT_NOT_FOUND);
+    if (row) await tx.chatChannel.updateMany({ where: { projectId: ctx.project.id }, data: { projectName: row.name.slice(0, 160) } });
+    const entry = trashAuditEntry({
+      action: "project.delete",
+      actorId: session.user.id,
+      actorName: actor?.name ?? null,
+      id: ctx.project.id,
+      code: row?.projectCode ?? null,
+      title: row?.name ?? ctx.project.name,
+      spaceId: ctx.project.spaceId,
+    });
+    await tx.auditLog.create({ data: { ...entry, before: entry.before as Prisma.InputJsonValue, after: entry.after as Prisma.InputJsonValue } });
   });
   changed(ctx.project.spaceId, true);
   revalidatePath("/chat", "layout");
+  revalidatePath("/projects");
+  revalidatePath(TRASH_HREF);
 }
 
 /**
- * Đổi mã dự án (OGS-115) — CHỈ Admin hệ thống (kiểm ở dòng đầu; người khác gọi thẳng bị từ chối). Mã mới PRJ + 3 chữ số (cho phép
+ * Đổi mã dự án (OGS-115) — CHỈ Admin hệ thống và CEO V6.3 (OGS-374) (kiểm ở dòng đầu; người khác gọi thẳng bị từ chối). Mã mới PRJ + 3 chữ số (cho phép
  * PRJ000), không trùng dự án khác trong space; đổi mã + nâng bộ đếm PRJ (GREATEST, không lùi) + ghi nhật ký trong 1 transaction.
  * Liên kết (việc, nhóm việc, mục tiêu, lịch, chat) nối theo id dự án nên không đổi. Câu lỗi theo ngôn ngữ người dùng.
  */
 export async function changeProjectCode(input: { projectId: string; newCode: string }): Promise<{ code: string }> {
   const session = await requireAuth();
-  if (!isSystemAdmin(session)) throw new ActionError(await projectCodeErrorText({ reason: "forbidden" }));
+  if (!isSystemAdmin(session) && !isCeoCaller(session)) throw new ActionError(await projectCodeErrorText({ reason: "forbidden" }));
   const { projectId, newCode } = parseInput(z.strictObject({ projectId: idSchema, newCode: z.string().max(40) }), input);
   let result;
   try {
@@ -1126,6 +1141,14 @@ async function assertGroupRoom(projectId: string): Promise<void> {
 async function appendGroup(projectId: string, workItemId: string, client: Prisma.TransactionClient | typeof db = db): Promise<void> {
   const last = await client.spaceProjectEpic.aggregate({ where: { projectId }, _max: { sortOrder: true } });
   await client.spaceProjectEpic.create({ data: { workItemId, projectId, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
+}
+
+/**
+ * OGS-374: Epic còn liên kết với dự án ĐÃ XOÁ MỀM (liên kết ẩn theo dự án — nhìn như chưa thuộc dự án nào) → gỡ liên kết cũ trước khi gắn vào
+ * dự án khác (1 Epic chỉ thuộc 1 dự án — khoá duy nhất). Khôi phục dự án cũ sau đó thì Epic không còn trong dự án cũ.
+ */
+async function dropLinkToDeletedProject(client: Prisma.TransactionClient | typeof db, epicId: string): Promise<void> {
+  await client.spaceProjectEpic.deleteMany({ where: { workItemId: epicId, project: { deletedAt: { not: null } } } });
 }
 
 const isPrismaCode = (err: unknown, code: string): boolean => err instanceof Prisma.PrismaClientKnownRequestError && err.code === code;
@@ -1188,6 +1211,7 @@ export async function linkProjectEpic(input: { projectId: string; epicId: string
   if (existing) throw new ActionError(existing.projectId === project.id ? "Epic này đã có trong dự án" : "Epic này đã thuộc dự án khác");
   await assertGroupRoom(project.id);
   try {
+    await dropLinkToDeletedProject(db, epic.id);
     await appendGroup(project.id, epic.id);
   } catch (err) {
     if (isPrismaCode(err, "P2002")) throw new ActionError("Epic này đã thuộc dự án khác");
@@ -1265,7 +1289,10 @@ export async function setEpicProject(input: { epicId: string; projectId: string 
         await releaseFromProject(tx, { OR: [{ id: epic.id }, { parentId: epic.id }] }, session.user.id);
       }
       await dropChildTargetsOutside(tx, epic.id, to?.project.id ?? null);
-      if (to) await appendGroup(to.project.id, epic.id, tx);
+      if (to) {
+        await dropLinkToDeletedProject(tx, epic.id);
+        await appendGroup(to.project.id, epic.id, tx);
+      }
     });
   } catch (err) {
     if (isPrismaCode(err, "P2002")) throw new ActionError("Epic vừa được gắn vào dự án khác — tải lại trang rồi chọn lại");

@@ -13,6 +13,7 @@ import { type IntakeAction, type IntakeDecisionInfo, type WorkItemIntake } from 
 import { sendWorkItemBackToDiscovery } from "@/components/spaces/intake/work-item-intake-bar";
 import { useTranslations } from "next-intl";
 import type { Translate } from "@/i18n/translate";
+import { codeAndName } from "@/lib/trash/trash-model";
 
 /*
  * "•••" (More actions) kiểu Jira cho work item: Sao chép liên kết · Đưa về Discovery · ─── · Xoá (đỏ, cuối menu).
@@ -27,22 +28,16 @@ const VIEWPORT_GAP = 8;
 
 export type { WorkItemDeleteInfo };
 
+/** OGS-374: "Xoá <mã> <tên>?" (không có mã → tên trong ngoặc kép). */
 function deleteTitle(t: Translate, info: WorkItemDeleteInfo): string {
-  return t("xoa", { value: info.key ?? `"${info.title}"` });
+  return t("xoa", { value: codeAndName(info.key, info.title) });
 }
 
+/** OGS-374: xoá mềm — "Việc sẽ được ẩn, CEO có thể khôi phục." + số subtask ẩn theo + số việc con vẫn hiện (giữ liên kết). */
 function deleteDescription(t: Translate, info: WorkItemDeleteInfo): string {
-  const name = info.key ?? t("mucNay");
-  if (info.isEpic) {
-    const children = info.childCount > 0 ? `${info.childCount} work item con` : t("cacWorkItemConNeu");
-    const po = info.poChildCount > 0 ? ` ${t("leaveProjectNote")}` : "";
-    return t("epicSeBiXoaVinh", { name, children, po });
-  }
-  const subtasks = info.subtaskCount > 0
-    ? t("subtaskCuaNoCungBi", { subtaskCount: info.subtaskCount })
-    : t("subtaskCuaNoNeuCo");
-  const children = info.childCount > 0 ? t("workItemConKhongBi", { childCount: info.childCount }) : "";
-  return t("seBiXoaVinhVien", { name, subtasks, children });
+  const subtasks = info.subtaskCount > 0 ? t("subtasksHidden", { subtaskCount: info.subtaskCount }) : "";
+  const children = info.childCount > 0 ? t("childrenStay", { childCount: info.childCount }) : "";
+  return `${t("softDeleteNote")}${subtasks}${children}`;
 }
 
 /**

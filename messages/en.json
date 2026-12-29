@@ -790,7 +790,8 @@
       "hubMauQuyTrinh": "Templates & SOP",
       "hubDaoTaoThamKhao": "Training & Reference",
       "hubBanTinThiTruong": "Market Update",
-      "apMauViec": "Apply task template"
+      "apMauViec": "Apply task template",
+      "daXoa": "Deleted items"
     },
     "backButton": {
       "quayLai": "Back",
@@ -5777,7 +5778,7 @@
         "daXoaViec": "Deleted {title}",
         "chuaXoaDuoc": "Couldn't delete the task, please try again",
         "xoaViecHoi": "Delete {title}?",
-        "xoaViecMoTa": "The task will be deleted permanently and can't be restored. Its checklist is deleted too; child Stories / Tasks are kept and unlinked from it.",
+        "xoaViecMoTa": "The task will be hidden; the CEO can restore it. Its checklist items are hidden too; separate child tasks stay visible.",
         "xoaViecConMoTa": "The subtask will be deleted permanently and can't be restored.",
         "xoa": "Delete",
         "huy": "Cancel",
@@ -6258,7 +6259,8 @@
         "chuaGiao": "Unassigned",
         "quaHan": "Overdue",
         "moViec": "Open task {code}",
-        "soViecKhoi": "{shown} shown · {done} done",
+        "soViecKhoi": "{shown} shown",
+        "soViecKhoiXong": "{shown} shown · {done} done",
         "thuocViecCha": "in {title}",
         "chuaCoHan": "No deadline",
         "chuaGanNhan": "No brand",
@@ -7361,9 +7363,9 @@
         "viecXong": "/{taskTotal} tasks done",
         "theoTask": "· {pct}% by task",
         "daXongViecCuaDu": "{pct}% of the project's tasks done",
-        "xoaDuAn": "Delete project “{name}”?",
-        "chiTieuVaMucTieu": "The project's targets and goal will be deleted. Epics and tasks stay unchanged in Backlog and Timeline.{value}",
-        "xoaDuAn2": "Delete project",
+        "xoaDuAn": "Delete {name}?",
+        "chiTieuVaMucTieu": "The project will be hidden; the CEO can restore it. Its epics and tasks stay visible.",
+        "xoaDuAn2": "Delete",
         "huy": "Cancel",
         "dangXoa": "Deleting…",
         "goNguoiThamGia": "Remove participant",
@@ -8303,6 +8305,7 @@
           "hanThanhToan": "Payment term (days)",
           "clientStatus": {
             "PITCHING": "Pitching",
+            "NEGOTIATING": "Negotiating contract",
             "ACTIVE": "Active",
             "PAUSED": "Paused",
             "INACTIVE": "Inactive",
@@ -10911,12 +10914,6 @@
       "workItemActionsMenu": {
         "xoa": "Delete {value}?",
         "mucNay": "This item",
-        "cacWorkItemConNeu": "Child work items (if any)",
-        "epicSeBiXoaVinh": "Epic {name} will be deleted permanently along with its comments, attachments and history. {children} are NOT deleted — only removed from the epic.{po} This cannot be undone.",
-        "subtaskCuaNoCungBi": "Its {subtaskCount} subtasks are also deleted.",
-        "subtaskCuaNoNeuCo": "Its subtasks (if any) are also deleted.",
-        "workItemConKhongBi": " {childCount} child work items are not deleted — only unlinked.",
-        "seBiXoaVinhVien": "{name} will be deleted permanently along with its comments, attachments and history. {subtasks}{children} This cannot be undone.",
         "daXoa": "Deleted {value}",
         "khongXoaDuocVuiLong": "Couldn't delete, please try again",
         "xoa2": "Delete",
@@ -10930,7 +10927,9 @@
         "khongSaoChepDuocLien": "Couldn't copy the link",
         "saoChepLienKet": "Copy link",
         "thaoTacKhac": "More actions",
-        "leaveProjectNote": "Unapproved (or discarded) PO-suggested tasks become regular tasks and no longer await review. Tasks assigned to the Agent that haven't started will have their assignee cleared so the Agent doesn't run them — reassign them if you want them done."
+        "softDeleteNote": "The item will be hidden; the CEO can restore it.",
+        "subtasksHidden": " Its {subtaskCount} subtasks will be hidden too.",
+        "childrenStay": " {childCount} items under it stay visible and keep their link."
       },
       "workItemAgentGuide": {
         "vietChoAgentCachLam": "Tell the agent how to do this task: which repo to which repo, where to change things, where the data flows, what's easy to get wrong, how to check…",
@@ -13793,7 +13792,8 @@
       "congTy": {
         "system": "System",
         "roles": "Permissions by role",
-        "agents": "Agent Control"
+        "agents": "Agent Control",
+        "deleted": "Deleted items"
       }
     },
     "peopleHome": {
@@ -13936,16 +13936,42 @@
       }
     },
     "clients": {
-      "screen": {
+      "studio": {
+        "eyebrow": "CLIENT MANAGEMENT",
+        "tieuDe": "Clients",
+        "tieuDeNhan": "Studio",
+        "moTa": "The whole client lifecycle · One single source of data",
+        "phamVi": "CLIENT SCOPE",
+        "tatCaKhachHang": "All clients",
+        "toanBoKhachHang": "All clients",
+        "apDungMoiTab": "Applies to every tab",
+        "giuKhachKhiDoiTab": "The selected client stays when you switch tabs",
+        "boLoc": "Clear filter",
         "cacTab": "Clients tabs",
-        "tatCaKhachHang": "All clients ({n})",
-        "khachHang": "Client",
+        "cacTabDuoi": "Clients tabs (bottom bar)",
+        "cheDoXem": "View",
         "tab": {
           "list": "List",
-          "status": "Status",
-          "overview": "Overview",
-          "info": "Info & Contacts",
+          "client": "Client 360",
           "links": "Working link",
+          "work": "Work"
+        },
+        "action": {
+          "createClient": "＋ New client",
+          "addContact": "＋ Contact",
+          "addLink": "＋ Add link",
+          "createTask": "＋ New task"
+        },
+        "chonKhachTruoc": "Pick a specific client first",
+        "chonKhach": "Pick a client",
+        "chonKhachGoiY": "Pick a client in the Client scope box above to see Client 360.",
+        "veDanhSach": "Back to list",
+        "khongCoKhach": "There are no clients in your scope yet.",
+        "listView": {
+          "table": "List",
+          "kanban": "Kanban"
+        },
+        "workView": {
           "catalog": "Work catalog",
           "commerce": "Commercial operations"
         }
@@ -13996,9 +14022,9 @@
         "huy": "Cancel",
         "xuatFile": "Export file",
         "bangKhachHang": "Clients table",
-        "moNhanHangCua": "Open brand of {name}",
         "dangXemTatCa": "Viewing: all clients ({n})",
         "dangXemCuaToi": "Viewing: clients of {name} ({n})",
+        "dangXemKhach": "Viewing: {name}",
         "khongCoNutTaoXoa": ". No create or delete buttons.",
         "financeChiXem": "Finance views all clients and cannot create or edit CUS.",
         "thaoTac": "Actions",
@@ -14009,7 +14035,8 @@
         "thaoTacDaChon": "Actions for selected clients",
         "daChon": "{n} clients selected",
         "boChon": "Clear selection",
-        "xoaDaChon": "Delete {n} clients"
+        "xoaDaChon": "Delete {n} clients",
+        "moHoSoKhach": "Open client profile of {name}"
       },
       "statusBoard": {
         "khachHang": "Customers",
@@ -14292,7 +14319,8 @@
         "picLa": "PIC {name}",
         "khongCoViecPhuHop": "No matching tasks",
         "khongConViecCanLam": "Nothing left to do",
-        "khongConViecCanLamGoiY": "Done and cancelled tasks are hidden."
+        "khongConViecCanLamGoiY": "Done and cancelled tasks are hidden.",
+        "soViecTheoTrangThai": "{n} tasks · {status}"
       },
       "commerce": {
         "cacNguon": "Growth sources",
@@ -14407,6 +14435,73 @@
         "goiYNhieu": "The clients below are unchanged. Set them to Inactive if you no longer follow them.",
         "khongTimThay": "Client not found (it may have been deleted)",
         "thaoTacNhan": "Brand actions"
+      },
+      "c360": {
+        "phanDau": "Client key information",
+        "eyebrow": "CLIENT 360",
+        "pic": "PIC {name}",
+        "chuaCoPic": "No PIC yet",
+        "sua": "Edit",
+        "fact": {
+          "nhanHang": "Brands",
+          "duAn": "Projects",
+          "hopDongDaKy": "Signed contracts",
+          "workingLink": "Working links"
+        },
+        "hangTrangThai": "CRM status (view only)",
+        "stage": {
+          "pitching": "Pitching",
+          "negotiating": "Negotiating contract",
+          "active": "Active",
+          "paused": "On hold",
+          "ended": "Ended"
+        },
+        "taiChinh": "Client finance",
+        "taiChinhSub": "CEO / Finance",
+        "giaTriHd": "Contract value",
+        "tuHopDong": "From contracts",
+        "daThu": "Collected",
+        "phanTramGiaTriHd": "{n}% of contract value",
+        "conPhaiThu": "Outstanding",
+        "conPhaiThuGoiY": "Contract value minus collected",
+        "phanTramDaThu": "{n}% collected",
+        "tienDo": "Work progress",
+        "tienDoSub": "Same data as the Work tab",
+        "xemTatCa": "View all",
+        "phanTram": "{n}%",
+        "hoanThanh": "{done}/{total} tasks done",
+        "viecMo": "Open",
+        "choXuLy": "Pending",
+        "quaHan": "Overdue",
+        "status": {
+          "TODO": "To do",
+          "IN_PROGRESS": "In progress",
+          "BLOCKED": "Waiting",
+          "IN_REVIEW": "In review",
+          "DONE": "Done"
+        },
+        "moTrangThai": "{status}: {n} tasks — open the Work tab filtered by this status",
+        "chuaCoViec": "No tasks yet",
+        "quaNhieuViec": "This client has too many tasks — the numbers may miss older ones.",
+        "canChuY": "Needs attention",
+        "canChuYSub": "Overdue first, then P1, then by deadline",
+        "moCongViec": "Open work",
+        "khongCoViecCanChuY": "No open tasks",
+        "workingLinkDangDung": "Working links in use",
+        "demLink": "{active} Active · {closed} Closed",
+        "tatCaLink": "All links",
+        "chuaCoLink": "No links yet",
+        "active": "Active",
+        "nhanHangDuAn": "Brands & projects",
+        "taoNhan": "＋ New brand",
+        "chuaCoNhan": "No brands yet",
+        "nhanMetaKy": "{n} projects · Contract signed",
+        "nhanMetaChuaKy": "{n} projects · No signed contract",
+        "dauMoi": "Contacts",
+        "themDauMoi": "＋ Add",
+        "thongTinPhapLy": "Info & legal",
+        "moDeXem": "Open to view",
+        "thuGon": "Collapse"
       }
     },
     "workingLinks": {
@@ -14594,6 +14689,37 @@
       "locChoNguoiKhac": "Waiting on others",
       "locChoNguoiKhacHint": "Show only tasks waiting on someone else",
       "chipChoNguoiKhac": "Waiting on others"
+    },
+    "trash": {
+      "daXoa": "Deleted",
+      "moTaTrang": "Deleted tasks and projects are hidden from every list and report. Restore one to bring back its code, history, comments and files.",
+      "tab": {
+        "task": "Task",
+        "project": "Project"
+      },
+      "cot": {
+        "ma": "Code",
+        "ten": "Name",
+        "space": "Space",
+        "nguoiXoa": "Deleted by",
+        "lucXoa": "Deleted at"
+      },
+      "trong": "Nothing has been deleted yet",
+      "khongRo": "Unknown",
+      "chiHienMoiNhat": "Showing the 500 most recently deleted items only.",
+      "khoiPhuc": "Restore",
+      "khoiPhucTitle": "Restore {value}?",
+      "khoiPhucTaskMoTa": "The task comes back with its code, history, comments, files and subtasks as before.",
+      "khoiPhucProjectMoTa": "The project comes back; its epics and tasks belong to it again as before.",
+      "huy": "Cancel",
+      "dangKhoiPhuc": "Restoring…",
+      "daKhoiPhuc": "Restored {value}",
+      "khongKhoiPhucDuoc": "Couldn't restore, please try again",
+      "daXoaBoi": "Deleted by {name} at {at}",
+      "space": "Space: {name}",
+      "taskAnMoTa": "This task is hidden from every list and report. Its code, history, comments and files are kept.",
+      "projectAnMoTa": "This project is hidden. Its epics and tasks still show as usual.",
+      "veTrangDaXoa": "Open the Deleted page"
     }
   },
   "hooks": {
@@ -14942,7 +15068,8 @@
         "myTeam": "My team",
         "createClient": "Create client",
         "createBrand": "Create brand",
-        "applyTemplate": "Apply task template"
+        "applyTemplate": "Apply task template",
+        "deleted": "Deleted items"
       }
     },
     "menu": {
@@ -15122,7 +15249,7 @@
       "GOAL_LOAD_ERROR": "Couldn't load the weekly goal, try again",
       "NO_DIRECTION": "No weekly direction yet",
       "UPLOAD_FAILED_MESSAGE": "Couldn't upload the file",
-      "BULK_DELETE_CONFIRM_DESCRIPTION": "Child tasks in the checklist will also be deleted. This cannot be undone.",
+      "BULK_DELETE_CONFIRM_DESCRIPTION": "The tasks will be hidden; the CEO can restore them. Child tasks in the checklist are hidden too.",
       "RISK_FLAG_FIELD_LABEL": "Risk flag",
       "RISK_FLAG_OFF_LABEL": "Flag as at risk",
       "RISK_FLAG_ON_LABEL": "At risk",
@@ -15147,6 +15274,7 @@
     },
     "clientStatus": {
       "PITCHING": "Pitching",
+      "NEGOTIATING": "Negotiating contract",
       "ACTIVE": "Active",
       "PAUSED": "Paused",
       "INACTIVE": "Inactive",
@@ -17059,7 +17187,7 @@
     "thoiDiemKhongHopLe": "Invalid date and time",
     "chiCeoHoacAdminGanNhom": "Only the CEO or an Admin can assign a team to a customer",
     "nhomPhuTrachKhongTonTai": "This team doesn't exist or is no longer active — choose another team",
-    "trangThaiKhachKhongHopLe": "Invalid customer status — only PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED are accepted",
+    "trangThaiKhachKhongHopLe": "Invalid customer status — only PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED are accepted",
     "nhapLyDoHuyKhiChuyenKhach": "Enter a reason when moving the customer to Cancelled",
     "lyDoHuyToiDa": "Cancellation reason can be at most 500 characters",
     "lyDoHuyKhongHopLe": "Invalid cancellation reason",
@@ -17364,6 +17492,9 @@
     "kanbanViecConTrangThai": "Subtasks only have To do, In progress, Done",
     "myWorkOrderSapXepSai": "Invalid sort option",
     "myWorkOrderDanhSachSai": "Invalid task list",
-    "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first"
+    "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first",
+    "trashChiCeo": "Only the V6.3 CEO can view Deleted items and restore them",
+    "trashKhongCo": "This item is not in Deleted items",
+    "trashKhoiPhucChaTruoc": "Restore the parent task first"
   }
 }

@@ -19,6 +19,8 @@ import { db } from "@/lib/db";
 import { isClientsSpace, MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import { displayCode } from "@/lib/work-item-task-code";
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
+import { loadDeletedWorkItemNotice } from "@/lib/trash/trash-server";
+import { DeletedNoticeView } from "@/components/trash/deleted-notice";
 
 /**
  * OGS-235: nhóm Tài chính mở việc Finance mình tạo ở space HR & FIN mình không là thành viên (layout đã chỉ mở đúng trang này) — không đọc
@@ -62,7 +64,12 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
     ? await loadFinCreatorPage(spaceId, itemId, session)
     : await loadSpacePage(spaceId, itemId);
 
-  if (!item || (creatorOnly && item.spaceId !== spaceId)) return notFound();
+  if (!item) {
+    // OGS-374: việc đã xoá mềm — CEO V6.3 thấy dải "Đã xoá" + nút Khôi phục; người khác: không tìm thấy như cũ.
+    const deleted = await loadDeletedWorkItemNotice(session, itemId);
+    return deleted ? <DeletedNoticeView notice={deleted} /> : notFound();
+  }
+  if (creatorOnly && item.spaceId !== spaceId) return notFound();
   // Việc thuộc dự án người xem là PIC / người tạo / người tham gia → mở ô sửa như việc của mình (server vẫn kiểm — workItemDeniedReason).
   const projectEditor = (await myProjectItemIds(session.user.id, [{ id: item.id, parentId: item.parentId }])).has(item.id);
 

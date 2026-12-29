@@ -10,7 +10,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { actionErrorMessage } from "@/lib/action-error";
 import { formatRange } from "@/lib/projects/format";
 import { progressPct } from "@/lib/projects/model";
-import { isPlanItemHeld } from "@/lib/projects/plan-item";
 import { lockedProjectMemberIds } from "@/lib/projects/project-visibility";
 import type { ProjectDetail, ProjectPerson } from "@/lib/projects/types";
 import { cn } from "@/lib/utils";
@@ -18,6 +17,7 @@ import type { EditFocus } from "./project-edit-dialog";
 import { ProjectCheckInStatus } from "./project-status";
 import { ProjectCodeDialog } from "./project-code-dialog";
 import { useProjectAction } from "./use-project-action";
+import { codeAndName } from "@/lib/trash/trash-model";
 import { ProjectCodeTag } from "./project-prj-facts";
 import { CARD, DANGER_GHOST_BUTTON, FOCUS, GHOST_BUTTON, PersonAvatar, ProgressBar, projectsHref } from "./project-ui";
 import { useTranslations } from "next-intl";
@@ -26,7 +26,7 @@ import { useAppLocale } from "@/components/i18n/use-format";
 // Đầu trang dự án: quay lại danh sách, tên + viên trạng thái check-in kèm ngày check-in gần nhất (EXC-1401 — viên trạng thái plan của
 // Agent PO vẫn ở khối Plan), nhãn "Riêng tư" (EXC-1788), sản phẩm, thời gian, người phụ trách, Agent lên plan (nếu có), người tham gia,
 // tiến độ việc; Sửa / Xoá. Người sửa được dự án gỡ nhanh người tham gia bằng nút × (EXC-1829 — PIC / người tạo khoá như hộp Sửa).
-// "Đổi mã" (OGS-115): chỉ Admin hệ thống thấy (detail.canChangeCode) — mở hộp nhập mã + xác nhận, server kiểm lại.
+// "Đổi mã" (OGS-115): Admin hệ thống và CEO V6.3 (OGS-374) thấy (detail.canChangeCode) — mở hộp nhập mã + xác nhận, server kiểm lại.
 
 function MetaItem({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
@@ -52,7 +52,6 @@ export function ProjectHeader({
   onEdit: (focus: EditFocus) => void;
   clientLine?: ClientHeaderLine | null;
 }) {
-  const tlLibText = useTranslations("common.libText");
   const locale = useAppLocale();
   const tr = useTranslations("components.projects.projectHeader");
   const router = useRouter();
@@ -64,8 +63,6 @@ export function ProjectHeader({
   const lockedMembers = lockedProjectMemberIds(detail.owner?.id ?? null, detail.createdById);
   const range = formatRange(detail.startDate, detail.endDate, locale);
   const pct = progressPct(detail.taskDone, detail.taskTotal);
-  // Dự án còn Epic / việc PO đề xuất chưa duyệt (hoặc đã bỏ) → hộp xoá nói rõ chuyện gì xảy ra với chúng.
-  const hasPoItems = detail.groups.some((g) => isPlanItemHeld(g.planState) || g.tasks.some((t) => isPlanItemHeld(t.planState)));
 
   const remove = async () => {
     setDeleting(true);
@@ -246,8 +243,8 @@ export function ProjectHeader({
       <ConfirmDialog
         open={confirmDelete}
         variant="danger"
-        title={tr("xoaDuAn", { name: detail.name })}
-        description={tr("chiTieuVaMucTieu", { value: hasPoItems ? ` ${tlLibText("LEAVE_PROJECT_NOTE")}` : "" })}
+        title={tr("xoaDuAn", { name: codeAndName(detail.projectCode, detail.name) })}
+        description={tr("chiTieuVaMucTieu")}
         confirmLabel={tr("xoaDuAn2")}
         cancelLabel={tr("huy")}
         busy={deleting}

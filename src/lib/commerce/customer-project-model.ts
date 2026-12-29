@@ -40,3 +40,21 @@ export function projectAfterCustomerChange(map: CustomerProjectMap, nextCustomer
 export function isProjectMismatch(map: CustomerProjectMap, customerId: string | null | undefined, projectId: string | null | undefined): boolean {
   return !!customerId && !!projectId && !isProjectOfCustomer(map, customerId, projectId);
 }
+
+// ---------- OGS-356: PRJ của khách gộp 2 nguồn ----------
+
+/** 1 dòng nguồn PRJ của khách: liên kết khách–dự án (crm_customer_project) hoặc phụ lục (annexes.client_id → project_id). */
+export interface CustomerProjectSource {
+  customerId: string;
+  projectId: string | null | undefined;
+}
+
+/**
+ * Gộp PRJ của từng khách từ nhiều nguồn (spec OGS-356 mục 6): liên kết khách–dự án trước, rồi phụ lục; bỏ trùng, bỏ dòng chưa cấp PRJ,
+ * giữ thứ tự gặp đầu tiên. Khách không có dự án nào → không có khoá. Lớp DB: getCustomerProjects (customer-projects-server.ts).
+ */
+export function mergeCustomerProjects(...sources: readonly (readonly CustomerProjectSource[])[]): Record<string, string[]> {
+  const links: { customerId: string; projectId: string }[] = [];
+  for (const list of sources) for (const s of list) if (s.projectId) links.push({ customerId: s.customerId, projectId: s.projectId });
+  return buildCustomerProjectMap(links);
+}
