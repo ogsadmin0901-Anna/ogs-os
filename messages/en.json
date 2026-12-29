@@ -452,6 +452,10 @@
               "HR_FIN": {
                 "name": "HR & FIN",
                 "description": "Recurring HR and Finance work: timesheets, payroll, social insurance, taxes, reconciliation — with an approval flow."
+              },
+              "SIMPLE": {
+                "name": "Simple",
+                "description": "A lean task list — no sprints, no funnel, no separate approval flow."
               }
             }
           }
@@ -6268,7 +6272,8 @@
           "fin": "FIN",
           "client": "Client",
           "people": "People",
-          "os": "OS"
+          "os": "OS",
+          "general": "General"
         },
         "soViec": "{count, plural, one {# task} other {# tasks}}",
         "chipWorkload": "View: Workload"
@@ -15090,9 +15095,9 @@
           "FINANCE": "Finance",
           "PEOPLE": "People",
           "INTERNAL": "OS",
-          "OTHERS": "Others"
+          "GENERAL": "General"
         },
-        "othersGhiChu": "Others is for ad-hoc tasks that belong to no Client or specialist space. Client, Brand, Project and Service are not required.",
+        "generalGhiChu": "General is for ad-hoc tasks that belong to no Client or specialist space. Client, Brand, Project and Service are not required.",
         "client": "Client",
         "chonKhach": "Choose a client",
         "brand": "Brand",
@@ -16485,14 +16490,16 @@
       "CLIENTS": "Clients",
       "FINANCE": "Finance",
       "PEOPLE": "People",
-      "INTERNAL": "OS"
+      "INTERNAL": "OS",
+      "GENERAL": "General"
     },
     "workWorkspace": {
       "business": "OS",
       "ai_os": "OS",
       "client": "Clients",
       "finance_legal": "Finance",
-      "people": "People"
+      "people": "People",
+      "general": "General"
     },
     "brandChannel": {
       "SHOPEE": "Shopee",
@@ -17692,6 +17699,8 @@
     "chuaCoSpaceClients": "No Clients space where you can create tasks — ask an administrator to add you",
     "chuaCoSpaceHrFin": "No HR & FIN space where you can create tasks — ask an administrator to add you",
     "banChuaLaThanhVienSpace": "You aren't a member of any project space where you can create tasks — ask an administrator to add you",
+    "banChuaLaThanhVienGeneral": "You aren't a member of the General space — ask an administrator to add you",
+    "spaceDonGianKhongCoSprint": "Simple spaces have no sprints",
     "dichVuKhongTonTaiHoacNgung": "The service doesn't exist or is no longer used",
     "teamKhongTonTaiHoacNgung": "The team doesn't exist or is no longer active",
     "khongDoiDuocKhongGian": "The area of an existing task can't be changed",

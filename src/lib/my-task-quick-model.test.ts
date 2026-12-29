@@ -83,6 +83,16 @@ test("ô Không gian: Không gian được phép nhưng chưa có space → vẫ
   assert.deepEqual(options.map((o) => [o.value, o.spaceKey]), [["area:INTERNAL", "ai_os"], ["space:hr", "people"]]);
 });
 
+test("OGS-355: ô Không gian có General (sau Nhân sự) khi máy chủ đưa vào — khoá general", () => {
+  const options = quickSpaceOptions([
+    { area: "GENERAL", spaces: [{ id: "gen", name: "General", key: "GEN" }] },
+    { area: "INTERNAL", spaces: [{ id: "ogs", name: "OGS OS", key: "OGS" }] },
+  ]);
+  assert.deepEqual(options.map((o) => [o.value, o.area, o.spaceKey]), [["space:ogs", "INTERNAL", "ai_os"], ["space:gen", "GENERAL", "general"]]);
+  assert.equal(defaultQuickSpaceValue(options, { selectedKey: "general" }), "space:gen");
+  assert.deepEqual(quickSpaceOptions([{ area: "GENERAL", spaces: [] }]).map((o) => [o.value, o.spaceKey]), [["area:GENERAL", "general"]]);
+});
+
 test("ô Không gian: nhiều space Kinh doanh → hiện tên space", () => {
   const options = quickSpaceOptions([{ area: "INTERNAL", spaces: [{ id: "a", name: "A", key: "A" }, { id: "b", name: "B", key: "B" }, { id: "ogs", name: "AI", key: "OGS" }] }]);
   assert.deepEqual(options.map((o) => o.spaceName), [null, "A", "B"]);

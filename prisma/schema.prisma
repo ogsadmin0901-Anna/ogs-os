@@ -271,6 +271,9 @@ enum SpaceType {
   /// Mẫu "HR & FIN" (OGS-148): việc vận hành Nhân sự / Tài chính — luôn Riêng tư (chỉ Admin + thành viên), agent không bao giờ đọc.
   /// Luật: src/lib/hr-fin/hr-fin-model.ts. Không đổi được loại space sang / khỏi HR_FIN (trigger prisma/sql/2026-12-11-ogs148-hr-fin.sql).
   HR_FIN
+  /// Mẫu "Đơn giản" (OGS-355): chỉ danh sách / bảng việc — không sprint, không phễu, không luồng duyệt riêng. Space General (mã GEN) là loại
+  /// này; việc ở đây có Không gian GENERAL. Luật: src/lib/space-types.ts, src/lib/tasks/task-area-model.ts.
+  SIMPLE
 }
 
 /// Kỳ của việc HR & FIN (OGS-148). periodKey: MONTH "2026-12", QUARTER "2026-Q4", YEAR "2026".
@@ -4743,6 +4746,8 @@ enum WorkArea {
   FINANCE
   PEOPLE
   INTERNAL
+  /// OGS-355: việc chung chưa thuộc Khách hàng / Tài chính / Nhân sự / OS — lưu ở space General (mã GEN, loại SIMPLE).
+  GENERAL
 }
 
 /// Workspace của việc (OGS-171) — tự suy ra từ Không gian (business / ai_os chỉ khi Nội bộ).
@@ -4752,6 +4757,8 @@ enum WorkWorkspace {
   client
   finance_legal
   people
+  /// OGS-355: workspace của việc Không gian GENERAL.
+  general
 }
 
 /// Nhãn (brand) của khách (OGS-171) — chọn khi tạo việc Clients. Quản lý ở hồ sơ khách (thêm / đổi tên / ẩn). Ẩn = archivedAt.

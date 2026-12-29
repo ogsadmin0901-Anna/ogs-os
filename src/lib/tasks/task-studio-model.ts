@@ -14,11 +14,14 @@ import { TASK_APPROVAL_MSG } from "@/lib/task-approval-model";
 
 // ---------- Không gian ----------
 
-/** Chip "Others" (OGS-355). Máy chủ chưa có Không gian này → chip nằm sau cờ CREATE_STUDIO_TASK_OTHERS, chỉ hiện khi máy chủ cho. */
-export const OTHERS_AREA = "OTHERS" as const;
-export type StudioArea = WorkAreaValue | typeof OTHERS_AREA;
-/** Thứ tự 5 chip theo mockup: Khách hàng / Tài chính / Nhân sự / OS / Others. */
-export const STUDIO_AREA_ORDER: readonly StudioArea[] = ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", OTHERS_AREA];
+/**
+ * Chip "General" (OGS-355 — mockup cũ ghi "Others", Anna đổi tên 29/12): Không gian GENERAL, lưu ở space General (mã GEN). Nằm sau cờ
+ * CREATE_STUDIO_TASK_OTHERS (tên cờ giữ nguyên), chỉ hiện khi cờ bật — máy chủ cũng chỉ đưa General vào danh sách khi cờ bật.
+ */
+export const GENERAL_AREA = "GENERAL" as const satisfies WorkAreaValue;
+export type StudioArea = WorkAreaValue;
+/** Thứ tự 5 chip theo mockup: Khách hàng / Tài chính / Nhân sự / OS / General. */
+export const STUDIO_AREA_ORDER: readonly StudioArea[] = ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", GENERAL_AREA];
 
 export interface StudioAreaChoice {
   area: StudioArea;
@@ -27,14 +30,14 @@ export interface StudioAreaChoice {
 
 /**
  * Chip Không gian hiện trên form: chỉ Không gian người dùng được tạo việc (máy chủ đã lọc theo vai trò + nơi lưu — areasForActor), xếp
- * theo thứ tự mockup; Others chỉ khi cờ bật.
+ * theo thứ tự mockup; General chỉ khi cờ bật.
  */
 export function studioAreaChips<T extends { area: string }>(areas: readonly T[], othersOn: boolean): T[] {
   const rank = (a: string) => {
     const i = (STUDIO_AREA_ORDER as readonly string[]).indexOf(a);
     return i < 0 ? STUDIO_AREA_ORDER.length : i;
   };
-  return areas.filter((a) => a.area !== OTHERS_AREA || othersOn).sort((a, b) => rank(a.area) - rank(b.area));
+  return areas.filter((a) => a.area !== GENERAL_AREA || othersOn).sort((a, b) => rank(a.area) - rank(b.area));
 }
 
 // ---------- Giá trị chọn ----------
@@ -246,6 +249,8 @@ export function studioContextOfPlanKey(key: string | null | undefined): Pick<Tas
       return { area: "FINANCE" };
     case "people":
       return { area: "PEOPLE" };
+    case "general":
+      return { area: "GENERAL" };
     default:
       return { area: "INTERNAL" };
   }

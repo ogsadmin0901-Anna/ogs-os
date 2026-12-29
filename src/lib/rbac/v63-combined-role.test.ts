@@ -75,7 +75,7 @@ test("AC5: vai gộp qua mọi chỗ kiểm vai Finance và People (OT, Chấm c
   assert.equal(feedbackTabAllowed("admin", "finppl"), false);
   // Finance: Trang chủ Tài chính (API /api/v1/finance-home dùng cùng luật), Không gian việc Finance.
   assert.ok(canOpenFinanceHome({ isAdmin: false, isSystem: false, roleKeys: ["v63_finppl"], canViewFinance: true }));
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", "GENERAL"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["finance", "people"]);
 });
 
@@ -84,8 +84,8 @@ test("AC5: vai đơn vẫn bị chặn ở phần của vai kia như cũ", () =>
   assert.equal(canLockOtPeriod({ role: "fin", has: () => true }), false);
   assert.ok(!accountMenuItems("fin").includes("staff-accounts"));
   assert.equal(canOpenFinanceHome({ isAdmin: false, isSystem: false, roleKeys: ["v63_ppl"], canViewFinance: true }), false);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl"] }), ["PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL", "GENERAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl"] }), ["PEOPLE", "INTERNAL", "GENERAL"]);
 });
 
 // ---------- File SQL chạy tay (prisma/sql/manual) ----------
@@ -223,7 +223,7 @@ test("OGS-272 AC5: người còn mã cũ salesops (chưa chạy SQL) qua mọi c
   assert.equal(attendanceTabAllowed("my-ot", role), false);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["manager"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_salesops", "operation", "sale"] }), ["manager"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["CLIENTS", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_salesops"] }), ["CLIENTS", "INTERNAL", "GENERAL"]);
   assert.equal(canOpenFinanceHome({ isAdmin: false, isSystem: false, roleKeys: ["v63_salesops"], canViewFinance: true }), false);
   assert.deepEqual(accountMenuItems(role), accountMenuItems("mgr"));
   assert.equal(canOpenMyTeam(role), canOpenMyTeam("mgr"));

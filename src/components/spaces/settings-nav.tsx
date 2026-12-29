@@ -43,6 +43,13 @@ const NAV_BY_TYPE = (t: Translate): Record<string, { href: string; label: string
     { href: "/project-import", label: t("nhapDuAn"), adminOnly: true },
     { href: "/enterprise", label: t("enterprise") },
   ],
+  // OGS-355: space mẫu Đơn giản — chỉ phần chung, vai trò, loại việc, menu (không Nhập dự án / Enterprise / danh mục CRM).
+  SIMPLE: [
+    { href: "", label: t("general") },
+    { href: "/roles", label: t("vaiTroPhanQuyen") },
+    { href: "/work-types", label: t("workTypes") },
+    { href: "/menu", label: t("menu") },
+  ],
   // OGS-148: space HR & FIN — không có trường / bố cục / Enterprise; thêm "Mẫu việc định kỳ".
   HR_FIN: [
     { href: "", label: t("general") },

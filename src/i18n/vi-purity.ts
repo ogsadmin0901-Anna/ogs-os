@@ -67,6 +67,8 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Slack",
   "Arena Open",
   "Arena",
+  // Tên riêng space việc chung "General" (OGS-355 — Anna chốt 29/12: chip, bộ lọc, màn hình đều ghi General)
+  "General",
   // Tên phương pháp (loại không gian Scrum)
   "Scrum",
   // 2. Từ mượn quen dùng trong tiếng Việt công sở (spec OGS-234 mục 2). "tab", "menu", "video", "logo", "web": chính spec / Mockup
