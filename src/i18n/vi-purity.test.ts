@@ -102,6 +102,9 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // Cột bảng MAT (đối soát ngân hàng) của file FO: Doc Type, Amount matched, Line Status (OGS-202).
   { prefix: "components.finance.recon.cot.", words: ["doc", "type", "amount", "matched", "line", "status"] },
   { prefix: "components.finance.frame.lineStatus", words: ["line", "status"] },
+  // OGS-395: nút "Nhập từ Sheet" / "Xuất Excel (FO)" — chữ "Sheet" đúng nguyên văn spec, cột "(auto)" của file FO.
+  { prefix: "components.finance.bankSheet.", words: ["sheet", "auto"] },
+  { prefix: "common.permissionCatalog.global.finance_bank_sheet", words: ["sheet"] },
   // Tên 2 file nguồn của trang Hệ thống (OGS-206): "Financial Model", "Commercial".
   { prefix: "components.dataHub.import.source.", words: ["financial", "model", "commercial"] },
   // Cột file CSV số liệu quảng cáo khách tải lên (Commerce — OGS-81): date, spend, revenue, orders, orders_net.

@@ -57,8 +57,10 @@ test("CEO: không thêm quyền sửa nào ngoài roles.manage (giữ nguyên qu
   const accounts = ["users.create", "users.edit", "users.role", "users.reassign", "users.salary_grant"];
   // OGS-252: Xoá tài liệu Company Hub (chỉ CEO và People).
   const hubDelete = ["companyHub.delete"];
+  // OGS-395: Nhập từ Sheet / Xuất Excel FO ở tab Giao dịch NH + Đối soát (chỉ CEO và Finance) — không phải quyền sửa Finance chung.
+  const bankSheet = ["finance.bank.sheet"];
   const nonView = DEFAULT_ROLE_GRANTS.ceo.filter((k) => !k.endsWith(".view") && k !== "hr.salary" && k !== "work_items.view_all").sort();
-  assert.deepEqual(nonView, [...manageBefore, "roles.manage", ...accounts, ...hubDelete].sort());
+  assert.deepEqual(nonView, [...manageBefore, "roles.manage", ...accounts, ...hubDelete, ...bankSheet].sort());
   for (const k of ["finance.manage", "users.delete", "notifications.send", "products.edit"] as const) {
     assert.equal(can("ceo", k), false, k);
   }
