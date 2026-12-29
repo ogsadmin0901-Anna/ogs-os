@@ -20,6 +20,14 @@ export interface BlockMeetSnapshot {
   endAt: Date;
   /** Người mời vào sự kiện Google: chủ lịch + người tham gia, đã lọc người không thấy nội dung khối (time-blocks.ts). */
   inviteeIds: string[];
+  /** OGS-371: email khách mời bên ngoài của cuộc họp (không phải người dùng Ogs OS). */
+  guestEmails?: string[];
+  /** OGS-371: địa điểm / link họp. */
+  location?: string | null;
+  /** OGS-371: Meeting ID — đánh dấu sự kiện Google là bản của cuộc họp (Lịch Ogs OS không hiện trùng). */
+  meetingId?: string | null;
+  /** OGS-371: đường dẫn mở trên Ogs OS (mặc định /calendar?date=). */
+  qmsPath?: string;
 }
 
 export interface BlockMeetFields {
@@ -44,8 +52,10 @@ function toInput(snapshot: BlockMeetSnapshot, emails: Map<string, string | null>
     notes: snapshot.notes,
     startAt: snapshot.startAt,
     endAt: snapshot.endAt,
-    attendeeEmails: attendeeEmailList(snapshot.inviteeIds.map((id) => emails.get(id)), organizerEmail),
-    qmsUrl: base ? `${base}/calendar?date=${vnYmd(snapshot.startAt)}` : null,
+    attendeeEmails: attendeeEmailList([...snapshot.inviteeIds.map((id) => emails.get(id)), ...(snapshot.guestEmails ?? [])], organizerEmail),
+    qmsUrl: base ? `${base}${snapshot.qmsPath ?? `/calendar?date=${vnYmd(snapshot.startAt)}`}` : null,
+    location: snapshot.location ?? null,
+    meetingId: snapshot.meetingId ?? null,
   };
 }
 
@@ -96,13 +106,16 @@ export async function syncBlockMeet(
   link: { googleOwnerId: string; googleEventId: string },
   prev: BlockMeetSnapshot,
   next: BlockMeetSnapshot,
+  /** OGS-371: Thử lại đồng bộ — đẩy lại toàn bộ dù không thấy gì khác (lần trước có thể đã lỗi giữa chừng). */
+  opts: { force?: boolean } = {},
 ): Promise<"synced" | "skipped" | "gone"> {
   const [emails, organizerEmail] = await Promise.all([
     inviteEmails([...prev.inviteeIds, ...next.inviteeIds]),
     googleAccountEmail(link.googleOwnerId),
   ]);
   const nextInput = toInput(next, emails, organizerEmail);
-  const change = meetEventChange(toInput(prev, emails, organizerEmail), nextInput);
+  const diff = meetEventChange(toInput(prev, emails, organizerEmail), nextInput);
+  const change = opts.force ? { changed: true, notify: diff.notify } : diff;
   if (!change.changed) return "skipped";
   const token = await ownerToken(link.googleOwnerId);
   if (!token) return "skipped";

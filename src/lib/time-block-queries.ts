@@ -82,6 +82,8 @@ export const BLOCK_SELECT = {
   googleEventId: true,
   googleOwnerId: true,
   isLiveShift: true,
+  isMeeting: true,
+  meetingStatus: true,
   product: PRODUCT_REF,
   user: PERSON_AVATAR,
   createdBy: PERSON,
@@ -284,7 +286,9 @@ function toBlockItem(
 ): TimeBlockItem {
   const item = row.workItem;
   // Sự kiện gắn việc ở space người xem không vào được (xem lịch người khác) → cũng chỉ hiện "Bận".
-  const outsideSpace = spaces !== null && row.spaceId !== null && !spaces.has(row.spaceId);
+  // OGS-371: cuộc họp — người chủ trì / người được mời luôn thấy nội dung dù không ở space của cuộc họp (1 Meeting ID cho mọi người).
+  const participant = row.isMeeting && (row.userId === access.actorId || row.attendees.some((a) => a.user.id === access.actorId));
+  const outsideSpace = spaces !== null && row.spaceId !== null && !spaces.has(row.spaceId) && !participant;
   const hidden = outsideSpace || !isBlockVisible(row, visible);
   return {
     id: row.id,
@@ -312,10 +316,11 @@ function toBlockItem(
           }
         : null,
     subtask: row.subtask && !hidden ? toBlockSubtask(row.subtask) : null,
-    // Block "Bận" chỉ đọc: người xem không biết nội dung nên không được sửa / kéo / xoá.
-    canEdit: !hidden && canEditBlock(access, row),
+    // Block "Bận" chỉ đọc: người xem không biết nội dung nên không được sửa / kéo / xoá. Cuộc họp: sửa ở chi tiết cuộc họp (OGS-371).
+    canEdit: !hidden && !row.isMeeting && canEditBlock(access, row),
     meetUrl: hidden ? null : row.meetUrl,
     isLiveShift: row.isLiveShift,
+    meeting: row.isMeeting ? { status: row.meetingStatus ?? "SCHEDULED" } : null,
   };
 }
 

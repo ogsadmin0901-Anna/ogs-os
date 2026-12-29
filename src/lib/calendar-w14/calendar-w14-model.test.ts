@@ -10,6 +10,7 @@ import {
   GOOGLE_COLOR,
   assignPersonColors,
   dayDots,
+  entryClosed,
   entryColor,
   formatCalendarDay,
   formatCalendarMonth,
@@ -280,4 +281,16 @@ test("w14QuickCreateDates: tạo từ ô ngày W14 → Ngày làm + Hạn = ngà
   assert.equal(created.day, "2026-12-29");
   // Chỉ có Ngày làm (không Hạn) thì W14 không xếp được vào ô — lý do phải điền sẵn Hạn.
   assert.equal(taskEntry(task({ deadline: null })), null);
+});
+
+test("OGS-371: cuộc họp trên Lịch W14 — mục mang trạng thái họp, Đã hủy gạch ngang; sự kiện thường không đổi", () => {
+  const plain = osEventEntry(EVENT);
+  assert.equal("meetingStatus" in plain, false);
+  assert.equal(entryClosed(plain), false);
+  const meeting = osEventEntry({ ...EVENT, meeting: { status: "SCHEDULED" } });
+  assert.equal(meeting.meetingStatus, "SCHEDULED");
+  assert.equal(entryClosed(meeting), false);
+  // Cùng 1 Meeting ID → người chủ trì và người được mời đều lọc ra được theo PIC.
+  assert.deepEqual(meeting.personIds, [TRANG.id, ANNA.id]);
+  assert.equal(entryClosed(osEventEntry({ ...EVENT, meeting: { status: "CANCELLED" } })), true);
 });

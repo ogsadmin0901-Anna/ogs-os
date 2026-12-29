@@ -52,6 +52,7 @@ import {
   type BlockMeetSnapshot,
 } from "@/lib/google/time-block-sync";
 import { schedulePush } from "@/lib/google/os-push";
+import { MEETING_MSG } from "@/lib/meetings/meeting-model";
 
 // Calendar CÁ NHÂN (menu trái → /calendar; QMSDEV-1/7/12/13) — mỗi người 1 lịch dùng chung cho mọi space:
 // sự kiện của mình + sự kiện được mời tham gia + hạn chót việc giao cho mình. Sự kiện có màu và người tham gia.
@@ -427,6 +428,8 @@ async function loadEditableBlock(id: string): Promise<{ block: BlockRow; access:
   const access = await requireCalendarAccess();
   const block = await db.timeBlock.findUnique({ where: { id }, select: BLOCK_SELECT });
   if (!block) throw new ActionError("Sự kiện không tồn tại hoặc đã bị xoá");
+  // OGS-371: cuộc họp có luật riêng (người chủ trì, trạng thái, RSVP, Google) → chỉ sửa / hủy qua src/actions/meetings.ts.
+  if (block.isMeeting) throw new ActionError(MEETING_MSG.meetingEditElsewhere);
   if (!canEditBlock(access, block)) throw new ActionError("Bạn không có quyền sửa sự kiện này");
   if (!(await canSeeBlock(block, access.actorId))) {
     throw new ActionError("Sự kiện này gắn với công việc bạn không có quyền xem nên không sửa được");
