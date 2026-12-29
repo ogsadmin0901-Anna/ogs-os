@@ -276,8 +276,8 @@ test("dòng khớp OS (cũ): chỉ cập nhật được Ghi chú; đổi số �
   assert.ok(note.updates.has("06A:MAT-0001"));
 });
 
-test("bảng B: tháng sai / lặp → lỗi; tháng mới rơi vào kỳ đã chốt → lỗi", () => {
-  const b = [{ Tháng: "2026-02" }, { Tháng: "Tổng" }, { Tháng: "03/2026" }, { Tháng: "2026-03", "Opening (sao kê)": "abc" }];
+test("bảng B: tháng sai / lặp → lỗi; tháng mới có số sao kê rơi vào kỳ đã chốt → lỗi", () => {
+  const b = [{ Tháng: "2026-02", "Closing (sao kê)": "1000" }, { Tháng: "Tổng" }, { Tháng: "03/2026" }, { Tháng: "2026-03", "Opening (sao kê)": "abc" }];
   const plan = planFoImport(fileOf(sheet05Table(FILE_05), sheet06Table(FILE_06A, b)), lookups({ ...OS, locked: ["2026-02"] }));
   assert.deepEqual(
     plan.errors.map((e) => [e.key, e.issues.map((i) => i.code)]),
@@ -288,6 +288,28 @@ test("bảng B: tháng sai / lặp → lỗi; tháng mới rơi vào kỳ đã c
       ["2026-03", ["duplicateMonthInFile", "badMoney"]],
     ],
   );
+});
+
+test("bảng B: dòng chỉ có Tháng, 4 ô sao kê trống, OS chưa có sao kê → bỏ qua (không tạo, không lỗi) kể cả tháng đã chốt", () => {
+  const b = [FILE_06B[0], { Tháng: "2026-02" }, { Tháng: "2026-03" }];
+  const plan = planFoImport(fileOf(sheet05Table(FILE_05), sheet06Table(FILE_06A, b)), lookups({ ...OS, locked: ["2026-02"] }));
+  assert.equal(foHasErrors(plan), false, JSON.stringify(plan.errors));
+  assert.deepEqual(plan.counts["06B"], { new: 0, dup: 3, error: 0 });
+  assert.deepEqual(plan.creates.months, []);
+  assert.deepEqual(plan.diffs, []);
+});
+
+test("sheet 05 trùng giao dịch OS theo Key nhưng khác mã → bảng A trỏ mã FO được đổi sang mã OS, không báo chưa có", () => {
+  const t05 = sheet05Table(FILE_05.map((r, i) => (i === 0 ? { ...r, Bank_Txn_ID: "FO-0001" } : r)));
+  const a = [{ ...FILE_06A[0], Match_ID: "MAT-0200", Bank_Txn_ID: "FO-0001", "Amount matched": "5000" }];
+  const plan = planFoImport(fileOf(t05, sheet06Table(a, FILE_06B)), lookups(OS));
+  assert.equal(foHasErrors(plan), false, JSON.stringify(plan.errors));
+  assert.equal(plan.counts["05"].dup, 2);
+  assert.equal(plan.creates.matches.length, 1);
+  assert.equal(plan.creates.matches[0].bankCode, "BNK-2026-0001");
+  // Dòng bảng A đã có, file ghi mã FO của cùng giao dịch → không tính là lệch.
+  const same = planFoImport(fileOf(t05, sheet06Table([{ ...FILE_06A[0], Bank_Txn_ID: "FO-0001" }], FILE_06B)), lookups(OS));
+  assert.deepEqual(same.diffs, []);
 });
 
 test("Bank_Txn_ID / Match_ID lặp trong file → lỗi", () => {
@@ -321,4 +343,27 @@ test("khớp 2 chiều: file Xuất Excel (FO) đọc lại bằng Nhập từ S
     [fresh.counts["05"].new, fresh.counts["06A"].new, fresh.counts["06B"].new],
     [2, 1, 1],
   );
+});
+
+test("khớp 2 chiều: tháng có giao dịch, chưa nhập sao kê, đã chốt → nhập lại file xuất không lỗi, không thêm dòng", async () => {
+  const os: OsState = {
+    ...OS,
+    banks: [...OS.banks, src({ id: "b3", code: "BNK-2026-0003", date: "2026-02-03", reference: "FT003", direction: "IN", amount: 200_000 })],
+    locked: ["2026-01", "2026-02"],
+  };
+  const v = view(os);
+  assert.ok(v.months.some((m) => m.month === "2026-02" && !m.hasStatement));
+  const buf = await foExportWorkbook({ month: null, bank: v.bank, matches: v.matches.map((m) => m.record), months: v.months.map((m) => m.record) }, "Ogs OS · Toàn bộ");
+  // Chỉ đọc sheet 05 / 06 (nguồn file FO).
+  const sheets = readXlsx(Buffer.from(buf), (n) => /^0[56]/.test(n));
+  assert.deepEqual([...sheets.keys()], ["05 Bank Transactions", "06 Bank Reconciliation"]);
+  const s05 = locateFoSheet05(sheets);
+  const s06 = locateSheet06(sheets);
+  assert.ok(s05.ok && s06.ok);
+  assert.ok(s06.b.some((r) => r.cells["Tháng"] === "2026-02"));
+  const plan = planFoImport({ sheet05: s05.rows, sheet06A: s06.a, sheet06B: s06.b }, lookups(os));
+  assert.equal(foHasErrors(plan), false, JSON.stringify(plan.errors));
+  assert.deepEqual(plan.counts, { "05": { new: 0, dup: 3, error: 0 }, "06A": { new: 0, dup: 1, error: 0 }, "06B": { new: 0, dup: 2, error: 0 } });
+  assert.deepEqual(plan.diffs, []);
+  assert.deepEqual(plan.creates, { bank: [], matches: [], months: [] });
 });

@@ -177,8 +177,17 @@ function lockedOf(months: readonly (string | null)[], locked: ReadonlySet<string
 
 // ---------- Sheet 05 ----------
 
-function planBank(rows: readonly Sheet05FileRow[], lk: FoLookups, out: FoPlan): void {
+/**
+ * Trả về bảng đổi mã: Bank_Txn_ID của FO → Bank_Txn_ID của OS, cho dòng sheet 05 trùng giao dịch OS theo Key nhưng khác mã (OS đã nhập
+ * sao kê, tự cấp mã) — để Bảng A trỏ tới mã FO đó vẫn khớp đúng giao dịch OS.
+ */
+function planBank(rows: readonly Sheet05FileRow[], lk: FoLookups, out: FoPlan): Map<string, string> {
   const plan = planSheet05Import(rows, lk.sheet05);
+  const alias = new Map<string, string>();
+  for (const r of plan.rows) {
+    const fo = codeKey(r.bankTxnId);
+    if (r.label === "DUP" && r.dup?.by === "key" && fo && fo !== codeKey(r.dup.code)) alias.set(fo, r.dup.code);
+  }
   out.creates.bank = plan.creates;
   out.counts["05"] = { new: plan.counts.NEW, dup: plan.counts.DUP, error: plan.counts.ERROR };
   for (const r of plan.rows) {
@@ -191,6 +200,7 @@ function planBank(rows: readonly Sheet05FileRow[], lk: FoLookups, out: FoPlan): 
     out.diffs.push({ id, table: "05", key: u.code, line: u.line, diffs: u.diffs, blocked });
     if (!blocked) out.updates.set(id, { table: "05", code: u.code, osDate: u.osDate, patch: u.patch });
   }
+  return alias;
 }
 
 // ---------- Sheet 06 bảng A ----------
@@ -203,7 +213,13 @@ const SOURCE_MAX = 20;
 const textOf = (v: string | undefined) => (v ?? "").trim();
 const orNull = (v: string) => (v ? v : null);
 
-function planMatches(rows: readonly Sheet06FileRow<Sheet06AColumn>[], lk: FoLookups, newBanks: ReadonlyMap<string, string>, out: FoPlan): void {
+function planMatches(
+  rows: readonly Sheet06FileRow<Sheet06AColumn>[],
+  lk: FoLookups,
+  newBanks: ReadonlyMap<string, string>,
+  bankAlias: ReadonlyMap<string, string>,
+  out: FoPlan,
+): void {
   const idCount = new Map<string, number>();
   for (const r of rows) {
     const k = codeKey(r.cells.Match_ID ?? "");
@@ -214,7 +230,9 @@ function planMatches(rows: readonly Sheet06FileRow<Sheet06AColumn>[], lk: FoLook
     const c = r.cells;
     const id = textOf(c.Match_ID);
     const key = codeKey(id);
-    const bankCode = textOf(c.Bank_Txn_ID);
+    const fileBankCode = textOf(c.Bank_Txn_ID);
+    // Mã FO khác mã OS của cùng giao dịch (trùng theo Key) → dùng mã OS.
+    const bankCode = (fileBankCode && !lk.bankDates.has(codeKey(fileBankCode)) && bankAlias.get(codeKey(fileBankCode))) || fileBankCode;
     const docTypeRaw = textOf(c["Doc Type"]).toUpperCase();
     const docCode = textOf(c.Doc_ID);
     const note = textOf(c["Ghi chú"]);
@@ -305,6 +323,12 @@ function planMonths(rows: readonly Sheet06FileRow<Sheet06BColumn>[], lk: FoLooku
       else values[field] = p.value;
     }
     const existing = month ? lk.statements.get(month) : undefined;
+    // Chưa có số sao kê trên OS và 4 ô sao kê của dòng đều trống (vd file "Xuất Excel" có dòng Tháng cho tháng có giao dịch mà chưa nhập
+    // sao kê) → không có gì để ghi: tính là đã có, không tạo, không báo lỗi tháng đã chốt.
+    if (!existing && month && issues.length === 0 && Object.values(values).every((v) => v === null)) {
+      counts.dup++;
+      return;
+    }
     if (!existing && month && issues.length === 0 && lk.lockedMonths.has(month)) issues.push({ code: "periodLocked", col: "Tháng", value: month });
     if (issues.length > 0 || !month) {
       counts.error++;
@@ -346,9 +370,9 @@ export function planFoImport(file: FoFile, lk: FoLookups): FoPlan {
     creates: { bank: [], matches: [], months: [] },
     updates: new Map(),
   };
-  planBank(file.sheet05, lk, out);
+  const bankAlias = planBank(file.sheet05, lk, out);
   const newBanks = new Map(out.creates.bank.filter((b) => b.code).map((b) => [codeKey(b.code!), b.date]));
-  planMatches(file.sheet06A, lk, newBanks, out);
+  planMatches(file.sheet06A, lk, newBanks, bankAlias, out);
   planMonths(file.sheet06B, lk, out);
   return out;
 }

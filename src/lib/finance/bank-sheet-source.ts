@@ -1,4 +1,5 @@
 import "server-only";
+import { headerKey } from "@/lib/finance/invoice-sheet03-model";
 import { readXlsx, type Table } from "@/lib/import/table-reader";
 
 // OGS-395 — NGUỒN file FO cho "Nhập từ Sheet" (tab Giao dịch NH + tab Đối soát). Lần này: file .xlsx người dùng tải từ FO
@@ -18,6 +19,9 @@ export interface FoWorkbook {
   sheets: Map<string, Table>;
 }
 
+/** Chỉ đọc sheet 05 / 06 (file FO thật có nhiều sheet lớn) — cùng cách nhận tên như locateFoSheet05 / locateSheet06. */
+const isFoBankSheet = (name: string) => /^(05|06)/.test(headerKey(name));
+
 /** Nguồn "file tải lên": ô `file` của FormData, chỉ nhận .xlsx. */
 export async function foWorkbookFromUpload(formData: FormData): Promise<{ ok: true; book: FoWorkbook } | { ok: false; error: FoSourceError }> {
   const file = formData.get("file");
@@ -26,7 +30,7 @@ export async function foWorkbookFromUpload(formData: FormData): Promise<{ ok: tr
   if (!/\.xlsx$/i.test(file.name)) return { ok: false, error: "notXlsx" };
   const bytes = Buffer.from(await file.arrayBuffer());
   try {
-    return { ok: true, book: { name: file.name.slice(0, 255), bytes, sheets: readXlsx(bytes) } };
+    return { ok: true, book: { name: file.name.slice(0, 255), bytes, sheets: readXlsx(bytes, isFoBankSheet) } };
   } catch {
     return { ok: false, error: "badFile" };
   }

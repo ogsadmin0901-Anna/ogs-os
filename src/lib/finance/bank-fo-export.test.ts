@@ -129,7 +129,7 @@ test("sheet 06: bảng A (auto) là công thức trừ cột lấy từ sheet 03
   const b = sheet06BCells(d.months[0], 5);
   const formulaB = SHEET06B_COLUMNS.filter((_, i) => formulaOf(b[i]) !== null);
   assert.deepEqual(formulaB, ["Tiền vào (sheet 05)", "Tiền ra (sheet 05)", "Phí + VAT (sheet 05)", "Closing tính lại", "Chênh lệch"]);
-  assert.match(formulaOf(b[5])!, /^SUMIFS\('05 Bank Transactions'!\$J:\$J,'05 Bank Transactions'!\$C:\$C,">="&DATE\(LEFT\(Q5,4\),RIGHT\(Q5,2\),1\)/);
+  assert.match(formulaOf(b[5])!, /^SUMIFS\('05 Bank Transactions'!\$J:\$J,'05 Bank Transactions'!\$C:\$C,">="&IF\(ISNUMBER\(Q5\),DATE\(YEAR\(Q5\),MONTH\(Q5\),1\),DATE\(LEFT\(Q5,4\),RIGHT\(Q5,2\),1\)\)/);
   assert.equal(formulaOf(b[8]), 'IF(R5="","",R5+V5-W5-X5)');
   assert.equal(formulaOf(b[9]), 'IF(OR(U5="",Y5=""),"",U5-Y5)');
   // Công thức chỉ tham chiếu 2 sheet của file (không sheet 03 / 04).

@@ -128,7 +128,7 @@ export function sheet06ACells(r: Sheet06ARecord, n: number): FoCell[] {
   });
 }
 
-/** 10 ô bảng B ở hàng `n` (Q–Z). Tiền vào / ra / phí cộng sheet 05 theo Transaction Date trong tháng (Tháng dạng "YYYY-MM"). */
+/** 10 ô bảng B ở hàng `n` (Q–Z). Tiền vào / ra / phí cộng sheet 05 theo Transaction Date trong tháng (Tháng dạng "YYYY-MM" hoặc ngày). */
 export function sheet06BCells(r: Sheet06BRecord, n: number): FoCell[] {
   const Q = `${c06B("Tháng")}${n}`;
   const R = `${c06B("Opening (sao kê)")}${n}`;
@@ -138,8 +138,10 @@ export function sheet06BCells(r: Sheet06BRecord, n: number): FoCell[] {
   const X = `${c06B("Phí + VAT (sheet 05)")}${n}`;
   const Y = `${c06B("Closing tính lại")}${n}`;
   const dateCol = `${S05}!$${c05("Transaction Date")}:$${c05("Transaction Date")}`;
-  const from = `DATE(LEFT(${Q},4),RIGHT(${Q},2),1)`;
-  const to = `DATE(LEFT(${Q},4),RIGHT(${Q},2)+1,1)`;
+  // Ô Tháng là chữ "YYYY-MM" (file xuất) hoặc ngày (Excel / Google Sheets tự đổi khi dán) — đều ra ngày đầu tháng.
+  const monthStart = (plus: string) => `IF(ISNUMBER(${Q}),DATE(YEAR(${Q}),MONTH(${Q})${plus},1),DATE(LEFT(${Q},4),RIGHT(${Q},2)${plus},1))`;
+  const from = monthStart("");
+  const to = monthStart("+1");
   const sumOf = (col: Sheet05Column) => `SUMIFS(${S05}!$${c05(col)}:$${c05(col)},${dateCol},">="&${from},${dateCol},"<"&${to})`;
   const formulas: Partial<Record<Sheet06BColumn, string>> = {
     "Tiền vào (sheet 05)": sumOf("Money In"),
