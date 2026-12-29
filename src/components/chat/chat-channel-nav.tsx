@@ -1,12 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MessageCirclePlus, Plus, Search, Users, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { MessageCirclePlus, MoreHorizontal, Plus, Search, Trash2, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { createDM, getOnlineUsers } from "@/actions/chat";
-import { useChatUnreadCounts } from "@/components/chat/realtime-chat-provider";
+import { toast } from "sonner";
+import { createDM, getOnlineUsers, hideConversation } from "@/actions/chat";
+import { useChatUnreadCounts, useNoteChannelRead } from "@/components/chat/realtime-chat-provider";
+import { ChatSwipeRow } from "@/components/chat/chat-row-swipe";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { actionErrorMessage } from "@/lib/action-error";
 import { CreateChannelDialog } from "@/components/chat/create-channel-dialog";
 import { CreateDmDialog } from "@/components/chat/create-dm-dialog";
 import { getAvatarColor } from "@/components/chat/chat-format";
@@ -23,6 +28,7 @@ import {
   filterChatList,
   formatListTime,
   humanPeople,
+  laterHiddenAt,
   peopleToStart,
   toChatListPerson,
   type ChatListItem,
@@ -37,6 +43,9 @@ import {
 //   - Ẩn kênh của dự án đã xoá và tin nhắn riêng với bot; không còn nhãn vai. Luật: lib/chat/chat-list-model.ts.
 //   - Tin cuối: server nạp lúc dựng trang (lib/chat/chat-last-messages) + cập nhật realtime (new_message / edit_message / delete_message).
 //   - Số chưa đọc realtime, chấm online (poll ~15s) giữ như cũ. Mobile: /chat chỉ hiện danh sách, vào 1 kênh thì danh sách ẩn.
+//   - OGS-393 "Xoá" hội thoại = ẩn với chính mình (actions/chat hideConversation): điện thoại vuốt trái dòng (chat-row-swipe.tsx),
+//     máy tính chuột phải hoặc nút ⋯ trên dòng → hộp xác nhận. Ẩn ngay ở trình duyệt (localHidden) rồi nạp lại; có tin mới hơn mốc
+//     ẩn thì hội thoại tự hiện lại (luật: chat-list-model isHiddenByUser). Đang mở đúng hội thoại đó → về /chat.
 
 export interface ChatNavChannel {
   id: string;
@@ -50,6 +59,8 @@ export interface ChatNavChannel {
   /** Dự án đang gắn — chỉ có khi người xem xem được dự án. */
   project?: { id: string; name: string; spaceId: string } | null;
   updatedAt?: string | Date | null;
+  /** OGS-393 — lúc người xem ẩn hội thoại (trống = không ẩn). */
+  hiddenAt?: string | Date | null;
   members: { user: { id: string; name: string; avatarUrl?: string | null; role?: string | null } }[];
 }
 
@@ -160,15 +171,22 @@ export function ChatChannelNav({
   );
   useRealtimeEvents(onEvent);
 
+  // OGS-393: hội thoại vừa ẩn ở tab này (id → mốc ẩn ISO) — ẩn ngay, không chờ router.refresh. Gộp với mốc ẩn của server (lấy mốc mới hơn).
+  const [localHidden, setLocalHidden] = useState<Record<string, string>>({});
+  const listChannels = useMemo(
+    () => channels.map((c) => (localHidden[c.id] ? { ...c, hiddenAt: laterHiddenAt(c.hiddenAt, localHidden[c.id]) } : c)),
+    [channels, localHidden],
+  );
+
   const activeId = pathname.match(/^\/chat\/([^/?#]+)/)?.[1] ?? null;
   const items = useMemo(
-    () => buildChatList(channels, lastMessages, currentUserId, { activeId, unread: unreadCounts }),
-    [channels, lastMessages, currentUserId, activeId, unreadCounts],
+    () => buildChatList(listChannels, lastMessages, currentUserId, { activeId, unread: unreadCounts }),
+    [listChannels, lastMessages, currentUserId, activeId, unreadCounts],
   );
   const visibleItems = useMemo(() => filterChatList(items, tab, query), [items, tab, query]);
   const starters = useMemo(
-    () => (tab === "channels" ? [] : peopleToStart(onlineUsers, channels, currentUserId, query)),
-    [tab, onlineUsers, channels, currentUserId, query],
+    () => (tab === "channels" ? [] : peopleToStart(onlineUsers, listChannels, currentUserId, query, lastMessages)),
+    [tab, onlineUsers, listChannels, currentUserId, query, lastMessages],
   );
   const dmPeople = useMemo(() => humanPeople(onlineUsers, currentUserId), [onlineUsers, currentUserId]);
   const onlineById = useMemo(() => new Map(onlineUsers.map((u) => [u.id, u.online])), [onlineUsers]);
@@ -191,6 +209,42 @@ export function ChatChannelNav({
     },
     [router],
   );
+
+  // OGS-393 — Xoá (ẩn với mình): 1 dòng vuốt mở mỗi lần (điện thoại), menu chuột phải / ⋯ (máy tính), hộp xác nhận.
+  const [swipeOpenKey, setSwipeOpenKey] = useState<string | null>(null);
+  const swipeOpen = useMemo(() => ({ openKey: swipeOpenKey, setOpenKey: setSwipeOpenKey }), [swipeOpenKey]);
+  const [rowMenu, setRowMenu] = useState<RowMenuState | null>(null);
+  const closeRowMenu = useCallback(() => setRowMenu(null), []);
+  const [confirmItem, setConfirmItem] = useState<ChatListItem | null>(null);
+  const [hiding, setHiding] = useState(false);
+  const noteChannelRead = useNoteChannelRead();
+
+  const closeConfirm = useCallback(() => {
+    if (hiding) return;
+    setConfirmItem(null);
+    setSwipeOpenKey(null);
+  }, [hiding]);
+
+  const confirmHide = useCallback(async () => {
+    if (!confirmItem) return;
+    const id = confirmItem.id;
+    setHiding(true);
+    try {
+      const { hiddenAt } = await hideConversation(id);
+      // Ẩn = đã đọc: số chưa đọc ở menu / tab không còn treo.
+      noteChannelRead(id, hiddenAt);
+      setLocalHidden((prev) => ({ ...prev, [id]: new Date(hiddenAt).toISOString() }));
+      setConfirmItem(null);
+      setSwipeOpenKey(null);
+      toast.success(tr("daXoa"));
+      if (id === activeId) router.push("/chat");
+      router.refresh();
+    } catch (err) {
+      toast.error(actionErrorMessage(err, tr("xoaLoi")));
+    } finally {
+      setHiding(false);
+    }
+  }, [confirmItem, noteChannelRead, activeId, router, tr]);
 
   const tabLabel: Record<ChatListTab, string> = { all: tr("tabTatCa"), channels: tr("tabKenh"), people: tr("tabCaNhan") };
   const searching = query.trim().length > 0;
@@ -259,16 +313,45 @@ export function ChatChannelNav({
         {visibleItems.length > 0 && (
           <ul className="space-y-0.5">
             {visibleItems.map((item) => (
-              <li key={item.id}>
-                <ConversationRow
-                  item={item}
-                  active={item.id === activeId}
-                  unread={unreadCounts[item.id] ?? 0}
-                  online={item.peer ? !!onlineById.get(item.peer.id) : false}
-                  currentUserId={currentUserId}
-                  time={item.lastMessage ? formatListTime(item.lastMessage.createdAt, now, locale, tr("homQua")) : ""}
-                  labels={{ you: tr("ban"), unknown: tr("khongRo"), untitled: tr("kenhKhongTen"), noMessages: tr("chuaCoTin") }}
-                />
+              <li
+                key={item.id}
+                className="group relative"
+                onContextMenu={(e) => {
+                  // Máy tính: chuột phải trên dòng → menu Xoá ngay chỗ con trỏ (thay menu của trình duyệt).
+                  e.preventDefault();
+                  setSwipeOpenKey(null);
+                  setRowMenu({ item, x: e.clientX, y: e.clientY });
+                }}
+              >
+                <ChatSwipeRow rowKey={item.id} open={swipeOpen} onDelete={() => setConfirmItem(item)} deleteLabel={tr("xoa")}>
+                  <ConversationRow
+                    item={item}
+                    active={item.id === activeId}
+                    unread={unreadCounts[item.id] ?? 0}
+                    online={item.peer ? !!onlineById.get(item.peer.id) : false}
+                    currentUserId={currentUserId}
+                    time={item.lastMessage ? formatListTime(item.lastMessage.createdAt, now, locale, tr("homQua")) : ""}
+                    labels={{ you: tr("ban"), unknown: tr("khongRo"), untitled: tr("kenhKhongTen"), noMessages: tr("chuaCoTin") }}
+                  />
+                </ChatSwipeRow>
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={rowMenu?.item.id === item.id}
+                  aria-label={tr("thaoTac", { name: item.title ?? (item.kind === "dm" ? tr("khongRo") : tr("kenhKhongTen")) })}
+                  title={tr("thaoTac", { name: item.title ?? (item.kind === "dm" ? tr("khongRo") : tr("kenhKhongTen")) })}
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setRowMenu((prev) => (prev?.item.id === item.id ? null : { item, x: rect.right, y: rect.bottom + 4, alignRight: true }));
+                  }}
+                  className={cn(
+                    "absolute right-2 top-1/2 hidden size-7 -translate-y-1/2 items-center justify-center rounded-full border border-os-line bg-white text-slate-500 shadow-sm transition-opacity hover:text-slate-800 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50 md:flex",
+                    rowMenu?.item.id === item.id ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+                  )}
+                  data-chat-row-more
+                >
+                  <MoreHorizontal className="size-4" aria-hidden />
+                </button>
               </li>
             ))}
           </ul>
@@ -300,6 +383,30 @@ export function ChatChannelNav({
           <p className="px-3 py-8 text-center text-[12px] text-slate-400">{searching ? tr("khongTimThay") : tr("chuaCoHoiThoai")}</p>
         )}
       </div>
+
+      {rowMenu && (
+        <RowMenu
+          state={rowMenu}
+          deleteLabel={tr("xoa")}
+          onClose={closeRowMenu}
+          onDelete={() => {
+            setConfirmItem(rowMenu.item);
+            setRowMenu(null);
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={confirmItem !== null}
+        title={tr("xoaTieuDe")}
+        description={tr("xoaMoTa")}
+        confirmLabel={tr("xoa")}
+        cancelLabel={tr("huy")}
+        busyLabel={tr("dangXoa")}
+        busy={hiding}
+        variant="danger"
+        onConfirm={() => void confirmHide()}
+        onCancel={closeConfirm}
+      />
 
       <CreateChannelDialog open={showCreateChannel} onOpenChange={setShowCreateChannel} />
       <CreateDmDialog open={showCreateDm} onOpenChange={setShowCreateDm} users={dmPeople} currentUserId={currentUserId} />
@@ -420,5 +527,72 @@ function NewMenu({ label, items }: { label: string; items: { key: string; label:
         </div>
       )}
     </div>
+  );
+}
+
+interface RowMenuState {
+  item: ChatListItem;
+  /** Toạ độ màn hình (px) của góc menu: chuột phải → góc trên-trái tại con trỏ; nút ⋯ → góc trên-phải dưới nút (alignRight). */
+  x: number;
+  y: number;
+  alignRight?: boolean;
+}
+
+const ROW_MENU_WIDTH = 176;
+const ROW_MENU_HEIGHT = 48;
+
+/** Menu nhỏ của 1 dòng hội thoại (chuột phải / nút ⋯): mục Xoá. Portal ra body; đóng khi bấm ra ngoài, Esc, cuộn, đổi cỡ cửa sổ. */
+function RowMenu({ state, deleteLabel, onClose, onDelete }: { state: RowMenuState; deleteLabel: string; onClose: () => void; onDelete: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const itemRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    itemRef.current?.focus();
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (ref.current?.contains(target)) return;
+      // Bấm lại đúng nút ⋯ đang mở: để nút tự đóng (không đóng rồi mở lại).
+      if (target?.closest?.("[data-chat-row-more][aria-expanded='true']")) return;
+      onClose();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onScroll = () => onClose();
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onScroll);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [onClose]);
+
+  const vw = typeof window === "undefined" ? 0 : window.innerWidth;
+  const vh = typeof window === "undefined" ? 0 : window.innerHeight;
+  const left = Math.max(8, Math.min((state.alignRight ? state.x - ROW_MENU_WIDTH : state.x), vw - ROW_MENU_WIDTH - 8));
+  const top = Math.max(8, Math.min(state.y, vh - ROW_MENU_HEIGHT - 8));
+
+  return createPortal(
+    <div
+      ref={ref}
+      role="menu"
+      style={{ left, top, width: ROW_MENU_WIDTH }}
+      className="fixed z-50 overflow-hidden rounded-lg border border-os-line bg-white py-1 shadow-lg"
+      data-chat-row-menu
+    >
+      <button
+        ref={itemRef}
+        type="button"
+        role="menuitem"
+        onClick={onDelete}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] font-medium text-red-600 hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none"
+        data-chat-row-delete
+      >
+        <Trash2 className="size-4" aria-hidden />
+        {deleteLabel}
+      </button>
+    </div>,
+    document.body,
   );
 }

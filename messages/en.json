@@ -2845,7 +2845,15 @@
         "khongTimThay": "No conversations found",
         "batDauTroChuyen": "Start a conversation",
         "kenhKhongTen": "Untitled channel",
-        "chuaDoc": "{count} unread"
+        "chuaDoc": "{count} unread",
+        "xoa": "Delete",
+        "thaoTac": "Actions for {name}",
+        "xoaTieuDe": "Delete this conversation?",
+        "xoaMoTa": "Hidden only for you — messages and the group stay as they are",
+        "dangXoa": "Deleting…",
+        "huy": "Cancel",
+        "daXoa": "Conversation removed from your list",
+        "xoaLoi": "Couldn't delete the conversation"
       },
       "createDmDialog": {
         "tieuDe": "New message",
