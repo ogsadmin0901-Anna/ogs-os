@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { requireAuth } from "@/lib/require-auth";
 import { getSpaceConfigAccess } from "@/lib/authz";
 import { isFeedbackBoardSpaceKey } from "@/lib/feedback-space";
-import { arrangeSpaceMenu, baseSpaceMenu, effectiveSpaceMenuConfig, hasFixedSpaceMenuOrder, parseSpaceMenuConfig } from "@/lib/space-menu-model";
+import { arrangeSpaceMenu, effectiveSpaceMenuConfig, hasFixedSpaceMenuOrder, parseSpaceMenuConfig, spaceFrameMenu } from "@/lib/space-menu-model";
 import { SpaceMenuSettings } from "@/components/spaces/space-menu-settings";
 import { getTranslations } from "next-intl/server";
 
@@ -39,8 +39,9 @@ export default async function SpaceMenuSettingsPage({ params }: { params: Promis
 
   const space = await db.space.findUnique({ where: { id: access.spaceId }, select: { key: true, type: true, menuConfig: true } });
   if (!space) notFound();
-  // Chỉ liệt kê mục loại space này có (luật loại space chạy trước cấu hình).
-  const base = baseSpaceMenu(space.type, isFeedbackBoardSpaceKey(space.key));
+  // Chỉ liệt kê mục loại space này có (luật loại space chạy trước cấu hình). OGS-381: theo khung của space (FIN không có tab, space CRM
+  // khác Clients không có tab CRM) — cùng bộ tab với thanh tab ở layout space.
+  const base = spaceFrameMenu(space, isFeedbackBoardSpaceKey(space.key));
   const toRows = (items: ReturnType<typeof arrangeSpaceMenu>) => items.map(({ code, label, hidden }) => ({ code, label, hidden }));
 
   return (

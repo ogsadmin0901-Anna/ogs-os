@@ -15,7 +15,7 @@ import { ensureCustomerCatalogs } from "@/lib/crm/customer-catalogs-db";
 import { ActionError } from "@/lib/action-error";
 import { QUOTE_MSG } from "@/lib/quotes/quote-model";
 import { parseInput } from "@/lib/validations/goal";
-import { isCreatableSpaceType } from "@/lib/space-types";
+import { creatableSpaceTypes, isCreatableSpaceType } from "@/lib/space-types";
 import {
   allowedSpaceWhere,
   assertId,
@@ -177,6 +177,8 @@ export async function createSpace(data: { name: string; key: string; description
   const type = input.type ?? "SCRUM";
   // DISCOVERY đã ngừng (docs/discovery-removal.md) — chỉ tạo được loại trong CREATABLE_SPACE_TYPES.
   if (!isCreatableSpaceType(type)) throw new ActionError("Loại space không hợp lệ");
+  // OGS-355: mẫu Đơn giản tắt bằng cờ quay lui SPACE_TEMPLATE_SIMPLE → không tạo mới loại SIMPLE.
+  if (!creatableSpaceTypes(process.env).includes(type)) throw new ActionError("Loại space không hợp lệ");
   // OGS-146: thiếu quyền "Xem Dự án & Công việc" → không tạo space loại Dự án (tạo xong cũng không vào được).
   if (isSpaceTypeBlockedFor(session, type)) throw new ActionError(PROJECTS_DENIED);
 
@@ -205,6 +207,9 @@ export async function createSpace(data: { name: string; key: string; description
   // Scrum gets Epic/Story/Task/Bug, HR & FIN (OGS-148) gets 4 loại việc + mẫu việc định kỳ nạp sẵn.
   if (type === "HR_FIN") {
     await seedHrFinSpace(space.id);
+  } else if (type === "SIMPLE") {
+    // OGS-355: mẫu Đơn giản = danh sách việc gọn — chỉ loại Task (không Epic / Story / Bug, không Deal / giai đoạn phễu).
+    await db.workItemType.create({ data: { name: "Task", icon: "☑", color: "#3b82f6", sortOrder: 0, spaceId: space.id } });
   } else if (type === "CRM") {
     await db.workItemType.createMany({
       data: [

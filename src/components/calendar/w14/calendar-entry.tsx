@@ -18,6 +18,16 @@ const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visibl
 /** Tên việc đã đóng (Hoàn thành / Đã huỷ): gạch ngang + mờ nhẹ. */
 export const CLOSED_TITLE = "line-through decoration-slate-400 text-slate-500";
 
+/** OGS-371: nhãn "Họp" trước tên cuộc họp (Tháng / Tuần). */
+export function MeetingBadge() {
+  const t = useTranslations("components.calendar.w14.entry");
+  return (
+    <span className="mr-1 inline-flex shrink-0 items-center rounded-sm bg-[#efe9fb] px-1 text-[9.5px] font-bold uppercase leading-[14px] tracking-wide text-[#5b3a9c]" data-meeting-badge>
+      {t("hop")}
+    </span>
+  );
+}
+
 export function GoogleBadge() {
   return (
     <span aria-hidden className="mr-1 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm bg-slate-600 text-[9px] font-bold leading-none text-white">
@@ -89,6 +99,7 @@ export function EntryChip({ entry, onOpen }: { entry: CalendarW14Entry; onOpen: 
       style={{ borderLeftColor: color.solid, backgroundColor: color.soft }}
     >
       {entry.source === "google" && <GoogleBadge />}
+      {entry.meetingStatus && <MeetingBadge />}
       <span className="min-w-0 truncate">
         {entry.time && <span className="mr-1 font-semibold tabular-nums">{entry.time}</span>}
         <span className={cn(closed && CLOSED_TITLE)} data-entry-closed={closed ? "true" : undefined}>

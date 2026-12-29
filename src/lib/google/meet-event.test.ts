@@ -5,6 +5,7 @@ import {
   attendeeEmailList,
   buildEventBody,
   conferencePending,
+  isOsMeetingEvent,
   meetEventChange,
   meetUrlOf,
   type MeetEventInput,
@@ -58,4 +59,16 @@ test("meetEventChange: dời giờ / đổi người → cập nhật + mail; s�
   assert.deepEqual(meetEventChange(BASE, { ...BASE, attendeeEmails: ["b@gmail.com", "c@gmail.com"] }), { changed: true, notify: true });
   assert.deepEqual(meetEventChange(BASE, { ...BASE, title: "Họp sprint 12" }), { changed: true, notify: false });
   assert.deepEqual(meetEventChange(BASE, { ...BASE, notes: "Khác" }), { changed: true, notify: false });
+});
+
+test("OGS-371: cuộc họp → ô Vị trí + Meeting ID ở extendedProperties.shared; đổi địa điểm = có thay đổi (không gửi mail)", () => {
+  const body = buildEventBody({ ...BASE, location: " Phòng họp 2 ", meetingId: "tb1" });
+  assert.equal(body.location, "Phòng họp 2");
+  assert.deepEqual(body.extendedProperties, { shared: { ogsMeeting: "tb1" } });
+  assert.equal("location" in buildEventBody(BASE), false);
+  assert.equal("extendedProperties" in buildEventBody(BASE), false);
+  assert.deepEqual(meetEventChange({ ...BASE, location: "A" }, { ...BASE, location: "B" }), { changed: true, notify: false });
+  assert.equal(isOsMeetingEvent({ extendedProperties: { shared: { ogsMeeting: "tb1" } } }), true);
+  assert.equal(isOsMeetingEvent({ extendedProperties: { private: { ogsMeeting: "tb1" } } }), false);
+  assert.equal(isOsMeetingEvent(null), false);
 });

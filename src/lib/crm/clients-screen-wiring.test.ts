@@ -109,9 +109,10 @@ test("OGS-299: bỏ dòng mô tả dưới tiêu đề màn Khách hàng (trang 
   assert.match(page, /loadClientListRows\(session, scoped\)/);
 });
 
-test("OGS-299: bảng gọn điện thoại chỉ bật ở Danh sách, Lịch livestream — Working link giữ dạng riêng; Client 360 (OGS-358) không còn bảng", () => {
+test("OGS-299: bảng gọn điện thoại chỉ bật ở Lịch livestream — Working link giữ dạng riêng; Danh sách (OGS-357) dùng thẻ, Client 360 (OGS-358) không còn bảng", () => {
   const compactCount = (file: string) => (read(file).match(/compact=\{\{ columns: /g) ?? []).length;
-  assert.equal(compactCount("src/components/clients/clients-list-tab.tsx"), 1);
+  // OGS-357: tab Danh sách dùng thẻ khách của mockup Tab 1 (.mobilecards) thay bảng gọn.
+  assert.equal(compactCount("src/components/clients/clients-list-tab.tsx"), 0);
   // OGS-358: Client 360 dựng theo mockup Tab 2 (khối + dòng, không bảng) — Nhãn hàng / Đầu mối / Pháp lý / Dự án không còn bảng gọn.
   assert.equal(compactCount("src/components/clients/clients-overview-tab.tsx"), 0);
   assert.equal(compactCount("src/components/clients/clients-info-tab.tsx"), 0);
@@ -127,14 +128,58 @@ test("OGS-299: bảng gọn điện thoại chỉ bật ở Danh sách, Lịch l
   assert.match(ui, /sticky top-0 z-\[1\] h-9/);
 });
 
-test("OGS-299: bảng máy tính tab Danh sách (tiêu đề dính, không cuộn ngang) tự co ở 768–1279px", () => {
+test("OGS-357 tab Danh sách: List 6 cột đúng thứ tự mockup, bấm dòng mở Client 360, điện thoại hiện thẻ thay bảng", () => {
   const list = read("src/components/clients/clients-list-tab.tsx");
-  assert.match(list, /stickyHeader/);
-  // Ô Khách chiếm phần còn lại + cắt "…"; Ngành chỉ hiện từ 1280px; tiêu đề cột số xuống dòng được.
-  assert.match(list, /\{ \.\.\.nameColumn\(\), className: "w-full max-w-0" \}/);
-  assert.match(list, /className: "hidden whitespace-nowrap xl:table-cell"/);
-  assert.equal((list.match(/wrapHeader: true/g) ?? []).length, 2);
-  assert.doesNotMatch(list, /max-w-\[320px\]/);
+  const heads = [...list.matchAll(/<th(?: className="num")?>\{t\("cot\.(\w+)"\)\}<\/th>/g)].map((m) => m[1]);
+  assert.deepEqual(heads, ["khachHang", "trangThai", "pic", "nhan", "prj", "maCus"]);
+  assert.match(list, /const href = clientRowHref\(spaceId, r\);\n\s+return \(\n\s+<tr key=\{r\.id\} data-client=\{r\.code \?\? r\.id\} onClick=\{\(\) => router\.push\(href\)\}>/);
+  assert.match(list, /<div className="mobilecards" data-clients-mobile-cards>/);
+  assert.doesNotMatch(list, /industries|brandCount|nganh/);
+  // CSS mockup khoá trong .cslist; điện thoại ẩn bảng, hiện thẻ, cột Kanban 80vw.
+  const css = read("src/components/clients/clients-list.css");
+  const selectors = css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/@media[^{]+\{/g, "")
+    .split("}")
+    .map((block) => block.split("{")[0].trim())
+    .filter((sel) => sel && !sel.startsWith("--"));
+  for (const group of selectors) for (const sel of group.split(",")) assert.match(sel.trim(), /^\.cslist(\s|$|\.|\[)/, sel);
+  const phone = css.slice(css.indexOf("@media (max-width: 600px)"));
+  assert.match(phone, /\.cslist \.tablewrap \{\n\s+display: none;/);
+  assert.match(phone, /\.cslist \.mobilecards \{\n\s+display: block;/);
+  assert.match(phone, /\.cslist \.lane \{\n\s+min-width: 80vw;/);
+  assert.match(phone, /\.cslist \.money \.stat:last-child \{\n\s+grid-column: 1\/-1;/);
+});
+
+test("OGS-357 khối Tổng quan danh mục: máy chủ chỉ tính / gửi tiền cho CEO / Tài chính (canSeePortfolioMoney) — Quản lý, Staff không có số nào", () => {
+  const page = read("src/app/(dashboard)/spaces/[spaceId]/customers/page.tsx");
+  assert.match(page, /canSeePortfolioMoney\(viewer\) \? loadPortfolioFinance\(session, scoped\) : Promise\.resolve\(null\)/);
+  assert.match(page, /finance=\{finance\}/);
+  assert.match(page, /canDrag=\{viewer\.can\.dragKanban\}/);
+  const server = read("src/lib/crm/clients-screen-server.ts");
+  const fin = body(server, "loadPortfolioFinance");
+  // Cùng hàm tài chính của Client 360, mỗi PRJ 1 lần.
+  assert.match(fin, /uniqueProjectOwners\(/);
+  assert.match(fin, /buildClientsOverview\(/);
+  assert.match(fin, /return clientFinance\(overview\.totals\);/);
+  assert.match(read("src/components/clients/clients-list-tab.tsx"), /\{finance && \(/);
+});
+
+test("OGS-357 Kanban: đổi trạng thái kiểm vai CEO / Quản lý TRƯỚC khi đọc khách; ghi qua updateCustomer (luật hủy / Đang hoạt động có sẵn)", () => {
+  const src = read("src/actions/clients-screen.ts");
+  const b = body(src, "changeClientStatusFromScreen");
+  const at = b.indexOf("if (!canCreateClient(session.user.workScope, session.user.role === \"SYSTEM\")) throw new ActionError(CLIENT_LIST_MSG.statusDenied);");
+  assert.ok(at > 0, "thiếu kiểm vai");
+  for (const later of ["screenCustomer(", "updateCustomer("]) assert.ok(b.indexOf(later) > at, `${later} chạy trước khi kiểm vai`);
+  assert.match(b, /screenCustomer\(session, spaceId, customerId\)/);
+  assert.match(b, /status === "CANCELLED" \? \{ cancelReason:/);
+  // Giao diện: chỉ người kéo được mới có kéo thả / nút đổi trạng thái; điện thoại không kéo thả.
+  const kanban = read("src/components/clients/clients-status-tab.tsx");
+  assert.match(kanban, /const dragEnabled = canDrag && !phone;/);
+  assert.match(kanban, /draggable=\{dragEnabled && !saving\}/);
+  assert.match(kanban, /\{canDrag && \(\n\s+<div className="kmove"/);
+  assert.match(kanban, /\{dragEnabled && dragId && \(/);
+  assert.match(kanban, /const lanes = buildKanbanLanes\(rows\);/);
 });
 
 test("OGS-356 API: PATCH /clients/:id và POST /clients/:id/contacts kiểm vai CEO / Quản lý kinh doanh TRƯỚC khi đọc / ghi (Staff là PIC vẫn bị 403)", () => {

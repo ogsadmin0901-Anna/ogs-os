@@ -12,6 +12,8 @@ import type { MyWorkEntry } from "@/lib/my-work-types";
 import { isOverdueEntry, monthGrid, planRange, rangeDays, type PlanView } from "@/lib/my-work-plan-model";
 import type { GoogleDayEvent, GoogleView } from "@/lib/my-work-google-model";
 import { entryKey } from "./my-work-cards-model";
+import type { MeetingDayItem } from "@/lib/meetings/meeting-model";
+import { MeetingChip } from "@/components/meetings/meeting-chip";
 
 // OGS-350 — chế độ Lịch của trang Công việc V3 (máy tính) theo mục "LỊCH + GOOGLE CALENDAR" của Mockup My Task Studio:
 //  - Ô ngày (.daycard): chip họp Google (nền #e4eef8, chữ #245784, "10:00–11:00 · tên") xếp TRƯỚC chip việc (nền #e9f2e8, tên việc + PIC).
@@ -153,6 +155,9 @@ interface GridProps {
   now: Date;
   tasks: ReadonlyMap<Ymd, MyWorkEntry[]>;
   google: ReadonlyMap<Ymd, readonly GoogleDayEvent[]>;
+  /** OGS-371: cuộc họp Ogs OS của người xem theo ngày (chip Họp, đứng trước họp Google). */
+  meetings: ReadonlyMap<Ymd, readonly MeetingDayItem[]>;
+  onOpenMeeting: (id: string) => void;
   /** Dòng trạng thái Google trên lưới (đang tải / lỗi) — null = không có. */
   note?: ReactNode;
   onOpen: (entry: MyWorkEntry) => void;
@@ -170,12 +175,13 @@ export function WorkCalendar(props: GridProps) {
   );
 }
 
-function DayCard({ anchor, today, now, tasks, google, onOpen, onCreate }: GridProps) {
+function DayCard({ anchor, today, now, tasks, google, meetings, onOpen, onOpenMeeting, onCreate }: GridProps) {
   const t = useTranslations("components.myTasks.workV3.calendar");
   const locale = useAppLocale();
   const events = google.get(anchor) ?? [];
   const items = tasks.get(anchor) ?? [];
-  const empty = events.length === 0 && items.length === 0;
+  const dayMeetings = meetings.get(anchor) ?? [];
+  const empty = events.length === 0 && items.length === 0 && dayMeetings.length === 0;
   return (
     <section
       aria-label={t("ngayAria", { date: formatLongDate(anchor, locale), google: events.length, tasks: items.length })}
@@ -190,6 +196,9 @@ function DayCard({ anchor, today, now, tasks, google, onOpen, onCreate }: GridPr
         <span className={cn("text-[13px] font-semibold", anchor === today ? "text-blue-700" : "text-slate-800")}>{formatLongDate(anchor, locale)}</span>
         <CreateButton day={anchor} onCreate={onCreate} className="opacity-100" />
       </header>
+      {dayMeetings.map((m) => (
+        <MeetingChip key={m.key} meeting={m} onOpen={onOpenMeeting} className="py-1 text-[12px]" />
+      ))}
       {events.map((e) => (
         <GoogleEventChip key={e.key} event={e} className="py-1 text-[12px]" />
       ))}
@@ -201,7 +210,7 @@ function DayCard({ anchor, today, now, tasks, google, onOpen, onCreate }: GridPr
   );
 }
 
-function WeekGrid({ anchor, today, now, tasks, google, onOpen, onCreate }: GridProps) {
+function WeekGrid({ anchor, today, now, tasks, google, meetings, onOpen, onOpenMeeting, onCreate }: GridProps) {
   const t = useTranslations("components.myTasks.workV3.calendar");
   const locale = useAppLocale();
   const days = rangeDays(planRange("week", anchor));
@@ -211,6 +220,7 @@ function WeekGrid({ anchor, today, now, tasks, google, onOpen, onCreate }: GridP
         {days.map((day) => {
           const events = google.get(day) ?? [];
           const items = tasks.get(day) ?? [];
+          const dayMeetings = meetings.get(day) ?? [];
           const isToday = day === today;
           const label = `${weekdayShort(dayOfWeek(day), locale)} ${formatDayMonth(day, locale)}`;
           return (
@@ -231,6 +241,9 @@ function WeekGrid({ anchor, today, now, tasks, google, onOpen, onCreate }: GridP
                 </span>
                 <CreateButton day={day} onCreate={onCreate} />
               </header>
+              {dayMeetings.map((m) => (
+                <MeetingChip key={m.key} meeting={m} onOpen={onOpenMeeting} />
+              ))}
               {events.map((e) => (
                 <GoogleEventChip key={e.key} event={e} />
               ))}
@@ -245,7 +258,7 @@ function WeekGrid({ anchor, today, now, tasks, google, onOpen, onCreate }: GridP
   );
 }
 
-function MonthGrid({ anchor, today, now, tasks, google, onOpen, onCreate, onPickDay }: GridProps) {
+function MonthGrid({ anchor, today, now, tasks, google, meetings, onOpen, onOpenMeeting, onCreate, onPickDay }: GridProps) {
   const t = useTranslations("components.myTasks.workV3.calendar");
   const locale = useAppLocale();
   const days = monthGrid(anchor);
@@ -266,10 +279,12 @@ function MonthGrid({ anchor, today, now, tasks, google, onOpen, onCreate, onPick
             if (!inMonth) return <div key={day} aria-hidden className="min-h-[112px] rounded-lg" />;
             const events = google.get(day) ?? [];
             const items = tasks.get(day) ?? [];
-            const total = events.length + items.length;
-            const shownEvents = events.slice(0, MONTH_MAX);
-            const shownItems = items.slice(0, Math.max(0, MONTH_MAX - shownEvents.length));
-            const more = total - shownEvents.length - shownItems.length;
+            const dayMeetings = meetings.get(day) ?? [];
+            const total = dayMeetings.length + events.length + items.length;
+            const shownMeetings = dayMeetings.slice(0, MONTH_MAX);
+            const shownEvents = events.slice(0, Math.max(0, MONTH_MAX - shownMeetings.length));
+            const shownItems = items.slice(0, Math.max(0, MONTH_MAX - shownMeetings.length - shownEvents.length));
+            const more = total - shownMeetings.length - shownEvents.length - shownItems.length;
             const isToday = day === today;
             return (
               <section
@@ -287,6 +302,9 @@ function MonthGrid({ anchor, today, now, tasks, google, onOpen, onCreate, onPick
                   <span className={cn("px-0.5 text-[12px] font-semibold tabular-nums", isToday ? "text-blue-700" : "text-slate-700")}>{Number(day.slice(8, 10))}</span>
                   <CreateButton day={day} onCreate={onCreate} className="h-5 w-5" />
                 </header>
+                {shownMeetings.map((m) => (
+                  <MeetingChip key={m.key} meeting={m} onOpen={onOpenMeeting} />
+                ))}
                 {shownEvents.map((e) => (
                   <GoogleEventChip key={e.key} event={e} />
                 ))}
@@ -342,6 +360,8 @@ export function SelectedDayAgenda({
   day,
   view,
   events,
+  meetings,
+  onOpenMeeting,
   connecting,
   onConnect,
   onRetry,
@@ -350,6 +370,9 @@ export function SelectedDayAgenda({
   day: Ymd;
   view: GoogleView;
   events: readonly GoogleDayEvent[];
+  /** OGS-371: cuộc họp Ogs OS của ngày đang chọn — hiện trên phần họp Google (không cộng vào số việc). */
+  meetings: readonly MeetingDayItem[];
+  onOpenMeeting: (id: string) => void;
   connecting: boolean;
   onConnect: () => void;
   onRetry: () => void;
@@ -443,6 +466,18 @@ export function SelectedDayAgenda({
         <p className="text-[13px] font-semibold text-slate-800">{t("lichNgayChon")}</p>
         <p className="text-[11px] text-slate-500">{formatLongDate(day, locale)}</p>
       </header>
+      {meetings.length > 0 && (
+        <div className="mb-2.5 space-y-1.5" data-agenda-meetings>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t("lichHop")}</p>
+          <ul className="space-y-1.5">
+            {meetings.map((m) => (
+              <li key={m.key}>
+                <MeetingChip meeting={m} onOpen={onOpenMeeting} variant="agenda" />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {body}
       {view.status === "ok" && view.error && events.length > 0 && <p className="mt-2 text-[11px] text-amber-700">{t("loiMotPhan")}</p>}
       <button

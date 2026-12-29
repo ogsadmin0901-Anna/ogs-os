@@ -15,10 +15,10 @@ import { isWideContentPath } from "@/lib/app-shell/shell-ux-model";
 import { isClientsStudioPath } from "@/lib/crm/clients-screen-model";
 
 /** Breadcrumb đọc useSearchParams (?from=, bộ lọc danh sách — OGS-63) → bọc Suspense để trang tĩnh không bị kéo sang render ở client. */
-function Breadcrumb() {
+function Breadcrumb({ spaces, canOpenFinance }: { spaces: readonly ShellSpace[]; canOpenFinance: boolean }) {
   return (
     <Suspense fallback={null}>
-      <BreadcrumbInner />
+      <BreadcrumbInner spaces={spaces} canOpenFinance={canOpenFinance} />
     </Suspense>
   );
 }
@@ -58,7 +58,16 @@ const PAD = "px-[var(--os-content-px-mobile)] pt-[var(--os-content-px-mobile)] p
  * Điện thoại (< 768px): không có chuỗi breadcrumb, chỉ giữ nút Quay lại (OGS-100); tiêu đề trang 26px hiện ở đầu nội dung (OGS-183 —
  * thanh trên chỉ còn logo / tên space). Riêng Chat ẩn tiêu đề trên điện thoại để khung tin nhắn đủ cao.
  */
-export function MainContent({ children, spaces }: { children: React.ReactNode; spaces: readonly ShellSpace[] }) {
+export function MainContent({
+  children,
+  spaces,
+  canOpenFinance = false,
+}: {
+  children: React.ReactNode;
+  spaces: readonly ShellSpace[];
+  /** OGS-381: người xem mở được Báo cáo & Tài chính (breadcrumb chi tiết việc FIN có link hay chỉ là chữ). */
+  canOpenFinance?: boolean;
+}) {
   const pathname = usePathname();
   const { appName } = useBranding();
 
@@ -76,7 +85,7 @@ export function MainContent({ children, spaces }: { children: React.ReactNode; s
   return (
     <div className={cn(PAD, !isWideContentPath(pathname) && "mx-auto max-w-[var(--os-content-max)]")}>
       <InstallAppCard />
-      <Breadcrumb />
+      <Breadcrumb spaces={spaces} canOpenFinance={canOpenFinance} />
       {/* OGS-262: trang chi tiết việc trên điện thoại chỉ giữ thanh trên + breadcrumb của trang — ẩn tiêu đề lớn (lặp tên trang).
           OGS-356: màn Client Studio tự in phần đầu theo mockup (CLIENT MANAGEMENT · Khách hàng Studio · dòng phụ · nút chính) → khung không in. */}
       {!isClientsStudioPath(pathname) && (

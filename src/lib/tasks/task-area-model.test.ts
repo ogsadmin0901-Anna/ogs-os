@@ -12,6 +12,7 @@ import {
   displayAreaOf,
   formAreaSpaces,
   homeSpaceIdOf,
+  noSpaceMessage,
   areaFieldsOf,
   areaOfSpace,
   cleanBrandName,
@@ -25,6 +26,7 @@ import {
   spaceTypeForArea,
   targetDraftProblem,
   targetProblem,
+  withoutClientsOnlyTargets,
   withArea,
   withCustomer,
   withSpace,
@@ -32,33 +34,33 @@ import {
 } from "./task-area-model";
 
 test("Không gian theo vai trò (spec mục 8, AC6)", () => {
-  assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: [] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: [] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", "GENERAL"]);
   // OGS-201 (bảng quyền mục 8): CEO không tạo việc FIN — chỉ xem / duyệt; có thêm vai Finance thì được.
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo"] }), ["CLIENTS", "PEOPLE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo", "v63_fin"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: ["v63_ceo"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo"] }), ["CLIENTS", "PEOPLE", "INTERNAL", "GENERAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ceo", "v63_fin"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", "GENERAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: true, roleKeys: ["v63_ceo"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", "GENERAL"]);
   // Staff / Manager / vai đã bỏ Kinh doanh & Vận hành (OGS-272 — như Manager) / chưa có vai trò: Clients + Nội bộ.
   for (const keys of [["v63_staff"], ["v63_mgr"], ["v63_salesops"], ["dev"], []]) {
-    assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: keys }), ["CLIENTS", "INTERNAL"], keys.join());
+    assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: keys }), ["CLIENTS", "INTERNAL", "GENERAL"], keys.join());
   }
   // Tài chính: Finance, Clients, Nội bộ. Nhân sự: People, Nội bộ (không Clients). Vai gộp: cả hai.
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl"] }), ["PEOPLE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL", "GENERAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl"] }), ["PEOPLE", "INTERNAL", "GENERAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", "GENERAL"]);
 });
 
 test("OGS-226 (bỏ vai cũ): chỉ đọc vai V6.3 — vai cũ không còn cho Không gian, không kéo thêm Không gian của Staff", () => {
   // Vai cũ không kèm vai V6.3 → như người chưa có vai (Clients + Nội bộ).
   for (const keys of [["ceo"], ["accountant"], ["hr_admin"], ["hr"], ["sale"], ["operation"]]) {
-    assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: keys }), ["CLIENTS", "INTERNAL"], keys.join());
+    assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: keys }), ["CLIENTS", "INTERNAL", "GENERAL"], keys.join());
   }
   // Có vai V6.3 → role cũ đi kèm không đổi gì (Nhân sự + HR cũ / Operation cũ vẫn không có Clients).
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl", "hr_admin"] }), ["PEOPLE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl", "operation"] }), ["PEOPLE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl", "operation", "accountant"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_salesops", "sale", "operation"] }), ["CLIENTS", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl", "hr_admin"] }), ["PEOPLE", "INTERNAL", "GENERAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_ppl", "operation"] }), ["PEOPLE", "INTERNAL", "GENERAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl", "operation", "accountant"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", "GENERAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_salesops", "sale", "operation"] }), ["CLIENTS", "INTERNAL", "GENERAL"]);
   // CEO cũ + Tài chính V6.3 → như Tài chính (không còn là CEO).
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["ceo", "v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["ceo", "v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL", "GENERAL"]);
 });
 
 test("OGS-201: CEO không kèm vai Finance, không phải Admin → việc FIN chỉ xem / duyệt", () => {
@@ -127,8 +129,25 @@ const SPACES = [
 ];
 
 test("OGS-243: thứ tự Không gian Khách hàng · Tài chính · Nhân sự · OS; 1 nút = 1 space theo mã (Clients · Finance · People · OGS OS)", () => {
-  assert.deepEqual([...WORK_AREAS], ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
-  assert.deepEqual(AREA_SPACE_KEY, { CLIENTS: "CRM", FINANCE: "FIN", PEOPLE: "PEP", INTERNAL: "OGS" });
+  assert.deepEqual([...WORK_AREAS], ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", "GENERAL"]);
+  assert.deepEqual(AREA_SPACE_KEY, { CLIENTS: "CRM", FINANCE: "FIN", PEOPLE: "PEP", INTERNAL: "OGS", GENERAL: "GEN" });
+});
+
+test("OGS-355: Không gian General ↔ space GEN (mẫu Đơn giản — SIMPLE), workspace general, mọi vai chọn được", () => {
+  assert.deepEqual(formAreaSpaces("GENERAL", [...SPACES, { id: "gen", key: "gen " }]).map((s) => s.id), ["gen"]);
+  assert.equal(homeSpaceIdOf("GENERAL", [{ id: "x", key: "XYZ" }, { id: "gen", key: "GEN" }]), "gen");
+  assert.equal(areaOfSpace({ spaceType: "SIMPLE" }), "GENERAL");
+  assert.equal(spaceTypeForArea("GENERAL"), "SIMPLE");
+  assert.equal(workspaceFor("GENERAL", { spaceKey: "GEN" }), "general");
+  assert.deepEqual(areaFieldsOf({ spaceType: "SIMPLE", spaceKey: "GEN" }), { area: "GENERAL", workspace: "general" });
+  assert.equal(noSpaceMessage("GENERAL"), TASK_AREA_MSG.noGeneralSpace);
+  for (const roleKeys of [[], ["v63_staff"], ["v63_mgr"], ["v63_fin"], ["v63_ppl"], ["v63_finppl"], ["v63_ceo"]]) {
+    assert.ok(allowedAreas({ isAdmin: false, roleKeys }).includes("GENERAL"), roleKeys.join() || "chưa có vai");
+  }
+  // General không thuộc nhóm CEO mở không cần thành viên (xem theo thành viên space như OS).
+  assert.equal(ceoOpensArea({ isAdmin: false, roleKeys: ["v63_ceo"] }, "GENERAL"), false);
+  // Việc General không gắn khách / nhãn khi sửa (như Không gian khác Khách hàng).
+  assert.equal(targetProblem({ area: "GENERAL", customerId: "c1", editing: { customerChanged: true } }), TASK_AREA_MSG.customerOnlyClients);
 });
 
 test("OGS-243: hộp Tạo việc — mỗi Không gian chỉ còn đúng space của nó (không còn bước Nơi lưu)", () => {
@@ -178,11 +197,13 @@ test("chuỗi Khách → Nhãn (AC1, mục 9)", () => {
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c2", brandId: "b1", brand }), TASK_AREA_MSG.brandNotOfCustomer);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: null }), TASK_AREA_MSG.brandNotOfCustomer);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: { ...brand, archived: true } }), TASK_AREA_MSG.brandArchived);
-  // Finance / People / Nội bộ: không chọn khách vẫn lưu được; gửi khách thì bị chặn.
+  // Finance / People / Nội bộ: không chọn khách vẫn lưu được.
   assert.equal(targetProblem({ area: "FINANCE" }), null);
   assert.equal(targetProblem({ area: "PEOPLE" }), null);
   assert.equal(targetProblem({ area: "INTERNAL" }), null);
-  assert.equal(targetProblem({ area: "INTERNAL", customerId: "c1" }), TASK_AREA_MSG.customerOnlyClients);
+  // Sửa việc ngoài Khách hàng (update-task-core): vẫn chặn đổi khách / nhãn như cũ.
+  assert.equal(targetProblem({ area: "INTERNAL", customerId: "c1", editing: { customerChanged: true } }), TASK_AREA_MSG.customerOnlyClients);
+  assert.equal(targetProblem({ area: "FINANCE", brandId: "b1", brand, editing: { customerChanged: false } }), TASK_AREA_MSG.customerOnlyClients);
   // Sửa việc Clients: không bắt chọn Nhãn, kể cả khi đổi khách (OGS-354 Q4).
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", editing: { customerChanged: false } }), null);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", editing: { customerChanged: true } }), null);
@@ -191,6 +212,30 @@ test("chuỗi Khách → Nhãn (AC1, mục 9)", () => {
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c2", brandId: "b1", brand, editing: { customerChanged: true } }), TASK_AREA_MSG.brandNotOfCustomer);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: { ...brand, archived: true }, editing: { customerChanged: true } }), TASK_AREA_MSG.brandArchived);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: { ...brand, archived: true }, editing: { customerChanged: false } }), null);
+});
+
+test("OGS-369 v3 (AC11, AC12): tạo việc Không gian khác Khách hàng giữ gắn khách — Nhãn tuỳ chọn, phải thuộc khách", () => {
+  const brand = { customerId: "c1", archived: false };
+  // FIN + khách hợp lệ (Nexhub) → được; kèm nhãn của khách → được.
+  assert.equal(targetProblem({ area: "FINANCE", customerId: "c1" }), null);
+  assert.equal(targetProblem({ area: "FINANCE", customerId: "c1", brandId: "b1", brand }), null);
+  assert.equal(targetProblem({ area: "INTERNAL", customerId: "c1" }), null);
+  assert.equal(targetProblem({ area: "PEOPLE", customerId: "c1", brandId: "", requireBrand: true }), null);
+  // FIN + nhãn sai khách / nhãn không tồn tại / nhãn đã ẩn → chặn.
+  assert.equal(targetProblem({ area: "FINANCE", customerId: "c2", brandId: "b1", brand }), TASK_AREA_MSG.brandNotOfCustomer);
+  assert.equal(targetProblem({ area: "FINANCE", customerId: "c1", brandId: "b1", brand: null }), TASK_AREA_MSG.brandNotOfCustomer);
+  assert.equal(targetProblem({ area: "FINANCE", customerId: "c1", brandId: "b1", brand: { ...brand, archived: true } }), TASK_AREA_MSG.brandArchived);
+  // Có nhãn mà không có khách → chặn.
+  assert.equal(targetProblem({ area: "FINANCE", brandId: "b1", brand }), TASK_AREA_MSG.customerRequired);
+  // Bỏ Dịch vụ / Deal ngoài Khách hàng, giữ Khách + Nhãn.
+  const fin = { area: "FINANCE" as const, title: "Thu hồi công nợ", customerId: "c1", brandId: "b1", serviceId: "sv", dealId: "d" };
+  assert.deepEqual(withoutClientsOnlyTargets(fin), { area: "FINANCE", title: "Thu hồi công nợ", customerId: "c1", brandId: "b1" });
+  const cli = { ...fin, area: "CLIENTS" as const };
+  assert.deepEqual(withoutClientsOnlyTargets(cli), cli);
+  // Hàm tạo lõi: khách đi vào plan ở mọi Không gian; ngoài Khách hàng kiểm khách bằng customerViewWhere (khách không xem được → lỗi).
+  const core = readFileSync(join(__dirname, "create-task-core.ts"), "utf8");
+  assert.doesNotMatch(core, /customerId: area === "CLIENTS" \? customerId : null/);
+  assert.match(core, /findViewableCustomer\(session, customerId\)/);
 });
 
 test("OGS-354 AC7: việc tạo từ mẫu (Mã mẫu) vẫn bắt Nhãn", () => {

@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { ActionError } from "@/lib/action-error";
 import { PERMISSIONS } from "@/lib/rbac/catalog";
+import { ensureGeneralSpaceMember } from "@/lib/spaces/general-space";
 import {
   AUDIT_ACTION,
   isCatalogPermission,
@@ -39,7 +40,7 @@ async function audit(
 
 /**
  * Gán / bỏ vai trò V6.3 (null = về người dùng cũ). Đồng bộ phần gán vai trò: chỉ giữ đúng 1 role v63_* (role cũ giữ nguyên). Bot không
- * nhận vai trò V6.3. Không đổi gì → không ghi nhật ký.
+ * nhận vai trò V6.3. Không đổi gì → không ghi nhật ký. OGS-355: có vai → thêm vào space General nếu chưa là thành viên.
  */
 export async function setV63Role(
   db: PrismaClient,
@@ -67,6 +68,8 @@ export async function setV63Role(
       if (!roleRow) throw new ActionError(V63_MSG.roleNotReady);
       await tx.userRoleAssignment.create({ data: { userId: user.id, roleId: roleRow.id, assignedById: input.actorId } });
     }
+    // OGS-355: có vai V6.3 → tự là thành viên space General (đã là thành viên thì giữ nguyên). Gỡ vai không xoá khỏi General.
+    if (role) await ensureGeneralSpaceMember(tx, user.id);
     if (user.v63Role === role) return { changed: plan.remove.length + plan.add.length > 0 };
     try {
       await tx.user.update({ where: { id: user.id }, data: { v63Role: role } });

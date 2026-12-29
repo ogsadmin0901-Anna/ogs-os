@@ -65,6 +65,7 @@ export const SOFT_DELETE_PROJECT_KEEP: Readonly<Record<string, string>> = {
   "Idea.project": "Phản hồi là nội dung riêng",
   "MemoryFolder.project": "Bộ nhớ công ty giữ nguyên",
   "SpaceProject.predecessorProject": "PRJ kế nhiệm vẫn hiện khi PRJ cũ bị xoá",
+  "TimeBlock.project": "Cuộc họp (OGS-371) vẫn hiện trên Lịch khi dự án gắn kèm bị xoá",
   "WorkItem.discoveryProject": "Việc vẫn hiện khi dự án bị xoá (spec mục 9)",
   "WorkItem.handoverProject": "Deal vẫn hiện khi dự án bàn giao bị xoá",
 };

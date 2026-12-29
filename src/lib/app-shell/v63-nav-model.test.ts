@@ -7,6 +7,7 @@ import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
 import {
   activeV63NavKey,
   activeV63Tab,
+  isClientsPath,
   v63BottomTabs,
   v63GateAllows,
   v63Menu,
@@ -351,4 +352,19 @@ test("OGS-272 AC5: người còn mã cũ salesops (chưa chạy SQL) đọc thà
   assert.equal(V63_OVERVIEW[role!], "home");
   assert.ok(!(V63_ROLES as readonly string[]).includes("salesops"));
   assert.ok(!Object.keys(V63_ROLE_MENU).includes("salesops"));
+});
+
+test("OGS-381: space FIN → mục Báo cáo & Tài chính; space CRM trung tính không thuộc Khách hàng", () => {
+  const spaces = [
+    { id: "clients", name: "Clients", type: "CRM", key: "CRM" },
+    { id: "fin", name: "Finance", type: "CRM", key: "FIN" },
+    { id: "pep", name: "Nhân sự", type: "CRM", key: "PEP" },
+  ];
+  assert.equal(activeV63NavKey("/spaces/fin/work-items/w1", "", spaces), "finance");
+  assert.equal(isClientsPath("/spaces/fin/work-items/w1", spaces), false);
+  assert.equal(activeV63NavKey("/spaces/fin/settings", "", spaces), "data-hub");
+  assert.equal(activeV63NavKey("/spaces/pep/work-items/w1", "", spaces), null);
+  assert.equal(isClientsPath("/spaces/pep/board", spaces), false);
+  assert.equal(activeV63NavKey("/spaces/clients/work-items/w1", "", spaces), "clients");
+  assert.equal(isClientsPath("/spaces/clients/customers", spaces), true);
 });

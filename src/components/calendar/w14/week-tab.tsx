@@ -15,7 +15,8 @@ import {
 } from "@/lib/calendar-w14/calendar-w14-model";
 import { STATUS_LABEL } from "@/components/my-tasks/my-work-format";
 import { BTN_OUTLINE } from "@/components/spaces/calendar/calendar-modal";
-import { CLOSED_TITLE, EntryTrigger, GoogleBadge } from "./calendar-entry";
+import { CLOSED_TITLE, EntryTrigger, GoogleBadge, MeetingBadge } from "./calendar-entry";
+import { useMeetingLabels } from "@/components/meetings/meeting-labels";
 import { cn } from "@/lib/utils";
 import { NoResults } from "./no-results";
 
@@ -48,6 +49,7 @@ export function WeekTab({
   const prev = addDays(weekStart, -7);
   const next = addDays(weekStart, 7);
   const statusLabel = STATUS_LABEL(tFormat);
+  const meetingLabels = useMeetingLabels();
   return (
     <div className="space-y-2" data-calendar-week={weekStart}>
       <div className="flex items-center gap-2">
@@ -85,18 +87,19 @@ export function WeekTab({
                   <td className="px-3 py-2 align-top">
                     <EntryTrigger entry={entry} onOpen={onOpen} className="inline-flex min-w-0 items-center font-medium text-slate-800 hover:underline">
                       {entry.source === "google" && <GoogleBadge />}
+                      {entry.meetingStatus && <MeetingBadge />}
                       <span className={cn("break-words", entryClosed(entry) && CLOSED_TITLE)} data-entry-closed={entryClosed(entry) ? "true" : undefined}>
                         {entry.title}
                       </span>
                     </EntryTrigger>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 align-top text-slate-600">{t(KIND_LABEL_KEY[entry.kind])}</td>
+                  <td className="whitespace-nowrap px-3 py-2 align-top text-slate-600">{entry.meetingStatus ? tEntry("cuocHop") : t(KIND_LABEL_KEY[entry.kind])}</td>
                   <td className="whitespace-nowrap px-3 py-2 align-top tabular-nums text-slate-600">
                     {entry.time ? (entry.endTime ? `${entry.time}–${entry.endTime}` : entry.time) : tEntry("khongGio")}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 align-top text-slate-700">{entry.pic?.name ?? tEntry("chuaGiao")}</td>
                   <td className="whitespace-nowrap px-3 py-2 align-top text-slate-600" data-week-status>
-                    {entry.status ? statusLabel[entry.status] : ""}
+                    {entry.status ? statusLabel[entry.status] : entry.meetingStatus ? meetingLabels.status(entry.meetingStatus) : ""}
                   </td>
                 </tr>
               ))}

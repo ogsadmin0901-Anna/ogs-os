@@ -34,6 +34,17 @@ test("AC1 / AC4: Task không giao Agent AI → màn gọn; Story / Bug / Epic / 
   assert.equal(workItemOpenHref({ spaceId: "s1", workItemId: ID }), `/my-work/${ID}`);
 });
 
+test("OGS-381 AC2: việc của space FIN (kể cả Task, chưa biết loại) → trang việc trong space (khung Báo cáo & Tài chính)", () => {
+  for (const spaceKey of ["FIN", " fin "]) {
+    assert.equal(workItemOpenHref({ spaceId: "f1", workItemId: ID, typeName: "Task", spaceKey }), `/spaces/f1/work-items/${ID}`, spaceKey);
+    assert.equal(workItemOpenHref({ spaceId: "f1", workItemId: ID, spaceKey }), `/spaces/f1/work-items/${ID}`, spaceKey);
+  }
+  // Space khác / không biết mã → như cũ.
+  for (const spaceKey of ["CRM", "OPS", "", null, undefined]) {
+    assert.equal(workItemOpenHref({ spaceId: "s1", workItemId: ID, typeName: "Task", spaceKey }), `/my-work/${ID}`, String(spaceKey));
+  }
+});
+
 test("màn gọn chỉ nhận Task của người (chưa giao ai cũng được)", () => {
   assert.equal(isWorkerDetailItem({ typeName: "Task", assigneeIsAgent: false }), true);
   assert.equal(isWorkerDetailItem({ typeName: "Task", assigneeIsAgent: true }), false);

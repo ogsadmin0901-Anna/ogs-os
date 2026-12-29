@@ -110,6 +110,8 @@ import {
 import { useTranslations } from "next-intl";
 import { compactAssignee, compactFormActive, compactToggleKind, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import type { Translate } from "@/i18n/translate";
+import { TaskCreateStudio } from "@/components/create-studio/task-create-studio";
+import { studioContextOfPath, type TaskStudioSource } from "@/lib/tasks/task-studio-model";
 
 // Máy tính / tablet: nút "+ Tạo nhanh" trên thanh trên. Điện thoại (< 768px — OGS-74 / UX-05): nút tròn nổi 56px góc phải dưới, nằm
 // ngay trên thanh đáy (chừa safe-area iPhone); vùng nội dung có lề đáy (MainContent) để nút không đè nội dung cuối trang.
@@ -293,18 +295,21 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
           )}
         </div>
       )}
-      {flow === "customer" && <QuickCreateCustomerFlow spaces={menu.customerSpaces} currentSpaceId={ctx.spaceId} onClose={close} />}
+      {flow === "customer" && (
+        <QuickCreateCustomerFlow spaces={menu.customerSpaces} currentSpaceId={ctx.spaceId} studio={menu.customerStudio} onClose={close} />
+      )}
       {flow === "deal" && <QuickCreateDealFlow spaces={menu.dealSpaces} currentSpaceId={ctx.spaceId} customer={menu.customer} onClose={close} />}
       {flow === "task" &&
         (menu.customer?.canTask ? (
           // OGS-171: hồ sơ khách → cùng form Tạo việc, điền sẵn Clients + khách.
           <QuickCreateDialog
+            source="quickCreate"
             onClose={close}
             onCreated={onCreated}
             prefill={{ area: "CLIENTS", spaceId: menu.customer.spaceId, customerId: menu.customer.id }}
           />
         ) : (
-          <QuickCreateDialog onClose={close} onCreated={onCreated} project={menu.project} />
+          <QuickCreateDialog source="quickCreate" onClose={close} onCreated={onCreated} project={menu.project} />
         ))}
       {editPanel}
     </>
@@ -318,6 +323,58 @@ const NO_OPTIONS: QuickCreateSpaceOptions = { members: [], sprints: [] };
 /** Khoá chống trùng của 1 lần mở hộp (OGS-171): bấm Lưu nhiều lần / gửi lại sau lỗi mạng vẫn chỉ ra 1 việc. */
 function newIdempotencyKey(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `qc-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+type QuickCreateDialogProps = {
+  onClose: () => void;
+  onCreated: (created: QuickCreateResult) => void;
+  /**
+   * OGS-332: tạo nhiều việc 1 lần (nhiều nhãn) — hộp đã tự báo "Đã tạo N việc"; nơi gọi chỉ làm mới dữ liệu. Gọi cả khi vài nhãn lỗi (hộp
+   * vẫn mở) — đừng đóng hộp ở đây.
+   */
+  onCreatedBatch?: (created: QuickCreateResult[]) => void;
+  project?: QuickCreateMenu["project"];
+  /** OGS-247 / OGS-304: `sourceOfGrowth` — mở từ tab Vận hành thương mại: gắn ngầm Nguồn tăng trưởng của tab (form không hiện ô nguồn). */
+  prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string; brandId?: string; projectId?: string; sourceOfGrowth?: GrowthSource } | null;
+  initial?: { title?: string; description?: string; assigneeId?: string | null } | null;
+};
+
+/**
+ * OGS-369 — "Tạo việc" của mọi nơi đang dùng hộp này (+ Tạo nhanh, Client Studio, Project, Lịch, Chat, cảnh báo CEO): cờ createStudio.task
+ * bật (mặc định) → form chung Create Studio (TaskCreateStudio — cùng ô, cùng thứ tự, chỉ khác phần tự điền); tắt → hộp cũ bên dưới.
+ * `source` = nơi mở (crumb của form). `notify` = form tự báo "Đã tạo …" (nơi gọi chưa tự báo trong onCreated).
+ */
+export function QuickCreateDialog({
+  source = "quickCreate",
+  notify = false,
+  ...props
+}: QuickCreateDialogProps & { source?: TaskStudioSource; notify?: boolean }) {
+  const { prefill, project, initial, onClose, onCreated } = props;
+  // "+ Tạo nhanh" trên thanh trên: tự điền theo trang đang mở (Tài chính, Nhân sự, space đang xem…) khi nơi gọi không điền sẵn.
+  const pathname = usePathname();
+  const page = source === "quickCreate" ? studioContextOfPath(pathname) : null;
+  return (
+    <TaskCreateStudio
+      context={{
+        source: page?.source ?? source,
+        area: prefill?.area ?? page?.area ?? null,
+        spaceId: prefill?.spaceId ?? page?.spaceId ?? null,
+        customerId: prefill?.customerId ?? null,
+        brandId: prefill?.brandId ?? null,
+        projectId: prefill?.projectId ?? null,
+        title: initial?.title ?? null,
+        description: initial?.description ?? null,
+        assigneeId: initial?.assigneeId ?? null,
+      }}
+      // Trang Project (menu "+ Tạo nhanh"): máy chủ điền theo dự án (khách / nhãn / dịch vụ hoặc OS).
+      projectId={prefill?.projectId ? null : (project?.id ?? null)}
+      sourceOfGrowth={prefill?.sourceOfGrowth ?? null}
+      notify={notify}
+      onClose={onClose}
+      onCreated={(created) => onCreated({ id: created.id, spaceId: created.spaceId, code: created.code })}
+      legacy={() => <LegacyQuickCreateDialog {...props} />}
+    />
+  );
 }
 
 /**
@@ -335,26 +392,14 @@ function newIdempotencyKey(): string {
  * Tạo xong 1 việc → `onCreated` như cũ; từ 2 việc → hộp tự báo "Đã tạo N việc: <mã>…" rồi gọi `onCreatedBatch`. Có nhãn lỗi → hộp không
  * đóng, nêu tên nhãn lỗi, tự bỏ tick các nhãn đã tạo xong.
  */
-export function QuickCreateDialog({
+function LegacyQuickCreateDialog({
   onClose,
   onCreated,
   onCreatedBatch,
   project = null,
   prefill = null,
   initial = null,
-}: {
-  onClose: () => void;
-  onCreated: (created: QuickCreateResult) => void;
-  /**
-   * OGS-332: tạo nhiều việc 1 lần (nhiều nhãn) — hộp đã tự báo "Đã tạo N việc"; nơi gọi chỉ làm mới dữ liệu. Gọi cả khi vài nhãn lỗi (hộp
-   * vẫn mở) — đừng đóng hộp ở đây.
-   */
-  onCreatedBatch?: (created: QuickCreateResult[]) => void;
-  project?: QuickCreateMenu["project"];
-  /** OGS-247 / OGS-304: `sourceOfGrowth` — mở từ tab Vận hành thương mại: gắn ngầm Nguồn tăng trưởng của tab (form không hiện ô nguồn). */
-  prefill?: { area: WorkAreaValue; spaceId?: string; customerId?: string; brandId?: string; projectId?: string; sourceOfGrowth?: GrowthSource } | null;
-  initial?: { title?: string; description?: string; assigneeId?: string | null } | null;
-}) {
+}: QuickCreateDialogProps) {
   const tr = useTranslations("components.quickCreate.quickCreateButton");
   const tWaiting = useTranslations("components.workWaiting");
   const tlArea = useTranslations("common.workArea");
