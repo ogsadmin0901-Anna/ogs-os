@@ -21,7 +21,14 @@ import {
   StudioSection,
   type StudioMode,
 } from "@/components/create-studio/studio-drawer";
-import { createTaskFromStudio, getTaskStudioSetup, type TaskStudioCreated, type TaskStudioSetup } from "@/actions/task-studio";
+import {
+  createTaskFromStudio,
+  getStudioCustomerLink,
+  getTaskStudioSetup,
+  type StudioCustomerLink,
+  type TaskStudioCreated,
+  type TaskStudioSetup,
+} from "@/actions/task-studio";
 import {
   listQuickCreateCustomers,
   listQuickCreateCustomerTargets,
@@ -54,6 +61,7 @@ import {
   pruneStudioPeople,
   studioAreaChips,
   studioErrors,
+  studioHasCustomerContext,
   studioPayload,
   studioQuickDay,
   studioServerErrorField,
@@ -178,6 +186,8 @@ function stripEmpty(ctx: TaskStudioContext): TaskStudioContext {
 
 type People = { spaceId: string; status: "loading" | "ready" | "error"; assignees: QuickCreateMember[]; members: QuickCreateMember[] };
 type Customers = { spaceId: string; status: "loading" | "ready" | "error"; list: QuickCreateCustomerOption[] };
+/** OGS-369 v3: khách của ngữ cảnh + nhãn — ô Client / Brand tuỳ chọn khi Không gian khác Khách hàng. */
+type Link = { customerId: string; status: "loading" | "ready" | "error"; data: StudioCustomerLink | null };
 type Targets = {
   key: string;
   status: "loading" | "ready" | "error";
@@ -216,6 +226,7 @@ function TaskStudioForm({
   const [people, setPeople] = useState<People | null>(null);
   const [customers, setCustomers] = useState<Customers | null>(null);
   const [targets, setTargets] = useState<Targets | null>(null);
+  const [link, setLink] = useState<Link | null>(null);
   const [peopleQuery, setPeopleQuery] = useState("");
   const keyRef = useRef(newTaskStudioKey());
   const savingRef = useRef(false);
@@ -227,6 +238,9 @@ function TaskStudioForm({
   const pickedSpace = areaSpaces.find((s) => s.id === draft.spaceId) ?? null;
   const customPlace = !!pickedSpace && draft.area !== OTHERS_AREA && !!draft.area && !isAreaHomeSpace(draft.area as WorkAreaValue, pickedSpace.key);
   const clients = draft.area === "CLIENTS";
+  // OGS-369 v3: mở từ ngữ cảnh 1 khách → đổi Không gian giữ Client / Brand; Không gian khác Khách hàng hiện 2 ô tuỳ chọn + "Bỏ gắn khách".
+  const customerContext = studioHasCustomerContext(context);
+  const showLink = customerContext && !!draft.area && !clients;
   const spaceId = draft.spaceId;
   const dirty = isStudioDirty(draft, initial.current);
 
@@ -297,6 +311,28 @@ function TaskStudioForm({
     };
   }, [customerId, spaceId]);
 
+  // OGS-369 v3: khách đang gắn (bỏ gắn rồi → khách của ngữ cảnh, để gắn lại) + nhãn — chỉ cần xem được khách.
+  const linkCustomerId = showLink ? draft.customerId || (context.customerId ?? "") : "";
+  useEffect(() => {
+    if (!linkCustomerId) return;
+    let alive = true;
+    setLink({ customerId: linkCustomerId, status: "loading", data: null });
+    getStudioCustomerLink(linkCustomerId)
+      .then((data) => {
+        if (!alive) return;
+        setLink({ customerId: linkCustomerId, status: data ? "ready" : "error", data });
+        // Nhãn điền sẵn không còn trong danh sách (đã ẩn / không thuộc khách) → bỏ; không tự chọn nhãn (ô tuỳ chọn).
+        const fix = (d: TaskStudioDraft): TaskStudioDraft =>
+          d.customerId === linkCustomerId && d.brandId && !data?.brands.some((b) => b.id === d.brandId) ? { ...d, brandId: "" } : d;
+        setDraft(fix);
+        initial.current = fix(initial.current);
+      })
+      .catch(() => alive && setLink({ customerId: linkCustomerId, status: "error", data: null }));
+    return () => {
+      alive = false;
+    };
+  }, [linkCustomerId]);
+
   const peopleReady = people?.spaceId === spaceId && people.status === "ready" ? people : null;
   const assigneeList = useMemo(() => peopleReady?.assignees ?? [], [peopleReady]);
   const memberList = useMemo(() => peopleReady?.members ?? [], [peopleReady]);
@@ -304,6 +340,7 @@ function TaskStudioForm({
   const personLabel = (p: { id: string; name: string }) => (p.id === viewerId ? t("toi", { name: p.name }) : p.name);
   const customersReady = customers?.spaceId === spaceId ? customers : null;
   const targetsReady = targets?.key === `${spaceId}:${customerId}` ? targets : null;
+  const linkReady = link?.customerId === linkCustomerId ? link : null;
 
   const focusField = (field: FieldKey) => {
     const section = STUDIO_FIELD_SECTION[field];
@@ -397,6 +434,9 @@ function TaskStudioForm({
 
   const customerOptions = (customersReady?.list ?? []).map((c) => ({ value: c.id, label: customerOptionLabel(c) }));
   const brandOptions = (targetsReady?.brands ?? []).map((b) => ({ value: b.id, label: b.name }));
+  const linkCustomer = linkReady?.data?.customer ?? null;
+  const linkCustomerOptions = linkCustomer ? [{ value: linkCustomer.id, label: customerOptionLabel(linkCustomer) }] : [];
+  const linkBrandOptions = [{ value: "", label: t("chuaChonNhan") }, ...(linkReady?.data?.brands ?? []).map((b) => ({ value: b.id, label: b.name }))];
   const projectOptions = [{ value: "", label: t("chuaGanProject") }, ...(targetsReady?.projects ?? []).map((p) => ({ value: p.id, label: p.label }))];
   const serviceOptions = [{ value: "", label: t("chuaChonDichVu") }, ...(targetsReady?.services ?? []).map((s) => ({ value: s.id, label: s.label }))];
   const recipientPeople = useMemo(() => {
@@ -455,7 +495,12 @@ function TaskStudioForm({
                     aria-checked={draft.area === a.area}
                     disabled={saving}
                     data-area={a.area}
-                    onClick={() => update((d) => withStudioArea(d, a.area as StudioArea, chips), ["area", "customer", "brand"])}
+                    onClick={() =>
+                      update(
+                        (d) => withStudioArea(d, a.area as StudioArea, chips, { keepCustomer: customerContext, spaceId: context.spaceId }),
+                        ["area", "customer", "brand"],
+                      )
+                    }
                     className={cn(CHIP, draft.area === a.area && CHIP_ON)}
                   >
                     {t(`area.${a.area}`)}
@@ -537,6 +582,56 @@ function TaskStudioForm({
                   placeholder={t("chuaChonDichVu")}
                   disabled={saving || !draft.customerId || targetsReady?.status !== "ready"}
                 />
+              )}
+            </StudioField>
+          </div>
+        )}
+
+        {showLink && (
+          <div className={cn(STUDIO_GRID, "mt-3.5")} data-task-studio-customer-link>
+            <StudioField
+              label={t("client")}
+              hint={t("ganKhachGoiY")}
+              error={err("customer") ?? (linkReady?.status === "error" ? t("khongTaiDuocKhachGan") : null)}
+            >
+              {(id) => (
+                <div ref={ref("customer")} className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <CustomSelect
+                      id={id}
+                      value={draft.customerId}
+                      onChange={(v) => update((d) => withStudioCustomer(d, v), ["customer", "brand"])}
+                      options={linkCustomerOptions}
+                      placeholder={linkReady?.status === "loading" || !linkReady ? t("dangTai") : t("chuaGanKhach")}
+                      disabled={saving || linkReady?.status !== "ready"}
+                    />
+                  </div>
+                  {draft.customerId && (
+                    <button
+                      type="button"
+                      onClick={() => update((d) => withStudioCustomer(d, ""), ["customer", "brand"])}
+                      disabled={saving}
+                      className="min-h-[38px] shrink-0 rounded-[9px] border border-os-line bg-os-surface px-3 text-[13px] font-semibold text-os-ink hover:bg-os-page disabled:opacity-50"
+                      data-task-studio-unlink
+                    >
+                      {t("boGanKhach")}
+                    </button>
+                  )}
+                </div>
+              )}
+            </StudioField>
+            <StudioField label={t("brand")} error={err("brand")}>
+              {(id) => (
+                <div ref={ref("brand")}>
+                  <CustomSelect
+                    id={id}
+                    value={draft.brandId}
+                    onChange={(v) => update((d) => ({ ...d, brandId: v }), ["brand"])}
+                    options={linkBrandOptions}
+                    placeholder={draft.customerId ? t("chuaChonNhan") : t("chonKhachTruoc")}
+                    disabled={saving || !draft.customerId || linkReady?.status !== "ready"}
+                  />
+                </div>
               )}
             </StudioField>
           </div>

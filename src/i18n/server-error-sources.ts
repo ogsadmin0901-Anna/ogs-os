@@ -9,6 +9,10 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // OGS-369 — form Tạo việc chung (lib/tasks/task-studio-model.ts TASK_STUDIO_MSG, actions/task-studio.ts).
   taskStudioRiengTuChiNguoiTao: "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
   taskStudioRiengTuKhongDuyet: "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo",
+  // OGS-374 — trang Đã xoá + khôi phục Task / Project chỉ CEO V6.3 (lib/trash/trash-model.ts TRASH_MSG).
+  trashChiCeo: "Chỉ CEO V6.3 xem được mục Đã xoá và khôi phục",
+  trashKhongCo: "Mục này không có trong danh sách Đã xoá",
+  trashKhoiPhucChaTruoc: "Khôi phục việc cha trước",
   // OGS-375 — CEO / Quản lý giao việc cho người chưa ở space HR & FIN (lib/tasks/open-assignee-model.ts OPEN_ASSIGNEE_MSG).
   openAssigneeChuaOSpace: "{name} chưa ở space này — thêm vào space trước",
   // OGS-334 — Sắp xếp Theo hạn / Tự xếp của bảng Công việc V3 (actions/my-work-order.ts).
@@ -107,7 +111,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chiCeoHoacAdminGanNhom: "Chỉ CEO hoặc Admin được gắn nhóm phụ trách cho khách",
   nhomPhuTrachKhongTonTai: "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
   // OGS-169 — Clients: 5 trạng thái khách, lý do hủy, API /api/v1/clients.
-  trangThaiKhachKhongHopLe: "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+  trangThaiKhachKhongHopLe: "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
   nhapLyDoHuyKhiChuyenKhach: "Nhập lý do hủy khi chuyển khách sang Đã hủy",
   lyDoHuyToiDa: "Lý do hủy tối đa 500 ký tự",
   lyDoHuyKhongHopLe: "Lý do hủy không hợp lệ",

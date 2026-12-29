@@ -1,16 +1,13 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
-import { CustomerPicker } from "@/components/clients/customer-picker";
-import { ClientsCreateTaskButton } from "@/components/clients/clients-create-task";
 import { WorkFilterBar, WorkList } from "@/components/clients/clients-work-tree";
-import { clientsTabHref } from "@/lib/crm/clients-screen-model";
 import {
   EMPTY_TREE_FILTER,
   buildWorkList,
+  countMatched,
   filterTreeTasks,
   isTreeFiltered,
   treePeople,
@@ -18,40 +15,40 @@ import {
   type WorkTreeFilter,
 } from "@/lib/crm/clients-work-tree-model";
 import type { Ymd } from "@/lib/calendar-time";
+import type { WorkStatus } from "@/lib/work-item-status";
 
 // Tab "Danh mục việc" (OGS-247 → gọn ở OGS-277): hàng ô tìm + nút Lọc + "+ Tạo việc" (không có với Finance — chỉ xem), chip bộ lọc đang bật,
 // rồi danh sách phẳng xếp theo hạn (trễ hạn → hạn gần → không có hạn). Ô Khách hàng (dùng chung với Tổng quan, theo URL ?customer=) nằm trong
 // tấm lọc; Xóa lọc không đụng ô Khách hàng (bỏ bằng × trên chip). Mặc định ẩn việc Hoàn thành / Đã hủy.
 // Bộ lọc chạy ở trình duyệt trên dữ liệu máy chủ đã cắt theo phạm vi vai.
+// OGS-356: nay là chế độ "Danh mục việc" của tab Công việc. Ô chọn khách nằm ở khung chung (Phạm vi khách hàng); "+ Tạo việc" là nút chính đầu
+// màn; máy chủ chỉ đưa việc thuộc khối việc của vai (CEO mọi khối, Quản lý / Staff khối Client, Tài chính khối FIN).
+// OGS-358: ?status= (bấm dòng trạng thái ở Tiến độ công việc của Client 360) chọn sẵn ô Trạng thái; đang lọc Trạng thái thì hiện dòng
+// "n việc · <trạng thái>" (cùng số với Client 360) và mở sẵn việc con khớp.
 
 export function ClientsCatalogTab({
   spaceId,
-  customers,
-  customerId,
+  hasCustomers,
   data,
   today,
-  canCreateTask,
+  initialStatus = null,
 }: {
   spaceId: string;
-  customers: readonly { id: string; name: string; code: string | null }[];
-  customerId: string | null;
+  hasCustomers: boolean;
   data: WorkTreeData;
   /** Hôm nay (giờ VN) — tô đỏ / xếp việc trễ hạn. */
   today: Ymd;
-  /** "+ Tạo việc": CEO, Manager, Staff (Finance chỉ xem). */
-  canCreateTask: boolean;
+  /** ?status= trên URL — ô Trạng thái chọn sẵn. */
+  initialStatus?: WorkStatus | null;
 }) {
   const t = useTranslations("components.clients.tree");
-  const router = useRouter();
-  const [, startNav] = useTransition();
-  const [filter, setFilter] = useState<WorkTreeFilter>(EMPTY_TREE_FILTER);
+  const [filter, setFilter] = useState<WorkTreeFilter>(() => (initialStatus ? { ...EMPTY_TREE_FILTER, status: initialStatus } : EMPTY_TREE_FILTER));
   const shown = useMemo(() => filterTreeTasks(data, filter), [data, filter]);
   const rows = useMemo(() => buildWorkList(data, shown, today), [data, shown, today]);
   const people = useMemo(() => treePeople(data.tasks), [data.tasks]);
 
-  if (customers.length === 0) return <ScreenEmpty title={t("khongCoKhach")} />;
+  if (!hasCustomers) return <ScreenEmpty title={t("khongCoKhach")} />;
 
-  const selected = customerId ? customers.find((c) => c.id === customerId) : undefined;
   const reset = () => setFilter(EMPTY_TREE_FILTER);
 
   return (
@@ -62,16 +59,14 @@ export function ClientsCatalogTab({
         onReset={reset}
         people={people}
         resultCount={rows.length}
-        action={canCreateTask ? <ClientsCreateTaskButton spaceId={spaceId} customerId={customerId} /> : undefined}
-        fields={{
-          customer: {
-            picker: <CustomerPicker spaceId={spaceId} tab="catalog" customers={customers} value={customerId} />,
-            selected: selected ? selected.name : null,
-            onClear: () => startNav(() => router.push(clientsTabHref(spaceId, "catalog", null))),
-          },
-          // OGS-304: bỏ ô lọc Nguồn tăng trưởng (trùng Dịch vụ) — nguồn chỉ còn dùng ở tab Vận hành thương mại.
-        }}
+        // OGS-304: bỏ ô lọc Nguồn tăng trưởng (trùng Dịch vụ) — nguồn chỉ còn dùng ở tab Vận hành thương mại.
+        fields={{}}
       />
+      {filter.status && data.tasks.length > 0 && (
+        <p data-work-status-count className="text-[13px] text-os-muted">
+          {t("soViecTheoTrangThai", { n: countMatched(shown), status: t(`status.${filter.status}`) })}
+        </p>
+      )}
       {data.tasks.length === 0 ? (
         <ScreenEmpty title={t("chuaCoViec")} hint={t("chuaCoViecGoiY")} />
       ) : rows.length === 0 && isTreeFiltered(filter) ? (
@@ -91,7 +86,15 @@ export function ClientsCatalogTab({
           }
         />
       ) : (
-        <WorkList spaceId={spaceId} rows={rows} showSource={false} sourceLinks={false} data={data} showArchived={filter.showArchived} />
+        <WorkList
+          spaceId={spaceId}
+          rows={rows}
+          showSource={false}
+          sourceLinks={false}
+          data={data}
+          showArchived={filter.showArchived}
+          expandSubtasks={!!filter.status}
+        />
       )}
       {data.truncated && <p className="text-[12px] text-os-muted">{t("quaNhieuViec")}</p>}
     </div>

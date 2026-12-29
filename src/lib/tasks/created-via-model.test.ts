@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { apiCreatedVia, createdViaOf, isChatGptClient, isCreatedVia } from "./created-via-model";
+import { CONNECTOR_APP } from "../mcp/connector-app-model";
+import { apiCreatedVia, createdViaOf, isCreatedVia } from "./created-via-model";
 
 const base = { agent: false, person: false, mcp: false };
 
@@ -14,9 +15,9 @@ test("created_via: bot (route agent / làm thay người) → agent", () => {
 });
 
 test("created_via: MCP — ChatGPT → chatgpt, ứng dụng khác → agent", () => {
-  assert.equal(createdViaOf({ ...base, mcp: true, mcpClientName: "ChatGPT" }), "chatgpt");
-  assert.equal(createdViaOf({ ...base, mcp: true, mcpClientName: "OpenAI connector" }), "chatgpt");
-  assert.equal(createdViaOf({ ...base, mcp: true, mcpClientName: "Claude" }), "agent");
+  assert.equal(createdViaOf({ ...base, mcp: true, mcpApp: CONNECTOR_APP.chatgpt }), "chatgpt");
+  assert.equal(createdViaOf({ ...base, mcp: true, mcpApp: CONNECTOR_APP.claude }), "agent");
+  assert.equal(createdViaOf({ ...base, mcp: true, mcpApp: CONNECTOR_APP.unknown }), "agent");
   assert.equal(createdViaOf({ ...base, mcp: true }), "agent");
 });
 
@@ -26,9 +27,7 @@ test("created_via: API v1 — ngữ cảnh web tính là agent, MCP giữ nguyê
   assert.equal(apiCreatedVia("agent"), "agent");
 });
 
-test("created_via: nhận ra tên ChatGPT, bảng giá trị", () => {
-  assert.equal(isChatGptClient("chat gpt"), true);
-  assert.equal(isChatGptClient(null), false);
+test("created_via: bảng giá trị", () => {
   assert.equal(isCreatedVia("anna"), true);
   assert.equal(isCreatedVia("web"), false);
 });

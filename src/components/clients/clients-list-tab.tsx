@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 import { ClientCreateStudio } from "@/components/create-studio/client-create-studio";
 
 // Tab Danh sách (OGS-247, Mockup Phần 1 + Anna chốt 24/12): nút "+ Tạo khách hàng" (CEO, Commercial Manager), ô Tìm, nút Xuất Excel, bảng
-// 4 cột Khách · Mã · Trạng thái · PIC; bấm dòng mở trang Nhãn hàng của khách. Dưới thẻ: dòng "Đang xem: …" theo vai.
+// 4 cột Khách · Mã · Trạng thái · PIC; bấm dòng mở Client 360 của khách (OGS-356). Dưới thẻ: dòng "Đang xem: …" theo vai.
 // OGS-264: ô chọn Trạng thái cạnh ô Tìm (lọc chung với ô Tìm). Đang tìm / lọc → dòng đếm thêm "· đang hiện n", Xuất Excel chỉ xuất các
 // khách đang hiện (chưa lọc → toàn bộ khách trong phạm vi như cũ). Điện thoại (OGS-261): ô Tìm 1 hàng, ô Trạng thái hàng dưới, Xuất Excel /
 // Tạo khách hàng ở hàng cuối bên phải.
@@ -64,12 +64,15 @@ export function ClientsListTab({
   autoCreate = false,
   canExport,
   canDelete = false,
+  scopeName = null,
 }: {
   spaceId: string;
   spaceKey: string;
   rows: readonly ClientListRow[];
   viewerKind: ClientsViewerKind;
   meName: string;
+  /** OGS-356: tên khách đang chọn ở ô Phạm vi khách hàng (null = Tất cả) — dòng "Đang xem" khớp với ô phạm vi. */
+  scopeName?: string | null;
   canCreate: boolean;
   /** OGS-367: cờ createStudio.client — nút Tạo mở drawer. */
   createStudio?: boolean;
@@ -281,17 +284,14 @@ export function ClientsListTab({
             aria-label={t("locTrangThai")}
           />
         </MobileFilterCell>
-        {(showExport || canCreate) && (
+        {/* OGS-356: nút "＋ Tạo khách" là nút chính đầu màn Client Studio — thanh lọc không lặp nút (trạng thái trống vẫn có nút Tạo). */}
+        {showExport && (
           <div className={MOBILE_FILTER.actions}>
             <div className={cn(MOBILE_FILTER.end, "sm:contents")}>
-              {showExport && (
-                <button type="button" onClick={() => setExportOpen(true)} className={cn(GHOST, "sm:ml-auto")} aria-haspopup="dialog">
-                  <Download size={14} aria-hidden />
-                  {t("xuatExcel")}
-                </button>
-              )}
-              {/* Máy tính: nút Tạo vẫn đứng đầu thanh như cũ. */}
-              {canCreate && createLink("sm:order-first")}
+              <button type="button" onClick={() => setExportOpen(true)} className={cn(GHOST, "sm:ml-auto")} aria-haspopup="dialog">
+                <Download size={14} aria-hidden />
+                {t("xuatExcel")}
+              </button>
             </div>
           </div>
         )}
@@ -333,7 +333,7 @@ export function ClientsListTab({
             rows={shown}
             rowKey={(r) => r.id}
             rowHref={(r) => clientRowHref(spaceId, r)}
-            rowLabel={(r) => t("moNhanHangCua", { name: r.name })}
+            rowLabel={(r) => t("moHoSoKhach", { name: r.name })}
             minWidth="min-w-0"
             sort={sort}
             onSort={onSort}
@@ -345,7 +345,9 @@ export function ClientsListTab({
 
       <div data-clients-scope-note className="space-y-1 rounded-lg bg-os-page px-3 py-2 text-[13px] text-os-ink-soft">
         <p>
-          {allScope ? t("dangXemTatCa", { n: rows.length }) : t("dangXemCuaToi", { name: meName, n: rows.length })}
+          {scopeName
+            ? t("dangXemKhach", { name: scopeName })
+            : allScope ? t("dangXemTatCa", { n: rows.length }) : t("dangXemCuaToi", { name: meName, n: rows.length })}
           {filtered && t("dangHien", { n: shown.length })}
           {viewerKind === "staff" && t("khongCoNutTaoXoa")}
         </p>

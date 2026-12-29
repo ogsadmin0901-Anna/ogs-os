@@ -1,6 +1,6 @@
 import "server-only";
 import { currentAgentUserId, currentPersonUserId } from "@/lib/agent/context";
-import { currentMcpClientName, currentMcpUserId } from "@/lib/mcp/context";
+import { currentMcpApp, currentMcpUserId } from "@/lib/mcp/context";
 import { createdViaOf, type CreatedVia } from "@/lib/tasks/created-via-model";
 
 // OGS-369 — Nguồn tạo của lần gọi hiện tại, đọc từ ngữ cảnh máy chủ (route agent / MCP / bot làm thay người). Cookie / header từ trình
@@ -12,6 +12,6 @@ export function currentCreatedVia(): CreatedVia {
     agent: currentAgentUserId() !== undefined,
     person: currentPersonUserId() !== undefined,
     mcp,
-    mcpClientName: mcp ? currentMcpClientName() : null,
+    mcpApp: mcp ? (currentMcpApp() ?? null) : null,
   });
 }

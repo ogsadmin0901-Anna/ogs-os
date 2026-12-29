@@ -9,7 +9,7 @@ import { PRIVATE_ASSIGNEE_MSG } from "@/lib/private-work-model";
 import { TASK_APPROVAL_MSG } from "@/lib/task-approval-model";
 
 // OGS-369 — form "Tạo việc" dùng chung mọi nơi (Create Studio V3 · US3, mapping OGS-366 6.3 Anna chốt 28/12). Luật THUẦN của form: 5 chip
-// Không gian, tự điền theo nơi mở, đổi Không gian xoá liên kết khách, Riêng tư khoá người nhận, mặc định (PIC = tôi, P2, To-do), lỗi từng
+// Không gian, tự điền theo nơi mở, đổi Không gian xoá liên kết không còn hợp (v3: giữ khách khi có ngữ cảnh khách), Riêng tư khoá người nhận, mặc định (PIC = tôi, P2, To-do), lỗi từng
 // ô, dữ liệu gửi máy chủ. Máy chủ kiểm lại hết (src/actions/task-studio.ts → create-task-core.ts). Test: task-studio-model.test.ts.
 
 // ---------- Không gian ----------
@@ -166,6 +166,14 @@ export interface TaskStudioContext {
   assigneeId?: string | null;
 }
 
+/**
+ * OGS-369 v3 (Anna 29/12): form mở từ nơi có ngữ cảnh 1 khách (Client Studio, Client 360, tab Công việc của khách, Project của khách — nơi
+ * mở truyền `customerId`) → việc giữ gắn khách (và nhãn) ở MỌI Không gian; Không gian khác Khách hàng: Client / Brand tuỳ chọn, bỏ gắn được.
+ */
+export function studioHasCustomerContext(ctx: Pick<TaskStudioContext, "customerId"> | null | undefined): boolean {
+  return !!ctx?.customerId;
+}
+
 /** Không gian chọn sẵn: theo nơi mở → Không gian chứa space nơi mở → chip đầu tiên. Không gian không có nơi lưu không được chọn sẵn. */
 function initialArea(areas: readonly StudioAreaChoice[], ctx: TaskStudioContext): StudioArea | "" {
   const usable = areas.filter((a) => a.spaces.length > 0);
@@ -182,14 +190,15 @@ const autoSpace = (spaces: readonly { id: string }[] | undefined, wanted?: strin
 
 /**
  * Bản nháp khi mở form (AC4): PIC = tôi (hoặc PIC gợi ý), P2, To-do (Kanban = cột nếu hợp lệ), Riêng tư tắt, Việc chung, các khối nâng cao
- * trống. Khách / Nhãn / Dự án / Dịch vụ chỉ điền khi Không gian = Khách hàng; dự án nội bộ (trang Project ở OS) giữ ở OS.
+ * trống. Dự án / Dịch vụ chỉ điền khi Không gian = Khách hàng; dự án nội bộ (trang Project ở OS) giữ ở OS. Khách / Nhãn: Khách hàng → điền
+ * khi có nơi lưu; Không gian khác → điền theo ngữ cảnh khách (v3, tuỳ chọn).
  */
 export function initialStudioDraft(areas: readonly StudioAreaChoice[], ctx: TaskStudioContext, viewerId: string): TaskStudioDraft {
   const area = initialArea(areas, ctx);
   const spaces = areas.find((a) => a.area === area)?.spaces;
   const spaceId = autoSpace(spaces, ctx.spaceId);
   const clients = area === "CLIENTS" && !!spaceId;
-  const customerId = clients ? (ctx.customerId ?? "") : "";
+  const customerId = clients || (!!area && area !== "CLIENTS") ? (ctx.customerId ?? "") : "";
   const pic = ctx.assigneeId || viewerId;
   return {
     title: ctx.title ?? "",
@@ -198,8 +207,8 @@ export function initialStudioDraft(areas: readonly StudioAreaChoice[], ctx: Task
     customerId,
     brandId: customerId ? (ctx.brandId ?? "") : "",
     // Dự án nội bộ chỉ giữ khi nơi lưu đúng space của dự án (hộp chỉ có space OGS OS — dự án space khác tạo ở trang dự án).
-    projectId: customerId || (area === "INTERNAL" && spaceId && (!ctx.spaceId || ctx.spaceId === spaceId)) ? (ctx.projectId ?? "") : "",
-    serviceId: customerId ? (ctx.serviceId ?? "") : "",
+    projectId: (clients && customerId) || (area === "INTERNAL" && spaceId && (!ctx.spaceId || ctx.spaceId === spaceId)) ? (ctx.projectId ?? "") : "",
+    serviceId: clients && customerId ? (ctx.serviceId ?? "") : "",
     assignMode: "single",
     recipientIds: pic ? [pic] : [],
     picId: pic,
@@ -269,11 +278,29 @@ export function studioContextOfPath(pathname: string | null | undefined): Pick<T
 
 // ---------- Đổi lựa chọn ----------
 
-/** Đổi Không gian (AC2): xoá Khách, Nhãn, Dự án, Dịch vụ; nơi lưu tự chọn khi Không gian chỉ có 1. Các ô khác giữ nguyên. */
-export function withStudioArea(draft: TaskStudioDraft, area: StudioArea, areas: readonly StudioAreaChoice[]): TaskStudioDraft {
+/**
+ * Đổi Không gian (AC2, sửa v3): luôn xoá Dự án, Dịch vụ. Khách + Nhãn: GIỮ khi form có ngữ cảnh khách (`keepCustomer` — sang Không gian
+ * khác thành ô tuỳ chọn, về lại Khách hàng dùng tiếp, Nhãn lại bắt buộc), không có ngữ cảnh → xoá. Nơi lưu: space nơi mở (`spaceId`) nếu
+ * thuộc Không gian mới, không thì tự chọn khi Không gian chỉ có 1. Các ô khác giữ nguyên.
+ */
+export function withStudioArea(
+  draft: TaskStudioDraft,
+  area: StudioArea,
+  areas: readonly StudioAreaChoice[],
+  opts: { keepCustomer?: boolean; spaceId?: string | null } = {},
+): TaskStudioDraft {
   if (area === draft.area) return draft;
   const spaces = areas.find((a) => a.area === area)?.spaces;
-  return { ...draft, area, spaceId: autoSpace(spaces), customerId: "", brandId: "", projectId: "", serviceId: "" };
+  const keep = !!opts.keepCustomer && !!draft.customerId;
+  return {
+    ...draft,
+    area,
+    spaceId: autoSpace(spaces, opts.spaceId),
+    customerId: keep ? draft.customerId : "",
+    brandId: keep ? draft.brandId : "",
+    projectId: "",
+    serviceId: "",
+  };
 }
 
 /** Đổi Khách: xoá Nhãn, Dự án, Dịch vụ. */
@@ -578,7 +605,8 @@ export function hasStudioAdvanced(draft: TaskStudioDraft): boolean {
 
 /**
  * Bản nháp → dữ liệu gửi `createTaskFromStudio`. Việc chung = 1 việc: assigneeId = PIC chính, người nhận còn lại + Người phối hợp →
- * collaboratorIds. Không gian khác Khách hàng → không gửi Khách / Nhãn / Dự án của khách / Dịch vụ. Riêng tư → không gửi người phối hợp.
+ * collaboratorIds. Không gian khác Khách hàng → không gửi Dự án của khách / Dịch vụ; Khách + Nhãn gửi khi còn trên form (v3 — ngữ cảnh khách).
+ * Riêng tư → không gửi người phối hợp.
  * Nhắc ai mặc định PIC. Lặp hằng tuần lấy thứ của Ngày làm (không có → Deadline gốc → hôm nay).
  */
 export function studioPayload(
@@ -621,8 +649,8 @@ export function studioPayload(
     ...(draft.spaceId ? { spaceId: draft.spaceId } : {}),
     title: draft.title.trim(),
     ...(description ? { description } : {}),
-    ...(clients && draft.customerId ? { customerId: draft.customerId } : {}),
-    ...(clients && draft.brandId ? { brandId: draft.brandId } : {}),
+    ...(draft.customerId ? { customerId: draft.customerId } : {}),
+    ...(draft.customerId && draft.brandId ? { brandId: draft.brandId } : {}),
     ...(clients && draft.serviceId ? { serviceId: draft.serviceId } : {}),
     ...((clients && draft.customerId) || draft.area === "INTERNAL" ? (draft.projectId ? { projectId: draft.projectId } : {}) : {}),
     ...(draft.picId ? { assigneeId: draft.picId } : {}),

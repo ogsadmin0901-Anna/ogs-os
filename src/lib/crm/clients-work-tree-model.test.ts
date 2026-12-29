@@ -5,6 +5,7 @@ import {
   buildWorkList,
   cleanTreeFilter,
   countBySource,
+  countMatched,
   countWork,
   filterTreeTasks,
   hidesClosed,
@@ -207,4 +208,35 @@ test("OGS-306: mặc định ẩn việc / việc con người xem đã lưu tr�
   assert.equal(isTreeFiltered({ ...EMPTY_TREE_FILTER, showArchived: true }), true);
   assert.equal(cleanTreeFilter({ showArchived: true }).showArchived, true);
   assert.equal(cleanTreeFilter({ showArchived: "1" }).showArchived, false);
+});
+
+test("OGS-358: lọc Trạng thái (?status= từ Client 360) áp cả việc con; số việc khớp = việc chính khớp + việc con khớp", () => {
+  const d: WorkTreeData = {
+    ...data,
+    tasks: [
+      task("1", {
+        status: "IN_PROGRESS",
+        subtasks: [
+          { id: "s1", code: "OGS-1.1", title: "Con làm", status: "IN_PROGRESS", assignee: an, due: null },
+          { id: "s2", code: "OGS-1.2", title: "Con chưa", status: "TODO", assignee: an, due: null },
+        ],
+      }),
+      task("2", { status: "TODO", subtasks: [{ id: "s3", code: "OGS-2.1", title: "Con làm", status: "IN_PROGRESS", assignee: binh, due: null }] }),
+      task("3", { status: "IN_PROGRESS", archived: true }),
+      task("4", { status: "DONE", subtasks: [{ id: "s4", code: "OGS-4.1", title: "Xong", status: "DONE", assignee: an, due: null }] }),
+    ],
+  };
+  const shown = filterTreeTasks(d, { ...EMPTY_TREE_FILTER, status: "IN_PROGRESS" });
+  assert.deepEqual(
+    shown.map((s) => [s.task.id, s.dimmed, s.task.subtasks.map((x) => x.id)]),
+    [
+      ["1", false, ["s1"]],
+      ["2", true, ["s3"]],
+    ],
+  );
+  assert.equal(countMatched(shown), 3);
+  const done = filterTreeTasks(d, { ...EMPTY_TREE_FILTER, status: "DONE" });
+  assert.equal(countMatched(done), 2);
+  // Lọc khác (PIC) vẫn giữ đủ việc con của việc chính khớp.
+  assert.deepEqual(filterTreeTasks(d, { ...EMPTY_TREE_FILTER, pic: "u1" })[0].task.subtasks.map((x) => x.id), ["s1", "s2"]);
 });

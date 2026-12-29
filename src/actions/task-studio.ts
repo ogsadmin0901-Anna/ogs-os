@@ -1,8 +1,8 @@
 "use server";
 
 // OGS-369 — form "Tạo việc" dùng chung (Create Studio V3 · US3). Dữ liệu mở form + lưu, MỌI lần tạo đi qua hàm tạo lõi
-// (src/lib/tasks/create-task-core.ts): quyền Không gian theo vai trò (areasForActor), chuỗi Khách → Nhãn, bỏ liên kết khách khi Không gian
-// khác Khách hàng, Riêng tư, khoá chống trùng (Idempotency-Key 24 giờ), Nguồn tạo (staff). Luật thuần của form: lib/tasks/task-studio-model.ts.
+// (src/lib/tasks/create-task-core.ts): quyền Không gian theo vai trò (areasForActor), chuỗi Khách → Nhãn, bỏ Dự án / Dịch vụ khi Không
+// gian khác Khách hàng (v3: khách + nhãn giữ, kiểm khách xem được), Riêng tư, khoá chống trùng (Idempotency-Key 24 giờ), Nguồn tạo (staff). Luật thuần của form: lib/tasks/task-studio-model.ts.
 // Người / khách / nhãn / dự án / dịch vụ của nơi lưu dùng lại action của hộp Tạo việc cũ (actions/quick-create.ts).
 
 import { z } from "zod";
@@ -20,6 +20,7 @@ import { resolveWaitingUser, writeWorkItemWaiting } from "@/lib/work-waiting-ser
 import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
 import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { isCreateStudioOn, isTaskOthersOn } from "@/lib/create-studio/create-studio-flag";
+import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { STUDIO_STATUSES, TASK_STUDIO_MSG, type TaskStudioContext } from "@/lib/tasks/task-studio-model";
 import { getTaskCreateSetup, type TaskCreateArea } from "@/actions/quick-create";
 
@@ -83,6 +84,36 @@ async function projectContext(session: AuthSession, projectId: string): Promise<
   return { area: "INTERNAL", spaceId: row.spaceId, projectId: row.id };
 }
 
+export interface StudioCustomerLink {
+  customer: { id: string; name: string; code: string | null };
+  /** Nhãn chưa ẩn của khách. */
+  brands: { id: string; name: string }[];
+}
+
+/** Số nhãn tối đa nạp cho ô Brand (như hộp Tạo việc cũ). */
+const LINK_BRAND_LIMIT = 200;
+
+/**
+ * OGS-369 v3: ô Client / Brand tuỳ chọn khi Không gian khác Khách hàng và form mở từ ngữ cảnh 1 khách. Chỉ cần XEM được khách
+ * (customerViewWhere — không cần quyền tạo việc ở space Clients của khách). Không xem được / không có → null. Máy chủ kiểm lại khi lưu.
+ */
+export async function getStudioCustomerLink(customerId: string): Promise<StudioCustomerLink | null> {
+  const session = await requireAuth();
+  if (!isId(customerId)) return null;
+  const customer = await db.crmCustomer.findFirst({
+    where: { AND: [{ id: customerId }, customerViewWhere(session.user.workScope)] },
+    select: { id: true, name: true, code: true },
+  });
+  if (!customer) return null;
+  const brands = await db.customerBrand.findMany({
+    where: { customerId: customer.id, archivedAt: null },
+    select: { id: true, name: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    take: LINK_BRAND_LIMIT,
+  });
+  return { customer, brands };
+}
+
 const id = z.string().min(1).max(64);
 
 const studioSchema = z.strictObject({
@@ -131,7 +162,8 @@ export interface TaskStudioCreated {
 
 /**
  * Lưu form Tạo việc chung. Việc chung = 1 việc (PIC = assigneeId, người nhận còn lại → collaboratorIds). Không gian Khách hàng bắt Khách +
- * Nhãn (mapping 6.3; Project / Dịch vụ tuỳ chọn); Không gian khác → hàm lõi bỏ liên kết khách. Riêng tư → chỉ người tạo, không người phối
+ * Nhãn (mapping 6.3; Project / Dịch vụ tuỳ chọn); Không gian khác → Khách / Nhãn tuỳ chọn (v3, hàm lõi kiểm khách xem được + nhãn thuộc
+ * khách), hàm lõi bỏ Dự án / Dịch vụ. Riêng tư → chỉ người tạo, không người phối
  * hợp. Luồng duyệt Manager → CEO = có Người duyệt → duyệt 2 cấp OGS-172 khi Trình. Đang chờ ghi sau khi tạo (người được chờ kiểm trước).
  */
 export async function createTaskFromStudio(input: unknown): Promise<TaskStudioCreated> {

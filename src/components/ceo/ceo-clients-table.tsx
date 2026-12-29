@@ -51,6 +51,7 @@ const PILL_TONE = {
 const STATUS_TONE: Record<ClientRowKey, keyof typeof PILL_TONE> = {
   ACTIVE: "green",
   PITCHING: "orange",
+  NEGOTIATING: "gray",
   PAUSED: "gray",
   INACTIVE: "gray",
   CANCELLED: "red",

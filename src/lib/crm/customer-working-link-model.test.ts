@@ -64,12 +64,21 @@ test("thêm dòng: ai xem được khách, trừ Finance", () => {
   assert.equal(canAddWorkingLink(finance), false);
 });
 
-test("sửa / đổi trạng thái: người thêm, PIC, CEO, Manager — và phải xem được dòng", () => {
-  for (const a of [creator, pic, ceo, manager]) assert.equal(canEditWorkingLink(a, OWNER, external), true, a.userId);
-  for (const a of [staff, finance, admin]) assert.equal(canEditWorkingLink(a, OWNER, external), false, a.userId);
+test("sửa / đổi trạng thái: người thêm, CEO, Manager — và phải xem được dòng (OGS-356: Staff / PIC không sửa link người khác)", () => {
+  for (const a of [creator, ceo, manager]) assert.equal(canEditWorkingLink(a, OWNER, external), true, a.userId);
+  for (const a of [pic, staff, finance, admin]) assert.equal(canEditWorkingLink(a, OWNER, external), false, a.userId);
   // Manager không thấy dòng Internal → không sửa được.
   assert.equal(canEditWorkingLink(manager, OWNER, internal), false);
-  for (const a of [creator, pic, ceo]) assert.equal(canEditWorkingLink(a, OWNER, internal), true, a.userId);
+  for (const a of [creator, ceo]) assert.equal(canEditWorkingLink(a, OWNER, internal), true, a.userId);
+  assert.equal(canEditWorkingLink(pic, OWNER, internal), false);
+  // Tài chính chỉ xem: kể cả link mình thêm / mình là PIC.
+  assert.equal(canEditWorkingLink({ ...finance, userId: "u-add" }, OWNER, external), false);
+});
+
+test("OGS-356: Tài chính không thấy dòng Internal kể cả khi là PIC", () => {
+  const finPic = { ...finance, userId: "u-pic" };
+  assert.equal(canSeeWorkingLink(finPic, OWNER, internal), false);
+  assert.deepEqual(workingLinkVisibleWhere(finPic, OWNER), { OR: [{ internal: false }, { createdById: "u-pic" }] });
 });
 
 test("AC5: xoá: người thêm, CEO, Admin — dòng Internal Admin chỉ xoá khi cũng là CEO / PIC / người thêm", () => {

@@ -109,6 +109,7 @@ import { HR_FIN_MSG, isHrFinSpaceType, type HrFinDecision } from "@/lib/hr-fin/h
 import { KANBAN_MSG, kanbanMoveCheck, kanbanNeedsApproval } from "@/lib/my-work-v3-model";
 import { isDirectApprovalMove, taskReviewLockErrorOf } from "@/lib/task-review-gate";
 import { finishTaskDecision, prepareTaskDecision, recordDirectCeoApproval, undoTaskDecision, type TaskDecisionInput } from "@/lib/task-approval-server";
+import { loadCreationSource } from "@/lib/work-item-source";
 
 // Quyền: docs/AUTHZ.md. Mọi action kiểm quyền bằng @/lib/authz ngay sau requireAuth(), input client đi qua whitelist
 // zod (@/lib/validations/work-item) — không spread input vào Prisma, mọi FK phải thuộc đúng space của item.
@@ -377,7 +378,7 @@ export async function getWorkItem(id: string) {
   });
   if (!item) return null;
   // OGS-132: ngữ cảnh "form gọn" (Task của staff / space Clients) cho mọi màn mở panel — lib/work-item-compact-form-model.ts.
-  const [space, agentIds, freelancers, collaborators, customerOpenable, canViewGoals] = await Promise.all([
+  const [space, agentIds, freelancers, collaborators, customerOpenable, canViewGoals, creationSource] = await Promise.all([
     item.spaceId ? db.space.findUnique({ where: { id: item.spaceId }, select: { type: true, key: true } }) : null,
     getAgentUserIds(),
     // OGS-145: freelancer làm Người phối hợp (kể cả đã ẩn — việc cũ vẫn hiện tên).
@@ -390,6 +391,8 @@ export async function getWorkItem(id: string) {
     customerOpenableOf(session, item.id, item.customerId),
     // OGS-267: goal của epic (ô Goal + lịch sử đổi goal) chỉ CEO thấy.
     canViewGoalsUser(session.user.id),
+    // OGS-348: dòng "Nguồn tạo" (người tạo trên OS / Claude / ChatGPT / Kết nối AI / Agent) ở cuối chi tiết việc.
+    loadCreationSource(item),
   ]);
   const compactContext: WorkItemCompactContext = {
     spaceType: space?.type ?? null,
@@ -399,7 +402,7 @@ export async function getWorkItem(id: string) {
     viewerIsSystemAdmin: isSystemAdmin(session),
   };
   // OGS-175: chỉ người tạo thấy / đổi ô "Riêng tư" trên panel.
-  const extra = { compactContext, freelancers, collaborators, customerOpenable, viewerIsCreator: item.reporterId === session.user.id, canViewGoals };
+  const extra = { compactContext, freelancers, collaborators, customerOpenable, viewerIsCreator: item.reporterId === session.user.id, canViewGoals, creationSource };
   // OGS-267: không phải CEO → bỏ goal + dòng lịch sử đổi goal (tên goal) ngay ở máy chủ.
   const goalSafe = canViewGoals ? item : { ...item, goal: null, activities: item.activities.filter((a) => a.field !== "goal") };
   // OGS-174 mục 7: khách ngoài phạm vi → bỏ trường Deal / tài chính ngay ở máy chủ (không chỉ ẩn ở giao diện).

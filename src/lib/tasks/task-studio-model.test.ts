@@ -9,6 +9,7 @@ import {
   isStudioDirty,
   newTaskStudioKey,
   pruneStudioPeople,
+  studioHasCustomerContext,
   studioServerErrorField,
   studioContextOfPlanKey,
   studioContextOfPath,
@@ -26,7 +27,9 @@ import {
   type StudioAreaChoice,
   type TaskStudioDraft,
 } from "./task-studio-model";
-import { TASK_AREA_MSG, withoutClientTargets } from "./task-area-model";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { TASK_AREA_MSG, targetProblem, withoutClientsOnlyTargets } from "./task-area-model";
 import { PRIVATE_ASSIGNEE_MSG } from "@/lib/private-work-model";
 
 const ME = "me";
@@ -76,11 +79,13 @@ test("AC4: Project / Client Studio → điền Client / Brand / Project / Dịch
   assert.deepEqual([d.area, d.spaceId, d.customerId, d.brandId, d.projectId, d.serviceId], ["CLIENTS", "crm", "c1", "b1", "p1", "s1"]);
 });
 
-test("tự điền: Không gian nơi mở không được phép → chip đầu tiên, bỏ phần khách", () => {
-  const d = initialStudioDraft(AREAS.slice(1), { source: "clientStudio", area: "CLIENTS", customerId: "c1", brandId: "b1" }, ME);
+test("tự điền: Không gian nơi mở không được phép → chip đầu tiên; v3: vẫn giữ khách / nhãn của ngữ cảnh, bỏ Dự án / Dịch vụ", () => {
+  const d = initialStudioDraft(AREAS.slice(1), { source: "clientStudio", area: "CLIENTS", customerId: "c1", brandId: "b1", projectId: "p1", serviceId: "s1" }, ME);
   assert.equal(d.area, "FINANCE");
-  assert.equal(d.customerId, "");
-  assert.equal(d.brandId, "");
+  assert.deepEqual([d.customerId, d.brandId, d.projectId, d.serviceId], ["c1", "b1", "", ""]);
+  // Không có ngữ cảnh khách → không có khách.
+  const plain = initialStudioDraft(AREAS.slice(1), { source: "finance" }, ME);
+  assert.deepEqual([plain.customerId, plain.brandId], ["", ""]);
 });
 
 test("tự điền: dự án nội bộ (trang Project ở OS) giữ Project, không có khách", () => {
@@ -97,28 +102,77 @@ test("tự điền: PIC gợi ý (cảnh báo CEO) thay cho tôi", () => {
   assert.equal(d.title, "Gọi khách");
 });
 
-test("AC2: đổi sang Tài chính / Others → xoá Client, Brand, Project, Dịch vụ; ô khác giữ", () => {
+test("AC2 (v3): không có ngữ cảnh khách — đổi sang Tài chính / Others → xoá Client, Brand, Project, Dịch vụ; ô khác giữ", () => {
   const d = { ...clientDraft(), title: "Việc A", startDate: "2026-12-30" };
-  const fin = withStudioArea(d, "FINANCE", AREAS);
+  const fin = withStudioArea(d, "FINANCE", AREAS, { keepCustomer: false });
   assert.deepEqual([fin.customerId, fin.brandId, fin.projectId, fin.serviceId], ["", "", "", ""]);
   assert.equal(fin.spaceId, "fin");
   assert.equal(fin.title, "Việc A");
   assert.equal(fin.startDate, "2026-12-30");
   const others = withStudioArea(d, OTHERS_AREA, [...AREAS, { area: OTHERS_AREA, spaces: [{ id: "oth" }] }]);
   assert.deepEqual([others.customerId, others.brandId, others.projectId, others.serviceId], ["", "", "", ""]);
-  // Gửi đi cũng không còn liên kết khách.
-  const payload = studioPayload({ ...fin, customerId: "c1", brandId: "b1", serviceId: "s1", projectId: "p1" }, { idempotencyKey: "task:k" });
+  // Gửi đi không có khách.
+  const payload = studioPayload(fin, { idempotencyKey: "task:k" });
   assert.equal(payload.customerId, undefined);
   assert.equal(payload.brandId, undefined);
-  assert.equal(payload.serviceId, undefined);
-  assert.equal(payload.projectId, undefined);
 });
 
-test("AC2 máy chủ: Không gian khác Khách hàng → bỏ Khách / Nhãn / Dịch vụ / Deal", () => {
+test("AC2 / AC11 (v3): có ngữ cảnh khách (Client Studio · Nexhub) — sang Tài chính giữ Client + Brand, xoá Project + Dịch vụ", () => {
+  const ctx = { source: "clientStudio" as const, area: "CLIENTS" as const, spaceId: "crm", customerId: "c1", brandId: "b1", projectId: "p1", serviceId: "s1" };
+  assert.equal(studioHasCustomerContext(ctx), true);
+  assert.equal(studioHasCustomerContext({ customerId: null }), false);
+  const d = { ...initialStudioDraft(AREAS, ctx, ME), title: "Thu hồi công nợ" };
+  const fin = withStudioArea(d, "FINANCE", AREAS, { keepCustomer: true, spaceId: ctx.spaceId });
+  assert.deepEqual([fin.area, fin.spaceId, fin.customerId, fin.brandId, fin.projectId, fin.serviceId], ["FINANCE", "fin", "c1", "b1", "", ""]);
+  // Client / Brand tuỳ chọn ngoài Khách hàng: không bắt lỗi.
+  assert.equal(studioErrors({ ...fin, brandId: "" }, { viewerId: ME, hasSpace: true }).brand, undefined);
+  // Gửi đi: Khách + Nhãn, không Dự án / Dịch vụ.
+  const payload = studioPayload({ ...fin, projectId: "p1", serviceId: "s1" }, { idempotencyKey: "task:k" });
+  assert.deepEqual([payload.area, payload.customerId, payload.brandId, payload.projectId, payload.serviceId], ["FINANCE", "c1", "b1", undefined, undefined]);
+  // Bỏ gắn khách → Brand cũng trống, không gửi khách.
+  const unlinked = withStudioCustomer(fin, "");
+  assert.deepEqual([unlinked.customerId, unlinked.brandId], ["", ""]);
+  const p2 = studioPayload(unlinked, { idempotencyKey: "task:k" });
+  assert.equal(p2.customerId, undefined);
+  assert.equal(p2.brandId, undefined);
+  // Về lại Khách hàng: dùng tiếp Client + Brand, nơi lưu = space Clients nơi mở; Brand lại bắt buộc.
+  const back = withStudioArea(fin, "CLIENTS", AREAS, { keepCustomer: true, spaceId: ctx.spaceId });
+  assert.deepEqual([back.spaceId, back.customerId, back.brandId], ["crm", "c1", "b1"]);
+  assert.equal(studioErrors({ ...back, brandId: "" }, { viewerId: ME, hasSpace: true }).brand, "brandRequired");
+  // OS / Nhân sự cũng giữ.
+  for (const area of ["INTERNAL", "PEOPLE"] as const) {
+    const x = withStudioArea(d, area, AREAS, { keepCustomer: true });
+    assert.deepEqual([x.customerId, x.brandId, x.projectId, x.serviceId], ["c1", "b1", "", ""]);
+  }
+});
+
+test("AC11 (v3): Client Studio · Nexhub → tạo \"Thu hồi công nợ\" ở Tài chính → gửi + máy chủ giữ khách, ghi crm_customer_work_item", () => {
+  const ctx = { source: "clientStudio" as const, area: "CLIENTS" as const, spaceId: "crm", customerId: "nexhub" };
+  const d = { ...withStudioArea(initialStudioDraft(AREAS, ctx, ME), "FINANCE", AREAS, { keepCustomer: true, spaceId: ctx.spaceId }), title: "Thu hồi công nợ" };
+  assert.deepEqual(studioErrors(d, { viewerId: ME, hasSpace: true }), {});
+  const payload = studioPayload(d, { idempotencyKey: "task:k" });
+  assert.equal(payload.area, "FINANCE");
+  assert.equal(payload.spaceId, "fin");
+  assert.equal(payload.customerId, "nexhub");
+  // Máy chủ: bước lọc đầu vào giữ khách; luật Khách → Nhãn cho qua.
+  const kept = withoutClientsOnlyTargets(payload);
+  assert.equal(kept.customerId, "nexhub");
+  assert.equal(targetProblem({ area: kept.area as "FINANCE", customerId: kept.customerId }), null);
+  // Hàm tạo lõi: khách vào plan ở mọi Không gian (khách không xem được → "không tìm thấy khách"), writeTaskCore ghi bảng gắn khách.
+  const core = readFileSync(join(__dirname, "create-task-core.ts"), "utf8");
+  assert.match(core, /if \(customerId && !opts\.customer && !\(await findViewableCustomer\(session, customerId\)\)\) throw new ActionError\(TASK_AREA_MSG\.customerNotFound\)/);
+  assert.match(core, /\n    customerId,\n/);
+  assert.match(core, /if \(plan\.customerId\) \{\n\s+await tx\.crmCustomerWorkItem\.create\(\{ data: \{ customerId: plan\.customerId, workItemId: item\.id/);
+  // Tab Công việc của khách đọc theo bảng gắn khách, không lọc space (chỉ theo quyền xem việc + khối việc của vai).
+  const tree = readFileSync(join(__dirname, "../crm/clients-work-tree-server.ts"), "utf8");
+  assert.match(tree, /crmCustomerLinks: \{ some: \{ customerId: \{ in: ids \} \} \}/);
+});
+
+test("AC2 máy chủ (v3): Không gian khác Khách hàng → bỏ Dịch vụ / Deal, giữ Khách / Nhãn", () => {
   const input = { area: "FINANCE" as const, title: "x", customerId: "c1", brandId: "b1", serviceId: "s1", dealId: "d1" };
-  assert.deepEqual(withoutClientTargets(input), { area: "FINANCE", title: "x" });
-  const keep = { area: "CLIENTS" as const, title: "x", customerId: "c1", brandId: "b1" };
-  assert.deepEqual(withoutClientTargets(keep), keep);
+  assert.deepEqual(withoutClientsOnlyTargets(input), { area: "FINANCE", title: "x", customerId: "c1", brandId: "b1" });
+  const keep = { area: "CLIENTS" as const, title: "x", customerId: "c1", brandId: "b1", serviceId: "s1" };
+  assert.deepEqual(withoutClientsOnlyTargets(keep), keep);
 });
 
 test("đổi Khách → xoá Nhãn, Dự án, Dịch vụ", () => {

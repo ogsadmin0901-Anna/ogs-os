@@ -58,7 +58,7 @@ import {
   spaceTypeForArea,
   targetProblem,
   workspaceFor,
-  withoutClientTargets,
+  withoutClientsOnlyTargets,
   IDEMPOTENCY_TTL_MS,
   type AreaActor,
   type WorkAreaValue,
@@ -264,6 +264,15 @@ async function loadBrand(brandId: string | null | undefined) {
   return row ? { customerId: row.customerId, archived: !!row.archivedAt } : null;
 }
 
+/**
+ * OGS-369 v3: khách người tạo XEM được (customerViewWhere — OGS-174, cùng luật mở hồ sơ khách); null = không có / không xem được. Việc
+ * Không gian khác Khách hàng gắn khách chỉ cần quyền xem khách, không cần quyền tạo việc ở space Clients của khách.
+ */
+async function findViewableCustomer(session: AuthSession, customerId: string | null): Promise<{ id: string; spaceId: string } | null> {
+  if (!isId(customerId)) return null;
+  return db.crmCustomer.findFirst({ where: { AND: [{ id: customerId }, customerViewWhere(session.user.workScope)] }, select: { id: true, spaceId: true } });
+}
+
 /** Dịch vụ (Service Category còn dùng). Việc Clients: dịch vụ phải thuộc space Clients của việc. */
 export async function assertService(serviceId: string | null | undefined, clientsSpaceId: string | null): Promise<string | null> {
   if (!serviceId) return null;
@@ -341,8 +350,8 @@ export interface TaskCorePlanOptions {
 }
 
 export async function planTaskCore(session: AuthSession, raw: unknown, opts: TaskCorePlanOptions = {}): Promise<TaskCorePlan> {
-  // OGS-369 (AC2): Không gian khác Khách hàng → bỏ Khách / Nhãn / Dịch vụ / Deal gửi kèm (không báo lỗi).
-  const input = withoutClientTargets(parseInput(taskCoreSchema, raw));
+  // OGS-369 (AC2, sửa v3): Không gian khác Khách hàng → bỏ Dịch vụ / Deal gửi kèm (không báo lỗi); Khách + Nhãn giữ và được kiểm dưới.
+  const input = withoutClientsOnlyTargets(parseInput(taskCoreSchema, raw));
   const area = input.area;
   if (opts.requireAssignee && !input.assigneeId) throw new ActionError(opts.requireAssignee);
   if (opts.requireDeadline && !input.deadlineAt && !input.deadline) throw new ActionError(opts.requireDeadline);
@@ -365,12 +374,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
   let spaceType = "CRM";
   let ceoSpace: Awaited<ReturnType<typeof ceoOpenSpaceOf>> = null;
   if (area === "CLIENTS") {
-    const customer =
-      opts.customer ??
-      // OGS-174: chỉ khách người tạo mở được hồ sơ (khách team khác → như không có).
-      (isId(customerId)
-        ? await db.crmCustomer.findFirst({ where: { AND: [{ id: customerId }, customerViewWhere(session.user.workScope)] }, select: { id: true, spaceId: true } })
-        : null);
+    // OGS-174: chỉ khách người tạo mở được hồ sơ (khách team khác → như không có).
+    const customer = opts.customer ?? (await findViewableCustomer(session, customerId));
     if (!customer) throw new ActionError(TASK_AREA_MSG.customerNotFound);
     // OGS-330: CEO — space Clients riêng (CRM) không cần quyền tạo theo thành viên.
     ceoSpace = ceoOpensAreaFor(session, actor, area) ? await ceoOpenSpaceOf(session, customer.spaceId) : null;
@@ -384,6 +389,9 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     if (!space) throw new ActionError(TASK_AREA_MSG.customerNotFound);
     ({ id: spaceId, workItemTypes: types, key: spaceKey } = space);
   } else {
+    // OGS-369 v3 (AC11, AC12): việc Tài chính / Nhân sự / OS gắn khách (mở form từ ngữ cảnh 1 khách) → khách phải xem được; space vẫn
+    // theo Không gian như việc không gắn khách.
+    if (customerId && !opts.customer && !(await findViewableCustomer(session, customerId))) throw new ActionError(TASK_AREA_MSG.customerNotFound);
     const spaces = await listAreaSpaces(session, area, actor);
     const pick = pickAreaSpace(area, spaces.map((s) => s.id), input.spaceId, homeSpaceIdOf(area, spaces));
     if ("error" in pick) throw new ActionError(pick.error);
@@ -497,7 +505,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
         ...work.data,
         area,
         workspace,
-        brandId: area === "CLIENTS" ? (input.brandId ?? null) : null,
+        // OGS-369 v3: Nhãn giữ ở mọi Không gian (targetProblem đã kiểm thuộc khách, chưa ẩn).
+        brandId: input.brandId ?? null,
         serviceId,
         startAt: startAt ?? null,
         sourceOfGrowth: input.sourceOfGrowth || null,
@@ -507,7 +516,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
       },
     },
     group,
-    customerId: area === "CLIENTS" ? customerId : null,
+    // OGS-369 v3: gắn khách (crm_customer_work_item) ở mọi Không gian → việc hiện ở tab Công việc của khách theo quyền xem việc.
+    customerId,
     dealId,
     userId: session.user.id,
     recurrence: normalized.rule,
