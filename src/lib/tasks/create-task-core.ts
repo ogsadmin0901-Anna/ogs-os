@@ -182,7 +182,8 @@ export async function listAreaSpaces(session: AuthSession, area: WorkAreaValue, 
   const finCreator = area === "FINANCE" && isFinCreatorViewer(session);
   const homeKey = AREA_SPACE_KEY[area];
   const ceoOpen = !isAdmin && !finCreator && !!homeKey && ceoOpensAreaFor(session, actor ?? (await loadAreaActor(session)), area);
-  const memberOnly = area === "INTERNAL" || (!isAdmin && !finCreator && !ceoOpen);
+  // OGS-355: General như OS — chỉ space mình là thành viên (cả Admin).
+  const memberOnly = area === "INTERNAL" || area === "GENERAL" || (!isAdmin && !finCreator && !ceoOpen);
   const spaces = await db.space.findMany({
     where: {
       AND: [

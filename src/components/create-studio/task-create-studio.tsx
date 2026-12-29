@@ -51,7 +51,7 @@ import { isAreaHomeSpace, type WorkAreaValue } from "@/lib/tasks/task-area-model
 import {
   APPROVAL_FLOWS,
   BULK_ASSIGN_READY,
-  OTHERS_AREA,
+  GENERAL_AREA,
   STUDIO_FIELD_SECTION,
   STUDIO_PRIORITIES,
   STUDIO_REMINDS,
@@ -90,7 +90,7 @@ import { cn } from "@/lib/utils";
 // OGS-369 — form "Tạo việc" dùng chung mọi nơi (Create Studio V3 · US3) trên drawer chung OGS-367. Mọi nơi mở (My Work, "+ Tạo nhanh", Client
 // Studio, Project, Lịch, Chat, cảnh báo CEO…) gọi component này với `context` khác nhau — cùng ô, cùng thứ tự, chỉ khác phần tự điền.
 //  - Tạo nhanh = khối "Thông tin công việc"; Đầy đủ = thêm 3 khối thu gọn (Phối hợp & phê duyệt · Lặp lại & nhắc việc · Đang chờ).
-//  - Cờ createStudio.task tắt (CREATE_STUDIO_TASK=0) → `legacy()` (form cũ của nơi mở). Chip Others sau cờ riêng (OGS-355).
+//  - Cờ createStudio.task tắt (CREATE_STUDIO_TASK=0) → `legacy()` (form cũ của nơi mở). Chip General sau cờ riêng CREATE_STUDIO_TASK_OTHERS (OGS-355).
 //  - Lưu: 1 khoá chống trùng / lần mở (bấm Lưu 2 lần / mạng chập chờn → 1 việc); Tạo & tạo tiếp → khoá mới. Lỗi máy chủ thuộc ô → dưới ô.
 //  - OGS-370 (US4): Giao việc = Việc chung (1 TASK, PIC chính bắt buộc, người nhận còn lại phối hợp) hoặc Giao đồng loạt (N TASK cùng 1 đợt,
 //    mỗi người nhận là PIC việc của mình — ẩn ô PIC + Người phối hợp, "Sẽ tạo N task riêng" trên nút Xác nhận, tối đa 50 người). Bộ chọn
@@ -250,7 +250,7 @@ function TaskStudioForm({
   const areaSpaces = chips.find((a) => a.area === draft.area)?.spaces ?? [];
   // Nơi lưu khác space mặc định của Không gian (mở từ space dự án / HR & FIN…) → ghi rõ dưới chip.
   const pickedSpace = areaSpaces.find((s) => s.id === draft.spaceId) ?? null;
-  const customPlace = !!pickedSpace && draft.area !== OTHERS_AREA && !!draft.area && !isAreaHomeSpace(draft.area as WorkAreaValue, pickedSpace.key);
+  const customPlace = !!pickedSpace && !!draft.area && !isAreaHomeSpace(draft.area as WorkAreaValue, pickedSpace.key);
   const clients = draft.area === "CLIENTS";
   // OGS-369 v3: mở từ ngữ cảnh 1 khách → đổi Không gian giữ Client / Brand; Không gian khác Khách hàng hiện 2 ô tuỳ chọn + "Bỏ gắn khách".
   const customerContext = studioHasCustomerContext(context);
@@ -562,9 +562,9 @@ function TaskStudioForm({
           </p>
         )}
 
-        {draft.area === OTHERS_AREA && (
-          <p className="mt-3 rounded-[9px] border border-os-line bg-os-accent-soft px-3.5 py-[11px] text-[13px] leading-normal text-os-accent-ink" data-task-studio-others>
-            {t("othersGhiChu")}
+        {draft.area === GENERAL_AREA && (
+          <p className="mt-3 rounded-[9px] border border-os-line bg-os-accent-soft px-3.5 py-[11px] text-[13px] leading-normal text-os-accent-ink" data-task-studio-general>
+            {t("generalGhiChu")}
           </p>
         )}
 

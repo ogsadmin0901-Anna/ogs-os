@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  OTHERS_AREA,
+  GENERAL_AREA,
   firstStudioError,
   hasStudioAdvanced,
   initialStudioDraft,
@@ -50,10 +50,10 @@ function clientDraft(): TaskStudioDraft {
   return initialStudioDraft(AREAS, { source: "clientStudio", area: "CLIENTS", spaceId: "crm", customerId: "c1", brandId: "b1", projectId: "p1", serviceId: "s1" }, ME);
 }
 
-test("chip Không gian: theo thứ tự mockup, Others chỉ khi cờ bật", () => {
-  const raw = [{ area: "INTERNAL" }, { area: OTHERS_AREA }, { area: "CLIENTS" }, { area: "FINANCE" }];
+test("chip Không gian: theo thứ tự mockup, General chỉ khi cờ bật", () => {
+  const raw = [{ area: "INTERNAL" }, { area: GENERAL_AREA }, { area: "CLIENTS" }, { area: "FINANCE" }];
   assert.deepEqual(studioAreaChips(raw, false).map((a) => a.area), ["CLIENTS", "FINANCE", "INTERNAL"]);
-  assert.deepEqual(studioAreaChips(raw, true).map((a) => a.area), ["CLIENTS", "FINANCE", "INTERNAL", OTHERS_AREA]);
+  assert.deepEqual(studioAreaChips(raw, true).map((a) => a.area), ["CLIENTS", "FINANCE", "INTERNAL", GENERAL_AREA]);
 });
 
 test("AC4: mở không tự điền gì → PIC = tôi, P2, To-do, Riêng tư tắt, Việc chung", () => {
@@ -115,7 +115,7 @@ test("AC2 (v3): không có ngữ cảnh khách — đổi sang Tài chính / Oth
   assert.equal(fin.spaceId, "fin");
   assert.equal(fin.title, "Việc A");
   assert.equal(fin.startDate, "2026-12-30");
-  const others = withStudioArea(d, OTHERS_AREA, [...AREAS, { area: OTHERS_AREA, spaces: [{ id: "oth" }] }]);
+  const others = withStudioArea(d, GENERAL_AREA, [...AREAS, { area: GENERAL_AREA, spaces: [{ id: "oth" }] }]);
   assert.deepEqual([others.customerId, others.brandId, others.projectId, others.serviceId], ["", "", "", ""]);
   // Gửi đi không có khách.
   const payload = studioPayload(fin, { idempotencyKey: "task:k" });
@@ -359,6 +359,8 @@ test("My Work: ô lọc Không gian → Không gian tự điền; chưa lọc �
   assert.deepEqual(studioContextOfPlanKey("finance_legal"), { area: "FINANCE" });
   assert.deepEqual(studioContextOfPlanKey("people"), { area: "PEOPLE" });
   assert.deepEqual(studioContextOfPlanKey("business"), { area: "INTERNAL" });
+  // OGS-355: lọc General → chip General.
+  assert.deepEqual(studioContextOfPlanKey("general"), { area: "GENERAL" });
 });
 
 test("+ Tạo nhanh: trang đang mở → nơi mở + Không gian / nơi lưu tự điền", () => {

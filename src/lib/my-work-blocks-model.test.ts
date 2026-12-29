@@ -167,3 +167,11 @@ test("OGS-315 AC6: 0 thông báo chưa đọc → khối gập; lỗi tải → 
   assert.equal(noticesOpenByDefault([1]), true);
   assert.equal(noticesOpenByDefault(null), true);
 });
+
+test("OGS-355: việc General vào khối General (sau OS); không có việc General thì vẫn 4 khối như cũ", () => {
+  assert.equal(blockOf(e({ workspace: "general", area: "GENERAL", space: { key: "GEN" } })), "general");
+  assert.equal(MY_WORK_BLOCKS[MY_WORK_BLOCKS.length - 1], "general");
+  const groups = groupByBlock([e({ workspace: "general", area: "GENERAL" }), e({ workspace: "ai_os" })], "2026-12-29");
+  assert.deepEqual(groups.map((g) => g.block), ["os", "general"]);
+  assert.deepEqual(groupByBlock([e({ workspace: "ai_os" })], "2026-12-29").map((g) => g.block), ["os"]);
+});

@@ -58,15 +58,16 @@ test("AC2 / AC4 / AC5: thêm / sửa / đổi trạng thái / xoá kiểm quyề
   assert.match(update, /internal: parsed\.value\.internal \}/);
 });
 
-test("màn chính: tab Working link — khách ngoài phạm vi / đã xoá → Không có quyền; chưa chọn khách → không nạp dữ liệu", () => {
+test("màn chính: tab Working link — khách ngoài phạm vi / đã xoá → Không có quyền; chưa chọn khách → bảng Tất cả khách (OGS-359)", () => {
   const src = read("src/app/(dashboard)/spaces/[spaceId]/customers/page.tsx");
   // OGS-356: khách trên URL ngoài phạm vi → Không có quyền cho mọi tab cần 1 khách (TabBody), trước khi nạp gì.
   assert.match(src, /if \(tab !== "list" && requested && !selected\) return <ScreenForbidden \/>;/);
   const i = src.indexOf("async function LinksBody(");
   assert.ok(i > 0);
   const b = src.slice(i, src.indexOf("async function WorkBody("));
-  assert.match(b, /const data = selected \? await loadCustomerWorkingLinks\(session, spaceId, rows, selected\.id\) : null;/);
-  assert.match(b, /if \(selected && !data\) return <ScreenForbidden \/>;/);
+  // OGS-359: chỉ khách trong phạm vi (rows); chưa chọn khách → mọi khách trong rows; trang đầu theo bộ lọc mặc định.
+  assert.match(b, /loadWorkingLinkStudio\(session, spaceId, rows, \{\n    customerId: selected\?\.id \?\? null,\n    query: DEFAULT_STUDIO_QUERY,/);
+  assert.match(b, /if \(!page\) return <ScreenForbidden \/>;/);
 });
 
 test("sửa cột (dùng chung mọi khách): chỉ CEO / Manager — kiểm quyền trước khi ghi DB; cột hệ thống không xoá", () => {

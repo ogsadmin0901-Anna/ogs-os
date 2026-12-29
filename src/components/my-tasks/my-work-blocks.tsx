@@ -20,7 +20,7 @@ import { SpaceDot, useSpaceLabel } from "./my-work-spaces";
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40";
 const NEUTRAL_DOT = "#94A3B8";
 /** OGS-307: màu 4 khối = màu Không gian tương ứng (Tài chính · Khách hàng · Nhân sự · OS). */
-const AREA_SPACE_KEY: Readonly<Record<MyWorkBlock, string>> = { fin: "finance_legal", client: CLIENT_KEY, people: "people", os: "ai_os" };
+const AREA_SPACE_KEY: Readonly<Record<MyWorkBlock, string>> = { fin: "finance_legal", client: CLIENT_KEY, people: "people", os: "ai_os", general: "general" };
 
 /** OGS-316: chế độ "Workload" đặt cạnh các kiểu "Nhóm theo" (chỉ phạm vi Team / Toàn công ty). Màn cha giữ trạng thái bật / tắt. */
 export interface WorkloadOption {
