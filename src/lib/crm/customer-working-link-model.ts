@@ -75,22 +75,31 @@ export interface WorkingLinkFacts {
 const isCreator = (actor: WorkingLinkActor, link: WorkingLinkFacts) => link.createdById !== null && link.createdById === actor.userId;
 const isPic = (actor: WorkingLinkActor, customerOwnerId: string | null) => customerOwnerId !== null && customerOwnerId === actor.userId;
 
-/** Thấy mọi dòng Internal của khách này (CEO hoặc PIC). Người thêm chỉ thấy dòng Internal của chính mình. */
-export const seesAllInternal = (actor: WorkingLinkActor, customerOwnerId: string | null): boolean => actor.isCeo || isPic(actor, customerOwnerId);
+/**
+ * Thấy mọi dòng Internal của khách này (CEO hoặc PIC). Người thêm chỉ thấy dòng Internal của chính mình. OGS-356 (bảng quyền Client Studio):
+ * Tài chính không thấy dòng Internal, kể cả khi là PIC.
+ */
+export const seesAllInternal = (actor: WorkingLinkActor, customerOwnerId: string | null): boolean =>
+  actor.isCeo || (!actor.isFinance && isPic(actor, customerOwnerId));
 
 /** Xem được 1 dòng (người gọi đã xem được khách). */
 export function canSeeWorkingLink(actor: WorkingLinkActor, customerOwnerId: string | null, link: WorkingLinkFacts): boolean {
   if (!link.internal) return true;
+  if (actor.isFinance && !actor.isCeo) return false;
   return seesAllInternal(actor, customerOwnerId) || isCreator(actor, link);
 }
 
 /** Thêm dòng: ai xem được khách, trừ Finance. */
 export const canAddWorkingLink = (actor: WorkingLinkActor): boolean => !actor.isFinance;
 
-/** Sửa / đổi trạng thái: người thêm, PIC, CEO, Manager — phải xem được dòng. */
+/**
+ * Sửa / đổi trạng thái: người thêm, CEO, Manager — phải xem được dòng. OGS-356 (bảng quyền Client Studio, Anna chốt 28/12): Staff chỉ sửa link
+ * mình thêm (bỏ quyền sửa của PIC — PIC là Manager vẫn sửa được nhờ vai Manager); Tài chính chỉ xem.
+ */
 export function canEditWorkingLink(actor: WorkingLinkActor, customerOwnerId: string | null, link: WorkingLinkFacts): boolean {
+  if (actor.isFinance && !actor.isCeo) return false;
   if (!canSeeWorkingLink(actor, customerOwnerId, link)) return false;
-  return isCreator(actor, link) || isPic(actor, customerOwnerId) || actor.isCeo || actor.isManager;
+  return isCreator(actor, link) || actor.isCeo || actor.isManager;
 }
 
 /** Xoá: người thêm, CEO, Admin — phải xem được dòng (dòng Internal: Admin chỉ xoá khi cũng là CEO / PIC / người thêm). */

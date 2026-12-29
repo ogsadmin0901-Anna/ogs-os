@@ -23,5 +23,5 @@ export function isSystemCeo(who: SystemCeoCandidate): boolean {
   return v63HasRole(who.v63Role, "ceo");
 }
 
-/** Đường dẫn chỉ CEO V6.3 mở được (luật chặn theo đường dẫn ở v63-nav-model.ts áp cho MỌI người). */
-export const SYSTEM_CEO_ONLY_PREFIXES = ["/data-hub", "/module-map"] as const;
+/** Đường dẫn chỉ CEO V6.3 mở được (luật chặn theo đường dẫn ở v63-nav-model.ts áp cho MỌI người). OGS-374: + trang Đã xoá. */
+export const SYSTEM_CEO_ONLY_PREFIXES = ["/data-hub", "/module-map", "/deleted"] as const;

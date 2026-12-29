@@ -95,6 +95,7 @@ import { isHrFinSpaceType, workStatusNamespace } from "@/lib/hr-fin/hr-fin-model
 import { RolloverBadge } from "@/components/task-row/rollover-badge";
 import { WorkItemLabels } from "@/components/spaces/work-item-labels";
 import type { LabelItem } from "@/lib/work-item-labels-model";
+import { creationSourceText, type CreationSource } from "@/lib/work-item-source-model";
 
 interface TestCase { id: string; tcNumber: number; title: string; status: string; product: { name: string } | null }
 interface WorkItemType { id: string; name: string; icon: string; color: string }
@@ -129,6 +130,8 @@ interface Story extends TaskExtraValues {
   canViewGoals?: boolean;
   assignee: { id: string; name: string; avatarUrl?: string | null } | null;
   reporter: { id: string; name: string; avatarUrl?: string | null } | null;
+  /** OGS-348: "Nguồn tạo" (getWorkItem) — null / thiếu = không rõ → ẩn dòng (như "Người báo cáo"). */
+  creationSource?: CreationSource | null;
   /** Người phụ trách (người thật chịu trách nhiệm việc giao agent) — US / Task / Bug; Epic không có. */
   manager?: { id: string; name: string; avatarUrl?: string | null } | null;
   /** Owner — cũng tính "của mình" khi kiểm quyền sửa. */
@@ -839,6 +842,9 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
             </div>
           )}
           <div>{tr("created")} <strong className="text-slate-700">{formatDate(item.createdAt, locale)}</strong></div>
+          {item.creationSource && (
+            <div data-creation-source>{tr("createdVia")} <strong className="text-slate-700">{creationSourceText(item.creationSource, tr("aiConnection"))}</strong></div>
+          )}
         </div>
       </Section>
     </div>
