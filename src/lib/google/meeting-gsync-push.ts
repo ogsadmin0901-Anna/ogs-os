@@ -86,7 +86,8 @@ export async function markPending(meetingId: string): Promise<PushOutcome> {
   const m = await db.timeBlock.findUnique({ where: { id: meetingId }, select: { userId: true } });
   if (m) {
     await db.googleMeetingLink.updateMany({
-      where: { meetingId, userId: m.userId, syncState: { in: ["SYNCED", "ERROR"] } },
+      // Dòng ghép của họp do người ngoài tổ chức không bao giờ được đẩy → không chuyển sang Chờ đồng bộ (sẽ kẹt mãi ở trạng thái đó).
+      where: { meetingId, userId: m.userId, externalOrganizer: null, syncState: { in: ["SYNCED", "ERROR"] } },
       data: { syncState: "PENDING", nextRetryAt: new Date() },
     });
   }

@@ -5,7 +5,8 @@ Ogs OS chỉ đọc **lịch phụ "OGS Meeting"** do chính Ogs OS tạo — kh
 
 Code: `src/lib/google/meeting-gsync-model.ts` (luật thuần, có test) · `meeting-gsync-core.ts` (DB, lịch "OGS Meeting", khoá) ·
 `meeting-gsync-push.ts` (OS → Google, xung đột) · `meeting-gsync-pull.ts` (Google → OS) · `meeting-gsync.ts` (vòng nền 10 phút) ·
-`src/instrumentation.ts` (bật vòng nền lúc khởi động).
+`src/instrumentation.ts` → `src/instrumentation-node.ts` (bật vòng nền lúc khởi động; chỉ import trong khối
+`NEXT_RUNTIME === "nodejs"` để gói Edge không kéo Redis / Prisma).
 
 ## 1. Sơ đồ đồng bộ
 
@@ -121,7 +122,7 @@ QA chỉ dùng 3 tài khoản này, không mời khách thật.
 
 ## 5. Cách quay lui
 
-1. Triển khai lại bản code trước OGS-372 (vòng nền tự dừng vì không còn `src/instrumentation.ts` / `meeting-gsync*.ts`).
+1. Triển khai lại bản code trước OGS-372 (vòng nền tự dừng vì không còn `src/instrumentation*.ts` / `meeting-gsync*.ts`).
 2. Chạy tay (bên kỹ thuật, trên server):
    `npx prisma db execute --file prisma/sql/manual/2026-12-29-ogs372-meeting-google-sync-rollback.sql --schema prisma/schema.prisma`
    — xoá 2 bảng mới (`google_meeting_link`, `google_calendar_sync`) và kiểu `GoogleSyncState`.

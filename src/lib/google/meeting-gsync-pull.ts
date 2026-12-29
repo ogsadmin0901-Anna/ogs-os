@@ -78,12 +78,12 @@ export async function pullMeetingCalendar(userId: string, opts: { full?: boolean
     }
     if (result === "calendar-gone") {
       // Người dùng đã xoá lịch "OGS Meeting" trên Google → bỏ lịch + bảng ghép trên lịch đó; lần sau tạo lịch mới, Meeting của OS đẩy lại.
-      // Họp do người ngoài tổ chức: GIỮ dòng ghép (đánh dấu lỗi) — bỏ ghép thì vòng nền coi là "thiếu event", tạo event mới và mời lại
+      // Họp do người ngoài tổ chức: GIỮ dòng ghép, chuyển badge Lỗi (kèm lý do) — bỏ ghép thì vòng nền coi là "thiếu event", tạo event mới và mời lại
       // chính Organizer ngoài (lời mời trùng). OS không phải nơi tổ chức họp đó nên không tạo lại.
       await db.googleMeetingLink.deleteMany({ where: { calendarId: target.calendarId, externalOrganizer: null } });
       await db.googleMeetingLink.updateMany({
         where: { calendarId: target.calendarId, externalOrganizer: { not: null } },
-        data: { lastError: CALENDAR_GONE, nextRetryAt: null },
+        data: { syncState: "ERROR", lastError: CALENDAR_GONE, nextRetryAt: null },
       });
       await db.googleCalendarSync.updateMany({ where: { userId, calendarId: target.calendarId }, data: { calendarId: null, syncToken: null, lastFullSyncAt: null } });
       return "error";
