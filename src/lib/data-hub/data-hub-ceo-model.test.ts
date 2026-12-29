@@ -79,8 +79,8 @@ test("AC2 / AC3: Admin, quyền riêng datahub.view / modulemap.view, người c
   assert.equal(v63GateAllows({ kind: "ceo" }, { isV63: true, has: () => true }), false);
 });
 
-test("luật chỉ CEO đúng 2 khu, không lan sang trang khác hay cài đặt trong space", () => {
-  assert.deepEqual([...SYSTEM_CEO_ONLY_PREFIXES], ["/data-hub", "/module-map"]);
+test("luật chỉ CEO đúng 3 khu (OGS-374: + Đã xoá), không lan sang trang khác hay cài đặt trong space", () => {
+  assert.deepEqual([...SYSTEM_CEO_ONLY_PREFIXES], ["/data-hub", "/module-map", "/deleted"]);
   for (const path of ["/data-hubx", "/spaces/s1/settings", "/spaces/s1/settings/roles", "/finance", "/users"]) {
     assert.notDeepEqual(v63RouteGate(path), { kind: "ceo" }, path);
   }

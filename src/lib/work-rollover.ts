@@ -27,12 +27,14 @@ export async function rollOverWorkDates(client: RawClient, today: Ymd): Promise<
     WHERE w."startDate" < ${today}::date
       AND w."status"::text NOT IN (${closed})
       AND w."intake"::text = 'ACCEPTED'
+      AND w."deleted_at" IS NULL
       AND NOT EXISTS (SELECT 1 FROM "work_item_type" AS t WHERE t."id" = w."typeId" AND t."name" IN (${skipTypes}))
       AND NOT EXISTS (SELECT 1 FROM "task_recurrence" AS r WHERE r."work_item_id" = w."id")`;
   const subtasks = await client.$executeRaw`
     UPDATE "subtask" AS s
     SET "startDate" = ${today}::date, "rollover_count" = s."rollover_count" + 1
     WHERE s."startDate" < ${today}::date
-      AND s."status"::text NOT IN (${closed})`;
+      AND s."status"::text NOT IN (${closed})
+      AND NOT EXISTS (SELECT 1 FROM "work_item" AS pw WHERE pw."id" = s."workItemId" AND pw."deleted_at" IS NOT NULL)`;
   return { items, subtasks };
 }

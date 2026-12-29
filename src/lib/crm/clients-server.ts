@@ -8,6 +8,7 @@ import type { AuthSession } from "@/lib/require-auth";
 import { createCustomer, updateCustomer } from "@/actions/crm";
 import { assertCustomerCan, CUSTOMER_NOT_FOUND, loadCustomerAccess, loadCustomerPolicy, type CustomerAccess } from "@/lib/crm/customer-access";
 import { contactInputSchema } from "@/lib/crm/customer-info-model";
+import { CLIENT_INFO_MSG } from "@/lib/crm/clients-info-model";
 import { parseInput } from "@/lib/validations/goal";
 import { CLIENT_STATUS_MSG, canCreateClient } from "@/lib/crm/client-status-model";
 import {
@@ -73,6 +74,14 @@ function assertNotBot(session: AuthSession): void {
 /** Tạo khách / nhãn: chỉ CEO (role ceo / v63_ceo hoặc Admin hệ thống) và Commercial Manager (v63_mgr). */
 function assertCanCreate(session: AuthSession): void {
   if (!canCreateClient(session.user.workScope, isBot(session))) throw new ActionError(CLIENT_STATUS_MSG.createDenied);
+}
+
+/**
+ * Sửa khách / thêm đầu mối (OGS-356, bảng quyền mục 8): chỉ CEO và Quản lý kinh doanh — cùng luật với màn hình (assertCanManage của
+ * clients-screen.ts). Staff là PIC vẫn có "customer.edit_own" nên phải chặn theo vai ở đây; Tài chính, Nhân sự, bot cũng bị chặn → 403.
+ */
+function assertCanManage(session: AuthSession): void {
+  if (!canCreateClient(session.user.workScope, isBot(session))) throw new ActionError(CLIENT_INFO_MSG.manageDenied);
 }
 
 /** Space CRM người gọi xem được (thành viên; Admin hệ thống: mọi space CRM), bỏ loại space bị chặn (OGS-146). */
@@ -153,9 +162,10 @@ export async function createClient(session: AuthSession, input: Record<string, u
   return getClient(session, created.id);
 }
 
-/** PATCH /api/v1/clients/:id — quyền sửa hồ sơ khách hiện có (Finance chỉ đọc, bot chỉ xem). */
+/** PATCH /api/v1/clients/:id — chỉ CEO / Quản lý kinh doanh (OGS-356), rồi quyền sửa hồ sơ khách hiện có (bot chỉ xem). */
 export async function patchClient(session: AuthSession, customerId: string, input: Record<string, unknown>) {
   assertNotBot(session);
+  assertCanManage(session);
   await updateCustomer(customerId, input);
   return getClient(session, customerId);
 }
@@ -174,9 +184,13 @@ export async function listClientContacts(session: AuthSession, customerId: strin
   return rows.map(contactDto);
 }
 
-/** POST /api/v1/clients/:id/contacts — quyền sửa khách đó. Đặt làm chính → đầu mối chính cũ tự bỏ chính (như form hồ sơ). */
+/**
+ * POST /api/v1/clients/:id/contacts — chỉ CEO / Quản lý kinh doanh (OGS-356) và có quyền sửa khách đó. Đặt làm chính → đầu mối chính cũ tự
+ * bỏ chính (như form hồ sơ).
+ */
 export async function createClientContact(session: AuthSession, customerId: string, input: Record<string, unknown>) {
   assertNotBot(session);
+  assertCanManage(session);
   const access = await loadCustomerAccess(session, customerId);
   assertCustomerCan(access, "edit");
   const d = parseInput(contactInputSchema, input);

@@ -22,6 +22,7 @@
 
 import { addDays, type Ymd } from "@/lib/calendar-time";
 import { CLIENT_STATUSES, isClientStatus, statusFromLegacyName, type ClientStatusValue } from "@/lib/crm/client-status-model";
+import { clientsTabHref } from "@/lib/crm/clients-screen-model";
 import { NONE_FILTER } from "@/lib/crm/customer-list-filter";
 import { customerListCodec } from "@/lib/crm/customer-list-query";
 import { canonicalDealStage } from "@/lib/crm/deal-model";
@@ -217,9 +218,9 @@ export function clientStatusHref(status: ClientStatusValue, spaceId: string, cat
   return `/spaces/${encodeURIComponent(spaceId)}/customers?${params.toString().replace(/%2C/gi, ",")}`;
 }
 
-/** Hồ sơ CRM của 1 khách. */
+/** Client 360 của 1 khách (OGS-356 — link dạng mới, không qua chuyển hướng của link cũ /customers/<id>). */
 export const customerProfileHref = (spaceId: string, customerId: string): string =>
-  `/spaces/${encodeURIComponent(spaceId)}/customers/${encodeURIComponent(customerId)}`;
+  clientsTabHref(encodeURIComponent(spaceId), "client", customerId);
 
 /** Pha của 1 Deal; null = không tính (Deal Hủy, hoặc việc đã đóng mà stage còn mở). */
 export function dealPhaseOf(d: PortfolioDealFact): DealPhase | null {
