@@ -1,4 +1,5 @@
 import { v63GroupRoleKeys, v63RoleKeysWith } from "@/lib/rbac/v63-model";
+import { CLIENTS_SPACE_KEY, FINANCE_SPACE_KEY } from "@/lib/spaces/space-frame-model";
 
 // OGS-171 — Không gian (area) của việc: luật THUẦN dùng chung server (hàm tạo lõi, API /api/v1, các đường tạo cũ) + form + test.
 // Không gian là TRƯỜNG của việc (không phải space): Khách hàng (CLIENTS) / Tài chính (FINANCE) / Nhân sự (PEOPLE) / OS (INTERNAL — trước
@@ -103,10 +104,8 @@ export function ceoOpensArea(actor: AreaActor, area: WorkAreaValue): boolean {
 export const AI_OS_SPACE_KEY = "OGS";
 /** Mã space People — nơi lưu việc Nhân sự từ hộp Tạo việc (OGS-243). */
 export const PEOPLE_SPACE_KEY = "PEP";
-/** Mã space Clients — nơi lưu việc Khách hàng từ hộp Tạo việc (OGS-243). */
-export const CLIENTS_SPACE_KEY = "CRM";
-/** Mã space Finance — nơi lưu việc Tài chính từ hộp Tạo việc (OGS-243). */
-export const FINANCE_SPACE_KEY = "FIN";
+/** Mã space Clients / Finance — nơi lưu việc Khách hàng / Tài chính từ hộp Tạo việc (OGS-243). Khai 1 chỗ ở space-frame-model.ts (OGS-381). */
+export { CLIENTS_SPACE_KEY, FINANCE_SPACE_KEY };
 
 /** Không gian ứng đúng 1 space (theo mã space) ở hộp Tạo việc — OGS-243: Khách hàng = Clients, Tài chính = Finance, Nhân sự = People, OS = OGS OS. */
 export const AREA_SPACE_KEY: Readonly<Record<WorkAreaValue, string>> = {

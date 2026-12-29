@@ -4,6 +4,7 @@ import { SYSTEM_CEO_ONLY_PREFIXES } from "@/lib/data-hub/data-hub-ceo-model";
 import { GOALS_CEO_ONLY_PREFIXES } from "@/lib/goal-ceo-model";
 import { PRODUCTS_CEO_ONLY_PREFIXES } from "@/lib/products-ceo-model";
 import { CALENDAR_HREF, MY_WORK_HREF, isSpaceSettingsPath, spaceIdOfPath, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { spaceFrameOf } from "@/lib/spaces/space-frame-model";
 
 // Menu V6.3 theo vai trò (OGS-166, spec mục 7 — Mockup V6.3, Anna 19/12). THUẦN — 1 model dùng chung cho sidebar máy tính, menu chính
 // trên điện thoại (tab Trang chủ), thanh dưới và GET /me. Test: v63-nav-model.test.ts.
@@ -267,15 +268,18 @@ function startsWith(pathname: string, base: string): boolean {
   return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-/** Đường dẫn thuộc khu Clients (/crm, mọi trang của space CRM trừ cài đặt space — OGS-238). */
+/**
+ * Đường dẫn thuộc khu Clients (/crm, mọi trang của space Clients trừ cài đặt space — OGS-238). OGS-381: space FIN / space CRM trung tính
+ * (loại CRM nhưng khác Clients) không thuộc khu Clients.
+ */
 export function isClientsPath(pathname: string, spaces: readonly ShellSpace[]): boolean {
   if (startsWith(pathname, "/crm")) return true;
   // OGS-238: cài đặt space thuộc Hệ thống → Không gian, kể cả space CRM.
   if (isSpaceSettingsPath(pathname)) return false;
   const spaceId = spaceIdOfPath(pathname);
   if (!spaceId) return false;
-  const type = spaces.find((s) => s.id === spaceId)?.type;
-  if (type) return type === "CRM";
+  const space = spaces.find((s) => s.id === spaceId);
+  if (space?.type) return space.type === "CRM" && spaceFrameOf(space) === "clients";
   const section = /^\/spaces\/[^/]+\/([^/?#]+)/.exec(pathname)?.[1];
   return !!section && CRM_SECTIONS.has(section);
 }
@@ -307,6 +311,9 @@ export function activeV63NavKey(pathname: string, _search: string, spaces: reado
   if (pathname === "/") return "tasks";
   if (startsWith(pathname, CALENDAR_HREF)) return "tasks";
   if (isSpaceSettingsPath(pathname)) return "data-hub";
+  // OGS-381: trang của space FIN (chi tiết việc FIN) nằm trong mục Báo cáo & Tài chính.
+  const spaceId = spaceIdOfPath(pathname);
+  if (spaceId && spaceFrameOf(spaces.find((s) => s.id === spaceId)) === "finance") return "finance";
   if (isClientsPath(pathname, spaces)) return "clients";
   for (const [base, key] of PREFIX_KEYS) if (startsWith(pathname, base)) return key;
   return null;

@@ -19,7 +19,8 @@ export async function SpaceEntry({ navKey }: { navKey: "crm" | "projects" }) {
   const spaces = await getSpaces().catch(() => []);
   const list = spacesFor(
     navKey,
-    spaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type })),
+    // OGS-381: kèm mã space — 01 Khách hàng chỉ liệt kê space Clients (không liệt kê space FIN / space CRM trung tính).
+    spaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type, key: s.key })),
   );
   const tNav = await getTranslations("common.nav");
   const item = localizedNavItem(appNavItem(navKey), tNav);

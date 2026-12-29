@@ -15,10 +15,10 @@ import { isWideContentPath } from "@/lib/app-shell/shell-ux-model";
 import { isClientsStudioPath } from "@/lib/crm/clients-screen-model";
 
 /** Breadcrumb đọc useSearchParams (?from=, bộ lọc danh sách — OGS-63) → bọc Suspense để trang tĩnh không bị kéo sang render ở client. */
-function Breadcrumb() {
+function Breadcrumb({ spaces }: { spaces: readonly ShellSpace[] }) {
   return (
     <Suspense fallback={null}>
-      <BreadcrumbInner />
+      <BreadcrumbInner spaces={spaces} />
     </Suspense>
   );
 }
@@ -76,7 +76,7 @@ export function MainContent({ children, spaces }: { children: React.ReactNode; s
   return (
     <div className={cn(PAD, !isWideContentPath(pathname) && "mx-auto max-w-[var(--os-content-max)]")}>
       <InstallAppCard />
-      <Breadcrumb />
+      <Breadcrumb spaces={spaces} />
       {/* OGS-262: trang chi tiết việc trên điện thoại chỉ giữ thanh trên + breadcrumb của trang — ẩn tiêu đề lớn (lặp tên trang).
           OGS-356: màn Client Studio tự in phần đầu theo mockup (CLIENT MANAGEMENT · Khách hàng Studio · dòng phụ · nút chính) → khung không in. */}
       {!isClientsStudioPath(pathname) && (

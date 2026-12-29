@@ -15,6 +15,7 @@ import { bannerFor, isClientsSpace, spaceIdOfPath } from "@/lib/app-shell/app-na
 import { SpaceChip, spaceSwitchFor } from "@/components/os/route-banner";
 import { accountDataOf, type AppShellProps } from "@/components/sidebar";
 import { isClientsAreaPath } from "@/lib/crm/clients-screen-model";
+import { spaceFrameOf } from "@/lib/spaces/space-frame-model";
 import { AccountAvatarButton } from "@/components/account/account-menu";
 import type { QuickCreateMenu } from "@/lib/quick-create/quick-create-menu-model";
 import { useTranslations } from "next-intl";
@@ -106,9 +107,13 @@ function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }
   // OGS-262: mọi trang khác của space Clients thuộc mục Khách hàng (vd chi tiết việc TASK-…) cũng ghi "Khách hàng", không ghi tên space
   // "Clients". Chỉ đúng space mã CRM (G2) — space loại CRM khác và space khác giữ tên space như cũ.
   const currentSpace = spaceId ? shell.spaces.find((s) => s.id === spaceId) : undefined;
-  const spaceName = isClientsAreaPath(pathname) || isClientsSpace(currentSpace)
-    ? tNav("label.crm")
-    : (sw?.current.name ?? currentSpace?.name);
+  // OGS-381: space FIN nằm trong khung Báo cáo & Tài chính → thanh trên ghi tên mục, không ghi tên space "Finance".
+  const finance = spaceFrameOf(currentSpace) === "finance";
+  const spaceName = finance
+    ? tNav("label.finance")
+    : isClientsAreaPath(pathname) || isClientsSpace(currentSpace)
+      ? tNav("label.crm")
+      : (sw?.current.name ?? currentSpace?.name);
   const nameClass = "block min-w-0 truncate text-[15px] font-semibold leading-tight text-os-topbar-ink";
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
