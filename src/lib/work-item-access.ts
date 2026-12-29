@@ -7,6 +7,7 @@ import { decideOwnedAccess, isOwnedBy } from "@/lib/space-decision";
 import { resolveSpacePermission } from "@/lib/space-permissions";
 import { myProjectItemIds } from "@/lib/projects/project-item-access";
 import { hrFinHiddenWhere, isAiCaller } from "@/lib/hr-fin/hr-fin-access";
+import { ceoPowerAllows, isCeoCallerOf } from "@/lib/ceo-power-model";
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { finTaskWriteBlocked, workViewWhere } from "@/lib/tasks/work-view-model";
 import { TASK_AREA_MSG } from "@/lib/tasks/task-area-model";
@@ -25,6 +26,10 @@ import {
 } from "@/lib/permissions";
 
 // Quyền trên từng work item + kiểm FK / người được giao cùng space. Server-only (không "use server").
+
+/** OGS-374: CEO V6.3 bấm trên Web / app (= isCeoCaller của @/lib/authz — để ở đây tránh vòng import). */
+const ceoCaller = (session: AuthzSession): boolean =>
+  isCeoCallerOf({ aiCaller: isAiCaller(), role: session.user.role, scope: session.user.workScope });
 // Thường import qua @/lib/authz (re-export). Chính sách: docs/AUTHZ.md.
 
 /** Cùng 1 câu cho "không tồn tại" và "không được xem": không lộ item nào có thật. */
@@ -65,6 +70,8 @@ export function readableWorkItemWhere(session: AuthzSession): Prisma.WorkItemWhe
   // OGS-148: agent / MCP (kể cả bot toàn quyền ADMIN) không bao giờ đọc việc của space HR & FIN — mọi đường đọc của agent đi qua đây.
   const hrFin = isAiCaller() ? [hrFinHiddenWhere(session)] : [];
   if (isSystemAdmin(session)) return { AND: [security, ...hrFin] };
+  // OGS-374: CEO V6.3 (người thật) xem / sửa / xoá việc ở MỌI space, kể cả không là thành viên (Mức bảo mật vẫn áp).
+  if (ceoCaller(session)) return { AND: [security] };
   const allowed = allowedSpaceTypeWhere(session.user.blockedSpaceTypes);
   // OGS-174: bảng quyền V6.3 (vai trò × Không gian) chồng lên thành viên space + Mức bảo mật. CEO / Admin / bot: {} (không giới hạn thêm).
   const byRole = workViewWhere(session.user.workScope);
@@ -127,6 +134,8 @@ export async function workItemDeniedReason(
 ): Promise<string | null> {
   if (isSystemAdmin(session)) return null;
   if (!item.spaceId) return workItemDeniedMessage(level);
+  // OGS-374 (Anna chốt OGS-366): CEO V6.3 sửa / xoá được việc ở mọi space, kể cả space HR & FIN / việc Không gian Finance.
+  if (ceoCaller(session) && ceoPowerAllows(level)) return null;
   // OGS-201: CEO (không kèm vai Finance) chỉ xem / duyệt việc Không gian Finance — tạo / sửa / xoá bị chặn ở máy chủ.
   if (finTaskWriteBlocked(session.user.workScope, item.area, resolveSpacePermission(level))) return TASK_AREA_MSG.financeReadOnly;
   const found = await getSpaceMembership(item.spaceId, session.user.id);

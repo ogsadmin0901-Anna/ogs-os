@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
-import { getSpaceAccess, isSystemAdmin, type AuthzSession, type SpaceAccessInfo } from "@/lib/authz";
+import { getSpaceAccess, isCeoCaller, isSystemAdmin, type AuthzSession, type SpaceAccessInfo } from "@/lib/authz";
 import { buildSpaceMembership, decideSpaceAccess, fallbackRoleKey } from "@/lib/space-decision";
 import { canEditProjectAs } from "@/lib/projects/project-participation";
 import { isHumanUser } from "@/lib/projects/project-item-access";
@@ -36,7 +36,8 @@ export interface ProjectViewRow {
 export function canViewProjectRow(session: AuthzSession, access: Pick<SpaceAccessInfo, "isAdmin" | "canManage">, row: ProjectViewRow): boolean {
   return canViewProject(
     { ...row, memberIds: row.members.map((m) => m.userId) },
-    { userId: session.user.id, isSystemAdmin: access.isAdmin || isSystemAdmin(session), canManageSpace: access.canManage },
+    // OGS-374: CEO V6.3 xem / sửa / xoá mọi dự án (kể cả Riêng tư) ở mọi space.
+    { userId: session.user.id, isSystemAdmin: access.isAdmin || isSystemAdmin(session) || isCeoCaller(session), canManageSpace: access.canManage },
   );
 }
 
@@ -79,7 +80,7 @@ export async function manageableSpaceIds(userId: string): Promise<string[]> {
  * lọc bằng điều kiện này.
  */
 export async function readableProjectWhere(session: AuthzSession): Promise<Prisma.SpaceProjectWhereInput> {
-  if (isSystemAdmin(session)) return {};
+  if (isSystemAdmin(session) || isCeoCaller(session)) return {};
   const me = session.user.id;
   const managed = await manageableSpaceIds(me);
   // OGS-146: space loại Dự án khi thiếu quyền "Xem Dự án & Công việc" = như không phải thành viên.

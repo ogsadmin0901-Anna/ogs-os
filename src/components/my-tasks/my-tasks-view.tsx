@@ -421,6 +421,19 @@ export function MyTasksView({
   const requestRef = useRef(0);
   const today = data.today;
   const isMobile = useMediaQuery(MOBILE_QUERY, false);
+  // OGS-376: điện thoại — bấm ☷ Bộ lọc trên hàng dính khi đang cuộn giữa danh sách → dải Bộ lọc nằm trên, khuất → cuộn lên cho dải hiện
+  // ngay dưới hàng dính. Dải đã thấy (trang ở trên cùng) → không cuộn.
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const strip = document.getElementById(filtersId);
+    const bar = strip?.closest("[data-work-main]")?.querySelector<HTMLElement>("[data-work-toolbar-sticky]");
+    if (!strip || !bar || getComputedStyle(bar).position !== "sticky") return;
+    const gap = strip.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
+    if (gap >= 0) return;
+    const scroller = strip.closest("main");
+    if (scroller) scroller.scrollBy({ top: gap, behavior: "smooth" });
+    else window.scrollBy({ top: gap, behavior: "smooth" });
+  }, [filtersOpen, filtersId]);
 
   /** Tải phạm vi + kế hoạch. quiet = giữ danh sách đang hiện trong lúc tải (sau khi đổi trạng thái / tạo việc). */
   const fetchPlan = useCallback((next: { scope: MyWorkScope; view: PlanView; from: Ymd }, quiet = false) => {
@@ -1202,29 +1215,40 @@ export function MyTasksView({
       <WorkCards counts={v3.counts} value={card} load={load.status} onChange={setCard} />
       {/* Khung chính (.panel): hàng công cụ → dải Bộ lọc → Tiến độ → bảng / Kanban / Lịch → chân khung. */}
       <section className={cn(MT_PANEL, "min-w-0")} data-work-main>
-        {/* .listtop: ô tìm (điện thoại cả hàng) · Nhóm theo (điện thoại: trong dải Bộ lọc) · ☷ Bộ lọc (+ Đặt lại) · Danh sách / Lịch / Kanban. */}
-        <div className="flex flex-wrap items-center gap-[9px] border-b border-[#e3e9e1] px-4 py-[14px] max-[900px]:p-3" data-work-toolbar>
-          <WorkSearch value={search} onChange={setSearch} />
-          <div className="max-[900px]:hidden">
-            <GroupBySelect value={groupBy} onChange={changeGroupBy} workload={workloadOption} />
-          </div>
-          {mode === "list" && (
+        {/* .listtop: ô tìm (điện thoại cả hàng) · Nhóm theo (điện thoại: trong dải Bộ lọc) · ☷ Bộ lọc (+ Đặt lại) · Danh sách / Lịch / Kanban.
+            OGS-376: điện thoại (< 768px) — khung ngoài thành `contents`: ô tìm + ☷ Bộ lọc thành 1 hàng DÍNH ngay dưới thanh xanh khi cuộn
+            (luôn mở được Bộ lọc → Sắp xếp); Đặt lại + Danh sách / Kanban / Lịch ở hàng dưới, cuộn theo trang. ≥ 768px: 2 khung con là
+            `contents` → bố cục như cũ. */}
+        <div className="flex flex-wrap items-center gap-[9px] border-b border-[#e3e9e1] px-4 py-[14px] max-[900px]:p-3 max-md:contents" data-work-toolbar>
+          <div
+            className="contents max-md:sticky max-md:top-0 max-md:z-40 max-md:flex max-md:items-center max-md:gap-[9px] max-md:rounded-t-[15px] max-md:border-b max-md:border-[#e3e9e1] max-md:bg-white max-md:p-3"
+            data-work-toolbar-sticky
+            data-sortable-sticky
+          >
+            <WorkSearch value={search} onChange={setSearch} />
             <div className="max-[900px]:hidden">
-              <SortSelect value={sort} onChange={changeSort} />
+              <GroupBySelect value={groupBy} onChange={changeGroupBy} workload={workloadOption} />
             </div>
-          )}
-          {filterToggle}
-          {filtered && load.status === "ready" && (
-            <button
-              type="button"
-              onClick={() => resetFilters(true)}
-              className={cn("shrink-0 rounded text-[13px] font-bold text-[#23623d] hover:underline max-[900px]:min-h-11", MT_FOCUS)}
-              data-work-reset
-            >
-              {tFilter("datLaiBoLoc")}
-            </button>
-          )}
-          <WorkModeSwitch value={mode} onChange={setMode} />
+            {mode === "list" && (
+              <div className="max-[900px]:hidden">
+                <SortSelect value={sort} onChange={changeSort} />
+              </div>
+            )}
+            <div className="contents max-md:block max-md:shrink-0">{filterToggle}</div>
+          </div>
+          <div className="contents max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-[9px] max-md:border-b max-md:border-[#e3e9e1] max-md:p-3">
+            {filtered && load.status === "ready" && (
+              <button
+                type="button"
+                onClick={() => resetFilters(true)}
+                className={cn("shrink-0 rounded text-[13px] font-bold text-[#23623d] hover:underline max-[900px]:min-h-11", MT_FOCUS)}
+                data-work-reset
+              >
+                {tFilter("datLaiBoLoc")}
+              </button>
+            )}
+            <WorkModeSwitch value={mode} onChange={setMode} />
+          </div>
         </div>
         {filterStrip}
         <WorkProgress view={shownView} progress={v3.progress} load={load.status} />

@@ -45,7 +45,7 @@ test("Team của tôi: chỉ Commercial Manager mở được", () => {
 test("Cài đặt công ty (CEO): Hệ thống · Quyền theo vai trò · Agent Control — đúng key tab của /data-hub", () => {
   assert.deepEqual(
     COMPANY_SETTINGS_LINKS.map((l) => l.href),
-    ["/data-hub", "/data-hub?tab=roles", "/data-hub?tab=agents"],
+    ["/data-hub", "/data-hub?tab=roles", "/data-hub?tab=agents", "/deleted"],
   );
 });
 

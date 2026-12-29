@@ -107,8 +107,11 @@ function costView(
   };
 }
 
-/** Số việc (work item + subtask) giao bot đang ở bước chờ người, theo bot — chỉ đếm (không lộ tên việc). */
-async function waitingByBot(ids: readonly string[]): Promise<Map<string, number>> {
+/**
+ * Số việc (work item + subtask) giao bot đang ở bước chờ người, theo bot — chỉ đếm (không lộ tên việc). Dùng chung với Tab 7 Quản trị bằng
+ * AI của /ceo (OGS-344 — nơi gọi tự kiểm quyền CEO Radar).
+ */
+export async function waitingByBot(ids: readonly string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   if (!ids.length) return out;
   const [items, subs] = await Promise.all([

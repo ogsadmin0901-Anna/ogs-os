@@ -1418,6 +1418,13 @@ model WorkItem {
   intakeDecidedById String?        @db.VarChar(30)
   intakeDecidedBy   User?          @relation("WorkItemIntakeDecider", fields: [intakeDecidedById], references: [id], onDelete: SetNull)
 
+  /// OGS-374 — xoá mềm: lúc xoá (null = đang dùng) + người xoá. Việc đã xoá ẩn khỏi MỌI chỗ đọc qua `db` (src/lib/soft-delete-model.ts),
+  /// giữ mã TASK, lịch sử, bình luận, file; subtask / Bug / bình luận… ẩn theo. Chỉ CEO V6.3 xem trang Đã xoá + khôi phục.
+  /// SQL prisma/sql/2026-12-29-ogs374-soft-delete.sql.
+  deletedAt         DateTime?      @map("deleted_at") @db.Timestamptz(3)
+  deletedById       String?        @map("deleted_by_id") @db.VarChar(30)
+  deletedBy         User?          @relation("WorkItemDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+
   // Bảng Roadmap (chỉ epic): cột tự chọn (null = tự xếp theo tiến độ) + thứ tự trong cột (null = sau các thẻ đã xếp tay).
   roadmapStage RoadmapStage?
   roadmapRank  Float?
@@ -1535,6 +1542,8 @@ model WorkItem {
   @@index([waitingForUserId])
   /// OGS-316: % đúng hạn của Workload lọc việc xong theo Deadline gốc trong kỳ.
   @@index([originalDueDate])
+  /// OGS-374: trang Đã xoá (CEO) xếp theo lúc xoá.
+  @@index([deletedAt])
   @@map("work_item")
 }
 
@@ -2252,6 +2261,9 @@ model User {
   waitingOnWorkItems WorkItem[]        @relation("WorkItemWaitingFor") // việc đang chờ mình (OGS-311)
   resolvedWorkItems  WorkItem[]        @relation("WorkItemResolver")
   intakeDecisions    WorkItem[]        @relation("WorkItemIntakeDecider") // Discovery: item mình đã quyết định làm / không làm
+  /// OGS-374: việc / dự án mình đã xoá mềm.
+  deletedWorkItems   WorkItem[]        @relation("WorkItemDeletedBy")
+  deletedProjects    SpaceProject[]    @relation("SpaceProjectDeletedBy")
   planReviews        WorkItem[]        @relation("WorkItemPlanReviewer") // việc PO đề xuất mình đã duyệt / góp ý / bỏ
   taskActivities     TaskActivity[]    @relation("TaskActivityUser")
   subtaskActivities  SubtaskActivity[] @relation("SubtaskActivityUser")
@@ -4076,6 +4088,10 @@ model SpaceProject {
   opsToggles           BrandOpsToggle[]
   /// OGS-371: cuộc họp gắn dự án này.
   meetings             TimeBlock[]           @relation("TimeBlockMeetingProject")
+  /// OGS-374 — xoá mềm dự án: chỉ ẩn dự án (việc / Epic vẫn hiện, vẫn tính số liệu), giữ mã PRJ. CEO V6.3 khôi phục ở trang Đã xoá.
+  deletedAt            DateTime?             @map("deleted_at") @db.Timestamptz(3)
+  deletedById          String?               @map("deleted_by_id") @db.VarChar(30)
+  deletedBy            User?                 @relation("SpaceProjectDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
 
   @@unique([spaceId, projectCode])
   @@index([spaceId])
@@ -4084,6 +4100,7 @@ model SpaceProject {
   @@index([productId])
   @@index([serviceCategoryId])
   @@index([brandId])
+  @@index([deletedAt])
   @@map("space_project")
 }
 
@@ -4786,10 +4803,12 @@ enum BrandChannel {
   OTHERS
 }
 
-/// Trạng thái khách (OGS-169, V6.3) — 5 giá trị cố định, thay 7 "Trạng thái hồ sơ" cũ. Luật: src/lib/crm/client-status-model.ts.
-/// Mọi đường ghi đi qua setCustomerStatus (src/lib/crm/customer-status-db.ts).
+/// Trạng thái khách (OGS-169, V6.3) — giá trị cố định, thay 7 "Trạng thái hồ sơ" cũ. Luật: src/lib/crm/client-status-model.ts.
+/// Mọi đường ghi đi qua setCustomerStatus (src/lib/crm/customer-status-db.ts). OGS-356: thêm NEGOTIATING (Đang đàm phán HĐ) — db push
+/// thêm giá trị enum, không chuyển khách nào.
 enum ClientStatus {
   PITCHING
+  NEGOTIATING
   ACTIVE
   PAUSED
   INACTIVE

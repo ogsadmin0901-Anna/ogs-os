@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Archive, Columns3, Copy, ExternalLink, Eye, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -106,11 +106,17 @@ export function WorkingLinkBoard({
   api,
   columnApi,
   copy,
+  addRequest = 0,
+  showAddButton = true,
 }: {
   data: WorkingLinkBoardData;
   api: WorkingLinkRowApi;
   columnApi: WorkingLinkColumnApi;
   copy: WorkingLinkBoardCopy;
+  /** OGS-356: số lần nút "Thêm" ở ngoài bảng (nút chính Client Studio) được bấm — mỗi lần tăng mở hộp Thêm (khi người xem thêm được). */
+  addRequest?: number;
+  /** Nút "Thêm" trong bảng (tắt khi đã có nút ở ngoài). */
+  showAddButton?: boolean;
 }) {
   const t = useTranslations("components.workingLinks");
   const router = useRouter();
@@ -126,7 +132,11 @@ export function WorkingLinkBoard({
   const activeOpt = optionByKey(statusCol, "active");
   const closedOpt = optionByKey(statusCol, "closed");
 
-  const addButton = data.canAdd ? (
+  useEffect(() => {
+    if (addRequest > 0 && data.canAdd) setDialog({ kind: "add" });
+  }, [addRequest, data.canAdd]);
+
+  const addButton = data.canAdd && showAddButton ? (
     <button type="button" onClick={() => setDialog({ kind: "add" })} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}>
       <Plus size={14} aria-hidden />
       {t("them")}

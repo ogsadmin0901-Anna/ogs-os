@@ -98,7 +98,8 @@ test("AC5: tab Working link của Khách hàng dùng chung bảng nhưng vẫn g
     assert.ok(src.includes(fn), fn);
   }
   assert.match(src, /note: t\("ghiChuInternal"\)/);
-  assert.match(src, /<WorkingLinkBoard data=\{data\} api=\{api\} columnApi=\{columnApi\} copy=\{copy\} \/>/);
+  // OGS-356: nút Thêm link của khách là nút chính đầu màn Client Studio (addRequest), bảng không lặp nút.
+  assert.match(src, /<WorkingLinkBoard data=\{data\} api=\{api\} columnApi=\{columnApi\} copy=\{copy\} addRequest=\{addRequest\} showAddButton=\{false\} \/>/);
   // Working File dùng đúng bảng chung đó, không có bản sao riêng.
   assert.match(read("src/components/working-files/working-files-tab.tsx"), /<WorkingLinkBoard data=\{data\} api=\{api\} columnApi=\{columnApi\} copy=\{copy\} \/>/);
 });

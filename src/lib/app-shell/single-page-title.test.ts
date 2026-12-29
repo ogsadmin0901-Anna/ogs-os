@@ -104,7 +104,7 @@ test("mọi đường dẫn trong menu V6.3 thuộc 1 mục đã khai file trang
     // Gửi góp ý (/feedback) mở từ menu Account — mục menu trái là hành động (không có đường dẫn) nên activeV63NavKey không trả.
     const key = activeV63NavKey(path, search, []) ?? (path === ACCOUNT_HREF.help ? "feedback" : null);
     if (key) assert.ok(MENU_PAGE_FILES[key], `${href} → ${key} chưa khai trong MENU_PAGE_FILES`);
-    else assert.ok(["/profile", "/team"].includes(path), `${href} không thuộc mục menu nào`);
+    else assert.ok(["/profile", "/team", "/deleted"].includes(path), `${href} không thuộc mục menu nào`);
   }
 });
 

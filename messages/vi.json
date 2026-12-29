@@ -790,7 +790,8 @@
       "hubMauQuyTrinh": "Mẫu & quy trình",
       "hubDaoTaoThamKhao": "Đào tạo & tham khảo",
       "hubBanTinThiTruong": "Bản tin thị trường",
-      "apMauViec": "Áp mẫu việc"
+      "apMauViec": "Áp mẫu việc",
+      "daXoa": "Đã xoá"
     },
     "backButton": {
       "quayLai": "Quay lại",
@@ -1854,6 +1855,134 @@
           "updated": "Sửa lần cuối: {name}, {at}",
           "defaults": "Đang dùng số mặc định",
           "cirNote": "CIR chưa có nguồn số; ngưỡng lưu sẵn để dùng khi có."
+        }
+      },
+      "aiTab": {
+        "subtitle": "Giám sát Agent AI: trạng thái, chất lượng đầu ra, chi phí, cảnh báo và việc chờ người duyệt.",
+        "dangTai": "Đang tải số Agent…",
+        "error": {
+          "title": "Chưa tải được số Agent",
+          "message": "Có lỗi khi đọc số Agent. Bấm Thử lại sau ít phút."
+        },
+        "none": "Chưa có dữ liệu",
+        "hero": {
+          "eyebrow": "Tổng quan CEO · AI Control Tower",
+          "title": "Quản trị bằng AI",
+          "desc": "Giám sát Agent, chất lượng đầu ra, cảnh báo và việc cần phê duyệt.",
+          "period": "Kỳ báo cáo",
+          "refresh": "Làm mới"
+        },
+        "banner": {
+          "eyebrow": "AI governance",
+          "title": "Cần rà soát {error} agent lỗi và {review} đầu ra",
+          "calm": "Không có agent lỗi, không có đầu ra chờ duyệt",
+          "desc": "Agent chỉ chuẩn bị đầu ra. CEO hoặc người có quyền quyết định cuối cùng. Không tự tạo task hoặc duyệt khi thiếu nguồn."
+        },
+        "kpi": {
+          "agents": "Agents",
+          "agentsHint": "{active} active · {idle} idle · {error} lỗi",
+          "success": "Runs thành công",
+          "rate": "Success Rate {pct}%",
+          "rateNone": "Success Rate: Chưa có dữ liệu",
+          "failed": "Runs lỗi",
+          "failedHint": "Kiểm nguồn và nhật ký chạy",
+          "review": "Chờ người duyệt",
+          "reviewHint": "Không tính là hoàn thành · số tại lúc xem"
+        },
+        "chart": {
+          "title": "Agent throughput",
+          "sub": "Số lượt thành công / lỗi theo agent trong kỳ",
+          "success": "Thành công",
+          "failed": "Lỗi",
+          "empty": "Kỳ này chưa có lượt chạy nào — Chưa có dữ liệu.",
+          "aria": "Biểu đồ cột số lượt thành công và lỗi theo agent"
+        },
+        "risk": {
+          "title": "Risk alerts",
+          "sub": "Theo mức độ và bằng chứng",
+          "error": "Chưa tải được cảnh báo. Bấm Làm mới để thử lại.",
+          "empty": "Không có cảnh báo",
+          "level": "Mức {level}",
+          "severity": {
+            "LOW": "Thấp",
+            "MEDIUM": "Trung bình",
+            "HIGH": "Cao"
+          },
+          "action": "Nên làm: {action}",
+          "open": "Xem",
+          "openAria": "Xem bản ghi gốc: {title}",
+          "all": "Xem tất cả cảnh báo",
+          "agentError": {
+            "title": "Agent {name} đang lỗi",
+            "evidenceError": "{count} bản chạy báo lỗi ở lần báo gần nhất.",
+            "evidenceOffline": "{count} bản chạy quá 5 phút không báo (mất kết nối).",
+            "action": "Mở Agent Control, xem nhật ký chạy và lỗi gần nhất trước khi giao việc tiếp."
+          },
+          "agentReview": {
+            "title": "Agent {name} có {count} đầu ra chờ duyệt",
+            "evidence": "{count} việc agent đã làm xong, đang chờ người duyệt.",
+            "action": "Rà đầu ra rồi duyệt. Chưa duyệt thì không tính là hoàn thành."
+          }
+        },
+        "table": {
+          "title": "Agent registry · hiệu quả",
+          "sub": "ROI chỉ báo cáo khi có dữ liệu chi phí và baseline thời gian",
+          "source": "Nguồn dữ liệu",
+          "empty": "Chưa có tài khoản Agent nào.",
+          "cols": {
+            "agent": "Agent",
+            "status": "Status",
+            "success": "Success",
+            "failed": "Failed",
+            "review": "Review",
+            "roi": "Time saved / ROI",
+            "cost": "Cost (USD)"
+          },
+          "costNote": "Cost: quy theo giá API, gói thuê bao không trả thêm.",
+          "costNoteMissing": "Cost: quy theo giá API, gói thuê bao không trả thêm. {count} lượt chưa có chi phí."
+        },
+        "status": {
+          "active": "Active",
+          "idle": "Idle",
+          "error": "Error"
+        },
+        "sourceDefs": {
+          "agent": {
+            "term": "Agent",
+            "def": "Mỗi dòng là 1 tài khoản bot trong danh sách Agent AI, gộp mọi bản chạy của bot đó."
+          },
+          "status": {
+            "term": "Status",
+            "def": "Active = đang làm. Idle = nghỉ, tạm dừng, chờ máy, chưa báo lần nào hoặc đã bấm Dừng. Error = báo lỗi hoặc quá 5 phút không báo (mất kết nối)."
+          },
+          "runs": {
+            "term": "Success / Failed",
+            "def": "Số lượt chạy thành công / lỗi trong kỳ đã chọn, theo nhật ký lượt chạy."
+          },
+          "rate": {
+            "term": "Success Rate",
+            "def": "Thành công ÷ (thành công + lỗi) trong kỳ. Kỳ không có lượt chạy thì ghi Chưa có dữ liệu."
+          },
+          "review": {
+            "term": "Review",
+            "def": "Số việc và việc con giao agent đang chờ người duyệt hoặc trả lời, tính tại lúc xem, không theo kỳ."
+          },
+          "cost": {
+            "term": "Cost (USD)",
+            "def": "Tổng chi phí các lượt chạy trong kỳ, quy theo giá API; gói thuê bao không trả thêm. Lượt cũ thiếu chi phí không được cộng nên số có thể thấp hơn thực tế."
+          },
+          "roi": {
+            "term": "Time saved / ROI",
+            "def": "Chưa có baseline thời gian nên luôn ghi Chưa có dữ liệu."
+          },
+          "risk": {
+            "term": "Risk alerts",
+            "def": "Tối đa 5 cảnh báo mức cao nhất: cảnh báo Tài chính / OS ở khối Tất cả cảnh báo và cảnh báo agent (đang lỗi: mức cao; có việc chờ duyệt: mức trung bình), tính mỗi lần mở tab."
+          }
+        },
+        "allAlerts": {
+          "title": "Tất cả cảnh báo",
+          "sub": "Lọc theo nhóm, tạo việc từ cảnh báo, đánh dấu đã xem và sửa ngưỡng cảnh báo."
         }
       },
       "radar": {
@@ -5779,7 +5908,7 @@
         "daXoaViec": "Đã xoá {title}",
         "chuaXoaDuoc": "Chưa xoá được việc, vui lòng thử lại",
         "xoaViecHoi": "Xoá {title}?",
-        "xoaViecMoTa": "Việc sẽ bị xoá vĩnh viễn, không khôi phục được. Danh sách việc con nhỏ bị xoá theo; các việc con riêng được giữ lại và chỉ gỡ khỏi việc này.",
+        "xoaViecMoTa": "Việc sẽ được ẩn, CEO có thể khôi phục. Danh sách việc con nhỏ ẩn theo; các việc con riêng vẫn hiện.",
         "xoaViecConMoTa": "Việc con sẽ bị xoá vĩnh viễn, không khôi phục được.",
         "xoa": "Xoá",
         "huy": "Huỷ",
@@ -6260,7 +6389,8 @@
         "chuaGiao": "Chưa giao",
         "quaHan": "Quá hạn",
         "moViec": "Mở việc {code}",
-        "soViecKhoi": "{shown} việc hiển thị · {done} xong",
+        "soViecKhoi": "{shown} việc hiển thị",
+        "soViecKhoiXong": "{shown} việc hiển thị · {done} xong",
         "thuocViecCha": "thuộc {title}",
         "chuaCoHan": "Chưa có hạn",
         "chuaGanNhan": "Chưa gắn nhãn",
@@ -7364,9 +7494,9 @@
         "viecXong": "/{taskTotal} việc xong",
         "theoTask": "· {pct}% theo việc",
         "daXongViecCuaDu": "Đã xong {pct}% việc của dự án",
-        "xoaDuAn": "Xoá dự án “{name}”?",
-        "chiTieuVaMucTieu": "Chỉ tiêu và mục tiêu của dự án sẽ bị xoá. Các nhóm việc và công việc vẫn giữ nguyên ở danh sách Việc chưa xếp và Dòng thời gian.{value}",
-        "xoaDuAn2": "Xoá dự án",
+        "xoaDuAn": "Xoá {name}?",
+        "chiTieuVaMucTieu": "Dự án sẽ được ẩn, CEO có thể khôi phục. Nhóm việc và việc của dự án vẫn hiện.",
+        "xoaDuAn2": "Xoá",
         "huy": "Huỷ",
         "dangXoa": "Đang xoá…",
         "goNguoiThamGia": "Gỡ người tham gia",
@@ -8306,6 +8436,7 @@
           "hanThanhToan": "Hạn thanh toán (ngày)",
           "clientStatus": {
             "PITCHING": "Đang chào dịch vụ",
+            "NEGOTIATING": "Đang đàm phán HĐ",
             "ACTIVE": "Đang hoạt động",
             "PAUSED": "Tạm hoãn",
             "INACTIVE": "Ngưng hoạt động",
@@ -10914,12 +11045,6 @@
       "workItemActionsMenu": {
         "xoa": "Xoá {value}?",
         "mucNay": "Mục này",
-        "cacWorkItemConNeu": "Các việc con (nếu có)",
-        "epicSeBiXoaVinh": "Nhóm việc {name} sẽ bị xoá vĩnh viễn cùng bình luận, tệp đính kèm và lịch sử. {children} KHÔNG bị xoá — chỉ bị gỡ khỏi nhóm việc.{po} Không thể hoàn tác.",
-        "subtaskCuaNoCungBi": "{subtaskCount} việc con của nó cũng bị xoá theo.",
-        "subtaskCuaNoNeuCo": "Việc con của nó (nếu có) cũng bị xoá theo.",
-        "workItemConKhongBi": " {childCount} việc con không bị xoá — chỉ bị gỡ liên kết.",
-        "seBiXoaVinhVien": "{name} sẽ bị xoá vĩnh viễn cùng bình luận, tệp đính kèm và lịch sử. {subtasks}{children} Không thể hoàn tác.",
         "daXoa": "Đã xoá {value}",
         "khongXoaDuocVuiLong": "Không xoá được, vui lòng thử lại",
         "xoa2": "Xoá",
@@ -10933,7 +11058,9 @@
         "khongSaoChepDuocLien": "Không sao chép được liên kết",
         "saoChepLienKet": "Sao chép liên kết",
         "thaoTacKhac": "Thao tác khác",
-        "leaveProjectNote": "Việc PO đề xuất chưa duyệt (hoặc đã bỏ) sẽ thành việc thường, không còn chờ duyệt. Việc nào đang giao cho Agent mà chưa bắt đầu sẽ bỏ trống người làm để Agent không tự chạy — muốn làm thì giao lại."
+        "softDeleteNote": "Việc sẽ được ẩn, CEO có thể khôi phục.",
+        "subtasksHidden": " {subtaskCount} việc con sẽ ẩn theo.",
+        "childrenStay": " {childCount} việc thuộc nhóm vẫn hiện, giữ liên kết."
       },
       "workItemAgentGuide": {
         "vietChoAgentCachLam": "Viết cho agent cách làm việc này: đi từ kho mã nào sang kho mã nào, sửa ở đâu, dữ liệu đi qua đâu, chỗ nào dễ sai, kiểm bằng cách nào…",
@@ -11009,6 +11136,8 @@
         "activity": "Hoạt động",
         "reporter": "Người báo cáo: ",
         "created": "Tạo lúc:",
+        "createdVia": "Nguồn tạo:",
+        "aiConnection": "Kết nối AI",
         "coSauKhiLamNgay": "Có sau khi Làm ngay",
         "status": "Trạng thái: {value}",
         "status2": "Trạng thái",
@@ -11141,6 +11270,7 @@
           "repoKeys": "Kho mã",
           "release": "Phát hành",
           "viaClaude": "Thao tác qua Claude",
+          "createdVia": "Nguồn tạo",
           "waitingFor": "Đang chờ ai",
           "waitingWhat": "Chờ gì",
           "waitingFollowUpDate": "Ngày follow-up",
@@ -13793,7 +13923,8 @@
       "congTy": {
         "system": "Hệ thống",
         "roles": "Quyền theo vai trò",
-        "agents": "Điều phối Agent"
+        "agents": "Điều phối Agent",
+        "deleted": "Đã xoá"
       }
     },
     "peopleHome": {
@@ -13917,6 +14048,8 @@
         "truongNangCao": "Trường nâng cao (Quản trị)",
         "uocLuongGio": "Ước lượng (giờ)",
         "nguoiTao": "Người tạo",
+        "nguonTao": "Nguồn tạo",
+        "ketNoiAi": "Kết nối AI",
         "sprint": "Sprint",
         "ngayTao": "Ngày tạo",
         "lichSu": "Lịch sử ({count})",
@@ -13926,6 +14059,7 @@
         "truongUuTien": "Ưu tiên",
         "truongPic": "PIC",
         "truongNguoiTao": "Người tạo",
+        "truongNguonTao": "Nguồn tạo",
         "truongNguoiPhuTrach": "Người phụ trách",
         "truongUocLuong": "Ước lượng",
         "truongHan": "Hạn",
@@ -13933,16 +14067,42 @@
       }
     },
     "clients": {
-      "screen": {
+      "studio": {
+        "eyebrow": "CLIENT MANAGEMENT",
+        "tieuDe": "Khách hàng",
+        "tieuDeNhan": "Studio",
+        "moTa": "Toàn bộ vòng đời khách hàng · Một nguồn dữ liệu duy nhất",
+        "phamVi": "PHẠM VI KHÁCH HÀNG",
+        "tatCaKhachHang": "Tất cả khách hàng",
+        "toanBoKhachHang": "Toàn bộ khách hàng",
+        "apDungMoiTab": "Áp dụng cho tất cả các tab",
+        "giuKhachKhiDoiTab": "Giữ nguyên khách đang chọn khi chuyển tab",
+        "boLoc": "Bỏ lọc",
         "cacTab": "Các tab Khách hàng",
-        "tatCaKhachHang": "Tất cả khách hàng ({n})",
-        "khachHang": "Khách hàng",
+        "cacTabDuoi": "Các tab Khách hàng (thanh dưới)",
+        "cheDoXem": "Chế độ xem",
         "tab": {
           "list": "Danh sách",
-          "status": "Tình trạng",
-          "overview": "Tổng quan",
-          "info": "Thông tin & Đầu mối",
+          "client": "Client 360",
           "links": "Working link",
+          "work": "Công việc"
+        },
+        "action": {
+          "createClient": "＋ Tạo khách",
+          "addContact": "＋ Đầu mối",
+          "addLink": "＋ Thêm link",
+          "createTask": "＋ Tạo việc"
+        },
+        "chonKhachTruoc": "Chọn khách hàng cụ thể trước",
+        "chonKhach": "Chọn khách hàng",
+        "chonKhachGoiY": "Chọn 1 khách ở ô Phạm vi khách hàng phía trên để xem Client 360.",
+        "veDanhSach": "Về danh sách",
+        "khongCoKhach": "Chưa có khách hàng nào trong phạm vi của bạn.",
+        "listView": {
+          "table": "List",
+          "kanban": "Kanban"
+        },
+        "workView": {
           "catalog": "Danh mục việc",
           "commerce": "Vận hành thương mại"
         }
@@ -13993,9 +14153,9 @@
         "huy": "Hủy",
         "xuatFile": "Xuất file",
         "bangKhachHang": "Bảng khách hàng",
-        "moNhanHangCua": "Mở nhãn hàng của {name}",
         "dangXemTatCa": "Đang xem: tất cả khách hàng ({n})",
         "dangXemCuaToi": "Đang xem: khách của {name} ({n})",
+        "dangXemKhach": "Đang xem: {name}",
         "khongCoNutTaoXoa": ". Không có nút tạo hoặc xóa.",
         "financeChiXem": "Tài chính xem toàn bộ khách hàng, không tạo hoặc sửa CUS.",
         "thaoTac": "Thao tác",
@@ -14006,7 +14166,8 @@
         "thaoTacDaChon": "Thao tác với khách đã chọn",
         "daChon": "Đã chọn {n} khách",
         "boChon": "Bỏ chọn",
-        "xoaDaChon": "Xoá {n} khách"
+        "xoaDaChon": "Xoá {n} khách",
+        "moHoSoKhach": "Mở hồ sơ khách {name}"
       },
       "statusBoard": {
         "khachHang": "Khách hàng",
@@ -14289,7 +14450,8 @@
         "picLa": "PIC {name}",
         "khongCoViecPhuHop": "Không có việc phù hợp",
         "khongConViecCanLam": "Không còn việc cần làm",
-        "khongConViecCanLamGoiY": "Các việc đã xong hoặc đã huỷ đang được ẩn."
+        "khongConViecCanLamGoiY": "Các việc đã xong hoặc đã huỷ đang được ẩn.",
+        "soViecTheoTrangThai": "{n} việc · {status}"
       },
       "commerce": {
         "cacNguon": "Các nguồn tăng trưởng",
@@ -14404,6 +14566,73 @@
         "goiYNhieu": "Các khách dưới đây vẫn giữ nguyên. Hãy chuyển khách sang trạng thái Ngưng hoạt động nếu không còn theo dõi.",
         "khongTimThay": "Không tìm thấy khách (có thể đã bị xoá)",
         "thaoTacNhan": "Thao tác với nhãn"
+      },
+      "c360": {
+        "phanDau": "Thông tin chính của khách",
+        "eyebrow": "CLIENT 360",
+        "pic": "PIC {name}",
+        "chuaCoPic": "Chưa có PIC",
+        "sua": "Sửa",
+        "fact": {
+          "nhanHang": "Nhãn hàng",
+          "duAn": "Dự án",
+          "hopDongDaKy": "Hợp đồng đã ký",
+          "workingLink": "Working link"
+        },
+        "hangTrangThai": "Trạng thái CRM (chỉ xem)",
+        "stage": {
+          "pitching": "Đang chào hàng",
+          "negotiating": "Đang đàm phán HĐ",
+          "active": "Đang hoạt động",
+          "paused": "Tạm hoãn",
+          "ended": "Đã kết thúc"
+        },
+        "taiChinh": "Tài chính khách hàng",
+        "taiChinhSub": "CEO / Finance",
+        "giaTriHd": "Giá trị hợp đồng",
+        "tuHopDong": "Từ hợp đồng",
+        "daThu": "Đã thu",
+        "phanTramGiaTriHd": "{n}% giá trị HĐ",
+        "conPhaiThu": "Còn phải thu",
+        "conPhaiThuGoiY": "Giá trị HĐ trừ đã thu",
+        "phanTramDaThu": "{n}% đã thu",
+        "tienDo": "Tiến độ công việc",
+        "tienDoSub": "Cùng dữ liệu với tab Công việc",
+        "xemTatCa": "Xem tất cả",
+        "phanTram": "{n}%",
+        "hoanThanh": "{done}/{total} việc hoàn thành",
+        "viecMo": "Việc mở",
+        "choXuLy": "Chờ xử lý",
+        "quaHan": "Quá hạn",
+        "status": {
+          "TODO": "Cần làm",
+          "IN_PROGRESS": "Đang làm",
+          "BLOCKED": "Đang chờ",
+          "IN_REVIEW": "Chờ duyệt",
+          "DONE": "Xong"
+        },
+        "moTrangThai": "{status}: {n} việc — mở tab Công việc lọc trạng thái này",
+        "chuaCoViec": "Chưa có việc",
+        "quaNhieuViec": "Khách có quá nhiều việc — số trên có thể thiếu việc cũ.",
+        "canChuY": "Việc cần chú ý",
+        "canChuYSub": "Quá hạn trước, rồi P1, sau đó theo deadline",
+        "moCongViec": "Mở công việc",
+        "khongCoViecCanChuY": "Không có việc nào đang mở",
+        "workingLinkDangDung": "Working link đang dùng",
+        "demLink": "{active} Active · {closed} Closed",
+        "tatCaLink": "Tất cả link",
+        "chuaCoLink": "Chưa có link",
+        "active": "Active",
+        "nhanHangDuAn": "Nhãn hàng & dự án",
+        "taoNhan": "＋ Tạo nhãn",
+        "chuaCoNhan": "Chưa có nhãn hàng",
+        "nhanMetaKy": "{n} dự án · HĐ đã ký",
+        "nhanMetaChuaKy": "{n} dự án · Chưa có HĐ đã ký",
+        "dauMoi": "Đầu mối",
+        "themDauMoi": "＋ Thêm",
+        "thongTinPhapLy": "Thông tin & pháp lý",
+        "moDeXem": "Mở để xem",
+        "thuGon": "Thu gọn"
       }
     },
     "workingLinks": {
@@ -14725,6 +14954,37 @@
         "moCuocHop": "Mở cuộc họp {title}",
         "hop": "Họp"
       }
+    },
+    "trash": {
+      "daXoa": "Đã xoá",
+      "moTaTrang": "Việc và dự án đã xoá được ẩn khỏi mọi danh sách và số liệu. Khôi phục để hiện lại đủ mã, lịch sử, bình luận và file.",
+      "tab": {
+        "task": "Việc",
+        "project": "Dự án"
+      },
+      "cot": {
+        "ma": "Mã",
+        "ten": "Tên",
+        "space": "Không gian",
+        "nguoiXoa": "Người xoá",
+        "lucXoa": "Lúc xoá"
+      },
+      "trong": "Chưa có mục nào đã xoá",
+      "khongRo": "Không rõ",
+      "chiHienMoiNhat": "Chỉ hiện 500 mục xoá gần nhất.",
+      "khoiPhuc": "Khôi phục",
+      "khoiPhucTitle": "Khôi phục {value}?",
+      "khoiPhucTaskMoTa": "Việc hiện lại đủ mã, lịch sử, bình luận, file và việc con như trước khi xoá.",
+      "khoiPhucProjectMoTa": "Dự án hiện lại; nhóm việc và việc thuộc lại dự án như cũ.",
+      "huy": "Huỷ",
+      "dangKhoiPhuc": "Đang khôi phục…",
+      "daKhoiPhuc": "Đã khôi phục {value}",
+      "khongKhoiPhucDuoc": "Không khôi phục được, vui lòng thử lại",
+      "daXoaBoi": "{name} đã xoá lúc {at}",
+      "space": "Không gian: {name}",
+      "taskAnMoTa": "Việc này đang ẩn khỏi mọi danh sách và số liệu. Mã, lịch sử, bình luận và file vẫn được giữ.",
+      "projectAnMoTa": "Dự án này đang ẩn. Nhóm việc và việc của dự án vẫn hiện như bình thường.",
+      "veTrangDaXoa": "Xem trang Đã xoá"
     }
   },
   "hooks": {
@@ -15073,7 +15333,8 @@
         "myTeam": "Nhóm của tôi",
         "createClient": "Tạo khách hàng",
         "createBrand": "Tạo Nhãn hàng",
-        "applyTemplate": "Áp mẫu việc"
+        "applyTemplate": "Áp mẫu việc",
+        "deleted": "Đã xoá"
       }
     },
     "menu": {
@@ -15253,7 +15514,7 @@
       "GOAL_LOAD_ERROR": "Không tải được mục tiêu tuần, thử lại",
       "NO_DIRECTION": "Chưa có định hướng tuần",
       "UPLOAD_FAILED_MESSAGE": "Không tải lên được tệp",
-      "BULK_DELETE_CONFIRM_DESCRIPTION": "Các việc con trong danh sách kiểm tra sẽ bị xoá theo. Không hoàn tác được.",
+      "BULK_DELETE_CONFIRM_DESCRIPTION": "Việc sẽ được ẩn, CEO có thể khôi phục. Các việc con trong danh sách kiểm tra ẩn theo.",
       "RISK_FLAG_FIELD_LABEL": "Cờ rủi ro",
       "RISK_FLAG_OFF_LABEL": "Gắn cờ rủi ro",
       "RISK_FLAG_ON_LABEL": "Có rủi ro",
@@ -15278,6 +15539,7 @@
     },
     "clientStatus": {
       "PITCHING": "Đang chào dịch vụ",
+      "NEGOTIATING": "Đang đàm phán HĐ",
       "ACTIVE": "Đang hoạt động",
       "PAUSED": "Tạm hoãn",
       "INACTIVE": "Ngưng hoạt động",
@@ -17190,7 +17452,7 @@
     "thoiDiemKhongHopLe": "Thời điểm không hợp lệ",
     "chiCeoHoacAdminGanNhom": "Chỉ CEO hoặc Quản trị viên được gắn nhóm phụ trách cho khách",
     "nhomPhuTrachKhongTonTai": "Nhóm phụ trách không tồn tại hoặc đã ngừng dùng — chọn nhóm khác",
-    "trangThaiKhachKhongHopLe": "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
+    "trangThaiKhachKhongHopLe": "Trạng thái khách không hợp lệ — chỉ nhận PITCHING, NEGOTIATING, ACTIVE, PAUSED, INACTIVE, CANCELLED",
     "nhapLyDoHuyKhiChuyenKhach": "Nhập lý do hủy khi chuyển khách sang Đã hủy",
     "lyDoHuyToiDa": "Lý do hủy tối đa 500 ký tự",
     "lyDoHuyKhongHopLe": "Lý do hủy không hợp lệ",
@@ -17531,6 +17793,9 @@
     "meetingDanhSachNguoiSai": "Danh sách người tham dự không hợp lệ",
     "meetingDanhSachKhachSai": "Danh sách khách mời không hợp lệ",
     "meetingTraLoiSai": "Trả lời không hợp lệ",
-    "meetingKhongLuuDuoc": "Không lưu được cuộc họp, vui lòng thử lại"
+    "meetingKhongLuuDuoc": "Không lưu được cuộc họp, vui lòng thử lại",
+    "trashChiCeo": "Chỉ CEO V6.3 xem được mục Đã xoá và khôi phục",
+    "trashKhongCo": "Mục này không có trong danh sách Đã xoá",
+    "trashKhoiPhucChaTruoc": "Khôi phục việc cha trước"
   }
 }
