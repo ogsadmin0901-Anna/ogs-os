@@ -17,14 +17,25 @@ import {
   canAddWorkingLink,
   canDeleteWorkingLink,
   canEditWorkingLink,
+  canSeeWorkingLink,
   compareWorkingLinks,
   readCell,
   workingLinkVisibleWhere,
+  workingLinkVisibleWhereAnyCustomer,
   type CustomerWorkingLinks,
   type WorkingLinkActor,
   type WorkingLinkCell,
   type WorkingLinkRow,
 } from "@/lib/crm/customer-working-link-model";
+import {
+  compareStudioRows,
+  matchesStudioQuery,
+  studioPage,
+  studioTypeOptions,
+  type WorkingLinkStudioPage,
+  type WorkingLinkStudioQuery,
+  type WorkingLinkStudioRow,
+} from "@/lib/crm/customer-working-link-studio-model";
 
 // OGS-271 — lớp DB của tab "Working link" (màn Khách hàng). Server-only, KHÔNG "use server". Luật: customer-working-link-model.ts (dòng) +
 // customer-working-link-column-model.ts (cột).
@@ -156,5 +167,102 @@ export async function loadCustomerWorkingLinks(
     canAdd: canAddWorkingLink(actor),
     canConfigure: canConfigureWorkingLinkColumns(actor),
     truncated: links.length > LIMIT,
+  };
+}
+
+/**
+ * OGS-359 — 1 trang bảng Working link của Client Studio V3: khách `customerId` (phải nằm trong `rows`) hoặc Tất cả khách trong `rows`
+ * (rows = khách người xem thấy — loadClientRows). Ngoài phạm vi → null.
+ *  - Dòng Internal cắt NGAY trong câu truy vấn theo PIC của từng khách (workingLinkVisibleWhereAnyCustomer), rồi kiểm lại từng dòng bằng
+ *    canSeeWorkingLink (cùng luật với Thêm / Sửa / Xoá).
+ *  - Tìm / lọc Type, Source, Status + phân trang ở máy chủ trên MỌI dòng xem được (không giới hạn 500 — không âm thầm cắt dòng).
+ */
+export async function loadWorkingLinkStudio(
+  session: AuthSession,
+  spaceId: string,
+  rows: readonly ClientRow[],
+  input: { customerId: string | null; query: WorkingLinkStudioQuery; cursor: string | null; take: number },
+): Promise<WorkingLinkStudioPage | null> {
+  const scoped = input.customerId ? rows.filter((r) => r.id === input.customerId) : [...rows];
+  if (input.customerId && scoped.length === 0) return null;
+  const [actor, columns, members] = await Promise.all([
+    loadWorkingLinkActor(session),
+    loadWorkingLinkColumns(),
+    db.spaceMember.findMany({
+      where: { spaceId, user: humanUserWhere() },
+      select: { user: { select: { id: true, name: true } } },
+      orderBy: { user: { name: "asc" } },
+    }),
+  ]);
+  const customers = new Map(scoped.map((r) => [r.id, r]));
+  const links =
+    customers.size === 0
+      ? []
+      : await db.customerWorkingLink.findMany({
+          where: { AND: [{ customerId: { in: [...customers.keys()] } }, workingLinkVisibleWhereAnyCustomer(actor)] },
+          select: {
+            id: true,
+            customerId: true,
+            name: true,
+            url: true,
+            values: true,
+            internal: true,
+            createdById: true,
+            createdAt: true,
+            createdBy: { select: { name: true } },
+            customer: { select: { ownerId: true } },
+          },
+          orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        });
+  const valueColumns = columns.filter((c) => c.key !== "name" && c.key !== "url" && c.type !== "CREATED_TIME");
+  const visible: WorkingLinkStudioRow[] = [];
+  for (const l of links) {
+    const customer = customers.get(l.customerId);
+    const ownerId = l.customer.ownerId;
+    if (!customer || !canSeeWorkingLink(actor, ownerId, l)) continue;
+    const values = readValues(l.values);
+    const cells: Record<string, WorkingLinkCell> = {};
+    for (const c of valueColumns) {
+      const v = readCell(c, values[c.id]);
+      if (v !== null) cells[c.id] = v;
+    }
+    visible.push({
+      id: l.id,
+      name: l.name,
+      url: l.url,
+      cells,
+      createdByName: l.createdBy?.name ?? null,
+      createdAt: l.createdAt.toISOString(),
+      canEdit: canEditWorkingLink(actor, ownerId, l),
+      canDelete: canDeleteWorkingLink(actor, ownerId, l),
+      customerId: customer.id,
+      customerName: customer.name,
+      internal: l.internal,
+    });
+  }
+  visible.sort(compareStudioRows);
+  const matched = visible.filter((r) => matchesStudioQuery(r, input.query, columns));
+  const page = studioPage(matched, input.cursor, input.take);
+  // Người đang được gắn ở cột Person mà không còn là thành viên space → vẫn hiện tên.
+  const people = members.map((m) => m.user);
+  const known = new Set(people.map((p) => p.id));
+  const personColumns = columns.filter((c) => c.type === "PERSON");
+  const missing = new Set<string>();
+  for (const r of page.rows) for (const c of personColumns) for (const id of (r.cells[c.id] as string[] | undefined) ?? []) if (!known.has(id)) missing.add(id);
+  if (missing.size > 0) {
+    const extra = await db.user.findMany({ where: { id: { in: [...missing] } }, select: { id: true, name: true } });
+    people.push(...extra);
+  }
+  return {
+    columns,
+    rows: page.rows,
+    people,
+    canAdd: canAddWorkingLink(actor),
+    canConfigure: canConfigureWorkingLinkColumns(actor),
+    truncated: false,
+    total: visible.length,
+    matched: matched.length,
+    nextCursor: page.nextCursor,
+    typeOptions: studioTypeOptions(visible, columns),
   };
 }

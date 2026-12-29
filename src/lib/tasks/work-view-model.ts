@@ -29,6 +29,7 @@ import { v63GroupRoleKeys } from "@/lib/rbac/v63-model";
 //    phụ trách, trừ việc Riêng tư · Finance không · People không.
 //  - Clients, việc FIN gắn khách (workspace finance_legal): CEO / Finance mọi khách · Manager / Staff như Clients.
 //  - Finance (area FINANCE): CEO, Finance. People (area PEOPLE): CEO, People.
+//  - General (area GENERAL — OGS-355): như Nội bộ (không luật riêng); người ngoài space General đã bị chặn ở lớp thành viên space.
 //  - Luôn thấy: việc mình là người làm, người tạo hoặc người phụ trách Deal; việc có việc con (bảng Subtask) mình làm / tạo — việc con đi theo việc cha, không
 //    mở được việc cha thì không mở được việc con của mình.
 // Khách chưa gắn team: chỉ CEO, Finance và người phụ trách khách thấy. work_item.team_id (OGS-171) đang trỏ phòng ban HR nên KHÔNG dùng ở
@@ -186,7 +187,8 @@ export function workViewWhere(scope: WorkViewScope): Prisma.WorkItemWhereInput {
   if (has(scope, "manager") && scope.internalTeamIds.length > 0) {
     const inTeams: Prisma.UserWhereInput = { teamId: { in: [...scope.internalTeamIds] } };
     or.push({
-      AND: [{ OR: [{ area: "INTERNAL" }, { area: null }] }, { OR: [{ assignee: { is: inTeams } }, { reporter: { is: inTeams } }] }],
+      // OGS-355: General xem như OS (canViewWorkItem: area khác FINANCE / PEOPLE / CLIENTS đi chung nhánh Nội bộ).
+      AND: [{ OR: [{ area: "INTERNAL" }, { area: "GENERAL" }, { area: null }] }, { OR: [{ assignee: { is: inTeams } }, { reporter: { is: inTeams } }] }],
     });
   }
   return { AND: [{ OR: or }] };

@@ -1,7 +1,7 @@
 // OGS-171 — hợp đồng API /api/v1 (tên trường snake_case theo spec) ↔ đầu vào hàm lõi (camelCase). THUẦN — test: task-api-model.test.ts.
 // Trường lạ → lỗi 400 nói rõ tên trường (không âm thầm bỏ qua). Kiểu / giá trị do hàm lõi kiểm (zod + luật nghiệp vụ).
 
-import { TASK_AREA_MSG } from "@/lib/tasks/task-area-model";
+import { TASK_AREA_MSG, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { TASK_APPROVAL_MSG } from "@/lib/task-approval-model";
 import { TASK_REVIEW_MSG } from "@/lib/task-review-model";
 import { COMPLETE_TASK_MSG } from "@/lib/complete-task-model";
@@ -232,12 +232,14 @@ export function taskDto(v: TaskDtoSource): Record<string, unknown> {
 }
 
 /** Nhãn hiển thị của Không gian trong API lookups (giống chữ trên form). */
-export const AREA_LABEL: Readonly<Record<string, string>> = {
+export const AREA_LABEL: Readonly<Record<WorkAreaValue, string>> = {
   CLIENTS: "Clients",
   FINANCE: "Finance",
   PEOPLE: "People",
   // OGS-243: "Nội bộ" đổi tên thành "OS" (mã INTERNAL giữ nguyên).
   INTERNAL: "OS",
+  // OGS-355: Không gian General (space GEN).
+  GENERAL: "General",
 };
 
 // ---------- Trình / duyệt 2 cấp / kết quả / bình luận (OGS-172) ----------

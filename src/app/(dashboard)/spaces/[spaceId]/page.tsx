@@ -17,6 +17,7 @@ import { getWorkKindContext } from "@/lib/work-kind/work-kind-server";
 import { isSystemAdmin } from "@/lib/permissions";
 import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
 import { isProjectSpaceType, legacyWorkRedirect } from "@/lib/space-work-filter";
+import { isSimpleSpaceType } from "@/lib/space-types";
 
 export default async function SpaceDefaultPage({
   params,
@@ -38,6 +39,8 @@ export default async function SpaceDefaultPage({
 
   // Scrum và CRM dùng chung backlog trên WorkItem; CRM thêm pipeline stage (mục theo stage) + khách hàng (ô Customer của deal).
   const isCrm = space.type === "CRM";
+  // OGS-355: mẫu Đơn giản (space General) — chỉ danh sách việc: không sprint, nhóm việc lớn, bản phát hành, dự án.
+  const simple = isSimpleSpaceType(space.type);
   // OGS-284: space loại Dự án — tab "Danh sách" (bộ lọc chung của 4 tab). Link có tham số cũ (?scope=, ?pic=…) đổi sang tham số mới.
   const projectMode = isProjectSpaceType(space.type);
   if (projectMode) {
@@ -47,11 +50,11 @@ export default async function SpaceDefaultPage({
   // OGS-118: bộ chuyển Người / Agent AI (space Scrum) — nhân viên không nhận việc agent không liên quan (lọc ở server).
   const [allItems, sprints, members, epics, releases, workItemTypes, stages, customers, workKind] = await Promise.all([
     getWorkItems({ spaceId, excludeEpics: true, staffAgentFilter: !isCrm }),
-    isCrm ? Promise.resolve([]) : getSprints(spaceId),
+    isCrm || simple ? Promise.resolve([]) : getSprints(spaceId),
     // Ô người làm có nhóm "Agent" (bot AI) dưới người thật — trừ space CRM (deal: chỉ người thật).
     getSpaceMembers(spaceId).then((people) => (isCrm ? withoutSystemUsers(people) : withAgentsForSpace(spaceId, people))),
-    isCrm ? Promise.resolve([]) : getEpics({ spaceId }),
-    isCrm ? Promise.resolve([]) : getReleases(spaceId),
+    isCrm || simple ? Promise.resolve([]) : getEpics({ spaceId }),
+    isCrm || simple ? Promise.resolve([]) : getReleases(spaceId),
     getWorkItemTypes(spaceId),
     isCrm ? getPipelineStages(spaceId).then((s) => sortDealStages(s)) : Promise.resolve([]),
     isCrm ? getCustomers(spaceId) : Promise.resolve([]),
@@ -60,7 +63,7 @@ export default async function SpaceDefaultPage({
 
   // Dự án của space (space không có tính năng dự án → ActionError → không hiện nút Dự án).
   let projects: { id: string; name: string; epicIds: string[] }[] = [];
-  if (!isCrm) {
+  if (!isCrm && !simple) {
     try {
       projects = (await listProjects({ spaceId })).projects.map((p) => ({ id: p.id, name: p.name, epicIds: p.epicIds ?? [] }));
     } catch (err) {

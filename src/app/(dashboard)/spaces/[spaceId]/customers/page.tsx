@@ -32,7 +32,8 @@ import {
 import { loadClientInfo } from "@/lib/crm/clients-info-server";
 import { loadClient360 } from "@/lib/crm/client-360-server";
 import type { WorkStatus } from "@/lib/work-item-status";
-import { loadCustomerWorkingLinks } from "@/lib/crm/customer-working-link-server";
+import { loadWorkingLinkStudio } from "@/lib/crm/customer-working-link-server";
+import { DEFAULT_STUDIO_QUERY, STUDIO_PAGE_SIZE, type WorkingLinkStudioData } from "@/lib/crm/customer-working-link-studio-model";
 import { loadClientsWorkTree } from "@/lib/crm/clients-work-tree-server";
 import { monthRange } from "@/lib/crm/clients-work-tree-model";
 import { vnToday } from "@/lib/calendar-time";
@@ -258,10 +259,24 @@ async function ClientBody({ spaceId, session, viewer, rows, selected, section }:
   );
 }
 
-/** Working link của khách đang chọn (dòng Internal cắt ở máy chủ). Chưa chọn khách → nhắc chọn, không nạp dữ liệu. */
+/**
+ * OGS-359 — Working link: khách đang chọn, hoặc Tất cả khách người xem thấy (chưa chọn khách). Trang đầu theo bộ lọc mặc định (Status =
+ * Active); tìm / lọc / "Tải thêm" gọi listCustomerWorkingLinks. Dòng Internal cắt ở máy chủ theo PIC của từng khách.
+ */
 async function LinksBody({ spaceId, session, rows, selected }: BodyProps) {
-  const data = selected ? await loadCustomerWorkingLinks(session, spaceId, rows, selected.id) : null;
-  if (selected && !data) return <ScreenForbidden />;
+  const page = await loadWorkingLinkStudio(session, spaceId, rows, {
+    customerId: selected?.id ?? null,
+    query: DEFAULT_STUDIO_QUERY,
+    cursor: null,
+    take: STUDIO_PAGE_SIZE,
+  });
+  if (!page) return <ScreenForbidden />;
+  const data: WorkingLinkStudioData = {
+    ...page,
+    scope: selected ? { id: selected.id, name: selected.name } : null,
+    // Hộp Thêm link ở Tất cả khách: chỉ khách người xem được thêm link — khách trong phạm vi, khi vai được thêm (canAddWorkingLink).
+    customers: page.canAdd ? rows.map((r) => ({ id: r.id, name: r.name, code: r.code })) : [],
+  };
   return <ClientsLinksTab spaceId={spaceId} hasCustomers={rows.length > 0} data={data} />;
 }
 

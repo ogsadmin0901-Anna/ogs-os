@@ -24,6 +24,7 @@ import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
 import { withDueTime } from "@/lib/work-item-deadline-model";
 import type { CompleteTaskChange, CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { TaskDetailReview } from "@/components/task-review/task-detail-review";
+import { TaskBatchProgress } from "@/components/task-batch/task-batch-progress";
 
 // Nội dung popup chi tiết 1 việc trên Calendar (nằm trong khung CalendarModal của BlockDialog): mã + loại + việc cha,
 // TIẾN ĐỘ (trạng thái + checklist = subtask, tick được), THỜI GIAN (Ước lượng · Đã làm · Còn lại · Sắp tới — tính từ
@@ -149,6 +150,12 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule, complet
       <div className="empty:hidden" data-task-detail-review>
         <TaskDetailReview task={detail.ref} status={detail.status} typeName={detail.type?.name} onDecided={onDecided} />
       </div>
+      {/* OGS-370: việc thuộc đợt Giao đồng loạt → "Đợt giao: x/y xong"; không thuộc đợt → ẩn. */}
+      {detail.ref.kind === "item" && (
+        <div className="empty:hidden" data-task-detail-batch>
+          <TaskBatchProgress key={`batch:${detail.ref.id}`} workItemId={detail.ref.id} refreshKey={detail.status} />
+        </div>
+      )}
       <Section title={t("tienDo")}>
         <StatusControl
           status={detail.status}

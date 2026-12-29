@@ -824,7 +824,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   // Menu ⋯ Sprint cạnh nút Lọc (G2): Bắt đầu / Hoàn thành / Mục tiêu sprint + Tạo sprint. Chỉ người quản lý sprint.
   const goalSprint = runningSprint ?? nextSprintToStart ?? null;
   const sprintMenuOpen = sprintMenuId === listCreateId;
-  const sprintMenu = projectMode && canManageSprints ? (
+  // OGS-355: space mẫu Đơn giản không có sprint → không có menu Sprint.
+  const sprintMenu = projectMode && canManageSprints && spaceType !== "SIMPLE" ? (
     <div className="relative shrink-0">
       <button type="button" onClick={() => setSprintMenuId(sprintMenuOpen ? null : listCreateId)} aria-haspopup="menu" aria-expanded={sprintMenuOpen}
         aria-label={tl("sprintMenu")} title={tl("sprintMenu")}

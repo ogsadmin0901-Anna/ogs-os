@@ -191,3 +191,13 @@ test("validateSpaceMenuConfigInput: hợp lệ → chuẩn hoá; mã lạ → l�
   assert.deepEqual(validateSpaceMenuConfigInput(null), { ok: false, error: SPACE_MENU_INVALID_CODE });
   assert.deepEqual(validateSpaceMenuConfigInput({ order: "x", hidden: [] }), { ok: false, error: SPACE_MENU_INVALID_CODE });
 });
+
+test("OGS-355: space mẫu Đơn giản (SIMPLE) chỉ có Bảng + Danh sách — không Sprint, Dự án, Lộ trình, Khách hàng, Phễu, Phê duyệt", () => {
+  const codes = baseSpaceMenu("SIMPLE", false).map((t) => t.code);
+  assert.deepEqual(codes, ["board", "backlog"]);
+  for (const c of ["sprints", "projects", "roadmap", "timeline", "customers", "pipeline", "approvals", "sheets", "dashboard"] as const) {
+    assert.ok(!codes.includes(c), c);
+  }
+  // Ẩn / hiện theo Cài đặt → Menu vẫn áp; mã lạ của loại khác bị bỏ qua.
+  assert.deepEqual(applySpaceMenuConfig(baseSpaceMenu("SIMPLE", false), { order: [], hidden: ["board", "pipeline"] }).map((t) => t.code), ["backlog"]);
+});

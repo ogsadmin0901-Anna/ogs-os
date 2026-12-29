@@ -452,6 +452,10 @@
               "HR_FIN": {
                 "name": "HR & FIN",
                 "description": "Recurring HR and Finance work: timesheets, payroll, social insurance, taxes, reconciliation — with an approval flow."
+              },
+              "SIMPLE": {
+                "name": "Simple",
+                "description": "A lean task list — no sprints, no funnel, no separate approval flow."
               }
             }
           }
@@ -1315,7 +1319,9 @@
           "chuaGiao": "Unassigned",
           "goiY": "{title} · {pic}",
           "goiYGoogle": "{title} · {pic} · open in Google Calendar",
-          "khongGio": "—"
+          "khongGio": "—",
+          "hop": "Meeting",
+          "cuocHop": "Meeting"
         },
         "month": {
           "mucNgay": "Items on {day}",
@@ -6277,7 +6283,8 @@
           "fin": "FIN",
           "client": "Client",
           "people": "People",
-          "os": "OS"
+          "os": "OS",
+          "general": "General"
         },
         "soViec": "{count, plural, one {# task} other {# tasks}}",
         "chipWorkload": "View: Workload"
@@ -6475,7 +6482,8 @@
           "khongCoSuKien": "No events",
           "lichNgayChon": "Selected day",
           "loiMotPhan": "Part of your Google calendar couldn't be read",
-          "xemLich": "Open calendar"
+          "xemLich": "Open calendar",
+          "lichHop": "Meetings"
         },
         "sapXep": "Sort",
         "sapXepValue": "Sort: {name}",
@@ -14377,7 +14385,7 @@
         "suaLink": "Edit working link",
         "bang": "Working links table",
         "chuaCoLink": "No links yet",
-        "chuaCoLinkGoiYThem": "Click Add to save the first working file of this client.",
+        "chuaCoLinkGoiYThem": "Press ＋ Add link to save the first working file link of this client.",
         "chuaCoLinkGoiY": "This client has no working links you can see yet.",
         "gioiHan": "Only the 500 newest links of this client are shown.",
         "ghiChuInternal": "Links with Source = Internal are visible only to the CEO, the client's PIC and the person who added them.",
@@ -14385,7 +14393,36 @@
         "cotTieuDe": "Working link columns",
         "cotMoTa": "Reorder, hide / show, edit or delete columns. Applies to every client.",
         "xoaCotMoTa": "This column's data will be deleted for every client and cannot be restored. To keep the data, hide the column instead.",
-        "apDungMoiKhach": "Changes apply to the Working link table of every client."
+        "apDungMoiKhach": "Changes apply to the Working link table of every client.",
+        "studioSub": "Showing {x} / {y} links · originals, not copies",
+        "themLinkNut": "＋ Add link",
+        "tim": "Search working links",
+        "timGoiY": "Search file name, type, client...",
+        "moiType": "All types",
+        "moiSource": "All sources",
+        "moiStatus": "All statuses",
+        "locType": "Filter by Type",
+        "locSource": "Filter by Source",
+        "locStatus": "Filter by Status",
+        "sourceInternal": "Internal",
+        "sourceExternal": "External",
+        "statusActive": "Active",
+        "statusClosed": "Closed",
+        "cotTen": "Working link name",
+        "cotKhach": "Client",
+        "cotTrangThai": "Status",
+        "cotThaoTac": "Actions",
+        "chiTiet": "Details",
+        "chiTietTen": "Details of {name}",
+        "taiThem": "Load more",
+        "dangTai": "Loading…",
+        "dangTaiThem": "Loading more…",
+        "khongTaiDuoc": "Couldn't load the links. Try again later.",
+        "khongKhop": "No links match the filters",
+        "khongKhopGoiY": "Change the keyword or filters, or press Clear filters.",
+        "khongKhopGoiYClosed": "{closed} links are hidden — choose All statuses to see {closed} links too.",
+        "chuaCoLinkGoiYThemTatCa": "Press ＋ Add link to save the first working file link.",
+        "chuaCoLinkGoiYTatCa": "There are no working file links you can view yet."
       },
       "tree": {
         "boLoc": "Filters",
@@ -14674,7 +14711,8 @@
         "multi": "Pick at least 1 option.",
         "url": "Link must start with http:// or https://",
         "number": "Enter a number, e.g. 1500000.",
-        "date": "Invalid date."
+        "date": "Invalid date.",
+        "duplicate": "This link already exists for this client."
       },
       "huy": "Cancel",
       "luu": "Save",
@@ -14740,7 +14778,10 @@
         "purple": "Purple",
         "pink": "Pink",
         "red": "Red"
-      }
+      },
+      "khachHang": "Client",
+      "chonKhachHang": "Choose a client",
+      "loiKhachHang": "Choose a client for this link."
     },
     "workingFiles": {
       "tieuDe": "Working File",
@@ -14809,6 +14850,140 @@
       "locChoNguoiKhac": "Waiting on others",
       "locChoNguoiKhacHint": "Show only tasks waiting on someone else",
       "chipChoNguoiKhac": "Waiting on others"
+    },
+    "meetings": {
+      "labels": {
+        "status": {
+          "SCHEDULED": "Scheduled",
+          "DONE": "Done",
+          "CANCELLED": "Cancelled"
+        },
+        "rsvp": {
+          "PENDING": "Pending",
+          "ACCEPTED": "Accepted",
+          "TENTATIVE": "Tentative",
+          "DECLINED": "Declined"
+        },
+        "area": {
+          "OTHERS": "Others",
+          "CLIENTS": "Clients",
+          "FINANCE": "Finance",
+          "PEOPLE": "People",
+          "INTERNAL": "OS"
+        },
+        "mode": {
+          "ONLINE": "Online",
+          "OFFLINE": "Offline"
+        },
+        "warning": {
+          "googleNotConnected": "The organizer hasn't connected Google — the meeting is saved but not synced to Google Calendar.",
+          "guestsDropped": "External guests weren't saved — connect Google and turn on Google Calendar sync.",
+          "googleSyncFailed": "Google Calendar sync failed — the meeting is still saved in Ogs OS. Open the meeting to retry."
+        }
+      },
+      "form": {
+        "khongTaiDuocKhach": "Couldn't load clients",
+        "khongTaiDuocNhan": "Couldn't load the client's brands and projects",
+        "khongGan": "None",
+        "khachHang": "Client *",
+        "dangTai": "Loading…",
+        "chonKhach": "Choose a client",
+        "nhan": "Brand",
+        "chonKhachTruoc": "Choose a client first",
+        "duAn": "Project",
+        "chuaKetNoiGoogle": "Couldn't connect Google, please try again",
+        "daKetNoiGoogle": "Google connected ({email})",
+        "loiKetThuc": "End time must be after start time",
+        "loiQuaDai": "A meeting can last at most 24 hours",
+        "loiTen": "Enter the meeting name",
+        "loiKhach": "Choose a client",
+        "loiGio": "Choose a date and time",
+        "loiEmail": "Invalid email: {email}",
+        "loiNhieuKhach": "At most {max} external guests",
+        "loiLink": "Links must start with http:// or https://",
+        "daLuu": "Meeting saved",
+        "daTao": "Meeting created",
+        "khongLuuDuoc": "Couldn't save the meeting, please try again",
+        "toi": "{name} (me)",
+        "googleChuaBat": "Google Calendar isn't enabled on the server.",
+        "googleDaKetNoi": "Google connected — invites are sent from the organizer's Google Calendar.",
+        "googleChuaKetNoi": "You haven't connected Google.",
+        "ketNoiGoogle": "Connect Google",
+        "googleNguoiChuTriChuaKetNoi": "The organizer hasn't connected Google — sync isn't available.",
+        "khongTaoDuoc": "You only have view access — you can't create meetings.",
+        "thongTin": "Meeting details",
+        "tenCuocHop": "Meeting name *",
+        "tenGoiY": "e.g. Weekly review",
+        "khongGian": "Workspace",
+        "nguoiChuTri": "Organizer *",
+        "lichVaNguoi": "Schedule & attendees",
+        "nguoiThamDu": "Attendees · pick several people",
+        "khachNgoai": "External guests (email)",
+        "khachNgoaiGoiY": "Separate with commas. Invites go out via the organizer's Google Calendar.",
+        "khachNgoaiCanGoogle": "Connect Google and turn on Google Calendar sync to invite external guests.",
+        "batDau": "Start *",
+        "ketThuc": "End *",
+        "gmt7": "Vietnam time (GMT+7)",
+        "hinhThuc": "Format",
+        "linkHop": "Meeting link",
+        "diaDiem": "Location",
+        "linkHopGoiY": "Google Meet or another link",
+        "diaDiemGoiY": "e.g. 3rd floor meeting room",
+        "trungLich": "Schedule conflict in Ogs OS",
+        "banLuc": "{name} is busy {time}",
+        "vanLuuDuoc": "You can still save — double-check the time with the people affected.",
+        "agenda": "Agenda / documents",
+        "agendaGoiY": "Topics to discuss and links to review",
+        "workingLink": "Working link",
+        "googleCalendar": "Google Calendar",
+        "dongBoGoogle": "Sync Ogs OS → Google Calendar",
+        "dongBoGoiY": "One calendar entry, many attendees. Creating, editing or cancelling in Ogs OS updates the Google Calendar event with the same Meeting ID.",
+        "huy": "Cancel",
+        "dangLuu": "Saving…",
+        "luu": "Save",
+        "taoCuocHop": "Create meeting"
+      },
+      "detail": {
+        "khongTaiDuoc": "Couldn't load the meeting",
+        "khongLuuDuoc": "Couldn't complete that, please try again",
+        "daTraLoi": "Response sent",
+        "daHoanThanh": "Meeting marked as done",
+        "daHuy": "Meeting cancelled",
+        "khongMoDuocForm": "Couldn't open the edit form",
+        "suaCuocHop": "Edit meeting",
+        "dangTai": "Loading meeting…",
+        "maCuocHop": "Meeting ID: {id}",
+        "thoiGian": "Time",
+        "gmt7": "(GMT+7)",
+        "chuaCo": "Not set",
+        "khongGian": "Workspace",
+        "googleCalendar": "Google Calendar",
+        "khongDongBo": "Not synced",
+        "loiDongBo": "Sync error",
+        "thuLai": "Retry",
+        "daDongBo": "Synced",
+        "chuaDongBo": "Not synced yet",
+        "agenda": "Agenda / documents",
+        "workingLink": "Working link",
+        "nguoiThamDu": "Attendees ({count})",
+        "demRsvp": "{accepted} accepted · {tentative} tentative · {declined} declined · {pending} pending",
+        "chuTri": "Organizer",
+        "khachNgoai": "external guest",
+        "traLoiCuaBan": "Your response",
+        "cuocHop": "Meeting",
+        "chuTriLa": "Organizer: {name}",
+        "huyCuocHop": "Cancel meeting",
+        "sua": "Edit",
+        "hoanThanh": "Mark done",
+        "dong": "Close",
+        "hoiHuy": "Cancel this meeting?",
+        "hoiHuyMoTa": "The meeting stays on the calendar (struck through) and can't be reopened. Attendees are notified; the Google Calendar event (if any) is deleted.",
+        "khongHuy": "Keep meeting"
+      },
+      "chip": {
+        "moCuocHop": "Open meeting {title}",
+        "hop": "Meeting"
+      }
     },
     "createStudio": {
       "drawer": {
@@ -14996,9 +15171,9 @@
           "FINANCE": "Finance",
           "PEOPLE": "People",
           "INTERNAL": "OS",
-          "OTHERS": "Others"
+          "GENERAL": "General"
         },
-        "othersGhiChu": "Others is for ad-hoc tasks that belong to no Client or specialist space. Client, Brand, Project and Service are not required.",
+        "generalGhiChu": "General is for ad-hoc tasks that belong to no Client or specialist space. Client, Brand, Project and Service are not required.",
         "client": "Client",
         "chonKhach": "Choose a client",
         "brand": "Brand",
@@ -15019,7 +15194,6 @@
         "giaoViec": "Assignment",
         "viecChung": "Shared task",
         "giaoDongLoat": "Bulk assign",
-        "sapCo": "Coming soon",
         "giaoViecGoiY": "One TASK, one main PIC; other recipients collaborate.",
         "nguoiNhan": "Recipients · choose several",
         "chonTatCa": "Select all",
@@ -15095,6 +15269,19 @@
         "daCo": "This task was already created: {code}.",
         "moViec": "Open task",
         "khongLuuDuoc": "Not saved yet. Your input is kept — try again.",
+        "giaoDongLoatGoiY": "Each recipient gets a separate task, is its PIC and marks it Done. Up to {max} people.",
+        "chonCaTeam": "Pick whole team",
+        "khongCoTeam": "No matching team",
+        "teamSoNguoi": "{name} ({n})",
+        "daChonNguoi": "{n} selected",
+        "boNguoi": "Remove {name}",
+        "picNhan": "PIC",
+        "dongLoatNhacPic": "Bulk assign: reminds the PIC of each task.",
+        "xacNhan": "Confirm",
+        "seTaoNTask": "{n, plural, =1 {Will create 1 task} other {Will create # separate tasks}}",
+        "daTaoN": "Created {n} tasks.",
+        "daTaoNTiep": "Created {n} tasks. Enter the next one.",
+        "dotDaCo": "This batch was already created: {n} tasks.",
         "loi": {
           "titleRequired": "Enter a task name",
           "areaRequired": "Choose a workspace",
@@ -15110,7 +15297,9 @@
           "reviewerIsPic": "The reviewer cannot be the main PIC",
           "privateNoReviewer": "Private tasks have no reviewer — turn off Private or choose \"OS rules\"",
           "remindAtInvalid": "Invalid reminder time",
-          "waitingTooLong": "Waiting fields are too long — shorten them"
+          "waitingTooLong": "Waiting fields are too long — shorten them",
+          "bulkTooMany": "Bulk assign allows up to 50 people at a time — remove some recipients",
+          "reviewerIsRecipient": "The reviewer can't be one of the recipients"
         }
       }
     },
@@ -15144,6 +15333,15 @@
       "taskAnMoTa": "This task is hidden from every list and report. Its code, history, comments and files are kept.",
       "projectAnMoTa": "This project is hidden. Its epics and tasks still show as usual.",
       "veTrangDaXoa": "Open the Deleted page"
+    },
+    "taskBatch": {
+      "progress": {
+        "dong": "Batch: {done}/{total} done",
+        "khongXemDuoc": "You can't see any task of this batch.",
+        "chuaGiao": "Unassigned",
+        "viecNay": "(this task)",
+        "anBot": "{n} other tasks of this batch are hidden from you."
+      }
     }
   },
   "hooks": {
@@ -16392,14 +16590,16 @@
       "CLIENTS": "Clients",
       "FINANCE": "Finance",
       "PEOPLE": "People",
-      "INTERNAL": "OS"
+      "INTERNAL": "OS",
+      "GENERAL": "General"
     },
     "workWorkspace": {
       "business": "OS",
       "ai_os": "OS",
       "client": "Clients",
       "finance_legal": "Finance",
-      "people": "People"
+      "people": "People",
+      "general": "General"
     },
     "brandChannel": {
       "SHOPEE": "Shopee",
@@ -17599,6 +17799,8 @@
     "chuaCoSpaceClients": "No Clients space where you can create tasks — ask an administrator to add you",
     "chuaCoSpaceHrFin": "No HR & FIN space where you can create tasks — ask an administrator to add you",
     "banChuaLaThanhVienSpace": "You aren't a member of any project space where you can create tasks — ask an administrator to add you",
+    "banChuaLaThanhVienGeneral": "You aren't a member of the General space — ask an administrator to add you",
+    "spaceDonGianKhongCoSprint": "Simple spaces have no sprints",
     "dichVuKhongTonTaiHoacNgung": "The service doesn't exist or is no longer used",
     "teamKhongTonTaiHoacNgung": "The team doesn't exist or is no longer active",
     "khongDoiDuocKhongGian": "The area of an existing task can't be changed",
@@ -17861,6 +18063,7 @@
     "workingLinkTaiChinhChiXem": "Finance can only view working links, not add them",
     "workingLinkKhongDuocSua": "Only the person who added it, the client's PIC, the CEO or a Commercial Manager can edit this link",
     "workingLinkKhongDuocXoa": "Only the person who added it, the CEO or a system admin can delete this link",
+    "workingLinkDaCo": "This link already exists for this client",
     "workingLinkOCanNhap": "{column}: required",
     "workingLinkOCanChonMot": "{column}: pick an option",
     "workingLinkOCanChonNhieu": "{column}: pick at least 1 option",
@@ -17941,10 +18144,50 @@
     "chiDuAnKhachCoClientMoiDongGiaHan": "Only client projects (PRJ with a Client) can be closed / renewed",
     "baoGiaKhacNhanPrjCu": "The quote is for a different Brand than the old PRJ — choose a quote of the same Brand",
     "baoGiaKhacKhachPrjCu": "The quote is for a different Customer than the old PRJ — choose a quote of the same Customer",
+    "meetingKhongTonTai": "The meeting doesn't exist or you can't view it",
+    "meetingChiChuTri": "Only the organizer can edit, cancel or complete the meeting",
+    "meetingDaHuy": "The meeting is cancelled — it can't be edited or reopened",
+    "meetingDaXong": "The meeting is done — it can't be edited",
+    "meetingKhongThamDu": "You're not an attendee of this meeting",
+    "meetingHuyKhongTraLoi": "The meeting is cancelled — you can't change your response",
+    "meetingKetThucTruoc": "End time must be after start time",
+    "meetingQuaDai": "A meeting can last at most 24 hours",
+    "meetingGioSai": "Invalid start / end time",
+    "meetingKhongTaoDuoc": "You can't create meetings in this workspace",
+    "meetingChiXem": "You only have view access — you can't create meetings",
+    "meetingCanKhach": "Choose a client for a Clients meeting",
+    "meetingKhongThayKhach": "Client not found — choose again",
+    "meetingNhanSai": "The brand doesn't belong to the chosen client — choose again",
+    "meetingDuAnSai": "The project doesn't belong to the chosen client — choose again",
+    "meetingNguoiKhongCon": "An attendee doesn't exist or is locked",
+    "meetingChuTriKhac": "You need the “Schedule for others” permission to pick another organizer",
+    "meetingKhachNgoaiCeo": "Only the CEO or a Manager can invite external guests",
+    "meetingEmailKhachSai": "Invalid guest email: {email}",
+    "meetingQuaNhieuKhach": "At most 20 external guests",
+    "meetingQuaNhieuNguoi": "At most 50 attendees",
+    "meetingSuaOChiTiet": "This is a meeting — open the meeting details to edit or cancel it",
+    "meetingChuaKetNoiGoogle": "The organizer hasn't connected Google — connect Google to sync and invite external guests",
+    "meetingDongBoLoi": "Google Calendar sync failed — the meeting is still saved in Ogs OS, press Retry later",
+    "meetingMaSai": "Invalid meeting ID",
+    "meetingNhapTen": "Enter the meeting name",
+    "meetingTenQuaDai": "Meeting name can be at most 200 characters",
+    "meetingKhongGianSai": "Invalid workspace",
+    "meetingHinhThucSai": "Invalid meeting format",
+    "meetingDiaDiemQuaDai": "Meeting link / location can be at most 500 characters",
+    "meetingAgendaQuaDai": "Agenda can be at most 2000 characters",
+    "meetingWorkingLinkQuaDai": "Working link can be at most 2000 characters",
+    "meetingDanhSachNguoiSai": "Invalid attendee list",
+    "meetingDanhSachKhachSai": "Invalid guest list",
+    "meetingTraLoiSai": "Invalid response",
+    "meetingKhongLuuDuoc": "Couldn't save the meeting, please try again",
     "trashChiCeo": "Only the V6.3 CEO can view Deleted items and restore them",
     "trashKhongCo": "This item is not in Deleted items",
     "trashKhoiPhucChaTruoc": "Restore the parent task first",
     "taskStudioRiengTuChiNguoiTao": "Private tasks can only be assigned to their creator, with no collaborators",
-    "taskStudioRiengTuKhongDuyet": "Private tasks have no reviewer and only remind their creator"
+    "taskStudioRiengTuKhongDuyet": "Private tasks have no reviewer and only remind their creator",
+    "taskBatchToiDa": "Bulk assign allows up to 50 people at a time",
+    "taskBatchChuaChonNguoi": "Pick at least 1 recipient",
+    "taskBatchRiengTu": "Private tasks can't be bulk assigned",
+    "taskBatchBiChan": "No task was created — can't assign to: {list}"
   }
 }

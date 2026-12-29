@@ -25,6 +25,7 @@ import { withDueTime } from "@/lib/work-item-deadline-model";
 import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
 import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 import { TaskDetailReview } from "@/components/task-review/task-detail-review";
+import { TaskBatchProgress } from "@/components/task-batch/task-batch-progress";
 
 // Drawer phải (portal — SidePanel) của "Việc của tôi": dùng lại chi tiết việc của Calendar (getCalendarTaskDetail +
 // các phần của popup: tiến độ, thời gian, checklist, khối đã xếp) trong khung panel phẳng (PanelSection / FieldRow).
@@ -159,6 +160,12 @@ function DetailSections({ detail, pendingId, onChange, onDecided }: {
       <div className="pb-3 empty:hidden" data-drawer-section="review">
         <TaskDetailReview task={detail.ref} status={detail.status} typeName={detail.type?.name} onDecided={onDecided} />
       </div>
+      {/* OGS-370: việc thuộc đợt Giao đồng loạt → "Đợt giao: x/y xong"; không thuộc đợt → ẩn cả khoảng. */}
+      {!isSubtask && (
+        <div className="pb-3 empty:hidden" data-drawer-section="batch">
+          <TaskBatchProgress key={`batch:${detail.ref.id}`} workItemId={detail.ref.id} refreshKey={detail.status} />
+        </div>
+      )}
       <PanelSection title={t("tienDo")}>
         <div className="px-1" data-drawer-section="status">
           <StatusControl

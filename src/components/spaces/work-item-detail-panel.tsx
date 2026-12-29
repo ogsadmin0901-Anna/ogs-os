@@ -72,6 +72,7 @@ import { STATUS_OPTIONS, statusBadge, statusDot, } from "@/lib/work-item-status"
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import { refreshCompleteMode } from "@/components/complete-task/complete-eligibility";
 import { TaskReviewHead } from "@/components/task-review/task-review-head";
+import { TaskBatchProgress } from "@/components/task-batch/task-batch-progress";
 import { TaskSubmitButton } from "@/components/task-review/task-submit-button";
 import { TaskResultForm } from "@/components/task-review/task-result-form";
 import { reviewStatusOptions, usesTaskReview } from "@/lib/task-review-model";
@@ -643,6 +644,10 @@ export function WorkItemDetailPanel({ item, members, epics, workItemTypes, sprin
         {inDelivery && !isDealItem && !assigneeIsAgent && (
           <TaskReviewHead key={`review:${item.id}`} workItemId={item.id} refreshKey={`${status}|${reviewerId}`}
             onDecided={(next) => { setStatus(next); router.refresh(); }} />
+        )}
+        {/* OGS-370: việc thuộc đợt Giao đồng loạt → "Đợt giao: x/y xong" (bấm ra người + trạng thái). Biết chắc không thuộc đợt → không hỏi. */}
+        {inDelivery && !isDealItem && (item as { batchId?: string | null }).batchId !== null && (
+          <TaskBatchProgress key={`batch:${item.id}`} workItemId={item.id} refreshKey={status} />
         )}
         {/* Việc PO đề xuất chờ duyệt + người xem là người duyệt → sửa / giao việc = Duyệt. */}
         <PlanEditHint workItemId={item.id} planState={(item as { planState?: string | null }).planState} />

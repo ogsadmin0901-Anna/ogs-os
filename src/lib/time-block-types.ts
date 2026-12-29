@@ -87,6 +87,8 @@ export interface TimeBlockItem {
   meetUrl?: string | null;
   /** Ca live (OGS-64) — người làm check-in trên điện thoại. Thiếu = dữ liệu cũ (không phải ca live). */
   isLiveShift?: boolean;
+  /** OGS-371: sự kiện là cuộc họp (trạng thái) — sửa / hủy ở chi tiết cuộc họp, không kéo / sửa như sự kiện thường. null = không phải. */
+  meeting?: { status: "SCHEDULED" | "DONE" | "CANCELLED" } | null;
 }
 
 /** Kết nối Google của người xem: `configured` = máy chủ có Google OAuth; `email` = tài khoản đã kết nối (null = chưa). */

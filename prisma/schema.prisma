@@ -271,6 +271,9 @@ enum SpaceType {
   /// Mẫu "HR & FIN" (OGS-148): việc vận hành Nhân sự / Tài chính — luôn Riêng tư (chỉ Admin + thành viên), agent không bao giờ đọc.
   /// Luật: src/lib/hr-fin/hr-fin-model.ts. Không đổi được loại space sang / khỏi HR_FIN (trigger prisma/sql/2026-12-11-ogs148-hr-fin.sql).
   HR_FIN
+  /// Mẫu "Đơn giản" (OGS-355): chỉ danh sách / bảng việc — không sprint, không phễu, không luồng duyệt riêng. Space General (mã GEN) là loại
+  /// này; việc ở đây có Không gian GENERAL. Luật: src/lib/space-types.ts, src/lib/tasks/task-area-model.ts.
+  SIMPLE
 }
 
 /// Kỳ của việc HR & FIN (OGS-148). periodKey: MONTH "2026-12", QUARTER "2026-Q4", YEAR "2026".
@@ -397,6 +400,8 @@ model Space {
   // Bộ đếm mã: CUS (OGS-57), DEAL (OGS-60).
   crmCodeCounters      CrmCodeCounter[]
   sheets               SpaceSheet[]
+  /// OGS-370: đợt giao đồng loạt tạo ở space này.
+  taskBatches          TaskBatch[]
 
   @@map("space")
 }
@@ -1473,6 +1478,11 @@ model WorkItem {
   /// Luật: src/lib/tasks/created-via-model.ts. SQL: prisma/sql/2026-12-29-ogs369-created-via.sql.
   createdVia String? @map("created_via") @db.VarChar(20)
 
+  /// OGS-370 — đợt giao đồng loạt (Create Studio · Giao đồng loạt): N việc cùng 1 lần nhập, mỗi người 1 việc, Done độc lập. Việc thường /
+  /// việc cũ để trống. Tiến độ đợt = số việc Xong / tổng việc của đợt (src/lib/tasks/task-batch-model.ts). SQL: prisma/sql/2026-12-29-ogs370-task-batch.sql.
+  batchId String?    @map("batch_id") @db.VarChar(30)
+  batch   TaskBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
   // SLA tracking (item 13)
   slaTracking SlaTracking[]
 
@@ -1549,6 +1559,8 @@ model WorkItem {
   @@index([originalDueDate])
   /// OGS-374: trang Đã xoá (CEO) xếp theo lúc xoá.
   @@index([deletedAt])
+  /// OGS-370: việc cùng đợt giao (tiến độ đợt trong chi tiết việc).
+  @@index([batchId])
   @@map("work_item")
 }
 
@@ -1911,6 +1923,31 @@ model TimeBlock {
   /// Người dùng QMS sở hữu sự kiện Google (dùng token của họ để đồng bộ). Không FK: người đó bị xoá → link vẫn dùng được.
   googleOwnerId String? @db.VarChar(30)
 
+  /// ── OGS-371: Meeting (Create Studio V3) — 1 cuộc họp = 1 dòng time_block (isMeeting), Meeting ID = id. Chủ trì (Organizer) = userId,
+  ///    người tham dự = attendees (RSVP từng người), khách ngoài = guests. Luật: src/lib/meetings/meeting-model.ts; ghi: src/actions/meetings.ts.
+  ///    Meeting không phải việc → không vào 4 thẻ số, Workload, KPI (chỉ đếm WorkItem). Sự kiện thường: isMeeting false, các cột dưới NULL.
+  isMeeting       Boolean          @default(false) @map("is_meeting")
+  meetingStatus   MeetingStatus?   @map("meeting_status")
+  /// Không gian của cuộc họp (null = Khác / không thuộc Không gian nào); spaceId = space thật của Không gian đó.
+  meetingArea     WorkArea?        @map("meeting_area")
+  /// Khách / nhãn / dự án — chỉ khi Không gian = Khách hàng.
+  customerId      String?          @map("customer_id") @db.VarChar(30)
+  customer        CrmCustomer?     @relation("TimeBlockMeetingCustomer", fields: [customerId], references: [id], onDelete: SetNull)
+  brandId         String?          @map("brand_id") @db.VarChar(30)
+  brand           CustomerBrand?   @relation("TimeBlockMeetingBrand", fields: [brandId], references: [id], onDelete: SetNull)
+  projectId       String?          @map("project_id") @db.VarChar(30)
+  project         SpaceProject?    @relation("TimeBlockMeetingProject", fields: [projectId], references: [id], onDelete: SetNull)
+  meetingMode     MeetingMode?     @map("meeting_mode")
+  /// Online: link họp người dùng nhập (trống → link Google Meet `meetUrl` nếu có đồng bộ) · Offline: địa điểm. Agenda nằm ở `notes`.
+  location        String?          @db.VarChar(500)
+  workingLink     String?          @map("working_link") @db.VarChar(2000)
+  /// Bật đồng bộ Google Calendar (sự kiện trên lịch Google của Organizer — googleEventId / googleOwnerId / meetUrl).
+  googleSync      Boolean          @default(false) @map("google_sync")
+  /// Lỗi đồng bộ Google gần nhất (null = ổn) — màn chi tiết hiện "Lỗi đồng bộ" + Thử lại.
+  googleSyncError String?          @map("google_sync_error") @db.VarChar(300)
+  /// Khách mời bên ngoài (email) — chỉ mời qua Google Calendar.
+  guests          TimeBlockGuest[]
+
   /// Các lần ghi biên bản cuộc họp (bot Recall.ai) — src/lib/meet-transcript/. Mỗi lúc tối đa 1 lần đang hoạt động.
 
   /// Lịch đi giải (EXC-1676): khối do giải tạo — 1 khối / ngày của giải, chỉ sửa ở mục Tổ chức giải
@@ -1921,7 +1958,46 @@ model TimeBlock {
   @@index([workItemId])
   @@index([subtaskId])
   @@index([productId, startAt])
+  @@index([customerId])
+  @@index([brandId])
+  @@index([projectId])
   @@map("time_block")
+}
+
+/// OGS-371: trạng thái cuộc họp — Đã lên lịch → Hoàn thành / Đã hủy (không mở lại cuộc họp đã hủy).
+enum MeetingStatus {
+  SCHEDULED
+  DONE
+  CANCELLED
+}
+
+/// OGS-371: hình thức cuộc họp.
+enum MeetingMode {
+  ONLINE
+  OFFLINE
+}
+
+/// OGS-371: trả lời lời mời họp của từng người. Organizer luôn coi là Tham dự (không có dòng attendee).
+enum MeetingRsvp {
+  PENDING
+  ACCEPTED
+  TENTATIVE
+  DECLINED
+}
+
+/// OGS-371: khách mời bên ngoài của 1 cuộc họp (không phải người dùng Ogs OS) — mời qua Google Calendar của Organizer; trả lời của khách
+/// đọc về ở US6 (OGS-372), tới lúc đó giữ PENDING.
+model TimeBlockGuest {
+  id        String      @id @default(cuid(2)) @db.VarChar(30)
+  blockId   String      @db.VarChar(30)
+  block     TimeBlock   @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  /// Chữ thường.
+  email     String      @db.VarChar(200)
+  rsvp      MeetingRsvp @default(PENDING)
+  createdAt DateTime    @default(now()) @db.Timestamptz()
+
+  @@unique([blockId, email])
+  @@map("time_block_guest")
 }
 
 /// Đường tiến độ theo ngày (Calendar → Tuần làm việc, docs/calendar/WORK-WEEK.md): 1 dòng / việc / ngày giờ VN.
@@ -1963,11 +2039,14 @@ model DailyReport {
 
 /// Người tham gia 1 sự kiện trên Calendar cá nhân.
 model TimeBlockAttendee {
-  blockId   String    @db.VarChar(30)
-  block     TimeBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
-  userId    String    @db.VarChar(30)
-  user      User      @relation("TimeBlockAttendee", fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime  @default(now()) @db.Timestamptz()
+  blockId     String      @db.VarChar(30)
+  block       TimeBlock   @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  userId      String      @db.VarChar(30)
+  user        User        @relation("TimeBlockAttendee", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now()) @db.Timestamptz()
+  /// OGS-371: trả lời lời mời họp (chỉ dùng khi sự kiện là cuộc họp) — chính người tham dự đổi.
+  rsvp        MeetingRsvp @default(PENDING)
+  respondedAt DateTime?   @map("responded_at") @db.Timestamptz()
 
   @@id([blockId, userId])
   @@index([userId])
@@ -2436,6 +2515,8 @@ model User {
   myTaskArchives           WorkItemArchive[]
   // ── Thứ tự "Tự xếp" của bảng Công việc V3 (OGS-334) ──
   myWorkOrders             UserWorkItemOrder[]
+  // ── Đợt giao đồng loạt đã tạo (OGS-370) ──
+  taskBatchesCreated       TaskBatch[]          @relation("TaskBatchCreatedBy")
 
   @@index([menuProfileId])
   @@index([teamId])
@@ -4034,6 +4115,8 @@ model SpaceProject {
   brand                CustomerBrand?        @relation(fields: [brandId], references: [id], onDelete: SetNull)
   /// PRJ nhận việc vận hành sàn tự sinh của nhãn (OGS-215 — brand_ops_toggle.project_id).
   opsToggles           BrandOpsToggle[]
+  /// OGS-371: cuộc họp gắn dự án này.
+  meetings             TimeBlock[]           @relation("TimeBlockMeetingProject")
   /// OGS-374 — xoá mềm dự án: chỉ ẩn dự án (việc / Epic vẫn hiện, vẫn tính số liệu), giữ mã PRJ. CEO V6.3 khôi phục ở trang Đã xoá.
   deletedAt            DateTime?             @map("deleted_at") @db.Timestamptz(3)
   deletedById          String?               @map("deleted_by_id") @db.VarChar(30)
@@ -4683,6 +4766,8 @@ enum WorkArea {
   FINANCE
   PEOPLE
   INTERNAL
+  /// OGS-355: việc chung chưa thuộc Khách hàng / Tài chính / Nhân sự / OS — lưu ở space General (mã GEN, loại SIMPLE).
+  GENERAL
 }
 
 /// Workspace của việc (OGS-171) — tự suy ra từ Không gian (business / ai_os chỉ khi Nội bộ).
@@ -4692,6 +4777,8 @@ enum WorkWorkspace {
   client
   finance_legal
   people
+  /// OGS-355: workspace của việc Không gian GENERAL.
+  general
 }
 
 /// Nhãn (brand) của khách (OGS-171) — chọn khi tạo việc Clients. Quản lý ở hồ sơ khách (thêm / đổi tên / ẩn). Ẩn = archivedAt.
@@ -4729,6 +4816,8 @@ model CustomerBrand {
   picId      String?        @map("pic_id") @db.VarChar(30)
   pic        User?          @relation("CustomerBrandPic", fields: [picId], references: [id], onDelete: SetNull)
   logoUrl    String?        @map("logo_url") @db.Text
+  /// OGS-371: cuộc họp gắn nhãn này.
+  meetings   TimeBlock[]    @relation("TimeBlockMeetingBrand")
 
   @@index([customerId])
   @@index([industryId])
@@ -4938,11 +5027,33 @@ model IdempotencyKey {
   workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: SetNull)
   /// OGS-367: khách tạo bằng khoá này (không khoá ngoại — khách bị xoá thì khoá coi như hết hiệu lực, src/lib/crm/client-studio-server.ts).
   customerId String?   @map("customer_id") @db.VarChar(30)
+  /// OGS-370: đợt giao đồng loạt tạo bằng khoá này — lưu lại cùng khoá trả về đúng đợt + các việc cũ.
+  batchId    String?    @map("batch_id") @db.VarChar(30)
+  batch      TaskBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@id([userId, key])
   @@index([createdAt])
   @@map("idempotency_key")
+}
+
+/// OGS-370 — 1 đợt giao đồng loạt (Create Studio · Giao đồng loạt): người tạo nhập 1 lần, OS tạo N việc (mỗi người nhận là PIC việc của
+/// mình) trong 1 giao dịch. Không có trạng thái riêng — tiến độ đọc từ việc (work_item.batch_id). taskCount = số việc lúc tạo.
+/// Luật: src/lib/tasks/task-batch-model.ts · ghi: src/lib/tasks/task-batch-core.ts. SQL: prisma/sql/2026-12-29-ogs370-task-batch.sql.
+model TaskBatch {
+  id          String           @id @default(cuid(2)) @db.VarChar(30)
+  spaceId     String           @map("space_id") @db.VarChar(30)
+  space       Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  createdById String?          @map("created_by_id") @db.VarChar(30)
+  createdBy   User?            @relation("TaskBatchCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  taskCount   Int              @map("task_count")
+  items       WorkItem[]
+  keys        IdempotencyKey[]
+
+  @@index([spaceId])
+  @@index([createdById])
+  @@map("task_batch")
 }
 
 /// Quyết định của 1 cấp duyệt (OGS-172). 1 = Manager (Người duyệt chọn lúc Trình), 2 = CEO (vai trò ceo / Quản trị).
@@ -5145,6 +5256,8 @@ model CrmCustomer {
   contacts                CrmCustomerContact[]
   /// Working link (OGS-271) — link file làm việc của khách (tab "Working link"). Xoá khách thì xoá theo.
   workingLinks            CustomerWorkingLink[]
+  /// OGS-371: cuộc họp gắn khách này.
+  meetings                TimeBlock[]               @relation("TimeBlockMeetingCustomer")
   /// Link Facebook / Link Google Maps (EXC-2195) — link http(s) người dán, khác ô "Vị trí (Maps)" (latitude / longitude).
   facebookUrl             String?                  @db.VarChar(500)
   googleMapsUrl           String?                  @db.VarChar(500)
