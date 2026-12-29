@@ -13,6 +13,7 @@ import {
   parseWorkStatusParam,
   applyTemplateHref,
   clientsViewerOf,
+  isClientsWorkWriter,
   commerceTabHref,
   compareClientRows,
   contractStatusTone,
@@ -83,11 +84,32 @@ test("Staff: không tạo / sửa khách, không đầu mối, Kanban chỉ xem;
   assert.deepEqual(staff.workAreas, ["CLIENTS"]);
 });
 
-test("Tài chính (kể cả kiêm Quản lý): mọi khách, đủ tiền, chỉ xem; tab Công việc chỉ khối FIN", () => {
+test("Tài chính (kể cả kiêm Quản lý): mọi khách, đủ tiền; hồ sơ khách chỉ xem; tab Công việc tạo / sửa việc khối FIN (Anna 29/12)", () => {
   assert.equal(finance.kind, "finance");
   assert.ok(finance.canEnter && finance.seesAllClients && finance.canSeeMoney);
-  assert.ok(Object.values(finance.can).every((v) => v === false));
+  assert.deepEqual(finance.can, {
+    createClient: false,
+    editClient: false,
+    addContact: false,
+    dragKanban: false,
+    addLink: false,
+    createTask: true,
+    applyTemplate: true,
+    editWork: true,
+  });
   assert.deepEqual(finance.workAreas, ["FINANCE"]);
+  assert.equal(isClientsWorkWriter(limited("finance"), false), true);
+  assert.equal(isClientsWorkWriter(limited("finance", "manager"), false), true);
+});
+
+test("ai được tạo / sửa việc ở tab Công việc: mọi vai vào được màn; bot và Nhân sự / không nhóm thì không", () => {
+  assert.equal(isClientsWorkWriter({ kind: "all" }, false), true);
+  assert.equal(isClientsWorkWriter(limited("manager"), false), true);
+  assert.equal(isClientsWorkWriter(limited("staff"), false), true);
+  assert.equal(isClientsWorkWriter(limited("finance"), true), false, "bot Tài chính");
+  assert.equal(isClientsWorkWriter({ kind: "all" }, true), false, "bot");
+  assert.equal(isClientsWorkWriter(limited("people"), false), false);
+  assert.equal(isClientsWorkWriter(limited(), false), false);
 });
 
 test("Nhân sự / không nhóm: không vào được (403), không thao tác, không khối việc", () => {
@@ -121,11 +143,11 @@ test("nút chính theo tab + vai (spec mục 7)", () => {
   assert.equal(clientsMainAction("client", ceo, false), null);
   assert.equal(clientsMainAction("client", staff, true), null);
   assert.equal(clientsMainAction("client", finance, true), null);
-  // Working link / Công việc: ẩn với Tài chính.
+  // Working link: ẩn với Tài chính. Công việc: Tài chính tạo việc được (Anna 29/12).
   assert.equal(clientsMainAction("links", staff, false), "addLink");
   assert.equal(clientsMainAction("links", finance, true), null);
   assert.equal(clientsMainAction("work", staff, false), "createTask");
-  assert.equal(clientsMainAction("work", finance, true), null);
+  assert.equal(clientsMainAction("work", finance, true), "createTask");
 });
 
 test("ô Phạm vi khách hàng: khách ngoài phạm vi / không tồn tại → Tất cả (null); không tự chọn khách đầu tiên", () => {

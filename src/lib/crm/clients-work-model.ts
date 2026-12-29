@@ -343,6 +343,6 @@ export const cleanClientWorkAnchor = (raw: unknown, today: Ymd): Ymd => (isYmd(r
 // i18n-ignore — câu gốc server ném (bảng dịch: src/i18n/server-error-sources.ts)
 export const CLIENT_WORK_MSG = {
   denied: "Bạn không có quyền xem tab Công việc",
-  readOnly: "Tài chính chỉ xem việc ở tab này, không đổi trạng thái được",
+  readOnly: "Bạn chỉ có quyền xem việc ở tab này, không đổi trạng thái được",
   notInScope: "Không tìm thấy việc hoặc khách trong phạm vi của bạn",
 } as const;

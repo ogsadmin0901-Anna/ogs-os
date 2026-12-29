@@ -257,7 +257,7 @@ export async function clientWorkScope(
 }
 
 /**
- * Đổi trạng thái 1 việc từ tab Công việc (kéo / menu Kanban). Tài chính chỉ xem → CLIENT_WORK_MSG.readOnly (API: 403); việc phải thuộc khách +
+ * Đổi trạng thái 1 việc từ tab Công việc (kéo / menu Kanban). Người chỉ xem (bot) → CLIENT_WORK_MSG.readOnly (API: 403); Tài chính được sửa việc khối FIN (Anna 29/12); việc phải thuộc khách +
  * khối việc của người xem; rồi đi đúng luật Kanban V3 (moveKanbanTask: việc cần duyệt không sang Xong, Đang chờ bắt buộc lý do, quyền sửa việc).
  */
 export async function moveClientWorkTaskFor(

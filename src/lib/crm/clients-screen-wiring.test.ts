@@ -71,10 +71,10 @@ test("OGS-356 API /api/v1/clients/*: vai không vào được màn (Nhân sự) 
   assert.ok(gate < src.indexOf("return await handler(ctx);"));
 });
 
-test("màn Áp mẫu việc: Nhân sự 403, Tài chính → tab Công việc, vai không áp được mẫu → khung cảnh báo", () => {
+test("màn Áp mẫu việc: Nhân sự 403, Tài chính áp được (Anna 29/12 — không còn chuyển về tab), vai không áp được mẫu → khung cảnh báo", () => {
   const src = read("src/app/(dashboard)/spaces/[spaceId]/customers/apply-template/page.tsx");
   assert.match(src, /if \(!viewer\.canEnter\) forbidden\(\);/);
-  assert.match(src, /if \(viewer\.kind === "finance"\) redirect\(commerceTabHref\(spaceId, source\)\);/);
+  assert.doesNotMatch(src, /viewer\.kind === "finance"/);
   assert.match(src, /if \(!viewer\.can\.applyTemplate\) \{/);
 });
 

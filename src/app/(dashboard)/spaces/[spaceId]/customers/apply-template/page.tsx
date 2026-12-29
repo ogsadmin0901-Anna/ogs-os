@@ -1,18 +1,17 @@
-import { forbidden, redirect, unstable_rethrow } from "next/navigation";
+import { forbidden, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { requireAuth } from "@/lib/require-auth";
 import { vnToday } from "@/lib/calendar-time";
 import { loadClientRows, loadClientsViewer } from "@/lib/crm/clients-screen-server";
 import { loadApplySetup } from "@/lib/crm/clients-apply-server";
-import { commerceTabHref } from "@/lib/crm/clients-screen-model";
 import { GROWTH_SOURCE_LABEL, defaultGrowthSource, parseGrowthSourceParam } from "@/lib/crm/growth-source-model";
 import { ApplyTemplateForm } from "@/components/clients/apply-template-form";
 import { ClientsCard } from "@/components/clients/clients-ui";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
 
 // Màn "Áp mẫu việc" (W08 — OGS-247, Mockup Phần 5): mở từ nút "Áp mẫu việc" ở tab Vận hành thương mại, cho nguồn đang xem (?source=).
-// CEO, Quản lý, Staff (OGS-360 mục 8 — vai khác thấy khung cảnh báo; máy chủ chặn lại ở applyTemplateFromClients). OGS-356: Tài chính chỉ xem → về
-// tab Công việc · Vận hành thương mại của nguồn đó. Nguồn chưa có mẫu → thẻ tên nguồn + câu "Chưa có mẫu việc cho nguồn tăng trưởng này…".
+// Mọi vai vào được Client Studio (CEO, Tài chính, Quản lý, Staff — Tài chính được áp mẫu từ Anna 29/12); bot thấy khung cảnh báo, máy chủ chặn
+// lại ở applyTemplateFromClients. Nguồn chưa có mẫu → thẻ tên nguồn + câu "Chưa có mẫu việc cho nguồn tăng trưởng này…".
 
 type Params = Promise<{ spaceId: string }>;
 type SearchParams = Promise<{ source?: string | string[] }>;
@@ -28,7 +27,6 @@ export default async function ApplyTemplatePage({ params, searchParams }: { para
   const viewer = await loadClientsViewer(session);
   if (!viewer.canEnter) forbidden();
   const source = defaultGrowthSource(parseGrowthSourceParam(sp.source));
-  if (viewer.kind === "finance") redirect(commerceTabHref(spaceId, source));
   const role = tRole(viewer.roleKey);
 
   const header = (

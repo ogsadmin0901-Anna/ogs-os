@@ -13,7 +13,7 @@ import { clientWorkScope, loadClientWork, moveClientWorkTaskFor, type ClientWork
 // src/lib/crm/clients-work-server.ts (clientWorkScope / moveClientWorkTaskFor, dùng chung với API /api/v1/clients/:id/work/status):
 //  - Vai không vào được màn → lỗi quyền; khách ngoài phạm vi → lỗi, không lộ dữ liệu.
 //  - Số đếm + danh sách luôn theo khối việc của vai (Tài chính chỉ khối FIN, CEO mọi khối).
-//  - Đổi trạng thái: Tài chính chỉ xem → bị chặn; việc phải thuộc khách + khối của người xem; luật Kanban V3.
+//  - Đổi trạng thái: mọi vai vào được màn (kể cả Tài chính — Anna 29/12), bot chỉ xem → bị chặn; việc phải thuộc khách + khối của người xem; luật Kanban V3.
 
 const idSchema = z.string().min(1).max(40);
 const loadSchema = z.object({ spaceId: idSchema, customerId: idSchema.nullable(), view: z.enum(PLAN_VIEWS), anchor: z.string().max(10) });

@@ -14650,7 +14650,7 @@
         "xoaLoc": "Clear filters",
         "dangHienDau": "Showing the first {n, number} tasks",
         "khongTaiDuoc": "Couldn't load this client's tasks",
-        "chiXem": "Finance can only view FIN tasks — no creating tasks or changing status in this tab."
+        "chiXem": "You can only view tasks in this tab — no creating tasks or changing status."
       },
       "c360": {
         "phanDau": "Client key information",
@@ -17710,7 +17710,7 @@
     "myWorkOrderDanhSachSai": "Invalid task list",
     "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first",
     "clientWorkKhongCoQuyen": "You don't have access to the Work tab",
-    "clientWorkTaiChinhChiXem": "Finance can only view tasks in this tab, not change their status",
+    "clientWorkChiXem": "You can only view tasks in this tab, not change their status",
     "clientWorkNgoaiPhamVi": "Task or client not found in your scope",
     "trashChiCeo": "Only the V6.3 CEO can view Deleted items and restore them",
     "trashKhongCo": "This item is not in Deleted items",

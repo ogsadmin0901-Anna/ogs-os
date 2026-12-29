@@ -71,7 +71,7 @@ import { cn } from "@/lib/utils";
 //    có ngày trong kỳ (đúng số trên thẻ — AC2); việc chưa có ngày chỉ báo 1 dòng "N việc chưa có ngày · không tính vào số".
 //  - Lựa chọn (thẻ, chip, chế độ, nhóm, kỳ) lưu ở cookie riêng của tab (CLIENT_WORK_PREFS_COOKIE) — không đụng lựa chọn của /calendar. Link cũ
 //    ?service=S mở chip S (máy chủ đã đọc), rồi bỏ khỏi URL để lần sau theo lựa chọn đã lưu.
-//  - Tài chính (can.editWork / createTask = false): chỉ xem — không ô tick, không "＋ Tạo việc" / "Áp mẫu", Kanban không kéo, chi tiết việc
+//  - Người chỉ xem (can.editWork / createTask = false — hiện chỉ bot; Tài chính được tạo / sửa từ Anna 29/12): không ô tick, không "＋ Tạo việc" / "Áp mẫu", Kanban không kéo, chi tiết việc
 //    (drawer / màn điện thoại) khoá đổi trạng thái / hạn và ẩn nút Hoàn thành.
 //  - Thẻ "Lịch Livestream" giữ như tab Vận hành cũ: chỉ hiện ở chip Livestream, dưới panel.
 

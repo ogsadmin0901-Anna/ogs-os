@@ -8,7 +8,7 @@
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // OGS-360 — tab Công việc của Client Studio V3 (lib/crm/clients-work-model.ts CLIENT_WORK_MSG).
   clientWorkKhongCoQuyen: "Bạn không có quyền xem tab Công việc",
-  clientWorkTaiChinhChiXem: "Tài chính chỉ xem việc ở tab này, không đổi trạng thái được",
+  clientWorkChiXem: "Bạn chỉ có quyền xem việc ở tab này, không đổi trạng thái được",
   clientWorkNgoaiPhamVi: "Không tìm thấy việc hoặc khách trong phạm vi của bạn",
   // OGS-374 — trang Đã xoá + khôi phục Task / Project chỉ CEO V6.3 (lib/trash/trash-model.ts TRASH_MSG).
   trashChiCeo: "Chỉ CEO V6.3 xem được mục Đã xoá và khôi phục",

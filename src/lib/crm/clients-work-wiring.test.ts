@@ -30,7 +30,7 @@ test("máy chủ: bảng số đếm trên mọi việc trong phạm vi (không 
   assert.match(src, /const ids = customerIds\.filter\(\(id\) => inScope\.has\(id\)\);/);
 });
 
-test("AC5: đổi trạng thái từ tab — Tài chính bị chặn TRƯỚC khi ghi, việc phải thuộc khách + khối; API trả 403 / 404", () => {
+test("AC5: đổi trạng thái từ tab — người chỉ xem (bot) bị chặn TRƯỚC khi ghi, việc phải thuộc khách + khối; API trả 403 / 404", () => {
   const src = read("src/lib/crm/clients-work-server.ts");
   const fn = src.slice(src.indexOf("export async function moveClientWorkTaskFor("));
   const guard = fn.indexOf("if (!viewer.can.editWork) throw new ActionError(CLIENT_WORK_MSG.readOnly);");
@@ -44,7 +44,7 @@ test("AC5: đổi trạng thái từ tab — Tài chính bị chặn TRƯỚC kh
   assert.match(route, /if \(message === CLIENT_WORK_MSG\.notInScope\) return 404;/);
 });
 
-test("AC5: giao diện Tài chính — không ô tick, không Tạo việc / Áp mẫu, Kanban chỉ xem", () => {
+test("AC5: giao diện người chỉ xem — không ô tick, không Tạo việc / Áp mẫu, Kanban chỉ xem (Tài chính có đủ từ Anna 29/12)", () => {
   const ui = read("src/components/clients/clients-work-tab.tsx");
   assert.match(ui, /const tick = \(e: MyWorkEntry\) => \(can\.editWork \? <TaskTick/);
   assert.match(ui, /\{can\.createTask && \(\s*<button type="button" className="mini primary"/);
@@ -55,7 +55,7 @@ test("AC5: giao diện Tài chính — không ô tick, không Tạo việc / Áp
   assert.match(kanban, /\{!readOnly && <StatusSelect/);
 });
 
-test("AC5: Tài chính mở chi tiết việc — drawer / màn điện thoại chỉ xem (khoá trạng thái, hạn, checklist; ẩn nút Hoàn thành)", () => {
+test("AC5: người chỉ xem mở chi tiết việc — drawer / màn điện thoại chỉ xem (khoá trạng thái, hạn, checklist; ẩn nút Hoàn thành)", () => {
   const ui = read("src/components/clients/clients-work-tab.tsx");
   assert.equal(ui.match(/readOnlyReason=\{can\.editWork \? null : t\("chiXem"\)\}/g)?.length, 2);
   const drawer = read("src/components/my-tasks/my-task-drawer.tsx");

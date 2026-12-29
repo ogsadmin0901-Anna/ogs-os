@@ -207,7 +207,7 @@ export interface ApplyFromClientsInput {
 }
 
 /**
- * Xác nhận áp mẫu (W08): CEO, Quản lý, Staff — Tài chính / bot bị chặn (OGS-360 mục 8, isClientsWorkWriter); khách trong phạm vi xem, thuộc space đang mở; mẫu phải thuộc đúng nguồn đang áp.
+ * Xác nhận áp mẫu (W08): CEO, Tài chính, Quản lý, Staff — bot bị chặn (isClientsWorkWriter; Tài chính được từ Anna 29/12); khách trong phạm vi xem, thuộc space đang mở; mẫu phải thuộc đúng nguồn đang áp.
  * Tạo việc qua applyTemplate (OGS-67 / OGS-215 — dự án của khách, PIC, Epic chung, khoá chống trùng) và gắn Nguồn tăng trưởng cho việc chính.
  * Áp lại cùng nguồn + nhãn + dự án (bước đã có việc) → "Mẫu này đã áp cho dự án này, không tạo trùng.", không tạo gì.
  */

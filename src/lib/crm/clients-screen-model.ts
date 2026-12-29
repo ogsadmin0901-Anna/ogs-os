@@ -95,10 +95,13 @@ export function clientsWorkAreas(kind: ClientsViewerKind): readonly WorkAreaValu
   return [];
 }
 
-/** Tạo việc / Áp mẫu / đổi trạng thái ở Client Studio: CEO, Quản lý, Staff (người thật) — Tài chính chỉ xem (spec OGS-360 mục 8). */
+/**
+ * Tạo việc / Áp mẫu / đổi trạng thái ở tab Công việc của Client Studio: mọi vai vào được màn (CEO, Tài chính, Quản lý, Staff — người thật).
+ * Anna 29/12 10:16: Tài chính không còn chỉ xem, được tạo và sửa việc (thay luật OGS-360 mục 8 cũ). Phạm vi việc vẫn theo khối (clientsWorkAreas);
+ * bot chỉ xem.
+ */
 export function isClientsWorkWriter(scope: WorkViewScope, isBot: boolean): boolean {
-  const kind = clientsViewerKind(scope);
-  return !isBot && (kind === "ceo" || kind === "manager" || kind === "staff");
+  return !isBot && clientsViewerKind(scope) !== "none";
 }
 
 /** Hàm quyền chung của Client Studio: vào được không, phạm vi khách, thao tác được làm, khối việc được thấy. */
@@ -114,9 +117,10 @@ export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; c
           editClient: manage,
           addContact: manage,
           dragKanban: manage,
-          addLink: writer,
+          // Working link giữ luật cũ: Tài chính không thêm link (canAddWorkingLink) — chỉ tab Công việc mở cho Tài chính.
+          addLink: writer && kind !== "finance",
           createTask: writer,
-          // OGS-360 mục 8: Áp mẫu như Tạo việc — mọi vai được vào tab trừ Tài chính (trước đây chỉ CEO + Quản lý).
+          // Áp mẫu như Tạo việc — mọi vai vào được tab (kể cả Tài chính từ 29/12); trước OGS-360 chỉ CEO + Quản lý.
           applyTemplate: writer,
           editWork: writer,
         };
