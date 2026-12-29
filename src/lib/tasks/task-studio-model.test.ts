@@ -155,7 +155,7 @@ test("AC11 (v3): Client Studio · Nexhub → tạo \"Thu hồi công nợ\" ở 
   assert.equal(payload.spaceId, "fin");
   assert.equal(payload.customerId, "nexhub");
   // Máy chủ: bước lọc đầu vào giữ khách; luật Khách → Nhãn cho qua.
-  const kept = withoutClientsOnlyTargets(payload);
+  const kept = withoutClientsOnlyTargets({ ...payload, area: payload.area as "FINANCE" });
   assert.equal(kept.customerId, "nexhub");
   assert.equal(targetProblem({ area: kept.area as "FINANCE", customerId: kept.customerId }), null);
   // Hàm tạo lõi: khách vào plan ở mọi Không gian (khách không xem được → "không tìm thấy khách"), writeTaskCore ghi bảng gắn khách.
