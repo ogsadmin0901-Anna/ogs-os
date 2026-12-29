@@ -790,7 +790,8 @@
       "hubMauQuyTrinh": "Mẫu & quy trình",
       "hubDaoTaoThamKhao": "Đào tạo & tham khảo",
       "hubBanTinThiTruong": "Bản tin thị trường",
-      "apMauViec": "Áp mẫu việc"
+      "apMauViec": "Áp mẫu việc",
+      "daXoa": "Đã xoá"
     },
     "backButton": {
       "quayLai": "Quay lại",
@@ -5777,7 +5778,7 @@
         "daXoaViec": "Đã xoá {title}",
         "chuaXoaDuoc": "Chưa xoá được việc, vui lòng thử lại",
         "xoaViecHoi": "Xoá {title}?",
-        "xoaViecMoTa": "Việc sẽ bị xoá vĩnh viễn, không khôi phục được. Danh sách việc con nhỏ bị xoá theo; các việc con riêng được giữ lại và chỉ gỡ khỏi việc này.",
+        "xoaViecMoTa": "Việc sẽ được ẩn, CEO có thể khôi phục. Danh sách việc con nhỏ ẩn theo; các việc con riêng vẫn hiện.",
         "xoaViecConMoTa": "Việc con sẽ bị xoá vĩnh viễn, không khôi phục được.",
         "xoa": "Xoá",
         "huy": "Huỷ",
@@ -7362,9 +7363,9 @@
         "viecXong": "/{taskTotal} việc xong",
         "theoTask": "· {pct}% theo việc",
         "daXongViecCuaDu": "Đã xong {pct}% việc của dự án",
-        "xoaDuAn": "Xoá dự án “{name}”?",
-        "chiTieuVaMucTieu": "Chỉ tiêu và mục tiêu của dự án sẽ bị xoá. Các nhóm việc và công việc vẫn giữ nguyên ở danh sách Việc chưa xếp và Dòng thời gian.{value}",
-        "xoaDuAn2": "Xoá dự án",
+        "xoaDuAn": "Xoá {name}?",
+        "chiTieuVaMucTieu": "Dự án sẽ được ẩn, CEO có thể khôi phục. Nhóm việc và việc của dự án vẫn hiện.",
+        "xoaDuAn2": "Xoá",
         "huy": "Huỷ",
         "dangXoa": "Đang xoá…",
         "goNguoiThamGia": "Gỡ người tham gia",
@@ -10913,12 +10914,6 @@
       "workItemActionsMenu": {
         "xoa": "Xoá {value}?",
         "mucNay": "Mục này",
-        "cacWorkItemConNeu": "Các việc con (nếu có)",
-        "epicSeBiXoaVinh": "Nhóm việc {name} sẽ bị xoá vĩnh viễn cùng bình luận, tệp đính kèm và lịch sử. {children} KHÔNG bị xoá — chỉ bị gỡ khỏi nhóm việc.{po} Không thể hoàn tác.",
-        "subtaskCuaNoCungBi": "{subtaskCount} việc con của nó cũng bị xoá theo.",
-        "subtaskCuaNoNeuCo": "Việc con của nó (nếu có) cũng bị xoá theo.",
-        "workItemConKhongBi": " {childCount} việc con không bị xoá — chỉ bị gỡ liên kết.",
-        "seBiXoaVinhVien": "{name} sẽ bị xoá vĩnh viễn cùng bình luận, tệp đính kèm và lịch sử. {subtasks}{children} Không thể hoàn tác.",
         "daXoa": "Đã xoá {value}",
         "khongXoaDuocVuiLong": "Không xoá được, vui lòng thử lại",
         "xoa2": "Xoá",
@@ -10932,7 +10927,9 @@
         "khongSaoChepDuocLien": "Không sao chép được liên kết",
         "saoChepLienKet": "Sao chép liên kết",
         "thaoTacKhac": "Thao tác khác",
-        "leaveProjectNote": "Việc PO đề xuất chưa duyệt (hoặc đã bỏ) sẽ thành việc thường, không còn chờ duyệt. Việc nào đang giao cho Agent mà chưa bắt đầu sẽ bỏ trống người làm để Agent không tự chạy — muốn làm thì giao lại."
+        "softDeleteNote": "Việc sẽ được ẩn, CEO có thể khôi phục.",
+        "subtasksHidden": " {subtaskCount} việc con sẽ ẩn theo.",
+        "childrenStay": " {childCount} việc thuộc nhóm vẫn hiện, giữ liên kết."
       },
       "workItemAgentGuide": {
         "vietChoAgentCachLam": "Viết cho agent cách làm việc này: đi từ kho mã nào sang kho mã nào, sửa ở đâu, dữ liệu đi qua đâu, chỗ nào dễ sai, kiểm bằng cách nào…",
@@ -13792,7 +13789,8 @@
       "congTy": {
         "system": "Hệ thống",
         "roles": "Quyền theo vai trò",
-        "agents": "Điều phối Agent"
+        "agents": "Điều phối Agent",
+        "deleted": "Đã xoá"
       }
     },
     "peopleHome": {
@@ -14756,6 +14754,37 @@
           "brandNameTooLong": "Tên nhãn tối đa 120 ký tự"
         }
       }
+    },
+    "trash": {
+      "daXoa": "Đã xoá",
+      "moTaTrang": "Việc và dự án đã xoá được ẩn khỏi mọi danh sách và số liệu. Khôi phục để hiện lại đủ mã, lịch sử, bình luận và file.",
+      "tab": {
+        "task": "Việc",
+        "project": "Dự án"
+      },
+      "cot": {
+        "ma": "Mã",
+        "ten": "Tên",
+        "space": "Không gian",
+        "nguoiXoa": "Người xoá",
+        "lucXoa": "Lúc xoá"
+      },
+      "trong": "Chưa có mục nào đã xoá",
+      "khongRo": "Không rõ",
+      "chiHienMoiNhat": "Chỉ hiện 500 mục xoá gần nhất.",
+      "khoiPhuc": "Khôi phục",
+      "khoiPhucTitle": "Khôi phục {value}?",
+      "khoiPhucTaskMoTa": "Việc hiện lại đủ mã, lịch sử, bình luận, file và việc con như trước khi xoá.",
+      "khoiPhucProjectMoTa": "Dự án hiện lại; nhóm việc và việc thuộc lại dự án như cũ.",
+      "huy": "Huỷ",
+      "dangKhoiPhuc": "Đang khôi phục…",
+      "daKhoiPhuc": "Đã khôi phục {value}",
+      "khongKhoiPhucDuoc": "Không khôi phục được, vui lòng thử lại",
+      "daXoaBoi": "{name} đã xoá lúc {at}",
+      "space": "Không gian: {name}",
+      "taskAnMoTa": "Việc này đang ẩn khỏi mọi danh sách và số liệu. Mã, lịch sử, bình luận và file vẫn được giữ.",
+      "projectAnMoTa": "Dự án này đang ẩn. Nhóm việc và việc của dự án vẫn hiện như bình thường.",
+      "veTrangDaXoa": "Xem trang Đã xoá"
     }
   },
   "hooks": {
@@ -15104,7 +15133,8 @@
         "myTeam": "Nhóm của tôi",
         "createClient": "Tạo khách hàng",
         "createBrand": "Tạo Nhãn hàng",
-        "applyTemplate": "Áp mẫu việc"
+        "applyTemplate": "Áp mẫu việc",
+        "deleted": "Đã xoá"
       }
     },
     "menu": {
@@ -15284,7 +15314,7 @@
       "GOAL_LOAD_ERROR": "Không tải được mục tiêu tuần, thử lại",
       "NO_DIRECTION": "Chưa có định hướng tuần",
       "UPLOAD_FAILED_MESSAGE": "Không tải lên được tệp",
-      "BULK_DELETE_CONFIRM_DESCRIPTION": "Các việc con trong danh sách kiểm tra sẽ bị xoá theo. Không hoàn tác được.",
+      "BULK_DELETE_CONFIRM_DESCRIPTION": "Việc sẽ được ẩn, CEO có thể khôi phục. Các việc con trong danh sách kiểm tra ẩn theo.",
       "RISK_FLAG_FIELD_LABEL": "Cờ rủi ro",
       "RISK_FLAG_OFF_LABEL": "Gắn cờ rủi ro",
       "RISK_FLAG_ON_LABEL": "Có rủi ro",
@@ -17527,6 +17557,9 @@
     "kanbanViecConTrangThai": "Việc con chỉ có Cần làm, Đang làm, Hoàn thành",
     "myWorkOrderSapXepSai": "Cách sắp xếp không hợp lệ",
     "myWorkOrderDanhSachSai": "Danh sách việc không hợp lệ",
-    "openAssigneeChuaOSpace": "{name} chưa ở space này — thêm vào space trước"
+    "openAssigneeChuaOSpace": "{name} chưa ở space này — thêm vào space trước",
+    "trashChiCeo": "Chỉ CEO V6.3 xem được mục Đã xoá và khôi phục",
+    "trashKhongCo": "Mục này không có trong danh sách Đã xoá",
+    "trashKhoiPhucChaTruoc": "Khôi phục việc cha trước"
   }
 }

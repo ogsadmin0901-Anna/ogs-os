@@ -22,6 +22,8 @@ import { runPushJobs, type PushGoogle, type PushJob, type PushStore } from "./os
 //    bao giờ bị sửa / xoá). Máy chủ chưa cấu hình Google → bỏ qua toàn bộ.
 //  - Đọc việc bằng dbUnscoped: đồng bộ chạy nền, không theo người xem — `db` sẽ ẩn việc Riêng tư rồi coi như việc đã xoá. Việc Riêng tư /
 //    có Mức bảo mật chỉ đẩy "Bận (OS)" + link, không trả nội dung cho ai.
+//  - OGS-374: dbUnscoped không lọc xoá mềm → tự loại việc đã xoá (deletedAt) ở đây: việc đã xoá = nguồn không còn → gỡ sự kiện; khôi phục
+//    thì schedulePush lại → đẩy lại.
 
 const RECONCILE_EVERY_SECONDS = 10 * 60;
 const RECONCILE_KEY = "gcal:push:reconcile:v1:";
@@ -56,19 +58,19 @@ async function loadSources(refs: readonly PushRef[]): Promise<Map<string, PushSo
   const [items, subtasks, blocks] = await Promise.all([
     itemIds.length
       ? dbUnscoped.workItem.findMany({
-          where: { id: { in: itemIds } },
+          where: { id: { in: itemIds }, deletedAt: null },
           select: { ...PARENT_SELECT, title: true, status: true, assigneeId: true, deadline: true, deadlineAt: true },
         })
       : [],
     subtaskIds.length
       ? dbUnscoped.subtask.findMany({
-          where: { id: { in: subtaskIds } },
+          where: { id: { in: subtaskIds }, workItem: { is: { deletedAt: null } } },
           select: { id: true, title: true, status: true, assigneeId: true, deadline: true, workItem: { select: PARENT_SELECT } },
         })
       : [],
     liveIds.length
       ? dbUnscoped.timeBlock.findMany({
-          where: { id: { in: liveIds } },
+          where: { id: { in: liveIds }, OR: [{ workItemId: null }, { workItem: { is: { deletedAt: null } } }] },
           select: {
             id: true,
             title: true,
@@ -284,13 +286,13 @@ async function reconcileRefs(userId: string, now: Date): Promise<PushRef[]> {
   const todayDate = new Date(`${today}T00:00:00.000Z`);
   const [items, subtasks, lives, links] = await Promise.all([
     dbUnscoped.workItem.findMany({
-      where: { AND: [{ assigneeId: userId, status: { notIn: [...CLOSED] }, deadline: { gte: todayDate }, spaceId: { not: null } }, IN_DELIVERY, visibleWorkWhere()] },
+      where: { AND: [{ assigneeId: userId, status: { notIn: [...CLOSED] }, deadline: { gte: todayDate }, spaceId: { not: null }, deletedAt: null }, IN_DELIVERY, visibleWorkWhere()] },
       select: { id: true },
       orderBy: { deadline: "asc" },
       take: RECONCILE_CAP,
     }),
     dbUnscoped.subtask.findMany({
-      where: { assigneeId: userId, status: { notIn: [...CLOSED] }, deadline: { gte: todayDate }, workItem: { is: { AND: [IN_DELIVERY, visibleWorkWhere(), { spaceId: { not: null } }] } } },
+      where: { assigneeId: userId, status: { notIn: [...CLOSED] }, deadline: { gte: todayDate }, workItem: { is: { AND: [IN_DELIVERY, visibleWorkWhere(), { spaceId: { not: null }, deletedAt: null }] } } },
       select: { id: true },
       orderBy: { deadline: "asc" },
       take: RECONCILE_CAP,
