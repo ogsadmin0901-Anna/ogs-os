@@ -1299,7 +1299,8 @@
           "dongKetNoiLai": "Kết nối Google đã hết hạn",
           "ketNoiNgan": "Kết nối Google",
           "ketNoiLaiNgan": "Kết nối lại",
-          "loiNgan": "Không đọc được lịch Google"
+          "loiNgan": "Không đọc được lịch Google",
+          "canKetNoiLaiOgs": "Cần kết nối lại để đồng bộ lịch OGS Meeting"
         },
         "filter": {
           "tuNgay": "Từ ngày",
@@ -6473,7 +6474,8 @@
           "lichNgayChon": "Lịch ngày đã chọn",
           "loiMotPhan": "Một phần lịch Google chưa đọc được",
           "xemLich": "Xem lịch",
-          "lichHop": "Lịch họp"
+          "lichHop": "Lịch họp",
+          "canKetNoiLaiOgs": "Cần kết nối lại Google để đồng bộ lịch OGS Meeting."
         },
         "sapXep": "Sắp xếp",
         "sapXepValue": "Sắp xếp: {name}",
@@ -14939,7 +14941,16 @@
         "warning": {
           "googleNotConnected": "Người chủ trì chưa kết nối Google — cuộc họp đã lưu nhưng chưa đồng bộ Google Calendar.",
           "guestsDropped": "Chưa lưu khách mời bên ngoài — cần kết nối Google và bật đồng bộ Google Calendar.",
-          "googleSyncFailed": "Đồng bộ Google Calendar bị lỗi — cuộc họp vẫn lưu trong Ogs OS. Mở chi tiết cuộc họp để thử lại."
+          "googleSyncFailed": "Đồng bộ Google Calendar bị lỗi — cuộc họp vẫn lưu trong Ogs OS. Mở chi tiết cuộc họp để thử lại.",
+          "googleReconnect": "Cần kết nối lại Google để đồng bộ lịch OGS Meeting — cuộc họp đã lưu, sẽ đồng bộ sau khi kết nối lại.",
+          "googleSyncRetrying": "Google Calendar đang bận — cuộc họp đã lưu, Ogs OS sẽ tự thử lại đồng bộ."
+        },
+        "sync": {
+          "NOT_CONNECTED": "Chưa kết nối",
+          "PENDING": "Chờ đồng bộ",
+          "SYNCED": "Đã đồng bộ",
+          "ERROR": "Lỗi",
+          "CONFLICT": "Xung đột"
         }
       },
       "form": {
@@ -14997,12 +15008,24 @@
         "agendaGoiY": "Nội dung cần thảo luận và link tài liệu cần xem trước",
         "workingLink": "Working link",
         "googleCalendar": "Google Calendar",
-        "dongBoGoogle": "Đồng bộ Ogs OS → Google Calendar",
-        "dongBoGoiY": "Một lịch, nhiều người tham dự. Tạo, sửa hoặc hủy ở Ogs OS thì sự kiện trên Google Calendar cập nhật theo cùng mã cuộc họp.",
+        "dongBoGoogle": "Đồng bộ hai chiều với Google Calendar",
+        "dongBoGoiY": "Một lịch, nhiều người tham dự. Cuộc họp nằm trên lịch “OGS Meeting” của người chủ trì; sửa hoặc hủy ở Ogs OS hay trên Google đều cập nhật cùng mã cuộc họp.",
         "huy": "Hủy",
         "dangLuu": "Đang lưu…",
         "luu": "Lưu",
-        "taoCuocHop": "Tạo cuộc họp"
+        "taoCuocHop": "Tạo cuộc họp",
+        "googleCanKetNoiLai": "Cần kết nối lại Google để đồng bộ lịch OGS Meeting.",
+        "googleNguoiChuTriCanKetNoiLai": "Người chủ trì cần kết nối lại Google để đồng bộ lịch OGS Meeting.",
+        "ketNoiLaiGoogle": "Kết nối lại Google",
+        "xemTruocKhach": "Khách ngoài sẽ thấy ({count} khách)",
+        "xemTruocTieuDe": "Tiêu đề",
+        "xemTruocGio": "Thời gian",
+        "xemTruocMoTa": "Mô tả",
+        "chuaNhap": "Chưa nhập",
+        "khongCoMoTa": "Không có mô tả",
+        "meetTaoKhiLuu": "Link Google Meet tạo khi lưu",
+        "xemTruocGhiChu": "Không gửi Working link, Không gian, khách hàng / dự án và số tiền (đã che •••) cho khách ngoài.",
+        "gioVn": "(GMT+7)"
       },
       "detail": {
         "khongTaiDuoc": "Không tải được cuộc họp",
@@ -15039,7 +15062,32 @@
         "dong": "Đóng",
         "hoiHuy": "Hủy cuộc họp này?",
         "hoiHuyMoTa": "Cuộc họp vẫn hiện trên Lịch (gạch ngang) và không mở lại được. Người tham dự nhận thông báo; sự kiện trên Google Calendar (nếu có) bị xoá.",
-        "khongHuy": "Không hủy"
+        "khongHuy": "Không hủy",
+        "caNgay": "cả ngày",
+        "trong": "(trống)",
+        "xungDotTieuDe": "Xung đột với Google Calendar",
+        "xungDotMoTa": "Cùng một nội dung vừa bị sửa ở cả Ogs OS và Google. Ogs OS đang giữ bản OS cho tới khi người chủ trì chọn.",
+        "truong": {
+          "title": "Tiêu đề",
+          "description": "Agenda / mô tả",
+          "time": "Thời gian",
+          "location": "Link họp / địa điểm",
+          "attendees": "Người được mời"
+        },
+        "banOs": "Bản Ogs OS",
+        "banGoogle": "Bản Google",
+        "giuBanOs": "Giữ bản OS",
+        "layBanGoogle": "Lấy bản Google",
+        "choChuTriChon": "Chờ người chủ trì chọn bản.",
+        "daGiuBanOs": "Đã giữ bản Ogs OS và cập nhật Google Calendar",
+        "daLayBanGoogle": "Đã lấy bản Google cho cuộc họp",
+        "chuaKetNoiGoogle": "Chưa kết nối được Google, vui lòng thử lại",
+        "daKetNoiLaiGoogle": "Đã kết nối Google — đang đồng bộ lại cuộc họp",
+        "canKetNoiLai": "Cần kết nối lại Google để đồng bộ lịch OGS Meeting.",
+        "chuTriChuaKetNoi": "Người chủ trì chưa kết nối Google — thay đổi sẽ được đồng bộ khi kết nối.",
+        "ketNoiLaiGoogle": "Kết nối lại Google",
+        "ketNoiGoogle": "Kết nối Google",
+        "organizerNgoai": "Cuộc họp do {email} tổ chức trên Google — chỉ xem. Bạn chỉ đổi được trả lời của mình."
       },
       "chip": {
         "moCuocHop": "Mở cuộc họp {title}",
@@ -18140,6 +18188,10 @@
     "taskBatchToiDa": "Giao đồng loạt tối đa 50 người mỗi lần",
     "taskBatchChuaChonNguoi": "Chọn ít nhất 1 người nhận",
     "taskBatchRiengTu": "Việc Riêng tư không giao đồng loạt được",
-    "taskBatchBiChan": "Chưa tạo việc nào — không giao được cho: {list}"
+    "taskBatchBiChan": "Chưa tạo việc nào — không giao được cho: {list}",
+    "meetingChiXemGoogle": "Cuộc họp do người ngoài tổ chức trên Google — chỉ xem, bạn chỉ đổi được trả lời của mình",
+    "meetingKetNoiLaiGoogle": "Cần kết nối lại Google để đồng bộ lịch OGS Meeting",
+    "meetingHetXungDot": "Cuộc họp không còn xung đột — tải lại để xem bản mới nhất",
+    "meetingChiChuTriDongBo": "Chỉ người chủ trì được thử lại đồng bộ hoặc chọn bản khi xung đột"
   }
 }

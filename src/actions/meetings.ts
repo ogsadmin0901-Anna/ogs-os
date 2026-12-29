@@ -8,7 +8,9 @@ import { requireAuth } from "@/lib/require-auth";
 import { requireCalendarAccess } from "@/lib/time-block-access";
 import { parseInput } from "@/lib/validations/goal";
 import { googleConfig } from "@/lib/google/config";
+import { resolveConflict } from "@/lib/google/meeting-gsync-push";
 import {
+  meetingConflictChoiceSchema,
   meetingConflictSchema,
   meetingIdSchema,
   meetingInputSchema,
@@ -35,13 +37,14 @@ import {
   findMeetingRow,
   googleConnected,
   googleConnectedSet,
+  googleReconnectSet,
   listMeetingsFor,
   loadConflicts,
   loadViewableMeeting,
   MEETING_SELECT,
   meetingAreaOptions,
+  meetingDetailOf,
   meetingPeople,
-  meetingSnapshot,
   notifyMeeting,
   pushMeetingToGoogle,
   rangeText,
@@ -49,10 +52,11 @@ import {
   resolveMeetingClient,
   resolveMeetingSpace,
   resolveOrganizer,
-  toMeetingDetail,
+  touchesGoogle,
   type MeetingRow,
 } from "@/lib/meetings/meeting-server";
 import type {
+  MeetingConflictChoice,
   MeetingConflictView,
   MeetingDetail,
   MeetingFormSetup,
@@ -72,6 +76,8 @@ import type { CalendarAccess } from "@/lib/time-block-access";
 //  - Google (time-block-sync): bật đồng bộ cần người chủ trì đã kết nối Google; chưa kết nối → lưu cuộc họp, bỏ phần Google + khách ngoài,
 //    trả cảnh báo. Google lỗi → cuộc họp vẫn lưu, trạng thái "Lỗi đồng bộ" + Thử lại.
 //  - Meeting không phải việc: không vào 4 thẻ số, Workload, KPI (các số đó chỉ đếm WorkItem).
+//  - OGS-372: đồng bộ 2 chiều (src/lib/google/meeting-gsync*.ts) — sau khi lưu đẩy lên lịch "OGS Meeting" của Chủ trì; badge 5 trạng thái;
+//    Xung đột → Chủ trì chọn "Giữ bản OS" / "Lấy bản Google"; cuộc họp từ Google do người ngoài tổ chức → chỉ xem (chỉ đổi RSVP của mình).
 
 function timeOrThrow(startAt: Date, endAt: Date): void {
   const error = meetingTimeError(startAt, endAt);
@@ -135,12 +141,13 @@ export async function getMeetingFormSetup(): Promise<MeetingFormSetup> {
     meetingPeople(access),
     canInviteGuests(session),
   ]);
-  const connected = await googleConnectedSet(organizers.map((p) => p.id));
+  const ids = organizers.map((p) => p.id);
+  const [connected, reconnect] = await Promise.all([googleConnectedSet(ids), googleReconnectSet(ids)]);
   const me = people.find((p) => p.id === access.actorId) ?? { id: access.actorId, name: access.actorName, avatarUrl: null };
   return {
     me,
     people,
-    organizers: organizers.map((p) => ({ ...p, googleConnected: connected.has(p.id) })),
+    organizers: organizers.map((p) => ({ ...p, googleConnected: connected.has(p.id), googleReconnect: reconnect.has(p.id) })),
     areas,
     canInviteGuests: canGuests,
     googleConfigured: googleConfig() !== null,
@@ -152,7 +159,7 @@ export async function getMeeting(id: string): Promise<MeetingDetail> {
   const meetingId = parseInput(meetingIdSchema, id);
   const access = await requireCalendarAccess();
   const { row, can } = await loadViewableMeeting(access, meetingId);
-  return toMeetingDetail(row, can, access.actorId);
+  return meetingDetailOf(row, can, access.actorId);
 }
 
 /** Cuộc họp của tôi (chủ trì / được mời) trong [from, to] — chip Họp trên lịch Công việc V3. */
@@ -214,7 +221,8 @@ export async function createMeeting(input: MeetingInput): Promise<MeetingSaveRes
     }),
   );
   const warnings = [...r.warnings];
-  if (row.googleSync && !(await pushMeetingToGoogle(row))) warnings.push("googleSyncFailed");
+  const googleWarning = row.googleSync ? await pushMeetingToGoogle(row) : null;
+  if (googleWarning && !warnings.includes(googleWarning)) warnings.push(googleWarning);
   const range = rangeText(row);
   notifyMeeting(access.actorId, [
     { userIds: [row.userId], heading: "Cuộc họp mới", message: `${access.actorName} đã xếp cuộc họp “${row.title}” cho bạn chủ trì · ${range}`, startAt: row.startAt },
@@ -274,7 +282,8 @@ export async function updateMeeting(id: string, input: MeetingInput): Promise<Me
     }),
   );
   const warnings = [...r.warnings];
-  if ((row.googleSync || prev.googleEventId) && !(await pushMeetingToGoogle(row, { prev: meetingSnapshot(prev) }))) warnings.push("googleSyncFailed");
+  const googleWarning = touchesGoogle(row) || touchesGoogle(prev) ? await pushMeetingToGoogle(row) : null;
+  if (googleWarning && !warnings.includes(googleWarning)) warnings.push(googleWarning);
   // Thông báo: người mới được mời · người còn lại khi đổi giờ.
   const before = new Set(prev.attendees.map((a) => a.userId));
   const added = r.attendeeIds.filter((uid) => !before.has(uid));
@@ -303,7 +312,8 @@ async function setStatus(id: string, to: "DONE" | "CANCELLED"): Promise<MeetingS
   const row = await findMeetingRow(meetingId);
   if (!row) throw new ActionError(MEETING_MSG.notFound);
   const warnings: MeetingWarning[] = [];
-  if (to === "CANCELLED" && prev.googleEventId && !(await pushMeetingToGoogle(row))) warnings.push("googleSyncFailed");
+  const googleWarning = to === "CANCELLED" && touchesGoogle(prev) ? await pushMeetingToGoogle(row) : null;
+  if (googleWarning && !warnings.includes(googleWarning)) warnings.push(googleWarning);
   if (to === "CANCELLED") {
     notifyMeeting(access.actorId, [
       {
@@ -350,18 +360,35 @@ export async function setMeetingRsvp(id: string, rsvp: MeetingRsvpChoice): Promi
   }
   revalidatePath(CALENDAR_PATH);
   const { row: next, can: nextCan } = await loadViewableMeeting(access, meetingId);
-  return toMeetingDetail(next, nextCan, access.actorId);
+  return meetingDetailOf(next, nextCan, access.actorId);
 }
 
-/** Thử lại đồng bộ Google Calendar (người chủ trì) — cuộc họp đang Lỗi đồng bộ. */
+/** Thử lại đồng bộ Google Calendar (người chủ trì) — cuộc họp đang Lỗi / Chờ đồng bộ. Thử lại không tạo event thứ 2 (id event cố định). */
 export async function retryMeetingGoogleSync(id: string): Promise<MeetingDetail> {
   const meetingId = parseInput(meetingIdSchema, id);
   const access = await requireCalendarAccess();
   const { row, can } = await loadViewableMeeting(access, meetingId);
-  if (!can.isOrganizer) throw new ActionError(MEETING_MSG.onlyOrganizer);
+  if (!can.isOrganizer) throw new ActionError(MEETING_MSG.onlyOrganizerSync);
   if (row.googleSync && !(await googleConnected(row.userId))) throw new ActionError(MEETING_MSG.googleNotConnected);
+  if (row.googleSync && (await googleReconnectSet([row.userId])).has(row.userId) && !row.googleMeetingLinks.some((l) => l.calendarId.startsWith("primary:"))) {
+    throw new ActionError(MEETING_MSG.googleReconnect);
+  }
   await pushMeetingToGoogle(row, { force: true });
   revalidatePath(CALENDAR_PATH);
   const { row: next, can: nextCan } = await loadViewableMeeting(access, meetingId);
-  return toMeetingDetail(next, nextCan, access.actorId);
+  return meetingDetailOf(next, nextCan, access.actorId);
+}
+
+/** OGS-372: Chủ trì chọn bản khi Xung đột — "Giữ bản OS" đẩy bản OS lên Google; "Lấy bản Google" ghi bản Google vào cuộc họp. */
+export async function resolveMeetingConflict(id: string, choice: MeetingConflictChoice): Promise<MeetingDetail> {
+  const meetingId = parseInput(meetingIdSchema, id);
+  const picked = parseInput(meetingConflictChoiceSchema, choice);
+  const access = await requireCalendarAccess();
+  const { row, can } = await loadViewableMeeting(access, meetingId);
+  if (!can.isOrganizer) throw new ActionError(MEETING_MSG.onlyOrganizerSync);
+  if (!row.googleMeetingLinks.some((l) => l.userId === row.userId && l.syncState === "CONFLICT")) throw new ActionError(MEETING_MSG.noConflict);
+  await resolveConflict(meetingId, picked);
+  revalidatePath(CALENDAR_PATH);
+  const { row: next, can: nextCan } = await loadViewableMeeting(access, meetingId);
+  return meetingDetailOf(next, nextCan, access.actorId);
 }

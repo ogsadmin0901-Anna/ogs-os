@@ -1,4 +1,4 @@
-import type { MeetingAreaValue, MeetingModeValue, MeetingRsvpValue, MeetingStatusValue } from "./meeting-model";
+import type { MeetingAreaValue, MeetingModeValue, MeetingRsvpValue, MeetingStatusValue, MeetingSyncBadge } from "./meeting-model";
 
 // OGS-371 — kiểu dữ liệu cuộc họp trả về trình duyệt (src/actions/meetings.ts) — dùng chung form, chi tiết và lịch.
 
@@ -20,8 +20,11 @@ export interface MeetingFormSetup {
   me: MeetingPerson;
   /** Người mời được (người dùng đang hoạt động, không gồm tài khoản hệ thống / bot), đã sắp tên. */
   people: MeetingPerson[];
-  /** Người chủ trì chọn được: chính mình + người mình xếp lịch hộ được; `googleConnected` = đã kết nối Google (đồng bộ / mời khách). */
-  organizers: (MeetingPerson & { googleConnected: boolean })[];
+  /**
+   * Người chủ trì chọn được: chính mình + người mình xếp lịch hộ được; `googleConnected` = đã kết nối Google (đồng bộ / mời khách).
+   * OGS-372: `googleReconnect` = đã kết nối nhưng cần kết nối lại để có lịch "OGS Meeting".
+   */
+  organizers: (MeetingPerson & { googleConnected: boolean; googleReconnect?: boolean })[];
   /** Không gian tạo được cuộc họp (rỗng = không tạo được). */
   areas: MeetingAreaOption[];
   /** Ô Khách mời bên ngoài — chỉ CEO / Quản lý. */
@@ -51,8 +54,8 @@ export interface MeetingInput {
   googleSync: boolean;
 }
 
-/** Cảnh báo sau khi lưu (cuộc họp ĐÃ lưu trong Ogs OS). */
-export type MeetingWarning = "googleNotConnected" | "guestsDropped" | "googleSyncFailed";
+/** Cảnh báo sau khi lưu (cuộc họp ĐÃ lưu trong Ogs OS). OGS-372: cần kết nối lại Google · Google lỗi tạm thời, tự thử lại. */
+export type MeetingWarning = "googleNotConnected" | "guestsDropped" | "googleSyncFailed" | "googleReconnect" | "googleSyncRetrying";
 
 export interface MeetingSaveResult {
   id: string;
@@ -96,6 +99,14 @@ export interface MeetingDetail {
     synced: boolean;
     /** Lỗi đồng bộ gần nhất (null = ổn). */
     error: string | null;
+    /** OGS-372: badge 5 trạng thái (null = không đồng bộ). */
+    state: MeetingSyncBadge | null;
+    /** Chủ trì đã kết nối Google nhưng cần kết nối lại để có lịch "OGS Meeting". */
+    reconnect: boolean;
+    /** Organizer trên Google là người ngoài (email) → cuộc họp chỉ xem. */
+    externalOrganizer: string | null;
+    /** Xung đột: bản OS ↔ bản Google theo từng trường (null = không xung đột). */
+    conflict: MeetingConflictRow[] | null;
   };
   /** Người chủ trì đứng đầu (luôn Tham dự), rồi người tham dự theo tên. */
   participants: MeetingParticipant[];
@@ -110,3 +121,13 @@ export interface MeetingDetail {
     canRsvp: boolean;
   };
 }
+
+/** OGS-372 — 1 dòng khung Xung đột. "time" = "bắt đầu|kết thúc" (ISO hoặc YYYY-MM-DD cả ngày); description = Agenda. */
+export interface MeetingConflictRow {
+  field: "title" | "description" | "time" | "location" | "attendees";
+  os: string;
+  google: string;
+}
+
+/** OGS-372 — Chủ trì chọn bản khi Xung đột. */
+export type MeetingConflictChoice = "keepOs" | "takeGoogle";

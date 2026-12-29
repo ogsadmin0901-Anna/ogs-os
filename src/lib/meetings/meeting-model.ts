@@ -62,6 +62,11 @@ export const MEETING_MSG = {
   meetingEditElsewhere: "Đây là cuộc họp — mở chi tiết cuộc họp để sửa hoặc hủy",
   googleNotConnected: "Người chủ trì chưa kết nối Google — kết nối Google để đồng bộ và mời khách bên ngoài",
   googleSyncFailed: "Đồng bộ Google Calendar bị lỗi — cuộc họp vẫn được lưu trong Ogs OS, bấm Thử lại sau",
+  // OGS-372 — đồng bộ Google hai chiều.
+  readOnly: "Cuộc họp do người ngoài tổ chức trên Google — chỉ xem, bạn chỉ đổi được trả lời của mình",
+  googleReconnect: "Cần kết nối lại Google để đồng bộ lịch OGS Meeting",
+  noConflict: "Cuộc họp không còn xung đột — tải lại để xem bản mới nhất",
+  onlyOrganizerSync: "Chỉ người chủ trì được thử lại đồng bộ hoặc chọn bản khi xung đột",
 } as const;
 
 // ---------- Giờ ----------
@@ -144,6 +149,8 @@ export interface MeetingFacts {
   isAdmin: boolean;
   /** Người xem là thành viên space của cuộc họp (cuộc họp không thuộc space → false). */
   spaceMember: boolean;
+  /** OGS-372: cuộc họp từ Google do người ngoài tổ chức → mọi trường chỉ xem (chỉ đổi RSVP của mình). */
+  readOnly?: boolean;
 }
 
 export interface MeetingAccess {
@@ -156,22 +163,29 @@ export interface MeetingAccess {
   canComplete: boolean;
   /** Đổi RSVP của mình: người tham dự, cuộc họp chưa hủy. */
   canRsvp: boolean;
+  /** OGS-372: Organizer là người ngoài (Google) → không ai sửa / hủy được. */
+  readOnly: boolean;
 }
 
-/** Bảng quyền mục 8: xem = người tham dự + thành viên space (+ Admin); sửa / hủy / hoàn thành = Organizer; RSVP = chính người tham dự. */
+/**
+ * Bảng quyền mục 8: xem = người tham dự + thành viên space (+ Admin); sửa / hủy / hoàn thành = Organizer; RSVP = chính người tham dự.
+ * OGS-372: cuộc họp từ Google mà Organizer là người ngoài → không ai sửa / hủy / đánh dấu hoàn thành (chỉ đổi RSVP của mình).
+ */
 export function meetingAccess(f: MeetingFacts): MeetingAccess {
   const isOrganizer = f.actorId === f.organizerId;
   const isAttendee = f.attendeeIds.includes(f.actorId);
   const canView = isOrganizer || isAttendee || f.spaceMember || f.isAdmin;
   const scheduled = f.status === "SCHEDULED";
+  const readOnly = f.readOnly === true;
   return {
     canView,
     isOrganizer,
     isAttendee,
-    canEdit: isOrganizer && scheduled,
-    canCancel: isOrganizer && scheduled,
-    canComplete: isOrganizer && scheduled,
+    canEdit: isOrganizer && scheduled && !readOnly,
+    canCancel: isOrganizer && scheduled && !readOnly,
+    canComplete: isOrganizer && scheduled && !readOnly,
     canRsvp: isAttendee && !isOrganizer && f.status !== "CANCELLED",
+    readOnly,
   };
 }
 
@@ -180,9 +194,10 @@ export function canTransition(from: MeetingStatusValue, to: MeetingStatusValue):
   return from === "SCHEDULED" && (to === "DONE" || to === "CANCELLED");
 }
 
-/** Lỗi khi Organizer sửa (null = được): đã hủy / đã hoàn thành → chặn; người khác → chỉ Organizer. */
-export function editError(access: Pick<MeetingAccess, "isOrganizer">, status: MeetingStatusValue): string | null {
+/** Lỗi khi Organizer sửa (null = được): đã hủy / đã hoàn thành → chặn; người khác → chỉ Organizer; Organizer ngoài (Google) → chỉ xem. */
+export function editError(access: Pick<MeetingAccess, "isOrganizer"> & { readOnly?: boolean }, status: MeetingStatusValue): string | null {
   if (!access.isOrganizer) return MEETING_MSG.onlyOrganizer;
+  if (access.readOnly) return MEETING_MSG.readOnly;
   if (status === "CANCELLED") return MEETING_MSG.cancelled;
   if (status === "DONE") return MEETING_MSG.done;
   return null;
@@ -274,7 +289,12 @@ export interface MeetingCalendarItem {
   status: MeetingStatusValue;
   /** Trả lời của người xem (null = người xem là Organizer / không có trong danh sách). */
   myRsvp: MeetingRsvpValue | null;
+  /** OGS-372: badge đồng bộ Google (null = không đồng bộ). */
+  sync?: MeetingSyncBadge | null;
 }
+
+/** OGS-372: 5 trạng thái đồng bộ Google của Meeting (cùng giá trị với GoogleSyncState trong DB). */
+export type MeetingSyncBadge = "NOT_CONNECTED" | "PENDING" | "SYNCED" | "ERROR" | "CONFLICT";
 
 export interface MeetingDayItem {
   key: string;
@@ -287,6 +307,7 @@ export interface MeetingDayItem {
   endTime: string;
   status: MeetingStatusValue;
   myRsvp: MeetingRsvpValue | null;
+  sync: MeetingSyncBadge | null;
 }
 
 const hhmm = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
@@ -305,6 +326,7 @@ export function meetingDayItem(item: MeetingCalendarItem): MeetingDayItem {
     endTime: vnYmd(end) === day ? hhmm(vnMinuteOfDay(end)) : "24:00",
     status: item.status,
     myRsvp: item.myRsvp,
+    sync: item.sync ?? null,
   };
 }
 

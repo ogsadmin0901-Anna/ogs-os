@@ -14,6 +14,7 @@ import { minutesSince, type GoogleCalendarRead } from "@/lib/calendar-w14/calend
 //  - Đã kết nối: "Google · email" + nút mở Google ↗ + "Ngắt kết nối" (giữ hộp xác nhận cũ).
 //  - Chưa kết nối / hết hạn: nút "Kết nối Google" / "Kết nối lại".
 //  - Lỗi đọc Google: chữ lỗi ngắn + Thử lại; các mục OS vẫn hiện (trang tự lo).
+//  - OGS-372: đã kết nối nhưng thiếu quyền lịch "OGS Meeting" → nút "Kết nối lại" (chữ đầy đủ ở tooltip / dòng trạng thái).
 
 export type GoogleCardState = GoogleCalendarRead | { status: "loading"; email: string };
 
@@ -47,6 +48,7 @@ export function GoogleCard({
   const [confirming, setConfirming] = useState(false);
   if (state.status === "not-configured" && !canSeeSetup) return null;
   const connected = state.status === "ok" || state.status === "loading" || state.status === "error";
+  const meetingReconnect = (state.status === "ok" || state.status === "error") && state.meetingReconnect === true;
 
   let line: string;
   if (state.status === "ok" || state.status === "loading" || state.status === "error") line = t("dongEmail", { email: state.email });
@@ -70,7 +72,14 @@ export function GoogleCard({
         {state.status === "ok" && (
           <span className="text-slate-500 max-sm:hidden"> · {t("capNhat", { minutes: minutesSince(state.fetchedAt, now) })}</span>
         )}
+        {meetingReconnect && <span className="text-amber-800 max-md:hidden"> · {t("canKetNoiLaiOgs")}</span>}
       </p>
+      {meetingReconnect && (
+        <button type="button" className={BTN_MAIN} onClick={onConnect} disabled={connecting} title={t("canKetNoiLaiOgs")} data-google-meeting-reconnect>
+          {connecting && <LoaderCircle size={13} aria-hidden className="animate-spin motion-reduce:animate-none" />}
+          {t("ketNoiLaiNgan")}
+        </button>
+      )}
       {state.status === "error" && (
         <span role="alert" title={state.message} className="inline-flex min-w-0 shrink items-center gap-1 text-[12px] text-amber-800" data-google-error>
           <span className="truncate max-[480px]:sr-only">{t("loiNgan")}</span>

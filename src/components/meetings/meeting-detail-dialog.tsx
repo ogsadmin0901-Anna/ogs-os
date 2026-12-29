@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Building2, CalendarClock, CheckCircle2, ExternalLink, Globe, LoaderCircle, MapPin, Pencil, RefreshCw, Video, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, CalendarClock, CheckCircle2, ExternalLink, Globe, LoaderCircle, Lock, MapPin, Pencil, RefreshCw, Video, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { BTN_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, CalendarModal } from "@/components/spaces/calendar/calendar-modal";
@@ -9,11 +9,14 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { ScreenError, ScreenLoading } from "@/components/screen-state";
 import { useAppLocale } from "@/components/i18n/use-format";
+import type { AppLocale } from "@/i18n/locale";
+import { useGoogleConnect } from "@/components/calendar/use-google-connect";
 import {
   cancelMeeting,
   completeMeeting,
   getMeeting,
   getMeetingFormSetup,
+  resolveMeetingConflict,
   retryMeetingGoogleSync,
   setMeetingRsvp,
 } from "@/actions/meetings";
@@ -21,8 +24,8 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { formatBlockRange } from "@/lib/calendar-time";
 import { cn } from "@/lib/utils";
 import { MEETING_RSVP_CHOICES, meetingStruck, rsvpCounts, type MeetingRsvpChoice } from "@/lib/meetings/meeting-model";
-import type { MeetingDetail, MeetingFormSetup } from "@/lib/meetings/meeting-types";
-import { RSVP_BADGE, STATUS_BADGE, useMeetingLabels } from "./meeting-labels";
+import type { MeetingConflictChoice, MeetingConflictRow, MeetingDetail, MeetingFormSetup } from "@/lib/meetings/meeting-types";
+import { RSVP_BADGE, STATUS_BADGE, SYNC_BADGE, useMeetingLabels } from "./meeting-labels";
 import { MeetingForm } from "./meeting-form";
 
 // OGS-371 — chi tiết 1 cuộc họp (Meeting ID = id sự kiện Lịch), mở từ chip Họp trên Lịch W14 / lịch Công việc V3:
@@ -31,9 +34,86 @@ import { MeetingForm } from "./meeting-form";
 //    Từ chối) khi cuộc họp chưa hủy.
 //  - Người chủ trì: Sửa (cùng form với Tạo — meeting-form.tsx), Hoàn thành, Hủy cuộc họp (hỏi lại), Thử lại đồng bộ Google khi lỗi.
 //  - Dùng được ở 375px (khung CalendarModal co theo màn, nút RSVP xuống dòng).
+//  - OGS-372: badge đồng bộ Google 5 trạng thái (Chưa kết nối / Chờ đồng bộ / Đã đồng bộ / Lỗi / Xung đột). Lỗi / Chờ → Thử lại; Chủ trì cần
+//    kết nối lại → nút kết nối lại; Xung đột → khung 2 giá trị theo từng trường + "Giữ bản OS" / "Lấy bản Google" (chỉ Chủ trì thấy nút);
+//    Organizer trên Google là người ngoài → dòng "chỉ xem".
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; meeting: MeetingDetail };
-type Busy = null | "rsvp" | "done" | "cancel" | "retry" | "edit";
+type Busy = null | "rsvp" | "done" | "cancel" | "retry" | "edit" | "conflict";
+
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+/** "bắt đầu|kết thúc" (ISO, hoặc YYYY-MM-DD với event cả ngày — ngày kết thúc của Google là ngày SAU ngày cuối) → chữ hiển thị. */
+function conflictTime(value: string, locale: AppLocale, allDayLabel: string): string {
+  const [start = "", end = ""] = value.split("|");
+  if (YMD.test(start)) {
+    const fmt = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}/${ymd.slice(0, 4)}`;
+    const last = YMD.test(end) ? new Date(new Date(`${end}T00:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10) : start;
+    return `${fmt(start)}${last > start ? ` – ${fmt(last)}` : ""} (${allDayLabel})`;
+  }
+  const s = new Date(start);
+  const e = new Date(end);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return value;
+  return formatBlockRange(s, e, locale);
+}
+
+function ConflictPanel({
+  rows,
+  canResolve,
+  busy,
+  onResolve,
+}: {
+  rows: MeetingConflictRow[];
+  canResolve: boolean;
+  busy: boolean;
+  onResolve: (choice: MeetingConflictChoice) => void;
+}) {
+  const t = useTranslations("components.meetings.detail");
+  const locale = useAppLocale();
+  const shown = (row: MeetingConflictRow, value: string) =>
+    row.field === "time" ? conflictTime(value, locale, t("caNgay")) : value.trim() || t("trong");
+  return (
+    <section className="space-y-2.5 rounded-lg border border-orange-200 bg-orange-50/60 px-3 py-2.5" data-meeting-conflict aria-labelledby="meeting-conflict-title">
+      <div>
+        <p id="meeting-conflict-title" className="flex items-center gap-1.5 text-[13px] font-semibold text-orange-900">
+          <AlertTriangle size={14} aria-hidden className="shrink-0" />
+          {t("xungDotTieuDe")}
+        </p>
+        <p className="mt-0.5 text-[12px] leading-relaxed text-orange-900/80">{t("xungDotMoTa")}</p>
+      </div>
+      <ul className="space-y-2">
+        {rows.map((row) => (
+          <li key={row.field} className="rounded-md bg-white/80 px-2.5 py-2 ring-1 ring-inset ring-orange-100" data-conflict-field={row.field}>
+            <p className="text-[11.5px] font-semibold text-slate-600">{t(`truong.${row.field}`)}</p>
+            <div className="mt-1 grid grid-cols-1 gap-1.5 text-[12.5px] sm:grid-cols-2">
+              <p className="min-w-0 break-words">
+                <span className="block text-[11px] font-medium text-slate-500">{t("banOs")}</span>
+                <span className="whitespace-pre-wrap text-slate-800" data-conflict-os>{shown(row, row.os)}</span>
+              </p>
+              <p className="min-w-0 break-words">
+                <span className="block text-[11px] font-medium text-slate-500">{t("banGoogle")}</span>
+                <span className="whitespace-pre-wrap text-slate-800" data-conflict-google>{shown(row, row.google)}</span>
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {canResolve ? (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={cn(BTN_OUTLINE, "flex-1 sm:flex-none")} onClick={() => onResolve("keepOs")} disabled={busy} data-conflict-keep-os>
+            {t("giuBanOs")}
+          </button>
+          <button type="button" className={cn(BTN_PRIMARY, "flex-1 sm:flex-none")} onClick={() => onResolve("takeGoogle")} disabled={busy} data-conflict-take-google>
+            {busy && <LoaderCircle size={13} aria-hidden className="animate-spin motion-reduce:animate-none" />}
+            {t("layBanGoogle")}
+          </button>
+        </div>
+      ) : (
+        <p className="text-[12px] text-orange-900/80">{t("choChuTriChon")}</p>
+      )}
+    </section>
+  );
+}
 
 function InfoRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
@@ -118,6 +198,15 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
       return null;
     }, t("daHuy"));
   const retry = () => meeting && void run("retry", () => retryMeetingGoogleSync(meeting.id));
+  const resolve = (choice: MeetingConflictChoice) =>
+    meeting && void run("conflict", () => resolveMeetingConflict(meeting.id, choice), choice === "keepOs" ? t("daGiuBanOs") : t("daLayBanGoogle"));
+  const googleConnect = useGoogleConnect({
+    failText: t("chuaKetNoiGoogle"),
+    onConnected: () => {
+      toast.success(t("daKetNoiLaiGoogle"));
+      reload();
+    },
+  });
   const openEdit = async () => {
     setBusy("edit");
     try {
@@ -176,27 +265,53 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
             {client && <span className="block text-[12px] text-slate-600">{client}</span>}
           </InfoRow>
           <InfoRow icon={<Globe size={15} />} label={t("googleCalendar")}>
-            {!m.google.sync ? (
+            {!m.google.state ? (
               <span className="text-slate-500">{t("khongDongBo")}</span>
-            ) : m.google.error ? (
-              <span className="inline-flex flex-wrap items-center gap-2 text-red-700" data-meeting-google="error">
-                {t("loiDongBo")}
-                {m.me.isOrganizer && (
-                  <button type="button" onClick={retry} disabled={busy !== null} className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline disabled:opacity-60">
+            ) : (
+              <span className="inline-flex flex-wrap items-center gap-2" data-meeting-google={m.google.state}>
+                <span
+                  className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11.5px] font-semibold ring-1 ring-inset", SYNC_BADGE[m.google.state])}
+                  title={m.google.state === "ERROR" ? (m.google.error ?? undefined) : undefined}
+                  data-meeting-sync-badge
+                >
+                  {labels.sync(m.google.state)}
+                </span>
+                {m.me.isOrganizer && (m.google.state === "ERROR" || m.google.state === "PENDING") && (
+                  <button type="button" onClick={retry} disabled={busy !== null} className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-blue-700 underline-offset-2 hover:underline disabled:opacity-60" data-meeting-sync-retry>
                     <RefreshCw size={12} aria-hidden className={cn(busy === "retry" && "animate-spin motion-reduce:animate-none")} />
                     {t("thuLai")}
                   </button>
                 )}
               </span>
-            ) : m.google.synced ? (
-              <span className="text-emerald-700" data-meeting-google="synced">
-                {t("daDongBo")}
+            )}
+            {m.google.state === "NOT_CONNECTED" && (
+              <span className="mt-1 block text-[12px] text-slate-600" data-meeting-google-reconnect={m.google.reconnect ? "1" : "0"}>
+                {m.google.reconnect ? t("canKetNoiLai") : t("chuTriChuaKetNoi")}
+                {m.me.isOrganizer && (
+                  <button
+                    type="button"
+                    onClick={googleConnect.connect}
+                    disabled={googleConnect.connecting}
+                    className="ml-1.5 inline-flex items-center gap-1 font-semibold text-blue-700 underline-offset-2 hover:underline disabled:opacity-60"
+                    data-meeting-google-connect
+                  >
+                    {googleConnect.connecting && <LoaderCircle size={12} aria-hidden className="animate-spin motion-reduce:animate-none" />}
+                    {m.google.reconnect ? t("ketNoiLaiGoogle") : t("ketNoiGoogle")}
+                  </button>
+                )}
               </span>
-            ) : (
-              <span className="text-slate-500">{t("chuaDongBo")}</span>
             )}
           </InfoRow>
         </div>
+        {m.google.externalOrganizer && (
+          <p className="flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12.5px] text-slate-700" data-meeting-readonly>
+            <Lock size={14} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
+            <span className="min-w-0 break-words">{t("organizerNgoai", { email: m.google.externalOrganizer })}</span>
+          </p>
+        )}
+        {m.google.state === "CONFLICT" && m.google.conflict && m.google.conflict.length > 0 && (
+          <ConflictPanel rows={m.google.conflict} canResolve={m.me.isOrganizer} busy={busy !== null} onResolve={resolve} />
+        )}
         {(m.agenda || m.workingLink) && (
           <div className="space-y-2 rounded-lg bg-slate-50 px-3 py-2.5">
             {m.agenda && (
