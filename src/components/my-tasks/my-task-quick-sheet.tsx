@@ -200,7 +200,12 @@ export function MyEntrySpaceLine({ entry }: { entry: MyWorkEntry }) {
 export function myEntryDetailHref(entry: MyWorkEntry, readOnlyOpen: boolean): string {
   return readOnlyOpen
     ? allWorkItemHref(entry.workItemId)
-    : workItemOpenHref({ spaceId: entry.space.id, workItemId: entry.workItemId, typeName: entry.kind === "item" ? (entry.type?.name ?? null) : undefined });
+    : workItemOpenHref({
+        spaceId: entry.space.id,
+        workItemId: entry.workItemId,
+        typeName: entry.kind === "item" ? (entry.type?.name ?? null) : undefined,
+        spaceKey: entry.space.key,
+      });
 }
 
 export function MyTaskQuickSheet<E extends QuickSheetEntry>({

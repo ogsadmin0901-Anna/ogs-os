@@ -5,6 +5,8 @@ import { can } from "@/lib/rbac/can";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { seedFinance } from "@/lib/finance/finance-seed";
 import { FIN_MSG, type FinanceViewer } from "@/lib/finance/finance-model";
+import { routeGateAllows } from "@/lib/rbac/forbidden";
+import { FINANCE_TASKS_HREF } from "@/lib/spaces/space-frame-model";
 
 // Kiểm quyền Finance (OGS-69 mục 8). Server-only, KHÔNG "use server". Mọi trang / loader / action Finance gọi 1 hàm ở đây
 // TRƯỚC khi đọc hay ghi — người không có quyền nhận lỗi, không có con số nào trong dữ liệu trả về.
@@ -18,6 +20,16 @@ export type { FinanceViewer } from "@/lib/finance/finance-model";
 export async function financeViewerOf(userId: string): Promise<FinanceViewer> {
   const [view, manage] = await Promise.all([can(userId, "finance.view"), can(userId, "finance.manage")]);
   return { userId, canView: view || manage, canManage: manage };
+}
+
+/**
+ * OGS-381: người xem mở được Báo cáo & Tài chính › Công việc (/finance?tab=tasks) — cùng 2 lớp chặn của trang /finance: luật đường dẫn
+ * (vai V6.3) + quyền finance.view / finance.manage. Dùng cho breadcrumb, link và nút Quay lại của chi tiết việc FIN (không được → Việc
+ * của tôi, không dẫn tới trang 403).
+ */
+export async function canOpenFinanceTasks(userId: string): Promise<boolean> {
+  const [gate, viewer] = await Promise.all([routeGateAllows(userId, FINANCE_TASKS_HREF), financeViewerOf(userId)]);
+  return gate && viewer.canView;
 }
 
 /** Cần finance.view (hoặc finance.manage) — không có thì ActionError (server chặn, kể cả gọi thẳng action). */

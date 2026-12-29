@@ -49,6 +49,7 @@ import { Switch } from "@/components/ui/switch";
 import { BACKLOG_MOBILE_QUERY, foldEmptySection, visibleOnMobile } from "@/lib/backlog-mobile-model";
 import { backlogMoveOrder, visibleNeighbors, type MoveDirection } from "@/lib/backlog-move-model";
 import { BACKLOG_IDS_MAX } from "@/lib/backlog-limits";
+import { spaceFrameOf } from "@/lib/spaces/space-frame-model";
 
 interface WorkItemType { id: string; name: string; icon: string; color: string }
 interface Story extends ItemOwners {
@@ -726,6 +727,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     );
   }
 
+  // OGS-381: ô trống nói "thương vụ / Tình trạng KH" chỉ ở space Clients; space CRM khung trung tính (Nhân sự, OS…) dùng chữ chung "việc".
+  const dealEmpty = stages.length > 0 && spaceFrameOf({ type: spaceType, key: spaceKey }) !== "neutral";
   // Nút Tạo của trạng thái "Chưa có dữ liệu": mở ô tạo nhanh ở mục đầu (Việc chưa xếp, hoặc giai đoạn đầu của CRM).
   const firstSectionId = stages.length > 0 ? `stage-${stages[0].id}` : projectMode ? "list" : "backlog";
   const openFirstQuickCreate = () => openCreate(firstSectionId, firstSectionId === "list" ? listCreateSprintOf() : null);
@@ -923,13 +926,13 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
       {listState === "empty" && (
         <ScreenEmpty
-          title={stages.length > 0 ? tr("chuaCoDealNao") : tr("chuaCoViecNao")}
-          hint={stages.length > 0 ? tr("goiYTaoDeal") : projectMode ? tl("emptyHint") : tr("goiYTaoViec")}
+          title={dealEmpty ? tr("chuaCoDealNao") : tr("chuaCoViecNao")}
+          hint={dealEmpty ? tr("goiYTaoDeal") : stages.length > 0 ? tr("goiYTaoViecGiaiDoan") : projectMode ? tl("emptyHint") : tr("goiYTaoViec")}
           action={canCreateItems ? (
             <button type="button" onClick={openFirstQuickCreate}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-blue-700">
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M8 3v10M3 8h10" /></svg>
-              {stages.length > 0 ? tr("taoDeal") : tr("taoViec")}
+              {dealEmpty ? tr("taoDeal") : tr("taoViec")}
             </button>
           ) : undefined}
         />

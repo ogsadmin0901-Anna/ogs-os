@@ -1,4 +1,5 @@
 import type { SalesPermission } from "@/lib/sales/permissions";
+import { spaceFrameOf } from "@/lib/spaces/space-frame-model";
 
 // Mục (tab) của space CRM + menu CRM của app (EXC-1468). THUẦN — test: crm-tabs.test.ts.
 // Một nguồn cho cả Web (layout space ẩn tab trên thanh tab) và API app: mục nào Web ẩn thì app cũng ẩn. Đường dẫn (suffix)
@@ -58,8 +59,18 @@ export const CRM_MENU_ITEMS: readonly CrmMenuItem[] = [
   // OGS-238: bỏ mục Cài đặt (khớp thanh tab Web — cài đặt space mở từ Hệ thống → Không gian).
 ];
 
-/** Menu theo nhóm sau khi bỏ mục bị ẩn theo quyền (cùng luật với Web); nhóm không còn mục nào bị bỏ. */
-export function crmMenu(permissions: readonly SalesPermission[] | null): CrmMenuGroup[] {
+/**
+ * Menu theo nhóm sau khi bỏ mục bị ẩn theo quyền (cùng luật với Web); nhóm không còn mục nào bị bỏ.
+ * OGS-381: truyền `space` → chỉ space Clients có menu CRM (cùng luật thanh tab Web — space-frame-model.ts): space FIN và space loại CRM khác
+ * Clients trả [] (không có tab Khách hàng / CRM — khách hàng xem ở Khách hàng Studio của space Clients).
+ * Lưu ý (29/12): hiện chưa có route nào gọi hàm này — app lấy menu qua GET /me (v63Menu + bottomTabs; link Khách hàng tính bằng
+ * spaceEntryHref / spacesFor, đã chỉ mở space Clients). Luật ở đây để API menu CRM sau này dùng đúng khung.
+ */
+export function crmMenu(
+  permissions: readonly SalesPermission[] | null,
+  space?: { type?: string | null; key?: string | null } | null,
+): CrmMenuGroup[] {
+  if (space !== undefined && spaceFrameOf(space) !== "clients") return [];
   const hidden = new Set(hiddenSalesTabs(permissions));
   const visible = CRM_MENU_ITEMS.filter((item) => !hidden.has(item.webPath));
   return CRM_MENU_GROUPS.map((g) => ({ key: g.key, label: g.label, items: visible.filter((i) => i.group === g.key) })).filter(

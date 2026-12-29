@@ -59,6 +59,11 @@ export interface AppShellProps {
   v63Tabs?: V63TabLink[] | null;
   /** Space người xem có (thứ tự danh sách space) — biết trang space thuộc 01 hay 02, liệt kê ở menu người dùng. */
   spaces: ShellSpace[];
+  /**
+   * OGS-381: space để nhận ra khung trang (mục sáng, banner, thanh trên) — `spaces` + space FIN khi người xem không là thành viên
+   * (frameSpacesOf). Không có → dùng `spaces`.
+   */
+  frameSpaces?: ShellSpace[];
   user: { name: string; avatarUrl: string | null; roleText: string };
   /** Vai trò V6.3 (null = người dùng cũ) — mục thêm của menu Account (OGS-214). */
   v63Role: V63Role | null;
@@ -197,7 +202,8 @@ export function AppSidebar({
   onToggleCollapsed,
   ...shell
 }: AppShellProps & SidebarExtra & { search: string }) {
-  const { navItems, v63Tabs, spaces, chatUnread } = shell;
+  const { navItems, v63Tabs, chatUnread } = shell;
+  const spaces = shell.frameSpaces ?? shell.spaces;
   const t = useTranslations("components.sidebar");
   const pathname = usePathname();
   const branding = useBranding();

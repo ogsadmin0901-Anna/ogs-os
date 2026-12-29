@@ -66,7 +66,7 @@ function DrawerTitle({ entry }: { entry: MyWorkEntry }) {
 /** OGS-242: Task (không giao Agent AI) → màn việc gọn; Story / Bug / Epic → trang việc trong không gian. Subtask → việc cha. */
 function openHrefOf(entry: MyWorkEntry): string {
   const typeName = entry.kind === "item" ? (entry.type?.name ?? null) : undefined;
-  return workItemOpenHref({ spaceId: entry.space.id, workItemId: entry.workItemId, typeName });
+  return workItemOpenHref({ spaceId: entry.space.id, workItemId: entry.workItemId, typeName, spaceKey: entry.space.key });
 }
 
 function calendarHref(entry: MyWorkEntry): string {
@@ -87,7 +87,7 @@ function Fields({ entry, detail, today, onDueSaved }: { entry: MyWorkEntry; deta
       <FieldRow label={entry.kind === "subtask" ? t("viecCha") : t("epic")}>
         {parent ? (
           <Link
-            href={entry.kind === "subtask" ? workItemOpenHref({ spaceId: entry.space.id, workItemId: parent.id }) : `/spaces/${entry.space.id}/work-items/${parent.id}`}
+            href={entry.kind === "subtask" ? workItemOpenHref({ spaceId: entry.space.id, workItemId: parent.id, spaceKey: entry.space.key }) : `/spaces/${entry.space.id}/work-items/${parent.id}`}
             className="block truncate rounded text-[13px] text-slate-700 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
             {parent.key && <span className="mr-1 font-mono text-[11px] text-slate-500">{parent.key}</span>}
