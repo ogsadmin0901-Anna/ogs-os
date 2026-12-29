@@ -107,7 +107,7 @@ test("AC9: trang có tab ẩn theo vai chặn ở máy chủ (forbidden) khi m�
   const read = (p: string) => readFileSync(new URL(`../../app/(dashboard)/${p}`, import.meta.url), "utf8");
   assert.match(read("attendance/page.tsx"), /if \(!attendanceTabAllowed\(tab, role\)\) forbidden\(\);/);
   assert.match(read("feedback/page.tsx"), /if \(!feedbackTabAllowed\(tab, role, systemAdmin\)\) forbidden\(\);/);
-  assert.match(read("team/page.tsx"), /if \(!canOpenMyTeam\(await v63RoleOf\(session\.user\.id\)\)\) forbidden\(\);/);
+  assert.match(read("team/page.tsx"), /if \(!canOpenMyTeam\(await v63RolesOf\(session\.user\.id\)\)\) forbidden\(\);/);
 });
 
 test("AC10: chữ mới có ở cả vi.json và en.json", () => {
@@ -158,5 +158,5 @@ test("OGS-224 AC2: chỉ Manager mở /team và gọi được API team (vai kh�
   for (const role of V63_ROLES) assert.equal(canOpenMyTeam(role), role === "mgr", role);
   assert.equal(canOpenMyTeam(null), false);
   const api = readFileSync(new URL("../../app/api/team/route.ts", import.meta.url), "utf8");
-  assert.match(api, /if \(!canOpenMyTeam\(await v63RoleOf\(session\.user\.id\)\)\) return NextResponse\.json\(\{ error: "Forbidden" \}, \{ status: 403/);
+  assert.match(api, /if \(!canOpenMyTeam\(await v63RolesOf\(session\.user\.id\)\)\) return NextResponse\.json\(\{ error: "Forbidden" \}, \{ status: 403/);
 });

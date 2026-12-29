@@ -22,7 +22,7 @@ const access: AppNavAccess = {
   hrView: false,
 };
 const label = (key: string, v63: boolean) => `${v63 ? "v63" : "old"}:${key}`;
-const input = (over: Partial<ShellNavInput>): ShellNavInput => ({ v63Role: null, has: () => false, legacyAccess: access, spaces, label, ...over });
+const input = (over: Partial<ShellNavInput>): ShellNavInput => ({ v63Roles: [], has: () => false, legacyAccess: access, spaces, label, ...over });
 
 test("AC7: không có v63_role → menu cũ y như trước (visibleAppNav + link space đầu tiên), thanh dưới cũ", () => {
   const nav = buildShellNav(input({}));
@@ -41,7 +41,7 @@ test("AC7: không có v63_role → menu cũ y như trước (visibleAppNav + lin
 
 test("có v63_role → menu V6.3 (nhãn V6.3, nhóm, dòng tổng quan), Clients mở space CRM đầu tiên, thanh dưới 5 mục của vai trò", () => {
   const keys = new Set<PermissionKey>(V63_ROLE_GRANTS.v63_mgr);
-  const nav = buildShellNav(input({ v63Role: "mgr", has: (p) => keys.has(p) }));
+  const nav = buildShellNav(input({ v63Roles: ["mgr"], has: (p) => keys.has(p) }));
   assert.equal(nav.v63Role, "mgr");
   assert.equal(nav.navItems[0].key, "home");
   assert.equal(nav.navItems[0].overview, true);

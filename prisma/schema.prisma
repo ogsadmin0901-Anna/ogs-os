@@ -2390,8 +2390,12 @@ model User {
   /// CHECK mới ở prisma/sql/manual/2026-12-23-ogs226-1-vai-gop.sql) + salesops = Sales & Operation (OGS-226 v2 — …-1b-vai-salesops.sql;
   /// OGS-272 bỏ vai này: không chọn được nữa, mã cũ code tính như mgr — SQL đổi vai prisma/sql/manual/2026-12-26-ogs272-1-doi-vai.sql).
   /// null = người dùng cũ: menu + quyền như trước.
-  /// Chỉ đổi qua setV63Role (src/lib/rbac/v63-admin.ts) — đồng bộ đúng 1 vai trò v63_* trong user_role_assignment + ghi audit_log.
+  /// Chỉ đổi qua setV63Roles / setV63Role (src/lib/rbac/v63-admin.ts) — đồng bộ role v63_* trong user_role_assignment + ghi audit_log.
+  /// OGS-329: = vai CHÍNH (phần tử đầu của v63Roles) khi tài khoản giữ nhiều vai.
   v63Role                     String?                @map("v63_role") @db.VarChar(10)
+  /// Mọi vai V6.3 đang giữ (OGS-329, Anna chốt 29/12): quyền = hợp quyền mọi vai. [] = chưa có vai V6.3 (người dùng cũ). Phần tử đầu = v63Role.
+  /// Đọc qua v63RolesOfUser (src/lib/rbac/v63-model.ts). Điền dữ liệu cũ + CHECK: prisma/sql/2026-12-29-ogs329-v63-roles-list.sql.
+  v63Roles                    String[]               @default([]) @map("v63_roles") @db.VarChar(10)
   /// Team V6.3 (bảng teams). Đổi qua setTeam (ghi audit_log).
   teamId                      String?                @map("team_id") @db.VarChar(30)
   team                        Team?                  @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)

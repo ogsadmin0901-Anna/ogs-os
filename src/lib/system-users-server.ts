@@ -60,7 +60,7 @@ type Viewer = Pick<AuthzSession, "user">;
 async function isCeoOrAdmin(viewer: Viewer): Promise<boolean> {
   if (viewer.user.role === "ADMIN") return true;
   const grants = await getUserGrants(viewer.user.id);
-  return isFeedbackAdminRole({ systemRole: viewer.user.role, ceo: v63HasRole(grants.v63Role, "ceo") });
+  return isFeedbackAdminRole({ systemRole: viewer.user.role, ceo: v63HasRole(grants.v63Roles, "ceo") });
 }
 
 /**

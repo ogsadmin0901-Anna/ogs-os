@@ -24,7 +24,8 @@ export default async function CreateClientPage({ params }: { params: Params }) {
   ]);
   const viewer = await loadClientsViewer(session);
   if (viewer.kind === "none") forbidden();
-  const role = tRole(viewer.roleKey);
+  // OGS-329: tài khoản nhiều vai hiện mọi vai, cách nhau bằng dấu phẩy.
+  const role = viewer.roleKeys.map((k) => tRole(k)).join(", ");
 
   const header = (
     <>

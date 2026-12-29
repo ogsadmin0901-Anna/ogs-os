@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { requireAuth } from "@/lib/require-auth";
 import { canAccessSpace, isId } from "@/lib/authz";
 import { findFeedbackSpace } from "@/lib/feedback-space";
-import { v63RoleOf } from "@/lib/rbac/forbidden";
+import { v63RolesOf } from "@/lib/rbac/forbidden";
 import { OsTabs } from "@/components/os/os-ui";
 import { UnderConstruction } from "@/components/os/under-construction";
 import { FeedbackSendTab } from "@/components/feedback/feedback-send-tab";
@@ -28,7 +28,7 @@ export default async function FeedbackPage({ searchParams }: { searchParams: Sea
   const rawSelected = Array.isArray(params.selected) ? params.selected[0] : params.selected;
   const selected = isId(rawSelected) ? rawSelected : null;
 
-  const [role, t] = await Promise.all([v63RoleOf(session.user.id), getTranslations("app.dashboard.feedback.page")]);
+  const [role, t] = await Promise.all([v63RolesOf(session.user.id), getTranslations("app.dashboard.feedback.page")]);
   const systemAdmin = session.user.role === "ADMIN";
   const boxAdmin = feedbackTabAllowed("inbox", role, systemAdmin);
 

@@ -55,7 +55,8 @@ import { cn } from "@/lib/utils";
 
 export interface AccountMenuData {
   user: { name: string; avatarUrl: string | null; roleText: string };
-  v63Role: V63Role | null;
+  /** Mọi vai V6.3 đang giữ ([] = người dùng cũ) — OGS-329: mục thêm của mọi vai. */
+  v63Roles: readonly V63Role[];
   /** Trang cũ (menu theo profile + quyền). */
   userMenu: ResolvedMenuSection[];
   spaces: ShellSpace[];
@@ -88,7 +89,7 @@ export function AccountMenuPanel({ data, close, header }: { data: AccountMenuDat
   const t = useTranslations("components.accountMenu");
   const [section, setSection] = useState<Section | null>(null);
   const toggle = (s: Section) => setSection((cur) => (cur === s ? null : s));
-  const items = accountMenuItems(data.v63Role);
+  const items = accountMenuItems(data.v63Roles);
   const hasOther = data.userMenu.length > 0 || data.spaces.length > 0;
 
   const row = (key: AccountItemKey) => {

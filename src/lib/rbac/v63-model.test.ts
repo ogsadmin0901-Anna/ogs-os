@@ -31,7 +31,7 @@ test("tên team + khoá quyền riêng", () => {
 
 test("AC9: hàm đổi vai trò / team / quyền riêng / team đều ghi audit_log kèm before / after và người làm", () => {
   const src = readFileSync(join(process.cwd(), "src/lib/rbac/v63-admin.ts"), "utf8");
-  for (const fn of ["setV63Role", "setTeam", "grantPermission", "revokePermission", "createTeam", "archiveTeam"]) {
+  for (const fn of ["setV63Roles", "setTeam", "grantPermission", "revokePermission", "createTeam", "archiveTeam"]) {
     const body = src.slice(src.indexOf(`export async function ${fn}(`));
     const end = body.indexOf("\nexport async function ", 10);
     const text = end > 0 ? body.slice(0, end) : body;

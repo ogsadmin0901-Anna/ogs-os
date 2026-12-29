@@ -6,7 +6,7 @@ import type { AuthSession } from "@/lib/require-auth";
 import { vnToday, type Ymd } from "@/lib/calendar-time";
 import { getUserGrants } from "@/lib/rbac/can";
 import { hasPermission } from "@/lib/rbac/permission-model";
-import { parseV63Role } from "@/lib/rbac/v63-model";
+import { parseV63Roles } from "@/lib/rbac/v63-model";
 import { loadMyWork } from "@/lib/my-work";
 import { customerHref, workItemHref } from "@/lib/search/global-search-model";
 import { hubViewerOf } from "@/lib/company-hub/hub-access";
@@ -62,7 +62,7 @@ export async function canOpenHome(session: AuthSession): Promise<boolean> {
   return canOpenManagerStaffHome({
     isAdmin: grants.isAdmin,
     isSystem: grants.isSystem || session.user.role === "SYSTEM",
-    v63Role: parseV63Role(grants.v63Role),
+    v63Role: parseV63Roles(grants.v63Roles ?? []),
     scope: session.user.workScope,
   });
 }

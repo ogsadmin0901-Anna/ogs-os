@@ -159,11 +159,12 @@ export default async function DashboardLayout({
       name: dbUser.name || session.user.name || "",
       avatarUrl: dbUser.avatarUrl,
       // OGS-166: người có vai trò V6.3 hiện tên vai trò V6.3 (CEO, Commercial Manager…) thay loại tài khoản cũ.
-      roleText: shellNav.v63Role ? tV63(`role.${shellNav.v63Role}`) : roleBadgeText(dbUser.role),
+      // OGS-329: tài khoản nhiều vai hiện mọi vai, cách nhau bằng dấu phẩy.
+      roleText: shellNav.v63Roles.length ? shellNav.v63Roles.map((r) => tV63(`role.${r}`)).join(", ") : roleBadgeText(dbUser.role),
     },
     v63Tabs: shellNav.v63Tabs,
     // OGS-214: mục thêm theo vai của menu Account (CEO / Commercial Manager / People).
-    v63Role: shellNav.v63Role,
+    v63Roles: shellNav.v63Roles,
     userMenu,
     canCreateSpace: permKeys.has("spaces.create"),
     chatUnread: unreadCounts as Record<string, number>,

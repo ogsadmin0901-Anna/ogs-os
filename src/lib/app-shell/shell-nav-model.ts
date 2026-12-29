@@ -5,7 +5,7 @@ import { v63BottomTabs, v63Menu, type V63NavKey, type V63TabLink } from "@/lib/a
 import { mobileTabs } from "@/lib/app-shell/shell-ux-model";
 
 // Dựng menu của khung app ở MÁY CHỦ (OGS-166) — 1 chỗ cho layout (sidebar, thanh dưới, tab Home) và GET /me (web + app).
-// Có v63_role → menu V6.3 (v63-nav-model.ts); không có → model cũ (app-nav-model.ts), giữ nguyên như trước (AC7). THUẦN — test:
+// Có vai V6.3 (OGS-329: 1 hay nhiều vai — menu gộp) → menu V6.3 (v63-nav-model.ts); không có → model cũ (app-nav-model.ts), giữ nguyên như trước (AC7). THUẦN — test:
 // shell-nav-model.test.ts.
 
 export type ShellNavKey = AppNavKey | V63NavKey;
@@ -31,7 +31,8 @@ export interface ShellTabLink {
 }
 
 export interface ShellNavInput {
-  v63Role: V63Role | null;
+  /** OGS-329: mọi vai V6.3 đang giữ (vai chính đứng đầu); [] = người dùng cũ (menu cũ). */
+  v63Roles: readonly V63Role[];
   /** Quyền thực tế (role cũ + role v63 + quyền riêng; Admin có mọi khoá thường). */
   has: (perm: PermissionKey) => boolean;
   /** OGS-267: được xem Goals (canViewGoalsUser) — mục Mục tiêu của menu V6.3. Không truyền = không. */
@@ -48,14 +49,19 @@ export interface ShellNavInput {
 }
 
 export interface ShellNav {
+  /** Vai chính (phần tử đầu của v63Roles); null = người dùng cũ. */
   v63Role: V63Role | null;
+  /** OGS-329: mọi vai đang giữ — menu / thanh dưới / menu Account là gộp của các vai này. */
+  v63Roles: V63Role[];
   navItems: ShellNavItem[];
   /** Thanh dưới V6.3 (null = người dùng cũ: thanh dưới cũ tính ở trình duyệt theo navItems). */
   v63Tabs: V63TabLink[] | null;
 }
 
 export function buildShellNav(input: ShellNavInput): ShellNav {
-  const { v63Role, has, spaces, label } = input;
+  const { has, spaces, label } = input;
+  const v63Roles = [...input.v63Roles];
+  const v63Role = v63Roles[0] ?? null;
   if (!v63Role) {
     const navItems = visibleAppNav(input.legacyAccess).map((i) => ({
       key: i.key,
@@ -64,10 +70,10 @@ export function buildShellNav(input: ShellNavInput): ShellNav {
       // 01 mở thẳng space CRM đầu tiên người xem có; 02 (OGS-149) mở thẳng khi chỉ có 1 space có dự án, ≥ 2 → trang chọn space.
       href: i.key === "crm" || i.key === "projects" ? spaceEntryHref(i.key, spaces) : i.href,
     }));
-    return { v63Role: null, navItems, v63Tabs: null };
+    return { v63Role: null, v63Roles: [], navItems, v63Tabs: null };
   }
   const clients = spaceEntryHref("crm", spaces);
-  const navItems = v63Menu(v63Role, has, { clients }, {
+  const navItems = v63Menu(v63Roles, has, { clients }, {
     goalsViewer: input.goalsViewer === true,
     productsViewer: input.productsViewer === true,
     ceoRadarViewer: input.ceoRadarViewer === true,
@@ -80,8 +86,8 @@ export function buildShellNav(input: ShellNavInput): ShellNav {
     ...(i.action && { action: i.action }),
     overview: i.overview,
   }));
-  const v63Tabs = v63BottomTabs(v63Role, has, { projects: spaceEntryHref("projects", spaces), clients });
-  return { v63Role, navItems, v63Tabs };
+  const v63Tabs = v63BottomTabs(v63Roles, has, { projects: spaceEntryHref("projects", spaces), clients });
+  return { v63Role, v63Roles, navItems, v63Tabs };
 }
 
 /** Thanh dưới để trả qua GET /me: V6.3 → đúng 5 mục của vai trò; người dùng cũ → 5 mục cũ (mobileTabs). */

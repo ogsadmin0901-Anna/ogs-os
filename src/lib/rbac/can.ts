@@ -2,11 +2,12 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import { effectiveKeys, hasPermission, mergePermissionKeys, permissionKeysOf, type UserGrants } from "@/lib/rbac/permission-model";
-import { v63CurrentRole, v63RetiredRoleKeyTarget } from "@/lib/rbac/v63-model";
+import { v63CurrentRole, v63RetiredRoleKeyTarget, v63RolesOfUser } from "@/lib/rbac/v63-model";
 
 /**
  * Quyền của 1 user (server-only): cờ admin + key quyền của mọi role được gán (role cũ + role v63_*) + quyền riêng còn hiệu lực
- * (user_permissions, OGS-166). Cache theo request (React cache) để tránh query N lần.
+ * (user_permissions, OGS-166). Cache theo request (React cache) để tránh query N lần — đổi vai có hiệu lực từ request kế tiếp.
+ * OGS-329: HÀM GỘP QUYỀN — tài khoản nhiều vai V6.3 có 1 role v63_* cho mỗi vai → keys = hợp quyền mọi vai; v63Roles = mọi vai đang giữ.
  * ADMIN (enum User.role === "ADMIN" HOẶC role isAdmin) có mọi quyền THƯỜNG; quyền "chỉ gán" (EXPLICIT_ONLY_PERMISSIONS — lương,
  * OGS-68) admin không tự có (luật ở permission-model.ts).
  */
@@ -17,6 +18,7 @@ export const getUserGrants = cache(async (userId: string): Promise<UserGrants> =
       role: true,
       salaryAccess: true,
       v63Role: true,
+      v63Roles: true,
       userPermissions: { where: { revokedAt: null }, select: { permission: true } },
       roleAssignments: {
         select: {
@@ -31,7 +33,7 @@ export const getUserGrants = cache(async (userId: string): Promise<UserGrants> =
       },
     },
   });
-  if (!user) return { isAdmin: false, isSystem: false, keys: new Set(), v63Role: null };
+  if (!user) return { isAdmin: false, isSystem: false, keys: new Set(), v63Role: null, v63Roles: [] };
   const isSystem = user.role === "SYSTEM";
   const roleKeys = user.roleAssignments.flatMap((a) => a.role.rolePermissions.map((rp) => rp.permission.key));
   // OGS-272: còn gán role của vai đã bỏ (v63_salesops — chưa chạy SQL đổi vai) → cộng thêm quyền THẬT của role thay thế (v63_mgr) để
@@ -52,6 +54,8 @@ export const getUserGrants = cache(async (userId: string): Promise<UserGrants> =
     // Bot không bao giờ theo menu V6.3 (spec mục 9) — kể cả khi cột bị ghi tay.
     // OGS-272: mã vai đã bỏ (salesops) đọc thành vai thay thế (mgr).
     v63Role: isSystem ? null : v63CurrentRole(user.v63Role),
+    // OGS-329: hàm gộp dùng chung — danh sách mọi vai đang giữ (vai chính đứng đầu). Bot không có vai.
+    v63Roles: isSystem ? [] : v63RolesOfUser(user),
   };
 });
 

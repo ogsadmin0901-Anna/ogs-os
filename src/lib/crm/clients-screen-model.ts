@@ -10,7 +10,7 @@
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { CLIENT_STATUSES, canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
-import type { V63Role } from "@/lib/rbac/v63-model";
+import { parseV63Roles, type V63Role, type V63RoleInput } from "@/lib/rbac/v63-model";
 import { parseGrowthSourceParam, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { isWorkStatus, type WorkStatus } from "@/lib/work-item-status";
 
@@ -47,8 +47,10 @@ export interface ClientsViewer {
   kind: ClientsViewerKind;
   /** Vào được màn không (Nhân sự / không nhóm → false: trang 403, API 403). */
   canEnter: boolean;
-  /** Khoá vai hiển thị (common.v63Nav.role.<khoá>). */
+  /** Khoá vai hiển thị (common.v63Nav.role.<khoá>) — vai chính. */
   roleKey: V63Role;
+  /** OGS-329: mọi vai hiển thị (vai chính đứng đầu) — trang hiện cách nhau bằng dấu phẩy. */
+  roleKeys: V63Role[];
   /** Mọi khách (CEO, Tài chính) hay khách team mình + khách mình phụ trách (Quản lý, Staff). */
   seesAllClients: boolean;
   /** = can.createClient (giữ tên cũ cho chỗ gọi cũ). */
@@ -74,7 +76,10 @@ const NO_ACTIONS: ClientsActions = {
   applyTemplate: false,
 };
 
-/** Nhóm vai theo phạm vi xem (OGS-174). Tài chính kiêm vai khác vẫn tính là Tài chính (chỉ đọc hồ sơ khách — isCustomerReadOnly). */
+/**
+ * Nhóm vai CHÍNH theo phạm vi xem (OGS-174) — quyết phạm vi khách (Tài chính mọi khách) và dòng tiền. Tài chính kiêm vai khác vẫn tính là
+ * Tài chính ở đây; thao tác được làm và khối việc thì tính GỘP mọi nhóm (OGS-329 — clientsViewerOf).
+ */
 export function clientsViewerKind(scope: WorkViewScope): ClientsViewerKind {
   if (scope.kind === "all") return "ceo";
   if (scope.groups.includes("finance")) return "finance";
@@ -91,11 +96,25 @@ export function clientsWorkAreas(kind: ClientsViewerKind): readonly WorkAreaValu
   return [];
 }
 
-/** Hàm quyền chung của Client Studio: vào được không, phạm vi khách, thao tác được làm, khối việc được thấy. */
-export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; canSeeMoney: boolean; v63Role: V63Role | null }): ClientsViewer {
+/** OGS-329: khối việc gộp của mọi nhóm vai (Tài chính kiêm Quản lý → khối FIN + Client). CEO → null (mọi khối). */
+function scopeWorkAreas(scope: WorkViewScope): readonly WorkAreaValue[] | null {
+  if (scope.kind === "all") return null;
+  const out: WorkAreaValue[] = [];
+  if (scope.groups.includes("finance")) out.push("FINANCE");
+  if (scope.groups.includes("manager") || scope.groups.includes("staff")) out.push("CLIENTS");
+  return out;
+}
+
+/**
+ * Hàm quyền chung của Client Studio: vào được không, phạm vi khách, thao tác được làm, khối việc được thấy. OGS-329: gộp quyền mọi nhóm vai
+ * — có nhóm Quản lý kinh doanh (kể cả kiêm Tài chính) thì tạo / sửa / áp mẫu; có Quản lý / Staff thì thêm link / tạo việc. Chỉ Tài chính
+ * vẫn chỉ xem (OGS-174).
+ */
+export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; canSeeMoney: boolean; v63Role: V63RoleInput }): ClientsViewer {
   const kind = clientsViewerKind(input.scope);
   const manage = kind !== "none" && canCreateClient(input.scope, input.isBot);
-  const writer = !input.isBot && (kind === "ceo" || kind === "manager" || kind === "staff");
+  const commercial = input.scope.kind === "all" || input.scope.groups.includes("manager") || input.scope.groups.includes("staff");
+  const writer = !input.isBot && kind !== "none" && commercial;
   const can: ClientsActions =
     kind === "none"
       ? NO_ACTIONS
@@ -108,16 +127,19 @@ export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; c
           createTask: writer,
           applyTemplate: manage,
         };
+  const roles = parseV63Roles(input.v63Role);
+  const roleKeys: V63Role[] = roles.length ? roles : [kind === "none" ? "ppl" : KIND_ROLE[kind]];
   return {
     kind,
     canEnter: kind !== "none",
-    roleKey: input.v63Role ?? (kind === "none" ? "ppl" : KIND_ROLE[kind]),
+    roleKey: roleKeys[0],
+    roleKeys,
     seesAllClients: kind === "ceo" || kind === "finance",
     canCreate: can.createClient,
     canManage: can.editClient,
     canSeeMoney: kind !== "none" && input.canSeeMoney,
     can,
-    workAreas: clientsWorkAreas(kind),
+    workAreas: kind === "none" ? [] : scopeWorkAreas(input.scope),
   };
 }
 

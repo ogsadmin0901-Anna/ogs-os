@@ -1325,6 +1325,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // khoá vaiTroKhongHopLe.
   vaiTroMoiGanOCot: "Vai trò CEO, Quản lý kinh doanh, Nhân viên kinh doanh, Tài chính, Nhân sự, Tài chính & Nhân sự gán ở ô Vai trò của người dùng, không gán ở đây",
   botKhongGanVaiTroMoi: "Tài khoản hệ thống (bot) không gán vai trò",
+  // OGS-329: ô Vai trò chọn nhiều — bỏ hết vai thì không lưu (V63_MSG.rolesRequired).
+  chonItNhatMotVai: "Chọn ít nhất 1 vai",
   // OGS-226: role v63_* chưa có trong DB (vai gộp — file SQL chạy tay chưa chạy).
   vaiTroChuaTaoTrenHeThong: "Vai trò này chưa được tạo trên hệ thống — nhờ quản trị chạy file SQL tạo vai rồi thử lại",
   khongTimThayTeamHoac: "Không tìm thấy team hoặc team đã lưu trữ",

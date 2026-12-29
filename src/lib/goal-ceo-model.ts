@@ -1,4 +1,4 @@
-import { v63HasRole } from "@/lib/rbac/v63-model";
+import { v63HasRole, type V63RoleInput } from "@/lib/rbac/v63-model";
 
 // OGS-267 (Anna 25/12: "remove ngay") — luật THUẦN "được xem Goals": dữ liệu mục tiêu công ty (goal, KR, file, bình luận, goal trên Lộ trình /
 // Timeline / ô chọn goal của epic) CHỈ CEO. Theo mẫu khoá "chỉ CEO" của OGS-257 (data-hub-ceo-model.ts). Test: goal-ceo-model.test.ts.
@@ -20,7 +20,8 @@ export interface GoalsViewerCandidate {
   /** Tài khoản có token agent (bot AI). */
   hasAgentToken: boolean;
   /** Cột User.v63_role. */
-  v63Role: string | null | undefined;
+  /** OGS-329: 1 mã hoặc danh sách mọi vai đang giữ (UserGrants.v63Roles). */
+  v63Role: V63RoleInput;
   /** Key các role được gán (role cũ + role v63_*). */
   roleKeys: readonly string[];
 }

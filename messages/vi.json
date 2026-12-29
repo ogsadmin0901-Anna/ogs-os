@@ -12518,6 +12518,9 @@
         "v63RoleReadonly": "Chỉ CEO hoặc Quản trị được đổi vai trò",
         "v63RoleBot": "Tài khoản hệ thống không gán vai trò",
         "v63RoleUpdated": "Đã đổi vai trò của {name} thành {role} — người đó tải lại trang để thấy menu mới",
+        "v63RolesHint": "Chọn được nhiều vai — quyền là gộp quyền của mọi vai đã chọn. Vai chọn đầu tiên là vai chính.",
+        "v63RolePrimary": "Vai chính",
+        "v63RolesRequired": "Chọn ít nhất 1 vai",
         "v63RoleFailed": "Không đổi được vai trò",
         "resetPassword": "Đặt lại mật khẩu"
       },
@@ -16795,6 +16798,7 @@
     "chonHanChoTaskFollow": "Chọn hạn cho việc theo dõi",
     "chonItNhatKhach": "Chọn ít nhất 1 khách",
     "chonItNhatViec": "Chọn ít nhất 1 việc",
+    "chonItNhatMotVai": "Chọn ít nhất 1 vai",
     "chonItNhatViecDe": "Chọn ít nhất 1 việc để tạo",
     "chonItNhatCotDeXuat": "Chọn ít nhất 1 cột để xuất",
     "chonItNhatTrangThaiKhachDeXuat": "Chọn ít nhất 1 trạng thái khách để xuất",

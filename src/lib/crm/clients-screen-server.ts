@@ -7,7 +7,6 @@ import { CLIENT_STATUS_MSG, canCreateClient } from "@/lib/crm/client-status-mode
 import type { AuthSession } from "@/lib/require-auth";
 import { getUserGrants } from "@/lib/rbac/can";
 import { hasPermission } from "@/lib/rbac/permission-model";
-import { parseV63Role } from "@/lib/rbac/v63-model";
 import { SPACE_FORBIDDEN } from "@/lib/space-decision";
 import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { EPIC_TYPE_NAME } from "@/lib/epic-type";
@@ -38,7 +37,7 @@ export async function loadClientsViewer(session: AuthSession): Promise<ClientsVi
     scope: session.user.workScope,
     isBot: session.user.role === "SYSTEM",
     canSeeMoney: hasPermission(grants, MONEY_COLLECTED_PERMISSION),
-    v63Role: parseV63Role(grants.v63Role),
+    v63Role: grants.v63Roles ?? [],
   });
 }
 

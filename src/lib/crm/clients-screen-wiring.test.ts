@@ -74,7 +74,7 @@ test("OGS-356 API /api/v1/clients/*: vai không vào được màn (Nhân sự) 
 test("màn Áp mẫu việc: Nhân sự 403, Tài chính → tab Công việc, vai không áp được mẫu → khung cảnh báo", () => {
   const src = read("src/app/(dashboard)/spaces/[spaceId]/customers/apply-template/page.tsx");
   assert.match(src, /if \(!viewer\.canEnter\) forbidden\(\);/);
-  assert.match(src, /if \(viewer\.kind === "finance"\) redirect\(commerceTabHref\(spaceId, source\)\);/);
+  assert.match(src, /if \(viewer\.kind === "finance" && !viewer\.can\.applyTemplate\) redirect\(commerceTabHref\(spaceId, source\)\);/);
   assert.match(src, /if \(!viewer\.can\.applyTemplate\) \{/);
 });
 

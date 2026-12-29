@@ -3,7 +3,7 @@ import { Clock } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { HrNav } from "@/components/hr/hr-ui";
 import { loadHrNavAccess, requireHrDirectoryPage } from "@/lib/hr/access";
-import { v63RoleOf } from "@/lib/rbac/forbidden";
+import { v63RolesOf } from "@/lib/rbac/forbidden";
 import { attendanceTabAllowed } from "@/lib/app-shell/v63-frame-model";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
 
@@ -13,7 +13,7 @@ import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
 export default async function HrAttendancePage() {
   const t = await getTranslations("app.dashboard.hr.attendance.page");
   const { session, viewer } = await requireHrDirectoryPage();
-  const [nav, role] = await Promise.all([loadHrNavAccess(session, viewer), v63RoleOf(session.user.id)]);
+  const [nav, role] = await Promise.all([loadHrNavAccess(session, viewer), v63RolesOf(session.user.id)]);
   const canReport = attendanceTabAllowed("report", role);
   const canSettings = attendanceTabAllowed("settings", role);
   return (

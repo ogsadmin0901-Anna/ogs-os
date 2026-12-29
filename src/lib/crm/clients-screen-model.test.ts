@@ -43,7 +43,9 @@ const limited = (...groups: ViewGroup[]): WorkViewScope => ({ kind: "limited", u
 const viewer = (scope: WorkViewScope, canSeeMoney = false) => clientsViewerOf({ scope, isBot: false, canSeeMoney, v63Role: null });
 
 const ceo = viewer({ kind: "all" }, true);
-const finance = viewer(limited("finance", "manager"), true);
+const finance = viewer(limited("finance"), true);
+// OGS-329: tài khoản giữ nhiều vai (Tài chính & Nhân sự + Quản lý kinh doanh) — quyền gộp.
+const finMgr = viewer(limited("finance", "people", "manager"), true);
 const manager = viewer(limited("manager"));
 const staff = viewer(limited("staff"));
 const people = viewer(limited("people"));
@@ -82,11 +84,31 @@ test("Staff: không tạo / sửa khách, không đầu mối, Kanban chỉ xem,
   assert.deepEqual(staff.workAreas, ["CLIENTS"]);
 });
 
-test("Tài chính (kể cả kiêm Quản lý): mọi khách, đủ tiền, chỉ xem; tab Công việc chỉ khối FIN", () => {
+test("Tài chính (chỉ vai Tài chính): mọi khách, đủ tiền, chỉ xem; tab Công việc chỉ khối FIN", () => {
   assert.equal(finance.kind, "finance");
   assert.ok(finance.canEnter && finance.seesAllClients && finance.canSeeMoney);
   assert.ok(Object.values(finance.can).every((v) => v === false));
   assert.deepEqual(finance.workAreas, ["FINANCE"]);
+  // Tài chính & Nhân sự (không kiêm vai kinh doanh) vẫn chỉ xem (OGS-174).
+  assert.ok(Object.values(viewer(limited("finance", "people"), true).can).every((v) => v === false));
+});
+
+test("OGS-329 AC2: Tài chính & Nhân sự + Quản lý kinh doanh — gộp quyền: mọi khách, đủ tiền, sửa / tạo / áp mẫu, khối FIN + Client", () => {
+  assert.equal(finMgr.kind, "finance");
+  assert.ok(finMgr.canEnter && finMgr.seesAllClients && finMgr.canSeeMoney);
+  assert.ok(Object.values(finMgr.can).every((v) => v === true), JSON.stringify(finMgr.can));
+  assert.equal(finMgr.canManage, true);
+  assert.deepEqual(finMgr.workAreas, ["FINANCE", "CLIENTS"]);
+  assert.equal(clientsMainAction("list", finMgr, false), "createClient");
+  assert.equal(clientsMainAction("client", finMgr, true), "addContact");
+});
+
+test("OGS-329: vai hiển thị — mọi vai đang giữ, vai chính đứng đầu; người dùng cũ theo nhóm vai", () => {
+  const v = clientsViewerOf({ scope: limited("finance", "people", "manager"), isBot: false, canSeeMoney: true, v63Role: ["finppl", "mgr"] });
+  assert.deepEqual(v.roleKeys, ["finppl", "mgr"]);
+  assert.equal(v.roleKey, "finppl");
+  assert.deepEqual(manager.roleKeys, ["mgr"]);
+  assert.deepEqual(clientsViewerOf({ scope: limited("staff"), isBot: false, canSeeMoney: false, v63Role: "staff" }).roleKeys, ["staff"]);
 });
 
 test("Nhân sự / không nhóm: không vào được (403), không thao tác, không khối việc", () => {

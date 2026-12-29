@@ -181,17 +181,42 @@ export function v63ItemAllowed(
   return def.anyOf.length === 0 || def.anyOf.some(has);
 }
 
+/** Nhóm mục giữa (sau Công việc, trước nhóm chung cuối) của 1 vai — gồm mọi mục không phải tổng quan / chung. */
+function middleKeys(role: V63Role): V63NavKey[] {
+  const fixed = new Set<V63NavKey>([...COMMON_WORK, ...COMMON_TAIL]);
+  const overview = V63_OVERVIEW[role];
+  return V63_ROLE_MENU[role].flat().filter((k) => !fixed.has(k) && k !== overview);
+}
+
 /**
- * Menu của 1 vai trò, bỏ mục người xem thiếu quyền (vd quyền bị thu riêng). `hrefOverride` thay link (Clients → space CRM đầu tiên).
+ * Bố cục menu (các nhóm key) + tập key tổng quan. 1 vai → đúng bố cục cũ (AC6 — không đổi gì). OGS-329 nhiều vai → gộp: nhóm tổng quan
+ * (trang tổng quan của từng vai, theo thứ tự vai) · Công việc · các mục giữa của mọi vai (bỏ trùng, theo thứ tự vai) · nhóm chung.
+ */
+export function v63MenuLayout(roles: readonly V63Role[]): { groups: (readonly V63NavKey[])[]; overviews: ReadonlySet<V63NavKey> } {
+  if (roles.length === 0) return { groups: [], overviews: new Set() };
+  if (roles.length === 1) {
+    const overview = V63_OVERVIEW[roles[0]];
+    return { groups: [...V63_ROLE_MENU[roles[0]]], overviews: new Set(overview ? [overview] : []) };
+  }
+  const overviews = [...new Set(roles.map((r) => V63_OVERVIEW[r]).filter((k): k is V63NavKey => k !== null))];
+  const middle = [...new Set(roles.flatMap(middleKeys))];
+  const groups = [...(overviews.length ? [overviews] : []), COMMON_WORK, ...(middle.length ? [middle] : []), COMMON_TAIL];
+  return { groups, overviews: new Set(overviews) };
+}
+
+/**
+ * Menu của (các) vai trò, bỏ mục người xem thiếu quyền (vd quyền bị thu riêng). `hrefOverride` thay link (Clients → space CRM đầu tiên).
+ * OGS-329: nhận 1 vai hoặc danh sách vai (vai chính đứng đầu) — menu = mục của mọi vai (v63MenuLayout).
  */
 export function v63Menu(
-  role: V63Role,
+  role: V63Role | readonly V63Role[],
   has: (perm: PermissionKey) => boolean,
   hrefOverride: Partial<Record<V63NavKey, string>> = {},
   ctx: V63MenuContext = {},
 ): V63MenuItem[] {
   const out: V63MenuItem[] = [];
-  V63_ROLE_MENU[role].forEach((keys, group) => {
+  const layout = v63MenuLayout(typeof role === "string" ? [role] : role);
+  layout.groups.forEach((keys, group) => {
     for (const key of keys) {
       const def = V63_NAV[key];
       if (!v63ItemAllowed(def, has, ctx)) continue;
@@ -200,7 +225,7 @@ export function v63Menu(
         href: hrefOverride[key] ?? def.href,
         group,
         ...(def.action && { action: def.action }),
-        overview: key === V63_OVERVIEW[role],
+        overview: layout.overviews.has(key),
       });
     }
   });
@@ -240,9 +265,24 @@ export interface V63TabLink {
   href: string | null;
 }
 
+/** Thanh dưới tối đa 5 mục. */
+const MAX_BOTTOM_TABS = 5;
+
+/**
+ * Key thanh dưới của (các) vai. 1 vai → đúng danh sách cũ. OGS-329 nhiều vai → mục của vai chính, rồi thêm mục của vai khác (chèn trước
+ * Thông báo); `allowed` lọc quyền trước khi cắt còn tối đa 5 mục (Trang chủ + Thông báo luôn giữ).
+ */
+export function v63TabKeys(roles: readonly V63Role[], allowed: (key: V63TabKey) => boolean = () => true): V63TabKey[] {
+  if (roles.length === 0) return [];
+  if (roles.length === 1) return V63_ROLE_TABS[roles[0]].filter(allowed);
+  const merged = [...new Set(roles.flatMap((r) => V63_ROLE_TABS[r]))].filter((k) => k !== "notifications" && allowed(k));
+  const tail: V63TabKey[] = allowed("notifications") ? ["notifications"] : [];
+  return [...merged.slice(0, MAX_BOTTOM_TABS - tail.length), ...tail];
+}
+
 /** Mục thanh dưới + link (projects / clients theo space người xem có — layout truyền vào). Thiếu quyền → bỏ mục. */
 export function v63BottomTabs(
-  role: V63Role,
+  role: V63Role | readonly V63Role[],
   has: (perm: PermissionKey) => boolean,
   links: { projects: string; clients: string },
 ): V63TabLink[] {
@@ -254,9 +294,8 @@ export function v63BottomTabs(
     people: V63_HREF.people,
     notifications: V63_HREF.notifications,
   };
-  return V63_ROLE_TABS[role]
-    .filter((key) => TAB_PERMS[key].length === 0 || TAB_PERMS[key].some(has))
-    .map((key) => ({ key, href: href[key] }));
+  const allowed = (key: V63TabKey) => TAB_PERMS[key].length === 0 || TAB_PERMS[key].some(has);
+  return v63TabKeys(typeof role === "string" ? [role] : role, allowed).map((key) => ({ key, href: href[key] }));
 }
 
 // ---------- Mục đang mở ----------

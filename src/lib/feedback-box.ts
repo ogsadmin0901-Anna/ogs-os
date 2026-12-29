@@ -2,8 +2,8 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { canAccessSpace, readableWorkItemWhere, type AuthzSession } from "@/lib/authz";
-import { v63RoleOf } from "@/lib/rbac/forbidden";
-import { v63HasRole, v63RolesWith } from "@/lib/rbac/v63-model";
+import { v63RolesOf } from "@/lib/rbac/forbidden";
+import { v63HasRole, v63UserRoleWhere } from "@/lib/rbac/v63-model";
 import { findFeedbackInbox, FEEDBACK_SPACE_KEY } from "@/lib/feedback-space";
 import { createNotifications } from "@/lib/notify";
 import { htmlToText } from "@/lib/agent/markdown";
@@ -33,7 +33,7 @@ export const FEEDBACK_INBOX_DENIED = "Chỉ CEO hoặc Admin xem được Hộp 
 /** Người gọi là CEO/Admin (spec mục 8). */
 export async function isFeedbackAdmin(session: AuthzSession): Promise<boolean> {
   if (session.user.role === "ADMIN") return true;
-  return isFeedbackAdminRole({ systemRole: session.user.role, ceo: v63HasRole(await v63RoleOf(session.user.id), "ceo") });
+  return isFeedbackAdminRole({ systemRole: session.user.role, ceo: v63HasRole(await v63RolesOf(session.user.id), "ceo") });
 }
 
 /** Mọi CEO/Admin là người thật, chưa khoá (bot / tài khoản hệ thống không nhận thông báo). */
@@ -42,7 +42,8 @@ export async function feedbackAdminIds(): Promise<string[]> {
     where: {
       locked: false,
       agentTokens: { none: {} },
-      OR: [{ role: "ADMIN" }, { role: { not: "SYSTEM" }, v63Role: { in: v63RolesWith("ceo") } }],
+      // OGS-329: CEO ở vai chính hoặc trong danh sách nhiều vai.
+      OR: [{ role: "ADMIN" }, { role: { not: "SYSTEM" }, ...v63UserRoleWhere("ceo") }],
     },
     select: { id: true },
   });

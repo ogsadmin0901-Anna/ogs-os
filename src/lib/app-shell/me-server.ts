@@ -41,6 +41,8 @@ export interface MePayload {
   };
   /** Vai trò V6.3 (ceo | mgr | staff | fin | ppl); null = người dùng cũ (menu cũ). */
   role: V63Role | null;
+  /** OGS-329: mọi vai V6.3 đang giữ (phần tử đầu = role — vai chính); [] = người dùng cũ. Menu / quyền là gộp mọi vai. */
+  roles: V63Role[];
   permissions: PermissionKey[];
   menu: MeMenuItem[];
   bottomTabs: { key: string; label: string; href: string | null }[];
@@ -85,6 +87,8 @@ export async function loadMe(userId: string): Promise<MePayload | null> {
       lang: locale,
     },
     role: nav.v63Role,
+    // OGS-329: mọi vai đang giữ (vai chính đứng đầu = role); menu / thanh dưới đã gộp quyền mọi vai.
+    roles: nav.v63Roles,
     permissions: nav.permissions,
     menu: nav.navItems.map((i) => ({
       key: i.key,

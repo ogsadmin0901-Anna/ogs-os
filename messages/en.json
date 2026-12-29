@@ -12518,6 +12518,9 @@
         "v63RoleReadonly": "Only the CEO or an Admin can change the role",
         "v63RoleBot": "System accounts don't get a role",
         "v63RoleUpdated": "Changed {name}'s role to {role} — they reload the page to see the new menu",
+        "v63RolesHint": "You can pick several roles — permissions combine all selected roles. The first selected role is the main role.",
+        "v63RolePrimary": "Main role",
+        "v63RolesRequired": "Pick at least 1 role",
         "v63RoleFailed": "Couldn't change the role",
         "resetPassword": "Reset password"
       },
@@ -16795,6 +16798,7 @@
     "chonHanChoTaskFollow": "Pick a due date for the follow-up task",
     "chonItNhatKhach": "Pick at least 1 customer",
     "chonItNhatViec": "Pick at least 1 item",
+    "chonItNhatMotVai": "Pick at least 1 role",
     "chonItNhatViecDe": "Pick at least 1 item to create",
     "chonItNhatCotDeXuat": "Select at least 1 column to export",
     "chonItNhatTrangThaiKhachDeXuat": "Select at least 1 client status to export",

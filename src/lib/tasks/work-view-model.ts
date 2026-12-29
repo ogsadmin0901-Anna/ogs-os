@@ -259,9 +259,12 @@ export function finTaskWriteBlocked(scope: WorkViewScope | undefined, area: stri
   return area === "FINANCE" && scope?.kind === "all" && scope.finTaskReadOnly === true && FIN_TASK_WRITE_KEYS.includes(permissionKey);
 }
 
-/** Finance chỉ đọc hồ sơ khách (kể cả khi có thêm vai trò khác). */
+/**
+ * Finance chỉ đọc hồ sơ khách (OGS-174). OGS-329 (gộp quyền nhiều vai): kiêm Quản lý kinh doanh / Nhân viên kinh doanh thì không còn
+ * chỉ đọc — quyền sửa theo vai kinh doanh (customer.edit / edit_own của space). Chỉ có Finance (kể cả Tài chính & Nhân sự) vẫn chỉ đọc.
+ */
 export function isCustomerReadOnly(scope: WorkViewScope): boolean {
-  return scope.kind === "limited" && has(scope, "finance");
+  return scope.kind === "limited" && has(scope, "finance") && !has(scope, "manager") && !has(scope, "staff");
 }
 
 /** Quyền space thuộc nhóm SỬA hồ sơ khách (Finance bị chặn): customer.* trừ các quyền xem / xuất. */
