@@ -28,6 +28,7 @@ import { useAppLocale } from "@/components/i18n/use-format";
 import { CompleteTaskButton } from "@/components/complete-task/complete-task-button";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
+import { TaskDetailReview } from "@/components/task-review/task-detail-review";
 
 // Chi tiết việc trên điện thoại (OGS-64) — màn toàn khung mở từ nút "Mở việc" của thẻ việc: tên, mã, khách · dự án, hạn (giờ VN),
 // trạng thái, người được giao, nội dung cần làm. Nút "Đánh dấu hoàn thành" / "Gửi duyệt" ở đầu (OGS-136). Thanh đáy:
@@ -374,6 +375,13 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChan
             </div>
           )}
         </section>
+        {/* OGS-382: việc Chờ duyệt → khối Duyệt / Trả sửa (người có quyền duyệt) ngay dưới Trạng thái; không có gì để hiện → ẩn. */}
+        {detail && (
+          <div className="empty:hidden" data-mobile-review>
+            <TaskDetailReview task={detail.ref} status={status} typeName={detail.type?.name}
+              onDecided={(change) => { retry(); changed(change); }} />
+          </div>
+        )}
         <section className="rounded-xl border border-slate-200 bg-white px-4 py-3">
           <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-slate-500">{t("noiDungCanLam")}</h3>
           <Content discussion={discussion} />

@@ -24,6 +24,7 @@ import type { CompleteTaskHandlers } from "@/components/complete-task/use-comple
 import { withDueTime } from "@/lib/work-item-deadline-model";
 import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
 import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
+import { TaskDetailReview } from "@/components/task-review/task-detail-review";
 
 // Drawer phải (portal — SidePanel) của "Việc của tôi": dùng lại chi tiết việc của Calendar (getCalendarTaskDetail +
 // các phần của popup: tiến độ, thời gian, checklist, khối đã xếp) trong khung panel phẳng (PanelSection / FieldRow).
@@ -143,10 +144,12 @@ function Fields({ entry, detail, today, onDueSaved }: { entry: MyWorkEntry; deta
   );
 }
 
-function DetailSections({ detail, pendingId, onChange }: {
+function DetailSections({ detail, pendingId, onChange, onDecided }: {
   detail: CalendarTaskDetail;
   pendingId: string | null;
   onChange: (change: TaskStatusChange) => void;
+  /** Đã Duyệt / Trả sửa ở khối duyệt (OGS-382). */
+  onDecided: (change: TaskStatusChange) => void;
 }) {
   const t = useTranslations("components.myTasks.myTaskDrawer");
   const now = useNowMinute();
@@ -154,6 +157,10 @@ function DetailSections({ detail, pendingId, onChange }: {
   const isSubtask = detail.ref.kind === "subtask";
   return (
     <>
+      {/* OGS-382: việc Chờ duyệt → khối Duyệt / Trả sửa (người có quyền duyệt) ngay trên Tiến độ; không có gì để hiện → ẩn cả khoảng. */}
+      <div className="pb-3 empty:hidden" data-drawer-section="review">
+        <TaskDetailReview task={detail.ref} status={detail.status} typeName={detail.type?.name} onDecided={onDecided} />
+      </div>
       <PanelSection title={t("tienDo")}>
         <div className="px-1" data-drawer-section="status">
           <StatusControl
@@ -267,7 +274,8 @@ function DrawerBody({ entry, today, onChanged, onDueChanged, focusStatus = false
       </div>
       <Fields entry={entry} detail={detail} today={today} onDueSaved={() => { retry(); onDueChanged?.(); }} />
       {detail ? (
-        <DetailSections detail={detail} pendingId={pendingId} onChange={changeStatus} />
+        <DetailSections detail={detail} pendingId={pendingId} onChange={changeStatus}
+          onDecided={(change) => { retry(); onChanged(entry, change); }} />
       ) : (
         <DetailPlaceholder error={error} onRetry={retry} />
       )}

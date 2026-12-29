@@ -17,7 +17,7 @@ import type { LiveShiftRow } from "@/lib/crm/clients-work-tree-server";
 import type { MyWorkSubtaskEntry } from "@/lib/my-work-types";
 import { ActionError } from "@/lib/action-error";
 import { loadClientRows, loadClientsViewer } from "@/lib/crm/clients-screen-server";
-import { selectedInScope, type ClientsViewer } from "@/lib/crm/clients-screen-model";
+import { selectedInScope, workAreaWhere, type ClientsViewer } from "@/lib/crm/clients-screen-model";
 import type { KanbanColumn } from "@/lib/my-work-v3-model";
 import { moveKanbanTask } from "@/actions/work-items";
 import {
@@ -81,8 +81,8 @@ export async function clientTaskScopeWhere(session: AuthSession, ids: readonly s
   return { OR: or };
 }
 
-/** Khối việc của vai (null = mọi khối — CEO). Mảng rỗng = không thấy việc nào. */
-const areaWhere = (areas: readonly WorkAreaValue[] | null): Prisma.WorkItemWhereInput => (areas ? { area: { in: [...areas] } } : {});
+/** Khối việc của vai (null = mọi khối — CEO). Mảng rỗng = không thấy việc nào. Khối FIN gồm việc FIN gắn khách (workAreaWhere). */
+const areaWhere = (areas: readonly WorkAreaValue[] | null): Prisma.WorkItemWhereInput => workAreaWhere(areas);
 
 const OPEN_STATUSES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "BLOCKED"] as const;
 

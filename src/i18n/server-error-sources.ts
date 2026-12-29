@@ -10,6 +10,9 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   clientWorkKhongCoQuyen: "Bạn không có quyền xem tab Công việc",
   clientWorkChiXem: "Bạn chỉ có quyền xem việc ở tab này, không đổi trạng thái được",
   clientWorkNgoaiPhamVi: "Không tìm thấy việc hoặc khách trong phạm vi của bạn",
+  // OGS-369 — form Tạo việc chung (lib/tasks/task-studio-model.ts TASK_STUDIO_MSG, actions/task-studio.ts).
+  taskStudioRiengTuChiNguoiTao: "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
+  taskStudioRiengTuKhongDuyet: "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo",
   // OGS-374 — trang Đã xoá + khôi phục Task / Project chỉ CEO V6.3 (lib/trash/trash-model.ts TRASH_MSG).
   trashChiCeo: "Chỉ CEO V6.3 xem được mục Đã xoá và khôi phục",
   trashKhongCo: "Mục này không có trong danh sách Đã xoá",
@@ -1407,7 +1410,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   nguoiDuyetKhongDuocLa: "Người duyệt không được là chính người làm",
   chiNguoiDuyetDaChonCeo: "Chỉ Người duyệt đã chọn, CEO hoặc Quản trị được duyệt cấp 1",
   chiCeoHoacQuanTriDuyetCapCeo: "Chỉ CEO hoặc Quản trị được duyệt cấp CEO",
-  viecDangChoDuyetChiCeo: "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt)",
+  viecDangChoDuyetChiCeo: "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt trong khung chi tiết việc)",
   viecCuaAgentKhongDuyetHaiCap: "Việc của Agent AI không theo luồng duyệt 2 cấp",
   chiNguoiLamHoacNguoiCoQuyenTrinh: "Chỉ người làm hoặc người có quyền sửa việc được trình",
   nhapNoiDungBinhLuan: "Nhập nội dung bình luận",

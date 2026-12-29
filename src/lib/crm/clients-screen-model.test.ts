@@ -21,6 +21,7 @@ import {
   isClientsScreenPath,
   isClientsStudioPath,
   isWorkAreaVisible,
+  workAreaWhere,
   legacyProfileHref,
   matchesClientSearch,
   filterClientRows,
@@ -130,6 +131,32 @@ test("lọc việc theo khối: CEO mọi khối (kể cả chưa có khối); v
   assert.equal(isWorkAreaVisible(["CLIENTS"], "FINANCE"), false);
   assert.equal(isWorkAreaVisible(["FINANCE"], "FINANCE"), true);
   assert.equal(isWorkAreaVisible(["FINANCE"], null), false);
+});
+
+test("OGS-360 (Tester 29/12): việc FIN gắn khách (CLIENTS + finance_legal) thuộc khối FIN — Tài chính thấy, Quản lý / Staff không thấy", () => {
+  const finance = clientsViewerOf({ scope: limited("finance"), isBot: false, canSeeMoney: true, v63Role: null });
+  const staff = clientsViewerOf({ scope: limited("staff"), isBot: false, canSeeMoney: false, v63Role: null });
+  // Việc Tài chính tạo ở tab Công việc: area CLIENTS + workspace finance_legal.
+  assert.equal(isWorkAreaVisible(finance.workAreas, "CLIENTS", "finance_legal"), true);
+  assert.equal(isWorkAreaVisible(staff.workAreas, "CLIENTS", "finance_legal"), false);
+  assert.equal(isWorkAreaVisible(null, "CLIENTS", "finance_legal"), true, "CEO thấy mọi khối");
+  // Việc Client thường vẫn của Quản lý / Staff, Tài chính không thấy.
+  assert.equal(isWorkAreaVisible(staff.workAreas, "CLIENTS", "business"), true);
+  assert.equal(isWorkAreaVisible(staff.workAreas, "CLIENTS", null), true);
+  assert.equal(isWorkAreaVisible(finance.workAreas, "CLIENTS", "business"), false);
+  assert.equal(isWorkAreaVisible(finance.workAreas, "CLIENTS", null), false);
+  assert.equal(isWorkAreaVisible(finance.workAreas, "FINANCE", "finance_legal"), true);
+});
+
+test("workAreaWhere: điều kiện DB cùng luật isWorkAreaVisible", () => {
+  assert.deepEqual(workAreaWhere(null), {});
+  assert.deepEqual(workAreaWhere([]), { id: { in: [] } });
+  assert.deepEqual(workAreaWhere(["FINANCE"]), {
+    OR: [{ area: { in: ["FINANCE"] } }, { area: "CLIENTS", workspace: "finance_legal" }],
+  });
+  assert.deepEqual(workAreaWhere(["CLIENTS"]), {
+    OR: [{ area: "CLIENTS", OR: [{ workspace: null }, { workspace: { not: "finance_legal" } }] }],
+  });
 });
 
 test("nút chính theo tab + vai (spec mục 7)", () => {

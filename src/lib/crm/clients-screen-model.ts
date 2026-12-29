@@ -3,10 +3,12 @@
 //  - Một ô chọn khách dùng chung cho cả 4 tab (?customer=): đổi tab giữ khách, không tự chọn khách đầu tiên.
 //  - Link cũ (7 tab OGS-247 / hồ sơ /customers/<id>) chuyển hướng ở máy chủ sang tab mới (canonicalClientsSearch / legacyProfileHref).
 //  - Quyền theo vai (bảng phần 3, Anna chốt 28/12): CEO / Admin mọi khách, mọi thao tác; Quản lý kinh doanh khách team mình + khách mình phụ
-//    trách, tạo / sửa / áp mẫu; Staff như Quản lý nhưng không tạo / sửa khách, không áp mẫu; Tài chính mọi khách, chỉ xem; Nhân sự 403.
-//    Tab Công việc lọc theo khối việc (work_item.area): CEO mọi khối, Quản lý / Staff khối Client, Tài chính khối FIN.
+//    trách, tạo / sửa / áp mẫu; Staff như Quản lý nhưng không tạo / sửa khách, không áp mẫu; Tài chính mọi khách, tạo / sửa việc ở tab Công việc (Anna 29/12); Nhân sự 403.
+//    Tab Công việc lọc theo khối việc (work_item.area — workAreaWhere): CEO mọi khối, Quản lý / Staff khối Client, Tài chính khối FIN (gồm việc
+//    FIN gắn khách: area CLIENTS + workspace finance_legal).
 //    Vai lấy theo nhóm vai OGS-174 (WorkViewScope) — cùng luật phạm vi khách customerViewWhere. Máy chủ kiểm lại mọi lượt gọi.
 
+import type { Prisma } from "@prisma/client";
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { CLIENT_STATUSES, canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
@@ -137,10 +139,33 @@ export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; c
   };
 }
 
-/** Việc thuộc khối được thấy không (null = mọi khối). Việc chưa có khối chỉ CEO thấy. */
-export function isWorkAreaVisible(areas: readonly WorkAreaValue[] | null, area: string | null | undefined): boolean {
+/** Workspace của việc Tài chính tạo ở Không gian Clients (OGS-171 — area CLIENTS + workspace finance_legal, việc FIN gắn khách). */
+const FIN_WORKSPACE = "finance_legal";
+
+/**
+ * Việc thuộc khối được thấy không (null = mọi khối). Việc chưa có khối chỉ CEO thấy.
+ * OGS-360 (Tester 29/12): khối FIN gồm việc area FINANCE VÀ việc FIN gắn khách (area CLIENTS + workspace finance_legal — việc Tài chính tạo ở tab
+ * Công việc). Việc FIN gắn khách KHÔNG thuộc khối Client (Quản lý / Staff không thấy — như finClientHiddenWhere OGS-187).
+ */
+export function isWorkAreaVisible(areas: readonly WorkAreaValue[] | null, area: string | null | undefined, workspace?: string | null): boolean {
   if (areas === null) return true;
-  return !!area && (areas as readonly string[]).includes(area);
+  if (!area) return false;
+  const finClient = area === "CLIENTS" && workspace === FIN_WORKSPACE;
+  if (finClient) return areas.includes("FINANCE");
+  return (areas as readonly string[]).includes(area);
+}
+
+/** Điều kiện DB cùng luật isWorkAreaVisible (null = mọi khối → {}; mảng rỗng → không việc nào). */
+export function workAreaWhere(areas: readonly WorkAreaValue[] | null): Prisma.WorkItemWhereInput {
+  if (areas === null) return {};
+  const or: Prisma.WorkItemWhereInput[] = [];
+  const plain = areas.filter((a) => a !== "CLIENTS");
+  if (plain.length > 0) or.push({ area: { in: [...plain] } });
+  // Khối Client: bỏ việc FIN gắn khách (workspace finance_legal) — workspace null vẫn là việc Client.
+  if (areas.includes("CLIENTS")) or.push({ area: "CLIENTS", OR: [{ workspace: null }, { workspace: { not: FIN_WORKSPACE } }] });
+  // Khối FIN: thêm việc FIN gắn khách.
+  if (areas.includes("FINANCE")) or.push({ area: "CLIENTS", workspace: FIN_WORKSPACE });
+  return or.length === 0 ? { id: { in: [] } } : { OR: or };
 }
 
 // ---------- URL ----------
@@ -294,6 +319,10 @@ export function legacyProfileHref(spaceId: string, customerId: string, sp: Clien
 
 /** Màn Tạo khách hàng (W24). */
 export const clientsCreateHref = (spaceId: string) => `${clientsBase(spaceId)}/new`;
+
+/** OGS-367: tham số mở sẵn drawer Tạo khách hàng ở màn Khách hàng (/customers/new chuyển về đây khi cờ createStudio.client bật). */
+export const CLIENTS_CREATE_PARAM = "create";
+export const clientsCreateDrawerHref = (spaceId: string) => `${clientsBase(spaceId)}?tab=list&${CLIENTS_CREATE_PARAM}=1`;
 
 /** Màn Tạo Nhãn hàng (W19) — có khách đang chọn thì ô Khách hàng cha chỉ đọc. */
 export function brandCreateHref(spaceId: string, customerId?: string | null): string {

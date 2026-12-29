@@ -1,13 +1,17 @@
-import { forbidden, unstable_rethrow } from "next/navigation";
+import { forbidden, redirect, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { requireAuth } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { loadClientsFormLookups, loadClientsViewer, previewNextCustomerCode } from "@/lib/crm/clients-screen-server";
 import { CreateClientForm } from "@/components/clients/create-client-form";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
+import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
+import { clientsCreateDrawerHref } from "@/lib/crm/clients-screen-model";
 
 // Màn "Tạo khách hàng" (W24 — OGS-247, Mockup V6.3 Phần 1): mở từ nút "+ Tạo khách hàng" ở tab Danh sách. CEO và Commercial Manager tạo được;
 // vai khác thấy "Vai trò <vai> không tạo được khách." (máy chủ cũng chặn ở createClientFromScreen). Tiêu đề do khung chung in.
+// OGS-367: cờ createStudio.client bật (mặc định) → CEO / Manager về tab Danh sách và tự mở drawer Tạo khách hàng (link cũ vẫn dùng được);
+// tắt cờ → form cũ 3 thẻ như trước.
 
 type Params = Promise<{ spaceId: string }>;
 
@@ -30,6 +34,8 @@ export default async function CreateClientPage({ params }: { params: Params }) {
       </p>
     </>
   );
+
+  if (viewer.canCreate && isCreateStudioOn("client", process.env)) redirect(clientsCreateDrawerHref(spaceId));
 
   if (!viewer.canCreate) {
     return (
