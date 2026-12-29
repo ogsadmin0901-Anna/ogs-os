@@ -755,7 +755,7 @@ function BlockRows({ block, id, sort, renderRow }: { block: V3Block<MyWorkEntry>
 }
 
 /**
- * Bảng việc: 1 hàng tiêu đề cột + các khối (đầu khối: mũi tên thu gọn · avatar / chấm · tên · "N việc hiển thị · M xong"). Khối "all"
+ * Bảng việc: 1 hàng tiêu đề cột + các khối (đầu khối: mũi tên thu gọn · avatar / chấm · tên · "N việc hiển thị" + "· M xong" khi có việc xong đang hiện — OGS-376). Khối "all"
  * (Không nhóm) không có đầu khối. Rộng hẹp → cuộn ngang, không mất cột.
  */
 export function WorkTable({
@@ -855,7 +855,8 @@ export function WorkTable({
                       <span className="min-w-0 truncate">{head.name}</span>
                     </span>
                     <span className="ml-auto shrink-0 text-[12px] tabular-nums text-[#657168]" data-work-block-count>
-                      {t("soViecKhoi", { shown: block.rows.length, done: block.done })}
+                      {/* OGS-376: đếm theo dòng đang hiện — chỉ ghi "· M xong" khi có việc xong đang hiện. */}
+                      {block.shownDone > 0 ? t("soViecKhoiXong", { shown: block.rows.length, done: block.shownDone }) : t("soViecKhoi", { shown: block.rows.length })}
                     </span>
                   </button>
                 </span>

@@ -12,6 +12,7 @@ import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { CLIENT_STATUSES, canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
 import type { V63Role } from "@/lib/rbac/v63-model";
 import { parseGrowthSourceParam, type GrowthSource } from "@/lib/crm/growth-source-model";
+import { isWorkStatus, type WorkStatus } from "@/lib/work-item-status";
 
 export const CLIENTS_TABS = ["list", "client", "links", "work"] as const;
 export type ClientsTab = (typeof CLIENTS_TABS)[number];
@@ -166,6 +167,15 @@ export function parseWorkService(raw: Raw): WorkServiceView {
   return source ? { kind: "commerce", source } : { kind: "catalog" };
 }
 
+/**
+ * OGS-358 — tab Công việc · Danh mục việc: ?status=<trạng thái việc> chọn sẵn ô lọc Trạng thái (bấm dòng trạng thái ở Tiến độ công việc của
+ * Client 360). Giá trị lạ → không lọc.
+ */
+export function parseWorkStatusParam(raw: Raw): WorkStatus | null {
+  const v = first(raw);
+  return isWorkStatus(v) ? v : null;
+}
+
 /** Đường dẫn gốc của màn Khách hàng trong 1 space. */
 export const clientsBase = (spaceId: string) => `/spaces/${spaceId}/customers`;
 
@@ -175,6 +185,8 @@ export interface ClientsTabExtra {
   section?: ClientSection | null;
   /** Tab Công việc: null / bỏ qua = Danh mục việc; "all" hoặc nguồn = Vận hành thương mại. */
   service?: GrowthSource | typeof ALL_SERVICES | null;
+  /** Tab Công việc · Danh mục việc: lọc sẵn theo trạng thái việc (OGS-358). */
+  status?: WorkStatus | null;
 }
 
 /** Link 1 tab (luôn có ?tab=), giữ khách đang chọn ở MỌI tab. */
@@ -184,6 +196,7 @@ export function clientsTabHref(spaceId: string, tab: ClientsTab, customerId?: st
   if (tab === "list" && extra.view === "kanban") q.set("view", "kanban");
   if (tab === "client" && extra.section === "info") q.set("section", "info");
   if (tab === "work" && extra.service) q.set("service", extra.service);
+  if (tab === "work" && !extra.service && extra.status) q.set("status", extra.status);
   if (customerId) q.set("customer", customerId);
   return `${clientsBase(spaceId)}?${q.toString()}`;
 }

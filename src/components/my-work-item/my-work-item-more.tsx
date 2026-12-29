@@ -12,6 +12,7 @@ import { DmyDateInput } from "@/components/my-work-item/dmy-date-input";
 import { dmyOf, formatDmy, formatDmyTime, ymdOfDateOnly } from "@/lib/my-work-item/my-work-item-model";
 import { privateAssigneeBlocked } from "@/lib/private-work-model";
 import { isWorkStatus } from "@/lib/work-item-status";
+import { creationSourceText, type CreationSource } from "@/lib/work-item-source-model";
 import type { Translate } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { RolloverBadge } from "@/components/task-row/rollover-badge";
@@ -53,6 +54,8 @@ export interface MyWorkItemMoreProps {
   isSystemAdmin: boolean;
   estimate: number | null;
   reporterName: string | null;
+  /** OGS-348: "Nguồn tạo" (getWorkItem) — null = không rõ → "—". Ai xem được việc đều thấy, không sửa được. */
+  creationSource: CreationSource | null;
   sprintName: string | null;
   createdAt: Date | string;
   activities: readonly MoreActivity[];
@@ -70,6 +73,7 @@ const FIELD_LABEL_KEY: Record<string, string> = {
   priority: "truongUuTien",
   assigneeId: "truongPic",
   reporterId: "truongNguoiTao",
+  createdVia: "truongNguonTao", // i18n-ignore — khoá trường lịch sử → khoá chữ
   managerId: "truongNguoiPhuTrach",
   estimate: "truongUocLuong",
   deadline: "truongHan",
@@ -136,6 +140,10 @@ export function MyWorkItemMore(props: MyWorkItemMoreProps) {
           <WorkReminderRow workItemId={props.workItemId} refreshKey={props.reminderKey} labelWidth={120} />
           <Row label={t("nguoiPhoiHop")}>
             <span className="text-[13px] text-slate-700">{props.collaborators.length > 0 ? props.collaborators.map((c) => c.name).join(", ") : "—"}</span>
+          </Row>
+          {/* OGS-348: mọi người xem được việc đều thấy (Người tạo / Ngày tạo ở "Trường nâng cao" chỉ Admin hệ thống). */}
+          <Row label={t("nguonTao")}>
+            <span className="text-[13px] text-slate-700" data-creation-source>{props.creationSource ? creationSourceText(props.creationSource, t("ketNoiAi")) : "—"}</span>
           </Row>
           {props.viewerIsCreator && (
             <div className="py-1">

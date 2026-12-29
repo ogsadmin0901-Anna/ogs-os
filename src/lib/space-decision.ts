@@ -15,6 +15,7 @@ import {
   type SpacePermission,
 } from "@/lib/space-permissions";
 import { isCustomerWriteKey } from "@/lib/tasks/work-view-model";
+import { CEO_SPACE_POWER_KEYS } from "@/lib/ceo-power-model";
 
 // Quyết định quyền trong space — phần THUẦN (không DB, không server-only) để unit test được. Nạp dữ liệu + API cho
 // server action ở @/lib/permissions và @/lib/authz (re-export mọi thứ ở đây). Mô hình: docs/SPACE-ROLES.md.
@@ -71,6 +72,11 @@ export interface SpaceActor {
    * bị tắt, kể cả Owner space. Không truyền = false.
    */
   customerReadOnly?: boolean;
+  /**
+   * OGS-374: người gọi là CEO V6.3 (người thật) → có CEO_SPACE_POWER_KEYS (xem space, sửa / xoá Task, Project) ở MỌI space, kể cả không là
+   * thành viên. Không truyền = false.
+   */
+  ceoPower?: boolean;
 }
 
 /** Dòng SpaceRole tối thiểu để dựng membership. */
@@ -154,6 +160,7 @@ export function decideSpaceAccess(actor: SpaceActor, level: AccessLevel): boolea
   const key = resolveSpacePermission(level);
   if (actor.customerReadOnly && isCustomerWriteKey(key)) return false;
   if (actor.isAdmin) return true;
+  if (actor.ceoPower && CEO_SPACE_POWER_KEYS.has(key)) return true;
   const membership = actor.membership;
   if (!membership) return false;
   return key === "space.view" || membership.isOwner || membership.permissions.has(key);
@@ -180,5 +187,5 @@ export function effectiveSpacePermissions(actor: SpaceActor, spaceType: string):
   const keys = applicableSpacePermissions(spaceType).filter((key) => !(actor.customerReadOnly && isCustomerWriteKey(key)));
   if (actor.isAdmin) return keys;
   const membership = actor.membership;
-  return membership ? keys.filter((key) => membership.permissions.has(key)) : [];
+  return keys.filter((key) => (actor.ceoPower && CEO_SPACE_POWER_KEYS.has(key)) || !!membership?.permissions.has(key));
 }

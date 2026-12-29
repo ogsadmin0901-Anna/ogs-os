@@ -6,6 +6,10 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-374 — trang Đã xoá + khôi phục Task / Project chỉ CEO V6.3 (lib/trash/trash-model.ts TRASH_MSG).
+  trashChiCeo: "Chỉ CEO V6.3 xem được mục Đã xoá và khôi phục",
+  trashKhongCo: "Mục này không có trong danh sách Đã xoá",
+  trashKhoiPhucChaTruoc: "Khôi phục việc cha trước",
   // OGS-375 — CEO / Quản lý giao việc cho người chưa ở space HR & FIN (lib/tasks/open-assignee-model.ts OPEN_ASSIGNEE_MSG).
   openAssigneeChuaOSpace: "{name} chưa ở space này — thêm vào space trước",
   // OGS-334 — Sắp xếp Theo hạn / Tự xếp của bảng Công việc V3 (actions/my-work-order.ts).

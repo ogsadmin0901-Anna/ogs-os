@@ -109,16 +109,15 @@ test("OGS-299: bỏ dòng mô tả dưới tiêu đề màn Khách hàng (trang 
   assert.match(page, /loadClientListRows\(session, scoped\)/);
 });
 
-test("OGS-299: bảng gọn điện thoại chỉ bật ở Danh sách, Nhãn hàng, Đầu mối, Lịch livestream — Pháp lý, Dự án, Working link giữ dạng riêng", () => {
+test("OGS-299: bảng gọn điện thoại chỉ bật ở Danh sách, Lịch livestream — Working link giữ dạng riêng; Client 360 (OGS-358) không còn bảng", () => {
   const compactCount = (file: string) => (read(file).match(/compact=\{\{ columns: /g) ?? []).length;
   assert.equal(compactCount("src/components/clients/clients-list-tab.tsx"), 1);
-  assert.equal(compactCount("src/components/clients/clients-overview-tab.tsx"), 1);
-  assert.equal(compactCount("src/components/clients/clients-info-tab.tsx"), 2);
+  // OGS-358: Client 360 dựng theo mockup Tab 2 (khối + dòng, không bảng) — Nhãn hàng / Đầu mối / Pháp lý / Dự án không còn bảng gọn.
+  assert.equal(compactCount("src/components/clients/clients-overview-tab.tsx"), 0);
+  assert.equal(compactCount("src/components/clients/clients-info-tab.tsx"), 0);
+  assert.doesNotMatch(read("src/components/clients/clients-overview-tab.tsx"), /ClientsTable|ProjectRows/);
   assert.equal(compactCount("src/components/clients/clients-commerce-tab.tsx"), 1);
   assert.equal(compactCount("src/components/clients/clients-links-tab.tsx"), 0);
-  // Pháp lý / Dự án / Working link vẫn dùng dòng gọn riêng (mobileList) — OGS-285, OGS-287, OGS-293.
-  assert.match(read("src/components/clients/clients-info-tab.tsx"), /mobileList=\{/);
-  assert.match(read("src/components/clients/clients-overview-tab.tsx"), /mobileList=\{<ProjectRows /);
   // OGS-302: bảng Working link tách ra src/components/working-links/working-link-board.tsx (dùng chung với Working File).
   assert.match(read("src/components/working-links/working-link-board.tsx"), /mobileList=\{<LinkRows /);
   // mobileList thắng compact trong bảng dùng chung.

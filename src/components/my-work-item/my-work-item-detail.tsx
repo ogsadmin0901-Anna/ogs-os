@@ -341,6 +341,7 @@ export function MyWorkItemDetail({ item, spaceId, spaceKey, spaceType, members, 
             isSystemAdmin={!!ctx?.viewerIsSystemAdmin}
             estimate={item.estimate}
             reporterName={item.reporter?.name ?? null}
+            creationSource={item.creationSource ?? null}
             sprintName={item.sprint?.name ?? null}
             createdAt={item.createdAt}
             activities={item.activities as unknown as MoreActivity[]}

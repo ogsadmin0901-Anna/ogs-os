@@ -282,6 +282,8 @@ const OTHER_PAGE_TITLES: readonly (readonly [path: string, title: string, id: st
   ["/module-map", "Bản đồ module & quyền", "moduleMap"],
   // OGS-214: Team của tôi (Commercial Manager — mở từ menu Account).
   ["/team", "Team của tôi", "myTeam"],
+  // OGS-374: Đã xoá (CEO — mở từ menu Account → Cài đặt công ty).
+  ["/deleted", "Đã xoá", "deleted"],
 ];
 
 /** OGS-247: màn tạo mở từ Khách hàng V6.3 — tiêu đề khung là tên màn (mục 01 vẫn sáng). */

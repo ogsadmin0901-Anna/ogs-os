@@ -1,0 +1,585 @@
+/*
+ * OGS-358 — tab Client 360 (Client Studio V3 · US2): CSS mockup Tab 2 Anna gửi 28/12 (Thiên An dán ở OGS-358, bình luận 2/2), chép nguyên giá
+ * trị. CHỈ áp trong khung `.c360` (clients-overview-tab.tsx) để không đè lớp Tailwind / màn khác (.grid, .two, .bar, .chip… là tên chung).
+ *  - Biến màu mockup (--g, --line, --muted, --bright) trỏ về token màu OS như khung US0 (OGS-356).
+ *  - Lớp chung của mockup (.panel, .panelhead, .stat, .money, .chip, .initial, .namecell, .meta, .mini) chưa có bản CSS dùng chung trong code
+ *    (khung US0 dựng bằng Tailwind, US1 OGS-357 chưa gộp) → đặt bản tối thiểu ở phần 1, cũng khoá trong `.c360`. Khi có bản dùng chung thì bỏ
+ *    phần 1, giữ phần 2.
+ *  - Markup dùng thẻ có nghĩa (dl / ol / a) thay div / span / button của mockup → vài luật nhắm `li`, `a` tương ứng.
+ *  - Giữ 2 mốc 900px / 600px của mockup.
+ * Test khoá selector: src/lib/crm/client-360-model.test.ts (mọi selector bắt đầu bằng `.c360`).
+ */
+
+.c360 {
+  --g: var(--os-accent);
+  --line: var(--os-line);
+  --muted: var(--os-muted);
+  --bright: var(--os-accent);
+  min-width: 0;
+  color: var(--os-ink);
+}
+
+/* ---------- 1. Lớp chung tối thiểu (khung / US1) ---------- */
+
+.c360 .panel {
+  background: var(--os-surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.c360 .panelhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.c360 .panelhead h2 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.c360 .sub {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.c360 .grid {
+  display: grid;
+  gap: 16px;
+}
+
+.c360 .grid > * {
+  min-width: 0;
+}
+
+.c360 .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.c360 .meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.c360 .meta.late {
+  color: #a84839;
+  font-weight: 700;
+}
+
+.c360 .chip {
+  display: inline-block;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 650;
+  background: #eef2ec;
+  color: #42504a;
+}
+
+.c360 .activechip {
+  background: #e3f3df;
+  color: #2f6b3a;
+}
+
+.c360 .initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--os-accent-soft);
+  color: var(--g);
+  font-weight: 800;
+}
+
+.c360 .namecell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.c360 .namecell b {
+  overflow-wrap: anywhere;
+}
+
+.c360 .mini {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--os-surface);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--os-ink);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.c360 .mini:hover {
+  border-color: var(--g);
+  background: var(--os-accent-soft);
+}
+
+.c360 .money {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+}
+
+.c360 .stat {
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+.c360 .money .stat + .stat {
+  border-left: 1px solid var(--line);
+}
+
+.c360 .stat span {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.c360 .stat strong {
+  display: block;
+  margin: 4px 0 2px;
+  font-size: 22px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.c360 .stat small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.c360 .empty {
+  padding: 24px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.c360 a.statusline,
+.c360 a.focusrow,
+.c360 a.namecell,
+.c360 a.mini {
+  color: inherit;
+  text-decoration: none;
+}
+
+.c360 a.statusline:hover,
+.c360 a.focusrow:hover {
+  background: #f6f9f4;
+}
+
+.c360 a:focus-visible,
+.c360 button:focus-visible,
+.c360 summary:focus-visible {
+  outline: 2px solid var(--g);
+  outline-offset: 2px;
+}
+
+.c360 .c360brands {
+  display: grid;
+  gap: 12px;
+}
+
+.c360 .c360contacts > li + li {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.c360 .c360contacts b {
+  overflow-wrap: anywhere;
+}
+
+.c360 .c360contacts .chip {
+  margin-left: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+}
+
+.c360 .c360contacts .sub {
+  overflow-wrap: anywhere;
+}
+
+.c360 .c360contacts a {
+  color: inherit;
+}
+
+/* ---------- 2. CSS mockup Tab 2 (nguyên giá trị) ---------- */
+
+.c360 .eyebrow {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--g);
+  font-weight: 800;
+}
+
+.c360 .neg {
+  background: #e2edff;
+  color: #255886;
+}
+
+.c360 .paused {
+  background: #fff0d8;
+  color: #97600b;
+}
+
+.c360 .P1 {
+  background: #fff0e5;
+  color: #a84a15;
+}
+
+.c360 .two {
+  grid-template-columns: 1.15fr 1fr;
+}
+
+.c360 .sectionbody {
+  padding: 16px;
+}
+
+.c360 .detailsgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 18px;
+}
+
+.c360 .field {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+
+.c360 .field small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.c360 .field b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.c360 .clienthero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 17px;
+}
+
+.c360 .clienthero h2 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.c360 .clienthero .initial {
+  width: 52px;
+  height: 52px;
+  font-size: 20px;
+}
+
+.c360 .clienthero .grow {
+  flex: 1;
+}
+
+.c360 .bar {
+  height: 8px;
+  background: #e7eee2;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.c360 .bar i {
+  display: block;
+  background: var(--bright);
+  height: 100%;
+}
+
+.c360 .c360hero .clienthero {
+  background: linear-gradient(110deg, #e3efdc, #fff 76%);
+  padding: 20px;
+}
+
+.c360 .c360hero .eyebrow {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+}
+
+.c360 .c360facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 12px 18px;
+  gap: 10px;
+}
+
+.c360 .c360facts > div {
+  border: 1px solid var(--line);
+  background: #fafcf8;
+  padding: 12px;
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.c360 .c360facts span {
+  font-size: 13px;
+  color: var(--muted);
+  display: block;
+}
+
+.c360 .c360facts b {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+  display: block;
+  margin-top: 2px;
+}
+
+.c360 .stagepath {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 18px 16px;
+}
+
+.c360 .stagepath li {
+  font-size: 12px;
+  border-radius: 6px;
+  background: #f0f3ef;
+  color: #6a786c;
+  padding: 6px 9px;
+}
+
+.c360 .stagepath .current {
+  background: #255b32;
+  color: white;
+  font-weight: 750;
+}
+
+.c360 .progresssummary {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 4px 0 12px;
+}
+
+.c360 .progresssummary strong {
+  font-size: 39px;
+  color: var(--g);
+  letter-spacing: -2px;
+}
+
+.c360 .progresssummary > div {
+  flex: 1;
+}
+
+.c360 .progresssummary .bar {
+  margin-top: 7px;
+}
+
+.c360 .mini-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+
+.c360 .mini-metrics > div {
+  background: #f3f6f1;
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+
+.c360 .mini-metrics b {
+  font-size: 24px;
+  display: block;
+}
+
+.c360 .mini-metrics span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.c360 .statusline {
+  display: grid;
+  grid-template-columns: 98px 1fr 24px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  font-size: 14px;
+  white-space: normal;
+  text-align: left;
+  padding: 7px 4px;
+}
+
+.c360 .statusline .bar {
+  background: #ecf0ea;
+}
+
+.c360 .statusline b {
+  text-align: right;
+}
+
+.c360 .focusrow {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  white-space: normal;
+  padding: 12px 16px;
+  font-weight: 400;
+}
+
+.c360 .focusrow:last-child {
+  border-bottom: 0;
+}
+
+.c360 .focusrow .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.c360 .focusrow b {
+  display: block;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.c360 .focusrow .meta {
+  display: block;
+  margin-top: 3px;
+}
+
+.c360 .focus-right {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 145px;
+}
+
+.c360 .financeprogress {
+  padding-top: 0;
+}
+
+.c360 .financeprogress span {
+  font-size: 13px;
+  color: var(--g);
+  font-weight: 750;
+  display: block;
+  margin-bottom: 5px;
+}
+
+.c360 .c360cols details summary {
+  cursor: pointer;
+  padding: 16px 18px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.c360 .c360cols summary .meta {
+  float: right;
+  font-weight: 400;
+}
+
+.c360 .c360cols .empty {
+  padding: 24px 16px;
+}
+
+.c360 .c360cols .sectionbody .meta {
+  display: block;
+}
+
+@media (max-width: 900px) {
+  .c360 .two {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .c360 .eyebrow {
+    font-size: 10px;
+  }
+  .c360 .detailsgrid {
+    gap: 0 12px;
+  }
+  .c360 .sectionbody {
+    padding: 12px;
+  }
+  .c360 .clienthero h2 {
+    font-size: 19px;
+  }
+  .c360 .clienthero .initial {
+    width: 40px;
+    height: 40px;
+  }
+  .c360 .c360hero .clienthero {
+    padding: 12px;
+    flex-wrap: wrap;
+  }
+  .c360 .c360hero .clienthero .grow {
+    min-width: 100px;
+  }
+  .c360 .c360facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px;
+    gap: 6px;
+  }
+  .c360 .c360facts b {
+    font-size: 18px;
+  }
+  .c360 .stagepath {
+    padding: 0 10px 12px;
+    gap: 4px;
+  }
+  .c360 .stagepath li {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  .c360 .progresssummary strong {
+    font-size: 34px;
+  }
+  .c360 .focusrow {
+    padding: 10px 12px;
+  }
+  .c360 .focus-right {
+    max-width: 108px;
+  }
+  .c360 .c360cols details summary {
+    padding: 13px;
+    font-size: 16px;
+  }
+  /* Lớp chung (phần 1): 3 ô tiền xếp dọc cho khỏi tràn ngang. */
+  .c360 .money {
+    grid-template-columns: 1fr;
+  }
+  .c360 .money .stat + .stat {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
