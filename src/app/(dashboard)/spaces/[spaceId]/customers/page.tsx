@@ -44,6 +44,7 @@ import { ClientsCatalogTab } from "@/components/clients/clients-catalog-tab";
 import { ClientsCommerceTab } from "@/components/clients/clients-commerce-tab";
 import { ClientsStatusTab } from "@/components/clients/clients-status-tab";
 import { ScreenEmpty, ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
+import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
 
 // OGS-356 — Client Studio V3 (khung US0): màn "Khách hàng" còn 4 tab — Danh sách (?tab=list, Kanban: &view=kanban) · Client 360 (?tab=client,
 // khối Thông tin: &section=info) · Working link (?tab=links) · Công việc (?tab=work; Vận hành thương mại: &service=all|<nguồn>). Phần đầu màn,
@@ -58,6 +59,8 @@ import { ScreenEmpty, ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from 
 // OGS-322: nút Xoá khách / nhãn chỉ CEO V6.3 (canDeleteClients). Link cũ hồ sơ khách /customers/<id> chuyển về đây ([customerId]/page.tsx).
 // OGS-358: Client 360 dựng theo mockup Tab 2 (loadClient360 — số tiền chỉ nạp khi có quyền tiền); tab Công việc nhận ?status= (lọc sẵn
 // Trạng thái) từ dòng trạng thái ở Tiến độ công việc.
+// OGS-367: cờ createStudio.client bật → nút chính "＋ Tạo khách" (và nút Tạo ở Danh sách trống) mở drawer Create Studio; ?create=1 (từ
+// /customers/new) mở sẵn drawer ở tab Danh sách. Tắt cờ → link trang /customers/new cũ như trước.
 
 type Params = Promise<{ spaceId: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -87,6 +90,8 @@ export default async function CustomersPage({ params, searchParams }: { params: 
   const work = parseWorkService(sp.service);
   const workStatus = tab === "work" && work.kind === "catalog" ? parseWorkStatusParam(sp.status) : null;
   const tabs = CLIENTS_TABS.map((key) => ({ key, href: clientsTabHref(spaceId, key, selectedId) }));
+  const createStudio = viewer.can.createClient && isCreateStudioOn("client", process.env);
+  const autoCreate = createStudio && tab === "list" && sp.create === "1";
   const bodyKey = [tab, requested ?? "", listView, section, work.kind === "commerce" ? (work.source ?? ALL_SERVICES) : "", workStatus ?? ""].join(":");
 
   return (
@@ -96,6 +101,8 @@ export default async function CustomersPage({ params, searchParams }: { params: 
         action={clientsMainAction(tab, viewer, selected !== null)}
         customerId={selectedId}
         source={tab === "work" && work.kind === "commerce" ? work.source : null}
+        createStudio={createStudio}
+        autoCreate={autoCreate}
       />
       <ClientsScopeBar spaceId={spaceId} customers={rows} selected={selected ? { id: selected.id, name: selected.name } : null} />
       <ClientsStudioTabs tabs={tabs} active={tab} />
@@ -113,6 +120,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
             section={section}
             work={work}
             workStatus={workStatus}
+            createStudio={createStudio}
           />
         </Suspense>
       </ClientsTabBody>
@@ -136,6 +144,8 @@ interface BodyProps {
   work: WorkServiceView;
   /** Tab Công việc · Danh mục việc: ?status= lọc sẵn Trạng thái. */
   workStatus: WorkStatus | null;
+  /** OGS-367: cờ createStudio.client bật và người xem tạo được khách — nút Tạo mở drawer. */
+  createStudio: boolean;
 }
 
 async function TabBody(props: BodyProps) {
@@ -154,7 +164,7 @@ async function TabBody(props: BodyProps) {
 }
 
 /** Danh sách: bảng (mặc định) hoặc Kanban theo trạng thái (link cũ ?tab=status). Đang chọn 1 khách → chỉ khách đó. */
-async function ListBody({ spaceId, session, viewer, rows, selected, listView }: BodyProps) {
+async function ListBody({ spaceId, session, viewer, rows, selected, listView, createStudio }: BodyProps) {
   const t = await getTranslations("components.clients.studio");
   const views = (["table", "kanban"] as const).map((key) => ({
     key,
@@ -189,6 +199,7 @@ async function ListBody({ spaceId, session, viewer, rows, selected, listView }: 
         meName={session.user.name ?? ""}
         scopeName={selected?.name ?? null}
         canCreate={viewer.can.createClient}
+        createStudio={createStudio}
         canExport={policy?.has("customer.export") ?? false}
         canDelete={canDelete}
       />

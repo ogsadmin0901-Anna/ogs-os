@@ -274,17 +274,36 @@ export interface TargetCheckInput {
 /**
  * Lỗi chuỗi Khách → Nhãn (null = hợp lệ). Spec AC1 + mục 9. OGS-354: việc Clients chỉ bắt Khách hàng — Nhãn để trống được (cả khi
  * tạo lẫn khi sửa), trừ việc tạo từ mẫu (`requireBrand`). Có chọn Nhãn thì Nhãn phải thuộc khách và (khi tạo / đổi khách) chưa ẩn.
+ * OGS-369 v3 (Anna 29/12): TẠO việc Không gian khác Khách hàng được gắn khách (tuỳ chọn) — Nhãn tuỳ chọn, có Nhãn thì phải có khách, Nhãn
+ * thuộc khách và chưa ẩn. Khách xem được hay không: hàm tạo lõi kiểm (customerViewWhere). SỬA việc (`editing`, update-task-core) giữ luật cũ:
+ * ngoài Khách hàng không đổi khách / nhãn.
  */
 export function targetProblem(input: TargetCheckInput): string | null {
   if (input.area !== "CLIENTS") {
-    return input.customerId || input.brandId ? TASK_AREA_MSG.customerOnlyClients : null;
+    if (input.editing) return input.customerId || input.brandId ? TASK_AREA_MSG.customerOnlyClients : null;
+    if (!input.brandId) return null;
+    if (!input.customerId) return TASK_AREA_MSG.customerRequired;
+  } else {
+    if (!input.customerId) return TASK_AREA_MSG.customerRequired;
+    if (!input.brandId) return input.requireBrand ? TASK_AREA_MSG.brandRequired : null;
   }
-  if (!input.customerId) return TASK_AREA_MSG.customerRequired;
-  if (!input.brandId) return input.requireBrand ? TASK_AREA_MSG.brandRequired : null;
   if (!input.brand || input.brand.customerId !== input.customerId) return TASK_AREA_MSG.brandNotOfCustomer;
   const strict = !input.editing || input.editing.customerChanged;
   if (input.brand.archived && strict) return TASK_AREA_MSG.brandArchived;
   return null;
+}
+
+/**
+ * OGS-369 (AC2, sửa v3): Không gian khác Khách hàng → máy chủ BỎ phần chỉ thuộc space Clients gửi kèm (Dịch vụ, Deal) thay vì báo lỗi.
+ * Khách + Nhãn GIỮ (v3 — việc tạo từ ngữ cảnh 1 khách giữ gắn khách ở mọi Không gian; targetProblem + hàm tạo lõi kiểm). Dự án của khách
+ * bỏ ở hàm tạo lõi (cần đọc loại space của dự án).
+ */
+export function withoutClientsOnlyTargets<T extends { area: WorkAreaValue; serviceId?: string; dealId?: string }>(input: T): T {
+  if (input.area === "CLIENTS") return input;
+  const { serviceId: _s, dealId: _d, ...rest } = input;
+  void _s;
+  void _d;
+  return rest as T;
 }
 
 // ---------- Form: đổi lựa chọn phía trên → xoá phía dưới (AC2) ----------

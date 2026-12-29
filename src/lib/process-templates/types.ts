@@ -95,4 +95,6 @@ export interface ApplyTemplateResult {
   codes: string[];
   projectId: string;
   spaceId: string;
+  /** OGS-369: gửi lại cùng khoá chống trùng (bấm Áp 2 lần / mạng chập chờn) → không tạo thêm; `codes` = việc đầu của lần áp trước. */
+  reused?: boolean;
 }

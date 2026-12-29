@@ -29,8 +29,13 @@ export interface QuickCreatePageContext {
 export interface QuickCreateMenu {
   /** Loại người xem tạo được (đã theo thứ tự menu). */
   kinds: QuickCreateMenuKind[];
-  /** Space CRM người xem được tạo khách ("customer.create"). */
+  /**
+   * Space CRM người xem được tạo khách ("customer.create"). OGS-367: cờ createStudio.client bật → chỉ CEO / Manager (canCreateClient — như
+   * nút Tạo khách hàng của màn Khách hàng), mở drawer Create Studio.
+   */
   customerSpaces: QuickCreateSpaceRef[];
+  /** OGS-367: cờ createStudio.client — "Khách" mở drawer Tạo khách hàng (ClientCreateStudio) thay form cũ CreateCustomerModal. */
+  customerStudio: boolean;
   /** Space CRM người xem được tạo deal ("issue.create" + space có loại Deal). */
   dealSpaces: QuickCreateSpaceRef[];
   /** Đang ở hồ sơ khách (xem được) → điền sẵn khách cho Deal / Task. */
@@ -47,7 +52,7 @@ export interface QuickCreateMenu {
   project: { id: string; name: string; spaceId: string } | null;
 }
 
-export const EMPTY_QUICK_CREATE_MENU: QuickCreateMenu = { kinds: [], customerSpaces: [], dealSpaces: [], customer: null, project: null };
+export const EMPTY_QUICK_CREATE_MENU: QuickCreateMenu = { kinds: [], customerSpaces: [], customerStudio: false, dealSpaces: [], customer: null, project: null };
 
 const SEGMENT = "([^/?#]+)";
 const CUSTOMER_PATH = new RegExp(`^/spaces/${SEGMENT}/customers/${SEGMENT}(?:[/?#]|$)`);

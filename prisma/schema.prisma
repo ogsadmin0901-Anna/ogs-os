@@ -1468,6 +1468,11 @@ model WorkItem {
   /// file / giờ làm ẩn theo việc cha. Bật thì người làm phải là người tạo hoặc trống.
   isPrivate Boolean @default(false) @map("is_private")
 
+  /// OGS-369 — nguồn tạo việc (hệ thống ghi, form không có ô): staff (người bấm trên web / app) · agent (API agent, API v1, MCP) ·
+  /// chatgpt (MCP nhận ra ứng dụng ChatGPT) · anna (kênh trợ lý riêng — chưa dùng). Việc cũ / việc hệ thống tự sinh để trống.
+  /// Luật: src/lib/tasks/created-via-model.ts. SQL: prisma/sql/2026-12-29-ogs369-created-via.sql.
+  createdVia String? @map("created_via") @db.VarChar(20)
+
   // SLA tracking (item 13)
   slaTracking SlaTracking[]
 
@@ -2432,6 +2437,7 @@ model User {
   budgetsApproved            Budget[]                 @relation("BudgetApprovedBy")
   spendRequests              SpendRequest[]           @relation("SpendRequestRequestedBy")
   attendanceLogs             AttendanceLog[]          @relation("AttendanceLogUser")
+  attendanceReminders        AttendanceReminder[]     @relation("AttendanceReminderUser")
   otRequests                 OtRequest[]              @relation("OtRequestUser")
 
   // ── Finance (OGS-69) ──
@@ -4943,12 +4949,15 @@ model QuoteConfirmation {
 }
 
 /// Khoá chống trùng khi tạo việc (OGS-171): cùng người + cùng khoá trong 24 giờ → trả lại đúng việc đã tạo.
+/// OGS-367: form Tạo khách (Create Studio) dùng chung bảng — khoá có tiền tố "client:", gắn khách đã tạo ở customer_id.
 model IdempotencyKey {
   userId     String    @map("user_id") @db.VarChar(30)
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   key        String    @db.VarChar(100)
   workItemId String?   @map("work_item_id") @db.VarChar(30)
   workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: SetNull)
+  /// OGS-367: khách tạo bằng khoá này (không khoá ngoại — khách bị xoá thì khoá coi như hết hiệu lực, src/lib/crm/client-studio-server.ts).
+  customerId String?   @map("customer_id") @db.VarChar(30)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@id([userId, key])
@@ -7617,6 +7626,22 @@ model AttendanceLog {
 
   @@unique([userId, workDate])
   @@map("attendance_logs")
+}
+
+/// OGS-377 — đánh dấu "đã nhắc chấm công": 1 dòng / người / ngày công (giờ VN, UTC-midnight như attendance_logs) / loại. kind: check_in
+/// (từ 09:00 VN, chưa có giờ vào) | check_out (từ 18:00 VN, đã vào chưa ra) — CHECK ở prisma/sql/2026-12-29-ogs377-attendance-reminder.sql.
+/// Khoá chính (người, ngày, loại): lần quét nào ghi được dòng mới gửi Chuông → nhiều tab / tiến trình không gửi trùng. Người tắt nhóm Nhắc
+/// hạn vẫn có dòng (không quét lại) nhưng không có Chuông. Luật: src/lib/attendance/attendance-reminder-model.ts · gửi: attendance-reminder.ts.
+model AttendanceReminder {
+  userId    String   @map("user_id") @db.VarChar(30)
+  user      User     @relation("AttendanceReminderUser", fields: [userId], references: [id], onDelete: Cascade)
+  workDate  DateTime @map("work_date") @db.Date
+  kind      String   @db.VarChar(12)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([userId, workDate, kind])
+  @@index([workDate, kind])
+  @@map("attendance_reminder")
 }
 
 /// Phiếu OT V6.3 (OGS-195, Anna duyệt 21/12). Chỉ Commercial Staff gửi; duyệt lần lượt Manager cùng team → People (HR) → CEO.

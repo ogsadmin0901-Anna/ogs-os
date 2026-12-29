@@ -38,6 +38,8 @@ import { collectWorkStages } from "@/lib/work-stage-model";
 import { vnToday } from "@/lib/calendar-time";
 import { SpaceWorkFilterBar, WorkFilterSection } from "@/components/spaces/space-work-filter-bar";
 import { Switch } from "@/components/ui/switch";
+import { StudioLegacySwitch, TaskCreateStudio } from "@/components/create-studio/task-create-studio";
+import type { TaskStudioContext } from "@/lib/tasks/task-studio-model";
 
 interface Story {
   id: string;
@@ -139,7 +141,7 @@ function StatusIcon({ type, size = 12 }: { type: string; size?: number }) {
   }
 }
 
-export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceKey, workKind = null, statusNamespace = "common.workStatus", projectFilters = null }: {
+export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceKey, workKind = null, statusNamespace = "common.workStatus", projectFilters = null, createContext = null }: {
   workItems: Story[]; members: Member[]; spaceId: string; spaceKey: string;
   /** OGS-118: bộ chuyển Người / Agent AI / Tất cả. */
   workKind?: WorkKindContext | null;
@@ -150,6 +152,8 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
    * việc. null = Bảng cũ (CRM "Việc", HR & FIN): 6 cột + ô tìm / người làm / ưu tiên riêng.
    */
   projectFilters?: BoardFilterData | null;
+  /** OGS-369: phần tự điền thêm của form Tạo việc chung (vd HR & FIN: nơi mở Tài chính / Nhân sự + Không gian theo nhóm đang lọc). */
+  createContext?: Partial<TaskStudioContext> | null;
 }) {
   const projectMode = projectFilters !== null;
   const COLUMNS = projectMode ? PROJECT_COLUMNS : ALL_COLUMNS;
@@ -177,7 +181,9 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
   const [filterPriority, setFilterPriority] = useState("all");
   const [swimlane, setSwimlane] = useState<"none" | "assignee">("none");
 
-  // Quick create
+  // Quick create — OGS-369: nút "+ Tạo" của cột mở form Tạo việc chung (trạng thái = cột nếu hợp lệ); cờ createStudio.task tắt → dòng nhập
+  // tên cũ ngay trong cột (StudioLegacySwitch).
+  const [studioCol, setStudioCol] = useState<string | null>(null);
   const [quickCreateCol, setQuickCreateCol] = useState<string | null>(null);
   const [quickCreateTitle, setQuickCreateTitle] = useState("");
   const [creating, setCreating] = useState(false);
@@ -522,7 +528,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
           title={tr("chuaCoViecNao")}
           hint={tr("goiYTaoViec")}
           action={canCreate ? (
-            <button type="button" onClick={() => { setQuickCreateCol("TODO"); setQuickCreateTitle(""); }}
+            <button type="button" onClick={() => setStudioCol("TODO")}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-blue-700">
               <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M8 3v10M3 8h10" /></svg>
               {tr("taoViec")}
@@ -670,7 +676,7 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
                       onBlur={() => { if (!quickCreateTitle.trim()) setQuickCreateCol(null); }} disabled={creating} className="h-8 text-[12px] border-slate-300 bg-white shadow-sm focus:border-blue-400 focus:ring-blue-200" />
                   </form>
                 ) : (
-                  <button onClick={() => { setQuickCreateCol(col.status); setQuickCreateTitle(""); }}
+                  <button onClick={() => setStudioCol(col.status)} data-board-create={col.status}
                     className="mt-1.5 flex w-full items-center gap-1.5 rounded-lg border border-dashed border-slate-200 px-3 py-2 text-[11px] font-medium text-slate-400 transition-all hover:border-slate-300 hover:bg-white hover:text-slate-600 hover:shadow-sm">
                     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
                     {tr("create")}
@@ -701,6 +707,18 @@ export function SpaceBoard({ workItems: initialStories, members, spaceId, spaceK
       )}
       <BlockedReasonDialog open={blockedDrop !== null} onCancel={() => setBlockedDrop(null)}
         onConfirm={(reason) => { const id = blockedDrop; setBlockedDrop(null); if (id) void moveTo(id, "BLOCKED", reason); }} />
+      {studioCol && (
+        <TaskCreateStudio
+          context={{ source: "kanban", ...createContext, spaceId, status: studioCol }}
+          spaceFromContext
+          notify
+          onClose={() => setStudioCol(null)}
+          onCreated={() => router.refresh()}
+          legacy={() => (
+            <StudioLegacySwitch run={() => { setQuickCreateCol(studioCol); setQuickCreateTitle(""); setStudioCol(null); }} />
+          )}
+        />
+      )}
     </>
   );
 }

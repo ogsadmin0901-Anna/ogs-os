@@ -540,6 +540,7 @@ export function ChatMessages({
 
     {assignFrom && (
       <QuickCreateDialog
+        source="chat"
         initial={messageTaskDraft({
           content: assignFrom.content,
           href: chatMessageHref(channelId, assignFrom.id),
