@@ -39,7 +39,8 @@ import { CeoPeopleSkeleton, CeoPeopleTab } from "@/components/ceo/people/ceo-peo
 //   lọc; theo kỳ chung, doanh thu = Tab 1) · Hiệu suất công việc (?tab=tasks — OGS-191 → OGS-342 theo mockup: KPI, Delivery, Điểm nghẽn,
 //   bảng theo PIC, khối Agent; theo kỳ chung, mỗi số mở trang Công việc đúng danh sách) · Nhân sự & Năng lực (?tab=people —
 //   OGS-343: theo kỳ chung — số người theo vai so với kịch bản Base, chuyên cần, giờ OT; dưới cùng khối Báo cáo OT dùng chung OtReportPanel
-//   của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192).
+//   của /attendance) · Quản trị bằng AI (?tab=ai — OGS-192 → OGS-344 theo mockup: KPI Agent, biểu đồ Thành công/Lỗi, Risk alerts,
+//   bảng Agent registry theo kỳ chung; khối cảnh báo cũ giữ bên dưới).
 // Link cũ: ?tab=ops → cash, ?tab=attendance → people, link chỉ có bộ lọc tháng (không có tab) → cash (đổi URL — ceoLegacyRedirect);
 // /ceo/list → ?tab=cash. ?tab= lạ → Mục tiêu kinh doanh.
 // Quyền (Anna chốt 28/12): máy chủ kiểm TRƯỚC khi đọc tab / nạp gì — CHỈ CEO V6.3 có khoá ceo.radar (luật CEO Radar, canUseCeoRadar);
@@ -82,6 +83,7 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
       tab === "clients" ||
       tab === "tasks" ||
       tab === "people" ||
+      tab === "ai" ||
       CEO_TABS_UNDER_CONSTRUCTION.has(tab),
     approvals,
     approvalsOpen: params.approvals === "open",
@@ -131,7 +133,8 @@ export default async function CeoOverviewPage({ searchParams }: { searchParams: 
     );
   }
 
-  // Tab "Quản trị bằng AI" (OGS-192): cảnh báo Project / Finance / Commerce tính mới mỗi lần mở tab — nội dung trong component riêng.
+  // Tab "Quản trị bằng AI" (OGS-192 → OGS-344 theo mockup): đầu tab (Kỳ báo cáo + Làm mới) → số Agent theo kỳ chung + Risk alerts → khối
+  // cảnh báo cũ (Tất cả cảnh báo) → hộp Chờ CEO duyệt — nội dung trong component riêng.
   if (tab === "ai") return <CeoAiTab session={session} locale={locale} shell={shell} />;
 
   // Tab "Nhân sự & Năng lực" (OGS-343 theo mockup Tab 6, nền sáng, chỉ xem): thanh tab + đầu trang (Kỳ báo cáo + Làm mới) hiện ngay; banner →

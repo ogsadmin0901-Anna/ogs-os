@@ -15,6 +15,7 @@ import { OverflowMenu } from "@/components/os/overflow-menu";
 import { BulkCustomerDeleteFlow, ClientDeleteFlow, type ClientDeleteTarget } from "@/components/clients/client-delete-flow";
 import { CLIENT_STATUSES } from "@/lib/crm/client-status-model";
 import {
+  CLIENTS_MAIN_ACTION_EVENT,
   DEFAULT_CLIENT_LIST_STATUS,
   TRACKING_STATUS_FILTER,
   clientRowHref,
@@ -29,6 +30,7 @@ import {
   type ClientListFilter,
   type ClientListRow,
   type ClientListSort,
+  type ClientsMainAction,
   type ClientsViewerKind,
 } from "@/lib/crm/clients-screen-model";
 import { cn } from "@/lib/utils";
@@ -45,6 +47,8 @@ import { cn } from "@/lib/utils";
 // ô Trạng thái của bảng.
 // OGS-322: CEO V6.3 (canDelete — máy chủ kiểm lại) có thêm ô chọn đầu dòng (chọn nhiều → thanh "Xoá n khách") và nút ⋯ cuối dòng (Xoá khách
 // hàng). Người khác không thấy ô chọn / nút.
+// OGS-367: cờ createStudio.client bật (createStudio) → nút Tạo ở trạng thái trống mở drawer Create Studio (drawer nằm ở nút chính đầu màn —
+// clients-nav.tsx, gọi qua CLIENTS_MAIN_ACTION_EVENT) thay vì sang trang /customers/new. Tắt cờ → link trang cũ như trước.
 
 const GHOST =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink transition-colors hover:bg-os-page disabled:cursor-not-allowed disabled:opacity-60";
@@ -56,6 +60,7 @@ export function ClientsListTab({
   viewerKind,
   meName,
   canCreate,
+  createStudio = false,
   canExport,
   canDelete = false,
   scopeName = null,
@@ -68,6 +73,8 @@ export function ClientsListTab({
   /** OGS-356: tên khách đang chọn ở ô Phạm vi khách hàng (null = Tất cả) — dòng "Đang xem" khớp với ô phạm vi. */
   scopeName?: string | null;
   canCreate: boolean;
+  /** OGS-367: cờ createStudio.client — nút Tạo mở drawer. */
+  createStudio?: boolean;
   canExport: boolean;
   /** OGS-322: CEO V6.3 — ô chọn + nút Xoá khách. */
   canDelete?: boolean;
@@ -224,12 +231,22 @@ export function ClientsListTab({
       }
     : undefined;
 
-  const createButton = canCreate ? (
+  const createButton = !canCreate ? null : createStudio ? (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => window.dispatchEvent(new CustomEvent<ClientsMainAction>(CLIENTS_MAIN_ACTION_EVENT, { detail: "createClient" }))}
+      className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}
+    >
+      <Plus size={14} aria-hidden />
+      {t("taoKhachHang")}
+    </button>
+  ) : (
     <Link href={clientsCreateHref(spaceId)} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}>
       <Plus size={14} aria-hidden />
       {t("taoKhachHang")}
     </Link>
-  ) : null;
+  );
   const showExport = canExport && rows.length > 0;
 
   const allScope = viewerKind === "ceo" || viewerKind === "finance";

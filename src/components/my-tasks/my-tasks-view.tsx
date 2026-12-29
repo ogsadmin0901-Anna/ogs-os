@@ -99,6 +99,8 @@ import { MyTaskMobileDetail } from "./my-task-mobile-detail";
 import { WorkFilterBlock, WorkFilterCell, WorkFilterToggle } from "./my-tasks-mobile-filters";
 import { ScopeToggle } from "./my-tasks-header";
 import { QuickAddSheet } from "./my-task-quick-create";
+import { TaskCreateStudio } from "@/components/create-studio/task-create-studio";
+import { studioContextOfPlanKey } from "@/lib/tasks/task-studio-model";
 import type { QuickSpaceHint } from "@/lib/my-task-quick-model";
 import { MyApprovalsBody, codeAiKeysOf, useMyApprovals } from "@/components/approvals/my-approvals-button";
 import { MY_WORK_MOBILE_QUERY } from "@/lib/my-work-mobile-model";
@@ -1300,13 +1302,21 @@ export function MyTasksView({
         )}
       </div>
       {quickCreate && (
-        <QuickAddSheet
-          mobile={isMobile}
-          hint={quickCreate}
-          defaultDate={createDay ? null : shownAnchor}
-          workDate={createDay}
+        // OGS-369: form Tạo việc chung — Không gian theo ô lọc đang chọn, Lịch: Ngày làm = ngày bấm. Cờ createStudio.task tắt → form gọn cũ.
+        <TaskCreateStudio
+          context={{ source: createDay ? "calendar" : "myWork", ...studioContextOfPlanKey(quickCreate.selectedKey), startDate: createDay }}
           onClose={closeQuickCreate}
           onCreated={onCreated}
+          legacy={() => (
+            <QuickAddSheet
+              mobile={isMobile}
+              hint={quickCreate}
+              defaultDate={createDay ? null : shownAnchor}
+              workDate={createDay}
+              onClose={closeQuickCreate}
+              onCreated={onCreated}
+            />
+          )}
         />
       )}
       {/* OGS-349: kéo card vào cột Đang chờ → bắt buộc lý do; Huỷ → card ở nguyên cột cũ. OGS-364: chữ «Đang chờ» thay «Tạm hoãn». */}

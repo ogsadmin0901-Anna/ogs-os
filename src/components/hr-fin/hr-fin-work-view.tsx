@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { CustomSelect } from "@/components/custom-select";
 import { SpaceBoard } from "@/components/spaces/space-board";
 import { HrFinCreateDialog } from "@/components/hr-fin/hr-fin-create-dialog";
+import { TaskCreateStudio } from "@/components/create-studio/task-create-studio";
+import type { TaskStudioContext } from "@/lib/tasks/task-studio-model";
 import { comparePeriodKeys, formatPeriodKey, hrFinWorkTypeLabelKey, isSelectablePeriodKey } from "@/lib/hr-fin/hr-fin-model";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { resolveListState } from "@/lib/screen-state-model";
@@ -91,6 +93,12 @@ export function HrFinWorkView({ items, members, spaceId, spaceKey, workTypes }: 
   const nameOf = useMemo(() => new Map(members.map((m) => [m.id, m.name])), [members]);
   const humans = useMemo(() => members.filter((m) => !m.isAgent).map((m) => ({ id: m.id, name: m.name })), [members]);
   const boardMembers = useMemo(() => members.map(({ id, name, role, avatarUrl }) => ({ id, name, role, avatarUrl })), [members]);
+  // OGS-369: "Tạo việc" (nút trên + cột Bảng) mở form Tạo việc chung, nơi lưu = space HR & FIN này; Nhóm đang lọc HR → Nhân sự, FIN → Tài
+  // chính. Kỳ / Nhân viên liên quan / Loại sửa ở chi tiết việc sau khi tạo. Cờ createStudio.task tắt → form HR & FIN cũ.
+  const createContext = useMemo<Partial<TaskStudioContext>>(
+    () => (group === "HR" ? { source: "people", area: "PEOPLE" } : group === "FIN" ? { source: "finance", area: "FINANCE" } : { source: "finance" }),
+    [group],
+  );
 
   const groupOptions = [
     { value: "all", label: t("tatCaNhom") },
@@ -141,7 +149,8 @@ export function HrFinWorkView({ items, members, spaceId, spaceKey, workTypes }: 
         </div>
       ) : view === "board" ? (
         <div className="min-h-0 flex-1">
-          <SpaceBoard workItems={filtered} members={boardMembers} spaceId={spaceId} spaceKey={spaceKey} workKind={null} statusNamespace="common.workStatusHrFin" />
+          <SpaceBoard workItems={filtered} members={boardMembers} spaceId={spaceId} spaceKey={spaceKey} workKind={null} statusNamespace="common.workStatusHrFin"
+            createContext={createContext} />
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
@@ -181,8 +190,18 @@ export function HrFinWorkView({ items, members, spaceId, spaceKey, workTypes }: 
         </div>
       )}
 
-      <HrFinCreateDialog open={creating} onClose={() => setCreating(false)} spaceId={spaceId} members={humans} workTypes={workTypes}
-        defaultGroup={group === "HR" || group === "FIN" ? group : null} />
+      {creating && (
+        <TaskCreateStudio
+          context={{ source: "finance", ...createContext, spaceId }}
+          spaceFromContext
+          notify
+          onClose={() => setCreating(false)}
+          legacy={() => (
+            <HrFinCreateDialog open onClose={() => setCreating(false)} spaceId={spaceId} members={humans} workTypes={workTypes}
+              defaultGroup={group === "HR" || group === "FIN" ? group : null} />
+          )}
+        />
+      )}
     </div>
   );
 }
