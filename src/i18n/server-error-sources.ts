@@ -75,6 +75,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   workingLinkTaiChinhChiXem: "Tài chính chỉ xem Working link, không thêm được",
   workingLinkKhongDuocSua: "Chỉ người thêm, PIC của khách, CEO hoặc Quản lý kinh doanh sửa được link này",
   workingLinkKhongDuocXoa: "Chỉ người thêm, CEO hoặc quản trị hệ thống xoá được link này",
+  // OGS-359 — chặn URL trùng trong cùng khách (lib/crm/customer-working-link-model.ts WORKING_LINK_MSG.duplicate).
+  workingLinkDaCo: "Link này đã có ở khách này",
   workingLinkOCanNhap: "{column}: cần nhập",
   workingLinkOCanChonMot: "{column}: cần chọn 1 lựa chọn",
   workingLinkOCanChonNhieu: "{column}: cần chọn ít nhất 1 lựa chọn",
@@ -1443,7 +1445,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   nguoiDuyetKhongDuocLa: "Người duyệt không được là chính người làm",
   chiNguoiDuyetDaChonCeo: "Chỉ Người duyệt đã chọn, CEO hoặc Quản trị được duyệt cấp 1",
   chiCeoHoacQuanTriDuyetCapCeo: "Chỉ CEO hoặc Quản trị được duyệt cấp CEO",
-  viecDangChoDuyetChiCeo: "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt)",
+  viecDangChoDuyetChiCeo: "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt trong khung chi tiết việc)",
   viecCuaAgentKhongDuyetHaiCap: "Việc của Agent AI không theo luồng duyệt 2 cấp",
   chiNguoiLamHoacNguoiCoQuyenTrinh: "Chỉ người làm hoặc người có quyền sửa việc được trình",
   nhapNoiDungBinhLuan: "Nhập nội dung bình luận",
