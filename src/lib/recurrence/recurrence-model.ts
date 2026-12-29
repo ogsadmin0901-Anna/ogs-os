@@ -30,7 +30,8 @@ export const CUSTOM_UNITS = ["day", "week", "month", "year"] as const;
 export type CustomUnit = (typeof CUSTOM_UNITS)[number];
 export const END_KINDS = ["never", "until", "count"] as const;
 export type EndKind = (typeof END_KINDS)[number];
-export const REMIND_BEFORE = ["none", "15m", "1h", "1d", "3d"] as const;
+// OGS-369: + "30m" (form Tạo việc chung: Không nhắc / 30 phút / 1 ngày). Cột task_recurrence.remind_before varchar(4) — vừa.
+export const REMIND_BEFORE = ["none", "15m", "30m", "1h", "1d", "3d"] as const;
 export type RemindBefore = (typeof REMIND_BEFORE)[number];
 /** Ngày trong tháng chọn được (1–28) + "last" = Ngày cuối tháng. */
 export const MONTH_DAY_LAST = "last";
@@ -45,6 +46,7 @@ const MINUTE = 60_000;
 export const REMIND_BEFORE_MS: Readonly<Record<RemindBefore, number>> = {
   none: 0,
   "15m": 15 * MINUTE,
+  "30m": 30 * MINUTE,
   "1h": 60 * MINUTE,
   "1d": 24 * 60 * MINUTE,
   "3d": 3 * 24 * 60 * MINUTE,

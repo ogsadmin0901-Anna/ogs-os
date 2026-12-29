@@ -6,6 +6,9 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-369 — form Tạo việc chung (lib/tasks/task-studio-model.ts TASK_STUDIO_MSG, actions/task-studio.ts).
+  taskStudioRiengTuChiNguoiTao: "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
+  taskStudioRiengTuKhongDuyet: "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo",
   // OGS-374 — trang Đã xoá + khôi phục Task / Project chỉ CEO V6.3 (lib/trash/trash-model.ts TRASH_MSG).
   trashChiCeo: "Chỉ CEO V6.3 xem được mục Đã xoá và khôi phục",
   trashKhongCo: "Mục này không có trong danh sách Đã xoá",
