@@ -452,6 +452,10 @@
               "HR_FIN": {
                 "name": "HR & FIN",
                 "description": "Recurring HR and Finance work: timesheets, payroll, social insurance, taxes, reconciliation — with an approval flow."
+              },
+              "SIMPLE": {
+                "name": "Simple",
+                "description": "A lean task list — no sprints, no funnel, no separate approval flow."
               }
             }
           }
@@ -1315,7 +1319,9 @@
           "chuaGiao": "Unassigned",
           "goiY": "{title} · {pic}",
           "goiYGoogle": "{title} · {pic} · open in Google Calendar",
-          "khongGio": "—"
+          "khongGio": "—",
+          "hop": "Meeting",
+          "cuocHop": "Meeting"
         },
         "month": {
           "mucNgay": "Items on {day}",
@@ -2594,6 +2600,134 @@
         "otBlock": {
           "title": "OT report",
           "sub": "Figures from the Attendance & OT page; pick the month inside this block."
+        }
+      },
+      "aiTab": {
+        "subtitle": "Monitor AI agents: status, output quality, cost, alerts and work waiting for human approval.",
+        "dangTai": "Loading agent figures…",
+        "error": {
+          "title": "Could not load agent figures",
+          "message": "Something went wrong while reading agent figures. Click Try again in a few minutes."
+        },
+        "none": "No data yet",
+        "hero": {
+          "eyebrow": "CEO overview · AI Control Tower",
+          "title": "AI governance",
+          "desc": "Monitor agents, output quality, alerts and items waiting for approval.",
+          "period": "Reporting period",
+          "refresh": "Refresh"
+        },
+        "banner": {
+          "eyebrow": "AI governance",
+          "title": "Review {error} failing agents and {review} outputs",
+          "calm": "No failing agents, no outputs waiting for approval",
+          "desc": "Agents only prepare outputs. The CEO or an authorised person makes the final decision. No tasks are created or approved automatically when sources are missing."
+        },
+        "kpi": {
+          "agents": "Agents",
+          "agentsHint": "{active} active · {idle} idle · {error} error",
+          "success": "Successful runs",
+          "rate": "Success Rate {pct}%",
+          "rateNone": "Success Rate: No data yet",
+          "failed": "Failed runs",
+          "failedHint": "Check sources and run logs",
+          "review": "Waiting for approval",
+          "reviewHint": "Not counted as done · count at time of viewing"
+        },
+        "chart": {
+          "title": "Agent throughput",
+          "sub": "Successful / failed runs per agent in the period",
+          "success": "Success",
+          "failed": "Failed",
+          "empty": "No runs in this period — No data yet.",
+          "aria": "Bar chart of successful and failed runs per agent"
+        },
+        "risk": {
+          "title": "Risk alerts",
+          "sub": "By severity and evidence",
+          "error": "Could not load alerts. Click Refresh to try again.",
+          "empty": "No alerts",
+          "level": "{level} severity",
+          "severity": {
+            "LOW": "Low",
+            "MEDIUM": "Medium",
+            "HIGH": "High"
+          },
+          "action": "Suggested action: {action}",
+          "open": "View",
+          "openAria": "View source record: {title}",
+          "all": "View all alerts",
+          "agentError": {
+            "title": "Agent {name} is failing",
+            "evidenceError": "{count} instance(s) reported an error on the latest status.",
+            "evidenceOffline": "{count} instance(s) have not reported for over 5 minutes (disconnected).",
+            "action": "Open Agent Control and check the run log and latest error before assigning more work."
+          },
+          "agentReview": {
+            "title": "Agent {name} has {count} outputs waiting for approval",
+            "evidence": "{count} items finished by the agent are waiting for human approval.",
+            "action": "Review the outputs and approve. Unapproved outputs are not counted as done."
+          }
+        },
+        "table": {
+          "title": "Agent registry · effectiveness",
+          "sub": "ROI is only reported when cost data and a time baseline exist",
+          "source": "Data sources",
+          "empty": "No agent accounts yet.",
+          "cols": {
+            "agent": "Agent",
+            "status": "Status",
+            "success": "Success",
+            "failed": "Failed",
+            "review": "Review",
+            "roi": "Time saved / ROI",
+            "cost": "Cost (USD)"
+          },
+          "costNote": "Cost: priced at API rates; subscription plans pay nothing extra.",
+          "costNoteMissing": "Cost: priced at API rates; subscription plans pay nothing extra. {count} runs have no cost yet."
+        },
+        "status": {
+          "active": "Active",
+          "idle": "Idle",
+          "error": "Error"
+        },
+        "sourceDefs": {
+          "agent": {
+            "term": "Agent",
+            "def": "Each row is one bot account in the AI agent list, combining all instances of that bot."
+          },
+          "status": {
+            "term": "Status",
+            "def": "Active = working. Idle = resting, paused, waiting for a machine, never reported or Stopped. Error = reported an error or silent for over 5 minutes (disconnected)."
+          },
+          "runs": {
+            "term": "Success / Failed",
+            "def": "Successful / failed runs in the selected period, from the run log."
+          },
+          "rate": {
+            "term": "Success Rate",
+            "def": "Success ÷ (success + failed) in the period. Periods without runs show No data yet."
+          },
+          "review": {
+            "term": "Review",
+            "def": "Tasks and subtasks assigned to the agent that are waiting for human approval or an answer, counted at time of viewing, not by period."
+          },
+          "cost": {
+            "term": "Cost (USD)",
+            "def": "Total cost of runs in the period, priced at API rates; subscription plans pay nothing extra. Older runs without cost are not added, so the figure may be lower than actual."
+          },
+          "roi": {
+            "term": "Time saved / ROI",
+            "def": "No time baseline yet, so it always shows No data yet."
+          },
+          "risk": {
+            "term": "Risk alerts",
+            "def": "Up to 5 highest-severity alerts: Finance / OS alerts from All alerts plus agent alerts (failing: high; waiting for approval: medium), computed each time the tab opens."
+          }
+        },
+        "allAlerts": {
+          "title": "All alerts",
+          "sub": "Filter by group, create tasks from alerts, mark as seen and edit alert thresholds."
         }
       }
     },
@@ -6138,7 +6272,8 @@
           "fin": "FIN",
           "client": "Client",
           "people": "People",
-          "os": "OS"
+          "os": "OS",
+          "general": "General"
         },
         "soViec": "{count, plural, one {# task} other {# tasks}}",
         "chipWorkload": "View: Workload"
@@ -6336,7 +6471,8 @@
           "khongCoSuKien": "No events",
           "lichNgayChon": "Selected day",
           "loiMotPhan": "Part of your Google calendar couldn't be read",
-          "xemLich": "Open calendar"
+          "xemLich": "Open calendar",
+          "lichHop": "Meetings"
         },
         "sapXep": "Sort",
         "sapXepValue": "Sort: {name}",
@@ -6854,7 +6990,8 @@
         "cotPic": "PIC",
         "cotHan": "Due",
         "cotLapLai": "Repeat",
-        "xacNhanApMau": "Confirm apply template"
+        "xacNhanApMau": "Confirm apply template",
+        "daApTruocDo": "This template was just applied — no duplicate tasks were created."
       },
       "collapsible": {
         "moTatCa": "Expand all",
@@ -7999,7 +8136,8 @@
           "15m": "15 minutes",
           "1h": "1 hour",
           "1d": "1 day",
-          "3d": "3 days"
+          "3d": "3 days",
+          "30m": "30 minutes"
         },
         "weekday": {
           "1": "Mon",
@@ -11090,7 +11228,9 @@
         "anBotTruong": "Show fewer fields",
         "ketQua": "Result",
         "theoEpic": "From Epic",
-        "theoEpicTen": "From Epic: {name}"
+        "theoEpicTen": "From Epic: {name}",
+        "createdVia": "Created via:",
+        "aiConnection": "AI connection"
       },
       "workItemHistory": {
         "activity": "Activity",
@@ -11140,7 +11280,8 @@
           "waitingFor": "Waiting for",
           "waitingWhat": "Waiting for what",
           "waitingFollowUpDate": "Follow-up date",
-          "spaceJoin": "Added as space member"
+          "spaceJoin": "Added as space member",
+          "createdVia": "Created via"
         }
       },
       "workItemHumanStep": {
@@ -13926,7 +14067,10 @@
         "truongNguoiPhuTrach": "Owner",
         "truongUocLuong": "Estimate",
         "truongHan": "Due",
-        "truongTenViec": "Title"
+        "truongTenViec": "Title",
+        "nguonTao": "Created via",
+        "ketNoiAi": "AI connection",
+        "truongNguonTao": "Created via"
       }
     },
     "clients": {
@@ -14300,7 +14444,7 @@
         "suaLink": "Edit working link",
         "bang": "Working links table",
         "chuaCoLink": "No links yet",
-        "chuaCoLinkGoiYThem": "Click Add to save the first working file of this client.",
+        "chuaCoLinkGoiYThem": "Press ＋ Add link to save the first working file link of this client.",
         "chuaCoLinkGoiY": "This client has no working links you can see yet.",
         "gioiHan": "Only the 500 newest links of this client are shown.",
         "ghiChuInternal": "Links with Source = Internal are visible only to the CEO, the client's PIC and the person who added them.",
@@ -14308,7 +14452,36 @@
         "cotTieuDe": "Working link columns",
         "cotMoTa": "Reorder, hide / show, edit or delete columns. Applies to every client.",
         "xoaCotMoTa": "This column's data will be deleted for every client and cannot be restored. To keep the data, hide the column instead.",
-        "apDungMoiKhach": "Changes apply to the Working link table of every client."
+        "apDungMoiKhach": "Changes apply to the Working link table of every client.",
+        "studioSub": "Showing {x} / {y} links · originals, not copies",
+        "themLinkNut": "＋ Add link",
+        "tim": "Search working links",
+        "timGoiY": "Search file name, type, client...",
+        "moiType": "All types",
+        "moiSource": "All sources",
+        "moiStatus": "All statuses",
+        "locType": "Filter by Type",
+        "locSource": "Filter by Source",
+        "locStatus": "Filter by Status",
+        "sourceInternal": "Internal",
+        "sourceExternal": "External",
+        "statusActive": "Active",
+        "statusClosed": "Closed",
+        "cotTen": "Working link name",
+        "cotKhach": "Client",
+        "cotTrangThai": "Status",
+        "cotThaoTac": "Actions",
+        "chiTiet": "Details",
+        "chiTietTen": "Details of {name}",
+        "taiThem": "Load more",
+        "dangTai": "Loading…",
+        "dangTaiThem": "Loading more…",
+        "khongTaiDuoc": "Couldn't load the links. Try again later.",
+        "khongKhop": "No links match the filters",
+        "khongKhopGoiY": "Change the keyword or filters, or press Clear filters.",
+        "khongKhopGoiYClosed": "{closed} links are hidden — choose All statuses to see {closed} links too.",
+        "chuaCoLinkGoiYThemTatCa": "Press ＋ Add link to save the first working file link.",
+        "chuaCoLinkGoiYTatCa": "There are no working file links you can view yet."
       },
       "tree": {
         "boLoc": "Filters",
@@ -14597,7 +14770,8 @@
         "multi": "Pick at least 1 option.",
         "url": "Link must start with http:// or https://",
         "number": "Enter a number, e.g. 1500000.",
-        "date": "Invalid date."
+        "date": "Invalid date.",
+        "duplicate": "This link already exists for this client."
       },
       "huy": "Cancel",
       "luu": "Save",
@@ -14663,7 +14837,10 @@
         "purple": "Purple",
         "pink": "Pink",
         "red": "Red"
-      }
+      },
+      "khachHang": "Client",
+      "chonKhachHang": "Choose a client",
+      "loiKhachHang": "Choose a client for this link."
     },
     "workingFiles": {
       "tieuDe": "Working File",
@@ -14733,6 +14910,372 @@
       "locChoNguoiKhacHint": "Show only tasks waiting on someone else",
       "chipChoNguoiKhac": "Waiting on others"
     },
+    "meetings": {
+      "labels": {
+        "status": {
+          "SCHEDULED": "Scheduled",
+          "DONE": "Done",
+          "CANCELLED": "Cancelled"
+        },
+        "rsvp": {
+          "PENDING": "Pending",
+          "ACCEPTED": "Accepted",
+          "TENTATIVE": "Tentative",
+          "DECLINED": "Declined"
+        },
+        "area": {
+          "OTHERS": "Others",
+          "CLIENTS": "Clients",
+          "FINANCE": "Finance",
+          "PEOPLE": "People",
+          "INTERNAL": "OS"
+        },
+        "mode": {
+          "ONLINE": "Online",
+          "OFFLINE": "Offline"
+        },
+        "warning": {
+          "googleNotConnected": "The organizer hasn't connected Google — the meeting is saved but not synced to Google Calendar.",
+          "guestsDropped": "External guests weren't saved — connect Google and turn on Google Calendar sync.",
+          "googleSyncFailed": "Google Calendar sync failed — the meeting is still saved in Ogs OS. Open the meeting to retry."
+        }
+      },
+      "form": {
+        "khongTaiDuocKhach": "Couldn't load clients",
+        "khongTaiDuocNhan": "Couldn't load the client's brands and projects",
+        "khongGan": "None",
+        "khachHang": "Client *",
+        "dangTai": "Loading…",
+        "chonKhach": "Choose a client",
+        "nhan": "Brand",
+        "chonKhachTruoc": "Choose a client first",
+        "duAn": "Project",
+        "chuaKetNoiGoogle": "Couldn't connect Google, please try again",
+        "daKetNoiGoogle": "Google connected ({email})",
+        "loiKetThuc": "End time must be after start time",
+        "loiQuaDai": "A meeting can last at most 24 hours",
+        "loiTen": "Enter the meeting name",
+        "loiKhach": "Choose a client",
+        "loiGio": "Choose a date and time",
+        "loiEmail": "Invalid email: {email}",
+        "loiNhieuKhach": "At most {max} external guests",
+        "loiLink": "Links must start with http:// or https://",
+        "daLuu": "Meeting saved",
+        "daTao": "Meeting created",
+        "khongLuuDuoc": "Couldn't save the meeting, please try again",
+        "toi": "{name} (me)",
+        "googleChuaBat": "Google Calendar isn't enabled on the server.",
+        "googleDaKetNoi": "Google connected — invites are sent from the organizer's Google Calendar.",
+        "googleChuaKetNoi": "You haven't connected Google.",
+        "ketNoiGoogle": "Connect Google",
+        "googleNguoiChuTriChuaKetNoi": "The organizer hasn't connected Google — sync isn't available.",
+        "khongTaoDuoc": "You only have view access — you can't create meetings.",
+        "thongTin": "Meeting details",
+        "tenCuocHop": "Meeting name *",
+        "tenGoiY": "e.g. Weekly review",
+        "khongGian": "Workspace",
+        "nguoiChuTri": "Organizer *",
+        "lichVaNguoi": "Schedule & attendees",
+        "nguoiThamDu": "Attendees · pick several people",
+        "khachNgoai": "External guests (email)",
+        "khachNgoaiGoiY": "Separate with commas. Invites go out via the organizer's Google Calendar.",
+        "khachNgoaiCanGoogle": "Connect Google and turn on Google Calendar sync to invite external guests.",
+        "batDau": "Start *",
+        "ketThuc": "End *",
+        "gmt7": "Vietnam time (GMT+7)",
+        "hinhThuc": "Format",
+        "linkHop": "Meeting link",
+        "diaDiem": "Location",
+        "linkHopGoiY": "Google Meet or another link",
+        "diaDiemGoiY": "e.g. 3rd floor meeting room",
+        "trungLich": "Schedule conflict in Ogs OS",
+        "banLuc": "{name} is busy {time}",
+        "vanLuuDuoc": "You can still save — double-check the time with the people affected.",
+        "agenda": "Agenda / documents",
+        "agendaGoiY": "Topics to discuss and links to review",
+        "workingLink": "Working link",
+        "googleCalendar": "Google Calendar",
+        "dongBoGoogle": "Sync Ogs OS → Google Calendar",
+        "dongBoGoiY": "One calendar entry, many attendees. Creating, editing or cancelling in Ogs OS updates the Google Calendar event with the same Meeting ID.",
+        "huy": "Cancel",
+        "dangLuu": "Saving…",
+        "luu": "Save",
+        "taoCuocHop": "Create meeting"
+      },
+      "detail": {
+        "khongTaiDuoc": "Couldn't load the meeting",
+        "khongLuuDuoc": "Couldn't complete that, please try again",
+        "daTraLoi": "Response sent",
+        "daHoanThanh": "Meeting marked as done",
+        "daHuy": "Meeting cancelled",
+        "khongMoDuocForm": "Couldn't open the edit form",
+        "suaCuocHop": "Edit meeting",
+        "dangTai": "Loading meeting…",
+        "maCuocHop": "Meeting ID: {id}",
+        "thoiGian": "Time",
+        "gmt7": "(GMT+7)",
+        "chuaCo": "Not set",
+        "khongGian": "Workspace",
+        "googleCalendar": "Google Calendar",
+        "khongDongBo": "Not synced",
+        "loiDongBo": "Sync error",
+        "thuLai": "Retry",
+        "daDongBo": "Synced",
+        "chuaDongBo": "Not synced yet",
+        "agenda": "Agenda / documents",
+        "workingLink": "Working link",
+        "nguoiThamDu": "Attendees ({count})",
+        "demRsvp": "{accepted} accepted · {tentative} tentative · {declined} declined · {pending} pending",
+        "chuTri": "Organizer",
+        "khachNgoai": "external guest",
+        "traLoiCuaBan": "Your response",
+        "cuocHop": "Meeting",
+        "chuTriLa": "Organizer: {name}",
+        "huyCuocHop": "Cancel meeting",
+        "sua": "Edit",
+        "hoanThanh": "Mark done",
+        "dong": "Close",
+        "hoiHuy": "Cancel this meeting?",
+        "hoiHuyMoTa": "The meeting stays on the calendar (struck through) and can't be reopened. Attendees are notified; the Google Calendar event (if any) is deleted.",
+        "khongHuy": "Keep meeting"
+      },
+      "chip": {
+        "moCuocHop": "Open meeting {title}",
+        "hop": "Meeting"
+      }
+    },
+    "createStudio": {
+      "drawer": {
+        "dong": "Close",
+        "cheDo": "Entry mode",
+        "taoNhanh": "Quick create",
+        "dayDu": "Full",
+        "batBuoc": "* Required",
+        "huy": "Cancel",
+        "taoVaTaoTiep": "Create & add another",
+        "tao": "Create",
+        "dangLuu": "Saving…",
+        "boDuLieuTieuDe": "Discard what you entered?",
+        "boDuLieuMoTa": "Unsaved information will be lost.",
+        "boDuLieu": "Discard",
+        "tiepTucNhap": "Keep editing"
+      },
+      "client": {
+        "crumb": "Client Studio / Create client",
+        "tieuDe": "Create client",
+        "dongPhu": "Add a Client to CRM, then complete the profile when needed.",
+        "dangTai": "Loading…",
+        "thuLai": "Try again",
+        "khongMoDuocForm": "Couldn't open the create client screen",
+        "khoiThongTin": "Client information",
+        "tenKhach": "Client name",
+        "tenKhachGoiY": "E.g. ABC Company",
+        "nganh": "Industry",
+        "nguon": "Lead source",
+        "pic": "Internal PIC",
+        "chuaChon": "Not selected",
+        "chuaGan": "Unassigned",
+        "nhanDauTien": "First brand",
+        "nhanDauTienGoiY": "If known",
+        "trangThaiBanDau": "Initial status <b>Pitching</b>",
+        "maCusTuCap": "CUS code · assigned on save",
+        "khoiPhapNhan": "Legal entity & contact",
+        "phapNhan": "Legal company name",
+        "phapNhanGoiY": "Name on the contract",
+        "mst": "Tax code",
+        "dauMoi": "Contact person",
+        "dauMoiGoiY": "Full name",
+        "email": "Email",
+        "emailGoiY": "name@example.com",
+        "dienThoai": "Phone",
+        "diaChi": "Address",
+        "website": "Website",
+        "websiteGoiY": "https://",
+        "chiNguoiCoQuyenHoaDon": "Only people who can view billing information can fill this in.",
+        "khoiTags": "Tags & notes",
+        "tags": "Tags",
+        "tagsGoiY": "E.g. VIP, enterprise",
+        "ghiChu": "Notes",
+        "ghiChuGoiY": "How you reached this client",
+        "ghiChuForm": "You don't need a full profile to start pitching. Brands are recorded separately and don't recreate the Client.",
+        "trungTen": "A client with this name already exists: {label}.",
+        "trungMst": "This tax code already belongs to client",
+        "moKhachCu": "Open existing client",
+        "vanTao": "Create anyway",
+        "daTao": "Client {code} created.",
+        "daTaoMa": "Client {code} created. Enter the next client.",
+        "khongLuuDuoc": "Couldn't save. Your data is kept, try again.",
+        "loi": {
+          "nameRequired": "Enter the client name.",
+          "contactNameRequired": "Enter the contact's full name",
+          "emailInvalid": "Invalid email (e.g. name@company.com)",
+          "phoneInvalid": "Invalid phone: 8–15 digits, may start with +",
+          "websiteInvalid": "Must start with http:// or https://",
+          "brandNameTooLong": "Brand name is at most 120 characters"
+        }
+      },
+      "task": {
+        "crumb": {
+          "myWork": "My Work / New task",
+          "quickCreate": "Quick create / New task",
+          "clientStudio": "Client Studio / New task",
+          "project": "Project / New task",
+          "calendar": "Calendar / New task",
+          "kanban": "Kanban / New task",
+          "dashboard": "Dashboard / New task",
+          "finance": "Finance / New task",
+          "people": "People / New task",
+          "os": "OS / New task",
+          "chat": "Chat / Assign task",
+          "ceoAlert": "CEO / Task from alert"
+        },
+        "tieuDe": "New task",
+        "dongPhu": "One TASK, one main PIC. Choose Full to add collaboration, recurrence and waiting.",
+        "dangTai": "Loading…",
+        "thuLai": "Try again",
+        "khongMoDuocForm": "Could not open the task form",
+        "chuaCoKhongGian": "You have no workspace where you can create tasks — ask an admin to add you to a space.",
+        "khoiThongTin": "Task information",
+        "tenViec": "Task name",
+        "tenViecGoiY": "e.g. Review proposal & send feedback",
+        "khongGian": "Workspace",
+        "area": {
+          "CLIENTS": "Clients",
+          "FINANCE": "Finance",
+          "PEOPLE": "People",
+          "INTERNAL": "OS",
+          "GENERAL": "General"
+        },
+        "generalGhiChu": "General is for ad-hoc tasks that belong to no Client or specialist space. Client, Brand, Project and Service are not required.",
+        "client": "Client",
+        "chonKhach": "Choose a client",
+        "brand": "Brand",
+        "chonKhachTruoc": "Choose a client first",
+        "chonBrand": "Choose a brand",
+        "khachChuaCoNhan": "This client has no brand yet — add one on the client profile",
+        "project": "Project",
+        "chuaGanProject": "Not linked / pre-contract",
+        "dichVu": "Service",
+        "chuaChonDichVu": "No service",
+        "khongTaiDuocKhach": "Could not load clients",
+        "khongCoKhachKhop": "No matching client",
+        "boGanKhach": "Unlink client",
+        "chuaGanKhach": "No client linked",
+        "chuaChonNhan": "No brand selected",
+        "ganKhachGoiY": "Linked to this client so it shows in the client's Tasks tab. Optional in this space.",
+        "khongTaiDuocKhachGan": "Couldn't load the client",
+        "giaoViec": "Assignment",
+        "viecChung": "Shared task",
+        "giaoDongLoat": "Bulk assign",
+        "giaoViecGoiY": "One TASK, one main PIC; other recipients collaborate.",
+        "nguoiNhan": "Recipients · choose several",
+        "chonTatCa": "Select all",
+        "timNguoi": "Search people",
+        "khongCoAi": "No one matches",
+        "toi": "{name} (me)",
+        "dangTaiNguoi": "Loading people…",
+        "khongTaiDuocNguoi": "Could not load people — try choosing the workspace again",
+        "riengTuKhoaNguoi": "Private: only the creator receives this task.",
+        "pic": "Main PIC",
+        "chonPic": "Choose the main PIC",
+        "uuTien": "Priority",
+        "priority": {
+          "P1": "P1 · High",
+          "P2": "P2 · Medium",
+          "P3": "P3 · Low"
+        },
+        "ngayLam": "Work date",
+        "chonNhanhNgayLam": "Quick pick work date",
+        "homNay": "Today",
+        "mai": "Tomorrow",
+        "boNgayLam": "Clear work date",
+        "dinhDangNgay": "dd/mm/yyyy",
+        "deadline": "Original deadline",
+        "gioHan": "Due time",
+        "boDeadline": "Clear original deadline",
+        "deadlineGoiY": "Does not move when the work date changes.",
+        "moTa": "Description / checklist",
+        "moTaGoiY": "Context, requirements and expected result",
+        "linkDauVao": "Review link / input documents",
+        "linkGoiY": "https://...",
+        "trangThaiMacDinh": "Default status <b>To-do</b>",
+        "trangThaiCot": "Status from column <b>In progress</b>",
+        "maTask": "TASK · assigned on save",
+        "riengTu": "Private",
+        "riengTuGoiY": "Only the creator can see it. Not the same as Others; no other PIC while on.",
+        "luuVaoSpace": "Saved in space {name} (from the page you opened).",
+        "viTri": "Placement: {label}",
+        "anKhoiKhongLuu": "Quick mode: what you entered under Collaboration & approval, Repeat & reminders and Waiting will not be saved. Switch to Full to keep it.",
+        "riengTuKhongDuyet": "Private tasks have no reviewer.",
+        "riengTuNhacToi": "Private tasks only remind you.",
+        "khoiPhoiHop": "Collaboration & approval",
+        "nguoiPhoiHop": "Collaborators",
+        "chuaChon": "None",
+        "luongDuyet": "Approval flow",
+        "flow": {
+          "os": "Follow OS rules",
+          "managerCeo": "Manager → CEO (if applicable)"
+        },
+        "nguoiDuyet": "Reviewer (Manager)",
+        "linkKetQua": "Result link",
+        "phoiHopGhiChu": "Assignment and approval follow current permissions; the form cannot skip required steps.",
+        "khoiLapLai": "Recurrence & reminders",
+        "lapLai": "Repeat",
+        "repeat": {
+          "none": "Does not repeat",
+          "daily": "Daily",
+          "weekly": "Weekly",
+          "monthly": "Monthly"
+        },
+        "nhacTruoc": "Remind before",
+        "remind": {
+          "none": "No reminder",
+          "30m": "30 minutes",
+          "1d": "1 day"
+        },
+        "nhacAi": "Remind whom",
+        "nhacPic": "PIC",
+        "nhacLuc": "Remind at (GMT+7)",
+        "khoiDangCho": "Waiting & follow-up",
+        "daTao": "Created {code}.",
+        "daTaoTiep": "Created {code}. Enter the next task.",
+        "daCo": "This task was already created: {code}.",
+        "moViec": "Open task",
+        "khongLuuDuoc": "Not saved yet. Your input is kept — try again.",
+        "giaoDongLoatGoiY": "Each recipient gets a separate task, is its PIC and marks it Done. Up to {max} people.",
+        "chonCaTeam": "Pick whole team",
+        "khongCoTeam": "No matching team",
+        "teamSoNguoi": "{name} ({n})",
+        "daChonNguoi": "{n} selected",
+        "boNguoi": "Remove {name}",
+        "picNhan": "PIC",
+        "dongLoatNhacPic": "Bulk assign: reminds the PIC of each task.",
+        "xacNhan": "Confirm",
+        "seTaoNTask": "{n, plural, =1 {Will create 1 task} other {Will create # separate tasks}}",
+        "daTaoN": "Created {n} tasks.",
+        "daTaoNTiep": "Created {n} tasks. Enter the next one.",
+        "dotDaCo": "This batch was already created: {n} tasks.",
+        "loi": {
+          "titleRequired": "Enter a task name",
+          "areaRequired": "Choose a workspace",
+          "noSpace": "This workspace has no space where you can create tasks — ask an admin to add you",
+          "customerRequired": "Choose a Client",
+          "brandRequired": "Choose the client's Brand",
+          "recipientsRequired": "Choose at least 1 recipient",
+          "picRequired": "Choose the main PIC among the recipients",
+          "privateOnlyMe": "A private task can only be assigned to you",
+          "deadlineTimeNeedsDate": "Pick the original deadline date before the due time",
+          "linkInvalid": "Links must start with http:// or https://",
+          "reviewerRequired": "Choose a reviewer for the Manager → CEO flow",
+          "reviewerIsPic": "The reviewer cannot be the main PIC",
+          "privateNoReviewer": "Private tasks have no reviewer — turn off Private or choose \"OS rules\"",
+          "remindAtInvalid": "Invalid reminder time",
+          "waitingTooLong": "Waiting fields are too long — shorten them",
+          "bulkTooMany": "Bulk assign allows up to 50 people at a time — remove some recipients",
+          "reviewerIsRecipient": "The reviewer can't be one of the recipients"
+        }
+      }
+    },
     "trash": {
       "daXoa": "Deleted",
       "moTaTrang": "Deleted tasks and projects are hidden from every list and report. Restore one to bring back its code, history, comments and files.",
@@ -14763,6 +15306,15 @@
       "taskAnMoTa": "This task is hidden from every list and report. Its code, history, comments and files are kept.",
       "projectAnMoTa": "This project is hidden. Its epics and tasks still show as usual.",
       "veTrangDaXoa": "Open the Deleted page"
+    },
+    "taskBatch": {
+      "progress": {
+        "dong": "Batch: {done}/{total} done",
+        "khongXemDuoc": "You can't see any task of this batch.",
+        "chuaGiao": "Unassigned",
+        "viecNay": "(this task)",
+        "anBot": "{n} other tasks of this batch are hidden from you."
+      }
     }
   },
   "hooks": {
@@ -16010,14 +16562,16 @@
       "CLIENTS": "Clients",
       "FINANCE": "Finance",
       "PEOPLE": "People",
-      "INTERNAL": "OS"
+      "INTERNAL": "OS",
+      "GENERAL": "General"
     },
     "workWorkspace": {
       "business": "OS",
       "ai_os": "OS",
       "client": "Clients",
       "finance_legal": "Finance",
-      "people": "People"
+      "people": "People",
+      "general": "General"
     },
     "brandChannel": {
       "SHOPEE": "Shopee",
@@ -17217,6 +17771,8 @@
     "chuaCoSpaceClients": "No Clients space where you can create tasks — ask an administrator to add you",
     "chuaCoSpaceHrFin": "No HR & FIN space where you can create tasks — ask an administrator to add you",
     "banChuaLaThanhVienSpace": "You aren't a member of any project space where you can create tasks — ask an administrator to add you",
+    "banChuaLaThanhVienGeneral": "You aren't a member of the General space — ask an administrator to add you",
+    "spaceDonGianKhongCoSprint": "Simple spaces have no sprints",
     "dichVuKhongTonTaiHoacNgung": "The service doesn't exist or is no longer used",
     "teamKhongTonTaiHoacNgung": "The team doesn't exist or is no longer active",
     "khongDoiDuocKhongGian": "The area of an existing task can't be changed",
@@ -17334,7 +17890,7 @@
     "nguoiDuyetKhongDuocLa": "The reviewer can't be the assignee",
     "chiNguoiDuyetDaChonCeo": "Only the selected reviewer, the CEO or an administrator can approve level 1",
     "chiCeoHoacQuanTriDuyetCapCeo": "Only the CEO or an administrator can approve the CEO level",
-    "viecDangChoDuyetChiCeo": "This task is waiting for approval — only the CEO or an administrator can move it to Done (use Approve)",
+    "viecDangChoDuyetChiCeo": "This task is waiting for approval — only the CEO or an administrator can move it to Done (use the Approve button in the task details panel)",
     "viecCuaAgentKhongDuyetHaiCap": "AI Agent tasks don't use 2-level approval",
     "chiNguoiLamHoacNguoiCoQuyenTrinh": "Only the assignee or someone who can edit the task can submit it",
     "nhapNoiDungBinhLuan": "Enter a comment",
@@ -17498,6 +18054,7 @@
     "workingLinkTaiChinhChiXem": "Finance can only view working links, not add them",
     "workingLinkKhongDuocSua": "Only the person who added it, the client's PIC, the CEO or a Commercial Manager can edit this link",
     "workingLinkKhongDuocXoa": "Only the person who added it, the CEO or a system admin can delete this link",
+    "workingLinkDaCo": "This link already exists for this client",
     "workingLinkOCanNhap": "{column}: required",
     "workingLinkOCanChonMot": "{column}: pick an option",
     "workingLinkOCanChonNhieu": "{column}: pick at least 1 option",
@@ -17537,8 +18094,50 @@
     "myWorkOrderDanhSachSai": "Invalid task list",
     "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first",
     "clientListChiCeoQuanLyDoiTrangThai": "Only the CEO and commercial managers can change a client's status",
+    "meetingKhongTonTai": "The meeting doesn't exist or you can't view it",
+    "meetingChiChuTri": "Only the organizer can edit, cancel or complete the meeting",
+    "meetingDaHuy": "The meeting is cancelled — it can't be edited or reopened",
+    "meetingDaXong": "The meeting is done — it can't be edited",
+    "meetingKhongThamDu": "You're not an attendee of this meeting",
+    "meetingHuyKhongTraLoi": "The meeting is cancelled — you can't change your response",
+    "meetingKetThucTruoc": "End time must be after start time",
+    "meetingQuaDai": "A meeting can last at most 24 hours",
+    "meetingGioSai": "Invalid start / end time",
+    "meetingKhongTaoDuoc": "You can't create meetings in this workspace",
+    "meetingChiXem": "You only have view access — you can't create meetings",
+    "meetingCanKhach": "Choose a client for a Clients meeting",
+    "meetingKhongThayKhach": "Client not found — choose again",
+    "meetingNhanSai": "The brand doesn't belong to the chosen client — choose again",
+    "meetingDuAnSai": "The project doesn't belong to the chosen client — choose again",
+    "meetingNguoiKhongCon": "An attendee doesn't exist or is locked",
+    "meetingChuTriKhac": "You need the “Schedule for others” permission to pick another organizer",
+    "meetingKhachNgoaiCeo": "Only the CEO or a Manager can invite external guests",
+    "meetingEmailKhachSai": "Invalid guest email: {email}",
+    "meetingQuaNhieuKhach": "At most 20 external guests",
+    "meetingQuaNhieuNguoi": "At most 50 attendees",
+    "meetingSuaOChiTiet": "This is a meeting — open the meeting details to edit or cancel it",
+    "meetingChuaKetNoiGoogle": "The organizer hasn't connected Google — connect Google to sync and invite external guests",
+    "meetingDongBoLoi": "Google Calendar sync failed — the meeting is still saved in Ogs OS, press Retry later",
+    "meetingMaSai": "Invalid meeting ID",
+    "meetingNhapTen": "Enter the meeting name",
+    "meetingTenQuaDai": "Meeting name can be at most 200 characters",
+    "meetingKhongGianSai": "Invalid workspace",
+    "meetingHinhThucSai": "Invalid meeting format",
+    "meetingDiaDiemQuaDai": "Meeting link / location can be at most 500 characters",
+    "meetingAgendaQuaDai": "Agenda can be at most 2000 characters",
+    "meetingWorkingLinkQuaDai": "Working link can be at most 2000 characters",
+    "meetingDanhSachNguoiSai": "Invalid attendee list",
+    "meetingDanhSachKhachSai": "Invalid guest list",
+    "meetingTraLoiSai": "Invalid response",
+    "meetingKhongLuuDuoc": "Couldn't save the meeting, please try again",
     "trashChiCeo": "Only the V6.3 CEO can view Deleted items and restore them",
     "trashKhongCo": "This item is not in Deleted items",
-    "trashKhoiPhucChaTruoc": "Restore the parent task first"
+    "trashKhoiPhucChaTruoc": "Restore the parent task first",
+    "taskStudioRiengTuChiNguoiTao": "Private tasks can only be assigned to their creator, with no collaborators",
+    "taskStudioRiengTuKhongDuyet": "Private tasks have no reviewer and only remind their creator",
+    "taskBatchToiDa": "Bulk assign allows up to 50 people at a time",
+    "taskBatchChuaChonNguoi": "Pick at least 1 recipient",
+    "taskBatchRiengTu": "Private tasks can't be bulk assigned",
+    "taskBatchBiChan": "No task was created — can't assign to: {list}"
   }
 }

@@ -38,7 +38,10 @@ import { mergeAssignees } from "@/lib/tasks/open-assignee-model";
 import { ceoOpenSpaceOf } from "@/lib/tasks/ceo-creator-server";
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
+import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
+import { canCreateClient } from "@/lib/crm/client-status-model";
 import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
+import { isTaskOthersOn } from "@/lib/create-studio/create-studio-flag";
 import { WORK_AREAS, allowedAreas, areaOfSpace, creatableAreas, formAreaSpaces, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import {
   quickCreateCodeLabel,
@@ -257,14 +260,20 @@ export interface TaskCreateArea {
 /**
  * Không gian người gọi được chọn (theo vai trò) + space của từng Không gian (formAreaSpaces — OGS-243). Máy chủ kiểm lại khi lưu.
  * OGS-291: bỏ Không gian không có nơi lưu nào người gọi tạo được việc (vd vai Kinh doanh không thuộc space OGS OS → không hiện "OS").
+ * OGS-369: `pageSpaceId` (form chung mở từ Bảng / Danh sách / Lộ trình / dự án của 1 space) — space đó nằm trong danh sách space tạo được
+ * của Không gian nào thì thay space mặc định của Không gian đó (1 nút vẫn = 1 nơi lưu). Không tạo được ở đó → giữ mặc định.
  */
-export async function getTaskCreateSetup(): Promise<{ areas: TaskCreateArea[] }> {
+export async function getTaskCreateSetup(opts?: { pageSpaceId?: string | null }): Promise<{ areas: TaskCreateArea[] }> {
   const session = await requireAuth();
   const actor = await loadAreaActor(session);
-  const allowed = allowedAreas(actor);
+  // OGS-355: General chỉ đưa vào form khi bật cờ CREATE_STUDIO_TASK_OTHERS (gộp xong mới bật; tắt cờ = quay lui, chip ẩn ở mọi form).
+  const allowed = allowedAreas(actor).filter((area) => area !== "GENERAL" || isTaskOthersOn(process.env));
+  const pageSpaceId = typeof opts?.pageSpaceId === "string" && isId(opts.pageSpaceId) ? opts.pageSpaceId : null;
   const areas = await Promise.all(
     allowed.map(async (area) => {
-      const spaces = formAreaSpaces(area, await listAreaSpaces(session, area, actor));
+      const all = await listAreaSpaces(session, area, actor);
+      const page = pageSpaceId ? all.find((s) => s.id === pageSpaceId) : undefined;
+      const spaces = page ? [page] : formAreaSpaces(area, all);
       return {
         area,
         spaces: spaces.map((s) => ({
@@ -273,7 +282,7 @@ export async function getTaskCreateSetup(): Promise<{ areas: TaskCreateArea[] }>
           key: s.key,
           type: s.type,
           // Clients: chỉ loại Task; HR & FIN: máy chủ tự chọn loại theo Không gian (không có ô Loại); Nội bộ: User Story / Task.
-          types: area === "INTERNAL" ? quickCreateTypes(s.types) : area === "CLIENTS" ? quickCreateTypes(s.types).filter((t) => t.kind === "task") : [],
+          types: area === "INTERNAL" || area === "GENERAL" ? quickCreateTypes(s.types) : area === "CLIENTS" ? quickCreateTypes(s.types).filter((t) => t.kind === "task") : [],
           requiresCustomer: area === "CLIENTS",
         })),
       };
@@ -312,7 +321,8 @@ const ctxId = (v: unknown): string | null => (isId(v) ? v : null);
 
 /**
  * Menu "+ Tạo nhanh" của người gọi (spec OGS-62 mục 7, 8, 9) — quyền tính ở server:
- *  - Khách: space CRM có "customer.create" (như nút Thêm khách của tab CRM).
+ *  - Khách: space CRM có "customer.create" (như nút Thêm khách của tab CRM). OGS-367: cờ createStudio.client bật → thêm điều kiện
+ *    canCreateClient (CEO / Manager), "Khách" mở drawer Create Studio.
  *  - Deal: space CRM có loại Deal + "issue.create" (như nút Thêm deal của tab Deal). Đang ở hồ sơ khách → theo space của khách.
  *  - Task: space tạo được User Story / Task (listQuickCreateSpaces — như hộp tạo nhanh).
  * `input` (tuỳ chọn) = ngữ cảnh trang: { spaceId, customerId } (hồ sơ khách) / { spaceId, projectId } (dự án) → điền sẵn.
@@ -323,6 +333,9 @@ export async function getQuickCreateMenu(input?: unknown): Promise<QuickCreateMe
   const ctx = { spaceId: ctxId(raw.spaceId), customerId: ctxId(raw.customerId), projectId: ctxId(raw.projectId) };
   const userId = session.user.id;
   const isAdmin = isSystemAdmin(session);
+  // OGS-367: cờ createStudio.client bật → "Khách" mở drawer Create Studio, chỉ người tạo được Client (CEO / Manager — canCreateClient).
+  const customerStudio = isCreateStudioOn("client", process.env);
+  const canClient = !customerStudio || canCreateClient(session.user.workScope, session.user.role === "SYSTEM");
   const [taskSpaces, crmSpaces] = await Promise.all([
     listQuickCreateSpaces(),
     db.space.findMany({
@@ -334,7 +347,7 @@ export async function getQuickCreateMenu(input?: unknown): Promise<QuickCreateMe
   const flags = await Promise.all(
     crmSpaces.map(async (s) => ({
       space: { id: s.id, name: s.name },
-      customer: await canAccessSpace(session, s.id, "customer.create"),
+      customer: canClient && (await canAccessSpace(session, s.id, "customer.create")),
       deal: s.workItemTypes.length > 0 && (await canAccessSpace(session, s.id, "issue.create")),
     })),
   );
@@ -371,6 +384,7 @@ export async function getQuickCreateMenu(input?: unknown): Promise<QuickCreateMe
   return {
     kinds: quickCreateKinds({ customerSpaces: customerSpaces.length, dealSpaces: dealSpaces.length, canTask: taskSpaces.length > 0, customer }),
     customerSpaces,
+    customerStudio,
     dealSpaces,
     customer,
     project,

@@ -19,6 +19,7 @@ import { Avatar } from "@/components/sales/customer/customer-ui";
 import { BTN_OUTLINE, BTN_SOLID, CARD, FOCUS_RING } from "@/components/sales/customer/customer-styles";
 import { TabNoResults } from "@/components/sales/customer/customer-tab-states";
 import { CreateCustomerTaskDialog, LinkProjectDialog, LinkTaskDialog } from "@/components/sales/customer/customer-linked-work-dialogs";
+import { TaskCreateStudio } from "@/components/create-studio/task-create-studio";
 import { unlinkCustomerProject, unlinkCustomerTask } from "@/actions/crm-customer-work";
 import type { CustomerWorkCatalog } from "@/actions/crm-customer-work-catalog";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -235,27 +236,42 @@ export function CustomerWorkCatalogPanel({
       {dialog === "project" && <LinkProjectDialog spaceId={spaceId} customerId={customerId} onClose={() => setDialog(null)} onLinked={() => router.refresh()} />}
       {dialog === "task" && <LinkTaskDialog spaceId={spaceId} customerId={customerId} onClose={() => setDialog(null)} onLinked={() => router.refresh()} />}
       {dialog === "create" && (
-        <CreateCustomerTaskDialog
-          spaceId={spaceId}
-          customerId={customerId}
-          customerName={customerName}
-          projects={data.projects}
-          onClose={() => setDialog(null)}
-          onCreated={(list, done) => {
-            if (done) setDialog(null);
-            const [created] = list;
-            if (list.length === 1 && done) {
-              toast.success(tr("daTao", { code: created.code }), {
-                duration: 10_000,
-                action: { label: tr("moViec"), onClick: () => router.push(workItemHref(created.spaceId, created.id)) },
-              });
-            } else {
-              // OGS-332: nhiều nhãn → "Đã tạo N việc" kèm mã (và nhãn) từng việc.
-              const codes = list.map((c) => (c.brandName ? `${c.code} (${c.brandName})` : c.code)).join(", ");
-              toast.success(tr("daTaoNhieuViec", { count: list.length, codes }), { duration: 10_000 });
-            }
-            router.refresh();
+        // OGS-369: form Tạo việc chung (Khách hàng + khách này, dự án chọn sẵn khi khách có đúng 1 dự án ở Clients); cờ createStudio.task tắt
+        // → hộp cũ (nhiều nhãn).
+        <TaskCreateStudio
+          context={{
+            source: "clientStudio",
+            area: "CLIENTS",
+            spaceId,
+            customerId,
+            projectId: data.projects.filter((p) => p.spaceId === spaceId).length === 1 ? data.projects.find((p) => p.spaceId === spaceId)?.id : null,
           }}
+          onClose={() => setDialog(null)}
+          onCreated={() => router.refresh()}
+          legacy={() => (
+            <CreateCustomerTaskDialog
+              spaceId={spaceId}
+              customerId={customerId}
+              customerName={customerName}
+              projects={data.projects}
+              onClose={() => setDialog(null)}
+              onCreated={(list, done) => {
+                if (done) setDialog(null);
+                const [created] = list;
+                if (list.length === 1 && done) {
+                  toast.success(tr("daTao", { code: created.code }), {
+                    duration: 10_000,
+                    action: { label: tr("moViec"), onClick: () => router.push(workItemHref(created.spaceId, created.id)) },
+                  });
+                } else {
+                  // OGS-332: nhiều nhãn → "Đã tạo N việc" kèm mã (và nhãn) từng việc.
+                  const codes = list.map((c) => (c.brandName ? `${c.code} (${c.brandName})` : c.code)).join(", ");
+                  toast.success(tr("daTaoNhieuViec", { count: list.length, codes }), { duration: 10_000 });
+                }
+                router.refresh();
+              }}
+            />
+          )}
         />
       )}
       <ConfirmDialog

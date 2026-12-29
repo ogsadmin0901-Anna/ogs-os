@@ -11,6 +11,7 @@ import { dealOutcome } from "@/lib/crm/deal-outcome";
 import { DEAL_STATUS_LABEL } from "@/lib/crm/deal-model";
 import { contactChannelLabel, contactRoleLabel } from "@/lib/crm/customer-info-model";
 import { VIA_CLAUDE_FIELD } from "@/lib/mcp/via-claude";
+import { logCreatedViaConnector } from "@/lib/mcp/created-via";
 import { normalizeInstant, optLimit, optString, type ToolArgs } from "@/lib/mcp/tool-defs";
 import {
   activityTypeArg,
@@ -556,6 +557,7 @@ export const CRM_HANDLERS: Record<string, Handler> = {
       customerId: c.id,
     } as Parameters<typeof createWorkItem>[0]);
     await logDeal(item.id, session.user.id, mcpLogText("Tạo deal"));
+    await logCreatedViaConnector(item.id, session.user.id);
     const { view } = await dealView(item.id);
     return { ok: true, message: `Đã tạo deal ${view.code ?? view.task_key} – ${view.title} (stage ${view.stage ?? "—"}, ${view.deal_status})`, deal: view };
   },

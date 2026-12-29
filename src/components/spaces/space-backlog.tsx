@@ -38,6 +38,7 @@ import { useTranslations } from "next-intl";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { resolveListState } from "@/lib/screen-state-model";
 import { QuickCreateExtraSection } from "@/components/quick-create/quick-create-extra-fields";
+import { StudioLegacySwitch, TaskCreateStudio } from "@/components/create-studio/task-create-studio";
 import { compactFormActive, compactToggleKind, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import { EMPTY_QUICK_CREATE_EXTRA, quickCreateExtraBlocked, quickCreateExtraInput, type QuickCreateExtra } from "@/lib/quick-create-extra";
 import { AssigneeKindSwitch, WorkKindGroupHeader, workKindEmptyText } from "@/components/work-kind/assignee-kind-switch";
@@ -153,6 +154,9 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   const [dropTarget, setDropTarget] = useState<{ id: string; pos: "above" | "below" } | null>(null);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [createSection, setCreateSection] = useState<string | null>(null);
+  // OGS-369: "+ Tạo" (không phải mục giai đoạn Deal của CRM) mở form Tạo việc chung — vào sprint của mục / sprint đang lọc. Cờ createStudio.task
+  // tắt → dòng tạo nhanh cũ ngay trong mục (StudioLegacySwitch).
+  const [studioAt, setStudioAt] = useState<{ sectionId: string; sprintId: string | null } | null>(null);
   const [createTitle, setCreateTitle] = useState("");
   const [createTypeId, setCreateTypeId] = useState<string>(workItemTypes[0]?.id ?? "");
   // Người phụ trách của việc tạo nhanh (chưa giao ai → mặc định người tạo). undefined = chưa đụng → server tự điền.
@@ -463,6 +467,16 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
     finally { setMoveSaving(false); }
   }, [moveBusy, workItems, router]);
 
+  /** Mở dòng tạo nhanh cũ ngay trong mục (Deal theo giai đoạn của CRM, hoặc cờ form chung tắt). */
+  function openInlineCreate(sectionId: string) {
+    setCreateSection(sectionId); setCreateTitle(""); setCreateExtra(EMPTY_QUICK_CREATE_EXTRA); setCreateTypeId(workItemTypes[0]?.id ?? "");
+  }
+  /** "+ Tạo" của 1 mục: CRM theo giai đoạn tạo Deal → dòng cũ; còn lại → form Tạo việc chung. */
+  function openCreate(sectionId: string, sprintId: string | null) {
+    if (stages.length > 0) openInlineCreate(sectionId);
+    else setStudioAt({ sectionId, sprintId });
+  }
+
   async function handleCreate(sectionId: string | null) {
     if (!createTitle.trim() || quickCreateExtraBlocked(createExtra)) return;
     setCreating(true);
@@ -700,7 +714,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
                 ) : null}
               </form>
             ) : canCreateItems && (
-              <button onClick={() => { setCreateSection(sectionId); setCreateTitle(""); setCreateExtra(EMPTY_QUICK_CREATE_EXTRA); setCreateTypeId(workItemTypes[0]?.id ?? ""); }}
+              <button onClick={() => openCreate(sectionId, sprintId)}
                 className="flex w-full items-center gap-2 border-t border-dashed border-slate-200 px-4 py-2.5 text-[12px] font-medium text-slate-400 hover:bg-blue-50/40 hover:text-blue-600 transition-colors">
                 <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
                 {tr("create")}
@@ -714,17 +728,15 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
 
   // Nút Tạo của trạng thái "Chưa có dữ liệu": mở ô tạo nhanh ở mục đầu (Việc chưa xếp, hoặc giai đoạn đầu của CRM).
   const firstSectionId = stages.length > 0 ? `stage-${stages[0].id}` : projectMode ? "list" : "backlog";
-  const openFirstQuickCreate = () => {
-    setCreateSection(firstSectionId);
-    setCreateTitle("");
-    setCreateExtra(EMPTY_QUICK_CREATE_EXTRA);
-    setCreateTypeId(workItemTypes[0]?.id ?? "");
-  };
+  const openFirstQuickCreate = () => openCreate(firstSectionId, firstSectionId === "list" ? listCreateSprintOf() : null);
 
   // ───────── OGS-284: tab Danh sách của space loại Dự án ─────────
+  function listCreateSprintOf(): string | null {
+    return filters.sprintId !== ALL && filters.sprintId !== NO_SPRINT ? filters.sprintId : null;
+  }
   const listCreateId = "list";
   // Việc tạo nhanh ở Danh sách vào sprint đang lọc (lọc đúng 1 sprint), không thì chưa xếp sprint.
-  const listCreateSprint = filters.sprintId !== ALL && filters.sprintId !== NO_SPRINT ? filters.sprintId : null;
+  const listCreateSprint = listCreateSprintOf();
   const defaultKind: AssigneeKind = workKind ? defaultAssigneeKind(workKind) : "all";
   const kindVisible = wk.enabled && wk.switchVisible;
   const kindChanged = kindVisible && assigneeKind !== defaultKind;
@@ -799,7 +811,7 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
             ) : null}
           </form>
         ) : canCreateItems && (
-          <button type="button" onClick={() => { setCreateSection(listCreateId); setCreateTitle(""); setCreateExtra(EMPTY_QUICK_CREATE_EXTRA); setCreateTypeId(workItemTypes[0]?.id ?? ""); }}
+          <button type="button" onClick={() => openCreate(listCreateId, listCreateSprint)}
             className="flex min-h-11 w-full items-center gap-2 border-t border-dashed border-slate-200 px-4 text-[13px] font-medium text-slate-500 hover:bg-blue-50/40 hover:text-blue-600 transition-colors">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M8 3v10M3 8h10" /></svg>
             {tr("create")}
@@ -812,7 +824,8 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
   // Menu ⋯ Sprint cạnh nút Lọc (G2): Bắt đầu / Hoàn thành / Mục tiêu sprint + Tạo sprint. Chỉ người quản lý sprint.
   const goalSprint = runningSprint ?? nextSprintToStart ?? null;
   const sprintMenuOpen = sprintMenuId === listCreateId;
-  const sprintMenu = projectMode && canManageSprints ? (
+  // OGS-355: space mẫu Đơn giản không có sprint → không có menu Sprint.
+  const sprintMenu = projectMode && canManageSprints && spaceType !== "SIMPLE" ? (
     <div className="relative shrink-0">
       <button type="button" onClick={() => setSprintMenuId(sprintMenuOpen ? null : listCreateId)} aria-haspopup="menu" aria-expanded={sprintMenuOpen}
         aria-label={tl("sprintMenu")} title={tl("sprintMenu")}
@@ -980,6 +993,22 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
         <SprintCreateInline spaceId={spaceId} sprints={sprints}
           onCreated={() => { setCreatingSprint(false); router.refresh(); }}
           onCancel={() => setCreatingSprint(false)} />
+      )}
+
+      {studioAt && (
+        <TaskCreateStudio
+          context={{
+            source: "kanban",
+            spaceId,
+            sprintId: studioAt.sprintId,
+            placeLabel: studioAt.sprintId ? (sprints.find((sp) => sp.id === studioAt.sprintId)?.name ?? null) : null,
+          }}
+          spaceFromContext
+          notify
+          onClose={() => setStudioAt(null)}
+          onCreated={() => router.refresh()}
+          legacy={() => <StudioLegacySwitch run={() => { openInlineCreate(studioAt.sectionId); setStudioAt(null); }} />}
+        />
       )}
 
       {bulkSprintOpen && (

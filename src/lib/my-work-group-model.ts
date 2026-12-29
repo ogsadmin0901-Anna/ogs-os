@@ -237,8 +237,8 @@ export function groupByProject<E extends BlockEntry>(entries: readonly E[], opts
   return groupByNamed(entries, "project", { named: "project", none: "noProject" }, opts.now);
 }
 
-/** OGS-318: thứ tự 4 khối Không gian (cùng thứ tự ô lọc Không gian — PLAN_FILTER_WORKSPACES). */
-export const WORKSPACE_BLOCK_ORDER: readonly PlanSpaceKey[] = [CLIENT_KEY, "finance_legal", "people", "ai_os"];
+/** OGS-318: thứ tự khối Không gian (cùng thứ tự ô lọc Không gian — PLAN_FILTER_WORKSPACES). OGS-355: General sau OS. */
+export const WORKSPACE_BLOCK_ORDER: readonly PlanSpaceKey[] = [CLIENT_KEY, "finance_legal", "people", "ai_os", "general"];
 
 /** Khoá 1 trong 4 Không gian của việc: mọi khách (kể cả việc FIN gắn khách) → "client"; "business" → OS. */
 export function workspaceBlockKey(entry: SpaceEntry): PlanSpaceKey {
@@ -246,7 +246,7 @@ export function workspaceBlockKey(entry: SpaceEntry): PlanSpaceKey {
   return key === CLIENT_KEY || key.startsWith(`${CLIENT_KEY}:`) ? CLIENT_KEY : key;
 }
 
-/** OGS-318: Không gian — đúng 4 khối Khách hàng · Tài chính · Nhân sự · OS (khối trống không tạo). */
+/** OGS-318: Không gian — khối Khách hàng · Tài chính · Nhân sự · OS · General (OGS-355) (khối trống không tạo). */
 export function groupByWorkspace<E extends BlockEntry & SpaceEntry>(entries: readonly E[], opts: { now: Date }): WorkBlock<E>[] {
   const map = bucket(entries, workspaceBlockKey);
   const order = (k: string) => {

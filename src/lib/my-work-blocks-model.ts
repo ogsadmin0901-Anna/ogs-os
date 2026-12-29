@@ -2,7 +2,7 @@ import type { Ymd } from "@/lib/calendar-time";
 import { blockCounts, type BlockEntry as GroupBlockEntry, type WorkBlock } from "@/lib/my-work-group-model";
 import { compareMobileEntries } from "@/lib/my-work-mobile-model";
 import type { PlanStatus } from "@/lib/my-work-plan-model";
-import { CLIENT_KEY, customerIdOfKey, spaceKeyOf, type SpaceEntry } from "@/lib/my-work-space-model";
+import { CLIENT_KEY, GENERAL_SPACE_KEY, customerIdOfKey, spaceKeyOf, type SpaceEntry } from "@/lib/my-work-space-model";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { isClosedStatus } from "@/lib/work-item-status";
 
@@ -12,10 +12,11 @@ import { isClosedStatus } from "@/lib/work-item-status";
 //    việc Tài chính gắn khách) · FIN = Tài chính không gắn khách · People = Nhân sự (cả việc OS ở space People) · OS = phần còn lại (OS,
 //    OS cũ ở space dự án khác, chưa có Không gian). Mọi việc đều vào đúng 1 khối → tổng 4 khối = số trên "Tất cả"; không có khối thứ 5.
 //  - Thứ tự khối cố định FIN → Client → People → OS (chỉ áp cho tab Tất cả). Khối không có việc: bỏ hẳn.
+//  - OGS-355: thêm khối General (việc Không gian General — space GEN) sau OS; không có việc General thì vẫn chỉ 4 khối như cũ.
 //  - Trong khối: quá hạn → hôm nay → hạn gần → xa → không hạn (compareMobileEntries).
 //  - Gập / mở lưu trong trình duyệt (localStorage MY_WORK_BLOCKS_STORAGE_KEY): danh sách khối đang gập, đọc lại bỏ giá trị lạ.
 
-export const MY_WORK_BLOCKS = ["fin", "client", "people", "os"] as const;
+export const MY_WORK_BLOCKS = ["fin", "client", "people", "os", "general"] as const;
 export type MyWorkBlock = (typeof MY_WORK_BLOCKS)[number];
 
 export const isMyWorkBlock = (v: unknown): v is MyWorkBlock => typeof v === "string" && (MY_WORK_BLOCKS as readonly string[]).includes(v);
@@ -26,6 +27,7 @@ export function blockOf(entry: SpaceEntry): MyWorkBlock {
   if (key === CLIENT_KEY || customerIdOfKey(key) !== null) return "client";
   if (key === "finance_legal") return "fin";
   if (key === "people") return "people";
+  if (key === GENERAL_SPACE_KEY) return "general";
   return "os";
 }
 

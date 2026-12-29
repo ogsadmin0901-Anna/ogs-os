@@ -19,7 +19,15 @@ import { changeClientStatusFromScreen } from "@/actions/clients-screen";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { ClientStatusValue } from "@/lib/crm/client-status-model";
 import type { ClientFinance } from "@/lib/crm/clients-overview-model";
-import { clientRowHref, clientsCreateHref, clientsTabHref, type ClientListRow, type ClientsListView } from "@/lib/crm/clients-screen-model";
+import {
+  CLIENTS_MAIN_ACTION_EVENT,
+  clientRowHref,
+  clientsCreateHref,
+  clientsTabHref,
+  type ClientListRow,
+  type ClientsListView,
+  type ClientsMainAction,
+} from "@/lib/crm/clients-screen-model";
 import {
   CLIENT_STAT_CARDS,
   EMPTY_CLIENT_LIST_FILTER,
@@ -46,6 +54,8 @@ import { cn } from "@/lib/utils";
 //  - Khối "Tổng quan danh mục" chỉ khi máy chủ gửi `finance` (CEO / Tài chính — canSeePortfolioMoney); tiền đủ chữ số, canh phải.
 //  - Giữ như cũ: nút "＋ Tạo khách" ở đầu màn (trạng thái trống vẫn có nút Tạo); CEO V6.3 (canDelete) có ô chọn đầu dòng + thanh "Xoá n khách"
 //    + nút ⋯ Xoá khách hàng (điện thoại: nút ⋯ trên thẻ).
+// OGS-367: cờ createStudio.client bật (createStudio) → nút Tạo ở trạng thái trống mở drawer Create Studio (drawer nằm ở nút chính đầu màn —
+// clients-nav.tsx, gọi qua CLIENTS_MAIN_ACTION_EVENT) thay vì sang trang /customers/new. Tắt cờ → link trang cũ như trước.
 
 export function ClientsListTab({
   spaceId,
@@ -54,6 +64,7 @@ export function ClientsListTab({
   rows,
   view: initialView = "table",
   canCreate,
+  createStudio = false,
   canExport,
   canDelete = false,
   canDrag = false,
@@ -67,6 +78,8 @@ export function ClientsListTab({
   rows: readonly ClientListRow[];
   view?: ClientsListView;
   canCreate: boolean;
+  /** OGS-367: cờ createStudio.client — nút Tạo mở drawer. */
+  createStudio?: boolean;
   canExport: boolean;
   /** OGS-322: CEO V6.3 — ô chọn + nút Xoá khách. */
   canDelete?: boolean;
@@ -168,12 +181,22 @@ export function ClientsListTab({
     </span>
   );
 
-  const createButton = canCreate ? (
+  const createButton = !canCreate ? null : createStudio ? (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={() => window.dispatchEvent(new CustomEvent<ClientsMainAction>(CLIENTS_MAIN_ACTION_EVENT, { detail: "createClient" }))}
+      className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}
+    >
+      <Plus size={14} aria-hidden />
+      {t("taoKhachHang")}
+    </button>
+  ) : (
     <Link href={clientsCreateHref(spaceId)} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}>
       <Plus size={14} aria-hidden />
       {t("taoKhachHang")}
     </Link>
-  ) : null;
+  );
   const chip = (s: ClientStatusValue) => <span className={cn("chip", s === "ACTIVE" && "activechip")}>{statusText(s)}</span>;
   const dash = <span className="meta">—</span>;
 

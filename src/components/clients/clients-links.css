@@ -1,0 +1,377 @@
+/*
+ * OGS-359 — tab Working link (Client Studio V3 · US3): CSS mockup Tab 3 Anna gửi 28/12 (Thiên An dán ở OGS-359). Dùng CHUNG giá trị CSS với
+ * Tab 1 (OGS-357 bình luận 2/3, 3/3: .panel, .filters, .search, .tablewrap, table, .namecell, .initial, .chip, .activechip, .mobilecards,
+ * .mobilecard…) — chép nguyên giá trị. CHỈ áp trong khung `.cslinks` (clients-links-tab.tsx) để không đè lớp Tailwind / màn khác (.chip,
+ * table… là tên chung).
+ *  - Biến màu mockup (--g, --line, --muted, --soft, --card, --bright, --shadow) trỏ về token màu OS như khung US0 (OGS-356) và Tab 1.
+ *  - Ô chọn dùng CustomSelect (quy ước repo) thay <select> của mockup → bọc trong `.fsel` mang cỡ của `.filters select`.
+ *  - .viewnote (CSS riêng Tab 3) chỉ dùng khi cần báo gì; bản thật bỏ dòng ghi chú dưới bảng của mockup.
+ *  - Thêm (mockup không có): chỉ báo đang tải (.loadingbar, [aria-busy]), nút "Tải thêm" (.loadmore), thẻ điện thoại là nút bấm mở Chi tiết.
+ *  - Giữ 2 mốc 900px / 600px của mockup.
+ * Test khoá selector: src/lib/crm/customer-working-link-studio-wiring.test.ts (mọi selector bắt đầu bằng `.cslinks`).
+ */
+
+.cslinks {
+  --g: var(--os-accent);
+  --line: var(--os-line);
+  --muted: var(--os-muted);
+  --soft: var(--os-accent-soft);
+  --card: var(--os-surface);
+  --bright: var(--os-accent);
+  --shadow: var(--os-shadow-card);
+  min-width: 0;
+  color: var(--os-ink);
+}
+
+/* ---------- Panel ---------- */
+
+.cslinks .panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.cslinks .panelhead {
+  padding: 17px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.cslinks .panelhead h2 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.cslinks .panelhead .acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.cslinks .sub {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+.cslinks .viewnote {
+  font-size: 13px;
+  background: #e9f3e2;
+  color: #395a38;
+  padding: 11px 14px;
+  border-radius: 10px;
+  margin-bottom: 13px;
+}
+
+/* ---------- Nút ---------- */
+
+.cslinks .mini {
+  font-size: 12px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--os-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cslinks .mini:hover {
+  border-color: var(--bright);
+}
+
+.cslinks .mini:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.cslinks .primary {
+  background: var(--os-primary);
+  border-color: var(--os-primary);
+  color: white;
+  font-weight: 600;
+}
+
+.cslinks .primary:hover {
+  background: var(--os-primary-hover);
+  border-color: var(--os-primary-hover);
+}
+
+/* ---------- Hàng lọc ---------- */
+
+.cslinks .filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cslinks input.search {
+  flex: 1;
+  min-width: 150px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 14px;
+  background: white;
+  color: var(--os-ink);
+}
+
+.cslinks input.search:focus {
+  outline: none;
+  border-color: var(--g);
+  box-shadow: 0 0 0 3px var(--soft);
+}
+
+.cslinks .filters .fsel {
+  width: 190px;
+  max-width: 220px;
+  font-size: 14px;
+}
+
+/* ---------- Đang tải ---------- */
+
+.cslinks .loadingbar {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: #f7f9f6;
+}
+
+.cslinks .panelbody[aria-busy="true"] {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+/* ---------- Bảng ---------- */
+
+.cslinks .tablewrap {
+  overflow: auto;
+}
+
+.cslinks table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+
+.cslinks th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  background: #f7f9f6;
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.cslinks td {
+  padding: 11px 13px;
+  border-bottom: 1px solid #edf0eb;
+  vertical-align: middle;
+}
+
+.cslinks tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cslinks td.act {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cslinks .namecell {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 180px;
+}
+
+.cslinks .initial {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  background: #e2edda;
+  color: var(--g);
+  border-radius: 8px;
+  font-weight: 800;
+}
+
+.cslinks .namecell b {
+  font-size: 14px;
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.cslinks .namecell a {
+  color: inherit;
+}
+
+.cslinks .namecell a:hover {
+  text-decoration: underline;
+}
+
+.cslinks .meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cslinks .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cslinks .chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 7px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  background: #eff2ef;
+  color: #56655b;
+}
+
+.cslinks .activechip {
+  background: #e1efdb;
+  color: #2d642f;
+}
+
+.cslinks .loadmore {
+  display: flex;
+  justify-content: center;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+/* ---------- Thẻ link (điện thoại) ---------- */
+
+.cslinks .mobilecards {
+  display: none;
+}
+
+.cslinks .mobilecard {
+  padding: 13px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  width: 100%;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.cslinks .mobilecard:last-child {
+  border-bottom: 0;
+}
+
+.cslinks .mobilecard .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.cslinks .mobilecard b {
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cslinks .mobilecard .line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.cslinks .mobilecard .meta {
+  font-size: 12px;
+}
+
+.cslinks .mobilecard .end {
+  text-align: right;
+  min-width: 48px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- ≤ 600px (điện thoại) ---------- */
+
+@media (max-width: 600px) {
+  .cslinks .panel {
+    border-radius: 11px;
+    margin-bottom: 12px;
+  }
+
+  .cslinks .panelhead {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .cslinks .sub {
+    font-size: 12px;
+  }
+
+  .cslinks .filters {
+    padding: 10px;
+    gap: 7px;
+  }
+
+  .cslinks .filters .search {
+    flex: 1 1 100%;
+    padding: 9px 10px;
+  }
+
+  /* CustomSelect (padding + mũi tên) rộng hơn <select> mockup → 3 ô / 1 hàng bị cắt chữ ở 375px (UI/UX trả về OGS-359).
+     Chia 2 cột: Type + Source 1 hàng, Status xuống hàng (giãn đủ hàng) — đọc đủ "Mọi source" / "Mọi status" / "External". */
+  .cslinks .filters .fsel {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    max-width: 100%;
+    width: auto;
+    font-size: 13px;
+  }
+
+  .cslinks .tablewrap {
+    display: none;
+  }
+
+  .cslinks .mobilecards {
+    display: block;
+  }
+
+  .cslinks .mobilecard {
+    padding: 10px 12px;
+  }
+
+  .cslinks .chip {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+}

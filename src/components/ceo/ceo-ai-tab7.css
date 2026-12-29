@@ -1,0 +1,119 @@
+/*
+ * Tab 7 «Quản trị bằng AI» (OGS-344) — PHẦN RIÊNG Tab 7 theo mockup Anna 28/12 (Thiên An dán ở OGS-344), chép nguyên giá trị. CSS chung
+ * (hero, banner, thẻ KPI, card, bảng, pill…) dùng lại ceo-tasks-tab5.css (khung `.ceo-dp`, lớp `dp-*`, biến `--dp-*`). Khung của Tab 7 là
+ * `.ceo-dp.ceo-ai7` → mọi selector ở đây bắt đầu bằng `.ceo-ai7` (không lọt sang Tab 5).
+ *  - Mockup .pill.red → .dp-pill.dp-red · .risk / .dot / .dot.danger → .dp-risk / .dp-dot / .dp-dot.dp-danger · .risk button → .dp-risk .dp-btn.
+ *  - Phần thêm của OS (không có trong mockup) ở cuối file: pill Idle, mức cảnh báo, việc nên làm, link «Xem tất cả cảnh báo», ghi chú Cost.
+ * Test khoá selector: src/lib/ceo/ceo-ai-model.test.ts.
+ */
+
+.ceo-ai7 .dp-pill.dp-red {
+  background: #fce9e4;
+  color: #a84839;
+}
+
+.ceo-ai7 .dp-risk {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--dp-line);
+}
+
+.ceo-ai7 .dp-risk:last-child {
+  border: 0;
+}
+
+.ceo-ai7 .dp-risk .dp-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dp-gold);
+  flex: none;
+  margin-top: 6px;
+}
+
+.ceo-ai7 .dp-risk .dp-dot.dp-danger {
+  background: var(--dp-red);
+}
+
+.ceo-ai7 .dp-risk b {
+  display: block;
+  font-size: 14px;
+}
+
+.ceo-ai7 .dp-risk small {
+  display: block;
+  color: var(--dp-muted);
+  font-size: 13px;
+  margin-top: 3px;
+}
+
+.ceo-ai7 .dp-risk .dp-btn {
+  margin-left: auto;
+  flex: none;
+  font-size: 12px;
+}
+
+/* ---------- Phần thêm của OS (không có trong mockup) ---------- */
+
+.ceo-ai7 .dp-risk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ceo-ai7 .dp-risk-body {
+  min-width: 0;
+}
+
+.ceo-ai7 .dp-risk-level {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: #94601b;
+  margin-bottom: 2px;
+}
+
+.ceo-ai7 .dp-risk-level.dp-danger {
+  color: var(--dp-red);
+}
+
+.ceo-ai7 .dp-risk .dp-risk-action {
+  color: var(--dp-ink);
+}
+
+.ceo-ai7 .dp-pill.dp-gray {
+  background: #eef1ec;
+  color: #5c6b63;
+}
+
+.ceo-ai7 .dp-more {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--dp-forest);
+  text-decoration: underline;
+  text-decoration-color: #b7cdb9;
+  text-underline-offset: 3px;
+}
+
+.ceo-ai7 .dp-more:hover {
+  text-decoration-color: var(--dp-green);
+}
+
+.ceo-ai7 .dp-muted {
+  color: var(--dp-muted);
+}
+
+@media (max-width: 700px) {
+  .ceo-ai7 .dp-risk {
+    flex-wrap: wrap;
+  }
+  .ceo-ai7 .dp-risk-body {
+    flex: 1 1 0;
+  }
+}

@@ -38,7 +38,7 @@ export const TASK_APPROVAL_MSG = {
   selfReviewer: "Người duyệt không được là chính người làm",
   level1Denied: "Chỉ Người duyệt đã chọn, CEO hoặc Quản trị được duyệt cấp 1",
   level2Denied: "Chỉ CEO hoặc Quản trị được duyệt cấp CEO",
-  lockedDone: "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt)",
+  lockedDone: "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt trong khung chi tiết việc)",
   agentTask: "Việc của Agent AI không theo luồng duyệt 2 cấp",
   submitDenied: "Chỉ người làm hoặc người có quyền sửa việc được trình",
   commentEmpty: "Nhập nội dung bình luận",
