@@ -2,7 +2,8 @@
 
 // Áp mẫu quy trình vào dự án (OGS-67): hộp thoại 3 bước ở trang danh sách Dự án — chọn mẫu (lọc Service Category) → chọn khách / dự án
 // → xem trước (Epic, Ngày bắt đầu, bỏ tích việc) → tạo. Việc thuộc dự án qua Epic (SpaceProjectEpic) như Tạo nhanh (resolveProjectGroup).
-// Quyền (spec mục 8): xem mẫu = mọi người đăng nhập; dự án = readableProjectWhere; tạo = "create" ở space của dự án (planWorkItemCreate).
+// Quyền (spec mục 8): xem mẫu = mọi người đăng nhập; dự án = readableProjectWhere; tạo = "create" ở space của dự án + hàm tạo việc lõi
+// (OGS-369: create-task-core — cùng luật và cùng khoá chống trùng với form Tạo việc chung).
 // OGS-131 (góp ý 11/12): chỉ áp vào dự án KHÁCH trong space Clients (CRM) — bắt buộc chọn khách, dự án cùng space với khách; không bao
 // giờ cho dự án của space phát triển (OGS AI OS). Thành viên Clients có quyền tạo việc là áp được (không cần quyền sửa khách). OGS-163:
 // không còn ô Nhóm việc — việc vào Epic chung của dự án (tên = tên dự án, chưa có thì tạo cùng giao dịch; src/lib/projects/project-default-epic.ts),
@@ -24,7 +25,17 @@ import { serviceCategoryOptions } from "@/lib/projects/project-business";
 import { loadCustomerAccess, loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { displayCode } from "@/lib/work-item-task-code";
 import { quickCreateTypes } from "@/lib/quick-create/quick-create-model";
-import { finishWorkItemCreate, nextTaskNumber, planWorkItemCreate, writeWorkItem, type WorkItemCreatePlan } from "@/lib/work-item-create";
+import { nextTaskNumber } from "@/lib/work-item-create";
+import {
+  claimIdempotencyKey,
+  findIdempotentTask,
+  finishTaskCore,
+  planTaskCore,
+  writeTaskCore,
+  type TaskCorePlan,
+  type TaskCoreWritten,
+} from "@/lib/tasks/create-task-core";
+import { TASK_AREA_MSG, normalizeIdempotencyKey } from "@/lib/tasks/task-area-model";
 import {
   EPIC_NOT_IN_PROJECT,
   finishProjectDefaultEpic,
@@ -428,6 +439,11 @@ const applySchema = z.strictObject({
   brandId: z.string().min(1).max(64).nullable().optional(),
   /** OGS-247 — Áp mẫu từ tab Vận hành thương mại (màn Khách hàng): gắn Nguồn tăng trưởng cho các việc chính tạo ra (1 trong 7 nguồn). */
   sourceOfGrowth: z.enum(Object.values(GROWTH_SOURCE_LABEL) as [string, ...string[]]).nullable().optional(),
+  /**
+   * OGS-369 — khoá chống trùng dùng chung với form Tạo việc (bảng idempotency_key, 24 giờ / người): 1 lần mở hộp áp mẫu = 1 khoá; bấm Áp 2
+   * lần / mạng chập chờn gửi lại → không tạo thêm việc, trả lại kết quả đã áp.
+   */
+  idempotencyKey: z.string().max(100).optional(),
 });
 
 /**
@@ -454,7 +470,14 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
   const data = parseInput(applySchema, input);
   if (!isYmd(data.startDate)) throw new ActionError(MSG.startDateInvalid);
   if (!data.customerId) throw new ActionError(MSG.customerRequired);
+  // OGS-369: khoá chống trùng dùng chung với hàm tạo việc lõi — đã áp bằng khoá này → trả lại, không tạo thêm.
+  const idemKey = normalizeIdempotencyKey(data.idempotencyKey);
+  if (idemKey === "invalid") throw new ActionError(TASK_AREA_MSG.idempotencyInvalid);
   const [version, project] = await Promise.all([loadVersion(data.versionId), loadProject(session, data.projectId)]);
+  if (idemKey) {
+    const prior = await findIdempotentTask(session.user.id, idemKey);
+    if (prior) return { created: 0, codes: [prior.code], projectId: project.id, spaceId: project.spaceId, reused: true };
+  }
 
   // Khách: người gọi xem được (thành viên Clients / ADMIN). Gắn khách ↔ việc theo quyền tạo việc ở Clients như Tạo task (OGS-131),
   // không cần quyền sửa khách. Dự án phải là dự án của khách trong Clients.
@@ -523,59 +546,64 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
   const group = await planProjectDefaultEpic(session, project, requestedEpicId);
   const epicId = group.epicId;
 
-  // Kiểm hết (chỉ đọc) trước khi ghi: quyền tạo ở space, Epic cùng space + xem được, người làm là thành viên.
-  const plans: { rowId: string; checklist: boolean; stepId: string; plan: WorkItemCreatePlan; children: { title: string; deadline: string }[] }[] = [];
+  // Kiểm hết (chỉ đọc) trước khi ghi. OGS-369: mỗi việc đi qua hàm tạo việc lõi (create-task-core: quyền Không gian theo vai trò, space
+  // Clients của khách, chuỗi Khách → Nhãn, người làm, Nguồn tạo) — như form Tạo việc chung. Dự án / Epic chung đã kiểm ở trên (khách có thể
+  // chỉ khớp qua hồ sơ Commerce) nên gửi Epic chung làm việc cha, không gửi projectId.
+  const customerRef = { id: customerId, spaceId: access.customer.spaceId };
+  const plans: { rowId: string; checklist: boolean; stepId: string; plan: TaskCorePlan; children: { title: string; deadline: string }[] }[] = [];
   for (const rowId of mainIds) {
     const row = rowById.get(rowId)!;
     const step = row.step;
     const checklist = isChecklistStep(step);
     const dueDay = applyDueDay(step, data.startDate, holidays);
-    const plan = await planWorkItemCreate(session, {
-      spaceId: project.spaceId,
-      typeId,
-      title: plannedTitle(step.title, row.platform, (x) => PLATFORM_TITLE[x]),
-      description: stepDescriptionHtml(step.description, version.template.name, version.version),
-      status: "TODO",
-      parentId: epicId ?? undefined,
-      productId: project.productId ?? undefined,
-      assigneeId: assignees[rowId] ?? undefined,
-      deadline: checklist ? dueDay : stepDueDate(data.startDate, step.offsetDays),
-      ...(checklist ? { deadlineAt: dueInstant(dueDay, step.dueTime) } : {}),
-    });
+    const core = await planTaskCore(
+      session,
+      {
+        area: "CLIENTS",
+        spaceId: project.spaceId,
+        customerId,
+        ...(brand ? { brandId: brand.id } : {}),
+        typeId,
+        title: plannedTitle(step.title, row.platform, (x) => PLATFORM_TITLE[x]),
+        description: stepDescriptionHtml(step.description, version.template.name, version.version),
+        status: "TODO",
+        ...(epicId ? { parentId: epicId } : {}),
+        ...(project.productId ? { productId: project.productId } : {}),
+        ...(assignees[rowId] ? { assigneeId: assignees[rowId] as string } : {}),
+        deadline: checklist ? dueDay : stepDueDate(data.startDate, step.offsetDays),
+        ...(checklist ? { deadlineAt: dueInstant(dueDay, step.dueTime).toISOString() } : {}),
+        ...(data.sourceOfGrowth ? { sourceOfGrowth: data.sourceOfGrowth } : {}),
+      },
+      { customer: customerRef },
+    );
     const key = keyOf(row);
     plans.push({
       rowId,
       checklist,
       stepId: step.id,
-      plan: {
-        ...plan,
-        data: {
-          ...plan.data,
-          ...(brand ? { brandId: brand.id, ...(key ? { dedupeKey: key } : {}) } : {}),
-          ...(data.sourceOfGrowth ? { sourceOfGrowth: data.sourceOfGrowth } : {}),
-        },
-      },
+      plan: key && brand ? { ...core, work: { ...core.work, data: { ...core.work.data, dedupeKey: key } } } : core,
       children: childrenOf(rowId).map((c) => ({ title: c.step.title, deadline: applyDueDay(c.step, data.startDate, holidays) })),
     });
   }
 
-  let items: WorkItem[];
+  let items: TaskCoreWritten[];
   let newEpic: WorkItem | null;
   try {
     ({ items, newEpic } = await db.$transaction(
       async (tx) => {
+        if (idemKey) await claimIdempotencyKey(tx, session.user.id, idemKey);
         // Epic chung: có sẵn → dùng; chưa có → tạo + gắn cuối danh sách nhóm của dự án (khoá theo dự án, không sinh trùng).
         const { epicId: parentId, created: newEpic } = await writeProjectDefaultEpic(tx, group);
-        const out: WorkItem[] = [];
+        const out: TaskCoreWritten[] = [];
         for (const { rowId, checklist, stepId, plan, children } of plans) {
-          const item = await writeWorkItem(tx, epicId ? plan : withProjectEpic(plan, parentId));
+          // Hàm lõi ghi việc + gắn khách (crm_customer_work_item) cùng giao dịch.
+          const item = await writeTaskCore(tx, epicId ? plan : { ...plan, work: withProjectEpic(plan.work, parentId) });
           // Mẫu cũ: ghi "đã áp" (unique dự án + bước). Mẫu checklist: chặn trùng bằng khoá kỳ (áp được nhiều campaign trong 1 dự án).
           if (!checklist) {
             await tx.projectTemplateApplication.create({
               data: { projectId: project.id, versionId: version.id, stepId, workItemId: item.id, createdById: session.user.id },
             });
           }
-          await tx.crmCustomerWorkItem.create({ data: { customerId, workItemId: item.id, createdById: session.user.id } });
           let order = 0;
           for (const child of children) {
             await tx.subtask.create({
@@ -592,11 +620,17 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
           }
           out.push(item);
         }
+        if (idemKey && out[0]) await tx.idempotencyKey.update({ where: { userId_key: { userId: session.user.id, key: idemKey } }, data: { workItemId: out[0].id } });
         return { items: out, newEpic };
       },
       { timeout: TX_TIMEOUT_MS },
     ));
   } catch (err) {
+    // Bấm Áp lần 2 cùng lúc: chờ lần đầu xong rồi trùng khoá chống trùng → trả lại kết quả lần đầu.
+    if (idemKey && isUniqueViolation(err)) {
+      const prior = await findIdempotentTask(session.user.id, idemKey);
+      if (prior) return { created: 0, codes: [prior.code], projectId: project.id, spaceId: project.spaceId, reused: true };
+    }
     if (isUniqueViolation(err) && isTemplateApplyConflict((err as Prisma.PrismaClientKnownRequestError).meta)) throw new ActionError(MSG.conflict);
     if (isUniqueViolation(err) && isDedupeTarget((err as Prisma.PrismaClientKnownRequestError).meta)) throw new ActionError(MSG.periodConflict);
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2003") throw new ActionError(EPIC_NOT_IN_PROJECT);
@@ -604,7 +638,7 @@ export async function applyTemplate(input: unknown): Promise<ApplyTemplateResult
   }
 
   await finishProjectDefaultEpic(group, newEpic);
-  for (let i = 0; i < items.length; i++) await finishWorkItemCreate(plans[i].plan, items[i]);
+  for (let i = 0; i < items.length; i++) await finishTaskCore(plans[i].plan, items[i]);
   revalidatePath(`/spaces/${project.spaceId}/projects`);
   revalidatePath(`/spaces/${access.customer.spaceId}/customers/${customerId}`);
   revalidatePath(`/spaces/${project.spaceId}/projects/${project.id}`);

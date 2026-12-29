@@ -2595,6 +2595,134 @@
           "title": "OT report",
           "sub": "Figures from the Attendance & OT page; pick the month inside this block."
         }
+      },
+      "aiTab": {
+        "subtitle": "Monitor AI agents: status, output quality, cost, alerts and work waiting for human approval.",
+        "dangTai": "Loading agent figures…",
+        "error": {
+          "title": "Could not load agent figures",
+          "message": "Something went wrong while reading agent figures. Click Try again in a few minutes."
+        },
+        "none": "No data yet",
+        "hero": {
+          "eyebrow": "CEO overview · AI Control Tower",
+          "title": "AI governance",
+          "desc": "Monitor agents, output quality, alerts and items waiting for approval.",
+          "period": "Reporting period",
+          "refresh": "Refresh"
+        },
+        "banner": {
+          "eyebrow": "AI governance",
+          "title": "Review {error} failing agents and {review} outputs",
+          "calm": "No failing agents, no outputs waiting for approval",
+          "desc": "Agents only prepare outputs. The CEO or an authorised person makes the final decision. No tasks are created or approved automatically when sources are missing."
+        },
+        "kpi": {
+          "agents": "Agents",
+          "agentsHint": "{active} active · {idle} idle · {error} error",
+          "success": "Successful runs",
+          "rate": "Success Rate {pct}%",
+          "rateNone": "Success Rate: No data yet",
+          "failed": "Failed runs",
+          "failedHint": "Check sources and run logs",
+          "review": "Waiting for approval",
+          "reviewHint": "Not counted as done · count at time of viewing"
+        },
+        "chart": {
+          "title": "Agent throughput",
+          "sub": "Successful / failed runs per agent in the period",
+          "success": "Success",
+          "failed": "Failed",
+          "empty": "No runs in this period — No data yet.",
+          "aria": "Bar chart of successful and failed runs per agent"
+        },
+        "risk": {
+          "title": "Risk alerts",
+          "sub": "By severity and evidence",
+          "error": "Could not load alerts. Click Refresh to try again.",
+          "empty": "No alerts",
+          "level": "{level} severity",
+          "severity": {
+            "LOW": "Low",
+            "MEDIUM": "Medium",
+            "HIGH": "High"
+          },
+          "action": "Suggested action: {action}",
+          "open": "View",
+          "openAria": "View source record: {title}",
+          "all": "View all alerts",
+          "agentError": {
+            "title": "Agent {name} is failing",
+            "evidenceError": "{count} instance(s) reported an error on the latest status.",
+            "evidenceOffline": "{count} instance(s) have not reported for over 5 minutes (disconnected).",
+            "action": "Open Agent Control and check the run log and latest error before assigning more work."
+          },
+          "agentReview": {
+            "title": "Agent {name} has {count} outputs waiting for approval",
+            "evidence": "{count} items finished by the agent are waiting for human approval.",
+            "action": "Review the outputs and approve. Unapproved outputs are not counted as done."
+          }
+        },
+        "table": {
+          "title": "Agent registry · effectiveness",
+          "sub": "ROI is only reported when cost data and a time baseline exist",
+          "source": "Data sources",
+          "empty": "No agent accounts yet.",
+          "cols": {
+            "agent": "Agent",
+            "status": "Status",
+            "success": "Success",
+            "failed": "Failed",
+            "review": "Review",
+            "roi": "Time saved / ROI",
+            "cost": "Cost (USD)"
+          },
+          "costNote": "Cost: priced at API rates; subscription plans pay nothing extra.",
+          "costNoteMissing": "Cost: priced at API rates; subscription plans pay nothing extra. {count} runs have no cost yet."
+        },
+        "status": {
+          "active": "Active",
+          "idle": "Idle",
+          "error": "Error"
+        },
+        "sourceDefs": {
+          "agent": {
+            "term": "Agent",
+            "def": "Each row is one bot account in the AI agent list, combining all instances of that bot."
+          },
+          "status": {
+            "term": "Status",
+            "def": "Active = working. Idle = resting, paused, waiting for a machine, never reported or Stopped. Error = reported an error or silent for over 5 minutes (disconnected)."
+          },
+          "runs": {
+            "term": "Success / Failed",
+            "def": "Successful / failed runs in the selected period, from the run log."
+          },
+          "rate": {
+            "term": "Success Rate",
+            "def": "Success ÷ (success + failed) in the period. Periods without runs show No data yet."
+          },
+          "review": {
+            "term": "Review",
+            "def": "Tasks and subtasks assigned to the agent that are waiting for human approval or an answer, counted at time of viewing, not by period."
+          },
+          "cost": {
+            "term": "Cost (USD)",
+            "def": "Total cost of runs in the period, priced at API rates; subscription plans pay nothing extra. Older runs without cost are not added, so the figure may be lower than actual."
+          },
+          "roi": {
+            "term": "Time saved / ROI",
+            "def": "No time baseline yet, so it always shows No data yet."
+          },
+          "risk": {
+            "term": "Risk alerts",
+            "def": "Up to 5 highest-severity alerts: Finance / OS alerts from All alerts plus agent alerts (failing: high; waiting for approval: medium), computed each time the tab opens."
+          }
+        },
+        "allAlerts": {
+          "title": "All alerts",
+          "sub": "Filter by group, create tasks from alerts, mark as seen and edit alert thresholds."
+        }
       }
     },
     "chat": {
@@ -6854,7 +6982,8 @@
         "cotPic": "PIC",
         "cotHan": "Due",
         "cotLapLai": "Repeat",
-        "xacNhanApMau": "Confirm apply template"
+        "xacNhanApMau": "Confirm apply template",
+        "daApTruocDo": "This template was just applied — no duplicate tasks were created."
       },
       "collapsible": {
         "moTatCa": "Expand all",
@@ -7999,7 +8128,8 @@
           "15m": "15 minutes",
           "1h": "1 hour",
           "1d": "1 day",
-          "3d": "3 days"
+          "3d": "3 days",
+          "30m": "30 minutes"
         },
         "weekday": {
           "1": "Mon",
@@ -11090,7 +11220,9 @@
         "anBotTruong": "Show fewer fields",
         "ketQua": "Result",
         "theoEpic": "From Epic",
-        "theoEpicTen": "From Epic: {name}"
+        "theoEpicTen": "From Epic: {name}",
+        "createdVia": "Created via:",
+        "aiConnection": "AI connection"
       },
       "workItemHistory": {
         "activity": "Activity",
@@ -11140,7 +11272,8 @@
           "waitingFor": "Waiting for",
           "waitingWhat": "Waiting for what",
           "waitingFollowUpDate": "Follow-up date",
-          "spaceJoin": "Added as space member"
+          "spaceJoin": "Added as space member",
+          "createdVia": "Created via"
         }
       },
       "workItemHumanStep": {
@@ -13926,7 +14059,10 @@
         "truongNguoiPhuTrach": "Owner",
         "truongUocLuong": "Estimate",
         "truongHan": "Due",
-        "truongTenViec": "Title"
+        "truongTenViec": "Title",
+        "nguonTao": "Created via",
+        "ketNoiAi": "AI connection",
+        "truongNguonTao": "Created via"
       }
     },
     "clients": {
@@ -14752,6 +14888,153 @@
           "phoneInvalid": "Invalid phone: 8–15 digits, may start with +",
           "websiteInvalid": "Must start with http:// or https://",
           "brandNameTooLong": "Brand name is at most 120 characters"
+        }
+      },
+      "task": {
+        "crumb": {
+          "myWork": "My Work / New task",
+          "quickCreate": "Quick create / New task",
+          "clientStudio": "Client Studio / New task",
+          "project": "Project / New task",
+          "calendar": "Calendar / New task",
+          "kanban": "Kanban / New task",
+          "dashboard": "Dashboard / New task",
+          "finance": "Finance / New task",
+          "people": "People / New task",
+          "os": "OS / New task",
+          "chat": "Chat / Assign task",
+          "ceoAlert": "CEO / Task from alert"
+        },
+        "tieuDe": "New task",
+        "dongPhu": "One TASK, one main PIC. Choose Full to add collaboration, recurrence and waiting.",
+        "dangTai": "Loading…",
+        "thuLai": "Try again",
+        "khongMoDuocForm": "Could not open the task form",
+        "chuaCoKhongGian": "You have no workspace where you can create tasks — ask an admin to add you to a space.",
+        "khoiThongTin": "Task information",
+        "tenViec": "Task name",
+        "tenViecGoiY": "e.g. Review proposal & send feedback",
+        "khongGian": "Workspace",
+        "area": {
+          "CLIENTS": "Clients",
+          "FINANCE": "Finance",
+          "PEOPLE": "People",
+          "INTERNAL": "OS",
+          "OTHERS": "Others"
+        },
+        "othersGhiChu": "Others is for ad-hoc tasks that belong to no Client or specialist space. Client, Brand, Project and Service are not required.",
+        "client": "Client",
+        "chonKhach": "Choose a client",
+        "brand": "Brand",
+        "chonKhachTruoc": "Choose a client first",
+        "chonBrand": "Choose a brand",
+        "khachChuaCoNhan": "This client has no brand yet — add one on the client profile",
+        "project": "Project",
+        "chuaGanProject": "Not linked / pre-contract",
+        "dichVu": "Service",
+        "chuaChonDichVu": "No service",
+        "khongTaiDuocKhach": "Could not load clients",
+        "khongCoKhachKhop": "No matching client",
+        "boGanKhach": "Unlink client",
+        "chuaGanKhach": "No client linked",
+        "chuaChonNhan": "No brand selected",
+        "ganKhachGoiY": "Linked to this client so it shows in the client's Tasks tab. Optional in this space.",
+        "khongTaiDuocKhachGan": "Couldn't load the client",
+        "giaoViec": "Assignment",
+        "viecChung": "Shared task",
+        "giaoDongLoat": "Bulk assign",
+        "sapCo": "Coming soon",
+        "giaoViecGoiY": "One TASK, one main PIC; other recipients collaborate.",
+        "nguoiNhan": "Recipients · choose several",
+        "chonTatCa": "Select all",
+        "timNguoi": "Search people",
+        "khongCoAi": "No one matches",
+        "toi": "{name} (me)",
+        "dangTaiNguoi": "Loading people…",
+        "khongTaiDuocNguoi": "Could not load people — try choosing the workspace again",
+        "riengTuKhoaNguoi": "Private: only the creator receives this task.",
+        "pic": "Main PIC",
+        "chonPic": "Choose the main PIC",
+        "uuTien": "Priority",
+        "priority": {
+          "P1": "P1 · High",
+          "P2": "P2 · Medium",
+          "P3": "P3 · Low"
+        },
+        "ngayLam": "Work date",
+        "chonNhanhNgayLam": "Quick pick work date",
+        "homNay": "Today",
+        "mai": "Tomorrow",
+        "boNgayLam": "Clear work date",
+        "dinhDangNgay": "dd/mm/yyyy",
+        "deadline": "Original deadline",
+        "gioHan": "Due time",
+        "boDeadline": "Clear original deadline",
+        "deadlineGoiY": "Does not move when the work date changes.",
+        "moTa": "Description / checklist",
+        "moTaGoiY": "Context, requirements and expected result",
+        "linkDauVao": "Review link / input documents",
+        "linkGoiY": "https://...",
+        "trangThaiMacDinh": "Default status <b>To-do</b>",
+        "trangThaiCot": "Status from column <b>In progress</b>",
+        "maTask": "TASK · assigned on save",
+        "riengTu": "Private",
+        "riengTuGoiY": "Only the creator can see it. Not the same as Others; no other PIC while on.",
+        "luuVaoSpace": "Saved in space {name} (from the page you opened).",
+        "viTri": "Placement: {label}",
+        "anKhoiKhongLuu": "Quick mode: what you entered under Collaboration & approval, Repeat & reminders and Waiting will not be saved. Switch to Full to keep it.",
+        "riengTuKhongDuyet": "Private tasks have no reviewer.",
+        "riengTuNhacToi": "Private tasks only remind you.",
+        "khoiPhoiHop": "Collaboration & approval",
+        "nguoiPhoiHop": "Collaborators",
+        "chuaChon": "None",
+        "luongDuyet": "Approval flow",
+        "flow": {
+          "os": "Follow OS rules",
+          "managerCeo": "Manager → CEO (if applicable)"
+        },
+        "nguoiDuyet": "Reviewer (Manager)",
+        "linkKetQua": "Result link",
+        "phoiHopGhiChu": "Assignment and approval follow current permissions; the form cannot skip required steps.",
+        "khoiLapLai": "Recurrence & reminders",
+        "lapLai": "Repeat",
+        "repeat": {
+          "none": "Does not repeat",
+          "daily": "Daily",
+          "weekly": "Weekly",
+          "monthly": "Monthly"
+        },
+        "nhacTruoc": "Remind before",
+        "remind": {
+          "none": "No reminder",
+          "30m": "30 minutes",
+          "1d": "1 day"
+        },
+        "nhacAi": "Remind whom",
+        "nhacPic": "PIC",
+        "nhacLuc": "Remind at (GMT+7)",
+        "khoiDangCho": "Waiting & follow-up",
+        "daTao": "Created {code}.",
+        "daTaoTiep": "Created {code}. Enter the next task.",
+        "daCo": "This task was already created: {code}.",
+        "moViec": "Open task",
+        "khongLuuDuoc": "Not saved yet. Your input is kept — try again.",
+        "loi": {
+          "titleRequired": "Enter a task name",
+          "areaRequired": "Choose a workspace",
+          "noSpace": "This workspace has no space where you can create tasks — ask an admin to add you",
+          "customerRequired": "Choose a Client",
+          "brandRequired": "Choose the client's Brand",
+          "recipientsRequired": "Choose at least 1 recipient",
+          "picRequired": "Choose the main PIC among the recipients",
+          "privateOnlyMe": "A private task can only be assigned to you",
+          "deadlineTimeNeedsDate": "Pick the original deadline date before the due time",
+          "linkInvalid": "Links must start with http:// or https://",
+          "reviewerRequired": "Choose a reviewer for the Manager → CEO flow",
+          "reviewerIsPic": "The reviewer cannot be the main PIC",
+          "privateNoReviewer": "Private tasks have no reviewer — turn off Private or choose \"OS rules\"",
+          "remindAtInvalid": "Invalid reminder time",
+          "waitingTooLong": "Waiting fields are too long — shorten them"
         }
       }
     },
@@ -17560,6 +17843,8 @@
     "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first",
     "trashChiCeo": "Only the V6.3 CEO can view Deleted items and restore them",
     "trashKhongCo": "This item is not in Deleted items",
-    "trashKhoiPhucChaTruoc": "Restore the parent task first"
+    "trashKhoiPhucChaTruoc": "Restore the parent task first",
+    "taskStudioRiengTuChiNguoiTao": "Private tasks can only be assigned to their creator, with no collaborators",
+    "taskStudioRiengTuKhongDuyet": "Private tasks have no reviewer and only remind their creator"
   }
 }

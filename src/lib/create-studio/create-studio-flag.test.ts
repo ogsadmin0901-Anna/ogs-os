@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createStudioEnvName, isCreateStudioOn } from "./create-studio-flag";
+import { createStudioEnvName, isCreateStudioOn, isTaskOthersOn } from "./create-studio-flag";
 
 test("tên biến môi trường theo form", () => {
   assert.equal(createStudioEnvName("client"), "CREATE_STUDIO_CLIENT");
@@ -20,4 +20,11 @@ test("cờ từng form tách riêng", () => {
   const env = { CREATE_STUDIO_CLIENT: "0" };
   assert.equal(isCreateStudioOn("client", env), false);
   assert.equal(isCreateStudioOn("project", env), true);
+});
+
+test("OGS-369: cờ chip Others mặc định tắt, chỉ 1 / true / on / yes là bật", () => {
+  assert.equal(isTaskOthersOn({}), false);
+  assert.equal(isTaskOthersOn({ CREATE_STUDIO_TASK_OTHERS: "0" }), false);
+  assert.equal(isTaskOthersOn({ CREATE_STUDIO_TASK_OTHERS: " On " }), true);
+  assert.equal(isTaskOthersOn({ CREATE_STUDIO_TASK_OTHERS: "1" }), true);
 });

@@ -259,14 +259,19 @@ export interface TaskCreateArea {
 /**
  * Không gian người gọi được chọn (theo vai trò) + space của từng Không gian (formAreaSpaces — OGS-243). Máy chủ kiểm lại khi lưu.
  * OGS-291: bỏ Không gian không có nơi lưu nào người gọi tạo được việc (vd vai Kinh doanh không thuộc space OGS OS → không hiện "OS").
+ * OGS-369: `pageSpaceId` (form chung mở từ Bảng / Danh sách / Lộ trình / dự án của 1 space) — space đó nằm trong danh sách space tạo được
+ * của Không gian nào thì thay space mặc định của Không gian đó (1 nút vẫn = 1 nơi lưu). Không tạo được ở đó → giữ mặc định.
  */
-export async function getTaskCreateSetup(): Promise<{ areas: TaskCreateArea[] }> {
+export async function getTaskCreateSetup(opts?: { pageSpaceId?: string | null }): Promise<{ areas: TaskCreateArea[] }> {
   const session = await requireAuth();
   const actor = await loadAreaActor(session);
   const allowed = allowedAreas(actor);
+  const pageSpaceId = typeof opts?.pageSpaceId === "string" && isId(opts.pageSpaceId) ? opts.pageSpaceId : null;
   const areas = await Promise.all(
     allowed.map(async (area) => {
-      const spaces = formAreaSpaces(area, await listAreaSpaces(session, area, actor));
+      const all = await listAreaSpaces(session, area, actor);
+      const page = pageSpaceId ? all.find((s) => s.id === pageSpaceId) : undefined;
+      const spaces = page ? [page] : formAreaSpaces(area, all);
       return {
         area,
         spaces: spaces.map((s) => ({

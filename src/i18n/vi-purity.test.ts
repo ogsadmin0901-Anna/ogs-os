@@ -78,6 +78,17 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
  * (spec OGS-234 mục 2). Chữ tiếng Anh khác trong các nhóm này vẫn bị bắt.
  */
 const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[] }[] = [
+  // OGS-369: form Tạo việc chung (Create Studio V3 · US3) — chữ đúng nguyên văn mockup form #task Anna gửi (bình luận 2/3–3/3 OGS-369,
+  // mapping OGS-366 chốt 28/12): "Client / Brand / Project", "Others", "Deadline gốc", "Mô tả / checklist", "Link review…", "VD: Review
+  // proposal & gửi feedback", "Manager → CEO", "Đang chờ & follow-up", "…không dùng form…", crumb theo trang mở (My Work, Client Studio,
+  // Kanban, Dashboard), cột Kanban "In progress" (OGS-349), "space", định dạng ngày dd/mm/yyyy.
+  {
+    prefix: "components.createStudio.task.",
+    words: [
+      "work", "client", "studio", "project", "kanban", "dashboard", "space", "review", "proposal", "feedback", "others", "brand", "dd", "mm",
+      "yyyy", "deadline", "checklist", "progress", "manager", "form", "follow",
+    ],
+  },
   // Cột "Category" của file FO "03. OGS_FIN_Operations_Master" (Nhập Thu / Nhập Chi / Xuất Excel — OGS-203).
   { prefix: "components.finance.financeForms.", words: ["category"] },
   { prefix: "components.finance.financeTabs.", words: ["category"] },
@@ -193,6 +204,16 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     words: ["delivery", "performance", "pulse", "pic", "done", "blocked", "blocker", "on", "time", "task"],
   },
   { prefix: "components.myTasks.ceoLink.", words: ["ceo", "pic", "done", "blocked"] },
+  // OGS-344: Tab 7 Quản trị bằng AI — chữ nguyên văn mockup Anna 28/12 + spec PO v2: «AI Control Tower», «AI governance», «Agents · active ·
+  // idle», «Runs thành công / lỗi», «Success Rate», «Agent throughput», «Risk alerts», «Agent registry», cột «Status · Success · Failed ·
+  // Review · Time saved / ROI · Cost (USD)», trạng thái «Active / Idle / Error», «baseline», «task». Chữ tiếng Anh khác vẫn bị bắt.
+  {
+    prefix: "components.ceo.aiTab.",
+    words: [
+      "control", "tower", "governance", "active", "idle", "error", "runs", "success", "rate", "failed", "review", "status", "time", "saved", "cost",
+      "throughput", "risk", "alerts", "registry", "baseline", "task",
+    ],
+  },
   // OGS-337: tên tab "CEO Radar" của CEO Command Center giữ đúng nguyên văn spec (tên khối OGS-303).
   { prefix: "ceoGoals:tabs.radar", words: ["radar"] },
 ];

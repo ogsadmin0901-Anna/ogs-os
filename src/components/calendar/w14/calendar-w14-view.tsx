@@ -33,6 +33,7 @@ import { ScreenError, ScreenLoading } from "@/components/screen-state";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
 import { QuickAddSheet } from "@/components/my-tasks/my-task-quick-create";
+import { TaskCreateStudio } from "@/components/create-studio/task-create-studio";
 import { MyTaskDrawer } from "@/components/my-tasks/my-task-drawer";
 import { MyTaskMobileDetail } from "@/components/my-tasks/my-task-mobile-detail";
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
@@ -419,16 +420,26 @@ export function CalendarW14View({
         )}
         {createDay && (
           // OGS-350: W14 xếp việc theo Hạn → điền sẵn cả Hạn = ngày đó để lưu xong việc hiện ngay trong ô (w14QuickCreateDates).
-          <QuickAddSheet
-            mobile={isMobileDetail}
-            hint={{ groupKey: null, spaceId: null, selectedKey: null }}
-            {...w14QuickCreateDates(createDay)}
+          // OGS-369: form Tạo việc chung (Ngày làm = ngày đang chọn); cờ createStudio.task tắt → form gọn cũ.
+          <TaskCreateStudio
+            context={{ source: "calendar", startDate: w14QuickCreateDates(createDay).workDate, deadline: w14QuickCreateDates(createDay).defaultDate }}
             onClose={() => setCreateDay(null)}
             onCreated={reloadCurrent}
+            legacy={() => (
+              <QuickAddSheet
+                mobile={isMobileDetail}
+                hint={{ groupKey: null, spaceId: null, selectedKey: null }}
+                {...w14QuickCreateDates(createDay)}
+                onClose={() => setCreateDay(null)}
+                onCreated={reloadCurrent}
+              />
+            )}
           />
         )}
         {creatingTask && (
           <QuickCreateDialog
+            source="calendar"
+            notify
             onClose={() => setCreatingTask(false)}
             onCreated={() => {
               setCreatingTask(false);
