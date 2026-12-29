@@ -460,8 +460,12 @@ async function applyTypeDefaults(tx: Tx, plan: WorkItemCreatePlan, item: WorkIte
   });
 }
 
-/** Bước 3 (sau khi giao dịch đã ghi xong): mốc lead (Deal), automation, SLA, thông báo trong OS theo luật space, làm mới trang. */
-export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkItem): Promise<void> {
+/**
+ * Bước 3 (sau khi giao dịch đã ghi xong): mốc lead (Deal), automation, SLA, thông báo trong OS theo luật space, làm mới trang.
+ * `opts.ruleNotified` (OGS-370 — đợt giao đồng loạt): người đã nhận thông báo "item_created" của luật space ở việc trước trong cùng đợt → không
+ * báo lại (Chuông không lặp); hàm thêm người vừa nhận vào tập này. Thông báo "được giao" của PIC vẫn theo từng việc (mỗi người 1 việc).
+ */
+export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkItem, opts: { ruleNotified?: Set<string> } = {}): Promise<void> {
   const { session, spaceId } = plan;
   if (plan.joinAssignee) {
     await invalidateCache(`spaceMembers:${spaceId}`);
@@ -496,8 +500,8 @@ export async function finishWorkItemCreate(plan: WorkItemCreatePlan, item: WorkI
       reporterId: item.reporterId,
       title: `New work item: ${item.title}`,
       summary: item.title,
-      skipUserIds: notified,
-    }).catch(() => {}),
+      skipUserIds: opts.ruleNotified ? [...notified, ...opts.ruleNotified] : notified,
+    }).then((sent) => sent.forEach((id) => opts.ruleNotified?.add(id))).catch(() => {}),
   ]);
 
   // OGS-217: việc có hạn → sự kiện trên Google Calendar của PIC (chạy nền, Google lỗi không ảnh hưởng việc vừa tạo).

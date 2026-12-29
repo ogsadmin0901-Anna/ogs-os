@@ -21,6 +21,8 @@ import { displayCode } from "@/lib/work-item-task-code";
 import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-server";
 import { loadDeletedWorkItemNotice } from "@/lib/trash/trash-server";
 import { DeletedNoticeView } from "@/components/trash/deleted-notice";
+import { FINANCE_TASKS_HREF, spaceFrameOf } from "@/lib/spaces/space-frame-model";
+import { canOpenFinanceTasks } from "@/lib/finance/finance-access";
 
 /**
  * OGS-235: nhóm Tài chính mở việc Finance mình tạo ở space HR & FIN mình không là thành viên (layout đã chỉ mở đúng trang này) — không đọc
@@ -86,7 +88,14 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
   const itemKey = displayCode({ taskCode: (item as unknown as { taskCode?: string | null }).taskCode }) || null;
   // OGS-262: space Clients (mã CRM — G2) thuộc mục "Khách hàng" (thanh trên, tiêu đề trang) → breadcrumb ghi tên mục, không ghi tên space
   // "Clients". Space loại CRM khác giữ tên riêng. Link vẫn về trang đầu của space như cũ (không đổi quyền / đích đến).
-  const crumbLabel = isClientsSpace(space) ? tNav("label.crm") : (space?.name ?? t("space"));
+  // OGS-381: việc của space FIN nằm trong khung Báo cáo & Tài chính → link về tab Công việc của Báo cáo & Tài chính; người không vào được
+  // Báo cáo & Tài chính (vd Staff được giao việc FIN) → về Công việc của mình. Không đổi quyền xem việc.
+  const finance = spaceFrameOf(space) === "finance";
+  const financeBack = finance && !creatorOnly && (await canOpenFinanceTasks(session.user.id));
+  const crumbLabel = finance
+    ? tNav(financeBack ? "label.finance" : "label.my-work")
+    : isClientsSpace(space) ? tNav("label.crm") : (space?.name ?? t("space"));
+  const crumbHref = creatorOnly || (finance && !financeBack) ? MY_WORK_HREF : finance ? FINANCE_TASKS_HREF : `/spaces/${spaceId}`;
   // OGS-132: Task của staff → form gọn (ẩn cả Interactive Spec); panel tự đổi khi đổi người làm / Admin bấm "Hiện trường nâng cao".
   const initialCompact = isCompactWorkItem(
     { typeName: item.workItemType?.name },
@@ -98,7 +107,7 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
     <div className="space-y-4">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[14px] text-slate-600 md:text-[13px]">
         <Link
-          href={creatorOnly ? MY_WORK_HREF : `/spaces/${spaceId}`}
+          href={crumbHref}
           className="inline-flex min-h-11 items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-blue-600 md:min-h-0"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

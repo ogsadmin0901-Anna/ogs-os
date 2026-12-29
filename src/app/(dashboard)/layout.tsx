@@ -31,7 +31,9 @@ import { ensureChatPubSub } from "@/lib/chat-pubsub";
 import { loadMyMenu } from "@/lib/menu/menu-server";
 import { ADMIN_ONLY_PERM, CEO_RADAR_VIEWER_PERM, GOALS_VIEWER_PERM, PRODUCTS_VIEWER_PERM, resolveMenu } from "@/lib/menu/menu-layout";
 import { getTranslations } from "next-intl/server";
-import type { ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { frameSpacesOf, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { FINANCE_SPACE_KEY, isFinanceSpaceKey } from "@/lib/spaces/space-frame-model";
+import { canOpenFinanceTasks } from "@/lib/finance/finance-access";
 import { ensureCompanyHubSeeded } from "@/lib/company-hub/hub-access";
 import { loadShellNav } from "@/lib/app-shell/shell-nav-server";
 import { enforceRouteGate } from "@/lib/rbac/forbidden";
@@ -101,6 +103,19 @@ export default async function DashboardLayout({
   ]);
   // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không hiện.
   const spaces: ShellSpace[] = userSpaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type, key: s.key }));
+  // OGS-381: người không là thành viên space FIN (Admin / CEO…) mở việc FIN vẫn thấy khung "Báo cáo & Tài chính" → thêm space FIN vào danh
+  // sách space của KHUNG (không vào menu Account, không mở thêm quyền — layout space vẫn tự chặn).
+  const financeSpace = spaces.some((s) => isFinanceSpaceKey(s.key))
+    ? null
+    : await db.space
+        .findFirst({ where: { key: { equals: FINANCE_SPACE_KEY, mode: "insensitive" } }, select: { id: true, name: true, type: true, key: true } })
+        .catch(() => null);
+  const frameSpaces = frameSpacesOf(spaces, financeSpace);
+  // OGS-381: breadcrumb chi tiết việc FIN chỉ link tới Báo cáo & Tài chính khi người xem mở được (Staff được giao việc FIN → chữ, không link
+  // — tránh trang 403). Chỉ hỏi khi khung có space FIN.
+  const canOpenFinance = frameSpaces.some((s) => isFinanceSpaceKey(s.key))
+    ? await canOpenFinanceTasks(dbUser.id).catch(() => false)
+    : false;
 
   // Menu trái / thanh dưới / tab Home dựng ở máy chủ, dùng chung với GET /me (OGS-166): có vai trò V6.3 → menu theo vai trò (Mockup
   // V6.3); không có → menu cũ 01–09 như trước (app-nav-model.ts).
@@ -139,6 +154,7 @@ export default async function DashboardLayout({
   const shell: AppShellProps = {
     navItems,
     spaces,
+    frameSpaces,
     user: {
       name: dbUser.name || session.user.name || "",
       avatarUrl: dbUser.avatarUrl,
@@ -184,7 +200,7 @@ export default async function DashboardLayout({
           <div className="relative flex min-h-0 flex-1">
             <main id="app-main" className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain">
               <PullToRefresh />
-              <MainContent spaces={spaces}>{children}</MainContent>
+              <MainContent spaces={frameSpaces} canOpenFinance={canOpenFinance}>{children}</MainContent>
             </main>
             <div id={DETAIL_SLOT_ID} className="no-print hidden lg:contents" />
           </div>

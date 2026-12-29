@@ -60,7 +60,9 @@ export const OPTION_MAX = 100;
 // i18n-ignore — tên cột / lựa chọn giữ đúng như Notion (dữ liệu lưu DB, người dùng đổi được).
 export const DEFAULT_WORKING_LINK_COLUMNS: readonly WorkingLinkColumn[] = [
   { id: "wlc_name", key: "name", name: "Name", type: "TEXT", position: 0, hidden: false, options: [] },
-  { id: "wlc_url", key: "url", name: "URL", type: "URL", position: 1, hidden: false, options: [] },
+  // OGS-359 (mockup Client Studio Tab 3): URL và Created time mặc định ẩn — bật lại qua Sửa cột. DB đang có:
+  // prisma/sql/2026-12-29-ogs359-working-link-hide-url-created.sql.
+  { id: "wlc_url", key: "url", name: "URL", type: "URL", position: 1, hidden: true, options: [] },
   {
     id: "wlc_type",
     key: "type",
@@ -102,7 +104,7 @@ export const DEFAULT_WORKING_LINK_COLUMNS: readonly WorkingLinkColumn[] = [
       { id: "wlo_st_closed", name: "Closed", color: "gray", key: "closed" },
     ],
   },
-  { id: "wlc_created", key: "created_time", name: "Created time", type: "CREATED_TIME", position: 5, hidden: false, options: [] },
+  { id: "wlc_created", key: "created_time", name: "Created time", type: "CREATED_TIME", position: 5, hidden: true, options: [] },
 ];
 
 // ---------- Đọc dữ liệu cột từ DB ----------

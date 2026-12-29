@@ -13,10 +13,13 @@ import {
   buildClientWorkMatrix,
   clientWorkBucket,
   clientWorkCalendarDays,
+  clientWorkCreatorLabel,
+  clientWorkCreatorOf,
   clientWorkDonePercent,
   clientWorkPlace,
   clientWorkStatusFilterOf,
   createSourceOf,
+  creatorOf,
   groupClientWork,
   matchesClientWorkSearch,
   matchesClientWorkStatus,
@@ -26,6 +29,8 @@ import {
   serviceOfSource,
   viewClientWork,
   type ClientWorkCountRow,
+  type ClientWorkCreationLog,
+  type ClientWorkCreatorReader,
   type ClientWorkEntry,
   type ClientWorkFilter,
 } from "@/lib/crm/clients-work-model";
@@ -311,3 +316,105 @@ function sub(id: string): MyWorkSubtaskEntry {
     parent: { id: "p", key: "TASK-1", title: "Việc" },
   };
 }
+
+// ---------- AC7: nhãn nguồn tạo việc (OGS-348) ----------
+
+const AFTER = new Date("2026-12-20T03:00:00Z");
+const BEFORE = new Date("2026-11-20T03:00:00Z"); // trước REPORTER_HISTORY_SINCE (03/12/2026)
+const trLabel = (key: string, values?: { name: string }) =>
+  ({ person: `${values?.name} tạo`, chatgpt: "ChatGPT tạo", claude: "Claude tạo", agent: "Agent tạo" })[key] ?? key;
+
+test("AC7: đổi CreationSource → nhãn: người / Claude / ChatGPT / bot / kết nối không rõ / null", () => {
+  const label = (s: Parameters<typeof clientWorkCreatorOf>[0]) => {
+    const c = clientWorkCreatorOf(s);
+    return c ? clientWorkCreatorLabel(c, trLabel) : null;
+  };
+  assert.equal(label({ kind: "person", name: "Thiên An" }), "Thiên An tạo");
+  assert.equal(label({ kind: "connector", app: "Claude" }), "Claude tạo");
+  assert.equal(label({ kind: "connector", app: "ChatGPT" }), "ChatGPT tạo");
+  assert.equal(label({ kind: "agent", name: "Bot OGS" }), "Agent tạo");
+  assert.equal(label({ kind: "connector", app: null }), "Agent tạo");
+  assert.equal(label(null), null);
+});
+
+function fakeReader(logs: ClientWorkCreationLog[], users: Record<string, { name: string; isBot: boolean }>) {
+  const calls = { logs: 0, users: 0, userIds: [] as string[] };
+  const reader: ClientWorkCreatorReader = {
+    logs: async (ids) => {
+      calls.logs += 1;
+      return logs.filter((l) => ids.includes(l.workItemId));
+    },
+    users: async (ids) => {
+      calls.users += 1;
+      calls.userIds = [...ids];
+      return new Map(ids.filter((id) => users[id]).map((id) => [id, users[id]]));
+    },
+  };
+  return { reader, calls };
+}
+
+test("AC7: creatorOf gộp đúng theo từng việc, đọc gộp 1 lần; việc không có dữ liệu → null", async () => {
+  const items = [
+    { id: "w-person", reporterId: "u-an", createdAt: AFTER },
+    { id: "w-changed", reporterId: "u-binh", createdAt: AFTER }, // đã đổi người báo cáo: người tạo = người báo cáo cũ sớm nhất
+    { id: "w-claude", reporterId: "u-an", createdAt: AFTER },
+    { id: "w-chatgpt", reporterId: "u-an", createdAt: AFTER },
+    { id: "w-bot", reporterId: "u-bot", createdAt: AFTER },
+    { id: "w-ai", reporterId: "u-an", createdAt: AFTER },
+    { id: "w-old", reporterId: "u-an", createdAt: BEFORE }, // trước mốc lịch sử → không nhãn
+    { id: "w-old-connector", reporterId: "u-an", createdAt: BEFORE }, // cũ nhưng có log tạo qua kết nối → Agent tạo
+    { id: "w-deleted", reporterId: "u-gone", createdAt: AFTER }, // người tạo đã xoá → không nhãn
+    { id: "w-none", reporterId: null, createdAt: AFTER }, // không có dữ liệu → không nhãn
+  ];
+  const logs: ClientWorkCreationLog[] = [
+    { workItemId: "w-changed", field: "reporterId", oldValue: "u-chi", newValue: "u-dung" },
+    { workItemId: "w-changed", field: "reporterId", oldValue: "u-dung", newValue: "u-binh" },
+    { workItemId: "w-claude", field: "createdVia", oldValue: null, newValue: "Claude" },
+    { workItemId: "w-chatgpt", field: "createdVia", oldValue: null, newValue: "ChatGPT" },
+    { workItemId: "w-ai", field: "createdVia", oldValue: null, newValue: "Kết nối AI" },
+    { workItemId: "w-old-connector", field: "viaClaude", oldValue: null, newValue: "Tạo việc" },
+    // Log của việc khác không lẫn sang w-person.
+    { workItemId: "w-other", field: "createdVia", oldValue: null, newValue: "Claude" },
+  ];
+  const users = {
+    "u-an": { name: "Thiên An", isBot: false },
+    "u-binh": { name: "Bình", isBot: false },
+    "u-chi": { name: "Chi", isBot: false },
+    "u-bot": { name: "Bot OGS", isBot: true },
+  };
+  const { reader, calls } = fakeReader(logs, users);
+  const got = await creatorOf(items, reader);
+  const label = (id: string) => {
+    const c = got.get(id);
+    return c ? clientWorkCreatorLabel(c, trLabel) : null;
+  };
+  assert.equal(label("w-person"), "Thiên An tạo");
+  assert.equal(label("w-changed"), "Chi tạo");
+  assert.equal(label("w-claude"), "Claude tạo");
+  assert.equal(label("w-chatgpt"), "ChatGPT tạo");
+  assert.equal(label("w-bot"), "Agent tạo");
+  assert.equal(label("w-ai"), "Agent tạo");
+  assert.equal(label("w-old"), null);
+  assert.equal(label("w-old-connector"), "Agent tạo");
+  assert.equal(label("w-deleted"), null);
+  assert.equal(label("w-none"), null);
+  assert.equal(got.size, items.length);
+  assert.deepEqual(calls.logs, 1);
+  assert.deepEqual(calls.users, 1);
+  assert.deepEqual([...calls.userIds].sort(), ["u-an", "u-bot", "u-chi", "u-gone"]);
+});
+
+test("AC7: creatorOf — chỉ xét 3 dòng viaClaude sớm nhất; danh sách rỗng không đọc DB", async () => {
+  const late: ClientWorkCreationLog[] = [
+    { workItemId: "w", field: "viaClaude", oldValue: null, newValue: "Sửa tiêu đề" },
+    { workItemId: "w", field: "viaClaude", oldValue: null, newValue: "Sửa hạn" },
+    { workItemId: "w", field: "viaClaude", oldValue: null, newValue: "Sửa mô tả" },
+    { workItemId: "w", field: "viaClaude", oldValue: null, newValue: "Tạo việc" },
+  ];
+  const { reader } = fakeReader(late, {});
+  const got = await creatorOf([{ id: "w", reporterId: null, createdAt: BEFORE }], reader);
+  assert.equal(got.get("w"), null);
+  const empty = fakeReader([], {});
+  assert.equal((await creatorOf([], empty.reader)).size, 0);
+  assert.equal(empty.calls.logs, 0);
+});

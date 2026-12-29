@@ -97,3 +97,14 @@ test("AC9: Công việc V3 (/calendar) không đổi — MyTasksView không dùn
   assert.match(model, /export const CLIENT_WORK_PREFS_COOKIE = "ogs_clients_work";/);
   assert.doesNotMatch(read("src/components/clients/clients-work-tab.tsx"), /V3_PREFS_KEY|MY_PLAN_PREFS_KEY|ogs\.myTasks/);
 });
+
+test("AC7: nhãn nguồn tạo đọc gộp cho các việc đang hiện (không gọi loadCreationSource từng việc); List + mobilecard dùng chung chữ nhãn", () => {
+  const src = read("src/lib/crm/clients-work-server.ts");
+  assert.doesNotMatch(src, /loadCreationSource\(/);
+  assert.match(src, /\.then\(\(rows\) => creatorOf\(rows, creatorReader\)\)/);
+  assert.match(src, /where: \{ id: \{ in: listIds \} \}/);
+  assert.match(src, /creator: creators\.get\(e\.id\) \?\? null,/);
+  const tab = read("src/components/clients/clients-work-tab.tsx");
+  assert.match(tab, /clientWorkCreatorLabel\(c, \(key, values\) => t\(`nguonTao\.\$\{key\}`, values\)\)/);
+  assert.equal(tab.match(/<span className="chip source">\{creatorText\(e\.creator\)\}<\/span>/g)?.length, 2);
+});

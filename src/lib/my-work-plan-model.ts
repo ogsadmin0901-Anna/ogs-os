@@ -94,9 +94,11 @@ export function togglePlanPriority(priorities: readonly PlanPriority[], p: PlanP
 }
 
 export const PLAN_WORKSPACES: readonly WorkWorkspaceValue[] = WORK_WORKSPACES;
-/** Lựa chọn ô lọc Không gian khi chưa có danh sách theo vai — OGS-243: đúng 4 Không gian Khách hàng · Tài chính · Nhân sự · OS. */
-export const PLAN_FILTER_WORKSPACES: readonly WorkWorkspaceValue[] = ["client", "finance_legal", "people", "ai_os"];
-/** Giá trị ô lọc Không gian: 5 workspace (OGS-171) hoặc "client:<id khách>" (OGS-187). */
+/**
+ * Lựa chọn ô lọc Không gian khi chưa có danh sách theo vai — OGS-243: Khách hàng · Tài chính · Nhân sự · OS; OGS-355: thêm General.
+ */
+export const PLAN_FILTER_WORKSPACES: readonly WorkWorkspaceValue[] = ["client", "finance_legal", "people", "ai_os", "general"];
+/** Giá trị ô lọc Không gian: 6 workspace (OGS-171, OGS-355) hoặc "client:<id khách>" (OGS-187). */
 export const isPlanWorkspace = (v: unknown): v is PlanSpaceKey => isPlanSpaceKey(v);
 
 // ---------- Khoảng ngày ----------
@@ -436,7 +438,7 @@ export const PLAN_QUERY_MSG = {
   from: "Tham số from phải là ngày YYYY-MM-DD",
   status: "Tham số status không hợp lệ (all | open | done | overdue | cancelled | archived)",
   priority: "Tham số priority không hợp lệ (P0, P1, P2 — cách nhau bằng dấu phẩy)",
-  workspace: "Tham số workspace không hợp lệ (business | ai_os | client | finance_legal | people | client:<id khách>)",
+  workspace: "Tham số workspace không hợp lệ (business | ai_os | client | finance_legal | people | general | client:<id khách>)",
   unknown: "Tham số không hỗ trợ: {name}",
 } as const;
 

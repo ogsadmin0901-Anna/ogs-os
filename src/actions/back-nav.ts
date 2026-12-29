@@ -10,8 +10,14 @@ import { HOME_PATH, sanitizeBackCandidates } from "@/lib/back-nav-model";
 // vào được trang cha → trang cấp trên gần nhất được vào; không có trang nào → Trang chủ. Danh sách trang cha do trình duyệt tính
 // (backFallbacks — src/lib/back-nav-model.ts), máy chủ chỉ chọn — lọc lại đường dẫn vì server action là endpoint công khai.
 
-/** Trang con của /ceo ngoài 7 tab (/ceo/process-templates…) tự kiểm quyền với MỌI người — giữ quyền cũ (luật đường dẫn chỉ chặn vai V6.3). */
-const PAGE_PERMISSIONS = [[CEO_PATH, CEO_LEGACY_PERMISSIONS]] as const;
+/**
+ * Trang tự kiểm quyền với MỌI người (luật đường dẫn chỉ chặn vai V6.3): trang con của /ceo ngoài 7 tab (/ceo/process-templates…) — quyền cũ;
+ * Báo cáo & Tài chính (/finance — OGS-381: Staff mở việc FIN từ link, Quay lại không rơi vào trang 403) — finance.view / finance.manage.
+ */
+const PAGE_PERMISSIONS = [
+  [CEO_PATH, CEO_LEGACY_PERMISSIONS],
+  ["/finance", ["finance.view", "finance.manage"]],
+] as const;
 
 const pathOnly = (path: string) => path.split(/[?#]/, 1)[0];
 

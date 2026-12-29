@@ -1,6 +1,7 @@
 import { addDays, isYmd, vnMinuteOfDay, vnYmd, type Ymd } from "@/lib/calendar-time";
 import type { GoogleCalendarEvent } from "@/lib/calendar-w14/calendar-w14-model";
 import { isOsPushedEvent } from "./os-push-model";
+import { isOsMeetingEvent } from "./meet-event";
 
 // OGS-208 — đọc sự kiện Google Calendar (lịch chính của người xem, CHỈ ĐỌC). THUẦN, test: calendar-events-model.test.ts.
 // Đầu vào: JSON trang `events.list` (singleEvents=true). Bỏ sự kiện đã huỷ / thiếu giờ. Sự kiện kéo nhiều ngày hiện ở ngày bắt đầu (W14).
@@ -39,6 +40,8 @@ export function parseGoogleEvent(raw: unknown, untitled: string): GoogleCalendar
   if (!id || event.status === "cancelled") return null;
   // OGS-217: sự kiện do OS đẩy sang (việc có hạn / ca Live) — mục OS đã hiện trên Lịch, không hiện thêm bản Google.
   if (isOsPushedEvent(raw)) return null;
+  // OGS-371: bản Google của cuộc họp Ogs OS — cuộc họp đã hiện trên Lịch (chip Họp), không hiện thêm bản Google.
+  if (isOsMeetingEvent(raw)) return null;
   const title = (str(event.summary)?.trim() ?? untitled).slice(0, TITLE_MAX);
   const link = str(event.htmlLink);
   const safeLink = link && GOOGLE_LINK.test(link) ? link : null;

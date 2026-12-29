@@ -71,6 +71,11 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   // OGS-307: tên 4 khối tab Tất cả đúng nguyên văn người giao + spec PO (Anna 27/12) — "FIN", "Client", "People", "OS".
   "components.myTasks.myWorkBlocks.khoi.client",
   "components.myTasks.myWorkBlocks.khoi.people",
+  // OGS-370: Giao đồng loạt — chữ đúng nguyên văn spec PO v2 (mục 4, 7): "Chọn cả team", "Sẽ tạo N task riêng", "Đã tạo N task".
+  "components.createStudio.task.chonCaTeam",
+  "components.createStudio.task.seTaoNTask",
+  "components.createStudio.task.daTaoN",
+  "components.createStudio.task.daTaoNTiep",
 ]);
 
 /**
@@ -114,11 +119,12 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // OGS-358: tab Client 360 — chữ nguyên văn mockup Tab 2 Anna gửi 28/12 ("CLIENT 360", "Working link", "5 Active · 1 Closed", "CEO /
   // Finance", "theo deadline").
   { prefix: "components.clients.c360.", words: ["client", "working", "active", "closed", "finance", "deadline"] },
+  // OGS-359: ô lọc Source của Client Studio Tab 3 đúng nguyên văn mockup Anna gửi 28/12 — "Mọi source / Internal / External".
   {
     prefix: "components.clients.links.",
     words: [
-      "working", "name", "type", "source", "status", "created", "time", "active", "closed", "internal", "drive", "sheet", "slides",
-      "text", "number", "select", "multi", "date", "url", "checkbox", "person",
+      "working", "name", "type", "source", "status", "created", "time", "active", "closed", "internal", "external", "drive", "sheet",
+      "slides", "text", "number", "select", "multi", "date", "url", "checkbox", "person",
     ],
   },
   { prefix: "serverErrors.workingLink", words: ["working", "name", "type", "source", "status", "internal", "active", "closed"] },
@@ -138,6 +144,10 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // OGS-375: câu chặn "X chưa ở space này — thêm vào space trước" và dòng lịch sử "Thêm làm thành viên space" đúng nguyên văn spec PO v1.
   { prefix: "serverErrors.openAssigneeChuaOSpace", words: ["space"] },
   { prefix: "components.spaces.workItemHistory.field.spaceJoin", words: ["space"] },
+  // OGS-371: form / chi tiết Cuộc họp — "Online / Offline", "Agenda / tài liệu", "Working link" đúng nguyên văn mockup #meeting + spec PO v1
+  // (Anna gửi 28/12).
+  { prefix: "components.meetings.", words: ["online", "offline", "agenda", "working"] },
+  { prefix: "serverErrors.meeting", words: ["agenda", "working"] },
   // OGS-311: "Đang chờ" — nhãn "Follow-up" và ô "Ngày follow-up" giữ đúng nguyên văn spec (PO v2, Anna giao 27/12).
   { prefix: "components.workWaiting.", words: ["follow", "up"] },
   { prefix: "components.spaces.workItemHistory.field.waitingFollowUpDate", words: ["follow", "up"] },

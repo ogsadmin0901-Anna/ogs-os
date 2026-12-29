@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
+import { invalidateCache } from "@/lib/cache";
 import { assertId } from "@/lib/ids";
 import { ActionError } from "@/lib/action-error";
 import { can } from "@/lib/rbac/can";
@@ -62,6 +63,8 @@ export async function setUserV63Role(userId: string, role: string | null) {
   const targetId = assertId(userId, "Mã user");
   await assertCeoV63Change(session.user.id, targetId, role);
   const result = await core.setV63Role(db, { actorId: session.user.id, userId: targetId, role });
+  // OGS-355: gán vai có thể vừa thêm người vào space General → làm mới danh sách thành viên space (cache).
+  if (role) await invalidateCache("spaceMembers:");
   done();
   return result;
 }

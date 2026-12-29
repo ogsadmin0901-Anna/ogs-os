@@ -10,7 +10,7 @@ test("OGS-330: listAreaSpaces — CEO chỉ bỏ kiểm thành viên ở space r
   const src = read("create-task-core.ts");
   const body = src.slice(src.indexOf("export async function listAreaSpaces"), src.indexOf("/** Việc Finance / People lưu ở space HR & FIN"));
   assert.match(body, /const ceoOpen = !isAdmin && !finCreator && !!homeKey && ceoOpensAreaFor\(/);
-  assert.match(body, /const memberOnly = area === "INTERNAL" \|\| \(!isAdmin && !finCreator && !ceoOpen\)/);
+  assert.match(body, /const memberOnly = area === "INTERNAL" \|\| area === "GENERAL" \|\| \(!isAdmin && !finCreator && !ceoOpen\)/);
   assert.match(body, /ceoOpen\s*\? \{ OR: \[\{ key: \{ equals: homeKey, mode: "insensitive" as const \} \}, \{ members: \{ some: \{ userId \} \} \}\] \}/);
   assert.match(body, /\(ceoOpen && isAreaHomeSpace\(area, s\.key\)\)/);
 });

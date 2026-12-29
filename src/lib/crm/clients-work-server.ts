@@ -16,6 +16,8 @@ import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
 import type { LiveShiftRow } from "@/lib/crm/clients-work-tree-server";
 import type { MyWorkSubtaskEntry } from "@/lib/my-work-types";
 import { ActionError } from "@/lib/action-error";
+import { VIA_CLAUDE_FIELD } from "@/lib/mcp/via-claude";
+import { CREATED_VIA_FIELD } from "@/lib/work-item-source-model";
 import { loadClientRows, loadClientsViewer } from "@/lib/crm/clients-screen-server";
 import { selectedInScope, workAreaWhere, type ClientsViewer } from "@/lib/crm/clients-screen-model";
 import type { KanbanColumn } from "@/lib/my-work-v3-model";
@@ -23,10 +25,14 @@ import { moveKanbanTask } from "@/actions/work-items";
 import {
   CLIENT_WORK_LIST_MAX,
   CLIENT_WORK_MSG,
+  CREATION_CONNECTOR_LOGS_SCANNED,
   buildClientWorkMatrix,
+  creatorOf,
   clientWorkPlace,
   serviceOfSource,
   type ClientWorkCountRow,
+  type ClientWorkCreationLog,
+  type ClientWorkCreatorReader,
   type ClientWorkData,
   type ClientWorkEntry,
   type ClientWorkService,
@@ -39,8 +45,8 @@ import {
 //  - Bảng số 4 thẻ × 9 chip: 1 truy vấn gọn (chỉ cột cần đếm) trên MỌI việc chính trong phạm vi + cửa sổ kỳ (tới COUNT_MAX), đếm bằng
 //    buildClientWorkMatrix — không đếm từ danh sách đã cắt CLIENT_WORK_LIST_MAX.
 //  - Danh sách: tối đa CLIENT_WORK_LIST_MAX việc trong kỳ (+ khối "Chưa có ngày"), xếp hạn gần trước, dạng dòng V3 (loadWorkEntriesForItemIds).
-//  - Nguồn tạo việc (OGS-348 / TASK-0440): chưa có trường dữ liệu → creator = null (giao diện không hiện nhãn). Khi OGS-348 xong chỉ cần điền ở
-//    creatorOf.
+//  - Nguồn tạo việc (OGS-348 / TASK-0440, AC7): đọc gộp task_activity + người tạo cho các việc đang hiện (creatorReader), luật ở creatorOf
+//    (clients-work-model.ts) = resolveCreationSource như dòng "Nguồn tạo" ở chi tiết việc. Không gọi loadCreationSource từng việc.
 
 /** Trần an toàn của truy vấn đếm (mỗi khách hiếm khi quá vài nghìn việc / kỳ). Vượt → log, số tính trên phần đầu. */
 const COUNT_MAX = 20000;
@@ -116,10 +122,30 @@ const COUNT_SELECT = {
   waitingFollowUpDate: true,
 } satisfies Prisma.WorkItemSelect;
 
-/** Nguồn tạo việc — OGS-348 chưa có dữ liệu: luôn null (không hiện nhãn). */
-function creatorOf(): ClientWorkEntry["creator"] {
-  return null;
-}
+const CREATION_LOG_FIELDS = ["reporterId", CREATED_VIA_FIELD, VIA_CLAUDE_FIELD] as const;
+/**
+ * Đọc gộp nguồn tạo (OGS-348) cho các việc đang hiện: 1 truy vấn task_activity (≤ 3 dòng sớm nhất mỗi việc + field — reporterId / createdVia /
+ * viaClaude) + 1 truy vấn người tạo. Luật gộp + resolveCreationSource: creatorOf (clients-work-model.ts).
+ */
+const creatorReader: ClientWorkCreatorReader = {
+  logs: (itemIds) =>
+    db.$queryRaw<ClientWorkCreationLog[]>`
+      SELECT "workItemId", "field", "oldValue", "newValue" FROM (
+        SELECT "workItemId", "field", "oldValue", "newValue", "createdAt", "id",
+          ROW_NUMBER() OVER (PARTITION BY "workItemId", "field" ORDER BY "createdAt" ASC, "id" ASC) AS "rn"
+        FROM "task_activity"
+        WHERE "workItemId" = ANY(${[...itemIds]}::text[]) AND "field" = ANY(${[...CREATION_LOG_FIELDS]}::text[])
+      ) AS t
+      WHERE t."rn" <= ${CREATION_CONNECTOR_LOGS_SCANNED}
+      ORDER BY t."workItemId", t."field", t."createdAt" ASC, t."id" ASC`,
+  users: async (userIds) => {
+    const rows = await db.user.findMany({
+      where: { id: { in: [...userIds] } },
+      select: { id: true, name: true, agentTokens: { select: { id: true }, take: 1 } },
+    });
+    return new Map(rows.map((u) => [u.id, { name: u.name, isBot: u.agentTokens.length > 0 }]));
+  },
+};
 
 export interface ClientWorkLoad extends ClientWorkData {
   /** Ca live (thẻ Lịch Livestream) trong kỳ của các việc nguồn Livestream. */
@@ -174,9 +200,15 @@ export async function loadClientWork(
   const ordered = [...placed.filter((p) => p.place?.kind === "dated"), ...placed.filter((p) => p.place?.kind === "noDate")].map((p) => p.id);
   const truncated = ordered.length > CLIENT_WORK_LIST_MAX;
   const listIds = ordered.slice(0, CLIENT_WORK_LIST_MAX);
-  const [{ items, subtasks }, liveShifts] = await Promise.all([
+  const [{ items, subtasks }, liveShifts, creators] = await Promise.all([
     loadWorkEntriesForItemIds(session, listIds, now),
     loadLiveShifts(where, range),
+    // Nguồn tạo (AC7): chỉ các việc đang hiện (listIds — đã lọc quyền + khối + khách).
+    listIds.length > 0
+      ? db.workItem
+          .findMany({ where: { id: { in: listIds } }, select: { id: true, reporterId: true, createdAt: true } })
+          .then((rows) => creatorOf(rows, creatorReader))
+      : Promise.resolve(new Map<string, ClientWorkEntry["creator"]>()),
   ]);
   const subsOf = new Map<string, MyWorkSubtaskEntry[]>();
   for (const s of subtasks) {
@@ -187,7 +219,7 @@ export async function loadClientWork(
   const entries: ClientWorkEntry[] = items.map((e) => ({
     ...e,
     service: service.get(e.id) ?? "other",
-    creator: creatorOf(),
+    creator: creators.get(e.id) ?? null,
     subtasks: subsOf.get(e.id) ?? [],
   }));
   return { ...base, entries, matrix, truncated, liveShifts };

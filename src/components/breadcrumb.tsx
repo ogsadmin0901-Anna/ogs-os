@@ -27,6 +27,8 @@ import { CEO_PATH, ceoCrumbSteps } from "@/lib/ceo/ceo-overview-model";
 import { bizMessages, toBizLocale, type BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { MY_WORK_ITEM_BASE } from "@/lib/my-work-item/my-work-item-model";
 import { isClientsScreenPath } from "@/lib/crm/clients-screen-model";
+import { MY_WORK_HREF, isWorkItemDetailPath, spaceOfPath, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { FINANCE_TASKS_HREF, spaceFrameOf } from "@/lib/spaces/space-frame-model";
 
 // OGS-63: breadcrumb theo ĐƯỜNG ĐI THẬT trong phiên (src/lib/nav-trail-model.ts):
 //  - Cấp danh sách (Khách hàng, Projects) trỏ về đúng URL đã lọc lần cuối + nhãn ngắn ("Khách hàng · Có deal mở").
@@ -285,12 +287,22 @@ function useGoalRenameSync(): void {
 
 // ── Dựng crumb từ pathname ─────────────────────────────────────────────────────────────────────────────────
 // Space: Spaces › <tên space> › <trang con…>. Ngoài space: <Trang> › <trang con…>.
-function buildCrumbs(t: Translate, pathname: string): Crumb[] {
+// OGS-381: space FIN (`finance` = true) nằm trong khung Báo cáo & Tài chính: Báo cáo & Tài chính › Công việc › TASK-xxxx (› trang con).
+// Người xem không mở được Báo cáo & Tài chính (`financeLinks` = false — vd Staff được giao việc FIN) → 2 cấp đó là chữ, không link (trang 403).
+function buildCrumbs(t: Translate, pathname: string, finance = false, financeLinks = true): Crumb[] {
   const segments = pathname.split("/").filter(Boolean);
   // /spaces/new là trang tạo space, không phải space id.
   const spaceId = segments[0] === "spaces" && segments[1] && !hasRouteLabel(segments[1]) ? segments[1] : null;
   if (!spaceId) return scopeCrumbs(t, segments, "", GLOBAL_SCOPE);
   const base = `/spaces/${spaceId}`;
+  if (finance && segments[2] !== "settings") {
+    return [
+      { path: "/finance", href: financeLinks ? "/finance" : null, text: t("baoCaoTaiChinh") },
+      { path: "__finance:tasks", href: financeLinks ? FINANCE_TASKS_HREF : null, text: t("congViecTaiChinh") },
+      // Cấp "work-items" không có trang riêng — bỏ (tab Công việc ở trên đã là danh sách việc).
+      ...scopeCrumbs(t, segments.slice(2), base, SPACE_SCOPE, spaceId).filter((c) => c.path !== `${base}/work-items`),
+    ];
+  }
   // OGS-238: cài đặt space mở từ Hệ thống → Không gian: Hệ thống › Không gian › <tên space> › <mục cài đặt>.
   if (segments[2] === "settings") {
     const settingsBase = `${base}/settings`;
@@ -393,10 +405,13 @@ function trailCrumbs(
   url: string,
   current: NavTrail,
   context: CustomerContextTrail | null | undefined,
+  fixed = false,
 ): Crumb[] {
   const pathname = parseUrl(url).pathname;
   const last = base[base.length - 1];
   if (!last) return [];
+  // OGS-381: chi tiết việc FIN luôn ghi đúng khung Báo cáo & Tài chính (không thay bằng danh sách đã mở trước đó).
+  if (fixed) return [...base];
   if (context === undefined) return [{ path: "__context", href: null, pending: true }, last];
   if (context?.customer) {
     const { customer, project } = context;
@@ -411,9 +426,11 @@ function trailCrumbs(
   return withRememberedLists(t, base, current, url);
 }
 
-export function Breadcrumb() {
+export function Breadcrumb({ spaces = [], canOpenFinance = false }: { spaces?: readonly ShellSpace[]; canOpenFinance?: boolean }) {
   const t = useTranslations("components.breadcrumb");
   const pathname = usePathname();
+  // OGS-381: trang của space FIN (theo mã — space-frame-model.ts) dùng khung Báo cáo & Tài chính.
+  const finance = spaceFrameOf(spaceOfPath(pathname, spaces)) === "finance";
   const searchParams = useSearchParams();
   const { appName } = useBranding();
   const search = searchParams?.toString() ?? "";
@@ -432,8 +449,8 @@ export function Breadcrumb() {
   const base = useMemo(() => {
     if (crumbsHidden) return [];
     if (pathname === CEO_PATH) return ceoCrumbs(t, tCeoOps, bizLocale, search);
-    return buildCrumbs(t, pathname);
-  }, [crumbsHidden, pathname, t, tCeoOps, bizLocale, search]);
+    return buildCrumbs(t, pathname, finance, canOpenFinance);
+  }, [crumbsHidden, pathname, t, tCeoOps, bizLocale, search, finance, canOpenFinance]);
 
   const from = parseFromParam(searchParams?.get("from"));
   const target = from ? fromContextTarget(pathname) : null;
@@ -447,11 +464,16 @@ export function Breadcrumb() {
 
   const url = search ? `${pathname}?${search}` : pathname;
   // OGS-241: cấp cha theo bối cảnh khách (Dự án, Khách — gần nhất trước) → nút Quay lại về đúng cấp breadcrumb khi mở thẳng link.
-  const contextHrefs = context?.customer ? [context.project?.href, context.customer.href].filter((h): h is string => !!h).join("\n") : "";
+  // OGS-381: chi tiết việc FIN mở thẳng link → Báo cáo & Tài chính › Công việc; người không vào được (máy chủ lọc — pickBackTarget) →
+  // Công việc của mình.
+  const finWorkItem = finance && isWorkItemDetailPath(pathname);
+  const contextHrefs = finWorkItem
+    ? [FINANCE_TASKS_HREF, MY_WORK_HREF].join("\n")
+    : context?.customer ? [context.project?.href, context.customer.href].filter((h): h is string => !!h).join("\n") : "";
   useEffect(() => {
     setContextParents(url, contextHrefs ? contextHrefs.split("\n") : []);
   }, [url, contextHrefs]);
-  const crumbs = useMemo(() => trailCrumbs(t, base, url, current, context), [t, base, url, current, context]);
+  const crumbs = useMemo(() => trailCrumbs(t, base, url, current, context, finance), [t, base, url, current, context, finance]);
   const refs = useMemo(() => crumbs.flatMap((c) => ("ref" in c ? [c.ref] : [])), [crumbs]);
   const read = useEntityLabels(refs);
   useGoalRenameSync();

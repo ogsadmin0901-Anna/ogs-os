@@ -29,6 +29,7 @@ import { CompleteTaskButton } from "@/components/complete-task/complete-task-but
 import type { CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
 import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
 import { TaskDetailReview } from "@/components/task-review/task-detail-review";
+import { TaskBatchProgress } from "@/components/task-batch/task-batch-progress";
 
 // Chi tiết việc trên điện thoại (OGS-64) — màn toàn khung mở từ nút "Mở việc" của thẻ việc: tên, mã, khách · dự án, hạn (giờ VN),
 // trạng thái, người được giao, nội dung cần làm. Nút "Đánh dấu hoàn thành" / "Gửi duyệt" ở đầu (OGS-136). Thanh đáy:
@@ -380,6 +381,12 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChan
           <div className="empty:hidden" data-mobile-review>
             <TaskDetailReview task={detail.ref} status={status} typeName={detail.type?.name}
               onDecided={(change) => { retry(); changed(change); }} />
+          </div>
+        )}
+        {/* OGS-370: việc thuộc đợt Giao đồng loạt → "Đợt giao: x/y xong"; không thuộc đợt → ẩn. */}
+        {detail && detail.ref.kind === "item" && (
+          <div className="empty:hidden" data-mobile-batch>
+            <TaskBatchProgress key={`batch:${detail.ref.id}`} workItemId={detail.ref.id} refreshKey={status} />
           </div>
         )}
         <section className="rounded-xl border border-slate-200 bg-white px-4 py-3">

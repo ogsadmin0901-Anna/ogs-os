@@ -124,6 +124,8 @@ export function StudioDrawer({
   error,
   onSubmit,
   onClose,
+  submitLabel,
+  footerNote,
   children,
 }: {
   open: boolean;
@@ -142,6 +144,10 @@ export function StudioDrawer({
   onSubmit: (next: boolean) => void;
   /** Đóng thật (đã xác nhận bỏ dữ liệu nếu cần). */
   onClose: () => void;
+  /** Chữ nút chính (mặc định "Tạo") — vd Giao đồng loạt: "Xác nhận" (OGS-370). */
+  submitLabel?: string;
+  /** Dòng nhắc ngay trên hàng nút (vd "Sẽ tạo 3 task riêng" — OGS-370). */
+  footerNote?: ReactNode;
   children: ReactNode;
 }) {
   const t = useTranslations("components.createStudio.drawer");
@@ -249,6 +255,15 @@ export function StudioDrawer({
             </div>
           </div>
 
+          {footerNote && (
+            <p
+              role="status"
+              className="border-t border-os-line bg-os-accent-soft px-[26px] py-2.5 text-right text-[13px] font-semibold text-os-accent-ink max-[850px]:px-[18px]"
+              data-studio-footer-note
+            >
+              {footerNote}
+            </p>
+          )}
           <footer
             className={cn(
               "flex items-center justify-between gap-3 border-t border-os-line bg-os-surface px-[26px] py-4",
@@ -265,7 +280,7 @@ export function StudioDrawer({
               </button>
               <button type="submit" disabled={saving || !canSubmit} aria-busy={saving || undefined} className={BTN_PRIMARY}>
                 {saving && <LoaderCircle size={15} className="animate-spin" aria-hidden />}
-                {saving ? t("dangLuu") : t("tao")}
+                {saving ? t("dangLuu") : (submitLabel ?? t("tao"))}
               </button>
             </div>
           </footer>

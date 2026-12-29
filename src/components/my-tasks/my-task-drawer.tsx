@@ -25,6 +25,7 @@ import { withDueTime } from "@/lib/work-item-deadline-model";
 import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
 import { workItemOpenHref } from "@/lib/my-work-item/my-work-item-model";
 import { TaskDetailReview } from "@/components/task-review/task-detail-review";
+import { TaskBatchProgress } from "@/components/task-batch/task-batch-progress";
 
 // Drawer phải (portal — SidePanel) của "Việc của tôi": dùng lại chi tiết việc của Calendar (getCalendarTaskDetail +
 // các phần của popup: tiến độ, thời gian, checklist, khối đã xếp) trong khung panel phẳng (PanelSection / FieldRow).
@@ -67,7 +68,7 @@ function DrawerTitle({ entry }: { entry: MyWorkEntry }) {
 /** OGS-242: Task (không giao Agent AI) → màn việc gọn; Story / Bug / Epic → trang việc trong không gian. Subtask → việc cha. */
 function openHrefOf(entry: MyWorkEntry): string {
   const typeName = entry.kind === "item" ? (entry.type?.name ?? null) : undefined;
-  return workItemOpenHref({ spaceId: entry.space.id, workItemId: entry.workItemId, typeName });
+  return workItemOpenHref({ spaceId: entry.space.id, workItemId: entry.workItemId, typeName, spaceKey: entry.space.key });
 }
 
 function calendarHref(entry: MyWorkEntry): string {
@@ -88,7 +89,7 @@ function Fields({ entry, detail, today, onDueSaved }: { entry: MyWorkEntry; deta
       <FieldRow label={entry.kind === "subtask" ? t("viecCha") : t("epic")}>
         {parent ? (
           <Link
-            href={entry.kind === "subtask" ? workItemOpenHref({ spaceId: entry.space.id, workItemId: parent.id }) : `/spaces/${entry.space.id}/work-items/${parent.id}`}
+            href={entry.kind === "subtask" ? workItemOpenHref({ spaceId: entry.space.id, workItemId: parent.id, spaceKey: entry.space.key }) : `/spaces/${entry.space.id}/work-items/${parent.id}`}
             className="block truncate rounded text-[13px] text-slate-700 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
             {parent.key && <span className="mr-1 font-mono text-[11px] text-slate-500">{parent.key}</span>}
@@ -161,6 +162,12 @@ function DetailSections({ detail, pendingId, onChange, onDecided }: {
       <div className="pb-3 empty:hidden" data-drawer-section="review">
         <TaskDetailReview task={detail.ref} status={detail.status} typeName={detail.type?.name} onDecided={onDecided} />
       </div>
+      {/* OGS-370: việc thuộc đợt Giao đồng loạt → "Đợt giao: x/y xong"; không thuộc đợt → ẩn cả khoảng. */}
+      {!isSubtask && (
+        <div className="pb-3 empty:hidden" data-drawer-section="batch">
+          <TaskBatchProgress key={`batch:${detail.ref.id}`} workItemId={detail.ref.id} refreshKey={detail.status} />
+        </div>
+      )}
       <PanelSection title={t("tienDo")}>
         <div className="px-1" data-drawer-section="status">
           <StatusControl

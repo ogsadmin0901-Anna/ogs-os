@@ -20,6 +20,7 @@ import {
   applySourceOf,
   clientWorkByDay,
   clientWorkCalendarDays,
+  clientWorkCreatorLabel,
   clientWorkDonePercent,
   createSourceOf,
   groupClientWork,
@@ -296,7 +297,7 @@ export function ClientsWorkTab({ spaceId, customerId, hasCustomers, initial, pre
 
   // ---------- Hiển thị ----------
   const chipLabel = (chip: ClientWorkChip) => (chip === "all" || chip === "other" ? t(`chip.${chip}`) : GROWTH_SOURCE_LABEL[chip]);
-  const creatorText = (c: ClientWorkCreator) => (c.kind === "person" ? t("nguonTao.person", { name: c.name }) : t(`nguonTao.${c.kind}`));
+  const creatorText = (c: ClientWorkCreator) => clientWorkCreatorLabel(c, (key, values) => t(`nguonTao.${key}`, values));
   const statusChip = (e: MyWorkEntry) => {
     const waiting = e.kind === "item" && isV3WaitingEntry(e);
     const tone = e.status === "DONE" ? "donechip" : waiting ? "paused" : e.status === "IN_REVIEW" ? "review" : "";

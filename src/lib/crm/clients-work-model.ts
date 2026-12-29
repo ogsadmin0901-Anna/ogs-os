@@ -24,6 +24,9 @@ import { compareInBlock, type BlockEntry } from "@/lib/my-work-group-model";
 import { normalizeSearch } from "@/lib/my-work-space-model";
 import { GROWTH_SOURCES, isGrowthSource, type GrowthSource } from "@/lib/crm/growth-source-model";
 import type { MyWorkItemEntry, MyWorkSubtaskEntry } from "@/lib/my-work-types";
+import { CONNECTOR_APP } from "@/lib/mcp/connector-app-model";
+import { VIA_CLAUDE_FIELD } from "@/lib/mcp/via-claude";
+import { CREATED_VIA_FIELD, creatorIdOf, isConnectorCreateLog, resolveCreationSource, type CreationSource } from "@/lib/work-item-source-model";
 
 // ---------- Thẻ + chip ----------
 
@@ -132,6 +135,118 @@ export function clientWorkDonePercent(m: ClientWorkMatrix, chip: ClientWorkChip)
 
 /** Nguồn tạo việc (OGS-348 / TASK-0440): người tạo (tên) hoặc trợ lý AI. */
 export type ClientWorkCreator = { kind: "person"; name: string } | { kind: "chatgpt" | "claude" | "agent" };
+export type ClientWorkCreatorKey = ClientWorkCreator["kind"];
+
+/**
+ * Nhãn `.chip.source` (spec OGS-360 v3 mục 6) từ kết quả resolveCreationSource (OGS-348 — cùng luật dòng "Nguồn tạo" ở chi tiết việc):
+ * người → "<Tên> tạo" · Claude → "Claude tạo" · ChatGPT → "ChatGPT tạo" · bot → "Agent tạo" · kết nối không rõ ứng dụng → "Agent tạo"
+ * (giả định PO mục 12 — đổi thì chỉ sửa dòng app null) · null → không nhãn.
+ */
+export function clientWorkCreatorOf(source: CreationSource | null): ClientWorkCreator | null {
+  if (!source) return null;
+  if (source.kind === "person") return { kind: "person", name: source.name };
+  if (source.kind === "agent") return { kind: "agent" };
+  if (source.app === CONNECTOR_APP.claude) return { kind: "claude" };
+  if (source.app === CONNECTOR_APP.chatgpt) return { kind: "chatgpt" };
+  return { kind: "agent" };
+}
+
+/** Chữ nhãn theo ngôn ngữ người xem: `tr` = khoá dịch `clients…nguonTao.<khoá>` ("{name} tạo", "Agent tạo"…). */
+export function clientWorkCreatorLabel(c: ClientWorkCreator, tr: (key: ClientWorkCreatorKey, values?: { name: string }) => string): string {
+  return c.kind === "person" ? tr("person", { name: c.name }) : tr(c.kind);
+}
+
+/** Dòng task_activity dùng cho nguồn tạo (field reporterId / createdVia / viaClaude), mỗi việc + field đã xếp sớm → muộn. */
+export interface ClientWorkCreationLog {
+  workItemId: string;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+}
+
+/** Số dòng "thao tác qua Claude" sớm nhất xét để tìm dòng tạo việc — như loadCreationSource (work-item-source.ts). */
+export const CREATION_CONNECTOR_LOGS_SCANNED = 3;
+
+/** Dữ kiện nguồn tạo của 1 việc, gộp từ log đọc chung cho cả danh sách (thay cho 4 truy vấn / việc của loadCreationSource). */
+export interface ClientWorkCreationFacts {
+  createdAt: Date;
+  /** creatorIdOf: người báo cáo cũ của lần đổi sớm nhất, chưa đổi → người báo cáo hiện tại. */
+  creatorId: string | null;
+  createdVia: string | null;
+  legacyConnectorCreate: boolean;
+}
+
+/** Gộp log theo từng việc (đúng luật loadCreationSource): dòng reporterId / createdVia sớm nhất, 3 dòng viaClaude sớm nhất. */
+export function clientWorkCreationFacts(
+  items: readonly { id: string; reporterId: string | null; createdAt: Date }[],
+  logs: readonly ClientWorkCreationLog[],
+): Map<string, ClientWorkCreationFacts> {
+  const reporter = new Map<string, { oldValue: string | null }>();
+  const via = new Map<string, string>();
+  const connector = new Map<string, (string | null)[]>();
+  for (const l of logs) {
+    if (l.field === "reporterId") {
+      if (!reporter.has(l.workItemId)) reporter.set(l.workItemId, { oldValue: l.oldValue });
+    } else if (l.field === CREATED_VIA_FIELD) {
+      if (!via.has(l.workItemId)) via.set(l.workItemId, l.newValue ?? "");
+    } else if (l.field === VIA_CLAUDE_FIELD) {
+      const list = connector.get(l.workItemId) ?? [];
+      if (list.length < CREATION_CONNECTOR_LOGS_SCANNED) list.push(l.newValue);
+      connector.set(l.workItemId, list);
+    }
+  }
+  const out = new Map<string, ClientWorkCreationFacts>();
+  for (const it of items) {
+    out.set(it.id, {
+      createdAt: it.createdAt,
+      creatorId: creatorIdOf(it.reporterId, reporter.get(it.id) ?? null),
+      createdVia: via.get(it.id) ?? null,
+      legacyConnectorCreate: (connector.get(it.id) ?? []).some((v) => isConnectorCreateLog(v)),
+    });
+  }
+  return out;
+}
+
+/** Nhãn nguồn tạo của 1 việc từ dữ kiện đã gộp + người tạo (đã đọc chung; thiếu = tài khoản đã xoá → không rõ). Không có dữ kiện → null. */
+export function clientWorkCreatorFromFacts(
+  facts: ClientWorkCreationFacts | undefined,
+  users: ReadonlyMap<string, { name: string; isBot: boolean }>,
+): ClientWorkCreator | null {
+  if (!facts) return null;
+  return clientWorkCreatorOf(
+    resolveCreationSource({
+      createdAt: facts.createdAt,
+      creator: facts.creatorId ? (users.get(facts.creatorId) ?? null) : null,
+      createdVia: facts.createdVia,
+      legacyConnectorCreate: facts.legacyConnectorCreate,
+    }),
+  );
+}
+
+/** Lớp đọc DB cho creatorOf (clients-work-server.ts cấp; test cấp bản giả). Mỗi hàm gọi ĐÚNG 1 lần cho cả danh sách. */
+export interface ClientWorkCreatorReader {
+  /** Dòng task_activity reporterId / createdVia / viaClaude (≤ CREATION_CONNECTOR_LOGS_SCANNED dòng sớm nhất mỗi việc + field), xếp sớm → muộn. */
+  logs(itemIds: readonly string[]): Promise<ClientWorkCreationLog[]>;
+  /** Người tạo (tên + là bot không). Tài khoản đã xoá → không trả. */
+  users(userIds: readonly string[]): Promise<Map<string, { name: string; isBot: boolean }>>;
+}
+
+/**
+ * Nguồn tạo của các việc đang hiện (đã lọc quyền): đọc gộp log + người tạo (2 lượt đọc cho cả danh sách — không gọi loadCreationSource từng
+ * việc), rồi creatorIdOf + resolveCreationSource cho từng việc. Việc không có dữ liệu → null (không nhãn).
+ */
+export async function creatorOf(
+  items: readonly { id: string; reporterId: string | null; createdAt: Date }[],
+  reader: ClientWorkCreatorReader,
+): Promise<Map<string, ClientWorkCreator | null>> {
+  const out = new Map<string, ClientWorkCreator | null>();
+  if (items.length === 0) return out;
+  const facts = clientWorkCreationFacts(items, await reader.logs(items.map((i) => i.id)));
+  const userIds = [...new Set([...facts.values()].map((f) => f.creatorId).filter((id): id is string => !!id))];
+  const users = userIds.length > 0 ? await reader.users(userIds) : new Map<string, { name: string; isBot: boolean }>();
+  for (const it of items) out.set(it.id, clientWorkCreatorFromFacts(facts.get(it.id), users));
+  return out;
+}
 
 /** 1 việc chính của tab: dòng V3 + chip + nguồn tạo + việc con (hiện dưới việc cha). */
 export interface ClientWorkEntry extends MyWorkItemEntry {

@@ -148,3 +148,53 @@ test("OGS-373: mục xem trước ngôn ngữ chỉ liệt kê đúng dòng câu
     assert.match(c.proposalSql, /'vi'::text AS "new"/);
   }
 });
+
+test("OGS-359: mục xem trước chỉ liệt kê đúng cột URL / Created time câu UPDATE sẽ ẩn, chỉ đọc, không áp bằng lệnh", async () => {
+  const { OGS359_CONVERSIONS, OGS359_SQL_FILE, OGS359_UPDATE } = await import("./data-fix-ogs359");
+  const code = readFileSync(path.join(process.cwd(), OGS359_SQL_FILE), "utf8").replace(/^--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // File chỉ có đúng 1 câu UPDATE cấu hình cột, không đổi cấu trúc bảng, không tự mở / đóng transaction, không đụng Working File.
+  assert.equal(norm(code), norm(OGS359_UPDATE));
+  assert.doesNotMatch(code, /\b(ALTER|DROP|CREATE|DELETE|BEGIN|COMMIT)\b/i);
+  assert.doesNotMatch(code, /office_working_file/);
+  assert.equal(OGS359_CONVERSIONS.length, 1);
+  for (const c of OGS359_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === OGS359_SQL_FILE);
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    assert.equal(previewOnlyConversionOf("customer_working_link_column", "hidden"), c);
+    assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+    // Cùng điều kiện với câu UPDATE.
+    assert.match(c.proposalSql, /WHERE c\."key" IN \('url', 'created_time'\) AND c\."hidden" = false/);
+    assert.match(OGS359_UPDATE, /WHERE "key" IN \('url', 'created_time'\) AND "hidden" = false;$/);
+    assert.match(c.proposalSql, /'true'::text AS "new"/);
+  }
+});
+
+test("OGS-355: mục xem trước space General khớp điều kiện của file SQL (mã GEN, bảng dữ liệu CRM, việc → GENERAL, thành viên V6.3), chỉ đọc", async () => {
+  const { OGS355_CONVERSIONS, OGS355_SQL_FILE, OGS355_GEN_WHERE, OGS355_CRM_TABLES } = await import("./data-fix-ogs355");
+  const code = readFileSync(path.join(process.cwd(), OGS355_SQL_FILE), "utf8").replace(/^--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // File tự chạy: không tự mở / đóng transaction (dòng riêng), không xoá dòng.
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.doesNotMatch(code, /\bDELETE\b/i);
+  // Cùng điều kiện tìm space GEN và cùng các bảng dữ liệu CRM.
+  assert.ok(norm(code).includes(norm(OGS355_GEN_WHERE)));
+  for (const t of OGS355_CRM_TABLES) assert.match(code, new RegExp(`FROM "${t}"`));
+  assert.match(code, /t\."name" = 'Deal'/);
+  // Đúng các câu đổi mà mục xem trước mô phỏng.
+  assert.match(code, /UPDATE "space" SET "type" = 'SIMPLE'/);
+  assert.match(code, /SET "area" = 'GENERAL', "workspace" = 'general'/);
+  assert.match(code, /u\."v63_role" IS NOT NULL AND u\."role"::text <> 'SYSTEM'/);
+  assert.equal(OGS355_CONVERSIONS.length, 3);
+  const cols = OGS355_CONVERSIONS.map((c) => `${c.field.table}.${c.field.column}`);
+  assert.deepEqual(cols, ["space.type", "work_item.area", "space_member.userId"]);
+  for (const c of OGS355_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === OGS355_SQL_FILE);
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+    assert.ok(norm(c.proposalSql).includes(norm(OGS355_GEN_WHERE)));
+  }
+  assert.match(OGS355_CONVERSIONS[2].proposalSql, /u\."v63_role" IS NOT NULL AND u\."role"::text <> 'SYSTEM'/);
+});
