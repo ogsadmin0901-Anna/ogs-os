@@ -686,6 +686,7 @@
       "sua": "Sửa",
       "khachHangCRM": "Khách hàng",
       "baoCaoTaiChinh": "Báo cáo & Tài chính",
+      "congViecTaiChinh": "Công việc",
       "chiTiet": "Chi tiết",
       "spaces": "Không gian",
       "viecCuaToi": "Công việc",
@@ -11496,6 +11497,7 @@
         "chuaCoViecNao": "Chưa có việc nào",
         "chuaCoDealNao": "Chưa có thương vụ nào",
         "goiYTaoViec": "Tạo việc đầu tiên ở mục Việc chưa xếp, rồi kéo vào sprint khi sẵn sàng làm.",
+        "goiYTaoViecGiaiDoan": "Tạo việc đầu tiên ở giai đoạn đầu, rồi kéo sang giai đoạn tiếp theo khi việc tiến triển.",
         "goiYTaoDeal": "Tạo thương vụ đầu tiên ở giai đoạn đầu của bảng Tình trạng KH, rồi kéo sang giai đoạn tiếp theo khi thương vụ tiến triển.",
         "taoViec": "Tạo việc",
         "taoDeal": "Tạo thương vụ"

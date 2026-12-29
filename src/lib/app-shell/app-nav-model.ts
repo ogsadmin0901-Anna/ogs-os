@@ -1,6 +1,7 @@
 import type { Translate } from "@/i18n/translate";
 import { hasProjectsSpaceType } from "@/lib/space-types";
 import { MY_WORK_ITEM_BASE } from "@/lib/my-work-item/my-work-item-model";
+import { CLIENTS_SPACE_KEY, spaceFrameOf } from "@/lib/spaces/space-frame-model";
 // Khung app theo Mockup V3 (OGS-71): sidebar "Việc của tôi" + 01–09, banner tiêu đề trang, chip chọn space. THUẦN — dùng chung
 // server (layout tính link / quyền) + client (sidebar, banner); test: app-nav-model.test.ts.
 // Sidebar chính cố định thứ tự (menu theo profile — QMSDEV-14 — không áp dụng ở đây; các trang cũ nằm trong menu người dùng).
@@ -131,8 +132,8 @@ export interface ShellSpace {
   key?: string;
 }
 
-/** OGS-238: mã space Clients — mục Khách hàng mở space này (không có → space CRM đầu tiên như trước). */
-export const CLIENTS_SPACE_KEY = "CRM";
+/** OGS-238: mã space Clients — mục Khách hàng mở space này (không có → space CRM đầu tiên như trước). Khai ở space-frame-model.ts. */
+export { CLIENTS_SPACE_KEY };
 
 /**
  * OGS-262 (G2): đúng space Clients (mã CLIENTS_SPACE_KEY) mới ghi tên mục "Khách hàng" thay tên space ở thanh trên / breadcrumb. Space
@@ -148,9 +149,13 @@ const SPACE_ENTRY_SUFFIX: Record<"crm" | "projects", string> = { crm: "/customer
 /**
  * Space của mục 01 / 02, giữ nguyên thứ tự danh sách space hiện có (getSpaces). 01 = space CRM (có Khách hàng); 02 = mọi space có
  * mục Dự án (SCRUM + CRM — OGS-149: dự án khách nằm ở space Clients loại CRM, nên không chỉ lấy SCRUM).
+ * OGS-381: 01 chỉ lấy space khung Clients (space FIN / space CRM trung tính không còn trang Khách hàng riêng); 02 bỏ space FIN (việc FIN
+ * nằm ở Báo cáo & Tài chính).
  */
 export function spacesFor(key: "crm" | "projects", spaces: readonly ShellSpace[]): ShellSpace[] {
-  return key === "crm" ? spaces.filter((s) => s.type === "CRM") : spaces.filter((s) => hasProjectsSpaceType(s.type));
+  return key === "crm"
+    ? spaces.filter((s) => s.type === "CRM" && spaceFrameOf(s) === "clients")
+    : spaces.filter((s) => hasProjectsSpaceType(s.type) && spaceFrameOf(s) !== "finance");
 }
 
 /**
@@ -204,6 +209,22 @@ export function spaceIdOfPath(pathname: string): string | null {
 }
 
 /**
+ * OGS-381: danh sách space để nhận ra KHUNG trang (banner, breadcrumb, mục sáng, thanh trên điện thoại) = space người xem là thành viên +
+ * space Tài chính (mã FIN) khi người xem không là thành viên (vd Admin / CEO mở việc FIN) — để việc FIN luôn nằm trong khung "Báo cáo & Tài
+ * chính", không đoán theo đường dẫn. Chỉ dùng cho khung; menu Account vẫn liệt kê đúng space người xem là thành viên.
+ */
+export function frameSpacesOf(spaces: readonly ShellSpace[], financeSpace: ShellSpace | null | undefined): ShellSpace[] {
+  if (!financeSpace || spaces.some((s) => s.id === financeSpace.id)) return [...spaces];
+  return [...spaces, financeSpace];
+}
+
+/** Space đang mở trên URL, nếu có trong danh sách space của người xem. */
+export function spaceOfPath(pathname: string, spaces: readonly ShellSpace[]): ShellSpace | undefined {
+  const spaceId = spaceIdOfPath(pathname);
+  return spaceId ? spaces.find((s) => s.id === spaceId) : undefined;
+}
+
+/**
  * Đổi space bằng chip: giữ cấp danh sách đang xem (/customers, /projects…), bỏ phần chi tiết (bản ghi thuộc space cũ).
  * Trang gốc của space (Backlog) → về trang danh sách mặc định của mục. Đổi sang space KHÁC LOẠI (02: Scrum ↔ CRM — OGS-149) → trang
  * danh sách mặc định (tab đang xem có thể không có ở loại kia).
@@ -240,9 +261,14 @@ export function activeAppNavKey(pathname: string, _search: string, spaces: reado
   if (isSpaceSettingsPath(pathname)) return "data-hub";
   const spaceId = spaceIdOfPath(pathname);
   if (spaceId) {
-    const type = spaces.find((s) => s.id === spaceId)?.type;
+    const space = spaces.find((s) => s.id === spaceId);
     const section = SPACE_PATH.exec(pathname)?.[2]?.slice(1);
-    if (type) return type === "CRM" && section !== "projects" ? "crm" : "projects";
+    // OGS-381: space FIN → 05 Báo cáo & Tài chính; space CRM trung tính (khác Clients) → khu Dự án & Công việc (tiêu đề là tên space —
+    // bannerFor). Chỉ space Clients mới thuộc 01 Khách hàng.
+    const frame = spaceFrameOf(space);
+    if (frame === "finance") return "finance";
+    if (frame === "neutral") return "projects";
+    if (space?.type) return space.type === "CRM" && section !== "projects" ? "crm" : "projects";
     return section && CRM_SECTIONS.has(section) ? "crm" : "projects";
   }
   if (startsWith(pathname, "/hr")) return "hr";
@@ -309,6 +335,10 @@ export function bannerFor(
   t?: Translate,
 ): BannerInfo {
   const key = activeAppNavKey(pathname, search, spaces);
+  // OGS-381: space loại CRM khác Clients / FIN → khung trung tính: tiêu đề là tên space, không mang chữ "Khách hàng" (trừ cài đặt space —
+  // thuộc Hệ thống).
+  const space = isSpaceSettingsPath(pathname) ? undefined : spaceOfPath(pathname, spaces);
+  if (space && spaceFrameOf(space) === "neutral") return { key, eyebrow: `${appName} / ${space.name}`, title: space.name };
   if (key) {
     const item = localizedNavItem(appNavItem(key), t);
     const form = key === "crm" ? CLIENTS_FORM_TITLES.find(([re]) => re.test(pathname)) : undefined;

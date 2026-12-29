@@ -686,6 +686,7 @@
       "sua": "Edit",
       "khachHangCRM": "Customers",
       "baoCaoTaiChinh": "Reports & Finance",
+      "congViecTaiChinh": "Tasks",
       "chiTiet": "Details",
       "spaces": "Spaces",
       "viecCuaToi": "Tasks",
@@ -11496,6 +11497,7 @@
         "chuaCoViecNao": "No work items yet",
         "chuaCoDealNao": "No deals yet",
         "goiYTaoViec": "Create your first work item in the Backlog, then drag it into a sprint when you're ready to work on it.",
+        "goiYTaoViecGiaiDoan": "Create your first task in the first stage, then drag it to the next stage as it progresses.",
         "goiYTaoDeal": "Create your first deal in the first stage of the Status board, then drag it to the next stage as it progresses.",
         "taoViec": "Create work item",
         "taoDeal": "Create deal"

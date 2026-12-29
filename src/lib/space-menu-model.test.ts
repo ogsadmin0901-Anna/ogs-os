@@ -10,6 +10,7 @@ import {
   hasFixedSpaceMenuOrder,
   parseSpaceMenuConfig,
   SPACE_MENU_INVALID_CODE,
+  spaceFrameMenu,
   validateSpaceMenuConfigInput,
 } from "./space-menu-model";
 
@@ -190,6 +191,19 @@ test("validateSpaceMenuConfigInput: hợp lệ → chuẩn hoá; mã lạ → l�
   assert.deepEqual(validateSpaceMenuConfigInput({ order: ["abc"], hidden: [] }), { ok: false, error: SPACE_MENU_INVALID_CODE });
   assert.deepEqual(validateSpaceMenuConfigInput(null), { ok: false, error: SPACE_MENU_INVALID_CODE });
   assert.deepEqual(validateSpaceMenuConfigInput({ order: "x", hidden: [] }), { ok: false, error: SPACE_MENU_INVALID_CODE });
+});
+
+test("OGS-381: thanh tab theo khung — FIN không có tab, space CRM khác Clients không có tab CRM, Clients giữ bộ CRM", () => {
+  assert.deepEqual(spaceFrameMenu({ type: "CRM", key: "FIN" }, false), []);
+  assert.deepEqual(
+    spaceFrameMenu({ type: "CRM", key: "PEP" }, false).map((t) => t.code),
+    ["backlog", "board", "projects", "timeline"],
+  );
+  assert.deepEqual(spaceFrameMenu({ type: "CRM", key: "CRM" }, false), baseSpaceMenu("CRM", false));
+  assert.deepEqual(spaceFrameMenu({ type: "SCRUM", key: "OGS" }, true), baseSpaceMenu("SCRUM", true));
+  assert.deepEqual(spaceFrameMenu({ type: "HR_FIN", key: "HRF" }, false), baseSpaceMenu("HR_FIN", false));
+  // Cấu hình Menu đã lưu của FIN (mục CRM) không làm hiện lại tab nào.
+  assert.deepEqual(applySpaceMenuConfig(spaceFrameMenu({ type: "CRM", key: "FIN" }, false), { order: ["customers", "board"], hidden: [] }), []);
 });
 
 test("OGS-355: space mẫu Đơn giản (SIMPLE) chỉ có Bảng + Danh sách — không Sprint, Dự án, Lộ trình, Khách hàng, Phễu, Phê duyệt", () => {

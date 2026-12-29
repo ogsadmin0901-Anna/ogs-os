@@ -57,3 +57,10 @@ test("thanh tab space CRM không còn mục Kanban khách hàng (EXC-2191, OGS-1
   assert.ok(!crmBlock.includes("Kanban khách hàng\""));
   assert.ok(!CRM_MENU_ITEMS.some((i) => i.webPath === "/customer-kanban"));
 });
+
+test("OGS-381: menu CRM cho app chỉ có ở space Clients — space FIN / space CRM khác trả rỗng", () => {
+  assert.deepEqual(crmMenu(null, { type: "CRM", key: "FIN" }), []);
+  assert.deepEqual(crmMenu(null, { type: "CRM", key: "PEP" }), []);
+  assert.deepEqual(crmMenu(null, { type: "SCRUM", key: "OGS" }), []);
+  assert.deepEqual(crmMenu(null, { type: "CRM", key: "CRM" }), crmMenu(null));
+});
