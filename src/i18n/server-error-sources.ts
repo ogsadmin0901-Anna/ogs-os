@@ -1300,6 +1300,9 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chuaCoSpaceClients: "Chưa có space Clients nào bạn tạo được việc — nhờ Quản trị thêm bạn vào space",
   chuaCoSpaceHrFin: "Chưa có space HR & FIN nào bạn tạo được việc — nhờ Quản trị thêm bạn vào space",
   banChuaLaThanhVienSpace: "Bạn chưa là thành viên space dự án nào tạo được việc — nhờ Quản trị thêm bạn vào space",
+  // OGS-355 — Không gian General (lib/tasks/task-area-model.ts TASK_AREA_MSG.noGeneralSpace) + space mẫu Đơn giản không có sprint (actions/sprints.ts).
+  banChuaLaThanhVienGeneral: "Bạn chưa là thành viên space General — nhờ Quản trị thêm bạn vào space",
+  spaceDonGianKhongCoSprint: "Space mẫu Đơn giản không có sprint",
   dichVuKhongTonTaiHoacNgung: "Dịch vụ không tồn tại hoặc đã ngừng dùng",
   teamKhongTonTaiHoacNgung: "Team không tồn tại hoặc đã ngừng dùng",
   khongDoiDuocKhongGian: "Không đổi được Không gian của việc đã tạo",

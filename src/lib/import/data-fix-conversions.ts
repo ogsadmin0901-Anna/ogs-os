@@ -21,6 +21,7 @@ import { OGS246_CONVERSIONS } from "@/lib/import/data-fix-ogs246";
 import { OGS316_CONVERSIONS } from "@/lib/import/data-fix-ogs316";
 import { OGS373_CONVERSIONS } from "@/lib/import/data-fix-ogs373";
 import { OGS359_CONVERSIONS } from "@/lib/import/data-fix-ogs359";
+import { OGS355_CONVERSIONS } from "@/lib/import/data-fix-ogs355";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -111,6 +112,8 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   ...OGS373_CONVERSIONS,
   // OGS-359: chỉ xem trước — file SQL tự chạy khi phát hành ẩn cột URL / Created time của bảng Working link khách một lần.
   ...OGS359_CONVERSIONS,
+  // OGS-355: chỉ xem trước — file SQL tự chạy khi phát hành đổi space General (GEN) CRM → Đơn giản, việc → Không gian General, thêm thành viên V6.3.
+  ...OGS355_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

@@ -54,6 +54,19 @@ const TEMPLATES = [
       </svg>
     ),
   },
+  // OGS-355: mẫu "Đơn giản" — danh sách việc gọn (space General dùng mẫu này).
+  {
+    type: "SIMPLE",
+    privateOnly: false,
+    color: "border-slate-300 bg-slate-50",
+    selectedColor: "border-slate-500 bg-slate-50 ring-2 ring-slate-200",
+    iconBg: "bg-slate-700",
+    icon: (
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M9 6h11" /><path d="M9 12h11" /><path d="M9 18h11" /><path d="M4 6l1 1 2-2" /><path d="M4 12l1 1 2-2" /><path d="M4 18l1 1 2-2" />
+      </svg>
+    ),
+  },
 ] as const;
 
 /** `allowedTypes`: loại space người xem tạo được (OGS-146: thiếu quyền Xem Dự án & Công việc → không có Scrum). */
@@ -93,7 +106,8 @@ export function NewSpaceForm({ allowedTypes }: { allowedTypes: readonly string[]
           <p className="mt-1 text-[14px] text-slate-500">{t("chonMauDeBatDau")}</p>
         </div>
 
-        <div className={`grid gap-4 ${templates.length >= 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+        {/* 4 mẫu (OGS-355) → lưới 2 × 2; 3 mẫu → 3 cột. */}
+        <div className={`grid gap-4 ${templates.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
           {templates.map((tpl) => {
             const isSelected = selectedType === tpl.type;
             return (

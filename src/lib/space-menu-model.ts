@@ -113,6 +113,16 @@ const HR_FIN_ITEMS: readonly SpaceMenuItem[] = [
 ];
 const HR_FIN_TYPE = "HR_FIN";
 
+/**
+ * Menu space mẫu "Đơn giản" (SIMPLE — OGS-355, vd space General): chỉ Bảng + Danh sách việc. Không Sprint, Dự án, Lộ trình, Khách hàng,
+ * Phễu, Phê duyệt.
+ */
+const SIMPLE_ITEMS: readonly SpaceMenuItem[] = [
+  { code: "board", label: "Board", suffix: "/board" },
+  { code: "backlog", label: "List", suffix: "", labelKey: "list" },
+];
+const SIMPLE_TYPE = "SIMPLE";
+
 export function isSpaceMenuCode(value: unknown): value is SpaceMenuCode {
   return typeof value === "string" && (SPACE_MENU_CODES as readonly string[]).includes(value);
 }
@@ -125,6 +135,7 @@ export function isSpaceMenuCode(value: unknown): value is SpaceMenuCode {
 export function baseSpaceMenu(spaceType: string, feedbackAsDiscovery: boolean): SpaceMenuItem[] {
   if (spaceType === CRM_TYPE) return [...CRM_ITEMS];
   if (spaceType === HR_FIN_TYPE) return [...HR_FIN_ITEMS];
+  if (spaceType === SIMPLE_TYPE) return [...SIMPLE_ITEMS];
   // OGS-284: bộ tab Dự án không còn Khám phá / Feedback → `feedbackAsDiscovery` không đổi gì nữa (giữ tham số cho nơi gọi cũ).
   void feedbackAsDiscovery;
   // Scrum: Lộ trình là /roadmap (bỏ mục Dòng thời gian). Loại khác: bỏ các mục chỉ Scrum có, Lộ trình là /timeline.

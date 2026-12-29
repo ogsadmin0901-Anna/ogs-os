@@ -41,6 +41,7 @@ import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
 import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
 import { canCreateClient } from "@/lib/crm/client-status-model";
 import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
+import { isTaskOthersOn } from "@/lib/create-studio/create-studio-flag";
 import { WORK_AREAS, allowedAreas, areaOfSpace, creatableAreas, formAreaSpaces, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import {
   quickCreateCodeLabel,
@@ -265,7 +266,8 @@ export interface TaskCreateArea {
 export async function getTaskCreateSetup(opts?: { pageSpaceId?: string | null }): Promise<{ areas: TaskCreateArea[] }> {
   const session = await requireAuth();
   const actor = await loadAreaActor(session);
-  const allowed = allowedAreas(actor);
+  // OGS-355: General chỉ đưa vào form khi bật cờ CREATE_STUDIO_TASK_OTHERS (gộp xong mới bật; tắt cờ = quay lui, chip ẩn ở mọi form).
+  const allowed = allowedAreas(actor).filter((area) => area !== "GENERAL" || isTaskOthersOn(process.env));
   const pageSpaceId = typeof opts?.pageSpaceId === "string" && isId(opts.pageSpaceId) ? opts.pageSpaceId : null;
   const areas = await Promise.all(
     allowed.map(async (area) => {
@@ -280,7 +282,7 @@ export async function getTaskCreateSetup(opts?: { pageSpaceId?: string | null })
           key: s.key,
           type: s.type,
           // Clients: chỉ loại Task; HR & FIN: máy chủ tự chọn loại theo Không gian (không có ô Loại); Nội bộ: User Story / Task.
-          types: area === "INTERNAL" ? quickCreateTypes(s.types) : area === "CLIENTS" ? quickCreateTypes(s.types).filter((t) => t.kind === "task") : [],
+          types: area === "INTERNAL" || area === "GENERAL" ? quickCreateTypes(s.types) : area === "CLIENTS" ? quickCreateTypes(s.types).filter((t) => t.kind === "task") : [],
           requiresCustomer: area === "CLIENTS",
         })),
       };

@@ -3,7 +3,7 @@ import { recurringStartDue } from "@/lib/recurrence/recurrence-model";
 import { dueInstant } from "@/lib/recurrence/work-calendar-model";
 import { duePatchOf, type DuePatch } from "@/lib/work-item-deadline-model";
 import { workspaceFor, type WorkAreaValue } from "@/lib/tasks/task-area-model";
-import { OS_SPACE_KEY, canonicalSpaceKey, customerIdOfKey, type PlanSpaceKey } from "@/lib/my-work-space-model";
+import { GENERAL_SPACE_KEY, OS_SPACE_KEY, canonicalSpaceKey, customerIdOfKey, type PlanSpaceKey } from "@/lib/my-work-space-model";
 
 // OGS-189 — thao tác nhanh trên màn Việc của tôi: ô tick, tấm ⋯ (sửa nhanh + "Dời sang ngày mai"), form "Việc mới". Luật THUẦN dùng
 // chung server (src/actions/my-task-quick.ts) và client (src/components/my-tasks/my-task-quick-*.tsx). Test: my-task-quick-model.test.ts.
@@ -82,15 +82,20 @@ export interface QuickSpaceOption {
   spaceName: string | null;
 }
 
-/** Lựa chọn ô Không gian theo thứ tự Nội bộ → Finance → People (không có Khách hàng). */
+/**
+ * Lựa chọn ô Không gian theo thứ tự Nội bộ → Finance → People → General (không có Khách hàng). OGS-355: General chỉ có khi máy chủ đưa vào
+ * (cờ CREATE_STUDIO_TASK_OTHERS bật — getTaskCreateSetup).
+ */
 export function quickSpaceOptions(areas: readonly QuickSetupArea[]): QuickSpaceOption[] {
-  const order = ["INTERNAL", "FINANCE", "PEOPLE"] as const;
+  const order = ["INTERNAL", "FINANCE", "PEOPLE", "GENERAL"] as const;
+  const keyOf = (area: (typeof order)[number]): PlanSpaceKey =>
+    area === "FINANCE" ? "finance_legal" : area === "PEOPLE" ? "people" : area === "GENERAL" ? GENERAL_SPACE_KEY : OS_SPACE_KEY;
   const options: QuickSpaceOption[] = [];
   for (const area of order) {
     const row = areas.find((a) => a.area === area);
     if (!row) continue;
     if (row.spaces.length === 0) {
-      const spaceKey = area === "FINANCE" ? "finance_legal" : area === "PEOPLE" ? "people" : OS_SPACE_KEY;
+      const spaceKey = keyOf(area);
       options.push({ value: `area:${area}`, area, spaceId: null, spaceKey, spaceName: null });
       continue;
     }
@@ -98,7 +103,7 @@ export function quickSpaceOptions(areas: readonly QuickSetupArea[]): QuickSpaceO
     // Nội bộ: AI OS (space OGS) trước, rồi các space Kinh doanh.
     const spaces = area === "INTERNAL" ? [...row.spaces].sort((a, b) => rankInternal(a.key) - rankInternal(b.key)) : row.spaces;
     for (const s of spaces) {
-      const spaceKey = area === "INTERNAL" ? workspaceFor("INTERNAL", { spaceKey: s.key }) : area === "FINANCE" ? "finance_legal" : "people";
+      const spaceKey = area === "INTERNAL" ? workspaceFor("INTERNAL", { spaceKey: s.key }) : keyOf(area);
       const sameKey = spaces.filter((x) => (area === "INTERNAL" ? workspaceFor("INTERNAL", { spaceKey: x.key }) : spaceKey) === spaceKey).length;
       options.push({ value: `space:${s.id}`, area, spaceId: s.id, spaceKey, spaceName: many && sameKey > 1 ? s.name : null });
     }

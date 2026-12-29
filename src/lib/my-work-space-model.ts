@@ -15,13 +15,15 @@ import { WORK_WORKSPACES, displayAreaOf, isWorkArea, type WorkWorkspaceValue } f
 //  - Tìm việc: tên + ghi chú, không phân biệt hoa thường / dấu (NFD bỏ dấu, đ/Đ → d).
 //  - Nhóm chế độ Ngày theo Không gian, sắp theo hạn rồi ưu tiên; "Chuyển tiếp từ dd/mm" cho việc quá hạn kéo về hôm nay.
 //  - Nhãn trên dòng việc theo thứ tự FIN · Agent AI · Riêng tư · Quá hạn · trạng thái (≠ Cần làm) · P0 / P1 / P2.
+//  - OGS-355: Không gian thứ 5 General (khoá "general" = workspace general, việc Không gian GENERAL ở space General mã GEN) — dòng sau OS,
+//    mọi người đều có (như OS; việc vẫn lọc theo thành viên space), màu riêng.
 
 export const CLIENT_KEY = "client";
 const CLIENT_PREFIX = "client:";
 const CLIENT_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
-/** Không gian nội bộ (không phải khách) theo thứ tự cột trái: Business, AI OS, rồi (sau các khách) Finance & Legal, People. */
-export const INTERNAL_SPACE_KEYS = ["business", "ai_os", "finance_legal", "people"] as const;
+/** Không gian nội bộ (không phải khách) theo thứ tự cột trái: Business, AI OS, rồi (sau các khách) Finance & Legal, People, General. */
+export const INTERNAL_SPACE_KEYS = ["business", "ai_os", "finance_legal", "people", "general"] as const;
 export type InternalSpaceKey = (typeof INTERNAL_SPACE_KEYS)[number];
 
 /** Khoá Không gian: 4 Không gian nội bộ · "client" (mọi khách / việc khách chưa gắn khách) · "client:<id>". */
@@ -31,6 +33,8 @@ export const clientSpaceKey = (customerId: string): PlanSpaceKey => `${CLIENT_PR
 
 /** Khoá Không gian OS (OGS-243): việc OS ở space OGS OS (ai_os) và việc OS cũ ở space dự án khác (business) chung 1 dòng. */
 export const OS_SPACE_KEY: InternalSpaceKey = "ai_os";
+/** Khoá Không gian General (OGS-355). */
+export const GENERAL_SPACE_KEY: InternalSpaceKey = "general";
 
 /** Khoá đã gộp: "business" (trước hiện "Nội bộ – Kinh doanh") → OS; khoá khác giữ nguyên. */
 export function canonicalSpaceKey(key: PlanSpaceKey): PlanSpaceKey {
@@ -83,6 +87,8 @@ export function spaceKeyOf(entry: SpaceEntry): PlanSpaceKey {
   if (entry.workspace === "client" || isFinClientEntry(entry)) return entry.customer ? clientSpaceKey(entry.customer.id) : CLIENT_KEY;
   const ws = entry.workspace;
   if (ws === "finance_legal" || ws === "people") return ws;
+  // OGS-355: việc General (workspace general; dữ liệu thiếu workspace thì xét area).
+  if (ws === GENERAL_SPACE_KEY || (!ws && entry.area === "GENERAL")) return GENERAL_SPACE_KEY;
   // OGS-243: việc ghi OS (hoặc chưa có Không gian) mà nằm ở space People → Nhân sự (cùng luật displayAreaOf của màn chi tiết).
   if (displayAreaOf(isWorkArea(entry.area) ? entry.area : null, entry.space?.key) === "PEOPLE") return "people";
   // OGS-243: ai_os, business (việc OS ở space dự án khác) và việc chưa có workspace → OS.
@@ -137,7 +143,7 @@ export const hasClientRows = (a: SpaceAudience): boolean => a.ceo || a.finance |
 /**
  * Dòng Không gian theo bảng quyền, OGS-243 (Anna chốt 24/12): đúng 4 Không gian theo thứ tự Khách hàng (CEO / Finance / Commercial — 1 dòng
  * gộp mọi khách) · Tài chính (CEO, Finance) · Nhân sự (CEO, People) · OS (mọi người). Không còn dòng riêng từng khách hay "Nội bộ – Kinh
- * doanh". Nhiều vai trò → hợp.
+ * doanh". Nhiều vai trò → hợp. OGS-355: thêm General (mọi người, sau OS).
  */
 export function spaceRowsFor(audience: SpaceAudience): MyWorkSpaceRow[] {
   const rows: MyWorkSpaceRow[] = [];
@@ -145,17 +151,19 @@ export function spaceRowsFor(audience: SpaceAudience): MyWorkSpaceRow[] {
   if (audience.ceo || audience.finance) rows.push({ key: "finance_legal", workspace: "finance_legal", customer: null });
   if (audience.ceo || audience.people) rows.push({ key: "people", workspace: "people", customer: null });
   rows.push({ key: OS_SPACE_KEY, workspace: "ai_os", customer: null });
+  rows.push({ key: GENERAL_SPACE_KEY, workspace: "general", customer: null });
   return rows;
 }
 
 // ---------- Màu ----------
 
-/** Màu cố định của 4 Không gian nội bộ (+ "client" chung). */
+/** Màu cố định của Không gian nội bộ (+ "client" chung). OGS-355: General xám đậm — khác 4 màu Khách hàng / Tài chính / Nhân sự / OS. */
 export const INTERNAL_SPACE_COLOR: Readonly<Record<InternalSpaceKey | typeof CLIENT_KEY, string>> = {
   business: "#2563EB",
   ai_os: "#7C3AED",
   finance_legal: "#D97706",
   people: "#DB2777",
+  general: "#334155",
   client: "#0D9488",
 };
 
@@ -310,12 +318,13 @@ export function groupBySpace<E extends GroupEntry>(entries: readonly E[], rows: 
 
 /** Tạo việc từ nút + của nhóm: Không gian của form Tạo việc + khách điền sẵn. */
 export function createPrefillOf(group: { workspace: WorkWorkspaceValue; customer: { id: string } | null }): {
-  area: "CLIENTS" | "FINANCE" | "PEOPLE" | "INTERNAL";
+  area: "CLIENTS" | "FINANCE" | "PEOPLE" | "INTERNAL" | "GENERAL";
   customerId?: string;
 } {
   if (group.workspace === "client") return group.customer ? { area: "CLIENTS", customerId: group.customer.id } : { area: "CLIENTS" };
   if (group.workspace === "finance_legal") return { area: "FINANCE" };
   if (group.workspace === "people") return { area: "PEOPLE" };
+  if (group.workspace === "general") return { area: "GENERAL" };
   return { area: "INTERNAL" };
 }
 

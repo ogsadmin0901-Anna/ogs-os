@@ -452,6 +452,10 @@
               "HR_FIN": {
                 "name": "Nhân sự & Tài chính",
                 "description": "Việc định kỳ của Nhân sự và Tài chính: chấm công, lương, BHXH, thuế, đối soát — có luồng phê duyệt."
+              },
+              "SIMPLE": {
+                "name": "Đơn giản",
+                "description": "Danh sách việc gọn, không sprint, không phễu, không luồng duyệt riêng."
               }
             }
           }
@@ -6266,7 +6270,8 @@
           "fin": "FIN",
           "client": "Client",
           "people": "People",
-          "os": "OS"
+          "os": "OS",
+          "general": "General"
         },
         "soViec": "{count} việc",
         "chipWorkload": "Chế độ: Workload"
@@ -14953,9 +14958,9 @@
           "FINANCE": "Tài chính",
           "PEOPLE": "Nhân sự",
           "INTERNAL": "OS",
-          "OTHERS": "Others"
+          "GENERAL": "General"
         },
-        "othersGhiChu": "Others dành cho việc phát sinh không thuộc Client hay space chuyên môn nào. Không yêu cầu Client, Brand, Project hoặc Dịch vụ.",
+        "generalGhiChu": "General dành cho việc phát sinh không thuộc Client hay space chuyên môn nào. Không yêu cầu Client, Brand, Project hoặc Dịch vụ.",
         "client": "Client",
         "chonKhach": "Chọn khách hàng",
         "brand": "Brand",
@@ -16348,14 +16353,16 @@
       "CLIENTS": "Khách hàng",
       "FINANCE": "Tài chính",
       "PEOPLE": "Nhân sự",
-      "INTERNAL": "OS"
+      "INTERNAL": "OS",
+      "GENERAL": "General"
     },
     "workWorkspace": {
       "business": "OS",
       "ai_os": "OS",
       "client": "Khách hàng",
       "finance_legal": "Tài chính",
-      "people": "Nhân sự"
+      "people": "Nhân sự",
+      "general": "General"
     },
     "brandChannel": {
       "SHOPEE": "Shopee",
@@ -17555,6 +17562,8 @@
     "chuaCoSpaceClients": "Chưa có không gian Khách hàng nào bạn tạo được việc — nhờ Quản trị thêm bạn vào",
     "chuaCoSpaceHrFin": "Chưa có nơi lưu HR & FIN nào bạn tạo được việc — nhờ Quản trị thêm bạn vào",
     "banChuaLaThanhVienSpace": "Bạn chưa là thành viên nơi lưu dự án nào tạo được việc — nhờ Quản trị thêm bạn vào",
+    "banChuaLaThanhVienGeneral": "Bạn chưa là thành viên General — nhờ Quản trị thêm bạn vào",
+    "spaceDonGianKhongCoSprint": "Không gian mẫu Đơn giản không có sprint",
     "dichVuKhongTonTaiHoacNgung": "Dịch vụ không tồn tại hoặc đã ngừng dùng",
     "teamKhongTonTaiHoacNgung": "Nhóm không tồn tại hoặc đã ngừng dùng",
     "khongDoiDuocKhongGian": "Không đổi được Không gian của việc đã tạo",
