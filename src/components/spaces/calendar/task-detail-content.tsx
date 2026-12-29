@@ -23,6 +23,7 @@ import { CompleteTaskButton } from "@/components/complete-task/complete-task-but
 import { TaskDueField } from "@/components/spaces/task-fields/task-due-field";
 import { withDueTime } from "@/lib/work-item-deadline-model";
 import type { CompleteTaskChange, CompleteTaskHandlers } from "@/components/complete-task/use-complete-task";
+import { TaskDetailReview } from "@/components/task-review/task-detail-review";
 
 // Nội dung popup chi tiết 1 việc trên Calendar (nằm trong khung CalendarModal của BlockDialog): mã + loại + việc cha,
 // TIẾN ĐỘ (trạng thái + checklist = subtask, tick được), THỜI GIAN (Ước lượng · Đã làm · Còn lại · Sắp tới — tính từ
@@ -101,8 +102,10 @@ function MarkerColor({ detail }: { detail: CalendarTaskDetail }) {
   );
 }
 
-function DetailBody({ detail, pendingId, onChange, onProgress, schedule, complete, onDueSaved }: {
+function DetailBody({ detail, pendingId, onChange, onProgress, schedule, complete, onDueSaved, onDecided }: {
   detail: CalendarTaskDetail;
+  /** Đã Duyệt / Trả sửa ở khối duyệt (OGS-382). */
+  onDecided: (change: TaskStatusChange) => void;
   /** Đã lưu hạn mới (OGS-152). */
   onDueSaved: () => void;
   pendingId: string | null;
@@ -142,6 +145,10 @@ function DetailBody({ detail, pendingId, onChange, onProgress, schedule, complet
             disabled={!detail.canEdit} onSaved={onDueSaved} className="w-full sm:w-[260px]" />
         </div>
       )}
+      {/* OGS-382: việc Chờ duyệt → khối Duyệt / Trả sửa (người có quyền duyệt) ngay trên Tiến độ; không có gì để hiện → ẩn. */}
+      <div className="empty:hidden" data-task-detail-review>
+        <TaskDetailReview task={detail.ref} status={detail.status} typeName={detail.type?.name} onDecided={onDecided} />
+      </div>
       <Section title={t("tienDo")}>
         <StatusControl
           status={detail.status}
@@ -235,6 +242,7 @@ export function TaskDetailContent({ task, onClose, onBack, onTitle, onChanged, o
               schedule={schedule}
               complete={complete}
               onDueSaved={dueSaved}
+              onDecided={(change) => { retry(); onChanged(change); }}
             />
           )}
         </div>

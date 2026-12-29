@@ -17641,7 +17641,7 @@
     "nguoiDuyetKhongDuocLa": "The reviewer can't be the assignee",
     "chiNguoiDuyetDaChonCeo": "Only the selected reviewer, the CEO or an administrator can approve level 1",
     "chiCeoHoacQuanTriDuyetCapCeo": "Only the CEO or an administrator can approve the CEO level",
-    "viecDangChoDuyetChiCeo": "This task is waiting for approval — only the CEO or an administrator can move it to Done (use Approve)",
+    "viecDangChoDuyetChiCeo": "This task is waiting for approval — only the CEO or an administrator can move it to Done (use the Approve button in the task details panel)",
     "viecCuaAgentKhongDuyetHaiCap": "AI Agent tasks don't use 2-level approval",
     "chiNguoiLamHoacNguoiCoQuyenTrinh": "Only the assignee or someone who can edit the task can submit it",
     "nhapNoiDungBinhLuan": "Enter a comment",

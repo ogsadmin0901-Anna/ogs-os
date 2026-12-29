@@ -17641,7 +17641,7 @@
     "nguoiDuyetKhongDuocLa": "Người duyệt không được là chính người làm",
     "chiNguoiDuyetDaChonCeo": "Chỉ Người duyệt đã chọn, CEO hoặc Quản trị được duyệt cấp 1",
     "chiCeoHoacQuanTriDuyetCapCeo": "Chỉ CEO hoặc Quản trị được duyệt cấp CEO",
-    "viecDangChoDuyetChiCeo": "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt)",
+    "viecDangChoDuyetChiCeo": "Việc đang chờ duyệt — chỉ CEO hoặc Quản trị được chuyển sang Hoàn thành (dùng nút Duyệt trong khung chi tiết việc)",
     "viecCuaAgentKhongDuyetHaiCap": "Việc của Agent AI không theo luồng duyệt 2 cấp",
     "chiNguoiLamHoacNguoiCoQuyenTrinh": "Chỉ người làm hoặc người có quyền sửa việc được trình",
     "nhapNoiDungBinhLuan": "Nhập nội dung bình luận",
