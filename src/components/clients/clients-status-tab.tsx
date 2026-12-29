@@ -1,138 +1,248 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useId, useState, type DragEvent } from "react";
+import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { StatusDot } from "@/components/crm/status-chip";
-import { useProfileStatusText } from "@/components/crm/use-profile-status-text";
-import { useFormat } from "@/components/i18n/use-format";
-import { clientsTabHref } from "@/lib/crm/clients-screen-model";
-import { pickStatusColumn, type StatusBoard, type StatusBoardColumn, type StatusBoardCustomer } from "@/lib/crm/clients-status-board-model";
+import { Button } from "@/components/ui/button";
+import { OverflowMenu } from "@/components/os/overflow-menu";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
+import { CLIENT_STATUS_MSG, CANCEL_REASON_MAX, type ClientStatusValue } from "@/lib/crm/client-status-model";
+import { clientRowHref, type ClientListRow } from "@/lib/crm/clients-screen-model";
+import { KANBAN_CANCEL_STATUS, buildKanbanLanes, cancelReasonError, moveTargets, planKanbanMove } from "@/lib/crm/clients-status-board-model";
 import { cn } from "@/lib/utils";
 
-// Tab "Tình trạng" của màn Khách hàng (OGS-292): bảng KHÁCH theo Trạng thái hồ sơ, thay bảng thương vụ cũ (trang /pipeline vẫn là bảng
-// thương vụ). Chỉ xem: không nút Tạo, không kéo thả. Hàng số chỉ còn ô "Khách hàng" (= tổng số ở đầu các cột). Bấm thẻ khách → hồ sơ khách
-// (OGS-356: Client 360 với khách đó đang chọn). Nay là chế độ Kanban của tab Danh sách (?tab=list&view=kanban). Điện thoại: hàng chip trạng thái cuộn ngang như OGS-256.
+// OGS-357 — Kanban của tab Danh sách (?tab=list&view=kanban), theo mockup Tab 1: 5 cột (KANBAN_LANES — 1 mảng cấu hình), mỗi cột tiêu đề +
+// số đếm; thẻ ghi tên khách, dòng dưới "CUS · PIC"; bấm thẻ mở Client 360. Thay bảng "Trạng thái hồ sơ" chỉ xem của OGS-292.
+//  - Kéo thả (máy tính, chỉ CEO / Quản lý kinh doanh — can.dragKanban; máy chủ kiểm lại): thả sang cột khác → lưu ngay; vùng "Hủy" (chỉ hiện
+//    khi đang kéo) → hộp nhập lý do bắt buộc, bỏ trống không lưu được, đóng hộp thì thẻ ở nguyên cột cũ. Lưu lỗi (thiếu pháp nhân / PIC / đầu
+//    mối khi sang Đang hoạt động…) → thẻ về cột cũ + báo đúng câu máy chủ trả (nơi gọi — clients-list-tab.tsx — giữ trạng thái tạm).
+//  - Điện thoại (≤ 600px): cột rộng 80vw vuốt ngang (CSS), không kéo thả; nút "Đổi trạng thái" trên thẻ → cùng luật, cùng hộp lý do hủy.
+//  - Staff / Tài chính: chỉ xem — không kéo được, không có nút.
 
-function CustomerCard({ spaceId, customer, compact }: { spaceId: string; customer: StatusBoardCustomer; compact?: boolean }) {
-  const t = useTranslations("components.clients.statusBoard");
-  return (
-    <Link
-      href={clientsTabHref(spaceId, "client", customer.id)}
-      data-status-customer={customer.id}
-      title={t("moHoSo", { name: customer.name })}
-      className={cn(
-        "block rounded-lg border border-slate-200/60 bg-white text-left transition-colors hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
-        compact ? "space-y-1 p-2.5" : "space-y-1 p-3 active:bg-slate-50",
-      )}
+const DRAG_TYPE = "application/x-ogs-client";
+
+export type ChangeClientStatus = (row: ClientListRow, to: ClientStatusValue, cancelReason?: string) => Promise<boolean>;
+
+/** Hộp nhập lý do hủy (portal ra document.body). Bỏ trống / quá 500 ký tự → báo lỗi, không gọi lưu. */
+function CancelReasonDialog({ row, onClose, onSave }: { row: ClientListRow; onClose: () => void; onSave: (reason: string) => Promise<boolean> }) {
+  const t = useTranslations("components.clients.list.kanban");
+  const titleId = useId();
+  const fieldId = useId();
+  const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    const problem = cancelReasonError(reason);
+    if (problem) {
+      setError(problem === CLIENT_STATUS_MSG.cancelReasonRequired ? t("lyDoBatBuoc") : t("lyDoQuaDai"));
+      return;
+    }
+    setBusy(true);
+    const ok = await onSave(reason.trim());
+    setBusy(false);
+    if (ok) onClose();
+  };
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center"
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && !busy) onClose();
+      }}
     >
-      <span className={cn("block break-words font-semibold leading-snug text-slate-800", compact ? "text-[12px]" : "text-[15px]")}>{customer.name}</span>
-      <span className="flex items-center gap-2">
-        {customer.code && (
-          <span className="rounded border border-blue-200 bg-blue-50 px-1 py-0.5 font-mono text-[10px] font-semibold text-blue-600">{customer.code}</span>
+      <div className="absolute inset-0 bg-black/30 backdrop-blur-[1px]" onClick={busy ? undefined : onClose} />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        data-cancel-reason-dialog
+        className="relative max-h-[85vh] w-[min(92vw,440px)] overflow-y-auto rounded-xl border border-os-line bg-white p-5 shadow-2xl"
+      >
+        <h3 id={titleId} className="text-[15px] font-semibold text-os-ink">
+          {t("lyDoTieuDe", { name: row.name })}
+        </h3>
+        <p className="mt-1 text-[13px] text-os-muted">{t("lyDoMoTa")}</p>
+        <label htmlFor={fieldId} className="mt-4 block text-[13px] font-medium text-os-ink">
+          {t("lyDoNhan")} <span className="text-os-danger">*</span>
+        </label>
+        <textarea
+          id={fieldId}
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value);
+            if (error) setError(null);
+          }}
+          rows={3}
+          maxLength={CANCEL_REASON_MAX + 50}
+          placeholder={t("lyDoGoiY")}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${fieldId}-err` : undefined}
+          className="mt-1.5 w-full rounded-lg border border-os-line bg-white px-3 py-2 text-[14px] text-os-ink placeholder:text-os-muted focus:border-os-accent focus:outline-none focus:ring-2 focus:ring-os-accent/20"
+        />
+        {error && (
+          <p id={`${fieldId}-err`} role="alert" className="mt-1 text-[12px] text-os-danger">
+            {error}
+          </p>
         )}
-        {customer.picName && <span className={cn("min-w-0 truncate text-slate-500", compact ? "text-[11px]" : "text-[13px]")}>{customer.picName}</span>}
-      </span>
-    </Link>
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
+            {t("quayLai")}
+          </Button>
+          <Button variant="destructive" size="sm" onClick={submit} disabled={busy} aria-busy={busy || undefined}>
+            {busy ? t("dangLuu") : t("xacNhanHuy")}
+          </Button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
-export function ClientsStatusTab({ spaceId, board }: { spaceId: string; board: StatusBoard }) {
-  const t = useTranslations("components.clients.statusBoard");
-  const statusText = useProfileStatusText();
-  const fmt = useFormat();
-  const columnName = (c: StatusBoardColumn) => (c.name === null ? t("chuaCoTrangThai") : statusText(c.name));
-  const [picked, setPicked] = useState<string | null>(null);
-  const mobileKey = pickStatusColumn(board.columns, picked);
-  const mobileColumn = board.columns.find((c) => c.key === mobileKey) ?? null;
-  const chipRowRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const row = chipRowRef.current;
-    const chip = row?.querySelector<HTMLElement>(`[aria-pressed="true"]`);
-    if (!row || !chip) return;
-    const left = chip.offsetLeft;
-    if (left < row.scrollLeft || left + chip.offsetWidth > row.scrollLeft + row.clientWidth) row.scrollLeft = Math.max(0, left - 16);
-  }, [mobileKey]);
+export function ClientsKanban({
+  spaceId,
+  rows,
+  canDrag,
+  savingIds,
+  onChangeStatus,
+}: {
+  spaceId: string;
+  /** Khách đang hiện (đã lọc, đã gộp trạng thái tạm). */
+  rows: readonly ClientListRow[];
+  /** CEO / Quản lý kinh doanh (can.dragKanban). */
+  canDrag: boolean;
+  /** Thẻ đang lưu (mờ, không kéo lại). */
+  savingIds: ReadonlySet<string>;
+  onChangeStatus: ChangeClientStatus;
+}) {
+  const t = useTranslations("components.clients.list");
+  const router = useRouter();
+  const phone = useMediaQuery("(max-width: 600px)", false);
+  const dragEnabled = canDrag && !phone;
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [over, setOver] = useState<ClientStatusValue | null>(null);
+  const [cancelling, setCancelling] = useState<ClientListRow | null>(null);
+  const lanes = buildKanbanLanes(rows);
+  const byId = new Map(rows.map((r) => [r.id, r]));
 
-  const empty = (
-    <div className="flex h-20 items-center justify-center rounded-lg border-2 border-dashed border-slate-200/50 bg-white/40">
-      <span className="text-[12px] font-medium text-slate-400">{t("chuaCoKhach")}</span>
-    </div>
-  );
+  const endDrag = () => {
+    setDragId(null);
+    setOver(null);
+  };
+  const move = (row: ClientListRow, to: ClientStatusValue) => {
+    const plan = planKanbanMove(row.status, to);
+    if (plan === "none") return;
+    if (plan === "askReason") setCancelling(row);
+    else void onChangeStatus(row, to);
+  };
+  const dropOn = (to: ClientStatusValue) => (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    const id = e.dataTransfer.getData(DRAG_TYPE) || dragId;
+    endDrag();
+    const row = id ? byId.get(id) : undefined;
+    if (row) move(row, to);
+  };
+  const dragOver = (to: ClientStatusValue) => (e: DragEvent<HTMLElement>) => {
+    if (!dragId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (over !== to) setOver(to);
+  };
+  const dragLeave = (to: ClientStatusValue) => (e: DragEvent<HTMLElement>) => {
+    if (over === to && !e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+  };
 
   return (
-    <div data-clients-status-board>
-      {/* Hàng số: chỉ ô Khách hàng (OGS-292 — bỏ Đang mở / Thắng / Thua / Giá trị dự kiến của thương vụ). */}
-      <div className="mb-3 flex items-center gap-4 rounded-lg border border-slate-200/60 bg-white px-4 py-3">
-        <div>
-          <span className="text-[11px] text-slate-400">{t("khachHang")}</span>
-          <p data-status-total className="text-[16px] font-bold tabular-nums text-slate-800">
-            {fmt.number(board.total, 0)}
-          </p>
-        </div>
-        <div className="flex-1" />
-        <span className="text-[12px] text-slate-400">{t("nhomTheo")}</span>
-      </div>
-
-      {/* Điện thoại: chip trạng thái cuộn ngang (tên + số khách); bấm chip → thẻ khách của trạng thái đó. */}
-      <div className="md:hidden">
-        <div
-          ref={chipRowRef}
-          role="group"
-          aria-label={t("trangThaiHoSo")}
-          className="relative mb-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {board.columns.map((c) => {
-            const on = c.key === mobileKey;
-            return (
-              <button
-                key={c.key}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setPicked(c.key)}
-                className={cn(
-                  "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
-                  on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-700",
-                )}
-              >
-                <StatusDot color={c.color} />
-                {t("chip", { name: columnName(c), count: c.customers.length })}
-              </button>
-            );
-          })}
-        </div>
-        {mobileColumn && (
-          <div className="space-y-2">
-            {mobileColumn.customers.length === 0 ? (
-              <p className="py-4 text-center text-[14px] text-slate-500">{t("chuaCoKhach")}</p>
-            ) : (
-              mobileColumn.customers.map((c) => <CustomerCard key={c.id} spaceId={spaceId} customer={c} />)
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Máy tính / tablet: mỗi cột 1 Trạng thái hồ sơ, đầu cột ghi số khách. */}
-      <div className="hidden gap-3 overflow-x-auto pb-4 md:flex [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ minHeight: 400 }}>
-        {board.columns.map((c) => (
-          <section key={c.key} data-status-column={c.key} aria-label={columnName(c)} className="flex w-[260px] min-w-[260px] flex-col rounded-xl border border-slate-200/60 bg-slate-50/60">
-            <header className="flex items-center gap-2 border-b border-slate-200/60 px-3 py-3">
-              <StatusDot color={c.color} />
-              <h3 className="truncate text-[13px] font-bold text-slate-800">{columnName(c)}</h3>
-              <span
-                data-status-count
-                className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-slate-200/70 px-1.5 text-[10px] font-bold text-slate-500"
-                title={t("soKhach", { count: c.customers.length })}
-              >
-                {c.customers.length}
+    <>
+      <div className="kanban" data-clients-kanban role="list" aria-label={t("kanban.bang")}>
+        {lanes.map((lane) => (
+          <section
+            key={lane.status}
+            role="listitem"
+            aria-label={t(`status.${lane.status}`)}
+            data-kanban-lane={lane.status}
+            className={cn("lane", over === lane.status && "over")}
+            onDragOver={dragEnabled ? dragOver(lane.status) : undefined}
+            onDragLeave={dragEnabled ? dragLeave(lane.status) : undefined}
+            onDrop={dragEnabled ? dropOn(lane.status) : undefined}
+          >
+            <h3>
+              <span>{t(`status.${lane.status}`)}</span>
+              <span data-kanban-count title={t("kanban.soKhach", { count: lane.cards.length })}>
+                {lane.cards.length}
               </span>
-            </header>
-            <div className="flex-1 space-y-2 px-2 py-2" style={{ minHeight: 80 }}>
-              {c.customers.length === 0 ? empty : c.customers.map((cu) => <CustomerCard key={cu.id} spaceId={spaceId} customer={cu} compact />)}
-            </div>
+            </h3>
+            {lane.cards.length === 0 ? (
+              <div className="empty">{t("kanban.chuaCoKhach")}</div>
+            ) : (
+              lane.cards.map((c) => {
+                const href = clientRowHref(spaceId, c);
+                const saving = savingIds.has(c.id);
+                return (
+                  <div
+                    key={c.id}
+                    className={cn("kan-card", dragId === c.id && "dragging", saving && "saving")}
+                    data-kanban-card={c.id}
+                    draggable={dragEnabled && !saving}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData(DRAG_TYPE, c.id);
+                      e.dataTransfer.effectAllowed = "move";
+                      setDragId(c.id);
+                    }}
+                    onDragEnd={endDrag}
+                    onClick={() => router.push(href)}
+                  >
+                    <b>
+                      <Link href={href} draggable={false} onClick={(e) => e.stopPropagation()} title={t("moClient360", { name: c.name })}>
+                        {c.name}
+                      </Link>
+                    </b>
+                    <div className="meta">{[c.code ?? "—", c.pic?.name ?? "—"].join(" · ")}</div>
+                    {canDrag && (
+                      <div className="kmove" onClick={(e) => e.stopPropagation()}>
+                        <OverflowMenu
+                          label={t("kanban.doiTrangThaiCua", { name: c.name })}
+                          trigger={t("kanban.doiTrangThai")}
+                          triggerClassName="h-9 px-3 text-[13px]"
+                          align="start"
+                          items={moveTargets(c.status).map((to) => ({
+                            key: to,
+                            label: to === KANBAN_CANCEL_STATUS ? t("kanban.huyKhach") : t("kanban.chuyenSang", { status: t(`status.${to}`) }),
+                            danger: to === KANBAN_CANCEL_STATUS,
+                            disabled: saving,
+                            onSelect: () => move(c, to),
+                          }))}
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
           </section>
         ))}
       </div>
-    </div>
+      {dragEnabled && dragId && (
+        <div
+          className={cn("dropcancel", over === KANBAN_CANCEL_STATUS && "over")}
+          data-kanban-cancel-zone
+          onDragOver={dragOver(KANBAN_CANCEL_STATUS)}
+          onDragLeave={dragLeave(KANBAN_CANCEL_STATUS)}
+          onDrop={dropOn(KANBAN_CANCEL_STATUS)}
+        >
+          {t("kanban.thaDeHuy")}
+        </div>
+      )}
+      {cancelling && (
+        <CancelReasonDialog
+          row={cancelling}
+          onClose={() => setCancelling(null)}
+          onSave={(reason) => onChangeStatus(cancelling, KANBAN_CANCEL_STATUS, reason)}
+        />
+      )}
+    </>
   );
 }

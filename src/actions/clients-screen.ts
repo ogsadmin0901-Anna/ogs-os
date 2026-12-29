@@ -16,7 +16,8 @@ import { CLIENT_APPLY_MSG, isClientsWorkWriter } from "@/lib/crm/clients-screen-
 import { GROWTH_SOURCE_LABEL, isGrowthSource, templateGrowthSource, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { contactInputSchema } from "@/lib/crm/customer-info-model";
 import { parseInput } from "@/lib/validations/goal";
-import { CLIENT_STATUS_MSG, canCreateClient } from "@/lib/crm/client-status-model";
+import { CLIENT_STATUS_MSG, canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
+import { CLIENT_LIST_MSG } from "@/lib/crm/clients-list-model";
 import { CLIENT_API_MSG } from "@/lib/crm/clients-api-model";
 import { createClientBrand, createClientContact } from "@/lib/crm/clients-server";
 import { cleanBrandName } from "@/lib/tasks/task-area-model";
@@ -215,6 +216,32 @@ export async function updateClientInfoFromScreen(spaceId: string, customerId: st
   if ("error" in result) throw new ActionError(result.error);
   await updateCustomer(access.customer.id, result.patch);
   revalidatePath(`/spaces/${sid}/customers`);
+}
+
+// ---------- Tab Danh sách · Kanban: đổi trạng thái khách (OGS-357) ----------
+
+/**
+ * Kéo thẻ sang cột khác / thả vào vùng "Hủy" / nút đổi trạng thái trên điện thoại. Chỉ CEO và Quản lý kinh doanh (can.dragKanban =
+ * canCreateClient — Staff, Tài chính, bot bị chặn ở đây, trước khi đọc khách). Khách thuộc space đang mở + trong phạm vi xem. Ghi qua
+ * updateCustomer → setCustomerStatus (luật có sẵn: vào Đã hủy bắt buộc lý do; vào Đang hoạt động phải đủ pháp nhân / PIC / đầu mối — báo đúng
+ * điều thiếu; ghi Lịch sử thay đổi). Lý do hủy chỉ gửi khi sang Đã hủy.
+ */
+export async function changeClientStatusFromScreen(
+  spaceId: string,
+  customerId: string,
+  status: string,
+  cancelReason?: string | null,
+): Promise<{ status: ClientStatusValue }> {
+  const session = await requireAuth();
+  if (!canCreateClient(session.user.workScope, session.user.role === "SYSTEM")) throw new ActionError(CLIENT_LIST_MSG.statusDenied);
+  if (!isClientStatus(status)) throw new ActionError(CLIENT_STATUS_MSG.statusInvalid);
+  const { sid, access } = await screenCustomer(session, spaceId, customerId);
+  await updateCustomer(access.customer.id, {
+    status,
+    ...(status === "CANCELLED" ? { cancelReason: typeof cancelReason === "string" ? cancelReason.slice(0, 2000) : "" } : {}),
+  });
+  revalidatePath(`/spaces/${sid}/customers`);
+  return { status };
 }
 
 // ---------- Màn Áp mẫu việc (W08) — tab Vận hành thương mại ----------
