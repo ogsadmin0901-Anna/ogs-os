@@ -384,6 +384,16 @@
   margin-top: 7px;
 }
 
+/* OGS-378: chip trạng thái trên thẻ của cột gộp Tạm hoãn / Đã hủy. */
+.cslist .kan-card .kchip {
+  margin-top: 8px;
+}
+
+.cslist .cancelchip {
+  background: #fdf3f1;
+  color: #a84839;
+}
+
 .cslist .lane .empty {
   font-size: 12px;
   color: var(--muted);
@@ -426,6 +436,42 @@
   font-size: 22px;
   text-align: right;
   overflow-wrap: anywhere;
+}
+
+/* OGS-378: 2 dòng Tiền cọc / Thu hộ dưới 3 ô tiền — tên trái, số phải. */
+.cslist .heldmoney {
+  margin: 0;
+  padding: 0 15px 15px;
+}
+
+.cslist .heldmoney > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.cslist .heldmoney dt {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cslist .heldmoney dt small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.cslist .heldmoney dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* ---------- Thẻ khách (điện thoại) ---------- */

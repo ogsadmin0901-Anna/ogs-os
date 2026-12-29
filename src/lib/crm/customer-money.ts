@@ -12,6 +12,7 @@ import {
   type MoneyCut,
   type OverviewMoney,
 } from "@/lib/crm/customer-overview-model";
+import { heldMoneyKind } from "@/lib/crm/clients-overview-model";
 
 // OGS-170 — số tiền của khách / dự án (server-only, KHÔNG tự kiểm quyền xem khách — nơi gọi đã lọc khách theo customerViewWhere).
 // Giá trị HĐ, Đã thu, Còn phải thu, Ngân sách theo dự án gắn khách (bảng nối crm_customer_project — OGS-61). Đã thu / Còn phải thu cộng theo
@@ -28,11 +29,15 @@ const ymd = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10)
 
 export interface ProjectMoney {
   contracts: ContractFact[];
+  /** Đã thu của mọi hóa đơn (gồm cả Đặt cọc, Thu hộ) — ý nghĩa cũ, trang dự án / Excel khách dùng nguyên. */
   received: number;
   outstanding: number;
+  /** OGS-378: phần `received` nằm trên hóa đơn Đặt cọc / Thu hộ (TK 3388) — Client 360 và Tổng quan danh mục trừ ra (clientFinance). */
+  depositReceived: number;
+  collectionReceived: number;
 }
 
-/** HĐ + phụ lục (status, giá trị, ngày ký) và Đã thu / Còn phải thu theo từng dự án. Dự án không có HĐ → không có trong Map. */
+/** HĐ + phụ lục (status, giá trị, ngày ký) và Đã thu / Còn phải thu (+ phần Đặt cọc / Thu hộ — OGS-378) theo từng dự án. Dự án không có HĐ → không có trong Map. */
 export async function loadProjectMoney(projectIds: readonly string[]): Promise<Map<string, ProjectMoney>> {
   const out = new Map<string, ProjectMoney>();
   if (projectIds.length === 0) return out;
@@ -49,13 +54,19 @@ export async function loadProjectMoney(projectIds: readonly string[]): Promise<M
       createdAt: true,
       projectId: true,
       invoices: {
-        select: { amountExVat: true, vatRate: true, dueDate: true, legs: { select: { route: true, amount: true, bankTransaction: { select: { direction: true } } } } },
+        select: {
+          amountExVat: true,
+          vatRate: true,
+          dueDate: true,
+          revenueType: true,
+          legs: { select: { route: true, amount: true, bankTransaction: { select: { direction: true } } } },
+        },
       },
     },
   });
   for (const c of rows) {
     if (!c.projectId) continue;
-    const m = out.get(c.projectId) ?? { contracts: [], received: 0, outstanding: 0 };
+    const m = out.get(c.projectId) ?? { contracts: [], received: 0, outstanding: 0, depositReceived: 0, collectionReceived: 0 };
     m.contracts.push({ id: c.id, kind: c.kind, status: c.status, valueExVat: num(c.valueExVat), signedDate: ymd(c.signedDate), createdAt: c.createdAt.toISOString() });
     for (const inv of c.invoices) {
       const f = invoiceFacts(
@@ -69,6 +80,9 @@ export async function loadProjectMoney(projectIds: readonly string[]): Promise<M
       );
       m.received += f.received;
       m.outstanding += f.outstanding;
+      const held = heldMoneyKind(inv.revenueType);
+      if (held === "deposit") m.depositReceived += f.received;
+      else if (held === "collection") m.collectionReceived += f.received;
     }
     out.set(c.projectId, m);
   }
