@@ -37,6 +37,7 @@ import { EPIC_TYPE_NAME } from "@/lib/epic-type";
 import { isEpicTypeName } from "@/lib/agent/task-write-model";
 import { PROJECT_EPICS_MAX } from "@/lib/agent/projects";
 import { OVERVIEW_HANDLERS } from "@/lib/mcp/tools-overview";
+import { logCreatedViaConnector } from "@/lib/mcp/created-via";
 import { CRM_HANDLERS } from "@/lib/mcp/tools-crm";
 import {
   DISCUSSION_LIST_MAX,
@@ -319,6 +320,7 @@ const HANDLERS: Record<string, Handler> = {
     const item = await createWorkItem({ ...fields, title: input.title, spaceId: space.id, ...(productId ? { productId } : {}) } as Parameters<typeof createWorkItem>[0]);
     const code = `${space.key}-${item.taskNumber}`;
     await logViaClaude({ kind: "workItem", id: item.id, spaceId: space.id }, session.user.id, project ? `Tạo Epic cho dự án ${project.name}` : "Tạo việc");
+    await logCreatedViaConnector(item.id, session.user.id);
     if (project) {
       // Gắn bằng đúng server action của trang dự án (kiểm quyền sửa dự án). Hỏng → Epic vẫn ở Backlog, báo rõ.
       try {
