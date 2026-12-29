@@ -6,6 +6,8 @@
 //  - Dòng ngữ cảnh: Khách → Nhãn → loại việc; không có khách / Nhãn → Dự án → loại việc; không có Dự án → tên không gian → loại việc.
 //  - Ngày trên màn gọn hiện + nhập dạng dd/mm/yyyy (không dùng ô ngày gốc của trình duyệt — nó hiện mm/dd/yyyy).
 
+import { isFinanceSpaceKey } from "@/lib/spaces/space-frame-model";
+
 /** Gốc đường dẫn màn gọn. */
 export const MY_WORK_ITEM_BASE = "/my-work";
 
@@ -44,6 +46,8 @@ export function isWorkerDetailItem(input: { typeName: string | null | undefined;
  * Link "mở việc" cho người làm (Việc của tôi, Lịch, thông báo trong Ogs OS). Biết chắc không phải Task (typeName có giá trị khác Task)
  * hoặc người làm là Agent AI → trang việc trong không gian; còn lại (Task, hoặc chưa biết loại — vd việc cha của checklist) → màn gọn,
  * màn gọn tự chuyển về trang cũ nếu việc không hợp.
+ * OGS-381: việc của space Tài chính (mã FIN — space-frame-model.ts) luôn mở trang việc trong space → nằm trong khung "Báo cáo & Tài chính"
+ * (trang đó tự hiện form gọn cho staff — isCompactWorkItem). Nơi không biết mã space → màn gọn tự chuyển sang đó (loadMyWorkItem).
  */
 export function workItemOpenHref(input: {
   spaceId: string;
@@ -51,9 +55,13 @@ export function workItemOpenHref(input: {
   /** undefined = không biết loại việc. */
   typeName?: string | null;
   assigneeIsAgent?: boolean | null;
+  /** Mã space (undefined = không biết — màn gọn tự xử lý). */
+  spaceKey?: string | null;
 }): string {
   const knownNotTask = input.typeName !== undefined && !isTaskTypeName(input.typeName);
-  if (knownNotTask || input.assigneeIsAgent) return spaceWorkItemHref(input.spaceId, input.workItemId);
+  if (knownNotTask || input.assigneeIsAgent || isFinanceSpaceKey(input.spaceKey)) {
+    return spaceWorkItemHref(input.spaceId, input.workItemId);
+  }
   return myWorkItemHref(input.workItemId);
 }
 

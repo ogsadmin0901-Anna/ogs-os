@@ -63,6 +63,8 @@ export const CRM_MENU_ITEMS: readonly CrmMenuItem[] = [
  * Menu theo nhóm sau khi bỏ mục bị ẩn theo quyền (cùng luật với Web); nhóm không còn mục nào bị bỏ.
  * OGS-381: truyền `space` → chỉ space Clients có menu CRM (cùng luật thanh tab Web — space-frame-model.ts): space FIN và space loại CRM khác
  * Clients trả [] (không có tab Khách hàng / CRM — khách hàng xem ở Khách hàng Studio của space Clients).
+ * Lưu ý (29/12): hiện chưa có route nào gọi hàm này — app lấy menu qua GET /me (v63Menu + bottomTabs; link Khách hàng tính bằng
+ * spaceEntryHref / spacesFor, đã chỉ mở space Clients). Luật ở đây để API menu CRM sau này dùng đúng khung.
  */
 export function crmMenu(
   permissions: readonly SalesPermission[] | null,

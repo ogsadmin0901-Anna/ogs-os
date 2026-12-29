@@ -100,13 +100,15 @@ function MobileTitle({ shell, search }: { shell: AppShellProps; search: string }
   const pathname = usePathname();
   const { appName, logoUrl } = useBranding();
   const tNav = useTranslations("common.nav");
-  const { key } = bannerFor(pathname, search, shell.spaces, appName, tNav);
-  const sw = spaceSwitchFor(pathname, key, shell.spaces);
+  // OGS-381: khung nhận theo frameSpaces (có cả space FIN khi người xem không là thành viên).
+  const spaces = shell.frameSpaces ?? shell.spaces;
+  const { key } = bannerFor(pathname, search, spaces, appName, tNav);
+  const sw = spaceSwitchFor(pathname, key, spaces);
   const spaceId = spaceIdOfPath(pathname);
   // OGS-256: khu Khách hàng luôn mở space Clients (không đổi space ở đây) → thanh trên ghi tên mục "Khách hàng", cùng chữ với tiêu đề trang.
   // OGS-262: mọi trang khác của space Clients thuộc mục Khách hàng (vd chi tiết việc TASK-…) cũng ghi "Khách hàng", không ghi tên space
   // "Clients". Chỉ đúng space mã CRM (G2) — space loại CRM khác và space khác giữ tên space như cũ.
-  const currentSpace = spaceId ? shell.spaces.find((s) => s.id === spaceId) : undefined;
+  const currentSpace = spaceId ? spaces.find((s) => s.id === spaceId) : undefined;
   // OGS-381: space FIN nằm trong khung Báo cáo & Tài chính → thanh trên ghi tên mục, không ghi tên space "Finance".
   const finance = spaceFrameOf(currentSpace) === "finance";
   const spaceName = finance

@@ -9,12 +9,17 @@ import { workItemOpenHref } from "./my-work-item-model";
 export async function workerItemLink(spaceId: string | null | undefined, workItemId: string): Promise<string | null> {
   if (!spaceId) return null;
   const [row, agentIds] = await Promise.all([
-    db.workItem.findUnique({ where: { id: workItemId }, select: { assigneeId: true, workItemType: { select: { name: true } } } }),
+    db.workItem.findUnique({
+      where: { id: workItemId },
+      select: { assigneeId: true, workItemType: { select: { name: true } }, space: { select: { key: true } } },
+    }),
     getAgentUserIds(),
   ]);
   return workItemOpenHref({
     spaceId,
     workItemId,
+    // OGS-381: việc space FIN → trang việc trong khung Báo cáo & Tài chính (Chuông).
+    spaceKey: row?.space?.key ?? null,
     typeName: row?.workItemType?.name ?? null,
     assigneeIsAgent: !!row?.assigneeId && agentIds.has(row.assigneeId),
   });

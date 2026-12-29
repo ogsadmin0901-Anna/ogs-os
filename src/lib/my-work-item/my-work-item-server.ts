@@ -19,6 +19,7 @@ import { getWorkItem } from "@/actions/work-items";
 import { getSpaceMembers } from "@/actions/spaces";
 import { getTaskReviewState } from "@/actions/task-review";
 import { contextTrail, isWorkerDetailItem, spaceWorkItemHref, workKindLabel } from "./my-work-item-model";
+import { isFinanceSpaceKey } from "@/lib/spaces/space-frame-model";
 
 // OGS-242: nạp màn chi tiết việc gọn (/my-work/<id>). Luật xem GIỮ ĐÚNG trang việc trong không gian (spaces/[spaceId]/layout.tsx +
 // work-items/[itemId]/page.tsx): đọc việc qua readableWorkItemWhere (Riêng tư, Mức bảo mật, quyền theo dự án, HR & FIN), chặn theo
@@ -85,6 +86,10 @@ export async function loadMyWorkItem(session: AuthSession, itemId: string): Prom
   });
   const finCreator = !access && (await isFinCreatorItemInSpace(session, spaceId, itemId));
   if (!access && !finCreator) return DENIED;
+
+  // OGS-381: việc space FIN (mở từ link cũ / nơi không biết mã space — Lịch, Khối lượng việc…) → trang việc trong khung Báo cáo & Tài chính.
+  // Người xem được ở đây cũng xem được ở đó (thành viên, hoặc người Tài chính tạo việc — layout space mở riêng trang đó).
+  if (isFinanceSpaceKey(space.key)) return { kind: "redirect", href: spaceWorkItemHref(spaceId, itemId) };
 
   const agentIds = await getAgentUserIds();
   if (!isWorkerDetailItem({ typeName: head.workItemType?.name, assigneeIsAgent: !!head.assigneeId && agentIds.has(head.assigneeId) })) {

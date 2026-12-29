@@ -6,6 +6,7 @@ import {
   activeAppNavKey,
   appNavTitle,
   bannerFor,
+  frameSpacesOf,
   isClientsSpace,
   isWorkItemDetailPath,
   spaceEntryHref,
@@ -221,4 +222,20 @@ test("OGS-381: mục Khách hàng chỉ mở space Clients; mục Dự án khôn
   // Chỉ có space FIN / trung tính → mục Khách hàng về trang trống, không mở trang Khách hàng của space khác.
   assert.equal(spaceEntryHref("crm", FRAME_SPACES.filter((s) => s.id !== "clients")), "/crm");
   assert.deepEqual(spacesFor("projects", FRAME_SPACES).map((s) => s.id), ["clients", "pep", "ogs"]);
+});
+
+test("OGS-381: người không là thành viên space FIN (Admin / CEO) vẫn thấy khung Báo cáo & Tài chính — frameSpacesOf", () => {
+  const member = FRAME_SPACES.filter((s) => s.id !== "fin");
+  const fin = FRAME_SPACES.find((s) => s.id === "fin")!;
+  // Thiếu space FIN trong danh sách → khung đoán theo đường dẫn (không phải Tài chính).
+  assert.notEqual(activeAppNavKey("/spaces/fin/work-items/w1", "", member), "finance");
+  const frame = frameSpacesOf(member, fin);
+  assert.deepEqual(frame.map((s) => s.id), ["clients", "pep", "ogs", "fin"]);
+  assert.equal(activeAppNavKey("/spaces/fin/work-items/w1", "", frame), "finance");
+  assert.equal(bannerFor("/spaces/fin/work-items/w1", "", frame, "OGS OS").title, "Báo cáo & Tài chính");
+  // Đã là thành viên / không có space FIN → giữ nguyên danh sách; space FIN không lọt vào mục Khách hàng / Dự án.
+  assert.deepEqual(frameSpacesOf(FRAME_SPACES, fin).map((s) => s.id), FRAME_SPACES.map((s) => s.id));
+  assert.deepEqual(frameSpacesOf(member, null).map((s) => s.id), member.map((s) => s.id));
+  assert.ok(!spacesFor("crm", frame).some((s) => s.id === "fin"));
+  assert.ok(!spacesFor("projects", frame).some((s) => s.id === "fin"));
 });

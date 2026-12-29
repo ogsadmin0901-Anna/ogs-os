@@ -208,6 +208,16 @@ export function spaceIdOfPath(pathname: string): string | null {
   return m[1];
 }
 
+/**
+ * OGS-381: danh sách space để nhận ra KHUNG trang (banner, breadcrumb, mục sáng, thanh trên điện thoại) = space người xem là thành viên +
+ * space Tài chính (mã FIN) khi người xem không là thành viên (vd Admin / CEO mở việc FIN) — để việc FIN luôn nằm trong khung "Báo cáo & Tài
+ * chính", không đoán theo đường dẫn. Chỉ dùng cho khung; menu Account vẫn liệt kê đúng space người xem là thành viên.
+ */
+export function frameSpacesOf(spaces: readonly ShellSpace[], financeSpace: ShellSpace | null | undefined): ShellSpace[] {
+  if (!financeSpace || spaces.some((s) => s.id === financeSpace.id)) return [...spaces];
+  return [...spaces, financeSpace];
+}
+
 /** Space đang mở trên URL, nếu có trong danh sách space của người xem. */
 export function spaceOfPath(pathname: string, spaces: readonly ShellSpace[]): ShellSpace | undefined {
   const spaceId = spaceIdOfPath(pathname);
