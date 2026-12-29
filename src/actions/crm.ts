@@ -36,6 +36,7 @@ import {
   stripBillingFields,
 } from "@/lib/crm/customer-info-model";
 import { planCustomerStatus, setCustomerStatus } from "@/lib/crm/customer-status-db";
+import type { CreateCustomerHooks } from "@/lib/crm/customer-create-hooks";
 import { canonicalDealStage, stagePhaseError } from "@/lib/crm/deal-model";
 import { parseInput } from "@/lib/validations/goal";
 import { BULK_CLIENT_DELETE_MAX } from "@/lib/crm/client-delete-model";
@@ -315,7 +316,7 @@ export async function createCustomer(data: {
    * là "có đầu mối chính" khi chọn luôn Active.
    */
   primaryContact?: NewCustomerPrimaryContact;
-}) {
+}, hooks?: CreateCustomerHooks) {
   const session = await requireAuth();
   // Thành viên space (người ngoài: SPACE_FORBIDDEN) + "customer.create" (mặc định Thành viên được tạo).
   const spaceId = await assertSpaceAccess(session, data?.spaceId, "customer.create");
@@ -339,7 +340,12 @@ export async function createCustomer(data: {
   const team = await resolveCustomerTeam(session.user.workScope, isBot, extras.teamId, "create");
   const partner = infoInput.partnerId ? await loadPartner(spaceId, infoInput.partnerId) : null;
   // Mã CUS + kiểm trùng tên trong CÙNG transaction: 2 người tạo cùng lúc không trùng mã; cùng tên → người sau nhận lỗi.
+  // OGS-367: nơi gọi trên máy chủ (form Tạo khách của Create Studio) có thể chạy thêm việc trong CÙNG transaction (khoá chống trùng, nhãn đầu
+  // tiên, đầu mối). Gọi từ trình duyệt / API / MCP không gửi được hàm → bỏ qua, hành vi như cũ.
+  const beforeInsert = typeof hooks?.beforeInsert === "function" ? hooks.beforeInsert : null;
+  const afterInsert = typeof hooks?.afterInsert === "function" ? hooks.afterInsert : null;
   const customer = await db.$transaction(async (tx) => {
+    if (beforeInsert) await beforeInsert(tx);
     await lockCustomerNames(tx, spaceId);
     const dup = await findCustomerNameConflict(tx, spaceId, d.name);
     if (dup) throw new ActionError(duplicateNameMessage(dup));
@@ -376,6 +382,7 @@ export async function createCustomer(data: {
       },
     });
     if (primaryContact) await tx.crmCustomerContact.create({ data: { ...primaryContact, customerId: created.id } });
+    if (afterInsert) await afterInsert(tx, { id: created.id, ownerId: created.ownerId, industryId: created.industryId });
     return created;
   });
   await db.customerChangeLog

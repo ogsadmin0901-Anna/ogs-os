@@ -18,10 +18,13 @@ import { NO_VALUE, PersonSelect } from "../project-fields";
 import { FOCUS, INPUT, SECONDARY_BUTTON, SUBMIT_BUTTON } from "../project-ui";
 import { useProjectAction } from "../use-project-action";
 import { useTranslations } from "next-intl";
+import { StudioLegacySwitch, TaskCreateStudio } from "@/components/create-studio/task-create-studio";
 
 // Dòng "Thêm việc" cuối mỗi epic: tên, loại, người làm, hạn (+ mục "Thêm thông tin" như hộp Tạo nhanh — OGS-84) → việc mới là con của epic này, gắn sản phẩm của dự án. Dùng ở trang
 // dự án và ở dòng dự án đang mở trên danh sách Projects (TaskEditedContext → nạp lại việc của dòng).
 // OGS-335: nút "Lặp lại" cạnh ô Hạn (cùng nút của Quick Add) — có lặp mà chưa chọn hạn → máy chủ đặt hạn hôm nay 17:00.
+// OGS-369: "Thêm việc" mở form Tạo việc chung (tự điền khách / nhãn / dự án / dịch vụ theo dự án, việc vào đúng nhóm việc này); cờ
+// createStudio.task tắt → dòng nhập cũ bên dưới.
 
 /** Đủ để thêm việc: id dự án, loại việc chọn được, người giao được. */
 export type QuickAddSource = Pick<ProjectDetail, "id" | "taskTypes" | "members">;
@@ -33,7 +36,8 @@ export function TaskQuickAdd({ detail, group, defaultOpen = false }: { detail: Q
   const onAdded = useContext(TaskEditedContext);
   const titleRef = useRef<HTMLInputElement>(null);
   const { busy, run } = useProjectAction();
-  const [open, setOpen] = useState(defaultOpen);
+  const [studio, setStudio] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [typeId, setTypeId] = useState(() => defaultTaskTypeId(types) ?? NO_VALUE);
   const [assigneeId, setAssigneeId] = useState(NO_VALUE);
@@ -44,10 +48,11 @@ export function TaskQuickAdd({ detail, group, defaultOpen = false }: { detail: Q
 
   if (!open) {
     return (
+      <>
       <button
         type="button"
         data-task-add-open
-        onClick={() => setOpen(true)}
+        onClick={() => setStudio(true)}
         className={cn(
           "flex w-full items-center gap-1.5 border-t border-slate-100 px-4 py-2.5 text-left text-[13px] font-medium text-blue-700 hover:bg-blue-50/60",
           FOCUS,
@@ -57,6 +62,17 @@ export function TaskQuickAdd({ detail, group, defaultOpen = false }: { detail: Q
         <Plus size={14} aria-hidden />
         {tr("themViec")}
       </button>
+      {studio && (
+        <TaskCreateStudio
+          context={{ source: "project", projectId: detail.id, epicId: group.id, placeLabel: group.label }}
+          projectId={detail.id}
+          notify
+          onClose={() => setStudio(false)}
+          onCreated={() => onAdded()}
+          legacy={() => <StudioLegacySwitch run={() => { setOpen(true); setStudio(false); }} />}
+        />
+      )}
+      </>
     );
   }
 

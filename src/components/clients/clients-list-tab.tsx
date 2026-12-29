@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download, Plus, Search, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
@@ -19,6 +19,7 @@ import {
   TRACKING_STATUS_FILTER,
   clientRowHref,
   clientStatusTone,
+  CLIENTS_CREATE_PARAM,
   clientsCreateHref,
   filterClientRows,
   isClientListFiltered,
@@ -32,6 +33,7 @@ import {
   type ClientsViewerKind,
 } from "@/lib/crm/clients-screen-model";
 import { cn } from "@/lib/utils";
+import { ClientCreateStudio } from "@/components/create-studio/client-create-studio";
 
 // Tab Danh sách (OGS-247, Mockup Phần 1 + Anna chốt 24/12): nút "+ Tạo khách hàng" (CEO, Commercial Manager), ô Tìm, nút Xuất Excel, bảng
 // 4 cột Khách · Mã · Trạng thái · PIC; bấm dòng mở Client 360 của khách (OGS-356). Dưới thẻ: dòng "Đang xem: …" theo vai.
@@ -45,6 +47,8 @@ import { cn } from "@/lib/utils";
 // ô Trạng thái của bảng.
 // OGS-322: CEO V6.3 (canDelete — máy chủ kiểm lại) có thêm ô chọn đầu dòng (chọn nhiều → thanh "Xoá n khách") và nút ⋯ cuối dòng (Xoá khách
 // hàng). Người khác không thấy ô chọn / nút.
+// OGS-367: cờ createStudio.client bật (createStudio) → nút "+ Tạo khách hàng" mở drawer Create Studio (ClientCreateStudio) thay vì sang trang
+// /customers/new; autoCreate (?create=1 — từ /customers/new) mở sẵn drawer rồi bỏ tham số khỏi URL. Tắt cờ → link trang cũ như trước.
 
 const GHOST =
   "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink transition-colors hover:bg-os-page disabled:cursor-not-allowed disabled:opacity-60";
@@ -56,6 +60,8 @@ export function ClientsListTab({
   viewerKind,
   meName,
   canCreate,
+  createStudio = false,
+  autoCreate = false,
   canExport,
   canDelete = false,
   scopeName = null,
@@ -68,6 +74,10 @@ export function ClientsListTab({
   /** OGS-356: tên khách đang chọn ở ô Phạm vi khách hàng (null = Tất cả) — dòng "Đang xem" khớp với ô phạm vi. */
   scopeName?: string | null;
   canCreate: boolean;
+  /** OGS-367: cờ createStudio.client — nút Tạo mở drawer. */
+  createStudio?: boolean;
+  /** OGS-367: mở sẵn drawer (đến từ /customers/new). */
+  autoCreate?: boolean;
   canExport: boolean;
   /** OGS-322: CEO V6.3 — ô chọn + nút Xoá khách. */
   canDelete?: boolean;
@@ -81,6 +91,15 @@ export function ClientsListTab({
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<ClientListFilter["status"]>(DEFAULT_CLIENT_LIST_STATUS);
   const [sort, setSort] = useState<ClientListSort>(null);
+  const [createOpen, setCreateOpen] = useState(() => createStudio && canCreate && autoCreate);
+  // ?create=1 chỉ để mở sẵn 1 lần — bỏ khỏi URL (không tải lại trang) để tải lại / quay lại không mở drawer lần nữa.
+  useEffect(() => {
+    if (!autoCreate) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(CLIENTS_CREATE_PARAM)) return;
+    url.searchParams.delete(CLIENTS_CREATE_PARAM);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [autoCreate]);
   const [exportOpen, setExportOpen] = useState(false);
   const filter: ClientListFilter = { query, status };
   const filtered = isClientListFiltered(filter);
@@ -224,12 +243,19 @@ export function ClientsListTab({
       }
     : undefined;
 
-  const createButton = canCreate ? (
-    <Link href={clientsCreateHref(spaceId)} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}>
-      <Plus size={14} aria-hidden />
-      {t("taoKhachHang")}
-    </Link>
-  ) : null;
+  const createLink = (className?: string) =>
+    createStudio ? (
+      <button type="button" onClick={() => setCreateOpen(true)} aria-haspopup="dialog" className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]", className)}>
+        <Plus size={14} aria-hidden />
+        {t("taoKhachHang")}
+      </button>
+    ) : (
+      <Link href={clientsCreateHref(spaceId)} className={cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]", className)}>
+        <Plus size={14} aria-hidden />
+        {t("taoKhachHang")}
+      </Link>
+    );
+  const createButton = canCreate ? createLink() : null;
   const showExport = canExport && rows.length > 0;
 
   const allScope = viewerKind === "ceo" || viewerKind === "finance";
@@ -358,6 +384,7 @@ export function ClientsListTab({
       )}
 
       {exportOpen && <ClientsExportDialog spaceId={spaceId} spaceKey={spaceKey} rows={rows} query={query} onClose={() => setExportOpen(false)} />}
+      {createStudio && canCreate && <ClientCreateStudio spaceId={spaceId} open={createOpen} onClose={() => setCreateOpen(false)} />}
     </div>
   );
 }

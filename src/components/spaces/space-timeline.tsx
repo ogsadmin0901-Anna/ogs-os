@@ -21,6 +21,7 @@ import { useBulkDelete } from "@/components/spaces/use-bulk-delete";
 import { EpicPickerMenu } from "@/components/spaces/epic-picker-menu";
 import { TimelineGoalMenuItem, useGoalSelection } from "@/components/spaces/timeline-goal-options";
 import { TimelineGoalLinkDialog } from "@/components/spaces/timeline-goal-link-dialog";
+import { StudioLegacySwitch, TaskCreateStudio } from "@/components/create-studio/task-create-studio";
 import { TimelineGoalPicker } from "@/components/spaces/timeline-goal-picker";
 import { TimelineGoalEmptyRow, TimelineGoalFocusPanel } from "@/components/spaces/timeline-goal-focus";
 import { TimelineGoalMarkers } from "@/components/spaces/timeline-goal-markers";
@@ -338,6 +339,8 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   const [newEpicTitle, setNewEpicTitle] = useState("");
   // Tạo story (US) con dưới 1 epic ngay trên timeline. id = epic đang thêm story.
   const [creatingChildEpicId, setCreatingChildEpicId] = useState<string | null>(null);
+  // OGS-369: "+ Tạo việc con" của 1 Epic mở form Tạo việc chung (việc vào dưới Epic đó); cờ createStudio.task tắt → dòng nhập cũ.
+  const [studioEpicId, setStudioEpicId] = useState<string | null>(null);
   const [newChildTitle, setNewChildTitle] = useState("");
   // Người phụ trách của việc con mới: undefined = chưa đụng → server tự điền (PIC là người → PIC, không thì người tạo).
   const [newChildManager, setNewChildManager] = useState<string | undefined>(undefined);
@@ -494,6 +497,11 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
   // Mở epic + bật ô nhập việc con (dùng cho nút "+" trên dòng epic, menu "...", và dòng cuối).
   // Mặc định loại = "Story" (hoặc loại con đầu tiên không phải Epic).
   function startCreateChild(epicId: string) {
+    setStudioEpicId(epicId);
+  }
+
+  /** Dòng nhập việc con cũ ngay dưới Epic (cờ form chung tắt). */
+  function startInlineChild(epicId: string) {
     setExpandedEpics((prev) => new Set(prev).add(epicId));
     setCollapsedInFocus((prev) => { if (!prev.has(epicId)) return prev; const n = new Set(prev); n.delete(epicId); return n; });
     setCreatingChildEpicId(epicId);
@@ -1778,6 +1786,26 @@ export function SpaceTimeline({ epics, workItems, sprints, releases, products, m
         </div>
       )}
       {bulkDeleteDialog}
+      {studioEpicId && spaceId && (
+        <TaskCreateStudio
+          context={{
+            source: projectId ? "project" : "kanban",
+            spaceId,
+            // Lộ trình của 1 dự án: Epic là nhóm việc của dự án → gửi dự án + nhóm (máy chủ kiểm nhóm thuộc dự án); không thì Epic cha cùng space.
+            ...(projectId ? { projectId, epicId: studioEpicId } : { parentId: studioEpicId }),
+            placeLabel: epics.find((e) => e.id === studioEpicId)?.title ?? null,
+          }}
+          projectId={projectId}
+          spaceFromContext
+          notify
+          onClose={() => setStudioEpicId(null)}
+          onCreated={(created) => {
+            keepVisible(created.id);
+            setExpandedEpics((prev) => new Set(prev).add(studioEpicId));
+          }}
+          legacy={() => <StudioLegacySwitch run={() => { startInlineChild(studioEpicId); setStudioEpicId(null); }} />}
+        />
+      )}
     </div>
   );
   // Timeline dự án: người duyệt (canReview) có nút Duyệt / Góp ý / Bỏ trên dòng PO đề xuất; người khác chỉ thấy chip.

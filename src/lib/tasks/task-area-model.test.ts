@@ -25,6 +25,7 @@ import {
   spaceTypeForArea,
   targetDraftProblem,
   targetProblem,
+  withoutClientsOnlyTargets,
   withArea,
   withCustomer,
   withSpace,
@@ -178,11 +179,13 @@ test("chuỗi Khách → Nhãn (AC1, mục 9)", () => {
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c2", brandId: "b1", brand }), TASK_AREA_MSG.brandNotOfCustomer);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: null }), TASK_AREA_MSG.brandNotOfCustomer);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: { ...brand, archived: true } }), TASK_AREA_MSG.brandArchived);
-  // Finance / People / Nội bộ: không chọn khách vẫn lưu được; gửi khách thì bị chặn.
+  // Finance / People / Nội bộ: không chọn khách vẫn lưu được.
   assert.equal(targetProblem({ area: "FINANCE" }), null);
   assert.equal(targetProblem({ area: "PEOPLE" }), null);
   assert.equal(targetProblem({ area: "INTERNAL" }), null);
-  assert.equal(targetProblem({ area: "INTERNAL", customerId: "c1" }), TASK_AREA_MSG.customerOnlyClients);
+  // Sửa việc ngoài Khách hàng (update-task-core): vẫn chặn đổi khách / nhãn như cũ.
+  assert.equal(targetProblem({ area: "INTERNAL", customerId: "c1", editing: { customerChanged: true } }), TASK_AREA_MSG.customerOnlyClients);
+  assert.equal(targetProblem({ area: "FINANCE", brandId: "b1", brand, editing: { customerChanged: false } }), TASK_AREA_MSG.customerOnlyClients);
   // Sửa việc Clients: không bắt chọn Nhãn, kể cả khi đổi khách (OGS-354 Q4).
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", editing: { customerChanged: false } }), null);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", editing: { customerChanged: true } }), null);
@@ -191,6 +194,30 @@ test("chuỗi Khách → Nhãn (AC1, mục 9)", () => {
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c2", brandId: "b1", brand, editing: { customerChanged: true } }), TASK_AREA_MSG.brandNotOfCustomer);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: { ...brand, archived: true }, editing: { customerChanged: true } }), TASK_AREA_MSG.brandArchived);
   assert.equal(targetProblem({ area: "CLIENTS", customerId: "c1", brandId: "b1", brand: { ...brand, archived: true }, editing: { customerChanged: false } }), null);
+});
+
+test("OGS-369 v3 (AC11, AC12): tạo việc Không gian khác Khách hàng giữ gắn khách — Nhãn tuỳ chọn, phải thuộc khách", () => {
+  const brand = { customerId: "c1", archived: false };
+  // FIN + khách hợp lệ (Nexhub) → được; kèm nhãn của khách → được.
+  assert.equal(targetProblem({ area: "FINANCE", customerId: "c1" }), null);
+  assert.equal(targetProblem({ area: "FINANCE", customerId: "c1", brandId: "b1", brand }), null);
+  assert.equal(targetProblem({ area: "INTERNAL", customerId: "c1" }), null);
+  assert.equal(targetProblem({ area: "PEOPLE", customerId: "c1", brandId: "", requireBrand: true }), null);
+  // FIN + nhãn sai khách / nhãn không tồn tại / nhãn đã ẩn → chặn.
+  assert.equal(targetProblem({ area: "FINANCE", customerId: "c2", brandId: "b1", brand }), TASK_AREA_MSG.brandNotOfCustomer);
+  assert.equal(targetProblem({ area: "FINANCE", customerId: "c1", brandId: "b1", brand: null }), TASK_AREA_MSG.brandNotOfCustomer);
+  assert.equal(targetProblem({ area: "FINANCE", customerId: "c1", brandId: "b1", brand: { ...brand, archived: true } }), TASK_AREA_MSG.brandArchived);
+  // Có nhãn mà không có khách → chặn.
+  assert.equal(targetProblem({ area: "FINANCE", brandId: "b1", brand }), TASK_AREA_MSG.customerRequired);
+  // Bỏ Dịch vụ / Deal ngoài Khách hàng, giữ Khách + Nhãn.
+  const fin = { area: "FINANCE" as const, title: "Thu hồi công nợ", customerId: "c1", brandId: "b1", serviceId: "sv", dealId: "d" };
+  assert.deepEqual(withoutClientsOnlyTargets(fin), { area: "FINANCE", title: "Thu hồi công nợ", customerId: "c1", brandId: "b1" });
+  const cli = { ...fin, area: "CLIENTS" as const };
+  assert.deepEqual(withoutClientsOnlyTargets(cli), cli);
+  // Hàm tạo lõi: khách đi vào plan ở mọi Không gian; ngoài Khách hàng kiểm khách bằng customerViewWhere (khách không xem được → lỗi).
+  const core = readFileSync(join(__dirname, "create-task-core.ts"), "utf8");
+  assert.doesNotMatch(core, /customerId: area === "CLIENTS" \? customerId : null/);
+  assert.match(core, /findViewableCustomer\(session, customerId\)/);
 });
 
 test("OGS-354 AC7: việc tạo từ mẫu (Mã mẫu) vẫn bắt Nhãn", () => {

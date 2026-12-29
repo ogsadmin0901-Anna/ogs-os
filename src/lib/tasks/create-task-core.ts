@@ -58,11 +58,13 @@ import {
   spaceTypeForArea,
   targetProblem,
   workspaceFor,
+  withoutClientsOnlyTargets,
   IDEMPOTENCY_TTL_MS,
   type AreaActor,
   type WorkAreaValue,
   type WorkWorkspaceValue,
 } from "@/lib/tasks/task-area-model";
+import type { CreatedVia } from "@/lib/tasks/created-via-model";
 
 // OGS-171 — HÀM TẠO VIỆC LÕI dùng chung: form Tạo nhanh (quick-create.ts), tạo việc từ hồ sơ khách (customer-task-server.ts), API
 // /api/v1/tasks. Một chỗ kiểm: quyền Không gian theo vai trò, chuỗi Khách → Nhãn, space thật theo Không gian, workspace, dự án (Epic
@@ -88,6 +90,13 @@ export const taskCoreSchema = z.strictObject({
   projectId: id.optional(),
   /** Chỉ cho API cũ (OGS-163) — phải là nhóm của dự án. */
   epicId: id.optional(),
+  /**
+   * OGS-369: việc cha (Epic) cùng space khi KHÔNG gắn dự án — form chung mở từ Lộ trình (thêm việc dưới 1 Epic), áp mẫu (Epic chung đã
+   * có). Có dự án thì nhóm của dự án thắng. planWorkItemCreate kiểm cùng space + xem được.
+   */
+  parentId: id.optional(),
+  /** OGS-369: sản phẩm (áp mẫu: sản phẩm của dự án) — khi không gắn dự án qua projectId. */
+  productId: id.optional(),
   /** Deal của khách (API cũ của Tạo nhanh) → liên kết "liên quan". */
   dealId: id.optional(),
   serviceId: id.optional(),
@@ -255,6 +264,15 @@ async function loadBrand(brandId: string | null | undefined) {
   return row ? { customerId: row.customerId, archived: !!row.archivedAt } : null;
 }
 
+/**
+ * OGS-369 v3: khách người tạo XEM được (customerViewWhere — OGS-174, cùng luật mở hồ sơ khách); null = không có / không xem được. Việc
+ * Không gian khác Khách hàng gắn khách chỉ cần quyền xem khách, không cần quyền tạo việc ở space Clients của khách.
+ */
+async function findViewableCustomer(session: AuthSession, customerId: string | null): Promise<{ id: string; spaceId: string } | null> {
+  if (!isId(customerId)) return null;
+  return db.crmCustomer.findFirst({ where: { AND: [{ id: customerId }, customerViewWhere(session.user.workScope)] }, select: { id: true, spaceId: true } });
+}
+
 /** Dịch vụ (Service Category còn dùng). Việc Clients: dịch vụ phải thuộc space Clients của việc. */
 export async function assertService(serviceId: string | null | undefined, clientsSpaceId: string | null): Promise<string | null> {
   if (!serviceId) return null;
@@ -269,6 +287,20 @@ export async function assertTeam(teamId: string | null | undefined): Promise<str
   const row = isId(teamId) ? await db.hrDepartment.findUnique({ where: { id: teamId }, select: { id: true, isActive: true } }) : null;
   if (!row || !row.isActive) throw new ActionError(TASK_AREA_MSG.teamNotFound);
   return row.id;
+}
+
+/**
+ * Dự án của khách nằm ngoài space đích (việc Không gian khác Khách hàng): dự án ở space Clients (mã CRM) hoặc đã gắn khách. Không có /
+ * cùng space đích → false (resolveProject kiểm như cũ).
+ */
+async function isForeignClientProject(projectId: string, spaceId: string): Promise<boolean> {
+  if (!isId(projectId)) return false;
+  const row = await db.spaceProject.findUnique({
+    where: { id: projectId },
+    select: { spaceId: true, space: { select: { key: true } }, crmCustomerLinks: { select: { customerId: true }, take: 1 } },
+  });
+  if (!row || row.spaceId === spaceId) return false;
+  return isAreaHomeSpace("CLIENTS", row.space.key) || row.crmCustomerLinks.length > 0;
 }
 
 /** Dự án người gọi xem được (đúng space). Clients: phải đã gắn khách. */
@@ -311,10 +343,15 @@ export interface TaskCorePlanOptions {
   /** Task follow up của tương tác: bắt PIC + Hạn. */
   requireAssignee?: string;
   requireDeadline?: string;
+  /** OGS-369: form Tạo việc chung bắt Nhãn khi Không gian = Khách hàng (mapping 6.3); API / đường tạo cũ giữ luật OGS-354 (Nhãn tuỳ chọn). */
+  requireBrand?: boolean;
+  /** OGS-369: nguồn tạo do nơi gọi quyết (API v1 → agent); không gửi → theo ngữ cảnh lần gọi (planWorkItemCreate). */
+  createdVia?: CreatedVia;
 }
 
 export async function planTaskCore(session: AuthSession, raw: unknown, opts: TaskCorePlanOptions = {}): Promise<TaskCorePlan> {
-  const input = parseInput(taskCoreSchema, raw);
+  // OGS-369 (AC2, sửa v3): Không gian khác Khách hàng → bỏ Dịch vụ / Deal gửi kèm (không báo lỗi); Khách + Nhãn giữ và được kiểm dưới.
+  const input = withoutClientsOnlyTargets(parseInput(taskCoreSchema, raw));
   const area = input.area;
   if (opts.requireAssignee && !input.assigneeId) throw new ActionError(opts.requireAssignee);
   if (opts.requireDeadline && !input.deadlineAt && !input.deadline) throw new ActionError(opts.requireDeadline);
@@ -327,7 +364,7 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
   const customerId = opts.customer?.id ?? input.customerId ?? null;
   const brand = await loadBrand(input.brandId);
   // OGS-354: Nhãn không bắt buộc khi tạo tay; việc tạo từ mẫu (Mã mẫu) vẫn bắt Nhãn.
-  const problem = targetProblem({ area, customerId, brandId: input.brandId, brand: brand ?? null, requireBrand: !!input.templateCode });
+  const problem = targetProblem({ area, customerId, brandId: input.brandId, brand: brand ?? null, requireBrand: !!input.templateCode || !!opts.requireBrand });
   if (problem) throw new ActionError(problem);
 
   // Space thật theo Không gian.
@@ -337,12 +374,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
   let spaceType = "CRM";
   let ceoSpace: Awaited<ReturnType<typeof ceoOpenSpaceOf>> = null;
   if (area === "CLIENTS") {
-    const customer =
-      opts.customer ??
-      // OGS-174: chỉ khách người tạo mở được hồ sơ (khách team khác → như không có).
-      (isId(customerId)
-        ? await db.crmCustomer.findFirst({ where: { AND: [{ id: customerId }, customerViewWhere(session.user.workScope)] }, select: { id: true, spaceId: true } })
-        : null);
+    // OGS-174: chỉ khách người tạo mở được hồ sơ (khách team khác → như không có).
+    const customer = opts.customer ?? (await findViewableCustomer(session, customerId));
     if (!customer) throw new ActionError(TASK_AREA_MSG.customerNotFound);
     // OGS-330: CEO — space Clients riêng (CRM) không cần quyền tạo theo thành viên.
     ceoSpace = ceoOpensAreaFor(session, actor, area) ? await ceoOpenSpaceOf(session, customer.spaceId) : null;
@@ -356,6 +389,9 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     if (!space) throw new ActionError(TASK_AREA_MSG.customerNotFound);
     ({ id: spaceId, workItemTypes: types, key: spaceKey } = space);
   } else {
+    // OGS-369 v3 (AC11, AC12): việc Tài chính / Nhân sự / OS gắn khách (mở form từ ngữ cảnh 1 khách) → khách phải xem được; space vẫn
+    // theo Không gian như việc không gắn khách.
+    if (customerId && !opts.customer && !(await findViewableCustomer(session, customerId))) throw new ActionError(TASK_AREA_MSG.customerNotFound);
     const spaces = await listAreaSpaces(session, area, actor);
     const pick = pickAreaSpace(area, spaces.map((s) => s.id), input.spaceId, homeSpaceIdOf(area, spaces));
     if ("error" in pick) throw new ActionError(pick.error);
@@ -393,7 +429,9 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     dealId = deal.id;
   }
 
-  const project = input.projectId ? await resolveProject(session, area, spaceId, input.projectId, area === "CLIENTS" ? customerId : null) : null;
+  // OGS-369 (AC2): dự án của khách (space Clients) gửi kèm việc Không gian khác → bỏ, như Khách / Nhãn.
+  const projectId = input.projectId && (area === "CLIENTS" || !(await isForeignClientProject(input.projectId, spaceId))) ? input.projectId : null;
+  const project = projectId ? await resolveProject(session, area, spaceId, projectId, area === "CLIENTS" ? customerId : null) : null;
   const group = project ? await planProjectDefaultEpic(session, project, input.epicId) : null;
   const [serviceId, teamId] = await Promise.all([
     assertService(input.serviceId, area === "CLIENTS" ? spaceId : null),
@@ -433,8 +471,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     assigneeId: input.assigneeId,
     sprintId: input.sprintId,
     startDate: input.startDate || undefined,
-    parentId: group?.epicId ?? undefined,
-    productId: project?.productId ?? undefined,
+    parentId: group?.epicId ?? (group ? undefined : input.parentId),
+    productId: project?.productId ?? input.productId ?? undefined,
     status: input.status,
     priority: input.priority,
     deadline: input.deadline || undefined,
@@ -456,6 +494,7 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
     ceoOpen: ceoSpace !== null,
     // OGS-375: CEO / Quản lý (mgr) giao được cho người chưa ở space (planWorkItemCreate kiểm lại vai).
     openAssignee: !isAiCaller() && assignsAnyone(actor),
+    ...(opts.createdVia ? { createdVia: opts.createdVia } : {}),
   });
 
   const workspace: WorkWorkspaceValue = workspaceFor(area, { spaceKey, financeCreator: isFinanceCreator(actor) });
@@ -466,7 +505,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
         ...work.data,
         area,
         workspace,
-        brandId: area === "CLIENTS" ? (input.brandId ?? null) : null,
+        // OGS-369 v3: Nhãn giữ ở mọi Không gian (targetProblem đã kiểm thuộc khách, chưa ẩn).
+        brandId: input.brandId ?? null,
         serviceId,
         startAt: startAt ?? null,
         sourceOfGrowth: input.sourceOfGrowth || null,
@@ -476,7 +516,8 @@ export async function planTaskCore(session: AuthSession, raw: unknown, opts: Tas
       },
     },
     group,
-    customerId: area === "CLIENTS" ? customerId : null,
+    // OGS-369 v3: gắn khách (crm_customer_work_item) ở mọi Không gian → việc hiện ở tab Công việc của khách theo quyền xem việc.
+    customerId,
     dealId,
     userId: session.user.id,
     recurrence: normalized.rule,
@@ -596,8 +637,8 @@ export async function finishTaskCore(plan: TaskCorePlan, item: TaskCoreWritten):
 
 // ---------- Khoá chống trùng ----------
 
-/** Việc đã tạo bằng (người, khoá) trong 24 giờ; không có → null. */
-async function findIdempotentTask(userId: string, key: string): Promise<CreatedTask | null> {
+/** Việc đã tạo bằng (người, khoá) trong 24 giờ; không có → null. OGS-369: áp mẫu dùng chung (khoá chống trùng của mọi điểm tạo việc). */
+export async function findIdempotentTask(userId: string, key: string): Promise<CreatedTask | null> {
   const row = await db.idempotencyKey.findUnique({
     where: { userId_key: { userId, key } },
     select: {
@@ -621,13 +662,13 @@ async function findIdempotentTask(userId: string, key: string): Promise<CreatedT
  * Giữ khoá trong giao dịch tạo việc: bỏ khoá cũ quá 24 giờ / khoá có việc đã bị xoá của người này, rồi chèn khoá. Lần bấm thứ 2 cùng lúc
  * chờ giao dịch đầu xong rồi lỗi trùng khoá (P2002) → nơi gọi đọc lại việc đã tạo.
  */
-async function claimIdempotencyKey(tx: Tx, userId: string, key: string): Promise<void> {
+export async function claimIdempotencyKey(tx: Tx, userId: string, key: string): Promise<void> {
   const cutoff = new Date(Date.now() - IDEMPOTENCY_TTL_MS);
   await tx.idempotencyKey.deleteMany({ where: { userId, OR: [{ createdAt: { lt: cutoff } }, { key, workItemId: null }] } });
   await tx.idempotencyKey.create({ data: { userId, key } });
 }
 
-const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
+export const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 
 /** Lỗi trùng do khoá chống trùng theo kỳ (work_item.dedupe_key) — không phải khoá khác (mã việc, Idempotency-Key). */
 function isDedupeConflict(err: unknown): boolean {
@@ -655,7 +696,11 @@ export async function duplicateInPeriodError(session: AuthSession, key: string):
  * Tạo 1 việc qua hàm lõi. `idempotencyKey` (header Idempotency-Key / form gửi kèm): cùng người + cùng khoá trong 24 giờ → trả lại đúng
  * việc đã tạo (`reused: true`), không tạo mới (AC4).
  */
-export async function createTaskCore(session: AuthSession, input: unknown, opts: { idempotencyKey?: unknown } = {}): Promise<CreatedTask> {
+export async function createTaskCore(
+  session: AuthSession,
+  input: unknown,
+  opts: { idempotencyKey?: unknown } & Pick<TaskCorePlanOptions, "requireBrand" | "createdVia"> = {},
+): Promise<CreatedTask> {
   const key = normalizeIdempotencyKey(opts.idempotencyKey);
   if (key === "invalid") throw new ActionError(TASK_AREA_MSG.idempotencyInvalid);
   const userId = session.user.id;
@@ -663,7 +708,7 @@ export async function createTaskCore(session: AuthSession, input: unknown, opts:
     const prior = await findIdempotentTask(userId, key);
     if (prior) return prior;
   }
-  const plan = await planTaskCore(session, input);
+  const plan = await planTaskCore(session, input, { requireBrand: opts.requireBrand, createdVia: opts.createdVia });
   let item: TaskCoreWritten;
   try {
     item = await db.$transaction(async (tx) => {

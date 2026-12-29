@@ -35,6 +35,8 @@ import { canAssignAnyone, resolveOpenAssignee, type OpenAssignee } from "@/lib/t
 import { SPACE_JOIN_HISTORY_FIELD } from "@/lib/tasks/open-assignee-model";
 import { invalidateCache } from "@/lib/cache";
 import { MEMBER_ROLE_KEY } from "@/lib/space-permissions";
+import { currentCreatedVia } from "@/lib/tasks/created-via-server";
+import type { CreatedVia } from "@/lib/tasks/created-via-model";
 
 // Tạo work item tách 3 bước (OGS-65) để nơi gọi ghi thêm dữ liệu CÙNG MỘT GIAO DỊCH với task (vd tạo task follow up + dòng nối khách
 // ↔ task + tương tác khách — lỗi bước nào thì không lưu gì):
@@ -256,7 +258,8 @@ export async function planWorkItemCreate(
    * OGS-375: `openAssignee` (chỉ hàm tạo lõi gửi) — người tạo là CEO / mgr V6.3: người được giao chưa ở space vẫn nhận (space thường: thêm vào
    * space khi ghi; HR & FIN: chặn). Kiểm lại vai ở đây (canAssignAnyone).
    */
-  opts: { finCreator?: boolean; ceoOpen?: boolean; openAssignee?: boolean } = {},
+  /** OGS-369: `createdVia` — nguồn tạo do nơi gọi quyết (API v1 → agent); không gửi → đọc ngữ cảnh lần gọi (currentCreatedVia). */
+  opts: { finCreator?: boolean; ceoOpen?: boolean; openAssignee?: boolean; createdVia?: CreatedVia } = {},
 ): Promise<WorkItemCreatePlan> {
   // goalId KHÔNG nhận ở đây: goal chỉ gắn với Epic qua setEpicGoal (kiểm quyền + ghi activity). reporter = người gọi.
   // Luôn tạo thẳng vào Backlog (intake ACCEPTED); đề xuất ở Discovery đi qua proposeWorkItem.
@@ -376,6 +379,8 @@ export async function planWorkItemCreate(
       ...areaFields,
       planState,
       isPrivate,
+      // OGS-369: Nguồn tạo (staff / agent / chatgpt) — mọi đường người / bot tạo việc đi qua đây; việc hệ thống tự sinh để trống.
+      createdVia: opts.createdVia ?? currentCreatedVia(),
     },
   };
 }

@@ -145,6 +145,7 @@ export function ClientTasksTab({ data }: { data: ClientTasksData }) {
       {actions.dialogs}
       {creating && (
         <QuickCreateDialog
+          source="project"
           onClose={() => setCreating(false)}
           prefill={
             data.prefill
