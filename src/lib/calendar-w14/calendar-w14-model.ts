@@ -3,6 +3,7 @@ import { addDays, calendarWeekStart, isYmd, vnMinuteOfDay, vnYmd, type Ymd } fro
 import { daysInMonth, monthStart } from "@/lib/calendar-month";
 import type { MyWorkEntry, MyWorkScope } from "@/lib/my-work-types";
 import type { AppLocale } from "@/i18n/locale";
+import type { MeetingStatusValue } from "@/lib/meetings/meeting-model";
 
 // OGS-208 — trang Lịch V6.3 (W14): 4 tab Tháng · Tuần · Board · Việc đọc CÙNG dữ liệu với màn Công việc (không bản sao việc).
 // THUẦN (client + server dùng chung), test: calendar-w14-model.test.ts. Luật (spec mục 5–7):
@@ -48,6 +49,8 @@ export interface CalendarOsEvent {
   isLive: boolean;
   /** Người xem sửa được (server quyết — người tạo / chủ lịch / người xếp lịch hộ). */
   canEdit: boolean;
+  /** OGS-371: sự kiện là cuộc họp → bấm mở chi tiết cuộc họp (RSVP, sửa / hủy của người chủ trì). Thiếu / null = sự kiện thường. */
+  meeting?: { status: MeetingStatusValue } | null;
 }
 
 /** Sự kiện trên Google Calendar của CHÍNH người xem (chỉ đọc). */
@@ -122,10 +125,13 @@ export interface CalendarW14Entry {
   status: WorkItemStatus | null;
   /** Google: link mở sự kiện. */
   link: string | null;
+  /** OGS-371: mục là cuộc họp (nhãn Họp; Đã hủy → gạch ngang). Thiếu = không phải cuộc họp. */
+  meetingStatus?: MeetingStatusValue;
 }
 
 /** Mục Việc / Việc con đã đóng (Hoàn thành / Đã huỷ) → tên gạch ngang ở Tháng / Tuần (OGS-239). Sự kiện / Live / Google không có trạng thái. */
-export const entryClosed = (entry: Pick<CalendarW14Entry, "status">): boolean => entry.status === "DONE" || entry.status === "CANCELLED";
+export const entryClosed = (entry: Pick<CalendarW14Entry, "status"> & { meetingStatus?: MeetingStatusValue }): boolean =>
+  entry.status === "DONE" || entry.status === "CANCELLED" || entry.meetingStatus === "CANCELLED";
 
 // ---------- Khoảng ngày ----------
 
@@ -338,6 +344,7 @@ export function osEventEntry(event: CalendarOsEvent): CalendarW14Entry {
     personIds: [event.owner.id, ...event.attendees.map((a) => a.id)],
     status: null,
     link: null,
+    ...(event.meeting ? { meetingStatus: event.meeting.status } : {}),
   };
 }
 

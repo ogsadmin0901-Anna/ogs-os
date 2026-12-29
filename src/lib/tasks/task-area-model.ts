@@ -11,12 +11,14 @@ import { CLIENTS_SPACE_KEY, FINANCE_SPACE_KEY } from "@/lib/spaces/space-frame-m
 // (AREA_SPACE_KEY), không viết cứng id, không theo loại space (space Finance đang có loại CRM nên trước đây lọt vào nút Khách hàng). Việc cũ ghi OS mà nằm ở space People hiện là Nhân sự (displayAreaOf — chỉ đổi chữ,
 // không đổi dữ liệu).
 // workspace tự suy ra (workspaceFor). Dữ liệu cũ gán bằng prisma/sql/2026-12-19-ogs171-task-area.sql — CÙNG luật với areaOfSpace.
+// OGS-355: Không gian thứ 5 General (GENERAL) — việc chung chưa thuộc 4 Không gian trên, lưu ở space General (mã GEN, loại SIMPLE — mẫu
+// "Đơn giản"). Mọi vai tạo được; xem theo thành viên space như OS. workspace = general.
 // Test: task-area-model.test.ts.
 
-export const WORK_AREAS = ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"] as const;
+export const WORK_AREAS = ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", "GENERAL"] as const;
 export type WorkAreaValue = (typeof WORK_AREAS)[number];
 
-export const WORK_WORKSPACES = ["business", "ai_os", "client", "finance_legal", "people"] as const;
+export const WORK_WORKSPACES = ["business", "ai_os", "client", "finance_legal", "people", "general"] as const;
 export type WorkWorkspaceValue = (typeof WORK_WORKSPACES)[number];
 
 export const isWorkArea = (v: unknown): v is WorkAreaValue => typeof v === "string" && (WORK_AREAS as readonly string[]).includes(v);
@@ -41,9 +43,10 @@ export interface AreaActor {
 }
 
 const ALL_AREAS: readonly WorkAreaValue[] = WORK_AREAS;
-const STAFF_AREAS: readonly WorkAreaValue[] = ["CLIENTS", "INTERNAL"];
-const FINANCE_AREAS: readonly WorkAreaValue[] = ["FINANCE", "CLIENTS", "INTERNAL"];
-const PEOPLE_AREAS: readonly WorkAreaValue[] = ["PEOPLE", "INTERNAL"];
+// OGS-355: General — mọi vai (kể cả Staff, Quản lý kinh doanh) đều chọn được.
+const STAFF_AREAS: readonly WorkAreaValue[] = ["CLIENTS", "INTERNAL", "GENERAL"];
+const FINANCE_AREAS: readonly WorkAreaValue[] = ["FINANCE", "CLIENTS", "INTERNAL", "GENERAL"];
+const PEOPLE_AREAS: readonly WorkAreaValue[] = ["PEOPLE", "INTERNAL", "GENERAL"];
 
 const isCeoOrAdmin = (a: AreaActor) => a.isAdmin || a.roleKeys.some((k) => CEO_ROLE_KEYS.includes(k));
 const hasFinanceRole = (a: AreaActor) => a.roleKeys.some((k) => FINANCE_ROLE_KEYS.includes(k));
@@ -58,9 +61,10 @@ export function isFinanceTaskReadOnly(actor: AreaActor): boolean {
 }
 
 /**
- * Không gian người gọi được chọn khi tạo việc, theo thứ tự Clients → Finance → People → Nội bộ.
- * Admin: cả 4. CEO: cả 4 trừ Finance (OGS-201 — CEO chỉ xem / duyệt việc FIN; có thêm vai Finance thì được). Kế toán: Finance, Clients,
+ * Không gian người gọi được chọn khi tạo việc, theo thứ tự Clients → Finance → People → Nội bộ → General.
+ * Admin: cả 5. CEO: cả 5 trừ Finance (OGS-201 — CEO chỉ xem / duyệt việc FIN; có thêm vai Finance thì được). Kế toán: Finance, Clients,
  * Nội bộ. HR Admin: People, Nội bộ. Vai trò khác (Manager / Staff) hoặc chưa có vai trò: Clients, Nội bộ. Có nhiều vai trò → gộp.
+ * OGS-355: mọi vai đều có thêm General.
  */
 export function allowedAreas(actor: AreaActor): WorkAreaValue[] {
   if (isCeoOrAdmin(actor)) return isFinanceTaskReadOnly(actor) ? ALL_AREAS.filter((a) => a !== "FINANCE") : [...ALL_AREAS];
@@ -106,6 +110,8 @@ export const AI_OS_SPACE_KEY = "OGS";
 export const PEOPLE_SPACE_KEY = "PEP";
 /** Mã space Clients / Finance — nơi lưu việc Khách hàng / Tài chính từ hộp Tạo việc (OGS-243). Khai 1 chỗ ở space-frame-model.ts (OGS-381). */
 export { CLIENTS_SPACE_KEY, FINANCE_SPACE_KEY };
+/** Mã space General — nơi lưu việc General (OGS-355; space Anna tạo, migration đổi sang loại SIMPLE). */
+export const GENERAL_SPACE_KEY = "GEN";
 
 /** Không gian ứng đúng 1 space (theo mã space) ở hộp Tạo việc — OGS-243: Khách hàng = Clients, Tài chính = Finance, Nhân sự = People, OS = OGS OS. */
 export const AREA_SPACE_KEY: Readonly<Record<WorkAreaValue, string>> = {
@@ -113,6 +119,7 @@ export const AREA_SPACE_KEY: Readonly<Record<WorkAreaValue, string>> = {
   FINANCE: FINANCE_SPACE_KEY,
   PEOPLE: PEOPLE_SPACE_KEY,
   INTERNAL: AI_OS_SPACE_KEY,
+  GENERAL: GENERAL_SPACE_KEY,
 };
 
 const normKey = (key: string | null | undefined) => (key ?? "").trim().toUpperCase();
@@ -153,6 +160,8 @@ export function workspaceFor(area: WorkAreaValue, ctx: { spaceKey?: string | nul
       return "finance_legal";
     case "PEOPLE":
       return "people";
+    case "GENERAL":
+      return "general";
     default:
       return (ctx.spaceKey ?? "").trim().toUpperCase() === AI_OS_SPACE_KEY ? "ai_os" : "business";
   }
@@ -165,10 +174,12 @@ export const FIN_WORK_TYPE_NAME = "Việc FIN";
 
 /**
  * Không gian suy từ space (đường tạo cũ: áp mẫu quy trình, mobile, API agent, nhập file…). CRM → Clients; HR_FIN → People nếu là việc
- * nhân sự (Nhóm HR, hoặc chưa có nhóm mà loại "Việc HR"), còn lại Finance; space khác / không có space → Nội bộ.
+ * nhân sự (Nhóm HR, hoặc chưa có nhóm mà loại "Việc HR"), còn lại Finance; SIMPLE (mẫu Đơn giản — OGS-355) → General; space khác / không
+ * có space → Nội bộ. Cùng luật với trigger ogs_work_item_area_fill (prisma/sql/2026-12-29-ogs355-2-space-general.sql).
  */
 export function areaOfSpace(input: { spaceType: string | null | undefined; opsGroup?: string | null; typeName?: string | null }): WorkAreaValue {
   if (input.spaceType === "CRM") return "CLIENTS";
+  if (input.spaceType === "SIMPLE") return "GENERAL";
   if (input.spaceType === "HR_FIN") {
     if (input.opsGroup === "HR") return "PEOPLE";
     if (!input.opsGroup && input.typeName === HR_WORK_TYPE_NAME) return "PEOPLE";
@@ -190,9 +201,10 @@ export function areaFieldsOf(input: {
 }
 
 /** Loại space thật của Không gian. */
-export function spaceTypeForArea(area: WorkAreaValue): "CRM" | "HR_FIN" | "SCRUM" {
+export function spaceTypeForArea(area: WorkAreaValue): "CRM" | "HR_FIN" | "SCRUM" | "SIMPLE" {
   if (area === "CLIENTS") return "CRM";
   if (area === "FINANCE" || area === "PEOPLE") return "HR_FIN";
+  if (area === "GENERAL") return "SIMPLE";
   return "SCRUM";
 }
 
@@ -219,6 +231,7 @@ export const TASK_AREA_MSG = {
   noClientsSpace: "Chưa có space Clients nào bạn tạo được việc — nhờ Quản trị thêm bạn vào space",
   noHrFinSpace: "Chưa có space HR & FIN nào bạn tạo được việc — nhờ Quản trị thêm bạn vào space",
   noInternalSpace: "Bạn chưa là thành viên space dự án nào tạo được việc — nhờ Quản trị thêm bạn vào space",
+  noGeneralSpace: "Bạn chưa là thành viên space General — nhờ Quản trị thêm bạn vào space",
   customerNotFound: "Khách hàng không tồn tại hoặc bạn không xem được",
   serviceNotFound: "Dịch vụ không tồn tại hoặc đã ngừng dùng",
   teamNotFound: "Team không tồn tại hoặc đã ngừng dùng",
@@ -234,6 +247,7 @@ export const TASK_AREA_MSG = {
 export function noSpaceMessage(area: WorkAreaValue): string {
   if (area === "CLIENTS") return TASK_AREA_MSG.noClientsSpace;
   if (area === "INTERNAL") return TASK_AREA_MSG.noInternalSpace;
+  if (area === "GENERAL") return TASK_AREA_MSG.noGeneralSpace;
   return TASK_AREA_MSG.noHrFinSpace;
 }
 

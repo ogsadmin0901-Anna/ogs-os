@@ -22,7 +22,7 @@ import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-ser
 import { loadDeletedWorkItemNotice } from "@/lib/trash/trash-server";
 import { DeletedNoticeView } from "@/components/trash/deleted-notice";
 import { FINANCE_TASKS_HREF, spaceFrameOf } from "@/lib/spaces/space-frame-model";
-import { routeGateAllows } from "@/lib/rbac/forbidden";
+import { canOpenFinanceTasks } from "@/lib/finance/finance-access";
 
 /**
  * OGS-235: nhóm Tài chính mở việc Finance mình tạo ở space HR & FIN mình không là thành viên (layout đã chỉ mở đúng trang này) — không đọc
@@ -91,7 +91,7 @@ export default async function WorkItemDetailPage({ params }: { params: Promise<{
   // OGS-381: việc của space FIN nằm trong khung Báo cáo & Tài chính → link về tab Công việc của Báo cáo & Tài chính; người không vào được
   // Báo cáo & Tài chính (vd Staff được giao việc FIN) → về Công việc của mình. Không đổi quyền xem việc.
   const finance = spaceFrameOf(space) === "finance";
-  const financeBack = finance && !creatorOnly && (await routeGateAllows(session.user.id, FINANCE_TASKS_HREF));
+  const financeBack = finance && !creatorOnly && (await canOpenFinanceTasks(session.user.id));
   const crumbLabel = finance
     ? tNav(financeBack ? "label.finance" : "label.my-work")
     : isClientsSpace(space) ? tNav("label.crm") : (space?.name ?? t("space"));

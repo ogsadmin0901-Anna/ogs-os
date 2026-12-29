@@ -11,6 +11,7 @@ import { staffCanSeeWork } from "@/lib/work-kind/work-kind-model";
 import { cached, invalidateCache } from "@/lib/cache";
 import { nextSprintFor } from "@/lib/sprint-carryover";
 import { ActionError } from "@/lib/action-error";
+import { isSimpleSpaceType } from "@/lib/space-types";
 import { parseInput } from "@/lib/validations/goal";
 import { DATE_ONLY_ERROR, dateOnlyPatch, isDateOrderValid, parseDateOnly } from "@/lib/date-only";
 import { vnDateFromYMD } from "@/lib/vn-time";
@@ -243,10 +244,19 @@ function sprintsChanged(spaceId: string) {
   revalidatePath(`/spaces/${spaceId}/sprints`);
 }
 
+/** OGS-355: space mẫu Đơn giản (SIMPLE — vd General) không có sprint. */
+const SIMPLE_NO_SPRINT = "Space mẫu Đơn giản không có sprint";
+
+async function assertSprintSpace(spaceId: string): Promise<void> {
+  const space = await db.space.findUnique({ where: { id: spaceId }, select: { type: true } });
+  if (isSimpleSpaceType(space?.type)) throw new ActionError(SIMPLE_NO_SPRINT);
+}
+
 export async function createSprint(data: { name: string; goal?: string; startDate?: string; endDate?: string; spaceId: string }) {
   const session = await requireAuth();
   const input = parseInput(createSprintSchema, data);
   const spaceId = await assertSpaceAccess(session, input.spaceId, "sprint.manage");
+  await assertSprintSpace(spaceId);
   if (!isDateOrderValid(input.startDate, input.endDate)) throw new ActionError(DATE_ORDER_ERROR);
 
   const sprint = await db.sprint.create({
@@ -268,6 +278,7 @@ export async function bulkCreateSprints(data: { spaceId: string; sprints: { name
   const session = await requireAuth();
   const input = parseInput(bulkCreateSprintsSchema, data);
   const spaceId = await assertSpaceAccess(session, input.spaceId, "sprint.manage");
+  await assertSprintSpace(spaceId);
   const badOrder = input.sprints.find((s) => !isDateOrderValid(s.startDate, s.endDate));
   if (badOrder) throw new ActionError(`${DATE_ORDER_ERROR} (sprint "${badOrder.name}")`);
 

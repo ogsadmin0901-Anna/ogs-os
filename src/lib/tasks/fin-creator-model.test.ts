@@ -126,6 +126,6 @@ test("OGS-235: Thành viên space HR & FIN mặc định tạo được việc v
 });
 
 test("OGS-235: vai Tài chính (fin) không có Không gian People; Tài chính & Nhân sự (finppl) có", () => {
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL"]);
-  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_fin"] }), ["CLIENTS", "FINANCE", "INTERNAL", "GENERAL"]);
+  assert.deepEqual(allowedAreas({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["CLIENTS", "FINANCE", "PEOPLE", "INTERNAL", "GENERAL"]);
 });

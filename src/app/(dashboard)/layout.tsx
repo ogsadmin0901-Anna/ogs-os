@@ -33,6 +33,7 @@ import { ADMIN_ONLY_PERM, CEO_RADAR_VIEWER_PERM, GOALS_VIEWER_PERM, PRODUCTS_VIE
 import { getTranslations } from "next-intl/server";
 import { frameSpacesOf, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { FINANCE_SPACE_KEY, isFinanceSpaceKey } from "@/lib/spaces/space-frame-model";
+import { canOpenFinanceTasks } from "@/lib/finance/finance-access";
 import { ensureCompanyHubSeeded } from "@/lib/company-hub/hub-access";
 import { loadShellNav } from "@/lib/app-shell/shell-nav-server";
 import { enforceRouteGate } from "@/lib/rbac/forbidden";
@@ -110,6 +111,11 @@ export default async function DashboardLayout({
         .findFirst({ where: { key: { equals: FINANCE_SPACE_KEY, mode: "insensitive" } }, select: { id: true, name: true, type: true, key: true } })
         .catch(() => null);
   const frameSpaces = frameSpacesOf(spaces, financeSpace);
+  // OGS-381: breadcrumb chi tiết việc FIN chỉ link tới Báo cáo & Tài chính khi người xem mở được (Staff được giao việc FIN → chữ, không link
+  // — tránh trang 403). Chỉ hỏi khi khung có space FIN.
+  const canOpenFinance = frameSpaces.some((s) => isFinanceSpaceKey(s.key))
+    ? await canOpenFinanceTasks(dbUser.id).catch(() => false)
+    : false;
 
   // Menu trái / thanh dưới / tab Home dựng ở máy chủ, dùng chung với GET /me (OGS-166): có vai trò V6.3 → menu theo vai trò (Mockup
   // V6.3); không có → menu cũ 01–09 như trước (app-nav-model.ts).
@@ -194,7 +200,7 @@ export default async function DashboardLayout({
           <div className="relative flex min-h-0 flex-1">
             <main id="app-main" className="relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain">
               <PullToRefresh />
-              <MainContent spaces={frameSpaces}>{children}</MainContent>
+              <MainContent spaces={frameSpaces} canOpenFinance={canOpenFinance}>{children}</MainContent>
             </main>
             <div id={DETAIL_SLOT_ID} className="no-print hidden lg:contents" />
           </div>

@@ -288,7 +288,8 @@ function useGoalRenameSync(): void {
 // ── Dựng crumb từ pathname ─────────────────────────────────────────────────────────────────────────────────
 // Space: Spaces › <tên space> › <trang con…>. Ngoài space: <Trang> › <trang con…>.
 // OGS-381: space FIN (`finance` = true) nằm trong khung Báo cáo & Tài chính: Báo cáo & Tài chính › Công việc › TASK-xxxx (› trang con).
-function buildCrumbs(t: Translate, pathname: string, finance = false): Crumb[] {
+// Người xem không mở được Báo cáo & Tài chính (`financeLinks` = false — vd Staff được giao việc FIN) → 2 cấp đó là chữ, không link (trang 403).
+function buildCrumbs(t: Translate, pathname: string, finance = false, financeLinks = true): Crumb[] {
   const segments = pathname.split("/").filter(Boolean);
   // /spaces/new là trang tạo space, không phải space id.
   const spaceId = segments[0] === "spaces" && segments[1] && !hasRouteLabel(segments[1]) ? segments[1] : null;
@@ -296,8 +297,8 @@ function buildCrumbs(t: Translate, pathname: string, finance = false): Crumb[] {
   const base = `/spaces/${spaceId}`;
   if (finance && segments[2] !== "settings") {
     return [
-      { path: "/finance", href: "/finance", text: t("baoCaoTaiChinh") },
-      { path: "__finance:tasks", href: FINANCE_TASKS_HREF, text: t("congViecTaiChinh") },
+      { path: "/finance", href: financeLinks ? "/finance" : null, text: t("baoCaoTaiChinh") },
+      { path: "__finance:tasks", href: financeLinks ? FINANCE_TASKS_HREF : null, text: t("congViecTaiChinh") },
       // Cấp "work-items" không có trang riêng — bỏ (tab Công việc ở trên đã là danh sách việc).
       ...scopeCrumbs(t, segments.slice(2), base, SPACE_SCOPE, spaceId).filter((c) => c.path !== `${base}/work-items`),
     ];
@@ -425,7 +426,7 @@ function trailCrumbs(
   return withRememberedLists(t, base, current, url);
 }
 
-export function Breadcrumb({ spaces = [] }: { spaces?: readonly ShellSpace[] }) {
+export function Breadcrumb({ spaces = [], canOpenFinance = false }: { spaces?: readonly ShellSpace[]; canOpenFinance?: boolean }) {
   const t = useTranslations("components.breadcrumb");
   const pathname = usePathname();
   // OGS-381: trang của space FIN (theo mã — space-frame-model.ts) dùng khung Báo cáo & Tài chính.
@@ -448,8 +449,8 @@ export function Breadcrumb({ spaces = [] }: { spaces?: readonly ShellSpace[] }) 
   const base = useMemo(() => {
     if (crumbsHidden) return [];
     if (pathname === CEO_PATH) return ceoCrumbs(t, tCeoOps, bizLocale, search);
-    return buildCrumbs(t, pathname, finance);
-  }, [crumbsHidden, pathname, t, tCeoOps, bizLocale, search, finance]);
+    return buildCrumbs(t, pathname, finance, canOpenFinance);
+  }, [crumbsHidden, pathname, t, tCeoOps, bizLocale, search, finance, canOpenFinance]);
 
   const from = parseFromParam(searchParams?.get("from"));
   const target = from ? fromContextTarget(pathname) : null;

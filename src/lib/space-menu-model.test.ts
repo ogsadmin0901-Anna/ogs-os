@@ -205,3 +205,13 @@ test("OGS-381: thanh tab theo khung — FIN không có tab, space CRM khác Clie
   // Cấu hình Menu đã lưu của FIN (mục CRM) không làm hiện lại tab nào.
   assert.deepEqual(applySpaceMenuConfig(spaceFrameMenu({ type: "CRM", key: "FIN" }, false), { order: ["customers", "board"], hidden: [] }), []);
 });
+
+test("OGS-355: space mẫu Đơn giản (SIMPLE) chỉ có Bảng + Danh sách — không Sprint, Dự án, Lộ trình, Khách hàng, Phễu, Phê duyệt", () => {
+  const codes = baseSpaceMenu("SIMPLE", false).map((t) => t.code);
+  assert.deepEqual(codes, ["board", "backlog"]);
+  for (const c of ["sprints", "projects", "roadmap", "timeline", "customers", "pipeline", "approvals", "sheets", "dashboard"] as const) {
+    assert.ok(!codes.includes(c), c);
+  }
+  // Ẩn / hiện theo Cài đặt → Menu vẫn áp; mã lạ của loại khác bị bỏ qua.
+  assert.deepEqual(applySpaceMenuConfig(baseSpaceMenu("SIMPLE", false), { order: [], hidden: ["board", "pipeline"] }).map((t) => t.code), ["backlog"]);
+});

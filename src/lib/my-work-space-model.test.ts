@@ -73,16 +73,16 @@ test("Bảng màu khách không có màu nội bộ / đỏ Quá hạn", () => {
 test("AC1 + OGS-243: đúng 4 Không gian Khách hàng · Tài chính · Nhân sự · OS theo bảng quyền (không còn dòng từng khách / Kinh doanh)", () => {
   const keys = (rows: ReturnType<typeof spaceRowsFor>) => rows.map((r) => r.key);
   const ceo = spaceAudienceOf({ kind: "all" });
-  assert.deepEqual(keys(spaceRowsFor(ceo)), ["client", "finance_legal", "people", "ai_os"]);
+  assert.deepEqual(keys(spaceRowsFor(ceo)), ["client", "finance_legal", "people", "ai_os", "general"]);
   const commercial = spaceAudienceOf({ kind: "limited", groups: ["manager"] });
-  assert.deepEqual(keys(spaceRowsFor(commercial)), ["client", "ai_os"]);
+  assert.deepEqual(keys(spaceRowsFor(commercial)), ["client", "ai_os", "general"]);
   const finance = spaceAudienceOf({ kind: "limited", groups: ["finance"] });
-  assert.deepEqual(keys(spaceRowsFor(finance)), ["client", "finance_legal", "ai_os"]);
+  assert.deepEqual(keys(spaceRowsFor(finance)), ["client", "finance_legal", "ai_os", "general"]);
   const people = spaceAudienceOf({ kind: "limited", groups: ["people"] });
-  assert.deepEqual(keys(spaceRowsFor(people)), ["people", "ai_os"], "People không thấy dòng Khách hàng");
+  assert.deepEqual(keys(spaceRowsFor(people)), ["people", "ai_os", "general"], "People không thấy dòng Khách hàng");
   // Nhiều vai trò → hợp.
   const both = spaceAudienceOf({ kind: "limited", groups: ["finance", "people"] });
-  assert.deepEqual(keys(spaceRowsFor(both)), ["client", "finance_legal", "people", "ai_os"]);
+  assert.deepEqual(keys(spaceRowsFor(both)), ["client", "finance_legal", "people", "ai_os", "general"]);
   assert.ok(spaceRowsFor(ceo).every((r) => r.customer === null && r.key !== "business"));
 });
 
@@ -219,4 +219,24 @@ test("Nút + của nhóm: điền sẵn Không gian của form Tạo việc (+ k
   assert.deepEqual(createPrefillOf({ workspace: "people", customer: null }), { area: "PEOPLE" });
   assert.deepEqual(createPrefillOf({ workspace: "ai_os", customer: null }), { area: "INTERNAL" });
   assert.deepEqual(createPrefillOf({ workspace: "business", customer: null }), { area: "INTERNAL" });
+});
+
+test("OGS-355: việc General có khoá Không gian riêng \"general\" (không gộp vào OS), màu riêng, nút + điền sẵn General", () => {
+  assert.equal(spaceKeyOf({ workspace: "general", area: "GENERAL", customer: null, space: { key: "GEN" } }), "general");
+  // Dữ liệu thiếu workspace → xét area.
+  assert.equal(spaceKeyOf({ workspace: null, area: "GENERAL", customer: null }), "general");
+  assert.ok(isPlanSpaceKey("general"));
+  assert.ok(spaceKeyMatches("general", "general"));
+  assert.ok(!spaceKeyMatches("general", "ai_os"));
+  assert.ok(!spaceKeyMatches("ai_os", "general"));
+  const color = spaceColor("general");
+  for (const k of ["business", "ai_os", "finance_legal", "people", "client"]) assert.notEqual(color, spaceColor(k), k);
+  assert.ok(!CLIENT_PALETTE.includes(color));
+  assert.deepEqual(createPrefillOf({ workspace: "general", customer: null }), { area: "GENERAL" });
+  // Chế độ Ngày: nhóm General sau OS.
+  const rows = spaceRowsFor(spaceAudienceOf({ kind: "all" }));
+  const e = (workspace: string, title: string) => ({ workspace, area: workspace === "general" ? "GENERAL" : "INTERNAL", customer: null, status: "TODO" as const, deadline: null, priority: "MEDIUM" as const, title });
+  const groups = groupBySpace([e("general", "G"), e("ai_os", "O")], rows, null);
+  assert.deepEqual(groups.map((g) => g.key), ["ai_os", "general"]);
+  assert.deepEqual(groupBySpace([e("general", "G"), e("ai_os", "O")], rows, "general").map((g) => g.key), ["general"]);
 });

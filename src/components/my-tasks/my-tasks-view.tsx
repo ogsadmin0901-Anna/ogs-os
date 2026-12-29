@@ -51,6 +51,8 @@ import { addMonths, monthStart } from "@/lib/calendar-month";
 import { PeriodToggle, PlanStepper, PriorityToggles, WaitingToggle, WORKSPACE_LABEL, workspaceOptions } from "./my-work-plan";
 import { GoogleGridNote, SelectedDayAgenda, WorkCalendar } from "./work-v3-calendar";
 import { useGoogleMonths } from "./use-google-months";
+import { useMeetingMonths } from "@/components/meetings/use-meeting-months";
+import { MeetingDetailDialog } from "@/components/meetings/meeting-detail-dialog";
 import { useGoogleConnect } from "@/components/calendar/use-google-connect";
 import { combineGoogleMonths, googleByDay, googleMarkedDays, monthSpan, monthsToLoad, type GoogleDayEvent } from "@/lib/my-work-google-model";
 import { MiniMonthCalendar, useSpaceLabel } from "./my-work-spaces";
@@ -756,6 +758,9 @@ export function MyTasksView({
     errorText: tCal("loiGoogle"),
   });
   const googleAll = useMemo(() => combineGoogleMonths(googleMonths, google.states), [googleMonths, google.states]);
+  // OGS-371: cuộc họp Ogs OS của người xem — cùng các tháng với họp Google; chỉ ở lịch / khối Lịch ngày đã chọn, không vào số việc.
+  const meetings = useMeetingMonths(googleMonths, { enabled: section === "tasks" && (!isMobile || mode === "calendar"), refreshKey: data.loadedAt });
+  const [openedMeeting, setOpenedMeeting] = useState<string | null>(null);
   const googleDays = useMemo(
     () => (googleMonths.length > 0 ? googleByDay(googleAll.events, { start: googleMonths[0], end: monthSpan(googleMonths[googleMonths.length - 1]).end }) : new Map<Ymd, GoogleDayEvent[]>()),
     [googleAll.events, googleMonths],
@@ -766,8 +771,11 @@ export function MyTasksView({
   const markedAll = useMemo(() => {
     const out = new Set(marked);
     for (const day of googleMarkedDays(googleDays, monthSpan(calMonth))) out.add(day);
+    // OGS-371: ngày có cuộc họp cũng có chấm.
+    const span = monthSpan(calMonth);
+    for (const day of meetings.byDay.keys()) if (day >= span.start && day <= span.end) out.add(day);
     return out;
-  }, [marked, googleDays, calMonth]);
+  }, [marked, googleDays, calMonth, meetings.byDay]);
   const tGoogle = useTranslations("components.calendar.w14.view");
   const googleConnect = useGoogleConnect({
     failText: tGoogle("chuaKetNoiDuoc"),
@@ -1023,6 +1031,8 @@ export function MyTasksView({
         now={now}
         tasks={byDay}
         google={googleDays}
+        meetings={meetings.byDay}
+        onOpenMeeting={setOpenedMeeting}
         note={<GoogleGridNote view={googleGridView} onRetry={google.retry} />}
         onOpen={openEntry}
         onCreate={openCreateOn}
@@ -1284,6 +1294,8 @@ export function MyTasksView({
                 day={agendaDay}
                 view={googleAgendaView}
                 events={googleDays.get(agendaDay) ?? []}
+                meetings={meetings.byDay.get(agendaDay) ?? []}
+                onOpenMeeting={setOpenedMeeting}
                 connecting={googleConnect.connecting}
                 onConnect={googleConnect.connect}
                 onRetry={google.retry}
@@ -1327,6 +1339,9 @@ export function MyTasksView({
         onCancel={cancelBlocked}
         onConfirm={confirmBlocked}
       />
+      {openedMeeting && (
+        <MeetingDetailDialog key={openedMeeting} meetingId={openedMeeting} onClose={() => setOpenedMeeting(null)} onChanged={meetings.reload} />
+      )}
       {isMobile && opened ? (
         <MyTaskMobileDetail key={`${opened.kind}-${opened.id}`} entry={opened} today={today} onClose={closeDrawer} onChanged={onChanged} onDueChanged={onDueChanged} complete={completeHandlers} />
       ) : (
