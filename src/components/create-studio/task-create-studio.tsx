@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
@@ -22,10 +22,13 @@ import {
   type StudioMode,
 } from "@/components/create-studio/studio-drawer";
 import {
+  createTaskBatchFromStudio,
   createTaskFromStudio,
   getStudioCustomerLink,
   getTaskStudioSetup,
+  listStudioTeams,
   type StudioCustomerLink,
+  type StudioTeam,
   type TaskStudioCreated,
   type TaskStudioSetup,
 } from "@/actions/task-studio";
@@ -62,21 +65,26 @@ import {
   studioAreaChips,
   studioErrors,
   studioHasCustomerContext,
-  studioPayload,
   studioQuickDay,
   studioServerErrorField,
+  studioSubmission,
+  studioTaskCount,
   withStudioArea,
+  withStudioAssignMode,
   withStudioCustomer,
   withStudioPic,
   withStudioPrivate,
   withStudioRecipients,
   withStudioStartDate,
+  withStudioTeam,
+  withoutStudioRecipient,
   type StudioArea,
   type StudioErrorCode,
   type StudioField as FieldKey,
   type TaskStudioContext,
   type TaskStudioDraft,
 } from "@/lib/tasks/task-studio-model";
+import { BULK_ASSIGN_MAX } from "@/lib/tasks/task-batch-model";
 import { cn } from "@/lib/utils";
 
 // OGS-369 — form "Tạo việc" dùng chung mọi nơi (Create Studio V3 · US3) trên drawer chung OGS-367. Mọi nơi mở (My Work, "+ Tạo nhanh", Client
@@ -84,6 +92,9 @@ import { cn } from "@/lib/utils";
 //  - Tạo nhanh = khối "Thông tin công việc"; Đầy đủ = thêm 3 khối thu gọn (Phối hợp & phê duyệt · Lặp lại & nhắc việc · Đang chờ).
 //  - Cờ createStudio.task tắt (CREATE_STUDIO_TASK=0) → `legacy()` (form cũ của nơi mở). Chip General sau cờ riêng CREATE_STUDIO_TASK_OTHERS (OGS-355).
 //  - Lưu: 1 khoá chống trùng / lần mở (bấm Lưu 2 lần / mạng chập chờn → 1 việc); Tạo & tạo tiếp → khoá mới. Lỗi máy chủ thuộc ô → dưới ô.
+//  - OGS-370 (US4): Giao việc = Việc chung (1 TASK, PIC chính bắt buộc, người nhận còn lại phối hợp) hoặc Giao đồng loạt (N TASK cùng 1 đợt,
+//    mỗi người nhận là PIC việc của mình — ẩn ô PIC + Người phối hợp, "Sẽ tạo N task riêng" trên nút Xác nhận, tối đa 50 người). Bộ chọn
+//    người: tìm, checkbox, Chọn tất cả, Chọn cả team (phòng ban HR), "Đã chọn N người" + chip bỏ từng người.
 // Luật thuần: src/lib/tasks/task-studio-model.ts; lưu: src/actions/task-studio.ts.
 
 export interface TaskCreateStudioProps {
@@ -185,6 +196,8 @@ function stripEmpty(ctx: TaskStudioContext): TaskStudioContext {
 }
 
 type People = { spaceId: string; status: "loading" | "ready" | "error"; assignees: QuickCreateMember[]; members: QuickCreateMember[] };
+/** OGS-370: phòng ban (Chọn cả team) của nơi lưu — lỗi nạp thì không có nút, không chặn form. */
+type Teams = { spaceId: string; list: StudioTeam[] };
 type Customers = { spaceId: string; status: "loading" | "ready" | "error"; list: QuickCreateCustomerOption[] };
 /** OGS-369 v3: khách của ngữ cảnh + nhãn — ô Client / Brand tuỳ chọn khi Không gian khác Khách hàng. */
 type Link = { customerId: string; status: "loading" | "ready" | "error"; data: StudioCustomerLink | null };
@@ -228,6 +241,7 @@ function TaskStudioForm({
   const [targets, setTargets] = useState<Targets | null>(null);
   const [link, setLink] = useState<Link | null>(null);
   const [peopleQuery, setPeopleQuery] = useState("");
+  const [teams, setTeams] = useState<Teams | null>(null);
   const keyRef = useRef(newTaskStudioKey());
   const savingRef = useRef(false);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -270,6 +284,18 @@ function TaskStudioForm({
       alive = false;
     };
   }, [spaceId, viewerId]);
+
+  // OGS-370: phòng ban của nơi lưu cho nút "Chọn cả team" (chỉ người giao được ở nơi lưu).
+  useEffect(() => {
+    if (!spaceId) return;
+    let alive = true;
+    listStudioTeams(spaceId)
+      .then((list) => alive && setTeams({ spaceId, list }))
+      .catch(() => alive && setTeams({ spaceId, list: [] }));
+    return () => {
+      alive = false;
+    };
+  }, [spaceId]);
 
   // Khách của space Clients.
   useEffect(() => {
@@ -369,6 +395,7 @@ function TaskStudioForm({
       recipientIds: draft.recipientIds,
       picId: draft.picId,
       isPrivate: draft.isPrivate,
+      assignMode: draft.assignMode,
     };
     initial.current = next;
     setDraft(next);
@@ -393,21 +420,32 @@ function TaskStudioForm({
     savingRef.current = true;
     setSaving(true);
     try {
-      const payload = studioPayload(draft, {
+      const submission = studioSubmission(draft, {
         idempotencyKey: keyRef.current,
         sourceOfGrowth: sourceOfGrowth ? GROWTH_SOURCE_LABEL[sourceOfGrowth] : null,
         mode,
         context,
       });
-      const created = await createTaskFromStudio(payload);
-      if (notify) {
-        const message = created.reused ? t("daCo", { code: created.code }) : next ? t("daTaoTiep", { code: created.code }) : t("daTao", { code: created.code });
+      let created: TaskStudioCreated;
+      let message: string;
+      if (submission.kind === "bulk") {
+        // OGS-370: Giao đồng loạt — N task cùng 1 đợt; báo "Đã tạo N task".
+        const batch = await createTaskBatchFromStudio(submission.payload);
+        created = batch.tasks[0];
+        const n = batch.tasks.length;
+        message = batch.reused ? t("dotDaCo", { n }) : next ? t("daTaoNTiep", { n }) : t("daTaoN", { n });
+      } else {
+        created = await createTaskFromStudio(submission.payload);
+        message = created.reused ? t("daCo", { code: created.code }) : next ? t("daTaoTiep", { code: created.code }) : t("daTao", { code: created.code });
+      }
+      if (notify && created) {
+        const first = created;
         toast.success(message, {
           duration: 10_000,
-          action: { label: t("moViec"), onClick: () => router.push(workItemHref(created.spaceId, created.id)) },
+          action: { label: t("moViec"), onClick: () => router.push(workItemHref(first.spaceId, first.id)) },
         });
       }
-      onCreated?.(created);
+      if (created) onCreated?.(created);
       router.refresh();
       if (next) resetForNext();
       else onClose();
@@ -443,6 +481,11 @@ function TaskStudioForm({
     const q = normalizeSearch(peopleQuery);
     return q ? assigneeList.filter((p) => normalizeSearch(p.name).includes(q)) : assigneeList;
   }, [assigneeList, peopleQuery]);
+  const teamsReady = teams?.spaceId === spaceId ? teams.list : [];
+  const assignableIds = useMemo(() => new Set(assigneeList.map((p) => p.id)), [assigneeList]);
+  const teamOptions = teamsReady.map((tm) => ({ value: tm.id, label: t("teamSoNguoi", { name: tm.name, n: tm.userIds.filter((u) => assignableIds.has(u)).length }) }));
+  const bulk = draft.assignMode === "bulk" && !draft.isPrivate;
+  const taskCount = studioTaskCount(draft);
   const picOptions = draft.recipientIds.map((id) => ({ value: id, label: personLabel({ id, name: nameOf(id) }), leading: <OptionAvatar name={nameOf(id)} /> }));
   const memberOptions = personOptions(memberList);
   const lockPeople = draft.isPrivate || saving;
@@ -461,6 +504,8 @@ function TaskStudioForm({
       error={formError}
       onSubmit={(next) => void submit(next)}
       onClose={onClose}
+      submitLabel={bulk ? t("xacNhan") : undefined}
+      footerNote={bulk && taskCount > 0 ? t("seTaoNTask", { n: taskCount }) : undefined}
     >
       <StudioSection title={t("khoiThongTin")}>
         <div className={STUDIO_GRID}>
@@ -638,16 +683,31 @@ function TaskStudioForm({
         )}
 
         <div className={cn(STUDIO_GRID, "mt-3.5")}>
-          <StudioField full label={t("giaoViec")} required hint={t("giaoViecGoiY")}>
+          <StudioField full label={t("giaoViec")} required hint={bulk ? t("giaoDongLoatGoiY", { max: BULK_ASSIGN_MAX }) : t("giaoViecGoiY")}>
             {(id, describedBy) => (
-              <div id={id} role="radiogroup" aria-describedby={describedBy} className="flex flex-wrap gap-2">
-                <button type="button" role="radio" aria-checked className={cn(CHIP, CHIP_ON)} disabled={saving}>
+              <div id={id} role="radiogroup" aria-describedby={describedBy} className="flex flex-wrap gap-2" data-task-studio-assign-mode={draft.assignMode}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!bulk}
+                  className={cn(CHIP, !bulk && CHIP_ON)}
+                  disabled={saving}
+                  onClick={() => update((d) => withStudioAssignMode(d, "single"), ["recipients", "pic", "reviewer"])}
+                  data-task-studio-single
+                >
                   {t("viecChung")}
                 </button>
-                {/* US4 (OGS-370) chưa làm; Riêng tư cũng tắt Giao đồng loạt. */}
-                <button type="button" role="radio" aria-checked={false} disabled={!BULK_ASSIGN_READY || draft.isPrivate || saving} className={CHIP} data-task-studio-bulk>
+                {/* OGS-370: Riêng tư khoá Giao đồng loạt (chỉ "Tôi"). */}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={bulk}
+                  disabled={!BULK_ASSIGN_READY || draft.isPrivate || saving}
+                  className={cn(CHIP, bulk && CHIP_ON)}
+                  onClick={() => update((d) => withStudioAssignMode(d, "bulk"), ["recipients", "pic", "reviewer"])}
+                  data-task-studio-bulk
+                >
                   {t("giaoDongLoat")}
-                  <span className="rounded-full bg-os-page px-2 py-0.5 text-[11px] font-semibold text-os-muted">{t("sapCo")}</span>
                 </button>
               </div>
             )}
@@ -674,25 +734,65 @@ function TaskStudioForm({
                   </label>
                 ) : (
                   <>
-                    <div className="flex items-center gap-2 border-b border-os-line p-2">
-                      {assigneeList.length > 8 && (
-                        <input
-                          type="search"
-                          value={peopleQuery}
-                          onChange={(e) => setPeopleQuery(e.target.value)}
-                          placeholder={t("timNguoi")}
-                          aria-label={t("timNguoi")}
-                          className={cn(STUDIO_INPUT, "min-h-9 flex-1 py-1.5")}
-                        />
+                    <div className="flex flex-wrap items-center gap-2 border-b border-os-line p-2">
+                      <input
+                        type="search"
+                        value={peopleQuery}
+                        onChange={(e) => setPeopleQuery(e.target.value)}
+                        placeholder={t("timNguoi")}
+                        aria-label={t("timNguoi")}
+                        className={cn(STUDIO_INPUT, "min-h-9 min-w-[160px] flex-1 py-1.5")}
+                        data-task-studio-people-search
+                      />
+                      {teamOptions.length > 0 && (
+                        <div className="w-[190px] max-[640px]:w-full" data-task-studio-team>
+                          <CustomSelect
+                            value=""
+                            onChange={(teamId) => {
+                              const team = teamsReady.find((tm) => tm.id === teamId);
+                              if (team) update((d) => withStudioTeam(d, team.userIds, assignableIds), ["recipients", "pic"]);
+                            }}
+                            options={teamOptions}
+                            placeholder={t("chonCaTeam")}
+                            aria-label={t("chonCaTeam")}
+                            emptyText={t("khongCoTeam")}
+                            disabled={lockPeople}
+                            size="sm"
+                          />
+                        </div>
                       )}
                       <button
                         type="button"
                         disabled={lockPeople || recipientPeople.length === 0}
                         onClick={() => update((d) => withStudioRecipients(d, [...d.recipientIds, ...recipientPeople.map((p) => p.id)]), ["recipients", "pic"])}
-                        className={cn(CHIP, "ml-auto min-h-9")}
+                        className={cn(CHIP, "min-h-9")}
                       >
                         {t("chonTatCa")}
                       </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 border-b border-os-line px-2 py-2" data-task-studio-picked>
+                      <span className="mr-1 text-[13px] font-semibold text-os-ink" data-task-studio-picked-count={draft.recipientIds.length}>
+                        {t("daChonNguoi", { n: draft.recipientIds.length })}
+                      </span>
+                      {draft.recipientIds.map((pid) => {
+                        const name = nameOf(pid);
+                        return (
+                          <span key={pid} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-os-accent bg-os-accent-soft py-0.5 pl-1.5 pr-1 text-[12px] font-semibold text-os-accent-ink">
+                            <OptionAvatar name={name} />
+                            {personLabel({ id: pid, name })}
+                            {!bulk && pid === draft.picId && <span className="rounded-full bg-os-surface px-1.5 text-[10px] uppercase text-os-accent">{t("picNhan")}</span>}
+                            <button
+                              type="button"
+                              disabled={lockPeople}
+                              onClick={() => update((d) => withoutStudioRecipient(d, pid), ["recipients", "pic"])}
+                              aria-label={t("boNguoi", { name: personLabel({ id: pid, name }) })}
+                              className="inline-flex size-6 items-center justify-center rounded-full hover:bg-os-surface disabled:opacity-50"
+                            >
+                              <X size={12} aria-hidden />
+                            </button>
+                          </span>
+                        );
+                      })}
                     </div>
                     <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto p-2">
                       {recipientPeople.length === 0 && <p className="px-1 py-1 text-[13px] text-os-muted">{t("khongCoAi")}</p>}
@@ -719,20 +819,23 @@ function TaskStudioForm({
             )}
           </StudioField>
 
-          <StudioField label={t("pic")} required error={err("pic")}>
-            {(id) => (
-              <div ref={ref("pic")}>
-                <CustomSelect
-                  id={id}
-                  value={draft.picId}
-                  onChange={(v) => update((d) => withStudioPic(d, v), ["pic", "recipients"])}
-                  options={picOptions}
-                  placeholder={t("chonPic")}
-                  disabled={lockPeople || !peopleReady}
-                />
-              </div>
-            )}
-          </StudioField>
+          {/* OGS-370: Giao đồng loạt — mỗi người nhận là PIC việc của mình → ẩn ô PIC chính. */}
+          {!bulk && (
+            <StudioField label={t("pic")} required error={err("pic")}>
+              {(id) => (
+                <div ref={ref("pic")}>
+                  <CustomSelect
+                    id={id}
+                    value={draft.picId}
+                    onChange={(v) => update((d) => withStudioPic(d, v), ["pic", "recipients"])}
+                    options={picOptions}
+                    placeholder={t("chonPic")}
+                    disabled={lockPeople || !peopleReady}
+                  />
+                </div>
+              )}
+            </StudioField>
+          )}
           <StudioField label={t("uuTien")}>
             {(id) => (
               <CustomSelect
@@ -863,18 +966,21 @@ function TaskStudioForm({
       {mode === "full" && (
         <>
           <StudioDetails title={t("khoiPhoiHop")} open={openSections.collab} onToggle={(o) => setOpenSections((s) => ({ ...s, collab: o }))}>
-            <StudioField label={t("nguoiPhoiHop")}>
-              {() => (
-                <PeopleMultiField
-                  label={t("nguoiPhoiHop")}
-                  value={draft.collaboratorIds}
-                  members={memberList}
-                  disabled={lockPeople || !peopleReady}
-                  placeholder={t("chuaChon")}
-                  onSave={(ids) => update((d) => ({ ...d, collaboratorIds: ids.filter((x) => x !== d.picId) }))}
-                />
-              )}
-            </StudioField>
+            {/* OGS-370: Giao đồng loạt không có Người phối hợp chung (spec G5). */}
+            {!bulk && (
+              <StudioField label={t("nguoiPhoiHop")}>
+                {() => (
+                  <PeopleMultiField
+                    label={t("nguoiPhoiHop")}
+                    value={draft.collaboratorIds}
+                    members={memberList}
+                    disabled={lockPeople || !peopleReady}
+                    placeholder={t("chuaChon")}
+                    onSave={(ids) => update((d) => ({ ...d, collaboratorIds: ids.filter((x) => x !== d.picId) }))}
+                  />
+                )}
+              </StudioField>
+            )}
             <StudioField label={t("luongDuyet")} hint={draft.isPrivate ? t("riengTuKhongDuyet") : undefined}>
               {(id) => (
                 <CustomSelect
@@ -949,14 +1055,14 @@ function TaskStudioForm({
                 />
               )}
             </StudioField>
-            <StudioField label={t("nhacAi")} hint={draft.isPrivate ? t("riengTuNhacToi") : undefined}>
+            <StudioField label={t("nhacAi")} hint={draft.isPrivate ? t("riengTuNhacToi") : bulk ? t("dongLoatNhacPic") : undefined}>
               {(id) => (
                 <CustomSelect
                   id={id}
-                  value={draft.remindUserId}
+                  value={bulk ? "" : draft.remindUserId}
                   onChange={(v) => update((d) => ({ ...d, remindUserId: v }))}
                   options={[{ value: "", label: t("nhacPic") }, ...memberOptions]}
-                  disabled={saving || !peopleReady || draft.isPrivate}
+                  disabled={saving || !peopleReady || draft.isPrivate || bulk}
                 />
               )}
             </StudioField>

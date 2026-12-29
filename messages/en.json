@@ -15118,7 +15118,6 @@
         "giaoViec": "Assignment",
         "viecChung": "Shared task",
         "giaoDongLoat": "Bulk assign",
-        "sapCo": "Coming soon",
         "giaoViecGoiY": "One TASK, one main PIC; other recipients collaborate.",
         "nguoiNhan": "Recipients · choose several",
         "chonTatCa": "Select all",
@@ -15194,6 +15193,19 @@
         "daCo": "This task was already created: {code}.",
         "moViec": "Open task",
         "khongLuuDuoc": "Not saved yet. Your input is kept — try again.",
+        "giaoDongLoatGoiY": "Each recipient gets a separate task, is its PIC and marks it Done. Up to {max} people.",
+        "chonCaTeam": "Pick whole team",
+        "khongCoTeam": "No matching team",
+        "teamSoNguoi": "{name} ({n})",
+        "daChonNguoi": "{n} selected",
+        "boNguoi": "Remove {name}",
+        "picNhan": "PIC",
+        "dongLoatNhacPic": "Bulk assign: reminds the PIC of each task.",
+        "xacNhan": "Confirm",
+        "seTaoNTask": "{n, plural, =1 {Will create 1 task} other {Will create # separate tasks}}",
+        "daTaoN": "Created {n} tasks.",
+        "daTaoNTiep": "Created {n} tasks. Enter the next one.",
+        "dotDaCo": "This batch was already created: {n} tasks.",
         "loi": {
           "titleRequired": "Enter a task name",
           "areaRequired": "Choose a workspace",
@@ -15209,7 +15221,9 @@
           "reviewerIsPic": "The reviewer cannot be the main PIC",
           "privateNoReviewer": "Private tasks have no reviewer — turn off Private or choose \"OS rules\"",
           "remindAtInvalid": "Invalid reminder time",
-          "waitingTooLong": "Waiting fields are too long — shorten them"
+          "waitingTooLong": "Waiting fields are too long — shorten them",
+          "bulkTooMany": "Bulk assign allows up to 50 people at a time — remove some recipients",
+          "reviewerIsRecipient": "The reviewer can't be one of the recipients"
         }
       }
     },
@@ -15243,6 +15257,15 @@
       "taskAnMoTa": "This task is hidden from every list and report. Its code, history, comments and files are kept.",
       "projectAnMoTa": "This project is hidden. Its epics and tasks still show as usual.",
       "veTrangDaXoa": "Open the Deleted page"
+    },
+    "taskBatch": {
+      "progress": {
+        "dong": "Batch: {done}/{total} done",
+        "khongXemDuoc": "You can't see any task of this batch.",
+        "chuaGiao": "Unassigned",
+        "viecNay": "(this task)",
+        "anBot": "{n} other tasks of this batch are hidden from you."
+      }
     }
   },
   "hooks": {
@@ -18061,6 +18084,10 @@
     "trashKhongCo": "This item is not in Deleted items",
     "trashKhoiPhucChaTruoc": "Restore the parent task first",
     "taskStudioRiengTuChiNguoiTao": "Private tasks can only be assigned to their creator, with no collaborators",
-    "taskStudioRiengTuKhongDuyet": "Private tasks have no reviewer and only remind their creator"
+    "taskStudioRiengTuKhongDuyet": "Private tasks have no reviewer and only remind their creator",
+    "taskBatchToiDa": "Bulk assign allows up to 50 people at a time",
+    "taskBatchChuaChonNguoi": "Pick at least 1 recipient",
+    "taskBatchRiengTu": "Private tasks can't be bulk assigned",
+    "taskBatchBiChan": "No task was created — can't assign to: {list}"
   }
 }
