@@ -76,51 +76,12 @@
   cursor: default;
 }
 
-.ceo-dp .dp-hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  margin-bottom: 22px;
-}
-
 .ceo-dp .dp-eyebrow {
   color: var(--dp-green);
   font-size: 13px;
   font-weight: 750;
   letter-spacing: 1.2px;
   text-transform: uppercase;
-}
-
-.ceo-dp .dp-hero h2 {
-  font-size: clamp(26px, 3vw, 39px);
-  font-weight: 700;
-  letter-spacing: -1.4px;
-  line-height: 1.12;
-  margin: 7px 0;
-}
-
-.ceo-dp .dp-hero p {
-  margin: 6px 0;
-  color: var(--dp-muted);
-  font-size: 15px;
-}
-
-.ceo-dp .dp-period {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.ceo-dp .dp-period select {
-  background: white;
-  border: 1px solid var(--dp-line);
-  border-radius: 9px;
-  padding: 9px 11px;
-  color: var(--dp-ink);
-  font-size: 14px;
 }
 
 .ceo-dp .dp-banner {
@@ -561,15 +522,6 @@
 @media (max-width: 700px) {
   .ceo-dp {
     padding: 15px 12px 25px;
-  }
-  .ceo-dp .dp-hero {
-    display: block;
-  }
-  .ceo-dp .dp-hero h2 {
-    font-size: 29px;
-  }
-  .ceo-dp .dp-period {
-    margin-top: 14px;
   }
   .ceo-dp .dp-banner {
     padding: 17px;

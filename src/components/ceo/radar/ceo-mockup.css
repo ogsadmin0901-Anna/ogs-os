@@ -1,6 +1,7 @@
 /*
  * CSS CHUNG của CEO Command Center theo mockup Anna («Mockup CEO Command Center · 0 CSS chung» — bản Thiên An dán ở OGS-362 / TASK-0458):
- * :root, .wrap, .hero, .eyebrow, .period, .btn, .banner, .signal, .kpis, .kpi, .sub, .card-head, .details.
+ * :root, .wrap, .eyebrow, .btn, .banner, .signal, .kpis, .kpi, .sub, .card-head, .details. OGS-380: bỏ .hero / .period — phần đầu tab là
+ * component chung ceo-tab-hero.tsx (Tailwind, ngoài khung).
  * CHỈ áp trong khung `.ceo-mock`. Tên lớp mockup thêm tiền tố `cp-` (tránh trùng lớp Tailwind), biến màu thêm `--cp-` (tránh đè biến chung
  * của OS như `--muted`) — đúng tên lớp / giá trị Tab 1 (OGS-362, plan-tab1.css) đang dùng, để Tab 1 chỉ cần thêm lớp `ceo-mock` vào khung
  * là dùng chung file này (OGS-363: Tab 2 «CEO Radar» dùng trước; phần riêng Tab 2 ở radar-tab2.css).
@@ -59,38 +60,12 @@
   border-color: #2f6a50;
 }
 
-.ceo-mock .cp-hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  margin-bottom: 22px;
-}
 .ceo-mock .cp-eyebrow {
   color: var(--cp-green);
   font-size: 13px;
   font-weight: 750;
   letter-spacing: 1.2px;
   text-transform: uppercase;
-}
-.ceo-mock .cp-hero .cp-title {
-  font-size: clamp(26px, 3vw, 39px);
-  letter-spacing: -1.4px;
-  line-height: 1.12;
-  margin: 7px 0;
-  font-weight: 700;
-}
-.ceo-mock .cp-hero p {
-  margin: 6px 0;
-  color: var(--cp-muted);
-  font-size: 15px;
-}
-.ceo-mock .cp-period {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  min-width: 0;
 }
 
 .ceo-mock .cp-banner {
@@ -331,10 +306,6 @@
   .ceo-mock {
     padding: 16px 12px 24px;
     border-radius: 14px;
-  }
-  .ceo-mock .cp-hero {
-    flex-direction: column;
-    align-items: flex-start;
   }
   .ceo-mock .cp-banner {
     grid-template-columns: minmax(0, 1fr);

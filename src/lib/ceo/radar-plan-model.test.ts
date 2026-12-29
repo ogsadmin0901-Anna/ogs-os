@@ -362,8 +362,11 @@ test("AC5 / AC6: tab 1 không có ô nhập Actual; tab Radar không còn hiện
 test("OGS-362 AC1: Tab 1 đúng thứ tự đầu trang → banner → 4 thẻ số → Phân tách rõ → 5 khối gập → dòng nguồn → Mô phỏng → Cài đặt Radar", () => {
   const page = read("src/app/(dashboard)/ceo/page.tsx");
   const goals = page.slice(page.indexOf('if (tab === "goals")'));
-  assert.ok(goals.indexOf("<PlanHero") > 0 && goals.indexOf("<PlanHero") < goals.indexOf("<CeoPlanTab"), "đầu trang (chọn kỳ) trước phần số");
-  assert.match(goals.slice(0, goals.indexOf("<PlanHero")), /toolbar=\{false\}/);
+  // OGS-380: đầu trang = phần đầu chung của 7 tab (hero(...) → CeoTabHero), ngoài khung `.ceo-plan`, trước phần số.
+  const heroAt = goals.indexOf('hero("goals", t("title"), t("desc"))');
+  assert.ok(heroAt > 0 && heroAt < goals.indexOf('<div className="ceo-plan">') && heroAt < goals.indexOf("<CeoPlanTab"), "đầu trang (chọn kỳ) trước phần số");
+  assert.doesNotMatch(read("src/components/ceo/radar/plan-ui.tsx"), /PlanHero|CeoPeriodBar/);
+  assert.doesNotMatch(read("src/components/ceo/radar/plan-tab1.css"), /\.cp-hero|\.cp-period/);
   const plan = read("src/components/ceo/radar/plan-screen.tsx");
   const marks = [
     "<PlanBanner",

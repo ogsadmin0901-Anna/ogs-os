@@ -388,15 +388,17 @@ test("OGS-361: giao diện theo mockup — thứ tự khối, tiền đủ chữ
     "<CeoCashClients",
     "<CeoOpsFilter",
     "<CeoOpsView",
-    "<CeoApprovalsBox",
     "<CeoCashTopPay",
   ].map((tag) => tab.indexOf(tag));
   assert.ok(order.every((i) => i > 0), "đủ 7 khối mockup + phần giữ của OS");
+  assert.doesNotMatch(tab, /CeoApprovalsBox|approvals/, "OGS-380: bỏ ô Chờ CEO duyệt");
   assert.deepEqual([...order].sort((a, b) => a - b), order, "đúng thứ tự từ trên xuống");
   const files = ["src/components/ceo/ceo-cash-view.tsx", "src/components/ceo/ceo-cash-charts-panel.tsx", "src/components/ceo/ceo-ops-view.tsx"].map(read);
   for (const src of files) assert.doesNotMatch(src, /moneyCompact|from "recharts"/, "không rút gọn tiền, không dùng biểu đồ recharts");
   const page = read("src/app/(dashboard)/ceo/page.tsx");
-  assert.match(page, /<CeoHeader [^>]*active="cash"[^>]*toolbar=\{false\}[^>]*shell=\{shell\} \/>\s*<CeoCashHero /, "đầu tab có Kỳ báo cáo ngay dưới thanh tab");
+  // OGS-380: phần đầu tab Dòng tiền tách thành phần đầu chung của 7 tab (CeoTabHero) — vẫn ngay dưới thanh tab.
+  assert.match(page, /<CeoHeader [^>]*active="cash"[^>]*shell=\{shell\} \/>\s*\{hero\("cash", th\("tieuDe"\), th\("moTa"\)\)\}/, "đầu tab có Kỳ báo cáo ngay dưới thanh tab");
+  assert.doesNotMatch(read("src/components/ceo/ceo-cash-view.tsx"), /CeoCashHero|CeoPeriodBar/);
   const vi = JSON.parse(read("messages/vi.json")).components.ceo.cash;
   assert.equal(vi.cho.trong, "Không có khoản cần xử lý");
   assert.equal(vi.khach.ghiChu, "Đã thu theo kỳ đã chọn · Còn phải thu, Quá hạn tính tới hôm nay");

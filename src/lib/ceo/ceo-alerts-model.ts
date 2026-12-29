@@ -18,6 +18,7 @@ import { daysOverdue } from "@/lib/finance/finance-formulas";
 import { formatMoney } from "@/lib/locale-format";
 import { monthBounds, monthInstantRange, monthOf, type YearMonth } from "@/lib/ceo/ceo-tasks-model";
 import { allWorkHref, type AllWorkQuery } from "@/lib/all-work/all-work-model";
+import { MY_WORK_APPROVALS_HREF } from "@/lib/my-work-sections-model";
 
 // ---------- Loại / nhóm / mức ----------
 
@@ -272,8 +273,11 @@ export interface CeoAlert {
 /** Người đầu tiên (theo thứ tự trong thẻ) có id. */
 const firstOwner = (owners: readonly (string | null | undefined)[]): string | null => owners.find((o): o is string => !!o) ?? null;
 
-/** Hộp "Chờ CEO duyệt" dùng chung mọi tab (OGS-337) — mở sẵn hộp, ở lại tab Quản trị bằng AI. */
-export const CEO_APPROVALS_LIST_HREF = "/ceo?tab=ai&approvals=open#ceo-approvals";
+/**
+ * Danh sách chờ duyệt của cảnh báo «Chờ duyệt» (nhiều mục). OGS-380: hộp «Chờ CEO duyệt» đã bỏ → mở «Chờ tôi duyệt» (Hộp xử lý của trang
+ * Công việc, lọc Chờ duyệt) — đúng việc của nút «Chờ tôi duyệt».
+ */
+export const CEO_APPROVALS_LIST_HREF = MY_WORK_APPROVALS_HREF;
 /** Thẻ Ngân sách của tab Dòng tiền & Công nợ (danh sách ngân sách của tháng — OGS-190). */
 export const CEO_BUDGETS_LIST_HREF = "/ceo?tab=cash&card=budget";
 /** Mở 1 hóa đơn. */
