@@ -7,6 +7,7 @@ import { WAITING_NAME_MAX, WAITING_WHAT_MAX, waitingInputOf, type WaitingInput }
 import { TASK_AREA_MSG, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { PRIVATE_ASSIGNEE_MSG } from "@/lib/private-work-model";
 import { TASK_APPROVAL_MSG } from "@/lib/task-approval-model";
+import { BULK_ASSIGN_MAX, TASK_BATCH_MSG } from "@/lib/tasks/task-batch-model";
 
 // OGS-369 — form "Tạo việc" dùng chung mọi nơi (Create Studio V3 · US3, mapping OGS-366 6.3 Anna chốt 28/12). Luật THUẦN của form: 5 chip
 // Không gian, tự điền theo nơi mở, đổi Không gian xoá liên kết không còn hợp (v3: giữ khách khi có ngữ cảnh khách), Riêng tư khoá người nhận, mặc định (PIC = tôi, P2, To-do), lỗi từng
@@ -53,11 +54,14 @@ export function initialStudioStatus(status: string | null | undefined): StudioSt
   return (STUDIO_STATUSES as readonly string[]).includes(status ?? "") ? (status as StudioStatus) : "TODO";
 }
 
-/** Kiểu giao: Việc chung (1 TASK, 1 PIC) · Giao đồng loạt (US4 OGS-370 — khoá, "Sắp có"). */
+/**
+ * Kiểu giao: Việc chung (1 TASK, 1 PIC chính, người nhận còn lại phối hợp, Done chung) · Giao đồng loạt (OGS-370 — N TASK cùng 1 đợt,
+ * mỗi người nhận là PIC việc của mình, Done độc lập).
+ */
 export const ASSIGN_MODES = ["single", "bulk"] as const;
 export type AssignMode = (typeof ASSIGN_MODES)[number];
-/** US4 chưa làm → chip Giao đồng loạt khoá. */
-export const BULK_ASSIGN_READY = false;
+/** OGS-370 đã làm → chip Giao đồng loạt mở (Riêng tư vẫn khoá). */
+export const BULK_ASSIGN_READY = true;
 
 /** Luồng duyệt: theo quy tắc OS (không chọn Người duyệt) / Manager → CEO (chọn Người duyệt — duyệt 2 cấp OGS-172). */
 export const APPROVAL_FLOWS = ["os", "managerCeo"] as const;
@@ -330,12 +334,38 @@ export function withStudioPrivate(draft: TaskStudioDraft, on: boolean, viewerId:
   };
 }
 
-/** Đổi Người nhận: PIC phải nằm trong người nhận — PIC bị bỏ thì lấy người nhận đầu tiên. Riêng tư → không đổi. */
+/**
+ * Đổi Người nhận: PIC phải nằm trong người nhận. PIC bị bỏ → còn đúng 1 người nhận thì người đó là PIC; còn nhiều người → để trống, người
+ * giao phải chọn lại PIC chính (OGS-370 AC2 — Việc chung bắt buộc chọn PIC, thiếu thì báo ngay tại ô). Riêng tư → không đổi.
+ */
 export function withStudioRecipients(draft: TaskStudioDraft, ids: readonly string[]): TaskStudioDraft {
   if (draft.isPrivate) return draft;
   const recipientIds = [...new Set(ids)];
-  const picId = recipientIds.includes(draft.picId) ? draft.picId : (recipientIds[0] ?? "");
+  const picId = recipientIds.includes(draft.picId) ? draft.picId : recipientIds.length === 1 ? recipientIds[0] : "";
   return { ...draft, recipientIds, picId };
+}
+
+/**
+ * OGS-370 — đổi kiểu giao. Riêng tư → luôn Việc chung (chỉ "Tôi"). Giao đồng loạt không có PIC chung / Người phối hợp chung (ẩn 2 ô) — giữ
+ * nguyên trong bản nháp để quay về Việc chung không mất lựa chọn; dữ liệu gửi bỏ 2 ô này (studioSubmission).
+ */
+export function withStudioAssignMode(draft: TaskStudioDraft, mode: AssignMode): TaskStudioDraft {
+  if (mode === draft.assignMode || (mode === "bulk" && draft.isPrivate)) return draft;
+  return { ...draft, assignMode: mode };
+}
+
+/**
+ * OGS-370 — "Chọn cả team": thêm người của 1 phòng ban (sơ đồ tổ chức HR) vào người nhận, chỉ người có trong danh sách giao được của nơi lưu.
+ * Người đã chọn giữ nguyên.
+ */
+export function withStudioTeam(draft: TaskStudioDraft, teamUserIds: readonly string[], assignable: ReadonlySet<string>): TaskStudioDraft {
+  const add = teamUserIds.filter((id) => assignable.has(id) && !draft.recipientIds.includes(id));
+  return add.length ? withStudioRecipients(draft, [...draft.recipientIds, ...add]) : draft;
+}
+
+/** Bỏ 1 người nhận (nút x trên chip). */
+export function withoutStudioRecipient(draft: TaskStudioDraft, id: string): TaskStudioDraft {
+  return withStudioRecipients(draft, draft.recipientIds.filter((x) => x !== id));
 }
 
 /** Chọn PIC chính: PIC luôn là 1 người nhận (chưa có thì thêm vào). */
@@ -413,7 +443,9 @@ export type StudioErrorCode =
   | "reviewerIsPic"
   | "privateNoReviewer"
   | "remindAtInvalid"
-  | "waitingTooLong";
+  | "waitingTooLong"
+  | "bulkTooMany"
+  | "reviewerIsRecipient";
 
 /** Thứ tự ô trên form — focus ô lỗi đầu tiên. */
 export const STUDIO_FIELD_ORDER: readonly StudioField[] = [
@@ -466,9 +498,14 @@ export function studioErrors(
     if (!draft.customerId) e.customer = "customerRequired";
     else if (!draft.brandId) e.brand = "brandRequired";
   }
+  const bulk = draft.assignMode === "bulk" && !draft.isPrivate;
   if (draft.recipientIds.length === 0) e.recipients = "recipientsRequired";
-  if (!draft.picId || !draft.recipientIds.includes(draft.picId)) e.pic = "picRequired";
-  else if (draft.isPrivate && (draft.picId !== opts.viewerId || draft.recipientIds.some((id) => id !== opts.viewerId))) e.pic = "privateOnlyMe";
+  // OGS-370: Giao đồng loạt — mỗi người nhận là PIC việc của mình (không có ô PIC), tối đa 50 người.
+  else if (bulk && draft.recipientIds.length > BULK_ASSIGN_MAX) e.recipients = "bulkTooMany";
+  if (!bulk) {
+    if (!draft.picId || !draft.recipientIds.includes(draft.picId)) e.pic = "picRequired";
+    else if (draft.isPrivate && (draft.picId !== opts.viewerId || draft.recipientIds.some((id) => id !== opts.viewerId))) e.pic = "privateOnlyMe";
+  }
   if (draft.deadlineTime && !draft.deadline) e.deadlineTime = "deadlineTimeNeedsDate";
   if (linkBad(draft.inputLink)) e.inputLink = "linkInvalid";
   // Tạo nhanh: 3 khối thu gọn không gửi (studioPayload) → không bắt lỗi ở đó.
@@ -476,7 +513,8 @@ export function studioErrors(
   if (draft.approvalFlow === "managerCeo") {
     if (draft.isPrivate) e.reviewer = "privateNoReviewer";
     else if (!draft.reviewerId) e.reviewer = "reviewerRequired";
-    else if (draft.reviewerId === draft.picId) e.reviewer = "reviewerIsPic";
+    else if (bulk && draft.recipientIds.includes(draft.reviewerId)) e.reviewer = "reviewerIsRecipient";
+    else if (!bulk && draft.reviewerId === draft.picId) e.reviewer = "reviewerIsPic";
   }
   if (linkBad(draft.resultLink)) e.resultLink = "linkInvalid";
   if (draft.remindAt && !fromVnLocalInput(draft.remindAt)) e.remindAt = "remindAtInvalid";
@@ -520,6 +558,9 @@ export function studioServerErrorField(source: string): StudioField | null {
     case PRIVATE_ASSIGNEE_MSG:
     case TASK_STUDIO_MSG.privateOnlyMe:
       return "pic";
+    case TASK_BATCH_MSG.tooMany:
+    case TASK_BATCH_MSG.noAssignee:
+      return "recipients";
     case TASK_APPROVAL_MSG.selfReviewer:
     case TASK_STUDIO_MSG.privateNoReviewer:
       return "reviewer";
@@ -674,6 +715,36 @@ export function studioPayload(
     ...(clients && opts.sourceOfGrowth ? { sourceOfGrowth: opts.sourceOfGrowth } : {}),
     idempotencyKey: opts.idempotencyKey,
   };
+}
+
+// ---------- Giao đồng loạt (OGS-370) ----------
+
+/** Dữ liệu gửi `createTaskBatchFromStudio`: như 1 việc nhưng không có PIC / Người phối hợp / Nhắc ai — mỗi người nhận là PIC + người được nhắc. */
+export type TaskStudioBulkPayload = Omit<TaskStudioPayload, "assigneeId" | "collaboratorIds" | "remindUserIds"> & { assigneeIds: string[] };
+
+export type TaskStudioSubmission = { kind: "single"; payload: TaskStudioPayload } | { kind: "bulk"; payload: TaskStudioBulkPayload };
+
+/** Số task sẽ tạo khi bấm Lưu: Giao đồng loạt = số người nhận, Việc chung / Riêng tư = 1. */
+export function studioTaskCount(draft: Pick<TaskStudioDraft, "assignMode" | "isPrivate" | "recipientIds">): number {
+  return draft.assignMode === "bulk" && !draft.isPrivate ? draft.recipientIds.length : 1;
+}
+
+/**
+ * Bản nháp → lần gửi. Việc chung / Riêng tư → 1 việc (studioPayload). Giao đồng loạt: chép mọi ô (tiêu đề, mô tả, Không gian / khách, ngày
+ * làm, deadline, người duyệt, nhắc, To-do, Others, nguồn tạo, lặp lại, đang chờ) sang từng task; KHÔNG có Người phối hợp chung; nhắc PIC của
+ * từng task (không lặp nhắc 1 người N lần). Chọn đúng 1 người → tạo 1 task như thường (spec mục 9).
+ */
+export function studioSubmission(draft: TaskStudioDraft, opts: Parameters<typeof studioPayload>[1]): TaskStudioSubmission {
+  if (draft.assignMode !== "bulk" || draft.isPrivate) return { kind: "single", payload: studioPayload(draft, opts) };
+  const ids = [...new Set(draft.recipientIds)];
+  const first = ids[0] ?? "";
+  const asOne = studioPayload({ ...draft, recipientIds: first ? [first] : [], picId: first, collaboratorIds: [], remindUserId: "" }, opts);
+  if (ids.length <= 1) return { kind: "single", payload: asOne };
+  const rest: Partial<TaskStudioPayload> = { ...asOne };
+  delete rest.assigneeId;
+  delete rest.collaboratorIds;
+  delete rest.remindUserIds;
+  return { kind: "bulk", payload: { ...(rest as Omit<TaskStudioPayload, "assigneeId" | "collaboratorIds" | "remindUserIds">), assigneeIds: ids } };
 }
 
 /** Khoá chống trùng của 1 lần mở form (bấm Lưu 2 lần / mạng chập chờn → 1 việc). Tiền tố "task:" để không đụng khoá của form Client. */

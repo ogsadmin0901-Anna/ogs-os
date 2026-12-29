@@ -397,6 +397,8 @@ model Space {
   // Bộ đếm mã: CUS (OGS-57), DEAL (OGS-60).
   crmCodeCounters      CrmCodeCounter[]
   sheets               SpaceSheet[]
+  /// OGS-370: đợt giao đồng loạt tạo ở space này.
+  taskBatches          TaskBatch[]
 
   @@map("space")
 }
@@ -1473,6 +1475,11 @@ model WorkItem {
   /// Luật: src/lib/tasks/created-via-model.ts. SQL: prisma/sql/2026-12-29-ogs369-created-via.sql.
   createdVia String? @map("created_via") @db.VarChar(20)
 
+  /// OGS-370 — đợt giao đồng loạt (Create Studio · Giao đồng loạt): N việc cùng 1 lần nhập, mỗi người 1 việc, Done độc lập. Việc thường /
+  /// việc cũ để trống. Tiến độ đợt = số việc Xong / tổng việc của đợt (src/lib/tasks/task-batch-model.ts). SQL: prisma/sql/2026-12-29-ogs370-task-batch.sql.
+  batchId String?    @map("batch_id") @db.VarChar(30)
+  batch   TaskBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
   // SLA tracking (item 13)
   slaTracking SlaTracking[]
 
@@ -1549,6 +1556,8 @@ model WorkItem {
   @@index([originalDueDate])
   /// OGS-374: trang Đã xoá (CEO) xếp theo lúc xoá.
   @@index([deletedAt])
+  /// OGS-370: việc cùng đợt giao (tiến độ đợt trong chi tiết việc).
+  @@index([batchId])
   @@map("work_item")
 }
 
@@ -2433,6 +2442,8 @@ model User {
   myTaskArchives           WorkItemArchive[]
   // ── Thứ tự "Tự xếp" của bảng Công việc V3 (OGS-334) ──
   myWorkOrders             UserWorkItemOrder[]
+  // ── Đợt giao đồng loạt đã tạo (OGS-370) ──
+  taskBatchesCreated       TaskBatch[]          @relation("TaskBatchCreatedBy")
 
   @@index([menuProfileId])
   @@index([teamId])
@@ -4887,11 +4898,33 @@ model IdempotencyKey {
   workItem   WorkItem? @relation(fields: [workItemId], references: [id], onDelete: SetNull)
   /// OGS-367: khách tạo bằng khoá này (không khoá ngoại — khách bị xoá thì khoá coi như hết hiệu lực, src/lib/crm/client-studio-server.ts).
   customerId String?   @map("customer_id") @db.VarChar(30)
+  /// OGS-370: đợt giao đồng loạt tạo bằng khoá này — lưu lại cùng khoá trả về đúng đợt + các việc cũ.
+  batchId    String?    @map("batch_id") @db.VarChar(30)
+  batch      TaskBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@id([userId, key])
   @@index([createdAt])
   @@map("idempotency_key")
+}
+
+/// OGS-370 — 1 đợt giao đồng loạt (Create Studio · Giao đồng loạt): người tạo nhập 1 lần, OS tạo N việc (mỗi người nhận là PIC việc của
+/// mình) trong 1 giao dịch. Không có trạng thái riêng — tiến độ đọc từ việc (work_item.batch_id). taskCount = số việc lúc tạo.
+/// Luật: src/lib/tasks/task-batch-model.ts · ghi: src/lib/tasks/task-batch-core.ts. SQL: prisma/sql/2026-12-29-ogs370-task-batch.sql.
+model TaskBatch {
+  id          String           @id @default(cuid(2)) @db.VarChar(30)
+  spaceId     String           @map("space_id") @db.VarChar(30)
+  space       Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  createdById String?          @map("created_by_id") @db.VarChar(30)
+  createdBy   User?            @relation("TaskBatchCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  taskCount   Int              @map("task_count")
+  items       WorkItem[]
+  keys        IdempotencyKey[]
+
+  @@index([spaceId])
+  @@index([createdById])
+  @@map("task_batch")
 }
 
 /// Quyết định của 1 cấp duyệt (OGS-172). 1 = Manager (Người duyệt chọn lúc Trình), 2 = CEO (vai trò ceo / Quản trị).

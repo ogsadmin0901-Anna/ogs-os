@@ -142,11 +142,11 @@ export async function emitNotifications(event: string, spaceId: string, workItem
   summary?: string;
   /** OGS-180: người đã nhận thông báo mặc định của cùng sự kiện (giao việc / đến lượt duyệt) — luật space không báo trùng. */
   skipUserIds?: readonly string[];
-}) {
+}): Promise<string[]> {
   const rules = await db.notificationRule.findMany({
     where: { spaceId, event, enabled: true },
   });
-  if (rules.length === 0) return;
+  if (rules.length === 0) return [];
 
   const recipientSet = new Set<string>();
   for (const rule of rules) {
@@ -166,7 +166,7 @@ export async function emitNotifications(event: string, spaceId: string, workItem
   recipientSet.delete(ctx.actorId);
   for (const id of ctx.skipUserIds ?? []) recipientSet.delete(id);
   const recipients = await visibleRecipients([...recipientSet], spaceId, workItemId);
-  if (recipients.length === 0) return;
+  if (recipients.length === 0) return [];
 
   // OGS-180: qua createNotifications — nhóm "system", cài đặt + lọc dự án Riêng tư / HR & FIN của người nhận, ngữ cảnh space · mã.
   await createNotifications(
@@ -179,6 +179,8 @@ export async function emitNotifications(event: string, spaceId: string, workItem
       workItemId,
     })),
   );
+  // OGS-370: người đã nhận (đợt giao đồng loạt không báo lại cùng người cho từng việc của đợt).
+  return recipients;
 }
 
 /** Bắt đầu / dừng theo dõi SLA khi work item đổi trạng thái. Gọi từ updateWorkItem. */

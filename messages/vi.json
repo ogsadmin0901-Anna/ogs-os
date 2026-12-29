@@ -14943,7 +14943,6 @@
         "giaoViec": "Giao việc",
         "viecChung": "Việc chung",
         "giaoDongLoat": "Giao đồng loạt",
-        "sapCo": "Sắp có",
         "giaoViecGoiY": "Một TASK, một PIC chính; các người nhận còn lại phối hợp.",
         "nguoiNhan": "Người nhận · chọn nhiều người",
         "chonTatCa": "Chọn tất cả",
@@ -15019,6 +15018,19 @@
         "daCo": "Việc này đã được tạo trước đó: {code}.",
         "moViec": "Mở việc",
         "khongLuuDuoc": "Chưa lưu được. Dữ liệu vẫn giữ nguyên, thử lại.",
+        "giaoDongLoatGoiY": "Mỗi người nhận 1 việc riêng, là PIC việc của mình và tự đánh dấu Xong. Tối đa {max} người.",
+        "chonCaTeam": "Chọn cả team",
+        "khongCoTeam": "Không có phòng ban nào khớp",
+        "teamSoNguoi": "{name} ({n})",
+        "daChonNguoi": "Đã chọn {n} người",
+        "boNguoi": "Bỏ {name}",
+        "picNhan": "PIC",
+        "dongLoatNhacPic": "Giao đồng loạt: nhắc PIC của từng việc.",
+        "xacNhan": "Xác nhận",
+        "seTaoNTask": "{n, plural, =1 {Sẽ tạo 1 task} other {Sẽ tạo # task riêng}}",
+        "daTaoN": "Đã tạo {n} task.",
+        "daTaoNTiep": "Đã tạo {n} task. Nhập tiếp việc mới.",
+        "dotDaCo": "Đợt giao này đã được tạo trước đó: {n} việc.",
         "loi": {
           "titleRequired": "Nhập tên việc",
           "areaRequired": "Chọn Không gian",
@@ -15034,7 +15046,9 @@
           "reviewerIsPic": "Người duyệt không được là PIC chính",
           "privateNoReviewer": "Việc Riêng tư không có người duyệt — tắt Riêng tư hoặc chọn \"Theo quy tắc OS\"",
           "remindAtInvalid": "Thời điểm nhắc không hợp lệ",
-          "waitingTooLong": "Ô Đang chờ quá dài — rút gọn lại"
+          "waitingTooLong": "Ô Đang chờ quá dài — rút gọn lại",
+          "bulkTooMany": "Giao đồng loạt tối đa 50 người mỗi lần — bỏ bớt người nhận",
+          "reviewerIsRecipient": "Người duyệt không được là người nhận việc"
         }
       }
     },
@@ -15068,6 +15082,15 @@
       "taskAnMoTa": "Việc này đang ẩn khỏi mọi danh sách và số liệu. Mã, lịch sử, bình luận và file vẫn được giữ.",
       "projectAnMoTa": "Dự án này đang ẩn. Nhóm việc và việc của dự án vẫn hiện như bình thường.",
       "veTrangDaXoa": "Xem trang Đã xoá"
+    },
+    "taskBatch": {
+      "progress": {
+        "dong": "Đợt giao: {done}/{total} xong",
+        "khongXemDuoc": "Bạn không xem được việc nào của đợt này.",
+        "chuaGiao": "Chưa giao",
+        "viecNay": "(việc này)",
+        "anBot": "{n} việc khác của đợt bạn không có quyền xem."
+      }
     }
   },
   "hooks": {
@@ -17845,6 +17868,10 @@
     "trashKhongCo": "Mục này không có trong danh sách Đã xoá",
     "trashKhoiPhucChaTruoc": "Khôi phục việc cha trước",
     "taskStudioRiengTuChiNguoiTao": "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
-    "taskStudioRiengTuKhongDuyet": "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo"
+    "taskStudioRiengTuKhongDuyet": "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo",
+    "taskBatchToiDa": "Giao đồng loạt tối đa 50 người mỗi lần",
+    "taskBatchChuaChonNguoi": "Chọn ít nhất 1 người nhận",
+    "taskBatchRiengTu": "Việc Riêng tư không giao đồng loạt được",
+    "taskBatchBiChan": "Chưa tạo việc nào — không giao được cho: {list}"
   }
 }

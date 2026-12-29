@@ -619,10 +619,15 @@ export interface CreatedTask {
   reused: boolean;
 }
 
-export async function finishTaskCore(plan: TaskCorePlan, item: TaskCoreWritten): Promise<CreatedTask> {
+export async function finishTaskCore(
+  plan: TaskCorePlan,
+  item: TaskCoreWritten,
+  /** OGS-370: đợt giao đồng loạt — xem finishWorkItemCreate. */
+  opts: { ruleNotified?: Set<string> } = {},
+): Promise<CreatedTask> {
   if (plan.joinSpaceId) await invalidateCache(`spaceMembers:${plan.joinSpaceId}`);
   if (plan.group) await finishProjectDefaultEpic(plan.group, item.newProjectEpic ?? null);
-  await finishWorkItemCreate(plan.work, item);
+  await finishWorkItemCreate(plan.work, item, opts);
   const space = await db.space.findUnique({ where: { id: plan.work.spaceId }, select: { key: true } });
   return {
     id: item.id,
@@ -664,7 +669,8 @@ export async function findIdempotentTask(userId: string, key: string): Promise<C
  */
 export async function claimIdempotencyKey(tx: Tx, userId: string, key: string): Promise<void> {
   const cutoff = new Date(Date.now() - IDEMPOTENCY_TTL_MS);
-  await tx.idempotencyKey.deleteMany({ where: { userId, OR: [{ createdAt: { lt: cutoff } }, { key, workItemId: null }] } });
+  // OGS-370: khoá của đợt giao (batchId, không có workItemId) còn hạn không bị coi là khoá treo.
+  await tx.idempotencyKey.deleteMany({ where: { userId, OR: [{ createdAt: { lt: cutoff } }, { key, workItemId: null, batchId: null }] } });
   await tx.idempotencyKey.create({ data: { userId, key } });
 }
 

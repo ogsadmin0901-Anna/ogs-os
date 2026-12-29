@@ -24,6 +24,12 @@ import {
   withStudioPrivate,
   withStudioRecipients,
   withStudioStartDate,
+  withStudioAssignMode,
+  withStudioTeam,
+  withoutStudioRecipient,
+  studioSubmission,
+  studioTaskCount,
+  BULK_ASSIGN_READY,
   type StudioAreaChoice,
   type TaskStudioDraft,
 } from "./task-studio-model";
@@ -445,4 +451,105 @@ test("Riêng tư: bỏ Người duyệt + Nhắc ai về PIC; dữ liệu gửi 
   // Gửi thẳng bản nháp sai (Riêng tư + Manager → CEO) → báo ở ô Người duyệt.
   assert.equal(studioErrors({ ...p, approvalFlow: "managerCeo", reviewerId: "u4" }, { viewerId: ME, hasSpace: true, mode: "full" }).reviewer, "privateNoReviewer");
   assert.equal(studioServerErrorField(TASK_STUDIO_MSG.privateNoReviewer), "reviewer");
+});
+
+// ---------- OGS-370: Việc chung / Giao đồng loạt ----------
+
+test("OGS-370 AC2: Việc chung — bỏ PIC khi còn nhiều người nhận → PIC trống, báo lỗi ngay ô PIC, không gửi", () => {
+  const d = { ...initialStudioDraft(AREAS, { source: "os", area: "INTERNAL" }, ME), title: "x" };
+  const three = withStudioRecipients(d, [ME, "a", "b"]);
+  assert.equal(three.picId, ME);
+  const noPic = withoutStudioRecipient(three, ME);
+  assert.deepEqual(noPic.recipientIds, ["a", "b"]);
+  assert.equal(noPic.picId, "");
+  assert.equal(studioErrors(noPic, { viewerId: ME, hasSpace: true }).pic, "picRequired");
+  // Còn đúng 1 người → người đó là PIC.
+  assert.equal(withoutStudioRecipient(noPic, "a").picId, "b");
+});
+
+test("OGS-370 AC1: Việc chung 3 người, PIC = A → 1 việc, PIC A, B + C phối hợp", () => {
+  const d = { ...initialStudioDraft(AREAS, { source: "os", area: "INTERNAL" }, ME), title: "x" };
+  const picked = withStudioPic(withStudioRecipients(d, ["A", "B", "C"]), "A");
+  const sub = studioSubmission(picked, { idempotencyKey: "task:k" });
+  assert.equal(sub.kind, "single");
+  assert.equal(sub.payload.assigneeId, "A");
+  assert.deepEqual(sub.kind === "single" ? sub.payload.collaboratorIds : null, ["B", "C"]);
+  assert.equal(studioTaskCount(picked), 1);
+});
+
+test("OGS-370 AC3: Giao đồng loạt 3 người → 'Sẽ tạo 3 task', gửi assigneeIds, không PIC / phối hợp chung, chép mọi ô", () => {
+  assert.equal(BULK_ASSIGN_READY, true);
+  const base: TaskStudioDraft = {
+    ...clientDraft(),
+    title: "Báo cáo tuần",
+    recipientIds: ["A", "B", "C"],
+    picId: "A",
+    collaboratorIds: ["Z"],
+    startDate: "2026-12-31",
+    deadline: "2027-01-04",
+    approvalFlow: "managerCeo",
+    reviewerId: "R",
+    remindBefore: "1d",
+    remindUserId: "Z",
+    status: "TODO",
+  };
+  const bulk = withStudioAssignMode(base, "bulk");
+  assert.equal(bulk.assignMode, "bulk");
+  assert.equal(studioTaskCount(bulk), 3);
+  // Không có ô PIC → không bắt PIC.
+  assert.equal(studioErrors({ ...bulk, picId: "" }, { viewerId: ME, hasSpace: true, mode: "full" }).pic, undefined);
+  const sub = studioSubmission(bulk, { idempotencyKey: "task:k", sourceOfGrowth: "Livestream", mode: "full" });
+  assert.equal(sub.kind, "bulk");
+  if (sub.kind !== "bulk") return;
+  const p = sub.payload as Record<string, unknown>;
+  assert.deepEqual(sub.payload.assigneeIds, ["A", "B", "C"]);
+  assert.equal(p.assigneeId, undefined);
+  assert.equal(p.collaboratorIds, undefined);
+  assert.equal(p.remindUserIds, undefined);
+  assert.equal(sub.payload.title, "Báo cáo tuần");
+  assert.equal(sub.payload.customerId, "c1");
+  assert.equal(sub.payload.brandId, "b1");
+  assert.equal(sub.payload.startDate, "2026-12-31");
+  assert.equal(sub.payload.deadline, "2027-01-04");
+  assert.equal(sub.payload.reviewerId, "R");
+  assert.equal(sub.payload.remindBefore, "1d");
+  assert.equal(sub.payload.status, "TODO");
+  assert.equal(sub.payload.sourceOfGrowth, "Livestream");
+  assert.equal(sub.payload.idempotencyKey, "task:k");
+});
+
+test("OGS-370 mục 9: Giao đồng loạt 1 người → 1 task như thường; quá 50 người → chặn tại ô Người nhận", () => {
+  const d = { ...initialStudioDraft(AREAS, { source: "os", area: "INTERNAL" }, ME), title: "x", assignMode: "bulk" as const };
+  const one = studioSubmission({ ...d, recipientIds: ["A"], picId: "" }, { idempotencyKey: "task:k" });
+  assert.equal(one.kind, "single");
+  assert.equal(one.payload.assigneeId, "A");
+  assert.equal(one.kind === "single" ? one.payload.collaboratorIds : "x", undefined);
+  const many = Array.from({ length: 51 }, (_, i) => `u${i}`);
+  assert.equal(studioErrors({ ...d, recipientIds: many }, { viewerId: ME, hasSpace: true }).recipients, "bulkTooMany");
+  assert.equal(studioErrors({ ...d, recipientIds: many.slice(0, 50) }, { viewerId: ME, hasSpace: true }).recipients, undefined);
+  // Việc chung không giới hạn 50 ở form (máy chủ giới hạn Người phối hợp riêng).
+  assert.equal(studioErrors({ ...d, assignMode: "single", recipientIds: many, picId: "u0" }, { viewerId: ME, hasSpace: true }).recipients, undefined);
+});
+
+test("OGS-370: Giao đồng loạt — người duyệt không được là người nhận", () => {
+  const d = { ...clientDraft(), title: "x", assignMode: "bulk" as const, recipientIds: ["A", "B"], approvalFlow: "managerCeo" as const, reviewerId: "B" };
+  assert.equal(studioErrors(d, { viewerId: ME, hasSpace: true, mode: "full" }).reviewer, "reviewerIsRecipient");
+  assert.equal(studioErrors({ ...d, reviewerId: "R" }, { viewerId: ME, hasSpace: true, mode: "full" }).reviewer, undefined);
+});
+
+test("OGS-370 AC8: Riêng tư không chọn nhiều người, không Giao đồng loạt", () => {
+  const d = withStudioPrivate(withStudioAssignMode(clientDraft(), "bulk"), true, ME);
+  assert.equal(d.assignMode, "single");
+  assert.equal(withStudioAssignMode(d, "bulk"), d);
+  assert.equal(withStudioRecipients(d, [ME, "A"]), d);
+  assert.equal(studioTaskCount({ ...d, assignMode: "bulk", recipientIds: [ME, "A"] }), 1);
+  assert.equal(studioSubmission({ ...d, assignMode: "bulk" }, { idempotencyKey: "task:k" }).kind, "single");
+});
+
+test("OGS-370: Chọn cả team — chỉ thêm người giao được, giữ người đã chọn, đếm đúng", () => {
+  const d = withStudioRecipients({ ...initialStudioDraft(AREAS, { source: "os", area: "INTERNAL" }, ME), title: "x" }, [ME]);
+  const team = withStudioTeam(d, ["A", "B", "X", ME], new Set([ME, "A", "B"]));
+  assert.deepEqual(team.recipientIds, [ME, "A", "B"]);
+  assert.equal(team.picId, ME);
+  assert.equal(withStudioTeam(team, ["A"], new Set(["A"])), team);
 });

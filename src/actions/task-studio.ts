@@ -13,6 +13,8 @@ import { isId } from "@/lib/ids";
 import { parseInput } from "@/lib/validations/goal";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import { createTaskCore } from "@/lib/tasks/create-task-core";
+import { createTaskBatchCore } from "@/lib/tasks/task-batch-core";
+import { BULK_ASSIGN_MAX, TASK_BATCH_MSG } from "@/lib/tasks/task-batch-model";
 import { WORK_AREAS, isAreaHomeSpace } from "@/lib/tasks/task-area-model";
 import { REMIND_BEFORE, recurrenceInputSchema } from "@/lib/recurrence/recurrence-model";
 import { hasWaiting, waitingInputSchema } from "@/lib/work-waiting-model";
@@ -22,7 +24,7 @@ import { WORK_ITEM_TITLE_MAX } from "@/lib/work-item-title";
 import { isCreateStudioOn, isTaskOthersOn } from "@/lib/create-studio/create-studio-flag";
 import { customerViewWhere } from "@/lib/tasks/work-view-model";
 import { STUDIO_STATUSES, TASK_STUDIO_MSG, type TaskStudioContext } from "@/lib/tasks/task-studio-model";
-import { getTaskCreateSetup, type TaskCreateArea } from "@/actions/quick-create";
+import { getTaskCreateSetup, listQuickCreateSpaceOptions, type TaskCreateArea } from "@/actions/quick-create";
 
 export interface TaskStudioSetup {
   /** Cờ createStudio.task (CREATE_STUDIO_TASK, mặc định bật). Tắt → nơi mở dùng form cũ. */
@@ -181,4 +183,82 @@ export async function createTaskFromStudio(input: unknown): Promise<TaskStudioCr
   const created = await createTaskCore(session, data, { idempotencyKey, requireBrand: data.area === "CLIENTS" });
   if (waitingValue && !created.reused) await writeWorkItemWaiting(session.user.id, created.id, waitingValue, waitingUser);
   return { id: created.id, spaceId: created.spaceId, code: created.code, reused: created.reused };
+}
+
+// ---------- OGS-370: Giao đồng loạt ----------
+
+const bulkSchema = studioSchema.omit({ assigneeId: true, collaboratorIds: true, remindUserIds: true }).extend({
+  /** Người nhận — mỗi người là PIC 1 task của đợt. Quá 50 → câu báo giới hạn (kiểm dưới, không để zod báo câu chung). */
+  assigneeIds: z.array(id).min(1, TASK_BATCH_MSG.noAssignee).max(BULK_ASSIGN_MAX * 4),
+});
+
+export interface TaskStudioBatchCreated {
+  /** null = chọn 1 người → 1 task thường (không có đợt). */
+  batchId: string | null;
+  tasks: TaskStudioCreated[];
+  /** true = gửi lại cùng khoá chống trùng → đợt đã tạo trước đó, không tạo thêm (spec mục 9). */
+  reused: boolean;
+}
+
+/**
+ * Lưu form ở chế độ Giao đồng loạt: N task cùng 1 đợt (mỗi người nhận là PIC task của mình), mọi ô khác chép sang từng task (spec G5).
+ * Mỗi task qua đủ kiểm tra của hàm tạo lõi; 1 người không đủ quyền → không task nào được tạo, báo người bị chặn. Riêng tư không giao đồng
+ * loạt được. Đang chờ ghi cho từng task sau khi tạo.
+ */
+export async function createTaskBatchFromStudio(input: unknown): Promise<TaskStudioBatchCreated> {
+  const session = await requireAuth();
+  const raw = input && typeof input === "object" ? (input as { assigneeIds?: unknown }) : null;
+  if (Array.isArray(raw?.assigneeIds) && new Set(raw.assigneeIds).size > BULK_ASSIGN_MAX) throw new ActionError(TASK_BATCH_MSG.tooMany);
+  const { idempotencyKey, waiting, assigneeIds, ...data } = parseInput(bulkSchema, input);
+  if (data.isPrivate) throw new ActionError(TASK_BATCH_MSG.privateNotAllowed);
+  const waitingValue = waiting && hasWaiting(waiting) ? waiting : null;
+  const waitingUser = waitingValue ? await resolveWaitingUser(waitingValue.userId) : null;
+  const created = await createTaskBatchCore(session, data, assigneeIds, { idempotencyKey, requireBrand: data.area === "CLIENTS" });
+  if (waitingValue && !created.reused) {
+    for (const task of created.tasks) await writeWorkItemWaiting(session.user.id, task.id, waitingValue, waitingUser);
+  }
+  return {
+    batchId: created.batchId,
+    reused: created.reused,
+    tasks: created.tasks.map((t) => ({ id: t.id, spaceId: t.spaceId, code: t.code, reused: t.reused })),
+  };
+}
+
+export interface StudioTeam {
+  id: string;
+  name: string;
+  /** Người của phòng ban có trong danh sách giao được của nơi lưu. */
+  userIds: string[];
+}
+
+/**
+ * OGS-370 — nút "Chọn cả team": phòng ban còn hoạt động trên sơ đồ tổ chức HR (phòng chính + kiêm nhiệm của nhân viên chưa nghỉ có tài
+ * khoản OS), chỉ giữ người giao được ở nơi lưu (cùng danh sách ô Người nhận — listQuickCreateSpaceOptions kiểm quyền). Phòng không còn ai
+ * giao được thì bỏ.
+ */
+export async function listStudioTeams(spaceId: string): Promise<StudioTeam[]> {
+  await requireAuth();
+  const options = await listQuickCreateSpaceOptions(spaceId);
+  const assignable = new Set((options.assignees ?? options.members).map((p) => p.id));
+  if (assignable.size === 0) return [];
+  const active = { status: { not: "RESIGNED" as const }, userId: { in: [...assignable] } };
+  const rows = await db.hrDepartment.findMany({
+    where: { isActive: true },
+    select: {
+      id: true,
+      name: true,
+      employees: { where: active, select: { userId: true } },
+      memberships: { where: { employee: active }, select: { employee: { select: { userId: true } } } },
+    },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+  });
+  return rows
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      userIds: [...new Set([...d.employees.map((e) => e.userId), ...d.memberships.map((m) => m.employee.userId)])].filter(
+        (u): u is string => !!u && assignable.has(u),
+      ),
+    }))
+    .filter((t) => t.userIds.length > 0);
 }

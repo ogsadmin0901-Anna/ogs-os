@@ -71,6 +71,11 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   // OGS-307: tên 4 khối tab Tất cả đúng nguyên văn người giao + spec PO (Anna 27/12) — "FIN", "Client", "People", "OS".
   "components.myTasks.myWorkBlocks.khoi.client",
   "components.myTasks.myWorkBlocks.khoi.people",
+  // OGS-370: Giao đồng loạt — chữ đúng nguyên văn spec PO v2 (mục 4, 7): "Chọn cả team", "Sẽ tạo N task riêng", "Đã tạo N task".
+  "components.createStudio.task.chonCaTeam",
+  "components.createStudio.task.seTaoNTask",
+  "components.createStudio.task.daTaoN",
+  "components.createStudio.task.daTaoNTiep",
 ]);
 
 /**
