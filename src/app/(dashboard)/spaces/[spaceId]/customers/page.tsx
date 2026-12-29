@@ -7,7 +7,8 @@ import { ActionError } from "@/lib/action-error";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { canDeleteClients } from "@/lib/crm/client-delete-server";
-import { loadClientListRows, loadClientRows, loadClientsFormLookups, loadClientsStatusBoard, loadClientsViewer } from "@/lib/crm/clients-screen-server";
+import { loadClientListRows, loadClientRows, loadClientsFormLookups, loadClientsViewer, loadPortfolioFinance } from "@/lib/crm/clients-screen-server";
+import { canSeePortfolioMoney } from "@/lib/crm/clients-list-model";
 import {
   CLIENTS_TABS,
   ALL_SERVICES,
@@ -43,7 +44,6 @@ import { Client360Tab } from "@/components/clients/clients-overview-tab";
 import { ClientsLinksTab } from "@/components/clients/clients-links-tab";
 import { ClientsCatalogTab } from "@/components/clients/clients-catalog-tab";
 import { ClientsCommerceTab } from "@/components/clients/clients-commerce-tab";
-import { ClientsStatusTab } from "@/components/clients/clients-status-tab";
 import { ScreenEmpty, ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
 import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
 
@@ -93,7 +93,8 @@ export default async function CustomersPage({ params, searchParams }: { params: 
   const tabs = CLIENTS_TABS.map((key) => ({ key, href: clientsTabHref(spaceId, key, selectedId) }));
   const createStudio = viewer.can.createClient && isCreateStudioOn("client", process.env);
   const autoCreate = createStudio && tab === "list" && sp.create === "1";
-  const bodyKey = [tab, requested ?? "", listView, section, work.kind === "commerce" ? (work.source ?? ALL_SERVICES) : "", workStatus ?? ""].join(":");
+  // OGS-357: List / Kanban đổi tại chỗ trong thân tab Danh sách (giữ bộ lọc) → không đưa listView vào khoá dựng lại.
+  const bodyKey = [tab, requested ?? "", section, work.kind === "commerce" ? (work.source ?? ALL_SERVICES) : "", workStatus ?? ""].join(":");
 
   return (
     <div className="min-w-0 max-[600px]:pb-4">
@@ -164,47 +165,33 @@ async function TabBody(props: BodyProps) {
   }
 }
 
-/** Danh sách: bảng (mặc định) hoặc Kanban theo trạng thái (link cũ ?tab=status). Đang chọn 1 khách → chỉ khách đó. */
+/**
+ * Danh sách (OGS-357, mockup Tab 1): 4 thẻ số + List / Kanban (&view=kanban — đổi tại chỗ trong thân tab) + khối Tổng quan danh mục. Đang chọn
+ * 1 khách ở ô Phạm vi → chỉ khách đó. Tiền danh mục chỉ tính + gửi khi canSeePortfolioMoney (CEO / Tài chính) — vai khác không có số nào.
+ */
 async function ListBody({ spaceId, session, viewer, rows, selected, listView, createStudio }: BodyProps) {
-  const t = await getTranslations("components.clients.studio");
-  const views = (["table", "kanban"] as const).map((key) => ({
-    key,
-    href: clientsTabHref(spaceId, "list", selected?.id ?? null, { view: key }),
-    label: t(`listView.${key}`),
-  }));
-  const bar = <ClientsTabsBar ariaLabel={t("cheDoXem")} active={listView} tabs={views} small />;
-  if (listView === "kanban") {
-    const board = await loadClientsStatusBoard(session, spaceId, selected?.id ?? null);
-    return (
-      <>
-        {bar}
-        <ClientsStatusTab spaceId={spaceId} board={board} />
-      </>
-    );
-  }
   const scoped = selected ? [selected] : rows;
-  const [space, policy, listRows, canDelete] = await Promise.all([
+  const [space, policy, listRows, canDelete, finance] = await Promise.all([
     db.space.findUnique({ where: { id: spaceId }, select: { key: true } }),
     loadCustomerPolicy(session, spaceId),
     loadClientListRows(session, scoped),
     canDeleteClients(session),
+    canSeePortfolioMoney(viewer) ? loadPortfolioFinance(session, scoped) : Promise.resolve(null),
   ]);
   return (
-    <>
-      {bar}
-      <ClientsListTab
-        spaceId={spaceId}
-        spaceKey={space?.key ?? "CRM"}
-        rows={listRows}
-        viewerKind={viewer.kind}
-        meName={session.user.name ?? ""}
-        scopeName={selected?.name ?? null}
-        canCreate={viewer.can.createClient}
-        createStudio={createStudio}
-        canExport={policy?.has("customer.export") ?? false}
-        canDelete={canDelete}
-      />
-    </>
+    <ClientsListTab
+      spaceId={spaceId}
+      spaceKey={space?.key ?? "CRM"}
+      customerId={selected?.id ?? null}
+      rows={listRows}
+      view={listView}
+      canCreate={viewer.can.createClient}
+      createStudio={createStudio}
+      canExport={policy?.has("customer.export") ?? false}
+      canDelete={canDelete}
+      canDrag={viewer.can.dragKanban}
+      finance={finance}
+    />
   );
 }
 

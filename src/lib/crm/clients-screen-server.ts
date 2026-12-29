@@ -23,8 +23,8 @@ import { loadProjectMoney } from "@/lib/crm/customer-money";
 import { brandProjectIds } from "@/lib/crm/customer-overview";
 import { MONEY_COLLECTED_PERMISSION, projectContractStatus } from "@/lib/crm/customer-overview-model";
 import { clientsViewerOf, compareClientRows, type ClientListRow, type ClientRow, type ClientsViewer, type SelectedClient } from "@/lib/crm/clients-screen-model";
-import { buildClientsOverview, type ClientsOverview } from "@/lib/crm/clients-overview-model";
-import { buildStatusBoard, type StatusBoard } from "@/lib/crm/clients-status-board-model";
+import { buildClientsOverview, clientFinance, type ClientFinance, type ClientsOverview } from "@/lib/crm/clients-overview-model";
+import { uniqueProjectOwners } from "@/lib/crm/clients-list-model";
 
 // OGS-247 — lớp máy chủ của màn Khách hàng V6.3 (6 tab ở cấp trang Clients). Server-only, KHÔNG "use server".
 //  - Phạm vi khách: thành viên space (canAccessSpace "read") + customerViewWhere (OGS-174): CEO / Finance mọi khách, Manager / Staff khách
@@ -83,7 +83,7 @@ export async function loadClientListRows(session: AuthSession, rows: readonly Cl
   const [brands, links] = await Promise.all([
     db.customerBrand.findMany({
       where: { customerId: { in: customerIds }, archivedAt: null },
-      select: { customerId: true, industry: { select: { name: true } } },
+      select: { customerId: true, name: true, industry: { select: { name: true } } },
     }),
     readableProjectWhere(session).then((readable) =>
       db.crmCustomerProject.findMany({
@@ -101,7 +101,7 @@ export async function loadClientListRows(session: AuthSession, rows: readonly Cl
           select: { id: true, kind: true, status: true, signedDate: true, createdAt: true, projectId: true },
         });
   const stats = buildClientListStats({
-    brands: brands.map((b) => ({ customerId: b.customerId, industry: b.industry?.name ?? null })),
+    brands: brands.map((b) => ({ customerId: b.customerId, industry: b.industry?.name ?? null, name: b.name })),
     links: links.map((l) => ({ customerId: l.customerId, projectId: l.projectId, contractStatus: l.project.contractStatus })),
     contracts: contracts.flatMap((c) =>
       c.projectId ? [{ id: c.id, kind: c.kind, status: c.status, signedDate: ymd(c.signedDate), createdAt: c.createdAt.toISOString(), projectId: c.projectId }] : [],
@@ -110,25 +110,52 @@ export async function loadClientListRows(session: AuthSession, rows: readonly Cl
   return rows.map((r) => ({ ...r, ...(stats.get(r.id) ?? EMPTY_CLIENT_LIST_STATS) }));
 }
 
-// ---------- Tab Tình trạng (OGS-292) ----------
+// ---------- Tab Danh sách V3: khối "Tổng quan danh mục" (OGS-357) ----------
 
 /**
- * Bảng khách theo Trạng thái hồ sơ: cùng phạm vi khách với tab Danh sách (thành viên space + customerViewWhere) — người xem thấy đúng những
- * khách đang thấy ở Danh sách. Chỉ đọc. Không đụng thương vụ (trang /pipeline vẫn dùng PipelineSection).
+ * Giá trị HĐ / Đã thu / Còn phải thu của mọi khách trong phạm vi đang xem (`rows` — đã lọc theo vai + ô Phạm vi). CHỈ gọi khi
+ * canSeePortfolioMoney (CEO / Tài chính có quyền tiền) — Quản lý kinh doanh / Staff: trang không gọi, không có số nào gửi xuống trình duyệt.
+ * Cùng cách tính với Client 360 (OGS-358): dự án đang chạy người xem mở được (buildClientsOverview) → clientFinance. Mỗi PRJ 1 lần dù gắn
+ * nhiều khách / nhiều nhãn (uniqueProjectOwners); Giá trị HĐ = HĐ + phụ lục, bỏ HĐ hủy (contractValueOf).
  */
-export async function loadClientsStatusBoard(session: AuthSession, spaceId: string, customerId: string | null = null): Promise<StatusBoard> {
-  await assertClientsSpace(session, spaceId);
-  const [customers, statuses] = await Promise.all([
-    db.crmCustomer.findMany({
-      where: { AND: [{ spaceId }, customerViewWhere(session.user.workScope), customerId ? { id: customerId } : {}] },
-      select: { id: true, name: true, code: true, profileStatusId: true, owner: { select: { name: true } } },
+export async function loadPortfolioFinance(session: AuthSession, rows: readonly ClientRow[]): Promise<ClientFinance> {
+  const customerIds = rows.map((r) => r.id);
+  if (customerIds.length === 0) return clientFinance({ contractValue: 0, received: 0 });
+  const links = await db.crmCustomerProject.findMany({
+    where: { customerId: { in: customerIds } },
+    select: { customerId: true, project: { select: { id: true, spaceId: true, projectCode: true, name: true, contractStatus: true } } },
+    orderBy: [{ createdAt: "asc" }, { projectId: "asc" }],
+  });
+  const owners = uniqueProjectOwners(links.map((l) => ({ customerId: l.customerId, projectId: l.project.id })));
+  const projects = [...new Map(links.map((l) => [l.project.id, l.project])).values()];
+  const projectIds = projects.map((p) => p.id);
+  const [money, readable] = await Promise.all([loadProjectMoney(projectIds), readableProjectIds(session, projectIds)]);
+  const overview = buildClientsOverview({
+    customers: rows.map((r) => ({ id: r.id, name: r.name })),
+    brands: [],
+    canSeeMoney: true,
+    today: vnToday(),
+    projects: projects.map((p) => {
+      const m = money.get(p.id);
+      return {
+        id: p.id,
+        spaceId: p.spaceId,
+        code: p.projectCode,
+        name: p.name,
+        customerId: owners.get(p.id)!,
+        brandName: null,
+        services: [],
+        startDate: null,
+        contractStatus: p.contractStatus ?? projectContractStatus(m?.contracts ?? []),
+        canOpen: readable.has(p.id),
+        contracts: m?.contracts ?? [],
+        received: m?.received ?? 0,
+        outstanding: m?.outstanding ?? 0,
+        acceptance: [],
+      };
     }),
-    db.crmProfileStatus.findMany({ where: { spaceId }, select: { id: true, name: true, color: true, order: true, active: true } }),
-  ]);
-  return buildStatusBoard(
-    statuses,
-    customers.map((c) => ({ id: c.id, name: c.name, code: c.code, profileStatusId: c.profileStatusId, picName: c.owner?.name ?? null })),
-  );
+  });
+  return clientFinance(overview.totals);
 }
 
 // ---------- Tab Tổng quan ----------

@@ -6,6 +6,8 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-357 — Kanban tab Danh sách: đổi trạng thái khách chỉ CEO / Quản lý kinh doanh (lib/crm/clients-list-model.ts CLIENT_LIST_MSG).
+  clientListChiCeoQuanLyDoiTrangThai: "Chỉ CEO và Quản lý kinh doanh đổi được trạng thái khách",
   // OGS-371 — Cuộc họp (lib/meetings/meeting-model.ts MEETING_MSG, lib/validations/meeting.ts MEETING_INPUT_MSG, actions/meetings.ts).
   meetingKhongTonTai: "Cuộc họp không tồn tại hoặc bạn không có quyền xem",
   meetingChiChuTri: "Chỉ người chủ trì được sửa, hủy hoặc đánh dấu hoàn thành cuộc họp",

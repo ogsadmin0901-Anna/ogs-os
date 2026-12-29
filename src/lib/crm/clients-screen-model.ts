@@ -372,11 +372,14 @@ export function foldSearch(text: string): string {
   return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-/** Ô Tìm của tab Danh sách: tên khách, mã CUS hoặc tên PIC. */
-export function matchesClientSearch(row: { name: string; code: string | null; picName: string | null }, query: string): boolean {
+/** Ô Tìm của tab Danh sách: tên khách, mã CUS, tên PIC hoặc (OGS-357) tên Nhãn hàng đang dùng — không phân biệt dấu / hoa thường. */
+export function matchesClientSearch(
+  row: { name: string; code: string | null; picName: string | null; brandNames?: readonly string[] },
+  query: string,
+): boolean {
   const q = foldSearch(query);
   if (!q) return true;
-  return [row.name, row.code ?? "", row.picName ?? ""].some((s) => foldSearch(s).includes(q));
+  return [row.name, row.code ?? "", row.picName ?? "", ...(row.brandNames ?? [])].some((s) => foldSearch(s).includes(q));
 }
 
 /** Ô Trạng thái: "Đang theo dõi" = mọi khách trừ Ngưng hoạt động / Đã hủy (OGS-299 — mặc định của tab Danh sách). */
@@ -410,8 +413,15 @@ function matchesStatusFilter(status: string, f: ClientListFilter["status"]): boo
 }
 
 /** Khách khớp cả ô Tìm lẫn ô Trạng thái. */
-export function filterClientRows<T extends Pick<ClientRow, "name" | "code" | "status" | "pic">>(rows: readonly T[], f: ClientListFilter): T[] {
-  return rows.filter((r) => matchesStatusFilter(r.status, f.status) && matchesClientSearch({ name: r.name, code: r.code, picName: r.pic?.name ?? null }, f.query));
+export function filterClientRows<T extends Pick<ClientRow, "name" | "code" | "status" | "pic"> & { brandNames?: readonly string[] }>(
+  rows: readonly T[],
+  f: ClientListFilter,
+): T[] {
+  return rows.filter(
+    (r) =>
+      matchesStatusFilter(r.status, f.status) &&
+      matchesClientSearch({ name: r.name, code: r.code, picName: r.pic?.name ?? null, brandNames: r.brandNames }, f.query),
+  );
 }
 
 // ---------- Sắp xếp theo cột (OGS-299) ----------
@@ -420,6 +430,8 @@ export function filterClientRows<T extends Pick<ClientRow, "name" | "code" | "st
 export interface ClientListRow extends ClientRow {
   /** Ngành của các nhãn đang dùng (không trùng, theo tên). */
   industries: string[];
+  /** OGS-357: tên các nhãn đang dùng (không trùng, theo tên) — cột Nhãn + ô Tìm. */
+  brandNames: string[];
   brandCount: number;
   runningProjectCount: number;
 }
