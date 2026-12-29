@@ -1855,6 +1855,134 @@
           "cirNote": "CIR has no data source yet; the threshold is stored for later."
         }
       },
+      "aiTab": {
+        "subtitle": "Monitor AI agents: status, output quality, cost, alerts and work waiting for human approval.",
+        "dangTai": "Loading agent figures…",
+        "error": {
+          "title": "Could not load agent figures",
+          "message": "Something went wrong while reading agent figures. Click Try again in a few minutes."
+        },
+        "none": "No data yet",
+        "hero": {
+          "eyebrow": "CEO overview · AI Control Tower",
+          "title": "AI governance",
+          "desc": "Monitor agents, output quality, alerts and items waiting for approval.",
+          "period": "Reporting period",
+          "refresh": "Refresh"
+        },
+        "banner": {
+          "eyebrow": "AI governance",
+          "title": "Review {error} failing agents and {review} outputs",
+          "calm": "No failing agents, no outputs waiting for approval",
+          "desc": "Agents only prepare outputs. The CEO or an authorised person makes the final decision. No tasks are created or approved automatically when sources are missing."
+        },
+        "kpi": {
+          "agents": "Agents",
+          "agentsHint": "{active} active · {idle} idle · {error} error",
+          "success": "Successful runs",
+          "rate": "Success Rate {pct}%",
+          "rateNone": "Success Rate: No data yet",
+          "failed": "Failed runs",
+          "failedHint": "Check sources and run logs",
+          "review": "Waiting for approval",
+          "reviewHint": "Not counted as done · count at time of viewing"
+        },
+        "chart": {
+          "title": "Agent throughput",
+          "sub": "Successful / failed runs per agent in the period",
+          "success": "Success",
+          "failed": "Failed",
+          "empty": "No runs in this period — No data yet.",
+          "aria": "Bar chart of successful and failed runs per agent"
+        },
+        "risk": {
+          "title": "Risk alerts",
+          "sub": "By severity and evidence",
+          "error": "Could not load alerts. Click Refresh to try again.",
+          "empty": "No alerts",
+          "level": "{level} severity",
+          "severity": {
+            "LOW": "Low",
+            "MEDIUM": "Medium",
+            "HIGH": "High"
+          },
+          "action": "Suggested action: {action}",
+          "open": "View",
+          "openAria": "View source record: {title}",
+          "all": "View all alerts",
+          "agentError": {
+            "title": "Agent {name} is failing",
+            "evidenceError": "{count} instance(s) reported an error on the latest status.",
+            "evidenceOffline": "{count} instance(s) have not reported for over 5 minutes (disconnected).",
+            "action": "Open Agent Control and check the run log and latest error before assigning more work."
+          },
+          "agentReview": {
+            "title": "Agent {name} has {count} outputs waiting for approval",
+            "evidence": "{count} items finished by the agent are waiting for human approval.",
+            "action": "Review the outputs and approve. Unapproved outputs are not counted as done."
+          }
+        },
+        "table": {
+          "title": "Agent registry · effectiveness",
+          "sub": "ROI is only reported when cost data and a time baseline exist",
+          "source": "Data sources",
+          "empty": "No agent accounts yet.",
+          "cols": {
+            "agent": "Agent",
+            "status": "Status",
+            "success": "Success",
+            "failed": "Failed",
+            "review": "Review",
+            "roi": "Time saved / ROI",
+            "cost": "Cost (USD)"
+          },
+          "costNote": "Cost: priced at API rates; subscription plans pay nothing extra.",
+          "costNoteMissing": "Cost: priced at API rates; subscription plans pay nothing extra. {count} runs have no cost yet."
+        },
+        "status": {
+          "active": "Active",
+          "idle": "Idle",
+          "error": "Error"
+        },
+        "sourceDefs": {
+          "agent": {
+            "term": "Agent",
+            "def": "Each row is one bot account in the AI agent list, combining all instances of that bot."
+          },
+          "status": {
+            "term": "Status",
+            "def": "Active = working. Idle = resting, paused, waiting for a machine, never reported or Stopped. Error = reported an error or silent for over 5 minutes (disconnected)."
+          },
+          "runs": {
+            "term": "Success / Failed",
+            "def": "Successful / failed runs in the selected period, from the run log."
+          },
+          "rate": {
+            "term": "Success Rate",
+            "def": "Success ÷ (success + failed) in the period. Periods without runs show No data yet."
+          },
+          "review": {
+            "term": "Review",
+            "def": "Tasks and subtasks assigned to the agent that are waiting for human approval or an answer, counted at time of viewing, not by period."
+          },
+          "cost": {
+            "term": "Cost (USD)",
+            "def": "Total cost of runs in the period, priced at API rates; subscription plans pay nothing extra. Older runs without cost are not added, so the figure may be lower than actual."
+          },
+          "roi": {
+            "term": "Time saved / ROI",
+            "def": "No time baseline yet, so it always shows No data yet."
+          },
+          "risk": {
+            "term": "Risk alerts",
+            "def": "Up to 5 highest-severity alerts: Finance / OS alerts from All alerts plus agent alerts (failing: high; waiting for approval: medium), computed each time the tab opens."
+          }
+        },
+        "allAlerts": {
+          "title": "All alerts",
+          "sub": "Filter by group, create tasks from alerts, mark as seen and edit alert thresholds."
+        }
+      },
       "radar": {
         "na": "N/A",
         "retry": "Try again",
