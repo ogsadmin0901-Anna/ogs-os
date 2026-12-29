@@ -25,11 +25,20 @@ export function maskFinancial(text: string): string {
   return out;
 }
 
+/** Chữ có số tiền / tỉ lệ (sẽ bị che nếu đi qua maskFinancial). */
+export const hasMoney = (text: string): boolean => maskFinancial(text) !== text;
+
 /** Mô tả event Google của cuộc họp. */
 export function eventDescription(input: { agenda: string | null; qmsUrl: string | null; hasGuests: boolean }): string {
   const agenda = input.agenda?.trim() ?? "";
   if (input.hasGuests) return maskFinancial(agenda);
   return [agenda, input.qmsUrl ? `${OS_LINK_PREFIX}${input.qmsUrl}` : ""].filter(Boolean).join("\n\n");
+}
+
+/** Mô tả gửi Google bị che số (cuộc họp có khách ngoài và Agenda có số tiền) → mô tả trên Google KHÔNG phải Agenda thật. */
+export function agendaMasked(input: { agenda: string | null; hasGuests: boolean }): boolean {
+  const agenda = input.agenda?.trim() ?? "";
+  return input.hasGuests && hasMoney(agenda);
 }
 
 /** Mô tả đọc từ Google → Agenda của Ogs OS: bỏ HTML đơn giản (Google Calendar web hay lưu <br>) và dòng "Mở trên Ogs OS" cuối. */
@@ -68,6 +77,8 @@ export interface GuestPreview {
   meetPending: boolean;
   /** Địa điểm (Offline). */
   place: string | null;
+  /** Tiêu đề / địa điểm có số tiền — 2 trường này gửi nguyên văn (không che) → khung xem trước cảnh báo trước khi lưu. */
+  moneyExposed: boolean;
 }
 
 const isHttp = (value: string) => /^https?:\/\/\S+$/i.test(value);
@@ -77,11 +88,14 @@ export function guestPreview(input: GuestPreviewInput): GuestPreview {
   const location = input.location?.trim() || null;
   const typedLink = location && isHttp(location) ? location : null;
   const link = input.mode === "ONLINE" ? (typedLink ?? input.meetUrl) : null;
+  const title = input.title.trim();
+  const place = input.mode === "OFFLINE" ? location : null;
   return {
-    title: input.title.trim(),
+    title,
     description: eventDescription({ agenda: input.agenda, qmsUrl: null, hasGuests: true }),
     link,
     meetPending: input.mode === "ONLINE" && !link,
-    place: input.mode === "OFFLINE" ? location : null,
+    place,
+    moneyExposed: hasMoney(title) || (place !== null && hasMoney(place)),
   };
 }

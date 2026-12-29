@@ -15025,6 +15025,7 @@
         "khongCoMoTa": "No description",
         "meetTaoKhiLuu": "Google Meet link is created on save",
         "xemTruocGhiChu": "Working link, space, client / project and money amounts (masked •••) are not sent to external guests.",
+        "canhBaoSoTien": "The title or location contains a money amount — these are sent to external guests as typed (not hidden). Consider removing it before saving.",
         "gioVn": "(GMT+7)"
       },
       "detail": {
@@ -15079,6 +15080,7 @@
         "giuBanOs": "Keep OS version",
         "layBanGoogle": "Use Google version",
         "choChuTriChon": "Waiting for the organizer to choose.",
+        "moTaDaChe": "The Google version is the description with amounts hidden (the meeting has external guests). Choosing “Use Google version” replaces the Agenda with the hidden version and loses the real figures.",
         "daGiuBanOs": "Kept the Ogs OS version and updated Google Calendar",
         "daLayBanGoogle": "Applied the Google version to the meeting",
         "chuaKetNoiGoogle": "Couldn't connect Google, please try again",

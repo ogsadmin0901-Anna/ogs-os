@@ -140,6 +140,15 @@ export function normalizePlan(plan: MergePlan): MergePlan {
   };
 }
 
+/**
+ * Cuộc họp có khách ngoài: mô tả trên Google là Agenda ĐÃ CHE số tiền (•••). Google sửa mô tả mà lấy thẳng về OS thì Agenda thật mất số
+ * mà không ai biết → coi là Xung đột (giữ bản OS, Chủ trì chọn). `masked` = Agenda hiện tại có số bị che khi gửi Google.
+ */
+export function guardMaskedDescription(plan: MergePlan, masked: boolean): MergePlan {
+  if (!masked || !plan.toOs.includes("description")) return plan;
+  return { ...plan, toOs: plan.toOs.filter((f) => f !== "description"), conflicts: [...plan.conflicts, "description"] };
+}
+
 export interface ConflictInfo {
   fields: SyncField[];
   /** Giá trị phía Google của các trường xung đột. */

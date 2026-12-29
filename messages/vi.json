@@ -15025,6 +15025,7 @@
         "khongCoMoTa": "Không có mô tả",
         "meetTaoKhiLuu": "Link Google Meet tạo khi lưu",
         "xemTruocGhiChu": "Không gửi Working link, Không gian, khách hàng / dự án và số tiền (đã che •••) cho khách ngoài.",
+        "canhBaoSoTien": "Tiêu đề hoặc địa điểm có số tiền — phần này gửi nguyên văn cho khách ngoài (không che). Nên bỏ số tiền trước khi lưu.",
         "gioVn": "(GMT+7)"
       },
       "detail": {
@@ -15079,6 +15080,7 @@
         "giuBanOs": "Giữ bản OS",
         "layBanGoogle": "Lấy bản Google",
         "choChuTriChon": "Chờ người chủ trì chọn bản.",
+        "moTaDaChe": "Bản Google là mô tả đã che số tiền (cuộc họp có khách ngoài). Chọn “Lấy bản Google” sẽ thay Agenda bằng bản đã che, mất số thật.",
         "daGiuBanOs": "Đã giữ bản Ogs OS và cập nhật Google Calendar",
         "daLayBanGoogle": "Đã lấy bản Google cho cuộc họp",
         "chuaKetNoiGoogle": "Chưa kết nối được Google, vui lòng thử lại",

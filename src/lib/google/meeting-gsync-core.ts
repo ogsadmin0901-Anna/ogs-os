@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { redis } from "@/lib/redis";
 import { vnYmd } from "@/lib/calendar-time";
 import { humanUserWhere } from "@/lib/system-users";
-import { agendaFromDescription, eventDescription } from "@/lib/meetings/meeting-guest-preview";
+import { agendaFromDescription, agendaMasked, eventDescription } from "@/lib/meetings/meeting-guest-preview";
 import type { MeetingRsvpValue } from "@/lib/meetings/meeting-model";
 import { googleAccessToken, GoogleNotConnectedError } from "./account";
 import { createCalendar, deleteCalendar, GoogleApiError, GoogleNetworkError } from "./calendar-api";
@@ -344,6 +344,7 @@ export interface ConflictRow {
   field: "title" | "description" | "time" | "location" | "attendees";
   os: string;
   google: string;
+  masked?: boolean;
 }
 
 /** Khung Xung đột của Meeting: bản OS hiện tại ↔ bản Google lúc phát hiện, theo từng trường. null = không xung đột. */
@@ -359,7 +360,11 @@ export async function meetingConflictRows(meetingId: string): Promise<ConflictRo
   const rows: ConflictRow[] = [];
   for (const field of conflict.fields) {
     if (field === "title") rows.push({ field, os: os.title, google: g.title ?? "" });
-    else if (field === "description") rows.push({ field, os: agendaFromDescription(os.description), google: agendaFromDescription(g.description ?? "") });
+    else if (field === "description") {
+      // Bản OS = Agenda thật (không phải bản đã che số gửi khách ngoài).
+      const masked = agendaMasked({ agenda: m.notes, hasGuests: m.guests.length > 0 });
+      rows.push({ field, os: masked ? (m.notes?.trim() ?? "") : agendaFromDescription(os.description), google: agendaFromDescription(g.description ?? ""), masked });
+    }
     else if (field === "location") rows.push({ field, os: os.location, google: g.location ?? "" });
     else if (field === "attendees") rows.push({ field, os: os.attendees.join(", "), google: (g.attendees ?? []).join(", ") });
     else if (!rows.some((r) => r.field === "time")) {

@@ -127,6 +127,8 @@ export interface MeetingConflictRow {
   field: "title" | "description" | "time" | "location" | "attendees";
   os: string;
   google: string;
+  /** Mô tả: bản Google là Agenda đã che số tiền (họp có khách ngoài) — lấy bản Google sẽ mất số thật. */
+  masked?: boolean;
 }
 
 /** OGS-372 — Chủ trì chọn bản khi Xung đột. */

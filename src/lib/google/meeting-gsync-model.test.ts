@@ -9,6 +9,7 @@ import {
   conflictInfo,
   eventPatchBody,
   failureKind,
+  guardMaskedDescription,
   importable,
   instanceWindow,
   isLegacyCalendar,
@@ -95,6 +96,13 @@ test("planMerge: chưa từng khớp (event cũ / vừa ghép) → OS là nguồ
 test("normalizePlan: OS đổi giờ bắt đầu, Google đổi giờ kết thúc → xung đột cả cặp giờ", () => {
   const plan = planMerge(snap(), { ...BASE, start: "2027-01-05T01:00:00.000Z" }, { ...BASE, end: "2027-01-05T04:00:00.000Z" });
   assert.deepEqual(normalizePlan(plan), { toOs: [], toGoogle: [], conflicts: ["start", "end"] });
+});
+
+test("guardMaskedDescription: họp có khách, Agenda có số bị che, Google sửa mô tả → Xung đột thay vì ghi đè Agenda", () => {
+  const plan = planMerge(snap(), BASE, { ...BASE, description: "Ngân sách ••• — thêm mục 2", location: "Phòng 3" });
+  assert.deepEqual(guardMaskedDescription(plan, true), { toOs: ["location"], toGoogle: [], conflicts: ["description"] });
+  // Agenda không có số bị che → lấy mô tả Google như thường.
+  assert.deepEqual(guardMaskedDescription(plan, false), { toOs: ["description", "location"], toGoogle: [], conflicts: [] });
 });
 
 test("conflictInfo / parseConflict: chỉ lưu giá trị Google của trường xung đột", () => {

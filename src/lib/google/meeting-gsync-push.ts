@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { agendaFromDescription } from "@/lib/meetings/meeting-guest-preview";
+import { agendaFromDescription, agendaMasked } from "@/lib/meetings/meeting-guest-preview";
 import {
   deleteCalendarEvent,
   getCalendarEvent,
@@ -14,6 +14,7 @@ import {
   apiCalendarId,
   conflictInfo,
   eventPatchBody,
+  guardMaskedDescription,
   isLegacyCalendar,
   newEventBody,
   normalizePlan,
@@ -80,8 +81,8 @@ export function pushMeeting(meetingId: string, opts: PushOptions = {}): Promise<
   return withLock(lockKey(meetingId), LOCK_TTL_SECONDS, () => pushLocked(meetingId, opts), () => markPending(meetingId), { waitMs: LOCK_WAIT_MS });
 }
 
-/** Lượt khác đang đồng bộ Meeting này → hẹn vòng nền đẩy lại (thay đổi vừa lưu không bị bỏ sót). */
-async function markPending(meetingId: string): Promise<PushOutcome> {
+/** Lượt khác đang đồng bộ Meeting này → hẹn vòng nền đẩy lại (thay đổi vừa lưu / thay đổi Google vừa đọc không bị bỏ sót). */
+export async function markPending(meetingId: string): Promise<PushOutcome> {
   const m = await db.timeBlock.findUnique({ where: { id: meetingId }, select: { userId: true } });
   if (m) {
     await db.googleMeetingLink.updateMany({
@@ -301,7 +302,8 @@ export async function reconcileOwn(
   const snapshot = parseSnapshot(link.lastSyncedSnapshot);
   const allDay = ev.allDay || (snapshot ? /^\d{4}-\d{2}-\d{2}$/.test(snapshot.google.start) : false);
   const osNow = osFieldsOf(m, allDay);
-  const plan = normalizePlan(planMerge(snapshot, osNow, gFields));
+  const masked = agendaMasked({ agenda: m.notes, hasGuests: m.guests.length > 0 });
+  const plan = guardMaskedDescription(normalizePlan(planMerge(snapshot, osNow, gFields)), masked);
   if (opts.keepOs) {
     plan.toGoogle.push(...plan.conflicts);
     plan.conflicts = [];

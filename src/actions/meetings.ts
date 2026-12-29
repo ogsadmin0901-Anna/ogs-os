@@ -109,7 +109,13 @@ interface ResolvedMeeting {
 }
 
 /** Kiểm + ghép dữ liệu form (dùng chung tạo / sửa): Không gian → space, khách, người chủ trì, người tham dự, khách ngoài, Google. */
-async function resolveInput(session: AuthSession, access: CalendarAccess, data: MeetingInputData): Promise<ResolvedMeeting> {
+async function resolveInput(
+  session: AuthSession,
+  access: CalendarAccess,
+  data: MeetingInputData,
+  /** Email khách đã có trên cuộc họp (sửa họp) — giữ được dù người sửa không có quyền mời khách. */
+  keptGuests: readonly string[] = [],
+): Promise<ResolvedMeeting> {
   timeOrThrow(data.startAt, data.endAt);
   const spaceId = await resolveMeetingSpace(session, access, data.area);
   const client =
@@ -122,7 +128,15 @@ async function resolveInput(session: AuthSession, access: CalendarAccess, data: 
   const warnings: MeetingWarning[] = [];
   const googleSync = data.googleSync && connected;
   if (data.googleSync && !connected) warnings.push("googleNotConnected");
-  const decision = guestDecision({ canInvite: await canInviteGuests(session), googleConnected: connected, googleSync, count: parsed.emails.length });
+  const kept = new Set(keptGuests.map((e) => e.toLowerCase()));
+  const newCount = parsed.emails.filter((e) => !kept.has(e)).length;
+  const decision = guestDecision({
+    canInvite: newCount > 0 ? await canInviteGuests(session) : false,
+    googleConnected: connected,
+    googleSync,
+    count: parsed.emails.length,
+    newCount,
+  });
   if (decision === "denied") throw new ActionError(MEETING_MSG.guestDenied);
   // Chưa kết nối Google / tắt đồng bộ → không lưu khách ngoài (Ogs OS không tự gửi lời mời qua email).
   const guestEmails = decision === "ok" ? parsed.emails : [];
@@ -247,7 +261,12 @@ export async function updateMeeting(id: string, input: MeetingInput): Promise<Me
   const data = parseInput(meetingInputSchema, input);
   const session = await requireAuth();
   const { row: prev, access } = await loadOwnMeeting(meetingId);
-  const r = await resolveInput(session, access, data);
+  const r = await resolveInput(
+    session,
+    access,
+    data,
+    prev.guests.map((g) => g.email),
+  );
   const prevRsvp = new Map(prev.attendees.map((a) => [a.userId, a]));
   const attendees = nextAttendees(prev.attendees, r.attendeeIds, r.organizerId);
   const prevGuests = new Map(prev.guests.map((g) => [g.email, g.rsvp]));

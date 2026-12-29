@@ -65,7 +65,11 @@ stateDiagram-v2
 | Organizer là người ngoài | Trường của Meeting chỉ xem; người OGS chỉ đổi được RSVP của mình. |
 | Họp lặp từ Google | Mỗi buổi trong 90 ngày tới = 1 Meeting, ghép theo id buổi (recurringEventId + originalStartTime). Sửa 1 buổi chỉ đổi buổi đó. |
 | Múi giờ | Lưu UTC; giờ Google luôn kèm offset (thiếu thì đọc `start.timeZone`). Event cả ngày giữ đúng ngày (00:00 giờ VN). |
-| Khách ngoài | Mô tả = Agenda đã che số tiền (•••), không Working link / Không gian / khách hàng / link Ogs OS. Form hiện "Khách ngoài sẽ thấy" trước khi lưu. |
+| Khách ngoài | Mô tả = Agenda đã che số tiền (•••), không Working link / Không gian / khách hàng / link Ogs OS. Form hiện "Khách ngoài sẽ thấy" trước khi lưu; tiêu đề / địa điểm có số tiền (gửi nguyên văn) → cảnh báo vàng. |
+| Google sửa mô tả của họp có khách | Mô tả trên Google là bản đã che số → không lấy thẳng về Agenda; báo Xung đột (khung ghi rõ bản Google đã che số), Chủ trì chọn. |
+| Sửa họp đến từ Google có khách ngoài | Khách đã có được giữ dù người sửa không có quyền mời khách; chỉ thêm khách MỚI mới cần quyền (CEO / Quản lý). |
+| Lượt đọc gặp Meeting đang được đẩy | Không bỏ qua: dòng ghép chuyển Chờ đồng bộ, lượt đẩy kế tiếp (≤ 10 phút) đọc lại event mới nhất rồi gộp. |
+| Người dùng xoá lịch "OGS Meeting" | Bỏ dòng ghép trên lịch đó, tạo lịch mới, Meeting do OS tổ chức đẩy lại. Họp do người ngoài tổ chức: giữ dòng ghép, KHÔNG tạo lại event (tránh mời lại Organizer ngoài). |
 
 ### Theo tài liệu Google Calendar API (guide "Synchronize resources efficiently")
 

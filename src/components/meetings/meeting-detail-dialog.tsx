@@ -95,6 +95,11 @@ function ConflictPanel({
                 <span className="whitespace-pre-wrap text-slate-800" data-conflict-google>{shown(row, row.google)}</span>
               </p>
             </div>
+            {row.masked && (
+              <p className="mt-1.5 text-[11.5px] leading-relaxed text-orange-900/80" data-conflict-masked>
+                {t("moTaDaChe")}
+              </p>
+            )}
           </li>
         ))}
       </ul>

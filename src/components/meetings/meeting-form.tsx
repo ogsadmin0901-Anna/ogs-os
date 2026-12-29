@@ -435,6 +435,16 @@ export function MeetingForm({
                   {preview.link ?? preview.place ?? (preview.meetPending ? t("meetTaoKhiLuu") : t("chuaNhap"))}
                 </dd>
               </dl>
+              {preview.moneyExposed && (
+                <p
+                  className="flex items-start gap-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-[11.5px] leading-relaxed text-amber-900 ring-1 ring-inset ring-amber-200"
+                  role="status"
+                  data-preview-money-warning
+                >
+                  <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
+                  {t("canhBaoSoTien")}
+                </p>
+              )}
               <p className="text-[11.5px] leading-relaxed text-sky-900/80">{t("xemTruocGhiChu")}</p>
             </div>
           )}

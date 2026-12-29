@@ -130,10 +130,20 @@ export function parseGuestEmails(text: string): { emails: string[]; invalid: str
   return { emails, invalid };
 }
 
-/** Ô Khách mời hiện với CEO / Quản lý; lưu được khi Organizer đã kết nối Google và bật đồng bộ Google. */
-export function guestDecision(input: { canInvite: boolean; googleConnected: boolean; googleSync: boolean; count: number }): "ok" | "denied" | "needGoogle" {
+/**
+ * Ô Khách mời hiện với CEO / Quản lý; lưu được khi Organizer đã kết nối Google và bật đồng bộ Google.
+ * `newCount` = số email khách CHƯA có trên cuộc họp (sửa họp): khách đã có (vd họp đến từ Google) giữ nguyên,
+ * chỉ thêm khách mới mới cần quyền mời khách. Bỏ trống = mọi khách đều mới (tạo họp).
+ */
+export function guestDecision(input: {
+  canInvite: boolean;
+  googleConnected: boolean;
+  googleSync: boolean;
+  count: number;
+  newCount?: number;
+}): "ok" | "denied" | "needGoogle" {
   if (input.count === 0) return "ok";
-  if (!input.canInvite) return "denied";
+  if (!input.canInvite && (input.newCount ?? input.count) > 0) return "denied";
   if (!input.googleConnected || !input.googleSync) return "needGoogle";
   return "ok";
 }

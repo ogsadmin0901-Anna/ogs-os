@@ -30,7 +30,7 @@ import {
   withLock,
   type SyncLink,
 } from "./meeting-gsync-core";
-import { pushMeeting, reconcileOwn, saveFailure } from "./meeting-gsync-push";
+import { markPending, pushMeeting, reconcileOwn, saveFailure } from "./meeting-gsync-push";
 
 // OGS-372 — đọc phần thay đổi trên lịch "OGS Meeting" của 1 người → Meeting (Google → OS). CHỈ lịch OS tạo; không đọc lịch chính / cá nhân.
 // Theo guide "Synchronize resources efficiently" của Google Calendar API:
@@ -47,6 +47,7 @@ import { pushMeeting, reconcileOwn, saveFailure } from "./meeting-gsync-push";
 //    (= recurringEventId + originalStartTime). Buổi biến mất khỏi chuỗi / chuỗi bị hủy → Meeting của buổi đó Đã hủy.
 
 const PAGE_SIZE = 100;
+const CALENDAR_GONE = "Lịch OGS Meeting đã bị xoá trên Google — cuộc họp do người ngoài tổ chức không được tạo lại";
 const MAX_PAGES = 50;
 
 interface PullContext {
@@ -77,7 +78,13 @@ export async function pullMeetingCalendar(userId: string, opts: { full?: boolean
     }
     if (result === "calendar-gone") {
       // Người dùng đã xoá lịch "OGS Meeting" trên Google → bỏ lịch + bảng ghép trên lịch đó; lần sau tạo lịch mới, Meeting của OS đẩy lại.
-      await db.googleMeetingLink.deleteMany({ where: { calendarId: target.calendarId } });
+      // Họp do người ngoài tổ chức: GIỮ dòng ghép (đánh dấu lỗi) — bỏ ghép thì vòng nền coi là "thiếu event", tạo event mới và mời lại
+      // chính Organizer ngoài (lời mời trùng). OS không phải nơi tổ chức họp đó nên không tạo lại.
+      await db.googleMeetingLink.deleteMany({ where: { calendarId: target.calendarId, externalOrganizer: null } });
+      await db.googleMeetingLink.updateMany({
+        where: { calendarId: target.calendarId, externalOrganizer: { not: null } },
+        data: { lastError: CALENDAR_GONE, nextRetryAt: null },
+      });
       await db.googleCalendarSync.updateMany({ where: { userId, calendarId: target.calendarId }, data: { calendarId: null, syncToken: null, lastFullSyncAt: null } });
       return "error";
     }
@@ -180,7 +187,8 @@ async function applyToLinked(ctx: PullContext, link: SyncLink, ev: ParsedEvent):
         await saveFailure(current, describeFailure(err));
       }
     },
-    () => undefined,
+    // Lượt đẩy đang chạy cho đúng Meeting này (syncToken vẫn đi tiếp) → hẹn lượt đẩy sau đọc lại event mới nhất, không bỏ sót thay đổi Google.
+    () => markPending(m.id).then(() => undefined),
   );
 }
 
