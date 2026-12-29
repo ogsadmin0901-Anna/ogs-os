@@ -31,6 +31,7 @@ import {
   type ContactDraft,
 } from "@/lib/crm/clients-create-model";
 import { createClientStudio, loadClientStudioForm } from "@/lib/crm/client-studio-server";
+import { resolveCustomerCreateSpaceId } from "@/lib/crm/clients-space-server";
 import type { ClientStudioDraft, ClientStudioFormData, ClientStudioResult } from "@/lib/crm/client-studio-model";
 
 /** Dữ liệu gửi lên từ form Tạo khách (drawer). */
@@ -68,7 +69,8 @@ export interface CreateClientInput {
 export async function createClientFromScreen(spaceId: string, input: CreateClientInput): Promise<{ id: string; code: string | null }> {
   const session = await requireAuth();
   assertCanCreate(session);
-  const sid = await assertSpaceAccess(session, spaceId, "read");
+  // OGS-383: khách chỉ tạo trong space Clients (createCustomer cũng kiểm lại).
+  const sid = await assertSpaceAccess(session, await resolveCustomerCreateSpaceId(spaceId), "read");
   const raw = (typeof input === "object" && input !== null ? input : {}) as Partial<CreateClientInput>;
   const contacts = Array.isArray(raw.contacts) ? (raw.contacts as ContactDraft[]) : [];
   const channels = Array.isArray(raw.channels) ? raw.channels : [];

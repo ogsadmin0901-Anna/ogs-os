@@ -8060,7 +8060,7 @@
       "quickCreateFlows": {
         "dong": "Đóng",
         "dangTai": "Đang tải…",
-        "chonSpaceCRMDeLuu": "Chọn không gian CRM để lưu",
+        "chuaCoKhongGianClients": "Chưa có không gian Khách hàng — chưa thêm khách được",
         "huy": "Huỷ",
         "space": "Không gian",
         "chonSpace": "Chọn không gian",
@@ -18096,6 +18096,8 @@
     "myWorkOrderDanhSachSai": "Danh sách việc không hợp lệ",
     "openAssigneeChuaOSpace": "{name} chưa ở space này — thêm vào space trước",
     "clientListChiCeoQuanLyDoiTrangThai": "Chỉ CEO và Quản lý kinh doanh đổi được trạng thái khách",
+    "clientsSpaceChiTaoTrongClients": "Khách hàng chỉ được tạo trong không gian Khách hàng",
+    "clientsSpaceChuaCo": "Chưa có không gian Khách hàng",
     "meetingKhongTonTai": "Cuộc họp không tồn tại hoặc bạn không có quyền xem",
     "meetingChiChuTri": "Chỉ người chủ trì được sửa, hủy hoặc đánh dấu hoàn thành cuộc họp",
     "meetingDaHuy": "Cuộc họp đã hủy — không sửa hay mở lại được",
