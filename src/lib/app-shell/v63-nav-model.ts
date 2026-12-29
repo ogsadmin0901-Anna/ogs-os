@@ -3,7 +3,7 @@ import type { V63Role } from "@/lib/rbac/v63-model";
 import { SYSTEM_CEO_ONLY_PREFIXES } from "@/lib/data-hub/data-hub-ceo-model";
 import { GOALS_CEO_ONLY_PREFIXES } from "@/lib/goal-ceo-model";
 import { PRODUCTS_CEO_ONLY_PREFIXES } from "@/lib/products-ceo-model";
-import { CALENDAR_HREF, MY_WORK_HREF, isSpaceSettingsPath, spaceIdOfPath, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { CALENDAR_HREF, MY_WORK_HREF, isGeneralSpace, isSpaceSettingsPath, spaceIdOfPath, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { spaceFrameOf } from "@/lib/spaces/space-frame-model";
 
 // Menu V6.3 theo vai trò (OGS-166, spec mục 7 — Mockup V6.3, Anna 19/12). THUẦN — 1 model dùng chung cho sidebar máy tính, menu chính
@@ -28,6 +28,8 @@ import { spaceFrameOf } from "@/lib/spaces/space-frame-model";
 // OGS-294 (Anna 26/12): Lịch gộp vào Công việc — thành tab "Lịch" của trang Công việc (/calendar), bỏ mục "Lịch" khỏi menu trái và thanh
 // dưới. Mọi trang /calendar (kể cả màn cũ chỉ mở bằng link) sáng mục Công việc. Thanh dưới: chỗ của Lịch thay bằng "Dự án" (giống CEO) —
 // người thiếu Xem Dự án thì thanh còn 4 mục.
+// OGS-384: mục "General" (space GEN, loại Đơn giản) ngay dưới Công việc / Chấm công, chỉ thành viên GEN thấy (layout truyền link space GEN;
+// không có link = không là thành viên → ẩn). Không thêm vào thanh dưới (đã đủ 5 mục).
 
 export type V63NavKey =
   | "ceo-overview"
@@ -36,6 +38,7 @@ export type V63NavKey =
   | "people-home"
   | "tasks"
   | "attendance"
+  | "general"
   | "clients"
   | "commerce"
   | "goals"
@@ -54,6 +57,8 @@ export interface V63NavDef {
   href: string | null;
   /** Cần ÍT NHẤT 1 quyền trong danh sách; [] = ai đăng nhập cũng thấy. */
   anyOf: readonly PermissionKey[];
+  /** OGS-384: chỉ hiện khi layout truyền link thay (hrefOverride) — vd General chỉ có link khi người xem là thành viên space GEN. */
+  needsHref?: true;
   /** Hành động thay cho link. */
   action?: "feedback";
   /** Trang tạm "Đang xây dựng". */
@@ -100,6 +105,8 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
   "people-home": { key: "people-home", href: V63_HREF.peopleHome, anyOf: ["people.view"] },
   tasks: { key: "tasks", href: MY_WORK_HREF, anyOf: [] },
   attendance: { key: "attendance", href: V63_HREF.attendance, anyOf: [] },
+  // OGS-384: link = space GEN người xem là thành viên (generalSpaceHref); không có → ẩn mục.
+  general: { key: "general", href: null, anyOf: [], needsHref: true },
   clients: { key: "clients", href: V63_HREF.clients, anyOf: ["clients.view"] },
   // OGS-226 v2 (menu Sales & Operation): cùng quyền với mục 04 / Goals / Products của menu cũ và luật chặn trang.
   commerce: { key: "commerce", href: V63_HREF.commerce, anyOf: ["commerce.view", "commerce.manage"] },
@@ -117,8 +124,8 @@ export const V63_NAV: Readonly<Record<V63NavKey, V63NavDef>> = {
   feedback: { key: "feedback", href: null, anyOf: [], action: "feedback" },
 };
 
-// OGS-294: bỏ "calendar" — Lịch là tab trong Công việc.
-const COMMON_WORK: readonly V63NavKey[] = ["tasks", "attendance"];
+// OGS-294: bỏ "calendar" — Lịch là tab trong Công việc. OGS-384: General ngay dưới Công việc / Chấm công.
+const COMMON_WORK: readonly V63NavKey[] = ["tasks", "attendance", "general"];
 // OGS-214: "Gửi góp ý" chuyển vào menu Account (mục Trợ giúp và Gửi góp ý → /feedback) — không còn ở menu trái.
 const COMMON_TAIL: readonly V63NavKey[] = ["company-hub", "chat", "notifications"];
 
@@ -182,7 +189,8 @@ export function v63ItemAllowed(
 }
 
 /**
- * Menu của 1 vai trò, bỏ mục người xem thiếu quyền (vd quyền bị thu riêng). `hrefOverride` thay link (Clients → space CRM đầu tiên).
+ * Menu của 1 vai trò, bỏ mục người xem thiếu quyền (vd quyền bị thu riêng). `hrefOverride` thay link (Clients → space CRM đầu tiên;
+ * General → space GEN — không truyền thì bỏ mục General).
  */
 export function v63Menu(
   role: V63Role,
@@ -195,6 +203,7 @@ export function v63Menu(
     for (const key of keys) {
       const def = V63_NAV[key];
       if (!v63ItemAllowed(def, has, ctx)) continue;
+      if (def.needsHref && !hrefOverride[key]) continue;
       out.push({
         key,
         href: hrefOverride[key] ?? def.href,
@@ -313,7 +322,10 @@ export function activeV63NavKey(pathname: string, _search: string, spaces: reado
   if (isSpaceSettingsPath(pathname)) return "data-hub";
   // OGS-381: trang của space FIN (chi tiết việc FIN) nằm trong mục Báo cáo & Tài chính.
   const spaceId = spaceIdOfPath(pathname);
-  if (spaceId && spaceFrameOf(spaces.find((s) => s.id === spaceId)) === "finance") return "finance";
+  const space = spaceId ? spaces.find((s) => s.id === spaceId) : undefined;
+  if (spaceFrameOf(space) === "finance") return "finance";
+  // OGS-384: mọi trang của space General (Bảng, Danh sách, chi tiết việc) → mục General.
+  if (isGeneralSpace(space)) return "general";
   if (isClientsPath(pathname, spaces)) return "clients";
   for (const [base, key] of PREFIX_KEYS) if (startsWith(pathname, base)) return key;
   return null;

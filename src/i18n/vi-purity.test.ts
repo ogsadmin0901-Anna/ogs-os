@@ -318,7 +318,9 @@ test("OGS-226: menu V6.3 bản VI — tên riêng Company Hub / Chat giữ, còn
   const vi = DICTIONARIES[0].vi;
   const nav = (vi.common as MessageTree).v63Nav as MessageTree;
   assert.deepEqual(Object.values(nav.label as MessageTree), [
-    "Tổng quan CEO", "Trang chủ", "Trang chủ Tài chính", "Trang chủ Nhân sự", "Công việc", "Lịch", "Chấm công & OT", "Khách hàng",
+    "Tổng quan CEO", "Trang chủ", "Trang chủ Tài chính", "Trang chủ Nhân sự", "Công việc", "Lịch", "Chấm công & OT",
+    // OGS-384: space General — cùng tên chip General của hộp Tạo việc.
+    "General", "Khách hàng",
     // OGS-226 v2: 3 mục của menu Kinh doanh & Vận hành.
     "Vận hành thương mại", "Mục tiêu", "Sản phẩm",
     "Tài chính", "Nhân sự", "Hệ thống", "Company Hub", "Chat", "Thông báo", "Gửi góp ý",

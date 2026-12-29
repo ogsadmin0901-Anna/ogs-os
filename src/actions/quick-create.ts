@@ -266,7 +266,7 @@ export interface TaskCreateArea {
 export async function getTaskCreateSetup(opts?: { pageSpaceId?: string | null }): Promise<{ areas: TaskCreateArea[] }> {
   const session = await requireAuth();
   const actor = await loadAreaActor(session);
-  // OGS-355: General chỉ đưa vào form khi bật cờ CREATE_STUDIO_TASK_OTHERS (gộp xong mới bật; tắt cờ = quay lui, chip ẩn ở mọi form).
+  // OGS-355 / OGS-384: General đưa vào form khi cờ CREATE_STUDIO_TASK_OTHERS bật (mặc định bật; đặt =0 = quay lui, chip ẩn ở mọi form).
   const allowed = allowedAreas(actor).filter((area) => area !== "GENERAL" || isTaskOthersOn(process.env));
   const pageSpaceId = typeof opts?.pageSpaceId === "string" && isId(opts.pageSpaceId) ? opts.pageSpaceId : null;
   const areas = await Promise.all(
