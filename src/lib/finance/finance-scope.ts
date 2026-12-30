@@ -135,6 +135,17 @@ export function invoiceDateWhere(from: string, to: string): Prisma.FinInvoiceWhe
   return { OR: [{ issueDate: { gte: dbDay(from), lte: dbDay(to) } }, { issueDate: null }] };
 }
 
+/**
+ * OGS-402 (G1): hóa đơn của tab Doanh thu & Hóa đơn theo kỳ = ngày ghi nhận doanh thu trong khoảng; chưa có ngày ghi nhận → ngày hóa đơn
+ * trong khoảng; chưa có cả 2 ngày → vẫn hiện (để mở / sửa được, như invoiceDateWhere).
+ */
+export function recognitionDateWhere(from: string, to: string): Prisma.FinInvoiceWhereInput {
+  const range = { gte: dbDay(from), lte: dbDay(to) };
+  return {
+    OR: [{ revenueRecognitionDate: range }, { revenueRecognitionDate: null, issueDate: range }, { revenueRecognitionDate: null, issueDate: null }],
+  };
+}
+
 /** Việc FIN theo From–To (theo hạn): hạn trong khoảng HOẶC chưa có hạn — việc chưa có hạn vẫn hiện ở tab Tasks (xếp cuối). */
 export function taskDeadlineWhere(from: string, to: string): Prisma.WorkItemWhereInput {
   return { OR: [{ deadline: { gte: dbDay(from), lte: dbDay(to) } }, { deadline: null }] };
