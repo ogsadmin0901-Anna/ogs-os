@@ -8,38 +8,16 @@ import { formatBizValue } from "@/lib/ceo/goal-business-model";
 import { fmtYmd } from "@/lib/ceo/ceo-ops-model";
 import { arapHref, type CashBalance, type CashPendingRow, type CashTopRow } from "@/lib/ceo/ceo-cash-model";
 import type { CashView } from "@/lib/ceo/ceo-cash-server";
-import { CeoPeriodBar } from "@/components/ceo/ceo-period-bar";
-import { CeoCashRefresh } from "@/components/ceo/ceo-cash-refresh";
 import { CASH_MOCK, FitMoney, MockBlockError, MockCard, MockEmpty, MockMissing, MockPill, MockStat, mockButton, mockRow, mockTable } from "@/components/ceo/ceo-cash-ui";
 
 // Tab Dòng tiền & Công nợ (OGS-340 → OGS-361 dựng lại theo mockup Anna 28/12) — phần HIỂN THỊ thuần (trang /ceo nạp dữ liệu). Thứ tự:
-// đầu tab (eyebrow + tiêu đề + dòng phụ; phải: Kỳ báo cáo + Làm mới) → banner Cash control (Dòng tiền thuần) → 4 thẻ số → [Cashflow theo
-// tháng | AR Aging] → [Ngân sách & dự báo | Chờ xử lý] → Công nợ theo khách → phần giữ của OS (lọc Trạng thái HĐ, 5 thẻ, Chờ CEO duyệt,
-// Top 5 cần chi). Tiền luôn đủ chữ số (số dài thì giảm cỡ chữ, không cắt, không rút gọn). Ô không có nguồn → «Chưa có dữ liệu», không ghi 0.
+// [phần đầu chung CeoTabHero — OGS-380, tách từ đầu tab này] → banner Cash control (Dòng tiền thuần) → 4 thẻ số → [Cashflow theo tháng |
+// AR Aging] → [Ngân sách & dự báo | Chờ xử lý] → Công nợ theo khách → phần giữ của OS (lọc Trạng thái HĐ, 5 thẻ, Top 5 cần chi).
+// Tiền luôn đủ chữ số (số dài thì giảm cỡ chữ, không cắt, không rút gọn). Ô không có nguồn → «Chưa có dữ liệu», không ghi 0.
 
 type Tr = ReturnType<typeof useTranslations>;
 
 const money = (v: number, locale: BizLocale) => formatBizValue("VND", v, locale);
-
-// ---------- Đầu tab ----------
-
-/** Đầu tab (vẽ ngay, ngoài Suspense): eyebrow 13px #3b795e, tiêu đề 26–39px, dòng phụ 15px; bên phải chọn Kỳ báo cáo + Làm mới. */
-export function CeoCashHero({ period, today }: { period: string; today: string }) {
-  const t = useTranslations("components.ceo.cash.hero");
-  return (
-    <section className="flex flex-wrap items-end justify-between gap-4 text-[#172b25]" data-ceo-cash-hero>
-      <div className="min-w-0">
-        <span className="text-[13px] font-[750] uppercase tracking-[1.2px] text-[#3b795e]">{t("eyebrow")}</span>
-        <h2 className="mt-1 text-[clamp(26px,4vw,39px)] font-semibold leading-[1.1] tracking-[-1.4px]">{t("tieuDe")}</h2>
-        <p className="mt-1.5 text-[15px] text-[#667a70]">{t("moTa")}</p>
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <CeoPeriodBar value={period} today={today} linked label={t("kyBaoCao")} />
-        <CeoCashRefresh />
-      </div>
-    </section>
-  );
-}
 
 // ---------- Banner ----------
 

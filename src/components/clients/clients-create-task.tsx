@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { QuickCreateDialog } from "@/components/quick-create/quick-create-button";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import type { GrowthSource } from "@/lib/crm/growth-source-model";
+import { CLIENTS_MAIN_ACTION_EVENT, type ClientsMainAction } from "@/lib/crm/clients-screen-model";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,6 +22,7 @@ export function ClientsCreateTaskButton({
   label,
   className,
   id,
+  delegate = false,
 }: {
   spaceId: string;
   customerId?: string | null;
@@ -29,13 +31,27 @@ export function ClientsCreateTaskButton({
   label?: string;
   className?: string;
   id?: string;
+  /**
+   * OGS-360: nút chính đầu màn ở tab Công việc — nhờ thân tab mở form (CLIENTS_MAIN_ACTION_EVENT "createTask") để chọn sẵn nguồn theo chip đang
+   * chọn; thân tab không nhận (đang lỗi / chưa tải) → tự mở form như cũ.
+   */
+  delegate?: boolean;
 }) {
   const t = useTranslations("components.clients.tree");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" id={id} onClick={() => setOpen(true)} className={className ?? cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}>
+      <button
+        type="button"
+        id={id}
+        onClick={() => {
+          if (delegate) {
+            const ask = new CustomEvent<ClientsMainAction>(CLIENTS_MAIN_ACTION_EVENT, { detail: "createTask", cancelable: true });
+            if (!window.dispatchEvent(ask)) return;
+          }
+          setOpen(true);
+        }} className={className ?? cn(OS_ACTION_CLASS, "h-9 px-3 text-[13px]")}>
         {label ?? (
           <>
             <Plus size={14} aria-hidden />

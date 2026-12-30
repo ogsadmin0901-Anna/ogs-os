@@ -1,9 +1,7 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { RefreshCw } from "lucide-react";
 import { MoneyText } from "@/components/os/os-ui";
 import { cn } from "@/lib/utils";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
@@ -12,25 +10,9 @@ import { formatOneDecimal } from "@/lib/ceo/ceo-goal-cards-model";
 import { barRatios, type ContributionSlice, type MoneyState } from "@/lib/ceo/ceo-clients-model";
 import { BarRow, MOCK_COLORS } from "@/components/ceo/ceo-clients-bars";
 
-// Phần chạy trên máy của tab «Danh mục khách hàng» (OGS-341, dựng theo mockup Anna 28/12): nút «Làm mới» ở hero và thẻ «Doanh thu theo
-// khách» có chuyển Khách / PIC / Tier (mockup chỉ vẽ theo khách; spec cần cả PIC / Tier nên gộp vào 1 thẻ). Thanh ngang dài theo mục lớn nhất.
-
-export function CeoRefreshButton() {
-  const t = useTranslations("components.ceo.clientsTab");
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  return (
-    <button
-      type="button"
-      onClick={() => start(() => router.refresh())}
-      disabled={pending}
-      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-semibold text-os-ink hover:bg-os-soft disabled:opacity-60"
-    >
-      <RefreshCw size={14} aria-hidden className={cn(pending && "animate-spin motion-reduce:animate-none")} />
-      {t("hero.lamMoi")}
-    </button>
-  );
-}
+// Phần chạy trên máy của tab «Danh mục khách hàng» (OGS-341, dựng theo mockup Anna 28/12): thẻ «Doanh thu theo khách» có chuyển Khách /
+// PIC / Tier (mockup chỉ vẽ theo khách; spec cần cả PIC / Tier nên gộp vào 1 thẻ). Thanh ngang dài theo mục lớn nhất. OGS-380: nút «Làm
+// mới» chuyển sang phần đầu chung (ceo-refresh-button.tsx).
 
 type Mode = "client" | "pic" | "tier";
 

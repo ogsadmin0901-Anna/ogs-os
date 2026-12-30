@@ -401,7 +401,9 @@ test("AC4: tắt hiệu ứng radar → lưu theo người xem; tải lại đ�
   const header = read("src/components/ceo/radar/radar-header.tsx");
   assert.ok(header.includes("localStorage.setItem(key, next ? RADAR_FX_ON : RADAR_FX_OFF)"));
   assert.ok(header.includes("radarFxOn(readStored(key))"));
-  assert.match(header, /motion-reduce:animate-none/);
+  // Máy bật «giảm chuyển động» → vòng quét đứng yên (CSS chung Tab 2). OGS-380: nút Làm mới chuyển sang phần đầu chung, icon xoay cũng tắt.
+  assert.match(read("src/components/ceo/radar/ceo-mockup.css"), /@media \(prefers-reduced-motion: reduce\) \{\s*\.ceo-mock \.cp-sweep \{\s*animation: none;/);
+  assert.match(read("src/components/ceo/ceo-refresh-button.tsx"), /motion-reduce:animate-none/);
 });
 
 // ---------- AC2 / AC5: nối dây ----------

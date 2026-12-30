@@ -2,16 +2,14 @@
 
 import "./ceo-mockup.css";
 import "./radar-tab2.css";
-import { useCallback, useSyncExternalStore, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { Pause, Play, RefreshCw } from "lucide-react";
+import { useCallback, useSyncExternalStore } from "react";
+import { Pause, Play } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { CeoPeriodBar } from "@/components/ceo/ceo-period-bar";
 import { RADAR_FX_OFF, RADAR_FX_ON, radarFxKey, radarFxOn } from "@/components/ceo/radar/radar-fx-model";
-import { cn } from "@/lib/utils";
 
-// Đầu trang + vòng radar của Tab 2 «CEO Radar». OGS-363 dựng lại theo mockup Anna: đầu trang (.hero — vẽ ngay ngoài Suspense, trang /ceo
-// đặt trong khung `.ceo-mock .ceo-radar`) và vòng .signal trong banner xanh. CSS chung ceo-mockup.css + riêng Tab 2 radar-tab2.css nạp ở đây.
+// Vòng radar của Tab 2 «CEO Radar» (OGS-363 theo mockup Anna: vòng .signal trong banner xanh; trang /ceo đặt tab trong khung `.ceo-mock
+// .ceo-radar`). CSS chung ceo-mockup.css + riêng Tab 2 radar-tab2.css nạp ở đây. OGS-380: đầu trang (.hero) + Làm mới chuyển sang phần đầu
+// chung của 7 tab (ceo-tab-hero.tsx).
 // OGS-339: hiệu ứng quét nhẹ + nút Tắt / Bật hiệu ứng — lựa chọn nhớ theo người xem (radar-fx-model.ts), tải lại trang vẫn giữ.
 // Người bật "giảm chuyển động" ở máy → radar đứng yên.
 
@@ -55,44 +53,6 @@ export function useRadarFx(userId: string): [boolean, (on: boolean) => void] {
     [key],
   );
   return [on, set];
-}
-
-/** Đầu trang Tab 2 (.hero, OGS-363): eyebrow, tiêu đề, mô tả; bên phải (.period) = bộ chọn kỳ chung của OS («Kỳ báo cáo») + nút Làm mới. */
-export function RadarHero({ period, today }: { period: string; today: string }) {
-  const t = useTranslations("components.ceo.radar.tab2.hero");
-  return (
-    <section className="cp-hero" data-ceo-radar-hero>
-      <div className="min-w-0">
-        <span className="cp-eyebrow">{t("eyebrow")}</span>
-        <h2 className="cp-title">{t("title")}</h2>
-        <p>{t("desc")}</p>
-      </div>
-      <div className="cp-period">
-        <CeoPeriodBar value={period} today={today} linked label={t("period")} />
-        <RadarRefresh />
-      </div>
-    </section>
-  );
-}
-
-/** «Làm mới»: máy chủ nạp lại số của kỳ đang chọn (không đổi nguồn). */
-function RadarRefresh() {
-  const t = useTranslations("components.ceo.radar.tab2.hero");
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  return (
-    <button
-      type="button"
-      className="cp-btn"
-      onClick={() => start(() => router.refresh())}
-      disabled={pending}
-      aria-busy={pending || undefined}
-      data-ceo-radar-refresh
-    >
-      <RefreshCw size={14} aria-hidden className={cn(pending && "animate-spin motion-reduce:animate-none")} />
-      {t("refresh")}
-    </button>
-  );
 }
 
 /** Vòng radar của banner (.signal / .sweep) + nút Tắt / Bật hiệu ứng (nhớ theo người xem). Máy bật «giảm chuyển động» → đứng yên. */

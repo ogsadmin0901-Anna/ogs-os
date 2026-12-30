@@ -10,7 +10,7 @@ import { OtReportPanel } from "@/components/attendance/ot-report-panel";
 import { PeopleBodySkeleton, PeopleScreen } from "@/components/ceo/people/people-view";
 
 // Tab 6 «Nhân sự & Năng lực» (OGS-343) — server component: trang /ceo đã chặn người không phải CEO V6.3 + ceo.radar; ở đây kiểm lại
-// TRƯỚC khi nạp số (phòng khi tab được gắn ở chỗ khác). Kỳ = bộ chọn kỳ chung ở đầu trang (PeopleHero — page.tsx, ngoài Suspense).
+// TRƯỚC khi nạp số (phòng khi tab được gắn ở chỗ khác). Kỳ = bộ chọn kỳ chung ở phần đầu chung (CeoTabHero — page.tsx, ngoài Suspense).
 // Dưới bảng «Capacity theo vai trò»: khối «Báo cáo OT» = ĐÚNG màn Báo cáo của trang Chấm công & OT (OtReportPanel, giữ ô Tháng riêng, số
 // tải qua /api/v1/attendance/ot/report — quyền cũ OGS-195). Tab CEO chỉ xem: KHÔNG có nút Khoá kỳ (canLock = false).
 
