@@ -10,6 +10,7 @@ import { FormGrid, KpiCard, KpiGrid, OS_ACTION_CLASS, OS_INPUT_CLASS, OsTable, S
 import { BTN_DANGER, BTN_GHOST, FinModal, ModalFooter, MoneyField, ReadonlyField, SelectField, TextAreaField, TextField, useFinanceAction, useFinFmt } from "@/components/finance/finance-ui";
 import { createFinBankMatch, deleteFinBankMatch, saveFinBankMonthStatement, updateFinBankMatch } from "@/actions/finance-bank";
 import type { AgingRow, AgingView, DueTone } from "@/lib/finance/finance-formulas";
+import { ARAP_ANCHOR } from "@/lib/finance/finance-catalog";
 import type { ArApView, ReconciliationView, ReconOptions } from "@/lib/finance/finance-queries";
 import {
   DOC_TYPES,
@@ -353,12 +354,15 @@ function AlertChip({ row }: { row: AgingRow }) {
 }
 
 function AgingSection({
+  id,
   title,
   hint,
   labelHeader,
   view,
   hrefOf,
 }: {
+  /** OGS-401: neo #fin-ar / #fin-ap — nút Xem AR / Xem AP ở Tổng quan cuộn tới đúng phần. */
+  id: string;
   title: string;
   hint: string;
   labelHeader: string;
@@ -403,7 +407,7 @@ function AgingSection({
     { key: "alert", header: t("cot.canhBao"), mobile: "status", cell: (r) => <AlertChip row={r} /> },
   ];
   return (
-    <SectionCard title={title} subtitle={hint} action={<span className="text-[13px] font-semibold text-os-ink">{t("tong", { value: f.vnd(view.total) })}</span>}>
+    <SectionCard id={id} className="scroll-mt-4" title={title} subtitle={hint} action={<span className="text-[13px] font-semibold text-os-ink">{t("tong", { value: f.vnd(view.total) })}</span>}>
       <KpiGrid cols={4} className="mb-3">
         {view.buckets.map((b) => (
           <KpiCard
@@ -432,8 +436,9 @@ export function ArApTab({ view, canManage }: { view: ArApView; canManage: boolea
   return (
     <div className="min-w-0 space-y-[var(--os-block-gap)]">
       <p className="text-[12px] text-os-muted">{t("tinhToiNgay", { date: f.ymd(view.asOf) })}</p>
-      <AgingSection title={t("ar")} hint={t("arGoiY")} labelHeader={t("cot.hopDong")} view={view.ar} hrefOf={(r) => `/finance/invoices/${r.id}`} />
+      <AgingSection id={ARAP_ANCHOR.ar} title={t("ar")} hint={t("arGoiY")} labelHeader={t("cot.hopDong")} view={view.ar} hrefOf={(r) => `/finance/invoices/${r.id}`} />
       <AgingSection
+        id={ARAP_ANCHOR.ap}
         title={t("ap")}
         hint={t("apGoiY")}
         labelHeader={t("cot.nhaCungCapNoiDung")}

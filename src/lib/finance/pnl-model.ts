@@ -2,20 +2,27 @@ import { countsAsRevenue } from "@/lib/finance/finance-catalog";
 import { fmt, type FinLocale, type FinMessages } from "@/lib/finance/pnl-i18n";
 import { vnParts } from "@/lib/vn-time";
 import { COMPANY_START_MONTH, COMPANY_START_YEAR, clampStartYear, isSelectableYear } from "@/lib/company-start";
+import type { PeriodChecklist } from "@/lib/finance/period-close-model";
 
 // Báo cáo Doanh thu / Chi phí / Lợi nhuận — Kế hoạch vs Thực tế (OGS-85, spec mục 6–7). THUẦN (không DB, không giờ hệ thống — "bây giờ"
 // do người gọi truyền vào). Đọc DB: pnl-queries.ts. Test: pnl-model.test.ts.
 //
 // Cách tính (số trước VAT, ngày theo lịch VN — cột @db.Date). Dòng theo Mockup / sheet 08 (OGS-250, Anna chốt 24/12 17:59):
-//  - DOANH THU DỊCH VỤ = tổng hóa đơn loại Doanh thu có ngày hóa đơn trong kỳ (không gồm Đặt cọc, Thu hộ).
+//  - DOANH THU DỊCH VỤ = tổng hóa đơn loại Doanh thu có ngày ghi nhận trong kỳ (D1 OGS-401: trống thì ngày hóa đơn — revenueDateWhere)
+//    (không gồm Đặt cọc, Thu hộ).
 //  - Khoản chi (chỉ Sub-category Ghi P&L) xếp dòng theo Category — pnlLineOfExpense: Chi phí trực tiếp · Chi phí nhân sự · Chi phí bán hàng ·
 //    Chi phí G&A. Khoản chi cũ chưa có Category: gắn hợp đồng → trực tiếp, còn lại → G&A.
 //  - LÃI GỘP = DT − trực tiếp; Biên lãi gộp % = Lãi gộp / DT × 100 (DT = 0 → "—"); EBITDA = Lãi gộp − nhân sự − bán hàng − G&A;
-//    PBT = EBITDA − D&A; NPAT = PBT − Thuế TNDN. D&A, Thuế TNDN: OS chưa có nguồn số → 0 (đợt sheet 08).
-//  - Kế hoạch theo lineKey (REVENUE · COGS · STAFF · SALES · GA · DA · CIT) từng tháng; quý / năm chỉ cộng khi ĐỦ mọi tháng, thiếu →
-//    "Chưa có". Dòng tổng KH chỉ khi đủ dòng thành phần. Lọc khách / dự án / dịch vụ / kênh → KH "Chưa có" mọi dòng.
-//  - Chênh lệch = TT − KH; % đạt = TT / KH × 100. KH "Chưa có" → 2 ô trống; KH = 0 → % đạt "—".
-//  - Lọc Cost Center → chỉ 4 dòng chi phí từ khoản chi có số Thực tế (của CC đó), các ô khác "—".
+//    PBT = EBITDA − D&A; NPAT = PBT − Thuế TNDN. OGS-406: D&A, Thuế TNDN Thực tế OS chưa có nguồn số → ô "N/A" (không ghi 0); PBT / NPAT
+//    khi đó tính như D&A / Thuế = 0 (chú thích dưới bảng: "chưa trừ Khấu hao / Thuế TNDN").
+//  - Kế hoạch (Budget — Q1 PO 30/12: bảng Kế hoạch tháng fin_plan_line, coi như đã duyệt) theo lineKey (REVENUE · COGS · STAFF · SALES · GA ·
+//    DA · CIT) từng tháng; quý / năm chỉ cộng khi ĐỦ mọi tháng, thiếu → N/A. Dòng tổng KH chỉ khi đủ dòng thành phần. Lọc khách / dự án /
+//    dịch vụ / kênh → KH N/A mọi dòng.
+//  - OGS-406 (V4, đúng 7 cột): Chỉ tiêu · Kế hoạch · % DT kế hoạch · Thực tế · % DT thực tế · Chênh lệch · % đạt / sử dụng.
+//    % DT = dòng / Doanh thu cùng kỳ (cùng cột KH hoặc TT) × 100; DT = 0 / thiếu → N/A. Chênh lệch = TT − KH (Biên lãi gộp: điểm % "đpt").
+//    % đạt (dòng doanh thu / lợi nhuận) và % sử dụng (dòng chi phí) cùng công thức TT / KH × 100; KH = 0 / thiếu → N/A.
+//    Dòng Biên lãi gộp: 2 cột % DT và % đạt không áp dụng ("—").
+//  - Lọc Cost Center → chỉ 4 dòng chi phí từ khoản chi có số Thực tế (của CC đó), các ô khác N/A.
 
 // ---------- Kỳ ----------
 
@@ -206,7 +213,7 @@ export function pnlQuery(periodKey: string, f: PnlFilters, extra: Record<string,
 
 // ---------- Ô của bảng ----------
 
-/** num = có số; missing = "Chưa có"; na = "—"; blank = để trống. */
+/** num = có số; missing = thiếu số (N/A — vd chưa có kế hoạch); na = không tính được (N/A — mẫu số 0, chưa có nguồn số); blank = không áp dụng ("—"). */
 export type PnlCell = { t: "num"; v: number } | { t: "missing" } | { t: "na" } | { t: "blank" };
 
 const num = (v: number): PnlCell => ({ t: "num", v });
@@ -228,6 +235,9 @@ export const PNL_STRONG_ROWS: ReadonlySet<PnlRowKey> = new Set<PnlRowKey>(["REVE
 /** Dòng chi phí (Chênh lệch dương là xấu). */
 const COST_ROWS: ReadonlySet<PnlRowKey> = new Set<PnlRowKey>(["COGS", "STAFF", "SALES", "GA", "DA", "CIT"]);
 
+/** "% đạt" (dòng doanh thu / lợi nhuận) · "% sử dụng" (dòng chi phí) · null (Biên lãi gộp — không áp dụng). */
+export type PnlPctKind = "achieve" | "usage" | null;
+
 export interface PnlRow {
   key: PnlRowKey;
   /** money = VND; percent = Biên gộp % (Chênh lệch tính theo điểm %). */
@@ -235,16 +245,27 @@ export interface PnlRow {
   /** true = dòng chi phí (Chênh lệch dương là xấu). */
   cost: boolean;
   plan: PnlCell;
+  /** OGS-406: % Doanh thu của cột Kế hoạch (dòng / DT kế hoạch × 100). */
+  planPct: PnlCell;
   actual: PnlCell;
+  /** OGS-406: % Doanh thu của cột Thực tế (dòng / DT thực tế × 100). */
+  actualPct: PnlCell;
   diff: PnlCell;
+  /** % đạt / % sử dụng = TT / KH × 100. */
   pct: PnlCell;
+  pctKind: PnlPctKind;
 }
 
-/** Chênh lệch + % đạt từ KH / TT. */
+/** Chênh lệch + % đạt từ KH / TT. OGS-406: KH thiếu / không áp dụng → cả 2 ô N/A; KH = 0 → % N/A. */
 export function variance(plan: PnlCell, actual: PnlCell): { diff: PnlCell; pct: PnlCell } {
-  if (plan.t === "missing" || plan.t === "blank") return { diff: BLANK, pct: BLANK };
   if (plan.t !== "num" || actual.t !== "num") return { diff: NA, pct: NA };
   return { diff: num(actual.v - plan.v), pct: plan.v === 0 ? NA : num((actual.v / plan.v) * 100) };
+}
+
+/** % Doanh thu = ô / Doanh thu cùng cột × 100. Thiếu số / DT = 0 / DT thiếu → N/A (spec mục 9: kỳ không có doanh thu → mọi % N/A). */
+export function pctOfRevenue(cell: PnlCell, revenue: PnlCell): PnlCell {
+  if (cell.t !== "num" || revenue.t !== "num" || revenue.v === 0) return NA;
+  return num((cell.v / revenue.v) * 100);
 }
 
 /** Biên gộp % = Lãi gộp / Doanh thu × 100; thiếu số → "Chưa có"; DT = 0 → "—". */
@@ -314,10 +335,10 @@ export interface PnlActuals {
   staff: number;
   sales: number;
   ga: number;
-  /** Khấu hao (D&A) — OS chưa có nguồn số → 0. */
-  da: number;
-  /** Thuế TNDN — OS chưa có nguồn số → 0. */
-  cit: number;
+  /** Khấu hao (D&A) — OS chưa có nguồn số → null (ô "N/A", OGS-406). */
+  da: number | null;
+  /** Thuế TNDN — OS chưa có nguồn số (TASK-0293 đã hủy) → null (ô "N/A", không tự tính ưu đãi). */
+  cit: number | null;
   /** Tổng mọi khoản chi đã xếp vào báo cáo (trực tiếp + nhân sự + bán hàng + G&A). */
   expenseTotal: number;
 }
@@ -331,8 +352,8 @@ export function actualsOf(invoices: readonly PnlInvoiceFact[], expenses: readonl
     staff: sum.STAFF,
     sales: sum.SALES,
     ga: sum.GA,
-    da: 0,
-    cit: 0,
+    da: null,
+    cit: null,
     expenseTotal: sum.COGS + sum.STAFF + sum.SALES + sum.GA,
   };
 }
@@ -357,6 +378,7 @@ export interface PnlReportInput {
 }
 
 export interface PnlReport {
+  /** Đúng 12 dòng theo PNL_ROW_KEYS. */
   rows: PnlRow[];
   /** Kỳ (trong phạm vi lọc) không có hóa đơn và khoản chi nào. */
   empty: boolean;
@@ -395,17 +417,36 @@ export function buildPnlReport(input: PnlReportInput): PnlReport {
 
   const aGross = a.revenue - a.cogs;
   const aEbitda = aGross - a.staff - a.sales - a.ga;
-  const aPbt = aEbitda - a.da;
-  const aNpat = aPbt - a.cit;
+  // D&A / Thuế TNDN chưa có số → PBT / NPAT chưa trừ khoản đó (ô D&A / Thuế vẫn N/A).
+  const aPbt = aEbitda - (a.da ?? 0);
+  const aNpat = aPbt - (a.cit ?? 0);
+  const optional = (v: number | null): PnlCell => (v === null ? NA : num(v));
 
+  // Doanh thu của từng cột (mẫu số % DT) — lọc CC: DT không tính theo CC → N/A.
+  const planRevenue = ccFilter ? NA : p.REVENUE;
+  const actualRevenue = ccFilter ? NA : num(a.revenue);
   const row = (key: PnlRowKey, planCell: PnlCell, actual: PnlCell): PnlRow => {
     const cost = COST_ROWS.has(key);
-    // Lọc CC: chỉ 4 dòng chi phí từ khoản chi có số Thực tế; KH không có theo CC → "—"; các dòng khác "—".
+    // Lọc CC: chỉ 4 dòng chi phí từ khoản chi có số Thực tế; KH không có theo CC → N/A; các dòng khác N/A.
     const masked = !!ccFilter && !EXPENSE_LINES.has(key);
     const pc = ccFilter ? NA : planCell;
     const t = masked ? NA : actual;
+    if (key === "MARGIN") {
+      // Biên lãi gộp: Chênh lệch theo điểm %; % DT và % đạt không áp dụng.
+      return { key, unit: "percent", cost, plan: pc, planPct: BLANK, actual: t, actualPct: BLANK, diff: variance(pc, t).diff, pct: BLANK, pctKind: null };
+    }
     const v = masked ? { diff: NA, pct: NA } : variance(pc, t);
-    return { key, unit: key === "MARGIN" ? "percent" : "money", cost, plan: pc, actual: t, ...v };
+    return {
+      key,
+      unit: "money",
+      cost,
+      plan: pc,
+      planPct: pctOfRevenue(pc, planRevenue),
+      actual: t,
+      actualPct: pctOfRevenue(t, actualRevenue),
+      ...v,
+      pctKind: cost ? "usage" : "achieve",
+    };
   };
 
   const rows: PnlRow[] = [
@@ -417,12 +458,47 @@ export function buildPnlReport(input: PnlReportInput): PnlReport {
     row("SALES", p.SALES, num(a.sales)),
     row("GA", p.GA, num(a.ga)),
     row("EBITDA", pEbitda, num(aEbitda)),
-    row("DA", p.DA, num(a.da)),
+    row("DA", p.DA, optional(a.da)),
     row("PBT", pPbt, num(aPbt)),
-    row("CIT", p.CIT, num(a.cit)),
+    row("CIT", p.CIT, optional(a.cit)),
     row("NPAT", pNpat, num(aNpat)),
   ];
   return { rows, empty: input.invoices.length === 0 && input.expenses.length === 0, actuals: a };
+}
+
+// ---------- Thẻ KPI (OGS-406) ----------
+
+export interface PnlKpis {
+  /** Doanh thu thực tế + % kế hoạch (= % đạt của dòng Doanh thu). */
+  revenue: { value: PnlCell; ofPlan: PnlCell };
+  /** EBITDA + % doanh thu thực tế. */
+  ebitda: { value: PnlCell; ofRevenue: PnlCell };
+  /** Lợi nhuận sau thuế + % doanh thu thực tế. */
+  npat: { value: PnlCell; ofRevenue: PnlCell };
+}
+
+/** 3 thẻ số của báo cáo — đọc thẳng từ các dòng của bảng (không tính lại) để thẻ và bảng luôn cùng số. */
+export function pnlKpis(report: PnlReport): PnlKpis {
+  const get = (key: PnlRowKey) => report.rows.find((r) => r.key === key)!;
+  const rev = get("REVENUE");
+  const ebitda = get("EBITDA");
+  const npat = get("NPAT");
+  return {
+    revenue: { value: rev.actual, ofPlan: rev.pct },
+    ebitda: { value: ebitda.actual, ofRevenue: ebitda.actualPct },
+    npat: { value: npat.actual, ofRevenue: npat.actualPct },
+  };
+}
+
+/** Trạng thái khóa của kỳ báo cáo: tháng → Đang mở / Đã khóa; quý / năm → Đã khóa khi MỌI tháng đã khóa, còn lại "x/y tháng đã khóa". */
+export interface PnlLockStatus {
+  lockedMonths: number;
+  months: number;
+}
+
+export function pnlLockState(s: PnlLockStatus): "open" | "locked" | "partial" {
+  if (s.lockedMonths === 0) return "open";
+  return s.lockedMonths >= s.months ? "locked" : "partial";
 }
 
 // ---------- Kiểm tổng ----------
@@ -477,6 +553,10 @@ export interface PnlView {
   periodKey: string;
   filters: PnlFilters;
   report: PnlReport;
+  /** OGS-406: thẻ "Kỳ báo cáo" (Đang mở / Đã khóa). */
+  lock: PnlLockStatus;
+  /** OGS-406: ô "Cần kiểm trước khóa kỳ" — checklist cộng các tháng của kỳ (không theo bộ lọc: khóa kỳ là cho cả công ty). */
+  checklist: PeriodChecklist;
   /** null khi đang lọc (kiểm tổng chỉ chạy khi không lọc). */
   check: PnlCheck | null;
   unclassified: {
@@ -498,11 +578,10 @@ function numberLocale(locale: FinLocale): string {
   return locale === "en" ? "en-US" : "vi-VN";
 }
 
-/** Chữ hiển thị của 1 ô. `signed` = thêm dấu + cho số dương (cột Chênh lệch). */
+/** Chữ hiển thị của 1 ô. `signed` = thêm dấu + cho số dương (cột Chênh lệch). Thiếu số / không tính được → "N/A"; không áp dụng → "—". */
 export function formatCell(cell: PnlCell, unit: "money" | "percent", locale: FinLocale, t: FinMessages, opts: { signed?: boolean; points?: boolean } = {}): string {
-  if (cell.t === "missing") return t.missing;
-  if (cell.t === "na") return "—";
-  if (cell.t === "blank") return "";
+  if (cell.t === "missing" || cell.t === "na") return t.missing;
+  if (cell.t === "blank") return "—";
   const v = unit === "percent" ? Math.round(cell.v * 10) / 10 : Math.round(cell.v);
   const text = v.toLocaleString(numberLocale(locale), { maximumFractionDigits: unit === "percent" ? 1 : 0 });
   const sign = opts.signed && v > 0 ? "+" : "";
@@ -510,18 +589,30 @@ export function formatCell(cell: PnlCell, unit: "money" | "percent", locale: Fin
   return `${sign}${text}`;
 }
 
-/** Ô xuất file: số giữ nguyên số (tiền làm tròn đồng, % 1 số lẻ); "Chưa có" / "—" / trống giữ chữ. */
+/** Ô xuất file: số giữ nguyên số (tiền làm tròn đồng, % 1 số lẻ); thiếu số → "N/A"; không áp dụng → trống. */
 export function exportCell(cell: PnlCell, unit: "money" | "percent", t: FinMessages): string | number {
   if (cell.t === "num") return unit === "percent" ? Math.round(cell.v * 10) / 10 : Math.round(cell.v);
-  return cell.t === "missing" ? t.missing : cell.t === "na" ? "—" : "";
+  return cell.t === "missing" || cell.t === "na" ? t.missing : "";
 }
 
-/** Bảng xuất file = đúng các dòng / cột đang hiện trên màn hình. */
+/** Kiểu cột của file xuất (7 cột): chữ · tiền · % · tiền · % · tiền · %. */
+export const PNL_EXPORT_KINDS = ["text", "money", "percent", "money", "percent", "money", "percent"] as const;
+
+/** Bảng xuất file = đúng 7 cột / 12 dòng đang hiện trên màn hình (OGS-406: thêm 2 cột % Doanh thu). */
 export function pnlExportMatrix(report: PnlReport, t: FinMessages): (string | number)[][] {
-  const header = [t.cols.line, t.cols.plan, t.cols.actual, t.cols.diff, t.cols.pct];
+  const c = t.cols;
+  const header = [c.line, c.plan, c.planPct, c.actual, c.actualPct, c.diff, c.pct];
   return [
     header,
-    ...report.rows.map((r) => [rowLabel(r.key, t), exportCell(r.plan, r.unit, t), exportCell(r.actual, r.unit, t), exportCell(r.diff, r.unit, t), exportCell(r.pct, "percent", t)]),
+    ...report.rows.map((r) => [
+      rowLabel(r.key, t),
+      exportCell(r.plan, r.unit, t),
+      exportCell(r.planPct, "percent", t),
+      exportCell(r.actual, r.unit, t),
+      exportCell(r.actualPct, "percent", t),
+      exportCell(r.diff, r.unit, t),
+      exportCell(r.pct, "percent", t),
+    ]),
   ];
 }
 

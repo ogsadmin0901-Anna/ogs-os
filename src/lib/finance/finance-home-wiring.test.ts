@@ -37,14 +37,13 @@ test("AC1 luật quyền là 1 hàm thuần dùng chung trang + API", () => {
   assert.doesNotMatch(read("src/lib/app-shell/v63-nav-model.ts"), /"finance-home": \{[^}]*placeholder: true/);
 });
 
-test("AC2 Phải thu / Phải trả / Số dư đọc cùng điều kiện với thẻ Dashboard /finance", () => {
+test("AC2 Phải thu / Phải trả / Số dư của Trang chủ Finance đọc theo điều kiện chung (finance-scope.ts)", () => {
   const home = read("src/lib/finance/finance-home.ts");
-  const dash = read("src/lib/finance/finance-v63-queries.ts");
-  for (const src of [home, dash]) {
-    assert.match(src, /receivableInvoiceWhere\(/);
-    assert.match(src, /receivedLegWhere\(/);
-    assert.match(src, /unpaidExpenseWhere\(/);
-  }
+  assert.match(home, /receivableInvoiceWhere\(/);
+  assert.match(home, /receivedLegWhere\(/);
+  assert.match(home, /unpaidExpenseWhere\(/);
+  // OGS-401: Tổng quan /finance V4 lấy Phải thu / Phải trả từ AR & AP Tracker (cùng hàm tab Công nợ), dồn tới cuối kỳ.
+  assert.match(read("src/lib/finance/finance-v63-queries.ts"), /buildArApAging\(f, dashboardAsOf\(range, today\)\)/);
   // Ngày tính = ngày Đến mặc định của Dashboard (cuối tháng hiện tại).
   assert.match(home, /return currentMonthRange\(now\)\.to;/);
 });

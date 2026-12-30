@@ -84,13 +84,15 @@ export interface FilterFields {
   status: FinStatusKind | null;
   /** From–To. */
   dates: boolean;
+  /** OGS-401: From–To chọn bằng ô chọn tháng (Kỳ báo cáo) — ghi xuống From–To = đầu / cuối tháng để link sang tab khác giữ đúng kỳ. */
+  month?: boolean;
 }
 
 const NONE_FIELDS: FilterFields = { scope: false, status: null, dates: false };
 
 /**
  * Ô lọc của tab / mục con:
- *  - Dashboard: Client, Brand, From–To (số tính theo ngày To; thẻ Số dư NH không theo Client / Brand).
+ *  - Tổng quan (OGS-401): Client, Brand, Kỳ báo cáo = ô chọn tháng (ghi From–To; thẻ Số dư NH / Thu – Chi không theo Client / Brand).
  *  - Tasks: cả 4 (From–To theo hạn).
  *  - Revenue & Invoice: Hóa đơn — cả 4 (theo ngày hóa đơn); Hợp đồng / Phụ lục — Client, Brand, Status (không có ngày chung).
  *  - Expense & Payment: Khoản chi — cả 4 (theo ngày chi); Nhà cung cấp — không ô nào (danh mục).
@@ -103,7 +105,7 @@ const NONE_FIELDS: FilterFields = { scope: false, status: null, dates: false };
 export function filterFieldsOf(loc: FinanceLocation): FilterFields {
   switch (loc.tab) {
     case "dashboard":
-      return { scope: true, status: null, dates: true };
+      return { scope: true, status: null, dates: true, month: true };
     case "tasks":
       return { scope: true, status: "task", dates: true };
     case "revenue":

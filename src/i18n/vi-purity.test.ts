@@ -38,6 +38,9 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.myTasks.workV3.col.ma",
   "components.myTasks.workV3.cardHint.overdue",
   "components.myTasks.workV3.nguyenTacNoiDung",
+  // OGS-406: nút "Rà checklist" của sub-tab Khóa kỳ đúng nguyên văn mockup FIN Studio V4 + spec (Anna 30/12).
+  "financePnl:locks.reviewChecklist",
+  "financePnl:locks.checklistTitle",
   // OGS-349: chế độ Kanban + tên 5 cột + câu chặn việc cần duyệt đúng nguyên văn người giao + spec PO (Anna 28/12) — "Kanban", "To-do",
   // "In progress", "Waiting", "Review", "Done", "Việc cần duyệt — chuyển sang Review".
   "components.myTasks.workV3.mode.kanban",

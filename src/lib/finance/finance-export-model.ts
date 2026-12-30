@@ -112,7 +112,8 @@ export function pnlMonthlyRows(pnl: DashPnl, labelOf: (key: PnlRowKey) => string
       const revenue = total("REVENUE");
       sum = revenue === 0 ? null : Math.round((total("GROSS") / revenue) * 1000) / 10;
     } else {
-      sum = Math.round(r.cells.reduce((s, c) => s + (cellValue(c) ?? 0), 0));
+      // OGS-406: dòng chưa có nguồn số (Khấu hao, Thuế TNDN — mọi ô N/A) → tổng kỳ cũng trống, không ghi 0.
+      sum = cells.every((c) => c === null) ? null : Math.round(r.cells.reduce((s, c) => s + (cellValue(c) ?? 0), 0));
     }
     return [labelOf(r.key), ...cells, sum];
   });

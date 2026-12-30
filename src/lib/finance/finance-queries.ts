@@ -26,7 +26,8 @@ import {
   type MatchSource,
   type MonthRow,
 } from "@/lib/finance/bank-sheet06-model";
-import { andWhere, expenseScope, invoiceScope, type ScopeFilter } from "@/lib/finance/finance-scope";
+import { andWhere, expenseScope, invoiceScope, revenueDateWhere, unpaidExpenseWhere, type ScopeFilter } from "@/lib/finance/finance-scope";
+import { revenueDateOf } from "@/lib/finance/revenue-recognition";
 import { bankMatchedOf, collectedDateOf } from "@/lib/finance/invoice-sheet03-model";
 import { allocationLines, buildDrawerHistory, type DrawerAllocation, type InvoiceDrawerData } from "@/lib/finance/revenue-tab-model";
 import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, type RevenueType } from "@/lib/finance/finance-catalog";
@@ -218,17 +219,23 @@ export async function loadInvoiceRows(where: Prisma.FinInvoiceWhereInput = {}): 
 }
 
 /**
- * Hóa đơn có ngày hóa đơn trong [from, to] (YYYY-MM-DD, gồm 2 đầu) — ngày + tiền trước VAT + loại doanh thu. Dùng cho mục tiêu doanh
+ * Hóa đơn có ngày tính doanh thu trong [from, to] (YYYY-MM-DD, gồm 2 đầu) — ngày + tiền trước VAT + loại doanh thu. Dùng cho mục tiêu doanh
  * thu của Tổng quan CEO (OGS-78): cộng theo kỳ đo ở src/lib/ceo/goal-business-model.ts sumRevenue (chỉ cộng loại Doanh thu — OGS-182).
  * Tự kiểm finance.view như mọi loader. Hóa đơn hiện chưa có trạng thái hủy → lấy hết.
+ * OGS-401 (D1): ngày tính doanh thu = ngày ghi nhận, trống thì ngày hóa đơn (revenueDateWhere / revenueDateOf) — trường `issueDate` trả về
+ * mang ngày đó (giữ tên trường cho goal-business-model).
  */
 export async function loadInvoiceRevenueRows(from: string, to: string): Promise<{ issueDate: string | null; amountExVat: number; revenueType: RevenueType }[]> {
   await requireFinanceView();
   const rows = await db.finInvoice.findMany({
-    where: { issueDate: { gte: new Date(`${from}T00:00:00.000Z`), lte: new Date(`${to}T00:00:00.000Z`) } },
-    select: { issueDate: true, amountExVat: true, revenueType: true },
+    where: revenueDateWhere({ gte: new Date(`${from}T00:00:00.000Z`), lte: new Date(`${to}T00:00:00.000Z`) }),
+    select: { issueDate: true, revenueRecognitionDate: true, amountExVat: true, revenueType: true },
   });
-  return rows.map((r) => ({ issueDate: ymd(r.issueDate), amountExVat: num(r.amountExVat), revenueType: r.revenueType }));
+  return rows.map((r) => ({
+    issueDate: revenueDateOf({ revenueRecognitionDate: ymd(r.revenueRecognitionDate), issueDate: ymd(r.issueDate) }),
+    amountExVat: num(r.amountExVat),
+    revenueType: r.revenueType,
+  }));
 }
 
 const legInclude = { bankTransaction: { select: { code: true, direction: true } } } satisfies Prisma.FinInvoiceLegInclude;
@@ -552,12 +559,17 @@ export async function loadArApAging(scope: ScopeFilter): Promise<ArApView> {
  * ĐÚNG phần tính của AR & AP Tracker, KHÔNG tự kiểm quyền — chỉ gọi sau khi nơi gọi đã kiểm quyền xem số tiền. OGS-340: tab Dòng tiền &
  * Công nợ của CEO (trang /ceo đã kiểm cổng CEO + finance.view) dùng hàm này để Phải thu / Quá hạn / tuổi nợ khớp từng đồng với Finance,
  * không viết luật thứ hai.
+ * OGS-401: `asOf` ("YYYY-MM-DD", tuỳ chọn) — Tổng quan /finance xem kỳ cũ: công nợ dồn tới ngày cuối kỳ đó (hóa đơn có ngày hóa đơn ≤ asOf,
+ * chỉ cộng chặng thu có ngày ≤ asOf; khoản chi có ngày ≤ asOf mà tới asOf chưa trả — unpaidExpenseWhere; quá hạn tính theo asOf). Thiếu /
+ * từ hôm nay trở đi → tới hôm nay, ĐÚNG như tab Công nợ (cùng số ở kỳ hiện tại).
  */
-export async function buildArApAging(scope: ScopeFilter): Promise<ArApView> {
-  const today = vnDateOnly();
+export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise<ArApView> {
+  const todayDate = vnDateOnly();
+  const past = asOf && asOf < ymd(todayDate)! ? asOf : null;
+  const today = past ? new Date(`${past}T00:00:00.000Z`) : todayDate;
   const [invoices, expenses] = await Promise.all([
     db.finInvoice.findMany({
-      where: andWhere<Prisma.FinInvoiceWhereInput>(invoiceScope(scope)),
+      where: andWhere<Prisma.FinInvoiceWhereInput>(invoiceScope(scope), past ? { issueDate: { lte: today } } : null),
       select: {
         id: true,
         code: true,
@@ -567,7 +579,7 @@ export async function buildArApAging(scope: ScopeFilter): Promise<ArApView> {
       },
     }),
     db.finExpense.findMany({
-      where: andWhere<Prisma.FinExpenseWhereInput>(UNPAID_EXPENSE_WHERE, expenseScope(scope)),
+      where: andWhere<Prisma.FinExpenseWhereInput>(past ? unpaidExpenseWhere(past) : UNPAID_EXPENSE_WHERE, expenseScope(scope)),
       select: { id: true, code: true, dueDate: true, amountExVat: true, vatRate: true, description: true, vendor: { select: { name: true } } },
     }),
   ]);
@@ -582,7 +594,7 @@ export async function buildArApAging(scope: ScopeFilter): Promise<ArApView> {
           ? [i.customer.code, i.customer.name].filter(Boolean).join(" · ")
           : null,
       dueDate: i.dueDate,
-      outstanding: factsOfInvoice(i, today).outstanding,
+      outstanding: factsOfInvoice(past ? { ...i, legs: i.legs.filter((l) => ymd(l.date)! <= past) } : i, today).outstanding,
     })),
     today,
   );

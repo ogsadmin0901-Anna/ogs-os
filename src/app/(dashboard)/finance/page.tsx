@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { forbidden, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ScreenErrorRefresh } from "@/components/screen-state";
-import { BankTab, ExpensesTab, LocksTab, VendorsTab } from "@/components/finance/finance-tabs";
+import { BankTab, ExpensesTab, VendorsTab } from "@/components/finance/finance-tabs";
+import { PeriodLocksTab } from "@/components/finance/period-locks-tab";
 import { RevenueAnnexesTab, RevenueContractsTab, RevenueInvoicesTab } from "@/components/finance/revenue-v4-tabs";
 import { PnlTab } from "@/components/finance/pnl-tab";
 import { FinanceFrame, FinanceUnderConstruction } from "@/components/finance/finance-frame";
@@ -15,8 +16,10 @@ import { canUseFinanceBankSheet, canViewFinanceRecon, financeViewerOf } from "@/
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
-import { loadPeriodLogRows, loadPnlView } from "@/lib/finance/pnl-queries";
+import { loadPnlView } from "@/lib/finance/pnl-queries";
+import { loadPeriodCloseView } from "@/lib/finance/period-close-queries";
 import {
+  ARAP_ANCHOR,
   FINANCE_HIDDEN_TABS,
   FINANCE_PLACEHOLDER_TABS,
   FINANCE_RECON_TABS,
@@ -28,8 +31,9 @@ import {
 } from "@/lib/finance/finance-catalog";
 import { currentMonthRange, financeHref, frameFieldsOf, parseFinanceFilters, scopeValueMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
+import { pnlPeriodKeyOf, type DashAlertTarget } from "@/lib/finance/finance-dashboard-model";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
-import { loadArApAging, loadFinanceOptions, loadPeriodRows, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
+import { loadArApAging, loadFinanceOptions, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
 import { SubCategoriesTab } from "@/components/finance/sub-categories-tab";
 import {
   loadBankRowsFor,
@@ -67,6 +71,10 @@ import { loadFinWork } from "@/lib/finance/fin-work-server";
 // Sửa cột theo từng người, Xuất CSV). Trang Nhân sự /hr/files giữ WorkingFilesTab cũ.
 // OGS-402 (FIN Studio V4): tab Doanh thu & Hóa đơn — Hóa đơn: 4 thẻ KPI + bảng 12 cột + drawer, kỳ theo ngày ghi nhận, lọc phụ Khớp NH
 // (?match=), nút Xuất CSV; Hợp đồng: chỉ hợp đồng chính; Phụ lục: phụ lục V6.3 + phụ lục cũ (revenue-v4-tabs.tsx).
+// OGS-401 (FIN Studio V4): tab Tổng quan — 4 KPI, Thu / Chi thực tế, biểu đồ, P&L nhanh, Việc cần xử lý (finance-dashboard.tsx); ô Kỳ báo cáo
+// chọn tháng (ghi From–To).
+// OGS-406 (FIN Studio V4): tab P&L — Báo cáo: 4 KPI + bảng 7 cột × 12 dòng + Kiểm tổng + Cần kiểm trước khóa kỳ (pnl-tab.tsx); Khóa kỳ:
+// checklist, xin mở lại kỳ có CEO duyệt + nhật ký (period-locks-tab.tsx).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -108,12 +116,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   let body: ReactNode;
   let options: Awaited<ReturnType<typeof loadScopeOptions>> | null = null;
   try {
-    [body, options] = await Promise.all([renderTab(loc, filters, viewer, params, locale, session, now), fields.scope ? loadScopeOptions() : null]);
+    [body, options] = await Promise.all([renderTab(loc, filters, viewer, params, locale, session, now, canRecon), fields.scope ? loadScopeOptions() : null]);
   } catch (err) {
     unstable_rethrow(err);
     console.error("[finance] tải tab lỗi", err);
     body =
-      loc.tab === "pnl" && loc.sub === "report" ? (
+      loc.tab === "pnl" ? (
         <ScreenErrorRefresh title={t.errorTitle} message={t.errorMessage} />
       ) : (
         <ScreenErrorRefresh message={tr("coLoiKhiDocDu")} />
@@ -157,14 +165,29 @@ async function renderTab(
   locale: FinLocale,
   session: AuthSession,
   now: Date,
+  canRecon: boolean,
 ): Promise<ReactNode> {
   const canManage = viewer.canManage;
   // Lựa chọn cho form (dự án, cost center, NCC, hợp đồng, BNK) chỉ nạp khi người xem được thêm / sửa.
   const options = () => (canManage ? loadFinanceOptions() : Promise.resolve(null));
   if (FINANCE_PLACEHOLDER_TABS.includes(loc.tab)) return <FinanceUnderConstruction />;
   switch (loc.tab) {
-    case "dashboard":
-      return <FinanceDashboard view={await loadDashboardView(filters)} locale={locale} />;
+    case "dashboard": {
+      // OGS-401: nút của "Việc cần xử lý" giữ bộ lọc chung; Xem AR / AP, Đối soát cần finance.recon.view → không có quyền: ẩn nút (null).
+      const view = await loadDashboardView(filters);
+      const defaults = currentMonthRange(now);
+      const href = (tab: FinanceLocation["tab"], sub: FinanceLocation["sub"]) => financeHref({ tab, sub }, filters, defaults);
+      const links: Record<DashAlertTarget, string | null> = {
+        ar: canRecon ? `${href("arap", null)}#${ARAP_ANCHOR.ar}` : null,
+        ap: canRecon ? `${href("arap", null)}#${ARAP_ANCHOR.ap}` : null,
+        // Tab Đối soát (sau OGS-404: ?tab=reconciliation tự chuyển sang tab Ngân hàng & Đối soát, sub-tab Đối soát).
+        recon: canRecon ? href("reconciliation", null) : null,
+        invoices: href("revenue", "invoices"),
+        expenses: href("expense", "expenses"),
+      };
+      const pnlHref = `${href("pnl", "report")}&period=${pnlPeriodKeyOf(view.range)}`;
+      return <FinanceDashboard view={view} locale={locale} links={links} pnlHref={pnlHref} />;
+    }
     case "tasks": {
       // OGS-396: kỳ đã lưu của người xem (cookie riêng tab) + ?date= (ngày mốc) — mặc định Tuần chứa hôm nay.
       const prefs = parseFinWorkPrefs((await cookies()).get(FIN_WORK_PREFS_COOKIE)?.value);
@@ -215,10 +238,8 @@ async function renderTab(
     case "arap":
       return <ArApTab view={await loadArApAging(filters)} canManage={canManage} />;
     case "pnl": {
-      if (loc.sub === "locks") {
-        const [rows, logs] = await Promise.all([loadPeriodRows(), canManage ? loadPeriodLogRows() : Promise.resolve(null)]);
-        return <LocksTab rows={rows} canManage={canManage} logs={logs} locale={locale} />;
-      }
+      // OGS-406: sub-tab Khóa kỳ — checklist, xin mở lại (finance.manage) / CEO duyệt; loader tự kiểm quyền + tính nút theo người xem.
+      if (loc.sub === "locks") return <PeriodLocksTab view={await loadPeriodCloseView(now)} locale={locale} />;
       const view = await loadPnlView(parsePnlPeriod(params.period, now), parsePnlFilters(params));
       return <PnlTab view={view} locale={locale} nowIso={now.toISOString()} inFrame />;
     }

@@ -1,29 +1,25 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
-import { OS_ACTION_CLASS, OS_INPUT_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
+import { OS_ACTION_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { deleteFinExpense } from "@/actions/finance-expenses";
 import { deleteFinBankTransaction } from "@/actions/finance-bank";
 import { deleteFinVendor } from "@/actions/finance-vendors";
-import { lockFinPeriod, unlockFinPeriod } from "@/actions/finance-periods";
-import { monthLabel, normalizeUnlockReason, UNLOCK_REASON_MAX } from "@/lib/finance/period-lock";
-import { finMessages, fmt, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { withFilterParam } from "@/lib/finance/finance-filter-model";
 import { formatSheet05, SHEET05_COLUMNS, SHEET05_MOBILE_META, sheet05Kind, type Sheet05Column } from "@/lib/finance/bank-sheet05-model";
 import { MATCH_STATUS } from "@/lib/finance/bank-sheet06-model";
 import { cn } from "@/lib/utils";
-import type { BankRow, ExpenseRow, FinanceOptions, PeriodLogRow, PeriodRow, VendorRow } from "@/lib/finance/finance-model";
+import type { BankRow, ExpenseRow, FinanceOptions, VendorRow } from "@/lib/finance/finance-model";
 import { BankFormDialog, ExpenseFormDialog, VendorFormDialog } from "@/components/finance/finance-forms";
 import {
   BTN_DANGER,
   BTN_GHOST,
   CostCenterChip,
-  FinModal,
   ListToolbar,
   NO_COST_CENTER,
   matchSearch,
@@ -416,140 +412,4 @@ export function VendorsTab({ rows, canManage }: { rows: VendorRow[]; canManage: 
   );
 }
 
-// ---------- Khóa kỳ ----------
-
-/**
- * Tab Khóa kỳ (OGS-69 + OGS-85): chốt = hộp xác nhận; mở khóa = hộp nhập lý do BẮT BUỘC (trống / chỉ khoảng trắng → báo lỗi, không gửi).
- * Nhật ký chốt / mở (tháng, hành động, người, giờ, lý do) chỉ hiện cho finance.manage (`logs` = null khi không có quyền). Song ngữ VI / EN.
- */
-export function LocksTab({ rows, canManage, logs, locale }: { rows: PeriodRow[]; canManage: boolean; logs: PeriodLogRow[] | null; locale: FinLocale }) {
-  const t = finMessages(locale).locks;
-  const [confirm, setConfirm] = useState<PeriodRow | null>(null);
-  const [unlocking, setUnlocking] = useState<PeriodRow | null>(null);
-  const { run, busy } = useFinanceAction();
-  const when = (iso: string) => new Date(iso).toLocaleString(locale === "en" ? "en-GB" : "vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
-  const columns: OsColumn<PeriodRow>[] = [
-    { key: "month", header: t.month, mobile: "title", cell: (r) => <span className="font-semibold">{monthLabel(r.month)}</span> },
-    { key: "state", header: t.state, mobile: "status", cell: (r) => <StatusChip label={r.locked ? t.locked : t.open} tone={r.locked ? "red" : "green"} /> },
-    { key: "by", header: t.lockedBy, cell: (r) => (r.locked ? `${r.lockedByName ?? "—"} · ${r.lockedAt ? when(r.lockedAt) : ""}` : "—") },
-    ...(canManage
-      ? [
-          {
-            key: "act",
-            header: t.action,
-            mobile: "meta" as const,
-            cell: (r: PeriodRow): ReactNode => (
-              <div className="flex justify-end">
-                <button type="button" onClick={() => (r.locked ? setUnlocking(r) : setConfirm(r))} className={r.locked ? BTN_GHOST : BTN_DANGER}>
-                  {r.locked ? t.unlock : t.lock}
-                </button>
-              </div>
-            ),
-          },
-        ]
-      : []),
-  ];
-  const logColumns: OsColumn<PeriodLogRow>[] = [
-    { key: "time", header: t.logTime, cell: (r) => when(r.createdAt) },
-    { key: "month", header: t.month, mobile: "title", cell: (r) => <span className="font-semibold">{monthLabel(r.month)}</span> },
-    {
-      key: "action",
-      header: t.logAction,
-      mobile: "status",
-      cell: (r) => <StatusChip label={r.action === "UNLOCK" ? t.actionUNLOCK : t.actionLOCK} tone={r.action === "UNLOCK" ? "yellow" : "red"} />,
-    },
-    { key: "actor", header: t.logActor, cell: (r) => r.actorName },
-    { key: "reason", header: t.logReason, cell: (r) => <span className="whitespace-pre-wrap break-words">{r.reason ?? "—"}</span> },
-  ];
-  return (
-    <>
-      <SectionCard title={t.title} subtitle={t.subtitle}>
-        <OsTable columns={columns} rows={rows} rowKey={(r) => r.month} />
-        {confirm && (
-          <ConfirmDialog
-            open
-            title={fmt(t.lockTitle, { month: monthLabel(confirm.month) })}
-            description={t.lockDesc}
-            confirmLabel={t.lockConfirm}
-            cancelLabel={t.cancel}
-            variant="danger"
-            busy={busy}
-            busyLabel={t.saving}
-            onCancel={() => setConfirm(null)}
-            onConfirm={async () => {
-              const target = confirm;
-              await run(() => lockFinPeriod(target.month), fmt(t.lockedOk, { month: monthLabel(target.month) }));
-              setConfirm(null);
-            }}
-          />
-        )}
-        {unlocking && <UnlockDialog row={unlocking} locale={locale} onClose={() => setUnlocking(null)} />}
-      </SectionCard>
-      {logs && (
-        <SectionCard title={t.logTitle} subtitle={t.logSubtitle}>
-          <OsTable columns={logColumns} rows={logs} rowKey={(r) => r.id} empty={<p className="py-6 text-center text-[13px] text-slate-600">{t.logEmpty}</p>} />
-        </SectionCard>
-      )}
-    </>
-  );
-}
-
-/** Hộp mở khóa kỳ: ô lý do bắt buộc. Lý do chỉ có khoảng trắng → báo lỗi ngay, không gọi server (server cũng kiểm lại). */
-function UnlockDialog({ row, locale, onClose }: { row: PeriodRow; locale: FinLocale; onClose: () => void }) {
-  const t = finMessages(locale).locks;
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const { run, busy } = useFinanceAction();
-  const id = useId();
-  async function save() {
-    if (!normalizeUnlockReason(reason)) {
-      setError(t.reasonRequired);
-      return;
-    }
-    const ok = await run(() => unlockFinPeriod(row.month, reason), fmt(t.unlockedOk, { month: monthLabel(row.month) }));
-    if (ok !== null) onClose();
-  }
-  return (
-    <FinModal
-      open
-      title={fmt(t.unlockTitle, { month: monthLabel(row.month) })}
-      onClose={onClose}
-      busy={busy}
-      width={520}
-      footer={
-        <>
-          <button type="button" onClick={onClose} disabled={busy} className={BTN_GHOST}>
-            {t.cancel}
-          </button>
-          <button type="button" onClick={save} disabled={busy} className={OS_ACTION_CLASS}>
-            {busy ? t.saving : t.unlock}
-          </button>
-        </>
-      }
-    >
-      <p className="mb-3 text-[12px] text-slate-600">{t.unlockDesc}</p>
-      <label htmlFor={id} className="mb-1 block text-[11px] font-medium text-slate-500">
-        {t.reason}
-      </label>
-      <textarea
-        id={id}
-        rows={3}
-        value={reason}
-        maxLength={UNLOCK_REASON_MAX}
-        placeholder={t.reasonPlaceholder}
-        aria-invalid={!!error}
-        aria-describedby={error ? `${id}-err` : undefined}
-        onChange={(e) => {
-          setReason(e.target.value);
-          if (error) setError(null);
-        }}
-        className={cn(OS_INPUT_CLASS, "h-auto min-h-20 py-1.5", error && "border-red-400")}
-      />
-      {error && (
-        <p id={`${id}-err`} role="alert" className="mt-1 text-[11px] font-medium text-red-600">
-          {error}
-        </p>
-      )}
-    </FinModal>
-  );
-}
+// OGS-406: tab Khóa kỳ chuyển sang period-locks-tab.tsx (FIN Studio V4 — checklist, xin mở lại có CEO duyệt; bỏ nút tự mở khóa).
