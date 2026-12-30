@@ -452,6 +452,23 @@ export function ClientsListTab({
               <small>{t("tien.conPhaiThuGoiY")}</small>
             </div>
           </div>
+          {/* OGS-378 — cách A: tiền cọc / thu hộ không nằm trong Đã thu, hiện riêng bên dưới (đủ chữ số, canh phải). */}
+          <dl className="heldmoney" data-clients-held-money>
+            <div data-money="deposit">
+              <dt>
+                {t("tien.tienCoc")}
+                <small>{t("tien.tienCocGoiY")}</small>
+              </dt>
+              <dd>{fmt.money(finance.depositReceived)}</dd>
+            </div>
+            <div data-money="collection">
+              <dt>
+                {t("tien.thuHo")}
+                <small>{t("tien.thuHoGoiY")}</small>
+              </dt>
+              <dd>{fmt.money(finance.collectionReceived)}</dd>
+            </div>
+          </dl>
         </section>
       )}
 

@@ -10,7 +10,7 @@ import { FinanceDashboard } from "@/components/finance/finance-dashboard";
 import { FinanceTasksTab } from "@/components/finance/finance-tasks-tab";
 import { ArApTab, ReconciliationTab } from "@/components/finance/recon-arap-tabs";
 import { WorkingFilesTab } from "@/components/working-files/working-files-tab";
-import { canViewFinanceRecon, financeViewerOf } from "@/lib/finance/finance-access";
+import { canUseFinanceBankSheet, canViewFinanceRecon, financeViewerOf } from "@/lib/finance/finance-access";
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
@@ -55,6 +55,8 @@ import { canSeeWorkingFiles, loadWorkingFiles } from "@/lib/working-files/workin
 // tải file 6 mục đích theo bộ lọc đang chọn (GET /api/finance/export — máy chủ kiểm quyền lại).
 // OGS-302: tab Working File (?tab=files) — chỉ CEO / vai gộp Tài chính & Nhân sự thấy; người khác (kể cả Admin, Kế toán) → ẩn tab, mở thẳng
 // → 403; action Working File cũng tự chặn.
+// OGS-395: tab Giao dịch NH + Đối soát có thêm nút "Nhập từ Sheet" + "Xuất Excel (FO)" (file FO sheet 05 + 06) — chỉ quyền riêng
+// finance.bank.sheet (CEO, Finance; Admin qua bypass; Kế toán không thấy); action / route xuất kiểm lại.
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -70,6 +72,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   const loc = parseFinanceLocation(params.tab, params.sub);
   const canRecon = await canViewFinanceRecon(session.user.id);
   if (!canRecon && FINANCE_RECON_TABS.includes(loc.tab)) forbidden();
+  // OGS-395: 2 nút Nhập từ Sheet / Xuất Excel (FO) — quyền riêng finance.bank.sheet (CEO, Finance; Kế toán không), chỉ tab Giao dịch NH / Đối soát.
+  const canBankSheet = (loc.tab === "bank" || loc.tab === "reconciliation") && (await canUseFinanceBankSheet(session.user.id));
   const canFiles = await canSeeWorkingFiles(session);
   // OGS-302: Working File chỉ CEO / vai gộp Tài chính & Nhân sự — người khác không thấy tab, mở thẳng ?tab=files → 403.
   if (!canFiles && FINANCE_WORKING_FILE_TABS.includes(loc.tab)) forbidden();
@@ -114,6 +118,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
         importInvoices: viewer.canManage && loc.tab === "revenue" && loc.sub === "invoices",
         // OGS-250: Nhập sao kê Excel (file theo cột sheet 05) — chỉ finance.manage, tab Giao dịch ngân hàng.
         importBank: viewer.canManage && loc.tab === "bank",
+        bankSheet: canBankSheet,
       }}
       tabs={tabs}
       activeTab={loc.tab}

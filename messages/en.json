@@ -1415,11 +1415,8 @@
         "capped": "Too many tasks — only the first 5,000 are counted, figures may be incomplete.",
         "openDetail": "Open details in Tasks",
         "hero": {
-          "eyebrow": "CEO overview · Delivery Performance",
           "title": "Task performance",
-          "desc": "Delivery progress by PIC, quality and workload.",
-          "period": "Reporting period",
-          "refresh": "Refresh"
+          "desc": "Delivery progress by PIC, quality and workload."
         },
         "banner": {
           "eyebrow": "Delivery pulse",
@@ -1627,7 +1624,6 @@
       "clientsTab": {
         "phuDeTab": "Amounts include VAT · total revenue = Revenue Actual on the Business goals tab for the same period · view only.",
         "dangTai": "Loading client figures…",
-        "kyLabel": "Period {from} – {to}",
         "kyChuaToi": "This period has not started — all figures are 0.",
         "chuaCoDuLieu": "No data yet",
         "canQuyenTien": "Requires permission to view amounts",
@@ -1731,11 +1727,8 @@
           "chuaGanKhachLamTron": "Includes clients outside CRM and VAT rounding differences, so it may be off or negative by a few dong."
         },
         "hero": {
-          "eyebrow": "CEO overview · Client portfolio",
           "tieuDe": "Client portfolio",
-          "moTa": "Client growth, revenue quality and concentration risk.",
-          "kyBaoCao": "Reporting period",
-          "lamMoi": "Refresh"
+          "moTa": "Client growth, revenue quality and concentration risk."
         },
         "banner": {
           "eyebrow": "Portfolio health",
@@ -2080,11 +2073,8 @@
         },
         "tab2": {
           "hero": {
-            "eyebrow": "CEO overview · CEO Radar",
             "title": "CEO Radar",
-            "desc": "Targets, revenue and profit structure.",
-            "period": "Reporting period",
-            "refresh": "Refresh"
+            "desc": "Targets, revenue and profit structure."
           },
           "noData": "No data yet",
           "readError": "Could not read figures from Finance.",
@@ -2179,19 +2169,14 @@
           "notLinked": "Numbers on this tab do not follow the shared period yet — use the tab's own filter.",
           "dangDoi": "Changing period…"
         },
-        "approvals": {
-          "tieuDe": "Awaiting CEO approval",
-          "badgeAria": "{count} items awaiting approval",
-          "phuDe": "Same list as the Awaiting my approval button",
-          "trong": "Nothing is awaiting approval",
-          "chuaCo": "Not available",
-          "viec": "Item",
-          "tu": "From",
-          "loai": "Type"
-        },
         "soon": {
           "message": "This tab is being built."
         }
+      },
+      "tabHero": {
+        "eyebrow": "CEO overview · {tab}",
+        "kyBaoCao": "Reporting period",
+        "lamMoi": "Refresh"
       },
       "plan": {
         "blocks": {
@@ -2342,11 +2327,8 @@
           "noteDeposit": "Deposit and Collected on behalf are separate columns (deposit / collection invoices in the period), not added to recognized revenue or received."
         },
         "hero": {
-          "eyebrow": "CEO overview · Business goals",
           "title": "Business goals & Plan",
-          "desc": "Set the annual target and simulate the P&L. Actual is read-only from Finance.",
-          "period": "Reporting period",
-          "refresh": "Refresh"
+          "desc": "Set the annual target and simulate the P&L. Actual is read-only from Finance."
         },
         "banner": {
           "eyebrow": "Annual plan · {year}",
@@ -2403,11 +2385,8 @@
         "loiKhoi": "Could not load this block. Reload the page to try again.",
         "loiNgan": "Load error",
         "hero": {
-          "eyebrow": "CEO overview · Cash flow & receivables",
           "tieuDe": "Cash flow & receivables",
-          "moTa": "Money in, money out, receivables and items that need a decision.",
-          "kyBaoCao": "Reporting period",
-          "lamMoi": "Refresh"
+          "moTa": "Money in, money out, receivables and items that need a decision."
         },
         "banner": {
           "eyebrow": "Cash control",
@@ -2526,11 +2505,8 @@
         "noData": "No data yet",
         "noRoles": "No roles mapped in Radar settings",
         "hero": {
-          "eyebrow": "CEO overview · People & Capacity",
           "title": "People & Capacity",
-          "desc": "See capacity, workload and people cost at management level.",
-          "period": "Reporting period",
-          "refresh": "Refresh"
+          "desc": "See capacity, workload and people cost at management level."
         },
         "banner": {
           "eyebrow": "People & Capacity",
@@ -2612,11 +2588,8 @@
         },
         "none": "No data yet",
         "hero": {
-          "eyebrow": "CEO overview · AI Control Tower",
           "title": "AI governance",
-          "desc": "Monitor agents, output quality, alerts and items waiting for approval.",
-          "period": "Reporting period",
-          "refresh": "Refresh"
+          "desc": "Monitor agents, output quality, alerts and items waiting for approval."
         },
         "banner": {
           "eyebrow": "AI governance",
@@ -2845,7 +2818,15 @@
         "khongTimThay": "No conversations found",
         "batDauTroChuyen": "Start a conversation",
         "kenhKhongTen": "Untitled channel",
-        "chuaDoc": "{count} unread"
+        "chuaDoc": "{count} unread",
+        "xoa": "Delete",
+        "thaoTac": "Actions for {name}",
+        "xoaTieuDe": "Delete this conversation?",
+        "xoaMoTa": "Hidden only for you — messages and the group stay as they are",
+        "dangXoa": "Deleting…",
+        "huy": "Cancel",
+        "daXoa": "Conversation removed from your list",
+        "xoaLoi": "Couldn't delete the conversation"
       },
       "createDmDialog": {
         "tieuDe": "New message",
@@ -4091,7 +4072,7 @@
       "dangGui": "Sending…",
       "dangTaiAnh": "Uploading images…",
       "gui": "Submit",
-      "guiFeedback": "Send feedback",
+      "chat": "Chat",
       "guiPhanHoi": "Send feedback",
       "daGuiFeedbackCamOn": "Feedback sent, thank you!",
       "daGuiToiAdmin": "Sent to Admin"
@@ -5147,6 +5128,96 @@
           "textTooLong": "{col} is longer than {value} characters",
           "duplicateIdInFile": "Bank_Txn_ID {value} appears more than once in the file",
           "duplicateKeyInFile": "Same as another row in the file (date, reference, amount)"
+        }
+      },
+      "bankSheet": {
+        "nutNhap": "Import from Sheet",
+        "nutXuat": "Export Excel (FO)",
+        "tieuDe": "Import from FO Sheet — sheets 05 and 06",
+        "goiY": "Choose the .xlsx file downloaded from the FO file 03. OGS_FIN_Operations_Master (File › Download › Microsoft Excel). Ogs OS reads sheet 05 Bank Transactions and Tables A and B of sheet 06 Bank Reconciliation, only rows with a Bank_Txn_ID / Match_ID / month. New rows are added. Existing rows whose numbers differ from Ogs OS are listed as mismatches — only the rows you tick are overwritten. If any row has an error, nothing is saved.",
+        "chonFile": "Choose .xlsx file",
+        "chonFileKhac": "Choose another file",
+        "dangDoc": "Reading file…",
+        "tomTat": "Rows per table",
+        "bang": {
+          "05": "05 Bank Transactions",
+          "06A": "06 · Table A",
+          "06B": "06 · Table B"
+        },
+        "dem": "New {new} · Existing {dup} · Errors {error}",
+        "loiTieuDe": "Errors ({count}) — fix the file and choose it again",
+        "lechTieuDe": "Mismatched rows ({count})",
+        "lechGoiY": "Rows already in Ogs OS but with different numbers in the file. Tick the rows to update from the file; unticked rows keep the Ogs OS numbers.",
+        "khongLech": "No mismatched rows.",
+        "chonTatCa": "Select all updatable rows",
+        "boChonTatCa": "Clear selection",
+        "chonDong": "Update row {key} from the file",
+        "cot": {
+          "chon": "Update",
+          "bang": "Table",
+          "dong": "Row",
+          "khoa": "Key",
+          "cot": "Column",
+          "soOs": "Ogs OS value",
+          "soSheet": "Sheet value",
+          "loi": "Error"
+        },
+        "chan": {
+          "periodLocked": "Period {value} is closed — cannot update",
+          "legacy": "Legacy OS match row — only the note can be updated",
+          "invalid": "Invalid cell in the file — cannot update"
+        },
+        "trong": "(empty)",
+        "khongCoGi": "No new rows and no mismatched row selected — nothing to save.",
+        "coLoiKhongLuu": "The file has error rows — fix it and choose it again. Nothing saved.",
+        "seLuu": "Will add {created} new rows · update {updated} selected rows",
+        "luu": "Save",
+        "dangLuu": "Saving…",
+        "huy": "Cancel",
+        "ketQua": "Added {created} new rows · updated {updated} rows",
+        "err": {
+          "needFile": "No file chosen",
+          "tooBig": "File too large (max {max} MB)",
+          "notXlsx": "Only .xlsx files downloaded from FO are accepted",
+          "badFile": "Cannot read the .xlsx file",
+          "missingSheet05": "The file has no sheet 05 Bank Transactions",
+          "badHeader05": "Sheet 05 has wrong headers — the header row (row 4) needs Bank_Txn_ID, Transaction Date, Money In / Money Out",
+          "missingSheet06": "The file has no sheet 06 Bank Reconciliation",
+          "badHeader06A": "Sheet 06 Table A has wrong headers — needs Match_ID, Bank_Txn_ID, Doc Type, Doc_ID, Amount matched",
+          "badHeader06B": "Sheet 06 Table B has wrong headers — needs the month column and the 4 statement columns (Opening, total credit, total debit, Closing)",
+          "tooManyRows": "Too many rows (max {max} rows per table)",
+          "changed": "Data changed since the file was read — re-checked, review and press Save again.",
+          "hasErrors": "The file has error rows — nothing saved.",
+          "khongDocDuoc": "Cannot read the file, try again",
+          "khongLuuDuoc": "Cannot save, try again"
+        },
+        "issue": {
+          "idTooLong": "{col} is longer than {value} characters",
+          "dateMissing": "Missing {col}",
+          "badDate": "{col} is not a date: {value}",
+          "badMoney": "{col} is not an amount: {value}",
+          "bothInOut": "A row can only have Money In or Money Out",
+          "periodLocked": "Period {value} is closed — cannot import",
+          "textTooLong": "{col} is longer than {value} characters",
+          "duplicateIdInFile": "{col} {value} is repeated in the file",
+          "duplicateKeyInFile": "Same as another row in the file (same date, reference, amount)",
+          "required": "Missing {col}",
+          "bankNotFound": "Bank_Txn_ID {value} is not in Ogs OS (nor a new row of sheet 05)",
+          "docNotFound": "Document {value} is not in Ogs OS — Doc Type INV / EXP must be an existing invoice / expense",
+          "badDocType": "Invalid Doc Type \"{value}\" (INV, EXP, CAP, TD, OTH)",
+          "amountPositive": "{col} must be greater than 0",
+          "badMonth": "Invalid month: {value} (format YYYY-MM)",
+          "duplicateMonthInFile": "Month {value} is repeated in the file"
+        },
+        "export": {
+          "tieuDe": "Export Excel (FO) — sheets 05 and 06",
+          "ky": "Period",
+          "toanBo": "All",
+          "goiY": "A 2-sheet file with the same names and positions as FO: headers on row 4, data from row 5, Table B in columns Q–Z. The (auto) columns and Table B are formulas. The matched-documents (auto) column needs Excel 365 / 2021 or later, or Google Sheets.",
+          "taiFile": "Download",
+          "dong": "Close",
+          "fileKy": "Ogs OS · Period {month}",
+          "fileToanBo": "Ogs OS · All"
         }
       },
       "subCategories": {
@@ -14210,7 +14281,11 @@
           "daThu": "Collected",
           "daThuGoiY": "{p}% of contract value",
           "conPhaiThu": "Outstanding",
-          "conPhaiThuGoiY": "Contract value minus collected"
+          "conPhaiThuGoiY": "Contract value minus collected",
+          "tienCoc": "Deposits",
+          "tienCocGoiY": "Collected on Deposit invoices — not included in Collected",
+          "thuHo": "Collected on behalf",
+          "thuHoGoiY": "Collected on behalf invoices (account 3388) — not included in Collected"
         },
         "kanban": {
           "bang": "Kanban by client status",
@@ -14224,7 +14299,7 @@
           "daChuyen": "Moved {name} to {status}",
           "khongLuuDuoc": "Status not changed — the card is back in place.",
           "lyDoTieuDe": "Cancel client {name}",
-          "lyDoMoTa": "The client will become Cancelled and leave the Kanban.",
+          "lyDoMoTa": "The client will become Cancelled; the card stays in the On hold / Cancelled column.",
           "lyDoNhan": "Cancel reason",
           "lyDoGoiY": "Why is this client cancelled?",
           "lyDoBatBuoc": "Enter a cancel reason before saving.",
@@ -14651,6 +14726,94 @@
         "khongTimThay": "Client not found (it may have been deleted)",
         "thaoTacNhan": "Brand actions"
       },
+      "work": {
+        "aria": "Client work",
+        "kyAria": "Period",
+        "cardsAria": "Work counters — click to filter",
+        "card": {
+          "total": "All tasks",
+          "todo": "To do",
+          "waiting": "Waiting",
+          "done": "Done"
+        },
+        "bamDeLoc": "Click to filter",
+        "phanTramXong": "{percent}% complete",
+        "tieuDe": "Client work",
+        "moTa": "Work catalog and Commerce operations are views of the same tasks.",
+        "cheDoXem": "View mode",
+        "mode": {
+          "list": "List",
+          "kanban": "Kanban",
+          "calendar": "Calendar"
+        },
+        "chipsAria": "Services",
+        "chip": {
+          "all": "All",
+          "other": "Other"
+        },
+        "soViec": "· {n}",
+        "timViec": "Task name, task code, PIC...",
+        "timViecAria": "Search tasks by name, code, PIC",
+        "trangThaiAria": "Filter by status",
+        "trangThai": {
+          "all": "All statuses",
+          "TODO": "To do",
+          "IN_PROGRESS": "In progress",
+          "waiting": "Waiting",
+          "IN_REVIEW": "In review",
+          "DONE": "Done"
+        },
+        "nhomAria": "Group by",
+        "nhom": {
+          "pic": "PIC",
+          "brand": "Brand",
+          "none": "No grouping"
+        },
+        "taoViec": "＋ New task",
+        "apMau": "Apply template",
+        "daTaoViec": "Created task {code}",
+        "nhomXong": "{done}/{total} done",
+        "thuNhom": "Collapse / expand group {name}",
+        "chuaGiao": "Unassigned",
+        "chuaCoNhan": "No brand",
+        "tatCaViec": "All tasks",
+        "chuaCoNgay": "{n} undated tasks · not counted, not shown in List / Kanban / Calendar",
+        "bangAria": "Task list",
+        "col": {
+          "tick": "✓",
+          "ten": "Task",
+          "brand": "Brand",
+          "status": "Status",
+          "uuTien": "Priority",
+          "deadline": "Deadline",
+          "ma": "Task code"
+        },
+        "moChiTiet": "Open details: {title}",
+        "viecCon": "Subtask of {title}",
+        "nguonTao": {
+          "person": "Created by {name}",
+          "chatgpt": "Created by ChatGPT",
+          "claude": "Created by Claude",
+          "agent": "Created by Agent"
+        },
+        "lichTieuDe": "{month} / {year}",
+        "lichGoiY": "Click a task to see details",
+        "lichAria": "Task calendar",
+        "thu": {
+          "1": "Mon",
+          "2": "Tue",
+          "3": "Wed",
+          "4": "Thu",
+          "5": "Fri",
+          "6": "Sat",
+          "7": "Sun"
+        },
+        "trong": "No tasks match the filters. Try clearing filters instead of creating duplicates.",
+        "xoaLoc": "Clear filters",
+        "dangHienDau": "Showing the first {n, number} tasks",
+        "khongTaiDuoc": "Couldn't load this client's tasks",
+        "chiXem": "You can only view tasks in this tab — no creating tasks or changing status."
+      },
       "c360": {
         "phanDau": "Client key information",
         "eyebrow": "CLIENT 360",
@@ -14725,7 +14888,11 @@
         "khongDoiDuocTrangThai": "Couldn't change the client status — try again",
         "goiYBuoc": "New clients move to «{status}» through the process. Next step: {step}.",
         "buocGuiBaoGia": "Send the CEO-approved quote to the client",
-        "buocEmailDongY": "Submit the link to the client's quote approval email at the project's Approval step (New project)"
+        "buocEmailDongY": "Submit the link to the client's quote approval email at the project's Approval step (New project)",
+        "tienCoc": "Deposits",
+        "tienCocGoiY": "Collected on Deposit invoices — not included in Collected",
+        "thuHo": "Collected on behalf",
+        "thuHoGoiY": "Collected on behalf invoices (account 3388) — not included in Collected"
       }
     },
     "workingLinks": {
@@ -16303,6 +16470,7 @@
         "finance_view": "View Finance: see item 05, open Finance, view amounts, receivables, details",
         "finance_manage": "Manage Finance: create / edit / delete contracts, invoices, collection milestones, expenses, bank transactions, suppliers; close / reopen periods (includes View)",
         "finance_recon_view": "View Bank Reconciliation and AR & AP Tracker: see these 2 tabs on Finance, call their APIs",
+        "finance_bank_sheet": "Import from Sheet / Export FO Excel file (sheets 05, 06) on the Bank Transactions and Bank Reconciliation tabs",
         "commerce_view": "View Commerce Operations: see item 04, open Commerce, view operation profiles, ad campaigns, metrics, change log",
         "commerce_manage": "Manage Commerce Operations: create / edit / archive operation profiles and ad campaigns, enter metrics manually / via CSV, change status (includes View)",
         "datahub_view": "View System: see the System menu item, open the System page (Data Hub)",
@@ -18096,7 +18264,7 @@
     "logoPhaiLaAnhDaTaiLen": "The logo must be an image uploaded for this client",
     "chiCeoVaQuanLySuaThongTinKhach": "Only the CEO and commercial managers can edit client details",
     "canNhapHoTenDauMoi": "Full name is required.",
-    "chiCeoVaQuanLyApMauViec": "Only the CEO and commercial managers can apply task templates",
+    "taiChinhKhongApMauViec": "Finance is view-only and cannot apply task templates",
     "mauNayDaApChoDuAn": "This template is already applied to this project — no duplicates created.",
     "mauViecKhongThuocNguon": "This task template doesn't belong to this growth source",
     "giaoDichDangCoDongDoiSoat": "This transaction has reconciliation matches — delete the matches first",
@@ -18169,6 +18337,9 @@
     "myWorkOrderSapXepSai": "Invalid sort option",
     "myWorkOrderDanhSachSai": "Invalid task list",
     "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first",
+    "clientWorkKhongCoQuyen": "You don't have access to the Work tab",
+    "clientWorkChiXem": "You can only view tasks in this tab, not change their status",
+    "clientWorkNgoaiPhamVi": "Task or client not found in your scope",
     "clientListChiCeoQuanLyDoiTrangThai": "Only the CEO and commercial managers can change a client's status",
     "khongGanPhuLucKhiTaoDuAn": "Don't link an annex / contract when creating a project — client projects are created from a CEO-approved quote + the customer's approval email",
     "hopDongPhuLucCuTaiFileGoc": "This is an old Annex-type contract — upload the signed file on the parent contract",

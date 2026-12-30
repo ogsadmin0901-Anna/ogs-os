@@ -41,7 +41,7 @@ import { clampStartDate } from "@/lib/company-start";
 import { googleConfig } from "@/lib/google/config";
 import { googleAccountEmail } from "@/lib/google/account";
 import { CalendarW14View } from "@/components/calendar/w14/calendar-w14-view";
-import { availableSections, hasAiSection, parseMyWorkSection } from "@/lib/my-work-sections-model";
+import { availableSections, hasAiSection, parseMyWorkStart } from "@/lib/my-work-sections-model";
 import { MyWorkSectionTabs } from "@/components/my-tasks/my-work-sections";
 import { v3StateFromParams } from "@/lib/my-work-v3-model";
 import { workCalendarHref } from "@/lib/my-work-google-model";
@@ -298,7 +298,7 @@ async function MyTasksTab({ today, params, intro }: { today: string; params: Cal
       workKind={workKind}
       allWork={allWork}
       initialPlan={initialPlan}
-      initialSection={parseMyWorkSection(params.section)}
+      initialSection={parseMyWorkStart(params.section)}
       initialV3={v3StateFromParams((name) => {
         const v = params[name as "card" | "mode"];
         return Array.isArray(v) ? v[0] : v;

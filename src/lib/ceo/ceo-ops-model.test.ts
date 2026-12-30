@@ -240,11 +240,12 @@ test("AC8: câu ghi chú công nợ đúng nguyên văn Anna duyệt, cùng ch�
   assert.equal(vi.components.ceo.ops.debtNote, OPS_DEBT_NOTE);
 });
 
-test("AC3: khối Chờ CEO duyệt gọi đúng hàm nguồn của nút Chờ tôi duyệt (OGS-179), không tự đếm", () => {
+test("AC3: danh sách chờ duyệt (Việc cần CEO xử lý) gọi đúng hàm nguồn của nút Chờ tôi duyệt (OGS-179), không tự đếm", () => {
   const src = readFileSync(join(process.cwd(), "src/lib/ceo/ceo-ops-server.ts"), "utf8");
   assert.match(src, /return await listMyApprovals\(session\);/);
-  const page = readFileSync(join(process.cwd(), "src/app/(dashboard)/ceo/page.tsx"), "utf8");
-  assert.match(page, /loadCeoApprovals\(session\)/);
+  // OGS-380: hộp Chờ CEO duyệt đã bỏ — chỉ tab CEO Radar còn đọc (giữ số «Việc cần CEO xử lý»).
+  const radar = readFileSync(join(process.cwd(), "src/components/ceo/radar/ceo-radar-tab.tsx"), "utf8");
+  assert.match(radar, /loadCeoApprovals\(session\)/);
 });
 
 // ---------- Kỳ nhiều tháng (OGS-240 cả năm → OGS-340 kỳ chung: quý, từ đầu năm đến nay) ----------

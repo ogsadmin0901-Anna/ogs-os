@@ -8,6 +8,7 @@ import {
   SYSTEM_ROLES,
   V63_ACCOUNT_GRANTS,
   V63_DATAHUB_CEO_GRANTS,
+  FINANCE_BANK_SHEET_GRANTS,
   FINANCE_RECON_GRANTS,
   HUB_DELETE_GRANTS,
   V63_OT_GRANTS,
@@ -50,6 +51,8 @@ test("5 role v63_* có trong SYSTEM_ROLES + DEFAULT_ROLE_GRANTS; mọi khoá c�
     const ceoHub = (V63_DATAHUB_CEO_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
     // OGS-202: + finance.recon.view cho CEO / Finance V6.3 (file SQL riêng của OGS-202).
     const recon = (FINANCE_RECON_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
+    // OGS-395: + finance.bank.sheet cho CEO / Finance V6.3 (file SQL riêng của OGS-395).
+    const bankSheet = (FINANCE_BANK_SHEET_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
     // OGS-252: + companyHub.delete cho CEO / People V6.3 (file SQL riêng của OGS-252).
     const hubDelete = (HUB_DELETE_GRANTS as Record<string, PermissionKey[]>)[key] ?? [];
     // OGS-272: + Vận hành thương mại cho Quản lý kinh doanh (file SQL riêng của OGS-272).
@@ -64,6 +67,7 @@ test("5 role v63_* có trong SYSTEM_ROLES + DEFAULT_ROLE_GRANTS; mọi khoá c�
       ...ot,
       ...ceoHub,
       ...recon,
+      ...bankSheet,
       ...hubDelete,
       ...radar,
       ...clientDelete,
