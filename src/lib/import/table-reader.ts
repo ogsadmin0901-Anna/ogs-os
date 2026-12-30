@@ -54,9 +54,17 @@ function cellText(cell: XLSX.CellObject | undefined): string {
   return String(cell.v);
 }
 
-/** File xlsx → { tên sheet: bảng }. */
-export function readXlsx(buf: Buffer): Map<string, Table> {
-  const book = XLSX.read(buf, { type: "buffer", cellDates: false, cellFormula: false, cellNF: true });
+/**
+ * File xlsx → { tên sheet: bảng }. `onlySheets`: chỉ đọc các sheet có tên thoả điều kiện (file nhiều sheet lớn — đọc tên trước, rồi chỉ
+ * giải nén sheet cần).
+ */
+export function readXlsx(buf: Buffer, onlySheets?: (name: string) => boolean): Map<string, Table> {
+  let sheets: string[] | undefined;
+  if (onlySheets) {
+    sheets = XLSX.read(buf, { type: "buffer", bookSheets: true }).SheetNames.filter(onlySheets);
+    if (sheets.length === 0) return new Map();
+  }
+  const book = XLSX.read(buf, { type: "buffer", cellDates: false, cellFormula: false, cellNF: true, ...(sheets ? { sheets } : {}) });
   const out = new Map<string, Table>();
   for (const name of book.SheetNames) {
     const ws = book.Sheets[name];
