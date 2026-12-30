@@ -25,6 +25,11 @@ export interface CustomerProjectInput {
   channel?: DealChannel | null;
   /** NMV / ngân sách / kỳ đo chép từ deal (chỉ trường có giá trị). */
   dealValues?: HandoverValues;
+  /**
+   * OGS-368: false = KHÔNG cấp mã PRJ (projectCode = null). Deal chuyển Thắng tạo dự án không mã — mã PRJ chỉ cấp theo luật báo giá CEO
+   * duyệt + email khách đồng ý (project-issue-store.ts). Mặc định true.
+   */
+  issueCode?: boolean;
 }
 
 export interface CreatedCustomerProject {
@@ -35,7 +40,7 @@ export interface CreatedCustomerProject {
 }
 
 /**
- * Tạo dự án trong 1 transaction có sẵn: mã PRJ kế tiếp (nextProjectCode — bộ đếm theo space, không lùi), người tham gia = người tạo +
+ * Tạo dự án trong 1 transaction có sẵn: mã PRJ kế tiếp (nextProjectCode — bộ đếm theo space, không lùi; issueCode = false thì không cấp), người tham gia = người tạo +
  * PIC, nhóm chat riêng của dự án (như createProject — EXC-1561), dòng nối khách ↔ dự án. Lỗi bất kỳ → cả transaction huỷ.
  */
 export async function createCustomerProject(tx: Tx, input: CustomerProjectInput): Promise<CreatedCustomerProject> {
@@ -44,7 +49,7 @@ export async function createCustomerProject(tx: Tx, input: CustomerProjectInput)
     data: {
       spaceId: input.spaceId,
       name: input.name,
-      projectCode: await nextProjectCode(tx, input.spaceId),
+      projectCode: input.issueCode === false ? null : await nextProjectCode(tx, input.spaceId),
       startDate: input.startDate,
       ownerId: input.ownerId,
       createdById: input.createdById,

@@ -11,16 +11,16 @@ import { BTN_PRIMARY, BTN_SECONDARY, GoalModal, MODAL_INPUT, ModalField } from "
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { closeProject, getProjectLifecycleOptions, renewProject, type LifecycleOptions } from "@/actions/finance-projects";
 import { actionErrorMessage } from "@/lib/action-error";
-import { ISSUED_CONTRACT_STATUS } from "@/lib/annexes/annex-model";
 import { RENEW_SERVICES_MAX } from "@/lib/projects/client-project-model";
+import { PROJECT_PREPARING_STATUS } from "@/lib/projects/project-issue-model";
 import { cn } from "@/lib/utils";
 import { projectHref } from "../project-ui";
 import { useProjectStatusLabel } from "./client-ui";
 
 // OGS-212 — nút "Đóng / gia hạn" ở cuối trang dự án khách (chỉ CEO / Finance — máy chủ vẫn kiểm lại, API trả 403) mở màn W21 "Đóng và gia hạn
-// dự án": thẻ Đóng dự án (Việc còn mở: n → Xác nhận Đã kết thúc) + thẻ Gia hạn (PRJ tiền nhiệm chỉ đọc → Cấp PRJ mới mở form W20). Form W20:
-// Khách / Nhãn chỉ đọc · Định danh phụ lục (chỉ phụ lục Đã ký, có file ký, chưa cấp PRJ, cùng Nhãn) · File hai bên ký (link chỉ đọc) · Kỳ ·
-// Dịch vụ nhiều dòng (chép từ PRJ cũ, sửa được) · Status HĐ khi tạo "Đang thực hiện" (chỉ đọc). Hộp thoại portal ra document.body (GoalModal).
+// dự án": thẻ Đóng dự án (Việc còn mở: n → Xác nhận Đã kết thúc) + thẻ Gia hạn (PRJ tiền nhiệm chỉ đọc → Cấp PRJ mới mở form W20). Form W20
+// (OGS-368 — gia hạn đi đúng luật Tạo Project): Khách / Nhãn chỉ đọc · Báo giá CEO đã duyệt đúng phiên bản (chỉ đọc, hiện vN) · Link email khách
+// đồng ý (bắt buộc, http/https) · Kỳ · Dịch vụ nhiều dòng (chép từ PRJ cũ, sửa được) · Status HĐ khi tạo «Chuẩn bị» (chỉ đọc). Portal GoalModal.
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: LifecycleOptions };
 type ServiceDraft = { key: string; serviceId: string; picUserId: string };
@@ -34,8 +34,10 @@ function RenewForm({ data, projectId, onBack, onDone }: { data: LifecycleOptions
   const t = useTranslations("components.projects.clientProject.lifecycle");
   const statusLabel = useProjectStatusLabel();
   const router = useRouter();
-  const ids = { annex: useId(), from: useId(), to: useId(), services: useId() };
-  const [annexId, setAnnexId] = useState(data.annexes.length === 1 ? data.annexes[0].id : NONE);
+  const ids = { email: useId(), emailError: useId(), from: useId(), to: useId(), services: useId() };
+  const quote = data.quote;
+  const [emailUrl, setEmailUrl] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [services, setServices] = useState<ServiceDraft[]>(() =>
@@ -43,16 +45,18 @@ function RenewForm({ data, projectId, onBack, onDone }: { data: LifecycleOptions
   );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const annex = data.annexes.find((a) => a.id === annexId) ?? null;
-  const noAnnex = data.annexes.length === 0;
+  const blocked = !quote || !!quote.issued_project;
   const serviceOptions = data.serviceOptions.map((s) => ({ value: s.id, label: s.name }));
   const peopleOptions = [{ value: NONE, label: t("khongPic") }, ...data.people.map((p) => ({ value: p.id, label: p.name }))];
 
   const setRow = (key: string, patch: Partial<ServiceDraft>) => setServices((rows) => rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
 
   async function submit() {
-    if (saving) return;
-    if (!annexId) return setError(t("chonPhuLucTruoc"));
+    if (saving || !quote) return;
+    const email = emailUrl.trim();
+    if (!email) return setEmailError(t("canLinkEmail"));
+    if (!/^https?:\/\/\S+$/i.test(email)) return setEmailError(t("linkEmailSai"));
+    setEmailError(null);
     if (services.some((s) => !s.serviceId)) return setError(t("chonDichVuTungDong"));
     if (new Set(services.map((s) => s.serviceId)).size !== services.length) return setError(t("dichVuTrung"));
     if (startDate && endDate && endDate < startDate) return setError(t("ngayKetThucTruoc"));
@@ -60,7 +64,9 @@ function RenewForm({ data, projectId, onBack, onDone }: { data: LifecycleOptions
     setSaving(true);
     try {
       const created = await renewProject(projectId, {
-        annexId,
+        quoteId: quote.id,
+        quoteVersion: quote.version,
+        emailUrl: email,
         startDate: startDate || null,
         endDate: endDate || null,
         services: services.map((s) => ({ serviceId: s.serviceId, picUserId: s.picUserId || null })),
@@ -87,17 +93,19 @@ function RenewForm({ data, projectId, onBack, onDone }: { data: LifecycleOptions
             {t("quayLai")}
           </button>
           <div className="flex-1" />
-          <button type="button" data-renew-submit className={BTN_PRIMARY} onClick={() => void submit()} disabled={saving || noAnnex || !data.canIssue}>
+          <button type="button" data-renew-submit className={BTN_PRIMARY} onClick={() => void submit()} disabled={saving || blocked || !data.canIssue}>
             {saving ? t("dangCap") : t("capPrj")}
           </button>
         </>
       }
     >
       <div className="space-y-4" data-renew-form>
-        {noAnnex && (
+        {blocked && (
           <p role="alert" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
             <AlertTriangle size={15} aria-hidden className="mt-0.5 shrink-0" />
-            <span className="min-w-0">{t("canhBaoThieuFile")}</span>
+            <span className="min-w-0">
+              {quote?.issued_project ? t("baoGiaDaCap", { version: quote.version, code: quote.issued_project.code ?? "PRJ" }) : t("chuaCoBaoGia")}
+            </span>
           </p>
         )}
         <ModalField label={t("prjTienNhiem")}>
@@ -106,28 +114,47 @@ function RenewForm({ data, projectId, onBack, onDone }: { data: LifecycleOptions
         <ModalField label={t("khachNhan")}>
           <p className="break-words text-[13px] text-os-ink">{`${data.customer?.name ?? "—"} → ${data.brand?.name ?? "—"}`}</p>
         </ModalField>
-        <ModalField label={t("dinhDanhPhuLuc")} labelId={ids.annex} required>
-          <CustomSelect
-            value={annexId}
-            onChange={(v) => {
-              setAnnexId(v);
-              setError(null);
-            }}
-            options={data.annexes.map((a) => ({ value: a.id, label: a.number }))}
-            placeholder={noAnnex ? t("khongCoPhuLucHopLe") : t("chonPhuLuc")}
-            aria-labelledby={ids.annex}
-            alwaysSearchable
-            disabled={noAnnex || saving}
-          />
-        </ModalField>
-        <ModalField label={t("fileHaiBenKy")}>
-          {annex?.signedFileUrl ? (
-            <a href={annex.signedFileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 break-all text-[13px] font-medium text-blue-700 hover:underline">
-              <span className="min-w-0 break-all">{annex.signedFileUrl}</span>
-              <ExternalLink size={13} aria-hidden className="shrink-0" />
-            </a>
+        <ModalField label={t("baoGiaDaDuyet")}>
+          {quote ? (
+            <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-[13px] text-os-ink" data-renew-quote>
+              <span className="font-medium">{t("baoGiaPhienBan", { version: quote.version })}</span>
+              {quote.file_url && (
+                <a href={quote.file_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline">
+                  {t("moFile")}
+                  <ExternalLink size={13} aria-hidden className="shrink-0" />
+                </a>
+              )}
+              {quote.issued_project && (
+                <Link href={quote.issued_project.href} className="font-medium text-blue-700 hover:underline" onClick={onDone}>
+                  {quote.issued_project.code ?? "PRJ"}
+                </Link>
+              )}
+            </p>
           ) : (
-            <p className="text-[13px] text-os-muted">{t("chuaCoFile")}</p>
+            <p className="text-[13px] text-os-muted">{t("chuaCoBaoGiaNgan")}</p>
+          )}
+        </ModalField>
+        <ModalField label={t("linkEmail")} htmlFor={ids.email} required>
+          <input
+            id={ids.email}
+            type="url"
+            inputMode="url"
+            value={emailUrl}
+            onChange={(e) => {
+              setEmailUrl(e.target.value);
+              setEmailError(null);
+            }}
+            placeholder={t("linkEmailGoiY")}
+            disabled={saving || blocked}
+            aria-invalid={!!emailError}
+            aria-describedby={emailError ? ids.emailError : undefined}
+            className={MODAL_INPUT}
+            data-renew-email
+          />
+          {emailError && (
+            <p id={ids.emailError} role="alert" className="mt-1 text-[12px] font-medium text-red-700">
+              {emailError}
+            </p>
           )}
         </ModalField>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -193,9 +220,8 @@ function RenewForm({ data, projectId, onBack, onDone }: { data: LifecycleOptions
           )}
         </div>
         <ModalField label={t("statusKhiTao")}>
-          <p className="text-[13px] font-medium text-os-ink">{statusLabel(ISSUED_CONTRACT_STATUS)}</p>
+          <p className="text-[13px] font-medium text-os-ink">{statusLabel(PROJECT_PREPARING_STATUS)}</p>
         </ModalField>
-        {!noAnnex && <p className="text-[12px] text-os-muted">{t("canhBaoThieuFile")}</p>}
         {error && (
           <p role="alert" data-renew-error className="text-[13px] font-medium text-red-700">
             {error}

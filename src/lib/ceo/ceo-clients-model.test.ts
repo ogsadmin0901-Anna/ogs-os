@@ -378,10 +378,10 @@ test("Bảng trạng thái: đủ 6 dòng (OGS-356 thêm Đang đàm phán HĐ),
   assert.equal(firstSpaceId(SPACES), "s1");
   const href = (key: string) => p.status.rows.find((r) => r.key === key)?.href ?? null;
   assert.equal(href("ACTIVE"), "/spaces/s1/customers?st=st-active,st-sign");
-  assert.equal(href("PITCHING"), "/spaces/s1/customers?st=st-pitch,st-deal,none");
+  assert.equal(href("PITCHING"), "/spaces/s1/customers?st=st-pitch,none");
   assert.equal(href("INACTIVE"), null);
-  // Khách "Dealing contract" cũ vẫn tính Đang chào dịch vụ — không mục cũ nào ánh xạ sang Đang đàm phán HĐ.
-  assert.equal(href("NEGOTIATING"), null);
+  // OGS-394: mục cũ "Dealing contract" ánh xạ sang Đang đàm phán HĐ.
+  assert.equal(href("NEGOTIATING"), "/spaces/s1/customers?st=st-deal");
   const codec = customerListCodec({ showSales: false, picIds: new Set(), sourceIds: new Set(), statusIds: new Set(CATALOG.map((c) => c.id)) });
   assert.deepEqual(codec.parse(new URLSearchParams("st=st-active,st-sign")).status, ["st-active", "st-sign"]);
   assert.equal(clientStatusHref("CANCELLED", "s2", CATALOG), null);

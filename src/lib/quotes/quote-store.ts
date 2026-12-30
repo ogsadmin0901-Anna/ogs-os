@@ -1,7 +1,8 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { customerActiveMissing } from "@/lib/crm/customer-active-check";
 import { APPENDIX_ASSIGNEE_ORDER, appendixAssigneeWhere } from "@/lib/quotes/appendix-assignee-model";
-import { setCustomerStatus } from "@/lib/crm/customer-status-db";
+import { autoAdvanceCustomerStatus } from "@/lib/crm/customer-status-db";
+import { autoStatusTarget } from "@/lib/crm/client-status-model";
 import {
   CUSTOMER_QUOTE_FIELD,
   QUOTE_LOG,
@@ -48,11 +49,13 @@ const toSource = (q: QuoteRow): QuoteRowSource => ({ ...q, status: q.status as Q
 
 export const isUniqueViolation = (err: unknown) => err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
 
-async function log(tx: Tx, customerId: string, userId: string, brandName: string, version: number, text: string): Promise<void> {
+/** 1 dòng lịch sử của khách cho báo giá (dùng cả ngoài file — OGS-368: cấp PRJ theo báo giá + email ghi xác nhận). */
+export async function logQuoteChange(tx: Tx, customerId: string, userId: string, brandName: string, version: number, text: string): Promise<void> {
   await tx.customerChangeLog.create({
     data: { customerId, userId, field: CUSTOMER_QUOTE_FIELD, oldValue: null, newValue: quoteLogText(brandName, version, text) },
   });
 }
+const log = logQuoteChange;
 
 async function readQuote(db: QuoteDb | Tx, id: string): Promise<QuoteRowSource | null> {
   const row = await db.quote.findUnique({ where: { id }, include: QUOTE_INCLUDE });
@@ -167,7 +170,10 @@ export async function updateQuoteFile(db: QuoteDb, input: { quoteId: string; fil
 
 // ---------- Bước duyệt ----------
 
-/** Nộp / duyệt để trình / duyệt cuối / gửi khách: UPDATE … WHERE status = trạng thái cũ; sai trạng thái → 409. */
+/**
+ * Nộp / duyệt để trình / duyệt cuối / gửi khách: UPDATE … WHERE status = trạng thái cũ; sai trạng thái → 409. OGS-394: gửi khách (CEO đã duyệt
+ * → Đã gửi khách) → khách Đang chào dịch vụ tự sang Đang đàm phán HĐ (cùng giao dịch; không tự lùi, khách Tạm hoãn / Ngưng / Hủy giữ nguyên).
+ */
 export async function stepQuote(db: QuoteDb, input: { quoteId: string; action: QuoteStepAction; userId: string; now?: Date }): Promise<QuoteRowSource> {
   const step = QUOTE_STEPS[input.action];
   const now = input.now ?? new Date();
@@ -185,6 +191,7 @@ export async function stepQuote(db: QuoteDb, input: { quoteId: string; action: Q
     if (!q) throw quoteNotFound();
     if (moved.count !== 1) throw quoteConflict(quoteWrongStatusMessage(q.status as QuoteStatusValue));
     await log(tx, q.clientId, input.userId, q.brand.name, q.version, QUOTE_STATUS_LABEL[step.to]);
+    if (input.action === "send") await autoAdvanceCustomerStatus(tx, { customerId: q.clientId, step: "quote_sent", userId: input.userId });
     return toSource(q);
   });
 }
@@ -218,6 +225,8 @@ export async function findAppendixAssignee(db: QuoteDb | Tx, within?: Prisma.Use
 export type ActiveOutcome =
   | { kind: "activated" }
   | { kind: "already" }
+  /** OGS-394: khách Tạm hoãn / Ngưng hoạt động / Đã hủy — không tự đổi. */
+  | { kind: "skipped" }
   | { kind: "missing"; missing: string[]; warning: string };
 
 export type ConfirmOutcome =
@@ -225,16 +234,22 @@ export type ConfirmOutcome =
   | { kind: "replayed"; quote: QuoteRowSource };
 
 /**
- * Thử chuyển khách sang Đang hoạt động (ACTIVE) qua luật Active hiện có (customerActiveMissing — customer-active-check.ts). Không ném:
- * thiếu thông tin → giữ trạng thái cũ + ghi lịch sử + trả cảnh báo; khách đã ACTIVE → giữ nguyên. Ghi qua hàm chung setCustomerStatus
- * (OGS-169): status mới + "Trạng thái hồ sơ" cũ theo ánh xạ ngược + Lịch sử thay đổi — không có 2 trạng thái lệch nhau.
+ * Thử chuyển khách sang Đang hoạt động (ACTIVE) khi khách xác nhận báo giá (OGS-176, `step` = quote_confirmed) hoặc nộp link email khách đồng
+ * ý ở bước Approval cấp PRJ (OGS-368, `step` = approval_email). Không ném. OGS-394: chỉ tiến lên — khách đã ACTIVE → giữ nguyên ("already");
+ * khách Tạm hoãn / Ngưng hoạt động / Đã hủy → không tự đổi ("skipped"). Vẫn kiểm luật Active hiện có (customerActiveMissing —
+ * customer-active-check.ts): thiếu thông tin → giữ trạng thái cũ + ghi lịch sử + trả cảnh báo. Ghi qua hàm chung (autoAdvanceCustomerStatus →
+ * setCustomerStatus): status mới + "Trạng thái hồ sơ" cũ theo ánh xạ ngược + Lịch sử thay đổi (kèm "cách đổi" = bước tự đổi).
  */
-export async function tryActivateCustomer(tx: Tx, input: { customerId: string; userId: string; logPrefix: { brandName: string; version: number } }): Promise<ActiveOutcome> {
+export async function tryActivateCustomer(
+  tx: Tx,
+  input: { customerId: string; userId: string; step: "quote_confirmed" | "approval_email"; logPrefix: { brandName: string; version: number } },
+): Promise<ActiveOutcome> {
   const c = await tx.crmCustomer.findUnique({
     where: { id: input.customerId },
-    select: { spaceId: true, legalEntity: true, ownerId: true, contactUnknownReason: true, status: true },
+    select: { legalEntity: true, ownerId: true, contactUnknownReason: true, status: true },
   });
   if (!c || c.status === "ACTIVE") return { kind: "already" };
+  if (!autoStatusTarget(c.status, input.step)) return { kind: "skipped" };
   const facts = { legalEntity: c.legalEntity, ownerId: c.ownerId, contactUnknownReason: c.contactUnknownReason };
   const missing = await customerActiveMissing(tx, { customerId: input.customerId, ...facts });
   if (missing.length > 0) {
@@ -243,8 +258,8 @@ export async function tryActivateCustomer(tx: Tx, input: { customerId: string; u
     await log(tx, input.customerId, input.userId, brandName, version, QUOTE_LOG.notActive.replace("{reason}", warning));
     return { kind: "missing", missing, warning };
   }
-  await setCustomerStatus(tx, { customerId: input.customerId, spaceId: c.spaceId, request: { status: "ACTIVE" }, active: facts, userId: input.userId });
-  return { kind: "activated" };
+  const plan = await autoAdvanceCustomerStatus(tx, { customerId: input.customerId, step: input.step, userId: input.userId });
+  return plan?.changed ? { kind: "activated" } : { kind: "skipped" };
 }
 
 /** Lần lưu bị từ chối (sai phiên bản / chưa gửi / đã thay thế): chỉ ghi lịch sử của khách, rồi báo 422. */
@@ -309,7 +324,12 @@ export async function confirmQuote(
         const moved = await tx.quote.updateMany({ where: { id: q.id, status: "SENT" }, data: { status: "CONFIRMED" } });
         if (moved.count !== 1) throw quoteConflict(quoteWrongStatusMessage(status));
         await log(tx, q.clientId, input.userId, q.brand.name, q.version, QUOTE_LOG.confirmed.replace("{name}", body.confirmerName));
-        const active = await tryActivateCustomer(tx, { customerId: q.clientId, userId: input.userId, logPrefix: { brandName: q.brand.name, version: q.version } });
+        const active = await tryActivateCustomer(tx, {
+          customerId: q.clientId,
+          userId: input.userId,
+          step: "quote_confirmed",
+          logPrefix: { brandName: q.brand.name, version: q.version },
+        });
         const fresh = await readQuote(tx, q.id);
         return { kind: "created", quote: fresh!, taskId: task.id, active };
       },
