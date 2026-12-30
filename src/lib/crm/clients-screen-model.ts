@@ -10,9 +10,9 @@
 
 import type { Prisma } from "@prisma/client";
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
-import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
+import { CEO_ROLE_KEYS, FINANCE_ROLE_KEYS, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { CLIENT_STATUSES, canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
-import type { V63Role } from "@/lib/rbac/v63-model";
+import { v63HasRole, type V63Role } from "@/lib/rbac/v63-model";
 import { parseGrowthSourceParam, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { parseClientWorkServiceParam, type ClientWorkChip } from "@/lib/crm/clients-work-model";
 import { isWorkStatus, type WorkStatus } from "@/lib/work-item-status";
@@ -60,8 +60,13 @@ export interface ClientsViewer {
   canCreate: boolean;
   /** = can.editClient (giữ tên cũ cho chỗ gọi cũ). */
   canManage: boolean;
-  /** Thấy Đã thu / Còn phải thu (quyền money.collected.view — CEO, Tài chính). */
+  /** Thấy Đã thu / Còn phải thu (quyền money.collected.view — CEO, Tài chính). Dùng cho khối "Tổng quan danh mục" (canSeePortfolioMoney). */
   canSeeMoney: boolean;
+  /**
+   * OGS-398: thấy khối "Tài chính khách hàng" của Client 360 — chỉ người có vai THẬT CEO / Tài chính (v63_ceo / v63_fin / v63_finppl),
+   * không xét quyền money.collected.view; Admin không có các vai đó → không thấy (canSeeClientFinance).
+   */
+  canSeeClientFinance: boolean;
   can: ClientsActions;
   /** Khối việc thấy ở tab Công việc; null = mọi khối (CEO). */
   workAreas: readonly WorkAreaValue[] | null;
@@ -106,8 +111,31 @@ export function isClientsWorkWriter(scope: WorkViewScope, isBot: boolean): boole
   return !isBot && clientsViewerKind(scope) !== "none";
 }
 
-/** Hàm quyền chung của Client Studio: vào được không, phạm vi khách, thao tác được làm, khối việc được thấy. */
-export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; canSeeMoney: boolean; v63Role: V63Role | null }): ClientsViewer {
+/** Key role tính là vai CEO / Tài chính (v63_ceo, v63_fin, v63_finppl) — OGS-398. */
+const CLIENT_FINANCE_ROLE_KEYS: readonly string[] = [...CEO_ROLE_KEYS, ...FINANCE_ROLE_KEYS];
+
+/**
+ * OGS-398 (Anna 30/12: "Chỉ có FIN & CEO"): khối "Tài chính khách hàng" của Client 360 chỉ hiện khi người dùng có vai thật CEO hoặc Tài chính
+ * (gồm Tài chính & Nhân sự) — xét key role được gán (nhiều vai → có 1 vai CEO / Tài chính là đủ, TASK-0383) hoặc cột v63_role. KHÔNG xét quyền
+ * money.collected.view và KHÔNG tính Admin là CEO. Bot không xem.
+ */
+export function canSeeClientFinance(input: { roleKeys: readonly string[]; v63Role: string | null; isBot: boolean }): boolean {
+  if (input.isBot) return false;
+  if (input.roleKeys.some((k) => CLIENT_FINANCE_ROLE_KEYS.includes(k))) return true;
+  return v63HasRole(input.v63Role, "ceo") || v63HasRole(input.v63Role, "fin");
+}
+
+/**
+ * Hàm quyền chung của Client Studio: vào được không, phạm vi khách, thao tác được làm, khối việc được thấy.
+ * `roleKeys` = key role được gán (thiếu → coi như không có vai CEO / Tài chính: không thấy khối Tài chính khách hàng).
+ */
+export function clientsViewerOf(input: {
+  scope: WorkViewScope;
+  isBot: boolean;
+  canSeeMoney: boolean;
+  v63Role: V63Role | null;
+  roleKeys?: readonly string[];
+}): ClientsViewer {
   const kind = clientsViewerKind(input.scope);
   const manage = kind !== "none" && canCreateClient(input.scope, input.isBot);
   const writer = isClientsWorkWriter(input.scope, input.isBot);
@@ -134,6 +162,7 @@ export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; c
     canCreate: can.createClient,
     canManage: can.editClient,
     canSeeMoney: kind !== "none" && input.canSeeMoney,
+    canSeeClientFinance: kind !== "none" && canSeeClientFinance({ roleKeys: input.roleKeys ?? [], v63Role: input.v63Role, isBot: input.isBot }),
     can,
     workAreas: clientsWorkAreas(kind),
   };

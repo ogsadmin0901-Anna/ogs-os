@@ -5060,7 +5060,8 @@
           "tongKy": "Period total",
           "chiSo": "Metric",
           "giaTri": "Value",
-          "soChungTu": "Documents"
+          "soChungTu": "Documents",
+          "hopDong": "Contract"
         }
       },
       "invoiceImport": {
@@ -5310,6 +5311,116 @@
         "emptyHint": "Add sub-categories in the New expense form (+ Add).",
         "notInPnlWarn": "“In P&L = No” — these expenses are not in the P&L, so Actual {group} on the CEO Overview does not count this row.",
         "note": "Only Payroll sub-categories can have a CEO group. Sub-categories with “In P&L = No” (334, 3383…) are not counted in the P&L even when tagged. Add new sub-categories in the New expense form."
+      },
+      "revenueV4": {
+        "col": {
+          "client": "Client/Brand",
+          "project": "Project",
+          "installment": "Content/installment",
+          "revenueType": "Income type",
+          "exVat": "Before VAT",
+          "vat": "VAT",
+          "gross": "Total payable",
+          "received": "Collected",
+          "outstanding": "Outstanding",
+          "due": "Due",
+          "status": "Status",
+          "code": "INV code"
+        },
+        "kpi": {
+          "recognized": "Recognized revenue",
+          "recognizedHint": "Before VAT · services only · by recognition date",
+          "collected": "Collected",
+          "collectedHint": "Excludes deposits and pass-through",
+          "outstanding": "Outstanding",
+          "outstandingHint": "Incl. VAT · trade AR",
+          "held": "Deposits / pass-through",
+          "heldHint": "Deposits {deposit} · Pass-through {collection} · not in P&L",
+          "aria": "Revenue metrics for the current filter"
+        },
+        "status": {
+          "UNPAID": "Unpaid",
+          "PARTIAL": "Partly paid",
+          "PAID": "Fully paid",
+          "OVERDUE": "Overdue"
+        },
+        "match": {
+          "label": "Bank match",
+          "MATCHED": "Bank matched",
+          "UNMATCHED": "Not matched"
+        },
+        "invoicesTitle": "Invoices & payment installments",
+        "rows": "{shown}/{total} rows",
+        "searchPlaceholder": "Search name, content, code…",
+        "callout": "Invoice date, revenue recognition date and collection date are 3 separate fields. Open the INV code to check the source.",
+        "tableAria": "{title} table",
+        "openRow": "Open details of {code}",
+        "noResults": "No rows match the search",
+        "clearSearch": "Clear search",
+        "ky": "Period (recognition date)",
+        "xuatCsv": "Export CSV",
+        "drawer": {
+          "eyebrow": "Invoice",
+          "close": "Close",
+          "loading": "Loading invoice details…",
+          "error": "Could not load invoice details.",
+          "retry": "Retry",
+          "codes": "Linked codes",
+          "con": "CON code",
+          "cus": "CUS code",
+          "prj": "PRJ code",
+          "customer": "Customer",
+          "docs": "Documents",
+          "invoiceNo": "Invoice number",
+          "docLink": "Document link",
+          "accountCode": "Account code",
+          "dates": "Dates",
+          "invoiceDate": "Invoice date",
+          "recognitionDate": "Revenue recognition date",
+          "collectedDate": "Actual collection date",
+          "dueDate": "Due date",
+          "money": "Amounts",
+          "legs": "Collections",
+          "noLegs": "No collections yet.",
+          "legDate": "Date",
+          "legRoute": "Route",
+          "legAmount": "Amount",
+          "legBank": "Bank transaction",
+          "legCounted": "Counts as collected",
+          "yes": "Yes",
+          "no": "Not yet",
+          "unverified": "Missing document / not bank-linked",
+          "allocations": "Bank transaction ↔ document allocation",
+          "noAllocations": "No bank transaction linked yet.",
+          "allocated": "Allocated {allocated} / {amount}",
+          "thisInvoice": "This invoice",
+          "history": "History",
+          "historyNote": "Only history stored in the system: invoice creation, last edit, collections, bank match lines.",
+          "hCreated": "Invoice created",
+          "hCreatedFrom": "Invoice created · source {source}",
+          "hUpdated": "Invoice details edited (latest)",
+          "hLeg": "Collection recorded {amount}",
+          "hLegBank": "Collection recorded {amount} · {bank}",
+          "hMatch": "Bank match {code} · {amount}",
+          "fo": "All 27 FO columns (sheet 03)",
+          "openPage": "Open detail page (record collections)"
+        },
+        "contracts": {
+          "title": "Contracts",
+          "client": "Client",
+          "brand": "Brand",
+          "code": "Code",
+          "status": "Status",
+          "date": "Date",
+          "emptyTitle": "No contracts yet",
+          "emptyHint": "Contracts are created in Client Studio or with the Add button.",
+          "add": "Add"
+        },
+        "annexes": {
+          "title": "Annexes",
+          "contract": "Contract",
+          "legacy": "Legacy annex"
+        }
       }
     },
     "goals": {

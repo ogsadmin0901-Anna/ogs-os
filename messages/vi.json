@@ -5060,7 +5060,8 @@
           "tongKy": "Tổng kỳ",
           "chiSo": "Chỉ số",
           "giaTri": "Giá trị",
-          "soChungTu": "Số chứng từ"
+          "soChungTu": "Số chứng từ",
+          "hopDong": "Hợp đồng"
         }
       },
       "invoiceImport": {
@@ -5310,6 +5311,116 @@
         "emptyHint": "Thêm Sub-category ở màn Nhập Chi (+ Thêm mới).",
         "notInPnlWarn": "«Ghi P&L = Không» — khoản chi này không vào P&L, nên số thực tế {group} ở Tổng quan CEO không tính số của dòng này.",
         "note": "Chỉ Sub-category thuộc Payroll gán được Nhóm CEO. Sub-category «Ghi P&L = Không» (334, 3383…) không được tính vào P&L, kể cả khi đã gán nhóm. Thêm Sub-category mới ở màn Nhập Chi."
+      },
+      "revenueV4": {
+        "col": {
+          "client": "Client/Brand",
+          "project": "Project",
+          "installment": "Nội dung/đợt",
+          "revenueType": "Loại thu",
+          "exVat": "Trước VAT",
+          "vat": "VAT",
+          "gross": "Tổng thanh toán",
+          "received": "Đã thu",
+          "outstanding": "Còn phải thu",
+          "due": "Hạn",
+          "status": "Status",
+          "code": "Mã INV"
+        },
+        "kpi": {
+          "recognized": "Doanh thu ghi nhận",
+          "recognizedHint": "Trước VAT · chỉ Dịch vụ · theo ngày ghi nhận",
+          "collected": "Đã thu",
+          "collectedHint": "Không gồm cọc và thu hộ",
+          "outstanding": "Còn phải thu",
+          "outstandingHint": "Gồm VAT · AR thương mại",
+          "held": "Cọc / thu hộ",
+          "heldHint": "Cọc {deposit} · Thu hộ {collection} · không vào P&L",
+          "aria": "Chỉ số doanh thu theo bộ lọc"
+        },
+        "status": {
+          "UNPAID": "Chưa thu",
+          "PARTIAL": "Thu một phần",
+          "PAID": "Đã thu đủ",
+          "OVERDUE": "Quá hạn"
+        },
+        "match": {
+          "label": "Khớp NH",
+          "MATCHED": "Khớp NH",
+          "UNMATCHED": "Chưa khớp"
+        },
+        "invoicesTitle": "Hóa đơn & đợt thanh toán",
+        "rows": "{shown}/{total} dòng",
+        "searchPlaceholder": "Tìm tên, nội dung, mã…",
+        "callout": "Ngày hóa đơn, ngày ghi nhận doanh thu và ngày thu tiền là 3 trường khác nhau. Mở mã INV để kiểm tra nguồn.",
+        "tableAria": "Bảng {title}",
+        "openRow": "Mở chi tiết {code}",
+        "noResults": "Không có dòng khớp ô tìm kiếm",
+        "clearSearch": "Xóa tìm kiếm",
+        "ky": "Kỳ (ngày ghi nhận)",
+        "xuatCsv": "Xuất CSV",
+        "drawer": {
+          "eyebrow": "Hóa đơn",
+          "close": "Đóng",
+          "loading": "Đang tải chi tiết hóa đơn…",
+          "error": "Không tải được chi tiết hóa đơn.",
+          "retry": "Thử lại",
+          "codes": "Mã liên kết",
+          "con": "Mã CON",
+          "cus": "Mã CUS",
+          "prj": "Mã PRJ",
+          "customer": "Khách hàng",
+          "docs": "Chứng từ",
+          "invoiceNo": "Số hóa đơn",
+          "docLink": "Link chứng từ",
+          "accountCode": "Account code",
+          "dates": "Ngày",
+          "invoiceDate": "Ngày hóa đơn",
+          "recognitionDate": "Ngày ghi nhận doanh thu",
+          "collectedDate": "Ngày thu thực tế",
+          "dueDate": "Hạn thanh toán",
+          "money": "Số tiền",
+          "legs": "Các đợt thu",
+          "noLegs": "Chưa có đợt thu nào.",
+          "legDate": "Ngày thu",
+          "legRoute": "Chặng",
+          "legAmount": "Số tiền",
+          "legBank": "Giao dịch NH",
+          "legCounted": "Tính Đã thu",
+          "yes": "Có",
+          "no": "Chưa",
+          "unverified": "Thiếu chứng từ / chưa nối NH",
+          "allocations": "Phân bổ giao dịch NH ↔ chứng từ",
+          "noAllocations": "Chưa nối giao dịch NH nào.",
+          "allocated": "Đã phân bổ {allocated} / {amount}",
+          "thisInvoice": "Hóa đơn này",
+          "history": "Lịch sử",
+          "historyNote": "Chỉ gồm lịch sử đã lưu trong hệ thống: tạo hóa đơn, sửa gần nhất, các đợt thu, các dòng khớp NH.",
+          "hCreated": "Tạo hóa đơn",
+          "hCreatedFrom": "Tạo hóa đơn · nguồn {source}",
+          "hUpdated": "Sửa thông tin hóa đơn (lần gần nhất)",
+          "hLeg": "Ghi đợt thu {amount}",
+          "hLegBank": "Ghi đợt thu {amount} · {bank}",
+          "hMatch": "Khớp NH {code} · {amount}",
+          "fo": "Đủ 27 cột FO (bảng 03)",
+          "openPage": "Mở trang chi tiết (ghi đợt thu)"
+        },
+        "contracts": {
+          "title": "Hợp đồng",
+          "client": "Client",
+          "brand": "Nhãn",
+          "code": "Mã",
+          "status": "Trạng thái",
+          "date": "Ngày",
+          "emptyTitle": "Chưa có hợp đồng",
+          "emptyHint": "Hợp đồng tạo từ hồ sơ khách hàng hoặc nút Thêm.",
+          "add": "Thêm"
+        },
+        "annexes": {
+          "title": "Phụ lục",
+          "contract": "Hợp đồng",
+          "legacy": "Phụ lục cũ"
+        }
       }
     },
     "goals": {
