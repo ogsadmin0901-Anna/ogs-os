@@ -179,9 +179,22 @@ export function V4Table<T>({
 // ---------- Thẻ KPI ----------
 
 /** `note`: giá trị là câu chữ (vd "Chưa có số dư đầu kỳ từ FO" — OGS-404), không phải con số → chữ nhỏ hơn, màu cảnh báo. */
-export function V4KpiCards({ items, ariaLabel }: { items: readonly { label: string; value: string; hint: string; note?: boolean }[]; ariaLabel: string }) {
+export function V4KpiCards({
+  items,
+  ariaLabel,
+  cols = 4,
+}: {
+  items: readonly { label: string; value: string; hint: string; note?: boolean }[];
+  ariaLabel: string;
+  /** OGS-405: 7 thẻ tuổi nợ (Tab 6) — 2 cột điện thoại, 4 cột máy tính, 7 cột màn rộng. */
+  cols?: 3 | 4 | 7;
+}) {
   return (
-    <div role="group" aria-label={ariaLabel} className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+    <div
+      role="group"
+      aria-label={ariaLabel}
+      className={cn("mb-3 grid grid-cols-2 gap-2", cols === 7 ? "sm:grid-cols-4 2xl:grid-cols-7" : cols === 3 ? "sm:grid-cols-3" : "lg:grid-cols-4")}
+    >
       {items.map((it) => (
         <article key={it.label} className="min-w-0 rounded-xl border border-os-line bg-os-surface px-3 py-2.5">
           <p className="text-[11px] font-medium text-slate-500">{it.label}</p>

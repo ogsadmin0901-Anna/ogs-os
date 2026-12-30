@@ -47,6 +47,8 @@ export const FIN_MSG = {
   bankAmountBelowLinked: "Số tiền giao dịch nhỏ hơn tổng các chặng thu đã nối — gỡ bớt chặng trước",
   bankDirectionLinked: "Giao dịch đang được chặng thu / khoản chi nối tới — không đổi chiều được",
   overReceived: "Tổng các chặng về OGS đang vượt số tiền gồm VAT của hóa đơn (đã lưu)",
+  matchLegOverGross:
+    "Hóa đơn {code}: thêm đợt thu này thì tổng chặng về OGS vượt số tiền gồm VAT — kiểm lại số tiền khớp, hoặc nối chặng thu đã nhập với giao dịch ở trang hóa đơn",
   deleteContract: "Không xóa được: hợp đồng còn hóa đơn, phụ lục hoặc khoản chi gắn vào",
   deleteInvoice: "Không xóa được: hóa đơn còn chặng thu",
   deleteBank: "Không xóa được: giao dịch đã được chặng thu hoặc khoản chi nối tới",
@@ -79,7 +81,7 @@ export const FIN_MSG = {
   matchAmountPositive: "Amount matched phải lớn hơn 0",
   matchDocNotFound: "Không tìm thấy chứng từ {code} — Doc Type INV / EXP phải là hóa đơn / khoản chi có thật",
   matchBankNotFound: "Không tìm thấy giao dịch ngân hàng",
-  matchLegacyLocked: "Dòng chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
+  matchLegacyLocked: "Dòng đi theo chặng thu (đợt thu) hoặc chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
   // OGS-403 — duyệt khoản chi, đợt chi, budget theo Cost Center.
   expenseApproveForbidden: "Chỉ CEO được duyệt hoặc từ chối khoản chi",
   expenseNotPending: "Khoản chi không ở trạng thái Chờ duyệt",

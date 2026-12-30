@@ -2,7 +2,8 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { ActionError } from "@/lib/action-error";
 import { nextFinanceCode } from "@/lib/finance/finance-codes";
-import { withVat } from "@/lib/finance/finance-formulas";
+import { matchLegExceedsGross, withVat } from "@/lib/finance/finance-formulas";
+import { assertLegBank } from "@/lib/finance/finance-guards";
 import { FIN_MSG } from "@/lib/finance/finance-model";
 import { MATCH_SOURCE } from "@/lib/finance/bank-sheet06-model";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
@@ -93,14 +94,56 @@ export async function assertDocHasNoMatches(tx: Tx, where: { invoiceId: string }
 }
 
 /**
- * Xoá dòng "OS (cũ)" ở tab Đối soát → gỡ liên kết cũ tương ứng (chặng thu / khoản chi thôi nối giao dịch NH). Kỳ của chặng / khoản chi đã
- * chốt → chặn (như sửa chặng / khoản chi).
+ * OGS-405: dòng khớp INV vừa thêm / vừa đổi sang hóa đơn khác (Đối soát, Nhập từ Sheet) với giao dịch NH chiều Vào → tạo đợt thu (chặng thu
+ * về OGS) đi kèm, như OGS-403 làm cho khoản chi: số tiền = Amount matched, ngày = ngày giao dịch, nối giao dịch đó (→ "Đã về OGS" của hóa đơn
+ * tăng, Còn nợ AR giảm đúng số của đợt). Dòng khớp thành dòng đi theo chặng (legacyRef = leg:<id>, nguồn giữ nguyên): sửa / xoá chặng ở trang
+ * hóa đơn cập nhật / xoá dòng khớp; xoá dòng khớp ở Đối soát xoá luôn chặng tự tạo (unlinkLegacy). Hợp đồng thu qua đối tác → chặng
+ * "Đối tác → OGS", còn lại "Client → OGS". Giao dịch chiều Ra (hoàn tiền) → không tạo (không phải tiền về OGS). Chạy TRONG giao dịch ghi.
  */
-export async function unlinkLegacy(tx: Tx, legacyRef: string): Promise<void> {
+export async function legForBankMatch(
+  tx: Tx,
+  match: { id: string; bankTransactionId: string; invoiceId: string; amount: number; note: string | null },
+  userId: string | null,
+): Promise<void> {
+  const bank = await tx.finBankTransaction.findUnique({ where: { id: match.bankTransactionId }, select: { date: true, direction: true } });
+  if (!bank || bank.direction !== "IN" || match.amount <= 0) return;
+  // Như form chặng thu: khoá BNK + tổng chặng nối vào BNK (kể cả chặng này) ≤ số tiền BNK.
+  await assertLegBank(tx, match.bankTransactionId, match.amount);
+  // Khoá hóa đơn (2 lần khớp cùng hóa đơn cùng lúc thì lần sau đợi) rồi chặn tổng chặng về OGS vượt tiền gồm VAT.
+  await tx.$queryRaw`SELECT "id" FROM "fin_invoice" WHERE "id" = ${match.invoiceId} FOR UPDATE`;
+  const inv = await tx.finInvoice.findUnique({
+    where: { id: match.invoiceId },
+    select: { code: true, amountExVat: true, vatRate: true, contract: { select: { collectionRoute: true } }, legs: { select: { route: true, amount: true } } },
+  });
+  if (!inv) throw new ActionError(FIN_MSG.notFound);
+  const route = inv.contract?.collectionRoute === "PARTNER" ? "PARTNER_OGS" : "CLIENT_OGS";
+  const legs = inv.legs.map((l) => ({ route: l.route, amount: Number(l.amount) }));
+  if (matchLegExceedsGross(legs, { route, amount: match.amount }, withVat(Number(inv.amountExVat), Number(inv.vatRate)))) {
+    throw new ActionError(FIN_MSG.matchLegOverGross.replace("{code}", inv.code));
+  }
+  const leg = await tx.finInvoiceLeg.create({
+    data: { invoiceId: match.invoiceId, route, amount: match.amount, date: bank.date, bankTransactionId: match.bankTransactionId, note: match.note, createdById: userId },
+    select: { id: true },
+  });
+  await tx.finBankMatch.update({ where: { id: match.id }, data: { legacyRef: legLegacyRef(leg.id) } });
+}
+
+/**
+ * Xoá dòng "OS (cũ)" ở tab Đối soát → gỡ liên kết cũ tương ứng (chặng thu / khoản chi thôi nối giao dịch NH). Kỳ của chặng / khoản chi đã
+ * chốt → chặn (như sửa chặng / khoản chi). OGS-405: `source` = nguồn của dòng khớp — dòng KHÔNG phải "OS (cũ)" mà trỏ tới chặng thu là chặng
+ * tự tạo khi xác nhận khớp (legForBankMatch) → xoá luôn chặng đó (Đã thu giảm theo).
+ */
+export async function unlinkLegacy(tx: Tx, legacyRef: string, source?: string): Promise<void> {
   const [kind, id] = legacyRef.split(":");
   if (kind === "leg" && id) {
     const leg = await tx.finInvoiceLeg.findUnique({ where: { id }, select: { date: true, bankTransactionId: true } });
-    if (!leg?.bankTransactionId) return;
+    if (!leg) return;
+    if (source !== undefined && source !== MATCH_SOURCE.LEGACY) {
+      await assertPeriodsOpen(tx, [leg.date]);
+      await tx.finInvoiceLeg.delete({ where: { id } });
+      return;
+    }
+    if (!leg.bankTransactionId) return;
     await assertPeriodsOpen(tx, [leg.date]);
     await tx.finInvoiceLeg.update({ where: { id }, data: { bankTransactionId: null } });
   } else if (kind === "exp" && id) {

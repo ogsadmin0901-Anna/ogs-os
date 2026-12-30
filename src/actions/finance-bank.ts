@@ -22,7 +22,7 @@ import {
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 import { bankSeqOf, directionOf, SOURCE_FILE_OS } from "@/lib/finance/bank-sheet05-model";
 import { MATCH_SOURCE } from "@/lib/finance/bank-sheet06-model";
-import { unlinkLegacy } from "@/lib/finance/bank-match-sync";
+import { legForBankMatch, unlinkLegacy } from "@/lib/finance/bank-match-sync";
 import { paymentForBankMatch, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
 
 // Giao dịch ngân hàng BNK-YYYY-#### (OGS-69) + Đối soát ngân hàng (OGS-250). Chỉ finance.manage (requireFinanceManage — kiểm ĐẦU TIÊN).
@@ -36,6 +36,8 @@ import { paymentForBankMatch, softDeleteExpensePayment } from "@/lib/finance/exp
 //  - OGS-403: khớp NH cho khoản chi = tạo / gắn ĐỢT CHI (không còn đánh dấu trả đủ): thêm dòng khớp EXP → tạo 1 đợt chi đi kèm (số tiền =
 //    Amount matched, ngày chi = ngày giao dịch) — khoản chưa duyệt / vượt Còn phải trả / BNK đã gắn đợt khác → chặn. Dòng khớp đi theo đợt
 //    chi chỉ sửa Ghi chú; xoá dòng → xoá mềm đợt chi. Giao dịch đang gắn đợt chi → không đổi chiều, không xoá.
+//  - OGS-405: khớp NH cho hóa đơn (giao dịch chiều Vào) = tạo ĐỢT THU (chặng thu về OGS, nối giao dịch — bank-match-sync.ts legForBankMatch)
+//    → Đã về OGS / Còn nợ AR (Tab 6, Tổng quan, CEO) đổi đúng số của đợt. Dòng đi theo đợt thu chỉ sửa Ghi chú; xoá dòng → xoá đợt thu đó.
 
 type Tx = Prisma.TransactionClient;
 
@@ -182,6 +184,8 @@ export async function createFinBankMatch(input: unknown): Promise<{ id: string; 
       select: { id: true, code: true },
     });
     if (doc.expenseId) await paymentForBankMatch(tx, { id: row.id, bankTransactionId: data.bankTransactionId, expenseId: doc.expenseId, amount: data.amount, note: data.note }, session.user.id);
+    // OGS-405: dòng khớp INV (giao dịch chiều Vào) → tạo đợt thu đi kèm — Còn nợ AR giảm đúng số của đợt.
+    if (doc.invoiceId) await legForBankMatch(tx, { id: row.id, bankTransactionId: data.bankTransactionId, invoiceId: doc.invoiceId, amount: data.amount, note: data.note }, session.user.id);
     return row;
   });
   revalidatePath("/finance", "layout");
@@ -196,7 +200,17 @@ export async function updateFinBankMatch(id: unknown, input: unknown): Promise<v
   await db.$transaction(async (tx) => {
     const old = await tx.finBankMatch.findUnique({
       where: { id: matchId },
-      select: { legacyRef: true, bankTransactionId: true, docType: true, docCode: true, expenseId: true, amount: true, expensePayment: { select: { id: true } }, bankTransaction: { select: { date: true } } },
+      select: {
+        legacyRef: true,
+        bankTransactionId: true,
+        docType: true,
+        docCode: true,
+        expenseId: true,
+        invoiceId: true,
+        amount: true,
+        expensePayment: { select: { id: true } },
+        bankTransaction: { select: { date: true } },
+      },
     });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     if (old.legacyRef || old.expensePayment) {
@@ -221,6 +235,10 @@ export async function updateFinBankMatch(id: unknown, input: unknown): Promise<v
     if (doc.expenseId && doc.expenseId !== old.expenseId) {
       await paymentForBankMatch(tx, { id: matchId, bankTransactionId: data.bankTransactionId, expenseId: doc.expenseId, amount: data.amount, note: data.note }, session.user.id);
     }
+    // OGS-405: dòng (chưa đi theo chặng thu) đổi sang hóa đơn khác → tạo đợt thu đi kèm, như khoản chi.
+    if (doc.invoiceId && doc.invoiceId !== old.invoiceId) {
+      await legForBankMatch(tx, { id: matchId, bankTransactionId: data.bankTransactionId, invoiceId: doc.invoiceId, amount: data.amount, note: data.note }, session.user.id);
+    }
   });
   revalidatePath("/finance", "layout");
   revalidatePath("/ceo");
@@ -232,14 +250,15 @@ export async function deleteFinBankMatch(id: unknown): Promise<void> {
   await db.$transaction(async (tx) => {
     const old = await tx.finBankMatch.findUnique({
       where: { id: matchId },
-      select: { legacyRef: true, bankTransaction: { select: { date: true } }, expensePayment: { select: { id: true, deletedAt: true } } },
+      select: { legacyRef: true, source: true, bankTransaction: { select: { date: true } }, expensePayment: { select: { id: true, deletedAt: true } } },
     });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     // OGS-404: tháng đã chốt → không xoá phân bổ.
     await assertPeriodsOpen(tx, [old.bankTransaction.date]);
     // OGS-403: dòng đi theo đợt chi → xoá mềm đợt chi đó (Đã thanh toán giảm theo), ghi lịch sử.
     if (old.expensePayment && !old.expensePayment.deletedAt) await softDeleteExpensePayment(tx, old.expensePayment.id, session.user.id, { removeMatch: false, requireApproved: false });
-    if (old.legacyRef) await unlinkLegacy(tx, old.legacyRef);
+    // OGS-405: dòng đi theo đợt thu tự tạo (nguồn không phải "OS (cũ)") → xoá luôn đợt thu đó.
+    if (old.legacyRef) await unlinkLegacy(tx, old.legacyRef, old.source);
     await tx.finBankMatch.delete({ where: { id: matchId } });
   });
   revalidatePath("/finance", "layout");

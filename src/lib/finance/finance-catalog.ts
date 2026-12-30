@@ -224,7 +224,10 @@ export const FINANCE_PLACEHOLDER_TABS: readonly FinanceTab[] = ["model2027"];
  */
 export const FINANCE_HIDDEN_TABS: readonly FinanceTab[] = ["model2027"];
 
-/** OGS-401: neo của 2 phần AR / AP ở tab Công nợ (nút "Xem AR" / "Xem AP" của Tổng quan → /finance?tab=arap#fin-ar). */
+/**
+ * OGS-401: neo của 2 phần AR / AP ở tab Công nợ (nút "Xem AR" / "Xem AP" của Tổng quan → /finance?tab=arap#fin-ar). OGS-405: AR / AP là 2
+ * sub-tab (?sub=ar|ap) — nút của Tổng quan mở đúng sub-tab, neo giữ cho link cũ.
+ */
 export const ARAP_ANCHOR = { ar: "fin-ar", ap: "fin-ap" } as const;
 
 /** OGS-202: tab cần quyền riêng finance.recon.view — không có quyền thì ẩn tab, mở thẳng / gọi API → 403. */
@@ -252,6 +255,8 @@ export const FINANCE_SUBTABS = {
   pnl: ["report", "locks"],
   // OGS-404: Giao dịch | Đối soát.
   bank: ["transactions", "reconciliation"],
+  // OGS-405: Phải thu (AR) | Phải trả (AP).
+  arap: ["ar", "ap"],
 } as const satisfies Partial<Record<FinanceTab, readonly string[]>>;
 export type FinanceSubtab = (typeof FINANCE_SUBTABS)[keyof typeof FINANCE_SUBTABS][number];
 

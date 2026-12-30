@@ -82,8 +82,10 @@ test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có tr�
   assert.deepEqual(filterFieldsOf({ tab: "bank", sub: "transactions" }), { scope: false, status: "bank", dates: false });
   assert.deepEqual(filterFieldsOf({ tab: "bank", sub: "reconciliation" }), { scope: false, status: "bank", dates: false });
   assert.deepEqual(filterFieldsOf({ tab: "pnl", sub: "report" }), { scope: true, status: null, dates: false });
-  // AR & AP Tracker lọc Client / Brand (tuổi nợ tính tới hôm nay — OGS-202).
-  assert.deepEqual(filterFieldsOf({ tab: "arap", sub: null }), { scope: true, status: null, dates: false });
+  // OGS-405: Phải thu & Phải trả lọc Client / Brand + Trạng thái = 4 cảnh báo (Ngày báo cáo, NCC là ô riêng của tab — không From–To).
+  assert.deepEqual(filterFieldsOf({ tab: "arap", sub: "ar" }), { scope: true, status: "arap", dates: false });
+  assert.deepEqual(filterFieldsOf({ tab: "arap", sub: "ap" }), { scope: true, status: "arap", dates: false });
+  assert.deepEqual(statusValues("arap"), ["OVERDUE", "DUE_SOON", "PARTIAL", "NO_DUE"]);
   assert.deepEqual(filterFieldsOf({ tab: "model2027", sub: null }), { scope: false, status: null, dates: false });
   assert.deepEqual(statusValues("line"), ["MATCHED", "UNMATCHED"]);
   assert.deepEqual(statusValues("bank"), ["MATCHED", "PARTIAL", "UNMATCHED", "OVER"]);

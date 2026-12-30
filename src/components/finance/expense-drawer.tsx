@@ -100,7 +100,7 @@ export function ExpenseDrawer({
     >
       {state.status === "loading" && <ScreenLoading variant="list" rows={6} label={t("loading")} />}
       {state.status === "error" && <ScreenError message={state.message} onRetry={retry} />}
-      {state.status === "ready" && <DrawerBody data={state.data} options={options} onChanged={reload} />}
+      {state.status === "ready" && <ExpenseDrawerBody data={state.data} options={options} onChanged={reload} />}
     </FinDrawer>
   );
 }
@@ -170,7 +170,8 @@ function DrawerFooter({
   );
 }
 
-function DrawerBody({ data, options, onChanged }: { data: ExpenseDrawerData<ExpenseRow>; options: FinanceOptions | null; onChanged: () => void }) {
+/** Thân drawer khoản chi — OGS-405: drawer Tab 6 Phải thu & Phải trả dùng lại (phần "Chứng từ gốc"). */
+export function ExpenseDrawerBody({ data, options, onChanged }: { data: ExpenseDrawerData<ExpenseRow>; options: FinanceOptions | null; onChanged: () => void }) {
   const t = useTranslations("components.finance.expenseV4.drawer");
   const tCol = useTranslations("components.finance.expenseV4.col");
   const tApproval = useTranslations("components.finance.expenseV4.approval");

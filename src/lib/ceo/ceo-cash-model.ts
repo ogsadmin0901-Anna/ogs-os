@@ -22,7 +22,7 @@
 //  - Chờ xử lý = dòng AR / AP quá hạn hoặc đến hạn trong 7 ngày tới, tối đa 6 dòng.
 
 import type { Ymd } from "@/lib/calendar-time";
-import { AGING_BUCKETS, type AgingBucket, type AgingRow, type AgingView } from "@/lib/finance/finance-formulas";
+import { AGING_BUCKETS, OVERDUE_BUCKETS, type AgingBucket, type AgingRow, type AgingView } from "@/lib/finance/finance-formulas";
 import type { OpsBudgetFact } from "@/lib/ceo/ceo-ops-model";
 
 // ---------- Giao dịch ngân hàng · 4 KPI tiền ----------
@@ -151,9 +151,9 @@ export interface CashDebtKpis {
   overdueCount: number;
 }
 
-/** Phải thu = tổng AR; Quá hạn = mọi khoảng AR trừ "Chưa đến hạn" (đúng số của AR & AP Tracker). */
+/** Phải thu = tổng AR; Quá hạn = 3 khoảng quá hạn của AR (OGS-405: không gồm "Chưa đến hạn", "Không có hạn") — đúng số của Tab 6. */
 export function debtKpisOf(ar: AgingView): CashDebtKpis {
-  const late = ar.buckets.filter((b) => b.key !== "NOT_DUE");
+  const late = ar.buckets.filter((b) => OVERDUE_BUCKETS.includes(b.key));
   return { receivable: ar.total, overdue: late.reduce((s, b) => s + b.total, 0), overdueCount: late.reduce((s, b) => s + b.count, 0) };
 }
 
@@ -163,7 +163,7 @@ export interface CashAgingPoint {
   payable: number;
 }
 
-/** Biểu đồ tuổi nợ: đúng 4 khoảng của AR & AP Finance, phải thu cạnh phải trả. */
+/** Biểu đồ tuổi nợ: đúng 5 khoảng của AR & AP Finance (OGS-405: thêm "Không có hạn" — tổng các khoảng = Tổng còn nợ), phải thu cạnh phải trả. */
 export function buildAgingChart(ar: AgingView, ap: AgingView): CashAgingPoint[] {
   const total = (v: AgingView, key: AgingBucket) => v.buckets.find((b) => b.key === key)?.total ?? 0;
   return AGING_BUCKETS.map((key) => ({ key, receivable: total(ar, key), payable: total(ap, key) }));

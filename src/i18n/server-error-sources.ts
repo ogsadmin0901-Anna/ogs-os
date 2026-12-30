@@ -1629,6 +1629,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   finBnkConDotChi: "Giao dịch đang gắn đợt chi — xoá đợt chi trước",
   finMatchTheoDotChi: "Dòng khớp này đi theo đợt chi — chỉ sửa được Ghi chú, đổi số tiền ở đợt chi của khoản chi",
   finPayLyDoQuaDai: "Lý do quá dài",
+  // OGS-405 — đợt thu tự tạo khi khớp INV (src/lib/finance/finance-model.ts FIN_MSG.matchLegOverGross).
+  finMatchDotThuVuotGomVat: "Hóa đơn {code}: thêm đợt thu này thì tổng chặng về OGS vượt số tiền gồm VAT — kiểm lại số tiền khớp, hoặc nối chặng thu đã nhập với giao dịch ở trang hóa đơn",
   // OGS-200: khối Bản DRAFT của tab Brief đề xuất (src/lib/crm/proposal-draft-model.ts DRAFT_MSG; API /api/v1/brands/<id>/proposal-draft*,
   // /api/v1/proposal-draft-files/<id>/* trả nguyên câu)
   draftKhongCoQuyen: "Bạn không có quyền soạn hoặc xem bản DRAFT của nhãn này — chỉ CEO và Manager phụ trách khách",
