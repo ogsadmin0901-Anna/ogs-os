@@ -94,6 +94,8 @@ function legacyMenu(role: V63Role, has: (p: PermissionKey) => boolean): V63MenuI
       const def = V63_NAV[key];
       if (def.goalsViewer || def.productsViewer || def.ceoRadarViewer) continue;
       if (def.anyOf.length > 0 && !def.anyOf.some(has)) continue;
+      // OGS-384: mục cần link thay (General) bị ẩn khi không truyền link.
+      if (def.needsHref) continue;
       out.push({ key, href: def.href, group, ...(def.action && { action: def.action }), overview: key === V63_OVERVIEW[role] });
     }
   });

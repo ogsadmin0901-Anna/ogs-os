@@ -466,6 +466,14 @@ export function SelectedDayAgenda({
         <p className="text-[13px] font-semibold text-slate-800">{t("lichNgayChon")}</p>
         <p className="text-[11px] text-slate-500">{formatLongDate(day, locale)}</p>
       </header>
+      {view.status === "ok" && view.meetingReconnect && (
+        <p className="mb-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11.5px] leading-relaxed text-amber-900" data-agenda-meeting-reconnect>
+          {t("canKetNoiLaiOgs")}{" "}
+          <button type="button" onClick={onConnect} disabled={connecting} className="font-semibold underline-offset-2 hover:underline disabled:opacity-60">
+            {t("ketNoiLai")}
+          </button>
+        </p>
+      )}
       {meetings.length > 0 && (
         <div className="mb-2.5 space-y-1.5" data-agenda-meetings>
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{t("lichHop")}</p>

@@ -1,6 +1,6 @@
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import type { V63Role } from "@/lib/rbac/v63-model";
-import { spaceEntryHref, visibleAppNav, type AppNavAccess, type AppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
+import { generalSpaceHref, spaceEntryHref, visibleAppNav, type AppNavAccess, type AppNavKey, type ShellSpace } from "@/lib/app-shell/app-nav-model";
 import { v63BottomTabs, v63Menu, type V63NavKey, type V63TabLink } from "@/lib/app-shell/v63-nav-model";
 import { mobileTabs } from "@/lib/app-shell/shell-ux-model";
 
@@ -62,18 +62,20 @@ export function buildShellNav(input: ShellNavInput): ShellNav {
   const { has, spaces, label } = input;
   const v63Roles = [...input.v63Roles];
   const v63Role = v63Roles[0] ?? null;
+  // OGS-384: mục General mở thẳng space GEN người xem là thành viên; không là thành viên → null (ẩn mục ở cả 2 menu).
+  const general = generalSpaceHref(spaces);
   if (!v63Role) {
-    const navItems = visibleAppNav(input.legacyAccess).map((i) => ({
+    const navItems = visibleAppNav({ ...input.legacyAccess, generalView: general !== null }).map((i) => ({
       key: i.key,
       num: i.num,
       label: label(i.key, false),
       // 01 mở thẳng space CRM đầu tiên người xem có; 02 (OGS-149) mở thẳng khi chỉ có 1 space có dự án, ≥ 2 → trang chọn space.
-      href: i.key === "crm" || i.key === "projects" ? spaceEntryHref(i.key, spaces) : i.href,
+      href: i.key === "crm" || i.key === "projects" ? spaceEntryHref(i.key, spaces) : i.key === "general" && general ? general : i.href,
     }));
     return { v63Role: null, v63Roles: [], navItems, v63Tabs: null };
   }
   const clients = spaceEntryHref("crm", spaces);
-  const navItems = v63Menu(v63Roles, has, { clients }, {
+  const navItems = v63Menu(v63Roles, has, { clients, ...(general && { general }) }, {
     goalsViewer: input.goalsViewer === true,
     productsViewer: input.productsViewer === true,
     ceoRadarViewer: input.ceoRadarViewer === true,

@@ -289,7 +289,7 @@ function ChatFab({ right }: { right: number }) {
       className={cn(
         "no-print fixed z-40 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition-all hover:scale-105 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:scale-95",
         // Điện thoại: tâm thẳng hàng nút Tạo nhanh 56px (right-4) → right-5.
-        "right-5 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+var(--os-subbar-h,0px)+var(--os-chat-fab-offset,84px))]",
+        "right-5 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+var(--os-chat-fab-offset,84px))]",
         "md:z-50 md:bottom-6 md:right-[var(--os-chat-fab-right,24px)]",
         onChat && "max-md:hidden",
       )}

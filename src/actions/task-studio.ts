@@ -29,7 +29,7 @@ import { getTaskCreateSetup, listQuickCreateSpaceOptions, type TaskCreateArea } 
 export interface TaskStudioSetup {
   /** Cờ createStudio.task (CREATE_STUDIO_TASK, mặc định bật). Tắt → nơi mở dùng form cũ. */
   on: boolean;
-  /** Cờ chip Others (CREATE_STUDIO_TASK_OTHERS, mặc định tắt — OGS-355). */
+  /** Cờ chip General (CREATE_STUDIO_TASK_OTHERS, mặc định bật từ OGS-384; đặt =0 để tắt). */
   othersOn: boolean;
   viewer: { id: string; name: string };
   /** Không gian người gọi tạo được việc (theo vai trò, có nơi lưu) + nơi lưu (formAreaSpaces). */

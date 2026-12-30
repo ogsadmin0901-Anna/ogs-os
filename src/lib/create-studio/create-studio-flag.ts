@@ -17,12 +17,13 @@ export function isCreateStudioOn(form: CreateStudioForm, env: Readonly<Record<st
   return !OFF_VALUES.has(raw.trim().toLowerCase());
 }
 
-// OGS-369 — chip "Others" của form Tạo việc nằm sau cờ riêng, MẶC ĐỊNH TẮT (Không gian Others làm ở OGS-355, chưa gộp). Bật khi OGS-355 đã
-// gộp: CREATE_STUDIO_TASK_OTHERS = 1 / true / on / yes. Máy chủ chưa có Không gian Others thì bật cờ chip vẫn không hiện.
+// OGS-369 / OGS-384 — chip "General" (tên cờ cũ "Others") của form Tạo việc nằm sau cờ riêng, MẶC ĐỊNH BẬT (OGS-384 — Không gian General
+// đã phát hành ở OGS-355). Quay lui: CREATE_STUDIO_TASK_OTHERS = 0 / false / off / no. Máy chủ chưa có space GEN loại Đơn giản thì chip vẫn
+// không hiện.
 export const TASK_OTHERS_ENV = "CREATE_STUDIO_TASK_OTHERS";
-const ON_VALUES: ReadonlySet<string> = new Set(["1", "true", "on", "yes"]);
 
 export function isTaskOthersOn(env: Readonly<Record<string, string | undefined>>): boolean {
   const raw = env[TASK_OTHERS_ENV];
-  return raw !== undefined && ON_VALUES.has(raw.trim().toLowerCase());
+  if (raw === undefined) return true;
+  return !OFF_VALUES.has(raw.trim().toLowerCase());
 }

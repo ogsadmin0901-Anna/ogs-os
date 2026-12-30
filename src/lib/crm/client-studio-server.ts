@@ -5,6 +5,7 @@ import { ActionError } from "@/lib/action-error";
 import { assertSpaceAccess } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
 import { createCustomer } from "@/actions/crm";
+import { resolveCustomerCreateSpaceId } from "@/lib/crm/clients-space-server";
 import { loadCustomerPolicy } from "@/lib/crm/customer-access";
 import { CLIENT_STATUS_MSG, canCreateClient } from "@/lib/crm/client-status-model";
 import { CLIENT_CREATE_MSG } from "@/lib/crm/clients-create-model";
@@ -54,7 +55,8 @@ function assertCanCreate(session: AuthSession): void {
 /** Dữ liệu form: Ngành / Nguồn khách đang dùng, người nhận được khách (thành viên space), PIC mặc định, quyền nhãn / hoá đơn. */
 export async function loadClientStudioForm(session: AuthSession, spaceId: string): Promise<ClientStudioFormData> {
   assertCanCreate(session);
-  const sid = await assertSpaceAccess(session, spaceId, "read");
+  // OGS-383: form chỉ mở cho space Clients (space khác / chưa có Clients → câu lỗi CLIENTS_SPACE_MSG).
+  const sid = await assertSpaceAccess(session, await resolveCustomerCreateSpaceId(spaceId), "read");
   const [lookups, leadSources, policy] = await Promise.all([
     loadClientsFormLookups(session, sid),
     db.crmLeadSource.findMany({ where: { spaceId: sid, active: true }, select: { id: true, name: true }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
@@ -112,7 +114,8 @@ const nameConflict = (spaceId: string, name: string) => db.$transaction((tx) => 
 /** Lưu form Tạo khách hàng. Xem chú thích đầu file. */
 export async function createClientStudio(session: AuthSession, spaceId: string, input: unknown): Promise<ClientStudioResult> {
   assertCanCreate(session);
-  const sid = await assertSpaceAccess(session, spaceId, "read");
+  // OGS-383: chặn space khác Clients TRƯỚC khi kiểm trùng tên / MST (createCustomer cũng kiểm lại).
+  const sid = await assertSpaceAccess(session, await resolveCustomerCreateSpaceId(spaceId), "read");
   const raw = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
   const draft = clientStudioDraftOf(raw);
   const errors = clientStudioErrors(draft, { canBrand: true });

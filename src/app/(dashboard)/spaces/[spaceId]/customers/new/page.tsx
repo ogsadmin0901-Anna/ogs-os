@@ -7,6 +7,7 @@ import { CreateClientForm } from "@/components/clients/create-client-form";
 import { ScreenErrorRefresh, ScreenForbidden } from "@/components/screen-state";
 import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
 import { clientsCreateDrawerHref } from "@/lib/crm/clients-screen-model";
+import { canCreateCustomerIn } from "@/lib/crm/clients-space-server";
 
 // Màn "Tạo khách hàng" (W24 — OGS-247, Mockup V6.3 Phần 1): mở từ nút "+ Tạo khách hàng" ở tab Danh sách. CEO và Commercial Manager tạo được;
 // vai khác thấy "Vai trò <vai> không tạo được khách." (máy chủ cũng chặn ở createClientFromScreen). Tiêu đề do khung chung in.
@@ -26,6 +27,8 @@ export default async function CreateClientPage({ params }: { params: Params }) {
   if (viewer.kind === "none") forbidden();
   // OGS-329: tài khoản nhiều vai hiện mọi vai, cách nhau bằng dấu phẩy.
   const role = viewer.roleKeys.map((k) => tRole(k)).join(", ");
+  // OGS-383: chỉ tạo khách ở space Clients, khi có quyền "Tạo khách hàng" ở đó.
+  const canCreate = viewer.canCreate && (await canCreateCustomerIn(session, spaceId));
 
   const header = (
     <>
@@ -36,9 +39,9 @@ export default async function CreateClientPage({ params }: { params: Params }) {
     </>
   );
 
-  if (viewer.canCreate && isCreateStudioOn("client", process.env)) redirect(clientsCreateDrawerHref(spaceId));
+  if (canCreate && isCreateStudioOn("client", process.env)) redirect(clientsCreateDrawerHref(spaceId));
 
-  if (!viewer.canCreate) {
+  if (!canCreate) {
     return (
       <div className="min-w-0">
         {header}

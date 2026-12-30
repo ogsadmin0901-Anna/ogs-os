@@ -55,8 +55,8 @@ test("OGS-356 màn chính: Nhân sự → 403 trước khi đọc gì; link cũ 
   assert.doesNotMatch(src, /pickInfoCustomer|rows\[0\]/);
   // Tab Công việc: chỉ việc thuộc khối việc của vai.
   assert.match(src, /areas: viewer\.workAreas,/);
-  // Nút chính theo tab + vai (máy chủ tính).
-  assert.match(src, /action=\{clientsMainAction\(tab, viewer, selected !== null\)\}/);
+  // Nút chính theo tab + vai (máy chủ tính). OGS-383: Tạo khách còn xét space Clients + quyền tạo khách ở đó (canAddClient).
+  assert.match(src, /action=\{clientsMainAction\(tab, \{ can: \{ \.\.\.viewer\.can, createClient: canAddClient \} \}, selected !== null\)\}/);
   // Cây việc chỉ đọc khách trong phạm vi vai (loadClientRows → rows) và lọc khối việc ngay trong truy vấn.
   const tree = read("src/lib/crm/clients-work-tree-server.ts");
   assert.match(tree, /const ids = customerIds\.filter\(\(id\) => inScope\.has\(id\)\)/);
@@ -85,14 +85,24 @@ test("AC1: hồ sơ khách cũ /customers/<id> chỉ còn chuyển hướng (kh�
   assert.doesNotMatch(src, /CustomerActivities|CommentsSection|CustomerTimelinePanel/);
 });
 
-test("OGS-356 khung: thanh dưới cố định chỉ ≤ 600px, thanh tab ngang mọi cỡ; khung không in tiêu đề ở màn Client Studio", () => {
+test("OGS-379 khung: chỉ 1 thanh tab ngang mọi cỡ màn, không còn thanh tab dính đáy; khung không in tiêu đề ở màn Client Studio", () => {
   const nav = read("src/components/clients/clients-nav.tsx");
-  assert.match(nav, /data-clients-bottom-bar\n\s+className="no-print fixed inset-x-0 [^"]*hidden [^"]*max-\[600px\]:flex"/);
-  assert.match(nav, /data-clients-tabs/);
-  // UI/UX: khung cha có transform (animate-fade-in) → thanh dưới phải portal ra document.body mới cố định theo màn hình.
-  assert.match(nav, /createPortal\(\s*<nav[^>]*data-clients-bottom-bar[\s\S]*?<\/nav>,\s*document\.body,?\s*\)/);
-  // Đổi tab cuộn lên đầu trang.
-  assert.equal((nav.match(/onClick=\{scrollToTop\}/g) ?? []).length, 2);
+  // Đúng 1 thanh 4 tab (thanh trên), không portal / không fixed — đáy màn điện thoại chỉ còn menu chính của app.
+  assert.equal((nav.match(/data-clients-tabs/g) ?? []).length, 1);
+  assert.equal((nav.match(/<nav\b/g) ?? []).length, 1);
+  assert.doesNotMatch(nav, /data-clients-bottom-bar|createPortal|cacTabDuoi/);
+  const tabs = nav.slice(nav.indexOf("export function ClientsStudioTabs("), nav.indexOf("// ---------- Thân tab ----------"));
+  assert.doesNotMatch(tabs, /\bfixed\b|\bsticky\b/);
+  // Đổi tab: link giữ ?customer= (href máy chủ tính) và cuộn lên đầu trang.
+  assert.match(tabs, /href=\{tab\.href\}/);
+  assert.equal((nav.match(/onClick=\{scrollToTop\}/g) ?? []).length, 1);
+  // Bỏ phần đệm dưới đã chừa cho thanh cũ: nút "+", toast, đáy trang về như các trang khác.
+  for (const file of ["src/app/globals.css", "src/components/quick-create/quick-create-button.tsx", "src/components/feedback-widget.tsx"]) {
+    assert.doesNotMatch(read(file), /os-subbar-h|data-clients-bottom-bar/, file);
+  }
+  for (const lang of ["vi", "en"]) {
+    assert.equal(JSON.parse(read(`messages/${lang}.json`)).components.clients.studio.cacTabDuoi, undefined, lang);
+  }
   // Không có ô DEMO / chọn vai mô phỏng của mockup.
   assert.doesNotMatch(nav, />DEMO<|data-demo|roleSelect/);
   assert.match(read("src/components/main-content.tsx"), /\{!isClientsStudioPath\(pathname\) && \(/);

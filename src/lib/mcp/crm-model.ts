@@ -108,6 +108,7 @@ export const CRM_TOOL_DEFS: readonly ToolDef[] = [
     title: "Tạo khách hàng",
     description:
       `${WRITE_MARK} Tạo 1 khách CRM, đứng tên người dùng (cần quyền Tạo khách hàng). Mã khách CUS… do hệ thống cấp — không gửi mã. ` +
+      "Khách chỉ được tạo trong space Clients (mã CRM): bỏ space thì tự lấy Clients, gửi space khác (vd FIN) → bị từ chối. " +
       "Trùng tên với khách đã có (không phân biệt hoa thường) → bị chặn, báo mã khách đó. Bỏ profile_status = Pitching. " +
       "Tên danh mục sai → công cụ báo danh sách tên đúng (không tự tạo mục mới).",
     inputSchema: obj({ space: SPACE, name: str("Tên hiển thị của khách (bắt buộc)"), ...CUSTOMER_FIELDS }, ["name"]),

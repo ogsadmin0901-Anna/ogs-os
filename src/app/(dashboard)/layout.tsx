@@ -101,8 +101,11 @@ export default async function DashboardLayout({
     // Ngôn ngữ phần Chat mới (OGS-37) = ngôn ngữ chung của người dùng (OGS-73) cho 09 Chat + tab Chat của dự án.
     getChatLocale(),
   ]);
-  // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không hiện.
-  const spaces: ShellSpace[] = userSpaces.filter((s) => !isHiddenSpaceType(s.type)).map((s) => ({ id: s.id, name: s.name, type: s.type, key: s.key }));
+  // Space DISCOVERY cũ (đã ngừng — docs/discovery-removal.md) không hiện. OGS-384: `member` — Admin hệ thống thấy mọi space (getSpaces) nhưng
+  // mục General chỉ hiện khi là thành viên space GEN.
+  const spaces: ShellSpace[] = userSpaces
+    .filter((s) => !isHiddenSpaceType(s.type))
+    .map((s) => ({ id: s.id, name: s.name, type: s.type, key: s.key, member: s.members.some((m) => m.userId === session.user.id) }));
   // OGS-381: người không là thành viên space FIN (Admin / CEO…) mở việc FIN vẫn thấy khung "Báo cáo & Tài chính" → thêm space FIN vào danh
   // sách space của KHUNG (không vào menu Account, không mở thêm quyền — layout space vẫn tự chặn).
   const financeSpace = spaces.some((s) => isFinanceSpaceKey(s.key))
