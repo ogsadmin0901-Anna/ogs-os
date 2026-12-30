@@ -28,6 +28,7 @@ import {
 } from "@/lib/finance/bank-sheet06-model";
 import { andWhere, expenseScope, invoiceScope, type ScopeFilter } from "@/lib/finance/finance-scope";
 import { bankMatchedOf, collectedDateOf } from "@/lib/finance/invoice-sheet03-model";
+import { allocationLines, buildDrawerHistory, type DrawerAllocation, type InvoiceDrawerData } from "@/lib/finance/revenue-tab-model";
 import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, type RevenueType } from "@/lib/finance/finance-catalog";
 import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
 import { recentMonths } from "@/lib/finance/period-lock";
@@ -154,10 +155,13 @@ export async function loadContractRows(where: Prisma.FinContractWhereInput = {})
 
 // ---------- Hóa đơn + chặng thu ----------
 
+// OGS-402: + Nhãn của dự án (cột Client/Brand của tab Doanh thu & Hóa đơn V4).
+const invoiceProjectSelect = { id: true, projectCode: true, name: true, brand: { select: { name: true } } } satisfies Prisma.SpaceProjectSelect;
+
 const invoiceInclude = {
-  contract: { select: { code: true, title: true, project: { select: { id: true, projectCode: true, name: true } } } },
+  contract: { select: { code: true, title: true, project: { select: invoiceProjectSelect } } },
   customer: { select: { id: true, code: true, name: true } },
-  project: { select: { id: true, projectCode: true, name: true } },
+  project: { select: invoiceProjectSelect },
   legs: { select: legFactSelect },
 } satisfies Prisma.FinInvoiceInclude;
 
@@ -181,6 +185,7 @@ function toInvoiceRow(inv: InvoiceSource, today: Date): InvoiceRow {
     projectId: project?.id ?? null,
     projectCode: project?.projectCode ?? null,
     projectName: project?.name ?? null,
+    brandName: project?.brand?.name ?? null,
     installment: inv.installment,
     servicePeriod: inv.servicePeriod,
     paymentMethod: inv.paymentMethod,
@@ -752,6 +757,85 @@ export async function loadInvoiceDetail(id: string): Promise<InvoiceDetail> {
   if (!inv) throw new ActionError(FIN_MSG.notFound);
   const legs = await db.finInvoiceLeg.findMany({ where: { invoiceId: id }, include: legInclude, orderBy: [{ date: "asc" }, { createdAt: "asc" }] });
   return { invoice: toInvoiceRow(inv, vnDateOnly()), legs: legs.map(toLegRow), viewer };
+}
+
+/**
+ * OGS-402 — drawer chi tiết hóa đơn của tab Doanh thu & Hóa đơn: hóa đơn (đủ 27 cột FO tính từ InvoiceRow), các đợt thu kèm giao dịch NH,
+ * phân bổ giao dịch NH ↔ chứng từ (1 giao dịch trả nhiều hóa đơn → liệt kê đủ), lịch sử có sẵn trong DB (G4). Chỉ đọc; tự kiểm finance.view.
+ */
+export async function loadInvoiceDrawer(id: string): Promise<InvoiceDrawerData<InvoiceRow>> {
+  await requireFinanceView();
+  const inv = await db.finInvoice.findUnique({ where: { id }, include: { ...invoiceInclude, createdBy: { select: { name: true } } } });
+  if (!inv) throw new ActionError(FIN_MSG.notFound);
+  const [legs, matches] = await Promise.all([
+    db.finInvoiceLeg.findMany({
+      where: { invoiceId: id },
+      include: { bankTransaction: { select: { code: true, direction: true } }, createdBy: { select: { name: true } } },
+      orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+    }),
+    db.finBankMatch.findMany({
+      where: { invoiceId: id },
+      select: { code: true, bankTransactionId: true, amount: true, createdAt: true, createdBy: { select: { name: true } } },
+      orderBy: { code: "asc" },
+    }),
+  ]);
+  const bankIds = [...new Set([...legs.map((l) => l.bankTransactionId), ...matches.map((m) => m.bankTransactionId)].filter((x): x is string => !!x))];
+  const banks = bankIds.length
+    ? await db.finBankTransaction.findMany({
+        where: { id: { in: bankIds } },
+        select: {
+          id: true,
+          code: true,
+          date: true,
+          amount: true,
+          counterparty: true,
+          matches: { select: { code: true, docType: true, docCode: true, amount: true, invoiceId: true }, orderBy: { code: "asc" } },
+          legs: { select: { invoiceId: true, amount: true, invoice: { select: { code: true } } }, orderBy: { createdAt: "asc" } },
+        },
+        orderBy: [{ date: "asc" }, { code: "asc" }],
+      })
+    : [];
+  const allocations: DrawerAllocation[] = banks.map((b) => {
+    const lines = allocationLines(
+      id,
+      b.matches.map((m) => ({ code: m.code, docType: m.docType, docCode: m.docCode, amount: num(m.amount), invoiceId: m.invoiceId })),
+      b.legs.map((l) => ({ invoiceId: l.invoiceId, invoiceCode: l.invoice.code, amount: num(l.amount) })),
+    );
+    return {
+      bankId: b.id,
+      bankCode: b.code,
+      bankDate: ymd(b.date)!,
+      bankAmount: num(b.amount),
+      counterparty: b.counterparty,
+      lines,
+      allocated: lines.reduce((s, l) => s + l.amount, 0),
+    };
+  });
+  const legRows = legs.map((l) => toLegRow(l));
+  return {
+    invoice: toInvoiceRow(inv, vnDateOnly()),
+    legs: legRows.map((l) => ({
+      id: l.id,
+      route: l.route,
+      amount: l.amount,
+      date: l.date,
+      counted: l.counted,
+      unverified: l.unverified,
+      bankId: l.bankTransactionId,
+      bankCode: l.bankCode,
+      docUrl: l.docUrl,
+      note: l.note,
+    })),
+    allocations,
+    history: buildDrawerHistory({
+      createdAt: inv.createdAt.toISOString(),
+      createdBy: inv.createdBy?.name ?? null,
+      dataSource: inv.dataSource,
+      updatedAt: inv.updatedAt.toISOString(),
+      legs: legs.map((l) => ({ createdAt: l.createdAt.toISOString(), createdBy: l.createdBy?.name ?? null, amount: num(l.amount), bankCode: l.bankTransaction?.code ?? null })),
+      matches: matches.map((m) => ({ createdAt: m.createdAt.toISOString(), createdBy: m.createdBy?.name ?? null, amount: num(m.amount), code: m.code })),
+    }),
+  };
 }
 
 // ---------- Dùng chung cho tab khách (customer-finance.ts) ----------

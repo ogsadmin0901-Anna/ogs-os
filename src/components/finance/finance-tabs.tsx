@@ -1,37 +1,24 @@
 "use client";
 
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
-import { OS_ACTION_CLASS, OS_INPUT_CLASS, OsTable, SectionCard, StatusChip, type OsColumn, type StatusTone } from "@/components/os/os-ui";
+import { OS_ACTION_CLASS, OS_INPUT_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { deleteFinExpense } from "@/actions/finance-expenses";
 import { deleteFinBankTransaction } from "@/actions/finance-bank";
 import { deleteFinVendor } from "@/actions/finance-vendors";
 import { lockFinPeriod, unlockFinPeriod } from "@/actions/finance-periods";
-import { CONTRACT_STATUSES, REVENUE_TYPES, type ContractKind } from "@/lib/finance/finance-catalog";
-import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { monthLabel, normalizeUnlockReason, UNLOCK_REASON_MAX } from "@/lib/finance/period-lock";
 import { finMessages, fmt, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { withFilterParam } from "@/lib/finance/finance-filter-model";
-import {
-  formatSheet03,
-  SHEET03_COLUMNS,
-  SHEET03_MOBILE_META,
-  SHEET03_NOTE,
-  SHEET03_STATUS,
-  sheet03Kind,
-  sheet03Record,
-  type Sheet03Column,
-  type Sheet03Record,
-} from "@/lib/finance/invoice-sheet03-model";
 import { formatSheet05, SHEET05_COLUMNS, SHEET05_MOBILE_META, sheet05Kind, type Sheet05Column } from "@/lib/finance/bank-sheet05-model";
 import { MATCH_STATUS } from "@/lib/finance/bank-sheet06-model";
 import { cn } from "@/lib/utils";
-import type { BankRow, ContractRow, ExpenseRow, FinanceOptions, InvoiceRow, PeriodLogRow, PeriodRow, VendorRow } from "@/lib/finance/finance-model";
-import { BankFormDialog, ContractFormDialog, ExpenseFormDialog, InvoiceFormDialog, VendorFormDialog } from "@/components/finance/finance-forms";
+import type { BankRow, ExpenseRow, FinanceOptions, PeriodLogRow, PeriodRow, VendorRow } from "@/lib/finance/finance-model";
+import { BankFormDialog, ExpenseFormDialog, VendorFormDialog } from "@/components/finance/finance-forms";
 import {
   BTN_DANGER,
   BTN_GHOST,
@@ -39,12 +26,9 @@ import {
   FinModal,
   ListToolbar,
   NO_COST_CENTER,
-  PaymentChip,
   matchSearch,
   useFinanceAction,
   useFinFmt,
-  useFinValueLabels,
-  usePaymentStatusLabel,
   type ExtraFilter,
   type FinFmt,
 } from "@/components/finance/finance-ui";
@@ -183,219 +167,9 @@ function RowActions({ onEdit, onDelete, label }: { onEdit: () => void; onDelete:
 
 type Editing<T> = { row: T | null } | null;
 
-// ---------- Hợp đồng ----------
-
-export function ContractsTab({ rows, options, canManage, inFrame }: { rows: ContractRow[]; options: FinanceOptions | null; canManage: boolean; inFrame?: boolean }) {
-  const tr = useTranslations("components.finance.financeTabs");
-  const f = useFinFmt();
-  const tlContractKind = useTranslations("common.contractKind");
-  const vl = useFinValueLabels();
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("");
-  const [editing, setEditing] = useState<Editing<ContractRow>>(null);
-  const filtered = rows.filter((r) => (!filter || r.status === filter) && matchSearch(search, r.code, r.title, r.project?.code, r.project?.name));
-  const columns: OsColumn<ContractRow>[] = [
-    { key: "code", header: tr("ma"), mobile: "title", cell: (r) => <Link href={`/finance/contracts/${r.id}`} className="font-semibold text-os-ink hover:underline">{r.code}</Link>, mobileCell: (r) => r.code },
-    { key: "project", header: tr("duAnPRJ"), cell: (r) => (r.project ? <span title={r.project.name}>{r.project.code ?? r.project.name}</span> : "—") },
-    { key: "title", header: tr("ten"), cell: (r) => <span className="line-clamp-2">{r.title}</span> },
-    { key: "kind", header: tr("loai"), cell: (r) => (r.kind === "ANNEX" ? tr("phuLucCua", { value: r.parentCode ?? "—" }) : tlContractKind(r.kind as ContractKind)) },
-    { key: "status", header: tr("status"), cell: (r) => <StatusChip label={vl.contractStatus(r.status)} tone="blue" /> },
-    { key: "gross", header: tr("giaTriGomVAT"), className: "text-right", cell: (r) => money(f, r.gross) },
-    { key: "outstanding", header: tr("outstanding"), className: "text-right", cell: (r) => money(f, r.outstanding) },
-    { key: "pay", header: tr("paymentStatus"), mobile: "status", cell: (r) => <PaymentChip status={r.paymentStatus} /> },
-    { key: "overdue", header: tr("daysOverdue"), className: "text-right", cell: (r) => (r.daysOverdue > 0 ? <span className="font-semibold text-red-600">{r.daysOverdue}</span> : "0") },
-  ];
-  return (
-    <>
-      <ListFrame
-        title={tr("hopDongPhuLuc")}
-        emptyTitle={tr("chuaCoHopDong")}
-        emptyHint={tr("themHopDongDauTien")}
-        addLabel={tr("them")}
-        onAdd={canManage && options ? () => setEditing({ row: null }) : null}
-        rows={rows}
-        filtered={filtered}
-        columns={columns}
-        rowKey={(r) => r.id}
-        openHref={(r) => `/finance/contracts/${r.id}`}
-        search={search}
-        setSearch={setSearch}
-        searchPlaceholder={tr("timMaCONTenDu")}
-        filterLabel={inFrame ? undefined : tr("status")}
-        filter={filter}
-        setFilter={setFilter}
-        filterOptions={inFrame ? undefined : CONTRACT_STATUSES.map((s) => ({ value: s, label: vl.contractStatus(s) }))}
-        inFrame={inFrame}
-      />
-      {editing && options && <ContractFormDialog open initial={editing.row} options={options} onClose={() => setEditing(null)} />}
-    </>
-  );
-}
-
-// ---------- Hóa đơn ----------
-
-/** Bỏ ?new= (form Nhập Thu / Nhập Chi mở từ nút đầu trang — OGS-203) khỏi URL khi đóng form, giữ tab + bộ lọc. */
-function useClearNewParam(active: boolean) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  return () => {
-    if (active) router.replace(`/finance?${withFilterParam(searchParams.toString(), {})}`, { scroll: false });
-  };
-}
-
-export function InvoicesTab({
-  rows,
-  options,
-  canManage,
-  openNew,
-  inFrame,
-}: {
-  rows: InvoiceRow[];
-  options: FinanceOptions | null;
-  canManage: boolean;
-  /** OGS-203: ?new=1 (nút Nhập Thu) → mở sẵn form. */
-  openNew?: boolean;
-  inFrame?: boolean;
-}) {
-  const tr = useTranslations("components.finance.financeTabs");
-  const paymentLabel = usePaymentStatusLabel();
-  const vl = useFinValueLabels();
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("");
-  const [revenueType, setRevenueType] = useState("");
-  const [adding, setAdding] = useState(!!openNew && canManage && !!options);
-  const clearNew = useClearNewParam(!!openNew);
-  const filtered = rows.filter(
-    (r) =>
-      (!filter || r.paymentStatus === filter) &&
-      (!revenueType || r.revenueType === revenueType) &&
-      matchSearch(search, r.code, r.contractCode, r.contractTitle, r.invoiceNo, r.customerName, r.projectCode),
-  );
-  // OGS-249: đúng 27 cột sheet "03 Revenue & Invoice" (tên + thứ tự + cách tính dùng chung với file Xuất / Nhập Excel).
-  const records = useMemo(() => new Map(rows.map((r) => [r.id, sheet03Record(r)])), [rows]);
-  const columns: OsColumn<InvoiceRow>[] = SHEET03_COLUMNS.map((col) => sheet03Column(col, (r) => records.get(r.id) ?? sheet03Record(r)));
-  return (
-    <>
-      <ListFrame
-        title={tr("hoaDon")}
-        emptyTitle={tr("chuaCoHoaDon")}
-        emptyHint={tr("hoaDonNhapThuGoiY")}
-        addLabel={tr("them")}
-        // OGS-249: bỏ nút "+ Thêm" (Anna 24/12) — tạo hóa đơn bằng nút Nhập Thu đầu trang (?new=1 vẫn mở form bên dưới).
-        onAdd={null}
-        rows={rows}
-        filtered={filtered}
-        columns={columns}
-        rowKey={(r) => r.id}
-        openHref={(r) => `/finance/invoices/${r.id}`}
-        search={search}
-        setSearch={setSearch}
-        searchPlaceholder={tr("timMaINVCONSo")}
-        filterLabel={inFrame ? undefined : tr("paymentStatus")}
-        filter={filter}
-        setFilter={setFilter}
-        filterOptions={inFrame ? undefined : Object.values(PAYMENT_STATUS).filter((v) => v !== PAYMENT_STATUS.NO_INVOICE).map((v) => ({ value: v, label: paymentLabel(v) }))}
-        inFrame={inFrame}
-        extraFilter={{ label: tr("loaiDoanhThu"), value: revenueType, onChange: setRevenueType, options: REVENUE_TYPES.map((v) => ({ value: v, label: vl.revenueType(v) })) }}
-        footer={<p className="mt-3 text-[12px] leading-relaxed text-slate-600">{SHEET03_NOTE}</p>}
-        noResultsTitle={tr("khongCoKetQuaBoLoc")}
-      />
-      {adding && options && (
-        <InvoiceFormDialog
-          open
-          initial={null}
-          options={options}
-          onClose={() => {
-            setAdding(false);
-            clearNew();
-          }}
-        />
-      )}
-    </>
-  );
-}
-
-const SHEET03_STATUS_TONE: Record<string, StatusTone> = {
-  [SHEET03_STATUS.PAID]: "green",
-  [SHEET03_STATUS.PARTIAL]: "yellow",
-  [SHEET03_STATUS.OVERDUE]: "red",
-  [SHEET03_STATUS.UNPAID]: "gray",
-};
-
-/** Payment Status (auto) dạng tag; Quá hạn có chấm đỏ. */
-function Sheet03StatusTag({ status }: { status: string }) {
-  return (
-    <span className="inline-flex items-center gap-1">
-      {status === SHEET03_STATUS.OVERDUE && <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500" />}
-      <StatusChip label={status} tone={SHEET03_STATUS_TONE[status] ?? "gray"} />
-    </span>
-  );
-}
+// OGS-402: Hợp đồng / Hóa đơn của tab Doanh thu & Hóa đơn chuyển sang revenue-v4-tabs.tsx (FIN Studio V4: bảng 12 cột + drawer).
 
 const EMPTY = "—";
-
-/** 1 cột của bảng Hóa đơn theo sheet 03: tiền căn phải (có ₫, 0 → "0 ₫"), ngày dd/mm/yyyy, VAT % dạng 8.0%. */
-function sheet03Column(col: Sheet03Column, rec: (r: InvoiceRow) => Sheet03Record): OsColumn<InvoiceRow> {
-  const kind = sheet03Kind(col);
-  const shown = (r: InvoiceRow) => formatSheet03(col, rec(r)[col]) || EMPTY;
-  const base = {
-    key: col,
-    header: col,
-    className: kind === "money" || kind === "int" || kind === "vat" ? "whitespace-nowrap text-right tabular-nums" : "whitespace-nowrap",
-    mobile: SHEET03_MOBILE_META.has(col) ? ("meta" as const) : ("hide" as const),
-    cell: (r: InvoiceRow): ReactNode => shown(r),
-  };
-  switch (col) {
-    case "Invoice_ID":
-      return {
-        ...base,
-        mobile: "title",
-        cell: (r) => (
-          <Link href={`/finance/invoices/${r.id}`} className="font-semibold text-os-ink hover:underline">
-            {r.code}
-          </Link>
-        ),
-        mobileCell: (r) => r.code,
-      };
-    case "Contract_ID":
-      return {
-        ...base,
-        cell: (r) =>
-          r.contractId ? (
-            <Link href={`/finance/contracts/${r.contractId}`} className="hover:underline" title={r.contractTitle ?? undefined}>
-              {r.contractCode}
-            </Link>
-          ) : (
-            EMPTY
-          ),
-        mobileCell: (r) => r.contractCode ?? EMPTY,
-      };
-    case "Khách hàng (auto)":
-    case "Ghi chú":
-      return { ...base, className: "min-w-[160px]", cell: (r) => <span className="line-clamp-2">{shown(r)}</span> };
-    case "Revenue Type":
-      // OGS-182: Đặt cọc / Thu hộ / thu nhập khác hiện chip vàng — không tính vào Doanh thu ghi nhận / KPI.
-      return { ...base, cell: (r) => <StatusChip label={shown(r)} tone={r.revenueType === "REVENUE" ? "green" : "yellow"} /> };
-    case "Số / link hóa đơn":
-      return {
-        ...base,
-        cell: (r) => {
-          const v = rec(r)[col];
-          return typeof v === "string" && /^https?:\/\//i.test(v) ? (
-            <a href={v} target="_blank" rel="noopener noreferrer" className="inline-block max-w-[200px] truncate align-bottom text-os-accent hover:underline">
-              {v}
-            </a>
-          ) : (
-            shown(r)
-          );
-        },
-      };
-    case "Payment Status (auto)":
-      return { ...base, mobile: "status", cell: (r) => <Sheet03StatusTag status={String(rec(r)[col] ?? "")} /> };
-    default:
-      return base;
-  }
-}
 
 // ---------- Khoản chi ----------
 
