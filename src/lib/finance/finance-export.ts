@@ -16,7 +16,7 @@ import { vnDateOnly } from "@/lib/vn-time";
 import type { FoExportData } from "@/lib/finance/bank-fo-export";
 import { SHEET05_NAME, sheet05ExportColumns, sheet05ExportRow } from "@/lib/finance/bank-sheet05-model";
 import { SHEET06_NAME, SHEET06B_SHEET_NAME, sheet06AExportColumns, sheet06AExportRow, sheet06BExportColumns, sheet06BExportRow } from "@/lib/finance/bank-sheet06-model";
-import { andWhere, dbDay, expenseScope, invoiceScope, PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
+import { andWhere, dbDay, expenseScope, invoiceScope, PNL_EXPENSE_WHERE, revenueDateWhere } from "@/lib/finance/finance-scope";
 import {
   loadBankRowsFor,
   loadContractRowsFor,
@@ -501,8 +501,9 @@ async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<E
   const range = { gte: dbDay(f.from), lte: dbDay(f.to) };
   const [invoices, expenses] = await Promise.all([
     db.finInvoice.findMany({
-      where: andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: range }, invoiceScope(f)),
-      select: { issueDate: true, amountExVat: true, revenueType: true },
+      // OGS-401 (D1): theo ngày ghi nhận doanh thu, trống thì ngày hóa đơn — như tab P&L / Tổng quan.
+      where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(range), invoiceScope(f)),
+      select: { issueDate: true, revenueRecognitionDate: true, amountExVat: true, revenueType: true },
     }),
     db.finExpense.findMany({
       // Chỉ khoản chi Ghi P&L (OGS-203) — như tab P&L / Dashboard.
@@ -512,7 +513,7 @@ async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<E
   ]);
   const pnl = pnlByMonth(
     monthsInRange(f.from, f.to),
-    invoices.map((i) => ({ issueDate: ymd(i.issueDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
+    invoices.map((i) => ({ issueDate: ymd(i.issueDate), revenueRecognitionDate: ymd(i.revenueRecognitionDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
     expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
   );
   return pnlSheetOf(ctx, pnl);
@@ -520,25 +521,41 @@ async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<E
 
 // ---------- 6. Báo cáo tháng cho CEO ----------
 
-/** 4 thẻ của tab Dashboard (cùng số, cùng cách tính — loadDashboardView). */
+/**
+ * Số của tab Tổng quan (cùng số, cùng cách tính — loadDashboardView, OGS-401): 4 KPI, Thu / Chi thực tế, dòng tiền ròng, P&L nhanh. Ô chưa có
+ * dữ liệu (vd chưa có số dư đầu kỳ từ FO) để TRỐNG — không ghi 0.
+ */
 function kpiSheetOf(ctx: ExportContext, v: DashboardView): ExportSheet {
   const { t } = ctx;
+  const fm = finMessages(ctx.locale);
+  const period = v.range.fromMonth === v.range.toMonth ? v.range.fromMonth : `${v.range.fromMonth} – ${v.range.toMonth}`;
+  const cash = (n: number): number | null => (v.bank.hasActivity ? n : null);
+  const pnl = (n: number): number | null => (v.pnl.empty ? null : n);
   return {
     name: t("sheet.kpi"),
     columns: [col(t("col.chiSo"), "text", 44), col(t("col.giaTri"), "money", 20)],
     rows: [
-      [t("kpi.doanhThuThang", { month: v.month }), v.revenueMonth],
-      [t("kpi.soDuNganHang", { date: v.to }), v.bankBalance],
-      [t("kpi.phaiThu", { date: v.to }), v.receivable],
-      [t("kpi.phaiTra", { date: v.to }), v.payable],
+      [t("kpi.doanhThuThang", { month: period }), v.revenue],
+      [t("kpi.soDuDauKy", { month: v.range.fromMonth }), v.bank.opening],
+      [t("kpi.soDuNganHang", { date: v.range.to }), v.bank.closing],
+      [t("kpi.thuThucTe"), cash(v.bank.moneyIn)],
+      [t("kpi.chiThucTe"), cash(v.bank.totalOut)],
+      [t("kpi.dongTienRong"), cash(v.bank.moneyIn - v.bank.totalOut)],
+      [t("kpi.phaiThu", { date: v.asOf }), v.receivable.total],
+      [t("kpi.phaiThuQuaHan"), v.receivable.overdue],
+      [t("kpi.phaiTra", { date: v.asOf }), v.payable.total],
+      [t("kpi.phaiTraQuaHan"), v.payable.overdue],
+      [rowLabel("GROSS", fm), pnl(v.pnl.values.GROSS)],
+      [rowLabel("EBITDA", fm), pnl(v.pnl.values.EBITDA)],
+      [rowLabel("NPAT", fm), pnl(v.pnl.values.NPAT)],
     ],
   };
 }
 
-/** Tab Dashboard đang mở: 4 thẻ + bảng P&L 3 tháng đúng như màn hình. */
+/** Tab Tổng quan đang mở: bảng số + P&L theo tháng của kỳ đang chọn (trọn tháng). */
 async function dashboardSheets(ctx: ExportContext, f: FinanceFilters): Promise<ExportSheet[]> {
   const v = await loadDashboardView(f);
-  return [kpiSheetOf(ctx, v), pnlSheetOf(ctx, v.pnl)];
+  return [kpiSheetOf(ctx, v), await pnlMonthlySheet(ctx, { ...f, from: v.range.from, to: v.range.to })];
 }
 
 async function ceoSheets(ctx: ExportContext): Promise<ExportSheet[]> {

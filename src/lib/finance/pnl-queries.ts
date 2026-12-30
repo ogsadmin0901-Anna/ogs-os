@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { requireFinanceManage, requireFinanceView } from "@/lib/finance/finance-access";
 import { ymd, type PeriodLogRow } from "@/lib/finance/finance-model";
 import { countsAsRevenue } from "@/lib/finance/finance-catalog";
-import { andWhere, contractScope, expenseScope, invoiceScope, PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
+import { andWhere, contractScope, expenseScope, invoiceScope, PNL_EXPENSE_WHERE, revenueDateWhere } from "@/lib/finance/finance-scope";
 import {
   buildPnlReport,
   checkTotals,
@@ -68,7 +68,8 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
   // OGS-203: hóa đơn có Khách hàng / Dự án riêng (hợp đồng không bắt buộc) → Client / Brand theo invoiceScope; bộ lọc cũ (khách / dự án /
   // dịch vụ / nguồn lead của tab) vẫn qua hợp đồng như trước.
   const legacy = legacyContractWhere(filters);
-  const invoiceWhere = andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: range }, legacy ? { contract: { is: legacy } } : null, invoiceScope(filters));
+  // OGS-401 (D1): hóa đơn vào kỳ theo Ngày ghi nhận doanh thu, trống thì ngày hóa đơn (revenueDateWhere) — cùng luật Tổng quan + CEO.
+  const invoiceWhere = andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(range), legacy ? { contract: { is: legacy } } : null, invoiceScope(filters));
   const [invoices, expenses, plan, options, totals] = await Promise.all([
     db.finInvoice.findMany({
       where: invoiceWhere,
@@ -87,7 +88,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
       ? Promise.resolve(null)
       : Promise.all([
           // Kiểm tổng: chỉ hóa đơn loại Doanh thu (OGS-182 — Đặt cọc / Thu hộ không phải doanh thu).
-          db.finInvoice.aggregate({ where: { issueDate: range, revenueType: "REVENUE" }, _sum: { amountExVat: true } }),
+          db.finInvoice.aggregate({ where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(range), { revenueType: "REVENUE" }), _sum: { amountExVat: true } }),
           db.finExpense.aggregate({ where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE), _sum: { amountExVat: true } }),
         ]),
   ]);

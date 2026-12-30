@@ -13,7 +13,7 @@ export function toFinLocale(value: unknown): FinLocale {
 const vi = {
   tabLabel: "Doanh thu / Chi phí / Lợi nhuận",
   title: "Doanh thu / Chi phí / Lợi nhuận",
-  subtitle: "Kế hoạch so với Thực tế. Số trước VAT, đọc thẳng từ hóa đơn và khoản chi trên Ogs OS. Doanh thu tính theo ngày hóa đơn.",
+  subtitle: "Kế hoạch so với Thực tế. Số trước VAT, đọc thẳng từ hóa đơn và khoản chi trên Ogs OS. Doanh thu tính theo ngày ghi nhận doanh thu (trống thì theo ngày hóa đơn).",
   revenueNote: "Không gồm Đặt cọc, Thu hộ",
   periodKind: { month: "Tháng", quarter: "Quý", year: "Năm" },
   periodKindLabel: "Loại kỳ",
@@ -123,7 +123,7 @@ export type FinMessages = typeof vi;
 const en: FinMessages = {
   tabLabel: "Revenue / Costs / Profit",
   title: "Revenue / Costs / Profit",
-  subtitle: "Plan vs Actual. Amounts before VAT, read directly from invoices and expenses in Ogs OS. Revenue is counted by invoice date.",
+  subtitle: "Plan vs Actual. Amounts before VAT, read directly from invoices and expenses in Ogs OS. Revenue is counted by revenue recognition date (invoice date when empty).",
   revenueNote: "Excludes deposits and collections on behalf",
   periodKind: { month: "Month", quarter: "Quarter", year: "Year" },
   periodKindLabel: "Period type",

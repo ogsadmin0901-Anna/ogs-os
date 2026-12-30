@@ -68,7 +68,7 @@ test("AC6: link cũ ?tab=… mở đúng chỗ mới; tab lạ / thiếu → Das
 });
 
 test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có trạng thái → ẩn; tab Đang xây dựng không có ô nào", () => {
-  assert.deepEqual(filterFieldsOf({ tab: "dashboard", sub: null }), { scope: true, status: null, dates: true });
+  assert.deepEqual(filterFieldsOf({ tab: "dashboard", sub: null }), { scope: true, status: null, dates: true, month: true });
   assert.deepEqual(filterFieldsOf({ tab: "tasks", sub: null }), { scope: true, status: "task", dates: true });
   // OGS-396: thanh lọc chung ẩn ở tab Công việc (tab có bộ lọc riêng); tab khác giữ nguyên.
   assert.deepEqual(frameFieldsOf({ tab: "tasks", sub: null }), { scope: false, status: null, dates: false });

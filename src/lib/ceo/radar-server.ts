@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
 import type { AuthSession } from "@/lib/require-auth";
 import { canUseCeoRadar } from "@/lib/ceo/ceo-access-server";
-import { andWhere, dbDay, PNL_EXPENSE_WHERE, receivableInvoiceWhere, receivedLegWhere } from "@/lib/finance/finance-scope";
+import { andWhere, dbDay, PNL_EXPENSE_WHERE, receivableInvoiceWhere, receivedLegWhere, revenueDateWhere } from "@/lib/finance/finance-scope";
+import { revenueDateOf } from "@/lib/finance/revenue-recognition";
 import { CEO_GROUPS, PAYROLL_CATEGORY_ID, ceoGroupOf, type CeoGroup } from "@/lib/finance/finance-catalog";
 import { vnToday } from "@/lib/calendar-time";
 import {
@@ -419,15 +420,21 @@ export async function loadRadarDashboard(session: AuthSession, period: RadarPeri
 // ---------- Tab 1 «Mục tiêu kinh doanh» (OGS-338) ----------
 
 /**
- * Actual của khối D — ĐÚNG luật lọc báo cáo P&L Finance (pnl-queries.ts loadPnlView): Doanh thu = hoá đơn loại Dịch vụ, ngày hoá đơn trong kỳ;
+ * Actual của khối D — ĐÚNG luật lọc báo cáo P&L Finance (pnl-queries.ts loadPnlView): Doanh thu = hoá đơn loại Dịch vụ, ngày tính doanh thu
+ * trong kỳ (OGS-401 D1: ngày ghi nhận, trống thì ngày hoá đơn — revenueDateWhere / revenueDateOf);
  * khoản chi ngày trong kỳ, bỏ Sub-category "Ghi P&L = Không" (PNL_EXPENSE_WHERE — 334, 3383…). Nhóm Lương / Bảo hiểm theo cột Nhóm CEO của
  * Sub-category Payroll. Tiền quy về GỒM VAT như Budget (Lương / Bảo hiểm không chịu VAT — xem planActualsOf). Chỉ đọc.
  */
 async function loadPlanActuals(range: { from: string; to: string }): Promise<PlanActuals> {
   const dates = { gte: dbDay(range.from), lte: dbDay(range.to) };
   const [revenue, expenses, groups] = await Promise.all([
-    // OGS-339: nhóm thêm theo ngày hoá đơn để có doanh thu từng tháng (biểu đồ tab 2); tổng vẫn gộp theo VAT% như cũ (revenueOfDays).
-    db.finInvoice.groupBy({ by: ["vatRate", "issueDate"], where: { issueDate: dates, revenueType: "REVENUE" }, _sum: { amountExVat: true } }),
+    // OGS-339: nhóm thêm theo ngày để có doanh thu từng tháng (biểu đồ tab 2); tổng vẫn gộp theo VAT% như cũ (revenueOfDays).
+    // OGS-401 (D1): ngày = ngày ghi nhận doanh thu, trống thì ngày hoá đơn.
+    db.finInvoice.groupBy({
+      by: ["vatRate", "issueDate", "revenueRecognitionDate"],
+      where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(dates), { revenueType: "REVENUE" }),
+      _sum: { amountExVat: true },
+    }),
     db.finExpense.findMany({
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: dates }, PNL_EXPENSE_WHERE),
       select: {
@@ -447,7 +454,13 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
     }),
   ]);
   if (expenses.length >= ROW_CAP) console.warn(`[ceo-plan] chạm trần ${ROW_CAP} khoản chi — số có thể thiếu`);
-  const rev = revenueOfDays(revenue.map((g) => ({ date: ymd(g.issueDate), amountExVat: num(g._sum.amountExVat), vatRate: num(g.vatRate) })));
+  const rev = revenueOfDays(
+    revenue.map((g) => ({
+      date: revenueDateOf({ revenueRecognitionDate: ymd(g.revenueRecognitionDate), issueDate: ymd(g.issueDate) }),
+      amountExVat: num(g._sum.amountExVat),
+      vatRate: num(g.vatRate),
+    })),
+  );
   return planActualsOf({
     revenue: rev.total,
     revenueByMonth: rev.byMonth,
@@ -467,16 +480,16 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
 const CASHFLOW_REVENUE_TYPES: FinRevenueType[] = ["REVENUE", "DEPOSIT", "COLLECTION_3388"];
 
 /**
- * Khối E: hoá đơn (Dịch vụ / Cọc / Thu hộ) có ngày hoá đơn trong kỳ + khoản chi GẮN HỢP ĐỒNG ngày trong kỳ (khách = khách của dự án của hợp
- * đồng; OGS-403: chỉ khoản chi ĐÃ DUYỆT, đã chi = Σ đợt chi có Ngày chi ≤ hôm nay — cùng nguồn với Phải trả của Finance) + khoản thu Dịch vụ
- * của khối A + brand của khách. Chỉ đọc.
+ * Khối E: hoá đơn (Dịch vụ / Cọc / Thu hộ) có ngày tính doanh thu trong kỳ (OGS-401 D1: ngày ghi nhận, trống thì ngày hoá đơn) + khoản chi GẮN
+ * HỢP ĐỒNG ngày trong kỳ (khách = khách của dự án của hợp đồng; OGS-403: chỉ khoản chi ĐÃ DUYỆT, đã chi = Σ đợt chi có Ngày chi ≤ hôm nay —
+ * cùng nguồn với Phải trả của Finance) + khoản thu Dịch vụ của khối A + brand của khách. Chỉ đọc.
  */
 async function loadClientCashflow(view: RadarView, items: readonly RadarCashItem[], today: string): Promise<ClientCashflow> {
   const dates = { gte: dbDay(view.range.from), lte: dbDay(view.range.to) };
   const [invoices, expenses] = await Promise.all([
     db.finInvoice.findMany({
-      where: { issueDate: dates, revenueType: { in: CASHFLOW_REVENUE_TYPES } },
-      select: { amountExVat: true, vatRate: true, issueDate: true, ...invoiceCustomerSelect },
+      where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(dates), { revenueType: { in: CASHFLOW_REVENUE_TYPES } }),
+      select: { amountExVat: true, vatRate: true, issueDate: true, revenueRecognitionDate: true, ...invoiceCustomerSelect },
       take: ROW_CAP,
     }),
     db.finExpense.findMany({
@@ -498,7 +511,8 @@ async function loadClientCashflow(view: RadarView, items: readonly RadarCashItem
       customerId: c?.id ?? null,
       customerName: c?.name ?? null,
       revenueType: i.revenueType,
-      issueDate: ymd(i.issueDate),
+      // OGS-401 (D1): ngày xếp kỳ = ngày ghi nhận, trống thì ngày hoá đơn.
+      issueDate: revenueDateOf({ revenueRecognitionDate: ymd(i.revenueRecognitionDate), issueDate: ymd(i.issueDate) }),
       gross: grossAmount(num(i.amountExVat), num(i.vatRate)),
     };
   });

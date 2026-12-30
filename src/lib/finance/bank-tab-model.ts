@@ -1,13 +1,14 @@
 import { COMPANY_START_MONTH } from "@/lib/company-start";
 import { RECON_AMOUNT_TOLERANCE, RECON_DATE_TOLERANCE_DAYS, dayGap, type DocType, type MonthRow } from "@/lib/finance/bank-sheet06-model";
 import type { Sheet05Record } from "@/lib/finance/bank-sheet05-model";
+import { bankBalanceOf } from "@/lib/finance/bank-balance-model";
 
 // OGS-404 — tab "Ngân hàng & Đối soát" của /finance (FIN Studio V4): gộp Giao dịch NH + Đối soát thành 1 tab, 2 sub-tab.
 // THUẦN (không DB, không giờ hệ thống), dùng chung server + client. Test: bank-tab-model.test.ts.
 //  - 4 trạng thái đối soát CHỈ hiện trên màn (file Xuất Excel (FO) giữ công thức Khớp / Chưa khớp của sheet 05 / 06).
 //  - 4 KPI theo kỳ (tháng): Số dư đầu kỳ = Opening (sao kê) của tháng ở Bảng B sheet 06 (nhập từ file FO qua "Nhập từ Sheet") — KHÔNG cộng
 //    dồn, không tính lại từ 01/2026 (Anna chốt 30/12). Tiền ra gồm phí + VAT phí. Cuối kỳ = Đầu kỳ + Vào − Ra. Chênh lệch = Cuối kỳ −
-//    Closing sao kê: chỉ hiện, không tự điều chỉnh. MỘT hàm cho Finance và CEO Command Center (OGS-401 dùng lại bankPeriodSummary).
+//    Closing sao kê: chỉ hiện, không tự điều chỉnh. MỘT hàm cho Finance và CEO Command Center: Đầu / Vào / Ra / Cuối qua bankBalanceOf (bank-balance-model.ts, OGS-401).
 //  - Gợi ý khớp đơn giản: cùng số tiền (±1 ₫), ngày lệch ≤ 7 — chỉ là gợi ý, người có quyền bấm xác nhận mới tạo dòng khớp.
 
 /** 2 sub-tab (?sub=) — Đối soát cần thêm quyền finance.recon.view. */
@@ -167,16 +168,11 @@ export interface BankPeriodSummary {
 
 const numOf = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-/** KPI của 1 dòng Bảng B (hoặc tháng chưa có dòng nào). */
+/** KPI của 1 dòng Bảng B (hoặc tháng chưa có dòng nào). Đầu / Vào / Ra / Cuối lấy từ hàm số dư chung của OGS-401 (bankBalanceOf) để
+ * Tổng quan /finance, CEO Command Center và tab Ngân hàng & Đối soát ra cùng một số. */
 export function periodSummaryOfRow(month: string, row: MonthRow | undefined): BankPeriodSummary {
-  const r = row?.record;
-  const opening = numOf(r?.["Opening (sao kê)"]);
-  const moneyIn = numOf(r?.["Tiền vào (sheet 05)"]) ?? 0;
-  const moneyOut = numOf(r?.["Tiền ra (sheet 05)"]) ?? 0;
-  const fees = numOf(r?.["Phí + VAT (sheet 05)"]) ?? 0;
-  const totalOut = moneyOut + fees;
-  const closing = opening === null ? null : opening + moneyIn - totalOut;
-  const statementClosing = numOf(r?.["Closing (sao kê)"]);
+  const { opening, moneyIn, moneyOut, fees, totalOut, closing } = bankBalanceOf(row ? [row] : [], month);
+  const statementClosing = numOf(row?.record["Closing (sao kê)"]);
   return { month, opening, moneyIn, moneyOut, fees, totalOut, closing, statementClosing, diff: closing === null || statementClosing === null ? null : closing - statementClosing };
 }
 

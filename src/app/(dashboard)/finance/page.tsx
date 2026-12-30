@@ -19,6 +19,7 @@ import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
 import { loadPeriodLogRows, loadPnlView } from "@/lib/finance/pnl-queries";
 import {
+  ARAP_ANCHOR,
   FINANCE_HIDDEN_TABS,
   FINANCE_PLACEHOLDER_TABS,
   FINANCE_RECON_SUBTABS,
@@ -33,6 +34,7 @@ import {
 import { currentMonthRange, financeHref, frameFieldsOf, monthOfYmd, parseFinanceFilters, scopeValueMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { bankPeriodMonths, bankPeriodOf, isBankReconStatus, parseBankAccount } from "@/lib/finance/bank-tab-model";
 import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
+import { pnlPeriodKeyOf, type DashAlertTarget } from "@/lib/finance/finance-dashboard-model";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
 import { loadArApAging, loadFinanceOptions, loadPeriodRows, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
 import { SubCategoriesTab } from "@/components/finance/sub-categories-tab";
@@ -73,6 +75,8 @@ import { loadFinWork } from "@/lib/finance/fin-work-server";
 // Sửa cột theo từng người, Xuất CSV). Trang Nhân sự /hr/files giữ WorkingFilesTab cũ.
 // OGS-402 (FIN Studio V4): tab Doanh thu & Hóa đơn — Hóa đơn: 4 thẻ KPI + bảng 12 cột + drawer, kỳ theo ngày ghi nhận, lọc phụ Khớp NH
 // (?match=), nút Xuất CSV; Hợp đồng: chỉ hợp đồng chính; Phụ lục: phụ lục V6.3 + phụ lục cũ (revenue-v4-tabs.tsx).
+// OGS-401 (FIN Studio V4): tab Tổng quan — 4 KPI, Thu / Chi thực tế, biểu đồ, P&L nhanh, Việc cần xử lý (finance-dashboard.tsx); ô Kỳ báo cáo
+// chọn tháng (ghi From–To).
 // OGS-403 (FIN Studio V4): tab Chi phí & Thanh toán — Khoản chi: 4 thẻ KPI + khối Budget theo Cost Center/kỳ + bảng 12 cột + drawer (37 cột FO,
 // đợt chi, lịch sử duyệt, Duyệt / Từ chối của CEO), lọc Status tự tính, nút Xuất CSV (expense-v4-tabs.tsx). Nhà cung cấp, Sub-category giữ
 // màn đang có (Sub-category không có thanh lọc chung).
@@ -136,7 +140,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   let bankAccounts: string[] = [];
   try {
     [body, options] = await Promise.all([
-      renderTab(loc, filters, viewer, params, locale, session, now, (accounts) => {
+      renderTab(loc, filters, viewer, params, locale, session, now, canRecon, (accounts) => {
         bankAccounts = accounts;
       }),
       fields.scope ? loadScopeOptions() : null,
@@ -196,6 +200,7 @@ async function renderTab(
   locale: FinLocale,
   session: AuthSession,
   now: Date,
+  canRecon: boolean,
   /** OGS-404: báo danh sách tài khoản (ô Tài khoản của khung) khi dựng tab Ngân hàng & Đối soát. */
   onBankAccounts: (accounts: string[]) => void,
 ): Promise<ReactNode> {
@@ -204,8 +209,22 @@ async function renderTab(
   const options = () => (canManage ? loadFinanceOptions() : Promise.resolve(null));
   if (FINANCE_PLACEHOLDER_TABS.includes(loc.tab)) return <FinanceUnderConstruction />;
   switch (loc.tab) {
-    case "dashboard":
-      return <FinanceDashboard view={await loadDashboardView(filters)} locale={locale} />;
+    case "dashboard": {
+      // OGS-401: nút của "Việc cần xử lý" giữ bộ lọc chung; Xem AR / AP, Đối soát cần finance.recon.view → không có quyền: ẩn nút (null).
+      const view = await loadDashboardView(filters);
+      const defaults = currentMonthRange(now);
+      const href = (tab: FinanceLocation["tab"], sub: FinanceLocation["sub"]) => financeHref({ tab, sub }, filters, defaults);
+      const links: Record<DashAlertTarget, string | null> = {
+        ar: canRecon ? `${href("arap", null)}#${ARAP_ANCHOR.ar}` : null,
+        ap: canRecon ? `${href("arap", null)}#${ARAP_ANCHOR.ap}` : null,
+        // OGS-404: sub-tab Đối soát của tab Ngân hàng & Đối soát.
+        recon: canRecon ? href("bank", "reconciliation") : null,
+        invoices: href("revenue", "invoices"),
+        expenses: href("expense", "expenses"),
+      };
+      const pnlHref = `${href("pnl", "report")}&period=${pnlPeriodKeyOf(view.range)}`;
+      return <FinanceDashboard view={view} locale={locale} links={links} pnlHref={pnlHref} />;
+    }
     case "tasks": {
       // OGS-396: kỳ đã lưu của người xem (cookie riêng tab) + ?date= (ngày mốc) — mặc định Tuần chứa hôm nay.
       const prefs = parseFinWorkPrefs((await cookies()).get(FIN_WORK_PREFS_COOKIE)?.value);

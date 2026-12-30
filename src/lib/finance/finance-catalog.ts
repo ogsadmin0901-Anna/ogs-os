@@ -224,6 +224,9 @@ export const FINANCE_PLACEHOLDER_TABS: readonly FinanceTab[] = ["model2027"];
  */
 export const FINANCE_HIDDEN_TABS: readonly FinanceTab[] = ["model2027"];
 
+/** OGS-401: neo của 2 phần AR / AP ở tab Công nợ (nút "Xem AR" / "Xem AP" của Tổng quan → /finance?tab=arap#fin-ar). */
+export const ARAP_ANCHOR = { ar: "fin-ar", ap: "fin-ap" } as const;
+
 /** OGS-202: tab cần quyền riêng finance.recon.view — không có quyền thì ẩn tab, mở thẳng / gọi API → 403. */
 export const FINANCE_RECON_TABS: readonly FinanceTab[] = ["arap"];
 
