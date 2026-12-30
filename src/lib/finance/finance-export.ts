@@ -9,7 +9,18 @@ import { pnlByMonth, type DashboardView, type DashPnl } from "@/lib/finance/fina
 import type { FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { scopeValueMatches } from "@/lib/finance/finance-filter-model";
 import { ymd, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
-import { loadBankRows, loadPeriodRows, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
+import {
+  loadArApAging,
+  loadBankRows,
+  loadExpenseRows,
+  loadInvoiceRows,
+  loadPeriodRows,
+  loadReconciliation,
+  loadSubCategoryRows,
+  loadVendorRows,
+} from "@/lib/finance/finance-queries";
+import { ARAP_TABLE_COLUMNS, arapBaseValues, cleanArApQuery, filterArApRows, isArApAlert, parseAsOf, type ArApAlert } from "@/lib/finance/arap-tab-model";
+import { pickScopeValue } from "@/lib/finance/finance-filter-model";
 import { parseBankAccount } from "@/lib/finance/bank-tab-model";
 import { daysOverdueOf, foExpenseExportColumns, foExpenseExportRow, SHEET04_NAME, type FoExpenseSource } from "@/lib/finance/expense-tab-model";
 import { vnDateOnly } from "@/lib/vn-time";
@@ -331,6 +342,8 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
       const rows = await loadBankRowsFor(f, parseBankAccount(ctx.params.account));
       return [{ name: SHEET05_NAME, columns: sheet05ExportColumns(), rows: rows.map((r) => sheet05ExportRow(r.sheet)) }];
     }
+    case "arap":
+      return arapSheets(ctx, sheetName);
     case "pnl": {
       if (loc.sub === "locks") {
         const rows = await loadPeriodRows(ctx.now);
@@ -356,6 +369,64 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
     default:
       return [{ name: sheetName, columns: [col(t("dangXayDung"), "text", 30)], rows: [] }];
   }
+}
+
+// ---------- OGS-405: Tab 6 Phải thu & Phải trả ----------
+
+/**
+ * Sub-tab đang xem (AR hoặc AP) theo ĐÚNG bộ lọc của màn: Ngày báo cáo (?asof=), Client / Brand, Trạng thái (4 cảnh báo), NCC (?vendor=, AP),
+ * ô tìm (?q=) — cùng hàm buildArApAging (loadArApAging kiểm finance.recon.view → thiếu quyền = 403) + cùng hàm lọc với màn
+ * (arap-tab-model.ts). Cột: 8 cột của bảng (+ AR: Loại phải thu) rồi đủ cột FO của chứng từ gốc (AR: 27 cột sheet 03, AP: 37 cột sheet 04 —
+ * giá trị hiện tại của chứng từ, không theo ngày báo cáo). AR: thương mại trước, khác sau (CSV chỉ lấy sheet đầu nên gộp 1 sheet).
+ */
+async function arapSheets(ctx: ExportContext, sheetName: string): Promise<ExportSheet[]> {
+  const { t, params, filters: f } = ctx;
+  const side = ctx.loc.sub === "ap" ? "ap" : "ar";
+  const today = ymd(vnDateOnly(ctx.now))!;
+  const view = await loadArApAging(f, parseAsOf(params.asof, today));
+  const filter = { status: isArApAlert(f.status) ? f.status : null, vendor: side === "ap" ? pickScopeValue(params.vendor) : null, q: cleanArApQuery(params.q) };
+  const alertText = (a: ArApAlert) => t(side === "ar" ? `arap.alertAr.${a}` : `arap.alertAp.${a}`);
+  const base = ARAP_TABLE_COLUMNS.map((c) => {
+    const header = t(`arap.col.${c === "party" ? (side === "ar" ? "partyAr" : "partyAp") : c}`);
+    if (c === "due") return col(header, "date");
+    if (c === "outstanding") return col(header, "money");
+    if (c === "daysOverdue") return col(header, "number", 10);
+    return col(header, "text", c === "content" ? 36 : c === "alert" ? 26 : c === "code" ? 16 : 22);
+  });
+  if (side === "ap") {
+    const rows = filterArApRows(view.ap.rows, filter, "ap");
+    const docs = rows.length ? await loadExpenseRows({ id: { in: rows.map((r) => r.id) } }) : [];
+    const byId = new Map(docs.map((d) => [d.id, d]));
+    const fo = foExpenseExportColumns();
+    return [
+      {
+        name: sheetName,
+        columns: [...base, ...fo],
+        rows: rows.map((r) => {
+          const doc = byId.get(r.id);
+          return [...arapBaseValues(r, alertText), ...(doc ? foExpenseExportRow(foExpenseSourceOf(doc, ctx.locale)) : fo.map(() => null))];
+        }),
+      },
+    ];
+  }
+  const rows = filterArApRows(view.ar.rows, filter, "ar").sort((a, b) => (a.detail?.arKind === b.detail?.arKind ? 0 : a.detail?.arKind === "TRADE" ? -1 : 1));
+  const docs = rows.length ? await loadInvoiceRows({ id: { in: rows.map((r) => r.id) } }) : [];
+  const byId = new Map(docs.map((d) => [d.id, d]));
+  const fo = sheet03ExportColumns();
+  return [
+    {
+      name: sheetName,
+      columns: [...base, col(t("arap.arKind"), "text", 20), ...fo],
+      rows: rows.map((r) => {
+        const doc = byId.get(r.id);
+        return [
+          ...arapBaseValues(r, alertText),
+          r.detail?.arKind === "TRADE" ? t("arap.trade") : t("arap.other"),
+          ...(doc ? sheet03ExportRow(sheet03Record(doc)) : fo.map(() => null)),
+        ];
+      }),
+    },
+  ];
 }
 
 // ---------- 2. Sổ thu chi ----------

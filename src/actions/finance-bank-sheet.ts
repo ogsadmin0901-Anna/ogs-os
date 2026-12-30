@@ -14,6 +14,7 @@ import { FIN_MSG } from "@/lib/finance/finance-model";
 import { loadBankRows, loadReconciliation } from "@/lib/finance/finance-queries";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 import { paymentForBankMatch } from "@/lib/finance/expense-payments";
+import { legForBankMatch } from "@/lib/finance/bank-match-sync";
 import { foWorkbookFromUpload, type FoSourceError } from "@/lib/finance/bank-sheet-source";
 import { bankSeqOf, locateFoSheet05, sheet05Key, type BankTxnPatch } from "@/lib/finance/bank-sheet05-model";
 import { codeKey, locateSheet06, monthInputsOf, type Sheet06FileError } from "@/lib/finance/bank-sheet06-model";
@@ -39,6 +40,7 @@ import {
 //     (dòng bị chặn — tháng đã chốt, "OS (cũ)" — không cập nhật được). Kiểm khóa kỳ trong giao dịch; đẩy bộ đếm BNK / MAT lên.
 // OGS-403: dòng EXP = khớp NH cho khoản chi → tạo / gắn đợt chi (expense-payments.ts paymentForBankMatch), cùng chốt chặn với Đối soát:
 //   khoản chưa duyệt báo lỗi ngay ở bước xem trước; lúc lưu server kiểm lại (chưa duyệt / vượt Còn phải trả / BNK đã gắn đợt khác).
+// OGS-405: dòng INV (giao dịch chiều Vào) = khớp NH cho hóa đơn → tạo đợt thu đi kèm (bank-match-sync.ts legForBankMatch).
 // Không ghi dữ liệu ngân hàng vào log. Lỗi nghiệp vụ trả mã (chữ ở messages components.finance.bankSheet).
 
 export type BankSheetFileError = FoSourceError | "missingSheet05" | "badHeader05" | Sheet06FileError;
@@ -253,9 +255,9 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
               note: m.note,
               createdById: userId,
             };
-            return { code: m.code, data, expenseId: ref.expenseId };
+            return { code: m.code, data, expenseId: ref.expenseId, invoiceId: ref.invoiceId };
           });
-          const plain = rows.filter((x) => !x.expenseId).map((x) => x.data);
+          const plain = rows.filter((x) => !x.expenseId && !x.invoiceId).map((x) => x.data);
           if (plain.length > 0) await tx.finBankMatch.createMany({ data: plain });
           // OGS-403: dòng EXP = khớp NH cho khoản chi → tạo từng dòng + đợt chi đi kèm (như Thêm dòng khớp ở Đối soát): khoản chưa duyệt,
           // vượt Còn phải trả, BNK đã gắn đợt chi khác → chặn cả lần lưu.
@@ -267,13 +269,22 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
               paymentForBankMatch(tx, { id: row.id, bankTransactionId: x.data.bankTransactionId, expenseId, amount: x.data.amount, note: x.data.note }, userId),
             );
           }
+          // OGS-405: dòng INV (giao dịch chiều Vào) = khớp NH cho hóa đơn → tạo đợt thu đi kèm (như Thêm dòng khớp ở Đối soát).
+          for (const x of rows) {
+            if (!x.invoiceId || x.expenseId) continue;
+            const invoiceId = x.invoiceId;
+            const row = await tx.finBankMatch.create({ data: x.data, select: { id: true } });
+            await withRowCode(x.code, () =>
+              legForBankMatch(tx, { id: row.id, bankTransactionId: x.data.bankTransactionId, invoiceId, amount: x.data.amount, note: x.data.note }, userId),
+            );
+          }
         }
         // 4. Cập nhật bảng A đã chọn.
         for (const u of chosen) {
           if (u.table !== "06A" || !refs) continue;
           const old = await tx.finBankMatch.findFirst({
             where: { code: { equals: u.plan.code, mode: "insensitive" } },
-            select: { id: true, legacyRef: true, expenseId: true, expensePayment: { select: { id: true } } },
+            select: { id: true, legacyRef: true, expenseId: true, invoiceId: true, expensePayment: { select: { id: true } } },
           });
           if (!old) throw new ActionError(FIN_MSG.notFound);
           // OGS-403: dòng đi theo đợt chi (như dòng "OS (cũ)") chỉ cập nhật Ghi chú — số tiền / chứng từ đổi ở đợt chi của khoản chi.
@@ -292,6 +303,13 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
             const expenseId = ref.expenseId;
             await withRowCode(u.plan.code, () =>
               paymentForBankMatch(tx, { id: old.id, bankTransactionId: ref.bank.id, expenseId, amount: u.plan.amount, note: u.plan.note }, userId),
+            );
+          }
+          // OGS-405: dòng đổi sang hóa đơn khác → tạo đợt thu đi kèm.
+          if (ref.invoiceId && ref.invoiceId !== old.invoiceId) {
+            const invoiceId = ref.invoiceId;
+            await withRowCode(u.plan.code, () =>
+              legForBankMatch(tx, { id: old.id, bankTransactionId: ref.bank.id, invoiceId, amount: u.plan.amount, note: u.plan.note }, userId),
             );
           }
         }

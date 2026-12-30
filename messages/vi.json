@@ -2430,7 +2430,8 @@
               "NOT_DUE": "Chưa đến hạn",
               "OVERDUE_1_30": "1–30 ngày",
               "OVERDUE_31_60": "31–60 ngày",
-              "OVERDUE_60_PLUS": "Trên 60 ngày"
+              "OVERDUE_60_PLUS": "Trên 60 ngày",
+              "NO_DUE_DATE": "Không có hạn"
             }
           },
           "duBao": {
@@ -4936,8 +4937,8 @@
         "soDong": "{count} dòng",
         "themDongKhop": "Thêm dòng khớp",
         "thamSo": "Tham số đối soát: sai số tiền cho phép 1 ₫ · sai lệch ngày cho phép 7 ngày. Dòng Nguồn khớp OS (cũ) chuyển từ việc nối chặng thu / khoản chi với giao dịch ngân hàng.",
-        "xoaDongCu": "Dòng này chuyển từ liên kết cũ — xóa sẽ gỡ giao dịch ngân hàng khỏi chặng thu / khoản chi tương ứng (Đã thu / Đã trả đổi theo).",
-        "dongCuChiSuaGhiChu": "Dòng chuyển từ liên kết cũ: chỉ sửa được Ghi chú. Đổi số tiền hay chứng từ ở chặng thu (trang hóa đơn) hoặc ở khoản chi.",
+        "xoaDongCu": "Dòng này đi theo chặng thu (đợt thu) hoặc chuyển từ liên kết cũ — xóa sẽ gỡ giao dịch ngân hàng khỏi chặng thu / khoản chi tương ứng; đợt thu tự tạo khi xác nhận khớp bị xóa theo (Đã thu / Đã trả đổi theo).",
+        "dongCuChiSuaGhiChu": "Dòng đi theo chặng thu (đợt thu) hoặc chuyển từ liên kết cũ: chỉ sửa được Ghi chú. Đổi số tiền hay chứng từ ở chặng thu (trang hóa đơn) hoặc ở khoản chi.",
         "daLuu": "Đã lưu dòng khớp",
         "docIdTuDo": "Nhập mã chứng từ",
         "bangBGoiY": "Nhập 4 số theo sao kê từng tháng (Opening tháng 2026-01 là số dư đầu kỳ 01/01/2026); các cột còn lại tự tính từ giao dịch ngân hàng.",
@@ -4969,7 +4970,8 @@
           "NOT_DUE": "Chưa đến hạn",
           "OVERDUE_1_30": "Quá hạn 1–30 ngày",
           "OVERDUE_31_60": "Quá hạn 31–60 ngày",
-          "OVERDUE_60_PLUS": "Quá hạn trên 60 ngày"
+          "OVERDUE_60_PLUS": "Quá hạn trên 60 ngày",
+          "NO_DUE_DATE": "Không có hạn"
         },
         "cot": {
           "ma": "Mã",
@@ -5110,6 +5112,35 @@
           "giaTri": "Giá trị",
           "soChungTu": "Số chứng từ",
           "hopDong": "Hợp đồng"
+        },
+        "arap": {
+          "col": {
+            "partyAr": "Khách hàng",
+            "partyAp": "Nhà cung cấp",
+            "party": "Khách hàng / NCC",
+            "content": "Nội dung",
+            "due": "Hạn",
+            "daysOverdue": "Số ngày quá hạn",
+            "outstanding": "Còn nợ",
+            "pic": "PIC",
+            "alert": "Cảnh báo",
+            "code": "Mã chứng từ"
+          },
+          "alertAr": {
+            "OVERDUE": "Quá hạn",
+            "DUE_SOON": "Sắp đến hạn",
+            "PARTIAL": "Thu một phần",
+            "NO_DUE": "Không có hạn"
+          },
+          "alertAp": {
+            "OVERDUE": "Quá hạn",
+            "DUE_SOON": "Sắp đến hạn",
+            "PARTIAL": "Trả một phần",
+            "NO_DUE": "Không có hạn"
+          },
+          "arKind": "Loại phải thu",
+          "trade": "Thương mại",
+          "other": "Khác"
         }
       },
       "invoiceImport": {
@@ -5746,6 +5777,109 @@
           "delete": "Xóa",
           "confirmDelete": "Xóa {code}? Không hoàn tác được.",
           "deleted": "Đã xóa {code}"
+        }
+      },
+      "arapV4": {
+        "asOfToday": "Tuổi nợ tính tại ngày báo cáo {date} (hôm nay). Còn nợ = tổng gồm VAT − các đợt thu / chi đã phân bổ tới ngày này, không dựa vào trạng thái.",
+        "asOfPast": "Tuổi nợ tính tại ngày báo cáo {date}: chỉ trừ các đợt thu / chi có ngày ≤ {date}.",
+        "asOfFuture": "Ngày báo cáo {date} ở tương lai: còn nợ theo dữ liệu hiện có, số ngày quá hạn tính tới {date}.",
+        "searchPlaceholder": "Tìm tên, nội dung, mã, PIC…",
+        "emptyAr": "Không có khoản phải thu còn nợ tại ngày {date}",
+        "emptyAp": "Không có khoản phải trả còn nợ tại ngày {date}",
+        "emptyHint": "Đổi ngày báo cáo hoặc bộ lọc Khách hàng / Nhãn để xem kỳ khác.",
+        "panelEmpty": "Không có khoản nào còn nợ",
+        "noResults": "Không có dòng khớp",
+        "noResultsHint": "Thử bỏ bớt Trạng thái, NCC hoặc ô tìm.",
+        "clearSearch": "Xoá ô tìm",
+        "rows": "{shown}/{total} khoản · Còn nợ {sum}",
+        "countItems": "{count} khoản",
+        "arTotal": "Tổng phải thu",
+        "arTotalHint": "Thương mại + khác · {count} khoản theo phạm vi lọc",
+        "arTotalsAria": "Tổng phải thu",
+        "arTradeTitle": "Phải thu thương mại",
+        "arTradeHint": "Hóa đơn loại Dịch vụ",
+        "arOtherTitle": "Phải thu khác",
+        "arOtherHint": "Đặt cọc, Thu hộ (TK 3388), Thu nhập tài chính, Thu nhập khác",
+        "apTitle": "Phải trả nhà cung cấp",
+        "kpiAria": "Tuổi nợ — {title}",
+        "tableAria": "Bảng {title}",
+        "openRow": "Mở chi tiết {code}",
+        "noDue": "Không có hạn",
+        "overdueDays": "Quá hạn {days} ngày",
+        "callout": "Tuổi nợ tính tại ngày báo cáo; khoản không có hạn tách riêng. Khoản cọc / thu hộ không được đưa vào doanh thu dịch vụ. Tổng phải thu / phải trả ở đây cùng nguồn với tab Tổng quan và trang CEO.",
+        "kpi": {
+          "totalAr": "Tổng còn phải thu",
+          "totalAp": "Tổng còn phải trả",
+          "totalHint": "{count} khoản theo phạm vi lọc",
+          "NOT_DUE": "Chưa đến hạn",
+          "OVERDUE_1_30": "Quá hạn 1–30 ngày",
+          "OVERDUE_31_60": "Quá hạn 31–60 ngày",
+          "OVERDUE_60_PLUS": "Quá hạn trên 60 ngày",
+          "NO_DUE_DATE": "Không có hạn",
+          "dueSoon": "Sắp đến hạn (≤ 7 ngày)",
+          "dueSoonHint": "{count} khoản · nằm trong Chưa đến hạn"
+        },
+        "col": {
+          "partyAr": "Khách hàng",
+          "partyAp": "Nhà cung cấp",
+          "party": "Khách hàng / NCC",
+          "content": "Nội dung",
+          "due": "Hạn",
+          "daysOverdue": "Số ngày quá hạn",
+          "outstanding": "Còn nợ",
+          "pic": "PIC",
+          "alert": "Cảnh báo",
+          "code": "Mã chứng từ"
+        },
+        "alertAr": {
+          "OVERDUE": "Quá hạn",
+          "DUE_SOON": "Sắp đến hạn",
+          "PARTIAL": "Thu một phần",
+          "NO_DUE": "Không có hạn"
+        },
+        "alertAp": {
+          "OVERDUE": "Quá hạn",
+          "DUE_SOON": "Sắp đến hạn",
+          "PARTIAL": "Trả một phần",
+          "NO_DUE": "Không có hạn"
+        },
+        "filter": {
+          "asOf": "Ngày báo cáo",
+          "asOfPlaceholder": "ngày/tháng/năm",
+          "asOfClear": "Về hôm nay",
+          "vendor": "Nhà cung cấp",
+          "allVendors": "Tất cả NCC",
+          "noVendor": "Không có NCC"
+        },
+        "drawer": {
+          "eyebrowAr": "Phải thu · Hóa đơn",
+          "eyebrowAp": "Phải trả · Khoản chi",
+          "close": "Đóng",
+          "debt": "Công nợ tại {date}",
+          "debtNote": "Còn nợ = tổng gồm VAT − các đợt đã trừ tại ngày báo cáo (không dựa vào trạng thái).",
+          "arKind": "Loại phải thu",
+          "bucket": "Nhóm tuổi nợ",
+          "gross": "Tổng gồm VAT",
+          "allocatedAr": "Đã thu (đã trừ)",
+          "allocatedAp": "Đã trả (đã trừ)",
+          "legs": "Các đợt thu",
+          "legsNote": "Chỉ đợt về OGS và đã nối giao dịch NH chiều Vào mới được trừ; khi xem ngày cũ, đợt sau ngày báo cáo chưa trừ. Xác nhận khớp hóa đơn ở tab Ngân hàng & Đối soát tự tạo đợt thu.",
+          "payments": "Các đợt chi",
+          "paymentsNote": "Khi xem ngày cũ, đợt chi sau ngày báo cáo chưa trừ. Xác nhận khớp khoản chi ở tab Ngân hàng & Đối soát tự tạo đợt chi.",
+          "noLegs": "Chưa có đợt thu nào",
+          "noPayments": "Chưa có đợt chi nào",
+          "bank": "BNK",
+          "allocation": {
+            "counted": "Đã trừ",
+            "after": "Sau ngày báo cáo",
+            "unlinked": "Chưa nối NH"
+          },
+          "docInvoice": "Chứng từ gốc · Hóa đơn",
+          "docExpense": "Chứng từ gốc · Khoản chi",
+          "docLoading": "Đang tải chứng từ…",
+          "docError": "Không tải được chứng từ. Thử lại.",
+          "openInvoice": "Mở trang hóa đơn",
+          "openExpense": "Mở khoản chi"
         }
       }
     },
@@ -17402,7 +17536,9 @@
       "locks": "Khóa kỳ",
       "subcategories": "Sub-category",
       "transactions": "Giao dịch",
-      "reconciliation": "Đối soát"
+      "reconciliation": "Đối soát",
+      "ar": "Phải thu (AR)",
+      "ap": "Phải trả (AP)"
     },
     "finPaymentMethod": {
       "TRANSFER": "Chuyển khoản",

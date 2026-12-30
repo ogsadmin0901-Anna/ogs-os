@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { DmyDatePicker } from "@/components/ui/dmy-date-picker";
 import { OS_TAB_BAR_CLASS, OsTabs, osTabClass, type OsTab } from "@/components/os/os-ui";
 import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { ScreenLoading } from "@/components/screen-state";
@@ -40,6 +41,17 @@ export interface BankFrameFilters {
   /** null = Tất cả. */
   account: string | null;
   accounts: readonly string[];
+}
+
+/** OGS-405: ô riêng của tab Phải thu & Phải trả — Ngày báo cáo (?asof=, mặc định hôm nay) + NCC (?vendor=, chỉ sub-tab AP). */
+export interface ArApFrameFilters {
+  /** "YYYY-MM-DD". */
+  asOf: string;
+  today: string;
+  /** null = Tất cả NCC. */
+  vendor: string | null;
+  /** Lựa chọn ô NCC; null = ẩn ô (sub-tab AR). Giá trị "none" = khoản không có NCC. */
+  vendors: readonly { value: string; label: string }[] | null;
 }
 
 // Khung /finance V6.3 (OGS-201, màn W09): 9 tab → mục con (nếu có) → bộ lọc chung Client · Brand · Status · From–To (lưu trên URL) → nội
@@ -78,6 +90,7 @@ export function FinanceFrame({
   options,
   bankMatch,
   bankFilters,
+  arapFilters,
   children,
 }: {
   actions: FinanceFrameActions;
@@ -95,6 +108,8 @@ export function FinanceFrame({
   bankMatch?: BankMatchCode | null;
   /** OGS-404: ô Kỳ + Tài khoản của tab Ngân hàng & Đối soát; undefined = ẩn. */
   bankFilters?: BankFrameFilters;
+  /** OGS-405: ô Ngày báo cáo + NCC của tab Phải thu & Phải trả; undefined = ẩn. */
+  arapFilters?: ArApFrameFilters;
   children: ReactNode;
 }) {
   const t = useTranslations("components.finance.frame");
@@ -102,20 +117,22 @@ export function FinanceFrame({
   const tExpense = useTranslations("components.finance.expenseV4");
   const tTab = useTranslations("common.financeTab");
   const tBank = useTranslations("components.finance.bankV4");
+  const tArap = useTranslations("components.finance.arapV4");
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
   const [pending, startTransition] = useTransition();
-  const statusLabel = useStatusLabel();
+  const statusLabel = useStatusLabel(activeSub);
 
   const go = (changes: Record<string, string | null>) =>
     startTransition(() => router.push(`${pathname}?${withFilterParam(search.toString(), changes)}`, { scroll: false }));
 
-  const showBar = fields.scope || fields.status !== null || fields.dates || !!bankFilters;
+  const showBar = fields.scope || fields.status !== null || fields.dates || !!bankFilters || !!arapFilters;
   // OGS-202: tab Bank Reconciliation gọi ô Status là "Line Status" (đúng tên cột của bảng MAT).
   const statusFieldLabel = fields.status === "line" ? t("lineStatus") : t("trangThai");
   const dirty =
-    !!(filters.client || filters.brand || filters.status || bankMatch || bankFilters?.account) ||
+    !!(filters.client || filters.brand || filters.status || bankMatch || bankFilters?.account || arapFilters?.vendor) ||
+    (!!arapFilters && arapFilters.asOf !== arapFilters.today) ||
     (fields.dates && (filters.from !== defaults.from || filters.to !== defaults.to)) ||
     (!!bankFilters && bankFilters.period !== monthOfYmd(defaults.from));
   // OGS-402: tab Doanh thu & Hóa đơn > Hóa đơn lọc kỳ theo ngày ghi nhận doanh thu (thiếu thì ngày hóa đơn).
@@ -175,6 +192,21 @@ export function FinanceFrame({
                 />
               </>
             )}
+            {arapFilters && (
+              <div className="col-span-2 flex min-w-0 items-center gap-1.5 lg:col-span-1">
+                <label htmlFor="fin-arap-asof" className="shrink-0 whitespace-nowrap text-[12px] font-medium text-slate-500">
+                  {tArap("filter.asOf")}
+                </label>
+                <DmyDatePicker
+                  id="fin-arap-asof"
+                  value={arapFilters.asOf}
+                  onChange={(v) => go({ asof: v && v !== arapFilters.today ? v : null })}
+                  placeholder={tArap("filter.asOfPlaceholder")}
+                  clearLabel={tArap("filter.asOfClear")}
+                  className="w-[150px] [&>button]:h-8 [&>button]:text-[12px]"
+                />
+              </div>
+            )}
             {fields.scope && options && (
               <>
                 <CustomSelect
@@ -216,6 +248,21 @@ export function FinanceFrame({
                 aria-label={statusFieldLabel}
               />
             )}
+            {arapFilters?.vendors && (
+              <CustomSelect
+                variant="filter"
+                label={tArap("filter.vendor")}
+                allValue=""
+                value={arapFilters.vendor ?? ""}
+                onChange={(v) => go({ vendor: v || null })}
+                fullWidth="belowLg"
+                options={[
+                  { value: "", label: tArap("filter.allVendors") },
+                  ...arapFilters.vendors.map((o) => ({ value: o.value, label: o.value === FIN_NONE ? tArap("filter.noVendor") : o.label })),
+                ]}
+                aria-label={tArap("filter.vendor")}
+              />
+            )}
             {bankMatch !== undefined && (
               <CustomSelect
                 variant="filter"
@@ -252,7 +299,7 @@ export function FinanceFrame({
             {dirty && (
               <button
                 type="button"
-                onClick={() => go({ client: null, brand: null, status: null, match: null, account: null, from: null, to: null })}
+                onClick={() => go({ client: null, brand: null, status: null, match: null, account: null, from: null, to: null, asof: null, vendor: null, q: null })}
                 className="justify-self-start whitespace-nowrap text-[12px] font-medium text-os-accent hover:underline"
               >
                 {t("xoaBoLoc")}
@@ -335,8 +382,8 @@ function PeriodMonthSelect({
   );
 }
 
-/** Tên trạng thái theo loại (song ngữ — dùng lại khoá dịch sẵn có của từng màn). */
-function useStatusLabel(): (kind: FinStatusKind, value: string) => string {
+/** Tên trạng thái theo loại (song ngữ — dùng lại khoá dịch sẵn có của từng màn). `sub` = mục con đang mở (Tab 6: AR "Thu" / AP "Trả"). */
+function useStatusLabel(sub: string | null): (kind: FinStatusKind, value: string) => string {
   const tTask = useTranslations("common.workStatusHrFin");
   const tRevenue = useTranslations("components.finance.revenueV4.status");
   const tContract = useTranslations("common.finContractStatus");
@@ -344,6 +391,7 @@ function useStatusLabel(): (kind: FinStatusKind, value: string) => string {
   const tRecon = useTranslations("components.finance.recon");
   const tBank = useTranslations("components.finance.bankV4.status");
   const tExpense = useTranslations("components.finance.expenseV4.status");
+  const tArap = useTranslations("components.finance.arapV4");
   return (kind, value) => {
     switch (kind) {
       case "task":
@@ -362,6 +410,9 @@ function useStatusLabel(): (kind: FinStatusKind, value: string) => string {
         return tRecon(`lineStatus.${value}`);
       case "bank":
         return tBank(value);
+      case "arap":
+        // OGS-405: 4 cảnh báo của Tab 6 — "Thu một phần" (AR) / "Trả một phần" (AP).
+        return tArap(sub === "ap" ? `alertAp.${value}` : `alertAr.${value}`);
     }
   };
 }

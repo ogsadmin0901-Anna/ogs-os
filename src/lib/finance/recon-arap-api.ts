@@ -42,7 +42,10 @@ export function reconciliationApiDto(f: { from: string; to: string; status: stri
 
 export interface AgingApi {
   total: number;
+  /** OGS-405: 5 khoảng — thêm NO_DUE_DATE ("Không có hạn"; trước đây gộp vào NOT_DUE). Tổng các khoảng = total. */
   buckets: { key: string; total: number; count: number }[];
+  /** OGS-405 (trường mới): "Sắp đến hạn" 0–7 ngày — phần nằm trong NOT_DUE, không cộng thêm vào total. */
+  due_soon: { total: number; count: number };
   items: {
     id: string;
     code: string;
@@ -53,6 +56,14 @@ export interface AgingApi {
     /** "red" | "orange" | null. */
     alert: string | null;
     outstanding: number;
+    /** OGS-405 (trường mới, có khi bên tính gửi kèm): còn 0–7 ngày tới hạn. */
+    due_soon?: boolean;
+    /** OGS-405: Client (AR) / Nhà cung cấp (AP). */
+    party?: string | null;
+    /** OGS-405: PIC — AR: người phụ trách Hợp đồng → PIC của Brand; AP: người tạo khoản chi. */
+    pic?: string | null;
+    /** OGS-405: AR — "TRADE" (Dịch vụ) | "OTHER" (Đặt cọc, Thu hộ, TN tài chính, TN khác); AP — null. */
+    ar_kind?: string | null;
   }[];
 }
 
@@ -60,6 +71,7 @@ export function agingApiDto(v: AgingView): AgingApi {
   return {
     total: v.total,
     buckets: v.buckets.map((b) => ({ key: b.key, total: b.total, count: b.count })),
+    due_soon: { total: v.dueSoon.total, count: v.dueSoon.count },
     items: v.rows.map((r) => ({
       id: r.id,
       code: r.code,
@@ -69,6 +81,7 @@ export function agingApiDto(v: AgingView): AgingApi {
       bucket: r.bucket,
       alert: r.tone,
       outstanding: r.outstanding,
+      ...(r.detail ? { due_soon: r.dueSoon, party: r.detail.party, pic: r.detail.pic, ar_kind: r.detail.arKind } : {}),
     })),
   };
 }

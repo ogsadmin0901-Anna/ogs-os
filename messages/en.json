@@ -2430,7 +2430,8 @@
               "NOT_DUE": "Not due",
               "OVERDUE_1_30": "1–30 days",
               "OVERDUE_31_60": "31–60 days",
-              "OVERDUE_60_PLUS": "Over 60 days"
+              "OVERDUE_60_PLUS": "Over 60 days",
+              "NO_DUE_DATE": "No due date"
             }
           },
           "duBao": {
@@ -4936,8 +4937,8 @@
         "soDong": "{count} rows",
         "themDongKhop": "Add match",
         "thamSo": "Reconciliation parameters: amount tolerance 1 ₫ · date tolerance 7 days. Legacy rows (old OS links) come from collection legs / expenses linked to bank transactions.",
-        "xoaDongCu": "This row comes from an old link — deleting it unlinks the bank transaction from the collection leg / expense (Collected / Paid change accordingly).",
-        "dongCuChiSuaGhiChu": "Row from an old link: only the note can be edited. Change the amount or document on the collection leg (invoice page) or the expense.",
+        "xoaDongCu": "This row follows a collection leg (receipt) or comes from an old link — deleting it unlinks the bank transaction from the collection leg / expense; a receipt created when the match was confirmed is deleted too (Collected / Paid change accordingly).",
+        "dongCuChiSuaGhiChu": "Row that follows a collection leg (receipt) or comes from an old link: only the note can be edited. Change the amount or document on the collection leg (invoice page) or the expense.",
         "daLuu": "Match saved",
         "docIdTuDo": "Enter document code",
         "bangBGoiY": "Enter the 4 statement figures per month (Opening of 2026-01 is the opening balance on 01/01/2026); the other columns are calculated from bank transactions.",
@@ -4969,7 +4970,8 @@
           "NOT_DUE": "Not yet due",
           "OVERDUE_1_30": "1–30 days overdue",
           "OVERDUE_31_60": "31–60 days overdue",
-          "OVERDUE_60_PLUS": "Over 60 days overdue"
+          "OVERDUE_60_PLUS": "Over 60 days overdue",
+          "NO_DUE_DATE": "No due date"
         },
         "cot": {
           "ma": "Code",
@@ -5110,6 +5112,35 @@
           "giaTri": "Value",
           "soChungTu": "Documents",
           "hopDong": "Contract"
+        },
+        "arap": {
+          "col": {
+            "partyAr": "Client",
+            "partyAp": "Supplier",
+            "party": "Client / Supplier",
+            "content": "Description",
+            "due": "Due date",
+            "daysOverdue": "Days overdue",
+            "outstanding": "Outstanding",
+            "pic": "PIC",
+            "alert": "Alert",
+            "code": "Document code"
+          },
+          "alertAr": {
+            "OVERDUE": "Overdue",
+            "DUE_SOON": "Due soon",
+            "PARTIAL": "Partly received",
+            "NO_DUE": "No due date"
+          },
+          "alertAp": {
+            "OVERDUE": "Overdue",
+            "DUE_SOON": "Due soon",
+            "PARTIAL": "Partly paid",
+            "NO_DUE": "No due date"
+          },
+          "arKind": "Receivable type",
+          "trade": "Trade",
+          "other": "Other"
         }
       },
       "invoiceImport": {
@@ -5746,6 +5777,109 @@
           "delete": "Delete",
           "confirmDelete": "Delete {code}? This can't be undone.",
           "deleted": "Deleted {code}"
+        }
+      },
+      "arapV4": {
+        "asOfToday": "Aging as of the report date {date} (today). Outstanding = total incl. VAT − receipts / payments allocated up to this date, not based on Status.",
+        "asOfPast": "Aging as of the report date {date}: only receipts / payments dated on or before {date} are deducted.",
+        "asOfFuture": "Report date {date} is in the future: outstanding uses current data, days overdue are counted up to {date}.",
+        "searchPlaceholder": "Search name, description, code, PIC…",
+        "emptyAr": "No outstanding receivables as of {date}",
+        "emptyAp": "No outstanding payables as of {date}",
+        "emptyHint": "Change the report date or the Client / Brand filter to see another period.",
+        "panelEmpty": "No outstanding items",
+        "noResults": "No matching rows",
+        "noResultsHint": "Try removing the Status, Supplier or search filter.",
+        "clearSearch": "Clear search",
+        "rows": "{shown}/{total} items · Outstanding {sum}",
+        "countItems": "{count, plural, one {# item} other {# items}}",
+        "arTotal": "Total receivables",
+        "arTotalHint": "Trade + other · {count, plural, one {# item} other {# items}} in the filtered scope",
+        "arTotalsAria": "Total receivables",
+        "arTradeTitle": "Trade receivables",
+        "arTradeHint": "Service invoices",
+        "arOtherTitle": "Other receivables",
+        "arOtherHint": "Deposits, collections on behalf (3388), financial income, other income",
+        "apTitle": "Supplier payables",
+        "kpiAria": "Aging — {title}",
+        "tableAria": "{title} table",
+        "openRow": "Open details of {code}",
+        "noDue": "No due date",
+        "overdueDays": "{days, plural, one {# day overdue} other {# days overdue}}",
+        "callout": "Aging is calculated at the report date; items without a due date are shown separately. Deposits / collections on behalf are not counted as service revenue. Receivable / payable totals here come from the same source as the Dashboard tab and the CEO Command Center.",
+        "kpi": {
+          "totalAr": "Total receivable",
+          "totalAp": "Total payable",
+          "totalHint": "{count, plural, one {# item} other {# items}} in the filtered scope",
+          "NOT_DUE": "Not yet due",
+          "OVERDUE_1_30": "1–30 days overdue",
+          "OVERDUE_31_60": "31–60 days overdue",
+          "OVERDUE_60_PLUS": "Over 60 days overdue",
+          "NO_DUE_DATE": "No due date",
+          "dueSoon": "Due soon (≤ 7 days)",
+          "dueSoonHint": "{count, plural, one {# item} other {# items}} · part of Not yet due"
+        },
+        "col": {
+          "partyAr": "Client",
+          "partyAp": "Supplier",
+          "party": "Client / Supplier",
+          "content": "Description",
+          "due": "Due date",
+          "daysOverdue": "Days overdue",
+          "outstanding": "Outstanding",
+          "pic": "PIC",
+          "alert": "Alert",
+          "code": "Document code"
+        },
+        "alertAr": {
+          "OVERDUE": "Overdue",
+          "DUE_SOON": "Due soon",
+          "PARTIAL": "Partly received",
+          "NO_DUE": "No due date"
+        },
+        "alertAp": {
+          "OVERDUE": "Overdue",
+          "DUE_SOON": "Due soon",
+          "PARTIAL": "Partly paid",
+          "NO_DUE": "No due date"
+        },
+        "filter": {
+          "asOf": "Report date",
+          "asOfPlaceholder": "dd/mm/yyyy",
+          "asOfClear": "Back to today",
+          "vendor": "Supplier",
+          "allVendors": "All suppliers",
+          "noVendor": "No supplier"
+        },
+        "drawer": {
+          "eyebrowAr": "Receivable · Invoice",
+          "eyebrowAp": "Payable · Expense",
+          "close": "Close",
+          "debt": "Balance as of {date}",
+          "debtNote": "Outstanding = total incl. VAT − installments deducted at the report date (not based on Status).",
+          "arKind": "Receivable type",
+          "bucket": "Aging bucket",
+          "gross": "Total incl. VAT",
+          "allocatedAr": "Received (deducted)",
+          "allocatedAp": "Paid (deducted)",
+          "legs": "Receipts",
+          "legsNote": "Only receipts to OGS linked to an incoming bank transaction are deducted; for a past date, receipts after the report date are not deducted. Confirming an invoice match in Bank & Reconciliation creates a receipt.",
+          "payments": "Payments",
+          "paymentsNote": "For a past date, payments after the report date are not deducted. Confirming an expense match in Bank & Reconciliation creates a payment.",
+          "noLegs": "No receipts yet",
+          "noPayments": "No payments yet",
+          "bank": "BNK",
+          "allocation": {
+            "counted": "Deducted",
+            "after": "After report date",
+            "unlinked": "Not linked to bank"
+          },
+          "docInvoice": "Source document · Invoice",
+          "docExpense": "Source document · Expense",
+          "docLoading": "Loading document…",
+          "docError": "Could not load the document. Try again.",
+          "openInvoice": "Open invoice page",
+          "openExpense": "Open expense"
         }
       }
     },
@@ -17402,7 +17536,9 @@
       "locks": "Period locks",
       "subcategories": "Sub-categories",
       "transactions": "Transactions",
-      "reconciliation": "Reconciliation"
+      "reconciliation": "Reconciliation",
+      "ar": "Receivables (AR)",
+      "ap": "Payables (AP)"
     },
     "finPaymentMethod": {
       "TRANSFER": "Bank transfer",

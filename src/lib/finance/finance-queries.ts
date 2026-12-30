@@ -10,8 +10,11 @@ import {
   contractFacts,
   invoiceFacts,
   legCountsAsReceived,
+  summarizeAging,
   withVat,
   type AgingView,
+  type ArApDetail,
+  type ArKind,
   type InvoiceFacts,
   type LineStatus,
 } from "@/lib/finance/finance-formulas";
@@ -34,7 +37,7 @@ import { canApproveFinExpense } from "@/lib/finance/finance-access";
 import { lastPaidDateOf } from "@/lib/finance/expense-payments";
 import { expenseStatusCode, outstandingOf, type ExpenseDrawerData } from "@/lib/finance/expense-tab-model";
 import { allocationLines, buildDrawerHistory, type DrawerAllocation, type InvoiceDrawerData } from "@/lib/finance/revenue-tab-model";
-import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, type RevenueType } from "@/lib/finance/finance-catalog";
+import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, countsAsRevenue, legReachesOgs, type RevenueType } from "@/lib/finance/finance-catalog";
 import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
 import { recentMonths } from "@/lib/finance/period-lock";
 import {
@@ -696,22 +699,39 @@ export async function loadBankMatchSuggestions(bankId: string): Promise<MatchSug
 // ---------- AR & AP Tracker — tuổi nợ (OGS-202) ----------
 
 export interface ArApView {
-  /** Ngày tính tuổi nợ (hôm nay, giờ VN) "YYYY-MM-DD". */
+  /** Ngày báo cáo (tuổi nợ tính tại ngày này) "YYYY-MM-DD" — mặc định hôm nay (giờ VN). */
   asOf: string;
-  /** Phải thu: hóa đơn còn nợ > 0, theo Hạn thanh toán của hóa đơn. */
+  /** Phải thu: hóa đơn còn nợ > 0, theo Hạn thanh toán của hóa đơn. OGS-405: gồm cả thương mại lẫn khác (Tổng quan / CEO dùng số này). */
   ar: AgingView;
+  /** OGS-405: Phải thu thương mại (hóa đơn loại Dịch vụ) — cùng các dòng của `ar`, tách bảng. */
+  arTrade: AgingView;
+  /** OGS-405: Phải thu khác (Đặt cọc, Thu hộ 3388, Thu nhập tài chính, Thu nhập khác). arTrade.total + arOther.total = ar.total. */
+  arOther: AgingView;
   /** Phải trả (OGS-403): khoản chi ĐÃ DUYỆT còn phải trả > 0 (gồm VAT − Σ đợt chi), theo Hạn thanh toán của khoản chi. */
   ap: AgingView;
 }
 
 /**
- * Tuổi nợ AR / AP tới hôm nay (giờ VN), lọc Client / Brand như các tab khác (finance-scope.ts). Còn nợ của hóa đơn = gồm VAT − Đã về OGS
- * (invoiceFacts — cùng số với tab Revenue & Invoice). Quyền: finance.recon.view (requireFinanceRecon) — kiểm TRƯỚC khi đọc.
+ * Tuổi nợ AR / AP tại ngày báo cáo (mặc định hôm nay, giờ VN), lọc Client / Brand như các tab khác (finance-scope.ts). Còn nợ của hóa đơn =
+ * gồm VAT − Đã về OGS (invoiceFacts — cùng số với tab Revenue & Invoice). Quyền: finance.recon.view (requireFinanceRecon) — kiểm TRƯỚC khi đọc.
+ * OGS-405: Tab 6 Phải thu & Phải trả truyền ô Ngày báo cáo (`asOf`).
  */
-export async function loadArApAging(scope: ScopeFilter): Promise<ArApView> {
+export async function loadArApAging(scope: ScopeFilter, asOf?: string): Promise<ArApView> {
   await requireFinanceRecon();
-  return buildArApAging(scope);
+  return buildArApAging(scope, asOf);
 }
+
+const arapProjectSelect = { name: true, brand: { select: { name: true, pic: { select: { name: true } } } } } satisfies Prisma.SpaceProjectSelect;
+
+/** "YYYY-MM-DD" có thật. */
+function isYmdText(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+/** Tên người phụ trách (người thật) — trống → null. */
+const nameOf = (u: { name: string | null } | null | undefined): string | null => u?.name?.trim() || null;
 
 /**
  * ĐÚNG phần tính của AR & AP Tracker, KHÔNG tự kiểm quyền — chỉ gọi sau khi nơi gọi đã kiểm quyền xem số tiền. OGS-340: tab Dòng tiền &
@@ -719,12 +739,17 @@ export async function loadArApAging(scope: ScopeFilter): Promise<ArApView> {
  * không viết luật thứ hai.
  * OGS-401: `asOf` ("YYYY-MM-DD", tuỳ chọn) — Tổng quan /finance xem kỳ cũ: công nợ dồn tới ngày cuối kỳ đó (hóa đơn có ngày hóa đơn ≤ asOf,
  * chỉ cộng chặng thu có ngày ≤ asOf; khoản chi đã duyệt có ngày ≤ asOf, đã trả = Σ đợt chi có Ngày chi ≤ asOf — payableExpenseWhere; quá hạn tính
- * theo asOf). Thiếu / từ hôm nay trở đi → tới hôm nay, ĐÚNG như tab Công nợ (cùng số ở kỳ hiện tại).
+ * theo asOf). Thiếu / hôm nay → tới hôm nay, ĐÚNG như tab Công nợ (cùng số ở kỳ hiện tại).
+ * OGS-405 (Tab 6): ngày báo cáo trong tương lai → vẫn tính theo công thức: dữ liệu như hôm nay (mọi hóa đơn / đợt đang có), số ngày quá hạn /
+ * khoảng / sắp đến hạn tính theo ngày đó. Mỗi dòng có thêm `detail` (Client / NCC, Nội dung, PIC, AR thương mại / khác, các đợt thu / chi)
+ * cho bảng 8 cột + drawer; Còn nợ KHÔNG dựa vào Status (chỉ nghĩa vụ gồm VAT − Σ đợt đã trừ).
  */
 export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise<ArApView> {
   const todayDate = vnDateOnly();
-  const past = asOf && asOf < ymd(todayDate)! ? asOf : null;
-  const today = past ? new Date(`${past}T00:00:00.000Z`) : todayDate;
+  const todayText = ymd(todayDate)!;
+  const reportDay = asOf && isYmdText(asOf) ? asOf : todayText;
+  const past = reportDay < todayText ? reportDay : null;
+  const today = reportDay === todayText ? todayDate : new Date(`${reportDay}T00:00:00.000Z`);
   const [invoices, expenses] = await Promise.all([
     db.finInvoice.findMany({
       where: andWhere<Prisma.FinInvoiceWhereInput>(invoiceScope(scope), past ? { issueDate: { lte: today } } : null),
@@ -732,7 +757,13 @@ export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise
         id: true,
         code: true,
         ...invoiceFactSelect,
-        contract: { select: { code: true, title: true } },
+        legs: { select: { ...legFactSelect, note: true, bankTransaction: { select: { direction: true, code: true } } }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] },
+        customerId: true,
+        installment: true,
+        servicePeriod: true,
+        revenueType: true,
+        contract: { select: { code: true, title: true, owner: { select: { name: true } }, project: { select: arapProjectSelect } } },
+        project: { select: arapProjectSelect },
         customer: { select: { code: true, name: true } },
       },
     }),
@@ -746,13 +777,35 @@ export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise
         amountExVat: true,
         vatRate: true,
         description: true,
+        vendorId: true,
         vendor: { select: { name: true } },
-        payments: { where: { deletedAt: null, ...(past ? { paidDate: { lte: today } } : {}) }, select: { amount: true } },
+        createdBy: { select: { name: true } },
+        // OGS-405: đọc mọi đợt chi (drawer hiện cả đợt sau ngày báo cáo); Đã trả chỉ cộng đợt có Ngày chi ≤ ngày báo cáo (kỳ cũ).
+        payments: { where: { deletedAt: null }, select: { amount: true, paidDate: true, note: true, bankTxn: { select: { code: true } } }, orderBy: [{ paidDate: "asc" }, { createdAt: "asc" }] },
       },
     }),
   ]);
-  const ar = buildAging(
-    invoices.map((i) => ({
+  const inReport = (d: Date) => !past || ymd(d)! <= past;
+  const arItems = invoices.map((i) => {
+    const facts = factsOfInvoice({ ...i, legs: i.legs.filter((l) => inReport(l.date)) }, today);
+    const project = i.project ?? i.contract?.project ?? null;
+    const counted = (l: (typeof i.legs)[number]) =>
+      inReport(l.date) && legCountsAsReceived({ route: l.route, amount: num(l.amount), bankDirection: l.bankTransaction?.direction ?? null });
+    const detail: ArApDetail = {
+      party: i.customer?.name ?? project?.brand?.name ?? null,
+      partyId: i.customerId,
+      content: [i.contract?.title ?? project?.name, i.installment, i.servicePeriod].filter(Boolean).join(" · ") || null,
+      // PIC: người phụ trách Hợp đồng → PIC của Brand (dự án của hóa đơn / của hợp đồng) → "—".
+      pic: nameOf(i.contract?.owner) ?? nameOf(project?.brand?.pic),
+      arKind: countsAsRevenue(i.revenueType) ? "TRADE" : "OTHER",
+      revenueType: i.revenueType,
+      gross: facts.gross,
+      allocated: facts.received,
+      allocations: i.legs
+        .filter((l) => legReachesOgs(l.route))
+        .map((l) => ({ date: ymd(l.date)!, amount: num(l.amount), bankCode: l.bankTransaction?.code ?? null, counted: counted(l), note: l.note })),
+    };
+    return {
       id: i.id,
       code: i.code,
       // OGS-203: hóa đơn có thể không gắn hợp đồng (chỉ có khách hàng) → nhãn theo khách hàng.
@@ -762,21 +815,43 @@ export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise
           ? [i.customer.code, i.customer.name].filter(Boolean).join(" · ")
           : null,
       dueDate: i.dueDate,
-      outstanding: factsOfInvoice(past ? { ...i, legs: i.legs.filter((l) => ymd(l.date)! <= past) } : i, today).outstanding,
-    })),
-    today,
-  );
+      outstanding: facts.outstanding,
+      detail,
+    };
+  });
+  const ar = buildAging(arItems, today);
   const ap = buildAging(
-    expenses.map((e) => ({
-      id: e.id,
-      code: e.code,
-      label: [e.vendor?.name, e.description.trim()].filter(Boolean).join(" · ") || null,
-      dueDate: e.dueDate,
-      outstanding: outstandingOf({ gross: withVat(num(e.amountExVat), num(e.vatRate)), paid: e.payments.reduce((sum, p) => sum + num(p.amount), 0) }),
-    })),
+    expenses.map((e) => {
+      const gross = withVat(num(e.amountExVat), num(e.vatRate));
+      const paid = e.payments.reduce((sum, p) => (inReport(p.paidDate) ? sum + num(p.amount) : sum), 0);
+      const detail: ArApDetail = {
+        party: e.vendor?.name ?? null,
+        partyId: e.vendorId,
+        content: e.description.trim() || null,
+        pic: nameOf(e.createdBy),
+        arKind: null,
+        revenueType: null,
+        gross,
+        allocated: paid,
+        allocations: e.payments.map((p) => ({ date: ymd(p.paidDate)!, amount: num(p.amount), bankCode: p.bankTxn?.code ?? null, counted: inReport(p.paidDate), note: p.note })),
+      };
+      return {
+        id: e.id,
+        code: e.code,
+        label: [e.vendor?.name, e.description.trim()].filter(Boolean).join(" · ") || null,
+        dueDate: e.dueDate,
+        outstanding: outstandingOf({ gross, paid }),
+        detail,
+      };
+    }),
     today,
   );
-  return { asOf: ymd(today)!, ar, ap };
+  // Cùng các dòng (cùng còn nợ / khoảng) của `ar`, chỉ tách theo loại hóa đơn.
+  const ofKind = (kind: ArKind): AgingView => {
+    const rows = ar.rows.filter((r) => r.detail?.arKind === kind);
+    return { ...summarizeAging(rows), rows };
+  };
+  return { asOf: reportDay, ar, arTrade: ofKind("TRADE"), arOther: ofKind("OTHER"), ap };
 }
 
 // ---------- Nhà cung cấp ----------

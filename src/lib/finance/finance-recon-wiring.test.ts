@@ -79,7 +79,7 @@ test("AC6: Hạn thanh toán của khoản chi không bắt buộc — trống v
   assert.match(read("src/actions/finance-expenses.ts"), /await requireFinanceManage\(\);[\s\S]*await assertPeriodsOpen\(tx, \[old\.date, data\.date\]\);/);
 });
 
-test("API: dòng khớp (bảng A sheet 06) đúng 6 trường theo thứ tự; tuổi nợ có 4 khoảng + màu cảnh báo", () => {
+test("API: dòng khớp (bảng A sheet 06) đúng 6 trường theo thứ tự; tuổi nợ có 5 khoảng (OGS-405: + Không có hạn) + màu cảnh báo", () => {
   const src = (over: Partial<MatchSource> & { id: string }): MatchSource => ({
     code: `MAT-${over.id}`,
     bankId: "b1",
@@ -107,7 +107,9 @@ test("API: dòng khớp (bảng A sheet 06) đúng 6 trường theo thứ tự; 
   const today = new Date("2027-03-10T00:00:00Z");
   const aging = buildAging([{ id: "e1", code: "EXP-2027-0001", label: null, dueDate: today, outstanding: 2_200_000 }], today);
   const arap = arapApiDto({ asOf: "2027-03-10", ar: aging, ap: buildAging([], today) });
-  assert.equal(arap.ar.buckets.length, 4);
+  assert.equal(arap.ar.buckets.length, 5);
+  // OGS-405: trường mới — Sắp đến hạn (0–7 ngày, nằm trong Chưa đến hạn); dòng không có thông tin thêm giữ đúng 8 trường cũ.
+  assert.deepEqual(arap.ar.due_soon, { total: 2_200_000, count: 1 });
   assert.deepEqual(arap.ar.items[0], {
     id: "e1",
     code: "EXP-2027-0001",

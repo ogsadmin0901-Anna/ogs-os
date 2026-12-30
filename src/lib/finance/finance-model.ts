@@ -79,7 +79,7 @@ export const FIN_MSG = {
   matchAmountPositive: "Amount matched phải lớn hơn 0",
   matchDocNotFound: "Không tìm thấy chứng từ {code} — Doc Type INV / EXP phải là hóa đơn / khoản chi có thật",
   matchBankNotFound: "Không tìm thấy giao dịch ngân hàng",
-  matchLegacyLocked: "Dòng chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
+  matchLegacyLocked: "Dòng đi theo chặng thu (đợt thu) hoặc chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
   // OGS-403 — duyệt khoản chi, đợt chi, budget theo Cost Center.
   expenseApproveForbidden: "Chỉ CEO được duyệt hoặc từ chối khoản chi",
   expenseNotPending: "Khoản chi không ở trạng thái Chờ duyệt",
