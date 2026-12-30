@@ -57,8 +57,8 @@ import { ProjectCreateStudio } from "@/components/create-studio/project-create-s
 //    + nút ⋯ Xoá khách hàng (điện thoại: nút ⋯ trên thẻ).
 // OGS-367: cờ createStudio.client bật (createStudio) → nút Tạo ở trạng thái trống mở drawer Create Studio (drawer nằm ở nút chính đầu màn —
 // clients-nav.tsx, gọi qua CLIENTS_MAIN_ACTION_EVENT) thay vì sang trang /customers/new. Tắt cờ → link trang cũ như trước.
-// OGS-368: canCreateProject (CEO / Finance + cờ createStudio.project) → nút "+ Tạo dự án" mở drawer Tạo dự án (ProjectCreateStudio, crumb
-// «Client Studio / Tạo dự án») — dự án khách cấp PRJ theo báo giá CEO đã duyệt + email khách đồng ý.
+// OGS-368: canCreateProject (CEO / Finance + cờ createStudio.project) → nút "+ Tạo dự án" ở hàng lọc mở drawer Tạo dự án (ProjectCreateStudio,
+// crumb «Client Studio / Tạo dự án») — dự án khách cấp PRJ theo báo giá CEO đã duyệt + email khách đồng ý.
 
 export function ClientsListTab({
   spaceId,
@@ -70,9 +70,9 @@ export function ClientsListTab({
   createStudio = false,
   canExport,
   canDelete = false,
+  canCreateProject = false,
   canDrag = false,
   finance = null,
-  canCreateProject = false,
 }: {
   spaceId: string;
   spaceKey: string;
@@ -87,12 +87,12 @@ export function ClientsListTab({
   canExport: boolean;
   /** OGS-322: CEO V6.3 — ô chọn + nút Xoá khách. */
   canDelete?: boolean;
+  /** OGS-368: nút Tạo dự án (CEO / Finance, cờ createStudio.project). */
+  canCreateProject?: boolean;
   /** Kéo thả / đổi trạng thái ở Kanban: CEO, Quản lý kinh doanh (can.dragKanban). */
   canDrag?: boolean;
   /** Tổng quan danh mục — chỉ CEO / Tài chính (máy chủ không gửi cho vai khác). */
   finance?: ClientFinance | null;
-  /** OGS-368: nút Tạo dự án (CEO / Finance, cờ createStudio.project). */
-  canCreateProject?: boolean;
 }) {
   const t = useTranslations("components.clients.list");
   const fmt = useFormat();
@@ -395,7 +395,8 @@ export function ClientsListTab({
             </button>
           )}
           {canCreateProject && (
-            <button type="button" className="mini" onClick={() => setProjectOpen(true)} aria-haspopup="dialog">
+            <button type="button" className="mini inline-flex items-center gap-1" onClick={() => setProjectOpen(true)} aria-haspopup="dialog">
+              <Plus size={13} aria-hidden />
               {t("taoDuAn")}
             </button>
           )}
