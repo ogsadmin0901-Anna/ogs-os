@@ -9,11 +9,13 @@ import { parseFinanceLocation } from "@/lib/finance/finance-catalog";
 import { buildExportSheets, type ExportTranslate } from "@/lib/finance/finance-export";
 import { exportFileName, parseExportPurpose } from "@/lib/finance/finance-export-model";
 import { exportWorkbook } from "@/lib/finance/finance-export-xlsx";
+import { csvFileName, sheetToCsv } from "@/lib/finance/revenue-tab-model";
 
 // Xuất Excel 6 mục đích của /finance (OGS-203): GET /api/finance/export?purpose=view|ledger|arap|bank|pnl|ceo&tab=&sub=&client=&brand=
 // &status=&from=&to=(&period=… của tab P&L). Nhận đúng tham số bộ lọc trên URL của trang (nút Xuất Excel gửi nguyên query).
 // Máy chủ tự kiểm finance.view MỖI lần (không chỉ ẩn nút): chưa đăng nhập → 401, không có quyền → 403, không có số nào trong phản hồi.
 // File .xlsx (exceljs — finance-export-xlsx.ts) tên OGS_FIN_<mục đích>_<từ>_<đến>.xlsx. Nội dung: src/lib/finance/finance-export.ts (+ finance-export-model.ts).
+// OGS-402: &format=csv → file .csv (UTF-8 có BOM) của sheet đầu — cùng loader, cùng bộ lọc, cùng kiểm quyền với file Excel (nút Xuất CSV).
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -47,6 +49,17 @@ export async function GET(req: NextRequest) {
     // Loader tự kiểm quyền lại (vd mục Phụ lục cần quyền xem phụ lục) → ActionError = không được xem phần đó.
     if (err instanceof ActionError) return plain("Forbidden", 403);
     throw err;
+  }
+
+  if (params.format === "csv") {
+    return new Response(sheets[0] ? sheetToCsv(sheets[0]) : "\uFEFF", {
+      headers: {
+        "cache-control": "no-store",
+        "content-disposition": `attachment; filename="${csvFileName(exportFileName(purpose, filters.from, filters.to))}"`,
+        "x-content-type-options": "nosniff",
+        "content-type": "text/csv; charset=utf-8",
+      },
+    });
   }
 
   const body = await exportWorkbook(sheets);

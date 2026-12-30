@@ -149,6 +149,8 @@ export interface InvoiceRow {
   projectId: string | null;
   projectCode: string | null;
   projectName: string | null;
+  /** OGS-402: Nhãn của dự án (cột Client/Brand tab Doanh thu & Hóa đơn V4) — không có thì null / bỏ trống. */
+  brandName?: string | null;
   installment: string | null;
   servicePeriod: string | null;
   /** OGS-203: Hình thức thu — null với hóa đơn cũ. */
