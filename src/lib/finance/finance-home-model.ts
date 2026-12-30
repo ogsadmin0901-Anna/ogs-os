@@ -84,10 +84,11 @@ export interface ReceivableFact {
   received: number;
 }
 
-/** Khoản chi chưa trả (DB đã lọc như thẻ Phải trả của Dashboard). */
+/** Khoản chi đã duyệt tới ngày xem (DB đã lọc như thẻ Phải trả của Dashboard) + Đã thanh toán tới ngày đó (OGS-403). */
 export interface PayableFact {
   amountExVat: number;
   vatRate: number;
+  paid?: number;
 }
 
 /**
@@ -96,7 +97,7 @@ export interface PayableFact {
  */
 export const receivableTotal: (rows: readonly ReceivableFact[]) => number = receivableOf;
 
-/** Phải trả = Σ tiền gồm VAT của khoản chi chưa trả. Cùng hàm với thẻ Phải trả của Dashboard (OGS-201). */
+/** Phải trả = Σ Còn phải trả (gồm VAT − đã thanh toán) của khoản chi đã duyệt. Cùng hàm với thẻ Phải trả của Dashboard (OGS-201, OGS-403). */
 export const payableTotal: (rows: readonly PayableFact[]) => number = payableOf;
 
 /** Tổng tiền giao dịch NH theo (tài khoản, chiều) — DB cộng sẵn. */

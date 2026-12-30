@@ -108,6 +108,12 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // Cột "Category" của file FO "03. OGS_FIN_Operations_Master" (Nhập Thu / Nhập Chi / Xuất Excel — OGS-203).
   { prefix: "components.finance.financeForms.", words: ["category"] },
   { prefix: "components.finance.financeTabs.", words: ["category"] },
+  // OGS-403: Tab 4 Chi phí & Thanh toán V4 — tên cột đúng nguyên văn spec Anna chốt 30/12 ("Project/Cost Center", "Category", "Status",
+  // "Cost Center"), cột "Account code" của file FO và tên sheet "04 Expense & Payment".
+  {
+    prefix: "components.finance.expenseV4.",
+    words: ["project", "cost", "center", "category", "status", "account", "code", "sheet", "expense", "payment"],
+  },
   { prefix: "components.finance.export.", words: ["category"] },
   { prefix: "serverErrors.finExp", words: ["category"] },
   // Cột bảng MAT (đối soát ngân hàng) của file FO: Doc Type, Amount matched, Line Status (OGS-202).

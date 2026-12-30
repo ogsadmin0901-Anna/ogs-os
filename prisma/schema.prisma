@@ -2545,6 +2545,12 @@ model User {
   finBankMonthStatementsEdited   FinBankMonthStatement[] @relation("FinBankMonthStatementEditor")
   finPeriodLocks                 FinPeriodLock[]         @relation("FinPeriodLockBy")
   finPeriodLockLogs              FinPeriodLockLog[]      @relation("FinPeriodLockLogActor")
+  // OGS-403: duyệt khoản chi, đợt chi, budget theo Cost Center.
+  finExpensesApproved            FinExpense[]            @relation("FinExpenseApprover")
+  finExpenseApprovalLogs         FinExpenseApprovalLog[] @relation("FinExpenseApprovalLogActor")
+  finExpensePaymentsCreated      FinExpensePayment[]     @relation("FinExpensePaymentCreator")
+  finExpensePaymentsDeleted      FinExpensePayment[]     @relation("FinExpensePaymentDeleter")
+  finCostCenterBudgetsCreated    FinCostCenterBudget[]   @relation("FinCostCenterBudgetCreator")
 
   // ── Commerce Operations — hồ sơ vận hành (OGS-80) ──
   commerceOpsPic            CommerceOpsRecord[]        @relation("CommerceOpsPic")
@@ -6579,6 +6585,8 @@ model FinCostCenter {
 
   contracts FinContract[]
   expenses  FinExpense[]
+  /// OGS-403: budget theo kỳ tháng.
+  budgets   FinCostCenterBudget[]
 
   @@index([createdById])
   @@map("fin_cost_center")
@@ -6767,7 +6775,7 @@ model FinExpense {
   description       String                 @default("") @db.Text
   amountExVat       Decimal                @default(0) @db.Decimal(18, 0)
   vatRate           Decimal                @default(10) @db.Decimal(5, 2)
-  /// Giao dịch NH chiều Ra (tùy chọn).
+  /// Giao dịch NH chiều Ra (liên kết cũ, trước OGS-403). Form không còn sửa ô này — thanh toán ghi bằng đợt chi (FinExpensePayment).
   bankTransactionId String?                @db.VarChar(30)
   bankTransaction   FinBankTransaction?    @relation(fields: [bankTransactionId], references: [id], onDelete: Restrict)
   docUrl            String?                @db.VarChar(1000)
@@ -6781,15 +6789,26 @@ model FinExpense {
   pitRate           Int                    @default(0) @map("pit_rate") @db.SmallInt
   pitAmount         Decimal                @default(0) @map("pit_amount") @db.Decimal(18, 0)
   /// OGS-202: Hạn thanh toán (Payment Due Date) — không bắt buộc. Tính tuổi nợ phải trả (AR & AP Tracker); trống = "Chưa đến hạn".
-  /// "Đã trả" = đã nối giao dịch NH chiều Ra (chưa có paid / paid_date). DB đang chạy: prisma/sql/2026-12-23-ogs202-expense-due-date-recon-perm.sql.
+  /// OGS-403: "Đã thanh toán" = Σ đợt chi chưa xoá (FinExpensePayment), không còn theo liên kết BNK. DB: prisma/sql/2026-12-23-ogs202-expense-due-date-recon-perm.sql.
   dueDate           DateTime?              @map("due_date") @db.Date
   clientRequestId   String?                @unique @map("client_request_id") @db.VarChar(64)
+  /// OGS-403: trạng thái duyệt — Manager (finance.manage) tạo → CHO_DUYET → CEO duyệt (DA_DUYET) / từ chối (TU_CHOI, bắt buộc lý do).
+  /// Mặc định DB = DA_DUYET để khoản chi cũ (có trước OGS-403) là Đã duyệt; action tạo mới luôn ghi CHO_DUYET. Chỉ DA_DUYET mới thêm đợt
+  /// chi / khớp NH được và mới tính vào Phải trả, KPI, Thực chi của budget.
+  approvalStatus    FinExpenseApprovalStatus @default(DA_DUYET) @map("approval_status")
+  approvedById      String?                  @map("approved_by_id") @db.VarChar(30)
+  approvedBy        User?                    @relation("FinExpenseApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  approvedAt        DateTime?                @map("approved_at") @db.Timestamptz()
+  rejectReason      String?                  @map("reject_reason") @db.VarChar(1000)
   createdById       String?                @db.VarChar(30)
   createdBy         User?                  @relation("FinExpenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt         DateTime               @default(now()) @db.Timestamptz()
   updatedAt         DateTime               @updatedAt @db.Timestamptz()
 
-  bankMatches FinBankMatch[]
+  bankMatches  FinBankMatch[]
+  /// OGS-403: đợt chi (Đã thanh toán = Σ đợt chưa xoá) + lịch sử duyệt.
+  payments     FinExpensePayment[]
+  approvalLogs FinExpenseApprovalLog[]
 
   @@index([date])
   @@index([vendorId])
@@ -6799,7 +6818,83 @@ model FinExpense {
   @@index([categoryId])
   @@index([subCategoryId])
   @@index([createdById])
+  @@index([approvalStatus])
+  @@index([approvedById])
   @@map("fin_expense")
+}
+
+/// OGS-403: trạng thái duyệt khoản chi.
+enum FinExpenseApprovalStatus {
+  CHO_DUYET
+  DA_DUYET
+  TU_CHOI
+}
+
+/// OGS-403: lịch sử duyệt khoản chi. action = TAO | GUI_DUYET | DUYET | TU_CHOI | SUA_TIEN | THEM_DOT_CHI | XOA_DOT_CHI (expense-tab-model.ts
+/// APPROVAL_ACTIONS). Chỉ thêm dòng, không sửa (xoá khoản chi → xoá theo).
+model FinExpenseApprovalLog {
+  id        String     @id @default(cuid(2)) @db.VarChar(30)
+  expenseId String     @map("expense_id") @db.VarChar(30)
+  expense   FinExpense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  action    String     @db.VarChar(20)
+  byUserId  String?    @map("by_user_id") @db.VarChar(30)
+  byUser    User?      @relation("FinExpenseApprovalLogActor", fields: [byUserId], references: [id], onDelete: SetNull)
+  at        DateTime   @default(now()) @db.Timestamptz()
+  note      String?    @db.VarChar(1000)
+
+  @@index([expenseId, at])
+  @@index([byUserId])
+  @@map("fin_expense_approval_log")
+}
+
+/// OGS-403: đợt chi (thanh toán nhiều đợt) của khoản chi — Finance nhập tay trong drawer, hoặc tạo khi thêm dòng khớp EXP ở Đối soát.
+/// amount > 0 (CHECK ở prisma/sql/2026-12-30-ogs403-expense-payments.sql). Một giao dịch NH chỉ gắn 1 đợt chi đang dùng (máy chủ kiểm, khoá
+/// dòng BNK). bankMatchId = dòng khớp sheet 06 đi theo đợt chi (xoá dòng khớp ở Đối soát → xoá mềm đợt chi; xoá đợt chi → xoá dòng khớp).
+/// Xoá = xoá mềm (deletedAt), có ghi lịch sử.
+model FinExpensePayment {
+  id          String              @id @default(cuid(2)) @db.VarChar(30)
+  expenseId   String              @map("expense_id") @db.VarChar(30)
+  expense     FinExpense          @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  amount      Decimal             @db.Decimal(18, 0)
+  paidDate    DateTime            @map("paid_date") @db.Date
+  note        String?             @db.VarChar(1000)
+  bankTxnId   String?             @map("bank_txn_id") @db.VarChar(30)
+  bankTxn     FinBankTransaction? @relation(fields: [bankTxnId], references: [id], onDelete: SetNull)
+  bankMatchId String?             @unique @map("bank_match_id") @db.VarChar(30)
+  bankMatch   FinBankMatch?       @relation(fields: [bankMatchId], references: [id], onDelete: SetNull)
+  createdById String?             @map("created_by_id") @db.VarChar(30)
+  createdBy   User?               @relation("FinExpensePaymentCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz()
+  deletedAt   DateTime?           @map("deleted_at") @db.Timestamptz()
+  deletedById String?             @map("deleted_by_id") @db.VarChar(30)
+  deletedBy   User?               @relation("FinExpensePaymentDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  @@index([expenseId])
+  @@index([bankTxnId])
+  @@index([paidDate])
+  @@index([createdById])
+  @@index([deletedById])
+  @@map("fin_expense_payment")
+}
+
+/// OGS-403: budget được duyệt theo Cost Center + kỳ tháng "YYYY-MM" — Finance nhập tay. Mỗi (Cost Center, kỳ) 1 dòng: nhập lại = cập nhật.
+/// amount ≥ 0, kỳ đúng dạng (CHECK ở prisma/sql/2026-12-30-ogs403-expense-payments.sql). Không dùng Ngân sách dự án (/budgets).
+model FinCostCenterBudget {
+  id           String        @id @default(cuid(2)) @db.VarChar(30)
+  costCenterId String        @map("cost_center_id") @db.VarChar(30)
+  costCenter   FinCostCenter @relation(fields: [costCenterId], references: [id], onDelete: Restrict)
+  period       String        @db.VarChar(7)
+  amount       Decimal       @db.Decimal(18, 0)
+  note         String?       @db.VarChar(1000)
+  createdById  String?       @map("created_by_id") @db.VarChar(30)
+  createdBy    User?         @relation("FinCostCenterBudgetCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@unique([costCenterId, period])
+  @@index([period])
+  @@index([createdById])
+  @@map("fin_cost_center_budget")
 }
 
 /// OGS-203: Category chi theo file FO (03. OGS_FIN_Operations_Master, tab 02 COA & Cost Centers, mục C) — cố định 4 dòng, nạp bằng
@@ -6882,6 +6977,8 @@ model FinBankTransaction {
   legs     FinInvoiceLeg[]
   expenses FinExpense[]
   matches  FinBankMatch[]
+  /// OGS-403: đợt chi gắn giao dịch này (chiều Ra).
+  expensePayments FinExpensePayment[]
 
   @@index([date])
   @@index([createdById])
@@ -6911,6 +7008,8 @@ model FinBankMatch {
   createdBy         User?              @relation("FinBankMatchCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz()
+  /// OGS-403: đợt chi đi theo dòng khớp này (dòng khớp EXP tạo ở Đối soát, hoặc đợt chi có BNK).
+  expensePayment    FinExpensePayment?
 
   @@index([bankTransactionId])
   @@index([invoiceId])
