@@ -1415,11 +1415,8 @@
         "capped": "Có rất nhiều việc — chỉ tính 5.000 việc đầu, số có thể chưa đủ.",
         "openDetail": "Mở chi tiết tại Công việc",
         "hero": {
-          "eyebrow": "Tổng quan CEO · Delivery Performance",
           "title": "Hiệu suất công việc",
-          "desc": "Tiến độ bàn giao theo PIC, chất lượng và tải công việc.",
-          "period": "Kỳ báo cáo",
-          "refresh": "Làm mới"
+          "desc": "Tiến độ bàn giao theo PIC, chất lượng và tải công việc."
         },
         "banner": {
           "eyebrow": "Delivery pulse",
@@ -1627,7 +1624,6 @@
       "clientsTab": {
         "phuDeTab": "Tiền gồm VAT · tổng doanh thu = Revenue Actual của tab Mục tiêu kinh doanh cùng kỳ · chỉ xem.",
         "dangTai": "Đang tải số liệu khách hàng…",
-        "kyLabel": "Kỳ {from} – {to}",
         "kyChuaToi": "Kỳ này chưa bắt đầu — các số đều bằng 0.",
         "chuaCoDuLieu": "Chưa có dữ liệu",
         "canQuyenTien": "Cần quyền xem số tiền",
@@ -1731,11 +1727,8 @@
           "chuaGanKhachLamTron": "Gồm khách ngoài CRM và chênh lệch làm tròn VAT, nên có thể lẻ hoặc âm vài đồng."
         },
         "hero": {
-          "eyebrow": "Tổng quan CEO · Client portfolio",
           "tieuDe": "Danh mục khách hàng",
-          "moTa": "Tăng trưởng khách hàng, chất lượng doanh thu và rủi ro tập trung.",
-          "kyBaoCao": "Kỳ báo cáo",
-          "lamMoi": "Làm mới"
+          "moTa": "Tăng trưởng khách hàng, chất lượng doanh thu và rủi ro tập trung."
         },
         "banner": {
           "eyebrow": "Portfolio health",
@@ -2080,11 +2073,8 @@
         },
         "tab2": {
           "hero": {
-            "eyebrow": "Tổng quan CEO · CEO Radar",
             "title": "CEO Radar",
-            "desc": "Mục tiêu, doanh thu và cấu trúc lợi nhuận.",
-            "period": "Kỳ báo cáo",
-            "refresh": "Làm mới"
+            "desc": "Mục tiêu, doanh thu và cấu trúc lợi nhuận."
           },
           "noData": "Chưa có dữ liệu",
           "readError": "Không đọc được số từ Tài chính.",
@@ -2179,19 +2169,14 @@
           "notLinked": "Số ở tab này chưa theo kỳ chung — dùng bộ lọc riêng của tab.",
           "dangDoi": "Đang đổi kỳ…"
         },
-        "approvals": {
-          "tieuDe": "Chờ CEO duyệt",
-          "badgeAria": "{count} mục đang chờ duyệt",
-          "phuDe": "Cùng danh sách với nút Chờ tôi duyệt",
-          "trong": "Không có mục nào đang chờ duyệt",
-          "chuaCo": "Chưa có",
-          "viec": "Việc",
-          "tu": "Từ",
-          "loai": "Loại"
-        },
         "soon": {
           "message": "Tab này đang được làm."
         }
+      },
+      "tabHero": {
+        "eyebrow": "Tổng quan CEO · {tab}",
+        "kyBaoCao": "Kỳ báo cáo",
+        "lamMoi": "Làm mới"
       },
       "plan": {
         "blocks": {
@@ -2342,11 +2327,8 @@
           "noteDeposit": "Cọc và Thu hộ là cột riêng (hoá đơn đặt cọc / thu hộ trong kỳ), không cộng vào Doanh thu ghi nhận hay Đã thu."
         },
         "hero": {
-          "eyebrow": "Tổng quan CEO · Mục tiêu kinh doanh",
           "title": "Mục tiêu kinh doanh & Kế hoạch",
-          "desc": "Thiết lập mục tiêu năm và mô phỏng P&L. Actual chỉ đọc từ Finance.",
-          "period": "Kỳ báo cáo",
-          "refresh": "Làm mới"
+          "desc": "Thiết lập mục tiêu năm và mô phỏng P&L. Actual chỉ đọc từ Finance."
         },
         "banner": {
           "eyebrow": "Annual plan · {year}",
@@ -2403,11 +2385,8 @@
         "loiKhoi": "Không tải được số liệu khối này. Tải lại trang để thử lại.",
         "loiNgan": "Lỗi tải",
         "hero": {
-          "eyebrow": "Tổng quan CEO · Dòng tiền & Công nợ",
           "tieuDe": "Dòng tiền & Công nợ",
-          "moTa": "Tiền vào, tiền ra, công nợ và các khoản cần quyết định.",
-          "kyBaoCao": "Kỳ báo cáo",
-          "lamMoi": "Làm mới"
+          "moTa": "Tiền vào, tiền ra, công nợ và các khoản cần quyết định."
         },
         "banner": {
           "eyebrow": "Cash control",
@@ -2526,11 +2505,8 @@
         "noData": "Chưa có dữ liệu",
         "noRoles": "Chưa gán vai trong Cài đặt Radar",
         "hero": {
-          "eyebrow": "Tổng quan CEO · People & Capacity",
           "title": "Nhân sự & Năng lực",
-          "desc": "Nhìn năng lực, tải công việc và chi phí nhân sự ở cấp quản trị.",
-          "period": "Kỳ báo cáo",
-          "refresh": "Làm mới"
+          "desc": "Nhìn năng lực, tải công việc và chi phí nhân sự ở cấp quản trị."
         },
         "banner": {
           "eyebrow": "People & Capacity",
@@ -2612,11 +2588,8 @@
         },
         "none": "Chưa có dữ liệu",
         "hero": {
-          "eyebrow": "Tổng quan CEO · AI Control Tower",
           "title": "Quản trị bằng AI",
-          "desc": "Giám sát Agent, chất lượng đầu ra, cảnh báo và việc cần phê duyệt.",
-          "period": "Kỳ báo cáo",
-          "refresh": "Làm mới"
+          "desc": "Giám sát Agent, chất lượng đầu ra, cảnh báo và việc cần phê duyệt."
         },
         "banner": {
           "eyebrow": "AI governance",

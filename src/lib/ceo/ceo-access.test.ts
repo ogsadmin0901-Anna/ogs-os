@@ -4,7 +4,7 @@
 // API dùng chung với trang khác (báo cáo OT) và /ceo/process-templates giữ quyền cũ. Số tiền vẫn cần thêm finance.view (OGS-190).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PERMISSIONS, PERMISSION_MODULES, DEFAULT_ROLE_GRANTS, EXPLICIT_ONLY_PERMISSIONS } from "@/lib/rbac/catalog";
 import { BUILTIN_MENU, CEO_RADAR_VIEWER_PERM, defaultLayout, resolveMenu } from "@/lib/menu/menu-layout";
@@ -111,33 +111,53 @@ test("OGS-190 AC6: số tiền của tab Dòng tiền & Công nợ / Danh mục 
   assert.match(src, /<CeoClientsTab session=\{session\} period=\{period\} today=\{today\} canViewMoney=\{finance\.canView\}/);
   // Kiểm quyền khung (403) đứng trước mọi lần nạp dữ liệu.
   const gate = src.indexOf("if (!(await canUseCeoRadar(session))) forbidden();");
-  for (const load of ["<CeoCashTab ", "loadCeoApprovals(", "<CeoClientsTab ", "financeViewerOf(", "<CeoPeopleTab "]) {
+  for (const load of ["<CeoCashTab ", "<CeoClientsTab ", "financeViewerOf(", "<CeoPeopleTab "]) {
     assert.ok(src.indexOf(load) > gate && gate > 0, `${load} phải sau cổng quyền`);
   }
 });
 
-test("OGS-337 AC5: hộp Chờ CEO duyệt dùng chung — nạp 1 lần ở trang, hiện ở khung đầu của mọi tab, badge = số mục trong hộp", () => {
+test("OGS-380: 7 tab cùng 1 phần đầu (CeoTabHero, ngay dưới thanh tab, ngoài Suspense); hộp Chờ CEO duyệt bỏ ở mọi tab", () => {
   const page = read("src/app/(dashboard)/ceo/page.tsx");
-  assert.match(page, /loadCeoApprovals\(session\)/);
-  // Mọi nhánh tab đều vẽ khung chung (CeoHeader có shell) — tab AI / Hiệu suất truyền shell vào component riêng.
+  const ai = read("src/components/ceo/ceo-ai-tab.tsx");
+  const tasks = read("src/components/ceo/ceo-tasks-tab.tsx");
+  // Mọi nhánh tab đều vẽ thanh tab chung (CeoHeader có shell) — tab AI / Hiệu suất truyền shell vào component riêng.
   const headers = page.match(/<CeoHeader [^>]*shell=\{shell\} \/>/g) ?? [];
-  // OGS-338: thêm nhánh tab Mục tiêu kinh doanh (5 khối A–E).
   assert.equal(headers.length, 6);
   assert.match(page, /<CeoAiTab session=\{session\} locale=\{locale\} shell=\{shell\} \/>/);
   assert.match(page, /<CeoTasksTab [^>]*shell=\{shell\} \/>/);
-  assert.match(read("src/components/ceo/ceo-ai-tab.tsx"), /<CeoHeader [^>]*shell=\{shell\} \/>/);
-  assert.match(read("src/components/ceo/ceo-tasks-tab.tsx"), /<CeoHeader [^>]*shell=\{shell\} \/>/);
+  // Phần đầu chung: 5 tab trong page.tsx (qua hero(...)) + Hiệu suất + AI trong component riêng — ngay sau thanh tab, trước Suspense.
+  for (const tab of ["goals", "radar", "people", "clients", "cash"]) {
+    const at = page.indexOf(`hero("${tab}"`);
+    assert.ok(at > 0, tab);
+    const header = page.lastIndexOf("<CeoHeader ", at);
+    assert.ok(header > 0 && !page.slice(header, at).includes("<Suspense"), `${tab}: phần đầu ngay sau thanh tab`);
+  }
+  assert.match(page, /<CeoTabHero tab=\{key\} locale=\{locale\} title=\{title\} desc=\{desc\} period=\{shell\.period\} today=\{today\} \/>/);
+  assert.match(tasks, /<CeoHeader [^>]*shell=\{shell\} \/>\s*<CeoTabHero tab="tasks" /);
+  assert.match(ai, /<CeoHeader [^>]*shell=\{shell\} \/>\s*<CeoTabHero tab="ai" /);
+  // Khung chung: thanh tab không còn chỗ đặt bộ chọn kỳ / hộp duyệt.
   const ui = read("src/components/ceo/ceo-ui.tsx");
-  assert.match(ui, /<CeoApprovalsBox data=\{shell\.approvals\}/);
-  // OGS-361: tab Dòng tiền & Công nợ theo mockup — khung đầu không vẽ kỳ / hộp duyệt (toolbar={false}); hộp Chờ CEO duyệt nằm ở phần dưới
-  // của tab (cùng dữ liệu trang đã nạp), người không có finance.view vẫn thấy hộp dưới câu báo.
-  assert.match(page, /toolbar=\{false\}/);
-  assert.match(read("src/components/ceo/ceo-cash-tab.tsx"), /<CeoApprovalsBox data=\{approvals\} defaultOpen=\{approvalsOpen\}/);
-  assert.match(page, /approvals=\{approvals\} approvalsOpen=\{shell\.approvalsOpen\}/);
-  assert.match(page, /data-ceo-cash-no-money[\s\S]*<CeoApprovalsBox data=\{approvals\}/);
-  const box = read("src/components/ceo/ceo-approvals-box.tsx");
-  assert.match(box, /const count = data\?\.count \?\? 0;/);
-  assert.match(box, /data\.items\.map/);
-  // Khối cũ trong tab Dòng tiền đã bỏ (không hiện 2 lần).
+  assert.doesNotMatch(ui, /CeoApprovalsBox|CeoPeriodBar|toolbar/);
+  // Phần đầu chung = khung tab Dòng tiền: dòng nhỏ «TỔNG QUAN CEO · <tên tab>», tiêu đề, dòng phụ | Kỳ báo cáo + Làm mới; tự xuống dòng.
+  const hero = read("src/components/ceo/ceo-tab-hero.tsx");
+  assert.match(hero, /flex flex-wrap items-end justify-between gap-4/);
+  assert.match(hero, /t\("eyebrow", \{ tab: bizMessages\(locale\)\.tabs\[tab\] \}\)/);
+  assert.match(hero, /<CeoPeriodBar value=\{period\} today=\{today\} linked label=\{t\("kyBaoCao"\)\} \/>\s*<CeoRefreshButton \/>/);
+  // Hộp Chờ CEO duyệt bỏ hẳn (Anna 29/12): không còn component, không nạp ở trang, không còn ở tab nào.
+  assert.equal(existsSync(join(process.cwd(), "src/components/ceo/ceo-approvals-box.tsx")), false);
+  for (const file of [
+    "src/app/(dashboard)/ceo/page.tsx",
+    "src/components/ceo/ceo-ui.tsx",
+    "src/components/ceo/ceo-ai-tab.tsx",
+    "src/components/ceo/ceo-cash-tab.tsx",
+    "src/components/ceo/ceo-tasks-tab.tsx",
+    "src/components/ceo/ceo-clients-view.tsx",
+    "src/components/ceo/people/ceo-people-tab.tsx",
+    "src/components/ceo/radar/radar-view.tsx",
+  ]) {
+    assert.doesNotMatch(read(file), /CeoApprovalsBox|ceo-approvals-box|approvalsOpen/, file);
+  }
+  assert.doesNotMatch(page, /loadCeoApprovals/);
+  // Khối cũ trong tab Dòng tiền đã bỏ từ trước (không hiện 2 lần).
   assert.doesNotMatch(read("src/components/ceo/ceo-ops-view.tsx"), /function Approvals|data\.approvals|approvals:/);
 });
