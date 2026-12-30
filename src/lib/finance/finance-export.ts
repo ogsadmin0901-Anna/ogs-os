@@ -21,7 +21,10 @@ import {
   loadExpenseRowsFor,
   loadFinTasks,
   loadInvoiceRowsFor,
+  loadLegacyAnnexRowsFor,
+  loadRevenueInvoiceRows,
 } from "@/lib/finance/finance-v63-queries";
+import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { SHEET03_NAME, sheet03ExportColumns, sheet03ExportRow, sheet03Record } from "@/lib/finance/invoice-sheet03-model";
 import { parsePnlFilters, parsePnlPeriod, pnlExportMatrix, rowLabel } from "@/lib/finance/pnl-model";
@@ -245,7 +248,8 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
     }
     case "revenue": {
       if (loc.sub === "contracts") {
-        const rows = await loadContractRowsFor(f);
+        // OGS-402: như sub-tab Hợp đồng — chỉ hợp đồng chính (phụ lục cũ nằm ở sub-tab Phụ lục).
+        const rows = (await loadContractRowsFor(f)).filter((r) => r.kind !== "ANNEX");
         return [
           {
             name: sheetName,
@@ -275,25 +279,39 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
         ];
       }
       if (loc.sub === "annexes") {
-        const view = await annexListFor(ctx.session, f.status);
+        const [view, legacy] = await Promise.all([annexListFor(ctx.session, f.status), loadLegacyAnnexRowsFor(f)]);
         const annexes = view.annexes.filter((a) => scopeValueMatches(f.client, a.client_id) && scopeValueMatches(f.brand, a.brand_id));
+        // OGS-402 (G2): như sub-tab Phụ lục — phụ lục V6.3 + phụ lục cũ (loại "Phụ lục" của bảng hợp đồng), cột Hợp đồng cuối.
         return [
           {
             name: sheetName,
-            columns: [col(t("col.soPhuLuc"), "text", 16), col(t("col.khachNhan"), "text", 36), col(t("col.baoGia"), "text", 12), col(t("col.trangThai"), "text", 18), col(t("col.prj"), "text", 14), col(t("col.capNhat"), "date")],
-            rows: annexes.map((a) => [
-              a.number,
-              `${a.client.name} · ${a.brand.name}`,
-              a.quote ? ta("baoGiaV", { version: a.quote.version }) : null,
-              ta(`status.${a.status}`),
-              a.project ? (a.project.code ?? a.project.name) : null,
-              a.updated_at.slice(0, 10),
-            ]),
+            columns: [
+              col(t("col.soPhuLuc"), "text", 16),
+              col(t("col.khachNhan"), "text", 36),
+              col(t("col.baoGia"), "text", 12),
+              col(t("col.trangThai"), "text", 18),
+              col(t("col.prj"), "text", 14),
+              col(t("col.capNhat"), "date"),
+              col(t("col.hopDong"), "text", 16),
+            ],
+            rows: [
+              ...annexes.map((a) => [
+                a.number,
+                `${a.client.name} · ${a.brand.name}`,
+                a.quote ? ta("baoGiaV", { version: a.quote.version }) : null,
+                ta(`status.${a.status}`),
+                a.project ? (a.project.code ?? a.project.name) : null,
+                a.updated_at.slice(0, 10),
+                null,
+              ]),
+              ...legacy.map((a) => [a.code, [a.clientName, a.brandName].filter(Boolean).join(" · ") || null, null, l.contractStatus(a.status), null, null, a.parentCode]),
+            ],
           },
         ];
       }
       // OGS-249: tên sheet = tên sheet 03 → tải lên lại (Nhập Excel) đọc đúng sheet.
-      return [invoiceSheet(ctx, SHEET03_NAME, await loadInvoiceRowsFor(f), false)];
+      // OGS-402: cùng loader với bảng + 4 thẻ KPI (kỳ theo ngày ghi nhận, Status sheet 03, Khớp NH ?match=) — vẫn đủ 27 cột FO.
+      return [invoiceSheet(ctx, SHEET03_NAME, await loadRevenueInvoiceRows(f, parseBankMatch(ctx.params.match)), false)];
     }
     case "expense": {
       if (loc.sub === "vendors") {

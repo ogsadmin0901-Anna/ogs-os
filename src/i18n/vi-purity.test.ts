@@ -80,6 +80,13 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.createStudio.task.seTaoNTask",
   "components.createStudio.task.daTaoN",
   "components.createStudio.task.daTaoNTiep",
+  // OGS-402: tên cột bảng Hóa đơn / Hợp đồng / Phụ lục + trường drawer đúng nguyên văn spec FIN Studio V4 + mockup Anna (30/12) —
+  // "Client/Brand", "Project", "Status", "Client", "Account code".
+  "components.finance.revenueV4.col.client",
+  "components.finance.revenueV4.col.project",
+  "components.finance.revenueV4.col.status",
+  "components.finance.revenueV4.contracts.client",
+  "components.finance.revenueV4.drawer.accountCode",
 ]);
 
 /**

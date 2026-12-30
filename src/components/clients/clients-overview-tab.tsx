@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 //  - Phần đầu (.c360hero): chữ cái đầu, CLIENT 360, tên, mã CUS · PIC, chip trạng thái, nút Sửa (CEO / Quản lý kinh doanh — form Sửa thông tin
 //    giữ nguyên); 4 ô số; dải 5 ô trạng thái khách (OGS-394 — client-status-strip.tsx: bấm ô để đổi theo luật, có hộp xác nhận; huy hiệu cạnh
 //    tên dùng cùng nhãn với ô đang sáng, khách Đã hủy hiện "Đã hủy").
-//  - Tài chính khách hàng: chỉ khi máy chủ gửi `finance` (CEO / Tài chính) — người khác không có số tiền nào trong dữ liệu trang.
+//  - Tài chính khách hàng: chỉ khi máy chủ gửi `finance` (OGS-398: vai thật CEO / Tài chính — canSeeClientFinance) — người khác không có số tiền nào trong dữ liệu trang.
 //  - Cột trái: Tiến độ công việc (bấm dòng trạng thái → tab Công việc lọc sẵn trạng thái đó), Việc cần chú ý (bấm → mở đúng bản ghi việc),
 //    Working link đang dùng (bấm → mở link). Cột phải: Nhãn hàng & dự án, Đầu mối, Thông tin & pháp lý.
 //  - Nút chính đầu màn "＋ Đầu mối" và nút "＋ Thêm" của khối Đầu mối cùng mở form Thêm đầu mối (máy chủ kiểm quyền lại).

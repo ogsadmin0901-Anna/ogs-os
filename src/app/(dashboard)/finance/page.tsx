@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { forbidden, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ScreenErrorRefresh } from "@/components/screen-state";
-import { BankTab, ContractsTab, ExpensesTab, InvoicesTab, LocksTab, VendorsTab } from "@/components/finance/finance-tabs";
+import { BankTab, ExpensesTab, LocksTab, VendorsTab } from "@/components/finance/finance-tabs";
+import { RevenueAnnexesTab, RevenueContractsTab, RevenueInvoicesTab } from "@/components/finance/revenue-v4-tabs";
 import { PnlTab } from "@/components/finance/pnl-tab";
-import { AnnexesTab } from "@/components/finance/annex-ui";
 import { FinanceFrame, FinanceUnderConstruction } from "@/components/finance/finance-frame";
 import { FinanceDashboard } from "@/components/finance/finance-dashboard";
 import { FinanceTasksTab } from "@/components/finance/finance-tasks-tab";
@@ -26,16 +26,18 @@ import {
   type FinanceLocation,
 } from "@/lib/finance/finance-catalog";
 import { currentMonthRange, filterFieldsOf, financeHref, parseFinanceFilters, scopeValueMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
+import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
 import { loadArApAging, loadFinanceOptions, loadPeriodRows, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
 import { SubCategoriesTab } from "@/components/finance/sub-categories-tab";
 import {
   loadBankRowsFor,
-  loadContractRowsFor,
+  loadContractListFor,
   loadDashboardView,
   loadExpenseRowsFor,
   loadFinTasks,
-  loadInvoiceRowsFor,
+  loadLegacyAnnexRowsFor,
+  loadRevenueInvoiceRows,
   loadScopeOptions,
 } from "@/lib/finance/finance-v63-queries";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
@@ -57,6 +59,8 @@ import { canSeeWorkingFiles, loadWorkingFiles } from "@/lib/working-files/workin
 // → 403; action Working File cũng tự chặn.
 // OGS-395: tab Giao dịch NH + Đối soát có thêm nút "Nhập từ Sheet" + "Xuất Excel (FO)" (file FO sheet 05 + 06) — chỉ quyền riêng
 // finance.bank.sheet (CEO, Finance; Admin qua bypass; Kế toán không thấy); action / route xuất kiểm lại.
+// OGS-402 (FIN Studio V4): tab Doanh thu & Hóa đơn — Hóa đơn: 4 thẻ KPI + bảng 12 cột + drawer, kỳ theo ngày ghi nhận, lọc phụ Khớp NH
+// (?match=), nút Xuất CSV; Hợp đồng: chỉ hợp đồng chính; Phụ lục: phụ lục V6.3 + phụ lục cũ (revenue-v4-tabs.tsx).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -109,6 +113,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       );
   }
   const newHref = (tab: "revenue" | "expense", sub: "invoices" | "expenses") => `${financeHref({ tab, sub }, filters, defaults)}&new=1`;
+  const revenueInvoices = loc.tab === "revenue" && loc.sub === "invoices";
   return (
     <FinanceFrame
       actions={{
@@ -119,7 +124,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
         // OGS-250: Nhập sao kê Excel (file theo cột sheet 05) — chỉ finance.manage, tab Giao dịch ngân hàng.
         importBank: viewer.canManage && loc.tab === "bank",
         bankSheet: canBankSheet,
+        // OGS-402: Xuất CSV (cùng bộ lọc + quyền với Xuất Excel) — tab Doanh thu & Hóa đơn > Hóa đơn.
+        exportCsv: revenueInvoices,
       }}
+      bankMatch={revenueInvoices ? parseBankMatch(params.match) : undefined}
       tabs={tabs}
       activeTab={loc.tab}
       subtabs={subtabs}
@@ -156,18 +164,29 @@ async function renderTab(
     }
     case "revenue": {
       if (loc.sub === "contracts") {
-        const [rows, opts] = await Promise.all([loadContractRowsFor(filters), options()]);
-        return <ContractsTab rows={rows} options={opts} canManage={canManage} inFrame />;
+        // OGS-402: chỉ hợp đồng chính (record Client Studio, cùng id) — phụ lục cũ ở sub-tab Phụ lục.
+        const [rows, opts] = await Promise.all([loadContractListFor(filters), options()]);
+        return <RevenueContractsTab rows={rows} options={opts} canManage={canManage} />;
       }
       if (loc.sub === "annexes") {
         // OGS-368: phụ lục mới sinh cùng Project (không còn Tạo phụ lục riêng). Phụ lục có sẵn Client + Brand.
-        const view = await annexListFor(session, filters.status);
+        // OGS-402 (G2): + phụ lục cũ (fin_contract loại Phụ lục), cột Hợp đồng theo liên kết DB.
+        const [view, legacy] = await Promise.all([annexListFor(session, filters.status), loadLegacyAnnexRowsFor(filters)]);
         const annexes = view.annexes.filter((a) => scopeValueMatches(filters.client, a.client_id) && scopeValueMatches(filters.brand, a.brand_id));
-        return <AnnexesTab annexes={annexes} inFrame />;
+        return <RevenueAnnexesTab annexes={annexes} legacy={legacy} />;
       }
-      const [rows, opts] = await Promise.all([loadInvoiceRowsFor(filters), options()]);
+      const [rows, opts] = await Promise.all([loadRevenueInvoiceRows(filters, parseBankMatch(params.match)), options()]);
       // ?new=1 (nút Nhập Thu) → form mở sẵn; key đổi theo ?new để bấm lại khi đang ở tab vẫn mở form.
-      return <InvoicesTab key={params.new ?? "list"} rows={rows} options={opts} canManage={canManage} openNew={params.new === "1"} inFrame />;
+      return (
+        <RevenueInvoicesTab
+          key={params.new ?? "list"}
+          rows={rows}
+          range={{ from: filters.from, to: filters.to }}
+          options={opts}
+          canManage={canManage}
+          openNew={params.new === "1"}
+        />
+      );
     }
     case "expense": {
       if (loc.sub === "vendors") return <VendorsTab rows={await loadVendorRows()} canManage={canManage} />;
