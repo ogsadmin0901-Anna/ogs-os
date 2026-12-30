@@ -9,6 +9,7 @@ import {
   Clock,
   House,
   FolderKanban,
+  Layers,
   LayoutDashboard,
   ClipboardList,
   ListChecks,
@@ -145,6 +146,8 @@ const NAV_ICON: Record<ShellNavKey, LucideIcon> = {
   "people-home": UserRound,
   tasks: ListChecks,
   attendance: Clock,
+  // OGS-384: space General (menu V6.3 + menu cũ dùng chung key).
+  general: Layers,
   clients: Users,
   people: UserCog,
   // OGS-226 v2 (menu Sales & Operation) — Vận hành thương mại dùng chung icon "commerce" của menu cũ.

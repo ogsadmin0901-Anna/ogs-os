@@ -55,8 +55,8 @@ test("OGS-356 màn chính: Nhân sự → 403 trước khi đọc gì; link cũ 
   assert.doesNotMatch(src, /pickInfoCustomer|rows\[0\]/);
   // Tab Công việc: chỉ việc thuộc khối việc của vai.
   assert.match(src, /areas: viewer\.workAreas,/);
-  // Nút chính theo tab + vai (máy chủ tính).
-  assert.match(src, /action=\{clientsMainAction\(tab, viewer, selected !== null\)\}/);
+  // Nút chính theo tab + vai (máy chủ tính). OGS-383: Tạo khách còn xét space Clients + quyền tạo khách ở đó (canAddClient).
+  assert.match(src, /action=\{clientsMainAction\(tab, \{ can: \{ \.\.\.viewer\.can, createClient: canAddClient \} \}, selected !== null\)\}/);
   // Cây việc chỉ đọc khách trong phạm vi vai (loadClientRows → rows) và lọc khối việc ngay trong truy vấn.
   const tree = read("src/lib/crm/clients-work-tree-server.ts");
   assert.match(tree, /const ids = customerIds\.filter\(\(id\) => inScope\.has\(id\)\)/);

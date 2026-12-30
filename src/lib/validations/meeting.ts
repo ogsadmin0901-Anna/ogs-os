@@ -29,6 +29,7 @@ export const MEETING_INPUT_MSG = {
   guests: "Danh sách khách mời không hợp lệ",
   rsvp: "Trả lời không hợp lệ",
   range: "Khoảng ngày không hợp lệ",
+  conflictChoice: "Lựa chọn không hợp lệ",
 } as const;
 
 const idSchema = z.string(MEETING_INPUT_MSG.id).min(1, MEETING_INPUT_MSG.id).max(40, MEETING_INPUT_MSG.id);
@@ -44,6 +45,9 @@ const httpLink = (max: number, maxMsg: string) =>
     .refine((v) => v === null || /^https?:\/\/\S+$/i.test(v), MEETING_MSG.linkInvalid);
 
 export const meetingIdSchema = idSchema;
+
+/** OGS-372: Chủ trì chọn bản khi Xung đột. */
+export const meetingConflictChoiceSchema = z.enum(["keepOs", "takeGoogle"], MEETING_INPUT_MSG.conflictChoice);
 
 export const meetingInputSchema = z
   .object({

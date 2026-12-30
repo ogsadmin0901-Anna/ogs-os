@@ -1,8 +1,8 @@
 "use client";
 
 // Các bước của "+ Tạo nhanh" → Khách / Deal / Task-gắn-khách (OGS-62). Mỗi loại mở lại ĐÚNG form của tab gốc:
-//  - Khách: CreateCustomerModal (OGS-57) — chọn space CRM nếu có nhiều; lưu xong mở hồ sơ khách vừa tạo. OGS-367: cờ createStudio.client bật
-//    (`studio`) → sau khi chọn space mở drawer Tạo khách hàng của Create Studio (ClientCreateStudio — cùng form với màn Khách hàng).
+//  - Khách: CreateCustomerModal (OGS-57) — luôn lưu vào space Clients (OGS-383, không hỏi space); lưu xong mở hồ sơ khách vừa tạo. OGS-367:
+//    cờ createStudio.client bật (`studio`) → mở thẳng drawer Tạo khách hàng của Create Studio (ClientCreateStudio — cùng form màn Khách hàng).
 //  - Deal: DealFormDialog (OGS-60) — đang ở hồ sơ khách thì điền sẵn khách, không thì chọn khách trước; lưu xong mở hồ sơ deal.
 //  - Task ở hồ sơ khách: OGS-171 — dùng chung hộp Tạo việc (quick-create-button.tsx), điền sẵn Clients + khách.
 // Không có ô nhập mã tay (mã CUS / DEAL do hệ thống cấp). Quyền: server kiểm lại ở từng action.
@@ -81,60 +81,27 @@ function StatusDialog({ title, state, onClose }: { title: string; state: { statu
   );
 }
 
-/** Chọn space CRM (khi người dùng ở nhiều space CRM và không đứng trong space nào trong số đó). */
-function SpacePickerDialog({ title, spaces, onPick, onClose }: { title: string; spaces: QuickCreateSpaceRef[]; onPick: (spaceId: string) => void; onClose: () => void }) {
-  const tr = useTranslations("components.quickCreate.quickCreateFlows");
-  const labelId = useId();
-  return (
-    <GoalModal
-      open
-      title={title}
-      subtitle={tr("chonSpaceCRMDeLuu")}
-      onClose={onClose}
-      footer={
-        <>
-          <div className="flex-1" />
-          <button type="button" className={BTN_SECONDARY} onClick={onClose}>
-            {tr("huy")}
-          </button>
-        </>
-      }
-    >
-      <ModalField label={tr("space")} labelId={labelId} required>
-        <CustomSelect
-          value=""
-          onChange={(v) => v && onPick(v)}
-          options={spaces.map((s) => ({ value: s.id, label: s.name }))}
-          placeholder={tr("chonSpace")}
-          aria-labelledby={labelId}
-          emptyText={tr("khongCoSpaceNaoKhop")}
-        />
-      </ModalField>
-    </GoalModal>
-  );
-}
-
 // ---------- Khách ----------
 
 export function QuickCreateCustomerFlow({
   spaces,
-  currentSpaceId,
   studio = false,
   onClose,
 }: {
+  /** OGS-383: chỉ space Clients (0 / 1 phần tử). */
   spaces: QuickCreateSpaceRef[];
-  currentSpaceId: string | null;
   /** OGS-367: cờ createStudio.client — mở drawer Create Studio thay form cũ. */
   studio?: boolean;
   onClose: () => void;
 }) {
   const tr = useTranslations("components.quickCreate.quickCreateFlows");
   const router = useRouter();
-  const [spaceId, setSpaceId] = useState<string | null>(() => preferredSpaceId(spaces, currentSpaceId));
+  // OGS-383: khách chỉ lưu vào space Clients — máy chủ chỉ gửi space Clients (0 / 1 phần tử), không còn hộp "Chọn không gian".
+  const spaceId = spaces[0]?.id ?? null;
   const form = useLoad(studio ? null : spaceId, () => getQuickCreateCustomerForm(spaceId ?? ""), tr("khongMoDuocFormThem"));
   const title = tr("themKhachHang");
 
-  if (!spaceId) return <SpacePickerDialog title={title} spaces={spaces} onPick={setSpaceId} onClose={onClose} />;
+  if (!spaceId) return <StatusDialog title={title} state={{ status: "error", message: tr("chuaCoKhongGianClients") }} onClose={onClose} />;
   if (studio) return <ClientCreateStudio spaceId={spaceId} open onClose={onClose} />;
   if (!form || form.status !== "ready") return <StatusDialog title={title} state={form ?? { status: "loading" }} onClose={onClose} />;
   return (

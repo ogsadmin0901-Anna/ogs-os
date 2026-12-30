@@ -6,6 +6,8 @@ import { connectResultPage, GOOGLE_NONCE_COOKIE, type GoogleConnectResult } from
 import { idTokenEmail } from "@/lib/google/id-token";
 import { exchangeCode } from "@/lib/google/oauth";
 import { scheduleReconcile } from "@/lib/google/os-push";
+import { recordCalendarGrant } from "@/lib/google/meeting-gsync-core";
+import { scheduleMeetingSync } from "@/lib/google/meeting-gsync";
 import { verifyState } from "@/lib/google/secrets";
 import { CALENDAR_HREF } from "@/lib/app-shell/app-nav-model";
 
@@ -51,8 +53,12 @@ export async function GET(req: NextRequest) {
     const email = idTokenEmail(tokens.idToken);
     if (!email) return fail("Không đọc được email tài khoản Google");
     await saveGoogleAccount(session.user.id, email, tokens);
+    // OGS-372: ghi quyền lịch "OGS Meeting" (calendar.app.created — thiếu thì nhắc kết nối lại, các tính năng cũ vẫn chạy).
+    await recordCalendarGrant(session.user.id, email, tokens.scope);
     // OGS-217: vừa kết nối → đẩy việc chưa xong có hạn từ hôm nay + ca Live sắp tới của chính người này (chạy nền, không trùng).
     scheduleReconcile(session.user.id, { force: true });
+    // OGS-372: tạo lịch "OGS Meeting", đẩy cuộc họp đang chờ, đọc lịch lần đầu.
+    scheduleMeetingSync(session.user.id, { force: true });
     return page({ ok: true, email }, origin, returnTo);
   } catch (err) {
     console.error("[google] kết nối Google thất bại", err);

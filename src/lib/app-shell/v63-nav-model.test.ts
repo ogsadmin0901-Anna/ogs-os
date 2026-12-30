@@ -368,3 +368,26 @@ test("OGS-381: space FIN → mục Báo cáo & Tài chính; space CRM trung tín
   assert.equal(activeV63NavKey("/spaces/clients/work-items/w1", "", spaces), "clients");
   assert.equal(isClientsPath("/spaces/clients/customers", spaces), true);
 });
+
+test("OGS-384: General ngay dưới Công việc / Chấm công ở mọi vai, chỉ hiện khi có link space GEN; không có ở thanh dưới", () => {
+  for (const role of V63_ROLES) {
+    const has = (p: PermissionKey) => hasPermission(grantsOf(role), p);
+    const keys = v63Menu(role, has, { general: "/spaces/gen" }).map((i) => i.key);
+    assert.equal(keys[keys.indexOf("attendance") + 1], "general", role);
+    assert.equal(v63Menu(role, has, { general: "/spaces/gen" }).find((i) => i.key === "general")?.href, "/spaces/gen", role);
+    assert.ok(!v63Menu(role, has).some((i) => i.key === "general"), role);
+    assert.ok(!(V63_ROLE_TABS[role] as readonly string[]).includes("general"), role);
+  }
+});
+
+test("OGS-384: trang của space General sáng mục General (Bảng, Danh sách, chi tiết việc); thanh dưới không sáng Dự án", () => {
+  const spaces = [{ id: "gen", name: "General", type: "SIMPLE", key: "GEN" }];
+  assert.equal(activeV63NavKey("/spaces/gen", "", spaces), "general");
+  assert.equal(activeV63NavKey("/spaces/gen/board", "", spaces), "general");
+  assert.equal(activeV63NavKey("/spaces/gen/work-items/w1", "", spaces), "general");
+  assert.equal(activeV63NavKey("/spaces/gen/settings", "", spaces), "data-hub");
+  // Space GEN chưa đổi sang loại Đơn giản → không phải General.
+  assert.equal(activeV63NavKey("/spaces/gen", "", [{ ...spaces[0], type: "SCRUM" }]), null);
+  const tabs = v63BottomTabs("ceo", () => true, { projects: "/projects", clients: "/crm" });
+  assert.equal(activeV63Tab(tabs, "/spaces/gen/board", "", spaces, false, false), "home");
+});

@@ -298,7 +298,7 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
         </div>
       )}
       {flow === "customer" && (
-        <QuickCreateCustomerFlow spaces={menu.customerSpaces} currentSpaceId={ctx.spaceId} studio={menu.customerStudio} onClose={close} />
+        <QuickCreateCustomerFlow spaces={menu.customerSpaces} studio={menu.customerStudio} onClose={close} />
       )}
       {flow === "deal" && <QuickCreateDealFlow spaces={menu.dealSpaces} currentSpaceId={ctx.spaceId} customer={menu.customer} onClose={close} />}
       {flow === "task" &&
