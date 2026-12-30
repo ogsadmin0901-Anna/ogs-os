@@ -85,8 +85,12 @@ test("id dạng <loại>:<id gốc> — tách lại được, sai dạng → nul
 test("AC2: CEO thấy báo giá / phụ lục / kế hoạch / ngân sách đang chờ CEO — không thấy bước của Manager", () => {
   assert.equal(quoteWaitsFor(CEO, { status: "PENDING_CEO", customer: IN_B }), true);
   assert.equal(quoteWaitsFor(CEO, { status: "PENDING_MANAGER", customer: IN_B }), false);
-  assert.equal(annexWaitsFor(CEO, { status: "SUBMITTED" }), true);
-  assert.equal(annexWaitsFor(CEO, { status: "DRAFT" }), false);
+  const draft = { finalFileUrl: "https://drive.example/pl", ceoApprovedAt: null };
+  assert.equal(annexWaitsFor(CEO, { status: "DRAFTING", ...draft }), true);
+  assert.equal(annexWaitsFor(CEO, { status: "SUBMITTED", ...draft }), true, "trạng thái cũ Chờ CEO duyệt = Đang soạn");
+  assert.equal(annexWaitsFor(CEO, { status: "DRAFTING", finalFileUrl: null, ceoApprovedAt: null }), false, "chưa có link bản nháp");
+  assert.equal(annexWaitsFor(CEO, { status: "DRAFTING", ...draft, ceoApprovedAt: "2026-12-20T00:00:00Z" }), false, "CEO đã duyệt");
+  assert.equal(annexWaitsFor(CEO, { status: "NOT_STARTED", ...draft }), false);
   assert.equal(budgetWaitsFor(CEO, { status: "SUBMITTED", customer: IN_B }), true);
   assert.equal(budgetWaitsFor(CEO, { status: "DRAFT", customer: IN_B }), false);
   assert.equal(budgetWaitsFor(CEO, { status: "APPROVED", customer: IN_B }), false);
@@ -99,7 +103,7 @@ test("AC3: Manager team A chỉ thấy mục của team A, không thấy phụ l
   assert.equal(quoteWaitsFor(MGR_A, { status: "PENDING_MANAGER", customer: { ownerId: "u-me", teamId: "team-b" } }), true, "khách mình phụ trách");
   assert.equal(quoteWaitsFor(MGR_A, { status: "PENDING_MANAGER", customer: { ownerId: null, teamId: null } }), false, "khách chưa gắn team");
   assert.equal(quoteWaitsFor(MGR_A, { status: "PENDING_CEO", customer: IN_A }), false);
-  assert.equal(annexWaitsFor(MGR_A, { status: "SUBMITTED" }), false);
+  assert.equal(annexWaitsFor(MGR_A, { status: "DRAFTING", finalFileUrl: "https://drive.example/pl", ceoApprovedAt: null }), false);
   assert.equal(budgetWaitsFor(MGR_A, { status: "DRAFT", customer: IN_A }), true, "chờ Duyệt để trình");
   assert.equal(budgetWaitsFor(MGR_A, { status: "DRAFT", customer: IN_B }), false);
   assert.equal(budgetWaitsFor(MGR_A, { status: "SUBMITTED", customer: IN_A }), false, "đã trình — chờ CEO");
@@ -233,7 +237,8 @@ test("Trả sửa: kế hoạch / ngân sách ở bước Duyệt để trình (
   assert.equal(canRequestChangesAt(MGR_A, "budget"), false);
   assert.equal(canRequestChangesAt(MGR_A, "quote"), true);
   assert.equal(canRequestChangesAt(MGR_A, "task"), true);
-  for (const kind of APPROVAL_KINDS) assert.equal(canRequestChangesAt(CEO, kind), true, kind);
+  for (const kind of APPROVAL_KINDS) assert.equal(canRequestChangesAt(CEO, kind), kind !== "annex", kind);
+  assert.equal(canRequestChangesAt(CEO, "annex"), false, "OGS-368: phụ lục không còn trả về Nháp — CEO chỉ Duyệt");
   assert.equal(canRequestChangesAt(MGR_A, "code"), true, "OGS-318: thẻ Duyệt mã có Trả sửa (góp ý cho Agent Dev, lý do bắt buộc)");
 });
 

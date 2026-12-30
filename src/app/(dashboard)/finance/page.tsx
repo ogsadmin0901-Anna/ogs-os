@@ -1,48 +1,69 @@
 import type { ReactNode } from "react";
-import { forbidden, unstable_rethrow } from "next/navigation";
+import { cookies } from "next/headers";
+import { forbidden, redirect, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ScreenErrorRefresh } from "@/components/screen-state";
-import { BankTab, ExpensesTab, LocksTab, VendorsTab } from "@/components/finance/finance-tabs";
+import { LocksTab, VendorsTab } from "@/components/finance/finance-tabs";
+import { ExpensesV4Tab } from "@/components/finance/expense-v4-tabs";
+import { BankReconTab, BankTransactionsTab } from "@/components/finance/bank-v4-tabs";
 import { RevenueAnnexesTab, RevenueContractsTab, RevenueInvoicesTab } from "@/components/finance/revenue-v4-tabs";
 import { PnlTab } from "@/components/finance/pnl-tab";
 import { FinanceFrame, FinanceUnderConstruction } from "@/components/finance/finance-frame";
 import { FinanceDashboard } from "@/components/finance/finance-dashboard";
-import { FinanceTasksTab } from "@/components/finance/finance-tasks-tab";
-import { ArApTab, ReconciliationTab } from "@/components/finance/recon-arap-tabs";
-import { WorkingFilesTab } from "@/components/working-files/working-files-tab";
+import { FinWorkTab } from "@/components/finance/fin-work-tab";
+import { ArApTab } from "@/components/finance/arap-v4-tabs";
+import { FinWorkingFilesTab } from "@/components/finance/fin-working-files-tab";
 import { canUseFinanceBankSheet, canViewFinanceRecon, financeViewerOf } from "@/lib/finance/finance-access";
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
 import { loadPeriodLogRows, loadPnlView } from "@/lib/finance/pnl-queries";
 import {
+  ARAP_ANCHOR,
   FINANCE_HIDDEN_TABS,
   FINANCE_PLACEHOLDER_TABS,
+  FINANCE_RECON_SUBTABS,
   FINANCE_RECON_TABS,
   FINANCE_TABS,
   FINANCE_WORKING_FILE_TABS,
+  needsReconPermission,
   parseFinanceLocation,
   subtabsOf,
   type FinanceLocation,
 } from "@/lib/finance/finance-catalog";
-import { currentMonthRange, filterFieldsOf, financeHref, parseFinanceFilters, scopeValueMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
+import {
+  currentMonthRange,
+  financeHref,
+  frameFieldsOf,
+  monthOfYmd,
+  parseFinanceFilters,
+  pickScopeValue,
+  scopeValueMatches,
+  type FinanceFilters,
+} from "@/lib/finance/finance-filter-model";
+import { cleanArApQuery, isArApAlert, parseAsOf, vendorOptionsOf } from "@/lib/finance/arap-tab-model";
+import { bankPeriodMonths, bankPeriodOf, isBankReconStatus, parseBankAccount } from "@/lib/finance/bank-tab-model";
 import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
+import { pnlPeriodKeyOf, type DashAlertTarget } from "@/lib/finance/finance-dashboard-model";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
 import { loadArApAging, loadFinanceOptions, loadPeriodRows, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
 import { SubCategoriesTab } from "@/components/finance/sub-categories-tab";
 import {
-  loadBankRowsFor,
+  loadBankTabView,
   loadContractListFor,
   loadDashboardView,
+  loadExpenseBudget,
   loadExpenseRowsFor,
-  loadFinTasks,
   loadLegacyAnnexRowsFor,
   loadRevenueInvoiceRows,
   loadScopeOptions,
 } from "@/lib/finance/finance-v63-queries";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { annexListFor } from "@/lib/annexes/annex-server";
-import { canSeeWorkingFiles, loadWorkingFiles } from "@/lib/working-files/working-file-server";
+import { canSeeWorkingFiles, loadFinWorkingFiles } from "@/lib/working-files/working-file-server";
+import { vnYmd } from "@/lib/calendar-time";
+import { FIN_WORK_PREFS_COOKIE, cleanFinWorkAnchor, parseFinWorkPrefs } from "@/lib/finance/fin-work-model";
+import { loadFinWork } from "@/lib/finance/fin-work-server";
 
 // /finance V6.3 (OGS-201, màn W09): 9 tab ĐÚNG thứ tự Dashboard · Tasks · Revenue & Invoice · Expense & Payment · Bank Transactions ·
 // Bank Reconciliation · AR & AP Tracker · P&L · Financial Model 2027 (?tab=, mục con ?sub=). Màn cũ (OGS-69 / 85 / 177) dùng lại làm tab /
@@ -59,8 +80,22 @@ import { canSeeWorkingFiles, loadWorkingFiles } from "@/lib/working-files/workin
 // → 403; action Working File cũng tự chặn.
 // OGS-395: tab Giao dịch NH + Đối soát có thêm nút "Nhập từ Sheet" + "Xuất Excel (FO)" (file FO sheet 05 + 06) — chỉ quyền riêng
 // finance.bank.sheet (CEO, Finance; Admin qua bypass; Kế toán không thấy); action / route xuất kiểm lại.
+// OGS-396 (FIN Studio V4): tab Công việc (?tab=tasks) + Working File (?tab=files) dựng lại theo bố cục Client Studio V3 — Công việc: FinWorkTab
+// (kỳ + 4 thẻ + Weekly progress + nhóm PIC, thanh lọc chung ẨN ở tab này — frameFieldsOf); Working File: FinWorkingFilesTab (6 cột, Type,
+// Sửa cột theo từng người, Xuất CSV). Trang Nhân sự /hr/files giữ WorkingFilesTab cũ.
 // OGS-402 (FIN Studio V4): tab Doanh thu & Hóa đơn — Hóa đơn: 4 thẻ KPI + bảng 12 cột + drawer, kỳ theo ngày ghi nhận, lọc phụ Khớp NH
 // (?match=), nút Xuất CSV; Hợp đồng: chỉ hợp đồng chính; Phụ lục: phụ lục V6.3 + phụ lục cũ (revenue-v4-tabs.tsx).
+// OGS-401 (FIN Studio V4): tab Tổng quan — 4 KPI, Thu / Chi thực tế, biểu đồ, P&L nhanh, Việc cần xử lý (finance-dashboard.tsx); ô Kỳ báo cáo
+// chọn tháng (ghi From–To).
+// OGS-403 (FIN Studio V4): tab Chi phí & Thanh toán — Khoản chi: 4 thẻ KPI + khối Budget theo Cost Center/kỳ + bảng 12 cột + drawer (37 cột FO,
+// đợt chi, lịch sử duyệt, Duyệt / Từ chối của CEO), lọc Status tự tính, nút Xuất CSV (expense-v4-tabs.tsx). Nhà cung cấp, Sub-category giữ
+// màn đang có (Sub-category không có thanh lọc chung).
+// OGS-404 (FIN Studio V4 Tab 5): Giao dịch NH + Đối soát gộp thành tab "Ngân hàng & Đối soát" (?tab=bank) 2 sub-tab Giao dịch | Đối soát
+// (bank-v4-tabs.tsx). Link cũ ?tab=reconciliation → chuyển hướng sang ?tab=bank&sub=reconciliation; ?tab=bank cũ mở sub-tab Giao dịch.
+// Sub-tab Đối soát cần finance.recon.view (thiếu → ẩn sub-tab, mở thẳng → 403). Ô Kỳ (1 tháng) + Tài khoản (?account=) + Trạng thái đối soát.
+// OGS-405 (FIN Studio V4 Tab 6): tab "Phải thu & Phải trả" (?tab=arap) 2 sub-tab AR | AP (arap-v4-tabs.tsx) — Ngày báo cáo (?asof=, mặc định
+// hôm nay) + Client / Brand + Trạng thái (4 cảnh báo) + NCC (?vendor=, chỉ AP) + ô tìm (?q=); số = buildArApAging (cùng Tổng quan + CEO).
+// Vẫn cần finance.recon.view (như tab Công nợ cũ). Xuất CSV / Excel "Bảng đang xem" theo đúng các ô lọc này.
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -71,19 +106,27 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   const session = await requireAuth();
   const viewer = await financeViewerOf(session.user.id);
   if (!viewer.canView) forbidden();
+  // OGS-404: link cũ tab Đối soát → sub-tab Đối soát của tab Ngân hàng & Đối soát (giữ các tham số khác).
+  if (params.tab === "reconciliation") {
+    const q = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => typeof e[1] === "string"));
+    q.set("tab", "bank");
+    q.set("sub", "reconciliation");
+    redirect(`/finance?${q.toString()}`);
+  }
 
   const now = new Date();
   const loc = parseFinanceLocation(params.tab, params.sub);
   const canRecon = await canViewFinanceRecon(session.user.id);
-  if (!canRecon && FINANCE_RECON_TABS.includes(loc.tab)) forbidden();
-  // OGS-395: 2 nút Nhập từ Sheet / Xuất Excel (FO) — quyền riêng finance.bank.sheet (CEO, Finance; Kế toán không), chỉ tab Giao dịch NH / Đối soát.
-  const canBankSheet = (loc.tab === "bank" || loc.tab === "reconciliation") && (await canUseFinanceBankSheet(session.user.id));
+  if (!canRecon && needsReconPermission(loc)) forbidden();
+  // OGS-395: 2 nút Nhập từ Sheet / Xuất Excel (FO) — quyền riêng finance.bank.sheet (CEO, Finance; Kế toán không), chỉ tab Ngân hàng & Đối soát (OGS-404).
+  const canBankSheet = loc.tab === "bank" && (await canUseFinanceBankSheet(session.user.id));
   const canFiles = await canSeeWorkingFiles(session);
   // OGS-302: Working File chỉ CEO / vai gộp Tài chính & Nhân sự — người khác không thấy tab, mở thẳng ?tab=files → 403.
   if (!canFiles && FINANCE_WORKING_FILE_TABS.includes(loc.tab)) forbidden();
   const filters = parseFinanceFilters(params, loc, now);
   const defaults = currentMonthRange(now);
-  const fields = filterFieldsOf(loc);
+  // OGS-396: tab Công việc ẩn thanh lọc chung (bộ lọc riêng trong tab).
+  const fields = frameFieldsOf(loc);
   const locale = await getFinLocale();
   const t = finMessages(locale);
   const [tTab, tSub] = await Promise.all([getTranslations("common.financeTab"), getTranslations("common.financeSub")]);
@@ -96,12 +139,39 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
     label: tTab(x.key),
     href: financeHref({ tab: x.key, sub: null }, filters, defaults),
   }));
-  const subtabs = subtabsOf(loc.tab).map((sub) => ({ key: sub, label: tSub(sub), href: financeHref({ tab: loc.tab, sub }, filters, defaults) }));
+  // OGS-405: Ngày báo cáo của tab Phải thu & Phải trả (giữ khi đổi sub-tab AR | AP). Khai báo TRƯỚC subtabs: map chạy ngay khi render.
+  const arapTab = loc.tab === "arap";
+  const today = vnYmd(now);
+  const asOf = parseAsOf(params.asof, today);
+  // OGS-404: sub-tab Đối soát ẩn với người thiếu finance.recon.view.
+  const subtabs = subtabsOf(loc.tab)
+    .filter((sub) => canRecon || !FINANCE_RECON_SUBTABS.includes(sub))
+    .map((sub) => ({
+      key: sub,
+      label: tSub(sub),
+      href: `${financeHref({ tab: loc.tab, sub }, filters, defaults)}${arapTab && asOf !== today ? `&asof=${asOf}` : ""}`,
+    }));
+  // OGS-404: Kỳ của tab Ngân hàng & Đối soát = tháng của ngày Từ; Tài khoản riêng của tab.
+  const bankTab = loc.tab === "bank";
+  const bankAccount = bankTab ? parseBankAccount(params.account) : null;
+  const bankPeriod = bankPeriodOf(filters.from);
 
   let body: ReactNode;
   let options: Awaited<ReturnType<typeof loadScopeOptions>> | null = null;
+  let bankAccounts: string[] = [];
+  let arapVendors: { value: string; label: string }[] = [];
   try {
-    [body, options] = await Promise.all([renderTab(loc, filters, viewer, params, locale, session, now), fields.scope ? loadScopeOptions() : null]);
+    [body, options] = await Promise.all([
+      renderTab(loc, filters, viewer, params, locale, session, now, canRecon, {
+        onBankAccounts: (accounts) => {
+          bankAccounts = accounts;
+        },
+        onArApVendors: (vendors) => {
+          arapVendors = vendors;
+        },
+      }),
+      fields.scope ? loadScopeOptions() : null,
+    ]);
   } catch (err) {
     unstable_rethrow(err);
     console.error("[finance] tải tab lỗi", err);
@@ -114,6 +184,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   }
   const newHref = (tab: "revenue" | "expense", sub: "invoices" | "expenses") => `${financeHref({ tab, sub }, filters, defaults)}&new=1`;
   const revenueInvoices = loc.tab === "revenue" && loc.sub === "invoices";
+  const expenseList = loc.tab === "expense" && loc.sub === "expenses";
   return (
     <FinanceFrame
       actions={{
@@ -121,13 +192,25 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
         newExpenseHref: viewer.canManage ? newHref("expense", "expenses") : null,
         // OGS-249: Nhập Excel hóa đơn — ai được Nhập Thu thì được nhập.
         importInvoices: viewer.canManage && loc.tab === "revenue" && loc.sub === "invoices",
-        // OGS-250: Nhập sao kê Excel (file theo cột sheet 05) — chỉ finance.manage, tab Giao dịch ngân hàng.
+        // OGS-250: Nhập sao kê Excel (file theo cột sheet 05) — chỉ finance.manage, tab Ngân hàng & Đối soát (cả 2 sub-tab — OGS-404).
         importBank: viewer.canManage && loc.tab === "bank",
         bankSheet: canBankSheet,
         // OGS-402: Xuất CSV (cùng bộ lọc + quyền với Xuất Excel) — tab Doanh thu & Hóa đơn > Hóa đơn.
-        exportCsv: revenueInvoices,
+        // OGS-403: + tab Chi phí & Thanh toán > Khoản chi (file 37 cột FO sheet 04). OGS-404: + tab Ngân hàng & Đối soát.
+        // OGS-405: + tab Phải thu & Phải trả (8 cột + cột FO, theo Ngày báo cáo / Trạng thái / NCC / ô tìm).
+        exportCsv: revenueInvoices || expenseList || bankTab || arapTab,
       }}
       bankMatch={revenueInvoices ? parseBankMatch(params.match) : undefined}
+      bankFilters={
+        bankTab
+          ? { period: bankPeriod, periods: bankPeriodMonths(monthOfYmd(defaults.from), bankPeriod), account: bankAccount, accounts: bankAccounts }
+          : undefined
+      }
+      arapFilters={
+        arapTab
+          ? { asOf, today, vendor: loc.sub === "ap" ? pickScopeValue(params.vendor) : null, vendors: loc.sub === "ap" ? arapVendors : null }
+          : undefined
+      }
       tabs={tabs}
       activeTab={loc.tab}
       subtabs={subtabs}
@@ -150,17 +233,42 @@ async function renderTab(
   locale: FinLocale,
   session: AuthSession,
   now: Date,
+  canRecon: boolean,
+  report: {
+    /** OGS-404: báo danh sách tài khoản (ô Tài khoản của khung) khi dựng tab Ngân hàng & Đối soát. */
+    onBankAccounts: (accounts: string[]) => void;
+    /** OGS-405: báo danh sách nhà cung cấp (ô NCC của khung) khi dựng sub-tab Phải trả. */
+    onArApVendors: (vendors: { value: string; label: string }[]) => void;
+  },
 ): Promise<ReactNode> {
+  const { onBankAccounts, onArApVendors } = report;
   const canManage = viewer.canManage;
   // Lựa chọn cho form (dự án, cost center, NCC, hợp đồng, BNK) chỉ nạp khi người xem được thêm / sửa.
   const options = () => (canManage ? loadFinanceOptions() : Promise.resolve(null));
   if (FINANCE_PLACEHOLDER_TABS.includes(loc.tab)) return <FinanceUnderConstruction />;
   switch (loc.tab) {
-    case "dashboard":
-      return <FinanceDashboard view={await loadDashboardView(filters)} locale={locale} />;
+    case "dashboard": {
+      // OGS-401: nút của "Việc cần xử lý" giữ bộ lọc chung; Xem AR / AP, Đối soát cần finance.recon.view → không có quyền: ẩn nút (null).
+      const view = await loadDashboardView(filters);
+      const defaults = currentMonthRange(now);
+      const href = (tab: FinanceLocation["tab"], sub: FinanceLocation["sub"]) => financeHref({ tab, sub }, filters, defaults);
+      const links: Record<DashAlertTarget, string | null> = {
+        // OGS-405: AR / AP là 2 sub-tab của tab Phải thu & Phải trả.
+        ar: canRecon ? `${href("arap", "ar")}#${ARAP_ANCHOR.ar}` : null,
+        ap: canRecon ? `${href("arap", "ap")}#${ARAP_ANCHOR.ap}` : null,
+        // OGS-404: sub-tab Đối soát của tab Ngân hàng & Đối soát.
+        recon: canRecon ? href("bank", "reconciliation") : null,
+        invoices: href("revenue", "invoices"),
+        expenses: href("expense", "expenses"),
+      };
+      const pnlHref = `${href("pnl", "report")}&period=${pnlPeriodKeyOf(view.range)}`;
+      return <FinanceDashboard view={view} locale={locale} links={links} pnlHref={pnlHref} />;
+    }
     case "tasks": {
-      const { rows, total } = await loadFinTasks(session, filters);
-      return <FinanceTasksTab rows={rows} total={total} />;
+      // OGS-396: kỳ đã lưu của người xem (cookie riêng tab) + ?date= (ngày mốc) — mặc định Tuần chứa hôm nay.
+      const prefs = parseFinWorkPrefs((await cookies()).get(FIN_WORK_PREFS_COOKIE)?.value);
+      const work = await loadFinWork(session, { view: prefs.view, anchor: cleanFinWorkAnchor(params.date, vnYmd(now)), now });
+      return <FinWorkTab initial={work} canEdit={session.user.role !== "SYSTEM"} />;
     }
     case "revenue": {
       if (loc.sub === "contracts") {
@@ -169,11 +277,11 @@ async function renderTab(
         return <RevenueContractsTab rows={rows} options={opts} canManage={canManage} />;
       }
       if (loc.sub === "annexes") {
-        // OGS-177: ?task=<id việc Soạn phụ lục> mở sẵn hộp Tạo phụ lục, tự điền theo việc. Phụ lục có sẵn Client + Brand.
+        // OGS-368: phụ lục mới sinh cùng Project (không còn Tạo phụ lục riêng). Phụ lục có sẵn Client + Brand.
         // OGS-402 (G2): + phụ lục cũ (fin_contract loại Phụ lục), cột Hợp đồng theo liên kết DB.
         const [view, legacy] = await Promise.all([annexListFor(session, filters.status), loadLegacyAnnexRowsFor(filters)]);
         const annexes = view.annexes.filter((a) => scopeValueMatches(filters.client, a.client_id) && scopeValueMatches(filters.brand, a.brand_id));
-        return <RevenueAnnexesTab annexes={annexes} legacy={legacy} canCreate={view.can.create} prefillTaskId={params.task ?? null} />;
+        return <RevenueAnnexesTab annexes={annexes} legacy={legacy} />;
       }
       const [rows, opts] = await Promise.all([loadRevenueInvoiceRows(filters, parseBankMatch(params.match)), options()]);
       // ?new=1 (nút Nhập Thu) → form mở sẵn; key đổi theo ?new để bấm lại khi đang ở tab vẫn mở form.
@@ -193,18 +301,35 @@ async function renderTab(
       // OGS-338: danh mục Sub-category + cột "Nhóm CEO" (chỉ finance.manage sửa, chỉ Category Payroll).
       if (loc.sub === "subcategories") return <SubCategoriesTab rows={await loadSubCategoryRows()} canManage={canManage} />;
       const editId = params.edit ?? null;
-      const [rows, opts] = await Promise.all([loadExpenseRowsFor(filters, editId), options()]);
-      return <ExpensesTab key={params.new ?? "list"} rows={rows} options={opts} canManage={canManage} editId={editId} openNew={params.new === "1"} inFrame />;
+      // OGS-403: bảng + 4 thẻ KPI cùng loader (kỳ theo ngày chi, Client / Brand, Status tự tính); khối Budget theo kỳ.
+      const [rows, budget, opts] = await Promise.all([loadExpenseRowsFor(filters, editId), loadExpenseBudget(filters), options()]);
+      return (
+        <ExpensesV4Tab key={params.new ?? "list"} rows={rows} budget={budget} options={opts} canManage={canManage} editId={editId} openNew={params.new === "1"} />
+      );
     }
-    case "bank":
-      return <BankTab rows={await loadBankRowsFor(filters)} canManage={canManage} inFrame />;
-    case "reconciliation": {
-      // OGS-250: bảng A + bảng B của sheet 06, không bộ lọc. Lựa chọn của form thêm dòng khớp chỉ nạp khi có finance.manage.
-      const view = await loadReconciliation({ withOptions: canManage });
-      return <ReconciliationTab view={view} canManage={canManage} />;
+    case "bank": {
+      // OGS-404: 1 tab, 2 sub-tab. Kỳ = tháng của ngày Từ; ?account= lọc giao dịch (KPI + đối chiếu số dư chỉ khi Tất cả); ?status= 4 trạng thái.
+      const account = parseBankAccount(params.account);
+      const status = isBankReconStatus(filters.status) ? filters.status : null;
+      if (loc.sub === "reconciliation") {
+        // OGS-250: bảng A + bảng B của sheet 06 (loader tự kiểm finance.recon.view). Lựa chọn của form thêm dòng khớp chỉ nạp khi có finance.manage.
+        const [view, recon] = await Promise.all([loadBankTabView(filters, account), loadReconciliation({ withOptions: canManage })]);
+        onBankAccounts(view.accounts);
+        return <BankReconTab view={view} recon={recon} status={status} accountSelected={!!account} canManage={canManage} />;
+      }
+      const view = await loadBankTabView(filters, account);
+      onBankAccounts(view.accounts);
+      return <BankTransactionsTab view={view} status={status} accountSelected={!!account} canManage={canManage} />;
     }
-    case "arap":
-      return <ArApTab view={await loadArApAging(filters)} canManage={canManage} />;
+    case "arap": {
+      // OGS-405: cùng hàm buildArApAging với Tổng quan + CEO (loader kiểm finance.recon.view); lọc Trạng thái / NCC / ô tìm ở arap-tab-model.ts.
+      const today = vnYmd(now);
+      const side = loc.sub === "ap" ? "ap" : "ar";
+      const view = await loadArApAging(filters, parseAsOf(params.asof, today));
+      if (side === "ap") onArApVendors(vendorOptionsOf(view.ap.rows));
+      const filter = { status: isArApAlert(filters.status) ? filters.status : null, vendor: side === "ap" ? pickScopeValue(params.vendor) : null, q: cleanArApQuery(params.q) };
+      return <ArApTab key={`${side}:${view.asOf}`} view={view} side={side} filter={filter} today={today} canManage={canManage} />;
+    }
     case "pnl": {
       if (loc.sub === "locks") {
         const [rows, logs] = await Promise.all([loadPeriodRows(), canManage ? loadPeriodLogRows() : Promise.resolve(null)]);
@@ -214,10 +339,10 @@ async function renderTab(
       return <PnlTab view={view} locale={locale} nowIso={now.toISOString()} inFrame />;
     }
     case "files": {
-      // OGS-302: loader tự kiểm quyền lại — không phải CEO / vai gộp → null, không đọc dòng nào.
-      const data = await loadWorkingFiles(session, "finance");
+      // OGS-302: loader tự kiểm quyền lại — không phải CEO / vai gộp → null, không đọc dòng nào. OGS-396: bản FIN Studio V4.
+      const data = await loadFinWorkingFiles(session);
       if (!data) forbidden();
-      return <WorkingFilesTab area="finance" data={data} />;
+      return <FinWorkingFilesTab data={data} />;
     }
     default:
       return <FinanceUnderConstruction />;

@@ -28,8 +28,8 @@ import { cn } from "@/lib/utils";
 //    trạng thái ("Tạm hoãn" / "Đã hủy") để phân biệt.
 //  - Kéo thả (máy tính, chỉ CEO / Quản lý kinh doanh — can.dragKanban; máy chủ kiểm lại): thả sang cột khác → lưu trạng thái lưu của cột
 //    (laneDropStatus — cột Tạm hoãn / Đã hủy = Tạm hoãn; thả lại cột đang chứa thẻ → không đổi); vùng "Hủy" (chỉ hiện khi đang kéo) → hộp
-//    nhập lý do bắt buộc, bỏ trống không lưu được, đóng hộp thì thẻ ở nguyên cột cũ; lưu xong thẻ nằm ở cột Tạm hoãn / Đã hủy. Lưu lỗi (thiếu
-//    pháp nhân / PIC / đầu mối khi sang Đang hoạt động…) → thẻ về cột cũ + báo đúng câu máy chủ trả (nơi gọi — clients-list-tab.tsx — giữ trạng thái tạm).
+//    nhập lý do bắt buộc, bỏ trống không lưu được, đóng hộp thì thẻ ở nguyên cột cũ; lưu xong thẻ nằm ở cột Tạm hoãn / Đã hủy. Lưu lỗi (máy chủ chặn
+//    theo luật OGS-394 — khách mới sang 3 cột đầu chỉ CEO, kèm bước cần làm…) → thẻ về cột cũ + báo đúng câu máy chủ trả (nơi gọi — clients-list-tab.tsx — giữ trạng thái tạm).
 //  - Điện thoại (≤ 600px): cột rộng 80vw vuốt ngang (CSS), không kéo thả; nút "Đổi trạng thái" trên thẻ → cùng luật, cùng hộp lý do hủy.
 //  - Staff / Tài chính: chỉ xem — không kéo được, không có nút.
 

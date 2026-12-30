@@ -22,6 +22,7 @@ import {
 import type { PaymentStatus } from "@/lib/finance/finance-formulas";
 import type { Sheet05Record, Sheet05Source } from "@/lib/finance/bank-sheet05-model";
 import { DOC_TYPES } from "@/lib/finance/bank-sheet06-model";
+import { REJECT_REASON_MAX, type ApprovalStatus, type ExpenseStatusCode } from "@/lib/finance/expense-tab-model";
 
 // Kiểu dữ liệu + câu báo + kiểm dữ liệu gửi lên các action Finance (OGS-69). THUẦN — server parse lại mọi thứ, không tin client.
 // Test: finance-model.test.ts.
@@ -46,6 +47,8 @@ export const FIN_MSG = {
   bankAmountBelowLinked: "Số tiền giao dịch nhỏ hơn tổng các chặng thu đã nối — gỡ bớt chặng trước",
   bankDirectionLinked: "Giao dịch đang được chặng thu / khoản chi nối tới — không đổi chiều được",
   overReceived: "Tổng các chặng về OGS đang vượt số tiền gồm VAT của hóa đơn (đã lưu)",
+  matchLegOverGross:
+    "Hóa đơn {code}: thêm đợt thu này thì tổng chặng về OGS vượt số tiền gồm VAT — kiểm lại số tiền khớp, hoặc nối chặng thu đã nhập với giao dịch ở trang hóa đơn",
   deleteContract: "Không xóa được: hợp đồng còn hóa đơn, phụ lục hoặc khoản chi gắn vào",
   deleteInvoice: "Không xóa được: hóa đơn còn chặng thu",
   deleteBank: "Không xóa được: giao dịch đã được chặng thu hoặc khoản chi nối tới",
@@ -78,7 +81,24 @@ export const FIN_MSG = {
   matchAmountPositive: "Amount matched phải lớn hơn 0",
   matchDocNotFound: "Không tìm thấy chứng từ {code} — Doc Type INV / EXP phải là hóa đơn / khoản chi có thật",
   matchBankNotFound: "Không tìm thấy giao dịch ngân hàng",
-  matchLegacyLocked: "Dòng chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
+  matchLegacyLocked: "Dòng đi theo chặng thu (đợt thu) hoặc chuyển từ liên kết cũ chỉ sửa được Ghi chú — đổi số tiền / chứng từ ở chặng thu hoặc khoản chi",
+  // OGS-403 — duyệt khoản chi, đợt chi, budget theo Cost Center.
+  expenseApproveForbidden: "Chỉ CEO được duyệt hoặc từ chối khoản chi",
+  expenseNotPending: "Khoản chi không ở trạng thái Chờ duyệt",
+  expenseNotRejected: "Chỉ gửi lại được khoản chi bị từ chối",
+  expenseRejectReasonRequired: "Từ chối phải nhập lý do",
+  expenseNotApproved: "Khoản chi chưa được duyệt — chưa thêm đợt chi hay khớp ngân hàng được",
+  expenseOverOutstanding: "Vượt số còn phải trả",
+  expenseBelowPaid: "Tổng phải trả không được nhỏ hơn số đã thanh toán",
+  expenseHasPayments: "Khoản chi đã có đợt chi — xoá đợt chi trước",
+  paymentAmountPositive: "Số tiền đợt chi phải lớn hơn 0",
+  paymentNotFound: "Không tìm thấy đợt chi",
+  paymentBankUsed: "Giao dịch ngân hàng này đã gắn cho một đợt chi khác",
+  paymentBankMatchedOld: "Giao dịch ngân hàng này đã có dòng khớp với khoản chi ở Đối soát — xoá dòng khớp cũ trước khi thêm đợt chi",
+  paymentDeleteNotApproved: "Khoản chi chưa được duyệt — chưa xoá được đợt chi",
+  sheetRowError: "Dòng khớp {code}: {message}",
+  bankHasPayments: "Giao dịch đang gắn đợt chi — xoá đợt chi trước",
+  matchPaymentLocked: "Dòng khớp này đi theo đợt chi — chỉ sửa được Ghi chú, đổi số tiền ở đợt chi của khoản chi",
 } as const;
 
 export interface FinanceViewer {
@@ -227,6 +247,27 @@ export interface ExpenseRow {
   inPnl: boolean;
   pitRate: number;
   pitAmount: number;
+  // ---- OGS-403 (Tab 4 V4) ----
+  vendorCode: string | null;
+  costCenterName: string | null;
+  /** Tên dự án của hợp đồng gắn khoản chi (cột Project/Cost Center). */
+  projectName: string | null;
+  approvalStatus: ApprovalStatus;
+  approvedByName: string | null;
+  /** ISO. */
+  approvedAt: string | null;
+  rejectReason: string | null;
+  createdByName: string | null;
+  /** Đã thanh toán = Σ đợt chi chưa xoá. */
+  paid: number;
+  /** Còn phải trả = Tổng phải trả − Đã thanh toán (không âm). */
+  outstanding: number;
+  /** Ngày đợt chi gần nhất. */
+  lastPaidDate: string | null;
+  /** BNK của các đợt chi chưa xoá (cột Bank match). */
+  paymentBanks: string[];
+  /** Status tự tính (expense-tab-model.ts expenseStatusCode) theo hôm nay giờ VN. */
+  status: ExpenseStatusCode;
 }
 
 /** OGS-250: 1 giao dịch NH = dữ liệu lưu (Sheet05Source) + 25 cột sheet 05 đã tính (bank-sheet05-model.ts). */
@@ -620,6 +661,41 @@ export const bankMatchSchema = z.object({
   note: text(4000, "Ghi chú"),
 });
 export type BankMatchInput = z.infer<typeof bankMatchSchema>;
+
+// ---------- OGS-403: đợt chi, duyệt, budget ----------
+
+/** Thêm 1 đợt chi (drawer khoản chi). BNK tùy chọn (chiều Ra, chưa gắn đợt chi khác — máy chủ kiểm). */
+export const expensePaymentSchema = z.strictObject({
+  expenseId: requiredId("Khoản chi"),
+  amount: z
+    .number({ error: "Số tiền đợt chi phải là số" })
+    .int("Số tiền đợt chi phải là số nguyên (đồng)")
+    .max(MAX_MONEY, "Số tiền đợt chi quá lớn")
+    .refine((v) => v > 0, FIN_MSG.paymentAmountPositive),
+  paidDate: requiredDay("Ngày chi"),
+  note: text(1000, "Ghi chú"),
+  bankTransactionId: optionalId,
+});
+export type ExpensePaymentInput = z.infer<typeof expensePaymentSchema>;
+
+/** CEO từ chối: bắt buộc lý do. */
+export const expenseRejectSchema = z.strictObject({
+  expenseId: requiredId("Khoản chi"),
+  reason: z
+    .string({ error: FIN_MSG.expenseRejectReasonRequired })
+    .transform((v) => v.trim())
+    .refine((v) => v.length > 0, FIN_MSG.expenseRejectReasonRequired)
+    .refine((v) => v.length <= REJECT_REASON_MAX, "Lý do quá dài"),
+});
+
+/** Nhập budget: Cost Center + kỳ tháng + số tiền ≥ 0 (nhập lại cùng Cost Center + kỳ = cập nhật). */
+export const costCenterBudgetSchema = z.strictObject({
+  costCenterId: requiredId("Cost Center"),
+  period: z.string().regex(/^(20\d{2}|2100)-(0[1-9]|1[0-2])$/, FIN_MSG.monthInvalid),
+  amount: money("Budget"),
+  note: text(1000, "Ghi chú"),
+});
+export type CostCenterBudgetInput = z.infer<typeof costCenterBudgetSchema>;
 
 /** OGS-250: 4 số "(sao kê)" của 1 tháng (bảng B sheet 06). Trống = chưa nhập. */
 export const bankMonthSchema = z.object({

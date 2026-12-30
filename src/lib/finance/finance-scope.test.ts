@@ -11,7 +11,7 @@ import {
   receivedLegWhere,
   recognitionDateWhere,
   taskDeadlineWhere,
-  unpaidExpenseWhere,
+  payableExpenseWhere,
   workItemScope,
 } from "./finance-scope";
 
@@ -158,10 +158,6 @@ test("Phải thu: chặng đã về OGS tới To = đích OGS + nối NH chiều
   });
 });
 
-test("Phải trả: khoản chi ≤ To chưa nối NH, hoặc nối NH không phải chiều Ra / trả sau To", () => {
-  const d = dbDay("2026-12-31");
-  assert.deepEqual(unpaidExpenseWhere("2026-12-31"), {
-    date: { lte: d },
-    OR: [{ bankTransactionId: null }, { bankTransaction: { is: { OR: [{ direction: { not: "OUT" } }, { date: { gt: d } }] } } }],
-  });
+test("OGS-403 Phải trả: khoản chi ĐÃ DUYỆT có ngày ≤ To (còn phải trả tính theo đợt chi ở expense-payments.ts)", () => {
+  assert.deepEqual(payableExpenseWhere("2026-12-31"), { date: { lte: dbDay("2026-12-31") }, approvalStatus: "DA_DUYET" });
 });

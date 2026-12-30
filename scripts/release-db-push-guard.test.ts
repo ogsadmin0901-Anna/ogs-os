@@ -92,3 +92,26 @@ test("bootstrap.sql chạy được cả khi db push dừng (DB còn schema cũ)
   const outside = boot.replace(block, "");
   assert.doesNotMatch(outside, /"process_template_step_immutable"[\s\S]{0,300}"cycle"/);
 });
+
+// OGS-408: lượt 199 → 204 đỏ vì OGS-368 bỏ `@default(DRAFT)` của annexes.status → Prisma sinh `ALTER COLUMN "status" DROP DEFAULT`
+// trong cùng lệnh ALTER TABLE thêm cột (trích đúng SQL Prisma sinh khi dựng DB theo schema lượt 198).
+const LUOT_199_ANNEXES = `ALTER TABLE "annexes" ADD COLUMN     "draft_pic_id" VARCHAR(30),
+ADD COLUMN     "follow_up_date" DATE,
+ADD COLUMN     "sent_date" DATE,
+ADD COLUMN     "signed_date" DATE,
+ALTER COLUMN "number" DROP NOT NULL`;
+
+test("lượt 199: ALTER TABLE annexes kèm DROP DEFAULT bị dừng; bỏ DROP DEFAULT (giữ mặc định) thì là chỉ thêm", () => {
+  const blocked = check(`${LUOT_199_ANNEXES},\nALTER COLUMN "status" DROP DEFAULT;\n`);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.out, /không chỉ thêm/);
+  const r = check(`${LUOT_199_ANNEXES};\n`);
+  assert.ok(r.ok, r.out);
+});
+
+test("schema.prisma giữ mặc định DRAFT của annexes.status như DB đang chạy — db push không sinh DROP DEFAULT", () => {
+  const schema = readFileSync(join(ROOT, "prisma/schema.prisma"), "utf8");
+  const annex = /^model Annex \{[\s\S]*?^\}/m.exec(schema)?.[0];
+  assert.ok(annex, "không tìm thấy model Annex");
+  assert.match(annex, /^\s*status\s+AnnexStatus\s+@default\(DRAFT\)\s*$/m);
+});

@@ -7,9 +7,8 @@ import { toast } from "sonner";
 import { updateCustomer } from "@/actions/crm";
 import type { Customer360 } from "@/actions/crm-customer-360";
 import { formatVnDate } from "@/components/sales/customer/customer-format";
-import { CreateCustomerProjectDialog } from "@/components/sales/customer/customer-project-dialog";
 import { Icon } from "@/components/sales/customer/customer-icons";
-import { Avatar, BTN_OUTLINE, CARD, CopyButton, FOCUS_RING, TagChips, splitTags } from "@/components/sales/customer/customer-ui";
+import { Avatar, CARD, CopyButton, FOCUS_RING, TagChips, splitTags } from "@/components/sales/customer/customer-ui";
 import { CUSTOMER_CARD_HEADER_ID } from "@/components/sales/customer/customer-tabs";
 import { CustomerActionsMenu } from "@/components/sales/customer/customer-actions-menu";
 import { UserCardTrigger } from "@/components/users/user-card/user-card-trigger";
@@ -19,7 +18,8 @@ import { StatusChip } from "@/components/crm/status-chip";
 import { useTranslations } from "next-intl";
 
 // Đầu thẻ khách hàng (kiểu Bitrix24): avatar lớn, tên sửa tại chỗ, công ty · PIC · khách từ · tags, chip liên hệ
-// (gọi / email / bản đồ + sao chép), thao tác: Tạo dự án (OGS-142 — nút tạo duy nhất của hồ sơ, tạo Dự án PRJ) · menu •••.
+// (gọi / email / bản đồ + sao chép), thao tác: menu •••. OGS-368: bỏ nút «Tạo dự án» cũ (OGS-142) — dự án khách tạo ở form Tạo dự án của
+// Create Studio (Client Studio → Danh sách), theo luật báo giá CEO đã duyệt + email khách đồng ý.
 
 export interface CustomerCardHeaderProps {
   spaceId: string;
@@ -36,7 +36,6 @@ export function CustomerCardHeader({ spaceId, data, members, status = null, stat
   const tlProfileStatus = useTranslations("common.profileStatusName");
   const statusKey = status ? profileStatusLabelKey(status) : null;
   const c = data.customer;
-  const [projectOpen, setProjectOpen] = useState(false);
   const tags = splitTags(c.tags);
 
   return (
@@ -105,25 +104,10 @@ export function CustomerCardHeader({ spaceId, data, members, status = null, stat
           </div>
 
           <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-            {data.customerPermissions.createProject && (
-              <button type="button" className={BTN_OUTLINE} onClick={() => setProjectOpen(true)}>
-                <Icon name="todo" size={14} className="text-indigo-600" /> {t("taoDuAn")}
-              </button>
-            )}
             <CustomerActionsMenu spaceId={spaceId} data={data} members={members} />
           </div>
         </div>
       </header>
-      {projectOpen && (
-        <CreateCustomerProjectDialog
-          spaceId={spaceId}
-          customerId={c.id}
-          customerName={c.name}
-          ownerId={c.owner?.id ?? null}
-          members={members}
-          onClose={() => setProjectOpen(false)}
-        />
-      )}
     </div>
   );
 }

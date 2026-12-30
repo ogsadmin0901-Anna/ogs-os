@@ -228,7 +228,8 @@ test("AC4: quyền gộp có finance.manage → Tải file ký + Cấp PRJ ở P
   const has = hasOf(SANG);
   const actor = annexActorOf({ userId: "u1", ceoScope: false, isBot: false, financeView: has("finance.view"), financeManage: has("finance.manage") });
   assert.ok(annexCan(actor, "view"));
-  assert.ok(annexCan(actor, "signed-file"));
+  // Tải file hai bên ký đi theo quyền "edit" (develop bỏ hành động "signed-file" riêng).
+  assert.ok(annexCan(actor, "edit"));
   assert.ok(annexCan(actor, "issue-project"));
   assert.equal(annexCan(actor, "ceo-approve"), false);
   // Quyền của cả Quản lý kinh doanh (clients.edit, client.create) lẫn Tài chính (finance.manage, prj.issue) có trong tập gộp.

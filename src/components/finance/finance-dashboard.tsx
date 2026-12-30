@@ -1,89 +1,280 @@
 "use client";
 
+import type { ReactNode } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { KpiCard, KpiGrid, SectionCard } from "@/components/os/os-ui";
+import { ScreenEmpty } from "@/components/screen-state";
 import { useFinFmt } from "@/components/finance/finance-ui";
+import { V4Table, type V4Column } from "@/components/finance/fin-v4-ui";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
-import { formatCell, periodLabel, PNL_STRONG_ROWS, rowLabel } from "@/lib/finance/pnl-model";
-import type { DashboardView } from "@/lib/finance/finance-dashboard-model";
+import { periodLabel, rowLabel } from "@/lib/finance/pnl-model";
+import {
+  DASH_ALERT_TONE,
+  QUICK_PNL_KEYS,
+  type DashAlert,
+  type DashAlertTarget,
+  type DashboardView,
+  type QuickPnlKey,
+} from "@/lib/finance/finance-dashboard-model";
 import { cn } from "@/lib/utils";
 
-// Tab Dashboard của /finance V6.3 (OGS-201, màn W09): 4 thẻ số + bảng P&L 3 tháng gần nhất (không biểu đồ). Cách tính:
-// finance-dashboard-model.ts. Tiền đủ chữ số, phân cách nghìn, canh phải (không viết tắt "tỷ" / "tr").
+// Tab Tổng quan của /finance — FIN Studio V4 (OGS-401). Cách tính: finance-dashboard-model.ts. Bố cục theo mockup V4: tiêu đề kỳ → 4 KPI
+// (Doanh thu ghi nhận · Số dư NH · Phải thu · Phải trả) → Thu / Chi thực tế / Dòng tiền ròng → biểu đồ thu – chi + P&L nhanh → Việc cần xử lý
+// → callout đối chiếu. Tiền đủ chữ số, căn phải (không viết tắt "tr" / "tỷ"); chưa có số → "Chưa có dữ liệu" / N/A, không hiện 0 giả.
+// Điện thoại: KPI 2 cột, bảng cuộn ngang với cột tên dính trái (V4Table). Đang tải: khung (finance-frame.tsx); lỗi: page.tsx (Thử lại).
 
-export function FinanceDashboard({ view, locale }: { view: DashboardView; locale: FinLocale }) {
+const TAG_CLASS = { red: "bg-red-50 text-red-700", amber: "bg-amber-50 text-amber-800" } as const;
+const NA = "N/A";
+
+function Card({ label, value, hint, dark, muted }: { label: string; value: string; hint?: ReactNode; dark?: boolean; muted?: boolean }) {
+  return (
+    <article className={cn("min-w-0 rounded-xl border px-3 py-2.5 sm:px-4 sm:py-3", dark ? "border-os-accent bg-os-accent text-white" : "border-os-line bg-os-surface")}>
+      <p className={cn("text-[11px] font-semibold sm:text-[12px]", dark ? "text-white/80" : "text-slate-500")}>{label}</p>
+      <p
+        className={cn(
+          "mt-1 break-words font-bold tabular-nums tracking-tight",
+          muted ? "text-[13px] font-semibold sm:text-[14px]" : "text-[17px] sm:text-[22px]",
+          dark ? "text-white" : muted ? "text-slate-500" : "text-os-ink",
+        )}
+      >
+        {value}
+      </p>
+      {hint && <div className={cn("mt-0.5 text-[11px] leading-snug sm:text-[12px]", dark ? "text-white/80" : "text-slate-500")}>{hint}</div>}
+    </article>
+  );
+}
+
+function Panel({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cn("min-w-0 rounded-xl border border-os-line bg-white p-3 sm:p-4", className)}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[14px] font-semibold text-os-ink sm:text-[15px]">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function FinanceDashboard({
+  view,
+  locale,
+  links,
+  pnlHref,
+}: {
+  view: DashboardView;
+  locale: FinLocale;
+  /** Link nút "Xử lý" theo nơi đến; null = người xem không có quyền mở nơi đó → ẩn nút. */
+  links: Record<DashAlertTarget, string | null>;
+  /** Tab P&L cùng kỳ, cùng bộ lọc. */
+  pnlHref: string;
+}) {
   const t = useTranslations("components.finance.dashboard");
   const f = useFinFmt();
   const pt = finMessages(locale);
-  const monthText = periodLabel(view.month, locale, pt);
-  const toText = f.ymd(view.to);
   const money = (n: number) => f.vnd(n);
+  const { range, bank } = view;
+  const monthText = (m: string) => periodLabel(m, locale, pt);
+  const periodText =
+    range.fromMonth === range.toMonth ? t("thang", { month: monthText(range.fromMonth) }) : t("nhieuThang", { from: monthText(range.fromMonth), to: monthText(range.toMonth) });
+  const pct = (r: number) => new Intl.NumberFormat(locale === "en" ? "en-US" : "vi-VN", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(r);
+  const scopedNote = view.scoped ? <span className="mt-0.5 block font-medium text-os-warning">{t("khongTheoBoLoc")}</span> : null;
+
+  const header = (
+    <div className="mb-3 flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="text-[17px] font-bold tracking-tight text-os-ink sm:text-[20px]">{t("tieuDe")}</h2>
+        <p className="text-[12px] text-slate-500 sm:text-[13px]">{view.scoped ? t("phamViLoc", { period: periodText }) : t("phamVi", { period: periodText })}</p>
+      </div>
+      {view.current && <span className="shrink-0 whitespace-nowrap rounded-full bg-os-accent-soft px-2.5 py-1 text-[12px] font-semibold text-os-accent-ink">{t("kyDangMo")}</span>}
+    </div>
+  );
+
+  if (view.empty) {
+    return (
+      <div className="min-w-0" data-fin-dashboard="empty">
+        {header}
+        <ScreenEmpty title={t("trongTieuDe")} hint={t("trongGoiY", { period: periodText })} />
+      </div>
+    );
+  }
+
+  const hasCash = bank.hasActivity;
+  const net = bank.moneyIn - bank.totalOut;
+  const max = Math.max(0, ...view.chart.flatMap((c) => [c.moneyIn, c.totalOut]));
+  const height = (v: number) => (max > 0 ? `${Math.max(v > 0 ? 2 : 0, Math.round((v / max) * 100))}%` : "0%");
+  const lastFlow = view.chart[view.chart.length - 1];
+
+  type PnlLine = { key: QuickPnlKey | "RATIO"; label: string; value: string };
+  const pnlRows: PnlLine[] = [
+    ...QUICK_PNL_KEYS.map((key) => ({
+      key,
+      label: rowLabel(key, pt),
+      value: view.pnl.empty || (key === "REVENUE" && view.revenue === null) ? t("chuaCoDuLieu") : money(view.pnl.values[key]),
+    })),
+    { key: "RATIO" as const, label: t("tyLe"), value: view.pnl.npatRatio === null ? NA : pct(view.pnl.npatRatio) },
+  ];
+  const pnlColumns: V4Column<PnlLine>[] = [
+    { key: "label", header: t("chiTieu"), cell: (r) => <span className={cn(r.key !== "RATIO" && "font-medium text-os-ink")}>{r.label}</span> },
+    { key: "value", header: t("thucTe"), num: true, cell: (r) => r.value },
+  ];
+
+  const alertColumns: V4Column<DashAlert>[] = [
+    { key: "issue", header: t("cotVanDe"), cell: (a) => t(`alert.${a.key}`, { count: a.count }) },
+    { key: "amount", header: t("cotSoTien"), num: true, cell: (a) => money(a.amount) },
+    {
+      key: "status",
+      header: t("cotTrangThai"),
+      cell: (a) => <span className={cn("inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold", TAG_CLASS[DASH_ALERT_TONE[a.key]])}>{t(`tag.${a.key}`)}</span>,
+    },
+    {
+      key: "action",
+      header: t("cotXuLy"),
+      cell: (a) => {
+        const href = links[a.target];
+        return href ? (
+          <Link href={href} className="inline-flex h-7 items-center rounded-md border border-os-line bg-white px-2.5 text-[12px] font-semibold text-slate-700 hover:bg-slate-50">
+            {t(`nut.${a.target}`)}
+          </Link>
+        ) : (
+          <span className="text-slate-400">—</span>
+        );
+      },
+    },
+  ];
+
   return (
-    <div className="min-w-0">
-      <p className="mb-3 text-[12px] text-os-muted">{t("tinhTheoNgay", { date: toText })}</p>
-      {view.empty && (
-        <p role="status" className="mb-3 rounded-md bg-amber-50 px-3 py-2 text-[12px] font-medium text-amber-800">
-          {t("chuaCoDuLieu")}
-        </p>
-      )}
-      <KpiGrid cols={4} className="mb-[var(--os-block-gap)]">
-        <KpiCard label={t("doanhThuThang")} chip={monthText} value={money(view.revenueMonth)} hint={t("doanhThuGoiY")} />
-        <KpiCard
-          label={t("soDuNganHang")}
-          value={money(view.bankBalance)}
+    <div className="min-w-0" data-fin-dashboard="view">
+      {header}
+
+      <div role="group" aria-label={t("nhomKpi")} className="mb-2 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+        <Card dark label={t("doanhThu")} value={view.revenue === null ? t("chuaCoDuLieu") : money(view.revenue)} muted={view.revenue === null} hint={t("doanhThuGoiY")} />
+        {bank.closing === null ? (
+          <Card
+            label={t("soDuNganHang")}
+            value={t("chuaCoDauKy")}
+            muted
+            hint={
+              <>
+                {t("chuaCoDauKyGoiY", { month: monthText(range.fromMonth) })}
+                {scopedNote}
+              </>
+            }
+          />
+        ) : (
+          <Card
+            label={t("soDuNganHang")}
+            value={money(bank.closing)}
+            hint={
+              <>
+                {t("soDuGoiY", { opening: money(bank.opening ?? 0), in: money(bank.moneyIn), out: money(bank.totalOut) })}
+                {scopedNote}
+              </>
+            }
+          />
+        )}
+        <Card
+          label={t("phaiThu")}
+          value={money(view.receivable.total)}
           hint={
             <>
-              {t("toiNgay", { date: toText })}
-              {view.scoped && <span className="mt-0.5 block font-medium text-os-warning">{t("khongTheoBoLoc")}</span>}
+              <span className={cn(view.receivable.overdue > 0 && "font-semibold text-os-danger")}>{t("quaHan", { value: money(view.receivable.overdue) })}</span>
+              <span className="block">{t("tinhToi", { date: f.ymd(view.asOf) })}</span>
             </>
           }
         />
-        <KpiCard label={t("phaiThu")} value={money(view.receivable)} hint={t("phaiThuGoiY", { date: toText })} />
-        <KpiCard label={t("phaiTra")} value={money(view.payable)} hint={t("phaiTraGoiY", { date: toText })} />
-      </KpiGrid>
-      <SectionCard title={t("pnlTieuDe")} subtitle={t("pnlGoiY")}>
-        <div className="overflow-x-auto rounded-lg border border-os-line scrollbar-thin">
-          <table className="w-full min-w-[560px] border-collapse text-[12px]">
-            <thead className="bg-os-input">
-              <tr>
-                <th scope="col" className="sticky left-0 z-10 w-[150px] bg-os-input px-3 py-2 text-left text-[11px] font-semibold text-slate-600 sm:w-[260px]">
-                  {pt.cols.line}
-                </th>
-                {view.pnl.months.map((m) => (
-                  <th key={m} scope="col" className="whitespace-nowrap px-3 py-2 text-right text-[11px] font-semibold text-slate-600">
-                    {periodLabel(m, locale, pt)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {view.pnl.rows.map((r) => {
-                const strong = PNL_STRONG_ROWS.has(r.key);
-                return (
-                  <tr key={r.key} className={cn("border-t border-os-line", strong && "bg-os-page")}>
-                    <th
-                      scope="row"
-                      className={cn(
-                        "sticky left-0 z-10 px-3 py-2 text-left align-top font-medium text-slate-800",
-                        strong ? "bg-os-page font-bold text-os-ink" : "bg-white",
-                      )}
-                    >
-                      {rowLabel(r.key, pt)}
-                      {r.key === "REVENUE" && <span className="block text-[10px] font-normal text-slate-500">{pt.revenueNote}</span>}
-                    </th>
-                    {r.cells.map((c, i) => (
-                      <td key={view.pnl.months[i]} className={cn("whitespace-nowrap px-3 py-2 text-right tabular-nums", strong ? "font-bold text-os-ink" : "text-slate-900")}>
-                        {formatCell(c, r.unit, locale, pt)}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <Card
+          label={t("phaiTra")}
+          value={money(view.payable.total)}
+          hint={
+            <>
+              <span className={cn(view.payable.overdue > 0 && "font-semibold text-os-danger")}>{t("quaHan", { value: money(view.payable.overdue) })}</span>
+              <span className="block">{t("tinhToi", { date: f.ymd(view.asOf) })}</span>
+            </>
+          }
+        />
+      </div>
+
+      <div role="group" aria-label={t("nhomDongTien")} className="mb-3 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
+        <Card label={t("thuThucTe")} value={hasCash ? money(bank.moneyIn) : t("chuaCoDuLieu")} muted={!hasCash} hint={t("thuGoiY")} />
+        <Card label={t("chiThucTe")} value={hasCash ? money(bank.totalOut) : t("chuaCoDuLieu")} muted={!hasCash} hint={t("chiGoiY")} />
+        <Card label={t("dongTienRong")} value={hasCash ? money(net) : t("chuaCoDuLieu")} muted={!hasCash} hint={t("dongTienGoiY")} />
+      </div>
+
+      <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.25fr_1fr]">
+        <Panel title={t("xuHuong")}>
+          <div role="img" aria-label={t("bieuDoAria", { count: view.chart.length })} className="flex h-[170px] items-end gap-4 border-b border-os-line px-2 pt-4">
+            {view.chart.map((c) => (
+              <div key={c.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                <div className="flex h-full w-3/4 items-end justify-center gap-1.5">
+                  <i className="block w-2/5 rounded-t-md bg-os-accent" style={{ height: height(c.moneyIn) }} title={`${t("tienVao")}: ${money(c.moneyIn)}`} />
+                  <i className="block w-2/5 rounded-t-md bg-lime-200" style={{ height: height(c.totalOut) }} title={`${t("tienRa")}: ${money(c.totalOut)}`} />
+                </div>
+                <span className="text-[11px] text-slate-500">{monthText(c.month)}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-4 text-[12px] text-slate-500">
+            <span className="inline-flex items-center gap-1.5">
+              <b className="inline-block size-2.5 rounded-sm bg-os-accent" aria-hidden />
+              {t("tienVao")}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <b className="inline-block size-2.5 rounded-sm bg-lime-200" aria-hidden />
+              {t("tienRa")}
+            </span>
+          </div>
+          {lastFlow && (
+            <ul className="mt-3 space-y-1 text-[12px] text-slate-600">
+              {view.chart.map((c) => (
+                <li key={c.month} className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                  <span>{t("thangVaoRa", { month: monthText(c.month), in: money(c.moneyIn), out: money(c.totalOut) })}</span>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", c.moneyIn - c.totalOut < 0 ? "bg-red-50 text-red-700" : "bg-os-accent-soft text-os-accent-ink")}>
+                    {c.moneyIn - c.totalOut > 0 ? "+" : ""}
+                    {money(c.moneyIn - c.totalOut)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title={t("pnlNhanh")}>
+          <div className="rounded-lg border border-os-line">
+            <V4Table columns={pnlColumns} rows={pnlRows} rowKey={(r) => r.key} ariaLabel={t("pnlNhanh")} minWidth="min-w-[320px]" />
+          </div>
+          <p className="mt-2 text-[12px] text-slate-500">
+            <Link href={pnlHref} className="font-semibold text-os-accent hover:underline">
+              {t("chiTietPnl")}
+            </Link>
+          </p>
+        </Panel>
+      </div>
+
+      <Panel title={t("viecCanXuLy")} className="mb-3">
+        {view.alerts.length === 0 ? (
+          <p className="py-4 text-center text-[13px] text-slate-500">{t("khongCoViec")}</p>
+        ) : (
+          <div className="rounded-lg border border-os-line">
+            <V4Table columns={alertColumns} rows={view.alerts} rowKey={(a) => a.key} ariaLabel={t("viecCanXuLy")} minWidth="min-w-[560px]" />
+          </div>
+        )}
+      </Panel>
+
+      {bank.closing !== null ? (
+        <div role="note" className="flex items-start gap-2.5 rounded-lg border border-lime-200 bg-lime-50 px-3.5 py-3 text-[13px] text-green-900">
+          <span aria-hidden>✓</span>
+          <p>
+            {t("doiChieu", { opening: money(bank.opening ?? 0), in: money(bank.moneyIn), out: money(bank.totalOut), closing: money(bank.closing) })}
+            {view.held > 0 && <> {t("tachCoc", { value: money(view.held) })}</>}
+          </p>
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">{pt.footNote}</p>
-      </SectionCard>
+      ) : (
+        <div role="note" className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-[13px] text-amber-900">
+          <span aria-hidden>!</span>
+          <p>{t("doiChieuThieu", { month: monthText(range.fromMonth) })}</p>
+        </div>
+      )}
     </div>
   );
 }

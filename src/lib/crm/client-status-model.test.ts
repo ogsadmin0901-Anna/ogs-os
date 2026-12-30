@@ -19,6 +19,16 @@ import {
   needsActiveRule,
   statusFromLegacyChoice,
   statusFromLegacyName,
+  CLIENT_STATUS_RULE_SINCE,
+  STATUS_RULE_MSG,
+  STATUS_STRIP_CELLS,
+  autoStatusTarget,
+  isLegacyClient,
+  isStatusCeo,
+  isStatusStripCell,
+  manualStatusProblem,
+  statusChangeSource,
+  stripCellOf,
 } from "@/lib/crm/client-status-model";
 import { DEFAULT_PROFILE_STATUSES } from "@/lib/crm/customer-catalog-model";
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
@@ -34,10 +44,10 @@ test("6 trạng thái cố định (OGS-356 thêm Đang đàm phán HĐ giữa �
   assert.equal(isClientStatus(null), false);
 });
 
-test("ánh xạ 7 trạng thái hồ sơ cũ → 5 trạng thái (Anna chốt 19/12)", () => {
+test("ánh xạ 7 trạng thái hồ sơ cũ → 5 trạng thái (Anna chốt 19/12; OGS-394: Dealing contract → Đang đàm phán HĐ)", () => {
   const expected: Record<string, string> = {
     Pitching: "PITCHING",
-    "Dealing contract": "PITCHING",
+    "Dealing contract": "NEGOTIATING",
     "Sign off": "ACTIVE",
     Active: "ACTIVE",
     "Inactive/ Closed": "INACTIVE",
@@ -56,15 +66,17 @@ test("ánh xạ 7 trạng thái hồ sơ cũ → 5 trạng thái (Anna chốt 19
 });
 
 test("chiều ngược: trạng thái mới → mục cũ hiển thị ở màn cũ", () => {
-  // OGS-356: Đang đàm phán HĐ hiện ở màn cũ là "Dealing contract", nhưng "Dealing contract" cũ vẫn tính Đang chào dịch vụ (không chuyển khách cũ).
-  for (const s of CLIENT_STATUSES) assert.equal(statusFromLegacyName(STATUS_TO_LEGACY_NAME[s]), s === "NEGOTIATING" ? "PITCHING" : s, s);
+  // OGS-394: 2 chiều khớp nhau — Đang đàm phán HĐ ↔ "Dealing contract".
+  for (const s of CLIENT_STATUSES) assert.equal(statusFromLegacyName(STATUS_TO_LEGACY_NAME[s]), s, s);
   const catalog = DEFAULT_PROFILE_STATUSES.map((name, i) => ({ id: `s${i}`, name, active: true }));
   const idOf = (name: string) => catalog.find((c) => c.name === name)!.id;
   assert.equal(legacyStatusIdFor("PAUSED", null, catalog), idOf("Pending"));
   assert.equal(legacyStatusIdFor("INACTIVE", null, catalog), idOf("Inactive/ Closed"));
   assert.equal(legacyStatusIdFor("CANCELLED", { id: idOf("Active"), name: "Active" }, catalog), idOf("Cancel"));
-  // Mục hiện tại đã khớp trạng thái mới → giữ (Dealing contract vẫn là PITCHING, Sign off vẫn là ACTIVE).
-  assert.equal(legacyStatusIdFor("PITCHING", { id: idOf("Dealing contract"), name: "Dealing contract" }, catalog), idOf("Dealing contract"));
+  // Mục hiện tại đã khớp trạng thái mới → giữ (Sign off vẫn là ACTIVE). OGS-394: khách "Dealing contract" đổi sang PITCHING → mục Pitching
+  // (không còn khách Đang chào dịch vụ mang mục "Dealing contract").
+  assert.equal(legacyStatusIdFor("PITCHING", { id: idOf("Dealing contract"), name: "Dealing contract" }, catalog), idOf("Pitching"));
+  assert.equal(legacyStatusIdFor("NEGOTIATING", { id: idOf("Dealing contract"), name: "Dealing contract" }, catalog), idOf("Dealing contract"));
   assert.equal(legacyStatusIdFor("ACTIVE", { id: idOf("Sign off"), name: "Sign off" }, catalog), idOf("Sign off"));
   // Mục tên lạ (ánh xạ PITCHING) không được giữ khi đổi sang PITCHING qua API → về mục chuẩn.
   assert.equal(legacyStatusIdFor("PITCHING", { id: "x", name: "Khách VIP" }, catalog), idOf("Pitching"));
@@ -140,7 +152,12 @@ test("file SQL OGS-169: ánh xạ cũ → mới cùng bảng với statusFromLeg
   assert.ok(sqlFile, "thiếu prisma/sql/…-ogs169-clients.sql");
   const pairs = [...sql.matchAll(/WHEN '([^']+)' THEN '([A-Z]+)'/g)].map((m) => [m[1], m[2]] as const);
   assert.equal(pairs.length, DEFAULT_PROFILE_STATUSES.length);
-  for (const [key, status] of pairs) assert.equal(statusFromLegacyName(key), status, key);
+  // File OGS-169 đã chạy (không sửa): "Dealing contract" khi đó gộp vào PITCHING — OGS-394 sửa lại bằng file SQL riêng → NEGOTIATING.
+  for (const [key, status] of pairs) {
+    if (key === "dealing contract") assert.equal(status, "PITCHING");
+    else assert.equal(statusFromLegacyName(key), status, key);
+  }
+  assert.equal(statusFromLegacyName("dealing contract"), "NEGOTIATING");
   for (const name of DEFAULT_PROFILE_STATUSES) {
     const key = name.normalize("NFC").replace(/\s+/g, " ").trim().replace(/\s*\/\s*/g, "/ ").toLowerCase();
     assert.ok(pairs.some(([k]) => k === key), `SQL thiếu "${name}" (khoá ${key})`);
@@ -171,10 +188,10 @@ test("createCustomer / updateCustomer ghi trạng thái qua planCustomerStatus /
 
 test("OGS-356: chọn lại mục cũ là ánh xạ ngược của trạng thái hiện tại → giữ trạng thái (NEGOTIATING không bị hạ về PITCHING)", () => {
   assert.equal(statusFromLegacyChoice("Dealing contract", "NEGOTIATING"), "NEGOTIATING");
-  // Khách khác chọn "Dealing contract" → vẫn PITCHING như dữ liệu cũ (không tự lên NEGOTIATING).
-  assert.equal(statusFromLegacyChoice("Dealing contract", "PITCHING"), "PITCHING");
-  assert.equal(statusFromLegacyChoice("Dealing contract", "ACTIVE"), "PITCHING");
-  assert.equal(statusFromLegacyChoice("Dealing contract", null), "PITCHING");
+  // OGS-394: chọn "Dealing contract" → Đang đàm phán HĐ (dải trạng thái hiện đúng hồ sơ).
+  assert.equal(statusFromLegacyChoice("Dealing contract", "PITCHING"), "NEGOTIATING");
+  assert.equal(statusFromLegacyChoice("Dealing contract", "ACTIVE"), "NEGOTIATING");
+  assert.equal(statusFromLegacyChoice("Dealing contract", null), "NEGOTIATING");
   // Khách NEGOTIATING chọn mục khác → đổi theo mục đó.
   assert.equal(statusFromLegacyChoice("Active", "NEGOTIATING"), "ACTIVE");
   assert.equal(statusFromLegacyChoice("Pitching", "NEGOTIATING"), "PITCHING");
@@ -182,4 +199,89 @@ test("OGS-356: chọn lại mục cũ là ánh xạ ngược của trạng thái
   // Tên lạ → PITCHING như statusFromLegacyName.
   assert.equal(statusFromLegacyChoice("Tự đặt", "NEGOTIATING"), "PITCHING");
   for (const s of CLIENT_STATUSES) assert.equal(statusFromLegacyChoice(STATUS_TO_LEGACY_NAME[s], s), s);
+});
+
+// ---------- OGS-394: luật đổi trạng thái ----------
+
+test("OGS-394: dải 5 ô — Đã kết thúc lưu Ngưng hoạt động, khách Đã hủy cũng sáng ô Đã kết thúc", () => {
+  assert.deepEqual([...STATUS_STRIP_CELLS], ["PITCHING", "NEGOTIATING", "ACTIVE", "PAUSED", "INACTIVE"]);
+  assert.equal(stripCellOf("CANCELLED"), "INACTIVE");
+  assert.equal(stripCellOf("NEGOTIATING"), "NEGOTIATING");
+  assert.equal(isStatusStripCell("INACTIVE"), true);
+  assert.equal(isStatusStripCell("CANCELLED"), false);
+  assert.equal(isStatusStripCell("x"), false);
+});
+
+test("OGS-394: khách cũ = tạo trước mốc phát hành VÀ chưa có báo giá đã gửi / email đồng ý", () => {
+  const before = new Date(CLIENT_STATUS_RULE_SINCE.getTime() - 1);
+  const after = new Date(CLIENT_STATUS_RULE_SINCE.getTime());
+  assert.equal(isLegacyClient({ createdAt: before, hasSentQuote: false, hasApprovalEmail: false }), true);
+  assert.equal(isLegacyClient({ createdAt: after, hasSentQuote: false, hasApprovalEmail: false }), false);
+  assert.equal(isLegacyClient({ createdAt: before, hasSentQuote: true, hasApprovalEmail: false }), false);
+  assert.equal(isLegacyClient({ createdAt: before, hasSentQuote: false, hasApprovalEmail: true }), false);
+  // Mốc là hằng số (giờ VN 30/12/2026), không theo giờ máy.
+  assert.equal(CLIENT_STATUS_RULE_SINCE.toISOString(), "2026-12-29T18:00:00.000Z");
+});
+
+test("OGS-394: chọn tay — CEO mọi ô; Tạm hoãn / Đã kết thúc ai cũng được; 3 ô đầu với khách mới chỉ CEO (gợi ý bước), khách cũ ai cũng được", () => {
+  const staff = (from: Parameters<typeof manualStatusProblem>[0]["from"], to: Parameters<typeof manualStatusProblem>[0]["to"], legacy = false) =>
+    manualStatusProblem({ from, to, isCeo: false, legacy });
+  for (const to of CLIENT_STATUSES) assert.equal(manualStatusProblem({ from: "PITCHING", to, isCeo: true, legacy: false }), null, to);
+  assert.equal(staff("PITCHING", "PAUSED"), null);
+  assert.equal(staff("ACTIVE", "INACTIVE"), null);
+  assert.equal(staff("PITCHING", "NEGOTIATING"), STATUS_RULE_MSG.needQuoteSent);
+  assert.equal(staff("PAUSED", "PITCHING"), STATUS_RULE_MSG.needQuoteSent);
+  assert.equal(staff("NEGOTIATING", "ACTIVE"), STATUS_RULE_MSG.needApprovalEmail);
+  // Khách cũ (AC2: Adiva) — cả 5 ô.
+  for (const to of STATUS_STRIP_CELLS) assert.equal(staff("NEGOTIATING", to, true), null, to);
+  // Không đổi gì / tạo khách mới ở trạng thái mặc định → được.
+  assert.equal(staff("ACTIVE", "ACTIVE"), null);
+  assert.equal(staff(null, "PITCHING"), null);
+  assert.equal(staff(null, "ACTIVE"), STATUS_RULE_MSG.needApprovalEmail);
+  // "Khách cũ" chỉ đọc khi cần.
+  let reads = 0;
+  const lazy = () => (reads++, true);
+  assert.equal(manualStatusProblem({ from: "PITCHING", to: "PAUSED", isCeo: false, legacy: lazy }), null);
+  assert.equal(manualStatusProblem({ from: "PITCHING", to: "ACTIVE", isCeo: true, legacy: lazy }), null);
+  assert.equal(reads, 0);
+  assert.equal(manualStatusProblem({ from: "PITCHING", to: "ACTIVE", isCeo: false, legacy: lazy }), null);
+  assert.equal(reads, 1);
+});
+
+test("OGS-394: CEO theo luật = phạm vi all, không phải bot; Manager như người thường", () => {
+  const limited = (groups: string[]): WorkViewScope => ({ kind: "limited", userId: "u", groups: groups as never, clientTeamIds: [], internalTeamIds: [], ownTeamId: null });
+  assert.equal(isStatusCeo({ kind: "all" }, false), true);
+  assert.equal(isStatusCeo({ kind: "all" }, true), false);
+  assert.equal(isStatusCeo(limited(["manager"]), false), false);
+});
+
+test("OGS-394: tự đổi chỉ tiến lên — gửi báo giá → Đang đàm phán HĐ, email đồng ý / khách xác nhận → Đang hoạt động; Tạm hoãn / Ngưng / Hủy giữ nguyên", () => {
+  assert.equal(autoStatusTarget("PITCHING", "quote_sent"), "NEGOTIATING");
+  assert.equal(autoStatusTarget("NEGOTIATING", "quote_sent"), null);
+  assert.equal(autoStatusTarget("ACTIVE", "quote_sent"), null);
+  assert.equal(autoStatusTarget("PITCHING", "approval_email"), "ACTIVE");
+  assert.equal(autoStatusTarget("NEGOTIATING", "approval_email"), "ACTIVE");
+  assert.equal(autoStatusTarget("NEGOTIATING", "quote_confirmed"), "ACTIVE");
+  for (const from of ["ACTIVE", "PAUSED", "INACTIVE", "CANCELLED"] as const) {
+    for (const step of ["quote_sent", "approval_email", "quote_confirmed"] as const) assert.equal(autoStatusTarget(from, step), null, `${from} ${step}`);
+  }
+  assert.equal(statusChangeSource({ by: "manual", isCeo: false }), "manual");
+  assert.equal(statusChangeSource({ by: "auto", step: "approval_email" }), "approval_email");
+});
+
+test("OGS-394: mọi đường đổi tay đi qua setCustomerStatus với luật chọn tay; báo giá gửi khách / nộp email đồng ý gắn tự đổi", () => {
+  const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf8");
+  const crm = read("src", "actions", "crm.ts");
+  assert.equal((crm.match(/change: \{ by: "manual", isCeo: isStatusCeo\(/g) ?? []).length, 2);
+  const screen = read("src", "actions", "clients-screen.ts");
+  assert.match(screen, /export async function changeClientStatusFromStrip[\s\S]*?setCustomerStatus\(tx, \{[\s\S]*?change: \{ by: "manual", isCeo: isStatusCeo\(/);
+  const quotes = read("src", "lib", "quotes", "quote-store.ts");
+  assert.match(quotes, /if \(input\.action === "send"\) await autoAdvanceCustomerStatus\(tx, \{ customerId: q\.clientId, step: "quote_sent"/);
+  assert.match(quotes, /step: "quote_confirmed"/);
+  const issue = read("src", "lib", "projects", "project-issue-store.ts");
+  assert.match(issue, /tryActivateCustomer\(tx, \{[\s\S]*?step: "approval_email"/);
+  const db = read("src", "lib", "crm", "customer-status-db.ts");
+  assert.match(db, /manualStatusProblem\(/);
+  assert.match(db, /autoStatusTarget\(/);
+  assert.doesNotMatch(db, /customerActiveMissing/);
 });

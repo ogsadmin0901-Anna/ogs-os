@@ -3,7 +3,7 @@ import { formatDmy, formatMoneyVnd, headerKey, parseSheetDate, parseSheetMoney }
 import { codeKey, matchingStatusOf } from "@/lib/finance/bank-sheet06-model";
 
 // OGS-250 — bảng Giao dịch ngân hàng theo ĐÚNG 25 cột sheet "05 Bank Transactions" (file 03. OGS_FIN_Operations_Master).
-// MỘT chỗ dùng chung cho: bảng (finance-tabs.tsx BankTab), file Xuất Excel "Bảng đang xem" (finance-export.ts) và Nhập sao kê Excel
+// MỘT chỗ dùng chung cho: bảng + drawer (bank-v4-tabs.tsx — OGS-404), file Xuất Excel "Bảng đang xem" (finance-export.ts) và Nhập sao kê Excel
 // (actions/finance-bank-import.ts) → 3 nơi ra cùng số. THUẦN (không DB, không giờ hệ thống). Test: bank-sheet05-model.test.ts.
 //  - Tên cột giữ nguyên như sheet (Anna chốt 24/12) — không dịch theo ngôn ngữ giao diện.
 //  - Cột nhập của sao kê: A, C–N (+ Bank Account nếu file có); người nhập điền Phân loại dòng tiền, Review flag, Ghi chú; còn lại OS tự tính.

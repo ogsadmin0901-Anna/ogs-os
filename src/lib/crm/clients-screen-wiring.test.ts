@@ -176,14 +176,20 @@ test("OGS-357 khối Tổng quan danh mục: máy chủ chỉ tính / gửi ti�
   assert.match(read("src/components/clients/clients-list-tab.tsx"), /\{finance && \(/);
 });
 
-test("OGS-357 Kanban: đổi trạng thái kiểm vai CEO / Quản lý TRƯỚC khi đọc khách; ghi qua updateCustomer (luật hủy / Đang hoạt động có sẵn)", () => {
+test("OGS-357 Kanban: hủy khách kiểm vai CEO / Quản lý TRƯỚC khi đọc khách, ghi qua updateCustomer; cột khác cùng luật dải trạng thái (OGS-394)", () => {
   const src = read("src/actions/clients-screen.ts");
   const b = body(src, "changeClientStatusFromScreen");
   const at = b.indexOf("if (!canCreateClient(session.user.workScope, session.user.role === \"SYSTEM\")) throw new ActionError(CLIENT_LIST_MSG.statusDenied);");
   assert.ok(at > 0, "thiếu kiểm vai");
   for (const later of ["screenCustomer(", "updateCustomer("]) assert.ok(b.indexOf(later) > at, `${later} chạy trước khi kiểm vai`);
   assert.match(b, /screenCustomer\(session, spaceId, customerId\)/);
-  assert.match(b, /status === "CANCELLED" \? \{ cancelReason:/);
+  assert.match(b, /if \(status !== "CANCELLED"\) return changeClientStatusFromStrip\(spaceId, customerId, status\);/);
+  assert.ok(b.indexOf("changeClientStatusFromStrip(") < at, "cột khác Hủy đi theo luật dải trạng thái");
+  assert.match(b, /updateCustomer\(access\.customer\.id, \{ status, cancelReason:/);
+  // Dải trạng thái: khách phải thuộc space đang mở + trong phạm vi xem; ghi qua setCustomerStatus (luật chọn tay).
+  const strip = body(src, "changeClientStatusFromStrip");
+  assert.match(strip, /if \(!isStatusStripCell\(status\)\) throw new ActionError\(STATUS_RULE_MSG\.stripCellInvalid\);/);
+  assert.ok(strip.indexOf("screenCustomer(session, spaceId, customerId)") < strip.indexOf("setCustomerStatus("));
   // Giao diện: chỉ người kéo được mới có kéo thả / nút đổi trạng thái; điện thoại không kéo thả.
   const kanban = read("src/components/clients/clients-status-tab.tsx");
   assert.match(kanban, /const dragEnabled = canDrag && !phone;/);

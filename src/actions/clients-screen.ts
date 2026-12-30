@@ -16,7 +16,16 @@ import { CLIENT_APPLY_MSG, isClientsWorkWriter } from "@/lib/crm/clients-screen-
 import { GROWTH_SOURCE_LABEL, isGrowthSource, templateGrowthSource, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { contactInputSchema } from "@/lib/crm/customer-info-model";
 import { parseInput } from "@/lib/validations/goal";
-import { CLIENT_STATUS_MSG, canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
+import {
+  CLIENT_STATUS_MSG,
+  STATUS_RULE_MSG,
+  canCreateClient,
+  isClientStatus,
+  isStatusCeo,
+  isStatusStripCell,
+  type ClientStatusValue,
+} from "@/lib/crm/client-status-model";
+import { setCustomerStatus } from "@/lib/crm/customer-status-db";
 import { CLIENT_LIST_MSG } from "@/lib/crm/clients-list-model";
 import { CLIENT_API_MSG } from "@/lib/crm/clients-api-model";
 import { createClientBrand, createClientContact } from "@/lib/crm/clients-server";
@@ -220,13 +229,36 @@ export async function updateClientInfoFromScreen(spaceId: string, customerId: st
   revalidatePath(`/spaces/${sid}/customers`);
 }
 
-// ---------- Tab Danh sách · Kanban: đổi trạng thái khách (OGS-357) ----------
+// ---------- Đổi trạng thái khách: dải 5 ô Client 360 (OGS-394) · Kanban tab Danh sách (OGS-357) ----------
 
 /**
- * Kéo thẻ sang cột khác / thả vào vùng "Hủy" / nút đổi trạng thái trên điện thoại. Chỉ CEO và Quản lý kinh doanh (can.dragKanban =
- * canCreateClient — Staff, Tài chính, bot bị chặn ở đây, trước khi đọc khách). Khách thuộc space đang mở + trong phạm vi xem. Ghi qua
- * updateCustomer → setCustomerStatus (luật có sẵn: vào Đã hủy bắt buộc lý do; vào Đang hoạt động phải đủ pháp nhân / PIC / đầu mối — báo đúng
- * điều thiếu; ghi Lịch sử thay đổi). Lý do hủy chỉ gửi khi sang Đã hủy.
+ * Chọn tay 1 ô trên dải trạng thái (Client 360) / kéo thẻ Kanban sang cột khác (trừ Đã hủy). Luật OGS-394 (máy chủ kiểm ở setCustomerStatus —
+ * cùng luật với form Sửa, API, MCP): ai XEM được khách (khách thuộc space đang mở + trong phạm vi xem) chọn được Tạm hoãn / Đã kết thúc (lưu
+ * Ngưng hoạt động) với mọi khách và cả 5 ô với khách cũ; 3 ô đầu với khách mới chỉ CEO — người khác nhận câu gợi ý bước cần làm. Không kiểm
+ * luật Active cũ. Bot chỉ xem. Ghi Lịch sử thay đổi (kèm "cách đổi" = đổi tay).
+ */
+export async function changeClientStatusFromStrip(spaceId: string, customerId: string, status: string): Promise<{ status: ClientStatusValue }> {
+  const session = await requireAuth();
+  const isBot = session.user.role === "SYSTEM";
+  if (isBot) throw new ActionError(CLIENT_STATUS_MSG.readOnly);
+  if (!isStatusStripCell(status)) throw new ActionError(STATUS_RULE_MSG.stripCellInvalid);
+  const { sid, access } = await screenCustomer(session, spaceId, customerId);
+  await db.$transaction((tx) =>
+    setCustomerStatus(tx, {
+      customerId: access.customer.id,
+      spaceId: access.customer.spaceId,
+      request: { status },
+      change: { by: "manual", isCeo: isStatusCeo(session.user.workScope, isBot) },
+      userId: session.user.id,
+    }),
+  );
+  revalidatePath(`/spaces/${sid}/customers`);
+  return { status };
+}
+
+/**
+ * Kanban: kéo thẻ sang cột khác / thả vào vùng "Hủy" / nút đổi trạng thái trên điện thoại. Sang Đã hủy giữ luật hủy cũ (OGS-357): chỉ CEO và
+ * Quản lý kinh doanh, qua updateCustomer (quyền sửa khách, bắt buộc lý do). Cột khác → cùng luật với dải trạng thái (changeClientStatusFromStrip).
  */
 export async function changeClientStatusFromScreen(
   spaceId: string,
@@ -234,14 +266,12 @@ export async function changeClientStatusFromScreen(
   status: string,
   cancelReason?: string | null,
 ): Promise<{ status: ClientStatusValue }> {
+  if (!isClientStatus(status)) throw new ActionError(CLIENT_STATUS_MSG.statusInvalid);
+  if (status !== "CANCELLED") return changeClientStatusFromStrip(spaceId, customerId, status);
   const session = await requireAuth();
   if (!canCreateClient(session.user.workScope, session.user.role === "SYSTEM")) throw new ActionError(CLIENT_LIST_MSG.statusDenied);
-  if (!isClientStatus(status)) throw new ActionError(CLIENT_STATUS_MSG.statusInvalid);
   const { sid, access } = await screenCustomer(session, spaceId, customerId);
-  await updateCustomer(access.customer.id, {
-    status,
-    ...(status === "CANCELLED" ? { cancelReason: typeof cancelReason === "string" ? cancelReason.slice(0, 2000) : "" } : {}),
-  });
+  await updateCustomer(access.customer.id, { status, cancelReason: typeof cancelReason === "string" ? cancelReason.slice(0, 2000) : "" });
   revalidatePath(`/spaces/${sid}/customers`);
   return { status };
 }

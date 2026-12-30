@@ -1,5 +1,6 @@
 import { ActionError } from "@/lib/action-error";
 import { isHrFinSpaceType } from "@/lib/hr-fin/hr-fin-model";
+import { annexStatusOf } from "@/lib/annexes/annex-model";
 import { quoteActorOf, quoteCan, type QuoteActor, type QuoteCustomerFacts } from "@/lib/quotes/quote-model";
 import { budgetActorOf, budgetCan, type BudgetActor, type BudgetCustomerFacts } from "@/lib/budgets/budget-model";
 import { APPROVAL_LEVEL_CEO, APPROVAL_LEVEL_MANAGER, type ApprovalLevel } from "@/lib/task-approval-model";
@@ -98,9 +99,10 @@ export function quoteWaitsFor(viewer: ApprovalViewer, quote: { status: string; c
   return quoteCan(viewer.quote, quote.customer, quoteApproveAction(viewer));
 }
 
-/** Phụ lục: chỉ CEO duyệt (annexCan "ceo-approve" = CEO / Quản trị) — Manager không thấy phụ lục. */
-export function annexWaitsFor(viewer: ApprovalViewer, annex: { status: string }): boolean {
-  return viewer.kind === "ceo" && annex.status === "SUBMITTED";
+/** Phụ lục: chỉ CEO duyệt (annexCan "ceo-approve" = CEO / Quản trị) — Manager không thấy phụ lục. OGS-368: phụ lục chờ CEO = «Đang soạn»
+ *  (kể cả trạng thái cũ chưa chuyển) + đã có link bản nháp + CEO chưa duyệt. */
+export function annexWaitsFor(viewer: ApprovalViewer, annex: { status: string; finalFileUrl: string | null; ceoApprovedAt: Date | string | null }): boolean {
+  return viewer.kind === "ceo" && annexStatusOf(annex.status) === "DRAFTING" && !!annex.finalFileUrl?.trim() && !annex.ceoApprovedAt;
 }
 
 /** Kế hoạch / ngân sách: CEO → Đã trình; Manager trong team khách của Nhãn → Nháp (budgetCan "submit"). */
@@ -147,6 +149,8 @@ export function taskWaitsFor(viewer: ApprovalViewer, task: TaskWaitFacts): boole
  */
 export function canRequestChangesAt(viewer: Pick<ApprovalViewer, "kind">, kind: ApprovalKind): boolean {
   if (kind === "code") return true;
+  // OGS-368: phụ lục không còn bước "trình / trả về Nháp" — PIC tự đổi trạng thái; CEO chỉ Duyệt (không Trả sửa).
+  if (kind === "annex") return false;
   return !(viewer.kind === "manager" && (kind === "plan" || kind === "budget"));
 }
 

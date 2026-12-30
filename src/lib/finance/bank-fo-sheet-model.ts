@@ -52,6 +52,7 @@ export type FoIssueCode =
   | "required"
   | "bankNotFound"
   | "docNotFound"
+  | "expenseNotApproved"
   | "badDocType"
   | "amountPositive"
   | "badMonth"
@@ -76,7 +77,7 @@ export interface FoDiff {
   file: string;
 }
 
-export type FoBlockReason = "periodLocked" | "legacy" | "invalid";
+export type FoBlockReason = "periodLocked" | "legacy" | "invalid" | "expenseNotApproved";
 
 /** 1 dòng lệch (khoá + các cột lệch). id = "<bảng>:<khoá>" — người dùng chọn theo id. */
 export interface FoDiffRow {
@@ -142,6 +143,8 @@ export interface FoLookups {
   /** codeKey của mã hóa đơn / khoản chi đã có. */
   invoiceCodes: ReadonlySet<string>;
   expenseCodes: ReadonlySet<string>;
+  /** OGS-403: codeKey của khoản chi chưa Đã duyệt (Chờ duyệt / Từ chối) — chưa khớp NH được. */
+  unapprovedExpenseCodes: ReadonlySet<string>;
   /** Tháng đã có dòng sao kê ở bảng B → 4 số đã nhập. */
   statements: ReadonlyMap<string, MonthInputs>;
   lockedMonths: ReadonlySet<string>;
@@ -257,12 +260,14 @@ function planMatches(
     else amount = money.value;
     if (note.length > NOTE_MAX) issues.push({ code: "textTooLong", col: "Ghi chú", value: String(NOTE_MAX) });
     if (source.length > SOURCE_MAX) issues.push({ code: "textTooLong", col: "Nguồn khớp", value: String(SOURCE_MAX) });
+    const existing = lk.matches.get(key);
+    const unapprovedExp = docType === "EXP" && !!docCode && lk.unapprovedExpenseCodes.has(codeKey(docCode));
+    if (!existing && unapprovedExp) issues.push({ code: "expenseNotApproved", col: "Doc_ID", value: docCode });
     if (issues.length > 0 || !docType) {
       counts.error++;
       out.errors.push({ table: "06A", line: r.line, key: id, issues });
       continue;
     }
-    const existing = lk.matches.get(key);
     if (!existing) {
       counts.new++;
       out.creates.matches.push({ line: r.line, code: id, bankCode, docType, docCode, amount, source: source || MATCH_SOURCE.MANUAL, note: orNull(note) });
@@ -285,7 +290,16 @@ function planMatches(
     const noteOnly = diffs.every((d) => d.col === "Ghi chú");
     const osBankDate = typeof os["Ngày NH (auto)"] === "string" ? os["Ngày NH (auto)"] : null;
     const locked = lockedOf([monthOf(osBankDate), noteOnly ? null : monthOf(bankDate)], lk.lockedMonths);
-    const blocked = existing.legacy && !noteOnly ? { reason: "legacy" as const } : locked ? { reason: "periodLocked" as const, value: locked } : null;
+    // OGS-403: đổi chứng từ sang khoản chi chưa duyệt → sẽ tạo đợt chi cho khoản chưa duyệt → chặn.
+    const docChanged = diffs.some((d) => d.col === "Doc_ID" || d.col === "Doc Type");
+    const blocked =
+      existing.legacy && !noteOnly
+        ? { reason: "legacy" as const }
+        : locked
+          ? { reason: "periodLocked" as const, value: locked }
+          : unapprovedExp && docChanged
+            ? { reason: "expenseNotApproved" as const, value: docCode }
+            : null;
     out.diffs.push({ id: rowId, table: "06A", key: osCode, line: r.line, diffs, blocked });
     if (!blocked) {
       out.updates.set(rowId, {

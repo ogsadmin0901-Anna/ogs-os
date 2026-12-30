@@ -6,6 +6,7 @@ import {
   contractStatusOfCode,
   currentMonthRange,
   filterFieldsOf,
+  frameFieldsOf,
   financeHref,
   invoiceStatusMatches,
   isYmd,
@@ -25,10 +26,12 @@ test("AC6: đúng 9 tab đúng thứ tự; 1 tab Đang xây dựng (OGS-202 làm
   assert.deepEqual(
     FINANCE_TABS.map((t) => t.key),
     // OGS-302: thêm tab Working File (cuối, chỉ CEO / vai gộp Tài chính & Nhân sự — FINANCE_WORKING_FILE_TABS).
-    ["dashboard", "tasks", "revenue", "expense", "bank", "reconciliation", "arap", "pnl", "model2027", "files"],
+    // OGS-404: Giao dịch NH + Đối soát gộp thành 1 tab "bank" (Ngân hàng & Đối soát) 2 sub-tab.
+    ["dashboard", "tasks", "revenue", "expense", "bank", "arap", "pnl", "model2027", "files"],
   );
   assert.deepEqual([...FINANCE_PLACEHOLDER_TABS], ["model2027"]);
-  assert.deepEqual([...FINANCE_RECON_TABS], ["reconciliation", "arap"]);
+  assert.deepEqual([...FINANCE_RECON_TABS], ["arap"]);
+  assert.deepEqual(subtabsOf("bank"), ["transactions", "reconciliation"]);
   assert.deepEqual(subtabsOf("revenue"), ["invoices", "contracts", "annexes"]);
   assert.deepEqual(subtabsOf("expense"), ["expenses", "vendors", "subcategories"]);
   assert.deepEqual(subtabsOf("pnl"), ["report", "locks"]);
@@ -47,7 +50,9 @@ test("AC6: link cũ ?tab=… mở đúng chỗ mới; tab lạ / thiếu → Das
     ["annexes", "revenue", "annexes"],
     ["invoices", "revenue", "invoices"],
     ["expenses", "expense", "expenses"],
-    ["bank", "bank", null],
+    // OGS-404: ?tab=bank cũ → sub-tab Giao dịch; ?tab=reconciliation cũ → sub-tab Đối soát.
+    ["bank", "bank", "transactions"],
+    ["reconciliation", "bank", "reconciliation"],
     ["vendors", "expense", "vendors"],
     ["period-lock", "pnl", "locks"],
     ["locks", "pnl", "locks"],
@@ -63,21 +68,30 @@ test("AC6: link cũ ?tab=… mở đúng chỗ mới; tab lạ / thiếu → Das
 });
 
 test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có trạng thái → ẩn; tab Đang xây dựng không có ô nào", () => {
-  assert.deepEqual(filterFieldsOf({ tab: "dashboard", sub: null }), { scope: true, status: null, dates: true });
+  assert.deepEqual(filterFieldsOf({ tab: "dashboard", sub: null }), { scope: true, status: null, dates: true, month: true });
   assert.deepEqual(filterFieldsOf({ tab: "tasks", sub: null }), { scope: true, status: "task", dates: true });
+  // OGS-396: thanh lọc chung ẩn ở tab Công việc (tab có bộ lọc riêng); tab khác giữ nguyên.
+  assert.deepEqual(frameFieldsOf({ tab: "tasks", sub: null }), { scope: false, status: null, dates: false });
+  assert.deepEqual(frameFieldsOf({ tab: "revenue", sub: "invoices" }), filterFieldsOf({ tab: "revenue", sub: "invoices" }));
+  assert.deepEqual(frameFieldsOf({ tab: "dashboard", sub: null }), filterFieldsOf({ tab: "dashboard", sub: null }));
   assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "invoices" }), { scope: true, status: "invoice", dates: true });
   assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "contracts" }), { scope: true, status: "contract", dates: false });
   assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "annexes" }), { scope: true, status: "annex", dates: false });
   assert.deepEqual(filterFieldsOf({ tab: "expense", sub: "expenses" }), { scope: true, status: "expense", dates: true });
-  assert.deepEqual(filterFieldsOf({ tab: "bank", sub: null }), { scope: false, status: null, dates: true });
+  // OGS-404: tab Ngân hàng & Đối soát — Status = 4 trạng thái đối soát; Kỳ + Tài khoản là ô riêng của tab (không From–To tự do).
+  assert.deepEqual(filterFieldsOf({ tab: "bank", sub: "transactions" }), { scope: false, status: "bank", dates: false });
+  assert.deepEqual(filterFieldsOf({ tab: "bank", sub: "reconciliation" }), { scope: false, status: "bank", dates: false });
   assert.deepEqual(filterFieldsOf({ tab: "pnl", sub: "report" }), { scope: true, status: null, dates: false });
-  // OGS-250: Đối soát ngân hàng không bộ lọc; AR & AP Tracker lọc Client / Brand (tuổi nợ tính tới hôm nay — OGS-202).
-  assert.deepEqual(filterFieldsOf({ tab: "reconciliation", sub: null }), { scope: false, status: null, dates: false });
-  assert.deepEqual(filterFieldsOf({ tab: "arap", sub: null }), { scope: true, status: null, dates: false });
+  // OGS-405: Phải thu & Phải trả lọc Client / Brand + Trạng thái = 4 cảnh báo (Ngày báo cáo, NCC là ô riêng của tab — không From–To).
+  assert.deepEqual(filterFieldsOf({ tab: "arap", sub: "ar" }), { scope: true, status: "arap", dates: false });
+  assert.deepEqual(filterFieldsOf({ tab: "arap", sub: "ap" }), { scope: true, status: "arap", dates: false });
+  assert.deepEqual(statusValues("arap"), ["OVERDUE", "DUE_SOON", "PARTIAL", "NO_DUE"]);
   assert.deepEqual(filterFieldsOf({ tab: "model2027", sub: null }), { scope: false, status: null, dates: false });
   assert.deepEqual(statusValues("line"), ["MATCHED", "UNMATCHED"]);
+  assert.deepEqual(statusValues("bank"), ["MATCHED", "PARTIAL", "UNMATCHED", "OVER"]);
   assert.deepEqual(statusValues("invoice"), ["PAID", "OVERDUE", "PARTIAL", "UNPAID"]);
-  assert.deepEqual(statusValues("expense"), ["PAID", "UNPAID"]);
+  // OGS-403: Status khoản chi theo thứ tự ưu tiên spec — Chờ duyệt / Từ chối → Đã TT → Quá hạn → TT một phần → Chưa TT.
+  assert.deepEqual(statusValues("expense"), ["CHO_DUYET", "TU_CHOI", "PAID", "OVERDUE", "PARTIAL", "UNPAID"]);
   assert.equal(statusValues("contract").length, 8);
   assert.equal(contractStatusOfCode("SIGNED"), "Đã ký");
   assert.equal(contractStatusOfCode("XYZ"), null);
@@ -94,7 +108,8 @@ test("parseFinanceFilters: From–To mặc định tháng hiện tại (giờ VN
   assert.deepEqual(f, { client: "c1", brand: "none", status: "OVERDUE", from: "2026-10-01", to: "2026-11-30" });
   assert.equal(parseFinanceFilters({ status: "DONE" }, inv, NOW).status, null);
   assert.equal(parseFinanceFilters({ status: "DONE" }, { tab: "tasks", sub: null }, NOW).status, "DONE");
-  assert.equal(parseFinanceFilters({ status: "PAID" }, { tab: "bank", sub: null }, NOW).status, null);
+  assert.equal(parseFinanceFilters({ status: "PAID" }, { tab: "bank", sub: "transactions" }, NOW).status, null);
+  assert.equal(parseFinanceFilters({ status: "PARTIAL" }, { tab: "bank", sub: "reconciliation" }, NOW).status, "PARTIAL");
   assert.equal(parseFinanceFilters({ client: "x y!" }, inv, NOW).client, null);
   assert.equal(parseFinanceFilters({ from: "2026-02-30" }, inv, NOW).from, "2026-12-01");
   // OGS-286: không lọc trước 01/01/2026 — đầu Từ kéo lên mốc; khoảng trọn trước mốc → tháng 01/2026.

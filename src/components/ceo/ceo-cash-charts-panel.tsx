@@ -117,6 +117,8 @@ const AGING_COLOR: Record<AgingBucket, string> = {
   OVERDUE_1_30: CASH_MOCK.spent,
   OVERDUE_31_60: CASH_MOCK.orange,
   OVERDUE_60_PLUS: CASH_MOCK.red,
+  // OGS-405: khoản chưa có hạn thanh toán.
+  NO_DUE_DATE: CASH_MOCK.muted,
 };
 
 export function AgingCard({ aging, asOf, locale }: { aging: CashAgingPoint[] | null; asOf: string | null; locale: BizLocale }) {

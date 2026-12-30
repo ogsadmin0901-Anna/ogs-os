@@ -54,7 +54,8 @@ test("AC5: action Nhập + route Xuất kiểm quyền riêng TRƯỚC khi đọ
   const exportSrc = read("src/lib/finance/finance-export.ts");
   assert.match(exportSrc, /export async function loadBankFoExport\(month: string \| null\): Promise<FoExportData> \{\n\s*await requireFinanceBankSheet\(\);/);
   const page = read("src/app/(dashboard)/finance/page.tsx");
-  assert.match(page, /const canBankSheet = \(loc\.tab === "bank" \|\| loc\.tab === "reconciliation"\) && \(await canUseFinanceBankSheet\(session\.user\.id\)\);/);
+  // OGS-404: 2 tab cũ gộp thành tab Ngân hàng & Đối soát (?tab=bank, cả 2 sub-tab).
+  assert.match(page, /const canBankSheet = loc\.tab === "bank" && \(await canUseFinanceBankSheet\(session\.user\.id\)\);/);
   assert.match(page, /bankSheet: canBankSheet,/);
   const frame = read("src/components/finance/finance-frame.tsx");
   assert.match(frame, /\{actions\.bankSheet && \(/);

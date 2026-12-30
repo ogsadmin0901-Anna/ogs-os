@@ -16,6 +16,7 @@ import {
   type WorkingFileActor,
   type WorkingFileArea,
 } from "@/lib/working-files/working-file-model";
+import { finColumns, finTypeColumn, parseFinColumnPref } from "@/lib/working-files/fin-working-file-model";
 
 // OGS-302 — lớp DB của tab "Working File" (Tài chính / Nhân sự). Server-only, KHÔNG "use server". Luật: working-file-model.ts.
 //  - Vai người gọi đọc lại từ DB mỗi lượt (đổi vai có hiệu lực ngay). Chỉ CEO (v63_ceo) và vai gộp Tài chính & Nhân sự (v63_finppl).
@@ -63,6 +64,26 @@ export async function loadWorkingFileColumns(area: WorkingFileArea, tx: Tx = db)
         hidden: c.hidden,
         options: c.options as unknown as Prisma.InputJsonValue,
       })),
+      skipDuplicates: true,
+    });
+    rows = await tx.officeWorkingFileColumn.findMany({ where, select: COLUMN_SELECT });
+  }
+  // OGS-396: khu Tài chính cần cột Type (file SQL 2026-12-30-ogs396 tạo khi phát hành; DB chưa chạy file → tạo đúng cột đó, id cố định).
+  if (area === "finance" && !rows.some((r) => r.key === "type")) {
+    const c = finTypeColumn();
+    await tx.officeWorkingFileColumn.createMany({
+      data: [
+        {
+          id: c.id,
+          area: WORKING_FILE_AREA_DB[area],
+          key: c.key,
+          name: c.name,
+          type: c.type,
+          position: c.position,
+          hidden: c.hidden,
+          options: c.options as unknown as Prisma.InputJsonValue,
+        },
+      ],
       skipDuplicates: true,
     });
     rows = await tx.officeWorkingFileColumn.findMany({ where, select: COLUMN_SELECT });
@@ -123,4 +144,32 @@ export async function loadWorkingFiles(session: AuthSession, area: WorkingFileAr
     canConfigure: true,
     truncated: files.length > LIMIT,
   };
+}
+
+// ---------- OGS-396: bản FIN Studio V4 (/finance?tab=files) ----------
+
+/** Dữ liệu tab Working File của Tài chính (bản FIN): bảng chung bỏ cột Nhóm + cột đã bật của người xem + quyền sửa cấu trúc cột. */
+export interface FinWorkingFilesData extends WorkingLinkBoardData {
+  /** Id cột người xem đã bật (đã lưu); null = chưa lưu → 6 cột mặc định. */
+  visible: string[] | null;
+  /** Thêm / đổi tên / xoá cột (cả khu): chỉ CEO. */
+  canManageColumns: boolean;
+}
+
+/** Cột đã bật của 1 người ở khu Tài chính (null = chưa lưu / dữ liệu lỗi → mặc định). */
+export async function loadFinColumnPref(userId: string): Promise<string[] | null> {
+  const pref = await db.officeWorkingFileColumnPref.findUnique({
+    where: { userId_area: { userId, area: WORKING_FILE_AREA_DB.finance } },
+    select: { visible: true },
+  });
+  return pref ? parseFinColumnPref(pref.visible) : null;
+}
+
+/** Bảng Working File của Tài chính cho bản FIN. Người gọi không có quyền → null (KHÔNG đọc dòng nào). */
+export async function loadFinWorkingFiles(session: AuthSession): Promise<FinWorkingFilesData | null> {
+  const actor = await loadWorkingFileActor(session);
+  if (!canAccessWorkingFiles(actor)) return null;
+  const [data, visible] = await Promise.all([loadWorkingFiles(session, "finance"), loadFinColumnPref(actor.userId)]);
+  if (!data) return null;
+  return { ...data, columns: finColumns(data.columns), visible, canManageColumns: actor.isCeo };
 }

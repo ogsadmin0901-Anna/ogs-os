@@ -95,8 +95,9 @@ const OPEN_STATUSES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "BLOCKED"] as const;
 /**
  * Cửa sổ kỳ ở DB (RỘNG hơn luật — clientWorkPlace chọn đúng sau): hạn trong kỳ · Ngày làm trong kỳ · kỳ có hôm nay: việc đang mở có Ngày làm
  * cũ (coi như hôm nay) · không có ngày: đang mở (mọi kỳ) hoặc đã đóng, sửa lần cuối trong kỳ. Bỏ việc Đã hủy.
+ * OGS-396: tab Công việc của Tài chính dùng lại (fin-work-server.ts).
  */
-function periodWhere(range: PlanRange, today: Ymd): Prisma.WorkItemWhereInput {
+export function periodWhere(range: PlanRange, today: Ymd): Prisma.WorkItemWhereInput {
   const inRange = { gte: dbDay(range.start), lte: dbDay(range.end) };
   const { from, to } = rangeInstants(range);
   const or: Prisma.WorkItemWhereInput[] = [
@@ -127,7 +128,7 @@ const CREATION_LOG_FIELDS = ["reporterId", CREATED_VIA_FIELD, VIA_CLAUDE_FIELD] 
  * Đọc gộp nguồn tạo (OGS-348) cho các việc đang hiện: 1 truy vấn task_activity (≤ 3 dòng sớm nhất mỗi việc + field — reporterId / createdVia /
  * viaClaude) + 1 truy vấn người tạo. Luật gộp + resolveCreationSource: creatorOf (clients-work-model.ts).
  */
-const creatorReader: ClientWorkCreatorReader = {
+export const creatorReader: ClientWorkCreatorReader = {
   logs: (itemIds) =>
     db.$queryRaw<ClientWorkCreationLog[]>`
       SELECT "workItemId", "field", "oldValue", "newValue" FROM (
