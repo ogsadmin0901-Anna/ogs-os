@@ -16,7 +16,8 @@ import {
   STUDIO_GRID,
   STUDIO_INPUT,
   StudioDetails,
-  StudioDrawer,
+  StudioDrawerBody,
+  StudioDrawerFrame,
   StudioField,
   StudioSection,
   type StudioMode,
@@ -157,10 +158,11 @@ export function TaskCreateStudio(props: TaskCreateStudioProps) {
 
   const header = { crumb: t(`crumb.${props.context.source}`), title: t("tieuDe"), subtitle: t("dongPhu") };
   if (load.status === "ready" && !load.setup.on) return <>{props.legacy?.() ?? null}</>;
+  // OGS-407: 1 vỏ khung suốt từ lúc mở — chỉ thay ruột "Đang tải…" → form (khung trượt vào, lớp phủ hiện đúng 1 lần).
+  let body: ReactNode;
   if (load.status !== "ready" || load.setup.areas.length === 0) {
-    return (
-      <StudioDrawer
-        open
+    body = (
+      <StudioDrawerBody
         header={header}
         mode="quick"
         onModeChange={() => {}}
@@ -183,11 +185,13 @@ export function TaskCreateStudio(props: TaskCreateStudioProps) {
         ) : (
           <p className="py-6 text-[14px] text-os-muted">{t("chuaCoKhongGian")}</p>
         )}
-      </StudioDrawer>
+      </StudioDrawerBody>
     );
+  } else {
+    const context = load.setup.projectHint ? { ...load.setup.projectHint, ...stripEmpty(props.context) } : props.context;
+    body = <TaskStudioForm {...props} context={context} setup={load.setup} header={header} />;
   }
-  const context = load.setup.projectHint ? { ...load.setup.projectHint, ...stripEmpty(props.context) } : props.context;
-  return <TaskStudioForm {...props} context={context} setup={load.setup} header={header} />;
+  return <StudioDrawerFrame>{body}</StudioDrawerFrame>;
 }
 
 /** Bỏ ô trống của ngữ cảnh nơi mở để không đè phần điền theo dự án. */
@@ -494,8 +498,7 @@ function TaskStudioForm({
     update((d) => withStudioRecipients(d, on ? [...d.recipientIds, id] : d.recipientIds.filter((x) => x !== id)), ["recipients", "pic"]);
 
   return (
-    <StudioDrawer
-      open
+    <StudioDrawerBody
       header={header}
       mode={mode}
       onModeChange={setMode}
@@ -1090,6 +1093,6 @@ function TaskStudioForm({
           </StudioDetails>
         </>
       )}
-    </StudioDrawer>
+    </StudioDrawerBody>
   );
 }
