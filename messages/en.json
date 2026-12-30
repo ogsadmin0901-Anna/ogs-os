@@ -8131,7 +8131,7 @@
       "quickCreateFlows": {
         "dong": "Close",
         "dangTai": "Loading…",
-        "chonSpaceCRMDeLuu": "Choose a CRM space to save to",
+        "chuaCoKhongGianClients": "There is no Clients space yet — clients can't be added",
         "huy": "Cancel",
         "space": "Space",
         "chonSpace": "Choose space",
@@ -18267,6 +18267,8 @@
     "clientWorkChiXem": "You can only view tasks in this tab, not change their status",
     "clientWorkNgoaiPhamVi": "Task or client not found in your scope",
     "clientListChiCeoQuanLyDoiTrangThai": "Only the CEO and commercial managers can change a client's status",
+    "clientsSpaceChiTaoTrongClients": "Clients can only be created in the Clients space",
+    "clientsSpaceChuaCo": "There is no Clients space yet",
     "meetingKhongTonTai": "The meeting doesn't exist or you can't view it",
     "meetingChiChuTri": "Only the organizer can edit, cancel or complete the meeting",
     "meetingDaHuy": "The meeting is cancelled — it can't be edited or reopened",

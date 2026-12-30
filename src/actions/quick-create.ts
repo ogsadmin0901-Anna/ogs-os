@@ -40,6 +40,7 @@ import { finCreatorPeople, isFinCreatorSpace } from "@/lib/tasks/fin-creator-ser
 import { addCustomerBrand } from "@/lib/tasks/customer-brand-server";
 import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
 import { canCreateClient } from "@/lib/crm/client-status-model";
+import { isClientsSpace } from "@/lib/crm/clients-space-model";
 import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
 import { isTaskOthersOn } from "@/lib/create-studio/create-studio-flag";
 import { WORK_AREAS, allowedAreas, areaOfSpace, creatableAreas, formAreaSpaces, type WorkAreaValue } from "@/lib/tasks/task-area-model";
@@ -322,7 +323,7 @@ const ctxId = (v: unknown): string | null => (isId(v) ? v : null);
 /**
  * Menu "+ Tạo nhanh" của người gọi (spec OGS-62 mục 7, 8, 9) — quyền tính ở server:
  *  - Khách: space CRM có "customer.create" (như nút Thêm khách của tab CRM). OGS-367: cờ createStudio.client bật → thêm điều kiện
- *    canCreateClient (CEO / Manager), "Khách" mở drawer Create Studio.
+ *    canCreateClient (CEO / Manager), "Khách" mở drawer Create Studio. OGS-383: chỉ space Clients (isClientsSpace) — không còn chọn space.
  *  - Deal: space CRM có loại Deal + "issue.create" (như nút Thêm deal của tab Deal). Đang ở hồ sơ khách → theo space của khách.
  *  - Task: space tạo được User Story / Task (listQuickCreateSpaces — như hộp tạo nhanh).
  * `input` (tuỳ chọn) = ngữ cảnh trang: { spaceId, customerId } (hồ sơ khách) / { spaceId, projectId } (dự án) → điền sẵn.
@@ -340,14 +341,15 @@ export async function getQuickCreateMenu(input?: unknown): Promise<QuickCreateMe
     listQuickCreateSpaces(),
     db.space.findMany({
       where: { type: "CRM", ...(isAdmin ? {} : { members: { some: { userId } } }) },
-      select: { id: true, name: true, workItemTypes: { where: { name: "Deal" }, select: { id: true }, take: 1 } },
+      select: { id: true, name: true, key: true, type: true, workItemTypes: { where: { name: "Deal" }, select: { id: true }, take: 1 } },
       orderBy: { name: "asc" },
     }),
   ]);
   const flags = await Promise.all(
     crmSpaces.map(async (s) => ({
       space: { id: s.id, name: s.name },
-      customer: canClient && (await canAccessSpace(session, s.id, "customer.create")),
+      // OGS-383: Khách chỉ ứng với space Clients (mã CRM) — space CRM khác (Finance…) không hiện; quyền xét trên chính space Clients.
+      customer: canClient && isClientsSpace(s) && (await canAccessSpace(session, s.id, "customer.create")),
       deal: s.workItemTypes.length > 0 && (await canAccessSpace(session, s.id, "issue.create")),
     })),
   );
