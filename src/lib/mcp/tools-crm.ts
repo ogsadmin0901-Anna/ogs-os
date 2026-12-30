@@ -37,6 +37,8 @@ import {
   type PersonOption,
 } from "@/lib/mcp/crm-model";
 import { ToolInputError } from "@/lib/mcp/tool-error";
+import { CLIENTS_SPACE_MSG } from "@/lib/crm/clients-space-model";
+import { findClientsSpaceId } from "@/lib/crm/clients-space-server";
 import { createCustomer, getCustomers, updateCustomer } from "@/actions/crm";
 import { getCustomer360 } from "@/actions/crm-customer-360";
 import { loadCustomerOverview } from "@/lib/crm/customer-overview";
@@ -113,6 +115,19 @@ async function pickSpace(session: AuthSession, args: ToolArgs): Promise<Space> {
   if (spaces.length > 1) throw new ToolInputError(chooseSpaceMessage(spaces.map((s) => s.key)));
   await assertCrmView(spaces[0]);
   return spaces[0];
+}
+
+/**
+ * OGS-383 — space để TẠO KHÁCH: luôn là space Clients (mã CLIENTS_SPACE_KEY). Không gửi `space` → Clients; gửi mã khác (vd FIN) → câu
+ * CLIENTS_SPACE_MSG.wrongSpace; chưa có space Clients → CLIENTS_SPACE_MSG.noSpace. Không vào được Clients → câu G5 như cũ.
+ */
+async function customerCreateSpaceOf(session: AuthSession, args: ToolArgs): Promise<Space> {
+  const raw = optString(args, "space", 20);
+  const clientsId = await findClientsSpaceId();
+  const clients = clientsId ? await db.space.findUnique({ where: { id: clientsId }, select: { key: true } }) : null;
+  if (!clients) throw new ToolInputError(CLIENTS_SPACE_MSG.noSpace);
+  if (raw && raw.trim().toUpperCase() !== clients.key.toUpperCase()) throw new ToolInputError(CLIENTS_SPACE_MSG.wrongSpace);
+  return spaceByKeyArg(session, clients.key);
 }
 
 /** Space để TRA THEO MÃ: có `space` → space đó; không có → mọi space CRM (mã trùng ở nhiều space → báo danh sách mã để hỏi lại). */
@@ -477,7 +492,8 @@ export const CRM_HANDLERS: Record<string, Handler> = {
   },
 
   create_customer: async (session, args) => {
-    const space = await pickSpace(session, args);
+    // OGS-383: khách chỉ tạo trong space Clients — không gửi `space` → space Clients; gửi space khác (vd FIN) → báo lỗi, không tạo.
+    const space = await customerCreateSpaceOf(session, args);
     const plan = customerWritePlan(args, "create");
     const ids = await customerRefIds(space.id, plan.refs);
     // createCustomer: quyền "Tạo khách hàng", mã CUS trong transaction, chặn trùng tên ("Đã có khách tên này: CUS012 – Nexhub"), luật Active.

@@ -17,6 +17,9 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   khachMoiCanEmailDongY:
     "Khách mới tự chuyển trạng thái theo quy trình — bước cần làm: Nộp link email khách đồng ý báo giá ở bước Duyệt của dự án (Tạo dự án) (chỉ CEO chọn tay được ô này)",
   daiTrangThaiKhongHopLe: "Trạng thái khách không hợp lệ — dải trạng thái chỉ nhận Đang chào hàng, Đang đàm phán HĐ, Đang hoạt động, Tạm hoãn, Đã kết thúc",
+  // OGS-383 — khách chỉ tạo trong space Clients (lib/crm/clients-space-model.ts CLIENTS_SPACE_MSG).
+  clientsSpaceChiTaoTrongClients: "Khách hàng chỉ được tạo trong không gian Clients",
+  clientsSpaceChuaCo: "Chưa có không gian Clients",
   // OGS-371 — Cuộc họp (lib/meetings/meeting-model.ts MEETING_MSG, lib/validations/meeting.ts MEETING_INPUT_MSG, actions/meetings.ts).
   meetingKhongTonTai: "Cuộc họp không tồn tại hoặc bạn không có quyền xem",
   meetingChiChuTri: "Chỉ người chủ trì được sửa, hủy hoặc đánh dấu hoàn thành cuộc họp",
@@ -54,6 +57,11 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   meetingDanhSachKhachSai: "Danh sách khách mời không hợp lệ",
   meetingTraLoiSai: "Trả lời không hợp lệ",
   meetingKhongLuuDuoc: "Không lưu được cuộc họp, vui lòng thử lại",
+  // OGS-372 — đồng bộ Google hai chiều (lib/meetings/meeting-model.ts MEETING_MSG).
+  meetingChiXemGoogle: "Cuộc họp do người ngoài tổ chức trên Google — chỉ xem, bạn chỉ đổi được trả lời của mình",
+  meetingKetNoiLaiGoogle: "Cần kết nối lại Google để đồng bộ lịch OGS Meeting",
+  meetingHetXungDot: "Cuộc họp không còn xung đột — tải lại để xem bản mới nhất",
+  meetingChiChuTriDongBo: "Chỉ người chủ trì được thử lại đồng bộ hoặc chọn bản khi xung đột",
   // OGS-369 — form Tạo việc chung (lib/tasks/task-studio-model.ts TASK_STUDIO_MSG, actions/task-studio.ts).
   taskStudioRiengTuChiNguoiTao: "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
   taskStudioRiengTuKhongDuyet: "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo",

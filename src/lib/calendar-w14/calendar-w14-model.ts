@@ -76,8 +76,9 @@ export type GoogleCalendarRead =
   | { status: "disconnected" }
   /** Token hết hạn / bị thu hồi → phải kết nối lại; không có mục G. */
   | { status: "reconnect" }
-  | { status: "error"; email: string; message: string }
-  | { status: "ok"; email: string; fetchedAt: string; events: GoogleCalendarEvent[] };
+  | { status: "error"; email: string; message: string; meetingReconnect?: boolean }
+  /** OGS-372: `meetingReconnect` = đã kết nối nhưng cần kết nối lại để đồng bộ lịch "OGS Meeting" (thiếu quyền mới). */
+  | { status: "ok"; email: string; fetchedAt: string; events: GoogleCalendarEvent[]; meetingReconnect?: boolean };
 
 /** Dữ liệu OS của trang Lịch trong [from, to]. */
 export interface CalendarW14Data {

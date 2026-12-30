@@ -31,7 +31,7 @@ export interface QuickCreateMenu {
   kinds: QuickCreateMenuKind[];
   /**
    * Space CRM người xem được tạo khách ("customer.create"). OGS-367: cờ createStudio.client bật → chỉ CEO / Manager (canCreateClient — như
-   * nút Tạo khách hàng của màn Khách hàng), mở drawer Create Studio.
+   * nút Tạo khách hàng của màn Khách hàng), mở drawer Create Studio. OGS-383: chỉ còn space Clients (0 hoặc 1 phần tử) — không chọn space.
    */
   customerSpaces: QuickCreateSpaceRef[];
   /** OGS-367: cờ createStudio.client — "Khách" mở drawer Tạo khách hàng (ClientCreateStudio) thay form cũ CreateCustomerModal. */

@@ -45,6 +45,7 @@ import { ClientsWorkTab } from "@/components/clients/clients-work-tab";
 import { ScreenEmpty, ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
 import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
 import { canIssueProjects } from "@/lib/annexes/annex-server";
+import { canCreateCustomerIn } from "@/lib/crm/clients-space-server";
 
 // OGS-356 — Client Studio V3 (khung US0): màn "Khách hàng" còn 4 tab — Danh sách (?tab=list, Kanban: &view=kanban) · Client 360 (?tab=client,
 // khối Thông tin: &section=info) · Working link (?tab=links) · Công việc (?tab=work; Vận hành thương mại: &service=all|<nguồn>). Phần đầu màn,
@@ -62,6 +63,7 @@ import { canIssueProjects } from "@/lib/annexes/annex-server";
 // OGS-367: cờ createStudio.client bật → nút chính "＋ Tạo khách" (và nút Tạo ở Danh sách trống) mở drawer Create Studio; ?create=1 (từ
 // /customers/new) mở sẵn drawer ở tab Danh sách. Tắt cờ → link trang /customers/new cũ như trước.
 // OGS-368: cờ createStudio.project bật + CEO / Finance (canIssueProjects) → nút "+ Tạo dự án" của tab Danh sách mở drawer Tạo dự án.
+// OGS-383: nút Tạo khách (đầu màn + Danh sách trống) chỉ hiện ở space Clients khi người xem có quyền tạo khách ở đó (canCreateCustomerIn).
 
 type Params = Promise<{ spaceId: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -92,7 +94,9 @@ export default async function CustomersPage({ params, searchParams }: { params: 
   // OGS-358: ?status= từ dòng trạng thái ở Tiến độ công việc (Client 360) → ô Trạng thái chọn sẵn (link có ?service= thì bỏ qua, như clientsTabHref).
   const workStatus = tab === "work" && !workChip ? parseWorkStatusParam(sp.status) : null;
   const tabs = CLIENTS_TABS.map((key) => ({ key, href: clientsTabHref(spaceId, key, selectedId) }));
-  const createStudio = viewer.can.createClient && isCreateStudioOn("client", process.env);
+  // OGS-383: nút Tạo khách chỉ ở space Clients + quyền "Tạo khách hàng" ở chính space đó (vai CEO / Quản lý như cũ).
+  const canAddClient = viewer.can.createClient && (await canCreateCustomerIn(session, spaceId));
+  const createStudio = canAddClient && isCreateStudioOn("client", process.env);
   const autoCreate = createStudio && tab === "list" && sp.create === "1";
   // OGS-357: List / Kanban đổi tại chỗ trong thân tab Danh sách (giữ bộ lọc) → không đưa listView vào khoá dựng lại.
   const bodyKey = [tab, requested ?? "", section, workChip ?? "", workStatus ?? ""].join(":");
@@ -101,7 +105,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
     <div className="min-w-0 max-[600px]:pb-4">
       <ClientsStudioHeader
         spaceId={spaceId}
-        action={clientsMainAction(tab, viewer, selected !== null)}
+        action={clientsMainAction(tab, { can: { ...viewer.can, createClient: canAddClient } }, selected !== null)}
         customerId={selectedId}
         source={workChip ? createSourceOf(workChip) : null}
         createStudio={createStudio}
@@ -124,6 +128,7 @@ export default async function CustomersPage({ params, searchParams }: { params: 
             workChip={workChip}
             workStatus={workStatus}
             createStudio={createStudio}
+            canAddClient={canAddClient}
           />
         </Suspense>
       </ClientsTabBody>
@@ -150,6 +155,8 @@ interface BodyProps {
   workStatus: WorkStatus | null;
   /** OGS-367: cờ createStudio.client bật và người xem tạo được khách — nút Tạo mở drawer. */
   createStudio: boolean;
+  /** OGS-383: hiện nút Tạo khách (space Clients + quyền tạo khách ở đó + vai CEO / Quản lý). */
+  canAddClient: boolean;
 }
 
 async function TabBody(props: BodyProps) {
@@ -171,7 +178,7 @@ async function TabBody(props: BodyProps) {
  * Danh sách (OGS-357, mockup Tab 1): 4 thẻ số + List / Kanban (&view=kanban — đổi tại chỗ trong thân tab) + khối Tổng quan danh mục. Đang chọn
  * 1 khách ở ô Phạm vi → chỉ khách đó. Tiền danh mục chỉ tính + gửi khi canSeePortfolioMoney (CEO / Tài chính) — vai khác không có số nào.
  */
-async function ListBody({ spaceId, session, viewer, rows, selected, listView, createStudio }: BodyProps) {
+async function ListBody({ spaceId, session, viewer, rows, selected, listView, createStudio, canAddClient }: BodyProps) {
   const scoped = selected ? [selected] : rows;
   const projectStudio = isCreateStudioOn("project", process.env);
   const [space, policy, listRows, canDelete, finance, canProject] = await Promise.all([
@@ -189,7 +196,7 @@ async function ListBody({ spaceId, session, viewer, rows, selected, listView, cr
       customerId={selected?.id ?? null}
       rows={listRows}
       view={listView}
-      canCreate={viewer.can.createClient}
+      canCreate={canAddClient}
       createStudio={createStudio}
       canExport={policy?.has("customer.export") ?? false}
       canDelete={canDelete}

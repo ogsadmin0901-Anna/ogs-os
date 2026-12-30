@@ -109,7 +109,8 @@ export type GoogleMonthState = { status: "loading" } | GoogleCalendarRead;
 /** Trạng thái gộp để vẽ: đang tải · có họp (kèm cờ lỗi một phần) · cần kết nối · chưa bật · lỗi. */
 export type GoogleView =
   | { status: "loading" }
-  | { status: "ok"; error: string | null }
+  /** OGS-372: `meetingReconnect` = cần kết nối lại để đồng bộ lịch "OGS Meeting". */
+  | { status: "ok"; error: string | null; meetingReconnect?: true }
   | { status: "disconnected" }
   | { status: "reconnect" }
   | { status: "not-configured" }
@@ -133,7 +134,8 @@ export function combineGoogleMonths(months: readonly Ymd[], states: ReadonlyMap<
   }
   if (list.length > 0 && list.every((x) => x.state.status === "error")) return { view: { status: "error", message: error ?? "" }, events: [] };
   if (has("loading")) return { view: { status: "loading" }, events };
-  return { view: { status: "ok", error }, events };
+  const reconnect = list.some((x) => (x.state.status === "ok" || x.state.status === "error") && x.state.meetingReconnect === true);
+  return { view: { status: "ok", error, ...(reconnect ? { meetingReconnect: true as const } : {}) }, events };
 }
 
 /** Ngày có họp (cho chấm lịch nhỏ) trong [range]. */

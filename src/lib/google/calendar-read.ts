@@ -6,6 +6,8 @@ import { googleConfig } from "./config";
 import { googleAccessToken, googleAccountEmail, GoogleNotConnectedError } from "./account";
 import { GoogleApiError, listEventsPage } from "./calendar-api";
 import { nextPageToken, parseGoogleEvents } from "./calendar-events-model";
+import { needsReconnect } from "./meeting-gsync-model";
+import { db } from "@/lib/db";
 
 // OGS-208 — đọc sự kiện Google Calendar của CHÍNH người đăng nhập (userId lấy từ phiên ở server action, không nhận từ trình duyệt).
 // Không lưu sự kiện vào DB: chỉ cache 5 phút theo từng người (Redis — mất Redis thì gọi thẳng Google mỗi lần). Ngắt kết nối → xoá cache.
@@ -86,20 +88,23 @@ export async function readGoogleEvents(
   if (!googleConfig()) return { status: "not-configured" };
   const email = await googleAccountEmail(userId);
   if (!email) return { status: "disconnected" };
+  // OGS-372: nhắc kết nối lại 1 lần khi thiếu quyền lịch "OGS Meeting" (không cache — kết nối lại xong là hết nhắc).
+  const sync = await db.googleCalendarSync.findUnique({ where: { userId }, select: { appScope: true, googleEmail: true } });
+  const reconnect = needsReconnect({ accountEmail: email, sync }) ? { meetingReconnect: true } : {};
   const key = cacheKey(userId, from, to);
   const hit = await readCache(key);
-  if (hit && hit.email === email) return { status: "ok", ...hit };
+  if (hit && hit.email === email) return { status: "ok", ...hit, ...reconnect };
   try {
     const token = await googleAccessToken(userId);
     const events = await fetchEvents(token, from, to, messages.untitled);
     const value: CachedEvents = { email, fetchedAt: new Date().toISOString(), events };
     await writeCache(key, value);
-    return { status: "ok", ...value };
+    return { status: "ok", ...value, ...reconnect };
   } catch (err) {
     if (err instanceof GoogleNotConnectedError) return { status: "reconnect" };
     // 401 = token không còn hợp lệ; 403 = thiếu quyền lịch → cần kết nối lại.
     if (err instanceof GoogleApiError && (err.status === 401 || err.status === 403)) return { status: "reconnect" };
     console.error("[google] đọc sự kiện Google Calendar thất bại", err);
-    return { status: "error", email, message: messages.failed };
+    return { status: "error", email, message: messages.failed, ...reconnect };
   }
 }

@@ -1299,7 +1299,8 @@
           "dongKetNoiLai": "Google connection expired",
           "ketNoiNgan": "Connect Google",
           "ketNoiLaiNgan": "Reconnect",
-          "loiNgan": "Couldn't read Google calendar"
+          "loiNgan": "Couldn't read Google calendar",
+          "canKetNoiLaiOgs": "Reconnect to sync the OGS Meeting calendar"
         },
         "filter": {
           "tuNgay": "From",
@@ -6555,7 +6556,8 @@
           "lichNgayChon": "Selected day",
           "loiMotPhan": "Part of your Google calendar couldn't be read",
           "xemLich": "Open calendar",
-          "lichHop": "Meetings"
+          "lichHop": "Meetings",
+          "canKetNoiLaiOgs": "Reconnect Google to sync the OGS Meeting calendar."
         },
         "sapXep": "Sort",
         "sapXepValue": "Sort: {name}",
@@ -8147,7 +8149,7 @@
       "quickCreateFlows": {
         "dong": "Close",
         "dangTai": "Loading…",
-        "chonSpaceCRMDeLuu": "Choose a CRM space to save to",
+        "chuaCoKhongGianClients": "There is no Clients space yet — clients can't be added",
         "huy": "Cancel",
         "space": "Space",
         "chonSpace": "Choose space",
@@ -14155,7 +14157,6 @@
         "giuKhachKhiDoiTab": "The selected client stays when you switch tabs",
         "boLoc": "Clear filter",
         "cacTab": "Clients tabs",
-        "cacTabDuoi": "Clients tabs (bottom bar)",
         "cheDoXem": "View",
         "tab": {
           "list": "List",
@@ -15112,7 +15113,16 @@
         "warning": {
           "googleNotConnected": "The organizer hasn't connected Google — the meeting is saved but not synced to Google Calendar.",
           "guestsDropped": "External guests weren't saved — connect Google and turn on Google Calendar sync.",
-          "googleSyncFailed": "Google Calendar sync failed — the meeting is still saved in Ogs OS. Open the meeting to retry."
+          "googleSyncFailed": "Google Calendar sync failed — the meeting is still saved in Ogs OS. Open the meeting to retry.",
+          "googleReconnect": "Reconnect Google to sync the OGS Meeting calendar — the meeting is saved and will sync after you reconnect.",
+          "googleSyncRetrying": "Google Calendar is busy — the meeting is saved and Ogs OS will retry the sync automatically."
+        },
+        "sync": {
+          "NOT_CONNECTED": "Not connected",
+          "PENDING": "Waiting to sync",
+          "SYNCED": "Synced",
+          "ERROR": "Error",
+          "CONFLICT": "Conflict"
         }
       },
       "form": {
@@ -15170,12 +15180,25 @@
         "agendaGoiY": "Topics to discuss and links to review",
         "workingLink": "Working link",
         "googleCalendar": "Google Calendar",
-        "dongBoGoogle": "Sync Ogs OS → Google Calendar",
-        "dongBoGoiY": "One calendar entry, many attendees. Creating, editing or cancelling in Ogs OS updates the Google Calendar event with the same Meeting ID.",
+        "dongBoGoogle": "Two-way sync with Google Calendar",
+        "dongBoGoiY": "One calendar, many attendees. The meeting lives on the organizer's “OGS Meeting” calendar; editing or cancelling in Ogs OS or on Google updates the same meeting ID.",
         "huy": "Cancel",
         "dangLuu": "Saving…",
         "luu": "Save",
-        "taoCuocHop": "Create meeting"
+        "taoCuocHop": "Create meeting",
+        "googleCanKetNoiLai": "Reconnect Google to sync the OGS Meeting calendar.",
+        "googleNguoiChuTriCanKetNoiLai": "The organizer needs to reconnect Google to sync the OGS Meeting calendar.",
+        "ketNoiLaiGoogle": "Reconnect Google",
+        "xemTruocKhach": "What external guests will see ({count} guests)",
+        "xemTruocTieuDe": "Title",
+        "xemTruocGio": "Time",
+        "xemTruocMoTa": "Description",
+        "chuaNhap": "Not entered",
+        "khongCoMoTa": "No description",
+        "meetTaoKhiLuu": "Google Meet link is created on save",
+        "xemTruocGhiChu": "Working link, space, client / project and money amounts (masked •••) are not sent to external guests.",
+        "canhBaoSoTien": "The title or location contains a money amount — these are sent to external guests as typed (not hidden). Consider removing it before saving.",
+        "gioVn": "(GMT+7)"
       },
       "detail": {
         "khongTaiDuoc": "Couldn't load the meeting",
@@ -15212,7 +15235,33 @@
         "dong": "Close",
         "hoiHuy": "Cancel this meeting?",
         "hoiHuyMoTa": "The meeting stays on the calendar (struck through) and can't be reopened. Attendees are notified; the Google Calendar event (if any) is deleted.",
-        "khongHuy": "Keep meeting"
+        "khongHuy": "Keep meeting",
+        "caNgay": "all day",
+        "trong": "(empty)",
+        "xungDotTieuDe": "Conflict with Google Calendar",
+        "xungDotMoTa": "The same detail was just changed in both Ogs OS and Google. Ogs OS keeps its version until the organizer chooses.",
+        "truong": {
+          "title": "Title",
+          "description": "Agenda / description",
+          "time": "Time",
+          "location": "Meeting link / location",
+          "attendees": "Invitees"
+        },
+        "banOs": "Ogs OS version",
+        "banGoogle": "Google version",
+        "giuBanOs": "Keep OS version",
+        "layBanGoogle": "Use Google version",
+        "choChuTriChon": "Waiting for the organizer to choose.",
+        "moTaDaChe": "The Google version is the description with amounts hidden (the meeting has external guests). Choosing “Use Google version” replaces the Agenda with the hidden version and loses the real figures.",
+        "daGiuBanOs": "Kept the Ogs OS version and updated Google Calendar",
+        "daLayBanGoogle": "Applied the Google version to the meeting",
+        "chuaKetNoiGoogle": "Couldn't connect Google, please try again",
+        "daKetNoiLaiGoogle": "Google connected — re-syncing the meeting",
+        "canKetNoiLai": "Reconnect Google to sync the OGS Meeting calendar.",
+        "chuTriChuaKetNoi": "The organizer hasn't connected Google — changes will sync once connected.",
+        "ketNoiLaiGoogle": "Reconnect Google",
+        "ketNoiGoogle": "Connect Google",
+        "organizerNgoai": "This meeting is organized by {email} on Google — view only. You can only change your own response."
       },
       "chip": {
         "moCuocHop": "Open meeting {title}",
@@ -15874,6 +15923,7 @@
         "my-work": "Tasks",
         "crm": "Customers",
         "projects": "Projects & Tasks",
+        "general": "General",
         "ceo": "CEO overview",
         "commerce": "Commerce Operations",
         "finance": "Reports & Finance",
@@ -15887,6 +15937,7 @@
         "my-work": "Personal",
         "crm": "Customers",
         "projects": "Project",
+        "general": "General",
         "ceo": "Operations",
         "commerce": "Commerce",
         "finance": "Finance",
@@ -16800,6 +16851,7 @@
         "tasks": "Tasks",
         "calendar": "Calendar",
         "attendance": "Attendance & OT",
+        "general": "General",
         "clients": "Clients",
         "commerce": "Commerce Operations",
         "goals": "Goals",
@@ -18383,6 +18435,8 @@
     "chiDuAnKhachCoClientMoiDongGiaHan": "Only client projects (PRJ with a Client) can be closed / renewed",
     "baoGiaKhacNhanPrjCu": "The quote is for a different Brand than the old PRJ — choose a quote of the same Brand",
     "baoGiaKhacKhachPrjCu": "The quote is for a different Customer than the old PRJ — choose a quote of the same Customer",
+    "clientsSpaceChiTaoTrongClients": "Clients can only be created in the Clients space",
+    "clientsSpaceChuaCo": "There is no Clients space yet",
     "meetingKhongTonTai": "The meeting doesn't exist or you can't view it",
     "meetingChiChuTri": "Only the organizer can edit, cancel or complete the meeting",
     "meetingDaHuy": "The meeting is cancelled — it can't be edited or reopened",
@@ -18430,6 +18484,10 @@
     "taskBatchBiChan": "No task was created — can't assign to: {list}",
     "khachMoiCanGuiBaoGia": "New clients change status through the process — next step: Send the CEO-approved quote to the client (only the CEO can pick this status manually)",
     "khachMoiCanEmailDongY": "New clients change status through the process — next step: Submit the link to the client's quote approval email at the project's Approval step (New project) (only the CEO can pick this status manually)",
-    "daiTrangThaiKhongHopLe": "Invalid client status — the status bar only accepts Pitching, Negotiating contract, Active, On hold, Ended"
+    "daiTrangThaiKhongHopLe": "Invalid client status — the status bar only accepts Pitching, Negotiating contract, Active, On hold, Ended",
+    "meetingChiXemGoogle": "This meeting is organized by an outside person on Google — view only, you can only change your own response",
+    "meetingKetNoiLaiGoogle": "Reconnect Google to sync the OGS Meeting calendar",
+    "meetingHetXungDot": "The meeting no longer has a conflict — reload to see the latest version",
+    "meetingChiChuTriDongBo": "Only the organizer can retry the sync or choose a version in a conflict"
   }
 }
