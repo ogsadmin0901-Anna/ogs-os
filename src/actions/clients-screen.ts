@@ -12,7 +12,7 @@ import { CLIENT_INFO_MSG, clientInfoPatch, type ClientInfoDraft } from "@/lib/cr
 import { db } from "@/lib/db";
 import { applyTemplate } from "@/actions/process-templates";
 import { MSG as APPLY_MODEL_MSG } from "@/lib/process-templates/apply-model";
-import { CLIENT_APPLY_MSG } from "@/lib/crm/clients-screen-model";
+import { CLIENT_APPLY_MSG, isClientsWorkWriter } from "@/lib/crm/clients-screen-model";
 import { GROWTH_SOURCE_LABEL, isGrowthSource, templateGrowthSource, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { contactInputSchema } from "@/lib/crm/customer-info-model";
 import { parseInput } from "@/lib/validations/goal";
@@ -31,6 +31,7 @@ import {
   type ContactDraft,
 } from "@/lib/crm/clients-create-model";
 import { createClientStudio, loadClientStudioForm } from "@/lib/crm/client-studio-server";
+import { resolveCustomerCreateSpaceId } from "@/lib/crm/clients-space-server";
 import type { ClientStudioDraft, ClientStudioFormData, ClientStudioResult } from "@/lib/crm/client-studio-model";
 
 /** Dữ liệu gửi lên từ form Tạo khách (drawer). */
@@ -68,7 +69,8 @@ export interface CreateClientInput {
 export async function createClientFromScreen(spaceId: string, input: CreateClientInput): Promise<{ id: string; code: string | null }> {
   const session = await requireAuth();
   assertCanCreate(session);
-  const sid = await assertSpaceAccess(session, spaceId, "read");
+  // OGS-383: khách chỉ tạo trong space Clients (createCustomer cũng kiểm lại).
+  const sid = await assertSpaceAccess(session, await resolveCustomerCreateSpaceId(spaceId), "read");
   const raw = (typeof input === "object" && input !== null ? input : {}) as Partial<CreateClientInput>;
   const contacts = Array.isArray(raw.contacts) ? (raw.contacts as ContactDraft[]) : [];
   const channels = Array.isArray(raw.channels) ? raw.channels : [];
@@ -258,13 +260,13 @@ export interface ApplyFromClientsInput {
 }
 
 /**
- * Xác nhận áp mẫu (W08): chỉ CEO và Commercial Manager; khách trong phạm vi xem, thuộc space đang mở; mẫu phải thuộc đúng nguồn đang áp.
+ * Xác nhận áp mẫu (W08): CEO, Tài chính, Quản lý, Staff — bot bị chặn (isClientsWorkWriter; Tài chính được từ Anna 29/12); khách trong phạm vi xem, thuộc space đang mở; mẫu phải thuộc đúng nguồn đang áp.
  * Tạo việc qua applyTemplate (OGS-67 / OGS-215 — dự án của khách, PIC, Epic chung, khoá chống trùng) và gắn Nguồn tăng trưởng cho việc chính.
  * Áp lại cùng nguồn + nhãn + dự án (bước đã có việc) → "Mẫu này đã áp cho dự án này, không tạo trùng.", không tạo gì.
  */
 export async function applyTemplateFromClients(spaceId: string, input: ApplyFromClientsInput): Promise<{ created: number }> {
   const session = await requireAuth();
-  if (!canCreateClient(session.user.workScope, session.user.role === "SYSTEM")) throw new ActionError(CLIENT_APPLY_MSG.manageDenied);
+  if (!isClientsWorkWriter(session.user.workScope, session.user.role === "SYSTEM")) throw new ActionError(CLIENT_APPLY_MSG.manageDenied);
   const raw = (typeof input === "object" && input !== null ? input : {}) as Partial<ApplyFromClientsInput>;
   const { access } = await screenCustomer(session, spaceId, raw.customerId);
   if (!isGrowthSource(raw.source)) throw new ActionError(CLIENT_APPLY_MSG.wrongSource);

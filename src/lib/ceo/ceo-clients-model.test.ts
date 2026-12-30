@@ -430,7 +430,13 @@ test("Không viết luật doanh thu thứ hai: máy chủ lấy số từ Tab 1
   const fn = radar.slice(radar.indexOf("export async function loadPlanViewWithOverdue"));
   assert.match(fn.split("\n").slice(1, 6).join("\n"), /\{\n\s*await assertCeoRadar\(session\);/);
   const page = read("src/app/(dashboard)/ceo/page.tsx");
-  assert.match(page, /tab === "clients" \|\|/, "periodLinked");
+  // OGS-380: phần đầu chung (Kỳ báo cáo + Làm mới) vẽ ngay ngoài Suspense — Kỳ chỉ hiện 1 lần, phần số tải sau.
+  const clientsAt = page.indexOf('if (tab === "clients")');
+  const block = page.slice(clientsAt, page.indexOf("\n  }\n", clientsAt));
+  assert.ok(block.indexOf('hero("clients", t("hero.tieuDe"), t("hero.moTa"))') > 0);
+  assert.ok(block.indexOf('hero("clients"') < block.indexOf("<Suspense"), "phần đầu trước Suspense");
+  const view = read("src/components/ceo/ceo-clients-view.tsx");
+  assert.doesNotMatch(view, /function Hero|data-ceo-clients-hero|kyBaoCao|kyLabel|CeoRefreshButton/, "không còn phần đầu cũ / dòng Kỳ lặp");
   assert.match(page, /<Suspense key=\{shell\.period\} fallback=\{<CeoClientsSkeleton/);
   assert.match(page, /<CeoClientsTab session=\{session\} period=\{period\} today=\{today\} canViewMoney=\{finance\.canView\}/);
 });

@@ -59,6 +59,21 @@ export function parseMyWorkSection(raw: string | string[] | null | undefined): M
   return v === "ai" ? "ai" : "tasks";
 }
 
+/** Chỗ mở đầu của trang Công việc: tab Việc của tôi / AI cần tôi xử lý, hoặc (OGS-380) Hộp xử lý lọc sẵn «Chờ duyệt». */
+export type MyWorkStart = MyWorkSection | "approvals";
+
+/**
+ * OGS-380: link «Chờ tôi duyệt» từ Tổng quan CEO (cảnh báo «Chờ duyệt» tab Quản trị bằng AI, «Việc cần CEO xử lý» tab CEO Radar) → trang
+ * Công việc mở thẳng Hộp xử lý, lọc «Chờ duyệt» — đúng danh sách «Chờ tôi duyệt» (cùng nguồn /api/v1/approvals/mine), không có chỗ thứ 2.
+ */
+export const MY_WORK_APPROVALS_HREF = `${MY_WORK_HREF}&${MY_WORK_SECTION_PARAM}=approvals`;
+
+/** ?section= → chỗ mở đầu: "ai" · "approvals" · còn lại "tasks". */
+export function parseMyWorkStart(raw: string | string[] | null | undefined): MyWorkStart {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  return v === "approvals" ? "approvals" : parseMyWorkSection(v);
+}
+
 // ---------- Tab AI ----------
 
 /** 1 dòng của trang "Chờ tôi" (WaitingRow) — chỉ phần tab AI dùng. */

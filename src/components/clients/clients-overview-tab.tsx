@@ -315,6 +315,27 @@ function FinancePanel({ finance }: { finance: ClientFinance }) {
         <span>{t("phanTramDaThu", { n: finance.percent })}</span>
         <Bar percent={finance.percent} label={t("phanTramDaThu", { n: finance.percent })} />
       </div>
+      {/* OGS-378 — cách A: tiền cọc / thu hộ không nằm trong Đã thu, hiện riêng bên dưới (đủ chữ số, canh phải). */}
+      <dl className="sectionbody heldmoney" data-c360-held-money>
+        <div data-money="deposit">
+          <dt>
+            {t("tienCoc")}
+            <small>{t("tienCocGoiY")}</small>
+          </dt>
+          <dd>
+            <Money value={finance.depositReceived} />
+          </dd>
+        </div>
+        <div data-money="collection">
+          <dt>
+            {t("thuHo")}
+            <small>{t("thuHoGoiY")}</small>
+          </dt>
+          <dd>
+            <Money value={finance.collectionReceived} />
+          </dd>
+        </div>
+      </dl>
     </section>
   );
 }

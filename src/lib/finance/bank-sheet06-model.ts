@@ -1,5 +1,5 @@
 import type { ExportColumn, ExportValue } from "@/lib/finance/finance-export-model";
-import { formatDmy, formatMoneyVnd } from "@/lib/finance/invoice-sheet03-model";
+import { formatDmy, formatMoneyVnd, headerKey, parseSheetDate } from "@/lib/finance/invoice-sheet03-model";
 
 // OGS-250 — tab Đối soát ngân hàng theo ĐÚNG sheet "06 Bank Reconciliation" (file 03. OGS_FIN_Operations_Master):
 //  - Bảng A (13 cột): 1 dòng khớp MAT-NNNN = 1 giao dịch NH × 1 chứng từ (fin_bank_match).
@@ -316,6 +316,95 @@ export function sheet06BExportColumns(): ExportColumn[] {
 
 export function sheet06BExportRow(r: Sheet06BRecord): ExportValue[] {
   return SHEET06B_COLUMNS.map((c) => r[c]);
+}
+
+// ---------- Đọc file FO (OGS-395) ----------
+// File .xlsx tải từ FO "03. OGS_FIN_Operations_Master": sheet tên bắt đầu bằng "06". Bảng A (A–M) và bảng B (Q–Z) tìm theo TÊN cột trong
+// 30 hàng đầu (FO: tiêu đề ở hàng 4, dữ liệu từ hàng 5) — mỗi bảng 1 hàng tiêu đề riêng, không phụ thuộc vị trí cột. Chỉ đọc dòng có
+// Match_ID (bảng A) / Tháng (bảng B). Ô công thức đọc giá trị đã tính (table-reader readXlsx). Tham số ở N–O không đọc (giữ 1 ₫ / 7 ngày).
+
+export type Sheet06Table = readonly (readonly string[])[];
+
+export interface Sheet06FileRow<C extends string> {
+  /** Số hàng trong Excel (1 = hàng đầu). */
+  line: number;
+  cells: Partial<Record<C, string>>;
+}
+
+/** Cột bắt buộc có trong hàng tiêu đề (cột nhập của bảng). */
+export const SHEET06A_REQUIRED: readonly Sheet06AColumn[] = ["Match_ID", "Bank_Txn_ID", "Doc Type", "Doc_ID", "Amount matched"];
+export const SHEET06B_REQUIRED: readonly Sheet06BColumn[] = ["Tháng", ...SHEET06B_INPUT_COLUMNS];
+/** Số dòng tối đa 1 lần nhập (mỗi bảng). */
+export const SHEET06_MAX_ROWS = 5000;
+const HEADER_SCAN_ROWS = 30;
+
+/** Tên cột → cột (tên đầy đủ + tên bỏ phần trong ngoặc, vd "Opening" → "Opening (sao kê)"). */
+function headerIndex<C extends string>(columns: readonly C[]): Map<string, C> {
+  const m = new Map<string, C>();
+  for (const c of columns) m.set(headerKey(c), c);
+  for (const c of columns) {
+    const short = headerKey(c.replace(/\([^)]*\)/g, ""));
+    if (short && !m.has(short)) m.set(short, c);
+  }
+  return m;
+}
+
+const A_INDEX = headerIndex(SHEET06A_COLUMNS);
+const B_INDEX = headerIndex(SHEET06B_COLUMNS);
+
+/** Hàng tiêu đề đầu tiên (trong 30 hàng) có ĐỦ cột bắt buộc → dòng dữ liệu bên dưới có ô `keyCol` không trống. */
+function readTable<C extends string>(table: Sheet06Table, index: ReadonlyMap<string, C>, required: readonly C[], keyCol: C): Sheet06FileRow<C>[] | null {
+  for (let r = 0; r < Math.min(table.length, HEADER_SCAN_ROWS); r++) {
+    const cols = new Map<number, C>();
+    table[r].forEach((h, i) => {
+      const c = index.get(headerKey(String(h ?? "")));
+      if (c && ![...cols.values()].includes(c)) cols.set(i, c);
+    });
+    const found = new Set(cols.values());
+    if (!required.every((c) => found.has(c))) continue;
+    const rows: Sheet06FileRow<C>[] = [];
+    for (let i = r + 1; i < table.length; i++) {
+      const cells: Partial<Record<C, string>> = {};
+      for (const [idx, col] of cols) cells[col] = String(table[i][idx] ?? "").trim();
+      if (cells[keyCol]) rows.push({ line: i + 1, cells });
+    }
+    return rows;
+  }
+  return null;
+}
+
+export type Sheet06FileError = "missingSheet06" | "badHeader06A" | "badHeader06B" | "tooManyRows";
+
+export type Sheet06Located =
+  | { ok: true; a: Sheet06FileRow<Sheet06AColumn>[]; b: Sheet06FileRow<Sheet06BColumn>[] }
+  | { ok: false; error: Sheet06FileError };
+
+/** Đọc sheet 06 của file FO: sheet tên bắt đầu bằng "06" (vd "06 Bank Reconciliation"); thiếu sheet / thiếu tiêu đề → lỗi. */
+export function locateSheet06(sheets: ReadonlyMap<string, Sheet06Table>): Sheet06Located {
+  const table = [...sheets].find(([n]) => headerKey(n).startsWith("06"))?.[1];
+  if (!table) return { ok: false, error: "missingSheet06" };
+  const a = readTable(table, A_INDEX, SHEET06A_REQUIRED, "Match_ID");
+  if (!a) return { ok: false, error: "badHeader06A" };
+  const b = readTable(table, B_INDEX, SHEET06B_REQUIRED, "Tháng");
+  if (!b) return { ok: false, error: "badHeader06B" };
+  if (a.length > SHEET06_MAX_ROWS || b.length > SHEET06_MAX_ROWS) return { ok: false, error: "tooManyRows" };
+  return { ok: true, a, b };
+}
+
+/** Ô Tháng: "2026-01", "01/2026", "1/2026", ngày (YYYY-MM-DD, dd/mm/yyyy, số ngày Excel) → "YYYY-MM". Không đọc được → null. */
+export function parseSheetMonth(raw: string): string | null {
+  const s = raw.trim();
+  let m: RegExpExecArray | null;
+  let y: number;
+  let mo: number;
+  if ((m = /^(\d{4})[-/.](\d{1,2})$/.exec(s))) [y, mo] = [Number(m[1]), Number(m[2])];
+  else if ((m = /^(\d{1,2})[-/.](\d{4})$/.exec(s))) [y, mo] = [Number(m[2]), Number(m[1])];
+  else {
+    const p = parseSheetDate(s);
+    if (!p.ok || !p.value) return null;
+    return p.value.slice(0, 7);
+  }
+  return mo >= 1 && mo <= 12 ? `${y}-${String(mo).padStart(2, "0")}` : null;
 }
 
 // ---------- Form dòng khớp (nhãn = tên cột sheet 06) ----------

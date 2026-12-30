@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { forbidden, redirect, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
@@ -11,7 +12,6 @@ import { loadClientListRows, loadClientRows, loadClientsFormLookups, loadClients
 import { canSeePortfolioMoney } from "@/lib/crm/clients-list-model";
 import {
   CLIENTS_TABS,
-  ALL_SERVICES,
   canonicalClientsSearch,
   clientsBase,
   clientsMainAction,
@@ -19,7 +19,7 @@ import {
   parseClientParam,
   parseClientSection,
   parseClientsListView,
-  parseWorkService,
+  parseWorkChip,
   parseWorkStatusParam,
   resolveClientsTab,
   selectedInScope,
@@ -28,24 +28,23 @@ import {
   type ClientsListView,
   type ClientsTab,
   type ClientsViewer,
-  type WorkServiceView,
 } from "@/lib/crm/clients-screen-model";
 import { loadClientInfo } from "@/lib/crm/clients-info-server";
 import { loadClient360 } from "@/lib/crm/client-360-server";
 import type { WorkStatus } from "@/lib/work-item-status";
 import { loadWorkingLinkStudio } from "@/lib/crm/customer-working-link-server";
 import { DEFAULT_STUDIO_QUERY, STUDIO_PAGE_SIZE, type WorkingLinkStudioData } from "@/lib/crm/customer-working-link-studio-model";
-import { loadClientsWorkTree } from "@/lib/crm/clients-work-tree-server";
-import { monthRange } from "@/lib/crm/clients-work-tree-model";
+import { loadClientWork } from "@/lib/crm/clients-work-server";
+import { CLIENT_WORK_PREFS_COOKIE, clientWorkStatusFilterOf, createSourceOf, parseClientWorkPrefs, type ClientWorkChip } from "@/lib/crm/clients-work-model";
 import { vnToday } from "@/lib/calendar-time";
-import { ClientsScopeBar, ClientsStudioHeader, ClientsStudioTabs, ClientsTabBody, ClientsTabsBar } from "@/components/clients/clients-nav";
+import { ClientsScopeBar, ClientsStudioHeader, ClientsStudioTabs, ClientsTabBody } from "@/components/clients/clients-nav";
 import { ClientsListTab } from "@/components/clients/clients-list-tab";
 import { Client360Tab } from "@/components/clients/clients-overview-tab";
 import { ClientsLinksTab } from "@/components/clients/clients-links-tab";
-import { ClientsCatalogTab } from "@/components/clients/clients-catalog-tab";
-import { ClientsCommerceTab } from "@/components/clients/clients-commerce-tab";
+import { ClientsWorkTab } from "@/components/clients/clients-work-tab";
 import { ScreenEmpty, ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
 import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
+import { canCreateCustomerIn } from "@/lib/crm/clients-space-server";
 
 // OGS-356 — Client Studio V3 (khung US0): màn "Khách hàng" còn 4 tab — Danh sách (?tab=list, Kanban: &view=kanban) · Client 360 (?tab=client,
 // khối Thông tin: &section=info) · Working link (?tab=links) · Công việc (?tab=work; Vận hành thương mại: &service=all|<nguồn>). Phần đầu màn,
@@ -62,6 +61,7 @@ import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
 // Trạng thái) từ dòng trạng thái ở Tiến độ công việc.
 // OGS-367: cờ createStudio.client bật → nút chính "＋ Tạo khách" (và nút Tạo ở Danh sách trống) mở drawer Create Studio; ?create=1 (từ
 // /customers/new) mở sẵn drawer ở tab Danh sách. Tắt cờ → link trang /customers/new cũ như trước.
+// OGS-383: nút Tạo khách (đầu màn + Danh sách trống) chỉ hiện ở space Clients khi người xem có quyền tạo khách ở đó (canCreateCustomerIn).
 
 type Params = Promise<{ spaceId: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -88,21 +88,24 @@ export default async function CustomersPage({ params, searchParams }: { params: 
   const selectedId = selected?.id ?? null;
   const listView = parseClientsListView(sp.view);
   const section = parseClientSection(sp.section);
-  const work = parseWorkService(sp.service);
-  const workStatus = tab === "work" && work.kind === "catalog" ? parseWorkStatusParam(sp.status) : null;
+  const workChip = tab === "work" ? parseWorkChip(sp.service) : null;
+  // OGS-358: ?status= từ dòng trạng thái ở Tiến độ công việc (Client 360) → ô Trạng thái chọn sẵn (link có ?service= thì bỏ qua, như clientsTabHref).
+  const workStatus = tab === "work" && !workChip ? parseWorkStatusParam(sp.status) : null;
   const tabs = CLIENTS_TABS.map((key) => ({ key, href: clientsTabHref(spaceId, key, selectedId) }));
-  const createStudio = viewer.can.createClient && isCreateStudioOn("client", process.env);
+  // OGS-383: nút Tạo khách chỉ ở space Clients + quyền "Tạo khách hàng" ở chính space đó (vai CEO / Quản lý như cũ).
+  const canAddClient = viewer.can.createClient && (await canCreateCustomerIn(session, spaceId));
+  const createStudio = canAddClient && isCreateStudioOn("client", process.env);
   const autoCreate = createStudio && tab === "list" && sp.create === "1";
   // OGS-357: List / Kanban đổi tại chỗ trong thân tab Danh sách (giữ bộ lọc) → không đưa listView vào khoá dựng lại.
-  const bodyKey = [tab, requested ?? "", section, work.kind === "commerce" ? (work.source ?? ALL_SERVICES) : "", workStatus ?? ""].join(":");
+  const bodyKey = [tab, requested ?? "", section, workChip ?? "", workStatus ?? ""].join(":");
 
   return (
     <div className="min-w-0 max-[600px]:pb-4">
       <ClientsStudioHeader
         spaceId={spaceId}
-        action={clientsMainAction(tab, viewer, selected !== null)}
+        action={clientsMainAction(tab, { can: { ...viewer.can, createClient: canAddClient } }, selected !== null)}
         customerId={selectedId}
-        source={tab === "work" && work.kind === "commerce" ? work.source : null}
+        source={workChip ? createSourceOf(workChip) : null}
         createStudio={createStudio}
         autoCreate={autoCreate}
       />
@@ -120,9 +123,10 @@ export default async function CustomersPage({ params, searchParams }: { params: 
             selected={selected}
             listView={listView}
             section={section}
-            work={work}
+            workChip={workChip}
             workStatus={workStatus}
             createStudio={createStudio}
+            canAddClient={canAddClient}
           />
         </Suspense>
       </ClientsTabBody>
@@ -143,11 +147,14 @@ interface BodyProps {
   selected: ClientRow | null;
   listView: ClientsListView;
   section: ClientSection;
-  work: WorkServiceView;
-  /** Tab Công việc · Danh mục việc: ?status= lọc sẵn Trạng thái. */
+  /** ?service= của tab Công việc (link cũ) → chip mở sẵn; null = lựa chọn đã lưu. */
+  workChip: ClientWorkChip | null;
+  /** Tab Công việc: ?status= (từ Client 360) → ô Trạng thái chọn sẵn, thẻ Tổng việc + chip Tất cả. */
   workStatus: WorkStatus | null;
   /** OGS-367: cờ createStudio.client bật và người xem tạo được khách — nút Tạo mở drawer. */
   createStudio: boolean;
+  /** OGS-383: hiện nút Tạo khách (space Clients + quyền tạo khách ở đó + vai CEO / Quản lý). */
+  canAddClient: boolean;
 }
 
 async function TabBody(props: BodyProps) {
@@ -169,7 +176,7 @@ async function TabBody(props: BodyProps) {
  * Danh sách (OGS-357, mockup Tab 1): 4 thẻ số + List / Kanban (&view=kanban — đổi tại chỗ trong thân tab) + khối Tổng quan danh mục. Đang chọn
  * 1 khách ở ô Phạm vi → chỉ khách đó. Tiền danh mục chỉ tính + gửi khi canSeePortfolioMoney (CEO / Tài chính) — vai khác không có số nào.
  */
-async function ListBody({ spaceId, session, viewer, rows, selected, listView, createStudio }: BodyProps) {
+async function ListBody({ spaceId, session, viewer, rows, selected, listView, createStudio, canAddClient }: BodyProps) {
   const scoped = selected ? [selected] : rows;
   const [space, policy, listRows, canDelete, finance] = await Promise.all([
     db.space.findUnique({ where: { id: spaceId }, select: { key: true } }),
@@ -185,7 +192,7 @@ async function ListBody({ spaceId, session, viewer, rows, selected, listView, cr
       customerId={selected?.id ?? null}
       rows={listRows}
       view={listView}
-      canCreate={viewer.can.createClient}
+      canCreate={canAddClient}
       createStudio={createStudio}
       canExport={policy?.has("customer.export") ?? false}
       canDelete={canDelete}
@@ -262,42 +269,30 @@ async function LinksBody({ spaceId, session, rows, selected }: BodyProps) {
   return <ClientsLinksTab spaceId={spaceId} hasCustomers={rows.length > 0} data={data} />;
 }
 
-/** Công việc: Danh mục việc (mặc định) hoặc Vận hành thương mại theo nguồn (?service=). Chỉ việc thuộc khối việc của vai. */
-async function WorkBody({ spaceId, session, viewer, rows, selected, work, workStatus }: BodyProps) {
-  const t = await getTranslations("components.clients.studio");
+/**
+ * Công việc (OGS-360): việc của khách đang chọn (Tất cả = mọi khách trong phạm vi) theo kỳ + bảng số 4 thẻ × 9 chip do máy chủ đếm, chỉ khối việc
+ * của vai. Kỳ (Ngày / Tuần / Tháng) + thẻ / chip / chế độ / nhóm đọc từ cookie riêng của tab; ?service= (link cũ) thắng chip đã lưu;
+ * ?status= (OGS-358, từ Client 360) chọn sẵn ô Trạng thái và mở thẻ Tổng việc + chip Tất cả (không lưu đè lựa chọn).
+ */
+async function WorkBody({ spaceId, session, viewer, rows, selected, workChip, workStatus }: BodyProps) {
   const customerId = selected?.id ?? null;
-  const views = [
-    { key: "catalog" as const, href: clientsTabHref(spaceId, "work", customerId), label: t("workView.catalog") },
-    { key: "commerce" as const, href: clientsTabHref(spaceId, "work", customerId, { service: ALL_SERVICES }), label: t("workView.commerce") },
-  ];
-  const bar = <ClientsTabsBar ariaLabel={t("cheDoXem")} active={work.kind} tabs={views} small />;
-  const source = work.kind === "commerce" ? work.source : null;
-  const data = await loadClientsWorkTree(session, rows, customerId ? [customerId] : rows.map((r) => r.id), {
+  const saved = parseClientWorkPrefs((await cookies()).get(CLIENT_WORK_PREFS_COOKIE)?.value);
+  const prefs = workChip ? { ...saved, chip: workChip } : workStatus ? { ...saved, card: "total" as const, chip: "all" as const } : saved;
+  const data = await loadClientWork(session, rows, customerId ? [customerId] : rows.map((r) => r.id), {
     areas: viewer.workAreas,
-    withLive: source === "livestream",
+    view: prefs.view,
+    anchor: vnToday(),
   });
-  if (work.kind === "catalog") {
-    return (
-      <>
-        {bar}
-        <ClientsCatalogTab spaceId={spaceId} hasCustomers={rows.length > 0} data={data} today={vnToday()} initialStatus={workStatus} />
-      </>
-    );
-  }
   return (
-    <>
-      {bar}
-      <ClientsCommerceTab
-        spaceId={spaceId}
-        customerId={customerId}
-        source={source}
-        data={{ brands: data.brands, projects: data.projects, tasks: data.tasks, truncated: data.truncated }}
-        liveShifts={data.liveShifts}
-        monthDefaults={monthRange(vnToday())}
-        today={vnToday()}
-        canManage={viewer.can.applyTemplate}
-        hasCustomers={rows.length > 0}
-      />
-    </>
+    <ClientsWorkTab
+      spaceId={spaceId}
+      customerId={customerId}
+      hasCustomers={rows.length > 0}
+      initial={data}
+      prefs={prefs}
+      fromServiceLink={workChip !== null}
+      initialStatus={clientWorkStatusFilterOf(workStatus)}
+      can={{ createTask: viewer.can.createTask, applyTemplate: viewer.can.applyTemplate, editWork: viewer.can.editWork }}
+    />
   );
 }

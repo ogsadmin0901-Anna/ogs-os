@@ -1,3 +1,4 @@
+import "./ceo-tasks-tab5.css";
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import type { AuthSession } from "@/lib/require-auth";
@@ -7,14 +8,13 @@ import type { CeoTasksData } from "@/lib/ceo/ceo-tasks-model";
 import { loadCeoTasksData } from "@/lib/ceo/ceo-tasks-server";
 import { ScreenErrorRefresh } from "@/components/screen-state";
 import { CeoHeader, type CeoShellData } from "@/components/ceo/ceo-ui";
-import { CeoTasksHero } from "@/components/ceo/ceo-tasks-hero";
+import { CeoTabHero } from "@/components/ceo/ceo-tab-hero";
 import { CeoTasksView } from "@/components/ceo/ceo-tasks-view";
 
 // Tab «Hiệu suất công việc» của Tổng quan CEO (/ceo?tab=tasks — OGS-191 → OGS-342 dựng lại theo mockup Anna 28/12). Trang /ceo chỉ gắn 1
 // nhánh render; toàn bộ nội dung tab ở đây. Server component — trang đã qua cổng quyền CEO (luật CEO Radar) trước.
-// Khung đầu: thanh 7 tab (CeoHeader toolbar={false} — như Tab 2 / Tab 3), rồi khung `.ceo-dp` (CSS Tab 5): đầu tab (Kỳ báo cáo + Làm mới)
-// hiện ngay; banner → 4 thẻ KPI → Delivery + Điểm nghẽn → bảng Hiệu suất theo PIC → Mở chi tiết → Việc của Agent tải trong Suspense theo kỳ
-// chung (?ky=). Trạng thái: Đang tải → khung xương · Kỳ không có việc → thẻ 0, biểu đồ / bảng ghi câu trống · Lỗi → câu báo + Thử lại
+// Khung đầu: thanh 7 tab (CeoHeader) + phần đầu chung (CeoTabHero — OGS-380) hiện ngay; rồi khung `.ceo-dp` (CSS Tab 5, nạp ở đây): banner →
+// 4 thẻ KPI → Delivery + Điểm nghẽn → bảng Hiệu suất theo PIC → Mở chi tiết → Việc của Agent tải trong Suspense theo kỳ chung (?ky=). Trạng thái: Đang tải → khung xương · Kỳ không có việc → thẻ 0, biểu đồ / bảng ghi câu trống · Lỗi → câu báo + Thử lại
 // trong khung (tab khác không ảnh hưởng).
 
 export function CeoTasksTab({
@@ -32,9 +32,8 @@ export function CeoTasksTab({
 }) {
   return (
     <div className="space-y-5 animate-fade-in">
-      <CeoTasksHeader locale={locale} shell={shell} />
+      <CeoTasksHeader locale={locale} shell={shell} today={today} />
       <div className="ceo-dp" data-ceo-tasks>
-        <CeoTasksHero period={shell.period} today={today} />
         <Suspense key={shell.period} fallback={<CeoTasksSkeleton />}>
           <CeoTasksBody session={session} period={period} />
         </Suspense>
@@ -43,9 +42,14 @@ export function CeoTasksTab({
   );
 }
 
-async function CeoTasksHeader({ locale, shell }: { locale: BizLocale; shell: CeoShellData }) {
+async function CeoTasksHeader({ locale, shell, today }: { locale: BizLocale; shell: CeoShellData; today: string }) {
   const t = await getTranslations("components.ceo.ceoTasks");
-  return <CeoHeader subtitle={t("subtitle")} active="tasks" locale={locale} toolbar={false} shell={shell} />;
+  return (
+    <>
+      <CeoHeader subtitle={t("subtitle")} active="tasks" locale={locale} shell={shell} />
+      <CeoTabHero tab="tasks" locale={locale} title={t("hero.title")} desc={t("hero.desc")} period={shell.period} today={today} />
+    </>
+  );
 }
 
 async function CeoTasksSkeleton() {
