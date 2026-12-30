@@ -51,8 +51,10 @@ test("file SQL OGS-202: thêm cột due_date chạy lại an toàn, không BEGIN
 
 test("AC4: trang, API, loader kiểm quyền riêng TRƯỚC khi đọc", () => {
   const page = read("src/app/(dashboard)/finance/page.tsx");
-  assert.match(page, /const canRecon = await canViewFinanceRecon\(session\.user\.id\);\n\s*if \(!canRecon && FINANCE_RECON_TABS\.includes\(loc\.tab\)\) forbidden\(\);/);
+  // OGS-404: Đối soát là sub-tab của tab Ngân hàng & Đối soát — needsReconPermission gồm tab AR & AP + sub-tab Đối soát; sub-tab ẩn khi thiếu quyền.
+  assert.match(page, /const canRecon = await canViewFinanceRecon\(session\.user\.id\);\n\s*if \(!canRecon && needsReconPermission\(loc\)\) forbidden\(\);/);
   assert.match(page, /FINANCE_TABS\.filter\(\(x\) => canRecon \|\| !FINANCE_RECON_TABS\.includes\(x\.key\)\)/);
+  assert.match(page, /\.filter\(\(sub\) => canRecon \|\| !FINANCE_RECON_SUBTABS\.includes\(sub\)\)/);
   for (const route of ["src/app/api/v1/finance-reconciliation/route.ts", "src/app/api/v1/finance-arap/route.ts"]) {
     const src = read(route);
     assert.match(src, /apiV1Route\(async \(\{ session, request \}\) => \{\n\s*if \(!\(await canViewFinanceRecon\(session\.user\.id\)\)\) throw new ApiV1Error\(403, FORBIDDEN_BODY\.error\);/, route);

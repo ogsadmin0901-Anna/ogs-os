@@ -166,7 +166,8 @@ test("AC5: 3 nút đúng thứ tự, mở đúng tab Hóa đơn, Khoản chi, Gi
   };
   assert.deepEqual(loc(FINANCE_HOME_ACTIONS[0].href), { tab: "revenue", sub: "invoices" });
   assert.deepEqual(loc(FINANCE_HOME_ACTIONS[1].href), { tab: "expense", sub: "expenses" });
-  assert.deepEqual(loc(FINANCE_HOME_ACTIONS[2].href), { tab: "bank", sub: null });
+  // OGS-404: ?tab=bank mở tab Ngân hàng & Đối soát, sub-tab Giao dịch.
+  assert.deepEqual(loc(FINANCE_HOME_ACTIONS[2].href), { tab: "bank", sub: "transactions" });
   for (const a of FINANCE_HOME_ACTIONS) assert.match(a.href, /^\/finance\?/);
 });
 

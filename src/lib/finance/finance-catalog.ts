@@ -206,8 +206,8 @@ export const FINANCE_TABS = [
   { key: "tasks" },
   { key: "revenue" },
   { key: "expense" },
+  // OGS-404 (FIN Studio V4 Tab 5): "Ngân hàng & Đối soát" = Giao dịch NH + Đối soát gộp 1 tab, 2 sub-tab (?sub=transactions|reconciliation).
   { key: "bank" },
-  { key: "reconciliation" },
   { key: "arap" },
   { key: "pnl" },
   { key: "model2027" },
@@ -227,8 +227,16 @@ export const FINANCE_HIDDEN_TABS: readonly FinanceTab[] = ["model2027"];
 /** OGS-401: neo của 2 phần AR / AP ở tab Công nợ (nút "Xem AR" / "Xem AP" của Tổng quan → /finance?tab=arap#fin-ar). */
 export const ARAP_ANCHOR = { ar: "fin-ar", ap: "fin-ap" } as const;
 
-/** OGS-202: 2 tab cần quyền riêng finance.recon.view — không có quyền thì ẩn tab, mở thẳng / gọi API → 403. */
-export const FINANCE_RECON_TABS: readonly FinanceTab[] = ["reconciliation", "arap"];
+/** OGS-202: tab cần quyền riêng finance.recon.view — không có quyền thì ẩn tab, mở thẳng / gọi API → 403. */
+export const FINANCE_RECON_TABS: readonly FinanceTab[] = ["arap"];
+
+/** OGS-404: sub-tab Đối soát của tab Ngân hàng & Đối soát cần finance.recon.view — thiếu quyền thì ẩn sub-tab, mở thẳng → 403. */
+export const FINANCE_RECON_SUBTABS: readonly FinanceSubtab[] = ["reconciliation"];
+
+/** Chỗ đang mở cần quyền finance.recon.view (tab AR & AP hoặc sub-tab Đối soát). */
+export function needsReconPermission(loc: FinanceLocation): boolean {
+  return FINANCE_RECON_TABS.includes(loc.tab) || (loc.sub !== null && FINANCE_RECON_SUBTABS.includes(loc.sub));
+}
 
 /**
  * OGS-302: tab "Working File" (?tab=files) — chỉ CEO và vai gộp Tài chính & Nhân sự (luật src/lib/working-files/working-file-model.ts),
@@ -242,6 +250,8 @@ export const FINANCE_SUBTABS = {
   // OGS-338: Sub-category (danh mục chi + cột "Nhóm CEO" Lương / Bảo hiểm cho khối P&L của /ceo).
   expense: ["expenses", "vendors", "subcategories"],
   pnl: ["report", "locks"],
+  // OGS-404: Giao dịch | Đối soát.
+  bank: ["transactions", "reconciliation"],
 } as const satisfies Partial<Record<FinanceTab, readonly string[]>>;
 export type FinanceSubtab = (typeof FINANCE_SUBTABS)[keyof typeof FINANCE_SUBTABS][number];
 
@@ -258,6 +268,8 @@ export const LEGACY_FINANCE_TABS: Readonly<Record<string, { tab: FinanceTab; sub
   vendors: { tab: "expense", sub: "vendors" },
   "period-lock": { tab: "pnl", sub: "locks" },
   locks: { tab: "pnl", sub: "locks" },
+  // OGS-404: tab Đối soát cũ → sub-tab Đối soát của tab Ngân hàng & Đối soát (?tab=bank cũ tự mở sub-tab đầu = Giao dịch).
+  reconciliation: { tab: "bank", sub: "reconciliation" },
 };
 
 export interface FinanceLocation {

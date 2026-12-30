@@ -31,6 +31,17 @@ import { COMPANY_START_MONTH } from "@/lib/company-start";
 import { BTN_GHOST } from "@/components/finance/finance-ui";
 import { BANK_MATCH_VALUES, REVENUE_STATUS_VALUES, type BankMatchCode } from "@/lib/finance/revenue-tab-model";
 
+/** OGS-404: 2 ô riêng của tab Ngân hàng & Đối soát — Kỳ (1 tháng, ghi bằng From–To đầu / cuối tháng) + Tài khoản (?account=). */
+export interface BankFrameFilters {
+  /** Kỳ đang chọn "YYYY-MM". */
+  period: string;
+  /** Lựa chọn ô Kỳ (mới trước). */
+  periods: readonly string[];
+  /** null = Tất cả. */
+  account: string | null;
+  accounts: readonly string[];
+}
+
 // Khung /finance V6.3 (OGS-201, màn W09): 9 tab → mục con (nếu có) → bộ lọc chung Client · Brand · Status · From–To (lưu trên URL) → nội
 // dung tab (máy chủ dựng). Đổi bộ lọc = đổi URL trong transition → nội dung hiện khung xương tới khi máy chủ trả số mới. Ô không áp cho tab
 // đang mở thì ẩn (filterFieldsOf). Tab "Đang xây dựng" không có thanh lọc.
@@ -49,9 +60,9 @@ export interface FinanceFrameActions {
   importInvoices?: boolean;
   /** OGS-250: nút "Nhập sao kê Excel" (file theo cột sheet 05) — chỉ ở tab Giao dịch ngân hàng, người có finance.manage. */
   importBank?: boolean;
-  /** OGS-395: nút "Nhập từ Sheet" + "Xuất Excel (FO)" (file FO sheet 05 + 06) — tab Giao dịch NH / Đối soát, quyền riêng finance.bank.sheet. */
+  /** OGS-395: nút "Nhập từ Sheet" + "Xuất Excel (FO)" (file FO sheet 05 + 06) — tab Ngân hàng & Đối soát (OGS-404), quyền riêng finance.bank.sheet. */
   bankSheet?: boolean;
-  /** OGS-402: nút "Xuất CSV" (bảng đang xem, cùng bộ lọc + quyền với Xuất Excel) — tab Doanh thu & Hóa đơn > Hóa đơn; OGS-403: + Chi phí & Thanh toán > Khoản chi. */
+  /** OGS-402: nút "Xuất CSV" (bảng đang xem, cùng bộ lọc + quyền với Xuất Excel) — tab Doanh thu & Hóa đơn > Hóa đơn; OGS-403: + Chi phí & Thanh toán > Khoản chi; OGS-404: + Ngân hàng & Đối soát. */
   exportCsv?: boolean;
 }
 
@@ -66,6 +77,7 @@ export function FinanceFrame({
   defaults,
   options,
   bankMatch,
+  bankFilters,
   children,
 }: {
   actions: FinanceFrameActions;
@@ -81,12 +93,15 @@ export function FinanceFrame({
   options: { clients: { value: string; label: string }[]; brands: { value: string; label: string }[] } | null;
   /** OGS-402: lọc phụ Khớp NH (?match=) — chỉ tab Doanh thu & Hóa đơn > Hóa đơn; undefined = ẩn ô. */
   bankMatch?: BankMatchCode | null;
+  /** OGS-404: ô Kỳ + Tài khoản của tab Ngân hàng & Đối soát; undefined = ẩn. */
+  bankFilters?: BankFrameFilters;
   children: ReactNode;
 }) {
   const t = useTranslations("components.finance.frame");
   const tV4 = useTranslations("components.finance.revenueV4");
   const tExpense = useTranslations("components.finance.expenseV4");
   const tTab = useTranslations("common.financeTab");
+  const tBank = useTranslations("components.finance.bankV4");
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
@@ -96,11 +111,13 @@ export function FinanceFrame({
   const go = (changes: Record<string, string | null>) =>
     startTransition(() => router.push(`${pathname}?${withFilterParam(search.toString(), changes)}`, { scroll: false }));
 
-  const showBar = fields.scope || fields.status !== null || fields.dates;
+  const showBar = fields.scope || fields.status !== null || fields.dates || !!bankFilters;
   // OGS-202: tab Bank Reconciliation gọi ô Status là "Line Status" (đúng tên cột của bảng MAT).
   const statusFieldLabel = fields.status === "line" ? t("lineStatus") : t("trangThai");
   const dirty =
-    !!(filters.client || filters.brand || filters.status || bankMatch) || (fields.dates && (filters.from !== defaults.from || filters.to !== defaults.to));
+    !!(filters.client || filters.brand || filters.status || bankMatch || bankFilters?.account) ||
+    (fields.dates && (filters.from !== defaults.from || filters.to !== defaults.to)) ||
+    (!!bankFilters && bankFilters.period !== monthOfYmd(defaults.from));
   // OGS-402: tab Doanh thu & Hóa đơn > Hóa đơn lọc kỳ theo ngày ghi nhận doanh thu (thiếu thì ngày hóa đơn).
   // OGS-403: tab Chi phí & Thanh toán > Khoản chi lọc kỳ theo ngày chi (Expense Date).
   const datesLabel = activeTab === "revenue" && activeSub === "invoices" ? tV4("ky") : activeTab === "expense" && activeSub === "expenses" ? tExpense("ky") : t("tuDen");
@@ -108,6 +125,7 @@ export function FinanceFrame({
   const allOpt = { value: "", label: t("tatCa") };
   const noneOpt = { value: FIN_NONE, label: t("khongGan") };
   const thisMonth = monthOfYmd(defaults.to);
+  const periodLabel = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`;
   const lastMonth = monthsEndingAt(thisMonth, 2)[0];
   const isRange = (r: { from: string; to: string }) => filters.from === r.from && filters.to === r.to;
 
@@ -132,6 +150,31 @@ export function FinanceFrame({
             aria-label={t("boLocChung")}
             className="grid min-w-0 grid-cols-2 items-center gap-2 lg:flex lg:flex-1 lg:flex-wrap"
           >
+            {bankFilters && (
+              <>
+                <CustomSelect
+                  variant="filter"
+                  // Kỳ luôn có giá trị: tháng hiện tại (mặc định, không tô) vẫn ghi rõ tháng trên nút.
+                  label={bankFilters.period === thisMonth ? tBank("filter.periodValue", { period: periodLabel(thisMonth) }) : tBank("filter.period")}
+                  allValue={thisMonth}
+                  value={bankFilters.period}
+                  onChange={(v) => go(v === thisMonth ? { from: null, to: null } : monthBounds(v))}
+                  fullWidth="belowLg"
+                  options={bankFilters.periods.map((m) => ({ value: m, label: periodLabel(m) }))}
+                  aria-label={tBank("filter.period")}
+                />
+                <CustomSelect
+                  variant="filter"
+                  label={tBank("filter.account")}
+                  allValue=""
+                  value={bankFilters.account ?? ""}
+                  onChange={(v) => go({ account: v || null })}
+                  fullWidth="belowLg"
+                  options={[{ value: "", label: tBank("filter.allAccounts") }, ...bankFilters.accounts.map((a) => ({ value: a, label: a }))]}
+                  aria-label={tBank("filter.account")}
+                />
+              </>
+            )}
             {fields.scope && options && (
               <>
                 <CustomSelect
@@ -209,7 +252,7 @@ export function FinanceFrame({
             {dirty && (
               <button
                 type="button"
-                onClick={() => go({ client: null, brand: null, status: null, match: null, from: null, to: null })}
+                onClick={() => go({ client: null, brand: null, status: null, match: null, account: null, from: null, to: null })}
                 className="justify-self-start whitespace-nowrap text-[12px] font-medium text-os-accent hover:underline"
               >
                 {t("xoaBoLoc")}
@@ -299,6 +342,7 @@ function useStatusLabel(): (kind: FinStatusKind, value: string) => string {
   const tContract = useTranslations("common.finContractStatus");
   const tAnnex = useTranslations("components.finance.annexes");
   const tRecon = useTranslations("components.finance.recon");
+  const tBank = useTranslations("components.finance.bankV4.status");
   const tExpense = useTranslations("components.finance.expenseV4.status");
   return (kind, value) => {
     switch (kind) {
@@ -316,6 +360,8 @@ function useStatusLabel(): (kind: FinStatusKind, value: string) => string {
         return tExpense(value);
       case "line":
         return tRecon(`lineStatus.${value}`);
+      case "bank":
+        return tBank(value);
     }
   };
 }

@@ -4,7 +4,9 @@ import { db } from "@/lib/db";
 import { readableWorkItemWhere } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
 import { requireFinanceView } from "@/lib/finance/finance-access";
-import { buildArApAging, loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
+import { buildArApAging, loadBankMonthRows, loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
+import { bankAccountsOf, bankPeriodOf, bankPeriodSummary, filterBankRows, isBankReconStatus, type BankPeriodSummary } from "@/lib/finance/bank-tab-model";
+import type { MonthRow } from "@/lib/finance/bank-sheet06-model";
 import { contractStatusOfCode, invoiceStatusMatches, monthBounds, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import {
   andWhere,
@@ -332,8 +334,36 @@ export async function loadExpenseBudget(f: FinanceFilters): Promise<ExpenseBudge
   };
 }
 
-/** Giao dịch NH: ngày trong From–To (không theo Client / Brand). */
-/** OGS-250: 25 cột sheet 05 — số dư tính trên mọi giao dịch, rồi lọc theo From–To (Transaction Date). */
-export async function loadBankRowsFor(f: FinanceFilters): Promise<BankRow[]> {
-  return loadBankRows({ from: f.from, to: f.to });
+/**
+ * OGS-250: 25 cột sheet 05 — số dư tính trên mọi giao dịch, rồi lọc. OGS-404: tab Ngân hàng & Đối soát lọc theo Kỳ (tháng của ngày Từ),
+ * Tài khoản (?account=) và Trạng thái đối soát (?status=) — cùng cách lọc với bảng trên màn (file Xuất Excel / CSV "Bảng đang xem").
+ */
+export async function loadBankRowsFor(f: FinanceFilters, account: string | null): Promise<BankRow[]> {
+  return filterBankRows(await loadBankRows(), { month: bankPeriodOf(f.from), account, status: isBankReconStatus(f.status) ? f.status : null });
+}
+
+/** OGS-404: dữ liệu tab Ngân hàng & Đối soát (cả 2 sub-tab). */
+export interface BankTabView {
+  /** Kỳ "YYYY-MM". */
+  month: string;
+  /** Giao dịch của kỳ + tài khoản đang chọn (CHƯA lọc trạng thái — thẻ đếm cần đủ). */
+  rows: BankRow[];
+  /** Tài khoản có trong giao dịch (ô Tài khoản). */
+  accounts: string[];
+  /** Bảng B sheet 06 (mọi tháng, gộp mọi tài khoản). */
+  months: MonthRow[];
+  /** 4 KPI của kỳ (Bảng B gộp mọi tài khoản). */
+  summary: BankPeriodSummary;
+}
+
+export async function loadBankTabView(f: FinanceFilters, account: string | null): Promise<BankTabView> {
+  const month = bankPeriodOf(f.from);
+  const [all, months] = await Promise.all([loadBankRows(), loadBankMonthRows()]);
+  return {
+    month,
+    rows: filterBankRows(all, { month, account, status: null }),
+    accounts: bankAccountsOf(all),
+    months,
+    summary: bankPeriodSummary(months, month),
+  };
 }

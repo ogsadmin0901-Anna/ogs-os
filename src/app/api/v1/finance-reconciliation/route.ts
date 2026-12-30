@@ -16,8 +16,9 @@ export const dynamic = "force-dynamic";
 export const GET = apiV1Route(async ({ session, request }) => {
   if (!(await canViewFinanceRecon(session.user.id))) throw new ApiV1Error(403, FORBIDDEN_BODY.error);
   const params = Object.fromEntries(request.nextUrl.searchParams);
-  // Tab Đối soát không còn ô lọc (OGS-250) → Line Status của API đọc thẳng từ tham số.
-  const f = parseFinanceFilters(params, { tab: "reconciliation", sub: null }, new Date());
+  // Tab Đối soát không còn ô lọc (OGS-250) → Line Status của API đọc thẳng từ tham số. OGS-404: Đối soát là sub-tab của tab Ngân hàng & Đối
+  // soát — API giữ nguyên From–To tự do + Line Status.
+  const f = parseFinanceFilters(params, { tab: "bank", sub: "reconciliation" }, new Date());
   const status = isLineStatus(params.status) ? params.status : null;
   const view = await loadReconciliation({ withOptions: false, filter: { from: f.from, to: f.to, status } });
   return reconciliationApiDto({ from: f.from, to: f.to, status }, view.matches);

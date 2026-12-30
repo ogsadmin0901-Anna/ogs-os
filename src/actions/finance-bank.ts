@@ -30,7 +30,8 @@ import { paymentForBankMatch, softDeleteExpensePayment } from "@/lib/finance/exp
 //    Transaction Date (cũ + mới). Đang được chặng thu / khoản chi nối: không đổi chiều, không giảm số tiền dưới tổng các chặng đã nối.
 //    Còn dòng khớp ở Đối soát → không xóa được ("xóa dòng khớp trước"). Tạo tay → Nguồn file "OS".
 //  - Dòng khớp (bảng A sheet 06): MAT-NNNN tự cấp; INV / EXP phải là hóa đơn / khoản chi có thật; Amount matched > 0. Dòng "OS (cũ)" chỉ
-//    sửa Ghi chú; xoá → gỡ liên kết cũ (bank-match-sync.ts unlinkLegacy).
+//    sửa Ghi chú; xoá → gỡ liên kết cũ (bank-match-sync.ts unlinkLegacy). OGS-404: tháng đã chốt (Transaction Date) → không thêm / sửa /
+//    xoá phân bổ (sửa riêng Ghi chú dòng "OS (cũ)" vẫn được) — cùng luật với Nhập từ Sheet.
 //  - Số sao kê tháng (bảng B sheet 06): 4 ô theo tháng; tháng đã chốt → không sửa.
 //  - OGS-403: khớp NH cho khoản chi = tạo / gắn ĐỢT CHI (không còn đánh dấu trả đủ): thêm dòng khớp EXP → tạo 1 đợt chi đi kèm (số tiền =
 //    Amount matched, ngày chi = ngày giao dịch) — khoản chưa duyệt / vượt Còn phải trả / BNK đã gắn đợt khác → chặn. Dòng khớp đi theo đợt
@@ -152,15 +153,19 @@ async function resolveDoc(tx: Tx, data: BankMatchInput): Promise<{ docCode: stri
   return { docCode: data.docCode, invoiceId: null, expenseId: null };
 }
 
-async function assertBankExists(tx: Tx, bankId: string): Promise<void> {
-  if (!(await tx.finBankTransaction.findUnique({ where: { id: bankId }, select: { id: true } }))) throw new ActionError(FIN_MSG.matchBankNotFound);
+/** Giao dịch của dòng khớp phải có thật → Transaction Date (để chặn kỳ đã chốt). */
+async function bankDateOf(tx: Tx, bankId: string): Promise<Date> {
+  const bank = await tx.finBankTransaction.findUnique({ where: { id: bankId }, select: { date: true } });
+  if (!bank) throw new ActionError(FIN_MSG.matchBankNotFound);
+  return bank.date;
 }
 
 export async function createFinBankMatch(input: unknown): Promise<{ id: string; code: string }> {
   const { session } = await requireFinanceManage();
   const data = parseFinanceInput(bankMatchSchema, input);
   const created = await db.$transaction(async (tx) => {
-    await assertBankExists(tx, data.bankTransactionId);
+    // OGS-404: tháng đã chốt (theo Transaction Date) → không thêm phân bổ — cùng luật với Nhập từ Sheet (bảng A).
+    await assertPeriodsOpen(tx, [await bankDateOf(tx, data.bankTransactionId)]);
     const doc = await resolveDoc(tx, data);
     const code = await nextFinanceCode(tx, "MAT");
     const row = await tx.finBankMatch.create({
@@ -191,7 +196,7 @@ export async function updateFinBankMatch(id: unknown, input: unknown): Promise<v
   await db.$transaction(async (tx) => {
     const old = await tx.finBankMatch.findUnique({
       where: { id: matchId },
-      select: { legacyRef: true, bankTransactionId: true, docType: true, docCode: true, expenseId: true, amount: true, expensePayment: { select: { id: true } } },
+      select: { legacyRef: true, bankTransactionId: true, docType: true, docCode: true, expenseId: true, amount: true, expensePayment: { select: { id: true } }, bankTransaction: { select: { date: true } } },
     });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     if (old.legacyRef || old.expensePayment) {
@@ -205,7 +210,8 @@ export async function updateFinBankMatch(id: unknown, input: unknown): Promise<v
       await tx.finBankMatch.update({ where: { id: matchId }, data: { note: data.note } });
       return;
     }
-    await assertBankExists(tx, data.bankTransactionId);
+    // OGS-404: tháng đã chốt (giao dịch cũ + mới) → không sửa phân bổ.
+    await assertPeriodsOpen(tx, [old.bankTransaction.date, await bankDateOf(tx, data.bankTransactionId)]);
     const doc = await resolveDoc(tx, data);
     await tx.finBankMatch.update({
       where: { id: matchId },
@@ -224,8 +230,13 @@ export async function deleteFinBankMatch(id: unknown): Promise<void> {
   const { session } = await requireFinanceManage();
   const matchId = parseFinanceInput(idSchema, id);
   await db.$transaction(async (tx) => {
-    const old = await tx.finBankMatch.findUnique({ where: { id: matchId }, select: { legacyRef: true, expensePayment: { select: { id: true, deletedAt: true } } } });
+    const old = await tx.finBankMatch.findUnique({
+      where: { id: matchId },
+      select: { legacyRef: true, bankTransaction: { select: { date: true } }, expensePayment: { select: { id: true, deletedAt: true } } },
+    });
     if (!old) throw new ActionError(FIN_MSG.notFound);
+    // OGS-404: tháng đã chốt → không xoá phân bổ.
+    await assertPeriodsOpen(tx, [old.bankTransaction.date]);
     // OGS-403: dòng đi theo đợt chi → xoá mềm đợt chi đó (Đã thanh toán giảm theo), ghi lịch sử.
     if (old.expensePayment && !old.expensePayment.deletedAt) await softDeleteExpensePayment(tx, old.expensePayment.id, session.user.id, { removeMatch: false, requireApproved: false });
     if (old.legacyRef) await unlinkLegacy(tx, old.legacyRef);

@@ -10,6 +10,7 @@ import type { FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { scopeValueMatches } from "@/lib/finance/finance-filter-model";
 import { ymd, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
 import { loadBankRows, loadPeriodRows, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
+import { parseBankAccount } from "@/lib/finance/bank-tab-model";
 import { daysOverdueOf, foExpenseExportColumns, foExpenseExportRow, SHEET04_NAME, type FoExpenseSource } from "@/lib/finance/expense-tab-model";
 import { vnDateOnly } from "@/lib/vn-time";
 import type { FoExportData } from "@/lib/finance/bank-fo-export";
@@ -316,17 +317,19 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
       return [expenseSheet(ctx, sheetName, await loadExpenseRowsFor(f, null), false)];
     }
     case "bank": {
-      // OGS-250: đúng 25 cột sheet "05 Bank Transactions" như bảng, tên sheet = tên sheet 05 → tải lên lại (Nhập sao kê) đọc đúng sheet.
-      const rows = await loadBankRowsFor(f);
+      if (loc.sub === "reconciliation") {
+        // OGS-250: bảng A (13 cột) + bảng B (10 cột) của sheet "06 Bank Reconciliation" — 2 sheet, không bộ lọc. OGS-404: sub-tab Đối soát
+        // (loader tự kiểm finance.recon.view → thiếu quyền = 403).
+        const view = await loadReconciliation({ withOptions: false });
+        return [
+          { name: SHEET06_NAME, columns: sheet06AExportColumns(), rows: view.matches.map((m) => sheet06AExportRow(m.record)) },
+          { name: SHEET06B_SHEET_NAME, columns: sheet06BExportColumns(), rows: view.months.map((m) => sheet06BExportRow(m.record)) },
+        ];
+      }
+      // OGS-250: đúng 25 cột sheet "05 Bank Transactions", tên sheet = tên sheet 05 → tải lên lại (Nhập sao kê) đọc đúng sheet.
+      // OGS-404: cùng Kỳ / Tài khoản / Trạng thái với bảng Giao dịch.
+      const rows = await loadBankRowsFor(f, parseBankAccount(ctx.params.account));
       return [{ name: SHEET05_NAME, columns: sheet05ExportColumns(), rows: rows.map((r) => sheet05ExportRow(r.sheet)) }];
-    }
-    case "reconciliation": {
-      // OGS-250: bảng A (13 cột) + bảng B (10 cột) của sheet "06 Bank Reconciliation" — 2 sheet, không bộ lọc (như màn hình).
-      const view = await loadReconciliation({ withOptions: false });
-      return [
-        { name: SHEET06_NAME, columns: sheet06AExportColumns(), rows: view.matches.map((m) => sheet06AExportRow(m.record)) },
-        { name: SHEET06B_SHEET_NAME, columns: sheet06BExportColumns(), rows: view.months.map((m) => sheet06BExportRow(m.record)) },
-      ];
     }
     case "pnl": {
       if (loc.sub === "locks") {
