@@ -177,6 +177,28 @@ test("OGS-368: mục xem trước phụ lục liệt kê đúng dòng các câu 
   assert.doesNotMatch(signed.proposalSqlBeforePush ?? "", /"signed_date"/);
 });
 
+test("OGS-394: mục xem trước khách «Dealing contract» liệt kê đúng dòng câu UPDATE của file SQL, chỉ đọc, không áp bằng lệnh", async () => {
+  const { OGS394_CONVERSIONS, OGS394_SQL_FILE, OGS394_UPDATE, OGS394_WHERE } = await import("./data-fix-ogs394");
+  const code = readFileSync(path.join(process.cwd(), OGS394_SQL_FILE), "utf8").replace(/^--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // File chỉ có đúng 1 câu UPDATE = câu mục xem trước mô phỏng; không tự mở / đóng transaction, không xoá / thêm dòng.
+  assert.equal(norm(code), norm(OGS394_UPDATE));
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT)\b/im);
+  assert.doesNotMatch(code, /\b(DELETE|INSERT)\b/i);
+  // Chỉ khách PITCHING + «Dealing contract» → NEGOTIATING.
+  assert.match(OGS394_WHERE, /c\."status" = 'PITCHING'/);
+  assert.match(OGS394_WHERE, /= 'dealing contract'$/);
+  assert.match(OGS394_UPDATE, /SET "status" = 'NEGOTIATING'/);
+  assert.equal(OGS394_CONVERSIONS.length, 1);
+  const [c] = OGS394_CONVERSIONS;
+  assert.ok(c.previewOnly && c.sqlFile === OGS394_SQL_FILE);
+  assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+  assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+  assert.equal(previewOnlyConversionOf(c.field.table, c.field.column), c);
+  assert.ok(norm(c.proposalSql).includes(norm(OGS394_WHERE)));
+  assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+});
+
 test("OGS-359: mục xem trước chỉ liệt kê đúng cột URL / Created time câu UPDATE sẽ ẩn, chỉ đọc, không áp bằng lệnh", async () => {
   const { OGS359_CONVERSIONS, OGS359_SQL_FILE, OGS359_UPDATE } = await import("./data-fix-ogs359");
   const code = readFileSync(path.join(process.cwd(), OGS359_SQL_FILE), "utf8").replace(/^--.*$/gm, "");

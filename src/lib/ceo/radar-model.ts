@@ -349,8 +349,10 @@ const isNoDue = (i: RadarCashItem) => i.status === "EXPECTED" && i.dueDate === n
 const sum = (list: readonly RadarCashItem[]) => list.reduce((s, i) => s + i.amount, 0);
 const dayDate = (ymdText: string) => new Date(`${ymdText}T00:00:00.000Z`);
 
-export type RadarAgingKey = AgingBucket | "NO_DUE";
-export const RADAR_AGING_KEYS: readonly RadarAgingKey[] = [...AGING_BUCKETS, "NO_DUE"];
+// OGS-405: buildAging có thêm khoảng "Không có hạn" (NO_DUE_DATE) — Radar giữ khoảng "Chưa có hạn" riêng (NO_DUE) như cũ, chỉ đưa khoản có hạn
+// vào buildAging nên bỏ khoảng NO_DUE_DATE (luôn 0) để không hiện 2 cột "không hạn".
+export type RadarAgingKey = Exclude<AgingBucket, "NO_DUE_DATE"> | "NO_DUE";
+export const RADAR_AGING_KEYS: readonly RadarAgingKey[] = [...AGING_BUCKETS.filter((k): k is Exclude<AgingBucket, "NO_DUE_DATE"> => k !== "NO_DUE_DATE"), "NO_DUE"];
 
 export interface RadarPerformance {
   target: number | null;
@@ -407,7 +409,7 @@ export function buildPerformance(
     expectedPct: ratioPct(expectedService + expectedDeposit, target),
     shortfall: target === null ? null : Math.max(target - total, 0),
     aging: [
-      ...aging.buckets.map((b) => ({ key: b.key as RadarAgingKey, total: b.total, count: b.count })),
+      ...aging.buckets.filter((b) => b.key !== "NO_DUE_DATE").map((b) => ({ key: b.key as RadarAgingKey, total: b.total, count: b.count })),
       { key: "NO_DUE" as const, total: sum(noDue), count: noDue.length },
     ],
     years,

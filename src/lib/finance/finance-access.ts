@@ -80,6 +80,22 @@ export async function requireFinanceBankSheet(): Promise<{ session: AuthSession;
   return result;
 }
 
+/**
+ * OGS-403: CEO duyệt / từ chối khoản chi = quyền "Duyệt cuối (CEO)" có sẵn (task.approve_final — vai CEO V6.3; Admin hệ thống qua bypass)
+ * VÀ xem được Finance. Không thêm quyền mới (spec mục 8: dùng hệ quyền hiện có). Manager tạo / sửa = finance.manage như Nhập Chi cũ.
+ */
+export async function canApproveFinExpense(userId: string): Promise<boolean> {
+  const [approve, viewer] = await Promise.all([can(userId, "task.approve_final"), financeViewerOf(userId)]);
+  return approve && viewer.canView;
+}
+
+/** Cần quyền duyệt khoản chi (CEO) — không có thì ActionError (máy chủ chặn, kể cả gọi thẳng action). */
+export async function requireFinanceExpenseApprover(): Promise<{ session: AuthSession; viewer: FinanceViewer }> {
+  const result = await requireFinanceView();
+  if (!(await can(result.session.user.id, "task.approve_final"))) throw new ActionError(FIN_MSG.expenseApproveForbidden);
+  return result;
+}
+
 let seeding: Promise<void> | null = null;
 
 /**

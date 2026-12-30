@@ -270,7 +270,7 @@ test("AC1 / AC2 / AC6: máy chủ dùng đúng nguồn của Finance và Tab 1, 
   assert.match(server, /loadPlanView\(/, "Đã thu / Dự thu dịch vụ từ khối E Tab 1");
   assert.doesNotMatch(server, /agingBucketOf|daysOverdue\(/, "không viết luật tuổi nợ thứ hai");
   const queries = readFileSync(join(root, "src/lib/finance/finance-queries.ts"), "utf8");
-  assert.match(queries, /export async function loadArApAging[\s\S]*?requireFinanceRecon\(\);\s*return buildArApAging\(scope\);/, "màn Finance dùng cùng hàm tính");
+  assert.match(queries, /export async function loadArApAging[\s\S]*?requireFinanceRecon\(\);\s*return buildArApAging\(scope, asOf\);/, "màn Finance dùng cùng hàm tính");
   const page = readFileSync(join(root, "src/app/(dashboard)/ceo/page.tsx"), "utf8");
   assert.match(page, /finance\.canView \?[\s\S]*<CeoCashTab/, "phần số chỉ vẽ khi có finance.view");
 });

@@ -310,6 +310,8 @@ export interface ConfirmResult {
 function activeView(active: ActiveOutcome | null): { customerActive: boolean; warning: string | null } {
   if (!active) return { customerActive: false, warning: null };
   if (active.kind === "activated" || active.kind === "already") return { customerActive: true, warning: null };
+  // OGS-394: khách Tạm hoãn / Ngưng hoạt động / Đã hủy — không tự đổi, không cảnh báo.
+  if (active.kind === "skipped") return { customerActive: false, warning: null };
   return { customerActive: false, warning: active.warning };
 }
 

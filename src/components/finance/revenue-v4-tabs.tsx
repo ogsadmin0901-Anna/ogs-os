@@ -226,6 +226,7 @@ type AnnexListItem =
   | { kind: "annex"; id: string; code: string; clientName: string; brandName: string; status: AnnexStatusValue; contractId: null; contractCode: null; href: string }
   | { kind: "legacy"; id: string; code: string; clientName: string | null; brandName: string | null; status: string; contractId: string | null; contractCode: string | null; href: string };
 
+/** OGS-368: không có nút Tạo phụ lục — phụ lục mới sinh cùng Project. */
 export function RevenueAnnexesTab({ annexes, legacy }: { annexes: AnnexDto[]; legacy: LegacyAnnexRow[] }) {
   const t = useTranslations("components.finance.revenueV4");
   const ta = useTranslations("components.finance.revenueV4.annexes");

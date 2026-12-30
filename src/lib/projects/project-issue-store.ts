@@ -153,12 +153,19 @@ export async function issueQuoteProjectInTx(tx: Tx, input: QuoteIssueInput, hook
       data: { status: "CONFIRMED", ...(quote.sentAt ? {} : { sentAt: now }) },
     });
     await logQuoteChange(tx, input.customer.id, input.userId, input.brand.name, quote.version, "khách đồng ý qua email (Tạo dự án)");
-    await tryActivateCustomer(tx, { customerId: input.customer.id, userId: input.userId, logPrefix: { brandName: input.brand.name, version: quote.version } });
   } else if (!confirmation.evidenceUrl) {
     // Xác nhận ghi trước đó chưa có link email → lưu link vừa dán làm bằng chứng.
     await tx.quoteConfirmation.update({ where: { id: confirmation.id }, data: { evidenceUrl: emailUrl } });
     confirmation = { ...confirmation, evidenceUrl: emailUrl };
   }
+  // OGS-394: nộp link email khách đồng ý báo giá ở bước Approval cấp PRJ → khách Đang chào dịch vụ / Đang đàm phán HĐ tự sang Đang hoạt động
+  // (kể cả xác nhận đã ghi từ trước mà lúc đó khách chưa đủ thông tin). Không tự lùi; khách Tạm hoãn / Ngưng / Hủy giữ nguyên.
+  await tryActivateCustomer(tx, {
+    customerId: input.customer.id,
+    userId: input.userId,
+    step: "approval_email",
+    logPrefix: { brandName: input.brand.name, version: quote.version },
+  });
 
   // Việc «Soạn phụ lục»: đã có (sinh lúc lưu xác nhận — OGS-176, hoặc lần cấp trước bị huỷ) → dùng lại; không thì tạo đúng 1 việc.
   let appendixTaskId = confirmation.appendixTaskId;

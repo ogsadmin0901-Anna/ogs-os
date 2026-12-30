@@ -132,6 +132,19 @@ export function ogsLegsExceedGross(legs: readonly Pick<LegFact, "route" | "amoun
   return legs.reduce((sum, l) => (legReachesOgs(l.route) ? sum + l.amount : sum), 0) > gross;
 }
 
+/**
+ * OGS-405: đợt thu tự tạo khi xác nhận khớp INV (bank-match-sync.ts legForBankMatch) — thêm chặng `next` vào các chặng sẵn có của hóa đơn
+ * thì tổng chặng về OGS có vượt tiền gồm VAT không. Vượt → CHẶN (khác form chặng thu chỉ cảnh báo): tránh trừ AR 2 lần khi hóa đơn đã có
+ * chặng nhập tay cho cùng khoản tiền.
+ */
+export function matchLegExceedsGross(
+  legs: readonly Pick<LegFact, "route" | "amount">[],
+  next: Pick<LegFact, "route" | "amount">,
+  gross: number,
+): boolean {
+  return ogsLegsExceedGross([...legs, next], gross);
+}
+
 export interface ContractInput {
   valueExVat: number;
   vatRate: number;
@@ -189,19 +202,37 @@ export function isLineStatus(value: unknown): value is LineStatus {
 }
 
 // ---------- AR & AP Tracker — tuổi nợ (OGS-202) ----------
-// AR = hóa đơn còn nợ > 0, theo Hạn thanh toán của hóa đơn. AP = khoản chi chưa nối giao dịch NH chiều Ra, còn phải trả = số tiền khoản chi
-// (gồm VAT), theo Hạn thanh toán của khoản chi (due_date). Số ngày quá hạn dùng lại daysOverdue (đến hạn hôm nay = 0).
+// AR = hóa đơn còn nợ > 0, theo Hạn thanh toán của hóa đơn. AP (OGS-403) = khoản chi đã duyệt còn phải trả = gồm VAT − Σ đợt chi, theo Hạn
+// thanh toán của khoản chi (due_date). Số ngày quá hạn dùng lại daysOverdue (đến hạn hôm nay = 0). "Hôm nay" = ngày báo cáo (as-of, OGS-405).
 
-/** 4 khoảng (Anna 21/12). Chữ: messages components.finance.arap.bucket.<mã>. */
-export const AGING_BUCKETS = ["NOT_DUE", "OVERDUE_1_30", "OVERDUE_31_60", "OVERDUE_60_PLUS"] as const;
+/**
+ * 5 khoảng (Anna 21/12 + OGS-405): Chưa đến hạn · Quá hạn 1–30 · 31–60 · trên 60 · Không có hạn. Tổng 5 khoảng = Tổng còn nợ.
+ * Chữ: messages components.finance.arap.bucket.<mã>.
+ */
+export const AGING_BUCKETS = ["NOT_DUE", "OVERDUE_1_30", "OVERDUE_31_60", "OVERDUE_60_PLUS", "NO_DUE_DATE"] as const;
 export type AgingBucket = (typeof AGING_BUCKETS)[number];
 
-/** Khoảng theo số ngày quá hạn: 0 (chưa đến hạn, đến hạn hôm nay, không có hạn) · 1–30 · 31–60 · trên 60. */
-export function agingBucketOf(daysOverdueValue: number): AgingBucket {
+/** OGS-405: 3 khoảng quá hạn (Quá hạn = tổng 3 khoảng này — không gồm "Không có hạn"). */
+export const OVERDUE_BUCKETS: readonly AgingBucket[] = ["OVERDUE_1_30", "OVERDUE_31_60", "OVERDUE_60_PLUS"];
+
+/** OGS-405: "Sắp đến hạn" = còn 0–7 ngày tới hạn (gồm đến hạn hôm nay) — chỉ số con của "Chưa đến hạn", không cộng thêm vào tổng. */
+export const DUE_SOON_MAX_DAYS = 7;
+
+/**
+ * Khoảng theo số ngày quá hạn: 0 (chưa đến hạn, đến hạn hôm nay) · 1–30 · 31–60 · trên 60. OGS-405: không có hạn → "Không có hạn"
+ * (trước đây gộp vào "Chưa đến hạn").
+ */
+export function agingBucketOf(daysOverdueValue: number, hasDueDate = true): AgingBucket {
+  if (!hasDueDate) return "NO_DUE_DATE";
   if (daysOverdueValue <= 0) return "NOT_DUE";
   if (daysOverdueValue <= 30) return "OVERDUE_1_30";
   if (daysOverdueValue <= 60) return "OVERDUE_31_60";
   return "OVERDUE_60_PLUS";
+}
+
+/** OGS-405: khoản còn nợ > 0, có hạn, còn 0–7 ngày tới hạn. */
+export function isDueSoon(daysLeft: number | null, outstanding: number): boolean {
+  return outstanding > 0 && daysLeft !== null && daysLeft >= 0 && daysLeft <= DUE_SOON_MAX_DAYS;
 }
 
 /** Màu cảnh báo: chỉ khoản còn nợ > 0 và có hạn. Đỏ = đã quá hạn hoặc đến hạn hôm nay; cam = còn 1–7 ngày; còn lại không tô. */
@@ -215,6 +246,43 @@ export function dueToneOf(dueDate: Date | null | undefined, today: Date, outstan
   return null;
 }
 
+/** OGS-405: 1 đợt thu (chặng thu về OGS của hóa đơn) / đợt chi (khoản chi) — hiện ở drawer Tab 6. */
+export interface ArApAllocation {
+  /** "YYYY-MM-DD". */
+  date: string;
+  amount: number;
+  /** Mã giao dịch NH (BNK) nối với đợt; null = chưa nối. */
+  bankCode: string | null;
+  /** Đã trừ vào Còn nợ tại ngày báo cáo (đợt thu: về OGS + nối NH chiều Vào; cả 2: ngày ≤ ngày báo cáo khi xem ngày cũ). */
+  counted: boolean;
+  note: string | null;
+}
+
+/** OGS-405: AR thương mại = hóa đơn loại Dịch vụ; AR khác = Đặt cọc, Thu hộ 3388, Thu nhập tài chính, Thu nhập khác. */
+export type ArKind = "TRADE" | "OTHER";
+
+/** OGS-405: thông tin thêm của 1 khoản cho bảng 8 cột + drawer Tab 6 (Tổng quan / CEO không dùng). */
+export interface ArApDetail {
+  /** Client (AR) / Nhà cung cấp (AP). */
+  party: string | null;
+  /** Id khách (AR) / nhà cung cấp (AP) — lọc theo NCC. */
+  partyId: string | null;
+  /** Nội dung. */
+  content: string | null;
+  /** PIC: AR = người phụ trách Hợp đồng, trống thì PIC của Brand; AP = người tạo khoản chi. null → "—". */
+  pic: string | null;
+  /** Chỉ AR. */
+  arKind: ArKind | null;
+  /** Loại doanh thu (AR) — mã FinRevenueType. */
+  revenueType: string | null;
+  /** Tổng nghĩa vụ gồm VAT. */
+  gross: number;
+  /** Σ đợt thu / đợt chi đã trừ tại ngày báo cáo. */
+  allocated: number;
+  /** Mọi đợt thu / đợt chi (kể cả đợt sau ngày báo cáo — counted = false), theo ngày. */
+  allocations: ArApAllocation[];
+}
+
 export interface AgingInput {
   id: string;
   code: string;
@@ -222,6 +290,8 @@ export interface AgingInput {
   label: string | null;
   dueDate: Date | null;
   outstanding: number;
+  /** OGS-405: thông tin thêm cho Tab 6 — đi nguyên sang dòng. */
+  detail?: ArApDetail;
 }
 
 export interface AgingRow {
@@ -236,6 +306,9 @@ export interface AgingRow {
   daysLeft: number | null;
   bucket: AgingBucket;
   tone: DueTone;
+  /** OGS-405: còn 0–7 ngày tới hạn (nằm trong "Chưa đến hạn"). */
+  dueSoon: boolean;
+  detail?: ArApDetail;
 }
 
 export interface AgingBucketView {
@@ -244,43 +317,67 @@ export interface AgingBucketView {
   count: number;
 }
 
-export interface AgingView {
-  /** 4 khoảng đúng thứ tự AGING_BUCKETS (khoảng rỗng vẫn có, tổng 0). */
+export interface AgingSummary {
+  /** 5 khoảng đúng thứ tự AGING_BUCKETS (khoảng rỗng vẫn có, tổng 0). Tổng các khoảng = total. */
   buckets: AgingBucketView[];
-  /** Các khoản còn nợ > 0: khoảng quá hạn lâu nhất trước, trong khoảng theo hạn (cũ trước; không có hạn cuối), rồi theo mã. */
-  rows: AgingRow[];
+  /** OGS-405: "Sắp đến hạn" (0–7 ngày) — phần nằm trong "Chưa đến hạn", không cộng thêm vào total. */
+  dueSoon: { total: number; count: number };
   total: number;
 }
 
+export interface AgingView extends AgingSummary {
+  /** Các khoản còn nợ > 0: khoảng quá hạn lâu nhất trước, trong khoảng theo hạn (cũ trước; không có hạn cuối), rồi theo mã. */
+  rows: AgingRow[];
+}
+
 const dayText = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Mức nặng để sắp dòng: quá hạn lâu nhất trước … chưa đến hạn, không có hạn cuối cùng. */
+const SEVERITY: Record<AgingBucket, number> = { OVERDUE_60_PLUS: 0, OVERDUE_31_60: 1, OVERDUE_1_30: 2, NOT_DUE: 3, NO_DUE_DATE: 4 };
+
+/**
+ * OGS-405: cộng tuổi nợ của 1 nhóm dòng (đã tính bằng buildAging) — Tab 6 dùng cho KPI theo bộ lọc / theo bảng (thương mại, khác). Không
+ * tính lại còn nợ / khoảng — chỉ cộng.
+ */
+export function summarizeAging(rows: readonly AgingRow[]): AgingSummary {
+  const buckets = AGING_BUCKETS.map((key) => {
+    const inBucket = rows.filter((r) => r.bucket === key);
+    return { key, total: inBucket.reduce((s, r) => s + r.outstanding, 0), count: inBucket.length };
+  });
+  const soon = rows.filter((r) => r.dueSoon);
+  return {
+    buckets,
+    dueSoon: { total: soon.reduce((s, r) => s + r.outstanding, 0), count: soon.length },
+    total: rows.reduce((s, r) => s + r.outstanding, 0),
+  };
+}
 
 export function buildAging(items: readonly AgingInput[], today: Date): AgingView {
   const rows: AgingRow[] = items
     .filter((i) => i.outstanding > 0)
     .map((i) => {
       const overdue = daysOverdue(i.dueDate, today, i.outstanding);
-      return {
+      const daysLeft = i.dueDate ? daysBetween(today, i.dueDate) : null;
+      const row: AgingRow = {
         id: i.id,
         code: i.code,
         label: i.label,
         dueDate: i.dueDate ? dayText(i.dueDate) : null,
         outstanding: i.outstanding,
         daysOverdue: overdue,
-        daysLeft: i.dueDate ? daysBetween(today, i.dueDate) : null,
-        bucket: agingBucketOf(overdue),
+        daysLeft,
+        bucket: agingBucketOf(overdue, !!i.dueDate),
         tone: dueToneOf(i.dueDate, today, i.outstanding),
+        dueSoon: isDueSoon(daysLeft, i.outstanding),
       };
+      if (i.detail) row.detail = i.detail;
+      return row;
     });
-  const order = (b: AgingBucket) => AGING_BUCKETS.indexOf(b);
   rows.sort(
     (a, b) =>
-      order(b.bucket) - order(a.bucket) ||
+      SEVERITY[a.bucket] - SEVERITY[b.bucket] ||
       (a.dueDate ?? "9999-99-99").localeCompare(b.dueDate ?? "9999-99-99") ||
       a.code.localeCompare(b.code),
   );
-  const buckets = AGING_BUCKETS.map((key) => {
-    const inBucket = rows.filter((r) => r.bucket === key);
-    return { key, total: inBucket.reduce((s, r) => s + r.outstanding, 0), count: inBucket.length };
-  });
-  return { buckets, rows, total: rows.reduce((s, r) => s + r.outstanding, 0) };
+  return { ...summarizeAging(rows), rows };
 }

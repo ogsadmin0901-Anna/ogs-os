@@ -19,9 +19,9 @@ import type { TreeTask } from "@/lib/crm/clients-work-tree-model";
 import { columnByKey, optionByKey, type WorkingLinkColumn } from "@/lib/crm/customer-working-link-column-model";
 import type { WorkingLinkCell } from "@/lib/crm/customer-working-link-model";
 
-// ---------- Hàng trạng thái CRM (chỉ xem) ----------
+// ---------- Dải trạng thái khách (OGS-394: bấm đổi được — client-status-strip.tsx) ----------
 
-/** 5 bước của hàng trạng thái CRM theo mockup. */
+/** 5 bước của dải trạng thái theo mockup (cùng thứ tự STATUS_STRIP_CELLS của client-status-model.ts). */
 export const CLIENT_STAGES = ["pitching", "negotiating", "active", "paused", "ended"] as const;
 export type ClientStage = (typeof CLIENT_STAGES)[number];
 
@@ -240,6 +240,8 @@ export interface Client360Data {
   brands: Client360Brand[];
   /** Cây việc chạm giới hạn đọc — số có thể thiếu việc cũ. */
   workTruncated: boolean;
+  /** OGS-394: luật chọn tay trên dải — isCeo (chọn mọi ô), legacy (khách cũ: ai xem được cũng chọn cả 5 ô). Máy chủ kiểm lại khi lưu. */
+  statusRule: { isCeo: boolean; legacy: boolean };
 }
 
 /** Chữ cái đầu của tên (ô tròn). */

@@ -323,8 +323,8 @@ export interface CashflowExpenseFact {
   date: string;
   /** ₫ gồm VAT. */
   gross: number;
-  /** Đã nối giao dịch NH chiều Ra (tới hôm nay). */
-  paid: boolean;
+  /** OGS-403: ₫ đã thanh toán tới hôm nay = Σ đợt chi (Ngày chi ≤ hôm nay) — trả nhiều đợt: phần đã trả vào "Đã chi", phần còn lại "Sẽ chi". */
+  paid: number;
 }
 
 export interface CashflowAmounts {
@@ -391,7 +391,9 @@ export function buildClientCashflow(input: {
   }
   for (const e of input.expenses) {
     if (!inRange(e.date, from, to)) continue;
-    add(e.customerId, e.customerName, e.paid ? "spent" : "toSpend", e.gross);
+    const spent = Math.min(Math.max(0, e.paid), e.gross);
+    add(e.customerId, e.customerName, "spent", spent);
+    add(e.customerId, e.customerName, "toSpend", e.gross - spent);
   }
 
   const total: CashflowAmounts = { ...ZERO };

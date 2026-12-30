@@ -22,7 +22,7 @@ import {
   type TaskFact,
 } from "@/lib/finance/finance-home-model";
 import { parseFinanceLocation } from "@/lib/finance/finance-catalog";
-import { unpaidExpenseWhere } from "@/lib/finance/finance-scope";
+import { payableExpenseWhere } from "@/lib/finance/finance-scope";
 
 // OGS-197 Trang chủ Finance (W34) — luật thuần: quyền vào trang (AC1), 3 công thức tiền (AC2), 3 nút (AC5), 3 thẻ danh sách.
 
@@ -90,7 +90,7 @@ test("AC2 Phải trả: Σ gồm VAT của khoản chi chưa trả (khoản đã
   assert.equal(payableTotal([]), 0);
 });
 
-// Chạy thử điều kiện Prisma của Phải trả (unpaidExpenseWhere — dùng chung Dashboard) trên dữ liệu giả, đủ các phép điều kiện đó dùng.
+// Chạy thử điều kiện Prisma của Phải trả (payableExpenseWhere — dùng chung Dashboard) trên dữ liệu giả, đủ các phép điều kiện đó dùng.
 type Row = Record<string, unknown>;
 type Cond = Record<string, unknown>;
 const cmp = (v: unknown) => (v instanceof Date ? v.getTime() : v);
@@ -111,20 +111,22 @@ function matches(row: Row, where: Cond): boolean {
   });
 }
 
-test("AC2 Phải trả: khoản chi đã nối giao dịch Ra (ngày ≤ mốc tính) thì không tính; chưa nối / nối giao dịch Vào / Ra sau mốc thì còn tính", () => {
+test("OGS-403 AC2 Phải trả: chỉ khoản đã duyệt ngày ≤ mốc; còn phải trả = gồm VAT − Σ đợt chi (trả một phần vẫn còn phần chưa trả)", () => {
   const asOf = "2026-12-31";
   const day = (s: string) => new Date(`${s}T00:00:00.000Z`);
   const expenses: Row[] = [
-    { id: "chua-noi", date: day("2026-12-05"), amountExVat: 10_000_000, vatRate: 10, bankTransactionId: null, bankTransaction: null },
-    { id: "da-tra-ra", date: day("2026-12-06"), amountExVat: 50_000_000, vatRate: 10, bankTransactionId: "b1", bankTransaction: { direction: "OUT", date: day("2026-12-20") } },
-    { id: "noi-vao", date: day("2026-12-07"), amountExVat: 2_000_000, vatRate: 0, bankTransactionId: "b2", bankTransaction: { direction: "IN", date: day("2026-12-08") } },
-    { id: "ra-sau-moc", date: day("2026-12-08"), amountExVat: 3_000_000, vatRate: 0, bankTransactionId: "b3", bankTransaction: { direction: "OUT", date: day("2027-01-02") } },
-    { id: "chi-sau-moc", date: day("2027-01-03"), amountExVat: 9_000_000, vatRate: 0, bankTransactionId: null, bankTransaction: null },
+    { id: "chua-tra", date: day("2026-12-05"), amountExVat: 10_000_000, vatRate: 10, approvalStatus: "DA_DUYET", paid: 0 },
+    { id: "tra-du", date: day("2026-12-06"), amountExVat: 50_000_000, vatRate: 10, approvalStatus: "DA_DUYET", paid: 55_000_000 },
+    { id: "tra-40", date: day("2026-12-07"), amountExVat: 100_000_000, vatRate: 0, approvalStatus: "DA_DUYET", paid: 40_000_000 },
+    { id: "cho-duyet", date: day("2026-12-08"), amountExVat: 3_000_000, vatRate: 0, approvalStatus: "CHO_DUYET", paid: 0 },
+    { id: "chi-sau-moc", date: day("2027-01-03"), amountExVat: 9_000_000, vatRate: 0, approvalStatus: "DA_DUYET", paid: 0 },
   ];
-  const kept = expenses.filter((e) => matches(e, unpaidExpenseWhere(asOf) as Cond));
-  assert.deepEqual(kept.map((e) => e.id), ["chua-noi", "noi-vao", "ra-sau-moc"]);
-  const total = payableTotal(kept.map((e) => ({ amountExVat: e.amountExVat as number, vatRate: e.vatRate as number })));
-  assert.equal(total, 11_000_000 + 2_000_000 + 3_000_000);
+  const kept = expenses.filter((e) => matches(e, payableExpenseWhere(asOf) as Cond));
+  assert.deepEqual(kept.map((e) => e.id), ["chua-tra", "tra-du", "tra-40"]);
+  const total = payableTotal(kept.map((e) => ({ amountExVat: e.amountExVat as number, vatRate: e.vatRate as number, paid: e.paid as number })));
+  assert.equal(total, 11_000_000 + 0 + 60_000_000);
+  // Trả nốt 60tr → hết nợ.
+  assert.equal(payableTotal([{ amountExVat: 100_000_000, vatRate: 0, paid: 100_000_000 }]), 0);
 });
 
 test("AC2 Số dư: nhiều tài khoản — từng tài khoản + tổng; tổng = thẻ Số dư của Dashboard", () => {
@@ -164,7 +166,8 @@ test("AC5: 3 nút đúng thứ tự, mở đúng tab Hóa đơn, Khoản chi, Gi
   };
   assert.deepEqual(loc(FINANCE_HOME_ACTIONS[0].href), { tab: "revenue", sub: "invoices" });
   assert.deepEqual(loc(FINANCE_HOME_ACTIONS[1].href), { tab: "expense", sub: "expenses" });
-  assert.deepEqual(loc(FINANCE_HOME_ACTIONS[2].href), { tab: "bank", sub: null });
+  // OGS-404: ?tab=bank mở tab Ngân hàng & Đối soát, sub-tab Giao dịch.
+  assert.deepEqual(loc(FINANCE_HOME_ACTIONS[2].href), { tab: "bank", sub: "transactions" });
   for (const a of FINANCE_HOME_ACTIONS) assert.match(a.href, /^\/finance\?/);
 });
 

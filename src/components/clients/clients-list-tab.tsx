@@ -82,7 +82,7 @@ export function ClientsListTab({
   rows: readonly ClientListRow[];
   view?: ClientsListView;
   canCreate: boolean;
-  /** OGS-367: cờ createStudio.client — nút Tạo mở drawer. */
+  /** OGS-367: cờ createStudio.client — nút Tạo mở drawer (drawer ở phần đầu màn). */
   createStudio?: boolean;
   canExport: boolean;
   /** OGS-322: CEO V6.3 — ô chọn + nút Xoá khách. */

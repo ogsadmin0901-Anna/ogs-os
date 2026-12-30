@@ -107,8 +107,8 @@ const INVOICES: { customerId: string | null; issueDate: string; amountExVat: num
   { customerId: "k2", issueDate: "2027-01-05", amountExVat: 60_000_000, vatRate: 8, revenueType: "REVENUE" },
 ];
 const EXPENSES: CashflowExpenseFact[] = [
-  { customerId: "k1", customerName: "Khách k1", date: "2026-03-15", gross: 30_000_000, paid: true },
-  { customerId: "k2", customerName: "Khách k2", date: "2026-04-15", gross: 200_000_000, paid: false },
+  { customerId: "k1", customerName: "Khách k1", date: "2026-03-15", gross: 30_000_000, paid: 30_000_000 },
+  { customerId: "k2", customerName: "Khách k2", date: "2026-04-15", gross: 200_000_000, paid: 0 },
 ];
 const ITEMS: RadarCashItem[] = [
   { customerId: "k1", customerName: "Khách k1", kind: "SERVICE", status: "RECEIVED", amount: 120_000_000, date: "2026-03-20", dueDate: null },
@@ -378,10 +378,10 @@ test("Bảng trạng thái: đủ 6 dòng (OGS-356 thêm Đang đàm phán HĐ),
   assert.equal(firstSpaceId(SPACES), "s1");
   const href = (key: string) => p.status.rows.find((r) => r.key === key)?.href ?? null;
   assert.equal(href("ACTIVE"), "/spaces/s1/customers?st=st-active,st-sign");
-  assert.equal(href("PITCHING"), "/spaces/s1/customers?st=st-pitch,st-deal,none");
+  assert.equal(href("PITCHING"), "/spaces/s1/customers?st=st-pitch,none");
   assert.equal(href("INACTIVE"), null);
-  // Khách "Dealing contract" cũ vẫn tính Đang chào dịch vụ — không mục cũ nào ánh xạ sang Đang đàm phán HĐ.
-  assert.equal(href("NEGOTIATING"), null);
+  // OGS-394: mục cũ "Dealing contract" ánh xạ sang Đang đàm phán HĐ.
+  assert.equal(href("NEGOTIATING"), "/spaces/s1/customers?st=st-deal");
   const codec = customerListCodec({ showSales: false, picIds: new Set(), sourceIds: new Set(), statusIds: new Set(CATALOG.map((c) => c.id)) });
   assert.deepEqual(codec.parse(new URLSearchParams("st=st-active,st-sign")).status, ["st-active", "st-sign"]);
   assert.equal(clientStatusHref("CANCELLED", "s2", CATALOG), null);
