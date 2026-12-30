@@ -107,8 +107,8 @@ const INVOICES: { customerId: string | null; issueDate: string; amountExVat: num
   { customerId: "k2", issueDate: "2027-01-05", amountExVat: 60_000_000, vatRate: 8, revenueType: "REVENUE" },
 ];
 const EXPENSES: CashflowExpenseFact[] = [
-  { customerId: "k1", customerName: "Khách k1", date: "2026-03-15", gross: 30_000_000, paid: true },
-  { customerId: "k2", customerName: "Khách k2", date: "2026-04-15", gross: 200_000_000, paid: false },
+  { customerId: "k1", customerName: "Khách k1", date: "2026-03-15", gross: 30_000_000, paid: 30_000_000 },
+  { customerId: "k2", customerName: "Khách k2", date: "2026-04-15", gross: 200_000_000, paid: 0 },
 ];
 const ITEMS: RadarCashItem[] = [
   { customerId: "k1", customerName: "Khách k1", kind: "SERVICE", status: "RECEIVED", amount: 120_000_000, date: "2026-03-20", dueDate: null },

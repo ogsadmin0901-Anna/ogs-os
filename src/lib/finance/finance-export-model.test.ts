@@ -97,12 +97,17 @@ test("Công nợ: AR chỉ hóa đơn còn phải thu; AP chỉ khoản chi chư
     ["INV-1", "INV-3"],
   );
   assert.deepEqual(ar[0], ["INV-1", "Khách A", "PRJ1", "2026-12-01", "2026-12-10", 1_100, 100, 1_000, 5]);
+  // OGS-403: Đã trả = Σ đợt chi; trả một phần vẫn còn dòng (phần còn lại), trả đủ thì không có dòng.
   const ap = apRows([
-    { code: "EXP-1", partner: "NCC A", project: null, date: "2026-12-03", gross: 330, paid: false },
-    { code: "EXP-2", partner: null, project: null, date: "2026-12-04", gross: 110, paid: true },
+    { code: "EXP-1", partner: "NCC A", project: null, date: "2026-12-03", due: null, gross: 330, paid: 0, daysOverdue: 0 },
+    { code: "EXP-2", partner: null, project: null, date: "2026-12-04", due: null, gross: 110, paid: 110, daysOverdue: 0 },
+    { code: "EXP-3", partner: null, project: null, date: "2026-12-05", due: "2026-12-10", gross: 100, paid: 40, daysOverdue: 3 },
   ]);
-  assert.deepEqual(ap, [["EXP-1", "NCC A", null, "2026-12-03", null, 330, 0, 330, null]]);
-  assert.deepEqual(debtTotals(ar, ap), { ar: 1_200, arCount: 2, arOverdue: 1_000, ap: 330, apCount: 1 });
+  assert.deepEqual(ap, [
+    ["EXP-1", "NCC A", null, "2026-12-03", null, 330, 0, 330, 0],
+    ["EXP-3", null, null, "2026-12-05", "2026-12-10", 100, 40, 60, 3],
+  ]);
+  assert.deepEqual(debtTotals(ar, ap), { ar: 1_200, arCount: 2, arOverdue: 1_000, ap: 390, apCount: 2 });
 });
 
 test("AC7: PIT 10% của 1.000.000 chưa VAT = 100.000; 0% = 0; làm tròn đồng", () => {

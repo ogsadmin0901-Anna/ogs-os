@@ -82,7 +82,8 @@ test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có tr�
   assert.deepEqual(filterFieldsOf({ tab: "model2027", sub: null }), { scope: false, status: null, dates: false });
   assert.deepEqual(statusValues("line"), ["MATCHED", "UNMATCHED"]);
   assert.deepEqual(statusValues("invoice"), ["PAID", "OVERDUE", "PARTIAL", "UNPAID"]);
-  assert.deepEqual(statusValues("expense"), ["PAID", "UNPAID"]);
+  // OGS-403: Status khoản chi theo thứ tự ưu tiên spec — Chờ duyệt / Từ chối → Đã TT → Quá hạn → TT một phần → Chưa TT.
+  assert.deepEqual(statusValues("expense"), ["CHO_DUYET", "TU_CHOI", "PAID", "OVERDUE", "PARTIAL", "UNPAID"]);
   assert.equal(statusValues("contract").length, 8);
   assert.equal(contractStatusOfCode("SIGNED"), "Đã ký");
   assert.equal(contractStatusOfCode("XYZ"), null);

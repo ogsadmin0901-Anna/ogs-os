@@ -9,7 +9,9 @@ import { pnlByMonth, type DashboardView, type DashPnl } from "@/lib/finance/fina
 import type { FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { scopeValueMatches } from "@/lib/finance/finance-filter-model";
 import { ymd, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
-import { loadBankRows, loadPeriodRows, loadReconciliation, loadVendorRows } from "@/lib/finance/finance-queries";
+import { loadBankRows, loadPeriodRows, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
+import { daysOverdueOf, foExpenseExportColumns, foExpenseExportRow, SHEET04_NAME, type FoExpenseSource } from "@/lib/finance/expense-tab-model";
+import { vnDateOnly } from "@/lib/vn-time";
 import type { FoExportData } from "@/lib/finance/bank-fo-export";
 import { SHEET05_NAME, sheet05ExportColumns, sheet05ExportRow } from "@/lib/finance/bank-sheet05-model";
 import { SHEET06_NAME, SHEET06B_SHEET_NAME, sheet06AExportColumns, sheet06AExportRow, sheet06BExportColumns, sheet06BExportRow } from "@/lib/finance/bank-sheet06-model";
@@ -27,7 +29,7 @@ import {
 import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { SHEET03_NAME, sheet03ExportColumns, sheet03ExportRow, sheet03Record } from "@/lib/finance/invoice-sheet03-model";
-import { parsePnlFilters, parsePnlPeriod, pnlExportMatrix, rowLabel } from "@/lib/finance/pnl-model";
+import { parsePnlFilters, parsePnlPeriod, pnlExportMatrix, pnlLineOfExpense, rowLabel } from "@/lib/finance/pnl-model";
 import { loadPnlView } from "@/lib/finance/pnl-queries";
 import { annexListFor } from "@/lib/annexes/annex-server";
 import {
@@ -142,45 +144,19 @@ function invoiceSheet(ctx: ExportContext, name: string, rows: InvoiceRow[], full
   };
 }
 
+/** OGS-403: dữ liệu 37 cột FO sheet 04 của 1 khoản chi (dòng P&L dịch theo ngôn ngữ người xuất; không ghi P&L → "—"). */
+export function foExpenseSourceOf(r: ExpenseRow, locale: FinLocale): FoExpenseSource {
+  const pnlLine = r.inPnl ? rowLabel(pnlLineOfExpense({ hasContract: !!r.contractId, categoryId: r.categoryId }), finMessages(locale)) : null;
+  return { ...r, pnlLine };
+}
+
 function expenseSheet(ctx: ExportContext, name: string, rows: ExpenseRow[], full: boolean): ExportSheet {
   const { t } = ctx;
   const l = labels(ctx);
   const category = (r: ExpenseRow) => r.categoryName ?? t("chuaPhanLoai");
   if (!full) {
-    // Đúng cột tab Expense & Payment.
-    return {
-      name,
-      columns: [
-        col(t("col.ma"), "text", 16),
-        col(t("col.ngay"), "date"),
-        col(t("col.nhaCungCap"), "text", 24),
-        col(t("col.noiDung"), "text", 32),
-        col(t("col.costCenter"), "text", 8),
-        col(t("col.category"), "text", 18),
-        col(t("col.subCategory"), "text", 22),
-        col("CON", "text", 12),
-        col(t("col.truocVat"), "money"),
-        col(t("col.gomVat"), "money"),
-        col(t("col.pitPhanTram"), "percent", 8),
-        col(t("col.pitTien"), "money"),
-        col("BNK", "text", 14),
-      ],
-      rows: rows.map((r) => [
-        r.code,
-        r.date,
-        r.vendorName,
-        r.description || null,
-        r.costCenterCode,
-        category(r),
-        r.subCategoryName ? `${r.subCategoryName} (${r.accountCode})` : null,
-        r.contractCode,
-        r.amountExVat,
-        r.gross,
-        r.pitRate,
-        r.pitAmount,
-        r.bankCode,
-      ]),
-    };
+    // OGS-403: ĐÚNG 37 cột FO sheet "04 Expense & Payment" (cùng hàm với drawer) — bảng trên màn vẫn 12 cột V4.
+    return { name: SHEET04_NAME, columns: foExpenseExportColumns(), rows: rows.map((r) => foExpenseExportRow(foExpenseSourceOf(r, ctx.locale))) };
   }
   return {
     name,
@@ -214,7 +190,8 @@ function expenseSheet(ctx: ExportContext, name: string, rows: ExpenseRow[], full
       r.amountExVat,
       r.vatRate,
       r.gross,
-      r.bankCode,
+      // OGS-403: BNK của các đợt chi.
+      r.paymentBanks.join(", ") || null,
       category(r),
       r.subCategoryName,
       r.accountCode,
@@ -324,6 +301,18 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
           },
         ];
       }
+      if (loc.sub === "subcategories") {
+        // OGS-403: danh mục Sub-category — Category | Sub-category | Account code (+ cột đang có của màn).
+        const rows = await loadSubCategoryRows();
+        return [
+          {
+            name: sheetName,
+            columns: [col(t("col.category"), "text", 18), col(t("col.subCategory"), "text", 28), col(t("col.accountCode"), "text", 12), col(t("col.ghiPnl"), "text", 10), col(t("col.soKhoanChi"), "number", 10)],
+            rows: rows.map((r) => [r.categoryName, r.name, r.accountCode, l.yesNo(r.inPnl), r.expenseCount]),
+          },
+        ];
+      }
+      // OGS-403: cùng loader + bộ lọc với bảng 12 cột / 4 thẻ KPI (kỳ, Client / Brand, Status tự tính).
       return [expenseSheet(ctx, sheetName, await loadExpenseRowsFor(f, null), false)];
     }
     case "bank": {
@@ -393,6 +382,7 @@ function debtColumns(ctx: ExportContext, settledHeader: string): ExportColumn[] 
 
 async function debtRows(ctx: ExportContext): Promise<{ ar: ExportValue[][]; ap: ExportValue[][] }> {
   const f = withoutStatus(ctx.filters);
+  const today = ymd(vnDateOnly(ctx.now))!;
   const [invoices, expenses] = await Promise.all([loadInvoiceRowsFor(f), loadExpenseRowsFor(f, null)]);
   return {
     ar: arRows(
@@ -408,8 +398,21 @@ async function debtRows(ctx: ExportContext): Promise<{ ar: ExportValue[][]; ap: 
         daysOverdue: r.daysOverdue,
       })),
     ),
-    // Khoản chi "đã trả" = đã nối giao dịch NH (như ô Status Đã trả / Chưa trả của tab Expense & Payment).
-    ap: apRows(expenses.map((r) => ({ code: r.code, partner: r.vendorName, project: r.projectCode, date: r.date, gross: r.gross, paid: !!r.bankTransactionId }))),
+    // OGS-403: chỉ khoản chi đã duyệt; Đã trả = Σ đợt chi (cùng số với tab Chi phí & Thanh toán / Tab 6 AP).
+    ap: apRows(
+      expenses
+        .filter((r) => r.approvalStatus === "DA_DUYET")
+        .map((r) => ({
+          code: r.code,
+          partner: r.vendorName,
+          project: r.projectCode,
+          date: r.date,
+          due: r.dueDate,
+          gross: r.gross,
+          paid: r.paid,
+          daysOverdue: daysOverdueOf({ dueDate: r.dueDate, outstanding: r.outstanding }, today),
+        })),
+    ),
   };
 }
 

@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { forbidden, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ScreenErrorRefresh } from "@/components/screen-state";
-import { BankTab, ExpensesTab, LocksTab, VendorsTab } from "@/components/finance/finance-tabs";
+import { BankTab, LocksTab, VendorsTab } from "@/components/finance/finance-tabs";
+import { ExpensesV4Tab } from "@/components/finance/expense-v4-tabs";
 import { RevenueAnnexesTab, RevenueContractsTab, RevenueInvoicesTab } from "@/components/finance/revenue-v4-tabs";
 import { PnlTab } from "@/components/finance/pnl-tab";
 import { FinanceFrame, FinanceUnderConstruction } from "@/components/finance/finance-frame";
@@ -35,6 +36,7 @@ import {
   loadBankRowsFor,
   loadContractListFor,
   loadDashboardView,
+  loadExpenseBudget,
   loadExpenseRowsFor,
   loadLegacyAnnexRowsFor,
   loadRevenueInvoiceRows,
@@ -67,6 +69,9 @@ import { loadFinWork } from "@/lib/finance/fin-work-server";
 // Sửa cột theo từng người, Xuất CSV). Trang Nhân sự /hr/files giữ WorkingFilesTab cũ.
 // OGS-402 (FIN Studio V4): tab Doanh thu & Hóa đơn — Hóa đơn: 4 thẻ KPI + bảng 12 cột + drawer, kỳ theo ngày ghi nhận, lọc phụ Khớp NH
 // (?match=), nút Xuất CSV; Hợp đồng: chỉ hợp đồng chính; Phụ lục: phụ lục V6.3 + phụ lục cũ (revenue-v4-tabs.tsx).
+// OGS-403 (FIN Studio V4): tab Chi phí & Thanh toán — Khoản chi: 4 thẻ KPI + khối Budget theo Cost Center/kỳ + bảng 12 cột + drawer (37 cột FO,
+// đợt chi, lịch sử duyệt, Duyệt / Từ chối của CEO), lọc Status tự tính, nút Xuất CSV (expense-v4-tabs.tsx). Nhà cung cấp, Sub-category giữ
+// màn đang có (Sub-category không có thanh lọc chung).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -121,6 +126,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   }
   const newHref = (tab: "revenue" | "expense", sub: "invoices" | "expenses") => `${financeHref({ tab, sub }, filters, defaults)}&new=1`;
   const revenueInvoices = loc.tab === "revenue" && loc.sub === "invoices";
+  const expenseList = loc.tab === "expense" && loc.sub === "expenses";
   return (
     <FinanceFrame
       actions={{
@@ -132,7 +138,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
         importBank: viewer.canManage && loc.tab === "bank",
         bankSheet: canBankSheet,
         // OGS-402: Xuất CSV (cùng bộ lọc + quyền với Xuất Excel) — tab Doanh thu & Hóa đơn > Hóa đơn.
-        exportCsv: revenueInvoices,
+        // OGS-403: + tab Chi phí & Thanh toán > Khoản chi (file 37 cột FO sheet 04).
+        exportCsv: revenueInvoices || expenseList,
       }}
       bankMatch={revenueInvoices ? parseBankMatch(params.match) : undefined}
       tabs={tabs}
@@ -202,8 +209,11 @@ async function renderTab(
       // OGS-338: danh mục Sub-category + cột "Nhóm CEO" (chỉ finance.manage sửa, chỉ Category Payroll).
       if (loc.sub === "subcategories") return <SubCategoriesTab rows={await loadSubCategoryRows()} canManage={canManage} />;
       const editId = params.edit ?? null;
-      const [rows, opts] = await Promise.all([loadExpenseRowsFor(filters, editId), options()]);
-      return <ExpensesTab key={params.new ?? "list"} rows={rows} options={opts} canManage={canManage} editId={editId} openNew={params.new === "1"} inFrame />;
+      // OGS-403: bảng + 4 thẻ KPI cùng loader (kỳ theo ngày chi, Client / Brand, Status tự tính); khối Budget theo kỳ.
+      const [rows, budget, opts] = await Promise.all([loadExpenseRowsFor(filters, editId), loadExpenseBudget(filters), options()]);
+      return (
+        <ExpensesV4Tab key={params.new ?? "list"} rows={rows} budget={budget} options={opts} canManage={canManage} editId={editId} openNew={params.new === "1"} />
+      );
     }
     case "bank":
       return <BankTab rows={await loadBankRowsFor(filters)} canManage={canManage} inFrame />;

@@ -8,8 +8,8 @@
 //     Không theo bộ lọc Client / Brand (giao dịch NH không gắn dự án).
 //  3. Phải thu (AR) = Σ phần còn phải thu (gồm VAT − đã về OGS tới ngày To) của hóa đơn loại Doanh thu có ngày hóa đơn ≤ To và chưa thu đủ.
 //     "Đã về OGS" như tab Hóa đơn (legCountsAsReceived), chỉ chặng có ngày ≤ To — cộng sẵn ở DB (receivedLegWhere).
-//  4. Phải trả (AP) = Σ tiền gồm VAT của khoản chi có ngày ≤ To mà tới ngày To chưa trả (chưa nối giao dịch NH chiều Ra, hoặc giao dịch
-//     nối có ngày sau To) — DB chỉ trả các khoản chi này (unpaidExpenseWhere). Khoản chi trả 1 lần nên "chưa trả đủ" = chưa trả.
+//  4. Phải trả (AP) — OGS-403: Σ Còn phải trả (gồm VAT − Σ đợt chi có Ngày chi ≤ To, chỉ phần > 0) của khoản chi ĐÃ DUYỆT có ngày ≤ To
+//     (payableExpenseWhere + expense-payments.ts loadPayableFacts). Trả nhiều đợt: mới trả một phần thì vẫn còn phần chưa trả.
 //  5. Bảng P&L: 3 tháng liền nhau (trọn tháng) kết thúc ở tháng chứa ngày To — đúng dòng và cách tính số thực tế của tab P&L
 //     (buildPnlReport).
 
@@ -46,10 +46,11 @@ export interface DashReceivable {
   received: number;
 }
 
-/** Khoản chi tới ngày To chưa trả (Phải trả) — DB đã lọc. */
+/** Khoản chi đã duyệt có ngày ≤ To (Phải trả) — DB đã lọc; `paid` = Σ đợt chi có Ngày chi ≤ To (OGS-403). Thiếu `paid` = 0. */
 export interface DashPayable {
   amountExVat: number;
   vatRate: number;
+  paid?: number;
 }
 
 export interface DashBank {
@@ -87,9 +88,9 @@ export function receivableOf(rows: readonly DashReceivable[]): number {
   }, 0);
 }
 
-/** Thẻ 4: Phải trả (AP) — tiền gồm VAT của các khoản chi chưa trả. */
+/** Thẻ 4: Phải trả (AP) — Σ Còn phải trả (gồm VAT − đã thanh toán, chỉ phần > 0) của các khoản chi. */
 export function payableOf(rows: readonly DashPayable[]): number {
-  return rows.reduce((s, e) => s + withVat(e.amountExVat, e.vatRate), 0);
+  return rows.reduce((s, e) => s + Math.max(0, withVat(e.amountExVat, e.vatRate) - (e.paid ?? 0)), 0);
 }
 
 export interface DashPnlRow {

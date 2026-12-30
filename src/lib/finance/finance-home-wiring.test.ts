@@ -43,7 +43,8 @@ test("AC2 Phải thu / Phải trả / Số dư đọc cùng điều kiện với
   for (const src of [home, dash]) {
     assert.match(src, /receivableInvoiceWhere\(/);
     assert.match(src, /receivedLegWhere\(/);
-    assert.match(src, /unpaidExpenseWhere\(/);
+    // OGS-403: Phải trả cùng 1 hàm (khoản chi đã duyệt + Σ đợt chi tới ngày tính).
+    assert.match(src, /loadPayableFacts\(/);
   }
   // Ngày tính = ngày Đến mặc định của Dashboard (cuối tháng hiện tại).
   assert.match(home, /return currentMonthRange\(now\)\.to;/);
