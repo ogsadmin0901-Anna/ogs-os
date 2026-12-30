@@ -231,9 +231,9 @@ test("AC2 / AC7: mỗi khách 1 dòng (nhiều hợp đồng / brand không đ�
       { customerId: null, customerName: null, revenueType: "REVENUE", issueDate: "2026-03-20", gross: 70 },
     ],
     expenses: [
-      { customerId: "c1", customerName: "Khách 1", date: "2026-01-10", gross: 40, paid: true },
-      { customerId: "c1", customerName: "Khách 1", date: "2026-03-10", gross: 15, paid: false },
-      { customerId: "c2", customerName: "Khách 2", date: "2026-05-10", gross: 99, paid: true },
+      { customerId: "c1", customerName: "Khách 1", date: "2026-01-10", gross: 40, paid: 40 },
+      { customerId: "c1", customerName: "Khách 1", date: "2026-03-10", gross: 15, paid: 0 },
+      { customerId: "c2", customerName: "Khách 2", date: "2026-05-10", gross: 99, paid: 99 },
     ],
     cashItems: [
       cash({ amount: 100 }),

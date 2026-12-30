@@ -4,10 +4,12 @@ import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { ActionError } from "@/lib/action-error";
-import { requireFinanceManage } from "@/lib/finance/finance-access";
+import { requireFinanceExpenseApprover, requireFinanceManage } from "@/lib/finance/finance-access";
 import { nextFinanceCode } from "@/lib/finance/finance-codes";
-import { assertExpenseBank } from "@/lib/finance/finance-guards";
 import {
+  costCenterBudgetSchema,
+  expensePaymentSchema,
+  expenseRejectSchema,
   expenseSchema,
   FIN_MSG,
   idSchema,
@@ -17,9 +19,12 @@ import {
   type ExpenseInput,
 } from "@/lib/finance/finance-model";
 import { canHaveCeoGroup, pitAmountOf } from "@/lib/finance/finance-catalog";
+import { withVat } from "@/lib/finance/finance-formulas";
 import { createOnce, isUniqueViolationError } from "@/lib/finance/finance-idempotency";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
-import { assertDocHasNoMatches, expenseLegacyRef, removeLegacyMatch, syncExpenseMatch } from "@/lib/finance/bank-match-sync";
+import { assertDocHasNoMatches, expenseLegacyRef, removeLegacyMatch } from "@/lib/finance/bank-match-sync";
+import { createExpensePayment, lockExpense, logApproval, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
+import { approvalAfterEdit, moneyChanged } from "@/lib/finance/expense-tab-model";
 
 // Khoản chi EXP-YYYY-#### (OGS-69). Chỉ finance.manage. Gắn hợp đồng (tùy chọn) → tính vào COGS của hợp đồng đó.
 // BNK tùy chọn, phải chiều Ra. Khóa kỳ theo date (cũ + mới), kiểm trong cùng giao dịch ghi.
@@ -27,8 +32,14 @@ import { assertDocHasNoMatches, expenseLegacyRef, removeLegacyMatch, syncExpense
 // xoá được); Sub-category phải thuộc Category và đang dùng (giữ nguyên Sub-category cũ đã ngừng thì vẫn lưu được). PIT % 0 / 10, tiền PIT
 // máy chủ tự tính. Gửi lại cùng client_request_id → trả khoản chi đã tạo, không tạo thêm, không tốn mã (finance-idempotency.ts).
 // Thêm Sub-category (popup "+ Thêm mới"): chỉ finance.manage, trùng tên trong cùng Category → "Đã có".
-// OGS-250: khoản chi nối BNK ↔ 1 dòng khớp "OS (cũ)" ở Đối soát (bank-match-sync.ts) — lưu / xoá khoản chi thì dòng khớp đổi theo. Khoản chi
-// còn dòng khớp Thủ công → không xoá được.
+// OGS-250: khoản chi còn dòng khớp Thủ công ở Đối soát → không xoá được.
+// OGS-403 (Tab 4 V4) — luồng duyệt + đợt chi:
+//  - Manager (finance.manage — người có quyền Nhập Chi) tạo → Chờ duyệt (ghi TAO). Sửa: đang Từ chối → gửi lại (Chờ duyệt, GUI_DUYET); sửa
+//    tiền (trước VAT / VAT%) → Chờ duyệt (SUA_TIEN). Tổng phải trả mới không được nhỏ hơn số đã thanh toán.
+//  - CEO (task.approve_final — requireFinanceExpenseApprover) duyệt / từ chối (bắt buộc lý do) khoản đang Chờ duyệt. Người khác → lỗi quyền.
+//  - Đợt chi (finance.manage): chỉ khoản Đã duyệt, không vượt Còn phải trả, BNK chiều Ra chưa gắn đợt khác (expense-payments.ts). Xoá =
+//    xoá mềm. Form Nhập Chi KHÔNG còn ô "Giao dịch NH chiều Ra" — liên kết BNK cũ của khoản chi giữ nguyên (đã tạo bù 1 đợt chi bằng SQL).
+//  - Budget theo Cost Center + kỳ (finance.manage): nhập lại cùng Cost Center + kỳ = cập nhật dòng cũ.
 
 type Tx = Prisma.TransactionClient;
 
@@ -42,7 +53,6 @@ async function assertExpenseRefs(tx: Tx, data: ExpenseInput, old: OldCategory): 
   if (data.contractId && !(await tx.finContract.findUnique({ where: { id: data.contractId }, select: { id: true } }))) {
     throw new ActionError("Không tìm thấy hợp đồng");
   }
-  if (data.bankTransactionId) await assertExpenseBank(tx, data.bankTransactionId);
   await assertCategory(tx, data, old);
 }
 
@@ -60,11 +70,20 @@ async function assertCategory(tx: Tx, data: ExpenseInput, old: OldCategory): Pro
   if (!sub.active && old?.subCategoryId !== data.subCategoryId) throw new ActionError(FIN_MSG.subCategoryInactive);
 }
 
-/** Dữ liệu ghi DB: bỏ mã gửi lại, thêm tiền PIT tự tính. */
+/** Dữ liệu ghi DB: bỏ mã gửi lại + ô BNK cũ (OGS-403: thanh toán ghi bằng đợt chi, liên kết cũ giữ nguyên), thêm tiền PIT tự tính. */
 function expenseData(data: ExpenseInput) {
-  const { clientRequestId: _requestId, ...rest } = data;
+  const { clientRequestId: _requestId, bankTransactionId: _bank, ...rest } = data;
   void _requestId;
+  void _bank;
   return { ...rest, pitAmount: pitAmountOf(data.amountExVat, data.pitRate) };
+}
+
+const vnd = (n: number) => `${n.toLocaleString("vi-VN")} ₫`;
+
+/** Sau mọi thay đổi khoản chi / đợt chi / budget: tab Finance + Tổng quan CEO (Phải trả, dòng tiền) đọc lại. */
+function revalidateFinance(): void {
+  revalidatePath("/finance", "layout");
+  revalidatePath("/ceo");
 }
 
 export async function createFinExpense(input: unknown): Promise<{ id: string; code: string }> {
@@ -78,16 +97,17 @@ export async function createFinExpense(input: unknown): Promise<{ id: string; co
         await assertPeriodsOpen(tx, [data.date]);
         await assertExpenseRefs(tx, data, null);
         const code = await nextFinanceCode(tx, "EXP");
+        // OGS-403: khoản chi mới luôn Chờ duyệt (CEO duyệt rồi mới thêm đợt chi / tính Phải trả).
         const row = await tx.finExpense.create({
-          data: { ...expenseData(data), code, clientRequestId: data.clientRequestId, createdById: session.user.id },
+          data: { ...expenseData(data), code, clientRequestId: data.clientRequestId, createdById: session.user.id, approvalStatus: "CHO_DUYET" },
           select: { id: true, code: true },
         });
-        await syncExpenseMatch(tx, row.id, session.user.id);
+        await logApproval(tx, row.id, "TAO", session.user.id);
         return row;
       }),
     isUniqueViolation: isUniqueViolationError,
   });
-  if (!reused) revalidatePath("/finance", "layout");
+  if (!reused) revalidateFinance();
   return row;
 }
 
@@ -96,14 +116,109 @@ export async function updateFinExpense(id: unknown, input: unknown): Promise<voi
   const expenseId = parseFinanceInput(idSchema, id);
   const data = parseFinanceInput(expenseSchema, input);
   await db.$transaction(async (tx) => {
-    const old = await tx.finExpense.findUnique({ where: { id: expenseId }, select: { date: true, categoryId: true, subCategoryId: true } });
+    const locked = await lockExpense(tx, expenseId);
+    const old = await tx.finExpense.findUnique({
+      where: { id: expenseId },
+      select: { date: true, categoryId: true, subCategoryId: true, amountExVat: true, vatRate: true },
+    });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     await assertPeriodsOpen(tx, [old.date, data.date]);
     await assertExpenseRefs(tx, data, old);
-    await tx.finExpense.update({ where: { id: expenseId }, data: expenseData(data) });
-    await syncExpenseMatch(tx, expenseId, session.user.id);
+    // OGS-403: Tổng phải trả mới ≥ Đã thanh toán; sửa tiền → duyệt lại; đang Từ chối → gửi lại.
+    const nextGross = withVat(data.amountExVat, data.vatRate);
+    if (nextGross < locked.paid) throw new ActionError(FIN_MSG.expenseBelowPaid);
+    const changed = moneyChanged({ amountExVat: Number(old.amountExVat), vatRate: Number(old.vatRate) }, data);
+    const next = approvalAfterEdit(locked.approvalStatus, changed);
+    await tx.finExpense.update({
+      where: { id: expenseId },
+      data: {
+        ...expenseData(data),
+        approvalStatus: next.status,
+        ...(next.status === "CHO_DUYET" ? { approvedById: null, approvedAt: null, rejectReason: null } : {}),
+      },
+    });
+    if (next.action === "SUA_TIEN") await logApproval(tx, expenseId, "SUA_TIEN", session.user.id, `${vnd(locked.gross)} → ${vnd(nextGross)}`);
+    else if (next.action) await logApproval(tx, expenseId, next.action, session.user.id);
   });
-  revalidatePath("/finance", "layout");
+  revalidateFinance();
+}
+
+// ---------- OGS-403: duyệt ----------
+
+/** CEO duyệt khoản chi đang Chờ duyệt. */
+export async function approveFinExpense(id: unknown): Promise<void> {
+  const { session } = await requireFinanceExpenseApprover();
+  const expenseId = parseFinanceInput(idSchema, id);
+  await db.$transaction(async (tx) => {
+    const e = await lockExpense(tx, expenseId);
+    if (e.approvalStatus !== "CHO_DUYET") throw new ActionError(FIN_MSG.expenseNotPending);
+    await tx.finExpense.update({ where: { id: expenseId }, data: { approvalStatus: "DA_DUYET", approvedById: session.user.id, approvedAt: new Date(), rejectReason: null } });
+    await logApproval(tx, expenseId, "DUYET", session.user.id);
+  });
+  revalidateFinance();
+}
+
+/** CEO từ chối khoản chi đang Chờ duyệt — bắt buộc lý do. */
+export async function rejectFinExpense(input: unknown): Promise<void> {
+  const { session } = await requireFinanceExpenseApprover();
+  const data = parseFinanceInput(expenseRejectSchema, input);
+  await db.$transaction(async (tx) => {
+    const e = await lockExpense(tx, data.expenseId);
+    if (e.approvalStatus !== "CHO_DUYET") throw new ActionError(FIN_MSG.expenseNotPending);
+    await tx.finExpense.update({ where: { id: data.expenseId }, data: { approvalStatus: "TU_CHOI", rejectReason: data.reason, approvedById: null, approvedAt: null } });
+    await logApproval(tx, data.expenseId, "TU_CHOI", session.user.id, data.reason);
+  });
+  revalidateFinance();
+}
+
+/** Manager gửi lại khoản chi bị từ chối (không sửa gì) → Chờ duyệt. Sửa rồi lưu cũng tự gửi lại (updateFinExpense). */
+export async function resubmitFinExpense(id: unknown): Promise<void> {
+  const { session } = await requireFinanceManage();
+  const expenseId = parseFinanceInput(idSchema, id);
+  await db.$transaction(async (tx) => {
+    const e = await lockExpense(tx, expenseId);
+    if (e.approvalStatus !== "TU_CHOI") throw new ActionError(FIN_MSG.expenseNotRejected);
+    await tx.finExpense.update({ where: { id: expenseId }, data: { approvalStatus: "CHO_DUYET", rejectReason: null } });
+    await logApproval(tx, expenseId, "GUI_DUYET", session.user.id);
+  });
+  revalidateFinance();
+}
+
+// ---------- OGS-403: đợt chi ----------
+
+/** Thêm 1 đợt chi (drawer). Có BNK → tạo kèm dòng khớp EXP ở Đối soát. */
+export async function addFinExpensePayment(input: unknown): Promise<{ id: string }> {
+  const { session } = await requireFinanceManage();
+  const data = parseFinanceInput(expensePaymentSchema, input);
+  const row = await db.$transaction((tx) =>
+    createExpensePayment(tx, { expenseId: data.expenseId, amount: data.amount, paidDate: data.paidDate, note: data.note, bankTxnId: data.bankTransactionId }, session.user.id, "create"),
+  );
+  revalidateFinance();
+  return row;
+}
+
+/** Xoá mềm 1 đợt chi (drawer) + xoá dòng khớp đi kèm. */
+export async function deleteFinExpensePayment(id: unknown): Promise<void> {
+  const { session } = await requireFinanceManage();
+  const paymentId = parseFinanceInput(idSchema, id);
+  await db.$transaction((tx) => softDeleteExpensePayment(tx, paymentId, session.user.id, { removeMatch: true }));
+  revalidateFinance();
+}
+
+// ---------- OGS-403: budget theo Cost Center ----------
+
+/** Nhập budget Cost Center + kỳ: chưa có → tạo; đã có → cập nhật đúng dòng đó (UNIQUE cost_center_id + period). */
+export async function saveFinCostCenterBudget(input: unknown): Promise<void> {
+  const { session } = await requireFinanceManage();
+  const data = parseFinanceInput(costCenterBudgetSchema, input);
+  if (!(await db.finCostCenter.findUnique({ where: { id: data.costCenterId }, select: { id: true } }))) throw new ActionError("Không tìm thấy Cost Center");
+  const values = { amount: data.amount, note: data.note };
+  await db.finCostCenterBudget.upsert({
+    where: { costCenterId_period: { costCenterId: data.costCenterId, period: data.period } },
+    create: { costCenterId: data.costCenterId, period: data.period, ...values, createdById: session.user.id },
+    update: values,
+  });
+  revalidateFinance();
 }
 
 /** OGS-203: "+ Thêm mới" Sub-category ở form Nhập Chi — trả dòng mới để form tự chọn. */
@@ -162,9 +277,11 @@ export async function deleteFinExpense(id: unknown): Promise<void> {
   await requireFinanceManage();
   const expenseId = parseFinanceInput(idSchema, id);
   await db.$transaction(async (tx) => {
-    const old = await tx.finExpense.findUnique({ where: { id: expenseId }, select: { date: true } });
+    const old = await tx.finExpense.findUnique({ where: { id: expenseId }, select: { date: true, _count: { select: { payments: { where: { deletedAt: null } } } } } });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     await assertPeriodsOpen(tx, [old.date]);
+    // OGS-403: còn đợt chi → xoá đợt chi trước (đợt đã xoá mềm + lịch sử duyệt xoá theo khoản chi).
+    if (old._count.payments > 0) throw new ActionError(FIN_MSG.expenseHasPayments);
     await removeLegacyMatch(tx, expenseLegacyRef(expenseId));
     await assertDocHasNoMatches(tx, { expenseId });
     await tx.finExpense.delete({ where: { id: expenseId } });

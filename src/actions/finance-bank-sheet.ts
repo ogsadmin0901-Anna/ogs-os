@@ -246,9 +246,13 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
         // 4. Cập nhật bảng A đã chọn.
         for (const u of chosen) {
           if (u.table !== "06A" || !refs) continue;
-          const old = await tx.finBankMatch.findFirst({ where: { code: { equals: u.plan.code, mode: "insensitive" } }, select: { id: true, legacyRef: true } });
+          const old = await tx.finBankMatch.findFirst({
+            where: { code: { equals: u.plan.code, mode: "insensitive" } },
+            select: { id: true, legacyRef: true, expensePayment: { select: { id: true } } },
+          });
           if (!old) throw new ActionError(FIN_MSG.notFound);
-          if (u.plan.noteOnly || old.legacyRef) {
+          // OGS-403: dòng đi theo đợt chi (như dòng "OS (cũ)") chỉ cập nhật Ghi chú — số tiền / chứng từ đổi ở đợt chi của khoản chi.
+          if (u.plan.noteOnly || old.legacyRef || old.expensePayment) {
             await tx.finBankMatch.update({ where: { id: old.id }, data: { note: u.plan.note } });
             continue;
           }

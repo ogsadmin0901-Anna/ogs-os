@@ -363,7 +363,6 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
     amountExVat: initial?.amountExVat ?? (null as number | null),
     vatRate: vatText(initial ? initial.vatRate : DEFAULT_VAT_RATE),
     pitRate: initial?.pitRate ?? 0,
-    bankTransactionId: initial?.bankTransactionId ?? "",
     docUrl: initial?.docUrl ?? "",
     // OGS-202: Hạn thanh toán (Payment Due Date) — không bắt buộc; trống = xếp "Chưa đến hạn" ở AR & AP Tracker.
     dueDate: initial?.dueDate ?? "",
@@ -373,7 +372,6 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
   const [adding, setAdding] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }));
   const vat = parsePercent(f.vatRate);
-  const banks = options.banks.filter((b) => b.direction === "OUT").map((b) => ({ value: b.value, label: b.label }));
   const allSubs = [...options.subCategories, ...added.filter((a) => !options.subCategories.some((o) => o.value === a.value))];
   // Lọc theo Category; dòng ngừng dùng chỉ hiện khi đang là lựa chọn của khoản chi.
   const subs = allSubs
@@ -440,9 +438,12 @@ export function ExpenseFormDialog({ open, onClose, initial, options }: DialogPro
         />
         <ReadonlyField label={t("tienPitTuTinh")} value={t("tienD", { value: fmt.vnd(pitAmountOf(f.amountExVat ?? 0, f.pitRate)) })} />
         <p className="self-end text-[11px] text-slate-500 sm:col-span-2">{t("pitGoiY")}</p>
-        <SelectField label={t("giaoDichNHChieuRa")} value={f.bankTransactionId} onChange={(v) => set("bankTransactionId", v)} options={banks} allowEmpty className="sm:col-span-2" />
         <TextField label={t("linkChungTu")} type="url" value={f.docUrl} onChange={(v) => set("docUrl", v)} placeholder={t("https")} className="sm:col-span-2" />
       </FormGrid>
+      {/* OGS-403: thanh toán ghi bằng đợt chi trong drawer (không còn ô Giao dịch NH ở form); khoản mới / sửa tiền → chờ CEO duyệt. */}
+      <p className="mt-3 rounded-lg border border-sky-100 bg-sky-50 px-3 py-2 text-[12px] leading-relaxed text-slate-700">
+        {initial ? t("expenseEditApprovalHint") : t("expenseNewApprovalHint")}
+      </p>
       {adding && (
         <SubCategoryDialog
           categoryId={f.categoryId}
