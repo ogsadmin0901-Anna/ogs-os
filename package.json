@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "postinstall": "DATABASE_URL=\"${DATABASE_URL:-postgresql://gen:gen@127.0.0.1:1/gen}\" prisma generate",
     "dev": "next dev",
     "prebuild": "tsx scripts/gen-agent-os-actions.ts",
     "build": "next build",
