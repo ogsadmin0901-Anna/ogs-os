@@ -3,15 +3,18 @@
 //  - Một ô chọn khách dùng chung cho cả 4 tab (?customer=): đổi tab giữ khách, không tự chọn khách đầu tiên.
 //  - Link cũ (7 tab OGS-247 / hồ sơ /customers/<id>) chuyển hướng ở máy chủ sang tab mới (canonicalClientsSearch / legacyProfileHref).
 //  - Quyền theo vai (bảng phần 3, Anna chốt 28/12): CEO / Admin mọi khách, mọi thao tác; Quản lý kinh doanh khách team mình + khách mình phụ
-//    trách, tạo / sửa / áp mẫu; Staff như Quản lý nhưng không tạo / sửa khách, không áp mẫu; Tài chính mọi khách, chỉ xem; Nhân sự 403.
-//    Tab Công việc lọc theo khối việc (work_item.area): CEO mọi khối, Quản lý / Staff khối Client, Tài chính khối FIN.
+//    trách, tạo / sửa / áp mẫu; Staff như Quản lý nhưng không tạo / sửa khách, không áp mẫu; Tài chính mọi khách, tạo / sửa việc ở tab Công việc (Anna 29/12); Nhân sự 403.
+//    Tab Công việc lọc theo khối việc (work_item.area — workAreaWhere): CEO mọi khối, Quản lý / Staff khối Client, Tài chính khối FIN (gồm việc
+//    FIN gắn khách: area CLIENTS + workspace finance_legal).
 //    Vai lấy theo nhóm vai OGS-174 (WorkViewScope) — cùng luật phạm vi khách customerViewWhere. Máy chủ kiểm lại mọi lượt gọi.
 
+import type { Prisma } from "@prisma/client";
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { CLIENT_STATUSES, canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
 import type { V63Role } from "@/lib/rbac/v63-model";
 import { parseGrowthSourceParam, type GrowthSource } from "@/lib/crm/growth-source-model";
+import { parseClientWorkServiceParam, type ClientWorkChip } from "@/lib/crm/clients-work-model";
 import { isWorkStatus, type WorkStatus } from "@/lib/work-item-status";
 
 export const CLIENTS_TABS = ["list", "client", "links", "work"] as const;
@@ -41,6 +44,8 @@ export interface ClientsActions {
   createTask: boolean;
   /** Áp mẫu việc: CEO, Quản lý kinh doanh. */
   applyTemplate: boolean;
+  /** OGS-360: tab Công việc — tick Done, kéo Kanban: mọi vai vào được, trừ Tài chính (chỉ xem). */
+  editWork: boolean;
 }
 
 export interface ClientsViewer {
@@ -72,6 +77,7 @@ const NO_ACTIONS: ClientsActions = {
   addLink: false,
   createTask: false,
   applyTemplate: false,
+  editWork: false,
 };
 
 /** Nhóm vai theo phạm vi xem (OGS-174). Tài chính kiêm vai khác vẫn tính là Tài chính (chỉ đọc hồ sơ khách — isCustomerReadOnly). */
@@ -91,11 +97,20 @@ export function clientsWorkAreas(kind: ClientsViewerKind): readonly WorkAreaValu
   return [];
 }
 
+/**
+ * Tạo việc / Áp mẫu / đổi trạng thái ở tab Công việc của Client Studio: mọi vai vào được màn (CEO, Tài chính, Quản lý, Staff — người thật).
+ * Anna 29/12 10:16: Tài chính không còn chỉ xem, được tạo và sửa việc (thay luật OGS-360 mục 8 cũ). Phạm vi việc vẫn theo khối (clientsWorkAreas);
+ * bot chỉ xem.
+ */
+export function isClientsWorkWriter(scope: WorkViewScope, isBot: boolean): boolean {
+  return !isBot && clientsViewerKind(scope) !== "none";
+}
+
 /** Hàm quyền chung của Client Studio: vào được không, phạm vi khách, thao tác được làm, khối việc được thấy. */
 export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; canSeeMoney: boolean; v63Role: V63Role | null }): ClientsViewer {
   const kind = clientsViewerKind(input.scope);
   const manage = kind !== "none" && canCreateClient(input.scope, input.isBot);
-  const writer = !input.isBot && (kind === "ceo" || kind === "manager" || kind === "staff");
+  const writer = isClientsWorkWriter(input.scope, input.isBot);
   const can: ClientsActions =
     kind === "none"
       ? NO_ACTIONS
@@ -104,9 +119,12 @@ export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; c
           editClient: manage,
           addContact: manage,
           dragKanban: manage,
-          addLink: writer,
+          // Working link giữ luật cũ: Tài chính không thêm link (canAddWorkingLink) — chỉ tab Công việc mở cho Tài chính.
+          addLink: writer && kind !== "finance",
           createTask: writer,
-          applyTemplate: manage,
+          // Áp mẫu như Tạo việc — mọi vai vào được tab (kể cả Tài chính từ 29/12); trước OGS-360 chỉ CEO + Quản lý.
+          applyTemplate: writer,
+          editWork: writer,
         };
   return {
     kind,
@@ -121,10 +139,33 @@ export function clientsViewerOf(input: { scope: WorkViewScope; isBot: boolean; c
   };
 }
 
-/** Việc thuộc khối được thấy không (null = mọi khối). Việc chưa có khối chỉ CEO thấy. */
-export function isWorkAreaVisible(areas: readonly WorkAreaValue[] | null, area: string | null | undefined): boolean {
+/** Workspace của việc Tài chính tạo ở Không gian Clients (OGS-171 — area CLIENTS + workspace finance_legal, việc FIN gắn khách). */
+const FIN_WORKSPACE = "finance_legal";
+
+/**
+ * Việc thuộc khối được thấy không (null = mọi khối). Việc chưa có khối chỉ CEO thấy.
+ * OGS-360 (Tester 29/12): khối FIN gồm việc area FINANCE VÀ việc FIN gắn khách (area CLIENTS + workspace finance_legal — việc Tài chính tạo ở tab
+ * Công việc). Việc FIN gắn khách KHÔNG thuộc khối Client (Quản lý / Staff không thấy — như finClientHiddenWhere OGS-187).
+ */
+export function isWorkAreaVisible(areas: readonly WorkAreaValue[] | null, area: string | null | undefined, workspace?: string | null): boolean {
   if (areas === null) return true;
-  return !!area && (areas as readonly string[]).includes(area);
+  if (!area) return false;
+  const finClient = area === "CLIENTS" && workspace === FIN_WORKSPACE;
+  if (finClient) return areas.includes("FINANCE");
+  return (areas as readonly string[]).includes(area);
+}
+
+/** Điều kiện DB cùng luật isWorkAreaVisible (null = mọi khối → {}; mảng rỗng → không việc nào). */
+export function workAreaWhere(areas: readonly WorkAreaValue[] | null): Prisma.WorkItemWhereInput {
+  if (areas === null) return {};
+  const or: Prisma.WorkItemWhereInput[] = [];
+  const plain = areas.filter((a) => a !== "CLIENTS");
+  if (plain.length > 0) or.push({ area: { in: [...plain] } });
+  // Khối Client: bỏ việc FIN gắn khách (workspace finance_legal) — workspace null vẫn là việc Client.
+  if (areas.includes("CLIENTS")) or.push({ area: "CLIENTS", OR: [{ workspace: null }, { workspace: { not: FIN_WORKSPACE } }] });
+  // Khối FIN: thêm việc FIN gắn khách.
+  if (areas.includes("FINANCE")) or.push({ area: "CLIENTS", workspace: FIN_WORKSPACE });
+  return or.length === 0 ? { id: { in: [] } } : { OR: or };
 }
 
 // ---------- URL ----------
@@ -152,20 +193,14 @@ export const parseClientsListView = (raw: Raw): ClientsListView => (first(raw) =
 export type ClientSection = "overview" | "info";
 export const parseClientSection = (raw: Raw): ClientSection => (first(raw) === "info" ? "info" : "overview");
 
-/** Giá trị ?service= của tab Công việc cho "Tất cả dịch vụ" (xem Vận hành thương mại, chưa chọn nguồn). */
+/** Giá trị ?service= của tab Công việc cho chip "Tất cả". */
 export const ALL_SERVICES = "all";
 
 /**
- * Tab Công việc: không có ?service= → Danh mục việc; ?service=all → Vận hành thương mại (Tất cả); ?service=<nguồn> → đúng nguồn đó.
- * Giá trị lạ → Danh mục việc.
+ * OGS-360: tab Công việc — ?service= (link cũ "Vận hành thương mại" / link sau Áp mẫu) mở đúng chip: "all" → Tất cả · mã nguồn → chip đó ·
+ * "other" → Khác. Thiếu / lạ → null (tab dùng lựa chọn đã lưu).
  */
-export type WorkServiceView = { kind: "catalog" } | { kind: "commerce"; source: GrowthSource | null };
-export function parseWorkService(raw: Raw): WorkServiceView {
-  const v = first(raw);
-  if (v === ALL_SERVICES) return { kind: "commerce", source: null };
-  const source = parseGrowthSourceParam(v);
-  return source ? { kind: "commerce", source } : { kind: "catalog" };
-}
+export const parseWorkChip = (raw: Raw): ClientWorkChip | null => parseClientWorkServiceParam(first(raw));
 
 /**
  * OGS-358 — tab Công việc · Danh mục việc: ?status=<trạng thái việc> chọn sẵn ô lọc Trạng thái (bấm dòng trạng thái ở Tiến độ công việc của
@@ -183,9 +218,9 @@ export const clientsBase = (spaceId: string) => `/spaces/${spaceId}/customers`;
 export interface ClientsTabExtra {
   view?: ClientsListView | null;
   section?: ClientSection | null;
-  /** Tab Công việc: null / bỏ qua = Danh mục việc; "all" hoặc nguồn = Vận hành thương mại. */
-  service?: GrowthSource | typeof ALL_SERVICES | null;
-  /** Tab Công việc · Danh mục việc: lọc sẵn theo trạng thái việc (OGS-358). */
+  /** Tab Công việc: chip dịch vụ mở sẵn ("all" / nguồn / "other"); null / bỏ qua = lựa chọn đã lưu. */
+  service?: ClientWorkChip | null;
+  /** Tab Công việc: chọn sẵn ô lọc Trạng thái (OGS-358 — bấm dòng trạng thái ở Tiến độ công việc của Client 360). */
   status?: WorkStatus | null;
 }
 
@@ -201,7 +236,7 @@ export function clientsTabHref(spaceId: string, tab: ClientsTab, customerId?: st
   return `${clientsBase(spaceId)}?${q.toString()}`;
 }
 
-/** Tab Công việc · Vận hành thương mại, đúng nguồn (null = Tất cả). */
+/** Tab Công việc, mở đúng chip nguồn (null = Tất cả). */
 export const commerceTabHref = (spaceId: string, source: GrowthSource | null, customerId?: string | null) =>
   clientsTabHref(spaceId, "work", customerId, { service: source ?? ALL_SERVICES });
 
@@ -529,7 +564,7 @@ export const contractStatusTone = (code: string | null): ClientTagTone => (code 
 // ---------- Màn Áp mẫu việc (W08) ----------
 
 export const CLIENT_APPLY_MSG = {
-  manageDenied: "Chỉ CEO và Quản lý kinh doanh áp được mẫu việc",
+  manageDenied: "Tài chính chỉ xem, không áp được mẫu việc",
   alreadyApplied: "Mẫu này đã áp cho dự án này, không tạo trùng.",
   wrongSource: "Mẫu việc không thuộc nguồn tăng trưởng này",
 } as const;
