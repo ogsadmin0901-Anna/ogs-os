@@ -5205,7 +5205,8 @@
         "chan": {
           "periodLocked": "Period {value} is closed — cannot update",
           "legacy": "Legacy OS match row — only the note can be updated",
-          "invalid": "Invalid cell in the file — cannot update"
+          "invalid": "Invalid cell in the file — cannot update",
+          "expenseNotApproved": "Expense {value} is not approved yet — cannot switch the document to it"
         },
         "trong": "(empty)",
         "khongCoGi": "No new rows and no mismatched row selected — nothing to save.",
@@ -5244,6 +5245,7 @@
           "required": "Missing {col}",
           "bankNotFound": "Bank_Txn_ID {value} is not in Ogs OS (nor a new row of sheet 05)",
           "docNotFound": "Document {value} is not in Ogs OS — Doc Type INV / EXP must be an existing invoice / expense",
+          "expenseNotApproved": "Expense {value} is not approved yet — it cannot be matched to a bank transaction",
           "badDocType": "Invalid Doc Type \"{value}\" (INV, EXP, CAP, TD, OTH)",
           "amountPositive": "{col} must be greater than 0",
           "badMonth": "Invalid month: {value} (format YYYY-MM)",

@@ -5205,7 +5205,8 @@
         "chan": {
           "periodLocked": "Kỳ {value} đã chốt — không cập nhật được",
           "legacy": "Dòng khớp OS (cũ) — chỉ cập nhật được Ghi chú",
-          "invalid": "Ô trong file sai định dạng — không cập nhật được"
+          "invalid": "Ô trong file sai định dạng — không cập nhật được",
+          "expenseNotApproved": "Khoản chi {value} chưa được duyệt — không đổi chứng từ sang khoản này được"
         },
         "trong": "(trống)",
         "khongCoGi": "Không có dòng mới và chưa chọn dòng lệch nào — không có gì để lưu.",
@@ -5244,6 +5245,7 @@
           "required": "Thiếu {col}",
           "bankNotFound": "Bank_Txn_ID {value} chưa có trên Ogs OS (cũng không phải dòng mới của sheet 05)",
           "docNotFound": "Chứng từ {value} chưa có trên Ogs OS — Doc Type INV / EXP phải là hóa đơn / khoản chi có thật",
+          "expenseNotApproved": "Khoản chi {value} chưa được duyệt — chưa khớp ngân hàng được",
           "badDocType": "Doc Type \"{value}\" không hợp lệ (INV, EXP, CAP, TD, OTH)",
           "amountPositive": "{col} phải lớn hơn 0",
           "badMonth": "Tháng không hợp lệ: {value} (dạng YYYY-MM)",

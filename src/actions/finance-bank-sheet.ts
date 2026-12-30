@@ -13,6 +13,7 @@ import { isUniqueViolationError } from "@/lib/finance/finance-idempotency";
 import { FIN_MSG } from "@/lib/finance/finance-model";
 import { loadBankRows, loadReconciliation } from "@/lib/finance/finance-queries";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
+import { paymentForBankMatch } from "@/lib/finance/expense-payments";
 import { foWorkbookFromUpload, type FoSourceError } from "@/lib/finance/bank-sheet-source";
 import { bankSeqOf, locateFoSheet05, sheet05Key, type BankTxnPatch } from "@/lib/finance/bank-sheet05-model";
 import { codeKey, locateSheet06, monthInputsOf, type Sheet06FileError } from "@/lib/finance/bank-sheet06-model";
@@ -36,6 +37,8 @@ import {
 //  2. confirmBankSheetImport: đọc lại file, đối chiếu lại; file / kế hoạch khác lúc xem trước → không ghi ("changed"). Có dòng Lỗi → không
 //     ghi gì. Trong 1 giao dịch: tạo dòng mới 3 bảng (giữ Bank_Txn_ID / Match_ID của file) + cập nhật ĐÚNG các dòng lệch người dùng chọn
 //     (dòng bị chặn — tháng đã chốt, "OS (cũ)" — không cập nhật được). Kiểm khóa kỳ trong giao dịch; đẩy bộ đếm BNK / MAT lên.
+// OGS-403: dòng EXP = khớp NH cho khoản chi → tạo / gắn đợt chi (expense-payments.ts paymentForBankMatch), cùng chốt chặn với Đối soát:
+//   khoản chưa duyệt báo lỗi ngay ở bước xem trước; lúc lưu server kiểm lại (chưa duyệt / vượt Còn phải trả / BNK đã gắn đợt khác).
 // Không ghi dữ liệu ngân hàng vào log. Lỗi nghiệp vụ trả mã (chữ ở messages components.finance.bankSheet).
 
 export type BankSheetFileError = FoSourceError | "missingSheet05" | "badHeader05" | Sheet06FileError;
@@ -55,7 +58,7 @@ async function loadLookups(): Promise<FoLookups> {
     loadBankRows(),
     loadReconciliation({ withOptions: false }),
     db.finInvoice.findMany({ select: { code: true } }),
-    db.finExpense.findMany({ select: { code: true } }),
+    db.finExpense.findMany({ select: { code: true, approvalStatus: true } }),
     db.finPeriodLock.findMany({ select: { month: true } }),
   ]);
   const byKey = new Map<string, string>();
@@ -70,6 +73,7 @@ async function loadLookups(): Promise<FoLookups> {
     matches: new Map<string, ExistingMatch>(recon.matches.map((m) => [codeKey(m.code), { record: m.record, legacy: m.legacy }])),
     invoiceCodes: new Set(invoices.map((i) => codeKey(i.code))),
     expenseCodes: new Set(expenses.map((e) => codeKey(e.code))),
+    unapprovedExpenseCodes: new Set(expenses.filter((e) => e.approvalStatus !== "DA_DUYET").map((e) => codeKey(e.code))),
     statements: new Map(recon.months.filter((m) => m.hasStatement).map((m) => [m.month, monthInputsOf(m.record)])),
     lockedMonths,
   };
@@ -156,6 +160,16 @@ function resolveMatchRefs(refs: Refs, m: { bankCode: string; docType: string; do
   return { bank, docCode: m.docCode, invoiceId: null, expenseId: null };
 }
 
+/** Lỗi nghiệp vụ của 1 dòng khớp (vd khoản chi chưa duyệt) → ghi kèm Match_ID để người dùng biết sửa dòng nào. */
+async function withRowCode<T>(code: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof ActionError) throw new ActionError(FIN_MSG.sheetRowError.replace("{code}", code).replace("{message}", err.message));
+    throw err;
+  }
+}
+
 const monthStart = (month: string) => parseDateOnly(`${month}-01`);
 const monthData = (v: Partial<MonthInputs>) => ({ opening: v.opening, totalCredit: v.totalCredit, totalDebit: v.totalDebit, closing: v.closing });
 
@@ -225,30 +239,41 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
         if (matches.length > 0 && refs) {
           const maxSeq = Math.max(0, ...matches.map((m) => matSeqOf(m.code) ?? 0).filter((n) => n < 1_000_000_000));
           if (maxSeq > 0) await raiseFinanceCounter(tx, "MAT", maxSeq);
-          await tx.finBankMatch.createMany({
-            data: matches.map((m) => {
-              const ref = resolveMatchRefs(refs, m);
-              return {
-                code: m.code,
-                bankTransactionId: ref.bank.id,
-                docType: m.docType,
-                docCode: ref.docCode,
-                invoiceId: ref.invoiceId,
-                expenseId: ref.expenseId,
-                amount: m.amount,
-                source: m.source,
-                note: m.note,
-                createdById: userId,
-              };
-            }),
+          const rows = matches.map((m) => {
+            const ref = resolveMatchRefs(refs, m);
+            const data = {
+              code: m.code,
+              bankTransactionId: ref.bank.id,
+              docType: m.docType,
+              docCode: ref.docCode,
+              invoiceId: ref.invoiceId,
+              expenseId: ref.expenseId,
+              amount: m.amount,
+              source: m.source,
+              note: m.note,
+              createdById: userId,
+            };
+            return { code: m.code, data, expenseId: ref.expenseId };
           });
+          const plain = rows.filter((x) => !x.expenseId).map((x) => x.data);
+          if (plain.length > 0) await tx.finBankMatch.createMany({ data: plain });
+          // OGS-403: dòng EXP = khớp NH cho khoản chi → tạo từng dòng + đợt chi đi kèm (như Thêm dòng khớp ở Đối soát): khoản chưa duyệt,
+          // vượt Còn phải trả, BNK đã gắn đợt chi khác → chặn cả lần lưu.
+          for (const x of rows) {
+            if (!x.expenseId) continue;
+            const expenseId = x.expenseId;
+            const row = await tx.finBankMatch.create({ data: x.data, select: { id: true } });
+            await withRowCode(x.code, () =>
+              paymentForBankMatch(tx, { id: row.id, bankTransactionId: x.data.bankTransactionId, expenseId, amount: x.data.amount, note: x.data.note }, userId),
+            );
+          }
         }
         // 4. Cập nhật bảng A đã chọn.
         for (const u of chosen) {
           if (u.table !== "06A" || !refs) continue;
           const old = await tx.finBankMatch.findFirst({
             where: { code: { equals: u.plan.code, mode: "insensitive" } },
-            select: { id: true, legacyRef: true, expensePayment: { select: { id: true } } },
+            select: { id: true, legacyRef: true, expenseId: true, expensePayment: { select: { id: true } } },
           });
           if (!old) throw new ActionError(FIN_MSG.notFound);
           // OGS-403: dòng đi theo đợt chi (như dòng "OS (cũ)") chỉ cập nhật Ghi chú — số tiền / chứng từ đổi ở đợt chi của khoản chi.
@@ -262,6 +287,13 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
             where: { id: old.id },
             data: { bankTransactionId: ref.bank.id, docType: u.plan.docType, docCode: ref.docCode, invoiceId: ref.invoiceId, expenseId: ref.expenseId, amount: u.plan.amount, note: u.plan.note },
           });
+          // OGS-403: dòng (chưa đi theo đợt chi) đổi sang khoản chi khác → tạo đợt chi đi kèm, như Sửa dòng khớp ở Đối soát.
+          if (ref.expenseId && ref.expenseId !== old.expenseId) {
+            const expenseId = ref.expenseId;
+            await withRowCode(u.plan.code, () =>
+              paymentForBankMatch(tx, { id: old.id, bankTransactionId: ref.bank.id, expenseId, amount: u.plan.amount, note: u.plan.note }, userId),
+            );
+          }
         }
         // 5. Số sao kê tháng (bảng B): tháng mới + tháng lệch đã chọn.
         if (months.length > 0) {

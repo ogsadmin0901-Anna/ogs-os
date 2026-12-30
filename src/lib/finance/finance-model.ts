@@ -92,6 +92,9 @@ export const FIN_MSG = {
   paymentAmountPositive: "Số tiền đợt chi phải lớn hơn 0",
   paymentNotFound: "Không tìm thấy đợt chi",
   paymentBankUsed: "Giao dịch ngân hàng này đã gắn cho một đợt chi khác",
+  paymentBankMatchedOld: "Giao dịch ngân hàng này đã có dòng khớp với khoản chi ở Đối soát — xoá dòng khớp cũ trước khi thêm đợt chi",
+  paymentDeleteNotApproved: "Khoản chi chưa được duyệt — chưa xoá được đợt chi",
+  sheetRowError: "Dòng khớp {code}: {message}",
   bankHasPayments: "Giao dịch đang gắn đợt chi — xoá đợt chi trước",
   matchPaymentLocked: "Dòng khớp này đi theo đợt chi — chỉ sửa được Ghi chú, đổi số tiền ở đợt chi của khoản chi",
 } as const;

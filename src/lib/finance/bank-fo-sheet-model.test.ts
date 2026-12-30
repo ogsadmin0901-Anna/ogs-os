@@ -58,6 +58,8 @@ interface OsState {
   statements: MonthStatementSource[];
   invoices?: string[];
   expenses?: string[];
+  /** Khoản chi chưa Đã duyệt (OGS-403). */
+  unapproved?: string[];
   locked?: string[];
 }
 
@@ -92,6 +94,7 @@ function lookups(os: OsState): FoLookups {
     matches: new Map(v.matches.map((m) => [m.code.toUpperCase(), { record: m.record, legacy: m.legacy }])),
     invoiceCodes: new Set((os.invoices ?? []).map((c) => c.toUpperCase())),
     expenseCodes: new Set((os.expenses ?? []).map((c) => c.toUpperCase())),
+    unapprovedExpenseCodes: new Set((os.unapproved ?? []).map((c) => c.toUpperCase())),
     statements: new Map(v.months.filter((m) => m.hasStatement).map((m) => [m.month, monthInputsOf(m.record)])),
     lockedMonths: locked,
   };
@@ -264,6 +267,29 @@ test("bảng A trỏ tới Bank_Txn_ID / chứng từ chưa có → lỗi từng
   );
   // CAP / TD / OTH: Doc_ID tự do.
   assert.equal(plan.creates.matches[0].docCode, "Góp vốn đợt 1");
+});
+
+test("OGS-403: dòng khớp EXP của khoản chi chưa duyệt → lỗi ngay ở xem trước; đổi chứng từ sang khoản chưa duyệt → bị chặn", () => {
+  const os = { ...OS, expenses: ["EXP-2026-0001", "EXP-2026-0002"], unapproved: ["EXP-2026-0002"] };
+  const a = [
+    { Match_ID: "MAT-0200", Bank_Txn_ID: "BNK-2026-0002", "Doc Type": "EXP", Doc_ID: "exp-2026-0002", "Amount matched": "100000" },
+    { Match_ID: "MAT-0201", Bank_Txn_ID: "BNK-2026-0002", "Doc Type": "EXP", Doc_ID: "EXP-2026-0001", "Amount matched": "100000" },
+  ];
+  const plan = planFoImport(fileOf(sheet05Table(FILE_05), sheet06Table(a, FILE_06B)), lookups(os));
+  assert.equal(foHasErrors(plan), true);
+  assert.deepEqual(
+    plan.errors.map((e) => [e.key, e.issues.map((i) => [i.code, i.value])]),
+    [["MAT-0200", [["expenseNotApproved", "exp-2026-0002"]]]],
+  );
+  assert.deepEqual(plan.creates.matches.map((m) => m.code), ["MAT-0201"]);
+  // Dòng đã có (INV) đổi sang EXP chưa duyệt → không cho chọn cập nhật; đổi sang EXP đã duyệt → được.
+  const toUnapproved = planFoImport(fileOf(sheet05Table(FILE_05), sheet06Table([{ ...FILE_06A[0], "Doc Type": "EXP", Doc_ID: "EXP-2026-0002" }], FILE_06B)), lookups(os));
+  assert.equal(foHasErrors(toUnapproved), false);
+  assert.deepEqual(toUnapproved.diffs[0].blocked, { reason: "expenseNotApproved", value: "EXP-2026-0002" });
+  assert.equal(toUnapproved.updates.size, 0);
+  const toApproved = planFoImport(fileOf(sheet05Table(FILE_05), sheet06Table([{ ...FILE_06A[0], "Doc Type": "EXP", Doc_ID: "EXP-2026-0001" }], FILE_06B)), lookups(os));
+  assert.equal(toApproved.diffs[0].blocked, null);
+  assert.ok(toApproved.updates.has("06A:MAT-0001"));
 });
 
 test("dòng khớp OS (cũ): chỉ cập nhật được Ghi chú; đổi số → bị chặn (legacy)", () => {

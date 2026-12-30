@@ -197,11 +197,11 @@ export async function addFinExpensePayment(input: unknown): Promise<{ id: string
   return row;
 }
 
-/** Xoá mềm 1 đợt chi (drawer) + xoá dòng khớp đi kèm. */
+/** Xoá mềm 1 đợt chi (drawer) + xoá dòng khớp đi kèm. Chỉ khoản Đã duyệt (spec mục 8). */
 export async function deleteFinExpensePayment(id: unknown): Promise<void> {
   const { session } = await requireFinanceManage();
   const paymentId = parseFinanceInput(idSchema, id);
-  await db.$transaction((tx) => softDeleteExpensePayment(tx, paymentId, session.user.id, { removeMatch: true }));
+  await db.$transaction((tx) => softDeleteExpensePayment(tx, paymentId, session.user.id, { removeMatch: true, requireApproved: true }));
   revalidateFinance();
 }
 

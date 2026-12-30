@@ -59,15 +59,21 @@ export async function lockExpense(tx: Tx, id: string): Promise<LockedExpense> {
   return { id: row.id, code: row.code, date: row.date, approvalStatus, gross: withVat(num(row.amountExVat), num(row.vatRate)), paid: await paidOfExpense(tx, row.id) };
 }
 
-/** Đợt chi gắn BNK: BNK chiều Ra, chưa gắn đợt chi khác đang dùng. Khoá dòng BNK (người sau đợi). */
-export async function assertPaymentBank(tx: Tx, bankId: string, exceptPaymentId?: string): Promise<{ id: string; code: string; date: Date }> {
+/**
+ * Đợt chi gắn BNK: BNK chiều Ra, chưa gắn đợt chi khác đang dùng, và chưa có dòng khớp EXP cũ (không đi theo đợt chi — khớp Thủ công
+ * trước OGS-403) giữa chính BNK này và khoản chi này (tránh 2 dòng khớp cho cùng 1 lần trả). `exceptMatchId` = dòng khớp vừa thêm ở Đối
+ * soát mà đợt chi sẽ nối vào. Khoá dòng BNK (người sau đợi).
+ */
+export async function assertPaymentBank(tx: Tx, bankId: string, expenseId: string, exceptMatchId?: string): Promise<{ id: string; code: string; date: Date }> {
   const bank = await lockBank(tx, bankId);
   if (bank.direction !== "OUT") throw new ActionError(FIN_MSG.bankMustBeOut);
-  const used = await tx.finExpensePayment.findFirst({
-    where: { bankTxnId: bankId, deletedAt: null, ...(exceptPaymentId ? { id: { not: exceptPaymentId } } : {}) },
+  const used = await tx.finExpensePayment.findFirst({ where: { bankTxnId: bankId, deletedAt: null }, select: { id: true } });
+  if (used) throw new ActionError(FIN_MSG.paymentBankUsed);
+  const oldMatch = await tx.finBankMatch.findFirst({
+    where: { bankTransactionId: bankId, expenseId, expensePayment: { is: null }, ...(exceptMatchId ? { id: { not: exceptMatchId } } : {}) },
     select: { id: true },
   });
-  if (used) throw new ActionError(FIN_MSG.paymentBankUsed);
+  if (oldMatch) throw new ActionError(FIN_MSG.paymentBankMatchedOld);
   const row = await tx.finBankTransaction.findUnique({ where: { id: bankId }, select: { id: true, code: true, date: true } });
   if (!row) throw new ActionError(FIN_MSG.matchBankNotFound);
   return row;
@@ -95,7 +101,7 @@ export async function createExpensePayment(tx: Tx, input: NewPayment, userId: st
   const problem = paymentProblem(e, input.amount);
   if (problem) throw new ActionError(PROBLEM_MSG[problem]);
   await assertPeriodsOpen(tx, [input.paidDate]);
-  const bank = input.bankTxnId ? await assertPaymentBank(tx, input.bankTxnId) : null;
+  const bank = input.bankTxnId ? await assertPaymentBank(tx, input.bankTxnId, e.id, match === "create" ? undefined : match.id) : null;
   let bankMatchId: string | null = null;
   if (bank && match === "create") {
     const code = await nextFinanceCode(tx, "MAT");
@@ -126,15 +132,41 @@ export async function createExpensePayment(tx: Tx, input: NewPayment, userId: st
 }
 
 /**
+ * Dòng khớp EXP vừa thêm / vừa đổi sang khoản chi khác (Đối soát, Nhập từ Sheet) → tạo đợt chi đi kèm: số tiền = Amount matched, ngày chi =
+ * ngày giao dịch, nối vào chính dòng khớp. Chặn như thêm đợt chi: khoản chưa duyệt, vượt Còn phải trả, BNK đã gắn đợt khác, kỳ đã chốt.
+ */
+export async function paymentForBankMatch(
+  tx: Tx,
+  match: { id: string; bankTransactionId: string; expenseId: string; amount: number; note: string | null },
+  userId: string,
+): Promise<void> {
+  const bank = await tx.finBankTransaction.findUnique({ where: { id: match.bankTransactionId }, select: { date: true } });
+  if (!bank) throw new ActionError(FIN_MSG.matchBankNotFound);
+  await createExpensePayment(
+    tx,
+    { expenseId: match.expenseId, amount: match.amount, paidDate: bank.date, note: match.note, bankTxnId: match.bankTransactionId },
+    userId,
+    { id: match.id },
+  );
+}
+
+/**
  * Xoá mềm 1 đợt chi + ghi lịch sử. `removeMatch` = xoá dòng khớp đi kèm (xoá từ drawer); xoá dòng khớp ở Đối soát thì nơi gọi tự xoá dòng.
+ * `requireApproved` = chỉ xoá được khi khoản chi Đã duyệt (xoá từ drawer — spec mục 8); xoá dòng khớp ở Đối soát không kiểm.
  * Dòng khớp "OS (cũ)" (khoản chi cũ nối BNK) → gỡ luôn liên kết BNK cũ của khoản chi (bank-match-sync.ts unlinkLegacy).
  */
-export async function softDeleteExpensePayment(tx: Tx, paymentId: string, userId: string, opts: { removeMatch: boolean }): Promise<{ expenseId: string }> {
+export async function softDeleteExpensePayment(
+  tx: Tx,
+  paymentId: string,
+  userId: string,
+  opts: { removeMatch: boolean; requireApproved: boolean },
+): Promise<{ expenseId: string }> {
   const p = await tx.finExpensePayment.findUnique({
     where: { id: paymentId },
     select: { id: true, expenseId: true, amount: true, paidDate: true, deletedAt: true, bankTxn: { select: { code: true } }, bankMatch: { select: { id: true, legacyRef: true } } },
   });
   if (!p || p.deletedAt) throw new ActionError(FIN_MSG.paymentNotFound);
+  if (opts.requireApproved && (await lockExpense(tx, p.expenseId)).approvalStatus !== "DA_DUYET") throw new ActionError(FIN_MSG.paymentDeleteNotApproved);
   await assertPeriodsOpen(tx, [p.paidDate]);
   await tx.finExpensePayment.update({ where: { id: p.id }, data: { deletedAt: new Date(), deletedById: userId, bankMatchId: null } });
   if (opts.removeMatch && p.bankMatch) {

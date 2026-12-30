@@ -23,7 +23,7 @@ import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 import { bankSeqOf, directionOf, SOURCE_FILE_OS } from "@/lib/finance/bank-sheet05-model";
 import { MATCH_SOURCE } from "@/lib/finance/bank-sheet06-model";
 import { unlinkLegacy } from "@/lib/finance/bank-match-sync";
-import { createExpensePayment, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
+import { paymentForBankMatch, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
 
 // Giao dịch ngân hàng BNK-YYYY-#### (OGS-69) + Đối soát ngân hàng (OGS-250). Chỉ finance.manage (requireFinanceManage — kiểm ĐẦU TIÊN).
 //  - Giao dịch: các cột nhập của sheet 05 (form Thêm / Sửa). Money In / Money Out → Chiều + Số tiền (1 dòng chỉ có 1 trong 2). Khóa kỳ theo
@@ -156,18 +156,6 @@ async function assertBankExists(tx: Tx, bankId: string): Promise<void> {
   if (!(await tx.finBankTransaction.findUnique({ where: { id: bankId }, select: { id: true } }))) throw new ActionError(FIN_MSG.matchBankNotFound);
 }
 
-/** OGS-403: dòng khớp EXP vừa thêm / đổi sang EXP → tạo đợt chi đi kèm (số tiền = Amount matched, ngày chi = ngày giao dịch). */
-async function paymentForMatch(tx: Tx, match: { id: string; bankTransactionId: string; expenseId: string; amount: number; note: string | null }, userId: string): Promise<void> {
-  const bank = await tx.finBankTransaction.findUnique({ where: { id: match.bankTransactionId }, select: { date: true } });
-  if (!bank) throw new ActionError(FIN_MSG.matchBankNotFound);
-  await createExpensePayment(
-    tx,
-    { expenseId: match.expenseId, amount: match.amount, paidDate: bank.date, note: match.note, bankTxnId: match.bankTransactionId },
-    userId,
-    { id: match.id },
-  );
-}
-
 export async function createFinBankMatch(input: unknown): Promise<{ id: string; code: string }> {
   const { session } = await requireFinanceManage();
   const data = parseFinanceInput(bankMatchSchema, input);
@@ -188,7 +176,7 @@ export async function createFinBankMatch(input: unknown): Promise<{ id: string; 
       },
       select: { id: true, code: true },
     });
-    if (doc.expenseId) await paymentForMatch(tx, { id: row.id, bankTransactionId: data.bankTransactionId, expenseId: doc.expenseId, amount: data.amount, note: data.note }, session.user.id);
+    if (doc.expenseId) await paymentForBankMatch(tx, { id: row.id, bankTransactionId: data.bankTransactionId, expenseId: doc.expenseId, amount: data.amount, note: data.note }, session.user.id);
     return row;
   });
   revalidatePath("/finance", "layout");
@@ -225,7 +213,7 @@ export async function updateFinBankMatch(id: unknown, input: unknown): Promise<v
     });
     // OGS-403: dòng (chưa đi theo đợt chi) đổi sang khoản chi khác → tạo đợt chi đi kèm. Dòng EXP cũ giữ nguyên chứng từ thì như trước.
     if (doc.expenseId && doc.expenseId !== old.expenseId) {
-      await paymentForMatch(tx, { id: matchId, bankTransactionId: data.bankTransactionId, expenseId: doc.expenseId, amount: data.amount, note: data.note }, session.user.id);
+      await paymentForBankMatch(tx, { id: matchId, bankTransactionId: data.bankTransactionId, expenseId: doc.expenseId, amount: data.amount, note: data.note }, session.user.id);
     }
   });
   revalidatePath("/finance", "layout");
@@ -239,7 +227,7 @@ export async function deleteFinBankMatch(id: unknown): Promise<void> {
     const old = await tx.finBankMatch.findUnique({ where: { id: matchId }, select: { legacyRef: true, expensePayment: { select: { id: true, deletedAt: true } } } });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     // OGS-403: dòng đi theo đợt chi → xoá mềm đợt chi đó (Đã thanh toán giảm theo), ghi lịch sử.
-    if (old.expensePayment && !old.expensePayment.deletedAt) await softDeleteExpensePayment(tx, old.expensePayment.id, session.user.id, { removeMatch: false });
+    if (old.expensePayment && !old.expensePayment.deletedAt) await softDeleteExpensePayment(tx, old.expensePayment.id, session.user.id, { removeMatch: false, requireApproved: false });
     if (old.legacyRef) await unlinkLegacy(tx, old.legacyRef);
     await tx.finBankMatch.delete({ where: { id: matchId } });
   });
