@@ -63,7 +63,7 @@ test("AC6: link cũ ?tab=… mở đúng chỗ mới; tab lạ / thiếu → Das
 });
 
 test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có trạng thái → ẩn; tab Đang xây dựng không có ô nào", () => {
-  assert.deepEqual(filterFieldsOf({ tab: "dashboard", sub: null }), { scope: true, status: null, dates: true });
+  assert.deepEqual(filterFieldsOf({ tab: "dashboard", sub: null }), { scope: true, status: null, dates: true, month: true });
   assert.deepEqual(filterFieldsOf({ tab: "tasks", sub: null }), { scope: true, status: "task", dates: true });
   assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "invoices" }), { scope: true, status: "invoice", dates: true });
   assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "contracts" }), { scope: true, status: "contract", dates: false });

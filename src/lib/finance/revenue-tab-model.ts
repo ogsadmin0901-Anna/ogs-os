@@ -11,6 +11,7 @@ import { countsAsRevenue, type RevenueType } from "@/lib/finance/finance-catalog
 import { INVOICE_STATUS_VALUES, type InvoiceStatusCode } from "@/lib/finance/finance-filter-model";
 import { SHEET03_STATUS, sheet03StatusOf, type Sheet03Status } from "@/lib/finance/invoice-sheet03-model";
 import { safeText, type ExportSheet, type ExportValue } from "@/lib/finance/finance-export-model";
+import { revenueDateOf } from "@/lib/finance/revenue-recognition";
 
 /** 12 cột của bảng Hóa đơn — ĐÚNG thứ tự spec V4, Mã INV cuối. Chữ hiển thị: messages components.finance.revenueV4.col.<key>. */
 export const REVENUE_TABLE_COLUMNS = [
@@ -43,9 +44,9 @@ export function isHeldMoney(type: string): boolean {
 
 // ---------- Kỳ ----------
 
-/** Ngày dùng để lọc kỳ: ngày ghi nhận doanh thu, chưa có thì ngày hóa đơn; cả 2 trống → null. */
+/** Ngày dùng để lọc kỳ: ngày ghi nhận doanh thu, chưa có thì ngày hóa đơn; cả 2 trống → null. OGS-401: MỘT luật D1 (revenue-recognition.ts). */
 export function recognitionDateOf(r: { revenueRecognitionDate: string | null; issueDate: string | null }): string | null {
-  return r.revenueRecognitionDate ?? r.issueDate;
+  return revenueDateOf(r);
 }
 
 // ---------- Trạng thái ----------
