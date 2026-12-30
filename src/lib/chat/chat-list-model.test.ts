@@ -6,6 +6,8 @@ import {
   formatListTime,
   humanPeople,
   isDeletedProjectChannel,
+  isHiddenByUser,
+  laterHiddenAt,
   peopleToStart,
   personMatchesQuery,
   personSearchKeywords,
@@ -90,6 +92,60 @@ describe("buildChatList", () => {
   it("cùng mốc → xếp theo tên", () => {
     const items = buildChatList([channel("b", "Bê"), channel("a", "An")], {}, "me");
     assert.deepEqual(items.map((i) => i.id), ["a", "b"]);
+  });
+});
+
+describe("OGS-393 — người xem tự ẩn hội thoại", () => {
+  it("isHiddenByUser: ẩn khi mốc ẩn ≥ tin mới nhất; có tin mới hơn → hiện lại; chưa ẩn → hiện", () => {
+    assert.equal(isHiddenByUser(null, "2026-12-30T01:00:00Z"), false);
+    assert.equal(isHiddenByUser(undefined, null), false);
+    assert.equal(isHiddenByUser("2026-12-30T02:00:00Z", "2026-12-30T01:00:00Z"), true);
+    assert.equal(isHiddenByUser("2026-12-30T02:00:00Z", "2026-12-30T02:00:00Z"), true);
+    assert.equal(isHiddenByUser("2026-12-30T02:00:00Z", "2026-12-30T02:00:00.001Z"), false);
+    assert.equal(isHiddenByUser(new Date("2026-12-30T02:00:00Z"), null), true, "chưa có tin nào → vẫn ẩn");
+    assert.equal(isHiddenByUser("không phải ngày", null), false, "mốc hỏng → coi như không ẩn");
+  });
+
+  const hiddenAt = "2026-12-30T02:00:00Z";
+  const channels = [
+    channel("c-team", "Đội Dev", { hiddenAt }),
+    dm("d-an", an),
+    { ...dm("d-binh", { id: "binh", name: "Bình", role: "DEV" }), hiddenAt },
+    channel("c-empty", "Nhóm trống", { hiddenAt }),
+  ];
+  const before = {
+    "c-team": last("m1", "2026-12-30T01:00:00Z"),
+    "d-an": last("m2", "2026-12-30T01:30:00Z"),
+    "d-binh": last("m3", "2026-12-30T01:45:00Z"),
+  };
+
+  it("hội thoại đã ẩn (cá nhân + nhóm, kể cả chưa có tin) biến khỏi danh sách; hội thoại khác giữ nguyên", () => {
+    assert.deepEqual(buildChatList(channels, before, "me").map((i) => i.id), ["d-an"]);
+  });
+
+  it("có tin mới hơn mốc ẩn → hiện lại, xếp theo tin mới", () => {
+    const after = { ...before, "c-team": last("m4", "2026-12-30T03:00:00Z") };
+    assert.deepEqual(buildChatList(channels, after, "me").map((i) => i.id), ["c-team", "d-an"]);
+  });
+
+  it("đang mở hoặc còn chưa đọc → vẫn hiện (như hội thoại ẩn theo luật)", () => {
+    assert.ok(buildChatList(channels, before, "me", { activeId: "c-team" }).some((i) => i.id === "c-team"));
+    assert.ok(buildChatList(channels, before, "me", { unread: { "d-binh": 1 } }).some((i) => i.id === "d-binh"));
+  });
+
+  it("laterHiddenAt: lấy mốc ẩn mới hơn (bản server + bản vừa ẩn ở trình duyệt)", () => {
+    assert.equal(laterHiddenAt(null, null), null);
+    assert.equal(laterHiddenAt(null, hiddenAt), hiddenAt);
+    assert.equal(laterHiddenAt(hiddenAt, undefined), hiddenAt);
+    assert.equal(laterHiddenAt("2026-12-30T01:00:00Z", hiddenAt), hiddenAt);
+    assert.equal(laterHiddenAt(hiddenAt, "2026-12-30T01:00:00Z"), hiddenAt);
+  });
+
+  it("tin nhắn riêng đã ẩn → người đó vẫn tìm được để mở lại; có tin mới (đang hiện) → không gợi ý trùng", () => {
+    const people = [{ id: "binh", name: "Bình", role: "DEV", online: false }];
+    assert.deepEqual(peopleToStart(people, channels, "me", "binh", before).map((p) => p.id), ["binh"]);
+    const after = { ...before, "d-binh": last("m5", "2026-12-30T04:00:00Z") };
+    assert.deepEqual(peopleToStart(people, channels, "me", "binh", after), []);
   });
 });
 

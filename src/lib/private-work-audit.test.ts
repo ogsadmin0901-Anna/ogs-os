@@ -59,6 +59,8 @@ const RAW_SQL_REVIEWED: Record<string, string> = {
   "src/lib/work-item-create.ts": "khoá số KEY-n (advisory lock)",
   "src/lib/work-rollover.ts": "hệ thống tự dời Ngày làm (UPDATE, OGS-312) — cả việc Riêng tư cũng dời cho chủ việc, không đọc / trả nội dung việc",
   "src/lib/intake-access.ts": "khoá / số thứ tự — không trả nội dung việc",
+  "src/lib/crm/clients-work-server.ts":
+    "OGS-360 nhãn nguồn tạo: chỉ đọc log tạo (task_activity) của id việc đang hiện — id đã đọc qua `db` (đã lọc Riêng tư + quyền xem)",
 };
 
 const WORK_TABLES = /\b(work_item|work_item_link|subtask|subtask_activity|comment|attachment|time_block|time_log|task_activity|work_reminder)\b/;
