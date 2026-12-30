@@ -2,14 +2,15 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { AuthSession } from "@/lib/require-auth";
-import { requireFinanceView } from "@/lib/finance/finance-access";
+import { requireFinanceBankSheet, requireFinanceView } from "@/lib/finance/finance-access";
 import { CONTRACT_STATUS_CODE, FINANCE_PLACEHOLDER_TABS, type FinanceLocation } from "@/lib/finance/finance-catalog";
 import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { pnlByMonth, type DashboardView, type DashPnl } from "@/lib/finance/finance-dashboard-model";
 import type { FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { scopeValueMatches } from "@/lib/finance/finance-filter-model";
 import { ymd, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
-import { loadPeriodRows, loadReconciliation, loadVendorRows } from "@/lib/finance/finance-queries";
+import { loadBankRows, loadPeriodRows, loadReconciliation, loadVendorRows } from "@/lib/finance/finance-queries";
+import type { FoExportData } from "@/lib/finance/bank-fo-export";
 import { SHEET05_NAME, sheet05ExportColumns, sheet05ExportRow } from "@/lib/finance/bank-sheet05-model";
 import { SHEET06_NAME, SHEET06B_SHEET_NAME, sheet06AExportColumns, sheet06AExportRow, sheet06BExportColumns, sheet06BExportRow } from "@/lib/finance/bank-sheet06-model";
 import { andWhere, dbDay, expenseScope, invoiceScope, PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
@@ -554,4 +555,16 @@ export async function buildExportSheets(purpose: ExportPurpose, ctx: ExportConte
     case "ceo":
       return ceoSheets(ctx);
   }
+}
+
+// ---------- OGS-395: Xuất Excel (FO) — sheet 05 + 06 giữ công thức ----------
+
+/**
+ * Dữ liệu file "Xuất Excel (FO)" của tab Giao dịch NH / Đối soát: 25 cột MỌI giao dịch (Running Balance cần toàn bộ lịch sử) + bảng A + bảng
+ * B; lọc tháng + ghi công thức ở bank-fo-export.ts. Quyền riêng finance.bank.sheet — kiểm TRƯỚC khi đọc (route cũng kiểm).
+ */
+export async function loadBankFoExport(month: string | null): Promise<FoExportData> {
+  await requireFinanceBankSheet();
+  const [bank, recon] = await Promise.all([loadBankRows(), loadReconciliation({ withOptions: false })]);
+  return { month, bank: bank.map((b) => b.sheet), matches: recon.matches.map((m) => m.record), months: recon.months.map((m) => m.record) };
 }

@@ -495,6 +495,42 @@
   margin-bottom: 5px;
 }
 
+/* OGS-378: 2 dòng Tiền cọc / Thu hộ dưới thanh % đã thu — tên trái, số phải. */
+.c360 .heldmoney {
+  margin: 0;
+  padding-top: 0;
+}
+
+.c360 .heldmoney > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.c360 .heldmoney dt {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.c360 .heldmoney dt small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.c360 .heldmoney dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .c360 .c360cols details summary {
   cursor: pointer;
   padding: 16px 18px;

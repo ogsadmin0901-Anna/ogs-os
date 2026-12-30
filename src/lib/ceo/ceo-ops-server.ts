@@ -7,8 +7,8 @@ import { listMyApprovals } from "@/lib/approvals/approval-server";
 import type { Ymd } from "@/lib/calendar-time";
 import { type OpsBudgetFact, type OpsContractFact, type OpsFacts, type OpsInvoiceFact, type OpsQuery } from "@/lib/ceo/ceo-ops-model";
 
-// Đọc dữ liệu tab "Dòng tiền & Công nợ" (trước là "Điều hành" — OGS-190) + hộp "Chờ CEO duyệt" dùng chung (OGS-337). Server-only, KHÔNG
-// "use server" — trang /ceo đã kiểm quyền khung (OGS-337: CEO V6.3 có khoá ceo.radar) và finance.view TRƯỚC khi gọi loadOpsFacts (người thiếu finance.view không đọc số tiền nào). DB chỉ thu hẹp theo kỳ chung + trạng thái HĐ
+// Đọc dữ liệu tab "Dòng tiền & Công nợ" (trước là "Điều hành" — OGS-190) + danh sách chờ duyệt cho «Việc cần CEO xử lý» (tab Radar).
+// Server-only, KHÔNG "use server" — trang /ceo đã kiểm quyền khung (OGS-337: CEO V6.3 có khoá ceo.radar) và finance.view TRƯỚC khi gọi loadOpsFacts (người thiếu finance.view không đọc số tiền nào). DB chỉ thu hẹp theo kỳ chung + trạng thái HĐ
 // (OGS-340: kỳ = khoảng ngày + các tháng của bộ chọn kỳ chung); quyết định cuối (dòng nào vào thẻ) nằm ở ceo-ops-model.ts.
 
 /** @db.Date ↔ "YYYY-MM-DD". */
@@ -146,8 +146,9 @@ export async function loadOpsFacts(q: OpsQuery): Promise<OpsFacts> {
 }
 
 /**
- * Khối "Chờ CEO duyệt": gọi ĐÚNG hàm nguồn của nút "Chờ tôi duyệt" (OGS-179 — listMyApprovals) → số dòng = số trên nút. Người xem không
- * có hàng chờ duyệt (approvalViewerOf trả null → 403) → null (khối hiện "Chưa có").
+ * Danh sách chờ duyệt của «Việc cần CEO xử lý» (tab CEO Radar — OGS-380: hộp "Chờ CEO duyệt" đã bỏ): gọi ĐÚNG hàm nguồn của nút "Chờ
+ * tôi duyệt" (OGS-179 — listMyApprovals) → số dòng = số trên nút. Người xem không có hàng chờ duyệt (approvalViewerOf trả null → 403) →
+ * null (khối hiện "Chưa có").
  */
 export async function loadCeoApprovals(session: AuthSession): Promise<{ count: number; items: ApprovalItem[] } | null> {
   try {

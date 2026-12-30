@@ -65,9 +65,10 @@ test("AC1: thứ tự khối Tab 2 đúng mockup — đầu trang, banner, 4 th�
   const page = read("src/app/(dashboard)/ceo/page.tsx");
   const radarAt = page.indexOf('if (tab === "radar")');
   const radarBlock = page.slice(radarAt, page.indexOf("\n  }\n", radarAt));
-  assert.match(radarBlock, /toolbar=\{false\}/);
-  const order = ["<RadarHero", "<CeoRadarTab", "<CeoApprovalsBox"].map((s) => radarBlock.indexOf(s));
+  // OGS-380: đầu trang = phần đầu chung của 7 tab (hero(...) → CeoTabHero), ngoài khung `.ceo-mock`; hộp Chờ CEO duyệt đã bỏ.
+  const order = ['hero("radar"', '<div className="ceo-mock ceo-radar">', "<CeoRadarTab"].map((s) => radarBlock.indexOf(s));
   assert.ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), `page: ${order}`);
+  assert.doesNotMatch(radarBlock, /CeoApprovalsBox|toolbar=/);
 
   const view = read("src/components/ceo/radar/radar-view.tsx");
   const screen = view.slice(view.indexOf("export function RadarScreen"));
@@ -85,9 +86,11 @@ test("AC4: Tab 2 không còn số rút gọn «tr» / «tỷ» (không dùng com
 
 test("AC3: CSS theo mockup — chung ở ceo-mockup.css (.ceo-mock), riêng Tab 2 ở radar-tab2.css (.ceo-radar)", () => {
   const common = read("src/components/ceo/radar/ceo-mockup.css");
-  for (const s of [".ceo-mock .cp-hero", ".ceo-mock .cp-banner", ".ceo-mock .cp-kpis", ".ceo-mock .cp-kpi", ".ceo-mock .cp-details", "@media (max-width: 1100px)", "@media (max-width: 700px)"]) {
+  for (const s of [".ceo-mock .cp-banner", ".ceo-mock .cp-kpis", ".ceo-mock .cp-kpi", ".ceo-mock .cp-details", "@media (max-width: 1100px)", "@media (max-width: 700px)"]) {
     assert.ok(common.includes(s), s);
   }
+  // OGS-380: phần đầu là component chung (ceo-tab-hero.tsx) — CSS .cp-hero / .cp-period riêng đã bỏ.
+  assert.doesNotMatch(common, /\.cp-hero|\.cp-period/);
   const tab2 = read("src/components/ceo/radar/radar-tab2.css");
   for (const s of ["grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr)", "grid-template-columns: 49px minmax(0, 1fr) 78px", ".ceo-radar .cp-risk .cp-dot.cp-danger", ".ceo-radar .cp-track i"]) {
     assert.ok(tab2.includes(s), s);

@@ -150,6 +150,8 @@ export async function loadPortfolioFinance(session: AuthSession, rows: readonly 
         contracts: m?.contracts ?? [],
         received: m?.received ?? 0,
         outstanding: m?.outstanding ?? 0,
+        depositReceived: m?.depositReceived ?? 0,
+        collectionReceived: m?.collectionReceived ?? 0,
         acceptance: [],
       };
     }),
@@ -272,6 +274,8 @@ export async function loadClientsOverview(
         contracts: m?.contracts ?? [],
         received: m?.received ?? 0,
         outstanding: m?.outstanding ?? 0,
+        depositReceived: m?.depositReceived ?? 0,
+        collectionReceived: m?.collectionReceived ?? 0,
         acceptance: acceptanceSummary(milestones.get(p.id) ?? []),
       };
     }),

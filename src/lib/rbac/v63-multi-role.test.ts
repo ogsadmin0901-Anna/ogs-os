@@ -190,9 +190,19 @@ test("AC6: 1 vai — quyền màn Khách hàng, chỉ đọc hồ sơ khách (OG
   }
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_fin"] }), ["finance"]);
   assert.deepEqual(viewGroupsOf({ isAdmin: false, roleKeys: ["v63_finppl"] }), ["finance", "people"]);
-  // Finance chỉ xem trên màn Khách hàng (AC9 — OGS-174 vẫn đúng cho tài khoản 1 vai).
+  // Finance: hồ sơ khách chỉ xem trên màn Khách hàng (AC9 — OGS-174 vẫn đúng cho tài khoản 1 vai), không thêm Working link;
+  // tab Công việc tạo / sửa việc khối FIN (Anna 29/12 — OGS-360).
   const fin = clientsViewerOf({ scope: scopeOf(["finppl"]), isBot: false, canSeeMoney: true, v63Role: ["finppl"] });
-  assert.ok(Object.values(fin.can).every((v) => v === false));
+  assert.deepEqual(fin.can, {
+    createClient: false,
+    editClient: false,
+    addContact: false,
+    dragKanban: false,
+    addLink: false,
+    createTask: true,
+    applyTemplate: true,
+    editWork: true,
+  });
   assert.deepEqual(fin.workAreas, ["FINANCE"]);
 });
 

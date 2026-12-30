@@ -10,7 +10,7 @@ import { effectiveDeadline } from "@/lib/crm/customer-work-model";
 import { displayCode } from "@/lib/work-item-task-code";
 import { vnYmd } from "@/lib/calendar-time";
 import { growthSourceOf } from "@/lib/crm/growth-source-model";
-import type { ClientRow } from "@/lib/crm/clients-screen-model";
+import { workAreaWhere, type ClientRow } from "@/lib/crm/clients-screen-model";
 import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
 import type { TreeBrand, TreeProject, TreeTask, WorkTreeData } from "@/lib/crm/clients-work-tree-model";
 import { loadTaskRowFlags } from "@/lib/task-row/task-row-server";
@@ -145,7 +145,7 @@ export async function loadClientsWorkTree(
   const taskOr: Prisma.WorkItemWhereInput[] = [{ crmCustomerLinks: { some: { customerId: { in: ids } } } }];
   if (brandIds.length > 0) taskOr.push({ brandId: { in: brandIds } });
   if (projectIds.length > 0) taskOr.push({ AND: [IN_DELIVERY, { parent: { projectGroup: { projectId: { in: projectIds } } } }] });
-  const areaWhere: Prisma.WorkItemWhereInput = opts.areas ? { area: { in: [...opts.areas] } } : {};
+  const areaWhere: Prisma.WorkItemWhereInput = opts.areas ? workAreaWhere(opts.areas) : {};
   const taskRows = await db.workItem.findMany({
     where: { AND: [readableWorkItemWhere(session), areaWhere, { OR: taskOr }] },
     select: TASK_SELECT,

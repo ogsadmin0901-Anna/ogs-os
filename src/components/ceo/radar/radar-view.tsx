@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 // máy chủ nạp (ceo-radar-tab.tsx) theo kỳ của bộ chọn kỳ CHUNG (đầu trang .hero — page.tsx, ngoài Suspense); «Làm mới» ở đầu trang = máy
 // chủ vẽ lại; Thử lại khi lỗi → GET /api/v1/ceo/radar?ky=….
 // Thứ tự khối (đúng mockup): banner xanh «Business pulse» → 4 thẻ số có thanh tiến độ → [Doanh thu so với mục tiêu | Client mix theo Tier]
-// → [Tiến độ thu tiền | Việc cần CEO xử lý] → ô dẫn sang tab Mục tiêu kinh doanh → khối OS giữ (Chi tiết số liệu) → (page) Chờ CEO duyệt.
+// → [Tiến độ thu tiền | Việc cần CEO xử lý] → ô dẫn sang tab Mục tiêu kinh doanh → khối OS giữ (Chi tiết số liệu).
 // Số = ĐÚNG số tab 1 cùng kỳ (radar-dashboard-model.ts) — không tính lại. Tiền đủ chữ số kèm ₫ (dài thì giảm cỡ chữ, không cắt, không
 // rút gọn «tr / tỷ»). Thiếu nguồn → «Chưa có dữ liệu» (không hiện 0); lỗi đọc Tài chính → khối đó báo lỗi + 1 dòng Thử lại.
 

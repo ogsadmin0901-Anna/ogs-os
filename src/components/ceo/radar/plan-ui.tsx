@@ -1,55 +1,16 @@
 "use client";
 
 import "./plan-tab1.css";
-import { useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { AlertTriangle, ChevronDown, RefreshCw } from "lucide-react";
-import { CeoPeriodBar } from "@/components/ceo/ceo-period-bar";
 import { useRadarFx } from "@/components/ceo/radar/radar-header";
 import { RADAR_FX_OFF, RADAR_FX_ON } from "@/components/ceo/radar/radar-fx-model";
 import { cn } from "@/lib/utils";
 
 // Mảnh giao diện riêng của Tab 1 «Mục tiêu kinh doanh» (OGS-362 — dựng theo mockup Anna: CSS Tab 1 trong plan-tab1.css, mọi lớp `cp-*`
-// chỉ có hiệu lực trong khung `.ceo-plan`). Không dùng cho Tab 2 «CEO Radar» (Tab 2 giữ radar-ui.tsx như cũ).
-
-/** Đầu trang Tab 1 (.hero): eyebrow, tiêu đề, mô tả; bên phải (.period) = bộ chọn kỳ chung của OS + nút Làm mới. */
-export function PlanHero({ period, today }: { period: string; today: string }) {
-  const t = useTranslations("components.ceo.plan.hero");
-  return (
-    <section className="cp-hero" data-ceo-plan-hero>
-      <div className="min-w-0">
-        <span className="cp-eyebrow">{t("eyebrow")}</span>
-        <h2 className="cp-title">{t("title")}</h2>
-        <p>{t("desc")}</p>
-      </div>
-      <div className="cp-period">
-        <CeoPeriodBar value={period} today={today} linked label={t("period")} />
-        <PlanRefresh />
-      </div>
-    </section>
-  );
-}
-
-/** «Làm mới»: máy chủ nạp lại số của kỳ đang chọn; thông số kịch bản đang kéo dở (chưa lưu) vẫn giữ (plan-screen.tsx). */
-function PlanRefresh() {
-  const t = useTranslations("components.ceo.plan.hero");
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  return (
-    <button
-      type="button"
-      className="cp-btn"
-      onClick={() => start(() => router.refresh())}
-      disabled={pending}
-      aria-busy={pending || undefined}
-      data-ceo-plan-refresh
-    >
-      <RefreshCw size={14} aria-hidden className={cn(pending && "animate-spin motion-reduce:animate-none")} />
-      {t("refresh")}
-    </button>
-  );
-}
+// chỉ có hiệu lực trong khung `.ceo-plan`). Không dùng cho Tab 2 «CEO Radar» (Tab 2 giữ radar-ui.tsx như cũ). OGS-380: đầu trang (.hero)
+// + nút Làm mới chuyển sang phần đầu chung của 7 tab (ceo-tab-hero.tsx).
 
 /** Banner xanh + vòng radar (.signal / .sweep). Vòng quét đứng yên khi người xem đã tắt hiệu ứng radar hoặc máy bật «giảm chuyển động». */
 export function PlanBanner({ year, userId }: { year: number; userId: string }) {
