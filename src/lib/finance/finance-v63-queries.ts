@@ -7,7 +7,7 @@ import { requireFinanceView } from "@/lib/finance/finance-access";
 import { loadBankMonthRows, loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
 import { bankAccountsOf, bankPeriodOf, bankPeriodSummary, filterBankRows, isBankReconStatus, type BankPeriodSummary } from "@/lib/finance/bank-tab-model";
 import type { MonthRow } from "@/lib/finance/bank-sheet06-model";
-import { contractStatusOfCode, invoiceStatusMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
+import { contractStatusOfCode, invoiceStatusMatches, monthBounds, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import {
   andWhere,
   contractScope,
@@ -20,10 +20,13 @@ import {
   receivedLegWhere,
   recognitionDateWhere,
   taskDeadlineWhere,
-  unpaidExpenseWhere,
   workItemScope,
 } from "@/lib/finance/finance-scope";
 import { buildDashboard, dashboardPeriod, type DashboardView } from "@/lib/finance/finance-dashboard-model";
+import { loadPayableFacts } from "@/lib/finance/expense-payments";
+import { buildBudgetLines, expenseStatusMatches, type ExpenseBudgetView } from "@/lib/finance/expense-tab-model";
+import { monthsInRange } from "@/lib/finance/finance-export-model";
+import { withVat } from "@/lib/finance/finance-formulas";
 import { ymd, type BankRow, type ContractRow, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
 import {
   bankMatchMatches,
@@ -104,11 +107,8 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
       where: andWhere<Prisma.FinInvoiceLegWhereInput>(receivedLegWhere(f.to), { invoice: { is: arWhere } }),
       _sum: { amount: true },
     }),
-    // Phải trả: DB chỉ trả khoản chi tới ngày To mà chưa trả.
-    db.finExpense.findMany({
-      where: andWhere<Prisma.FinExpenseWhereInput>(unpaidExpenseWhere(f.to), expenseScope(f)),
-      select: { amountExVat: true, vatRate: true },
-    }),
+    // Phải trả (OGS-403): khoản chi đã duyệt tới ngày To + Σ đợt chi có Ngày chi ≤ To.
+    loadPayableFacts(f.to, expenseScope(f)),
     // Số dư NH: KHÔNG theo Client / Brand (giao dịch NH không gắn dự án). Cộng ở DB theo chiều.
     db.finBankTransaction.groupBy({ by: ["direction"], where: { date: { lte: to } }, _sum: { amount: true } }),
   ]);
@@ -119,7 +119,7 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
     invoices: invoices.map((i) => ({ issueDate: ymd(i.issueDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
     expenses: expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
     receivables: receivables.map((i) => ({ amountExVat: num(i.amountExVat), vatRate: num(i.vatRate), received: receivedOf.get(i.id) ?? 0 })),
-    payables: payables.map((e) => ({ amountExVat: num(e.amountExVat), vatRate: num(e.vatRate) })),
+    payables,
     // Đã gộp ≤ To ở DB → ngày = To.
     bank: bank.map((b) => ({ date: f.to, direction: b.direction, amount: num(b._sum.amount) })),
   });
@@ -280,15 +280,46 @@ export async function loadContractRowsFor(f: FinanceFilters): Promise<ContractRo
 }
 
 /**
- * Khoản chi: ngày chi trong From–To + Client / Brand; Status Đã trả (đã nối giao dịch NH) / Chưa trả.
+ * Khoản chi: ngày chi trong From–To + Client / Brand; OGS-403: Status = Status tự tính (Chờ duyệt / Từ chối / Đã thanh toán / Quá hạn /
+ * Thanh toán một phần / Chưa thanh toán — expense-tab-model.ts) → lọc sau khi tính. Dùng chung bảng 12 cột, 4 thẻ KPI và file xuất.
  * `editId` (?edit= — link "Sửa khoản chi" từ tab P&L): luôn có dòng đó dù ngoài bộ lọc, để form sửa mở được.
  */
 export async function loadExpenseRowsFor(f: FinanceFilters, editId: string | null): Promise<ExpenseRow[]> {
-  const status: Prisma.FinExpenseWhereInput | null =
-    f.status === "PAID" ? { bankTransactionId: { not: null } } : f.status === "UNPAID" ? { bankTransactionId: null } : null;
-  const rows = await loadExpenseRows(andWhere<Prisma.FinExpenseWhereInput>({ date: dateRange(f) }, expenseScope(f), status));
+  const rows = (await loadExpenseRows(andWhere<Prisma.FinExpenseWhereInput>({ date: dateRange(f) }, expenseScope(f)))).filter((r) =>
+    expenseStatusMatches(f.status, r.status),
+  );
   if (!editId || rows.some((r) => r.id === editId)) return rows;
   return [...(await loadExpenseRows({ id: editId })), ...rows];
+}
+
+/**
+ * OGS-403 — khối Budget dưới 4 thẻ KPI: mỗi Cost Center × tháng trong kỳ đang lọc có budget hoặc có thực chi. Thực chi = Σ Tổng phải trả
+ * (gồm VAT) của khoản chi ĐÃ DUYỆT theo Cost Center + tháng của ngày chi (Accounting Period của FO, dồn tích). Budget là số cấp công ty →
+ * không theo bộ lọc Client / Brand / Status.
+ */
+export async function loadExpenseBudget(f: FinanceFilters): Promise<ExpenseBudgetView> {
+  await requireFinanceView();
+  const periods = monthsInRange(f.from, f.to);
+  const first = monthBounds(periods[0]).from;
+  const last = monthBounds(periods[periods.length - 1]).to;
+  const [centers, budgets, expenses] = await Promise.all([
+    db.finCostCenter.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
+    db.finCostCenterBudget.findMany({ where: { period: { in: periods } }, select: { costCenterId: true, period: true, amount: true, note: true } }),
+    db.finExpense.findMany({
+      where: { approvalStatus: "DA_DUYET", costCenterId: { not: null }, date: { gte: dbDay(first), lte: dbDay(last) } },
+      select: { costCenterId: true, date: true, amountExVat: true, vatRate: true },
+    }),
+  ]);
+  return {
+    periods,
+    costCenters: centers.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })),
+    lines: buildBudgetLines({
+      periods,
+      centers,
+      budgets: budgets.map((b) => ({ costCenterId: b.costCenterId, period: b.period, amount: num(b.amount), note: b.note })),
+      actuals: expenses.map((e) => ({ costCenterId: e.costCenterId!, period: ymd(e.date)!.slice(0, 7), gross: withVat(num(e.amountExVat), num(e.vatRate)) })),
+    }),
+  };
 }
 
 /**

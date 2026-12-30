@@ -1,5 +1,8 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
-import { ISSUE_TX, issueAnnexProjectInTx, isUniqueViolation, type IssueHooks, type IssueOutcome } from "@/lib/annexes/annex-store";
+import { ISSUE_TX, isUniqueViolation } from "@/lib/annexes/annex-store";
+import { issuedProjectName } from "@/lib/annexes/annex-model";
+import { issueConflictOr, issueQuoteProjectInTx, type QuoteIssueHooks, type QuoteIssueOutcome } from "@/lib/projects/project-issue-store";
+import { PROJECT_ISSUE_MSG, ProjectIssueError, projectIssueError } from "@/lib/projects/project-issue-model";
 import { projectIssuedFrom } from "@/lib/projects/project-tabs";
 import {
   PROJECT_ENDED_STATUS,
@@ -18,8 +21,9 @@ import {
 // Chống ghi đè / gia hạn trùng:
 //  - Cả 2 thao tác khoá dòng dự án (SELECT … FOR UPDATE) rồi đọc lại trong CÙNG giao dịch → bấm 2 lần / 2 người cùng lúc chạy lần lượt,
 //    lượt sau thấy Đã kết thúc / đã có PRJ kế nhiệm.
-//  - Gia hạn: cấp PRJ (issueAnnexProjectInTx — khoá dòng phụ lục), nối PRJ tiền nhiệm, chép Dịch vụ + PIC trong 1 giao dịch; lỗi bất kỳ →
-//    huỷ hết, không có PRJ nháp. Khoá duy nhất predecessor_project_id / annexes.project_id là chốt chặn cuối (→ 409).
+//  - Gia hạn (OGS-368): cấp PRJ theo báo giá CEO đã duyệt + email (issueQuoteProjectInTx — khoá dòng báo giá), nối PRJ tiền nhiệm, chép
+//    Dịch vụ + PIC trong 1 giao dịch; lỗi bất kỳ → huỷ hết, không có PRJ nháp. Khoá duy nhất predecessor_project_id /
+//    space_project.quote_confirmation_id là chốt chặn cuối (→ 409).
 
 type Tx = Prisma.TransactionClient;
 export type ClientProjectDb = PrismaClient;
@@ -95,7 +99,7 @@ export async function closeClientProject(db: ClientProjectDb, input: { projectId
   });
 }
 
-export interface RenewOutcome extends IssueOutcome {
+export interface RenewOutcome extends QuoteIssueOutcome {
   predecessorId: string;
   services: number;
 }
@@ -103,28 +107,26 @@ export interface RenewOutcome extends IssueOutcome {
 const toDate = (ymd: string): Date => new Date(`${ymd}T00:00:00Z`);
 
 /**
- * Gia hạn: PRJ cũ (khoá dòng) → kiểm (dự án khách, chưa có PRJ kế nhiệm, phụ lục Đã ký + file ký + chưa cấp + cùng Nhãn / Khách) → cấp PRJ
- * qua luồng issue-project → nối PRJ tiền nhiệm, Kỳ, dịch vụ (Dịch vụ + PIC). Không chép Giá trị, việc, công nợ, thu chi, hợp đồng, hóa đơn.
- * Không đổi Status của PRJ cũ.
+ * Gia hạn: PRJ cũ (khoá dòng) → kiểm (dự án khách, chưa có PRJ kế nhiệm, báo giá cùng Nhãn / Khách) → cấp PRJ theo báo giá CEO đã duyệt + link
+ * email (đúng luật Tạo Project), nối PRJ tiền nhiệm, Kỳ, dịch vụ (Dịch vụ + PIC). Không chép Giá trị, việc, công nợ, thu chi, hợp đồng, hóa
+ * đơn. Không đổi Status của PRJ cũ. `today` = ngày bắt đầu khi không gửi (YYYY-MM-DD giờ VN).
  */
 export async function renewClientProject(
   db: ClientProjectDb,
-  input: { projectId: string; userId: string; renew: RenewInput },
-  hooks: IssueHooks,
+  input: { projectId: string; userId: string; renew: RenewInput; today: string; now?: Date },
+  hooks: QuoteIssueHooks,
 ): Promise<RenewOutcome> {
   const { renew } = input;
   try {
     return await db.$transaction(async (tx): Promise<RenewOutcome> => {
       const old = await lockProject(tx, input.projectId);
       const { brandId, customerId } = projectBrandCustomer(old);
-      const annex = await tx.annex.findUnique({
-        where: { id: renew.annexId },
-        select: { status: true, signedFileUrl: true, projectId: true, clientId: true, brandId: true },
+      const quote = await tx.quote.findUnique({
+        where: { id: renew.quoteId },
+        select: { clientId: true, brandId: true, version: true, client: { select: { id: true, name: true, spaceId: true, ownerId: true } }, brand: { select: { id: true, name: true } } },
       });
-      const decision = renewDecision(
-        { issuedFrom: issuedFromOf(old), successorId: old.successorProject?.id ?? null, brandId, customerId },
-        annex ? { ...annex, status: annex.status as string } : null,
-      );
+      if (!quote) throw projectIssueError(PROJECT_ISSUE_MSG.quoteNotFound, 404, "quote_id");
+      const decision = renewDecision({ issuedFrom: issuedFromOf(old), successorId: old.successorProject?.id ?? null, brandId, customerId }, quote);
       if (decision.kind === "error") throw lifecycleError(decision.message, decision.status);
 
       const serviceIds = renew.services.map((s) => s.serviceId);
@@ -136,41 +138,32 @@ export async function renewClientProject(
       if (services.length !== serviceIds.length) throw lifecycleError(PROJECT_LIFECYCLE_MSG.serviceNotFound, 422);
       if (pics.length !== picIds.length) throw lifecycleError(PROJECT_LIFECYCLE_MSG.picNotFound, 422);
 
-      const outcome = await issueAnnexProjectInTx(tx, { annexId: renew.annexId, userId: input.userId }, hooks);
-      // Phụ lục vừa được cấp ở lượt khác (đã qua khoá dòng) → không nối vào PRJ của người khác.
-      if (!outcome.created) throw lifecycleError(PROJECT_LIFECYCLE_MSG.annexIssued, 409);
-
-      await tx.spaceProject.update({
-        where: { id: outcome.projectId },
-        data: {
-          predecessorProjectId: old.id,
-          ...(renew.startDate ? { startDate: toDate(renew.startDate) } : {}),
-          ...(renew.endDate ? { endDate: toDate(renew.endDate) } : {}),
-          serviceCategoryId: renew.services[0]?.serviceId ?? null,
+      const outcome = await issueQuoteProjectInTx(
+        tx,
+        {
+          customer: quote.client,
+          brand: quote.brand,
+          name: issuedProjectName(quote.client.name, quote.brand.name, { quoteVersion: quote.version }),
+          ownerId: old.ownerId ?? quote.client.ownerId ?? input.userId,
+          startDate: toDate(renew.startDate ?? input.today),
+          endDate: renew.endDate ? toDate(renew.endDate) : null,
+          quoteId: renew.quoteId,
+          quoteVersion: renew.quoteVersion,
+          emailUrl: renew.emailUrl,
+          services: renew.services,
+          predecessorId: old.id,
+          userId: input.userId,
+          now: input.now,
         },
-      });
-      if (renew.services.length > 0) {
-        await tx.spaceProjectService.createMany({
-          data: renew.services.map((s) => ({ projectId: outcome.projectId, serviceId: s.serviceId, picUserId: s.picUserId })),
-        });
-      }
-      await tx.auditLog.create({
-        data: {
-          actorId: input.userId,
-          action: "project.renew",
-          entityType: "space_project",
-          entityId: outcome.projectId,
-          before: { predecessorProjectId: old.id },
-          after: { annexId: renew.annexId, services: renew.services.map((s) => ({ serviceId: s.serviceId, picUserId: s.picUserId })) },
-        },
-      });
+        hooks,
+      );
       return { ...outcome, predecessorId: old.id, services: renew.services.length };
     }, ISSUE_TX);
   } catch (err) {
-    if (err instanceof ProjectLifecycleError || !isUniqueViolation(err)) throw err;
+    if (err instanceof ProjectLifecycleError || err instanceof ProjectIssueError || !isUniqueViolation(err)) throw err;
     // Bấm 2 lần / 2 người cùng lúc lọt qua khoá dòng: khoá duy nhất chặn lượt sau.
     if (isUniqueViolation(err, "predecessor")) throw lifecycleError(PROJECT_LIFECYCLE_MSG.alreadyRenewed, 409);
-    throw lifecycleError(PROJECT_LIFECYCLE_MSG.annexIssued, 409);
+    return issueConflictOr(db, renew.quoteId, err);
   }
 }
 

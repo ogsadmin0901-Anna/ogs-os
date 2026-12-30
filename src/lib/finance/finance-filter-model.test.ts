@@ -6,6 +6,7 @@ import {
   contractStatusOfCode,
   currentMonthRange,
   filterFieldsOf,
+  frameFieldsOf,
   financeHref,
   invoiceStatusMatches,
   isYmd,
@@ -69,6 +70,10 @@ test("AC6: link cũ ?tab=… mở đúng chỗ mới; tab lạ / thiếu → Das
 test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có trạng thái → ẩn; tab Đang xây dựng không có ô nào", () => {
   assert.deepEqual(filterFieldsOf({ tab: "dashboard", sub: null }), { scope: true, status: null, dates: true });
   assert.deepEqual(filterFieldsOf({ tab: "tasks", sub: null }), { scope: true, status: "task", dates: true });
+  // OGS-396: thanh lọc chung ẩn ở tab Công việc (tab có bộ lọc riêng); tab khác giữ nguyên.
+  assert.deepEqual(frameFieldsOf({ tab: "tasks", sub: null }), { scope: false, status: null, dates: false });
+  assert.deepEqual(frameFieldsOf({ tab: "revenue", sub: "invoices" }), filterFieldsOf({ tab: "revenue", sub: "invoices" }));
+  assert.deepEqual(frameFieldsOf({ tab: "dashboard", sub: null }), filterFieldsOf({ tab: "dashboard", sub: null }));
   assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "invoices" }), { scope: true, status: "invoice", dates: true });
   assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "contracts" }), { scope: true, status: "contract", dates: false });
   assert.deepEqual(filterFieldsOf({ tab: "revenue", sub: "annexes" }), { scope: true, status: "annex", dates: false });
@@ -83,7 +88,8 @@ test("ô lọc theo tab: Status đổi lựa chọn theo tab, tab không có tr�
   assert.deepEqual(statusValues("line"), ["MATCHED", "UNMATCHED"]);
   assert.deepEqual(statusValues("bank"), ["MATCHED", "PARTIAL", "UNMATCHED", "OVER"]);
   assert.deepEqual(statusValues("invoice"), ["PAID", "OVERDUE", "PARTIAL", "UNPAID"]);
-  assert.deepEqual(statusValues("expense"), ["PAID", "UNPAID"]);
+  // OGS-403: Status khoản chi theo thứ tự ưu tiên spec — Chờ duyệt / Từ chối → Đã TT → Quá hạn → TT một phần → Chưa TT.
+  assert.deepEqual(statusValues("expense"), ["CHO_DUYET", "TU_CHOI", "PAID", "OVERDUE", "PARTIAL", "UNPAID"]);
   assert.equal(statusValues("contract").length, 8);
   assert.equal(contractStatusOfCode("SIGNED"), "Đã ký");
   assert.equal(contractStatusOfCode("XYZ"), null);

@@ -8,12 +8,11 @@ import type { AuthSession } from "@/lib/require-auth";
 import { loadCustomerAccess } from "@/lib/crm/customer-access";
 import { commerceViewerOf } from "@/lib/commerce/commerce-access";
 import { canViewAnnexes } from "@/lib/annexes/annex-server";
-import { EPIC_TYPE } from "@/lib/annexes/annex-model";
+import { EPIC_TYPE, annexStatusOf } from "@/lib/annexes/annex-model";
 import { OPEN_STATUS } from "@/lib/work-item-status";
 import { readableWorkItemWhere } from "@/lib/work-item-access";
 import { readableProjectWhere } from "@/lib/projects/project-access";
 import type { QuoteStatusValue } from "@/lib/quotes/quote-model";
-import type { AnnexStatusValue } from "@/lib/annexes/annex-model";
 import type { TaskRowItem } from "@/lib/task-row/task-row-model";
 import { itemDue, loadTaskRowFlags } from "@/lib/task-row/task-row-server";
 import {
@@ -137,7 +136,7 @@ export async function loadBrandFlow(session: AuthSession, data: BrandPageData): 
       select: { id: true, version: true, status: true, confirmation: { select: { result: true, createdAt: true, appendixTaskId: true } } },
       orderBy: { version: "desc" },
     }),
-    db.annex.findMany({ where: { brandId }, select: { status: true } }),
+    db.annex.findMany({ where: { brandId }, select: { status: true, ceoApprovedAt: true } }),
     db.spaceProject.count({ where: issued }),
     readableProjectWhere(session).then((readable) =>
       db.spaceProject.findMany({
@@ -149,7 +148,7 @@ export async function loadBrandFlow(session: AuthSession, data: BrandPageData): 
   ]);
   const flow = brandFlow({
     quotes: quotes.map((q) => ({ version: q.version, status: q.status as QuoteStatusValue })),
-    annexes: annexes.map((a) => ({ status: a.status as AnnexStatusValue })),
+    annexes: annexes.map((a) => ({ status: annexStatusOf(a.status), ceoApproved: !!a.ceoApprovedAt })),
     projectCount,
   });
   const confirmed = quotes.find((q) => q.status === "CONFIRMED" && q.confirmation?.result === "VALID") ?? null;

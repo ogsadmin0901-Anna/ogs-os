@@ -113,23 +113,24 @@ export function brandPageHref(spaceId: string, customerId: string, brandId: stri
 
 // ---------- Luồng ra tiền 7 bước ----------
 
-/** 7 bước thẻ "Luồng ra tiền" (Tổng quan), đúng thứ tự Mockup. */
-export const MONEY_FLOW_STEPS = ["brief", "quote-approved", "quote-sent", "quote-confirmed", "annex-approved", "annex-signed", "prj-issued"] as const;
+/** 7 bước thẻ "Luồng ra tiền" (Tổng quan). OGS-368: cấp PRJ ngay sau khi khách xác nhận báo giá (không chờ phụ lục ký) → Cấp PRJ đứng trước
+ *  2 bước phụ lục. */
+export const MONEY_FLOW_STEPS = ["brief", "quote-approved", "quote-sent", "quote-confirmed", "prj-issued", "annex-approved", "annex-signed"] as const;
 export type MoneyFlowStep = (typeof MONEY_FLOW_STEPS)[number];
 
 /**
  * "Bước hiện tại" (ô số ở Tổng quan) — chỉ số = số bước đã xong liền mạch từ đầu: chưa có báo giá → Báo giá chờ duyệt → Báo giá đã duyệt →
- * Chờ khách xác nhận → Đang soạn phụ lục → Phụ lục chờ ký → Phụ lục đã ký → Đã cấp PRJ.
+ * Chờ khách xác nhận → Chờ cấp PRJ → Đang soạn phụ lục → Phụ lục chờ ký → Phụ lục đã ký (OGS-368).
  */
 export const BRAND_STAGES = [
   "no-quote",
   "quote-pending",
   "quote-approved",
   "awaiting-confirm",
+  "awaiting-prj",
   "drafting-annex",
   "annex-awaiting-sign",
   "annex-signed",
-  "prj-issued",
 ] as const;
 export type BrandStage = (typeof BRAND_STAGES)[number];
 
@@ -140,6 +141,8 @@ export interface FlowQuoteFact {
 
 export interface FlowAnnexFact {
   status: AnnexStatusValue;
+  /** CEO đã duyệt phụ lục (OGS-368 — ghi riêng, không còn là 1 trạng thái). */
+  ceoApproved?: boolean;
 }
 
 export interface BrandFlowFacts {
@@ -163,15 +166,15 @@ export interface BrandFlow {
 
 /**
  * Suy luồng ra tiền từ báo giá + phụ lục của Nhãn (spec mục 5). Bước 1 xong khi có ≥ 1 phiên bản báo giá (giả định G3 — tab Brief chưa làm).
- * Có PRJ cấp theo hợp đồng (không có phụ lục) → 2 bước phụ lục coi như xong (PRJ chỉ cấp khi đã có file hai bên ký). Mỗi bước chỉ tính xong
- * khi bước trước đã xong (spec mục 4).
+ * OGS-368: PRJ cấp theo báo giá CEO duyệt + email khách đồng ý; phụ lục theo dõi sau. Phụ lục «Không áp dụng» coi như xong 2 bước phụ lục.
+ * Mỗi bước chỉ tính xong khi bước trước đã xong (spec OGS-211 mục 4).
  */
 export function brandFlow(f: BrandFlowFacts): BrandFlow {
   const latest = f.quotes.reduce<FlowQuoteFact | null>((best, q) => (!best || q.version > best.version ? q : best), null);
   const has = (...s: AnnexStatusValue[]) => f.annexes.some((a) => s.includes(a.status));
-  const prj = f.projectCount > 0 || has("PROJECT_ISSUED");
-  const signed = prj || has("SIGNED");
-  const annexApproved = signed || has("CEO_APPROVED");
+  const prj = f.projectCount > 0;
+  const signed = has("SIGNED", "NOT_APPLICABLE");
+  const annexApproved = signed || has("SENT", "WAITING_SIGN") || f.annexes.some((a) => a.ceoApproved);
   const confirmed = f.quotes.some((q) => q.status === "CONFIRMED");
   const sent = confirmed || latest?.status === "SENT";
   const approved = sent || latest?.status === "CEO_APPROVED";

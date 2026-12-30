@@ -525,6 +525,8 @@ function escapeFromSelectMenu(event: Event): boolean {
 /**
  * Hộp Thêm / Sửa link. OGS-359 (Client Studio, tuỳ chọn — Working File không truyền): `customers` = ô "Khách hàng" bắt buộc của hộp Thêm ở
  * chế độ Tất cả khách (chỉ khách được thêm link); `onSaved` = nạp lại bảng thay cho router.refresh.
+ * OGS-396 (Working File Tài chính, tuỳ chọn — bảng khác không truyền): `newDefaults` = ô chọn sẵn của hộp Thêm (Type = Other);
+ * `duplicateWarning` = câu cảnh báo URL trùng (không chặn lưu) theo URL đang nhập, null = không trùng.
  */
 export function LinkFormDialog({
   api,
@@ -535,6 +537,8 @@ export function LinkFormDialog({
   onClose,
   customers,
   onSaved,
+  newDefaults,
+  duplicateWarning,
 }: {
   api: WorkingLinkRowApi;
   copy: WorkingLinkBoardCopy;
@@ -544,10 +548,14 @@ export function LinkFormDialog({
   onClose: () => void;
   customers?: readonly { id: string; name: string; code: string | null }[];
   onSaved?: () => void;
+  newDefaults?: WorkingLinkDraft;
+  duplicateWarning?: (url: string) => string | null;
 }) {
   const t = useTranslations("components.workingLinks");
   const router = useRouter();
-  const [draft, setDraft] = useState<WorkingLinkDraft>(() => (row ? draftFromRow(columns, row) : emptyWorkingLinkDraft(columns)));
+  const [draft, setDraft] = useState<WorkingLinkDraft>(() =>
+    row ? draftFromRow(columns, row) : { ...emptyWorkingLinkDraft(columns), ...(newDefaults ?? {}) },
+  );
   const [errors, setErrors] = useState<Record<string, WorkingLinkCellError>>({});
   const [customerId, setCustomerId] = useState("");
   const [customerError, setCustomerError] = useState(false);
@@ -556,6 +564,8 @@ export function LinkFormDialog({
   const nameCol = columnByKey(columns, "name");
   const nameOf = () => (nameCol && typeof draft[nameCol.id] === "string" ? String(draft[nameCol.id]).trim() : "");
   const pickCustomer = !row && !!customers;
+  const urlColumn = columnByKey(columns, "url");
+  const warning = duplicateWarning && urlColumn && typeof draft[urlColumn.id] === "string" ? duplicateWarning(String(draft[urlColumn.id])) : null;
 
   function submit() {
     const found = workingLinkErrors(columns, draft);
@@ -647,6 +657,11 @@ export function LinkFormDialog({
                 }}
               />
             ))}
+            {warning && (
+              <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-[12px] text-amber-800" data-working-link-duplicate>
+                {warning}
+              </p>
+            )}
           </div>
           <DialogFooter>
             <button type="button" onClick={onClose} disabled={pending} className={BUTTON_GHOST}>

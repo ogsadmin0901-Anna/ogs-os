@@ -29,6 +29,9 @@ import {
 import { bankPeriodSummary, suggestionRange, suggestMatches, type BankPeriodSummary, type MatchCandidate, type MatchSuggestion } from "@/lib/finance/bank-tab-model";
 import { andWhere, expenseScope, invoiceScope, type ScopeFilter } from "@/lib/finance/finance-scope";
 import { bankMatchedOf, collectedDateOf } from "@/lib/finance/invoice-sheet03-model";
+import { canApproveFinExpense } from "@/lib/finance/finance-access";
+import { lastPaidDateOf } from "@/lib/finance/expense-payments";
+import { expenseStatusCode, outstandingOf, type ExpenseDrawerData } from "@/lib/finance/expense-tab-model";
 import { allocationLines, buildDrawerHistory, type DrawerAllocation, type InvoiceDrawerData } from "@/lib/finance/revenue-tab-model";
 import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, type RevenueType } from "@/lib/finance/finance-catalog";
 import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
@@ -254,17 +257,24 @@ function toLegRow(l: LegSource): LegRow {
 // ---------- Khoản chi ----------
 
 const expenseInclude = {
-  vendor: { select: { name: true } },
-  costCenter: { select: { code: true } },
+  vendor: { select: { name: true, code: true } },
+  costCenter: { select: { code: true, name: true } },
   contract: { select: { code: true, project: { select: { projectCode: true, name: true } } } },
   bankTransaction: { select: { code: true } },
   category: { select: { name: true } },
   subCategory: { select: { name: true, accountCode: true, inPnl: true } },
+  // OGS-403: người tạo / duyệt + đợt chi chưa xoá (Đã thanh toán, Bank match).
+  createdBy: { select: { name: true } },
+  approvedBy: { select: { name: true } },
+  payments: { where: { deletedAt: null }, select: { amount: true, paidDate: true, bankTxn: { select: { code: true } } }, orderBy: { paidDate: "asc" } },
 } satisfies Prisma.FinExpenseInclude;
 
-function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseInclude }>): ExpenseRow {
+function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseInclude }>, today: string): ExpenseRow {
   const amountExVat = num(e.amountExVat);
   const vat = num(e.vatRate);
+  const gross = withVat(amountExVat, vat);
+  const paid = e.payments.reduce((sum, p) => sum + num(p.amount), 0);
+  const approvalStatus = e.approvalStatus;
   return {
     id: e.id,
     code: e.code,
@@ -279,7 +289,7 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     description: e.description,
     amountExVat,
     vatRate: vat,
-    gross: Math.round((amountExVat * (100 + vat)) / 100),
+    gross,
     bankTransactionId: e.bankTransactionId,
     bankCode: e.bankTransaction?.code ?? null,
     docUrl: e.docUrl,
@@ -292,13 +302,78 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     inPnl: e.subCategory ? e.subCategory.inPnl : true,
     pitRate: e.pitRate,
     pitAmount: num(e.pitAmount),
+    vendorCode: e.vendor?.code ?? null,
+    costCenterName: e.costCenter?.name ?? null,
+    projectName: e.contract?.project?.name ?? null,
+    approvalStatus,
+    approvedByName: e.approvedBy?.name ?? null,
+    approvedAt: e.approvedAt ? e.approvedAt.toISOString() : null,
+    rejectReason: e.rejectReason,
+    createdByName: e.createdBy?.name ?? null,
+    paid,
+    outstanding: outstandingOf({ gross, paid }),
+    lastPaidDate: lastPaidDateOf(e.payments),
+    paymentBanks: [...new Set(e.payments.map((p) => p.bankTxn?.code).filter((c): c is string => !!c))],
+    status: expenseStatusCode({ approvalStatus, gross, paid, dueDate: ymd(e.dueDate) }, today),
   };
 }
 
 export async function loadExpenseRows(where: Prisma.FinExpenseWhereInput = {}): Promise<ExpenseRow[]> {
   await requireFinanceView();
+  const today = ymd(vnDateOnly())!;
   const rows = await db.finExpense.findMany({ where, include: expenseInclude, orderBy: [{ date: "desc" }, { code: "desc" }] });
-  return rows.map(toExpenseRow);
+  return rows.map((e) => toExpenseRow(e, today));
+}
+
+/**
+ * OGS-403 — drawer chi tiết khoản chi (tab Chi phí & Thanh toán V4): dòng khoản chi (37 cột FO) + mọi đợt chi chưa xoá (ngày, số tiền, ghi
+ * chú, BNK, MAT) + lịch sử duyệt (mới nhất trước) + quyền của người xem (nút Thêm / Xoá đợt chi, Duyệt / Từ chối, Gửi lại). Chỉ đọc; kiểm
+ * finance.view TRƯỚC khi đọc.
+ */
+export async function loadExpenseDrawer(id: string): Promise<ExpenseDrawerData<ExpenseRow>> {
+  const { session, viewer } = await requireFinanceView();
+  const today = ymd(vnDateOnly())!;
+  const [e, payments, logs, approve] = await Promise.all([
+    db.finExpense.findUnique({ where: { id }, include: expenseInclude }),
+    db.finExpensePayment.findMany({
+      where: { expenseId: id, deletedAt: null },
+      select: {
+        id: true,
+        amount: true,
+        paidDate: true,
+        note: true,
+        createdAt: true,
+        bankTxn: { select: { id: true, code: true } },
+        bankMatch: { select: { code: true } },
+        createdBy: { select: { name: true } },
+      },
+      orderBy: [{ paidDate: "asc" }, { createdAt: "asc" }],
+    }),
+    db.finExpenseApprovalLog.findMany({
+      where: { expenseId: id },
+      select: { id: true, action: true, at: true, note: true, byUser: { select: { name: true } } },
+      orderBy: { at: "desc" },
+      take: 200,
+    }),
+    canApproveFinExpense(session.user.id),
+  ]);
+  if (!e) throw new ActionError(FIN_MSG.notFound);
+  return {
+    expense: toExpenseRow(e, today),
+    payments: payments.map((p) => ({
+      id: p.id,
+      amount: num(p.amount),
+      paidDate: ymd(p.paidDate)!,
+      note: p.note,
+      bankId: p.bankTxn?.id ?? null,
+      bankCode: p.bankTxn?.code ?? null,
+      matchCode: p.bankMatch?.code ?? null,
+      createdByName: p.createdBy?.name ?? null,
+      createdAt: p.createdAt.toISOString(),
+    })),
+    logs: logs.map((l) => ({ id: l.id, action: l.action, byName: l.byUser?.name ?? null, at: l.at.toISOString(), note: l.note })),
+    can: { pay: viewer.canManage, approve, edit: viewer.canManage },
+  };
 }
 
 // ---------- Giao dịch NH — sheet 05 (OGS-250) ----------
@@ -618,14 +693,9 @@ export interface ArApView {
   asOf: string;
   /** Phải thu: hóa đơn còn nợ > 0, theo Hạn thanh toán của hóa đơn. */
   ar: AgingView;
-  /** Phải trả: khoản chi chưa nối giao dịch NH chiều Ra, còn phải trả = số tiền khoản chi (gồm VAT), theo Hạn thanh toán của khoản chi. */
+  /** Phải trả (OGS-403): khoản chi ĐÃ DUYỆT còn phải trả > 0 (gồm VAT − Σ đợt chi), theo Hạn thanh toán của khoản chi. */
   ap: AgingView;
 }
-
-/** Khoản chi chưa trả = chưa nối giao dịch NH chiều Ra (chưa nối, hoặc nối nhầm giao dịch chiều Vào). */
-export const UNPAID_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = {
-  OR: [{ bankTransactionId: null }, { bankTransaction: { is: { direction: { not: "OUT" } } } }],
-};
 
 /**
  * Tuổi nợ AR / AP tới hôm nay (giờ VN), lọc Client / Brand như các tab khác (finance-scope.ts). Còn nợ của hóa đơn = gồm VAT − Đã về OGS
@@ -655,8 +725,17 @@ export async function buildArApAging(scope: ScopeFilter): Promise<ArApView> {
       },
     }),
     db.finExpense.findMany({
-      where: andWhere<Prisma.FinExpenseWhereInput>(UNPAID_EXPENSE_WHERE, expenseScope(scope)),
-      select: { id: true, code: true, dueDate: true, amountExVat: true, vatRate: true, description: true, vendor: { select: { name: true } } },
+      where: andWhere<Prisma.FinExpenseWhereInput>({ approvalStatus: "DA_DUYET" }, expenseScope(scope)),
+      select: {
+        id: true,
+        code: true,
+        dueDate: true,
+        amountExVat: true,
+        vatRate: true,
+        description: true,
+        vendor: { select: { name: true } },
+        payments: { where: { deletedAt: null }, select: { amount: true } },
+      },
     }),
   ]);
   const ar = buildAging(
@@ -680,7 +759,7 @@ export async function buildArApAging(scope: ScopeFilter): Promise<ArApView> {
       code: e.code,
       label: [e.vendor?.name, e.description.trim()].filter(Boolean).join(" · ") || null,
       dueDate: e.dueDate,
-      outstanding: withVat(num(e.amountExVat), num(e.vatRate)),
+      outstanding: outstandingOf({ gross: withVat(num(e.amountExVat), num(e.vatRate)), paid: e.payments.reduce((sum, p) => sum + num(p.amount), 0) }),
     })),
     today,
   );
@@ -828,7 +907,7 @@ export async function loadContractDetail(id: string): Promise<ContractDetail> {
     contract: toContractRow(c, today),
     annexes: annexes.map((a) => toContractRow(a, today)),
     invoices: invoices.map((i) => toInvoiceRow(i, today)),
-    expenses: expenses.map(toExpenseRow),
+    expenses: expenses.map((e) => toExpenseRow(e, ymd(today)!)),
     viewer,
   };
 }

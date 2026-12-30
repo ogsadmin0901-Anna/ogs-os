@@ -1366,14 +1366,6 @@ export const OS_ACTIONS: readonly OsActionMeta[] = [
   "params": "spaceId: string, customerId: string, input: { typeId: string; title: string; description?: undefined | string; assigneeId?: undefined | string; projectId?: undefined | string; epicId?: undefined | string; targetSpaceId?: undefined | string; deadlineAt?: undefined | string; status?: undefined | string; priority?: undefined | string; estimate?: undefined | number; collaboratorIds?: undefined | string[]; reviewerId?: undefined | string; inputLinks?: undefined | string[]; resultLinks?: undefined | string[]; blockedReason?: undefined | string; remindUserIds?: undefined | string[]; remindAt?: undefined | string }"
  },
  {
-  "id": "crm-customer-work#createProjectForCustomer",
-  "module": "crm-customer-work",
-  "name": "createProjectForCustomer",
-  "kind": "write",
-  "doc": "Tạo Dự án (bản ghi Project, mã PRJ kế tiếp) trong space CRM của khách (\"Clients\") và gắn luôn khách — nút tạo của hồ sơ khách tạo thẳng Dự án (OGS-142). Quyền: thành viên space CRM xem được khách + có quyền tạo việc ở space đó (như \"Tạo dự án\" ở tab Dự án). PIC (mặc định ở form = người phụ trách khách) phải là người, thành viên space; Ngày bắt đầu trống → hôm nay (giờ VN).",
-  "params": "spaceId: string, customerId: string, input: { name: string; ownerId?: undefined | null | string; startDate?: undefined | null | string }"
- },
- {
   "id": "crm-deal-import#previewDealImport",
   "module": "crm-deal-import",
   "name": "previewDealImport",

@@ -13,7 +13,8 @@ import { workItemHref } from "@/lib/search/global-search-model";
 import { OPEN_STATUS } from "@/lib/work-item-status";
 import { ymd } from "@/lib/finance/finance-model";
 import { currentMonthRange, monthOfYmd } from "@/lib/finance/finance-filter-model";
-import { andWhere, dbDay, receivableInvoiceWhere, receivedLegWhere, unpaidExpenseWhere } from "@/lib/finance/finance-scope";
+import { andWhere, dbDay, receivableInvoiceWhere, receivedLegWhere } from "@/lib/finance/finance-scope";
+import { loadPayableFacts } from "@/lib/finance/expense-payments";
 import {
   FINANCE_HOME_LIST_LIMIT,
   bankBalanceByAccount,
@@ -138,8 +139,8 @@ export const loadReceivableInvoicesOnce = cache(loadReceivableInvoices);
 // ---------- Phải trả ----------
 
 export async function loadPayableTotal(asOf: Ymd): Promise<number> {
-  const rows = await db.finExpense.findMany({ where: unpaidExpenseWhere(asOf), select: { amountExVat: true, vatRate: true } });
-  return payableTotal(rows.map((e) => ({ amountExVat: num(e.amountExVat), vatRate: num(e.vatRate) })));
+  // OGS-403: khoản chi đã duyệt, Còn phải trả = gồm VAT − Σ đợt chi tới ngày xem (cùng nguồn với Dashboard / AP / CEO).
+  return payableTotal(await loadPayableFacts(asOf));
 }
 
 // ---------- Số dư ngân hàng ----------

@@ -257,7 +257,7 @@ const ymd = (d: Date | null): string | null => (d ? d.toISOString().slice(0, 10)
 /**
  * Ghi trong CÙNG transaction với câu đổi stage (lỗi → deal không lưu Thắng): khoá dòng deal (FOR UPDATE) → deal đã có dự án thì thôi
  * (2 người chuyển Thắng cùng lúc: người sau chờ khoá rồi thấy dự án của người trước — chỉ 1 dự án); tạo dự án trong space CRM của
- * deal (createCustomerProject: mã PRJ kế tiếp, gắn khách của deal, chép dịch vụ / kênh / NMV / ngân sách / kỳ đo, tên = tên deal);
+ * deal (createCustomerProject: KHÔNG cấp mã PRJ — OGS-368 mã PRJ chỉ cấp theo báo giá CEO duyệt + email khách đồng ý; gắn khách của deal, chép dịch vụ / kênh / NMV / ngân sách / kỳ đo, tên = tên deal);
  * lưu dự án vào deal (handoverProjectId — 1 deal tối đa 1 dự án, unique). Trả dự án vừa tạo (null = không tạo).
  */
 export async function runWonDealProject(tx: Prisma.TransactionClient, plan: WonProjectPlan): Promise<{ id: string; name: string; projectCode: string | null } | null> {
@@ -281,6 +281,7 @@ export async function runWonDealProject(tx: Prisma.TransactionClient, plan: WonP
     customerId: deal.customerId,
     serviceCategoryId: deal.serviceCategoryId,
     channel: deal.channel,
+    issueCode: false,
     dealValues: {
       nmvTarget: deal.nmvTarget,
       approvedBudget: deal.approvedBudget,

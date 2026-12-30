@@ -62,6 +62,10 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.createStudio.client.tagsGoiY",
   "components.createStudio.client.website",
   "components.createStudio.client.ghiChuForm",
+  // OGS-368: crumb + ô của form Tạo dự án (Create Studio V3) đúng nguyên văn mockup #project (bình luận 2/2 OGS-368) — "Client Studio",
+  // "Working link".
+  "components.createStudio.project.crumbClientStudio",
+  "components.createStudio.project.workingLink",
   // OGS-339: tên thẻ KPI / biểu đồ tab CEO Radar đúng nguyên văn người giao + spec PO (28/12) — "Profit Margin", "Staff Cost/Revenue",
   // "Revenue Target vs Actual theo tháng", "Client Mix theo Tier".
   "components.ceo.radar.dash.margin.title",
@@ -106,6 +110,12 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // Cột "Category" của file FO "03. OGS_FIN_Operations_Master" (Nhập Thu / Nhập Chi / Xuất Excel — OGS-203).
   { prefix: "components.finance.financeForms.", words: ["category"] },
   { prefix: "components.finance.financeTabs.", words: ["category"] },
+  // OGS-403: Tab 4 Chi phí & Thanh toán V4 — tên cột đúng nguyên văn spec Anna chốt 30/12 ("Project/Cost Center", "Category", "Status",
+  // "Cost Center"), cột "Account code" của file FO và tên sheet "04 Expense & Payment".
+  {
+    prefix: "components.finance.expenseV4.",
+    words: ["project", "cost", "center", "category", "status", "account", "code", "sheet", "expense", "payment"],
+  },
   { prefix: "components.finance.export.", words: ["category"] },
   { prefix: "serverErrors.finExp", words: ["category"] },
   // Cột bảng MAT (đối soát ngân hàng) của file FO: Doc Type, Amount matched, Line Status (OGS-202).
@@ -154,6 +164,19 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     ],
   },
   { prefix: "components.workingFiles.", words: ["working", "active", "closed", "drive", "sheet", "slides"] },
+  // OGS-396: FIN Studio V4 — tab Working File của Tài chính: tên cột / giá trị / ô lọc đúng nguyên văn spec + mockup Client Studio V3 (Name,
+  // URL, Type, Source, Status, Created time, "Mọi type / source / status", Internal / External, Drive / Sheet / Doc / Slides).
+  {
+    prefix: "components.workingFiles.fin.",
+    words: ["working", "type", "source", "status", "internal", "external", "active", "closed", "created", "time", "drive", "sheet", "doc", "slides"],
+  },
+  { prefix: "serverErrors.workingFileKhongXoaType", words: ["type"] },
+  // OGS-396: tab Công việc của Tài chính — 6 cột đúng nguyên văn spec (Task | Brand | Status | Priority | Deadline | Task code), thanh
+  // "Weekly progress", ô lọc Brand, "Kanban".
+  {
+    prefix: "components.finance.tasks.",
+    words: ["task", "brand", "status", "priority", "deadline", "code", "weekly", "progress", "kanban"],
+  },
   { prefix: "common.financeTab.files", words: ["working"] },
   { prefix: "components.hr.hrUi.tab.files", words: ["working"] },
   { prefix: "serverErrors.workingFile", words: ["working"] },
