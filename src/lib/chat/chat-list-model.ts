@@ -3,6 +3,8 @@
 //   - Kênh + tin nhắn riêng gộp 1 danh sách, mỗi hội thoại 1 dòng, xếp theo tin mới nhất (chưa có tin → lúc kênh đổi gần nhất).
 //   - Ẩn: kênh của dự án đã xoá (dữ liệu chat giữ nguyên, vẫn mở được bằng link) và tin nhắn riêng với bot (role SYSTEM).
 //     Hội thoại bị ẩn vẫn hiện khi đang mở hoặc còn tin chưa đọc — để không còn số chưa đọc "ma" ở menu mà không bấm vào được.
+//   - OGS-393: người xem tự ẩn hội thoại (vuốt trái / chuột phải → Xoá) — ẩn khi mốc ẩn ≥ giờ tin gốc mới nhất; có tin mới hơn
+//     mốc ẩn thì hiện lại (tin cũ vẫn còn). Cùng ngoại lệ "đang mở / còn chưa đọc" như trên. Chỉ ẩn với người đó.
 //   - Tab nhỏ: Tất cả / Kênh / Cá nhân. Ô tìm lọc theo tên, không phân biệt hoa thường / dấu.
 //   - Quyền xem kênh KHÔNG đổi: danh sách chỉ dựng từ kênh server đã lọc theo quyền (getChannels).
 
@@ -24,6 +26,8 @@ export interface ChatListChannel {
   projectName?: string | null;
   /** ISO / Date — mốc xếp khi kênh chưa có tin. */
   updatedAt?: string | Date | null;
+  /** OGS-393 — lúc NGƯỜI XEM ẩn hội thoại (ISO / Date; trống = không ẩn). */
+  hiddenAt?: string | Date | null;
   members: { user: { id: string; name: string; avatarUrl?: string | null; role?: string | null } }[];
 }
 
@@ -72,10 +76,31 @@ function toMs(value: string | Date | null | undefined): number {
   return Number.isNaN(ms) ? 0 : ms;
 }
 
+/**
+ * OGS-393 — người xem đã ẩn hội thoại và chưa có tin gốc nào mới hơn mốc ẩn (`lastMessageAt` = giờ tin gốc mới nhất, trống = chưa có
+ * tin). Có tin mới hơn mốc ẩn → false (hội thoại hiện lại).
+ */
+export function isHiddenByUser(
+  hiddenAt: string | Date | null | undefined,
+  lastMessageAt: string | Date | null | undefined,
+): boolean {
+  if (!hiddenAt) return false;
+  const hidden = toMs(hiddenAt);
+  return hidden > 0 && hidden >= toMs(lastMessageAt);
+}
+
+/** Mốc ẩn mới hơn trong 2 mốc (bản server + bản vừa ẩn ở trình duyệt) — trống khi cả 2 trống. */
+export function laterHiddenAt(a: string | Date | null | undefined, b: string | Date | null | undefined): string | Date | null {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return toMs(b) > toMs(a) ? b : a;
+}
+
 const byTitle = (a: ChatListItem, b: ChatListItem) => (a.title ?? "").localeCompare(b.title ?? "", "vi", { sensitivity: "base" });
 
 /**
- * Dựng danh sách: bỏ hội thoại bị ẩn (trừ khi đang mở `activeId` hoặc còn chưa đọc), bỏ tin riêng không có người kia, xếp mới nhất
+ * Dựng danh sách: bỏ hội thoại bị ẩn theo luật hoặc người xem tự ẩn (OGS-393) — trừ khi đang mở `activeId` hoặc còn chưa đọc —,
+ * bỏ tin riêng không có người kia, xếp mới nhất
  * lên đầu (bằng nhau → theo tên).
  */
 export function buildChatList(
@@ -87,8 +112,8 @@ export function buildChatList(
   const items: ChatListItem[] = [];
   for (const ch of channels) {
     const keep = ch.id === opts.activeId || (opts.unread?.[ch.id] ?? 0) > 0;
-    if (!keep && isHiddenByRule(ch, meId)) continue;
     const last = lastMessages[ch.id] ?? null;
+    if (!keep && (isHiddenByRule(ch, meId) || isHiddenByUser(ch.hiddenAt, last?.createdAt))) continue;
     const activityAt = last ? toMs(last.createdAt) : toMs(ch.updatedAt);
     if (ch.type === "DM") {
       const peer = dmPeer(ch, meId);
@@ -173,15 +198,22 @@ export function personSearchKeywords(person: Pick<ChatListPerson, "name" | "prof
 /**
  * Người để bắt đầu tin nhắn riêng khi tìm: người thật (không bot), không phải mình, chưa có tin nhắn riêng trong danh sách, khớp ô tìm.
  * Ô tìm trống → không gợi ý ai (danh sách chỉ còn hội thoại, kiểu Zalo). Đang online trước, rồi theo tên.
+ * OGS-393: tin nhắn riêng người xem đã ẩn (chưa có tin mới) coi như chưa có → người đó vẫn tìm được, bấm vào mở lại hội thoại cũ.
  */
 export function peopleToStart(
   people: readonly ChatListPerson[],
   channels: readonly ChatListChannel[],
   meId: string,
   query: string,
+  lastMessages: Readonly<Record<string, ChatListLastMessage | undefined>> = {},
 ): ChatListPerson[] {
   if (!searchKey(query)) return [];
-  const withDm = new Set(channels.filter((c) => c.type === "DM").map((c) => dmPeer(c, meId)?.id).filter(Boolean));
+  const withDm = new Set(
+    channels
+      .filter((c) => c.type === "DM" && !isHiddenByUser(c.hiddenAt, lastMessages[c.id]?.createdAt))
+      .map((c) => dmPeer(c, meId)?.id)
+      .filter(Boolean),
+  );
   return people
     .filter((p) => p.id !== meId && p.role !== BOT_ROLE && !withDm.has(p.id) && personMatchesQuery(p, query))
     .sort((a, b) => (a.online === b.online ? a.name.localeCompare(b.name, "vi", { sensitivity: "base" }) : a.online ? -1 : 1));

@@ -231,7 +231,7 @@ export interface Sheet05FileRow {
 
 export type Sheet05Located = { ok: true; rows: Sheet05FileRow[] } | { ok: false; error: "badTemplate" | "tooManyRows" };
 
-function rowsOfTable(table: Sheet05Table): Sheet05FileRow[] | null {
+function rowsOfTable(table: Sheet05Table): { found: Set<Sheet05Column>; rows: Sheet05FileRow[] } | null {
   for (let r = 0; r < Math.min(table.length, HEADER_SCAN_ROWS); r++) {
     const cols = new Map<number, Sheet05Column>();
     table[r].forEach((h, i) => {
@@ -251,7 +251,7 @@ function rowsOfTable(table: Sheet05Table): Sheet05FileRow[] | null {
       }
       if (any) rows.push({ line: i + 1, cells });
     }
-    return rows;
+    return { found, rows };
   }
   return null;
 }
@@ -263,8 +263,22 @@ function rowsOfTable(table: Sheet05Table): Sheet05FileRow[] | null {
 export function locateSheet05(sheets: ReadonlyMap<string, Sheet05Table>): Sheet05Located {
   const named = [...sheets].find(([n]) => headerKey(n).startsWith("05"))?.[1];
   const table = named ?? [...sheets.values()][0];
-  const rows = table ? rowsOfTable(table) : null;
-  if (!rows) return { ok: false, error: "badTemplate" };
+  const read = table ? rowsOfTable(table) : null;
+  if (!read) return { ok: false, error: "badTemplate" };
+  if (read.rows.length > SHEET05_MAX_ROWS) return { ok: false, error: "tooManyRows" };
+  return { ok: true, rows: read.rows };
+}
+
+/**
+ * OGS-395 — đọc sheet 05 của file FO (Nhập từ Sheet): BẮT BUỘC có sheet tên bắt đầu bằng "05" và hàng tiêu đề có Bank_Txn_ID (FO: hàng 4).
+ * Chỉ lấy dòng có Bank_Txn_ID (khoá chống trùng) — dòng chỉ có ô công thức kéo sẵn bị bỏ qua.
+ */
+export function locateFoSheet05(sheets: ReadonlyMap<string, Sheet05Table>): { ok: true; rows: Sheet05FileRow[] } | { ok: false; error: "missingSheet05" | "badHeader05" | "tooManyRows" } {
+  const table = [...sheets].find(([n]) => headerKey(n).startsWith("05"))?.[1];
+  if (!table) return { ok: false, error: "missingSheet05" };
+  const read = rowsOfTable(table);
+  if (!read || !read.found.has("Bank_Txn_ID")) return { ok: false, error: "badHeader05" };
+  const rows = read.rows.filter((r) => (r.cells.Bank_Txn_ID ?? "").trim() !== "");
   if (rows.length > SHEET05_MAX_ROWS) return { ok: false, error: "tooManyRows" };
   return { ok: true, rows };
 }
@@ -324,7 +338,7 @@ export function parseTxnDate(raw: string): { ok: true; value: string | null; tim
   return p.ok ? { ok: true, value: p.value, time: m ? m[2] : null } : { ok: false };
 }
 
-const textKey = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
+export const textKey = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
 
 // ---------- Đối chiếu + kế hoạch tạo ----------
 
@@ -403,10 +417,79 @@ export interface Sheet05Lookups {
   lockedMonths: ReadonlySet<string>;
 }
 
+/** OGS-395: trường ghi DB của giao dịch NH khi cập nhật dòng lệch (chỉ các cột lệch). Ngày "YYYY-MM-DD". */
+export interface BankTxnPatch {
+  date?: string;
+  txnTime?: string | null;
+  reference?: string | null;
+  counterBank?: string | null;
+  counterAccount?: string | null;
+  counterparty?: string | null;
+  content?: string | null;
+  direction?: "IN" | "OUT";
+  amount?: number;
+  fee?: number | null;
+  feeVat?: number | null;
+  statementBalance?: number | null;
+  cashflowCategory?: string | null;
+  reviewFlag?: string | null;
+  note?: string | null;
+}
+
+/** OGS-395: dòng Trùng theo Bank_Txn_ID có ô lệch → có thể cập nhật (người dùng chọn). */
+export interface BankTxnUpdatePlan {
+  line: number;
+  /** Bank_Txn_ID trên OS. */
+  code: string;
+  /** Transaction Date trên OS (kiểm tháng đã chốt). */
+  osDate: string;
+  /** Transaction Date trong file (null = trống). */
+  fileDate: string | null;
+  diffs: BankImportDiff[];
+  patch: BankTxnPatch;
+  /** Ô của dòng đọc lỗi (tiền sai định dạng, có cả Money In lẫn Money Out…) → không cho cập nhật. */
+  issues: BankImportIssue[];
+}
+
 export interface BankImportPlan {
   rows: BankImportPreviewRow[];
   creates: NewBankTxnPlan[];
+  /** OGS-395: dòng Trùng theo Bank_Txn_ID có lệch (Nhập sao kê chỉ báo; Nhập từ Sheet cho chọn cập nhật). */
+  updates: BankTxnUpdatePlan[];
   counts: Record<BankImportLabel, number>;
+}
+
+/** Cột lệch → trường ghi DB (Money In / Money Out tính riêng thành Chiều + Số tiền). */
+const PATCH_FIELD: Partial<Record<Sheet05Column, keyof BankTxnPatch>> = {
+  "Transaction Date": "date",
+  "Thời gian lệnh": "txnTime",
+  "Reference Number": "reference",
+  "Ngân hàng đối ứng": "counterBank",
+  "TK đối ứng": "counterAccount",
+  "Tên đối ứng": "counterparty",
+  Description: "content",
+  Phí: "fee",
+  "VAT phí": "feeVat",
+  "Running Balance (sao kê)": "statementBalance",
+  "Phân loại dòng tiền": "cashflowCategory",
+  "Review flag": "reviewFlag",
+  "Ghi chú": "note",
+};
+
+function patchOf(diffs: readonly BankImportDiff[], p: ParsedRow, cells: Partial<Record<Sheet05Column, string>>, existing: Sheet05Record): BankTxnPatch {
+  const patch: Record<string, unknown> = {};
+  for (const d of diffs) {
+    const field = PATCH_FIELD[d.col];
+    if (field) patch[field] = p.values[d.col] ?? null;
+  }
+  if (diffs.some((d) => d.col === "Money In" || d.col === "Money Out")) {
+    const osIn = typeof existing["Money In"] === "number" ? existing["Money In"] : 0;
+    const osOut = typeof existing["Money Out"] === "number" ? existing["Money Out"] : 0;
+    const dir = directionOf("Money In" in cells ? p.moneyIn : osIn, "Money Out" in cells ? p.moneyOut : osOut, osIn > 0 ? "IN" : "OUT");
+    patch.direction = dir.direction;
+    patch.amount = dir.amount;
+  }
+  return patch as BankTxnPatch;
 }
 
 const BANK_ID_MAX = 20;
@@ -525,6 +608,7 @@ export function planSheet05Import(fileRows: readonly Sheet05FileRow[], lk: Sheet
   }
   const rows: BankImportPreviewRow[] = [];
   const creates: NewBankTxnPlan[] = [];
+  const updates: BankTxnUpdatePlan[] = [];
   for (const { r, p } of parsed) {
     const bankTxnId = (r.cells.Bank_Txn_ID ?? "").trim();
     const id = codeKey(bankTxnId);
@@ -543,6 +627,17 @@ export function planSheet05Import(fileRows: readonly Sheet05FileRow[], lk: Sheet
       }
       const dup: BankImportDup = existing ? { by: "id", code: String(existing.Bank_Txn_ID) } : { by: "key", code: keyHit! };
       rows.push({ line: r.line, bankTxnId, label: "DUP", dup, diffs, issues: [] });
+      if (existing && diffs.length > 0) {
+        updates.push({
+          line: r.line,
+          code: String(existing.Bank_Txn_ID),
+          osDate: String(existing["Transaction Date"]),
+          fileDate: p.date,
+          diffs,
+          patch: patchOf(diffs, p, r.cells, existing),
+          issues: p.issues,
+        });
+      }
       continue;
     }
     const issues = [...p.issues];
@@ -583,7 +678,7 @@ export function planSheet05Import(fileRows: readonly Sheet05FileRow[], lk: Sheet
   }
   const counts = { NEW: 0, DUP: 0, ERROR: 0 };
   for (const row of rows) counts[row.label]++;
-  return { rows, creates, counts };
+  return { rows, creates, updates, counts };
 }
 
 /** Số thứ tự của mã BNK-YYYY-NNNN (để đẩy bộ đếm BNK lên, tránh cấp trùng mã đã nhập). Không đúng mẫu → null. */

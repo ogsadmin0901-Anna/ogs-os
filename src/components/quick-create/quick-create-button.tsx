@@ -254,6 +254,8 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
             aria-expanded={mode === "menu" ? menuOpen : undefined}
             aria-controls={mode === "menu" && menuOpen ? menuId : undefined}
             aria-label={tr("taoNhanh")}
+            // OGS-353: nút Chat điện thoại đứng trên nút này; không có nút (người không tạo được gì) → globals.css hạ nút Chat xuống góc.
+            data-quick-create-fab=""
             className={cn(BUTTON_CLASS, onChat && "max-md:hidden")}
           >
             <Plus className="size-6 md:size-4" aria-hidden />
@@ -296,7 +298,7 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
         </div>
       )}
       {flow === "customer" && (
-        <QuickCreateCustomerFlow spaces={menu.customerSpaces} currentSpaceId={ctx.spaceId} studio={menu.customerStudio} onClose={close} />
+        <QuickCreateCustomerFlow spaces={menu.customerSpaces} studio={menu.customerStudio} onClose={close} />
       )}
       {flow === "deal" && <QuickCreateDealFlow spaces={menu.dealSpaces} currentSpaceId={ctx.spaceId} customer={menu.customer} onClose={close} />}
       {flow === "task" &&

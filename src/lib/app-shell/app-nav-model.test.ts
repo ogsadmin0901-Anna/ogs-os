@@ -7,7 +7,10 @@ import {
   appNavTitle,
   bannerFor,
   frameSpacesOf,
+  generalSpaceHref,
+  generalSpaceOf,
   isClientsSpace,
+  isGeneralSpace,
   isWorkItemDetailPath,
   spaceEntryHref,
   spaceIdOfPath,
@@ -23,11 +26,12 @@ const SPACES = [
   { id: "c-2", name: "CRM Nam", type: "CRM" },
 ];
 
-test("sidebar: Việc của tôi, Tất cả việc (OGS-141) rồi 01 → 09 đúng thứ tự", () => {
+test("sidebar: Việc của tôi, Tất cả việc (OGS-141) rồi 01 → 09 đúng thứ tự (OGS-384: General không số, ngay sau 02)", () => {
   assert.deepEqual(
     APP_NAV_ITEMS.map((i) => i.num),
-    [null, null, "01", "02", "03", "04", "05", "06", "07", "08", "09"],
+    [null, null, "01", "02", null, "03", "04", "05", "06", "07", "08", "09"],
   );
+  assert.equal(APP_NAV_ITEMS[4].key, "general");
   assert.equal(APP_NAV_ITEMS[1].key, "all-work");
   assert.equal(APP_NAV_ITEMS[0].href, MY_WORK_HREF);
 });
@@ -146,6 +150,7 @@ test("tên mục hiện cho người dùng chỉ có chữ, không có số 01�
     "Tất cả việc",
     "Khách hàng",
     "Dự án & Công việc",
+    "General",
     "Tổng quan CEO",
     "Vận hành thương mại",
     "Báo cáo & Tài chính",
@@ -238,4 +243,43 @@ test("OGS-381: người không là thành viên space FIN (Admin / CEO) vẫn th
   assert.deepEqual(frameSpacesOf(member, null).map((s) => s.id), member.map((s) => s.id));
   assert.ok(!spacesFor("crm", frame).some((s) => s.id === "fin"));
   assert.ok(!spacesFor("projects", frame).some((s) => s.id === "fin"));
+});
+
+// ---------- OGS-384: mục General ----------
+
+const GEN = { id: "g-1", name: "General", type: "SIMPLE", key: "GEN" };
+
+test("OGS-384: space General = mã GEN (không phân biệt hoa thường) + loại SIMPLE", () => {
+  assert.equal(isGeneralSpace(GEN), true);
+  assert.equal(isGeneralSpace({ ...GEN, key: " gen " }), true);
+  // Chưa chạy SQL OGS-355 (GEN còn loại CRM) → không phải space General.
+  assert.equal(isGeneralSpace({ ...GEN, type: "CRM" }), false);
+  assert.equal(isGeneralSpace({ ...GEN, key: "OGS" }), false);
+  assert.equal(isGeneralSpace(undefined), false);
+});
+
+test("OGS-384: link General mở thẳng space GEN khi người xem là thành viên; Admin không là thành viên → không có", () => {
+  assert.equal(generalSpaceHref([...SPACES, GEN]), "/spaces/g-1");
+  assert.equal(generalSpaceHref([...SPACES, { ...GEN, member: true }]), "/spaces/g-1");
+  assert.equal(generalSpaceHref([...SPACES, { ...GEN, member: false }]), null);
+  assert.equal(generalSpaceHref(SPACES), null);
+  assert.equal(generalSpaceOf([{ ...GEN, type: "CRM" }]), undefined);
+});
+
+test("OGS-384: mục General chỉ hiện khi generalView (mặc định ẩn)", () => {
+  const access = { ceoView: true, financeView: true, commerceView: true, companyHubView: true, projectsView: true, dataHubView: true, hrView: true };
+  assert.ok(!visibleAppNav(access).some((i) => i.key === "general"));
+  const keys = visibleAppNav({ ...access, generalView: true }).map((i) => i.key);
+  assert.equal(keys[keys.indexOf("projects") + 1], "general");
+});
+
+test("OGS-384: trang trong space General sáng mục General, banner ghi General; cài đặt space vẫn thuộc Hệ thống", () => {
+  const spaces = [...SPACES, GEN];
+  assert.equal(activeAppNavKey("/spaces/g-1", "", spaces), "general");
+  assert.equal(activeAppNavKey("/spaces/g-1/board", "", spaces), "general");
+  assert.equal(activeAppNavKey("/spaces/g-1/work-items/w-1", "", spaces), "general");
+  assert.equal(activeAppNavKey("/spaces/g-1/settings", "", spaces), "data-hub");
+  assert.equal(bannerFor("/spaces/g-1/board", "", spaces, "Ogs OS").title, "General");
+  // Trang /spaces (danh sách space) không bị coi là mục General.
+  assert.notEqual(activeAppNavKey("/spaces", "", spaces), "general");
 });

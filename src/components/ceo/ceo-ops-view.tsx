@@ -12,7 +12,7 @@ import { OPS_CARDS, fmtYmd, opsHref, sumAmount, type OpsCard, type OpsQuery, typ
 
 // Tab "Dòng tiền & Công nợ" của CEO Command Center (trước là "Điều hành" — OGS-190, V6.3 CEO · 02): 5 thẻ tiền (TRƯỚC VAT — nhãn ghi rõ)
 // theo kỳ chung (OGS-340) + Trạng thái HĐ, dòng số hợp đồng khớp bộ lọc + ghi chú công nợ, danh sách gốc của thẻ đang mở (dòng Tổng = số
-// trên thẻ). OGS-337: khối Chờ CEO duyệt chuyển thành hộp DÙNG CHUNG mọi tab (ceo-approvals-box.tsx). OGS-340: bỏ khối "Còn phải thu & quá
+// trên thẻ). OGS-337: khối Chờ CEO duyệt chuyển thành hộp dùng chung (OGS-380: đã bỏ hẳn). OGS-340: bỏ khối "Còn phải thu & quá
 // hạn" riêng (Quá hạn gồm VAT nằm ở 6 KPI). OGS-361: nằm ở phần dưới của tab (giữ của OS), chỉ đổi kiểu cho cùng kiểu thẻ mockup. Phần HIỂN
 // THỊ thuần (không db) — trang /ceo nạp dữ liệu, chỉ gọi khi người xem có finance.view.
 

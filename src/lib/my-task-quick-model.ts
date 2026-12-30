@@ -3,7 +3,7 @@ import { recurringStartDue } from "@/lib/recurrence/recurrence-model";
 import { dueInstant } from "@/lib/recurrence/work-calendar-model";
 import { duePatchOf, type DuePatch } from "@/lib/work-item-deadline-model";
 import { workspaceFor, type WorkAreaValue } from "@/lib/tasks/task-area-model";
-import { GENERAL_SPACE_KEY, OS_SPACE_KEY, canonicalSpaceKey, customerIdOfKey, type PlanSpaceKey } from "@/lib/my-work-space-model";
+import { GENERAL_WORKSPACE_KEY, OS_SPACE_KEY, canonicalSpaceKey, customerIdOfKey, type PlanSpaceKey } from "@/lib/my-work-space-model";
 
 // OGS-189 — thao tác nhanh trên màn Việc của tôi: ô tick, tấm ⋯ (sửa nhanh + "Dời sang ngày mai"), form "Việc mới". Luật THUẦN dùng
 // chung server (src/actions/my-task-quick.ts) và client (src/components/my-tasks/my-task-quick-*.tsx). Test: my-task-quick-model.test.ts.
@@ -84,12 +84,12 @@ export interface QuickSpaceOption {
 
 /**
  * Lựa chọn ô Không gian theo thứ tự Nội bộ → Finance → People → General (không có Khách hàng). OGS-355: General chỉ có khi máy chủ đưa vào
- * (cờ CREATE_STUDIO_TASK_OTHERS bật — getTaskCreateSetup).
+ * (cờ CREATE_STUDIO_TASK_OTHERS, mặc định bật từ OGS-384 — getTaskCreateSetup).
  */
 export function quickSpaceOptions(areas: readonly QuickSetupArea[]): QuickSpaceOption[] {
   const order = ["INTERNAL", "FINANCE", "PEOPLE", "GENERAL"] as const;
   const keyOf = (area: (typeof order)[number]): PlanSpaceKey =>
-    area === "FINANCE" ? "finance_legal" : area === "PEOPLE" ? "people" : area === "GENERAL" ? GENERAL_SPACE_KEY : OS_SPACE_KEY;
+    area === "FINANCE" ? "finance_legal" : area === "PEOPLE" ? "people" : area === "GENERAL" ? GENERAL_WORKSPACE_KEY : OS_SPACE_KEY;
   const options: QuickSpaceOption[] = [];
   for (const area of order) {
     const row = areas.find((a) => a.area === area);

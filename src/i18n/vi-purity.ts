@@ -144,6 +144,10 @@ export const VI_EXCEL_KEEP_PHRASES: readonly string[] = [
   "Doc Type",
   "Amount matched",
   "Opening",
+  // OGS-395: Nhập từ Sheet / Xuất Excel (FO) — tên sheet + cột bảng B của sheet 06 giữ nguyên như file FO
+  "05 Bank Transactions",
+  "06 Bank Reconciliation",
+  "Closing",
   // OGS-250: dòng P&L theo Mockup / sheet 08 (Anna chốt 24/12 17:59) — chữ giữ nguyên như sheet
   "không gồm delivery",
   "kỳ đã Paid",

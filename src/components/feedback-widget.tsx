@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { createFeedback, type FeedbackType } from "@/actions/feedback";
 import { Portal } from "@/components/feedback/portal";
 import { CustomSelect } from "@/components/custom-select";
@@ -231,7 +234,7 @@ export function FeedbackFormPanel({ open, onClose, spaceId, title: headingProp, 
 
 /**
  * Khoảng cách mép phải của nút nổi (OGS-96): panel chi tiết ghim bên phải / ngăn sát mép phải đang mở (đánh dấu FAB_AVOID_ATTR) → dời
- * nút sang trái, ra ngoài mép ngăn (menu máy tính chưa có mục Gửi phản hồi nên không ẩn nút). Theo dõi ngăn mở / đóng / kéo đổi rộng.
+ * nút sang trái, ra ngoài mép ngăn (không ẩn nút). Theo dõi ngăn mở / đóng / kéo đổi rộng.
  */
 function useFabRight(): number {
   const [right, setRight] = useState(FAB_EDGE);
@@ -262,9 +265,48 @@ function useFabRight(): number {
   return right;
 }
 
-/** Nút chat góc màn hình — phản hồi luôn vào Discovery của dự án nhận phản hồi (FEEDBACK_PROJECT_ID — OGS-8), loại User Story. */
-export function FeedbackWidget() {
+/**
+ * Nút tròn Chat góc phải dưới (OGS-353 — thay nút mở hộp Gửi phản hồi): là đường dẫn tới /chat, mở trong tab đang dùng.
+ * - Máy tính (≥ 768px): giữ chỗ / cỡ / màu cũ (48px, cách mép 24px), tự dời sang trái khi có ngăn ghim bên phải (OGS-96 — `right`).
+ * - Điện thoại: cùng kiểu, đứng ngay trên nút tròn "+ Tạo nhanh" (OGS-74), cách 12px — chỗ đứng theo --os-chat-fab-offset (globals.css:
+ *   tự hạ xuống góc khi không có nút Tạo nhanh, tự nhích lên khi trang có nút "Thêm tài liệu"). Ở /chat ẩn như nút Tạo nhanh (ô soạn
+ *   tin sát đáy, nút sẽ đè tin mới nhất / nút Gửi).
+ * Đang ở /chat mà bấm (máy tính) → không làm gì (không mất kênh đang mở).
+ */
+function ChatFab({ right }: { right: number }) {
   const tr = useTranslations("components.feedbackWidget");
+  const onChat = /^\/chat(\/|$)/.test(usePathname() ?? "");
+  return (
+    <Link
+      href="/chat"
+      aria-label={tr("chat")}
+      title={tr("chat")}
+      data-chat-fab=""
+      onClick={(e) => {
+        if (onChat) e.preventDefault();
+      }}
+      style={right === FAB_EDGE ? undefined : ({ "--os-chat-fab-right": `${right}px` } as React.CSSProperties)}
+      className={cn(
+        "no-print fixed z-40 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition-all hover:scale-105 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 active:scale-95",
+        // Điện thoại: tâm thẳng hàng nút Tạo nhanh 56px (right-4) → right-5.
+        "right-5 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+var(--os-subbar-h,0px)+var(--os-chat-fab-offset,84px))]",
+        "md:z-50 md:bottom-6 md:right-[var(--os-chat-fab-right,24px)]",
+        onChat && "max-md:hidden",
+      )}
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+      </svg>
+    </Link>
+  );
+}
+
+/**
+ * Nút Chat góc màn hình (OGS-353) + hộp Gửi phản hồi nổi. Hộp không còn mở từ nút góc — chỉ mở từ mục "Thêm" của menu điện thoại
+ * (OPEN_FEEDBACK_EVENT); máy tính gửi góp ý ở menu tài khoản → "Trợ giúp và Gửi góp ý" (/feedback, tab "Gửi góp ý" — OGS-214).
+ * Phản hồi luôn vào Discovery của dự án nhận phản hồi (FEEDBACK_PROJECT_ID — OGS-8), loại User Story.
+ */
+export function FeedbackWidget() {
   const [open, setOpen] = useState(false);
   const right = useFabRight();
 
@@ -276,17 +318,7 @@ export function FeedbackWidget() {
 
   return (
     <>
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-label={tr("guiFeedback")}
-        style={right === FAB_EDGE ? undefined : { right }}
-        // Điện thoại (OGS-74): ẩn — góc phải dưới là nút tạo nhanh; mở góp ý từ mục "Thêm" của thanh đáy (OPEN_FEEDBACK_EVENT).
-        className="no-print fixed bottom-6 right-6 z-50 hidden h-12 w-12 items-center justify-center rounded-full bg-blue-600 md:flex text-white shadow-lg transition-all hover:scale-105 hover:bg-blue-700 active:scale-95"
-      >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-        </svg>
-      </button>
+      <ChatFab right={right} />
       <FeedbackFormPanel open={open} onClose={() => setOpen(false)} cornerRight={right} />
     </>
   );

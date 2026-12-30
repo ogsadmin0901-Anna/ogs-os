@@ -37,6 +37,7 @@ import {
 } from "@/lib/crm/customer-info-model";
 import { planCustomerStatus, setCustomerStatus } from "@/lib/crm/customer-status-db";
 import type { CreateCustomerHooks } from "@/lib/crm/customer-create-hooks";
+import { resolveCustomerCreateSpaceId } from "@/lib/crm/clients-space-server";
 import { canonicalDealStage, stagePhaseError } from "@/lib/crm/deal-model";
 import { parseInput } from "@/lib/validations/goal";
 import { BULK_CLIENT_DELETE_MAX } from "@/lib/crm/client-delete-model";
@@ -295,7 +296,10 @@ const teamName = async (id: string): Promise<string | null> =>
 
 export async function createCustomer(data: {
   name: string; email?: string; phone?: string; company?: string;
-  address?: string; notes?: string; tags?: string; spaceId: string; ownerId?: string;
+  address?: string; notes?: string; tags?: string;
+  /** OGS-383: chỉ nhận space Clients; không gửi → space Clients (API / MCP / agent). Space khác → "Khách hàng chỉ được tạo trong không gian Clients". */
+  spaceId?: string;
+  ownerId?: string;
   leadSourceId?: string;
   /** OGS-57: Ngành, Trạng thái hồ sơ (không gửi → Pitching). Mã khách CUS### do hệ thống cấp. OGS-93: bỏ Mã cũ. */
   industryId?: string; profileStatusId?: string;
@@ -318,8 +322,10 @@ export async function createCustomer(data: {
   primaryContact?: NewCustomerPrimaryContact;
 }, hooks?: CreateCustomerHooks) {
   const session = await requireAuth();
+  // OGS-383: khách chỉ tạo trong space Clients — không gửi space → Clients; space khác (vd Finance) / chưa có space Clients → báo lỗi, không tạo.
+  const target = await resolveCustomerCreateSpaceId(data?.spaceId);
   // Thành viên space (người ngoài: SPACE_FORBIDDEN) + "customer.create" (mặc định Thành viên được tạo).
-  const spaceId = await assertSpaceAccess(session, data?.spaceId, "customer.create");
+  const spaceId = await assertSpaceAccess(session, target, "customer.create");
   const d = parseInput(customerCreateSchema, data);
   const extras = parseInput(customerExtrasSchema, data);
   const infoInput = parseInput(customerInfoSchema, data);

@@ -118,6 +118,32 @@ test("Tổng quan danh mục dùng hàm tài chính của Client 360: Còn phả
     received: 294_000_000,
     outstanding: 336_000_000,
     percent: 47,
+    depositReceived: 0,
+    collectionReceived: 0,
   });
-  assert.deepEqual(clientFinance({ contractValue: 0, received: 0 }), { contractValue: 0, received: 0, outstanding: 0, percent: 0 });
+  assert.deepEqual(clientFinance({ contractValue: 0, received: 0 }), {
+    contractValue: 0,
+    received: 0,
+    outstanding: 0,
+    percent: 0,
+    depositReceived: 0,
+    collectionReceived: 0,
+  });
+});
+
+test("OGS-378 AC5 (Tổng quan danh mục, cách A): Đặt cọc / Thu hộ không vào Đã thu, Còn phải thu, %; hiện riêng 2 dòng — cùng số Client 360", () => {
+  // Đã thu tổng (mọi hóa đơn) 17tr = dịch vụ 10tr + Đặt cọc 5tr + Thu hộ 2tr; Giá trị HĐ 50tr giữ nguyên.
+  assert.deepEqual(clientFinance({ contractValue: 50_000_000, received: 17_000_000, depositReceived: 5_000_000, collectionReceived: 2_000_000 }), {
+    contractValue: 50_000_000,
+    received: 10_000_000,
+    outstanding: 40_000_000,
+    percent: 20,
+    depositReceived: 5_000_000,
+    collectionReceived: 2_000_000,
+  });
+  // AC6: hóa đơn dịch vụ trả bằng cọc cấn trừ (5tr) nằm trong Đã thu dịch vụ, Tiền cọc không trừ phần đã cấn (G5).
+  const f = clientFinance({ contractValue: 20_000_000, received: 10_000_000, depositReceived: 5_000_000 });
+  assert.equal(f.received, 5_000_000);
+  assert.equal(f.depositReceived, 5_000_000);
+  assert.equal(f.outstanding, 15_000_000);
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import "@/components/ceo/ceo-people-tab6.css";
 import { useId, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useFormat } from "@/components/i18n/use-format";
@@ -11,7 +12,8 @@ import { cn } from "@/lib/utils";
 
 // Tab 6 «Nhân sự & Năng lực» của CEO Command Center (OGS-343, dựng theo HTML mockup Tab 6 của Anna, bỏ sidebar / header mockup). Màn CHỈ
 // XEM: không có ô nhập / nút sửa dữ liệu nhân sự, không có số tiền / lương nào. Số do máy chủ nạp theo kỳ của bộ chọn chung (people-server.ts).
-// Tên lớp đúng mockup (.banner, .kpi, .barrow, .track, .pill.orange, .table…) — CSS ở ceo-people-tab6.css, khoá trong khung `.ceo-people`.
+// Tên lớp đúng mockup (.banner, .kpi, .barrow, .track, .pill.orange, .table…) — CSS ở ceo-people-tab6.css (nạp ở đây — OGS-380), khoá
+// trong khung `.ceo-people`.
 // Thứ tự khối (đúng mockup): banner → 4 thẻ số → [Workload theo role | Attendance & OT] → bảng «Capacity theo vai trò» (+ «Nguồn dữ liệu»)
 // → (ceo-people-tab.tsx) khối «Báo cáo OT». Chưa có nguồn → «Chưa có dữ liệu» (Capacity, FTE, Workload, Nghỉ phép — không có số giả).
 

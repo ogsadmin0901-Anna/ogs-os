@@ -193,6 +193,25 @@ test("toast nằm trên nút nổi, cách ≥ 12px (--os-toast-bottom trong glob
   assert.ok(Number(m[1]) - (FAB_EDGE + FAB_SIZE) >= 12);
 });
 
+test("nút Chat điện thoại (OGS-353) đứng trên nút '+ Tạo nhanh' / 'Thêm tài liệu', không chồng; đáy trang chừa chỗ", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+  const px = (re: RegExp) => {
+    const m = css.match(re);
+    assert.ok(m, `thiếu ${re}`);
+    return Number(m[1]);
+  };
+  const quickCreateTop = 16 + 56; // nút "+" cách thanh đáy 16px, cao 56px (quick-create-button.tsx)
+  const offset = px(/:root\s*\{[^}]*--os-chat-fab-offset:\s*(\d+)px/);
+  assert.ok(offset - quickCreateTop >= 12, "nút Chat phải cách nút + ≥ 12px");
+  const hubOffset = px(/:root:has\(\[data-hub-add-fab\]\)\s*\{\s*--os-chat-fab-offset:\s*(\d+)px/);
+  assert.ok(hubOffset - (84 + 48) >= 12, "nút Chat phải cách nút Thêm tài liệu ≥ 12px");
+  const noQuick = px(/:root:not\(:has\(\[data-quick-create-fab\]\)\)\s*\{\s*--os-chat-fab-offset:\s*(\d+)px/);
+  assert.equal(noQuick, 16);
+  const stack = px(/--os-chat-fab-stack:\s*(\d+)px/);
+  assert.ok(stack >= offset + FAB_SIZE - quickCreateTop - 16, "đáy trang chừa đủ chỗ cho nút Chat");
+});
+
 test("isWideContentPath: trang bảng / kanban / lịch bỏ giới hạn 1160px, trang khác giữ (OGS-183)", () => {
   assert.equal(isWideContentPath("/spaces/abc/feedback"), true);
   assert.equal(isWideContentPath("/spaces/abc/board"), true);

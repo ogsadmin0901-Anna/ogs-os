@@ -66,7 +66,8 @@ export async function loadMe(userId: string): Promise<MePayload | null> {
   const locale = normalizeLocale(user.locale);
   const spaces = (await getSpaces().catch(() => []))
     .filter((s) => !isHiddenSpaceType(s.type))
-    .map((s) => ({ id: s.id, name: s.name, type: s.type, key: s.key }));
+    // OGS-384: `member` — mục General chỉ cho thành viên space GEN (Admin hệ thống thấy mọi space qua getSpaces).
+    .map((s) => ({ id: s.id, name: s.name, type: s.type, key: s.key, member: s.members.some((m) => m.userId === user.id) }));
   const [nav, tTabs] = await Promise.all([
     loadShellNav(user.id, spaces, locale),
     getTranslations({ locale, namespace: "components.os.mobileTabBar.tabs" }),
