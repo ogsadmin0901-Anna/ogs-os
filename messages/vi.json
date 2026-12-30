@@ -2845,7 +2845,15 @@
         "khongTimThay": "Không tìm thấy cuộc trò chuyện",
         "batDauTroChuyen": "Bắt đầu trò chuyện",
         "kenhKhongTen": "Nhóm không tên",
-        "chuaDoc": "{count} tin chưa đọc"
+        "chuaDoc": "{count} tin chưa đọc",
+        "xoa": "Xoá",
+        "thaoTac": "Thao tác với {name}",
+        "xoaTieuDe": "Xoá cuộc trò chuyện?",
+        "xoaMoTa": "Chỉ ẩn với bạn, tin nhắn và nhóm vẫn giữ nguyên",
+        "dangXoa": "Đang xoá…",
+        "huy": "Huỷ",
+        "daXoa": "Đã xoá cuộc trò chuyện khỏi danh sách",
+        "xoaLoi": "Không xoá được cuộc trò chuyện"
       },
       "createDmDialog": {
         "tieuDe": "Tin nhắn mới",

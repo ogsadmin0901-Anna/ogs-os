@@ -155,8 +155,21 @@ export async function getChannels() {
     orderBy: { updatedAt: "desc" },
   });
   // Thành viên kênh của dự án Riêng tư mình không xem được (EXC-1788): vẫn thấy kênh, không lộ tên dự án.
-  const readable = await readableProjectIds(session, rows.map((r) => r.projectId));
-  return rows.map((r) => ({ ...r, project: r.project && readable.has(r.project.id) ? r.project : null }));
+  // OGS-393: kèm mốc người xem tự ẩn hội thoại (`hiddenAt`) — danh sách Web + app bỏ hội thoại chưa có tin mới hơn mốc này
+  // (lib/chat/chat-list-model isHiddenByUser).
+  const [readable, hiddenRows] = await Promise.all([
+    readableProjectIds(session, rows.map((r) => r.projectId)),
+    db.channelMember.findMany({
+      where: { userId: session.user.id, hiddenAt: { not: null } },
+      select: { channelId: true, hiddenAt: true },
+    }),
+  ]);
+  const hiddenAt = new Map(hiddenRows.map((h) => [h.channelId, h.hiddenAt]));
+  return rows.map((r) => ({
+    ...r,
+    project: r.project && readable.has(r.project.id) ? r.project : null,
+    hiddenAt: hiddenAt.get(r.id) ?? null,
+  }));
 }
 
 /** Mã space có thật (chữ hoa) — nhận mã việc "<MÃ>-<số>" trong tin thành link (OGS-37). Chỉ mã, không lộ tên space. */
@@ -608,6 +621,26 @@ export async function markAsRead(channelId: string): Promise<number | null> {
     data: { lastRead: readAt },
   });
   return count > 0 ? readAt.getTime() : null;
+}
+
+/**
+ * OGS-393 — ẩn hội thoại khỏi danh sách Chat của CHÍNH người gọi (vuốt trái / chuột phải → Xoá). Ai đọc được hội thoại đều ẩn được
+ * (requireChannelAccess). Không xoá tin, không rời nhóm, người khác không đổi gì. Ẩn = đã đọc tới bây giờ (số chưa đọc không treo).
+ * Kênh công khai / kênh dự án mà người gọi chưa là thành viên → ghi thêm thành viên (như khi mở kênh — getChannel) để giữ được mốc ẩn.
+ * Có tin gốc mới hơn mốc ẩn → hội thoại hiện lại (lib/chat/chat-list-model isHiddenByUser). Trả giờ server đã ghi (ms) để thanh
+ * bên cập nhật số chưa đọc (useNoteChannelRead).
+ */
+export async function hideConversation(channelId: string): Promise<{ hiddenAt: number }> {
+  const session = await requireAuth();
+  const ch = await requireChannelAccess(channelId, session);
+  const at = new Date();
+  await db.channelMember.upsert({
+    where: { channelId_userId: { channelId: ch.id, userId: session.user.id } },
+    update: { hiddenAt: at, lastRead: at },
+    create: { channelId: ch.id, userId: session.user.id, hiddenAt: at, lastRead: at },
+  });
+  revalidatePath("/chat");
+  return { hiddenAt: at.getTime() };
 }
 
 // ========== HEARTBEAT (presence) ==========
