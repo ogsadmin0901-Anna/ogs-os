@@ -5026,8 +5026,10 @@ model Annex {
   sourceTask      WorkItem?     @relation("AnnexSourceTask", fields: [sourceTaskId], references: [id], onDelete: SetNull)
   /// Số phụ lục (duy nhất) — PRJ mới cấp theo báo giá chưa có số (NULL), điền ở nhóm Hợp đồng & Phụ lục.
   number          String?       @unique @db.VarChar(60)
-  /// Không có giá trị mặc định: mọi đường tạo ghi rõ trạng thái (thêm giá trị enum + đổi mặc định trong cùng lần db push không an toàn).
-  status          AnnexStatus
+  /// Mọi đường tạo ghi rõ trạng thái (code không dựa vào mặc định). @default(DRAFT) chỉ để KHỚP DB đang chạy (OGS-177): bỏ mặc định thì
+  /// Prisma sinh `ALTER COLUMN "status" DROP DEFAULT` — bước phát hành coi là không chỉ thêm và dừng (OGS-408: kẹt lượt 199 → 204).
+  /// Đổi mặc định (sang trạng thái mới) cũng sinh ALTER COLUMN → không đổi ở đây.
+  status          AnnexStatus   @default(DRAFT)
   /// Link bản nháp (OGS-368; OGS-177 gọi là file phụ lục bản cuối trình CEO).
   finalFileUrl    String?       @map("final_file_url") @db.VarChar(2000)
   ceoApprovedAt   DateTime?     @map("ceo_approved_at") @db.Timestamptz(3)
