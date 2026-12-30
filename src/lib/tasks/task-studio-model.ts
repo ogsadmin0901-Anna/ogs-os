@@ -17,7 +17,7 @@ import { BULK_ASSIGN_MAX, TASK_BATCH_MSG } from "@/lib/tasks/task-batch-model";
 
 /**
  * Chip "General" (OGS-355 — mockup cũ ghi "Others", Anna đổi tên 29/12): Không gian GENERAL, lưu ở space General (mã GEN). Nằm sau cờ
- * CREATE_STUDIO_TASK_OTHERS (tên cờ giữ nguyên), chỉ hiện khi cờ bật — máy chủ cũng chỉ đưa General vào danh sách khi cờ bật.
+ * CREATE_STUDIO_TASK_OTHERS (tên cờ giữ nguyên, mặc định bật từ OGS-384; =0 để tắt) — máy chủ chỉ đưa General vào danh sách khi cờ bật.
  */
 export const GENERAL_AREA = "GENERAL" as const satisfies WorkAreaValue;
 export type StudioArea = WorkAreaValue;

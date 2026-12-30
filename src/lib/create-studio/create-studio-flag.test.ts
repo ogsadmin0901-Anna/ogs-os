@@ -22,9 +22,13 @@ test("cờ từng form tách riêng", () => {
   assert.equal(isCreateStudioOn("project", env), true);
 });
 
-test("OGS-369: cờ chip Others mặc định tắt, chỉ 1 / true / on / yes là bật", () => {
-  assert.equal(isTaskOthersOn({}), false);
+test("OGS-384: cờ chip General mặc định bật, chỉ 0 / false / off / no là tắt", () => {
+  assert.equal(isTaskOthersOn({}), true);
+  for (const v of ["0", "false", " OFF ", "No"]) assert.equal(isTaskOthersOn({ CREATE_STUDIO_TASK_OTHERS: v }), false, v);
+  for (const v of ["1", "true", " On ", "yes", ""]) assert.equal(isTaskOthersOn({ CREATE_STUDIO_TASK_OTHERS: v }), true, v);
+});
+
+test("OGS-384: cờ chip General tách riêng cờ form Tạo việc", () => {
+  assert.equal(isTaskOthersOn({ CREATE_STUDIO_TASK: "0" }), true);
   assert.equal(isTaskOthersOn({ CREATE_STUDIO_TASK_OTHERS: "0" }), false);
-  assert.equal(isTaskOthersOn({ CREATE_STUDIO_TASK_OTHERS: " On " }), true);
-  assert.equal(isTaskOthersOn({ CREATE_STUDIO_TASK_OTHERS: "1" }), true);
 });

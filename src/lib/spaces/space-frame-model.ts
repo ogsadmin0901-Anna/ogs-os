@@ -17,6 +17,12 @@ export const CLIENTS_SPACE_KEY = "CRM";
  */
 export const FINANCE_SPACE_KEY = "FIN";
 
+/**
+ * Mã space General (OGS-355, loại SIMPLE — mẫu "Đơn giản"): nơi lưu việc chip General của hộp Tạo việc, mục "General" của menu trái mở
+ * space này (OGS-384). Khai 1 chỗ ở đây — task-area-model.ts xuất lại dưới tên GENERAL_SPACE_KEY.
+ */
+export const GENERAL_SPACE_KEY = "GEN";
+
 /** Tab Công việc của Báo cáo & Tài chính — nơi việc FIN được liệt kê, nút Quay lại / link cũ của space FIN về đây. */
 export const FINANCE_TASKS_HREF = "/finance?tab=tasks";
 
