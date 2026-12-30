@@ -5,7 +5,7 @@ import { parseDateOnly } from "@/lib/date-only";
 import type { ExportColumn, ExportValue } from "@/lib/finance/finance-export-model";
 
 // OGS-249 — bảng Hóa đơn theo ĐÚNG 27 cột sheet "03 Revenue & Invoice" (file 03. OGS_FIN_Operations_Master, tiêu đề hàng 4).
-// MỘT chỗ dùng chung cho: bảng (finance-tabs.tsx InvoicesTab), file Xuất Excel "Bảng đang xem" (finance-export.ts) và Nhập Excel có
+// MỘT chỗ dùng chung cho: drawer chi tiết hóa đơn (invoice-drawer.tsx — OGS-402; bảng chỉ còn 12 cột V4), file Xuất Excel "Bảng đang xem" (finance-export.ts) và Nhập Excel có
 // đối chiếu (actions/finance-invoice-import.ts) → 3 nơi ra cùng số. THUẦN (không DB, không giờ hệ thống). Test: invoice-sheet03-model.test.ts.
 //  - Tên cột giữ nguyên tiếng Anh như sheet (Anna chốt 24/12) — không dịch theo ngôn ngữ giao diện; giá trị chữ (Payment Status,
 //    Revenue Type, Hình thức thu, Bank match, Nguồn dữ liệu) cũng theo chữ của sheet.

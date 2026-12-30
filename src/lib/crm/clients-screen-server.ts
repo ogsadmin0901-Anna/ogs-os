@@ -32,12 +32,17 @@ import { uniqueProjectOwners } from "@/lib/crm/clients-list-model";
 
 /** Vai + quyền của người xem trên màn Khách hàng (đọc lại mỗi lượt — đổi vai có hiệu lực ngay). */
 export async function loadClientsViewer(session: AuthSession): Promise<ClientsViewer> {
-  const grants = await getUserGrants(session.user.id);
+  const [grants, user] = await Promise.all([
+    getUserGrants(session.user.id),
+    // OGS-398: key role được gán — khối Tài chính khách hàng xét vai thật CEO / Tài chính (canSeeClientFinance), không xét quyền / Admin.
+    db.user.findUnique({ where: { id: session.user.id }, select: { roleAssignments: { select: { role: { select: { key: true } } } } } }),
+  ]);
   return clientsViewerOf({
     scope: session.user.workScope,
     isBot: session.user.role === "SYSTEM",
     canSeeMoney: hasPermission(grants, MONEY_COLLECTED_PERMISSION),
     v63Role: grants.v63Roles ?? [],
+    roleKeys: user?.roleAssignments.map((a) => a.role.key) ?? [],
   });
 }
 
