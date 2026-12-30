@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useCallback, useEffect, useId, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { Fragment, useCallback, useEffect, useId, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
@@ -25,8 +24,8 @@ import type { GrowthSource } from "@/lib/crm/growth-source-model";
 import { cn } from "@/lib/utils";
 
 // OGS-356 — khung Client Studio V3 (mockup 2/4 + CSS 3/4, màu theo token OS): phần đầu màn (CLIENT MANAGEMENT · Khách hàng Studio · dòng phụ ·
-// nút chính theo tab), ô "PHẠM VI KHÁCH HÀNG" dùng chung cho 4 tab (?customer=), thanh 4 tab ngang và thanh dưới cố định trên điện thoại
-// (≤ 600px). Header OS giữ nguyên (không có ô DEMO / chọn vai mô phỏng của mockup).
+// nút chính theo tab), ô "PHẠM VI KHÁCH HÀNG" dùng chung cho 4 tab (?customer=), thanh 4 tab ngang (mọi cỡ màn — OGS-379 bỏ thanh dưới
+// cố định trên điện thoại vì trùng). Header OS giữ nguyên (không có ô DEMO / chọn vai mô phỏng của mockup).
 //  - Đổi tab: giữ ?customer=, thân tab dựng lại (ô tìm trống), cuộn lên đầu trang.
 //  - Bỏ lọc: về "Tất cả khách hàng" + thân tab dựng lại (xoá ô tìm / bộ lọc đang gõ).
 //  - Nút chính: Tạo khách (link màn W24) · Đầu mối / Thêm link (nhờ thân tab mở hộp qua CLIENTS_MAIN_ACTION_EVENT) · Tạo việc (form W04).
@@ -277,83 +276,41 @@ export interface ClientsStudioTab {
   href: string;
 }
 
-const noopSubscribe = () => () => {};
-
-/** true khi đã chạy ở trình duyệt (có document.body để portal). */
-function useIsClient(): boolean {
-  return useSyncExternalStore(noopSubscribe, () => true, () => false);
-}
-
 /**
- * Thanh tab ngang (mọi cỡ màn) + thanh dưới cố định cùng 4 nút (≤ 600px).
- * Thanh dưới portal ra document.body: khung nội dung có hiệu ứng animate-fade-in (transform) làm `position: fixed` bám theo khối cha
- * thay vì màn hình → thanh trôi theo trang (UI/UX OGS-356). Đáy trang chừa chỗ qua --os-subbar-h (globals.css).
+ * Thanh 4 tab ngang — thanh tab DUY NHẤT của Client Studio, mọi cỡ màn.
+ * OGS-379 (Anna chốt 29/12): bỏ thanh 4 tab dính đáy trên điện thoại vì trùng thanh này; đáy màn chỉ còn menu chính của app.
  */
 export function ClientsStudioTabs({ tabs, active }: { tabs: readonly ClientsStudioTab[]; active: ClientsTab }) {
   const t = useTranslations("components.clients.studio");
-  const isClient = useIsClient();
   const label = (key: ClientsTab) => t(`tab.${key}`);
   return (
-    <>
-      <nav
-        aria-label={t("cacTab")}
-        data-clients-tabs
-        className="mb-[19px] flex gap-[5px] rounded-[13px] border border-os-line bg-os-surface p-[5px] shadow-[0_4px_20px_#132b1510] max-[600px]:mb-[13px] max-[600px]:gap-px max-[600px]:rounded-[9px] max-[600px]:p-[3px]"
-      >
-        {tabs.map((tab) => {
-          const on = tab.key === active;
-          return (
-            <Link
-              key={tab.key}
-              href={tab.href}
-              scroll={false}
-              onClick={scrollToTop}
-              aria-current={on ? "page" : undefined}
-              className={cn(
-                "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[9px] px-2 py-[11px] text-center text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50 max-[600px]:px-1 max-[600px]:py-[9px] max-[600px]:text-[12px]",
-                on ? "bg-os-accent-soft font-extrabold text-os-accent" : "font-medium text-os-muted hover:text-os-ink",
-              )}
-            >
-              <span aria-hidden className="w-5 max-[900px]:hidden">
-                {CLIENTS_TAB_ICON[tab.key]}
-              </span>
-              {label(tab.key)}
-            </Link>
-          );
-        })}
-      </nav>
-      {isClient &&
-        createPortal(
-          <nav
-            aria-label={t("cacTabDuoi")}
-            data-clients-bottom-bar
-            className="no-print fixed inset-x-0 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom))] z-[6] hidden border-t border-os-line bg-os-surface px-1.5 pt-[5px] pb-[7px] shadow-[0_-3px_15px_#11111108] max-[600px]:flex"
+    <nav
+      aria-label={t("cacTab")}
+      data-clients-tabs
+      className="mb-[19px] flex gap-[5px] rounded-[13px] border border-os-line bg-os-surface p-[5px] shadow-[0_4px_20px_#132b1510] max-[600px]:mb-[13px] max-[600px]:gap-px max-[600px]:rounded-[9px] max-[600px]:p-[3px]"
+    >
+      {tabs.map((tab) => {
+        const on = tab.key === active;
+        return (
+          <Link
+            key={tab.key}
+            href={tab.href}
+            scroll={false}
+            onClick={scrollToTop}
+            aria-current={on ? "page" : undefined}
+            className={cn(
+              "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[9px] px-2 py-[11px] text-center text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50 max-[600px]:px-1 max-[600px]:py-[9px] max-[600px]:text-[12px]",
+              on ? "bg-os-accent-soft font-extrabold text-os-accent" : "font-medium text-os-muted hover:text-os-ink",
+            )}
           >
-            {tabs.map((tab) => {
-              const on = tab.key === active;
-              return (
-                <Link
-                  key={tab.key}
-                  href={tab.href}
-                  scroll={false}
-                  onClick={scrollToTop}
-                  aria-current={on ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-11 flex-1 flex-col items-center justify-center rounded-lg py-[5px] text-[11px] font-[650]",
-                    on ? "bg-os-accent-soft text-os-accent" : "text-os-muted",
-                  )}
-                >
-                  <span aria-hidden className="block text-[19px] leading-[1.2]">
-                    {CLIENTS_TAB_ICON[tab.key]}
-                  </span>
-                  {label(tab.key)}
-                </Link>
-              );
-            })}
-          </nav>,
-          document.body,
-        )}
-    </>
+            <span aria-hidden className="w-5 max-[900px]:hidden">
+              {CLIENTS_TAB_ICON[tab.key]}
+            </span>
+            {label(tab.key)}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
