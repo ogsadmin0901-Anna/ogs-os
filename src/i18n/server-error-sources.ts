@@ -6,6 +6,10 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-360 — tab Công việc của Client Studio V3 (lib/crm/clients-work-model.ts CLIENT_WORK_MSG).
+  clientWorkKhongCoQuyen: "Bạn không có quyền xem tab Công việc",
+  clientWorkChiXem: "Bạn chỉ có quyền xem việc ở tab này, không đổi trạng thái được",
+  clientWorkNgoaiPhamVi: "Không tìm thấy việc hoặc khách trong phạm vi của bạn",
   // OGS-357 — Kanban tab Danh sách: đổi trạng thái khách chỉ CEO / Quản lý kinh doanh (lib/crm/clients-list-model.ts CLIENT_LIST_MSG).
   clientListChiCeoQuanLyDoiTrangThai: "Chỉ CEO và Quản lý kinh doanh đổi được trạng thái khách",
   // OGS-371 — Cuộc họp (lib/meetings/meeting-model.ts MEETING_MSG, lib/validations/meeting.ts MEETING_INPUT_MSG, actions/meetings.ts).
@@ -569,7 +573,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // OGS-247 — tab Thông tin & Đầu mối, màn Áp mẫu việc (clients-info-model.ts, clients-screen-model.ts).
   chiCeoVaQuanLySuaThongTinKhach: "Chỉ CEO và Quản lý kinh doanh sửa được thông tin khách",
   canNhapHoTenDauMoi: "Cần nhập Họ tên.",
-  chiCeoVaQuanLyApMauViec: "Chỉ CEO và Quản lý kinh doanh áp được mẫu việc",
+  taiChinhKhongApMauViec: "Tài chính chỉ xem, không áp được mẫu việc",
   mauNayDaApChoDuAn: "Mẫu này đã áp cho dự án này, không tạo trùng.",
   mauViecKhongThuocNguon: "Mẫu việc không thuộc nguồn tăng trưởng này",
   kenhKhongTonTai: "Kênh không tồn tại",

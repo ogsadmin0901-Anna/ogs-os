@@ -14654,6 +14654,94 @@
         "khongTimThay": "Client not found (it may have been deleted)",
         "thaoTacNhan": "Brand actions"
       },
+      "work": {
+        "aria": "Client work",
+        "kyAria": "Period",
+        "cardsAria": "Work counters — click to filter",
+        "card": {
+          "total": "All tasks",
+          "todo": "To do",
+          "waiting": "Waiting",
+          "done": "Done"
+        },
+        "bamDeLoc": "Click to filter",
+        "phanTramXong": "{percent}% complete",
+        "tieuDe": "Client work",
+        "moTa": "Work catalog and Commerce operations are views of the same tasks.",
+        "cheDoXem": "View mode",
+        "mode": {
+          "list": "List",
+          "kanban": "Kanban",
+          "calendar": "Calendar"
+        },
+        "chipsAria": "Services",
+        "chip": {
+          "all": "All",
+          "other": "Other"
+        },
+        "soViec": "· {n}",
+        "timViec": "Task name, task code, PIC...",
+        "timViecAria": "Search tasks by name, code, PIC",
+        "trangThaiAria": "Filter by status",
+        "trangThai": {
+          "all": "All statuses",
+          "TODO": "To do",
+          "IN_PROGRESS": "In progress",
+          "waiting": "Waiting",
+          "IN_REVIEW": "In review",
+          "DONE": "Done"
+        },
+        "nhomAria": "Group by",
+        "nhom": {
+          "pic": "PIC",
+          "brand": "Brand",
+          "none": "No grouping"
+        },
+        "taoViec": "＋ New task",
+        "apMau": "Apply template",
+        "daTaoViec": "Created task {code}",
+        "nhomXong": "{done}/{total} done",
+        "thuNhom": "Collapse / expand group {name}",
+        "chuaGiao": "Unassigned",
+        "chuaCoNhan": "No brand",
+        "tatCaViec": "All tasks",
+        "chuaCoNgay": "{n} undated tasks · not counted, not shown in List / Kanban / Calendar",
+        "bangAria": "Task list",
+        "col": {
+          "tick": "✓",
+          "ten": "Task",
+          "brand": "Brand",
+          "status": "Status",
+          "uuTien": "Priority",
+          "deadline": "Deadline",
+          "ma": "Task code"
+        },
+        "moChiTiet": "Open details: {title}",
+        "viecCon": "Subtask of {title}",
+        "nguonTao": {
+          "person": "Created by {name}",
+          "chatgpt": "Created by ChatGPT",
+          "claude": "Created by Claude",
+          "agent": "Created by Agent"
+        },
+        "lichTieuDe": "{month} / {year}",
+        "lichGoiY": "Click a task to see details",
+        "lichAria": "Task calendar",
+        "thu": {
+          "1": "Mon",
+          "2": "Tue",
+          "3": "Wed",
+          "4": "Thu",
+          "5": "Fri",
+          "6": "Sat",
+          "7": "Sun"
+        },
+        "trong": "No tasks match the filters. Try clearing filters instead of creating duplicates.",
+        "xoaLoc": "Clear filters",
+        "dangHienDau": "Showing the first {n, number} tasks",
+        "khongTaiDuoc": "Couldn't load this client's tasks",
+        "chiXem": "You can only view tasks in this tab — no creating tasks or changing status."
+      },
       "c360": {
         "phanDau": "Client key information",
         "eyebrow": "CLIENT 360",
@@ -18022,7 +18110,7 @@
     "logoPhaiLaAnhDaTaiLen": "The logo must be an image uploaded for this client",
     "chiCeoVaQuanLySuaThongTinKhach": "Only the CEO and commercial managers can edit client details",
     "canNhapHoTenDauMoi": "Full name is required.",
-    "chiCeoVaQuanLyApMauViec": "Only the CEO and commercial managers can apply task templates",
+    "taiChinhKhongApMauViec": "Finance is view-only and cannot apply task templates",
     "mauNayDaApChoDuAn": "This template is already applied to this project — no duplicates created.",
     "mauViecKhongThuocNguon": "This task template doesn't belong to this growth source",
     "giaoDichDangCoDongDoiSoat": "This transaction has reconciliation matches — delete the matches first",
@@ -18095,6 +18183,9 @@
     "myWorkOrderSapXepSai": "Invalid sort option",
     "myWorkOrderDanhSachSai": "Invalid task list",
     "openAssigneeChuaOSpace": "{name} is not in this space yet — add them to the space first",
+    "clientWorkKhongCoQuyen": "You don't have access to the Work tab",
+    "clientWorkChiXem": "You can only view tasks in this tab, not change their status",
+    "clientWorkNgoaiPhamVi": "Task or client not found in your scope",
     "clientListChiCeoQuanLyDoiTrangThai": "Only the CEO and commercial managers can change a client's status",
     "meetingKhongTonTai": "The meeting doesn't exist or you can't view it",
     "meetingChiChuTri": "Only the organizer can edit, cancel or complete the meeting",

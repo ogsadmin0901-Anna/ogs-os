@@ -14654,6 +14654,94 @@
         "khongTimThay": "Không tìm thấy khách (có thể đã bị xoá)",
         "thaoTacNhan": "Thao tác với nhãn"
       },
+      "work": {
+        "aria": "Công việc của khách hàng",
+        "kyAria": "Kỳ đang xem",
+        "cardsAria": "Bộ đếm việc — bấm để lọc",
+        "card": {
+          "total": "Tổng việc",
+          "todo": "Cần làm",
+          "waiting": "Đang chờ",
+          "done": "Xong"
+        },
+        "bamDeLoc": "Bấm để lọc",
+        "phanTramXong": "{percent}% hoàn thành",
+        "tieuDe": "Công việc khách hàng",
+        "moTa": "Danh mục việc và Vận hành thương mại là view của cùng task.",
+        "cheDoXem": "Chế độ xem",
+        "mode": {
+          "list": "List",
+          "kanban": "Kanban",
+          "calendar": "Lịch"
+        },
+        "chipsAria": "Dịch vụ",
+        "chip": {
+          "all": "Tất cả",
+          "other": "Khác"
+        },
+        "soViec": "· {n}",
+        "timViec": "Tên việc, mã task, PIC...",
+        "timViecAria": "Tìm việc theo tên, mã task, PIC",
+        "trangThaiAria": "Lọc theo trạng thái",
+        "trangThai": {
+          "all": "Mọi trạng thái",
+          "TODO": "Cần làm",
+          "IN_PROGRESS": "Đang làm",
+          "waiting": "Đang chờ",
+          "IN_REVIEW": "Chờ duyệt",
+          "DONE": "Xong"
+        },
+        "nhomAria": "Nhóm theo",
+        "nhom": {
+          "pic": "PIC",
+          "brand": "Brand",
+          "none": "Không nhóm"
+        },
+        "taoViec": "＋ Tạo việc",
+        "apMau": "Áp mẫu",
+        "daTaoViec": "Đã tạo việc {code}",
+        "nhomXong": "{done}/{total} xong",
+        "thuNhom": "Thu / mở nhóm {name}",
+        "chuaGiao": "Chưa giao",
+        "chuaCoNhan": "Chưa có nhãn",
+        "tatCaViec": "Tất cả việc",
+        "chuaCoNgay": "{n} việc chưa có ngày · không tính vào số, không hiện ở List / Kanban / Lịch",
+        "bangAria": "Danh sách việc",
+        "col": {
+          "tick": "✓",
+          "ten": "Tên việc",
+          "brand": "Brand",
+          "status": "Status",
+          "uuTien": "Ưu tiên",
+          "deadline": "Deadline",
+          "ma": "Mã task"
+        },
+        "moChiTiet": "Mở chi tiết: {title}",
+        "viecCon": "Việc con của {title}",
+        "nguonTao": {
+          "person": "{name} tạo",
+          "chatgpt": "ChatGPT tạo",
+          "claude": "Claude tạo",
+          "agent": "Agent tạo"
+        },
+        "lichTieuDe": "Tháng {month} / {year}",
+        "lichGoiY": "Bấm task để xem chi tiết",
+        "lichAria": "Lịch việc",
+        "thu": {
+          "1": "T2",
+          "2": "T3",
+          "3": "T4",
+          "4": "T5",
+          "5": "T6",
+          "6": "T7",
+          "7": "CN"
+        },
+        "trong": "Chưa có việc trong bộ lọc. Thử xóa lọc thay vì tạo trùng.",
+        "xoaLoc": "Xóa lọc",
+        "dangHienDau": "Đang hiện {n, number} việc đầu",
+        "khongTaiDuoc": "Không tải được việc của khách",
+        "chiXem": "Bạn chỉ có quyền xem việc ở tab này — không tạo việc, không đổi trạng thái."
+      },
       "c360": {
         "phanDau": "Thông tin chính của khách",
         "eyebrow": "CLIENT 360",
@@ -18022,7 +18110,7 @@
     "logoPhaiLaAnhDaTaiLen": "Logo phải là ảnh đã tải lên cho khách này",
     "chiCeoVaQuanLySuaThongTinKhach": "Chỉ CEO và Quản lý kinh doanh sửa được thông tin khách",
     "canNhapHoTenDauMoi": "Cần nhập Họ tên.",
-    "chiCeoVaQuanLyApMauViec": "Chỉ CEO và Quản lý kinh doanh áp được mẫu việc",
+    "taiChinhKhongApMauViec": "Tài chính chỉ xem, không áp được mẫu việc",
     "mauNayDaApChoDuAn": "Mẫu này đã áp cho dự án này, không tạo trùng.",
     "mauViecKhongThuocNguon": "Mẫu việc không thuộc nguồn tăng trưởng này",
     "giaoDichDangCoDongDoiSoat": "Giao dịch đang có dòng đối soát, xóa dòng khớp trước",
@@ -18095,6 +18183,9 @@
     "myWorkOrderSapXepSai": "Cách sắp xếp không hợp lệ",
     "myWorkOrderDanhSachSai": "Danh sách việc không hợp lệ",
     "openAssigneeChuaOSpace": "{name} chưa ở space này — thêm vào space trước",
+    "clientWorkKhongCoQuyen": "Bạn không có quyền xem tab Công việc",
+    "clientWorkChiXem": "Bạn chỉ có quyền xem việc ở tab này, không đổi trạng thái được",
+    "clientWorkNgoaiPhamVi": "Không tìm thấy việc hoặc khách trong phạm vi của bạn",
     "clientListChiCeoQuanLyDoiTrangThai": "Chỉ CEO và Quản lý kinh doanh đổi được trạng thái khách",
     "meetingKhongTonTai": "Cuộc họp không tồn tại hoặc bạn không có quyền xem",
     "meetingChiChuTri": "Chỉ người chủ trì được sửa, hủy hoặc đánh dấu hoàn thành cuộc họp",
