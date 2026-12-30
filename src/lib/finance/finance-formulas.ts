@@ -132,6 +132,19 @@ export function ogsLegsExceedGross(legs: readonly Pick<LegFact, "route" | "amoun
   return legs.reduce((sum, l) => (legReachesOgs(l.route) ? sum + l.amount : sum), 0) > gross;
 }
 
+/**
+ * OGS-405: đợt thu tự tạo khi xác nhận khớp INV (bank-match-sync.ts legForBankMatch) — thêm chặng `next` vào các chặng sẵn có của hóa đơn
+ * thì tổng chặng về OGS có vượt tiền gồm VAT không. Vượt → CHẶN (khác form chặng thu chỉ cảnh báo): tránh trừ AR 2 lần khi hóa đơn đã có
+ * chặng nhập tay cho cùng khoản tiền.
+ */
+export function matchLegExceedsGross(
+  legs: readonly Pick<LegFact, "route" | "amount">[],
+  next: Pick<LegFact, "route" | "amount">,
+  gross: number,
+): boolean {
+  return ogsLegsExceedGross([...legs, next], gross);
+}
+
 export interface ContractInput {
   valueExVat: number;
   vatRate: number;

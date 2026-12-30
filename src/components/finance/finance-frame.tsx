@@ -132,7 +132,7 @@ export function FinanceFrame({
   const statusFieldLabel = fields.status === "line" ? t("lineStatus") : t("trangThai");
   const dirty =
     !!(filters.client || filters.brand || filters.status || bankMatch || bankFilters?.account || arapFilters?.vendor) ||
-    (!!arapFilters && arapFilters.asOf !== arapFilters.today) ||
+    (!!arapFilters && (arapFilters.asOf !== arapFilters.today || !!search.get("q")?.trim())) ||
     (fields.dates && (filters.from !== defaults.from || filters.to !== defaults.to)) ||
     (!!bankFilters && bankFilters.period !== monthOfYmd(defaults.from));
   // OGS-402: tab Doanh thu & Hóa đơn > Hóa đơn lọc kỳ theo ngày ghi nhận doanh thu (thiếu thì ngày hóa đơn).

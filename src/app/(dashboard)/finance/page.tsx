@@ -139,6 +139,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
     label: tTab(x.key),
     href: financeHref({ tab: x.key, sub: null }, filters, defaults),
   }));
+  // OGS-405: Ngày báo cáo của tab Phải thu & Phải trả (giữ khi đổi sub-tab AR | AP). Khai báo TRƯỚC subtabs: map chạy ngay khi render.
+  const arapTab = loc.tab === "arap";
+  const today = vnYmd(now);
+  const asOf = parseAsOf(params.asof, today);
   // OGS-404: sub-tab Đối soát ẩn với người thiếu finance.recon.view.
   const subtabs = subtabsOf(loc.tab)
     .filter((sub) => canRecon || !FINANCE_RECON_SUBTABS.includes(sub))
@@ -151,10 +155,6 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   const bankTab = loc.tab === "bank";
   const bankAccount = bankTab ? parseBankAccount(params.account) : null;
   const bankPeriod = bankPeriodOf(filters.from);
-  // OGS-405: Ngày báo cáo của tab Phải thu & Phải trả (giữ khi đổi sub-tab AR | AP).
-  const arapTab = loc.tab === "arap";
-  const today = vnYmd(now);
-  const asOf = parseAsOf(params.asof, today);
 
   let body: ReactNode;
   let options: Awaited<ReturnType<typeof loadScopeOptions>> | null = null;

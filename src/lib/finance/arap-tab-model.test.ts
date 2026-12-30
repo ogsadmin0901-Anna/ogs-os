@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildAging, invoiceFacts, type AgingInput, type ArApDetail } from "./finance-formulas";
+import { buildAging, invoiceFacts, matchLegExceedsGross, type AgingInput, type ArApDetail } from "./finance-formulas";
 import { outstandingOf } from "./expense-tab-model";
 import {
   ARAP_ALERTS,
@@ -224,4 +224,48 @@ test("AC2: xác nhận khớp hóa đơn ở Đối soát / Nhập từ Sheet t�
   const sync = read("src/lib/finance/bank-match-sync.ts");
   assert.match(sync, /if \(!bank \|\| bank\.direction !== "IN" \|\| match\.amount <= 0\) return;/, "chỉ giao dịch chiều Vào");
   assert.match(sync, /data: \{ legacyRef: legLegacyRef\(leg\.id\) \}/, "dòng khớp đi theo chặng thu vừa tạo");
+});
+
+test("Review: đợt thu tự tạo khi khớp INV — chặn tổng chặng về OGS vượt tiền gồm VAT (tránh trừ AR 2 lần)", () => {
+  const gross = 110 * M;
+  // Hóa đơn đã có chặng nhập tay 110tr → khớp thêm 110tr = vượt.
+  assert.equal(matchLegExceedsGross([{ route: "CLIENT_OGS", amount: 110 * M }], { route: "CLIENT_OGS", amount: 110 * M }, gross), true);
+  // Thu 2 đợt 60tr + 50tr = đủ, không vượt.
+  assert.equal(matchLegExceedsGross([{ route: "CLIENT_OGS", amount: 60 * M }], { route: "CLIENT_OGS", amount: 50 * M }, gross), false);
+  // 2 dòng khớp cộng lại vượt (60 + 60 > 110).
+  assert.equal(matchLegExceedsGross([{ route: "PARTNER_OGS", amount: 60 * M }], { route: "PARTNER_OGS", amount: 60 * M }, gross), true);
+  // Chặng Client → Đối tác không về OGS → không tính.
+  assert.equal(matchLegExceedsGross([{ route: "CLIENT_PARTNER", amount: 110 * M }], { route: "PARTNER_OGS", amount: 110 * M }, gross), false);
+});
+
+test("Review: legForBankMatch qua assertLegBank (khoá BNK, tổng chặng ≤ số tiền BNK) + chặn vượt gồm VAT TRƯỚC khi tạo chặng", () => {
+  const sync = read("src/lib/finance/bank-match-sync.ts");
+  const fn = sync.slice(sync.indexOf("export async function legForBankMatch"), sync.indexOf("export async function unlinkLegacy"));
+  const create = fn.indexOf("tx.finInvoiceLeg.create(");
+  const guard = fn.indexOf("await assertLegBank(tx, match.bankTransactionId, match.amount);");
+  const gross = fn.indexOf("throw new ActionError(FIN_MSG.matchLegOverGross");
+  assert.ok(create > 0 && guard > 0 && gross > 0, "đủ 2 lớp chặn");
+  assert.ok(guard < create && gross < create, "chặn trước khi tạo chặng");
+  assert.ok(fn.indexOf('bank.direction !== "IN"') < guard, "giao dịch chiều Ra vẫn bỏ qua như cũ");
+  assert.match(fn, /FROM "fin_invoice" WHERE "id" = \$\{match\.invoiceId\} FOR UPDATE/, "khoá hóa đơn");
+});
+
+test("Review: phân loại AR thương mại so thẳng loại Dịch vụ, không theo countsAsRevenue", () => {
+  const queries = read("src/lib/finance/finance-queries.ts");
+  assert.match(queries, /arKind: i\.revenueType === "REVENUE" \? "TRADE" : "OTHER",/);
+});
+
+test("Review: page.tsx khai báo arapTab / today / asOf TRƯỚC subtabs (tránh ReferenceError làm sập /finance)", () => {
+  const page = read("src/app/(dashboard)/finance/page.tsx");
+  const sub = page.indexOf("const subtabs = subtabsOf(loc.tab)");
+  for (const decl of ["const arapTab = ", "const today = vnYmd(now);", "const asOf = parseAsOf("]) {
+    const at = page.indexOf(decl);
+    assert.ok(at > 0 && at < sub, `${decl} phải đứng trước subtabs`);
+  }
+});
+
+test("Review: ô tìm Tab 6 theo ?q= khi Xoá bộ lọc (không giữ chữ cũ)", () => {
+  const tab = read("src/components/finance/arap-v4-tabs.tsx");
+  assert.match(tab, /const urlQ = useSearchParams\(\)\.get\("q"\) \?\? "";/);
+  assert.match(tab, /if \(cleanArApQuery\(q\) !== cleanArApQuery\(urlQ\)\) setQ\(cleanArApQuery\(urlQ\)\);/);
 });

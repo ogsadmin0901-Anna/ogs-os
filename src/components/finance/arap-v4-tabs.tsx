@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
 import { OS_ACTION_CLASS, StatusChip, type StatusTone } from "@/components/os/os-ui";
@@ -35,6 +36,7 @@ import {
   ARAP_TABLE_COLUMNS,
   alertsOf,
   arapKpis,
+  cleanArApQuery,
   daysOverdueCell,
   filterArApRows,
   type ArApAlert,
@@ -88,6 +90,13 @@ export function ArApTab({
   const t = useTranslations("components.finance.arapV4");
   const f = useFinFmt();
   const [q, setQ] = useState(filter.q);
+  // ?q= đổi từ ngoài ô tìm (Xoá bộ lọc, Quay lại) → ô tìm theo URL. Gõ phím cũng ghi ?q= (đã cắt khoảng trắng) nên chỉ đặt lại khi khác chữ đang gõ.
+  const urlQ = useSearchParams().get("q") ?? "";
+  const [syncedQ, setSyncedQ] = useState(urlQ);
+  if (urlQ !== syncedQ) {
+    setSyncedQ(urlQ);
+    if (cleanArApQuery(q) !== cleanArApQuery(urlQ)) setQ(cleanArApQuery(urlQ));
+  }
   const [open, setOpen] = useState<AgingRow | null>(null);
   const onSearch = useCallback((value: string) => {
     setQ(value);

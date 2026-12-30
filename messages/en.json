@@ -19138,6 +19138,7 @@
     "finPayBnkDaGan": "This bank transaction is already linked to another payment",
     "finBnkConDotChi": "This transaction is linked to a payment — delete the payment first",
     "finMatchTheoDotChi": "This match line follows a payment — only the note can be edited; change the amount on the expense's payment",
-    "finPayLyDoQuaDai": "Reason is too long"
+    "finPayLyDoQuaDai": "Reason is too long",
+    "finMatchDotThuVuotGomVat": "Invoice {code}: adding this receipt would push the total OGS legs above the VAT-inclusive amount — check the matched amount, or link the existing receipt leg to the transaction on the invoice page"
   }
 }

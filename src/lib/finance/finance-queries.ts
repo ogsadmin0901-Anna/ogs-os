@@ -37,7 +37,7 @@ import { canApproveFinExpense } from "@/lib/finance/finance-access";
 import { lastPaidDateOf } from "@/lib/finance/expense-payments";
 import { expenseStatusCode, outstandingOf, type ExpenseDrawerData } from "@/lib/finance/expense-tab-model";
 import { allocationLines, buildDrawerHistory, type DrawerAllocation, type InvoiceDrawerData } from "@/lib/finance/revenue-tab-model";
-import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, countsAsRevenue, legReachesOgs, type RevenueType } from "@/lib/finance/finance-catalog";
+import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, legReachesOgs, type RevenueType } from "@/lib/finance/finance-catalog";
 import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
 import { recentMonths } from "@/lib/finance/period-lock";
 import {
@@ -797,7 +797,8 @@ export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise
       content: [i.contract?.title ?? project?.name, i.installment, i.servicePeriod].filter(Boolean).join(" · ") || null,
       // PIC: người phụ trách Hợp đồng → PIC của Brand (dự án của hóa đơn / của hợp đồng) → "—".
       pic: nameOf(i.contract?.owner) ?? nameOf(project?.brand?.pic),
-      arKind: countsAsRevenue(i.revenueType) ? "TRADE" : "OTHER",
+      // Spec mục 6: thương mại = hóa đơn loại Dịch vụ — so thẳng loại, không đi theo countsAsRevenue (luật doanh thu có thể đổi riêng).
+      arKind: i.revenueType === "REVENUE" ? "TRADE" : "OTHER",
       revenueType: i.revenueType,
       gross: facts.gross,
       allocated: facts.received,

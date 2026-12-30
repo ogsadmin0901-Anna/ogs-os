@@ -2,7 +2,8 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { ActionError } from "@/lib/action-error";
 import { nextFinanceCode } from "@/lib/finance/finance-codes";
-import { withVat } from "@/lib/finance/finance-formulas";
+import { matchLegExceedsGross, withVat } from "@/lib/finance/finance-formulas";
+import { assertLegBank } from "@/lib/finance/finance-guards";
 import { FIN_MSG } from "@/lib/finance/finance-model";
 import { MATCH_SOURCE } from "@/lib/finance/bank-sheet06-model";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
@@ -106,8 +107,20 @@ export async function legForBankMatch(
 ): Promise<void> {
   const bank = await tx.finBankTransaction.findUnique({ where: { id: match.bankTransactionId }, select: { date: true, direction: true } });
   if (!bank || bank.direction !== "IN" || match.amount <= 0) return;
-  const inv = await tx.finInvoice.findUnique({ where: { id: match.invoiceId }, select: { contract: { select: { collectionRoute: true } } } });
-  const route = inv?.contract?.collectionRoute === "PARTNER" ? "PARTNER_OGS" : "CLIENT_OGS";
+  // Như form chặng thu: khoá BNK + tổng chặng nối vào BNK (kể cả chặng này) ≤ số tiền BNK.
+  await assertLegBank(tx, match.bankTransactionId, match.amount);
+  // Khoá hóa đơn (2 lần khớp cùng hóa đơn cùng lúc thì lần sau đợi) rồi chặn tổng chặng về OGS vượt tiền gồm VAT.
+  await tx.$queryRaw`SELECT "id" FROM "fin_invoice" WHERE "id" = ${match.invoiceId} FOR UPDATE`;
+  const inv = await tx.finInvoice.findUnique({
+    where: { id: match.invoiceId },
+    select: { code: true, amountExVat: true, vatRate: true, contract: { select: { collectionRoute: true } }, legs: { select: { route: true, amount: true } } },
+  });
+  if (!inv) throw new ActionError(FIN_MSG.notFound);
+  const route = inv.contract?.collectionRoute === "PARTNER" ? "PARTNER_OGS" : "CLIENT_OGS";
+  const legs = inv.legs.map((l) => ({ route: l.route, amount: Number(l.amount) }));
+  if (matchLegExceedsGross(legs, { route, amount: match.amount }, withVat(Number(inv.amountExVat), Number(inv.vatRate)))) {
+    throw new ActionError(FIN_MSG.matchLegOverGross.replace("{code}", inv.code));
+  }
   const leg = await tx.finInvoiceLeg.create({
     data: { invoiceId: match.invoiceId, route, amount: match.amount, date: bank.date, bankTransactionId: match.bankTransactionId, note: match.note, createdById: userId },
     select: { id: true },

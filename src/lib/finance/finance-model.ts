@@ -47,6 +47,8 @@ export const FIN_MSG = {
   bankAmountBelowLinked: "Số tiền giao dịch nhỏ hơn tổng các chặng thu đã nối — gỡ bớt chặng trước",
   bankDirectionLinked: "Giao dịch đang được chặng thu / khoản chi nối tới — không đổi chiều được",
   overReceived: "Tổng các chặng về OGS đang vượt số tiền gồm VAT của hóa đơn (đã lưu)",
+  matchLegOverGross:
+    "Hóa đơn {code}: thêm đợt thu này thì tổng chặng về OGS vượt số tiền gồm VAT — kiểm lại số tiền khớp, hoặc nối chặng thu đã nhập với giao dịch ở trang hóa đơn",
   deleteContract: "Không xóa được: hợp đồng còn hóa đơn, phụ lục hoặc khoản chi gắn vào",
   deleteInvoice: "Không xóa được: hóa đơn còn chặng thu",
   deleteBank: "Không xóa được: giao dịch đã được chặng thu hoặc khoản chi nối tới",

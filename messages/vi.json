@@ -19138,6 +19138,7 @@
     "finPayBnkDaGan": "Giao dịch ngân hàng này đã gắn cho một đợt chi khác",
     "finBnkConDotChi": "Giao dịch đang gắn đợt chi — xoá đợt chi trước",
     "finMatchTheoDotChi": "Dòng khớp này đi theo đợt chi — chỉ sửa được Ghi chú, đổi số tiền ở đợt chi của khoản chi",
-    "finPayLyDoQuaDai": "Lý do quá dài"
+    "finPayLyDoQuaDai": "Lý do quá dài",
+    "finMatchDotThuVuotGomVat": "Hóa đơn {code}: thêm đợt thu này thì tổng chặng về OGS vượt số tiền gồm VAT — kiểm lại số tiền khớp, hoặc nối chặng thu đã nhập với giao dịch ở trang hóa đơn"
   }
 }
