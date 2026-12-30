@@ -178,11 +178,11 @@ async function renderTab(
         return <RevenueContractsTab rows={rows} options={opts} canManage={canManage} />;
       }
       if (loc.sub === "annexes") {
-        // OGS-177: ?task=<id việc Soạn phụ lục> mở sẵn hộp Tạo phụ lục, tự điền theo việc. Phụ lục có sẵn Client + Brand.
+        // OGS-368: phụ lục mới sinh cùng Project (không còn Tạo phụ lục riêng). Phụ lục có sẵn Client + Brand.
         // OGS-402 (G2): + phụ lục cũ (fin_contract loại Phụ lục), cột Hợp đồng theo liên kết DB.
         const [view, legacy] = await Promise.all([annexListFor(session, filters.status), loadLegacyAnnexRowsFor(filters)]);
         const annexes = view.annexes.filter((a) => scopeValueMatches(filters.client, a.client_id) && scopeValueMatches(filters.brand, a.brand_id));
-        return <RevenueAnnexesTab annexes={annexes} legacy={legacy} canCreate={view.can.create} prefillTaskId={params.task ?? null} />;
+        return <RevenueAnnexesTab annexes={annexes} legacy={legacy} />;
       }
       const [rows, opts] = await Promise.all([loadRevenueInvoiceRows(filters, parseBankMatch(params.match)), options()]);
       // ?new=1 (nút Nhập Thu) → form mở sẵn; key đổi theo ?new để bấm lại khi đang ở tab vẫn mở form.

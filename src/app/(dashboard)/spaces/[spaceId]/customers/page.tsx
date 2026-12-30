@@ -44,6 +44,7 @@ import { ClientsLinksTab } from "@/components/clients/clients-links-tab";
 import { ClientsWorkTab } from "@/components/clients/clients-work-tab";
 import { ScreenEmpty, ScreenErrorRefresh, ScreenForbidden, ScreenLoading } from "@/components/screen-state";
 import { isCreateStudioOn } from "@/lib/create-studio/create-studio-flag";
+import { canIssueProjects } from "@/lib/annexes/annex-server";
 import { canCreateCustomerIn } from "@/lib/crm/clients-space-server";
 
 // OGS-356 — Client Studio V3 (khung US0): màn "Khách hàng" còn 4 tab — Danh sách (?tab=list, Kanban: &view=kanban) · Client 360 (?tab=client,
@@ -61,6 +62,7 @@ import { canCreateCustomerIn } from "@/lib/crm/clients-space-server";
 // Trạng thái) từ dòng trạng thái ở Tiến độ công việc.
 // OGS-367: cờ createStudio.client bật → nút chính "＋ Tạo khách" (và nút Tạo ở Danh sách trống) mở drawer Create Studio; ?create=1 (từ
 // /customers/new) mở sẵn drawer ở tab Danh sách. Tắt cờ → link trang /customers/new cũ như trước.
+// OGS-368: cờ createStudio.project bật + CEO / Finance (canIssueProjects) → nút "+ Tạo dự án" của tab Danh sách mở drawer Tạo dự án.
 // OGS-383: nút Tạo khách (đầu màn + Danh sách trống) chỉ hiện ở space Clients khi người xem có quyền tạo khách ở đó (canCreateCustomerIn).
 
 type Params = Promise<{ spaceId: string }>;
@@ -178,12 +180,14 @@ async function TabBody(props: BodyProps) {
  */
 async function ListBody({ spaceId, session, viewer, rows, selected, listView, createStudio, canAddClient }: BodyProps) {
   const scoped = selected ? [selected] : rows;
-  const [space, policy, listRows, canDelete, finance] = await Promise.all([
+  const projectStudio = isCreateStudioOn("project", process.env);
+  const [space, policy, listRows, canDelete, finance, canProject] = await Promise.all([
     db.space.findUnique({ where: { id: spaceId }, select: { key: true } }),
     loadCustomerPolicy(session, spaceId),
     loadClientListRows(session, scoped),
     canDeleteClients(session),
     canSeePortfolioMoney(viewer) ? loadPortfolioFinance(session, scoped) : Promise.resolve(null),
+    projectStudio ? canIssueProjects(session) : Promise.resolve(false),
   ]);
   return (
     <ClientsListTab
@@ -198,6 +202,7 @@ async function ListBody({ spaceId, session, viewer, rows, selected, listView, cr
       canDelete={canDelete}
       canDrag={viewer.can.dragKanban}
       finance={finance}
+      canCreateProject={canProject}
     />
   );
 }

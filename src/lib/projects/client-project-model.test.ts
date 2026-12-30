@@ -21,16 +21,18 @@ import {
   outstandingOf,
   parseRenewBody,
   projectContractStatusCode,
-  renewAnnexProblem,
+  renewQuoteProblem,
   renewDecision,
   serviceTaskCounts,
 } from "./client-project-model";
+import { PROJECT_ISSUE_MSG } from "./project-issue-model";
 
 // OGS-212 — luật thuần của dự án khách: Status "Đã kết thúc", Đóng, Gia hạn, số liệu Tổng quan, bảng Dịch vụ / Việc / File.
 
 test("Status HĐ dự án: thêm Đã kết thúc (mã ENDED), không đổi danh mục Status của hợp đồng", () => {
-  // OGS-240: 8 chữ chọn được + "Tạm dừng" (chữ cũ, dữ liệu cũ còn) + "Đã kết thúc".
-  assert.equal(PROJECT_CONTRACT_STATUSES.length, CONTRACT_STATUSES.length + LEGACY_CONTRACT_STATUSES.length + 1);
+  // OGS-240: 8 chữ chọn được + "Tạm dừng" (chữ cũ, dữ liệu cũ còn) + "Đã kết thúc"; OGS-368: + "Chuẩn bị" (PRJ mới cấp theo báo giá).
+  assert.equal(PROJECT_CONTRACT_STATUSES.length, CONTRACT_STATUSES.length + LEGACY_CONTRACT_STATUSES.length + 2);
+  assert.ok(!(CONTRACT_STATUSES as readonly string[]).includes("Chuẩn bị"), "«Chuẩn bị» chỉ là Status HĐ của dự án");
   assert.ok(PROJECT_CONTRACT_STATUSES.includes(PROJECT_ENDED_STATUS));
   assert.ok(!(CONTRACT_STATUSES as readonly string[]).includes(PROJECT_ENDED_STATUS));
   assert.equal(projectContractStatusCode(PROJECT_ENDED_STATUS), "ENDED");
@@ -52,53 +54,60 @@ test("Đóng: 5 Status đóng được (OGS-240 thêm Đang nghiệm thu) → cl
   assert.equal(closeDecision({ issuedFrom: "annex", contractStatus: null }).kind, "error");
 });
 
-const SIGNED = { status: "SIGNED", signedFileUrl: "https://drive.example/a.pdf", projectId: null, clientId: "c1", brandId: "b1" };
+const QUOTE = { clientId: "c1", brandId: "b1" };
 const OLD = { issuedFrom: "annex" as const, successorId: null, customerId: "c1", brandId: "b1" };
+const EVIDENCE = { quote_id: "q1", quote_version: 2, email_url: "https://mail.example.test/thread/1" };
 
-test("Gia hạn: phụ lục Đã ký + file ký + chưa cấp + cùng Nhãn → được", () => {
-  assert.deepEqual(renewDecision(OLD, SIGNED), { kind: "renew" });
-  assert.equal(renewAnnexProblem(OLD, SIGNED), null);
+test("OGS-368 Gia hạn: theo báo giá cùng Khách + Nhãn (không cần phụ lục đã ký)", () => {
+  assert.deepEqual(renewDecision(OLD, QUOTE), { kind: "renew" });
+  assert.equal(renewQuoteProblem(OLD, QUOTE), null);
+  assert.deepEqual(renewDecision(OLD, null), { kind: "renew" }, "báo giá kiểm ở luật Tạo Project");
 });
 
-test("Gia hạn: thiếu phụ lục / chưa ký / thiếu file ký / đã cấp / khác Nhãn → từ chối (không có PRJ nháp)", () => {
-  assert.deepEqual(renewDecision(OLD, null), { kind: "error", message: PROJECT_LIFECYCLE_MSG.annexRequired, status: 422 });
-  assert.equal(renewAnnexProblem(OLD, { ...SIGNED, status: "CEO_APPROVED" }), PROJECT_LIFECYCLE_MSG.annexNotSigned);
-  assert.equal(renewAnnexProblem(OLD, { ...SIGNED, signedFileUrl: null }), PROJECT_LIFECYCLE_MSG.annexNoSignedFile);
-  assert.equal(renewAnnexProblem(OLD, { ...SIGNED, signedFileUrl: "  " }), PROJECT_LIFECYCLE_MSG.annexNoSignedFile);
-  assert.equal(renewAnnexProblem(OLD, { ...SIGNED, projectId: "p9" }), PROJECT_LIFECYCLE_MSG.annexIssued);
-  assert.equal(renewAnnexProblem(OLD, { ...SIGNED, status: "PROJECT_ISSUED" }), PROJECT_LIFECYCLE_MSG.annexIssued);
-  assert.equal(renewAnnexProblem(OLD, { ...SIGNED, brandId: "b2" }), PROJECT_LIFECYCLE_MSG.annexOtherBrand);
-  assert.equal(renewAnnexProblem(OLD, { ...SIGNED, clientId: "c2" }), PROJECT_LIFECYCLE_MSG.annexOtherClient);
-  assert.equal(renewDecision(OLD, { ...SIGNED, brandId: "b2" }).kind, "error");
+test("Gia hạn: báo giá khác Nhãn / khác Khách → từ chối, lỗi ở ô báo giá", () => {
+  assert.equal(renewQuoteProblem(OLD, { ...QUOTE, brandId: "b2" }), PROJECT_LIFECYCLE_MSG.quoteOtherBrand);
+  assert.equal(renewQuoteProblem(OLD, { ...QUOTE, clientId: "c2" }), PROJECT_LIFECYCLE_MSG.quoteOtherClient);
+  assert.deepEqual(renewDecision(OLD, { ...QUOTE, brandId: "b2" }), { kind: "error", message: PROJECT_LIFECYCLE_MSG.quoteOtherBrand, status: 422, field: "quote_id" });
 });
 
 test("Gia hạn lần 2 cùng PRJ cũ → 409; dự án nội bộ → 422", () => {
-  assert.deepEqual(renewDecision({ ...OLD, successorId: "p2" }, SIGNED), { kind: "error", message: PROJECT_LIFECYCLE_MSG.alreadyRenewed, status: 409 });
-  assert.deepEqual(renewDecision({ ...OLD, issuedFrom: null }, SIGNED), { kind: "error", message: PROJECT_LIFECYCLE_MSG.notClient, status: 422 });
+  assert.deepEqual(renewDecision({ ...OLD, successorId: "p2" }, QUOTE), { kind: "error", message: PROJECT_LIFECYCLE_MSG.alreadyRenewed, status: 409 });
+  assert.deepEqual(renewDecision({ ...OLD, issuedFrom: null }, QUOTE), { kind: "error", message: PROJECT_LIFECYCLE_MSG.notClient, status: 422 });
 });
 
-test("Gia hạn PRJ cấp từ hợp đồng (chưa lưu Nhãn): chỉ kiểm cùng Khách, vẫn bắt buộc phụ lục Đã ký", () => {
+test("Gia hạn PRJ cấp từ hợp đồng (chưa lưu Nhãn): chỉ kiểm cùng Khách", () => {
   const fromContract = { issuedFrom: "contract" as const, successorId: null, customerId: "c1", brandId: null };
-  assert.deepEqual(renewDecision(fromContract, { ...SIGNED, brandId: "b7" }), { kind: "renew" });
-  assert.equal(renewAnnexProblem(fromContract, { ...SIGNED, clientId: "c2" }), PROJECT_LIFECYCLE_MSG.annexOtherClient);
-  assert.equal(renewDecision(fromContract, null).kind, "error");
+  assert.deepEqual(renewDecision(fromContract, { ...QUOTE, brandId: "b7" }), { kind: "renew" });
+  assert.equal(renewQuoteProblem(fromContract, { ...QUOTE, clientId: "c2" }), PROJECT_LIFECYCLE_MSG.quoteOtherClient);
 });
 
-test("parseRenewBody: đủ trường, bắt buộc phụ lục, ngày đúng dạng + thứ tự, dịch vụ không trùng", () => {
+test("parseRenewBody: báo giá + phiên bản bắt buộc, link email http(s) (trống = link đã ghi ở xác nhận báo giá), ngày đúng dạng + thứ tự, dịch vụ không trùng", () => {
   assert.deepEqual(
-    parseRenewBody({ annex_id: "a1", start_date: "2027-01-01", end_date: "2027-12-31", services: [{ service_id: "s1", pic_user_id: "u1" }, { service_id: "s2" }] }),
-    { value: { annexId: "a1", startDate: "2027-01-01", endDate: "2027-12-31", services: [{ serviceId: "s1", picUserId: "u1" }, { serviceId: "s2", picUserId: null }] } },
+    parseRenewBody({ ...EVIDENCE, start_date: "2027-01-01", end_date: "2027-12-31", services: [{ service_id: "s1", pic_user_id: "u1" }, { service_id: "s2" }] }),
+    {
+      value: {
+        quoteId: "q1",
+        quoteVersion: 2,
+        emailUrl: "https://mail.example.test/thread/1",
+        startDate: "2027-01-01",
+        endDate: "2027-12-31",
+        services: [{ serviceId: "s1", picUserId: "u1" }, { serviceId: "s2", picUserId: null }],
+      },
+    },
   );
-  assert.deepEqual(parseRenewBody({ annex_id: "a1" }), { value: { annexId: "a1", startDate: null, endDate: null, services: [] } });
-  assert.deepEqual(parseRenewBody({}), { error: PROJECT_LIFECYCLE_MSG.annexRequired });
-  assert.deepEqual(parseRenewBody({ annex_id: "" }), { error: PROJECT_LIFECYCLE_MSG.annexRequired });
-  assert.deepEqual(parseRenewBody({ annex_id: "a1", start_date: "2027-02-30" }), { error: PROJECT_LIFECYCLE_MSG.dateInvalid });
-  assert.deepEqual(parseRenewBody({ annex_id: "a1", start_date: "2027-03-01", end_date: "2027-02-01" }), { error: PROJECT_LIFECYCLE_MSG.periodOrder });
-  assert.deepEqual(parseRenewBody({ annex_id: "a1", services: [{ service_id: "s1" }, { service_id: "s1" }] }), { error: PROJECT_LIFECYCLE_MSG.serviceDuplicate });
-  assert.deepEqual(parseRenewBody({ annex_id: "a1", services: [{ service_id: "" }] }), { error: PROJECT_LIFECYCLE_MSG.serviceRequired });
-  assert.deepEqual(parseRenewBody({ annex_id: "a1", services: [{ service_id: "s1", value: 5 }] }), { error: PROJECT_LIFECYCLE_MSG.bodyInvalid });
-  assert.deepEqual(parseRenewBody({ annex_id: "a1", extra: 1 }), { error: PROJECT_LIFECYCLE_MSG.bodyInvalid });
-  assert.deepEqual(parseRenewBody({ annex_id: "a1", services: Array.from({ length: 31 }, (_, i) => ({ service_id: `s${i}` })) }), { error: PROJECT_LIFECYCLE_MSG.servicesTooMany });
+  assert.deepEqual(parseRenewBody(EVIDENCE), { value: { quoteId: "q1", quoteVersion: 2, emailUrl: "https://mail.example.test/thread/1", startDate: null, endDate: null, services: [] } });
+  assert.deepEqual(parseRenewBody({}), { error: PROJECT_ISSUE_MSG.quoteRequired, field: "quote_id" });
+  // Trống link: máy chủ dùng link đã ghi ở xác nhận báo giá — không có thì chặn «Cần link email…» ở bước cấp (quoteIssueDecision).
+  assert.deepEqual(parseRenewBody({ ...EVIDENCE, email_url: "" }), { value: { quoteId: "q1", quoteVersion: 2, emailUrl: null, startDate: null, endDate: null, services: [] } });
+  assert.deepEqual(parseRenewBody({ ...EVIDENCE, email_url: "mail.example.test" }), { error: PROJECT_ISSUE_MSG.emailInvalid, field: "email_url" });
+  assert.deepEqual(parseRenewBody({ annex_id: "a1", ...EVIDENCE }), { error: PROJECT_LIFECYCLE_MSG.bodyInvalid }, "không còn nhận phụ lục");
+  assert.deepEqual(parseRenewBody({ ...EVIDENCE, start_date: "2027-02-30" }), { error: PROJECT_LIFECYCLE_MSG.dateInvalid });
+  assert.deepEqual(parseRenewBody({ ...EVIDENCE, start_date: "2027-03-01", end_date: "2027-02-01" }), { error: PROJECT_LIFECYCLE_MSG.periodOrder });
+  assert.deepEqual(parseRenewBody({ ...EVIDENCE, services: [{ service_id: "s1" }, { service_id: "s1" }] }), { error: PROJECT_LIFECYCLE_MSG.serviceDuplicate });
+  assert.deepEqual(parseRenewBody({ ...EVIDENCE, services: [{ service_id: "" }] }), { error: PROJECT_LIFECYCLE_MSG.serviceRequired });
+  assert.deepEqual(parseRenewBody({ ...EVIDENCE, services: [{ service_id: "s1", value: 5 }] }), { error: PROJECT_LIFECYCLE_MSG.bodyInvalid });
+  assert.deepEqual(parseRenewBody({ ...EVIDENCE, extra: 1 }), { error: PROJECT_LIFECYCLE_MSG.bodyInvalid });
+  assert.deepEqual(parseRenewBody({ ...EVIDENCE, services: Array.from({ length: 31 }, (_, i) => ({ service_id: `s${i}` })) }), { error: PROJECT_LIFECYCLE_MSG.servicesTooMany });
 });
 
 test("Chép dịch vụ khi gia hạn: chỉ Dịch vụ + PIC, bỏ trùng, không có Giá trị", () => {
@@ -217,10 +226,26 @@ test("OGS-240: CHECK Status HĐ của dự án trong file SQL mới = đúng PRO
   const sql = readFileSync(join(process.cwd(), "prisma/sql/2026-12-24-ogs240-contract-status-accepting.sql"), "utf8");
   const list = /"contract_status" IN \(([^)]*)\)/.exec(sql)?.[1] ?? "";
   const values = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  assert.deepEqual([...values].sort(), [...PROJECT_CONTRACT_STATUSES].sort());
+  // OGS-368 thêm «Chuẩn bị» ở file sau (test bên dưới) — file OGS-240 đã chạy, không sửa.
+  assert.deepEqual([...values].sort(), PROJECT_CONTRACT_STATUSES.filter((s) => s !== "Chuẩn bị").sort());
   assert.ok(values.includes("Đang nghiệm thu"));
   assert.doesNotMatch(sql, /^\s*(BEGIN|COMMIT)\b/im, "phát hành tự bọc transaction — file không tự BEGIN / COMMIT");
   assert.equal(projectContractStatusCode("Đang nghiệm thu"), "ACCEPTING");
+});
+
+test("OGS-368: CHECK Status HĐ mới = đúng PROJECT_CONTRACT_STATUSES (thêm «Chuẩn bị»); đổi trạng thái phụ lục cũ đúng bảng, có lịch sử", () => {
+  const sql = readFileSync(join(process.cwd(), "prisma/sql/2026-12-29-ogs368-prj-quote-annex.sql"), "utf8");
+  const list = /"contract_status" IN \(([^)]*)\)/.exec(sql)?.[1] ?? "";
+  const values = [...list.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual([...values].sort(), [...PROJECT_CONTRACT_STATUSES].sort());
+  assert.ok(values.includes("Chuẩn bị"));
+  assert.equal(projectContractStatusCode("Chuẩn bị"), "PREPARING");
+  assert.doesNotMatch(sql, /^\s*(BEGIN|COMMIT)\b/im, "phát hành tự bọc transaction — file không tự BEGIN / COMMIT");
+  assert.doesNotMatch(sql, /^\s*\\/m, "không dùng lệnh psql");
+  assert.match(sql, /UPDATE "annexes" SET "status" = 'DRAFTING'[^;]*WHERE "status"::text IN \('DRAFT', 'SUBMITTED', 'CEO_APPROVED'\)/);
+  assert.match(sql, /UPDATE "annexes" SET "status" = 'SIGNED'[^;]*WHERE "status"::text = 'PROJECT_ISSUED'/);
+  assert.ok(sql.indexOf('INSERT INTO "annex_history"') < sql.indexOf('UPDATE "annexes" SET "status"'), "ghi lịch sử trước khi đổi");
+  assert.doesNotMatch(sql, /ceo_approved_(at|by)"\s*=/, "không xoá người / lúc CEO duyệt");
   assert.equal(projectContractStatusCode("Tạm dừng"), "PAUSED", "chữ cũ vẫn có tên hiển thị");
 });
 

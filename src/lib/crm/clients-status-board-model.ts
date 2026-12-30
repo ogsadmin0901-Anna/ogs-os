@@ -4,10 +4,10 @@ import { CLIENT_STATUS_MSG, cancelReasonProblem, cleanCancelReason, type ClientS
 // OGS-357 — Kanban của tab Danh sách (?tab=list&view=kanban), thay bảng "Trạng thái hồ sơ" cũ của OGS-292. Cột lấy từ MỘT mảng cấu hình
 // KANBAN_LANES: mỗi cột chứa 1 hay nhiều trạng thái khách (client-status-model.ts) + trạng thái lưu khi thả thẻ vào cột.
 // OGS-378 (Anna chốt 29/12): vẫn 5 cột, cột thứ 4 "Tạm hoãn / Đã hủy" gộp PAUSED + CANCELLED — thẻ Đã hủy KHÔNG ẩn, số đếm = cả hai.
-// Kéo thả (CEO, Quản lý kinh doanh — can.dragKanban) đi theo luật có sẵn, không luật mới: mọi cặp trạng thái đều chuyển được; vào Đã hủy bắt
-// buộc lý do (cancelReasonProblem — chỉ qua vùng Hủy / mục "Hủy khách…"); thả vào cột Tạm hoãn / Đã hủy = Tạm hoãn; thả lại cột đang chứa
-// thẻ (kể cả thẻ Đã hủy vào cột Tạm hoãn / Đã hủy — G3) → không đổi gì. Vào Đang hoạt động máy chủ kiểm pháp nhân / PIC / đầu mối
-// (setCustomerStatus) → báo đúng điều thiếu, thẻ về cột cũ. THUẦN. Test: clients-status-board-model.test.ts.
+// Kéo thả (CEO, Quản lý kinh doanh — can.dragKanban): vào Đã hủy bắt buộc lý do (cancelReasonProblem — chỉ qua vùng Hủy / mục "Hủy
+// khách…"); thả vào cột Tạm hoãn / Đã hủy = Tạm hoãn; thả lại cột đang chứa thẻ (kể cả thẻ Đã hủy vào cột Tạm hoãn / Đã hủy — G3) →
+// không đổi gì. Cột khác theo luật đổi trạng thái OGS-394 (máy chủ kiểm ở setCustomerStatus — khách mới sang 3 cột đầu chỉ CEO; chọn tay
+// không kiểm pháp nhân / PIC / đầu mối) → lỗi thì báo đúng câu (kèm bước cần làm), thẻ về cột cũ. THUẦN. Test: clients-status-board-model.test.ts.
 
 /** Một cột Kanban: `key` ổn định (data-kanban-lane), các trạng thái hiện trong cột, trạng thái lưu khi thả thẻ vào cột. */
 export interface KanbanLaneConfig {

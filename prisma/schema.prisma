@@ -2516,6 +2516,9 @@ model User {
   /// PIC dịch vụ của dự án (OGS-212).
   projectServicesPic         SpaceProjectService[]    @relation("ProjectServicePic")
   annexesCeoApproved         Annex[]                  @relation("AnnexCeoApprovedBy")
+  /// OGS-368 — PIC soạn phụ lục + lịch sử đổi phụ lục.
+  annexesDraftPic            Annex[]                  @relation("AnnexDraftPic")
+  annexHistory               AnnexHistory[]           @relation("AnnexHistoryUser")
   quoteConfirmationsRecorded QuoteConfirmation[]      @relation("QuoteConfirmationRecordedBy")
   // ── Ngân sách và yêu cầu chi (OGS-178) ──
   budgetPlansCreated         BudgetPlan[]             @relation("BudgetPlanCreatedBy")
@@ -4164,8 +4167,14 @@ model SpaceProject {
   annex                Annex?                @relation("ProjectIssuedFromAnnex", fields: [annexId], references: [id], onDelete: SetNull)
   contractId           String?               @unique @map("contract_id") @db.VarChar(30)
   contract             FinContract?          @relation("ProjectIssuedFromContract", fields: [contractId], references: [id], onDelete: SetNull)
-  /// Status HĐ của PRJ — 1 trong 10 chữ PROJECT_CONTRACT_STATUSES (src/lib/projects/client-project-model.ts; CHECK ở prisma/sql/2026-12-24-ogs240-contract-status-accepting.sql).
-  /// Cấp PRJ ghi "Đang thực hiện". Không đồng bộ với cột status của hợp đồng. Dự án cũ: null.
+  /// OGS-368 — PRJ cấp theo báo giá CEO đã duyệt + link email khách đồng ý: xác nhận báo giá (khoá duy nhất — 1 xác nhận = 1 PRJ, bấm Tạo
+  /// 2 lần / gọi song song vẫn 1 PRJ), phiên bản báo giá lúc cấp, link email. PRJ cũ để trống. Luật: src/lib/projects/project-issue-model.ts.
+  quoteConfirmationId  String?               @unique @map("quote_confirmation_id") @db.VarChar(30)
+  quoteConfirmation    QuoteConfirmation?    @relation("ProjectFromQuoteConfirmation", fields: [quoteConfirmationId], references: [id], onDelete: SetNull)
+  quoteVersion         Int?                  @map("quote_version")
+  customerEmailUrl     String?               @map("customer_email_url") @db.VarChar(2000)
+  /// Status HĐ của PRJ — 1 trong 11 chữ PROJECT_CONTRACT_STATUSES (src/lib/projects/client-project-model.ts; CHECK ở prisma/sql/2026-12-29-ogs368-*.sql).
+  /// OGS-368: PRJ cấp theo báo giá ghi "Chuẩn bị" (PRJ cũ cấp từ PL / HĐ ghi "Đang thực hiện"). Không đồng bộ với cột status của hợp đồng. Dự án cũ: null.
   contractStatus       String?               @map("contract_status") @db.VarChar(60)
   /// Phụ lục trỏ tới dự án này (annexes.project_id).
   issuedAnnex          Annex?                @relation("AnnexIssuedProject")
@@ -4976,18 +4985,28 @@ model Quote {
   @@map("quotes")
 }
 
-/// Trạng thái phụ lục V6.3 (OGS-177): Nháp → Chờ CEO duyệt → CEO đã duyệt → Đã ký → Đã cấp PRJ. Luật chuyển: src/lib/annexes/annex-model.ts.
+/// Trạng thái phụ lục (OGS-368 — 6 trạng thái, chuyển tự do, trừ «Đã gửi khách» cần CEO đã duyệt PL): Chưa soạn · Đang soạn · Đã gửi khách ·
+/// Chờ ký · Đã ký · Không áp dụng. Luật: src/lib/annexes/annex-model.ts.
+/// DRAFT / SUBMITTED / CEO_APPROVED / PROJECT_ISSUED = trạng thái cũ của OGS-177 — KHÔNG dùng nữa: prisma/sql/2026-12-29-ogs368-*.sql đổi
+/// dữ liệu cũ (Nháp / Chờ CEO duyệt / CEO đã duyệt → Đang soạn; Đã cấp PRJ → Đã ký). Giữ trong enum để db push không phải xoá giá trị đang có.
 enum AnnexStatus {
+  NOT_STARTED
+  DRAFTING
+  SENT
+  WAITING_SIGN
+  SIGNED
+  NOT_APPLICABLE
   DRAFT
   SUBMITTED
   CEO_APPROVED
-  SIGNED
   PROJECT_ISSUED
 }
 
-/// Phụ lục V6.3 (OGS-177) — gắn Khách + Nhãn (+ Báo giá), CHƯA có dự án; ký xong mới Cấp PRJ (project_id, khoá duy nhất). Khác phụ lục cũ
-/// (hợp đồng loại Phụ lục CON### — FinContract kind ANNEX, giữ nguyên). Số phụ lục Finance tự gõ, duy nhất. Chỉ sửa nội dung khi Nháp
-/// (trigger annexes_read_only ở prisma/sql/2026-12-19-ogs177-annexes.sql). Kho ghi: src/lib/annexes/annex-store.ts.
+/// Phụ lục V6.3 (OGS-177) — gắn Khách + Nhãn (+ Báo giá). OGS-368: PRJ cấp theo báo giá CEO đã duyệt + email khách đồng ý (không cần PL
+/// đã ký) → mỗi PRJ mới có đúng 1 phụ lục theo dõi (project_id, khoá duy nhất), mở ở «Chưa soạn», số phụ lục điền sau. Phụ lục cũ «Đã ký»
+/// chưa có PRJ vẫn Cấp PRJ theo cách cũ. Khác phụ lục cũ (hợp đồng loại Phụ lục CON### — FinContract kind ANNEX, giữ nguyên). Trigger
+/// annexes_read_only (prisma/sql/2026-12-29-ogs368-*.sql): không đổi người tạo / khách / nhãn, không chuyển sang PRJ khác. Kho ghi:
+/// src/lib/annexes/annex-store.ts.
 model Annex {
   id              String        @id @default(cuid(2)) @db.VarChar(30)
   clientId        String        @map("client_id") @db.VarChar(30)
@@ -4999,14 +5018,24 @@ model Annex {
   /// Việc "Soạn phụ lục" nguồn (OGS-176) — không bắt buộc.
   sourceTaskId    String?       @map("source_task_id") @db.VarChar(30)
   sourceTask      WorkItem?     @relation("AnnexSourceTask", fields: [sourceTaskId], references: [id], onDelete: SetNull)
-  number          String        @unique @db.VarChar(60)
-  status          AnnexStatus   @default(DRAFT)
+  /// Số phụ lục (duy nhất) — PRJ mới cấp theo báo giá chưa có số (NULL), điền ở nhóm Hợp đồng & Phụ lục.
+  number          String?       @unique @db.VarChar(60)
+  /// Không có giá trị mặc định: mọi đường tạo ghi rõ trạng thái (thêm giá trị enum + đổi mặc định trong cùng lần db push không an toàn).
+  status          AnnexStatus
+  /// Link bản nháp (OGS-368; OGS-177 gọi là file phụ lục bản cuối trình CEO).
   finalFileUrl    String?       @map("final_file_url") @db.VarChar(2000)
   ceoApprovedAt   DateTime?     @map("ceo_approved_at") @db.Timestamptz(3)
   ceoApprovedById String?       @map("ceo_approved_by") @db.VarChar(30)
   ceoApprovedBy   User?         @relation("AnnexCeoApprovedBy", fields: [ceoApprovedById], references: [id], onDelete: SetNull)
+  /// Link bản ký.
   signedFileUrl   String?       @map("signed_file_url") @db.VarChar(2000)
   signedAt        DateTime?     @map("signed_at") @db.Timestamptz(3)
+  /// OGS-368 — nhóm Hợp đồng & Phụ lục: PIC soạn, ngày gửi / follow-up / ký (ngày lịch VN). Đổi gì cũng ghi annex_history.
+  draftPicId      String?       @map("draft_pic_id") @db.VarChar(30)
+  draftPic        User?         @relation("AnnexDraftPic", fields: [draftPicId], references: [id], onDelete: SetNull)
+  sentDate        DateTime?     @map("sent_date") @db.Date
+  followUpDate    DateTime?     @map("follow_up_date") @db.Date
+  signedDate      DateTime?     @map("signed_date") @db.Date
   projectId       String?       @unique @map("project_id") @db.VarChar(30)
   project         SpaceProject? @relation("AnnexIssuedProject", fields: [projectId], references: [id], onDelete: SetNull)
   createdById     String        @map("created_by") @db.VarChar(30)
@@ -5016,13 +5045,33 @@ model Annex {
 
   /// Dự án trỏ ngược về phụ lục (space_project.annex_id).
   issuedProject SpaceProject? @relation("ProjectIssuedFromAnnex")
+  /// Lịch sử đổi (OGS-368).
+  history       AnnexHistory[]
 
   @@index([clientId])
   @@index([brandId])
   @@index([quoteId])
   @@index([sourceTaskId])
   @@index([status])
+  @@index([draftPicId])
   @@map("annexes")
+}
+
+/// OGS-368 — lịch sử đổi phụ lục ở nhóm Hợp đồng & Phụ lục: mỗi trường đổi 1 dòng (trạng thái, PIC soạn, 3 ngày, 2 link, số, CEO duyệt).
+/// Giá trị lưu dạng chữ (mã trạng thái, id người, YYYY-MM-DD, link). Ghi trong CÙNG giao dịch với lần đổi (annex-store.ts).
+model AnnexHistory {
+  id        String   @id @default(cuid(2)) @db.VarChar(30)
+  annexId   String   @map("annex_id") @db.VarChar(30)
+  annex     Annex    @relation(fields: [annexId], references: [id], onDelete: Cascade)
+  userId    String?  @map("user_id") @db.VarChar(30)
+  user      User?    @relation("AnnexHistoryUser", fields: [userId], references: [id], onDelete: SetNull)
+  field     String   @db.VarChar(40)
+  oldValue  String?  @map("old_value") @db.Text
+  newValue  String?  @map("new_value") @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([annexId, createdAt])
+  @@map("annex_history")
 }
 
 /// Xác nhận của khách cho 1 báo giá (OGS-176) — tối đa 1 dòng / báo giá (khoá duy nhất quote_id): lưu nhiều lần, kể cả song song, vẫn
@@ -5042,6 +5091,8 @@ model QuoteConfirmation {
   result           QuoteConfirmationResult @default(VALID)
   appendixTaskId   String?                 @map("appendix_task_id") @db.VarChar(30)
   createdAt        DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// PRJ cấp theo xác nhận này (OGS-368 — space_project.quote_confirmation_id, khoá duy nhất: 1 xác nhận = 1 PRJ).
+  project          SpaceProject?           @relation("ProjectFromQuoteConfirmation")
 
   @@map("quote_confirmations")
 }

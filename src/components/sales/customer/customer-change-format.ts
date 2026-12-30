@@ -10,7 +10,7 @@ import { CUSTOMER_PARTNER_FIELD } from "@/lib/crm/customer-info-model";
 import type { Translate } from "@/i18n/translate";
 import { CUSTOMER_CODE_FIELD } from "@/lib/crm/customer-code-model";
 import { VIA_CLAUDE_FIELD } from "@/lib/mcp/via-claude";
-import { isClientStatus } from "@/lib/crm/client-status-model";
+import { CUSTOMER_STATUS_SOURCE_FIELD, isClientStatus, isStatusChangeSource } from "@/lib/crm/client-status-model";
 import { CUSTOMER_QUOTE_FIELD } from "@/lib/quotes/quote-model";
 
 const FIELD_LABEL = (t: Translate): Record<string, string> => ({
@@ -48,6 +48,8 @@ const FIELD_LABEL = (t: Translate): Record<string, string> => ({
   teamId: t("nhomPhuTrach"),
   // OGS-169 — trạng thái khách 5 giá trị (giá trị = mã, hiện theo ngôn ngữ), lý do hủy, email nhận hoá đơn, hạn thanh toán (ngày).
   status: t("trangThaiKhach"),
+  // OGS-394 — cách đổi trạng thái (giá trị = mã: đổi tay / tự đổi theo bước gửi báo giá, nộp email đồng ý, khách xác nhận báo giá).
+  [CUSTOMER_STATUS_SOURCE_FIELD]: t("cachDoiTrangThai"),
   cancelReason: t("lyDoHuy"),
   billingEmail: t("emailNhanHoaDon"),
   paymentTerm: t("hanThanhToan"),
@@ -111,6 +113,7 @@ export function changeValueLabel(t: Translate, field: string, value: string | nu
   if (field === "leadSourceId") return maps.refs?.get(value) ?? t("daXoa");
   if (field === "contactType") return contactTypeLabel(value) || value;
   if (field === "status" && isClientStatus(value)) return t(`clientStatus.${value}`);
+  if (field === CUSTOMER_STATUS_SOURCE_FIELD && isStatusChangeSource(value)) return t(`statusSource.${value}`);
   if (field === "startDate" && ISO_DATE.test(value)) return value.split("-").reverse().join("/");
   if (value === "true") return t("co");
   if (value === "false") return t("khong");
