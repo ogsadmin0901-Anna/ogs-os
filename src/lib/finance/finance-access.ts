@@ -64,6 +64,22 @@ export async function requireFinanceRecon(): Promise<{ session: AuthSession; vie
   return result;
 }
 
+/**
+ * OGS-395: 2 nút "Nhập từ Sheet" + "Xuất Excel (FO)" ở tab Giao dịch NH và tab Đối soát = quyền RIÊNG finance.bank.sheet (catalog cấp
+ * cho ceo, v63_ceo, v63_fin — Kế toán không có; Admin qua bypass) VÀ xem được Finance + 2 tab đối soát (file có cả sheet 06).
+ */
+export async function canUseFinanceBankSheet(userId: string): Promise<boolean> {
+  const [sheet, recon] = await Promise.all([can(userId, "finance.bank.sheet"), canViewFinanceRecon(userId)]);
+  return sheet && recon;
+}
+
+/** Cần quyền 2 nút Nhập từ Sheet / Xuất Excel FO — không có thì ActionError (máy chủ chặn, kể cả gọi thẳng action). */
+export async function requireFinanceBankSheet(): Promise<{ session: AuthSession; viewer: FinanceViewer }> {
+  const result = await requireFinanceRecon();
+  if (!(await can(result.session.user.id, "finance.bank.sheet"))) throw new ActionError(FIN_MSG.forbidden);
+  return result;
+}
+
 let seeding: Promise<void> | null = null;
 
 /**

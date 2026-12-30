@@ -96,7 +96,8 @@ test("chờ CEO duyệt: gom 1 thẻ gồm việc / báo giá / phụ lục / ng
     ],
   );
   assert.equal(a.severity, "HIGH");
-  assert.equal(a.href, "/ceo?tab=ai&approvals=open#ceo-approvals", "nhiều mục → danh sách Chờ CEO duyệt");
+  // OGS-380: hộp Chờ CEO duyệt đã bỏ → mở «Chờ tôi duyệt» (Hộp xử lý của trang Công việc, lọc Chờ duyệt).
+  assert.equal(a.href, "/calendar?view=tasks&section=approvals", "nhiều mục → danh sách Chờ tôi duyệt");
   const text = alertText(a, { t, locale: "vi", showMoney: true });
   assert.equal(text.title, "3 mục chờ CEO duyệt quá 24 giờ");
   assert.deepEqual(text.lines, [

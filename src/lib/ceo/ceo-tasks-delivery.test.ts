@@ -247,11 +247,13 @@ test("OGS-342 AC9: CSS Tab 5 khoá trong `.ceo-dp` (kể cả luật đầu tron
   assert.match(css, /@media \(max-width: 1100px\)/);
   assert.match(css, /@media \(max-width: 700px\)/);
   // Chỉ file Tab 5 nạp CSS Tab 5; Tab 5 không nạp CSS của Tab 1 / Tab 2; trang /ceo đặt khung `.ceo-dp` cho riêng Tab 5.
-  assert.match(read("src/components/ceo/ceo-tasks-hero.tsx"), /import "\.\/ceo-tasks-tab5\.css";/);
-  for (const file of ["ceo-tasks-tab.tsx", "ceo-tasks-view.tsx", "ceo-tasks-hero.tsx", "ceo-tasks-chart.tsx"]) {
+  // OGS-380: phần đầu riêng Tab 5 đã bỏ (dùng phần đầu chung ceo-tab-hero.tsx) — CSS Tab 5 nạp ở file tab; CSS .dp-hero / .dp-period bỏ.
+  assert.match(read("src/components/ceo/ceo-tasks-tab.tsx"), /import "\.\/ceo-tasks-tab5\.css";/);
+  assert.doesNotMatch(css, /\.dp-hero|\.dp-period/);
+  for (const file of ["ceo-tasks-tab.tsx", "ceo-tasks-view.tsx", "ceo-tasks-chart.tsx"]) {
     assert.doesNotMatch(read(`src/components/ceo/${file}`), /ceo-mockup\.css|radar-tab2\.css|plan-tab1\.css|ceo-mock\b|ceo-plan\b/, file);
   }
-  for (const file of ["radar/radar-header.tsx", "radar/plan-ui.tsx", "ceo-cash-view.tsx", "ceo-clients-view.tsx"]) {
+  for (const file of ["radar/radar-header.tsx", "radar/plan-ui.tsx", "ceo-cash-view.tsx", "ceo-clients-view.tsx", "ceo-tab-hero.tsx"]) {
     assert.doesNotMatch(read(`src/components/ceo/${file}`), /ceo-tasks-tab5\.css|ceo-dp/, file);
   }
   assert.match(read("src/components/ceo/ceo-tasks-tab.tsx"), /<div className="ceo-dp" data-ceo-tasks>/);
@@ -259,7 +261,7 @@ test("OGS-342 AC9: CSS Tab 5 khoá trong `.ceo-dp` (kể cả luật đầu tron
   assert.match(css, /\.ceo-dp \.dp-table-wrap \{\s*overflow: auto;/);
 });
 
-test("OGS-342: nối dây — tab và trang Công việc đọc cùng tập việc + cùng hàm lọc; thanh tab toolbar={false}; chip Lọc từ CEO", () => {
+test("OGS-342: nối dây — tab và trang Công việc đọc cùng tập việc + cùng hàm lọc; thanh tab + phần đầu chung; chip Lọc từ CEO", () => {
   const server = read("src/lib/ceo/ceo-tasks-server.ts");
   assert.match(server, /summarizeDelivery\(load\.people, range, ceoClockOf\(now\), load\.names\)/);
   assert.match(server, /const load = await loadDeliveryFacts\(session, filter\.range \?\? NO_RANGE\);/);
@@ -267,7 +269,8 @@ test("OGS-342: nối dây — tab và trang Công việc đọc cùng tập vi�
   // Tập việc: bỏ Deal / Epic / Huỷ, đã vào làm (baseWhere), việc Agent tách bằng ceoPeopleFacts.
   assert.match(server, /return \{ people: ceoPeopleFacts\(facts, agentIdSet\)/);
   const tab = read("src/components/ceo/ceo-tasks-tab.tsx");
-  assert.match(tab, /<CeoHeader subtitle=\{t\("subtitle"\)\} active="tasks" locale=\{locale\} toolbar=\{false\} shell=\{shell\} \/>/);
+  assert.match(tab, /<CeoHeader subtitle=\{t\("subtitle"\)\} active="tasks" locale=\{locale\} shell=\{shell\} \/>/);
+  assert.match(tab, /<CeoTabHero tab="tasks" locale=\{locale\} title=\{t\("hero\.title"\)\} desc=\{t\("hero\.desc"\)\} period=\{shell\.period\} today=\{today\} \/>/);
   assert.match(read("src/app/(dashboard)/ceo/page.tsx"), /<CeoTasksTab session=\{session\} period=\{period\} today=\{today\} locale=\{locale\} shell=\{shell\} \/>/);
   const calendar = read("src/app/(dashboard)/calendar/page.tsx");
   assert.match(calendar, /parseCeoLink\(/);

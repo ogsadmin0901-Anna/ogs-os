@@ -123,6 +123,9 @@ export const PERMISSIONS = [
   // OGS-202: quyền RIÊNG cho 2 tab Bank Reconciliation + AR & AP Tracker (không đi theo finance.view — HR cũ từng có finance.view).
   // Chỉ cấp cho ceo, v63_ceo, v63_fin, accountant (FINANCE_RECON_GRANTS); Admin hệ thống có qua bypass như mọi quyền Finance.
   { key: "finance.recon.view", module: "finance", label: "Xem Bank Reconciliation và AR & AP Tracker: thấy 2 tab ở /finance, gọi API của 2 tab" },
+  // OGS-395: quyền RIÊNG cho 2 nút "Nhập từ Sheet" + "Xuất Excel (FO)" ở tab Giao dịch NH và tab Đối soát (file FO sheet 05 + 06).
+  // Chỉ cấp cho ceo, v63_ceo, v63_fin (FINANCE_BANK_SHEET_GRANTS) — Kế toán không có; Admin hệ thống có qua bypass như mọi quyền Finance.
+  { key: "finance.bank.sheet", module: "finance", label: "Nhập từ Sheet / Xuất Excel file FO (sheet 05, 06) ở tab Giao dịch NH và tab Đối soát" },
 
   // Commerce Operations (OGS-80 / OGS-81) — hồ sơ vận hành E-commerce, Social / DTC, Cross-border, Media Ads, Livestream… Admin hệ thống có qua bypass.
   // Không mở cho API / MCP của agent, không vào tìm kiếm toàn cục.
@@ -444,8 +447,18 @@ export const HUB_DELETE_GRANTS: Record<"ceo" | "v63_ceo" | "v63_ppl", Permission
   v63_ppl: ["companyHub.delete"],
 };
 
+/**
+ * OGS-395: nút "Nhập từ Sheet" + "Xuất Excel (FO)" ở tab Giao dịch NH và tab Đối soát — chỉ CEO (cũ + V6.3) và Finance V6.3 (vai gộp
+ * Tài chính & Nhân sự có theo Finance). Kế toán và vai khác không có. DB đang chạy: prisma/sql/2026-12-30-ogs395-finance-bank-sheet-perm.sql.
+ */
+export const FINANCE_BANK_SHEET_GRANTS: Record<"ceo" | "v63_ceo" | "v63_fin", PermissionKey[]> = {
+  ceo: ["finance.bank.sheet"],
+  v63_ceo: ["finance.bank.sheet"],
+  v63_fin: ["finance.bank.sheet"],
+};
+
 const V63_STAFF_DEFAULT_GRANTS: PermissionKey[] = [...V63_ROLE_GRANTS.v63_staff, ...V63_OT_GRANTS.v63_staff];
-const V63_FIN_DEFAULT_GRANTS: PermissionKey[] = [...V63_ROLE_GRANTS.v63_fin, ...FINANCE_RECON_GRANTS.v63_fin];
+const V63_FIN_DEFAULT_GRANTS: PermissionKey[] = [...V63_ROLE_GRANTS.v63_fin, ...FINANCE_RECON_GRANTS.v63_fin, ...FINANCE_BANK_SHEET_GRANTS.v63_fin];
 const V63_PPL_DEFAULT_GRANTS: PermissionKey[] = [
   ...V63_ROLE_GRANTS.v63_ppl,
   ...V63_ACCOUNT_GRANTS.v63_ppl,
@@ -525,6 +538,8 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     "users.salary_grant",
     // OGS-202: Bank Reconciliation + AR & AP Tracker.
     ...FINANCE_RECON_GRANTS.ceo,
+    // OGS-395: Nhập từ Sheet / Xuất Excel FO (sheet 05, 06).
+    ...FINANCE_BANK_SHEET_GRANTS.ceo,
     // OGS-252: Xoá tài liệu Company Hub.
     ...HUB_DELETE_GRANTS.ceo,
   ],
@@ -544,6 +559,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
   // OGS-195: + quyền Chấm công & OT (V63_OT_GRANTS).
   // OGS-206: + datahub.ceo.manage (V63_DATAHUB_CEO_GRANTS).
   // OGS-202: + finance.recon.view (FINANCE_RECON_GRANTS) cho CEO / Finance V6.3.
+  // OGS-395: + finance.bank.sheet (FINANCE_BANK_SHEET_GRANTS) cho CEO / Finance V6.3.
   // OGS-252: + companyHub.delete (HUB_DELETE_GRANTS) cho CEO / People V6.3.
   // OGS-303: + ceo.radar (V63_CEO_RADAR_GRANTS) cho CEO V6.3.
   // OGS-322: + client.delete (V63_CLIENT_DELETE_GRANTS) cho CEO V6.3.
@@ -553,6 +569,7 @@ export const DEFAULT_ROLE_GRANTS: Record<string, PermissionKey[]> = {
     ...V63_OT_GRANTS.v63_ceo,
     ...V63_DATAHUB_CEO_GRANTS.v63_ceo,
     ...FINANCE_RECON_GRANTS.v63_ceo,
+    ...FINANCE_BANK_SHEET_GRANTS.v63_ceo,
     ...HUB_DELETE_GRANTS.v63_ceo,
     ...V63_CEO_RADAR_GRANTS.v63_ceo,
     ...V63_CLIENT_DELETE_GRANTS.v63_ceo,

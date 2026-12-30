@@ -6,7 +6,7 @@
  *    `--shadow` trùng biến chung của OS / Tailwind (bg-muted, shadow) — đè trong khung sẽ đổi màu khối Báo cáo OT. `--color`, `--c` giữ tên.
  *  - `.grid` → `.ceo-people > .grid` (chỉ hàng 2 thẻ của mockup): lớp Tailwind `grid` có trong khối Báo cáo OT (thẻ số, chọn tháng) và
  *    khung chờ — khoá con trực tiếp để không đổi cột của các khối đó.
- *  - Trang có sẵn h1 (thanh tab CEO) nên tiêu đề hero là h2: `.hero h1` → `.ceo-people .hero h2`.
+ *  - OGS-380: bỏ luật .hero / .period của mockup — phần đầu tab là component chung ceo-tab-hero.tsx (ngoài khung `.ceo-people`).
  *  - @keyframes sweep → `pc-sweep` (không đè Tab khác). Giữ 2 mốc 1100px / 700px của mockup.
  *  - Phần riêng Tab 6 (không có trong mockup: nút có icon, ô «Chưa có dữ liệu», đoạn «Nguồn dữ liệu», khoảng cách thẻ…) ở CUỐI file, không
  *    đổi giá trị nào của mockup.
@@ -72,49 +72,12 @@
   background: #f2f8ee;
 }
 
-.ceo-people .hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
-  margin-bottom: 22px;
-}
-
 .ceo-people .eyebrow {
   color: var(--pc-green);
   font-size: 13px;
   font-weight: 750;
   letter-spacing: 1.2px;
   text-transform: uppercase;
-}
-
-.ceo-people .hero h2 {
-  font-size: clamp(26px,3vw,39px);
-  letter-spacing: -1.4px;
-  line-height: 1.12;
-  margin: 7px 0;
-}
-
-.ceo-people .hero p {
-  margin: 6px 0;
-  color: var(--pc-muted);
-  font-size: 15px;
-}
-
-.ceo-people .period {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.ceo-people .period select {
-  background: white;
-  border: 1px solid var(--pc-line);
-  border-radius: 9px;
-  padding: 9px 11px;
-  color: var(--pc-ink);
-  font-size: 14px;
 }
 
 .ceo-people .banner {
@@ -447,15 +410,6 @@
   .ceo-people {
     padding: 15px 12px 25px;
   }
-  .ceo-people .hero {
-    display: block;
-  }
-  .ceo-people .hero h2 {
-    font-size: 29px;
-  }
-  .ceo-people .period {
-    margin-top: 14px;
-  }
   .ceo-people .banner {
     padding: 17px;
     grid-template-columns: 1fr;
@@ -493,12 +447,11 @@
 /* ---------- Phần riêng Tab 6 (không có trong mockup) ---------- */
 
 /* Tailwind preflight đưa h2 / h3 về chữ thường — trả lại đậm mặc định của trình duyệt như mockup. */
-.ceo-people .hero h2,
 .ceo-people .card h3 {
   font-weight: 700;
 }
 
-/* Nút «Làm mới» có icon; preflight bỏ con trỏ tay của nút. */
+/* Nút có icon; preflight bỏ con trỏ tay của nút. */
 .ceo-people .btn {
   display: inline-flex;
   align-items: center;

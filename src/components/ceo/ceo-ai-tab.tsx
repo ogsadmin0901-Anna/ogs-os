@@ -1,3 +1,5 @@
+import "./ceo-tasks-tab5.css";
+import "./ceo-ai-tab7.css";
 import { cache, Suspense } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { AuthSession } from "@/lib/require-auth";
@@ -10,17 +12,16 @@ import { loadCeoAgentsData } from "@/lib/ceo/ceo-ai-server";
 import { RISK_EVIDENCE_LINES, agentAlertsOf, topRiskAlerts, type CeoAgentsView, type CeoRiskRow } from "@/lib/ceo/ceo-ai-model";
 import { ScreenErrorRefresh, ScreenLoading } from "@/components/screen-state";
 import { CeoHeader, type CeoShellData } from "@/components/ceo/ceo-ui";
-import { CeoApprovalsBox } from "@/components/ceo/ceo-approvals-box";
 import { CeoAiAlertsView } from "@/components/ceo/ceo-ai-alerts-view";
-import { CeoAiHero } from "@/components/ceo/ceo-ai-hero";
+import { CeoTabHero } from "@/components/ceo/ceo-tab-hero";
 import { CeoAiView } from "@/components/ceo/ceo-ai-view";
 
 // Tab «Quản trị bằng AI» của CEO Command Center (/ceo?tab=ai — OGS-192 → OGS-344 dựng lại theo mockup Anna 28/12). Server component — trang
 // /ceo đã qua cổng quyền CEO (luật CEO Radar) trước; loader kiểm lại. Thứ tự:
-//  1. Thanh 7 tab (CeoHeader toolbar={false}) rồi khung `.ceo-dp.ceo-ai7` (CSS chung Tab 5 + CSS riêng Tab 7): đầu tab (Kỳ báo cáo + Làm mới)
-//     hiện ngay; banner → 4 thẻ KPI → Agent throughput + Risk alerts → Agent registry tải trong Suspense theo kỳ chung (?ky=).
+//  1. Thanh 7 tab (CeoHeader) + phần đầu chung (CeoTabHero — OGS-380) hiện ngay; rồi khung `.ceo-dp.ceo-ai7` (CSS chung Tab 5 + CSS riêng
+//     Tab 7, nạp ở đây): banner → 4 thẻ KPI → Agent throughput + Risk alerts → Agent registry tải trong Suspense theo kỳ chung (?ky=).
 //  2. «Tất cả cảnh báo» (#ceo-ai-alerts): màn cảnh báo cũ OGS-192 / OGS-243 giữ nguyên (lọc nhóm, Tạo việc, Đã xem, Ngưỡng).
-//  3. Hộp «Chờ CEO duyệt» chung (link cảnh báo Chờ duyệt mở hộp này — CEO_APPROVALS_LIST_HREF).
+// OGS-380: hộp «Chờ CEO duyệt» đã bỏ — cảnh báo «Chờ duyệt» mở «Chờ tôi duyệt» (Hộp xử lý của trang Công việc — CEO_APPROVALS_LIST_HREF).
 // Cảnh báo tính mới mỗi lần mở tab (không lưu, không cache); khung Risk alerts và khối cũ dùng CHUNG 1 lần tính (React cache theo request).
 // Trạng thái: Đang tải → khung xương · Lỗi số Agent → câu báo + Thử lại trong khung · Lỗi cảnh báo → khung Risk alerts ghi lỗi, khối cũ có
 // Thử lại. Không gọi AI, không gửi thông báo, không có nút nào cho agent duyệt / xoá / phát hành.
@@ -40,20 +41,23 @@ export function CeoAiTab({ session, locale, shell }: { session: AuthSession; loc
     <div className="space-y-5 animate-fade-in">
       <CeoAiHeader locale={locale} shell={shell} />
       <div className="ceo-dp ceo-ai7" data-ceo-ai>
-        <CeoAiHero period={shell.period} today={shell.today} />
         <Suspense key={shell.period} fallback={<CeoAiSkeleton />}>
           <CeoAiBody session={session} shell={shell} />
         </Suspense>
       </div>
       <CeoAiAllAlerts session={session} />
-      <CeoApprovalsBox data={shell.approvals} defaultOpen={shell.approvalsOpen} />
     </div>
   );
 }
 
 async function CeoAiHeader({ locale, shell }: { locale: BizLocale; shell: CeoShellData }) {
   const t = await getTranslations("components.ceo.aiTab");
-  return <CeoHeader subtitle={t("subtitle")} active="ai" locale={locale} toolbar={false} shell={shell} />;
+  return (
+    <>
+      <CeoHeader subtitle={t("subtitle")} active="ai" locale={locale} shell={shell} />
+      <CeoTabHero tab="ai" locale={locale} title={t("hero.title")} desc={t("hero.desc")} period={shell.period} today={shell.today} />
+    </>
+  );
 }
 
 async function CeoAiSkeleton() {

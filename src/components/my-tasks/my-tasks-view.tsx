@@ -107,7 +107,7 @@ import type { QuickSpaceHint } from "@/lib/my-task-quick-model";
 import { MyApprovalsBody, codeAiKeysOf, useMyApprovals } from "@/components/approvals/my-approvals-button";
 import { MY_WORK_MOBILE_QUERY } from "@/lib/my-work-mobile-model";
 import { MyAiList } from "./my-work-sections";
-import { withoutApprovalDuplicates, type MyWorkSection } from "@/lib/my-work-sections-model";
+import { withoutApprovalDuplicates, type MyWorkStart } from "@/lib/my-work-sections-model";
 import { ScreenEmpty, ScreenError, ScreenLoading, ScreenNoResults } from "@/components/screen-state";
 import { useTranslations } from "next-intl";
 import { AgentIdsProvider } from "@/components/work-kind/agent-ids-context";
@@ -163,7 +163,8 @@ import { useTaskStatusSync } from "@/hooks/use-task-status-sync";
 // OGS-306: dòng việc điện thoại thành component dùng chung (src/components/task-row) với các danh sách việc của trang Khách / Nhãn / Dự án;
 // trượt trái (điện thoại) và menu ⋯ (dòng máy tính) cùng có Sửa (tấm sửa nhanh) / Lưu trữ / Xoá.
 // OGS-294: thanh tab luôn hiện (cả người chỉ có Việc của tôi) vì có thêm tab "Lịch" (link sang /calendar — màn W14); điện thoại (≤ 900px)
-// thanh chỉ có Việc của tôi · Lịch, nằm trên hàng chip. ?section=ai mở thẳng tab AI (link từ tab Lịch).
+// thanh chỉ có Việc của tôi · Lịch, nằm trên hàng chip. ?section=ai mở thẳng tab AI (link từ tab Lịch);
+// OGS-380: ?section=approvals mở Hộp xử lý lọc Chờ duyệt (link «Chờ tôi duyệt» từ Tổng quan CEO).
 // OGS-311: "Đang chờ" — việc tới ngày follow-up vào Hôm nay (Ngày của hôm nay / chip Hôm nay) kèm nhãn "Follow-up"; nút lọc "Chờ người khác"
 // (máy tính: hàng lọc; điện thoại: tấm Lọc + chip đang lọc) — lưu như bộ lọc khác (?wait=1). Luật: src/lib/work-waiting-model.ts.
 // OGS-309: phạm vi Nhóm / Toàn công ty có "Nhóm theo" Khối · PIC · Brand/Client (luật: src/lib/my-work-group-model.ts; nút + khối:
@@ -314,8 +315,11 @@ interface MyTasksViewProps {
   allWork?: { readOnlyOpen: boolean } | null;
   /** OGS-173: kế hoạch đọc từ URL trên server (chế độ, ngày, bộ lọc, phạm vi). */
   initialPlan?: MyPlanInitial;
-  /** OGS-294: tab mở đầu (?section=ai — bấm "AI cần tôi xử lý" từ tab Lịch) → tab Hộp xử lý, lọc AI cần xử lý. Không có → Công việc. */
-  initialSection?: MyWorkSection;
+  /**
+   * OGS-294: tab mở đầu (?section=ai — bấm "AI cần tôi xử lý" từ tab Lịch) → tab Hộp xử lý, lọc AI cần xử lý. OGS-380: ?section=approvals
+   * (link «Chờ tôi duyệt» từ Tổng quan CEO) → Hộp xử lý, lọc Chờ duyệt. Không có → Công việc.
+   */
+  initialSection?: MyWorkStart;
   /** OGS-318: thẻ đang lọc + chế độ xem đọc từ URL (?card=&mode=) trên server. */
   initialV3?: Partial<V3Prefs>;
   /** OGS-364: dòng mô tả trang — máy tính đặt trong hàng đầu trang (.hero của mockup) cạnh nút Việc mới. */
@@ -401,8 +405,8 @@ export function MyTasksView({
   const [calMonth, setCalMonth] = useState<Ymd>(monthStart(initialPlan?.date ?? initialData.plan?.from ?? initialData.today));
   const [marks, setMarks] = useState<MyTaskDayMarks | null>(null);
   /** OGS-318: tab Công việc · Hộp xử lý · lọc Hộp xử lý · thẻ đang lọc bảng · Danh sách / Lịch / Kanban. */
-  const [section, setSection] = useState<WorkPageSection>(initialSection === "ai" ? "inbox" : "tasks");
-  const [inboxFilter, setInboxFilter] = useState<InboxFilter>(initialSection === "ai" ? "ai" : "all");
+  const [section, setSection] = useState<WorkPageSection>(initialSection === "tasks" ? "tasks" : "inbox");
+  const [inboxFilter, setInboxFilter] = useState<InboxFilter>(initialSection === "tasks" ? "all" : initialSection);
   /** OGS-342: bộ lọc "Lọc từ CEO" đang áp (null = trang thường). Đang lọc thì mở thẻ "Mọi việc" để đủ danh sách. */
   const [ceo, setCeo] = useState<CeoLinkView | null>(ceoLink);
   const ceoRef = useRef(ceo);

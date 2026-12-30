@@ -11,18 +11,31 @@ import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useMediaQuery } from "@/components/spaces/calendar/calendar-hooks";
 import { CLIENT_STATUS_MSG, CANCEL_REASON_MAX, type ClientStatusValue } from "@/lib/crm/client-status-model";
 import { clientRowHref, type ClientListRow } from "@/lib/crm/clients-screen-model";
-import { KANBAN_CANCEL_STATUS, buildKanbanLanes, cancelReasonError, moveTargets, planKanbanMove } from "@/lib/crm/clients-status-board-model";
+import {
+  KANBAN_CANCEL_STATUS,
+  buildKanbanLanes,
+  cancelReasonError,
+  laneDropStatus,
+  moveTargets,
+  planKanbanMove,
+  type KanbanLaneConfig,
+} from "@/lib/crm/clients-status-board-model";
 import { cn } from "@/lib/utils";
 
 // OGS-357 — Kanban của tab Danh sách (?tab=list&view=kanban), theo mockup Tab 1: 5 cột (KANBAN_LANES — 1 mảng cấu hình), mỗi cột tiêu đề +
 // số đếm; thẻ ghi tên khách, dòng dưới "CUS · PIC"; bấm thẻ mở Client 360. Thay bảng "Trạng thái hồ sơ" chỉ xem của OGS-292.
-//  - Kéo thả (máy tính, chỉ CEO / Quản lý kinh doanh — can.dragKanban; máy chủ kiểm lại): thả sang cột khác → lưu ngay; vùng "Hủy" (chỉ hiện
-//    khi đang kéo) → hộp nhập lý do bắt buộc, bỏ trống không lưu được, đóng hộp thì thẻ ở nguyên cột cũ. Lưu lỗi (thiếu pháp nhân / PIC / đầu
-//    mối khi sang Đang hoạt động…) → thẻ về cột cũ + báo đúng câu máy chủ trả (nơi gọi — clients-list-tab.tsx — giữ trạng thái tạm).
+//  - OGS-378: cột gộp nhiều trạng thái (Tạm hoãn / Đã hủy) — tiêu đề nối tên các trạng thái, số đếm = mọi thẻ trong cột, mỗi thẻ có chip
+//    trạng thái ("Tạm hoãn" / "Đã hủy") để phân biệt.
+//  - Kéo thả (máy tính, chỉ CEO / Quản lý kinh doanh — can.dragKanban; máy chủ kiểm lại): thả sang cột khác → lưu trạng thái lưu của cột
+//    (laneDropStatus — cột Tạm hoãn / Đã hủy = Tạm hoãn; thả lại cột đang chứa thẻ → không đổi); vùng "Hủy" (chỉ hiện khi đang kéo) → hộp
+//    nhập lý do bắt buộc, bỏ trống không lưu được, đóng hộp thì thẻ ở nguyên cột cũ; lưu xong thẻ nằm ở cột Tạm hoãn / Đã hủy. Lưu lỗi (thiếu
+//    pháp nhân / PIC / đầu mối khi sang Đang hoạt động…) → thẻ về cột cũ + báo đúng câu máy chủ trả (nơi gọi — clients-list-tab.tsx — giữ trạng thái tạm).
 //  - Điện thoại (≤ 600px): cột rộng 80vw vuốt ngang (CSS), không kéo thả; nút "Đổi trạng thái" trên thẻ → cùng luật, cùng hộp lý do hủy.
 //  - Staff / Tài chính: chỉ xem — không kéo được, không có nút.
 
 const DRAG_TYPE = "application/x-ogs-client";
+/** Khoá "đang kéo qua" của vùng thả Hủy (khác mọi key cột). */
+const CANCEL_ZONE = "CANCEL_ZONE";
 
 export type ChangeClientStatus = (row: ClientListRow, to: ClientStatusValue, cancelReason?: string) => Promise<boolean>;
 
@@ -123,7 +136,7 @@ export function ClientsKanban({
   const phone = useMediaQuery("(max-width: 600px)", false);
   const dragEnabled = canDrag && !phone;
   const [dragId, setDragId] = useState<string | null>(null);
-  const [over, setOver] = useState<ClientStatusValue | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<ClientListRow | null>(null);
   const lanes = buildKanbanLanes(rows);
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -132,26 +145,30 @@ export function ClientsKanban({
     setDragId(null);
     setOver(null);
   };
+  const laneTitle = (lane: KanbanLaneConfig) => lane.statuses.map((s) => t(`status.${s}`)).join(" / ");
   const move = (row: ClientListRow, to: ClientStatusValue) => {
     const plan = planKanbanMove(row.status, to);
     if (plan === "none") return;
     if (plan === "askReason") setCancelling(row);
     else void onChangeStatus(row, to);
   };
-  const dropOn = (to: ClientStatusValue) => (e: DragEvent<HTMLElement>) => {
+  /** Thả vào cột (`lane`) hoặc vùng Hủy (`null`). */
+  const dropOn = (lane: KanbanLaneConfig | null) => (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     const id = e.dataTransfer.getData(DRAG_TYPE) || dragId;
     endDrag();
     const row = id ? byId.get(id) : undefined;
-    if (row) move(row, to);
+    if (!row) return;
+    const to = lane ? laneDropStatus(row.status, lane) : KANBAN_CANCEL_STATUS;
+    if (to) move(row, to);
   };
-  const dragOver = (to: ClientStatusValue) => (e: DragEvent<HTMLElement>) => {
+  const dragOver = (to: string) => (e: DragEvent<HTMLElement>) => {
     if (!dragId) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     if (over !== to) setOver(to);
   };
-  const dragLeave = (to: ClientStatusValue) => (e: DragEvent<HTMLElement>) => {
+  const dragLeave = (to: string) => (e: DragEvent<HTMLElement>) => {
     if (over === to && !e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
   };
 
@@ -160,17 +177,17 @@ export function ClientsKanban({
       <div className="kanban" data-clients-kanban role="list" aria-label={t("kanban.bang")}>
         {lanes.map((lane) => (
           <section
-            key={lane.status}
+            key={lane.key}
             role="listitem"
-            aria-label={t(`status.${lane.status}`)}
-            data-kanban-lane={lane.status}
-            className={cn("lane", over === lane.status && "over")}
-            onDragOver={dragEnabled ? dragOver(lane.status) : undefined}
-            onDragLeave={dragEnabled ? dragLeave(lane.status) : undefined}
-            onDrop={dragEnabled ? dropOn(lane.status) : undefined}
+            aria-label={laneTitle(lane)}
+            data-kanban-lane={lane.key}
+            className={cn("lane", over === lane.key && "over")}
+            onDragOver={dragEnabled ? dragOver(lane.key) : undefined}
+            onDragLeave={dragEnabled ? dragLeave(lane.key) : undefined}
+            onDrop={dragEnabled ? dropOn(lane) : undefined}
           >
             <h3>
-              <span>{t(`status.${lane.status}`)}</span>
+              <span>{laneTitle(lane)}</span>
               <span data-kanban-count title={t("kanban.soKhach", { count: lane.cards.length })}>
                 {lane.cards.length}
               </span>
@@ -201,6 +218,11 @@ export function ClientsKanban({
                       </Link>
                     </b>
                     <div className="meta">{[c.code ?? "—", c.pic?.name ?? "—"].join(" · ")}</div>
+                    {lane.statuses.length > 1 && (
+                      <span className={cn("chip kchip", c.status === KANBAN_CANCEL_STATUS && "cancelchip")} data-kanban-chip={c.status}>
+                        {t(`status.${c.status}`)}
+                      </span>
+                    )}
                     {canDrag && (
                       <div className="kmove" onClick={(e) => e.stopPropagation()}>
                         <OverflowMenu
@@ -227,11 +249,11 @@ export function ClientsKanban({
       </div>
       {dragEnabled && dragId && (
         <div
-          className={cn("dropcancel", over === KANBAN_CANCEL_STATUS && "over")}
+          className={cn("dropcancel", over === CANCEL_ZONE && "over")}
           data-kanban-cancel-zone
-          onDragOver={dragOver(KANBAN_CANCEL_STATUS)}
-          onDragLeave={dragLeave(KANBAN_CANCEL_STATUS)}
-          onDrop={dropOn(KANBAN_CANCEL_STATUS)}
+          onDragOver={dragOver(CANCEL_ZONE)}
+          onDragLeave={dragLeave(CANCEL_ZONE)}
+          onDrop={dropOn(null)}
         >
           {t("kanban.thaDeHuy")}
         </div>
