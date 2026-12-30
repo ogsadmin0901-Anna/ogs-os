@@ -4836,20 +4836,57 @@
         "chuaCoDuLieu": "No data for the selected filters."
       },
       "tasks": {
-        "tieuDe": "FIN tasks",
-        "goiY": "Tasks in the Finance area, the same records as the Tasks screen · {shown}/{total} tasks",
-        "ma": "Key",
-        "ten": "Title",
-        "nguoiLam": "Assignee",
-        "chuaGan": "Unassigned",
-        "han": "Due",
-        "trangThai": "Status",
-        "moViec": "Open task",
-        "chuaCoDuLieu": "No data",
-        "chuaCoDuLieuGoiY": "No FIN tasks match the filters. Only tasks you can see on the Tasks screen are listed (HR & FIN space members).",
-        "chuaCoHan": "No due date",
-        "ghiChuHan": "From–To filters by due date. Tasks without a due date are always listed, at the bottom.",
-        "conNua": "{n} more tasks — narrow the filters to see them"
+        "aria": "Finance tasks",
+        "card": {
+          "todo": "To do",
+          "doing": "In progress",
+          "done": "Done",
+          "overdue": "Overdue"
+        },
+        "phanTramXong": "{percent}% done",
+        "goiYQuaHan": "Not done, past due",
+        "tieuDe": "Finance tasks",
+        "moTa": "Finance area tasks — the same tasks as My work, Calendar and Kanban.",
+        "moTatCa": "Expand all",
+        "thuTatCa": "Collapse all",
+        "locBrand": {
+          "all": "All brands",
+          "none": "No brand"
+        },
+        "locBrandAria": "Filter by brand",
+        "locUuTien": {
+          "all": "All priorities",
+          "CRITICAL": "P0 · Critical",
+          "HIGH": "P1 · High",
+          "MEDIUM": "P2 · Medium",
+          "LOW": "P3 · Low"
+        },
+        "locUuTienAria": "Filter by priority",
+        "locPic": {
+          "all": "All PICs",
+          "none": "Unassigned"
+        },
+        "locPicAria": "Filter by PIC",
+        "tuanAria": "Weekly progress",
+        "tuanTieuDe": "Weekly progress · {start} – {end}",
+        "tuanSo": "{done}/{total} tasks · {percent}%",
+        "chuaGiao": "Unassigned",
+        "nhomXong": "{done}/{total} done",
+        "bangAria": "Tasks of {name}",
+        "col": {
+          "task": "Task",
+          "brand": "Brand",
+          "status": "Status",
+          "priority": "Priority",
+          "deadline": "Deadline",
+          "code": "Task code"
+        },
+        "quaHan": "Overdue",
+        "trong": "No finance tasks in this period.",
+        "trongLoc": "No tasks match the filters. Try clearing filters instead of creating duplicates.",
+        "chuaCoNgay": "{n} tasks without a date · not counted in the numbers or weekly progress",
+        "khongTaiDuoc": "Couldn't load finance tasks",
+        "chiXem": "You can only view tasks in this tab — no creating tasks, no status changes."
       },
       "recon": {
         "mo": "Open",
@@ -15147,6 +15184,39 @@
       "apDung": {
         "finance": "Changes apply only to the Finance Working File table.",
         "hr": "Changes apply only to the People Working File table."
+      },
+      "fin": {
+        "moTa": "Finance file links (Drive, Sheet, Doc, Slides) · originals are not copied, Drive access is unchanged.",
+        "themLinkNut": "＋ Add link",
+        "xuatCsv": "Export CSV",
+        "tim": "Search Working File",
+        "timGoiY": "Search file name, type...",
+        "moiType": "All types",
+        "moiSource": "All sources",
+        "moiStatus": "All statuses",
+        "locType": "Filter by Type",
+        "locSource": "Filter by Source",
+        "locStatus": "Filter by Status",
+        "sourceInternal": "Internal",
+        "sourceExternal": "External",
+        "statusActive": "Active",
+        "statusClosed": "Closed",
+        "dangHien": "Showing {x}/{y} links",
+        "chiTietTen": "Details of {name}",
+        "cotCreated": "Created time",
+        "khongRoNguoiThem": "Unknown creator",
+        "chuaCoGoiYThem": "Click ＋ Add link to save the first file link.",
+        "khongKhop": "No links match the filters",
+        "khongKhopGoiY": "Change the keyword or filters, or click Clear filters.",
+        "khongKhopGoiYClosed": "{closed} links are hidden — choose All statuses to also see {closed} links.",
+        "trungUrl": "This link already exists in {n} other rows: {names}. You can still save if you need to keep both.",
+        "suaCotTieuDe": "Edit columns",
+        "suaCotMoTa": "Show / hide columns just for you — other people are not affected and column data is kept.",
+        "suaCotMoTaCeo": "Show / hide columns just for you. Click ✎ to rename, edit options or delete a column — applies to the whole Finance Working File table.",
+        "cotTuThem": "· custom column",
+        "khoiPhucMacDinh": "Restore defaults",
+        "daKhoiPhuc": "Restored the 6 default columns",
+        "cotMoTaCeo": "Only the CEO can add, rename or delete columns. Applies to the Finance Working File table."
       }
     },
     "taskRow": {
@@ -18410,6 +18480,9 @@
     "workingFileKhongCoQuyen": "Only the CEO and the Finance & People role can view Working Files",
     "workingFileKhongTimThay": "File not found — reload the page",
     "workingFileKhongDuocXoa": "Only the CEO or the person who added this file can delete it",
+    "workingFileChiCeoSuaCot": "Only the CEO can add, rename or delete columns of the Finance Working File",
+    "workingFileKhongXoaType": "The Type column of the Finance Working File can't be deleted",
+    "workingFileCotKhongHopLe": "Invalid column list — reload the page",
     "waitingTenQuaDai": "The waited-for name can be at most 100 characters",
     "waitingChoGiQuaDai": "\"Waiting for what\" can be at most 200 characters",
     "waitingNgayKhongHopLe": "Invalid follow-up date",

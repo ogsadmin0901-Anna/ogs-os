@@ -119,6 +119,10 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   workingFileKhongCoQuyen: "Chỉ CEO và vai Tài chính & Nhân sự xem được Working File",
   workingFileKhongTimThay: "Không tìm thấy file này — tải lại trang",
   workingFileKhongDuocXoa: "Chỉ CEO hoặc người thêm xoá được file này",
+  // OGS-396 — bản FIN Studio V4 của Working File Tài chính (actions/working-file-columns.ts + fin-working-files.ts).
+  workingFileChiCeoSuaCot: "Chỉ CEO thêm, đổi tên hay xoá cột của Working File Tài chính",
+  workingFileKhongXoaType: "Cột Type của Working File Tài chính không xoá được",
+  workingFileCotKhongHopLe: "Danh sách cột không hợp lệ — tải lại trang",
   // OGS-266 — thông báo đẩy Web Push (actions/web-push.ts, lib/push/web-push-model.ts).
   taiKhoanAgentKhongNhanThongBaoDay: "Tài khoản Agent không nhận thông báo đẩy",
   mayChuChuaBatThongBaoDay: "Máy chủ chưa bật thông báo đẩy — nhờ quản trị đặt khoá VAPID",

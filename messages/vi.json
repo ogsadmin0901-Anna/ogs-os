@@ -4836,20 +4836,57 @@
         "chuaCoDuLieu": "Chưa có dữ liệu theo bộ lọc đang chọn."
       },
       "tasks": {
-        "tieuDe": "Việc FIN",
-        "goiY": "Việc thuộc Không gian Tài chính, cùng bản ghi với màn Công việc · {shown}/{total} việc",
-        "ma": "Mã",
-        "ten": "Tên",
-        "nguoiLam": "Người làm",
-        "chuaGan": "Chưa gán",
-        "han": "Hạn",
-        "trangThai": "Trạng thái",
-        "moViec": "Mở việc",
-        "chuaCoDuLieu": "Chưa có dữ liệu",
-        "chuaCoDuLieuGoiY": "Không có việc FIN nào theo bộ lọc. Chỉ hiện việc bạn xem được ở màn Công việc (cần là thành viên nhóm HR & FIN).",
-        "chuaCoHan": "Chưa có hạn",
-        "ghiChuHan": "Lọc Từ–Đến theo hạn của việc. Việc chưa có hạn luôn hiện, xếp cuối bảng.",
-        "conNua": "Còn {n} việc nữa — thu hẹp bộ lọc để xem"
+        "aria": "Công việc Tài chính",
+        "card": {
+          "todo": "Cần làm",
+          "doing": "Đang làm",
+          "done": "Hoàn thành",
+          "overdue": "Quá hạn"
+        },
+        "phanTramXong": "{percent}% hoàn thành",
+        "goiYQuaHan": "Chưa xong, đã quá hạn",
+        "tieuDe": "Công việc Tài chính",
+        "moTa": "Việc khối Tài chính — cùng việc với Việc của tôi, Lịch và Kanban.",
+        "moTatCa": "Mở tất cả",
+        "thuTatCa": "Thu gọn tất cả",
+        "locBrand": {
+          "all": "Mọi brand",
+          "none": "Chưa có nhãn"
+        },
+        "locBrandAria": "Lọc theo Brand",
+        "locUuTien": {
+          "all": "Mọi ưu tiên",
+          "CRITICAL": "P0 · Khẩn cấp",
+          "HIGH": "P1 · Cao",
+          "MEDIUM": "P2 · Vừa",
+          "LOW": "P3 · Thấp"
+        },
+        "locUuTienAria": "Lọc theo ưu tiên",
+        "locPic": {
+          "all": "Mọi PIC",
+          "none": "Chưa giao"
+        },
+        "locPicAria": "Lọc theo PIC",
+        "tuanAria": "Tiến độ tuần",
+        "tuanTieuDe": "Weekly progress · {start} – {end}",
+        "tuanSo": "{done}/{total} việc · {percent}%",
+        "chuaGiao": "Chưa giao",
+        "nhomXong": "{done}/{total} hoàn thành",
+        "bangAria": "Việc của {name}",
+        "col": {
+          "task": "Task",
+          "brand": "Brand",
+          "status": "Status",
+          "priority": "Priority",
+          "deadline": "Deadline",
+          "code": "Task code"
+        },
+        "quaHan": "Quá hạn",
+        "trong": "Chưa có việc Tài chính trong kỳ này.",
+        "trongLoc": "Không có việc khớp bộ lọc. Thử xóa lọc thay vì tạo trùng.",
+        "chuaCoNgay": "{n} việc chưa có ngày · không tính vào số và tiến độ tuần",
+        "khongTaiDuoc": "Không tải được việc Tài chính",
+        "chiXem": "Bạn chỉ có quyền xem việc ở tab này — không tạo việc, không đổi trạng thái."
       },
       "recon": {
         "mo": "Mở",
@@ -15147,6 +15184,39 @@
       "apDung": {
         "finance": "Thay đổi chỉ áp dụng cho bảng Working File của Tài chính.",
         "hr": "Thay đổi chỉ áp dụng cho bảng Working File của Nhân sự."
+      },
+      "fin": {
+        "moTa": "Link file của Tài chính (Drive, Sheet, Doc, Slides) · bản gốc không sao chép, không đổi quyền Drive.",
+        "themLinkNut": "＋ Thêm link",
+        "xuatCsv": "Xuất CSV",
+        "tim": "Tìm Working File",
+        "timGoiY": "Tìm tên file, loại...",
+        "moiType": "Mọi type",
+        "moiSource": "Mọi source",
+        "moiStatus": "Mọi status",
+        "locType": "Lọc theo Type",
+        "locSource": "Lọc theo Source",
+        "locStatus": "Lọc theo Status",
+        "sourceInternal": "Internal",
+        "sourceExternal": "External",
+        "statusActive": "Active",
+        "statusClosed": "Closed",
+        "dangHien": "Đang hiện {x}/{y} link",
+        "chiTietTen": "Chi tiết {name}",
+        "cotCreated": "Created time",
+        "khongRoNguoiThem": "Không rõ người thêm",
+        "chuaCoGoiYThem": "Bấm ＋ Thêm link để lưu link file đầu tiên.",
+        "khongKhop": "Không có link khớp bộ lọc",
+        "khongKhopGoiY": "Đổi từ khoá hoặc bộ lọc, hoặc bấm Xoá bộ lọc.",
+        "khongKhopGoiYClosed": "Link {closed} đang ẩn — chọn Mọi status để xem cả link {closed}.",
+        "trungUrl": "Link này đã có ở {n} dòng khác: {names}. Vẫn lưu được nếu cần giữ cả hai.",
+        "suaCotTieuDe": "Sửa cột",
+        "suaCotMoTa": "Bật / tắt cột cho riêng bạn — người khác không bị ảnh hưởng, dữ liệu cột vẫn giữ nguyên.",
+        "suaCotMoTaCeo": "Bật / tắt cột cho riêng bạn. Bấm ✎ để đổi tên, sửa lựa chọn hay xoá cột — áp dụng cho cả bảng Working File Tài chính.",
+        "cotTuThem": "· cột tự thêm",
+        "khoiPhucMacDinh": "Khôi phục mặc định",
+        "daKhoiPhuc": "Đã khôi phục 6 cột mặc định",
+        "cotMoTaCeo": "Chỉ CEO thêm, đổi tên hay xoá cột. Áp dụng cho bảng Working File của Tài chính."
       }
     },
     "taskRow": {
@@ -18410,6 +18480,9 @@
     "workingFileKhongCoQuyen": "Chỉ CEO và vai Tài chính & Nhân sự xem được Working File",
     "workingFileKhongTimThay": "Không tìm thấy file này — tải lại trang",
     "workingFileKhongDuocXoa": "Chỉ CEO hoặc người thêm xoá được file này",
+    "workingFileChiCeoSuaCot": "Chỉ CEO thêm, đổi tên hay xoá cột của Working File Tài chính",
+    "workingFileKhongXoaType": "Cột Type của Working File Tài chính không xoá được",
+    "workingFileCotKhongHopLe": "Danh sách cột không hợp lệ — tải lại trang",
     "waitingTenQuaDai": "Tên người được chờ tối đa 100 ký tự",
     "waitingChoGiQuaDai": "Chờ gì tối đa 200 ký tự",
     "waitingNgayKhongHopLe": "Ngày follow-up không hợp lệ",

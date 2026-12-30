@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
 import { forbidden, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ScreenErrorRefresh } from "@/components/screen-state";
@@ -7,9 +8,9 @@ import { RevenueAnnexesTab, RevenueContractsTab, RevenueInvoicesTab } from "@/co
 import { PnlTab } from "@/components/finance/pnl-tab";
 import { FinanceFrame, FinanceUnderConstruction } from "@/components/finance/finance-frame";
 import { FinanceDashboard } from "@/components/finance/finance-dashboard";
-import { FinanceTasksTab } from "@/components/finance/finance-tasks-tab";
+import { FinWorkTab } from "@/components/finance/fin-work-tab";
 import { ArApTab, ReconciliationTab } from "@/components/finance/recon-arap-tabs";
-import { WorkingFilesTab } from "@/components/working-files/working-files-tab";
+import { FinWorkingFilesTab } from "@/components/finance/fin-working-files-tab";
 import { canUseFinanceBankSheet, canViewFinanceRecon, financeViewerOf } from "@/lib/finance/finance-access";
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
@@ -25,7 +26,7 @@ import {
   subtabsOf,
   type FinanceLocation,
 } from "@/lib/finance/finance-catalog";
-import { currentMonthRange, filterFieldsOf, financeHref, parseFinanceFilters, scopeValueMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
+import { currentMonthRange, financeHref, frameFieldsOf, parseFinanceFilters, scopeValueMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
 import { loadArApAging, loadFinanceOptions, loadPeriodRows, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
@@ -35,14 +36,16 @@ import {
   loadContractListFor,
   loadDashboardView,
   loadExpenseRowsFor,
-  loadFinTasks,
   loadLegacyAnnexRowsFor,
   loadRevenueInvoiceRows,
   loadScopeOptions,
 } from "@/lib/finance/finance-v63-queries";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { annexListFor } from "@/lib/annexes/annex-server";
-import { canSeeWorkingFiles, loadWorkingFiles } from "@/lib/working-files/working-file-server";
+import { canSeeWorkingFiles, loadFinWorkingFiles } from "@/lib/working-files/working-file-server";
+import { vnYmd } from "@/lib/calendar-time";
+import { FIN_WORK_PREFS_COOKIE, cleanFinWorkAnchor, parseFinWorkPrefs } from "@/lib/finance/fin-work-model";
+import { loadFinWork } from "@/lib/finance/fin-work-server";
 
 // /finance V6.3 (OGS-201, màn W09): 9 tab ĐÚNG thứ tự Dashboard · Tasks · Revenue & Invoice · Expense & Payment · Bank Transactions ·
 // Bank Reconciliation · AR & AP Tracker · P&L · Financial Model 2027 (?tab=, mục con ?sub=). Màn cũ (OGS-69 / 85 / 177) dùng lại làm tab /
@@ -59,6 +62,9 @@ import { canSeeWorkingFiles, loadWorkingFiles } from "@/lib/working-files/workin
 // → 403; action Working File cũng tự chặn.
 // OGS-395: tab Giao dịch NH + Đối soát có thêm nút "Nhập từ Sheet" + "Xuất Excel (FO)" (file FO sheet 05 + 06) — chỉ quyền riêng
 // finance.bank.sheet (CEO, Finance; Admin qua bypass; Kế toán không thấy); action / route xuất kiểm lại.
+// OGS-396 (FIN Studio V4): tab Công việc (?tab=tasks) + Working File (?tab=files) dựng lại theo bố cục Client Studio V3 — Công việc: FinWorkTab
+// (kỳ + 4 thẻ + Weekly progress + nhóm PIC, thanh lọc chung ẨN ở tab này — frameFieldsOf); Working File: FinWorkingFilesTab (6 cột, Type,
+// Sửa cột theo từng người, Xuất CSV). Trang Nhân sự /hr/files giữ WorkingFilesTab cũ.
 // OGS-402 (FIN Studio V4): tab Doanh thu & Hóa đơn — Hóa đơn: 4 thẻ KPI + bảng 12 cột + drawer, kỳ theo ngày ghi nhận, lọc phụ Khớp NH
 // (?match=), nút Xuất CSV; Hợp đồng: chỉ hợp đồng chính; Phụ lục: phụ lục V6.3 + phụ lục cũ (revenue-v4-tabs.tsx).
 
@@ -83,7 +89,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   if (!canFiles && FINANCE_WORKING_FILE_TABS.includes(loc.tab)) forbidden();
   const filters = parseFinanceFilters(params, loc, now);
   const defaults = currentMonthRange(now);
-  const fields = filterFieldsOf(loc);
+  // OGS-396: tab Công việc ẩn thanh lọc chung (bộ lọc riêng trong tab).
+  const fields = frameFieldsOf(loc);
   const locale = await getFinLocale();
   const t = finMessages(locale);
   const [tTab, tSub] = await Promise.all([getTranslations("common.financeTab"), getTranslations("common.financeSub")]);
@@ -159,8 +166,10 @@ async function renderTab(
     case "dashboard":
       return <FinanceDashboard view={await loadDashboardView(filters)} locale={locale} />;
     case "tasks": {
-      const { rows, total } = await loadFinTasks(session, filters);
-      return <FinanceTasksTab rows={rows} total={total} />;
+      // OGS-396: kỳ đã lưu của người xem (cookie riêng tab) + ?date= (ngày mốc) — mặc định Tuần chứa hôm nay.
+      const prefs = parseFinWorkPrefs((await cookies()).get(FIN_WORK_PREFS_COOKIE)?.value);
+      const work = await loadFinWork(session, { view: prefs.view, anchor: cleanFinWorkAnchor(params.date, vnYmd(now)), now });
+      return <FinWorkTab initial={work} canEdit={session.user.role !== "SYSTEM"} />;
     }
     case "revenue": {
       if (loc.sub === "contracts") {
@@ -214,10 +223,10 @@ async function renderTab(
       return <PnlTab view={view} locale={locale} nowIso={now.toISOString()} inFrame />;
     }
     case "files": {
-      // OGS-302: loader tự kiểm quyền lại — không phải CEO / vai gộp → null, không đọc dòng nào.
-      const data = await loadWorkingFiles(session, "finance");
+      // OGS-302: loader tự kiểm quyền lại — không phải CEO / vai gộp → null, không đọc dòng nào. OGS-396: bản FIN Studio V4.
+      const data = await loadFinWorkingFiles(session);
       if (!data) forbidden();
-      return <WorkingFilesTab area="finance" data={data} />;
+      return <FinWorkingFilesTab data={data} />;
     }
     default:
       return <FinanceUnderConstruction />;
