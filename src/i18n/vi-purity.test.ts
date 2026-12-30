@@ -154,6 +154,19 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     ],
   },
   { prefix: "components.workingFiles.", words: ["working", "active", "closed", "drive", "sheet", "slides"] },
+  // OGS-396: FIN Studio V4 — tab Working File của Tài chính: tên cột / giá trị / ô lọc đúng nguyên văn spec + mockup Client Studio V3 (Name,
+  // URL, Type, Source, Status, Created time, "Mọi type / source / status", Internal / External, Drive / Sheet / Doc / Slides).
+  {
+    prefix: "components.workingFiles.fin.",
+    words: ["working", "type", "source", "status", "internal", "external", "active", "closed", "created", "time", "drive", "sheet", "doc", "slides"],
+  },
+  { prefix: "serverErrors.workingFileKhongXoaType", words: ["type"] },
+  // OGS-396: tab Công việc của Tài chính — 6 cột đúng nguyên văn spec (Task | Brand | Status | Priority | Deadline | Task code), thanh
+  // "Weekly progress", ô lọc Brand, "Kanban".
+  {
+    prefix: "components.finance.tasks.",
+    words: ["task", "brand", "status", "priority", "deadline", "code", "weekly", "progress", "kanban"],
+  },
   { prefix: "common.financeTab.files", words: ["working"] },
   { prefix: "components.hr.hrUi.tab.files", words: ["working"] },
   { prefix: "serverErrors.workingFile", words: ["working"] },

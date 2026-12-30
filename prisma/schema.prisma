@@ -2490,6 +2490,7 @@ model User {
   createdWorkingLinks        CustomerWorkingLink[]    @relation("CustomerWorkingLinkCreatedBy")
   /// Working File của Tài chính / Nhân sự do người này thêm (OGS-302).
   createdWorkingFiles        OfficeWorkingFile[]      @relation("OfficeWorkingFileCreatedBy")
+  workingFileColumnPrefs     OfficeWorkingFileColumnPref[]
   ownedCampaigns             CrmCampaign[]            @relation("CampaignOwner")
   createdCampaigns           CrmCampaign[]            @relation("CampaignCreatedBy")
   campaignContacts           CrmCampaignContact[]     @relation("CampaignContactAssignee")
@@ -5507,6 +5508,20 @@ model OfficeWorkingFile {
   @@index([area, createdAt])
   @@index([createdById])
   @@map("office_working_file")
+}
+
+/// OGS-396 — bật / tắt cột bảng Working File RIÊNG TỪNG NGƯỜI (FIN Studio V4, hiện chỉ khu Tài chính dùng). 1 dòng = 1 người × 1 khu:
+/// `visible` = danh sách id cột đang bật (office_working_file_column.id). Không có dòng = 6 cột mặc định; "Khôi phục mặc định" xoá dòng.
+/// Chỉ là lựa chọn hiển thị — không đụng dữ liệu cột / link. Xoá người → dòng xoá theo.
+model OfficeWorkingFileColumnPref {
+  userId    String                @map("user_id") @db.VarChar(30)
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  area      OfficeWorkingFileArea
+  visible   Json                  @default("[]")
+  updatedAt DateTime              @updatedAt @map("updated_at") @db.Timestamptz()
+
+  @@id([userId, area])
+  @@map("office_working_file_column_pref")
 }
 
 /// Danh mục Đối tác giới thiệu khách của space CRM (OGS-59) — chỉ tên + quan hệ, không có tài khoản đăng nhập.
