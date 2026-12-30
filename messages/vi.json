@@ -14284,7 +14284,11 @@
           "daThu": "Đã thu",
           "daThuGoiY": "{p}% giá trị HĐ",
           "conPhaiThu": "Còn phải thu",
-          "conPhaiThuGoiY": "Giá trị HĐ trừ đã thu"
+          "conPhaiThuGoiY": "Giá trị HĐ trừ đã thu",
+          "tienCoc": "Tiền cọc",
+          "tienCocGoiY": "Đã thu trên hóa đơn Đặt cọc — không tính vào Đã thu",
+          "thuHo": "Thu hộ",
+          "thuHoGoiY": "Đã thu trên hóa đơn Thu hộ (TK 3388) — không tính vào Đã thu"
         },
         "kanban": {
           "bang": "Kanban theo trạng thái khách",
@@ -14298,7 +14302,7 @@
           "daChuyen": "Đã chuyển {name} sang {status}",
           "khongLuuDuoc": "Chưa đổi được trạng thái — thẻ đã về chỗ cũ.",
           "lyDoTieuDe": "Hủy khách {name}",
-          "lyDoMoTa": "Khách sẽ chuyển sang Đã hủy và rời khỏi Kanban.",
+          "lyDoMoTa": "Khách sẽ chuyển sang Đã hủy, thẻ nằm ở cột Tạm hoãn / Đã hủy.",
           "lyDoNhan": "Lý do hủy",
           "lyDoGoiY": "Vì sao hủy khách này?",
           "lyDoBatBuoc": "Nhập lý do hủy trước khi lưu.",
@@ -14878,7 +14882,11 @@
         "themDauMoi": "＋ Thêm",
         "thongTinPhapLy": "Thông tin & pháp lý",
         "moDeXem": "Mở để xem",
-        "thuGon": "Thu gọn"
+        "thuGon": "Thu gọn",
+        "tienCoc": "Tiền cọc",
+        "tienCocGoiY": "Đã thu trên hóa đơn Đặt cọc — không tính vào Đã thu",
+        "thuHo": "Thu hộ",
+        "thuHoGoiY": "Đã thu trên hóa đơn Thu hộ (TK 3388) — không tính vào Đã thu"
       }
     },
     "workingLinks": {

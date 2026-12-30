@@ -14284,7 +14284,11 @@
           "daThu": "Collected",
           "daThuGoiY": "{p}% of contract value",
           "conPhaiThu": "Outstanding",
-          "conPhaiThuGoiY": "Contract value minus collected"
+          "conPhaiThuGoiY": "Contract value minus collected",
+          "tienCoc": "Deposits",
+          "tienCocGoiY": "Collected on Deposit invoices — not included in Collected",
+          "thuHo": "Collected on behalf",
+          "thuHoGoiY": "Collected on behalf invoices (account 3388) — not included in Collected"
         },
         "kanban": {
           "bang": "Kanban by client status",
@@ -14298,7 +14302,7 @@
           "daChuyen": "Moved {name} to {status}",
           "khongLuuDuoc": "Status not changed — the card is back in place.",
           "lyDoTieuDe": "Cancel client {name}",
-          "lyDoMoTa": "The client will become Cancelled and leave the Kanban.",
+          "lyDoMoTa": "The client will become Cancelled; the card stays in the On hold / Cancelled column.",
           "lyDoNhan": "Cancel reason",
           "lyDoGoiY": "Why is this client cancelled?",
           "lyDoBatBuoc": "Enter a cancel reason before saving.",
@@ -14878,7 +14882,11 @@
         "themDauMoi": "＋ Add",
         "thongTinPhapLy": "Info & legal",
         "moDeXem": "Open to view",
-        "thuGon": "Collapse"
+        "thuGon": "Collapse",
+        "tienCoc": "Deposits",
+        "tienCocGoiY": "Collected on Deposit invoices — not included in Collected",
+        "thuHo": "Collected on behalf",
+        "thuHoGoiY": "Collected on behalf invoices (account 3388) — not included in Collected"
       }
     },
     "workingLinks": {
