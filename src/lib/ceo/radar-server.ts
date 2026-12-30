@@ -480,8 +480,9 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
 const CASHFLOW_REVENUE_TYPES: FinRevenueType[] = ["REVENUE", "DEPOSIT", "COLLECTION_3388"];
 
 /**
- * Khối E: hoá đơn (Dịch vụ / Cọc / Thu hộ) có ngày tính doanh thu trong kỳ (OGS-401 D1: ngày ghi nhận, trống thì ngày hoá đơn) + khoản chi GẮN HỢP ĐỒNG ngày trong kỳ (khách = khách của dự án của hợp
- * đồng; đã chi = đã nối giao dịch NH chiều Ra tới hôm nay — như unpaidExpenseWhere) + khoản thu Dịch vụ của khối A + brand của khách. Chỉ đọc.
+ * Khối E: hoá đơn (Dịch vụ / Cọc / Thu hộ) có ngày tính doanh thu trong kỳ (OGS-401 D1: ngày ghi nhận, trống thì ngày hoá đơn) + khoản chi GẮN
+ * HỢP ĐỒNG ngày trong kỳ (khách = khách của dự án của hợp đồng; OGS-403: chỉ khoản chi ĐÃ DUYỆT, đã chi = Σ đợt chi có Ngày chi ≤ hôm nay —
+ * cùng nguồn với Phải trả của Finance) + khoản thu Dịch vụ của khối A + brand của khách. Chỉ đọc.
  */
 async function loadClientCashflow(view: RadarView, items: readonly RadarCashItem[], today: string): Promise<ClientCashflow> {
   const dates = { gte: dbDay(view.range.from), lte: dbDay(view.range.to) };
@@ -492,12 +493,12 @@ async function loadClientCashflow(view: RadarView, items: readonly RadarCashItem
       take: ROW_CAP,
     }),
     db.finExpense.findMany({
-      where: { date: dates, contractId: { not: null } },
+      where: { date: dates, contractId: { not: null }, approvalStatus: "DA_DUYET" },
       select: {
         amountExVat: true,
         vatRate: true,
         date: true,
-        bankTransaction: { select: { direction: true, date: true } },
+        payments: { where: { deletedAt: null, paidDate: { lte: dbDay(today) } }, select: { amount: true } },
         contract: { select: { project: { select: projectCustomerSelect } } },
       },
       take: ROW_CAP,
@@ -517,13 +518,12 @@ async function loadClientCashflow(view: RadarView, items: readonly RadarCashItem
   });
   const expenseFacts: CashflowExpenseFact[] = expenses.map((e) => {
     const c = customerOfProject(e.contract?.project);
-    const bank = e.bankTransaction;
     return {
       customerId: c?.id ?? null,
       customerName: c?.name ?? null,
       date: ymd(e.date)!,
       gross: grossAmount(num(e.amountExVat), num(e.vatRate)),
-      paid: !!bank && bank.direction === "OUT" && ymd(bank.date)! <= today,
+      paid: e.payments.reduce((sum, p) => sum + num(p.amount), 0),
     };
   });
   const customerIds = [

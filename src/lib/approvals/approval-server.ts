@@ -17,7 +17,8 @@ import { parseCodeReview, type ReviewComment } from "@/lib/agent/code-review-vie
 import { htmlToText } from "@/lib/agent/markdown";
 import { QUOTE_STATUS_LABEL, quoteLogText, quoteProfileHref, CUSTOMER_QUOTE_FIELD } from "@/lib/quotes/quote-model";
 import { returnQuoteFor, stepQuoteFor } from "@/lib/quotes/quote-server";
-import { returnAnnexFor, stepAnnexFor } from "@/lib/annexes/annex-server";
+import { approveAnnexFor } from "@/lib/annexes/annex-server";
+import { annexStoredStatuses } from "@/lib/annexes/annex-model";
 import { approveBudgetFor, approvePlanFor, returnBudgetFor, returnPlanFor } from "@/lib/budgets/budget-server";
 import { BUDGET_MSG, budgetNotFound } from "@/lib/budgets/budget-model";
 import {
@@ -154,8 +155,9 @@ async function readQuotes(session: AuthSession, viewer: ApprovalViewer): Promise
 async function readAnnexes(viewer: ApprovalViewer): Promise<ApprovalItem[]> {
   if (viewer.kind !== "ceo") return [];
   const rows = await db.annex.findMany({
-    where: { status: "SUBMITTED" },
-    select: { id: true, number: true, status: true, updatedAt: true, createdBy: PERSON, client: { select: { name: true } }, brand: { select: { name: true } } },
+    // OGS-368: chờ CEO = «Đang soạn» (gồm trạng thái cũ chưa chuyển) + có link bản nháp + CEO chưa duyệt (annexWaitsFor lọc lại).
+    where: { status: { in: annexStoredStatuses("DRAFTING") as Prisma.EnumAnnexStatusFilter["in"] }, ceoApprovedAt: null, finalFileUrl: { not: null } },
+    select: { id: true, number: true, status: true, finalFileUrl: true, ceoApprovedAt: true, updatedAt: true, createdBy: PERSON, client: { select: { name: true } }, brand: { select: { name: true } } },
     orderBy: { updatedAt: "asc" },
     take: SOURCE_CAP,
   });
@@ -165,11 +167,11 @@ async function readAnnexes(viewer: ApprovalViewer): Promise<ApprovalItem[]> {
       id: approvalItemId("annex", r.id),
       kind: "annex",
       title: `${r.client.name} · ${r.brand.name}`,
-      code: r.number,
+      code: r.number ?? "—",
       context: null,
       level: viewerLevel(viewer),
       submittedBy: person(r.createdBy),
-      // Phụ lục không lưu giờ trình riêng: lần sửa cuối = lúc trình (sau khi trình phụ lục chỉ đọc).
+      // Phụ lục không lưu giờ trình riêng: lần sửa cuối (thường là lúc dán link bản nháp).
       submittedAt: iso(r.updatedAt),
       href: `/finance/annexes/${r.id}`,
       canRequestChanges: canRequestChangesAt(viewer, "annex"),
@@ -475,7 +477,7 @@ export async function approveApprovalFor(session: AuthSession, rawId: unknown): 
       return { id, kind, status: q.status };
     }
     case "annex": {
-      const a = await stepAnnexFor(session, sourceId, "ceo-approve");
+      const a = await approveAnnexFor(session, sourceId);
       return { id, kind, status: a.status };
     }
     case "plan": {
@@ -515,7 +517,7 @@ async function notifyReturned(userId: string | null | undefined, session: AuthSe
 
 /**
  * Trả sửa (lý do bắt buộc — rỗng → 400, không đổi gì). Gọi bước trả về sẵn có của nguồn (spec mục 12): việc → Trả sửa của duyệt 2 cấp (về
- * Đang làm); báo giá → Phiên bản mới (bản đang chờ → Đã thay thế, bản mới ở Nháp); phụ lục / kế hoạch / ngân sách → về Nháp. Lý do lưu ở
+ * Đang làm); báo giá → Phiên bản mới (bản đang chờ → Đã thay thế, bản mới ở Nháp); kế hoạch / ngân sách → về Nháp (phụ lục: không Trả sửa — OGS-368). Lý do lưu ở
  * chỗ ghi chú sẵn có (bình luận việc / lịch sử khách / audit_log) và báo người đã trình.
  */
 export async function requestChangesFor(session: AuthSession, rawId: unknown, body: Record<string, unknown>): Promise<ApprovalDecisionResult> {
@@ -546,11 +548,6 @@ export async function requestChangesFor(session: AuthSession, rawId: unknown, bo
       }
       return { id, kind, status: out.quote.status };
     }
-    case "annex": {
-      const a = await returnAnnexFor(session, sourceId, reason, RETURN_LOG.action);
-      await notifyReturned(a.created_by?.id, session, a.number, reason, `/finance/annexes/${a.id}`);
-      return { id, kind, status: a.status };
-    }
     case "plan": {
       await assertBudgetStatus("plan", sourceId, viewer);
       const out = await returnPlanFor(session, sourceId, reason, RETURN_LOG.action);
@@ -563,5 +560,8 @@ export async function requestChangesFor(session: AuthSession, rawId: unknown, bo
       await notifyReturned(out.notifyUserId, session, out.budget.period, reason, null);
       return { id, kind, status: out.budget.status };
     }
+    // OGS-368: phụ lục không còn bước trả về (canRequestChangesAt "annex" = false — đã chặn ở trên).
+    case "annex":
+      throw approvalNoReturnStep();
   }
 }

@@ -148,33 +148,36 @@ test("Luồng ra tiền: chạy đủ 7 bước — Bước hiện tại và d�
   assert.equal(f.confirmed, false);
 
   f = run([q(1, "SUPERSEDED"), q(2, "CONFIRMED")]);
-  assert.equal(f.stage, "drafting-annex");
+  assert.equal(f.stage, "awaiting-prj", "OGS-368: khách xác nhận xong → chờ cấp PRJ (không chờ phụ lục)");
   assert.equal(f.confirmed, true);
-  assert.equal(run([q(2, "CONFIRMED")], [a("DRAFT")]).stage, "drafting-annex");
-  assert.equal(run([q(2, "CONFIRMED")], [a("SUBMITTED")]).stage, "drafting-annex");
-
-  f = run([q(2, "CONFIRMED")], [a("CEO_APPROVED")]);
-  assert.equal(f.stage, "annex-awaiting-sign");
-  assert.equal(f.current, "annex-signed");
-
-  f = run([q(2, "CONFIRMED")], [a("SIGNED")]);
-  assert.equal(f.stage, "annex-signed");
   assert.equal(f.current, "prj-issued");
 
-  f = run([q(2, "CONFIRMED")], [a("PROJECT_ISSUED")], 1);
-  assert.equal(f.stage, "prj-issued");
+  f = run([q(2, "CONFIRMED")], [a("NOT_STARTED")], 1);
+  assert.equal(f.stage, "drafting-annex");
+  assert.equal(f.current, "annex-approved");
+  assert.equal(run([q(2, "CONFIRMED")], [a("DRAFTING")], 1).stage, "drafting-annex");
+
+  f = run([q(2, "CONFIRMED")], [{ status: "DRAFTING", ceoApproved: true }], 1);
+  assert.equal(f.stage, "annex-awaiting-sign");
+  assert.equal(f.current, "annex-signed");
+  assert.equal(run([q(2, "CONFIRMED")], [a("WAITING_SIGN")], 1).stage, "annex-awaiting-sign");
+
+  f = run([q(2, "CONFIRMED")], [a("SIGNED")], 1);
+  assert.equal(f.stage, "annex-signed");
   assert.equal(f.current, null);
-  assert.deepEqual(doneList(f), ["brief", "quote-approved", "quote-sent", "quote-confirmed", "annex-approved", "annex-signed", "prj-issued"]);
+  assert.deepEqual(doneList(f), ["brief", "quote-approved", "quote-sent", "quote-confirmed", "prj-issued", "annex-approved", "annex-signed"]);
+  assert.equal(run([q(2, "CONFIRMED")], [a("NOT_APPLICABLE")], 1).stage, "annex-signed", "Không áp dụng = xong phần phụ lục");
 });
 
-test("Luồng ra tiền: bước sau chỉ xong khi bước trước xong; PRJ theo hợp đồng (không phụ lục) tính đủ 2 bước phụ lục", () => {
+test("Luồng ra tiền: bước sau chỉ xong khi bước trước xong", () => {
   // Phụ lục đã ký nhưng khách chưa xác nhận báo giá → dừng ở bước xác nhận.
   const f = brandFlow({ quotes: [q(1, "SENT")], annexes: [a("SIGNED")], projectCount: 0 });
   assert.equal(f.stage, "awaiting-confirm");
   assert.ok(!f.done["annex-signed"]);
-  const viaContract = brandFlow({ quotes: [q(1, "CONFIRMED")], annexes: [], projectCount: 1 });
-  assert.equal(viaContract.stage, "prj-issued");
-  assert.ok(viaContract.done["annex-approved"] && viaContract.done["annex-signed"]);
+  // Phụ lục đã ký nhưng chưa có PRJ → dừng ở Cấp PRJ.
+  const noPrj = brandFlow({ quotes: [q(1, "CONFIRMED")], annexes: [a("SIGNED")], projectCount: 0 });
+  assert.equal(noPrj.stage, "awaiting-prj");
+  assert.ok(!noPrj.done["annex-signed"]);
   // Thứ tự đầu vào không ảnh hưởng: bản mới nhất = số phiên bản lớn nhất.
   assert.equal(brandFlow({ quotes: [q(3, "DRAFT"), q(1, "SUPERSEDED"), q(2, "SUPERSEDED")], annexes: [], projectCount: 0 }).latestVersion, 3);
 });

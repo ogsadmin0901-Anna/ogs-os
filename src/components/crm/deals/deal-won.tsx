@@ -12,8 +12,8 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
 import { useTranslations } from "next-intl";
 
-// OGS-142 — deal vào nhóm Thắng tự tạo Dự án PRJ (server: lib/crm/deal-server.ts). File này: ô "PIC dự án" + "Ngày bắt đầu" (form
-// deal + hộp khi kéo thẻ sang Thắng), và việc sau khi Thắng: báo "Đã tạo dự án PRJ…" + hộp hỏi chuyển khách sang trạng thái đang phục
+// OGS-142 — deal vào nhóm Thắng tự tạo Dự án (OGS-368: không cấp mã PRJ; server: lib/crm/deal-server.ts). File này: ô "PIC dự án" + "Ngày bắt đầu" (form
+// deal + hộp khi kéo thẻ sang Thắng), và việc sau khi Thắng: báo "Đã tạo dự án …" + hộp hỏi chuyển khách sang trạng thái đang phục
 // vụ (Active). "Để sau" = không đổi gì; "Đồng ý" = updateCustomer (server kiểm điều kiện Active như cũ — thiếu thì hiện lỗi trong hộp).
 
 /** Giá trị gửi kèm khi chuyển Thắng (moveWorkItemToStage / updateWorkItem `wonProject`). */
@@ -124,7 +124,7 @@ export function defaultWonProject(members: readonly { id: string }[], customerOw
 }
 
 /**
- * Sau khi deal vào Thắng: đọc dự án của deal → toast "Đã tạo dự án PRJ…" (chỉ khi dự án vừa được tạo), rồi mở hộp hỏi đổi trạng thái
+ * Sau khi deal vào Thắng: đọc dự án của deal → toast "Đã tạo dự án …" (chỉ khi dự án vừa được tạo), rồi mở hộp hỏi đổi trạng thái
  * khách nếu cần. Trả `node` để gắn vào cây giao diện + `afterWon(dealId)`.
  */
 export function useDealWonFollowUp() {

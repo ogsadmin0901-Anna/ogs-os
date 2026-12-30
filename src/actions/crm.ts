@@ -36,6 +36,7 @@ import {
   stripBillingFields,
 } from "@/lib/crm/customer-info-model";
 import { planCustomerStatus, setCustomerStatus } from "@/lib/crm/customer-status-db";
+import { isStatusCeo } from "@/lib/crm/client-status-model";
 import type { CreateCustomerHooks } from "@/lib/crm/customer-create-hooks";
 import { resolveCustomerCreateSpaceId } from "@/lib/crm/clients-space-server";
 import { canonicalDealStage, stagePhaseError } from "@/lib/crm/deal-model";
@@ -305,8 +306,8 @@ export async function createCustomer(data: {
   industryId?: string; profileStatusId?: string;
   /**
    * OGS-59: pháp nhân ký HĐ, thương hiệu, website (http:// / https://), đối tác giới thiệu, lý do chưa xác định đầu mối; MST /
-   * tên xuất hoá đơn / địa chỉ thanh toán (cần "customer.billing.view" — thiếu thì bỏ qua). Chọn luôn Active khi tạo → phải
-   * có pháp nhân + PIC + đầu mối chính gửi kèm (primaryContact) hoặc lý do chưa xác định đầu mối.
+   * tên xuất hoá đơn / địa chỉ thanh toán (cần "customer.billing.view" — thiếu thì bỏ qua). (OGS-394: chọn luôn Active khi tạo chỉ CEO,
+   * không còn kiểm pháp nhân / PIC / đầu mối chính.)
    */
   legalEntity?: string; brand?: string; website?: string; partnerId?: string; contactUnknownReason?: string;
   taxCode?: string; invoiceName?: string; billingAddress?: string;
@@ -355,14 +356,15 @@ export async function createCustomer(data: {
     await lockCustomerNames(tx, spaceId);
     const dup = await findCustomerNameConflict(tx, spaceId, d.name);
     if (dup) throw new ActionError(duplicateNameMessage(dup));
-    // OGS-169: trạng thái + Trạng thái hồ sơ cũ + lý do hủy qua hàm chung. Tạo mới chọn luôn Active → cùng luật như chuyển sang Active
-    // (đầu mối chính = đầu mối gửi kèm form, nếu có); chọn Đã hủy → phải có lý do.
+    // OGS-169: trạng thái + Trạng thái hồ sơ cũ + lý do hủy qua hàm chung; chọn Đã hủy → phải có lý do. OGS-394: khách mới — chọn ngay
+    // Đang đàm phán HĐ / Đang hoạt động chỉ CEO (người khác nhận gợi ý bước cần làm); mặc định Đang chào dịch vụ, Tạm hoãn, Ngưng hoạt động ai
+    // tạo được khách cũng chọn được.
     const statusPlan = await planCustomerStatus(tx, {
       customerId: null,
       spaceId,
       current: null,
       request: { status: extras.status, legacy: legacyStatus, cancelReason: extras.cancelReason },
-      active: { legalEntity: info.legalEntity, ownerId, contactUnknownReason: info.contactUnknownReason, newPrimaryContact: primaryContact !== null },
+      change: { by: "manual", isCeo: isStatusCeo(session.user.workScope, isBot) },
     });
     const created = await tx.crmCustomer.create({
       data: {
@@ -460,8 +462,9 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
           ...(teamChange ? { teamId: teamChange.id } : {}),
         },
       });
-      // OGS-169: đổi trạng thái (status API / Trạng thái hồ sơ chọn ở màn cũ / lý do hủy) qua hàm ghi chung — kiểm Active theo giá trị SAU
-      // khi lưu (gộp cả trường đổi cùng lần lưu này), Đã hủy bắt buộc lý do, ghi cả Trạng thái hồ sơ cũ theo ánh xạ + lịch sử.
+      // OGS-169: đổi trạng thái (status API / Trạng thái hồ sơ chọn ở màn cũ / lý do hủy) qua hàm ghi chung — Đã hủy bắt buộc lý do, ghi cả
+      // Trạng thái hồ sơ cũ theo ánh xạ + lịch sử. OGS-394: luật chọn tay (form Sửa, API, MCP cùng luật với dải trạng thái) — 3 ô đầu với
+      // khách mới chỉ CEO; không còn kiểm luật Active cũ.
       const statusPlan = await setCustomerStatus(tx, {
         customerId,
         spaceId: before.spaceId,
@@ -470,11 +473,7 @@ export async function updateCustomer(id: string, data: Record<string, unknown>) 
           legacy: status?.id && status.newName ? { id: status.id, name: status.newName } : undefined,
           cancelReason: extras.cancelReason,
         },
-        active: {
-          legalEntity: info.legalEntity !== undefined ? info.legalEntity : before.legalEntity,
-          ownerId: patch.ownerId !== undefined ? patch.ownerId : before.ownerId,
-          contactUnknownReason: info.contactUnknownReason !== undefined ? info.contactUnknownReason : before.contactUnknownReason,
-        },
+        change: { by: "manual", isCeo: isStatusCeo(session.user.workScope, session.user.role === "SYSTEM") },
         userId: session.user.id,
       });
       if (lines) {

@@ -18,7 +18,7 @@ import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { OS_ACTION_CLASS, StatusChip } from "@/components/os/os-ui";
 import { matchSearch, useFinFmt, useFinValueLabels } from "@/components/finance/finance-ui";
 import { ContractFormDialog, InvoiceFormDialog } from "@/components/finance/finance-forms";
-import { AnnexStatusChip, CreateAnnexDialog } from "@/components/finance/annex-ui";
+import { AnnexStatusChip } from "@/components/finance/annex-ui";
 import { V4KpiCards, V4Panel, V4Search, V4Table, type V4Column } from "@/components/finance/fin-v4-ui";
 import { InvoiceDrawer, REVENUE_STATUS_TONE } from "@/components/finance/invoice-drawer";
 import { withFilterParam } from "@/lib/finance/finance-filter-model";
@@ -225,17 +225,8 @@ type AnnexListItem =
   | { kind: "annex"; id: string; code: string; clientName: string; brandName: string; status: AnnexStatusValue; contractId: null; contractCode: null; href: string }
   | { kind: "legacy"; id: string; code: string; clientName: string | null; brandName: string | null; status: string; contractId: string | null; contractCode: string | null; href: string };
 
-export function RevenueAnnexesTab({
-  annexes,
-  legacy,
-  canCreate,
-  prefillTaskId,
-}: {
-  annexes: AnnexDto[];
-  legacy: LegacyAnnexRow[];
-  canCreate: boolean;
-  prefillTaskId: string | null;
-}) {
+/** OGS-368: không có nút Tạo phụ lục — phụ lục mới sinh cùng Project. */
+export function RevenueAnnexesTab({ annexes, legacy }: { annexes: AnnexDto[]; legacy: LegacyAnnexRow[] }) {
   const t = useTranslations("components.finance.revenueV4");
   const ta = useTranslations("components.finance.revenueV4.annexes");
   const tc = useTranslations("components.finance.revenueV4.contracts");
@@ -243,13 +234,12 @@ export function RevenueAnnexesTab({
   const vl = useFinValueLabels();
   const router = useRouter();
   const [search, setSearch] = useState("");
-  const [creating, setCreating] = useState(canCreate && !!prefillTaskId);
   const items: AnnexListItem[] = [
     ...annexes.map(
       (a): AnnexListItem => ({
         kind: "annex",
         id: a.id,
-        code: a.number,
+        code: a.number ?? tAnnex("chuaCoSo"),
         clientName: a.client.name,
         brandName: a.brand.name,
         status: a.status as AnnexStatusValue,
@@ -302,21 +292,15 @@ export function RevenueAnnexesTab({
         ),
     },
   ];
-  const add = canCreate ? <AddButton label={tAnnex("taoPhuLuc")} onClick={() => setCreating(true)} /> : undefined;
   return (
     <>
       {items.length === 0 ? (
-        <EmptyByFilter action={add} />
+        <EmptyByFilter />
       ) : (
         <V4Panel
           title={ta("title")}
           subtitle={t("rows", { shown: shown.length, total: items.length })}
-          search={
-            <div className="flex flex-wrap items-center gap-2">
-              <V4Search value={search} onChange={setSearch} placeholder={t("searchPlaceholder")} />
-              {add}
-            </div>
-          }
+          search={<V4Search value={search} onChange={setSearch} placeholder={t("searchPlaceholder")} />}
         >
           {shown.length === 0 ? (
             <ScreenNoResults title={t("noResults")} clearLabel={t("clearSearch")} onClear={() => setSearch("")} />
@@ -333,7 +317,6 @@ export function RevenueAnnexesTab({
           )}
         </V4Panel>
       )}
-      {creating && <CreateAnnexDialog prefillTaskId={prefillTaskId} prefillBrandId={null} onClose={() => setCreating(false)} />}
     </>
   );
 }

@@ -375,6 +375,53 @@
   font-weight: 750;
 }
 
+/* OGS-394: ô của dải là nút bấm — nút phủ kín ô (padding chuyển từ li sang nút), chạm được trên iPhone. */
+.c360 .stagepath li:has(> button) {
+  padding: 0;
+}
+
+.c360 .stagepath button {
+  display: block;
+  min-height: 32px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.c360 .stagepath li:not(.current) button:hover {
+  background: #e3e9e2;
+}
+
+.c360 .stagepath .current button {
+  cursor: default;
+}
+
+.c360 .stagepath button:focus-visible {
+  outline: 2px solid #255b32;
+  outline-offset: 2px;
+}
+
+.c360 .stagepath[aria-busy="true"] button {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.c360 .stagehint {
+  margin: -8px 18px 14px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fff6e0;
+  color: #6b4f00;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .c360 .progresssummary {
   display: flex;
   align-items: center;
@@ -596,6 +643,16 @@
   .c360 .stagepath li {
     font-size: 11px;
     padding: 4px 6px;
+  }
+  .c360 .stagepath li:has(> button) {
+    padding: 0;
+  }
+  .c360 .stagepath button {
+    min-height: 36px;
+    padding: 8px 10px;
+  }
+  .c360 .stagehint {
+    margin: -6px 10px 12px;
   }
   .c360 .progresssummary strong {
     font-size: 34px;

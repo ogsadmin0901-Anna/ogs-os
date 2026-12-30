@@ -189,6 +189,13 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   `--only OGS-316`.
 - `ogs373-user-locale-vi` (OGS-373, **chỉ xem trước**, `data-fix-ogs373.ts`): liệt kê đúng các tài khoản đang lưu ngôn ngữ "en" mà
   `prisma/sql/2026-12-28-ogs373-user-locale-reset-vi.sql` sẽ đưa về "vi" (Mã = tên đăng nhập). Chọn bằng `--only OGS-373`.
+- `ogs368-annex-status` + `ogs368-annex-signed-date` (OGS-368, **chỉ xem trước**, `data-fix-ogs368.ts`): liệt kê đúng các phụ lục mà
+  `prisma/sql/2026-12-29-ogs368-prj-quote-annex.sql` sẽ đổi trạng thái (Nháp / Chờ CEO duyệt / CEO đã duyệt → Đang soạn; Đã cấp PRJ → Đã
+  ký) và điền Ngày ký theo lúc tải file ký cũ (Mã = số phụ lục; Ghi chú = khách → nhãn · PRJ · lúc CEO duyệt, giữ nguyên). Chọn bằng
+  `--only OGS-368`.
+- `ogs394-client-dealing-contract` (OGS-394, **chỉ xem trước**, `data-fix-ogs394.ts`): liệt kê đúng các khách có Trạng thái hồ sơ cũ
+  «Dealing contract» đang ở Đang chào dịch vụ mà `prisma/sql/2026-12-30-ogs394-dealing-contract-negotiating.sql` sẽ chuyển sang Đang đàm phán
+  HĐ (Mã = mã CUS; Ghi chú = tên khách · Trạng thái hồ sơ · Không gian · ngày tạo). Chọn bằng `--only OGS-394`.
 - `ogs359-working-link-hide-url-created` (OGS-359, **chỉ xem trước**, `data-fix-ogs359.ts`): liệt kê đúng các cột URL / Created time của
   bảng Working link khách (cấu hình cột dùng chung mọi khách) đang hiện mà `prisma/sql/2026-12-29-ogs359-working-link-hide-url-created.sql`
   sẽ chuyển sang ẩn (Mã = key cột). Chọn bằng `--only OGS-359`.
@@ -196,6 +203,9 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   liệt kê đúng những gì `prisma/sql/2026-12-29-ogs355-2-space-general.sql` sẽ đổi — space General (GEN) CRM → SIMPLE (Ghi chú báo số dòng
   dữ liệu CRM; có thì file sẽ DỪNG, không đổi gì), việc của GEN → Không gian GENERAL (Mã = mã việc), người dùng V6.3 chưa ở GEN → thêm làm
   Thành viên (Mã = tên đăng nhập). Chọn bằng `--only OGS-355`. Hoàn tác: `prisma/sql/manual/2026-12-29-ogs355-rollback.sql`.
+- `ogs396-fin-working-file-type` (OGS-396, **chỉ xem trước**, `data-fix-ogs396.ts`): liệt kê đúng các link Working File Tài chính cũ mà
+  `prisma/sql/2026-12-30-ogs396-fin-working-file-type.sql` sẽ gán Type theo Nhóm (Thuế → Tax, Hợp đồng → Contract, Hóa đơn → Invoice,
+  Ngân hàng → Bank, trống / khác → Other); Mã = tên link. Nhóm, ID, URL, ngày tạo giữ nguyên. Chọn bằng `--only OGS-396`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -218,8 +228,11 @@ Thêm lần chuyển mới:
 | `data-fix-ogs246.ts` | Mục chỉ xem trước của OGS-246 — lịch lễ 2027 Chưa xác nhận (thuần) |
 | `data-fix-ogs316.ts` | Mục chỉ xem trước của OGS-316 — Deadline gốc của việc cũ (thuần) |
 | `data-fix-ogs373.ts` | Mục chỉ xem trước của OGS-373 — đưa ngôn ngữ "en" đã lưu về "vi" (thuần) |
+| `data-fix-ogs368.ts` | Mục chỉ xem trước của OGS-368 — trạng thái phụ lục cũ → 6 trạng thái mới, Ngày ký (thuần) |
+| `data-fix-ogs394.ts` | Mục chỉ xem trước của OGS-394 — khách «Dealing contract» đang Đang chào dịch vụ → Đang đàm phán HĐ (thuần) |
 | `data-fix-ogs359.ts` | Mục chỉ xem trước của OGS-359 — ẩn cột URL / Created time của bảng Working link khách (thuần) |
 | `data-fix-ogs355.ts` | Mục chỉ xem trước của OGS-355 — space General sang mẫu Đơn giản, việc sang Không gian General (thuần) |
+| `data-fix-ogs396.ts` | Mục chỉ xem trước của OGS-396 — gán Type cho Working File Tài chính cũ theo Nhóm (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

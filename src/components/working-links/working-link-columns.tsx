@@ -220,21 +220,28 @@ function DeleteColumnConfirm({
   );
 }
 
-/** Thêm (column = null) / sửa 1 cột. */
+/**
+ * Thêm (column = null) / sửa 1 cột. OGS-396 (Working File Tài chính, tuỳ chọn — bảng khác không truyền): `sharedHide = false` bỏ ô "Ẩn cột
+ * trên bảng" (bật / tắt cột lưu theo từng người ở bảng đó); `undeletable` = cột không cho xoá thêm (ngoài cột hệ thống).
+ */
 export function ColumnEditorDialog({
   api,
   copy,
   column,
   onClose,
+  sharedHide = true,
+  undeletable,
 }: {
   api: WorkingLinkColumnApi;
   copy: WorkingLinkColumnCopy;
   column: WorkingLinkColumn | null;
   onClose: () => void;
+  sharedHide?: boolean;
+  undeletable?: (column: WorkingLinkColumn) => boolean;
 }) {
   const t = useTranslations("components.workingLinks");
   const router = useRouter();
-  const locked = column ? isLockedColumn(column) : false;
+  const locked = column ? isLockedColumn(column) || !!undeletable?.(column) : false;
   const [name, setName] = useState(column?.name ?? "");
   const [type, setType] = useState<WorkingLinkColumnType>(column?.type ?? "TEXT");
   const [options, setOptions] = useState(() => (column?.options ?? []).map((o) => ({ ...o })));
@@ -378,7 +385,7 @@ export function ColumnEditorDialog({
                 </button>
               </fieldset>
             )}
-            {(!column || canHideColumn(column)) && (
+            {sharedHide && (!column || canHideColumn(column)) && (
               <label className="flex items-center gap-2 text-[13px] text-os-ink">
                 <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} className="size-4 accent-[var(--os-accent)]" />
                 {t("anCotTrenBang")}

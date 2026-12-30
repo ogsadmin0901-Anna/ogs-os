@@ -12,6 +12,7 @@ import { LINE_STATUSES, PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { ANNEX_STATUSES } from "@/lib/annexes/annex-model";
 import { vnParts } from "@/lib/vn-time";
 import { COMPANY_START_DATE, COMPANY_START_MONTH, clampStartDate } from "@/lib/company-start";
+import { EXPENSE_STATUS_VALUES } from "@/lib/finance/expense-tab-model";
 
 /** Giá trị "Không gắn" của Client / Brand. */
 export const FIN_NONE = "none";
@@ -46,9 +47,11 @@ export const INVOICE_STATUS_TEXT: Record<InvoiceStatusCode, string> = {
   UNPAID: PAYMENT_STATUS.UNPAID,
 };
 
-/** Khoản chi: Đã trả = đã nối giao dịch NH chiều Ra; Chưa trả = chưa nối. */
-export const EXPENSE_STATUS_VALUES = ["PAID", "UNPAID"] as const;
-export type ExpenseStatusCode = (typeof EXPENSE_STATUS_VALUES)[number];
+/**
+ * OGS-403: Khoản chi — Status tự tính (expense-tab-model.ts): Chờ duyệt · Từ chối · Đã thanh toán · Quá hạn · Thanh toán một phần · Chưa
+ * thanh toán (đúng danh sách mục 5 spec, thay 2 mã cũ Đã trả / Chưa trả).
+ */
+export { EXPENSE_STATUS_VALUES, type ExpenseStatusCode } from "@/lib/finance/expense-tab-model";
 
 /** Mã Contract Status (CONTRACT_STATUS_CODE) theo đúng thứ tự danh mục. */
 export const CONTRACT_STATUS_VALUES: readonly string[] = CONTRACT_STATUSES.map((s) => CONTRACT_STATUS_CODE[s]);
@@ -95,7 +98,7 @@ const NONE_FIELDS: FilterFields = { scope: false, status: null, dates: false };
  *  - Tổng quan (OGS-401): Client, Brand, Kỳ báo cáo = ô chọn tháng (ghi From–To; thẻ Số dư NH / Thu – Chi không theo Client / Brand).
  *  - Tasks: cả 4 (From–To theo hạn).
  *  - Revenue & Invoice: Hóa đơn — cả 4 (theo ngày hóa đơn); Hợp đồng / Phụ lục — Client, Brand, Status (không có ngày chung).
- *  - Expense & Payment: Khoản chi — cả 4 (theo ngày chi); Nhà cung cấp — không ô nào (danh mục).
+ *  - Expense & Payment: Khoản chi — cả 4 (theo ngày chi); Nhà cung cấp, Sub-category — không ô nào (danh mục — OGS-403).
  *  - Bank Transactions: From–To (giao dịch NH không gắn dự án).
  *  - Bank Reconciliation: OGS-250 — không ô nào (bảng A / B của sheet 06 hiện đủ dòng; API v1 vẫn nhận From–To + status riêng).
  *  - AR & AP Tracker (OGS-202): Client, Brand (tuổi nợ tính tới hôm nay — không có From–To, không có Status).
@@ -113,7 +116,7 @@ export function filterFieldsOf(loc: FinanceLocation): FilterFields {
       if (loc.sub === "annexes") return { scope: true, status: "annex", dates: false };
       return { scope: true, status: "invoice", dates: true };
     case "expense":
-      return loc.sub === "vendors" ? NONE_FIELDS : { scope: true, status: "expense", dates: true };
+      return loc.sub === "vendors" || loc.sub === "subcategories" ? NONE_FIELDS : { scope: true, status: "expense", dates: true };
     case "bank":
       return { scope: false, status: null, dates: true };
     case "reconciliation":
@@ -125,6 +128,14 @@ export function filterFieldsOf(loc: FinanceLocation): FilterFields {
     default:
       return NONE_FIELDS;
   }
+}
+
+/**
+ * OGS-396 (FIN Studio V4): ô lọc của THANH LỌC CHUNG trên khung trang. Tab Công việc có bộ lọc riêng (kỳ ngày / tuần / tháng, Brand, Trạng
+ * thái, Ưu tiên, PIC) → ẩn thanh lọc chung để không có 2 bộ lọc chồng nhau. filterFieldsOf giữ nguyên (đọc bộ lọc trên URL, file Xuất Excel).
+ */
+export function frameFieldsOf(loc: FinanceLocation): FilterFields {
+  return loc.tab === "tasks" ? NONE_FIELDS : filterFieldsOf(loc);
 }
 
 export function hasAnyField(f: FilterFields): boolean {

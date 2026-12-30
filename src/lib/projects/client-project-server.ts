@@ -16,7 +16,10 @@ import { projectIssuedFrom } from "@/lib/projects/project-tabs";
 import { loadProjectMoney, viewerCanSeeMoney } from "@/lib/crm/customer-money";
 import { contractValueOf } from "@/lib/crm/customer-overview-model";
 import { loadProjectFinance, type CustomerFinance } from "@/lib/finance/customer-finance";
-import { canIssueProjects, canViewAnnexes, issueHooks } from "@/lib/annexes/annex-server";
+import { canIssueProjects, issueHooks, projectAnnexAccessFor, projectAnnexDetailFor, type AnnexDetailView, type ProjectAnnexAccess } from "@/lib/annexes/annex-server";
+import { appendixTaskHook } from "@/lib/quotes/quote-server";
+import { approvedQuoteOfBrand, finishQuoteIssue, type ApprovedQuoteOption } from "@/lib/projects/project-issue-server";
+import { projectIssueError } from "@/lib/projects/project-issue-model";
 import {
   PROJECT_LIFECYCLE_MSG,
   acceptanceSummary,
@@ -28,7 +31,6 @@ import {
   lifecycleError,
   outstandingOf,
   parseRenewBody,
-  renewAnnexProblem,
   serviceTaskCounts,
   type AcceptanceEntry,
   type AnnexFileRow,
@@ -65,8 +67,8 @@ export interface ProjectLinkRef {
 export interface ClientProjectHead {
   customer: { id: string; name: string; spaceId: string } | null;
   brand: { id: string; name: string } | null;
-  /** Phụ lục đã cấp PRJ (PRJ cấp từ phụ lục). */
-  annex: { id: string; number: string } | null;
+  /** Phụ lục của PRJ (cấp từ phụ lục cũ, hoặc phụ lục theo dõi của PRJ cấp theo báo giá — số có thể trống). */
+  annex: { id: string; number: string | null } | null;
   /** Hợp đồng đã cấp PRJ (PRJ cấp từ hợp đồng). */
   contract: { id: string; code: string; title: string } | null;
   contractStatus: string | null;
@@ -309,42 +311,70 @@ export async function loadClientTasks(session: AuthSession, projectId: string, h
 // ---------- Tab Phụ lục & file ----------
 
 export interface ClientAnnexFilesData {
+  /** Bảng file — chỉ CEO / Finance ([] với người chỉ sửa được Project). */
   files: AnnexFileRow[];
-  finance: CustomerFinance;
+  /** Hợp đồng & Thanh toán — null = người xem không phải CEO / Finance (chỉ thấy nhóm Hợp đồng & Phụ lục). */
+  finance: CustomerFinance | null;
+  /** Nhóm Hợp đồng & Phụ lục (OGS-368) — null = PRJ chưa có phụ lục theo dõi (PRJ cũ cấp từ hợp đồng). */
+  annex: AnnexDetailView | null;
 }
 
-/** Chỉ người xem được phụ lục (CEO / Finance — annexCan "view"); người khác → null (khung OGS-216 đã ẩn tab). */
-export async function loadClientAnnexFiles(session: AuthSession, projectId: string): Promise<ClientAnnexFilesData | null> {
-  if (!(await canViewAnnexes(session))) return null;
+/**
+ * CEO / Finance (annexCan "view"): đủ tab. OGS-368 mục 8: người sửa được Project (không phải CEO / Finance) chỉ thấy nhóm Hợp đồng & Phụ lục
+ * (không bảng file, không Hợp đồng & Thanh toán). Người khác → null (khung OGS-216 đã ẩn tab).
+ */
+export async function loadClientAnnexFiles(session: AuthSession, projectId: string, access?: ProjectAnnexAccess): Promise<ClientAnnexFilesData | null> {
+  const can = access ?? (await projectAnnexAccessFor(session, projectId));
+  if (!can.annexGroup) return null;
+  if (!can.finance) return { files: [], finance: null, annex: await projectAnnexDetailFor(session, projectId, can) };
   const annexSelect = {
     number: true,
     signedFileUrl: true,
     signedAt: true,
+    signedDate: true,
     quote: { select: { version: true, fileUrl: true, ceoApprovedAt: true, confirmation: { select: { evidenceUrl: true, confirmedAt: true } } } },
   } as const;
-  const [row, contracts, finance] = await Promise.all([
-    db.spaceProject.findUnique({ where: { id: projectId }, select: { annex: { select: annexSelect }, issuedAnnex: { select: annexSelect }, contractId: true } }),
+  const [row, contracts, finance, annex] = await Promise.all([
+    db.spaceProject.findUnique({
+      where: { id: projectId },
+      select: {
+        annex: { select: annexSelect },
+        issuedAnnex: { select: annexSelect },
+        contractId: true,
+        quoteVersion: true,
+        customerEmailUrl: true,
+        quoteConfirmation: { select: { confirmedAt: true } },
+      },
+    }),
     db.finContract.findMany({
       where: { OR: [{ projectId }, { issuedProject: { id: projectId } }] },
       select: { id: true, code: true, title: true, signedFileUrl: true, docUrl: true, signedAt: true, signedDate: true },
       orderBy: { code: "asc" },
     }),
     loadProjectFinance(session.user.id, projectId),
+    projectAnnexDetailFor(session, projectId, can),
   ]);
   const a = row?.annex ?? row?.issuedAnnex ?? null;
   const vn = (d: Date | null | undefined) => (d ? vnYmd(d) : null);
   const files = annexFileRows({
     annex: a
       ? {
-          number: a.number,
+          number: a.number ?? "",
           signedFileUrl: a.signedFileUrl,
-          signedDate: vn(a.signedAt),
+          signedDate: a.signedDate ? a.signedDate.toISOString().slice(0, 10) : vn(a.signedAt),
           quote: a.quote
             ? {
                 version: a.quote.version,
                 fileUrl: a.quote.fileUrl,
                 approvedDate: vn(a.quote.ceoApprovedAt),
-                confirmation: a.quote.confirmation ? { evidenceUrl: a.quote.confirmation.evidenceUrl, confirmedDate: vn(a.quote.confirmation.confirmedAt) } : null,
+                // OGS-368: PRJ cấp theo báo giá → bằng chứng = link email khách đồng ý lưu ở PRJ.
+                confirmation:
+                  row?.customerEmailUrl || a.quote.confirmation
+                    ? {
+                        evidenceUrl: row?.customerEmailUrl ?? a.quote.confirmation?.evidenceUrl ?? null,
+                        confirmedDate: vn(row?.quoteConfirmation?.confirmedAt ?? a.quote.confirmation?.confirmedAt),
+                      }
+                    : null,
               }
             : null,
         }
@@ -357,7 +387,7 @@ export async function loadClientAnnexFiles(session: AuthSession, projectId: stri
       date: c.signedAt ? vnYmd(c.signedAt) : c.signedDate ? c.signedDate.toISOString().slice(0, 10) : null,
     })),
   });
-  return { files, finance };
+  return { files, finance, annex };
 }
 
 // ---------- Đóng / Gia hạn (W21, form W20) ----------
@@ -371,12 +401,6 @@ async function roleNameOf(userId: string): Promise<string> {
   return rows.map((r) => r.role.name).join(", ");
 }
 
-export interface LifecycleAnnexOption {
-  id: string;
-  number: string;
-  signedFileUrl: string;
-  signedAt: string | null;
-}
 
 export interface LifecycleOptions {
   /** false → giao diện hiện "Vai trò {tên} không có quyền tạo PRJ." (máy chủ vẫn chặn khi gọi). */
@@ -390,13 +414,12 @@ export interface LifecycleOptions {
   closeProblem: string | null;
   openTasks: number;
   successor: ProjectLinkRef | null;
-  annexes: LifecycleAnnexOption[];
+  /** Báo giá CEO đã duyệt đúng phiên bản của Nhãn PRJ cũ (OGS-368 — gia hạn đi đúng luật Tạo Project). null = Nhãn chưa có / PRJ chưa có Nhãn. */
+  quote: ApprovedQuoteOption | null;
   services: { serviceId: string; picUserId: string | null }[];
   serviceOptions: { id: string; name: string }[];
   people: { id: string; name: string }[];
 }
-
-const ANNEX_OPTIONS_MAX = 200;
 
 /** Dữ liệu màn W21 + form W20 (mở hộp mới nạp). Không có quyền → chỉ trả canIssue false + tên vai trò. */
 export async function lifecycleOptionsFor(session: AuthSession, projectId: unknown): Promise<LifecycleOptions> {
@@ -414,7 +437,7 @@ export async function lifecycleOptionsFor(session: AuthSession, projectId: unkno
       successor: null,
       closeProblem: null,
       openTasks: 0,
-      annexes: [],
+      quote: null,
       services: [],
       serviceOptions: [],
       people: [],
@@ -457,20 +480,9 @@ export async function lifecycleOptionsFor(session: AuthSession, projectId: unkno
   };
   const facts = projectBrandCustomer(row);
   const epicIds = row.epics.map((e) => e.workItemId);
-  const [openTasks, annexes, services, serviceOptions, people] = await Promise.all([
+  const [openTasks, quote, services, serviceOptions, people] = await Promise.all([
     epicIds.length ? db.workItem.count({ where: { AND: [IN_DELIVERY, visibleWorkWhere(), { parentId: { in: epicIds }, status: { notIn: ["DONE", "CANCELLED"] } }] } }) : 0,
-    db.annex.findMany({
-      where: {
-        status: "SIGNED",
-        projectId: null,
-        signedFileUrl: { not: null },
-        ...(facts.brandId ? { brandId: facts.brandId } : {}),
-        ...(facts.customerId ? { clientId: facts.customerId } : {}),
-      },
-      select: { id: true, number: true, status: true, signedFileUrl: true, signedAt: true, projectId: true, clientId: true, brandId: true },
-      orderBy: { signedAt: "desc" },
-      take: ANNEX_OPTIONS_MAX,
-    }),
+    facts.brandId ? approvedQuoteOfBrand(session, facts.brandId) : Promise.resolve(null),
     readProjectServices(db, row.id),
     db.crmServiceCategory.findMany({ where: { space: { type: "CRM" } }, select: { id: true, name: true, active: true }, orderBy: [{ order: "asc" }, { name: "asc" }] }),
     db.spaceMember.findMany({
@@ -486,9 +498,7 @@ export async function lifecycleOptionsFor(session: AuthSession, projectId: unkno
     ...base,
     closeProblem: decision.kind === "error" ? decision.message : null,
     openTasks,
-    annexes: annexes
-      .filter((a) => renewAnnexProblem(facts, { ...a, status: a.status as string }) === null)
-      .map((a) => ({ id: a.id, number: a.number, signedFileUrl: a.signedFileUrl as string, signedAt: a.signedAt ? a.signedAt.toISOString() : null })),
+    quote,
     services: copied,
     // Dịch vụ đang dùng + dịch vụ đã ngừng nhưng PRJ cũ còn giữ (chép nguyên được).
     serviceOptions: serviceOptions.filter((s) => s.active || keepIds.has(s.id)).map((s) => ({ id: s.id, name: s.name })),
@@ -511,23 +521,39 @@ export async function closeClientProjectFor(session: AuthSession, projectId: unk
   return { project_id: out.projectId, contract_status: out.contractStatus };
 }
 
-/** POST /projects/<id>/renew { annex_id, start_date?, end_date?, services } — cấp PRJ mới nối PRJ cũ. */
+/**
+ * POST /projects/<id>/renew { quote_id, quote_version, email_url, start_date?, end_date?, services } — cấp PRJ mới theo báo giá CEO đã duyệt +
+ * link email khách đồng ý (OGS-368 — đúng luật Tạo Project), nối PRJ cũ.
+ */
 export async function renewClientProjectFor(session: AuthSession, projectId: unknown, body: Record<string, unknown>) {
   await assertCanManage(session);
   if (!isId(projectId)) throw lifecycleError(PROJECT_LIFECYCLE_MSG.notFound, 404);
   const parsed = parseRenewBody(body);
-  if ("error" in parsed) throw lifecycleError(parsed.error, parsed.error === PROJECT_LIFECYCLE_MSG.bodyInvalid ? 400 : 422);
+  if ("error" in parsed) {
+    if (parsed.field) throw projectIssueError(parsed.error, 422, parsed.field);
+    throw lifecycleError(parsed.error, parsed.error === PROJECT_LIFECYCLE_MSG.bodyInvalid ? 400 : 422);
+  }
+  const now = new Date();
   const { hooks, finish } = issueHooks(session);
-  const outcome = await renewClientProject(db, { projectId, userId: session.user.id, renew: parsed.value }, hooks);
-  await finish();
-  const created = await db.spaceProject.findUnique({ where: { id: outcome.projectId }, select: { id: true, spaceId: true, name: true, projectCode: true, contractStatus: true } });
-  if (!created) throw lifecycleError(PROJECT_LIFECYCLE_MSG.notFound, 404);
-  refresh(created.spaceId, outcome.predecessorId);
-  revalidatePath(`/finance/annexes/${parsed.value.annexId}`);
+  const appendix = appendixTaskHook(session, now);
+  const outcome = await renewClientProject(
+    db,
+    { projectId, userId: session.user.id, renew: parsed.value, today: vnToday(now), now },
+    { ...hooks, createAppendixTask: appendix.create },
+  );
+  const customer = await db.spaceProject.findUnique({
+    where: { id: outcome.projectId },
+    select: { crmCustomerLinks: { select: { customer: { select: { id: true, spaceId: true } } }, take: 1 } },
+  });
+  const created = await finishQuoteIssue({ finishEpic: finish, finishAppendix: appendix.finish }, outcome, customer?.crmCustomerLinks[0]?.customer ?? { id: "", spaceId: "" });
+  const old = await db.spaceProject.findUnique({ where: { id: outcome.predecessorId }, select: { spaceId: true } });
+  if (old) refresh(old.spaceId, outcome.predecessorId);
   return {
-    project: { id: created.id, space_id: created.spaceId, name: created.name, code: created.projectCode, contract_status: created.contractStatus },
+    project: { id: created.project.id, space_id: created.project.space_id, name: created.project.name, code: created.project.code, contract_status: created.project.contract_status },
     predecessor_project_id: outcome.predecessorId,
     services: outcome.services,
+    annex_id: created.annex_id,
+    appendix_task: created.appendix_task,
     attached_tasks: outcome.attachedTasks,
   };
 }

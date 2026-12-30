@@ -13,6 +13,8 @@ import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 //  - Lưu / xoá chặng thu, khoản chi (form cũ) → syncLegMatch / syncExpenseMatch / removeLegacyMatch tạo · sửa · xoá dòng "OS (cũ)".
 //  - Xoá dòng "OS (cũ)" ở tab Đối soát → unlinkLegacy gỡ liên kết cũ (Đã thu / Đã trả đổi theo, như gỡ BNK trong form cũ).
 // Amount matched: chặng thu = số tiền chặng; khoản chi = tiền gồm VAT (như bảng MAT cũ — OGS-202). Chạy TRONG giao dịch ghi. Server-only.
+// OGS-403: "Đã thanh toán" của khoản chi = Σ đợt chi (expense-payments.ts), không còn theo liên kết cũ. Form khoản chi không sửa liên kết BNK
+// nữa → không gọi syncExpenseMatch; dòng "exp:" cũ đi theo đợt chi tạo bù (fin_expense_payment.bank_match_id) — xoá dòng / đợt chi gỡ cả 2.
 
 type Tx = Prisma.TransactionClient;
 

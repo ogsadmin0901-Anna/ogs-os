@@ -20,8 +20,11 @@ import { OGS250_CONVERSIONS } from "@/lib/import/data-fix-ogs250";
 import { OGS246_CONVERSIONS } from "@/lib/import/data-fix-ogs246";
 import { OGS316_CONVERSIONS } from "@/lib/import/data-fix-ogs316";
 import { OGS373_CONVERSIONS } from "@/lib/import/data-fix-ogs373";
+import { OGS368_CONVERSIONS } from "@/lib/import/data-fix-ogs368";
+import { OGS394_CONVERSIONS } from "@/lib/import/data-fix-ogs394";
 import { OGS359_CONVERSIONS } from "@/lib/import/data-fix-ogs359";
 import { OGS355_CONVERSIONS } from "@/lib/import/data-fix-ogs355";
+import { OGS396_CONVERSIONS } from "@/lib/import/data-fix-ogs396";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -110,10 +113,16 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   ...OGS316_CONVERSIONS,
   // OGS-373: chỉ xem trước — file SQL tự chạy khi phát hành đưa ngôn ngữ "en" đã lưu của mọi tài khoản về "vi" một lần.
   ...OGS373_CONVERSIONS,
+  // OGS-368: chỉ xem trước — file SQL tự chạy khi phát hành đổi trạng thái phụ lục cũ sang 6 trạng thái mới + điền Ngày ký.
+  ...OGS368_CONVERSIONS,
+  // OGS-394: chỉ xem trước — file SQL tự chạy khi phát hành chuyển khách «Dealing contract» đang Đang chào dịch vụ sang Đang đàm phán HĐ.
+  ...OGS394_CONVERSIONS,
   // OGS-359: chỉ xem trước — file SQL tự chạy khi phát hành ẩn cột URL / Created time của bảng Working link khách một lần.
   ...OGS359_CONVERSIONS,
   // OGS-355: chỉ xem trước — file SQL tự chạy khi phát hành đổi space General (GEN) CRM → Đơn giản, việc → Không gian General, thêm thành viên V6.3.
   ...OGS355_CONVERSIONS,
+  // OGS-396: chỉ xem trước — file SQL tự chạy khi phát hành thêm cột Type của Working File Tài chính, gán Type cho link cũ theo Nhóm.
+  ...OGS396_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

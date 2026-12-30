@@ -9,7 +9,8 @@ import { useClientsMainAction } from "@/components/clients/clients-nav";
 import { AddContactDialog, ClientContactsPanel, ClientLegalPanel, EditInfoDialog } from "@/components/clients/clients-info-tab";
 import { brandCreateHref, brandPagePath, clientsTabHref } from "@/lib/crm/clients-screen-model";
 import { workItemHref } from "@/lib/search/global-search-model";
-import { CLIENT_STAGES, LINK_ICON, clientStageOf, ddmm, initialOf, percentOf, type Client360Data, type FocusTask } from "@/lib/crm/client-360-model";
+import { LINK_ICON, clientStageOf, ddmm, initialOf, percentOf, type Client360Data, type FocusTask } from "@/lib/crm/client-360-model";
+import { ClientStatusStrip } from "@/components/clients/client-status-strip";
 import type { ClientFinance } from "@/lib/crm/clients-overview-model";
 import type { ClientInfo } from "@/lib/crm/clients-info-model";
 import type { ClientStatusValue } from "@/lib/crm/client-status-model";
@@ -18,7 +19,8 @@ import { cn } from "@/lib/utils";
 // OGS-358 — tab Client 360 (Client Studio V3 · US2) dựng đúng mockup Tab 2 Anna gửi 28/12 (HTML + CSS Thiên An dán ở OGS-358, CSS:
 // client-360.css khoá trong khung `.c360`). Thay khối Tổng quan cũ (OGS-247 / OGS-287 — bảng Nhãn hàng / Dự án, 4 thẻ số).
 //  - Phần đầu (.c360hero): chữ cái đầu, CLIENT 360, tên, mã CUS · PIC, chip trạng thái, nút Sửa (CEO / Quản lý kinh doanh — form Sửa thông tin
-//    giữ nguyên); 4 ô số; hàng trạng thái CRM chỉ để xem (tô bước hiện tại, không bấm được).
+//    giữ nguyên); 4 ô số; dải 5 ô trạng thái khách (OGS-394 — client-status-strip.tsx: bấm ô để đổi theo luật, có hộp xác nhận; huy hiệu cạnh
+//    tên dùng cùng nhãn với ô đang sáng, khách Đã hủy hiện "Đã hủy").
 //  - Tài chính khách hàng: chỉ khi máy chủ gửi `finance` (OGS-398: vai thật CEO / Tài chính — canSeeClientFinance) — người khác không có số tiền nào trong dữ liệu trang.
 //  - Cột trái: Tiến độ công việc (bấm dòng trạng thái → tab Công việc lọc sẵn trạng thái đó), Việc cần chú ý (bấm → mở đúng bản ghi việc),
 //    Working link đang dùng (bấm → mở link). Cột phải: Nhãn hàng & dự án, Đầu mối, Thông tin & pháp lý.
@@ -62,7 +64,11 @@ export function Client360Tab({
   const [dialog, setDialog] = useState<"contact" | "edit" | null>(null);
   const openContact = useCallback(() => setDialog("contact"), []);
   useClientsMainAction("addContact", canAddContact ? openContact : NOOP);
-  const { client, facts, finance, progress, links } = data;
+  const { client: loaded, facts, finance, progress, links } = data;
+  // Trạng thái vừa đổi trên dải → huy hiệu đổi ngay (chờ máy chủ gửi lại); máy chủ gửi trạng thái khác → theo máy chủ.
+  const [saved, setSaved] = useState<{ id: string; base: ClientStatusValue; status: ClientStatusValue } | null>(null);
+  const status = saved && saved.id === loaded.id && saved.base === loaded.status ? saved.status : loaded.status;
+  const client = { ...loaded, status };
   const workHref = clientsTabHref(spaceId, "work", client.id);
   const stage = clientStageOf(client.status);
   const meta = [client.code, client.picName ? t("pic", { name: client.picName }) : t("chuaCoPic")].filter(Boolean).join(" · ");
@@ -79,7 +85,9 @@ export function Client360Tab({
             <h2>{client.name}</h2>
             <div className="meta">{meta}</div>
           </div>
-          <span className={cn("chip", CLIENT_CHIP[client.status])}>{tStatus(client.status)}</span>
+          <span className={cn("chip", CLIENT_CHIP[client.status])} data-client-status-badge={client.status}>
+            {client.status === "CANCELLED" ? tStatus(client.status) : t(`stage.${stage}`)}
+          </span>
           {canEdit && (
             <button type="button" className="mini" onClick={() => setDialog("edit")}>
               {t("sua")}
@@ -92,13 +100,12 @@ export function Client360Tab({
           <Fact label={t("fact.hopDongDaKy")} value={facts.signedContracts} />
           <Fact label={t("fact.workingLink")} value={facts.activeLinks} />
         </dl>
-        <ol className="stagepath" aria-label={t("hangTrangThai")}>
-          {CLIENT_STAGES.map((s) => (
-            <li key={s} className={cn(s === stage && "current")} aria-current={s === stage ? "step" : undefined}>
-              {t(`stage.${s}`)}
-            </li>
-          ))}
-        </ol>
+        <ClientStatusStrip
+          spaceId={spaceId}
+          client={client}
+          rule={data.statusRule}
+          onSaved={(next) => setSaved({ id: loaded.id, base: loaded.status, status: next })}
+        />
       </section>
 
       {finance && <FinancePanel finance={finance} />}

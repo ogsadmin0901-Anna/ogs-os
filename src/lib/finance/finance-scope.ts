@@ -173,13 +173,12 @@ export function receivedLegWhere(to: string): Prisma.FinInvoiceLegWhereInput {
   return { route: { in: LEG_ROUTES.filter(legReachesOgs) }, date: { lte: dbDay(to) }, bankTransaction: { is: { direction: "IN" } } };
 }
 
-/** Khoản chi có ngày ≤ To mà tới ngày To chưa trả: chưa nối giao dịch NH, hoặc giao dịch nối không phải chiều Ra / có ngày sau To. */
-export function unpaidExpenseWhere(to: string): Prisma.FinExpenseWhereInput {
-  const d = dbDay(to);
-  return {
-    date: { lte: d },
-    OR: [{ bankTransactionId: null }, { bankTransaction: { is: { OR: [{ direction: { not: "OUT" } }, { date: { gt: d } }] } } }],
-  };
+/**
+ * OGS-403: khoản chi tính vào Phải trả (AP) tới ngày `to` = khoản chi ĐÃ DUYỆT có ngày chi ≤ To. Còn phải trả = gồm VAT − Σ đợt chi có Ngày
+ * chi ≤ To (expense-payments.ts loadPayableFacts) — thay luật cũ "đã trả = đã nối giao dịch NH chiều Ra". Khoản chưa duyệt chưa là công nợ.
+ */
+export function payableExpenseWhere(to: string): Prisma.FinExpenseWhereInput {
+  return { date: { lte: dbDay(to) }, approvalStatus: "DA_DUYET" };
 }
 
 /**

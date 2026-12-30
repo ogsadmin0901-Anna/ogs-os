@@ -51,7 +51,7 @@ export interface FinanceFrameActions {
   importBank?: boolean;
   /** OGS-395: nút "Nhập từ Sheet" + "Xuất Excel (FO)" (file FO sheet 05 + 06) — tab Giao dịch NH / Đối soát, quyền riêng finance.bank.sheet. */
   bankSheet?: boolean;
-  /** OGS-402: nút "Xuất CSV" (bảng đang xem, cùng bộ lọc + quyền với Xuất Excel) — tab Doanh thu & Hóa đơn > Hóa đơn. */
+  /** OGS-402: nút "Xuất CSV" (bảng đang xem, cùng bộ lọc + quyền với Xuất Excel) — tab Doanh thu & Hóa đơn > Hóa đơn; OGS-403: + Chi phí & Thanh toán > Khoản chi. */
   exportCsv?: boolean;
 }
 
@@ -85,6 +85,7 @@ export function FinanceFrame({
 }) {
   const t = useTranslations("components.finance.frame");
   const tV4 = useTranslations("components.finance.revenueV4");
+  const tExpense = useTranslations("components.finance.expenseV4");
   const tTab = useTranslations("common.financeTab");
   const router = useRouter();
   const pathname = usePathname();
@@ -101,7 +102,8 @@ export function FinanceFrame({
   const dirty =
     !!(filters.client || filters.brand || filters.status || bankMatch) || (fields.dates && (filters.from !== defaults.from || filters.to !== defaults.to));
   // OGS-402: tab Doanh thu & Hóa đơn > Hóa đơn lọc kỳ theo ngày ghi nhận doanh thu (thiếu thì ngày hóa đơn).
-  const datesLabel = activeTab === "revenue" && activeSub === "invoices" ? tV4("ky") : t("tuDen");
+  // OGS-403: tab Chi phí & Thanh toán > Khoản chi lọc kỳ theo ngày chi (Expense Date).
+  const datesLabel = activeTab === "revenue" && activeSub === "invoices" ? tV4("ky") : activeTab === "expense" && activeSub === "expenses" ? tExpense("ky") : t("tuDen");
   const exportQuery = withFilterParam(search.toString(), { tab: activeTab, sub: activeSub });
   const allOpt = { value: "", label: t("tatCa") };
   const noneOpt = { value: FIN_NONE, label: t("khongGan") };
@@ -297,7 +299,7 @@ function useStatusLabel(): (kind: FinStatusKind, value: string) => string {
   const tContract = useTranslations("common.finContractStatus");
   const tAnnex = useTranslations("components.finance.annexes");
   const tRecon = useTranslations("components.finance.recon");
-  const t = useTranslations("components.finance.frame");
+  const tExpense = useTranslations("components.finance.expenseV4.status");
   return (kind, value) => {
     switch (kind) {
       case "task":
@@ -310,7 +312,8 @@ function useStatusLabel(): (kind: FinStatusKind, value: string) => string {
       case "annex":
         return tAnnex(`status.${value}`);
       case "expense":
-        return value === "PAID" ? t("daTra") : t("chuaTra");
+        // OGS-403: Status tự tính của khoản chi (Chờ duyệt… Chưa thanh toán).
+        return tExpense(value);
       case "line":
         return tRecon(`lineStatus.${value}`);
     }
