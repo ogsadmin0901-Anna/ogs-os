@@ -26,11 +26,15 @@ import { WORKING_FILE_AREA_DB, WORKING_FILE_MSG, WORKING_FILE_PATH, isWorkingFil
 // TRƯỚC khi đọc / ghi. Luật cột dùng chung customer-working-link-column-model.ts: Name, URL, Status không xoá / đổi kiểu; Name không ẩn;
 // lựa chọn Active / Closed không xoá.
 
-/** Người gọi có quyền Working File + khu hợp lệ. */
+/**
+ * Người gọi có quyền Working File + khu hợp lệ. OGS-396 (FIN Studio V4, PO chốt Q4): cấu trúc cột của khu Tài chính (thêm / đổi tên / xoá /
+ * ẩn chung / thứ tự) chỉ CEO — người khác chỉ bật / tắt cột cho riêng mình (fin-working-files.ts). Khu Nhân sự giữ như OGS-302.
+ */
 async function assertConfigure(area: unknown): Promise<WorkingFileArea> {
   const session = await requireAuth();
-  await requireWorkingFileActor(session);
+  const actor = await requireWorkingFileActor(session);
   if (!isWorkingFileArea(area)) throw new ActionError(WORKING_FILE_MSG.notFound);
+  if (area === "finance" && !actor.isCeo) throw new ActionError(WORKING_FILE_MSG.columnsCeoOnly);
   return area;
 }
 
@@ -126,6 +130,8 @@ export async function deleteWorkingFileColumn(area: WorkingFileArea, columnId: s
   const a = await assertConfigure(area);
   const { column } = await findColumn(a, columnId);
   if (isLockedColumn(column)) throw new ActionError(WORKING_LINK_COLUMN_MSG.columnLocked);
+  // OGS-396: Type là trường bắt buộc của Working File Tài chính — không xoá được (đổi tên / sửa lựa chọn vẫn được).
+  if (a === "finance" && column.key === "type") throw new ActionError(WORKING_FILE_MSG.typeLocked);
   const dbArea = WORKING_FILE_AREA_DB[a];
   await db.$transaction([
     db.officeWorkingFileColumn.delete({ where: { id: column.id } }),

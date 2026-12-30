@@ -198,3 +198,34 @@ test("OGS-355: mục xem trước space General khớp điều kiện của file
   }
   assert.match(OGS355_CONVERSIONS[2].proposalSql, /u\."v63_role" IS NOT NULL AND u\."role"::text <> 'SYSTEM'/);
 });
+
+test("OGS-396: mục xem trước Type của Working File Tài chính khớp câu UPDATE của file SQL (cùng điều kiện, cùng bảng gán Nhóm → Type), chỉ đọc", async () => {
+  const { OGS396_CONVERSIONS, OGS396_SQL_FILE, OGS396_UPDATE, OGS396_WHERE } = await import("./data-fix-ogs396");
+  const { FIN_TYPE_BY_GROUP, FIN_TYPE_OTHER_ID, finTypeColumn } = await import("../working-files/fin-working-file-model");
+  const code = readFileSync(path.join(process.cwd(), OGS396_SQL_FILE), "utf8").replace(/^--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // File tự chạy: không tự mở / đóng transaction, không xoá / đổi cấu trúc; chỉ 1 câu UPDATE (giống hệt) và chỉ đụng khu FINANCE.
+  assert.doesNotMatch(code, /\b(ALTER|DROP|DELETE|BEGIN|COMMIT|ROLLBACK)\b/i);
+  assert.ok(norm(code).includes(norm(OGS396_UPDATE)));
+  assert.equal(code.match(/\bUPDATE\b/g)?.length, 1);
+  assert.match(OGS396_UPDATE, /WHERE "area" = 'FINANCE' AND jsonb_typeof\("values"\) = 'object' AND NOT \("values" \? 'wfc_fin_type'\);$/);
+  // Cột Type tạo ra trùng id / lựa chọn với code (finTypeColumn).
+  const col = finTypeColumn();
+  assert.match(code, new RegExp(`\\('${col.id}', 'FINANCE', 'type', 'Type', 'SELECT', 2, false,`));
+  for (const o of col.options) assert.ok(code.includes(`{"id": "${o.id}", "name": "${o.name}", "color": "${o.color}"}`), o.id);
+  assert.match(code, /ON CONFLICT DO NOTHING;/);
+  // Bảng gán Nhóm → Type giống luật trong code; còn lại → Other.
+  for (const [group, type] of Object.entries(FIN_TYPE_BY_GROUP)) assert.ok(OGS396_UPDATE.includes(`WHEN '${group}' THEN '${type}'`), group);
+  assert.ok(OGS396_UPDATE.includes(`ELSE '${FIN_TYPE_OTHER_ID}' END`));
+  assert.equal(OGS396_CONVERSIONS.length, 1);
+  for (const c of OGS396_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === OGS396_SQL_FILE);
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    assert.equal(previewOnlyConversionOf("office_working_file", "values"), c);
+    assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+    assert.ok(norm(c.proposalSql).includes(norm(`WHERE ${OGS396_WHERE}`)));
+    assert.ok(norm(OGS396_UPDATE).includes(norm(OGS396_WHERE.replace(/f\./g, ""))));
+    for (const group of Object.keys(FIN_TYPE_BY_GROUP)) assert.ok(c.proposalSql.includes(`WHEN '${group}' THEN`), group);
+  }
+});
