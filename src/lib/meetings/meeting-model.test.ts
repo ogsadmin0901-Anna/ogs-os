@@ -52,6 +52,10 @@ test("khách mời: chỉ CEO / Quản lý, phải kết nối Google và bật 
   assert.equal(guestDecision({ canInvite: true, googleConnected: false, googleSync: true, count: 1 }), "needGoogle");
   assert.equal(guestDecision({ canInvite: true, googleConnected: true, googleSync: false, count: 1 }), "needGoogle");
   assert.equal(guestDecision({ canInvite: true, googleConnected: true, googleSync: true, count: 2 }), "ok");
+  // OGS-372: sửa họp đến từ Google — khách đã có được giữ dù người sửa không có quyền mời khách; thêm khách mới thì vẫn chặn.
+  assert.equal(guestDecision({ canInvite: false, googleConnected: true, googleSync: true, count: 2, newCount: 0 }), "ok");
+  assert.equal(guestDecision({ canInvite: false, googleConnected: true, googleSync: true, count: 3, newCount: 1 }), "denied");
+  assert.equal(guestDecision({ canInvite: false, googleConnected: false, googleSync: true, count: 2, newCount: 0 }), "needGoogle");
 });
 
 const facts = (over: Partial<MeetingFacts>): MeetingFacts => ({

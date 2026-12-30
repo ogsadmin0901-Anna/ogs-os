@@ -3,10 +3,11 @@
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { meetingStruck, type MeetingDayItem } from "@/lib/meetings/meeting-model";
-import { MEETING_CHIP, useMeetingLabels } from "./meeting-labels";
+import { MEETING_CHIP, SYNC_DOT, useMeetingLabels } from "./meeting-labels";
 
 // OGS-371 — chip cuộc họp trên lịch Công việc V3 (Ngày / Tuần / Tháng) và khối "Lịch ngày đã chọn": nhãn "Họp" + "09:00–10:00 · tên".
 // Đã hủy → gạch ngang; mình đã Từ chối → mờ. Bấm → chi tiết cuộc họp. Không phải việc → không vào 4 thẻ số / Workload / KPI.
+// OGS-372: chấm màu badge đồng bộ Google (Chưa kết nối / Chờ đồng bộ / Lỗi / Xung đột; Đã đồng bộ không chấm) — chữ đầy đủ trong nhãn đọc.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
 
@@ -28,7 +29,10 @@ export function MeetingChip({
   const struck = meetingStruck(meeting.status);
   const declined = meeting.myRsvp === "DECLINED";
   const extra = meeting.status !== "SCHEDULED" ? labels.status(meeting.status) : declined ? labels.rsvp("DECLINED") : null;
-  const hint = t("moCuocHop", { title: `${time} · ${meeting.title}${extra ? ` (${extra})` : ""}` });
+  const dot = meeting.sync ? SYNC_DOT[meeting.sync] : null;
+  const syncText = meeting.sync && dot ? ` · ${labels.sync(meeting.sync)}` : "";
+  const hint = t("moCuocHop", { title: `${time} · ${meeting.title}${extra ? ` (${extra})` : ""}${syncText}` });
+  const syncDot = dot ? <span aria-hidden className={cn("ml-1 inline-block h-1.5 w-1.5 shrink-0 rounded-full align-middle", dot)} data-meeting-sync-dot={meeting.sync} /> : null;
   const badge = (
     <span aria-hidden className="mr-1 inline-block rounded-sm bg-white/70 px-1 text-[9.5px] font-bold uppercase leading-[14px] tracking-wide">
       {t("hop")}
@@ -59,12 +63,16 @@ export function MeetingChip({
             {badge}
             {time}
           </small>
-          <b className="block truncate text-[12px] font-semibold">{title}</b>
+          <b className="block truncate text-[12px] font-semibold">
+            {title}
+            {syncDot}
+          </b>
         </>
       ) : (
         <>
           {badge}
           {time} · {title}
+          {syncDot}
         </>
       )}
     </button>

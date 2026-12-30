@@ -14,7 +14,9 @@ import { listAreaSpaces, loadAreaActor } from "@/lib/tasks/create-task-core";
 import { allowedAreas, formAreaSpaces } from "@/lib/tasks/task-area-model";
 import { canAssignAnyone } from "@/lib/tasks/open-assignee-server";
 import { googleConfig } from "@/lib/google/config";
-import { createBlockMeet, removeBlockMeet, syncBlockMeet, type BlockMeetSnapshot } from "@/lib/google/time-block-sync";
+import { badgeState, isLegacyCalendar, needsReconnect } from "@/lib/google/meeting-gsync-model";
+import { meetingConflictRows } from "@/lib/google/meeting-gsync-core";
+import { pushMeeting, type PushOptions } from "@/lib/google/meeting-gsync-push";
 import {
   findMeetingConflicts,
   meetingAccess,
@@ -26,8 +28,17 @@ import {
   type MeetingCalendarItem,
   type MeetingRsvpValue,
   type MeetingStatusValue,
+  type MeetingSyncBadge,
 } from "./meeting-model";
-import type { MeetingAreaOption, MeetingConflictView, MeetingDetail, MeetingParticipant, MeetingPerson } from "./meeting-types";
+import type {
+  MeetingAreaOption,
+  MeetingConflictRow,
+  MeetingConflictView,
+  MeetingDetail,
+  MeetingParticipant,
+  MeetingPerson,
+  MeetingWarning,
+} from "./meeting-types";
 
 // OGS-371 — phần máy chủ của Meeting (server-only; chỉ src/actions/meetings.ts gọi, SAU khi đã kiểm đăng nhập + dữ liệu vào).
 //  - Không gian tạo được = đúng các Không gian / space của hộp Tạo việc (listAreaSpaces + formAreaSpaces — 1 Không gian = 1 space), thêm
@@ -35,6 +46,7 @@ import type { MeetingAreaOption, MeetingConflictView, MeetingDetail, MeetingPart
 //  - Đồng bộ Google dùng lại time-block-sync (sự kiện Google + Meet trên lịch của Organizer). Google lỗi → cuộc họp vẫn lưu trong Ogs OS,
 //    ghi googleSyncError để màn chi tiết hiện "Lỗi đồng bộ" + Thử lại (không báo thành công giả).
 //  - Truy vấn trùng lịch: lịch của Organizer + người tham dự trong Ogs OS (bỏ cuộc họp đã hủy, bỏ lời mời đã Từ chối).
+//  - OGS-372: đồng bộ hai chiều qua bảng ghép (src/lib/google/meeting-gsync*.ts) — badge 5 trạng thái, Xung đột, Organizer ngoài chỉ xem.
 
 export const CALENDAR_PATH = "/calendar";
 
@@ -63,7 +75,15 @@ export const MEETING_SELECT = {
   meetUrl: true,
   googleEventId: true,
   googleOwnerId: true,
-  user: PERSON,
+  user: {
+    select: {
+      id: true,
+      name: true,
+      avatarUrl: true,
+      googleAccount: { select: { email: true } },
+      googleCalendarSync: { select: { appScope: true, googleEmail: true } },
+    },
+  },
   createdBy: PERSON,
   space: { select: { id: true, name: true } },
   customer: { select: { id: true, name: true } },
@@ -71,6 +91,7 @@ export const MEETING_SELECT = {
   project: { select: { id: true, name: true } },
   attendees: { select: { userId: true, rsvp: true, respondedAt: true, user: PERSON }, orderBy: [{ createdAt: "asc" }, { userId: "asc" }] },
   guests: { select: { email: true, rsvp: true }, orderBy: [{ createdAt: "asc" }, { email: "asc" }] },
+  googleMeetingLinks: { select: { userId: true, calendarId: true, syncState: true, lastError: true, externalOrganizer: true } },
 } satisfies Prisma.TimeBlockSelect;
 
 export type MeetingRow = Prisma.TimeBlockGetPayload<{ select: typeof MEETING_SELECT }>;
@@ -96,6 +117,9 @@ async function isSpaceMember(spaceId: string | null, userId: string): Promise<bo
   return (await db.spaceMember.count({ where: { spaceId, userId } })) > 0;
 }
 
+/** Dòng ghép Google của Chủ trì (dòng được đẩy lên Google). */
+const organizerLink = (row: Pick<MeetingRow, "userId" | "googleMeetingLinks">) => row.googleMeetingLinks.find((l) => l.userId === row.userId) ?? null;
+
 /** Quyền của người xem trên 1 cuộc họp (bảng quyền mục 8). */
 export async function accessOf(access: CalendarAccess, row: MeetingRow): Promise<MeetingAccess> {
   const attendeeIds = row.attendees.map((a) => a.userId);
@@ -108,6 +132,7 @@ export async function accessOf(access: CalendarAccess, row: MeetingRow): Promise
     isAdmin: access.isAdmin,
     // Người tham dự / Organizer không cần tra space.
     spaceMember: direct ? false : await isSpaceMember(row.spaceId, access.actorId),
+    readOnly: !!organizerLink(row)?.externalOrganizer,
   });
 }
 
@@ -123,7 +148,30 @@ export async function loadViewableMeeting(access: CalendarAccess, id: string): P
 const person = (p: { id: string; name: string; avatarUrl?: string | null }): MeetingPerson => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl ?? null });
 const nameCollator = new Intl.Collator("vi", { sensitivity: "base" });
 
-export function toMeetingDetail(row: MeetingRow, can: MeetingAccess, actorId: string): MeetingDetail {
+/** Badge đồng bộ Google của cuộc họp (OGS-372) + Chủ trì có cần kết nối lại không. */
+function syncOf(
+  row: Pick<MeetingRow, "userId" | "googleSync" | "googleSyncError" | "googleMeetingLinks"> & {
+    user: { googleAccount: { email: string } | null; googleCalendarSync: { appScope: boolean; googleEmail: string } | null };
+  },
+): {
+  state: MeetingSyncBadge | null;
+  reconnect: boolean;
+} {
+  const link = organizerLink(row);
+  const accountEmail = googleConfig() ? (row.user.googleAccount?.email ?? null) : null;
+  const reconnect = needsReconnect({ accountEmail, sync: row.user.googleCalendarSync });
+  const state = badgeState({
+    googleSync: row.googleSync,
+    linkState: link?.syncState ?? null,
+    organizerConnected: accountEmail !== null,
+    organizerCalendarReady: accountEmail !== null && !reconnect,
+    isLegacy: link ? isLegacyCalendar(link.calendarId) : false,
+    createError: row.googleSyncError,
+  });
+  return { state, reconnect };
+}
+
+export function toMeetingDetail(row: MeetingRow, can: MeetingAccess, actorId: string, conflict: MeetingConflictRow[] | null = null): MeetingDetail {
   const others: MeetingParticipant[] = row.attendees
     .map((a) => ({ ...person(a.user), rsvp: a.rsvp as MeetingRsvpValue, isOrganizer: false }))
     .sort((a, b) => nameCollator.compare(a.name, b.name) || (a.id < b.id ? -1 : 1));
@@ -146,7 +194,19 @@ export function toMeetingDetail(row: MeetingRow, can: MeetingAccess, actorId: st
     meetUrl: row.meetUrl,
     agenda: row.notes,
     workingLink: row.workingLink,
-    google: { sync: row.googleSync, synced: row.googleEventId !== null, error: row.googleSyncError },
+    google: (() => {
+      const link = organizerLink(row);
+      const sync = syncOf(row);
+      return {
+        sync: row.googleSync,
+        synced: sync.state === "SYNCED",
+        error: link?.lastError ?? row.googleSyncError,
+        state: sync.state,
+        reconnect: sync.reconnect,
+        externalOrganizer: link?.externalOrganizer ?? null,
+        conflict: sync.state === "CONFLICT" ? conflict : null,
+      };
+    })(),
     participants: [{ ...person(row.user), rsvp: "ACCEPTED", isOrganizer: true }, ...others],
     guests: row.guests.map((g) => ({ email: g.email, rsvp: g.rsvp as MeetingRsvpValue })),
     me: {
@@ -158,6 +218,12 @@ export function toMeetingDetail(row: MeetingRow, can: MeetingAccess, actorId: st
       canRsvp: can.canRsvp,
     },
   };
+}
+
+/** Chi tiết + khung Xung đột (đọc thêm bản OS ↔ Google khi đang xung đột). */
+export async function meetingDetailOf(row: MeetingRow, can: MeetingAccess, actorId: string): Promise<MeetingDetail> {
+  const conflict = organizerLink(row)?.syncState === "CONFLICT" ? await meetingConflictRows(row.id) : null;
+  return toMeetingDetail(row, can, actorId, conflict);
 }
 
 // ---------- Không gian ----------
@@ -244,6 +310,16 @@ export async function googleConnectedSet(userIds: readonly string[]): Promise<Se
   return new Set(rows.map((r) => r.userId));
 }
 
+/** OGS-372: người đã kết nối Google nhưng cần kết nối lại để có lịch "OGS Meeting" (thiếu quyền calendar.app.created / đổi tài khoản). */
+export async function googleReconnectSet(userIds: readonly string[]): Promise<Set<string>> {
+  if (!googleConfig() || userIds.length === 0) return new Set();
+  const rows = await db.googleAccount.findMany({
+    where: { userId: { in: [...userIds] } },
+    select: { userId: true, email: true, user: { select: { googleCalendarSync: { select: { appScope: true, googleEmail: true } } } } },
+  });
+  return new Set(rows.filter((r) => needsReconnect({ accountEmail: r.email, sync: r.user.googleCalendarSync })).map((r) => r.userId));
+}
+
 /** Người dùng của form: người mời được + người chủ trì chọn được. */
 export async function meetingPeople(access: CalendarAccess): Promise<{ people: MeetingPerson[]; organizers: MeetingPerson[] }> {
   const rows = await db.user.findMany({
@@ -293,59 +369,22 @@ export async function loadConflicts(input: { startAt: Date; endAt: Date; people:
 
 // ---------- Google ----------
 
-const syncMessage = (err: unknown): string => {
-  const text = err instanceof ActionError ? err.message : MEETING_MSG.googleSyncFailed;
-  return text.slice(0, 300);
-};
-
-/** Nội dung đẩy sang Google: Organizer + người tham dự (bỏ người Từ chối) + khách ngoài; Meeting ID để Lịch không hiện trùng. */
-export function meetingSnapshot(row: Pick<MeetingRow, "id" | "title" | "notes" | "startAt" | "endAt" | "userId" | "location" | "meetingMode" | "attendees" | "guests">): BlockMeetSnapshot {
-  return {
-    title: row.title,
-    notes: row.notes,
-    startAt: row.startAt,
-    endAt: row.endAt,
-    inviteeIds: [row.userId, ...row.attendees.filter((a) => a.rsvp !== "DECLINED").map((a) => a.userId)],
-    guestEmails: row.guests.map((g) => g.email),
-    location: row.location,
-    meetingId: row.id,
-    qmsPath: `${CALENDAR_PATH}?date=${vnYmd(row.startAt)}`,
-  };
-}
-
-const NO_GOOGLE = { googleEventId: null, googleOwnerId: null, meetUrl: null } as const;
+/** Cuộc họp có event Google cần đụng tới (đang bật đồng bộ, hoặc còn dòng ghép để xoá / cập nhật). */
+export const touchesGoogle = (row: Pick<MeetingRow, "googleSync" | "googleMeetingLinks">): boolean => row.googleSync || row.googleMeetingLinks.length > 0;
 
 /**
- * Đưa sự kiện Google về đúng trạng thái của cuộc họp SAU khi đã ghi Ogs OS: hủy / tắt đồng bộ → xoá sự kiện Google; bật mà chưa có → tạo
- * (kèm Google Meet); đã có → cập nhật (`prev` = nội dung trước khi sửa, để chỉ gửi mail khi đổi giờ / người; `force` = Thử lại).
- * Lỗi → ghi googleSyncError, trả false (người gọi báo "lỗi đồng bộ"); xong → xoá lỗi cũ.
+ * OGS-372: đưa event Google về đúng cuộc họp SAU khi đã ghi Ogs OS (src/lib/google/meeting-gsync-push.ts): tạo trên lịch "OGS Meeting" của
+ * Chủ trì / sửa (gộp phần Google vừa sửa, xung đột thì giữ bản OS) / hủy → xoá event. Không ném lỗi; trả cảnh báo cho form (null = ổn).
  */
-export async function pushMeetingToGoogle(row: MeetingRow, opts: { prev?: BlockMeetSnapshot; force?: boolean } = {}): Promise<boolean> {
-  const link = row.googleEventId && row.googleOwnerId ? { googleEventId: row.googleEventId, googleOwnerId: row.googleOwnerId } : null;
-  const wantEvent = row.googleSync && statusOf(row) !== "CANCELLED";
-  let changes: Prisma.TimeBlockUncheckedUpdateInput = {};
-  try {
-    if (!wantEvent) {
-      if (link) await removeBlockMeet(link);
-      changes = link ? { ...NO_GOOGLE } : {};
-    } else if (!link || link.googleOwnerId !== row.userId) {
-      // Chưa có sự kiện, hoặc đổi người chủ trì → sự kiện mới trên lịch Google của Organizer mới (xoá bản cũ).
-      if (link) await removeBlockMeet(link);
-      changes = await createBlockMeet(row.userId, meetingSnapshot(row));
-    } else {
-      const next = meetingSnapshot(row);
-      const result = await syncBlockMeet(link, opts.prev ?? next, next, { force: opts.force || !opts.prev });
-      if (result === "gone") changes = await createBlockMeet(row.userId, next);
-    }
-    await db.timeBlock.update({ where: { id: row.id }, data: { ...changes, googleSyncError: null } });
-    return true;
-  } catch (err) {
-    console.error("[meetings] đồng bộ Google thất bại", row.id, err);
-    await db.timeBlock
-      .update({ where: { id: row.id }, data: { ...changes, googleSyncError: syncMessage(err) } })
-      .catch((e) => console.error("[meetings] ghi lỗi đồng bộ thất bại", e));
-    return false;
+export async function pushMeetingToGoogle(row: Pick<MeetingRow, "id" | "userId">, opts: PushOptions = {}): Promise<MeetingWarning | null> {
+  const state = await pushMeeting(row.id, opts);
+  if (state === "ERROR") return "googleSyncFailed";
+  if (state === "PENDING") return "googleSyncRetrying";
+  if (state === "NOT_CONNECTED") {
+    const reconnect = await googleReconnectSet([row.userId]);
+    return reconnect.has(row.userId) ? "googleReconnect" : "googleNotConnected";
   }
+  return null;
 }
 
 // ---------- Thông báo ----------
@@ -394,7 +433,19 @@ export async function listMeetingsFor(actorId: string, from: Ymd, to: Ymd): Prom
       startAt: { gte: vnInstant(from, 0), lt: vnInstant(addDays(to, 1), 0) },
       OR: [{ userId: actorId }, { attendees: { some: { userId: actorId } } }],
     },
-    select: { id: true, title: true, startAt: true, endAt: true, userId: true, meetingStatus: true, attendees: { where: { userId: actorId }, select: { rsvp: true } } },
+    select: {
+      id: true,
+      title: true,
+      startAt: true,
+      endAt: true,
+      userId: true,
+      meetingStatus: true,
+      googleSync: true,
+      googleSyncError: true,
+      attendees: { where: { userId: actorId }, select: { rsvp: true } },
+      googleMeetingLinks: { select: { userId: true, calendarId: true, syncState: true, lastError: true, externalOrganizer: true } },
+      user: { select: { googleAccount: { select: { email: true } }, googleCalendarSync: { select: { appScope: true, googleEmail: true } } } },
+    },
     orderBy: [{ startAt: "asc" }, { id: "asc" }],
     take: LIST_CAP,
   });
@@ -405,6 +456,7 @@ export async function listMeetingsFor(actorId: string, from: Ymd, to: Ymd): Prom
     endAt: r.endAt.toISOString(),
     status: r.meetingStatus ?? "SCHEDULED",
     myRsvp: r.userId === actorId ? null : ((r.attendees[0]?.rsvp as MeetingRsvpValue | undefined) ?? null),
+    sync: syncOf(r).state,
   }));
 }
 

@@ -33,6 +33,8 @@ export const VI_KEEP_PHRASES: readonly string[] = [
   "Google Drive",
   "Google Calendar",
   "Google Meet",
+  // OGS-372: tên lịch phụ Ogs OS tạo trên Google của mỗi người (Anna chốt 29/12).
+  "OGS Meeting",
   "Google Docs",
   "Google",
   "Gmail",
