@@ -38,7 +38,8 @@ interface UseFocusTrapOptions {
  * On open it moves focus into the container (preferred element, otherwise the
  * first focusable element, otherwise the container). While active it wraps Tab
  * / Shift+Tab at the edges. On close it returns focus to whatever element was
- * focused before the trap activated (usually the trigger).
+ * focused before the trap activated (usually the trigger), without scrolling
+ * the page.
  *
  * This is purely additive: it does not render anything and does not affect
  * mouse behavior, styling, or open/close logic.
@@ -86,7 +87,8 @@ export function useFocusTrap<T extends HTMLElement>({
       cancelAnimationFrame(raf);
       const toRestore = previouslyFocusedRef.current;
       if (toRestore && toRestore.isConnected && typeof toRestore.focus === "function") {
-        toRestore.focus();
+        // OGS-407: trả con trỏ về nút đã bấm mà KHÔNG cuộn trang (trang đang cuộn thì không nhảy về chỗ nút khi đóng khung).
+        toRestore.focus({ preventScroll: true });
       }
     };
   }, [active, initialFocusRef]);
