@@ -29,7 +29,8 @@ import { unlinkLegacy } from "@/lib/finance/bank-match-sync";
 //    Transaction Date (cũ + mới). Đang được chặng thu / khoản chi nối: không đổi chiều, không giảm số tiền dưới tổng các chặng đã nối.
 //    Còn dòng khớp ở Đối soát → không xóa được ("xóa dòng khớp trước"). Tạo tay → Nguồn file "OS".
 //  - Dòng khớp (bảng A sheet 06): MAT-NNNN tự cấp; INV / EXP phải là hóa đơn / khoản chi có thật; Amount matched > 0. Dòng "OS (cũ)" chỉ
-//    sửa Ghi chú; xoá → gỡ liên kết cũ (bank-match-sync.ts unlinkLegacy).
+//    sửa Ghi chú; xoá → gỡ liên kết cũ (bank-match-sync.ts unlinkLegacy). OGS-404: tháng đã chốt (Transaction Date) → không thêm / sửa /
+//    xoá phân bổ (sửa riêng Ghi chú dòng "OS (cũ)" vẫn được) — cùng luật với Nhập từ Sheet.
 //  - Số sao kê tháng (bảng B sheet 06): 4 ô theo tháng; tháng đã chốt → không sửa.
 
 type Tx = Prisma.TransactionClient;
@@ -146,15 +147,19 @@ async function resolveDoc(tx: Tx, data: BankMatchInput): Promise<{ docCode: stri
   return { docCode: data.docCode, invoiceId: null, expenseId: null };
 }
 
-async function assertBankExists(tx: Tx, bankId: string): Promise<void> {
-  if (!(await tx.finBankTransaction.findUnique({ where: { id: bankId }, select: { id: true } }))) throw new ActionError(FIN_MSG.matchBankNotFound);
+/** Giao dịch của dòng khớp phải có thật → Transaction Date (để chặn kỳ đã chốt). */
+async function bankDateOf(tx: Tx, bankId: string): Promise<Date> {
+  const bank = await tx.finBankTransaction.findUnique({ where: { id: bankId }, select: { date: true } });
+  if (!bank) throw new ActionError(FIN_MSG.matchBankNotFound);
+  return bank.date;
 }
 
 export async function createFinBankMatch(input: unknown): Promise<{ id: string; code: string }> {
   const { session } = await requireFinanceManage();
   const data = parseFinanceInput(bankMatchSchema, input);
   const created = await db.$transaction(async (tx) => {
-    await assertBankExists(tx, data.bankTransactionId);
+    // OGS-404: tháng đã chốt (theo Transaction Date) → không thêm phân bổ — cùng luật với Nhập từ Sheet (bảng A).
+    await assertPeriodsOpen(tx, [await bankDateOf(tx, data.bankTransactionId)]);
     const doc = await resolveDoc(tx, data);
     const code = await nextFinanceCode(tx, "MAT");
     return tx.finBankMatch.create({
@@ -182,7 +187,7 @@ export async function updateFinBankMatch(id: unknown, input: unknown): Promise<v
   await db.$transaction(async (tx) => {
     const old = await tx.finBankMatch.findUnique({
       where: { id: matchId },
-      select: { legacyRef: true, bankTransactionId: true, docType: true, docCode: true, amount: true },
+      select: { legacyRef: true, bankTransactionId: true, docType: true, docCode: true, amount: true, bankTransaction: { select: { date: true } } },
     });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     if (old.legacyRef) {
@@ -196,7 +201,8 @@ export async function updateFinBankMatch(id: unknown, input: unknown): Promise<v
       await tx.finBankMatch.update({ where: { id: matchId }, data: { note: data.note } });
       return;
     }
-    await assertBankExists(tx, data.bankTransactionId);
+    // OGS-404: tháng đã chốt (giao dịch cũ + mới) → không sửa phân bổ.
+    await assertPeriodsOpen(tx, [old.bankTransaction.date, await bankDateOf(tx, data.bankTransactionId)]);
     const doc = await resolveDoc(tx, data);
     await tx.finBankMatch.update({
       where: { id: matchId },
@@ -210,8 +216,10 @@ export async function deleteFinBankMatch(id: unknown): Promise<void> {
   await requireFinanceManage();
   const matchId = parseFinanceInput(idSchema, id);
   await db.$transaction(async (tx) => {
-    const old = await tx.finBankMatch.findUnique({ where: { id: matchId }, select: { legacyRef: true } });
+    const old = await tx.finBankMatch.findUnique({ where: { id: matchId }, select: { legacyRef: true, bankTransaction: { select: { date: true } } } });
     if (!old) throw new ActionError(FIN_MSG.notFound);
+    // OGS-404: tháng đã chốt → không xoá phân bổ.
+    await assertPeriodsOpen(tx, [old.bankTransaction.date]);
     if (old.legacyRef) await unlinkLegacy(tx, old.legacyRef);
     await tx.finBankMatch.delete({ where: { id: matchId } });
   });

@@ -10,6 +10,7 @@ import type { FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { scopeValueMatches } from "@/lib/finance/finance-filter-model";
 import { ymd, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
 import { loadBankRows, loadPeriodRows, loadReconciliation, loadVendorRows } from "@/lib/finance/finance-queries";
+import { parseBankAccount } from "@/lib/finance/bank-tab-model";
 import type { FoExportData } from "@/lib/finance/bank-fo-export";
 import { SHEET05_NAME, sheet05ExportColumns, sheet05ExportRow } from "@/lib/finance/bank-sheet05-model";
 import { SHEET06_NAME, SHEET06B_SHEET_NAME, sheet06AExportColumns, sheet06AExportRow, sheet06BExportColumns, sheet06BExportRow } from "@/lib/finance/bank-sheet06-model";
@@ -21,7 +22,10 @@ import {
   loadExpenseRowsFor,
   loadFinTasks,
   loadInvoiceRowsFor,
+  loadLegacyAnnexRowsFor,
+  loadRevenueInvoiceRows,
 } from "@/lib/finance/finance-v63-queries";
+import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { SHEET03_NAME, sheet03ExportColumns, sheet03ExportRow, sheet03Record } from "@/lib/finance/invoice-sheet03-model";
 import { parsePnlFilters, parsePnlPeriod, pnlExportMatrix, rowLabel } from "@/lib/finance/pnl-model";
@@ -245,7 +249,8 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
     }
     case "revenue": {
       if (loc.sub === "contracts") {
-        const rows = await loadContractRowsFor(f);
+        // OGS-402: như sub-tab Hợp đồng — chỉ hợp đồng chính (phụ lục cũ nằm ở sub-tab Phụ lục).
+        const rows = (await loadContractRowsFor(f)).filter((r) => r.kind !== "ANNEX");
         return [
           {
             name: sheetName,
@@ -275,25 +280,39 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
         ];
       }
       if (loc.sub === "annexes") {
-        const view = await annexListFor(ctx.session, f.status);
+        const [view, legacy] = await Promise.all([annexListFor(ctx.session, f.status), loadLegacyAnnexRowsFor(f)]);
         const annexes = view.annexes.filter((a) => scopeValueMatches(f.client, a.client_id) && scopeValueMatches(f.brand, a.brand_id));
+        // OGS-402 (G2): như sub-tab Phụ lục — phụ lục V6.3 + phụ lục cũ (loại "Phụ lục" của bảng hợp đồng), cột Hợp đồng cuối.
         return [
           {
             name: sheetName,
-            columns: [col(t("col.soPhuLuc"), "text", 16), col(t("col.khachNhan"), "text", 36), col(t("col.baoGia"), "text", 12), col(t("col.trangThai"), "text", 18), col(t("col.prj"), "text", 14), col(t("col.capNhat"), "date")],
-            rows: annexes.map((a) => [
-              a.number,
-              `${a.client.name} · ${a.brand.name}`,
-              a.quote ? ta("baoGiaV", { version: a.quote.version }) : null,
-              ta(`status.${a.status}`),
-              a.project ? (a.project.code ?? a.project.name) : null,
-              a.updated_at.slice(0, 10),
-            ]),
+            columns: [
+              col(t("col.soPhuLuc"), "text", 16),
+              col(t("col.khachNhan"), "text", 36),
+              col(t("col.baoGia"), "text", 12),
+              col(t("col.trangThai"), "text", 18),
+              col(t("col.prj"), "text", 14),
+              col(t("col.capNhat"), "date"),
+              col(t("col.hopDong"), "text", 16),
+            ],
+            rows: [
+              ...annexes.map((a) => [
+                a.number,
+                `${a.client.name} · ${a.brand.name}`,
+                a.quote ? ta("baoGiaV", { version: a.quote.version }) : null,
+                ta(`status.${a.status}`),
+                a.project ? (a.project.code ?? a.project.name) : null,
+                a.updated_at.slice(0, 10),
+                null,
+              ]),
+              ...legacy.map((a) => [a.code, [a.clientName, a.brandName].filter(Boolean).join(" · ") || null, null, l.contractStatus(a.status), null, null, a.parentCode]),
+            ],
           },
         ];
       }
       // OGS-249: tên sheet = tên sheet 03 → tải lên lại (Nhập Excel) đọc đúng sheet.
-      return [invoiceSheet(ctx, SHEET03_NAME, await loadInvoiceRowsFor(f), false)];
+      // OGS-402: cùng loader với bảng + 4 thẻ KPI (kỳ theo ngày ghi nhận, Status sheet 03, Khớp NH ?match=) — vẫn đủ 27 cột FO.
+      return [invoiceSheet(ctx, SHEET03_NAME, await loadRevenueInvoiceRows(f, parseBankMatch(ctx.params.match)), false)];
     }
     case "expense": {
       if (loc.sub === "vendors") {
@@ -309,17 +328,19 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
       return [expenseSheet(ctx, sheetName, await loadExpenseRowsFor(f, null), false)];
     }
     case "bank": {
-      // OGS-250: đúng 25 cột sheet "05 Bank Transactions" như bảng, tên sheet = tên sheet 05 → tải lên lại (Nhập sao kê) đọc đúng sheet.
-      const rows = await loadBankRowsFor(f);
+      if (loc.sub === "reconciliation") {
+        // OGS-250: bảng A (13 cột) + bảng B (10 cột) của sheet "06 Bank Reconciliation" — 2 sheet, không bộ lọc. OGS-404: sub-tab Đối soát
+        // (loader tự kiểm finance.recon.view → thiếu quyền = 403).
+        const view = await loadReconciliation({ withOptions: false });
+        return [
+          { name: SHEET06_NAME, columns: sheet06AExportColumns(), rows: view.matches.map((m) => sheet06AExportRow(m.record)) },
+          { name: SHEET06B_SHEET_NAME, columns: sheet06BExportColumns(), rows: view.months.map((m) => sheet06BExportRow(m.record)) },
+        ];
+      }
+      // OGS-250: đúng 25 cột sheet "05 Bank Transactions", tên sheet = tên sheet 05 → tải lên lại (Nhập sao kê) đọc đúng sheet.
+      // OGS-404: cùng Kỳ / Tài khoản / Trạng thái với bảng Giao dịch.
+      const rows = await loadBankRowsFor(f, parseBankAccount(ctx.params.account));
       return [{ name: SHEET05_NAME, columns: sheet05ExportColumns(), rows: rows.map((r) => sheet05ExportRow(r.sheet)) }];
-    }
-    case "reconciliation": {
-      // OGS-250: bảng A (13 cột) + bảng B (10 cột) của sheet "06 Bank Reconciliation" — 2 sheet, không bộ lọc (như màn hình).
-      const view = await loadReconciliation({ withOptions: false });
-      return [
-        { name: SHEET06_NAME, columns: sheet06AExportColumns(), rows: view.matches.map((m) => sheet06AExportRow(m.record)) },
-        { name: SHEET06B_SHEET_NAME, columns: sheet06BExportColumns(), rows: view.months.map((m) => sheet06BExportRow(m.record)) },
-      ];
     }
     case "pnl": {
       if (loc.sub === "locks") {

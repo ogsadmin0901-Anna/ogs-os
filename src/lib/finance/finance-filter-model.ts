@@ -12,6 +12,7 @@ import { LINE_STATUSES, PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { ANNEX_STATUSES } from "@/lib/annexes/annex-model";
 import { vnParts } from "@/lib/vn-time";
 import { COMPANY_START_DATE, COMPANY_START_MONTH, clampStartDate } from "@/lib/company-start";
+import { BANK_RECON_STATUSES } from "@/lib/finance/bank-tab-model";
 
 /** Giá trị "Không gắn" của Client / Brand. */
 export const FIN_NONE = "none";
@@ -30,8 +31,8 @@ export interface FinanceFilters {
 
 // ---------- Trạng thái theo tab ----------
 
-/** "line" = Line Status của Bank Reconciliation (OGS-202). */
-export type FinStatusKind = "task" | "invoice" | "contract" | "expense" | "annex" | "line";
+/** "line" = Line Status của Bank Reconciliation (OGS-202 — API v1). "bank" = 4 trạng thái đối soát của tab Ngân hàng & Đối soát (OGS-404). */
+export type FinStatusKind = "task" | "invoice" | "contract" | "expense" | "annex" | "line" | "bank";
 
 /** Trạng thái việc (WorkItemStatus) theo thứ tự luồng. Chữ: messages common.workStatusHrFin. */
 export const TASK_STATUS_VALUES = ["TODO", "IN_PROGRESS", "IN_REVIEW", "DONE", "BLOCKED", "CANCELLED"] as const;
@@ -72,6 +73,8 @@ export function statusValues(kind: FinStatusKind): readonly string[] {
       return ANNEX_STATUSES;
     case "line":
       return LINE_STATUSES;
+    case "bank":
+      return BANK_RECON_STATUSES;
   }
 }
 
@@ -94,8 +97,8 @@ const NONE_FIELDS: FilterFields = { scope: false, status: null, dates: false };
  *  - Tasks: cả 4 (From–To theo hạn).
  *  - Revenue & Invoice: Hóa đơn — cả 4 (theo ngày hóa đơn); Hợp đồng / Phụ lục — Client, Brand, Status (không có ngày chung).
  *  - Expense & Payment: Khoản chi — cả 4 (theo ngày chi); Nhà cung cấp — không ô nào (danh mục).
- *  - Bank Transactions: From–To (giao dịch NH không gắn dự án).
- *  - Bank Reconciliation: OGS-250 — không ô nào (bảng A / B của sheet 06 hiện đủ dòng; API v1 vẫn nhận From–To + status riêng).
+ *  - Ngân hàng & Đối soát (OGS-404, gộp Bank Transactions + Bank Reconciliation): Status = 4 trạng thái đối soát; Kỳ (1 tháng, lưu bằng
+ *    From–To đầu / cuối tháng) + Tài khoản là ô riêng của tab (finance-frame.tsx bankFilters) — không dùng From–To tự do.
  *  - AR & AP Tracker (OGS-202): Client, Brand (tuổi nợ tính tới hôm nay — không có From–To, không có Status).
  *  - P&L: Client, Brand (kỳ tháng / quý / năm chọn trong tab); Khóa kỳ — không ô nào.
  *  - Tab "Đang xây dựng": không ô nào.
@@ -113,9 +116,7 @@ export function filterFieldsOf(loc: FinanceLocation): FilterFields {
     case "expense":
       return loc.sub === "vendors" ? NONE_FIELDS : { scope: true, status: "expense", dates: true };
     case "bank":
-      return { scope: false, status: null, dates: true };
-    case "reconciliation":
-      return NONE_FIELDS;
+      return { scope: false, status: "bank", dates: false };
     case "arap":
       return { scope: true, status: null, dates: false };
     case "pnl":

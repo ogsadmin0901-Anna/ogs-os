@@ -4,7 +4,9 @@ import { db } from "@/lib/db";
 import { readableWorkItemWhere } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
 import { requireFinanceView } from "@/lib/finance/finance-access";
-import { loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
+import { loadBankMonthRows, loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
+import { bankAccountsOf, bankPeriodOf, bankPeriodSummary, filterBankRows, isBankReconStatus, type BankPeriodSummary } from "@/lib/finance/bank-tab-model";
+import type { MonthRow } from "@/lib/finance/bank-sheet06-model";
 import { contractStatusOfCode, invoiceStatusMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import {
   andWhere,
@@ -16,12 +18,21 @@ import {
   PNL_EXPENSE_WHERE,
   receivableInvoiceWhere,
   receivedLegWhere,
+  recognitionDateWhere,
   taskDeadlineWhere,
   unpaidExpenseWhere,
   workItemScope,
 } from "@/lib/finance/finance-scope";
 import { buildDashboard, dashboardPeriod, type DashboardView } from "@/lib/finance/finance-dashboard-model";
 import { ymd, type BankRow, type ContractRow, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
+import {
+  bankMatchMatches,
+  contractListDate,
+  revenueStatusMatches,
+  type BankMatchCode,
+  type ContractListRow,
+  type LegacyAnnexRow,
+} from "@/lib/finance/revenue-tab-model";
 
 // Đọc dữ liệu cho khung 9 tab /finance V6.3 (OGS-201) — server-only, KHÔNG "use server". Mỗi hàm export tự kiểm finance.view trước khi
 // đọc (requireFinanceView — cache theo request). Bộ lọc chung: finance-filter-model.ts; Client / Brand qua dự án: finance-scope.ts.
@@ -189,6 +200,79 @@ export async function loadInvoiceRowsFor(f: FinanceFilters): Promise<InvoiceRow[
   return rows.filter((r) => invoiceStatusMatches(f.status, r.paymentStatus));
 }
 
+/**
+ * OGS-402 — Hóa đơn của tab Doanh thu & Hóa đơn V4: kỳ theo ngày ghi nhận (thiếu thì ngày hóa đơn — recognitionDateWhere, G1) + Client /
+ * Brand; Status = Payment Status (auto) sheet 03 (đúng cột Status của bảng — G3); `match` = lọc phụ Khớp NH / Chưa khớp. Dùng chung bảng,
+ * 4 thẻ KPI và file Xuất Excel / CSV "Bảng đang xem" → cùng số.
+ */
+export async function loadRevenueInvoiceRows(f: FinanceFilters, match: BankMatchCode | null): Promise<InvoiceRow[]> {
+  const rows = await loadInvoiceRows(andWhere<Prisma.FinInvoiceWhereInput>(recognitionDateWhere(f.from, f.to), invoiceScope(f)));
+  return rows.filter((r) => revenueStatusMatches(f.status, r) && bankMatchMatches(match, r.bankMatched));
+}
+
+/** Client / Nhãn của dự án: khách gắn dự án (hoặc khách của phụ lục cấp ra dự án); Nhãn lưu ở dự án (hoặc nhãn của phụ lục). */
+const projectScopeSelect = {
+  projectCode: true,
+  brand: { select: { name: true } },
+  crmCustomerLinks: { select: { customer: { select: { name: true } } }, orderBy: { createdAt: "asc" }, take: 1 },
+  annex: { select: { client: { select: { name: true } }, brand: { select: { name: true } } } },
+  issuedAnnex: { select: { client: { select: { name: true } }, brand: { select: { name: true } } } },
+} satisfies Prisma.SpaceProjectSelect;
+
+type ProjectScopeSource = Prisma.SpaceProjectGetPayload<{ select: typeof projectScopeSelect }> | null;
+
+function clientBrandOf(p: ProjectScopeSource): { clientName: string | null; brandName: string | null } {
+  if (!p) return { clientName: null, brandName: null };
+  const annex = p.annex ?? p.issuedAnnex;
+  return { clientName: p.crmCustomerLinks[0]?.customer.name ?? annex?.client.name ?? null, brandName: p.brand?.name ?? annex?.brand.name ?? null };
+}
+
+/**
+ * OGS-402 — sub-tab Hợp đồng: ĐÚNG bản ghi fin_contract (record Client Studio, cùng id — không tạo bản ghi), CHỈ hợp đồng chính (phụ lục
+ * cũ loại "Phụ lục" chuyển sang sub-tab Phụ lục — G2). Lọc Client / Brand + Contract Status như trước.
+ */
+export async function loadContractListFor(f: FinanceFilters): Promise<ContractListRow[]> {
+  await requireFinanceView();
+  const status = f.status ? contractStatusOfCode(f.status) : null;
+  const rows = await db.finContract.findMany({
+    where: andWhere<Prisma.FinContractWhereInput>({ kind: "CONTRACT" }, contractScope(f), status ? { status } : null),
+    select: { id: true, code: true, title: true, status: true, signedDate: true, startDate: true, createdAt: true, project: { select: projectScopeSelect } },
+    orderBy: [{ createdAt: "desc" }, { code: "desc" }],
+  });
+  return rows.map((c) => ({
+    id: c.id,
+    code: c.code,
+    title: c.title,
+    ...clientBrandOf(c.project),
+    status: c.status,
+    date: contractListDate({ signedDate: ymd(c.signedDate), startDate: ymd(c.startDate), createdAt: c.createdAt.toISOString() }),
+    projectCode: c.project?.projectCode ?? null,
+  }));
+}
+
+/**
+ * OGS-402 (G2) — phụ lục cũ lưu chung bảng hợp đồng (fin_contract.kind = ANNEX) cho sub-tab Phụ lục: cùng id, mã hợp đồng cha theo liên
+ * kết DB (không đoán theo khách / PRJ). Ô Trạng thái đang lọc theo trạng thái phụ lục V6.3 → phụ lục cũ (trạng thái hợp đồng) không khớp.
+ */
+export async function loadLegacyAnnexRowsFor(f: FinanceFilters): Promise<LegacyAnnexRow[]> {
+  await requireFinanceView();
+  if (f.status) return [];
+  const rows = await db.finContract.findMany({
+    where: andWhere<Prisma.FinContractWhereInput>({ kind: "ANNEX" }, contractScope(f)),
+    select: { id: true, code: true, title: true, status: true, parentContractId: true, parentContract: { select: { code: true } }, project: { select: projectScopeSelect } },
+    orderBy: [{ createdAt: "desc" }, { code: "desc" }],
+  });
+  return rows.map((c) => ({
+    id: c.id,
+    code: c.code,
+    title: c.title,
+    ...clientBrandOf(c.project),
+    status: c.status,
+    parentId: c.parentContractId,
+    parentCode: c.parentContract?.code ?? null,
+  }));
+}
+
 /** Hợp đồng: Client / Brand + Contract Status (không lọc ngày). */
 export async function loadContractRowsFor(f: FinanceFilters): Promise<ContractRow[]> {
   const status = f.status ? contractStatusOfCode(f.status) : null;
@@ -207,8 +291,36 @@ export async function loadExpenseRowsFor(f: FinanceFilters, editId: string | nul
   return [...(await loadExpenseRows({ id: editId })), ...rows];
 }
 
-/** Giao dịch NH: ngày trong From–To (không theo Client / Brand). */
-/** OGS-250: 25 cột sheet 05 — số dư tính trên mọi giao dịch, rồi lọc theo From–To (Transaction Date). */
-export async function loadBankRowsFor(f: FinanceFilters): Promise<BankRow[]> {
-  return loadBankRows({ from: f.from, to: f.to });
+/**
+ * OGS-250: 25 cột sheet 05 — số dư tính trên mọi giao dịch, rồi lọc. OGS-404: tab Ngân hàng & Đối soát lọc theo Kỳ (tháng của ngày Từ),
+ * Tài khoản (?account=) và Trạng thái đối soát (?status=) — cùng cách lọc với bảng trên màn (file Xuất Excel / CSV "Bảng đang xem").
+ */
+export async function loadBankRowsFor(f: FinanceFilters, account: string | null): Promise<BankRow[]> {
+  return filterBankRows(await loadBankRows(), { month: bankPeriodOf(f.from), account, status: isBankReconStatus(f.status) ? f.status : null });
+}
+
+/** OGS-404: dữ liệu tab Ngân hàng & Đối soát (cả 2 sub-tab). */
+export interface BankTabView {
+  /** Kỳ "YYYY-MM". */
+  month: string;
+  /** Giao dịch của kỳ + tài khoản đang chọn (CHƯA lọc trạng thái — thẻ đếm cần đủ). */
+  rows: BankRow[];
+  /** Tài khoản có trong giao dịch (ô Tài khoản). */
+  accounts: string[];
+  /** Bảng B sheet 06 (mọi tháng, gộp mọi tài khoản). */
+  months: MonthRow[];
+  /** 4 KPI của kỳ (Bảng B gộp mọi tài khoản). */
+  summary: BankPeriodSummary;
+}
+
+export async function loadBankTabView(f: FinanceFilters, account: string | null): Promise<BankTabView> {
+  const month = bankPeriodOf(f.from);
+  const [all, months] = await Promise.all([loadBankRows(), loadBankMonthRows()]);
+  return {
+    month,
+    rows: filterBankRows(all, { month, account, status: null }),
+    accounts: bankAccountsOf(all),
+    months,
+    summary: bankPeriodSummary(months, month),
+  };
 }

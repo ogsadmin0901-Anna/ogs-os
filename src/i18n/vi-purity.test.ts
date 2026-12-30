@@ -76,6 +76,15 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.createStudio.task.seTaoNTask",
   "components.createStudio.task.daTaoN",
   "components.createStudio.task.daTaoNTiep",
+  // OGS-402: tên cột bảng Hóa đơn / Hợp đồng / Phụ lục + trường drawer đúng nguyên văn spec FIN Studio V4 + mockup Anna (30/12) —
+  // "Client/Brand", "Project", "Status", "Client", "Account code".
+  "components.finance.revenueV4.col.client",
+  "components.finance.revenueV4.col.project",
+  "components.finance.revenueV4.col.status",
+  "components.finance.revenueV4.contracts.client",
+  "components.finance.revenueV4.drawer.accountCode",
+  // OGS-404: tên cột bảng Giao dịch đúng nguyên văn spec FIN Studio V4 Tab 5 — "Status đối soát".
+  "components.finance.bankV4.col.status",
 ]);
 
 /**
@@ -104,6 +113,8 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   { prefix: "components.finance.frame.lineStatus", words: ["line", "status"] },
   // OGS-395: nút "Nhập từ Sheet" / "Xuất Excel (FO)" — chữ "Sheet" đúng nguyên văn spec, cột "(auto)" của file FO.
   { prefix: "components.finance.bankSheet.", words: ["sheet", "auto"] },
+  // OGS-404: tab Ngân hàng & Đối soát — "sheet 05 / 06", nút "Nhập từ Sheet", cột "Key (auto)" giữ nguyên như file FO.
+  { prefix: "components.finance.bankV4.", words: ["sheet", "key"] },
   { prefix: "common.permissionCatalog.global.finance_bank_sheet", words: ["sheet"] },
   // Tên 2 file nguồn của trang Hệ thống (OGS-206): "Financial Model", "Commercial".
   { prefix: "components.dataHub.import.source.", words: ["financial", "model", "commercial"] },

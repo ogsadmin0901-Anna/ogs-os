@@ -288,7 +288,7 @@ export function CreateAnnexButton({ prefillTaskId, prefillBrandId }: { prefillTa
 
 type OptionsState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; options: AnnexFormOptions };
 
-function CreateAnnexDialog({
+export function CreateAnnexDialog({
   prefillTaskId,
   prefillBrandId,
   onClose,

@@ -33,7 +33,8 @@ import {
 } from "@/lib/finance/bank-sheet06-model";
 import { cn } from "@/lib/utils";
 
-// 2 tab của /finance V6.3 (OGS-202, màn W09) — máy chủ đã kiểm quyền riêng finance.recon.view.
+// 2 tab của /finance V6.3 (OGS-202, màn W09) — máy chủ đã kiểm quyền riêng finance.recon.view. OGS-404: ReconciliationTab (Bảng A + Bảng B
+// đầy đủ) nằm cuối sub-tab Đối soát của tab Ngân hàng & Đối soát (bank-v4-tabs.tsx).
 //  - Đối soát ngân hàng (OGS-250): ĐÚNG sheet "06 Bank Reconciliation" — bảng A 13 cột (dòng khớp MAT-NNNN; nút Thêm dòng khớp, Sửa, Xóa
 //    cho finance.manage) + bảng B 10 cột "Đối chiếu số dư theo sao kê tháng" (4 ô "(sao kê)" sửa ngay trên dòng). Không bộ lọc; tên cột +
 //    cách tính dùng chung với file Xuất Excel (bank-sheet06-model.ts). Tiền đủ chữ số, có ₫, căn phải; trống → "Chưa có dữ liệu".
@@ -154,18 +155,31 @@ function MatchActions({ row, onEdit }: { row: MatchRow; onEdit: () => void }) {
   );
 }
 
-/** Form thêm / sửa dòng khớp: Bank_Txn_ID, Doc Type, Doc_ID (INV / EXP chọn từ danh sách; CAP / TD / OTH gõ tự do), Amount matched, Ghi chú. */
-function MatchFormDialog({ initial, options, onClose }: { initial: MatchRow | null; options: ReconOptions; onClose: () => void }) {
+/**
+ * Form thêm / sửa dòng khớp: Bank_Txn_ID, Doc Type, Doc_ID (INV / EXP chọn từ danh sách; CAP / TD / OTH gõ tự do), Amount matched, Ghi chú.
+ * OGS-404: drawer "Kiểm tra" mở form thêm với giao dịch + số còn chưa phân bổ điền sẵn (`defaults`) — phân bổ một–nhiều / nhiều–một.
+ */
+export function MatchFormDialog({
+  initial,
+  options,
+  onClose,
+  defaults,
+}: {
+  initial: MatchRow | null;
+  options: ReconOptions;
+  onClose: () => void;
+  defaults?: { bankId: string; amount: number | null; docType?: DocType };
+}) {
   const t = useTranslations("components.finance.recon");
   const tForm = useTranslations("components.finance.financeForms");
   const L = MATCH_FORM_LABEL;
   const f = useFinFmt();
   const { run, busy } = useFinanceAction();
   const [v, setV] = useState({
-    bankTransactionId: initial?.bankId ?? "",
-    docType: (initial?.docType ?? "INV") as DocType,
+    bankTransactionId: initial?.bankId ?? defaults?.bankId ?? "",
+    docType: (initial?.docType ?? defaults?.docType ?? "INV") as DocType,
     docCode: initial?.docCode ?? "",
-    amount: initial?.amount ?? (null as number | null),
+    amount: initial?.amount ?? defaults?.amount ?? (null as number | null),
     note: initial?.note ?? "",
   });
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((p) => ({ ...p, [k]: val }));

@@ -1,0 +1,228 @@
+"use client";
+
+// OGS-402 — khối giao diện dùng chung FIN Studio V4 (tab Doanh thu & Hóa đơn; các tab V4 khác dùng lại được):
+//  - FinDrawer: ngăn kéo bên phải (điện thoại: phủ cả màn), createPortal ra document.body, Esc / bấm nền để đóng, giữ focus trong ngăn.
+//  - V4Table: bảng cuộn ngang, cột đầu dính bên trái (iPhone 390px vẫn đọc được tên khách khi cuộn), cột tiền căn phải đủ chữ số,
+//    bấm dòng → mở (drawer / trang chi tiết); bàn phím: Tab tới dòng + Enter.
+//  - V4KpiCards: thẻ số liệu 2 cột (điện thoại) / 4 cột (máy tính).
+
+import { useEffect, useId, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
+import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { cn } from "@/lib/utils";
+
+// ---------- Drawer ----------
+
+export function FinDrawer({
+  title,
+  eyebrow,
+  chips,
+  closeLabel,
+  onClose,
+  footer,
+  children,
+}: {
+  title: string;
+  eyebrow?: string;
+  chips?: ReactNode;
+  closeLabel: string;
+  onClose: () => void;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  const panelRef = useFocusTrap<HTMLDivElement>({ active: true });
+  useEffect(() => {
+    const handler = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, [onClose]);
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden />
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex h-full w-full max-w-[640px] flex-col bg-white shadow-2xl">
+        <header className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            {eyebrow && <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{eyebrow}</p>}
+            <h2 id={titleId} className="break-words text-[16px] font-bold text-os-ink">
+              {title}
+            </h2>
+            {chips && <div className="mt-1 flex flex-wrap gap-1">{chips}</div>}
+          </div>
+          <button type="button" onClick={onClose} aria-label={closeLabel} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+            <X className="size-4" aria-hidden />
+          </button>
+        </header>
+        <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-4 py-3 sm:px-5">{footer}</footer>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function DrawerBlock({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+  return (
+    <section className="border-t border-slate-100 pt-4 first:border-t-0 first:pt-0">
+      <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-slate-500">{title}</h3>
+      {children}
+      {note && <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{note}</p>}
+    </section>
+  );
+}
+
+/** Danh sách nhãn : giá trị 2 cột (điện thoại 1 cột). Giá trị trống → "—". */
+export function DrawerFields({ items }: { items: readonly { label: string; value: ReactNode; num?: boolean }[] }) {
+  return (
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+      {items.map((it) => (
+        <div key={it.label} className="min-w-0">
+          <dt className="text-[11px] text-slate-500">{it.label}</dt>
+          <dd className={cn("break-words text-[13px] text-slate-800", it.num && "tabular-nums")}>{it.value === null || it.value === undefined || it.value === "" ? "—" : it.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// ---------- Bảng ----------
+
+export interface V4Column<T> {
+  key: string;
+  header: string;
+  /** Cột số tiền: căn phải, chữ số đều. */
+  num?: boolean;
+  cell: (row: T) => ReactNode;
+  className?: string;
+}
+
+/** Cột đầu luôn dính bên trái khi cuộn ngang. */
+export function V4Table<T>({
+  columns,
+  rows,
+  rowKey,
+  onOpen,
+  openLabel,
+  ariaLabel,
+  minWidth = "min-w-[720px]",
+}: {
+  columns: readonly V4Column<T>[];
+  rows: readonly T[];
+  rowKey: (row: T) => string;
+  onOpen?: (row: T) => void;
+  /** Chữ đọc của dòng bấm được (trình đọc màn hình). */
+  openLabel?: (row: T) => string;
+  ariaLabel: string;
+  minWidth?: string;
+}) {
+  const onKey = (e: KeyboardEvent<HTMLTableRowElement>, row: T) => {
+    if (!onOpen || e.target !== e.currentTarget) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onOpen(row);
+    }
+  };
+  return (
+    <div className="-mx-1 overflow-x-auto overscroll-x-contain px-1 [-webkit-overflow-scrolling:touch]" data-v4-table>
+      <table aria-label={ariaLabel} className={cn("w-full border-separate border-spacing-0 text-[12px]", minWidth)}>
+        <thead>
+          <tr>
+            {columns.map((c, i) => (
+              <th
+                key={c.key}
+                scope="col"
+                className={cn(
+                  "whitespace-nowrap border-b border-os-line bg-slate-50 px-2.5 py-2 text-left text-[11px] font-semibold text-slate-600",
+                  c.num && "text-right",
+                  i === 0 && "sticky left-0 z-[2] border-r",
+                )}
+              >
+                {c.header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr
+              key={rowKey(row)}
+              tabIndex={onOpen ? 0 : undefined}
+              aria-label={onOpen && openLabel ? openLabel(row) : undefined}
+              onClick={onOpen ? () => onOpen(row) : undefined}
+              onKeyDown={onOpen ? (e) => onKey(e, row) : undefined}
+              className={cn("group", onOpen && "cursor-pointer focus-visible:outline-none")}
+            >
+              {columns.map((c, i) => (
+                <td
+                  key={c.key}
+                  className={cn(
+                    "border-b border-os-line bg-white px-2.5 py-2 align-top text-slate-800 group-hover:bg-slate-50 group-focus-visible:bg-sky-50",
+                    c.num ? "whitespace-nowrap text-right tabular-nums" : "whitespace-nowrap",
+                    i === 0 && "sticky left-0 z-[1] max-w-[180px] border-r sm:max-w-[240px]",
+                    c.className,
+                  )}
+                >
+                  {c.cell(row)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ---------- Thẻ KPI ----------
+
+/** `note`: giá trị là câu chữ (vd "Chưa có số dư đầu kỳ từ FO" — OGS-404), không phải con số → chữ nhỏ hơn, màu cảnh báo. */
+export function V4KpiCards({ items, ariaLabel }: { items: readonly { label: string; value: string; hint: string; note?: boolean }[]; ariaLabel: string }) {
+  return (
+    <div role="group" aria-label={ariaLabel} className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {items.map((it) => (
+        <article key={it.label} className="min-w-0 rounded-xl border border-os-line bg-os-surface px-3 py-2.5">
+          <p className="text-[11px] font-medium text-slate-500">{it.label}</p>
+          {it.note ? (
+            <p className="mt-1 text-[13px] font-semibold leading-snug text-amber-700">{it.value}</p>
+          ) : (
+            <p className="mt-0.5 break-all text-[17px] font-bold tabular-nums text-os-ink sm:text-[20px]">{it.value}</p>
+          )}
+          <p className="mt-0.5 text-[11px] leading-snug text-slate-500">{it.hint}</p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+/** Ô tìm trong đầu khung bảng. */
+export function V4Search({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <input
+      type="search"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      aria-label={placeholder}
+      className="h-8 w-full rounded-lg border border-os-line bg-os-surface px-2.5 text-[12px] text-slate-800 placeholder:text-slate-400 focus:border-os-accent focus:outline-none focus:ring-2 focus:ring-os-accent/20 sm:w-[260px]"
+    />
+  );
+}
+
+/** Khung bảng: tiêu đề + số dòng + ô tìm, rồi nội dung. */
+export function V4Panel({ title, subtitle, search, children }: { title: string; subtitle?: string; search?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="rounded-xl border border-os-line bg-white p-3 sm:p-4">
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-[14px] font-semibold text-os-ink">{title}</h2>
+          {subtitle && <p className="text-[11px] text-slate-500">{subtitle}</p>}
+        </div>
+        {search}
+      </div>
+      {children}
+    </section>
+  );
+}
