@@ -1,0 +1,700 @@
+/*
+ * OGS-360 — Tab 4 "Công việc" (Client Studio V3 · US4). CSS mockup Tab 4 Anna gửi 28/12 (Thiên An dán ở OGS-360, bình luận 1/2 HTML, 2/2 CSS
+ * riêng Tab 4), chép nguyên giá trị. Lớp chung (.stat, .panel, .panelhead, .seg, .filters, .search, .mini, .tablewrap, table, .chip, .meta,
+ * .mobilecards, .mobilecard) chép nguyên giá trị CSS chung OGS-357 (bình luận 2/3, 3/3 — như clients-list.css); .P1 / .paused theo OGS-358
+ * bình luận 2/2. CHỈ áp trong khung `.cswork` (clients-work-tab.tsx) để không đè lớp Tailwind / màn khác (.grid, .chip, table… là tên chung).
+ *  - Biến màu mockup (--g, --line, --muted, --soft, --card, --bright, --shadow) trỏ về token màu OS như khung US0 (OGS-356).
+ *  - Ô chọn dùng CustomSelect (quy ước repo) thay <select> của mockup → bọc trong `.fsel` mang cỡ của `.filters select`.
+ *  - Thêm (mockup không có): thanh kỳ (.periodbar — kỳ như Công việc V3), dòng việc con (.subrow), hạn quá (.late), ưu tiên .P0, trạng thái
+ *    Xong / Chờ duyệt (.donechip / .review), đầu cột Lịch (.dow), ô ngoài kỳ (.day.out), dòng báo (.note).
+ *  - Giữ 2 mốc 900px / 600px của mockup.
+ * Test khoá selector: src/lib/crm/clients-work-wiring.test.ts (mọi selector bắt đầu bằng `.cswork`).
+ */
+
+.cswork {
+  --g: var(--os-accent);
+  --line: var(--os-line);
+  --muted: var(--os-muted);
+  --soft: var(--os-accent-soft);
+  --card: var(--os-surface);
+  --bright: var(--os-accent);
+  --shadow: var(--os-shadow-card);
+  min-width: 0;
+  color: var(--os-ink);
+}
+
+.cswork button:focus-visible,
+.cswork a:focus-visible {
+  outline: 2px solid var(--g);
+  outline-offset: 2px;
+}
+
+/* ---------- Thanh kỳ (như Công việc V3) ---------- */
+
+.cswork .periodbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+
+/* ---------- Thẻ số ---------- */
+
+.cswork .grid {
+  display: grid;
+  gap: 13px;
+}
+
+.cswork .grid > * {
+  min-width: 0;
+}
+
+.cswork .stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 17px;
+}
+
+.cswork .stat {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 14px 16px;
+  text-align: left;
+  white-space: normal;
+  font: inherit;
+  color: inherit;
+}
+
+.cswork button.stat {
+  cursor: pointer;
+  width: 100%;
+}
+
+.cswork .stat:hover {
+  border-color: var(--bright);
+}
+
+.cswork .stat.active {
+  background: var(--soft);
+  border-color: #83b46e;
+}
+
+.cswork .stat span {
+  font-size: 13px;
+  color: var(--muted);
+  display: block;
+}
+
+.cswork .stat strong {
+  font-size: 29px;
+  letter-spacing: -1px;
+  line-height: 1.15;
+  display: block;
+  margin: 9px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cswork .stat small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cswork .stats[aria-busy="true"] strong {
+  opacity: 0.45;
+}
+
+/* ---------- Panel ---------- */
+
+.cswork .panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.cswork .panelhead {
+  padding: 17px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.cswork .panelhead h2 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.cswork .sub {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+.cswork .seg {
+  display: inline-flex;
+  gap: 3px;
+  background: #f1f4ef;
+  border: 1px solid var(--line);
+  padding: 3px;
+  border-radius: 9px;
+}
+
+.cswork .seg button {
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  padding: 7px 11px;
+  color: var(--muted);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.cswork .seg button.on {
+  background: white;
+  box-shadow: 0 1px 4px #0e251322;
+  color: var(--g);
+}
+
+/* ---------- Hàng chip dịch vụ (CSS riêng Tab 4) ---------- */
+
+.cswork .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  overflow: auto;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cswork .chips button {
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  color: var(--os-ink);
+  cursor: pointer;
+}
+
+.cswork .chips button:hover {
+  border-color: var(--bright);
+}
+
+.cswork .chips button.on {
+  background: var(--g);
+  color: #fff;
+  border-color: var(--g);
+}
+
+.cswork .service-count {
+  font-weight: 550;
+  opacity: 0.8;
+}
+
+.cswork .chips button.on .service-count {
+  opacity: 1;
+}
+
+/* ---------- Hàng lọc ---------- */
+
+.cswork .filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.cswork input.search {
+  flex: 1;
+  min-width: 150px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-size: 14px;
+  background: white;
+  color: var(--os-ink);
+}
+
+.cswork input.search:focus {
+  outline: none;
+  border-color: var(--g);
+  box-shadow: 0 0 0 3px var(--soft);
+}
+
+.cswork .filters .fsel {
+  width: 190px;
+  max-width: 220px;
+  font-size: 14px;
+}
+
+.cswork .mini {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--os-ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cswork .mini:hover {
+  border-color: var(--bright);
+}
+
+.cswork .primary {
+  background: var(--os-primary);
+  border-color: var(--os-primary);
+  color: white;
+  font-weight: 600;
+}
+
+.cswork .primary:hover {
+  background: var(--os-primary-hover);
+  border-color: var(--os-primary-hover);
+}
+
+/* ---------- Nhóm + bảng List ---------- */
+
+.cswork .grouphead {
+  padding: 10px 14px;
+  background: #edf3e9;
+  color: var(--g);
+  font-weight: 750;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  border-top: 1px solid var(--line);
+  width: 100%;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  font-size: 14px;
+  text-align: left;
+}
+
+.cswork .grouphead .meta {
+  font-weight: 400;
+}
+
+.cswork .tablewrap {
+  overflow: auto;
+}
+
+.cswork table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+
+.cswork th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  background: #f7f9f6;
+  padding: 11px 13px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.cswork td {
+  padding: 11px 13px;
+  border-bottom: 1px solid #edf0eb;
+  vertical-align: middle;
+}
+
+.cswork tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.cswork td.tick,
+.cswork th.tick {
+  width: 44px;
+}
+
+.cswork .check {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--g);
+  cursor: pointer;
+}
+
+.cswork .taskname {
+  font-weight: 680;
+  min-width: 200px;
+}
+
+.cswork .taskname .open {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cswork .taskname .open:hover {
+  color: var(--g);
+  text-decoration: underline;
+}
+
+.cswork .subrow td {
+  background: #fbfcfa;
+  font-size: 13px;
+}
+
+.cswork .subrow .taskname {
+  font-weight: 550;
+  padding-left: 28px;
+}
+
+.cswork .meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cswork .late {
+  color: #b94643;
+  font-weight: 700;
+}
+
+.cswork .chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 7px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  background: #eff2ef;
+  color: #56655b;
+}
+
+.cswork .donechip {
+  background: #e1efdb;
+  color: #2d642f;
+}
+
+.cswork .review {
+  background: #efe9fb;
+  color: #6a4aa6;
+}
+
+.cswork .paused {
+  background: #fff0d8;
+  color: #97600b;
+}
+
+.cswork .P0 {
+  background: #fde4e1;
+  color: #a8322a;
+}
+
+.cswork .P1 {
+  background: #fff0e5;
+  color: #a84a15;
+}
+
+.cswork .P2 {
+  background: #fff4d5;
+  color: #876515;
+}
+
+.cswork .source {
+  background: #e7f0fe;
+  color: #275a8a;
+}
+
+.cswork .taskname .source {
+  margin-top: 5px;
+  font-weight: 650;
+}
+
+.cswork .note {
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+
+.cswork .emptybox {
+  padding: 16px;
+}
+
+/* ---------- Thẻ việc (điện thoại) ---------- */
+
+.cswork .mobilecards {
+  display: none;
+}
+
+.cswork .mobilecard {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.cswork .mobilecard:last-child {
+  border-bottom: 0;
+}
+
+.cswork .mobilecard .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.cswork .mobilecard b {
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cswork .mobilecard .open {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cswork .mobilecard .line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.cswork .mobilecard .meta {
+  font-size: 12px;
+}
+
+.cswork .mobilecard .end {
+  text-align: right;
+  min-width: 48px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cswork .mobilecard.sub {
+  padding-left: 30px;
+  background: #fbfcfa;
+}
+
+/* ---------- Lịch (CSS riêng Tab 4) ---------- */
+
+.cswork .calhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 12px 0;
+}
+
+.cswork .calhead h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.cswork .month {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  padding: 12px;
+}
+
+.cswork .dow {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  font-weight: 700;
+}
+
+.cswork .day {
+  background: #f7f9f6;
+  border: 1px solid var(--line);
+  min-height: 92px;
+  padding: 7px;
+  border-radius: 7px;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.cswork .day b {
+  display: block;
+}
+
+.cswork .day button {
+  font-size: 11px;
+  padding: 3px 5px;
+  margin: 3px 0;
+  white-space: normal;
+  text-align: left;
+  width: 100%;
+  line-height: 1.3;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--os-ink);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.cswork .day button:hover {
+  border-color: var(--bright);
+}
+
+.cswork .day button.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.cswork .day.today {
+  border-color: var(--g);
+  background: var(--soft);
+}
+
+.cswork .day.out {
+  opacity: 0.45;
+}
+
+/* ---------- ≤ 900px ---------- */
+
+@media (max-width: 900px) {
+  .cswork .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ---------- ≤ 600px (điện thoại) ---------- */
+
+@media (max-width: 600px) {
+  .cswork .stats {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .cswork .stat {
+    padding: 10px 12px;
+    border-radius: 10px;
+  }
+
+  .cswork .stat strong {
+    font-size: 24px;
+    margin: 4px 0;
+  }
+
+  .cswork .stat span {
+    font-size: 12px;
+  }
+
+  .cswork .stat small {
+    font-size: 11px;
+  }
+
+  .cswork .panel {
+    border-radius: 11px;
+    margin-bottom: 12px;
+  }
+
+  .cswork .panelhead {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .cswork .sub {
+    font-size: 12px;
+  }
+
+  .cswork .filters {
+    padding: 10px;
+    gap: 7px;
+  }
+
+  .cswork .filters .search {
+    flex: 1 1 100%;
+    padding: 9px 10px;
+  }
+
+  .cswork .filters .fsel {
+    flex: 1;
+    max-width: 100%;
+    font-size: 12px;
+    width: 0;
+  }
+
+  .cswork .filters .mini {
+    font-size: 12px;
+  }
+
+  .cswork .tablewrap {
+    display: none;
+  }
+
+  .cswork .mobilecards {
+    display: block;
+  }
+
+  .cswork .mobilecard {
+    padding: 10px 12px;
+  }
+
+  .cswork .chip {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+
+  .cswork .month {
+    gap: 3px;
+    padding: 6px;
+  }
+
+  .cswork .day {
+    font-size: 11px;
+    min-height: 62px;
+    padding: 4px;
+  }
+
+  .cswork .day button {
+    font-size: 9px;
+    padding: 2px;
+  }
+
+  .cswork .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 9px 10px;
+    scrollbar-width: thin;
+  }
+
+  .cswork .chips button {
+    flex-shrink: 0;
+    scroll-snap-align: start;
+  }
+}

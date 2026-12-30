@@ -3482,6 +3482,10 @@ model ChannelMember {
   id        String   @id @default(cuid(2)) @db.VarChar(30)
   lastRead  DateTime @default(now()) @db.Timestamptz()
   createdAt DateTime @default(now()) @db.Timestamptz()
+  /// Lúc người này ẩn hội thoại khỏi danh sách Chat của mình (OGS-393 — vuốt trái / chuột phải → Xoá). Trống = không ẩn. Hội thoại
+  /// hiện lại khi có tin gốc mới hơn mốc này (luật: lib/chat/chat-list-model.ts isHiddenByUser). Không xoá tin, không rời nhóm.
+  /// SQL 2026-12-30-ogs393-chat-hide.sql.
+  hiddenAt  DateTime? @db.Timestamptz()
 
   channelId String      @db.VarChar(30)
   channel   ChatChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)

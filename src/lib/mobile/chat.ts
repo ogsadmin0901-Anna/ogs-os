@@ -20,6 +20,7 @@ import { canAccessChannel, requireChannelAccess } from "@/lib/chat-access";
 import { presignChatView } from "@/lib/chat-attachments-server";
 import { isId } from "@/lib/ids";
 import { loadLastMessages } from "@/lib/chat/chat-last-messages";
+import { isHiddenByUser } from "@/lib/chat/chat-list-model";
 import type { AuthSession } from "@/lib/require-auth";
 import { MobileApiError } from "@/lib/mobile/api";
 import { MOBILE_ERROR } from "@/lib/mobile/errors";
@@ -40,10 +41,16 @@ import {
 // y như Web (requireAuth → người dùng app; requireChannelAccess: PUBLIC → mọi người, PRIVATE / DM → thành viên). Không viết lại
 // luật — chỉ đổi dạng dữ liệu (lib/mobile/chat-model.ts).
 
+/**
+ * Danh sách hội thoại. OGS-393: bỏ hội thoại người dùng đã ẩn ở Web (vuốt trái / chuột phải → Xoá) mà chưa có tin mới hơn mốc ẩn —
+ * cùng luật với Web (isHiddenByUser); còn tin chưa đọc thì vẫn trả. App chưa có thao tác ẩn.
+ */
 export async function listConversations(session: AuthSession): Promise<MobileConversation[]> {
   const [channels, unread] = await Promise.all([getChannels(), getUnreadCounts()]);
   const last = await loadLastMessages(channels.map((c) => c.id));
-  return buildConversations(channels, unread, last, session.user.id);
+  const lastAt = new Map(last.map((m) => [m.channelId, m.createdAt]));
+  const shown = channels.filter((c) => (unread[c.id] ?? 0) > 0 || !isHiddenByUser(c.hiddenAt, lastAt.get(c.id)));
+  return buildConversations(shown, unread, last, session.user.id);
 }
 
 export interface MobileConversationDetail {

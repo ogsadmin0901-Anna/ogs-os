@@ -135,7 +135,7 @@ function MainActionButton({
     );
   }
   if (action === "createTask") {
-    return <ClientsCreateTaskButton spaceId={spaceId} customerId={customerId} source={source} label={label} className={PRIMARY} id="clients-main-action" />;
+    return <ClientsCreateTaskButton spaceId={spaceId} customerId={customerId} source={source} label={label} className={PRIMARY} id="clients-main-action" delegate />;
   }
   return (
     <button
@@ -179,11 +179,13 @@ function CreateClientStudioButton({ spaceId, label, autoCreate }: { spaceId: str
   );
 }
 
-/** Thân tab nghe nút chính ở đầu màn (Thêm đầu mối / Thêm link). */
+/** Thân tab nghe nút chính ở đầu màn (Thêm đầu mối / Thêm link / OGS-360: Tạo việc). Đã nhận → preventDefault (nút không tự mở hộp riêng). */
 export function useClientsMainAction(action: ClientsMainAction, onAction: () => void) {
   useEffect(() => {
     const handler = (e: Event) => {
-      if ((e as CustomEvent<ClientsMainAction>).detail === action) onAction();
+      if ((e as CustomEvent<ClientsMainAction>).detail !== action) return;
+      e.preventDefault();
+      onAction();
     };
     window.addEventListener(CLIENTS_MAIN_ACTION_EVENT, handler);
     return () => window.removeEventListener(CLIENTS_MAIN_ACTION_EVENT, handler);

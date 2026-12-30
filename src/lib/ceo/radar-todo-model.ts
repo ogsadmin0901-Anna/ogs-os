@@ -3,7 +3,7 @@ import { severityRank, type CeoAlertSeverity, type CeoAlertType } from "@/lib/ce
 
 // Phần «Việc cần CEO xử lý» của tab 2 «CEO Radar» (OGS-339) — luật THUẦN. Test: radar-dashboard-model.test.ts.
 // Không có nguồn mới: gom 2 nguồn CEO đang dùng —
-//  - Hộp «Chờ CEO duyệt» (loadCeoApprovals — cùng danh sách nút «Chờ tôi duyệt»): mỗi dòng mở đúng màn gốc (href của dòng).
+//  - Danh sách «Chờ tôi duyệt» (loadCeoApprovals): mỗi dòng mở đúng màn gốc (href của dòng); «Xem tất cả» mở Hộp xử lý › Chờ duyệt.
 //  - Cảnh báo của tab «Quản trị bằng AI» (loadCeoAlertsView) CHƯA xem; bỏ loại «Chờ duyệt quá hạn» (APPROVAL_WAIT) vì đã nằm trong hộp
 //    Chờ CEO duyệt — không đếm 2 lần. Xếp mức cao trước.
 // Mỗi nhóm hiện tối đa RADAR_TODO_LIMIT dòng, kèm tổng số + link «Xem tất cả».

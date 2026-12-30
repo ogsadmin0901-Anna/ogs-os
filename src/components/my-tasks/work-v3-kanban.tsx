@@ -48,6 +48,7 @@ export function WorkKanban({
   onShowAll,
   onOpen,
   onMove,
+  readOnly = false,
 }: {
   columns: readonly KanbanColumnData<MyWorkEntry>[];
   today: Ymd;
@@ -60,6 +61,8 @@ export function WorkKanban({
   onShowAll: () => void;
   onOpen: (entry: MyWorkEntry) => void;
   onMove: (entry: MyWorkEntry, to: KanbanColumn) => void;
+  /** OGS-360: chỉ xem (Tài chính ở tab Công việc của Client Studio) — không kéo, không có ô đổi trạng thái. Mặc định: đổi được. */
+  readOnly?: boolean;
 }) {
   const t = useTranslations("components.myTasks.workV3.kanban");
   const [dragKey, setDragKey] = useState<string | null>(null);
@@ -125,6 +128,7 @@ export function WorkKanban({
                     active={activeKey === key}
                     busy={busyKeys.has(key)}
                     dragging={dragKey === key}
+                    readOnly={readOnly}
                     onDragStart={(e) => {
                       e.dataTransfer.setData(DRAG_TYPE, key);
                       e.dataTransfer.effectAllowed = "move";
@@ -171,6 +175,7 @@ function KanbanCard({
   active,
   busy,
   dragging,
+  readOnly,
   onDragStart,
   onDragEnd,
   onOpen,
@@ -182,6 +187,7 @@ function KanbanCard({
   active: boolean;
   busy: boolean;
   dragging: boolean;
+  readOnly: boolean;
   onDragStart: (e: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
   onOpen: (entry: MyWorkEntry) => void;
@@ -203,7 +209,7 @@ function KanbanCard({
   return (
     // .kcard: 12px, nền trắng, viền --line, bo 10px, cách dưới 8px, bóng --shadow, con trỏ cầm.
     <article
-      draggable={!busy}
+      draggable={!busy && !readOnly}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       aria-busy={busy || undefined}
@@ -211,7 +217,7 @@ function KanbanCard({
       data-task-id={entry.id}
       className={cn(
         "relative mb-2 rounded-[10px] border bg-white p-3 shadow-[0_3px_14px_#1b39200b] transition-[opacity,box-shadow]",
-        busy ? "cursor-progress opacity-60" : "cursor-grab active:cursor-grabbing",
+        busy ? "cursor-progress opacity-60" : readOnly ? "cursor-default" : "cursor-grab active:cursor-grabbing",
         dragging && "opacity-40",
         active ? "border-[#4a805a] shadow-[inset_0_0_0_1px_#4a805a]" : "border-[#e3e9e1]",
       )}
@@ -277,7 +283,7 @@ function KanbanCard({
           {t("canDuyetGoiY")}
         </p>
       )}
-      <StatusSelect entry={entry} disabled={busy} onMove={onMove} />
+      {!readOnly && <StatusSelect entry={entry} disabled={busy} onMove={onMove} />}
     </article>
   );
 }

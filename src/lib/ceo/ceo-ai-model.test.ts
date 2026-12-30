@@ -158,25 +158,27 @@ test("CSS Tab 7 khoá trong `.ceo-ai7` (kể cả trong @media); có đủ phầ
   assert.match(css, /\.ceo-ai7 \.dp-pill\.dp-red \{\s*background: #fce9e4;\s*color: #a84839;/);
   assert.match(css, /\.ceo-ai7 \.dp-risk \{\s*display: flex;\s*gap: 12px;\s*align-items: flex-start;\s*padding: 14px 0;\s*border-bottom: 1px solid var\(--dp-line\);/);
   assert.match(css, /\.ceo-ai7 \.dp-risk \.dp-dot\.dp-danger \{\s*background: var\(--dp-red\);/);
-  const hero = read("src/components/ceo/ceo-ai-hero.tsx");
-  assert.match(hero, /import "\.\/ceo-tasks-tab5\.css";/);
-  assert.match(hero, /import "\.\/ceo-ai-tab7\.css";/);
-  assert.match(read("src/components/ceo/ceo-ai-tab.tsx"), /<div className="ceo-dp ceo-ai7" data-ceo-ai>/);
+  // OGS-380: phần đầu riêng Tab 7 đã bỏ (dùng phần đầu chung) — CSS nạp ở file tab.
+  const aiTab = read("src/components/ceo/ceo-ai-tab.tsx");
+  assert.match(aiTab, /import "\.\/ceo-tasks-tab5\.css";/);
+  assert.match(aiTab, /import "\.\/ceo-ai-tab7\.css";/);
+  assert.match(aiTab, /<div className="ceo-dp ceo-ai7" data-ceo-ai>/);
   // Tab khác không nạp CSS Tab 7.
-  for (const file of ["ceo-tasks-hero.tsx", "ceo-tasks-view.tsx", "radar/radar-header.tsx", "radar/plan-ui.tsx", "ceo-cash-view.tsx", "ceo-clients-view.tsx"]) {
+  for (const file of ["ceo-tasks-tab.tsx", "ceo-tasks-view.tsx", "ceo-tab-hero.tsx", "radar/radar-header.tsx", "radar/plan-ui.tsx", "ceo-cash-view.tsx", "ceo-clients-view.tsx"]) {
     assert.doesNotMatch(read(`src/components/ceo/${file}`), /ceo-ai-tab7\.css|ceo-ai7/, file);
   }
 });
 
-test("AC5 / nối dây: tab chỉ đọc — không nút duyệt / xoá / phát hành; giữ khối cảnh báo cũ + hộp Chờ CEO duyệt; máy chủ kiểm quyền, không ghi", () => {
+test("AC5 / nối dây: tab chỉ đọc — không nút duyệt / xoá / phát hành; giữ khối cảnh báo cũ (OGS-380: bỏ hộp Chờ CEO duyệt); máy chủ kiểm quyền, không ghi", () => {
   const view = read("src/components/ceo/ceo-ai-view.tsx");
   assert.doesNotMatch(view, /@\/actions\//);
   assert.doesNotMatch(view, /approve|delete|publish|release|onSubmit/i);
   assert.match(view, /<Link href=\{r\.href\} className="dp-btn"/);
   const tab = read("src/components/ceo/ceo-ai-tab.tsx");
-  assert.match(tab, /<CeoHeader subtitle=\{t\("subtitle"\)\} active="ai" locale=\{locale\} toolbar=\{false\} shell=\{shell\} \/>/);
+  assert.match(tab, /<CeoHeader subtitle=\{t\("subtitle"\)\} active="ai" locale=\{locale\} shell=\{shell\} \/>/);
+  assert.match(tab, /<CeoTabHero tab="ai" locale=\{locale\} title=\{t\("hero\.title"\)\} desc=\{t\("hero\.desc"\)\} period=\{shell\.period\} today=\{shell\.today\} \/>/);
   assert.match(tab, /<CeoAiAlertsView data=\{data\} \/>/);
-  assert.match(tab, /<CeoApprovalsBox data=\{shell\.approvals\} defaultOpen=\{shell\.approvalsOpen\} \/>/);
+  assert.doesNotMatch(tab, /CeoApprovalsBox/);
   assert.match(tab, /const ALERTS_ANCHOR_ID = "ceo-ai-alerts";/);
   const server = read("src/lib/ceo/ceo-ai-server.ts");
   const gate = server.indexOf("if (!(await canUseCeoAlerts(session))) throw new CeoAlertError(CEO_ALERT_MSG.denied, 403);");
@@ -184,5 +186,6 @@ test("AC5 / nối dây: tab chỉ đọc — không nút duyệt / xoá / phát 
   assert.doesNotMatch(server, /\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\(/);
   assert.doesNotMatch(server, /\bcached\(|createNotification|anthropic|openai/i);
   assert.match(server, /waitingByBot\(ids\)/);
-  assert.match(read("src/app/(dashboard)/ceo/page.tsx"), /tab === "ai" \|\|/);
+  // Tab theo kỳ chung: OGS-380 bỏ cờ periodLinked — phần đầu chung luôn theo kỳ (CeoPeriodBar linked), trang truyền kỳ qua shell.
+  assert.match(read("src/app/(dashboard)/ceo/page.tsx"), /<CeoAiTab session=\{session\} locale=\{locale\} shell=\{shell\} \/>/);
 });

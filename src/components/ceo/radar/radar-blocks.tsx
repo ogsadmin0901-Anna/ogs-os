@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ceoTabHref } from "@/lib/ceo/goal-business-model";
-import { CEO_APPROVALS_ANCHOR } from "@/components/ceo/ceo-approvals-box";
+import { MY_WORK_APPROVALS_HREF } from "@/lib/my-work-sections-model";
 import { RADAR_TIERS } from "@/lib/ceo/radar-model";
 import type { RadarDashboard } from "@/lib/ceo/radar-dashboard-model";
 import type { RadarTodo } from "@/lib/ceo/radar-todo-model";
@@ -221,8 +221,8 @@ export function RadarRiskCard({ todo, period }: { todo: RadarTodo; period: strin
   const t = useTranslations("components.ceo.radar.tab2.risk");
   const tTodo = useTranslations("components.ceo.radar.dash.todo");
   const tKind = useTranslations("components.approvals.myApprovals");
-  // Hộp «Chờ CEO duyệt» nằm cuối trang (page.tsx): mở sẵn + cuộn tới neo của hộp.
-  const approvalsHref = `${ceoTabHref("radar", period)}&approvals=open#${CEO_APPROVALS_ANCHOR}`;
+  // OGS-380: «Xem tất cả mục chờ duyệt» mở «Chờ tôi duyệt» (Hộp xử lý của trang Công việc, lọc Chờ duyệt) — hộp Chờ CEO duyệt đã bỏ.
+  const approvalsHref = MY_WORK_APPROVALS_HREF;
   const alertsHref = ceoTabHref("ai", period);
   const rows = radarRiskRows(todo);
   const links = (

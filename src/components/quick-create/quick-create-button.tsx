@@ -254,6 +254,8 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
             aria-expanded={mode === "menu" ? menuOpen : undefined}
             aria-controls={mode === "menu" && menuOpen ? menuId : undefined}
             aria-label={tr("taoNhanh")}
+            // OGS-353: nút Chat điện thoại đứng trên nút này; không có nút (người không tạo được gì) → globals.css hạ nút Chat xuống góc.
+            data-quick-create-fab=""
             className={cn(BUTTON_CLASS, onChat && "max-md:hidden")}
           >
             <Plus className="size-6 md:size-4" aria-hidden />

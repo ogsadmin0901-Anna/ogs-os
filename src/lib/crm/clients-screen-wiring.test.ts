@@ -17,12 +17,12 @@ function body(src: string, name: string): string {
   return src.slice(start, next < 0 ? undefined : next);
 }
 
-test("thêm đầu mối / sửa thông tin khách / áp mẫu việc: kiểm vai (canCreateClient) TRƯỚC khi đọc khách hay ghi", () => {
+test("thêm đầu mối / sửa thông tin khách / áp mẫu việc: kiểm vai (canCreateClient / isClientsWorkWriter) TRƯỚC khi đọc khách hay ghi", () => {
   const src = read("src/actions/clients-screen.ts");
   for (const [fn, guard] of [
     ["addClientContactFromScreen", "assertCanManage(session)"],
     ["updateClientInfoFromScreen", "assertCanManage(session)"],
-    ["applyTemplateFromClients", "canCreateClient(session.user.workScope"],
+    ["applyTemplateFromClients", "isClientsWorkWriter(session.user.workScope"],
   ] as const) {
     const b = body(src, fn);
     const at = b.indexOf(guard);
@@ -71,10 +71,10 @@ test("OGS-356 API /api/v1/clients/*: vai không vào được màn (Nhân sự) 
   assert.ok(gate < src.indexOf("return await handler(ctx);"));
 });
 
-test("màn Áp mẫu việc: Nhân sự 403, Tài chính → tab Công việc, vai không áp được mẫu → khung cảnh báo", () => {
+test("màn Áp mẫu việc: Nhân sự 403, Tài chính áp được (Anna 29/12 — không còn chuyển về tab), vai không áp được mẫu → khung cảnh báo", () => {
   const src = read("src/app/(dashboard)/spaces/[spaceId]/customers/apply-template/page.tsx");
   assert.match(src, /if \(!viewer\.canEnter\) forbidden\(\);/);
-  assert.match(src, /if \(viewer\.kind === "finance"\) redirect\(commerceTabHref\(spaceId, source\)\);/);
+  assert.doesNotMatch(src, /viewer\.kind === "finance"/);
   assert.match(src, /if \(!viewer\.can\.applyTemplate\) \{/);
 });
 
@@ -96,7 +96,7 @@ test("OGS-379 khung: chỉ 1 thanh tab ngang mọi cỡ màn, không còn thanh 
   assert.match(tabs, /href=\{tab\.href\}/);
   assert.equal((nav.match(/onClick=\{scrollToTop\}/g) ?? []).length, 1);
   // Bỏ phần đệm dưới đã chừa cho thanh cũ: nút "+", toast, đáy trang về như các trang khác.
-  for (const file of ["src/app/globals.css", "src/components/quick-create/quick-create-button.tsx"]) {
+  for (const file of ["src/app/globals.css", "src/components/quick-create/quick-create-button.tsx", "src/components/feedback-widget.tsx"]) {
     assert.doesNotMatch(read(file), /os-subbar-h|data-clients-bottom-bar/, file);
   }
   for (const lang of ["vi", "en"]) {
@@ -206,7 +206,8 @@ test("OGS-356 API: PATCH /clients/:id và POST /clients/:id/contacts kiểm vai 
   }
   // Câu lỗi đó → 403 ở khung route.
   const route = read("src/lib/crm/clients-route.ts");
-  assert.match(route, /message === CLIENT_INFO_MSG\.manageDenied \? 403 : clientApiErrorStatus\(message\)/);
+  // OGS-360 thêm câu của tab Công việc vào cùng dòng 403.
+  assert.match(route, /if \(message === CLIENT_INFO_MSG\.manageDenied \|\|[^\n]*\) return 403;\n[\s\S]*return clientApiErrorStatus\(message\);/);
   assert.match(route, /throw new ApiV1Error\(clientsErrorStatus\(err\.message\), err\.message\)/);
   // Tạo khách / nhãn vẫn chỉ CEO / Quản lý.
   assert.match(body(src, "createClient"), /^[^]*?assertCanCreate\(session\)/);
