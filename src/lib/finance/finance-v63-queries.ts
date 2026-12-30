@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { readableWorkItemWhere } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
 import { requireFinanceView } from "@/lib/finance/finance-access";
-import { loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
+import { buildArApAging, loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
 import { contractStatusOfCode, invoiceStatusMatches, monthBounds, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import {
   andWhere,
@@ -14,14 +14,15 @@ import {
   invoiceDateWhere,
   invoiceScope,
   PNL_EXPENSE_WHERE,
-  receivableInvoiceWhere,
-  receivedLegWhere,
   recognitionDateWhere,
+  revenueDateWhere,
   taskDeadlineWhere,
   workItemScope,
 } from "@/lib/finance/finance-scope";
-import { buildDashboard, dashboardPeriod, type DashboardView } from "@/lib/finance/finance-dashboard-model";
-import { loadPayableFacts } from "@/lib/finance/expense-payments";
+import { buildDashboard, dashboardAsOf, dashboardChartMonths, dashboardRange, type DashboardView } from "@/lib/finance/finance-dashboard-model";
+import { buildBankMonthRows } from "@/lib/finance/bank-balance-queries";
+import { EMPTY_FILTERS } from "@/lib/finance/pnl-model";
+import { vnDateOnly } from "@/lib/vn-time";
 import { buildBudgetLines, expenseStatusMatches, type ExpenseBudgetView } from "@/lib/finance/expense-tab-model";
 import { monthsInRange } from "@/lib/finance/finance-export-model";
 import { withVat } from "@/lib/finance/finance-formulas";
@@ -78,48 +79,59 @@ export async function loadScopeOptions(): Promise<ScopeOptions> {
 
 // ---------- Dashboard ----------
 
+/**
+ * OGS-401 — tab Tổng quan V4 (cách tính: finance-dashboard-model.ts). Mọi số đọc từ đúng nguồn của tab khác, không công thức thứ hai:
+ * Doanh thu / P&L nhanh = cùng điều kiện tab P&L (D1 — revenueDateWhere, PNL_EXPENSE_WHERE); Phải thu / Phải trả = buildArApAging (tab Công
+ * nợ) dồn tới ngày cuối kỳ; Số dư NH / Thu – Chi thực tế / biểu đồ = Bảng B sheet 06 (bank-balance-queries.ts — dùng chung OGS-404).
+ * Quyền: finance.view (như trước — thẻ Phải thu / Phải trả chỉ trả TỔNG, không trả dòng hóa đơn / khoản chi).
+ */
 export async function loadDashboardView(f: FinanceFilters): Promise<DashboardView> {
   await requireFinanceView();
-  const to = dbDay(f.to);
-  // Thẻ Doanh thu + bảng P&L: chỉ đọc TRỌN 3 tháng kết thúc ở tháng chứa To (khớp tab P&L của cùng tháng).
-  const period = dashboardPeriod(f.to);
-  const periodDates = { gte: dbDay(period.from), lte: dbDay(period.to) };
-  const arWhere = andWhere<Prisma.FinInvoiceWhereInput>(receivableInvoiceWhere(f.to), invoiceScope(f));
-  const [invoices, expenses, receivables, received, payables, bank] = await Promise.all([
+  const today = ymd(vnDateOnly())!;
+  const range = dashboardRange(f.from, f.to);
+  const chart = dashboardChartMonths(range.toMonth);
+  const periodDates = { gte: dbDay(range.from), lte: dbDay(range.to) };
+  const [invoices, expenses, docExpenses, bankRows, aging, bankTxns] = await Promise.all([
+    // Mọi loại hóa đơn có ngày D1 trong kỳ: Doanh thu (chỉ loại Doanh thu — buildPnlReport), cọc / thu hộ (callout), thiếu chứng từ.
     db.finInvoice.findMany({
-      where: andWhere<Prisma.FinInvoiceWhereInput>({ issueDate: periodDates }, invoiceScope(f)),
-      select: { issueDate: true, amountExVat: true, revenueType: true },
+      where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(periodDates), invoiceScope(f)),
+      select: { issueDate: true, revenueRecognitionDate: true, amountExVat: true, vatRate: true, revenueType: true, docUrl: true },
     }),
     db.finExpense.findMany({
-      // OGS-203: bảng P&L chỉ gồm khoản chi Ghi P&L (khoản chi cũ chưa phân loại vẫn tính).
+      // OGS-203: P&L chỉ gồm khoản chi Ghi P&L (khoản chi cũ chưa phân loại vẫn tính) — như tab P&L.
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: periodDates }, PNL_EXPENSE_WHERE, expenseScope(f)),
       select: { date: true, amountExVat: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
-    // Phải thu: chỉ hóa đơn loại Doanh thu có ngày ≤ To (cột số, không kéo chặng); "đã về OGS" cộng ở DB theo hóa đơn.
-    db.finInvoice.findMany({
-      where: arWhere,
-      select: { id: true, amountExVat: true, vatRate: true },
+    // Thiếu chứng từ: mọi khoản chi trong kỳ (kể cả không Ghi P&L).
+    db.finExpense.findMany({
+      where: andWhere<Prisma.FinExpenseWhereInput>({ date: periodDates }, expenseScope(f)),
+      select: { amountExVat: true, vatRate: true, docUrl: true },
     }),
-    db.finInvoiceLeg.groupBy({
-      by: ["invoiceId"],
-      where: andWhere<Prisma.FinInvoiceLegWhereInput>(receivedLegWhere(f.to), { invoice: { is: arWhere } }),
-      _sum: { amount: true },
-    }),
-    // Phải trả (OGS-403): khoản chi đã duyệt tới ngày To + Σ đợt chi có Ngày chi ≤ To.
-    loadPayableFacts(f.to, expenseScope(f)),
-    // Số dư NH: KHÔNG theo Client / Brand (giao dịch NH không gắn dự án). Cộng ở DB theo chiều.
-    db.finBankTransaction.groupBy({ by: ["direction"], where: { date: { lte: to } }, _sum: { amount: true } }),
+    // Ngân hàng: KHÔNG theo Client / Brand (giao dịch NH không gắn dự án).
+    buildBankMonthRows(chart[0] < range.fromMonth ? chart[0] : range.fromMonth, range.toMonth),
+    buildArApAging(f, dashboardAsOf(range, today)),
+    db.finBankTransaction.findMany({ where: { date: periodDates }, select: { direction: true, amount: true, matches: { select: { amount: true } } } }),
   ]);
-  const receivedOf = new Map(received.map((r) => [r.invoiceId, num(r._sum.amount)]));
   return buildDashboard({
+    from: f.from,
     to: f.to,
+    today,
     scoped: !!(f.client || f.brand),
-    invoices: invoices.map((i) => ({ issueDate: ymd(i.issueDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
+    pnlFilters: { ...EMPTY_FILTERS, client: f.client, brand: f.brand },
+    invoices: invoices.map((i) => ({
+      issueDate: ymd(i.issueDate),
+      revenueRecognitionDate: ymd(i.revenueRecognitionDate),
+      amountExVat: num(i.amountExVat),
+      vatRate: num(i.vatRate),
+      revenueType: i.revenueType,
+      docUrl: i.docUrl,
+    })),
     expenses: expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
-    receivables: receivables.map((i) => ({ amountExVat: num(i.amountExVat), vatRate: num(i.vatRate), received: receivedOf.get(i.id) ?? 0 })),
-    payables,
-    // Đã gộp ≤ To ở DB → ngày = To.
-    bank: bank.map((b) => ({ date: f.to, direction: b.direction, amount: num(b._sum.amount) })),
+    docExpenses: docExpenses.map((e) => ({ amountExVat: num(e.amountExVat), vatRate: num(e.vatRate), docUrl: e.docUrl })),
+    bankRows,
+    ar: aging.ar,
+    ap: aging.ap,
+    bankTxns: bankTxns.map((t) => ({ direction: t.direction, amount: num(t.amount), matched: t.matches.reduce((s, m) => s + num(m.amount), 0) })),
   });
 }
 

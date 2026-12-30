@@ -185,7 +185,8 @@ export function FinanceFrame({
                 aria-label={tV4("match.label")}
               />
             )}
-            {fields.dates && (
+            {fields.dates && fields.month && <PeriodMonthSelect filters={filters} thisMonth={thisMonth} onPick={(r) => go(r)} />}
+            {fields.dates && !fields.month && (
               <div className="col-span-2 flex min-w-0 items-center gap-1.5">
                 <span className="shrink-0 whitespace-nowrap text-[12px] font-medium text-slate-500">{datesLabel}</span>
                 <DateRangePicker
@@ -245,6 +246,49 @@ export function FinanceFrame({
       </div>
       {pending ? <ScreenLoading variant="table" rows={8} label={t("dangTai")} /> : children}
     </div>
+  );
+}
+
+/**
+ * OGS-401: ô "Kỳ báo cáo" của Tổng quan — chọn 1 tháng (01/2026 → tháng hiện tại, mới trước), ghi xuống From–To = đầu / cuối tháng (tháng
+ * hiện tại → bỏ khỏi URL như mặc định). Link từ tab khác mang khoảng không trọn 1 tháng → thêm 1 lựa chọn "Từ … đến …" đang chọn.
+ */
+function PeriodMonthSelect({
+  filters,
+  thisMonth,
+  onPick,
+}: {
+  filters: Pick<FinanceFilters, "from" | "to">;
+  thisMonth: string;
+  onPick: (range: { from: string | null; to: string | null }) => void;
+}) {
+  const t = useTranslations("components.finance.frame");
+  const fromMonth = monthOfYmd(filters.from);
+  const single = fromMonth === monthOfYmd(filters.to) && filters.from === monthBounds(fromMonth).from && filters.to === monthBounds(fromMonth).to;
+  const count = Math.max(1, (Number(thisMonth.slice(0, 4)) - Number(COMPANY_START_MONTH.slice(0, 4))) * 12 + Number(thisMonth.slice(5, 7)) - Number(COMPANY_START_MONTH.slice(5, 7)) + 1);
+  const months = monthsEndingAt(thisMonth, count).reverse();
+  const value = single ? fromMonth : "range";
+  const label = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`;
+  const dmy = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+  const options = [
+    ...(single ? [] : [{ value: "range", label: t("tuNgayDenNgay", { from: dmy(filters.from), to: dmy(filters.to) }) }]),
+    ...(single && !months.includes(fromMonth) ? [{ value: fromMonth, label: label(fromMonth) }] : []),
+    ...months.map((m) => ({ value: m, label: label(m) })),
+  ];
+  return (
+    <CustomSelect
+      variant="filter"
+      label={t("kyBaoCao")}
+      allValue={thisMonth}
+      value={value}
+      onChange={(v) => {
+        if (v === "range") return;
+        onPick(v === thisMonth ? { from: null, to: null } : monthBounds(v));
+      }}
+      fullWidth="belowLg"
+      options={options}
+      aria-label={t("kyBaoCao")}
+    />
   );
 }
 

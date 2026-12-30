@@ -146,6 +146,15 @@ export function recognitionDateWhere(from: string, to: string): Prisma.FinInvoic
   };
 }
 
+/**
+ * OGS-401 (D1): hóa đơn có ngày tính doanh thu trong khoảng — ngày ghi nhận trong khoảng, hoặc trống ngày ghi nhận và ngày hóa đơn trong
+ * khoảng (revenue-recognition.ts revenueDateOf). Trống cả 2 → không vào kỳ nào. MỘT điều kiện cho Tổng quan, tab P&L, file xuất P&L và
+ * CEO Command Center. `range` dạng lọc ngày của Prisma (gte + lte | lt).
+ */
+export function revenueDateWhere(range: Prisma.DateTimeFilter): Prisma.FinInvoiceWhereInput {
+  return { OR: [{ revenueRecognitionDate: range }, { revenueRecognitionDate: null, issueDate: range }] };
+}
+
 /** Việc FIN theo From–To (theo hạn): hạn trong khoảng HOẶC chưa có hạn — việc chưa có hạn vẫn hiện ở tab Tasks (xếp cuối). */
 export function taskDeadlineWhere(from: string, to: string): Prisma.WorkItemWhereInput {
   return { OR: [{ deadline: { gte: dbDay(from), lte: dbDay(to) } }, { deadline: null }] };
