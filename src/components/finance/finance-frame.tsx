@@ -26,6 +26,7 @@ import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { FinanceExportMenu } from "@/components/finance/finance-export-menu";
 import { InvoiceImportButton } from "@/components/finance/invoice-import-dialog";
 import { BankImportButton } from "@/components/finance/bank-import-dialog";
+import { BankSheetExportButton, BankSheetImportButton } from "@/components/finance/bank-sheet-dialog";
 import { COMPANY_START_MONTH } from "@/lib/company-start";
 
 // Khung /finance V6.3 (OGS-201, màn W09): 9 tab → mục con (nếu có) → bộ lọc chung Client · Brand · Status · From–To (lưu trên URL) → nội
@@ -46,6 +47,8 @@ export interface FinanceFrameActions {
   importInvoices?: boolean;
   /** OGS-250: nút "Nhập sao kê Excel" (file theo cột sheet 05) — chỉ ở tab Giao dịch ngân hàng, người có finance.manage. */
   importBank?: boolean;
+  /** OGS-395: nút "Nhập từ Sheet" + "Xuất Excel (FO)" (file FO sheet 05 + 06) — tab Giao dịch NH / Đối soát, quyền riêng finance.bank.sheet. */
+  bankSheet?: boolean;
 }
 
 export function FinanceFrame({
@@ -200,6 +203,12 @@ export function FinanceFrame({
           )}
           {actions.importInvoices && <InvoiceImportButton />}
           {actions.importBank && <BankImportButton />}
+          {actions.bankSheet && (
+            <>
+              <BankSheetImportButton />
+              <BankSheetExportButton thisMonth={thisMonth} />
+            </>
+          )}
           <FinanceExportMenu query={withFilterParam(search.toString(), { tab: activeTab, sub: activeSub })} />
         </div>
       </div>
