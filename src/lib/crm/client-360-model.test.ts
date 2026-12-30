@@ -297,10 +297,10 @@ test("không quyền tiền: tổng không có khoá Tiền cọc / Thu hộ", (
 const root = join(__dirname, "..", "..", "..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
 
-test("AC3: không có quyền tiền → không tính khối Tài chính, không gửi số tiền (không còn bảng Dự án / Doanh thu theo HĐ)", () => {
+test("AC3 + OGS-398: không có vai CEO / Tài chính → không tính khối Tài chính, không gửi số tiền (không còn bảng Dự án / Doanh thu theo HĐ)", () => {
   const server = read("src/lib/crm/client-360-server.ts");
-  assert.match(server, /finance: viewer\.canSeeMoney \? clientFinance\(overview\.overview\.totals\) : null,/);
-  assert.match(server, /loadClientsOverview\(session, \[row\], row\.id, viewer\.canSeeMoney\)/);
+  assert.match(server, /finance: viewer\.canSeeClientFinance \? clientFinance\(overview\.overview\.totals\) : null,/);
+  assert.match(server, /loadClientsOverview\(session, \[row\], row\.id, viewer\.canSeeClientFinance\)/);
   // Không trả nguyên overview (có contractValue từng dự án) ra trình duyệt.
   assert.doesNotMatch(server, /overview: overview|projects: overview\.overview\.projects/);
   const page = read("src/app/(dashboard)/spaces/[spaceId]/customers/page.tsx");

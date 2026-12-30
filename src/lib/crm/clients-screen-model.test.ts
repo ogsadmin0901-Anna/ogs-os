@@ -1,10 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { ViewGroup, WorkViewScope } from "@/lib/tasks/work-view-model";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { workViewScopeOf, type ViewGroup, type WorkViewScope } from "@/lib/tasks/work-view-model";
+import type { V63Role } from "@/lib/rbac/v63-model";
 import {
   ALL_SERVICES,
   CLIENTS_TABS,
   brandCreateHref,
+  canSeeClientFinance,
   canonicalClientsSearch,
   clientRowHref,
   clientStatusTone,
@@ -388,4 +392,69 @@ test("OGS-358: link tab Công việc lọc sẵn trạng thái (?status=) — ch
   assert.equal(parseWorkStatusParam(["DONE", "TODO"]), "DONE");
   assert.equal(parseWorkStatusParam("xx"), null);
   assert.equal(parseWorkStatusParam(undefined), null);
+});
+
+// ---------- OGS-398: khối "Tài chính khách hàng" của Client 360 — chỉ vai thật CEO / Tài chính ----------
+
+/** Người xem dựng như máy chủ: phạm vi từ key role (workViewScopeOf) + quyền tiền (money.collected.view) + key role cho luật OGS-398. */
+const viewerOfRoles = (roleKeys: string[], opts: { isAdmin?: boolean; canSeeMoney?: boolean; v63Role?: V63Role | null } = {}) =>
+  clientsViewerOf({
+    scope: workViewScopeOf({ userId: "u1", isAdmin: opts.isAdmin ?? false, isBot: false, roleKeys, teamId: "t1", managedTeamIds: [] }),
+    isBot: false,
+    canSeeMoney: opts.canSeeMoney ?? false,
+    v63Role: opts.v63Role ?? null,
+    roleKeys,
+  });
+
+test("OGS-398 AC1: Quản lý kinh doanh / Commercial Staff không thấy khối Tài chính khách hàng — kể cả khi bị bật nhầm quyền xem tiền", () => {
+  for (const key of ["v63_mgr", "v63_staff"]) {
+    const v = viewerOfRoles([key], { canSeeMoney: true });
+    assert.equal(v.canEnter, true, key);
+    assert.equal(v.canSeeClientFinance, false, key);
+  }
+  // Vai cũ đã bỏ (salesops → Quản lý kinh doanh) cũng không thấy.
+  assert.equal(viewerOfRoles(["v63_salesops"], { canSeeMoney: true }).canSeeClientFinance, false);
+});
+
+test("OGS-398 AC2: Tài chính, Tài chính & Nhân sự, CEO thấy khối Tài chính khách hàng", () => {
+  assert.equal(viewerOfRoles(["v63_fin"], { canSeeMoney: true }).canSeeClientFinance, true, "Tài chính");
+  assert.equal(viewerOfRoles(["v63_finppl"], { canSeeMoney: true }).canSeeClientFinance, true, "Tài chính & Nhân sự");
+  assert.equal(viewerOfRoles(["v63_ceo"], { canSeeMoney: true }).canSeeClientFinance, true, "CEO");
+  // Không phụ thuộc quyền money.collected.view — chỉ xét vai.
+  assert.equal(viewerOfRoles(["v63_fin"], { canSeeMoney: false }).canSeeClientFinance, true);
+});
+
+test("OGS-398 AC3: nhiều vai (Quản lý kinh doanh + Tài chính, Staff + CEO) → có 1 vai CEO / Tài chính là thấy", () => {
+  assert.equal(viewerOfRoles(["v63_mgr", "v63_fin"]).canSeeClientFinance, true);
+  assert.equal(viewerOfRoles(["v63_staff", "v63_finppl"]).canSeeClientFinance, true);
+  assert.equal(viewerOfRoles(["v63_staff", "v63_ceo"]).canSeeClientFinance, true);
+  assert.equal(viewerOfRoles(["v63_mgr", "v63_staff"], { canSeeMoney: true }).canSeeClientFinance, false);
+});
+
+test("OGS-398 AC4: Admin không có vai CEO / Tài chính → không thấy (dù được tính như CEO ở phạm vi xem và có mọi quyền)", () => {
+  const admin = viewerOfRoles(["admin"], { isAdmin: true, canSeeMoney: true });
+  assert.equal(admin.kind, "ceo");
+  assert.equal(admin.canSeeMoney, true, "khối Tổng quan danh mục giữ luật cũ");
+  assert.equal(admin.canSeeClientFinance, false);
+  assert.equal(viewerOfRoles(["admin", "v63_mgr"], { isAdmin: true, canSeeMoney: true }).canSeeClientFinance, false, "Admin + Quản lý");
+  assert.equal(viewerOfRoles(["admin", "v63_ceo"], { isAdmin: true, canSeeMoney: true }).canSeeClientFinance, true, "Admin + CEO");
+});
+
+test("OGS-398: cột vai V6.3 cũng tính; bot, Nhân sự, thiếu key role → không thấy", () => {
+  assert.equal(canSeeClientFinance({ roleKeys: [], v63Role: "finppl", isBot: false }), true);
+  assert.equal(canSeeClientFinance({ roleKeys: [], v63Role: "ceo", isBot: false }), true);
+  assert.equal(canSeeClientFinance({ roleKeys: [], v63Role: "mgr", isBot: false }), false);
+  assert.equal(canSeeClientFinance({ roleKeys: ["v63_ceo"], v63Role: "ceo", isBot: true }), false, "bot");
+  assert.equal(viewerOfRoles(["v63_ppl"]).canSeeClientFinance, false, "Nhân sự không vào được màn");
+  // Chỗ gọi quên truyền roleKeys → đóng (không thấy).
+  assert.equal(clientsViewerOf({ scope: { kind: "all" }, isBot: false, canSeeMoney: true, v63Role: null }).canSeeClientFinance, false);
+});
+
+test("OGS-398 nối dây: máy chủ truyền key role được gán vào clientsViewerOf; Client 360 dùng canSeeClientFinance", () => {
+  const read = (f: string) => readFileSync(join(__dirname, "..", "..", "..", f), "utf8");
+  const server = read("src/lib/crm/clients-screen-server.ts");
+  assert.match(server, /roleKeys: user\?\.roleAssignments\.map\(\(a\) => a\.role\.key\) \?\? \[\]/);
+  const c360 = read("src/lib/crm/client-360-server.ts");
+  assert.doesNotMatch(c360, /viewer\.canSeeMoney/);
+  assert.match(c360, /finance: viewer\.canSeeClientFinance \? /);
 });

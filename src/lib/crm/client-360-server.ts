@@ -20,8 +20,9 @@ import {
 
 // OGS-358 — dữ liệu tab Client 360 cho 1 khách. Server-only, KHÔNG "use server". Luật tính: client-360-model.ts.
 //  - Khách phải nằm trong `rows` (khách người xem thấy — loadClientRows). Ngoài phạm vi → null (màn "Không có quyền").
-//  - Tiền: chỉ khi viewer.canSeeMoney (CEO / Tài chính) mới tính khối Tài chính; không có quyền → finance = null và KHÔNG có số tiền nào trong
-//    dữ liệu gửi ra trình duyệt (bảng dự án / Doanh thu theo HĐ của Tổng quan cũ không gửi nữa).
+//  - Tiền: chỉ khi viewer.canSeeClientFinance (OGS-398 — vai thật CEO / Tài chính, không xét quyền money.collected.view, Admin không tự có)
+//    mới tính khối Tài chính; không được xem → finance = null và KHÔNG có số tiền nào trong dữ liệu gửi ra trình duyệt (bảng dự án / Doanh thu
+//    theo HĐ của Tổng quan cũ không gửi nữa).
 //  - Việc: cùng nguồn với tab Công việc (loadClientsWorkTree — khối việc của vai + readableWorkItemWhere).
 //  - Working link: cùng nguồn với tab Working link (dòng Internal đã cắt theo vai).
 //  - Dự án / HĐ đã ký: dự án gắn khách (crm_customer_project) người xem mở được, kể cả đã kết thúc.
@@ -29,14 +30,14 @@ import {
 export async function loadClient360(
   session: AuthSession,
   spaceId: string,
-  viewer: Pick<ClientsViewer, "canSeeMoney" | "workAreas">,
+  viewer: Pick<ClientsViewer, "canSeeClientFinance" | "workAreas">,
   rows: readonly ClientRow[],
   customerId: string,
 ): Promise<Client360Data | null> {
   const row = rows.find((r) => r.id === customerId);
   if (!row) return null;
   const [overview, work, links, projectLinks] = await Promise.all([
-    loadClientsOverview(session, [row], row.id, viewer.canSeeMoney),
+    loadClientsOverview(session, [row], row.id, viewer.canSeeClientFinance),
     loadClientsWorkTree(session, rows, [row.id], { areas: viewer.workAreas }),
     loadCustomerWorkingLinks(session, spaceId, rows, row.id),
     db.crmCustomerProject.findMany({ where: { customerId: row.id }, select: { projectId: true } }),
@@ -63,7 +64,7 @@ export async function loadClient360(
       signedContracts: signed.length,
       activeLinks: linkSummary.active,
     },
-    finance: viewer.canSeeMoney ? clientFinance(overview.overview.totals) : null,
+    finance: viewer.canSeeClientFinance ? clientFinance(overview.overview.totals) : null,
     progress: workProgress(work.tasks, today),
     focus: focusTasks(work.tasks, today),
     links: linkSummary,
