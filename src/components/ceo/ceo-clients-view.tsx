@@ -6,15 +6,14 @@ import { cn } from "@/lib/utils";
 import type { BizLocale } from "@/lib/ceo/goal-business-i18n";
 import { formatBizValue } from "@/lib/ceo/goal-business-model";
 import { formatOneDecimal } from "@/lib/ceo/ceo-goal-cards-model";
-import { fmtYmd } from "@/lib/ceo/ceo-ops-model";
 import { NO_CLIENT_STATUS, type ClientPortfolio, type ClientRowKey, type DealPhase, type PipelinePoint } from "@/lib/ceo/ceo-clients-model";
 import { CeoClientsTable } from "@/components/ceo/ceo-clients-table";
-import { CeoContributionCard, CeoRefreshButton } from "@/components/ceo/ceo-clients-parts";
+import { CeoContributionCard } from "@/components/ceo/ceo-clients-parts";
 import { BarRow, MOCK_COLORS } from "@/components/ceo/ceo-clients-bars";
 
 // Tab 4 «Danh mục khách hàng» (OGS-190 → OGS-341) — phần HIỂN THỊ (trang /ceo nạp dữ liệu qua ceo-clients-tab.tsx). Dựng theo mockup Anna
-// 28/12 (Bộ nhớ OS: "Mockup CEO Command Center · Tab 4"): hero (eyebrow + tiêu đề + kỳ + Làm mới) → banner Portfolio health → 4 thẻ KPI (+
-// Renewal / Churn «Chưa có dữ liệu» theo spec) → 2 thẻ thanh ngang (Doanh thu theo khách / PIC / Tier · Pipeline) → bảng 5 trạng thái (spec
+// 28/12 (Bộ nhớ OS: "Mockup CEO Command Center · Tab 4"): [phần đầu chung CeoTabHero ở page.tsx — OGS-380, vẽ ngay ngoài Suspense, Kỳ chỉ
+// 1 lần] → banner Portfolio health → 4 thẻ KPI (+ Renewal / Churn «Chưa có dữ liệu» theo spec) → 2 thẻ thanh ngang (Doanh thu theo khách / PIC / Tier · Pipeline) → bảng 5 trạng thái (spec
 // giữ) → bảng «Client portfolio» có tìm + lọc. Tiền đủ chữ số, canh phải; tab không có biểu đồ svg. Chỉ xem — không có nút tạo / sửa nào.
 
 type Tr = ReturnType<typeof useTranslations>;
@@ -48,26 +47,7 @@ function Progress({ ratio }: { ratio: number }) {
   );
 }
 
-// ---------- Hero + banner ----------
-
-function Hero({ p, t }: { p: ClientPortfolio; t: Tr }) {
-  return (
-    <section className="flex flex-wrap items-end justify-between gap-4" data-ceo-clients-hero>
-      <div className="min-w-0">
-        <span className={cn(eyebrow, "text-[#3b795e]")}>{t("hero.eyebrow")}</span>
-        <h2 className="mt-1 text-[26px] font-semibold leading-tight text-os-ink">{t("hero.tieuDe")}</h2>
-        <p className="mt-1 text-[14px] text-os-muted">{t("hero.moTa")}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="text-right">
-          <span className="block text-[11px] text-os-muted">{t("hero.kyBaoCao")}</span>
-          <span className="text-[13px] font-semibold tabular-nums text-os-ink">{t("kyLabel", { from: fmtYmd(p.period.from), to: fmtYmd(p.period.to) })}</span>
-        </div>
-        <CeoRefreshButton />
-      </div>
-    </section>
-  );
-}
+// ---------- Banner ----------
 
 function Banner({ p, locale, t }: { p: ClientPortfolio; locale: BizLocale; t: Tr }) {
   const risky = p.table.filter((r) => r.risks.length > 0).length;
@@ -310,7 +290,6 @@ export function CeoClientsView({ data, locale, clientsHref }: { data: ClientPort
   const c = data.charts;
   return (
     <div className="space-y-5" data-ceo-clients>
-      <Hero p={data} t={t} />
       {data.period.empty && (
         <p role="note" className="rounded-xl border border-os-line bg-os-surface px-4 py-3 text-[13px] text-os-muted" data-screen-state="empty">
           {t("kyChuaToi")}
@@ -341,13 +320,12 @@ export function CeoClientsView({ data, locale, clientsHref }: { data: ClientPort
   );
 }
 
-/** Khung chờ khi đổi kỳ / mở tab: hero + banner + 4 thẻ + 2 thẻ thanh ngang + 2 bảng (không có số). */
+/** Khung chờ khi đổi kỳ / mở tab: banner + 4 thẻ + 2 thẻ thanh ngang + 2 bảng (không có số) — phần đầu đã vẽ ngoài Suspense. */
 export function CeoClientsSkeleton({ label }: { label: string }) {
   const box = "animate-pulse rounded-xl border border-os-line bg-os-soft";
   return (
     <div role="status" aria-busy="true" aria-label={label} className="space-y-5" data-screen-state="loading">
       <span className="sr-only">{label}</span>
-      <div className={cn(box, "h-20")} />
       <div className={cn(box, "h-28 rounded-2xl")} />
       <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 min-[1180px]:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (

@@ -68,7 +68,9 @@ test("AC6: menu Khách hàng mở space mã CRM (Clients); không có mã CRM �
     { id: "fin", name: "Finance", type: "CRM", key: "FIN" },
     { id: "other", name: "Khác", type: "CRM" },
   ];
-  assert.equal(spaceEntryHref("crm", noClients), "/spaces/fin/customers");
+  // OGS-381: space FIN không còn trang Khách hàng riêng → bỏ qua FIN, lấy space CRM (khung Clients) đầu tiên.
+  assert.equal(spaceEntryHref("crm", noClients), "/spaces/other/customers");
+  assert.equal(spaceEntryHref("crm", [noClients[0]]), "/crm");
   assert.equal(spaceEntryHref("crm", []), "/crm");
 });
 

@@ -5,6 +5,10 @@
 // Mục chưa có trong `order` (mục mới) hiện, nằm cuối. Mã lạ / mã mà loại space không có → bỏ qua khi hiển thị.
 // OGS-238: thanh tab không còn mục Cài đặt (Settings) — cài đặt space mở từ Hệ thống → Không gian. Mã "settings" vẫn giữ trong
 // SPACE_MENU_CODES để cấu hình Menu đã lưu / gửi lên còn mã này đọc được, không lỗi (không loại space nào có → bị bỏ qua).
+// OGS-381: bộ tab còn theo KHUNG của space (spaceFrameMenu — space-frame-model.ts): space FIN không có thanh tab, space loại CRM khác
+// Clients chỉ giữ tab chung (không tab Khách hàng / Tình trạng KH / Sheets / Dashboard / Tìm kiếm).
+
+import { spaceFrameOf } from "@/lib/spaces/space-frame-model";
 
 export const SPACE_MENU_CODES = [
   "backlog",
@@ -103,6 +107,9 @@ const CRM_ITEMS: readonly SpaceMenuItem[] = [
 ];
 const CRM_TYPE = "CRM";
 
+/** Mã tab CRM riêng của space Clients (khách hàng, deal) — space CRM trung tính (OGS-381) bỏ các tab này. */
+const CRM_ONLY_CODES: readonly SpaceMenuCode[] = ["customers", "pipeline", "sheets", "dashboard", "search"];
+
 /**
  * Menu space HR & FIN (OGS-148): Việc (Danh sách / Bảng — trang /board) · Phê duyệt. Không có Sprint, Release, Backlog,
  * Pipeline, Discovery… (trang /spaces/<id> của space này chuyển sang Việc).
@@ -141,6 +148,18 @@ export function baseSpaceMenu(spaceType: string, feedbackAsDiscovery: boolean): 
   // Scrum: Lộ trình là /roadmap (bỏ mục Dòng thời gian). Loại khác: bỏ các mục chỉ Scrum có, Lộ trình là /timeline.
   if (spaceType === SCRUM_TYPE) return DEFAULT_ITEMS.filter((t) => t.code !== "timeline");
   return DEFAULT_ITEMS.filter((t) => !SCRUM_ONLY_CODES.includes(t.code));
+}
+
+/**
+ * OGS-381: bộ tab theo khung của space (chưa áp cấu hình). Space FIN → không có tab (việc FIN nằm ở Báo cáo & Tài chính, link cũ chuyển
+ * hướng ở layout space). Space loại CRM khác Clients (khung trung tính) → Việc chưa xếp · Việc · Dự án · Dòng thời gian (bỏ tab CRM).
+ * Còn lại = baseSpaceMenu theo loại space.
+ */
+export function spaceFrameMenu(space: { type: string; key?: string | null }, feedbackAsDiscovery: boolean): SpaceMenuItem[] {
+  const frame = spaceFrameOf(space);
+  if (frame === "finance") return [];
+  const base = baseSpaceMenu(space.type, feedbackAsDiscovery);
+  return frame === "neutral" ? base.filter((t) => !CRM_ONLY_CODES.includes(t.code)) : base;
 }
 
 /** OGS-284: space loại Dự án có thứ tự tab cố định (lớn → nhỏ); CRM / HR & FIN vẫn xếp theo Cài đặt → Menu. */

@@ -200,6 +200,9 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   liệt kê đúng những gì `prisma/sql/2026-12-29-ogs355-2-space-general.sql` sẽ đổi — space General (GEN) CRM → SIMPLE (Ghi chú báo số dòng
   dữ liệu CRM; có thì file sẽ DỪNG, không đổi gì), việc của GEN → Không gian GENERAL (Mã = mã việc), người dùng V6.3 chưa ở GEN → thêm làm
   Thành viên (Mã = tên đăng nhập). Chọn bằng `--only OGS-355`. Hoàn tác: `prisma/sql/manual/2026-12-29-ogs355-rollback.sql`.
+- `ogs396-fin-working-file-type` (OGS-396, **chỉ xem trước**, `data-fix-ogs396.ts`): liệt kê đúng các link Working File Tài chính cũ mà
+  `prisma/sql/2026-12-30-ogs396-fin-working-file-type.sql` sẽ gán Type theo Nhóm (Thuế → Tax, Hợp đồng → Contract, Hóa đơn → Invoice,
+  Ngân hàng → Bank, trống / khác → Other); Mã = tên link. Nhóm, ID, URL, ngày tạo giữ nguyên. Chọn bằng `--only OGS-396`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -225,6 +228,7 @@ Thêm lần chuyển mới:
 | `data-fix-ogs368.ts` | Mục chỉ xem trước của OGS-368 — trạng thái phụ lục cũ → 6 trạng thái mới, Ngày ký (thuần) |
 | `data-fix-ogs359.ts` | Mục chỉ xem trước của OGS-359 — ẩn cột URL / Created time của bảng Working link khách (thuần) |
 | `data-fix-ogs355.ts` | Mục chỉ xem trước của OGS-355 — space General sang mẫu Đơn giản, việc sang Không gian General (thuần) |
+| `data-fix-ogs396.ts` | Mục chỉ xem trước của OGS-396 — gán Type cho Working File Tài chính cũ theo Nhóm (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 // client-360.css khoá trong khung `.c360`). Thay khối Tổng quan cũ (OGS-247 / OGS-287 — bảng Nhãn hàng / Dự án, 4 thẻ số).
 //  - Phần đầu (.c360hero): chữ cái đầu, CLIENT 360, tên, mã CUS · PIC, chip trạng thái, nút Sửa (CEO / Quản lý kinh doanh — form Sửa thông tin
 //    giữ nguyên); 4 ô số; hàng trạng thái CRM chỉ để xem (tô bước hiện tại, không bấm được).
-//  - Tài chính khách hàng: chỉ khi máy chủ gửi `finance` (CEO / Tài chính) — người khác không có số tiền nào trong dữ liệu trang.
+//  - Tài chính khách hàng: chỉ khi máy chủ gửi `finance` (OGS-398: vai thật CEO / Tài chính — canSeeClientFinance) — người khác không có số tiền nào trong dữ liệu trang.
 //  - Cột trái: Tiến độ công việc (bấm dòng trạng thái → tab Công việc lọc sẵn trạng thái đó), Việc cần chú ý (bấm → mở đúng bản ghi việc),
 //    Working link đang dùng (bấm → mở link). Cột phải: Nhãn hàng & dự án, Đầu mối, Thông tin & pháp lý.
 //  - Nút chính đầu màn "＋ Đầu mối" và nút "＋ Thêm" của khối Đầu mối cùng mở form Thêm đầu mối (máy chủ kiểm quyền lại).
@@ -315,6 +315,27 @@ function FinancePanel({ finance }: { finance: ClientFinance }) {
         <span>{t("phanTramDaThu", { n: finance.percent })}</span>
         <Bar percent={finance.percent} label={t("phanTramDaThu", { n: finance.percent })} />
       </div>
+      {/* OGS-378 — cách A: tiền cọc / thu hộ không nằm trong Đã thu, hiện riêng bên dưới (đủ chữ số, canh phải). */}
+      <dl className="sectionbody heldmoney" data-c360-held-money>
+        <div data-money="deposit">
+          <dt>
+            {t("tienCoc")}
+            <small>{t("tienCocGoiY")}</small>
+          </dt>
+          <dd>
+            <Money value={finance.depositReceived} />
+          </dd>
+        </div>
+        <div data-money="collection">
+          <dt>
+            {t("thuHo")}
+            <small>{t("thuHoGoiY")}</small>
+          </dt>
+          <dd>
+            <Money value={finance.collectionReceived} />
+          </dd>
+        </div>
+      </dl>
     </section>
   );
 }

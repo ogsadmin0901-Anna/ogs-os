@@ -8,6 +8,8 @@
 //    Bảng Nhãn hàng vẫn liệt kê mọi dự án của nhãn. RUNNING_CONTRACT_STATUS giữ nguyên cho màn khác (nhãn Đang chạy — clients-info-model).
 //  - Doanh thu theo HĐ = tổng giá trị HĐ + phụ lục của dự án, chưa VAT, bỏ HĐ Hủy (contractValueOf — OGS-170). Còn phải thu = Đã xuất hóa đơn
 //    (gồm VAT) − Đã thu, cùng công thức công nợ Finance (loadProjectMoney).
+//  - OGS-378: mỗi dự án mang thêm tiền đã thu trên hóa đơn Đặt cọc / Thu hộ (TK 3388) (loadProjectMoney — Đã thu của dự án VẪN gồm 2 khoản
+//    này). Số tổng có depositReceived / collectionReceived để clientFinance tách ra (cách A); thẻ Đã thu của tab này không đổi.
 //  - Đã thu / Còn phải thu chỉ người có quyền money.collected.view (CEO, Finance): không có quyền → BỎ HẲN khoá received / outstanding ở số
 //    tổng, từng dự án và dòng gộp (cutCollectedMoney — OGS-170), kể cả dòng Tổng cộng.
 //  - Dự án người xem không mở được (Riêng tư / space khác): KHÔNG cộng vào thẻ số / Tổng cộng, không hiện ở bảng Dự án (OGS-287 — Anna chốt:
@@ -66,6 +68,9 @@ export interface ClientsOverviewProjectInput {
   contracts: readonly ContractFact[];
   received: number;
   outstanding: number;
+  /** OGS-378: phần Đã thu nằm trên hóa đơn Đặt cọc / Thu hộ (TK 3388) — đã gồm trong `received`. Bỏ trống = 0. */
+  depositReceived?: number;
+  collectionReceived?: number;
   acceptance: readonly AcceptanceEntry[];
 }
 
@@ -107,9 +112,13 @@ export interface ClientsOverviewFullTotals extends Money {
   runningProjects: number;
   /** Đã thu ÷ Giá trị HĐ (0–…); Giá trị HĐ = 0 → null. */
   receivedRatio: number | null;
+  /** OGS-378: phần Đã thu trên hóa đơn Đặt cọc / Thu hộ (TK 3388) của cùng các dự án — đã gồm trong `received`. */
+  depositReceived: number;
+  collectionReceived: number;
 }
 
-type Cut<T> = Omit<T, "received" | "outstanding" | "receivedRatio"> & Partial<Pick<T, Extract<keyof T, "received" | "outstanding" | "receivedRatio">>>;
+type CutKey = "received" | "outstanding" | "receivedRatio" | "depositReceived" | "collectionReceived";
+type Cut<T> = Omit<T, CutKey> & Partial<Pick<T, Extract<keyof T, CutKey>>>;
 
 export interface ClientsOverview {
   canSeeMoney: boolean;
@@ -118,11 +127,13 @@ export interface ClientsOverview {
   projects: Cut<ClientsOverviewProjectRow>[];
 }
 
-/** Bỏ Đã thu / Còn phải thu / tỉ lệ đã thu khi không có quyền (có quyền → giữ nguyên). */
+/** Bỏ Đã thu / Còn phải thu / tỉ lệ đã thu / tiền cọc / thu hộ khi không có quyền (có quyền → giữ nguyên). */
 function cutMoney<T extends object>(row: T, canSee: boolean): Cut<T & Money> {
   if (canSee) return row as Cut<T & Money>;
   const copy = cutCollectedMoney(row, false) as Record<string, unknown>;
   delete copy.receivedRatio;
+  delete copy.depositReceived;
+  delete copy.collectionReceived;
   return copy as Cut<T & Money>;
 }
 
@@ -141,6 +152,7 @@ export function buildClientsOverview(input: {
   today: Ymd;
 }): ClientsOverview {
   const customerName = new Map(input.customers.map((c) => [c.id, c.name]));
+  const heldMoney = new Map(input.projects.map((p) => [p.id, { deposit: p.depositReceived ?? 0, collection: p.collectionReceived ?? 0 }]));
   const all = [...input.projects]
     .sort((a, b) => (a.code ?? "\uffff").localeCompare(b.code ?? "\uffff") || a.name.localeCompare(b.name, "vi"))
     .map((p) => ({
@@ -188,6 +200,8 @@ export function buildClientsOverview(input: {
     ...money,
     runningProjects: rows.length,
     receivedRatio: money.contractValue > 0 ? money.received / money.contractValue : null,
+    depositReceived: rows.reduce((s, r) => s + (heldMoney.get(r.id)?.deposit ?? 0), 0),
+    collectionReceived: rows.reduce((s, r) => s + (heldMoney.get(r.id)?.collection ?? 0), 0),
   };
   const see = input.canSeeMoney;
   return {
@@ -199,27 +213,41 @@ export function buildClientsOverview(input: {
 }
 
 /**
- * OGS-358 — khối "Tài chính khách hàng" của Client 360 (chỉ CEO / Tài chính — người gọi chỉ gọi khi có quyền tiền). MỘT chỗ duy nhất tính 3 ô +
- * thanh %, để khi Anna chốt Q2 (tách cọc / thu hộ TK 3388) chỉ sửa ở đây.
- * Tạm giữ cách tính hiện nay (G1): Giá trị HĐ = tổng Doanh thu theo HĐ các dự án đang chạy người xem mở được; Đã thu = tổng đã thu của các dự
- * án đó (gồm cả Đặt cọc và Thu hộ). Còn phải thu = Giá trị HĐ − Đã thu. % đã thu = Đã thu ÷ Giá trị HĐ, làm tròn; Giá trị HĐ = 0 → 0%.
+ * OGS-358 — khối "Tài chính khách hàng" của Client 360 và khối "Tổng quan danh mục" tab Danh sách (chỉ CEO / Tài chính — người gọi chỉ gọi khi
+ * có quyền tiền). MỘT chỗ duy nhất tính các ô + thanh % để 2 nơi ra cùng số.
+ * OGS-378 — cách A (Anna chốt 29/12): Giá trị HĐ giữ nguyên (tổng Doanh thu theo HĐ các dự án đang chạy người xem mở được). Đã thu = tổng đã
+ * thu của các dự án đó TRỪ phần đã thu trên hóa đơn Đặt cọc và Thu hộ (TK 3388) — tức chỉ tiền dịch vụ; hóa đơn dịch vụ trả bằng cọc cấn trừ
+ * vẫn tính (G5 — không đếm 2 lần vì hóa đơn Đặt cọc đã bị loại). Còn phải thu = Giá trị HĐ − Đã thu. % đã thu = Đã thu ÷ Giá trị HĐ, làm
+ * tròn; Giá trị HĐ = 0 → 0%. Tiền cọc / Thu hộ = số đã thu thật trên 2 loại hóa đơn đó (G1), hiện thành 2 dòng riêng.
+ * Trang dự án và file Excel khách KHÔNG đi qua hàm này — giữ số cũ (G2).
  */
 export interface ClientFinance {
   contractValue: number;
   received: number;
   outstanding: number;
   percent: number;
+  depositReceived: number;
+  collectionReceived: number;
 }
 
-export function clientFinance(totals: { contractValue: number; received?: number }): ClientFinance {
+export function clientFinance(totals: { contractValue: number; received?: number; depositReceived?: number; collectionReceived?: number }): ClientFinance {
   const contractValue = totals.contractValue;
-  const received = totals.received ?? 0;
+  const depositReceived = totals.depositReceived ?? 0;
+  const collectionReceived = totals.collectionReceived ?? 0;
+  const received = (totals.received ?? 0) - depositReceived - collectionReceived;
   return {
     contractValue,
     received,
     outstanding: contractValue - received,
     percent: contractValue > 0 ? Math.round((received / contractValue) * 100) : 0,
+    depositReceived,
+    collectionReceived,
   };
+}
+
+/** OGS-378 — loại hóa đơn (fin_invoice.revenue_type) tách khỏi Đã thu ở clientFinance: Đặt cọc → "deposit", Thu hộ (TK 3388) → "collection". */
+export function heldMoneyKind(revenueType: string): "deposit" | "collection" | null {
+  return revenueType === "DEPOSIT" ? "deposit" : revenueType === "COLLECTION_3388" ? "collection" : null;
 }
 
 /** "38% đã thu": làm tròn tới phần trăm (tối đa 100 hiển thị theo số thật — thu thừa vẫn ghi đúng). */

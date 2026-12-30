@@ -1,10 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { ViewGroup, WorkViewScope } from "@/lib/tasks/work-view-model";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { workViewScopeOf, type ViewGroup, type WorkViewScope } from "@/lib/tasks/work-view-model";
+import type { V63Role } from "@/lib/rbac/v63-model";
 import {
   ALL_SERVICES,
   CLIENTS_TABS,
   brandCreateHref,
+  canSeeClientFinance,
   canonicalClientsSearch,
   clientRowHref,
   clientStatusTone,
@@ -13,6 +17,7 @@ import {
   parseWorkStatusParam,
   applyTemplateHref,
   clientsViewerOf,
+  isClientsWorkWriter,
   commerceTabHref,
   compareClientRows,
   contractStatusTone,
@@ -20,6 +25,7 @@ import {
   isClientsScreenPath,
   isClientsStudioPath,
   isWorkAreaVisible,
+  workAreaWhere,
   legacyProfileHref,
   matchesClientSearch,
   filterClientRows,
@@ -27,7 +33,7 @@ import {
   parseClientParam,
   parseClientSection,
   parseClientsListView,
-  parseWorkService,
+  parseWorkChip,
   resolveClientsTab,
   selectedInScope,
   DEFAULT_CLIENT_LIST_STATUS,
@@ -55,7 +61,7 @@ test("4 tab đúng thứ tự: Danh sách · Client 360 · Working link · Công
 test("CEO / Admin: mọi khách, đủ tiền, mọi thao tác, mọi khối việc", () => {
   assert.equal(ceo.kind, "ceo");
   assert.ok(ceo.canEnter && ceo.seesAllClients && ceo.canSeeMoney);
-  assert.deepEqual(Object.values(ceo.can), [true, true, true, true, true, true, true]);
+  assert.deepEqual(Object.values(ceo.can), [true, true, true, true, true, true, true, true]);
   assert.equal(ceo.workAreas, null);
 });
 
@@ -68,7 +74,7 @@ test("Quản lý kinh doanh: khách team mình, tạo / sửa / kéo Kanban / li
   assert.equal(manager.canSeeMoney, false);
 });
 
-test("Staff: không tạo / sửa khách, không đầu mối, Kanban chỉ xem, không áp mẫu; thêm link, tạo việc; chỉ khối Client", () => {
+test("Staff: không tạo / sửa khách, không đầu mối, Kanban chỉ xem; thêm link, tạo việc, áp mẫu (OGS-360 mục 8), tick / kéo việc; chỉ khối Client", () => {
   assert.equal(staff.kind, "staff");
   assert.deepEqual(staff.can, {
     createClient: false,
@@ -77,16 +83,38 @@ test("Staff: không tạo / sửa khách, không đầu mối, Kanban chỉ xem,
     dragKanban: false,
     addLink: true,
     createTask: true,
-    applyTemplate: false,
+    applyTemplate: true,
+    editWork: true,
   });
   assert.deepEqual(staff.workAreas, ["CLIENTS"]);
 });
 
-test("Tài chính (kể cả kiêm Quản lý): mọi khách, đủ tiền, chỉ xem; tab Công việc chỉ khối FIN", () => {
+test("Tài chính (kể cả kiêm Quản lý): mọi khách, đủ tiền; hồ sơ khách chỉ xem; tab Công việc tạo / sửa việc khối FIN (Anna 29/12)", () => {
   assert.equal(finance.kind, "finance");
   assert.ok(finance.canEnter && finance.seesAllClients && finance.canSeeMoney);
-  assert.ok(Object.values(finance.can).every((v) => v === false));
+  assert.deepEqual(finance.can, {
+    createClient: false,
+    editClient: false,
+    addContact: false,
+    dragKanban: false,
+    addLink: false,
+    createTask: true,
+    applyTemplate: true,
+    editWork: true,
+  });
   assert.deepEqual(finance.workAreas, ["FINANCE"]);
+  assert.equal(isClientsWorkWriter(limited("finance"), false), true);
+  assert.equal(isClientsWorkWriter(limited("finance", "manager"), false), true);
+});
+
+test("ai được tạo / sửa việc ở tab Công việc: mọi vai vào được màn; bot và Nhân sự / không nhóm thì không", () => {
+  assert.equal(isClientsWorkWriter({ kind: "all" }, false), true);
+  assert.equal(isClientsWorkWriter(limited("manager"), false), true);
+  assert.equal(isClientsWorkWriter(limited("staff"), false), true);
+  assert.equal(isClientsWorkWriter(limited("finance"), true), false, "bot Tài chính");
+  assert.equal(isClientsWorkWriter({ kind: "all" }, true), false, "bot");
+  assert.equal(isClientsWorkWriter(limited("people"), false), false);
+  assert.equal(isClientsWorkWriter(limited(), false), false);
 });
 
 test("Nhân sự / không nhóm: không vào được (403), không thao tác, không khối việc", () => {
@@ -109,6 +137,32 @@ test("lọc việc theo khối: CEO mọi khối (kể cả chưa có khối); v
   assert.equal(isWorkAreaVisible(["FINANCE"], null), false);
 });
 
+test("OGS-360 (Tester 29/12): việc FIN gắn khách (CLIENTS + finance_legal) thuộc khối FIN — Tài chính thấy, Quản lý / Staff không thấy", () => {
+  const finance = clientsViewerOf({ scope: limited("finance"), isBot: false, canSeeMoney: true, v63Role: null });
+  const staff = clientsViewerOf({ scope: limited("staff"), isBot: false, canSeeMoney: false, v63Role: null });
+  // Việc Tài chính tạo ở tab Công việc: area CLIENTS + workspace finance_legal.
+  assert.equal(isWorkAreaVisible(finance.workAreas, "CLIENTS", "finance_legal"), true);
+  assert.equal(isWorkAreaVisible(staff.workAreas, "CLIENTS", "finance_legal"), false);
+  assert.equal(isWorkAreaVisible(null, "CLIENTS", "finance_legal"), true, "CEO thấy mọi khối");
+  // Việc Client thường vẫn của Quản lý / Staff, Tài chính không thấy.
+  assert.equal(isWorkAreaVisible(staff.workAreas, "CLIENTS", "business"), true);
+  assert.equal(isWorkAreaVisible(staff.workAreas, "CLIENTS", null), true);
+  assert.equal(isWorkAreaVisible(finance.workAreas, "CLIENTS", "business"), false);
+  assert.equal(isWorkAreaVisible(finance.workAreas, "CLIENTS", null), false);
+  assert.equal(isWorkAreaVisible(finance.workAreas, "FINANCE", "finance_legal"), true);
+});
+
+test("workAreaWhere: điều kiện DB cùng luật isWorkAreaVisible", () => {
+  assert.deepEqual(workAreaWhere(null), {});
+  assert.deepEqual(workAreaWhere([]), { id: { in: [] } });
+  assert.deepEqual(workAreaWhere(["FINANCE"]), {
+    OR: [{ area: { in: ["FINANCE"] } }, { area: "CLIENTS", workspace: "finance_legal" }],
+  });
+  assert.deepEqual(workAreaWhere(["CLIENTS"]), {
+    OR: [{ area: "CLIENTS", OR: [{ workspace: null }, { workspace: { not: "finance_legal" } }] }],
+  });
+});
+
 test("nút chính theo tab + vai (spec mục 7)", () => {
   // Danh sách: Tạo khách chỉ CEO / Quản lý.
   assert.equal(clientsMainAction("list", ceo, false), "createClient");
@@ -120,11 +174,11 @@ test("nút chính theo tab + vai (spec mục 7)", () => {
   assert.equal(clientsMainAction("client", ceo, false), null);
   assert.equal(clientsMainAction("client", staff, true), null);
   assert.equal(clientsMainAction("client", finance, true), null);
-  // Working link / Công việc: ẩn với Tài chính.
+  // Working link: ẩn với Tài chính. Công việc: Tài chính tạo việc được (Anna 29/12).
   assert.equal(clientsMainAction("links", staff, false), "addLink");
   assert.equal(clientsMainAction("links", finance, true), null);
   assert.equal(clientsMainAction("work", staff, false), "createTask");
-  assert.equal(clientsMainAction("work", finance, true), null);
+  assert.equal(clientsMainAction("work", finance, true), "createTask");
 });
 
 test("ô Phạm vi khách hàng: khách ngoài phạm vi / không tồn tại → Tất cả (null); không tự chọn khách đầu tiên", () => {
@@ -145,10 +199,13 @@ test("?tab= lạ / thiếu → Danh sách; ?customer= chỉ nhận dạng id; vi
   assert.equal(parseClientsListView("x"), "table");
   assert.equal(parseClientSection("info"), "info");
   assert.equal(parseClientSection(undefined), "overview");
-  assert.deepEqual(parseWorkService(undefined), { kind: "catalog" });
-  assert.deepEqual(parseWorkService("all"), { kind: "commerce", source: null });
-  assert.deepEqual(parseWorkService("livestream"), { kind: "commerce", source: "livestream" });
-  assert.deepEqual(parseWorkService("xyz"), { kind: "catalog" });
+  // OGS-360: ?service= mở đúng chip dịch vụ của tab Công việc; thiếu / lạ → null (dùng lựa chọn đã lưu).
+  assert.equal(parseWorkChip(undefined), null);
+  assert.equal(parseWorkChip("all"), "all");
+  assert.equal(parseWorkChip("livestream"), "livestream");
+  assert.equal(parseWorkChip(["media", "video"]), "media");
+  assert.equal(parseWorkChip("other"), "other");
+  assert.equal(parseWorkChip("xyz"), null);
 });
 
 test("AC2: link tab luôn có ?tab= và giữ khách đang chọn ở cả 4 tab", () => {
@@ -335,4 +392,69 @@ test("OGS-358: link tab Công việc lọc sẵn trạng thái (?status=) — ch
   assert.equal(parseWorkStatusParam(["DONE", "TODO"]), "DONE");
   assert.equal(parseWorkStatusParam("xx"), null);
   assert.equal(parseWorkStatusParam(undefined), null);
+});
+
+// ---------- OGS-398: khối "Tài chính khách hàng" của Client 360 — chỉ vai thật CEO / Tài chính ----------
+
+/** Người xem dựng như máy chủ: phạm vi từ key role (workViewScopeOf) + quyền tiền (money.collected.view) + key role cho luật OGS-398. */
+const viewerOfRoles = (roleKeys: string[], opts: { isAdmin?: boolean; canSeeMoney?: boolean; v63Role?: V63Role | null } = {}) =>
+  clientsViewerOf({
+    scope: workViewScopeOf({ userId: "u1", isAdmin: opts.isAdmin ?? false, isBot: false, roleKeys, teamId: "t1", managedTeamIds: [] }),
+    isBot: false,
+    canSeeMoney: opts.canSeeMoney ?? false,
+    v63Role: opts.v63Role ?? null,
+    roleKeys,
+  });
+
+test("OGS-398 AC1: Quản lý kinh doanh / Commercial Staff không thấy khối Tài chính khách hàng — kể cả khi bị bật nhầm quyền xem tiền", () => {
+  for (const key of ["v63_mgr", "v63_staff"]) {
+    const v = viewerOfRoles([key], { canSeeMoney: true });
+    assert.equal(v.canEnter, true, key);
+    assert.equal(v.canSeeClientFinance, false, key);
+  }
+  // Vai cũ đã bỏ (salesops → Quản lý kinh doanh) cũng không thấy.
+  assert.equal(viewerOfRoles(["v63_salesops"], { canSeeMoney: true }).canSeeClientFinance, false);
+});
+
+test("OGS-398 AC2: Tài chính, Tài chính & Nhân sự, CEO thấy khối Tài chính khách hàng", () => {
+  assert.equal(viewerOfRoles(["v63_fin"], { canSeeMoney: true }).canSeeClientFinance, true, "Tài chính");
+  assert.equal(viewerOfRoles(["v63_finppl"], { canSeeMoney: true }).canSeeClientFinance, true, "Tài chính & Nhân sự");
+  assert.equal(viewerOfRoles(["v63_ceo"], { canSeeMoney: true }).canSeeClientFinance, true, "CEO");
+  // Không phụ thuộc quyền money.collected.view — chỉ xét vai.
+  assert.equal(viewerOfRoles(["v63_fin"], { canSeeMoney: false }).canSeeClientFinance, true);
+});
+
+test("OGS-398 AC3: nhiều vai (Quản lý kinh doanh + Tài chính, Staff + CEO) → có 1 vai CEO / Tài chính là thấy", () => {
+  assert.equal(viewerOfRoles(["v63_mgr", "v63_fin"]).canSeeClientFinance, true);
+  assert.equal(viewerOfRoles(["v63_staff", "v63_finppl"]).canSeeClientFinance, true);
+  assert.equal(viewerOfRoles(["v63_staff", "v63_ceo"]).canSeeClientFinance, true);
+  assert.equal(viewerOfRoles(["v63_mgr", "v63_staff"], { canSeeMoney: true }).canSeeClientFinance, false);
+});
+
+test("OGS-398 AC4: Admin không có vai CEO / Tài chính → không thấy (dù được tính như CEO ở phạm vi xem và có mọi quyền)", () => {
+  const admin = viewerOfRoles(["admin"], { isAdmin: true, canSeeMoney: true });
+  assert.equal(admin.kind, "ceo");
+  assert.equal(admin.canSeeMoney, true, "khối Tổng quan danh mục giữ luật cũ");
+  assert.equal(admin.canSeeClientFinance, false);
+  assert.equal(viewerOfRoles(["admin", "v63_mgr"], { isAdmin: true, canSeeMoney: true }).canSeeClientFinance, false, "Admin + Quản lý");
+  assert.equal(viewerOfRoles(["admin", "v63_ceo"], { isAdmin: true, canSeeMoney: true }).canSeeClientFinance, true, "Admin + CEO");
+});
+
+test("OGS-398: cột vai V6.3 cũng tính; bot, Nhân sự, thiếu key role → không thấy", () => {
+  assert.equal(canSeeClientFinance({ roleKeys: [], v63Role: "finppl", isBot: false }), true);
+  assert.equal(canSeeClientFinance({ roleKeys: [], v63Role: "ceo", isBot: false }), true);
+  assert.equal(canSeeClientFinance({ roleKeys: [], v63Role: "mgr", isBot: false }), false);
+  assert.equal(canSeeClientFinance({ roleKeys: ["v63_ceo"], v63Role: "ceo", isBot: true }), false, "bot");
+  assert.equal(viewerOfRoles(["v63_ppl"]).canSeeClientFinance, false, "Nhân sự không vào được màn");
+  // Chỗ gọi quên truyền roleKeys → đóng (không thấy).
+  assert.equal(clientsViewerOf({ scope: { kind: "all" }, isBot: false, canSeeMoney: true, v63Role: null }).canSeeClientFinance, false);
+});
+
+test("OGS-398 nối dây: máy chủ truyền key role được gán vào clientsViewerOf; Client 360 dùng canSeeClientFinance", () => {
+  const read = (f: string) => readFileSync(join(__dirname, "..", "..", "..", f), "utf8");
+  const server = read("src/lib/crm/clients-screen-server.ts");
+  assert.match(server, /roleKeys: user\?\.roleAssignments\.map\(\(a\) => a\.role\.key\) \?\? \[\]/);
+  const c360 = read("src/lib/crm/client-360-server.ts");
+  assert.doesNotMatch(c360, /viewer\.canSeeMoney/);
+  assert.match(c360, /finance: viewer\.canSeeClientFinance \? /);
 });

@@ -145,19 +145,14 @@ export async function getClientOverview(session: AuthSession, customerId: string
 }
 
 /**
- * POST /api/v1/clients — chỉ CEO / Commercial Manager. space_id không gửi: người gọi chỉ ở 1 space CRM thì dùng space đó (mọi khách đã nằm
- * trong space Clients — OGS-131), nhiều space → 422.
+ * POST /api/v1/clients — chỉ CEO / Commercial Manager. OGS-383: khách chỉ tạo trong space Clients — space_id không gửi → space Clients;
+ * space_id khác Clients (vd Finance) → 422 "Khách hàng chỉ được tạo trong không gian Clients"; chưa có space Clients → 422 "Chưa có không gian
+ * Clients" (createCustomer kiểm). Không phải thành viên / thiếu quyền tạo khách ở Clients → 403 như cũ.
  */
 export async function createClient(session: AuthSession, input: Record<string, unknown>) {
   assertCanCreate(session);
   const { spaceId: rawSpaceId, ...data } = input;
-  let spaceId = typeof rawSpaceId === "string" ? rawSpaceId : null;
-  if (!spaceId) {
-    const ids = await clientsSpaceIds(session);
-    if (ids.length === 0) throw new ActionError(CLIENT_API_MSG.noClientsSpace);
-    if (ids.length > 1) throw new ActionError(CLIENT_API_MSG.spaceRequired);
-    spaceId = ids[0];
-  }
+  const spaceId = typeof rawSpaceId === "string" && rawSpaceId ? rawSpaceId : undefined;
   const created = await createCustomer({ ...(data as Parameters<typeof createCustomer>[0]), spaceId });
   return getClient(session, created.id);
 }

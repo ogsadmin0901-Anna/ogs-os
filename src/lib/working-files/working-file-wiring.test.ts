@@ -68,7 +68,26 @@ test("AC1 / AC2: /finance — tab Working File chỉ khi có quyền; mở thẳ
   assert.match(page, /if \(!canFiles && FINANCE_WORKING_FILE_TABS\.includes\(loc\.tab\)\) forbidden\(\);/);
   assert.match(page, /\.filter\(\(x\) => canFiles \|\| !FINANCE_WORKING_FILE_TABS\.includes\(x\.key\)\)/);
   const tab = page.slice(page.indexOf('case "files": {'));
-  assert.match(tab, /const data = await loadWorkingFiles\(session, "finance"\);\n\s*if \(!data\) forbidden\(\);/);
+  // OGS-396: bản FIN Studio V4 — loader tự kiểm quyền (null = không đọc dòng nào) → 403.
+  assert.match(tab, /const data = await loadFinWorkingFiles\(session\);\n\s*if \(!data\) forbidden\(\);/);
+  assert.match(tab, /<FinWorkingFilesTab data=\{data\} \/>/);
+  const load = body(read("src/lib/working-files/working-file-server.ts"), "loadFinWorkingFiles");
+  before(load, "if (!canAccessWorkingFiles(actor)) return null;", "loadWorkingFiles(session", "loadFinWorkingFiles");
+});
+
+test("OGS-396 AC5 / AC7: lưu cột theo người + xuất CSV kiểm quyền ở máy chủ trước khi đọc / ghi; cấu trúc cột Tài chính chỉ CEO", () => {
+  const prefs = read("src/actions/fin-working-files.ts");
+  const save = body(prefs, "saveFinWorkingFileColumns");
+  before(save, "await requireWorkingFileActor(session)", "db.officeWorkingFileColumnPref", "saveFinWorkingFileColumns");
+  // Chỉ ghi dòng của chính người gọi.
+  assert.match(save, /userId: actor\.userId/);
+  assert.doesNotMatch(save, /userId: (?!actor\.userId)/);
+  const route = read("src/app/api/finance/working-files/export/route.ts");
+  before(route, 'if (!session) return plain("Unauthorized", 401);', "loadFinWorkingFiles(session)", "export route");
+  before(route, 'if (!data) return plain("Forbidden", 403);', "toCsv(", "export route");
+  const cols = read("src/actions/working-file-columns.ts");
+  assert.match(cols, /if \(area === "finance" && !actor\.isCeo\) throw new ActionError\(WORKING_FILE_MSG\.columnsCeoOnly\);/);
+  before(body(cols, "deleteWorkingFileColumn"), 'if (a === "finance" && column.key === "type") throw', "db.$transaction(", "deleteWorkingFileColumn");
 });
 
 test("AC1 / AC2: /hr — tab Working File chỉ khi có quyền; trang /hr/files không có quyền → về Việc của tôi", () => {

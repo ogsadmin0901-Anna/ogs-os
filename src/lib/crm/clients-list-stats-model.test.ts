@@ -24,8 +24,23 @@ test("OGS-299: Ngành (không trùng, theo tên), Số nhãn, Số dự án đan
       { id: "k2", projectId: "p3", kind: "CONTRACT", status: "Hủy", signedDate: "2026-06-01", createdAt: "2026-06-01T00:00:00Z" },
     ],
   });
-  assert.deepEqual(stats.get("c1"), { industries: ["Bán lẻ", "FMCG"], brandCount: 4, runningProjectCount: 1 });
-  assert.deepEqual(stats.get("c2"), { industries: [], brandCount: 1, runningProjectCount: 1 });
-  assert.deepEqual(stats.get("c3"), { industries: [], brandCount: 0, runningProjectCount: 1 });
+  assert.deepEqual(stats.get("c1"), { industries: ["Bán lẻ", "FMCG"], brandNames: [], brandCount: 4, runningProjectCount: 1 });
+  assert.deepEqual(stats.get("c2"), { industries: [], brandNames: [], brandCount: 1, runningProjectCount: 1 });
+  assert.deepEqual(stats.get("c3"), { industries: [], brandNames: [], brandCount: 0, runningProjectCount: 1 });
   assert.equal(stats.get("c4"), undefined);
+});
+
+test("OGS-357: Tên nhãn đang dùng — không trùng, bỏ tên trống, xếp theo tên (cột Nhãn + ô Tìm)", () => {
+  const stats = buildClientListStats({
+    brands: [
+      { customerId: "c1", industry: null, name: "Collagen" },
+      { customerId: "c1", industry: null, name: "Ánh Dương" },
+      { customerId: "c1", industry: null, name: " Collagen " },
+      { customerId: "c1", industry: null, name: "  " },
+    ],
+    links: [],
+    contracts: [],
+  });
+  assert.deepEqual(stats.get("c1")?.brandNames, ["Ánh Dương", "Collagen"]);
+  assert.equal(stats.get("c1")?.brandCount, 4);
 });

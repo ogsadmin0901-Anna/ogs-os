@@ -2,14 +2,15 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { AuthSession } from "@/lib/require-auth";
-import { requireFinanceView } from "@/lib/finance/finance-access";
+import { requireFinanceBankSheet, requireFinanceView } from "@/lib/finance/finance-access";
 import { CONTRACT_STATUS_CODE, FINANCE_PLACEHOLDER_TABS, type FinanceLocation } from "@/lib/finance/finance-catalog";
 import { PAYMENT_STATUS } from "@/lib/finance/finance-formulas";
 import { pnlByMonth, type DashboardView, type DashPnl } from "@/lib/finance/finance-dashboard-model";
 import type { FinanceFilters } from "@/lib/finance/finance-filter-model";
 import { scopeValueMatches } from "@/lib/finance/finance-filter-model";
 import { ymd, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
-import { loadPeriodRows, loadReconciliation, loadVendorRows } from "@/lib/finance/finance-queries";
+import { loadBankRows, loadPeriodRows, loadReconciliation, loadVendorRows } from "@/lib/finance/finance-queries";
+import type { FoExportData } from "@/lib/finance/bank-fo-export";
 import { SHEET05_NAME, sheet05ExportColumns, sheet05ExportRow } from "@/lib/finance/bank-sheet05-model";
 import { SHEET06_NAME, SHEET06B_SHEET_NAME, sheet06AExportColumns, sheet06AExportRow, sheet06BExportColumns, sheet06BExportRow } from "@/lib/finance/bank-sheet06-model";
 import { andWhere, dbDay, expenseScope, invoiceScope, PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
@@ -20,7 +21,10 @@ import {
   loadExpenseRowsFor,
   loadFinTasks,
   loadInvoiceRowsFor,
+  loadLegacyAnnexRowsFor,
+  loadRevenueInvoiceRows,
 } from "@/lib/finance/finance-v63-queries";
+import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { SHEET03_NAME, sheet03ExportColumns, sheet03ExportRow, sheet03Record } from "@/lib/finance/invoice-sheet03-model";
 import { parsePnlFilters, parsePnlPeriod, pnlExportMatrix, rowLabel } from "@/lib/finance/pnl-model";
@@ -244,7 +248,8 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
     }
     case "revenue": {
       if (loc.sub === "contracts") {
-        const rows = await loadContractRowsFor(f);
+        // OGS-402: như sub-tab Hợp đồng — chỉ hợp đồng chính (phụ lục cũ nằm ở sub-tab Phụ lục).
+        const rows = (await loadContractRowsFor(f)).filter((r) => r.kind !== "ANNEX");
         return [
           {
             name: sheetName,
@@ -274,25 +279,39 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
         ];
       }
       if (loc.sub === "annexes") {
-        const view = await annexListFor(ctx.session, f.status);
+        const [view, legacy] = await Promise.all([annexListFor(ctx.session, f.status), loadLegacyAnnexRowsFor(f)]);
         const annexes = view.annexes.filter((a) => scopeValueMatches(f.client, a.client_id) && scopeValueMatches(f.brand, a.brand_id));
+        // OGS-402 (G2): như sub-tab Phụ lục — phụ lục V6.3 + phụ lục cũ (loại "Phụ lục" của bảng hợp đồng), cột Hợp đồng cuối.
         return [
           {
             name: sheetName,
-            columns: [col(t("col.soPhuLuc"), "text", 16), col(t("col.khachNhan"), "text", 36), col(t("col.baoGia"), "text", 12), col(t("col.trangThai"), "text", 18), col(t("col.prj"), "text", 14), col(t("col.capNhat"), "date")],
-            rows: annexes.map((a) => [
-              a.number,
-              `${a.client.name} · ${a.brand.name}`,
-              a.quote ? ta("baoGiaV", { version: a.quote.version }) : null,
-              ta(`status.${a.status}`),
-              a.project ? (a.project.code ?? a.project.name) : null,
-              a.updated_at.slice(0, 10),
-            ]),
+            columns: [
+              col(t("col.soPhuLuc"), "text", 16),
+              col(t("col.khachNhan"), "text", 36),
+              col(t("col.baoGia"), "text", 12),
+              col(t("col.trangThai"), "text", 18),
+              col(t("col.prj"), "text", 14),
+              col(t("col.capNhat"), "date"),
+              col(t("col.hopDong"), "text", 16),
+            ],
+            rows: [
+              ...annexes.map((a) => [
+                a.number,
+                `${a.client.name} · ${a.brand.name}`,
+                a.quote ? ta("baoGiaV", { version: a.quote.version }) : null,
+                ta(`status.${a.status}`),
+                a.project ? (a.project.code ?? a.project.name) : null,
+                a.updated_at.slice(0, 10),
+                null,
+              ]),
+              ...legacy.map((a) => [a.code, [a.clientName, a.brandName].filter(Boolean).join(" · ") || null, null, l.contractStatus(a.status), null, null, a.parentCode]),
+            ],
           },
         ];
       }
       // OGS-249: tên sheet = tên sheet 03 → tải lên lại (Nhập Excel) đọc đúng sheet.
-      return [invoiceSheet(ctx, SHEET03_NAME, await loadInvoiceRowsFor(f), false)];
+      // OGS-402: cùng loader với bảng + 4 thẻ KPI (kỳ theo ngày ghi nhận, Status sheet 03, Khớp NH ?match=) — vẫn đủ 27 cột FO.
+      return [invoiceSheet(ctx, SHEET03_NAME, await loadRevenueInvoiceRows(f, parseBankMatch(ctx.params.match)), false)];
     }
     case "expense": {
       if (loc.sub === "vendors") {
@@ -554,4 +573,16 @@ export async function buildExportSheets(purpose: ExportPurpose, ctx: ExportConte
     case "ceo":
       return ceoSheets(ctx);
   }
+}
+
+// ---------- OGS-395: Xuất Excel (FO) — sheet 05 + 06 giữ công thức ----------
+
+/**
+ * Dữ liệu file "Xuất Excel (FO)" của tab Giao dịch NH / Đối soát: 25 cột MỌI giao dịch (Running Balance cần toàn bộ lịch sử) + bảng A + bảng
+ * B; lọc tháng + ghi công thức ở bank-fo-export.ts. Quyền riêng finance.bank.sheet — kiểm TRƯỚC khi đọc (route cũng kiểm).
+ */
+export async function loadBankFoExport(month: string | null): Promise<FoExportData> {
+  await requireFinanceBankSheet();
+  const [bank, recon] = await Promise.all([loadBankRows(), loadReconciliation({ withOptions: false })]);
+  return { month, bank: bank.map((b) => b.sheet), matches: recon.matches.map((m) => m.record), months: recon.months.map((m) => m.record) };
 }

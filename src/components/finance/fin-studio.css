@@ -1,0 +1,207 @@
+/*
+ * OGS-396 — FIN Studio V4: phần RIÊNG của 2 tab Công việc (.finwork) và Working File (.finfiles) của trang Tài chính. Phần chung dùng lại
+ * nguyên CSS Client Studio V3: tab Công việc = clients-work.css (khung `.cswork finwork`), tab Working File = clients-links.css (khung
+ * `.cslinks finfiles`) — không sửa 2 file đó. Giá trị lấy từ mockup 3/4, 4/4 (Thiên An dán ở OGS-396, 30/12).
+ * Thêm (mockup không có): thanh Weekly progress, avatar PIC ở đầu nhóm, nút Mở / Thu gọn tất cả, ô tick nằm TRONG cột Task, hạn quá `.red`,
+ * badge Type / Source / Status theo màu spec, ô URL icon + nhãn, Created time 2 dòng, dòng "Đang hiện X/Y link" bên phải thanh lọc.
+ */
+
+/* ---------- Tab Công việc ---------- */
+
+.finwork .panelhead .acts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.finwork .stat.warn strong {
+  color: #b3483d;
+}
+
+.finwork .red {
+  color: #b3483d;
+  font-weight: 700;
+}
+
+.finwork tr[data-detail],
+.finwork .mobilecard {
+  cursor: pointer;
+}
+
+.finwork tbody tr:hover {
+  background: #fafcf8;
+}
+
+.finwork .taskline {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.finwork .taskline > button[role="checkbox"] {
+  margin-top: 2px;
+}
+
+.finwork .pichead {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.finwork .avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 50%;
+  background: var(--g);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.3px;
+}
+
+.finwork .weekly {
+  padding: 10px 16px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.finwork .weeklyhead {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.finwork .weeklyhead b {
+  color: var(--g);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.finwork .weeklybar {
+  height: 6px;
+  border-radius: 999px;
+  background: #edf0eb;
+  overflow: hidden;
+}
+
+.finwork .weeklybar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--g);
+  transition: width 0.25s ease;
+}
+
+/* ---------- Tab Working File ---------- */
+
+.finfiles .namecell {
+  min-width: 0;
+  max-width: 320px;
+}
+
+.finfiles .namecell b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.finfiles .urlcell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  color: var(--g);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.finfiles .urlcell:hover {
+  text-decoration: underline;
+}
+
+.finfiles .chip.type-planning {
+  background: #e7f0fe;
+  color: #275a8a;
+}
+
+.finfiles .chip.type-sop {
+  background: #efe9fb;
+  color: #5b3f94;
+}
+
+.finfiles .chip.type-contract {
+  background: #e3f1f4;
+  color: #1f6474;
+}
+
+.finfiles .chip.type-tax {
+  background: #fdeceb;
+  color: #a33f36;
+}
+
+.finfiles .chip.type-report {
+  background: #fff4d5;
+  color: #876515;
+}
+
+.finfiles .chip.type-invoice {
+  background: #fff0e5;
+  color: #a84a15;
+}
+
+.finfiles .chip.type-bank {
+  background: #e1efdb;
+  color: #2d642f;
+}
+
+.finfiles .chip.internal {
+  background: #fde8ef;
+  color: #a03a62;
+}
+
+.finfiles .chip.external {
+  background: #e7f0fe;
+  color: #275a8a;
+}
+
+.finfiles .chip.closedchip {
+  background: #eff2ef;
+  color: #6b766e;
+}
+
+.finfiles .created b {
+  display: block;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.finfiles .filters .count {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.finfiles tr[data-detail] {
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .finwork .weekly {
+    padding: 8px 10px 10px;
+  }
+
+  .finfiles .filters .count {
+    flex: 1 1 100%;
+    margin-left: 0;
+    font-size: 12px;
+  }
+}

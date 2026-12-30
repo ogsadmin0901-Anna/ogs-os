@@ -11,6 +11,8 @@ import { join } from "node:path";
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const CSS_FILE = "src/components/ceo/ceo-people-tab6.css";
 const FRAME = ".ceo-people";
+/** Số giá trị mockup được kiểm: 260 của OGS-343 trừ 25 giá trị của .hero / .period (OGS-380 — phần đầu tab dùng component chung). */
+const CHECKED_AFTER_HERO = 235;
 
 // Nguyên văn 2 bình luận «CSS chung 1/2» (id jbisbtwqjz3yr34dyhztdvde) và «CSS chung 2/2» (id lfxo3ut8ipl97bq5chj2daas) — OGS-343, 28/12.
 const MOCKUP_CSS = String.raw`
@@ -177,8 +179,12 @@ test("OGS-343 AC5: giá trị CSS Tab 6 khớp nguyên văn «CSS chung 1/2 + 2/
   assert.equal(mock.length, 74);
   // Mockup sau khi chuyển (selector khoá khung, biến --pc-, keyframes pc-sweep) — giá trị cuối cùng theo thứ tự đè của chính mockup.
   const expected = effective(mock.map((r) => ({ at: r.at, selectors: r.selectors.map(scopedSelector), decls: r.decls.map(scopedDecl) })));
+  // OGS-380: phần đầu tab là component chung (ceo-tab-hero.tsx, ngoài khung) → bỏ luật .hero / .period của mockup khỏi file.
+  const HERO_RULE = /\.(hero|period)\b/;
+  for (const key of file.keys()) assert.doesNotMatch(key, HERO_RULE, key);
   let checked = 0;
   for (const [key, props] of expected) {
+    if (HERO_RULE.test(key)) continue;
     const got = file.get(key);
     assert.ok(got, `thiếu luật ${key}`);
     for (const [p, v] of props) {
@@ -186,17 +192,19 @@ test("OGS-343 AC5: giá trị CSS Tab 6 khớp nguyên văn «CSS chung 1/2 + 2/
       checked++;
     }
   }
-  assert.equal(checked, 260);
+  assert.equal(checked, CHECKED_AFTER_HERO);
 });
 
 test("OGS-343 AC5: chỉ 1 bản CSS Tab 6; Tab 6 không dùng CSS Tab 1 / 2 / 5; markup giữ tên lớp mockup", () => {
   assert.equal(existsSync(join(process.cwd(), "src/components/ceo/people/people-tab6.css")), false);
-  assert.match(read("src/components/ceo/people/people-hero.tsx"), /import "@\/components\/ceo\/ceo-people-tab6\.css";/);
-  for (const file of ["people-hero.tsx", "people-view.tsx", "ceo-people-tab.tsx"]) {
+  // OGS-380: phần đầu riêng Tab 6 (people-hero.tsx) đã bỏ — CSS Tab 6 nạp ở people-view.tsx.
+  assert.equal(existsSync(join(process.cwd(), "src/components/ceo/people/people-hero.tsx")), false);
+  assert.match(read("src/components/ceo/people/people-view.tsx"), /import "@\/components\/ceo\/ceo-people-tab6\.css";/);
+  for (const file of ["people-view.tsx", "ceo-people-tab.tsx"]) {
     const src = read(`src/components/ceo/people/${file}`);
     assert.doesNotMatch(src, /ceo-mockup\.css|radar-tab2\.css|plan-tab1\.css|ceo-tasks-tab5\.css|["/]people-tab6\.css|ceo-mock\b|ceo-dp\b|"cp-|\bcp-[a-z]/, file);
   }
-  for (const file of ["radar/radar-header.tsx", "radar/plan-ui.tsx", "ceo-cash-view.tsx", "ceo-clients-view.tsx", "ceo-tasks-hero.tsx", "ceo-tasks-tab.tsx"]) {
+  for (const file of ["radar/radar-header.tsx", "radar/plan-ui.tsx", "ceo-cash-view.tsx", "ceo-clients-view.tsx", "ceo-tab-hero.tsx", "ceo-tasks-tab.tsx"]) {
     assert.doesNotMatch(read(`src/components/ceo/${file}`), /ceo-people-tab6\.css|ceo-people\b/, file);
   }
   const page = read("src/app/(dashboard)/ceo/page.tsx");
@@ -207,6 +215,5 @@ test("OGS-343 AC5: chỉ 1 bản CSS Tab 6; Tab 6 không dùng CSS Tab 1 / 2 / 5
   }
   // Các khối là con trực tiếp của khung (`.ceo-people > .grid`): PeopleScreen trả fragment, không bọc thẻ.
   assert.match(view, /export function PeopleScreen[\s\S]*?return \(\s*<>\s*<PeopleBanner/);
-  assert.match(read("src/components/ceo/people/people-hero.tsx"), /className="hero"[\s\S]*className="period"[\s\S]*className="btn"/);
   assert.match(read("src/components/ceo/people/ceo-people-tab.tsx"), /<section className="card" data-people-ot-block>/);
 });

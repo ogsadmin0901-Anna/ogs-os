@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, LoaderCircle } from "lucide-react";
+import { AlertTriangle, Eye, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
@@ -10,7 +10,9 @@ import { BTN_PRIMARY, BTN_SECONDARY, INPUT_CLASS, ModalField, TEXTAREA_CLASS } f
 import { useGoogleConnect } from "@/components/calendar/use-google-connect";
 import { checkMeetingConflicts, createMeeting, updateMeeting } from "@/actions/meetings";
 import { actionErrorMessage } from "@/lib/action-error";
-import { formatMinuteRange, vnMinuteOfDay, vnYmd } from "@/lib/calendar-time";
+import { formatBlockRange, formatMinuteRange, vnMinuteOfDay, vnYmd } from "@/lib/calendar-time";
+import { useAppLocale } from "@/components/i18n/use-format";
+import { guestPreview } from "@/lib/meetings/meeting-guest-preview";
 import { cn } from "@/lib/utils";
 import {
   instantToVnLocal,
@@ -35,6 +37,8 @@ import { useMeetingLabels } from "./meeting-labels";
 // Địa điểm, Agenda, Working link) · Google Calendar (bật khi đã kết nối).
 //  - Kết thúc ≤ bắt đầu → lỗi ngay dưới ô Kết thúc, không gửi (AC3; máy chủ kiểm lại).
 //  - Trùng lịch trong Ogs OS (người chủ trì + người tham dự) → hộp vàng, vẫn cho lưu.
+//  - OGS-372: cuộc họp có khách ngoài → khung "Khách ngoài sẽ thấy" (đúng nội dung đẩy lên Google: tiêu đề, giờ, mô tả công khai đã che số
+//    tiền, link Meet / địa điểm — không Working link / Không gian / khách hàng). Chủ trì cần kết nối lại Google → báo + nút kết nối lại.
 //  - Component KHÔNG tự vẽ khung: hộp Sửa dùng CalendarModal (meeting-form-dialog.tsx); drawer chung Create Studio (OGS-367) đặt form này
 //    vào thân drawer khi gộp — cùng 1 form cho Tạo và Sửa.
 
@@ -144,6 +148,7 @@ export function MeetingForm({
 }) {
   const t = useTranslations("components.meetings.form");
   const labels = useMeetingLabels();
+  const locale = useAppLocale();
   const ids = {
     title: useId(),
     area: useId(),
@@ -168,6 +173,8 @@ export function MeetingForm({
   const organizer = setup.organizers.find((o) => o.id === draft.organizerId) ?? null;
   const organizerIsMe = draft.organizerId === setup.me.id;
   const googleReady = setup.googleConfigured && (organizer?.googleConnected === true || (organizerIsMe && connectedNow));
+  // OGS-372: đã kết nối nhưng thiếu quyền lịch "OGS Meeting" (vừa kết nối lại trong form → coi như xong).
+  const googleReconnect = googleReady && organizer?.googleReconnect === true && !(organizerIsMe && connectedNow);
   const guestsShown = setup.canInviteGuests || (meeting?.guests.length ?? 0) > 0;
 
   const googleConnect = useGoogleConnect({
@@ -269,8 +276,33 @@ export function MeetingForm({
   const modeOptions = MEETING_MODES.map((m) => ({ value: m, label: labels.mode(m) }));
   const meetingDay = startAt ? vnYmd(startAt) : "";
 
+  // OGS-372: khung "Khách ngoài sẽ thấy" — cùng hàm máy chủ dùng để dựng mô tả event Google.
+  const previewGuests = guestsShown && googleReady && draft.googleSync ? parseGuestEmails(draft.guestText).emails : [];
+  const preview =
+    previewGuests.length > 0
+      ? guestPreview({ title: draft.title, agenda: draft.agenda, mode: draft.mode, location: draft.location, meetUrl: meeting?.meetUrl ?? null })
+      : null;
+
   let googleStatus: ReactNode;
   if (!setup.googleConfigured) googleStatus = t("googleChuaBat");
+  else if (googleReconnect)
+    googleStatus = (
+      <span className="inline-flex flex-wrap items-center gap-2 text-amber-800" data-meeting-google-reconnect>
+        {organizerIsMe ? t("googleCanKetNoiLai") : t("googleNguoiChuTriCanKetNoiLai")}
+        {organizerIsMe && (
+          <button
+            type="button"
+            onClick={googleConnect.connect}
+            disabled={googleConnect.connecting}
+            className="inline-flex items-center gap-1 font-semibold text-blue-700 underline-offset-2 hover:underline disabled:opacity-60"
+            data-meeting-google-connect
+          >
+            {googleConnect.connecting && <LoaderCircle size={12} aria-hidden className="animate-spin motion-reduce:animate-none" />}
+            {t("ketNoiLaiGoogle")}
+          </button>
+        )}
+      </span>
+    );
   else if (googleReady) googleStatus = t("googleDaKetNoi");
   else if (organizerIsMe)
     googleStatus = (
@@ -382,6 +414,39 @@ export function MeetingForm({
                 data-meeting-guests
               />
             </ModalField>
+          )}
+          {preview && (
+            <div className="space-y-1.5 rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2.5 text-[12.5px]" data-meeting-guest-preview>
+              <p className="flex items-center gap-1.5 font-semibold text-sky-900">
+                <Eye size={14} aria-hidden className="shrink-0" />
+                {t("xemTruocKhach", { count: previewGuests.length })}
+              </p>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-slate-800">
+                <dt className="text-slate-500">{t("xemTruocTieuDe")}</dt>
+                <dd className="min-w-0 break-words font-medium" data-preview-title>{preview.title || t("chuaNhap")}</dd>
+                <dt className="text-slate-500">{t("xemTruocGio")}</dt>
+                <dd className="min-w-0 break-words" data-preview-time>
+                  {startAt && endAt && !timeError ? `${formatBlockRange(startAt, endAt, locale)} ${t("gioVn")}` : t("chuaNhap")}
+                </dd>
+                <dt className="text-slate-500">{t("xemTruocMoTa")}</dt>
+                <dd className="min-w-0 whitespace-pre-wrap break-words" data-preview-description>{preview.description || t("khongCoMoTa")}</dd>
+                <dt className="text-slate-500">{draft.mode === "ONLINE" ? t("linkHop") : t("diaDiem")}</dt>
+                <dd className="min-w-0 break-all" data-preview-link>
+                  {preview.link ?? preview.place ?? (preview.meetPending ? t("meetTaoKhiLuu") : t("chuaNhap"))}
+                </dd>
+              </dl>
+              {preview.moneyExposed && (
+                <p
+                  className="flex items-start gap-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-[11.5px] leading-relaxed text-amber-900 ring-1 ring-inset ring-amber-200"
+                  role="status"
+                  data-preview-money-warning
+                >
+                  <AlertTriangle size={13} aria-hidden className="mt-0.5 shrink-0" />
+                  {t("canhBaoSoTien")}
+                </p>
+              )}
+              <p className="text-[11.5px] leading-relaxed text-sky-900/80">{t("xemTruocGhiChu")}</p>
+            </div>
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <ModalField label={t("batDau")} htmlFor={ids.start} error={errors.start}>

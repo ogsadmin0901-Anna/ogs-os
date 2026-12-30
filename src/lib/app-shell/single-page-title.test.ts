@@ -48,6 +48,8 @@ const MENU_PAGE_FILES: Readonly<Record<V63NavKey, readonly string[]>> = {
   // OGS-294: tab "Lịch" (W14) nằm trong trang Công việc.
   tasks: [...staticPages(`${APP}/calendar`), "src/components/my-tasks/my-tasks-view.tsx", ...componentFiles("src/components/calendar/w14")],
   attendance: staticPages(`${APP}/attendance`),
+  // OGS-384: space General (mẫu Đơn giản) — tab Danh sách (trang gốc space) + Bảng.
+  general: [`${APP}/spaces/[spaceId]/page.tsx`, `${APP}/spaces/[spaceId]/board/page.tsx`],
   clients: [
     `${APP}/crm/page.tsx`,
     `${APP}/spaces/[spaceId]/customers/page.tsx`,

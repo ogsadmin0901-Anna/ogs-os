@@ -80,6 +80,13 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.createStudio.task.seTaoNTask",
   "components.createStudio.task.daTaoN",
   "components.createStudio.task.daTaoNTiep",
+  // OGS-402: tên cột bảng Hóa đơn / Hợp đồng / Phụ lục + trường drawer đúng nguyên văn spec FIN Studio V4 + mockup Anna (30/12) —
+  // "Client/Brand", "Project", "Status", "Client", "Account code".
+  "components.finance.revenueV4.col.client",
+  "components.finance.revenueV4.col.project",
+  "components.finance.revenueV4.col.status",
+  "components.finance.revenueV4.contracts.client",
+  "components.finance.revenueV4.drawer.accountCode",
 ]);
 
 /**
@@ -106,6 +113,9 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // Cột bảng MAT (đối soát ngân hàng) của file FO: Doc Type, Amount matched, Line Status (OGS-202).
   { prefix: "components.finance.recon.cot.", words: ["doc", "type", "amount", "matched", "line", "status"] },
   { prefix: "components.finance.frame.lineStatus", words: ["line", "status"] },
+  // OGS-395: nút "Nhập từ Sheet" / "Xuất Excel (FO)" — chữ "Sheet" đúng nguyên văn spec, cột "(auto)" của file FO.
+  { prefix: "components.finance.bankSheet.", words: ["sheet", "auto"] },
+  { prefix: "common.permissionCatalog.global.finance_bank_sheet", words: ["sheet"] },
   // Tên 2 file nguồn của trang Hệ thống (OGS-206): "Financial Model", "Commercial".
   { prefix: "components.dataHub.import.source.", words: ["financial", "model", "commercial"] },
   // Cột file CSV số liệu quảng cáo khách tải lên (Commerce — OGS-81): date, spend, revenue, orders, orders_net.
@@ -117,6 +127,11 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // OGS-356: Client Studio V3 — tên tab / chế độ xem đúng nguyên văn mockup Anna gửi 28/12 ("Khách hàng Studio", "Client 360",
   // "Working link", "List / Kanban").
   { prefix: "components.clients.studio.", words: ["studio", "client", "working", "list", "kanban"] },
+  // OGS-360: tab Công việc của Client Studio — chữ đúng nguyên văn mockup Tab 4 Anna gửi 28/12 ("List / Kanban", cột "Brand", "Status",
+  // "Deadline", "Mã task", "view của cùng task", nhãn nguồn tạo "ChatGPT tạo" / "Claude tạo" / "Agent tạo").
+  { prefix: "components.clients.work.", words: ["list", "kanban", "brand", "status", "deadline", "task", "view", "chatgpt", "claude", "agent"] },
+  // OGS-357: tab Danh sách — chữ đúng nguyên văn mockup Tab 1 Anna gửi 28/12 (nút gạt "List / Kanban", thẻ "Pipeline", "Client 360").
+  { prefix: "components.clients.list.", words: ["list", "kanban", "pipeline", "client"] },
   // OGS-358: tab Client 360 — chữ nguyên văn mockup Tab 2 Anna gửi 28/12 ("CLIENT 360", "Working link", "5 Active · 1 Closed", "CEO /
   // Finance", "theo deadline").
   { prefix: "components.clients.c360.", words: ["client", "working", "active", "closed", "finance", "deadline"] },
@@ -139,6 +154,19 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     ],
   },
   { prefix: "components.workingFiles.", words: ["working", "active", "closed", "drive", "sheet", "slides"] },
+  // OGS-396: FIN Studio V4 — tab Working File của Tài chính: tên cột / giá trị / ô lọc đúng nguyên văn spec + mockup Client Studio V3 (Name,
+  // URL, Type, Source, Status, Created time, "Mọi type / source / status", Internal / External, Drive / Sheet / Doc / Slides).
+  {
+    prefix: "components.workingFiles.fin.",
+    words: ["working", "type", "source", "status", "internal", "external", "active", "closed", "created", "time", "drive", "sheet", "doc", "slides"],
+  },
+  { prefix: "serverErrors.workingFileKhongXoaType", words: ["type"] },
+  // OGS-396: tab Công việc của Tài chính — 6 cột đúng nguyên văn spec (Task | Brand | Status | Priority | Deadline | Task code), thanh
+  // "Weekly progress", ô lọc Brand, "Kanban".
+  {
+    prefix: "components.finance.tasks.",
+    words: ["task", "brand", "status", "priority", "deadline", "code", "weekly", "progress", "kanban"],
+  },
   { prefix: "common.financeTab.files", words: ["working"] },
   { prefix: "components.hr.hrUi.tab.files", words: ["working"] },
   { prefix: "serverErrors.workingFile", words: ["working"] },
@@ -320,7 +348,9 @@ test("OGS-226: menu V6.3 bản VI — tên riêng Company Hub / Chat giữ, còn
   const vi = DICTIONARIES[0].vi;
   const nav = (vi.common as MessageTree).v63Nav as MessageTree;
   assert.deepEqual(Object.values(nav.label as MessageTree), [
-    "Tổng quan CEO", "Trang chủ", "Trang chủ Tài chính", "Trang chủ Nhân sự", "Công việc", "Lịch", "Chấm công & OT", "Khách hàng",
+    "Tổng quan CEO", "Trang chủ", "Trang chủ Tài chính", "Trang chủ Nhân sự", "Công việc", "Lịch", "Chấm công & OT",
+    // OGS-384: space General — cùng tên chip General của hộp Tạo việc.
+    "General", "Khách hàng",
     // OGS-226 v2: 3 mục của menu Kinh doanh & Vận hành.
     "Vận hành thương mại", "Mục tiêu", "Sản phẩm",
     "Tài chính", "Nhân sự", "Hệ thống", "Company Hub", "Chat", "Thông báo", "Gửi góp ý",

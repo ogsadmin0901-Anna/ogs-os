@@ -1,78 +1,109 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildStatusBoard, NO_PROFILE_STATUS_KEY, pickStatusColumn, type StatusBoardCustomer, type StatusBoardStatus } from "./clients-status-board-model";
+import { CLIENT_STATUS_MSG, type ClientStatusValue } from "./client-status-model";
+import {
+  KANBAN_CANCEL_STATUS,
+  KANBAN_LANES,
+  buildKanbanLanes,
+  cancelReasonError,
+  laneDropStatus,
+  moveTargets,
+  planKanbanMove,
+  withStatusOverrides,
+} from "./clients-status-board-model";
 
-const statuses: StatusBoardStatus[] = [
-  { id: "s-cancel", name: "Cancel", color: "#ef4444", order: 6, active: true },
-  { id: "s-pitch", name: "Pitching", color: "#3b82f6", order: 0, active: true },
-  { id: "s-deal", name: "Dealing contract", color: null, order: 1, active: true },
-  { id: "s-sign", name: "Sign off", color: null, order: 2, active: true },
-  { id: "s-active", name: "Active", color: null, order: 3, active: true },
-  { id: "s-inactive", name: "Inactive/ Closed", color: null, order: 4, active: true },
-  { id: "s-pending", name: "Pending", color: null, order: 5, active: true },
-  { id: "s-old", name: "Cũ", color: null, order: 7, active: false },
-];
+// OGS-357 — Kanban tab Danh sách: 5 cột theo mockup lấy từ 1 mảng cấu hình, luật kéo dùng lại luật trạng thái có sẵn.
+// OGS-378 — cột thứ 4 gộp Tạm hoãn / Đã hủy: thẻ Đã hủy không ẩn, đếm chung; thả vào cột = Tạm hoãn.
 
-const cus = (n: number, profileStatusId: string | null): StatusBoardCustomer => ({
-  id: `c${n}`,
-  name: `Khách ${n}`,
-  code: `CUS${String(n).padStart(3, "0")}`,
-  profileStatusId,
-  picName: null,
+const row = (n: number, status: ClientStatusValue) => ({ id: `c${n}`, name: `Khách ${n}`, code: `CUS${String(n).padStart(3, "0")}`, status });
+
+test("AC1: 5 cột đúng thứ tự — Đang chào hàng · Đang đàm phán HĐ · Đang hoạt động · Tạm hoãn / Đã hủy · Đã kết thúc", () => {
+  assert.deepEqual(
+    KANBAN_LANES.map((l) => l.statuses),
+    [["PITCHING"], ["NEGOTIATING"], ["ACTIVE"], ["PAUSED", "CANCELLED"], ["INACTIVE"]],
+  );
+  assert.deepEqual(
+    KANBAN_LANES.map((l) => l.dropStatus),
+    ["PITCHING", "NEGOTIATING", "ACTIVE", "PAUSED", "INACTIVE"],
+  );
+  assert.equal(new Set(KANBAN_LANES.map((l) => l.key)).size, 5);
+  assert.equal(KANBAN_CANCEL_STATUS, "CANCELLED");
 });
 
-// 17 khách như ca Anna nêu: có khách ở Pitching / Dealing contract / Sign off / Active, 1 khách chưa có trạng thái, 1 khách ở trạng thái lạ.
-const customers: StatusBoardCustomer[] = [
-  cus(3, "s-pitch"), cus(1, "s-pitch"), cus(2, "s-pitch"),
-  cus(4, "s-deal"), cus(5, "s-deal"),
-  cus(6, "s-sign"),
-  cus(7, "s-active"), cus(8, "s-active"), cus(9, "s-active"), cus(10, "s-active"), cus(11, "s-active"),
-  cus(12, "s-pending"),
-  cus(13, "s-cancel"),
-  cus(14, "s-inactive"),
-  cus(15, null),
-  cus(16, "s-xoa-roi"),
-  cus(17, "s-active"),
-];
-
-test("buildStatusBoard: tổng số đầu các cột = số khách (AC1)", () => {
-  const board = buildStatusBoard(statuses, customers);
-  assert.equal(board.total, 17);
-  assert.equal(board.columns.reduce((n, c) => n + c.customers.length, 0), 17);
+test("AC2: 2 khách Tạm hoãn + 1 khách Đã hủy → cột Tạm hoãn / Đã hủy đếm 3, thẻ Đã hủy vẫn hiện; không thẻ nào bị ẩn", () => {
+  const rows = [
+    row(3, "PITCHING"),
+    row(1, "PITCHING"),
+    row(2, "NEGOTIATING"),
+    row(4, "ACTIVE"),
+    row(5, "INACTIVE"),
+    row(8, "PAUSED"),
+    row(6, "CANCELLED"),
+    row(7, "PAUSED"),
+  ];
+  const lanes = buildKanbanLanes(rows);
+  assert.deepEqual(
+    lanes.map((l) => [l.key, l.cards.map((c) => c.code)]),
+    [
+      ["PITCHING", ["CUS001", "CUS003"]],
+      ["NEGOTIATING", ["CUS002"]],
+      ["ACTIVE", ["CUS004"]],
+      ["PAUSED_CANCELLED", ["CUS006", "CUS007", "CUS008"]],
+      ["INACTIVE", ["CUS005"]],
+    ],
+  );
+  assert.equal(lanes[3].cards.length, 3);
+  assert.deepEqual(lanes[3].cards.map((c) => c.status), ["CANCELLED", "PAUSED", "PAUSED"]);
+  assert.equal(lanes.reduce((n, l) => n + l.cards.length, 0), rows.length);
 });
 
-test("buildStatusBoard: cột theo thứ tự danh mục, mỗi khách đúng cột", () => {
-  const board = buildStatusBoard(statuses, customers);
-  assert.deepEqual(board.columns.map((c) => c.key), ["s-pitch", "s-deal", "s-sign", "s-active", "s-inactive", "s-pending", "s-cancel", NO_PROFILE_STATUS_KEY]);
-  assert.deepEqual(board.columns[0].customers.map((c) => c.code), ["CUS001", "CUS002", "CUS003"]);
-  assert.equal(board.columns.find((c) => c.key === "s-active")?.customers.length, 6);
+test("planKanbanMove: thả lại cột cũ → không làm gì; sang Đã hủy → hỏi lý do; còn lại → lưu (máy chủ kiểm luật Đang hoạt động)", () => {
+  assert.equal(planKanbanMove("PITCHING", "PITCHING"), "none");
+  assert.equal(planKanbanMove("PITCHING", "NEGOTIATING"), "save");
+  assert.equal(planKanbanMove("NEGOTIATING", "ACTIVE"), "save");
+  assert.equal(planKanbanMove("ACTIVE", "CANCELLED"), "askReason");
+  assert.equal(planKanbanMove("CANCELLED", "CANCELLED"), "none");
+  assert.equal(planKanbanMove("ACTIVE", null), "none");
 });
 
-test("buildStatusBoard: khách chưa có / trạng thái lạ → cột Chưa có trạng thái ở cuối", () => {
-  const last = buildStatusBoard(statuses, customers).columns.at(-1);
-  assert.equal(last?.key, NO_PROFILE_STATUS_KEY);
-  assert.equal(last?.name, null);
-  assert.deepEqual(last?.customers.map((c) => c.id), ["c15", "c16"]);
+test("AC3/AC4: thả vào cột Tạm hoãn / Đã hủy = Tạm hoãn; thẻ Đã hủy / Tạm hoãn thả lại chính cột đó → không đổi; vùng Hủy → hỏi lý do", () => {
+  const paused = KANBAN_LANES[3];
+  // Thẻ đang hoạt động → lưu Tạm hoãn, không hỏi lý do.
+  assert.equal(laneDropStatus("ACTIVE", paused), "PAUSED");
+  assert.equal(planKanbanMove("ACTIVE", laneDropStatus("ACTIVE", paused)), "save");
+  // Thẻ Đã hủy / Tạm hoãn thả lại chính cột của nó → không đổi gì (G3).
+  assert.equal(laneDropStatus("CANCELLED", paused), null);
+  assert.equal(planKanbanMove("CANCELLED", laneDropStatus("CANCELLED", paused)), "none");
+  assert.equal(planKanbanMove("PAUSED", laneDropStatus("PAUSED", paused)), "none");
+  // Thẻ Đã hủy kéo sang cột khác → lưu trạng thái cột đó (luật chuyển giữ nguyên).
+  assert.equal(laneDropStatus("CANCELLED", KANBAN_LANES[0]), "PITCHING");
+  assert.equal(planKanbanMove("CANCELLED", "PITCHING"), "save");
+  // Vùng Hủy: bắt nhập lý do; lưu xong thẻ Đã hủy nằm ở cột Tạm hoãn / Đã hủy.
+  assert.equal(planKanbanMove("ACTIVE", KANBAN_CANCEL_STATUS), "askReason");
+  const after = buildKanbanLanes(withStatusOverrides([row(1, "ACTIVE")], new Map([["c1", KANBAN_CANCEL_STATUS]])));
+  assert.deepEqual(after[3].cards.map((c) => [c.id, c.status]), [["c1", "CANCELLED"]]);
+  assert.equal(after[2].cards.length, 0);
 });
 
-test("buildStatusBoard: không có khách thiếu trạng thái → không hiện cột Chưa có trạng thái", () => {
-  const board = buildStatusBoard(statuses, customers.filter((c) => c.profileStatusId && c.profileStatusId !== "s-xoa-roi"));
-  assert.ok(!board.columns.some((c) => c.key === NO_PROFILE_STATUS_KEY));
+test("cancelReasonError: bỏ trống / toàn khoảng trắng → không lưu được; quá 500 ký tự → lỗi; có lý do → được", () => {
+  assert.equal(cancelReasonError(""), CLIENT_STATUS_MSG.cancelReasonRequired);
+  assert.equal(cancelReasonError("   "), CLIENT_STATUS_MSG.cancelReasonRequired);
+  assert.equal(cancelReasonError("x".repeat(501)), CLIENT_STATUS_MSG.cancelReasonTooLong);
+  assert.equal(cancelReasonError("Khách dừng hợp tác"), null);
 });
 
-test("buildStatusBoard: trạng thái đang dùng mà trống vẫn có cột; ngừng dùng chỉ hiện khi còn khách", () => {
-  const empty = buildStatusBoard(statuses, []);
-  assert.equal(empty.columns.length, 7);
-  assert.ok(empty.columns.every((c) => c.customers.length === 0));
-  const withOld = buildStatusBoard(statuses, [cus(1, "s-old")]);
-  assert.deepEqual(withOld.columns.at(-1)?.key, "s-old");
+test("moveTargets (nút đổi trạng thái trên điện thoại): các cột khác cột hiện tại + Hủy; thẻ Đã hủy chọn được Tạm hoãn (G3)", () => {
+  assert.deepEqual(moveTargets("PITCHING"), ["NEGOTIATING", "ACTIVE", "PAUSED", "INACTIVE", "CANCELLED"]);
+  assert.deepEqual(moveTargets("INACTIVE"), ["PITCHING", "NEGOTIATING", "ACTIVE", "PAUSED", "CANCELLED"]);
+  assert.deepEqual(moveTargets("PAUSED"), ["PITCHING", "NEGOTIATING", "ACTIVE", "INACTIVE", "CANCELLED"]);
+  assert.deepEqual(moveTargets("CANCELLED"), ["PITCHING", "NEGOTIATING", "ACTIVE", "PAUSED", "INACTIVE"]);
 });
 
-test("pickStatusColumn: ưu tiên cột đã bấm, không thì cột đầu có khách", () => {
-  const board = buildStatusBoard(statuses, [cus(1, "s-sign")]);
-  assert.equal(pickStatusColumn(board.columns, null), "s-sign");
-  assert.equal(pickStatusColumn(board.columns, "s-pitch"), "s-pitch");
-  assert.equal(pickStatusColumn(board.columns, "khong-co"), "s-sign");
-  assert.equal(pickStatusColumn(buildStatusBoard(statuses, []).columns, null), "s-pitch");
-  assert.equal(pickStatusColumn([], null), null);
+test("withStatusOverrides: thẻ vừa kéo hiện ở cột mới; bỏ ghi đè (lỗi lưu) → về cột cũ", () => {
+  const rows = [row(1, "PITCHING"), row(2, "ACTIVE")];
+  assert.equal(withStatusOverrides(rows, new Map()), rows);
+  const moved = withStatusOverrides(rows, new Map([["c1", "NEGOTIATING" as const]]));
+  assert.deepEqual(moved.map((r) => r.status), ["NEGOTIATING", "ACTIVE"]);
+  assert.equal(moved[1], rows[1]);
+  assert.deepEqual(buildKanbanLanes(moved)[1].cards.map((c) => c.id), ["c1"]);
 });

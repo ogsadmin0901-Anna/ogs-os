@@ -8,7 +8,7 @@ import { SpaceTabNav } from "@/components/spaces/space-tab-nav";
 import { SpacePermissionsProvider } from "@/components/spaces/space-permissions-context";
 import { isFeedbackBoardSpaceKey } from "@/lib/feedback-space";
 import { getIntakeCounts } from "@/actions/work-item-intake";
-import { applySpaceMenuConfig, baseSpaceMenu, effectiveSpaceMenuConfig, parseSpaceMenuConfig } from "@/lib/space-menu-model";
+import { applySpaceMenuConfig, effectiveSpaceMenuConfig, parseSpaceMenuConfig, spaceFrameMenu } from "@/lib/space-menu-model";
 import { isProjectSpaceType } from "@/lib/space-work-filter";
 import { isId } from "@/lib/ids";
 import { MY_WORK_HREF } from "@/lib/app-shell/app-nav-model";
@@ -20,6 +20,8 @@ import { PATHNAME_HEADER } from "@/lib/app-shell/request-path";
 import { isSpaceSettingsPath } from "@/lib/app-shell/app-nav-model";
 import { FIN_CREATOR_UI_PERMISSIONS, workItemIdOfSpacePath } from "@/lib/tasks/fin-creator-model";
 import { isFinCreatorItemInSpace } from "@/lib/tasks/fin-creator-server";
+import { CLIENTS_SPACE_KEY, finSpaceRedirect, spaceFrameOf } from "@/lib/spaces/space-frame-model";
+import { FinSpaceRedirect } from "@/components/spaces/fin-space-redirect";
 
 const NO_PERMISSIONS: readonly never[] = [];
 
@@ -74,13 +76,23 @@ export default async function SpaceLayout({
     ? await db.space.findUnique({ where: { id: spaceId }, select: { key: true, type: true, menuConfig: true } })
     : null;
   if (!space) return <SpaceUnavailable spaceId={spaceId} />;
+  // OGS-381: space FIN (nhận theo mã — space-frame-model.ts) nằm trong khung Báo cáo & Tài chính: không thanh tab; link cũ tới trang khách
+  // hàng → Khách hàng Studio (space Clients), trang danh sách khác → Báo cáo & Tài chính › Công việc. Giữ chi tiết việc + Cài đặt space.
+  const finance = spaceFrameOf(space) === "finance";
+  const clientsSpaceId = finance
+    ? ((await db.space.findFirst({ where: { key: { equals: CLIENTS_SPACE_KEY, mode: "insensitive" }, type: "CRM" }, select: { id: true } }))?.id ?? null)
+    : null;
+  if (finance) {
+    const target = finSpaceRedirect(pathname, spaceId, clientsSpaceId);
+    if (target) redirect(target);
+  }
   // Space phát triển + DISCOVERY_BOARD_SPACE_KEYS (vd Execution): tab "Discovery" là bảng Feedback riêng của space;
   // tab Discovery đề xuất US bị bỏ.
   const feedbackAsDiscovery = isFeedbackBoardSpaceKey(space.key);
   // Luật loại space trước, rồi cấu hình Cài đặt → Menu (OGS-1: ẩn + thứ tự; chỉ ẩn khỏi menu, link vẫn mở được).
   // OGS-284: space loại Dự án giữ thứ tự tab cố định Dự án > Lộ trình > Bảng > Danh sách (cấu hình chỉ còn ẩn / hiện).
   const tabs = applySpaceMenuConfig(
-    baseSpaceMenu(space.type, feedbackAsDiscovery),
+    spaceFrameMenu(space, feedbackAsDiscovery),
     effectiveSpaceMenuConfig(space.type, parseSpaceMenuConfig(space.menuConfig)),
   );
   // Badge tab Discovery = số US "Cần quyết định" (chỉ space SCRUM, khi tab Discovery còn trên thanh tab — OGS-284 đã ẩn). Không cộng
@@ -95,13 +107,24 @@ export default async function SpaceLayout({
     <div className="space-y-4 animate-fade-in">
       {/* Sub-navigation tabs */}
       {/* Không là thành viên (chỉ vào Cài đặt từ Hệ thống) → không có thanh tab việc. */}
-      {access && <SpaceTabNav spaceId={spaceId} tabs={tabs} badges={badges} shareFilters={isProjectSpaceType(space.type)} />}
+      {/* OGS-381: space FIN không có tab nào → không có thanh tab. */}
+      {access && tabs.length > 0 && <SpaceTabNav spaceId={spaceId} tabs={tabs} badges={badges} shareFilters={isProjectSpaceType(space.type)} />}
 
       {/* Page content */}
       {/* Trang cài đặt của CEO / Admin không là thành viên: không có quyền việc nào ở đây — layout settings cấp quyền cấu hình riêng. */}
       {/* Không là thành viên: chỉ trang cài đặt hiện được — rời /settings bằng link nội bộ (layout không render lại) → màn không mở được. */}
       <SpacePermissionsProvider spaceId={spaceId} userId={session.user.id} permissions={access?.permissions ?? NO_PERMISSIONS}>
-        {access ? children : <SettingsOnlyGuard spaceId={spaceId}>{children}</SettingsOnlyGuard>}
+        {access ? (
+          finance ? (
+            <FinSpaceRedirect spaceId={spaceId} clientsSpaceId={clientsSpaceId}>
+              {children}
+            </FinSpaceRedirect>
+          ) : (
+            children
+          )
+        ) : (
+          <SettingsOnlyGuard spaceId={spaceId}>{children}</SettingsOnlyGuard>
+        )}
       </SpacePermissionsProvider>
     </div>
   );

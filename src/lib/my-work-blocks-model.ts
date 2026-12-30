@@ -2,7 +2,7 @@ import type { Ymd } from "@/lib/calendar-time";
 import { blockCounts, type BlockEntry as GroupBlockEntry, type WorkBlock } from "@/lib/my-work-group-model";
 import { compareMobileEntries } from "@/lib/my-work-mobile-model";
 import type { PlanStatus } from "@/lib/my-work-plan-model";
-import { CLIENT_KEY, GENERAL_SPACE_KEY, customerIdOfKey, spaceKeyOf, type SpaceEntry } from "@/lib/my-work-space-model";
+import { CLIENT_KEY, GENERAL_WORKSPACE_KEY, customerIdOfKey, spaceKeyOf, type SpaceEntry } from "@/lib/my-work-space-model";
 import type { MyWorkEntry } from "@/lib/my-work-types";
 import { isClosedStatus } from "@/lib/work-item-status";
 
@@ -27,7 +27,7 @@ export function blockOf(entry: SpaceEntry): MyWorkBlock {
   if (key === CLIENT_KEY || customerIdOfKey(key) !== null) return "client";
   if (key === "finance_legal") return "fin";
   if (key === "people") return "people";
-  if (key === GENERAL_SPACE_KEY) return "general";
+  if (key === GENERAL_WORKSPACE_KEY) return "general";
   return "os";
 }
 

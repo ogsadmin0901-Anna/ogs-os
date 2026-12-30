@@ -523,11 +523,23 @@
   --os-tab-h: 44px;
   --os-tab-gap: 28px;
 
-  /* Nút nổi (OGS-100): điện thoại = nút tròn "+" 56px cách thanh đáy 16px; máy tính = nút Gửi phản hồi 48px cách đáy 24px.
-     Đáy trang chừa đúng chiều cao nút + khoảng cách + 16px để khi cuộn hết trang nút không đè thẻ / nút cuối cùng. */
+  /* Nút nổi (OGS-100): điện thoại = nút tròn "+" 56px cách thanh đáy 16px; máy tính = nút Chat 48px cách đáy 24px (OGS-353).
+     Đáy trang chừa đúng chiều cao nút + khoảng cách + 16px để khi cuộn hết trang nút không đè thẻ / nút cuối cùng.
+     OGS-353: điện thoại có thêm nút Chat 48px đứng trên nút "+", cách 12px → đáy trang chừa thêm 60px. */
   --os-fab-size: 56px;
   --os-fab-gap: 16px;
-  --os-page-bottom: calc(var(--os-fab-size) + var(--os-fab-gap) * 2 + env(safe-area-inset-bottom) + var(--os-subbar-h, 0px));
+  --os-chat-fab-stack: 60px;
+  --os-page-bottom: calc(var(--os-fab-size) + var(--os-fab-gap) * 2 + var(--os-chat-fab-stack) + env(safe-area-inset-bottom));
+  /* Nút Chat điện thoại (feedback-widget.tsx — OGS-353): cách thanh đáy = 16px + nút "+" 56px + 12px. */
+  --os-chat-fab-offset: 84px;
+}
+/* Không có nút "+ Tạo nhanh" (người không tạo được gì) → nút Chat xuống đúng chỗ nút "+" (cách thanh đáy 16px). */
+:root:not(:has([data-quick-create-fab])) {
+  --os-chat-fab-offset: 16px;
+}
+/* Trang Tài liệu công ty có nút tròn "Thêm tài liệu" ngay trên nút "+" (OGS-273) → nút Chat đứng trên nó: 84px + 48px + 12px. */
+:root:has([data-hub-add-fab]) {
+  --os-chat-fab-offset: 144px;
 }
 @media (min-width: 768px) {
   :root {
@@ -541,13 +553,7 @@
    cách 16px. Hằng FAB_EDGE / FAB_SIZE: src/lib/app-shell/shell-ux-model.ts.
    OGS-142: dưới 768px có thanh điều hướng đáy (--os-tabbar-h + vùng home iPhone) → toast nằm trên thanh, cách 12px, không đè. */
 :root {
-  --os-toast-bottom: calc(var(--os-tabbar-h, 60px) + env(safe-area-inset-bottom) + 12px + var(--os-subbar-h, 0px));
-}
-/* OGS-356: Client Studio có thanh 4 tab cố định ngay trên thanh đáy (≤ 600px) → nút tròn "+" và toast nhích lên đúng chiều cao thanh đó. */
-@media (max-width: 600px) {
-  :root:has([data-clients-bottom-bar]) {
-    --os-subbar-h: 62px;
-  }
+  --os-toast-bottom: calc(var(--os-tabbar-h, 60px) + env(safe-area-inset-bottom) + 12px);
 }
 @media (min-width: 768px) {
   :root {

@@ -34,7 +34,7 @@ export const clientSpaceKey = (customerId: string): PlanSpaceKey => `${CLIENT_PR
 /** Khoá Không gian OS (OGS-243): việc OS ở space OGS OS (ai_os) và việc OS cũ ở space dự án khác (business) chung 1 dòng. */
 export const OS_SPACE_KEY: InternalSpaceKey = "ai_os";
 /** Khoá Không gian General (OGS-355). */
-export const GENERAL_SPACE_KEY: InternalSpaceKey = "general";
+export const GENERAL_WORKSPACE_KEY: InternalSpaceKey = "general";
 
 /** Khoá đã gộp: "business" (trước hiện "Nội bộ – Kinh doanh") → OS; khoá khác giữ nguyên. */
 export function canonicalSpaceKey(key: PlanSpaceKey): PlanSpaceKey {
@@ -88,7 +88,7 @@ export function spaceKeyOf(entry: SpaceEntry): PlanSpaceKey {
   const ws = entry.workspace;
   if (ws === "finance_legal" || ws === "people") return ws;
   // OGS-355: việc General (workspace general; dữ liệu thiếu workspace thì xét area).
-  if (ws === GENERAL_SPACE_KEY || (!ws && entry.area === "GENERAL")) return GENERAL_SPACE_KEY;
+  if (ws === GENERAL_WORKSPACE_KEY || (!ws && entry.area === "GENERAL")) return GENERAL_WORKSPACE_KEY;
   // OGS-243: việc ghi OS (hoặc chưa có Không gian) mà nằm ở space People → Nhân sự (cùng luật displayAreaOf của màn chi tiết).
   if (displayAreaOf(isWorkArea(entry.area) ? entry.area : null, entry.space?.key) === "PEOPLE") return "people";
   // OGS-243: ai_os, business (việc OS ở space dự án khác) và việc chưa có workspace → OS.
@@ -151,7 +151,7 @@ export function spaceRowsFor(audience: SpaceAudience): MyWorkSpaceRow[] {
   if (audience.ceo || audience.finance) rows.push({ key: "finance_legal", workspace: "finance_legal", customer: null });
   if (audience.ceo || audience.people) rows.push({ key: "people", workspace: "people", customer: null });
   rows.push({ key: OS_SPACE_KEY, workspace: "ai_os", customer: null });
-  rows.push({ key: GENERAL_SPACE_KEY, workspace: "general", customer: null });
+  rows.push({ key: GENERAL_WORKSPACE_KEY, workspace: "general", customer: null });
   return rows;
 }
 

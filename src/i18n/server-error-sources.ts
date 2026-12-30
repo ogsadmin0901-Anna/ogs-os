@@ -6,6 +6,15 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-360 — tab Công việc của Client Studio V3 (lib/crm/clients-work-model.ts CLIENT_WORK_MSG).
+  clientWorkKhongCoQuyen: "Bạn không có quyền xem tab Công việc",
+  clientWorkChiXem: "Bạn chỉ có quyền xem việc ở tab này, không đổi trạng thái được",
+  clientWorkNgoaiPhamVi: "Không tìm thấy việc hoặc khách trong phạm vi của bạn",
+  // OGS-357 — Kanban tab Danh sách: đổi trạng thái khách chỉ CEO / Quản lý kinh doanh (lib/crm/clients-list-model.ts CLIENT_LIST_MSG).
+  clientListChiCeoQuanLyDoiTrangThai: "Chỉ CEO và Quản lý kinh doanh đổi được trạng thái khách",
+  // OGS-383 — khách chỉ tạo trong space Clients (lib/crm/clients-space-model.ts CLIENTS_SPACE_MSG).
+  clientsSpaceChiTaoTrongClients: "Khách hàng chỉ được tạo trong không gian Clients",
+  clientsSpaceChuaCo: "Chưa có không gian Clients",
   // OGS-371 — Cuộc họp (lib/meetings/meeting-model.ts MEETING_MSG, lib/validations/meeting.ts MEETING_INPUT_MSG, actions/meetings.ts).
   meetingKhongTonTai: "Cuộc họp không tồn tại hoặc bạn không có quyền xem",
   meetingChiChuTri: "Chỉ người chủ trì được sửa, hủy hoặc đánh dấu hoàn thành cuộc họp",
@@ -43,6 +52,11 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   meetingDanhSachKhachSai: "Danh sách khách mời không hợp lệ",
   meetingTraLoiSai: "Trả lời không hợp lệ",
   meetingKhongLuuDuoc: "Không lưu được cuộc họp, vui lòng thử lại",
+  // OGS-372 — đồng bộ Google hai chiều (lib/meetings/meeting-model.ts MEETING_MSG).
+  meetingChiXemGoogle: "Cuộc họp do người ngoài tổ chức trên Google — chỉ xem, bạn chỉ đổi được trả lời của mình",
+  meetingKetNoiLaiGoogle: "Cần kết nối lại Google để đồng bộ lịch OGS Meeting",
+  meetingHetXungDot: "Cuộc họp không còn xung đột — tải lại để xem bản mới nhất",
+  meetingChiChuTriDongBo: "Chỉ người chủ trì được thử lại đồng bộ hoặc chọn bản khi xung đột",
   // OGS-369 — form Tạo việc chung (lib/tasks/task-studio-model.ts TASK_STUDIO_MSG, actions/task-studio.ts).
   taskStudioRiengTuChiNguoiTao: "Việc Riêng tư chỉ giao cho chính người tạo, không có người phối hợp",
   taskStudioRiengTuKhongDuyet: "Việc Riêng tư không có người duyệt và chỉ nhắc chính người tạo",
@@ -105,6 +119,10 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   workingFileKhongCoQuyen: "Chỉ CEO và vai Tài chính & Nhân sự xem được Working File",
   workingFileKhongTimThay: "Không tìm thấy file này — tải lại trang",
   workingFileKhongDuocXoa: "Chỉ CEO hoặc người thêm xoá được file này",
+  // OGS-396 — bản FIN Studio V4 của Working File Tài chính (actions/working-file-columns.ts + fin-working-files.ts).
+  workingFileChiCeoSuaCot: "Chỉ CEO thêm, đổi tên hay xoá cột của Working File Tài chính",
+  workingFileKhongXoaType: "Cột Type của Working File Tài chính không xoá được",
+  workingFileCotKhongHopLe: "Danh sách cột không hợp lệ — tải lại trang",
   // OGS-266 — thông báo đẩy Web Push (actions/web-push.ts, lib/push/web-push-model.ts).
   taiKhoanAgentKhongNhanThongBaoDay: "Tài khoản Agent không nhận thông báo đẩy",
   mayChuChuaBatThongBaoDay: "Máy chủ chưa bật thông báo đẩy — nhờ quản trị đặt khoá VAPID",
@@ -567,7 +585,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // OGS-247 — tab Thông tin & Đầu mối, màn Áp mẫu việc (clients-info-model.ts, clients-screen-model.ts).
   chiCeoVaQuanLySuaThongTinKhach: "Chỉ CEO và Quản lý kinh doanh sửa được thông tin khách",
   canNhapHoTenDauMoi: "Cần nhập Họ tên.",
-  chiCeoVaQuanLyApMauViec: "Chỉ CEO và Quản lý kinh doanh áp được mẫu việc",
+  taiChinhKhongApMauViec: "Tài chính chỉ xem, không áp được mẫu việc",
   mauNayDaApChoDuAn: "Mẫu này đã áp cho dự án này, không tạo trùng.",
   mauViecKhongThuocNguon: "Mẫu việc không thuộc nguồn tăng trưởng này",
   kenhKhongTonTai: "Kênh không tồn tại",

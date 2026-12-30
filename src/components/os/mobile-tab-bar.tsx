@@ -51,7 +51,7 @@ export function MobileBottomNav({ shell }: { shell: AppShellProps }) {
       <MobileTabBar
         navItems={shell.navItems}
         v63Tabs={shell.v63Tabs}
-        spaces={shell.spaces}
+        spaces={shell.frameSpaces ?? shell.spaces}
         moreOpen={open}
         onMore={() => setOpenAt(open ? null : pathname)}
       />

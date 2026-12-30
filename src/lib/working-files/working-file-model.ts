@@ -25,6 +25,10 @@ export const WORKING_FILE_MSG = {
   denied: "Chỉ CEO và vai Tài chính & Nhân sự xem được Working File",
   notFound: "Không tìm thấy file này — tải lại trang",
   deleteDenied: "Chỉ CEO hoặc người thêm xoá được file này",
+  // OGS-396 — bản FIN Studio V4 của khu Tài chính.
+  columnsCeoOnly: "Chỉ CEO thêm, đổi tên hay xoá cột của Working File Tài chính",
+  typeLocked: "Cột Type của Working File Tài chính không xoá được",
+  columnPrefInvalid: "Danh sách cột không hợp lệ — tải lại trang",
 } as const;
 
 // ---------- Quyền ----------

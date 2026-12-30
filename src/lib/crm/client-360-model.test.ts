@@ -15,7 +15,7 @@ import {
   workProgress,
   workingLinkSummary,
 } from "./client-360-model";
-import { clientFinance } from "./clients-overview-model";
+import { buildClientsOverview, clientFinance, heldMoneyKind, type ClientsOverviewProjectInput } from "./clients-overview-model";
 import { DEFAULT_WORKING_LINK_COLUMNS } from "./customer-working-link-column-model";
 import type { TreeSubtask, TreeTask } from "./clients-work-tree-model";
 import type { WorkingLinkCell } from "./customer-working-link-model";
@@ -201,9 +201,95 @@ test("Tài chính: Còn phải thu = Giá trị HĐ − Đã thu; % = Đã thu �
     received: 21_000_000,
     outstanding: 24_000_000,
     percent: 47,
+    depositReceived: 0,
+    collectionReceived: 0,
   });
-  assert.deepEqual(clientFinance({ contractValue: 0, received: 5_000_000 }), { contractValue: 0, received: 5_000_000, outstanding: -5_000_000, percent: 0 });
-  assert.deepEqual(clientFinance({ contractValue: 0 }), { contractValue: 0, received: 0, outstanding: 0, percent: 0 });
+  assert.deepEqual(clientFinance({ contractValue: 0, received: 5_000_000 }), {
+    contractValue: 0,
+    received: 5_000_000,
+    outstanding: -5_000_000,
+    percent: 0,
+    depositReceived: 0,
+    collectionReceived: 0,
+  });
+  assert.deepEqual(clientFinance({ contractValue: 0 }), { contractValue: 0, received: 0, outstanding: 0, percent: 0, depositReceived: 0, collectionReceived: 0 });
+});
+
+// OGS-378 — cách A: Đã thu / Còn phải thu / % chỉ tính tiền dịch vụ; Tiền cọc, Thu hộ thành 2 dòng riêng.
+const finProject = (over: Partial<ClientsOverviewProjectInput> & { id: string }): ClientsOverviewProjectInput => ({
+  spaceId: "sp",
+  code: over.id,
+  name: over.id,
+  customerId: "c1",
+  brandName: null,
+  services: [],
+  startDate: null,
+  contractStatus: "Đang thực hiện",
+  canOpen: true,
+  contracts: [{ id: `k-${over.id}`, kind: "CONTRACT", status: "Đang thực hiện", valueExVat: 40_000_000, signedDate: null, createdAt: "2026-01-01T00:00:00Z" }],
+  received: 0,
+  outstanding: 0,
+  acceptance: [],
+  ...over,
+});
+
+test("AC5: dịch vụ đã thu 10tr + Đặt cọc 5tr + Thu hộ 2tr → Đã thu 10tr, Tiền cọc 5tr, Thu hộ 2tr; Còn phải thu và % chỉ theo dịch vụ", () => {
+  // loadProjectMoney: Đã thu của dự án vẫn gồm mọi hóa đơn (17tr) + tách riêng phần Đặt cọc / Thu hộ.
+  assert.equal(heldMoneyKind("REVENUE"), null);
+  assert.equal(heldMoneyKind("DEPOSIT"), "deposit");
+  assert.equal(heldMoneyKind("COLLECTION_3388"), "collection");
+  assert.equal(heldMoneyKind("FINANCIAL_INCOME"), null);
+  assert.equal(heldMoneyKind("OTHER_INCOME"), null);
+  const overview = buildClientsOverview({
+    customers: [{ id: "c1", name: "Khách A" }],
+    brands: [],
+    canSeeMoney: true,
+    today: TODAY,
+    projects: [finProject({ id: "p1", received: 17_000_000, depositReceived: 5_000_000, collectionReceived: 2_000_000 })],
+  });
+  // Thẻ Đã thu của tab Tổng quan cũ giữ số cũ (G2) — chỉ clientFinance tách.
+  assert.equal(overview.totals.received, 17_000_000);
+  assert.deepEqual(clientFinance(overview.totals), {
+    contractValue: 40_000_000,
+    received: 10_000_000,
+    outstanding: 30_000_000,
+    percent: 25,
+    depositReceived: 5_000_000,
+    collectionReceived: 2_000_000,
+  });
+});
+
+test("AC6: hóa đơn dịch vụ trả bằng cọc cấn trừ vẫn vào Đã thu, không đếm 2 lần; dự án không mở được / đã kết thúc không cộng tiền cọc", () => {
+  const overview = buildClientsOverview({
+    customers: [{ id: "c1", name: "Khách A" }],
+    brands: [],
+    canSeeMoney: true,
+    today: TODAY,
+    projects: [
+      // Hóa đơn Đặt cọc thu 5tr; hóa đơn dịch vụ 5tr trả bằng cọc cấn trừ (vẫn là hóa đơn Dịch vụ, đã thu 5tr) → Đã thu của dự án 10tr.
+      finProject({ id: "p1", received: 10_000_000, depositReceived: 5_000_000 }),
+      finProject({ id: "p2", canOpen: false, received: 9_000_000, depositReceived: 9_000_000 }),
+      finProject({ id: "p3", contractStatus: "Đã thanh lý", received: 3_000_000, collectionReceived: 3_000_000 }),
+    ],
+  });
+  const f = clientFinance(overview.totals);
+  assert.equal(f.received, 5_000_000);
+  assert.equal(f.depositReceived, 5_000_000);
+  assert.equal(f.collectionReceived, 0);
+  assert.equal(f.received + f.depositReceived + f.collectionReceived, overview.totals.received);
+});
+
+test("không quyền tiền: tổng không có khoá Tiền cọc / Thu hộ", () => {
+  const overview = buildClientsOverview({
+    customers: [{ id: "c1", name: "Khách A" }],
+    brands: [],
+    canSeeMoney: false,
+    today: TODAY,
+    projects: [finProject({ id: "p1", received: 7_000_000, depositReceived: 5_000_000, collectionReceived: 2_000_000 })],
+  });
+  assert.equal("depositReceived" in overview.totals, false);
+  assert.equal("collectionReceived" in overview.totals, false);
+  assert.equal(JSON.stringify(overview).includes("5000000"), false);
 });
 
 // ---------- Nối dây (quyền tiền, CSS) ----------
@@ -211,10 +297,10 @@ test("Tài chính: Còn phải thu = Giá trị HĐ − Đã thu; % = Đã thu �
 const root = join(__dirname, "..", "..", "..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
 
-test("AC3: không có quyền tiền → không tính khối Tài chính, không gửi số tiền (không còn bảng Dự án / Doanh thu theo HĐ)", () => {
+test("AC3 + OGS-398: không có vai CEO / Tài chính → không tính khối Tài chính, không gửi số tiền (không còn bảng Dự án / Doanh thu theo HĐ)", () => {
   const server = read("src/lib/crm/client-360-server.ts");
-  assert.match(server, /finance: viewer\.canSeeMoney \? clientFinance\(overview\.overview\.totals\) : null,/);
-  assert.match(server, /loadClientsOverview\(session, \[row\], row\.id, viewer\.canSeeMoney\)/);
+  assert.match(server, /finance: viewer\.canSeeClientFinance \? clientFinance\(overview\.overview\.totals\) : null,/);
+  assert.match(server, /loadClientsOverview\(session, \[row\], row\.id, viewer\.canSeeClientFinance\)/);
   // Không trả nguyên overview (có contractValue từng dự án) ra trình duyệt.
   assert.doesNotMatch(server, /overview: overview|projects: overview\.overview\.projects/);
   const page = read("src/app/(dashboard)/spaces/[spaceId]/customers/page.tsx");
@@ -222,6 +308,9 @@ test("AC3: không có quyền tiền → không tính khối Tài chính, không
   assert.doesNotMatch(page, /loadClientsOverview/);
   const ui = read("src/components/clients/clients-overview-tab.tsx");
   assert.match(ui, /\{finance && <FinancePanel finance=\{finance\} \/>\}/);
+  // OGS-378: 2 dòng Tiền cọc / Thu hộ.
+  assert.match(ui, /<Money value=\{finance\.depositReceived\} \/>/);
+  assert.match(ui, /<Money value=\{finance\.collectionReceived\} \/>/);
   // Tiến độ: cùng nguồn + khối việc với tab Công việc.
   assert.match(server, /loadClientsWorkTree\(session, rows, \[row\.id\], \{ areas: viewer\.workAreas \}\)/);
 });

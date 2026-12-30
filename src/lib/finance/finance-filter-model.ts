@@ -125,6 +125,14 @@ export function filterFieldsOf(loc: FinanceLocation): FilterFields {
   }
 }
 
+/**
+ * OGS-396 (FIN Studio V4): ô lọc của THANH LỌC CHUNG trên khung trang. Tab Công việc có bộ lọc riêng (kỳ ngày / tuần / tháng, Brand, Trạng
+ * thái, Ưu tiên, PIC) → ẩn thanh lọc chung để không có 2 bộ lọc chồng nhau. filterFieldsOf giữ nguyên (đọc bộ lọc trên URL, file Xuất Excel).
+ */
+export function frameFieldsOf(loc: FinanceLocation): FilterFields {
+  return loc.tab === "tasks" ? NONE_FIELDS : filterFieldsOf(loc);
+}
+
 export function hasAnyField(f: FilterFields): boolean {
   return f.scope || f.status !== null || f.dates;
 }

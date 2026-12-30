@@ -1,12 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   aiEntriesOf,
   aiEntryHasStepActions,
   aiEntryTarget,
   availableSections,
   hasAiSection,
+  MY_WORK_APPROVALS_HREF,
   parseMyWorkSection,
+  parseMyWorkStart,
   sectionOrDefault,
   workPageTabHref,
   workPageTabs,
@@ -32,6 +36,32 @@ test("OGS-294 AC3: trang Công việc có tab Lịch cuối (cạnh Việc của
   assert.equal(parseMyWorkSection(["ai", "tasks"]), "ai");
   assert.equal(parseMyWorkSection("calendar"), "tasks");
   assert.equal(parseMyWorkSection(undefined), "tasks");
+});
+
+test("OGS-380 AC4: link «Chờ tôi duyệt» từ Tổng quan CEO mở Hộp xử lý lọc Chờ duyệt (?section=approvals); giá trị lạ về Việc của tôi", () => {
+  assert.equal(MY_WORK_APPROVALS_HREF, "/calendar?view=tasks&section=approvals");
+  const [path, search] = MY_WORK_APPROVALS_HREF.split("?");
+  assert.equal(activeV63NavKey(path, search, []), "tasks");
+  assert.equal(parseMyWorkStart("approvals"), "approvals");
+  assert.equal(parseMyWorkStart(["approvals", "ai"]), "approvals");
+  assert.equal(parseMyWorkStart("ai"), "ai");
+  assert.equal(parseMyWorkStart("calendar"), "tasks");
+  assert.equal(parseMyWorkStart(undefined), "tasks");
+  // Tab trên thanh của trang Công việc không đổi (Chờ duyệt là bộ lọc trong Hộp xử lý, không phải tab mới).
+  assert.equal(parseMyWorkSection("approvals"), "tasks");
+  // 2 link cũ trỏ #ceo-approvals (cảnh báo Chờ duyệt tab AI, «Việc cần CEO xử lý» tab Radar) giờ dùng chung link này.
+  const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
+  assert.match(read("src/lib/ceo/ceo-alerts-model.ts"), /export const CEO_APPROVALS_LIST_HREF = MY_WORK_APPROVALS_HREF;/);
+  assert.match(read("src/components/ceo/radar/radar-blocks.tsx"), /const approvalsHref = MY_WORK_APPROVALS_HREF;/);
+  for (const file of ["src/lib/ceo/ceo-alerts-model.ts", "src/components/ceo/radar/radar-blocks.tsx"]) {
+    assert.doesNotMatch(read(file).replace(/\/\/[^\n]*/g, ""), /#ceo-approvals|approvals=open|CEO_APPROVALS_ANCHOR/, file);
+  }
+  // Trang Công việc: ?section=approvals → Hộp xử lý, bộ lọc Chờ duyệt (đúng danh sách MyApprovalsBody của «Chờ tôi duyệt»).
+  assert.match(read("src/app/(dashboard)/calendar/page.tsx"), /initialSection=\{parseMyWorkStart\(params\.section\)\}/);
+  const view = read("src/components/my-tasks/my-tasks-view.tsx");
+  assert.match(view, /useState<WorkPageSection>\(initialSection === "tasks" \? "tasks" : "inbox"\)/);
+  assert.match(view, /useState<InboxFilter>\(initialSection === "tasks" \? "all" : initialSection\)/);
+  assert.match(view, /if \(inboxFilter === "approvals"\) inboxBody = <MyApprovalsBody approvals=\{approvals\} \/>;/);
 });
 
 test("OGS-187 AC4: không còn tab Deal; tab AI chỉ CEO / Admin; vai trò khác chỉ có Việc của tôi", () => {

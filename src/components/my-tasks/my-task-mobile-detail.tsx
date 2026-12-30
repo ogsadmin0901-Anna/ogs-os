@@ -247,9 +247,11 @@ interface MyTaskMobileDetailProps {
   complete?: (entry: MyWorkEntry) => CompleteTaskHandlers;
   /** Đã đổi hạn (ngày + giờ — OGS-152) → tải lại danh sách. */
   onDueChanged?: () => void;
+  /** OGS-360: màn chỉ xem (Tài chính ở tab Công việc Client Studio) — không đổi trạng thái / hạn, ẩn nút Hoàn thành, hiện câu này. */
+  readOnlyReason?: string | null;
 }
 
-export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChanged, complete }: MyTaskMobileDetailProps) {
+export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChanged, complete, readOnlyReason }: MyTaskMobileDetailProps) {
   const t = useTranslations("components.myTasks.myTaskMobileDetail");
   const tFormat = useTranslations("components.myTasks.myWorkFormat");
   const locale = useAppLocale();
@@ -264,7 +266,7 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChan
   const status = detail?.status ?? entry.status;
   const overdue = entry.deadline !== null && entry.deadline < today && !isClosedStatus(status);
   const kindLabel = entry.kind === "subtask" ? t("viecCon") : (entry.type?.name ?? t("congViec"));
-  const canEdit = detail?.canEdit === true;
+  const canEdit = !readOnlyReason && detail?.canEdit === true;
   // Hoàn thành từ nút ở đầu → tải lại chi tiết + báo danh sách. Thiếu minh chứng → mở ô thêm bằng chứng (đang ở chi tiết việc).
   const base = complete?.(entry);
   const completeHandlers: CompleteTaskHandlers = {
@@ -320,12 +322,18 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChan
           )}
           {/* OGS-279: tên việc to nhất màn (20px) — H1 trong mô tả chỉ 18px. */}
           <h2 className="break-words text-[20px] font-bold leading-snug text-slate-900">{entry.title}</h2>
-          <CompleteTaskButton
-            task={{ kind: entry.kind, id: entry.id, title: entry.title, status }}
-            variant="primary"
-            className="mt-3 w-full"
-            {...completeHandlers}
-          />
+          {readOnlyReason ? (
+            <p className="mt-2 text-[13px] text-slate-500" data-mobile-read-only>
+              {readOnlyReason}
+            </p>
+          ) : (
+            <CompleteTaskButton
+              task={{ kind: entry.kind, id: entry.id, title: entry.title, status }}
+              variant="primary"
+              className="mt-3 w-full"
+              {...completeHandlers}
+            />
+          )}
           <dl className="mt-1 divide-y divide-slate-100">
             <Field label={t("ma")}>{entry.key ? <span className="font-mono">{entry.key}</span> : "—"}</Field>
             <Field label={t("khachDuAn")}>
@@ -386,7 +394,7 @@ export function MyTaskMobileDetail({ entry, today, onClose, onChanged, onDueChan
           <Content discussion={discussion} />
         </section>
       </div>
-      {sheet === "status" && detail && (
+      {sheet === "status" && detail && canEdit && (
         <StatusSheet
           current={status}
           kind={detail.ref.kind}

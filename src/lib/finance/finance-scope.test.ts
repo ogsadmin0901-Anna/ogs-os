@@ -9,6 +9,7 @@ import {
   invoiceScope,
   PNL_EXPENSE_WHERE,
   receivedLegWhere,
+  recognitionDateWhere,
   taskDeadlineWhere,
   unpaidExpenseWhere,
   workItemScope,
@@ -133,6 +134,13 @@ test("andWhere: bỏ phần trống, 1 phần giữ nguyên, nhiều phần gộ
 test("Hóa đơn chưa có ngày vẫn hiện ở Revenue & Invoice: lọc From–To gồm cả issueDate NULL", () => {
   assert.deepEqual(invoiceDateWhere("2026-12-01", "2026-12-31"), {
     OR: [{ issueDate: { gte: dbDay("2026-12-01"), lte: dbDay("2026-12-31") } }, { issueDate: null }],
+  });
+});
+
+test("OGS-402 G1: kỳ tab Doanh thu & Hóa đơn theo ngày ghi nhận, thiếu thì ngày hóa đơn, thiếu cả 2 vẫn hiện", () => {
+  const range = { gte: dbDay("2026-12-01"), lte: dbDay("2026-12-31") };
+  assert.deepEqual(recognitionDateWhere("2026-12-01", "2026-12-31"), {
+    OR: [{ revenueRecognitionDate: range }, { revenueRecognitionDate: null, issueDate: range }, { revenueRecognitionDate: null, issueDate: null }],
   });
 });
 

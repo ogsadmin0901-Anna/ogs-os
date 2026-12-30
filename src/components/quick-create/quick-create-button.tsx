@@ -117,7 +117,7 @@ import { studioContextOfPath, type TaskStudioSource } from "@/lib/tasks/task-stu
 // ngay trên thanh đáy (chừa safe-area iPhone); vùng nội dung có lề đáy (MainContent) để nút không đè nội dung cuối trang.
 const BUTTON_CLASS = cn(
   "no-print shrink-0 items-center justify-center font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/50 focus-visible:ring-offset-1",
-  "fixed right-4 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+16px+var(--os-subbar-h,0px))] z-40 inline-flex h-14 w-14 rounded-full bg-os-primary shadow-[var(--os-shadow-pop)] active:bg-os-primary-pressed",
+  "fixed right-4 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+16px)] z-40 inline-flex h-14 w-14 rounded-full bg-os-primary shadow-[var(--os-shadow-pop)] active:bg-os-primary-pressed",
   // Theme tối giản (OGS-183): nút xanh (màu nhấn) cao 44px bo 10px trên thanh trên máy tính. Màu theo token thanh trên (OGS-184):
   // theme "Thanh trên xanh" → nút trắng chữ màu chủ đạo để vẫn nổi trên nền xanh.
   "md:static md:z-auto md:h-[var(--os-control-h)] md:w-auto md:gap-1.5 md:rounded-lg md:px-4 md:text-[14px] md:shadow-none md:bg-os-topbar-cta md:text-os-topbar-cta-ink md:hover:bg-os-topbar-cta-hover md:active:bg-os-topbar-cta-pressed",
@@ -254,6 +254,8 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
             aria-expanded={mode === "menu" ? menuOpen : undefined}
             aria-controls={mode === "menu" && menuOpen ? menuId : undefined}
             aria-label={tr("taoNhanh")}
+            // OGS-353: nút Chat điện thoại đứng trên nút này; không có nút (người không tạo được gì) → globals.css hạ nút Chat xuống góc.
+            data-quick-create-fab=""
             className={cn(BUTTON_CLASS, onChat && "max-md:hidden")}
           >
             <Plus className="size-6 md:size-4" aria-hidden />
@@ -269,7 +271,7 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
               className={cn(
                 "z-50 w-60 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-[0_12px_40px_-8px_rgba(0,0,0,0.18)]",
                 // Điện thoại: bật lên phía trên nút tròn nổi; máy tính: rơi xuống dưới nút trên thanh trên.
-                "fixed right-4 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+80px+var(--os-subbar-h,0px))] md:absolute md:bottom-auto md:right-0 md:top-[calc(100%+6px)] md:w-56",
+                "fixed right-4 bottom-[calc(var(--os-tabbar-h)+env(safe-area-inset-bottom)+80px)] md:absolute md:bottom-auto md:right-0 md:top-[calc(100%+6px)] md:w-56",
               )}
             >
               {menu.kinds.map((kind, i) => {
@@ -296,7 +298,7 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
         </div>
       )}
       {flow === "customer" && (
-        <QuickCreateCustomerFlow spaces={menu.customerSpaces} currentSpaceId={ctx.spaceId} studio={menu.customerStudio} onClose={close} />
+        <QuickCreateCustomerFlow spaces={menu.customerSpaces} studio={menu.customerStudio} onClose={close} />
       )}
       {flow === "deal" && <QuickCreateDealFlow spaces={menu.dealSpaces} currentSpaceId={ctx.spaceId} customer={menu.customer} onClose={close} />}
       {flow === "task" &&
