@@ -119,6 +119,9 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     words: ["project", "cost", "center", "category", "status", "account", "code", "sheet", "expense", "payment"],
   },
   { prefix: "components.finance.export.", words: ["category"] },
+  // OGS-420: tab Tổ chức — tên cột List view và chữ ô trống đúng nguyên văn spec PO v2 (mục 2, 6, AC4): "Headcount thực tế", "Budget
+  // headcount", "Chưa có data".
+  { prefix: "components.hr.orgChart.", words: ["headcount", "budget", "data"] },
   { prefix: "serverErrors.finExp", words: ["category"] },
   // Cột bảng MAT (đối soát ngân hàng) của file FO: Doc Type, Amount matched, Line Status (OGS-202).
   { prefix: "components.finance.recon.cot.", words: ["doc", "type", "amount", "matched", "line", "status"] },
