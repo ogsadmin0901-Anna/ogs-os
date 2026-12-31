@@ -270,13 +270,18 @@ export function SubtasksSection({ subtasks, parent, members, spaceId, spaceKey, 
       {deleteDialog}
       <NestedSubtaskPanel sub={nestedSub} parent={parent} members={members} spaceId={spaceId} spaceKey={spaceKey}
         onClose={() => setNestedSub(null)}
-        onDeleted={(id) => { setNestedSub(null); removeRow(id); }} />
+        onDeleted={(id) => { setNestedSub(null); removeRow(id); }}
+        onTitleChange={(id, title) => {
+          // OGS-428: đổi tên trong panel lồng → dòng ở bảng + breadcrumb đổi ngay (rows là state, router.refresh không tới).
+          setRows((list) => list.map((s) => (s.id === id ? { ...s, title } : s)));
+          setNestedSub((cur) => (cur && cur.id === id ? { ...cur, title } : cur));
+        }} />
     </div>
   );
 }
 
 /** Panel subtask lồng (khi host không tự mở qua onOpenSubtask): breadcrumb TASK cha / tên subtask (OGS-331). */
-function NestedSubtaskPanel({ sub, parent, members, spaceId, spaceKey, onClose, onDeleted }: {
+function NestedSubtaskPanel({ sub, parent, members, spaceId, spaceKey, onClose, onDeleted, onTitleChange }: {
   sub: SubtaskRow | null;
   parent: SubtasksSectionProps["parent"];
   members: Person[];
@@ -284,6 +289,7 @@ function NestedSubtaskPanel({ sub, parent, members, spaceId, spaceKey, onClose, 
   spaceKey: string;
   onClose: () => void;
   onDeleted: (subtaskId: string) => void;
+  onTitleChange: (subtaskId: string, title: string) => void;
 }) {
   const parentKey = parent.taskCode || null;
   return (
@@ -320,6 +326,7 @@ function NestedSubtaskPanel({ sub, parent, members, spaceId, spaceKey, onClose, 
           spaceId={spaceId}
           onBack={onClose}
           onDeleted={onDeleted}
+          onTitleChange={onTitleChange}
         />
       )}
     </SidePanel>

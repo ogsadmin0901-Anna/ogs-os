@@ -47,7 +47,7 @@ test("AC1: thẻ Tổng = mọi khách trong phạm vi (gồm Ngưng hoạt đ�
   assert.deepEqual(clientStatCounts([]), { all: 0, active: 0, pitching: 0, negotiating: 0 });
 });
 
-test("AC2: bấm thẻ Đang chào hàng → chỉ khách Đang chào dịch vụ; thẻ sáng theo ô Trạng thái", () => {
+test("AC2: bấm thẻ Đang chào dịch vụ → chỉ khách Đang chào dịch vụ; thẻ sáng theo ô Trạng thái", () => {
   const shown = filterListRows(rows, { ...EMPTY_CLIENT_LIST_FILTER, status: "PITCHING" });
   assert.deepEqual(shown.map((r) => r.code), ["CUS002", "CUS003"]);
   assert.equal(activeStatCard(""), "all");

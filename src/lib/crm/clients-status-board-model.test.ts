@@ -17,7 +17,7 @@ import {
 
 const row = (n: number, status: ClientStatusValue) => ({ id: `c${n}`, name: `Khách ${n}`, code: `CUS${String(n).padStart(3, "0")}`, status });
 
-test("AC1: 5 cột đúng thứ tự — Đang chào hàng · Đang đàm phán HĐ · Đang hoạt động · Tạm hoãn / Đã hủy · Đã kết thúc", () => {
+test("AC1: 5 cột đúng thứ tự — Đang chào dịch vụ · Đang đàm phán HĐ · Đang hoạt động · Tạm hoãn / Đã hủy · Đã kết thúc", () => {
   assert.deepEqual(
     KANBAN_LANES.map((l) => l.statuses),
     [["PITCHING"], ["NEGOTIATING"], ["ACTIVE"], ["PAUSED", "CANCELLED"], ["INACTIVE"]],

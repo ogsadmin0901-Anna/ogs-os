@@ -393,7 +393,7 @@ test("OGS-299: bấm tiêu đề cột — lần 1 tăng, lần 2 giảm; ô tr�
   const codes = (sort: Parameters<typeof sortClientRows>[1]) => sortClientRows(rows, sort).map((r) => r.code);
   assert.deepEqual(codes({ key: "name", dir: "asc" }), ["CUS002", "CUS001", "CUS003"]);
   assert.deepEqual(codes({ key: "name", dir: "desc" }), ["CUS003", "CUS001", "CUS002"]);
-  // Trạng thái theo thứ tự Đang chào → Đang hoạt động → … → Đã hủy.
+  // Trạng thái theo thứ tự Đang chào dịch vụ → Đang hoạt động → … → Đã hủy.
   assert.deepEqual(codes({ key: "status", dir: "asc" }), ["CUS003", "CUS002", "CUS001"]);
   assert.deepEqual(codes({ key: "status", dir: "desc" }), ["CUS001", "CUS002", "CUS003"]);
   assert.deepEqual(codes({ key: "pic", dir: "asc" }), ["CUS003", "CUS001", "CUS002"]);
