@@ -16,7 +16,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   khachMoiCanGuiBaoGia: "Khách mới tự chuyển trạng thái theo quy trình — bước cần làm: Gửi báo giá đã được CEO duyệt cho khách (chỉ CEO chọn tay được ô này)",
   khachMoiCanEmailDongY:
     "Khách mới tự chuyển trạng thái theo quy trình — bước cần làm: Nộp link email khách đồng ý báo giá ở bước Duyệt của dự án (Tạo dự án) (chỉ CEO chọn tay được ô này)",
-  daiTrangThaiKhongHopLe: "Trạng thái khách không hợp lệ — dải trạng thái chỉ nhận Đang chào, Đang đàm phán HĐ, Đang hoạt động, Tạm hoãn, Đã kết thúc",
+  daiTrangThaiKhongHopLe: "Trạng thái khách không hợp lệ — dải trạng thái chỉ nhận Đang chào dịch vụ, Đang đàm phán HĐ, Đang hoạt động, Tạm hoãn, Đã kết thúc",
   // OGS-383 — khách chỉ tạo trong space Clients (lib/crm/clients-space-model.ts CLIENTS_SPACE_MSG).
   clientsSpaceChiTaoTrongClients: "Khách hàng chỉ được tạo trong không gian Clients",
   clientsSpaceChuaCo: "Chưa có không gian Clients",

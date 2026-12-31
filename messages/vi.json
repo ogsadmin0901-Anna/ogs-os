@@ -9138,7 +9138,7 @@
           "emailNhanHoaDon": "Email nhận hoá đơn",
           "hanThanhToan": "Hạn thanh toán (ngày)",
           "clientStatus": {
-            "PITCHING": "Đang chào",
+            "PITCHING": "Đang chào dịch vụ",
             "NEGOTIATING": "Đang đàm phán HĐ",
             "ACTIVE": "Đang hoạt động",
             "PAUSED": "Tạm hoãn",
@@ -14847,7 +14847,7 @@
             "hint": "Khách đang triển khai"
           },
           "pitching": {
-            "label": "Đang chào",
+            "label": "Đang chào dịch vụ",
             "hint": "Pipeline"
           },
           "negotiating": {
@@ -14866,7 +14866,7 @@
         "moiPic": "Mọi PIC",
         "locPic": "Lọc theo PIC",
         "status": {
-          "PITCHING": "Đang chào",
+          "PITCHING": "Đang chào dịch vụ",
           "NEGOTIATING": "Đang đàm phán HĐ",
           "ACTIVE": "Đang hoạt động",
           "PAUSED": "Tạm hoãn",
@@ -14963,7 +14963,7 @@
         "xoaKhachHang": "Xoá khách hàng"
       },
       "create": {
-        "moTa": "Nhập khách mới. OS tự cấp mã CUS và đặt trạng thái Đang chào.",
+        "moTa": "Nhập khách mới. OS tự cấp mã CUS và đặt trạng thái Đang chào dịch vụ.",
         "khongTaoDuoc": "Vai trò {role} không tạo được khách.",
         "the1": "Khách hàng & Nhãn hàng",
         "the1Tag": "Nhóm kinh doanh điền",
@@ -15025,7 +15025,7 @@
         "canNhapHoTen": "Cần nhập Họ tên.",
         "canNhapHoTenDauMoi": "Cần nhập Họ tên cho đầu mối thứ {n}.",
         "kiemLai": "Kiểm lại các ô đã nhập.",
-        "daCapMa": "OS đã cấp {code} ở trạng thái Đang chào.",
+        "daCapMa": "OS đã cấp {code} ở trạng thái Đang chào dịch vụ.",
         "khongLuuDuoc": "Không lưu được khách. Thử lại sau.",
         "dangLuu": "Đang lưu…",
         "luuKhachHang": "Lưu khách hàng",
@@ -15439,7 +15439,7 @@
         },
         "hangTrangThai": "Trạng thái khách — bấm ô để đổi",
         "stage": {
-          "pitching": "Đang chào",
+          "pitching": "Đang chào dịch vụ",
           "negotiating": "Đang đàm phán HĐ",
           "active": "Đang hoạt động",
           "paused": "Tạm hoãn / Đã hủy",
@@ -16624,9 +16624,9 @@
         "title": "Trạng thái hồ sơ",
         "item": "trạng thái",
         "plural": "trạng thái",
-        "placeholder": "vd Đang chào, Đang hợp tác",
+        "placeholder": "vd Đang chào dịch vụ, Đang hợp tác",
         "empty": "Chưa có trạng thái nào",
-        "intro": "Trạng thái hồ sơ khách (giai đoạn bán hàng) — chọn tự do, không có luật chuyển. Khác Giai đoạn khách hàng. Chế độ xem Đang hợp tác và Đang chào / Đang đàm phán HĐ ở danh sách khách tìm theo đúng tên trạng thái."
+        "intro": "Trạng thái hồ sơ khách (giai đoạn bán hàng) — chọn tự do, không có luật chuyển. Khác Giai đoạn khách hàng. Chế độ xem Đang hợp tác và Đang chào dịch vụ / Đang đàm phán HĐ ở danh sách khách tìm theo đúng tên trạng thái."
       }
     },
     "customerActivitySection": {
@@ -16926,7 +16926,7 @@
       "nopic": "Thiếu PIC"
     },
     "profileStatusName": {
-      "pitching": "Đang chào",
+      "pitching": "Đang chào dịch vụ",
       "dealingContract": "Đang đàm phán HĐ",
       "signOff": "Đã ký HĐ",
       "active": "Đang hợp tác",
@@ -16935,7 +16935,7 @@
       "cancel": "Đã hủy"
     },
     "clientStatus": {
-      "PITCHING": "Đang chào",
+      "PITCHING": "Đang chào dịch vụ",
       "NEGOTIATING": "Đang đàm phán HĐ",
       "ACTIVE": "Đang hoạt động",
       "PAUSED": "Tạm hoãn",
@@ -17223,9 +17223,9 @@
           "title": "Trạng thái hồ sơ",
           "item": "trạng thái",
           "plural": "trạng thái",
-          "placeholder": "vd Đang chào, Đang hợp tác",
+          "placeholder": "vd Đang chào dịch vụ, Đang hợp tác",
           "empty": "Chưa có trạng thái nào",
-          "intro": "Trạng thái hồ sơ khách (giai đoạn bán hàng) — chọn tự do, không có luật chuyển. Khác Giai đoạn khách hàng. Các góc nhìn Đang hợp tác và Đang chào / Đang đàm phán HĐ ở danh sách khách tìm theo đúng tên trạng thái."
+          "intro": "Trạng thái hồ sơ khách (giai đoạn bán hàng) — chọn tự do, không có luật chuyển. Khác Giai đoạn khách hàng. Các góc nhìn Đang hợp tác và Đang chào dịch vụ / Đang đàm phán HĐ ở danh sách khách tìm theo đúng tên trạng thái."
         }
       },
       "emptyGroups": "Chưa có nhóm khách nào",
@@ -19296,7 +19296,7 @@
     "taskBatchBiChan": "Chưa tạo việc nào — không giao được cho: {list}",
     "khachMoiCanGuiBaoGia": "Khách mới tự chuyển trạng thái theo quy trình — bước cần làm: Gửi báo giá đã được CEO duyệt cho khách (chỉ CEO chọn tay được ô này)",
     "khachMoiCanEmailDongY": "Khách mới tự chuyển trạng thái theo quy trình — bước cần làm: Nộp link email khách đồng ý báo giá ở bước Duyệt của dự án (Tạo dự án) (chỉ CEO chọn tay được ô này)",
-    "daiTrangThaiKhongHopLe": "Trạng thái khách không hợp lệ — dải trạng thái chỉ nhận Đang chào, Đang đàm phán HĐ, Đang hoạt động, Tạm hoãn, Đã kết thúc",
+    "daiTrangThaiKhongHopLe": "Trạng thái khách không hợp lệ — dải trạng thái chỉ nhận Đang chào dịch vụ, Đang đàm phán HĐ, Đang hoạt động, Tạm hoãn, Đã kết thúc",
     "meetingChiXemGoogle": "Cuộc họp do người ngoài tổ chức trên Google — chỉ xem, bạn chỉ đổi được trả lời của mình",
     "meetingKetNoiLaiGoogle": "Cần kết nối lại Google để đồng bộ lịch OGS Meeting",
     "meetingHetXungDot": "Cuộc họp không còn xung đột — tải lại để xem bản mới nhất",

@@ -13,7 +13,7 @@
 import { profileStatusLabelKey } from "@/lib/crm/customer-catalog-model";
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 
-// OGS-356: thêm NEGOTIATING (Đang đàm phán HĐ) giữa Đang chào và Đang hoạt động. OGS-394: khách "Dealing contract" cũ đang PITCHING
+// OGS-356: thêm NEGOTIATING (Đang đàm phán HĐ) giữa Đang chào dịch vụ và Đang hoạt động. OGS-394: khách "Dealing contract" cũ đang PITCHING
 // được chuyển sang NEGOTIATING 1 lần (file SQL). Thứ tự mảng = thứ tự hiển thị / sắp xếp.
 export const CLIENT_STATUSES = ["PITCHING", "NEGOTIATING", "ACTIVE", "PAUSED", "INACTIVE", "CANCELLED"] as const;
 export type ClientStatusValue = (typeof CLIENT_STATUSES)[number];
@@ -25,7 +25,7 @@ export const isClientStatus = (v: unknown): v is ClientStatusValue =>
 
 /** Nhãn tiếng Việt (câu gốc) — giao diện đọc bản dịch ở messages common.clientStatus.<mã>. */
 export const CLIENT_STATUS_LABELS: Readonly<Record<ClientStatusValue, string>> = {
-  PITCHING: "Đang chào",
+  PITCHING: "Đang chào dịch vụ",
   NEGOTIATING: "Đang đàm phán HĐ",
   ACTIVE: "Đang hoạt động",
   PAUSED: "Tạm hoãn",
@@ -232,7 +232,7 @@ export const STATUS_RULE_MSG = {
   needQuoteSent: "Khách mới tự chuyển trạng thái theo quy trình — bước cần làm: Gửi báo giá đã được CEO duyệt cho khách (chỉ CEO chọn tay được ô này)",
   needApprovalEmail:
     "Khách mới tự chuyển trạng thái theo quy trình — bước cần làm: Nộp link email khách đồng ý báo giá ở bước Duyệt của dự án (Tạo dự án) (chỉ CEO chọn tay được ô này)",
-  stripCellInvalid: "Trạng thái khách không hợp lệ — dải trạng thái chỉ nhận Đang chào, Đang đàm phán HĐ, Đang hoạt động, Tạm hoãn, Đã kết thúc",
+  stripCellInvalid: "Trạng thái khách không hợp lệ — dải trạng thái chỉ nhận Đang chào dịch vụ, Đang đàm phán HĐ, Đang hoạt động, Tạm hoãn, Đã kết thúc",
 } as const;
 
 /** CEO theo luật đổi trạng thái: phạm vi xem "all" (vai CEO V6.3 / Admin hệ thống), không phải bot. Manager coi như người thường. */

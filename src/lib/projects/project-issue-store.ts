@@ -158,7 +158,7 @@ export async function issueQuoteProjectInTx(tx: Tx, input: QuoteIssueInput, hook
     await tx.quoteConfirmation.update({ where: { id: confirmation.id }, data: { evidenceUrl: emailUrl } });
     confirmation = { ...confirmation, evidenceUrl: emailUrl };
   }
-  // OGS-394: nộp link email khách đồng ý báo giá ở bước Approval cấp PRJ → khách Đang chào / Đang đàm phán HĐ tự sang Đang hoạt động
+  // OGS-394: nộp link email khách đồng ý báo giá ở bước Approval cấp PRJ → khách Đang chào dịch vụ / Đang đàm phán HĐ tự sang Đang hoạt động
   // (kể cả xác nhận đã ghi từ trước mà lúc đó khách chưa đủ thông tin). Không tự lùi; khách Tạm hoãn / Ngưng / Hủy giữ nguyên.
   await tryActivateCustomer(tx, {
     customerId: input.customer.id,

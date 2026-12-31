@@ -35,9 +35,9 @@ import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 
 const ROOT = join(__dirname, "..", "..", "..");
 
-test("6 trạng thái cố định (OGS-356 thêm Đang đàm phán HĐ giữa Đang chào và Đang hoạt động), nhãn đúng spec", () => {
+test("6 trạng thái cố định (OGS-356 thêm Đang đàm phán HĐ giữa Đang chào dịch vụ và Đang hoạt động), nhãn đúng spec", () => {
   assert.deepEqual([...CLIENT_STATUSES], ["PITCHING", "NEGOTIATING", "ACTIVE", "PAUSED", "INACTIVE", "CANCELLED"]);
-  assert.deepEqual(Object.values(CLIENT_STATUS_LABELS), ["Đang chào", "Đang đàm phán HĐ", "Đang hoạt động", "Tạm hoãn", "Ngưng hoạt động", "Đã hủy"]);
+  assert.deepEqual(Object.values(CLIENT_STATUS_LABELS), ["Đang chào dịch vụ", "Đang đàm phán HĐ", "Đang hoạt động", "Tạm hoãn", "Ngưng hoạt động", "Đã hủy"]);
   assert.equal(isClientStatus("ACTIVE"), true);
   assert.equal(isClientStatus("Active"), false);
   assert.equal(isClientStatus("SIGN_OFF"), false);
@@ -74,7 +74,7 @@ test("chiều ngược: trạng thái mới → mục cũ hiển thị ở màn 
   assert.equal(legacyStatusIdFor("INACTIVE", null, catalog), idOf("Inactive/ Closed"));
   assert.equal(legacyStatusIdFor("CANCELLED", { id: idOf("Active"), name: "Active" }, catalog), idOf("Cancel"));
   // Mục hiện tại đã khớp trạng thái mới → giữ (Sign off vẫn là ACTIVE). OGS-394: khách "Dealing contract" đổi sang PITCHING → mục Pitching
-  // (không còn khách Đang chào mang mục "Dealing contract").
+  // (không còn khách Đang chào dịch vụ mang mục "Dealing contract").
   assert.equal(legacyStatusIdFor("PITCHING", { id: idOf("Dealing contract"), name: "Dealing contract" }, catalog), idOf("Pitching"));
   assert.equal(legacyStatusIdFor("NEGOTIATING", { id: idOf("Dealing contract"), name: "Dealing contract" }, catalog), idOf("Dealing contract"));
   assert.equal(legacyStatusIdFor("ACTIVE", { id: idOf("Sign off"), name: "Sign off" }, catalog), idOf("Sign off"));

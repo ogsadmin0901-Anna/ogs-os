@@ -533,7 +533,7 @@ export function nextClientSort(current: ClientListSort, key: ClientSortKey): Cli
   return { key, dir: "asc" };
 }
 
-/** Thứ tự cột Trạng thái = thứ tự CLIENT_STATUSES (OGS-356: Đang đàm phán HĐ giữa Đang chào và Đang hoạt động). */
+/** Thứ tự cột Trạng thái = thứ tự CLIENT_STATUSES (OGS-356: Đang đàm phán HĐ giữa Đang chào dịch vụ và Đang hoạt động). */
 const STATUS_RANK: Readonly<Record<string, number>> = Object.fromEntries(CLIENT_STATUSES.map((s, i) => [s, i]));
 const viCompare = (a: string, b: string) => a.localeCompare(b, "vi", { sensitivity: "base" });
 

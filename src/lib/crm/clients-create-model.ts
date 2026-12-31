@@ -1,6 +1,6 @@
 // OGS-247 — form Tạo khách hàng (W24) và Tạo Nhãn hàng (W19) của màn Khách hàng V6.3. THUẦN (form ở trình duyệt + server action kiểm lại) —
 // test: clients-create-model.test.ts.
-//  - Chỉ bắt buộc Tên khách ("Cần nhập Tên khách."). Khách mới luôn ở "Đang chào"; OS tự cấp mã CUS kế tiếp (createCustomer).
+//  - Chỉ bắt buộc Tên khách ("Cần nhập Tên khách."). Khách mới luôn ở "Đang chào dịch vụ"; OS tự cấp mã CUS kế tiếp (createCustomer).
 //  - Ghi vào các trường khách đang có (không đổi bảng — spec mục 6): Pháp nhân → legalEntity, Mã số thuế → taxCode, Địa chỉ → billingAddress,
 //    Email nhận hóa đơn → billingEmail, Điều khoản thanh toán → paymentTerm (số ngày: Thanh toán trước = 0, 7 / 15 / 30; Chọn sau = trống).
 //  - Đầu mối (crm_customer_contact): Vai trò → role (Người quyết định = DECISION, Làm việc hằng ngày = OPERATION, Hóa đơn & thanh toán =

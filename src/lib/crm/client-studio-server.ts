@@ -32,7 +32,7 @@ import {
 // OGS-367 — máy chủ của form Tạo khách hàng (Create Studio V3). Server-only, KHÔNG "use server" (action ở src/actions/clients-screen.ts).
 //  - Quyền: canCreateClient (client.create — CEO, Manager; Staff / Finance / People / bot bị chặn) như createClientFromScreen. Nhãn đầu tiên
 //    cùng hàm (brand.create cấp cùng bảng quyền — createClientBrand cũng kiểm bằng hàm này).
-//  - Lưu qua createCustomer (mã CUS cấp trong transaction, trạng thái Đang chào / Pitching, chặn trùng tên, PIC phải là thành viên
+//  - Lưu qua createCustomer (mã CUS cấp trong transaction, trạng thái Đang chào dịch vụ / Pitching, chặn trùng tên, PIC phải là thành viên
 //    space) + móc trong CÙNG transaction: giữ khoá chống trùng, tạo 1 nhãn (customer_brand), 1 đầu mối chính (crm_customer_contact).
 //  - Trùng tên → { duplicateName } (form báo dưới ô Tên + link). Trùng MST (chưa xác nhận) → { duplicateTaxCode } (form hỏi Mở khách cũ /
 //    Vẫn tạo). confirmDuplicateTaxCode chỉ bỏ qua MST, không bỏ qua trùng tên.
