@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format-date";
 import { CommentsSection } from "@/components/comments-section";
 import { PanelSection as Section } from "@/components/panel/panel-kit";
+import { InlineTitle } from "@/components/panel/inline-title";
 import { TaskPlanSection } from "@/components/spaces/task-plan-section";
 import { AiPipelineChip } from "@/components/spaces/ai-pipeline-chip";
 import { WorkItemCodeReview } from "@/components/spaces/work-item-code-review";
@@ -82,6 +83,8 @@ interface Props {
   onBack: () => void;
   /** Sau khi xoá subtask (menu •••, đã toast + refresh): host đóng panel + bỏ dòng khỏi list của item cha. Không truyền → onBack. */
   onDeleted?: (subtaskId: string) => void;
+  /** OGS-428: đã lưu tên mới — host cập nhật tên ở danh sách / breadcrumb của mình (side panel giữ dữ liệu trong state, router.refresh không tới). */
+  onTitleChange?: (subtaskId: string, title: string) => void;
 }
 
 const COLOR_CLASS = {
@@ -92,7 +95,7 @@ const COLOR_CLASS = {
 } as const;
 const ghostClass = "[&_button]:h-8 [&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-2 [&_button:hover]:bg-slate-100 [&_input]:h-8 [&_input]:border-transparent [&_input]:bg-transparent [&_input]:px-2 [&_input:hover]:bg-slate-100 [&_input:focus]:bg-white [&_input:focus]:border-blue-400";
 
-export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDeleted }: Props) {
+export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDeleted, onTitleChange }: Props) {
   const locale = useAppLocale();
   const tlWorkItem = useTranslations("common.workItem");
   const tTaskProgressField = useTranslations("components.spaces.taskProgressField");
@@ -106,6 +109,7 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
     else onBack();
   });
   const [saving, setSaving] = useState(false);
+  const [title, setTitle] = useState(subtask.title);
   const [status, setStatus] = useState(subtask.status);
   const [priority, setPriority] = useState(subtask.priority ?? "MEDIUM");
   const [assigneeId, setAssigneeId] = useState(subtask.assignee?.id ?? "");
@@ -146,6 +150,14 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
   const onTimeSpentChange = (v: string) => { setTimeSpent(v); autoSave({ timeSpent: v ? parseFloat(v) : 0 }); };
   const onTimeRemainingChange = (v: string) => { setTimeRemaining(v); autoSave({ timeRemaining: v ? parseFloat(v) : null }); };
 
+  // OGS-428: tên sửa tại chỗ như việc cha (InlineTitle). Lỗi (tên trống / quá dài / không có quyền) ném lên → toast + giữ tên cũ.
+  async function saveTitle(next: string) {
+    const saved = await updateSubtask(subtask.id, { title: next });
+    setTitle(saved.title);
+    onTitleChange?.(subtask.id, saved.title);
+    router.refresh();
+  }
+
   const descriptionDirty = description !== savedDescription;
   async function saveDescription() {
     setSaving(true);
@@ -185,17 +197,17 @@ export function SubtaskDetailPanel({ subtask, members, spaceId, onBack, onDelete
           )}
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <AiPipelineChip key={subtask.id} target={{ subtaskId: subtask.id }} initialState={subtask.aiState} />
-            <SubtaskActionsMenu variant="header" label={t("thaoTacKhacCho", { value: subtask.title })} copyLinkPath={parentPath ?? undefined}
-              onDelete={canEdit ? () => requestDelete({ id: subtask.id, key: null, title: subtask.title }) : undefined} />
+            <SubtaskActionsMenu variant="header" label={t("thaoTacKhacCho", { value: title })} copyLinkPath={parentPath ?? undefined}
+              onDelete={canEdit ? () => requestDelete({ id: subtask.id, key: null, title }) : undefined} />
           </div>
         </div>
-        <h1 className="text-[20px] font-bold text-slate-900 leading-snug">{subtask.title}</h1>
+        <InlineTitle title={title} onSave={saveTitle} readOnly={!canEdit} textClassName="text-[20px] font-bold leading-snug text-slate-900" />
         {/* OGS-171: việc con mang đích của việc cha (chỉ đọc). */}
         <TaskTargetLine workItemId={subtask.parentStoryId} inherited />
         {/* OGS-136: "Đánh dấu hoàn thành" 1 chạm — việc con không hỏi xác nhận; chỉ người làm / người phụ trách / Admin. */}
         <div className="pt-2 empty:hidden">
           <CompleteTaskButton
-            task={{ kind: "subtask", id: subtask.id, status: status as WorkItemStatus, title: subtask.title }}
+            task={{ kind: "subtask", id: subtask.id, status: status as WorkItemStatus, title }}
             variant="primary"
             onCompleted={(change) => { setStatus(change.to); router.refresh(); }}
             onUndone={(change) => { setStatus(change.to); router.refresh(); }}
