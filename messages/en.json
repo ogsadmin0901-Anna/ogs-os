@@ -245,12 +245,15 @@
         "attendance": {
           "page": {
             "title": "Attendance & OT",
-            "sapCo": "Coming soon",
-            "moTa": "Timesheets and overtime (OT) will show here once Attendance is ready.",
-            "baoCaoTitle": "Attendance & OT report",
-            "baoCaoMoTa": "View approved OT hours by period and department, export Excel and lock periods on the Attendance & OT page.",
-            "moBaoCao": "Open report",
-            "caiDat": "Attendance settings"
+            "mucCon": "Attendance & OT management",
+            "khongCoMuc": "No management section for you yet",
+            "khongCoMucMoTa": "Report, OT approval and Attendance settings open by role. Your own attendance is under Attendance & OT in the left menu."
+          }
+        },
+        "work": {
+          "page": {
+            "dangLam": "In progress",
+            "moTa": "The People Work tab is being built. The People team's tasks will show here once it is ready."
           }
         }
       },
@@ -865,6 +868,7 @@
       "hangNgay": "Daily",
       "vanHanhKinhDoanh": "Commercial Operations",
       "nhanSuMuc": "People",
+      "congViecNhanSu": "Work",
       "hubThongTinCongTy": "Company Info",
       "hubMauQuyTrinh": "Templates & SOP",
       "hubDaoTaoThamKhao": "Training & Reference",
@@ -6383,11 +6387,14 @@
       "hrUi": {
         "dong": "Close",
         "people": "People",
+        "khoaLuong": "Only the CEO and people the CEO grants access",
         "tab": {
-          "staff": "All Staff",
-          "org": "Org chart",
+          "overview": "Overview",
+          "work": "Work",
+          "staff": "Employees",
+          "org": "Organization",
           "accounts": "Accounts & permissions",
-          "salary": "Salary effective history",
+          "salary": "Salary & benefits",
           "attendance": "Attendance & OT",
           "files": "Working File"
         },

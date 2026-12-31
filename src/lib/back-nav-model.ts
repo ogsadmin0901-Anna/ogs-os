@@ -21,6 +21,8 @@ const ROOT_PATHS: ReadonlySet<string> = new Set([
   "/overview/finance",
   "/overview/people",
   "/hr/employees",
+  // OGS-416: tab Tổng quan = trang mở đầu của khung People (như /overview/people).
+  "/hr/overview",
   "/users/agents",
   "/agents/live",
 ]);

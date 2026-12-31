@@ -10,13 +10,21 @@ import { RECRUIT_FUNNEL_STEPS } from "./people-home-model";
 const root = join(__dirname, "..", "..", "..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
 
-test("AC1 trang /overview/people: kiểm canOpenPeopleHomeFor rồi forbidden() trước khi dựng phần nào; không còn trang tạm", () => {
-  const src = read("src/app/(dashboard)/overview/people/page.tsx");
-  assert.doesNotMatch(src, /UnderConstruction/);
-  const guard = src.indexOf("if (!(await canOpenPeopleHomeFor(session))) forbidden();");
-  assert.ok(guard > 0, "thiếu chặn vai");
+test("AC1 trang /overview/people và tab Tổng quan /hr/overview: kiểm canOpenPeopleHomeFor rồi forbidden() trước khi dựng phần nào", () => {
+  // OGS-416: nội dung chung ở PeopleHomeBody — cả 2 trang chặn vai TRƯỚC khi vẽ khối này.
+  for (const file of ["src/app/(dashboard)/overview/people/page.tsx", "src/app/(dashboard)/hr/overview/page.tsx"]) {
+    const src = read(file);
+    assert.doesNotMatch(src, /UnderConstruction/);
+    const guard = src.indexOf("if (!(await canOpenPeopleHomeFor(session))) forbidden();");
+    assert.ok(guard > 0, `${file}: thiếu chặn vai`);
+    assert.ok(src.indexOf("<PeopleHomeBody") > guard, `${file}: PeopleHomeBody phải sau chặn vai`);
+  }
+  // Tab Tổng quan: thêm cổng khu People trước (requireHrDirectoryPage), như mọi trang /hr.
+  const tab = read("src/app/(dashboard)/hr/overview/page.tsx");
+  assert.ok(tab.indexOf("await requireHrDirectoryPage()") < tab.indexOf("if (!(await canOpenPeopleHomeFor(session))) forbidden();"));
+  const body = read("src/components/people-home/people-home-body.tsx");
   for (const part of ["<PeopleKpiRow", "<PeopleChartCard", "<PeopleFunnelCard", "<PeopleUpcomingCard", "<PeopleTasksCard"]) {
-    assert.ok(src.indexOf(part) > guard, `${part} phải sau chặn vai`);
+    assert.ok(body.includes(part), `${part} thiếu trong PeopleHomeBody`);
   }
 });
 

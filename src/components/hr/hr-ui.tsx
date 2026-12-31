@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
-import { FolderCog, X } from "lucide-react";
+import { FolderCog, Lock, X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { ScrollTabsNav } from "@/components/os/scroll-tabs-nav";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -16,10 +16,10 @@ import { useTranslations } from "next-intl";
 // Mảnh giao diện dùng chung của phân hệ Nhân sự (OGS-13).
 
 /**
- * Thanh 5 tab People (OGS-204, V6.3 màn W10 — thay thanh tab cũ của OGS-13 / 21 / 87 / 168): All Staff · Sơ đồ tổ chức (nút phụ
- * Danh mục) · Tài khoản & quyền (mục con Tài khoản / Phân quyền theo vai trò / Hàng chờ phân công lại) · Lịch sử hiệu lực lương (chỉ
- * hr.salary) · Chấm công & OT. Cờ quyền do máy chủ tính (loadHrNavAccess); luật tab: src/lib/hr/people-nav-model.ts. Mỗi trang con tự
- * kiểm lại quyền ở máy chủ.
+ * Thanh 8 tab People (OGS-416 — People Studio V1, mở rộng thanh 5 tab OGS-204): Tổng quan · Công việc · Nhân viên · Tổ chức (nút phụ
+ * Danh mục) · Tài khoản & quyền (mục con Tài khoản / Phân quyền theo vai trò / Hàng chờ phân công lại) · Lương & phúc lợi · Chấm công &
+ * OT · Working File. Tab ngoài quyền bị ẩn; riêng tab Lương thiếu hr.salary hiện dạng khoá (bấm → hiện dòng khoá, không mở link). Cờ
+ * quyền do máy chủ tính (loadHrNavAccess); luật tab: src/lib/hr/people-nav-model.ts. Mỗi trang con tự kiểm lại quyền ở máy chủ.
  */
 export function HrNav({ access }: { access: HrNavAccess }) {
   const t = useTranslations("components.hr.hrUi");
@@ -29,11 +29,32 @@ export function HrNav({ access }: { access: HrNavAccess }) {
   const active = tabs.find((tab) => tab.key === activeKey) ?? null;
   const activeSub = active ? activeHrSub(active.subs, pathname) : null;
   const extraActive = active?.extra ? activeHrSub([active.extra], pathname) !== null : false;
+  const [lockedOpen, setLockedOpen] = useState(false);
+  const noteId = useId();
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <ScrollTabsNav ariaLabel={t("people")} activeKey={activeKey} className="flex gap-1 border-b border-slate-200">
         {tabs.map((tab) => {
           const on = tab.key === activeKey;
+          if (tab.locked) {
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                aria-disabled="true"
+                aria-expanded={lockedOpen}
+                aria-controls={lockedOpen ? noteId : undefined}
+                title={t("khoaLuong")}
+                data-tab-locked={tab.key}
+                onClick={() => setLockedOpen((v) => !v)}
+                className="-mb-px inline-flex shrink-0 cursor-not-allowed items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-[13px] font-medium text-slate-400"
+              >
+                <Lock className="size-3.5 shrink-0" aria-hidden />
+                {t(`tab.${tab.key}`)}
+                <span className="sr-only">{` (${t("khoaLuong")})`}</span>
+              </button>
+            );
+          }
           return (
             <Link
               key={tab.key}
@@ -49,6 +70,19 @@ export function HrNav({ access }: { access: HrNavAccess }) {
           );
         })}
       </ScrollTabsNav>
+      {lockedOpen && (
+        <p
+          id={noteId}
+          role="status"
+          data-hr-locked-note
+          className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-600"
+        >
+          <Lock className="size-3.5 shrink-0 text-slate-400" aria-hidden />
+          <span>
+            <span className="font-medium text-slate-700">{t("tab.salary")}</span> · {t("khoaLuong")}
+          </span>
+        </p>
+      )}
       {active && (active.subs.length > 1 || active.extra) && (
         <div className="flex items-center gap-1.5">
           {active.subs.length > 1 && (

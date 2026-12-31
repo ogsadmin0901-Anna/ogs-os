@@ -5,19 +5,26 @@ import { join } from "node:path";
 import { DEFAULT_ROLE_GRANTS, V63_ACCOUNT_GRANTS, V63_ROLE_GRANTS, type PermissionKey } from "@/lib/rbac/catalog";
 import type { UserGrants } from "@/lib/rbac/permission-model";
 import type { V63Role } from "@/lib/rbac/v63-model";
+import { attendanceTabAllowed } from "@/lib/app-shell/v63-frame-model";
 import {
   activeHrSub,
   activeHrTab,
   canEnterPeopleArea,
   canManageHr,
   canSeeSalary,
+  defaultHrHref,
+  HR_ATTENDANCE_TABS,
   HR_HREF,
+  HR_TAB_ORDER,
+  hrAttendanceHref,
+  hrAttendanceTabs,
   hrNavTabs,
+  parseHrAttendanceTab,
   peopleAreaBlocked,
   type HrNavAccess,
 } from "./people-nav-model";
 
-// OGS-204 — People gom 5 tab (W10). Test tự động cho AC1 / AC2 (bản chạy thử chưa dựng được tài khoản V6.3).
+// OGS-204 — People gom 5 tab (W10); OGS-416 — khung 8 tab People Studio V1. Test tự động cho AC (bản chạy thử chưa dựng được tài khoản V6.3).
 
 const root = join(__dirname, "..", "..", "..");
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
@@ -80,14 +87,19 @@ test("AC2: lương chỉ người có hr.salary (CEO V6.3 có, People V6.3 khôn
   assert.equal(canSeeSalary(v63("ppl", ["hr.salary"])), true);
 });
 
-const FULL: HrNavAccess = { canManage: true, canViewRoles: true, canViewUsers: true, canReassign: true, canSalary: true };
+const FULL: HrNavAccess = { canManage: true, canViewRoles: true, canViewUsers: true, canReassign: true, canSalary: true, canFiles: true, canOverview: true };
 
-test("5 tab đúng thứ tự; mục con / nút phụ đúng chỗ", () => {
+test("OGS-416 AC1: 8 tab đúng thứ tự; mục con / nút phụ đúng chỗ", () => {
   const tabs = hrNavTabs(FULL);
   assert.deepEqual(
     tabs.map((t) => t.key),
-    ["staff", "org", "accounts", "salary", "attendance"],
+    ["overview", "work", "staff", "org", "accounts", "salary", "attendance", "files"],
   );
+  assert.deepEqual([...HR_TAB_ORDER], ["overview", "work", "staff", "org", "accounts", "salary", "attendance", "files"]);
+  assert.equal(tabs.find((t) => t.key === "overview")?.href, "/hr/overview");
+  assert.equal(tabs.find((t) => t.key === "work")?.href, "/hr/work");
+  assert.equal(tabs.find((t) => t.key === "staff")?.href, "/hr/employees");
+  assert.ok(tabs.every((t) => !t.locked));
   const org = tabs.find((t) => t.key === "org");
   assert.deepEqual(org?.extra, { key: "catalog", href: HR_HREF.catalog });
   const accounts = tabs.find((t) => t.key === "accounts");
@@ -98,17 +110,18 @@ test("5 tab đúng thứ tự; mục con / nút phụ đúng chỗ", () => {
   );
 });
 
-test("AC2: không có hr.salary → không có tab Lương; không hr.manage → không có nút Danh mục", () => {
+test("OGS-416 AC3: không có hr.salary → tab Lương vẫn hiện nhưng khoá (không tô sáng); không hr.manage → không có nút Danh mục", () => {
   const tabs = hrNavTabs({ ...FULL, canSalary: false, canManage: false });
-  assert.equal(
-    tabs.some((t) => t.key === "salary"),
-    false,
-  );
+  const salary = tabs.find((t) => t.key === "salary");
+  assert.equal(salary?.locked, true);
+  assert.deepEqual(salary?.paths, []);
+  assert.equal(activeHrTab(tabs, "/hr/salary"), null);
   assert.equal(tabs.find((t) => t.key === "org")?.extra, null);
+  // Có quyền → tab thường.
+  assert.equal(hrNavTabs(FULL).find((t) => t.key === "salary")?.locked, undefined);
 });
 
-test("tab Tài khoản & quyền: chỉ mục con có quyền; mở mục đầu tiên; không mục nào → ẩn tab", () => {
-  // HR cũ: chỉ roles.view → tab mở thẳng Phân quyền.
+test("OGS-416 G4: tab ngoài quyền khác vẫn ẩn (Tổng quan, Tài khoản & quyền, Working File); Công việc luôn có", () => {
   const hr = hrNavTabs({ canManage: true, canViewRoles: true, canViewUsers: false, canReassign: false, canSalary: true });
   const accounts = hr.find((t) => t.key === "accounts");
   assert.equal(accounts?.href, HR_HREF.roles);
@@ -119,13 +132,24 @@ test("tab Tài khoản & quyền: chỉ mục con có quyền; mở mục đầu
   const none = hrNavTabs({ canManage: false, canViewRoles: false, canViewUsers: false, canReassign: false, canSalary: false });
   assert.deepEqual(
     none.map((t) => t.key),
-    ["staff", "org", "attendance"],
+    ["work", "staff", "org", "salary", "attendance"],
   );
+  assert.equal(none.find((t) => t.key === "salary")?.locked, true);
 });
 
-test("AC3: link cũ /hr/catalog, /hr/roles, /hr/reassign tô sáng đúng tab cha", () => {
+test("OGS-416 G2: tab mặc định = Tổng quan nếu xem được Trang chủ People, không thì Nhân viên (bỏ qua ô Công việc)", () => {
+  assert.equal(defaultHrHref(FULL), "/hr/overview");
+  assert.equal(defaultHrHref({ ...FULL, canOverview: false }), "/hr/employees");
+  assert.equal(defaultHrHref({ ...FULL, canOverview: undefined }), "/hr/employees");
+});
+
+test("OGS-416 AC2: link cũ /hr/… tô sáng đúng tab", () => {
   const tabs = hrNavTabs(FULL);
+  assert.equal(activeHrTab(tabs, "/hr/overview"), "overview");
+  assert.equal(activeHrTab(tabs, "/hr/work"), "work");
   assert.equal(activeHrTab(tabs, "/hr/employees"), "staff");
+  assert.equal(activeHrTab(tabs, "/hr/employees/e1"), "staff");
+  assert.equal(activeHrTab(tabs, "/hr/employees/new"), "staff");
   assert.equal(activeHrTab(tabs, "/hr/org"), "org");
   assert.equal(activeHrTab(tabs, "/hr/catalog"), "org");
   assert.equal(activeHrTab(tabs, "/hr/roles"), "accounts");
@@ -133,10 +157,78 @@ test("AC3: link cũ /hr/catalog, /hr/roles, /hr/reassign tô sáng đúng tab ch
   assert.equal(activeHrTab(tabs, "/hr/accounts"), "accounts");
   assert.equal(activeHrTab(tabs, "/hr/salary?employee=e1"), "salary");
   assert.equal(activeHrTab(tabs, "/hr/attendance"), "attendance");
+  assert.equal(activeHrTab(tabs, "/hr/attendance?tab=settings"), "attendance");
+  assert.equal(activeHrTab(tabs, "/hr/files"), "files");
   assert.equal(activeHrTab(tabs, "/hr/organization"), null);
   const accounts = tabs.find((t) => t.key === "accounts");
   assert.equal(activeHrSub(accounts?.subs ?? [], "/hr/reassign"), "reassign");
   assert.equal(activeHrSub(accounts?.subs ?? [], "/hr/roles"), "roles");
+});
+
+test("OGS-416 AC4: tab 7 chỉ có Báo cáo · Duyệt OT · Cài đặt chấm công — không có Chấm công của tôi / OT của tôi", () => {
+  assert.deepEqual([...HR_ATTENDANCE_TABS], ["report", "ot-approve", "settings"]);
+  assert.ok(!(HR_ATTENDANCE_TABS as readonly string[]).includes("mine"));
+  assert.ok(!(HR_ATTENDANCE_TABS as readonly string[]).includes("my-ot"));
+  // Vai thấy mục nào theo đúng luật /attendance (attendanceTabAllowed).
+  const of = (role: V63Role | null) => hrAttendanceTabs((tab) => attendanceTabAllowed(tab, role));
+  assert.deepEqual(of("ceo"), ["report", "ot-approve", "settings"]);
+  assert.deepEqual(of("ppl"), ["report", "ot-approve", "settings"]);
+  assert.deepEqual(of(null), []);
+  // ?tab= trống / lạ / mine → mục đầu tiên; mục có thật ngoài quyền → forbidden; không mục nào → null (ô trống).
+  const all = of("ceo");
+  assert.equal(parseHrAttendanceTab(undefined, all), "report");
+  assert.equal(parseHrAttendanceTab("mine", all), "report");
+  assert.equal(parseHrAttendanceTab("settings", all), "settings");
+  assert.equal(parseHrAttendanceTab(["ot-approve"], all), "ot-approve");
+  assert.equal(parseHrAttendanceTab("settings", ["ot-approve"]), "forbidden");
+  assert.equal(parseHrAttendanceTab(undefined, []), null);
+  assert.equal(hrAttendanceHref("settings"), "/hr/attendance?tab=settings");
+  // Trang tab 7 vẽ thẳng 3 khối quản lý, không còn khối Chấm công của tôi.
+  const page = read("src/app/(dashboard)/hr/attendance/page.tsx");
+  assert.match(page, /if \(tab === "forbidden"\) forbidden\(\);/);
+  assert.doesNotMatch(page, /AttendancePanel\b|OtMinePanel/);
+});
+
+test("OGS-416 AC3: thử đủ vai — CEO, People, Tài chính & Nhân sự, Staff, người dùng cũ", () => {
+  // Trang con tự tính cờ lương bằng canSeeSalary (canAccessSalary); ở đây mô phỏng thanh tab của từng vai.
+  const navOf = (g: UserGrants): HrNavAccess | null =>
+    canEnterPeopleArea(g)
+      ? { canManage: canManageHr(g), canViewRoles: false, canViewUsers: false, canReassign: false, canSalary: canSeeSalary(g) }
+      : null;
+  // CEO: tab Lương mở được.
+  assert.equal(hrNavTabs(navOf(v63("ceo"))!).find((t) => t.key === "salary")?.locked, undefined);
+  // People: vào khu được, tab Lương khoá.
+  assert.equal(hrNavTabs(navOf(v63("ppl"))!).find((t) => t.key === "salary")?.locked, true);
+  // Tài chính & Nhân sự (không có hr.salary): vào khu được, tab Lương khoá. Staff: không vào được khu People (chặn như hiện nay).
+  assert.equal(hrNavTabs(navOf(v63("finppl"))!).find((t) => t.key === "salary")?.locked, true);
+  assert.equal(navOf(v63("staff")), null);
+  // Người dùng cũ: HR có hr.salary → mở; người dùng thường không vào được khu.
+  assert.equal(hrNavTabs(navOf(legacy("hr"))!).find((t) => t.key === "salary")?.locked, undefined);
+  assert.equal(navOf(grants(["companyHub.view"])), null);
+});
+
+test("OGS-416: trang /hr chuyển về tab mặc định, tab Lương khoá vẫn bị máy chủ chặn khi mở thẳng link", () => {
+  const hr = read("src/app/(dashboard)/hr/page.tsx");
+  assert.match(hr, /requireHrDirectoryPage\(\)/);
+  assert.match(hr, /redirect\(defaultHrHref\(await loadHrNavAccess\(session, viewer\)\)\)/);
+  // Tab Công việc chỉ là ô trống "Đang làm", không số liệu.
+  const work = read("src/app/(dashboard)/hr/work/page.tsx");
+  assert.match(work, /requireHrDirectoryPage\(\)/);
+  assert.match(work, /<ScreenEmpty title=\{t\("dangLam"\)\}/);
+  assert.doesNotMatch(work, /db\.|load(Employee|People)/);
+  // Thanh tab: tab khoá là nút (không phải link), có biểu tượng khoá + chữ "Chỉ CEO và người được CEO cấp quyền".
+  const ui = read("src/components/hr/hr-ui.tsx");
+  assert.match(ui, /if \(tab\.locked\) \{\s*return \(\s*<button/);
+  assert.match(ui, /<Lock className/);
+  const vi = JSON.parse(read("messages/vi.json")).components.hr.hrUi;
+  const en = JSON.parse(read("messages/en.json")).components.hr.hrUi;
+  assert.equal(vi.khoaLuong, "Chỉ CEO và người được CEO cấp quyền");
+  assert.equal(typeof en.khoaLuong, "string");
+  assert.deepEqual(
+    HR_TAB_ORDER.map((k) => vi.tab[k]),
+    ["Tổng quan", "Công việc", "Nhân viên", "Tổ chức", "Tài khoản & quyền", "Lương & phúc lợi", "Chấm công & OT", "Working File"],
+  );
+  assert.ok(HR_TAB_ORDER.every((k) => typeof en.tab[k] === "string"));
 });
 
 test("máy chủ: cổng khu Nhân sự / People, lương, tải hợp đồng đều qua luật V6.3 (AC1, AC2, AC5)", () => {

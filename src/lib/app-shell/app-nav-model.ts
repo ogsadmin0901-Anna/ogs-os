@@ -66,7 +66,8 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   // OGS-288: nhãn gốc (khi không có bản dịch) cũng tiếng Việt, khớp common.nav.label.commerce.
   { key: "commerce", num: "04", label: "Vận hành thương mại", href: "/commerce", group: "Thương mại", gate: "commerce" },
   { key: "finance", num: "05", label: "Báo cáo & Tài chính", href: "/finance", group: "Tài chính", gate: "finance" },
-  { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr/employees", group: "Nhân sự", gate: "hr" },
+  // OGS-416: cùng đích với mục People của menu V6.3 — khung People 8 tab (/hr tự chuyển về tab mặc định).
+  { key: "hr", num: "06", label: "Nhân sự & Phân quyền", href: "/hr", group: "Nhân sự", gate: "hr" },
   // OGS-183: tên hiện là "Hệ thống" (trước là Data Hub); đường dẫn giữ /data-hub.
   { key: "data-hub", num: "07", label: "Hệ thống", href: "/data-hub", group: "Dữ liệu", gate: "dataHub" },
   { key: "company-hub", num: "08", label: "Company Hub", href: "/company-hub", group: "Công ty", gate: "companyHub" },

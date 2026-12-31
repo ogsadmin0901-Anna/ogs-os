@@ -110,6 +110,9 @@ test("mục đang mở theo URL", () => {
   assert.equal(activeAppNavKey("/spaces", "", SPACES), null);
   assert.equal(activeAppNavKey("/spaces/new", "", SPACES), null);
   assert.equal(activeAppNavKey("/hr/employees/1", "", SPACES), "hr");
+  // OGS-416: mục 06 mở khung People (/hr → tab mặc định); mọi tab sáng mục 06.
+  assert.equal(APP_NAV_ITEMS.find((i) => i.key === "hr")?.href, "/hr");
+  for (const path of ["/hr", "/hr/overview", "/hr/work", "/hr/salary", "/hr/attendance"]) assert.equal(activeAppNavKey(path, "", SPACES), "hr", path);
   assert.equal(activeAppNavKey("/ceo/list", "", SPACES), "ceo");
   assert.equal(activeAppNavKey("/chat/abc", "", SPACES), "chat");
   assert.equal(activeAppNavKey("/data-hub", "", SPACES), "data-hub");

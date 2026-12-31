@@ -245,12 +245,15 @@
         "attendance": {
           "page": {
             "title": "Chấm công & OT",
-            "sapCo": "Sắp có",
-            "moTa": "Bảng chấm công và giờ làm thêm (OT) sẽ hiện ở đây khi phần Chấm công xong.",
-            "baoCaoTitle": "Báo cáo Chấm công & OT",
-            "baoCaoMoTa": "Xem giờ OT đã duyệt theo kỳ và bộ phận, xuất Excel và khoá kỳ ở trang Chấm công & OT.",
-            "moBaoCao": "Mở Báo cáo",
-            "caiDat": "Cài đặt chấm công"
+            "mucCon": "Mục quản lý Chấm công & OT",
+            "khongCoMuc": "Chưa có mục quản lý cho bạn",
+            "khongCoMucMoTa": "Báo cáo, Duyệt OT và Cài đặt chấm công mở theo vai trò. Chấm công của bạn nằm ở mục Chấm công & OT trên menu trái."
+          }
+        },
+        "work": {
+          "page": {
+            "dangLam": "Đang làm",
+            "moTa": "Tab Công việc của Nhân sự đang được làm. Việc của nhóm Nhân sự sẽ hiện ở đây khi xong."
           }
         }
       },
@@ -865,6 +868,7 @@
       "hangNgay": "Hằng ngày",
       "vanHanhKinhDoanh": "Vận hành kinh doanh",
       "nhanSuMuc": "Nhân sự",
+      "congViecNhanSu": "Công việc",
       "hubThongTinCongTy": "Thông tin công ty",
       "hubMauQuyTrinh": "Mẫu & quy trình",
       "hubDaoTaoThamKhao": "Đào tạo & tham khảo",
@@ -6383,11 +6387,14 @@
       "hrUi": {
         "dong": "Đóng",
         "people": "Nhân sự",
+        "khoaLuong": "Chỉ CEO và người được CEO cấp quyền",
         "tab": {
-          "staff": "Tất cả nhân viên",
-          "org": "Sơ đồ tổ chức",
+          "overview": "Tổng quan",
+          "work": "Công việc",
+          "staff": "Nhân viên",
+          "org": "Tổ chức",
           "accounts": "Tài khoản & quyền",
-          "salary": "Lịch sử hiệu lực lương",
+          "salary": "Lương & phúc lợi",
           "attendance": "Chấm công & OT",
           "files": "Working File"
         },
