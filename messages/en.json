@@ -5150,12 +5150,14 @@
         "chonFile": "Choose file",
         "chonFileKhac": "Choose another file",
         "dangDoc": "Reading file…",
-        "dem": "New {new} · Match {match} · Mismatch {diff} · Error {error}",
-        "moiCoLech": "{count} new rows have mismatched auto values",
+        "dem": "New {new} · Warning {warn} · Match {match} · Mismatch {diff} · Error {error}",
+        "moiCoLech": "{count} new / warning rows have mismatched auto values",
+        "daCoCanhBao": "{count} existing rows have warnings",
         "loc": "Label",
         "tatCa": "All labels",
         "label": {
           "NEW": "New",
+          "WARN": "Warning",
           "MATCH": "Match",
           "DIFF": "Mismatch",
           "ERROR": "Error"
@@ -5166,7 +5168,8 @@
           "chiTiet": "Details"
         },
         "seTao": "Will create a new invoice",
-        "seTaoSo": "Will create {count} new invoices. Match, Mismatch and Error rows are not saved.",
+        "seTaoSo": "Will create {count} new invoices{warn, plural, =0 {} other { (# with warnings)}}. Match, Mismatch and Error rows are not saved.",
+        "seTaoCanhBao": "Still created on Confirm",
         "khongCoDongMoi": "No new rows to create.",
         "lech": "{col}: file {file} · OS {os}",
         "trong": "(blank)",
@@ -5175,7 +5178,7 @@
         "xacNhan": "Confirm",
         "dangTao": "Creating…",
         "huy": "Cancel",
-        "ketQua": "Created {created} invoices · {diff} mismatched rows · {error} error rows",
+        "ketQua": "Created {created} invoices{warn, plural, =0 {} other { (# with warnings)}} · {diff} mismatched rows · {error} error rows",
         "err": {
           "needFile": "No file chosen",
           "tooBig": "File too large (max {max} MB)",
@@ -5192,7 +5195,6 @@
           "customerMissing": "Missing {col} (required for new invoices)",
           "customerNotFound": "{col} {value} not found",
           "customerAmbiguous": "{col} {value} matches several customers in Ogs OS",
-          "contractNotFound": "{col} {value} not found",
           "projectNotFound": "{col} {value} not found",
           "projectAmbiguous": "{col} {value} matches several projects in Ogs OS",
           "contractProjectMismatch": "{col} differs from the contract's project ({value})",
@@ -5209,6 +5211,12 @@
           "periodLocked": "Period {value} is locked, invoices can't be created in it",
           "textTooLong": "{col} too long (max {value} characters)",
           "badLink": "{col}: invalid link"
+        },
+        "warn": {
+          "customerBlankFinancial": "Financial income without {col}: invoice created with no customer",
+          "customerNotFoundFinancial": "{col} {value} not found: financial income, invoice created with no customer",
+          "contractNotLinked": "{col} {value} not found in Ogs OS: invoice created with no contract, original code kept for later",
+          "contractNotFound": "{col} {value} not found in Ogs OS: compared only, invoice not changed"
         }
       },
       "bankImport": {
@@ -5479,6 +5487,7 @@
           "retry": "Retry",
           "codes": "Linked codes",
           "con": "CON code",
+          "conNotLinked": "not in Ogs OS yet, no contract linked",
           "cus": "CUS code",
           "prj": "PRJ code",
           "customer": "Customer",

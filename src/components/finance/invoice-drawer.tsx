@@ -91,6 +91,11 @@ export function InvoiceDrawerBody({ data }: { data: InvoiceDrawerData<InvoiceRow
                 <Link href={`/finance/contracts/${inv.contractId}`} className="font-semibold text-os-ink hover:underline" title={inv.contractTitle ?? undefined}>
                   {inv.contractCode}
                 </Link>
+              ) : inv.sourceContractCode ? (
+                // OGS-412: Contract_ID gốc của file Nhập Excel — OS chưa có hợp đồng này, giữ để sau gắn lại.
+                <span>
+                  {inv.sourceContractCode} <span className="text-[11px] font-normal text-amber-700">({t("conNotLinked")})</span>
+                </span>
               ) : null,
             },
             { label: t("cus"), value: inv.customerCode },
