@@ -15442,7 +15442,7 @@
           "pitching": "Đang chào hàng",
           "negotiating": "Đang đàm phán HĐ",
           "active": "Đang hoạt động",
-          "paused": "Tạm hoãn",
+          "paused": "Tạm hoãn / Đã hủy",
           "ended": "Đã kết thúc"
         },
         "taiChinh": "Tài chính khách hàng",

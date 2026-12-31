@@ -380,8 +380,15 @@
   padding: 0;
 }
 
+/* OGS-425: nhãn dài ("Tạm hoãn / Đã hủy") không ngắt giữa chừng — thiếu chỗ thì cả ô xuống hàng (flex-wrap ở .stagepath). */
+.c360 .stagepath li {
+  flex: none;
+  max-width: 100%;
+}
+
 .c360 .stagepath button {
   display: block;
+  white-space: nowrap;
   min-height: 32px;
   padding: 6px 9px;
   border: 0;

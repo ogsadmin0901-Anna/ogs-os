@@ -324,3 +324,14 @@ test("CSS Client 360: mọi selector khoá trong khung .c360 (kể cả trong @m
   assert.match(css, /@media \(max-width: 900px\) \{\s*\.c360 \.two \{\s*grid-template-columns: 1fr;/);
   assert.match(css, /@media \(max-width: 600px\) \{[\s\S]*\.c360 \.c360facts \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
 });
+
+test("OGS-425: nút 4 dải trạng thái = 'Tạm hoãn / Đã hủy' (EN 'Pending / Cancel'), chữ trong nút không ngắt giữa chừng", () => {
+  const vi = JSON.parse(read("messages/vi.json"));
+  const en = JSON.parse(read("messages/en.json"));
+  assert.equal(vi.components.clients.c360.stage.paused, "Tạm hoãn / Đã hủy");
+  assert.equal(en.components.clients.c360.stage.paused, "Pending / Cancel");
+  const css = read("src/components/clients/client-360.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /\.c360 \.stagepath \{[^}]*flex-wrap: wrap;/);
+  assert.match(css, /\.c360 \.stagepath li \{[^}]*flex: none;/);
+  assert.match(css, /\.c360 \.stagepath button \{[^}]*white-space: nowrap;/);
+});
