@@ -5,12 +5,14 @@ import {
   actionItemTaskDecision,
   crossesMidnight,
   MEETING_SERIES_MAX,
+  MEETING_SERIES_MSG,
   reminderAt,
   reminderDue,
   reminderRecipients,
   reminderReset,
   reminderToDb,
   seriesDays,
+  seriesEditError,
   seriesError,
   seriesLastAllowedDay,
   seriesOccurrences,
@@ -184,4 +186,10 @@ test("quyền: chỉ Chủ trì sửa / ghi biên bản / Tạo Task; người t
   assert.equal(meetingAccess({ ...base, actorId: "org", status: "DONE" }).canEditNotes, true);
   assert.equal(meetingAccess({ ...base, actorId: "org", status: "CANCELLED" }).canEditNotes, false);
   assert.equal(meetingAccess({ ...base, actorId: "org", readOnly: true }).canEditNotes, false);
+});
+
+test("Review OGS-413: sửa \"Cả chuỗi\" không đổi Chủ trì (tránh tách chuỗi); \"Chỉ buổi này\" thì được", () => {
+  assert.equal(seriesEditError("series", "org", "org"), null);
+  assert.equal(seriesEditError("series", "org", "b"), MEETING_SERIES_MSG.seriesOrganizer);
+  assert.equal(seriesEditError("one", "org", "b"), null);
 });

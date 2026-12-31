@@ -161,6 +161,8 @@ export interface MeetingDetail {
     isOrganizer: boolean;
     /** OGS-413: thêm / xoá tài liệu, ghi biên bản, việc cần làm, Tạo Task — Chủ trì, cuộc họp chưa hủy. */
     canEditNotes: boolean;
+    /** OGS-413 mục 8: xem tài liệu / biên bản / việc cần làm — Chủ trì và người tham dự. false → ẩn 2 khối. */
+    canViewNotes: boolean;
     /** Trả lời của người xem (null = không phải người tham dự). */
     rsvp: MeetingRsvpValue | null;
     canEdit: boolean;

@@ -181,6 +181,8 @@ export interface MeetingAccess {
   canRsvp: boolean;
   /** OGS-413: tài liệu chuẩn bị, biên bản, việc cần làm, Tạo Task — Organizer, cuộc họp chưa hủy (ghi được cả sau khi Hoàn thành). */
   canEditNotes: boolean;
+  /** OGS-413 mục 8: xem tài liệu chuẩn bị, biên bản, việc cần làm — chỉ Chủ trì và người tham dự (không gồm thành viên space / Admin không dự họp). */
+  canViewNotes: boolean;
   /** OGS-372: Organizer là người ngoài (Google) → không ai sửa / hủy được. */
   readOnly: boolean;
 }
@@ -204,8 +206,18 @@ export function meetingAccess(f: MeetingFacts): MeetingAccess {
     canComplete: isOrganizer && scheduled && !readOnly,
     canRsvp: isAttendee && !isOrganizer && f.status !== "CANCELLED",
     canEditNotes: isOrganizer && f.status !== "CANCELLED" && !readOnly,
+    canViewNotes: isOrganizer || isAttendee,
     readOnly,
   };
+}
+
+/** OGS-413 mục 8: phần ghi chép trả cho người xem — không có quyền xem ghi chép → rỗng hết (không lộ nội dung). */
+export function visibleNotes<D, A>(
+  can: Pick<MeetingAccess, "canViewNotes">,
+  notes: { prepDocs: D[]; minutes: string | null; actionItems: A[] },
+): { prepDocs: D[]; minutes: string | null; actionItems: A[] } {
+  if (!can.canViewNotes) return { prepDocs: [], minutes: null, actionItems: [] };
+  return notes;
 }
 
 /** Đổi trạng thái được không: chỉ Đã lên lịch → Hoàn thành / Đã hủy. */

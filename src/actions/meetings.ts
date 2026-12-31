@@ -25,6 +25,7 @@ import {
   reminderReset,
   reminderToDb,
   SERIES_ERROR_MSG,
+  seriesEditError,
   seriesError,
   seriesOccurrences,
   sessionsInScope,
@@ -357,6 +358,9 @@ export async function updateMeeting(id: string, input: MeetingInput, scope: Meet
   // Cả chuỗi: giữ ngày của buổi đang mở, chỉ lấy giờ.
   const data = sc === "series" ? { ...parsed, ...timesOnDay(parsed, vnYmd(prev.startAt)) } : parsed;
   const r = await resolveInput(session, access, data, prev);
+  // Cả chuỗi không đổi Chủ trì (chỉ buổi đang mở đổi người → chuỗi bị tách, vì các buổi nhận ra nhau theo Chủ trì).
+  const organizerError = seriesEditError(sc, prev.userId, r.organizerId);
+  if (organizerError) throw new ActionError(organizerError);
   const reminderMinutes = data.reminderMinutes === undefined ? prev.reminderMinutes : reminderToDb(data.reminderMinutes);
   const ids = await scopeIds(prev, sc);
   const others = ids.filter((x) => x !== meetingId);

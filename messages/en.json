@@ -19301,6 +19301,7 @@
     "meetingNhacSai": "Invalid reminder time",
     "meetingPhamViSai": "Invalid scope",
     "meetingKhongThuocChuoi": "This meeting isn't part of a repeating series",
+    "meetingDoiChuTriCaChuoi": "The organizer can only be changed one session at a time — choose \"This session only\"",
     "meetingChiChuTriGhiChu": "Only the organizer can add documents, write minutes and create tasks",
     "meetingHuyKhongSuaGhiChu": "The meeting was cancelled — documents and minutes can't be changed",
     "meetingNhapTenTaiLieu": "Enter the document name",

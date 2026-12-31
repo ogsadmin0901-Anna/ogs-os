@@ -38,6 +38,7 @@ export const MEETING_SERIES_MSG = {
   reminderInvalid: "Mốc nhắc trước không hợp lệ",
   scopeInvalid: "Phạm vi không hợp lệ",
   notSeries: "Cuộc họp này không thuộc chuỗi lặp lại",
+  seriesOrganizer: 'Đổi người chủ trì chỉ làm được cho từng buổi — chọn "Chỉ buổi này"',
   onlyOrganizerNotes: "Chỉ người chủ trì được thêm tài liệu, ghi biên bản và tạo việc",
   notesCancelled: "Cuộc họp đã hủy — không sửa tài liệu, biên bản được",
   docTitle: "Nhập tên tài liệu",
@@ -151,6 +152,14 @@ export function sessionsInScope(scope: MeetingScope, current: SeriesSession, sib
     .sort((a, b) => a.startAt.getTime() - b.startAt.getTime() || (a.id < b.id ? -1 : 1));
   const all = [current, ...upcoming].sort((a, b) => a.startAt.getTime() - b.startAt.getTime() || (a.id < b.id ? -1 : 1));
   return all.map((s) => s.id);
+}
+
+/**
+ * Sửa "Cả chuỗi" mà đổi Chủ trì → chặn (null = được). Các buổi của chuỗi được nhận ra theo Chủ trì; nếu chỉ buổi đang mở đổi người thì
+ * chuỗi bị tách. Đổi Chủ trì: sửa từng buổi ("Chỉ buổi này").
+ */
+export function seriesEditError(scope: MeetingScope, prevOrganizerId: string, nextOrganizerId: string): string | null {
+  return scope === "series" && prevOrganizerId !== nextOrganizerId ? MEETING_SERIES_MSG.seriesOrganizer : null;
 }
 
 // ---------- Nhắc trước ----------

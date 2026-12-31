@@ -71,6 +71,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   meetingNhacSai: "Mốc nhắc trước không hợp lệ",
   meetingPhamViSai: "Phạm vi không hợp lệ",
   meetingKhongThuocChuoi: "Cuộc họp này không thuộc chuỗi lặp lại",
+  meetingDoiChuTriCaChuoi: 'Đổi người chủ trì chỉ làm được cho từng buổi — chọn "Chỉ buổi này"',
   meetingChiChuTriGhiChu: "Chỉ người chủ trì được thêm tài liệu, ghi biên bản và tạo việc",
   meetingHuyKhongSuaGhiChu: "Cuộc họp đã hủy — không sửa tài liệu, biên bản được",
   meetingNhapTenTaiLieu: "Nhập tên tài liệu",

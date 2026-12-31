@@ -361,7 +361,8 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
           </div>
         )}
 
-        <MeetingPrepDocsBlock meeting={m} onChange={(next) => setLoad({ status: "ready", meeting: next })} />
+        {/* Mục 8: tài liệu / biên bản chỉ Chủ trì và người tham dự xem — người khác không thấy cả 2 khối. */}
+        {m.me.canViewNotes && <MeetingPrepDocsBlock meeting={m} onChange={(next) => setLoad({ status: "ready", meeting: next })} />}
 
         <section aria-labelledby={`meeting-people-${m.id}`} className="space-y-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -428,7 +429,9 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
           </section>
         )}
 
-        <MeetingMinutesBlock key={`${m.id}:${m.minutes ?? ""}`} meeting={m} onChange={(next) => setLoad({ status: "ready", meeting: next })} />
+        {m.me.canViewNotes && (
+          <MeetingMinutesBlock key={`${m.id}:${m.minutes ?? ""}`} meeting={m} onChange={(next) => setLoad({ status: "ready", meeting: next })} />
+        )}
       </div>
     );
   }

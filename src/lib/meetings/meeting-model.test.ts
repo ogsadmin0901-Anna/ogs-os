@@ -15,6 +15,7 @@ import {
   nextAttendees,
   parseGuestEmails,
   rsvpCounts,
+  visibleNotes,
   vnLocalToInstant,
   type MeetingCalendarItem,
   type MeetingFacts,
@@ -86,6 +87,25 @@ test("mục 8: sửa / hủy / hoàn thành chỉ Organizer khi còn Đã lên l
   assert.equal(cancelled.canRsvp, false);
   assert.equal(meetingAccess(facts({ actorId: "a", status: "DONE" })).canRsvp, true);
   assert.equal(meetingAccess(facts({ actorId: "org", status: "CANCELLED" })).canEdit, false);
+});
+
+test("OGS-413 mục 8: tài liệu / biên bản / việc cần làm chỉ Chủ trì và người tham dự xem; thành viên space, Admin không dự họp → rỗng", () => {
+  const notes = { prepDocs: [{ id: "d1" }], minutes: "Biên bản", actionItems: [{ id: "i1" }] };
+  const empty = { prepDocs: [], minutes: null, actionItems: [] };
+  for (const id of ["org", "a"]) {
+    const can = meetingAccess(facts({ actorId: id }));
+    assert.equal(can.canViewNotes, true, id);
+    assert.deepEqual(visibleNotes(can, notes), notes, id);
+  }
+  // Thành viên space nhưng không dự họp: vẫn xem được cuộc họp, nhưng không thấy ghi chép.
+  const member = meetingAccess(facts({ actorId: "x", spaceMember: true }));
+  assert.equal(member.canView, true);
+  assert.equal(member.canViewNotes, false);
+  assert.deepEqual(visibleNotes(member, notes), empty);
+  const admin = meetingAccess(facts({ actorId: "x", isAdmin: true }));
+  assert.equal(admin.canView, true);
+  assert.equal(admin.canViewNotes, false);
+  assert.deepEqual(visibleNotes(admin, notes), empty);
 });
 
 test("mục 5: chỉ Đã lên lịch → Hoàn thành / Đã hủy; không mở lại cuộc họp đã hủy", () => {
