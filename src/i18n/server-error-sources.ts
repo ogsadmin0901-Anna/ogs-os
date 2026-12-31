@@ -6,6 +6,15 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-419 — Nghỉ việc + checklist nghỉ việc (lib/hr/offboarding-model.ts OFFBOARD_MSG).
+  choNghiViecChiThuViecDangLam: "Chỉ cho nghỉ việc nhân viên đang Thử việc hoặc Đang làm",
+  nhapNgayNghiViec: "Nhập ngày nghỉ việc",
+  ngayNghiViecKhongHopLe: "Ngày nghỉ việc không hợp lệ",
+  ngayNghiViecTruocNgayVao: "Ngày nghỉ việc không được trước ngày vào làm",
+  lyDoNghiViecToiDa: "Lý do nghỉ việc tối đa 500 ký tự",
+  mucChecklistNghiViecSai: "Mục việc cần làm khi nghỉ việc không hợp lệ",
+  nhanVienChuaNghiViecChecklist: "Nhân viên chưa nghỉ việc — chưa có danh sách việc khi nghỉ",
+  choNghiViecBangNut: "Cho nghỉ việc bằng nút Nghỉ việc trong danh sách nhân viên (cần nhập ngày nghỉ)",
   // OGS-429 — màn sửa mẫu quy trình (lib/process-templates/template-edit-model.ts TEMPLATE_EDIT_MSG).
   mauChiCeoAdminSua: "Chỉ CEO hoặc Quản trị viên sửa được mẫu quy trình",
   mauKhongSuaDuocTrenManHinh: "Mẫu này không sửa được trên màn hình",
