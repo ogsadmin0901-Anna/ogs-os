@@ -7,13 +7,14 @@ import type { AuthSession } from "@/lib/require-auth";
 import { vnToday, type Ymd } from "@/lib/calendar-time";
 import { getUserGrants } from "@/lib/rbac/can";
 import { hasPermission } from "@/lib/rbac/permission-model";
-import { parseV63Role, v63RoleKey } from "@/lib/rbac/v63-model";
+import { parseV63Roles, v63RoleKey } from "@/lib/rbac/v63-model";
 import { hrFinHiddenSpaceWhere } from "@/lib/hr-fin/hr-fin-access";
 import { workItemHref } from "@/lib/search/global-search-model";
 import { OPEN_STATUS } from "@/lib/work-item-status";
 import { ymd } from "@/lib/finance/finance-model";
 import { currentMonthRange, monthOfYmd } from "@/lib/finance/finance-filter-model";
-import { andWhere, dbDay, receivableInvoiceWhere, receivedLegWhere, unpaidExpenseWhere } from "@/lib/finance/finance-scope";
+import { andWhere, dbDay, receivableInvoiceWhere, receivedLegWhere } from "@/lib/finance/finance-scope";
+import { loadPayableFacts } from "@/lib/finance/expense-payments";
 import {
   FINANCE_HOME_LIST_LIMIT,
   bankBalanceByAccount,
@@ -61,9 +62,8 @@ export async function canOpenFinanceHomeFor(session: AuthSession): Promise<boole
     getUserGrants(session.user.id),
     db.userRoleAssignment.findMany({ where: { userId: session.user.id }, select: { role: { select: { key: true, isAdmin: true } } } }),
   ]);
-  const v63 = parseV63Role(grants.v63Role);
-  // Vai V6.3 lưu ở cột User.v63_role, đồng bộ sang role v63_* — tính cả 2 nơi để không sót CEO V6.3.
-  const roleKeys = [...roles.map((r) => r.role.key), ...(v63 ? [v63RoleKey(v63)] : [])];
+  // Vai V6.3 lưu ở cột User.v63_role / v63_roles (OGS-329 — nhiều vai), đồng bộ sang role v63_* — tính cả 2 nơi để không sót CEO V6.3.
+  const roleKeys = [...roles.map((r) => r.role.key), ...parseV63Roles(grants.v63Roles ?? []).map(v63RoleKey)];
   return canOpenFinanceHome({
     isAdmin: grants.isAdmin || isSystemAdmin(session) || roles.some((r) => r.role.isAdmin),
     isSystem: grants.isSystem || session.user.role === "SYSTEM",
@@ -138,8 +138,8 @@ export const loadReceivableInvoicesOnce = cache(loadReceivableInvoices);
 // ---------- Phải trả ----------
 
 export async function loadPayableTotal(asOf: Ymd): Promise<number> {
-  const rows = await db.finExpense.findMany({ where: unpaidExpenseWhere(asOf), select: { amountExVat: true, vatRate: true } });
-  return payableTotal(rows.map((e) => ({ amountExVat: num(e.amountExVat), vatRate: num(e.vatRate) })));
+  // OGS-403: khoản chi đã duyệt, Còn phải trả = gồm VAT − Σ đợt chi tới ngày xem (cùng nguồn với Dashboard / AP / CEO).
+  return payableTotal(await loadPayableFacts(asOf));
 }
 
 // ---------- Số dư ngân hàng ----------

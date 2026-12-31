@@ -10,6 +10,7 @@ import { requirePermission } from "@/lib/rbac/require";
 import { CEO_ONLY_PERMISSION, CEO_ROLE_KEYS, ceoOnlyPermissionBlock, ceoOnlyV63RoleBlock, V63_CEO_ROLE } from "@/lib/rbac/role-admin-model";
 import { ACCOUNT_MSG } from "@/lib/users/account-status-model";
 import * as core from "@/lib/rbac/v63-admin";
+import { normalizeV63RoleSelection, v63RolesOfUser } from "@/lib/rbac/v63-model";
 import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { isV63RoleEditor } from "@/lib/users/v63-role-editor";
 import { V63_ROLE_EDIT_DENIED } from "@/lib/users/v63-role-field-model";
@@ -18,7 +19,8 @@ import { V63_ROLE_EDIT_DENIED } from "@/lib/users/v63-role-field-model";
 // Admin qua bypass). Mỗi thay đổi ghi audit_log (src/lib/rbac/v63-admin.ts). Màn gán ở trang Users thuộc OGS-168.
 // OGS-168 (Anna 19/12): đặt / gỡ vai trò V6.3 CEO và cấp / thu quyền riêng xem lương, cấp lương — CHỈ CEO (Admin cũng bị từ chối);
 // không gỡ vai trò CEO của CEO đang hoạt động cuối cùng.
-// OGS-219: riêng đổi vai trò V6.3 (setUserV63Role) chỉ Admin hoặc CEO — không dựa vào roles.manage (ô ở hộp sửa người dùng /users).
+// OGS-219: riêng đổi vai trò V6.3 (setUserV63Roles / setUserV63Role) chỉ Admin hoặc CEO — không dựa vào roles.manage (ô ở hộp sửa người dùng /users).
+// OGS-329: 1 tài khoản giữ nhiều vai — lưu cả danh sách; phải chọn ít nhất 1 vai.
 
 /** "CEO" (người làm) = người giữ quyền cấp lương (quyền "chỉ gán" — Admin không tự có). */
 const isCeoActor = (userId: string) => can(userId, CEO_ONLY_PERMISSION);
@@ -29,16 +31,21 @@ function done() {
   revalidatePath("/roles");
 }
 
-/** Đổi vai trò V6.3 sang / khỏi CEO: chỉ CEO; không gỡ CEO của CEO đang hoạt động cuối cùng. */
-async function assertCeoV63Change(actorId: string, targetId: string, next: string | null): Promise<void> {
+/**
+ * Đổi vai trò V6.3 sang / khỏi CEO: chỉ CEO; không gỡ CEO của CEO đang hoạt động cuối cùng. OGS-329: so theo danh sách vai — thêm hay bớt
+ * vai CEO trong danh sách đều tính là đổi CEO.
+ */
+async function assertCeoV63Change(actorId: string, targetId: string, next: readonly string[]): Promise<void> {
   const target = await db.user.findUnique({
     where: { id: targetId },
-    select: { v63Role: true, accountStatus: true },
+    select: { v63Role: true, v63Roles: true, accountStatus: true },
   });
-  if (!target || target.v63Role === next) return;
-  const blocked = ceoOnlyV63RoleBlock(await isCeoActor(actorId), target.v63Role, next);
+  if (!target) return;
+  const current = v63RolesOfUser(target);
+  const blocked = ceoOnlyV63RoleBlock(await isCeoActor(actorId), current, next);
   if (blocked) throw new ActionError(blocked);
-  if (target.v63Role !== V63_CEO_ROLE || target.accountStatus === "LOCKED") return;
+  const losesCeo = current.includes(V63_CEO_ROLE) && !next.includes(V63_CEO_ROLE);
+  if (!losesCeo || target.accountStatus === "LOCKED") return;
   // OGS-226 (bỏ vai cũ): chỉ CEO V6.3 tính là CEO — giữ vai CEO cũ ("ceo") không còn được coi là "vẫn là CEO" khi gỡ CEO V6.3.
   const otherCeos = await db.user.count({
     where: { id: { not: targetId }, accountStatus: { not: "LOCKED" }, roleAssignments: { some: { role: { key: { in: [...CEO_ROLE_KEYS] } } } } },
@@ -57,16 +64,27 @@ async function assertV63RoleEditor(session: AuthSession): Promise<void> {
   if (!(await isV63RoleEditor(session.user.id, session.user.role))) throw new ActionError(V63_ROLE_EDIT_DENIED);
 }
 
-export async function setUserV63Role(userId: string, role: string | null) {
+/**
+ * OGS-329: lưu DANH SÁCH vai V6.3 của 1 tài khoản (ô Vai trò chọn nhiều — phần tử đầu = vai chính). Thứ tự kiểm: người làm là Admin / CEO
+ * → danh sách hợp lệ, ít nhất 1 vai → luật chỉ-CEO-gán-CEO + CEO cuối cùng → ghi (audit_log giá trị cũ / mới).
+ */
+export async function setUserV63Roles(userId: string, roles: unknown) {
   const session = await requireAuth();
   await assertV63RoleEditor(session);
   const targetId = assertId(userId, "Mã user");
-  await assertCeoV63Change(session.user.id, targetId, role);
-  const result = await core.setV63Role(db, { actorId: session.user.id, userId: targetId, role });
+  const picked = normalizeV63RoleSelection(roles);
+  if ("error" in picked) throw new ActionError(picked.error);
+  await assertCeoV63Change(session.user.id, targetId, picked.roles);
+  const result = await core.setV63Roles(db, { actorId: session.user.id, userId: targetId, roles: picked.roles });
   // OGS-355: gán vai có thể vừa thêm người vào space General → làm mới danh sách thành viên space (cache).
-  if (role) await invalidateCache("spaceMembers:");
+  await invalidateCache("spaceMembers:");
   done();
   return result;
+}
+
+/** 1 vai (API cũ PATCH /api/users/:id/v63-role) — đi đúng đường của setUserV63Roles (null / trống → "Chọn ít nhất 1 vai"). */
+export async function setUserV63Role(userId: string, role: string | null) {
+  return setUserV63Roles(userId, role === null ? [] : [role]);
 }
 
 export async function setUserTeam(userId: string, teamId: string | null) {

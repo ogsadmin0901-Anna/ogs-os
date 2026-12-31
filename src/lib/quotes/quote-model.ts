@@ -77,8 +77,9 @@ export interface QuoteActor {
 
 /**
  * Từ phạm vi xem đã gắn vào session (session.user.workScope): "all" = CEO / Quản trị. Tài khoản bot (enum SYSTEM — phạm vi "all") chỉ XEM:
- * luồng ra tiền, duyệt / gửi / xác nhận phải là người. Finance chỉ xem, KỂ CẢ khi kiêm Quản lý / Nhân viên — cùng luật isCustomerReadOnly
- * của OGS-174 (Finance chỉ đọc hồ sơ khách).
+ * luồng ra tiền, duyệt / gửi / xác nhận phải là người. Finance chỉ xem — cùng luật isCustomerReadOnly của OGS-174 (Finance chỉ đọc hồ sơ
+ * khách). OGS-329 (gộp quyền nhiều vai): Finance kiêm Quản lý / Nhân viên = hợp quyền — xem mọi báo giá (Finance) + làm như Quản lý /
+ * Nhân viên với khách team mình.
  */
 export function quoteActorOf(userId: string, scope: WorkViewScope, isBot = false): QuoteActor {
   if (isBot) return { userId, ceo: false, finance: true, manager: false, staff: false, clientTeamIds: [] };
@@ -87,7 +88,7 @@ export function quoteActorOf(userId: string, scope: WorkViewScope, isBot = false
   return {
     userId,
     ceo: false,
-    finance: false,
+    finance: scope.groups.includes("finance"),
     manager: scope.groups.includes("manager"),
     staff: scope.groups.includes("staff"),
     clientTeamIds: scope.clientTeamIds,

@@ -167,9 +167,13 @@ export interface ApFact {
   partner: string | null;
   project: string | null;
   date: string;
+  /** OGS-403: Hạn thanh toán "YYYY-MM-DD" | null. */
+  due: string | null;
   gross: number;
-  /** Đã nối giao dịch NH chiều Ra (khoản chi trả 1 lần). */
-  paid: boolean;
+  /** OGS-403: Đã thanh toán = Σ đợt chi chưa xoá (trả nhiều đợt). */
+  paid: number;
+  /** Số ngày quá hạn (0 = chưa quá hạn / không có hạn). */
+  daysOverdue: number;
 }
 
 /** AR: hóa đơn còn phải thu > 0. Cột: mã, đối tác, dự án, ngày, hạn, tổng, đã thu, còn lại, số ngày quá hạn. */
@@ -180,11 +184,13 @@ export function arRows(facts: readonly ArFact[]): ExportValue[][] {
 }
 
 /**
- * AP: khoản chi chưa trả. Khoản chi chưa có cột hạn trả (chờ OGS-202) → Hạn + Số ngày quá hạn để trống; đã trả = 0, còn lại = tổng
- * gồm VAT (khoản chi trả 1 lần).
+ * AP (OGS-403): khoản chi đã duyệt còn phải trả > 0 (nơi gọi lọc khoản đã duyệt). Cột: mã, đối tác, dự án, ngày, hạn, tổng gồm VAT, đã trả
+ * (Σ đợt chi), còn lại, số ngày quá hạn.
  */
 export function apRows(facts: readonly ApFact[]): ExportValue[][] {
-  return facts.filter((f) => !f.paid).map((f) => [f.code, f.partner, f.project, f.date, null, f.gross, 0, f.gross, null]);
+  return facts
+    .filter((f) => f.gross - f.paid > 0)
+    .map((f) => [f.code, f.partner, f.project, f.date, f.due, f.gross, f.paid, f.gross - f.paid, f.daysOverdue > 0 ? f.daysOverdue : 0]);
 }
 
 /** Tổng công nợ (sheet Công nợ tổng của báo cáo CEO): [tổng còn lại, số chứng từ, phần quá hạn]. */

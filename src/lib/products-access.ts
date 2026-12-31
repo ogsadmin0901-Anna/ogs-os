@@ -19,7 +19,7 @@ const isProductsCeoUser = cache(async (userId: string): Promise<boolean> => {
     hasPermission: true,
     isSystem: grants.isSystem,
     hasAgentToken: account._count.agentTokens > 0,
-    v63Role: grants.v63Role,
+    v63Role: grants.v63Roles,
     roleKeys: account.roleAssignments.map((a) => a.role.key),
   });
 });

@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getUserGrants } from "@/lib/rbac/can";
 import { hasPermission } from "@/lib/rbac/permission-model";
-import { parseV63Role, v63RolesWith } from "@/lib/rbac/v63-model";
+import { parseV63Roles, v63UserRoleWhere } from "@/lib/rbac/v63-model";
 import { departmentPathOf } from "@/lib/hr/org-model";
 import { countLateCheckIns, currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
 import { humanUserWhere } from "@/lib/system-users";
@@ -66,7 +66,7 @@ export interface OtActor extends OtActorFacts {
 
 export async function otActorOf(userId: string): Promise<OtActor> {
   const grants = await getUserGrants(userId);
-  return { userId, role: parseV63Role(grants.v63Role), has: (p) => hasPermission(grants, p) };
+  return { userId, role: parseV63Roles(grants.v63Roles ?? []), has: (p) => hasPermission(grants, p) };
 }
 
 const forbidden = () => new OtError(403, "forbidden", "forbidden");
@@ -128,9 +128,9 @@ async function assertHasManager(userId: string): Promise<void> {
       where: {
         id: { not: userId },
         // OGS-272: gồm mã cũ salesops (đã bỏ, tính như Manager) khi chưa chạy SQL đổi vai.
-        v63Role: { in: v63RolesWith("mgr") },
+        // OGS-329: tính cả người giữ vai Quản lý trong danh sách nhiều vai (v63_roles).
+        AND: [v63UserRoleWhere("mgr"), { OR: [{ teamId: team.id }, ...(team.managerId ? [{ id: team.managerId }] : [])] }],
         locked: false,
-        OR: [{ teamId: team.id }, ...(team.managerId ? [{ id: team.managerId }] : [])],
       },
     });
     if (count > 0) return;

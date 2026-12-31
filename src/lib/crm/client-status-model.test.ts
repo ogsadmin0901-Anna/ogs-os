@@ -126,7 +126,10 @@ test("quyền tạo khách / nhãn: CEO + Commercial Manager; Staff, Finance, Pe
   assert.equal(canCreateClient(limited(["manager", "staff"]), false), true, "Manager kiêm vai khác");
   assert.equal(canCreateClient(limited(["staff"]), false), false, "Staff");
   assert.equal(canCreateClient(limited(["finance"]), false), false, "Finance");
-  assert.equal(canCreateClient(limited(["finance", "manager"]), false), false, "Finance kiêm Manager — chỉ đọc");
+  // OGS-329: gộp quyền nhiều vai — kiêm Quản lý kinh doanh thì được (chỉ Finance / Tài chính & Nhân sự vẫn không).
+  assert.equal(canCreateClient(limited(["finance", "manager"]), false), true, "Finance kiêm Manager — gộp quyền");
+  assert.equal(canCreateClient(limited(["finance", "people", "manager"]), false), true, "Tài chính & Nhân sự kiêm Manager");
+  assert.equal(canCreateClient(limited(["finance", "people"]), false), false, "Tài chính & Nhân sự");
   assert.equal(canCreateClient(limited(["people"]), false), false, "People");
   assert.equal(canCreateClient({ kind: "all" }, true), false, "bot chỉ xem");
 });

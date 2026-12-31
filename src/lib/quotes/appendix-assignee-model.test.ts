@@ -12,6 +12,7 @@ test("người làm Soạn phụ lục (OGS-218): vai Finance V6.3 (cột hoặc
       {
         OR: [
           { v63Role: { in: ["fin", "finppl"] } },
+          { v63Roles: { hasSome: ["fin", "finppl"] } },
           { roleAssignments: { some: { role: { key: { in: ["v63_fin", "v63_finppl"] } } } } },
         ],
       },

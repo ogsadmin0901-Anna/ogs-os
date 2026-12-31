@@ -39,14 +39,16 @@ const status = (err: BriefError | null) => err?.httpStatus ?? null;
 
 // ---------- Quyền ----------
 
-test("quyền: CEO / Admin (scope all) và Manager đúng team được; Manager khác team, Staff, Finance, bot không", () => {
+test("quyền: CEO / Admin (scope all) và Manager đúng team được (OGS-329: kể cả kiêm Finance); Manager khác team, Staff, Finance, bot không", () => {
   assert.equal(can(ALL), true, "CEO / Admin");
   assert.equal(can(limited(["manager"], ["team-a"])), true, "Manager của nhóm khách");
   assert.equal(can(limited(["manager"], ["team-b"], "owner-x"), false, "owner-x"), true, "Manager phụ trách khách (owner) dù khác nhóm");
   assert.equal(can(limited(["manager"], ["team-b"])), false, "Manager khác team");
   assert.equal(can(limited(["staff"], ["team-a"])), false, "Commercial Staff cùng nhóm vẫn không");
   assert.equal(can(limited(["finance"])), false, "Finance");
-  assert.equal(can(limited(["finance", "manager"], ["team-a"])), false, "Finance kiêm Manager: chỉ đọc theo luật Báo giá");
+  // OGS-329: gộp quyền nhiều vai — Finance kiêm Manager được như Manager (đúng team); chỉ Finance vẫn không.
+  assert.equal(can(limited(["finance", "manager"], ["team-a"])), true, "Finance kiêm Manager: gộp quyền như Manager");
+  assert.equal(can(limited(["finance", "manager"], ["team-b"])), false, "Finance kiêm Manager khác team");
   assert.equal(can(limited(["people"])), false, "People");
   assert.equal(can(ALL, true), false, "bot SYSTEM (scope all) không được");
   assert.equal(can(undefined), false, "không có phạm vi");

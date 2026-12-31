@@ -213,6 +213,12 @@ test("buildPnlReport: DT / trực tiếp / Lãi gộp / Biên / nhân sự / bá
   assert.deepEqual(rowOf(r, "EBITDA").plan, num(30 * M));
   assert.deepEqual(rowOf(r, "PBT").plan, num(30 * M));
   assert.deepEqual(rowOf(r, "NPAT").plan, { t: "missing" });
+  // KH PBT đã trừ D&A, TT chưa trừ (D&A N/A) → Chênh lệch + % đạt PBT / NPAT N/A (không so 2 số khác cách tính); % DT vẫn có.
+  assert.deepEqual(rowOf(r, "PBT").diff, { t: "na" });
+  assert.deepEqual(rowOf(r, "PBT").pct, { t: "na" });
+  assert.deepEqual(rowOf(r, "NPAT").diff, { t: "na" });
+  assert.deepEqual(rowOf(r, "NPAT").pct, { t: "na" });
+  assert.deepEqual(rowOf(r, "PBT").planPct, num(30));
   // Doanh thu: chênh lệch + % đạt.
   assert.deepEqual(rowOf(r, "REVENUE").diff, num(30 * M));
   assert.deepEqual(rowOf(r, "REVENUE").pct, num(130));

@@ -220,6 +220,7 @@ export function RevenueContractsTab({ rows, options, canManage }: { rows: Contra
 }
 
 // ---------- Phụ lục ----------
+// OGS-368: không còn nút Tạo phụ lục riêng — phụ lục mới sinh cùng Project (form Tạo dự án), theo dõi trong Project.
 
 type AnnexListItem =
   | { kind: "annex"; id: string; code: string; clientName: string; brandName: string; status: AnnexStatusValue; contractId: null; contractCode: null; href: string }

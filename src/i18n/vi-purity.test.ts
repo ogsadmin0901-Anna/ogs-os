@@ -90,6 +90,8 @@ const ALLOWED_KEYS: ReadonlySet<string> = new Set([
   "components.finance.revenueV4.col.status",
   "components.finance.revenueV4.contracts.client",
   "components.finance.revenueV4.drawer.accountCode",
+  // OGS-404: tên cột bảng Giao dịch đúng nguyên văn spec FIN Studio V4 Tab 5 — "Status đối soát".
+  "components.finance.bankV4.col.status",
 ]);
 
 /**
@@ -111,6 +113,12 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // Cột "Category" của file FO "03. OGS_FIN_Operations_Master" (Nhập Thu / Nhập Chi / Xuất Excel — OGS-203).
   { prefix: "components.finance.financeForms.", words: ["category"] },
   { prefix: "components.finance.financeTabs.", words: ["category"] },
+  // OGS-403: Tab 4 Chi phí & Thanh toán V4 — tên cột đúng nguyên văn spec Anna chốt 30/12 ("Project/Cost Center", "Category", "Status",
+  // "Cost Center"), cột "Account code" của file FO và tên sheet "04 Expense & Payment".
+  {
+    prefix: "components.finance.expenseV4.",
+    words: ["project", "cost", "center", "category", "status", "account", "code", "sheet", "expense", "payment"],
+  },
   { prefix: "components.finance.export.", words: ["category"] },
   { prefix: "serverErrors.finExp", words: ["category"] },
   // Cột bảng MAT (đối soát ngân hàng) của file FO: Doc Type, Amount matched, Line Status (OGS-202).
@@ -118,6 +126,8 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   { prefix: "components.finance.frame.lineStatus", words: ["line", "status"] },
   // OGS-395: nút "Nhập từ Sheet" / "Xuất Excel (FO)" — chữ "Sheet" đúng nguyên văn spec, cột "(auto)" của file FO.
   { prefix: "components.finance.bankSheet.", words: ["sheet", "auto"] },
+  // OGS-404: tab Ngân hàng & Đối soát — "sheet 05 / 06", nút "Nhập từ Sheet", cột "Key (auto)" giữ nguyên như file FO.
+  { prefix: "components.finance.bankV4.", words: ["sheet", "key"] },
   { prefix: "common.permissionCatalog.global.finance_bank_sheet", words: ["sheet"] },
   // Tên 2 file nguồn của trang Hệ thống (OGS-206): "Financial Model", "Commercial".
   { prefix: "components.dataHub.import.source.", words: ["financial", "model", "commercial"] },

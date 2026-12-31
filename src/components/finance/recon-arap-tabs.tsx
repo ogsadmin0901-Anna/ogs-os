@@ -6,12 +6,10 @@ import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ScreenEmpty } from "@/components/screen-state";
-import { FormGrid, KpiCard, KpiGrid, OS_ACTION_CLASS, OS_INPUT_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
+import { FormGrid, OS_ACTION_CLASS, OS_INPUT_CLASS, OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { BTN_DANGER, BTN_GHOST, FinModal, ModalFooter, MoneyField, ReadonlyField, SelectField, TextAreaField, TextField, useFinanceAction, useFinFmt } from "@/components/finance/finance-ui";
 import { createFinBankMatch, deleteFinBankMatch, saveFinBankMonthStatement, updateFinBankMatch } from "@/actions/finance-bank";
-import type { AgingRow, AgingView, DueTone } from "@/lib/finance/finance-formulas";
-import { ARAP_ANCHOR } from "@/lib/finance/finance-catalog";
-import type { ArApView, ReconciliationView, ReconOptions } from "@/lib/finance/finance-queries";
+import type { ReconciliationView, ReconOptions } from "@/lib/finance/finance-queries";
 import {
   DOC_TYPES,
   formatSheet06,
@@ -34,17 +32,12 @@ import {
 } from "@/lib/finance/bank-sheet06-model";
 import { cn } from "@/lib/utils";
 
-// 2 tab của /finance V6.3 (OGS-202, màn W09) — máy chủ đã kiểm quyền riêng finance.recon.view.
+// Tab Đối soát của /finance V6.3 (OGS-202, màn W09) — máy chủ đã kiểm quyền riêng finance.recon.view. OGS-404: ReconciliationTab (Bảng A +
+// Bảng B đầy đủ) nằm cuối sub-tab Đối soát của tab Ngân hàng & Đối soát (bank-v4-tabs.tsx). OGS-405: AR & AP Tracker chuyển sang Tab 6
+// "Phải thu & Phải trả" (arap-v4-tabs.tsx).
 //  - Đối soát ngân hàng (OGS-250): ĐÚNG sheet "06 Bank Reconciliation" — bảng A 13 cột (dòng khớp MAT-NNNN; nút Thêm dòng khớp, Sửa, Xóa
 //    cho finance.manage) + bảng B 10 cột "Đối chiếu số dư theo sao kê tháng" (4 ô "(sao kê)" sửa ngay trên dòng). Không bộ lọc; tên cột +
 //    cách tính dùng chung với file Xuất Excel (bank-sheet06-model.ts). Tiền đủ chữ số, có ₫, căn phải; trống → "Chưa có dữ liệu".
-//  - AR & AP Tracker: 2 phần Phải thu / Phải trả, mỗi phần 4 khoảng (tổng tiền + số khoản) + danh sách khoản. Màu: đỏ = quá hạn hoặc đến hạn
-//    hôm nay, cam = còn 1–7 ngày (finance-formulas.ts dueToneOf).
-
-function Money({ value, className }: { value: number; className?: string }) {
-  const f = useFinFmt();
-  return <span className={cn("tabular-nums", className)}>{f.vnd(value)}</span>;
-}
 
 const EMPTY = "—";
 
@@ -155,18 +148,31 @@ function MatchActions({ row, onEdit }: { row: MatchRow; onEdit: () => void }) {
   );
 }
 
-/** Form thêm / sửa dòng khớp: Bank_Txn_ID, Doc Type, Doc_ID (INV / EXP chọn từ danh sách; CAP / TD / OTH gõ tự do), Amount matched, Ghi chú. */
-function MatchFormDialog({ initial, options, onClose }: { initial: MatchRow | null; options: ReconOptions; onClose: () => void }) {
+/**
+ * Form thêm / sửa dòng khớp: Bank_Txn_ID, Doc Type, Doc_ID (INV / EXP chọn từ danh sách; CAP / TD / OTH gõ tự do), Amount matched, Ghi chú.
+ * OGS-404: drawer "Kiểm tra" mở form thêm với giao dịch + số còn chưa phân bổ điền sẵn (`defaults`) — phân bổ một–nhiều / nhiều–một.
+ */
+export function MatchFormDialog({
+  initial,
+  options,
+  onClose,
+  defaults,
+}: {
+  initial: MatchRow | null;
+  options: ReconOptions;
+  onClose: () => void;
+  defaults?: { bankId: string; amount: number | null; docType?: DocType };
+}) {
   const t = useTranslations("components.finance.recon");
   const tForm = useTranslations("components.finance.financeForms");
   const L = MATCH_FORM_LABEL;
   const f = useFinFmt();
   const { run, busy } = useFinanceAction();
   const [v, setV] = useState({
-    bankTransactionId: initial?.bankId ?? "",
-    docType: (initial?.docType ?? "INV") as DocType,
+    bankTransactionId: initial?.bankId ?? defaults?.bankId ?? "",
+    docType: (initial?.docType ?? defaults?.docType ?? "INV") as DocType,
     docCode: initial?.docCode ?? "",
-    amount: initial?.amount ?? (null as number | null),
+    amount: initial?.amount ?? defaults?.amount ?? (null as number | null),
     note: initial?.note ?? "",
   });
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((p) => ({ ...p, [k]: val }));
@@ -329,122 +335,5 @@ function MonthTable({ months, canManage }: { months: MonthRow[]; canManage: bool
     <SectionCard title={SHEET06B_TITLE} subtitle={t("bangBGoiY")}>
       {months.length === 0 ? <ScreenEmpty title={tTabs("chuaCoDuLieu")} /> : <OsTable columns={columns} rows={months} rowKey={(m) => m.month} mobileOpenLabel={t("mo")} />}
     </SectionCard>
-  );
-}
-
-// ---------- AR & AP Tracker ----------
-
-const TONE_TEXT: Record<Exclude<DueTone, null>, string> = { red: "text-os-danger", orange: "text-orange-700" };
-
-/** Nhãn cảnh báo của 1 khoản: đỏ (quá hạn N ngày / đến hạn hôm nay), cam (còn N ngày), không tô → "—". */
-function AlertChip({ row }: { row: AgingRow }) {
-  const t = useTranslations("components.finance.arap");
-  if (row.tone === "red") {
-    return <StatusChip label={row.daysOverdue > 0 ? t("canhBao.quaHan", { days: row.daysOverdue }) : t("canhBao.homNay")} tone="red" />;
-  }
-  if (row.tone === "orange") {
-    const label = t("canhBao.conNgay", { days: row.daysLeft ?? 0 });
-    return (
-      <span title={label} className="inline-flex max-w-full items-center truncate rounded-md border border-orange-200 bg-os-surface px-2 py-0.5 text-[11px] font-medium text-orange-700">
-        {label}
-      </span>
-    );
-  }
-  return <span className="text-os-muted">—</span>;
-}
-
-function AgingSection({
-  id,
-  title,
-  hint,
-  labelHeader,
-  view,
-  hrefOf,
-}: {
-  /** OGS-401: neo #fin-ar / #fin-ap — nút Xem AR / Xem AP ở Tổng quan cuộn tới đúng phần. */
-  id: string;
-  title: string;
-  hint: string;
-  labelHeader: string;
-  view: AgingView;
-  hrefOf: (row: AgingRow) => string | null;
-}) {
-  const t = useTranslations("components.finance.arap");
-  const f = useFinFmt();
-  const columns: OsColumn<AgingRow>[] = [
-    {
-      key: "code",
-      header: t("cot.ma"),
-      mobile: "title",
-      cell: (r) => {
-        const href = hrefOf(r);
-        return href ? (
-          <Link href={href} className="font-semibold text-os-ink hover:underline">
-            {r.code}
-          </Link>
-        ) : (
-          <span className="font-semibold text-os-ink">{r.code}</span>
-        );
-      },
-      mobileCell: (r) => r.code,
-    },
-    { key: "label", header: labelHeader, cell: (r) => <span className="line-clamp-2">{r.label ?? "—"}</span> },
-    {
-      key: "due",
-      header: t("cot.han"),
-      cell: (r) => <span className={cn(r.tone && cn("font-semibold", TONE_TEXT[r.tone]))}>{r.dueDate ? f.ymd(r.dueDate) : t("khongHan")}</span>,
-      sortValue: (r) => r.dueDate ?? "9999-99-99",
-    },
-    { key: "bucket", header: t("cot.khoang"), cell: (r) => t(`bucket.${r.bucket}`) },
-    { key: "overdue", header: t("cot.soNgayQuaHan"), className: "text-right", cell: (r) => <span className="tabular-nums">{r.daysOverdue}</span>, sortValue: (r) => r.daysOverdue },
-    {
-      key: "outstanding",
-      header: t("cot.conNo"),
-      className: "text-right",
-      cell: (r) => <Money value={r.outstanding} className={cn(r.tone && cn("font-semibold", TONE_TEXT[r.tone]))} />,
-      sortValue: (r) => r.outstanding,
-    },
-    { key: "alert", header: t("cot.canhBao"), mobile: "status", cell: (r) => <AlertChip row={r} /> },
-  ];
-  return (
-    <SectionCard id={id} className="scroll-mt-4" title={title} subtitle={hint} action={<span className="text-[13px] font-semibold text-os-ink">{t("tong", { value: f.vnd(view.total) })}</span>}>
-      <KpiGrid cols={4} className="mb-3">
-        {view.buckets.map((b) => (
-          <KpiCard
-            key={b.key}
-            label={t(`bucket.${b.key}`)}
-            value={<Money value={b.total} />}
-            hint={t("soKhoan", { count: b.count })}
-            danger={b.key !== "NOT_DUE" && b.total > 0}
-          />
-        ))}
-      </KpiGrid>
-      <OsTable
-        columns={columns}
-        rows={view.rows}
-        rowKey={(r) => r.id}
-        mobileOpenLabel={t("mo")}
-        empty={<p className="py-6 text-center text-[13px] text-slate-600">{t("khongCoKhoan")}</p>}
-      />
-    </SectionCard>
-  );
-}
-
-export function ArApTab({ view, canManage }: { view: ArApView; canManage: boolean }) {
-  const t = useTranslations("components.finance.arap");
-  const f = useFinFmt();
-  return (
-    <div className="min-w-0 space-y-[var(--os-block-gap)]">
-      <p className="text-[12px] text-os-muted">{t("tinhToiNgay", { date: f.ymd(view.asOf) })}</p>
-      <AgingSection id={ARAP_ANCHOR.ar} title={t("ar")} hint={t("arGoiY")} labelHeader={t("cot.hopDong")} view={view.ar} hrefOf={(r) => `/finance/invoices/${r.id}`} />
-      <AgingSection
-        id={ARAP_ANCHOR.ap}
-        title={t("ap")}
-        hint={t("apGoiY")}
-        labelHeader={t("cot.nhaCungCapNoiDung")}
-        view={view.ap}
-        hrefOf={(r) => (canManage ? `/finance?tab=expense&sub=expenses&edit=${r.id}` : null)}
-      />
-    </div>
   );
 }

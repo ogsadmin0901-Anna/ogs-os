@@ -41,9 +41,12 @@ test("AC2 Phải thu / Phải trả / Số dư của Trang chủ Finance đọc 
   const home = read("src/lib/finance/finance-home.ts");
   assert.match(home, /receivableInvoiceWhere\(/);
   assert.match(home, /receivedLegWhere\(/);
-  assert.match(home, /unpaidExpenseWhere\(/);
-  // OGS-401: Tổng quan /finance V4 lấy Phải thu / Phải trả từ AR & AP Tracker (cùng hàm tab Công nợ), dồn tới cuối kỳ.
+  // OGS-403: Phải trả cùng 1 hàm (khoản chi đã duyệt + Σ đợt chi tới ngày tính).
+  assert.match(home, /loadPayableFacts\(/);
+  // OGS-401: Tổng quan /finance V4 lấy Phải thu / Phải trả từ AR & AP Tracker (cùng hàm tab Công nợ — Phải trả theo luật OGS-403), dồn tới
+  // cuối kỳ.
   assert.match(read("src/lib/finance/finance-v63-queries.ts"), /buildArApAging\(f, dashboardAsOf\(range, today\)\)/);
+  assert.match(read("src/lib/finance/finance-queries.ts"), /payableExpenseWhere\(past\)/);
   // Ngày tính = ngày Đến mặc định của Dashboard (cuối tháng hiện tại).
   assert.match(home, /return currentMonthRange\(now\)\.to;/);
 });

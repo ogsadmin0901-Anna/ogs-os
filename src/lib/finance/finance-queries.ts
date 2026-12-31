@@ -10,8 +10,11 @@ import {
   contractFacts,
   invoiceFacts,
   legCountsAsReceived,
+  summarizeAging,
   withVat,
   type AgingView,
+  type ArApDetail,
+  type ArKind,
   type InvoiceFacts,
   type LineStatus,
 } from "@/lib/finance/finance-formulas";
@@ -26,11 +29,15 @@ import {
   type MatchSource,
   type MonthRow,
 } from "@/lib/finance/bank-sheet06-model";
-import { andWhere, expenseScope, invoiceScope, revenueDateWhere, unpaidExpenseWhere, type ScopeFilter } from "@/lib/finance/finance-scope";
+import { bankPeriodSummary, suggestionRange, suggestMatches, type BankPeriodSummary, type MatchCandidate, type MatchSuggestion } from "@/lib/finance/bank-tab-model";
+import { andWhere, expenseScope, invoiceScope, payableExpenseWhere, revenueDateWhere, type ScopeFilter } from "@/lib/finance/finance-scope";
 import { revenueDateOf } from "@/lib/finance/revenue-recognition";
 import { bankMatchedOf, collectedDateOf } from "@/lib/finance/invoice-sheet03-model";
+import { canApproveFinExpense } from "@/lib/finance/finance-access";
+import { lastPaidDateOf } from "@/lib/finance/expense-payments";
+import { expenseStatusCode, outstandingOf, type ExpenseDrawerData } from "@/lib/finance/expense-tab-model";
 import { allocationLines, buildDrawerHistory, type DrawerAllocation, type InvoiceDrawerData } from "@/lib/finance/revenue-tab-model";
-import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, type RevenueType } from "@/lib/finance/finance-catalog";
+import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, legReachesOgs, type RevenueType } from "@/lib/finance/finance-catalog";
 import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
 import { recentMonths } from "@/lib/finance/period-lock";
 import {
@@ -179,6 +186,7 @@ function toInvoiceRow(inv: InvoiceSource, today: Date): InvoiceRow {
     contractId: inv.contractId,
     contractCode: inv.contract?.code ?? null,
     contractTitle: inv.contract?.title ?? null,
+    sourceContractCode: inv.contractId ? null : inv.sourceContractCode,
     customerId: inv.customerId,
     customerName: inv.customer ? `${inv.customer.code ? `${inv.customer.code} · ` : ""}${inv.customer.name}` : null,
     customerCode: inv.customer?.code ?? null,
@@ -260,17 +268,24 @@ function toLegRow(l: LegSource): LegRow {
 // ---------- Khoản chi ----------
 
 const expenseInclude = {
-  vendor: { select: { name: true } },
-  costCenter: { select: { code: true } },
+  vendor: { select: { name: true, code: true } },
+  costCenter: { select: { code: true, name: true } },
   contract: { select: { code: true, project: { select: { projectCode: true, name: true } } } },
   bankTransaction: { select: { code: true } },
   category: { select: { name: true } },
   subCategory: { select: { name: true, accountCode: true, inPnl: true } },
+  // OGS-403: người tạo / duyệt + đợt chi chưa xoá (Đã thanh toán, Bank match).
+  createdBy: { select: { name: true } },
+  approvedBy: { select: { name: true } },
+  payments: { where: { deletedAt: null }, select: { amount: true, paidDate: true, bankTxn: { select: { code: true } } }, orderBy: { paidDate: "asc" } },
 } satisfies Prisma.FinExpenseInclude;
 
-function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseInclude }>): ExpenseRow {
+function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseInclude }>, today: string): ExpenseRow {
   const amountExVat = num(e.amountExVat);
   const vat = num(e.vatRate);
+  const gross = withVat(amountExVat, vat);
+  const paid = e.payments.reduce((sum, p) => sum + num(p.amount), 0);
+  const approvalStatus = e.approvalStatus;
   return {
     id: e.id,
     code: e.code,
@@ -285,7 +300,7 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     description: e.description,
     amountExVat,
     vatRate: vat,
-    gross: Math.round((amountExVat * (100 + vat)) / 100),
+    gross,
     bankTransactionId: e.bankTransactionId,
     bankCode: e.bankTransaction?.code ?? null,
     docUrl: e.docUrl,
@@ -298,13 +313,78 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     inPnl: e.subCategory ? e.subCategory.inPnl : true,
     pitRate: e.pitRate,
     pitAmount: num(e.pitAmount),
+    vendorCode: e.vendor?.code ?? null,
+    costCenterName: e.costCenter?.name ?? null,
+    projectName: e.contract?.project?.name ?? null,
+    approvalStatus,
+    approvedByName: e.approvedBy?.name ?? null,
+    approvedAt: e.approvedAt ? e.approvedAt.toISOString() : null,
+    rejectReason: e.rejectReason,
+    createdByName: e.createdBy?.name ?? null,
+    paid,
+    outstanding: outstandingOf({ gross, paid }),
+    lastPaidDate: lastPaidDateOf(e.payments),
+    paymentBanks: [...new Set(e.payments.map((p) => p.bankTxn?.code).filter((c): c is string => !!c))],
+    status: expenseStatusCode({ approvalStatus, gross, paid, dueDate: ymd(e.dueDate) }, today),
   };
 }
 
 export async function loadExpenseRows(where: Prisma.FinExpenseWhereInput = {}): Promise<ExpenseRow[]> {
   await requireFinanceView();
+  const today = ymd(vnDateOnly())!;
   const rows = await db.finExpense.findMany({ where, include: expenseInclude, orderBy: [{ date: "desc" }, { code: "desc" }] });
-  return rows.map(toExpenseRow);
+  return rows.map((e) => toExpenseRow(e, today));
+}
+
+/**
+ * OGS-403 — drawer chi tiết khoản chi (tab Chi phí & Thanh toán V4): dòng khoản chi (37 cột FO) + mọi đợt chi chưa xoá (ngày, số tiền, ghi
+ * chú, BNK, MAT) + lịch sử duyệt (mới nhất trước) + quyền của người xem (nút Thêm / Xoá đợt chi, Duyệt / Từ chối, Gửi lại). Chỉ đọc; kiểm
+ * finance.view TRƯỚC khi đọc.
+ */
+export async function loadExpenseDrawer(id: string): Promise<ExpenseDrawerData<ExpenseRow>> {
+  const { session, viewer } = await requireFinanceView();
+  const today = ymd(vnDateOnly())!;
+  const [e, payments, logs, approve] = await Promise.all([
+    db.finExpense.findUnique({ where: { id }, include: expenseInclude }),
+    db.finExpensePayment.findMany({
+      where: { expenseId: id, deletedAt: null },
+      select: {
+        id: true,
+        amount: true,
+        paidDate: true,
+        note: true,
+        createdAt: true,
+        bankTxn: { select: { id: true, code: true } },
+        bankMatch: { select: { code: true } },
+        createdBy: { select: { name: true } },
+      },
+      orderBy: [{ paidDate: "asc" }, { createdAt: "asc" }],
+    }),
+    db.finExpenseApprovalLog.findMany({
+      where: { expenseId: id },
+      select: { id: true, action: true, at: true, note: true, byUser: { select: { name: true } } },
+      orderBy: { at: "desc" },
+      take: 200,
+    }),
+    canApproveFinExpense(session.user.id),
+  ]);
+  if (!e) throw new ActionError(FIN_MSG.notFound);
+  return {
+    expense: toExpenseRow(e, today),
+    payments: payments.map((p) => ({
+      id: p.id,
+      amount: num(p.amount),
+      paidDate: ymd(p.paidDate)!,
+      note: p.note,
+      bankId: p.bankTxn?.id ?? null,
+      bankCode: p.bankTxn?.code ?? null,
+      matchCode: p.bankMatch?.code ?? null,
+      createdByName: p.createdBy?.name ?? null,
+      createdAt: p.createdAt.toISOString(),
+    })),
+    logs: logs.map((l) => ({ id: l.id, action: l.action, byName: l.byUser?.name ?? null, at: l.at.toISOString(), note: l.note })),
+    can: { pay: viewer.canManage, approve, edit: viewer.canManage },
+  };
 }
 
 // ---------- Giao dịch NH — sheet 05 (OGS-250) ----------
@@ -472,7 +552,7 @@ async function loadReconOptions(): Promise<ReconOptions> {
  */
 export async function loadReconciliation(opts: { withOptions: boolean; filter?: { from: string; to: string; status: LineStatus | null } }): Promise<ReconciliationView> {
   await requireFinanceRecon();
-  const [matches, statements, txns, options] = await Promise.all([
+  const [matches, months, options] = await Promise.all([
     db.finBankMatch.findMany({
       select: {
         id: true,
@@ -489,8 +569,7 @@ export async function loadReconciliation(opts: { withOptions: boolean; filter?: 
       },
       orderBy: { code: "asc" },
     }),
-    db.finBankMonthStatement.findMany({ select: { month: true, opening: true, totalCredit: true, totalDebit: true, closing: true } }),
-    db.finBankTransaction.findMany({ select: { date: true, direction: true, amount: true, fee: true, feeVat: true } }),
+    buildMonthRows(),
     opts.withOptions ? loadReconOptions() : Promise.resolve(null),
   ]);
   const sources: MatchSource[] = matches.map((m) => {
@@ -520,53 +599,158 @@ export async function loadReconciliation(opts: { withOptions: boolean; filter?: 
     const statusText = f.status === "MATCHED" ? MATCH_STATUS.MATCHED : f.status === "UNMATCHED" ? MATCH_STATUS.UNMATCHED : null;
     rows = rows.filter((r) => r.bankDate >= f.from && r.bankDate <= f.to && (!statusText || r.lineStatus === statusText));
   }
-  const months = buildSheet06B(
+  return { matches: rows, months, options };
+}
+
+/**
+ * Bảng B sheet 06 (mọi tháng): 4 số sao kê đã nhập (từ file FO qua "Nhập từ Sheet" hoặc sửa trên dòng) + tổng sheet 05 theo tháng, mọi tài
+ * khoản gộp. MỘT nguồn cho tab Đối soát, 4 KPI của tab Ngân hàng & Đối soát (OGS-404) và CEO Command Center (OGS-401). Không tự kiểm quyền —
+ * hàm gọi kiểm.
+ */
+async function buildMonthRows(): Promise<MonthRow[]> {
+  const [statements, txns] = await Promise.all([
+    db.finBankMonthStatement.findMany({ select: { month: true, opening: true, totalCredit: true, totalDebit: true, closing: true } }),
+    db.finBankTransaction.findMany({ select: { date: true, direction: true, amount: true, fee: true, feeVat: true } }),
+  ]);
+  return buildSheet06B(
     statements.map((s) => ({ month: s.month, opening: numOrNull(s.opening), totalCredit: numOrNull(s.totalCredit), totalDebit: numOrNull(s.totalDebit), closing: numOrNull(s.closing) })),
     txns.map((t) => {
       const amount = num(t.amount);
       return { date: ymd(t.date)!, moneyIn: moneyInOf({ direction: t.direction, amount }), moneyOut: moneyOutOf({ direction: t.direction, amount }), fee: num(t.fee), feeVat: num(t.feeVat) };
     }),
   );
-  return { matches: rows, months, options };
+}
+
+/** OGS-404: Bảng B cho 4 KPI tab Ngân hàng & Đối soát — ai xem được /finance (finance.view) đều thấy số tổng theo kỳ. */
+export async function loadBankMonthRows(): Promise<MonthRow[]> {
+  await requireFinanceView();
+  return buildMonthRows();
+}
+
+/**
+ * OGS-404: 4 KPI ngân hàng của 1 kỳ "YYYY-MM" — Đầu kỳ = Opening (sao kê) của tháng từ file FO (không cộng dồn), Cuối kỳ = Đầu + Vào − Ra
+ * (Ra gồm phí + VAT phí), Chênh lệch = Cuối kỳ − Closing sao kê. CEO Command Center (OGS-401) gọi hàm này để ra cùng số với /finance.
+ */
+export async function loadBankPeriodSummary(month: string): Promise<BankPeriodSummary> {
+  return bankPeriodSummary(await loadBankMonthRows(), month);
+}
+
+/**
+ * OGS-404: gợi ý khớp cho 1 giao dịch (drawer "Kiểm tra" ở sub-tab Đối soát) — hóa đơn (chiều Vào) / khoản chi (chiều Ra) cùng số tiền,
+ * ngày lệch ≤ 7 (bank-tab-model.ts suggestMatches). CHỈ đọc, không tạo dòng khớp. Quyền finance.recon.view — kiểm TRƯỚC khi đọc.
+ */
+export async function loadBankMatchSuggestions(bankId: string): Promise<MatchSuggestion[]> {
+  await requireFinanceRecon();
+  const bank = await db.finBankTransaction.findUnique({
+    where: { id: bankId },
+    select: {
+      date: true,
+      direction: true,
+      amount: true,
+      matches: { select: { amount: true, docCode: true, invoice: { select: { code: true } }, expense: { select: { code: true } } } },
+    },
+  });
+  if (!bank) throw new ActionError(FIN_MSG.notFound);
+  const date = ymd(bank.date)!;
+  const range = suggestionRange(date);
+  const between = { gte: new Date(`${range.from}T00:00:00.000Z`), lte: new Date(`${range.to}T00:00:00.000Z`) };
+  const matchedSum = (rows: { amount: Prisma.Decimal }[]) => rows.reduce((sum, m) => sum + num(m.amount), 0);
+  let docs: MatchCandidate[];
+  if (bank.direction === "IN") {
+    const invoices = await db.finInvoice.findMany({
+      where: { issueDate: between },
+      select: { code: true, issueDate: true, amountExVat: true, vatRate: true, customer: { select: { name: true } }, bankMatches: { select: { amount: true } } },
+      take: 500,
+    });
+    docs = invoices.map((i) => ({
+      docType: "INV",
+      code: i.code,
+      date: ymd(i.issueDate),
+      gross: withVat(num(i.amountExVat), num(i.vatRate)),
+      matched: matchedSum(i.bankMatches),
+      name: i.customer?.name ?? null,
+    }));
+  } else {
+    const expenses = await db.finExpense.findMany({
+      where: { date: between },
+      select: { code: true, date: true, amountExVat: true, vatRate: true, description: true, vendor: { select: { name: true } }, bankMatches: { select: { amount: true } } },
+      take: 500,
+    });
+    docs = expenses.map((e) => ({
+      docType: "EXP",
+      code: e.code,
+      date: ymd(e.date),
+      gross: withVat(num(e.amountExVat), num(e.vatRate)),
+      matched: matchedSum(e.bankMatches),
+      name: e.vendor?.name ?? (e.description.trim() || null),
+    }));
+  }
+  return suggestMatches(
+    {
+      date,
+      direction: bank.direction,
+      amount: num(bank.amount),
+      allocated: matchedSum(bank.matches),
+      linkedDocCodes: bank.matches.map((m) => m.invoice?.code ?? m.expense?.code ?? m.docCode),
+    },
+    docs,
+  );
 }
 
 // ---------- AR & AP Tracker — tuổi nợ (OGS-202) ----------
 
 export interface ArApView {
-  /** Ngày tính tuổi nợ (hôm nay, giờ VN) "YYYY-MM-DD". */
+  /** Ngày báo cáo (tuổi nợ tính tại ngày này) "YYYY-MM-DD" — mặc định hôm nay (giờ VN). */
   asOf: string;
-  /** Phải thu: hóa đơn còn nợ > 0, theo Hạn thanh toán của hóa đơn. */
+  /** Phải thu: hóa đơn còn nợ > 0, theo Hạn thanh toán của hóa đơn. OGS-405: gồm cả thương mại lẫn khác (Tổng quan / CEO dùng số này). */
   ar: AgingView;
-  /** Phải trả: khoản chi chưa nối giao dịch NH chiều Ra, còn phải trả = số tiền khoản chi (gồm VAT), theo Hạn thanh toán của khoản chi. */
+  /** OGS-405: Phải thu thương mại (hóa đơn loại Dịch vụ) — cùng các dòng của `ar`, tách bảng. */
+  arTrade: AgingView;
+  /** OGS-405: Phải thu khác (Đặt cọc, Thu hộ 3388, Thu nhập tài chính, Thu nhập khác). arTrade.total + arOther.total = ar.total. */
+  arOther: AgingView;
+  /** Phải trả (OGS-403): khoản chi ĐÃ DUYỆT còn phải trả > 0 (gồm VAT − Σ đợt chi), theo Hạn thanh toán của khoản chi. */
   ap: AgingView;
 }
 
-/** Khoản chi chưa trả = chưa nối giao dịch NH chiều Ra (chưa nối, hoặc nối nhầm giao dịch chiều Vào). */
-export const UNPAID_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = {
-  OR: [{ bankTransactionId: null }, { bankTransaction: { is: { direction: { not: "OUT" } } } }],
-};
-
 /**
- * Tuổi nợ AR / AP tới hôm nay (giờ VN), lọc Client / Brand như các tab khác (finance-scope.ts). Còn nợ của hóa đơn = gồm VAT − Đã về OGS
- * (invoiceFacts — cùng số với tab Revenue & Invoice). Quyền: finance.recon.view (requireFinanceRecon) — kiểm TRƯỚC khi đọc.
+ * Tuổi nợ AR / AP tại ngày báo cáo (mặc định hôm nay, giờ VN), lọc Client / Brand như các tab khác (finance-scope.ts). Còn nợ của hóa đơn =
+ * gồm VAT − Đã về OGS (invoiceFacts — cùng số với tab Revenue & Invoice). Quyền: finance.recon.view (requireFinanceRecon) — kiểm TRƯỚC khi đọc.
+ * OGS-405: Tab 6 Phải thu & Phải trả truyền ô Ngày báo cáo (`asOf`).
  */
-export async function loadArApAging(scope: ScopeFilter): Promise<ArApView> {
+export async function loadArApAging(scope: ScopeFilter, asOf?: string): Promise<ArApView> {
   await requireFinanceRecon();
-  return buildArApAging(scope);
+  return buildArApAging(scope, asOf);
 }
+
+const arapProjectSelect = { name: true, brand: { select: { name: true, pic: { select: { name: true } } } } } satisfies Prisma.SpaceProjectSelect;
+
+/** "YYYY-MM-DD" có thật. */
+function isYmdText(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+/** Tên người phụ trách (người thật) — trống → null. */
+const nameOf = (u: { name: string | null } | null | undefined): string | null => u?.name?.trim() || null;
 
 /**
  * ĐÚNG phần tính của AR & AP Tracker, KHÔNG tự kiểm quyền — chỉ gọi sau khi nơi gọi đã kiểm quyền xem số tiền. OGS-340: tab Dòng tiền &
  * Công nợ của CEO (trang /ceo đã kiểm cổng CEO + finance.view) dùng hàm này để Phải thu / Quá hạn / tuổi nợ khớp từng đồng với Finance,
  * không viết luật thứ hai.
  * OGS-401: `asOf` ("YYYY-MM-DD", tuỳ chọn) — Tổng quan /finance xem kỳ cũ: công nợ dồn tới ngày cuối kỳ đó (hóa đơn có ngày hóa đơn ≤ asOf,
- * chỉ cộng chặng thu có ngày ≤ asOf; khoản chi có ngày ≤ asOf mà tới asOf chưa trả — unpaidExpenseWhere; quá hạn tính theo asOf). Thiếu /
- * từ hôm nay trở đi → tới hôm nay, ĐÚNG như tab Công nợ (cùng số ở kỳ hiện tại).
+ * chỉ cộng chặng thu có ngày ≤ asOf; khoản chi đã duyệt có ngày ≤ asOf, đã trả = Σ đợt chi có Ngày chi ≤ asOf — payableExpenseWhere; quá hạn tính
+ * theo asOf). Thiếu / hôm nay → tới hôm nay, ĐÚNG như tab Công nợ (cùng số ở kỳ hiện tại).
+ * OGS-405 (Tab 6): ngày báo cáo trong tương lai → vẫn tính theo công thức: dữ liệu như hôm nay (mọi hóa đơn / đợt đang có), số ngày quá hạn /
+ * khoảng / sắp đến hạn tính theo ngày đó. Mỗi dòng có thêm `detail` (Client / NCC, Nội dung, PIC, AR thương mại / khác, các đợt thu / chi)
+ * cho bảng 8 cột + drawer; Còn nợ KHÔNG dựa vào Status (chỉ nghĩa vụ gồm VAT − Σ đợt đã trừ).
  */
 export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise<ArApView> {
   const todayDate = vnDateOnly();
-  const past = asOf && asOf < ymd(todayDate)! ? asOf : null;
-  const today = past ? new Date(`${past}T00:00:00.000Z`) : todayDate;
+  const todayText = ymd(todayDate)!;
+  const reportDay = asOf && isYmdText(asOf) ? asOf : todayText;
+  const past = reportDay < todayText ? reportDay : null;
+  const today = reportDay === todayText ? todayDate : new Date(`${reportDay}T00:00:00.000Z`);
   const [invoices, expenses] = await Promise.all([
     db.finInvoice.findMany({
       where: andWhere<Prisma.FinInvoiceWhereInput>(invoiceScope(scope), past ? { issueDate: { lte: today } } : null),
@@ -574,17 +758,56 @@ export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise
         id: true,
         code: true,
         ...invoiceFactSelect,
-        contract: { select: { code: true, title: true } },
+        legs: { select: { ...legFactSelect, note: true, bankTransaction: { select: { direction: true, code: true } } }, orderBy: [{ date: "asc" }, { createdAt: "asc" }] },
+        customerId: true,
+        installment: true,
+        servicePeriod: true,
+        revenueType: true,
+        contract: { select: { code: true, title: true, owner: { select: { name: true } }, project: { select: arapProjectSelect } } },
+        project: { select: arapProjectSelect },
         customer: { select: { code: true, name: true } },
       },
     }),
     db.finExpense.findMany({
-      where: andWhere<Prisma.FinExpenseWhereInput>(past ? unpaidExpenseWhere(past) : UNPAID_EXPENSE_WHERE, expenseScope(scope)),
-      select: { id: true, code: true, dueDate: true, amountExVat: true, vatRate: true, description: true, vendor: { select: { name: true } } },
+      // OGS-403: khoản chi ĐÃ DUYỆT; OGS-401: kỳ cũ → chỉ khoản có ngày chi ≤ asOf (payableExpenseWhere) và đợt chi có Ngày chi ≤ asOf.
+      where: andWhere<Prisma.FinExpenseWhereInput>(past ? payableExpenseWhere(past) : { approvalStatus: "DA_DUYET" }, expenseScope(scope)),
+      select: {
+        id: true,
+        code: true,
+        dueDate: true,
+        amountExVat: true,
+        vatRate: true,
+        description: true,
+        vendorId: true,
+        vendor: { select: { name: true } },
+        createdBy: { select: { name: true } },
+        // OGS-405: đọc mọi đợt chi (drawer hiện cả đợt sau ngày báo cáo); Đã trả chỉ cộng đợt có Ngày chi ≤ ngày báo cáo (kỳ cũ).
+        payments: { where: { deletedAt: null }, select: { amount: true, paidDate: true, note: true, bankTxn: { select: { code: true } } }, orderBy: [{ paidDate: "asc" }, { createdAt: "asc" }] },
+      },
     }),
   ]);
-  const ar = buildAging(
-    invoices.map((i) => ({
+  const inReport = (d: Date) => !past || ymd(d)! <= past;
+  const arItems = invoices.map((i) => {
+    const facts = factsOfInvoice({ ...i, legs: i.legs.filter((l) => inReport(l.date)) }, today);
+    const project = i.project ?? i.contract?.project ?? null;
+    const counted = (l: (typeof i.legs)[number]) =>
+      inReport(l.date) && legCountsAsReceived({ route: l.route, amount: num(l.amount), bankDirection: l.bankTransaction?.direction ?? null });
+    const detail: ArApDetail = {
+      party: i.customer?.name ?? project?.brand?.name ?? null,
+      partyId: i.customerId,
+      content: [i.contract?.title ?? project?.name, i.installment, i.servicePeriod].filter(Boolean).join(" · ") || null,
+      // PIC: người phụ trách Hợp đồng → PIC của Brand (dự án của hóa đơn / của hợp đồng) → "—".
+      pic: nameOf(i.contract?.owner) ?? nameOf(project?.brand?.pic),
+      // Spec mục 6: thương mại = hóa đơn loại Dịch vụ — so thẳng loại, không đi theo countsAsRevenue (luật doanh thu có thể đổi riêng).
+      arKind: i.revenueType === "REVENUE" ? "TRADE" : "OTHER",
+      revenueType: i.revenueType,
+      gross: facts.gross,
+      allocated: facts.received,
+      allocations: i.legs
+        .filter((l) => legReachesOgs(l.route))
+        .map((l) => ({ date: ymd(l.date)!, amount: num(l.amount), bankCode: l.bankTransaction?.code ?? null, counted: counted(l), note: l.note })),
+    };
+    return {
       id: i.id,
       code: i.code,
       // OGS-203: hóa đơn có thể không gắn hợp đồng (chỉ có khách hàng) → nhãn theo khách hàng.
@@ -594,21 +817,43 @@ export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise
           ? [i.customer.code, i.customer.name].filter(Boolean).join(" · ")
           : null,
       dueDate: i.dueDate,
-      outstanding: factsOfInvoice(past ? { ...i, legs: i.legs.filter((l) => ymd(l.date)! <= past) } : i, today).outstanding,
-    })),
-    today,
-  );
+      outstanding: facts.outstanding,
+      detail,
+    };
+  });
+  const ar = buildAging(arItems, today);
   const ap = buildAging(
-    expenses.map((e) => ({
-      id: e.id,
-      code: e.code,
-      label: [e.vendor?.name, e.description.trim()].filter(Boolean).join(" · ") || null,
-      dueDate: e.dueDate,
-      outstanding: withVat(num(e.amountExVat), num(e.vatRate)),
-    })),
+    expenses.map((e) => {
+      const gross = withVat(num(e.amountExVat), num(e.vatRate));
+      const paid = e.payments.reduce((sum, p) => (inReport(p.paidDate) ? sum + num(p.amount) : sum), 0);
+      const detail: ArApDetail = {
+        party: e.vendor?.name ?? null,
+        partyId: e.vendorId,
+        content: e.description.trim() || null,
+        pic: nameOf(e.createdBy),
+        arKind: null,
+        revenueType: null,
+        gross,
+        allocated: paid,
+        allocations: e.payments.map((p) => ({ date: ymd(p.paidDate)!, amount: num(p.amount), bankCode: p.bankTxn?.code ?? null, counted: inReport(p.paidDate), note: p.note })),
+      };
+      return {
+        id: e.id,
+        code: e.code,
+        label: [e.vendor?.name, e.description.trim()].filter(Boolean).join(" · ") || null,
+        dueDate: e.dueDate,
+        outstanding: outstandingOf({ gross, paid }),
+        detail,
+      };
+    }),
     today,
   );
-  return { asOf: ymd(today)!, ar, ap };
+  // Cùng các dòng (cùng còn nợ / khoảng) của `ar`, chỉ tách theo loại hóa đơn.
+  const ofKind = (kind: ArKind): AgingView => {
+    const rows = ar.rows.filter((r) => r.detail?.arKind === kind);
+    return { ...summarizeAging(rows), rows };
+  };
+  return { asOf: reportDay, ar, arTrade: ofKind("TRADE"), arOther: ofKind("OTHER"), ap };
 }
 
 // ---------- Nhà cung cấp ----------
@@ -752,7 +997,7 @@ export async function loadContractDetail(id: string): Promise<ContractDetail> {
     contract: toContractRow(c, today),
     annexes: annexes.map((a) => toContractRow(a, today)),
     invoices: invoices.map((i) => toInvoiceRow(i, today)),
-    expenses: expenses.map(toExpenseRow),
+    expenses: expenses.map((e) => toExpenseRow(e, ymd(today)!)),
     viewer,
   };
 }

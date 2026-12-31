@@ -1355,6 +1355,8 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   // khoá vaiTroKhongHopLe.
   vaiTroMoiGanOCot: "Vai trò CEO, Quản lý kinh doanh, Nhân viên kinh doanh, Tài chính, Nhân sự, Tài chính & Nhân sự gán ở ô Vai trò của người dùng, không gán ở đây",
   botKhongGanVaiTroMoi: "Tài khoản hệ thống (bot) không gán vai trò",
+  // OGS-329: ô Vai trò chọn nhiều — bỏ hết vai thì không lưu (V63_MSG.rolesRequired).
+  chonItNhatMotVai: "Chọn ít nhất 1 vai",
   // OGS-226: role v63_* chưa có trong DB (vai gộp — file SQL chạy tay chưa chạy).
   vaiTroChuaTaoTrenHeThong: "Vai trò này chưa được tạo trên hệ thống — nhờ quản trị chạy file SQL tạo vai rồi thử lại",
   khongTimThayTeamHoac: "Không tìm thấy team hoặc team đã lưu trữ",
@@ -1623,6 +1625,23 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   finExpSubTrung: "Đã có Sub-category này trong Category đã chọn",
   finExpAccountCodeKhongHopLe: "Account_Code chỉ gồm chữ số / chữ cái",
   finExpPitKhongHopLe: "PIT% không hợp lệ",
+  // OGS-403 — duyệt khoản chi, đợt chi (src/lib/finance/finance-model.ts FIN_MSG).
+  finExpChiCeoDuyet: "Chỉ CEO được duyệt hoặc từ chối khoản chi",
+  finExpKhongChoDuyet: "Khoản chi không ở trạng thái Chờ duyệt",
+  finExpChiGuiLaiKhiTuChoi: "Chỉ gửi lại được khoản chi bị từ chối",
+  finExpTuChoiCanLyDo: "Từ chối phải nhập lý do",
+  finExpChuaDuyet: "Khoản chi chưa được duyệt — chưa thêm đợt chi hay khớp ngân hàng được",
+  finExpVuotConPhaiTra: "Vượt số còn phải trả",
+  finExpDuoiDaThanhToan: "Tổng phải trả không được nhỏ hơn số đã thanh toán",
+  finExpConDotChi: "Khoản chi đã có đợt chi — xoá đợt chi trước",
+  finPaySoTienDuong: "Số tiền đợt chi phải lớn hơn 0",
+  finPayKhongTimThay: "Không tìm thấy đợt chi",
+  finPayBnkDaGan: "Giao dịch ngân hàng này đã gắn cho một đợt chi khác",
+  finBnkConDotChi: "Giao dịch đang gắn đợt chi — xoá đợt chi trước",
+  finMatchTheoDotChi: "Dòng khớp này đi theo đợt chi — chỉ sửa được Ghi chú, đổi số tiền ở đợt chi của khoản chi",
+  finPayLyDoQuaDai: "Lý do quá dài",
+  // OGS-405 — đợt thu tự tạo khi khớp INV (src/lib/finance/finance-model.ts FIN_MSG.matchLegOverGross).
+  finMatchDotThuVuotGomVat: "Hóa đơn {code}: thêm đợt thu này thì tổng chặng về OGS vượt số tiền gồm VAT — kiểm lại số tiền khớp, hoặc nối chặng thu đã nhập với giao dịch ở trang hóa đơn",
   // OGS-200: khối Bản DRAFT của tab Brief đề xuất (src/lib/crm/proposal-draft-model.ts DRAFT_MSG; API /api/v1/brands/<id>/proposal-draft*,
   // /api/v1/proposal-draft-files/<id>/* trả nguyên câu)
   draftKhongCoQuyen: "Bạn không có quyền soạn hoặc xem bản DRAFT của nhãn này — chỉ CEO và Manager phụ trách khách",

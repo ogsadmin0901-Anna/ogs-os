@@ -13,7 +13,7 @@ import {
 import { hasPermission, type UserGrants } from "@/lib/rbac/permission-model";
 import { DEFAULT_ROLE_GRANTS, V63_ROLE_GRANTS } from "@/lib/rbac/catalog";
 import { v63GateAllows, v63Menu, v63RouteGate, V63_ROLE_MENU, type V63GateContext } from "@/lib/app-shell/v63-nav-model";
-import { parseV63Role, V63_ROLES } from "@/lib/rbac/v63-model";
+import { parseV63Roles, V63_ROLES } from "@/lib/rbac/v63-model";
 import { buildShellNav } from "@/lib/app-shell/shell-nav-model";
 import { BUILTIN_MENU, PRODUCTS_VIEWER_PERM } from "@/lib/menu/menu-layout";
 
@@ -108,7 +108,7 @@ test("menu V6.3 — mục Sản phẩm chỉ hiện với người được xem 
   const salesops = DENIED[0];
   // OGS-272: mã cũ salesops đọc thành Quản lý kinh doanh (parseV63Role) — vẫn không có Sản phẩm.
   const nav = buildShellNav({
-    v63Role: parseV63Role("salesops"),
+    v63Roles: parseV63Roles("salesops"),
     has: (p) => hasPermission(salesops.grants, p),
     productsViewer: canUseProducts(candidate(salesops)),
     legacyAccess: { ceoView: false, financeView: false, commerceView: true, companyHubView: true, projectsView: false, dataHubView: false, hrView: false },

@@ -24,7 +24,11 @@ import { OGS368_CONVERSIONS } from "@/lib/import/data-fix-ogs368";
 import { OGS394_CONVERSIONS } from "@/lib/import/data-fix-ogs394";
 import { OGS359_CONVERSIONS } from "@/lib/import/data-fix-ogs359";
 import { OGS355_CONVERSIONS } from "@/lib/import/data-fix-ogs355";
+import { OGS329_CONVERSIONS } from "@/lib/import/data-fix-ogs329";
 import { OGS396_CONVERSIONS } from "@/lib/import/data-fix-ogs396";
+import { OGS409_CONVERSIONS } from "@/lib/import/data-fix-ogs409";
+import { OGS410_CONVERSIONS } from "@/lib/import/data-fix-ogs410";
+import { OGS411_CONVERSIONS } from "@/lib/import/data-fix-ogs411";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -121,8 +125,16 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   ...OGS359_CONVERSIONS,
   // OGS-355: chỉ xem trước — file SQL tự chạy khi phát hành đổi space General (GEN) CRM → Đơn giản, việc → Không gian General, thêm thành viên V6.3.
   ...OGS355_CONVERSIONS,
+  // OGS-329: chỉ xem trước — file SQL tự chạy khi phát hành điền danh sách vai V6.3 (v63_roles) = vai đang giữ.
+  ...OGS329_CONVERSIONS,
   // OGS-396: chỉ xem trước — file SQL tự chạy khi phát hành thêm cột Type của Working File Tài chính, gán Type cho link cũ theo Nhóm.
   ...OGS396_CONVERSIONS,
+  // OGS-409: chỉ xem trước — file SQL tự chạy khi phát hành xoá khách nhập thử «Abc» (CUS001) nếu không gắn dữ liệu thật; liệt kê mọi dữ liệu gắn kèm.
+  ...OGS409_CONVERSIONS,
+  // OGS-410: chỉ xem trước — file SQL tự chạy khi phát hành xoá các nhãn của khách thử «Abc» (CUS001) rồi xoá khách nếu không nhãn nào có dữ liệu.
+  ...OGS410_CONVERSIONS,
+  // OGS-411: chỉ xem trước — file SQL tự chạy khi phát hành xoá việc thử gắn nhãn «asdasa», rồi xoá nhãn và khách thử «Abc» (CUS001) nếu qua chốt.
+  ...OGS411_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

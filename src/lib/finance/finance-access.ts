@@ -81,13 +81,27 @@ export async function requireFinanceBankSheet(): Promise<{ session: AuthSession;
 }
 
 /**
- * OGS-406: CEO duyệt / từ chối yêu cầu mở lại kỳ đã khóa — CÙNG cách xác định CEO duyệt như luồng duyệt khoản chi OGS-403: quyền "Duyệt
- * cuối (CEO)" có sẵn (task.approve_final — vai CEO V6.3; Admin hệ thống qua bypass) VÀ xem được Finance. Không thêm quyền mới. Người xin
- * không tự duyệt (kiểm ở action).
+ * OGS-403: CEO duyệt / từ chối khoản chi = quyền "Duyệt cuối (CEO)" có sẵn (task.approve_final — vai CEO V6.3; Admin hệ thống qua bypass)
+ * VÀ xem được Finance. Không thêm quyền mới (spec mục 8: dùng hệ quyền hiện có). Manager tạo / sửa = finance.manage như Nhập Chi cũ.
  */
-export async function canApproveFinPeriodReopen(userId: string): Promise<boolean> {
+export async function canApproveFinExpense(userId: string): Promise<boolean> {
   const [approve, viewer] = await Promise.all([can(userId, "task.approve_final"), financeViewerOf(userId)]);
   return approve && viewer.canView;
+}
+
+/** Cần quyền duyệt khoản chi (CEO) — không có thì ActionError (máy chủ chặn, kể cả gọi thẳng action). */
+export async function requireFinanceExpenseApprover(): Promise<{ session: AuthSession; viewer: FinanceViewer }> {
+  const result = await requireFinanceView();
+  if (!(await can(result.session.user.id, "task.approve_final"))) throw new ActionError(FIN_MSG.expenseApproveForbidden);
+  return result;
+}
+
+/**
+ * OGS-406: CEO duyệt / từ chối yêu cầu mở lại kỳ đã khóa — CÙNG cách xác định CEO duyệt như luồng duyệt khoản chi OGS-403
+ * (canApproveFinExpense: task.approve_final + xem được Finance). Không thêm quyền mới. Người xin không tự duyệt (kiểm ở action).
+ */
+export function canApproveFinPeriodReopen(userId: string): Promise<boolean> {
+  return canApproveFinExpense(userId);
 }
 
 /** Cần quyền duyệt mở kỳ (CEO) — không có thì ActionError (máy chủ chặn, kể cả gọi thẳng action). */

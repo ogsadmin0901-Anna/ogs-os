@@ -14,7 +14,8 @@ import type { PeriodChecklist } from "@/lib/finance/period-close-model";
 //    Chi phí G&A. Khoản chi cũ chưa có Category: gắn hợp đồng → trực tiếp, còn lại → G&A.
 //  - LÃI GỘP = DT − trực tiếp; Biên lãi gộp % = Lãi gộp / DT × 100 (DT = 0 → "—"); EBITDA = Lãi gộp − nhân sự − bán hàng − G&A;
 //    PBT = EBITDA − D&A; NPAT = PBT − Thuế TNDN. OGS-406: D&A, Thuế TNDN Thực tế OS chưa có nguồn số → ô "N/A" (không ghi 0); PBT / NPAT
-//    khi đó tính như D&A / Thuế = 0 (chú thích dưới bảng: "chưa trừ Khấu hao / Thuế TNDN").
+//    khi đó tính như D&A / Thuế = 0 (chú thích dưới bảng: "chưa trừ Khấu hao / Thuế TNDN") và 2 ô Chênh lệch / % đạt của PBT / NPAT
+//    = N/A (KH đã trừ D&A / Thuế, TT chưa trừ → không so được — góp ý Review OGS-406).
 //  - Kế hoạch (Budget — Q1 PO 30/12: bảng Kế hoạch tháng fin_plan_line, coi như đã duyệt) theo lineKey (REVENUE · COGS · STAFF · SALES · GA ·
 //    DA · CIT) từng tháng; quý / năm chỉ cộng khi ĐỦ mọi tháng, thiếu → N/A. Dòng tổng KH chỉ khi đủ dòng thành phần. Lọc khách / dự án /
 //    dịch vụ / kênh → KH N/A mọi dòng.
@@ -425,7 +426,7 @@ export function buildPnlReport(input: PnlReportInput): PnlReport {
   // Doanh thu của từng cột (mẫu số % DT) — lọc CC: DT không tính theo CC → N/A.
   const planRevenue = ccFilter ? NA : p.REVENUE;
   const actualRevenue = ccFilter ? NA : num(a.revenue);
-  const row = (key: PnlRowKey, planCell: PnlCell, actual: PnlCell): PnlRow => {
+  const row = (key: PnlRowKey, planCell: PnlCell, actual: PnlCell, comparable = true): PnlRow => {
     const cost = COST_ROWS.has(key);
     // Lọc CC: chỉ 4 dòng chi phí từ khoản chi có số Thực tế; KH không có theo CC → N/A; các dòng khác N/A.
     const masked = !!ccFilter && !EXPENSE_LINES.has(key);
@@ -435,7 +436,7 @@ export function buildPnlReport(input: PnlReportInput): PnlReport {
       // Biên lãi gộp: Chênh lệch theo điểm %; % DT và % đạt không áp dụng.
       return { key, unit: "percent", cost, plan: pc, planPct: BLANK, actual: t, actualPct: BLANK, diff: variance(pc, t).diff, pct: BLANK, pctKind: null };
     }
-    const v = masked ? { diff: NA, pct: NA } : variance(pc, t);
+    const v = masked || !comparable ? { diff: NA, pct: NA } : variance(pc, t);
     return {
       key,
       unit: "money",
@@ -459,9 +460,9 @@ export function buildPnlReport(input: PnlReportInput): PnlReport {
     row("GA", p.GA, num(a.ga)),
     row("EBITDA", pEbitda, num(aEbitda)),
     row("DA", p.DA, optional(a.da)),
-    row("PBT", pPbt, num(aPbt)),
+    row("PBT", pPbt, num(aPbt), a.da !== null),
     row("CIT", p.CIT, optional(a.cit)),
-    row("NPAT", pNpat, num(aNpat)),
+    row("NPAT", pNpat, num(aNpat), a.da !== null && a.cit !== null),
   ];
   return { rows, empty: input.invoices.length === 0 && input.expenses.length === 0, actuals: a };
 }

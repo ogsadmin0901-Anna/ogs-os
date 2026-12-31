@@ -203,9 +203,28 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   liệt kê đúng những gì `prisma/sql/2026-12-29-ogs355-2-space-general.sql` sẽ đổi — space General (GEN) CRM → SIMPLE (Ghi chú báo số dòng
   dữ liệu CRM; có thì file sẽ DỪNG, không đổi gì), việc của GEN → Không gian GENERAL (Mã = mã việc), người dùng V6.3 chưa ở GEN → thêm làm
   Thành viên (Mã = tên đăng nhập). Chọn bằng `--only OGS-355`. Hoàn tác: `prisma/sql/manual/2026-12-29-ogs355-rollback.sql`.
+- `ogs329-user-v63-roles` (OGS-329, **chỉ xem trước**, `data-fix-ogs329.ts`): liệt kê đúng các tài khoản đã có vai V6.3 (`v63_role`) mà
+  `prisma/sql/2026-12-29-ogs329-v63-roles-list.sql` sẽ điền danh sách vai `v63_roles` = [vai đang giữ] (Mã = tên đăng nhập). Chọn bằng
+  `--only OGS-329`.
 - `ogs396-fin-working-file-type` (OGS-396, **chỉ xem trước**, `data-fix-ogs396.ts`): liệt kê đúng các link Working File Tài chính cũ mà
   `prisma/sql/2026-12-30-ogs396-fin-working-file-type.sql` sẽ gán Type theo Nhóm (Thuế → Tax, Hợp đồng → Contract, Hóa đơn → Invoice,
   Ngân hàng → Bank, trống / khác → Other); Mã = tên link. Nhóm, ID, URL, ngày tạo giữ nguyên. Chọn bằng `--only OGS-396`.
+- `ogs409-xoa-khach-thu-abc` (OGS-409, **chỉ xem trước**, `data-fix-ogs409.ts`): khách nhập thử «Abc» (id s105k7giumnohmn3c8530wf4,
+  CUS001, space FIN cũ) mà `prisma/sql/2026-12-31-ogs409-xoa-khach-thu-abc.sql` sẽ xoá. Dòng đầu = khách + kết luận (Xoá / Giữ nguyên vì có
+  dữ liệu thật); mỗi dòng sau = 1 bảng đang trỏ tới khách (dò mọi khoá ngoại tới `crm_customer`): số dòng, "Xoá cùng (tự sinh)" (lịch sử
+  đổi thông tin, brief trống) hay "CHẶN", Ghi chú = tối đa 5 dòng mẫu. Có dòng CHẶN → file SQL không xoá gì, phát hành vẫn chạy. Khách đã
+  xoá → 0 dòng. Chọn bằng `--only OGS-409`.
+- `ogs410-xoa-khach-thu-abc-kem-nhan` (OGS-410, **chỉ xem trước**, `data-fix-ogs410.ts`): tiếp OGS-409 — các nhãn (kể cả đã ẩn) của khách
+  thử «Abc» (id s105k7giumnohmn3c8530wf4, CUS001) mà `prisma/sql/2026-12-31-ogs410-xoa-khach-thu-abc-kem-nhan.sql` sẽ xoá rồi xoá khách.
+  Dòng đầu = khách + tên nhãn + kết luận + số dòng chặn; mỗi nhãn 1 dòng (đang dùng / đã ẩn, số dòng trỏ tới nhãn — dò mọi khoá ngoại tới
+  `customer_brand`); mỗi bảng đang trỏ tới khách / nhãn 1 dòng (số dòng, "Xoá cùng (tự sinh)" hay "CHẶN", tối đa 5 dòng mẫu). Chỉ cần 1 nhãn có
+  dữ liệu → file SQL không xoá nhãn nào, không xoá khách, phát hành vẫn chạy. Khách đã xoá → 0 dòng. Chọn bằng `--only OGS-410`.
+- `ogs411-xoa-viec-thu-nhan-asdasa` (OGS-411, **chỉ xem trước**, `data-fix-ogs411.ts`): tiếp OGS-410 — việc thử gắn nhãn «asdasa»
+  (id huqdtg5b39zqcdvg9tkeq923, tính cả việc đã xoá mềm) mà `prisma/sql/2026-12-31-ogs411-xoa-viec-thu-nhan-asdasa.sql` sẽ xoá hẳn, rồi xoá
+  nhãn và khách thử «Abc» (CUS001). Dòng đầu = nhãn + khách + mã, tiêu đề việc + kết luận + chỗ đang chặn; mỗi việc 1 dòng (không gian, đã xoá
+  mềm chưa, có gắn khách Abc không); mỗi bảng đang trỏ tới việc / khách / nhãn 1 dòng (dò mọi khoá ngoại; số dòng, "Xoá cùng (tự sinh)" —
+  lịch sử hoạt động, lịch sử sprint, thứ tự cá nhân, thông báo, dòng gắn khách–việc — hay "CHẶN", tối đa 5 dòng mẫu). Từ 2 việc trở lên,
+  việc không gắn khách Abc, hay có dòng CHẶN → file SQL không xoá gì, phát hành vẫn chạy. Đã xoá → 0 dòng. Chọn bằng `--only OGS-411`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -232,7 +251,11 @@ Thêm lần chuyển mới:
 | `data-fix-ogs394.ts` | Mục chỉ xem trước của OGS-394 — khách «Dealing contract» đang Đang chào dịch vụ → Đang đàm phán HĐ (thuần) |
 | `data-fix-ogs359.ts` | Mục chỉ xem trước của OGS-359 — ẩn cột URL / Created time của bảng Working link khách (thuần) |
 | `data-fix-ogs355.ts` | Mục chỉ xem trước của OGS-355 — space General sang mẫu Đơn giản, việc sang Không gian General (thuần) |
+| `data-fix-ogs329.ts` | Mục chỉ xem trước của OGS-329 — điền danh sách vai V6.3 cho tài khoản đang có vai (thuần) |
 | `data-fix-ogs396.ts` | Mục chỉ xem trước của OGS-396 — gán Type cho Working File Tài chính cũ theo Nhóm (thuần) |
+| `data-fix-ogs409.ts` | Mục chỉ xem trước của OGS-409 — xoá khách nhập thử «Abc» (CUS001), liệt kê mọi dữ liệu gắn kèm (thuần) |
+| `data-fix-ogs410.ts` | Mục chỉ xem trước của OGS-410 — xoá nhãn của khách thử «Abc» (CUS001) rồi xoá khách, liệt kê nhãn + dữ liệu gắn kèm (thuần) |
+| `data-fix-ogs411.ts` | Mục chỉ xem trước của OGS-411 — xoá việc thử gắn nhãn «asdasa», rồi xoá nhãn và khách thử «Abc» (CUS001), liệt kê việc + dữ liệu gắn kèm (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

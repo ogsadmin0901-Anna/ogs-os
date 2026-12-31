@@ -60,7 +60,7 @@ const vi = {
     NPAT: "Lợi nhuận sau thuế",
   },
   footNote:
-    "Kế hoạch = bảng Kế hoạch tháng của Tài chính. Mọi khoản chi danh mục Lương nằm ở dòng Chi phí nhân sự (không gồm delivery), chưa tách lương đội thực hiện sang Chi phí trực tiếp. Khấu hao và Thuế TNDN chưa có nguồn số (N/A) — Lợi nhuận trước / sau thuế chưa trừ 2 khoản này.",
+    "Kế hoạch = bảng Kế hoạch tháng của Tài chính. Mọi khoản chi danh mục Lương nằm ở dòng Chi phí nhân sự (không gồm delivery), chưa tách lương đội thực hiện sang Chi phí trực tiếp. Khấu hao và Thuế TNDN chưa có nguồn số (N/A) — Lợi nhuận trước / sau thuế thực tế chưa trừ 2 khoản này nên ô Chênh lệch và % đạt của 2 dòng đó để N/A.",
   missing: "N/A",
   points: "đpt",
   noData: "Kỳ này chưa có dữ liệu",
@@ -240,7 +240,7 @@ const en: FinMessages = {
     NPAT: "Net profit after tax",
   },
   footNote:
-    "Budget = Finance monthly plan table. All Payroll-category expenses sit in Staff costs (delivery payroll not split yet). D&A and corporate income tax have no data source yet (N/A) — profit before / after tax does not deduct them.",
+    "Budget = Finance monthly plan table. All Payroll-category expenses sit in Staff costs (delivery payroll not split yet). D&A and corporate income tax have no data source yet (N/A) — actual profit before / after tax does not deduct them, so their variance and % achieved show N/A.",
   missing: "N/A",
   points: "pts",
   noData: "No data for this period yet",

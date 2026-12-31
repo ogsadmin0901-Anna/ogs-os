@@ -4,8 +4,10 @@ import { db } from "@/lib/db";
 import { readableWorkItemWhere } from "@/lib/authz";
 import type { AuthSession } from "@/lib/require-auth";
 import { requireFinanceView } from "@/lib/finance/finance-access";
-import { buildArApAging, loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
-import { contractStatusOfCode, invoiceStatusMatches, type FinanceFilters } from "@/lib/finance/finance-filter-model";
+import { buildArApAging, loadBankMonthRows, loadBankRows, loadContractRows, loadExpenseRows, loadInvoiceRows } from "@/lib/finance/finance-queries";
+import { bankAccountsOf, bankPeriodOf, bankPeriodSummary, filterBankRows, isBankReconStatus, type BankPeriodSummary } from "@/lib/finance/bank-tab-model";
+import type { MonthRow } from "@/lib/finance/bank-sheet06-model";
+import { contractStatusOfCode, invoiceStatusMatches, monthBounds, type FinanceFilters } from "@/lib/finance/finance-filter-model";
 import {
   andWhere,
   contractScope,
@@ -23,6 +25,9 @@ import { buildDashboard, dashboardAsOf, dashboardChartMonths, dashboardRange, ty
 import { buildBankMonthRows } from "@/lib/finance/bank-balance-queries";
 import { EMPTY_FILTERS } from "@/lib/finance/pnl-model";
 import { vnDateOnly } from "@/lib/vn-time";
+import { buildBudgetLines, expenseStatusMatches, type ExpenseBudgetView } from "@/lib/finance/expense-tab-model";
+import { monthsInRange } from "@/lib/finance/finance-export-model";
+import { withVat } from "@/lib/finance/finance-formulas";
 import { ymd, type BankRow, type ContractRow, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
 import {
   bankMatchMatches,
@@ -287,19 +292,78 @@ export async function loadContractRowsFor(f: FinanceFilters): Promise<ContractRo
 }
 
 /**
- * Khoản chi: ngày chi trong From–To + Client / Brand; Status Đã trả (đã nối giao dịch NH) / Chưa trả.
+ * Khoản chi: ngày chi trong From–To + Client / Brand; OGS-403: Status = Status tự tính (Chờ duyệt / Từ chối / Đã thanh toán / Quá hạn /
+ * Thanh toán một phần / Chưa thanh toán — expense-tab-model.ts) → lọc sau khi tính. Dùng chung bảng 12 cột, 4 thẻ KPI và file xuất.
  * `editId` (?edit= — link "Sửa khoản chi" từ tab P&L): luôn có dòng đó dù ngoài bộ lọc, để form sửa mở được.
  */
 export async function loadExpenseRowsFor(f: FinanceFilters, editId: string | null): Promise<ExpenseRow[]> {
-  const status: Prisma.FinExpenseWhereInput | null =
-    f.status === "PAID" ? { bankTransactionId: { not: null } } : f.status === "UNPAID" ? { bankTransactionId: null } : null;
-  const rows = await loadExpenseRows(andWhere<Prisma.FinExpenseWhereInput>({ date: dateRange(f) }, expenseScope(f), status));
+  const rows = (await loadExpenseRows(andWhere<Prisma.FinExpenseWhereInput>({ date: dateRange(f) }, expenseScope(f)))).filter((r) =>
+    expenseStatusMatches(f.status, r.status),
+  );
   if (!editId || rows.some((r) => r.id === editId)) return rows;
   return [...(await loadExpenseRows({ id: editId })), ...rows];
 }
 
-/** Giao dịch NH: ngày trong From–To (không theo Client / Brand). */
-/** OGS-250: 25 cột sheet 05 — số dư tính trên mọi giao dịch, rồi lọc theo From–To (Transaction Date). */
-export async function loadBankRowsFor(f: FinanceFilters): Promise<BankRow[]> {
-  return loadBankRows({ from: f.from, to: f.to });
+/**
+ * OGS-403 — khối Budget dưới 4 thẻ KPI: mỗi Cost Center × tháng trong kỳ đang lọc có budget hoặc có thực chi. Thực chi = Σ Tổng phải trả
+ * (gồm VAT) của khoản chi ĐÃ DUYỆT theo Cost Center + tháng của ngày chi (Accounting Period của FO, dồn tích). Budget là số cấp công ty →
+ * không theo bộ lọc Client / Brand / Status.
+ */
+export async function loadExpenseBudget(f: FinanceFilters): Promise<ExpenseBudgetView> {
+  await requireFinanceView();
+  const periods = monthsInRange(f.from, f.to);
+  const first = monthBounds(periods[0]).from;
+  const last = monthBounds(periods[periods.length - 1]).to;
+  const [centers, budgets, expenses] = await Promise.all([
+    db.finCostCenter.findMany({ select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
+    db.finCostCenterBudget.findMany({ where: { period: { in: periods } }, select: { costCenterId: true, period: true, amount: true, note: true } }),
+    db.finExpense.findMany({
+      where: { approvalStatus: "DA_DUYET", costCenterId: { not: null }, date: { gte: dbDay(first), lte: dbDay(last) } },
+      select: { costCenterId: true, date: true, amountExVat: true, vatRate: true },
+    }),
+  ]);
+  return {
+    periods,
+    costCenters: centers.map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })),
+    lines: buildBudgetLines({
+      periods,
+      centers,
+      budgets: budgets.map((b) => ({ costCenterId: b.costCenterId, period: b.period, amount: num(b.amount), note: b.note })),
+      actuals: expenses.map((e) => ({ costCenterId: e.costCenterId!, period: ymd(e.date)!.slice(0, 7), gross: withVat(num(e.amountExVat), num(e.vatRate)) })),
+    }),
+  };
+}
+
+/**
+ * OGS-250: 25 cột sheet 05 — số dư tính trên mọi giao dịch, rồi lọc. OGS-404: tab Ngân hàng & Đối soát lọc theo Kỳ (tháng của ngày Từ),
+ * Tài khoản (?account=) và Trạng thái đối soát (?status=) — cùng cách lọc với bảng trên màn (file Xuất Excel / CSV "Bảng đang xem").
+ */
+export async function loadBankRowsFor(f: FinanceFilters, account: string | null): Promise<BankRow[]> {
+  return filterBankRows(await loadBankRows(), { month: bankPeriodOf(f.from), account, status: isBankReconStatus(f.status) ? f.status : null });
+}
+
+/** OGS-404: dữ liệu tab Ngân hàng & Đối soát (cả 2 sub-tab). */
+export interface BankTabView {
+  /** Kỳ "YYYY-MM". */
+  month: string;
+  /** Giao dịch của kỳ + tài khoản đang chọn (CHƯA lọc trạng thái — thẻ đếm cần đủ). */
+  rows: BankRow[];
+  /** Tài khoản có trong giao dịch (ô Tài khoản). */
+  accounts: string[];
+  /** Bảng B sheet 06 (mọi tháng, gộp mọi tài khoản). */
+  months: MonthRow[];
+  /** 4 KPI của kỳ (Bảng B gộp mọi tài khoản). */
+  summary: BankPeriodSummary;
+}
+
+export async function loadBankTabView(f: FinanceFilters, account: string | null): Promise<BankTabView> {
+  const month = bankPeriodOf(f.from);
+  const [all, months] = await Promise.all([loadBankRows(), loadBankMonthRows()]);
+  return {
+    month,
+    rows: filterBankRows(all, { month, account, status: null }),
+    accounts: bankAccountsOf(all),
+    months,
+    summary: bankPeriodSummary(months, month),
+  };
 }

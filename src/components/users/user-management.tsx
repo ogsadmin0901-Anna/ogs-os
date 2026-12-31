@@ -25,14 +25,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createUser, updateUser, deleteUser, lockUser, unlockUser, setSalaryAccess, type UserListRow } from "@/actions/users";
-import { setUserV63Role } from "@/actions/v63-access";
+import { setUserV63Roles } from "@/actions/v63-access";
 import {
-  V63_ROLE_FIELD_VALUES,
-  V63_ROLE_UNSET,
+  V63_ROLE_CHOICES,
+  toggleV63Role,
   v63RoleFieldMode,
-  v63RoleFromField,
   v63RoleOptionDisabled,
-  v63RoleToField,
+  v63RolesChanged,
+  v63RolesFieldError,
+  v63RolesToField,
 } from "@/lib/users/v63-role-field-model";
 import { STATUS_BADGE } from "@/lib/users/account-status-model";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -132,7 +133,9 @@ export function UserManagement({
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedRole, setSelectedRole] = useState<string>("DEV");
-  const [selectedV63, setSelectedV63] = useState<string>(V63_ROLE_UNSET);
+  // OGS-329: ô Vai trò chọn nhiều — danh sách vai đang tick (vai tick đầu tiên = vai chính).
+  const [selectedV63, setSelectedV63] = useState<string[]>([]);
+  const [v63Error, setV63Error] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
@@ -143,6 +146,7 @@ export function UserManagement({
   const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null);
   const dialogTitleId = useId();
   const v63LabelId = useId();
+  const v63HintId = useId();
   const dialogRef = useFocusTrap<HTMLDivElement>({ active: dialogOpen });
   // Chỉ ADMIN mới cấp được role Admin / sửa, khoá, xoá tài khoản Admin (server chặn trong actions/users — ở đây chỉ ẩn nút;
   // luật ẩn / hiện từng thao tác của dòng: lib/users/user-row-actions-model).
@@ -158,16 +162,21 @@ export function UserManagement({
         canEdit: permissions.canEditV63Role,
         actorIsCeo: permissions.canAssignV63Ceo,
         targetAccountRole: editingUser.role,
-        targetV63Role: editingUser.v63Role,
+        targetV63Role: v63RolesToField(editingUser),
       })
     : null;
   // Tên vai dùng chung với menu / ô Account (common.v63Nav.role — OGS-226: Việt hoá, có vai gộp Tài chính & Nhân sự).
-  const v63Label = (value: string) => (value === V63_ROLE_UNSET ? t("v63RoleUnset") : tRole(value));
-  const v63Options = V63_ROLE_FIELD_VALUES.map((value) => ({
+  // OGS-329: nhiều vai → tên các vai cách nhau bằng dấu phẩy; chưa có vai → "Chưa gán".
+  const v63Names = (roles: readonly string[]) => (roles.length ? roles.map((r) => tRole(r)).join(", ") : t("v63RoleUnset"));
+  const v63Options = V63_ROLE_CHOICES.map((value) => ({
     value,
-    label: v63Label(value),
+    label: tRole(value),
     disabled: v63RoleOptionDisabled(permissions.canAssignV63Ceo, value),
   }));
+  function toggleV63(value: string) {
+    setV63Error(null);
+    setSelectedV63((cur) => toggleV63Role(cur, value));
+  }
 
   // Close the user create/edit modal on Escape.
   useEffect(() => {
@@ -217,12 +226,24 @@ export function UserManagement({
   function openEdit(user: User) {
     setEditingUser(user);
     setSelectedRole(user.role);
-    setSelectedV63(v63RoleToField(user.v63Role));
+    setSelectedV63(v63RolesToField(user));
+    setV63Error(null);
     setDialogOpen(true);
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // OGS-329 (AC8): bỏ hết vai → báo "Chọn ít nhất 1 vai", không lưu gì (máy chủ cũng chặn).
+    const before = editingUser ? v63RolesToField(editingUser) : [];
+    const v63Dirty = !!editingUser && v63Mode === "edit" && v63RolesChanged(before, selectedV63);
+    if (v63Dirty) {
+      const fieldError = v63RolesFieldError(selectedV63);
+      if (fieldError) {
+        setV63Error(t("v63RolesRequired"));
+        toast.error(t("v63RolesRequired"));
+        return;
+      }
+    }
     setLoading(true);
 
     const formData = new FormData(e.currentTarget);
@@ -243,13 +264,12 @@ export function UserManagement({
         if (data.password) updateData.password = data.password;
         await updateUser(editingUser.id, updateData);
         toast.success(t("userUpdated"));
-        const nextV63 = v63RoleFromField(selectedV63);
-        if (v63Mode === "edit" && nextV63 !== (editingUser.v63Role ?? null)) {
+        if (v63Dirty) {
           try {
-            await setUserV63Role(editingUser.id, nextV63);
-            toast.success(t("v63RoleUpdated", { name: data.name, role: v63Label(selectedV63) }));
+            await setUserV63Roles(editingUser.id, selectedV63);
+            toast.success(t("v63RoleUpdated", { name: data.name, role: v63Names(selectedV63) }));
           } catch (err) {
-            // Bị từ chối / lỗi: báo và giữ hộp mở (phần thông tin khác đã lưu).
+            // Bị từ chối / lỗi: báo và giữ hộp mở, giữ nguyên các vai đang tick (phần thông tin khác đã lưu).
             toast.error(actionErrorMessage(err, t("v63RoleFailed")));
             router.refresh();
             return;
@@ -525,19 +545,48 @@ export function UserManagement({
                 <Label id={v63LabelId} className="text-[13px] font-medium text-slate-700">{t("fieldV63Role")}</Label>
                 {v63Mode === "edit" ? (
                   <>
-                    <CustomSelect
-                      value={selectedV63}
-                      onChange={setSelectedV63}
-                      options={v63Options}
-                      aria-labelledby={v63LabelId}
-                    />
+                    {/* OGS-329: danh sách tick chọn nhiều vai — mỗi dòng cao ≥ 44px để bấm dễ trên iPhone, chữ xuống dòng không tràn. */}
+                    <div role="group" aria-labelledby={v63LabelId} aria-describedby={v63HintId} className="space-y-1">
+                      {v63Options.map((o) => {
+                        const checked = selectedV63.includes(o.value);
+                        const primary = checked && selectedV63[0] === o.value;
+                        return (
+                          <label
+                            key={o.value}
+                            className={`flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-[14px] transition-colors md:min-h-10 md:text-[13px] ${
+                              o.disabled
+                                ? "cursor-not-allowed border-slate-100 bg-slate-50 text-slate-400"
+                                : checked
+                                  ? "cursor-pointer border-blue-200 bg-blue-50/60 text-slate-800"
+                                  : "cursor-pointer border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              className="h-5 w-5 shrink-0 accent-blue-600 md:h-4 md:w-4"
+                              checked={checked}
+                              disabled={o.disabled || loading}
+                              onChange={() => toggleV63(o.value)}
+                            />
+                            <span className="min-w-0 flex-1 break-words">{o.label}</span>
+                            {primary && selectedV63.length > 1 && (
+                              <span className="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-medium text-blue-700">{t("v63RolePrimary")}</span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <p id={v63HintId} className="text-[12px] leading-snug text-slate-400">{t("v63RolesHint")}</p>
+                    {v63Error && (
+                      <p role="alert" className="text-[12px] font-medium leading-snug text-red-600">{v63Error}</p>
+                    )}
                     {!permissions.canAssignV63Ceo && (
                       <p className="text-[12px] leading-snug text-slate-400">{t("v63RoleCeoOnly")}</p>
                     )}
                   </>
                 ) : (
                   <div className="space-y-1">
-                    <p className="text-[13px] text-slate-600">{v63Label(v63RoleToField(editingUser.v63Role))}</p>
+                    <p className="text-[13px] text-slate-600">{v63Names(v63RolesToField(editingUser))}</p>
                     <p className="text-[12px] leading-snug text-slate-400">
                       {v63Mode === "bot" ? t("v63RoleBot") : v63Mode === "ceoLocked" ? t("v63RoleCeoLocked") : t("v63RoleReadonly")}
                     </p>

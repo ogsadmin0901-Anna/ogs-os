@@ -1,5 +1,5 @@
 import { isCeoRoleKey, V63_CEO_ROLE } from "@/lib/rbac/role-admin-model";
-import { V63_ROLES, v63CurrentRole, type V63Role } from "@/lib/rbac/v63-model";
+import { V63_MSG, V63_ROLES, v63CurrentRole, v63RolesOfUser, type V63Role } from "@/lib/rbac/v63-model";
 
 // Ô "Vai trò V6.3" trong hộp sửa người dùng (OGS-219) — THUẦN, dùng chung máy chủ (src/actions/v63-access.ts, bộ nạp /users) và giao
 // diện (src/components/users/user-management.tsx); test: v63-role-field-model.test.ts.
@@ -51,15 +51,43 @@ export function v63RoleFieldMode(input: {
   canEdit: boolean;
   actorIsCeo: boolean;
   targetAccountRole: string;
-  targetV63Role: string | null | undefined;
+  /** Vai của người được sửa — 1 mã (cột v63_role) hoặc danh sách (OGS-329). */
+  targetV63Role: string | readonly string[] | null | undefined;
 }): V63RoleFieldMode {
   if (input.targetAccountRole === "SYSTEM") return "bot";
   if (!input.canEdit) return "readonly";
-  if (input.targetV63Role === V63_CEO_ROLE && !input.actorIsCeo) return "ceoLocked";
+  const target = input.targetV63Role;
+  const isCeo = typeof target === "string" ? target === V63_CEO_ROLE : (target ?? []).includes(V63_CEO_ROLE);
+  if (isCeo && !input.actorIsCeo) return "ceoLocked";
   return "edit";
 }
 
 /** Lựa chọn bị mờ: CEO khi người làm chưa là CEO (máy chủ vẫn chặn nếu gọi thẳng). */
 export function v63RoleOptionDisabled(actorIsCeo: boolean, value: string): boolean {
   return value === V63_CEO_ROLE && !actorIsCeo;
+}
+
+// ---------- OGS-329: ô Vai trò chọn nhiều (danh sách tick) ----------
+
+/** Các vai tick được, đúng thứ tự hiện nay (không còn dòng "Chưa gán" — phải chọn ít nhất 1 vai). */
+export const V63_ROLE_CHOICES: readonly V63Role[] = V63_ROLES;
+
+/** Vai đang giữ của 1 dòng người dùng → lựa chọn ban đầu của ô (vai chính đứng đầu; vai đã bỏ hiện thành vai thay thế). */
+export function v63RolesToField(user: { v63Role?: string | null; v63Roles?: readonly string[] | null }): V63Role[] {
+  return v63RolesOfUser({ v63Role: user.v63Role ?? null, v63Roles: user.v63Roles ?? [] });
+}
+
+/** Tick / bỏ tick 1 vai: tick thêm → nối vào cuối (vai tick đầu tiên là vai chính); bỏ tick → bỏ khỏi danh sách, giữ thứ tự còn lại. */
+export function toggleV63Role(selected: readonly string[], value: string): string[] {
+  return selected.includes(value) ? selected.filter((r) => r !== value) : [...selected, value];
+}
+
+/** Lỗi của ô trước khi lưu (null = hợp lệ): bỏ hết vai → "Chọn ít nhất 1 vai". */
+export function v63RolesFieldError(selected: readonly string[]): string | null {
+  return selected.length === 0 ? V63_MSG.rolesRequired : null;
+}
+
+/** Danh sách có khác lúc mở hộp không (so cả thứ tự — đổi vai chính cũng là đổi). */
+export function v63RolesChanged(before: readonly string[], after: readonly string[]): boolean {
+  return before.length !== after.length || before.some((r, i) => r !== after[i]);
 }

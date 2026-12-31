@@ -1,7 +1,7 @@
 import { forbidden } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { requireAuth } from "@/lib/require-auth";
-import { v63RoleOf } from "@/lib/rbac/forbidden";
+import { v63RolesOf } from "@/lib/rbac/forbidden";
 import { canOpenMyTeam } from "@/lib/app-shell/v63-frame-model";
 import { MyTeamView } from "@/components/my-team/my-team-view";
 
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function MyTeamPage() {
   const session = await requireAuth();
-  if (!canOpenMyTeam(await v63RoleOf(session.user.id))) forbidden();
+  if (!canOpenMyTeam(await v63RolesOf(session.user.id))) forbidden();
   const t = await getTranslations("app.dashboard.team.page");
   return (
     <div data-page="my-team" className="min-w-0">

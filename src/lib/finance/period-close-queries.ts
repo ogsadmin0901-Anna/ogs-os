@@ -2,14 +2,14 @@ import "server-only";
 import { db } from "@/lib/db";
 import { canApproveFinPeriodReopen, requireFinanceView } from "@/lib/finance/finance-access";
 import type { PeriodLogRow } from "@/lib/finance/finance-model";
-import { monthKeyOf, recentMonths } from "@/lib/finance/period-lock";
+import { recentMonths } from "@/lib/finance/period-lock";
 import {
   checklistOf,
-  countByMonth,
+  countsByMonth,
   periodRowAbilities,
   periodStateOf,
   REOPEN_PENDING,
-  unmatchedByMonth,
+  UNMATCHED_TOLERANCE_VND,
   type PeriodChecklist,
   type PeriodCloseViewer,
   type PeriodRowAbilities,
@@ -23,7 +23,6 @@ import {
 //    trước khóa kỳ" của Báo cáo và action khóa kỳ (ghi số mục tồn vào nhật ký) → 3 chỗ luôn cùng số.
 //  - loadPeriodCloseView: finance.view. Nhật ký chỉ cho finance.manage hoặc CEO duyệt mở kỳ.
 
-const num = (d: unknown): number => (d == null ? 0 : Number(d));
 const day = (ymdText: string) => new Date(`${ymdText}T00:00:00.000Z`);
 
 function nextMonth(month: string): string {
@@ -36,17 +35,27 @@ export async function periodChecklists(months: readonly string[]): Promise<Map<s
   if (months.length === 0) return new Map();
   const sorted = [...months].sort();
   const range = { gte: day(`${sorted[0]}-01`), lt: day(`${nextMonth(sorted[sorted.length - 1])}-01`) };
-  const [bankTxns, unclassified, invoicesNoDate] = await Promise.all([
-    db.finBankTransaction.findMany({ where: { date: range }, select: { date: true, direction: true, amount: true, matches: { select: { amount: true } } } }),
+  // Đếm tổng hợp ở DB theo tháng (góp ý Review: không đọc từng GD / khoản chi). Tháng theo cột @db.Date (lịch VN, như monthKeyOf).
+  const [bankRows, unclassifiedRows, invoicesNoDate] = await Promise.all([
+    // GD NH chưa khớp: |Số tiền − Σ số đã khớp| > 1₫ — cùng luật unmatchedOf của Tổng quan (UNMATCHED_TOLERANCE_VND).
+    db.$queryRaw<{ month: string; n: bigint }[]>`
+      SELECT to_char(t."date", 'YYYY-MM') AS month, COUNT(*) AS n
+      FROM "fin_bank_txn" t
+      LEFT JOIN (SELECT "bank_txn_id", SUM("amount") AS matched FROM "fin_bank_match" GROUP BY "bank_txn_id") m ON m."bank_txn_id" = t."id"
+      WHERE t."date" >= ${range.gte} AND t."date" < ${range.lt}
+        AND ABS(t."amount" - COALESCE(m.matched, 0)) > ${UNMATCHED_TOLERANCE_VND}
+      GROUP BY 1`,
     // "Chưa phân loại" = khoản chi chưa có Category (như lọc "Chưa phân loại" của tab Chi phí — OGS-203).
-    db.finExpense.findMany({ where: { date: range, categoryId: null }, select: { date: true } }),
+    db.$queryRaw<{ month: string; n: bigint }[]>`
+      SELECT to_char(e."date", 'YYYY-MM') AS month, COUNT(*) AS n
+      FROM "fin_expense" e
+      WHERE e."date" >= ${range.gte} AND e."date" < ${range.lt} AND e."category_id" IS NULL
+      GROUP BY 1`,
     // Bị loại khỏi MỌI kỳ theo D1 (revenueDateWhere): trống cả Ngày ghi nhận lẫn Ngày hóa đơn — chỉ hóa đơn loại Doanh thu (vào P&L).
     db.finInvoice.count({ where: { revenueRecognitionDate: null, issueDate: null, revenueType: "REVENUE" } }),
   ]);
-  const unmatched = unmatchedByMonth(
-    bankTxns.map((t) => ({ month: monthKeyOf(t.date), direction: t.direction, amount: num(t.amount), matched: t.matches.reduce((s, m) => s + num(m.amount), 0) })),
-  );
-  const noCategory = countByMonth(unclassified.map((e) => monthKeyOf(e.date)));
+  const unmatched = countsByMonth(bankRows);
+  const noCategory = countsByMonth(unclassifiedRows);
   return new Map(months.map((m) => [m, checklistOf(m, unmatched, noCategory, invoicesNoDate)]));
 }
 

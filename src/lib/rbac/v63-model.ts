@@ -2,6 +2,7 @@ import type { PermissionKey } from "@/lib/rbac/catalog";
 
 // Vai trò V6.3 (OGS-166) — THUẦN, dùng chung server / client / script; test: v63-model.test.ts.
 // Lưu ở cột User.v63_role (mã cố định, không dịch, tối đa 10 ký tự). null = người dùng cũ (Admin, Dev, QA, bot…): menu + quyền như trước.
+// OGS-329: 1 tài khoản giữ được nhiều vai — cột User.v63_roles (mảng), v63_role = vai chính (phần tử đầu). Đọc vai qua v63RolesOfUser.
 // Mỗi mã ↔ 1 role hệ thống "v63_<mã>" trong bảng role (quyền theo V63_ROLE_GRANTS của catalog.ts).
 
 /** 5 vai đơn (OGS-166) — bảng quyền gốc, file SQL OGS-166 / OGS-186. */
@@ -53,23 +54,60 @@ export function parseV63Role(value: unknown): V63Role | null {
   return isV63Role(role) ? role : null;
 }
 
-/** Các vai đơn mà 1 vai bao gồm: vai đơn → chính nó; finppl → fin, ppl; salesops (đã bỏ) → mgr. Lạ / null → []. */
-export function v63RoleParts(raw: string | null | undefined): V63BaseRole[] {
-  const role = parseV63Role(raw);
-  if (!role) return [];
-  if (role in V63_COMBINED_ROLES) return [...V63_COMBINED_ROLES[role as V63CombinedRole]];
-  return [role as V63BaseRole];
+// ---------- Nhiều vai trên 1 tài khoản (OGS-329, Anna chốt 29/12) ----------
+// Tài khoản giữ được nhiều vai V6.3: cột User.v63_roles (mảng) = mọi vai đang giữ, User.v63_role = vai chính (phần tử đầu) để code cũ
+// vẫn chạy. Quyền = HỢP quyền mọi vai: có 1 vai cho phép là được. Mọi hàm kiểm vai dưới đây nhận 1 mã HOẶC danh sách mã.
+
+/** Vai đang giữ: 1 mã (cột v63_role) hoặc danh sách mã (cột v63_roles — OGS-329). null / [] = không có vai V6.3 (người dùng cũ). */
+export type V63RoleInput = string | readonly string[] | null | undefined;
+
+/** Đọc 1 hay nhiều mã: bỏ mã lạ, vai đã bỏ → vai thay thế, bỏ trùng, giữ thứ tự (phần tử đầu = vai chính). */
+export function parseV63Roles(input: V63RoleInput): V63Role[] {
+  const raw: readonly unknown[] = input === null || input === undefined ? [] : typeof input === "string" ? [input] : input;
+  const out: V63Role[] = [];
+  for (const value of raw) {
+    const role = parseV63Role(value);
+    if (role && !out.includes(role)) out.push(role);
+  }
+  return out;
+}
+
+/**
+ * HÀM GỘP DÙNG CHUNG (OGS-329): danh sách vai của 1 tài khoản từ 2 cột. Vai chính (v63_role) trống / lạ → [] (người dùng cũ, như trước).
+ * Danh sách (v63_roles) chứa vai chính → vai chính đứng đầu + các vai còn lại; danh sách trống hoặc lệch (không chứa vai chính — vd cột
+ * v63_role bị sửa tay, chưa chạy file SQL điền danh sách) → chỉ vai chính, đúng hành vi 1 vai trước đây.
+ */
+export function v63RolesOfUser(user: { v63Role: string | null | undefined; v63Roles?: readonly string[] | null }): V63Role[] {
+  const primary = parseV63Role(user.v63Role);
+  if (!primary) return [];
+  const list = parseV63Roles(user.v63Roles ?? []);
+  if (!list.includes(primary)) return [primary];
+  return [primary, ...list.filter((r) => r !== primary)];
+}
+
+/** Các vai đơn mà (các) vai bao gồm: vai đơn → chính nó; finppl → fin, ppl; salesops (đã bỏ) → mgr; nhiều vai → hợp. Lạ / null → []. */
+export function v63RoleParts(input: V63RoleInput): V63BaseRole[] {
+  const out: V63BaseRole[] = [];
+  for (const role of parseV63Roles(input)) {
+    const parts = role in V63_COMBINED_ROLES ? V63_COMBINED_ROLES[role as V63CombinedRole] : [role as V63BaseRole];
+    for (const p of parts) if (!out.includes(p)) out.push(p);
+  }
+  return out;
+}
+
+function singleHasRole(role: V63Role, want: V63Role): boolean {
+  if (role === want) return true;
+  if (want in V63_COMBINED_ROLES) return false;
+  return role in V63_COMBINED_ROLES ? (V63_COMBINED_ROLES[role as V63CombinedRole] as readonly V63Role[]).includes(want) : false;
 }
 
 /**
  * HÀM DÙNG CHUNG kiểm "có vai X" (OGS-226): vai gộp được tính là có mọi vai đơn bên trong (finppl qua được mọi chỗ kiểm fin và ppl).
+ * OGS-329: nhận cả danh sách vai — có ít nhất 1 vai tính là có X thì được (hợp quyền).
  * Mọi chỗ kiểm vai V6.3 dùng hàm này thay cho so sánh `role === "fin"`.
  */
-export function v63HasRole(raw: string | null | undefined, want: V63Role): boolean {
-  const role = parseV63Role(raw);
-  if (!role) return false;
-  if (role === want) return true;
-  return want in V63_COMBINED_ROLES ? false : v63RoleParts(role).includes(want as V63BaseRole);
+export function v63HasRole(input: V63RoleInput, want: V63Role): boolean {
+  return parseV63Roles(input).some((role) => singleHasRole(role, want));
 }
 
 /** Mọi mã ở cột v63_role tính là có vai `want` (fin → fin, finppl; mgr → mgr, salesops đã bỏ) — dùng cho truy vấn theo cột v63_role. */
@@ -118,17 +156,52 @@ export function v63GroupRoleKeys(roleKeys: readonly string[]): readonly string[]
  * Đồng bộ phần gán vai trò khi đổi v63_role: từ các key role đang gán, trả key cần gỡ (role v63_* khác vai trò mới) và key cần thêm
  * (role v63_* của vai trò mới, nếu chưa có). Role cũ (admin, dev, ceo, hr…) không bao giờ nằm trong 2 danh sách.
  */
-export function v63RoleSyncPlan(assignedRoleKeys: readonly string[], next: V63Role | null): { remove: string[]; add: string[] } {
-  const target = next ? v63RoleKey(next) : null;
-  const remove = assignedRoleKeys.filter((k) => isV63RoleKey(k) && k !== target);
-  const add = target && !assignedRoleKeys.includes(target) ? [target] : [];
+export function v63RoleSyncPlan(
+  assignedRoleKeys: readonly string[],
+  next: V63Role | readonly V63Role[] | null,
+): { remove: string[]; add: string[] } {
+  // OGS-329: nhiều vai → giữ đúng 1 role v63_* cho MỖI vai đang giữ.
+  const targets: string[] = parseV63Roles(next).map(v63RoleKey);
+  const remove = assignedRoleKeys.filter((k) => isV63RoleKey(k) && !targets.includes(k));
+  const add = targets.filter((k) => !assignedRoleKeys.includes(k));
   return { remove, add };
+}
+
+/**
+ * Điều kiện truy vấn "người có vai `want`" theo 2 cột (OGS-329): vai chính (v63_role) hoặc danh sách vai (v63_roles). Kiểu thuần (không
+ * import Prisma) — dùng được trong where của prisma.user.
+ */
+export function v63UserRoleWhere(want: V63Role): { OR: [{ v63Role: { in: string[] } }, { v63Roles: { hasSome: string[] } }] } {
+  const codes = v63RolesWith(want);
+  return { OR: [{ v63Role: { in: codes } }, { v63Roles: { hasSome: codes } }] };
+}
+
+/**
+ * Đọc danh sách vai gửi lên từ ô Vai trò (OGS-329): phải là mảng mã chọn được (vai đã bỏ salesops → lỗi), bỏ trùng, giữ thứ tự (phần tử
+ * đầu = vai chính). Mảng rỗng → lỗi "Chọn ít nhất 1 vai".
+ */
+export function normalizeV63RoleSelection(raw: unknown): { roles: V63Role[] } | { error: string } {
+  if (!Array.isArray(raw)) return { error: V63_MSG.invalidRole };
+  const roles: V63Role[] = [];
+  for (const value of raw) {
+    if (!isV63Role(value)) return { error: V63_MSG.invalidRole };
+    if (!roles.includes(value)) roles.push(value);
+  }
+  if (roles.length === 0) return { error: V63_MSG.rolesRequired };
+  return { roles };
+}
+
+/** So 2 danh sách vai không xét thứ tự (đổi vai chính vẫn tính là đổi — so riêng phần tử đầu). */
+export function sameV63RoleSet(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((r) => b.includes(r));
 }
 
 // ---------- Câu báo (máy chủ) ----------
 
 export const V63_MSG = {
   invalidRole: "Vai trò không hợp lệ",
+  /** OGS-329: ô Vai trò chọn nhiều — bỏ hết vai thì không lưu. */
+  rolesRequired: "Chọn ít nhất 1 vai",
   botNoRole: "Tài khoản hệ thống (bot) không gán vai trò",
   /** Role v63_* chưa có trong DB (chưa chạy file SQL tạo vai — vd vai gộp OGS-226 ở prisma/sql/manual). */
   roleNotReady: "Vai trò này chưa được tạo trên hệ thống — nhờ quản trị chạy file SQL tạo vai rồi thử lại",

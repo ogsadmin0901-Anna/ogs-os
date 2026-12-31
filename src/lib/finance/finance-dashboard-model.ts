@@ -7,6 +7,7 @@
 //     chỉ loại Doanh thu, trước VAT). Đặt cọc, Thu hộ (TK 3388) không cộng → cùng số tab P&L.
 //  2. Số dư ngân hàng = bank-balance-model.ts (đầu kỳ Opening tháng đầu kỳ từ FO + vào − ra; thiếu Opening → null). Không theo Client / Brand.
 //  3. Phải thu / Phải trả = AR & AP Tracker (buildArApAging — cùng hàm tab Công nợ, gồm VAT — D2) dồn tới ngày cuối kỳ (kỳ hiện tại: hôm nay).
+//     Phải trả theo luật OGS-403: khoản chi ĐÃ DUYỆT, còn phải trả = gồm VAT − Σ đợt chi (tới ngày tính).
 //  4. Thu thực tế / Chi thực tế = Tiền vào / Tiền ra (Money Out + Phí + VAT phí) của sổ ngân hàng trong kỳ — có cả cọc, thu hộ. Dòng tiền
 //     ròng = Thu − Chi (KHÔNG phải số dư).
 //  5. Biểu đồ: Tiền vào / ra 3 tháng liền nhau kết thúc ở tháng cuối kỳ.
@@ -59,10 +60,11 @@ export interface DashReceivable {
   received: number;
 }
 
-/** Khoản chi tới ngày To chưa trả (Phải trả — Trang chủ Finance). */
+/** Khoản chi đã duyệt có ngày ≤ To (Phải trả — Trang chủ Finance) — DB đã lọc; `paid` = Σ đợt chi có Ngày chi ≤ To (OGS-403). Thiếu `paid` = 0. */
 export interface DashPayable {
   amountExVat: number;
   vatRate: number;
+  paid?: number;
 }
 
 export interface DashBank {
@@ -91,9 +93,9 @@ export function receivableOf(rows: readonly DashReceivable[]): number {
   }, 0);
 }
 
-/** Phải trả — tiền gồm VAT của các khoản chi chưa trả. */
+/** Thẻ 4: Phải trả (AP) — Σ Còn phải trả (gồm VAT − đã thanh toán, chỉ phần > 0) của các khoản chi. */
 export function payableOf(rows: readonly DashPayable[]): number {
-  return rows.reduce((s, e) => s + withVat(e.amountExVat, e.vatRate), 0);
+  return rows.reduce((s, e) => s + Math.max(0, withVat(e.amountExVat, e.vatRate) - (e.paid ?? 0)), 0);
 }
 
 // ---------- Kỳ ----------

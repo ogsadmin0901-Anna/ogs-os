@@ -12,7 +12,7 @@ import type { Prisma } from "@prisma/client";
 import type { WorkViewScope } from "@/lib/tasks/work-view-model";
 import { CEO_ROLE_KEYS, FINANCE_ROLE_KEYS, type WorkAreaValue } from "@/lib/tasks/task-area-model";
 import { CLIENT_STATUSES, canCreateClient, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
-import { v63HasRole, type V63Role } from "@/lib/rbac/v63-model";
+import { parseV63Roles, v63HasRole, type V63Role, type V63RoleInput } from "@/lib/rbac/v63-model";
 import { parseGrowthSourceParam, type GrowthSource } from "@/lib/crm/growth-source-model";
 import { parseClientWorkServiceParam, type ClientWorkChip } from "@/lib/crm/clients-work-model";
 import { isWorkStatus, type WorkStatus } from "@/lib/work-item-status";
@@ -52,8 +52,10 @@ export interface ClientsViewer {
   kind: ClientsViewerKind;
   /** Vào được màn không (Nhân sự / không nhóm → false: trang 403, API 403). */
   canEnter: boolean;
-  /** Khoá vai hiển thị (common.v63Nav.role.<khoá>). */
+  /** Khoá vai hiển thị (common.v63Nav.role.<khoá>) — vai chính. */
   roleKey: V63Role;
+  /** OGS-329: mọi vai hiển thị (vai chính đứng đầu) — trang hiện cách nhau bằng dấu phẩy. */
+  roleKeys: V63Role[];
   /** Mọi khách (CEO, Tài chính) hay khách team mình + khách mình phụ trách (Quản lý, Staff). */
   seesAllClients: boolean;
   /** = can.createClient (giữ tên cũ cho chỗ gọi cũ). */
@@ -85,7 +87,10 @@ const NO_ACTIONS: ClientsActions = {
   editWork: false,
 };
 
-/** Nhóm vai theo phạm vi xem (OGS-174). Tài chính kiêm vai khác vẫn tính là Tài chính (chỉ đọc hồ sơ khách — isCustomerReadOnly). */
+/**
+ * Nhóm vai CHÍNH theo phạm vi xem (OGS-174) — quyết phạm vi khách (Tài chính mọi khách) và dòng tiền. Tài chính kiêm vai khác vẫn tính là
+ * Tài chính ở đây; thao tác được làm và khối việc thì tính GỘP mọi nhóm (OGS-329 — clientsViewerOf).
+ */
 export function clientsViewerKind(scope: WorkViewScope): ClientsViewerKind {
   if (scope.kind === "all") return "ceo";
   if (scope.groups.includes("finance")) return "finance";
@@ -102,6 +107,15 @@ export function clientsWorkAreas(kind: ClientsViewerKind): readonly WorkAreaValu
   return [];
 }
 
+/** OGS-329: khối việc gộp của mọi nhóm vai (Tài chính kiêm Quản lý → khối FIN + Client). CEO → null (mọi khối). */
+function scopeWorkAreas(scope: WorkViewScope): readonly WorkAreaValue[] | null {
+  if (scope.kind === "all") return null;
+  const out: WorkAreaValue[] = [];
+  if (scope.groups.includes("finance")) out.push("FINANCE");
+  if (scope.groups.includes("manager") || scope.groups.includes("staff")) out.push("CLIENTS");
+  return out;
+}
+
 /**
  * Tạo việc / Áp mẫu / đổi trạng thái ở tab Công việc của Client Studio: mọi vai vào được màn (CEO, Tài chính, Quản lý, Staff — người thật).
  * Anna 29/12 10:16: Tài chính không còn chỉ xem, được tạo và sửa việc (thay luật OGS-360 mục 8 cũ). Phạm vi việc vẫn theo khối (clientsWorkAreas);
@@ -116,29 +130,33 @@ const CLIENT_FINANCE_ROLE_KEYS: readonly string[] = [...CEO_ROLE_KEYS, ...FINANC
 
 /**
  * OGS-398 (Anna 30/12: "Chỉ có FIN & CEO"): khối "Tài chính khách hàng" của Client 360 chỉ hiện khi người dùng có vai thật CEO hoặc Tài chính
- * (gồm Tài chính & Nhân sự) — xét key role được gán (nhiều vai → có 1 vai CEO / Tài chính là đủ, TASK-0383) hoặc cột v63_role. KHÔNG xét quyền
- * money.collected.view và KHÔNG tính Admin là CEO. Bot không xem.
+ * (gồm Tài chính & Nhân sự) — xét key role được gán (nhiều vai → có 1 vai CEO / Tài chính là đủ, TASK-0383) hoặc vai V6.3 (OGS-329: 1 vai
+ * hoặc danh sách vai — có 1 vai CEO / Tài chính là đủ). KHÔNG xét quyền money.collected.view và KHÔNG tính Admin là CEO. Bot không xem.
  */
-export function canSeeClientFinance(input: { roleKeys: readonly string[]; v63Role: string | null; isBot: boolean }): boolean {
+export function canSeeClientFinance(input: { roleKeys: readonly string[]; v63Role: V63RoleInput; isBot: boolean }): boolean {
   if (input.isBot) return false;
   if (input.roleKeys.some((k) => CLIENT_FINANCE_ROLE_KEYS.includes(k))) return true;
   return v63HasRole(input.v63Role, "ceo") || v63HasRole(input.v63Role, "fin");
 }
 
 /**
- * Hàm quyền chung của Client Studio: vào được không, phạm vi khách, thao tác được làm, khối việc được thấy.
- * `roleKeys` = key role được gán (thiếu → coi như không có vai CEO / Tài chính: không thấy khối Tài chính khách hàng).
+ * Hàm quyền chung của Client Studio: vào được không, phạm vi khách, thao tác được làm, khối việc được thấy. OGS-329: gộp quyền mọi nhóm vai
+ * — có nhóm Quản lý kinh doanh (kể cả kiêm Tài chính) thì tạo / sửa khách; có Quản lý / Staff (kể cả kiêm Tài chính) thì thêm Working link.
+ * Chỉ Tài chính: hồ sơ khách chỉ xem (OGS-174), không thêm link; tab Công việc tạo / sửa việc khối FIN (Anna 29/12).
+ * `v63Role` = 1 vai hoặc danh sách vai V6.3 (OGS-329). `roleKeys` = key role được gán (thiếu → coi như không có vai CEO / Tài chính theo key).
  */
 export function clientsViewerOf(input: {
   scope: WorkViewScope;
   isBot: boolean;
   canSeeMoney: boolean;
-  v63Role: V63Role | null;
+  v63Role: V63RoleInput;
   roleKeys?: readonly string[];
 }): ClientsViewer {
   const kind = clientsViewerKind(input.scope);
   const manage = kind !== "none" && canCreateClient(input.scope, input.isBot);
   const writer = isClientsWorkWriter(input.scope, input.isBot);
+  // OGS-329: có nhóm vai kinh doanh (CEO / Quản lý / Staff) — tài khoản kiêm Tài chính vẫn được thao tác của vai kinh doanh.
+  const commercial = input.scope.kind === "all" || input.scope.groups.includes("manager") || input.scope.groups.includes("staff");
   const can: ClientsActions =
     kind === "none"
       ? NO_ACTIONS
@@ -147,24 +165,27 @@ export function clientsViewerOf(input: {
           editClient: manage,
           addContact: manage,
           dragKanban: manage,
-          // Working link giữ luật cũ: Tài chính không thêm link (canAddWorkingLink) — chỉ tab Công việc mở cho Tài chính.
-          addLink: writer && kind !== "finance",
+          // Working link giữ luật cũ: chỉ Tài chính không thêm link (canAddWorkingLink) — kiêm vai kinh doanh thì thêm được (OGS-329).
+          addLink: writer && commercial,
           createTask: writer,
           // Áp mẫu như Tạo việc — mọi vai vào được tab (kể cả Tài chính từ 29/12); trước OGS-360 chỉ CEO + Quản lý.
           applyTemplate: writer,
           editWork: writer,
         };
+  const roles = parseV63Roles(input.v63Role);
+  const roleKeys: V63Role[] = roles.length ? roles : [kind === "none" ? "ppl" : KIND_ROLE[kind]];
   return {
     kind,
     canEnter: kind !== "none",
-    roleKey: input.v63Role ?? (kind === "none" ? "ppl" : KIND_ROLE[kind]),
+    roleKey: roleKeys[0],
+    roleKeys,
     seesAllClients: kind === "ceo" || kind === "finance",
     canCreate: can.createClient,
     canManage: can.editClient,
     canSeeMoney: kind !== "none" && input.canSeeMoney,
     canSeeClientFinance: kind !== "none" && canSeeClientFinance({ roleKeys: input.roleKeys ?? [], v63Role: input.v63Role, isBot: input.isBot }),
     can,
-    workAreas: clientsWorkAreas(kind),
+    workAreas: kind === "none" ? [] : scopeWorkAreas(input.scope),
   };
 }
 

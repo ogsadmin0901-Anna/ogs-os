@@ -70,10 +70,18 @@ export function ceoOnlyPermissionBlock(actorIsCeo: boolean, permKey: string): st
   return !actorIsCeo && isCeoOnlyPermission(permKey) ? CEO_ONLY_GRANT : null;
 }
 
-/** Đổi vai trò V6.3 (cột User.v63_role): đặt thành CEO hoặc gỡ CEO mà người làm không phải CEO → câu lỗi; được → null. */
-export function ceoOnlyV63RoleBlock(actorIsCeo: boolean, from: string | null, to: string | null): string | null {
-  if (actorIsCeo || from === to) return null;
-  return from === V63_CEO_ROLE || to === V63_CEO_ROLE ? CEO_ONLY_GRANT : null;
+/**
+ * Đổi vai trò V6.3: thêm hoặc gỡ vai CEO mà người làm không phải CEO → câu lỗi; được → null. OGS-329: nhận 1 mã (cột v63_role) hoặc danh
+ * sách vai (v63_roles) — chỉ xét vai CEO có trong / ngoài danh sách; đổi các vai khác của người đang là CEO (giữ CEO) không bị chặn ở đây.
+ */
+export function ceoOnlyV63RoleBlock(
+  actorIsCeo: boolean,
+  from: string | readonly string[] | null,
+  to: string | readonly string[] | null,
+): string | null {
+  if (actorIsCeo) return null;
+  const hasCeo = (v: string | readonly string[] | null) => (v === null ? false : typeof v === "string" ? v === V63_CEO_ROLE : v.includes(V63_CEO_ROLE));
+  return hasCeo(from) !== hasCeo(to) ? CEO_ONLY_GRANT : null;
 }
 
 /** Nháp ma trận của người không phải CEO: ô xem lương / cấp lương luôn giữ như bản đã lưu (giao diện không cho đổi). */

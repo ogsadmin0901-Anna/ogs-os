@@ -1,4 +1,3 @@
-import { unmatchedOf, type DashBankTxn } from "@/lib/finance/finance-dashboard-model";
 import { normalizeUnlockReason } from "@/lib/finance/period-lock";
 import { monthBounds } from "@/lib/finance/finance-filter-model";
 
@@ -31,21 +30,19 @@ export function openItemsOf(c: PeriodChecklist): number {
   return c.unmatchedBank + c.invoicesNoDate + c.unclassifiedExpenses;
 }
 
-/** Giao dịch NH theo tháng → số GD chưa khớp mỗi tháng (cùng luật "chưa khớp" với Tổng quan — unmatchedOf, lệch > 1₫). */
-export function unmatchedByMonth(txns: readonly (DashBankTxn & { month: string })[]): Map<string, number> {
-  const groups = new Map<string, DashBankTxn[]>();
-  for (const t of txns) {
-    const list = groups.get(t.month) ?? [];
-    list.push(t);
-    groups.set(t.month, list);
-  }
-  return new Map([...groups].map(([m, list]) => [m, unmatchedOf(list).count]));
-}
+/**
+ * Ngưỡng "chưa khớp" của GD NH: |Số tiền − Σ số đã khớp| > 1₫ — CÙNG luật unmatchedOf của Tổng quan (finance-dashboard-model.ts). Đếm theo
+ * tháng làm ở DB (period-close-queries.ts, truy vấn tổng hợp — không đọc từng GD) với ngưỡng này.
+ */
+export const UNMATCHED_TOLERANCE_VND = 1;
 
-/** Đếm theo tháng (vd khoản chi chưa phân loại): danh sách tháng của từng bản ghi → số bản ghi mỗi tháng. */
-export function countByMonth(months: readonly string[]): Map<string, number> {
+/** Dòng đếm theo tháng từ truy vấn tổng hợp → Map tháng → số (bỏ dòng 0, cộng dồn nếu trùng tháng). */
+export function countsByMonth(rows: readonly { month: string; n: number | bigint }[]): Map<string, number> {
   const out = new Map<string, number>();
-  for (const m of months) out.set(m, (out.get(m) ?? 0) + 1);
+  for (const r of rows) {
+    const n = Number(r.n);
+    if (n > 0) out.set(r.month, (out.get(r.month) ?? 0) + n);
+  }
   return out;
 }
 

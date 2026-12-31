@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { finMessages } from "./pnl-i18n";
+import { unmatchedOf } from "./finance-dashboard-model";
 import {
   checklistHrefs,
   checklistOf,
-  countByMonth,
+  countsByMonth,
   lockLogReason,
   normalizeDecisionNote,
   normalizeReopenReason,
@@ -14,7 +15,7 @@ import {
   reopenDecisionProblem,
   reopenRequestProblem,
   sumChecklists,
-  unmatchedByMonth,
+  UNMATCHED_TOLERANCE_VND,
   type PeriodCloseViewer,
   type ReopenPending,
 } from "./period-close-model";
@@ -23,22 +24,27 @@ import {
 
 const labels = finMessages("vi").checklist;
 
-test("unmatchedByMonth: cùng luật chưa khớp với Tổng quan (lệch > 1₫), đếm theo tháng", () => {
-  const m = unmatchedByMonth([
-    { month: "2026-12", direction: "IN", amount: 1_000_000, matched: 1_000_000 }, // khớp
-    { month: "2026-12", direction: "IN", amount: 1_000_000, matched: 999_999.5 }, // lệch 0,5₫ → vẫn khớp
-    { month: "2026-12", direction: "OUT", amount: 500_000, matched: 0 }, // chưa khớp
-    { month: "2026-12", direction: "IN", amount: 300_000, matched: 100_000 }, // khớp một phần → chưa khớp
-    { month: "2026-11", direction: "OUT", amount: 200_000, matched: 0 },
+test("countsByMonth: dòng đếm tổng hợp (số hoặc bigint) → Map tháng, bỏ 0, cộng dồn tháng trùng", () => {
+  const m = countsByMonth([
+    { month: "2026-12", n: BigInt(2) },
+    { month: "2026-11", n: 1 },
+    { month: "2026-10", n: 0 },
+    { month: "2026-12", n: 1 },
   ]);
-  assert.equal(m.get("2026-12"), 2);
+  assert.equal(m.get("2026-12"), 3);
   assert.equal(m.get("2026-11"), 1);
-  assert.equal(m.get("2026-10"), undefined);
+  assert.equal(m.has("2026-10"), false);
+});
+
+test("UNMATCHED_TOLERANCE_VND: cùng ngưỡng 1₫ với unmatchedOf của Tổng quan", () => {
+  assert.equal(UNMATCHED_TOLERANCE_VND, 1);
+  assert.equal(unmatchedOf([{ direction: "IN", amount: 1_000_000, matched: 1_000_000 - UNMATCHED_TOLERANCE_VND }]).count, 0);
+  assert.equal(unmatchedOf([{ direction: "IN", amount: 1_000_000, matched: 1_000_000 - UNMATCHED_TOLERANCE_VND - 1 }]).count, 1);
 });
 
 test("checklistOf / sumChecklists / openItemsOf: hóa đơn thiếu ngày ghi nhận tính 1 lần cho cả kỳ", () => {
   const unmatched = new Map([["2026-10", 2], ["2026-11", 1]]);
-  const unclassified = countByMonth(["2026-10", "2026-12", "2026-12"]);
+  const unclassified = countsByMonth([{ month: "2026-10", n: 1 }, { month: "2026-12", n: 2 }]);
   const oct = checklistOf("2026-10", unmatched, unclassified, 3);
   const nov = checklistOf("2026-11", unmatched, unclassified, 3);
   const dec = checklistOf("2026-12", unmatched, unclassified, 3);

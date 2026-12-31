@@ -75,7 +75,7 @@ test("Quá hạn: hạn (ngày) trước hôm nay theo giờ VN — 23/12 06:30 
 
 test("AC2: API /api/team trả 401 khi chưa đăng nhập, 403 với vai khác Manager — kiểm ở máy chủ trước khi đọc dữ liệu", () => {
   const src = readFileSync(new URL("../../app/api/team/route.ts", import.meta.url), "utf8");
-  const gate = src.indexOf("if (!canOpenMyTeam(await v63RoleOf(session.user.id))) return NextResponse.json({ error: \"Forbidden\" }, { status: 403");
+  const gate = src.indexOf("if (!canOpenMyTeam(await v63RolesOf(session.user.id))) return NextResponse.json({ error: \"Forbidden\" }, { status: 403");
   assert.ok(src.includes("{ status: 401"));
   assert.ok(gate > 0, "thiếu chặn 403");
   assert.ok(gate < src.indexOf("loadMyTeam(session.user.id)"), "phải chặn trước khi đọc team");

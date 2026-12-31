@@ -25,7 +25,8 @@ export function SubCategoriesTab({ rows, canManage }: { rows: SubCategoryRow[]; 
   const t = useTranslations("components.finance.subCategories");
   const { run, busy } = useFinanceAction();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<RowFilter>("payroll");
+  // OGS-403 (Tab 4 V4): mặc định hiện ĐỦ danh mục (Category | Sub-category | Account code đứng đầu), lọc Payroll / đã gán nhóm khi cần.
+  const [filter, setFilter] = useState<RowFilter>("");
   const q = search.trim().toLowerCase();
   const filtered = rows.filter(
     (r) =>
