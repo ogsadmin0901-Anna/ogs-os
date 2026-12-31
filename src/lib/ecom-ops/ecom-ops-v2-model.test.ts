@@ -122,6 +122,8 @@ test("v2: mô tả việc cha = đúng các dòng nghiệm thu, mỗi dòng 1 đ
   // Chữ gốc (mẫu vài dòng) — không đổi chữ, không đổi ngưỡng.
   assert.equal(ECOM_ACCEPTANCE["2.2"], "2.2: ROI thực tế sau hoàn/hủy duy trì trên ngưỡng hòa vốn của từng SKU; tỷ trọng GMV tự nhiên duy trì tối thiểu 35–40%.");
   assert.equal(ECOM_ACCEPTANCE["5.1"], "5.1: Chuyển trực tiếp các lỗi duyệt sản phẩm, giới hạn ngành hàng hoặc sự cố kỹ thuật tới AM. Nghiệm thu team theo giờ chuyển lỗi cho AM (số giờ: chưa xác nhận). Giờ AM trả lời chỉ để theo dõi, quá 48 giờ thì báo client.");
+  // Anna chốt 31/12: 1.4 đo theo việc xử lý vi phạm, chỉ đổi cụm giữa.
+  assert.equal(ECOM_ACCEPTANCE["1.4"], "1.4: Cập nhật báo cáo chỉ số mỗi sáng; mọi vi phạm mới có người nhận xử lý và kháng nghị đúng hạn của sàn; 100% khiếu nại sàn được phản hồi đúng hạn.");
   assert.equal(ECOM_ACCEPTANCE["7.4"], "7.4 (đề xuất thêm): Client nhận đủ dữ liệu và tài sản, OGS không còn quyền truy cập nào.");
   assert.equal(Object.keys(ECOM_ACCEPTANCE).length, 30);
   assert.equal(

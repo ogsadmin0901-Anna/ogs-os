@@ -191,7 +191,8 @@ export const ECOM_OPS_STEPS_V1: readonly OpsStepDef[] = [
  * Dòng nghiệm thu (lời của Anna, spec OGS-427 mục 1C) — chép đúng chữ, không đổi ngưỡng. Mô tả việc cha = các dòng có mã ghi ở việc cha,
  * mỗi dòng 1 đoạn (xuống dòng "\n"; Áp mẫu / hàm sinh đổi thành mỗi dòng 1 <p>). Dòng "(đề xuất thêm)" là phần bổ sung ngoài 24 việc gốc.
  * Anna chốt 31/12/2026: 2.2 giữ nguyên chữ (công thức GMV tự nhiên chốt theo brand lúc khởi động); 5.1 tách 2 mốc (giờ chuyển lỗi cho AM
- * để nghiệm thu, giờ AM trả lời chỉ theo dõi). 1.4 còn chờ chốt — giữ lời gốc; chốt sau thì nạp phiên bản mới (không sửa phiên bản đã nạp).
+ * để nghiệm thu, giờ AM trả lời chỉ theo dõi); 1.4 đo theo việc xử lý vi phạm (không đếm điểm phạt còn lại trên shop). Đã chốt đủ —
+ * đổi chữ sau khi bản 2 đã nạp thì nạp phiên bản mới (không sửa phiên bản đã nạp).
  */
 export const ECOM_ACCEPTANCE: Readonly<Record<string, string>> = {
   "0.1": "0.1 (đề xuất thêm): Client xác nhận bằng văn bản danh sách sàn, shop, hạng mục đã mua và đầu mối hai bên.",
@@ -201,7 +202,7 @@ export const ECOM_ACCEPTANCE: Readonly<Record<string, string>> = {
   "1.1": "1.1: Xây dựng kế hoạch tháng/chiến dịch, xác định rõ 3 chỉ số: GMV sau hoàn/hủy, ngân sách tối đa và điểm hòa vốn.",
   "1.2": "1.2: 100% Hero SKU đạt điểm tối ưu hiển thị tốt trên Seller Center; ảnh bìa rõ USP, đầy đủ video thực tế và bảng quy đổi size.",
   "1.3": "1.3: Đồng bộ Shop Voucher, Flash Sale, Combo tăng AOV; không để xảy ra tình trạng chồng mã gây âm biên lợi nhuận ròng.",
-  "1.4": "1.4: Cập nhật báo cáo chỉ số mỗi sáng; không tồn đọng điểm phạt vi phạm; 100% khiếu nại sàn được phản hồi đúng hạn.",
+  "1.4": "1.4: Cập nhật báo cáo chỉ số mỗi sáng; mọi vi phạm mới có người nhận xử lý và kháng nghị đúng hạn của sàn; 100% khiếu nại sàn được phản hồi đúng hạn.",
   "1.5": "1.5: Đảm bảo tồn kho theo size/màu đủ bán tối thiểu 4–7 ngày trước khi đẩy traffic; tỷ lệ hủy đơn do lỗi shop dưới 1%.",
   "1.6": "1.6: 100% video lên sóng đúng khung giờ cam kết; kiểm tra giá, tồn kho và mã ghim giỏ hàng Live trước giờ phát 30 phút.",
   "1.7": "1.7 (đề xuất thêm): Trả lời tin nhắn trong khung giờ đã bán cho client. Báo giá chuẩn hiện ghi 8:00 đến 22:00, tối đa 1.500 tin nhắn mỗi shop mỗi tháng.",
