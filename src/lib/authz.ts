@@ -27,6 +27,7 @@ import { OWN_PERMISSION, resolveSpacePermission } from "@/lib/space-permissions"
 import { allowedSpaceTypeWhere, isSpaceTypeBlocked } from "@/lib/rbac/project-gate-model";
 import { isCustomerReadOnly } from "@/lib/tasks/work-view-model";
 import { isCeoCallerOf } from "@/lib/ceo-power-model";
+import { CEO_ROLE_KEYS } from "@/lib/tasks/task-area-model";
 import {
   assertCanEditWorkItem,
   loadVisibleWorkItem,
@@ -266,6 +267,24 @@ export async function isSpaceConfigAdmin(session: AuthzSession): Promise<boolean
   if (isAiCaller() || session.user.role === "SYSTEM") return false;
   if (isSystemAdmin(session)) return true;
   return can(session.user.id, SPACE_CONFIG_ADMIN_PERMISSION);
+}
+
+// ---------- OGS-429: sửa mẫu quy trình (/ceo/process-templates) ----------
+
+/**
+ * Sửa mẫu quy trình E-commerce (Sửa, Lưu, Dùng bản mới từ phát hành): CEO (vai CEO V6.3) hoặc Admin — cùng nhóm người xem mẫu
+ * (opsActorOf). Agent / MCP / tài khoản hệ thống không sửa được.
+ */
+export async function canEditProcessTemplates(session: AuthzSession): Promise<boolean> {
+  if (isAiCaller() || session.user.role === "SYSTEM") return false;
+  if (isSystemAdmin(session)) return true;
+  const rows = await db.userRoleAssignment.findMany({ where: { userId: session.user.id }, select: { role: { select: { key: true, isAdmin: true } } } });
+  return rows.some((r) => r.role.isAdmin || CEO_ROLE_KEYS.includes(r.role.key));
+}
+
+/** Như canEditProcessTemplates nhưng ném ActionError(message) — server action gọi ngay sau requireAuth (kể cả khi gọi thẳng). */
+export async function assertProcessTemplateEditor(session: AuthzSession, message: string): Promise<void> {
+  if (!(await canEditProcessTemplates(session))) throw new ActionError(message);
 }
 
 /** Space xem được (như readableSpace) hoặc — với CEO / Admin — mọi space có thật, coi như Admin trong phần cấu hình. */

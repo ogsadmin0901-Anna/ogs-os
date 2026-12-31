@@ -2,7 +2,7 @@
 // Bước cha "mỗi sàn" (platform = all) tách thành 1 dòng / sàn của Nhãn; mục checklist (parentStepKey) nằm dưới dòng cha của nó, cùng sàn.
 // Mẫu cũ (không có bước cha / sàn) → mỗi bước 1 dòng, mã dòng = id bước (như trước).
 
-import { AUTO_CYCLES, stepPlatforms, type OpsPlatform } from "@/lib/ecom-ops/ecom-ops-model";
+import { AUTO_CYCLES, activeSteps, stepPlatforms, type OpsPlatform } from "@/lib/ecom-ops/ecom-ops-model";
 
 export interface RowStep {
   id: string;
@@ -10,6 +10,8 @@ export interface RowStep {
   order: number;
   platform: string | null;
   parentStepKey: string | null;
+  /** OGS-429 — false = đã bỏ tick trên màn sửa mẫu → không có dòng (không áp được, kể cả gọi thẳng máy chủ). */
+  enabled?: boolean | null;
 }
 
 export interface PreviewRow<S extends RowStep> {
@@ -33,9 +35,12 @@ export function parseRowId(rowId: string): { stepId: string; platform: OpsPlatfo
   return { stepId: rowId.slice(0, at), platform: platform === "shopee" || platform === "tiktok" ? platform : null };
 }
 
-/** Dòng xem trước theo thứ tự mẫu: dòng cha rồi tới các mục con của nó. `platforms` = sàn của Nhãn (trống → bước "mỗi sàn" thành 1 dòng). */
+/**
+ * Dòng xem trước theo thứ tự mẫu: dòng cha rồi tới các mục con của nó. `platforms` = sàn của Nhãn (trống → bước "mỗi sàn" thành 1 dòng).
+ * OGS-429: bước đã tắt (và mục con của việc cha đã tắt) không có dòng.
+ */
 export function previewRows<S extends RowStep>(steps: readonly S[], platforms: readonly OpsPlatform[]): PreviewRow<S>[] {
-  const sorted = [...steps].sort((a, b) => a.order - b.order);
+  const sorted = activeSteps(steps).sort((a, b) => a.order - b.order);
   const out: PreviewRow<S>[] = [];
   for (const parent of sorted.filter((s) => !s.parentStepKey)) {
     const kids = sorted.filter((s) => s.parentStepKey === parent.stepKey);

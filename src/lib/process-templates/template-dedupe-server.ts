@@ -26,7 +26,7 @@ export async function templatePeriodFor(code: string, start: Ymd): Promise<strin
         : null;
   if (!template) return start;
   const step = await db.processTemplateStep.findFirst({
-    where: { stepKey, version: { template } },
+    where: { stepKey, version: { template, pending: false } },
     orderBy: { version: { version: "desc" } },
     select: { cycle: true },
   });

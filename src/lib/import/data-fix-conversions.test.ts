@@ -460,3 +460,30 @@ test("OGS-411: file SQL xoá việc thử gắn nhãn «asdasa» rồi xoá nhã
   assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
   assert.match(c.proposalSql, /^\s*SELECT "id", "code", "old", "new", "note" FROM \(/);
 });
+
+test("OGS-429: mục xem trước mã bản code dùng ĐÚNG bảng mã + điều kiện câu UPDATE của file SQL, chỉ đọc, không áp bằng lệnh", async () => {
+  const { OGS429_CONVERSIONS, OGS429_SQL_FILE, OGS429_VALUES, OGS429_WHERE } = await import("./data-fix-ogs429");
+  const code = readFileSync(path.join(process.cwd(), OGS429_SQL_FILE), "utf8").replace(/^--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // File tự chạy: không tự mở / đóng transaction, không xoá / đổi cấu trúc bảng; đúng 1 câu UPDATE với bảng mã + điều kiện giống hệt.
+  // (BEGIN trong thân hàm plpgsql của trigger không phải mở transaction — chỉ cấm câu BEGIN; / COMMIT; / ROLLBACK; đứng riêng.)
+  assert.doesNotMatch(code, /\b(ALTER|DROP|DELETE|INSERT)\b/i);
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.equal(code.match(/\bUPDATE\b/g)?.length, 1);
+  assert.ok(norm(code).includes(norm(OGS429_VALUES)), "bảng mã khác file SQL");
+  assert.ok(norm(code).includes(norm(`WHERE ${OGS429_WHERE};`)), "điều kiện khác file SQL");
+  assert.match(code, /SET "code_key" = m\.code_key, "source" = 'code'/);
+  assert.equal(OGS429_CONVERSIONS.length, 1);
+  for (const c of OGS429_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === OGS429_SQL_FILE && c.proposalSqlBeforePush);
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    assert.equal(previewOnlyConversionOf("process_template_version", "code_key"), c);
+    for (const q of [c.proposalSql, c.proposalSqlBeforePush!]) {
+      assert.doesNotMatch(q, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+      assert.ok(norm(q).includes(norm(OGS429_VALUES)));
+    }
+    assert.ok(norm(c.proposalSql).includes(norm(`WHERE ${OGS429_WHERE}`)));
+    assert.doesNotMatch(c.proposalSqlBeforePush!, /code_key"|"source"/);
+  }
+});

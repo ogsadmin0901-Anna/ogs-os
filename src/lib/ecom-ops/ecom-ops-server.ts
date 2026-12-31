@@ -65,33 +65,55 @@ const STEP_SELECT = {
   platform: true,
   opsGroup: true,
   parentStepKey: true,
+  enabled: true,
 } satisfies Prisma.ProcessTemplateStepSelect;
 
 export type OpsTemplateStep = Prisma.ProcessTemplateStepGetPayload<{ select: typeof STEP_SELECT }>;
 
-/** Phiên bản mới nhất của mẫu E-com (nạp mẫu nếu chưa có). null = chưa nạp được. */
+/**
+ * Bản đang dùng của mẫu E-com (nạp mẫu nếu chưa có): phiên bản số lớn nhất không "chờ áp" (OGS-429). Bước đã tắt vẫn trả về — planBrandOps
+ * bỏ qua. null = chưa nạp được.
+ */
 export async function loadEcomTemplate(): Promise<{ templateId: string; versionId: string; version: number; steps: OpsTemplateStep[] } | null> {
   await ensureProcessTemplatesSeeded();
   const t = await db.processTemplate.findUnique({
     where: { name: ECOM_OPS_TEMPLATE_NAME },
-    select: { id: true, isActive: true, versions: { orderBy: { version: "desc" }, take: 1, select: { id: true, version: true, steps: { orderBy: { order: "asc" }, select: STEP_SELECT } } } },
+    select: {
+      id: true,
+      isActive: true,
+      versions: { where: { pending: false }, orderBy: { version: "desc" }, take: 1, select: { id: true, version: true, steps: { orderBy: { order: "asc" }, select: STEP_SELECT } } },
+    },
   });
   const v = t?.isActive ? t.versions[0] : null;
   return t && v ? { templateId: t.id, versionId: v.id, version: v.version, steps: v.steps } : null;
 }
 
-/** Lịch sử phiên bản + bước của mẫu E-com (màn xem của CEO — nơi gọi kiểm quyền). */
-export async function loadEcomTemplateHistory() {
+/**
+ * Lịch sử phiên bản + bước của 1 mẫu theo TÊN (màn xem / sửa mẫu của CEO — nơi gọi kiểm quyền). OGS-429: kèm nguồn (code / màn hình), người
+ * sửa, "chờ áp", bản đã lấy nội dung.
+ */
+export async function loadTemplateHistory(name: string) {
   await ensureProcessTemplatesSeeded();
   return db.processTemplate.findUnique({
-    where: { name: ECOM_OPS_TEMPLATE_NAME },
+    where: { name },
     select: {
       id: true,
       name: true,
       description: true,
       versions: {
         orderBy: { version: "desc" },
-        select: { id: true, version: true, createdAt: true, loadedBy: true, note: true, steps: { orderBy: { order: "asc" }, select: STEP_SELECT } },
+        select: {
+          id: true,
+          version: true,
+          createdAt: true,
+          loadedBy: true,
+          note: true,
+          source: true,
+          pending: true,
+          appliedFromId: true,
+          editedBy: { select: { name: true } },
+          steps: { orderBy: { order: "asc" }, select: STEP_SELECT },
+        },
       },
     },
   });

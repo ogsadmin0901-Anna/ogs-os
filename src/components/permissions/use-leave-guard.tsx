@@ -19,9 +19,10 @@ function internalHref(event: MouseEvent): string | null {
 
 /**
  * Còn thay đổi chưa lưu → hỏi lại trước khi rời trang: tải lại / đóng tab (beforeunload của trình duyệt) và bấm link trong
- * app (chặn ở pha capture, trước Next Link, rồi hiện hộp xác nhận). Trả về hộp xác nhận để nơi gọi render.
+ * app (chặn ở pha capture, trước Next Link, rồi hiện hộp xác nhận). Trả về hộp xác nhận để nơi gọi render. `description` = lời nhắc riêng
+ * của màn (mặc định: thay đổi phân quyền).
  */
-export function useLeaveGuard(dirty: boolean): ReactNode {
+export function useLeaveGuard(dirty: boolean, description?: string): ReactNode {
   const t = useTranslations("components.permissions.useLeaveGuard");
   const router = useRouter();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export function useLeaveGuard(dirty: boolean): ReactNode {
     <ConfirmDialog
       open={pendingHref !== null}
       title={t("roiTrangKhiChuaLuu")}
-      description={t("cacThayDoiPhanQuyen")}
+      description={description ?? t("cacThayDoiPhanQuyen")}
       confirmLabel={t("roiTrang")}
       cancelLabel={t("oLai")}
       variant="danger"
