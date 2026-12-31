@@ -9,7 +9,7 @@ import { isGoalPermissionKey } from "@/lib/goal-ceo-model";
 import { canViewProductsUser } from "@/lib/products-access";
 import { isProductPermissionKey } from "@/lib/products-ceo-model";
 import { canUseCeoRadarUser } from "@/lib/ceo/ceo-access-server";
-import { parseV63Role } from "@/lib/rbac/v63-model";
+import { parseV63Roles } from "@/lib/rbac/v63-model";
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import { hubViewerOf } from "@/lib/company-hub/hub-access";
 import type { ShellSpace } from "@/lib/app-shell/app-nav-model";
@@ -49,7 +49,7 @@ export async function loadShellNav(userId: string, spaces: readonly ShellSpace[]
     .filter((k) => productsViewer || !isProductPermissionKey(k));
   const permKeys = new Set<string>(permissions);
   const nav = buildShellNav({
-    v63Role: parseV63Role(grants.v63Role),
+    v63Roles: parseV63Roles(grants.v63Roles ?? []),
     has: (perm) => hasPermission(grants, perm),
     goalsViewer,
     productsViewer,

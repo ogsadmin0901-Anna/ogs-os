@@ -130,8 +130,10 @@ test("máy chủ: vai trò V6.3 và quyền riêng (OGS-166) cũng đi qua luậ
     return src.slice(start, src.indexOf("\n}\n", start));
   };
   assert.match(src, /const isCeoActor = \(userId: string\) => can\(userId, CEO_ONLY_PERMISSION\);/);
-  const role = body("setUserV63Role");
-  assert.ok(role.indexOf("assertCeoV63Change(") < role.indexOf("core.setV63Role("), "đổi vai trò V6.3 kiểm trước");
+  // OGS-329: lưu danh sách vai (setUserV63Roles); hàm 1 vai đi đúng đường đó.
+  const role = body("setUserV63Roles");
+  assert.ok(role.indexOf("assertCeoV63Change(") > 0 && role.indexOf("assertCeoV63Change(") < role.indexOf("core.setV63Roles("), "đổi vai trò V6.3 kiểm trước");
+  assert.match(body("setUserV63Role"), /return setUserV63Roles\(userId, role === null \? \[\] : \[role\]\);/);
   for (const name of ["grantUserPermission", "revokeUserPermission"]) {
     const b = body(name);
     assert.ok(b.indexOf("assertCeoOnlyPermission(") > 0 && b.indexOf("assertCeoOnlyPermission(") < b.indexOf("core."), name);

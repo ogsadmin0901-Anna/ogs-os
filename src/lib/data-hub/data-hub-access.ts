@@ -54,7 +54,7 @@ const isHumanUser = cache(
 /** OGS-257: người này (đã đăng nhập, ngoài ngữ cảnh bot / MCP) có phải CEO V6.3 không — dùng cho luật chặn theo đường dẫn. */
 export async function isSystemCeoUser(userId: string): Promise<boolean> {
   const [human, grants] = await Promise.all([isHumanUser(userId), getUserGrants(userId)]);
-  return isSystemCeo({ agentOrMcp: isAgentOrMcpCaller(), human, isSystem: grants.isSystem, v63Role: grants.v63Role });
+  return isSystemCeo({ agentOrMcp: isAgentOrMcpCaller(), human, isSystem: grants.isSystem, v63Role: grants.v63Roles });
 }
 
 /**
@@ -66,7 +66,7 @@ export async function requireSystemCeo(): Promise<AuthSession> {
   const session = await requireAuth();
   const [human, grants] = await Promise.all([isHumanUser(session.user.id), getUserGrants(session.user.id)]);
   if (!human) throw new ActionError("Data Hub chỉ dành cho người dùng");
-  if (!isSystemCeo({ agentOrMcp: false, human, isSystem: grants.isSystem, v63Role: grants.v63Role })) throw new ActionError(DATA_HUB_DENIED);
+  if (!isSystemCeo({ agentOrMcp: false, human, isSystem: grants.isSystem, v63Role: grants.v63Roles })) throw new ActionError(DATA_HUB_DENIED);
   return session;
 }
 

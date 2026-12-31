@@ -68,14 +68,16 @@ test("trạng thái ô: chỉ xem / CEO khoá / bot / sửa", () => {
   assert.equal(v63RoleFieldMode({ ...base, canEdit: false, targetAccountRole: "SYSTEM" }), "bot");
 });
 
-test("máy chủ: setUserV63Role kiểm Admin / CEO trước luật chỉ-CEO và trước khi ghi", () => {
+test("máy chủ: setUserV63Roles kiểm Admin / CEO trước luật chỉ-CEO, kiểm 'ít nhất 1 vai' trước khi ghi", () => {
   const src = read("src/actions/v63-access.ts");
-  const start = src.indexOf("export async function setUserV63Role(");
+  const start = src.indexOf("export async function setUserV63Roles(");
   const body = src.slice(start, src.indexOf("\n}\n", start));
   const editor = body.indexOf("assertV63RoleEditor(");
   assert.ok(editor > 0, "có kiểm Admin / CEO");
+  assert.ok(editor < body.indexOf("normalizeV63RoleSelection("), "kiểm người làm trước");
+  assert.ok(body.indexOf("normalizeV63RoleSelection(") < body.indexOf("assertCeoV63Change("), "kiểm danh sách trước luật chỉ-CEO");
   assert.ok(editor < body.indexOf("assertCeoV63Change("), "kiểm trước luật chỉ-CEO");
-  assert.ok(editor < body.indexOf("core.setV63Role("), "kiểm trước khi ghi");
+  assert.ok(body.indexOf("assertCeoV63Change(") < body.indexOf("core.setV63Roles("), "kiểm trước khi ghi");
   assert.doesNotMatch(body, /requirePermission\("roles\.manage"\)/, "không dựa vào quyền Sửa phân quyền");
 });
 

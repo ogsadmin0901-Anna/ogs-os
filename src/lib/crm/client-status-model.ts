@@ -163,13 +163,14 @@ export const needsActiveRule = (from: ClientStatusValue | null, to: ClientStatus
 // ---------- Quyền tạo ----------
 
 /**
- * Ai tạo được khách / nhãn qua API (spec mục 8): CEO (role ceo / v63_ceo hoặc Admin hệ thống → phạm vi "all") và Manager (vai v63_mgr — OGS-166, cùng bảng quyền client.create / brand.create).
- * Staff, Finance (kể cả kiêm Manager — chỉ đọc, OGS-174), People → không. Bot (enum SYSTEM) chỉ xem.
+ * Ai tạo / sửa được khách / nhãn (spec mục 8): CEO (role ceo / v63_ceo hoặc Admin hệ thống → phạm vi "all") và Manager (vai v63_mgr — OGS-166,
+ * cùng bảng quyền client.create / brand.create). OGS-329 (gộp quyền nhiều vai): tài khoản kiêm Quản lý kinh doanh + Tài chính được làm;
+ * chỉ Finance (OGS-174 — chỉ đọc), Staff, People → không. Bot (enum SYSTEM) chỉ xem.
  */
 export function canCreateClient(scope: WorkViewScope, isBot: boolean): boolean {
   if (isBot) return false;
   if (scope.kind === "all") return true;
-  return scope.groups.includes("manager") && !scope.groups.includes("finance");
+  return scope.groups.includes("manager");
 }
 
 // ---------- Form màn cũ (chọn "Trạng thái hồ sơ") ----------

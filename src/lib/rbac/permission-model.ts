@@ -11,6 +11,11 @@ export interface UserGrants {
   keys: ReadonlySet<string>;
   /** Vai trò V6.3 (OGS-166): ceo | mgr | staff | fin | ppl; null / không có = người dùng cũ (menu + chặn link như trước). */
   v63Role?: string | null;
+  /**
+   * OGS-329: MỌI vai V6.3 đang giữ (phần tử đầu = v63Role — vai chính); [] / không có = người dùng cũ. Quyền (keys) đã là hợp quyền mọi
+   * role v63_* được gán; mọi luật "có vai X" (menu, trang, tab) đọc danh sách này qua v63HasRole.
+   */
+  v63Roles?: readonly string[];
 }
 
 /**

@@ -6,7 +6,7 @@ import { canViewGoals, GOALS_CEO_ONLY_PREFIXES, isGoalPermissionKey, isGoalsCeo,
 import { hasPermission, type UserGrants } from "@/lib/rbac/permission-model";
 import { DEFAULT_ROLE_GRANTS, V63_ROLE_GRANTS } from "@/lib/rbac/catalog";
 import { v63GateAllows, v63Menu, v63RouteGate, V63_ROLE_MENU, type V63GateContext } from "@/lib/app-shell/v63-nav-model";
-import { parseV63Role, V63_ROLES } from "@/lib/rbac/v63-model";
+import { parseV63Roles, V63_ROLES } from "@/lib/rbac/v63-model";
 import { buildShellNav } from "@/lib/app-shell/shell-nav-model";
 import { BUILTIN_MENU, GOALS_VIEWER_PERM } from "@/lib/menu/menu-layout";
 import { SEARCH_GROUP_ORDER } from "@/lib/search/global-search-model";
@@ -102,7 +102,7 @@ test("AC1: menu V6.3 — mục Mục tiêu chỉ hiện với người được 
   const salesops = DENIED[0];
   // OGS-272: mã cũ salesops đọc thành Quản lý kinh doanh (parseV63Role) — vẫn không có Goals.
   const nav = buildShellNav({
-    v63Role: parseV63Role("salesops"),
+    v63Roles: parseV63Roles("salesops"),
     has: (p) => hasPermission(salesops.grants, p),
     goalsViewer: canViewGoals(candidate(salesops)),
     legacyAccess: { ceoView: false, financeView: false, commerceView: true, companyHubView: true, projectsView: false, dataHubView: false, hrView: false },

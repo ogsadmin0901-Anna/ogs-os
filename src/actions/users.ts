@@ -26,6 +26,7 @@ import {
   type AccountStatusValue,
 } from "@/lib/users/account-status-model";
 import { CEO_ROLE_KEYS, isCeoRoleKey } from "@/lib/rbac/role-admin-model";
+import { v63RolesOfUser } from "@/lib/rbac/v63-model";
 import { PASSWORD_MSG, tempPasswordError } from "@/lib/users/password-reset-model";
 import { assignQueueItem, enqueueOpenTasks, loadReassignQueue, type ReassignQueueData } from "@/lib/users/reassign-server";
 
@@ -427,6 +428,8 @@ const LIST_USER_SELECT = {
   salaryAccess: true,
   // Vai trò V6.3 (OGS-219: ô "Vai trò V6.3" của hộp sửa người dùng — chỉ trả cho người có users.view).
   v63Role: true,
+  // OGS-329: mọi vai V6.3 đang giữ (ô Vai trò chọn nhiều).
+  v63Roles: true,
   // Email công việc (hồ sơ nhân viên) — thay cho email liên hệ khi người dùng chưa điền ở /profile (OGS-147).
   employee: { select: { workEmail: true } },
 } satisfies Prisma.UserSelect;
@@ -439,8 +442,10 @@ export type UserListRow = Prisma.UserGetPayload<{ select: typeof PUBLIC_USER_SEL
   isAgent?: boolean;
   /** Quyền xem lương bật riêng (OGS-168) — CHỈ trả cho người cấp được (CEO, users.salary_grant). */
   salaryAccess?: boolean;
-  /** Vai trò V6.3 (cột v63_role; null = Chưa gán) — chỉ có khi người gọi có users.view (OGS-219). */
+  /** Vai trò V6.3 (cột v63_role; null = Chưa gán) — chỉ có khi người gọi có users.view (OGS-219). OGS-329: = vai chính. */
   v63Role?: string | null;
+  /** OGS-329: mọi vai V6.3 đang giữ (vai chính đứng đầu; [] = Chưa gán) — chỉ có khi người gọi có users.view. */
+  v63Roles?: string[];
 };
 
 /** Lần thấy agent gần nhất theo luật Agent Hub (actions/agent-hub.ts): token còn hạn gọi OS hoặc báo hồ sơ vai. */
@@ -480,9 +485,10 @@ export async function getAllUsers(): Promise<UserListRow[]> {
   // Lần hoạt động cuối: CHỈ Admin (OGS-147) — người chỉ có users.view không nhận trường này.
   const agents = isSystemAdmin(session) ? await agentLastSeen(new Date()) : null;
   const showSalary = await can(session.user.id, "users.salary_grant");
-  return rows.map(({ lastSeen, employee, salaryAccess, ...u }) => {
+  return rows.map(({ lastSeen, employee, salaryAccess, v63Roles, ...u }) => {
     const row: UserListRow = {
       ...u,
+      v63Roles: v63RolesOfUser({ v63Role: u.v63Role, v63Roles }),
       contactEmail: contactEmailOf(u.contactEmail, employee?.workEmail),
       ...(showSalary ? { salaryAccess } : {}),
     };

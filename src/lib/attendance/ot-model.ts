@@ -1,5 +1,5 @@
 import type { PermissionKey } from "@/lib/rbac/catalog";
-import { v63HasRole, type V63Role } from "@/lib/rbac/v63-model";
+import { parseV63Roles, v63HasRole, type V63RoleInput } from "@/lib/rbac/v63-model";
 
 // Phiếu OT V6.3 (OGS-195, W39 / W40) — luật THUẦN, dùng chung máy chủ / màn hình / test (ot-model.test.ts).
 //  - Chỉ Commercial Staff gửi. Duyệt lần lượt: Manager cùng team V6.3 (mgr) → People (hr) → CEO (ceo) → Đã duyệt.
@@ -83,7 +83,8 @@ export class OtError extends Error {
 // ---------- Quyền (máy chủ kiểm cả vai V6.3 lẫn khoá quyền) ----------
 
 export interface OtActorFacts {
-  role: V63Role | null;
+  /** Vai V6.3 đang giữ — 1 mã hoặc danh sách (OGS-329, vai chính đứng đầu). */
+  role: V63RoleInput;
   has: (perm: PermissionKey) => boolean;
 }
 
@@ -95,12 +96,17 @@ export function canSubmitOt(a: OtActorFacts): boolean {
   return v63HasRole(a.role, "staff") && a.has("ot.submit");
 }
 
-/** Cấp duyệt của người bấm: Manager → mgr, People → hr, CEO → ceo; vai khác / thiếu khoá → null. */
+/**
+ * Cấp duyệt của người bấm: Manager → mgr, People → hr, CEO → ceo; vai khác / thiếu khoá → null. OGS-329 (nhiều vai): mỗi lượt duyệt chỉ
+ * ở 1 cấp — lấy cấp của vai đứng trước trong danh sách (vai chính trước), vd Tài chính & Nhân sự + Quản lý kinh doanh → hr.
+ */
 export function approveLevelOf(a: OtActorFacts): OtLevel | null {
   if (!a.has("ot.approve")) return null;
-  if (v63HasRole(a.role, "mgr")) return "mgr";
-  if (v63HasRole(a.role, "ppl")) return "hr";
-  if (v63HasRole(a.role, "ceo")) return "ceo";
+  for (const role of parseV63Roles(a.role)) {
+    if (v63HasRole(role, "mgr")) return "mgr";
+    if (v63HasRole(role, "ppl")) return "hr";
+    if (v63HasRole(role, "ceo")) return "ceo";
+  }
   return null;
 }
 

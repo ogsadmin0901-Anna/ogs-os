@@ -22,6 +22,8 @@ export function appendixAssigneeWhere(): Prisma.UserWhereInput {
         OR: [
           // OGS-226: gồm vai gộp Tài chính & Nhân sự (v63RolesWith / v63RoleKeysWith).
           { v63Role: { in: v63RolesWith(APPENDIX_ASSIGNEE_V63_ROLE) } },
+          // OGS-329: vai Finance nằm trong danh sách nhiều vai (v63_roles).
+          { v63Roles: { hasSome: v63RolesWith(APPENDIX_ASSIGNEE_V63_ROLE) } },
           { roleAssignments: { some: { role: { key: { in: v63RoleKeysWith(APPENDIX_ASSIGNEE_V63_ROLE) } } } } },
         ],
       },

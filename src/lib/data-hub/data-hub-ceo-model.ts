@@ -1,4 +1,4 @@
-import { v63HasRole } from "@/lib/rbac/v63-model";
+import { v63HasRole, type V63RoleInput } from "@/lib/rbac/v63-model";
 
 // OGS-257 (Anna chốt 24/12: "Khóa chỉ CEO") — luật THUẦN "là CEO V6.3" của Cài đặt công ty: trang Hệ thống (/data-hub, mọi tab) và link cũ
 // /module-map. Test: data-hub-ceo-model.test.ts. Phần đọc DB / phiên đăng nhập ở data-hub-access.ts (requireSystemCeo).
@@ -14,7 +14,8 @@ export interface SystemCeoCandidate {
   /** Tài khoản hệ thống (enum SYSTEM). */
   isSystem: boolean;
   /** Cột User.v63_role. */
-  v63Role: string | null | undefined;
+  /** OGS-329: 1 mã hoặc danh sách mọi vai đang giữ (UserGrants.v63Roles). */
+  v63Role: V63RoleInput;
 }
 
 /** Có được mở Cài đặt công ty (Hệ thống, Bản đồ module) không. */

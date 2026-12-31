@@ -7,7 +7,7 @@ import { OtApprovePanel } from "@/components/attendance/ot-approve-panel";
 import { OtReportPanel } from "@/components/attendance/ot-report-panel";
 import { AttendanceSettingsPanel } from "@/components/attendance/attendance-settings-panel";
 import { requireAuth } from "@/lib/require-auth";
-import { v63RoleOf } from "@/lib/rbac/forbidden";
+import { v63RolesOf } from "@/lib/rbac/forbidden";
 import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
 import { attendanceTabAllowed, parseAttendanceTab, visibleAttendanceTabs, type AttendanceTab } from "@/lib/app-shell/v63-frame-model";
 import { currentVnMonth, monthKey, workDateOf, ymdOf } from "@/lib/attendance/attendance-model";
@@ -30,7 +30,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const session = await requireAuth();
-  const [params, role, t] = await Promise.all([searchParams, v63RoleOf(session.user.id), getTranslations("components.attendance")]);
+  const [params, role, t] = await Promise.all([searchParams, v63RolesOf(session.user.id), getTranslations("components.attendance")]);
   const now = new Date();
   const tab = parseAttendanceTab(params.tab);
   if (!attendanceTabAllowed(tab, role)) forbidden();

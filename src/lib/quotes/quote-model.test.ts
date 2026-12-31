@@ -76,14 +76,21 @@ test("AC4: Quản lý duyệt để trình / gửi / lưu xác nhận khách nh�
   assert.equal(quoteCan(manager, teamA, "ceo-approve"), false, "duyệt cuối chỉ CEO");
 });
 
-test("People không thấy báo giá; Finance kiêm Quản lý / Nhân viên vẫn CHỈ XEM (cùng luật isCustomerReadOnly OGS-174)", () => {
+test("People không thấy báo giá; chỉ Finance (kể cả Tài chính & Nhân sự) CHỈ XEM (cùng luật isCustomerReadOnly OGS-174)", () => {
   assert.deepEqual(allowed(people, teamA), []);
+  const finPpl = quoteActorOf("u1", limited(["finance", "people"]));
+  assert.deepEqual(allowed(finPpl, teamA), ["view"]);
+  assert.deepEqual(allowed(finPpl, teamB), ["view"]);
+});
+
+test("OGS-329: Finance kiêm Quản lý / Nhân viên = gộp quyền — xem mọi báo giá + làm như Quản lý / Nhân viên với khách team mình", () => {
   const finStaff = quoteActorOf("u1", limited(["finance", "staff"], ["team-a"]));
-  assert.deepEqual(allowed(finStaff, teamA), ["view"]);
+  assert.deepEqual(allowed(finStaff, teamA), allowed(staff, teamA));
   assert.deepEqual(allowed(finStaff, teamB), ["view"]);
-  const finManager = quoteActorOf("u1", limited(["finance", "manager"], ["team-a"]));
-  assert.deepEqual(allowed(finManager, teamA), ["view"]);
-  assert.equal(quoteAbilities(finManager, teamA).confirm, false);
+  const finManager = quoteActorOf("u1", limited(["finance", "people", "manager"], ["team-a", "team-a1"]));
+  assert.deepEqual(allowed(finManager, teamA), allowed(manager, teamA));
+  assert.equal(quoteAbilities(finManager, teamA).confirm, true);
+  assert.deepEqual(allowed(finManager, teamB), ["view"]);
 });
 
 // ---------- Vai trò V6.3 (OGS-166): 5 tài khoản test chỉ có role v63_*, team của khách = crm_customer.team_id (spec mục 8) ----------

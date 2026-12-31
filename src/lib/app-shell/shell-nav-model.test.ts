@@ -22,7 +22,7 @@ const access: AppNavAccess = {
   hrView: false,
 };
 const label = (key: string, v63: boolean) => `${v63 ? "v63" : "old"}:${key}`;
-const input = (over: Partial<ShellNavInput>): ShellNavInput => ({ v63Role: null, has: () => false, legacyAccess: access, spaces, label, ...over });
+const input = (over: Partial<ShellNavInput>): ShellNavInput => ({ v63Roles: [], has: () => false, legacyAccess: access, spaces, label, ...over });
 
 test("AC7: không có v63_role → menu cũ y như trước (visibleAppNav + link space đầu tiên), thanh dưới cũ", () => {
   const nav = buildShellNav(input({}));
@@ -41,7 +41,7 @@ test("AC7: không có v63_role → menu cũ y như trước (visibleAppNav + lin
 
 test("có v63_role → menu V6.3 (nhãn V6.3, nhóm, dòng tổng quan), Clients mở space CRM đầu tiên, thanh dưới 5 mục của vai trò", () => {
   const keys = new Set<PermissionKey>(V63_ROLE_GRANTS.v63_mgr);
-  const nav = buildShellNav(input({ v63Role: "mgr", has: (p) => keys.has(p) }));
+  const nav = buildShellNav(input({ v63Roles: ["mgr"], has: (p) => keys.has(p) }));
   assert.equal(nav.v63Role, "mgr");
   assert.equal(nav.navItems[0].key, "home");
   assert.equal(nav.navItems[0].overview, true);
@@ -63,22 +63,31 @@ test("OGS-384: menu V6.3 — thành viên GEN thấy General ngay dưới Công 
   for (const role of ["ceo", "mgr", "staff", "fin", "ppl", "finppl"] as const) {
     const grants = new Set<PermissionKey>(V63_ROLE_GRANTS[`v63_${role}`]);
     const has = (p: PermissionKey) => grants.has(p);
-    const nav = buildShellNav(input({ v63Role: role, has, spaces: [...spaces, GEN] }));
+    const nav = buildShellNav(input({ v63Roles: [role], has, spaces: [...spaces, GEN] }));
     const keys = nav.navItems.map((i) => i.key);
     assert.equal(keys[keys.indexOf("attendance") + 1], "general", role);
     const item = nav.navItems.find((i) => i.key === "general")!;
     assert.equal(item.href, "/spaces/gen1", role);
     assert.equal(item.label, "v63:general", role);
     assert.equal(item.group, nav.navItems.find((i) => i.key === "tasks")!.group, role);
-    const without = buildShellNav(input({ v63Role: role, has, spaces }));
+    const without = buildShellNav(input({ v63Roles: [role], has, spaces }));
     assert.deepEqual(shellBottomTabs(nav), shellBottomTabs(without), role);
   }
+});
+
+test("OGS-329 + OGS-384: tài khoản nhiều vai (Tài chính + Quản lý kinh doanh) thấy General đúng 1 lần, ngay dưới Chấm công", () => {
+  const grants = new Set<PermissionKey>([...V63_ROLE_GRANTS.v63_fin, ...V63_ROLE_GRANTS.v63_mgr]);
+  const nav = buildShellNav(input({ v63Roles: ["fin", "mgr"], has: (p) => grants.has(p), spaces: [...spaces, GEN] }));
+  const keys = nav.navItems.map((i) => i.key);
+  assert.equal(keys.filter((k) => k === "general").length, 1);
+  assert.equal(keys[keys.indexOf("attendance") + 1], "general");
+  assert.equal(nav.navItems.find((i) => i.key === "general")?.href, "/spaces/gen1");
 });
 
 test("OGS-384: không phải thành viên GEN (kể cả Admin thấy space qua quyền hệ thống) → không có mục General ở cả 2 menu", () => {
   const all = () => true;
   for (const list of [spaces, [...spaces, { ...GEN, member: false }], [...spaces, { ...GEN, type: "CRM" }]]) {
-    assert.ok(!buildShellNav(input({ v63Role: "ceo", has: all, spaces: list })).navItems.some((i) => i.key === "general"));
+    assert.ok(!buildShellNav(input({ v63Roles: ["ceo"], has: all, spaces: list })).navItems.some((i) => i.key === "general"));
     assert.ok(!buildShellNav(input({ spaces: list })).navItems.some((i) => i.key === "general"));
   }
 });

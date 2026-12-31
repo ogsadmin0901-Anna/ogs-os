@@ -24,6 +24,7 @@ import { OGS368_CONVERSIONS } from "@/lib/import/data-fix-ogs368";
 import { OGS394_CONVERSIONS } from "@/lib/import/data-fix-ogs394";
 import { OGS359_CONVERSIONS } from "@/lib/import/data-fix-ogs359";
 import { OGS355_CONVERSIONS } from "@/lib/import/data-fix-ogs355";
+import { OGS329_CONVERSIONS } from "@/lib/import/data-fix-ogs329";
 import { OGS396_CONVERSIONS } from "@/lib/import/data-fix-ogs396";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
@@ -121,6 +122,8 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   ...OGS359_CONVERSIONS,
   // OGS-355: chỉ xem trước — file SQL tự chạy khi phát hành đổi space General (GEN) CRM → Đơn giản, việc → Không gian General, thêm thành viên V6.3.
   ...OGS355_CONVERSIONS,
+  // OGS-329: chỉ xem trước — file SQL tự chạy khi phát hành điền danh sách vai V6.3 (v63_roles) = vai đang giữ.
+  ...OGS329_CONVERSIONS,
   // OGS-396: chỉ xem trước — file SQL tự chạy khi phát hành thêm cột Type của Working File Tài chính, gán Type cho link cũ theo Nhóm.
   ...OGS396_CONVERSIONS,
 ];

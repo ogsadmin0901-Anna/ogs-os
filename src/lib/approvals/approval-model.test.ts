@@ -109,10 +109,14 @@ test("AC3: Manager team A chỉ thấy mục của team A, không thấy phụ l
   assert.equal(budgetWaitsFor(MGR_A, { status: "SUBMITTED", customer: IN_A }), false, "đã trình — chờ CEO");
 });
 
-test("Manager kiêm Finance: báo giá chỉ xem (luật OGS-176) — không vào hàng chờ; kế hoạch / ngân sách vẫn duyệt để trình được", () => {
+test("OGS-329: Manager kiêm Finance — gộp quyền: báo giá vào hàng chờ như Manager (đúng team); kế hoạch / ngân sách vẫn duyệt để trình được", () => {
   const mgrFin = viewer({ roleKeys: ["v63_mgr", "v63_fin"], managedTeamIds: ["team-a"] })!;
-  assert.equal(quoteWaitsFor(mgrFin, { status: "PENDING_MANAGER", customer: IN_A }), false);
+  assert.equal(quoteWaitsFor(mgrFin, { status: "PENDING_MANAGER", customer: IN_A }), true);
+  assert.equal(quoteWaitsFor(mgrFin, { status: "PENDING_MANAGER", customer: IN_B }), false, "khách team B");
   assert.equal(budgetWaitsFor(mgrFin, { status: "DRAFT", customer: IN_A }), true);
+  // Tài chính & Nhân sự + Quản lý kinh doanh (tài khoản của AC2) — như trên.
+  const finpplMgr = viewer({ roleKeys: ["v63_finppl", "v63_mgr"], managedTeamIds: ["team-a"] })!;
+  assert.equal(quoteWaitsFor(finpplMgr, { status: "PENDING_MANAGER", customer: IN_A }), true);
 });
 
 const task = (over: Partial<TaskWaitFacts>): TaskWaitFacts => ({

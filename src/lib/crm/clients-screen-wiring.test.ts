@@ -75,6 +75,7 @@ test("màn Áp mẫu việc: Nhân sự 403, Tài chính áp được (Anna 29/1
   const src = read("src/app/(dashboard)/spaces/[spaceId]/customers/apply-template/page.tsx");
   assert.match(src, /if \(!viewer\.canEnter\) forbidden\(\);/);
   assert.doesNotMatch(src, /viewer\.kind === "finance"/);
+  assert.match(src, /viewer\.roleKeys\.map\(\(k\) => tRole\(k\)\)\.join\(", "\)/);
   assert.match(src, /if \(!viewer\.can\.applyTemplate\) \{/);
 });
 

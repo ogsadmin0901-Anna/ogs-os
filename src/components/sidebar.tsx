@@ -66,8 +66,8 @@ export interface AppShellProps {
    */
   frameSpaces?: ShellSpace[];
   user: { name: string; avatarUrl: string | null; roleText: string };
-  /** Vai trò V6.3 (null = người dùng cũ) — mục thêm của menu Account (OGS-214). */
-  v63Role: V63Role | null;
+  /** Mọi vai trò V6.3 đang giữ ([] = người dùng cũ) — mục thêm của menu Account (OGS-214; OGS-329: gộp mọi vai). */
+  v63Roles: readonly V63Role[];
   /** Trang cũ (menu theo profile + quyền, đã bỏ mục có trong 01–09). */
   userMenu: ResolvedMenuSection[];
   canCreateSpace: boolean;
@@ -189,7 +189,7 @@ function IconTip({ label, children, mode }: { label: string; children: React.Rea
 export function accountDataOf(shell: AppShellProps): AccountMenuData {
   return {
     user: shell.user,
-    v63Role: shell.v63Role,
+    v63Roles: shell.v63Roles,
     userMenu: shell.userMenu,
     spaces: shell.spaces,
     canCreateSpace: shell.canCreateSpace,

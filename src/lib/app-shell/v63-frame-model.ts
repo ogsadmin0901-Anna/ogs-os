@@ -1,4 +1,4 @@
-import { v63HasRole, v63RoleParts, type V63BaseRole, type V63Role } from "@/lib/rbac/v63-model";
+import { v63HasRole, v63RoleParts, type V63BaseRole, type V63Role, type V63RoleInput } from "@/lib/rbac/v63-model";
 
 // Khung V6.3 · 01 (OGS-214) — THUẦN, dùng chung server / client / test (v63-frame-model.test.ts):
 //  - Menu Account (ô ở đáy menu trái / avatar thanh trên điện thoại): 7 mục chung + mục thêm theo vai trò V6.3.
@@ -38,8 +38,8 @@ export const ACCOUNT_ROLE_EXTRA: Readonly<Record<V63BaseRole, readonly AccountIt
   ppl: ["staff-accounts"],
 };
 
-/** Danh sách mục của menu Account. Người chưa có vai V6.3 (null) chỉ thấy 7 mục chung. */
-export function accountMenuItems(role: V63Role | null): AccountItemKey[] {
+/** Danh sách mục của menu Account. Người chưa có vai V6.3 (null / []) chỉ thấy 7 mục chung. OGS-329: nhiều vai → mục của mọi vai. */
+export function accountMenuItems(role: V63RoleInput): AccountItemKey[] {
   const extra = [...new Set(v63RoleParts(role).flatMap((r) => ACCOUNT_ROLE_EXTRA[r]))];
   const at = ACCOUNT_COMMON.indexOf("shortcuts") + 1;
   return [...ACCOUNT_COMMON.slice(0, at), ...extra, ...ACCOUNT_COMMON.slice(at)];
@@ -76,7 +76,7 @@ export const ACCOUNT_NOTIFY_ROWS = [
 // ---------- Trang Team của tôi ----------
 
 /** Chỉ Commercial Manager mở được /team (trang chỉ xem). */
-export function canOpenMyTeam(role: V63Role | null): boolean {
+export function canOpenMyTeam(role: V63RoleInput): boolean {
   return v63HasRole(role, "mgr");
 }
 
@@ -134,12 +134,12 @@ const ATTENDANCE_TAB_ROLES: Readonly<Record<AttendanceTab, readonly V63Role[] | 
   settings: ["ceo", "ppl"],
 };
 
-export function attendanceTabAllowed(tab: AttendanceTab, role: V63Role | null): boolean {
+export function attendanceTabAllowed(tab: AttendanceTab, role: V63RoleInput): boolean {
   const roles = ATTENDANCE_TAB_ROLES[tab];
   return roles === null || roles.some((r) => v63HasRole(role, r));
 }
 
-export function visibleAttendanceTabs(role: V63Role | null): AttendanceTab[] {
+export function visibleAttendanceTabs(role: V63RoleInput): AttendanceTab[] {
   return ATTENDANCE_TABS.filter((t) => attendanceTabAllowed(t, role));
 }
 
@@ -158,13 +158,13 @@ export type FeedbackTab = (typeof FEEDBACK_TABS)[number];
  * Gửi góp ý + Góp ý của tôi: mọi người đăng nhập. Hộp góp ý (OGS-265): chỉ CEO/Admin = vai CEO V6.3 hoặc quyền ADMIN hệ thống
  * (`systemAdmin`). Quản trị: chỉ CEO.
  */
-export function feedbackTabAllowed(tab: FeedbackTab, role: V63Role | null, systemAdmin = false): boolean {
+export function feedbackTabAllowed(tab: FeedbackTab, role: V63RoleInput, systemAdmin = false): boolean {
   if (tab === "admin") return v63HasRole(role, "ceo");
   if (tab === "inbox") return systemAdmin || v63HasRole(role, "ceo");
   return true;
 }
 
-export function visibleFeedbackTabs(role: V63Role | null, systemAdmin = false): FeedbackTab[] {
+export function visibleFeedbackTabs(role: V63RoleInput, systemAdmin = false): FeedbackTab[] {
   return FEEDBACK_TABS.filter((t) => feedbackTabAllowed(t, role, systemAdmin));
 }
 

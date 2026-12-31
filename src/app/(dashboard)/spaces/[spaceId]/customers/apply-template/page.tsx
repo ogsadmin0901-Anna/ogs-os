@@ -27,7 +27,8 @@ export default async function ApplyTemplatePage({ params, searchParams }: { para
   const viewer = await loadClientsViewer(session);
   if (!viewer.canEnter) forbidden();
   const source = defaultGrowthSource(parseGrowthSourceParam(sp.source));
-  const role = tRole(viewer.roleKey);
+  // OGS-329: tài khoản nhiều vai hiện mọi vai, cách nhau bằng dấu phẩy.
+  const role = viewer.roleKeys.map((k) => tRole(k)).join(", ");
 
   const header = (
     <>
