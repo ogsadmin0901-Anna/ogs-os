@@ -327,3 +327,59 @@ test("OGS-409: file SQL xoá khách thử «Abc» chỉ theo id + tên + mã, d�
   assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
   assert.match(c.proposalSql, /^\s*SELECT "id", "code", "old", "new", "note" FROM \(/);
 });
+
+test("OGS-410: file SQL xoá nhãn rồi xoá khách thử «Abc» chỉ theo id + tên + mã, dò mọi khoá ngoại tới khách và nhãn; mục xem trước dùng ĐÚNG chốt chặn đó, chỉ đọc", async () => {
+  const m = await import("./data-fix-ogs410");
+  const raw = readFileSync(path.join(process.cwd(), m.OGS410_SQL_FILE), "utf8");
+  const code = raw.replace(/^\s*--.*$/gm, "").replace(/--[^\n']*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // Phát hành chạy trong transaction của script: không tự BEGIN; / COMMIT;, không lệnh psql, không đổi cấu trúc bảng, không UPDATE.
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.doesNotMatch(code, /^\s*\\/m);
+  assert.doesNotMatch(code, /\b(ALTER|DROP|TRUNCATE)\b/i);
+  assert.doesNotMatch(code.replace(/\bFOR UPDATE\b/g, ""), /\bUPDATE\b/i);
+  // Chốt chặn khách: đúng id + tên "Abc" + mã CUS001 (giống OGS-409) — ở câu chọn và câu xoá; không bao giờ theo mã một mình, không nhắc Couple TX.
+  assert.equal(code.split(m.OGS410_TARGET_WHERE).length - 1, 2);
+  assert.ok(m.OGS410_TARGET_WHERE.includes(`'${m.OGS410_CUSTOMER_ID}'`));
+  assert.match(code, /v_id\s+constant text := 's105k7giumnohmn3c8530wf4';/);
+  assert.doesNotMatch(code, /Couple/i);
+  // Nhãn lấy theo khách (kể cả đã ẩn: không lọc archived_at).
+  assert.doesNotMatch(code, /"archived_at"\s+IS\s+NULL/i);
+  // Chỉ 4 câu xoá: nhãn của đúng khách (đã kiểm), lịch sử, brief, chính khách (có chốt chặn).
+  const deletes = [...code.matchAll(/DELETE FROM ("[a-z_]+")[^;]*;/g)].map((x) => norm(x[0]));
+  assert.deepEqual(deletes, [
+    `DELETE FROM "customer_brand" WHERE "customer_id" = v_id AND "id" = ANY (v_brand_ids);`,
+    `DELETE FROM "crm_customer_change_log" WHERE "customerId" = v_id;`,
+    `DELETE FROM "crm_customer_brief" WHERE "customerId" = v_id;`,
+    norm(`DELETE FROM "crm_customer" c WHERE ${m.OGS410_TARGET_WHERE};`),
+  ]);
+  // Xoá chỉ sau khi kiểm xong khách + mọi nhãn và không còn gì chặn (RETURN trước câu xoá); không thấy khách → RETURN (chạy lại an toàn).
+  const blockAt = code.indexOf("IF array_length(v_block, 1) > 0 THEN");
+  assert.ok(code.indexOf(m.OGS410_BRAND_FK_WHERE) > 0 && code.indexOf(m.OGS410_BRAND_FK_WHERE) < blockAt);
+  assert.ok(blockAt > 0 && blockAt < code.indexOf("DELETE FROM"));
+  assert.ok(/IF NOT FOUND THEN[\s\S]*?RETURN;/.test(code));
+  // Bị chặn: audit "skipped" không ghi trùng; xoá được: audit xoá khách + xoá nhãn.
+  assert.match(code, /'ogs410\.customer\.delete\.skipped'[\s\S]*WHERE NOT EXISTS \(SELECT 1 FROM "audit_log" a WHERE a\."action" = 'ogs410\.customer\.delete\.skipped' AND a\."entity_id" = v_id\)/);
+  assert.match(code, /'crm\.customer\.delete'[\s\S]*'brandNames'/);
+  assert.match(code, /'crm\.brand\.delete', 'customer_brand'/);
+  // Dò khoá ngoại khách + bảng con + nhãn + luật brief trống: file và mục xem trước dùng chung đúng một chuỗi.
+  const shared = [m.OGS410_FK_WHERE, m.OGS410_CHILD_FK_WHERE, m.OGS410_BRAND_FK_WHERE, m.ogs410HasText(`b."content"`), m.ogs410HasText(`bv."content"`)];
+  for (const part of shared) assert.ok(norm(code).includes(norm(part)), part);
+  assert.deepEqual([...m.OGS410_AUTO_TABLES], ["crm_customer_change_log", "crm_customer_brief"]);
+  assert.match(code, /v_fk\.ncols = 1 AND v_fk\.relname = 'crm_customer_change_log' THEN/);
+  assert.match(code, /v_fk\.ncols = 1 AND v_fk\.relname = 'crm_customer_brief' AND v_brief_empty THEN/);
+  assert.match(code, new RegExp(`v_fk\\.ncols = 1 AND v_fk\\.relname = '${m.OGS410_BRAND_TABLE.table}' AND v_fk\\.col = '${m.OGS410_BRAND_TABLE.column}' THEN\\s+CONTINUE;`));
+  // Mục xem trước: riêng khoá customer_brand.id (không lẫn mục OGS-409 của crm_customer.id).
+  assert.equal(m.OGS410_CONVERSIONS.length, 1);
+  const [c] = m.OGS410_CONVERSIONS;
+  assert.ok(c.previewOnly && c.sqlFile === m.OGS410_SQL_FILE && c.proposalSqlBeforePush === c.proposalSql);
+  assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+  assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+  assert.equal(previewOnlyConversionOf("customer_brand", "id"), c);
+  for (const part of [`WHERE ${m.OGS410_TARGET_WHERE}`, ...shared]) assert.ok(norm(c.proposalSql).includes(norm(part)), part);
+  for (const t of m.OGS410_AUTO_TABLES) assert.ok(c.proposalSql.includes(`fk.relname = '${t}'`), t);
+  assert.ok(c.proposalSql.includes(`fk.relname = '${m.OGS410_BRAND_TABLE.table}' AND fk.col = '${m.OGS410_BRAND_TABLE.column}' THEN 'brand'`));
+  assert.ok(c.proposalSql.includes(`JOIN "customer_brand" b ON b."customer_id" = t."id"`));
+  assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
+  assert.match(c.proposalSql, /^\s*SELECT "id", "code", "old", "new", "note" FROM \(/);
+});
