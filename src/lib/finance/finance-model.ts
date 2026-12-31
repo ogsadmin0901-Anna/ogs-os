@@ -159,6 +159,8 @@ export interface InvoiceRow {
   contractId: string | null;
   contractCode: string | null;
   contractTitle: string | null;
+  /** OGS-412: Contract_ID gốc của file Nhập Excel khi OS chưa có hợp đồng đó (hóa đơn chưa gắn hợp đồng); còn lại null. */
+  sourceContractCode?: string | null;
   /** OGS-203: Khách hàng của hóa đơn (hóa đơn cũ null → bảng hiện khách suy qua hợp đồng nếu có). */
   customerId: string | null;
   customerName: string | null;

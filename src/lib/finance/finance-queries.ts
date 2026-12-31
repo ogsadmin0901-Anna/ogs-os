@@ -186,6 +186,7 @@ function toInvoiceRow(inv: InvoiceSource, today: Date): InvoiceRow {
     contractId: inv.contractId,
     contractCode: inv.contract?.code ?? null,
     contractTitle: inv.contract?.title ?? null,
+    sourceContractCode: inv.contractId ? null : inv.sourceContractCode,
     customerId: inv.customerId,
     customerName: inv.customer ? `${inv.customer.code ? `${inv.customer.code} · ` : ""}${inv.customer.name}` : null,
     customerCode: inv.customer?.code ?? null,

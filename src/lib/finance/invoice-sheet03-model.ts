@@ -187,6 +187,8 @@ export interface Sheet03Source {
   note: string | null;
   dataSource: string | null;
   paymentMethod: PaymentMethod | null;
+  /** OGS-412: Contract_ID gốc của file khi Nhập Excel mà OS chưa có hợp đồng — hiện ở ô Contract_ID khi hóa đơn chưa gắn hợp đồng. */
+  sourceContractCode?: string | null;
 }
 
 /** Số / link hóa đơn: số hóa đơn; chưa có số thì link chứng từ. */
@@ -199,7 +201,7 @@ export function sheet03Record(s: Sheet03Source): Sheet03Record {
   const outstanding = s.gross - s.received;
   return {
     Invoice_ID: s.code,
-    Contract_ID: s.contractCode,
+    Contract_ID: s.contractCode ?? s.sourceContractCode ?? null,
     Customer_ID: s.customerCode,
     Project_ID: s.projectCode,
     "Khách hàng (auto)": s.customerOnlyName,
@@ -446,8 +448,25 @@ export function parsePaymentMethod(raw: string): PaymentMethod | null {
 
 // ---------- Đối chiếu + kế hoạch tạo ----------
 
-export const IMPORT_LABELS = ["NEW", "MATCH", "DIFF", "ERROR"] as const;
+/** OGS-412: WARN = Cảnh báo — dòng Mới vẫn được tạo khi Xác nhận nhưng có điểm cần xem (không gắn khách / hợp đồng). */
+export const IMPORT_LABELS = ["NEW", "WARN", "MATCH", "DIFF", "ERROR"] as const;
 export type ImportLabel = (typeof IMPORT_LABELS)[number];
+/** Nhãn của dòng sẽ được tạo khi Xác nhận. */
+export const isCreateLabel = (l: ImportLabel): boolean => l === "NEW" || l === "WARN";
+
+/**
+ * OGS-412 — mã lý do Cảnh báo (không chặn tạo / đối chiếu) — chữ: messages components.finance.invoiceImport.warn.<code> ({col}, {value}).
+ *  - customerBlankFinancial / customerNotFoundFinancial: dòng Thu nhập tài chính không có / không tìm thấy Customer_ID → không gắn khách.
+ *  - contractNotLinked: dòng Mới, Contract_ID chưa có trên OS → tạo không gắn hợp đồng, giữ mã gốc.
+ *  - contractNotFound: hóa đơn đã có, Contract_ID chưa có trên OS → chỉ đối chiếu.
+ */
+export type ImportWarningCode = "customerBlankFinancial" | "customerNotFoundFinancial" | "contractNotLinked" | "contractNotFound";
+
+export interface ImportWarning {
+  code: ImportWarningCode;
+  col: Sheet03Column;
+  value?: string;
+}
 
 /** Mã lý do Lỗi — chữ: messages components.finance.invoiceImport.issue.<code> ({col}, {value}, {month}). */
 export type ImportIssueCode =
@@ -457,7 +476,6 @@ export type ImportIssueCode =
   | "customerMissing"
   | "customerNotFound"
   | "customerAmbiguous"
-  | "contractNotFound"
   | "projectNotFound"
   | "projectAmbiguous"
   | "contractProjectMismatch"
@@ -495,14 +513,19 @@ export interface ImportPreviewRow {
   label: ImportLabel;
   diffs: ImportDiff[];
   issues: ImportIssue[];
+  /** OGS-412: Cảnh báo (không chặn) — dòng không Lỗi mà có cảnh báo: Mới → WARN; đã có → vẫn Khớp / Lệch, kèm cảnh báo. */
+  warnings: ImportWarning[];
 }
 
-/** Hóa đơn sẽ tạo (dòng Mới) — Đã thu = 0, Nguồn dữ liệu = "Nhập Excel". */
+/** Hóa đơn sẽ tạo (dòng Mới / Cảnh báo) — Đã thu = 0, Nguồn dữ liệu = "Nhập Excel". */
 export interface NewInvoicePlan {
   line: number;
   code: string;
-  customerId: string;
+  /** OGS-412: null = không gắn khách (chỉ dòng Thu nhập tài chính). */
+  customerId: string | null;
   contractId: string | null;
+  /** OGS-412: Contract_ID gốc của file khi OS chưa có hợp đồng đó (contractId null); còn lại null. */
+  sourceContractCode: string | null;
   projectId: string | null;
   revenueType: RevenueType;
   installment: string | null;
@@ -534,7 +557,8 @@ export interface Sheet03Lookups {
 export interface ImportPlan {
   rows: ImportPreviewRow[];
   creates: NewInvoicePlan[];
-  counts: Record<ImportLabel, number> & { newWithDiff: number };
+  /** newWithDiff: dòng sẽ tạo (Mới / Cảnh báo) có số tự tính lệch; existingWithWarning: dòng đã có (Khớp / Lệch) kèm cảnh báo. */
+  counts: Record<ImportLabel, number> & { newWithDiff: number; existingWithWarning: number };
 }
 
 export const codeKey = (s: string) => s.trim().toUpperCase();
@@ -543,6 +567,8 @@ const LIMITS: Partial<Record<Sheet03Column, number>> = { Đợt: 60, "Ghi chú":
 const INVOICE_NO_MAX = 60;
 const DOC_URL_MAX = 1000;
 const CODE_MAX = 20;
+/** Độ dài tối đa Contract_ID gốc được giữ (cột fin_invoice.source_contract_code). */
+export const SOURCE_CONTRACT_CODE_MAX = 60;
 
 /** Ô trống / 0 coi như nhau với cột tiền + số ngày (file để trống Collected Amount = OS 0). */
 function sameValue(col: Sheet03Column, file: Sheet03Value, os: Sheet03Value): boolean {
@@ -587,8 +613,10 @@ const text = (v: Sheet03Value | undefined): string | null => (v === null || v ==
 
 /**
  * Đối chiếu các dòng file với OS (spec OGS-249 mục 4, 9):
- *  - Lỗi: thiếu Invoice_ID, Invoice_ID trùng trong file (cả 2 dòng), không tìm thấy Contract_ID / Customer_ID / Project_ID, sai định dạng
- *    ngày / tiền / VAT %; dòng Mới còn cần Customer_ID, Revenue Type, Invoice Total, Service Period dạng YYYY-MM, kỳ chưa chốt.
+ *  - Lỗi: thiếu Invoice_ID, Invoice_ID trùng trong file (cả 2 dòng), không tìm thấy Customer_ID / Project_ID, mã trùng nhiều bản ghi, sai
+ *    định dạng ngày / tiền / VAT %; dòng Mới còn cần Customer_ID, Revenue Type, Invoice Total, Service Period dạng YYYY-MM, kỳ chưa chốt.
+ *  - OGS-412 Cảnh báo (không chặn): Contract_ID chưa có trên OS (dòng Mới → tạo không gắn hợp đồng, giữ mã gốc ở sourceContractCode);
+ *    dòng Thu nhập tài chính Customer_ID trống / không tìm thấy → tạo không gắn khách. Dòng Mới có cảnh báo mang nhãn WARN (vẫn tạo).
  *  - Invoice_ID đã có: so mọi cột (trừ Account_Code) → Khớp / Lệch — KHÔNG sửa hóa đơn.
  *  - Invoice_ID chưa có: Mới → tạo; cột tự tính + Collected Amount / Date vẫn đối chiếu với số OS sẽ tính (Đã thu = 0), lệch thì báo.
  */
@@ -608,33 +636,47 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
     else if (invoiceId.length > CODE_MAX) issues.unshift({ code: "invoiceIdTooLong", col: "Invoice_ID", value: String(CODE_MAX) });
     if (key && (idCount.get(key) ?? 0) > 1) issues.push({ code: "duplicateInFile", col: "Invoice_ID", value: invoiceId });
 
+    const existing = key ? lk.invoices.get(key) : undefined;
+    const warnings: ImportWarning[] = [];
+    const revenueRaw = text(v["Revenue Type"]);
+    const revenueType = revenueRaw ? parseRevenueType(revenueRaw) : null;
+    // OGS-412 (G5): Thu nhập tài chính (so theo chữ / mã Revenue Type, bỏ khoảng trắng thừa, không phân biệt hoa thường) không bắt khách.
+    const financial = revenueType === "FINANCIAL_INCOME";
+
     // Mã tham chiếu.
     const customerCode = text(v.Customer_ID);
     const customerHits = customerCode ? (lk.customers.get(codeKey(customerCode)) ?? []) : [];
-    if (customerCode && customerHits.length === 0) issues.push({ code: "customerNotFound", col: "Customer_ID", value: customerCode });
+    if (customerCode && customerHits.length === 0) {
+      if (financial) warnings.push({ code: "customerNotFoundFinancial", col: "Customer_ID", value: customerCode });
+      else issues.push({ code: "customerNotFound", col: "Customer_ID", value: customerCode });
+    }
+    // Mã khách trùng nhiều khách: vẫn Lỗi kể cả Thu nhập tài chính (G3 — TASK-0557 lo).
     if (customerHits.length > 1) issues.push({ code: "customerAmbiguous", col: "Customer_ID", value: customerCode ?? "" });
+    const customer = customerHits.length === 1 ? customerHits[0] : null;
     const contractCode = text(v.Contract_ID);
     const contract = contractCode ? lk.contracts.get(codeKey(contractCode)) : undefined;
-    if (contractCode && !contract) issues.push({ code: "contractNotFound", col: "Contract_ID", value: contractCode });
+    // OGS-412: Contract_ID chưa có trên OS → Cảnh báo (trước là Lỗi). Dòng Mới: tạo không gắn hợp đồng, giữ mã gốc; đã có: chỉ đối chiếu (G4).
+    if (contractCode && !contract) warnings.push({ code: existing ? "contractNotFound" : "contractNotLinked", col: "Contract_ID", value: contractCode });
     const projectCode = text(v.Project_ID);
     const projectHits = projectCode ? (lk.projects.get(codeKey(projectCode)) ?? []) : [];
     if (projectCode && projectHits.length === 0) issues.push({ code: "projectNotFound", col: "Project_ID", value: projectCode });
     if (projectHits.length > 1) issues.push({ code: "projectAmbiguous", col: "Project_ID", value: projectCode ?? "" });
 
-    const existing = key ? lk.invoices.get(key) : undefined;
     let expected: Sheet03Record | null = existing ?? null;
     let plan: NewInvoicePlan | null = null;
 
     if (!existing && invoiceId && issues.length === 0) {
       // Dòng Mới: kiểm thêm các ô bắt buộc để tạo.
-      const revenueRaw = text(v["Revenue Type"]);
-      const revenueType = revenueRaw ? parseRevenueType(revenueRaw) : null;
       if (!revenueRaw) issues.push({ code: "revenueTypeMissing", col: "Revenue Type" });
       else if (!revenueType) issues.push({ code: "revenueTypeUnknown", col: "Revenue Type", value: revenueRaw });
       const methodRaw = text(v["Hình thức thu"]);
       const method = methodRaw ? parsePaymentMethod(methodRaw) : null;
       if (methodRaw && !method) issues.push({ code: "paymentMethodUnknown", col: "Hình thức thu", value: methodRaw });
-      if (!customerCode) issues.push({ code: "customerMissing", col: "Customer_ID" });
+      if (!customerCode) {
+        if (financial) warnings.push({ code: "customerBlankFinancial", col: "Customer_ID" });
+        else issues.push({ code: "customerMissing", col: "Customer_ID" });
+      }
+      if (contractCode && !contract && contractCode.length > SOURCE_CONTRACT_CODE_MAX) issues.push({ code: "textTooLong", col: "Contract_ID", value: String(SOURCE_CONTRACT_CODE_MAX) });
       const total = typeof v["Invoice Total (gồm VAT)"] === "number" ? v["Invoice Total (gồm VAT)"] : null;
       if (total === null) issues.push({ code: "totalMissing", col: "Invoice Total (gồm VAT)" });
       const spRaw = text(v["Service Period (YYYY-MM)"]);
@@ -655,7 +697,7 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
       if (ref && isLink && (ref.length > DOC_URL_MAX || /\s/.test(ref))) issues.push({ code: "badLink", col: "Số / link hóa đơn", value: ref.slice(0, 80) });
       if (ref && !isLink && ref.length > INVOICE_NO_MAX) issues.push({ code: "textTooLong", col: "Số / link hóa đơn", value: String(INVOICE_NO_MAX) });
 
-      if (issues.length === 0 && revenueType && total !== null && customerHits[0]) {
+      if (issues.length === 0 && revenueType && total !== null && (customer || financial)) {
         const vatRate = typeof v["VAT %"] === "number" ? v["VAT %"] : contract ? contract.vatRate : DEFAULT_VAT_RATE;
         const amountExVat = exVatFromGross(total, vatRate);
         const gross = withVat(amountExVat, vatRate);
@@ -663,8 +705,9 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
         plan = {
           line: r.line,
           code: invoiceId,
-          customerId: customerHits[0].id,
+          customerId: customer?.id ?? null,
           contractId: contract?.id ?? null,
+          sourceContractCode: contract ? null : contractCode,
           projectId: project?.id ?? contract?.projectId ?? null,
           revenueType,
           installment: text(v.Đợt),
@@ -682,8 +725,8 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
         expected = sheet03Record({
           code: invoiceId,
           contractCode: contractCode,
-          customerCode,
-          customerOnlyName: customerHits[0].name,
+          customerCode: customer ? customerCode : null,
+          customerOnlyName: customer?.name ?? null,
           projectCode: project?.code ?? contract?.projectCode ?? null,
           revenueType,
           installment: plan.installment,
@@ -716,14 +759,15 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
         if (!sameValue(col, fileValue, expected[col])) diffs.push({ col, file: formatSheet03(col, fileValue), os: formatSheet03(col, expected[col]) });
       }
     }
-    const label: ImportLabel = issues.length > 0 ? "ERROR" : existing ? (diffs.length > 0 ? "DIFF" : "MATCH") : "NEW";
-    if (label === "NEW" && plan) creates.push(plan);
-    rows.push({ line: r.line, invoiceId, label, diffs, issues });
+    const label: ImportLabel = issues.length > 0 ? "ERROR" : existing ? (diffs.length > 0 ? "DIFF" : "MATCH") : warnings.length > 0 ? "WARN" : "NEW";
+    if (isCreateLabel(label) && plan) creates.push(plan);
+    rows.push({ line: r.line, invoiceId, label, diffs, issues, warnings });
   }
-  const counts = { NEW: 0, MATCH: 0, DIFF: 0, ERROR: 0, newWithDiff: 0 };
+  const counts = { NEW: 0, WARN: 0, MATCH: 0, DIFF: 0, ERROR: 0, newWithDiff: 0, existingWithWarning: 0 };
   for (const row of rows) {
     counts[row.label]++;
-    if (row.label === "NEW" && row.diffs.length > 0) counts.newWithDiff++;
+    if (isCreateLabel(row.label) && row.diffs.length > 0) counts.newWithDiff++;
+    if ((row.label === "MATCH" || row.label === "DIFF") && row.warnings.length > 0) counts.existingWithWarning++;
   }
   return { rows, creates, counts };
 }

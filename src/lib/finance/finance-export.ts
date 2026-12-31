@@ -137,7 +137,8 @@ function invoiceSheet(ctx: ExportContext, name: string, rows: InvoiceRow[], full
       r.code,
       r.customerName,
       r.projectCode ?? r.projectName,
-      r.contractCode,
+      // OGS-412: chưa gắn hợp đồng → Contract_ID gốc của file Nhập Excel (nếu có).
+      r.contractCode ?? r.sourceContractCode ?? null,
       r.installment,
       r.invoiceNo,
       r.issueDate,
