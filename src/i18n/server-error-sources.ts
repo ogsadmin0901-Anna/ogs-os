@@ -6,6 +6,29 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-429 — màn sửa mẫu quy trình (lib/process-templates/template-edit-model.ts TEMPLATE_EDIT_MSG).
+  mauChiCeoAdminSua: "Chỉ CEO hoặc Quản trị viên sửa được mẫu quy trình",
+  mauKhongSuaDuocTrenManHinh: "Mẫu này không sửa được trên màn hình",
+  mauChuaNapTaiLai: "Chưa nạp mẫu này — tải lại sau ít phút",
+  mauPhienBanDangSuaKhongCon: "Phiên bản đang sửa không còn — tải lại trang rồi sửa lại",
+  mauCanGhiChu: "Nhập ghi chú cho phiên bản mới (bắt buộc)",
+  mauGhiChuQuaDai: "Ghi chú tối đa 1.000 ký tự",
+  mauCanItNhatMotViecCha: "Mẫu cần ít nhất 1 việc cha",
+  mauQuaNhieuBuoc: "Mẫu tối đa 300 bước",
+  mauTenViecTrong: "Tên việc không được để trống",
+  mauTenViecQuaDai: "Tên việc tối đa 200 ký tự",
+  mauMoTaQuaDai: "Mô tả tối đa 5.000 ký tự",
+  mauMaHanSai: "Mã hạn không hợp lệ",
+  mauSoNgayHanSai: "Số ngày của hạn phải là số nguyên từ 0 đến 365",
+  mauGioHanSai: "Giờ hạn chưa đúng (vd 17:00)",
+  mauSanSai: "Sàn không hợp lệ",
+  mauNhomSai: "Nhóm không hợp lệ",
+  mauPhanSai: "Phần ở màn Áp mẫu không hợp lệ",
+  mauChonChuKy: "Chọn chu kỳ cho việc cha mới",
+  mauBuocKhongThuocPhienBan: "Có bước không thuộc phiên bản đang sửa — tải lại trang rồi sửa lại",
+  mauBuocBiLap: "Có bước bị lặp — tải lại trang rồi sửa lại",
+  mauChuaCoThayDoi: "Chưa có thay đổi nào để lưu",
+  mauKhongConBanPhatHanh: "Không còn bản mẫu mới từ phát hành để dùng — tải lại trang",
   // OGS-360 — tab Công việc của Client Studio V3 (lib/crm/clients-work-model.ts CLIENT_WORK_MSG).
   clientWorkKhongCoQuyen: "Bạn không có quyền xem tab Công việc",
   clientWorkChiXem: "Bạn chỉ có quyền xem việc ở tab này, không đổi trạng thái được",

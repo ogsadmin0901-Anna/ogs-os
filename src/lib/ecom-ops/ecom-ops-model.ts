@@ -403,6 +403,23 @@ export const ECOM_OPS_STEPS_V2: readonly OpsStepDef[] = [
   ),
 ];
 
+// ---------- OGS-429: bản 3 "E-commerce · Vận hành" ----------
+
+/**
+ * Dòng nghiệm thu 5.1 của bản 3 (Thiên An chốt 31/12/2026): cụm "(số giờ: chưa xác nhận)" → "(trong 4 giờ làm việc)". KHÔNG sửa
+ * ECOM_ACCEPTANCE["5.1"] — bản 2 (đã nạp, đang có trong lịch sử) giữ chữ cũ.
+ */
+export const ECOM_ACCEPTANCE_5_1_V3 =
+  "5.1: Chuyển trực tiếp các lỗi duyệt sản phẩm, giới hạn ngành hàng hoặc sự cố kỹ thuật tới AM. Nghiệm thu team theo giờ chuyển lỗi cho AM (trong 4 giờ làm việc). Giờ AM trả lời chỉ để theo dõi, quá 48 giờ thì báo client.";
+
+/**
+ * "E-commerce · Vận hành" v3 (OGS-429 mục 5b): giống hệt v2 (việc cha, mục con, stepKey, thứ tự, hạn, nhóm, sàn, mô tả), chỉ khác dòng
+ * nghiệm thu 5.1 trong mô tả việc cha có dòng đó ("Lỗi sàn cần AM xử lý"). Test ecom-ops-v3-model.test.ts so 2 bản.
+ */
+export const ECOM_OPS_STEPS_V3: readonly OpsStepDef[] = ECOM_OPS_STEPS_V2.map((s) =>
+  s.description?.includes(ECOM_ACCEPTANCE["5.1"]) ? { ...s, description: s.description.replace(ECOM_ACCEPTANCE["5.1"], ECOM_ACCEPTANCE_5_1_V3) } : s,
+);
+
 export const ECOM_LAUNCH_TEMPLATE_NAME = "E-commerce · Khởi động, ra mắt, bàn giao";
 
 /**
@@ -561,6 +578,15 @@ export function stepPlatforms(platform: string | null | undefined, available: re
   return [null];
 }
 
+/**
+ * OGS-429 — bước được sinh (tự sinh kỳ, Áp mẫu): bước đang bật VÀ, với mục con, việc cha của nó cũng bật. Bước tắt vẫn nằm trong mẫu (bật lại
+ * được trên màn sửa mẫu) nhưng không sinh. Mục con vẫn theo thêm bảng bật tắt nhóm của từng nhãn (planBrandOps).
+ */
+export function activeSteps<S extends { stepKey: string; parentStepKey: string | null; enabled?: boolean | null }>(steps: readonly S[]): S[] {
+  const offParents = new Set(steps.filter((s) => !s.parentStepKey && s.enabled === false).map((s) => s.stepKey));
+  return steps.filter((s) => s.enabled !== false && !(s.parentStepKey && offParents.has(s.parentStepKey)));
+}
+
 export interface PlanStep {
   id?: string;
   stepKey: string;
@@ -574,6 +600,8 @@ export interface PlanStep {
   parentStepKey: string | null;
   order: number;
   description?: string | null;
+  /** OGS-429 — false = đã bỏ tick trên màn sửa mẫu (không sinh). Thiếu = bật. */
+  enabled?: boolean | null;
 }
 
 export interface PlannedItem<S extends PlanStep = PlanStep> {
@@ -589,6 +617,7 @@ export interface PlannedItem<S extends PlanStep = PlanStep> {
 /**
  * Kế hoạch sinh hôm nay cho 1 nhãn: mỗi bước cha chu kỳ ngày / tuần / tháng × sàn. Bước có mục con → chỉ giữ mục con có nhóm đang tick
  * ở sàn đó (bước cả nhãn: nhóm tick ở bất kỳ sàn nào); không còn mục nào → không sinh. Bước không có mục con → theo nhóm của chính bước.
+ * OGS-429: bước đã tắt trên màn sửa mẫu (và mục con của việc cha đã tắt) không sinh — activeSteps.
  */
 export function planBrandOps<S extends PlanStep>(input: {
   brandId: string;
@@ -600,12 +629,13 @@ export function planBrandOps<S extends PlanStep>(input: {
 }): PlannedItem<S>[] {
   const code = input.templateCode ?? ECOM_OPS_TEMPLATE_CODE;
   const out: PlannedItem<S>[] = [];
-  const parents = input.steps.filter((s) => !s.parentStepKey).sort((a, b) => a.order - b.order);
+  const steps = activeSteps(input.steps);
+  const parents = steps.filter((s) => !s.parentStepKey).sort((a, b) => a.order - b.order);
   for (const parent of parents) {
     if (!parent.cycle || !(AUTO_CYCLES as readonly string[]).includes(parent.cycle)) continue;
     const occ = cycleOccurrence(parent.cycle as StepCycle, input.today, input.holidays);
     if (!occ) continue;
-    const kids = input.steps.filter((s) => s.parentStepKey === parent.stepKey).sort((a, b) => a.order - b.order);
+    const kids = steps.filter((s) => s.parentStepKey === parent.stepKey).sort((a, b) => a.order - b.order);
     for (const platform of stepPlatforms(parent.platform)) {
       const children = kids
         .filter((k) => isOpsGroup(k.opsGroup) && cellOn(input.cells, platform, k.opsGroup))

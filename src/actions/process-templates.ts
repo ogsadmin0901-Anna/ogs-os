@@ -88,14 +88,20 @@ export async function listProcessTemplates(): Promise<TemplateCatalog> {
   await ensureProcessTemplatesSeeded();
   const [rows, readableCategories] = await Promise.all([
     db.processTemplate.findMany({
-      where: { isActive: true, versions: { some: {} } },
+      // OGS-429: phiên bản áp = bản đang dùng (bỏ bản code "chờ áp"); đếm bước đang bật.
+      where: { isActive: true, versions: { some: { pending: false } } },
       orderBy: { name: "asc" },
       select: {
         id: true,
         name: true,
         description: true,
         serviceCategory: { select: { id: true, name: true } },
-        versions: { orderBy: { version: "desc" }, take: 1, select: { id: true, version: true, _count: { select: { steps: true } } } },
+        versions: {
+          where: { pending: false },
+          orderBy: { version: "desc" },
+          take: 1,
+          select: { id: true, version: true, _count: { select: { steps: { where: { enabled: true } } } } },
+        },
       },
     }),
     serviceCategoryOptions(session),
@@ -197,6 +203,7 @@ async function loadBrand(brandId: string | null | undefined, customerId: string)
 const VERSION_SELECT = {
   id: true,
   version: true,
+  pending: true,
   template: { select: { id: true, name: true, isActive: true } },
   steps: {
     orderBy: { order: "asc" },
@@ -217,6 +224,8 @@ const VERSION_SELECT = {
       platform: true,
       opsGroup: true,
       parentStepKey: true,
+      // OGS-429 — bước đã tắt trên màn sửa mẫu không có dòng (previewRows).
+      enabled: true,
     },
   },
 } satisfies Prisma.ProcessTemplateVersionSelect;
@@ -235,7 +244,8 @@ function rowDedupeKey(template: { id: string; name: string }, brandId: string | 
 async function loadVersion(versionId: unknown) {
   if (!isId(versionId)) throw new ActionError(MSG.templateNotFound);
   const version = await db.processTemplateVersion.findUnique({ where: { id: versionId }, select: VERSION_SELECT });
-  if (!version || !version.template.isActive) throw new ActionError(MSG.templateNotFound);
+  // OGS-429: bản code "chờ áp" chưa phải bản đang dùng → không áp được (kể cả gọi thẳng).
+  if (!version || !version.template.isActive || version.pending) throw new ActionError(MSG.templateNotFound);
   return version;
 }
 

@@ -154,8 +154,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS "import_record_active_uq"
   ON "import_record" ("source", "sheet", "sourceKey", "entityType") WHERE "rolledBackAt" IS NULL;
 
 -- ── Mẫu quy trình (OGS-67): phiên bản / bước mẫu tạo xong KHÔNG sửa; hạn tương đối ≥ 0 ──────────────────
--- App không có màn sửa mẫu (seed src/lib/process-templates/seed.ts chỉ THÊM phiên bản chưa có). Trigger chặn mọi UPDATE đổi nội dung;
--- đổi mẫu thì lên phiên bản mới. Xoá mẫu vẫn xoá phiên bản / bước theo cascade.
+-- Đổi mẫu = THÊM phiên bản mới: seed src/lib/process-templates/seed.ts (bản code) hoặc màn sửa mẫu /ceo/process-templates (OGS-429 —
+-- src/lib/process-templates/template-version-server.ts). Trigger chặn mọi UPDATE đổi nội dung. Xoá mẫu vẫn xoá phiên bản / bước theo cascade.
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'process_template_step_offset_days_check') THEN
     ALTER TABLE "process_template_step" ADD CONSTRAINT "process_template_step_offset_days_check" CHECK ("offsetDays" >= 0);
@@ -166,20 +166,38 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+-- OGS-429: file SQL của task ghi bù cột mới cho phiên bản ĐÃ CÓ (nguồn, mã bản code) bằng `SET LOCAL ogs.process_template_backfill = 'on'`
+-- — chỉ trong giao dịch của file đó. App không bao giờ bật cờ này.
 CREATE OR REPLACE FUNCTION "process_template_version_immutable"() RETURNS trigger AS $$
 BEGIN
+  IF current_setting('ogs.process_template_backfill', true) = 'on' THEN
+    RETURN NEW;
+  END IF;
   RAISE EXCEPTION '%: phiên bản mẫu quy trình tạo xong không được sửa — lên phiên bản mới (OGS-67)', TG_TABLE_NAME;
 END $$ LANGUAGE plpgsql;
 
+-- OGS-429: thêm cột của màn sửa mẫu (nguồn, mã bản code, chờ áp, bản đã lấy nội dung, ghi chú, người nạp). KHÔNG khoá edited_by_id: xoá người
+-- dùng → Postgres SET NULL cột này (FK), khoá thì xoá người dùng sẽ lỗi. Như OGS-230: chỉ thêm cột khi DB ĐÃ CÓ cột (phát hành lỗi giữa
+-- chừng chạy lại file này lúc DB còn schema cũ — viết cứng tên cột thì dừng giữa file).
 DROP TRIGGER IF EXISTS "process_template_version_immutable" ON "process_template_version";
-CREATE TRIGGER "process_template_version_immutable"
-  BEFORE UPDATE OF "templateId", "version" ON "process_template_version"
-  FOR EACH ROW EXECUTE FUNCTION "process_template_version_immutable"();
+DO $$
+DECLARE
+  cols text := '"templateId", "version"';
+BEGIN
+  IF (SELECT count(*) FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'process_template_version'
+        AND column_name IN ('source', 'code_key', 'pending', 'applied_from_id')) = 4 THEN
+    cols := cols || ', "source", "code_key", "pending", "applied_from_id", "note", "loaded_by"';
+  END IF;
+  EXECUTE 'CREATE TRIGGER "process_template_version_immutable" BEFORE UPDATE OF ' || cols
+    || ' ON "process_template_version" FOR EACH ROW EXECUTE FUNCTION "process_template_version_immutable"()';
+END $$;
 
 -- OGS-215: thêm các trường checklist E-com (chu kỳ, mã hạn, giờ hạn, sàn, nhóm, bước cha).
 -- OGS-230: chỉ đưa các cột OGS-215 vào trigger khi DB ĐÃ CÓ đủ 7 cột. Khi db push dừng, script phát hành chạy lại file này lúc DB còn
 -- schema cũ (để dựng lại cột tìm kiếm bộ nhớ agent) — viết cứng tên cột thì Postgres báo `column "cycle" ... does not exist` và dừng
 -- giữa file (lượt 50). Lượt phát hành bình thường chạy file này SAU db push → đủ cột → trigger chặn đủ.
+-- OGS-429: cột "enabled" (bật tắt trên màn sửa mẫu) — cùng cách, chỉ thêm khi đã có cột.
 DROP TRIGGER IF EXISTS "process_template_step_immutable" ON "process_template_step";
 DO $$
 DECLARE
@@ -189,6 +207,10 @@ BEGIN
       WHERE table_schema = current_schema() AND table_name = 'process_template_step'
         AND column_name IN ('cycle', 'due_code', 'due_offset', 'due_time', 'platform', 'group', 'parent_step_key')) = 7 THEN
     cols := cols || ', "cycle", "due_code", "due_offset", "due_time", "platform", "group", "parent_step_key"';
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = current_schema() AND table_name = 'process_template_step' AND column_name = 'enabled') THEN
+    cols := cols || ', "enabled"';
   END IF;
   EXECUTE 'CREATE TRIGGER "process_template_step_immutable" BEFORE UPDATE OF ' || cols
     || ' ON "process_template_step" FOR EACH ROW EXECUTE FUNCTION "process_template_version_immutable"()';

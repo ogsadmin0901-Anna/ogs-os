@@ -2384,6 +2384,7 @@ model User {
   crmCustomerBriefVersions     CrmCustomerBriefVersion[]    @relation("CrmCustomerBriefVersionCreator")
   freelancersCreated           Freelancer[]                 @relation("FreelancerCreator")
   projectTemplateApplications  ProjectTemplateApplication[] @relation("ProjectTemplateApplicationCreator")
+  processTemplateVersionsEdited ProcessTemplateVersion[]   @relation("ProcessTemplateVersionEditor")
   brandOpsToggleUpdates        BrandOpsToggle[]             @relation("BrandOpsToggleUpdater")
   projectWeeklyCheckInsCreated ProjectWeeklyCheckIn[]       @relation("ProjectWeeklyCheckInCreator")
   projectWeeklyCheckInsUpdated ProjectWeeklyCheckIn[]       @relation("ProjectWeeklyCheckInUpdater")
@@ -6393,11 +6394,25 @@ model ProcessTemplateVersion {
   /// OGS-215 — lịch sử nạp phiên bản (màn xem mẫu của CEO): ai nạp (chữ — nạp bằng script dữ liệu), ghi chú thay đổi.
   loadedBy   String?         @map("loaded_by") @db.VarChar(120)
   note       String?         @db.Text
+  /// ── OGS-429 (màn sửa mẫu) — luật: src/lib/process-templates/template-edit-model.ts. Số phiên bản mới = lớn nhất + 1 (bản code lẫn bản
+  /// sửa trên màn hình — template-version-server.ts). Trigger chặn sửa: bootstrap.sql (trừ edited_by_id — xoá người dùng thì SET NULL).
+  /// code (nạp bằng code — seed.ts) | screen (sửa trên /ceo/process-templates).
+  source        String  @default("code") @db.VarChar(10)
+  /// Mã bản code (seed-data.ts `codeKey`) — bản code nào đã nạp ghi theo mã này, không theo số phiên bản. Bản màn hình: null.
+  codeKey       String? @unique @map("code_key") @db.VarChar(60)
+  /// Bản code nạp khi mẫu đã có bản sửa trên màn hình → "chờ áp" (không phải bản đang dùng) tới khi CEO bấm "Dùng bản mới từ phát hành".
+  pending       Boolean @default(false)
+  /// Người sửa (tài khoản) — bản màn hình; bản code để trống.
+  editedById    String? @map("edited_by_id") @db.VarChar(30)
+  editedBy      User?   @relation("ProcessTemplateVersionEditor", fields: [editedById], references: [id], onDelete: SetNull)
+  /// Bản "chờ áp" đã lấy làm nội dung (nút "Dùng bản mới từ phát hành").
+  appliedFromId String? @map("applied_from_id") @db.VarChar(30)
 
   steps        ProcessTemplateStep[]
   applications ProjectTemplateApplication[]
 
   @@unique([templateId, version])
+  @@index([editedById])
   @@map("process_template_version")
 }
 
@@ -6428,6 +6443,8 @@ model ProcessTemplateStep {
   opsGroup      String?              @map("group") @db.VarChar(10)
   /// Bước cha (checklist): bước có parentStepKey = mục checklist (việc con), không có = việc cha.
   parentStepKey String?              @map("parent_step_key") @db.VarChar(60)
+  /// OGS-429 — bỏ tick trên màn sửa mẫu: vẫn nằm trong mẫu (bật lại được) nhưng không sinh (tự sinh kỳ, Áp mẫu). Việc cha tắt → cả mục con.
+  enabled       Boolean              @default(true)
 
   applications ProjectTemplateApplication[]
 

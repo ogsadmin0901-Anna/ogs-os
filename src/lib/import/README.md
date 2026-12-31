@@ -225,6 +225,9 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
   mềm chưa, có gắn khách Abc không); mỗi bảng đang trỏ tới việc / khách / nhãn 1 dòng (dò mọi khoá ngoại; số dòng, "Xoá cùng (tự sinh)" —
   lịch sử hoạt động, lịch sử sprint, thứ tự cá nhân, thông báo, dòng gắn khách–việc — hay "CHẶN", tối đa 5 dòng mẫu). Từ 2 việc trở lên,
   việc không gắn khách Abc, hay có dòng CHẶN → file SQL không xoá gì, phát hành vẫn chạy. Đã xoá → 0 dòng. Chọn bằng `--only OGS-411`.
+- `ogs429-template-version-code-key` (OGS-429, **chỉ xem trước**, `data-fix-ogs429.ts`): liệt kê đúng các phiên bản mẫu quy trình đã nạp
+  trước OGS-429 mà `prisma/sql/2026-12-31-ogs429-template-edit.sql` sẽ ghi nguồn = code + mã bản code (Mã = tên mẫu · số phiên bản; Ghi chú =
+  ngày nạp · người nạp). Nội dung mẫu, số phiên bản, bản đang dùng không đổi. Chọn bằng `--only OGS-429`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -256,6 +259,7 @@ Thêm lần chuyển mới:
 | `data-fix-ogs409.ts` | Mục chỉ xem trước của OGS-409 — xoá khách nhập thử «Abc» (CUS001), liệt kê mọi dữ liệu gắn kèm (thuần) |
 | `data-fix-ogs410.ts` | Mục chỉ xem trước của OGS-410 — xoá nhãn của khách thử «Abc» (CUS001) rồi xoá khách, liệt kê nhãn + dữ liệu gắn kèm (thuần) |
 | `data-fix-ogs411.ts` | Mục chỉ xem trước của OGS-411 — xoá việc thử gắn nhãn «asdasa», rồi xoá nhãn và khách thử «Abc» (CUS001), liệt kê việc + dữ liệu gắn kèm (thuần) |
+| `data-fix-ogs429.ts` | Mục chỉ xem trước của OGS-429 — mã bản code cho phiên bản mẫu đã nạp (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |

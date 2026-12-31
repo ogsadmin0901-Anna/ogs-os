@@ -29,6 +29,7 @@ import { OGS396_CONVERSIONS } from "@/lib/import/data-fix-ogs396";
 import { OGS409_CONVERSIONS } from "@/lib/import/data-fix-ogs409";
 import { OGS410_CONVERSIONS } from "@/lib/import/data-fix-ogs410";
 import { OGS411_CONVERSIONS } from "@/lib/import/data-fix-ogs411";
+import { OGS429_CONVERSIONS } from "@/lib/import/data-fix-ogs429";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -135,6 +136,8 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   ...OGS410_CONVERSIONS,
   // OGS-411: chỉ xem trước — file SQL tự chạy khi phát hành xoá việc thử gắn nhãn «asdasa», rồi xoá nhãn và khách thử «Abc» (CUS001) nếu qua chốt.
   ...OGS411_CONVERSIONS,
+  // OGS-429: chỉ xem trước — file SQL tự chạy khi phát hành ghi nguồn = code + mã bản code cho phiên bản mẫu đã nạp (seed nhận bản code theo mã).
+  ...OGS429_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

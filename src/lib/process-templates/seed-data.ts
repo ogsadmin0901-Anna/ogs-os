@@ -1,5 +1,7 @@
-// Mẫu quy trình nạp sẵn (OGS-67). Nội dung do PO đặt (spec OGS-67 mục 6). Đổi nội dung → thêm PHIÊN BẢN MỚI (version + 1), không sửa
-// phiên bản đã nạp (DB chặn sửa — prisma/sql/bootstrap.sql).
+// Mẫu quy trình nạp sẵn (OGS-67). Nội dung do PO đặt (spec OGS-67 mục 6). Đổi nội dung → thêm BẢN CODE MỚI (codeKey mới, version + 1), không
+// sửa bản đã nạp (DB chặn sửa — prisma/sql/bootstrap.sql). OGS-429: seed nhận biết bản đã nạp theo `codeKey` (không theo số phiên bản); số
+// phiên bản trong DB = lớn nhất + 1 lúc nạp (có thể khác `version` nếu CEO đã lưu bản sửa trên màn hình). Mẫu đã có bản sửa trên màn hình →
+// bản code mới chỉ "chờ áp" (src/lib/process-templates/seed.ts). KHÔNG đổi codeKey của bản đã có — đổi là bị nạp lại thành phiên bản mới.
 
 import { PIC_ROLE_PROJECT_LEAD } from "@/lib/process-templates/apply-model";
 import {
@@ -7,6 +9,7 @@ import {
   ECOM_LAUNCH_TEMPLATE_NAME,
   ECOM_OPS_STEPS_V1,
   ECOM_OPS_STEPS_V2,
+  ECOM_OPS_STEPS_V3,
   ECOM_OPS_TEMPLATE_NAME,
   PIC_ROLE_BRAND_OWNER,
   type OpsStepDef,
@@ -34,7 +37,13 @@ export interface SeedTemplate {
   description: string;
   /** Gắn Service Category có tên chứa chữ này (không phân biệt hoa thường) nếu danh mục có; không có → để trống. */
   serviceCategoryMatch: string | null;
+  /** Số phiên bản dự kiến (thứ tự trong code). Số thật trong DB = lớn nhất + 1 lúc nạp. */
   version: number;
+  /**
+   * OGS-429 — mã bản code, duy nhất toàn hệ thống, không bao giờ đổi: "<mẫu>@<version>". Bản đã nạp trước OGS-429 được file
+   * prisma/sql/2026-12-31-ogs429-template-edit.sql ghi mã này.
+   */
+  codeKey: string;
   steps: SeedStep[];
   /** OGS-215 — lịch sử nạp phiên bản (màn xem mẫu của CEO): ai nạp + ghi chú thay đổi. */
   loadedBy?: string;
@@ -48,6 +57,7 @@ export const UGC_BOOKING_V1: SeedTemplate = {
   description: "Booking creator làm nội dung UGC: brief → shortlist → sample → duyệt → đăng → báo cáo.",
   serviceCategoryMatch: "UGC",
   version: 1,
+  codeKey: "ugc-booking@1",
   steps: [
     { stepKey: "brief", title: "Brief", groupName: "Chuẩn bị", offsetDays: 1, picRole: LEAD, description: "Chốt brief nội dung với khách." },
     { stepKey: "shortlist", title: "Shortlist creator", groupName: "Chuẩn bị", offsetDays: 3, picRole: LEAD, description: "Lập danh sách creator phù hợp, gửi khách chọn." },
@@ -70,6 +80,7 @@ export const ECOMMERCE_OPS_V1: SeedTemplate = {
   description: "Vận hành shop trên sàn: việc hằng tuần, chuẩn bị trước đợt sale và đối soát sau sale.",
   serviceCategoryMatch: null,
   version: 1,
+  codeKey: "ecom-weekly-sale@1",
   steps: leadSteps([
     ["weekly-stock-price", "Kiểm tồn kho và giá SKU chính", "Vận hành tuần", 0],
     ["weekly-voucher", "Kiểm voucher / khuyến mãi đang chạy", "Vận hành tuần", 0],
@@ -89,6 +100,7 @@ export const SOCIAL_DTC_OPS_V1: SeedTemplate = {
   description: "Kiểm tracking trước khi chạy, rồi chạy chiến dịch và đối soát đơn với website.",
   serviceCategoryMatch: null,
   version: 1,
+  codeKey: "social-dtc@1",
   steps: leadSteps([
     ["tracking-pixel", "Kiểm pixel trên website / landing", "Tracking trước khi chạy", 0],
     ["tracking-events", "Kiểm sự kiện xem trang / thêm giỏ / thanh toán / mua", "Tracking trước khi chạy", 1],
@@ -107,6 +119,7 @@ export const CROSS_BORDER_OPS_V1: SeedTemplate = {
   description: "Chuẩn bị bán ra thị trường mới và họp quyết định go / no-go với khách.",
   serviceCategoryMatch: null,
   version: 1,
+  codeKey: "cross-border@1",
   steps: leadSteps([
     ["prep-market", "Xác nhận thị trường và nền tảng", "Chuẩn bị", 0],
     ["prep-sku-price", "Chốt SKU và giá bán theo tiền tệ", "Chuẩn bị", 3],
@@ -146,6 +159,7 @@ export const ECOM_OPS_TEMPLATE_V1: SeedTemplate = {
   description: "Checklist vận hành sàn theo kỳ: Daily mỗi sàn, Daily report cả nhãn, thứ Sáu, ngày 5 hằng tháng; live, campaign, sự kiện qua Áp mẫu.",
   serviceCategoryMatch: null,
   version: 1,
+  codeKey: "ecom-ops@1",
   loadedBy: "Dev (script dữ liệu OGS-215)",
   note: "Bản đầu: gộp mẫu Vận hành tuần & sale v1 với bộ SOP 6.2. Giờ hạn mặc định 17:00.",
   steps: opsSeedSteps(ECOM_OPS_STEPS_V1),
@@ -155,11 +169,25 @@ export const ECOM_OPS_TEMPLATE_V1: SeedTemplate = {
 export const ECOM_OPS_TEMPLATE_V2: SeedTemplate = {
   ...ECOM_OPS_TEMPLATE_V1,
   version: 2,
+  codeKey: "ecom-ops@2",
   loadedBy: "Dev (script dữ liệu OGS-427)",
   note:
     "Bản 2 theo bộ chuẩn 24 việc của Anna: 10 việc cha, 52 mục con. So bản 1: giữ 16, ghi rõ 13, chuyển 2 (Calendar campaign tháng, Plan ads tháng sang Kế hoạch tháng sau), thêm 21. " +
     "Thêm Kế hoạch tháng sau (hạn ngày 25) và Lỗi sàn cần AM xử lý. Mô tả việc cha ghi các dòng nghiệm thu.",
   steps: opsSeedSteps(ECOM_OPS_STEPS_V2),
+};
+
+/**
+ * OGS-429 mục 5b — bản 3: giống hệt bản 2, chỉ đổi dòng nghiệm thu 5.1 ("(số giờ: chưa xác nhận)" → "(trong 4 giờ làm việc)"). Bản 2 giữ chữ cũ.
+ * Mẫu chưa có bản sửa trên màn hình → tự thành bản đang dùng; đã có → "chờ áp".
+ */
+export const ECOM_OPS_TEMPLATE_V3: SeedTemplate = {
+  ...ECOM_OPS_TEMPLATE_V2,
+  version: 3,
+  codeKey: "ecom-ops@3",
+  loadedBy: "Dev (script dữ liệu OGS-429)",
+  note: "Đổi nghiệm thu 5.1: chuyển lỗi cho AM trong 4 giờ làm việc",
+  steps: opsSeedSteps(ECOM_OPS_STEPS_V3),
 };
 
 /** OGS-427 — mẫu việc một lần / theo dịp (chỉ tạo khi bấm Áp mẫu, không tự sinh). Tên bắt đầu "E-commerce · " → nguồn E-commerce ở Áp mẫu. */
@@ -168,12 +196,13 @@ export const ECOM_LAUNCH_TEMPLATE_V1: SeedTemplate = {
   description: "Việc một lần của nhãn: khởi động dự án, dựng nền gian hàng, ra mắt sản phẩm mới, bàn giao khi kết thúc hợp đồng — tạo qua Áp mẫu.",
   serviceCategoryMatch: null,
   version: 1,
+  codeKey: "ecom-launch@1",
   loadedBy: "Dev (script dữ liệu OGS-427)",
   note: "Bản đầu theo bộ chuẩn 24 việc của Anna: 4 việc cha, 16 mục con. Mô tả việc cha ghi các dòng nghiệm thu.",
   steps: opsSeedSteps(ECOM_LAUNCH_STEPS_V1),
 };
 
-/** Thứ tự nạp: cùng mẫu thì phiên bản nhỏ trước (seed bỏ qua phiên bản đã có, không sửa). */
+/** Thứ tự nạp: cùng mẫu thì phiên bản nhỏ trước (seed bỏ qua bản code đã nạp — theo codeKey —, không sửa). */
 export const PROCESS_TEMPLATE_SEEDS: readonly SeedTemplate[] = [
   UGC_BOOKING_V1,
   ECOMMERCE_OPS_V1,
@@ -181,5 +210,6 @@ export const PROCESS_TEMPLATE_SEEDS: readonly SeedTemplate[] = [
   CROSS_BORDER_OPS_V1,
   ECOM_OPS_TEMPLATE_V1,
   ECOM_OPS_TEMPLATE_V2,
+  ECOM_OPS_TEMPLATE_V3,
   ECOM_LAUNCH_TEMPLATE_V1,
 ];

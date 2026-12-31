@@ -47,9 +47,10 @@ export async function loadApplySetup(session: AuthSession, spaceId: string, rows
   const byId = new Map(rows.map((r) => [r.id, r]));
   const [templates, brands, projects] = await Promise.all([
     db.processTemplate.findMany({
-      where: { isActive: true, versions: { some: {} } },
+      // OGS-429: bản đang dùng — bỏ bản code "chờ áp".
+      where: { isActive: true, versions: { some: { pending: false } } },
       orderBy: { name: "asc" },
-      select: { name: true, versions: { orderBy: { version: "desc" }, take: 1, select: { id: true, version: true } } },
+      select: { name: true, versions: { where: { pending: false }, orderBy: { version: "desc" }, take: 1, select: { id: true, version: true } } },
     }),
     ids.length === 0
       ? Promise.resolve([])
