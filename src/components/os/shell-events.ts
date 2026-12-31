@@ -12,3 +12,5 @@ export function fireShellEvent(name: string) {
 }
 /** Mở menu Account dạng sheet (điện thoại — nút "Tài khoản" trong menu Trang chủ của thanh dưới, OGS-214). */
 export const OPEN_ACCOUNT_EVENT = "ogs:open-account";
+/** OGS-413: vừa tạo / sửa / hủy cuộc họp (nút + Tạo nhanh, chi tiết cuộc họp) → lịch Công việc V3, Lịch W14 tải lại cuộc họp. */
+export const MEETINGS_CHANGED_EVENT = "ogs:meetings-changed";

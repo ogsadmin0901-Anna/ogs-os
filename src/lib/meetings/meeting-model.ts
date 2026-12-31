@@ -6,7 +6,7 @@ import type { WorkAreaValue } from "@/lib/tasks/task-area-model";
 //  - 1 cuộc họp = 1 dòng time_block (isMeeting) → 1 Meeting ID cho mọi người; không tạo bản ghi riêng cho từng người, không tạo việc.
 //  - Trạng thái: Đã lên lịch → Hoàn thành / Đã hủy (chỉ Organizer). Không mở lại cuộc họp đã hủy.
 //  - RSVP: mỗi người tham dự 1 trả lời (mặc định Chờ trả lời); Organizer luôn Tham dự. Chính người tham dự đổi khi cuộc họp chưa hủy.
-//  - Kết thúc phải sau bắt đầu (giờ GMT+7), tối đa 24 giờ.
+//  - Kết thúc phải sau bắt đầu (giờ GMT+7), tối đa 24 giờ. OGS-413: kết thúc trong cùng ngày (không họp qua nửa đêm).
 //  - Trùng lịch: chỉ so với lịch trong Ogs OS (không đọc rảnh / bận của Google), chỉ cảnh báo — vẫn cho lưu.
 //  - Khách mời bên ngoài: chỉ CEO / Quản lý, Organizer đã kết nối Google và bật đồng bộ Google (lời mời đi qua Google Calendar).
 
@@ -45,6 +45,7 @@ export const MEETING_MSG = {
   rsvpCancelled: "Cuộc họp đã hủy — không đổi trả lời được",
   endBeforeStart: "Giờ kết thúc phải sau giờ bắt đầu",
   tooLong: "Cuộc họp dài tối đa 24 giờ",
+  overnight: "Cuộc họp phải kết thúc trong ngày — không họp qua nửa đêm",
   invalidTime: "Giờ bắt đầu / kết thúc không hợp lệ",
   noCreate: "Bạn không tạo được cuộc họp ở Không gian này",
   noCalendar: "Bạn chỉ có quyền xem — không tạo được cuộc họp",
@@ -71,15 +72,19 @@ export const MEETING_MSG = {
 
 // ---------- Giờ ----------
 
-export type MeetingTimeError = "invalid" | "endBeforeStart" | "tooLong";
+export type MeetingTimeError = "invalid" | "endBeforeStart" | "tooLong" | "overnight";
 
-/** Lỗi khoảng giờ (null = hợp lệ): kết thúc ≤ bắt đầu → endBeforeStart (AC3); dài hơn 24 giờ → tooLong. */
-export function meetingTimeError(startAt: Date, endAt: Date): MeetingTimeError | null {
+/**
+ * Lỗi khoảng giờ (null = hợp lệ): kết thúc ≤ bắt đầu → endBeforeStart (AC3); dài hơn 24 giờ → tooLong; OGS-413: kết thúc khác ngày bắt đầu
+ * (giờ VN — họp qua nửa đêm) → overnight. `allowOvernight`: sửa cuộc họp cũ đang qua nửa đêm mà KHÔNG đổi ngày / giờ → không báo.
+ */
+export function meetingTimeError(startAt: Date, endAt: Date, opts: { allowOvernight?: boolean } = {}): MeetingTimeError | null {
   const start = startAt.getTime();
   const end = endAt.getTime();
   if (Number.isNaN(start) || Number.isNaN(end)) return "invalid";
   if (end <= start) return "endBeforeStart";
   if (end - start > MEETING_MAX_HOURS * 60 * 60 * 1000) return "tooLong";
+  if (!opts.allowOvernight && vnYmd(startAt) !== vnYmd(endAt)) return "overnight";
   return null;
 }
 
@@ -87,6 +92,7 @@ export const MEETING_TIME_MSG: Readonly<Record<MeetingTimeError, string>> = {
   invalid: MEETING_MSG.invalidTime,
   endBeforeStart: MEETING_MSG.endBeforeStart,
   tooLong: MEETING_MSG.tooLong,
+  overnight: MEETING_MSG.overnight,
 };
 
 /** "YYYY-MM-DDTHH:mm" (ô datetime-local, hiểu là giờ GMT+7) → thời điểm; sai định dạng → null. */
@@ -173,6 +179,10 @@ export interface MeetingAccess {
   canComplete: boolean;
   /** Đổi RSVP của mình: người tham dự, cuộc họp chưa hủy. */
   canRsvp: boolean;
+  /** OGS-413: tài liệu chuẩn bị, biên bản, việc cần làm, Tạo Task — Organizer, cuộc họp chưa hủy (ghi được cả sau khi Hoàn thành). */
+  canEditNotes: boolean;
+  /** OGS-413 mục 8: xem tài liệu chuẩn bị, biên bản, việc cần làm — chỉ Chủ trì và người tham dự (không gồm thành viên space / Admin không dự họp). */
+  canViewNotes: boolean;
   /** OGS-372: Organizer là người ngoài (Google) → không ai sửa / hủy được. */
   readOnly: boolean;
 }
@@ -195,8 +205,19 @@ export function meetingAccess(f: MeetingFacts): MeetingAccess {
     canCancel: isOrganizer && scheduled && !readOnly,
     canComplete: isOrganizer && scheduled && !readOnly,
     canRsvp: isAttendee && !isOrganizer && f.status !== "CANCELLED",
+    canEditNotes: isOrganizer && f.status !== "CANCELLED" && !readOnly,
+    canViewNotes: isOrganizer || isAttendee,
     readOnly,
   };
+}
+
+/** OGS-413 mục 8: phần ghi chép trả cho người xem — không có quyền xem ghi chép → rỗng hết (không lộ nội dung). */
+export function visibleNotes<D, A>(
+  can: Pick<MeetingAccess, "canViewNotes">,
+  notes: { prepDocs: D[]; minutes: string | null; actionItems: A[] },
+): { prepDocs: D[]; minutes: string | null; actionItems: A[] } {
+  if (!can.canViewNotes) return { prepDocs: [], minutes: null, actionItems: [] };
+  return notes;
 }
 
 /** Đổi trạng thái được không: chỉ Đã lên lịch → Hoàn thành / Đã hủy. */

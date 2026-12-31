@@ -59,6 +59,8 @@ const RAW_SQL_REVIEWED: Record<string, string> = {
   "src/lib/work-item-create.ts": "khoá số KEY-n (advisory lock)",
   "src/lib/work-rollover.ts": "hệ thống tự dời Ngày làm (UPDATE, OGS-312) — cả việc Riêng tư cũng dời cho chủ việc, không đọc / trả nội dung việc",
   "src/lib/intake-access.ts": "khoá / số thứ tự — không trả nội dung việc",
+  "src/lib/meetings/meeting-reminder.ts":
+    "OGS-413 nhắc trước cuộc họp: chỉ lấy id cuộc họp (time_block is_meeting) tới mốc nhắc + ghi dấu đã nhắc (meeting_reminder); cuộc họp đọc lại bằng `db`, không đọc / trả nội dung việc",
   "src/lib/crm/clients-work-server.ts":
     "OGS-360 nhãn nguồn tạo: chỉ đọc log tạo (task_activity) của id việc đang hiện — id đã đọc qua `db` (đã lọc Riêng tư + quyền xem)",
 };

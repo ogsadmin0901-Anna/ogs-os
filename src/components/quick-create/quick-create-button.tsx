@@ -7,11 +7,12 @@
 // mở), Loại, Tên, Mô tả (editor chế độ gọn — OGS-228), Người làm, Ngày làm. OGS-228: form của người dùng KHÔNG có ô Sprint → việc
 // vào nhóm chưa xếp sprint (API / bot vẫn gắn sprint được — src/actions/quick-create.ts → createWorkItem). Tạo xong: toast "Đã tạo
 // <mã>" + "Mở việc" mở popup sửa việc ngay tại trang đang đứng (không chuyển trang).
+// OGS-413: mục "Cuộc họp" (sau Việc) → drawer Create Studio tạo cuộc họp (meeting-create-studio.tsx).
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type SetStateAction } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, ChevronDown, Handshake, ListTodo, LoaderCircle, Plus, X } from "lucide-react";
+import { Building2, CalendarClock, ChevronDown, Handshake, ListTodo, LoaderCircle, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { CustomSelect } from "@/components/custom-select";
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -111,6 +112,7 @@ import { useTranslations } from "next-intl";
 import { compactAssignee, compactFormActive, compactToggleKind, isCompactWorkItem } from "@/lib/work-item-compact-form-model";
 import type { Translate } from "@/i18n/translate";
 import { TaskCreateStudio } from "@/components/create-studio/task-create-studio";
+import { MeetingCreateStudio } from "@/components/meetings/meeting-create-studio";
 import { studioContextOfPath, type TaskStudioSource } from "@/lib/tasks/task-studio-model";
 
 // Máy tính / tablet: nút "+ Tạo nhanh" trên thanh trên. Điện thoại (< 768px — OGS-74 / UX-05): nút tròn nổi 56px góc phải dưới, nằm
@@ -141,11 +143,12 @@ const QUICK_START_DATE_LABEL: Record<QuickStartDateKey, "nhanhHomNay" | "nhanhMa
   nextMonday: "nhanhThuHaiToi",
 };
 
-const KIND_ICON: Record<QuickCreateMenuKind, typeof Building2> = { customer: Building2, deal: Handshake, task: ListTodo };
+const KIND_ICON: Record<QuickCreateMenuKind, typeof Building2> = { customer: Building2, deal: Handshake, task: ListTodo, meeting: CalendarClock };
 const KIND_HINT = (tr: Translate): Record<QuickCreateMenuKind, string> => ({
   customer: tr("themKhachHangMoi"),
   deal: tr("coHoiBanVoiKhach"),
   task: tr("yeuCauNguoiDungViec"),
+  meeting: tr("hopVoiDongNghiepKhach"),
 });
 
 /** Menu theo ngữ cảnh trang: trang thường dùng menu của layout; hồ sơ khách / dự án hỏi lại server (quyền + điền sẵn). */
@@ -313,6 +316,8 @@ export function QuickCreateButton({ initialMenu = null }: { initialMenu?: QuickC
         ) : (
           <QuickCreateDialog source="quickCreate" onClose={close} onCreated={onCreated} project={menu.project} />
         ))}
+      {/* OGS-413: Cuộc họp → drawer Create Studio (Tạo nhanh / Đầy đủ), Không gian chọn sẵn theo space đang mở. */}
+      {flow === "meeting" && <MeetingCreateStudio currentSpaceId={ctx.spaceId} onClose={close} />}
       {editPanel}
     </>
   );

@@ -17,11 +17,13 @@ import { googleConfig } from "@/lib/google/config";
 import { badgeState, isLegacyCalendar, needsReconnect } from "@/lib/google/meeting-gsync-model";
 import { meetingConflictRows } from "@/lib/google/meeting-gsync-core";
 import { pushMeeting, type PushOptions } from "@/lib/google/meeting-gsync-push";
+import { workItemHref } from "@/lib/search/global-search-model";
 import {
   findMeetingConflicts,
   meetingAccess,
   MEETING_MSG,
   MEETING_OTHER_AREA,
+  visibleNotes,
   type BusyBlock,
   type MeetingAccess,
   type MeetingAreaValue,
@@ -30,6 +32,7 @@ import {
   type MeetingStatusValue,
   type MeetingSyncBadge,
 } from "./meeting-model";
+import { syncEachOnce, type MeetingFrequencyValue } from "./meeting-series-model";
 import type {
   MeetingAreaOption,
   MeetingConflictRow,
@@ -92,6 +95,16 @@ export const MEETING_SELECT = {
   attendees: { select: { userId: true, rsvp: true, respondedAt: true, user: PERSON }, orderBy: [{ createdAt: "asc" }, { userId: "asc" }] },
   guests: { select: { email: true, rsvp: true }, orderBy: [{ createdAt: "asc" }, { email: "asc" }] },
   googleMeetingLinks: { select: { userId: true, calendarId: true, syncState: true, lastError: true, externalOrganizer: true } },
+  // OGS-413 — chuỗi lặp, nhắc trước, tài liệu chuẩn bị, biên bản + việc cần làm (Task đã xoá mềm → task = null: soft-delete-model).
+  seriesId: true,
+  reminderMinutes: true,
+  meetingMinutes: true,
+  series: { select: { id: true, frequency: true, endDate: true } },
+  meetingPrepDocs: { select: { id: true, title: true, url: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+  meetingActionItems: {
+    select: { id: true, content: true, dueDate: true, taskId: true, assignee: PERSON, task: { select: { id: true, taskCode: true, title: true, spaceId: true } } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  },
 } satisfies Prisma.TimeBlockSelect;
 
 export type MeetingRow = Prisma.TimeBlockGetPayload<{ select: typeof MEETING_SELECT }>;
@@ -209,8 +222,24 @@ export function toMeetingDetail(row: MeetingRow, can: MeetingAccess, actorId: st
     })(),
     participants: [{ ...person(row.user), rsvp: "ACCEPTED", isOrganizer: true }, ...others],
     guests: row.guests.map((g) => ({ email: g.email, rsvp: g.rsvp as MeetingRsvpValue })),
+    series: row.series ? { id: row.series.id, frequency: row.series.frequency, endDate: row.series.endDate.toISOString().slice(0, 10) } : null,
+    reminderMinutes: row.reminderMinutes,
+    // Mục 8: tài liệu / biên bản / việc cần làm chỉ Chủ trì và người tham dự xem (thành viên space, Admin không dự họp → rỗng).
+    ...visibleNotes(can, {
+      prepDocs: row.meetingPrepDocs.map((d) => ({ id: d.id, title: d.title, url: d.url })),
+      minutes: row.meetingMinutes,
+      actionItems: row.meetingActionItems.map((a) => ({
+        id: a.id,
+        content: a.content,
+        assignee: person(a.assignee),
+        dueDate: a.dueDate ? a.dueDate.toISOString().slice(0, 10) : null,
+        task: a.task && a.task.spaceId ? { id: a.task.id, code: a.task.taskCode || a.task.title, href: workItemHref(a.task.spaceId, a.task.id) } : null,
+      })),
+    }),
     me: {
       isOrganizer: can.isOrganizer,
+      canEditNotes: can.canEditNotes,
+      canViewNotes: can.canViewNotes,
       rsvp: can.isOrganizer ? "ACCEPTED" : ((mine?.rsvp as MeetingRsvpValue | undefined) ?? null),
       canEdit: can.canEdit,
       canCancel: can.canCancel,
@@ -277,9 +306,19 @@ export async function resolveMeetingClient(
 
 // ---------- Người ----------
 
-/** Người chủ trì: mặc định người tạo; người khác cần quyền "Xếp lịch cho người khác" (như tạo sự kiện cho lịch người khác). */
-export async function resolveOrganizer(access: CalendarAccess, organizerId: string | null | undefined): Promise<string> {
-  if (!organizerId || organizerId === access.actorId) return access.actorId;
+/**
+ * Người chủ trì: mặc định người tạo; người khác cần quyền "Xếp lịch cho người khác" (như tạo sự kiện cho lịch người khác).
+ * OGS-413 (Review OGS-371): khi SỬA, `currentOrganizerId` = Chủ trì hiện tại của cuộc họp — bỏ trống / giữ nguyên Chủ trì đó thì không kiểm
+ * lại quyền xếp lịch của người đang sửa (quyền theo Chủ trì của cuộc họp); chỉ đổi sang người khác mới cần quyền.
+ */
+export async function resolveOrganizer(
+  access: CalendarAccess,
+  organizerId: string | null | undefined,
+  currentOrganizerId: string | null = null,
+): Promise<string> {
+  const fallback = currentOrganizerId ?? access.actorId;
+  if (!organizerId || organizerId === fallback) return fallback;
+  if (organizerId === access.actorId) return access.actorId;
   if (!canManageUser(access, organizerId)) throw new ActionError(MEETING_MSG.organizerDenied);
   const user = await db.user.findFirst({ where: { id: organizerId, locked: false, ...humanUserWhere() }, select: { id: true } });
   if (!user) throw new ActionError(MEETING_MSG.attendeeNotFound);
@@ -332,6 +371,21 @@ export async function meetingPeople(access: CalendarAccess): Promise<{ people: M
 }
 
 // ---------- Trùng lịch ----------
+
+/**
+ * OGS-413 (Review OGS-371): người được kiểm trùng lịch CHỈ lấy trong danh sách người của form (meetingPeople): người dùng đang hoạt động,
+ * không phải tài khoản hệ thống. Chủ trì gửi lên phải là người mình xếp lịch hộ được (không thì dùng chính người gọi). Id lạ bị bỏ — không
+ * dò được lịch bận của người ngoài danh sách.
+ */
+export async function conflictPeople(access: CalendarAccess, organizerId: string | null | undefined, attendeeIds: readonly string[]): Promise<string[]> {
+  const organizer = organizerId && canManageUser(access, organizerId) ? organizerId : access.actorId;
+  const wanted = [...new Set(attendeeIds)].filter((id) => id !== organizer);
+  const users = wanted.length
+    ? await db.user.findMany({ where: { id: { in: wanted }, locked: false, ...humanUserWhere() }, select: { id: true } })
+    : [];
+  const ok = new Set(users.map((u) => u.id));
+  return [organizer, ...wanted.filter((id) => ok.has(id))];
+}
 
 const CONFLICT_CAP = 300;
 
@@ -387,6 +441,30 @@ export async function pushMeetingToGoogle(row: Pick<MeetingRow, "id" | "userId">
   return null;
 }
 
+/**
+ * OGS-413: đồng bộ Google các buổi còn lại của chuỗi (tạo / sửa / hủy cả chuỗi) — chạy nền sau khi trả kết quả, tuần tự, mỗi buổi gọi hàm
+ * đồng bộ từng cuộc họp của OGS-372 đúng 1 lần (không có đồng bộ "cả chuỗi" riêng). `onlyTouchingGoogle`: bỏ buổi không có event Google.
+ */
+export function pushMeetingsInBackground(ids: readonly string[], opts: { onlyTouchingGoogle?: boolean } = {}): void {
+  if (ids.length === 0) return;
+  after(async () => {
+    try {
+      let target = [...ids];
+      if (opts.onlyTouchingGoogle) {
+        const rows = await db.timeBlock.findMany({
+          where: { id: { in: target } },
+          select: { id: true, googleSync: true, googleMeetingLinks: { select: { userId: true } } },
+        });
+        target = rows.filter((row) => row.googleSync || row.googleMeetingLinks.length > 0).map((row) => row.id);
+      }
+      const results = await syncEachOnce(target, (id) => pushMeeting(id));
+      for (const [id, result] of results) if (result instanceof Error) console.error("[meetings] đồng bộ Google buổi họp lỗi", id, result);
+    } catch (err) {
+      console.error("[meetings] đồng bộ Google các buổi họp thất bại", err);
+    }
+  });
+}
+
 // ---------- Thông báo ----------
 
 export interface MeetingNotice {
@@ -420,6 +498,15 @@ export function notifyMeeting(actorId: string, notices: readonly MeetingNotice[]
 }
 
 export const rangeText = (row: { startAt: Date; endAt: Date }) => formatBlockRange(row.startAt, row.endAt);
+
+// i18n-ignore — câu trong thông báo (tiếng Việt như các thông báo cuộc họp khác)
+const REPEAT_TEXT: Readonly<Record<MeetingFrequencyValue, string>> = { DAILY: "hằng ngày", WEEKLY: "hằng tuần", MONTHLY: "hằng tháng" };
+
+/** OGS-413: "lặp hằng tuần tới 31/01/2027 · 5 buổi" (thông báo tạo chuỗi). */
+export function seriesText(frequency: MeetingFrequencyValue | "NONE", until: string, count: number): string {
+  if (frequency === "NONE") return "";
+  return `lặp ${REPEAT_TEXT[frequency]} tới ${until.slice(8, 10)}/${until.slice(5, 7)}/${until.slice(0, 4)} · ${count} buổi`;
+}
 
 // ---------- Lịch ----------
 
