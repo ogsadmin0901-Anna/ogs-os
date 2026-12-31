@@ -102,6 +102,11 @@ test("stepDescriptionHtml: mô tả bước + dòng nguồn mẫu, có thoát HT
   assert.equal(stepDescriptionHtml("Chốt brief", "UGC Booking", 1), "<p>Chốt brief</p><p>Tạo từ mẫu UGC Booking v1</p>");
   assert.equal(stepDescriptionHtml("  ", "UGC Booking", 2), "<p>Tạo từ mẫu UGC Booking v2</p>");
   assert.equal(stepDescriptionHtml(null, "A<b>", 1), "<p>Tạo từ mẫu A&lt;b&gt; v1</p>");
+  // OGS-427: mô tả nhiều dòng → mỗi dòng 1 đoạn, bỏ dòng trống.
+  assert.equal(
+    stepDescriptionHtml("1.4: Báo cáo\r\n\n 1.5: Tồn kho 4–7 ngày ", "E-commerce · Vận hành", 2),
+    "<p>1.4: Báo cáo</p><p>1.5: Tồn kho 4–7 ngày</p><p>Tạo từ mẫu E-commerce · Vận hành v2</p>",
+  );
 });
 
 test("filterTemplatesByCategory: Tất cả → mọi mẫu; giá trị cụ thể → không hiện mẫu chưa gắn", () => {

@@ -2,7 +2,15 @@
 // phiên bản đã nạp (DB chặn sửa — prisma/sql/bootstrap.sql).
 
 import { PIC_ROLE_PROJECT_LEAD } from "@/lib/process-templates/apply-model";
-import { ECOM_OPS_STEPS_V1, ECOM_OPS_TEMPLATE_NAME, PIC_ROLE_BRAND_OWNER } from "@/lib/ecom-ops/ecom-ops-model";
+import {
+  ECOM_LAUNCH_STEPS_V1,
+  ECOM_LAUNCH_TEMPLATE_NAME,
+  ECOM_OPS_STEPS_V1,
+  ECOM_OPS_STEPS_V2,
+  ECOM_OPS_TEMPLATE_NAME,
+  PIC_ROLE_BRAND_OWNER,
+  type OpsStepDef,
+} from "@/lib/ecom-ops/ecom-ops-model";
 
 export interface SeedStep {
   stepKey: string;
@@ -115,14 +123,9 @@ export const CROSS_BORDER_OPS_V1: SeedTemplate = {
 // Nạp phiên bản mới = thêm 1 SeedTemplate cùng tên, version + 1, kèm loadedBy + note (hiện ở màn xem mẫu của CEO). Mẫu "Vận hành tuần &
 // sale" cũ giữ nguyên cho nút "Áp checklist" của trang Commerce.
 
-export const ECOM_OPS_TEMPLATE_V1: SeedTemplate = {
-  name: ECOM_OPS_TEMPLATE_NAME,
-  description: "Checklist vận hành sàn theo kỳ: Daily mỗi sàn, Daily report cả nhãn, thứ Sáu, ngày 5 hằng tháng; live, campaign, sự kiện qua Áp mẫu.",
-  serviceCategoryMatch: null,
-  version: 1,
-  loadedBy: "Dev (script dữ liệu OGS-215)",
-  note: "Bản đầu: gộp mẫu Vận hành tuần & sale v1 với bộ SOP 6.2. Giờ hạn mặc định 17:00.",
-  steps: ECOM_OPS_STEPS_V1.map((s) => ({
+/** Bước checklist E-com → bước nạp (PIC = Phụ trách nhãn; hạn theo mã, không dùng offsetDays). */
+const opsSeedSteps = (steps: readonly OpsStepDef[]): SeedStep[] =>
+  steps.map((s) => ({
     stepKey: s.stepKey,
     title: s.title,
     groupName: s.groupName,
@@ -136,7 +139,47 @@ export const ECOM_OPS_TEMPLATE_V1: SeedTemplate = {
     platform: s.platform,
     opsGroup: s.opsGroup,
     parentStepKey: s.parentStepKey,
-  })),
+  }));
+
+export const ECOM_OPS_TEMPLATE_V1: SeedTemplate = {
+  name: ECOM_OPS_TEMPLATE_NAME,
+  description: "Checklist vận hành sàn theo kỳ: Daily mỗi sàn, Daily report cả nhãn, thứ Sáu, ngày 5 hằng tháng; live, campaign, sự kiện qua Áp mẫu.",
+  serviceCategoryMatch: null,
+  version: 1,
+  loadedBy: "Dev (script dữ liệu OGS-215)",
+  note: "Bản đầu: gộp mẫu Vận hành tuần & sale v1 với bộ SOP 6.2. Giờ hạn mặc định 17:00.",
+  steps: opsSeedSteps(ECOM_OPS_STEPS_V1),
 };
 
-export const PROCESS_TEMPLATE_SEEDS: readonly SeedTemplate[] = [UGC_BOOKING_V1, ECOMMERCE_OPS_V1, SOCIAL_DTC_OPS_V1, CROSS_BORDER_OPS_V1, ECOM_OPS_TEMPLATE_V1];
+/** OGS-427 — bản 2 theo bộ chuẩn 24 việc của Anna (10 việc cha, 52 mục con). Mô tả mẫu (cấp mẫu) giữ như lúc tạo — seed không sửa mẫu đã có. */
+export const ECOM_OPS_TEMPLATE_V2: SeedTemplate = {
+  ...ECOM_OPS_TEMPLATE_V1,
+  version: 2,
+  loadedBy: "Dev (script dữ liệu OGS-427)",
+  note:
+    "Bản 2 theo bộ chuẩn 24 việc của Anna: 10 việc cha, 52 mục con. So bản 1: giữ 16, ghi rõ 13, chuyển 2 (Calendar campaign tháng, Plan ads tháng sang Kế hoạch tháng sau), thêm 21. " +
+    "Thêm Kế hoạch tháng sau (hạn ngày 25) và Lỗi sàn cần AM xử lý. Mô tả việc cha ghi các dòng nghiệm thu.",
+  steps: opsSeedSteps(ECOM_OPS_STEPS_V2),
+};
+
+/** OGS-427 — mẫu việc một lần / theo dịp (chỉ tạo khi bấm Áp mẫu, không tự sinh). Tên bắt đầu "E-commerce · " → nguồn E-commerce ở Áp mẫu. */
+export const ECOM_LAUNCH_TEMPLATE_V1: SeedTemplate = {
+  name: ECOM_LAUNCH_TEMPLATE_NAME,
+  description: "Việc một lần của nhãn: khởi động dự án, dựng nền gian hàng, ra mắt sản phẩm mới, bàn giao khi kết thúc hợp đồng — tạo qua Áp mẫu.",
+  serviceCategoryMatch: null,
+  version: 1,
+  loadedBy: "Dev (script dữ liệu OGS-427)",
+  note: "Bản đầu theo bộ chuẩn 24 việc của Anna: 4 việc cha, 16 mục con. Mô tả việc cha ghi các dòng nghiệm thu.",
+  steps: opsSeedSteps(ECOM_LAUNCH_STEPS_V1),
+};
+
+/** Thứ tự nạp: cùng mẫu thì phiên bản nhỏ trước (seed bỏ qua phiên bản đã có, không sửa). */
+export const PROCESS_TEMPLATE_SEEDS: readonly SeedTemplate[] = [
+  UGC_BOOKING_V1,
+  ECOMMERCE_OPS_V1,
+  SOCIAL_DTC_OPS_V1,
+  CROSS_BORDER_OPS_V1,
+  ECOM_OPS_TEMPLATE_V1,
+  ECOM_OPS_TEMPLATE_V2,
+  ECOM_LAUNCH_TEMPLATE_V1,
+];

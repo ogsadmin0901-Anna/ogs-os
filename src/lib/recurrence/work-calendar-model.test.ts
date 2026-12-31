@@ -5,6 +5,7 @@ import {
   dueInstant,
   holidaySetOf,
   isDoubleSaleDay,
+  isDueCode,
   isoWeekKey,
   isWorkingDay,
   nextWorkingDay,
@@ -47,6 +48,15 @@ test("hạn theo mã: D, FRI, M5 (dời nếu nghỉ), D±n (AC9)", () => {
   assert.equal(dueDateForCode("D-n", 3, "2027-03-10", HOL), "2027-03-07");
   assert.equal(dueDateForCode("D+n", 2, "2027-03-10", HOL), "2027-03-12");
   assert.equal(dueDateForCode(null, 4, "2027-03-10", HOL), "2027-03-14");
+});
+
+test("OGS-427 — hạn M25: ngày 25 của tháng chứa ngày gốc, trùng ngày nghỉ thì dời như M5", () => {
+  assert.ok(isDueCode("M25"));
+  assert.equal(dueDateForCode("M25", 0, "2027-03-01", HOL), "2027-03-25"); // T5
+  assert.equal(dueDateForCode("M25", 0, "2027-04-01", HOL), "2027-04-26"); // 25/4 là CN → T2 26/4
+  assert.equal(dueDateForCode("M25", 0, "2027-09-01", HOL), "2027-09-27"); // 25/9 là T7 → T2 27/9
+  assert.equal(dueDateForCode("M25", 0, "2027-03-01", new Set(["2027-03-25"])), "2027-03-26"); // lễ → ngày làm việc kế tiếp
+  assert.equal(dueDateForCode("M25", 0, "2027-01-28", HOL), "2027-01-25"); // cùng tháng với ngày gốc
 });
 
 test("giờ hạn: mặc định 17:00 giờ VN", () => {

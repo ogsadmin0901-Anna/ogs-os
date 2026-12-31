@@ -1,6 +1,7 @@
 // OGS-215 — lịch làm việc cho việc tự sinh theo kỳ (THUẦN — dùng chung server / client / test work-calendar-model.test.ts).
 // Ngày nghỉ = thứ Bảy, Chủ nhật, ngày lễ trong bảng holiday. Ngày sale đôi (số ngày = số tháng: 1/1 … 12/12) vẫn làm, kể cả T7 / CN.
-// Hạn theo mã: D (ngày sinh / ngày bắt đầu), FRI (thứ Sáu cùng tuần), M5 (ngày 5 trong tháng, trùng ngày nghỉ thì dời), D-n / D+n.
+// Hạn theo mã: D (ngày sinh / ngày bắt đầu), FRI (thứ Sáu cùng tuần), M5 / M25 (ngày 5 / ngày 25 trong tháng, trùng ngày nghỉ thì dời —
+// OGS-427 thêm M25), D-n / D+n.
 
 import { addDays, dayOfWeek, isYmd, vnInstant, type Ymd } from "@/lib/calendar-time";
 
@@ -79,7 +80,7 @@ export function diffDays(a: Ymd, b: Ymd): number {
 
 // ---------- Hạn theo mã ----------
 
-export const DUE_CODES = ["D", "FRI", "M5", "D-n", "D+n"] as const;
+export const DUE_CODES = ["D", "FRI", "M5", "M25", "D-n", "D+n"] as const;
 export type DueCode = (typeof DUE_CODES)[number];
 
 export function isDueCode(value: unknown): value is DueCode {
@@ -105,7 +106,8 @@ export function dueTimeMinutes(value: string | null | undefined): number {
  * Ngày hạn theo mã, tính từ ngày gốc `base` (ngày sinh của kỳ / ngày bắt đầu khi Áp mẫu):
  *  - D: chính ngày gốc; D-n / D+n: ngày gốc ∓ n (n = |offset|, dấu theo mã);
  *  - FRI: thứ Sáu cùng tuần (T2 → CN) với ngày gốc;
- *  - M5: ngày 5 của tháng chứa ngày gốc, trùng ngày nghỉ → ngày làm việc kế tiếp.
+ *  - M5: ngày 5 của tháng chứa ngày gốc, trùng ngày nghỉ → ngày làm việc kế tiếp;
+ *  - M25 (OGS-427): ngày 25 của tháng chứa ngày gốc, dời như M5.
  * Mã lạ / trống → ngày gốc + offset (như hạn "ngày bắt đầu + số ngày" của mẫu cũ).
  */
 export function dueDateForCode(code: string | null | undefined, offset: number, base: Ymd, holidays: HolidaySet): Ymd {
@@ -121,6 +123,8 @@ export function dueDateForCode(code: string | null | undefined, offset: number, 
       return addDays(isoWeekStart(base), 4);
     case "M5":
       return nextWorkingDay(`${base.slice(0, 8)}05`, holidays);
+    case "M25":
+      return nextWorkingDay(`${base.slice(0, 8)}25`, holidays);
     default:
       return addDays(base, Math.trunc(offset || 0));
   }

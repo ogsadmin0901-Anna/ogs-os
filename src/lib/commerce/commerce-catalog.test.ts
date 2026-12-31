@@ -16,7 +16,9 @@ test("?tab= hợp lệ giữ nguyên, lạ → E-commerce; tab ↔ loại 2 chi�
 
 test("mỗi loại có 1 mẫu trong thư viện, tên không trùng, phiên bản 1", () => {
   const names = PROCESS_TEMPLATE_SEEDS.map((t) => t.name);
-  assert.equal(new Set(names).size, names.length);
+  // Cùng tên = các phiên bản của 1 mẫu (OGS-427: "E-commerce · Vận hành" v1 + v2) — (tên, phiên bản) không trùng.
+  const keys = PROCESS_TEMPLATE_SEEDS.map((t) => `${t.name}#${t.version}`);
+  assert.equal(new Set(keys).size, keys.length);
   for (const name of Object.values(COMMERCE_TEMPLATE_NAME)) assert.ok(names.includes(name), name);
   for (const t of [ECOMMERCE_OPS_V1, SOCIAL_DTC_OPS_V1, CROSS_BORDER_OPS_V1]) {
     assert.equal(t.version, 1);

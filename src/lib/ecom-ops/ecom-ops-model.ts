@@ -1,6 +1,6 @@
 // OGS-215 — mẫu checklist "E-commerce · Vận hành" + bảng bật tắt sàn × nhóm theo nhãn (THUẦN — dùng chung server / client / test).
 // Mẫu = 1 phiên bản ProcessTemplate có bước cha (việc cha) và bước con (parentStepKey — mục checklist = việc con). Mỗi bước có chu kỳ
-// (once | daily | weekly | monthly | campaign | event), mã hạn (D | FRI | M5 | D-n | D+n), giờ hạn (mặc định 17:00), sàn (shopee | tiktok |
+// (once | daily | weekly | monthly | campaign | event), mã hạn (D | FRI | M5 | M25 | D-n | D+n), giờ hạn (mặc định 17:00), sàn (shopee | tiktok |
 // all = mỗi sàn 1 việc | none = cả nhãn), nhóm (OPS | CAM | ADS | LIVE | AFF_VID | REP).
 // Hàm sinh (src/lib/ecom-ops/ecom-ops-server.ts) chỉ tự sinh bước cha chu kỳ ngày / tuần / tháng; checklist phiên live, campaign, sự kiện
 // chỉ tạo qua Áp mẫu (OS chưa có lịch campaign / live). Mỗi việc có khoá "Nhãn|Sàn|ECOM_OPS.<bước>|Kỳ" — sinh lại không ra trùng.
@@ -10,6 +10,7 @@ import { dedupeKey } from "@/lib/recurrence/recurrence-model";
 import {
   DEFAULT_DUE_TIME,
   dueDateForCode,
+  type DueCode,
   isoWeekKey,
   isoWeekStart,
   isWorkingDay,
@@ -63,7 +64,7 @@ export interface OpsStepDef {
   /** Plan / Execution (nhóm ở màn Áp mẫu). */
   groupName: string;
   cycle: StepCycle;
-  dueCode: "D" | "FRI" | "M5" | "D-n" | "D+n";
+  dueCode: DueCode;
   dueOffset: number;
   dueTime: string;
   platform: StepPlatform;
@@ -80,7 +81,18 @@ type Row = readonly [
 ];
 
 function checklist(
-  parent: { stepKey: string; title: string; groupName: string; cycle: StepCycle; due: OpsStepDef["dueCode"]; platform: StepPlatform; opsGroup: OpsGroup; time?: string; description?: string },
+  parent: {
+    stepKey: string;
+    title: string;
+    groupName: string;
+    cycle: StepCycle;
+    due: OpsStepDef["dueCode"];
+    offset?: number;
+    platform: StepPlatform;
+    opsGroup: OpsGroup;
+    time?: string;
+    description?: string;
+  },
   items: readonly Row[],
 ): OpsStepDef[] {
   const head: OpsStepDef = {
@@ -89,7 +101,7 @@ function checklist(
     groupName: parent.groupName,
     cycle: parent.cycle,
     dueCode: parent.due,
-    dueOffset: 0,
+    dueOffset: parent.offset ?? 0,
     dueTime: parent.time ?? DEFAULT_DUE_TIME,
     platform: parent.platform,
     opsGroup: parent.opsGroup,
@@ -171,6 +183,307 @@ export const ECOM_OPS_STEPS_V1: readonly OpsStepDef[] = [
     ["ev-aff-asset", "Asset hợp tác affiliate", "AFF_VID"],
     ["ev-brief", "Brief KV, thumbnail, SiS", "AFF_VID"],
   ]),
+];
+
+// ---------- OGS-427: bộ chuẩn 24 việc của Anna ----------
+
+/**
+ * Dòng nghiệm thu (lời của Anna, spec OGS-427 mục 1C) — chép đúng chữ, không đổi ngưỡng. Mô tả việc cha = các dòng có mã ghi ở việc cha,
+ * mỗi dòng 1 đoạn (xuống dòng "\n"; Áp mẫu / hàm sinh đổi thành mỗi dòng 1 <p>). Dòng "(đề xuất thêm)" là phần bổ sung ngoài 24 việc gốc.
+ * 2.2, 5.1, 1.4 đang chờ Anna chốt — giữ nguyên lời gốc; Anna chốt sau thì nạp phiên bản mới (không sửa phiên bản đã nạp).
+ */
+export const ECOM_ACCEPTANCE: Readonly<Record<string, string>> = {
+  "0.1": "0.1 (đề xuất thêm): Client xác nhận bằng văn bản danh sách sàn, shop, hạng mục đã mua và đầu mối hai bên.",
+  "0.2": "0.2 (đề xuất thêm): Team vào được mọi tài khoản cần dùng bằng quyền riêng của từng người.",
+  "0.3": "0.3 (đề xuất thêm): Mỗi chỉ số trong bảng có số, nguồn và người chốt. Ô thiếu ghi “chưa có data”.",
+  "0.4": "0.4 (đề xuất thêm): Shop bán được và hồ sơ Mall đã nộp đủ. Sàn duyệt lúc nào thì theo dõi riêng.",
+  "1.1": "1.1: Xây dựng kế hoạch tháng/chiến dịch, xác định rõ 3 chỉ số: GMV sau hoàn/hủy, ngân sách tối đa và điểm hòa vốn.",
+  "1.2": "1.2: 100% Hero SKU đạt điểm tối ưu hiển thị tốt trên Seller Center; ảnh bìa rõ USP, đầy đủ video thực tế và bảng quy đổi size.",
+  "1.3": "1.3: Đồng bộ Shop Voucher, Flash Sale, Combo tăng AOV; không để xảy ra tình trạng chồng mã gây âm biên lợi nhuận ròng.",
+  "1.4": "1.4: Cập nhật báo cáo chỉ số mỗi sáng; không tồn đọng điểm phạt vi phạm; 100% khiếu nại sàn được phản hồi đúng hạn.",
+  "1.5": "1.5: Đảm bảo tồn kho theo size/màu đủ bán tối thiểu 4–7 ngày trước khi đẩy traffic; tỷ lệ hủy đơn do lỗi shop dưới 1%.",
+  "1.6": "1.6: 100% video lên sóng đúng khung giờ cam kết; kiểm tra giá, tồn kho và mã ghim giỏ hàng Live trước giờ phát 30 phút.",
+  "1.7": "1.7 (đề xuất thêm): Trả lời tin nhắn trong khung giờ đã bán cho client. Báo giá chuẩn hiện ghi 8:00 đến 22:00, tối đa 1.500 tin nhắn mỗi shop mỗi tháng.",
+  "2.1": "2.1: Tách bạch Product GMV Max và LIVE GMV Max trên một tài khoản quảng cáo chính; không trùng lặp sản phẩm gây tự cạnh tranh.",
+  "2.2": "2.2: ROI thực tế sau hoàn/hủy duy trì trên ngưỡng hòa vốn của từng SKU; tỷ trọng GMV tự nhiên duy trì tối thiểu 35–40%.",
+  "2.3": "2.3: Duy trì tối thiểu 4–11 video mới/tuần được cấp quyền chạy Ads cho nhóm sản phẩm chủ lực, hạn chế bão hòa nội dung và giữ chi phí chuyển đổi ổn định.",
+  "2.4": "2.4: Chi tiêu đúng hạn mức ngân sách được duyệt; CTR và chi phí trên mỗi lượt xem trang sản phẩm đạt chuẩn ngành hàng.",
+  "3.1": "3.1: Hoàn thiện banner trang chủ đúng nhận diện thương hiệu, tối thiểu 1 bộ/tháng hoặc trước Mega Sale 7 ngày.",
+  "3.2": "3.2: Bàn giao đủ định mức video tháng; phân tách nội dung kéo CTR (phối đồ), chốt đơn (thử thật), giảm hoàn (chọn size) và gắn nhãn AI đúng luật.",
+  "3.3": "3.3: Phê duyệt kịch bản khung 120 phút, bảng Q&A xử lý từ chối, danh sách từ ngữ cấm và hoàn tất xác thực danh tính Host trước khi phát.",
+  "4.1": "4.1: Chốt số lượng mẫu xuất kho và tỷ trọng doanh thu mục tiêu từ Affiliate theo từng tháng/chiến dịch.",
+  "4.2": "4.2: Gửi lời mời đúng tệp ngành hàng; chỉ duyệt mẫu cho kênh có tỷ lệ trả bài cao; tỷ lệ KOC lên video sau nhận mẫu đạt tối thiểu 60–70%.",
+  "4.3": "4.3: Bàn giao danh sách KOC có chỉ số GPM và doanh số lịch sử phù hợp tệp khách hàng; kết nối với network độc quyền của agency.",
+  "4.4": "4.4: 100% KOC nhận brief có mục công dụng có căn cứ pháp lý; cài chuẩn Target Plan và khóa mã ưu đãi độc quyền cho nhóm KOC bán tốt.",
+  "5.1": "5.1: Chuyển trực tiếp các lỗi duyệt sản phẩm, giới hạn ngành hàng hoặc sự cố kỹ thuật tới AM để xử lý trong vòng 24–48 giờ.",
+  "5.2": "5.2: Đăng ký các gói voucher tài trợ, suất hiển thị ngày đôi Mega Sale và kích hoạt gói giao nhanh 24H/trong ngày nếu đủ điều kiện.",
+  "6.1": "6.1: Lập bảng đối chiếu giá bán, USP và điểm yếu của 3–5 đối thủ trực tiếp, kèm bộ từ khóa có lượng tìm kiếm cao nhất ngành.",
+  "6.2": "6.2: Chốt thông điệp bán hàng cốt lõi; hoàn tất đánh giá thật và chạy test 3–5 góc video với ngân sách kiểm soát trước khi đẩy mạnh.",
+  "7.1": "7.1: Bàn giao báo cáo tháng đúng hạn; doanh thu, chi phí Ads, phí sàn và hoa hồng được đối soát chuẩn sau hoàn/hủy.",
+  "7.2": "7.2: Chỉ rõ điểm nghẽn từng khâu (CTR, CVR, tỷ lệ hoàn hàng), kèm phương án hành động cụ thể cho kỳ vận hành tiếp theo.",
+  "7.3": "7.3: Lọc danh sách SKU có tín hiệu tăng trưởng và biên lợi nhuận tốt nhất để tái phân bổ ngân sách mở rộng quy mô.",
+  "7.4": "7.4 (đề xuất thêm): Client nhận đủ dữ liệu và tài sản, OGS không còn quyền truy cập nào.",
+};
+
+/** Mô tả việc cha: các dòng nghiệm thu theo mã, mỗi dòng 1 đoạn (nối "\n"). Mã lạ → lỗi ngay lúc nạp module (test bắt). */
+export function acceptanceText(...codes: string[]): string {
+  return codes
+    .map((c) => {
+      const line = ECOM_ACCEPTANCE[c];
+      if (!line) throw new Error(`Thiếu dòng nghiệm thu ${c}`);
+      return line;
+    })
+    .join("\n");
+}
+
+const AC = acceptanceText;
+
+/**
+ * "E-commerce · Vận hành" v2 (OGS-427 mục 1A — bộ chuẩn 24 việc của Anna): 10 việc cha, 52 mục con. So v1: giữ 16 mục, ghi rõ 13, chuyển 2
+ * (m5-calendar, m5-ads-plan sang "Kế hoạch tháng sau"), thêm 21. Mục có từ v1 giữ khoá cũ (khoá chống trùng của việc cha không đổi →
+ * kỳ đang chạy không sinh trùng). Giờ hạn mặc định 17:00.
+ */
+export const ECOM_OPS_STEPS_V2: readonly OpsStepDef[] = [
+  // Hằng ngày, mỗi sàn.
+  ...checklist(
+    { stepKey: "daily", title: "Checklist Daily", groupName: GROUP_EXECUTION, cycle: "daily", due: "D", platform: "all", opsGroup: "OPS", description: AC("1.4", "1.5", "1.7") },
+    [
+      ["daily-raw", "Raw số liệu Seller Center, Ads, Affiliate và run rate tháng", "REP", { time: "10:00" }],
+      ["daily-cs", "Trực CS, trả lời đánh giá thấp, log issue", "OPS"],
+      ["daily-violation", "Xử lý vi phạm và khiếu nại sàn trước hạn", "OPS"],
+      ["daily-orders", "Đơn chờ, đơn trễ, hoàn hủy, tồn quà", "OPS"],
+      ["daily-ads", "Kiểm spend, pacing, CIR", "ADS"],
+      ["daily-flash-sale", "Cài Flash Sale ngày mai, nếu chưa cài cả tháng", "CAM"],
+    ],
+  ),
+  // Hằng ngày, cả nhãn.
+  ...checklist(
+    { stepKey: "daily-report", title: "Daily report", groupName: GROUP_EXECUTION, cycle: "daily", due: "D", platform: "none", opsGroup: "REP", description: AC("1.4") },
+    [],
+  ),
+  // Thứ Sáu, mỗi sàn.
+  ...checklist(
+    {
+      stepKey: "weekly-fri",
+      title: "Checklist thứ Sáu",
+      groupName: GROUP_EXECUTION,
+      cycle: "weekly",
+      due: "FRI",
+      platform: "all",
+      opsGroup: "OPS",
+      description: AC("1.5", "1.6", "2.2", "2.3", "4.2"),
+    },
+    [
+      ["fri-shop", "Kiểm quyền CS, listing lỗi, tồn hero SKU, shop health", "OPS"],
+      ["fri-stock-days", "Tính số ngày đủ bán từng Hero SKU, dưới 4 ngày thì báo Ads và Live", "OPS"],
+      ["fri-ads", "Số dư ads, top-up", "ADS"],
+      ["fri-roi", "ROI sau hoàn/hủy theo SKU, so với điểm hòa vốn", "ADS"],
+      ["fri-video-ads", "Video mới đã được cấp quyền chạy Ads", "ADS"],
+      ["fri-aff", "Commission, creator: lời mời, duyệt mẫu, tỷ lệ trả bài", "AFF_VID"],
+      ["fri-video", "Lịch và đăng video shop đúng khung giờ", "AFF_VID"],
+      ["fri-calendar", "Cập nhật calendar campaign tuần", "CAM"],
+      ["fri-voucher", "Kiểm voucher, khuyến mãi đang chạy, không chồng mã", "CAM"],
+    ],
+  ),
+  ...checklist(
+    { stepKey: "weekly-report", title: "Weekly report theo sàn và SOG", groupName: GROUP_EXECUTION, cycle: "weekly", due: "FRI", platform: "all", opsGroup: "REP", description: AC("7.2") },
+    [],
+  ),
+  // Ngày 25 hằng tháng (M25), mỗi sàn — sinh từ đầu tháng như các việc tháng khác.
+  ...checklist(
+    {
+      stepKey: "monthly-plan",
+      title: "Kế hoạch tháng sau",
+      groupName: GROUP_PLAN,
+      cycle: "monthly",
+      due: "M25",
+      platform: "all",
+      opsGroup: "CAM",
+      description: AC("1.1", "1.3", "2.1", "2.4", "3.1", "3.2", "3.3", "4.1", "4.4", "5.2"),
+    },
+    [
+      ["plan-targets", "Chốt GMV sau hoàn/hủy, ngân sách tối đa, điểm hòa vốn", "CAM"],
+      ["m5-calendar", "Calendar campaign tháng và đăng ký cổng campaign", "CAM"],
+      ["m5-ads-plan", "Plan ads tháng, rà cấu trúc GMV Max, hạn mức đã duyệt", "ADS"],
+      ["plan-am-register", "Đăng ký voucher tài trợ, suất hiển thị, gói giao nhanh với AM", "CAM"],
+      ["plan-pricing", "Duyệt bảng giá sau mọi mã, cài voucher, Flash Sale, quà tặng tháng", "CAM"],
+      ["plan-banner", "Banner, thumbnail, SIS tháng", "AFF_VID"],
+      ["plan-video", "Định mức video và kịch bản theo mục đích", "AFF_VID"],
+      ["plan-live", "Lịch live, kịch bản 120 phút, Q&A, từ cấm", "LIVE"],
+      ["plan-affiliate", "Số mẫu, tỷ trọng doanh thu Affiliate, Target Plan, mã KOC", "AFF_VID"],
+    ],
+  ),
+  // Ngày 5 hằng tháng, mỗi sàn.
+  ...checklist(
+    {
+      stepKey: "monthly-m5",
+      title: "Checklist ngày 5 hằng tháng",
+      groupName: GROUP_PLAN,
+      cycle: "monthly",
+      due: "M5",
+      platform: "all",
+      opsGroup: "CAM",
+      description: AC("7.1", "7.2", "7.3"),
+    },
+    [
+      ["m5-packages", "Đối chiếu gói Seller Booster, AMS, VCX", "OPS"],
+      ["m5-summary", "Tổng kết tháng: điểm nghẽn CTR, CVR, hoàn hàng và việc kỳ sau", "REP"],
+      ["m5-reconcile", "Đối soát doanh thu, Ads, phí sàn, hoa hồng sau hoàn/hủy", "REP"],
+      ["m5-evidence", "Evidence ad spend và deliverable cho nghiệm thu", "REP"],
+      ["m5-hero-visibility", "Rà điểm hiển thị từng Hero SKU", "OPS"],
+      ["m5-sku-potential", "Lọc SKU tiềm năng, đề xuất chuyển ngân sách", "REP"],
+    ],
+  ),
+  // Theo campaign — chỉ qua Áp mẫu (ngày bắt đầu = ngày campaign).
+  ...checklist(
+    {
+      stepKey: "campaign",
+      title: "Checklist campaign",
+      groupName: GROUP_PLAN,
+      cycle: "campaign",
+      due: "D",
+      platform: "all",
+      opsGroup: "CAM",
+      description: AC("1.3", "1.5", "3.1", "4.3"),
+    },
+    [
+      ["cp-koc", "Danh sách KOC trả phí hoặc trao đổi, client duyệt", "AFF_VID", { due: "D-n", offset: 14 }],
+      ["cp-banner", "Banner campaign lên trang chủ", "AFF_VID", { due: "D-n", offset: 7 }],
+      ["cp-gate", "Đọc điều kiện cổng, gap deal", "CAM", { due: "D-n", offset: 3 }],
+      ["cp-sku", "Chốt SKU, giá sale", "CAM", { due: "D-n", offset: 3 }],
+      ["cp-voucher", "Duyệt voucher với khách, tính trường hợp chồng mã", "CAM", { due: "D-n", offset: 2 }],
+      ["cp-stock", "Kiểm tồn đủ cho sale, tối thiểu 4 đến 7 ngày bán", "OPS", { due: "D-n", offset: 2 }],
+      ["cp-setup", "Cài Flash Sale, voucher, deal", "CAM", { due: "D-n", offset: 1 }],
+      ["cp-open", "Kiểm khi mở, chụp giá cuối ở bước thanh toán", "OPS"],
+      ["cp-reconcile", "Đối soát đơn, hoàn, hủy", "OPS", { due: "D+n", offset: 2 }],
+      ["cp-report", "Báo cáo kết quả sale", "REP", { due: "D+n", offset: 3 }],
+    ],
+  ),
+  // Phiên live — chỉ qua Áp mẫu (ngày bắt đầu = ngày live).
+  ...checklist(
+    { stepKey: "live", title: "Checklist phiên live", groupName: GROUP_EXECUTION, cycle: "event", due: "D", platform: "all", opsGroup: "LIVE", description: AC("1.6", "3.3") },
+    [
+      ["live-host", "Chốt host, kịch bản, SKU hero, voucher", "LIVE", { due: "D-n", offset: 1 }],
+      ["live-host-verify", "Host đã xác thực danh tính, đủ giấy tờ sản phẩm", "LIVE", { due: "D-n", offset: 1 }],
+      ["live-sample", "Trước giờ phát 30 phút: kiểm sample, deal, giá, tồn, mã ghim", "LIVE"],
+      ["live-review", "Đối soát hiệu quả phiên", "LIVE", { due: "D+n", offset: 1 }],
+    ],
+  ),
+  // Theo sự kiện — tạo khi cần qua Áp mẫu.
+  ...checklist(
+    { stepKey: "event", title: "Checklist theo sự kiện", groupName: GROUP_EXECUTION, cycle: "event", due: "D", platform: "all", opsGroup: "OPS", description: AC("4.4") },
+    [
+      ["ev-sync", "Sync SKU, giá, tồn", "OPS"],
+      ["ev-qc-asset", "QC asset, gắn nhãn AI khi thuộc diện", "AFF_VID"],
+      ["ev-qc-ads", "QC campaign ads", "ADS"],
+      ["ev-aff-asset", "Asset và brief affiliate, công dụng có căn cứ đã duyệt", "AFF_VID"],
+      ["ev-brief", "Brief KV, thumbnail, SiS", "AFF_VID"],
+    ],
+  ),
+  // Lỗi sàn — Áp mẫu khi phát sinh (ngày bắt đầu = ngày phát hiện). Hạn việc cha = hạn mục con muộn nhất (D+2).
+  ...checklist(
+    {
+      stepKey: "am-issue",
+      title: "Lỗi sàn cần AM xử lý",
+      groupName: GROUP_EXECUTION,
+      cycle: "event",
+      due: "D+n",
+      offset: 2,
+      platform: "all",
+      opsGroup: "OPS",
+      description: AC("5.1"),
+    },
+    [
+      ["am-log", "Ghi shop, SKU, ảnh lỗi, giờ phát hiện", "OPS", { due: "D" }],
+      ["am-send", "Gửi AM đủ thông tin, ghi giờ gửi", "OPS", { due: "D" }],
+      ["am-follow", "Theo dõi AM trong 24 đến 48 giờ, quá hạn thì báo client", "OPS", { due: "D+n", offset: 2 }],
+    ],
+  ),
+];
+
+export const ECOM_LAUNCH_TEMPLATE_NAME = "E-commerce · Khởi động, ra mắt, bàn giao";
+
+/**
+ * Mẫu "E-commerce · Khởi động, ra mắt, bàn giao" v1 (OGS-427 mục 1B): 4 việc cha, 16 mục con — việc một lần / theo dịp, CHỈ tạo khi bấm Áp
+ * mẫu (không chu kỳ ngày / tuần / tháng → hàm sinh không đụng). Ngày bắt đầu = D. Hạn việc cha = hạn mục con muộn nhất.
+ */
+export const ECOM_LAUNCH_STEPS_V1: readonly OpsStepDef[] = [
+  ...checklist(
+    {
+      stepKey: "kickoff",
+      title: "Khởi động dự án",
+      groupName: GROUP_PLAN,
+      cycle: "once",
+      due: "D+n",
+      offset: 7,
+      platform: "none",
+      opsGroup: "OPS",
+      description: AC("0.1", "0.2", "0.3"),
+    },
+    [
+      ["kickoff-scope", "Chốt phạm vi, đầu mối, ngày gửi báo cáo tháng", "OPS", { offset: 1 }],
+      ["kickoff-access", "Nhận quyền Seller Center, Ads, kho, tài liệu thương hiệu", "OPS", { offset: 3 }],
+      ["kickoff-baseline", "Xin giá vốn, phí sàn, số nền, chốt Hero SKU", "REP", { offset: 5 }],
+      ["kickoff-thresholds", "Chốt bảng ngưỡng và công thức GMV tự nhiên", "REP", { offset: 7 }],
+    ],
+  ),
+  ...checklist(
+    {
+      stepKey: "shop-setup",
+      title: "Dựng nền gian hàng",
+      groupName: GROUP_EXECUTION,
+      cycle: "once",
+      due: "D+n",
+      offset: 10,
+      platform: "all",
+      opsGroup: "OPS",
+      description: AC("0.4", "1.2", "2.1"),
+    },
+    [
+      ["setup-shop-mall", "Mở shop, nộp hồ sơ Mall, chỉ khi client mua", "OPS", { offset: 7 }],
+      ["setup-hero-listing", "Chuẩn hóa tên, từ khóa, ảnh bìa, video từng Hero SKU", "OPS", { offset: 10 }],
+      ["setup-gmv-max", "Tách Product GMV Max và LIVE GMV Max, không trùng SKU", "ADS", { offset: 10 }],
+    ],
+  ),
+  ...checklist(
+    {
+      stepKey: "product-launch",
+      title: "Ra mắt sản phẩm mới",
+      groupName: GROUP_PLAN,
+      cycle: "event",
+      due: "D+n",
+      offset: 22,
+      platform: "none",
+      opsGroup: "CAM",
+      description: AC("6.1", "6.2"),
+    },
+    [
+      ["launch-competitors", "Bảng đối chiếu 3 đến 5 đối thủ, kèm bộ từ khóa", "CAM", { offset: 5 }],
+      ["launch-message", "Chốt thông điệp bán hàng cốt lõi", "CAM", { offset: 7 }],
+      ["launch-reviews", "Thu đánh giá thật", "AFF_VID", { offset: 14 }],
+      ["launch-video-test", "Test 3 đến 5 góc video trong ngân sách đã duyệt", "ADS", { offset: 21 }],
+      ["launch-decision", "Chốt đẩy mạnh hoặc dừng", "REP", { offset: 22 }],
+    ],
+  ),
+  ...checklist(
+    {
+      stepKey: "handover",
+      title: "Bàn giao khi kết thúc hợp đồng",
+      groupName: GROUP_EXECUTION,
+      cycle: "once",
+      due: "D+n",
+      offset: 5,
+      platform: "none",
+      opsGroup: "OPS",
+      description: AC("7.4"),
+    },
+    [
+      ["handover-assets", "Bàn giao báo cáo, thiết kế, video, danh sách KOC", "REP", { offset: 3 }],
+      ["handover-stop-ads", "Dừng quảng cáo và mã do OGS cài, sau khi client đồng ý", "ADS", { offset: 3 }],
+      ["handover-access", "Trả quyền truy cập", "OPS", { offset: 5 }],
+      ["handover-reconcile", "Chốt đối soát và nghiệm thu cuối", "REP", { offset: 5 }],
+    ],
+  ),
 ];
 
 // ---------- Bảng bật tắt ----------

@@ -13,6 +13,8 @@ import { PROJECT_GROUPS_MAX } from "@/lib/process-templates/apply-model";
 import { ensureProcessTemplatesSeeded } from "@/lib/process-templates/apply-server";
 import { chooseProjectDefaultEpic, defaultEpicTitle } from "@/lib/projects/project-default-epic-model";
 import { brandPageHref } from "@/lib/crm/brand-page-model";
+import { GROWTH_SOURCE_LABEL } from "@/lib/crm/growth-source-model";
+import { linesToParagraphs } from "@/lib/plain-html";
 import { nextTaskNumber } from "@/lib/work-item-create";
 import { dueInstant, type HolidaySet } from "@/lib/recurrence/work-calendar-model";
 import { insertGeneratedTask, isUniqueViolation, loadHolidays, type GenerateResult } from "@/lib/recurrence/recurrence-server";
@@ -326,7 +328,8 @@ export async function generateEcomOps(now: Date = new Date(), opts: { brandId?: 
               spaceId: project.spaceId,
               typeId,
               title: plannedTitle(item.parent.title, item.platform, (p) => PLATFORM_TITLE[p]),
-              description: item.parent.description ? `<p>${escapeText(item.parent.description)}</p>` : null,
+              // OGS-427: mỗi dòng mô tả (dòng nghiệm thu) 1 đoạn.
+              description: linesToParagraphs(item.parent.description) || null,
               reporterId,
               assigneeId: picId,
               area: "CLIENTS",
@@ -335,6 +338,8 @@ export async function generateEcomOps(now: Date = new Date(), opts: { brandId?: 
               parentId,
               productId: project.productId,
               taskGroup: item.parent.opsGroup,
+              // OGS-427: việc tự sinh thuộc nguồn E-commerce (chip E-commerce ở Khách hàng → tab Công việc).
+              sourceOfGrowth: GROWTH_SOURCE_LABEL.ecommerce,
               startDate: today,
               deadline: item.dueDay,
               deadlineAt,
@@ -362,8 +367,4 @@ export async function generateEcomOps(now: Date = new Date(), opts: { brandId?: 
 async function enabledBrandIds(): Promise<string[]> {
   const rows = await db.brandOpsToggle.findMany({ where: { templateCode: ECOM_OPS_TEMPLATE_CODE, enabled: true }, distinct: ["brandId"], select: { brandId: true } });
   return rows.map((r) => r.brandId);
-}
-
-function escapeText(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }

@@ -6417,7 +6417,7 @@ model ProcessTemplateStep {
   /// ── OGS-215 (mẫu checklist E-com) — trống với mẫu cũ. Luật: src/lib/ecom-ops/ecom-ops-model.ts. CHECK: 2026-12-23-ogs215-ecom-ops.sql.
   /// once | daily | weekly | monthly | campaign | event
   cycle         String?              @db.VarChar(10)
-  /// D | FRI | M5 | D-n | D+n (n ở dueOffset)
+  /// D | FRI | M5 | M25 | D-n | D+n (n ở dueOffset). OGS-427: M25 — CHECK 2026-12-31-ogs427-due-m25.sql.
   dueCode       String?              @map("due_code") @db.VarChar(4)
   dueOffset     Int                  @default(0) @map("due_offset")
   /// Giờ hạn "HH:mm" (giờ VN) — mặc định 17:00.
