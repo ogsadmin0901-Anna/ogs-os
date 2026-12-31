@@ -7,6 +7,8 @@ import { CustomSelect } from "@/components/custom-select";
 import { OsTable, SectionCard, StatusChip, type OsColumn } from "@/components/os/os-ui";
 import { ScreenLoading } from "@/components/screen-state";
 import { BTN_GHOST } from "@/components/finance/finance-ui";
+import { ChecklistLines } from "@/components/finance/period-locks-tab";
+import { openItemsOf } from "@/lib/finance/period-close-model";
 import { formatYmd } from "@/lib/finance/finance-format";
 import { finMessages, fmt, type FinLocale, type FinMessages } from "@/lib/finance/pnl-i18n";
 import {
@@ -19,9 +21,12 @@ import {
   periodKeyOfKind,
   periodLabel,
   PNL_STRONG_ROWS,
+  pnlKpis,
+  pnlLockState,
   pnlQuery,
   rowLabel,
   type PeriodKind,
+  type PnlCell,
   type PnlCheckLine,
   type PnlFilters,
   type PnlRow,
@@ -34,6 +39,9 @@ import { cn } from "@/lib/utils";
 // Tab "Doanh thu / Chi phí / Lợi nhuận" (OGS-85 mục 7). Kỳ + bộ lọc nằm trên URL (?tab=pnl&period=…) — đổi thì tải lại số từ máy chủ
 // (khung chờ trong lúc tải). Bảng: cột tên dòng cố định, cuộn ngang trên điện thoại; bộ lọc gom vào nút "Bộ lọc" trên điện thoại.
 // Xuất CSV / Excel = link tới /api/finance/pnl-export (máy chủ tự kiểm quyền). Chữ VI / EN theo ngôn ngữ chung của người dùng.
+// OGS-406 (FIN Studio V4, sub-tab Báo cáo — mockup 1/2): 4 thẻ KPI (Doanh thu thực tế · EBITDA · Lợi nhuận sau thuế · Kỳ báo cáo) → bảng
+// đúng 7 cột × 12 dòng (dòng tổng in đậm) → Kiểm tổng | Cần kiểm trước khóa kỳ → Chưa phân loại. Tiền đủ chữ số VND căn phải, % kiểu VN
+// (92,3%), Biên lãi gộp chênh lệch "đpt", thiếu số "N/A".
 
 const KINDS: PeriodKind[] = ["month", "quarter", "year"];
 
@@ -61,6 +69,7 @@ export function PnlTab({ view, locale, nowIso, inFrame, keep }: { view: PnlView;
 
   return (
     <div className="min-w-0">
+      {!pending && <PnlKpiCards view={view} locale={locale} t={t} />}
       <SectionCard
         title={t.title}
         subtitle={t.subtitle}
@@ -172,7 +181,10 @@ export function PnlTab({ view, locale, nowIso, inFrame, keep }: { view: PnlView;
 
       {!pending && (
         <>
-          <CheckCard view={view} locale={locale} t={t} />
+          <div className="grid grid-cols-1 gap-x-3 lg:grid-cols-2 [&>*]:min-w-0">
+            <CheckCard view={view} locale={locale} t={t} />
+            <ChecklistCard view={view} t={t} />
+          </div>
           <UnclassifiedCard view={view} locale={locale} t={t} />
         </>
       )}
@@ -184,59 +196,110 @@ function Note({ children }: { children: ReactNode }) {
   return <p className="mb-2 rounded-md bg-sky-50 px-3 py-2 text-[12px] text-sky-800">{children}</p>;
 }
 
-/** Bảng KH / TT / Chênh lệch / % đạt — cột tên dòng dính bên trái khi cuộn ngang. */
+/** 4 thẻ KPI — số lấy từ chính các dòng của bảng (pnlKpis) nên luôn khớp bảng. */
+function PnlKpiCards({ view, locale, t }: { view: PnlView; locale: FinLocale; t: FinMessages }) {
+  const k = pnlKpis(view.report);
+  const money = (c: PnlCell) => formatCell(c, "money", locale, t);
+  const pct = (c: PnlCell) => formatCell(c, "percent", locale, t);
+  const lockState = pnlLockState(view.lock);
+  const cards: { label: string; value: string; hint: string; dark?: boolean }[] = [
+    { label: t.kpi.revenue, value: money(k.revenue.value), hint: k.revenue.ofPlan.t === "num" ? fmt(t.kpi.ofPlan, { pct: pct(k.revenue.ofPlan) }) : t.kpi.noPlan, dark: true },
+    { label: t.kpi.ebitda, value: money(k.ebitda.value), hint: k.ebitda.ofRevenue.t === "num" ? fmt(t.kpi.ofRevenue, { pct: pct(k.ebitda.ofRevenue) }) : t.kpi.noRevenue },
+    { label: t.kpi.npat, value: money(k.npat.value), hint: k.npat.ofRevenue.t === "num" ? fmt(t.kpi.ofRevenue, { pct: pct(k.npat.ofRevenue) }) : t.kpi.noRevenue },
+    {
+      label: t.kpi.period,
+      value: periodLabel(view.periodKey, locale, t),
+      hint: lockState === "open" ? t.kpi.open : lockState === "locked" ? t.kpi.locked : fmt(t.kpi.partial, { locked: view.lock.lockedMonths, months: view.lock.months }),
+    },
+  ];
+  return (
+    <div role="group" aria-label={t.kpi.aria} className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {cards.map((c) => (
+        <article
+          key={c.label}
+          className={cn("min-w-0 rounded-xl border px-3 py-2.5 sm:px-4 sm:py-3", c.dark ? "border-os-accent bg-os-accent text-white" : "border-os-line bg-os-surface")}
+        >
+          <p className={cn("text-[11px] font-semibold sm:text-[12px]", c.dark ? "text-white/80" : "text-slate-500")}>{c.label}</p>
+          <p className={cn("mt-1 break-words text-[17px] font-bold tabular-nums tracking-tight sm:text-[22px]", c.dark ? "text-white" : "text-os-ink")}>{c.value}</p>
+          <p className={cn("mt-0.5 text-[11px] leading-snug sm:text-[12px]", c.dark ? "text-white/80" : "text-slate-500")}>{c.hint}</p>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Bảng đúng 7 cột: Chỉ tiêu · Kế hoạch · % DT kế hoạch · Thực tế · % DT thực tế · Chênh lệch · % đạt / sử dụng — cột Chỉ tiêu dính bên trái khi
+ * cuộn ngang (iPhone). Ô % đạt / sử dụng có chữ nhỏ "đạt" (doanh thu / lợi nhuận) hoặc "sử dụng" (chi phí).
+ */
 function PnlTable({ rows, locale, t }: { rows: PnlRow[]; locale: FinLocale; t: FinMessages }) {
   const th = "px-3 py-2 text-right text-[11px] font-semibold text-slate-600 whitespace-nowrap";
+  const heads = [t.cols.plan, t.cols.planPct, t.cols.actual, t.cols.actualPct, t.cols.diff, t.cols.pct];
   return (
-    <div className="overflow-x-auto rounded-lg border border-os-line scrollbar-thin">
-      <table className="w-full min-w-[600px] border-collapse text-[12px]">
+    <div className="overflow-x-auto overscroll-x-contain rounded-lg border border-os-line scrollbar-thin [-webkit-overflow-scrolling:touch]">
+      <table className="w-full min-w-[820px] border-separate border-spacing-0 text-[12px]">
         <thead className="bg-os-input">
           <tr>
-            <th scope="col" className="sticky left-0 z-10 w-[150px] bg-os-input px-3 py-2 text-left text-[11px] font-semibold text-slate-600 sm:w-[260px]">
+            <th scope="col" className="sticky left-0 z-10 w-[150px] border-r border-os-line bg-os-input px-3 py-2 text-left text-[11px] font-semibold text-slate-600 sm:w-[260px]">
               {t.cols.line}
             </th>
-            <th scope="col" className={th}>
-              {t.cols.plan}
-            </th>
-            <th scope="col" className={th}>
-              {t.cols.actual}
-            </th>
-            <th scope="col" className={th}>
-              {t.cols.diff}
-            </th>
-            <th scope="col" className={th}>
-              {t.cols.pct}
-            </th>
+            {heads.map((h) => (
+              <th key={h} scope="col" className={th}>
+                {h}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => {
-            const strong = PNL_STRONG_ROWS.has(r.key);
+            const strong = PNL_STRONG_ROWS.has(r.key) || r.key === "MARGIN";
             const diffTone =
               r.diff.t === "num" && r.diff.v !== 0 ? ((r.cost ? r.diff.v < 0 : r.diff.v > 0) ? "text-os-accent" : "text-red-600") : "text-slate-800";
-            const td = "px-3 py-2 text-right tabular-nums whitespace-nowrap";
+            const td = cn("border-t border-os-line px-3 py-2 text-right tabular-nums whitespace-nowrap", strong && "bg-os-page font-bold");
+            const muted = (c: PnlCell) => (c.t === "num" ? "text-slate-700" : "text-slate-400");
             return (
-              <tr key={r.key} className={cn("border-t border-os-line", strong && "bg-os-page")}>
+              <tr key={r.key}>
                 <th
                   scope="row"
                   className={cn(
-                    "sticky left-0 z-10 px-3 py-2 text-left align-top font-medium text-slate-800",
+                    "sticky left-0 z-10 border-r border-t border-os-line px-3 py-2 text-left align-top font-medium text-slate-800",
                     strong ? "bg-os-page font-bold text-os-ink" : "bg-white",
                   )}
                 >
                   {rowLabel(r.key, t)}
                   {r.key === "REVENUE" && <span className="block text-[10px] font-normal text-slate-500">{t.revenueNote}</span>}
                 </th>
-                <td className={cn(td, r.plan.t === "missing" ? "italic text-slate-400" : "text-slate-700")}>{formatCell(r.plan, r.unit, locale, t)}</td>
-                <td className={cn(td, strong ? "font-bold text-os-ink" : "text-slate-900")}>{formatCell(r.actual, r.unit, locale, t)}</td>
-                <td className={cn(td, diffTone)}>{formatCell(r.diff, r.unit, locale, t, { signed: true, points: r.unit === "percent" })}</td>
-                <td className={cn(td, "text-slate-700")}>{formatCell(r.pct, "percent", locale, t)}</td>
+                <td className={cn(td, muted(r.plan))}>{formatCell(r.plan, r.unit, locale, t)}</td>
+                <td className={cn(td, muted(r.planPct))}>{formatCell(r.planPct, "percent", locale, t)}</td>
+                <td className={cn(td, r.actual.t === "num" ? (strong ? "text-os-ink" : "text-slate-900") : "text-slate-400")}>{formatCell(r.actual, r.unit, locale, t)}</td>
+                <td className={cn(td, muted(r.actualPct))}>{formatCell(r.actualPct, "percent", locale, t)}</td>
+                <td className={cn(td, r.diff.t === "num" ? diffTone : "text-slate-400")}>
+                  {formatCell(r.diff, r.unit, locale, t, { signed: true, points: r.unit === "percent" })}
+                </td>
+                <td className={cn(td, muted(r.pct))}>
+                  {formatCell(r.pct, "percent", locale, t)}
+                  {r.pct.t === "num" && r.pctKind && <span className="ml-1 text-[10px] font-normal text-slate-500">{t.pctKind[r.pctKind]}</span>}
+                </td>
               </tr>
             );
           })}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Ô "Cần kiểm trước khóa kỳ": 3 dòng checklist của kỳ đang xem (cả công ty) + link tới nơi xử lý. */
+function ChecklistCard({ view, t }: { view: PnlView; t: FinMessages }) {
+  const period = parsePeriodKey(view.periodKey)!;
+  const open = openItemsOf(view.checklist);
+  return (
+    <SectionCard title={t.checklist.title} subtitle={t.checklist.subtitle}>
+      <p className={cn("mb-2 rounded-md px-3 py-2 text-[12px]", open > 0 ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800")}>
+        {open > 0 ? fmt(t.checklist.openItems, { n: open }) : t.checklist.allClear}
+      </p>
+      <ChecklistLines checklist={view.checklist} months={period.months} msgs={t} />
+    </SectionCard>
   );
 }
 
@@ -263,6 +326,9 @@ function CheckCard({ view, locale, t }: { view: PnlView; locale: FinLocale; t: F
   );
   return (
     <SectionCard title={t.check.title} subtitle={t.check.subtitle}>
+      <p className="mb-2 flex items-start gap-1.5 rounded-md bg-emerald-50 px-3 py-2 text-[12px] text-emerald-800">
+        <CheckCircle2 size={14} className="mt-0.5 shrink-0" aria-hidden /> {t.check.sourceNote}
+      </p>
       {view.check ? (
         <ul>
           {line(t.check.revenue, view.check.revenue)}

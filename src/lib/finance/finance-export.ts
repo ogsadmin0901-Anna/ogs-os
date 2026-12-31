@@ -41,7 +41,7 @@ import {
 import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { SHEET03_NAME, sheet03ExportColumns, sheet03ExportRow, sheet03Record } from "@/lib/finance/invoice-sheet03-model";
-import { parsePnlFilters, parsePnlPeriod, pnlExportMatrix, pnlLineOfExpense, rowLabel } from "@/lib/finance/pnl-model";
+import { parsePnlFilters, parsePnlPeriod, PNL_EXPORT_KINDS, pnlExportMatrix, pnlLineOfExpense, rowLabel } from "@/lib/finance/pnl-model";
 import { loadPnlView } from "@/lib/finance/pnl-queries";
 import { annexListFor } from "@/lib/annexes/annex-server";
 import {
@@ -362,7 +362,8 @@ async function viewSheets(ctx: ExportContext): Promise<ExportSheet[]> {
       return [
         {
           name: sheetName,
-          columns: header.map((h, i) => col(String(h), i === 0 ? "text" : i === 4 ? "percent" : "money", i === 0 ? 40 : 18)),
+          // OGS-406: 7 cột (thêm % DT kế hoạch / % DT thực tế) — kiểu cột theo PNL_EXPORT_KINDS.
+          columns: header.map((h, i) => col(String(h), PNL_EXPORT_KINDS[i] ?? "text", i === 0 ? 40 : PNL_EXPORT_KINDS[i] === "percent" ? 14 : 18)),
           rows: rows.map((r) => r.map((c) => (c === "" ? null : c))),
         },
       ];

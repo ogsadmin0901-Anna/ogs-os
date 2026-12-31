@@ -2639,6 +2639,9 @@ model User {
   finExpensePaymentsCreated      FinExpensePayment[]     @relation("FinExpensePaymentCreator")
   finExpensePaymentsDeleted      FinExpensePayment[]     @relation("FinExpensePaymentDeleter")
   finCostCenterBudgetsCreated    FinCostCenterBudget[]   @relation("FinCostCenterBudgetCreator")
+  // OGS-406: yêu cầu mở lại kỳ đã khóa.
+  finPeriodReopenRequested       FinPeriodReopenRequest[] @relation("FinPeriodReopenRequester")
+  finPeriodReopenDecided         FinPeriodReopenRequest[] @relation("FinPeriodReopenApprover")
 
   // ── Commerce Operations — hồ sơ vận hành (OGS-80) ──
   commerceOpsPic            CommerceOpsRecord[]        @relation("CommerceOpsPic")
@@ -7393,11 +7396,15 @@ model HubFile {
 
 /// Nhật ký chốt / mở kỳ Finance (OGS-85) — CHỈ THÊM dòng (trigger fin_period_lock_log_append_only trong prisma/sql/bootstrap.sql chặn sửa / xoá).
 /// action LOCK | UNLOCK; reason bắt buộc khi UNLOCK (kiểm ở action + CHECK). Người làm bị xoá → actorId NULL (tên lưu sẵn ở actorName).
+/// OGS-406: + REQUEST (Finance xin mở lại, bắt buộc lý do) · APPROVE (CEO duyệt → kỳ mở) · REJECT (CEO từ chối → kỳ giữ khóa); reason của
+/// APPROVE / REJECT = ghi chú duyệt. LOCK ghi openItems = số mục checklist còn tồn lúc khóa (reason = chi tiết từng mục). UNLOCK = dòng cũ
+/// (trước OGS-406 tự mở trực tiếp — nay bỏ).
 model FinPeriodLockLog {
   id        String   @id @default(cuid(2)) @db.VarChar(30)
   month     String   @db.VarChar(7)
   action    String   @db.VarChar(10)
   reason    String?  @db.VarChar(1000)
+  openItems Int?
   actorId   String?  @db.VarChar(30)
   actor     User?    @relation("FinPeriodLockLogActor", fields: [actorId], references: [id], onDelete: SetNull)
   actorName String   @default("") @db.VarChar(200)
@@ -7406,6 +7413,32 @@ model FinPeriodLockLog {
   @@index([month, createdAt])
   @@index([actorId])
   @@map("fin_period_lock_log")
+}
+
+/// OGS-406: yêu cầu mở lại kỳ đã khóa (D3 = B) — Finance (finance.manage) xin kèm lý do → CEO (task.approve_final, không phải người xin)
+/// duyệt (DA_DUYET, kỳ mở = xoá dòng fin_period_lock) / từ chối (TU_CHOI, kỳ giữ khóa). Trong lúc CHO_DUYET kỳ vẫn khóa. Mỗi kỳ tối đa 1
+/// yêu cầu CHO_DUYET (unique riêng phần "fin_period_reopen_request_pending_uq" — prisma/sql/bootstrap.sql). Kỳ = tháng "YYYY-MM" như
+/// fin_period_lock / fin_period_lock_log (không khoá ngoại tới fin_period_lock vì dòng đó bị xoá khi mở kỳ). Không xoá dòng.
+model FinPeriodReopenRequest {
+  id            String    @id @default(cuid(2)) @db.VarChar(30)
+  month         String    @db.VarChar(7)
+  reason        String    @db.VarChar(1000)
+  requesterId   String?   @db.VarChar(30)
+  requester     User?     @relation("FinPeriodReopenRequester", fields: [requesterId], references: [id], onDelete: SetNull)
+  requesterName String    @default("") @db.VarChar(200)
+  requestedAt   DateTime  @default(now()) @db.Timestamptz()
+  status        String    @default("CHO_DUYET") @db.VarChar(12)
+  approverId    String?   @db.VarChar(30)
+  approver      User?     @relation("FinPeriodReopenApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  approverName  String?   @db.VarChar(200)
+  decidedAt     DateTime? @db.Timestamptz()
+  decisionNote  String?   @db.VarChar(1000)
+
+  @@index([month, requestedAt])
+  @@index([status])
+  @@index([requesterId])
+  @@index([approverId])
+  @@map("fin_period_reopen_request")
 }
 
 /// Kế hoạch Finance theo tháng (OGS-85) — số trước VAT. lineKey: REVENUE | COGS | CC:<mã CC> (vd CC:CC01). source: FAKE_SEED (script

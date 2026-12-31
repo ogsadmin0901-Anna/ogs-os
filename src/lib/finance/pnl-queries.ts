@@ -1,8 +1,8 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { requireFinanceManage, requireFinanceView } from "@/lib/finance/finance-access";
-import { ymd, type PeriodLogRow } from "@/lib/finance/finance-model";
+import { requireFinanceView } from "@/lib/finance/finance-access";
+import { ymd } from "@/lib/finance/finance-model";
 import { countsAsRevenue } from "@/lib/finance/finance-catalog";
 import { andWhere, contractScope, expenseScope, invoiceScope, PNL_EXPENSE_WHERE, revenueDateWhere } from "@/lib/finance/finance-scope";
 import {
@@ -15,9 +15,11 @@ import {
   type PnlPeriod,
   type PnlView,
 } from "@/lib/finance/pnl-model";
+import { periodChecklists } from "@/lib/finance/period-close-queries";
+import { sumChecklists } from "@/lib/finance/period-close-model";
 
 // Đọc số cho báo cáo Doanh thu / Chi phí / Lợi nhuận (OGS-85) — server-only. Mỗi hàm export tự kiểm quyền trước khi đọc
-// (finance.view; nhật ký khóa kỳ: finance.manage). Cách tính ở pnl-model.ts (thuần, có test). Không trả tên NV / nội dung khoản chi
+// (finance.view). OGS-406: nhật ký khóa kỳ chuyển sang period-close-queries.ts; view có thêm trạng thái khóa + checklist của kỳ. Cách tính ở pnl-model.ts (thuần, có test). Không trả tên NV / nội dung khoản chi
 // (không lộ lương cá nhân) — chỉ mã, ngày, số tiền.
 
 const num = (d: Prisma.Decimal | number | null | undefined): number => (d == null ? 0 : Number(d));
@@ -70,7 +72,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
   const legacy = legacyContractWhere(filters);
   // OGS-401 (D1): hóa đơn vào kỳ theo Ngày ghi nhận doanh thu, trống thì ngày hóa đơn (revenueDateWhere) — cùng luật Tổng quan + CEO.
   const invoiceWhere = andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(range), legacy ? { contract: { is: legacy } } : null, invoiceScope(filters));
-  const [invoices, expenses, plan, options, totals] = await Promise.all([
+  const [invoices, expenses, plan, options, totals, locks, checklists] = await Promise.all([
     db.finInvoice.findMany({
       where: invoiceWhere,
       select: { id: true, code: true, amountExVat: true, revenueType: true, projectId: true, contractId: true, contract: { select: { code: true, projectId: true } } },
@@ -91,6 +93,9 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
           db.finInvoice.aggregate({ where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(range), { revenueType: "REVENUE" }), _sum: { amountExVat: true } }),
           db.finExpense.aggregate({ where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE), _sum: { amountExVat: true } }),
         ]),
+    // OGS-406: thẻ Kỳ báo cáo + ô Cần kiểm trước khóa kỳ (cả công ty, không theo bộ lọc).
+    db.finPeriodLock.count({ where: { month: { in: period.months } } }),
+    periodChecklists(period.months),
   ]);
 
   const report = buildPnlReport({
@@ -109,6 +114,8 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
     periodKey: period.key,
     filters,
     report,
+    lock: { lockedMonths: locks, months: period.months.length },
+    checklist: sumChecklists(period.months.map((m) => checklists.get(m)!)),
     check,
     unclassified: {
       expenses: noCc.slice(0, UNCLASSIFIED_LIMIT).map((e) => ({ id: e.id, code: e.code, date: ymd(e.date)!, amountExVat: num(e.amountExVat) })),
@@ -156,24 +163,4 @@ export async function loadPnlFilterOptions(): Promise<PnlFilterOptions> {
     leadSources: leadSources.map((s) => ({ value: s.name, label: s.name })).sort((a, b) => a.label.localeCompare(b.label, "vi")),
     costCenters: costCenters.map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` })),
   };
-}
-
-// ---------- Nhật ký khóa kỳ ----------
-
-/** Nhật ký chốt / mở kỳ (mới nhất trước) — chỉ finance.manage. */
-export async function loadPeriodLogRows(limit = 200): Promise<PeriodLogRow[]> {
-  await requireFinanceManage();
-  const rows = await db.finPeriodLockLog.findMany({
-    select: { id: true, month: true, action: true, reason: true, actorName: true, actor: { select: { name: true } }, createdAt: true },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-  });
-  return rows.map((r) => ({
-    id: r.id,
-    month: r.month,
-    action: r.action,
-    reason: r.reason,
-    actorName: r.actor?.name ?? (r.actorName || "—"),
-    createdAt: r.createdAt.toISOString(),
-  }));
 }

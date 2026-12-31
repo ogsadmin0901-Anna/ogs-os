@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { forbidden, redirect, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { ScreenErrorRefresh } from "@/components/screen-state";
-import { LocksTab, VendorsTab } from "@/components/finance/finance-tabs";
+import { VendorsTab } from "@/components/finance/finance-tabs";
+import { PeriodLocksTab } from "@/components/finance/period-locks-tab";
 import { ExpensesV4Tab } from "@/components/finance/expense-v4-tabs";
 import { BankReconTab, BankTransactionsTab } from "@/components/finance/bank-v4-tabs";
 import { RevenueAnnexesTab, RevenueContractsTab, RevenueInvoicesTab } from "@/components/finance/revenue-v4-tabs";
@@ -17,7 +18,8 @@ import { canUseFinanceBankSheet, canViewFinanceRecon, financeViewerOf } from "@/
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
-import { loadPeriodLogRows, loadPnlView } from "@/lib/finance/pnl-queries";
+import { loadPnlView } from "@/lib/finance/pnl-queries";
+import { loadPeriodCloseView } from "@/lib/finance/period-close-queries";
 import {
   ARAP_ANCHOR,
   FINANCE_HIDDEN_TABS,
@@ -46,7 +48,7 @@ import { bankPeriodMonths, bankPeriodOf, isBankReconStatus, parseBankAccount } f
 import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import { pnlPeriodKeyOf, type DashAlertTarget } from "@/lib/finance/finance-dashboard-model";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
-import { loadArApAging, loadFinanceOptions, loadPeriodRows, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
+import { loadArApAging, loadFinanceOptions, loadReconciliation, loadSubCategoryRows, loadVendorRows } from "@/lib/finance/finance-queries";
 import { SubCategoriesTab } from "@/components/finance/sub-categories-tab";
 import {
   loadBankTabView,
@@ -96,6 +98,8 @@ import { loadFinWork } from "@/lib/finance/fin-work-server";
 // OGS-405 (FIN Studio V4 Tab 6): tab "Phải thu & Phải trả" (?tab=arap) 2 sub-tab AR | AP (arap-v4-tabs.tsx) — Ngày báo cáo (?asof=, mặc định
 // hôm nay) + Client / Brand + Trạng thái (4 cảnh báo) + NCC (?vendor=, chỉ AP) + ô tìm (?q=); số = buildArApAging (cùng Tổng quan + CEO).
 // Vẫn cần finance.recon.view (như tab Công nợ cũ). Xuất CSV / Excel "Bảng đang xem" theo đúng các ô lọc này.
+// OGS-406 (FIN Studio V4): tab P&L — Báo cáo: 4 KPI + bảng 7 cột × 12 dòng + Kiểm tổng + Cần kiểm trước khóa kỳ (pnl-tab.tsx); Khóa kỳ:
+// checklist, xin mở lại kỳ có CEO duyệt + nhật ký (period-locks-tab.tsx).
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -176,7 +180,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
     unstable_rethrow(err);
     console.error("[finance] tải tab lỗi", err);
     body =
-      loc.tab === "pnl" && loc.sub === "report" ? (
+      loc.tab === "pnl" ? (
         <ScreenErrorRefresh title={t.errorTitle} message={t.errorMessage} />
       ) : (
         <ScreenErrorRefresh message={tr("coLoiKhiDocDu")} />
@@ -331,10 +335,8 @@ async function renderTab(
       return <ArApTab key={`${side}:${view.asOf}`} view={view} side={side} filter={filter} today={today} canManage={canManage} />;
     }
     case "pnl": {
-      if (loc.sub === "locks") {
-        const [rows, logs] = await Promise.all([loadPeriodRows(), canManage ? loadPeriodLogRows() : Promise.resolve(null)]);
-        return <LocksTab rows={rows} canManage={canManage} logs={logs} locale={locale} />;
-      }
+      // OGS-406: sub-tab Khóa kỳ — checklist, xin mở lại (finance.manage) / CEO duyệt; loader tự kiểm quyền + tính nút theo người xem.
+      if (loc.sub === "locks") return <PeriodLocksTab view={await loadPeriodCloseView(now)} locale={locale} />;
       const view = await loadPnlView(parsePnlPeriod(params.period, now), parsePnlFilters(params));
       return <PnlTab view={view} locale={locale} nowIso={now.toISOString()} inFrame />;
     }

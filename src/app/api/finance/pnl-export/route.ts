@@ -12,6 +12,7 @@ import { FIN_NONE } from "@/lib/finance/finance-filter-model";
 // Xuất báo cáo Doanh thu / Chi phí / Lợi nhuận (OGS-85 AC5, AC6): GET /api/finance/pnl-export?format=csv|xlsx&period=…&customer=…
 // Máy chủ tự kiểm finance.view MỖI lần (không chỉ ẩn nút): chưa đăng nhập → 401, không có quyền → 403, không có số nào trong phản hồi.
 // File = đúng các dòng / cột đang hiện trên tab theo kỳ + bộ lọc của query (cùng hàm tính pnl-model.ts). Chữ theo ngôn ngữ người xem.
+// OGS-406: đúng 7 cột của bảng V4 (thêm 2 cột % Doanh thu); thiếu số → "N/A".
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -63,7 +64,8 @@ export async function GET(req: NextRequest) {
   );
   const book = XLSX.utils.book_new();
   const sheet = XLSX.utils.aoa_to_sheet(matrix);
-  sheet["!cols"] = [{ wch: 44 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 12 }];
+  // OGS-406: 7 cột — Chỉ tiêu · Kế hoạch · % DT kế hoạch · Thực tế · % DT thực tế · Chênh lệch · % đạt / sử dụng.
+  sheet["!cols"] = [{ wch: 40 }, { wch: 18 }, { wch: 14 }, { wch: 18 }, { wch: 14 }, { wch: 18 }, { wch: 16 }];
   XLSX.utils.book_append_sheet(book, sheet, t.title.slice(0, 31).replace(/[\\/?*[\]:]/g, "-"));
   const infoSheet = XLSX.utils.aoa_to_sheet(info);
   infoSheet["!cols"] = [{ wch: 20 }, { wch: 50 }];

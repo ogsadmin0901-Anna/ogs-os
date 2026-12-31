@@ -73,6 +73,15 @@ export const FIN_MSG = {
   ceoGroupPayrollOnly: "Chỉ Sub-category thuộc Category Payroll mới gán được Nhóm CEO",
   alreadyLocked: "Kỳ này đã chốt",
   notLocked: "Kỳ này đang mở",
+  // OGS-406 — xin / duyệt mở lại kỳ đã khóa (D3 = B).
+  reopenReasonRequired: "Nhập lý do xin mở lại kỳ",
+  reopenPending: "Kỳ này đang có yêu cầu mở lại chờ CEO duyệt — không gửi thêm được",
+  reopenNotFound: "Không tìm thấy yêu cầu mở kỳ",
+  reopenProcessed: "Yêu cầu mở kỳ này đã được xử lý — không đổi được nữa",
+  reopenSelfApprove: "Người xin mở kỳ không tự duyệt được",
+  reopenApproveForbidden: "Chỉ CEO được duyệt hoặc từ chối yêu cầu mở kỳ",
+  reopenRejectNoteRequired: "Nhập lý do từ chối",
+  reopenNoteTooLong: "Ghi chú duyệt tối đa 1000 ký tự",
   // OGS-250 — Giao dịch ngân hàng (sheet 05) + Đối soát (sheet 06).
   bankHasMatches: "Giao dịch đang có dòng đối soát, xóa dòng khớp trước",
   docHasMatches: "Chứng từ đang có dòng đối soát, xóa dòng khớp trước",
@@ -305,9 +314,11 @@ export interface PeriodRow {
 export interface PeriodLogRow {
   id: string;
   month: string;
-  /** LOCK | UNLOCK. */
+  /** LOCK | UNLOCK (cũ) | REQUEST | APPROVE | REJECT (OGS-406). */
   action: string;
   reason: string | null;
+  /** OGS-406: số mục checklist còn tồn lúc khóa (dòng LOCK); null = dòng khác / dòng cũ. */
+  openItems: number | null;
   actorName: string;
   /** ISO. */
   createdAt: string;

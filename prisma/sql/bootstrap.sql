@@ -219,8 +219,9 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- OGS-406: + cột openItems (số mục checklist còn tồn lúc khóa).
 DROP TRIGGER IF EXISTS fin_period_lock_log_no_update ON "fin_period_lock_log";
-CREATE TRIGGER fin_period_lock_log_no_update BEFORE UPDATE OF "month", "action", "reason", "actorName", "createdAt" ON "fin_period_lock_log"
+CREATE TRIGGER fin_period_lock_log_no_update BEFORE UPDATE OF "month", "action", "reason", "openItems", "actorName", "createdAt" ON "fin_period_lock_log"
   FOR EACH ROW EXECUTE FUNCTION ogs_fin_period_lock_log_append_only();
 
 DROP TRIGGER IF EXISTS fin_period_lock_log_no_delete ON "fin_period_lock_log";
@@ -230,10 +231,16 @@ CREATE TRIGGER fin_period_lock_log_no_delete BEFORE DELETE ON "fin_period_lock_l
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fin_period_lock_log_reason_check') THEN
+    -- OGS-406: + REQUEST / APPROVE / REJECT (DB cũ đổi luật này ở prisma/sql/2026-12-30-ogs406-fin-period-reopen.sql).
     ALTER TABLE "fin_period_lock_log" ADD CONSTRAINT "fin_period_lock_log_reason_check"
-      CHECK ("action" IN ('LOCK', 'UNLOCK') AND ("action" <> 'UNLOCK' OR length(btrim(coalesce("reason", ''))) > 0));
+      CHECK ("action" IN ('LOCK', 'UNLOCK', 'REQUEST', 'APPROVE', 'REJECT')
+        AND ("action" NOT IN ('UNLOCK', 'REQUEST') OR length(btrim(coalesce("reason", ''))) > 0));
   END IF;
 END $$;
+
+-- ── Finance · Yêu cầu mở lại kỳ (OGS-406): mỗi kỳ tối đa 1 yêu cầu Chờ duyệt ──────────────────────────────
+-- Unique riêng phần Prisma không biết → db push xoá mỗi lần, dựng lại ở đây. Cùng nội dung với prisma/sql/2026-12-30-ogs406-fin-period-reopen.sql.
+CREATE UNIQUE INDEX IF NOT EXISTS "fin_period_reopen_request_pending_uq" ON "fin_period_reopen_request"("month") WHERE "status" = 'CHO_DUYET';
 
 -- ── Tài khoản & hàng chờ phân công lại (OGS-168) ───────────────────────────────────────────────────────────
 -- Cùng nội dung với prisma/sql/2026-12-19-ogs168-account-status.sql (file đó chạy 1 lần; ở đây chạy lại mỗi lần phát hành).
