@@ -279,3 +279,51 @@ test("OGS-396: mục xem trước Type của Working File Tài chính khớp câ
     for (const group of Object.keys(FIN_TYPE_BY_GROUP)) assert.ok(c.proposalSql.includes(`WHEN '${group}' THEN`), group);
   }
 });
+
+test("OGS-409: file SQL xoá khách thử «Abc» chỉ theo id + tên + mã, dò mọi khoá ngoại; mục xem trước dùng ĐÚNG chốt chặn đó, chỉ đọc", async () => {
+  const m = await import("./data-fix-ogs409");
+  const raw = readFileSync(path.join(process.cwd(), m.OGS409_SQL_FILE), "utf8");
+  const code = raw.replace(/^\s*--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // Phát hành chạy trong transaction của script: không tự BEGIN; / COMMIT;, không lệnh psql, không đổi cấu trúc bảng.
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.doesNotMatch(code, /^\s*\\/m);
+  assert.doesNotMatch(code, /\b(ALTER|DROP|TRUNCATE)\b/i);
+  assert.doesNotMatch(code.replace(/\bFOR UPDATE\b/g, ""), /\bUPDATE\b/i);
+  // Chốt chặn khách: đúng id + tên "Abc" + mã CUS001 — ở câu chọn và câu xoá; không bao giờ chọn / xoá theo mã một mình, không nhắc Couple TX.
+  assert.equal(code.split(m.OGS409_TARGET_WHERE).length - 1, 2);
+  assert.ok(m.OGS409_TARGET_WHERE.includes(`'${m.OGS409_CUSTOMER_ID}'`));
+  assert.match(code, /v_id\s+constant text := 's105k7giumnohmn3c8530wf4';/);
+  assert.doesNotMatch(code, /Couple/i);
+  // Chỉ 3 câu xoá: dữ liệu tự sinh (lịch sử, brief) của đúng khách + chính khách (có chốt chặn).
+  const deletes = [...code.matchAll(/DELETE FROM ("[a-z_]+")[^;]*;/g)].map((x) => norm(x[0]));
+  assert.deepEqual(deletes, [
+    `DELETE FROM "crm_customer_change_log" WHERE "customerId" = v_id;`,
+    `DELETE FROM "crm_customer_brief" WHERE "customerId" = v_id;`,
+    norm(`DELETE FROM "crm_customer" c WHERE ${m.OGS409_TARGET_WHERE};`),
+  ]);
+  // Xoá chỉ sau khi không còn bảng nào chặn (RETURN trước câu xoá); không thấy khách → RETURN (chạy lại an toàn).
+  const blockAt = code.indexOf("IF array_length(v_block, 1) > 0 THEN");
+  assert.ok(blockAt > 0 && blockAt < code.indexOf("DELETE FROM"));
+  assert.ok(/IF NOT FOUND THEN[\s\S]*?RETURN;/.test(code));
+  // Dò khoá ngoại + bảng con + luật brief trống + bảng tự sinh: file và mục xem trước dùng chung đúng một chuỗi.
+  for (const part of [m.OGS409_FK_WHERE, m.OGS409_CHILD_FK_WHERE, m.ogs409HasText(`b."content"`), m.ogs409HasText(`bv."content"`)]) {
+    assert.ok(norm(code).includes(norm(part)), part);
+  }
+  assert.deepEqual([...m.OGS409_AUTO_TABLES], ["crm_customer_change_log", "crm_customer_brief"]);
+  assert.match(code, /v_fk\.ncols = 1 AND v_fk\.relname = 'crm_customer_change_log' THEN/);
+  assert.match(code, /v_fk\.ncols = 1 AND v_fk\.relname = 'crm_customer_brief' AND v_brief_empty THEN/);
+  // Mục xem trước.
+  assert.equal(m.OGS409_CONVERSIONS.length, 1);
+  const [c] = m.OGS409_CONVERSIONS;
+  assert.ok(c.previewOnly && c.sqlFile === m.OGS409_SQL_FILE && c.proposalSqlBeforePush === c.proposalSql);
+  assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+  assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+  assert.equal(previewOnlyConversionOf("crm_customer", "id"), c);
+  for (const part of [`WHERE ${m.OGS409_TARGET_WHERE}`, m.OGS409_FK_WHERE, m.OGS409_CHILD_FK_WHERE, m.ogs409HasText(`b."content"`), m.ogs409HasText(`bv."content"`)]) {
+    assert.ok(norm(c.proposalSql).includes(norm(part)), part);
+  }
+  for (const t of m.OGS409_AUTO_TABLES) assert.ok(c.proposalSql.includes(`fk.relname = '${t}'`), t);
+  assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
+  assert.match(c.proposalSql, /^\s*SELECT "id", "code", "old", "new", "note" FROM \(/);
+});
