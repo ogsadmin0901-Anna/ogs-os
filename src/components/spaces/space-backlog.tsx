@@ -1102,7 +1102,9 @@ export function SpaceBacklog({ workItems, sprints, members, epics, releases, wor
           <Suspense fallback={<div className="p-5 space-y-4"><div className="h-6 w-2/3 animate-pulse rounded bg-slate-100" /><div className="h-32 animate-pulse rounded-lg bg-slate-100" /></div>}>
             <SubtaskDetailPanel subtask={panelSubtask} members={members} spaceId={spaceId} onBack={() => { setPanelSubtask(null); openItemPanel(panelSubtask.parentStoryId); }}
               // Xoá subtask → về panel item cha (tải lại từ server → bảng Subtasks không còn dòng đã xoá).
-              onDeleted={() => openItemPanel(panelSubtask.parentStoryId)} />
+              onDeleted={() => openItemPanel(panelSubtask.parentStoryId)}
+              // OGS-428: đổi tên → breadcrumb panel đổi ngay; quay về việc cha thì bảng việc con tải lại từ server.
+              onTitleChange={(id, title) => setPanelSubtask((cur) => (cur && cur.id === id ? { ...cur, title } : cur))} />
           </Suspense>
         ) : panelItem ? (
           <Suspense fallback={<div className="p-5 space-y-4"><div className="h-6 w-2/3 animate-pulse rounded bg-slate-100" /><div className="h-32 animate-pulse rounded-lg bg-slate-100" /></div>}>
