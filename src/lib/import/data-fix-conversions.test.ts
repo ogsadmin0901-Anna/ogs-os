@@ -383,3 +383,80 @@ test("OGS-410: file SQL xoá nhãn rồi xoá khách thử «Abc» chỉ theo id
   assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
   assert.match(c.proposalSql, /^\s*SELECT "id", "code", "old", "new", "note" FROM \(/);
 });
+
+test("OGS-411: file SQL xoá việc thử gắn nhãn «asdasa» rồi xoá nhãn + khách «Abc» chỉ theo id, dò mọi khoá ngoại tới việc / khách / nhãn, kiểm hết rồi mới xoá; mục xem trước dùng ĐÚNG chốt chặn đó, chỉ đọc", async () => {
+  const m = await import("./data-fix-ogs411");
+  const raw = readFileSync(path.join(process.cwd(), m.OGS411_SQL_FILE), "utf8");
+  const code = raw.replace(/^\s*--.*$/gm, "").replace(/--[^\n']*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // Phát hành chạy trong transaction của script: không tự BEGIN; / COMMIT;, không lệnh psql, không đổi cấu trúc bảng, không UPDATE.
+  assert.doesNotMatch(code, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
+  assert.doesNotMatch(code, /^\s*\\/m);
+  assert.doesNotMatch(code, /\b(ALTER|DROP|TRUNCATE)\b/i);
+  assert.doesNotMatch(code.replace(/\bFOR UPDATE\b/g, ""), /\bUPDATE\b/i);
+  // Chốt chặn: khách đúng id + tên + mã (câu chọn + câu xoá), nhãn đúng id + tên + thuộc khách; không nhắc Couple TX.
+  assert.equal(code.split(m.OGS411_TARGET_WHERE).length - 1, 2);
+  assert.equal(code.split(m.OGS411_BRAND_WHERE).length - 1, 1);
+  assert.match(code, new RegExp(`v_cid\\s+constant text := '${m.OGS411_CUSTOMER_ID}';`));
+  assert.match(code, new RegExp(`v_bid\\s+constant text := '${m.OGS411_BRAND_ID}';`));
+  assert.ok(m.OGS411_BRAND_WHERE.includes(`'${m.OGS411_BRAND_ID}'`) && m.OGS411_BRAND_WHERE.includes(`'${m.OGS411_CUSTOMER_ID}'`));
+  assert.doesNotMatch(code, /Couple/i);
+  // Việc gắn nhãn lấy cả việc đã xoá mềm (không lọc deleted_at); chặn khi > 1 việc / không gắn khách Abc / gắn khách khác.
+  assert.doesNotMatch(code, /"deleted_at"\s+IS\s+NULL/i);
+  assert.match(code, /IF v_item_count > 1 THEN/);
+  assert.match(code, /IF NOT v_item\."linked" THEN/);
+  assert.match(code, /IF v_item\."others" IS NOT NULL THEN/);
+  // Chỉ các câu xoá này, theo đúng thứ tự: dòng tự sinh của việc, việc, nhãn, lịch sử + brief khách, khách.
+  const deletes = [...code.matchAll(/DELETE FROM ("[a-z_]+")[^;]*;/g)].map((x) => norm(x[0]));
+  assert.deepEqual(deletes, [
+    ...m.OGS411_AUTO_FKS.map(([t, c]) => `DELETE FROM "${t}" WHERE "${c}" = v_wid;`),
+    `DELETE FROM "work_item" w WHERE w."id" = v_wid AND w."brand_id" = v_bid;`,
+    `DELETE FROM "customer_brand" WHERE "id" = v_bid AND "customer_id" = v_cid;`,
+    `DELETE FROM "crm_customer_change_log" WHERE "customerId" = v_cid;`,
+    `DELETE FROM "crm_customer_brief" WHERE "customerId" = v_cid;`,
+    norm(`DELETE FROM "crm_customer" c WHERE ${m.OGS411_TARGET_WHERE};`),
+  ]);
+  // Mọi chốt (việc, bảng con, khách, nhãn) kiểm xong trước câu RETURN của nhánh chặn, và trước câu xoá đầu tiên.
+  const blockAt = code.indexOf("IF array_length(v_block, 1) > 0 THEN");
+  assert.ok(blockAt > 0 && blockAt < code.indexOf("DELETE FROM"));
+  const brandFk = `con.contype = 'f' AND con.confrelid = '"customer_brand"'::regclass`;
+  for (const part of [m.OGS411_WORK_ITEM_FK_WHERE, m.OGS411_AUTO_CHILD_JOIN, m.OGS411_GONE_COL, brandFk]) {
+    const at = norm(code).indexOf(norm(part));
+    assert.ok(at > 0 && at < norm(code).indexOf("IF array_length(v_block, 1) > 0 THEN"), part);
+  }
+  assert.ok(/IF NOT FOUND THEN[\s\S]*?RETURN;[\s\S]*IF NOT FOUND THEN[\s\S]*?RETURN;/.test(code));
+  // Dòng tự sinh: đúng danh sách PO chốt; khách / nhãn: bỏ dòng của chính việc khi đếm.
+  assert.deepEqual(m.OGS411_AUTO_FKS.map(([t]) => t), ["task_activity", "work_item_sprint", "user_work_item_order", "notification", "crm_customer_work_item"]);
+  assert.equal(norm(code).split(`(v_fk.relname, v_fk.col) ${m.OGS411_AUTO_IN} THEN`).length - 1, 1);
+  assert.equal(norm(code).split(`(prel.relname::text, pw.attname::text) ${m.OGS411_AUTO_IN}`).length - 1, 1);
+  assert.equal(norm(code).split(norm(`${m.OGS411_GONE_COL} AS gone_col`)).length - 1, 2);
+  // Bị chặn: NOTICE + audit "skipped" (không ghi trùng) kèm mã + tiêu đề việc; qua chốt: audit việc, nhãn, khách.
+  assert.match(code, /RAISE NOTICE 'OGS-411: KHÔNG xoá việc \[%\][^;]*v_item_text/);
+  assert.match(code, /'ogs411\.work_item\.delete\.skipped'[\s\S]*'workItems', v_items[\s\S]*WHERE NOT EXISTS \(SELECT 1 FROM "audit_log" a WHERE a\."action" = 'ogs411\.work_item\.delete\.skipped' AND a\."entity_id" = v_bid\)/);
+  assert.match(code, /'code', x\."code", 'title', x\."title"/);
+  assert.match(code, /'work_item\.purge', 'work_item'/);
+  assert.match(code, /'crm\.brand\.delete', 'customer_brand'/);
+  assert.match(code, /'crm\.customer\.delete', 'crm_customer'/);
+  // Dùng chung đúng một chuỗi giữa file và mục xem trước.
+  const shared = [
+    m.OGS411_BRAND_WHERE, m.OGS411_ITEM_CODE, m.OGS411_WORK_ITEM_FK_WHERE, m.OGS411_AUTO_IN, m.OGS411_AUTO_CHILD_JOIN, m.OGS411_GONE_COL,
+    m.ogs411HasText(`b."content"`), m.ogs411HasText(`bv."content"`),
+    `con.contype = 'f' AND con.confrelid = '"crm_customer"'::regclass`, `con.contype = 'f' AND con.confrelid = '"customer_brand"'::regclass`,
+  ];
+  for (const part of shared) assert.ok(norm(code).includes(norm(part)), part);
+  // Mục xem trước: riêng khoá work_item.id (không lẫn mục OGS-409 / OGS-410).
+  assert.equal(m.OGS411_CONVERSIONS.length, 1);
+  const [c] = m.OGS411_CONVERSIONS;
+  assert.ok(c.previewOnly && c.sqlFile === m.OGS411_SQL_FILE && c.proposalSqlBeforePush === c.proposalSql);
+  assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+  assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+  assert.equal(previewOnlyConversionOf("work_item", "id"), c);
+  assert.notEqual(previewOnlyConversionOf("crm_customer", "id"), c);
+  assert.notEqual(previewOnlyConversionOf("customer_brand", "id"), c);
+  for (const part of [`WHERE ${m.OGS411_TARGET_WHERE}`, `WHERE ${m.OGS411_BRAND_WHERE}`, ...shared]) assert.ok(norm(c.proposalSql).includes(norm(part)), part);
+  for (const t of m.OGS411_CUSTOMER_AUTO_TABLES) assert.ok(c.proposalSql.includes(`fk.relname = '${t}'`), t);
+  assert.ok(c.proposalSql.includes(`JOIN "work_item" w ON w."brand_id" = b."id"`));
+  assert.doesNotMatch(c.proposalSql, /"deleted_at"\s+IS\s+NULL/i);
+  assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP|TRUNCATE)\b/i);
+  assert.match(c.proposalSql, /^\s*SELECT "id", "code", "old", "new", "note" FROM \(/);
+});
