@@ -190,7 +190,8 @@ export const ECOM_OPS_STEPS_V1: readonly OpsStepDef[] = [
 /**
  * Dòng nghiệm thu (lời của Anna, spec OGS-427 mục 1C) — chép đúng chữ, không đổi ngưỡng. Mô tả việc cha = các dòng có mã ghi ở việc cha,
  * mỗi dòng 1 đoạn (xuống dòng "\n"; Áp mẫu / hàm sinh đổi thành mỗi dòng 1 <p>). Dòng "(đề xuất thêm)" là phần bổ sung ngoài 24 việc gốc.
- * 2.2, 5.1, 1.4 đang chờ Anna chốt — giữ nguyên lời gốc; Anna chốt sau thì nạp phiên bản mới (không sửa phiên bản đã nạp).
+ * Anna chốt 31/12/2026: 2.2 giữ nguyên chữ (công thức GMV tự nhiên chốt theo brand lúc khởi động); 5.1 tách 2 mốc (giờ chuyển lỗi cho AM
+ * để nghiệm thu, giờ AM trả lời chỉ theo dõi). 1.4 còn chờ chốt — giữ lời gốc; chốt sau thì nạp phiên bản mới (không sửa phiên bản đã nạp).
  */
 export const ECOM_ACCEPTANCE: Readonly<Record<string, string>> = {
   "0.1": "0.1 (đề xuất thêm): Client xác nhận bằng văn bản danh sách sàn, shop, hạng mục đã mua và đầu mối hai bên.",
@@ -215,7 +216,7 @@ export const ECOM_ACCEPTANCE: Readonly<Record<string, string>> = {
   "4.2": "4.2: Gửi lời mời đúng tệp ngành hàng; chỉ duyệt mẫu cho kênh có tỷ lệ trả bài cao; tỷ lệ KOC lên video sau nhận mẫu đạt tối thiểu 60–70%.",
   "4.3": "4.3: Bàn giao danh sách KOC có chỉ số GPM và doanh số lịch sử phù hợp tệp khách hàng; kết nối với network độc quyền của agency.",
   "4.4": "4.4: 100% KOC nhận brief có mục công dụng có căn cứ pháp lý; cài chuẩn Target Plan và khóa mã ưu đãi độc quyền cho nhóm KOC bán tốt.",
-  "5.1": "5.1: Chuyển trực tiếp các lỗi duyệt sản phẩm, giới hạn ngành hàng hoặc sự cố kỹ thuật tới AM để xử lý trong vòng 24–48 giờ.",
+  "5.1": "5.1: Chuyển trực tiếp các lỗi duyệt sản phẩm, giới hạn ngành hàng hoặc sự cố kỹ thuật tới AM. Nghiệm thu team theo giờ chuyển lỗi cho AM (số giờ: chưa xác nhận). Giờ AM trả lời chỉ để theo dõi, quá 48 giờ thì báo client.",
   "5.2": "5.2: Đăng ký các gói voucher tài trợ, suất hiển thị ngày đôi Mega Sale và kích hoạt gói giao nhanh 24H/trong ngày nếu đủ điều kiện.",
   "6.1": "6.1: Lập bảng đối chiếu giá bán, USP và điểm yếu của 3–5 đối thủ trực tiếp, kèm bộ từ khóa có lượng tìm kiếm cao nhất ngành.",
   "6.2": "6.2: Chốt thông điệp bán hàng cốt lõi; hoàn tất đánh giá thật và chạy test 3–5 góc video với ngân sách kiểm soát trước khi đẩy mạnh.",
@@ -396,7 +397,7 @@ export const ECOM_OPS_STEPS_V2: readonly OpsStepDef[] = [
     [
       ["am-log", "Ghi shop, SKU, ảnh lỗi, giờ phát hiện", "OPS", { due: "D" }],
       ["am-send", "Gửi AM đủ thông tin, ghi giờ gửi", "OPS", { due: "D" }],
-      ["am-follow", "Theo dõi AM trong 24 đến 48 giờ, quá hạn thì báo client", "OPS", { due: "D+n", offset: 2 }],
+      ["am-follow", "Theo dõi giờ AM trả lời, quá 48 giờ thì báo client", "OPS", { due: "D+n", offset: 2 }],
     ],
   ),
 ];

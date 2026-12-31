@@ -100,6 +100,9 @@ test("v2: hạn mục con theo spec (daily-raw 10:00, campaign D-14 … D+3, liv
   assert.equal(due("am-log"), start);
   assert.equal(due("am-follow"), "2027-03-19");
   assert.equal(due("am-issue"), "2027-03-19");
+  // Anna chốt 31/12: tách 2 mốc ở 5.1 — mục theo dõi AM đổi tên, nhóm OPS, hạn D+2 giữ nguyên.
+  const follow = ECOM_OPS_STEPS_V2.find((x) => x.stepKey === "am-follow")!;
+  assert.deepEqual([follow.title, follow.opsGroup, follow.parentStepKey], ["Theo dõi giờ AM trả lời, quá 48 giờ thì báo client", "OPS", "am-issue"]);
 });
 
 test("v2: mô tả việc cha = đúng các dòng nghiệm thu, mỗi dòng 1 đoạn; mục con không có mô tả", () => {
@@ -118,7 +121,7 @@ test("v2: mô tả việc cha = đúng các dòng nghiệm thu, mỗi dòng 1 đ
   for (const k of kids(ECOM_OPS_STEPS_V2)) assert.equal(k.description, null, k.stepKey);
   // Chữ gốc (mẫu vài dòng) — không đổi chữ, không đổi ngưỡng.
   assert.equal(ECOM_ACCEPTANCE["2.2"], "2.2: ROI thực tế sau hoàn/hủy duy trì trên ngưỡng hòa vốn của từng SKU; tỷ trọng GMV tự nhiên duy trì tối thiểu 35–40%.");
-  assert.equal(ECOM_ACCEPTANCE["5.1"], "5.1: Chuyển trực tiếp các lỗi duyệt sản phẩm, giới hạn ngành hàng hoặc sự cố kỹ thuật tới AM để xử lý trong vòng 24–48 giờ.");
+  assert.equal(ECOM_ACCEPTANCE["5.1"], "5.1: Chuyển trực tiếp các lỗi duyệt sản phẩm, giới hạn ngành hàng hoặc sự cố kỹ thuật tới AM. Nghiệm thu team theo giờ chuyển lỗi cho AM (số giờ: chưa xác nhận). Giờ AM trả lời chỉ để theo dõi, quá 48 giờ thì báo client.");
   assert.equal(ECOM_ACCEPTANCE["7.4"], "7.4 (đề xuất thêm): Client nhận đủ dữ liệu và tài sản, OGS không còn quyền truy cập nào.");
   assert.equal(Object.keys(ECOM_ACCEPTANCE).length, 30);
   assert.equal(
