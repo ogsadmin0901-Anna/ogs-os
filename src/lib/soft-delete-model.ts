@@ -29,6 +29,8 @@ export const SOFT_DELETE_KEEP_RELATIONS: Readonly<Record<string, string>> = {
   "Annex.sourceTask": "Phụ lục là chứng từ riêng; việc Soạn phụ lục chỉ là nguồn tạo",
   "AgentMemory.sourceTask": "Ghi nhớ của agent là nội dung riêng; việc chỉ là nguồn",
   "IdempotencyKey.workItem": "Khoá chống tạo trùng phải luôn thấy được (ẩn đi thì gửi lại sẽ tạo việc trùng)",
+  "MeetingActionItem.task":
+    "Việc cần làm là nội dung riêng của biên bản cuộc họp (OGS-413); Task đã xoá mềm → task trả null = Chưa tạo, Chủ trì tạo lại được",
 };
 
 /** Phần con của CHÍNH dự án — ẩn theo khi dự án bị xoá. Quan hệ khác tới dự án (việc, hợp đồng, ngân sách, kênh chat…): dòng ở lại. */

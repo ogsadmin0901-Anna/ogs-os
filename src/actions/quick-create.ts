@@ -12,7 +12,9 @@ import { hasWaiting, waitingInputSchema } from "@/lib/work-waiting-model";
 import { resolveWaitingUser, writeWorkItemWaiting } from "@/lib/work-waiting-server";
 import { db } from "@/lib/db";
 import { customerViewWhere } from "@/lib/tasks/work-view-model";
-import { requireAuth } from "@/lib/require-auth";
+import { requireAuth, type AuthSession } from "@/lib/require-auth";
+import { requireCalendarAccess } from "@/lib/time-block-access";
+import { meetingAreaOptions } from "@/lib/meetings/meeting-server";
 import { ActionError } from "@/lib/action-error";
 import { allowedSpaceWhere, assertSpaceAccess, canAccessSpace, readableWorkItemWhere } from "@/lib/authz";
 import { buildSpaceMembership, decideSpaceAccess, fallbackRoleKey } from "@/lib/space-decision";
@@ -328,6 +330,16 @@ const ctxId = (v: unknown): string | null => (isId(v) ? v : null);
  *  - Task: space tạo được User Story / Task (listQuickCreateSpaces — như hộp tạo nhanh).
  * `input` (tuỳ chọn) = ngữ cảnh trang: { spaceId, customerId } (hồ sơ khách) / { spaceId, projectId } (dự án) → điền sẵn.
  */
+/** OGS-413: người xem tạo được cuộc họp ở ít nhất 1 Không gian (gồm "Khác") — như form Tạo cuộc họp (meetingAreaOptions). Lỗi → không. */
+async function canCreateMeeting(session: AuthSession): Promise<boolean> {
+  try {
+    const access = await requireCalendarAccess();
+    return (await meetingAreaOptions(session, access)).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function getQuickCreateMenu(input?: unknown): Promise<QuickCreateMenu> {
   const session = await requireAuth();
   const raw = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
@@ -384,7 +396,13 @@ export async function getQuickCreateMenu(input?: unknown): Promise<QuickCreateMe
   }
 
   return {
-    kinds: quickCreateKinds({ customerSpaces: customerSpaces.length, dealSpaces: dealSpaces.length, canTask: taskSpaces.length > 0, customer }),
+    kinds: quickCreateKinds({
+      customerSpaces: customerSpaces.length,
+      dealSpaces: dealSpaces.length,
+      canTask: taskSpaces.length > 0,
+      customer,
+      canMeeting: await canCreateMeeting(session),
+    }),
     customerSpaces,
     customerStudio,
     dealSpaces,

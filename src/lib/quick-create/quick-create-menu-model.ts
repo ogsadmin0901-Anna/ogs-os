@@ -1,16 +1,17 @@
-// Luật THUẦN của menu "+ Tạo nhanh" trên thanh trên (OGS-62): các loại tạo được (Khách / Deal / Task), cách hiện nút (ẩn / mở thẳng
+// Luật THUẦN của menu "+ Tạo nhanh" trên thanh trên (OGS-62): các loại tạo được (Khách / Deal / Task; OGS-413: + Cuộc họp), cách hiện nút (ẩn / mở thẳng
 // form / menu), ngữ cảnh đọc từ đường dẫn trang (hồ sơ khách, dự án) để điền sẵn, space chọn sẵn. Quyền tạo do server tính
 // (getQuickCreateMenu — src/actions/quick-create.ts); ở đây chỉ quyết định hiển thị. Dùng được ở client, server và test.
 
-export type QuickCreateMenuKind = "customer" | "deal" | "task";
+export type QuickCreateMenuKind = "customer" | "deal" | "task" | "meeting";
 
-/** Thứ tự trong menu: Khách · Deal · Task. */
-export const QUICK_CREATE_MENU_ORDER: readonly QuickCreateMenuKind[] = ["customer", "deal", "task"];
+/** Thứ tự trong menu: Khách · Deal · Task · Cuộc họp (OGS-413 — sau Việc). */
+export const QUICK_CREATE_MENU_ORDER: readonly QuickCreateMenuKind[] = ["customer", "deal", "task", "meeting"];
 
 export const QUICK_CREATE_MENU_LABEL: Record<QuickCreateMenuKind, string> = {
   customer: "Khách",
   deal: "Deal",
   task: "Task",
+  meeting: "Cuộc họp",
 };
 
 export interface QuickCreateSpaceRef {
@@ -94,11 +95,14 @@ export function quickCreateKinds(input: {
   dealSpaces: number;
   canTask: boolean;
   customer: { canDeal: boolean } | null;
+  /** OGS-413: có ít nhất 1 Không gian tạo được cuộc họp (gồm "Khác"). Bỏ trống = không. */
+  canMeeting?: boolean;
 }): QuickCreateMenuKind[] {
   const allowed: Record<QuickCreateMenuKind, boolean> = {
     customer: input.customerSpaces > 0,
     deal: input.customer ? input.customer.canDeal : input.dealSpaces > 0,
     task: input.canTask,
+    meeting: input.canMeeting === true,
   };
   return QUICK_CREATE_MENU_ORDER.filter((k) => allowed[k]);
 }

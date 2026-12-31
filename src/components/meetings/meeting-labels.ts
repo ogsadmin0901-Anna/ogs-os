@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { MeetingAreaValue, MeetingModeValue, MeetingRsvpValue, MeetingStatusValue, MeetingSyncBadge } from "@/lib/meetings/meeting-model";
 import type { MeetingWarning } from "@/lib/meetings/meeting-types";
+import type { MeetingRepeatValue } from "@/lib/meetings/meeting-series-model";
 
 // OGS-371 — chữ hiển thị dùng chung của cuộc họp (trạng thái, RSVP, Không gian, hình thức, cảnh báo sau khi lưu).
 // OGS-372 — badge đồng bộ Google 5 trạng thái.
@@ -16,6 +17,8 @@ export function useMeetingLabels() {
     mode: (m: MeetingModeValue) => t(`mode.${m}`),
     warning: (w: MeetingWarning) => t(`warning.${w}`),
     sync: (s: MeetingSyncBadge) => t(`sync.${s}`),
+    /** OGS-413: kiểu lặp (Không lặp / Hằng ngày / Hằng tuần / Hằng tháng). */
+    repeat: (r: MeetingRepeatValue) => t(`repeat.${r}`),
   };
 }
 

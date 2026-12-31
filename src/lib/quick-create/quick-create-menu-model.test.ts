@@ -48,3 +48,10 @@ test("preferredSpaceId: space đang mở, chỉ 1 space, còn lại null", () =>
   assert.equal(preferredSpaceId([{ id: "a" }], null), "a");
   assert.equal(preferredSpaceId([], "a"), null);
 });
+
+test("quickCreateKinds: OGS-413 — Cuộc họp đứng sau Việc, chỉ khi tạo được cuộc họp", () => {
+  assert.deepEqual(quickCreateKinds({ customerSpaces: 1, dealSpaces: 1, canTask: true, customer: null, canMeeting: true }), ["customer", "deal", "task", "meeting"]);
+  assert.deepEqual(quickCreateKinds({ customerSpaces: 0, dealSpaces: 0, canTask: false, customer: null, canMeeting: true }), ["meeting"]);
+  assert.deepEqual(quickCreateKinds({ customerSpaces: 0, dealSpaces: 0, canTask: true, customer: null, canMeeting: false }), ["task"]);
+  assert.equal(quickCreateMenuMode(["task", "meeting"]), "menu");
+});

@@ -242,7 +242,8 @@ function WeekGrid({ anchor, today, now, tasks, google, meetings, onOpen, onOpenM
                 <CreateButton day={day} onCreate={onCreate} />
               </header>
               {dayMeetings.map((m) => (
-                <MeetingChip key={m.key} meeting={m} onOpen={onOpenMeeting} />
+                // OGS-413: cột Tuần hẹp → tên cuộc họp dòng đầu (rút gọn …), giờ dòng dưới.
+                <MeetingChip key={m.key} meeting={m} onOpen={onOpenMeeting} variant="week" />
               ))}
               {events.map((e) => (
                 <GoogleEventChip key={e.key} event={e} />

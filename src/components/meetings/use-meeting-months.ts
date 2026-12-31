@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listMyMeetings } from "@/actions/meetings";
+import { MEETINGS_CHANGED_EVENT } from "@/components/os/shell-events";
 import type { Ymd } from "@/lib/calendar-time";
 import { monthSpan } from "@/lib/my-work-google-model";
 import { meetingsByDay, type MeetingCalendarItem, type MeetingDayItem } from "@/lib/meetings/meeting-model";
@@ -36,6 +37,11 @@ export function useMeetingMonths(months: readonly Ymd[], opts: { enabled: boolea
   }, [opts.enabled, monthsKey, opts.refreshKey, generation]);
 
   const reload = useCallback(() => setGeneration((g) => g + 1), []);
+  // OGS-413: vừa tạo / sửa / hủy cuộc họp ở chỗ khác (nút + Tạo nhanh…) → đọc lại.
+  useEffect(() => {
+    window.addEventListener(MEETINGS_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(MEETINGS_CHANGED_EVENT, reload);
+  }, [reload]);
   const byDay = useMemo(() => {
     const list = monthsKey
       .split(",")

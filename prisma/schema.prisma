@@ -1318,6 +1318,8 @@ model WorkItem {
   teamId            String?             @map("team_id") @db.VarChar(30)
   team              HrDepartment?       @relation("WorkItemTeam", fields: [teamId], references: [id], onDelete: SetNull)
   idempotencyKeys   IdempotencyKey[]
+  /// OGS-413: việc cần làm của biên bản cuộc họp đã tạo ra Task này (tối đa 1).
+  meetingActionItem MeetingActionItem?  @relation("MeetingActionItemTask")
   /// Các lần duyệt 2 cấp (OGS-172 — cấp 1 Manager, cấp 2 CEO).
   taskApprovals     TaskApproval[]
   /// Việc Finance của mốc (tối đa 1 — UNIQUE INDEX "work_item_finance_work_item_uq" ở prisma/sql/bootstrap.sql; @unique ở đây thì
@@ -2020,6 +2022,17 @@ model TimeBlock {
   /// OGS-372: Meeting ↔ event Google (bảng ghép — tối đa 1 dòng / người; dòng của Chủ trì là dòng được đẩy lên Google).
   googleMeetingLinks GoogleMeetingLink[]
 
+  /// ── OGS-413: Meeting PR2. Họp lặp: mỗi buổi 1 dòng (1 Meeting ID), các buổi chung seriesId (NULL = họp không lặp).
+  seriesId           String?             @map("series_id") @db.VarChar(30)
+  series             MeetingSeries?      @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  /// Nhắc trước bao nhiêu phút bằng Chuông (NULL = không nhắc). Form mới mặc định 15. Đã nhắc ai: meeting_reminder.
+  reminderMinutes    Int?                @map("reminder_minutes")
+  /// Biên bản cuộc họp (Chủ trì ghi).
+  meetingMinutes     String?             @map("meeting_minutes") @db.Text
+  meetingPrepDocs    MeetingPrepDoc[]
+  meetingActionItems MeetingActionItem[]
+  meetingReminders   MeetingReminder[]
+
   /// Các lần ghi biên bản cuộc họp (bot Recall.ai) — src/lib/meet-transcript/. Mỗi lúc tối đa 1 lần đang hoạt động.
 
   /// Lịch đi giải (EXC-1676): khối do giải tạo — 1 khối / ngày của giải, chỉ sửa ở mục Tổ chức giải
@@ -2033,6 +2046,7 @@ model TimeBlock {
   @@index([customerId])
   @@index([brandId])
   @@index([projectId])
+  @@index([seriesId])
   @@map("time_block")
 }
 
@@ -2070,6 +2084,74 @@ model TimeBlockGuest {
 
   @@unique([blockId, email])
   @@map("time_block_guest")
+}
+
+/// OGS-413: tần suất họp lặp.
+enum MeetingFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+/// OGS-413: 1 chuỗi họp lặp — các buổi là các dòng time_block chung series_id (mỗi buổi 1 Meeting ID, đồng bộ Google từng buổi).
+/// Bắt buộc có ngày kết thúc; tối đa 1 năm / 100 buổi (src/lib/meetings/meeting-series-model.ts).
+model MeetingSeries {
+  id          String           @id @default(cuid(2)) @db.VarChar(30)
+  frequency   MeetingFrequency
+  /// Ngày buổi đầu / ngày kết thúc (ngày lịch giờ VN).
+  startDate   DateTime         @map("start_date") @db.Date
+  endDate     DateTime         @map("end_date") @db.Date
+  createdById String           @map("created_by_id") @db.VarChar(30)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+  meetings    TimeBlock[]
+
+  @@map("meeting_series")
+}
+
+/// OGS-413: tài liệu chuẩn bị của 1 cuộc họp — link có tên (Chủ trì thêm / xoá, người tham dự xem).
+model MeetingPrepDoc {
+  id          String    @id @default(cuid(2)) @db.VarChar(30)
+  meetingId   String    @map("meeting_id") @db.VarChar(30)
+  meeting     TimeBlock @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  title       String    @db.VarChar(200)
+  /// http(s).
+  url         String    @db.VarChar(2000)
+  createdById String    @map("created_by_id") @db.VarChar(30)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([meetingId])
+  @@map("meeting_prep_doc")
+}
+
+/// OGS-413: việc cần làm trong biên bản cuộc họp. Chủ trì bấm "Tạo Task" → task_id (UNIQUE: 1 việc cần làm tối đa 1 Task, bấm 2 lần không
+/// tạo trùng). Task bị xoá mềm → đọc ra như chưa tạo (soft-delete-model SOFT_DELETE_KEEP_RELATIONS) → cho tạo lại.
+model MeetingActionItem {
+  id         String    @id @default(cuid(2)) @db.VarChar(30)
+  meetingId  String    @map("meeting_id") @db.VarChar(30)
+  meeting    TimeBlock @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  content    String    @db.VarChar(500)
+  assigneeId String    @map("assignee_id") @db.VarChar(30)
+  assignee   User      @relation("MeetingActionItemAssignee", fields: [assigneeId], references: [id], onDelete: Cascade)
+  /// Hạn (ngày lịch VN, không bắt buộc).
+  dueDate    DateTime? @map("due_date") @db.Date
+  taskId     String?   @unique @map("task_id") @db.VarChar(30)
+  task       WorkItem? @relation("MeetingActionItemTask", fields: [taskId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([meetingId])
+  @@map("meeting_action_item")
+}
+
+/// OGS-413: đã nhắc trước cuộc họp cho ai — khoá (cuộc họp, người): lần quét nào ghi được dòng mới tạo Chuông (không gửi trùng).
+/// Đổi giờ / đổi mốc nhắc → xoá dòng của cuộc họp để nhắc lại theo giờ mới. Không FK tới người dùng (người bị xoá → dòng thừa vô hại).
+model MeetingReminder {
+  meetingId String    @map("meeting_id") @db.VarChar(30)
+  meeting   TimeBlock @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  userId    String    @map("user_id") @db.VarChar(30)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@id([meetingId, userId])
+  @@map("meeting_reminder")
 }
 
 /// Đường tiến độ theo ngày (Calendar → Tuần làm việc, docs/calendar/WORK-WEEK.md): 1 dòng / việc / ngày giờ VN.
@@ -2390,6 +2472,8 @@ model User {
   timeBlocks          TimeBlock[]         @relation("TimeBlockUser")
   createdTimeBlocks   TimeBlock[]         @relation("TimeBlockCreatedBy")
   attendingTimeBlocks TimeBlockAttendee[] @relation("TimeBlockAttendee")
+  /// OGS-413: việc cần làm của biên bản cuộc họp giao cho người này.
+  meetingActionItems  MeetingActionItem[] @relation("MeetingActionItemAssignee")
   timeBlockComments   TimeBlockComment[]  @relation("TimeBlockCommentAuthor")
   /// Check-in ca live (OGS-64).
   liveShiftCheckIns   LiveShiftCheckIn[]  @relation("LiveShiftCheckInUser")

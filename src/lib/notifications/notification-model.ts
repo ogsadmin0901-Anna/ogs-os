@@ -59,12 +59,15 @@ export const WAITING_FOLLOW_UP_TYPE = "waiting_follow_up";
 /** OGS-377: nhắc Check in (từ 09:00 VN) / Check out (từ 18:00 VN) ngày làm việc — nhóm "due"; loại mới, không có dòng cũ. */
 export const ATTENDANCE_CHECK_IN_REMINDER_TYPE = "attendance_check_in_reminder";
 export const ATTENDANCE_CHECK_OUT_REMINDER_TYPE = "attendance_check_out_reminder";
+/** OGS-413: nhắc trước cuộc họp (5 / 15 / 30 / 60 phút) — nhóm "due"; loại mới, không có dòng cũ. */
+export const MEETING_REMINDER_TYPE = "meeting_reminder";
 /** Mọi loại thuộc nhóm "due" (gồm loại thêm sau OGS-180). */
 export const ALL_DUE_TYPES: readonly string[] = [
   ...DUE_TYPES,
   WAITING_FOLLOW_UP_TYPE,
   ATTENDANCE_CHECK_IN_REMINDER_TYPE,
   ATTENDANCE_CHECK_OUT_REMINDER_TYPE,
+  MEETING_REMINDER_TYPE,
 ];
 
 /** Nhóm của 1 loại chi tiết. Loại lạ → system. */
