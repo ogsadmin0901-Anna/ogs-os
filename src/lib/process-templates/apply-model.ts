@@ -2,7 +2,7 @@
 // (src/components/projects/apply-template-dialog.tsx): hạn theo ngày lịch giờ VN, PIC theo vai trò, bước chưa có, chữ trên nút / dòng báo trùng.
 
 import { addDays, isYmd, type Ymd } from "@/lib/calendar-time";
-import { escapeHtml } from "@/lib/plain-html";
+import { escapeHtml, linesToParagraphs } from "@/lib/plain-html";
 import { customerHref } from "@/lib/search/global-search-model";
 
 /** Vai trò PIC duy nhất hiện có: "Phụ trách" — mặc định người phụ trách khách (OGS-131), sửa được từng việc. */
@@ -195,11 +195,13 @@ export function canSubmitApply(input: {
   );
 }
 
-/** Mô tả việc tạo ra (HTML của trình soạn thảo): mô tả bước + dòng "Tạo từ mẫu <tên> v<phiên bản>". */
+/**
+ * Mô tả việc tạo ra (HTML của trình soạn thảo): mô tả bước + dòng "Tạo từ mẫu <tên> v<phiên bản>". OGS-427: mô tả nhiều dòng → mỗi dòng 1
+ * đoạn (không gói thành 1 đoạn).
+ */
 export function stepDescriptionHtml(stepDescription: string | null | undefined, templateName: string, version: number): string {
   const origin = `<p>${escapeHtml(`Tạo từ mẫu ${templateName} v${version}`)}</p>`;
-  const body = stepDescription?.trim();
-  return body ? `<p>${escapeHtml(body)}</p>${origin}` : origin;
+  return `${linesToParagraphs(stepDescription)}${origin}`;
 }
 
 /** Lọc mẫu theo Service Category: "Tất cả" → mọi mẫu; giá trị cụ thể → chỉ mẫu gắn đúng giá trị (mẫu chưa gắn không hiện). */
