@@ -85,7 +85,8 @@ export const V63_HREF = {
   moduleMap: "/module-map",
   /** Tab "Quyền theo vai trò" của trang Hệ thống (OGS-183). */
   roleMatrix: "/data-hub?tab=roles",
-  people: "/hr/employees",
+  /** OGS-416: khung People 8 tab — /hr tự chuyển về tab mặc định (Tổng quan / Nhân viên). */
+  people: "/hr",
   clients: "/crm",
   notifications: "/notifications",
   commerce: "/commerce",

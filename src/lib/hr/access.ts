@@ -12,6 +12,7 @@ import { requireAuth, type AuthSession } from "@/lib/require-auth";
 import { HR_MSG, type HrViewer } from "@/lib/hr/hr-model";
 import { seedHr } from "@/lib/hr/seed";
 import { canSeeWorkingFiles } from "@/lib/working-files/working-file-server";
+import { canOpenPeopleHome } from "@/lib/hr/people-home-model";
 
 // Kiểm quyền Nhân sự (OGS-13 mục 8). Server-only, KHÔNG "use server". Mọi action / trang /hr gọi 1 hàm ở đây trước khi đọc / ghi.
 //  - Ai đăng nhập cũng xem được S1 (NV Thử việc / Đang làm), tab Tổng quan / Công việc / Phân công.
@@ -40,7 +41,7 @@ export async function canViewHrDirectory(userId: string): Promise<boolean> {
   return canEnterPeopleArea(await getUserGrants(userId));
 }
 
-/** Cờ dựng thanh 5 tab People (OGS-204). Trang con vẫn tự kiểm lại quyền của mình. */
+/** Cờ dựng thanh 8 tab People (OGS-204, OGS-416). Trang con vẫn tự kiểm lại quyền của mình. */
 export async function loadHrNavAccess(session: AuthSession, viewer: HrViewer): Promise<HrNavAccess> {
   const [grants, canSalary, canFiles] = await Promise.all([
     getUserGrants(session.user.id),
@@ -54,6 +55,7 @@ export async function loadHrNavAccess(session: AuthSession, viewer: HrViewer): P
     canReassign: hasPermission(grants, "users.reassign"),
     canSalary,
     canFiles,
+    canOverview: canOpenPeopleHome(grants),
   };
 }
 

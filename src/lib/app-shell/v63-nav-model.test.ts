@@ -120,6 +120,23 @@ test("OGS-294 AC1 / AC2: không vai nào còn Lịch ở menu trái / thanh dư�
   );
 });
 
+test("OGS-416 AC1: mục People (menu trái + thanh dưới) mở khung People /hr; mọi tab sáng mục People; Trang chủ People giữ nguyên", () => {
+  const links = { projects: "/projects", clients: "/crm" };
+  for (const role of ["ceo", "ppl", "finppl"] as const) {
+    assert.equal(v63Menu(role, hasOf(role)).find((i) => i.key === "people")?.href, "/hr", role);
+  }
+  assert.equal(v63BottomTabs("ppl", () => true, links).find((t) => t.key === "people")?.href, "/hr");
+  // Mục khác không đổi: Trang chủ People vẫn ở /overview/people.
+  assert.equal(v63Menu("ppl", hasOf("ppl"))[0].href, "/overview/people");
+  for (const path of ["/hr", "/hr/overview", "/hr/work", "/hr/employees", "/hr/org", "/hr/accounts", "/hr/salary", "/hr/attendance", "/hr/files"]) {
+    assert.equal(activeV63NavKey(path, "", []), "people", path);
+  }
+  assert.equal(activeV63NavKey("/overview/people", "", []), "people-home");
+  // Trang mới dưới /hr cũng qua luật đường dẫn people.view (vai V6.3).
+  assert.deepEqual(v63RouteGate("/hr/overview"), { kind: "perm", anyOf: ["people.view"], scope: "v63" });
+  assert.deepEqual(v63RouteGate("/hr/work"), { kind: "perm", anyOf: ["people.view"], scope: "v63" });
+});
+
 test("menu: mục thiếu quyền (vd quyền bị thu) bị bỏ; Clients dùng link space CRM layout truyền vào", () => {
   const menu = v63Menu("staff", (p) => p !== "clients.view", { clients: "/spaces/x/customers" });
   assert.ok(!menu.some((i) => i.key === "clients"));

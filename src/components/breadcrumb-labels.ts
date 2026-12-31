@@ -125,6 +125,8 @@ export const ROUTE_LABEL_KEYS: Readonly<Record<string, string>> = {
   "module-map": "banDoModule",
   // OGS-214: Team của tôi (Commercial Manager — menu Account).
   team: "teamCuaToi",
+  // OGS-416: tab Công việc của khung People (/hr/work).
+  work: "congViecNhanSu",
   // OGS-216: trang Nhãn hàng dưới hồ sơ khách (/spaces/…/customers/<khách>/brands/<nhãn>).
   brands: "nhanHang",
   // OGS-247: màn Áp mẫu việc (/spaces/…/customers/apply-template) — mở từ tab Vận hành thương mại.

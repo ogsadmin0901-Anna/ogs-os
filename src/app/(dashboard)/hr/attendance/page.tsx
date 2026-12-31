@@ -1,53 +1,72 @@
-import Link from "next/link";
+import { forbidden } from "next/navigation";
 import { Clock } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { HrNav } from "@/components/hr/hr-ui";
+import { OsTabs } from "@/components/os/os-ui";
+import { OtApprovePanel } from "@/components/attendance/ot-approve-panel";
+import { OtReportPanel } from "@/components/attendance/ot-report-panel";
+import { AttendanceSettingsPanel } from "@/components/attendance/attendance-settings-panel";
 import { loadHrNavAccess, requireHrDirectoryPage } from "@/lib/hr/access";
+import { hrAttendanceHref, hrAttendanceTabs, parseHrAttendanceTab, type HrAttendanceTab } from "@/lib/hr/people-nav-model";
 import { v63RolesOf } from "@/lib/rbac/forbidden";
 import { attendanceTabAllowed } from "@/lib/app-shell/v63-frame-model";
-import { V63_HREF } from "@/lib/app-shell/v63-nav-model";
+import { currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
+import { canLockOtPeriod } from "@/lib/attendance/ot-model";
+import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 
-// Tab "Chấm công & OT" của People (OGS-204). OGS-195: báo cáo nằm ở tab Báo cáo của trang Chấm công & OT (/attendance?tab=report) — People
-// và CEO thấy nút mở; vai khác (không mở được tab Báo cáo) vẫn thấy "Sắp có". OGS-246: cạnh nút Mở Báo cáo có nút "Cài đặt chấm công"
-// (tab ?tab=settings — Quy tắc tính công, Ngày nghỉ lễ).
-export default async function HrAttendancePage() {
-  const t = await getTranslations("app.dashboard.hr.attendance.page");
-  const { session, viewer } = await requireHrDirectoryPage();
-  const [nav, role] = await Promise.all([loadHrNavAccess(session, viewer), v63RolesOf(session.user.id)]);
-  const canReport = attendanceTabAllowed("report", role);
-  const canSettings = attendanceTabAllowed("settings", role);
+// Tab 7 "Chấm công & OT" của People (OGS-204 → OGS-416 thành tab thật): màn quản lý Báo cáo · Duyệt OT · Cài đặt chấm công, dùng lại
+// đúng các khối của trang /attendance (OGS-195, OGS-246). Ai thấy mục nào theo attendanceTabAllowed — cùng luật /attendance; API
+// /api/v1/attendance/* tự kiểm vai lại (403). Mở ?tab= ngoài quyền → màn Không có quyền như /attendance.
+// AC4: "Chấm công của tôi" / "OT của tôi" KHÔNG có ở đây — chỉ ở mục Chấm công & OT của menu trái (/attendance).
+export const dynamic = "force-dynamic";
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function HrAttendancePage({ searchParams }: { searchParams: SearchParams }) {
+  const [{ session, viewer }, params] = await Promise.all([requireHrDirectoryPage(), searchParams]);
+  const [nav, role, t, ta] = await Promise.all([
+    loadHrNavAccess(session, viewer),
+    v63RolesOf(session.user.id),
+    getTranslations("app.dashboard.hr.attendance.page"),
+    getTranslations("components.attendance"),
+  ]);
+  const visible = hrAttendanceTabs((tab) => attendanceTabAllowed(tab, role));
+  const tab = parseHrAttendanceTab(params.tab, visible);
+  if (tab === "forbidden") forbidden();
+  const label: Record<HrAttendanceTab, string> = {
+    report: ta("tabReport"),
+    "ot-approve": ta("tabOtApprove"),
+    settings: ta("tabSettings"),
+  };
+  const now = new Date();
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5" data-hr-attendance-tab={tab ?? "none"}>
       <HrNav access={nav} />
-      <section
-        data-screen-state={canReport ? "link" : "coming-soon"}
-        className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-white px-6 py-14 text-center"
-      >
-        <Clock className="size-8 text-slate-300" aria-hidden />
-        <p className="text-[14px] font-semibold text-slate-700">{canReport ? t("baoCaoTitle") : t("sapCo")}</p>
-        <p className="max-w-md text-[13px] text-slate-500">{canReport ? t("baoCaoMoTa") : t("moTa")}</p>
-        {(canReport || canSettings) && (
-          <div className="mt-2 flex flex-wrap justify-center gap-2">
-            {canReport && (
-              <Link
-                href={`${V63_HREF.attendance}?tab=report`}
-                className="inline-flex h-9 items-center rounded-lg bg-os-primary px-3 text-[13px] font-semibold text-white hover:bg-os-primary-hover"
-              >
-                {t("moBaoCao")}
-              </Link>
-            )}
-            {canSettings && (
-              <Link
-                href={`${V63_HREF.attendance}?tab=settings`}
-                data-hr-attendance-settings
-                className="inline-flex h-9 items-center rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-semibold text-os-ink hover:bg-os-soft"
-              >
-                {t("caiDat")}
-              </Link>
-            )}
-          </div>
-        )}
-      </section>
+      {tab === null ? (
+        <section
+          data-screen-state="empty"
+          className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-white px-6 py-14 text-center"
+        >
+          <Clock className="size-8 text-slate-300" aria-hidden />
+          <p className="text-[14px] font-semibold text-slate-700">{t("khongCoMuc")}</p>
+          <p className="max-w-md text-[13px] text-slate-500">{t("khongCoMucMoTa")}</p>
+        </section>
+      ) : (
+        <div className="min-w-0">
+          <OsTabs ariaLabel={t("mucCon")} active={tab} tabs={visible.map((key) => ({ key, label: label[key], href: hrAttendanceHref(key) }))} />
+          {tab === "ot-approve" ? (
+            <OtApprovePanel />
+          ) : tab === "settings" ? (
+            <AttendanceSettingsPanel currentYear={currentVnMonth(now).year} />
+          ) : (
+            <OtReportPanel
+              currentPeriod={monthKey(currentVnMonth(now))}
+              departments={await loadOtDepartmentOptions()}
+              canLock={canLockOtPeriod(await otActorOf(session.user.id))}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

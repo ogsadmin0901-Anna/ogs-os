@@ -265,7 +265,8 @@ test("màn: tab Cài đặt chấm công cạnh Báo cáo, bỏ dòng 'Các cộ
   assert.match(report, /view\?\.holiday_unconfirmed/);
   const page = read("src/app/(dashboard)/attendance/page.tsx");
   assert.match(page, /tab === "settings" \? \(\n\s+<AttendanceSettingsPanel/);
-  assert.match(read("src/app/(dashboard)/hr/attendance/page.tsx"), /\?tab=settings/);
+  // OGS-416: tab 7 của People vẽ thẳng khối Cài đặt chấm công (/hr/attendance?tab=settings) thay cho nút trỏ sang /attendance.
+  assert.match(read("src/app/(dashboard)/hr/attendance/page.tsx"), /tab === "settings" \? \(\n\s+<AttendanceSettingsPanel/);
 });
 
 test("file SQL OGS-246: chạy lại an toàn, không BEGIN / COMMIT, không lệnh psql; UPDATE khớp mục xem trước", async () => {
