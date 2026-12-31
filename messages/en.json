@@ -15442,7 +15442,7 @@
           "pitching": "Pitching",
           "negotiating": "Negotiating contract",
           "active": "Active",
-          "paused": "On hold",
+          "paused": "Pending / Cancel",
           "ended": "Ended"
         },
         "taiChinh": "Client finance",
