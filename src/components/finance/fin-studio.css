@@ -113,18 +113,13 @@
   white-space: nowrap;
 }
 
-.finfiles .urlcell {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 650;
-  color: var(--g);
-  text-decoration: none;
+.finfiles .brandcell {
+  display: inline-block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.finfiles .urlcell:hover {
-  text-decoration: underline;
+  vertical-align: middle;
 }
 
 .finfiles .chip.type-planning {

@@ -50,19 +50,21 @@ function row(p: Partial<WorkingLinkStudioRow> & { status?: string | null; types?
 
 const q = (p: Partial<WorkingLinkStudioQuery> = {}): WorkingLinkStudioQuery => ({ ...DEFAULT_STUDIO_QUERY, ...p });
 
-test("AC2: lọc Status mặc định là Active; bảng mặc định đúng 6 cột (Tên · Type · Source · Trạng thái + Khách / Thao tác do giao diện chèn)", () => {
+test("OGS-431 AC1: lọc Status mặc định là Active; bảng mặc định 8 cột (Tên · [Khách] · URL · Type · Source · Trạng thái · Created date · [Thao tác])", () => {
   assert.deepEqual(DEFAULT_STUDIO_QUERY, { q: "", type: "all", source: "all", status: "active" });
   assert.deepEqual(parseStudioQuery(undefined), DEFAULT_STUDIO_QUERY);
   assert.equal(isStudioFiltered(DEFAULT_STUDIO_QUERY), false);
-  // URL và Created time mặc định ẩn (bật lại qua Sửa cột) → cột dữ liệu đang hiện: Name, Type, Source, Status.
+  // OGS-431: URL và Created date hiện sẵn (Khách / Thao tác do giao diện chèn sau Tên / cuối bảng — ở cả chế độ 1 khách và Tất cả khách).
   assert.deepEqual(
     studioVisibleColumns(COLS).map((c) => c.key),
-    ["name", "type", "source", "status"],
+    ["name", "url", "type", "source", "status", "created_time"],
   );
-  const shown = COLS.map((c) => (c.key === "url" ? { ...c, hidden: false } : c));
+  assert.equal(COLS.find((c) => c.key === "created_time")?.name, "Created date");
+  // CEO / Quản lý vẫn tắt được qua Sửa cột (ô không khoá).
+  const hiddenUrl = COLS.map((c) => (c.key === "url" ? { ...c, hidden: true } : c));
   assert.deepEqual(
-    studioVisibleColumns(shown).map((c) => c.key),
-    ["name", "url", "type", "source", "status"],
+    studioVisibleColumns(hiddenUrl).map((c) => c.key),
+    ["name", "type", "source", "status", "created_time"],
   );
 });
 

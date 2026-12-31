@@ -132,6 +132,8 @@ export async function deleteWorkingFileColumn(area: WorkingFileArea, columnId: s
   if (isLockedColumn(column)) throw new ActionError(WORKING_LINK_COLUMN_MSG.columnLocked);
   // OGS-396: Type là trường bắt buộc của Working File Tài chính — không xoá được (đổi tên / sửa lựa chọn vẫn được).
   if (a === "finance" && column.key === "type") throw new ActionError(WORKING_FILE_MSG.typeLocked);
+  // OGS-431: cột Brand (kiểu BRAND) của Tài chính cũng không xoá được (đổi tên được).
+  if (column.type === "BRAND") throw new ActionError(WORKING_FILE_MSG.brandLocked);
   const dbArea = WORKING_FILE_AREA_DB[a];
   await db.$transaction([
     db.officeWorkingFileColumn.delete({ where: { id: column.id } }),

@@ -15,6 +15,7 @@ import type { Prisma } from "@prisma/client";
 import {
   columnByKey,
   hasOptions,
+  isConfigId,
   isValidDate,
   optionByKey,
   type WorkingLinkColumn,
@@ -191,6 +192,9 @@ export function readCell(column: Pick<WorkingLinkColumn, "type" | "options">, ra
       const ids = strings(raw);
       return ids.length > 0 ? [...new Set(ids)] : null;
     }
+    // OGS-431: id Brand (customer_brand) — giữ cả Brand đã ẩn / không còn (giao diện hiện "—" nếu không có tên).
+    case "BRAND":
+      return isConfigId(raw) ? raw : null;
     default:
       return null;
   }
@@ -313,6 +317,10 @@ export function workingLinkErrors(columns: readonly WorkingLinkColumn[], raw: un
       case "MULTI_SELECT":
         if (required && !strings(v).some((id) => c.options.some((o) => o.id === id))) errors[c.id] = "multi";
         break;
+      case "BRAND":
+        // Không bắt buộc; máy chủ kiểm thêm Brand có thật + chưa ẩn (src/actions/working-files.ts).
+        if (text && !isConfigId(text)) errors[c.id] = "select";
+        break;
       default:
         break;
     }
@@ -396,6 +404,9 @@ export function parseWorkingLinkInput(
         if (ids.length > 0) values[c.id] = ids;
         break;
       }
+      case "BRAND":
+        if (text) values[c.id] = text;
+        break;
       default:
         break;
     }

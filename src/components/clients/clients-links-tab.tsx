@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { useClientsMainAction } from "@/components/clients/clients-nav";
 import { LinkDetailDialog, LinkFormDialog, type WorkingLinkBoardCopy, type WorkingLinkRowApi } from "@/components/working-links/working-link-board";
-import { CellView } from "@/components/working-links/working-link-cells";
+import { CellView, StudioUrlCell } from "@/components/working-links/working-link-cells";
 import { ColumnEditorDialog, ColumnsManagerDialog, type WorkingLinkColumnApi } from "@/components/working-links/working-link-columns";
 import {
   createCustomerWorkingLink,
@@ -51,8 +51,10 @@ import { cn } from "@/lib/utils";
 //    (+ Sửa cột cho CEO / Quản lý — cột dùng chung mọi khách, giữ như OGS-271).
 //  - Ô tìm không dấu (tên link, Type, tên khách) + lọc Type / Source / Status (mặc định Active) — chạy Ở MÁY CHỦ (listCustomerWorkingLinks),
 //    nạp theo trang bằng "Tải thêm" (không âm thầm cắt dòng).
-//  - Bảng mặc định 6 cột: Tên Working link · Khách · Type · Source · Trạng thái · Thao tác (nút Chi tiết). URL / Created time / cột tự thêm
-//    bật lại được qua Sửa cột (cột đang hiện chèn theo thứ tự cột). Điện thoại (≤ 600px): thẻ .mobilecard, tên file đầy đủ.
+//  - OGS-431 (Anna 31/12): bảng mặc định 8 cột: Tên Working link · Khách · URL · Type · Source · Trạng thái · Created date · Thao tác (nút
+//    Chi tiết). URL hiện icon + nhãn Drive / Sheet / Doc / Slides / Link như FIN (StudioUrlCell), bấm mở tab mới; Created date chỉ hiện ngày
+//    (giờ VN) + người thêm. Ẩn / hiện cột vẫn qua Sửa cột (cấu hình chung, cột đang hiện chèn theo thứ tự cột). Điện thoại (≤ 600px): thẻ
+//    .mobilecard, tên file đầy đủ.
 //  - Chi tiết: tấm xem (có URL đầy đủ) + Sửa / Đóng – Mở lại / Xoá theo quyền máy chủ gửi. Thêm link ở Tất cả khách: ô Khách hàng bắt buộc.
 // Bảng Working File của Tài chính / Nhân sự (OGS-302) KHÔNG dùng component này — vẫn là WorkingLinkBoard, giữ nguyên.
 
@@ -284,6 +286,7 @@ function LinksStudio({ spaceId, initial }: { spaceId: string; initial: WorkingLi
         </div>
       );
     }
+    if (c.key === "url") return <StudioUrlCell url={r.url} rowName={r.name} />;
     if (c.key === "type" && hasOptions(c.type)) return <div className="chips">{typeChips(r) ?? dash}</div>;
     if (c.key === "source" && c.type === "SELECT") return sourceName(r) ?? dash;
     if (c.key === "status" && c.type === "SELECT") return statusChip(r) ?? dash;

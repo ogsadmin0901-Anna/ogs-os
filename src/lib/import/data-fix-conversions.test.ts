@@ -487,3 +487,49 @@ test("OGS-429: mục xem trước mã bản code dùng ĐÚNG bảng mã + đi�
     assert.doesNotMatch(c.proposalSqlBeforePush!, /code_key"|"source"/);
   }
 });
+
+test("OGS-431: file SQL chỉ có đúng 4 câu ghi (2 cấu hình cột Client, thêm cột Brand FIN, thêm Brand vào lựa chọn cột) — mục xem trước khớp, chỉ đọc", async () => {
+  const m = await import("./data-fix-ogs431");
+  const { finBrandColumn, FIN_DEFAULT_COLUMN_IDS } = await import("../working-files/fin-working-file-model");
+  const code = readFileSync(path.join(process.cwd(), m.OGS431_SQL_FILE), "utf8").replace(/^--.*$/gm, "");
+  const norm = (s: string) => s.replace(/\s+/g, " ").trim();
+  // Không tự mở / đóng transaction, không xoá / đổi cấu trúc, không đụng link (office_working_file / customer_working_link) hay khu HR.
+  assert.doesNotMatch(code, /\b(ALTER|DROP|DELETE|TRUNCATE|BEGIN|COMMIT|ROLLBACK)\b/i);
+  assert.doesNotMatch(code, /"office_working_file"|"customer_working_link"\s/);
+  assert.doesNotMatch(code, /'HR'/);
+  assert.doesNotMatch(code, /^\s*\\/m);
+  assert.equal(norm(code), norm([m.OGS431_URL_UPDATE, m.OGS431_CREATED_UPDATE, m.OGS431_BRAND_INSERT, m.OGS431_PREF_UPDATE].join("\n")));
+  // Cột Brand tạo ra trùng code (finBrandColumn) và đứng thứ 2 trong 7 cột mặc định.
+  const col = finBrandColumn();
+  assert.ok(m.OGS431_BRAND_INSERT.includes(`('${col.id}', 'FINANCE', '${col.key}', '${col.name}', '${col.type}', ${col.position}, false, '[]'::jsonb,`));
+  assert.equal(FIN_DEFAULT_COLUMN_IDS[1], col.id);
+  // File 1 thêm giá trị enum (transaction riêng, chạy trước theo tên file).
+  const enumFile = "prisma/sql/2026-12-31-ogs431-1-enum-brand.sql";
+  assert.ok(enumFile < m.OGS431_SQL_FILE);
+  const enumCode = readFileSync(path.join(process.cwd(), enumFile), "utf8").replace(/^--.*$/gm, "");
+  assert.equal(norm(enumCode), `ALTER TYPE "CustomerWorkingLinkColumnType" ADD VALUE IF NOT EXISTS 'BRAND';`);
+
+  assert.deepEqual(
+    m.OGS431_CONVERSIONS.map((c) => `${c.field.table}.${c.field.column}`),
+    ["customer_working_link_column.hidden", "customer_working_link_column.name", "office_working_file_column.name", "office_working_file_column_pref.visible"],
+  );
+  for (const c of m.OGS431_CONVERSIONS) {
+    assert.ok(c.previewOnly && c.sqlFile === m.OGS431_SQL_FILE && c.ticket === "OGS-431");
+    assert.ok(DATA_FIX_CONVERSIONS.includes(c));
+    assert.equal(fieldOf(c.field.table, c.field.column), undefined);
+    assert.doesNotMatch(c.proposalSql, /\b(UPDATE|INSERT|DELETE|ALTER|DROP)\b/i);
+    assert.match(c.proposalSql, /WHERE /);
+  }
+  const [show, rename, brandCol, pref] = m.OGS431_CONVERSIONS;
+  // Cùng điều kiện với từng câu UPDATE (file đã chạy → 0 dòng).
+  assert.match(m.OGS431_URL_UPDATE, /WHERE "key" = 'url' AND "hidden" = true;$/);
+  assert.match(m.OGS431_CREATED_UPDATE, /WHERE "key" = 'created_time' AND \("hidden" = true OR "name" = 'Created time'\);$/);
+  assert.match(show.proposalSql, /WHERE c\."key" IN \('url', 'created_time'\) AND c\."hidden" = true/);
+  assert.match(rename.proposalSql, /WHERE c\."key" = 'created_time' AND c\."name" = 'Created time'/);
+  assert.match(m.OGS431_CREATED_UPDATE, /CASE WHEN "name" = 'Created time' THEN 'Created date' ELSE "name" END/);
+  assert.match(brandCol.proposalSql, /NOT EXISTS/);
+  assert.ok(norm(pref.proposalSql).includes(norm(`WHERE ${m.OGS431_PREF_WHERE}`)));
+  assert.ok(norm(m.OGS431_PREF_UPDATE).includes(norm(m.OGS431_PREF_WHERE.replace(/p\./g, ""))));
+  assert.ok(pref.proposalSql.includes(`(p."visible" || '["wfc_fin_brand"]'::jsonb)::text AS "new"`));
+  assert.ok(m.OGS431_PREF_UPDATE.includes(`SET "visible" = "visible" || '["wfc_fin_brand"]'::jsonb`));
+});

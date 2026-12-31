@@ -14,7 +14,7 @@ import { MOBILE_FILTER, MobileFilterCell } from "@/components/os/mobile-filter-g
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { ClientsCard, ClientsTable, type ClientsColumn } from "@/components/clients/clients-ui";
 import { Field } from "@/components/clients/clients-form-ui";
-import { CellInput, CellView, LinkKindIcon, OptionChip, StatusDot } from "@/components/working-links/working-link-cells";
+import { CellInput, CellView, LinkKindIcon, OptionChip, StatusDot, type BrandChoice } from "@/components/working-links/working-link-cells";
 import {
   ColumnEditorDialog,
   ColumnsManagerDialog,
@@ -444,6 +444,7 @@ function LinkMenu({
 /**
  * Tấm "Xem chi tiết" chỉ đọc (OGS-285): các cột đang hiện theo tuỳ chỉnh cột (tên cột mới nhất), URL hiện đủ chuỗi. OGS-359 (Client Studio,
  * tuỳ chọn — Working File không truyền): `extra` = dòng thêm đầu tấm (Khách), `actions` = nút Sửa / Đóng / Xoá ở chân tấm.
+ * OGS-431 (FIN, tuỳ chọn): `brands` = id Brand → nhãn cho ô Brand; `label` = tên cột hiện (vd "Created date" thay tên lưu DB).
  */
 export function LinkDetailDialog({
   row,
@@ -453,6 +454,8 @@ export function LinkDetailDialog({
   onClose,
   extra,
   actions,
+  brands,
+  label,
 }: {
   row: WorkingLinkRow;
   /** Cột đang hiện, đúng thứ tự. */
@@ -462,6 +465,8 @@ export function LinkDetailDialog({
   onClose: () => void;
   extra?: readonly { key: string; label: string; value: ReactNode }[];
   actions?: ReactNode;
+  brands?: ReadonlyMap<string, string>;
+  label?: (column: WorkingLinkColumn) => string;
 }) {
   const t = useTranslations("components.workingLinks");
   const fields = columns.filter((c) => c.key !== "name");
@@ -487,9 +492,9 @@ export function LinkDetailDialog({
             ))}
             {fields.map((c) => (
               <div key={c.id} className="grid grid-cols-[minmax(88px,32%)_1fr] items-start gap-3">
-                <dt className="break-words text-os-muted">{c.name}</dt>
+                <dt className="break-words text-os-muted">{label ? label(c) : c.name}</dt>
                 <dd className="min-w-0 break-words text-os-ink">
-                  <CellView column={c} value={rowCell(c, row)} rowName={row.name} people={people} createdByName={row.createdByName} full />
+                  <CellView column={c} value={rowCell(c, row)} rowName={row.name} people={people} createdByName={row.createdByName} brands={brands} full />
                 </dd>
               </div>
             ))}
@@ -527,6 +532,7 @@ function escapeFromSelectMenu(event: Event): boolean {
  * chế độ Tất cả khách (chỉ khách được thêm link); `onSaved` = nạp lại bảng thay cho router.refresh.
  * OGS-396 (Working File Tài chính, tuỳ chọn — bảng khác không truyền): `newDefaults` = ô chọn sẵn của hộp Thêm (Type = Other);
  * `duplicateWarning` = câu cảnh báo URL trùng (không chặn lưu) theo URL đang nhập, null = không trùng.
+ * OGS-431 (FIN, tuỳ chọn): `brands` = danh sách chọn của ô Brand.
  */
 export function LinkFormDialog({
   api,
@@ -539,6 +545,7 @@ export function LinkFormDialog({
   onSaved,
   newDefaults,
   duplicateWarning,
+  brands,
 }: {
   api: WorkingLinkRowApi;
   copy: WorkingLinkBoardCopy;
@@ -550,6 +557,7 @@ export function LinkFormDialog({
   onSaved?: () => void;
   newDefaults?: WorkingLinkDraft;
   duplicateWarning?: (url: string) => string | null;
+  brands?: readonly BrandChoice[];
 }) {
   const t = useTranslations("components.workingLinks");
   const router = useRouter();
@@ -646,6 +654,7 @@ export function LinkFormDialog({
                 required={isRequiredWorkingLinkColumn(c)}
                 error={errors[c.id]}
                 people={people}
+                brands={brands}
                 autoFocus={c.key === "name"}
                 onChange={(v) => {
                   setDraft((d) => ({ ...d, [c.id]: v }));

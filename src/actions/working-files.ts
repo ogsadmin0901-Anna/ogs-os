@@ -59,6 +59,20 @@ async function keepRealPeople(columns: readonly WorkingLinkColumn[], values: Wor
   return out;
 }
 
+/**
+ * OGS-431 — ô Brand (cột kiểu BRAND, chỉ khu Tài chính): chỉ nhận Brand có thật, chưa ẩn. Ngoại lệ: Brand link ĐANG gắn (`before`) đã ẩn sau
+ * đó → giữ được khi sửa các ô khác (không tự xoá, không báo lỗi).
+ */
+async function assertBrands(columns: readonly WorkingLinkColumn[], values: WorkingLinkInput["values"], before: Record<string, unknown> = {}): Promise<void> {
+  const check = columns
+    .filter((c) => c.type === "BRAND" && typeof values[c.id] === "string" && values[c.id] !== before[c.id])
+    .map((c) => values[c.id] as string);
+  if (check.length === 0) return;
+  const ids = [...new Set(check)];
+  const found = await db.customerBrand.count({ where: { id: { in: ids }, archivedAt: null } });
+  if (found !== ids.length) throw new ActionError(WORKING_FILE_MSG.brandInvalid);
+}
+
 const revalidate = (area: WorkingFileArea) => revalidatePath(WORKING_FILE_PATH[area]);
 
 /** Thêm 1 link: Status Active (nếu form không chọn), ghi người thêm = người gọi, ngày thêm = lúc lưu. */
@@ -67,6 +81,7 @@ export async function createWorkingFile(area: WorkingFileArea, draft: WorkingLin
   const columns = await loadWorkingFileColumns(a);
   const parsed = parseWorkingLinkInput(columns, draft);
   if ("error" in parsed) throw new ActionError(parsed.error);
+  await assertBrands(columns, parsed.value.values);
   const values = await keepRealPeople(columns, parsed.value.values);
   const created = await db.officeWorkingFile.create({
     data: {
@@ -87,8 +102,10 @@ export async function updateWorkingFile(area: WorkingFileArea, fileId: string, d
   const { area: a } = await guard(area);
   const file = await findFile(a, fileId);
   const columns = await loadWorkingFileColumns(a);
-  const parsed = parseWorkingLinkInput(columns, draft, { name: file.name, url: file.url, values: readValues(file.values) });
+  const before = readValues(file.values);
+  const parsed = parseWorkingLinkInput(columns, draft, { name: file.name, url: file.url, values: before });
   if ("error" in parsed) throw new ActionError(parsed.error);
+  await assertBrands(columns, parsed.value.values, before);
   const values = await keepRealPeople(columns, parsed.value.values);
   await db.officeWorkingFile.update({
     where: { id: file.id },

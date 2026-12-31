@@ -30,6 +30,7 @@ import { OGS409_CONVERSIONS } from "@/lib/import/data-fix-ogs409";
 import { OGS410_CONVERSIONS } from "@/lib/import/data-fix-ogs410";
 import { OGS411_CONVERSIONS } from "@/lib/import/data-fix-ogs411";
 import { OGS429_CONVERSIONS } from "@/lib/import/data-fix-ogs429";
+import { OGS431_CONVERSIONS } from "@/lib/import/data-fix-ogs431";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -138,6 +139,9 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   ...OGS411_CONVERSIONS,
   // OGS-429: chỉ xem trước — file SQL tự chạy khi phát hành ghi nguồn = code + mã bản code cho phiên bản mẫu đã nạp (seed nhận bản code theo mã).
   ...OGS429_CONVERSIONS,
+  // OGS-431: chỉ xem trước — file SQL tự chạy khi phát hành bật cột URL / Created (đổi tên Created date) của Working link khách, thêm cột
+  // Brand cho Working File Tài chính và thêm Brand vào lựa chọn cột đã lưu của từng người.
+  ...OGS431_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

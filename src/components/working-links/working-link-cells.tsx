@@ -27,11 +27,14 @@ import {
   type WorkingLinkCellError,
 } from "@/lib/crm/customer-working-link-model";
 import { workingLinkKind, type WorkingLinkKind } from "@/lib/crm/customer-working-link-kind-model";
+import { finCanOpen, finLinkLabel } from "@/lib/working-files/fin-working-file-model";
 import { cn } from "@/lib/utils";
 
 // DÙNG CHUNG (OGS-302): Working link của Khách hàng + Working File của Tài chính / Nhân sự. Chữ: messages components.workingLinks.
 // Ô của bảng Working link (OGS-271) theo kiểu cột như Notion: hiển thị (CellView) + ô nhập trong form Thêm / Sửa (CellInput). Chip lựa chọn
 // có màu như Notion (OptionChip). OGS-285: ô URL hiện icon + nhãn ngắn suy từ URL (UrlLabel), chấm Status cho dòng gọn (StatusDot).
+// OGS-431: ô URL kiểu FIN (StudioUrlCell — Drive / Sheet / Doc / Slides / Link) dùng chung Client Studio + FIN; ô Brand (kiểu BRAND, chỉ FIN
+// truyền `brands`).
 
 /** Màu chip lựa chọn (bảng màu nhạt như Notion). */
 export const OPTION_COLOR_CLASS: Readonly<Record<WorkingLinkOptionColor, string>> = {
@@ -129,6 +132,38 @@ function UrlLabel({ url, rowName }: { url: string; rowName: string }) {
   );
 }
 
+/**
+ * OGS-431 — ô URL của bảng Client Studio (tab Working link) và FIN (tab Working File): icon + nhãn Drive / Sheet / Doc / Slides / Link
+ * (finLinkLabel), bấm mở tab mới. Link không mở được: chỉ hiện nhãn. Lớp `.urlcell` trong clients-links.css (khung `.cslinks`).
+ */
+export function StudioUrlCell({ url, rowName }: { url: string; rowName: string }) {
+  const t = useTranslations("components.workingLinks");
+  const { kind, label } = finLinkLabel(url);
+  if (!finCanOpen(url)) return <span className="meta">{label}</span>;
+  return (
+    <a
+      className="urlcell"
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={url}
+      aria-label={t("moFileLoai", { name: rowName, kind: label })}
+      onClick={(e) => e.stopPropagation()}
+      data-studio-url
+    >
+      <LinkKindIcon kind={kind} />
+      {label}
+    </a>
+  );
+}
+
+/** OGS-431 — 1 Brand chọn được ở ô Brand (đã có nhãn "Brand · Tên khách"); `archived` = Brand đã ẩn (chỉ còn vì link đang gắn). */
+export interface BrandChoice {
+  id: string;
+  label: string;
+  archived: boolean;
+}
+
 const DATE_FMT = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
 const NUMBER_FMT = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 6 });
 
@@ -140,7 +175,7 @@ const dayText = (s: string) => {
 
 const Empty = () => <span className="text-os-muted">—</span>;
 
-/** Ô hiển thị trên bảng / tấm chi tiết. `createdByName` chỉ dùng cho cột Created time. */
+/** Ô hiển thị trên bảng / tấm chi tiết. `createdByName` chỉ dùng cho cột Created time; `brands` (id → nhãn) chỉ cho cột Brand (FIN). */
 export function CellView({
   column,
   value,
@@ -148,6 +183,7 @@ export function CellView({
   people,
   createdByName,
   full = false,
+  brands,
 }: {
   column: WorkingLinkColumn;
   value: WorkingLinkCell;
@@ -156,6 +192,7 @@ export function CellView({
   createdByName?: string | null;
   /** Tấm "Xem chi tiết": ô URL hiện đủ chuỗi (bảng thì hiện nhãn ngắn — OGS-285). */
   full?: boolean;
+  brands?: ReadonlyMap<string, string>;
 }): ReactNode {
   const t = useTranslations("components.workingLinks");
   if (column.type === "CREATED_TIME") {
@@ -220,6 +257,10 @@ export function CellView({
       const ids = Array.isArray(value) ? value : [];
       return <span className="break-words">{ids.map((id) => people.get(id) ?? "—").join(", ")}</span>;
     }
+    case "BRAND": {
+      const label = typeof value === "string" ? brands?.get(value) : undefined;
+      return label ? <span className="break-words">{label}</span> : <Empty />;
+    }
     default:
       return <Empty />;
   }
@@ -234,6 +275,7 @@ export function CellInput({
   error,
   people,
   autoFocus,
+  brands,
 }: {
   column: WorkingLinkColumn;
   value: unknown;
@@ -242,6 +284,8 @@ export function CellInput({
   error: WorkingLinkCellError | undefined;
   people: readonly { id: string; name: string }[];
   autoFocus?: boolean;
+  /** OGS-431: danh sách chọn của ô Brand (chỉ FIN truyền). */
+  brands?: readonly BrandChoice[];
 }): ReactNode {
   const t = useTranslations("components.workingLinks");
   const errorText = error ? t(`loi.${error}`) : null;
@@ -308,6 +352,14 @@ export function CellInput({
               ...column.options.map((o) => ({ value: o.id, label: o.name, leading: <span aria-hidden className={cn("inline-block size-2.5 rounded-sm", OPTION_COLOR_CLASS[o.color])} /> })),
             ].filter((o) => !(required && o.value === "" && text !== ""));
             return <CustomSelect id={id} value={column.options.some((o) => o.id === text) ? text : ""} onChange={onChange} options={options} />;
+          }
+          case "BRAND": {
+            const list = brands ?? [];
+            const options = [
+              { value: "", label: t("khongGanBrand") },
+              ...list.map((b) => ({ value: b.id, label: b.archived ? t("brandDaAn", { name: b.label }) : b.label })),
+            ];
+            return <CustomSelect id={id} value={list.some((b) => b.id === text) ? text : ""} onChange={onChange} options={options} alwaysSearchable />;
           }
           case "PERSON": {
             const names = new Map(people.map((p) => [p.id, p.name]));

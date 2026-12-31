@@ -8,9 +8,17 @@
 //    chúng). Đổi tên được; ẩn được (trừ Name). Lựa chọn có key (Internal, Active, Closed) không xoá được (đổi tên / màu được).
 //  - Type và Created time là cột mặc định thường: sửa / ẩn / xoá được. Cột Type (key "type") còn là Select / Multi-select thì bắt buộc ≥ 1 lựa chọn.
 
+/** Kiểu cột người dùng CHỌN được ở hộp Thêm / Sửa cột (mọi bảng). */
 export const WORKING_LINK_COLUMN_TYPES = ["TEXT", "NUMBER", "SELECT", "MULTI_SELECT", "DATE", "URL", "CHECKBOX", "PERSON", "CREATED_TIME"] as const;
-export type WorkingLinkColumnType = (typeof WORKING_LINK_COLUMN_TYPES)[number];
-export const isWorkingLinkColumnType = (v: unknown): v is WorkingLinkColumnType =>
+/**
+ * OGS-431 — kiểu "BRAND" (chọn 1 Brand có sẵn của OS — bảng customer_brand): CHỈ cột Brand hệ thống của Working File Tài chính (id cố định
+ * wfc_fin_brand, tạo bằng file SQL / máy chủ). KHÔNG nằm trong WORKING_LINK_COLUMN_TYPES → không hiện trong hộp Thêm / Sửa cột của Client /
+ * HR / FIN, máy chủ không nhận khi thêm cột hay đổi kiểu cột khác sang BRAND (parseColumnDraft); cột BRAND cũng không đổi sang kiểu khác.
+ */
+export const BRAND_COLUMN_TYPE = "BRAND" as const;
+export type WorkingLinkColumnType = (typeof WORKING_LINK_COLUMN_TYPES)[number] | typeof BRAND_COLUMN_TYPE;
+/** Kiểu cột chọn được (không gồm BRAND). */
+export const isWorkingLinkColumnType = (v: unknown): v is (typeof WORKING_LINK_COLUMN_TYPES)[number] =>
   typeof v === "string" && (WORKING_LINK_COLUMN_TYPES as readonly string[]).includes(v);
 
 /** Kiểu có danh sách lựa chọn. */
@@ -22,8 +30,11 @@ export type WorkingLinkOptionColor = (typeof WORKING_LINK_OPTION_COLORS)[number]
 export const isWorkingLinkOptionColor = (v: unknown): v is WorkingLinkOptionColor =>
   typeof v === "string" && (WORKING_LINK_OPTION_COLORS as readonly string[]).includes(v);
 
-/** Key cột hệ thống. "group" = cột Nhóm của Working File Tài chính / Nhân sự (OGS-302 — cột mặc định thường, sửa / xoá được). */
-export type WorkingLinkColumnKey = "name" | "url" | "type" | "source" | "status" | "created_time" | "group";
+/**
+ * Key cột hệ thống. "group" = cột Nhóm của Working File Tài chính / Nhân sự (OGS-302 — cột mặc định thường, sửa / xoá được). "brand" = cột
+ * Brand của Working File Tài chính (OGS-431 — kiểu BRAND, không xoá / đổi kiểu).
+ */
+export type WorkingLinkColumnKey = "name" | "url" | "type" | "source" | "status" | "created_time" | "group" | "brand";
 /** Cột khoá: không xoá, không đổi kiểu. */
 export const LOCKED_COLUMN_KEYS: readonly string[] = ["name", "url", "source", "status"];
 /** Key lựa chọn được bảo vệ (không xoá được). */
@@ -60,9 +71,9 @@ export const OPTION_MAX = 100;
 // i18n-ignore — tên cột / lựa chọn giữ đúng như Notion (dữ liệu lưu DB, người dùng đổi được).
 export const DEFAULT_WORKING_LINK_COLUMNS: readonly WorkingLinkColumn[] = [
   { id: "wlc_name", key: "name", name: "Name", type: "TEXT", position: 0, hidden: false, options: [] },
-  // OGS-359 (mockup Client Studio Tab 3): URL và Created time mặc định ẩn — bật lại qua Sửa cột. DB đang có:
-  // prisma/sql/2026-12-29-ogs359-working-link-hide-url-created.sql.
-  { id: "wlc_url", key: "url", name: "URL", type: "URL", position: 1, hidden: true, options: [] },
+  // OGS-359 ẩn URL + Created time; OGS-431 (Anna 31/12) hiện lại cả hai, đổi tên "Created time" → "Created date" (ô chỉ hiện ngày). DB đang
+  // có: prisma/sql/2026-12-31-ogs431-2-working-link-brand-date.sql.
+  { id: "wlc_url", key: "url", name: "URL", type: "URL", position: 1, hidden: false, options: [] },
   {
     id: "wlc_type",
     key: "type",
@@ -104,7 +115,7 @@ export const DEFAULT_WORKING_LINK_COLUMNS: readonly WorkingLinkColumn[] = [
       { id: "wlo_st_closed", name: "Closed", color: "gray", key: "closed" },
     ],
   },
-  { id: "wlc_created", key: "created_time", name: "Created time", type: "CREATED_TIME", position: 5, hidden: true, options: [] },
+  { id: "wlc_created", key: "created_time", name: "Created date", type: "CREATED_TIME", position: 5, hidden: false, options: [] },
 ];
 
 // ---------- Đọc dữ liệu cột từ DB ----------
@@ -185,8 +196,13 @@ export function parseColumnDraft(
   const name = typeof d.name === "string" ? d.name.trim().slice(0, COLUMN_NAME_MAX) : "";
   if (!name) return { error: WORKING_LINK_COLUMN_MSG.columnNameRequired };
   if (others.some((c) => c.id !== current?.id && norm(c.name) === norm(name))) return { error: WORKING_LINK_COLUMN_MSG.columnNameTaken };
+  // OGS-431: cột BRAND chỉ giữ đúng kiểu BRAND (đổi tên được); cột khác / cột mới không chọn được BRAND.
+  if (current?.type === BRAND_COLUMN_TYPE) {
+    if (d.type !== BRAND_COLUMN_TYPE) return { error: WORKING_LINK_COLUMN_MSG.columnLocked };
+    return { value: { name, type: BRAND_COLUMN_TYPE, options: [] } };
+  }
   if (!isWorkingLinkColumnType(d.type)) return { error: WORKING_LINK_COLUMN_MSG.columnTypeInvalid };
-  const type = d.type;
+  const type: WorkingLinkColumnType = d.type;
   if (current && isLockedColumn(current) && type !== current.type) return { error: WORKING_LINK_COLUMN_MSG.columnLocked };
   if (!hasOptions(type)) {
     return { value: { name, type, options: [] } };

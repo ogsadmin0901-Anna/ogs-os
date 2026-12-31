@@ -162,7 +162,7 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     prefix: "components.workingLinks.",
     words: [
       "working", "name", "type", "source", "status", "created", "time", "active", "closed", "internal", "drive", "sheet", "slides",
-      "text", "number", "select", "multi", "date", "url", "checkbox", "person",
+      "text", "number", "select", "multi", "date", "url", "checkbox", "person", "brand",
     ],
   },
   { prefix: "components.workingFiles.", words: ["working", "active", "closed", "drive", "sheet", "slides"] },
@@ -170,9 +170,12 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
   // URL, Type, Source, Status, Created time, "Mọi type / source / status", Internal / External, Drive / Sheet / Doc / Slides).
   {
     prefix: "components.workingFiles.fin.",
-    words: ["working", "type", "source", "status", "internal", "external", "active", "closed", "created", "time", "drive", "sheet", "doc", "slides"],
+    // OGS-431: + cột / ô lọc "Brand", "Created date".
+    words: ["working", "type", "source", "status", "internal", "external", "active", "closed", "created", "time", "date", "drive", "sheet", "doc", "slides", "brand"],
   },
   { prefix: "serverErrors.workingFileKhongXoaType", words: ["type"] },
+  { prefix: "serverErrors.workingFileKhongXoaBrand", words: ["brand"] },
+  { prefix: "serverErrors.workingFileBrandKhongDung", words: ["brand"] },
   // OGS-396: tab Công việc của Tài chính — 6 cột đúng nguyên văn spec (Task | Brand | Status | Priority | Deadline | Task code), thanh
   // "Weekly progress", ô lọc Brand, "Kanban".
   {

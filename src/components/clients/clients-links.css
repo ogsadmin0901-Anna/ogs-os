@@ -190,6 +190,21 @@
   border-bottom: 0;
 }
 
+/* OGS-431: ô URL (icon + Drive / Sheet / Doc / Slides / Link) dùng chung Client Studio + FIN (chuyển từ fin-studio.css). */
+.cslinks .urlcell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  color: var(--g);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cslinks .urlcell:hover {
+  text-decoration: underline;
+}
+
 .cslinks td.act {
   width: 1%;
   text-align: right;

@@ -180,6 +180,9 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   workingFileChiCeoSuaCot: "Chỉ CEO thêm, đổi tên hay xoá cột của Working File Tài chính",
   workingFileKhongXoaType: "Cột Type của Working File Tài chính không xoá được",
   workingFileCotKhongHopLe: "Danh sách cột không hợp lệ — tải lại trang",
+  // OGS-431 — cột Brand của Working File Tài chính (actions/working-file-columns.ts + working-files.ts).
+  workingFileKhongXoaBrand: "Cột Brand của Working File Tài chính không xoá được",
+  workingFileBrandKhongDung: "Brand này không còn dùng — chọn Brand khác hoặc để trống",
   // OGS-266 — thông báo đẩy Web Push (actions/web-push.ts, lib/push/web-push-model.ts).
   taiKhoanAgentKhongNhanThongBaoDay: "Tài khoản Agent không nhận thông báo đẩy",
   mayChuChuaBatThongBaoDay: "Máy chủ chưa bật thông báo đẩy — nhờ quản trị đặt khoá VAPID",

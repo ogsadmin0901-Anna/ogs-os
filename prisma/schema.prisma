@@ -5514,6 +5514,8 @@ enum CustomerWorkingLinkColumnType {
   CHECKBOX
   PERSON
   CREATED_TIME
+  /// OGS-431: chọn 1 Brand có sẵn (customer_brand) — CHỈ cột Brand của Working File Tài chính (wfc_fin_brand); không chọn được ở hộp Thêm cột.
+  BRAND
 }
 
 /// Cột của bảng Working link (OGS-271) — cấu hình DÙNG CHUNG cho mọi khách (sửa 1 lần áp tất cả khách). Luật:
