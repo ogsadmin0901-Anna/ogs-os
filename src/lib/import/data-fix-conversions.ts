@@ -26,6 +26,7 @@ import { OGS359_CONVERSIONS } from "@/lib/import/data-fix-ogs359";
 import { OGS355_CONVERSIONS } from "@/lib/import/data-fix-ogs355";
 import { OGS329_CONVERSIONS } from "@/lib/import/data-fix-ogs329";
 import { OGS396_CONVERSIONS } from "@/lib/import/data-fix-ogs396";
+import { OGS409_CONVERSIONS } from "@/lib/import/data-fix-ogs409";
 
 /** Cột được phép sửa qua lệnh chuyển dữ liệu. */
 export interface FieldSpec {
@@ -126,6 +127,8 @@ export const DATA_FIX_CONVERSIONS: readonly DataFixConversion[] = [
   ...OGS329_CONVERSIONS,
   // OGS-396: chỉ xem trước — file SQL tự chạy khi phát hành thêm cột Type của Working File Tài chính, gán Type cho link cũ theo Nhóm.
   ...OGS396_CONVERSIONS,
+  // OGS-409: chỉ xem trước — file SQL tự chạy khi phát hành xoá khách nhập thử «Abc» (CUS001) nếu không gắn dữ liệu thật; liệt kê mọi dữ liệu gắn kèm.
+  ...OGS409_CONVERSIONS,
 ];
 
 export function conversionByKey(key: string): DataFixConversion | undefined {

@@ -209,6 +209,11 @@ Danh sách lần chuyển: `data-fix-conversions.ts` (`DATA_FIX_CONVERSIONS`). H
 - `ogs396-fin-working-file-type` (OGS-396, **chỉ xem trước**, `data-fix-ogs396.ts`): liệt kê đúng các link Working File Tài chính cũ mà
   `prisma/sql/2026-12-30-ogs396-fin-working-file-type.sql` sẽ gán Type theo Nhóm (Thuế → Tax, Hợp đồng → Contract, Hóa đơn → Invoice,
   Ngân hàng → Bank, trống / khác → Other); Mã = tên link. Nhóm, ID, URL, ngày tạo giữ nguyên. Chọn bằng `--only OGS-396`.
+- `ogs409-xoa-khach-thu-abc` (OGS-409, **chỉ xem trước**, `data-fix-ogs409.ts`): khách nhập thử «Abc» (id s105k7giumnohmn3c8530wf4,
+  CUS001, space FIN cũ) mà `prisma/sql/2026-12-31-ogs409-xoa-khach-thu-abc.sql` sẽ xoá. Dòng đầu = khách + kết luận (Xoá / Giữ nguyên vì có
+  dữ liệu thật); mỗi dòng sau = 1 bảng đang trỏ tới khách (dò mọi khoá ngoại tới `crm_customer`): số dòng, "Xoá cùng (tự sinh)" (lịch sử
+  đổi thông tin, brief trống) hay "CHẶN", Ghi chú = tối đa 5 dòng mẫu. Có dòng CHẶN → file SQL không xoá gì, phát hành vẫn chạy. Khách đã
+  xoá → 0 dòng. Chọn bằng `--only OGS-409`.
 
 **Mục chỉ xem trước** (`previewOnly`): file SQL của US tự chạy khi phát hành (không sửa file). Dòng ra sheet riêng **"Chỉ xem trước"**
 (lệnh `apply` chỉ đọc sheet "Đối chiếu" và từ chối dòng của mục này). Chỉ lấy dòng câu UPDATE sẽ đổi → file đã chạy rồi thì 0 dòng. DB
@@ -237,6 +242,7 @@ Thêm lần chuyển mới:
 | `data-fix-ogs355.ts` | Mục chỉ xem trước của OGS-355 — space General sang mẫu Đơn giản, việc sang Không gian General (thuần) |
 | `data-fix-ogs329.ts` | Mục chỉ xem trước của OGS-329 — điền danh sách vai V6.3 cho tài khoản đang có vai (thuần) |
 | `data-fix-ogs396.ts` | Mục chỉ xem trước của OGS-396 — gán Type cho Working File Tài chính cũ theo Nhóm (thuần) |
+| `data-fix-ogs409.ts` | Mục chỉ xem trước của OGS-409 — xoá khách nhập thử «Abc» (CUS001), liệt kê mọi dữ liệu gắn kèm (thuần) |
 | `data-fix-model.ts` | Bảng đối chiếu (dựng / đọc lại), kiểm dòng, so giá trị cũ, chặn chạy, giờ duyệt, nội dung audit (thuần) |
 | `data-fix.ts` | Khung xem trước / áp / hoàn tác qua `DataFixStore` |
 | `data-fix-db.ts`, `data-fix-memory.ts` | Bản Prisma (DB thật) / bản bộ nhớ (test) |
