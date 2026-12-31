@@ -232,7 +232,7 @@ export const STATUS_RULE_MSG = {
   needQuoteSent: "Khách mới tự chuyển trạng thái theo quy trình — bước cần làm: Gửi báo giá đã được CEO duyệt cho khách (chỉ CEO chọn tay được ô này)",
   needApprovalEmail:
     "Khách mới tự chuyển trạng thái theo quy trình — bước cần làm: Nộp link email khách đồng ý báo giá ở bước Duyệt của dự án (Tạo dự án) (chỉ CEO chọn tay được ô này)",
-  stripCellInvalid: "Trạng thái khách không hợp lệ — dải trạng thái chỉ nhận Đang chào hàng, Đang đàm phán HĐ, Đang hoạt động, Tạm hoãn, Đã kết thúc",
+  stripCellInvalid: "Trạng thái khách không hợp lệ — dải trạng thái chỉ nhận Đang chào dịch vụ, Đang đàm phán HĐ, Đang hoạt động, Tạm hoãn, Đã kết thúc",
 } as const;
 
 /** CEO theo luật đổi trạng thái: phạm vi xem "all" (vai CEO V6.3 / Admin hệ thống), không phải bot. Manager coi như người thường. */

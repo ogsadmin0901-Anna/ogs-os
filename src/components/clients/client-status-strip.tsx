@@ -18,7 +18,7 @@ import {
 } from "@/lib/crm/client-status-model";
 import { cn } from "@/lib/utils";
 
-// OGS-394 — dải 5 ô trạng thái khách ở Client 360 (Đang chào hàng · Đang đàm phán HĐ · Đang hoạt động · Tạm hoãn · Đã kết thúc). Ô sáng = trạng
+// OGS-394 — dải 5 ô trạng thái khách ở Client 360 (Đang chào dịch vụ · Đang đàm phán HĐ · Đang hoạt động · Tạm hoãn · Đã kết thúc). Ô sáng = trạng
 // thái hiện tại (Ngưng hoạt động / Đã hủy → Đã kết thúc). Bấm ô khác:
 //  - được phép (manualStatusProblem — cùng hàm máy chủ kiểm ở setCustomerStatus) → hộp xác nhận "Đổi trạng thái khách sang X?" → lưu (khoá dải
 //    khi đang lưu) → dải + huy hiệu đổi ngay, tải lại vẫn giữ; lỗi → báo lỗi, giữ trạng thái cũ;

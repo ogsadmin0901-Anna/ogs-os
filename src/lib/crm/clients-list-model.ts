@@ -2,7 +2,7 @@
 // Trạng thái + PIC, bảng List 6 cột, khối "Tổng quan danh mục" chỉ CEO / Tài chính). THUẦN (server + client + test) — test:
 // clients-list-model.test.ts. Kanban: clients-status-board-model.ts. Giao diện: components/clients/clients-list-tab.tsx.
 //  - Thẻ số đếm MỌI khách người xem thấy trong Phạm vi đang chọn (kể cả Ngưng hoạt động / Đã hủy ở thẻ Tổng) — ô Tìm / ô lọc không làm đổi số.
-//  - Chữ trạng thái trong tab này theo mockup (messages components.clients.list.status.<mã>: Đang chào hàng, Đã kết thúc…); màn khác giữ chữ
+//  - Chữ trạng thái trong tab này theo mockup (messages components.clients.list.status.<mã>: Đang chào dịch vụ, Đã kết thúc…); màn khác giữ chữ
 //    hệ thống (common.clientStatus).
 
 import { CLIENT_STATUSES, isClientStatus, type ClientStatusValue } from "@/lib/crm/client-status-model";
@@ -13,7 +13,7 @@ export const CLIENT_LIST_MSG = {
   statusDenied: "Chỉ CEO và Quản lý kinh doanh đổi được trạng thái khách",
 } as const;
 
-/** 4 thẻ số theo thứ tự mockup: Tổng (bỏ lọc trạng thái) · Đang hoạt động · Đang chào hàng · Đàm phán hợp đồng. */
+/** 4 thẻ số theo thứ tự mockup: Tổng (bỏ lọc trạng thái) · Đang hoạt động · Đang chào dịch vụ · Đàm phán hợp đồng. */
 export const CLIENT_STAT_CARDS = [
   { key: "all", status: null },
   { key: "active", status: "ACTIVE" },
@@ -50,7 +50,7 @@ export const EMPTY_CLIENT_LIST_FILTER: ClientListV3Filter = { query: "", status:
 /** Giá trị ô Trạng thái (chuỗi lạ → Mọi tình trạng). */
 export const parseListStatus = (v: string): ClientStatusValue | "" => (isClientStatus(v) ? v : "");
 
-/** Thứ tự các trạng thái trong ô lọc = thứ tự hệ thống (Đang chào hàng → … → Đã hủy). */
+/** Thứ tự các trạng thái trong ô lọc = thứ tự hệ thống (Đang chào dịch vụ → … → Đã hủy). */
 export const LIST_STATUS_OPTIONS: readonly ClientStatusValue[] = CLIENT_STATUSES;
 
 type FilterableRow = Pick<ClientListRow, "name" | "code" | "status" | "pic" | "brandNames">;
