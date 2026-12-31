@@ -4,7 +4,7 @@
 //    (liên hệ, trường tuỳ chỉnh, Ngày tạo, Số deal mở, tiền theo quyền). File xuất theo đúng thứ tự danh mục, chỉ các cột được tick.
 //  - Mặc định tick: các cột bảng đang hiện ở bề rộng màn hiện tại (điện thoại 3 cột; từ 768px thêm Số nhãn / Dự án đang chạy; từ 1280px
 //    thêm Ngành). Cột "Khách" của bảng hiện cả tên lẫn mã CUS → tick cả Mã KH và Tên khách hàng.
-//  - Trạng thái mặc định: khách còn theo dõi (Đang chào dịch vụ, Đang hoạt động, Tạm hoãn); bỏ tick Ngưng hoạt động / Đã hủy — người dùng
+//  - Trạng thái mặc định: khách còn theo dõi (Đang chào, Đang hoạt động, Tạm hoãn); bỏ tick Ngưng hoạt động / Đã hủy — người dùng
 //    tick lại được.
 //  - Gọi xuất không kèm danh sách cột (trang khách hàng cũ) → bố cục file cũ, không đổi.
 

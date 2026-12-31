@@ -357,7 +357,7 @@ export async function createCustomer(data: {
     const dup = await findCustomerNameConflict(tx, spaceId, d.name);
     if (dup) throw new ActionError(duplicateNameMessage(dup));
     // OGS-169: trạng thái + Trạng thái hồ sơ cũ + lý do hủy qua hàm chung; chọn Đã hủy → phải có lý do. OGS-394: khách mới — chọn ngay
-    // Đang đàm phán HĐ / Đang hoạt động chỉ CEO (người khác nhận gợi ý bước cần làm); mặc định Đang chào dịch vụ, Tạm hoãn, Ngưng hoạt động ai
+    // Đang đàm phán HĐ / Đang hoạt động chỉ CEO (người khác nhận gợi ý bước cần làm); mặc định Đang chào, Tạm hoãn, Ngưng hoạt động ai
     // tạo được khách cũng chọn được.
     const statusPlan = await planCustomerStatus(tx, {
       customerId: null,

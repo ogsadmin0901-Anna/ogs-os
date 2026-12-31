@@ -49,7 +49,7 @@ export type ClientStudioInput = ClientStudioDraft & { idempotencyKey: string; co
 // OGS-247 — thao tác ghi của màn Khách hàng V6.3. Mọi luật kiểm Ở MÁY CHỦ (giao diện chỉ ẩn nút):
 //  - Tạo khách (W24), tạo Nhãn hàng (W19): chỉ CEO và Commercial Manager (canCreateClient — Finance, Staff, People, bot bị chặn), khách / nhãn
 //    tạo trong space Clients người gọi là thành viên. Lõi dùng chung với API /api/v1/clients (createCustomer: mã CUS cấp trong transaction,
-//    trạng thái Đang chào dịch vụ, chặn trùng tên; createClientBrand: chặn trùng tên nhãn, Ngành / PIC phải thuộc space khách).
+//    trạng thái Đang chào, chặn trùng tên; createClientBrand: chặn trùng tên nhãn, Ngành / PIC phải thuộc space khách).
 
 const str = (v: unknown, max = 2000): string => (typeof v === "string" ? v.trim().slice(0, max) : "");
 

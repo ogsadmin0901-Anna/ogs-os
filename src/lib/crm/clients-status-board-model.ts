@@ -18,7 +18,7 @@ export interface KanbanLaneConfig {
 
 const single = (status: ClientStatusValue): KanbanLaneConfig => ({ key: status, statuses: [status], dropStatus: status });
 
-/** Cột Kanban theo thứ tự: Đang chào hàng · Đang đàm phán HĐ · Đang hoạt động · Tạm hoãn / Đã hủy · Đã kết thúc (OGS-378). */
+/** Cột Kanban theo thứ tự: Đang chào · Đang đàm phán HĐ · Đang hoạt động · Tạm hoãn / Đã hủy · Đã kết thúc (OGS-378). */
 export const KANBAN_LANES: readonly KanbanLaneConfig[] = [
   single("PITCHING"),
   single("NEGOTIATING"),

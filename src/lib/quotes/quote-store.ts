@@ -172,7 +172,7 @@ export async function updateQuoteFile(db: QuoteDb, input: { quoteId: string; fil
 
 /**
  * Nộp / duyệt để trình / duyệt cuối / gửi khách: UPDATE … WHERE status = trạng thái cũ; sai trạng thái → 409. OGS-394: gửi khách (CEO đã duyệt
- * → Đã gửi khách) → khách Đang chào dịch vụ tự sang Đang đàm phán HĐ (cùng giao dịch; không tự lùi, khách Tạm hoãn / Ngưng / Hủy giữ nguyên).
+ * → Đã gửi khách) → khách Đang chào tự sang Đang đàm phán HĐ (cùng giao dịch; không tự lùi, khách Tạm hoãn / Ngưng / Hủy giữ nguyên).
  */
 export async function stepQuote(db: QuoteDb, input: { quoteId: string; action: QuoteStepAction; userId: string; now?: Date }): Promise<QuoteRowSource> {
   const step = QUOTE_STEPS[input.action];

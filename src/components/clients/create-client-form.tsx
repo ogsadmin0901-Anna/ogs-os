@@ -25,7 +25,7 @@ import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { cn } from "@/lib/utils";
 
 // Form Tạo khách hàng (W24 — OGS-247, Mockup Phần 1): 3 thẻ (Khách hàng & Nhãn hàng · Thông tin pháp lý & thanh toán · Đầu mối liên hệ). Chỉ bắt
-// buộc Tên khách; thiếu → "Cần nhập Tên khách.", không lưu. Lưu được → "OS đã cấp CUS006 ở trạng thái Đang chào dịch vụ." rồi về tab Danh sách.
+// buộc Tên khách; thiếu → "Cần nhập Tên khách.", không lưu. Lưu được → "OS đã cấp CUS006 ở trạng thái Đang chào." rồi về tab Danh sách.
 // Máy chủ kiểm lại mọi luật (createClientFromScreen).
 
 export function CreateClientForm({

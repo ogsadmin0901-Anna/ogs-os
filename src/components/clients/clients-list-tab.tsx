@@ -45,7 +45,7 @@ import { cn } from "@/lib/utils";
 import { ProjectCreateStudio } from "@/components/create-studio/project-create-studio";
 
 // OGS-357 — tab Danh sách của Client Studio V3 (US1), dựng đúng mockup Tab 1 (CSS: clients-list.css, khoá trong `.cslist`):
-//  - 4 thẻ số Tổng / Đang hoạt động / Đang chào hàng / Đàm phán hợp đồng — đếm mọi khách người xem thấy trong Phạm vi đang chọn, không đổi
+//  - 4 thẻ số Tổng / Đang hoạt động / Đang chào / Đàm phán hợp đồng — đếm mọi khách người xem thấy trong Phạm vi đang chọn, không đổi
 //    theo ô Tìm / ô lọc. Bấm thẻ → đổi ô lọc Trạng thái theo (Tổng = Mọi tình trạng); thẻ đang chọn có class active.
 //  - Panel "Danh mục khách hàng": dòng phụ "X / Y khách" (X = đang hiện sau lọc, Y = tổng), nút gạt List / Kanban gắn &view=kanban (đổi tại
 //    chỗ, giữ bộ lọc, sửa URL bằng history.replaceState). Hàng lọc: ô Tìm (tên, mã CUS, PIC, Nhãn — không dấu), Mọi tình trạng, Mọi PIC,

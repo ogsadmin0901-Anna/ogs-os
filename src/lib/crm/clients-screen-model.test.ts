@@ -330,7 +330,7 @@ test("tag: Tạm hoãn chấm cam, Đã hủy chấm đỏ, Đang đàm phán H�
   assert.equal(contractStatusTone(null), "plain");
 });
 
-test("AC9: Đang đàm phán HĐ tính vào Đang theo dõi; cột Trạng thái xếp giữa Đang chào dịch vụ và Đang hoạt động", () => {
+test("AC9: Đang đàm phán HĐ tính vào Đang theo dõi; cột Trạng thái xếp giữa Đang chào và Đang hoạt động", () => {
   const rows = [
     { name: "A", code: "CUS001", status: "ACTIVE" as const, pic: null },
     { name: "B", code: "CUS002", status: "NEGOTIATING" as const, pic: null },
