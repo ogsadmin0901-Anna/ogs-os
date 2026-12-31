@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { ScreenEmpty, ScreenNoResults } from "@/components/screen-state";
 import { LinkDetailDialog, LinkFormDialog, type WorkingLinkBoardCopy, type WorkingLinkRowApi } from "@/components/working-links/working-link-board";
-import { CellView, LinkKindIcon } from "@/components/working-links/working-link-cells";
+import { CellView, StudioUrlCell, type BrandChoice } from "@/components/working-links/working-link-cells";
 import { ColumnEditorDialog, type WorkingLinkColumnApi } from "@/components/working-links/working-link-columns";
 import { createWorkingFile, deleteWorkingFile, setWorkingFileStatus, updateWorkingFile } from "@/actions/working-files";
 import {
@@ -29,15 +29,19 @@ import { isClosedRow, nextWorkingLinkStatus, rowCell, type WorkingLinkRow } from
 import type { FinWorkingFilesData } from "@/lib/working-files/working-file-server";
 import {
   DEFAULT_FIN_FILE_QUERY,
+  FIN_BRAND_NONE,
   FIN_DEFAULT_COLUMN_IDS,
   FIN_FILE_ALL,
   FIN_TYPE_OTHER_ID,
   filterFinFiles,
-  finCanOpen,
+  finBrandColumnOf,
+  finBrandLabel,
+  finBrandLabels,
+  finBrandSelectOptions,
   finCreatedDay,
   finDuplicateNames,
-  finLinkLabel,
   finOrderedColumns,
+  finRowBrandId,
   finRowSource,
   finRowStatus,
   finRowTypes,
@@ -55,13 +59,14 @@ import { cn } from "@/lib/utils";
 // Studio V3 (OGS-359, mockup 2/4 + CSS 3/4, 4/4 — dùng chung clients-links.css trong khung `.cslinks`; phần riêng: fin-studio.css).
 // Trang Nhân sự (/hr/files) giữ bảng chung cũ (WorkingFilesTab) — không dùng file này.
 //  - Đầu panel: "Working File" + mô tả · bên phải: Sửa cột · ＋ Thêm link · Xuất CSV (route máy chủ kiểm quyền + lọc theo bộ lọc đang chọn).
-//  - Thanh lọc: ô tìm, Type, Source, Status (mặc định Active) · bên phải "Đang hiện X/Y link".
-//  - Bảng mặc định 6 cột đúng thứ tự: Name (1 dòng, tooltip) | URL (icon + Drive / Sheet / Doc / Slides / Link, mở tab mới) | Type (badge
-//    màu) | Source (Internal hồng nhạt / External xanh) | Status (Active xanh / Closed xám) | Created time (ngày + người thêm). Không cột
-//    Nhóm (giữ trong DB), không cột Khách / Thao tác. Bấm dòng → tấm chi tiết (Sửa / Đóng – Mở lại / Xoá theo quyền máy chủ gửi).
-//  - Sửa cột: bật / tắt cột lưu THEO NGƯỜI (saveFinWorkingFileColumns), Khôi phục mặc định = 6 cột. CEO thêm / sửa / xoá cột (cả khu); cột tự
-//    thêm mặc định tắt. Form Thêm: Type chọn sẵn Other, cảnh báo URL trùng (không chặn).
-//  - Điện thoại (≤ 600px): thẻ .mobilecard (tên đầy đủ, Type, Source · ngày, Status).
+//  - Thanh lọc: ô tìm, Brand (OGS-431), Type, Source, Status (mặc định Active) · bên phải "Đang hiện X/Y link".
+//  - Bảng mặc định 7 cột đúng thứ tự (OGS-431): Name (1 dòng, tooltip) | Brand ("Brand · Tên khách", trống "—") | URL (icon + Drive / Sheet /
+//    Doc / Slides / Link, mở tab mới) | Type (badge màu) | Source (Internal hồng nhạt / External xanh) | Status (Active xanh / Closed xám) |
+//    Created date (chỉ ngày + người thêm). Không cột Nhóm (giữ trong DB), không cột Khách / Thao tác. Bấm dòng → tấm chi tiết (Sửa / Đóng –
+//    Mở lại / Xoá theo quyền máy chủ gửi).
+//  - Sửa cột: bật / tắt cột lưu THEO NGƯỜI (saveFinWorkingFileColumns), Khôi phục mặc định = 7 cột. CEO thêm / sửa / xoá cột (cả khu); cột tự
+//    thêm mặc định tắt; Type, Brand không xoá được. Form Thêm: Type chọn sẵn Other, Brand không bắt buộc, cảnh báo URL trùng (không chặn).
+//  - Điện thoại (≤ 600px): thẻ .mobilecard (tên đầy đủ, Type, Brand · Source · ngày, Status).
 
 const DIALOG_BUTTON =
   "inline-flex h-9 items-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-3 text-[13px] font-medium text-os-ink hover:bg-os-page disabled:cursor-not-allowed disabled:opacity-60";
@@ -79,6 +84,7 @@ type DialogState =
 function exportHref(q: FinFileQuery): string {
   const p = new URLSearchParams();
   if (q.q.trim()) p.set("q", q.q.trim());
+  if (q.brand !== FIN_FILE_ALL) p.set("brand", q.brand);
   if (q.type !== FIN_FILE_ALL) p.set("type", q.type);
   if (q.source !== FIN_FILE_ALL) p.set("source", q.source);
   p.set("status", q.status);
@@ -103,6 +109,9 @@ export function FinWorkingFilesTab({ data }: { data: FinWorkingFilesData }) {
   const statusCol = columnByKey(columns, "status");
   const typeOptions = finTypeFilterOptions(columns);
   const visibleSet = new Set(shownCols.map((c) => c.id));
+  const brandCol = finBrandColumnOf(columns);
+  const brandLabels = useMemo(() => finBrandLabels(data.brands), [data.brands]);
+  const brandFilterOptions = useMemo(() => finBrandSelectOptions(data.brands, null).concat(data.brands.filter((b) => b.archived)), [data.brands]);
 
   const api = useMemo<WorkingLinkRowApi>(
     () => ({
@@ -139,6 +148,11 @@ export function FinWorkingFilesTab({ data }: { data: FinWorkingFilesData }) {
   };
   const newDefaults = typeCol && typeCol.options.some((o) => o.id === FIN_TYPE_OTHER_ID) ? { [typeCol.id]: FIN_TYPE_OTHER_ID } : undefined;
   const editingId = dialog?.kind === "edit" ? dialog.row.id : null;
+  const brandChoices: BrandChoice[] = finBrandSelectOptions(data.brands, dialog?.kind === "edit" ? finRowBrandId(dialog.row, columns) : null).map((b) => ({
+    id: b.id,
+    label: finBrandLabel(b),
+    archived: b.archived,
+  }));
   const duplicateWarning = (url: string) => {
     const names = finDuplicateNames(url, data.rows, editingId);
     return names.length > 0 ? t("trungUrl", { names: names.slice(0, 2).join(", "), n: names.length }) : null;
@@ -209,23 +223,9 @@ export function FinWorkingFilesTab({ data }: { data: FinWorkingFilesData }) {
     if (!s) return null;
     return <span className={cn("chip", s.kind === "active" ? "activechip" : s.kind === "closed" ? "closedchip" : "")}>{s.name}</span>;
   };
-  const urlCell = (r: WorkingLinkRow): ReactNode => {
-    const { kind, label } = finLinkLabel(r.url);
-    if (!finCanOpen(r.url)) return <span className="meta">{label}</span>;
-    return (
-      <a
-        className="urlcell"
-        href={r.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={r.url}
-        aria-label={tw("moFile", { name: r.name })}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <LinkKindIcon kind={kind} />
-        {label}
-      </a>
-    );
+  const brandName = (r: WorkingLinkRow): string | null => {
+    const id = finRowBrandId(r, columns);
+    return id ? (brandLabels.get(id) ?? null) : null;
   };
   const createdCell = (r: WorkingLinkRow): ReactNode => (
     <div className="created">
@@ -245,12 +245,22 @@ export function FinWorkingFilesTab({ data }: { data: FinWorkingFilesData }) {
         </div>
       );
     }
-    if (c.key === "url") return urlCell(r);
+    if (c.key === "url") return <StudioUrlCell url={r.url} rowName={r.name} />;
+    if (c.id === brandCol?.id) {
+      const name = brandName(r);
+      return name ? (
+        <span className="brandcell" title={name}>
+          {name}
+        </span>
+      ) : (
+        dash
+      );
+    }
     if (c.id === typeCol?.id) return <div className="chips">{typeChips(r) ?? dash}</div>;
     if (c.id === "wfc_fin_source" && c.type === "SELECT") return sourceChip(r) ?? dash;
     if (c.key === "status" && c.type === "SELECT") return statusChip(r) ?? dash;
     if (c.type === "CREATED_TIME") return createdCell(r);
-    return <CellView column={c} value={rowCell(c, r)} rowName={r.name} people={people} createdByName={r.createdByName} />;
+    return <CellView column={c} value={rowCell(c, r)} rowName={r.name} people={people} createdByName={r.createdByName} brands={brandLabels} />;
   };
 
   // ---------- Bố cục ----------
@@ -312,6 +322,7 @@ export function FinWorkingFilesTab({ data }: { data: FinWorkingFilesData }) {
         <div className="mobilecards" role="group" aria-label={tf("bang")} data-fin-files-cards>
           {rows.map((r) => {
             const source = visibleSet.has("wfc_fin_source") ? finRowSource(r, columns)?.name : null;
+            const brand = brandCol && visibleSet.has(brandCol.id) ? brandName(r) : null;
             return (
               <button key={r.id} type="button" className="mobilecard" onClick={() => setDialog({ kind: "detail", row: r })} aria-haspopup="dialog">
                 <span className="initial" aria-hidden>
@@ -321,7 +332,7 @@ export function FinWorkingFilesTab({ data }: { data: FinWorkingFilesData }) {
                   <b>{r.name}</b>
                   <span className="line">
                     {typeCol && visibleSet.has(typeCol.id) && typeChips(r)}
-                    <span className="meta">{source ? `${source} · ${finCreatedDay(r.createdAt)}` : finCreatedDay(r.createdAt)}</span>
+                    <span className="meta">{[brand, source, finCreatedDay(r.createdAt)].filter(Boolean).join(" · ")}</span>
                   </span>
                 </span>
                 {statusCol && visibleSet.has(statusCol.id) && <span className="end">{statusChip(r)}</span>}
@@ -368,6 +379,21 @@ export function FinWorkingFilesTab({ data }: { data: FinWorkingFilesData }) {
             placeholder={t("timGoiY")}
             aria-label={t("tim")}
           />
+          {brandCol && (
+            <div className="fsel" data-fin-files-brand-filter>
+              <CustomSelect
+                value={query.brand === FIN_FILE_ALL || query.brand === FIN_BRAND_NONE || brandLabels.has(query.brand) ? query.brand : FIN_FILE_ALL}
+                onChange={(v) => setQuery((q) => ({ ...q, brand: v || FIN_FILE_ALL }))}
+                options={[
+                  { value: FIN_FILE_ALL, label: t("moiBrand") },
+                  { value: FIN_BRAND_NONE, label: t("chuaGanBrand") },
+                  ...brandFilterOptions.map((b) => ({ value: b.id, label: finBrandLabel(b) })),
+                ]}
+                aria-label={t("locBrand")}
+                alwaysSearchable
+              />
+            </div>
+          )}
           {typeCol && (
             <div className="fsel">
               <CustomSelect
@@ -421,6 +447,7 @@ export function FinWorkingFilesTab({ data }: { data: FinWorkingFilesData }) {
           onClose={() => setDialog(null)}
           newDefaults={newDefaults}
           duplicateWarning={duplicateWarning}
+          brands={brandChoices}
         />
       )}
       {detailRow && (
@@ -428,6 +455,8 @@ export function FinWorkingFilesTab({ data }: { data: FinWorkingFilesData }) {
           row={detailRow}
           columns={columns}
           people={people}
+          brands={brandLabels}
+          label={header}
           onCopy={() => void copyLink(detailRow)}
           onClose={() => setDialog(null)}
           actions={
@@ -480,7 +509,7 @@ export function FinWorkingFilesTab({ data }: { data: FinWorkingFilesData }) {
           column={editingColumn}
           onClose={() => setDialog({ kind: "columns" })}
           sharedHide={false}
-          undeletable={(c) => c.key === "type"}
+          undeletable={(c) => c.key === "type" || c.type === "BRAND"}
         />
       )}
       <ConfirmDialog

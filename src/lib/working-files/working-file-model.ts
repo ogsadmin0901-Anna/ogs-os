@@ -29,6 +29,9 @@ export const WORKING_FILE_MSG = {
   columnsCeoOnly: "Chỉ CEO thêm, đổi tên hay xoá cột của Working File Tài chính",
   typeLocked: "Cột Type của Working File Tài chính không xoá được",
   columnPrefInvalid: "Danh sách cột không hợp lệ — tải lại trang",
+  // OGS-431 — cột Brand của Working File Tài chính.
+  brandLocked: "Cột Brand của Working File Tài chính không xoá được",
+  brandInvalid: "Brand này không còn dùng — chọn Brand khác hoặc để trống",
 } as const;
 
 // ---------- Quyền ----------

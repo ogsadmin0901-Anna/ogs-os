@@ -241,7 +241,7 @@ export function ColumnEditorDialog({
 }) {
   const t = useTranslations("components.workingLinks");
   const router = useRouter();
-  const locked = column ? isLockedColumn(column) || !!undeletable?.(column) : false;
+  const locked = column ? isLockedColumn(column) || column.type === "BRAND" || !!undeletable?.(column) : false;
   const [name, setName] = useState(column?.name ?? "");
   const [type, setType] = useState<WorkingLinkColumnType>(column?.type ?? "TEXT");
   const [options, setOptions] = useState(() => (column?.options ?? []).map((o) => ({ ...o })));
@@ -251,7 +251,9 @@ export function ColumnEditorDialog({
   const [pending, start] = useTransition();
   const typeChanged = !!column && column.type !== type;
 
-  const typeOptions = WORKING_LINK_COLUMN_TYPES.map((v) => ({ value: v, label: t(`kieu.${v}`) }));
+  // OGS-431: kiểu Brand không có trong danh sách chọn (chỉ cột Brand hệ thống của FIN) — sửa cột Brand thì hiện đúng kiểu, ô kiểu bị khoá.
+  const typeOptions: { value: WorkingLinkColumnType; label: string }[] = WORKING_LINK_COLUMN_TYPES.map((v) => ({ value: v, label: t(`kieu.${v}`) }));
+  if (column?.type === "BRAND") typeOptions.push({ value: "BRAND", label: t("kieu.BRAND") });
   const colorOptions = WORKING_LINK_OPTION_COLORS.map((c) => ({
     value: c,
     label: t(`mau.${c}`),

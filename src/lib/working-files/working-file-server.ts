@@ -16,7 +16,7 @@ import {
   type WorkingFileActor,
   type WorkingFileArea,
 } from "@/lib/working-files/working-file-model";
-import { finColumns, finTypeColumn, parseFinColumnPref } from "@/lib/working-files/fin-working-file-model";
+import { finBrandColumn, finColumns, finTypeColumn, parseFinColumnPref, type FinBrandOption } from "@/lib/working-files/fin-working-file-model";
 
 // OGS-302 — lớp DB của tab "Working File" (Tài chính / Nhân sự). Server-only, KHÔNG "use server". Luật: working-file-model.ts.
 //  - Vai người gọi đọc lại từ DB mỗi lượt (đổi vai có hiệu lực ngay). Chỉ CEO (v63_ceo) và vai gộp Tài chính & Nhân sự (v63_finppl).
@@ -68,12 +68,13 @@ export async function loadWorkingFileColumns(area: WorkingFileArea, tx: Tx = db)
     });
     rows = await tx.officeWorkingFileColumn.findMany({ where, select: COLUMN_SELECT });
   }
-  // OGS-396: khu Tài chính cần cột Type (file SQL 2026-12-30-ogs396 tạo khi phát hành; DB chưa chạy file → tạo đúng cột đó, id cố định).
-  if (area === "finance" && !rows.some((r) => r.key === "type")) {
-    const c = finTypeColumn();
-    await tx.officeWorkingFileColumn.createMany({
-      data: [
-        {
+  // OGS-396: khu Tài chính cần cột Type (file SQL 2026-12-30-ogs396 tạo khi phát hành); OGS-431: cột Brand (file SQL 2026-12-31-ogs431-2).
+  // DB chưa chạy file → tạo đúng cột đó, id cố định. Khu Nhân sự không có 2 cột này.
+  if (area === "finance") {
+    const missing = [finTypeColumn(), finBrandColumn()].filter((c) => !rows.some((r) => r.key === c.key));
+    if (missing.length > 0) {
+      await tx.officeWorkingFileColumn.createMany({
+        data: missing.map((c) => ({
           id: c.id,
           area: WORKING_FILE_AREA_DB[area],
           key: c.key,
@@ -82,11 +83,11 @@ export async function loadWorkingFileColumns(area: WorkingFileArea, tx: Tx = db)
           position: c.position,
           hidden: c.hidden,
           options: c.options as unknown as Prisma.InputJsonValue,
-        },
-      ],
-      skipDuplicates: true,
-    });
-    rows = await tx.officeWorkingFileColumn.findMany({ where, select: COLUMN_SELECT });
+        })),
+        skipDuplicates: true,
+      });
+      rows = await tx.officeWorkingFileColumn.findMany({ where, select: COLUMN_SELECT });
+    }
   }
   return rows.map((r) => ({ ...r, options: readOptions(r.options) })).sort(compareColumns);
 }
@@ -150,8 +151,10 @@ export async function loadWorkingFiles(session: AuthSession, area: WorkingFileAr
 
 /** Dữ liệu tab Working File của Tài chính (bản FIN): bảng chung bỏ cột Nhóm + cột đã bật của người xem + quyền sửa cấu trúc cột. */
 export interface FinWorkingFilesData extends WorkingLinkBoardData {
-  /** Id cột người xem đã bật (đã lưu); null = chưa lưu → 6 cột mặc định. */
+  /** Id cột người xem đã bật (đã lưu); null = chưa lưu → 7 cột mặc định. */
   visible: string[] | null;
+  /** OGS-431: Brand chọn được (chưa ẩn, mọi khách) + Brand đã ẩn mà link đang gắn (để vẫn hiện tên). */
+  brands: FinBrandOption[];
   /** Thêm / đổi tên / xoá cột (cả khu): chỉ CEO. */
   canManageColumns: boolean;
 }
@@ -171,5 +174,24 @@ export async function loadFinWorkingFiles(session: AuthSession): Promise<FinWork
   if (!canAccessWorkingFiles(actor)) return null;
   const [data, visible] = await Promise.all([loadWorkingFiles(session, "finance"), loadFinColumnPref(actor.userId)]);
   if (!data) return null;
-  return { ...data, columns: finColumns(data.columns), visible, canManageColumns: actor.isCeo };
+  const columns = finColumns(data.columns);
+  return { ...data, columns, visible, canManageColumns: actor.isCeo, brands: await loadFinBrands(columns, data.rows) };
+}
+
+const BRAND_LIMIT = 3000;
+
+/**
+ * OGS-431 — Brand cho cột Brand: mọi Brand chưa ẩn của mọi khách (danh sách chọn) + Brand đã ẩn mà link đang gắn (chỉ để hiện tên). Brand đã
+ * xoá hẳn (khách bị xoá) → không có, ô hiện "—".
+ */
+export async function loadFinBrands(columns: readonly WorkingLinkColumn[], rows: readonly WorkingLinkRow[]): Promise<FinBrandOption[]> {
+  const brandCols = columns.filter((c) => c.type === "BRAND");
+  const used = [...new Set(rows.flatMap((r) => brandCols.map((c) => r.cells[c.id]).filter((v): v is string => typeof v === "string")))];
+  const list = await db.customerBrand.findMany({
+    where: used.length > 0 ? { OR: [{ archivedAt: null }, { id: { in: used } }] } : { archivedAt: null },
+    select: { id: true, name: true, archivedAt: true, customer: { select: { name: true } } },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    take: BRAND_LIMIT,
+  });
+  return list.map((b) => ({ id: b.id, name: b.name, customerName: b.customer.name, archived: b.archivedAt !== null }));
 }
