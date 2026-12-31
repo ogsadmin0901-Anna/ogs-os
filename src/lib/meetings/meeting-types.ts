@@ -1,4 +1,5 @@
 import type { MeetingAreaValue, MeetingModeValue, MeetingRsvpValue, MeetingStatusValue, MeetingSyncBadge } from "./meeting-model";
+import type { MeetingFrequencyValue, MeetingRepeatValue } from "./meeting-series-model";
 
 // OGS-371 — kiểu dữ liệu cuộc họp trả về trình duyệt (src/actions/meetings.ts) — dùng chung form, chi tiết và lịch.
 
@@ -52,6 +53,41 @@ export interface MeetingInput {
   agenda?: string | null;
   workingLink?: string | null;
   googleSync: boolean;
+  /** OGS-413: Lặp lại (bỏ trống = Không lặp). Chỉ dùng khi tạo — sửa buổi thuộc chuỗi không đổi kiểu lặp. */
+  repeat?: MeetingRepeatValue;
+  /** OGS-413: "Kết thúc vào ngày" (YYYY-MM-DD, giờ VN) — bắt buộc khi có lặp. */
+  repeatUntil?: string | null;
+  /** OGS-413: nhắc trước (phút) — 0 / null = Không nhắc; bỏ trống khi sửa = giữ như cũ. */
+  reminderMinutes?: number | null;
+  /** OGS-413: tài liệu chuẩn bị gửi kèm khi tạo (mỗi buổi của chuỗi nhận 1 bản). Sửa tài liệu ở chi tiết cuộc họp. */
+  prepDocs?: MeetingPrepDocInput[];
+}
+
+/** OGS-413: 1 tài liệu chuẩn bị (link có tên). */
+export interface MeetingPrepDocInput {
+  title: string;
+  url: string;
+}
+
+export interface MeetingPrepDocView extends MeetingPrepDocInput {
+  id: string;
+}
+
+/** OGS-413: 1 việc cần làm của biên bản. `task` = Task đã tạo (null = chưa tạo / Task đã xoá → tạo lại được). */
+export interface MeetingActionItemView {
+  id: string;
+  content: string;
+  assignee: MeetingPerson;
+  /** YYYY-MM-DD (null = không hạn). */
+  dueDate: string | null;
+  task: { id: string; code: string; href: string } | null;
+}
+
+export interface MeetingActionItemInput {
+  content: string;
+  assigneeId: string;
+  /** YYYY-MM-DD hoặc bỏ trống. */
+  dueDate?: string | null;
 }
 
 /** Cảnh báo sau khi lưu (cuộc họp ĐÃ lưu trong Ogs OS). OGS-372: cần kết nối lại Google · Google lỗi tạm thời, tự thử lại. */
@@ -60,6 +96,8 @@ export type MeetingWarning = "googleNotConnected" | "guestsDropped" | "googleSyn
 export interface MeetingSaveResult {
   id: string;
   warnings: MeetingWarning[];
+  /** OGS-413: số buổi đã tạo / sửa / hủy (họp không lặp = 1). */
+  count?: number;
 }
 
 export interface MeetingConflictView {
@@ -111,8 +149,18 @@ export interface MeetingDetail {
   /** Người chủ trì đứng đầu (luôn Tham dự), rồi người tham dự theo tên. */
   participants: MeetingParticipant[];
   guests: { email: string; rsvp: MeetingRsvpValue }[];
+  /** OGS-413: chuỗi lặp của buổi này (null = không lặp). endDate = YYYY-MM-DD. */
+  series: { id: string; frequency: MeetingFrequencyValue; endDate: string } | null;
+  /** OGS-413: nhắc trước (phút, null = không nhắc). */
+  reminderMinutes: number | null;
+  prepDocs: MeetingPrepDocView[];
+  /** OGS-413: biên bản (null = chưa có). */
+  minutes: string | null;
+  actionItems: MeetingActionItemView[];
   me: {
     isOrganizer: boolean;
+    /** OGS-413: thêm / xoá tài liệu, ghi biên bản, việc cần làm, Tạo Task — Chủ trì, cuộc họp chưa hủy. */
+    canEditNotes: boolean;
     /** Trả lời của người xem (null = không phải người tham dự). */
     rsvp: MeetingRsvpValue | null;
     canEdit: boolean;

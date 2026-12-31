@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Building2, CalendarClock, CheckCircle2, ExternalLink, Globe, LoaderCircle, Lock, MapPin, Pencil, RefreshCw, Video, XCircle } from "lucide-react";
+import { AlertTriangle, Bell, Building2, CalendarClock, CheckCircle2, ExternalLink, Globe, LoaderCircle, Lock, MapPin, Pencil, RefreshCw, Repeat, Video, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { BTN_OUTLINE, BTN_PRIMARY, BTN_SECONDARY, CalendarModal } from "@/components/spaces/calendar/calendar-modal";
@@ -25,8 +25,12 @@ import { formatBlockRange } from "@/lib/calendar-time";
 import { cn } from "@/lib/utils";
 import { MEETING_RSVP_CHOICES, meetingStruck, rsvpCounts, type MeetingRsvpChoice } from "@/lib/meetings/meeting-model";
 import type { MeetingConflictChoice, MeetingConflictRow, MeetingDetail, MeetingFormSetup } from "@/lib/meetings/meeting-types";
+import type { MeetingScope } from "@/lib/meetings/meeting-series-model";
+import { MEETINGS_CHANGED_EVENT, fireShellEvent } from "@/components/os/shell-events";
 import { RSVP_BADGE, STATUS_BADGE, SYNC_BADGE, useMeetingLabels } from "./meeting-labels";
 import { MeetingForm } from "./meeting-form";
+import { MeetingMinutesBlock, MeetingPrepDocsBlock } from "./meeting-notes-blocks";
+import { MeetingScopeDialog } from "./meeting-scope-dialog";
 
 // OGS-371 — chi tiết 1 cuộc họp (Meeting ID = id sự kiện Lịch), mở từ chip Họp trên Lịch W14 / lịch Công việc V3:
 //  - Thông tin (giờ GMT+7, Không gian / Khách, người chủ trì, Online link / Offline địa điểm, Agenda, Working link, trạng thái Google).
@@ -37,6 +41,9 @@ import { MeetingForm } from "./meeting-form";
 //  - OGS-372: badge đồng bộ Google 5 trạng thái (Chưa kết nối / Chờ đồng bộ / Đã đồng bộ / Lỗi / Xung đột). Lỗi / Chờ → Thử lại; Chủ trì cần
 //    kết nối lại → nút kết nối lại; Xung đột → khung 2 giá trị theo từng trường + "Giữ bản OS" / "Lấy bản Google" (chỉ Chủ trì thấy nút);
 //    Organizer trên Google là người ngoài → dòng "chỉ xem".
+//  - OGS-413: dòng Nhắc trước + Lặp lại; khối "Tài liệu chuẩn bị" và "Biên bản & việc cần làm" (meeting-notes-blocks.tsx — Chủ trì sửa, người
+//    khác chỉ xem). Sửa / hủy buổi thuộc chuỗi → hỏi "Chỉ buổi này" / "Cả chuỗi" / "Thôi" (meeting-scope-dialog.tsx). Nút RSVP đang chọn tô
+//    nền đậm; nút hủy đang chạy hiện "Đang xử lý…".
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; meeting: MeetingDetail };
 type Busy = null | "rsvp" | "done" | "cancel" | "retry" | "edit" | "conflict";
@@ -152,7 +159,10 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [busy, setBusy] = useState<Busy>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
-  const [editing, setEditing] = useState<MeetingFormSetup | null>(null);
+  const [editing, setEditing] = useState<{ setup: MeetingFormSetup; scope: MeetingScope } | null>(null);
+  /** OGS-413: đang hỏi phạm vi (buổi thuộc chuỗi) cho Sửa / Hủy. */
+  const [askScope, setAskScope] = useState<null | "edit" | "cancel">(null);
+  const [cancelScope, setCancelScope] = useState<MeetingScope | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -194,14 +204,19 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
       for (const w of result.warnings) toast.warning(labels.warning(w));
       return null;
     }, t("daHoanThanh"));
-  const cancel = () =>
-    meeting &&
+  const cancel = (scope: MeetingScope = "one") => {
+    if (!meeting) return;
+    setCancelScope(scope);
     void run("cancel", async () => {
-      const result = await cancelMeeting(meeting.id);
+      const result = await cancelMeeting(meeting.id, scope);
       setConfirmCancel(false);
+      setAskScope(null);
       for (const w of result.warnings) toast.warning(labels.warning(w));
+      if ((result.count ?? 1) > 1) toast.success(t("daHuyChuoi", { count: result.count ?? 1 }));
+      fireShellEvent(MEETINGS_CHANGED_EVENT);
       return null;
-    }, t("daHuy"));
+    }, (scope === "series" ? undefined : t("daHuy"))).finally(() => setCancelScope(null));
+  };
   const retry = () => meeting && void run("retry", () => retryMeetingGoogleSync(meeting.id));
   const resolve = (choice: MeetingConflictChoice) =>
     meeting && void run("conflict", () => resolveMeetingConflict(meeting.id, choice), choice === "keepOs" ? t("daGiuBanOs") : t("daLayBanGoogle"));
@@ -212,10 +227,11 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
       reload();
     },
   });
-  const openEdit = async () => {
+  const openEdit = async (scope: MeetingScope = "one") => {
+    setAskScope(null);
     setBusy("edit");
     try {
-      setEditing(await getMeetingFormSetup());
+      setEditing({ setup: await getMeetingFormSetup(), scope });
     } catch (err) {
       toast.error(actionErrorMessage(err, t("khongMoDuocForm")));
     } finally {
@@ -225,10 +241,11 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
 
   if (editing && meeting) {
     return (
-      <CalendarModal title={t("suaCuocHop")} subtitle={meeting.title} onClose={onClose} width="max-w-2xl">
+      <CalendarModal title={editing.scope === "series" ? t("suaCaChuoi") : t("suaCuocHop")} subtitle={meeting.title} onClose={onClose} width="max-w-2xl">
         <MeetingForm
           meeting={meeting}
-          setup={editing}
+          setup={editing.setup}
+          scope={editing.scope}
           onCancel={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -269,6 +286,16 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
             {where}
             {client && <span className="block text-[12px] text-slate-600">{client}</span>}
           </InfoRow>
+          <InfoRow icon={<Bell size={15} />} label={t("nhacTruoc")}>
+            <span data-meeting-reminder={m.reminderMinutes ?? 0}>{m.reminderMinutes ? t("nhacPhut", { count: m.reminderMinutes }) : t("khongNhac")}</span>
+          </InfoRow>
+          {m.series && (
+            <InfoRow icon={<Repeat size={15} />} label={t("lapLai")}>
+              <span data-meeting-series={m.series.id}>
+                {t("lapMoTa", { repeat: labels.repeat(m.series.frequency), date: `${m.series.endDate.slice(8, 10)}/${m.series.endDate.slice(5, 7)}/${m.series.endDate.slice(0, 4)}` })}
+              </span>
+            </InfoRow>
+          )}
           <InfoRow icon={<Globe size={15} />} label={t("googleCalendar")}>
             {!m.google.state ? (
               <span className="text-slate-500">{t("khongDongBo")}</span>
@@ -334,6 +361,8 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
           </div>
         )}
 
+        <MeetingPrepDocsBlock meeting={m} onChange={(next) => setLoad({ status: "ready", meeting: next })} />
+
         <section aria-labelledby={`meeting-people-${m.id}`} className="space-y-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 id={`meeting-people-${m.id}`} className="text-[13px] font-semibold text-slate-800">
@@ -382,7 +411,12 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
                     aria-pressed={active}
                     onClick={() => rsvp(choice)}
                     disabled={busy !== null}
-                    className={cn(BTN_OUTLINE, "min-w-[96px] flex-1 sm:flex-none", active && "border-blue-500 bg-blue-50 text-blue-700")}
+                    className={cn(
+                      BTN_OUTLINE,
+                      "min-w-[96px] flex-1 sm:flex-none",
+                      // OGS-413 (UI/UX OGS-371): lựa chọn đang chọn tô nền đậm.
+                      active && "border-blue-600 bg-blue-600 font-semibold text-white hover:bg-blue-700 active:bg-blue-800",
+                    )}
                     data-rsvp-choice={choice}
                   >
                     {busy === "rsvp" && active && <LoaderCircle size={13} aria-hidden className="animate-spin motion-reduce:animate-none" />}
@@ -393,6 +427,8 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
             </div>
           </section>
         )}
+
+        <MeetingMinutesBlock key={`${m.id}:${m.minutes ?? ""}`} meeting={m} onChange={(next) => setLoad({ status: "ready", meeting: next })} />
       </div>
     );
   }
@@ -409,14 +445,21 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 max-[420px]:px-3">{body}</div>
       <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-5 py-3 max-[420px]:px-3">
         {footer && m.me.canCancel && (
-          <button type="button" className={cn(BTN_SECONDARY, "text-red-700 hover:bg-red-50")} onClick={() => setConfirmCancel(true)} disabled={busy !== null} data-meeting-cancel>
-            <XCircle size={14} aria-hidden />
-            {t("huyCuocHop")}
+          <button
+            type="button"
+            className={cn(BTN_SECONDARY, "text-red-700 hover:bg-red-50")}
+            onClick={() => (m.series ? setAskScope("cancel") : setConfirmCancel(true))}
+            disabled={busy !== null}
+            aria-busy={busy === "cancel" || undefined}
+            data-meeting-cancel
+          >
+            {busy === "cancel" ? <LoaderCircle size={14} aria-hidden className="animate-spin motion-reduce:animate-none" /> : <XCircle size={14} aria-hidden />}
+            {busy === "cancel" ? t("dangXuLy") : t("huyCuocHop")}
           </button>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {footer && m.me.canEdit && (
-            <button type="button" className={BTN_OUTLINE} onClick={() => void openEdit()} disabled={busy !== null} data-meeting-edit>
+            <button type="button" className={BTN_OUTLINE} onClick={() => (m.series ? setAskScope("edit") : void openEdit())} disabled={busy !== null} data-meeting-edit>
               {busy === "edit" ? <LoaderCircle size={14} aria-hidden className="animate-spin motion-reduce:animate-none" /> : <Pencil size={14} aria-hidden />}
               {t("sua")}
             </button>
@@ -442,8 +485,18 @@ export function MeetingDetailDialog({ meetingId, onClose, onChanged }: { meeting
         cancelLabel={t("khongHuy")}
         variant="danger"
         busy={busy === "cancel"}
-        onConfirm={cancel}
+        busyLabel={t("dangXuLy")}
+        onConfirm={() => cancel("one")}
         onCancel={() => setConfirmCancel(false)}
+      />
+      <MeetingScopeDialog
+        open={askScope !== null}
+        title={askScope === "cancel" ? t("hoiHuyChuoi") : t("hoiSuaChuoi")}
+        description={askScope === "cancel" ? t("hoiHuyChuoiMoTa") : t("hoiSuaChuoiMoTa")}
+        danger={askScope === "cancel"}
+        busyScope={askScope === "cancel" ? cancelScope : null}
+        onPick={(scope) => (askScope === "cancel" ? cancel(scope) : void openEdit(scope))}
+        onCancel={() => setAskScope(null)}
       />
     </CalendarModal>
   );

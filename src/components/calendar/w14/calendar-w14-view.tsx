@@ -48,6 +48,7 @@ import { NoResults } from "./no-results";
 import { EventFormDialog } from "./event-form-dialog";
 import { MeetingDetailDialog } from "@/components/meetings/meeting-detail-dialog";
 import { useOnParentClosed } from "@/components/parent-close/parent-close-store";
+import { MEETINGS_CHANGED_EVENT } from "@/components/os/shell-events";
 
 // OGS-208 — trang Lịch V6.3 (W14), client: thẻ Google Calendar · thanh lọc (Tháng · Từ · Đến · PIC) · chú thích màu · nội dung 4 tab
 // (Tháng · Tuần · Board · Việc — tab đang xem đọc từ ?view=, đổi tab không tải lại trang nên bộ lọc giữ nguyên) · nút "+ Sự kiện" (form W30)
@@ -183,6 +184,11 @@ export function CalendarW14View({
   );
   // OGS-239: người vừa bấm Có ở hộp "Đóng luôn việc cha?" → tải lại (việc cha đổi trạng thái).
   useOnParentClosed(reloadCurrent);
+  // OGS-413: vừa tạo / sửa / hủy cuộc họp (nút + Tạo nhanh…) → tải lại để cuộc họp hiện ngay.
+  useEffect(() => {
+    window.addEventListener(MEETINGS_CHANGED_EVENT, reloadCurrent);
+    return () => window.removeEventListener(MEETINGS_CHANGED_EVENT, reloadCurrent);
+  }, [reloadCurrent]);
 
   // ---------- Google ----------
   const [google, setGoogle] = useState<GoogleCardState>(() => initialGoogle(initialGoogleStatus));

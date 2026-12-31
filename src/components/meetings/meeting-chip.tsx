@@ -8,6 +8,8 @@ import { MEETING_CHIP, SYNC_DOT, useMeetingLabels } from "./meeting-labels";
 // OGS-371 — chip cuộc họp trên lịch Công việc V3 (Ngày / Tuần / Tháng) và khối "Lịch ngày đã chọn": nhãn "Họp" + "09:00–10:00 · tên".
 // Đã hủy → gạch ngang; mình đã Từ chối → mờ. Bấm → chi tiết cuộc họp. Không phải việc → không vào 4 thẻ số / Workload / KPI.
 // OGS-372: chấm màu badge đồng bộ Google (Chưa kết nối / Chờ đồng bộ / Lỗi / Xung đột; Đã đồng bộ không chấm) — chữ đầy đủ trong nhãn đọc.
+// OGS-413 (UI/UX OGS-371): chế độ Tuần cột hẹp → variant "week": tên cuộc họp lên dòng đầu (rút gọn có dấu …), giờ nhỏ dòng dưới; rê chuột /
+// nhãn đọc có đủ tên.
 
 const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-primary/40";
 
@@ -20,8 +22,8 @@ export function MeetingChip({
   meeting: MeetingDayItem;
   onOpen: (id: string) => void;
   className?: string;
-  /** "agenda" = 2 dòng (giờ nhỏ ở trên) như mục họp Google của khối "Lịch ngày đã chọn". */
-  variant?: "chip" | "agenda";
+  /** "agenda" = 2 dòng (giờ nhỏ ở trên) như mục họp Google của khối "Lịch ngày đã chọn". "week" = cột hẹp: tên trên, giờ dưới. */
+  variant?: "chip" | "agenda" | "week";
 }) {
   const t = useTranslations("components.meetings.chip");
   const labels = useMeetingLabels();
@@ -49,7 +51,11 @@ export function MeetingChip({
       className={cn(
         "w-full min-w-0 rounded-md text-left hover:brightness-95",
         MEETING_CHIP,
-        variant === "agenda" ? "block rounded-lg px-2.5 py-1.5" : "block truncate px-1.5 py-0.5 text-[11px] font-medium leading-4",
+        variant === "agenda"
+          ? "block rounded-lg px-2.5 py-1.5"
+          : variant === "week"
+            ? "block px-1.5 py-1 leading-4"
+            : "block truncate px-1.5 py-0.5 text-[11px] font-medium leading-4",
         (struck || declined) && "opacity-60",
         FOCUS_RING,
         className,
@@ -57,7 +63,18 @@ export function MeetingChip({
       data-meeting-chip={meeting.id}
       data-meeting-status={meeting.status}
     >
-      {variant === "agenda" ? (
+      {variant === "week" ? (
+        <>
+          <b className="block truncate text-[11.5px] font-semibold" data-meeting-chip-title>
+            {title}
+            {syncDot}
+          </b>
+          <small className="block truncate text-[10.5px] font-medium tabular-nums opacity-80">
+            {badge}
+            {time}
+          </small>
+        </>
+      ) : variant === "agenda" ? (
         <>
           <small className="block text-[11px] font-semibold tabular-nums opacity-80">
             {badge}
