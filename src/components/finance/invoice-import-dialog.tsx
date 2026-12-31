@@ -14,10 +14,10 @@ import { IMPORT_LABELS, SHEET03_COLUMNS, SHEET03_MAX_ROWS, type ImportLabel, typ
 import { cn } from "@/lib/utils";
 
 // OGS-249 — nút "Nhập Excel" (cạnh Xuất Excel, tab Doanh thu & Hóa đơn > Hóa đơn; chỉ người được Nhập Thu) + hộp xem trước:
-// chọn file sheet "03 Revenue & Invoice" → máy chủ đối chiếu → mỗi dòng 1 nhãn Mới / Khớp / Lệch / Lỗi (dòng đếm + lọc theo nhãn) →
-// "Xác nhận" chỉ tạo dòng Mới, "Hủy" đóng không ghi gì. Máy chủ kiểm quyền + đọc lại file khi xác nhận.
+// chọn file sheet "03 Revenue & Invoice" → máy chủ đối chiếu → mỗi dòng 1 nhãn Mới / Cảnh báo / Khớp / Lệch / Lỗi (dòng đếm + lọc theo
+// nhãn) → "Xác nhận" chỉ tạo dòng Mới + Cảnh báo (OGS-412), "Hủy" đóng không ghi gì. Máy chủ kiểm quyền + đọc lại file khi xác nhận.
 
-const LABEL_TONE: Record<ImportLabel, StatusTone> = { NEW: "blue", MATCH: "green", DIFF: "yellow", ERROR: "red" };
+const LABEL_TONE: Record<ImportLabel, StatusTone> = { NEW: "blue", WARN: "yellow", MATCH: "green", DIFF: "yellow", ERROR: "red" };
 const MAX_MB = 4;
 
 type Preview = Extract<InvoiceImportPreview, { ok: true }>;
@@ -75,7 +75,7 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
       fd.set("newCodes", JSON.stringify(preview.newCodes));
       const r = await confirmInvoiceImport(fd);
       if (r.ok) {
-        toast.success(t("ketQua", { created: r.created, diff: r.diff, error: r.error }));
+        toast.success(t("ketQua", { created: r.created, warn: r.warn, diff: r.diff, error: r.error }));
         router.refresh();
         onClose();
         return;
@@ -105,7 +105,7 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
       header: t("cot.chiTiet"),
       mobile: "meta",
       cell: (r) =>
-        r.issues.length === 0 && r.diffs.length === 0 ? (
+        r.issues.length === 0 && r.diffs.length === 0 && r.warnings.length === 0 ? (
           r.label === "NEW" ? t("seTao") : "—"
         ) : (
           <ul className="space-y-0.5 text-[12px]">
@@ -114,6 +114,12 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
                 {t(`issue.${i.code}`, { col: i.col, value: i.value ?? "" })}
               </li>
             ))}
+            {r.warnings.map((w, k) => (
+              <li key={`w${k}`} className="text-amber-700">
+                {t(`warn.${w.code}`, { col: w.col, value: w.value ?? "" })}
+              </li>
+            ))}
+            {r.label === "WARN" && <li className="text-slate-600">{t("seTaoCanhBao")}</li>}
             {r.diffs.map((d, k) => (
               <li key={`d${k}`} className="text-amber-800">
                 {t("lech", { col: d.col, file: d.file || t("trong"), os: d.os || t("trong") })}
@@ -134,7 +140,7 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
       width={960}
       footer={
         <>
-          {preview && <span className="mr-auto text-[12px] text-slate-600">{newCount > 0 ? t("seTaoSo", { count: newCount }) : t("khongCoDongMoi")}</span>}
+          {preview && <span className="mr-auto text-[12px] text-slate-600">{newCount > 0 ? t("seTaoSo", { count: newCount, warn: preview.counts.WARN }) : t("khongCoDongMoi")}</span>}
           <button type="button" onClick={onClose} disabled={busy === "save"} className={BTN_GHOST}>
             {t("huy")}
           </button>
@@ -175,8 +181,9 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
         <>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <p className="text-[12px] font-medium text-slate-700" aria-live="polite">
-              {t("dem", { new: preview.counts.NEW, match: preview.counts.MATCH, diff: preview.counts.DIFF, error: preview.counts.ERROR })}
+              {t("dem", { new: preview.counts.NEW, warn: preview.counts.WARN, match: preview.counts.MATCH, diff: preview.counts.DIFF, error: preview.counts.ERROR })}
               {preview.counts.newWithDiff > 0 && <span className="text-amber-800">{` · ${t("moiCoLech", { count: preview.counts.newWithDiff })}`}</span>}
+              {preview.counts.existingWithWarning > 0 && <span className="text-amber-700">{` · ${t("daCoCanhBao", { count: preview.counts.existingWithWarning })}`}</span>}
             </p>
             <div className="ml-auto">
               <CustomSelect

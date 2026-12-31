@@ -5150,12 +5150,14 @@
         "chonFile": "Chọn file",
         "chonFileKhac": "Chọn file khác",
         "dangDoc": "Đang đọc file…",
-        "dem": "Mới {new} · Khớp {match} · Lệch {diff} · Lỗi {error}",
-        "moiCoLech": "{count} dòng Mới có số tự tính lệch",
+        "dem": "Mới {new} · Cảnh báo {warn} · Khớp {match} · Lệch {diff} · Lỗi {error}",
+        "moiCoLech": "{count} dòng Mới / Cảnh báo có số tự tính lệch",
+        "daCoCanhBao": "{count} dòng đã có kèm cảnh báo",
         "loc": "Nhãn",
         "tatCa": "Tất cả nhãn",
         "label": {
           "NEW": "Mới",
+          "WARN": "Cảnh báo",
           "MATCH": "Khớp",
           "DIFF": "Lệch",
           "ERROR": "Lỗi"
@@ -5166,7 +5168,8 @@
           "chiTiet": "Chi tiết"
         },
         "seTao": "Sẽ tạo hóa đơn mới",
-        "seTaoSo": "Sẽ tạo {count} hóa đơn mới. Dòng Khớp, Lệch, Lỗi không được ghi.",
+        "seTaoSo": "Sẽ tạo {count} hóa đơn mới{warn, plural, =0 {} other { (trong đó # có cảnh báo)}}. Dòng Khớp, Lệch, Lỗi không được ghi.",
+        "seTaoCanhBao": "Vẫn tạo hóa đơn khi Xác nhận",
         "khongCoDongMoi": "Không có dòng Mới để tạo.",
         "lech": "{col}: file {file} · OS {os}",
         "trong": "(trống)",
@@ -5175,7 +5178,7 @@
         "xacNhan": "Xác nhận",
         "dangTao": "Đang tạo…",
         "huy": "Hủy",
-        "ketQua": "Đã tạo {created} hóa đơn · {diff} dòng lệch · {error} dòng lỗi",
+        "ketQua": "Đã tạo {created} hóa đơn{warn, plural, =0 {} other { (trong đó # có cảnh báo)}} · {diff} dòng lệch · {error} dòng lỗi",
         "err": {
           "needFile": "Chưa chọn file",
           "tooBig": "File quá lớn (tối đa {max} MB)",
@@ -5192,7 +5195,6 @@
           "customerMissing": "Thiếu {col} (bắt buộc khi tạo mới)",
           "customerNotFound": "Không tìm thấy {col} {value}",
           "customerAmbiguous": "{col} {value} trùng nhiều khách trong Ogs OS",
-          "contractNotFound": "Không tìm thấy {col} {value}",
           "projectNotFound": "Không tìm thấy {col} {value}",
           "projectAmbiguous": "{col} {value} trùng nhiều dự án trong Ogs OS",
           "contractProjectMismatch": "{col} khác dự án của hợp đồng ({value})",
@@ -5209,6 +5211,12 @@
           "periodLocked": "Kỳ {value} đã chốt, không tạo được hóa đơn trong kỳ này",
           "textTooLong": "{col} quá dài (tối đa {value} ký tự)",
           "badLink": "{col}: đường link không hợp lệ"
+        },
+        "warn": {
+          "customerBlankFinancial": "Thu nhập tài chính không có {col}: tạo hóa đơn không gắn khách",
+          "customerNotFoundFinancial": "Không tìm thấy {col} {value}: Thu nhập tài chính, tạo hóa đơn không gắn khách",
+          "contractNotLinked": "Không tìm thấy {col} {value} trên Ogs OS: tạo hóa đơn không gắn hợp đồng, giữ mã gốc để gắn sau",
+          "contractNotFound": "Không tìm thấy {col} {value} trên Ogs OS: chỉ đối chiếu, hóa đơn không bị sửa"
         }
       },
       "bankImport": {
@@ -5479,6 +5487,7 @@
           "retry": "Thử lại",
           "codes": "Mã liên kết",
           "con": "Mã CON",
+          "conNotLinked": "chưa có trên Ogs OS, chưa gắn hợp đồng",
           "cus": "Mã CUS",
           "prj": "Mã PRJ",
           "customer": "Khách hàng",

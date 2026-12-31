@@ -27,10 +27,11 @@ import {
 
 // OGS-249 — Nhập Excel bảng Hóa đơn (file sheet "03 Revenue & Invoice"). Quyền = quyền Nhập Thu (finance.manage) — kiểm ĐẦU TIÊN.
 //  1. previewInvoiceImport: chỉ đọc — đọc file, đối chiếu với OS (invoice-sheet03-model planSheet03Import), trả từng dòng Mới / Khớp /
-//     Lệch / Lỗi. Không ghi gì.
+//     Cảnh báo / Lệch / Lỗi. Không ghi gì.
 //  2. confirmInvoiceImport: đọc lại file, đối chiếu lại; danh sách dòng Mới khác lúc xem trước → không ghi, báo xem trước lại. Chỉ TẠO
-//     hóa đơn Mới (giữ Invoice_ID của file, Nguồn dữ liệu "Nhập Excel", không tạo lần thu → Đã thu = 0) trong 1 giao dịch; không sửa
-//     hóa đơn đã có. Kiểm khóa kỳ trong giao dịch; đẩy bộ đếm INV lên số lớn nhất đã nhập.
+//     hóa đơn Mới + Cảnh báo (giữ Invoice_ID của file, Nguồn dữ liệu "Nhập Excel", không tạo lần thu → Đã thu = 0) trong 1 giao dịch; không
+//     sửa hóa đơn đã có. Kiểm khóa kỳ trong giao dịch; đẩy bộ đếm INV lên số lớn nhất đã nhập. OGS-412: hóa đơn Thu nhập tài chính có thể
+//     không gắn khách; Contract_ID chưa có trên OS → không gắn hợp đồng, lưu mã gốc vào sourceContractCode.
 // Lỗi nghiệp vụ trả mã (chữ ở messages components.finance.invoiceImport) — không ném câu tiếng Việt.
 
 /** Giới hạn file (bodySizeLimit server action = 5 MB). */
@@ -43,7 +44,7 @@ export type InvoiceImportPreview =
   | { ok: false; error: InvoiceImportFileError };
 
 export type InvoiceImportConfirm =
-  | { ok: true; created: number; diff: number; error: number }
+  | { ok: true; created: number; /** OGS-412: số hóa đơn đã tạo có cảnh báo (nhãn Cảnh báo). */ warn: number; diff: number; error: number }
   | { ok: false; error: InvoiceImportFileError | "changed" };
 
 type Upload = { ok: true; fileName: string; buf: Buffer } | { ok: false; error: InvoiceImportFileError };
@@ -160,6 +161,7 @@ export async function confirmInvoiceImport(formData: FormData): Promise<InvoiceI
               code: c.code,
               customerId: c.customerId,
               contractId: c.contractId,
+              sourceContractCode: c.sourceContractCode,
               projectId: c.projectId,
               revenueType: c.revenueType,
               installment: c.installment,
@@ -189,5 +191,5 @@ export async function confirmInvoiceImport(formData: FormData): Promise<InvoiceI
     }
     revalidatePath("/finance", "layout");
   }
-  return { ok: true, created: creates.length, diff: counts.DIFF + counts.newWithDiff, error: counts.ERROR };
+  return { ok: true, created: creates.length, warn: counts.WARN, diff: counts.DIFF + counts.newWithDiff, error: counts.ERROR };
 }

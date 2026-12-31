@@ -6726,6 +6726,9 @@ model FinInvoice {
   revenueRecognitionDate DateTime?  @map("revenue_recognition_date") @db.Date
   /// OGS-249: Nguồn dữ liệu — "OS" (tạo bằng Nhập Thu), "Nhập Excel" (tạo từ file sheet 03); hóa đơn cũ NULL.
   dataSource      String?           @map("data_source") @db.VarChar(40)
+  /// OGS-412: Contract_ID gốc của file sheet 03 khi Nhập Excel mà OS chưa có hợp đồng đó (contractId để trống) — giữ để sau gắn lại.
+  /// Drawer chi tiết / Xuất Excel hiện mã này ở ô Contract_ID khi hóa đơn chưa gắn hợp đồng. Hóa đơn khác NULL.
+  sourceContractCode String?        @map("source_contract_code") @db.VarChar(60)
   createdById     String?           @db.VarChar(30)
   createdBy       User?             @relation("FinInvoiceCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt       DateTime          @default(now()) @db.Timestamptz()
