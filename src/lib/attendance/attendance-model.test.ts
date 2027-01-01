@@ -333,7 +333,8 @@ test("SQL tay + file quay lui (DROP TABLE attendance_logs)", () => {
 test("AC4: thẻ Check IN/OUT ở Trang chủ Manager/Staff, Finance, People — KHÔNG ở Trang chủ CEO; /attendance ai đăng nhập cũng vào", () => {
   for (const p of ["home", "finance"]) assert.match(read(`src/app/(dashboard)/overview/${p}/page.tsx`), /<AttendanceCard \/>/, p);
   // OGS-416: nội dung Trang chủ People tách ra PeopleHomeBody (dùng chung với tab Tổng quan /hr/overview).
-  assert.match(read("src/app/(dashboard)/overview/people/page.tsx"), /<PeopleHomeBody session=\{session\} \/>/);
+  // OGS-417: trang truyền thêm bộ lọc (?month=&department=&status=) vào PeopleHomeBody.
+  assert.match(read("src/app/(dashboard)/overview/people/page.tsx"), /<PeopleHomeBody session=\{session\}[^>]*\/>/);
   assert.match(read("src/components/people-home/people-home-body.tsx"), /<AttendanceCard \/>/);
   // OGS-188: Trang chủ CEO là /ceo (trang tạm /overview/ceo đã bỏ) — không gắn thẻ chấm công.
   assert.doesNotMatch(read("src/app/(dashboard)/ceo/page.tsx"), /AttendanceCard/);

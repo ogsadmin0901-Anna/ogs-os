@@ -108,11 +108,14 @@ export function EmployeeList({
   canManage,
   canExport,
   catalogs,
+  initialFilters,
 }: {
   canManage: boolean;
   /** hr.manage hoặc quyền lương (OGS-68) — server vẫn kiểm lại. */
   canExport: boolean;
   catalogs: CatalogOptions;
+  /** OGS-417: bộ lọc mở sẵn từ link (?status=&departmentId= — ô KPI của tab Tổng quan); trang đã kiểm giá trị hợp lệ. */
+  initialFilters?: { status?: string; departmentId?: string };
 }) {
   const tlAssignmentRole = useTranslations("common.assignmentRole");
   const tlEmployeeStatus = useTranslations("common.employeeStatus");
@@ -126,12 +129,12 @@ export function EmployeeList({
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Record<Exclude<keyof EmployeeListFilters, "q">, string>>({
-    departmentId: ALL,
+    departmentId: initialFilters?.departmentId ?? ALL,
     jobTitleId: ALL,
     levelId: ALL,
     channelId: ALL,
     industryId: ALL,
-    status: ALL,
+    status: initialFilters?.status ?? ALL,
     contractType: ALL,
   });
   const [page, setPage] = useState(1);

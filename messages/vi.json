@@ -15259,6 +15259,76 @@
         "empty": "Không có việc nào chưa xong",
         "chuaCoHan": "Chưa có hạn",
         "han": "Hạn {date}"
+      },
+      "studio": {
+        "noData": "Chưa có dữ liệu",
+        "filters": {
+          "label": "Bộ lọc tổng quan",
+          "month": "Tháng",
+          "department": "Phòng ban",
+          "allDepartments": "Tất cả phòng ban",
+          "status": "Trạng thái",
+          "statusAll": "Thử việc + Đang làm",
+          "statusPROBATION": "Thử việc",
+          "statusACTIVE": "Đang làm",
+          "reset": "Đặt lại",
+          "monthValue": "{month}/{year}",
+          "note": "Số nhân sự tính tới hôm nay. Tháng áp cho biểu đồ nhân sự mới / nghỉ và khối chi phí nhân sự."
+        },
+        "kpi": {
+          "headcount": "Nhân sự thực tế / mục tiêu",
+          "headcountHint": "Mục tiêu: Chưa có dữ liệu · khớp tab Tổ chức",
+          "active": "Nhân sự chính thức",
+          "activeHint": "Trạng thái Đang làm, không tính thử việc",
+          "contracts": "Hợp đồng sắp hết hạn",
+          "contractsHint": "Hết hạn trong 30 ngày tới",
+          "tasks": "Việc HR chờ xử lý",
+          "tasksHint": "Việc chưa xong ở HR & FIN · không theo phòng",
+          "attendance": "Chấm công / OT chờ duyệt",
+          "attendanceHint": "{ot} phiếu OT · {corrections} đề nghị chỉnh công, mọi cấp"
+        },
+        "charts": {
+          "department": "Nhân sự theo phòng ban — thực tế / kế hoạch",
+          "departmentPlan": "Kế hoạch nhân sự: Chưa có dữ liệu — cột là số thực tế.",
+          "jobTitle": "Nhân sự theo chức danh",
+          "noJobTitle": "Chưa có chức danh",
+          "joinLeave": "Nhân sự mới / nghỉ theo tháng",
+          "joinLeaveHint": "6 tháng tới tháng đang lọc",
+          "joined": "Mới vào",
+          "left": "Nghỉ việc",
+          "joinLeaveLabel": "Tháng {month}: {joined} mới vào, {left} nghỉ việc",
+          "joinLeaveNote": "Nghỉ việc tính theo ngày nghỉ; hồ sơ cũ theo ngày đổi trạng thái.",
+          "capacity": "Phân bổ năng lực",
+          "capacityEmpty": "Chưa có dữ liệu năng lực",
+          "empty": "Chưa có nhân sự trong bộ lọc này"
+        },
+        "alerts": {
+          "title": "Cảnh báo",
+          "overload": "Quá tải",
+          "overloadEmpty": "Chưa có dữ liệu — chưa có ngưỡng quá tải",
+          "understaffed": "Thiếu nhân sự",
+          "understaffedNote": "Mục tiêu: Chưa có dữ liệu. Phòng đang hoạt động chưa có ai:",
+          "understaffedNone": "Mục tiêu: Chưa có dữ liệu. Phòng nào cũng đã có người.",
+          "contracts": "Hợp đồng sắp hết hạn",
+          "contractsEmpty": "Không có hợp đồng hết hạn trong 30 ngày tới",
+          "contractEnd": "{type} · hết {date}",
+          "onboarding": "Hội nhập nhân sự mới chưa xong",
+          "onboardingEmpty": "Chưa có dữ liệu — chưa có danh sách việc hội nhập",
+          "offboarding": "Thủ tục nghỉ việc chưa xong",
+          "offboardingEmpty": "Không ai còn dở việc khi nghỉ",
+          "offboardingProgress": "Đã xong {done}/{total} việc",
+          "resignedOn": "Nghỉ {date}",
+          "homNay": "Hôm nay",
+          "conNgay": "Còn {days, plural, other {# ngày}}"
+        },
+        "payroll": {
+          "title": "Chi phí nhân sự & tỷ trọng trên doanh thu",
+          "staffCost": "Chi phí nhân sự",
+          "revenue": "Doanh thu",
+          "ratio": "Tỷ trọng trên doanh thu",
+          "month": "Tháng {month}/{year}",
+          "note": "Số đọc từ P&L của Tài chính (dòng Chi phí nhân sự ÷ Doanh thu). Bộ lọc phòng ban và trạng thái không áp cho khối này."
+        }
       }
     },
     "myWorkItem": {
