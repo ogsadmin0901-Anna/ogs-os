@@ -216,11 +216,11 @@ test("OGS-416: trang /hr chuyển về tab mặc định, tab Lương khoá vẫ
   const hr = read("src/app/(dashboard)/hr/page.tsx");
   assert.match(hr, /requireHrDirectoryPage\(\)/);
   assert.match(hr, /redirect\(defaultHrHref\(await loadHrNavAccess\(session, viewer\)\)\)/);
-  // Tab Công việc chỉ là ô trống "Đang làm", không số liệu.
+  // Tab Công việc: OGS-418 thay ô trống "Đang làm" bằng màn việc thật — cổng vào giữ requireHrDirectoryPage (chi tiết: people-work-wiring.test.ts).
   const work = read("src/app/(dashboard)/hr/work/page.tsx");
   assert.match(work, /requireHrDirectoryPage\(\)/);
-  assert.match(work, /<ScreenEmpty title=\{t\("dangLam"\)\}/);
-  assert.doesNotMatch(work, /db\.|load(Employee|People)/);
+  assert.match(work, /<PeopleWorkTab /);
+  assert.doesNotMatch(work, /db\./);
   // Thanh tab: tab khoá là nút (không phải link), có biểu tượng khoá + chữ "Chỉ CEO và người được CEO cấp quyền".
   const ui = read("src/components/hr/hr-ui.tsx");
   assert.match(ui, /if \(tab\.locked\) \{\s*return \(\s*<button/);
