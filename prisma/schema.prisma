@@ -2515,6 +2515,8 @@ model User {
   // Kết nối Claude (connector MCP qua OAuth) — src/lib/mcp/, docs/MCP.md
   mcpGrants                   McpGrant[]
   mcpAuthCodes                McpAuthCode[]
+  // Phiên đăng nhập web / app (OGS-436) — src/lib/users/login-session-server.ts
+  loginSessions               LoginSession[]
   // Phiên trao đổi yêu cầu với Claude (người nói) + US người quyết — src/lib/discussion/
   discussionSessions          DiscussionSession[]    @relation("DiscussionSessionCreator")
   decidedDiscussionStories    DiscussionStory[]      @relation("DiscussionStoryDecider")
@@ -2759,6 +2761,33 @@ model AuditLog {
   @@index([entityType, entityId, createdAt])
   @@index([actorId, createdAt])
   @@map("audit_log")
+}
+
+/// OGS-436: 1 phiên đăng nhập web (cookie NextAuth) / Ogs OS App (token app) — để CEO thấy ai đang có phiên mở và đăng xuất từng phiên.
+/// Ghi ở chỗ kiểm chung mọi lượt gọi (src/lib/require-auth.ts → src/lib/users/login-session-server.ts), luật: login-session-model.ts.
+/// KHÔNG lưu token / cookie: sessionKey chỉ là mốc đăng nhập có sẵn trong token đã ký ("web:<ms>" / "app:<giây>"), không dùng để vào OS.
+/// revokedAt có giá trị = phiên đã kết thúc (CEO đăng xuất, hoặc chính người đó bấm Đăng xuất) → lượt gọi kế tiếp của phiên bị chặn.
+model LoginSession {
+  id          String    @id @default(cuid(2)) @db.VarChar(30)
+  userId      String    @db.VarChar(30)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// WEB | APP
+  kind        String    @db.VarChar(10)
+  sessionKey  String    @db.VarChar(40)
+  /// Thông tin trình duyệt / app tự gửi lên (User-Agent) lúc thấy phiên lần đầu — chỉ để hiện thiết bị, cắt còn 300 ký tự.
+  userAgent   String?   @db.VarChar(300)
+  /// Lúc đăng nhập (từ token). null = phiên rất cũ, token không có mốc đăng nhập.
+  loginAt     DateTime? @db.Timestamptz()
+  firstSeenAt DateTime  @default(now()) @db.Timestamptz()
+  /// Lần hoạt động gần nhất — cập nhật tối đa 5 phút / lần.
+  lastSeenAt  DateTime  @default(now()) @db.Timestamptz()
+  revokedAt   DateTime? @db.Timestamptz()
+  /// Ai kết thúc phiên (CEO, hoặc chính người đó khi tự đăng xuất).
+  revokedById String?   @db.VarChar(30)
+
+  @@unique([userId, sessionKey])
+  @@index([revokedAt, lastSeenAt])
+  @@map("login_session")
 }
 
 /// Ứng dụng đăng ký qua OAuth Dynamic Client Registration (vd Claude connector) — src/lib/mcp/oauth.ts. id = client_id.

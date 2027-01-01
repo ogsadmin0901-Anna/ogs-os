@@ -17,6 +17,14 @@ class TooManyAttemptsError extends CredentialsSignin {
 // Full instance (Node runtime): authConfig edge-safe + Credentials (bcrypt/db/rate-limit).
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  events: {
+    // OGS-436: tự bấm Đăng xuất trên web → đóng dòng phiên của cookie đó (không còn hiện là phiên mở ở màn Người dùng của CEO).
+    async signOut(message) {
+      if (!("token" in message) || !message.token) return;
+      const { endOwnWebSession } = await import("@/lib/users/login-session-server");
+      await endOwnWebSession(message.token.id, message.token.loginAt);
+    },
+  },
   providers: [
     Credentials({
       credentials: {

@@ -6,6 +6,7 @@
 //  - V6.3 (src/lib/rbac/v63-admin.ts): vai V6.3, team, quyền riêng (đã ghi từ OGS-166 — nay đi qua hàm chung).
 //  - Lần bị chặn vì không có quyền (gọi thẳng API để tự nâng quyền, gán CEO, bật quyền xem lương…) → "access.denied".
 //  - Kết nối AI (OGS-435, src/actions/mcp-oauth.ts): CEO ngắt kết nối AI của người khác — chỉ CEO thấy (lib/mcp/ai-connections-model.ts).
+//  - Phiên đăng nhập (OGS-436, src/actions/login-sessions.ts): CEO đăng xuất 1 phiên của người khác — chỉ CEO thấy (lib/users/login-session-model.ts).
 // Giá trị trước / sau CHỈ là mã vai / mã quyền / cờ / trạng thái — không số lương, mật khẩu, token (sanitizeAuditValue lọc thêm lần nữa).
 
 export const AUDIT_ACTIONS = {
@@ -36,6 +37,8 @@ export const AUDIT_ACTIONS = {
   accessDenied: "access.denied",
   // OGS-435 — CEO ngắt kết nối AI của 1 người (entity = người bị ngắt; after.app = tên AI). Chỉ CEO thấy dòng này.
   mcpGrantRevoke: "mcp.grant.revoke",
+  // OGS-436 — CEO đăng xuất 1 phiên đăng nhập của 1 người (entity = chủ phiên; after = thiết bị + lúc đăng nhập). Chỉ CEO thấy dòng này.
+  loginSessionRevoke: "login_session.revoke",
 } as const;
 export type AuditActionValue = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];
 
