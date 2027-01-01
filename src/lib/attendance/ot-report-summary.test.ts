@@ -65,7 +65,7 @@ test("AC2 / AC3: Excel giữ đúng 12 cột, không có số vào trễ hay c�
   const row = buildReportRows({ employees, sums: new Map(), sumsBy: "user", pending: new Map() })[0];
   assert.equal(exportRowOf("2026-12", row).length, 12);
   const exportRoute = read("src/app/api/v1/attendance/ot/report/export/route.ts");
-  assert.match(exportRoute, /otReportForExport\(actor, q\.get\("period"\), q\.get\("department"\), now\)/);
+  assert.match(exportRoute, /otReportForExport\(actor, \{ period: q\.get\("period"\), department: q\.get\("department"\), employee: q\.get\("employee"\) \}, now\)/);
   assert.doesNotMatch(exportRoute, /late/);
   const money = /amount|money|salary|pay|luong|lương|vnd|rate/i;
   for (const k of Object.keys(reportSummaryOf({ rows: [row], late_count: 0, pending_total: 0 }))) assert.doesNotMatch(k, money, k);
@@ -100,8 +100,13 @@ test("AC4: /ceo?tab=people nằm sau cổng 403 của trang CEO (OGS-337: luật
   for (const load of ["loadPeopleView(", "loadOtDepartmentOptions(", "<OtReportPanel"]) assert.ok(tab.indexOf(load) > tabGate, load);
   const server = read("src/lib/attendance/ot-server.ts");
   const reportOf = server.slice(server.indexOf("async function reportOf"));
-  assert.match(reportOf.split("\n")[1], /if \(!canViewOtReport\(actor\)\) throw forbidden\(\);/);
-  assert.match(server, /otReport\(actor[^)]*\)[^{]*\{\n\s+const \{ report, userIds \} = await reportOf\(/);
+  // OGS-423: People / CEO xem cả công ty; quản lý trực tiếp chỉ xem team (kiểm ở máy chủ); người khác 403; Excel chỉ People / CEO.
+  const scopeOf = server.slice(server.indexOf("async function reportScopeOf"));
+  assert.match(scopeOf.split("\n")[1], /if \(canViewOtReport\(actor\)\) return \{ full: true, scope: null \};/);
+  assert.match(scopeOf, /if \(reports\.employeeIds\.length === 0\) throw forbidden\(\);/);
+  assert.match(reportOf.split("\n")[1], /const \{ full, scope \} = await reportScopeOf\(actor\);/);
+  assert.match(reportOf.split("\n")[2], /if \(requireFull && !full\) throw forbidden\(\);/);
+  assert.match(server, /otReport\(actor[^)]*\)[^{]*\{\n\s+const \{ report, userIds, options, days, full, employee \} = await reportOf\(/);
   assert.match(server, /otReportForExport\(actor[^)]*\)[^{]*\{\n\s+return \(await reportOf\(/);
 });
 

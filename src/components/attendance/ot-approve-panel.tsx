@@ -18,12 +18,22 @@ import {
   useOtErrorText,
   useOtTypeLabel,
 } from "@/components/attendance/ot-shared";
-import { OT_REASON_MAX, type OtLevel, type OtRequestApi } from "@/lib/attendance/ot-model";
+import { OT_REASON_MAX, type OtLevel, type OtPendingItemApi } from "@/lib/attendance/ot-model";
 import { cn } from "@/lib/utils";
+import { ApprovalHistory, EvidenceList } from "@/components/attendance/attendance-evidence";
+import { CorrectionApprovePanel } from "@/components/attendance/correction-approve-panel";
 
 // Tab "Duyệt OT" (Commercial Manager, People, CEO — OGS-195, W39): bảng phiếu đang chờ ĐÚNG cấp của người xem (máy chủ lọc). Tick nhiều
 // dòng (có ô chọn tất cả) → Duyệt hoặc Trả sửa (hộp nhập lý do, lý do trống không bấm được). Cả lô chạy 1 lần ở máy chủ — có dòng lỗi
 // thì không dòng nào đổi, câu báo nêu mã dòng lỗi.
+// OGS-423: cấp Manager = quản lý trực tiếp theo hồ sơ (máy chủ lọc) — 1 người có thể thấy phiếu nhiều cấp (cột Cấp). Nút Xem mở nội dung,
+// bằng chứng và lịch sử duyệt. Bên dưới: khối Đề nghị chỉnh công chờ tôi duyệt.
+
+interface PendingData {
+  level: OtLevel;
+  levels?: OtLevel[];
+  items: OtPendingItemApi[];
+}
 
 const PENDING_URL = "/api/v1/attendance/ot/pending";
 const DECIDE_URL = "/api/v1/attendance/ot/decide";
@@ -34,7 +44,7 @@ export function OtApprovePanel() {
   const locale = useLocale();
   const typeLabel = useOtTypeLabel();
   const errorText = useOtErrorText();
-  const [data, setData] = useState<{ level: OtLevel; items: OtRequestApi[] } | null>(null);
+  const [data, setData] = useState<PendingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -42,17 +52,20 @@ export function OtApprovePanel() {
   const [error, setError] = useState<string | null>(null);
   const [returnOpen, setReturnOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [viewing, setViewing] = useState<OtPendingItemApi | null>(null);
+  const [forbiddenView, setForbiddenView] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await otCall<{ level: OtLevel; items: OtRequestApi[] }>(PENDING_URL);
+    const r = await otCall<PendingData>(PENDING_URL);
     if (r.ok) {
       setData(r.data);
       setLoadFailed(false);
       // Bỏ tick các phiếu không còn trong danh sách.
       const ids = new Set(r.data.items.map((i) => i.id));
       setPicked((prev) => new Set([...prev].filter((id) => ids.has(id))));
-    } else setLoadFailed(true);
+    } else if (r.status === 403) setForbiddenView(true);
+    else setLoadFailed(true);
     setLoading(false);
   }, []);
 
@@ -91,7 +104,7 @@ export function OtApprovePanel() {
     await load();
   };
 
-  const columns: OsColumn<OtRequestApi>[] = [
+  const columns: OsColumn<OtPendingItemApi>[] = [
     {
       key: "pick",
       header: t("col.pick"),
@@ -116,14 +129,27 @@ export function OtApprovePanel() {
     { key: "type", header: t("col.type"), cell: (r) => typeLabel(r.ot_type) },
     { key: "description", header: t("col.description"), cell: (r) => <span className="line-clamp-2 break-words">{r.description}</span> },
     { key: "status", header: t("col.status"), mobile: "status", cell: (r) => <OtStatusChip status={r.status} /> },
+    { key: "level", header: t("col.level"), cell: (r) => t(`approve.level.${r.level}`) },
+    {
+      key: "detail",
+      header: t("col.detail"),
+      cell: (r) => (
+        <button type="button" data-ot-view={r.code} onClick={() => setViewing(r)} className={cn(OT_BTN_SECONDARY, "h-8 px-2.5 text-[12px]")}>
+          {t("approve.view")}
+          {r.evidence.length > 0 ? ` (${r.evidence.length})` : ""}
+        </button>
+      ),
+    },
   ];
 
-  const subtitle = data ? t(`approve.subtitle.${data.level}`) : undefined;
+  const subtitle = data ? (data.levels ?? [data.level]).map((l) => t(`approve.subtitle.${l}`)).join(" ") : undefined;
 
   return (
     <div data-ot-panel="approve">
       <SectionCard title={t("approve.title")} subtitle={subtitle}>
-        {data ? (
+        {forbiddenView ? (
+          <ScreenEmpty title={t("approve.notApprover")} hint={t("approve.notApproverHint")} />
+        ) : data ? (
           items.length === 0 ? (
             <ScreenEmpty title={t("approve.empty")} hint={t("approve.emptyHint")} />
           ) : (
@@ -173,6 +199,37 @@ export function OtApprovePanel() {
           <ScreenError title={t("loadError")} onRetry={() => void load()} />
         ) : null}
       </SectionCard>
+
+      <OtModal
+        open={viewing !== null}
+        title={viewing ? t("approve.detailTitle", { code: viewing.code }) : ""}
+        onClose={() => setViewing(null)}
+        footer={
+          <button type="button" onClick={() => setViewing(null)} className={OT_BTN_SECONDARY}>
+            {t("approve.close")}
+          </button>
+        }
+      >
+        {viewing && (
+          <div className="space-y-3 text-[13px]" data-ot-detail>
+            <p className="text-slate-700">
+              <span className="font-semibold">{viewing.user_name ?? t("empty")}</span> · <span className="capitalize">{formatWorkDate(viewing.ot_date, locale, "short")}</span> ·{" "}
+              <span className="tabular-nums">{`${viewing.from_time}–${viewing.to_time}`}</span> · {formatOtHours(viewing.hours, locale)} · {typeLabel(viewing.ot_type)}
+            </p>
+            <p className="whitespace-pre-wrap break-words rounded-lg bg-os-soft px-3 py-2 text-os-ink">{viewing.description}</p>
+            <div>
+              <p className="mb-1 text-[12px] font-semibold text-slate-600">{t("approve.evidence")}</p>
+              <EvidenceList items={viewing.evidence} />
+            </div>
+            <div>
+              <p className="mb-1 text-[12px] font-semibold text-slate-600">{t("approve.history")}</p>
+              <ApprovalHistory events={viewing.history} />
+            </div>
+          </div>
+        )}
+      </OtModal>
+
+      <CorrectionApprovePanel />
 
       <OtModal
         open={returnOpen}

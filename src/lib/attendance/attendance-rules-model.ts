@@ -14,6 +14,8 @@ import { selectableYears } from "@/lib/company-start";
 export const ISO_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 export const DEFAULT_WORK_WEEKDAYS: readonly number[] = Object.freeze([1, 2, 3, 4, 5]);
 export const DEFAULT_ANNUAL_LEAVE_DAYS = 12;
+/** Giờ ra ca mặc định (OGS-423): 18:00 — cùng giờ nhắc Check OUT (TASK-0480). */
+export const DEFAULT_SHIFT_END_MIN = 18 * 60;
 export const ANNUAL_LEAVE_MAX = 366;
 export const GRACE_MINUTES_MAX = 24 * 60 - 1;
 export const HOLIDAY_NAME_MAX = 120;
@@ -28,6 +30,8 @@ export interface AttendanceSettings {
   shiftStartMin: number;
   /** IN muộn hơn giờ vào ca quá số phút này là Vào trễ. */
   graceMinutes: number;
+  /** Giờ ra ca (OGS-423), phút từ 00:00 giờ VN — OUT trước giờ này ở ngày làm việc là Về sớm. */
+  shiftEndMin: number;
   /** Phép năm (ngày) — chỉ lưu. */
   annualLeaveDays: number;
 }
@@ -37,19 +41,28 @@ export interface AttendanceSettingsRow {
   workWeekdays: number[];
   shiftStartMin: number;
   lateGraceMinutes: number;
+  /** OGS-423 — bản đọc cũ không có cột → 18:00. */
+  shiftEndMin?: number | null;
   annualLeaveDays: number;
 }
 
 /** Cài đặt đang dùng: có dòng → theo dòng; chưa có → giờ vào ca / phút trễ của biến môi trường (`envLate`), còn lại số mặc định. */
 export function settingsOf(row: AttendanceSettingsRow | null | undefined, envLate: LateConfig = DEFAULT_LATE_CONFIG): AttendanceSettings {
   if (!row) {
-    return { workWeekdays: [...DEFAULT_WORK_WEEKDAYS], shiftStartMin: envLate.shiftStartMin, graceMinutes: envLate.graceMinutes, annualLeaveDays: DEFAULT_ANNUAL_LEAVE_DAYS };
+    return {
+      workWeekdays: [...DEFAULT_WORK_WEEKDAYS],
+      shiftStartMin: envLate.shiftStartMin,
+      graceMinutes: envLate.graceMinutes,
+      shiftEndMin: DEFAULT_SHIFT_END_MIN,
+      annualLeaveDays: DEFAULT_ANNUAL_LEAVE_DAYS,
+    };
   }
   const days = normalizeWeekdays(row.workWeekdays);
   return {
     workWeekdays: days.length ? days : [...DEFAULT_WORK_WEEKDAYS],
     shiftStartMin: row.shiftStartMin,
     graceMinutes: row.lateGraceMinutes,
+    shiftEndMin: row.shiftEndMin ?? DEFAULT_SHIFT_END_MIN,
     annualLeaveDays: row.annualLeaveDays,
   };
 }
@@ -74,6 +87,8 @@ export const RULES_MSG = {
   bodyInvalid: "Dữ liệu gửi lên không hợp lệ",
   weekdaysRequired: "Chọn ít nhất 1 ngày làm việc trong tuần",
   shiftStartInvalid: "Giờ vào ca không hợp lệ (dạng giờ:phút, vd 09:00)",
+  shiftEndInvalid: "Giờ ra ca không hợp lệ (dạng giờ:phút, vd 18:00)",
+  shiftEndNotAfterStart: "Giờ ra ca phải sau giờ vào ca",
   graceInvalid: "Số phút trễ cho phép phải là số nguyên từ 0 đến 1439",
   annualLeaveInvalid: "Số ngày phép năm phải là số nguyên từ 0 đến 366",
   holidayNameRequired: "Nhập tên ngày lễ",
@@ -87,7 +102,7 @@ export const RULES_MSG = {
   holidayNotFound: "Không tìm thấy ngày nghỉ lễ, tải lại rồi thử lại",
 } as const;
 
-export type SettingsField = "workWeekdays" | "shiftStart" | "graceMinutes" | "annualLeaveDays";
+export type SettingsField = "workWeekdays" | "shiftStart" | "shiftEnd" | "graceMinutes" | "annualLeaveDays";
 export type HolidayField = "date" | "name" | "status" | "note" | "year";
 
 export type FieldParse<T, F extends string> = { ok: true; value: T } | { ok: false; field: F | null; message: string };
@@ -110,8 +125,11 @@ const intIn = (raw: unknown, min: number, max: number): number | null => {
   return typeof v === "number" && Number.isInteger(v) && v >= min && v <= max ? v : null;
 };
 
-/** Thân lưu cài đặt: { work_weekdays: number[], shift_start: "HH:mm", late_grace_minutes, annual_leave_days }. */
-export function parseSettingsInput(body: unknown): FieldParse<AttendanceSettings, SettingsField> {
+/**
+ * Thân lưu cài đặt: { work_weekdays: number[], shift_start: "HH:mm", shift_end?: "HH:mm", late_grace_minutes, annual_leave_days }.
+ * OGS-423: shift_end không gửi (bản App cũ) → shiftEndMin undefined = giữ giờ ra ca đang lưu.
+ */
+export function parseSettingsInput(body: unknown): FieldParse<Omit<AttendanceSettings, "shiftEndMin"> & { shiftEndMin?: number }, SettingsField> {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false, field: null, message: RULES_MSG.bodyInvalid };
   const b = body as Record<string, unknown>;
   const rawDays = Array.isArray(b.work_weekdays) ? b.work_weekdays : [];
@@ -119,11 +137,18 @@ export function parseSettingsInput(body: unknown): FieldParse<AttendanceSettings
   if (workWeekdays.length === 0 || workWeekdays.length !== rawDays.length) return { ok: false, field: "workWeekdays", message: RULES_MSG.weekdaysRequired };
   const shiftStartMin = parseShiftClock(b.shift_start);
   if (shiftStartMin === null) return { ok: false, field: "shiftStart", message: RULES_MSG.shiftStartInvalid };
+  let shiftEndMin: number | undefined;
+  if (b.shift_end !== undefined && b.shift_end !== null) {
+    const end = parseShiftClock(b.shift_end);
+    if (end === null) return { ok: false, field: "shiftEnd", message: RULES_MSG.shiftEndInvalid };
+    if (end <= shiftStartMin) return { ok: false, field: "shiftEnd", message: RULES_MSG.shiftEndNotAfterStart };
+    shiftEndMin = end;
+  }
   const graceMinutes = intIn(b.late_grace_minutes, 0, GRACE_MINUTES_MAX);
   if (graceMinutes === null) return { ok: false, field: "graceMinutes", message: RULES_MSG.graceInvalid };
   const annualLeaveDays = intIn(b.annual_leave_days, 0, ANNUAL_LEAVE_MAX);
   if (annualLeaveDays === null) return { ok: false, field: "annualLeaveDays", message: RULES_MSG.annualLeaveInvalid };
-  return { ok: true, value: { workWeekdays, shiftStartMin, graceMinutes, annualLeaveDays } };
+  return { ok: true, value: { workWeekdays, shiftStartMin, graceMinutes, annualLeaveDays, ...(shiftEndMin === undefined ? {} : { shiftEndMin }) } };
 }
 
 // ---------- Ngày nghỉ lễ ----------
@@ -256,6 +281,8 @@ export interface AttendanceSettingsApi {
   work_weekdays: number[];
   /** "HH:mm" */
   shift_start: string;
+  /** "HH:mm" — giờ ra ca (OGS-423). */
+  shift_end: string;
   late_grace_minutes: number;
   annual_leave_days: number;
   /** Đã có dòng cài đặt chưa (false = đang dùng giá trị dự phòng). */
@@ -288,6 +315,7 @@ export function toSettingsApi(s: AttendanceSettings, saved: boolean, canEdit: bo
   return {
     work_weekdays: [...s.workWeekdays],
     shift_start: formatShiftClock(s.shiftStartMin),
+    shift_end: formatShiftClock(s.shiftEndMin),
     late_grace_minutes: s.graceMinutes,
     annual_leave_days: s.annualLeaveDays,
     saved,

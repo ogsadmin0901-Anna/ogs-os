@@ -13,6 +13,7 @@ import { attendanceTabAllowed, parseAttendanceTab, visibleAttendanceTabs, type A
 import { currentVnMonth, monthKey, workDateOf, ymdOf } from "@/lib/attendance/attendance-model";
 import { canLockOtPeriod } from "@/lib/attendance/ot-model";
 import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
+import { isDirectManager } from "@/lib/attendance/attendance-people-server";
 
 // Chấm công & OT (W39 — OGS-194), mục chung của mọi vai trò: ai đăng nhập cũng chấm được (kể cả CEO, người chưa có vai trò V6.3).
 // Tab "Chấm công của tôi": khối hôm nay (Check IN / Check OUT) + lịch sử theo tháng. Dữ liệu đọc / ghi qua /api/v1/attendance/* — API
@@ -24,16 +25,24 @@ import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
 // OGS-231: tiêu đề "Chấm công & OT" do khung chung in — trang không in lại.
 // OGS-246: tab "Cài đặt chấm công" (?tab=settings, CEO / People / Tài chính & Nhân sự) — Quy tắc tính công + Ngày nghỉ lễ; API
 // /api/v1/attendance/settings, /api/v1/attendance/holidays tự kiểm quyền xem / sửa (403).
+// OGS-423: quản lý trực tiếp theo hồ sơ (Employee.managerId) thấy Duyệt OT + Báo cáo (người mình quản lý) dù không giữ vai Quản lý. Tab
+// "Chấm công của tôi" giữ nguyên, chỉ thêm nút "Đề nghị chỉnh công".
 export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function Page({ searchParams }: { searchParams: SearchParams }) {
   const session = await requireAuth();
-  const [params, role, t] = await Promise.all([searchParams, v63RolesOf(session.user.id), getTranslations("components.attendance")]);
+  const [params, role, t, directManager] = await Promise.all([
+    searchParams,
+    v63RolesOf(session.user.id),
+    getTranslations("components.attendance"),
+    isDirectManager(session.user.id),
+  ]);
   const now = new Date();
   const tab = parseAttendanceTab(params.tab);
-  if (!attendanceTabAllowed(tab, role)) forbidden();
+  const facts = { directManager };
+  if (!attendanceTabAllowed(tab, role, facts)) forbidden();
   const label: Record<AttendanceTab, string> = {
     mine: t("tabMine"),
     "my-ot": t("tabMyOt"),
@@ -41,7 +50,7 @@ export default async function Page({ searchParams }: { searchParams: SearchParam
     report: t("tabReport"),
     settings: t("tabSettings"),
   };
-  const tabs = visibleAttendanceTabs(role).map((key) => ({
+  const tabs = visibleAttendanceTabs(role, facts).map((key) => ({
     key,
     label: label[key],
     href: key === "mine" ? V63_HREF.attendance : `${V63_HREF.attendance}?tab=${key}`,

@@ -735,7 +735,9 @@
           "plan": "Kế hoạch",
           "budget": "Ngân sách",
           "task": "Việc",
-          "code": "Duyệt mã"
+          "code": "Duyệt mã",
+          "ot": "Phiếu OT",
+          "correction": "Chỉnh công"
         },
         "capMot": "Cấp 1",
         "capCeo": "Cấp CEO",
@@ -775,7 +777,9 @@
           "plan": "kế hoạch",
           "budget": "ngân sách",
           "task": "việc",
-          "code": "mã"
+          "code": "mã",
+          "ot": "phiếu OT",
+          "correction": "đề nghị chỉnh công"
         },
         "duyetMaHoi": "Duyệt mã?",
         "duyetMaMoTa": "Gộp mã của “{title}” vào nhánh phát triển theo luồng duyệt mã. Nên xem PR trước khi duyệt.",
@@ -792,7 +796,8 @@
         "lyDoGoiYMa": "Ghi rõ Agent Dev cần sửa gì",
         "choDuyet": "Chờ duyệt",
         "gopLauTieuDe": "Đang chờ gộp, xem PR",
-        "gopLauMoTa": "Đã hơn 4 phút mà mã chưa gộp xong. Mở PR để xem tình trạng."
+        "gopLauMoTa": "Đã hơn 4 phút mà mã chưa gộp xong. Mở PR để xem tình trạng.",
+        "tuChoi": "Từ chối"
       }
     },
     "branding": {
@@ -14653,7 +14658,10 @@
           "user": "Người gửi",
           "department": "Bộ phận",
           "pick": "Chọn",
-          "action": "Thao tác"
+          "action": "Thao tác",
+          "evidence": "Bằng chứng",
+          "level": "Cấp",
+          "detail": "Chi tiết"
         },
         "mine": {
           "title": "Phiếu OT của tôi",
@@ -14681,7 +14689,8 @@
           "resubmit": "Gửi lại",
           "saving": "Đang gửi…",
           "cancel": "Huỷ",
-          "returnReason": "Lý do trả sửa"
+          "returnReason": "Lý do trả sửa",
+          "evidenceSent": "Bằng chứng đã gửi"
         },
         "approve": {
           "title": "Phiếu OT chờ bạn duyệt",
@@ -14703,7 +14712,19 @@
           "returnTitle": "Trả sửa {count} phiếu OT",
           "returnReason": "Lý do trả sửa",
           "returnPlaceholder": "Nêu điều cần sửa, người gửi sẽ thấy lý do này",
-          "returnHint": "Bắt buộc nhập lý do. Phiếu về người gửi để sửa và gửi lại."
+          "returnHint": "Bắt buộc nhập lý do. Phiếu về người gửi để sửa và gửi lại.",
+          "level": {
+            "mgr": "Quản lý trực tiếp",
+            "hr": "Nhân sự",
+            "ceo": "CEO"
+          },
+          "view": "Xem",
+          "detailTitle": "Phiếu {code}",
+          "close": "Đóng",
+          "evidence": "Bằng chứng",
+          "history": "Lịch sử duyệt",
+          "notApprover": "Bạn chưa có phiếu OT nào cần duyệt",
+          "notApproverHint": "Phiếu của người bạn quản lý trực tiếp (theo hồ sơ nhân viên) hoặc phiếu tới cấp Nhân sự / CEO sẽ hiện ở đây."
         },
         "report": {
           "period": "Kỳ",
@@ -14739,7 +14760,13 @@
             "otWeekend": "Giờ OT T7 CN",
             "otHoliday": "Giờ OT lễ",
             "otTotal": "Tổng giờ đã duyệt",
-            "pending": "Phiếu đang chờ"
+            "pending": "Phiếu đang chờ",
+            "workDays": "Ngày công",
+            "late": "Đi trễ",
+            "early": "Về sớm",
+            "missingOut": "Quên bấm Ra ca",
+            "unmarked": "Chưa chấm công",
+            "anomaly": "Bất thường"
           },
           "none": "Chưa có",
           "cards": {
@@ -14751,7 +14778,31 @@
             "pending": "Phiếu OT đang chờ",
             "pendingHint": "Chờ quản lý, Nhân sự hoặc CEO duyệt"
           },
-          "holidayUnconfirmed": "Có ngày lễ chưa xác nhận — công chuẩn chưa trừ các ngày này."
+          "holidayUnconfirmed": "Có ngày lễ chưa xác nhận — công chuẩn chưa trừ các ngày này.",
+          "noData": "Chưa có dữ liệu",
+          "employee": "Nhân viên",
+          "allEmployees": "Tất cả nhân viên",
+          "teamScope": "Người bạn quản lý trực tiếp",
+          "presenceTitle": "Chuyên cần theo người · kỳ {period}",
+          "presenceNote": "Bất thường = vào trễ + về sớm + quên bấm Ra ca + ngày làm việc chưa chấm công. Ngày chưa chấm không tính là nghỉ. Nghỉ phép chưa có dữ liệu.",
+          "day": {
+            "title": "Chi tiết từng ngày",
+            "subtitle": "Ngày làm việc không chấm hiện «Chưa chấm công» — không coi là nghỉ.",
+            "date": "Ngày",
+            "in": "Giờ vào",
+            "out": "Giờ ra",
+            "state": "Tình trạng",
+            "inactive": "Ngoài thời gian làm việc",
+            "unmarked": "Chưa chấm công",
+            "late": "Vào trễ",
+            "early": "Về sớm",
+            "missingOut": "Quên bấm Ra ca",
+            "ok": "Đủ giờ",
+            "holiday": "Ngày lễ",
+            "weekend": "Ngày nghỉ",
+            "future": "Chưa tới",
+            "today": "Hôm nay"
+          }
         }
       },
       "late": "Vào trễ",
@@ -14772,7 +14823,9 @@
           "lateHint": "Vào ca sau {time} là Vào trễ.",
           "annualLeaveHint": "Phép năm hiện chỉ lưu, chưa dùng để tính (chờ tính năng Nghỉ phép).",
           "notSaved": "Đang dùng giá trị mặc định. Bấm Lưu để chốt quy tắc.",
-          "saved": "Đã lưu quy tắc tính công"
+          "saved": "Đã lưu quy tắc tính công",
+          "shiftEnd": "Giờ ra ca",
+          "earlyHint": "Bấm Ra ca trước {time} vào ngày làm việc là Về sớm."
         },
         "holidays": {
           "title": "Ngày nghỉ lễ",
@@ -14808,7 +14861,104 @@
           "monthsTitle": "Công chuẩn theo tháng",
           "monthLine": "Công chuẩn tháng {month} = {days}",
           "monthsHint": "Chỉ đọc, tính theo quy tắc và ngày lễ Đã xác nhận đang lưu."
+        },
+        "otRules": {
+          "title": "Quy tắc OT",
+          "subtitle": "Chỉ để xem — quy tắc đang áp dụng cho phiếu OT.",
+          "type": {
+            "weekday": "Ngày thường",
+            "weekend": "T7, CN",
+            "holiday": "Ngày lễ"
+          },
+          "typeHint": {
+            "weekday": "Làm thêm sau giờ ra ca vào ngày làm việc.",
+            "weekend": "Làm vào thứ Bảy, Chủ nhật.",
+            "holiday": "Làm vào ngày lễ đã xác nhận."
+          },
+          "flow": "Duyệt 3 cấp: quản lý trực tiếp (theo hồ sơ nhân viên) → Nhân sự → CEO. Chỉ thành Đã duyệt sau khi CEO duyệt.",
+          "hours": "Giờ OT = Đến giờ − Từ giờ, làm tròn 2 số lẻ. OT qua nửa đêm tách thành 2 phiếu.",
+          "noMoney": "Không có tiền OT hay hệ số OT ở đây — tính trong bảng lương có quyền riêng."
         }
+      },
+      "colCorrection": "Chỉnh công",
+      "correctionRequest": "Đề nghị chỉnh công",
+      "correctionPending": "Đang chờ duyệt",
+      "correctionSent": "Đã gửi đề nghị chỉnh công — chờ quản lý trực tiếp duyệt",
+      "evidence": {
+        "labelRequired": "Bằng chứng",
+        "labelOptional": "Bằng chứng (không bắt buộc)",
+        "hint": "Ảnh JPG, PNG hoặc PDF, tối đa {max} file",
+        "add": "Thêm file",
+        "uploading": "Đang tải…",
+        "remove": "Bỏ file {name}",
+        "wrongType": "File {name} không phải ảnh JPG, PNG hoặc PDF",
+        "tooMany": "Tối đa {max} file",
+        "uploadFailed": "Không tải được file {name}, thử lại",
+        "none": "Không có file bằng chứng",
+        "open": "Mở file {name}"
+      },
+      "history": {
+        "action": {
+          "submitted": "Gửi",
+          "approved": "Duyệt",
+          "returned": "Trả sửa",
+          "rejected": "Từ chối"
+        },
+        "level": {
+          "mgr": "Quản lý trực tiếp",
+          "hr": "Nhân sự",
+          "ceo": "CEO"
+        },
+        "unknownActor": "Không rõ người"
+      },
+      "correction": {
+        "status": {
+          "pending_mgr": "Chờ quản lý duyệt",
+          "pending_hr": "Chờ Nhân sự duyệt",
+          "approved": "Đã duyệt",
+          "rejected": "Từ chối"
+        },
+        "original": "Giờ gốc",
+        "proposed": "Giờ đề nghị",
+        "noRecord": "Chưa chấm công",
+        "noTime": "—",
+        "reason": "Lý do",
+        "evidence": "Bằng chứng",
+        "showHistory": "Xem lịch sử",
+        "hideHistory": "Ẩn lịch sử",
+        "showDetail": "Xem chi tiết",
+        "hideDetail": "Ẩn chi tiết",
+        "approve": "Duyệt",
+        "reject": "Từ chối",
+        "working": "Đang xử lý…",
+        "cancel": "Huỷ",
+        "approveTitle": "Đề nghị chỉnh công chờ bạn duyệt",
+        "approveSubtitle": {
+          "mgr": "Đề nghị của người bạn quản lý trực tiếp đang Chờ quản lý duyệt.",
+          "hr": "Đề nghị đang Chờ Nhân sự duyệt — duyệt xong giờ chấm công được cập nhật."
+        },
+        "approveEmpty": "Không có đề nghị chỉnh công nào chờ bạn duyệt",
+        "approveEmptyHint": "Đề nghị tới cấp duyệt của bạn sẽ hiện ở đây.",
+        "approvedToast": "Đã duyệt đề nghị chỉnh công {date}",
+        "rejectedToast": "Đã từ chối đề nghị chỉnh công {date}",
+        "rejectTitle": "Từ chối đề nghị chỉnh công {date}",
+        "rejectReason": "Lý do từ chối",
+        "rejectPlaceholder": "Người gửi sẽ thấy lý do này",
+        "loadError": "Không tải được đề nghị chỉnh công",
+        "formTitle": "Đề nghị chỉnh công",
+        "formHint": "Chỉ cho ngày đã qua. Cần lý do và ít nhất 1 file bằng chứng. Quản lý trực tiếp rồi Nhân sự duyệt xong thì giờ chấm công mới được cập nhật.",
+        "date": "Ngày công",
+        "checkIn": "Giờ vào đề nghị",
+        "checkOut": "Giờ ra đề nghị",
+        "datePastOnly": "Chỉ chọn ngày đã qua",
+        "outAfterIn": "Giờ ra phải sau giờ vào",
+        "reasonPlaceholder": "Vd: quên bấm Ra ca, máy lỗi, đi gặp khách từ sáng…",
+        "send": "Gửi đề nghị",
+        "sending": "Đang gửi…",
+        "mineTitle": "Đề nghị chỉnh công của tôi",
+        "mineSubtitle": "Trạng thái, lý do từ chối và lịch sử duyệt.",
+        "mineEmpty": "Bạn chưa gửi đề nghị chỉnh công nào",
+        "mineEmptyHint": "Bấm «Đề nghị chỉnh công» trên ngày cần sửa giờ."
       }
     },
     "companyHub": {
@@ -19450,7 +19600,7 @@
     "otNhapNoiDung": "Nhập Nội dung công việc",
     "otNoiDungToiDa": "Nội dung công việc tối đa {max} ký tự",
     "otTrungGio": "Trùng giờ với phiếu OT {codes} của bạn cùng ngày",
-    "otChuaCoManager": "Chưa có quản lý duyệt, liên hệ Nhân sự",
+    "otChuaCoManager": "Bạn chưa có quản lý trực tiếp hợp lệ trong hồ sơ nhân viên — nhờ Nhân sự cập nhật hồ sơ rồi gửi lại",
     "otKyDaKhoaKhongGui": "Kỳ {period} đã khoá, không gửi, sửa hay duyệt phiếu OT trong kỳ này được",
     "otKhongTimThayPhieu": "Không tìm thấy phiếu OT",
     "otChiSuaPhieuTraSua": "Chỉ sửa và gửi lại được phiếu đang Trả sửa",
@@ -19804,6 +19954,31 @@
     "finBnkConDotChi": "Giao dịch đang gắn đợt chi — xoá đợt chi trước",
     "finMatchTheoDotChi": "Dòng khớp này đi theo đợt chi — chỉ sửa được Ghi chú, đổi số tiền ở đợt chi của khoản chi",
     "finPayLyDoQuaDai": "Lý do quá dài",
-    "finMatchDotThuVuotGomVat": "Hóa đơn {code}: thêm đợt thu này thì tổng chặng về OGS vượt số tiền gồm VAT — kiểm lại số tiền khớp, hoặc nối chặng thu đã nhập với giao dịch ở trang hóa đơn"
+    "finMatchDotThuVuotGomVat": "Hóa đơn {code}: thêm đợt thu này thì tổng chặng về OGS vượt số tiền gồm VAT — kiểm lại số tiền khớp, hoặc nối chặng thu đã nhập với giao dịch ở trang hóa đơn",
+    "otKhongDuyetPhieuCuaMinh": "Không duyệt được phiếu của chính mình: {codes}. Không phiếu nào được đổi",
+    "otNhanVienKhongHopLe": "Nhân viên không hợp lệ hoặc ngoài phạm vi bạn được xem",
+    "ccGioRaCaKhongHopLe": "Giờ ra ca không hợp lệ (dạng giờ:phút, vd 18:00)",
+    "ccGioRaCaPhaiSauGioVao": "Giờ ra ca phải sau giờ vào ca",
+    "chinhCongNgayKhongHopLe": "Ngày công không hợp lệ",
+    "chinhCongChiNgayDaQua": "Chỉ đề nghị chỉnh công cho ngày đã qua",
+    "chinhCongGioVaoKhongHopLe": "Giờ vào không hợp lệ (dạng giờ:phút)",
+    "chinhCongGioRaKhongHopLe": "Giờ ra không hợp lệ (dạng giờ:phút)",
+    "chinhCongGioRaSauGioVao": "Giờ ra phải sau giờ vào",
+    "chinhCongNhapLyDo": "Nhập lý do đề nghị chỉnh công",
+    "chinhCongLyDoToiDa": "Lý do tối đa {max} ký tự",
+    "chinhCongCanBangChung": "Đính kèm ít nhất 1 file bằng chứng (ảnh jpg, png hoặc PDF)",
+    "chinhCongToiDaBangChung": "Tối đa {max} file bằng chứng",
+    "chinhCongBangChungKhongHopLe": "File bằng chứng không hợp lệ hoặc đã dùng cho phiếu khác — tải lại file",
+    "chinhCongTrungPhieuDangCho": "Ngày {date} đã có đề nghị chỉnh công đang chờ duyệt",
+    "chinhCongChuaCoHoSo": "Bạn chưa có hồ sơ nhân viên — nhờ Nhân sự tạo hồ sơ trước khi đề nghị chỉnh công",
+    "chinhCongKyDaKhoa": "Kỳ {period} đã khoá, không chỉnh công ngày trong kỳ này được",
+    "chinhCongKhongTimThay": "Không tìm thấy đề nghị chỉnh công",
+    "chinhCongThieuQuyetDinh": "Thiếu quyết định Duyệt hoặc Từ chối",
+    "chinhCongNhapLyDoTuChoi": "Nhập lý do từ chối",
+    "chinhCongKhongChoBanDuyet": "Đề nghị này không chờ bạn duyệt",
+    "chinhCongKhongTuDuyet": "Không duyệt được đề nghị của chính mình",
+    "chinhCongDaDoiTrangThai": "Đề nghị đã đổi trạng thái — tải lại rồi thử lại",
+    "bangChungChuaCoHoSo": "Bạn chưa có hồ sơ nhân viên — nhờ Nhân sự tạo hồ sơ trước khi tải bằng chứng",
+    "bangChungTaiNhieuChuaDung": "Bạn đã tải nhiều file chưa dùng — gửi phiếu hoặc tải lại trang rồi thử lại"
   }
 }

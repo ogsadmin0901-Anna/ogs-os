@@ -121,11 +121,12 @@ test("AC5: giờ vào ca 08:30 + trễ 30 phút → Check IN 09:05 là Vào tr�
 });
 
 test("cài đặt: chưa có dòng → env làm dự phòng + T2–T6 + phép năm 12; có dòng → theo dòng", () => {
-  assert.deepEqual(settingsOf(null), { workWeekdays: [1, 2, 3, 4, 5], shiftStartMin: 540, graceMinutes: 30, annualLeaveDays: 12 });
+  assert.deepEqual(settingsOf(null), { workWeekdays: [1, 2, 3, 4, 5], shiftStartMin: 540, graceMinutes: 30, shiftEndMin: 1080, annualLeaveDays: 12 });
   const env = lateConfigFromEnv({ ATTENDANCE_SHIFT_START: "08:00", ATTENDANCE_LATE_GRACE_MINUTES: "15" });
-  assert.deepEqual(settingsOf(null, env), { workWeekdays: [1, 2, 3, 4, 5], shiftStartMin: 480, graceMinutes: 15, annualLeaveDays: 12 });
+  assert.deepEqual(settingsOf(null, env), { workWeekdays: [1, 2, 3, 4, 5], shiftStartMin: 480, graceMinutes: 15, shiftEndMin: 1080, annualLeaveDays: 12 });
   const row = { workWeekdays: [6, 1, 2, 2], shiftStartMin: 510, lateGraceMinutes: 10, annualLeaveDays: 14 };
-  assert.deepEqual(settingsOf(row, env), { workWeekdays: [1, 2, 6], shiftStartMin: 510, graceMinutes: 10, annualLeaveDays: 14 });
+  assert.deepEqual(settingsOf(row, env), { workWeekdays: [1, 2, 6], shiftStartMin: 510, graceMinutes: 10, shiftEndMin: 1080, annualLeaveDays: 14 });
+  assert.equal(settingsOf({ ...row, shiftEndMin: 1050 }, env).shiftEndMin, 1050);
 });
 
 test("lưu quy tắc: kiểm từng ô, câu báo rõ", () => {
@@ -143,6 +144,12 @@ test("lưu quy tắc: kiểm từng ô, câu báo rõ", () => {
   assert.deepEqual(bad({ late_grace_minutes: "2.5" }), ["graceMinutes", RULES_MSG.graceInvalid]);
   assert.deepEqual(bad({ annual_leave_days: 400 }), ["annualLeaveDays", RULES_MSG.annualLeaveInvalid]);
   assert.equal(parseSettingsInput(null).ok, false);
+  // OGS-423: giờ ra ca — không gửi thì giữ giờ đang lưu; gửi thì phải đúng dạng và sau giờ vào ca.
+  assert.equal(r.ok && r.value.shiftEndMin, undefined);
+  const withEnd = parseSettingsInput({ ...ok, shift_end: "18:00" });
+  assert.ok(withEnd.ok && withEnd.value.shiftEndMin === 1080);
+  assert.deepEqual(bad({ shift_end: "18h" }), ["shiftEnd", RULES_MSG.shiftEndInvalid]);
+  assert.deepEqual(bad({ shift_end: "08:00" }), ["shiftEnd", RULES_MSG.shiftEndNotAfterStart]);
 });
 
 test("ngày lễ: Đã xác nhận phải có ngày (lỗi ở ô Ngày); Chưa xác nhận được trống ngày, lấy năm gửi lên", () => {
@@ -194,7 +201,8 @@ test("AC1: báo cáo, ô Vào trễ 'Tất cả bộ phận', Excel và Khoá k�
   const compute = server.slice(server.indexOf("async function computeReport"), server.indexOf("async function countLateInPeriod"));
   assert.match(compute, /AND: \[\n\s+humanEmployeeWhere\(\),/, "danh sách người (cả kỳ đã khoá) lọc bot");
   const late = server.slice(server.indexOf("async function countLateInPeriod"));
-  assert.match(late, /department === "all" \? \{ user: humanUserWhere\(\) \}/);
+  assert.match(late, /everyone \? \{ user: humanUserWhere\(\) \}/);
+  assert.match(server, /const everyone = full && report\.department === "all" && employee === "all";/);
   // Khoá kỳ + Excel dùng chung computeReport.
   assert.match(server, /const \{ report \} = await computeReport\(tx, period, "all"\);/);
   assert.match(read("src/lib/system-users.ts"), /role: \{ not: "SYSTEM" \}/);
@@ -234,7 +242,7 @@ test("AC7 / AC8: Excel có Công chuẩn, Công thực tế, Ngày PC cơm; Ngh�
   assert.match(compute, /new Map\(snapshot\.map\(\(s\) => \[s\.empId, \{ std: numOrNull\(s\.stdDays\), worked: numOrNull\(s\.workedDays\), meal: numOrNull\(s\.mealDays\) \}\]\)\)/);
   // Kỳ mở mới có missingDays (người chưa gắn tài khoản); kỳ đã khoá không bịa số.
   assert.match(compute, /const missingDays: OtDaySums \| undefined = open \? \{ std: open\.std, worked: 0, meal: 0 \} : undefined;/);
-  assert.match(compute, /buildReportRows\(\{[^}]*missingDays \}\)/);
+  assert.match(compute, /buildReportRows\(\{[^}]*missingDays, stats: dayStats\?\.stats \}\)/);
   // Khoá kỳ mới lưu 3 cột công vào bản chốt; Nghỉ phép / Nghỉ không phép không ghi.
   const lock = server.slice(server.indexOf("export async function lockOtPeriod"));
   for (const c of ["stdDays", "workedDays", "mealDays"]) assert.match(lock, new RegExp(`${c}: r\\.\\w+ === null \\? null : new Prisma\\.Decimal`));

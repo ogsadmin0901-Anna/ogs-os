@@ -13,24 +13,27 @@ import { attendanceTabAllowed } from "@/lib/app-shell/v63-frame-model";
 import { currentVnMonth, monthKey } from "@/lib/attendance/attendance-model";
 import { canLockOtPeriod } from "@/lib/attendance/ot-model";
 import { loadOtDepartmentOptions, otActorOf } from "@/lib/attendance/ot-server";
+import { isDirectManager } from "@/lib/attendance/attendance-people-server";
 
 // Tab 7 "Chấm công & OT" của People (OGS-204 → OGS-416 thành tab thật): màn quản lý Báo cáo · Duyệt OT · Cài đặt chấm công, dùng lại
 // đúng các khối của trang /attendance (OGS-195, OGS-246). Ai thấy mục nào theo attendanceTabAllowed — cùng luật /attendance; API
 // /api/v1/attendance/* tự kiểm vai lại (403). Mở ?tab= ngoài quyền → màn Không có quyền như /attendance.
 // AC4: "Chấm công của tôi" / "OT của tôi" KHÔNG có ở đây — chỉ ở mục Chấm công & OT của menu trái (/attendance).
+// OGS-423: quản lý trực tiếp theo hồ sơ cũng thấy Duyệt OT + Báo cáo (team mình). Duyệt OT có thêm khối Đề nghị chỉnh công.
 export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function HrAttendancePage({ searchParams }: { searchParams: SearchParams }) {
   const [{ session, viewer }, params] = await Promise.all([requireHrDirectoryPage(), searchParams]);
-  const [nav, role, t, ta] = await Promise.all([
+  const [nav, role, t, ta, directManager] = await Promise.all([
     loadHrNavAccess(session, viewer),
     v63RolesOf(session.user.id),
     getTranslations("app.dashboard.hr.attendance.page"),
     getTranslations("components.attendance"),
+    isDirectManager(session.user.id),
   ]);
-  const visible = hrAttendanceTabs((tab) => attendanceTabAllowed(tab, role));
+  const visible = hrAttendanceTabs((tab) => attendanceTabAllowed(tab, role, { directManager }));
   const tab = parseHrAttendanceTab(params.tab, visible);
   if (tab === "forbidden") forbidden();
   const label: Record<HrAttendanceTab, string> = {

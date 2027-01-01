@@ -1,8 +1,11 @@
 import type { PermissionKey } from "@/lib/rbac/catalog";
 import { parseV63Roles, v63HasRole, type V63RoleInput } from "@/lib/rbac/v63-model";
+import type { ApprovalEventApi, EvidenceApi } from "@/lib/attendance/attendance-correction-model";
+import type { DayDetail } from "@/lib/attendance/attendance-team-model";
 
 // Phiếu OT V6.3 (OGS-195, W39 / W40) — luật THUẦN, dùng chung máy chủ / màn hình / test (ot-model.test.ts).
-//  - Chỉ Commercial Staff gửi. Duyệt lần lượt: Manager cùng team V6.3 (mgr) → People (hr) → CEO (ceo) → Đã duyệt.
+//  - Chỉ Commercial Staff gửi. Duyệt lần lượt: quản lý trực tiếp theo hồ sơ (mgr — OGS-423: Employee.managerId, không cần vai Quản lý)
+//    → People (hr) → CEO (ceo) → Đã duyệt. Người gửi không duyệt phiếu của chính mình ở cấp nào.
 //  - Trả sửa ở cấp nào cũng về người gửi (lý do bắt buộc); gửi lại → duyệt lại từ Manager.
 //  - Giờ do máy chủ tính: (Đến giờ − Từ giờ) phút / 60, làm tròn 2 số lẻ. Đến giờ ≤ Từ giờ bị chặn (OT qua nửa đêm tách 2 phiếu).
 //  - Kỳ = tháng dương lịch theo ngày OT ("YYYY-MM"). Kỳ đã khoá (có bản chốt attendance_periods) → không gửi / sửa / duyệt / trả sửa.
@@ -41,7 +44,7 @@ export const OT_MSG = {
   descriptionRequired: "Nhập Nội dung công việc",
   descriptionTooLong: "Nội dung công việc tối đa {max} ký tự",
   overlap: "Trùng giờ với phiếu OT {codes} của bạn cùng ngày",
-  noManager: "Chưa có Manager duyệt, liên hệ People",
+  noManager: "Bạn chưa có quản lý trực tiếp hợp lệ trong hồ sơ nhân viên — nhờ Nhân sự cập nhật hồ sơ rồi gửi lại",
   periodLocked: "Kỳ {period} đã khoá, không gửi, sửa hay duyệt phiếu OT trong kỳ này được",
   notFound: "Không tìm thấy phiếu OT",
   notReturned: "Chỉ sửa và gửi lại được phiếu đang Trả sửa",
@@ -51,10 +54,12 @@ export const OT_MSG = {
   reasonRequired: "Nhập lý do trả sửa",
   reasonTooLong: "Lý do trả sửa tối đa {max} ký tự",
   batchWrongLevel: "Không đúng cấp duyệt của bạn: {codes}. Không phiếu nào được đổi",
+  batchOwn: "Không duyệt được phiếu của chính mình: {codes}. Không phiếu nào được đổi",
   batchLocked: "Phiếu thuộc kỳ đã khoá: {codes}. Không phiếu nào được đổi",
   batchChanged: "Phiếu đã đổi trạng thái, tải lại rồi thử lại: {codes}. Không phiếu nào được đổi",
   periodInvalid: "Kỳ không hợp lệ (dạng YYYY-MM)",
   departmentInvalid: "Bộ phận không hợp lệ",
+  employeeInvalid: "Nhân viên không hợp lệ hoặc ngoài phạm vi bạn được xem",
   periodAlreadyLocked: "Kỳ {period} đã khoá rồi",
   periodFuture: "Chưa tới kỳ {period}, chưa khoá được",
   periodEmpty: "Kỳ {period} không có nhân viên nào để khoá",
@@ -104,6 +109,19 @@ export function approveLevelOf(a: OtActorFacts): OtLevel | null {
   if (!a.has("ot.approve")) return null;
   for (const role of parseV63Roles(a.role)) {
     if (v63HasRole(role, "mgr")) return "mgr";
+    if (v63HasRole(role, "ppl")) return "hr";
+    if (v63HasRole(role, "ceo")) return "ceo";
+  }
+  return null;
+}
+
+/**
+ * OGS-423 — cấp duyệt theo VAI: chỉ People (hr) và CEO (ceo). Cấp Manager KHÔNG theo vai nữa mà theo quản lý trực tiếp trong hồ sơ
+ * (Employee.managerId — D6), xét từng phiếu (otActLevel). Nhiều vai: lấy vai đứng trước (vai chính trước), bỏ qua vai Quản lý.
+ */
+export function roleApproveLevelOf(a: OtActorFacts): Exclude<OtLevel, "mgr"> | null {
+  if (!a.has("ot.approve")) return null;
+  for (const role of parseV63Roles(a.role)) {
     if (v63HasRole(role, "ppl")) return "hr";
     if (v63HasRole(role, "ceo")) return "ceo";
   }
@@ -299,47 +317,74 @@ export interface OtBatchRow {
   code: string;
   status: string;
   period: string;
-  /** Team V6.3 hiện tại của người gửi (chỉ dùng ở cấp Manager). */
-  userTeamId: string | null;
+  /** Người gửi phiếu. */
+  userId: string;
+  /** Tài khoản quản lý trực tiếp HỢP LỆ hiện tại của người gửi (OGS-423) — null = chưa có / không hợp lệ. */
+  managerUserId: string | null;
 }
 
-export type OtBatchCheck = { ok: true } | { ok: false; status: 403 | 409; code: string; message: string; codes: string[] };
+/** Người bấm duyệt: id + cấp theo vai (roleApproveLevelOf). */
+export interface OtApproverFacts {
+  userId: string;
+  roleLevel: Exclude<OtLevel, "mgr"> | null;
+}
 
 /**
- * Kiểm cả lô trước khi đổi (tất cả hoặc không gì cả). Dòng lỗi:
- *  - không đúng cấp: phiếu đang chờ cấp khác, hoặc (cấp Manager) người gửi không thuộc team mình quản lý → 403;
+ * Cấp mà người bấm duyệt được phiếu này NGAY BÂY GIỜ (OGS-423), null = không được: phiếu của chính mình → null ở mọi cấp; Chờ Manager →
+ * chỉ quản lý trực tiếp hợp lệ của người gửi; Chờ HR / Chờ CEO → người có đúng cấp theo vai. Đã duyệt / Trả sửa → null.
+ */
+export function otActLevel(row: Pick<OtBatchRow, "status" | "userId" | "managerUserId">, actor: OtApproverFacts): OtLevel | null {
+  if (row.userId === actor.userId) return null;
+  const level = levelOfStatus(row.status);
+  if (!level) return null;
+  if (level === "mgr") return row.managerUserId !== null && row.managerUserId === actor.userId ? "mgr" : null;
+  return actor.roleLevel === level ? level : null;
+}
+
+export type OtBatchCheck =
+  | { ok: true; levels: Map<string, OtLevel> }
+  | { ok: false; status: 403 | 409; code: string; message: string; codes: string[] };
+
+/**
+ * Kiểm cả lô trước khi đổi (tất cả hoặc không gì cả). Mỗi phiếu duyệt ở cấp của chính nó (otActLevel) — 1 người vừa là quản lý trực tiếp
+ * vừa là Nhân sự có thể duyệt lô gồm cả 2 cấp. Dòng lỗi:
+ *  - phiếu của chính mình → 403;
+ *  - không đúng cấp (chờ cấp khác, hoặc Chờ Manager mà mình không phải quản lý trực tiếp của người gửi) → 403;
  *  - thuộc kỳ đã khoá → 409;
  *  - đã Đã duyệt / Trả sửa hoặc không còn → 409.
- * Có lỗi không đúng cấp → báo lỗi đó trước (403); còn lại báo kỳ khoá rồi đổi trạng thái.
  */
 export function checkOtBatch(input: {
   ids: readonly string[];
   rows: readonly OtBatchRow[];
-  level: OtLevel;
+  actor: OtApproverFacts;
   lockedPeriods: ReadonlySet<string>;
-  /** Team V6.3 Manager được duyệt (chỉ cấp mgr). */
-  managerTeamIds?: ReadonlySet<string>;
 }): OtBatchCheck {
   const byId = new Map(input.rows.map((r) => [r.id, r]));
+  const own: string[] = [];
   const wrong: string[] = [];
   const locked: string[] = [];
   const changed: string[] = [];
+  const levels = new Map<string, OtLevel>();
   for (const id of input.ids) {
     const row = byId.get(id);
-    if (!row) {
-      changed.push(id);
+    if (!row || !levelOfStatus(row.status)) {
+      changed.push(row?.code ?? id);
       continue;
     }
-    const rowLevel = levelOfStatus(row.status);
-    if (!rowLevel) changed.push(row.code);
-    else if (rowLevel !== input.level) wrong.push(row.code);
-    else if (input.level === "mgr" && !(row.userTeamId && input.managerTeamIds?.has(row.userTeamId))) wrong.push(row.code);
+    if (row.userId === input.actor.userId) {
+      own.push(row.code);
+      continue;
+    }
+    const level = otActLevel(row, input.actor);
+    if (!level) wrong.push(row.code);
     else if (input.lockedPeriods.has(row.period)) locked.push(row.code);
+    else levels.set(id, level);
   }
+  if (own.length) return { ok: false, status: 403, code: "ot_own", message: otMsg(OT_MSG.batchOwn, { codes: own.join(", ") }), codes: own };
   if (wrong.length) return { ok: false, status: 403, code: "ot_wrong_level", message: otMsg(OT_MSG.batchWrongLevel, { codes: wrong.join(", ") }), codes: wrong };
   if (locked.length) return { ok: false, status: 409, code: "ot_period_locked", message: otMsg(OT_MSG.batchLocked, { codes: locked.join(", ") }), codes: locked };
   if (changed.length) return { ok: false, status: 409, code: "ot_changed", message: otMsg(OT_MSG.batchChanged, { codes: changed.join(", ") }), codes: changed };
-  return { ok: true };
+  return { ok: true, levels };
 }
 
 // ---------- Báo cáo ----------
@@ -422,6 +467,13 @@ export interface OtReportRow {
   ot_holiday_h: number;
   ot_total_h: number;
   pending_count: number;
+  /** OGS-423 — số lần theo người trong kỳ (null = không tính: hồ sơ chưa có tài khoản, hoặc nơi gọi không cần). */
+  late_count: number | null;
+  early_count: number | null;
+  missing_out_count: number | null;
+  /** Ngày làm việc đã qua không chấm («Chưa chấm công» — không coi là Nghỉ). */
+  unmarked_count: number | null;
+  anomaly_count: number | null;
 }
 
 export interface OtReportEmployee {
@@ -447,6 +499,14 @@ export interface OtDaySums {
   meal: number | null;
 }
 
+function statsOf(
+  s: { late: number; early: number; missing_out: number; unmarked: number; anomalies: number } | undefined,
+): Pick<OtReportRow, "late_count" | "early_count" | "missing_out_count" | "unmarked_count" | "anomaly_count"> {
+  return s
+    ? { late_count: s.late, early_count: s.early, missing_out_count: s.missing_out, unmarked_count: s.unmarked, anomaly_count: s.anomalies }
+    : { late_count: null, early_count: null, missing_out_count: null, unmarked_count: null, anomaly_count: null };
+}
+
 /**
  * Dựng dòng báo cáo: mỗi nhân viên 1 dòng, xếp theo Emp_ID. Giờ OT lấy từ `sums` (kỳ đang mở: tính từ phiếu Đã duyệt; kỳ đã khoá:
  * bản chốt — khoá theo emp_key) — `sumsBy` chọn khoá tra (userId hay employee id). Phiếu đang chờ tính theo userId.
@@ -460,6 +520,8 @@ export function buildReportRows(input: {
   pending: ReadonlyMap<string, number>;
   days?: ReadonlyMap<string, OtDaySums>;
   missingDays?: OtDaySums;
+  /** OGS-423 — Vào trễ / Về sớm / Quên Check Out / Chưa chấm công / Bất thường theo userId. */
+  stats?: ReadonlyMap<string, { late: number; early: number; missing_out: number; unmarked: number; anomalies: number }>;
 }): OtReportRow[] {
   const zero: OtHourSums = { weekday: 0, weekend: 0, holiday: 0 };
   const noDays: OtDaySums = input.missingDays ?? { std: null, worked: null, meal: null };
@@ -483,6 +545,7 @@ export function buildReportRows(input: {
       ot_holiday_h: s.holiday,
       ot_total_h: totalHours(s),
       pending_count: (e.userId && input.pending.get(e.userId)) || 0,
+      ...statsOf(e.userId ? input.stats?.get(e.userId) : undefined),
     };
   });
   return rows.sort(compareReportRows);
@@ -528,8 +591,12 @@ export function exportRowOf(period: string, row: OtReportRow): OtExportCell[] {
   ];
 }
 
+/** OGS-423 (AC7): tên file ghi rõ kỳ dữ liệu từ ngày – đến ngày, vd Timesheet-Import-2027-01-01_den_2027-01-31.xlsx. */
 export function exportFileName(period: string): string {
-  return `Timesheet-Import-${period}.xlsx`;
+  const y = Number(period.slice(0, 4));
+  const m = Number(period.slice(5, 7));
+  const last = String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0");
+  return `Timesheet-Import-${period}-01_den_${period}-${last}.xlsx`;
 }
 
 // ---------- Dữ liệu API (snake_case — dùng chung web + App) ----------
@@ -551,6 +618,15 @@ export interface OtRequestApi {
   user_name: string | null;
   created_at: string;
   updated_at: string;
+  /** Bằng chứng (OGS-423) — có ở «OT của tôi» và «Duyệt OT». */
+  evidence?: EvidenceApi[];
+}
+
+/** Phiếu trong danh sách Duyệt OT (OGS-423): cấp đang chờ + bằng chứng + lịch sử. */
+export interface OtPendingItemApi extends OtRequestApi {
+  level: OtLevel;
+  evidence: EvidenceApi[];
+  history: ApprovalEventApi[];
 }
 
 export interface OtRequestRowLike {
@@ -605,9 +681,25 @@ export interface OtReportData {
   holiday_unconfirmed: boolean;
 }
 
+/** Lựa chọn ô Nhân viên của báo cáo (OGS-423). */
+export interface OtEmployeeOption {
+  id: string;
+  label: string;
+}
+
 export interface OtReportApi extends OtReportData {
   /** Số lần vào trễ trong kỳ (OGS-193): đếm từ attendance_logs của người đang lọc. KHÔNG xuất Excel. */
   late_count: number;
+  /** OGS-423 — "all": People / CEO xem cả công ty; "team": quản lý trực tiếp xem người mình quản lý. */
+  scope: "all" | "team";
+  /** Xuất Excel HR Master được không (chỉ People / CEO — như hiện nay). */
+  can_export: boolean;
+  /** "all" hoặc id hồ sơ đang lọc. */
+  employee: string;
+  /** Nhân viên trong phạm vi + bộ phận đang lọc (ô Nhân viên). */
+  employee_options: OtEmployeeOption[];
+  /** Chi tiết từng ngày khi lọc 1 nhân viên có tài khoản; còn lại null. */
+  days: DayDetail[] | null;
 }
 
 // ---------- 4 thẻ trên báo cáo (OGS-193) ----------
