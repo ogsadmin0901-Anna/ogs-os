@@ -153,7 +153,8 @@ test("máy chủ: cổng dùng chung có kiểm loại space bị chặn; trang 
   }
   assert.match(read("src/app/(dashboard)/hr/employees/[id]/page.tsx"), /!detail\.isSelf && !\(await canViewHrDirectory\(session\.user\.id\)\)/);
   const hrActions = read("src/actions/hr-employees.ts");
-  assert.equal((hrActions.match(/await requireHrDirectory\(\)/g) ?? []).length, 2);
+  // listEmployees, exportEmployees, getEmployeeDrawer (OGS-419 — drawer tab Nhân viên).
+  assert.equal((hrActions.match(/await requireHrDirectory\(\)/g) ?? []).length, 3);
   assert.doesNotMatch(hrActions, /requireHrViewer/);
 });
 

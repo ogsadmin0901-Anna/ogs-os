@@ -2538,6 +2538,8 @@ model User {
   // Nhân sự (OGS-13): hồ sơ NV gắn với tài khoản này + các lần sửa hồ sơ do người này làm
   employee                    Employee?              @relation("EmployeeUser")
   employeeHistoryEdits        EmployeeHistory[]      @relation("EmployeeHistoryActor")
+  /// Mục checklist nghỉ việc người này đã tick (OGS-419).
+  employeeOffboardingTicks    EmployeeOffboardingItem[] @relation("EmployeeOffboardingDoneBy")
   employeeSalaryEdits         EmployeeSalary[]       @relation("EmployeeSalaryCreator")
   employeeTaxEdits            EmployeeTaxInsurance[] @relation("EmployeeTaxInsuranceEditor")
   hrAccessLogs                HrAccessLog[]          @relation("HrAccessLogActor")
@@ -6158,6 +6160,10 @@ model Employee {
   reports        Employee[]      @relation("EmployeeManager")
   status         EmployeeStatus  @default(ACTIVE)
   startDate      DateTime?       @db.Date
+  /// Ngày nghỉ việc + lý do (OGS-419) — ghi khi bấm "Nghỉ việc" trong drawer (actions/hr-employees.ts resignEmployee). Lý do là dữ liệu
+  /// nhạy cảm (chỉ hr.manage + chính chủ). Hồ sơ cũ: rỗng. SQL: prisma/sql/2027-01-01-ogs419-employee-offboarding.sql.
+  resignedAt     DateTime?       @db.Date
+  resignReason   String?         @db.VarChar(500)
   createdAt      DateTime        @default(now()) @db.Timestamptz()
   updatedAt      DateTime        @updatedAt @db.Timestamptz()
 
@@ -6174,6 +6180,8 @@ model Employee {
   headOfDepartments    HrDepartment[]             @relation("HrDepartmentHead")
   /// Việc HR & FIN có nhắc tới nhân viên này (OGS-148).
   relatedWorkItems     WorkItemEmployee[]
+  /// Checklist nghỉ việc (OGS-419): 1 dòng / mục, tạo khi bấm "Nghỉ việc".
+  offboardingItems     EmployeeOffboardingItem[]
 
   @@index([departmentId])
   @@index([managerId])
@@ -6293,6 +6301,24 @@ model EmployeeHistory {
 
   @@index([employeeId, createdAt])
   @@map("hr_employee_history")
+}
+
+/// Checklist nghỉ việc (OGS-419): mỗi nhân viên 1 dòng cho mỗi mục (itemCode — danh sách mục cố định ở
+/// src/lib/hr/offboarding-model.ts OFFBOARDING_ITEMS; thêm mục = thêm mã, không đổi bảng). Chỉ hr.manage xem / tick; mỗi lần tick ghi
+/// EmployeeHistory. Không xoá khi nhân viên đi làm lại.
+model EmployeeOffboardingItem {
+  id           String    @id @default(cuid(2)) @db.VarChar(30)
+  employeeId   String    @db.VarChar(30)
+  employee     Employee  @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  itemCode     String    @db.VarChar(40)
+  done         Boolean   @default(false)
+  doneByUserId String?   @db.VarChar(30)
+  doneBy       User?     @relation("EmployeeOffboardingDoneBy", fields: [doneByUserId], references: [id], onDelete: SetNull)
+  doneAt       DateTime? @db.Timestamptz()
+  createdAt    DateTime  @default(now()) @db.Timestamptz()
+
+  @@unique([employeeId, itemCode])
+  @@map("hr_employee_offboarding_item")
 }
 
 /// Khách CRM ↔ Task (OGS-61, tab "Dự án & Việc" của hồ sơ khách). Task được ở space khác với khách; 1 task gắn được nhiều khách;
