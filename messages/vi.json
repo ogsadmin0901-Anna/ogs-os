@@ -122,6 +122,7 @@
             "nguonCode": "Bản phát hành"
           },
           "editor": {
+            "quayLaiApMau": "Quay lại Áp mẫu việc",
             "chonMau": "Chọn mẫu",
             "sua": "Sửa",
             "coBanMoi": "Có bản mẫu mới từ phát hành",
@@ -15323,6 +15324,7 @@
         "ghiChu2": "Vận hành thương mại (trước là trang riêng) nay nằm trong Khách hàng, theo phạm vi khách của từng vai trò. Tài chính không có tab này."
       },
       "apply": {
+        "suaMau": "Sửa mẫu",
         "moTa": "Chọn nhãn, dự án và ngày bắt đầu, xem trước bộ việc chuẩn rồi xác nhận một lần.",
         "khongApDuoc": "Vai trò {role} không áp được mẫu việc.",
         "chuaCoMau": "Chưa có mẫu việc cho nguồn tăng trưởng này. Gửi danh sách việc chuẩn (SOP) để thêm mẫu.",

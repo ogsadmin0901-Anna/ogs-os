@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { CustomSelect } from "@/components/custom-select";
@@ -13,16 +15,20 @@ import { previewTemplateApplication } from "@/actions/process-templates";
 import { applyTemplateFromClients } from "@/actions/clients-screen";
 import { actionErrorMessage } from "@/lib/action-error";
 import { isYmd } from "@/lib/calendar-time";
-import { commerceTabHref } from "@/lib/crm/clients-screen-model";
+import { applyTemplateHref, commerceTabHref } from "@/lib/crm/clients-screen-model";
 import { GROWTH_SOURCE_LABEL, type GrowthSource } from "@/lib/crm/growth-source-model";
 import type { ApplySetup } from "@/lib/crm/clients-apply-server";
 import type { TemplatePreview } from "@/lib/process-templates/types";
+import { editableTemplateKeyOf } from "@/lib/process-templates/template-edit-model";
+import { processTemplateEditHref } from "@/lib/process-templates/template-nav-model";
 import { cn } from "@/lib/utils";
 
 // Form màn "Áp mẫu việc" (W08 — OGS-247, Mockup Phần 5): Nguồn tăng trưởng (chỉ đọc) · Mẫu việc (chỉ đọc; nguồn có nhiều mẫu → ô chọn) · Nhãn
 // hàng · Dự án · Ngày bắt đầu → hàng thẻ số (Việc chính · Việc con · Việc lặp lại) → bảng "Xem trước bộ việc" (ô tick · Việc · PIC · Hạn · Lặp
 // lại; dòng tên nhóm nền xám; việc con thụt "↳", PIC "Theo việc chính") → "Xác nhận áp mẫu" / "Hủy". Xem trước + tạo dùng lại lõi Áp mẫu quy
 // trình (OGS-67 / OGS-215). Áp lại cùng nguồn + nhãn + dự án → "Mẫu này đã áp cho dự án này, không tạo trùng.", không tạo.
+// OGS-433: nút "Sửa mẫu" ở đầu thẻ "Xem trước bộ việc" (CEO / Admin, mẫu sửa được — hiện cả khi chưa chọn nhãn / dự án) → màn sửa mẫu đúng
+// mẫu đang chọn, kèm đường quay lại màn này.
 
 type Step = TemplatePreview["steps"][number];
 type PreviewState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: TemplatePreview };
@@ -30,11 +36,27 @@ type PreviewState = { status: "idle" } | { status: "loading" } | { status: "erro
 const REPEATS = new Set(["daily", "weekly", "monthly"]);
 const ddmm = (ymd: string | undefined) => (ymd ? `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}` : "");
 
-export function ApplyTemplateForm({ spaceId, source, setup, today }: { spaceId: string; source: GrowthSource; setup: ApplySetup; today: string }) {
+export function ApplyTemplateForm({
+  spaceId,
+  source,
+  setup,
+  today,
+  initialVersionId,
+  canEditTemplates,
+}: {
+  spaceId: string;
+  source: GrowthSource;
+  setup: ApplySetup;
+  today: string;
+  /** Mẫu chọn sẵn (quay về từ màn sửa mẫu); rỗng → mẫu đầu. */
+  initialVersionId?: string;
+  /** CEO / Admin — máy chủ kiểm bằng canEditProcessTemplates. */
+  canEditTemplates?: boolean;
+}) {
   const t = useTranslations("components.clients.apply");
   const tCycle = useTranslations("components.projects.applyTemplateDialog.cycle");
   const router = useRouter();
-  const [versionId, setVersionId] = useState(setup.templates[0]?.versionId ?? "");
+  const [versionId, setVersionId] = useState(initialVersionId || (setup.templates[0]?.versionId ?? ""));
   const [brandId, setBrandId] = useState("");
   const [projectId, setProjectId] = useState("");
   const [startDate, setStartDate] = useState(today);
@@ -50,6 +72,7 @@ export function ApplyTemplateForm({ spaceId, source, setup, today }: { spaceId: 
   );
   const template = setup.templates.find((x) => x.versionId === versionId) ?? null;
   const ready = !!(template && brand && projectId && isYmd(startDate));
+  const editKey = canEditTemplates ? editableTemplateKeyOf(template?.name) : null;
 
   // Đổi mẫu / nhãn / dự án / ngày → xem trước lại (bước đã có việc → không tick, khoá).
   useEffect(() => {
@@ -175,7 +198,21 @@ export function ApplyTemplateForm({ spaceId, source, setup, today }: { spaceId: 
         <Kpi label={t("viecLapLai")} value={data ? steps.filter((s) => s.cycle && REPEATS.has(s.cycle)).length : null} />
       </div>
 
-      <ClientsCard title={t("xemTruoc")}>
+      <ClientsCard
+        title={t("xemTruoc")}
+        action={
+          editKey ? (
+            <Link
+              href={processTemplateEditHref(editKey, applyTemplateHref(spaceId, source))}
+              data-apply-edit-template={editKey}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-4 text-[13px] font-medium text-os-ink hover:bg-os-page"
+            >
+              <Pencil aria-hidden className="size-4" />
+              {t("suaMau")}
+            </Link>
+          ) : null
+        }
+      >
         {!ready ? (
           <p className="py-3 text-[13px] text-os-muted">{t("chonDuDeXem")}</p>
         ) : preview.status === "loading" || preview.status === "idle" ? (
