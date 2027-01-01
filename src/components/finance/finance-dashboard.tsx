@@ -16,12 +16,15 @@ import {
   type DashboardView,
   type QuickPnlKey,
 } from "@/lib/finance/finance-dashboard-model";
+import { monthSlash } from "@/lib/finance/finance-year-period";
 import { cn } from "@/lib/utils";
 
 // Tab Tổng quan của /finance — FIN Studio V4 (OGS-401). Cách tính: finance-dashboard-model.ts. Bố cục theo mockup V4: tiêu đề kỳ → 4 KPI
 // (Doanh thu ghi nhận · Số dư NH · Phải thu · Phải trả) → Thu / Chi thực tế / Dòng tiền ròng → biểu đồ thu – chi + P&L nhanh → Việc cần xử lý
 // → callout đối chiếu. Tiền đủ chữ số, căn phải (không viết tắt "tr" / "tỷ"); chưa có số → "Chưa có dữ liệu" / N/A, không hiện 0 giả.
 // Điện thoại: KPI 2 cột, bảng cuộn ngang với cột tên dính trái (V4Table). Đang tải: khung (finance-frame.tsx); lỗi: page.tsx (Thử lại).
+// OGS-434: kỳ "Cả năm YYYY" → tiêu đề "Cả năm 2026", biểu đồ 12 cột (nhãn ngắn "01…12" để đọc được ở 390px; tháng chưa có dữ liệu / chưa
+// tới để trống), ghi chú "Chưa có dữ liệu: 12/2026" dưới đúng thẻ số (ngân hàng / doanh thu / chi phí).
 
 const TAG_CLASS = { red: "bg-red-50 text-red-700", amber: "bg-amber-50 text-amber-800" } as const;
 const NA = "N/A";
@@ -75,8 +78,15 @@ export function FinanceDashboard({
   const money = (n: number) => f.vnd(n);
   const { range, bank } = view;
   const monthText = (m: string) => periodLabel(m, locale, pt);
-  const periodText =
-    range.fromMonth === range.toMonth ? t("thang", { month: monthText(range.fromMonth) }) : t("nhieuThang", { from: monthText(range.fromMonth), to: monthText(range.toMonth) });
+  const periodText = view.year
+    ? t("caNam", { year: view.year })
+    : range.fromMonth === range.toMonth
+      ? t("thang", { month: monthText(range.fromMonth) })
+      : t("nhieuThang", { from: monthText(range.fromMonth), to: monthText(range.toMonth) });
+  // OGS-434: tháng thiếu dữ liệu (chỉ kỳ năm) — ghi chú dưới thẻ số, không hiện số 0.
+  const missingNote = (months: readonly string[], key: "thieuDuLieu" | "thieuDoanhThu" | "thieuChiPhi" = "thieuDuLieu") =>
+    months.length > 0 ? <span className="mt-0.5 block font-medium text-amber-700">{t(key, { months: months.map(monthSlash).join(", ") })}</span> : null;
+  const bankMissing = missingNote(view.missing.bank);
   const pct = (r: number) => new Intl.NumberFormat(locale === "en" ? "en-US" : "vi-VN", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(r);
   const scopedNote = view.scoped ? <span className="mt-0.5 block font-medium text-os-warning">{t("khongTheoBoLoc")}</span> : null;
 
@@ -101,9 +111,11 @@ export function FinanceDashboard({
 
   const hasCash = bank.hasActivity;
   const net = bank.moneyIn - bank.totalOut;
-  const max = Math.max(0, ...view.chart.flatMap((c) => [c.moneyIn, c.totalOut]));
+  const max = Math.max(0, ...view.chart.flatMap((c) => [c.moneyIn ?? 0, c.totalOut ?? 0]));
   const height = (v: number) => (max > 0 ? `${Math.max(v > 0 ? 2 : 0, Math.round((v / max) * 100))}%` : "0%");
   const lastFlow = view.chart[view.chart.length - 1];
+  // Kỳ năm: tháng chưa tới (sau tháng tính công nợ = tháng hiện tại) không vào danh sách dưới biểu đồ (cột vẫn có, để trống).
+  const listed = view.year ? view.chart.filter((c) => c.month <= view.asOf.slice(0, 7)) : view.chart;
 
   type PnlLine = { key: QuickPnlKey | "RATIO"; label: string; value: string };
   const pnlRows: PnlLine[] = [
@@ -148,7 +160,20 @@ export function FinanceDashboard({
       {header}
 
       <div role="group" aria-label={t("nhomKpi")} className="mb-2 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-        <Card dark label={t("doanhThu")} value={view.revenue === null ? t("chuaCoDuLieu") : money(view.revenue)} muted={view.revenue === null} hint={t("doanhThuGoiY")} />
+        <Card
+          dark
+          label={t("doanhThu")}
+          value={view.revenue === null ? t("chuaCoDuLieu") : money(view.revenue)}
+          muted={view.revenue === null}
+          hint={
+            <>
+              {t("doanhThuGoiY")}
+              {view.missing.revenue.length > 0 && (
+                <span className="mt-0.5 block font-semibold text-white">{t("thieuDuLieu", { months: view.missing.revenue.map(monthSlash).join(", ") })}</span>
+              )}
+            </>
+          }
+        />
         {bank.closing === null ? (
           <Card
             label={t("soDuNganHang")}
@@ -157,6 +182,7 @@ export function FinanceDashboard({
             hint={
               <>
                 {t("chuaCoDauKyGoiY", { month: monthText(range.fromMonth) })}
+                {bankMissing}
                 {scopedNote}
               </>
             }
@@ -168,6 +194,7 @@ export function FinanceDashboard({
             hint={
               <>
                 {t("soDuGoiY", { opening: money(bank.opening ?? 0), in: money(bank.moneyIn), out: money(bank.totalOut) })}
+                {bankMissing}
                 {scopedNote}
               </>
             }
@@ -196,21 +223,33 @@ export function FinanceDashboard({
       </div>
 
       <div role="group" aria-label={t("nhomDongTien")} className="mb-3 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
-        <Card label={t("thuThucTe")} value={hasCash ? money(bank.moneyIn) : t("chuaCoDuLieu")} muted={!hasCash} hint={t("thuGoiY")} />
-        <Card label={t("chiThucTe")} value={hasCash ? money(bank.totalOut) : t("chuaCoDuLieu")} muted={!hasCash} hint={t("chiGoiY")} />
-        <Card label={t("dongTienRong")} value={hasCash ? money(net) : t("chuaCoDuLieu")} muted={!hasCash} hint={t("dongTienGoiY")} />
+        <Card label={t("thuThucTe")} value={hasCash ? money(bank.moneyIn) : t("chuaCoDuLieu")} muted={!hasCash} hint={<>{t("thuGoiY")}{bankMissing}</>} />
+        <Card label={t("chiThucTe")} value={hasCash ? money(bank.totalOut) : t("chuaCoDuLieu")} muted={!hasCash} hint={<>{t("chiGoiY")}{bankMissing}</>} />
+        <Card label={t("dongTienRong")} value={hasCash ? money(net) : t("chuaCoDuLieu")} muted={!hasCash} hint={<>{t("dongTienGoiY")}{bankMissing}</>} />
       </div>
 
       <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-[1.25fr_1fr]">
         <Panel title={t("xuHuong")}>
-          <div role="img" aria-label={t("bieuDoAria", { count: view.chart.length })} className="flex h-[170px] items-end gap-4 border-b border-os-line px-2 pt-4">
+          <div
+            role="img"
+            aria-label={view.year ? t("bieuDoNamAria", { year: view.year }) : t("bieuDoAria", { count: view.chart.length })}
+            data-fin-chart={view.year ? "year" : "months"}
+            className={cn("flex h-[170px] items-end border-b border-os-line pt-4", view.year ? "gap-0.5 px-0.5 sm:gap-2 sm:px-1" : "gap-4 px-2")}
+          >
             {view.chart.map((c) => (
-              <div key={c.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
-                <div className="flex h-full w-3/4 items-end justify-center gap-1.5">
-                  <i className="block w-2/5 rounded-t-md bg-os-accent" style={{ height: height(c.moneyIn) }} title={`${t("tienVao")}: ${money(c.moneyIn)}`} />
-                  <i className="block w-2/5 rounded-t-md bg-lime-200" style={{ height: height(c.totalOut) }} title={`${t("tienRa")}: ${money(c.totalOut)}`} />
-                </div>
-                <span className="text-[11px] text-slate-500">{monthText(c.month)}</span>
+              <div key={c.month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                {c.moneyIn === null || c.totalOut === null ? (
+                  // Tháng chưa có dữ liệu / chưa tới: để trống, không vẽ cột 0.
+                  <div className="h-full w-full" title={`${monthText(c.month)}: ${t("chuaCoDuLieu")}`} />
+                ) : (
+                  <div className={cn("flex h-full items-end justify-center", view.year ? "w-full gap-px sm:w-3/4 sm:gap-1" : "w-3/4 gap-1.5")}>
+                    <i className="block w-2/5 rounded-t-md bg-os-accent" style={{ height: height(c.moneyIn) }} title={`${monthText(c.month)} · ${t("tienVao")}: ${money(c.moneyIn)}`} />
+                    <i className="block w-2/5 rounded-t-md bg-lime-200" style={{ height: height(c.totalOut) }} title={`${monthText(c.month)} · ${t("tienRa")}: ${money(c.totalOut)}`} />
+                  </div>
+                )}
+                <span className={cn("whitespace-nowrap text-slate-500", view.year ? "text-[10px] sm:text-[11px]" : "text-[11px]")}>
+                  {view.year ? c.month.slice(5, 7) : monthText(c.month)}
+                </span>
               </div>
             ))}
           </div>
@@ -226,15 +265,21 @@ export function FinanceDashboard({
           </div>
           {lastFlow && (
             <ul className="mt-3 space-y-1 text-[12px] text-slate-600">
-              {view.chart.map((c) => (
-                <li key={c.month} className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
-                  <span>{t("thangVaoRa", { month: monthText(c.month), in: money(c.moneyIn), out: money(c.totalOut) })}</span>
-                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", c.moneyIn - c.totalOut < 0 ? "bg-red-50 text-red-700" : "bg-os-accent-soft text-os-accent-ink")}>
-                    {c.moneyIn - c.totalOut > 0 ? "+" : ""}
-                    {money(c.moneyIn - c.totalOut)}
-                  </span>
-                </li>
-              ))}
+              {listed.map((c) =>
+                c.moneyIn === null || c.totalOut === null ? (
+                  <li key={c.month} className="flex flex-wrap items-center justify-between gap-2 text-slate-500">
+                    <span>{t("thangChuaCo", { month: monthText(c.month) })}</span>
+                  </li>
+                ) : (
+                  <li key={c.month} className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                    <span>{t("thangVaoRa", { month: monthText(c.month), in: money(c.moneyIn), out: money(c.totalOut) })}</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", c.moneyIn - c.totalOut < 0 ? "bg-red-50 text-red-700" : "bg-os-accent-soft text-os-accent-ink")}>
+                      {c.moneyIn - c.totalOut > 0 ? "+" : ""}
+                      {money(c.moneyIn - c.totalOut)}
+                    </span>
+                  </li>
+                ),
+              )}
             </ul>
           )}
         </Panel>
@@ -243,6 +288,12 @@ export function FinanceDashboard({
           <div className="rounded-lg border border-os-line">
             <V4Table columns={pnlColumns} rows={pnlRows} rowKey={(r) => r.key} ariaLabel={t("pnlNhanh")} minWidth="min-w-[320px]" />
           </div>
+          {(view.missing.revenue.length > 0 || view.missing.expense.length > 0) && (
+            <p className="mt-2 text-[12px] leading-snug">
+              {missingNote(view.missing.revenue, "thieuDoanhThu")}
+              {missingNote(view.missing.expense, "thieuChiPhi")}
+            </p>
+          )}
           <p className="mt-2 text-[12px] text-slate-500">
             <Link href={pnlHref} className="font-semibold text-os-accent hover:underline">
               {t("chiTietPnl")}

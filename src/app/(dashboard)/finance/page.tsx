@@ -44,7 +44,8 @@ import {
   type FinanceFilters,
 } from "@/lib/finance/finance-filter-model";
 import { cleanArApQuery, isArApAlert, parseAsOf, vendorOptionsOf } from "@/lib/finance/arap-tab-model";
-import { bankPeriodMonths, bankPeriodOf, isBankReconStatus, parseBankAccount } from "@/lib/finance/bank-tab-model";
+import { bankPeriodMonths, bankPeriodOfRange, isBankReconStatus, parseBankAccount } from "@/lib/finance/bank-tab-model";
+import { isYearPeriod, yearPeriodOptions } from "@/lib/finance/finance-year-period";
 import { parseBankMatch } from "@/lib/finance/revenue-tab-model";
 import { pnlPeriodKeyOf, type DashAlertTarget } from "@/lib/finance/finance-dashboard-model";
 import type { FinanceViewer } from "@/lib/finance/finance-model";
@@ -157,10 +158,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       label: tSub(sub),
       href: `${financeHref({ tab: loc.tab, sub }, filters, defaults)}${arapTab && asOf !== today ? `&asof=${asOf}` : ""}`,
     }));
-  // OGS-404: Kỳ của tab Ngân hàng & Đối soát = tháng của ngày Từ; Tài khoản riêng của tab.
+  // OGS-404: Kỳ của tab Ngân hàng & Đối soát = tháng của ngày Từ; Tài khoản riêng của tab. OGS-434: Từ–Đến trọn 1 năm → kỳ cả năm.
   const bankTab = loc.tab === "bank";
   const bankAccount = bankTab ? parseBankAccount(params.account) : null;
-  const bankPeriod = bankPeriodOf(filters.from);
+  const bankPeriod = bankPeriodOfRange(filters.from, filters.to);
+  const bankYear = isYearPeriod(bankPeriod);
 
   let body: ReactNode;
   let options: Awaited<ReturnType<typeof loadScopeOptions>> | null = null;
@@ -212,7 +214,13 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
       bankMatch={revenueInvoices ? parseBankMatch(params.match) : undefined}
       bankFilters={
         bankTab
-          ? { period: bankPeriod, periods: bankPeriodMonths(monthOfYmd(defaults.from), bankPeriod), account: bankAccount, accounts: bankAccounts }
+          ? {
+              period: bankPeriod,
+              periods: bankPeriodMonths(monthOfYmd(defaults.from), bankYear ? undefined : bankPeriod),
+              years: yearPeriodOptions(monthOfYmd(defaults.from), bankYear ? bankPeriod : null),
+              account: bankAccount,
+              accounts: bankAccounts,
+            }
           : undefined
       }
       arapFilters={
@@ -317,7 +325,7 @@ async function renderTab(
       );
     }
     case "bank": {
-      // OGS-404: 1 tab, 2 sub-tab. Kỳ = tháng của ngày Từ; ?account= lọc giao dịch (KPI + đối chiếu số dư chỉ khi Tất cả); ?status= 4 trạng thái.
+      // OGS-404: 1 tab, 2 sub-tab. Kỳ = tháng của ngày Từ (OGS-434: hoặc cả năm); ?account= lọc giao dịch (KPI + đối chiếu số dư chỉ khi Tất cả); ?status= 4 trạng thái.
       const account = parseBankAccount(params.account);
       const status = isBankReconStatus(filters.status) ? filters.status : null;
       if (loc.sub === "reconciliation") {

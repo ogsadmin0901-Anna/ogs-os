@@ -2,6 +2,7 @@ import { COMPANY_START_MONTH } from "@/lib/company-start";
 import { RECON_AMOUNT_TOLERANCE, RECON_DATE_TOLERANCE_DAYS, dayGap, type DocType, type MonthRow } from "@/lib/finance/bank-sheet06-model";
 import type { Sheet05Record } from "@/lib/finance/bank-sheet05-model";
 import { bankBalanceOf } from "@/lib/finance/bank-balance-model";
+import { fullYearOf, inPeriod, isYearPeriod, missingMonthsOf, yearMonths } from "@/lib/finance/finance-year-period";
 
 // OGS-404 — tab "Ngân hàng & Đối soát" của /finance (FIN Studio V4): gộp Giao dịch NH + Đối soát thành 1 tab, 2 sub-tab.
 // THUẦN (không DB, không giờ hệ thống), dùng chung server + client. Test: bank-tab-model.test.ts.
@@ -116,6 +117,14 @@ export function bankPeriodOf(from: string): string {
   return from.slice(0, 7);
 }
 
+/**
+ * OGS-434: kỳ của tab từ Từ–Đến — trọn 1 năm (01/01 – 31/12) → năm "YYYY"; khoảng khác → tháng của ngày Từ (đúng bankPeriodOf cũ, link cũ
+ * mở như trước).
+ */
+export function bankPeriodOfRange(from: string, to: string): string {
+  return fullYearOf(from, to) ?? bankPeriodOf(from);
+}
+
 /** Lựa chọn của ô Kỳ: từ tháng hiện tại lùi về tháng bắt đầu (01/2026), mới trước. Kỳ đang chọn ngoài khoảng → thêm vào. */
 export function bankPeriodMonths(current: string, selected?: string, start: string = COMPANY_START_MONTH): string[] {
   const out: string[] = [];
@@ -135,15 +144,15 @@ export function bankAccountsOf(rows: readonly Pick<BankTxnLike, "account">[]): s
 }
 
 export interface BankRowFilter {
-  /** "YYYY-MM". */
+  /** Kỳ: tháng "YYYY-MM" hoặc năm "YYYY" (OGS-434). */
   month: string;
   account: string | null;
   status: BankReconStatus | null;
 }
 
-/** Lọc giao dịch theo kỳ (Transaction Date trong tháng) + tài khoản + trạng thái đối soát. */
+/** Lọc giao dịch theo kỳ (Transaction Date trong tháng — OGS-434: hoặc trong năm) + tài khoản + trạng thái đối soát. */
 export function filterBankRows<T extends BankTxnLike>(rows: readonly T[], f: BankRowFilter): T[] {
-  return rows.filter((r) => r.date.slice(0, 7) === f.month && (!f.account || r.account?.trim() === f.account) && (!f.status || txnReconStatus(r) === f.status));
+  return rows.filter((r) => inPeriod(r.date, f.month) && (!f.account || r.account?.trim() === f.account) && (!f.status || txnReconStatus(r) === f.status));
 }
 
 // ---------- 4 KPI theo kỳ ----------
@@ -164,6 +173,11 @@ export interface BankPeriodSummary {
   statementClosing: number | null;
   /** Chênh lệch = Cuối kỳ − Closing sao kê; null khi thiếu 1 trong 2. */
   diff: number | null;
+  /**
+   * OGS-434 — chỉ có ở kỳ năm: tháng đã qua / đang chạy chưa có dòng ở Bảng B sheet 06 ("Chưa có dữ liệu: 12/2026"). Kỳ tháng: undefined
+   * (giữ nguyên số kỳ tháng như trước).
+   */
+  missingMonths?: string[];
 }
 
 const numOf = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -182,6 +196,38 @@ export function bankPeriodSummary(months: readonly MonthRow[], month: string): B
     month,
     months.find((m) => m.month === month),
   );
+}
+
+/**
+ * OGS-434 — 4 KPI của kỳ NĂM từ Bảng B: Đầu kỳ = Opening tháng 01 (thiếu → null, không tự bù, không cộng dồn 12 số dư); Vào / Ra = tổng 12
+ * tháng; Cuối kỳ = Đầu + Vào − Ra — cùng hàm bankBalanceOf với Tổng quan / CEO. Closing sao kê + Chênh lệch cả năm CHỈ theo Closing tháng 12
+ * (thiếu → null, không lấy tháng khác thay).
+ */
+export function bankYearSummary(months: readonly MonthRow[], year: string, currentMonth: string): BankPeriodSummary {
+  const list = yearMonths(year);
+  const { opening, moneyIn, moneyOut, fees, totalOut, closing } = bankBalanceOf(months, list[0], list[11]);
+  const statementClosing = numOf(months.find((m) => m.month === list[11])?.record["Closing (sao kê)"]);
+  return {
+    month: year,
+    opening,
+    moneyIn,
+    moneyOut,
+    fees,
+    totalOut,
+    closing,
+    statementClosing,
+    diff: closing === null || statementClosing === null ? null : closing - statementClosing,
+    missingMonths: missingMonthsOf(
+      months.map((m) => m.month),
+      list,
+      currentMonth,
+    ),
+  };
+}
+
+/** OGS-434: 4 KPI của kỳ đang chọn — năm → bankYearSummary; tháng → bankPeriodSummary (y như trước). */
+export function bankSummaryOfPeriod(months: readonly MonthRow[], period: string, currentMonth: string): BankPeriodSummary {
+  return isYearPeriod(period) ? bankYearSummary(months, period, currentMonth) : bankPeriodSummary(months, period);
 }
 
 /** Bảng "Đối chiếu số dư sao kê" — mỗi tháng của Bảng B 1 dòng, mới trước. */

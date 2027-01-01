@@ -10,17 +10,21 @@
 //     Phải trả theo luật OGS-403: khoản chi ĐÃ DUYỆT, còn phải trả = gồm VAT − Σ đợt chi (tới ngày tính).
 //  4. Thu thực tế / Chi thực tế = Tiền vào / Tiền ra (Money Out + Phí + VAT phí) của sổ ngân hàng trong kỳ — có cả cọc, thu hộ. Dòng tiền
 //     ròng = Thu − Chi (KHÔNG phải số dư).
-//  5. Biểu đồ: Tiền vào / ra 3 tháng liền nhau kết thúc ở tháng cuối kỳ.
+//  5. Biểu đồ: Tiền vào / ra 3 tháng liền nhau kết thúc ở tháng cuối kỳ. OGS-434: kỳ trọn 1 năm → 12 tháng của năm; tháng chưa có dòng Bảng B
+//     hoặc chưa tới → null ("không có dữ liệu", để trống — không vẽ 0).
 //  6. P&L nhanh: Doanh thu, Lãi gộp, EBITDA, NPAT của buildPnlReport cùng kỳ + tỷ lệ NPAT / Doanh thu (Doanh thu 0 → null = N/A).
 //  7. Việc cần xử lý: phải thu / phải trả quá hạn, sắp đến hạn (≤ DUE_SOON_DAYS ngày), giao dịch NH chưa khớp trong kỳ (Matching Status
 //     sheet 05), hóa đơn / khoản chi trong kỳ thiếu chứng từ (docMissing).
+//  8. OGS-434 — kỳ trọn 1 năm: ghi chú tháng thiếu dữ liệu (chỉ tháng đã qua / đang chạy): ngân hàng = tháng chưa có dòng Bảng B sheet 06;
+//     doanh thu = tháng không có hóa đơn Doanh thu; chi phí = tháng không có khoản chi Ghi P&L. Kỳ khác: không ghi chú (số y như trước).
 
 import { HELD_REVENUE_TYPES } from "@/lib/finance/revenue-tab-model";
 import { withVat, type AgingView } from "@/lib/finance/finance-formulas";
 import { monthBounds, monthOfYmd, monthsEndingAt } from "@/lib/finance/finance-filter-model";
 import { buildPnlReport, EMPTY_FILTERS, parsePeriodKey, type PnlCell, type PnlFilters, type PnlPeriod, type PnlRowKey } from "@/lib/finance/pnl-model";
-import { inRevenuePeriod } from "@/lib/finance/revenue-recognition";
-import { bankBalanceOf, bankFlowsByMonth, type BankBalance, type BankMonthFlow } from "@/lib/finance/bank-balance-model";
+import { inRevenuePeriod, revenueDateOf } from "@/lib/finance/revenue-recognition";
+import { bankBalanceOf, bankFlowsByMonth, type BankBalance } from "@/lib/finance/bank-balance-model";
+import { missingMonthsOf } from "@/lib/finance/finance-year-period";
 import type { MonthRow } from "@/lib/finance/bank-sheet06-model";
 import { docMissing } from "@/lib/finance/finance-model";
 import { countsAsRevenue } from "@/lib/finance/finance-catalog";
@@ -133,6 +137,17 @@ export function dashboardRange(from: string, to: string): DashboardRange {
 /** Tháng của biểu đồ: 3 tháng kết thúc ở tháng cuối kỳ. */
 export function dashboardChartMonths(toMonth: string): string[] {
   return monthsEndingAt(toMonth, DASHBOARD_CHART_MONTHS);
+}
+
+/** OGS-434: kỳ là trọn 1 năm (12 tháng 01 → 12 cùng năm) → năm "YYYY"; kỳ khác → null. */
+export function dashboardYearOf(range: Pick<DashboardRange, "months" | "fromMonth" | "toMonth">): string | null {
+  const y = range.fromMonth.slice(0, 4);
+  return range.months.length === 12 && range.fromMonth === `${y}-01` && range.toMonth === `${y}-12` ? y : null;
+}
+
+/** OGS-434: tháng của biểu đồ theo kỳ — trọn 1 năm → 12 tháng của năm; kỳ khác → 3 tháng kết thúc ở tháng cuối kỳ (dashboardChartMonths). */
+export function dashboardChartMonthsOf(range: DashboardRange): string[] {
+  return dashboardYearOf(range) ? [...range.months] : dashboardChartMonths(range.toMonth);
 }
 
 /** Ngày tính công nợ: ngày cuối kỳ; kỳ chưa qua (cuối kỳ ≥ hôm nay) → hôm nay (đúng tab Công nợ). */
@@ -276,8 +291,28 @@ export function unmatchedOf(txns: readonly DashBankTxn[]): { count: number; amou
 
 // ---------- Màn hình ----------
 
+/** 1 cột biểu đồ thu – chi. null = tháng không có dữ liệu (chưa có dòng Bảng B) hoặc chưa tới — chỉ ở kỳ năm (OGS-434). */
+export interface DashChartMonth {
+  month: string;
+  moneyIn: number | null;
+  /** Money Out + Phí + VAT phí. */
+  totalOut: number | null;
+}
+
+/** OGS-434: tháng thiếu dữ liệu của kỳ năm (tăng dần, "YYYY-MM"); kỳ khác → mảng rỗng. */
+export interface DashMissing {
+  /** Chưa có dòng Bảng B sheet 06 (Số dư NH, Thu / Chi thực tế). */
+  bank: string[];
+  /** Không có hóa đơn Doanh thu (Doanh thu ghi nhận). */
+  revenue: string[];
+  /** Không có khoản chi Ghi P&L (P&L nhanh). */
+  expense: string[];
+}
+
 export interface DashboardView {
   range: DashboardRange;
+  /** OGS-434: kỳ trọn 1 năm → "YYYY" (ô kỳ / tiêu đề "Cả năm 2026", biểu đồ 12 tháng); kỳ khác → null. */
+  year: string | null;
   /** Ngày tính Phải thu / Phải trả. */
   asOf: string;
   /** Kỳ chứa hôm nay (pill "Kỳ đang mở"). */
@@ -291,7 +326,8 @@ export interface DashboardView {
   /** Đặt cọc + Thu hộ (gồm VAT) có ngày trong kỳ — tách khỏi doanh thu (callout đối chiếu). */
   held: number;
   bank: BankBalance;
-  chart: BankMonthFlow[];
+  chart: DashChartMonth[];
+  missing: DashMissing;
   receivable: { total: number; overdue: number; count: number };
   payable: { total: number; overdue: number; count: number };
   pnl: QuickPnl;
@@ -337,6 +373,29 @@ export function buildDashboard(input: {
   const values = { REVENUE: actual("REVENUE"), GROSS: actual("GROSS"), EBITDA: actual("EBITDA"), NPAT: actual("NPAT") };
   const hasRevenueInvoice = inPeriod.some((i) => countsAsRevenue(i.revenueType));
   const bank = bankBalanceOf(input.bankRows, range.fromMonth, range.toMonth);
+  const year = dashboardYearOf(range);
+  const currentMonth = input.today.slice(0, 7);
+  const bankMonths = new Set(input.bankRows.map((r) => r.month));
+  const flows = bankFlowsByMonth(input.bankRows, dashboardChartMonthsOf(range));
+  // Kỳ năm: tháng chưa có dòng Bảng B / chưa tới → null (để trống). Kỳ khác: y như trước (tháng không có giao dịch = 0).
+  const chart: DashChartMonth[] = year
+    ? flows.map((c) => (c.month > currentMonth || !bankMonths.has(c.month) ? { month: c.month, moneyIn: null, totalOut: null } : c))
+    : flows;
+  const missing: DashMissing = year
+    ? {
+        bank: missingMonthsOf(bankMonths, range.months, currentMonth),
+        revenue: missingMonthsOf(
+          inPeriod.filter((i) => countsAsRevenue(i.revenueType)).map((i) => (revenueDateOf({ revenueRecognitionDate: i.revenueRecognitionDate ?? null, issueDate: i.issueDate }) ?? "").slice(0, 7)),
+          range.months,
+          currentMonth,
+        ),
+        expense: missingMonthsOf(
+          input.expenses.map((e) => e.date.slice(0, 7)),
+          range.months,
+          currentMonth,
+        ),
+      }
+    : { bank: [], revenue: [], expense: [] };
 
   const arA = agingAlerts(input.ar);
   const apA = agingAlerts(input.ap);
@@ -356,6 +415,7 @@ export function buildDashboard(input: {
 
   return {
     range,
+    year,
     asOf,
     current: range.from <= input.today && input.today <= range.to,
     scoped: input.scoped,
@@ -365,7 +425,8 @@ export function buildDashboard(input: {
       .filter((i) => (HELD_REVENUE_TYPES as readonly string[]).includes(i.revenueType))
       .reduce((s, i) => s + withVat(i.amountExVat, i.vatRate ?? 0), 0),
     bank,
-    chart: bankFlowsByMonth(input.bankRows, dashboardChartMonths(range.toMonth)),
+    chart,
+    missing,
     receivable: { total: input.ar.total, overdue: arA.overdue.amount, count: input.ar.rows.length },
     payable: { total: input.ap.total, overdue: apA.overdue.amount, count: input.ap.rows.length },
     pnl: { empty: report.empty, values, npatRatio: hasRevenueInvoice && values.REVENUE !== 0 ? values.NPAT / values.REVENUE : null },
