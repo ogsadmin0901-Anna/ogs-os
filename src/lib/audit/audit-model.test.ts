@@ -10,6 +10,7 @@ import {
   isDenialMessage,
   isKnownAuditAction,
   ROLE_HISTORY_ACTIONS,
+  ROLE_HISTORY_USER_ACTIONS,
   sanitizeAuditValue,
 } from "./audit-model";
 import { AUDIT_ACTION } from "@/lib/rbac/v63-model";
@@ -100,6 +101,15 @@ test("khối Lịch sử của mục Quyền theo vai trò gồm sửa ô ma tr�
   assert.ok(ROLE_HISTORY_ACTIONS.includes(AUDIT_ACTIONS.rolePermissionRevoke));
   assert.ok(ROLE_HISTORY_ACTIONS.includes(AUDIT_ACTIONS.userRolesSet));
   assert.ok(ROLE_HISTORY_ACTIONS.includes(AUDIT_ACTIONS.v63RoleSet));
+});
+
+test("khối Lịch sử của mục Quyền theo vai trò gồm cả xoá tài khoản (người đã xoá không còn khung chi tiết)", () => {
+  assert.ok(ROLE_HISTORY_USER_ACTIONS.includes(AUDIT_ACTIONS.userDelete));
+  assert.ok(ROLE_HISTORY_USER_ACTIONS.includes(AUDIT_ACTIONS.userRolesSet));
+  assert.ok(ROLE_HISTORY_USER_ACTIONS.includes(AUDIT_ACTIONS.v63RoleSet));
+  // Khoá / mở khoá, quyền xem lương… chỉ ở khung chi tiết người dùng.
+  assert.ok(!ROLE_HISTORY_USER_ACTIONS.includes(AUDIT_ACTIONS.userLock));
+  assert.ok(!ROLE_HISTORY_USER_ACTIONS.includes(AUDIT_ACTIONS.userSalaryAccessSet));
 });
 
 test("isDenialMessage: requirePermission + danh sách câu cấm; câu lỗi dữ liệu không tính", () => {

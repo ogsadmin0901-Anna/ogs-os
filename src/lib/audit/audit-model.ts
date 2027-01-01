@@ -85,6 +85,16 @@ export const ROLE_HISTORY_ACTIONS: readonly AuditActionValue[] = [
   AUDIT_ACTIONS.v63RoleSet,
 ];
 
+/**
+ * Hành động trên đối tượng "user" cũng hiện ở khối Lịch sử của mục Quyền theo vai trò: gán vai, và xoá tài khoản
+ * (xoá là thu hết vai của người đó; người đã xoá không còn khung chi tiết nên đây là chỗ duy nhất xem được bản ghi xoá).
+ */
+export const ROLE_HISTORY_USER_ACTIONS: readonly AuditActionValue[] = [
+  AUDIT_ACTIONS.userRolesSet,
+  AUDIT_ACTIONS.v63RoleSet,
+  AUDIT_ACTIONS.userDelete,
+];
+
 /** Số dòng tối đa mỗi lần tải khối Lịch sử thay đổi. */
 export const AUDIT_HISTORY_LIMIT = 50;
 
