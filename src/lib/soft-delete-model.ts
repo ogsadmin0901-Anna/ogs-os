@@ -63,6 +63,7 @@ export const SOFT_DELETE_PROJECT_KEEP: Readonly<Record<string, string>> = {
   "CommerceVideoBooking.project": "Dữ liệu Commerce",
   "DiscussionSession.project": "Phiên trao đổi là nội dung riêng",
   "FinContract.project": "Hợp đồng là chứng từ Tài chính",
+  "FinExpense.project": "Khoản chi là chứng từ Tài chính (OGS-432 — Project_ID của sheet 04 FO)",
   "FinInvoice.project": "Hoá đơn là chứng từ Tài chính",
   "Idea.project": "Phản hồi là nội dung riêng",
   "MemoryFolder.project": "Bộ nhớ công ty giữ nguyên",

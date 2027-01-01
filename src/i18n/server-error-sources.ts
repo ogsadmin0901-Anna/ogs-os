@@ -1701,6 +1701,7 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   finPaySoTienDuong: "Số tiền đợt chi phải lớn hơn 0",
   finPayKhongTimThay: "Không tìm thấy đợt chi",
   finPayBnkDaGan: "Giao dịch ngân hàng này đã gắn cho một đợt chi khác",
+  finPayBnkVuotSoTien: "Tổng các đợt chi gắn giao dịch ngân hàng này vượt số tiền của giao dịch",
   finBnkConDotChi: "Giao dịch đang gắn đợt chi — xoá đợt chi trước",
   finMatchTheoDotChi: "Dòng khớp này đi theo đợt chi — chỉ sửa được Ghi chú, đổi số tiền ở đợt chi của khoản chi",
   finPayLyDoQuaDai: "Lý do quá dài",

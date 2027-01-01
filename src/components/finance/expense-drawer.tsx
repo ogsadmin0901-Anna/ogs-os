@@ -207,7 +207,7 @@ export function ExpenseDrawerBody({ data, options, onChanged }: { data: ExpenseD
             { label: tCol("projectCc"), value: projectCcLabel(e) },
             { label: t("approvalStatus"), value: <StatusChip label={tApproval(e.approvalStatus)} tone={APPROVAL_TONE[e.approvalStatus]} /> },
             { label: t("approvedBy"), value: e.approvedByName ? `${e.approvedByName}${e.approvedAt ? ` · ${time(e.approvedAt)}` : ""}` : null },
-            { label: tCol("gross"), value: f.vnd(e.gross), num: true },
+            { label: tCol("gross"), value: f.vnd(e.payable), num: true },
             { label: tCol("paid"), value: f.vnd(e.paid), num: true },
             { label: tCol("outstanding"), value: f.vnd(e.outstanding), num: true },
             { label: tCol("due"), value: e.dueDate ? f.ymd(e.dueDate) : null },

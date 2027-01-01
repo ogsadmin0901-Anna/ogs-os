@@ -5,6 +5,7 @@ import { nextFinanceCode } from "@/lib/finance/finance-codes";
 import { matchLegExceedsGross, withVat } from "@/lib/finance/finance-formulas";
 import { assertLegBank } from "@/lib/finance/finance-guards";
 import { FIN_MSG } from "@/lib/finance/finance-model";
+import { expensePayableOf } from "@/lib/finance/expense-tab-model";
 import { MATCH_SOURCE } from "@/lib/finance/bank-sheet06-model";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 
@@ -60,9 +61,12 @@ export async function syncLegMatch(tx: Tx, legId: string, userId: string | null)
   );
 }
 
-/** Khoản chi vừa lưu: như syncLegMatch, Amount matched = tiền gồm VAT. */
+/** Khoản chi vừa lưu: như syncLegMatch, Amount matched = Tổng phải trả (OGS-432: gồm VAT − thuế TNCN + phí ngoại tệ). */
 export async function syncExpenseMatch(tx: Tx, expenseId: string, userId: string | null): Promise<void> {
-  const e = await tx.finExpense.findUnique({ where: { id: expenseId }, select: { code: true, amountExVat: true, vatRate: true, bankTransactionId: true } });
+  const e = await tx.finExpense.findUnique({
+    where: { id: expenseId },
+    select: { code: true, amountExVat: true, vatRate: true, pitWithheld: true, fxFeeAmount: true, bankTransactionId: true },
+  });
   const ref = expenseLegacyRef(expenseId);
   if (!e?.bankTransactionId) {
     await tx.finBankMatch.deleteMany({ where: { legacyRef: ref } });
@@ -77,7 +81,12 @@ export async function syncExpenseMatch(tx: Tx, expenseId: string, userId: string
       docCode: e.code,
       invoiceId: null,
       expenseId,
-      amount: withVat(Number(e.amountExVat), Number(e.vatRate)),
+      amount: expensePayableOf({
+        amountExVat: Number(e.amountExVat),
+        vatRate: Number(e.vatRate),
+        pitWithheld: e.pitWithheld == null ? null : Number(e.pitWithheld),
+        fxFeeAmount: e.fxFeeAmount == null ? null : Number(e.fxFeeAmount),
+      }),
     },
     userId,
   );

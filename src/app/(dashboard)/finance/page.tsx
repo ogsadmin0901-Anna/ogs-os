@@ -14,7 +14,7 @@ import { FinanceDashboard } from "@/components/finance/finance-dashboard";
 import { FinWorkTab } from "@/components/finance/fin-work-tab";
 import { ArApTab } from "@/components/finance/arap-v4-tabs";
 import { FinWorkingFilesTab } from "@/components/finance/fin-working-files-tab";
-import { canUseFinanceBankSheet, canViewFinanceRecon, financeViewerOf } from "@/lib/finance/finance-access";
+import { canApproveFinExpense, canUseFinanceBankSheet, canViewFinanceRecon, financeViewerOf } from "@/lib/finance/finance-access";
 import { getFinLocale } from "@/lib/finance/fin-locale";
 import { finMessages, type FinLocale } from "@/lib/finance/pnl-i18n";
 import { parsePnlFilters, parsePnlPeriod } from "@/lib/finance/pnl-model";
@@ -124,6 +124,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
   if (!canRecon && needsReconPermission(loc)) forbidden();
   // OGS-395: 2 nút Nhập từ Sheet / Xuất Excel (FO) — quyền riêng finance.bank.sheet (CEO, Finance; Kế toán không), chỉ tab Ngân hàng & Đối soát (OGS-404).
   const canBankSheet = loc.tab === "bank" && (await canUseFinanceBankSheet(session.user.id));
+  // OGS-432: nút "Duyệt các khoản FO đã Approved" — chỉ CEO (quyền duyệt khoản chi có sẵn), tab Chi phí & Thanh toán › Khoản chi.
+  const canFoBatch = loc.tab === "expense" && loc.sub === "expenses" && (await canApproveFinExpense(session.user.id));
   const canFiles = await canSeeWorkingFiles(session);
   // OGS-302: Working File chỉ CEO / vai gộp Tài chính & Nhân sự — người khác không thấy tab, mở thẳng ?tab=files → 403.
   if (!canFiles && FINANCE_WORKING_FILE_TABS.includes(loc.tab)) forbidden();
@@ -198,6 +200,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Sear
         importInvoices: viewer.canManage && loc.tab === "revenue" && loc.sub === "invoices",
         // OGS-250: Nhập sao kê Excel (file theo cột sheet 05) — chỉ finance.manage, tab Ngân hàng & Đối soát (cả 2 sub-tab — OGS-404).
         importBank: viewer.canManage && loc.tab === "bank",
+        // OGS-432: Nhập khoản chi (file FO sheet 04) — finance.manage; Duyệt một lượt khoản FO Approved — chỉ CEO.
+        importExpenses: viewer.canManage && expenseList,
+        approveFoBatch: canFoBatch,
         bankSheet: canBankSheet,
         // OGS-402: Xuất CSV (cùng bộ lọc + quyền với Xuất Excel) — tab Doanh thu & Hóa đơn > Hóa đơn.
         // OGS-403: + tab Chi phí & Thanh toán > Khoản chi (file 37 cột FO sheet 04). OGS-404: + tab Ngân hàng & Đối soát.

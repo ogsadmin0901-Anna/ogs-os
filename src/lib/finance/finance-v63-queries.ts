@@ -25,7 +25,7 @@ import { buildDashboard, dashboardAsOf, dashboardChartMonths, dashboardRange, ty
 import { buildBankMonthRows } from "@/lib/finance/bank-balance-queries";
 import { EMPTY_FILTERS } from "@/lib/finance/pnl-model";
 import { vnDateOnly } from "@/lib/vn-time";
-import { buildBudgetLines, expenseStatusMatches, type ExpenseBudgetView } from "@/lib/finance/expense-tab-model";
+import { buildBudgetLines, expenseStatusMatches, pnlExpenseAmountOf, type ExpenseBudgetView } from "@/lib/finance/expense-tab-model";
 import { monthsInRange } from "@/lib/finance/finance-export-model";
 import { withVat } from "@/lib/finance/finance-formulas";
 import { ymd, type BankRow, type ContractRow, type ExpenseRow, type InvoiceRow } from "@/lib/finance/finance-model";
@@ -102,7 +102,7 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
     db.finExpense.findMany({
       // OGS-203: P&L chỉ gồm khoản chi Ghi P&L (khoản chi cũ chưa phân loại vẫn tính) — như tab P&L.
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: periodDates }, PNL_EXPENSE_WHERE, expenseScope(f)),
-      select: { date: true, amountExVat: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
+      select: { date: true, amountExVat: true, fxFeeAmount: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
     // Thiếu chứng từ: mọi khoản chi trong kỳ (kể cả không Ghi P&L).
     db.finExpense.findMany({
@@ -128,7 +128,8 @@ export async function loadDashboardView(f: FinanceFilters): Promise<DashboardVie
       revenueType: i.revenueType,
       docUrl: i.docUrl,
     })),
-    expenses: expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+    // OGS-432: chi phí P&L = trước VAT + phí ngoại tệ (khoản chi cũ không có phí → như trước).
+    expenses: expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
     docExpenses: docExpenses.map((e) => ({ amountExVat: num(e.amountExVat), vatRate: num(e.vatRate), docUrl: e.docUrl })),
     bankRows,
     ar: aging.ar,

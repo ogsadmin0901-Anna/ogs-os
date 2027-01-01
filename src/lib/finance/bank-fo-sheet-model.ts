@@ -24,6 +24,7 @@ import {
   type Sheet06BColumn,
   type Sheet06FileRow,
 } from "@/lib/finance/bank-sheet06-model";
+import { bankPaymentsOverAmount, PAY_TOLERANCE } from "@/lib/finance/expense-tab-model";
 
 // OGS-395 — "Nhập từ Sheet" ở tab Giao dịch NH + tab Đối soát: đối chiếu file FO (sheet 05 + bảng A, bảng B của sheet 06) với OS.
 // THUẦN (không DB, không giờ hệ thống). Test: bank-fo-sheet-model.test.ts. Đọc file: locateFoSheet05 (bank-sheet05-model.ts) +
@@ -31,8 +32,14 @@ import {
 //  - Chỉ thêm dòng mới; khoá chống trùng: sheet 05 = Bank_Txn_ID (+ Key như Nhập sao kê), bảng A = Match_ID, bảng B = Tháng.
 //  - Dòng đã có mà ô nhập khác OS → danh sách lệch; chỉ ghi đè dòng người dùng chọn. Dòng lệch rơi vào tháng đã chốt (ngày trên OS hoặc
 //    ngày trong file) → không cho chọn (lý do periodLocked). Dòng khớp "OS (cũ)" chỉ cập nhật được Ghi chú (lý do legacy).
-//  - Lỗi (không lưu gì cả lần nhập): ô sai định dạng, khoá lặp trong file, bảng A trỏ tới Bank_Txn_ID chưa có (trên OS lẫn trong sheet 05 của
-//    chính file) hoặc chứng từ INV / EXP chưa có trên OS, dòng mới rơi vào tháng đã chốt.
+//  - Lỗi: ô sai định dạng, khoá lặp trong file, bảng A trỏ tới Bank_Txn_ID chưa có (trên OS lẫn trong sheet 05 của chính file) hoặc chứng từ
+//    INV / EXP chưa có trên OS, dòng mới rơi vào tháng đã chốt. OGS-432: dòng Lỗi bị BỎ QUA, các dòng khác vẫn lưu (trước: 1 dòng lỗi là cả
+//    lần nhập không lưu). Nhập lại file sau khi sửa → dòng đó thành dòng Mới.
+//  - OGS-432 — dòng EXP mới (bảng A) kiểm ngay ở bản xem trước, theo thứ tự dòng trong file (cộng dồn các dòng trước):
+//    · vượt Còn phải trả của khoản chi quá 1 ₫ (Tổng phải trả đã gồm thuế TNCN khấu trừ + phí ngoại tệ) → Lỗi overOutstanding;
+//    · tổng đợt chi gắn 1 BNK vượt số tiền giao dịch quá 1 ₫ → Lỗi bankOverAllocated (1 BNK trả được nhiều khoản chi — G1);
+//    · khoản chi ngoại tệ (có phí ngoại tệ) trả KHÁC ngày ghi chi phí mà số VND lệch Còn phải trả quá 1 ₫ → Lỗi fxDiff "Có chênh lệch tỷ
+//      giá X ₫. Chưa hỗ trợ ghi 635/515" (G5 — không ghi âm thầm; tách việc riêng).
 //  - Cột (auto) của file không đọc (OS tự tính); tham số N–O của sheet 06 không đọc.
 
 export const FO_TABLES = ["05", "06A", "06B"] as const;
@@ -56,7 +63,10 @@ export type FoIssueCode =
   | "badDocType"
   | "amountPositive"
   | "badMonth"
-  | "duplicateMonthInFile";
+  | "duplicateMonthInFile"
+  | "overOutstanding"
+  | "bankOverAllocated"
+  | "fxDiff";
 
 export interface FoIssue {
   code: FoIssueCode;
@@ -145,6 +155,13 @@ export interface FoLookups {
   expenseCodes: ReadonlySet<string>;
   /** OGS-403: codeKey của khoản chi chưa Đã duyệt (Chờ duyệt / Từ chối) — chưa khớp NH được. */
   unapprovedExpenseCodes: ReadonlySet<string>;
+  /**
+   * OGS-432: khoản chi (codeKey) → Tổng phải trả (gồm VAT − thuế TNCN + phí ngoại tệ), Đã thanh toán (Σ đợt chi chưa xoá), ngày chi, có phí
+   * ngoại tệ không. Thiếu khoản → không kiểm số (máy chủ vẫn kiểm lúc lưu).
+   */
+  expenseMoney?: ReadonlyMap<string, { payable: number; paid: number; date: string; fx: boolean }>;
+  /** OGS-432: giao dịch NH đã có (codeKey) → số tiền + Σ đợt chi đang gắn. */
+  bankPayments?: ReadonlyMap<string, { amount: number; allocated: number }>;
   /** Tháng đã có dòng sao kê ở bảng B → 4 số đã nhập. */
   statements: ReadonlyMap<string, MonthInputs>;
   lockedMonths: ReadonlySet<string>;
@@ -216,13 +233,20 @@ const SOURCE_MAX = 20;
 const textOf = (v: string | undefined) => (v ?? "").trim();
 const orNull = (v: string) => (v ? v : null);
 
+/** Số tiền chênh lệch dạng "1.234" (chữ trong câu báo lỗi). */
+const vndText = (n: number) => Math.round(n).toLocaleString("vi-VN");
+
 function planMatches(
   rows: readonly Sheet06FileRow<Sheet06AColumn>[],
   lk: FoLookups,
   newBanks: ReadonlyMap<string, string>,
   bankAlias: ReadonlyMap<string, string>,
   out: FoPlan,
+  newBankAmounts: ReadonlyMap<string, number> = new Map(),
 ): void {
+  // OGS-432: cộng dồn theo thứ tự dòng — số đã trả của khoản chi, số đã gắn của BNK (chỉ dòng EXP mới hợp lệ).
+  const expensePaid = new Map<string, number>();
+  const bankAllocated = new Map<string, number>();
   const idCount = new Map<string, number>();
   for (const r of rows) {
     const k = codeKey(r.cells.Match_ID ?? "");
@@ -263,12 +287,42 @@ function planMatches(
     const existing = lk.matches.get(key);
     const unapprovedExp = docType === "EXP" && !!docCode && lk.unapprovedExpenseCodes.has(codeKey(docCode));
     if (!existing && unapprovedExp) issues.push({ code: "expenseNotApproved", col: "Doc_ID", value: docCode });
+    // OGS-432: số tiền của dòng EXP mới (sẽ tạo đợt chi) — kiểm ngay, báo đúng dòng thay vì chặn lúc lưu.
+    let expUse: { exp: string; bank: string } | null = null;
+    if (!existing && issues.length === 0 && docType === "EXP" && bankDate) {
+      const exp = codeKey(docCode);
+      const bank = codeKey(bankCode);
+      const em = lk.expenseMoney?.get(exp);
+      if (em) {
+        const paid = expensePaid.get(exp) ?? em.paid;
+        const after = paid + amount;
+        // Trả thiếu = trả một phần (kể cả khoản ngoại tệ khác ngày) → cho qua, Còn phải trả hiện phần còn lại. Chỉ khi vượt Tổng phải trả
+        // (+1 ₫): khoản ngoại tệ trả khác ngày ghi chi phí → Lỗi chênh lệch tỷ giá (G5, chưa ghi 635/515); còn lại → vượt Còn phải trả.
+        if (after > em.payable + PAY_TOLERANCE) {
+          if (em.fx && bankDate !== em.date) issues.push({ code: "fxDiff", col: "Amount matched", value: vndText(after - em.payable) });
+          else issues.push({ code: "overOutstanding", col: "Amount matched", value: `${docCode} → ${vndText(Math.max(0, em.payable - paid))}` });
+        }
+      }
+      const osBank = lk.bankPayments?.get(bank);
+      const bankAmount = osBank?.amount ?? newBankAmounts.get(bank);
+      if (bankAmount !== undefined) {
+        const allocated = bankAllocated.get(bank) ?? osBank?.allocated ?? 0;
+        if (bankPaymentsOverAmount({ amount: bankAmount, allocated }, amount)) issues.push({ code: "bankOverAllocated", col: "Bank_Txn_ID", value: bankCode });
+      }
+      if (issues.length === 0) expUse = { exp, bank };
+    }
     if (issues.length > 0 || !docType) {
       counts.error++;
       out.errors.push({ table: "06A", line: r.line, key: id, issues });
       continue;
     }
     if (!existing) {
+      if (expUse) {
+        const em = lk.expenseMoney?.get(expUse.exp);
+        if (em) expensePaid.set(expUse.exp, (expensePaid.get(expUse.exp) ?? em.paid) + amount);
+        const osBank = lk.bankPayments?.get(expUse.bank);
+        bankAllocated.set(expUse.bank, (bankAllocated.get(expUse.bank) ?? osBank?.allocated ?? 0) + amount);
+      }
       counts.new++;
       out.creates.matches.push({ line: r.line, code: id, bankCode, docType, docCode, amount, source: source || MATCH_SOURCE.MANUAL, note: orNull(note) });
       continue;
@@ -374,7 +428,7 @@ function planMonths(rows: readonly Sheet06FileRow<Sheet06BColumn>[], lk: FoLooku
 
 /**
  * Đối chiếu cả file FO với OS. Bảng A được trỏ tới Bank_Txn_ID mới của sheet 05 trong CHÍNH file (lưu cùng lần) — dòng sheet 05 đó phải
- * là dòng Mới hợp lệ. Có dòng Lỗi ở bất kỳ bảng nào → action không lưu gì.
+ * là dòng Mới hợp lệ. OGS-432: dòng Lỗi bị bỏ qua khi lưu, các dòng Mới hợp lệ vẫn lưu.
  */
 export function planFoImport(file: FoFile, lk: FoLookups): FoPlan {
   const out: FoPlan = {
@@ -386,7 +440,8 @@ export function planFoImport(file: FoFile, lk: FoLookups): FoPlan {
   };
   const bankAlias = planBank(file.sheet05, lk, out);
   const newBanks = new Map(out.creates.bank.filter((b) => b.code).map((b) => [codeKey(b.code!), b.date]));
-  planMatches(file.sheet06A, lk, newBanks, bankAlias, out);
+  const newBankAmounts = new Map(out.creates.bank.filter((b) => b.code && b.direction === "OUT").map((b) => [codeKey(b.code!), b.amount]));
+  planMatches(file.sheet06A, lk, newBanks, bankAlias, out, newBankAmounts);
   planMonths(file.sheet06B, lk, out);
   return out;
 }

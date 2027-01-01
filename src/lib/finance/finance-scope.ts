@@ -184,8 +184,12 @@ export function payableExpenseWhere(to: string): Prisma.FinExpenseWhereInput {
 /**
  * OGS-203: khoản chi được tính vào P&L (tab P&L, Dashboard, file xuất) — khoản chi cũ chưa có Sub-category ("Chưa phân loại") vẫn tính như
  * trước; có Sub-category thì theo cột "Ghi P&L" (in_pnl = false: account 334, 3383, 3335, 3331, 242 → không tính).
+ * OGS-432: khoản chi nhập từ sheet 04 FO có Account override (242, 1281…) hoặc FO ghi "Không ghi P&L" (exclude_from_pnl = true) → không tính.
  */
-export const PNL_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = { OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }] };
+export const PNL_EXPENSE_WHERE: Prisma.FinExpenseWhereInput = {
+  excludeFromPnl: false,
+  OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }],
+};
 
 /** Gộp điều kiện (bỏ null) bằng AND — không spread để không ghi đè khoá của nhau. */
 export function andWhere<T extends object>(...parts: (T | null | undefined)[]): T {

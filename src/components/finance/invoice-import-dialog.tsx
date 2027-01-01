@@ -11,6 +11,7 @@ import { BTN_GHOST, FinModal } from "@/components/finance/finance-ui";
 import { actionErrorMessage } from "@/lib/action-error";
 import { confirmInvoiceImport, previewInvoiceImport, type InvoiceImportPreview } from "@/actions/finance-invoice-import";
 import { IMPORT_LABELS, SHEET03_COLUMNS, SHEET03_MAX_ROWS, type ImportLabel, type ImportPreviewRow } from "@/lib/finance/invoice-sheet03-model";
+import { useFinValueLabels } from "@/components/finance/fin-labels";
 import { cn } from "@/lib/utils";
 
 // OGS-249 — nút "Nhập Excel" (cạnh Xuất Excel, tab Doanh thu & Hóa đơn > Hóa đơn; chỉ người được Nhập Thu) + hộp xem trước:
@@ -44,6 +45,7 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"read" | "save" | null>(null);
   const [filter, setFilter] = useState<"" | ImportLabel>("");
+  const labels = useFinValueLabels();
 
   const fileError = (code: string) => (code === "tooManyRows" ? t("err.tooManyRows", { max: SHEET03_MAX_ROWS }) : code === "tooBig" ? t("err.tooBig", { max: MAX_MB }) : t(`err.${code}`));
 
@@ -100,6 +102,22 @@ function InvoiceImportDialog({ onClose }: { onClose: () => void }) {
     { key: "line", header: t("cot.dong"), className: "w-14 text-right tabular-nums", mobile: "meta", cell: (r) => r.line },
     { key: "id", header: SHEET03_COLUMNS[0], mobile: "title", cell: (r) => <span className="font-semibold">{r.invoiceId || "—"}</span> },
     { key: "label", header: t("cot.nhan"), mobile: "status", cell: (r) => <StatusChip label={labelText(r.label)} tone={LABEL_TONE[r.label]} /> },
+    {
+      // OGS-432: chữ gốc của file cạnh loại Ogs OS nhận ("Dịch vụ Tháng 11" → Dịch vụ).
+      key: "revenueType",
+      header: t("cot.loai"),
+      mobile: "meta",
+      cell: (r) =>
+        r.revenueTypeRaw ? (
+          <span className="text-[12px]">
+            <span className="text-slate-600">{r.revenueTypeRaw}</span>
+            {" → "}
+            {r.revenueType ? <span className="font-medium text-slate-900">{labels.revenueType(r.revenueType)}</span> : <span className="font-medium text-red-700">{t("loaiKhongNhan")}</span>}
+          </span>
+        ) : (
+          "—"
+        ),
+    },
     {
       key: "detail",
       header: t("cot.chiTiet"),

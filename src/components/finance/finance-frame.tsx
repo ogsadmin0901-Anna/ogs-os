@@ -26,6 +26,7 @@ import { Download, Plus } from "lucide-react";
 import { OS_ACTION_CLASS } from "@/components/os/os-ui";
 import { FinanceExportMenu } from "@/components/finance/finance-export-menu";
 import { InvoiceImportButton } from "@/components/finance/invoice-import-dialog";
+import { ExpenseImportButton, FoBatchApproveButton } from "@/components/finance/expense-import-dialog";
 import { BankImportButton } from "@/components/finance/bank-import-dialog";
 import { BankSheetExportButton, BankSheetImportButton } from "@/components/finance/bank-sheet-dialog";
 import { COMPANY_START_MONTH } from "@/lib/company-start";
@@ -72,6 +73,10 @@ export interface FinanceFrameActions {
   importInvoices?: boolean;
   /** OGS-250: nút "Nhập sao kê Excel" (file theo cột sheet 05) — chỉ ở tab Giao dịch ngân hàng, người có finance.manage. */
   importBank?: boolean;
+  /** OGS-432: nút "Nhập khoản chi" (file FO sheet 04) — tab Chi phí & Thanh toán › Khoản chi, người có finance.manage. */
+  importExpenses?: boolean;
+  /** OGS-432: nút "Duyệt các khoản FO đã Approved" — tab Chi phí & Thanh toán › Khoản chi, chỉ người có quyền duyệt CEO. */
+  approveFoBatch?: boolean;
   /** OGS-395: nút "Nhập từ Sheet" + "Xuất Excel (FO)" (file FO sheet 05 + 06) — tab Ngân hàng & Đối soát (OGS-404), quyền riêng finance.bank.sheet. */
   bankSheet?: boolean;
   /** OGS-402: nút "Xuất CSV" (bảng đang xem, cùng bộ lọc + quyền với Xuất Excel) — tab Doanh thu & Hóa đơn > Hóa đơn; OGS-403: + Chi phí & Thanh toán > Khoản chi; OGS-404: + Ngân hàng & Đối soát. */
@@ -320,6 +325,8 @@ export function FinanceFrame({
           )}
           {actions.importInvoices && <InvoiceImportButton />}
           {actions.importBank && <BankImportButton />}
+          {actions.importExpenses && <ExpenseImportButton />}
+          {actions.approveFoBatch && <FoBatchApproveButton />}
           {actions.bankSheet && (
             <>
               <BankSheetImportButton />

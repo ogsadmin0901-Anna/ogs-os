@@ -24,6 +24,7 @@ import { bankBalanceOf, bankFlowsByMonth, type BankBalance, type BankMonthFlow }
 import type { MonthRow } from "@/lib/finance/bank-sheet06-model";
 import { docMissing } from "@/lib/finance/finance-model";
 import { countsAsRevenue } from "@/lib/finance/finance-catalog";
+import { expensePayableOf } from "@/lib/finance/expense-tab-model";
 
 /** Số tháng của biểu đồ thu – chi (mockup V4: 3 tháng). */
 export const DASHBOARD_CHART_MONTHS = 3;
@@ -64,6 +65,9 @@ export interface DashReceivable {
 export interface DashPayable {
   amountExVat: number;
   vatRate: number;
+  /** OGS-432: thuế TNCN khấu trừ / phí ngoại tệ — trống (khoản chi cũ) = 0. */
+  pitWithheld?: number | null;
+  fxFeeAmount?: number | null;
   paid?: number;
 }
 
@@ -93,9 +97,9 @@ export function receivableOf(rows: readonly DashReceivable[]): number {
   }, 0);
 }
 
-/** Thẻ 4: Phải trả (AP) — Σ Còn phải trả (gồm VAT − đã thanh toán, chỉ phần > 0) của các khoản chi. */
+/** Thẻ 4: Phải trả (AP) — Σ Còn phải trả (Tổng phải trả − đã thanh toán, chỉ phần > 0) của các khoản chi. OGS-432: Tổng phải trả = gồm VAT − thuế TNCN + phí ngoại tệ. */
 export function payableOf(rows: readonly DashPayable[]): number {
-  return rows.reduce((s, e) => s + Math.max(0, withVat(e.amountExVat, e.vatRate) - (e.paid ?? 0)), 0);
+  return rows.reduce((s, e) => s + Math.max(0, expensePayableOf(e) - (e.paid ?? 0)), 0);
 }
 
 // ---------- Kỳ ----------

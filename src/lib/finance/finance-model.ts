@@ -103,6 +103,8 @@ export const FIN_MSG = {
   paymentAmountPositive: "Số tiền đợt chi phải lớn hơn 0",
   paymentNotFound: "Không tìm thấy đợt chi",
   paymentBankUsed: "Giao dịch ngân hàng này đã gắn cho một đợt chi khác",
+  /** OGS-432 (G1): 1 BNK trả được nhiều khoản chi, tổng các đợt chi ≤ số tiền giao dịch + 1 ₫. */
+  paymentBankOverAmount: "Tổng các đợt chi gắn giao dịch ngân hàng này vượt số tiền của giao dịch",
   paymentBankMatchedOld: "Giao dịch ngân hàng này đã có dòng khớp với khoản chi ở Đối soát — xoá dòng khớp cũ trước khi thêm đợt chi",
   paymentDeleteNotApproved: "Khoản chi chưa được duyệt — chưa xoá được đợt chi",
   sheetRowError: "Dòng khớp {code}: {message}",
@@ -279,6 +281,16 @@ export interface ExpenseRow {
   paymentBanks: string[];
   /** Status tự tính (expense-tab-model.ts expenseStatusCode) theo hôm nay giờ VN. */
   status: ExpenseStatusCode;
+  // ---- OGS-432 (nhập sheet 04 FO) — khoản chi cũ: trống / false, payable = gross ----
+  /** Tổng phải trả = gồm VAT − thuế TNCN khấu trừ + phí ngoại tệ (expense-tab-model.ts expensePayableOf). Còn phải trả / Status theo số này. */
+  payable: number;
+  pitWithheld: number | null;
+  fxFeePct: number | null;
+  fxFeeAmount: number | null;
+  accountOverride: string | null;
+  excludeFromPnl: boolean;
+  foApprovalStatus: string | null;
+  dataSource: string | null;
 }
 
 /** OGS-250: 1 giao dịch NH = dữ liệu lưu (Sheet05Source) + 25 cột sheet 05 đã tính (bank-sheet05-model.ts). */

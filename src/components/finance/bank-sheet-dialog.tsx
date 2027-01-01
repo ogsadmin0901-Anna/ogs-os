@@ -83,7 +83,13 @@ function BankSheetImportDialog({ onClose }: { onClose: () => void }) {
       fd.set("selected", JSON.stringify([...selected]));
       const r = await confirmBankSheetImport(fd);
       if (r.ok) {
-        toast.success(t("ketQua", { created: r.created["05"] + r.created["06A"] + r.created["06B"], updated: r.updated }));
+        const created = r.created["05"] + r.created["06A"] + r.created["06B"];
+        // OGS-432: dòng Lỗi của bản xem trước + dòng máy chủ chặn lúc lưu đều bị bỏ qua — báo số + mã dòng.
+        const skipped = r.skippedErrors + r.skippedRows.length;
+        if (skipped > 0) {
+          const codes = r.skippedRows.slice(0, 5).map((x) => `${x.code}: ${x.message}`);
+          toast.warning(t("ketQuaBoQua", { created, updated: r.updated, skipped }), codes.length ? { description: codes.join(" · "), duration: 12_000 } : undefined);
+        } else toast.success(t("ketQua", { created, updated: r.updated }));
         router.refresh();
         onClose();
         return;
@@ -113,7 +119,7 @@ function BankSheetImportDialog({ onClose }: { onClose: () => void }) {
   const allSelected = selectable.length > 0 && selectable.every((id) => selected.has(id));
   const newCount = preview ? FO_TABLES.reduce((s, tb) => s + preview.counts[tb].new, 0) : 0;
   const hasErrors = !!preview && preview.errors.length > 0;
-  const nothing = !!preview && !hasErrors && newCount === 0 && selected.size === 0;
+  const nothing = !!preview && newCount === 0 && selected.size === 0;
   const empty = (v: string) => v || t("trong");
 
   const diffColumns: OsColumn<FoDiffRow>[] = [
@@ -177,14 +183,15 @@ function BankSheetImportDialog({ onClose }: { onClose: () => void }) {
       footer={
         <>
           {preview && (
-            <span className={cn("mr-auto text-[12px]", hasErrors ? "font-medium text-red-700" : "text-slate-600")} aria-live="polite">
-              {hasErrors ? t("coLoiKhongLuu") : nothing ? t("khongCoGi") : t("seLuu", { created: newCount, updated: selected.size })}
+            <span className={cn("mr-auto text-[12px]", hasErrors ? "font-medium text-amber-800" : "text-slate-600")} aria-live="polite">
+              {nothing ? t("khongCoGi") : t("seLuu", { created: newCount, updated: selected.size })}
+              {hasErrors && ` · ${t("coLoiBoQua", { count: preview.errors.length })}`}
             </span>
           )}
           <button type="button" onClick={onClose} disabled={busy === "save"} className={BTN_GHOST}>
             {t("huy")}
           </button>
-          <button type="button" onClick={save} disabled={!preview || hasErrors || nothing || busy !== null} className={OS_ACTION_CLASS}>
+          <button type="button" onClick={save} disabled={!preview || nothing || busy !== null} className={OS_ACTION_CLASS}>
             {busy === "save" ? t("dangLuu") : t("luu")}
           </button>
         </>

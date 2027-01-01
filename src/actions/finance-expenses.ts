@@ -19,12 +19,11 @@ import {
   type ExpenseInput,
 } from "@/lib/finance/finance-model";
 import { canHaveCeoGroup, pitAmountOf } from "@/lib/finance/finance-catalog";
-import { withVat } from "@/lib/finance/finance-formulas";
 import { createOnce, isUniqueViolationError } from "@/lib/finance/finance-idempotency";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 import { assertDocHasNoMatches, expenseLegacyRef, removeLegacyMatch } from "@/lib/finance/bank-match-sync";
-import { createExpensePayment, lockExpense, logApproval, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
-import { approvalAfterEdit, moneyChanged } from "@/lib/finance/expense-tab-model";
+import { createExpensePayment, lockExpense, logApproval, payablePartsOf, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
+import { approvalAfterEdit, expensePayableOf, moneyChanged, PAY_TOLERANCE, withholdingsAfterEdit } from "@/lib/finance/expense-tab-model";
 
 // Khoản chi EXP-YYYY-#### (OGS-69). Chỉ finance.manage. Gắn hợp đồng (tùy chọn) → tính vào COGS của hợp đồng đó.
 // BNK tùy chọn, phải chiều Ra. Khóa kỳ theo date (cũ + mới), kiểm trong cùng giao dịch ghi.
@@ -119,20 +118,30 @@ export async function updateFinExpense(id: unknown, input: unknown): Promise<voi
     const locked = await lockExpense(tx, expenseId);
     const old = await tx.finExpense.findUnique({
       where: { id: expenseId },
-      select: { date: true, categoryId: true, subCategoryId: true, amountExVat: true, vatRate: true },
+      select: { date: true, categoryId: true, subCategoryId: true, amountExVat: true, vatRate: true, pitWithheld: true, fxFeePct: true, fxFeeAmount: true },
     });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     await assertPeriodsOpen(tx, [old.date, data.date]);
     await assertExpenseRefs(tx, data, old);
     // OGS-403: Tổng phải trả mới ≥ Đã thanh toán; sửa tiền → duyệt lại; đang Từ chối → gửi lại.
-    const nextGross = withVat(data.amountExVat, data.vatRate);
-    if (nextGross < locked.paid) throw new ActionError(FIN_MSG.expenseBelowPaid);
-    const changed = moneyChanged({ amountExVat: Number(old.amountExVat), vatRate: Number(old.vatRate) }, data);
+    // OGS-432: Tổng phải trả gồm thuế TNCN khấu trừ + phí ngoại tệ — form không có 2 ô này, máy chủ tính lại theo số mới
+    // (withholdingsAfterEdit); cho lệch 1 ₫ làm tròn. Tổng phải trả đổi (kể cả do đổi PIT %) → duyệt lại.
+    const parts = payablePartsOf(old);
+    const withholdings = withholdingsAfterEdit(
+      { pitWithheld: parts.pitWithheld, fxFeePct: old.fxFeePct == null ? null : Number(old.fxFeePct), fxFeeAmount: parts.fxFeeAmount },
+      data,
+    );
+    const nextGross = expensePayableOf({ amountExVat: data.amountExVat, vatRate: data.vatRate, ...withholdings });
+    if (nextGross + PAY_TOLERANCE < locked.paid) throw new ActionError(FIN_MSG.expenseBelowPaid);
+    const changed = moneyChanged({ amountExVat: Number(old.amountExVat), vatRate: Number(old.vatRate) }, data) || nextGross !== locked.gross;
     const next = approvalAfterEdit(locked.approvalStatus, changed);
     await tx.finExpense.update({
       where: { id: expenseId },
       data: {
         ...expenseData(data),
+        ...withholdings,
+        // OGS-432: số đã khác bản FO → bỏ nhãn "Approved" của FO, khoản này không còn vào lượt "Duyệt các khoản FO đã Approved".
+        ...(changed ? { foApprovalStatus: null } : {}),
         approvalStatus: next.status,
         ...(next.status === "CHO_DUYET" ? { approvedById: null, approvedAt: null, rejectReason: null } : {}),
       },
@@ -165,7 +174,11 @@ export async function rejectFinExpense(input: unknown): Promise<void> {
   await db.$transaction(async (tx) => {
     const e = await lockExpense(tx, data.expenseId);
     if (e.approvalStatus !== "CHO_DUYET") throw new ActionError(FIN_MSG.expenseNotPending);
-    await tx.finExpense.update({ where: { id: data.expenseId }, data: { approvalStatus: "TU_CHOI", rejectReason: data.reason, approvedById: null, approvedAt: null } });
+    // OGS-432: CEO đã từ chối → gửi lại thì CEO duyệt từng khoản, không vào lượt "Duyệt các khoản FO đã Approved" nữa.
+    await tx.finExpense.update({
+      where: { id: data.expenseId },
+      data: { approvalStatus: "TU_CHOI", rejectReason: data.reason, approvedById: null, approvedAt: null, foApprovalStatus: null },
+    });
     await logApproval(tx, data.expenseId, "TU_CHOI", session.user.id, data.reason);
   });
   revalidateFinance();
