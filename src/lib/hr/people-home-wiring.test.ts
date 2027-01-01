@@ -23,8 +23,13 @@ test("AC1 trang /overview/people và tab Tổng quan /hr/overview: kiểm canOpe
   const tab = read("src/app/(dashboard)/hr/overview/page.tsx");
   assert.ok(tab.indexOf("await requireHrDirectoryPage()") < tab.indexOf("if (!(await canOpenPeopleHomeFor(session))) forbidden();"));
   const body = read("src/components/people-home/people-home-body.tsx");
-  for (const part of ["<PeopleKpiRow", "<PeopleChartCard", "<PeopleFunnelCard", "<PeopleUpcomingCard", "<PeopleTasksCard"]) {
-    assert.ok(body.includes(part), `${part} thiếu trong PeopleHomeBody`);
+  // OGS-417: phần mới (thanh lọc + 5 KPI + biểu đồ + cảnh báo, khối Chi phí nhân sự) đứng trên; các khối cũ giữ lại bên dưới (G5).
+  const parts = ["<PeopleStudioSection", "<PeoplePayrollCard", "<AttendanceCard", "<PeopleChartCard", "<PeopleFunnelCard", "<PeopleUpcomingCard", "<PeopleTasksCard"];
+  let last = -1;
+  for (const part of parts) {
+    const at = body.indexOf(part);
+    assert.ok(at > last, `${part} thiếu / sai thứ tự trong PeopleHomeBody`);
+    last = at;
   }
 });
 
@@ -32,8 +37,26 @@ test("AC1 GET /api/v1/people-home: 403 khi không được mở, kiểm trước
   const src = read("src/app/api/v1/people-home/route.ts");
   const guard = src.indexOf("if (!(await canOpenPeopleHomeFor(session))) throw new ApiV1Error(403");
   assert.ok(guard > 0, "thiếu 403");
-  assert.ok(src.indexOf("loadPeopleHome(session)") > guard);
-  assert.match(src, /return peopleHomeApiDto\(await loadPeopleHome\(session\)\)/);
+  assert.ok(src.indexOf("loadPeopleHome(session") > guard);
+  assert.match(src, /return peopleTabApiDto\(await loadPeopleHome\(session, params\)\)/);
+});
+
+test("OGS-417 AC3 khối Chi phí nhân sự: kiểm quyền lương ở máy chủ TRƯỚC khi đọc số FIN (trang + API)", () => {
+  const payroll = read("src/lib/hr/people-payroll.ts");
+  assert.match(payroll, /return canAccessSalary\(session\.user\.id\)/);
+  const guard = payroll.indexOf("if (!(await canSeePeoplePayroll(session))) return null;");
+  assert.ok(guard > 0, "loader thiếu chặn quyền");
+  assert.ok(payroll.indexOf("db.finInvoice") > guard && payroll.indexOf("db.finExpense") > guard, "đọc FIN trước khi kiểm quyền");
+  assert.doesNotMatch(payroll, /console\./, "không ghi số tiền ra log");
+  // Trang: khối không vẽ gì khi không có quyền.
+  const cards = read("src/components/people-home/people-studio-cards.tsx");
+  const card = cards.slice(cards.indexOf("export async function PeoplePayrollCard"));
+  assert.ok(card.indexOf("if (!(await canSeePeoplePayroll(props.session))) return null;") > 0);
+  assert.ok(card.indexOf("canSeePeoplePayroll") < card.indexOf("loadPeoplePayroll"));
+  // API: chỉ đọc khi có quyền (payrollSectionIf — không có quyền thì không gọi, phản hồi không có trường payroll).
+  const home = read("src/lib/hr/people-home.ts");
+  assert.match(home, /canSeePeoplePayroll\(session\)/);
+  assert.match(home, /payrollSectionIf\(allowed,/);
 });
 
 test("AC2 đọc dữ liệu: select tường minh, không đọc lương, không đọc giá trị CCCD / SĐT / liên hệ khẩn cấp", () => {
@@ -44,6 +67,7 @@ test("AC2 đọc dữ liệu: select tường minh, không đọc lương, khôn
     const body = src.slice(m.index, next > 0 ? next : undefined);
     assert.match(body, /select:/, `truy vấn thiếu select: ${body.slice(0, 60)}`);
   }
+  // Khối Chi phí nhân sự (OGS-417) đọc ở people-payroll.ts (kiểm quyền lương trước) — file này không đọc bảng lương / ngân hàng.
   assert.doesNotMatch(src, /employeeSalary|salary|bank/i);
   // Trường nhạy cảm chỉ được dùng trong điều kiện (where), không bao giờ select.
   assert.doesNotMatch(src, /(idNumber|personalPhone|emergencyName|emergencyPhone|birthDate)\s*:\s*true/);

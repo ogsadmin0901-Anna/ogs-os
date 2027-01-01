@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import type { AuthSession } from "@/lib/require-auth";
-import { vnInstant, vnToday, type Ymd } from "@/lib/calendar-time";
+import { vnInstant, vnToday, vnYmd, type Ymd } from "@/lib/calendar-time";
 import { getUserGrants } from "@/lib/rbac/can";
 import { readableWorkItemWhere } from "@/lib/work-item-access";
 import { OPEN_STATUS } from "@/lib/work-item-status";
@@ -10,6 +10,20 @@ import { workItemHref } from "@/lib/search/global-search-model";
 import { HR_FIN_SPACE_TYPE } from "@/lib/hr-fin/hr-fin-model";
 import { ensureHrSeeded, viewerOf } from "@/lib/hr/access";
 import { loadEmployeeRows } from "@/lib/hr/queries";
+import { flattenTree, toYmd } from "@/lib/hr/hr-model";
+import { OFFBOARDING_ITEMS } from "@/lib/hr/offboarding-model";
+import { OT_PENDING_STATUSES } from "@/lib/attendance/ot-model";
+import { CORRECTION_PENDING } from "@/lib/attendance/attendance-correction-model";
+import { loadPeoplePayroll, canSeePeoplePayroll } from "@/lib/hr/people-payroll";
+import {
+  buildPeopleStudio,
+  departmentScope,
+  monthChoices,
+  parsePeopleStudioFilters,
+  payrollSectionIf,
+  type PeopleStudio,
+  type PeopleTabHome,
+} from "@/lib/hr/people-studio-model";
 import {
   ACTIVE_STATUSES,
   PEOPLE_SECTION_ERROR,
@@ -25,7 +39,6 @@ import {
   peopleOk,
   upcomingMilestones,
   windowStart,
-  type PeopleHome,
   type PeopleOverview,
   type PeopleSection,
   type PeopleTask,
@@ -123,9 +136,14 @@ export async function loadPeopleOverview(session: AuthSession, today: Ymd, now: 
 }
 
 /** Việc chưa xong trong space HR & FIN mà người xem thấy (cùng luật màn Công việc), hạn gần trước, tối đa 10. */
+/** Việc chưa xong trong space HR & FIN mà người xem thấy — dùng chung cho thẻ Việc People và ô "Việc HR chờ xử lý" (G3). */
+const hrTaskWhere = (session: AuthSession): Prisma.WorkItemWhereInput => ({
+  AND: [readableWorkItemWhere(session), { space: { type: HR_FIN_SPACE_TYPE } }, { status: OPEN_STATUS }],
+});
+
 export async function loadPeopleTasks(session: AuthSession): Promise<PeopleTask[]> {
   const items = await db.workItem.findMany({
-    where: { AND: [readableWorkItemWhere(session), { space: { type: HR_FIN_SPACE_TYPE } }, { status: OPEN_STATUS }] },
+    where: hrTaskWhere(session),
     select: {
       id: true,
       title: true,
@@ -153,14 +171,134 @@ export async function loadPeopleTasks(session: AuthSession): Promise<PeopleTask[
   );
 }
 
-/** Cả trang (API) — người gọi đã kiểm canOpenPeopleHomeFor. Mỗi phần lỗi riêng. */
-export async function loadPeopleHome(session: AuthSession, now: Date = new Date()): Promise<PeopleHome> {
+// ---------- Tab Tổng quan People Studio (OGS-417) ----------
+
+export type SearchParamsRecord = Record<string, string | string[] | undefined>;
+
+/** Lựa chọn của thanh lọc (máy chủ dựng — phòng theo cây như ô chọn phòng của tab 3). */
+export interface PeopleStudioOptions {
+  months: string[];
+  departments: { id: string; name: string; depth: number }[];
+}
+
+export interface PeopleStudioData {
+  studio: PeopleStudio;
+  options: PeopleStudioOptions;
+}
+
+const RESIGNED_STATUS = "RESIGNED" as const;
+
+/**
+ * 5 ô KPI, biểu đồ, cảnh báo theo bộ lọc ?month=&department=&status= (luật: people-studio-model.ts). Người gọi đã kiểm
+ * canOpenPeopleHomeFor. Danh sách nhân sự = loadEmployeeRows (cùng tab 3, đã bỏ Bot) → đếm bằng countHeadcount của tab 4. Phiếu OT / chỉnh
+ * công chờ duyệt: mọi phiếu đang ở trạng thái chờ (mọi cấp — G4), cùng hằng trạng thái của tab 7. KHÔNG đọc lương.
+ */
+export async function loadPeopleStudio(session: AuthSession, params: SearchParamsRecord, today: Ymd): Promise<PeopleStudioData> {
+  await ensureHrSeeded();
+  const viewer = await viewerOf(session);
+  const [rows, departments] = await Promise.all([
+    loadEmployeeRows(viewer),
+    db.hrDepartment.findMany({ select: { id: true, name: true, parentId: true, isActive: true, sortOrder: true } }),
+  ]);
+  const filters = parsePeopleStudioFilters(params, today, new Set(departments.map((d) => d.id)));
+  const scope = departmentScope(filters.departmentId, departments);
+  const userInScope = scope ? { user: { is: { employee: { is: { departmentId: { in: [...scope] } } } } } } : {};
+
+  const [resigned, resignedHistory, contracts, hrTasksOpen, pendingOt, pendingCorrections] = await Promise.all([
+    // Người nghỉ việc: ngày nghỉ (nút Nghỉ việc — OGS-419) + checklist nghỉ việc (chỉ mã + đã xong).
+    db.employee.findMany({
+      where: { status: RESIGNED_STATUS },
+      select: { id: true, resignedAt: true, offboardingItems: { select: { itemCode: true, done: true } } },
+    }),
+    // Hồ sơ nghỉ trước khi có ngày nghỉ: lấy ngày đổi trạng thái sang Nghỉ việc trong lịch sử.
+    db.employeeHistory.findMany({
+      where: { field: RESIGNED_HISTORY.field, newValue: RESIGNED_HISTORY.newValue },
+      select: { employeeId: true, createdAt: true },
+    }),
+    db.employeeContract.findMany({
+      where: { employee: { status: { in: [...ACTIVE_STATUSES] } } },
+      select: { employeeId: true, type: true, startDate: true, endDate: true, createdAt: true },
+    }),
+    db.workItem.count({ where: hrTaskWhere(session) }),
+    db.otRequest.count({ where: { status: { in: [...OT_PENDING_STATUSES] }, ...userInScope } }),
+    db.attendanceCorrection.count({ where: { status: { in: [...CORRECTION_PENDING] }, ...userInScope } }),
+  ]);
+
+  const resignedAt = new Map(resigned.map((r) => [r.id, r.resignedAt]));
+  const historyDate = new Map<string, Date>();
+  for (const h of resignedHistory) {
+    const cur = historyDate.get(h.employeeId);
+    if (!cur || h.createdAt > cur) historyDate.set(h.employeeId, h.createdAt);
+  }
+  const resignedOn = (id: string): Ymd | null => {
+    const at = resignedAt.get(id);
+    if (at) return toYmd(at);
+    const h = historyDate.get(id);
+    return h ? vnYmd(h) : null;
+  };
+
+  const studio = buildPeopleStudio({
+    employees: rows.map((r) => ({
+      id: r.id,
+      fullName: r.fullName,
+      status: r.status,
+      departmentId: r.departmentId,
+      jobTitleId: r.jobTitleId,
+      jobTitleName: r.jobTitleName,
+      startDate: r.startDate,
+      resignedOn: r.status === RESIGNED_STATUS ? resignedOn(r.id) : null,
+    })),
+    contracts,
+    departments,
+    // Checklist chỉ có ở luồng Nghỉ việc mới (có ngày nghỉ) — hồ sơ nghỉ cũ không bị báo "chưa xong".
+    offboarding: resigned
+      .filter((r) => r.resignedAt)
+      .map((r) => ({
+        employeeId: r.id,
+        done: OFFBOARDING_ITEMS.filter((code) => r.offboardingItems.some((i) => i.itemCode === code && i.done)).length,
+        total: OFFBOARDING_ITEMS.length,
+      })),
+    filters,
+    today,
+    hrTasksOpen,
+    pendingOt,
+    pendingCorrections,
+    hrefOf: EMPLOYEE_HREF,
+  });
+  return {
+    studio,
+    options: {
+      months: monthChoices(today),
+      departments: flattenTree(departments).map((d) => ({ id: d.id, name: d.name, depth: d.depth })),
+    },
+  };
+}
+
+/** Cả trang (API) — người gọi đã kiểm canOpenPeopleHomeFor. Mỗi phần lỗi riêng. Khối lương chỉ đọc khi có quyền lương. */
+export async function loadPeopleHome(session: AuthSession, params: SearchParamsRecord = {}, now: Date = new Date()): Promise<PeopleTabHome> {
   const today = vnToday(now);
-  const [overview, tasks] = await Promise.all([
+  const [overview, tasks, studio, allowed] = await Promise.all([
     withSection("overview", () => loadPeopleOverview(session, today, now)),
     withSection("tasks", () => loadPeopleTasks(session)),
+    withSection("studio", () => loadPeopleStudio(session, params, today)),
+    canSeePeoplePayroll(session),
   ]);
-  return { today, overview, tasks };
+  const month = studio.status === "ok" ? studio.data.studio.filters.month : monthChoices(today)[0];
+  const payroll = await payrollSectionIf(allowed, async () => {
+    const data = await loadPeoplePayroll(session, month).catch((err: unknown) => {
+      console.error("[people-home] tải khối chi phí nhân sự lỗi", err instanceof Error ? err.message : "lỗi");
+      throw err;
+    });
+    if (!data) throw new Error("payroll_forbidden");
+    return data;
+  });
+  return {
+    today,
+    overview,
+    tasks,
+    studio: studio.status === "ok" ? { status: "ok", data: studio.data.studio } : studio,
+    ...(payroll ? { payroll } : {}),
+  };
 }
 
 export { withSection as withPeopleSection };

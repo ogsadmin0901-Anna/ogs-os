@@ -2,7 +2,6 @@ import Link from "next/link";
 import { cache, type ReactNode } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { BarChart3, CalendarClock, ClipboardList, FileSignature, Filter } from "lucide-react";
-import { KpiCard, KpiGrid } from "@/components/os/os-ui";
 import { PeopleHomeChart, type PeopleChartBar } from "@/components/people-home/people-home-chart";
 import { PeopleHomeRetry } from "@/components/people-home/people-home-retry";
 import { normalizeLocale } from "@/i18n/locale";
@@ -12,10 +11,12 @@ import { formatYmd } from "@/lib/finance/finance-format";
 import { cn } from "@/lib/utils";
 import { loadPeopleOverview, loadPeopleTasks, withPeopleSection } from "@/lib/hr/people-home";
 import { RECRUIT_FUNNEL_STEPS, type PeopleOverview, type PeopleSection } from "@/lib/hr/people-home-model";
+import { STUDIO_ANCHOR } from "@/lib/hr/people-studio-model";
 
-// Các phần của Trang chủ People (W35 — OGS-198). Server component: trang đã kiểm vai (canOpenPeopleHomeFor) trước khi dựng phần nào.
-// 4 ô số, 2 biểu đồ, thẻ Sắp tới dùng chung 1 lần đọc (cache theo lượt dựng trang); thẻ Việc People đọc riêng. Mỗi phần có khung xương
-// riêng (Suspense ở trang), lỗi phần nào chỉ phần đó báo + Thử lại, trống có câu riêng. Không có số tiền / lương.
+// Các khối cũ của Trang chủ People (W35 — OGS-198). Server component: trang đã kiểm vai (canOpenPeopleHomeFor) trước khi dựng phần nào.
+// OGS-417: 4 ô số cũ thay bằng 5 ô KPI của tab Tổng quan (people-studio-cards.tsx); ở đây còn biểu đồ loại HĐ, Phễu tuyển dụng, Sắp tới
+// (dùng chung 1 lần đọc — cache theo lượt dựng trang) và Việc People (đọc riêng, là danh sách của ô "Việc HR chờ xử lý"). Mỗi phần có
+// khung xương riêng (Suspense ở trang), lỗi phần nào chỉ phần đó báo + Thử lại, trống có câu riêng. Không có số tiền / lương.
 
 const NS = "components.peopleHome";
 const ROW =
@@ -50,9 +51,9 @@ interface OverviewProps {
   now: Date;
 }
 
-function Card({ card, title, hint, children }: { card: CardKey; title: string; hint?: string; children: ReactNode }) {
+function Card({ card, title, hint, id, children }: { card: CardKey; title: string; hint?: string; id?: string; children: ReactNode }) {
   return (
-    <section data-people-card={card} aria-label={title} className="flex min-w-0 flex-col rounded-xl border border-os-line bg-os-surface p-5">
+    <section id={id} data-people-card={card} aria-label={title} className="flex min-w-0 scroll-mt-20 flex-col rounded-xl border border-os-line bg-os-surface p-5">
       <header className="mb-3 flex min-w-0 items-center justify-between gap-2">
         <h2 className="flex min-w-0 items-center gap-2 text-[16px] font-semibold leading-snug text-os-ink">
           <span className="shrink-0 text-os-muted">{ICON[card]}</span>
@@ -79,47 +80,6 @@ function Bone({ className }: { className?: string }) {
 
 function sectionBody<T>(section: PeopleSection<T>, render: (data: T) => ReactNode): ReactNode {
   return section.status === "ok" ? render(section.data) : <PeopleHomeRetry />;
-}
-
-// ---------- Hàng 1: 4 ô số ----------
-
-function Num({ value }: { value: number }) {
-  return <span className="tabular-nums">{value}</span>;
-}
-
-export async function PeopleKpiRow({ session, today, now }: OverviewProps) {
-  const t = await getTranslations(NS);
-  const section = await overviewOf(session, today, now);
-  if (section.status === "error") return <PeopleHomeRetry />;
-  const s = section.data.stats;
-  return (
-    <div data-people-kpis>
-      <KpiGrid cols={4}>
-        <KpiCard label={t("stats.active")} value={<Num value={s.activeCount} />} hint={t("stats.activeHint")} />
-        <KpiCard label={t("stats.openPositions")} value={<span className="text-os-muted">—</span>} hint={t("noRecruitData")} />
-        <KpiCard label={t("stats.resigned")} value={<Num value={s.resigned12m} />} hint={t("stats.resignedHint")} />
-        <KpiCard label={t("stats.missing")} value={<Num value={s.missingProfiles} />} hint={t("stats.missingHint")} />
-      </KpiGrid>
-    </div>
-  );
-}
-
-export async function PeopleKpiSkeleton() {
-  const t = await getTranslations(NS);
-  return (
-    <div role="status" aria-busy="true" data-screen-state="loading">
-      <span className="sr-only">{t("dangTai")}</span>
-      <KpiGrid cols={4}>
-        {(["active", "openPositions", "resigned", "missing"] as const).map((k) => (
-          <div key={k} className="min-w-0 space-y-3 rounded-xl border border-os-line bg-os-surface p-5">
-            <p className="truncate text-[13px] font-medium text-os-muted">{t(`stats.${k}`)}</p>
-            <Bone className="ml-auto h-7 w-16" />
-            <Bone className="h-3 w-2/3" />
-          </div>
-        ))}
-      </KpiGrid>
-    </div>
-  );
 }
 
 // ---------- Hàng 2: 2 biểu đồ ----------
@@ -235,7 +195,7 @@ export async function PeopleTasksCard({ session, today }: { session: AuthSession
   const locale = normalizeLocale(await getLocale());
   const section = await withPeopleSection("tasks", () => loadPeopleTasks(session));
   return (
-    <Card card="tasks" title={t("tasks.title")}>
+    <Card card="tasks" title={t("tasks.title")} id={STUDIO_ANCHOR.tasks}>
       {sectionBody(section, (rows) =>
         rows.length === 0 ? (
           <CardEmpty text={t("tasks.empty")} />

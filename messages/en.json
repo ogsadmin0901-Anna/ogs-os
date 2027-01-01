@@ -15259,6 +15259,76 @@
         "empty": "No open tasks",
         "chuaCoHan": "No due date",
         "han": "Due {date}"
+      },
+      "studio": {
+        "noData": "No data yet",
+        "filters": {
+          "label": "Overview filters",
+          "month": "Month",
+          "department": "Department",
+          "allDepartments": "All departments",
+          "status": "Status",
+          "statusAll": "Probation + Active",
+          "statusPROBATION": "Probation",
+          "statusACTIVE": "Active",
+          "reset": "Reset",
+          "monthValue": "{month}/{year}",
+          "note": "Headcount is as of today. Month applies to the joiners / leavers chart and the staff cost block."
+        },
+        "kpi": {
+          "headcount": "Actual headcount / target",
+          "headcountHint": "Target: no data yet · matches the Organization tab",
+          "active": "Active employees",
+          "activeHint": "Active status, excluding probation",
+          "contracts": "Contracts expiring soon",
+          "contractsHint": "Expiring in the next 30 days",
+          "tasks": "Pending HR tasks",
+          "tasksHint": "Open tasks in HR & FIN spaces · not by department",
+          "attendance": "Attendance / OT pending approval",
+          "attendanceHint": "{ot} OT requests · {corrections} corrections, all levels"
+        },
+        "charts": {
+          "department": "Headcount by department — actual / plan",
+          "departmentPlan": "Headcount plan: no data yet — bars show actual numbers.",
+          "jobTitle": "Headcount by job title",
+          "noJobTitle": "No job title",
+          "joinLeave": "Joiners / leavers by month",
+          "joinLeaveHint": "6 months up to the selected month",
+          "joined": "Joined",
+          "left": "Left",
+          "joinLeaveLabel": "{month}: {joined} joined, {left} left",
+          "joinLeaveNote": "Leavers counted by resignation date; older records by status change date.",
+          "capacity": "Capacity allocation",
+          "capacityEmpty": "No capacity data yet",
+          "empty": "No employees match these filters"
+        },
+        "alerts": {
+          "title": "Alerts",
+          "overload": "Overload",
+          "overloadEmpty": "No data yet — no overload threshold",
+          "understaffed": "Understaffed",
+          "understaffedNote": "Target: no data yet. Active departments with no one:",
+          "understaffedNone": "Target: no data yet. Every department has someone.",
+          "contracts": "Contracts expiring soon",
+          "contractsEmpty": "No contracts expiring in the next 30 days",
+          "contractEnd": "{type} · ends {date}",
+          "onboarding": "Unfinished onboarding",
+          "onboardingEmpty": "No data yet — no onboarding checklist",
+          "offboarding": "Unfinished offboarding",
+          "offboardingEmpty": "No unfinished offboarding checklist",
+          "offboardingProgress": "{done}/{total} done",
+          "resignedOn": "Left {date}",
+          "homNay": "Today",
+          "conNgay": "{days, plural, one {# day} other {# days}} left"
+        },
+        "payroll": {
+          "title": "Staff cost & share of revenue",
+          "staffCost": "Staff cost",
+          "revenue": "Revenue",
+          "ratio": "Share of revenue",
+          "month": "{month}/{year}",
+          "note": "Read from the Finance P&L (Staff cost ÷ Revenue). Department and status filters do not apply to this block."
+        }
       }
     },
     "myWorkItem": {

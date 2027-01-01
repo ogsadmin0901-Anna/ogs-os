@@ -18,7 +18,7 @@ const BAR = "var(--os-accent, #0f766e)";
 const MUTED = "#cbd5e1";
 const ROW_PX = 36;
 
-export function PeopleHomeChart({ bars, chart }: { bars: readonly PeopleChartBar[]; chart: "department" | "contract" }) {
+export function PeopleHomeChart({ bars, chart }: { bars: readonly PeopleChartBar[]; chart: "department" | "contract" | "jobTitle" }) {
   const t = useTranslations("components.peopleHome");
   const data = bars.map((b) => ({ ...b }));
   const height = Math.max(120, data.length * ROW_PX + 16);
