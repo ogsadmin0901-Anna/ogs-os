@@ -19,6 +19,7 @@ import {
   type PersonalField,
 } from "@/lib/hr/hr-model";
 import { countHeadcount, departmentPathOf } from "@/lib/hr/org-model";
+import { offboardingChecklist, realEmployeeWhere, type OffboardingItemView } from "@/lib/hr/offboarding-model";
 import { humanUserWhere, isSystemUsername } from "@/lib/system-users";
 
 // Đọc dữ liệu Nhân sự cho trang / action (OGS-13). Server-only. Hàm nhận `viewer` (đã kiểm ở lib/hr/access) và CHỈ trả trường
@@ -171,11 +172,14 @@ const ROW_SELECT = {
   },
 } satisfies Prisma.EmployeeSelect;
 
-/** Mọi NV người xem được (NV nghỉ việc chỉ hr.manage), sắp theo tên. Lọc / phân trang: filterEmployees (hr-model). */
+/**
+ * Mọi NV người xem được (NV nghỉ việc chỉ hr.manage), sắp theo tên. Lọc / phân trang: filterEmployees (hr-model). Dùng chung cho danh
+ * sách, tìm kiếm và xuất Excel. OGS-419: bỏ hồ sơ gắn tài khoản hệ thống / Bot ngay ở truy vấn (realEmployeeWhere — chỉ ẩn, không xoá).
+ */
 export async function loadEmployeeRows(viewer: HrViewer): Promise<EmployeeRow[]> {
   const where: Prisma.EmployeeWhereInput = viewer.canManage
-    ? {}
-    : { OR: [{ status: { not: "RESIGNED" } }, { userId: viewer.userId }] };
+    ? realEmployeeWhere()
+    : { AND: [realEmployeeWhere(), { OR: [{ status: { not: "RESIGNED" } }, { userId: viewer.userId }] }] };
   const [rows, contracts, births] = await Promise.all([
     db.employee.findMany({ where, select: ROW_SELECT, orderBy: { fullName: "asc" } }),
     viewer.canManage
@@ -438,6 +442,50 @@ export async function loadEmployeeDetail(viewer: HrViewer, id: string): Promise<
     })),
   };
   return filterSensitive(detail, true);
+}
+
+// ---------- Drawer tab Nhân viên (OGS-419) ----------
+
+export interface EmployeeDrawerData {
+  detail: EmployeeDetail;
+  /** Loại HĐ hiện tại (hợp đồng mới nhất) — chỉ khi người xem được xem Hợp đồng (hr.manage / chính chủ); còn lại không có khoá. */
+  contractType?: ContractTypeValue | null;
+  /** Ngày nghỉ việc (YYYY-MM-DD) — chỉ có khi đang Nghỉ việc. */
+  resignedAt: string | null;
+  /** Lý do nghỉ — dữ liệu nhạy cảm: chỉ hr.manage / chính chủ (không có quyền → không có khoá). */
+  resignReason?: string | null;
+  /** Checklist nghỉ việc — chỉ hr.manage, chỉ khi đang Nghỉ việc. */
+  offboarding?: OffboardingItemView[];
+}
+
+/**
+ * Dữ liệu drawer: hồ sơ (loadEmployeeDetail — đã lọc nhạy cảm) + loại HĐ + nghỉ việc + checklist. null = không có / không được xem /
+ * hồ sơ gắn tài khoản hệ thống, Bot (không hiện ở tab Nhân viên). Lương KHÔNG có ở đây (giữ ở trang hồ sơ, tải riêng có kiểm quyền).
+ */
+export async function loadEmployeeDrawer(viewer: HrViewer, id: string): Promise<EmployeeDrawerData | null> {
+  const extra = await db.employee.findFirst({
+    where: { AND: [{ id }, realEmployeeWhere()] },
+    select: { status: true, resignedAt: true, resignReason: true },
+  });
+  if (!extra) return null;
+  const detail = await loadEmployeeDetail(viewer, id);
+  if (!detail) return null;
+  const resigned = extra.status === "RESIGNED";
+  const sensitive = !!detail.contracts;
+  const out: EmployeeDrawerData = { detail, resignedAt: resigned && extra.resignedAt ? toYmd(extra.resignedAt) : null };
+  if (sensitive) {
+    const rows = await db.employeeContract.findMany({ where: { employeeId: id }, select: { type: true, startDate: true, createdAt: true } });
+    out.contractType = latestContract(rows)?.type ?? null;
+    out.resignReason = resigned ? extra.resignReason : null;
+  }
+  if (viewer.canManage && resigned) {
+    const items = await db.employeeOffboardingItem.findMany({
+      where: { employeeId: id },
+      select: { itemCode: true, done: true, doneAt: true, doneBy: { select: { name: true } } },
+    });
+    out.offboarding = offboardingChecklist(items.map((i) => ({ ...i, doneByName: i.doneBy?.name ?? null })));
+  }
+  return out;
 }
 
 type PersonalRow = Prisma.EmployeePersonalGetPayload<object>;

@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Download, Plus, RotateCcw, Search, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CustomSelect, type CustomSelectOption } from "@/components/custom-select";
 import { Pagination } from "@/components/pagination";
 import { EmployeeAvatar, StatusBadge } from "@/components/hr/hr-ui";
+import { EmployeeDrawer } from "@/components/hr/employee-drawer";
 import { exportEmployees, listEmployees } from "@/actions/hr-employees";
 import { downloadXlsx } from "@/components/crm/customer-excel-client";
 import { actionErrorMessage } from "@/lib/action-error";
@@ -25,6 +25,8 @@ import type { Translate } from "@/i18n/translate";
 // S1 — Danh sách nhân viên (OGS-13). Server lọc theo quyền (listEmployees); nút Thêm / lọc loại HĐ / NV nghỉ việc chỉ hiện cho
 // hr.manage, Xuất Excel cho hr.manage hoặc quyền lương (server vẫn kiểm lại). Lưới KHÔNG có cột lương; file xuất có cột lương chỉ khi
 // server trả kèm (người xuất có quyền lương — OGS-68).
+// OGS-419: bảng đúng 8 cột (Mã NV · Họ tên · Chức danh · Phòng ban · Quản lý · Loại HĐ · Ngày vào làm · Trạng thái); Ngày sinh + Kênh
+// phụ trách chỉ ở drawer và file Excel. Server đã bỏ hồ sơ gắn tài khoản hệ thống / Bot. Bấm dòng → drawer (EmployeeDrawer).
 
 const ALL = "all";
 
@@ -120,7 +122,7 @@ export function EmployeeList({
   const tr = useTranslations("components.hr.employeeList");
   const th = useTranslations("common.hrText");
   const fmt = useFormat();
-  const router = useRouter();
+  const [openId, setOpenId] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<Record<Exclude<keyof EmployeeListFilters, "q">, string>>({
@@ -217,6 +219,7 @@ export function EmployeeList({
         tr("maNV"),
         tr("hoTen"),
         tr("emailCongViec"),
+        tr("ngaySinh"),
         tr("chucDanh"),
         tr("capBac"),
         tr("phongBan"),
@@ -229,10 +232,12 @@ export function EmployeeList({
         // Cột lương (OGS-68): chỉ khi server trả `salary` (người xuất có quyền lương).
         ...(salary ? SALARY_EXPORT_HEADER(tr, tlSalaryField, tlTaxField) : []),
       ];
+      // Ô người xuất không có quyền xem (Ngày sinh, Loại HĐ — chỉ hr.manage): "—" (máy chủ không trả dữ liệu đó).
       const body = rows.map((r) => [
         r.code ?? "",
         r.fullName,
         r.workEmail ?? "",
+        canManage ? (r.birthDate ? fmt.date(r.birthDate) : "") : "—",
         r.jobTitleName ?? "",
         r.levelName ?? "",
         r.departmentName ?? "",
@@ -240,14 +245,14 @@ export function EmployeeList({
         r.managerName ?? "",
         channelText(r, tlAssignmentRole, th("allIndustries")),
         tlEmployeeStatus(r.status),
-        r.contractType ? tlContractType(r.contractType) : "",
+        canManage ? (r.contractType ? tlContractType(r.contractType) : "") : "—",
         r.startDate ? fmt.date(r.startDate) : "",
         ...(salary ? salaryExportCells(tr, fmt, salary[r.id]) : []),
       ]);
       const d = new Date();
       const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
       await downloadXlsx(`nhan-vien_${stamp}.xlsx`, [
-        { name: tr("sheetNhanVien"), rows: [header, ...body], widths: [10, 26, 28, 20, 14, 22, 28, 24, 40, 12, 14, 14, ...(salary ? SALARY_EXPORT_WIDTHS : [])] },
+        { name: tr("sheetNhanVien"), rows: [header, ...body], widths: [10, 26, 28, 12, 20, 14, 22, 28, 24, 40, 12, 14, 14, ...(salary ? SALARY_EXPORT_WIDTHS : [])] },
       ]);
       toast.success(tr("daXuatNhanVien", { length: rows.length }));
     } catch (err) {
@@ -341,18 +346,18 @@ export function EmployeeList({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200/70 bg-white">
-        <table className="w-full min-w-[1180px] text-[13px]">
+        <table className="w-full min-w-[960px] text-[13px]">
           <thead>
             <tr className="border-b border-slate-100 bg-slate-50/60 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              <th className="w-12 px-3 py-2.5" aria-label={tr("anh")} />
-              <th className="px-3 py-2.5">{tr("maNV")}</th>
+              <th className="whitespace-nowrap px-3 py-2.5">{tr("maNV")}</th>
               <th className="px-3 py-2.5">{tr("hoTen")}</th>
-              <th className="whitespace-nowrap px-3 py-2.5">{tr("ngaySinh")}</th>
-              <th className="px-3 py-2.5">{tr("phongBan")}</th>
               <th className="px-3 py-2.5">{tr("chucDanh")}</th>
+              <th className="px-3 py-2.5">{tr("phongBan")}</th>
+              <th className="px-3 py-2.5" title={tr("quanLyTrucTiep")}>
+                {tr("quanLy")}
+              </th>
+              <th className="whitespace-nowrap px-3 py-2.5">{tr("loaiHD")}</th>
               <th className="whitespace-nowrap px-3 py-2.5">{tr("ngayVaoLam")}</th>
-              <th className="px-3 py-2.5">{tr("quanLyTrucTiep")}</th>
-              <th className="px-3 py-2.5">{tr("kenhPhuTrach")}</th>
               <th className="px-3 py-2.5">{tr("trangThai")}</th>
             </tr>
           </thead>
@@ -360,9 +365,9 @@ export function EmployeeList({
             {loading && !data
               ? Array.from({ length: 6 }).map((_, i) => (
                   <tr key={i} className="border-b border-slate-50">
-                    {Array.from({ length: 10 }).map((__, j) => (
+                    {Array.from({ length: 8 }).map((__, j) => (
                       <td key={j} className="px-3 py-3">
-                        <div className={`h-4 animate-pulse rounded bg-slate-100 ${j === 0 ? "w-8 rounded-full" : "w-24"}`} />
+                        <div className="h-4 w-24 animate-pulse rounded bg-slate-100" />
                       </td>
                     ))}
                   </tr>
@@ -370,44 +375,41 @@ export function EmployeeList({
               : data?.rows.map((row) => (
                   <tr
                     key={row.id}
-                    onClick={() => router.push(`/hr/employees/${row.id}`)}
-                    className={`cursor-pointer border-b border-slate-50 transition-colors hover:bg-slate-50 ${loading ? "opacity-60" : ""}`}
+                    onClick={() => setOpenId(row.id)}
+                    data-employee-row
+                    className={cn(
+                      "cursor-pointer border-b border-slate-50 transition-colors hover:bg-slate-50",
+                      loading && "opacity-60",
+                      openId === row.id && "bg-blue-50/60",
+                    )}
                   >
+                    <td className="whitespace-nowrap px-3 py-2 font-mono text-[12px] text-slate-600">{row.code ?? "—"}</td>
                     <td className="px-3 py-2">
-                      <EmployeeAvatar name={row.fullName} avatarUrl={row.avatarUrl} />
+                      <div className="flex items-center gap-2.5">
+                        <EmployeeAvatar name={row.fullName} avatarUrl={row.avatarUrl} />
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenId(row.id);
+                            }}
+                            className="text-left font-medium text-slate-900 hover:text-blue-700"
+                          >
+                            {row.fullName}
+                          </button>
+                          {row.workEmail && <div className="text-[11px] text-slate-400">{row.workEmail}</div>}
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-3 py-2 font-mono text-[12px] text-slate-600">{row.code ?? "—"}</td>
-                    <td className="px-3 py-2">
-                      <Link href={`/hr/employees/${row.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-slate-900 hover:text-blue-700">
-                        {row.fullName}
-                      </Link>
-                      {row.workEmail && <div className="text-[11px] text-slate-400">{row.workEmail}</div>}
-                    </td>
-                    {/* Ngày sinh: máy chủ chỉ trả cho hr.manage (OGS-204) — người khác luôn "—". */}
-                    <td className="whitespace-nowrap px-3 py-2 text-slate-600">{row.birthDate ? fmt.date(row.birthDate) : "—"}</td>
+                    <td className="px-3 py-2 text-slate-600">{row.jobTitleName ?? "—"}</td>
                     <td className="px-3 py-2 text-slate-600">
                       <DepartmentCell row={row} />
                     </td>
-                    <td className="px-3 py-2 text-slate-600">{row.jobTitleName ?? "—"}</td>
-                    <td className="whitespace-nowrap px-3 py-2 text-slate-600">{row.startDate ? fmt.date(row.startDate) : "—"}</td>
                     <td className="px-3 py-2 text-slate-600">{row.managerName ?? "—"}</td>
-                    <td className="max-w-[260px] px-3 py-2 text-slate-600">
-                      {row.assignments.length === 0 ? (
-                        "—"
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {row.assignments.map((a) => (
-                            <span
-                              key={`${a.channelId}:${a.industryId}`}
-                              className={`rounded px-1.5 py-0.5 text-[11px] ${a.role === "OWNER" ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"}`}
-                              title={`${a.channelName} × ${a.industryName ?? th("allIndustries")} — ${tlAssignmentRole(a.role)}`}
-                            >
-                              {a.channelName} · {a.industryName ?? th("allIndustries")} · {tlAssignmentRole(a.role)}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
+                    {/* Loại HĐ: máy chủ chỉ trả cho hr.manage (D3) — người khác luôn "—". */}
+                    <td className="whitespace-nowrap px-3 py-2 text-slate-600">{row.contractType ? tlContractType(row.contractType) : "—"}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-slate-600">{row.startDate ? fmt.date(row.startDate) : "—"}</td>
                     <td className="px-3 py-2">
                       <StatusBadge status={row.status} />
                     </td>
@@ -451,6 +453,8 @@ export function EmployeeList({
           <Pagination totalItems={data.total} pageSize={data.pageSize} currentPage={page} onPageChange={setPage} />
         </div>
       )}
+
+      <EmployeeDrawer employeeId={openId} canManage={canManage} onClose={() => setOpenId(null)} onChanged={() => void load()} />
     </div>
   );
 }

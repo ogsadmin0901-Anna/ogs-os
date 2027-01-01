@@ -46,7 +46,20 @@ import {
   type EmployeeSaveInput,
   type PersonalInput,
 } from "@/lib/hr/hr-schema";
-import { loadDepartmentParents, loadEmployeeRows, type EmployeeRow } from "@/lib/hr/queries";
+import { loadDepartmentParents, loadEmployeeDrawer, loadEmployeeRows, type EmployeeDrawerData, type EmployeeRow } from "@/lib/hr/queries";
+import {
+  blocksDirectResign,
+  canResign,
+  CHECKLIST_DONE_TEXT,
+  CHECKLIST_TODO_TEXT,
+  isOffboardingItem,
+  OFFBOARD_MSG,
+  OFFBOARDING_ITEM_LABEL,
+  OFFBOARDING_ITEMS,
+  parseResignInput,
+  RESIGN_HISTORY_FIELD,
+  type OffboardingItemCode,
+} from "@/lib/hr/offboarding-model";
 import { departmentNamesText, normalizeSecondaryDepartments } from "@/lib/hr/org-model";
 import { syncEmployeeDepartments } from "@/lib/hr/org-server";
 import { canAccessSalary, loadSalaryExport, logHrAccess } from "@/lib/hr/salary-server";
@@ -293,6 +306,8 @@ async function validateAndSave(tx: Tx, data: EmployeeSaveData, actorId: string, 
     ? await tx.employee.findUnique({ where: { id: data.id }, select: CURRENT_SELECT })
     : null;
   if (data.id && !current) throw new ActionError(HR_MSG.employeeNotFound);
+  // OGS-419: chuyển sang Nghỉ việc chỉ qua nút "Nghỉ việc" (bắt buộc ngày nghỉ + mở checklist), không qua form.
+  if (blocksDirectResign(current?.status ?? null, data.status)) throw new ActionError(OFFBOARD_MSG.useResignButton);
   const selfId = current?.id ?? null;
   const notSelf = selfId ? { id: { not: selfId } } : {};
 
@@ -493,6 +508,87 @@ export async function saveEmployee(input: EmployeeSaveInput): Promise<{ id: stri
   revalidatePath("/hr/org");
   if (data.account.create) revalidatePath("/users");
   return { id };
+}
+
+// ---------- Drawer + Nghỉ việc (OGS-419) ----------
+
+/** Drawer tab Nhân viên: hồ sơ đã lọc theo quyền (Lương không có; Cá nhân / Hợp đồng / Lịch sử / lý do nghỉ chỉ hr.manage + chính chủ). */
+export async function getEmployeeDrawer(employeeId: string): Promise<EmployeeDrawerData> {
+  const { viewer } = await requireHrDirectory();
+  const data = await loadEmployeeDrawer(viewer, assertId(employeeId, "Mã nhân viên"));
+  if (!data) throw new ActionError(HR_MSG.employeeNotFound);
+  return data;
+}
+
+/**
+ * Nghỉ việc (hr.manage): Thử việc / Đang làm → Nghỉ việc, ghi ngày nghỉ (bắt buộc) + lý do (tuỳ chọn), tạo 5 mục checklist, ghi lịch sử —
+ * cùng 1 transaction. Không xoá hồ sơ / lịch sử / phân công, không khoá tài khoản đăng nhập (G4).
+ */
+export async function resignEmployee(input: { employeeId: string; resignedOn: string; reason?: string | null }): Promise<void> {
+  const { session } = await requireHrManage();
+  const id = assertId(input?.employeeId, "Mã nhân viên");
+  await inTransaction(async (tx) => {
+    const emp = await tx.employee.findUnique({ where: { id }, select: { id: true, status: true, startDate: true } });
+    if (!emp) throw new ActionError(HR_MSG.employeeNotFound);
+    if (!canResign(emp.status)) throw new ActionError(OFFBOARD_MSG.notResignable);
+    const parsed = parseResignInput({ resignedOn: input?.resignedOn, reason: input?.reason }, emp.startDate);
+    if (!parsed.ok) throw new ActionError(parsed.error);
+    // Chặn 2 người bấm cùng lúc: chỉ đổi khi vẫn còn Thử việc / Đang làm.
+    const res = await tx.employee.updateMany({
+      where: { id, status: { in: ["PROBATION", "ACTIVE"] } },
+      data: { status: "RESIGNED", resignedAt: parsed.resignedAt, resignReason: parsed.reason },
+    });
+    if (res.count === 0) throw new ActionError(OFFBOARD_MSG.notResignable);
+    await tx.employeeOffboardingItem.createMany({
+      data: OFFBOARDING_ITEMS.map((itemCode) => ({ employeeId: id, itemCode })),
+      skipDuplicates: true,
+    });
+    const entries: HistoryEntry[] = [
+      { field: EMPLOYEE_FIELD_LABEL.status, oldValue: EMPLOYEE_STATUS_LABEL[emp.status], newValue: EMPLOYEE_STATUS_LABEL.RESIGNED, isSensitive: false },
+      { field: RESIGN_HISTORY_FIELD.resignedAt, oldValue: null, newValue: formatDay(parsed.resignedAt), isSensitive: false },
+    ];
+    if (parsed.reason) entries.push({ field: RESIGN_HISTORY_FIELD.resignReason, oldValue: null, newValue: parsed.reason, isSensitive: true });
+    await tx.employeeHistory.createMany({ data: entries.map((e) => ({ ...e, employeeId: id, actorUserId: session.user.id })) });
+  });
+  revalidatePath("/hr/employees");
+  revalidatePath(`/hr/employees/${id}`);
+  revalidatePath("/hr/org");
+}
+
+/** Tick / bỏ tick 1 mục checklist nghỉ việc (hr.manage, NV đang Nghỉ việc) — mỗi lần đổi ghi 1 dòng lịch sử. */
+export async function setOffboardingItem(input: { employeeId: string; itemCode: string; done: boolean }): Promise<void> {
+  const { session } = await requireHrManage();
+  const id = assertId(input?.employeeId, "Mã nhân viên");
+  if (!isOffboardingItem(input?.itemCode)) throw new ActionError(OFFBOARD_MSG.itemInvalid);
+  const itemCode: OffboardingItemCode = input.itemCode;
+  const done = input?.done === true;
+  await inTransaction(async (tx) => {
+    const emp = await tx.employee.findUnique({ where: { id }, select: { status: true } });
+    if (!emp) throw new ActionError(HR_MSG.employeeNotFound);
+    if (emp.status !== "RESIGNED") throw new ActionError(OFFBOARD_MSG.notResigned);
+    const current = await tx.employeeOffboardingItem.findUnique({
+      where: { employeeId_itemCode: { employeeId: id, itemCode } },
+      select: { done: true },
+    });
+    if ((current?.done ?? false) === done) return;
+    const values = { done, doneByUserId: done ? session.user.id : null, doneAt: done ? new Date() : null };
+    await tx.employeeOffboardingItem.upsert({
+      where: { employeeId_itemCode: { employeeId: id, itemCode } },
+      create: { employeeId: id, itemCode, ...values },
+      update: values,
+    });
+    await tx.employeeHistory.create({
+      data: {
+        employeeId: id,
+        actorUserId: session.user.id,
+        field: `${RESIGN_HISTORY_FIELD.checklistPrefix}: ${OFFBOARDING_ITEM_LABEL[itemCode]}`,
+        oldValue: done ? CHECKLIST_TODO_TEXT : CHECKLIST_DONE_TEXT,
+        newValue: done ? CHECKLIST_DONE_TEXT : CHECKLIST_TODO_TEXT,
+        isSensitive: false,
+      },
+    });
+  });
+  revalidatePath(`/hr/employees/${id}`);
 }
 
 // ---------- Hợp đồng ----------

@@ -8,11 +8,13 @@ import { canEditProcessTemplates } from "@/lib/authz";
 import { canViewOpsTemplate } from "@/lib/ecom-ops/ecom-ops-model";
 import { loadTemplateHistory, opsActorOf } from "@/lib/ecom-ops/ecom-ops-server";
 import { VERSION_SOURCE_SCREEN, currentVersionOf, editableTemplateByKey, releaseNoticeOf } from "@/lib/process-templates/template-edit-model";
+import { templateBackParam } from "@/lib/process-templates/template-nav-model";
 
 // OGS-215 (PR2) / OGS-429 — Mẫu E-commerce cho CEO / Admin: chọn 1 trong 2 mẫu ("E-commerce · Vận hành", "E-commerce · Khởi động, ra mắt, bàn
 // giao" — ?mau=ops | launch), xem các bước của bản đang dùng (có cột Đang bật), sửa (CEO / Admin — Lưu = phiên bản mới), dòng báo "Có bản mẫu
 // mới từ phát hành", lịch sử phiên bản (nguồn, người sửa, ghi chú). Quyền kiểm ở máy chủ TRƯỚC khi đọc gì; người khác → màn Không có quyền.
 // Đang tải / lỗi cả trang: loading.tsx / error.tsx của /ceo.
+// OGS-433: ?back=<đường dẫn trong Ogs OS> (mở từ nút "Sửa mẫu" ở màn Áp mẫu việc) → nút "Quay lại Áp mẫu việc"; đường lạ / ra ngoài → bỏ qua.
 export const dynamic = "force-dynamic";
 
 const TH = "px-3 py-2 text-left text-[12px] font-semibold text-slate-500";
@@ -30,6 +32,7 @@ export default async function ProcessTemplatesPage({ searchParams }: { searchPar
   if (!canViewOpsTemplate(await opsActorOf(session))) forbidden();
   const t = await getTranslations("app.dashboard.ceo.processTemplates.page");
   const chosen = editableTemplateByKey(typeof sp.mau === "string" ? sp.mau : undefined);
+  const back = templateBackParam(sp.back);
   const [template, canEdit] = await Promise.all([loadTemplateHistory(chosen.name), canEditProcessTemplates(session)]);
   const versions = template?.versions ?? [];
   const current = currentVersionOf(versions);
@@ -46,6 +49,7 @@ export default async function ProcessTemplatesPage({ searchParams }: { searchPar
         current={current ? { id: current.id, version: current.version, steps: current.steps } : null}
         release={release ? { id: release.id, version: release.version, note: release.note } : null}
         canEdit={canEdit}
+        backHref={back}
       />
       {!current && <ScreenEmpty title={t("chuaNap", { name: chosen.name })} />}
       {versions.length > 0 && (

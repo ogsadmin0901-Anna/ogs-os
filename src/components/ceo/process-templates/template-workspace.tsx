@@ -2,10 +2,11 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { SectionCard } from "@/components/os/os-ui";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -21,6 +22,7 @@ import {
   NEW_STEP_PREFIX,
   NOTE_MAX,
   draftFromSteps,
+  editableTemplateByKey,
   isNewStepKey,
   type DraftChild,
   type DraftFields,
@@ -28,12 +30,15 @@ import {
   type EditableTemplateKey,
   type TemplateStepData,
 } from "@/lib/process-templates/template-edit-model";
+import { backHrefWithTemplate, processTemplateEditHref } from "@/lib/process-templates/template-nav-model";
 import { applyReleaseTemplateVersion, saveProcessTemplateVersion } from "@/actions/process-template-edit";
 import { TemplateStepDialog, type StepFormValue } from "./template-step-dialog";
 
 // OGS-429 — khung xem / sửa mẫu ở /ceo/process-templates: ô chọn mẫu (2 mẫu E-commerce), bảng bước của bản đang dùng (có cột Đang bật),
 // dòng báo "Có bản mẫu mới từ phát hành", nút Sửa (CEO / Admin) → danh sách việc cha + mục con: tick bật tắt, lên / xuống, bỏ, sửa trường;
 // Lưu (ghi chú bắt buộc) = phiên bản mới. Lỗi khi lưu giữ nguyên bản nháp; rời trang khi chưa lưu → hỏi lại.
+// OGS-433: mở từ màn Áp mẫu việc (backHref) → nút "Quay lại Áp mẫu việc" (link — qua hộp hỏi rời trang khi còn thay đổi chưa lưu), về kèm
+// ?mau=<mẫu đang xem>; đổi mẫu ở ô chọn giữ đường quay lại.
 
 export interface WorkspaceStep extends TemplateStepData {
   id: string;
@@ -45,6 +50,8 @@ export interface WorkspaceProps {
   current: { id: string; version: number; steps: WorkspaceStep[] } | null;
   release: { id: string; version: number; note: string | null } | null;
   canEdit: boolean;
+  /** Đường quay lại màn Áp mẫu việc (đã kiểm là đường dẫn trong Ogs OS); null = không hiện nút quay lại. */
+  backHref?: string | null;
 }
 
 const TH = "px-3 py-2 text-left text-[12px] font-semibold text-slate-500";
@@ -67,7 +74,7 @@ function move<T>(list: readonly T[], i: number, delta: -1 | 1): T[] {
   return next;
 }
 
-export function TemplateWorkspace({ templateKey, templateName, current, release, canEdit }: WorkspaceProps) {
+export function TemplateWorkspace({ templateKey, templateName, current, release, canEdit, backHref }: WorkspaceProps) {
   const t = useTranslations("app.dashboard.ceo.processTemplates.editor");
   const tp = useTranslations("app.dashboard.ceo.processTemplates.page");
   const router = useRouter();
@@ -190,17 +197,31 @@ export function TemplateWorkspace({ templateKey, templateName, current, release,
         <div className="w-full sm:w-[22rem]">
           <CustomSelect
             value={templateKey}
-            onChange={(key) => router.push(`/ceo/process-templates?mau=${encodeURIComponent(key)}`)}
+            onChange={(key) => router.push(processTemplateEditHref(editableTemplateByKey(key).key, backHref))}
             options={EDITABLE_TEMPLATES.map((x) => ({ value: x.key, label: x.name }))}
             disabled={editing}
             aria-label={t("chonMau")}
           />
         </div>
-        {canEdit && current && !editing && (
-          <Button className="h-10 px-4" onClick={startEdit} data-template-edit>
-            <Pencil aria-hidden />
-            {t("sua")}
-          </Button>
+        {(backHref || (canEdit && current && !editing)) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {backHref && (
+              <Link
+                href={backHrefWithTemplate(backHref, templateKey)}
+                data-template-back
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-os-line bg-os-surface px-4 text-[13px] font-medium text-os-ink hover:bg-os-page"
+              >
+                <ArrowLeft aria-hidden className="size-4" />
+                {t("quayLaiApMau")}
+              </Link>
+            )}
+            {canEdit && current && !editing && (
+              <Button className="h-10 px-4" onClick={startEdit} data-template-edit>
+                <Pencil aria-hidden />
+                {t("sua")}
+              </Button>
+            )}
+          </div>
         )}
       </div>
 

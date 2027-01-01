@@ -464,7 +464,11 @@ export function EmployeeWizard({
           <CustomSelect
             value={values.status}
             onChange={(v) => set("status", v as EmployeeStatusValue)}
-            options={EMPLOYEE_STATUSES.map((s) => ({ value: s, label: tlEmployeeStatus(s) }))}
+            // OGS-419: chuyển sang Nghỉ việc chỉ qua nút "Nghỉ việc" (cần ngày nghỉ) — form chỉ giữ Nghỉ việc cho hồ sơ đã nghỉ.
+            options={EMPLOYEE_STATUSES.filter((s) => s !== "RESIGNED" || initial?.status === "RESIGNED").map((s) => ({
+              value: s,
+              label: tlEmployeeStatus(s),
+            }))}
             aria-label={t("trangThai")}
           />
         </Field>
