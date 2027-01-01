@@ -40,6 +40,21 @@ export function fxFeeAmountOf(gross: number, pct: number): number {
   return Math.round((gross * pct) / 100);
 }
 
+/**
+ * Sửa khoản chi (form Nhập Chi) → tính lại thuế TNCN khấu trừ + phí ngoại tệ theo số mới, để Tổng phải trả không giữ số cũ:
+ *  - Thuế TNCN: chỉ khoản ĐÃ có pitWithheld (nhập từ FO) → trước VAT × PIT % mới; về 0 → null. Khoản chi nhập tay (trống) giữ trống.
+ *  - Phí ngoại tệ: có FX Fee % → gồm VAT mới × %; không có % (phí lấy thẳng từ file) → giữ số cũ.
+ */
+export function withholdingsAfterEdit(
+  old: { pitWithheld: number | null; fxFeePct: number | null; fxFeeAmount: number | null },
+  next: { amountExVat: number; vatRate: number; pitRate: number },
+): { pitWithheld: number | null; fxFeeAmount: number | null } {
+  const pit = Math.round((next.amountExVat * next.pitRate) / 100);
+  const pitWithheld = old.pitWithheld == null ? null : pit > 0 ? pit : null;
+  const fxFeeAmount = old.fxFeePct != null && old.fxFeePct > 0 ? fxFeeAmountOf(withVat(next.amountExVat, next.vatRate), old.fxFeePct) : old.fxFeeAmount;
+  return { pitWithheld, fxFeeAmount };
+}
+
 /** Chi phí ghi P&L của 1 khoản chi = trước VAT (gồm thuế TNCN) + phí ngoại tệ. Khoản chi cũ = trước VAT như trước. */
 export function pnlExpenseAmountOf(e: { amountExVat: number; fxFeeAmount?: number | null }): number {
   return e.amountExVat + (e.fxFeeAmount ?? 0);

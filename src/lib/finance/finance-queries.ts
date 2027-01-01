@@ -541,7 +541,11 @@ async function loadReconOptions(): Promise<ReconOptions> {
       take: 3000,
     }),
     db.finInvoice.findMany({ select: { code: true, issueDate: true, amountExVat: true, vatRate: true, customer: { select: { name: true } } }, orderBy: { code: "desc" }, take: 3000 }),
-    db.finExpense.findMany({ select: { code: true, date: true, amountExVat: true, vatRate: true, description: true, vendor: { select: { name: true } } }, orderBy: { code: "desc" }, take: 3000 }),
+    db.finExpense.findMany({
+      select: { code: true, date: true, amountExVat: true, vatRate: true, pitWithheld: true, fxFeeAmount: true, description: true, vendor: { select: { name: true } } },
+      orderBy: { code: "desc" },
+      take: 3000,
+    }),
   ]);
   return {
     banks: banks.map((b) => ({
@@ -555,7 +559,7 @@ async function loadReconOptions(): Promise<ReconOptions> {
     })),
     expenses: expenses.map((e) => ({
       value: e.code,
-      label: [e.code, dmy(e.date), vndText(withVat(num(e.amountExVat), num(e.vatRate))), e.vendor?.name ?? (e.description.trim() || null)].filter(Boolean).join(" · "),
+      label: [e.code, dmy(e.date), vndText(expensePayableOf(payablePartsOf(e))), e.vendor?.name ?? (e.description.trim() || null)].filter(Boolean).join(" · "),
     })),
   };
 }
@@ -580,7 +584,7 @@ export async function loadReconciliation(opts: { withOptions: boolean; filter?: 
         legacyRef: true,
         bankTransaction: { select: { id: true, code: true, date: true } },
         invoice: { select: { id: true, code: true, issueDate: true, amountExVat: true, vatRate: true } },
-        expense: { select: { id: true, code: true, date: true, amountExVat: true, vatRate: true } },
+        expense: { select: { id: true, code: true, date: true, amountExVat: true, vatRate: true, pitWithheld: true, fxFeeAmount: true } },
       },
       orderBy: { code: "asc" },
     }),
@@ -601,7 +605,8 @@ export async function loadReconciliation(opts: { withOptions: boolean; filter?: 
       docCode: inv?.code ?? exp?.code ?? m.docCode,
       docRecordId: inv?.id ?? exp?.id ?? null,
       docDate: inv ? ymd(inv.issueDate) : exp ? ymd(exp.date) : null,
-      docNeed: inv ? withVat(num(inv.amountExVat), num(inv.vatRate)) : exp ? withVat(num(exp.amountExVat), num(exp.vatRate)) : null,
+      // OGS-432: EXP cần khớp = Tổng phải trả (gồm VAT − thuế TNCN + phí ngoại tệ), như Còn phải trả của tab Chi phí.
+      docNeed: inv ? withVat(num(inv.amountExVat), num(inv.vatRate)) : exp ? expensePayableOf(payablePartsOf(exp)) : null,
       amount: num(m.amount),
       source: m.source,
       note: m.note,
@@ -688,14 +693,24 @@ export async function loadBankMatchSuggestions(bankId: string): Promise<MatchSug
   } else {
     const expenses = await db.finExpense.findMany({
       where: { date: between },
-      select: { code: true, date: true, amountExVat: true, vatRate: true, description: true, vendor: { select: { name: true } }, bankMatches: { select: { amount: true } } },
+      select: {
+        code: true,
+        date: true,
+        amountExVat: true,
+        vatRate: true,
+        pitWithheld: true,
+        fxFeeAmount: true,
+        description: true,
+        vendor: { select: { name: true } },
+        bankMatches: { select: { amount: true } },
+      },
       take: 500,
     });
     docs = expenses.map((e) => ({
       docType: "EXP",
       code: e.code,
       date: ymd(e.date),
-      gross: withVat(num(e.amountExVat), num(e.vatRate)),
+      gross: expensePayableOf(payablePartsOf(e)),
       matched: matchedSum(e.bankMatches),
       name: e.vendor?.name ?? (e.description.trim() || null),
     }));

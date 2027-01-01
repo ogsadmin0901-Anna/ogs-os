@@ -16,6 +16,7 @@ import {
   foExpenseRecord,
   isBudgetPeriod,
   moneyChanged,
+  withholdingsAfterEdit,
   outstandingOf,
   paymentProblem,
   projectCcLabel,
@@ -145,4 +146,32 @@ test("OGS-403 xuất Excel: sheet 04 Expense & Payment đủ 37 cột FO, số t
   assert.equal(rec["Accounting Period (auto)"], "2026-12");
   assert.equal(foExpenseExportRow(src).length, 37);
   assert.equal(foExpenseRecord({ ...src, paid: 0 })["Paid Date"], null);
+});
+
+test("OGS-432 sửa khoản chi FO: thuế TNCN / phí ngoại tệ tính lại theo số mới; khoản chi nhập tay giữ trống", () => {
+  // 10tr → 20tr, PIT 10%: thuế khấu trừ 1tr → 2tr.
+  assert.deepEqual(withholdingsAfterEdit({ pitWithheld: 1_000_000, fxFeePct: null, fxFeeAmount: null }, { amountExVat: 20_000_000, vatRate: 0, pitRate: 10 }), {
+    pitWithheld: 2_000_000,
+    fxFeeAmount: null,
+  });
+  // PIT về 0 → null (Phải trả = gồm VAT).
+  assert.deepEqual(withholdingsAfterEdit({ pitWithheld: 1_000_000, fxFeePct: null, fxFeeAmount: null }, { amountExVat: 10_000_000, vatRate: 0, pitRate: 0 }), {
+    pitWithheld: null,
+    fxFeeAmount: null,
+  });
+  // FX Fee 3,3%: tính lại trên gồm VAT mới.
+  assert.deepEqual(withholdingsAfterEdit({ pitWithheld: null, fxFeePct: 3.3, fxFeeAmount: 33_000 }, { amountExVat: 2_000_000, vatRate: 10, pitRate: 0 }), {
+    pitWithheld: null,
+    fxFeeAmount: 72_600,
+  });
+  // Phí lấy thẳng từ file (không có %) → giữ số cũ.
+  assert.deepEqual(withholdingsAfterEdit({ pitWithheld: null, fxFeePct: null, fxFeeAmount: 5_000 }, { amountExVat: 2_000_000, vatRate: 0, pitRate: 0 }), {
+    pitWithheld: null,
+    fxFeeAmount: 5_000,
+  });
+  // Khoản chi nhập tay (2 cột trống) có PIT 10% → vẫn trống, Phải trả y như trước.
+  assert.deepEqual(withholdingsAfterEdit({ pitWithheld: null, fxFeePct: null, fxFeeAmount: null }, { amountExVat: 10_000_000, vatRate: 0, pitRate: 10 }), {
+    pitWithheld: null,
+    fxFeeAmount: null,
+  });
 });

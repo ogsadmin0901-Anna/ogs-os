@@ -296,10 +296,11 @@ function planMatches(
       if (em) {
         const paid = expensePaid.get(exp) ?? em.paid;
         const after = paid + amount;
-        if (em.fx && bankDate !== em.date && Math.abs(after - em.payable) > PAY_TOLERANCE) {
-          issues.push({ code: "fxDiff", col: "Amount matched", value: vndText(Math.abs(after - em.payable)) });
-        } else if (after > em.payable + PAY_TOLERANCE) {
-          issues.push({ code: "overOutstanding", col: "Amount matched", value: `${docCode} → ${vndText(Math.max(0, em.payable - paid))}` });
+        // Trả thiếu = trả một phần (kể cả khoản ngoại tệ khác ngày) → cho qua, Còn phải trả hiện phần còn lại. Chỉ khi vượt Tổng phải trả
+        // (+1 ₫): khoản ngoại tệ trả khác ngày ghi chi phí → Lỗi chênh lệch tỷ giá (G5, chưa ghi 635/515); còn lại → vượt Còn phải trả.
+        if (after > em.payable + PAY_TOLERANCE) {
+          if (em.fx && bankDate !== em.date) issues.push({ code: "fxDiff", col: "Amount matched", value: vndText(after - em.payable) });
+          else issues.push({ code: "overOutstanding", col: "Amount matched", value: `${docCode} → ${vndText(Math.max(0, em.payable - paid))}` });
         }
       }
       const osBank = lk.bankPayments?.get(bank);

@@ -307,6 +307,15 @@ test("G5: khoản ngoại tệ trả KHÁC ngày ghi chi phí mà số VND lệc
   // Trả khác ngày nhưng đúng số → không lỗi.
   const lateSame = { ...file, sheet05: file.sheet05.map((r) => (r.cells.Bank_Txn_ID === "BNK-2026-0003" ? { ...r, cells: { ...r.cells, "Transaction Date": "2026-02-20" } } : r)) };
   assert.deepEqual(planFoImport(lateSame, bankLookups(p04)).errors, []);
+  // Trả một phần khác ngày (chưa đủ Tổng phải trả) → không phải chênh lệch tỷ giá, cho qua như trả một phần.
+  const latePartial = {
+    ...file,
+    sheet05: file.sheet05.map((r) => (r.cells.Bank_Txn_ID === "BNK-2026-0003" ? { ...r, cells: { ...r.cells, "Transaction Date": "2026-02-20", "Money Out": "500000" } } : r)),
+    sheet06A: file.sheet06A.map((r) => (r.cells.Match_ID === "MAT-0003" ? { ...r, cells: { ...r.cells, "Amount matched": "500000" } } : r)),
+  };
+  const partial = planFoImport(latePartial, bankLookups(p04));
+  assert.deepEqual(partial.errors, []);
+  assert.equal(partial.creates.matches.find((m) => m.code === "MAT-0003")?.amount, 500_000);
 });
 
 test("công thức dùng chung: khoản chi cũ (không thuế TNCN / phí) ra số y như trước; 1 BNK nhiều khoản chi tối đa +1 ₫", () => {

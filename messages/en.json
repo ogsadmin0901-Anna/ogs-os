@@ -5373,6 +5373,7 @@
         },
         "warn": {
           "vendorNew": "Vendor {value} not found — will be created",
+          "vendorCodeOtherName": "{col} {value} in Ogs OS belongs to a vendor with a different name — code not used, a new vendor is created by name",
           "costCenterBlank": "Missing {col} — the expense goes to Unclassified in reports",
           "totalPayableDiff": "{col} in the file {file} differs from Ogs OS {os}",
           "foApprovalOther": "FO Approval Status is \"{value}\" — not included in the CEO batch approval"

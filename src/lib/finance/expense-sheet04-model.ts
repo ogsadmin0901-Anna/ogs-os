@@ -169,7 +169,7 @@ export type Sheet04IssueCode =
   | "badLink";
 
 /** Mã lý do Cảnh báo (vẫn tạo) — chữ: messages components.finance.expenseImport.warn.<code>. */
-export type Sheet04WarningCode = "vendorNew" | "costCenterBlank" | "totalPayableDiff" | "foApprovalOther";
+export type Sheet04WarningCode = "vendorNew" | "vendorCodeOtherName" | "costCenterBlank" | "totalPayableDiff" | "foApprovalOther";
 
 export interface Sheet04Issue {
   code: Sheet04IssueCode;
@@ -363,13 +363,17 @@ export function planSheet04Import(fileRows: readonly Sheet04FileRow[], lk: Sheet
     let vendor: VendorRef | null = null;
     const byCode = vendorIdRaw ? vendorByCode.get(codeKey(vendorIdRaw)) : undefined;
     const byName = vendorName ? vendorByName.get(nameKey(vendorName)) : undefined;
-    if (byCode) vendor = { kind: "existing", id: byCode.id };
-    else if (byName) vendor = { kind: "existing", id: byName.id };
+    // G7: khớp theo tên trước (mã VEN của FO và Ogs OS đánh số riêng). Chỉ dùng mã khi file không ghi tên hoặc tên trùng tên trên Ogs OS;
+    // mã có trên Ogs OS mà tên khác → không gắn vào nhà cung cấp đó, tạo mới theo tên (không lấy mã này) + Cảnh báo.
+    const codeNameDiffers = !!byCode && !!vendorName && nameKey(byCode.name) !== nameKey(vendorName);
+    if (byName) vendor = { kind: "existing", id: byName.id };
+    else if (byCode && !codeNameDiffers) vendor = { kind: "existing", id: byCode.id };
     else if (vendorName) {
       if (vendorName.length > VENDOR_NAME_MAX) issues.push({ code: "textTooLong", col: "Vendor / Paid for", value: String(VENDOR_NAME_MAX) });
       else {
         vendor = { kind: "new", key: nameKey(vendorName) };
         warnings.push({ code: "vendorNew", col: "Vendor / Paid for", value: vendorName });
+        if (codeNameDiffers) warnings.push({ code: "vendorCodeOtherName", col: "Vendor_ID", value: vendorIdRaw });
       }
     } else if (vendorIdRaw) issues.push({ code: "vendorNameMissing", col: "Vendor / Paid for", value: vendorIdRaw });
 
@@ -402,7 +406,7 @@ export function planSheet04Import(fileRows: readonly Sheet04FileRow[], lk: Sheet
       warnings.push({ code: "totalPayableDiff", col: "Total Payable (auto)", value: `${totalFile.value}|${payable}` });
     }
     if (vendor?.kind === "new" && !newVendors.has(vendor.key)) {
-      const fo = vendorIdRaw && vendorSeqOf(vendorIdRaw) !== null && !usedNewCodes.has(codeKey(vendorIdRaw)) ? codeKey(vendorIdRaw) : null;
+      const fo = vendorIdRaw && vendorSeqOf(vendorIdRaw) !== null && !usedNewCodes.has(codeKey(vendorIdRaw)) && !vendorByCode.has(codeKey(vendorIdRaw)) ? codeKey(vendorIdRaw) : null;
       if (fo) usedNewCodes.add(fo);
       newVendors.set(vendor.key, { key: vendor.key, name: vendorName, code: fo });
     }

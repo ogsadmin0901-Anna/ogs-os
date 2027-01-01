@@ -5373,6 +5373,7 @@
         },
         "warn": {
           "vendorNew": "Nhà cung cấp {value} chưa có — sẽ tạo mới",
+          "vendorCodeOtherName": "{col} {value} trên Ogs OS là nhà cung cấp tên khác — không dùng mã này, tạo nhà cung cấp mới theo tên",
           "costCenterBlank": "Thiếu {col} — khoản chi vào nhóm Chưa phân loại ở báo cáo",
           "totalPayableDiff": "{col} của file {file} khác Ogs OS tính {os}",
           "foApprovalOther": "Approval Status bên FO là \"{value}\" — không nằm trong lượt CEO duyệt một lượt"

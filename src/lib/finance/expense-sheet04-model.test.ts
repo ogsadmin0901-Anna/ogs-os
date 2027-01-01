@@ -181,6 +181,28 @@ test("nhà cung cấp chưa có → Cảnh báo sẽ tạo mới; tên trùng (h
   assert.equal(p.rows[3].issues[0].code, "vendorNameMissing");
 });
 
+test("G7: khớp nhà cung cấp theo tên trước; Vendor_ID có trên Ogs OS mà tên khác → không gắn nhầm, tạo mới theo tên + Cảnh báo, không lấy mã đó", () => {
+  const p = plan([
+    base({ Transaction_ID: "EXP-1", Vendor_ID: "VEN001", "Vendor / Paid for": "Studio Khác" }),
+    base({ Transaction_ID: "EXP-2", Vendor_ID: "VEN001", "Vendor / Paid for": "CÔNG TY abc" }),
+    base({ Transaction_ID: "EXP-3", Vendor_ID: "VEN001", "Vendor / Paid for": "" }),
+    base({ Transaction_ID: "EXP-4", Vendor_ID: "VEN777", "Vendor / Paid for": "công ty ABC" }),
+  ]);
+  assert.deepEqual(p.creates[0].vendor, { kind: "new", key: "studio khác" });
+  assert.deepEqual(
+    p.rows[0].warnings.map((w) => w.code),
+    ["vendorNew", "vendorCodeOtherName"],
+  );
+  assert.deepEqual(p.vendors, [{ key: "studio khác", name: "Studio Khác", code: null }]);
+  assert.deepEqual(p.creates[1].vendor, { kind: "existing", id: "v1" });
+  assert.deepEqual(p.creates[2].vendor, { kind: "existing", id: "v1" });
+  assert.deepEqual(p.creates[3].vendor, { kind: "existing", id: "v1" });
+  assert.deepEqual(
+    p.rows.slice(1).map((r) => r.warnings.length),
+    [0, 0, 0],
+  );
+});
+
 test("AC3 nhập lại cùng file: mã EXP đã có → Bỏ qua, không thêm, không sửa; trùng trong file → Lỗi cả 2 dòng", () => {
   const rows = [base({ Transaction_ID: "EXP-2026-0001" }), base({ Transaction_ID: "exp-2026-0002" })];
   const first = plan(rows);

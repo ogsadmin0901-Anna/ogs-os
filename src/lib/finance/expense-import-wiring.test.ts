@@ -53,6 +53,24 @@ test("Phải trả dùng chung công thức mới (thuế TNCN, phí ngoại t�
   assert.match(read("src/lib/finance/finance-dashboard-model.ts"), /expensePayableOf\(e\) - \(e\.paid \?\? 0\)/);
 });
 
+test("Đối soát: Số chứng từ cần khớp / gợi ý khớp / dòng OS (cũ) của EXP = Tổng phải trả, không còn gồm VAT thô", () => {
+  const q = read("src/lib/finance/finance-queries.ts");
+  assert.match(q, /exp \? expensePayableOf\(payablePartsOf\(exp\)\)/, "Bảng A + file xuất sheet 06");
+  assert.doesNotMatch(q, /withVat\(num\(e(xp)?\.amountExVat\)/, "không còn EXP tính bằng withVat");
+  const sync = body(read("src/lib/finance/bank-match-sync.ts"), "syncExpenseMatch");
+  assert.match(sync, /amount: expensePayableOf\(/);
+  assert.match(sync, /pitWithheld: true, fxFeeAmount: true/);
+});
+
+test("sửa khoản chi: tính lại thuế TNCN / phí ngoại tệ; đổi số → bỏ nhãn Approved của FO; CEO từ chối → bỏ nhãn", () => {
+  const src = read("src/actions/finance-expenses.ts");
+  const upd = body(src, "updateFinExpense");
+  assert.match(upd, /withholdingsAfterEdit\(/);
+  assert.match(upd, /\.\.\.withholdings,/);
+  assert.match(upd, /changed \? \{ foApprovalStatus: null \}/);
+  assert.match(body(src, "rejectFinExpense"), /foApprovalStatus: null/);
+});
+
 test("P&L: phí ngoại tệ cộng vào chi phí ở tab P&L, Tổng quan, file xuất P&L, CEO", () => {
   for (const f of ["src/lib/finance/pnl-queries.ts", "src/lib/finance/finance-v63-queries.ts", "src/lib/finance/finance-export.ts", "src/lib/ceo/radar-server.ts"]) {
     assert.match(read(f), /pnlExpenseAmountOf\(\{ amountExVat: num\(e\.amountExVat\), fxFeeAmount:/, f);
