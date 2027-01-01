@@ -256,12 +256,6 @@
             "khongCoMuc": "Chưa có mục quản lý cho bạn",
             "khongCoMucMoTa": "Báo cáo, Duyệt OT và Cài đặt chấm công mở theo vai trò. Chấm công của bạn nằm ở mục Chấm công & OT trên menu trái."
           }
-        },
-        "work": {
-          "page": {
-            "dangLam": "Đang làm",
-            "moTa": "Tab Công việc của Nhân sự đang được làm. Việc của nhóm Nhân sự sẽ hiện ở đây khi xong."
-          }
         }
       },
       "notFound": {
@@ -6644,6 +6638,22 @@
         "mucChuaDuocDungO": "Mục chưa được dùng ở hồ sơ hay phân công nào. Xoá xong không khôi phục được.",
         "xoa3": "Xoá",
         "dangXoa": "Đang xoá…"
+      },
+      "peopleWork": {
+        "aria": "Công việc Nhân sự",
+        "tieuDe": "Công việc Nhân sự",
+        "moTa": "Việc khối Nhân sự — cùng việc với Việc của tôi, Lịch và Kanban.",
+        "lichNhoAria": "Lịch chọn ngày",
+        "tienDoAria": "Tiến độ kỳ đang chọn",
+        "tienDoTieuDe": "Tiến độ · {start} – {end}",
+        "tienDoSo": "{done}/{total} việc · {percent}%",
+        "backlog": "Backlog – chưa có ngày",
+        "backlogGoiY": "không tính vào thẻ số và tiến độ",
+        "backlogNgoaiDanhSach": "{n} việc chưa có ngày · xem ở nhóm Backlog của Danh sách, không tính vào số",
+        "trong": "Chưa có việc Nhân sự trong kỳ này.",
+        "trongLoc": "Không có việc khớp bộ lọc. Thử xóa lọc thay vì tạo trùng.",
+        "khongTaiDuoc": "Không tải được việc Nhân sự",
+        "chiXem": "Bạn chỉ có quyền xem việc ở tab này — không tạo việc, không đổi trạng thái."
       },
       "hrUi": {
         "dong": "Đóng",
@@ -18449,6 +18459,7 @@
     }
   },
   "serverErrors": {
+    "peopleWorkNgoaiPhamVi": "Việc này không thuộc tab Công việc của Nhân sự",
     "khongTimThayNguoiDuyetLuong": "Không tìm thấy người duyệt",
     "loaiChinhSachLuongKhongHopLe": "Loại chính sách không hợp lệ",
     "nhapNoiDungChinhSachLuong": "Nhập nội dung chính sách",

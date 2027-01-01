@@ -1,0 +1,68 @@
+/*
+ * OGS-418 — People Studio V1 · tab "Công việc" (/hr/work): phần RIÊNG của People. Phần chung dùng lại nguyên CSS của FIN / Client Studio
+ * (clients-work.css + fin-studio.css, khung `.cswork finwork`) — không sửa 2 file đó. Chỉ áp trong `.peoplework`.
+ *  - Bố cục 2 cột: lịch nhỏ bên trái (như Công việc V3: 220px, 240px ở màn rất rộng) · ≤ 900px về 1 cột, lịch lên trên.
+ *  - Nhóm "Backlog – chưa có ngày" ở cuối danh sách: nền nhạt, tách khỏi các nhóm PIC.
+ *  - Việc quá hạn ở Lịch: chữ đỏ như cột Deadline.
+ */
+
+.peoplework .pwlayout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.peoplework .pwside,
+.peoplework .pwmain {
+  min-width: 0;
+}
+
+.peoplework .panelhead .acts .seg {
+  flex-shrink: 0;
+}
+
+.peoplework .backloggroup {
+  border-top: 2px dashed var(--line);
+}
+
+.peoplework .backloggroup .grouphead {
+  background: #f7f8f6;
+}
+
+.peoplework .backloghint {
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.peoplework .day button.red {
+  color: #b3483d;
+  font-weight: 700;
+}
+
+@media (min-width: 1536px) {
+  .peoplework .pwlayout {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .peoplework .pwlayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .peoplework .panelhead {
+    flex-wrap: wrap;
+  }
+
+  .peoplework .panelhead .acts {
+    width: 100%;
+  }
+
+  .peoplework .backloghint {
+    display: none;
+  }
+}

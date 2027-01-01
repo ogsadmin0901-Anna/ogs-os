@@ -6,6 +6,8 @@
 
 // i18n-ignore — câu gốc trong code, không phải chữ hiển thị
 export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
+  // OGS-418 — tab 2 Công việc của People (lib/hr/people-work-model.ts PEOPLE_WORK_MSG; readOnly = clientWorkChiXem).
+  peopleWorkNgoaiPhamVi: "Việc này không thuộc tab Công việc của Nhân sự",
   // OGS-422 — tab 6 Lương & phúc lợi (lib/hr/salary-model.ts SALARY_MSG).
   khongTimThayNguoiDuyetLuong: "Không tìm thấy người duyệt",
   loaiChinhSachLuongKhongHopLe: "Loại chính sách không hợp lệ",

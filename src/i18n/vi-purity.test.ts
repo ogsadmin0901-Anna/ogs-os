@@ -192,6 +192,8 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     prefix: "components.finance.tasks.",
     words: ["task", "brand", "status", "priority", "deadline", "code", "weekly", "progress", "kanban"],
   },
+  // OGS-418: tab Công việc của People — nhóm "Backlog – chưa có ngày" đúng nguyên văn spec v2, kiểu xem "Kanban" (như FIN / Client Studio).
+  { prefix: "components.hr.peopleWork.", words: ["backlog", "kanban"] },
   { prefix: "common.financeTab.files", words: ["working"] },
   { prefix: "components.hr.hrUi.tab.files", words: ["working"] },
   { prefix: "serverErrors.workingFile", words: ["working"] },

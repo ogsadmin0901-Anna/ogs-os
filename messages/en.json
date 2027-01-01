@@ -256,12 +256,6 @@
             "khongCoMuc": "No management section for you yet",
             "khongCoMucMoTa": "Report, OT approval and Attendance settings open by role. Your own attendance is under Attendance & OT in the left menu."
           }
-        },
-        "work": {
-          "page": {
-            "dangLam": "In progress",
-            "moTa": "The People Work tab is being built. The People team's tasks will show here once it is ready."
-          }
         }
       },
       "notFound": {
@@ -6644,6 +6638,22 @@
         "mucChuaDuocDungO": "This item isn't used in any profile or assignment. Once deleted it can't be restored.",
         "xoa3": "Delete",
         "dangXoa": "Deleting…"
+      },
+      "peopleWork": {
+        "aria": "People tasks",
+        "tieuDe": "People tasks",
+        "moTa": "People area tasks — the same tasks as My work, Calendar and Kanban.",
+        "lichNhoAria": "Date picker calendar",
+        "tienDoAria": "Progress of the selected period",
+        "tienDoTieuDe": "Progress · {start} – {end}",
+        "tienDoSo": "{done}/{total} tasks · {percent}%",
+        "backlog": "Backlog – no date",
+        "backlogGoiY": "not counted in the cards or progress",
+        "backlogNgoaiDanhSach": "{n} tasks without a date · see the Backlog group in List, not counted",
+        "trong": "No People tasks in this period.",
+        "trongLoc": "No tasks match the filters. Try clearing filters instead of creating a duplicate.",
+        "khongTaiDuoc": "Couldn't load People tasks",
+        "chiXem": "You can only view tasks in this tab — you can't create tasks or change status."
       },
       "hrUi": {
         "dong": "Close",
@@ -18449,6 +18459,7 @@
     }
   },
   "serverErrors": {
+    "peopleWorkNgoaiPhamVi": "This task doesn't belong to the People Work tab",
     "khongTimThayNguoiDuyetLuong": "Approver not found",
     "loaiChinhSachLuongKhongHopLe": "Invalid policy type",
     "nhapNoiDungChinhSachLuong": "Enter the policy content",
