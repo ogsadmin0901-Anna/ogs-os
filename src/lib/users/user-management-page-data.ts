@@ -8,6 +8,7 @@ import { agentReportedRoles } from "@/lib/users/agent-last-seen";
 import { sortSystemAccounts, splitAccounts, type SystemAccountRow } from "@/lib/users/system-accounts-model";
 import { isV63RoleEditor } from "@/lib/users/v63-role-editor";
 import { canManageAiConnections, loadAiConnectionsByUser } from "@/lib/mcp/ai-connections-server";
+import { canManageLoginSessions, loadOpenLoginSessions } from "@/lib/users/login-session-admin";
 
 // Dữ liệu màn Tài khoản (OGS-168) — dùng chung cho /users và tab "Tài khoản & quyền" của People (/hr/accounts — OGS-204).
 // Cần users.view (Admin luôn có): không có → null (trang tự chuyển hướng). Cờ nút chỉ để hiện / ẩn — action tự kiểm lại ở máy chủ.
@@ -34,6 +35,9 @@ export async function loadUserManagementData(session: AuthSession, opts: { withA
   const isAdmin = isSystemAdmin(session);
   // OGS-435: phần "Kết nối AI" (chip, bộ lọc, khối trong khung chi tiết) — chỉ CEO V6.3; người khác không nhận dữ liệu (null = ẩn hết).
   const aiConnections = opts.withAiConnections !== false && (await canManageAiConnections(session.user.id)) ? await loadAiConnectionsByUser() : null;
+  // OGS-436: phần "Phiên đăng nhập" (cột, bộ lọc, khối trong khung chi tiết) — cùng luật chỉ CEO V6.3; người khác nhận null (ẩn hết).
+  const loginSessions =
+    opts.withAiConnections !== false && (await canManageLoginSessions(session.user.id)) ? await loadOpenLoginSessions(session.loginSessionId) : null;
   return {
     isAdmin,
     /** Bot / tài khoản hệ thống (OGS-421) — cho mục Tài khoản hệ thống. */
@@ -44,6 +48,7 @@ export async function loadUserManagementData(session: AuthSession, opts: { withA
       currentUserId: session.user.id,
       permissions,
       aiConnections,
+      loginSessions,
       showActivity: true,
       // Mốc tính Online lúc tải trang (bảng tự làm mới mỗi phút — OGS-147).
       serverNow: new Date().getTime(),

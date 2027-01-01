@@ -38,6 +38,16 @@ import {
   type AiConnectionView,
   type AiConnectionsByUser,
 } from "@/lib/mcp/ai-connections-model";
+import { listUserLoginSessions, revokeUserLoginSession } from "@/actions/login-sessions";
+import { LoginSessionCell, LoginSessionsBlock, useSessionDeviceName } from "@/components/users/user-login-sessions";
+import {
+  LOGIN_SESSION_MSG,
+  matchesLoginSessionFilter,
+  withoutLoginSession,
+  type LoginSessionFilter,
+  type LoginSessionView,
+  type LoginSessionsByUser,
+} from "@/lib/users/login-session-model";
 import { setUserV63Roles } from "@/actions/v63-access";
 import {
   V63_ROLE_CHOICES,
@@ -121,6 +131,7 @@ const STATUS_TONE = {
 
 type ConfirmState = { kind: "delete" | "lock"; user: User } | null;
 type AiDisconnectTarget = { user: User; connection: AiConnectionView } | null;
+type SessionRevokeTarget = { user: User; session: LoginSessionView } | null;
 
 const activityRow = (u: User): ActivityRow => ({ isAgent: !!u.isAgent, lastActiveAt: u.lastActiveAt ?? null });
 
@@ -129,6 +140,7 @@ export function UserManagement({
   currentUserId,
   permissions,
   aiConnections = null,
+  loginSessions = null,
   showActivity,
   serverNow,
 }: {
@@ -140,6 +152,11 @@ export function UserManagement({
    * bộ lọc, câu chú thích và khối Kết nối AI. Nút Ngắt gọi action tự kiểm lại quyền.
    */
   aiConnections?: AiConnectionsByUser | null;
+  /**
+   * OGS-436: phiên đăng nhập còn mở của từng người (userId → danh sách) — máy chủ chỉ trả cho CEO V6.3; null = không phải CEO → ẩn cột,
+   * bộ lọc và khối Phiên đăng nhập. Nút Đăng xuất gọi action tự kiểm lại quyền.
+   */
+  loginSessions?: LoginSessionsByUser | null;
   /** Admin: cột Hoạt động + bộ lọc Online / Offline + sắp xếp (OGS-147). Dữ liệu lần hoạt động cuối chỉ server trả cho Admin. */
   showActivity: boolean;
   /** Giờ máy chủ lúc tải trang (ms) — mốc tính Online khi chưa có nhịp làm mới (khớp server / client khi hiển thị lần đầu). */
@@ -179,6 +196,17 @@ export function UserManagement({
   // Đổi khoá → khối Lịch sử thay đổi tải lại (vừa ngắt kết nối thì thấy dòng mới).
   const [auditVersion, setAuditVersion] = useState(0);
   const aiAppName = useAiAppName();
+  // OGS-436: phiên đăng nhập (bản tại chỗ — đăng xuất xong bỏ dòng ngay; dữ liệu mới từ máy chủ — tự làm mới mỗi phút — thay bản tại chỗ).
+  const [sessionSource, setSessionSource] = useState(loginSessions);
+  const [sessionMap, setSessionMap] = useState(loginSessions);
+  if (sessionSource !== loginSessions) {
+    setSessionSource(loginSessions);
+    setSessionMap(loginSessions);
+  }
+  const [sessionFilter, setSessionFilter] = useState<LoginSessionFilter>("all");
+  const [sessionTarget, setSessionTarget] = useState<SessionRevokeTarget>(null);
+  const [sessionBusyId, setSessionBusyId] = useState<string | null>(null);
+  const sessionDeviceName = useSessionDeviceName();
   const dialogTitleId = useId();
   const v63LabelId = useId();
   const v63HintId = useId();
@@ -242,6 +270,7 @@ export function UserManagement({
     if (search && !u.name.toLowerCase().includes(search.toLowerCase()) && !u.username.toLowerCase().includes(search.toLowerCase())) return false;
     if (roleFilter !== "all" && u.role !== roleFilter) return false;
     if (aiMap && !matchesAiConnectionFilter(aiMap[u.id], aiFilter)) return false;
+    if (sessionMap && !matchesLoginSessionFilter(sessionMap[u.id], sessionFilter)) return false;
     return true;
   });
   // Số đếm theo các dòng đang khớp tìm kiếm / vai trò → bấm Online thì số dòng = số đếm.
@@ -345,6 +374,32 @@ export function UserManagement({
       if (actionErrorSource(err) === AI_CONNECTION_MSG.notActive) await reloadAiConnections();
     } finally {
       setAiBusyId(null);
+      setAuditVersion((v) => v + 1);
+    }
+  }
+
+  async function reloadLoginSessions() {
+    try {
+      setSessionMap(await listUserLoginSessions());
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("sessionLoadFailed")));
+    }
+  }
+
+  async function handleSessionRevoke(target: NonNullable<SessionRevokeTarget>) {
+    setSessionTarget(null);
+    setSessionBusyId(target.session.id);
+    const device = sessionDeviceName(target.session);
+    try {
+      await revokeUserLoginSession(target.user.id, target.session.id);
+      setSessionMap((cur) => (cur ? withoutLoginSession(cur, target.user.id, target.session.id) : cur));
+      toast.success(t("sessionRevoked", { device, name: target.user.name }));
+    } catch (err) {
+      toast.error(actionErrorMessage(err, t("sessionRevokeFailed")));
+      // Phiên đã kết thúc trước đó → tải lại danh sách cho đúng.
+      if (actionErrorSource(err) === LOGIN_SESSION_MSG.notActive) await reloadLoginSessions();
+    } finally {
+      setSessionBusyId(null);
       setAuditVersion((v) => v + 1);
     }
   }
@@ -477,6 +532,20 @@ export function UserManagement({
             />
           </div>
         )}
+        {sessionMap && (
+          <div className="w-[170px]">
+            <CustomSelect
+              value={sessionFilter}
+              onChange={(v) => setSessionFilter(v as LoginSessionFilter)}
+              placeholder={t("sessionFilterAll")}
+              options={[
+                { value: "all", label: t("sessionFilterAll") },
+                { value: "open", label: t("sessionFilterOpen") },
+                { value: "none", label: t("sessionFilterNone") },
+              ]}
+            />
+          </div>
+        )}
         {showActivity && <ActivityFilterBar value={activityFilter} counts={activityCounts} onChange={setActivityFilter} />}
         {permissions.canCreate && (
           <div className="ml-auto">
@@ -500,6 +569,7 @@ export function UserManagement({
               <TableHead className={`hidden md:table-cell ${HEAD}`}>{t("colContact")}</TableHead>
               <TableHead className={HEAD} title={t("colRoleHint")}>{t("colRole")}</TableHead>
               <TableHead className={HEAD}>{t("colStatus")}</TableHead>
+              {sessionMap && <TableHead className={HEAD}>{t("colSession")}</TableHead>}
               {aiMap && <TableHead className={HEAD}>{t("colAi")}</TableHead>}
               {showActivity && (
                 <TableHead className={HEAD} aria-sort={activitySort === "desc" ? "descending" : activitySort === "asc" ? "ascending" : "none"}>
@@ -513,7 +583,7 @@ export function UserManagement({
           <TableBody>
             {filtered.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={7 + (showActivity ? 1 : 0) + (aiMap ? 1 : 0)} className="py-8 text-center text-[13px] text-slate-500">{t("noMatches")}</TableCell>
+                <TableCell colSpan={7 + (showActivity ? 1 : 0) + (aiMap ? 1 : 0) + (sessionMap ? 1 : 0)} className="py-8 text-center text-[13px] text-slate-500">{t("noMatches")}</TableCell>
               </TableRow>
             )}
             {filtered.map((user) => (
@@ -547,6 +617,11 @@ export function UserManagement({
                     )}
                   </div>
                 </TableCell>
+                {sessionMap && (
+                  <TableCell>
+                    <LoginSessionCell sessions={sessionMap[user.id]} />
+                  </TableCell>
+                )}
                 {aiMap && (
                   <TableCell>
                     <AiConnectionChips connections={aiMap[user.id]} />
@@ -747,6 +822,13 @@ export function UserManagement({
                 </dd>
               </div>
             </dl>
+            {sessionMap && (
+              <LoginSessionsBlock
+                sessions={sessionMap[detailUser.id] ?? []}
+                busyId={sessionBusyId}
+                onRevoke={(session) => setSessionTarget({ user: detailUser, session })}
+              />
+            )}
             {aiMap && (
               <AiConnectionsBlock
                 connections={aiMap[detailUser.id] ?? []}
@@ -791,6 +873,20 @@ export function UserManagement({
           if (aiTarget) void handleAiDisconnect(aiTarget);
         }}
         onCancel={() => setAiTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={sessionTarget !== null}
+        title={t("sessionRevokeTitle")}
+        description={
+          sessionTarget ? t("sessionRevokeDescription", { device: sessionDeviceName(sessionTarget.session), name: sessionTarget.user.name }) : undefined
+        }
+        confirmLabel={t("sessionRevoke")}
+        variant="danger"
+        onConfirm={() => {
+          if (sessionTarget) void handleSessionRevoke(sessionTarget);
+        }}
+        onCancel={() => setSessionTarget(null)}
       />
     </>
   );

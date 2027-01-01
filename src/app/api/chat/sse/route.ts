@@ -51,7 +51,9 @@ export async function GET(request: Request) {
   ]);
   clearTimeout(waitTimer);
 
-  return createSseResponse(request.signal, (sink) => openRealtimeStream(sink, userId, session.user.blockedSpaceTypes, session.user.role));
+  return createSseResponse(request.signal, (sink) =>
+    openRealtimeStream(sink, userId, session.user.blockedSpaceTypes, session.user.role, session.loginSessionId),
+  );
 }
 
 const isHydratedEvent = (event: ChatEvent) => event.type === "new_message" || event.type === "edit_message";
@@ -61,6 +63,7 @@ async function openRealtimeStream(
   userId: string,
   blocked: readonly SpaceType[],
   role: string | null | undefined,
+  loginSessionId: string | null,
 ): Promise<() => void> {
   const send = (event: RealtimeEvent) => sink.send(event);
   // OGS-146: thiếu quyền "Xem Dự án & Công việc" → bỏ tin của kênh dự án thuộc space bị chặn và thông báo trỏ vào space đó. Danh sách
@@ -187,7 +190,8 @@ async function openRealtimeStream(
       pushCount();
     }),
     // Locked / deleted / password reset (OGS-236) while the stream is open → tell the client, then close.
-    watchActiveUser(sink, userId, { type: "session_ended" } satisfies RealtimeEvent),
+    // OGS-436: the CEO signed out this login session → same "session_ended".
+    watchActiveUser(sink, userId, { type: "session_ended" } satisfies RealtimeEvent, loginSessionId),
   ];
 
   await Promise.all([

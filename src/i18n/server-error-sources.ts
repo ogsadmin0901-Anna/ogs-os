@@ -16,6 +16,11 @@ export const SERVER_ERROR_SOURCES: Readonly<Record<string, string>> = {
   chiCeoXemNgatKetNoiAi: "Chỉ CEO xem và ngắt được kết nối AI của người khác",
   ketNoiKhongConHoatDong: "Kết nối không còn hoạt động",
   ketNoiAiKhongHopLe: "Kết nối AI không hợp lệ",
+  // OGS-436 — CEO xem / đăng xuất phiên đăng nhập của người khác (lib/users/login-session-model.ts LOGIN_SESSION_MSG).
+  chiCeoXemDangXuatPhien: "Chỉ CEO xem và đăng xuất được phiên đăng nhập của người khác",
+  phienNayDaKetThuc: "Phiên này đã kết thúc",
+  phienDangNhapKhongHopLe: "Phiên đăng nhập không hợp lệ",
+  dayLaPhienBanDangDung: "Đây là phiên bạn đang dùng — dùng nút Đăng xuất của tài khoản",
   // OGS-421 — chặn xoá người còn chấm công / OT (ACCOUNT_MSG.deleteHasHistory), chống tự thêm quyền qua ma trận (SELF_PERMISSION_DENIED).
   khongXoaDuocConChamCongOt: "Không xoá được vì người này còn lịch sử chấm công hoặc OT — dùng Khoá tài khoản để chặn đăng nhập mà vẫn giữ lịch sử",
   khongTuThemQuyenVaiTroMinh: "Không tự thêm quyền cho vai trò mình đang giữ — nhờ CEO hoặc Quản trị",
