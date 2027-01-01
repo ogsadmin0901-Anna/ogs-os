@@ -88,8 +88,11 @@ test("DB OGS-422: file SQL chỉ thêm — không xoá / sửa / gieo dòng, kh�
   assert.doesNotMatch(sql, /^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im);
   assert.doesNotMatch(sql, /\b(UPDATE\s+"|DELETE\s+FROM|INSERT\s+INTO|TRUNCATE|DROP\s+TABLE|DROP\s+COLUMN|ALTER\s+COLUMN)/i);
   assert.doesNotMatch(sql, /^\s*\\/m, "không lệnh psql");
-  // Trigger chặn sửa dòng lương (bootstrap chạy lại mỗi lần phát hành) có cả 2 cột thưởng.
-  assert.match(read("prisma/sql/bootstrap.sql"), /"gross", "reason", "createdAt",\s*"bonusAmount", "bonusNote"/);
+  // Trigger chặn sửa dòng lương (bootstrap chạy lại mỗi lần phát hành) có cả 2 cột thưởng — thêm qua information_schema (khi đã có cột).
+  const boot = read("prisma/sql/bootstrap.sql");
+  assert.match(boot, /"gross", "reason", "createdAt"';/);
+  assert.match(boot, /cols := cols \|\| ', "bonusAmount", "bonusNote"';/);
+  assert.doesNotMatch(boot, /"hr_employee_salary_append_only"[\s\S]{0,400}"approvedById", /, "không khoá người duyệt (cần SetNull)");
 });
 
 test("AC6: Tab 6 không ghi sang P&L — chi phí lương People vẫn chỉ đọc từ FIN", () => {

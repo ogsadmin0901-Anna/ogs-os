@@ -6574,7 +6574,8 @@ model EmployeeSalary {
   bonusAmount     BigInt?
   /// Ghi chú thưởng / commission, vd "3% doanh số" (OGS-422).
   bonusNote       String?  @db.VarChar(200)
-  /// Người duyệt — CHỈ để ghi lại, không có bước chờ duyệt (OGS-422 Q2).
+  /// Người duyệt — CHỈ để ghi lại, không có bước chờ duyệt (OGS-422 Q2). KHÔNG nằm trong trigger chặn sửa (như createdById): xoá User
+  /// phải SetNull được cột này. App không có lệnh sửa dòng lương nên chỉ đổi được khi sửa thẳng trong DB.
   approvedById    String?  @db.VarChar(30)
   approvedBy      User?    @relation("EmployeeSalaryApprover", fields: [approvedById], references: [id], onDelete: SetNull)
   createdById     String?  @db.VarChar(30)
@@ -6582,6 +6583,7 @@ model EmployeeSalary {
   createdAt       DateTime @default(now()) @db.Timestamptz()
 
   @@index([employeeId, effectiveFrom])
+  @@index([approvedById])
   @@map("hr_employee_salary")
 }
 

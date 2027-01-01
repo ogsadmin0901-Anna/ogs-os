@@ -121,12 +121,22 @@ BEGIN
   RAISE EXCEPTION 'hr_employee_salary: dòng lương chỉ được thêm, không được sửa (OGS-68)';
 END $$ LANGUAGE plpgsql;
 
+-- OGS-422: thêm 2 cột thưởng "bonusAmount", "bonusNote" — như OGS-230 chỉ đưa vào trigger khi DB ĐÃ CÓ đủ 2 cột (db push dừng → script
+-- phát hành chạy lại file này lúc DB còn schema cũ; viết cứng tên cột thì CREATE lỗi sau khi DROP đã chạy → mất trigger).
+-- "approvedById" (người duyệt, chỉ ghi lại) KHÔNG khoá, như "createdById": xoá User phải SetNull được; app không có lệnh sửa cột này.
 DROP TRIGGER IF EXISTS "hr_employee_salary_append_only" ON "hr_employee_salary";
-CREATE TRIGGER "hr_employee_salary_append_only"
-  BEFORE UPDATE OF "employeeId", "effectiveFrom", "baseSalary", "phoneAllowance", "travelAllowance", "mealAllowance", "gross", "reason", "createdAt",
-    "bonusAmount", "bonusNote"
-  ON "hr_employee_salary"
-  FOR EACH ROW EXECUTE FUNCTION "hr_employee_salary_append_only"();
+DO $$
+DECLARE
+  cols text := '"employeeId", "effectiveFrom", "baseSalary", "phoneAllowance", "travelAllowance", "mealAllowance", "gross", "reason", "createdAt"';
+BEGIN
+  IF (SELECT count(*) FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'hr_employee_salary'
+        AND column_name IN ('bonusAmount', 'bonusNote')) = 2 THEN
+    cols := cols || ', "bonusAmount", "bonusNote"';
+  END IF;
+  EXECUTE 'CREATE TRIGGER "hr_employee_salary_append_only" BEFORE UPDATE OF ' || cols
+    || ' ON "hr_employee_salary" FOR EACH ROW EXECUTE FUNCTION "hr_employee_salary_append_only"()';
+END $$;
 
 -- ── Đầu mối khách CRM (OGS-59): mỗi khách tối đa 1 đầu mối chính ────────────────
 -- Server đã giữ (src/actions/crm-customer-contacts.ts bỏ chính cũ trong cùng transaction); index này chặn nốt 2 lượt lưu cùng lúc.
