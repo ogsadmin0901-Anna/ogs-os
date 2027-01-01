@@ -14,6 +14,8 @@ import { removeSpaceMember } from "@/actions/spaces";
 import { toRunConfig, type AgentRunConfig } from "@/lib/agent/model-label";
 import { humanUserWhere } from "@/lib/system-users";
 import { isGatewayBot } from "@/lib/agent/os-actions-model";
+import { writeAuditLog } from "@/lib/audit/audit-log";
+import { AUDIT_ACTIONS } from "@/lib/audit/audit-model";
 
 // Quản trị agent AI (Users → Agent AI → Cài đặt). CHỈ global ADMIN. Agent được tạo + cài token ở phía hệ thống (server agent) — màn này
 // chỉ huấn luyện / bổ sung agent có sẵn, KHÔNG tạo agent, KHÔNG cấp / thu hồi token.
@@ -206,6 +208,15 @@ export async function setAgentFullAccess(agentId: string, on: boolean): Promise<
   const adminRole = await db.role.findFirst({ where: { isSystem: true, key: ENUM_ROLE_TO_KEY.ADMIN }, select: { id: true } });
   await db.$transaction(async (tx) => {
     await tx.user.update({ where: { id: agent.id }, data: { role: next } });
+    // OGS-421: bật / tắt Toàn quyền là đổi vai hệ thống → nhật ký user.role.set (cùng transaction).
+    await writeAuditLog(tx, {
+      actorId: session.user.id,
+      action: AUDIT_ACTIONS.userRoleSet,
+      entityType: "user",
+      entityId: agent.id,
+      before: { role: agent.role },
+      after: { role: next },
+    });
     if (!adminRole) return;
     if (next === "ADMIN") {
       await tx.userRoleAssignment.upsert({

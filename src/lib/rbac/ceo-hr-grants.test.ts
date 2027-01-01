@@ -168,7 +168,8 @@ test("HrNav: mục Phân quyền chỉ hiện khi có roles.view; mọi trang 06
   assert.match(nav, /const tabs = hrNavTabs\(access\)/);
   assert.match(read("src/lib/hr/people-nav-model.ts"), /access\.canViewRoles \? \[\{ key: "roles" as const, href: HR_HREF\.roles \}\] : \[\]/);
   const vi = JSON.parse(read("messages/vi.json")) as { components: { hr: { hrUi: { sub: Record<string, string> } } } };
-  assert.equal(vi.components.hr.hrUi.sub.roles, "Phân quyền theo vai trò");
+  // OGS-421: mục con đổi tên "Quyền theo vai trò" (4 mục con: Người dùng · Tài khoản hệ thống · Quyền theo vai trò · Hàng chờ phân công lại).
+  assert.equal(vi.components.hr.hrUi.sub.roles, "Quyền theo vai trò");
   assert.match(read("src/lib/hr/access.ts"), /canViewRoles: hasPermission\(grants, "roles\.view"\)/);
   for (const rel of ["employees", "org", "catalog", "roles", "reassign", "accounts", "salary", "attendance", "files"]) {
     const src = read(`src/app/(dashboard)/hr/${rel}/page.tsx`);

@@ -1,17 +1,22 @@
 import "server-only";
 import { getAllUsers } from "@/actions/users";
 import { getMyPermissions } from "@/actions/roles";
+import { agentRoleOf } from "@/lib/agent-training/hub";
 import { isSystemAdmin } from "@/lib/permissions";
 import type { AuthSession } from "@/lib/require-auth";
+import { agentReportedRoles } from "@/lib/users/agent-last-seen";
+import { sortSystemAccounts, splitAccounts, type SystemAccountRow } from "@/lib/users/system-accounts-model";
 import { isV63RoleEditor } from "@/lib/users/v63-role-editor";
 
 // Dữ liệu màn Tài khoản (OGS-168) — dùng chung cho /users và tab "Tài khoản & quyền" của People (/hr/accounts — OGS-204).
 // Cần users.view (Admin luôn có): không có → null (trang tự chuyển hướng). Cờ nút chỉ để hiện / ẩn — action tự kiểm lại ở máy chủ.
+// OGS-421: tách Bot / tài khoản hệ thống sang mục "Tài khoản hệ thống" (/hr/accounts/system) — danh sách Người dùng chỉ còn người thật;
+// cột "Hoạt động gần nhất" hiện cho mọi người mở được màn (trước chỉ Admin).
 
 export async function loadUserManagementData(session: AuthSession) {
   const perms = await getMyPermissions();
   if (!perms.includes("users.view")) return null;
-  const users = await getAllUsers();
+  const { people, system } = splitAccounts(await getAllUsers());
   // Nút Thêm / Sửa / Khoá / Xoá + ô đổi role (roles.manage hoặc users.role — OGS-168) + nút bật / tắt quyền xem lương (chỉ CEO —
   // users.salary_grant).
   const permissions = {
@@ -28,14 +33,40 @@ export async function loadUserManagementData(session: AuthSession) {
   const isAdmin = isSystemAdmin(session);
   return {
     isAdmin,
+    /** Bot / tài khoản hệ thống (OGS-421) — cho mục Tài khoản hệ thống. */
+    system,
     /** Props của <UserManagement />. */
     props: {
-      users,
+      users: people,
       currentUserId: session.user.id,
       permissions,
-      showActivity: isAdmin,
+      showActivity: true,
       // Mốc tính Online lúc tải trang (bảng tự làm mới mỗi phút — OGS-147).
       serverNow: new Date().getTime(),
     },
+  };
+}
+
+/** Mục "Tài khoản hệ thống" (OGS-421): cùng quyền với màn Người dùng (users.view). Không có token / secret trong dữ liệu trả. */
+export async function loadSystemAccountsData(session: AuthSession) {
+  const data = await loadUserManagementData(session);
+  if (!data) return null;
+  const reported = await agentReportedRoles(data.system.filter((u) => u.isAgent).map((u) => u.id));
+  const rows: SystemAccountRow[] = data.system.map((u) => ({
+    id: u.id,
+    name: u.name,
+    username: u.username,
+    role: u.role,
+    v63Roles: u.v63Roles ?? [],
+    accountStatus: u.accountStatus as SystemAccountRow["accountStatus"],
+    isAgent: !!u.isAgent,
+    botRole: u.isAgent || u.role === "SYSTEM" ? agentRoleOf({ username: u.username, avatarUrl: u.avatarUrl }, reported.get(u.id) ?? []) : null,
+    lastRunAt: u.lastActiveAt ?? null,
+  }));
+  return {
+    isAdmin: data.isAdmin,
+    rows: sortSystemAccounts(rows),
+    currentUserId: session.user.id,
+    canEdit: data.props.permissions.canEdit,
   };
 }

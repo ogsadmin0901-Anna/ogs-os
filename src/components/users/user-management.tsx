@@ -13,7 +13,10 @@ import { Label } from "@/components/ui/label";
 import { CustomSelect } from "@/components/custom-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ResetPasswordDialog, type ResetPasswordTarget } from "@/components/users/reset-password-dialog";
-import { KeyRound, Lock, LockOpen, Trash2, Wallet } from "lucide-react";
+import { History, KeyRound, Lock, LockOpen, Trash2, Wallet } from "lucide-react";
+import { HrModal } from "@/components/hr/hr-ui";
+import { AuditHistory } from "@/components/audit/audit-history";
+import { getUserAuditHistory } from "@/actions/audit-history";
 import { RowActionsMenu, type RowActionItem } from "@/components/os/row-actions-menu";
 import { userRowActions, type UserRowMenuAction } from "@/lib/users/user-row-actions-model";
 import {
@@ -144,6 +147,8 @@ export function UserManagement({
   const [confirmTarget, setConfirmTarget] = useState<ConfirmState>(null);
   // OGS-236: hộp "Đặt lại mật khẩu" (mật khẩu tạm, người dùng phải đổi khi đăng nhập).
   const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null);
+  // OGS-421: khung chi tiết người dùng (thông tin + khối Lịch sử thay đổi).
+  const [detailUser, setDetailUser] = useState<User | null>(null);
   const dialogTitleId = useId();
   const v63LabelId = useId();
   const v63HintId = useId();
@@ -367,12 +372,14 @@ export function UserManagement({
       unlock: { key: "unlock", label: t("unlock"), icon: <LockOpen size={15} />, onSelect: () => void handleUnlock(user) },
       delete: { key: "delete", label: t("delete"), icon: <Trash2 size={15} />, danger: true, onSelect: () => requestDelete(user) },
     };
+    // OGS-421: "Chi tiết & lịch sử" — ai mở được màn đều xem được (máy chủ kiểm users.view).
+    const history: RowActionItem = { key: "history", label: t("detailHistory"), icon: <History size={15} />, onSelect: () => setDetailUser(user) };
     return (
       <RowActionsMenu
         name={user.name}
         editLabel={t("edit")}
         onEdit={actions.edit ? () => openEdit(user) : undefined}
-        items={actions.menu.map((a) => item[a])}
+        items={[history, ...actions.menu.map((a) => item[a])]}
       />
     );
   }
@@ -449,6 +456,9 @@ export function UserManagement({
                     <span className={`h-1.5 w-1.5 rounded-full ${ROLE_DOT[user.role] ?? "bg-slate-400"}`} />
                     {ROLE_LABEL[user.role] ?? user.role}
                   </span>
+                  {(user.v63Roles?.length ?? 0) > 0 && (
+                    <span className="mt-1 block max-w-[200px] text-[11px] leading-snug text-slate-500">{v63Names(user.v63Roles ?? [])}</span>
+                  )}
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-col items-start gap-1">
@@ -619,6 +629,51 @@ export function UserManagement({
           </div>
         </div>
       )}
+
+      <HrModal
+        open={detailUser !== null}
+        title={detailUser ? t("detailTitle", { name: detailUser.name }) : ""}
+        onClose={() => setDetailUser(null)}
+        width={560}
+        footer={
+          <Button type="button" variant="outline" onClick={() => setDetailUser(null)} className="h-9 border-slate-200 px-4 text-[13px]">
+            {t("close")}
+          </Button>
+        }
+      >
+        {detailUser && (
+          <div className="space-y-4">
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-2">
+              <div className="min-w-0">
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-400">{t("colUsername")}</dt>
+                <dd className="break-words text-slate-700">{detailUser.username}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-400">{t("detailEmail")}</dt>
+                <dd className="break-words text-slate-700">{detailUser.contactEmail ?? t("noData")}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-400">{t("colRole")}</dt>
+                <dd className="break-words text-slate-700">
+                  {ROLE_LABEL[detailUser.role] ?? detailUser.role}
+                  {(detailUser.v63Roles?.length ?? 0) > 0 && <span className="text-slate-500"> · {v63Names(detailUser.v63Roles ?? [])}</span>}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-400">{t("colStatus")}</dt>
+                <dd className="text-slate-700">{t(STATUS_BADGE[detailUser.accountStatus].key)}</dd>
+              </div>
+              <div className="min-w-0 sm:col-span-2">
+                <dt className="text-[11px] font-medium uppercase tracking-wider text-slate-400">{t("lastActivity")}</dt>
+                <dd className="text-slate-700">
+                  <UserActivityCell row={activityRow(detailUser)} now={now} />
+                </dd>
+              </div>
+            </dl>
+            <AuditHistory key={detailUser.id} load={() => getUserAuditHistory(detailUser.id)} />
+          </div>
+        )}
+      </HrModal>
 
       <ResetPasswordDialog target={resetTarget} onClose={() => setResetTarget(null)} onDone={() => router.refresh()} />
 

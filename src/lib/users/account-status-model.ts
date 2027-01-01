@@ -39,7 +39,17 @@ export const ACCOUNT_MSG = {
   selfRoleDenied: "Không tự đổi role của chính mình — nhờ Admin hoặc người quản lý role khác",
   /** People / người có users.edit đổi mật khẩu / tên đăng nhập của tài khoản CEO hoặc có quyền lương (chống chiếm tài khoản). */
   sensitiveLoginDenied: "Chỉ CEO hoặc Admin được đổi mật khẩu, tên đăng nhập của tài khoản CEO hoặc có quyền xem lương",
+  /** OGS-421: xoá người còn lịch sử chấm công / OT (khoá ngoại xoá theo) → chặn, gợi ý Khoá tài khoản. */
+  deleteHasHistory: "Không xoá được vì người này còn lịch sử chấm công hoặc OT — dùng Khoá tài khoản để chặn đăng nhập mà vẫn giữ lịch sử",
 } as const;
+
+/**
+ * OGS-421: xoá tài khoản kéo theo xoá chấm công + phiếu OT của người đó (khoá ngoại ON DELETE CASCADE — giữ nguyên ở DB). Còn ít nhất 1
+ * lượt chấm công hoặc 1 phiếu OT → câu lỗi (gợi ý Khoá tài khoản); không còn → null.
+ */
+export function deleteHistoryBlocker(history: { attendanceLogs: number; otRequests: number }): string | null {
+  return history.attendanceLogs > 0 || history.otRequests > 0 ? ACCOUNT_MSG.deleteHasHistory : null;
+}
 
 /**
  * Quyền mà ai chiếm được tài khoản đang giữ thì xem / cấp được lương: xem lương, cấp quyền lương, sửa ma trận quyền (tự thêm quyền

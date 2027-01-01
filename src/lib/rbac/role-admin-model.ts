@@ -19,6 +19,30 @@ export const ACCOUNT_TYPE_ROLE_KEYS: ReadonlySet<string> = new Set(Object.values
 
 export const ADMIN_ONLY_ROLE_INFO = "Chỉ Admin hệ thống được đổi tên, màu, mô tả hay xoá role";
 export const ADMIN_ROLE_LOCKED = "Role Admin khoá — không đổi tên / xoá được";
+/** Gán / gỡ role Admin hay đổi role của tài khoản Admin — chỉ Admin (src/actions/roles.ts assignUserRoles). */
+export const ADMIN_ROLE_ONLY = "Chỉ Admin mới được gán hoặc gỡ role Admin, hay đổi role của tài khoản Admin";
+/** Tự đổi role của chính mình (không phải Admin) — cùng câu với ACCOUNT_MSG.selfRoleDenied. */
+export const SELF_ASSIGN_DENIED = "Không tự đổi role của chính mình — nhờ Admin hoặc người quản lý role khác";
+
+// ── OGS-421: không tự nâng quyền qua ma trận ─────────────────────────────────────────────────────────────────────────────
+// Người có roles.manage mà không phải Admin / CEO không tự THÊM quyền cho vai trò mình đang giữ (gỡ bớt thì được). Mặc định chỉ CEO /
+// Admin có roles.manage nên luật này không đổi quyền của ai — chỉ chặn đường tự nâng quyền nếu sau này vai khác được cấp roles.manage.
+export const SELF_PERMISSION_DENIED = "Không tự thêm quyền cho vai trò mình đang giữ — nhờ CEO hoặc Quản trị";
+
+/** Bật 1 ô ma trận cho vai trò người làm đang giữ, người làm không phải Admin / CEO → câu lỗi; được → null. */
+export function selfPermissionBlock(input: { granted: boolean; actorHoldsRole: boolean; actorIsAdmin: boolean; actorIsCeo: boolean }): string | null {
+  if (!input.granted || !input.actorHoldsRole || input.actorIsAdmin || input.actorIsCeo) return null;
+  return SELF_PERMISSION_DENIED;
+}
+
+/** Cấp quyền riêng theo người (grantUserPermission) cho CHÍNH MÌNH, người làm không phải Admin / CEO → chặn (thu bớt thì được). */
+export const SELF_USER_PERMISSION_DENIED = "Không tự cấp quyền riêng cho chính mình — nhờ CEO hoặc Quản trị";
+
+/** Tự cấp quyền riêng cho mình khi không phải Admin / CEO → câu lỗi; được → null. */
+export function selfUserPermissionBlock(input: { granted: boolean; isSelf: boolean; actorIsAdmin: boolean; actorIsCeo: boolean }): string | null {
+  if (!input.granted || !input.isSelf || input.actorIsAdmin || input.actorIsCeo) return null;
+  return SELF_USER_PERMISSION_DENIED;
+}
 
 // ── OGS-168 (Anna 19/12): chỉ CEO được gán / gỡ vai trò CEO, quyền xem lương và quyền cấp lương ───────────────────────────
 // Admin hệ thống và người có roles.manage KHÔNG tự trao các thứ này (kể cả cho chính mình / cho vai trò của chính mình) — nếu không,

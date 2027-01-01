@@ -415,6 +415,7 @@ async function validateAndSave(tx: Tx, data: EmployeeSaveData, actorId: string, 
         throw new ActionError(`Email công việc dài quá ${USERNAME_MAX} ký tự, không dùng làm tên đăng nhập được`);
       }
       const user = await createLoginAccount(tx, {
+        actorId,
         name: data.fullName,
         username: data.workEmail,
         passwordHash,
