@@ -60,5 +60,5 @@ test("AC8: khoản chi không Ghi P&L bị loại ở tab P&L, Dashboard, file x
   assert.match(read("src/lib/finance/pnl-queries.ts"), /aggregate\(\{ where: andWhere<Prisma\.FinExpenseWhereInput>\(\{ date: range \}, PNL_EXPENSE_WHERE\)/);
   assert.match(read("src/lib/finance/finance-v63-queries.ts"), /\{ date: periodDates \}, PNL_EXPENSE_WHERE, expenseScope\(f\)\)/);
   assert.match(read("src/lib/finance/finance-export.ts"), /\{ date: range \}, PNL_EXPENSE_WHERE, expenseScope\(f\)\)/);
-  assert.match(read("src/lib/finance/finance-queries.ts"), /expenses: \{ where: PNL_EXPENSE_WHERE, select: \{ amountExVat: true \} \}/);
+  assert.match(read("src/lib/finance/finance-queries.ts"), /expenses: \{ where: PNL_EXPENSE_WHERE, select: \{ amountExVat: true, fxFeeAmount: true \} \}/);
 });

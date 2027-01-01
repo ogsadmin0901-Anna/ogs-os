@@ -43,6 +43,7 @@ import {
   type PlanActuals,
   type PlanView,
 } from "@/lib/ceo/radar-plan-model";
+import { pnlExpenseAmountOf } from "@/lib/finance/expense-tab-model";
 
 // CEO Radar (OGS-303) — đọc DB rồi gọi luật thuần radar-model.ts. Server-only, KHÔNG "use server".
 //  - Quyền: CHỈ CEO V6.3 — isSystemCeoUser (vai V6.3 = CEO, người thật, không phải bot / MCP; Admin không qua) VÀ khoá ceo.radar (quyền
@@ -439,6 +440,7 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: dates }, PNL_EXPENSE_WHERE),
       select: {
         amountExVat: true,
+        fxFeeAmount: true,
         vatRate: true,
         contractId: true,
         categoryId: true,
@@ -465,7 +467,8 @@ async function loadPlanActuals(range: { from: string; to: string }): Promise<Pla
     revenue: rev.total,
     revenueByMonth: rev.byMonth,
     expenses: expenses.map((e) => ({
-      amountExVat: num(e.amountExVat),
+      // OGS-432: chi phí P&L = trước VAT + phí ngoại tệ (như tab P&L Finance).
+      amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }),
       vatRate: num(e.vatRate),
       categoryId: e.categoryId,
       hasContract: !!e.contractId,

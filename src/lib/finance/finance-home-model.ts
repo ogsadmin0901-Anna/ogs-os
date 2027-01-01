@@ -88,6 +88,9 @@ export interface ReceivableFact {
 export interface PayableFact {
   amountExVat: number;
   vatRate: number;
+  /** OGS-432: thuế TNCN khấu trừ / phí ngoại tệ — trống (khoản chi cũ) = 0. */
+  pitWithheld?: number | null;
+  fxFeeAmount?: number | null;
   paid?: number;
 }
 

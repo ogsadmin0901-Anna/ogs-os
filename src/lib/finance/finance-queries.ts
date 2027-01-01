@@ -34,8 +34,8 @@ import { andWhere, expenseScope, invoiceScope, payableExpenseWhere, revenueDateW
 import { revenueDateOf } from "@/lib/finance/revenue-recognition";
 import { bankMatchedOf, collectedDateOf } from "@/lib/finance/invoice-sheet03-model";
 import { canApproveFinExpense } from "@/lib/finance/finance-access";
-import { lastPaidDateOf } from "@/lib/finance/expense-payments";
-import { expenseStatusCode, outstandingOf, type ExpenseDrawerData } from "@/lib/finance/expense-tab-model";
+import { lastPaidDateOf, payablePartsOf } from "@/lib/finance/expense-payments";
+import { expensePayableOf, expenseStatusCode, outstandingOf, pnlExpenseAmountOf, type ExpenseDrawerData } from "@/lib/finance/expense-tab-model";
 import { allocationLines, buildDrawerHistory, type DrawerAllocation, type InvoiceDrawerData } from "@/lib/finance/revenue-tab-model";
 import { DEFAULT_COST_CENTER_CODE, canHaveCeoGroup, ceoGroupOf, legReachesOgs, type RevenueType } from "@/lib/finance/finance-catalog";
 import { PNL_EXPENSE_WHERE } from "@/lib/finance/finance-scope";
@@ -100,7 +100,7 @@ const contractInclude = {
   owner: { select: { name: true } },
   invoices: { select: invoiceFactSelect },
   // OGS-203: COGS của hợp đồng chỉ gồm khoản chi Ghi P&L (khoản chi cũ chưa phân loại vẫn tính).
-  expenses: { where: PNL_EXPENSE_WHERE, select: { amountExVat: true } },
+  expenses: { where: PNL_EXPENSE_WHERE, select: { amountExVat: true, fxFeeAmount: true } },
   annexes: { select: { invoices: { select: invoiceFactSelect } } },
 } satisfies Prisma.FinContractInclude;
 
@@ -114,7 +114,8 @@ function toContractRow(c: ContractSource, today: Date): ContractRow {
     vatRate: num(c.vatRate),
     startDate: c.startDate,
     endDate: c.endDate,
-    expenses: c.expenses.map((e) => ({ amountExVat: num(e.amountExVat) })),
+    // OGS-432: chi phí P&L = trước VAT + phí ngoại tệ (khoản chi cũ không có phí → như trước).
+    expenses: c.expenses.map((e) => ({ amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }) })),
     invoices,
   });
   return {
@@ -271,6 +272,8 @@ const expenseInclude = {
   vendor: { select: { name: true, code: true } },
   costCenter: { select: { code: true, name: true } },
   contract: { select: { code: true, project: { select: { projectCode: true, name: true } } } },
+  // OGS-432: Project_ID của khoản chi nhập từ sheet 04 FO (không qua hợp đồng).
+  project: { select: { projectCode: true, name: true } },
   bankTransaction: { select: { code: true } },
   category: { select: { name: true } },
   subCategory: { select: { name: true, accountCode: true, inPnl: true } },
@@ -284,8 +287,12 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
   const amountExVat = num(e.amountExVat);
   const vat = num(e.vatRate);
   const gross = withVat(amountExVat, vat);
+  const pitWithheld = e.pitWithheld == null ? null : num(e.pitWithheld);
+  const fxFeeAmount = e.fxFeeAmount == null ? null : num(e.fxFeeAmount);
+  const payable = expensePayableOf({ amountExVat, vatRate: vat, pitWithheld, fxFeeAmount });
   const paid = e.payments.reduce((sum, p) => sum + num(p.amount), 0);
   const approvalStatus = e.approvalStatus;
+  const project = e.contract?.project ?? e.project ?? null;
   return {
     id: e.id,
     code: e.code,
@@ -296,7 +303,7 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     costCenterCode: e.costCenter?.code ?? null,
     contractId: e.contractId,
     contractCode: e.contract?.code ?? null,
-    projectCode: e.contract?.project ? (e.contract.project.projectCode ?? e.contract.project.name) : null,
+    projectCode: project ? (project.projectCode ?? project.name) : null,
     description: e.description,
     amountExVat,
     vatRate: vat,
@@ -310,22 +317,30 @@ function toExpenseRow(e: Prisma.FinExpenseGetPayload<{ include: typeof expenseIn
     subCategoryId: e.subCategoryId,
     subCategoryName: e.subCategory?.name ?? null,
     accountCode: e.subCategory?.accountCode ?? null,
-    inPnl: e.subCategory ? e.subCategory.inPnl : true,
+    inPnl: !e.excludeFromPnl && (e.subCategory ? e.subCategory.inPnl : true),
     pitRate: e.pitRate,
     pitAmount: num(e.pitAmount),
     vendorCode: e.vendor?.code ?? null,
     costCenterName: e.costCenter?.name ?? null,
-    projectName: e.contract?.project?.name ?? null,
+    projectName: project?.name ?? null,
     approvalStatus,
     approvedByName: e.approvedBy?.name ?? null,
     approvedAt: e.approvedAt ? e.approvedAt.toISOString() : null,
     rejectReason: e.rejectReason,
     createdByName: e.createdBy?.name ?? null,
     paid,
-    outstanding: outstandingOf({ gross, paid }),
+    outstanding: outstandingOf({ gross: payable, paid }),
     lastPaidDate: lastPaidDateOf(e.payments),
     paymentBanks: [...new Set(e.payments.map((p) => p.bankTxn?.code).filter((c): c is string => !!c))],
-    status: expenseStatusCode({ approvalStatus, gross, paid, dueDate: ymd(e.dueDate) }, today),
+    status: expenseStatusCode({ approvalStatus, gross: payable, paid, dueDate: ymd(e.dueDate) }, today),
+    payable,
+    pitWithheld,
+    fxFeePct: e.fxFeePct == null ? null : num(e.fxFeePct),
+    fxFeeAmount,
+    accountOverride: e.accountOverride,
+    excludeFromPnl: e.excludeFromPnl,
+    foApprovalStatus: e.foApprovalStatus,
+    dataSource: e.dataSource,
   };
 }
 
@@ -777,6 +792,8 @@ export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise
         dueDate: true,
         amountExVat: true,
         vatRate: true,
+        pitWithheld: true,
+        fxFeeAmount: true,
         description: true,
         vendorId: true,
         vendor: { select: { name: true } },
@@ -824,7 +841,8 @@ export async function buildArApAging(scope: ScopeFilter, asOf?: string): Promise
   const ar = buildAging(arItems, today);
   const ap = buildAging(
     expenses.map((e) => {
-      const gross = withVat(num(e.amountExVat), num(e.vatRate));
+      // OGS-432: Tổng phải trả gồm thuế TNCN khấu trừ + phí ngoại tệ (khoản chi cũ = gồm VAT như trước).
+      const gross = expensePayableOf(payablePartsOf(e));
       const paid = e.payments.reduce((sum, p) => (inReport(p.paidDate) ? sum + num(p.amount) : sum), 0);
       const detail: ArApDetail = {
         party: e.vendor?.name ?? null,

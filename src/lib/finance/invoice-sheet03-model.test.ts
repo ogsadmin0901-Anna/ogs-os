@@ -420,3 +420,28 @@ test("OGS-412: Thu nhập tài chính có mã khách hợp lệ → Mới, gắn
   assert.equal(plan.creates[0].customerId, "cus6");
   assert.equal(plan.creates[0].sourceContractCode, null);
 });
+
+test("OGS-432 AC8: Revenue Type theo chữ đầu — bản xem trước giữ chữ gốc cạnh loại Ogs OS nhận; chữ khác → Lỗi", () => {
+  const rec = sheet03Record(source({ code: "INV-2026-060", dataSource: DATA_SOURCE_EXCEL }));
+  const plan = planSheet03Import(
+    [
+      fileRow(5, { ...rec, Invoice_ID: "INV-2026-060" }, { "Revenue Type": "Dịch vụ Tháng 12-fixed fee" }),
+      fileRow(6, { ...rec, Invoice_ID: "INV-2026-061" }, { "Revenue Type": "Deposit tháng 1" }),
+      fileRow(7, { ...rec, Invoice_ID: "INV-2027-044" }, { "Revenue Type": "Stragetic Plan" }),
+    ],
+    lookups(),
+  );
+  assert.deepEqual(
+    plan.rows.map((r) => [r.line, r.revenueTypeRaw, r.revenueType, r.label]),
+    [
+      [5, "Dịch vụ Tháng 12-fixed fee", "REVENUE", "NEW"],
+      [6, "Deposit tháng 1", "DEPOSIT", "NEW"],
+      [7, "Stragetic Plan", null, "ERROR"],
+    ],
+  );
+  assert.equal(plan.rows[2].issues[0].code, "revenueTypeUnknown");
+  assert.deepEqual(
+    plan.creates.map((c) => c.revenueType),
+    ["REVENUE", "DEPOSIT"],
+  );
+});

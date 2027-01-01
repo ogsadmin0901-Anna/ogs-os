@@ -5244,7 +5244,8 @@
         "cot": {
           "dong": "Dòng",
           "nhan": "Nhãn",
-          "chiTiet": "Chi tiết"
+          "chiTiet": "Chi tiết",
+          "loai": "Revenue Type (file → Ogs OS nhận)"
         },
         "seTao": "Sẽ tạo hóa đơn mới",
         "seTaoSo": "Sẽ tạo {count} hóa đơn mới{warn, plural, =0 {} other { (trong đó # có cảnh báo)}}. Dòng Khớp, Lệch, Lỗi không được ghi.",
@@ -5296,6 +5297,103 @@
           "customerNotFoundFinancial": "Không tìm thấy {col} {value}: Thu nhập tài chính, tạo hóa đơn không gắn khách",
           "contractNotLinked": "Không tìm thấy {col} {value} trên Ogs OS: tạo hóa đơn không gắn hợp đồng, giữ mã gốc để gắn sau",
           "contractNotFound": "Không tìm thấy {col} {value} trên Ogs OS: chỉ đối chiếu, hóa đơn không bị sửa"
+        },
+        "loaiKhongNhan": "Không nhận được"
+      },
+      "expenseImport": {
+        "nutNhap": "Nhập khoản chi",
+        "tieuDe": "Nhập khoản chi từ file FO — sheet 04",
+        "goiY": "Chọn file .xlsx tải từ file FO 03. OGS_FIN_Operations_Master, có sheet 04 Expense & Payment (tiêu đề ở hàng 4). Transaction_ID chưa có sẽ tạo khoản chi mới ở trạng thái Chờ duyệt. Transaction_ID đã có được bỏ qua, không bị sửa.",
+        "nhacDotChi": "Đợt chi không tạo từ cột Paid Amount. Đợt chi sẽ có khi nhập ngân hàng (sheet 05, 06).",
+        "chonFile": "Chọn file",
+        "chonFileKhac": "Chọn file khác",
+        "dangDoc": "Đang đọc file…",
+        "dem": "Mới {new} · Cảnh báo {warn} · Lỗi {error} · Bỏ qua {skip}",
+        "demFo": "Bên FO: {approved} dòng Approved, {other} dòng trống",
+        "nccMoi": "{count} nhà cung cấp sẽ tạo mới",
+        "loc": "Nhãn",
+        "tatCa": "Tất cả nhãn",
+        "label": {
+          "NEW": "Mới",
+          "WARN": "Cảnh báo",
+          "SKIP": "Bỏ qua",
+          "ERROR": "Lỗi"
+        },
+        "cot": {
+          "dong": "Dòng",
+          "nhan": "Nhãn",
+          "foDuyet": "Duyệt bên FO",
+          "ngayChi": "Ngày chi",
+          "tongPhaiTra": "Tổng phải trả",
+          "chiTiet": "Lý do"
+        },
+        "dongSo": "Dòng {line}",
+        "foTrong": "(trống)",
+        "seTao": "Sẽ tạo khoản chi (Chờ duyệt)",
+        "daCo": "Mã EXP đã có trên Ogs OS — bỏ qua, không sửa",
+        "seTaoSo": "Sẽ tạo {count} khoản chi Chờ duyệt · bỏ qua {skipped} dòng đã có · {error} dòng lỗi không lưu",
+        "khongCoDongMoi": "Không có dòng mới để lưu ({skipped} dòng đã có được bỏ qua).",
+        "khongCoKetQua": "Không có kết quả cho bộ lọc này.",
+        "fileTrong": "File không có dòng dữ liệu nào.",
+        "luu": "Lưu",
+        "dangLuu": "Đang lưu…",
+        "huy": "Hủy",
+        "ketQua": "Đã tạo {created} khoản chi Chờ duyệt{vendors, plural, =0 {} other { · # nhà cung cấp mới}} · bỏ qua {skipped} dòng đã có · {error} dòng lỗi",
+        "err": {
+          "needFile": "Chưa chọn file",
+          "tooBig": "File quá lớn (tối đa {max} MB)",
+          "badTemplate": "File không đúng mẫu: không thấy hàng tiêu đề của sheet 04 Expense & Payment (hàng 4, có Transaction_ID).",
+          "tooManyRows": "File quá nhiều dòng (tối đa {max} dòng)",
+          "changed": "Dữ liệu đã đổi từ lúc xem trước — đã đối chiếu lại, xem rồi bấm Lưu lần nữa.",
+          "khongDocDuoc": "Không đọc được file, thử lại",
+          "khongLuuDuoc": "Không lưu được, thử lại"
+        },
+        "issue": {
+          "missingId": "Thiếu {col}",
+          "idTooLong": "{col} quá dài (tối đa {value} ký tự)",
+          "duplicateInFile": "{col} {value} trùng với dòng khác trong file",
+          "dateMissing": "Thiếu {col}",
+          "badDate": "{col}: sai định dạng ngày ({value}), dùng ngày/tháng/năm",
+          "badMoney": "{col}: sai định dạng tiền ({value})",
+          "badPercent": "{col}: sai định dạng phần trăm ({value})",
+          "amountMissing": "Thiếu {col}",
+          "pitTooHigh": "{col} không hợp lệ ({value})",
+          "costCenterNotFound": "{col} {value} không có trong danh mục Ogs OS",
+          "categoryMissing": "Thiếu {col}",
+          "categoryNotFound": "{col} {value} không có trong danh mục Ogs OS",
+          "subCategoryMissing": "Thiếu {col}",
+          "subCategoryNotFound": "{col} {value} không có trong danh mục Ogs OS",
+          "accountNotFound": "{col} {value} không có trong danh mục tài khoản Ogs OS",
+          "projectNotFound": "Không tìm thấy dự án {value} ({col})",
+          "projectAmbiguous": "{col} {value} trùng nhiều dự án trong Ogs OS",
+          "vendorNameMissing": "Vendor_ID {value} chưa có trên Ogs OS và thiếu {col} — không tạo được nhà cung cấp",
+          "periodLocked": "Kỳ {value} đã chốt, không tạo được khoản chi trong kỳ này",
+          "textTooLong": "{col} quá dài (tối đa {value} ký tự)",
+          "badLink": "{col}: đường link không hợp lệ"
+        },
+        "warn": {
+          "vendorNew": "Nhà cung cấp {value} chưa có — sẽ tạo mới",
+          "costCenterBlank": "Thiếu {col} — khoản chi vào nhóm Chưa phân loại ở báo cáo",
+          "totalPayableDiff": "{col} của file {file} khác Ogs OS tính {os}",
+          "foApprovalOther": "Approval Status bên FO là \"{value}\" — không nằm trong lượt CEO duyệt một lượt"
+        },
+        "batch": {
+          "nut": "Duyệt các khoản FO đã Approved",
+          "tieuDe": "Duyệt các khoản FO đã Approved",
+          "goiY": "Các khoản chi đang Chờ duyệt mà bên FO ghi Approved sẽ thành Đã duyệt. Khoản FO để trống không nằm trong lượt này — duyệt từng khoản như thường lệ.",
+          "dangTai": "Đang đếm khoản chi…",
+          "khongTaiDuoc": "Không tải được danh sách, thử lại",
+          "seDuyet": "Sẽ duyệt {count} khoản chi:",
+          "khongCoKhoan": "Không có khoản chi Chờ duyệt nào bên FO ghi Approved.",
+          "biChan": "{count} khoản thuộc kỳ đã chốt — không duyệt được:",
+          "kyDaChot": "{code} · kỳ {month} đã chốt",
+          "xacNhan": "Duyệt {count} khoản",
+          "dangDuyet": "Đang duyệt…",
+          "huy": "Hủy",
+          "daDuyet": "Đã duyệt {count} khoản chi",
+          "daDoi": "Danh sách khoản chi vừa đổi — đã tải lại, xem rồi bấm Duyệt lần nữa.",
+          "khongCo": "Không còn khoản nào để duyệt.",
+          "khongDuyetDuoc": "Không duyệt được, thử lại"
         }
       },
       "bankImport": {
@@ -5359,7 +5457,7 @@
         "nutNhap": "Nhập từ Sheet",
         "nutXuat": "Xuất Excel (FO)",
         "tieuDe": "Nhập từ Sheet FO — sheet 05 và 06",
-        "goiY": "Chọn file .xlsx tải từ file FO 03. OGS_FIN_Operations_Master (Tệp › Tải xuống › .xlsx). Ogs OS đọc sheet 05 Bank Transactions, Bảng A và Bảng B của sheet 06 Bank Reconciliation, chỉ đọc dòng có Bank_Txn_ID / Match_ID / Tháng. Dòng mới được thêm. Dòng đã có mà số khác Ogs OS nằm trong danh sách lệch — chỉ ghi đè dòng bạn chọn. Có dòng lỗi thì không lưu gì.",
+        "goiY": "Chọn file .xlsx tải từ file FO 03. OGS_FIN_Operations_Master (Tệp › Tải xuống › .xlsx). Ogs OS đọc sheet 05 Bank Transactions, Bảng A và Bảng B của sheet 06 Bank Reconciliation, chỉ đọc dòng có Bank_Txn_ID / Match_ID / Tháng. Dòng mới được thêm. Dòng đã có mà số khác Ogs OS nằm trong danh sách lệch — chỉ ghi đè dòng bạn chọn. Dòng lỗi bị bỏ qua, các dòng khác vẫn lưu — sửa file rồi nhập lại thì dòng đó được thêm.",
         "chonFile": "Chọn file .xlsx",
         "chonFileKhac": "Chọn file khác",
         "dangDoc": "Đang đọc file…",
@@ -5434,7 +5532,10 @@
           "badDocType": "Doc Type \"{value}\" không hợp lệ (INV, EXP, CAP, TD, OTH)",
           "amountPositive": "{col} phải lớn hơn 0",
           "badMonth": "Tháng không hợp lệ: {value} (dạng YYYY-MM)",
-          "duplicateMonthInFile": "Tháng {value} lặp lại trong file"
+          "duplicateMonthInFile": "Tháng {value} lặp lại trong file",
+          "overOutstanding": "Vượt Còn phải trả của khoản chi quá 1 ₫ (khoản chi → còn phải trả): {value} ₫",
+          "bankOverAllocated": "Tổng các khoản chi gắn giao dịch {value} vượt số tiền của giao dịch",
+          "fxDiff": "Có chênh lệch tỷ giá {value} ₫. Chưa hỗ trợ ghi 635/515"
         },
         "export": {
           "tieuDe": "Xuất Excel (FO) — sheet 05 và 06",
@@ -5445,7 +5546,9 @@
           "dong": "Đóng",
           "fileKy": "Ogs OS · Kỳ {month}",
           "fileToanBo": "Ogs OS · Toàn bộ"
-        }
+        },
+        "coLoiBoQua": "{count} dòng lỗi sẽ bị bỏ qua, không lưu",
+        "ketQuaBoQua": "Đã thêm {created} dòng mới · cập nhật {updated} dòng · bỏ qua {skipped} dòng lỗi"
       },
       "subCategories": {
         "title": "Sub-category chi",
@@ -19544,6 +19647,7 @@
     "finPaySoTienDuong": "Số tiền đợt chi phải lớn hơn 0",
     "finPayKhongTimThay": "Không tìm thấy đợt chi",
     "finPayBnkDaGan": "Giao dịch ngân hàng này đã gắn cho một đợt chi khác",
+    "finPayBnkVuotSoTien": "Tổng các đợt chi gắn giao dịch ngân hàng này vượt số tiền của giao dịch",
     "finBnkConDotChi": "Giao dịch đang gắn đợt chi — xoá đợt chi trước",
     "finMatchTheoDotChi": "Dòng khớp này đi theo đợt chi — chỉ sửa được Ghi chú, đổi số tiền ở đợt chi của khoản chi",
     "finPayLyDoQuaDai": "Lý do quá dài",

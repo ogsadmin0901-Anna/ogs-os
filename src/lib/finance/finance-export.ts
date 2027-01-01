@@ -22,7 +22,7 @@ import {
 import { ARAP_TABLE_COLUMNS, arapBaseValues, cleanArApQuery, filterArApRows, isArApAlert, parseAsOf, type ArApAlert } from "@/lib/finance/arap-tab-model";
 import { pickScopeValue } from "@/lib/finance/finance-filter-model";
 import { parseBankAccount } from "@/lib/finance/bank-tab-model";
-import { daysOverdueOf, foExpenseExportColumns, foExpenseExportRow, SHEET04_NAME, type FoExpenseSource } from "@/lib/finance/expense-tab-model";
+import { daysOverdueOf, foExpenseExportColumns, foExpenseExportRow, pnlExpenseAmountOf, SHEET04_NAME, type FoExpenseSource } from "@/lib/finance/expense-tab-model";
 import { vnDateOnly } from "@/lib/vn-time";
 import type { FoExportData } from "@/lib/finance/bank-fo-export";
 import { SHEET05_NAME, sheet05ExportColumns, sheet05ExportRow } from "@/lib/finance/bank-sheet05-model";
@@ -484,7 +484,8 @@ async function debtRows(ctx: ExportContext): Promise<{ ar: ExportValue[][]; ap: 
           project: r.projectCode,
           date: r.date,
           due: r.dueDate,
-          gross: r.gross,
+          // OGS-432: Tổng phải trả (gồm VAT − thuế TNCN + phí ngoại tệ) — cùng số với tab Chi phí / Phải trả.
+          gross: r.payable,
           paid: r.paid,
           daysOverdue: daysOverdueOf({ dueDate: r.dueDate, outstanding: r.outstanding }, today),
         })),
@@ -581,13 +582,13 @@ async function pnlMonthlySheet(ctx: ExportContext, f: FinanceFilters): Promise<E
     db.finExpense.findMany({
       // Chỉ khoản chi Ghi P&L (OGS-203) — như tab P&L / Dashboard.
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE, expenseScope(f)),
-      select: { date: true, amountExVat: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
+      select: { date: true, amountExVat: true, fxFeeAmount: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
     }),
   ]);
   const pnl = pnlByMonth(
     monthsInRange(f.from, f.to),
     invoices.map((i) => ({ issueDate: ymd(i.issueDate), revenueRecognitionDate: ymd(i.revenueRecognitionDate), amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
-    expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+    expenses.map((e) => ({ date: ymd(e.date)!, amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
   );
   return pnlSheetOf(ctx, pnl);
 }

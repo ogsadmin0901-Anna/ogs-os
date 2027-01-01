@@ -5244,7 +5244,8 @@
         "cot": {
           "dong": "Row",
           "nhan": "Label",
-          "chiTiet": "Details"
+          "chiTiet": "Details",
+          "loai": "Revenue Type (file → Ogs OS)"
         },
         "seTao": "Will create a new invoice",
         "seTaoSo": "Will create {count} new invoices{warn, plural, =0 {} other { (# with warnings)}}. Match, Mismatch and Error rows are not saved.",
@@ -5296,6 +5297,103 @@
           "customerNotFoundFinancial": "{col} {value} not found: financial income, invoice created with no customer",
           "contractNotLinked": "{col} {value} not found in Ogs OS: invoice created with no contract, original code kept for later",
           "contractNotFound": "{col} {value} not found in Ogs OS: compared only, invoice not changed"
+        },
+        "loaiKhongNhan": "Not recognized"
+      },
+      "expenseImport": {
+        "nutNhap": "Import expenses",
+        "tieuDe": "Import expenses from the FO file — sheet 04",
+        "goiY": "Choose the .xlsx downloaded from the FO file 03. OGS_FIN_Operations_Master with sheet 04 Expense & Payment (header on row 4). New Transaction_IDs become expenses pending approval. Existing Transaction_IDs are skipped and never changed.",
+        "nhacDotChi": "Payments are not created from the Paid Amount column. Payments come from the bank import (sheets 05, 06).",
+        "chonFile": "Choose file",
+        "chonFileKhac": "Choose another file",
+        "dangDoc": "Reading file…",
+        "dem": "New {new} · Warning {warn} · Error {error} · Skipped {skip}",
+        "demFo": "FO side: {approved} rows Approved, {other} rows blank",
+        "nccMoi": "{count} vendors will be created",
+        "loc": "Label",
+        "tatCa": "All labels",
+        "label": {
+          "NEW": "New",
+          "WARN": "Warning",
+          "SKIP": "Skipped",
+          "ERROR": "Error"
+        },
+        "cot": {
+          "dong": "Row",
+          "nhan": "Label",
+          "foDuyet": "FO approval",
+          "ngayChi": "Expense date",
+          "tongPhaiTra": "Total payable",
+          "chiTiet": "Reason"
+        },
+        "dongSo": "Row {line}",
+        "foTrong": "(blank)",
+        "seTao": "Will create expense (pending approval)",
+        "daCo": "EXP code already in Ogs OS — skipped, not changed",
+        "seTaoSo": "Will create {count} pending expenses · skip {skipped} existing rows · {error} error rows not saved",
+        "khongCoDongMoi": "No new rows to save ({skipped} existing rows skipped).",
+        "khongCoKetQua": "No results for this filter.",
+        "fileTrong": "The file has no data rows.",
+        "luu": "Save",
+        "dangLuu": "Saving…",
+        "huy": "Cancel",
+        "ketQua": "Created {created} pending expenses{vendors, plural, =0 {} other { · # new vendors}} · skipped {skipped} existing rows · {error} error rows",
+        "err": {
+          "needFile": "No file chosen",
+          "tooBig": "File too large (max {max} MB)",
+          "badTemplate": "Wrong template: header row of sheet 04 Expense & Payment not found (row 4, with Transaction_ID).",
+          "tooManyRows": "Too many rows (max {max})",
+          "changed": "Data changed since the preview — re-checked, review then press Save again.",
+          "khongDocDuoc": "Couldn't read the file, try again",
+          "khongLuuDuoc": "Couldn't save, try again"
+        },
+        "issue": {
+          "missingId": "Missing {col}",
+          "idTooLong": "{col} too long (max {value} characters)",
+          "duplicateInFile": "{col} {value} duplicates another row in the file",
+          "dateMissing": "Missing {col}",
+          "badDate": "{col}: invalid date ({value}), use day/month/year",
+          "badMoney": "{col}: invalid amount ({value})",
+          "badPercent": "{col}: invalid percentage ({value})",
+          "amountMissing": "Missing {col}",
+          "pitTooHigh": "{col} is invalid ({value})",
+          "costCenterNotFound": "{col} {value} is not in the Ogs OS catalog",
+          "categoryMissing": "Missing {col}",
+          "categoryNotFound": "{col} {value} is not in the Ogs OS catalog",
+          "subCategoryMissing": "Missing {col}",
+          "subCategoryNotFound": "{col} {value} is not in the Ogs OS catalog",
+          "accountNotFound": "{col} {value} is not in the Ogs OS account list",
+          "projectNotFound": "Project {value} not found ({col})",
+          "projectAmbiguous": "{col} {value} matches several projects in Ogs OS",
+          "vendorNameMissing": "Vendor_ID {value} is not in Ogs OS and {col} is blank — cannot create the vendor",
+          "periodLocked": "Period {value} is locked, expenses can't be created in it",
+          "textTooLong": "{col} too long (max {value} characters)",
+          "badLink": "{col}: invalid link"
+        },
+        "warn": {
+          "vendorNew": "Vendor {value} not found — will be created",
+          "costCenterBlank": "Missing {col} — the expense goes to Unclassified in reports",
+          "totalPayableDiff": "{col} in the file {file} differs from Ogs OS {os}",
+          "foApprovalOther": "FO Approval Status is \"{value}\" — not included in the CEO batch approval"
+        },
+        "batch": {
+          "nut": "Approve FO-approved expenses",
+          "tieuDe": "Approve FO-approved expenses",
+          "goiY": "Pending expenses marked Approved on the FO side become Approved. Expenses with a blank FO status are not included — approve them one by one as usual.",
+          "dangTai": "Counting expenses…",
+          "khongTaiDuoc": "Couldn't load the list, try again",
+          "seDuyet": "{count} expenses will be approved:",
+          "khongCoKhoan": "No pending expenses are marked Approved on the FO side.",
+          "biChan": "{count} expenses are in a locked period — cannot be approved:",
+          "kyDaChot": "{code} · period {month} locked",
+          "xacNhan": "Approve {count}",
+          "dangDuyet": "Approving…",
+          "huy": "Cancel",
+          "daDuyet": "Approved {count} expenses",
+          "daDoi": "The list just changed — reloaded, review then press Approve again.",
+          "khongCo": "Nothing left to approve.",
+          "khongDuyetDuoc": "Couldn't approve, try again"
         }
       },
       "bankImport": {
@@ -5359,7 +5457,7 @@
         "nutNhap": "Import from Sheet",
         "nutXuat": "Export Excel (FO)",
         "tieuDe": "Import from FO Sheet — sheets 05 and 06",
-        "goiY": "Choose the .xlsx file downloaded from the FO file 03. OGS_FIN_Operations_Master (File › Download › Microsoft Excel). Ogs OS reads sheet 05 Bank Transactions and Tables A and B of sheet 06 Bank Reconciliation, only rows with a Bank_Txn_ID / Match_ID / month. New rows are added. Existing rows whose numbers differ from Ogs OS are listed as mismatches — only the rows you tick are overwritten. If any row has an error, nothing is saved.",
+        "goiY": "Choose the .xlsx file downloaded from the FO file 03. OGS_FIN_Operations_Master (File › Download › Microsoft Excel). Ogs OS reads sheet 05 Bank Transactions and Tables A and B of sheet 06 Bank Reconciliation, only rows with a Bank_Txn_ID / Match_ID / month. New rows are added. Existing rows whose numbers differ from Ogs OS are listed as mismatches — only the rows you tick are overwritten. Error rows are skipped, other rows are still saved — fix the file and import again to add them.",
         "chonFile": "Choose .xlsx file",
         "chonFileKhac": "Choose another file",
         "dangDoc": "Reading file…",
@@ -5434,7 +5532,10 @@
           "badDocType": "Invalid Doc Type \"{value}\" (INV, EXP, CAP, TD, OTH)",
           "amountPositive": "{col} must be greater than 0",
           "badMonth": "Invalid month: {value} (format YYYY-MM)",
-          "duplicateMonthInFile": "Month {value} is repeated in the file"
+          "duplicateMonthInFile": "Month {value} is repeated in the file",
+          "overOutstanding": "Exceeds the expense outstanding by more than 1 ₫ (expense → outstanding): {value} ₫",
+          "bankOverAllocated": "Expenses linked to transaction {value} exceed the transaction amount",
+          "fxDiff": "Exchange rate difference of {value} ₫. Booking to 635/515 is not supported yet"
         },
         "export": {
           "tieuDe": "Export Excel (FO) — sheets 05 and 06",
@@ -5445,7 +5546,9 @@
           "dong": "Close",
           "fileKy": "Ogs OS · Period {month}",
           "fileToanBo": "Ogs OS · All"
-        }
+        },
+        "coLoiBoQua": "{count} error rows will be skipped, not saved",
+        "ketQuaBoQua": "Added {created} new rows · updated {updated} · skipped {skipped} error rows"
       },
       "subCategories": {
         "title": "Expense sub-categories",
@@ -19544,6 +19647,7 @@
     "finPaySoTienDuong": "Payment amount must be greater than 0",
     "finPayKhongTimThay": "Payment not found",
     "finPayBnkDaGan": "This bank transaction is already linked to another payment",
+    "finPayBnkVuotSoTien": "Payments linked to this bank transaction would exceed the transaction amount",
     "finBnkConDotChi": "This transaction is linked to a payment — delete the payment first",
     "finMatchTheoDotChi": "This match line follows a payment — only the note can be edited; change the amount on the expense's payment",
     "finPayLyDoQuaDai": "Reason is too long",

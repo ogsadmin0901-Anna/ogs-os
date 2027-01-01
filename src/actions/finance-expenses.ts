@@ -19,12 +19,11 @@ import {
   type ExpenseInput,
 } from "@/lib/finance/finance-model";
 import { canHaveCeoGroup, pitAmountOf } from "@/lib/finance/finance-catalog";
-import { withVat } from "@/lib/finance/finance-formulas";
 import { createOnce, isUniqueViolationError } from "@/lib/finance/finance-idempotency";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
 import { assertDocHasNoMatches, expenseLegacyRef, removeLegacyMatch } from "@/lib/finance/bank-match-sync";
-import { createExpensePayment, lockExpense, logApproval, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
-import { approvalAfterEdit, moneyChanged } from "@/lib/finance/expense-tab-model";
+import { createExpensePayment, lockExpense, logApproval, payablePartsOf, softDeleteExpensePayment } from "@/lib/finance/expense-payments";
+import { approvalAfterEdit, expensePayableOf, moneyChanged, PAY_TOLERANCE } from "@/lib/finance/expense-tab-model";
 
 // Khoản chi EXP-YYYY-#### (OGS-69). Chỉ finance.manage. Gắn hợp đồng (tùy chọn) → tính vào COGS của hợp đồng đó.
 // BNK tùy chọn, phải chiều Ra. Khóa kỳ theo date (cũ + mới), kiểm trong cùng giao dịch ghi.
@@ -119,14 +118,16 @@ export async function updateFinExpense(id: unknown, input: unknown): Promise<voi
     const locked = await lockExpense(tx, expenseId);
     const old = await tx.finExpense.findUnique({
       where: { id: expenseId },
-      select: { date: true, categoryId: true, subCategoryId: true, amountExVat: true, vatRate: true },
+      select: { date: true, categoryId: true, subCategoryId: true, amountExVat: true, vatRate: true, pitWithheld: true, fxFeeAmount: true },
     });
     if (!old) throw new ActionError(FIN_MSG.notFound);
     await assertPeriodsOpen(tx, [old.date, data.date]);
     await assertExpenseRefs(tx, data, old);
     // OGS-403: Tổng phải trả mới ≥ Đã thanh toán; sửa tiền → duyệt lại; đang Từ chối → gửi lại.
-    const nextGross = withVat(data.amountExVat, data.vatRate);
-    if (nextGross < locked.paid) throw new ActionError(FIN_MSG.expenseBelowPaid);
+    // OGS-432: Tổng phải trả gồm thuế TNCN khấu trừ + phí ngoại tệ của khoản (form không sửa 2 số này); cho lệch 1 ₫ làm tròn.
+    const parts = payablePartsOf(old);
+    const nextGross = expensePayableOf({ ...parts, amountExVat: data.amountExVat, vatRate: data.vatRate });
+    if (nextGross + PAY_TOLERANCE < locked.paid) throw new ActionError(FIN_MSG.expenseBelowPaid);
     const changed = moneyChanged({ amountExVat: Number(old.amountExVat), vatRate: Number(old.vatRate) }, data);
     const next = approvalAfterEdit(locked.approvalStatus, changed);
     await tx.finExpense.update({

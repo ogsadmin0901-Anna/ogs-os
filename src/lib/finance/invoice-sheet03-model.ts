@@ -434,10 +434,26 @@ export function normalizeMonth(raw: string): string | null {
 
 const textKey = (s: string) => s.normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("vi");
 
-/** Revenue Type: chữ của sheet (Dịch vụ, Đặt cọc…) hoặc mã (REVENUE…). Không khớp → null. */
+/**
+ * OGS-432: loại nhận theo CHỮ ĐẦU (không phân biệt hoa thường, bỏ khoảng trắng thừa): "Dịch vụ …" (vd "Dịch vụ Tháng 11", "Dịch vụ Tháng
+ * 12-fixed fee") → Dịch vụ; "Đặt cọc …" / "Deposit …" → Đặt cọc. Chữ khác không đoán.
+ */
+const REVENUE_TYPE_PREFIXES: readonly (readonly [string, RevenueType])[] = [
+  ["dịch vụ", "REVENUE"],
+  ["đặt cọc", "DEPOSIT"],
+  ["deposit", "DEPOSIT"],
+];
+
+/**
+ * Revenue Type: chữ của sheet (Dịch vụ, Đặt cọc…) hoặc mã (REVENUE…) — khớp đúng chữ trước; OGS-432: không khớp thì nhận theo chữ đầu
+ * (REVENUE_TYPE_PREFIXES). Không khớp → null (vd "Stragetic Plan").
+ */
 export function parseRevenueType(raw: string): RevenueType | null {
   const k = textKey(raw);
-  return REVENUE_TYPES.find((t) => textKey(REVENUE_TYPE_LABEL[t]) === k || t.toLowerCase() === k) ?? null;
+  if (!k) return null;
+  const exact = REVENUE_TYPES.find((t) => textKey(REVENUE_TYPE_LABEL[t]) === k || t.toLowerCase() === k);
+  if (exact) return exact;
+  return REVENUE_TYPE_PREFIXES.find(([prefix]) => k.startsWith(prefix))?.[1] ?? null;
 }
 
 /** Hình thức thu: chữ của sheet hoặc mã. Không khớp → null. */
@@ -510,6 +526,9 @@ export interface ImportDiff {
 export interface ImportPreviewRow {
   line: number;
   invoiceId: string;
+  /** OGS-432: chữ gốc cột Revenue Type của file + loại Ogs OS nhận (null = không nhận được / trống). Hiện cạnh nhau ở bản xem trước. */
+  revenueTypeRaw: string | null;
+  revenueType: RevenueType | null;
   label: ImportLabel;
   diffs: ImportDiff[];
   issues: ImportIssue[];
@@ -761,7 +780,7 @@ export function planSheet03Import(fileRows: readonly Sheet03FileRow[], lk: Sheet
     }
     const label: ImportLabel = issues.length > 0 ? "ERROR" : existing ? (diffs.length > 0 ? "DIFF" : "MATCH") : warnings.length > 0 ? "WARN" : "NEW";
     if (isCreateLabel(label) && plan) creates.push(plan);
-    rows.push({ line: r.line, invoiceId, label, diffs, issues, warnings });
+    rows.push({ line: r.line, invoiceId, revenueTypeRaw: revenueRaw, revenueType, label, diffs, issues, warnings });
   }
   const counts = { NEW: 0, WARN: 0, MATCH: 0, DIFF: 0, ERROR: 0, newWithDiff: 0, existingWithWarning: 0 };
   for (const row of rows) {

@@ -81,8 +81,8 @@ test("OGS-203: Client của hóa đơn = khách lưu ở hóa đơn; hóa đơn 
   });
 });
 
-test("OGS-203: khoản chi tính P&L = chưa có Sub-category (khoản chi cũ) hoặc Sub-category Ghi P&L", () => {
-  assert.deepEqual(PNL_EXPENSE_WHERE, { OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }] });
+test("OGS-203: khoản chi tính P&L = chưa có Sub-category (khoản chi cũ) hoặc Sub-category Ghi P&L; OGS-432: bỏ khoản Không ghi P&L / có Account override", () => {
+  assert.deepEqual(PNL_EXPENSE_WHERE, { excludeFromPnl: false, OR: [{ subCategoryId: null }, { subCategory: { is: { inPnl: true } } }] });
 });
 
 test("Client = Không gắn → dự án không gắn khách, không gắn phụ lục (hoặc không có dự án)", () => {

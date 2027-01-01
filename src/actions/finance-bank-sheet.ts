@@ -11,15 +11,17 @@ import { nextFinanceCode, raiseFinanceCounter } from "@/lib/finance/finance-code
 import { legSumOnBank, lockBank } from "@/lib/finance/finance-guards";
 import { isUniqueViolationError } from "@/lib/finance/finance-idempotency";
 import { FIN_MSG } from "@/lib/finance/finance-model";
+
 import { loadBankRows, loadReconciliation } from "@/lib/finance/finance-queries";
 import { assertPeriodsOpen } from "@/lib/finance/period-lock";
-import { paymentForBankMatch } from "@/lib/finance/expense-payments";
+import { payablePartsOf, paymentForBankMatch } from "@/lib/finance/expense-payments";
+import { expensePayableOf } from "@/lib/finance/expense-tab-model";
+import { ymd } from "@/lib/finance/finance-model";
 import { legForBankMatch } from "@/lib/finance/bank-match-sync";
 import { foWorkbookFromUpload, type FoSourceError } from "@/lib/finance/bank-sheet-source";
 import { bankSeqOf, locateFoSheet05, sheet05Key, type BankTxnPatch } from "@/lib/finance/bank-sheet05-model";
 import { codeKey, locateSheet06, monthInputsOf, type Sheet06FileError } from "@/lib/finance/bank-sheet06-model";
 import {
-  foHasErrors,
   foSignature,
   matSeqOf,
   planFoImport,
@@ -35,9 +37,11 @@ import {
 // OGS-395 — "Nhập từ Sheet" (tab Giao dịch NH + tab Đối soát): file .xlsx tải từ FO → sheet 05 + bảng A, bảng B của sheet 06.
 // Quyền riêng finance.bank.sheet (CEO, Finance; Kế toán không) — requireFinanceBankSheet kiểm ĐẦU TIÊN, kể cả gọi thẳng action.
 //  1. previewBankSheetImport: chỉ đọc — đọc file, đối chiếu (bank-fo-sheet-model planFoImport): số dòng mới, danh sách lệch, lỗi.
-//  2. confirmBankSheetImport: đọc lại file, đối chiếu lại; file / kế hoạch khác lúc xem trước → không ghi ("changed"). Có dòng Lỗi → không
-//     ghi gì. Trong 1 giao dịch: tạo dòng mới 3 bảng (giữ Bank_Txn_ID / Match_ID của file) + cập nhật ĐÚNG các dòng lệch người dùng chọn
-//     (dòng bị chặn — tháng đã chốt, "OS (cũ)" — không cập nhật được). Kiểm khóa kỳ trong giao dịch; đẩy bộ đếm BNK / MAT lên.
+//  2. confirmBankSheetImport: đọc lại file, đối chiếu lại; file / kế hoạch khác lúc xem trước → không ghi ("changed"). OGS-432: dòng Lỗi bị
+//     bỏ qua, các dòng khác vẫn lưu (trước: có dòng Lỗi → không ghi gì). Trong 1 giao dịch: tạo dòng mới 3 bảng (giữ Bank_Txn_ID / Match_ID
+//     của file) + cập nhật ĐÚNG các dòng lệch người dùng chọn (dòng bị chặn — tháng đã chốt, "OS (cũ)" — không cập nhật được). Kiểm khóa kỳ
+//     trong giao dịch; đẩy bộ đếm BNK / MAT lên. Dòng khớp INV / EXP mới mà máy chủ chặn lúc lưu (vd vừa có người thêm đợt chi) → chỉ bỏ
+//     dòng đó (SAVEPOINT), trả danh sách dòng bỏ qua kèm lý do.
 // OGS-403: dòng EXP = khớp NH cho khoản chi → tạo / gắn đợt chi (expense-payments.ts paymentForBankMatch), cùng chốt chặn với Đối soát:
 //   khoản chưa duyệt báo lỗi ngay ở bước xem trước; lúc lưu server kiểm lại (chưa duyệt / vượt Còn phải trả / BNK đã gắn đợt khác).
 // OGS-405: dòng INV (giao dịch chiều Vào) = khớp NH cho hóa đơn → tạo đợt thu đi kèm (bank-match-sync.ts legForBankMatch).
@@ -50,19 +54,34 @@ export type BankSheetPreview =
   | { ok: false; error: BankSheetFileError };
 
 export type BankSheetConfirm =
-  | { ok: true; created: Record<"05" | "06A" | "06B", number>; updated: number }
-  | { ok: false; error: BankSheetFileError | "changed" | "hasErrors" };
+  | {
+      ok: true;
+      created: Record<"05" | "06A" | "06B", number>;
+      updated: number;
+      /** OGS-432: số dòng Lỗi của bản xem trước (bỏ qua, không lưu). */
+      skippedErrors: number;
+      /** OGS-432: dòng khớp bị máy chủ chặn lúc lưu (bỏ qua) — Match_ID + lý do. */
+      skippedRows: { code: string; message: string }[];
+    }
+  | { ok: false; error: BankSheetFileError | "changed" };
 
 type Tx = Prisma.TransactionClient;
 
 async function loadLookups(): Promise<FoLookups> {
-  const [banks, recon, invoices, expenses, locks] = await Promise.all([
+  const [banks, recon, invoices, expenses, locks, paidRows, bankPaidRows] = await Promise.all([
     loadBankRows(),
     loadReconciliation({ withOptions: false }),
     db.finInvoice.findMany({ select: { code: true } }),
-    db.finExpense.findMany({ select: { code: true, approvalStatus: true } }),
+    db.finExpense.findMany({
+      select: { id: true, code: true, approvalStatus: true, date: true, amountExVat: true, vatRate: true, pitWithheld: true, fxFeeAmount: true, fxFeePct: true },
+    }),
     db.finPeriodLock.findMany({ select: { month: true } }),
+    // OGS-432: Đã thanh toán theo khoản chi + Σ đợt chi theo BNK — kiểm số của dòng EXP ngay ở bản xem trước.
+    db.finExpensePayment.groupBy({ by: ["expenseId"], where: { deletedAt: null }, _sum: { amount: true } }),
+    db.finExpensePayment.groupBy({ by: ["bankTxnId"], where: { deletedAt: null, bankTxnId: { not: null } }, _sum: { amount: true } }),
   ]);
+  const paidOf = new Map(paidRows.map((p) => [p.expenseId, Number(p._sum.amount ?? 0)]));
+  const bankPaid = new Map(bankPaidRows.map((p) => [p.bankTxnId ?? "", Number(p._sum.amount ?? 0)]));
   const byKey = new Map<string, string>();
   for (const b of banks) {
     const k = sheet05Key(b.date, b.reference, Number(b.sheet["Money In"] ?? 0), Number(b.sheet["Money Out"] ?? 0));
@@ -76,6 +95,13 @@ async function loadLookups(): Promise<FoLookups> {
     invoiceCodes: new Set(invoices.map((i) => codeKey(i.code))),
     expenseCodes: new Set(expenses.map((e) => codeKey(e.code))),
     unapprovedExpenseCodes: new Set(expenses.filter((e) => e.approvalStatus !== "DA_DUYET").map((e) => codeKey(e.code))),
+    expenseMoney: new Map(
+      expenses.map((e) => [
+        codeKey(e.code),
+        { payable: expensePayableOf(payablePartsOf(e)), paid: paidOf.get(e.id) ?? 0, date: ymd(e.date)!, fx: (e.fxFeeAmount != null && Number(e.fxFeeAmount) > 0) || (e.fxFeePct != null && Number(e.fxFeePct) > 0) },
+      ]),
+    ),
+    bankPayments: new Map(banks.filter((b) => b.direction === "OUT").map((b) => [codeKey(b.code), { amount: b.amount, allocated: bankPaid.get(b.id) ?? 0 }])),
     statements: new Map(recon.months.filter((m) => m.hasStatement).map((m) => [m.month, monthInputsOf(m.record)])),
     lockedMonths,
   };
@@ -162,6 +188,22 @@ function resolveMatchRefs(refs: Refs, m: { bankCode: string; docType: string; do
   return { bank, docCode: m.docCode, invoiceId: null, expenseId: null };
 }
 
+/**
+ * OGS-432: chạy `run` trong SAVEPOINT — máy chủ chặn dòng này (ActionError, vd vượt Còn phải trả vì vừa có người thêm đợt chi) → quay lui
+ * riêng dòng đó, ghi vào `skipped`, các dòng khác vẫn lưu. Lỗi khác (DB, mất kết nối) → ném tiếp (cả lần lưu quay lui).
+ */
+async function skippable(tx: Tx, code: string, skipped: { code: string; message: string }[], run: () => Promise<void>): Promise<void> {
+  await tx.$executeRawUnsafe("SAVEPOINT ogs_fo_row");
+  try {
+    await run();
+    await tx.$executeRawUnsafe("RELEASE SAVEPOINT ogs_fo_row");
+  } catch (err) {
+    if (!(err instanceof ActionError)) throw err;
+    await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT ogs_fo_row");
+    skipped.push({ code, message: err.message });
+  }
+}
+
 /** Lỗi nghiệp vụ của 1 dòng khớp (vd khoản chi chưa duyệt) → ghi kèm Match_ID để người dùng biết sửa dòng nào. */
 async function withRowCode<T>(code: string, run: () => Promise<T>): Promise<T> {
   try {
@@ -177,7 +219,7 @@ const monthData = (v: Partial<MonthInputs>) => ({ opening: v.opening, totalCredi
 
 /**
  * Bước Lưu — formData: file + fileHash + signature (lúc xem trước) + selected (JSON mảng id dòng lệch người dùng chọn cập nhật).
- * Có dòng Lỗi → không ghi gì. Dòng lệch không chọn → bỏ qua (không ghi đè).
+ * OGS-432: dòng Lỗi → bỏ qua, các dòng khác vẫn lưu. Dòng lệch không chọn → bỏ qua (không ghi đè).
  */
 export async function confirmBankSheetImport(formData: FormData): Promise<BankSheetConfirm> {
   const { session } = await requireFinanceBankSheet();
@@ -185,7 +227,8 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
   if (!r.ok) return r;
   const { plan } = r;
   if (formData.get("fileHash") !== r.fileHash || formData.get("signature") !== foSignature(plan)) return { ok: false, error: "changed" };
-  if (foHasErrors(plan)) return { ok: false, error: "hasErrors" };
+  const skippedErrors = plan.errors.length;
+  const skippedRows: { code: string; message: string }[] = [];
   let selected: unknown;
   try {
     selected = JSON.parse(String(formData.get("selected") ?? "[]"));
@@ -195,7 +238,7 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
   if (!Array.isArray(selected) || selected.some((id) => typeof id !== "string" || !plan.updates.has(id))) return { ok: false, error: "changed" };
   const chosen = [...new Set(selected as string[])].map((id) => plan.updates.get(id)!);
   const { bank, matches, months } = plan.creates;
-  if (bank.length + matches.length + months.length + chosen.length === 0) return { ok: true, created: { "05": 0, "06A": 0, "06B": 0 }, updated: 0 };
+  if (bank.length + matches.length + months.length + chosen.length === 0) return { ok: true, created: { "05": 0, "06A": 0, "06B": 0 }, updated: 0, skippedErrors, skippedRows };
   const userId = session.user.id;
   try {
     await db.$transaction(
@@ -261,22 +304,23 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
           if (plain.length > 0) await tx.finBankMatch.createMany({ data: plain });
           // OGS-403: dòng EXP = khớp NH cho khoản chi → tạo từng dòng + đợt chi đi kèm (như Thêm dòng khớp ở Đối soát): khoản chưa duyệt,
           // vượt Còn phải trả, BNK đã gắn đợt chi khác → chặn cả lần lưu.
+          // OGS-432: dòng bị chặn lúc lưu → chỉ bỏ dòng đó (skippable), không quay lui cả lần lưu.
           for (const x of rows) {
             if (!x.expenseId) continue;
             const expenseId = x.expenseId;
-            const row = await tx.finBankMatch.create({ data: x.data, select: { id: true } });
-            await withRowCode(x.code, () =>
-              paymentForBankMatch(tx, { id: row.id, bankTransactionId: x.data.bankTransactionId, expenseId, amount: x.data.amount, note: x.data.note }, userId),
-            );
+            await skippable(tx, x.code, skippedRows, async () => {
+              const row = await tx.finBankMatch.create({ data: x.data, select: { id: true } });
+              await paymentForBankMatch(tx, { id: row.id, bankTransactionId: x.data.bankTransactionId, expenseId, amount: x.data.amount, note: x.data.note }, userId);
+            });
           }
           // OGS-405: dòng INV (giao dịch chiều Vào) = khớp NH cho hóa đơn → tạo đợt thu đi kèm (như Thêm dòng khớp ở Đối soát).
           for (const x of rows) {
             if (!x.invoiceId || x.expenseId) continue;
             const invoiceId = x.invoiceId;
-            const row = await tx.finBankMatch.create({ data: x.data, select: { id: true } });
-            await withRowCode(x.code, () =>
-              legForBankMatch(tx, { id: row.id, bankTransactionId: x.data.bankTransactionId, invoiceId, amount: x.data.amount, note: x.data.note }, userId),
-            );
+            await skippable(tx, x.code, skippedRows, async () => {
+              const row = await tx.finBankMatch.create({ data: x.data, select: { id: true } });
+              await legForBankMatch(tx, { id: row.id, bankTransactionId: x.data.bankTransactionId, invoiceId, amount: x.data.amount, note: x.data.note }, userId);
+            });
           }
         }
         // 4. Cập nhật bảng A đã chọn.
@@ -335,5 +379,5 @@ export async function confirmBankSheetImport(formData: FormData): Promise<BankSh
     throw err;
   }
   revalidatePath("/finance", "layout");
-  return { ok: true, created: { "05": bank.length, "06A": matches.length, "06B": months.length }, updated: chosen.length };
+  return { ok: true, created: { "05": bank.length, "06A": matches.length - skippedRows.length, "06B": months.length }, updated: chosen.length, skippedErrors, skippedRows };
 }

@@ -4212,6 +4212,8 @@ model SpaceProject {
   /// Hợp đồng / phụ lục Finance của dự án (OGS-69).
   finContracts            FinContract[]                @relation("FinContractProject")
   finInvoices             FinInvoice[]                 @relation("FinInvoiceProject")
+  /// OGS-432: khoản chi nhập từ sheet 04 FO có Project_ID.
+  finExpenses             FinExpense[]                 @relation("FinExpenseProject")
   /// Hồ sơ vận hành Commerce của dự án (OGS-80).
   commerceOpsRecords      CommerceOpsRecord[]
   /// Goal liên kết dự án này (OGS-78).
@@ -6941,6 +6943,22 @@ model FinExpense {
   approvedBy        User?                    @relation("FinExpenseApprover", fields: [approvedById], references: [id], onDelete: SetNull)
   approvedAt        DateTime?                @map("approved_at") @db.Timestamptz()
   rejectReason      String?                  @map("reject_reason") @db.VarChar(1000)
+  /// OGS-432 (nhập sheet 04 FO) — cột chỉ thêm, rỗng được; khoản chi cũ để trống nên ra số y như trước.
+  ///  - accountOverride: "Account override" của FO (vd 242, 1281). Có giá trị → không tính P&L (excludeFromPnl = true lúc nhập).
+  ///  - excludeFromPnl: FO ghi "Không ghi P&L" hoặc có accountOverride → không vào P&L (PNL_EXPENSE_WHERE).
+  ///  - pitWithheld: thuế TNCN khấu trừ (Anna chốt 01/01/2027): Tổng phải trả = gồm VAT − pitWithheld. P&L vẫn ghi số trước thuế.
+  ///  - fxFeePct / fxFeeAmount: phí ngoại tệ (FX Fee %) — Tổng phải trả = gồm VAT + fxFeeAmount; phí tính vào chi phí P&L của chính khoản.
+  ///  - projectId: Project_ID của FO. foApprovalStatus: chữ cột Approval Status của FO ("Approved" / trống) — chỉ để CEO duyệt một lượt,
+  ///    không tự duyệt. dataSource: "Nhập Excel" với khoản nhập từ file; khoản cũ NULL.
+  accountOverride   String?                  @map("account_override") @db.VarChar(20)
+  excludeFromPnl    Boolean                  @default(false) @map("exclude_from_pnl")
+  pitWithheld       Decimal?                 @map("pit_withheld") @db.Decimal(18, 0)
+  fxFeePct          Decimal?                 @map("fx_fee_pct") @db.Decimal(7, 4)
+  fxFeeAmount       Decimal?                 @map("fx_fee_amount") @db.Decimal(18, 0)
+  projectId         String?                  @map("project_id") @db.VarChar(30)
+  project           SpaceProject?            @relation("FinExpenseProject", fields: [projectId], references: [id], onDelete: SetNull)
+  foApprovalStatus  String?                  @map("fo_approval_status") @db.VarChar(20)
+  dataSource        String?                  @map("data_source") @db.VarChar(30)
   createdById       String?                @db.VarChar(30)
   createdBy         User?                  @relation("FinExpenseCreator", fields: [createdById], references: [id], onDelete: SetNull)
   createdAt         DateTime               @default(now()) @db.Timestamptz()
@@ -6961,6 +6979,8 @@ model FinExpense {
   @@index([createdById])
   @@index([approvalStatus])
   @@index([approvedById])
+  @@index([projectId])
+  @@index([foApprovalStatus])
   @@map("fin_expense")
 }
 

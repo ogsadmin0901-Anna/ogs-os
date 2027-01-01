@@ -17,6 +17,7 @@ import {
 } from "@/lib/finance/pnl-model";
 import { periodChecklists } from "@/lib/finance/period-close-queries";
 import { sumChecklists } from "@/lib/finance/period-close-model";
+import { pnlExpenseAmountOf } from "@/lib/finance/expense-tab-model";
 
 // Đọc số cho báo cáo Doanh thu / Chi phí / Lợi nhuận (OGS-85) — server-only. Mỗi hàm export tự kiểm quyền trước khi đọc
 // (finance.view). OGS-406: nhật ký khóa kỳ chuyển sang period-close-queries.ts; view có thêm trạng thái khóa + checklist của kỳ. Cách tính ở pnl-model.ts (thuần, có test). Không trả tên NV / nội dung khoản chi
@@ -81,7 +82,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
     db.finExpense.findMany({
       // OGS-203: khoản chi có Sub-category "Ghi P&L = Không" (334, 3383, 3335, 3331, 242) không vào báo cáo.
       where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE, expenseWhere),
-      select: { id: true, code: true, date: true, amountExVat: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
+      select: { id: true, code: true, date: true, amountExVat: true, fxFeeAmount: true, contractId: true, categoryId: true, costCenter: { select: { code: true } } },
       orderBy: [{ date: "asc" }, { code: "asc" }],
     }),
     hasContractFilter(filters) ? Promise.resolve([]) : db.finPlanLine.findMany({ where: { month: { in: period.months } }, select: { month: true, lineKey: true, amount: true } }),
@@ -91,7 +92,7 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
       : Promise.all([
           // Kiểm tổng: chỉ hóa đơn loại Doanh thu (OGS-182 — Đặt cọc / Thu hộ không phải doanh thu).
           db.finInvoice.aggregate({ where: andWhere<Prisma.FinInvoiceWhereInput>(revenueDateWhere(range), { revenueType: "REVENUE" }), _sum: { amountExVat: true } }),
-          db.finExpense.aggregate({ where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE), _sum: { amountExVat: true } }),
+          db.finExpense.aggregate({ where: andWhere<Prisma.FinExpenseWhereInput>({ date: range }, PNL_EXPENSE_WHERE), _sum: { amountExVat: true, fxFeeAmount: true } }),
         ]),
     // OGS-406: thẻ Kỳ báo cáo + ô Cần kiểm trước khóa kỳ (cả công ty, không theo bộ lọc).
     db.finPeriodLock.count({ where: { month: { in: period.months } } }),
@@ -102,10 +103,11 @@ export async function loadPnlView(period: PnlPeriod, filters: PnlFilters): Promi
     period,
     filters,
     invoices: invoices.map((i) => ({ amountExVat: num(i.amountExVat), revenueType: i.revenueType })),
-    expenses: expenses.map((e) => ({ amountExVat: num(e.amountExVat), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
+    // OGS-432: chi phí P&L = trước VAT + phí ngoại tệ (khoản chi cũ không có phí → như trước).
+    expenses: expenses.map((e) => ({ amountExVat: pnlExpenseAmountOf({ amountExVat: num(e.amountExVat), fxFeeAmount: e.fxFeeAmount == null ? null : num(e.fxFeeAmount) }), hasContract: !!e.contractId, ccCode: e.costCenter?.code ?? null, categoryId: e.categoryId })),
     plan: plan.map((p) => ({ month: p.month, lineKey: p.lineKey, amount: num(p.amount) })),
   });
-  const check = totals ? checkTotals(report.actuals, num(totals[0]._sum.amountExVat), num(totals[1]._sum.amountExVat)) : null;
+  const check = totals ? checkTotals(report.actuals, num(totals[0]._sum.amountExVat), num(totals[1]._sum.amountExVat) + num(totals[1]._sum.fxFeeAmount)) : null;
 
   const noCc = expenses.filter((e) => !e.costCenter);
   // "Chưa phân loại" chỉ liệt kê hóa đơn được tính vào Doanh thu (OGS-182).

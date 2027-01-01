@@ -10,6 +10,40 @@
 //  - Budget theo Cost Center + kỳ tháng: Thực chi = Σ Tổng phải trả của khoản đã duyệt theo Cost Center và tháng của Expense Date.
 
 import type { ExportColumn, ExportValue } from "@/lib/finance/finance-export-model";
+import { withVat } from "@/lib/finance/finance-formulas";
+
+// ---------- OGS-432: Tổng phải trả (thuế TNCN, phí ngoại tệ) + dung sai làm tròn ----------
+
+/**
+ * Dung sai làm tròn (Giả định G2 OGS-432): cho trả vượt Còn phải trả tối đa 1 ₫ mỗi khoản chi (Còn phải trả hiện 0); cũng là dung sai khi
+ * một giao dịch NH trả nhiều khoản chi (tổng đợt chi ≤ số tiền giao dịch + 1 ₫).
+ */
+export const PAY_TOLERANCE = 1;
+
+/** Phần tiền của 1 khoản chi đủ để tính Tổng phải trả. pitWithheld / fxFeeAmount trống (khoản chi cũ) = 0 → ra số y như trước. */
+export interface PayableParts {
+  amountExVat: number;
+  vatRate: number;
+  /** Thuế TNCN khấu trừ (Anna chốt 01/01/2027 — Q1 = A). */
+  pitWithheld?: number | null;
+  /** Phí ngoại tệ (FX Fee) — tính vào chính khoản chi (Q2 = A). */
+  fxFeeAmount?: number | null;
+}
+
+/** Tổng phải trả = gồm VAT − thuế TNCN khấu trừ + phí ngoại tệ. Khoản chi cũ (2 cột trống) = gồm VAT như trước. */
+export function expensePayableOf(p: PayableParts): number {
+  return withVat(p.amountExVat, p.vatRate) - (p.pitWithheld ?? 0) + (p.fxFeeAmount ?? 0);
+}
+
+/** Phí ngoại tệ = tổng (gồm VAT) × FX Fee % / 100, làm tròn đồng. */
+export function fxFeeAmountOf(gross: number, pct: number): number {
+  return Math.round((gross * pct) / 100);
+}
+
+/** Chi phí ghi P&L của 1 khoản chi = trước VAT (gồm thuế TNCN) + phí ngoại tệ. Khoản chi cũ = trước VAT như trước. */
+export function pnlExpenseAmountOf(e: { amountExVat: number; fxFeeAmount?: number | null }): number {
+  return e.amountExVat + (e.fxFeeAmount ?? 0);
+}
 
 // ---------- Duyệt ----------
 
@@ -111,12 +145,23 @@ export function outstandingOf(r: { gross: number; paid: number }): number {
 
 export type PaymentProblem = "notApproved" | "amountPositive" | "overOutstanding";
 
-/** Kiểm thêm 1 đợt chi `amount` cho khoản chi (máy chủ kiểm lại trong giao dịch ghi, sau khi khoá dòng khoản chi). */
+/**
+ * Kiểm thêm 1 đợt chi `amount` cho khoản chi (máy chủ kiểm lại trong giao dịch ghi, sau khi khoá dòng khoản chi). `gross` = Tổng phải trả
+ * (expensePayableOf). OGS-432: cho vượt tối đa PAY_TOLERANCE (1 ₫) do làm tròn.
+ */
 export function paymentProblem(e: { approvalStatus: ApprovalStatus; gross: number; paid: number }, amount: number): PaymentProblem | null {
   if (e.approvalStatus !== "DA_DUYET") return "notApproved";
   if (!(amount > 0)) return "amountPositive";
-  if (e.paid + amount > e.gross) return "overOutstanding";
+  if (e.paid + amount > e.gross + PAY_TOLERANCE) return "overOutstanding";
   return null;
+}
+
+/**
+ * OGS-432 (G1): một giao dịch NH chiều Ra được gắn nhiều đợt chi (nhiều khoản chi), miễn tổng các đợt chi đang gắn + đợt mới không vượt số
+ * tiền của giao dịch + PAY_TOLERANCE. true = vượt (chặn).
+ */
+export function bankPaymentsOverAmount(bank: { amount: number; allocated: number }, amount: number): boolean {
+  return bank.allocated + amount > bank.amount + PAY_TOLERANCE;
 }
 
 /** Nút "+ Thêm đợt chi" chỉ hiện khi khoản đã duyệt và còn phải trả > 0. */
@@ -366,9 +411,17 @@ export interface FoExpenseSource {
   dueDate: string | null;
   amountExVat: number;
   vatRate: number;
+  /** Gồm VAT. */
   gross: number;
+  /** OGS-432: Tổng phải trả = gồm VAT − thuế TNCN khấu trừ + phí ngoại tệ (expensePayableOf). */
+  payable: number;
   pitRate: number;
   pitAmount: number;
+  /** OGS-432: cột nhập từ sheet 04 FO — khoản chi cũ trống. */
+  accountOverride: string | null;
+  fxFeePct: number | null;
+  fxFeeAmount: number | null;
+  dataSource: string | null;
   paid: number;
   /** Ngày đợt chi gần nhất (đã thanh toán). */
   lastPaidDate: string | null;
@@ -382,7 +435,7 @@ export interface FoExpenseSource {
   createdByName: string | null;
 }
 
-/** 37 giá trị theo FO_EXPENSE_COLUMNS. Cột DB chưa có (Account override, FX Fee, Hóa đơn, Ghi chú, các cột (cũ), Nguồn) → null ("—"). */
+/** 37 giá trị theo FO_EXPENSE_COLUMNS. Cột DB chưa có (Hóa đơn, Ghi chú, các cột (cũ)) → null ("—"). */
 export function foExpenseRecord(r: FoExpenseSource): Record<FoExpenseColumn, ExportValue> {
   return {
     Transaction_ID: r.code,
@@ -391,7 +444,7 @@ export function foExpenseRecord(r: FoExpenseSource): Record<FoExpenseColumn, Exp
     Project_ID: r.projectCode,
     "Cost Center": r.costCenterCode,
     "Account_Code (auto)": r.accountCode,
-    "Account override": null,
+    "Account override": r.accountOverride,
     "Expense Category": r.categoryName,
     "Sub-category": r.subCategoryName,
     "Mô tả": r.description || null,
@@ -403,12 +456,12 @@ export function foExpenseRecord(r: FoExpenseSource): Record<FoExpenseColumn, Exp
     "VAT Amount (auto)": r.gross - r.amountExVat,
     "PIT %": r.pitRate,
     "PIT Amount (auto)": r.pitAmount,
-    "FX Fee %": null,
-    "FX Fee Amount (auto)": null,
-    "Total Payable (auto)": r.gross,
+    "FX Fee %": r.fxFeePct,
+    "FX Fee Amount (auto)": r.fxFeeAmount,
+    "Total Payable (auto)": r.payable,
     "Paid Amount": r.paid,
     "Paid Date": r.paid > 0 ? r.lastPaidDate : null,
-    "Outstanding (auto)": outstandingOf(r),
+    "Outstanding (auto)": outstandingOf({ gross: r.payable, paid: r.paid }),
     "Approval Status": APPROVAL_STATUS_TEXT[r.approvalStatus],
     "Payment Status (auto)": EXPENSE_STATUS_TEXT[r.status],
     "P&L Line (auto)": r.pnlLine,
@@ -421,7 +474,7 @@ export function foExpenseRecord(r: FoExpenseSource): Record<FoExpenseColumn, Exp
     "Service (cũ)": null,
     "Category (cũ)": null,
     "TK nhận tiền (cũ)": null,
-    "Nguồn dữ liệu": null,
+    "Nguồn dữ liệu": r.dataSource,
   };
 }
 

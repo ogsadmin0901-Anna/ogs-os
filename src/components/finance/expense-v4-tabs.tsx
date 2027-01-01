@@ -64,7 +64,8 @@ export function ExpensesV4Tab({
   const [openId, setOpenId] = useState<string | null>(null);
   const editRow = editId && canManage && options ? (rows.find((r) => r.id === editId) ?? null) : null;
   const [editing, setEditing] = useState<{ row: ExpenseRow | null } | null>(editRow ? { row: editRow } : openNew && canManage && options ? { row: null } : null);
-  const kpi = useMemo(() => expenseKpis(rows), [rows]);
+  // OGS-432: Tổng phải trả = gồm VAT − thuế TNCN khấu trừ + phí ngoại tệ (payable); khoản chi cũ payable = gồm VAT.
+  const kpi = useMemo(() => expenseKpis(rows.map((r) => ({ ...r, gross: r.payable }))), [rows]);
   const shown = rows.filter((r) => expenseSearchMatches(search, r));
   const money = (n: number) => f.vnd(n);
 
@@ -83,7 +84,7 @@ export function ExpensesV4Tab({
     category: (r) => r.categoryName ?? <StatusChip label={tTabs("chuaPhanLoai")} tone="gray" />,
     exVat: (r) => money(r.amountExVat),
     vat: (r) => money(r.gross - r.amountExVat),
-    gross: (r) => money(r.gross),
+    gross: (r) => money(r.payable),
     paid: (r) => money(r.paid),
     outstanding: (r) => <span className={r.status === "OVERDUE" ? "font-semibold text-red-600" : undefined}>{money(r.outstanding)}</span>,
     due: (r) => (r.dueDate ? f.ymd(r.dueDate) : EMPTY),

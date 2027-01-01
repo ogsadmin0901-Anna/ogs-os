@@ -99,7 +99,9 @@ test("OGS-403 AC3 Budget: budget 50 tr, thực chi 30 tr → còn lại 20 tr; v
 test("OGS-403 đợt chi: chặn khoản chưa duyệt, tiền ≤ 0, vượt số còn phải trả", () => {
   const ok = { approvalStatus: "DA_DUYET" as const, gross: 100, paid: 60 };
   assert.equal(paymentProblem(ok, 40), null);
-  assert.equal(paymentProblem(ok, 41), "overOutstanding");
+  // OGS-432 (G2): cho vượt tối đa 1 ₫ do làm tròn; vượt 2 ₫ vẫn chặn.
+  assert.equal(paymentProblem(ok, 41), null);
+  assert.equal(paymentProblem(ok, 42), "overOutstanding");
   assert.equal(paymentProblem(ok, 0), "amountPositive");
   assert.equal(paymentProblem({ ...ok, approvalStatus: "CHO_DUYET" }, 10), "notApproved");
   assert.equal(paymentProblem({ ...ok, approvalStatus: "TU_CHOI" }, 10), "notApproved");
@@ -127,7 +129,8 @@ test("OGS-403 xuất Excel: sheet 04 Expense & Payment đủ 37 cột FO, số t
   const src: FoExpenseSource = {
     code: "EXP-0001", vendorCode: "V01", vendorName: "NCC A", projectCode: null, costCenterCode: "CC01", accountCode: "6421",
     categoryName: "Vận hành", subCategoryName: "Văn phòng", description: "Thuê VP", date: "2026-12-05", dueDate: "2026-12-20",
-    amountExVat: 1_000_000, vatRate: 10, gross: 1_100_000, pitRate: 0, pitAmount: 0, paid: 400_000, lastPaidDate: "2026-12-10",
+    amountExVat: 1_000_000, vatRate: 10, gross: 1_100_000, payable: 1_100_000, pitRate: 0, pitAmount: 0, paid: 400_000, lastPaidDate: "2026-12-10",
+    accountOverride: null, fxFeePct: null, fxFeeAmount: null, dataSource: null,
     approvalStatus: "DA_DUYET", status: "OVERDUE", pnlLine: "Chi phí vận hành", paymentBanks: ["BNK-0001", "BNK-0002"], docUrl: null,
     createdByName: "Finance",
   };

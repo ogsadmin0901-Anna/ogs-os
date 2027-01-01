@@ -119,6 +119,13 @@ const EXCEL_WORDS_BY_PREFIX: readonly { prefix: string; words: readonly string[]
     words: ["project", "cost", "center", "category", "status", "account", "code", "sheet", "expense", "payment"],
   },
   { prefix: "components.finance.export.", words: ["category"] },
+  // OGS-432: Nhập khoản chi từ sheet "04 Expense & Payment" của file FO — tên sheet, tên cột (Transaction_ID, Paid Amount, Vendor_ID, Approval
+  // Status) và giá trị "Approved" của cột Approval Status giữ nguyên như file FO (spec mục 4, 7). Cột "Revenue Type" của sheet 03.
+  {
+    prefix: "components.finance.expenseImport.",
+    words: ["sheet", "expense", "payment", "transaction", "paid", "amount", "approved", "vendor", "approval", "status"],
+  },
+  { prefix: "components.finance.invoiceImport.cot.loai", words: ["revenue", "type"] },
   // OGS-420: tab Tổ chức — tên cột List view và chữ ô trống đúng nguyên văn spec PO v2 (mục 2, 6, AC4): "Headcount thực tế", "Budget
   // headcount", "Chưa có data".
   { prefix: "components.hr.orgChart.", words: ["headcount", "budget", "data"] },
